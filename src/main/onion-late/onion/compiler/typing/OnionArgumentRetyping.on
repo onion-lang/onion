@@ -1,0 +1,416 @@
+module onion.compiler.typing
+
+import {
+  java.util.ArrayList
+  java.util.Objects
+  java.util.function.BiPredicate
+  java.util.function.Predicate
+  onion.compiler.AST
+  onion.compiler.LocalContext
+  onion.compiler.TypedAST
+}
+
+/**
+ * Call arguments re-typed against the parameter the call resolves to, in Onion, so a generic call
+ * or literal in argument position takes its type arguments from that parameter.
+ *
+ *   `takes(Result::ok(7))`        `Result[Int, Object]` alone; `Result[Int, String]` against
+ *                                 `takes(r: Result[Int, String])` (#232)
+ *   `f(xs: List[T])` / `f(Object)` each overload's slot tried; the first that resolves to
+ *                                 itself wins (#2841)
+ *   `o.fold(() -> none(), ...)`   a lambda whose result is open, typed against the slot the
+ *                                 call's target fixes (#3067)
+ *
+ * Every re-type is speculative: one that fails or changes nothing keeps the original argument, so
+ * its own diagnostics stand. It answers as `ArgumentExpectedTypeRetyping` does, the Scala code that
+ * stays as the stand-in for a compiler built without this class
+ * (docs/design/self-hosting-bootstrap.md, "late sources").
+ */
+final class OnionArgumentRetyping conforms ArgumentRetyping {
+  val host: RetypingHost
+
+  static def asType(x: Object): TypedAST.Type = x as TypedAST.Type
+  static def noTerms(): TypedAST.Term[] {
+    val absentTerms: TypedAST.Term[]? = null
+    return absentTerms as TypedAST.Term[]
+  }
+  static def noTerm(): TypedAST.Term {
+    val absentTerm: TypedAST.Term? = null
+    return absentTerm as TypedAST.Term
+  }
+  static def noType(): TypedAST.Type {
+    val absentType: TypedAST.Type? = null
+    return absentType as TypedAST.Type
+  }
+  static def copyOf(terms: TypedAST.Term[]): TypedAST.Term[] {
+    val result = new TypedAST.Term[terms.length]
+    for var i: Int = 0; i < terms.length; i++ { result[i] = terms[i] }
+    return result
+  }
+
+  def classSubstitutionFor(sourceType: TypedAST.ObjectType, receiverType: TypedAST.Type?): Object {
+    if receiverType != null { return host.classSubstitution(receiverType as TypedAST.Type) }
+    return host.classSubstitution(asType(sourceType))
+  }
+
+  /** The candidate's parameter types with the receiver's type arguments in, its own type
+   *  variables left in place so an argument can still pin what it knows. */
+  def expectedArgTypes(candidate: TypedAST.Method, classSubst: Object): TypedAST.Type[] {
+    val formal = candidate.arguments()
+    val result = new TypedAST.Type[formal.length]
+    for var i: Int = 0; i < formal.length; i++ { result[i] = host.substitute(formal[i], classSubst, host.noSubstitution(), false) }
+    return result
+  }
+
+  def retypeAgainst(candidate: TypedAST.Method, sourceType: TypedAST.ObjectType, args: AST.Expression[], params: TypedAST.Term[],
+                    context: LocalContext, receiverType: TypedAST.Type?, malleable: ArrayList[Integer]): TypedAST.Term[]? {
+    val expected = expectedArgTypes(candidate, classSubstitutionFor(sourceType, receiverType))
+    var changed = false
+    val updated = copyOf(params)
+    foreach boxedIndex in malleable {
+      val i: Int = boxedIndex.intValue()
+      if i < expected.length && !Objects::isNull(expected[i]) {
+        val expectedType = expected[i]
+        if isBranching(args[i]) {
+          // A branch that does not fit the only candidate's parameter is the one error: report it
+          // there, and pass the call, so no E0005 names the join (#3255).
+          if !host.containsTypeVariable(expectedType) {
+            val errorsBefore = host.suppressedErrorCount()
+            val retyped: TypedAST.Term? = host.typedQuietly(args[i], context, expectedType)
+            val muted = host.suppressedErrorCount() != errorsBefore
+            if retyped != null && differs(retyped as TypedAST.Term, params[i]) {
+              updated[i] = retyped as TypedAST.Term
+              if muted {
+                val reported: TypedAST.Term? = host.typed(args[i], context, expectedType)
+                if reported != null { updated[i] = reported as TypedAST.Term }
+              }
+              changed = true
+            }
+          }
+        } else {
+          val retyped: TypedAST.Term? = host.typedQuietly(args[i], context, expectedType)
+          if retyped != null && differs(retyped as TypedAST.Term, params[i]) {
+            updated[i] = retyped as TypedAST.Term
+            changed = true
+          }
+        }
+      }
+    }
+    if changed { return updated }
+    return null
+  }
+
+  /** Whether a re-typed argument has a type, and not the one it had. */
+  def differs(retyped: TypedAST.Term, original: TypedAST.Term): Boolean {
+    val t: TypedAST.Type? = retyped.`type`()
+    if t == null { return false }
+    return !(t === original.`type`())
+  }
+
+  /** The one method by name whose arity accepts `argCount` arguments; null when there is not one. */
+  def uniqueCandidate(sourceType: TypedAST.ObjectType, name: String, argCount: Int, filter: Predicate[TypedAST.Method]): TypedAST.Method? {
+    var found: TypedAST.Method? = null
+    var count = 0
+    foreach m in host.candidates(sourceType, name, filter) {
+      if acceptsArity(m, argCount) {
+        found = m
+        count++
+      }
+    }
+    if count == 1 { return found }
+    return null
+  }
+
+  def acceptsArity(method: TypedAST.Method, argCount: Int): Boolean {
+    if method.isVararg() { return argCount >= method.minArguments() - 1 }
+    return argCount >= method.minArguments() && argCount <= method.argumentCount()
+  }
+
+  /**
+   * An `if`/`else`, `select` or `try` whose branches may join to a raw type (#3243): with
+   * `Option[String]` and `Option[Int]` branches the join is `Option`, which fits the target, so
+   * only the re-type checks each branch.
+   */
+  def isBranching(e: AST.Node): Boolean {
+    if e is AST.IfExpression { return !Objects::isNull((e as AST.IfExpression).elseBlock()) }
+    return e is AST.SelectExpression || e is AST.TryExpression
+  }
+
+  /**
+   * A lambda that declares its parameter types (or has none) and no result type, whose result is
+   * malleable, or that has an explicit `return`, or whose last expression branches: its results
+   * join to a raw type that fits the target whatever they are, so only the re-type checks each
+   * of them against the target (#3234, #3243).
+   */
+  def isTargetTypedClosure(expr: AST.Expression): Boolean {
+    var found: AST.ClosureExpression? = null
+    if expr is AST.ClosureExpression {
+      found = expr as AST.ClosureExpression
+    } else if expr is AST.BlockExpression {
+      val elements = host.elements(expr as AST.BlockExpression)
+      if elements.length == 1 && elements[0] is AST.ClosureExpression { found = elements[0] as AST.ClosureExpression }
+    }
+    if found == null { return false }
+    val closure = found as AST.ClosureExpression
+    if !Objects::isNull(closure.returns()) { return false }
+    foreach arg in host.arguments(closure) {
+      if Objects::isNull(arg.typeRef()) { return false }
+    }
+    if Objects::isNull(closure.body()) { return false }
+    val elements = host.elements(closure.body())
+    if elements.length == 0 { return false }
+    val last = elements[elements.length - 1]
+    var malleableResult = false
+    if last is AST.ReturnExpression {
+      val result = (last as AST.ReturnExpression).result()
+      malleableResult = !Objects::isNull(result) && isMalleable(result)
+    } else if last is AST.Expression {
+      malleableResult = isMalleable(last as AST.Expression)
+    }
+    return malleableResult || host.containsReturn(closure.body()) || isBranching(last)
+  }
+
+  /** `() -> R` as `() -> R?`: the last type argument of a function type made nullable. */
+  def withNullableResult(t: TypedAST.Type): TypedAST.Type {
+    if !host.isApplied(t) { return t }
+    val args = host.typeArguments(t)
+    if args.length == 0 { return t }
+    val last = args[args.length - 1]
+    if Objects::isNull(last) || !Objects::isNull(host.nullableInner(last)) { return t }
+    if last.isBasicType() || last.isNullType() { return t }
+    val replaced = new TypedAST.Type[args.length]
+    for var i: Int = 0; i < args.length - 1; i++ { replaced[i] = args[i] }
+    replaced[args.length - 1] = host.nullableOf(last)
+    return host.applied(t, replaced)
+  }
+
+  /** Whether the call, with its arguments as first typed, yields a result the target accepts. */
+  def originalFitsSilently(callNode: AST.Node, method: TypedAST.Method, params: TypedAST.Term[], classSubst: Object,
+                           target: TypedAST.Type): Boolean {
+    val errorsBefore = host.suppressedErrorCount()
+    val subst = host.inferWithoutDefaults(callNode, method, params, classSubst, target)
+    if host.suppressedErrorCount() != errorsBefore { return false }
+    val result: TypedAST.Type? = host.substitute(method.returnType(), classSubst, subst, true)
+    return result != null && host.isAssignable(target, result as TypedAST.Type)
+  }
+
+  /** A function type whose result is a join of different type arguments, such as `() -> Option[?]`. */
+  def resultIsWildcardJoin(t: TypedAST.Type): Boolean {
+    val args = host.typeArguments(t)
+    if args.length == 0 { return false }
+    val last = args[args.length - 1]
+    if !host.isApplied(last) { return false }
+    val inner = host.typeArguments(last)
+    if inner.length == 0 { return false }
+    foreach w in inner {
+      if !host.isWildcard(w) || !Objects::isNull(host.wildcardLower(w)) { return false }
+    }
+    return true
+  }
+
+  def mentionsAny(t: TypedAST.Type, names: java.util.Set[String]): Boolean {
+    if Objects::isNull(t) { return false }
+    val variable: String? = host.typeVariableName(t)
+    if variable != null { return names.contains(variable as String) }
+    if host.isApplied(t) {
+      foreach a in host.typeArguments(t) {
+        if mentionsAny(a, names) { return true }
+      }
+      return false
+    }
+    val base: TypedAST.Type? = host.arrayBase(t)
+    if base != null { return mentionsAny(base as TypedAST.Type, names) }
+    val inner: TypedAST.Type? = host.nullableInner(t)
+    if inner != null { return mentionsAny(inner as TypedAST.Type, names) }
+    if host.isWildcard(t) {
+      if mentionsAny(host.wildcardUpper(t), names) { return true }
+      val lower: TypedAST.Type? = host.wildcardLower(t)
+      return lower != null && mentionsAny(lower as TypedAST.Type, names)
+    }
+    return false
+  }
+
+  def retypeOrNull(sourceType: TypedAST.ObjectType, name: String, args: AST.Expression[], params: TypedAST.Term[]?,
+                   context: LocalContext, filter: Predicate[TypedAST.Method], receiverType: TypedAST.Type?): TypedAST.Term[]? {
+    if params == null { return null }
+    val ps = params as TypedAST.Term[]
+    if ps.length == 0 { return null }
+    // A branching argument too: `f(if b { some(1) } else { none() })` gives `none()` the
+    // parameter's type, as a typed `val` would (#3255).
+    val malleable = new ArrayList[Integer]()
+    for var i: Int = 0; i < args.length && i < ps.length; i++ {
+      if isMalleable(args[i]) || isBranching(args[i]) { malleable.add(i) }
+    }
+    if malleable.isEmpty() { return null }
+    val candidate: TypedAST.Method? = uniqueCandidate(sourceType, name, ps.length, filter)
+    if candidate == null { return null }
+    return retypeAgainst(candidate as TypedAST.Method, sourceType, args, ps, context, receiverType, malleable)
+  }
+
+  def retypeForOverloadsOrNull(sourceType: TypedAST.ObjectType, name: String, args: AST.Expression[], params: TypedAST.Term[]?,
+                               context: LocalContext, filter: Predicate[TypedAST.Method], receiverType: TypedAST.Type?,
+                               resolves: BiPredicate[TypedAST.Term[], TypedAST.Method]): TypedAST.Term[]? {
+    if params == null { return null }
+    val ps = params as TypedAST.Term[]
+    if ps.length == 0 { return null }
+    // Only a collection literal or generic call; a branching argument is retypeArguments' work.
+    val malleable = new ArrayList[Integer]()
+    for var i: Int = 0; i < args.length && i < ps.length; i++ {
+      if isMalleable(args[i]) { malleable.add(i) }
+    }
+    if malleable.isEmpty() { return null }
+    val candidates = new ArrayList[TypedAST.Method]()
+    foreach m in host.candidates(sourceType, name, filter) {
+      if acceptsArity(m, ps.length) { candidates.add(m) }
+    }
+    if candidates.size() < 2 { return null }
+    foreach c in candidates {
+      val updated: TypedAST.Term[]? = retypeAgainst(c, sourceType, args, ps, context, receiverType, malleable)
+      if updated != null && resolves.test(updated as TypedAST.Term[], c) { return updated }
+    }
+    return null
+  }
+
+  def resolveAfterFailureOrNull(sourceType: TypedAST.ObjectType, name: String, args: AST.Expression[], context: LocalContext,
+                                filter: Predicate[TypedAST.Method], receiverType: TypedAST.Type?): TypedAST.Term[]? {
+    val malleable = new Boolean[args.length]
+    var any = false
+    for var i: Int = 0; i < args.length; i++ {
+      malleable[i] = isMalleable(args[i])
+      if malleable[i] { any = true }
+    }
+    if !any { return null }
+    val prelim = new TypedAST.Term[args.length]
+    for var i: Int = 0; i < args.length; i++ {
+      if !malleable[i] {
+        val t: TypedAST.Term? = host.typedQuietly(args[i], context, noType())
+        if t == null { return null }
+        prelim[i] = t as TypedAST.Term
+      }
+    }
+    val candidate: TypedAST.Method? = uniqueCandidate(sourceType, name, args.length, filter)
+    if candidate == null { return null }
+    val expected = expectedArgTypes(candidate as TypedAST.Method, classSubstitutionFor(sourceType, receiverType))
+    if expected.length != args.length { return null }
+    val updated = copyOf(prelim)
+    for var i: Int = 0; i < args.length; i++ {
+      if malleable[i] {
+        if Objects::isNull(expected[i]) { return null }
+        val t: TypedAST.Term? = host.typedQuietly(args[i], context, expected[i])
+        if t == null { return null }
+        updated[i] = t as TypedAST.Term
+      }
+    }
+    return updated
+  }
+
+  def retypeClosures(callNode: AST.Node, method: TypedAST.Method, args: AST.Expression[], params: TypedAST.Term[],
+                     classSubst: Object, context: LocalContext, expected: TypedAST.Type): TypedAST.Term[] {
+    if !host.hasTypeParameters(method) || method.isVararg() { return params }
+    if params.length != method.argumentCount() || args.length != params.length { return params }
+    // `Option[Int]?` pins `U` as `Option[Int]`, which then fits the nullable target.
+    val inner: TypedAST.Type? = host.nullableInner(expected)
+    val nullableTarget = inner != null
+    var target = expected
+    if inner != null { target = inner as TypedAST.Type }
+    if target.isBasicType() { return params }
+    // A nested generic factory (`unmodifiableList(emptyList())`) takes its type argument from the
+    // slot the outer call's target fixes, as a lambda's result does (#3307).
+    val weak = new ArrayList[Integer]()
+    for var i: Int = 0; i < args.length; i++ {
+      if !Objects::isNull(params[i]) && (isTargetTypedClosure(args[i]) || isNestedGenericCall(args[i])) { weak.add(i) }
+    }
+    if weak.isEmpty() { return params }
+    val withoutWeak = copyOf(params)
+    foreach w in weak {
+      val wi: Int = w.intValue()
+      withoutWeak[wi] = noTerm()
+    }
+    val subst = host.inferWithoutDefaults(callNode, method, withoutWeak, classSubst, target)
+    val names = host.typeParameterNames(method)
+    var updated: TypedAST.Term[]? = null
+    foreach w in weak {
+      val i: Int = w.intValue()
+      val pinned: TypedAST.Type? = host.substitute(method.arguments()[i], classSubst, subst, false)
+      if pinned != null {
+        // A nullable target: the lambda may return `null`, so its result is nullable too (#3242).
+        var formal = pinned as TypedAST.Type
+        if nullableTarget { formal = withNullableResult(formal) }
+        if !mentionsAny(formal, names) {
+          val errorsBefore = host.suppressedErrorCount()
+          val retyped: TypedAST.Term? = host.typedQuietly(args[i], context, formal)
+          val muted = host.suppressedErrorCount() != errorsBefore
+          var kept = false
+          if retyped != null && !muted {
+            val term = retyped as TypedAST.Term
+            if differs(term, params[i]) && host.isAssignable(formal, term.`type`()) {
+              if updated == null { updated = copyOf(params) }
+              (updated as TypedAST.Term[])[i] = term
+              kept = true
+            }
+          }
+          if !kept && muted {
+            if originalFitsSilently(callNode, method, params, classSubst, target) {
+              // The original lambda's results joined to a raw type that fits the target, so the
+              // muted error is the only one there is: report it, at the `return` (#3117).
+              host.typed(args[i], context, formal)
+            } else if resultIsWildcardJoin(params[i].`type`()) {
+              // The results joined to `Option[?]` (#3255), which the target rejects at the call.
+              // Report the precise error at the branch, and pass the re-typed lambda.
+              val reported: TypedAST.Term? = host.typed(args[i], context, formal)
+              if reported != null {
+                if updated == null { updated = copyOf(params) }
+                (updated as TypedAST.Term[])[i] = reported as TypedAST.Term
+              }
+            }
+          }
+        }
+      }
+    }
+    if updated == null { return params }
+    return updated as TypedAST.Term[]
+  }
+
+public:
+  def this(host: RetypingHost) {
+    this.host = host
+  }
+
+  def retypeArguments(sourceType: TypedAST.ObjectType, name: String, args: AST.Expression[], params: TypedAST.Term[],
+                      context: LocalContext, filter: Predicate[TypedAST.Method], receiverType: TypedAST.Type): TypedAST.Term[] {
+    val result: TypedAST.Term[]? = retypeOrNull(sourceType, name, args, params, context, filter, receiverType)
+    if result == null { return noTerms() }
+    return result as TypedAST.Term[]
+  }
+
+  def retypeArgumentsForOverloads(sourceType: TypedAST.ObjectType, name: String, args: AST.Expression[], params: TypedAST.Term[],
+                                  context: LocalContext, filter: Predicate[TypedAST.Method], receiverType: TypedAST.Type,
+                                  resolves: BiPredicate[TypedAST.Term[], TypedAST.Method]): TypedAST.Term[] {
+    val result: TypedAST.Term[]? = retypeForOverloadsOrNull(sourceType, name, args, params, context, filter, receiverType, resolves)
+    if result == null { return noTerms() }
+    return result as TypedAST.Term[]
+  }
+
+  def resolveArgsAfterFailure(sourceType: TypedAST.ObjectType, name: String, args: AST.Expression[], context: LocalContext,
+                              filter: Predicate[TypedAST.Method], receiverType: TypedAST.Type): TypedAST.Term[] {
+    val result: TypedAST.Term[]? = resolveAfterFailureOrNull(sourceType, name, args, context, filter, receiverType)
+    if result == null { return noTerms() }
+    return result as TypedAST.Term[]
+  }
+
+  def retypeTargetTypedClosures(callNode: AST.Node, method: TypedAST.Method, args: AST.Expression[], params: TypedAST.Term[],
+                                classSubst: Object, context: LocalContext, expected: TypedAST.Type): TypedAST.Term[] {
+    if Objects::isNull(expected) || Objects::isNull(params) { return params }
+    return retypeClosures(callNode, method, args, params, classSubst, context, expected)
+  }
+
+  /** A generic static or unqualified call, which takes its type arguments from its slot. */
+  def isNestedGenericCall(e: AST.Expression): Boolean = e is AST.StaticMethodCall || e is AST.UnqualifiedMethodCall
+
+  /**
+   * An argument whose type can shift under an expected type: a generic static or unqualified call
+   * (`Result::ok`, `Option::some`), a `new`, or a collection literal.
+   */
+  def isMalleable(e: AST.Expression): Boolean =
+    e is AST.StaticMethodCall || e is AST.UnqualifiedMethodCall || e is AST.NewObject || e is AST.ListLiteral || e is AST.MapLiteral
+}

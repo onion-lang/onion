@@ -451,11 +451,11 @@ final class DuplicationRun {
 public:
   def this(host: DuplicationAccess) {
     this.host = host
-    this.seenMethods = new TreeSet[TypedAST.Method](new TypedAST.MethodComparator())
-    this.seenFields = new TreeSet[TypedAST.FieldRef](new TypedAST.FieldComparator())
-    this.seenConstructors = new TreeSet[TypedAST.ConstructorRef](new TypedAST.ConstructorComparator())
-    this.seenGlobalVariables = new TreeSet[TypedAST.FieldRef](new TypedAST.FieldComparator())
-    this.seenFunctions = new TreeSet[TypedAST.Method](new TypedAST.MethodComparator())
+    this.seenMethods = new TreeSet[TypedAST.Method](new onion.compiler.typed.MethodComparator())
+    this.seenFields = new TreeSet[TypedAST.FieldRef](new onion.compiler.typed.FieldComparator())
+    this.seenConstructors = new TreeSet[TypedAST.ConstructorRef](new onion.compiler.typed.ConstructorComparator())
+    this.seenGlobalVariables = new TreeSet[TypedAST.FieldRef](new onion.compiler.typed.FieldComparator())
+    this.seenFunctions = new TreeSet[TypedAST.Method](new onion.compiler.typed.MethodComparator())
     this.seenFunctionErasures = new HashSet[String]()
     this.seenExtensionErasures = new HashSet[String]()
     this.seenConstructorErasures = new HashSet[String]()

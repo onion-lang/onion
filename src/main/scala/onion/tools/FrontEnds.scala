@@ -6,13 +6,10 @@ import onion.compiler.{CompilerConfig, ContractMode, WarningCategory, WarningLev
 import onion.compiler.pipeline.CompileProfileSettings
 
 /**
- * The `onionc` and `onion script.on` front ends as the Scala entry points call them. The
- * implementation is written in Onion (`src/main/onion-late/onion/tools/OnionFrontEnds.on` and
- * the files beside it), a late source loaded by name. [[CompilerFrontend]] and
- * [[ScriptRunner]] keep their Scala bodies as the stand-in: the build runs `onionc` to compile
- * the late sources, before they exist (docs/design/self-hosting-cli.md).
- *
- * `-Donion.frontends=scala` forces the stand-in, and so does [[onion.compiler.StandIns.run]].
+ * The `onionc` and `onion script.on` front ends as the Scala entry points ([[CompilerFrontend]],
+ * [[ScriptRunner]]) call them. The implementation is written in Onion
+ * (`src/main/onion-late/onion/tools/OnionScriptRunner.on` and the files beside it), a late
+ * source loaded by name (docs/design/self-hosting-cli.md).
  */
 trait FrontEnds {
   /** `onionc`'s `main` without the console setup and the exit: the daemon, else [[compilerCommandLine]]. */
@@ -40,15 +37,17 @@ final class ScriptPreparation(val exitCode: Int, val prepared: ScriptRunner.Prep
 }
 
 object FrontEnds {
-  /** The front ends written in Onion; null in the build step that compiles them. */
-  lazy val inOnion: FrontEnds | Null =
+  /**
+   * The front ends, written in Onion and loaded by name. The seed compiles them into every
+   * build, so their absence is an internal error.
+   */
+  lazy val instance: FrontEnds =
     try Class.forName("onion.tools.OnionFrontEnds").getConstructor().newInstance().asInstanceOf[FrontEnds]
-    catch { case _: ClassNotFoundException => null }
-
-  /** The front ends to use: null for the Scala stand-in. */
-  def current: FrontEnds | Null =
-    if (onion.compiler.StandIns.forced || System.getProperty("onion.frontends", "onion") == "scala") null
-    else inOnion
+    catch {
+      case e: ClassNotFoundException =>
+        throw new IllegalStateException(
+          "internal error: onion.tools.OnionFrontEnds is missing; this compiler was built without its Onion front ends", e)
+    }
 }
 
 /** What the Onion front ends need from Scala: a [[CompilerConfig]] built with its defaults, and Scala collections. */

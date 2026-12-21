@@ -30,8 +30,7 @@ import {
 /**
  * `onion script.on`: compiles a script and runs it in this process.
  *
- * It answers as the Scala `ScriptRunner`, which stays as the stand-in
- * (docs/design/self-hosting-cli.md).
+ * The Scala `ScriptRunner` is only its entry point (docs/design/self-hosting-cli.md).
  */
 final class OnionScriptRunner {
 public:

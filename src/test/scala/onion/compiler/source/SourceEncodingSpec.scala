@@ -1,7 +1,7 @@
 package onion.compiler.source
 
 import onion.compiler.{CompilerConfig, OnionCompiler}
-import onion.tools.CompilerOptions
+import onion.tools.OnionOptions as CompilerOptions
 import org.scalatest.funsuite.AnyFunSuite
 import org.scalatest.matchers.should.Matchers
 

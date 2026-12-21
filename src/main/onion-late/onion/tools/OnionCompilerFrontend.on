@@ -32,8 +32,7 @@ import {
 /**
  * `onionc`: compiles source files to class files.
  *
- * It answers as the Scala `CompilerFrontend`, which stays as the stand-in: the build runs
- * `onionc` to compile this very file (docs/design/self-hosting-cli.md).
+ * The Scala `CompilerFrontend` is only its entry point (docs/design/self-hosting-cli.md).
  */
 final class OnionCompilerFrontend {
 public:

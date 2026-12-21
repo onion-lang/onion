@@ -24,7 +24,7 @@ class ClassReadingSpec extends AnyFunSpec {
     val out = new StringBuilder
     out ++= s"${c.name} mod=${c.modifier} iface=${c.isInterface} ${shownParams(c.typeParameters)}\n"
     out ++= s"  super ${shown(c.superClass)}; interfaces ${c.interfaces.asScala.map(shown).mkString(",")}\n"
-    out ++= s"  members ${c.memberClassNames.mkString(",")}; permits ${c.javaPermittedSubclassNames.mkString(",")}\n"
+    out ++= s"  members ${c.memberClassNames.asScala.mkString(",")}; permits ${c.javaPermittedSubclassNames.asScala.mkString(",")}\n"
     c.methods.asScala.map { m =>
       val defaults = m.argumentsWithDefaults.map(a => s"${a.name}:${shown(a.argType)}${if (a.defaultValue.isDefined) "=" else ""}").mkString(",")
       val contract = m match {

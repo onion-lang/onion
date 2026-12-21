@@ -40,3 +40,16 @@ case class CompilerConfig(
   // Contract clauses are a preview feature (RFC #2557): off unless asked for.
   contracts: ContractMode = ContractMode.Check
 )
+
+object CompilerConfig {
+  /**
+   * The settings the language server validates a document with, for callers that cannot use
+   * Scala's default arguments (the server is written in Onion).
+   *
+   * `runContracts = false` is the load-bearing part: a closed predicate (`ensures result`) and a
+   * history counterexample are executed by the build, so leaving them on means the editor runs
+   * whatever the file currently says on every keystroke, in a half-typed state (issue #346).
+   */
+  def forEditor(classPath: java.util.List[String]): CompilerConfig =
+    CompilerConfig(scala.jdk.javaapi.CollectionConverters.asScala(classPath).toSeq, null, "UTF-8", "", 100, runContracts = false)
+}

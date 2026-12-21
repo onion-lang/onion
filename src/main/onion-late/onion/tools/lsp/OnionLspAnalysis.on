@@ -28,10 +28,9 @@ import {
  * What the language server works out from a document's text, written in Onion: the symbols it
  * declares, completion, hover, signature help, rename, semantic tokens and diagnostic ranges.
  *
- * There is no Scala stand-in: the language server never runs while the compiler is built
- * (docs/design/self-hosting-tools.md).
+ * The server (`OnionTextDocumentService`) asks it everything it reads from a document.
  */
-final class OnionLspAnalysis conforms LspAnalysis {
+final class OnionLspAnalysis {
 
   static val KEYWORDS: List[String] = [
     "class", "interface", "abstract", "final", "static", "public", "private", "protected",
@@ -363,7 +362,7 @@ final class OnionLspAnalysis conforms LspAnalysis {
 
   static def addAll(out: List[SymbolDefinition], pattern: Pattern, text: String, kind: SymbolKind, uri: String, line: Int, trimmed: String, signature: String): void {
     val m = pattern.matcher(text)
-    while m.find() { out.add(LspAnalysis::symbol(m.group(1), kind, uri, line, m.start(1), m.end(1), trimmed, signature)) }
+    while m.find() { out.add(new SymbolDefinition(m.group(1), kind, uri, line, m.start(1), m.end(1), trimmed, signature)) }
   }
 
   static def outline(out: List[DocumentSymbol], pattern: Pattern, text: String, kind: SymbolKind, line: Int): void {
@@ -509,6 +508,12 @@ final class OnionLspAnalysis conforms LspAnalysis {
     return index
   }
 
+  /** A library jar's effect-table warning (W0017/W0018), located in that jar rather than in the document. */
+  static def isLibraryTableWarning(warning: CompileWarning): Boolean {
+    val code = warning.category().code()
+    return code == "W0017" || code == "W0018"
+  }
+
   static def isTokenChar(c: Char): Boolean = isWordChar(c) || c == ':' || c == '.'
 
   static def diagnostic(r: LspRange, severity: DiagnosticSeverity, message: String): Diagnostic {
@@ -545,7 +550,7 @@ public:
         val base = m.start(1)
         val a = ARGUMENT.matcher(m.group(1))
         while a.find() {
-          out.add(LspAnalysis::symbol(a.group(1), SymbolKind::Variable, uri, n, base + a.start(1), base + a.end(1), trimmed, ""))
+          out.add(new SymbolDefinition(a.group(1), SymbolKind::Variable, uri, n, base + a.start(1), base + a.end(1), trimmed, ""))
         }
       }
     }
@@ -567,9 +572,9 @@ public:
     return out
   }
 
-  def renameEdits(content: String, line: Int, character: Int, newName: String): List[TextEdit] {
+  def renameEdits(content: String, line: Int, character: Int, newName: String): List[TextEdit]? {
     val text = lineAt(content, line)
-    if character < 0 || character >= text.length() || !isWordChar(text.charAt(character)) { return LspAnalysis::noEdits() }
+    if character < 0 || character >= text.length() || !isWordChar(text.charAt(character)) { return null }
     var start = character
     while start > 0 && isWordChar(text.charAt(start - 1)) { start = start - 1 }
     var end = character
@@ -578,7 +583,7 @@ public:
     val codeMask = mask(content)
     val starts = lineStarts(content)
     // Refuse when the cursor is on a comment or a literal rather than on a name.
-    if !isCode(codeMask, offsetOf(starts, line, character)) { return LspAnalysis::noEdits() }
+    if !isCode(codeMask, offsetOf(starts, line, character)) { return null }
     val edits = new ArrayList[TextEdit]()
     val pattern = Pattern::compile("(?<![A-Za-z0-9_])" + Pattern::quote(word) + "(?![A-Za-z0-9_])")
     val lines = content.split("\n")
@@ -588,7 +593,7 @@ public:
         if isCode(codeMask, offsetOf(starts, n, m.start())) { edits.add(new TextEdit(range(n, m.start(), m.end()), newName)) }
       }
     }
-    return if edits.isEmpty() { LspAnalysis::noEdits() } else { edits }
+    return if edits.isEmpty() { null } else { edits }
   }
 
   def completions(lineText: String, character: Int, symbols: List[SymbolDefinition]): List[CompletionItem] {
@@ -614,11 +619,11 @@ public:
     return items
   }
 
-  def hoverText(word: String, definition: SymbolDefinition?): String {
+  def hoverText(word: String, definition: SymbolDefinition?): String? {
     if KEYWORDS.contains(word) { return "**Keyword**: `" + word + "`\n\n" + keywordDescription(word) }
     if BUILTIN_TYPES.contains(word) { return "**Type**: `" + word + "`\n\n" + typeDescription(word) }
     if STDLIB_CLASSES.contains(word) { return "**Module**: `" + word + "`\n\n" + moduleDescription(word) }
-    if definition == null { return LspAnalysis::noText() }
+    if definition == null { return null }
     val d = definition as SymbolDefinition
     val shown = if d.lineContent().isEmpty() { "" } else { "\n\n```onion\n" + d.lineContent() + "\n```" }
     return "**" + kindName(d.kind()) + "**: `" + d.name() + "`" + shown
@@ -645,7 +650,7 @@ public:
     return ""
   }
 
-  def signatureHelp(lineText: String, character: Int, definitions: List[SymbolDefinition]): SignatureHelp {
+  def signatureHelp(lineText: String, character: Int, definitions: List[SymbolDefinition]): SignatureHelp? {
     val signatures = new ArrayList[SignatureInformation]()
     foreach d in definitions {
       if d.kind() === SymbolKind::Method && !d.signature().isEmpty() {
@@ -656,7 +661,7 @@ public:
         signatures.add(info)
       }
     }
-    if signatures.isEmpty() { return LspAnalysis::noHelp() }
+    if signatures.isEmpty() { return null }
     val help = new SignatureHelp()
     help.setSignatures(signatures)
     help.setActiveSignature(0)
@@ -707,21 +712,21 @@ public:
     d.setRange(locationToRange(error.location(), content))
     d.setSeverity(DiagnosticSeverity::Error)
     d.setSource("onion")
-    val code: String? = LspAnalysis::errorCode(error)
-    if code != null { d.setCode(code as String) }
+    val code = error.errorCode()
+    if code.isDefined() { d.setCode(code.get()) }
     d.setMessage(error.message())
     return d
   }
 
   def warningDiagnostic(warning: CompileWarning, content: String): Diagnostic {
     // A library jar's effect-table warning is located in that jar: pin it to the top and say where.
-    val elsewhere = LspAnalysis::isLibraryTableWarning(warning)
+    val elsewhere = isLibraryTableWarning(warning)
     val location: onion.compiler.Location? = warning.location()
     val d = new Diagnostic()
     d.setRange(if elsewhere { range(0, 0, 0) } else { locationToRange(location, content) })
     d.setSeverity(DiagnosticSeverity::Warning)
     d.setSource("onion")
-    d.setCode(LspAnalysis::warningCode(warning))
+    d.setCode(warning.category().code())
     if elsewhere {
       val where = if location == null { 0 } else { (location as onion.compiler.Location).line() }
       d.setMessage("" + warning.sourceFile() + ":" + where + ": " + warning.message())

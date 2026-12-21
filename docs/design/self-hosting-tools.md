@@ -23,23 +23,23 @@ Scala reaches it through the `DocGeneration` interface. Scala keeps the command 
 | Model and pages of every `.on` file in the repository, against the Scala code (#3693) | identical |
 | The `oniondoc` specs (`OnionDocSpec`, `MarkdownSpec`, `DocCommentSpec`, `ProjectDocSpec`) | pass |
 
-## The language server's analysis
+## The language server
 
-`src/main/onion-late/onion/tools/lsp/OnionLspAnalysis.on` works out everything the language
-server reads from a document's text:
+The whole language server is written in Onion, in `src/main/onion-late/onion/tools/lsp/`:
 
-- the symbols it declares (definition, workspace symbols) and its outline;
-- completion, hover and signature help;
-- rename edits, skipping comments and string literals;
-- semantic tokens;
-- the range and text of each diagnostic.
+| File | What it does |
+|---|---|
+| `OnionLanguageServer.on` | `main`, the JSON-RPC wiring, the capabilities, the workspace service |
+| `OnionTextDocumentService.on` | open documents, validation through the compiler, every request handler |
+| `OnionLspAnalysis.on` | symbols, outline, completion, hover, signature help, rename, semantic tokens, diagnostic ranges |
+| `LspSymbols.on` | the symbol table, the semantic token legend, code regions |
+| `LspClasspaths.on` | the classpath of a project document (`onion.toml`) and of a script (`//> using dep`), resolved in the background |
 
-Scala reaches it through the `LspAnalysis` interface. The server, the protocol wiring, the
-semantic token legend and the classpath lookups stay in Scala.
+The only Scala left for it is `CompilerConfig.forEditor`, which builds the editor's compiler
+settings. The `onion-lsp` launcher still starts `onion.tools.lsp.OnionLanguageServer`.
 
-The interface names LSP4J types, so the compiler shares `org.eclipse.lsp4j.` between its own
-classes and the program it compiles, as it does ASM: otherwise `Range` in the interface and
-`Range` in the Onion class would be two types.
+The compiler shares `org.eclipse.lsp4j.` between its own classes and the program it compiles,
+as it does ASM, so an LSP4J type named on both sides is one type.
 
 | Check | Result |
 |---|---|

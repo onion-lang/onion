@@ -15,14 +15,12 @@ trait HistoryWrites {
 }
 
 object HistoryWrites {
-  private val chosen: HistoryWrites =
-    if (System.getProperty("onion.historywrites", "onion") == "scala") null
-    else
-      try Class.forName("onion.compiler.typing.OnionHistoryWrites").getConstructor().newInstance().asInstanceOf[HistoryWrites]
-      catch { case _: ClassNotFoundException => null }
+  private lazy val chosen: HistoryWrites =
+    try Class.forName("onion.compiler.typing.OnionHistoryWrites").getConstructor().newInstance().asInstanceOf[HistoryWrites]
+    catch { case e: ClassNotFoundException => throw new IllegalStateException("internal error: the history-write pass written in Onion is not on the classpath", e) }
 
-  /** The version written in Onion; null in the build step that compiles it, with `-Donion.historywrites=scala` and inside [[StandIns.run]]. */
-  def inOnion: HistoryWrites = if (chosen == null || StandIns.forced) null else chosen
+  /** The history-write pass, written in Onion (`OnionHistoryWrites.on`). */
+  def inOnion: HistoryWrites = chosen
 }
 
 /**

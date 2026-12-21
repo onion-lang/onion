@@ -18,16 +18,14 @@ private[typing] object HistoryPreorder {
   case object Unknown extends Verdict
 
   def classify(e: AST.Expression): Verdict = {
-    val inOnion = ContractPasses.inOnion
-    if (inOnion == null) standInClassify(e)
-    else inOnion.classifyHistory(e) match {
+    ContractPasses.inOnion.classifyHistory(e) match {
       case null => Unknown
       case ""   => Preorder
       case why  => NotPreorder(why)
     }
   }
 
-  /** The Scala stand-in for the Onion code ([[ContractPasses]]). */
+  /** The old Scala version, kept only for ContractPassesParitySpec; it goes with that spec. */
   def standInClassify(e: AST.Expression): Verdict = e match {
     case AST.LogicalAnd(_, l, r) => combine(standInClassify(l), standInClassify(r))
     case AST.GreaterOrEqual(_, l, r) => relation(">=", l, r)
@@ -44,12 +42,10 @@ private[typing] object HistoryPreorder {
    * field on the left (`old(n) <= n` is `(n, >=)`). Clauses of any other shape are skipped.
    */
   def simpleRelations(e: AST.Expression): List[(String, String)] = {
-    val inOnion = ContractPasses.inOnion
-    if (inOnion == null) standInSimpleRelations(e)
-    else inOnion.simpleRelations(e).grouped(2).map(p => (p(0), p(1))).toList
+    ContractPasses.inOnion.simpleRelations(e).grouped(2).map(p => (p(0), p(1))).toList
   }
 
-  /** The Scala stand-in for the Onion code ([[ContractPasses]]). */
+  /** The old Scala version, kept only for ContractPassesParitySpec; it goes with that spec. */
   def standInSimpleRelations(e: AST.Expression): List[(String, String)] = e match {
     case AST.LogicalAnd(_, l, r) => standInSimpleRelations(l) ++ standInSimpleRelations(r)
     case AST.GreaterOrEqual(_, l, r) => pair(">=", "<=", l, r)

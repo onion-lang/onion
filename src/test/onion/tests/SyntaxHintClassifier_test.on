@@ -1,0 +1,957 @@
+import {
+  java.util.concurrent.FutureTask
+  java.util.concurrent.TimeUnit
+  onion.compiler.parser.SyntaxHintRules
+  onion.test.FunSuite
+}
+
+record ClassifiedHint(key: String?, arguments: List[String])
+
+class SyntaxHintClassifierSpec extends FunSuite {
+  def classify(found: String, expected: String = "", context: String = "", sourceLine: String = "",
+               precedingText: String = "", followingText: String = ""): ClassifiedHint {
+    val parts = SyntaxHintRules::classify(found, expected, context, sourceLine, precedingText, followingText)
+    if parts == null { return new ClassifiedHint(null, []) }
+    return new ClassifiedHint(parts!!.get(0), parts!!.subList(1, parts!!.size()))
+  }
+
+  def bounded(before: String): ClassifiedHint {
+    val task = new FutureTask[ClassifiedHint](() -> classify("(", "\";\", <EOL>, <EOF>",
+      "(1)", "\"\"\".trim()(1)", before))
+    val thread = new Thread(task)
+    thread.setDaemon(true)
+    thread.start()
+    try { return task.get(10L, TimeUnit::SECONDS) }
+    finally { task.cancel(true) }
+  }
+
+public:
+  def this {
+    test("prefers extension-declaration advice over primitive static-call advice") {
+      val hint = classify(found = "Int", context = "Int.doubled(): Int {", sourceLine = "fun Int.doubled(): Int {")
+      assertEquals(hint.key(), "error.parsing.hint.fun_extension_declaration")
+      assertEquals(hint.arguments(), ["Int", "doubled"])
+    }
+
+    test("prefers foreach-parentheses advice over generic old-for-in advice") {
+      val hint = classify(found = "in", expected = "\",\"", sourceLine = "foreach (item in items) {")
+      assertEquals(hint.key(), "error.parsing.hint.foreach_parens")
+      assertEquals(hint.arguments(), [])
+    }
+
+    test("keeps generic old-for-in advice ahead of the control-flow family") {
+      val hint = classify(found = "in", sourceLine = "switch item in items {")
+      assertEquals(hint.key(), "error.parsing.hint.old_for_in")
+    }
+
+    test("prefers destructuring-foreach advice over generic C-style-for advice") {
+      val hint = classify(found = ",", sourceLine = "for (key, value) in entries {")
+      assertEquals(hint.key(), "error.parsing.hint.for_each_destructure")
+      assertEquals(hint.arguments(), ["key, value", "entries"])
+    }
+
+    test("strips the outer paren when the whole `for (vars in coll)` clause is wrapped") {
+      val hint = classify(found = ",", sourceLine = "for (key, value in entries) {")
+      assertEquals(hint.key(), "error.parsing.hint.for_each_destructure")
+      assertEquals(hint.arguments(), ["key, value", "entries"])
+    }
+
+    test("keeps a call's own parens when the collection is a function call") {
+      val hint = classify(found = ",", sourceLine = "for (key, value) in getEntries() {")
+      assertEquals(hint.key(), "error.parsing.hint.for_each_destructure")
+      assertEquals(hint.arguments(), ["key, value", "getEntries()"])
+    }
+
+    test("keeps a call's own parens when the whole wrapped clause's collection is a call") {
+      val hint = classify(found = ",", sourceLine = "for (key, value in getEntries()) {")
+      assertEquals(hint.key(), "error.parsing.hint.for_each_destructure")
+      assertEquals(hint.arguments(), ["key, value", "getEntries()"])
+    }
+
+    test("prefers enhanced-for advice over generic C-style-for advice") {
+      val hint = classify(found = "s", sourceLine = "for (String s : list) {")
+      assertEquals(hint.key(), "error.parsing.hint.java_style_enhanced_for")
+      assertEquals(hint.arguments(), ["s", "String", "list"])
+    }
+
+    test("recognizes an enhanced-for loop over a qualified/generic element type") {
+      val hint = classify(found = "entry", sourceLine = "for (Map.Entry[String, Int] entry : map.entrySet()) {")
+      assertEquals(hint.key(), "error.parsing.hint.java_style_enhanced_for")
+      assertEquals(hint.arguments(), ["entry", "Map.Entry[String, Int]", "map.entrySet()"])
+    }
+
+    test("prefers JS-style for-of advice over generic C-style-for advice") {
+      val hint = classify(found = "x", sourceLine = "for (const x of arr) {")
+      assertEquals(hint.key(), "error.parsing.hint.js_style_for_of")
+      assertEquals(hint.arguments(), ["x", "arr"])
+    }
+
+    test("recognizes a `let`-declared for-of loop over a call-expression collection") {
+      val hint = classify(found = "item", sourceLine = "for (let item of getItems()) {")
+      assertEquals(hint.key(), "error.parsing.hint.js_style_for_of")
+      assertEquals(hint.arguments(), ["item", "getItems()"])
+    }
+
+    test("recognizes a for-of loop with no declarator keyword") {
+      val hint = classify(found = "x", sourceLine = "for (x of arr) {")
+      assertEquals(hint.key(), "error.parsing.hint.js_style_for_of")
+      assertEquals(hint.arguments(), ["x", "arr"])
+    }
+
+    test("prefers for-of advice over the generic const-declaration hint when found is `const`") {
+      val hint = classify(found = "const", sourceLine = "for (const x of arr) {")
+      assertEquals(hint.key(), "error.parsing.hint.js_style_for_of")
+      assertEquals(hint.arguments(), ["x", "arr"])
+    }
+
+    test("keeps the generic const-declaration hint for an ordinary `const` statement") {
+      val hint = classify(found = "const", sourceLine = "const x = 1;")
+      assertEquals(hint.key(), "error.parsing.hint.js_style_const")
+      assertEquals(hint.arguments(), [])
+    }
+
+    test("captures Java-style import alias arguments in Onion order") {
+      val hint = classify(found = "=", expected = "\".\"", sourceLine = "Alias = java.lang.String;")
+      assertEquals(hint.key(), "error.parsing.hint.java_style_import_alias")
+      assertEquals(hint.arguments(), ["java.lang.String", "Alias"])
+    }
+
+    test("distinguishes Java-style methods from the nearby constructor fallback") {
+      val hint1 = classify(found = "(", expected = "\"def\"", sourceLine = "Widget build(")
+      assertEquals(hint1.key(), "error.parsing.hint.java_style_method")
+      assertEquals(hint1.arguments(), [])
+      val hint2 = classify(found = "(", expected = "\"def\"", sourceLine = "Widget(")
+      assertEquals(hint2.key(), "error.parsing.hint.java_style_constructor")
+      assertEquals(hint2.arguments(), [])
+    }
+
+    test("recognizes a Java/Kotlin/C#-style access modifier written directly before `def`") {
+      val hint1 = classify(found = "def", expected = "\":\"", sourceLine = "private def secret(): Int { return 1 }")
+      assertEquals(hint1.key(), "error.parsing.hint.modifier_before_def")
+      assertEquals(hint1.arguments(), ["private", "secret"])
+      val hint2 = classify(found = "def", expected = "\":\"", sourceLine = "public def secret(): Int { return 1 }")
+      assertEquals(hint2.key(), "error.parsing.hint.modifier_before_def")
+      assertEquals(hint2.arguments(), ["public", "secret"])
+      val hint3 = classify(found = "def", expected = "\":\"", sourceLine = "protected def helper(x: Int): Int { return x }")
+      assertEquals(hint3.key(), "error.parsing.hint.modifier_before_def")
+      assertEquals(hint3.arguments(), ["protected", "helper"])
+    }
+
+    test("does not misread `private`/`public`/`protected` as a modifier-before-def prefix when def isn't next") {
+      assertNotEquals(classify(found = "def", expected = "\":\"", context = "", sourceLine = "private val x: Int").key(), "error.parsing.hint.modifier_before_def")
+    }
+
+    test("recognizes an old arrow in a parenthesized trailing lambda") {
+      val hint = classify(found = "{", context = "{ (item) =>")
+      assertEquals(hint.key(), "error.parsing.hint.old_trailing_arrow")
+      assertEquals(hint.arguments(), [])
+    }
+
+    test("recognizes an old arrow in a standalone (non-trailing) lambda") {
+      val hint = classify(found = "=", expected = "<EOF>, <EOL>, \";\"", context = "=> x * 2", sourceLine = "val f = (x) => x * 2")
+      assertEquals(hint.key(), "error.parsing.hint.old_lambda_arrow")
+      assertEquals(hint.arguments(), [])
+    }
+
+    test("recognizes an old arrow in a bare-parameter standalone lambda") {
+      val hint = classify(found = "=", expected = "<EOF>, <EOL>, \";\"", context = "=> x * 2", sourceLine = "val f = x => x * 2")
+      assertEquals(hint.key(), "error.parsing.hint.old_lambda_arrow")
+    }
+
+    test("prefers the Ruby-style map-arrow reading when a `:` is expected next") {
+      assertNotEquals(classify(found = "=", expected = "<EOL>, \":\", \",\", \"]\"", context = "=> 1]", sourceLine = "val m = [\"a\" => 1]").key(), "error.parsing.hint.old_lambda_arrow")
+    }
+
+    test("keeps the reserved-word and missing-block fallbacks") {
+      val reserved = classify(found = "class", expected = "<ID>")
+      val block = classify(found = ")", expected = "\"{\"")
+      assertEquals(reserved.key(), "error.parsing.hint.reserved_word_identifier")
+      assertEquals(reserved.arguments(), ["class"])
+      assertEquals(block.key(), "error.parsing.hint.block_expected")
+      assertEquals(block.arguments(), [])
+    }
+
+    test("recognizes a C-style cast") {
+      val hint = classify(found = "o", expected = "<EOL>", sourceLine = "    val s: String = (String) o")
+      assertEquals(hint.key(), "error.parsing.hint.c_style_cast")
+      assertEquals(hint.arguments(), ["String"])
+    }
+
+    test("recognizes a C-style cast of a generic type") {
+      val hint = classify(found = "coll", expected = "<EOL>", sourceLine = "val xs = (List[String]) coll")
+      assertEquals(hint.key(), "error.parsing.hint.c_style_cast")
+      assertEquals(hint.arguments(), ["List[String]"])
+    }
+
+    test("recognizes a Java-style `instanceof` type check") {
+      val hint = classify(found = "instanceof", expected = "\"{\"", sourceLine = "    if x instanceof String {")
+      assertEquals(hint.key(), "error.parsing.hint.instanceof_not_supported")
+      assertEquals(hint.arguments(), ["x", "String"])
+    }
+
+    test("recognizes an `instanceof` check on a method call result") {
+      val hint = classify(found = "instanceof", expected = "\"{\"", sourceLine = "    if get() instanceof Foo {")
+      assertEquals(hint.key(), "error.parsing.hint.instanceof_not_supported")
+      assertEquals(hint.arguments(), ["get()", "Foo"])
+    }
+
+    test("does not flag `instanceof` used as an ordinary identifier") {
+      assertNotEquals(classify(found = "instanceof", expected = "\"=\"", context = "", sourceLine = "val instanceof: Int").key(), "error.parsing.hint.instanceof_not_supported")
+    }
+
+    test("recognizes a Java/C#/Kotlin-style `public` modifier before a class declaration") {
+      val hint = classify(found = "public", expected = "\"abstract\", \"class\", \"record\", \"def\"", sourceLine = "public class Foo {")
+      assertEquals(hint.key(), "error.parsing.hint.access_modifier_before_declaration")
+      assertEquals(hint.arguments(), ["public"])
+    }
+
+    test("recognizes a `private` modifier before a record declaration") {
+      val hint = classify(found = "private", expected = "\"abstract\", \"class\", \"record\", \"def\"", sourceLine = "private record Point(x: Int, y: Int)")
+      assertEquals(hint.key(), "error.parsing.hint.access_modifier_before_declaration")
+      assertEquals(hint.arguments(), ["private"])
+    }
+
+    test("recognizes a `protected` modifier before an interface declaration") {
+      val hint = classify(found = "protected", expected = "\"abstract\", \"class\", \"record\", \"def\"", sourceLine = "protected interface Shape {")
+      assertEquals(hint.key(), "error.parsing.hint.access_modifier_before_declaration")
+      assertEquals(hint.arguments(), ["protected"])
+    }
+
+    test("does not flag `public` when it isn't followed by a stray type-declaration expectation") {
+      assertNotEquals(classify(found = "public", expected = "\":\"", context = "", sourceLine = "public").key(), "error.parsing.hint.access_modifier_before_declaration")
+    }
+
+    test("recognizes a Python/Rust/TypeScript-style `-> Type` return type arrow") {
+      val hint = classify(found = "->", expected = "\"=\"", sourceLine = "  def bar(x: Int) -> Int {")
+      assertEquals(hint.key(), "error.parsing.hint.python_style_return_arrow")
+      assertEquals(hint.arguments(), ["bar", "Int"])
+    }
+
+    test("recognizes a Python-style `def name():` with no return type before the block") {
+      val hint = classify(found = "\n", expected = "\"Boolean\", \"Byte\", \"Char\", \"Double\", ... (11 more)", sourceLine = "  def foo():")
+      assertEquals(hint.key(), "error.parsing.hint.dangling_return_type_colon")
+      assertEquals(hint.arguments(), ["foo"])
+    }
+
+    test("does not flag a method colon that already has a same-line return type") {
+      assert(classify(found = "\n", expected = "\"Boolean\", \"Byte\", \"Char\", \"Double\", ... (11 more)", context = "", sourceLine = "  def foo(): Int {").key() == null)
+    }
+
+    test("does not confuse the real `(expr as Type)` cast with a C-style cast") {
+      assert(classify(found = "as", expected = "\")\"", context = "", sourceLine = "val s: String = (o as String)").key() == null)
+    }
+
+    test("recognizes a parameter missing its type annotation, not a Java-style method") {
+      val hint = classify(found = ")", expected = "\":\"", sourceLine = "def foo(x): Int {")
+      assertEquals(hint.key(), "error.parsing.hint.missing_parameter_type")
+      assertEquals(hint.arguments(), ["x"])
+    }
+
+    test("does not confuse a fully-typed parameter list with a missing-type parameter") {
+      assertEquals(classify(found = ":", expected = "\"def\"", context = "", sourceLine = "  void foo(x: Int) {").key(), "error.parsing.hint.java_style_method")
+    }
+
+    test("recognizes a C#/Python-style `using` resource statement") {
+      val hint = classify(found = "r", sourceLine = "using r = new Res() {")
+      assertEquals(hint.key(), "error.parsing.hint.using_resource_statement")
+      assertEquals(hint.arguments(), ["r", "new Res()"])
+    }
+
+    test("recognizes a C#-style `using` namespace-import directive") {
+      val hint = classify(found = "System", expected = "<EOF>, <EOL>, \";\"", sourceLine = "using System.Collections.Generic;")
+      assertEquals(hint.key(), "error.parsing.hint.csharp_style_using_import")
+      assertEquals(hint.arguments(), ["System.Collections.Generic"])
+    }
+
+    test("does not confuse a C#-style resource `using` statement with the import-directive form") {
+      assertEquals(classify(found = "r", sourceLine = "using r = new Res() {").key(), "error.parsing.hint.using_resource_statement")
+    }
+
+    test("recognizes a Java/Kotlin/C#-style dotted `package` declaration") {
+      val hint = classify(found = "com", expected = "<EOF>, <EOL>, \";\"", sourceLine = "package com.example.app;")
+      assertEquals(hint.key(), "error.parsing.hint.package_declaration")
+      assertEquals(hint.arguments(), ["com.example.app"])
+    }
+
+    test("recognizes a Go-style bare `package main` declaration") {
+      val hint = classify(found = "main", expected = "<EOF>, <EOL>, \";\"", sourceLine = "package main")
+      assertEquals(hint.key(), "error.parsing.hint.package_declaration")
+      assertEquals(hint.arguments(), ["main"])
+    }
+
+    test("recognizes a Python-style `from ... import ...` statement") {
+      val hint = classify(found = "import", expected = "<EOF>, <EOL>, \";\"", sourceLine = "from os import path")
+      assertEquals(hint.key(), "error.parsing.hint.python_style_from_import")
+      assertEquals(hint.arguments(), ["os.path", "os", "path"])
+    }
+
+    test("recognizes a Python-style `from ... import ...` statement with a wildcard") {
+      val hint = classify(found = "import", sourceLine = "from os.path import *")
+      assertEquals(hint.key(), "error.parsing.hint.python_style_from_import")
+      assertEquals(hint.arguments(), ["os.path.*", "os.path", "*"])
+    }
+
+    test("recognizes a Python-style `from ... import ...` statement with multiple names") {
+      val hint = classify(found = "import", sourceLine = "from os.path import join, exists")
+      assertEquals(hint.key(), "error.parsing.hint.python_style_from_import")
+      assertEquals(hint.arguments(), ["os.path.join; os.path.exists", "os.path", "join, exists"])
+    }
+
+    test("recognizes a Go-style `:=` short variable declaration") {
+      val hint = classify(found = ":", expected = "<EOL>, \";\", <EOF>", sourceLine = "x := 5")
+      assertEquals(hint.key(), "error.parsing.hint.go_style_short_var_decl")
+      assertEquals(hint.arguments(), ["x", "5"])
+    }
+
+    test("recognizes a Rust-style `val mut` declaration") {
+      val hint = classify(found = "x", expected = "\"=\", \":\"", sourceLine = "val mut x = 5")
+      assertEquals(hint.key(), "error.parsing.hint.rust_style_mut")
+      assertEquals(hint.arguments(), ["val", "x"])
+    }
+
+    test("recognizes a Rust-style `var mut` declaration") {
+      val hint = classify(found = "count", expected = "\"=\", \":\"", sourceLine = "var mut count = 0")
+      assertEquals(hint.key(), "error.parsing.hint.rust_style_mut")
+      assertEquals(hint.arguments(), ["var", "count"])
+    }
+
+    test("recognizes a Ruby-style `unless` statement") {
+      val hint = classify(found = "unless", expected = "<ID>", sourceLine = "unless done {")
+      assertEquals(hint.key(), "error.parsing.hint.unless_not_supported")
+      assertEquals(hint.arguments(), [])
+    }
+
+    test("recognizes a Ruby-style `until` loop") {
+      val hint = classify(found = "until", expected = "<ID>", sourceLine = "until done {")
+      assertEquals(hint.key(), "error.parsing.hint.until_not_supported")
+      assertEquals(hint.arguments(), [])
+    }
+
+    test("recognizes a Ruby-style `elsif` clause") {
+      val hint = classify(found = "x", expected = "<EOF>, <EOL>, \";\"", sourceLine = "} elsif x == 2 {")
+      assertEquals(hint.key(), "error.parsing.hint.elsif_not_supported")
+      assertEquals(hint.arguments(), [])
+    }
+
+    test("recognizes a PHP-style `elseif` clause") {
+      val hint = classify(found = "x", expected = "<EOF>, <EOL>, \";\"", sourceLine = "} elseif x == 2 {")
+      assertEquals(hint.key(), "error.parsing.hint.elseif_not_supported")
+      assertEquals(hint.arguments(), [])
+    }
+
+    test("keeps unsupported control-flow advice ahead of the generic block fallback") {
+      val hint = classify(found = ")", expected = "\"{\"", sourceLine = "switch (value) {")
+      assertEquals(hint.key(), "error.parsing.hint.switch_not_supported")
+    }
+
+    test("recognizes a Python-style `not` boolean negation in an `if` condition") {
+      val hint = classify(found = "done", expected = "\"{\"", sourceLine = "if not done {")
+      assertEquals(hint.key(), "error.parsing.hint.not_operator")
+      assertEquals(hint.arguments(), [])
+    }
+
+    test("recognizes a Python-style `not` boolean negation in a `while` condition") {
+      val hint = classify(found = "empty", expected = "\"{\"", sourceLine = "while not empty {")
+      assertEquals(hint.key(), "error.parsing.hint.not_operator")
+      assertEquals(hint.arguments(), [])
+    }
+
+    test("recognizes a Python-style `not` boolean negation in an `else if` condition") {
+      val hint = classify(found = "ready", expected = "\"{\"", sourceLine = "else if not ready {")
+      assertEquals(hint.key(), "error.parsing.hint.not_operator")
+      assertEquals(hint.arguments(), [])
+    }
+
+    test("recognizes a TypeScript-style optional field `name?: Type`") {
+      val hint = classify(found = "?:", expected = "\":\"", sourceLine = "  var name?: String")
+      assertEquals(hint.key(), "error.parsing.hint.typescript_style_optional_annotation")
+      assertEquals(hint.arguments(), ["name", "String"])
+    }
+
+    test("recognizes a TypeScript-style optional parameter `name?: Type`") {
+      val hint = classify(found = "?:", expected = "\":\"", sourceLine = "  def bar(count?: Int): Int {")
+      assertEquals(hint.key(), "error.parsing.hint.typescript_style_optional_annotation")
+      assertEquals(hint.arguments(), ["count", "Int"])
+    }
+
+    test("does not flag a real Elvis expression that happens to precede a colon-expecting context") {
+      assertNotEquals(classify(found = "?:", expected = "\",\"", context = "", sourceLine = "  val x = a ?: b").key(), "error.parsing.hint.typescript_style_optional_annotation")
+    }
+
+    test("recognizes a JS/TS/Kotlin-style `??` nullish-coalescing operator") {
+      val hint = classify(found = "?", expected = "<EOF>, <EOL>, \";\"", context = "?? 5", sourceLine = "val b: Int = a ?? 5")
+      assertEquals(hint.key(), "error.parsing.hint.nullish_coalescing")
+    }
+
+    test("keeps the plain ternary hint for a lone `?` that isn't `??`") {
+      val hint = classify(found = "?", context = "? 1 : 2", sourceLine = "val y = (x > 3) ? 1 : 0")
+      assertEquals(hint.key(), "error.parsing.hint.ternary")
+    }
+
+    test("recognizes a `?` right after a grouped/function type's closing paren") {
+      val hint = classify(found = "?", expected = "\"->\"", context = "? = null", sourceLine = "  val fn: ((Int) -> Int)? = null")
+      assertEquals(hint.key(), "error.parsing.hint.nullable_grouped_type")
+    }
+
+    test("also recognizes it for a plain parenthesized (non-function) type") {
+      val hint = classify(found = "?", expected = "\"->\"", context = "? = null", sourceLine = "  val x: (String)? = null")
+      assertEquals(hint.key(), "error.parsing.hint.nullable_grouped_type")
+    }
+
+    test("does not flag `?` as a grouped-type mistake when `->` isn't what's expected") {
+      val hint = classify(found = "?", context = "? 1 : 2", sourceLine = "val y = (x > 3) ? 1 : 0")
+      assertNotEquals(hint.key(), "error.parsing.hint.nullable_grouped_type")
+    }
+
+    test("does not flag `not` when no block is expected next") {
+      assert(classify(found = "x", expected = "\";\"", context = "", sourceLine = "if not x").key() == null)
+    }
+
+    test("recognizes a call applied to a call's result: `mk()()`") {
+      val hint = classify(found = "(", expected = "\")\"", context = "())", sourceLine = "println(mk()())")
+      assertEquals(hint.key(), "error.parsing.hint.call_result_call")
+    }
+
+    test("does not flag a `(` that does not follow a `)`") {
+      assertNotEquals(classify(found = "(", expected = "\")\"", context = "(x)", sourceLine = "println(a (x)").key(), "error.parsing.hint.call_result_call")
+    }
+
+    test("names the callee in the call-result hint") {
+      val hint = classify(found = "(", expected = "\")\"", context = "(2))", sourceLine = "println(adder(1)(2))")
+      assertEquals(hint.key(), "error.parsing.hint.call_result_call")
+      assertEquals(hint.arguments().subList(0, 2), ["adder(1)", "2"])
+    }
+
+    test("quotes a parenthesized first call as written: `(mk())()`") {
+      assert(classify(found = "(", expected = "\")\"", context = "())", sourceLine = "println((mk())())").key() != null)
+      assertEquals(classify(found = "(", expected = "\")\"", context = "())", sourceLine = "println((mk())())").arguments().subList(0, 2), ["(mk())", ""])
+    }
+
+    test("quotes the whole callee chain of the first call") {
+      val statementEnd = "\";\", <EOL>, <EOF>, \"}\""
+      val hint1 = classify(found = "(", expected = statementEnd, context = "()", sourceLine = "val v = obj.f()()")
+      assertEquals(hint1.key(), "error.parsing.hint.call_result_call")
+      assertEquals(hint1.arguments().subList(0, 2), ["obj.f()", ""])
+      val hint2 = classify(found = "(", expected = statementEnd, context = "(2, 3)", sourceLine = "val v = a.b().c(1)(2, 3)")
+      assertEquals(hint2.key(), "error.parsing.hint.call_result_call")
+      assertEquals(hint2.arguments().subList(0, 2), ["a.b().c(1)", "2, 3"])
+      val hint3 = classify(found = "(", expected = statementEnd, context = "(2)", sourceLine = "val v = Strings::id(f(1))(2)")
+      assertEquals(hint3.key(), "error.parsing.hint.call_result_call")
+      assertEquals(hint3.arguments().subList(0, 2), ["Strings::id(f(1))", "2"])
+      val hint4 = classify(found = "(", expected = statementEnd, context = "()", sourceLine = "val v = new Foo()()")
+      assertEquals(hint4.key(), "error.parsing.hint.call_result_call")
+      assertEquals(hint4.arguments().subList(0, 2), ["new Foo()", ""])
+      val hint5 = classify(found = "(", expected = statementEnd, context = "(y)", sourceLine = "val v = x?.f()(y)")
+      assertEquals(hint5.key(), "error.parsing.hint.call_result_call")
+      assertEquals(hint5.arguments().subList(0, 2), ["x?.f()", "y"])
+    }
+
+    test("leaves the name out when the first expression names nothing: `(1 + 2)(3)`") {
+      val hint = classify(found = "(", expected = "\")\"", context = "(3))", sourceLine = "println((1 + 2)(3))")
+      assertEquals(hint.key(), "error.parsing.hint.call_result_call_unnamed")
+      assertEquals(hint.arguments().subList(0, 1), ["3"])
+    }
+
+    test("writes `...` for second-call arguments that do not close on the line") {
+      assert(classify(found = "(", expected = "\")\"", context = "(1,", sourceLine = "println(mk()(1,").key() != null)
+      assertEquals(classify(found = "(", expected = "\")\"", context = "(1,", sourceLine = "println(mk()(1,").arguments().subList(0, 2), ["mk()", "..."])
+    }
+
+    test("keeps the `switch`/`unless`/`until`/`match` hints for `keyword (x)(...)`") {
+      val statementEnd = "\";\", <EOL>, <EOF>, \"}\""
+      assertEquals(classify("(", statementEnd, "(1)", "switch (x)(1)").key(), "error.parsing.hint.switch_not_supported")
+      assertEquals(classify("(", statementEnd, "(println(1))", "unless (x)(println(1))").key(), "error.parsing.hint.unless_not_supported")
+      assertEquals(classify("(", statementEnd, "(println(1))", "until (x)(println(1))").key(), "error.parsing.hint.until_not_supported")
+      assertEquals(classify("(", statementEnd, "(y)", "match (x)(y)").key(), "error.parsing.hint.match_not_supported")
+    }
+
+    test("keeps the block hint for `if (c) (` rather than the call-result hint") {
+      assertEquals(classify(found = "(", expected = "\"{\"", context = "(println(\"a\"))", sourceLine = "if (x > 1) (println(\"a\"))").key(), "error.parsing.hint.block_expected")
+    }
+
+    test("keeps the C-style cast hint for `(String)(o)` rather than the call-result hint") {
+      assertEquals(classify(found = "(", expected = "<EOL>", context = "(o)", sourceLine = "val x = (String)(o)").key(), "error.parsing.hint.c_style_cast")
+    }
+
+    test("does not give the call-result hint for a curried-looking `def f(a: Int)(b: Int)`") {
+      assertNotEquals(classify(found = "(", expected = "\":\"", context = "(b: Int): Int = a + b", sourceLine = "def f(a: Int)(b: Int): Int = a + b").key(), "error.parsing.hint.call_result_call")
+    }
+
+    test("gives no call-result hint inside any declaration header (#2789 rule)") {
+      val statementEnd = "\";\", <EOL>, <EOF>"
+      assertNotEquals(classify("(", statementEnd, "(x: Int): Int = f(x)", "def apply(f: (Int) -> Int)(x: Int): Int = f(x)").key(), "error.parsing.hint.call_result_call")
+      assertNotEquals(classify("(", statementEnd, "(x: Int): Int = f(x)", "def apply(f: (Int) -> Int)(x: Int): Int = f(x)").key(), "error.parsing.hint.call_result_call_unnamed")
+      assertNotEquals(classify("(", statementEnd, "(b: T): T = a", "def f[T extends Comparable[T]](a: T)(b: T): T = a").key(), "error.parsing.hint.call_result_call")
+      assertNotEquals(classify("(", statementEnd, "(b: T): T = a", "def f[T extends Comparable[T]](a: T)(b: T): T = a").key(), "error.parsing.hint.call_result_call_unnamed")
+      assertNotEquals(classify("(", statementEnd, "(b: Int): Int = a", "def f(a: Int = g(1))(b: Int): Int = a").key(), "error.parsing.hint.call_result_call")
+      assertNotEquals(classify("(", statementEnd, "(b: Int): Int = a", "def f(a: Int = g(1))(b: Int): Int = a").key(), "error.parsing.hint.call_result_call_unnamed")
+      assertNotEquals(classify("(", "\"}\"", "(y: Int) }", "enum E { case A(x: Int)(y: Int) }").key(), "error.parsing.hint.call_result_call")
+      assertNotEquals(classify("(", "\"}\"", "(y: Int) }", "enum E { case A(x: Int)(y: Int) }").key(), "error.parsing.hint.call_result_call_unnamed")
+      assertNotEquals(classify("(", statementEnd, "(b: Int): Int = a", "public: static def f(a: Int)(b: Int): Int = a").key(), "error.parsing.hint.call_result_call")
+      assertNotEquals(classify("(", statementEnd, "(b: Int): Int = a", "public: static def f(a: Int)(b: Int): Int = a").key(), "error.parsing.hint.call_result_call_unnamed")
+      assertNotEquals(classify("(", statementEnd, "(b: Int)", "record R(a: Int)(b: Int)").key(), "error.parsing.hint.call_result_call")
+      assertNotEquals(classify("(", statementEnd, "(b: Int)", "record R(a: Int)(b: Int)").key(), "error.parsing.hint.call_result_call_unnamed")
+    }
+
+    test("still gives the call-result hint in a body on a declaration line") {
+      val statementEnd = "\";\", <EOL>, <EOF>, \"}\""
+      val hint1 = classify(found = "(", expected = statementEnd, context = "()", sourceLine = "def g(): Int = mk()()")
+      assertEquals(hint1.key(), "error.parsing.hint.call_result_call")
+      assertEquals(hint1.arguments().subList(0, 2), ["mk()", ""])
+      val hint2 = classify(found = "(", expected = statementEnd, context = "(2) }", sourceLine = "def g(a: Int = 1): Int { return adder(a)(2) }")
+      assertEquals(hint2.key(), "error.parsing.hint.call_result_call")
+      assertEquals(hint2.arguments().subList(0, 2), ["adder(a)", "2"])
+      val hint3 = classify(found = "(", expected = statementEnd, context = "(3) }", sourceLine = "select v { case 1: mk()(3) }")
+      assertEquals(hint3.key(), "error.parsing.hint.call_result_call")
+      assertEquals(hint3.arguments().subList(0, 2), ["mk()", "3"])
+      val hint4 = classify(found = "(", expected = statementEnd, context = "(x) }", sourceLine = "val h = xs.map { x -> mk()(x) }")
+      assertEquals(hint4.key(), "error.parsing.hint.call_result_call")
+      assertEquals(hint4.arguments().subList(0, 2), ["mk()", "x"])
+    }
+
+    test("does not count brackets inside string or char literals or comments in the first call") {
+      val hint1 = classify(found = "(", expected = "\")\"", context = "(1))", sourceLine = "println(wrap(\")\")(1))")
+      assertEquals(hint1.key(), "error.parsing.hint.call_result_call")
+      assertEquals(hint1.arguments().subList(0, 2), ["wrap(\")\")", "1"])
+      val hint2 = classify(found = "(", expected = "\")\"", context = "(1))", sourceLine = "println(foo(\"(a\")(1))")
+      assertEquals(hint2.key(), "error.parsing.hint.call_result_call")
+      assertEquals(hint2.arguments().subList(0, 2), ["foo(\"(a\")", "1"])
+      val hint3 = classify(found = "(", expected = "\")\"", context = "(1))", sourceLine = "println(foo(\"\\\")\")(1))")
+      assertEquals(hint3.key(), "error.parsing.hint.call_result_call")
+      assertEquals(hint3.arguments().subList(0, 2), ["foo(\"\\\")\")", "1"])
+      val hint4 = classify(found = "(", expected = "\")\"", context = "(1))", sourceLine = "println(foo(')')(1))")
+      assertEquals(hint4.key(), "error.parsing.hint.call_result_call")
+      assertEquals(hint4.arguments().subList(0, 2), ["foo(')')", "1"])
+      val hint5 = classify(found = "(", expected = "\")\"", context = "(2))", sourceLine = "println(foo(1 /* ) */)(2))")
+      assertEquals(hint5.key(), "error.parsing.hint.call_result_call")
+      assertEquals(hint5.arguments().subList(0, 2), ["foo(1 /* ) */)", "2"])
+    }
+
+    test("reads a string inside `#" + "{...}` interpolation as code, not as the end of the outer string (#3138 block 7)") {
+      val hint1 = classify(found = "(", expected = "\")\"", context = "(1))", sourceLine = "println(wrap(\"#" + "{g(\"(x\")}\")(1))")
+      assertEquals(hint1.key(), "error.parsing.hint.call_result_call")
+      assertEquals(hint1.arguments().subList(0, 2), ["wrap(\"#" + "{g(\"(x\")}\")", "1"])
+      val hint2 = classify(found = "(", expected = "\")\"", context = "(1))", sourceLine = "println(wrap(\"a#" + "{g(\")\")}b\")(1))")
+      assertEquals(hint2.key(), "error.parsing.hint.call_result_call")
+      assertEquals(hint2.arguments().subList(0, 2), ["wrap(\"a#" + "{g(\")\")}b\")", "1"])
+      val hint3 = classify(found = "(", expected = "\")\"", context = "(1))", sourceLine = "println(wrap(\"#" + "{ m[\"k(\"] }\")(1))")
+      assertEquals(hint3.key(), "error.parsing.hint.call_result_call")
+      assertEquals(hint3.arguments().subList(0, 2), ["wrap(\"#" + "{ m[\"k(\"] }\")", "1"])
+    }
+
+    test("does not cut the second call's arguments at a `)` inside a string") {
+      assert(classify(found = "(", expected = "\")\"", context = "(\"a)(b\"))", sourceLine = "println(foo(1)(\"a)(b\"))").key() != null)
+      assertEquals(classify(found = "(", expected = "\")\"", context = "(\"a)(b\"))", sourceLine = "println(foo(1)(\"a)(b\"))").arguments().subList(0, 2), ["foo(1)", "\"a)(b\""])
+    }
+
+    test("terminates on a line that closes a multi-line string: `\"\"\".trim()(1)` (#3138 block 6)") {
+      assertEquals(bounded("val s = \"\"\"\nhello\n").key(), "error.parsing.hint.call_result_call_unnamed")
+      bounded("")
+    }
+
+    test("does not cut the second call's arguments at a `)` in a char literal or comment") {
+      assert(classify(found = "(", expected = "\")\"", context = "(')'))", sourceLine = "println(wrap(\"a\")(')'))").key() != null)
+      assertEquals(classify(found = "(", expected = "\")\"", context = "(')'))", sourceLine = "println(wrap(\"a\")(')'))").arguments().subList(0, 2), ["wrap(\"a\")", "')'"])
+      assert(classify(found = "(", expected = "\")\"", context = "(1 /* ) */ + 2))", sourceLine = "println(wrap(\"a\")(1 /* ) */ + 2))").key() != null)
+      assertEquals(classify(found = "(", expected = "\")\"", context = "(1 /* ) */ + 2))", sourceLine = "println(wrap(\"a\")(1 /* ) */ + 2))").arguments().subList(0, 2), ["wrap(\"a\")", "1 /* ) */ + 2"])
+    }
+
+    test("keeps `missing_call_parens` for a bare call with spaced arguments: `print (x) (y)`") {
+      assertEquals(classify(found = "(", expected = "\";\", <EOL>, <EOF>", context = "(y)", sourceLine = "print (x) (y)").key(), "error.parsing.hint.missing_call_parens")
+    }
+
+    test("ignores a declaration keyword inside a string literal: `println(\"def\"); println(mk()(1))`") {
+      val hint = classify(found = "(", expected = "\")\"", context = "(1))", sourceLine = "println(\"def\"); println(mk()(1))")
+      assertEquals(hint.key(), "error.parsing.hint.call_result_call")
+      assertEquals(hint.arguments().subList(0, 2), ["mk()", "1"])
+    }
+
+    test("gives no call-result hint in a declaration header that wraps onto earlier lines") {
+      val statementEnd = "\";\", <EOL>, <EOF>"
+      val key0 = classify("(", statementEnd, "(c: Int): Int = a + b", "      b: Int)(c: Int): Int = a + b", "def f(a: Int,\n").key()
+      assertNotEquals(key0, "error.parsing.hint.call_result_call")
+      assertNotEquals(key0, "error.parsing.hint.call_result_call_unnamed")
+      val key1 = classify("(", statementEnd, "(b: Int): Int = a", "  a: Int)(b: Int): Int = a", "def f(\n").key()
+      assertNotEquals(key1, "error.parsing.hint.call_result_call")
+      assertNotEquals(key1, "error.parsing.hint.call_result_call_unnamed")
+      val key2 = classify("(", statementEnd, "(z: Int)", "         y: Int)(z: Int)", "enum E {\n  case A(x: Int,\n").key()
+      assertNotEquals(key2, "error.parsing.hint.call_result_call")
+      assertNotEquals(key2, "error.parsing.hint.call_result_call_unnamed")
+    }
+
+    test("still gives the call-result hint for a call whose arguments wrap") {
+      val hint = classify("(", "\";\", <EOL>, <EOF>, \"}\"", "(3)", "     2)(3)", "def main(): void {\n  val v = foo(1,\n")
+      assertEquals(hint.key(), "error.parsing.hint.call_result_call_unnamed")
+    }
+
+    test("suggests a `val` name the file does not already use") {
+      assert(classify(found = "(", expected = "\";\", <EOL>, <EOF>", context = "()", sourceLine = "def g(): Int = mk()()").key() != null)
+      assertEquals(classify(found = "(", expected = "\";\", <EOL>, <EOF>", context = "()", sourceLine = "def g(): Int = mk()()").arguments(), ["mk()", "", "f", ".call"])
+      assert(classify("(", "\")\"", "(2))", "println(adder(1)(2))", "def f(x: Int): Int = x\ndef fn(): Int = 0\n", "\ndef callee(): Int = f1()\n").key() != null)
+      assertEquals(classify("(", "\")\"", "(2))", "println(adder(1)(2))", "def f(x: Int): Int = x\ndef fn(): Int = 0\n", "\ndef callee(): Int = f1()\n").arguments(), ["adder(1)", "2", "f2", ".call"])
+      assert(classify(found = "(", expected = "\")\"", context = "(3))", sourceLine = "println((1 + 2)(3))").key() != null)
+      assertEquals(classify(found = "(", expected = "\")\"", context = "(3))", sourceLine = "println((1 + 2)(3))").arguments(), ["3", "f"])
+    }
+
+    test("suggests `?.call` after a safe call: `x?.f()(y)`") {
+      assert(classify(found = "(", expected = "\";\", <EOL>, <EOF>", context = "(y)", sourceLine = "val v = x?.f()(y)").key() != null)
+      assertEquals(classify(found = "(", expected = "\";\", <EOL>, <EOF>", context = "(y)", sourceLine = "val v = x?.f()(y)").arguments(), ["x?.f()", "y", "fn", "?.call"])
+    }
+
+    test("recognizes a JS/Python-style `typeof` operator in an `if` condition") {
+      val hint = classify(found = "x", expected = "\"{\"", sourceLine = "if typeof x == \"Int\" {")
+      assertEquals(hint.key(), "error.parsing.hint.typeof_not_supported")
+      assertEquals(hint.arguments(), ["x"])
+    }
+
+    test("recognizes a JS/Python-style `typeof` operator in a `while` condition") {
+      val hint = classify(found = "y", expected = "\"{\"", sourceLine = "while typeof y == \"String\" {")
+      assertEquals(hint.key(), "error.parsing.hint.typeof_not_supported")
+      assertEquals(hint.arguments(), ["y"])
+    }
+
+    test("recognizes a JS/Python-style `typeof` operator in an `else if` condition") {
+      val hint = classify(found = "z", expected = "\"{\"", sourceLine = "else if typeof z == \"Boolean\" {")
+      assertEquals(hint.key(), "error.parsing.hint.typeof_not_supported")
+      assertEquals(hint.arguments(), ["z"])
+    }
+
+    test("does not flag `typeof` when no block is expected next") {
+      assert(classify(found = "x", expected = "\";\"", context = "", sourceLine = "if typeof x").key() == null)
+    }
+
+    test("recognizes a Python-style `if cond:` header with a trailing colon") {
+      val hint = classify(found = ":", expected = "\"{\"", sourceLine = "    if args.length > 0:")
+      assertEquals(hint.key(), "error.parsing.hint.python_style_colon_block")
+      assertEquals(hint.arguments(), ["if", "args.length > 0"])
+    }
+
+    test("recognizes a Python-style `while cond:` header with a trailing colon") {
+      val hint = classify(found = ":", expected = "\"{\"", sourceLine = "while x > 0:")
+      assertEquals(hint.key(), "error.parsing.hint.python_style_colon_block")
+      assertEquals(hint.arguments(), ["while", "x > 0"])
+    }
+
+    test("recognizes a Python-style `else if cond:` header with a trailing colon") {
+      val hint = classify(found = ":", expected = "\"{\"", sourceLine = "else if x > 0:")
+      assertEquals(hint.key(), "error.parsing.hint.python_style_colon_block")
+      assertEquals(hint.arguments(), ["else if", "x > 0"])
+    }
+
+    test("prefers the `not`-operator hint over the colon-block hint when both apply") {
+      val hint = classify(found = ":", expected = "\"{\"", sourceLine = "if not done:")
+      assertEquals(hint.key(), "error.parsing.hint.not_operator")
+    }
+
+    test("keeps the colon-block hint out of a case type pattern") {
+      assertNotEquals(classify(found = ":", expected = "\"{\"", context = "", sourceLine = "case s: String:").key(), "error.parsing.hint.python_style_colon_block")
+    }
+
+    test("recognizes a Python-style `class Foo:` header with a trailing colon") {
+      val hint = classify(found = ":", expected = "<EOF>, \"extends\", \";\", \"{\"", sourceLine = "class Foo:")
+      assertEquals(hint.key(), "error.parsing.hint.python_style_colon_block")
+      assertEquals(hint.arguments(), ["class", "Foo"])
+    }
+
+    test("recognizes a Python-style `class Foo(x: Int):` header with a primary constructor") {
+      val hint = classify(found = ":", expected = "<EOF>, \"extends\", \";\", \"{\"", sourceLine = "class Foo(x: Int):")
+      assertEquals(hint.key(), "error.parsing.hint.python_style_colon_block")
+      assertEquals(hint.arguments(), ["class", "Foo(x: Int)"])
+    }
+
+    test("keeps the old-extends hint for a real `class Foo: Bar` superclass mistake") {
+      val hint = classify(found = ":", expected = "<EOF>, \"extends\", \";\", \"{\"", sourceLine = "class Foo: Bar {")
+      assertEquals(hint.key(), "error.parsing.hint.old_extends")
+    }
+
+    test("recognizes a Python-style `lambda x: expr` expression") {
+      val hint = classify(found = "x", expected = "<EOF>, <EOL>, \";\"", sourceLine = "val f = lambda x: x + 1")
+      assertEquals(hint.key(), "error.parsing.hint.python_style_lambda")
+      assertEquals(hint.arguments(), ["x", "x + 1"])
+    }
+
+    test("recognizes a Python-style multi-parameter `lambda x, y: expr` expression") {
+      val hint = classify(found = "x", expected = "<EOF>, <EOL>, \";\"", sourceLine = "val f = lambda x, y: x + y")
+      assertEquals(hint.key(), "error.parsing.hint.python_style_lambda")
+      assertEquals(hint.arguments(), ["x, y", "x + y"])
+    }
+
+    test("recognizes a Kotlin-style `data class` declaration") {
+      val hint = classify(found = "class", expected = "<EOF>, <EOL>, \";\"", sourceLine = "data class Point(val x: Int, val y: Int)")
+      assertEquals(hint.key(), "error.parsing.hint.data_class_declaration")
+      assertEquals(hint.arguments(), ["Point", "x: Int, y: Int"])
+    }
+
+    test("recognizes a Scala-style `case class` declaration") {
+      val hint = classify(found = "case", expected = "\"abstract\", \"class\", \"record\", \"def\"", sourceLine = "case class Point(x: Int, y: Int)")
+      assertEquals(hint.key(), "error.parsing.hint.case_class_declaration")
+      assertEquals(hint.arguments(), ["Point", "x: Int, y: Int"])
+    }
+
+    test("strips val/var from a Scala-style `case class` declaration's components") {
+      val hint = classify(found = "case", sourceLine = "case class Point(val x: Int, val y: Int)")
+      assertEquals(hint.key(), "error.parsing.hint.case_class_declaration")
+      assertEquals(hint.arguments(), ["Point", "x: Int, y: Int"])
+    }
+
+    test("recognizes a Rust/Go/Swift/C#/TS-style `struct` declaration") {
+      val hint = classify(found = "Point", expected = "<EOF>, <EOL>, \";\"", sourceLine = "struct Point {")
+      assertEquals(hint.key(), "error.parsing.hint.struct_declaration")
+      assertEquals(hint.arguments(), ["Point"])
+    }
+
+    test("recognizes a Kotlin/Scala-style `object` singleton declaration") {
+      val hint = classify(found = "Foo", expected = "<EOF>, <EOL>, \";\"", sourceLine = "object Foo {")
+      assertEquals(hint.key(), "error.parsing.hint.object_declaration")
+      assertEquals(hint.arguments(), ["Foo"])
+    }
+
+    test("recognizes a Kotlin-style `companion object` nested inside a class") {
+      val hint = classify(found = "object", expected = "<EOF>, <EOL>, \";\"", sourceLine = "companion object {")
+      assertEquals(hint.key(), "error.parsing.hint.companion_object_declaration")
+      assertEquals(hint.arguments(), [])
+    }
+
+    test("recognizes a Kotlin-style named `companion object`") {
+      val hint = classify(found = "object", expected = "<EOF>, <EOL>, \";\"", sourceLine = "companion object Named {")
+      assertEquals(hint.key(), "error.parsing.hint.companion_object_declaration")
+    }
+
+    test("recognizes a Java-style diamond-operator constructor call") {
+      val hint = classify(found = "<", expected = "<EOF>, <EOL>, \";\"", sourceLine = "val list = new ArrayList<>()")
+      assertEquals(hint.key(), "error.parsing.hint.java_style_diamond_operator")
+      assertEquals(hint.arguments(), ["ArrayList"])
+    }
+
+    test("recognizes a Java-style generic constructor call with explicit type arguments") {
+      val hint = classify(found = ")", expected = "\"Boolean\", \"break\", \"Byte\"", sourceLine = "val list = new ArrayList<String>()")
+      assertEquals(hint.key(), "error.parsing.hint.java_style_generic_constructor_call")
+      assertEquals(hint.arguments(), ["ArrayList", "String"])
+    }
+
+    test("recognizes a Java-style generic constructor call with multiple type arguments") {
+      val hint = classify(found = ")", expected = "\"Boolean\", \"break\", \"Byte\"", sourceLine = "val m = new HashMap<String, Int>()")
+      assertEquals(hint.key(), "error.parsing.hint.java_style_generic_constructor_call")
+      assertEquals(hint.arguments(), ["HashMap", "String, Int"])
+    }
+
+    test("recognizes a Java-style `final` local variable declaration") {
+      val hint = classify(found = "final", expected = "\"}\"", sourceLine = "final Int x = 5")
+      assertEquals(hint.key(), "error.parsing.hint.java_style_final_local")
+      assertEquals(hint.arguments(), ["Int", "x"])
+    }
+
+    test("recognizes a Java-style `final` local variable declaration with no initializer") {
+      val hint = classify(found = "final", expected = "\"}\"", sourceLine = "final String name;")
+      assertEquals(hint.key(), "error.parsing.hint.java_style_final_local")
+      assertEquals(hint.arguments(), ["String", "name"])
+    }
+
+    test("does not flag a `final class` declaration as a final-local mistake") {
+      assertNotEquals(classify(found = "class", expected = "<ID>", context = "", sourceLine = "final class Point {").key(), "error.parsing.hint.java_style_final_local")
+    }
+
+    test("recognizes a JS/TS-style `constructor(...)` method") {
+      val hint = classify(found = "constructor", expected = "\"abstract\", \"def\", \"final\", \"forward\", ... (13 more)", sourceLine = "constructor(x: Int, y: Int) {")
+      assertEquals(hint.key(), "error.parsing.hint.js_style_constructor")
+      assertEquals(hint.arguments(), [])
+    }
+
+    test("recognizes a C#-style `$\"...\"` interpolated string prefix") {
+      val hint = classify(found = "$", expected = "<EOL>, \"Boolean\", \"break\", ... (44 more)", sourceLine = "IO::println($\"Hello, {name}!\")")
+      assertEquals(hint.key(), "error.parsing.hint.dollar_sigil")
+      assertEquals(hint.arguments(), [])
+    }
+
+    test("recognizes a PHP/Bash-style `$name` variable sigil") {
+      val hint = classify(found = "$", expected = "<EOL>, \"Boolean\", \"break\", ... (44 more)", sourceLine = "val greeting = \"Hi \" + $name")
+      assertEquals(hint.key(), "error.parsing.hint.dollar_sigil")
+      assertEquals(hint.arguments(), [])
+    }
+
+    test("recognizes a function call missing its parentheses") {
+      val hint = classify(found = "bar", expected = "<EOF>, <EOL>, \";\"", sourceLine = "foo bar")
+      assertEquals(hint.key(), "error.parsing.hint.missing_call_parens")
+      assertEquals(hint.arguments(), ["foo"])
+    }
+
+    test("recognizes a Rust-style `name!(...)` macro call") {
+      val hint = classify(found = "!", expected = "<EOF>, <EOL>, \";\"", sourceLine = "println!(\"hi\")")
+      assertEquals(hint.key(), "error.parsing.hint.rust_style_macro_call")
+      assertEquals(hint.arguments(), ["println"])
+    }
+
+    test("recognizes a Rust-style macro call with a longer name, e.g. `assert_eq!`") {
+      val hint = classify(found = "!", expected = "<EOF>, <EOL>, \";\"", sourceLine = "assert_eq!(x, y)")
+      assertEquals(hint.key(), "error.parsing.hint.rust_style_macro_call")
+      assertEquals(hint.arguments(), ["assert_eq"])
+    }
+
+    test("recognizes a Python2-style `print` statement missing its parentheses") {
+      val hint = classify(found = "\"Hello\"", expected = "<EOF>, <EOL>, \";\"", sourceLine = "println \"Hello\"")
+      assertEquals(hint.key(), "error.parsing.hint.missing_call_parens")
+      assertEquals(hint.arguments(), ["println"])
+    }
+
+    test("does not flag a bare identifier when a block is expected next, not end-of-statement") {
+      assertNotEquals(classify(found = "bar", expected = "\"{\"", context = "", sourceLine = "foo bar {").key(), "error.parsing.hint.missing_call_parens")
+    }
+
+    test("does not flag a leading reserved word as a missing-parens call") {
+      assertNotEquals(classify(found = "5", expected = "<EOF>, <EOL>, \";\"", context = "", sourceLine = "val x 5").key(), "error.parsing.hint.missing_call_parens")
+    }
+
+    test("keeps the Ruby-style `unless` advice ahead of the missing-call-parens fallback") {
+      assertEquals(classify(found = "unless", expected = "<EOF>, <EOL>, \";\"", sourceLine = "unless done {").key(), "error.parsing.hint.unless_not_supported")
+    }
+
+    test("returns no hint when no classification rule matches") {
+      assert(classify(found = ")", expected = "<EOF>", context = "", sourceLine = "value)").key() == null)
+    }
+
+    test("recognizes a Swift-style `if let` optional binding") {
+      val hint = classify(found = "x", expected = "\"{\"", sourceLine = "if let x = opt {")
+      assertEquals(hint.key(), "error.parsing.hint.if_let_binding")
+      assertEquals(hint.arguments(), ["if", "x", "opt"])
+    }
+
+    test("recognizes a Rust-style `while let` optional binding") {
+      val hint = classify(found = "x", expected = "\"{\"", sourceLine = "while let x = opt {")
+      assertEquals(hint.key(), "error.parsing.hint.if_let_binding")
+      assertEquals(hint.arguments(), ["while", "x", "opt"])
+    }
+
+    test("recognizes a Rust-style `if let Some(x) = ...` pattern binding") {
+      val hint = classify(found = "Some", expected = "\"{\"", sourceLine = "if let Some(x) = opt {")
+      assertEquals(hint.key(), "error.parsing.hint.if_let_binding")
+      assertEquals(hint.arguments(), ["if", "x", "opt"])
+    }
+
+    test("keeps the if-let-binding advice ahead of the generic block-expected fallback") {
+      assertEquals(classify(found = "x", expected = "\"{\"", sourceLine = "if let x = compute(1, 2) {").key(), "error.parsing.hint.if_let_binding")
+    }
+
+    test("does not flag an ordinary `if` condition as an if-let binding") {
+      assertNotEquals(classify(found = "y", expected = "\"{\"", context = "", sourceLine = "if x == y {").key(), "error.parsing.hint.if_let_binding")
+    }
+
+    test("recognizes a Swift-style `guard let x = ... else` early exit") {
+      val hint = classify(found = "let", expected = "<EOF>, <EOL>, \";\"", sourceLine = "guard let x = 5 else {")
+      assertEquals(hint.key(), "error.parsing.hint.guard_let_else")
+      assertEquals(hint.arguments(), ["x", "5"])
+    }
+
+    test("recognizes a Swift-style `guard let Some(x) = ... else` pattern binding") {
+      val hint = classify(found = "let", expected = "<EOF>, <EOL>, \";\"", sourceLine = "guard let Some(y) = opt else {")
+      assertEquals(hint.key(), "error.parsing.hint.guard_let_else")
+      assertEquals(hint.arguments(), ["y", "opt"])
+    }
+
+    test("keeps the guard-let advice ahead of the generic missing-call-parens fallback") {
+      assertEquals(classify(found = "let", expected = "<EOF>, <EOL>, \";\"", sourceLine = "guard let x = compute(1, 2) else {").key(), "error.parsing.hint.guard_let_else")
+    }
+
+    test("does not flag an ordinary `guard(...)` call as a guard-let binding") {
+      assertNotEquals(classify(found = "let", expected = "<EOF>, <EOL>, \";\"", context = "", sourceLine = "guard(x)").key(), "error.parsing.hint.guard_let_else")
+    }
+
+    test("recognizes a Swift-style bare `guard cond else` early exit") {
+      val hint = classify(found = "cond", expected = "<EOF>, <EOL>, \";\"", sourceLine = "guard cond else {")
+      assertEquals(hint.key(), "error.parsing.hint.guard_else")
+      assertEquals(hint.arguments(), ["cond"])
+    }
+
+    test("keeps the guard-let advice ahead of the bare guard-else fallback") {
+      assertEquals(classify(found = "let", expected = "<EOF>, <EOL>, \";\"", sourceLine = "guard let x = compute(1, 2) else {").key(), "error.parsing.hint.guard_let_else")
+    }
+
+    test("does not flag an ordinary `guard(...)` call as a guard-else binding") {
+      assertNotEquals(classify(found = "x", expected = "<EOF>, <EOL>, \";\"", context = "", sourceLine = "guard(x)").key(), "error.parsing.hint.guard_else")
+    }
+
+    test("recognizes `private:` where an extension/instance block's flat member list expects `def`") {
+      val hint = classify(found = "private", expected = "\"def\"", sourceLine = "private:")
+      assertEquals(hint.key(), "error.parsing.hint.extension_instance_no_access_section")
+      assertEquals(hint.arguments(), ["private"])
+    }
+
+    test("recognizes `public:` where an extension/instance block's flat member list expects `def`") {
+      val hint = classify(found = "public", expected = "\"def\"", sourceLine = "public:")
+      assertEquals(hint.key(), "error.parsing.hint.extension_instance_no_access_section")
+      assertEquals(hint.arguments(), ["public"])
+    }
+
+    test("keeps the access-modifier-before-type-declaration advice when `class` is expected instead") {
+      assertEquals(classify(found = "private", expected = "\"class\"", sourceLine = "private class Foo {").key(), "error.parsing.hint.access_modifier_before_declaration")
+    }
+
+    test("recognizes `law` used outside a record body, instead of misreading it as a Java-style method") {
+      val hint = classify(found = "law", expected = "\":\"", sourceLine = "law addComm(a: Point, b: Point) { a.plus(b) == b.plus(a) }")
+      assertEquals(hint.key(), "error.parsing.hint.law_example_outside_record")
+      assertEquals(hint.arguments(), ["law"])
+    }
+
+    test("recognizes `example` used outside a record body, which otherwise gets no hint at all") {
+      val hint = classify(found = "example", expected = "\"val\", \"var\", \"forward\", \"def\"", sourceLine = "example { 1 == 1 }")
+      assertEquals(hint.key(), "error.parsing.hint.law_example_outside_record")
+      assertEquals(hint.arguments(), ["example"])
+    }
+
+    test("tells a `requires` or `ensures` inside a method body that the clause goes in the header") {
+      val hint1 = classify(found = "x", expected = "<EOF>, <EOL>, \";\"", sourceLine = "  requires x > 0")
+      assertEquals(hint1.key(), "error.parsing.hint.contract_clause_in_body")
+      assertEquals(hint1.arguments(), ["requires"])
+      val hint2 = classify(found = "x", expected = "<EOF>, <EOL>, \";\"", sourceLine = "  ensures x > 0")
+      assertEquals(hint2.key(), "error.parsing.hint.contract_clause_in_body")
+      assertEquals(hint2.arguments(), ["ensures"])
+    }
+
+    test("tells a `requires` or `ensures` in a class body that it belongs to a method, or is an `invariant`") {
+      val hint1 = classify(found = "requires", expected = "\"val\", \"var\", \"forward\", \"def\", \"invariant\", \"history\", \"public\", \"private\", \"protected\"", sourceLine = "  requires n >= 0")
+      assertEquals(hint1.key(), "error.parsing.hint.contract_clause_in_class_body")
+      assertEquals(hint1.arguments(), ["requires"])
+      val hint2 = classify(found = "ensures", expected = "\"val\", \"var\", \"forward\", \"def\", \"invariant\", \"history\", \"public\", \"private\", \"protected\"", sourceLine = "  ensures n >= 0")
+      assertEquals(hint2.key(), "error.parsing.hint.contract_clause_in_class_body")
+      assertEquals(hint2.arguments(), ["ensures"])
+    }
+
+    test("tells a `requires` or `ensures` in a record or enum body that it belongs to a method, or is an `invariant`") {
+      val hint1 = classify(found = "requires", expected = "\"}\"", sourceLine = "  requires n >= 0", precedingText = "record Pos(n: Int) {\n")
+      assertEquals(hint1.key(), "error.parsing.hint.contract_clause_in_type_body")
+      assertEquals(hint1.arguments(), ["requires"])
+      val hint2 = classify(found = "requires", expected = "\"}\"", sourceLine = "  requires n >= 0", precedingText = "enum E[T] {\n  A, B\n")
+      assertEquals(hint2.key(), "error.parsing.hint.contract_clause_in_type_body")
+      assertEquals(hint2.arguments(), ["requires"])
+      val hint3 = classify(found = "requires", expected = "\"}\"", sourceLine = "  requires n >= 0", precedingText = "enum S { case A(n: Int)\n")
+      assertEquals(hint3.key(), "error.parsing.hint.contract_clause_in_type_body")
+      assertEquals(hint3.arguments(), ["requires"])
+      val hint4 = classify(found = "ensures", expected = "\"}\"", sourceLine = "  ensures n >= 0", precedingText = "record Pos(n: Int) {\n")
+      assertEquals(hint4.key(), "error.parsing.hint.contract_clause_in_type_body")
+      assertEquals(hint4.arguments(), ["ensures"])
+      val hint5 = classify(found = "ensures", expected = "\"}\"", sourceLine = "  ensures n >= 0", precedingText = "enum E[T] {\n  A, B\n")
+      assertEquals(hint5.key(), "error.parsing.hint.contract_clause_in_type_body")
+      assertEquals(hint5.arguments(), ["ensures"])
+      val hint6 = classify(found = "ensures", expected = "\"}\"", sourceLine = "  ensures n >= 0", precedingText = "enum S { case A(n: Int)\n")
+      assertEquals(hint6.key(), "error.parsing.hint.contract_clause_in_type_body")
+      assertEquals(hint6.arguments(), ["ensures"])
+    }
+
+    test("gives no record/enum contract-clause hint outside a record or enum body") {
+      assertNotEquals(classify("requires", "\"}\"", "requires 1 > 0", "  requires 1 > 0", "interface I {\n").key(), "error.parsing.hint.contract_clause_in_type_body")
+      assertNotEquals(classify("requires", "\"}\"", "requires 1 > 0", "  requires 1 > 0", "record R(n: Int)\ninterface I {\n").key(), "error.parsing.hint.contract_clause_in_type_body")
+      assertNotEquals(classify("requires", "\"}\"", "requires 1 > 0", "  requires 1 > 0", "record R(n: Int) { }\nclass C {\n  def f(): void {\n").key(), "error.parsing.hint.contract_clause_in_type_body")
+      assertNotEquals(classify("requires", "\"}\"", "requires 1 > 0", "  requires 1 > 0", "").key(), "error.parsing.hint.contract_clause_in_type_body")
+    }
+
+    test("keeps the record/enum hint's arguments") {
+      val hint1 = classify(found = "requires", expected = "\"}\"", sourceLine = "  requires n >= 0", precedingText = "record P(n: Int) {\n")
+      assertEquals(hint1.key(), "error.parsing.hint.contract_clause_in_type_body")
+      assertEquals(hint1.arguments(), ["requires"])
+      val hint2 = classify(found = "ensures", expected = "\"}\"", sourceLine = "  ensures n >= 0", precedingText = "record P(n: Int) {\n")
+      assertEquals(hint2.key(), "error.parsing.hint.contract_clause_in_type_body")
+      assertEquals(hint2.arguments(), ["ensures"])
+    }
+  }
+}
+
+new SyntaxHintClassifierSpec().run()

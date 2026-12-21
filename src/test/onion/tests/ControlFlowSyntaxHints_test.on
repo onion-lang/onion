@@ -1,0 +1,66 @@
+import {
+  onion.compiler.parser.ControlFlowHintRules
+  onion.test.FunSuite
+}
+
+class ControlFlowSyntaxHintsSpec extends FunSuite {
+  def checkKey(found: String, line: String, expected: String): void {
+    val parts = ControlFlowHintRules::classify(found, line)
+    assert(parts != null, line)
+    assertEquals(parts!!.get(0), expected)
+  }
+
+public:
+  def this {
+    test("classifies each unsupported control-flow family member") {
+      checkKey("value", "switch value {", "error.parsing.hint.switch_not_supported")
+      checkKey("when", "when value {", "error.parsing.hint.when_not_supported")
+      checkKey("value", "match value {", "error.parsing.hint.match_not_supported")
+      checkKey("match", "value match {", "error.parsing.hint.match_not_supported")
+      checkKey(":", "default:", "error.parsing.hint.default_case_not_supported")
+      checkKey("condition", "} elif condition {", "error.parsing.hint.elif_not_supported")
+      checkKey("unless", "unless done {", "error.parsing.hint.unless_not_supported")
+      checkKey("until", "until done {", "error.parsing.hint.until_not_supported")
+      checkKey("error", "} except error: Exception {", "error.parsing.hint.except_not_supported")
+      checkKey("error", "} rescue error {", "error.parsing.hint.rescue_not_supported")
+      checkKey("Exception", "raise Exception(\"boom\")", "error.parsing.hint.python_style_raise_construct")
+      checkKey("e", "raise e", "error.parsing.hint.python_style_raise")
+      checkKey("foo", "await foo()", "error.parsing.hint.await_not_supported")
+      checkKey("f", "with openResource() as f {", "error.parsing.hint.with_as_statement")
+    }
+
+    test("captures the raised exception's constructor name and arguments") {
+      val parts = ControlFlowHintRules::classify("Exception", "raise Exception(\"boom\")")
+      assertEquals(parts, ["error.parsing.hint.python_style_raise_construct", "Exception", "\"boom\""])
+    }
+
+    test("captures a bare re-raised expression without inventing a constructor") {
+      val parts = ControlFlowHintRules::classify("e", "raise e")
+      assertEquals(parts, ["error.parsing.hint.python_style_raise", "e"])
+    }
+
+    test("captures the awaited expression from a prefix `await expr` statement") {
+      val parts = ControlFlowHintRules::classify("foo", "await foo()")
+      assertEquals(parts, ["error.parsing.hint.await_not_supported", "foo()"])
+    }
+
+    test("captures the resource expression and bound name from a `with ... as ...` block") {
+      val parts = ControlFlowHintRules::classify("f", "with openResource() as f {")
+      assertEquals(parts, ["error.parsing.hint.with_as_statement", "f", "openResource()"])
+    }
+
+    test("preserves rule order inside the family") {
+      checkKey("value", "switch elif {", "error.parsing.hint.switch_not_supported")
+    }
+
+    test("requires the parser to fail on the when keyword itself") {
+      assert(ControlFlowHintRules::classify("guard", "when value {") == null)
+    }
+
+    test("returns no hint when the family does not match") {
+      assert(ControlFlowHintRules::classify("value", "if value {") == null)
+    }
+  }
+}
+
+new ControlFlowSyntaxHintsSpec().run()

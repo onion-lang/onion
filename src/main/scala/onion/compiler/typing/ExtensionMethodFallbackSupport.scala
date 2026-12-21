@@ -13,6 +13,99 @@ private[compiler] final class ExtensionMethodFallbackSupport(
 ) {
   private val overloadSupport = new CallOverloadSupport(typing, calls)
   private val mentionedNames = new MentionedNames
+  /** `OnionExtensionCandidates.on`, which chooses the candidates; null when absent or forced off. */
+  private lazy val inOnion: ExtensionCandidates =
+    ExtensionCandidates.create(new ExtensionHost(typing, calls, (t, n, w) => collectExtensionMethods(t, n, w)))
+  private def useOnion: Boolean = !StandIns.forced && inOnion != null
+
+  /** `OnionExtensionCalls.on`, which types the calls; null when absent or forced off. */
+  private lazy val callsInOnion: ExtensionCalls =
+    ExtensionCalls.create(new ExtensionCallHost(typing, calls,
+      new ExtensionHost(typing, calls, (t, n, w) => collectExtensionMethods(t, n, w))), inOnion)
+  private def callsOnion: Boolean = !StandIns.forced && callsInOnion != null
+  private def twice(r: Array[Term]): Option[Option[Term]] = if (r == null) None else Some(Option(r(0)))
+
+  def hasErasureTwinExtension(targetType: ObjectType, name: String, target: Term = null): Boolean =
+    if (callsOnion) callsInOnion.hasErasureTwinExtension(targetType, name, target) else standInHasErasureTwinExtension(targetType, name, target)
+
+  def tryUserExtensionWithTypedArguments(node: AST.MethodCall, target: Term, targetType: ObjectType, params: Array[Term],
+                                         context: LocalContext, expected: Type): Option[Option[Term]] =
+    if (callsOnion) twice(callsInOnion.tryUserExtensionWithTypedArguments(node, target, targetType, params, context, expected))
+    else standInTryUserExtensionWithTypedArguments(node, target, targetType, params, context, expected)
+
+  def isAmbiguousExtensionCall(targetType: ObjectType, name: String, params: Array[Term], target: Term = null): Boolean =
+    if (callsOnion) callsInOnion.isAmbiguousExtensionCall(targetType, name, params, target)
+    else standInIsAmbiguousExtensionCall(targetType, name, params, target)
+
+  def tryExtensionMethodCall(node: AST.MethodCall, target: Term, targetType: ObjectType, params: Array[Term],
+                             context: LocalContext, expected: Type, reportIfNotFound: Boolean = true): Option[Term] =
+    if (callsOnion) Option(callsInOnion.tryExtensionMethodCall(node, target, targetType, params, context, expected, reportIfNotFound))
+    else standInTryExtensionMethodCall(node, target, targetType, params, context, expected, reportIfNotFound)
+
+  private def namedArgsExtensionCall(node: AST.Node, name: String, nodeArgs: List[AST.Expression], typeArgs: List[AST.TypeNode],
+                                     target: Term, targetType: ObjectType, context: LocalContext, expected: Type, safe: Boolean): Option[Option[Term]] =
+    if (callsOnion) twice(callsInOnion.namedArgsExtensionCall(node, name, nodeArgs, typeArgs, target, targetType, context, expected, safe))
+    else standInNamedArgsExtensionCall(node, name, nodeArgs, typeArgs, target, targetType, context, expected, safe)
+
+  def tryExtensionOperatorMethod(node: AST.Node, name: String, target: Term, targetType: ObjectType, param: Term, expected: Type): Option[Term] =
+    if (callsOnion) Option(callsInOnion.tryExtensionOperatorMethod(node, name, target, targetType, param, expected))
+    else standInTryExtensionOperatorMethod(node, name, target, targetType, param, expected)
+
+  def tryExtensionMethodCallForSafeNav(node: AST.SafeMethodCall, target: Term, targetType: ObjectType, params: Array[Term],
+                                       context: LocalContext, expected: Type): Option[Term] =
+    if (callsOnion) Option(callsInOnion.tryExtensionMethodCallForSafeNav(node, target, targetType, params, context, expected))
+    else standInTryExtensionMethodCallForSafeNav(node, target, targetType, params, context, expected)
+
+  def tryZeroArgExtensionAccessForSafeNav(node: AST.Node, name: String, target: Term, targetType: ObjectType,
+                                          context: LocalContext, expected: Type): Option[Term] =
+    if (callsOnion) Option(callsInOnion.tryZeroArgExtensionAccessForSafeNav(node, name, target, targetType, context, expected))
+    else standInTryZeroArgExtensionAccessForSafeNav(node, name, target, targetType, context, expected)
+
+  def tryZeroArgExtensionAccess(node: AST.Node, name: String, target: Term, targetType: ObjectType,
+                                context: LocalContext, expected: Type): Option[Term] =
+    if (callsOnion) Option(callsInOnion.tryZeroArgExtensionAccess(node, name, target, targetType, context, expected))
+    else standInTryZeroArgExtensionAccess(node, name, target, targetType, context, expected)
+
+  def tryExtensionMethodCallBidirectional(node: AST.MethodCall, target: Term, targetType: ObjectType, context: LocalContext,
+                                          expected: Type, untypedClosureIndices: Set[Int]): Option[Term] =
+    if (callsOnion) Option(callsInOnion.tryExtensionMethodCallBidirectional(node, target, targetType, context, expected,
+      untypedClosureIndices.toArray.sorted))
+    else standInTryExtensionMethodCallBidirectional(node, target, targetType, context, expected, untypedClosureIndices)
+
+  private def selectApplicableExtensionMethod(targetType: ObjectType, name: String, params: Array[Term], widen: Boolean): CandidateSelection[ExtensionMethodDefinition] =
+    if (useOnion) inOnion.choose(targetType, name, params, widen) match {
+      case Array() => CandidateSelection.NoMatch
+      case Array(m) => CandidateSelection.Selected(m)
+      case Array(a, b) => CandidateSelection.Ambiguous(a, b)
+      case other => throw new IllegalStateException("an extension selection of " + other.length)
+    }
+    else standInSelectApplicableExtensionMethod(targetType, name, params, widen)
+  private def isMoreSpecificReceiver(a: Type, b: Type): Boolean =
+    if (useOnion) inOnion.isMoreSpecificReceiver(a, b) else standInIsMoreSpecificReceiver(a, b)
+  private def backingStaticMethod(extMethod: ExtensionMethodDefinition): Option[Method] =
+    if (useOnion) Option(inOnion.backingStaticMethod(extMethod)) else standInBackingStaticMethod(extMethod)
+  private def isExtensionMethodApplicable(extMethod: ExtensionMethodDefinition, params: Array[Term]): Boolean =
+    if (useOnion) inOnion.isApplicable(extMethod, params) else standInIsExtensionMethodApplicable(extMethod, params)
+  private def findStaticMethods(extMethod: ExtensionMethodDefinition, name: String, staticArgs: Array[Term]): Array[Method] =
+    if (useOnion) inOnion.findStaticMethods(extMethod, name, staticArgs) else standInFindStaticMethods(extMethod, name, staticArgs)
+  private def isLambdaSlot(param: Type): Boolean =
+    if (useOnion) inOnion.isLambdaSlot(param) else standInIsLambdaSlot(param)
+  private def takesLambdaDirectly(param: Type): Boolean =
+    if (useOnion) inOnion.takesLambdaDirectly(param) else standInTakesLambdaDirectly(param)
+  private def closestByArity(overloads: Seq[ExtensionMethodDefinition], args: Array[AST.Expression]): ExtensionMethodDefinition =
+    if (useOnion) inOnion.closestByArity(overloads.toArray, args) else standInClosestByArity(overloads, args)
+  private def receiverKindMatches(firstParam: Type, receiver: Type): Boolean =
+    if (useOnion) inOnion.receiverKindMatches(firstParam, receiver) else standInReceiverKindMatches(firstParam, receiver)
+  private def preludeBySpecificity(candidates: Seq[ExtensionMethodDefinition]): Seq[ExtensionMethodDefinition] =
+    if (useOnion) inOnion.preludeBySpecificity(candidates.toArray).toSeq else standInPreludeBySpecificity(candidates)
+  private def isBoxedPrimitive(target: Term): Boolean =
+    if (useOnion) inOnion.isBoxedPrimitive(target) else standInIsBoxedPrimitive(target)
+  private def isBuiltinExtension(m: ExtensionMethodDefinition): Boolean =
+    if (useOnion) inOnion.isBuiltinExtension(m) else standInIsBuiltinExtension(m)
+  private def dictionaryCount(m: Method): Int =
+    if (useOnion) inOnion.dictionaryCount(m) else standInDictionaryCount(m)
+  private def collectExtensionMethodsUncached(targetType: ObjectType, name: String): Seq[ExtensionMethodDefinition] =
+    if (useOnion) inOnion.collectUncached(targetType, name).toSeq else standInCollectExtensionMethodsUncached(targetType, name)
 
   /** The overload each lambda call site chose, per receiver, argument and expected types and
    *  what the call sees around it (a captured variable's type can differ between two
@@ -26,7 +119,7 @@ private[compiler] final class ExtensionMethodFallbackSupport(
 
   /** One `extension` block that applies to this receiver declares two `name`s with the same
    *  erased signature: the declaration is E0084, so its calls must not add errors (#2475). */
-  def hasErasureTwinExtension(targetType: ObjectType, name: String, target: Term = null): Boolean =
+  private def standInHasErasureTwinExtension(targetType: ObjectType, name: String, target: Term): Boolean =
     collectExtensionMethods(targetType, name, isBoxedPrimitive(target)).groupBy(_.containerClass).exists { (_, ms) =>
       ms.lengthCompare(1) > 0 && ms.map(DuplicationChecks.erasedSignatureKey).distinct.lengthCompare(ms.length) < 0
     }
@@ -40,7 +133,7 @@ private[compiler] final class ExtensionMethodFallbackSupport(
    *  typed lambda does not fit (invariance: `(String) -> String` is not a `(String) -> Object`):
    *  the bidirectional path would re-type the lambda against it and may pick it, and writing a
    *  lambda's parameter type must not change which overload runs. */
-  def tryUserExtensionWithTypedArguments(
+  private def standInTryUserExtensionWithTypedArguments(
     node: AST.MethodCall,
     target: Term,
     targetType: ObjectType,
@@ -80,7 +173,7 @@ private[compiler] final class ExtensionMethodFallbackSupport(
   /** Two extensions of this name apply equally well. `tryExtensionMethodCall` has then
    *  reported E0006, so the caller must not add an E0005 saying none exists (#2446). */
 
-  def isAmbiguousExtensionCall(targetType: ObjectType, name: String, params: Array[Term], target: Term = null): Boolean =
+  private def standInIsAmbiguousExtensionCall(targetType: ObjectType, name: String, params: Array[Term], target: Term): Boolean =
     selectApplicableExtensionMethod(targetType, name, params, isBoxedPrimitive(target)).isInstanceOf[CandidateSelection.Ambiguous[?]]
 
   /**
@@ -99,14 +192,14 @@ private[compiler] final class ExtensionMethodFallbackSupport(
       case _ => None
     }
 
-  def tryExtensionMethodCall(
+  private def standInTryExtensionMethodCall(
     node: AST.MethodCall,
     target: Term,
     targetType: ObjectType,
     params: Array[Term],
     context: LocalContext,
     expected: Type,
-    reportIfNotFound: Boolean = true
+    reportIfNotFound: Boolean
   ): Option[Term] = {
     wildcardsAtBound(node, target, targetType) match {
       case Some((t, tt)) => return tryExtensionMethodCall(node, t, tt, params, context, expected, reportIfNotFound)
@@ -167,7 +260,7 @@ private[compiler] final class ExtensionMethodFallbackSupport(
   ): Option[Option[Term]] =
     namedArgsExtensionCall(node, node.name, node.args, node.typeArgs, target, targetType, context, expected, safe = true)
 
-  private def namedArgsExtensionCall(
+  private def standInNamedArgsExtensionCall(
     node: AST.Node,
     name: String,
     nodeArgs: List[AST.Expression],
@@ -254,7 +347,7 @@ private[compiler] final class ExtensionMethodFallbackSupport(
    * any miss, so the caller falls back to string concatenation / the numeric path.
    * The single argument is already a fully-typed term (no closures involved).
    */
-  def tryExtensionOperatorMethod(
+  private def standInTryExtensionOperatorMethod(
     node: AST.Node,
     name: String,
     target: Term,
@@ -288,7 +381,7 @@ private[compiler] final class ExtensionMethodFallbackSupport(
     }
   }
 
-  private def selectApplicableExtensionMethod(
+  private def standInSelectApplicableExtensionMethod(
     targetType: ObjectType,
     name: String,
     params: Array[Term],
@@ -373,7 +466,7 @@ private[compiler] final class ExtensionMethodFallbackSupport(
     }
 
   /** `a` is a strict subtype of `b` (raw class comparison, so `Set[T]` is below `Iterable[T]`). */
-  private def isMoreSpecificReceiver(a: Type, b: Type): Boolean =
+  private def standInIsMoreSpecificReceiver(a: Type, b: Type): Boolean =
     (a, b) match {
       case (ac: ClassType, bc: ClassType) =>
         val (ar, br) = (rawOf(ac), rawOf(bc))
@@ -462,7 +555,7 @@ private[compiler] final class ExtensionMethodFallbackSupport(
    * Try to resolve `node` (a safe ?. call) against the extension registry.
    * Returns None and reports an error when not found.
    */
-  def tryExtensionMethodCallForSafeNav(
+  private def standInTryExtensionMethodCallForSafeNav(
     node: AST.SafeMethodCall,
     target: Term,
     targetType: ObjectType,
@@ -494,7 +587,7 @@ private[compiler] final class ExtensionMethodFallbackSupport(
    * typing path before it reports E0004, mirroring how tryZeroArgExtensionAccess
    * shadows E0004 on the plain (non-null-safe) member-selection path.
    */
-  def tryZeroArgExtensionAccessForSafeNav(
+  private def standInTryZeroArgExtensionAccessForSafeNav(
     node: AST.Node,
     name: String,
     target: Term,
@@ -573,7 +666,7 @@ private[compiler] final class ExtensionMethodFallbackSupport(
   /** The container's static method that implements `extMethod`: the receiver, then the
    *  same parameter types. Looked up by signature, not re-resolved against the arguments,
    *  so the call runs the overload that selection chose (`ez(Object)` for an `Int`). */
-  private def backingStaticMethod(extMethod: ExtensionMethodDefinition): Option[Method] = {
+  private def standInBackingStaticMethod(extMethod: ExtensionMethodDefinition): Option[Method] = {
     val formals = extMethod.arguments
     extMethod.containerClass.methods(extMethod.name).filter { m =>
       Modifier.isStatic(m.modifier) && m.arguments.length == formals.length + 1 &&
@@ -592,7 +685,7 @@ private[compiler] final class ExtensionMethodFallbackSupport(
    * it reports E0004 (field not found), so an extension zero-arg method shadows
    * the error rather than being missed entirely.
    */
-  def tryZeroArgExtensionAccess(
+  private def standInTryZeroArgExtensionAccess(
     node: AST.Node,
     name: String,
     target: Term,
@@ -631,7 +724,7 @@ private[compiler] final class ExtensionMethodFallbackSupport(
    * static method first, then type each closure against its parameter type.
    * Assumes closures are trailing arguments (same as the instance-call path).
    */
-  def tryExtensionMethodCallBidirectional(
+  private def standInTryExtensionMethodCallBidirectional(
     node: AST.MethodCall,
     target: Term,
     targetType: ObjectType,
@@ -860,7 +953,7 @@ private[compiler] final class ExtensionMethodFallbackSupport(
    *  before its own `Set`. The prelude's candidates keep their places among the others, but
    *  among themselves the more specific receiver goes first: `aHashSet.map(f)` is `Set`'s
    *  `map`, as it was when `onion.Iterables` held both overloads in one class. */
-  private def preludeBySpecificity(candidates: Seq[ExtensionMethodDefinition]): Seq[ExtensionMethodDefinition] = {
+  private def standInPreludeBySpecificity(candidates: Seq[ExtensionMethodDefinition]): Seq[ExtensionMethodDefinition] = {
     def inPrelude(m: ExtensionMethodDefinition): Boolean =
       ExtensionMethodFallbackSupport.PreludeExtensionContainers.contains(m.containerClass.name)
     val prelude = candidates.filter(inPrelude)
@@ -907,9 +1000,9 @@ private[compiler] final class ExtensionMethodFallbackSupport(
   /** A parameter a lambda can be passed to (rule 1 on #2447): an Onion function type,
    *  `Object`, a type variable, or an interface with one abstract method (not counting
    *  `Object`'s). Never a primitive, an array, a class, or an interface like `List`. */
-  private def dictionaryCount(m: Method): Int = m.typeParameters.map(_.constraints.length).sum
+  private def standInDictionaryCount(m: Method): Int = m.typeParameters.map(_.constraints.length).sum
 
-  private def isLambdaSlot(param: Type): Boolean = param match {
+  private def standInIsLambdaSlot(param: Type): Boolean = param match {
     case _: TypeVariableType => true
     case ct: ClassType =>
       if (ct.name.startsWith("onion.Function") || ct.name == "java.lang.Object") true
@@ -929,7 +1022,7 @@ private[compiler] final class ExtensionMethodFallbackSupport(
 
   /** A parameter a lambda reaches with no SAM conversion: an Onion function type, `Object`
    *  or a type variable. */
-  private def takesLambdaDirectly(param: Type): Boolean = param match {
+  private def standInTakesLambdaDirectly(param: Type): Boolean = param match {
     case _: TypeVariableType => true
     case ct: ClassType => ct.name.startsWith("onion.Function") || ct.name == "java.lang.Object"
     case _ => false
@@ -938,7 +1031,7 @@ private[compiler] final class ExtensionMethodFallbackSupport(
   /** When no overload fits, the one to report against (rule 2 on #2447): the first whose
    *  function-typed parameters take as many arguments as the lambdas passed to them; else
    *  the first with a lambda slot at every lambda's position; else the first. */
-  private def closestByArity(overloads: Seq[ExtensionMethodDefinition], args: Array[AST.Expression]): ExtensionMethodDefinition = {
+  private def standInClosestByArity(overloads: Seq[ExtensionMethodDefinition], args: Array[AST.Expression]): ExtensionMethodDefinition = {
     def atLambdas(slot: (AST.ClosureExpression, Type) => Boolean)(m: ExtensionMethodDefinition): Boolean =
       args.indices.forall { i =>
         args(i) match {
@@ -958,7 +1051,7 @@ private[compiler] final class ExtensionMethodFallbackSupport(
    *  must agree (an array-taking overload must not be picked for a List receiver
    *  and vice versa), and for reference receivers the receiver must be assignable
    *  to the parameter type — so a `map(List)` overload is not chosen for a `Set`. */
-  private def receiverKindMatches(firstParam: Type, receiver: Type): Boolean =
+  private def standInReceiverKindMatches(firstParam: Type, receiver: Type): Boolean =
     (firstParam, receiver) match {
       case (_: ArrayType, _: ArrayType) => true
       case (_: ArrayType, _) => false
@@ -980,6 +1073,7 @@ private[compiler] final class ExtensionMethodFallbackSupport(
     // with a supertype extension; then the nearest wider type wins. A boxed receiver
     // (`xs[0]` of a `List[Int]`) does not widen, as a boxed argument does not.
     if (found.nonEmpty || !widen) found
+    else if (useOnion) inOnion.widened(targetType, name).toSeq
     else targetType match {
       case classType: ClassType =>
         ExtensionMethodFallbackSupport.WideningReceivers.getOrElse(classType.name, Nil).iterator
@@ -992,14 +1086,14 @@ private[compiler] final class ExtensionMethodFallbackSupport(
 
   /** The receiver is a primitive value the call boxed to look its methods up
    *  (`5.bytes()`), not a value that was already a box (`xs[0]` of a `List[Int]`). */
-  private def isBoxedPrimitive(target: Term): Boolean = target match {
+  private def standInIsBoxedPrimitive(target: Term): Boolean = target match {
     case null => false
     case cs: CallStatic =>
       cs.method.name == "valueOf" && cs.parameters.length == 1 && cs.parameters(0).`type`.isBasicType
     case _ => false
   }
 
-  private def collectExtensionMethodsUncached(
+  private def standInCollectExtensionMethodsUncached(
     targetType: ObjectType,
     name: String
   ): Seq[ExtensionMethodDefinition] = {
@@ -1066,10 +1160,10 @@ private[compiler] final class ExtensionMethodFallbackSupport(
   /** A builtin stdlib extension (the bundled collection/string utilities), as
    *  opposed to a user-declared `extension` block — used so a user extension can
    *  shadow a builtin of the same name instead of colliding as an ambiguity. */
-  private def isBuiltinExtension(m: ExtensionMethodDefinition): Boolean =
+  private def standInIsBuiltinExtension(m: ExtensionMethodDefinition): Boolean =
     ExtensionMethodFallbackSupport.BuiltinExtensionContainers.contains(m.containerClass.name)
 
-  private def isExtensionMethodApplicable(
+  private def standInIsExtensionMethodApplicable(
     extMethod: ExtensionMethodDefinition,
     params: Array[Term]
   ): Boolean = {
@@ -1085,7 +1179,7 @@ private[compiler] final class ExtensionMethodFallbackSupport(
 
   /** The static method for a call with `staticArgs` (receiver first); a call that leaves out
    *  trailing arguments takes the backing method directly and fills their defaults afterwards. */
-  private def findStaticMethods(
+  private def standInFindStaticMethods(
     extMethod: ExtensionMethodDefinition,
     name: String,
     staticArgs: Array[Term]

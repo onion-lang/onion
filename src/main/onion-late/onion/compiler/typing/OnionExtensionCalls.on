@@ -1,0 +1,697 @@
+module onion.compiler.typing
+
+import {
+  java.util.ArrayList
+  java.util.HashMap
+  java.util.HashSet
+  java.util.IdentityHashMap
+  onion.compiler.AST
+  onion.compiler.LocalContext
+  onion.compiler.TypedAST
+}
+
+/**
+ * A call typed against `extension` methods, in Onion: the call runs the static method the
+ * block's container holds, with the receiver as its first argument.
+ *
+ *   x.m(a)         the chosen extension's own static (#2447), its defaults filled (#3223)
+ *   x?.m(a)        a safe call: a null receiver yields null without running the arguments
+ *   x.m(b = 1)     named arguments, the receiver pretyped in slot 0 (#3248, #3405)
+ *   a + b          an operator method from a block, silently (#2724)
+ *   x.m { y -> }   untyped lambdas: each overload typed without reporting; the one that takes
+ *                  every lambda directly and ranks highest wins, as on #2447; the winner is
+ *                  remembered per call site (#2452)
+ *   arr.m()        an array of references reads as its `toList()` when only `List` has `m`
+ *
+ * It answers as `ExtensionMethodFallbackSupport` does, the Scala code that stays as the
+ * stand-in for a compiler built without this class (docs/design/self-hosting-bootstrap.md).
+ */
+final class OnionExtensionCalls conforms ExtensionCalls {
+  val host: ExtensionCallHost
+  val candidates: ExtensionCandidates
+  /** The overload each lambda call site chose, per decision key. */
+  val decisionsAt: IdentityHashMap[AST.MethodCall, HashMap[Object, TypedAST.ExtensionMethodDefinition]]
+  /** The keys under which a lambda call site fitted no overload, or two equally. */
+  val failedAt: IdentityHashMap[AST.MethodCall, HashSet[Object]]
+
+  static def asType(x: Object): TypedAST.Type = x as TypedAST.Type
+  static def isClass(x: Object): Boolean = x is TypedAST.ClassType
+  static def isArray(x: Object): Boolean = x is TypedAST.ArrayType
+  static def isBasic(x: Object): Boolean = x is TypedAST.BasicType
+  static def isObjectType(x: Object): Boolean = x is TypedAST.ObjectType
+  static def asObjectType(x: Object): TypedAST.ObjectType = x as TypedAST.ObjectType
+  static def none(): TypedAST.Term {
+    val absent: TypedAST.Term? = null
+    return absent as TypedAST.Term
+  }
+  static def noBasic(): TypedAST.BasicType {
+    val absent: TypedAST.BasicType? = null
+    return absent as TypedAST.BasicType
+  }
+  static def termSlot(x: TypedAST.Term?): TypedAST.Term = x as TypedAST.Term
+  static def typeSlot(x: TypedAST.Type?): TypedAST.Type = x as TypedAST.Type
+  /** A handled `Option[Option[Term]]`: one element, null when reported. */
+  static def handled(t: TypedAST.Term?): TypedAST.Term[] {
+    val out = new TypedAST.Term[1]
+    out[0] = t as TypedAST.Term
+    return out
+  }
+  static def notHandled(): TypedAST.Term[] {
+    val absent: TypedAST.Term[]? = null
+    return absent as TypedAST.Term[]
+  }
+  static def prepend(first: TypedAST.Term, rest: TypedAST.Term[]): TypedAST.Term[] {
+    val out = new TypedAST.Term[rest.length + 1]
+    out[0] = first
+    for var i: Int = 0; i < rest.length; i++ { out[i + 1] = rest[i] }
+    return out
+  }
+  static def contains(xs: Int[], x: Int): Boolean {
+    foreach y in xs { if y == x { return true } }
+    return false
+  }
+  static def toArray(xs: ArrayList[TypedAST.ExtensionMethodDefinition]): TypedAST.ExtensionMethodDefinition[] {
+    val out = new TypedAST.ExtensionMethodDefinition[xs.size()]
+    for var i: Int = 0; i < out.length; i++ { out[i] = xs.get(i) }
+    return out
+  }
+
+  /** The receiver as the static takes it: a primitive receiver is unboxed. */
+  def staticReceiver(target: TypedAST.Term, ext: TypedAST.ExtensionMethodDefinition): TypedAST.Term {
+    val receiverType = ext.receiverType()
+    if isBasic(receiverType) { return host.unboxing(target, receiverType as TypedAST.BasicType) }
+    return target
+  }
+
+  /** The primitive the receiver is unboxed to, or null. */
+  static def receiverBasicType(ext: TypedAST.ExtensionMethodDefinition): TypedAST.BasicType {
+    val receiverType = ext.receiverType()
+    if isBasic(receiverType) { return receiverType as TypedAST.BasicType }
+    return noBasic()
+  }
+
+  /** For a `?.` lookup: a `String?` receiver viewed as `String`, so the static matches. */
+  def nonNullableReceiverForLookup(target: TypedAST.Term): TypedAST.Term {
+    val t = target.`type`()
+    if t is TypedAST.NullableType {
+      val inner = (t as TypedAST.NullableType).innerType()
+      if isObjectType(inner) { return host.castTerm(target, inner) }
+    }
+    return target
+  }
+
+  def collect(targetType: TypedAST.ObjectType, name: String, target: TypedAST.Term?): TypedAST.ExtensionMethodDefinition[] =
+    host.collect(targetType, name, candidates.isBoxedPrimitive(termSlot(target)))
+
+  /** One element: selected; two: ambiguous; none: no match. */
+  def selection(targetType: TypedAST.ObjectType, name: String, params: TypedAST.Term[], target: TypedAST.Term?): TypedAST.ExtensionMethodDefinition[] =
+    candidates.choose(targetType, name, params, candidates.isBoxedPrimitive(termSlot(target)))
+
+  /** The receiver read at its wildcards' bounds (#3255), or null. */
+  def wildcardView(node: AST.Node, target: TypedAST.Term, targetType: TypedAST.ObjectType): TypedAST.Term? {
+    val read: TypedAST.ObjectType? = host.atWildcardBounds(targetType)
+    if read == null { return null }
+    return host.castTerm(node.location(), target, asType(read))
+  }
+
+  /** `arr.distinct()` on an array of references: the array as its `toList()`, when the array
+   *  has no `m` itself but `List` does. Null otherwise. */
+  def arrayAsList(node: AST.MethodCall, target: TypedAST.Term, targetType: TypedAST.ObjectType, context: LocalContext): TypedAST.Term? {
+    if !isArray(targetType) { return null }
+    val at = targetType as TypedAST.ArrayType
+    if !(at.dimension() > 1 || !at.component().isBasicType()) { return null }
+    if host.collect(targetType, node.name(), false).length != 0 { return null }
+    val toList = candidates.choose(targetType, "toList", new TypedAST.Term[0], false)
+    if toList.length != 1 { return null }
+    val listed: TypedAST.Term? = buildExtensionCall(host.toListCall(node), target, targetType, new TypedAST.Term[0], context, null, toList[0])
+    if listed == null { return null }
+    val listType = (listed as TypedAST.Term).`type`()
+    if !isObjectType(listType) { return null }
+    if host.collect(asObjectType(listType), node.name(), false).length == 0 { return null }
+    return listed
+  }
+
+  def buildExtensionCall(node: AST.MethodCall, target: TypedAST.Term, targetType: TypedAST.ObjectType, params: TypedAST.Term[],
+                         context: LocalContext, expected: TypedAST.Type?, ext: TypedAST.ExtensionMethodDefinition): TypedAST.Term {
+    val staticArgs = prepend(staticReceiver(target, ext), params)
+    var staticMethods: TypedAST.Method[] = new TypedAST.Method[0]
+    if params.length < ext.arguments().length {
+      staticMethods = candidates.findStaticMethods(ext, node.name(), staticArgs)
+    } else {
+      val backing: TypedAST.Method? = candidates.backingStaticMethod(ext)
+      if backing != null {
+        staticMethods = new TypedAST.Method[1]
+        staticMethods[0] = backing as TypedAST.Method
+      } else {
+        staticMethods = ext.containerClass().findMethod(node.name(), staticArgs)
+      }
+    }
+    if staticMethods.length == 0 {
+      host.reportMethodNotFound(node, targetType, node.name(), host.types(params))
+      return none()
+    }
+    if staticMethods.length > 1 {
+      host.reportAmbiguousMethods(node, node.name(), staticMethods)
+      return none()
+    }
+    return host.buildStaticCall(node, staticMethods[0], staticArgs, node.typeArgs(), typeSlot(expected), context, true)
+  }
+
+  def buildSafeExtensionCall(node: AST.SafeMethodCall, target: TypedAST.Term, targetType: TypedAST.ObjectType, params: TypedAST.Term[],
+                             context: LocalContext, expected: TypedAST.Type?, ext: TypedAST.ExtensionMethodDefinition): TypedAST.Term {
+    val lookupReceiver = staticReceiver(nonNullableReceiverForLookup(target), ext)
+    val staticArgs = prepend(lookupReceiver, params)
+    var staticMethods: TypedAST.Method[] = new TypedAST.Method[0]
+    if params.length < ext.arguments().length {
+      staticMethods = candidates.findStaticMethods(ext, node.name(), staticArgs)
+    } else {
+      staticMethods = ext.containerClass().findMethod(node.name(), staticArgs)
+    }
+    if staticMethods.length == 0 {
+      host.reportMethodNotFound(node, targetType, node.name(), host.types(params))
+      return none()
+    }
+    if staticMethods.length > 1 {
+      host.reportAmbiguousMethods(node, node.name(), staticMethods)
+      return none()
+    }
+    return host.buildSafeStaticCall(node, staticMethods[0], staticArgs, node.typeArgs(), typeSlot(expected), context, true,
+      target, receiverBasicType(ext))
+  }
+
+  def lambdaCouldRetypeToAnother(selected: TypedAST.ExtensionMethodDefinition, overloads: ArrayList[TypedAST.ExtensionMethodDefinition],
+                                 node: AST.MethodCall, params: TypedAST.Term[]): Boolean {
+    val args = host.arguments(node)
+    foreach o in overloads {
+      if !(o === selected) && o.arguments().length == params.length {
+        for var i: Int = 0; i < args.length; i++ {
+          if args[i] is AST.ClosureExpression {
+            val p = o.arguments()[i]
+            val functional = isClass(p) && p.name() != "java.lang.Object" && candidates.isLambdaSlot(p)
+            if functional && !host.isAssignableWithBoxing(p, params[i].`type`()) { return true }
+          }
+        }
+      }
+    }
+    return false
+  }
+
+  /** Typed against one overload: the call, the parameter types its arguments met, their types. */
+  def attemptRanked(node: AST.MethodCall, target: TypedAST.Term, ext: TypedAST.ExtensionMethodDefinition, args: AST.Expression[],
+                    preliminaryParams: TypedAST.Term[], untyped: Int[], context: LocalContext, expected: TypedAST.Type?): RankedAttempt? {
+    val container = ext.containerClass()
+    val receiverType = staticReceiver(target, ext).`type`()
+    val name = node.name()
+    // A `[T: Trait]` method carries one trailing dictionary per constraint (#3225).
+    val statics = new ArrayList[TypedAST.Method]()
+    foreach m in container.methods(name) {
+      if host.isStatic(m) && m.arguments().length == args.length + 1 + candidates.dictionaryCount(m) &&
+          candidates.receiverKindMatches(m.arguments()[0], receiverType) { statics.add(m) }
+    }
+    // The static of this very overload, when the container has one with its parameter types (#2447).
+    val own = new ArrayList[TypedAST.Method]()
+    foreach m in statics {
+      var same = true
+      for var i: Int = 0; same && i < ext.arguments().length; i++ {
+        if m.arguments()[i + 1].name() != ext.arguments()[i].name() { same = false }
+      }
+      if same { own.add(m) }
+    }
+    val pool = if own.isEmpty() { statics } else { own }
+    if pool.isEmpty() { return null }
+    // The most specific receiver that still accepts this one: `map(Set)` over `map(Iterable)`.
+    val method = host.byReceiverSpecificity(pool.toArray(new TypedAST.Method[0]))[0]
+    // Closure slots stay null and are skipped when the known arguments pin the formals (#256).
+    val knownStatic = prepend(staticReceiver(target, ext), preliminaryParams)
+    val formals = host.preliminaryFormals(node, method, knownStatic, typeSlot(expected))
+    var failed = false
+    val finalArgs = new TypedAST.Term[args.length]
+    for var i: Int = 0; i < args.length; i++ {
+      if contains(untyped, i) {
+        var expectedType: TypedAST.Type? = null
+        if i + 1 < formals.length { expectedType = formals[i + 1] }
+        val term: TypedAST.Term? = host.typed(args[i], context, typeSlot(expectedType))
+        if term == null { failed = true } else { finalArgs[i] = term as TypedAST.Term }
+      } else {
+        finalArgs[i] = preliminaryParams[i]
+      }
+    }
+    if failed { return null }
+    val staticArgs = prepend(staticReceiver(target, ext), finalArgs)
+    return host.finishLambdaCall(node, method, staticArgs, context, typeSlot(expected), candidates.dictionaryCount(method), args.length)
+  }
+
+  def attempt(node: AST.MethodCall, target: TypedAST.Term, ext: TypedAST.ExtensionMethodDefinition, args: AST.Expression[],
+              preliminaryParams: TypedAST.Term[], untyped: Int[], context: LocalContext, expected: TypedAST.Type?): TypedAST.Term {
+    val r: RankedAttempt? = attemptRanked(node, target, ext, args, preliminaryParams, untyped, context, expected)
+    if r == null { return none() }
+    return (r as RankedAttempt).term()
+  }
+
+  /** A primitive argument the parameter only takes narrowed (an `Int` literal for `Short`). */
+  def narrows(preliminaryParams: TypedAST.Term[], params: TypedAST.Type[]): Boolean {
+    for var i: Int = 0; i < preliminaryParams.length; i++ {
+      val arg: TypedAST.Term? = preliminaryParams[i]
+      if arg != null && i < params.length {
+        val argType = (arg as TypedAST.Term).`type`()
+        if argType.isBasicType() && params[i].isBasicType() && !host.isAssignable(params[i], argType) { return true }
+      }
+    }
+    return false
+  }
+
+  def takesEveryLambdaDirectly(m: TypedAST.ExtensionMethodDefinition, untyped: Int[]): Boolean {
+    foreach i in untyped {
+      if i < m.arguments().length && !candidates.takesLambdaDirectly(m.arguments()[i]) { return false }
+    }
+    return true
+  }
+
+  /** An overload a fitting `a` always beats is not tried (rules 3 and 4 on #2447). */
+  def dominates(a: TypedAST.ExtensionMethodDefinition, b: TypedAST.ExtensionMethodDefinition, preliminaryParams: TypedAST.Term[], untyped: Int[]): Boolean =
+    a.typeParameters().length == 0 && b.typeParameters().length == 0 && !narrows(preliminaryParams, a.arguments()) &&
+      takesEveryLambdaDirectly(a, untyped) &&
+      host.isAllSuperType(b.arguments(), a.arguments()) && !host.isAllSuperType(a.arguments(), b.arguments()) &&
+      !candidates.isMoreSpecificReceiver(b.receiverType(), a.receiverType())
+
+  /** -1 when the parameters of `a` rank above `b`'s as class overloads do, 1 the reverse, 0 neither. */
+  def rankParameters(ma: TypedAST.Method, a: TypedAST.Type[], mb: TypedAST.Method, b: TypedAST.Type[], argTypes: TypedAST.Type[], ranked: Int[]): Int {
+    var positions = ranked
+    if positions.length == 0 {
+      positions = new Int[a.length]
+      for var i: Int = 0; i < a.length; i++ { positions[i] = i }
+    }
+    val pa = new TypedAST.Type[positions.length]
+    val pb = new TypedAST.Type[positions.length]
+    for var i: Int = 0; i < positions.length; i++ {
+      pa[i] = a[positions[i]]
+      pb[i] = b[positions[i]]
+    }
+    if host.isAllSuperType(pa, pb) && host.isAllSuperType(pb, pa) {
+      // Equal once substituted: the non-generic overload wins.
+      val aPlain = ma.typeParameters().length == 0
+      val bPlain = mb.typeParameters().length == 0
+      if aPlain && !bPlain { return -1 }
+      if !aPlain && bPlain { return 1 }
+      return 0
+    }
+    return host.rankBySpecificity(ma, a, mb, b, argTypes, ranked)
+  }
+
+  def beats(a: ExtensionFit, b: ExtensionFit, ranked: Int[]): Boolean {
+    val params = rankParameters(a.ext(), a.expectedArgs(), b.ext(), b.expectedArgs(), a.argTypes(), ranked)
+    var receiver = 0
+    if candidates.isMoreSpecificReceiver(a.ext().receiverType(), b.ext().receiverType()) { receiver = -1 }
+    else if candidates.isMoreSpecificReceiver(b.ext().receiverType(), a.ext().receiverType()) { receiver = 1 }
+    return (params < 0 && receiver <= 0) || (params == 0 && receiver < 0)
+  }
+
+public:
+  def this(host: ExtensionCallHost, candidates: ExtensionCandidates) {
+    this.host = host
+    this.candidates = candidates
+    this.decisionsAt = new IdentityHashMap[AST.MethodCall, HashMap[Object, TypedAST.ExtensionMethodDefinition]]()
+    this.failedAt = new IdentityHashMap[AST.MethodCall, HashSet[Object]]()
+  }
+
+  /** One block that applies declares two `name`s with one erased signature: E0084, so its calls add no errors (#2475). */
+  def hasErasureTwinExtension(targetType: TypedAST.ObjectType, name: String, target: TypedAST.Term?): Boolean {
+    val byContainer = new HashMap[String, ArrayList[TypedAST.ExtensionMethodDefinition]]()
+    foreach m in collect(targetType, name, target) {
+      val key = asType(m.containerClass()).name()
+      var group: ArrayList[TypedAST.ExtensionMethodDefinition]? = byContainer.get(key)
+      if group == null {
+        group = new ArrayList[TypedAST.ExtensionMethodDefinition]()
+        byContainer.put(key, group as ArrayList[TypedAST.ExtensionMethodDefinition])
+      }
+      (group as ArrayList[TypedAST.ExtensionMethodDefinition]).add(m)
+    }
+    foreach group in byContainer.values() {
+      if group.size() > 1 {
+        val keys = new HashSet[Object]()
+        foreach m in group { keys.add(host.erasedSignatureKey(m)) }
+        if keys.size() < group.size() { return true }
+      }
+    }
+    return false
+  }
+
+  def tryUserExtensionWithTypedArguments(node: AST.MethodCall, target: TypedAST.Term, targetType: TypedAST.ObjectType, params: TypedAST.Term[],
+                                         context: LocalContext, expected: TypedAST.Type): TypedAST.Term[] {
+    val user = new ArrayList[TypedAST.ExtensionMethodDefinition]()
+    foreach m in collect(targetType, node.name(), target) { if !candidates.isBuiltinExtension(m) { user.add(m) } }
+    if user.isEmpty() { return notHandled() }
+    // One receiver type for all: otherwise left to the ranking of the lambda path.
+    foreach m in user { if !(m.receiverType() === user.get(0).receiverType()) { return notHandled() } }
+    val chosen = selection(targetType, node.name(), params, target)
+    if chosen.length != 1 { return notHandled() }
+    val m = chosen[0]
+    if candidates.isBuiltinExtension(m) || lambdaCouldRetypeToAnother(m, user, node, params) { return notHandled() }
+    return handled(buildExtensionCall(node, target, targetType, params, context, expected, m))
+  }
+
+  def isAmbiguousExtensionCall(targetType: TypedAST.ObjectType, name: String, params: TypedAST.Term[], target: TypedAST.Term?): Boolean =
+    selection(targetType, name, params, target).length == 2
+
+  def tryExtensionMethodCall(node: AST.MethodCall, target: TypedAST.Term, targetType: TypedAST.ObjectType, params: TypedAST.Term[],
+                             context: LocalContext, expected: TypedAST.Type, reportIfNotFound: Boolean): TypedAST.Term {
+    val view: TypedAST.Term? = wildcardView(node, target, targetType)
+    if view != null {
+      val v = view as TypedAST.Term
+      return tryExtensionMethodCall(node, v, asObjectType(v.`type`()), params, context, expected, reportIfNotFound)
+    }
+    val chosen = selection(targetType, node.name(), params, target)
+    if chosen.length == 0 {
+      val listed: TypedAST.Term? = arrayAsList(node, target, targetType, context)
+      if listed != null {
+        val l = listed as TypedAST.Term
+        return tryExtensionMethodCall(node, l, asObjectType(l.`type`()), params, context, expected, reportIfNotFound)
+      }
+      // The caller may have a further fallback and report itself.
+      if reportIfNotFound { host.reportMethodNotFound(node, targetType, node.name(), host.types(params)) }
+      return none()
+    }
+    if chosen.length == 2 {
+      host.reportAmbiguousExtensions(node, node.name(), chosen[0], chosen[1], false)
+      return none()
+    }
+    return buildExtensionCall(node, target, targetType, params, context, expected, chosen[0])
+  }
+
+  def namedArgsExtensionCall(node: AST.Node, name: String, nodeArgs: scala.collection.immutable.List[AST.Expression],
+                             typeArgs: scala.collection.immutable.List[AST.TypeNode], target: TypedAST.Term, targetType: TypedAST.ObjectType,
+                             context: LocalContext, expected: TypedAST.Type, safe: Boolean): TypedAST.Term[] {
+    if !isClass(targetType) && !isArray(targetType) { return notHandled() }
+    val all = new ArrayList[TypedAST.ExtensionMethodDefinition]()
+    foreach m in collect(targetType, name, target) { if m.name() == name { all.add(m) } }
+    val userDefined = new ArrayList[TypedAST.ExtensionMethodDefinition]()
+    foreach m in all { if !candidates.isBuiltinExtension(m) { userDefined.add(m) } }
+    val pool = if userDefined.isEmpty() { all } else { userDefined }
+    val winners = new ArrayList[TypedAST.ExtensionMethodDefinition]()
+    foreach m in pool {
+      var wins = true
+      foreach o in pool { if !(o === m) && !candidates.isMoreSpecificReceiver(m.receiverType(), o.receiverType()) { wins = false } }
+      if wins { winners.add(m) }
+    }
+    val chosen = if winners.size() == 1 { winners } else { pool }
+    val backingExt = new ArrayList[TypedAST.ExtensionMethodDefinition]()
+    val backingStatic = new ArrayList[TypedAST.Method]()
+    foreach m in chosen {
+      val b: TypedAST.Method? = candidates.backingStaticMethod(m)
+      if b != null {
+        backingExt.add(m)
+        backingStatic.add(b as TypedAST.Method)
+      }
+    }
+    if backingExt.isEmpty() { return notHandled() }
+
+    val candidateSet = host.candidateSet(backingStatic.toArray(new TypedAST.Method[0]))
+    val receiverArg = host.falseLiteral(node.location())
+    val args = host.withReceiver(receiverArg, nodeArgs)
+    val pretyped = new IdentityHashMap[AST.Expression, TypedAST.Term]()
+    pretyped.put(receiverArg, receiverFor(target, backingExt.get(0), safe))
+    val selected: Object? = host.selectNamed(candidateSet, args, context, pretyped)
+    if selected == null { return handled(null) }
+    val staticMethod: TypedAST.Method? = host.selectedMethod(selected as Object)
+    if staticMethod == null {
+      val two: TypedAST.Method[]? = host.ambiguousMethods(selected as Object)
+      if two != null {
+        val p = two as TypedAST.Method[]
+        host.reportAmbiguousMethod(node, p[0], p[1], name)
+      } else {
+        host.reportNoNamedMatch(node, candidateSet, nodeArgs, targetType, name, pretyped)
+      }
+      return handled(null)
+    }
+    val sm = staticMethod as TypedAST.Method
+    var ext: TypedAST.ExtensionMethodDefinition? = null
+    for var i: Int = 0; ext == null && i < backingStatic.size(); i++ {
+      if backingStatic.get(i) === sm { ext = backingExt.get(i) }
+    }
+    if ext != null { pretyped.put(receiverArg, receiverFor(target, ext as TypedAST.ExtensionMethodDefinition, safe)) }
+    if !safe {
+      return handled(host.buildNamedCall(node, sm, args, nodeArgs, typeArgs, context, expected, pretyped, none(), noBasic()))
+    }
+    return handled(host.buildNamedCall(node, sm, args, nodeArgs, typeArgs, context, expected, pretyped, target,
+      receiverBasicType(ext as TypedAST.ExtensionMethodDefinition)))
+  }
+
+  def receiverFor(target: TypedAST.Term, ext: TypedAST.ExtensionMethodDefinition, safe: Boolean): TypedAST.Term {
+    if safe { return staticReceiver(nonNullableReceiverForLookup(target), ext) }
+    return staticReceiver(target, ext)
+  }
+
+  def tryExtensionOperatorMethod(node: AST.Node, name: String, target: TypedAST.Term, targetType: TypedAST.ObjectType,
+                                 param: TypedAST.Term, expected: TypedAST.Type): TypedAST.Term {
+    val params = new TypedAST.Term[1]
+    params[0] = param
+    val chosen = selection(targetType, name, params, target)
+    if chosen.length != 1 { return none() }
+    val ext = chosen[0]
+    val staticArgs = prepend(staticReceiver(target, ext), params)
+    val statics = ext.containerClass().findMethod(name, staticArgs)
+    if statics.length != 1 { return none() }
+    return host.operatorCall(node, statics[0], staticArgs, expected)
+  }
+
+  def tryExtensionMethodCallForSafeNav(node: AST.SafeMethodCall, target: TypedAST.Term, targetType: TypedAST.ObjectType,
+                                       params: TypedAST.Term[], context: LocalContext, expected: TypedAST.Type): TypedAST.Term {
+    val chosen = selection(targetType, node.name(), params, target)
+    if chosen.length == 0 {
+      host.reportMethodNotFound(node, targetType, node.name(), host.types(params))
+      return none()
+    }
+    if chosen.length == 2 {
+      host.reportAmbiguousExtensions(node, node.name(), chosen[0], chosen[1], false)
+      return none()
+    }
+    return buildSafeExtensionCall(node, target, targetType, params, context, expected, chosen[0])
+  }
+
+  def tryZeroArgExtensionAccessForSafeNav(node: AST.Node, name: String, target: TypedAST.Term, targetType: TypedAST.ObjectType,
+                                          context: LocalContext, expected: TypedAST.Type): TypedAST.Term {
+    val chosen = selection(targetType, name, new TypedAST.Term[0], target)
+    if chosen.length == 0 { return none() }
+    if chosen.length == 2 {
+      host.reportAmbiguousExtensions(node, name, chosen[0], chosen[1], false)
+      return none()
+    }
+    val ext = chosen[0]
+    val staticArgs = new TypedAST.Term[1]
+    staticArgs[0] = staticReceiver(nonNullableReceiverForLookup(target), ext)
+    val statics = ext.containerClass().findMethod(name, staticArgs)
+    if statics.length != 1 { return none() }
+    return host.buildSafeStaticCall(node, statics[0], staticArgs, host.noTypeArguments(), expected, context, false,
+      target, receiverBasicType(ext))
+  }
+
+  def tryZeroArgExtensionAccess(node: AST.Node, name: String, target: TypedAST.Term, targetType: TypedAST.ObjectType,
+                                context: LocalContext, expected: TypedAST.Type): TypedAST.Term {
+    val chosen = selection(targetType, name, new TypedAST.Term[0], target)
+    if chosen.length == 0 { return none() }
+    if chosen.length == 2 {
+      host.reportAmbiguousExtensions(node, name, chosen[0], chosen[1], false)
+      return none()
+    }
+    val ext = chosen[0]
+    val staticArgs = new TypedAST.Term[1]
+    staticArgs[0] = staticReceiver(target, ext)
+    val statics = ext.containerClass().findMethod(name, staticArgs)
+    if statics.length != 1 { return none() }
+    return host.buildStaticCall(node, statics[0], staticArgs, host.noTypeArguments(), expected, context, false)
+  }
+
+  /**
+   * A call whose arguments hold untyped lambdas (`xs.map { x -> .. }`): the overload is
+   * picked first, then each lambda is typed against its parameter type.
+   */
+  def tryExtensionMethodCallBidirectional(node: AST.MethodCall, target: TypedAST.Term, targetType: TypedAST.ObjectType,
+                                          context: LocalContext, expected: TypedAST.Type, untyped: Int[]): TypedAST.Term {
+    val view: TypedAST.Term? = wildcardView(node, target, targetType)
+    if view != null {
+      val v = view as TypedAST.Term
+      return tryExtensionMethodCallBidirectional(node, v, asObjectType(v.`type`()), context, expected, untyped)
+    }
+    val name = node.name()
+    val args = host.arguments(node)
+    val preliminaryParams = new TypedAST.Term[args.length]
+    for var i: Int = 0; i < args.length; i++ {
+      if !contains(untyped, i) {
+        val term: TypedAST.Term? = host.typed(args[i], context, null)
+        if term == null { return none() }
+        preliminaryParams[i] = term as TypedAST.Term
+      }
+    }
+    val found = new ArrayList[TypedAST.ExtensionMethodDefinition]()
+    foreach m in collect(targetType, name, target) {
+      if m.arguments().length - candidates.dictionaryCount(m) == args.length { found.add(m) }
+    }
+    if found.isEmpty() {
+      val listed: TypedAST.Term? = arrayAsList(node, target, targetType, context)
+      if listed != null {
+        val l = listed as TypedAST.Term
+        return tryExtensionMethodCallBidirectional(node, l, asObjectType(l.`type`()), context, expected, untyped)
+      }
+    }
+
+    // Several user overloads: the rule written on #2447.
+    val user = new ArrayList[TypedAST.ExtensionMethodDefinition]()
+    foreach m in found { if !candidates.isBuiltinExtension(m) { user.add(m) } }
+    if user.size() >= 2 {
+      // The winner is remembered per call site and decision key (#2452). A remembered winner
+      // that no longer fits falls back to the full choice while errors are suppressed.
+      val decisionKey = host.decisionKey(targetType, preliminaryParams, expected, context, node)
+      var decisions: HashMap[Object, TypedAST.ExtensionMethodDefinition]? = decisionsAt.get(node)
+      if decisions == null {
+        decisions = new HashMap[Object, TypedAST.ExtensionMethodDefinition]()
+        decisionsAt.put(node, decisions as HashMap[Object, TypedAST.ExtensionMethodDefinition])
+      }
+      val remembered: TypedAST.ExtensionMethodDefinition? = (decisions as HashMap[Object, TypedAST.ExtensionMethodDefinition]).get(decisionKey)
+      if remembered != null {
+        val r = remembered as TypedAST.ExtensionMethodDefinition
+        if host.reportingEnabled() { return attempt(node, target, r, args, preliminaryParams, untyped, context, expected) }
+        val again: TypedAST.Term? = attempt(node, target, r, args, preliminaryParams, untyped, context, expected)
+        if again != null { return again as TypedAST.Term }
+      }
+      var failures: HashSet[Object]? = failedAt.get(node)
+      if failures == null {
+        failures = new HashSet[Object]()
+        failedAt.put(node, failures as HashSet[Object])
+      }
+      val failed = failures as HashSet[Object]
+      if !host.reportingEnabled() && failed.contains(decisionKey) { return none() }
+      val decided = decisions as HashMap[Object, TypedAST.ExtensionMethodDefinition]
+
+      val lambdaCapable = new ArrayList[TypedAST.ExtensionMethodDefinition]()
+      foreach m in user {
+        var capable = true
+        foreach i in untyped { if i < m.arguments().length && !candidates.isLambdaSlot(m.arguments()[i]) { capable = false } }
+        if capable { lambdaCapable.add(m) }
+      }
+      if lambdaCapable.size() == 1 {
+        decided.put(decisionKey, lambdaCapable.get(0))
+        return attempt(node, target, lambdaCapable.get(0), args, preliminaryParams, untyped, context, expected)
+      }
+      val fits0 = new ArrayList[ExtensionFit]()
+      if !lambdaCapable.isEmpty() {
+        // Try the most specific first, so an overload a fitting one always beats is skipped.
+        val counts = new Int[lambdaCapable.size()]
+        for var i: Int = 0; i < counts.length; i++ {
+          foreach o in lambdaCapable {
+            if !(o === lambdaCapable.get(i)) && dominates(lambdaCapable.get(i), o, preliminaryParams, untyped) { counts[i] = counts[i] + 1 }
+          }
+        }
+        // A stable sort by descending count.
+        val ordered = new ArrayList[TypedAST.ExtensionMethodDefinition]()
+        val taken = new Boolean[counts.length]
+        for var k: Int = 0; k < counts.length; k++ {
+          var best = -1
+          for var i: Int = 0; i < counts.length; i++ {
+            if !taken[i] && (best < 0 || counts[i] > counts[best]) { best = i }
+          }
+          taken[best] = true
+          ordered.add(lambdaCapable.get(best))
+        }
+        val tried = new ArrayList[ExtensionFit]()
+        foreach m in ordered {
+          var skip = false
+          foreach f in tried { if dominates(f.ext(), m, preliminaryParams, untyped) { skip = true } }
+          if !skip {
+            // A try: its errors and warnings are not the call's; the winner is typed again below.
+            val r: RankedAttempt? = host.silentlyAttempt(() -> attemptRanked(node, target, m, args, preliminaryParams, untyped, context, expected) as RankedAttempt)
+            if r != null {
+              val ra = r as RankedAttempt
+              tried.add(new ExtensionFit(m, ra.expectedArgs(), ra.argTypes()))
+            }
+          }
+        }
+        // Declaration order for the ranking and its E0006 message.
+        foreach m in lambdaCapable {
+          foreach f in tried { if f.ext() === m { fits0.add(f) } }
+        }
+      }
+      if fits0.isEmpty() {
+        val builtins = new ArrayList[TypedAST.ExtensionMethodDefinition]()
+        foreach m in found { if candidates.isBuiltinExtension(m) { builtins.add(m) } }
+        if builtins.isEmpty() {
+          failed.add(decisionKey)
+          val closest = candidates.closestByArity(toArray(user), args)
+          return attempt(node, target, closest, args, preliminaryParams, untyped, context, expected)
+        }
+        foreach b in builtins {
+          val t: TypedAST.Term? = attempt(node, target, b, args, preliminaryParams, untyped, context, expected)
+          if t != null { return t as TypedAST.Term }
+        }
+        return none()
+      }
+      // A fit that takes each argument as it is beats one that narrows a primitive.
+      val fitsAsIs = new ArrayList[ExtensionFit]()
+      foreach f in fits0 { if !narrows(preliminaryParams, f.expectedArgs()) { fitsAsIs.add(f) } }
+      val fits = if fitsAsIs.isEmpty() { fits0 } else { fitsAsIs }
+      val direct = new ArrayList[ExtensionFit]()
+      foreach f in fits { if takesEveryLambdaDirectly(f.ext(), untyped) { direct.add(f) } }
+      var pool = direct
+      if direct.isEmpty() {
+        val exts = new TypedAST.ExtensionMethodDefinition[fits.size()]
+        val expectedArgs = new Object[fits.size()]
+        for var i: Int = 0; i < exts.length; i++ {
+          exts[i] = fits.get(i).ext()
+          expectedArgs[i] = fits.get(i).expectedArgs()
+        }
+        val shaped = host.shapedByLambdas(exts, expectedArgs, untyped, node, context)
+        pool = new ArrayList[ExtensionFit]()
+        foreach f in fits {
+          var kept = false
+          foreach s in shaped { if s === f.ext() { kept = true } }
+          if kept { pool.add(f) }
+        }
+      }
+      // An untyped lambda's own position does not rank (rule 4 on #2447).
+      var rankedCount = 0
+      for var i: Int = 0; i < args.length; i++ { if !host.isClosureWithUntypedParams(args[i]) { rankedCount++ } }
+      val ranked = new Int[rankedCount]
+      var r = 0
+      for var i: Int = 0; i < args.length; i++ {
+        if !host.isClosureWithUntypedParams(args[i]) {
+          ranked[r] = i
+          r++
+        }
+      }
+      foreach a in pool {
+        var wins = true
+        foreach b in pool { if !(a === b) && !beats(a, b, ranked) { wins = false } }
+        if wins {
+          decided.put(decisionKey, a.ext())
+          return attempt(node, target, a.ext(), args, preliminaryParams, untyped, context, expected)
+        }
+      }
+      failed.add(decisionKey)
+      val unbeaten = new ArrayList[ExtensionFit]()
+      foreach a in pool {
+        var beaten = false
+        foreach b in pool { if !(a === b) && beats(b, a, ranked) { beaten = true } }
+        if !beaten { unbeaten.add(a) }
+      }
+      var first = pool.get(0).ext()
+      var second = pool.get(1).ext()
+      if unbeaten.size() >= 2 {
+        first = unbeaten.get(0).ext()
+        second = unbeaten.get(1).ext()
+      }
+      host.reportAmbiguousExtensions(node, name, first, second, true)
+      // The tries ran with errors suppressed; E0084 hides this E0006, so type the call once
+      // against the first overload to let errors inside a lambda body stand (#3011).
+      if hasErasureTwinExtension(targetType, name, target) { attempt(node, target, first, args, preliminaryParams, untyped, context, expected) }
+      return none()
+    }
+    foreach m in candidates.preludeBySpecificity(toArray(found)) {
+      val t: TypedAST.Term? = attempt(node, target, m, args, preliminaryParams, untyped, context, expected)
+      if t != null { return t as TypedAST.Term }
+    }
+    return none()
+  }
+}
+
+/** One overload a lambda call fitted: the overload, the parameter types its arguments met,
+ *  and those arguments' types. */
+record ExtensionFit(ext: TypedAST.ExtensionMethodDefinition, expectedArgs: TypedAST.Type[], argTypes: TypedAST.Type[])

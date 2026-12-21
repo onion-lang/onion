@@ -1,8 +1,8 @@
 package onion.compiler.typing
 
 import onion.compiler.ClassTable
+import onion.compiler.ScalaAstInterop.CountingMethod
 import onion.compiler.TypedAST.*
-import onion.compiler.environment.AsmRefs.AsmMethodRef
 import org.objectweb.asm.Opcodes
 import org.objectweb.asm.tree.MethodNode
 import org.scalatest.funsuite.AnyFunSuite
@@ -11,14 +11,10 @@ class MethodArgumentCountSpec extends AnyFunSuite:
   test("method comparison reads no defensive argument arrays"):
     val table = new ClassTable("")
     val owner = new ClassDefinition(null, false, 0, "Owner", null, Seq.empty)
-    class CountingMethod(desc: String) extends AsmMethodRef(new MethodNode(Opcodes.ACC_PUBLIC, "call", desc, null, null), owner, table, Map.empty):
-      var reads = 0
-      override def arguments: Array[Type] =
-        reads += 1
-        super.arguments
-    val one = new CountingMethod("(I)V")
-    val two = new CountingMethod("(II)V")
-    val wide = new CountingMethod("(J)V")
+    def method(desc: String) = new CountingMethod(new MethodNode(Opcodes.ACC_PUBLIC, "call", desc, null, null), owner, table)
+    val one = method("(I)V")
+    val two = method("(II)V")
+    val wide = method("(J)V")
     val comparator = new MethodComparator
     assert(comparator.compare(one, two) < 0)
     assert(comparator.compare(one, wide) < 0)
@@ -43,17 +39,12 @@ class MethodArgumentCountSpec extends AnyFunSuite:
     val table = new ClassTable("")
     val owner = new ClassDefinition(null, false, 0, "Owner", null, Seq.empty)
     val node = new MethodNode(Opcodes.ACC_PUBLIC, "sum", "(II)I", null, null)
-    class CountingMethod extends AsmMethodRef(node, owner, table, Map.empty):
-      var reads = 0
-      override def arguments: Array[Type] =
-        reads += 1
-        super.arguments
-    val method = new CountingMethod
+    val method = new CountingMethod(node, owner, table)
     assert(method.argumentCount == 2)
     assert(method.reads == 0)
-    val copy = method.arguments
+    val copy = method.arguments()
     copy(0) = BasicType.BOOLEAN
-    assert(method.arguments(0) eq BasicType.INT)
+    assert(method.arguments()(0) eq BasicType.INT)
 
   test("reflection argument count and defensive arrays agree"):
     val table = new ClassTable("")

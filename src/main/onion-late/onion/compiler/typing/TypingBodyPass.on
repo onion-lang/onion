@@ -33,7 +33,7 @@ final class TypingBodyPass conforms TypingBody {
   val additions: OnionAdditions
   val lookups: OnionMethodLookups
   val patterns: OnionPatternEquals
-  val assign: AssignabilitySupport
+  val assign: AssignmentConversion
   val dispatch: OnionExpressionDispatch
   val literals: OnionCollectionLiterals
   val names: OnionNames
@@ -64,7 +64,7 @@ public:
     additions = new OnionAdditions(host)
     lookups = new OnionMethodLookups(new LookupHost(typing, bodyContext))
     patterns = new OnionPatternEquals(new PatternHost(bodyContext, this))
-    assign = new AssignabilitySupport(bodyContext)
+    assign = new AssignmentConversion(host)
     dispatch = new OnionExpressionDispatch(this)
     literals = new OnionCollectionLiterals(host)
     names = new OnionNames(host)
@@ -72,7 +72,7 @@ public:
     declarations = new DeclarationBodySupport(typing, unitContext, bodyContext,
       new ClassInitializerSupport(typing, this), methods, this)
     typeBodies = new OnionTypeBodies(new TypeBodyHost(
-      typing, unitContext, bodyContext, this, methods, declarations, assign))
+      typing, unitContext, bodyContext, this, methods, declarations))
     top = new TopLevelHost(typing, unitContext, new EntryPointSupport(typing, this), this)
   }
 
@@ -81,7 +81,6 @@ public:
   def controlExpressionTyping(): ControlExpressions = control
   def typeSelectStatement(node: AST.SelectExpression, context: LocalContext): TypedAST.Term =
     selections.typeSelect(node, context, true, null)
-  def assignability(): AssignabilitySupport = assign
   def defaultJobs(): java.util.List[DefaultJob] = new OnionDeclarationBodies().unitDefaultJobs(declarations, unit)
 
   def run(): void {
@@ -168,7 +167,7 @@ public:
     assign.onionMadeCollection(term)
 
   def elementReadReceiver(term: TypedAST.Term): Option[TypedAST.Term] =
-    assign.elementReadReceiver(term)
+    Option::apply(assign.elementReadReceiver(term) as TypedAST.Term)
 
   def processAssignable(node: AST.Node, expected: TypedAST.Type, actual: TypedAST.Term, suppressNullWarning: Boolean): TypedAST.Term =
     assign.processAssignable(node, expected, actual, suppressNullWarning)

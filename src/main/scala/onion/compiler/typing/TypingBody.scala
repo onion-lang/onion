@@ -16,7 +16,6 @@ trait TypingBody {
   def extractNarrowing(condition: AST.Expression, context: LocalContext): NarrowingInfo
   def processNodes(nodes: Array[AST.Expression], typeRef: Type, bind: ClosureLocalBinding, context: LocalContext): Term
   def knownNonNullBoxed(actual: Term): Boolean
-  def assignability: AssignabilitySupport
   def onionMadeCollection(term: Term): Boolean
   def elementReadReceiver(term: Term): Option[Term]
   def processAssignable(node: AST.Node, expected: Type, actual: Term, suppressNullWarning: Boolean = false): Term

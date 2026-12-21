@@ -15,8 +15,7 @@ final class TypeBodyHost private[typing] (
   bodyContext: TypingBodyContext,
   body: TypingBody,
   methodBodySupport: MethodBodySupport,
-  declarationBodySupport: DeclarationBodySupport,
-  assignabilitySupport: AssignabilitySupport
+  declarationBodySupport: DeclarationBodySupport
 ) {
   // What the typing pass made of a declaration
   def methodOf(node: AST.Node): MethodDefinition = typing.kernelNodeOf[MethodDefinition](node).orNull
@@ -95,7 +94,7 @@ final class TypeBodyHost private[typing] (
     methodBodySupport.processTypeContracts(definition, node.invariants, node.histories)
   def predefineRecordDefaults(node: AST.RecordDeclaration): Unit = declarationBodySupport.predefineRecordDefaults(node)
   def typed(node: AST.Expression, context: LocalContext, expected: Type): Term = body.typed(node, context, expected).orNull
-  def processAssignable(node: AST.Node, expected: Type, term: Term): Term = assignabilitySupport.processAssignable(node, expected, term)
+  def processAssignable(node: AST.Node, expected: Type, term: Term): Term = body.processAssignable(node, expected, term)
   def translate(node: AST.BlockElement, context: LocalContext): ActionStatement = body.translate(node, context)
   def mapFrom(node: AST.TypeNode): Type = typing.mapFrom(node).orNull
 

@@ -18,68 +18,6 @@ trait ContractPasses {
 
 }
 
-/**
- * A place in a body that has effects, as the passes written in Onion read it: the effects are
- * names, sorted as [[onion.compiler.effects.Effect]] orders them.
- */
-final class EffectSite(val location: Location, val callee: String, val effects: Array[String], val written: Boolean)
-
-/** What a contract clause does: all its effects, and the places that have them, in order. */
-final class TermEffects(val effects: Array[String], val sites: Array[EffectSite])
-
-/**
- * What the purity and capability passes written in Onion ask of the compiler: the effect
- * inference (run once per pass, kept here), the clause sources, the reports.
- */
-final class EffectPassHost(typing: Typing) {
-  import onion.compiler.effects.{Effect, EffectInference, StaticOperands}
-  private var units: collection.Set[EffectInference.Unit0] = Set.empty
-  private var unitEffects: Map[EffectInference.Unit0, Set[Effect]] = Map.empty
-  private var classes: Seq[ClassDefinition] = Nil
-
-  /** Infers every unit's effects across `all`; the questions below read the answer. */
-  def infer(all: Array[ClassDefinition]): Unit = {
-    classes = all.toSeq
-    val (found, effects) = EffectInference.inferUnits(classes, typing.effectTable)
-    units = found.keySet
-    unitEffects = effects
-  }
-
-  private def names(effects: Set[Effect]): Array[String] = effects.toSeq.sorted.map(_.name).toArray
-  private def site(s: EffectInference.CallSite): EffectSite = new EffectSite(s.location, s.callee, names(s.effects), s.written)
-  private def ownerOf(md: MethodDefinition): ClassDefinition = md.affiliation match { case c: ClassDefinition => c; case _ => null }
-
-  /** What `clause`, run inside `owner`, does. */
-  def termEffects(clause: Term, owner: ClassDefinition): TermEffects = {
-    val (effects, sites) = EffectInference.termEffects(clause, classes, unitEffects, typing.effectTable, owner)
-    new TermEffects(names(effects), sites.map(site).toArray)
-  }
-  /** The call sites of a tool's body, in order. */
-  def callSites(tool: MethodDefinition): Array[EffectSite] =
-    EffectInference.callSites(tool.getBlock, classes, unitEffects, typing.effectTable, ownerOf(tool)).map(site).toArray
-  /** The effects inferred for a tool, its callees' included. */
-  def effectsOf(tool: MethodDefinition): Array[String] = names(unitEffects.getOrElse(tool, Set.empty))
-  /** The `--plan` fragment of a tool's statically known operands; null when nothing is known. */
-  def operandFragment(tool: MethodDefinition): String =
-    StaticOperands.contractFragment(StaticOperands.forTool(tool, units, classes, typing.effectTable)).orNull
-  def insertIntoContract(json: String, toolName: String, fragment: String): String =
-    StaticOperands.insertIntoContract(json, toolName, fragment)
-
-  def ownerClass(md: MethodDefinition): ClassDefinition = ownerOf(md)
-  /** The clause as written; null for one with no source. */
-  def clauseSource(clause: Term): AST.Expression = typing.contractClauseSources.get(clause)
-  def annotations(md: MethodDefinition): Array[String] = md.annotations.toArray
-  def methods(cd: ClassDefinition): Array[Method] = cd.methods.toArray
-  def terms(xs: Seq[Term]): Array[Term] = xs.toArray
-  def report(error: SemanticError, location: Location, items: Array[AnyRef]): Unit = typing.report(error, location, items*)
-  def message(key: String, items: Array[AnyRef]): String = toolbox.Message(key, items.map(x => x: Any))
-
-  def CONTRACT_NOT_PURE: SemanticError = SemanticError.CONTRACT_NOT_PURE
-  def TOOL_BAD_CAPABILITY: SemanticError = SemanticError.TOOL_BAD_CAPABILITY
-  def TOOL_UNDECLARED_EFFECT: SemanticError = SemanticError.TOOL_UNDECLARED_EFFECT
-  def TOOL_UNUSED_CAPABILITY: SemanticError = SemanticError.TOOL_UNUSED_CAPABILITY
-}
-
 object ContractPasses {
   private lazy val chosen: ContractPasses =
     try Class.forName("onion.compiler.typing.OnionContractPasses").getConstructor().newInstance().asInstanceOf[ContractPasses]

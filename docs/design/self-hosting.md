@@ -1,21 +1,14 @@
 # Self-hosting — plan and findings
 
-Status: **in progress.** Steps 1 and 3 are done. Step 2 continues. Step 4 has its first part: the scanner.
+The compiler and tools are written in Onion. The Java runtime and the generated
+JavaCC parser remain part of the JVM build. ScalaTest runs the tests, and sbt
+orchestrates the build. Neither the bootstrap compiler nor the distributed
+compiler requires a Scala library.
 
-The goal is to write more of Onion in Onion: first the standard library, then the
-compiler itself.
-
-## Where we are
-
-| Part | Written in | Size |
-|---|---|---|
-| Compiler | Scala | about 72,000 lines |
-| Standard library | Java | about 14,400 lines |
-| Standard library | Onion | `Format`, `Stats`, `Hash`, `Text`, `Assert`, `OnionMath`, `Codec`, `Scalars`, `Strings`, `Rand`, `Timing`, `Resources`, `Csv`, `Regex`, `Archive`, `HttpResource`, `ContractViolation`, `Residue`, the prelude, `Fraction`, `Vec2` |
-| Compiler | Onion | the rewriting phase (`OnionRewriting.on`, about 2,700 lines); the optimizations: tail calls (`OnionTailCallOptimization.on`, about 600 lines) and mutual recursion (`OnionMutualRecursionOptimization.on` and `TailCallGraph.on`, about 1,000 lines); the parser (`OnionFastParser.on`, about 3,950 lines); the scanner (`OnionScanner.on`, about 900 lines); the syntax-error hints (`SyntaxHintRules.on` and `ControlFlowHintRules.on`, about 1,350 lines); the SAT solver and its proof checker behind contract checking (`SatSolver.on`, about 430 lines); the sample values a `law` is checked against (`SampleValues.on`, about 200 lines); `Modifier`, `StaticImportItem`, `StaticImportList`; in `toolbox`: `Inputs`, `Paths`, `Systems`, `SymbolGenerator`, and `Similarity` (the search behind "did you mean") |
-
-The build already has the hook this needs: it compiles `src/main/onion` with the compiler
-it has just built and ships the class files in `onion.jar`.
+See [the current bootstrap](self-hosting-bootstrap.md) for the build order and
+[the endgame](self-hosting-endgame.md) for verification. The following notes
+document the original plan and findings at each step. References to Scala
+implementations, temporary stand-ins and parity tests describe those snapshots.
 
 ## Plan
 

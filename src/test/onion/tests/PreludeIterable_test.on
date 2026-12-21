@@ -1,0 +1,292 @@
+import {
+  onion.compiler.exceptions.ScriptException
+  onion.tools.ShellOutcome
+  regression.ReferenceSuite
+}
+
+class PreludeIterableSpec extends ReferenceSuite {
+  val IterableContainer: String = "onion.prelude.Extension$Iterable_T"
+  val SortContainer: String = "onion.prelude.Extension$List_C"
+  val Setup: String = """    val r = 1..4
+    val xs: List[Int] = [3, 1, 2]
+    val al: ArrayList[Int] = new ArrayList[Int]([3, 1, 2])
+    val set: Set[Int] = new LinkedHashSet[Int]([3, 1, 2])
+    val hs: HashSet[Int] = new HashSet[Int]([1, 2, 3])
+    val dq: ArrayDeque[Int] = new ArrayDeque[Int]([3, 1, 2])
+    val m: Map[String, Int] = ["b": 2, "a": 1]
+"""
+
+  def errorCodes(code: String): List[String] = errorCodes(code, "Test.on", 10)
+  def eval(body: String): ShellOutcome = runScript(program(body), "PreludeIterable.on")
+
+  def program(body: String): String = """class Main {
+public:
+  static def main(args: String[]): String {
+#{Setup}
+#{body}
+  }
+}"""
+
+  def value(expr: String): ShellOutcome = eval("    return \"\" + #{expr}")
+
+  def kind(expr: String): ShellOutcome = eval("""    val made = #{expr}
+    try {
+      made.add(99)
+      return made.getClass().getSimpleName() + " mutable"
+    } catch e: UnsupportedOperationException {
+      return made.getClass().getSimpleName() + " unmodifiable"
+    }""")
+
+public:
+  def this {
+    test("map: f of each element, in order, in a new mutable ArrayList") {
+      assertSuccess("[2, 3, 4, 5]", value("r.map { x -> x + 1 }"))
+      assertSuccess("[4, 2, 3]", value("dq.map { x -> x + 1 }"))
+      assertSuccess("[3, 2]", value("m.values().map { x -> x + 1 }"))
+      assertSuccess("ArrayList mutable", kind("r.map { x -> x + 1 }"))
+      assertSuccess("ArrayList mutable", kind("dq.map((x: Int) -> x + 1)"))
+    }
+
+    test("map changes the element type, and the result is a List") {
+      assertSuccess("2", eval("""    val names: List[String] = r.map { x -> "n" + x }
+    return "" + names[1].length()"""))
+    }
+
+    test("filter: the accepted elements, in a new mutable ArrayList") {
+      assertSuccess("[2, 4]", value("r.filter { x -> x % 2 == 0 }"))
+      assertSuccess("[3, 2]", value("dq.filter((x: Int) -> x > 1)"))
+      assertSuccess("ArrayList mutable", kind("r.filter { x -> x > 1 }"))
+      assertSuccess("ArrayList mutable", kind("m.values().filter { x -> x > 1 }"))
+    }
+
+    test("toList: the elements in order, in a new mutable ArrayList") {
+      assertSuccess("[1, 2, 3, 4]", value("r.toList()"))
+      assertSuccess("[3, 1, 2]", value("dq.toList()"))
+      assertSuccess("ArrayList mutable", kind("r.toList()"))
+    }
+
+    test("foldl: from the left, starting at the given value") {
+      assertSuccess("s1234", value("r.foldl(\"s\") { acc, x -> acc + x }"))
+      assertSuccess("312", value("dq.foldl(0, (acc: Int, x: Int) -> acc * 10 + x)"))
+      assertSuccess("312", value("set.foldl(0) { acc, x -> acc * 10 + x }"))
+      assertSuccess("312", value("xs.foldl(0) { acc, x -> acc * 10 + x }"))
+      assertSuccess("7", value("(1..<1).foldl(7) { acc, x -> acc + x }"))
+    }
+
+    test("foldl's result is typed by the start value") {
+      assertSuccess("11", eval("""    val total: Int = r.foldl(0) { acc, x -> acc + x }
+    return "" + (total + 1)"""))
+    }
+
+    test("exists: true if one element is accepted, false for no elements") {
+      assertSuccess("true false false", value("r.exists { x -> x > 3 } + \" \" + set.exists { x -> x > 5 } + \" \" + (1..<1).exists { x -> true }"))
+      assertSuccess("true", value("xs.exists((x: Int) -> x == 2)"))
+    }
+
+    test("forAll: true if every element is accepted, true for no elements") {
+      assertSuccess("true false true", value("r.forAll { x -> x > 0 } + \" \" + set.forAll { x -> x > 1 } + \" \" + (1..<1).forAll { x -> false }"))
+      assertSuccess("false", value("xs.forAll((x: Int) -> x > 1)"))
+    }
+
+    test("exists and forAll stop at the element that decides") {
+      assertSuccess("true 1 false 1", eval("""    var seen = 0
+    val any = r.exists { x -> seen += 1; x == 1 }
+    val first = seen
+    seen = 0
+    val all = r.forAll { x -> seen += 1; x > 1 }
+    return "" + any + " " + first + " " + all + " " + seen"""))
+    }
+
+    test("a predicate that returns null counts as false") {
+      assertSuccess("[] false false", value("r.filter { x -> null } + \" \" + r.exists { x -> null } + \" \" + r.forAll { x -> null }"))
+    }
+
+    test("takes a function value as well as a lambda") {
+      assertSuccess("[3, 4] true", eval("""    val big: Int -> Boolean = (x) -> x > 2
+    return "" + r.filter(big) + " " + r.exists(big)"""))
+    }
+
+    test("a List: map and filter are the List's own, unmodifiable") {
+      assertSuccess("[4, 2, 3]", value("xs.map { x -> x + 1 }"))
+      assertSuccess("true", eval("""    try {
+      xs.map((x: Int) -> x * 2).add(8)
+      return "false"
+    } catch e: UnsupportedOperationException {
+      return "true"
+    }"""))
+      assertSuccess("true", eval("""    try {
+      xs.filter { x -> x > 1 }.add(8)
+      return "false"
+    } catch e: UnsupportedOperationException {
+      return "true"
+    }"""))
+    }
+
+    test("a List: toList is a mutable copy, not the list itself") {
+      assertSuccess("ArrayList mutable", kind("xs.toList()"))
+      assertSuccess("true false [3, 1, 2]", eval("""    val copy = xs.toList()
+    copy.add(9)
+    return "" + (copy != xs) + " " + (xs.toList() === xs) + " " + xs"""))
+    }
+
+    test("an ArrayList or a LinkedList: map and filter give a mutable ArrayList") {
+      assertSuccess("ArrayList mutable", kind("al.map { x -> x + 1 }"))
+      assertSuccess("ArrayList mutable", kind("al.filter { x -> x > 1 }"))
+      assertSuccess("ArrayList mutable", kind("new LinkedList[Int](xs).map { x -> x + 1 }"))
+      assertSuccess("[4, 2, 3] [3, 2]", value("al.map { x -> x + 1 } + \" \" + al.filter { x -> x > 1 }"))
+    }
+
+    test("a Set: map, filter and toList are the Set's own") {
+      assertSuccess("LinkedHashSet mutable", kind("set.map { x -> x + 1 }"))
+      assertSuccess("LinkedHashSet mutable", kind("set.filter { x -> x > 1 }"))
+      assertSuccess("[3, 1, 2]", value("set.toList()"))
+      assertSuccess("true", eval("""    try {
+      set.toList().add(8)
+      return "false"
+    } catch e: UnsupportedOperationException {
+      return "true"
+    }"""))
+    }
+
+    test("a HashSet or a TreeSet: map and filter are the Set's own too") {
+      assertSuccess("LinkedHashSet mutable", kind("hs.map { x -> x * 2 }"))
+      assertSuccess("LinkedHashSet mutable", kind("hs.filter { x -> x > 1 }"))
+      assertSuccess("LinkedHashSet mutable", kind("new TreeSet[Int](xs).map((x: Int) -> x * 2)"))
+      assertSuccess("[2, 3]", eval("""    val kept: Set[Int] = new TreeSet[Int](xs).filter { x -> x > 1 }
+    return "" + kept"""))
+    }
+
+    test("makes a new mutable LinkedHashMap of f's entries, in the receiver's order") {
+      assertSuccess("{b!=4, a!=2}", value("m.mapMap { e -> Colls::entry(e.getKey() + \"!\", e.getValue() * 2) }"))
+      assertSuccess("LinkedHashMap {b=2, a=1, z=26} {b=2, a=1}", eval("""    val copy = m.mapMap { e -> e }
+    copy.put("z", 26)
+    return copy.getClass().getSimpleName() + " " + copy + " " + m"""))
+    }
+
+    test("changes the key and value types; a later entry wins a shared key") {
+      assertSuccess("b", eval("""    val swapped: Map[Int, String] = new TreeMap[String, Int](m).mapMap((e) -> Colls::entry(e.getValue(), e.getKey()))
+    return swapped.get(2)"""))
+      assertSuccess("{k=1}", value("m.mapMap { e -> Colls::entry(\"k\", e.getValue()) }"))
+    }
+
+    test("sort(): a sorted mutable copy in natural order; the receiver is unchanged") {
+      assertSuccess("[1, 2, 3] [3, 1, 2]", value("xs.sort() + \" \" + xs"))
+      assertSuccess("ArrayList mutable", kind("xs.sort()"))
+      assertSuccess("ArrayList mutable", kind("al.sort()"))
+      assertSuccess("[a, b, c]", value("[\"b\", \"a\", \"c\"].sort()"))
+    }
+
+    test("sort() needs Comparable elements: a compile error otherwise") {
+      val codes = errorCodes(program("""    val objs: List[Object] = [new Object()]
+    return "" + objs.sort()"""))
+      assert(codes.contains("E0005"))
+    }
+
+    test("sort(comparator) is java.util.List's own: in place, as a statement") {
+      assertSuccess("[3, 2, 1]", eval("""    xs.sort((a, b) -> b - a)
+    return "" + xs"""))
+    }
+
+    test("sort(comparator) returns nothing, so using its value is E0000") {
+      val codes = errorCodes(program("""    val ys = xs.sort((a, b) -> a - b)
+    return "" + ys"""))
+      assert(codes.contains("E0000"))
+    }
+
+    test("first and last are null on an empty list") {
+      assertSuccess("3 2 true", eval("""    val none: List[Int] = []
+    return "" + xs.first() + " " + xs.last() + " " + (none.first() == null && none.last() == null)"""))
+    }
+
+    test("take and drop clamp, and return the list itself when nothing is cut") {
+      assertSuccess("[] [3, 1] [2] true true", value("xs.take(-1) + \" \" + xs.take(2) + \" \" + xs.drop(2) + \" \" + (xs.drop(-1) === xs) + \" \" + (xs.take(xs.size() + 1) === xs)"))
+    }
+
+    test("reverse is unmodifiable") {
+      assertSuccess("[2, 1, 3] true", eval("""    val back = xs.reverse()
+    try {
+      back.add(4)
+      return "" + back + " false"
+    } catch e: UnsupportedOperationException {
+      return "" + back + " true"
+    }"""))
+    }
+
+    test("reduce(init, f) is typed by its start value") {
+      assertSuccess("7", eval("""    val total: Int = xs.reduce(0, (acc, x) -> acc + x)
+    return "" + (total + 1)"""))
+    }
+
+    test("filter throws NullPointerException when the predicate returns null") {
+      assertSuccess("true", eval("""    try {
+      xs.filter { x -> null }
+      return "false"
+    } catch e: NullPointerException {
+      return "true"
+    }"""))
+    }
+
+    test("throws NullPointerException instead of reading as empty") {
+      val thrown = intercept(ScriptException::class) { runScript("""class Main {
+public:
+  static def main(args: String[]): String {
+    val queues: HashMap[String, ArrayDeque[Int]] = new HashMap[String, ArrayDeque[Int]]
+    val q: ArrayDeque[Int] = queues.get("missing") as ArrayDeque[Int]
+    return "" + q.toList()
+  }
+}""", "PreludeIterableNull.on") }
+      assert(thrown.getCause() is NullPointerException)
+    }
+
+    test("is gone: an Iterables:: call does not compile") {
+      val codes = errorCodes(program("    return \"\" + onion.Iterables::toList(r)"))
+      assert(!codes.isEmpty(), "onion.Iterables::toList still compiles")
+      assert(this.getClass().getClassLoader().getResource("onion/Iterables.class") == null, "onion.Iterables is still on the classpath")
+    }
+
+    test("is no longer a default static import: a bare foldl, listOf or first does not resolve") {
+      assert(!errorCodes(program("    return \"\" + foldl(xs, 0, (acc: Int, x: Int) -> acc + x)")).isEmpty())
+      assert(!errorCodes(program("    return \"\" + listOf(1, 2)")).isEmpty())
+      assert(!errorCodes(program("    return \"\" + first(xs)")).isEmpty())
+    }
+
+    test("has replacements for its two factories") {
+      assertSuccess("[3, 1, 4] [5]", eval("""    val made = [3, 1, 4]
+    val fresh: List[Int] = []
+    fresh.add(5)
+    return "" + made + " " + fresh"""))
+    }
+
+    test("shadows the prelude's method of the same name") {
+      val result = runScript("""extension[T] Iterable[T] {
+  def exists(p: T -> Boolean): Boolean = false
+}
+class Main {
+public:
+  static def main(args: String[]): String = "" + (1..3).exists { x -> x > 0 }
+}""", "PreludeIterableShadow.on")
+      assertSuccess("false", result)
+    }
+
+    test("finds the prelude's Iterable methods and the List's sort by reflection") {
+      checkMethods(IterableContainer, ["toList", "map", "filter", "foldl", "exists", "forAll"])
+      checkMethods(SortContainer, ["sort"])
+    }
+
+    test("docs/reference/stdlib.md documents the Iterable methods") {
+      val doc = section(read("docs/reference/stdlib.md"), "## Iterable Methods")
+      checkExamples(doc, "r", IterableContainer, [])
+      checkExamples(doc, "xs", SortContainer, [])
+      assert(!doc.contains("Iterables::"))
+    }
+
+    test("docs/ja/reference/stdlib.md documents the Iterable methods") {
+      val doc = section(read("docs/ja/reference/stdlib.md"), "## Iterable のメソッド")
+      checkExamples(doc, "r", IterableContainer, [])
+      checkExamples(doc, "xs", SortContainer, [])
+      assert(!doc.contains("Iterables::"))
+    }
+  }
+}
+
+new PreludeIterableSpec().run()

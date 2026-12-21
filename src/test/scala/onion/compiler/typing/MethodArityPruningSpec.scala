@@ -7,9 +7,9 @@ import org.scalatest.funsuite.AnyFunSuite
 class MethodArityPruningSpec extends AnyFunSuite:
   private class CountingTable extends ClassTable(""):
     var specializations = 0
-    override def specializedArgsOf(views: AnyRef, method: Method)(compute: => Array[Type]): Array[Type] =
+    override def specializedArgsIfKnown(views: AnyRef, method: Method): Array[Type] =
       specializations += 1
-      super.specializedArgsOf(views, method)(compute)
+      super.specializedArgsIfKnown(views, method)
 
   private def applicable(method: Method, params: Array[Term], table: ClassTable): Boolean =
     Overloads.inOnion.choose(Array(method), params, Map.empty, table).contains(method)

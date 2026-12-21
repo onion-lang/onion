@@ -49,13 +49,8 @@ class OnionCompiler(val config: CompilerConfig) {
     try java.nio.charset.Charset.forName(config.encoding)
     catch { case _: Exception => java.nio.charset.Charset.defaultCharset() }
 
-  def compileDetailed(srcs: Seq[InputSource]): CompilationResult = {
-    val result = runPipeline(srcs)
-    if (StandIns.checking) StandIns.compare(result, StandIns.run(runPipeline(srcs)))
-    result
-  }
-
-  private def runPipeline(srcs: Seq[InputSource]): CompilationResult = CompilerRun.create().compile(srcs, config)
+  def compileDetailed(srcs: Seq[InputSource]): CompilationResult =
+    CompilerRun.create().compile(srcs, config)
 
   def compileOrThrow(fileNames: Array[String]): Seq[CompiledClass] =
     compileDetailed(fileNames) match {

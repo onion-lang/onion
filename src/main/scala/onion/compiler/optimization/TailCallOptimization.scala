@@ -29,12 +29,6 @@ object TailCallOptimization {
   private lazy val implementation: java.lang.reflect.Constructor[?] =
     OptimizationLoader.load("onion.compiler.optimization.OnionTailCallOptimization")
 
-  /** Whether the phase written in Onion is on the classpath; an internal error when it is not. */
-  def isAvailable: Boolean = implementation != null
-
-  /** Runs `body` with the Scala stand-ins doing this thread's work (every part that still has one, see [[onion.compiler.StandIns]]); for the parity spec. */
-  def withStandIn[A](body: => A): A = onion.compiler.StandIns.run(body)
-
   private def create(config: CompilerConfig): ClassOptimizer =
     try implementation.newInstance(config).asInstanceOf[ClassOptimizer]
     catch { case e: java.lang.reflect.InvocationTargetException => throw e.getCause }

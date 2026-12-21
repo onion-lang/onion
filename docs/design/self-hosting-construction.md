@@ -19,4 +19,17 @@ stays as the stand-in, and `-Donion.standins=check` compares the two (see
 | `new T[n][m]`, `new T[n][]` | an array with one dimension per size, plus the empty ones | E0070 for a nullable size, E0000 for a non-integer one |
 | `new T[] { a, b }` | a one-dimensional array; each value typed against `T` | E0000 for a value not assignable to `T` |
 
+## Helpers for `new C(...)`
+
+The helpers the constructor resolution uses are Onion code too, in the same file:
+
+- the varargs fallback: `new ProcessBuilder("echo", "x")` spreads into `String...` (#2839); of
+  several, the most specific wins (#2868), else E0022;
+- boxing against the substituted signatures: `new Pair[String, Integer]("x", 42)`;
+- retyping a list or map literal, or a generic call, against a constructor's slots, so
+  `new Simple[Int](1, [])` finds `List[Int]` (#232); with overloads, only a unique fit (#2841);
+- E0013 for a constructor `new` may not name (#2827);
+- E0000 for `null` into a slot whose type argument is a primitive (#2991);
+- W0012 for `null` into a non-null parameter of an Onion constructor (#2464).
+
 The Onion code reaches the typing through `ConstructionHost`.

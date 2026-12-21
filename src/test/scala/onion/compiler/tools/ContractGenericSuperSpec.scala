@@ -14,7 +14,9 @@ class ContractGenericSuperSpec extends AnyFunSpec {
   private final case class Outcome(errors: Seq[String], warnings: Seq[String])
 
   private def compile(src: String): Outcome = {
-    val config = CompilerConfig(Seq("."), null, "UTF-8", "", 10, warningLevel = WarningLevel.On, contracts = ContractMode.Check)
+    val config = CompilerConfig(Seq("."), null, "UTF-8", "", 10)
+      .withWarningLevel(WarningLevel.On)
+      .withContracts(ContractMode.Check)
     val r = new OnionCompiler(config).compileDetailed(Seq(new StreamInputSource(() => new StringReader(src), "G.on")))
     Outcome(r.diagnostics.errors.flatMap(_.errorCode), r.diagnostics.warnings.map(_.category.code))
   }

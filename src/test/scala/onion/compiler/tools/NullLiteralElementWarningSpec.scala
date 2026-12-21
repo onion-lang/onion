@@ -9,7 +9,7 @@ import java.io.StringReader
 class NullLiteralElementWarningSpec extends AnyFunSpec {
 
   private def w12(source: String): Seq[String] = {
-    val config = CompilerConfig(Seq("."), null, "UTF-8", "", 10, warningLevel = WarningLevel.On)
+    val config = CompilerConfig(Seq("."), null, "UTF-8", "", 10).withWarningLevel(WarningLevel.On)
     val result = new OnionCompiler(config)
       .compileDetailed(Seq(new StreamInputSource(() => new StringReader(source), "W.on")))
     assert(!result.hasErrors, result.diagnostics.toString)

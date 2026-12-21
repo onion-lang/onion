@@ -7,7 +7,9 @@ import org.scalatest.funspec.AnyFunSpec
 /** `history snap >= old(snap)` calls the method `snap`; it is checked like `snap() >= old(snap())` (#3033). */
 class HistoryParenlessCallSpec extends AnyFunSpec {
   private def w24(src: String): Seq[String] = {
-    val config = CompilerConfig(Seq("."), null, "UTF-8", "", 10, warningLevel = WarningLevel.On, contracts = ContractMode.Check)
+    val config = CompilerConfig(Seq("."), null, "UTF-8", "", 10)
+      .withWarningLevel(WarningLevel.On)
+      .withContracts(ContractMode.Check)
     val r = new OnionCompiler(config).compileDetailed(Seq(new StreamInputSource(() => new StringReader(src), "H.on")))
     assert(!r.hasErrors, r.diagnostics.toString)
     r.diagnostics.warnings.filter(_.category.code == "W0024").map(_.message)

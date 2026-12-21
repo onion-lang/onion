@@ -17,7 +17,7 @@ class HistoryProvedVerboseSpec extends AnyFunSpec {
       |}""".stripMargin
 
   private def stderrOf(verbose: Boolean, src: String = src): String = {
-    val config = CompilerConfig(Seq("."), null, "UTF-8", "", 10, verbose = verbose, contracts = ContractMode.Check)
+    val config = CompilerConfig(Seq("."), null, "UTF-8", "", 10).withVerbose(verbose).withContracts(ContractMode.Check)
     val buffer = new ByteArrayOutputStream()
     val old = System.err
     System.setErr(new PrintStream(buffer, true, "UTF-8"))

@@ -59,7 +59,7 @@ class MutualRecursionLocalVarSpec extends AbstractShellSpec {
     }
 
     it("reports W0016 for the group instead of silently degrading") {
-      val config = CompilerConfig(Seq("."), null, "UTF-8", "", 10, warningLevel = WarningLevel.On)
+      val config = CompilerConfig(Seq("."), null, "UTF-8", "", 10).withWarningLevel(WarningLevel.On)
       val compileResult = new OnionCompiler(config)
         .compileDetailed(Seq(new StreamInputSource(() => new StringReader(script), "W.on")))
       assert(!compileResult.hasErrors, s"expected a clean compile, got: ${compileResult.allErrors.map(_.message)}")

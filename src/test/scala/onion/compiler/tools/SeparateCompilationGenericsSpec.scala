@@ -20,13 +20,7 @@ import org.scalatest.matchers.should.Matchers
 class SeparateCompilationGenericsSpec extends AnyFunSpec with Matchers {
 
   private def baseConfig(classPath: Seq[String], outputDirectory: String): CompilerConfig =
-    CompilerConfig(
-      classPath = classPath,
-      superClass = null,
-      encoding = "UTF-8",
-      outputDirectory = outputDirectory,
-      maxErrorReports = 10
-    )
+    CompilerConfig(classPath, null, "UTF-8", outputDirectory, 10)
 
   /** Compile a single unit; return its classes or fail with the error codes. */
   private def compileUnit(

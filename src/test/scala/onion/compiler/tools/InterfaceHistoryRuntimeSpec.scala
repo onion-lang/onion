@@ -21,7 +21,7 @@ class InterfaceHistoryRuntimeSpec extends AnyFunSpec {
 
   describe("an interface history") {
     it("throws ContractViolation when an implementation breaks it, under --contracts runtime") {
-      val config = new CompilerConfig(Seq("."), null, "UTF-8", "", 10, contracts = ContractMode.Runtime)
+      val config = new CompilerConfig(Seq("."), null, "UTF-8", "", 10).withContracts(ContractMode.Runtime)
       new OnionCompiler(config).compile(Seq(new StreamInputSource(() => new StringReader(src), "Q.on"))) match {
         case CompilationOutcome.Success(cs) =>
           val loader = new ClassLoader(getClass.getClassLoader) {

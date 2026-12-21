@@ -23,7 +23,7 @@ class LambdaBranchTailTargetSpec extends AbstractShellSpec {
 
   /** Error codes and their lines, as `code@line`. */
   private def errors(body: String): Seq[String] = {
-    val config = CompilerConfig(Seq("."), null, "UTF-8", "", 10, warningLevel = WarningLevel.On)
+    val config = CompilerConfig(Seq("."), null, "UTF-8", "", 10).withWarningLevel(WarningLevel.On)
     val result = new OnionCompiler(config)
       .compileDetailed(Seq(new StreamInputSource(() => new StringReader(prelude + body), "B.on")))
     result.allErrors.map(e => s"${e.errorCode.getOrElse("?")}@${if (e.location == null) -1 else e.location.line}").toSeq
@@ -65,7 +65,7 @@ class LambdaBranchTailTargetSpec extends AbstractShellSpec {
     }
 
     it("a null branch into a nullable target is not a W0012") {
-      val config = CompilerConfig(Seq("."), null, "UTF-8", "", 10, warningLevel = WarningLevel.On)
+      val config = CompilerConfig(Seq("."), null, "UTF-8", "", 10).withWarningLevel(WarningLevel.On)
       val result = new OnionCompiler(config).compileDetailed(Seq(new StreamInputSource(
         () => new StringReader(prelude + "val c: Option[Int]? = ch2(() -> { if b { null } else { tail } })\nprintln(c)\n"), "N.on")))
       assert(!result.hasErrors, s"unexpected errors: ${result.allErrors.map(_.message)}")

@@ -15,7 +15,9 @@ class HistoryHiddenWriteSpec extends AnyFunSpec {
   private final case class Outcome(errors: Seq[String], w24: Seq[String], w24Lines: Seq[Int] = Nil, errorColumns: Seq[Int] = Nil)
 
   private def compile(src: String): Outcome = {
-    val config = CompilerConfig(Seq("."), null, "UTF-8", "", 10, warningLevel = WarningLevel.On, contracts = ContractMode.Check)
+    val config = CompilerConfig(Seq("."), null, "UTF-8", "", 10)
+      .withWarningLevel(WarningLevel.On)
+      .withContracts(ContractMode.Check)
     val r = new OnionCompiler(config).compileDetailed(Seq(new StreamInputSource(() => new StringReader(src), "H.on")))
     Outcome(r.diagnostics.errors.flatMap(_.errorCode),
       r.diagnostics.warnings.filter(_.category.code == "W0024").map(_.message),

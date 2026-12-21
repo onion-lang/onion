@@ -203,7 +203,7 @@ class DoNotationMonadsSpec extends AbstractShellSpec {
       // `x <- Result::ok(q + 1)` becomes a local `val x`; the bind's lambda parameter never
       // warned W0005 for shadowing an outer `x`, so the generated `val` must not either.
       def warningsUnderError(body: String) = {
-        val config = CompilerConfig(Seq("."), null, "UTF-8", "", 10, warningLevel = WarningLevel.Error)
+        val config = CompilerConfig(Seq("."), null, "UTF-8", "", 10).withWarningLevel(WarningLevel.Error)
         val source = "val x = 100\nval r: Result[Int, Object] = Result::ok(1)\nprintln(do[Result] { " + body + " })\n"
         new OnionCompiler(config)
           .compileDetailed(Seq(new StreamInputSource(() => new StringReader(source), "W.on")))
@@ -223,7 +223,7 @@ class DoNotationMonadsSpec extends AbstractShellSpec {
     it("adds no unused-variable warning inside a method body, so --warn error accepts it (#2537)") {
       // Top level hid this: only a method body reports W0001 for an unused local.
       def inMethod(bind: String) = {
-        val config = CompilerConfig(Seq("."), null, "UTF-8", "", 10, warningLevel = WarningLevel.Error)
+        val config = CompilerConfig(Seq("."), null, "UTF-8", "", 10).withWarningLevel(WarningLevel.Error)
         val source =
           "def f(r: Result[Int, Object]): Result[Int, Object] {\n" +
           "  return do[Result] { x <- r; " + bind + "; yield x }\n}\nprintln(f(Result::ok(1)))\n"
@@ -284,7 +284,7 @@ class DoNotationMonadsSpec extends AbstractShellSpec {
       def run(body: String) = {
         val source = "import { onion.Result }\nval r: Result[Int, Object] = Result::ok(1)\n" +
           "val out: Result[Int, Object] = do[Result] { " + body + " }\nprintln(out)\n"
-        new OnionCompiler(CompilerConfig(Seq("."), null, "UTF-8", "", 10, warningLevel = WarningLevel.Error))
+        new OnionCompiler(CompilerConfig(Seq("."), null, "UTF-8", "", 10).withWarningLevel(WarningLevel.Error))
           .compileDetailed(Seq(new StreamInputSource(() => new StringReader(source), "R.on")))
       }
       val bodies = Seq(
@@ -316,7 +316,7 @@ class DoNotationMonadsSpec extends AbstractShellSpec {
     it("adds no W0012 for a Result::ok(null) bind, so --warn error accepts it as main does (#2537)") {
       // The bind's lambda parameter is an `Object`, so the generated `val` must be one too.
       def warningsUnderError(body: String) = {
-        val config = CompilerConfig(Seq("."), null, "UTF-8", "", 10, warningLevel = WarningLevel.Error)
+        val config = CompilerConfig(Seq("."), null, "UTF-8", "", 10).withWarningLevel(WarningLevel.Error)
         val source = "import { onion.Result }\nval r: Result[Int, Object] = Result::ok(1)\nprintln(do[Result] { " + body + " })\n"
         new OnionCompiler(config)
           .compileDetailed(Seq(new StreamInputSource(() => new StringReader(source), "N.on")))

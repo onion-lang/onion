@@ -10,8 +10,7 @@ import scala.jdk.CollectionConverters.*
 /**
  * The outline pass as the compiler calls the version written in Onion
  * (`src/main/onion-late/onion/compiler/typing/OnionOutlinePass.on`). [[TypingOutlinePass]]
- * delegates here and keeps its Scala bodies as the stand-in (`-Donion.outlinepass=scala`);
- * each method is documented there.
+ * delegates here; the Onion class is required.
  */
 trait OutlinePass {
   def registerTypeParameterPlaceholders(host: OutlinePassHost): Unit
@@ -20,14 +19,12 @@ trait OutlinePass {
 }
 
 object OutlinePass {
-  private val chosen: OutlinePass =
-    if (System.getProperty("onion.outlinepass", "onion") == "scala") null
-    else
-      try Class.forName("onion.compiler.typing.OnionOutlinePass").getConstructor().newInstance().asInstanceOf[OutlinePass]
-      catch { case _: ClassNotFoundException => null }
+  private lazy val chosen: OutlinePass =
+    try Class.forName("onion.compiler.typing.OnionOutlinePass").getConstructor().newInstance().asInstanceOf[OutlinePass]
+    catch { case e: ClassNotFoundException => throw new IllegalStateException("internal error: OnionOutlinePass, written in Onion, is not on the classpath", e) }
 
-  /** The version written in Onion; null in the build step that compiles it, with `-Donion.outlinepass=scala` and inside [[StandIns.run]]. */
-  def inOnion: OutlinePass = if (chosen == null || StandIns.forced) null else chosen
+  /** The version written in Onion (`OnionOutlinePass.on`); the compiler has no other. */
+  def inOnion: OutlinePass = chosen
 }
 
 /**

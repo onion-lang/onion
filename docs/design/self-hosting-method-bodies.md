@@ -1,15 +1,16 @@
 # Self-hosting: typing method and constructor bodies
 
-How the compiler sets up and checks a method's or constructor's body, written in Onion. The
-Scala code (`MethodBodySupport`) stays as the stand-in, and `-Donion.standins=check` compares
-the two (see [self-hosting-bootstrap.md](self-hosting-bootstrap.md), "Late sources").
+How the compiler sets up and checks a method's or constructor's body, written in Onion (see
+[self-hosting-bootstrap.md](self-hosting-bootstrap.md), "Late sources"). The Scala stand-in in
+`MethodBodySupport` is removed; that class now only delegates, and a missing Onion class is an
+internal error.
 
-| Part | Onion source (`src/main/onion-late/onion/compiler/typing/`) | Forced by |
-|---|---|---|
-| Default arguments | `OnionParameterDefaults.on` | `-Donion.parameterdefaults=scala` |
-| Constructor delegation | `OnionConstructorBodies.on` | `-Donion.constructorbodies=scala` |
-| Body setup | `OnionMethodBodies.on` | `-Donion.methodbodies=scala` |
-| Contract clauses | `OnionContractClauses.on` | `-Donion.contractclauses=scala` |
+| Part | Onion source (`src/main/onion-late/onion/compiler/typing/`) |
+|---|---|
+| Default arguments | `OnionParameterDefaults.on` |
+| Constructor delegation | `OnionConstructorBodies.on` |
+| Body setup | `OnionMethodBodies.on` |
+| Contract clauses | `OnionContractClauses.on` |
 
 ## Default arguments
 

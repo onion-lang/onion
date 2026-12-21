@@ -10,8 +10,7 @@ import scala.jdk.CollectionConverters.*
  * A script's top level, field initializers and entry point, as the compiler calls the versions
  * written in Onion (`src/main/onion-late/onion/compiler/typing/OnionTopLevel.on`).
  * [[TopLevelTypingSupport]], [[ClassInitializerSupport]] and [[EntryPointSupport]] delegate
- * here and keep their Scala bodies as the stand-in (`-Donion.toplevel=scala`); each method is
- * documented there.
+ * here; the Onion classes are required.
  */
 trait EntryPoints {
   def createMain(host: EntryPointHost, top: ClassType, ref: Method, name: String, args: Array[Type], ret: Type): MethodDefinition
@@ -35,18 +34,16 @@ trait TopLevelTyping {
 
 object TopLevelParts {
   private def load[A](name: String): A =
-    if (System.getProperty("onion.toplevel", "onion") == "scala") null.asInstanceOf[A]
-    else
-      try Class.forName("onion.compiler.typing." + name).getConstructor().newInstance().asInstanceOf[A]
-      catch { case _: ClassNotFoundException => null.asInstanceOf[A] }
-  private val entryPoints: EntryPoints = load("OnionEntryPoints")
-  private val classInitializers: ClassInitializers = load("OnionClassInitializers")
-  private val topLevel: TopLevelTyping = load("OnionTopLevelTyping")
+    try Class.forName("onion.compiler.typing." + name).getConstructor().newInstance().asInstanceOf[A]
+    catch { case e: ClassNotFoundException => throw new IllegalStateException("internal error: " + name + ", written in Onion, is not on the classpath", e) }
+  private lazy val entryPoints: EntryPoints = load("OnionEntryPoints")
+  private lazy val classInitializers: ClassInitializers = load("OnionClassInitializers")
+  private lazy val topLevel: TopLevelTyping = load("OnionTopLevelTyping")
 
-  /** The versions written in Onion; null in the build step that compiles them, with `-Donion.toplevel=scala` and inside [[StandIns.run]]. */
-  def entryPointsInOnion: EntryPoints = if (entryPoints == null || StandIns.forced) null else entryPoints
-  def classInitializersInOnion: ClassInitializers = if (classInitializers == null || StandIns.forced) null else classInitializers
-  def topLevelInOnion: TopLevelTyping = if (topLevel == null || StandIns.forced) null else topLevel
+  /** The versions written in Onion; the compiler has no others. */
+  def entryPointsInOnion: EntryPoints = entryPoints
+  def classInitializersInOnion: ClassInitializers = classInitializers
+  def topLevelInOnion: TopLevelTyping = topLevel
 }
 
 /** A script's top level while it is typed: what goes into `start`, and what of it initializes a field. */

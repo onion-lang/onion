@@ -10,7 +10,7 @@ import scala.jdk.CollectionConverters.*
 /**
  * The header pass as the compiler calls the version written in Onion
  * (`src/main/onion-late/onion/compiler/typing/OnionHeaderPass.on`). [[TypingHeaderPass]]
- * delegates here and keeps its Scala bodies as the stand-in; each method is documented there.
+ * delegates here; the Onion class is required.
  */
 trait HeaderPass {
   def run(host: HeaderPassHost): Unit
@@ -19,14 +19,12 @@ trait HeaderPass {
 }
 
 object HeaderPass {
-  private val chosen: HeaderPass =
-    if (System.getProperty("onion.headerpass", "onion") == "scala") null
-    else
-      try Class.forName("onion.compiler.typing.OnionHeaderPass").getConstructor().newInstance().asInstanceOf[HeaderPass]
-      catch { case _: ClassNotFoundException => null }
+  private lazy val chosen: HeaderPass =
+    try Class.forName("onion.compiler.typing.OnionHeaderPass").getConstructor().newInstance().asInstanceOf[HeaderPass]
+    catch { case e: ClassNotFoundException => throw new IllegalStateException("internal error: OnionHeaderPass, written in Onion, is not on the classpath", e) }
 
-  /** The version written in Onion; null in the build step that compiles it, with `-Donion.headerpass=scala` and inside [[StandIns.run]]. */
-  def inOnion: HeaderPass = if (chosen == null || StandIns.forced) null else chosen
+  /** The version written in Onion (`OnionHeaderPass.on`); the compiler has no other. */
+  def inOnion: HeaderPass = chosen
 }
 
 /** What the header pass written in Onion asks of the typing in progress: its tables, its registries, its reports. */

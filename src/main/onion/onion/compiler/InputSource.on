@@ -1,0 +1,40 @@
+/* ************************************************************** *
+ *                                                                *
+ * Copyright (c) 2016-, Kota Mizushima, All rights reserved.  *
+ *                                                                *
+ *                                                                *
+ * This software is distributed under the modified BSD License.   *
+ * ************************************************************** */
+module onion.compiler
+
+import {
+  java.io.Reader
+  java.nio.charset.Charset
+  java.util.function.Supplier
+  onion.compiler.source.FileSource
+  onion.compiler.source.ReaderSource
+  onion.compiler.source.SourceHandle
+  onion.compiler.source.StringSource
+}
+
+interface InputSource conforms SourceHandle {}
+
+class FileInputSource(file: String, encoding: Charset) extends FileSource(file, encoding) conforms InputSource {
+public:
+  def this(file: String) : this(file, Charset::defaultCharset()) {}
+}
+
+class StreamInputSource(factory: Supplier[Reader], file: String) extends ReaderSource(factory, file) conforms InputSource {}
+
+class StringInputSource(text: String, file: String) extends StringSource(text, file) conforms InputSource {
+public:
+  def this(text: String) : this(text, "<none>") {}
+  def input(): String = text
+  override def equals(other: Object?): Boolean {
+    if !(other is StringInputSource) { return false }
+    val that = other as StringInputSource
+    return input() == that.input() && name() == that.name()
+  }
+  override def hashCode(): Int = java.util.Objects::hash(input(), name())
+  override def toString(): String = "StringInputSource(" + input() + "," + name() + ")"
+}

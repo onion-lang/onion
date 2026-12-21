@@ -97,6 +97,10 @@ public:
     return xs
   }
   static def method(x: Object): TypedAST.Method = x as TypedAST.Method
+  static def noMethod(): TypedAST.Method {
+    val absent: TypedAST.Method? = null
+    return absent as TypedAST.Method
+  }
   static def applicable(x: Object): ApplicableMethod = x as ApplicableMethod
   static def isStatic(m: TypedAST.Method): Boolean = (m.modifier() & AST::M_STATIC) != 0
   /** The applicable overloads the call may name; all of them when it may name none (#2981). */
@@ -914,5 +918,128 @@ public:
     if params == null { return CallBits::none() }
     return host.buildNamedCall(node, m, params as TypedAST.Term[], node.typeArgs(), classSubst, expected, context, args,
       (finalParams: TypedAST.Term[]) -> newCall(target, m, finalParams))
+  }
+}
+
+/**
+ * What the call typing decides beyond handing a call to the class for its kind: the single
+ * method of a set, method type arguments, the walk over candidates, the target-typed
+ * retyping before a call is built (#3067), `getX`/`isX` names and the arguments typed ahead
+ * of an untyped lambda. It answers as `MethodCallTyping`, whose bodies stay as the stand-in.
+ */
+final class OnionMethodCallLogic conforms MethodCallLogic {
+  val host: MethodCallHost
+
+  def walk(current: TypedAST.ObjectType?, name: String, filter: java.util.function.Predicate[TypedAST.Method]): Boolean {
+    if current == null { return false }
+    val t = current as TypedAST.ObjectType
+    foreach m: TypedAST.Method in t.methods(name) {
+      if filter.test(m) { return true }
+    }
+    if walk(t.superClass(), name, filter) { return true }
+    foreach i: TypedAST.ClassType in host.interfacesOfType(t) {
+      if walk(i, name, filter) { return true }
+    }
+    return false
+  }
+
+  def capitalized(prefix: String, name: String): String =
+    prefix + Character::toString(Character::toUpperCase(name.charAt(0))) + name.substring(1)
+
+public:
+  def this(host: MethodCallHost) {
+    this.host = host
+  }
+
+  def reportDuplicateArgument(node: AST.Node, name: String): void {
+    host.report(host.DUPLICATE_ARGUMENT(), node, CallBits::items1(name))
+  }
+
+  def selectSingleMethod(node: AST.Node, targetType: TypedAST.ObjectType, name: String, methods: TypedAST.Method[], argTypes: TypedAST.Type[]): TypedAST.Method {
+    if methods.length == 0 {
+      host.reportMethodNotFoundPlain(node, targetType, name, argTypes)
+      return CallBits::noMethod()
+    }
+    if methods.length == 1 {
+      val m = methods[0]
+      if !host.isAccessibleVia(m, host.definition(), targetType) {
+        host.report(host.METHOD_NOT_ACCESSIBLE(), node, CallBits::items4(targetType, name, argTypes, host.definition()))
+        return CallBits::noMethod()
+      }
+      return m
+    }
+    host.ambiguousMethods(node, name, methods, argTypes)
+    return CallBits::noMethod()
+  }
+
+  def resolveMethodTypeArgs(node: AST.Node, method: TypedAST.Method, params: TypedAST.Term[], typeArgs: Object, classSubst: Object, expected: TypedAST.Type): Object {
+    if !host.isEmptyTypeArgs(typeArgs) { return host.explicitSubst(node, method, typeArgs, classSubst) }
+    return host.infer(node, method, params, classSubst, expected)
+  }
+
+  def existsMethodMatching(sourceType: TypedAST.ObjectType, name: String, filter: java.util.function.Predicate[TypedAST.Method]): Boolean =
+    walk(sourceType, name, filter)
+
+  // The hierarchy walk is memoized per (receiver, name) for the compilation; only the filter is applied here.
+  def collectMethodsMatching(sourceType: TypedAST.ObjectType, name: String, candidates: TreeSet[TypedAST.Method],
+                             filter: java.util.function.Predicate[TypedAST.Method]): void {
+    foreach m: TypedAST.Method in host.candidatesOf(sourceType, name) {
+      if filter.test(m) { candidates.add(m) }
+    }
+  }
+
+  def retypeBeforeBuild(node: AST.Node, method: TypedAST.Method, params: TypedAST.Term[], typeArgs: Object, classSubst: Object,
+                        expected: TypedAST.Type, context: LocalContext): void {
+    val ps: TypedAST.Term[]? = params
+    val ex: TypedAST.Type? = expected
+    val cx: LocalContext? = context
+    if ex == null || cx == null || ps == null || !host.isEmptyTypeArgs(typeArgs) { return }
+    val args = host.callArgs(node)
+    // Only when each argument is its own parameter: an extension call's receiver takes slot 0.
+    if host.isEmptyList(args) || host.args(args).length != params.length || host.hasNamedArguments(args) { return }
+    val retyped = host.retypeTargetTypedClosures(node, method, args, params, classSubst, context, expected)
+    if retyped !== params { System::arraycopy(retyped, 0, params, 0, params.length) }
+  }
+
+  def mapTypeArgs(typeArgs: Object): TypedAST.Type[] {
+    val nodes = host.typeArgNodes(typeArgs)
+    val out = new TypedAST.Type[nodes.length]
+    for var i: Int = 0; i < nodes.length; i++ {
+      val mapped: TypedAST.Type? = host.mapFrom(nodes[i])
+      if mapped == null { return CallBits::noTypes2() }
+      val m = mapped as TypedAST.Type
+      if host.isVoid(m) {
+        host.reportTyping(host.TYPE_ARGUMENT_MUST_BE_REFERENCE(), nodes[i], CallBits::items1(host.nameOf(m)))
+        return CallBits::noTypes2()
+      }
+      out[i] = m
+    }
+    return out
+  }
+
+  def tryExtensionMethodCallForSafeNav(node: AST.SafeMethodCall, target: TypedAST.Term, targetType: TypedAST.ObjectType, params: TypedAST.Term[],
+                                       context: LocalContext, expected: TypedAST.Type): TypedAST.Term {
+    // Two extension `name`s with one erasure are E0084 already; the call reports nothing more.
+    if host.hasErasureTwinExtension(targetType, node.name(), target) {
+      return host.suppressed(() -> host.safeNavExtension(node, target, targetType, params, context, expected))
+    }
+    return host.safeNavExtension(node, target, targetType, params, context, expected)
+  }
+
+  def getter(name: String): String = capitalized(host.getPrefix(), name)
+  def getterBoolean(name: String): String = capitalized(host.isPrefix(), name)
+
+  def typePreliminaryParams(args: Object, context: LocalContext, untyped: Object): TypedAST.Term[] {
+    val nodes = host.seqArgs(args)
+    val params = new TypedAST.Term[nodes.length]
+    var failed = false
+    for var i: Int = 0; i < nodes.length; i++ {
+      if !host.contains(untyped, i) {
+        val term: TypedAST.Term? = host.typed(nodes[i], context, CallBits::noType())
+        if term != null { params[i] = term as TypedAST.Term } else { failed = true }
+      }
+    }
+    if failed { return CallBits::noTerms() }
+    return params
   }
 }

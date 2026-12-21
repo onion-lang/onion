@@ -13,6 +13,10 @@ private[compiler] final class CallArgumentTypingSupport(
   processAssignable: (AST.Node, Type, Term) => Term,
   processAssignableForJavaCallee: (AST.Node, Type, Term) => Term
 ) {
+  private val inOnion: CallArgumentOps =
+    CallSupports.callArguments(new CallArgumentHost(bodyContext, typed, processAssignable, processAssignableForJavaCallee))
+  private def viaOnion: CallArgumentOps = if (inOnion == null || StandIns.forced) null else inOnion
+
   /** Routes to the Java-callee variant (no W0012 on a null argument, #2116) when
    *  `method` is known and Java-declared and parameter `index` (the vararg array's
    *  element when `element`) is declared as a concrete Java type; otherwise the
@@ -65,6 +69,15 @@ private[compiler] final class CallArgumentTypingSupport(
     params: Array[Term],
     expectedArgs: Array[Type],
     method: Method = null
+  ): Option[Array[Term]] =
+    if (viaOnion != null) Option(viaOnion.processParamsWithExpected(node, params, expectedArgs, method))
+    else standInProcessParamsWithExpected(node, params, expectedArgs, method)
+
+  private def standInProcessParamsWithExpected(
+    node: AST.Node,
+    params: Array[Term],
+    expectedArgs: Array[Type],
+    method: Method
   ): Option[Array[Term]] = {
     val results = params.zipWithIndex.map { case (param, i) =>
       assign(node, expectedArgs(i), param, method, i)
@@ -77,6 +90,15 @@ private[compiler] final class CallArgumentTypingSupport(
     params: Array[Term],
     expectedArgs: Array[Type],
     method: Method = null
+  ): Option[Array[Term]] =
+    if (viaOnion != null) Option(viaOnion.processParamsWithArgs(scala.jdk.javaapi.CollectionConverters.asJava(args), params, expectedArgs, method))
+    else standInProcessParamsWithArgs(args, params, expectedArgs, method)
+
+  private def standInProcessParamsWithArgs(
+    args: Seq[AST.Expression],
+    params: Array[Term],
+    expectedArgs: Array[Type],
+    method: Method
   ): Option[Array[Term]] = {
     val results = params.zipWithIndex.map { case (param, i) =>
       assign(args(i), expectedArgs(i), param, method, i)
@@ -85,6 +107,14 @@ private[compiler] final class CallArgumentTypingSupport(
   }
 
   def wrapVarargParams(
+    method: Method,
+    params: Array[Term],
+    expectedArgs: Array[Type]
+  ): Array[Term] =
+    if (viaOnion != null) viaOnion.wrapVarargParams(method, params, expectedArgs)
+    else standInWrapVarargParams(method, params, expectedArgs)
+
+  private def standInWrapVarargParams(
     method: Method,
     params: Array[Term],
     expectedArgs: Array[Type]
@@ -156,6 +186,16 @@ private[compiler] final class CallArgumentTypingSupport(
     method: Method,
     params: Array[Term],
     expectedArgs: Array[Type]
+  ): Option[Array[Term]] =
+    if (viaOnion != null) Option(viaOnion.prepareCallParams(node, scala.jdk.javaapi.CollectionConverters.asJava(args), method, params, expectedArgs))
+    else standInPrepareCallParams(node, args, method, params, expectedArgs)
+
+  private def standInPrepareCallParams(
+    node: AST.Node,
+    args: Seq[AST.Expression],
+    method: Method,
+    params: Array[Term],
+    expectedArgs: Array[Type]
   ): Option[Array[Term]] = {
     val processedOpt =
       if (method.isVararg) {
@@ -176,6 +216,16 @@ private[compiler] final class CallArgumentTypingSupport(
     method: Method,
     context: LocalContext,
     pretyped: java.util.IdentityHashMap[AST.Expression, Term] = null
+  ): Option[Array[Term]] =
+    if (viaOnion != null) Option(viaOnion.processNamedArguments(node, scala.jdk.javaapi.CollectionConverters.asJava(args), method, context, pretyped))
+    else standInProcessNamedArguments(node, args, method, context, pretyped)
+
+  private def standInProcessNamedArguments(
+    node: AST.Node,
+    args: List[AST.Expression],
+    method: Method,
+    context: LocalContext,
+    pretyped: java.util.IdentityHashMap[AST.Expression, Term]
   ): Option[Array[Term]] = {
     // Arguments overload selection already typed (#2756) are not typed a second time.
     def typed(expr: AST.Expression, context: LocalContext, expected: Type): Option[Term] =

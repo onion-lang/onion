@@ -1,0 +1,449 @@
+module onion.compiler.typing
+
+import {
+  onion.compiler.AST
+  onion.compiler.TypedAST
+  java.util.ArrayList
+  java.util.HashMap
+  java.util.HashSet
+  java.util.regex.Pattern
+  scala.jdk.javaapi.CollectionConverters
+}
+
+/**
+ * Reading a written type and declaring type parameters, in Onion.
+ *
+ *   mapFrom          a type node to its type. An unknown name is E0003, with a hint when it is
+ *                    a type parameter of the enclosing host (#3635); a nested class the owner
+ *                    may not see is E0015. Then the type application is checked (arity, bounds),
+ *                    `Function1[A, B]` warns W0033, and, where raw types are banned, each bare
+ *                    generic class is reported.
+ *   createTypeParams `[A, B extends A, T: Numeric]`: placeholders first, so a bound may name any
+ *                    parameter of the list (F-bounds), then each bound in an order that puts a
+ *                    bare `[A extends B, B]` bound after `B` (#2308), then each placeholder is
+ *                    linked to the parameter it became. Bound checks wait until the end (#2338).
+ *   bounds           a type argument meets its parameter's bound, read with this application's
+ *                    other arguments substituted in (#2259), its nullability checked apart (#2539).
+ *
+ * It answers as `TypingTypeSupport` does, the Scala code that stays as the stand-in for a
+ * compiler built without this class (docs/design/self-hosting-bootstrap.md, "late sources").
+ */
+final class OnionTypeNodes conforms TypeNodeResolution {
+  static val FunctionSpelling: Pattern = Pattern::compile("Function(10|[0-9])")
+
+  static def asType(x: Object): TypedAST.Type = x as TypedAST.Type
+  static def asClass(x: Object): TypedAST.ClassType = x as TypedAST.ClassType
+  static def none(): TypedAST.Type {
+    val absent: TypedAST.Type? = null
+    return absent as TypedAST.Type
+  }
+  static def items(xs: java.util.List[Object]): Object[] = xs.toArray()
+  static def javaList(xs: scala.collection.immutable.List[AST.TypeDescriptor]): java.util.List[AST.TypeDescriptor] =
+    CollectionConverters::asJava(xs)
+
+  /** The `n` of `FunctionN[...]` written with its `n + 1` type arguments; -1 for anything else. */
+  static def functionArity(d: AST.TypeDescriptor): Int {
+    if !(d is AST.ParameterizedType) { return -1 }
+    val p = d as AST.ParameterizedType
+    if !(p.component() is AST.ReferenceType) { return -1 }
+    val ref = p.component() as AST.ReferenceType
+    if ref.qualified() { return -1 }
+    val m = FunctionSpelling.matcher(ref.name())
+    if !m.matches() { return -1 }
+    val n = Integer::parseInt(m.group(1))
+    return if javaList(p.params()).size() == n + 1 { n } else { -1 }
+  }
+
+  static def arrow(d: AST.TypeDescriptor): String {
+    if functionArity(d) >= 0 {
+      val ps = javaList((d as AST.ParameterizedType).params())
+      val args = new ArrayList[String]()
+      for var i: Int = 0; i < ps.size() - 1; i++ { args.add(arrow(ps[i])) }
+      val res = arrow(ps[ps.size() - 1])
+      val shown =
+        if args.size() == 1 && !(ps[0] is AST.FunctionType) { args[0] }
+        else { "(" + String::join(", ", args) + ")" }
+      return shown + " -> " + res
+    }
+    if d is AST.ParameterizedType {
+      val p = d as AST.ParameterizedType
+      val args = new ArrayList[String]()
+      foreach x in javaList(p.params()) { args.add(arrow(x)) }
+      return arrow(p.component()) + "[" + String::join(", ", args) + "]"
+    }
+    if d is AST.ArrayType { return arrow((d as AST.ArrayType).component()) + "[]" }
+    return d.toString()
+  }
+
+  static def spelled(d: AST.TypeDescriptor): Boolean {
+    if functionArity(d) >= 0 { return true }
+    if d is AST.ParameterizedType {
+      val p = d as AST.ParameterizedType
+      if spelled(p.component()) { return true }
+      foreach x in javaList(p.params()) { if spelled(x) { return true } }
+      return false
+    }
+    if d is AST.ArrayType { return spelled((d as AST.ArrayType).component()) }
+    if d is AST.FunctionType {
+      val f = d as AST.FunctionType
+      foreach x in javaList(f.params()) { if spelled(x) { return true } }
+      return spelled(f.result())
+    }
+    return false
+  }
+
+  /** The bare (unqualified) names `d` mentions, in order. */
+  static def bareNames(d: AST.TypeDescriptor, out: ArrayList[String]): void {
+    if d is AST.ReferenceType {
+      val r = d as AST.ReferenceType
+      if !r.qualified() { out.add(r.name()) }
+    } else if d is AST.ParameterizedType {
+      val p = d as AST.ParameterizedType
+      bareNames(p.component(), out)
+      foreach x in javaList(p.params()) { bareNames(x, out) }
+    } else if d is AST.ArrayType {
+      bareNames((d as AST.ArrayType).component(), out)
+    } else if d is AST.FunctionType {
+      val f = d as AST.FunctionType
+      foreach x in javaList(f.params()) { bareNames(x, out) }
+      bareNames(f.result(), out)
+    } else if d is AST.NullableType {
+      bareNames((d as AST.NullableType).inner(), out)
+    }
+  }
+
+  static def nestedSimpleName(mapper: NameResolver): String {
+    val n = asType(mapper.ownerClass()).name()
+    return n.substring(n.lastIndexOf("$") + 1)
+  }
+
+  /** The bound's class, a nullable argument's through its box (#2539 review); null for any other type. */
+  def classOf(t: TypedAST.Type): TypedAST.ClassType? {
+    if (t as Object) is TypedAST.ClassType { return asClass(t) }
+    if t is TypedAST.NullableType { return classOf(host.boxedTypeArgument((t as TypedAST.NullableType).innerType())) }
+    return null
+  }
+
+  def warnFunctionTypeSpelling(typeNode: AST.TypeNode): void {
+    if typeNode.location() != null && spelled(typeNode.desc()) {
+      host.warnFunctionTypeSpelling(typeNode.location(), typeNode.desc().toString(), arrow(typeNode.desc()))
+    }
+  }
+
+  /** Each bare reference to a generic class, reported as a raw type (E0068). */
+  def reportRawTypes(node: AST.TypeNode, desc: AST.TypeDescriptor, mapper: NameResolver): void {
+    if desc is AST.ReferenceType {
+      val ref = desc as AST.ReferenceType
+      val mapped: Object? = mapper.map(ref)
+      if mapped is TypedAST.ClassType && !(mapped is TypedAST.TypeVariableType) && !(mapped is TypedAST.AppliedClassType) &&
+         asClass(mapped).typeParameters().length > 0 {
+        host.report(host.RAW_TYPE_NOT_ALLOWED(), node, items([ref.name()]))
+      }
+    } else if desc is AST.ParameterizedType {
+      foreach x in javaList((desc as AST.ParameterizedType).params()) { reportRawTypes(node, x, mapper) }
+    } else if desc is AST.ArrayType {
+      reportRawTypes(node, (desc as AST.ArrayType).component(), mapper)
+    } else if desc is AST.NullableType {
+      reportRawTypes(node, (desc as AST.NullableType).inner(), mapper)
+    } else if desc is AST.FunctionType {
+      val f = desc as AST.FunctionType
+      foreach x in javaList(f.params()) { reportRawTypes(node, x, mapper) }
+      reportRawTypes(node, f.result(), mapper)
+    } else if desc is AST.WildcardType {
+      val w = desc as AST.WildcardType
+      if w.upperBound().isDefined() { reportRawTypes(node, w.upperBound().get() as AST.TypeDescriptor, mapper) }
+      if w.lowerBound().isDefined() { reportRawTypes(node, w.lowerBound().get() as AST.TypeDescriptor, mapper) }
+    }
+  }
+
+  def validateTypeApplication(typeNode: AST.TypeNode, mappedType: TypedAST.Type): void {
+    // `Box[String, String]?` is checked through the nullable wrapper (#413).
+    val desc = if typeNode.desc() is AST.NullableType { (typeNode.desc() as AST.NullableType).inner() } else { typeNode.desc() }
+    val mapped = if mappedType is TypedAST.NullableType { (mappedType as TypedAST.NullableType).innerType() } else { mappedType }
+    if !(desc is AST.ParameterizedType || desc is AST.FunctionType) { return }
+    if !((mapped as Object) is TypedAST.AppliedClassType) { return }
+    val applied = (mapped as Object) as TypedAST.AppliedClassType
+    val raw = asClass(applied.raw())
+    val rawParams = raw.typeParameters()
+    if rawParams.length == 0 {
+      host.report(host.TYPE_NOT_GENERIC(), typeNode, items([asType(raw).name()]))
+      return
+    }
+    if rawParams.length != applied.typeArguments().length {
+      host.report(host.TYPE_ARGUMENT_ARITY_MISMATCH(), typeNode, items([asType(raw).name(), rawParams.length, applied.typeArguments().length]))
+      return
+    }
+    // A self or forward reference (`class Sub : Base[Sub]`) has no supertype chain yet while its
+    // own supertypes are resolved: the check then waits, and reads the parameters when it runs,
+    // since a type declared later still has its placeholder bounds now (#2967).
+    if host.boundChecksDeferred() {
+      host.deferBoundCheck(() -> { checkTypeArgumentBounds(typeNode, applied, asClass(applied.raw()).typeParameters()) })
+    } else {
+      checkTypeArgumentBounds(typeNode, applied, rawParams)
+    }
+  }
+
+  def checkTypeArgumentBounds(typeNode: AST.TypeNode, applied: TypedAST.AppliedClassType, rawParams: TypedAST.TypeParameter[]): void {
+    // A placeholder argument reads as the parameter it became (#2338).
+    val given = applied.typeArguments()
+    val typeArguments = new TypedAST.Type[given.length]
+    for var j: Int = 0; j < given.length; j++ {
+      val g = given[j]
+      typeArguments[j] = if (g as Object) is TypedAST.TypeVariableType { asType(((g as Object) as TypedAST.TypeVariableType).resolvedView()) } else { g }
+    }
+    // A later parameter's bound may name an earlier one (`[A, B extends A, T extends B]`): each
+    // bound is read with this instantiation's arguments in place of the others (#2259).
+    val fullSubst = new HashMap[String, TypedAST.Type]()
+    for var j: Int = 0; j < rawParams.length; j++ { fullSubst.put(rawParams[j].name(), typeArguments[j]) }
+    val root = asType(host.rootClass())
+    for var i: Int = 0; i < rawParams.length; i++ {
+      val param = rawParams[i]
+      val declaredUpper = host.declaredUpper(param)
+      // Not its own name: an F-bound (`T extends Comparable[T]`) keeps its own variable.
+      val selfSubst = new HashMap[String, TypedAST.Type](fullSubst)
+      selfSubst.remove(param.name())
+      val selfUpper = classOf(host.substituteType(declaredUpper, selfSubst))
+      val upper: TypedAST.Type = if selfUpper != null { asType(selfUpper) } else { declaredUpper }
+      val arg = typeArguments[i]
+      if host.isVoid(arg) {
+        host.report(host.TYPE_ARGUMENT_MUST_BE_REFERENCE(), typeNode, items([arg.name()]))
+      } else if arg is TypedAST.WildcardType {
+        val wildcardUpper = (arg as TypedAST.WildcardType).upperBound()
+        if !host.isAssignable(upper, wildcardUpper) {
+          host.report(host.INCOMPATIBLE_TYPE(), typeNode, items([upper, wildcardUpper]))
+        }
+      } else if arg is TypedAST.NullableType {
+        // Nullability apart from assignability: the Object top-type rule accepts `T?`.
+        if host.isNonNull(param) {
+          host.report(host.INCOMPATIBLE_TYPE(), typeNode, items([upper, arg]))
+        } else if !host.isAssignable(upper, host.boxedTypeArgument((arg as TypedAST.NullableType).innerType())) {
+          host.report(host.INCOMPATIBLE_TYPE(), typeNode, items([upper, arg]))
+        }
+      } else {
+        val checkedArg = host.boxedTypeArgument(arg)
+        // Any reference type meets an unbounded parameter; a forward reference's supertype chain
+        // may not exist yet, so this does not ask isAssignable.
+        val satisfiesObjectBound = upper === root && !checkedArg.isBasicType()
+        // A concrete argument meets an F-bound read with itself in place of the parameter, and
+        // a bound is read with its type arguments, not by erasure (#2780).
+        var appliedUpper: TypedAST.Type = upper
+        if (checkedArg as Object) is TypedAST.ClassType && !host.containsTypeVariable(checkedArg) {
+          val full = host.substituteType(declaredUpper, fullSubst)
+          val fullClass = classOf(full)
+          appliedUpper = if fullClass != null { asType(fullClass) } else { full }
+        }
+        var satisfied: Boolean = false
+        if (upper as Object) is TypedAST.TypeVariableType {
+          // An abstract bound is met only through the argument's own bound chain (#2259 review).
+          satisfied = host.isSuperTypeByIdentity(upper, checkedArg)
+        } else {
+          var appliedMismatch: Boolean = false
+          if (appliedUpper as Object) is TypedAST.AppliedClassType && (checkedArg as Object) is TypedAST.AppliedClassType {
+            appliedMismatch = host.appliedViewMismatch((appliedUpper as Object) as TypedAST.AppliedClassType, (checkedArg as Object) as TypedAST.AppliedClassType)
+          }
+          satisfied = satisfiesObjectBound ||
+            (host.isAssignable(upper, checkedArg) && !host.ownViewRejects(appliedUpper, checkedArg) && !appliedMismatch)
+        }
+        if !satisfied {
+          host.report(host.INCOMPATIBLE_TYPE(), typeNode, items([upper, arg]))
+        }
+      }
+    }
+  }
+
+  /** A bound that is a bare other parameter of the list (`B` in `[A extends B, B]`); null otherwise. */
+  def bareBoundParam(tp: AST.TypeParameter, byName: HashMap[String, AST.TypeParameter]): AST.TypeParameter? {
+    if !tp.upperBound().isDefined() { return null }
+    val desc = (tp.upperBound().get() as AST.TypeNode).desc()
+    var name: String? = null
+    if desc is AST.ReferenceType && !(desc as AST.ReferenceType).qualified() {
+      name = (desc as AST.ReferenceType).name()
+    } else if desc is AST.NullableType && (desc as AST.NullableType).inner() is AST.ReferenceType {
+      val r = (desc as AST.NullableType).inner() as AST.ReferenceType
+      if !r.qualified() { name = r.name() }
+    }
+    if name == null || name == tp.name() { return null }
+    return byName.get(name)
+  }
+
+  def visit(tp: AST.TypeParameter, byName: HashMap[String, AST.TypeParameter], visiting: HashSet[String], order: ArrayList[AST.TypeParameter]): void {
+    if visiting.contains(tp.name()) { return }
+    visiting.add(tp.name())
+    val bound = bareBoundParam(tp, byName)
+    if bound != null { visit(bound as AST.TypeParameter, byName, visiting, order) }
+    order.add(tp)
+  }
+
+  def resolveBounds(
+    distinct: ArrayList[AST.TypeParameter],
+    order: ArrayList[AST.TypeParameter],
+    placeholders: ArrayList[TypeParam],
+    initial: Object,
+    outerScope: Object
+  ): java.util.List[TypeParam] {
+    try {
+      var scope = initial
+      val root = host.rootClass()
+      val resolvedByName = new HashMap[String, TypeParam]()
+      foreach tp in order {
+        // bare [T] ranges over nullable types; [T extends B] is non-null; [T extends B?] nullable again
+        var upper: TypedAST.ClassType = root
+        var nullability: String = "Nullable"
+        if tp.upperBound().isDefined() {
+          val boundNode = tp.upperBound().get() as AST.TypeNode
+          val mapped: TypedAST.Type? = mapFrom(boundNode, host.mapper(), false)
+          nullability = "NonNull"
+          if mapped == null {
+          } else if (mapped as Object) is TypedAST.ClassType {
+            upper = asClass(mapped)
+          } else if mapped is TypedAST.NullableType {
+            val inner = (mapped as TypedAST.NullableType).innerType()
+            nullability = "Nullable"
+            if (inner as Object) is TypedAST.ClassType {
+              upper = asClass(inner)
+            } else {
+              host.report(host.INCOMPATIBLE_TYPE(), boundNode, items([root, inner]))
+            }
+          } else {
+            host.report(host.INCOMPATIBLE_TYPE(), boundNode, items([root, mapped]))
+          }
+        }
+        val variableType = host.newTypeVariable(tp.name(), upper, nullability)
+        // Type-class context bounds (`[T: Numeric]`); an unknown trait is E0003.
+        val constraints = new ArrayList[TypedAST.ClassType]()
+        foreach c in CollectionConverters::asJava(tp.constraints()) {
+          val m: TypedAST.Type? = mapFrom(c, host.mapper(), false)
+          if m != null && (m as Object) is TypedAST.ClassType { constraints.add(asClass(m)) }
+        }
+        val resolved = host.newTypeParam(tp.name(), variableType, upper, constraints)
+        val one = new ArrayList[TypeParam]()
+        one.add(resolved)
+        scope = host.extended(scope, one)
+        host.setTypeParams(scope)
+        resolvedByName.put(tp.name(), resolved)
+      }
+      // A bound naming its own parameter still holds the placeholder: link it (#2308).
+      foreach ph in placeholders {
+        host.link(host.variableOf(ph), host.variableOf(resolvedByName.get(ph.name()) as TypeParam))
+      }
+      val result = new ArrayList[TypeParam]()
+      foreach tp in distinct { result.add(resolvedByName.get(tp.name()) as TypeParam) }
+      return result
+    } finally {
+      host.setTypeParams(outerScope)
+    }
+  }
+
+public:
+  val host: TypeNodeHost
+
+  def this(host: TypeNodeHost) {
+    this.host = host
+  }
+
+  def mapFrom(typeNode: AST.TypeNode, mapper: NameResolver, banRaw: Boolean): TypedAST.Type {
+    val mappedType: TypedAST.Type? = mapper.resolveNode(typeNode)
+    if mappedType == null {
+      val names = new ArrayList[String]()
+      bareNames(typeNode.desc(), names)
+      foreach n in names {
+        val owner = host.hostTypeParameterOwner(mapper, n)
+        if owner != null {
+          host.report(host.CLASS_NOT_FOUND(), typeNode,
+            items([typeNode.desc().toString(), new String[0], "hostTypeParam", n, owner, nestedSimpleName(mapper)]))
+          return none()
+        }
+      }
+      host.report(host.CLASS_NOT_FOUND(), typeNode, items([typeNode.desc().toString(), mapper.getCandidateClassNames(typeNode.desc())]))
+      return none()
+    }
+    val found = mappedType as TypedAST.Type
+    val hidden = host.inaccessibleNested(mapper, found)
+    if hidden != null { host.report(host.CLASS_NOT_ACCESSIBLE(), typeNode, items([hidden, mapper.ownerClass()])) }
+    validateTypeApplication(typeNode, found)
+    warnFunctionTypeSpelling(typeNode)
+    if banRaw { reportRawTypes(typeNode, typeNode.desc(), mapper) }
+    return found
+  }
+
+  /**
+   * An `extension` block's receiver: as [[mapFrom]], with a hint for `extension List[T] { ... }`
+   * written as if `T` were a fresh type parameter.
+   */
+  def mapFromExtensionReceiver(typeNode: AST.TypeNode, mapper: NameResolver): TypedAST.Type {
+    var looksLikeFreshTypeParam = false
+    val desc = typeNode.desc()
+    if desc is AST.ParameterizedType {
+      val p = desc as AST.ParameterizedType
+      var hasUnresolvedBareArg = false
+      foreach x in javaList(p.params()) {
+        if x is AST.ReferenceType && !(x as AST.ReferenceType).qualified() {
+          val m: Object? = mapper.map(x)
+          if m == null { hasUnresolvedBareArg = true }
+        }
+      }
+      if hasUnresolvedBareArg {
+        val base: Object? = mapper.map(p.component())
+        looksLikeFreshTypeParam = base is TypedAST.ClassType && asClass(base).typeParameters().length > 0
+      }
+    }
+    if !looksLikeFreshTypeParam { return mapFrom(typeNode, mapper, false) }
+    val mapped: TypedAST.Type? = mapper.resolveNode(typeNode)
+    if mapped != null { return mapped as TypedAST.Type }
+    val p = desc as AST.ParameterizedType
+    val baseSimpleName = if p.component() is AST.ReferenceType { (p.component() as AST.ReferenceType).name() } else { desc.toString() }
+    host.report(host.CLASS_NOT_FOUND(), typeNode,
+      items([desc.toString(), mapper.getCandidateClassNames(desc), "extensionTypeParam", baseSimpleName]))
+    return none()
+  }
+
+  def typesOf(arguments: java.util.List[AST.Argument]): TypedAST.Type[] {
+    val result = new TypedAST.Type[arguments.size()]
+    var allResolved = true
+    for var i: Int = 0; i < result.length; i++ {
+      val arg = arguments[i]
+      val base: TypedAST.Type? = mapFrom(arg.typeRef(), host.mapper(), true)
+      if base == null {
+        allResolved = false
+      } else {
+        result[i] = if arg.isVararg() { host.arrayOf(base as TypedAST.Type) } else { base as TypedAST.Type }
+      }
+    }
+    if allResolved { return result }
+    val absent: TypedAST.Type[]? = null
+    return absent as TypedAST.Type[]
+  }
+
+  def createTypeParams(nodes: java.util.List[AST.TypeParameter]): java.util.List[TypeParam] {
+    val seen = new HashSet[String]()
+    val distinct = new ArrayList[AST.TypeParameter]()
+    foreach tp in nodes {
+      if seen.contains(tp.name()) {
+        host.report(host.DUPLICATE_TYPE_PARAMETER(), tp, items([tp.name()]))
+      } else {
+        seen.add(tp.name())
+        distinct.add(tp)
+      }
+    }
+    // Placeholders first, so a bound may name any parameter of the list, itself included.
+    val root = host.rootClass()
+    val placeholders = new ArrayList[TypeParam]()
+    foreach tp in distinct {
+      placeholders.add(host.newTypeParam(tp.name(), host.newTypeVariable(tp.name(), root, "Platform"), root, new ArrayList[TypedAST.ClassType]()))
+    }
+    val byName = new HashMap[String, AST.TypeParameter]()
+    foreach tp in distinct { byName.put(tp.name(), tp) }
+    val order = new ArrayList[AST.TypeParameter]()
+    val visiting = new HashSet[String]()
+    foreach tp in distinct { visit(tp, byName, visiting, order) }
+    val outerScope = host.typeParams()
+    val scope = host.extended(outerScope, placeholders)
+    host.setTypeParams(scope)
+    val resolved = host.withDeferredBoundChecks(() -> { resolveBounds(distinct, order, placeholders, scope, outerScope) as Object })
+    return resolved as java.util.List[TypeParam]
+  }
+
+  def checkInferredTypeArgumentBounds(typeNode: AST.TypeNode, applied: TypedAST.AppliedClassType): void {
+    checkTypeArgumentBounds(typeNode, applied, asClass(applied.raw()).typeParameters())
+  }
+}

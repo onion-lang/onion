@@ -12,6 +12,8 @@ private[compiler] final class MethodCallFallbackSupport(
 ) {
   private val overloadSupport = new CallOverloadSupport(typing, calls)
   private val extensionMethodFallbackSupport = new ExtensionMethodFallbackSupport(typing, calls)
+  private val inOnion: CallFallbackOps =
+    CallSupports.fallback(new CallHost(typing, calls, extensionMethodFallbackSupport, overloadSupport))
 
   def tryExtensionMethodCall(
     node: AST.MethodCall,
@@ -132,6 +134,28 @@ private[compiler] final class MethodCallFallbackSupport(
     untypedClosureIndices: Set[Int],
     // How the resolved call is built; `super.f(..)` passes its own (#2674). Default: `target.f(..)`.
     buildCall: (Method, Array[Term]) => Option[Term] = null
+  ): Option[Term] =
+    if (inOnion != null && !StandIns.forced) {
+      val builder =
+        if (buildCall == null) null
+        else new ResolvedCallBuilder {
+          def build(method: Method, params: Array[Term]): Term = buildCall(method, params).orNull
+        }
+      Option(inOnion.typeCallCore(node, name, scala.jdk.javaapi.CollectionConverters.asJava(argList), argList, target, targetType, context, expected,
+        untypedClosureIndices, builder))
+    } else standInTypeCallCore(node, name, argList, typeArgs, target, targetType, context, expected, untypedClosureIndices, buildCall)
+
+  private def standInTypeCallCore(
+    node: AST.Node,
+    name: String,
+    argList: List[AST.Expression],
+    typeArgs: List[AST.TypeNode],
+    target: Term,
+    targetType: ObjectType,
+    context: LocalContext,
+    expected: Type,
+    untypedClosureIndices: Set[Int],
+    buildCall: (Method, Array[Term]) => Option[Term]
   ): Option[Term] = {
     val args = argList
 

@@ -200,6 +200,7 @@ nav:
       - "Self-hosting: the contract passes": design/self-hosting-contracts.md
       - "Self-hosting: typing method calls": design/self-hosting-method-calls.md
       - "Self-hosting: the typing ports": design/self-hosting-typing.md
+      - "Self-hosting: member references": design/self-hosting-members.md
       - "Self-hosting: typing lambdas": design/self-hosting-lambdas.md
       - "Self-hosting: the code generator's bookkeeping": design/self-hosting-backend.md
       - "Self-hosting: typing the declarations": design/self-hosting-declarations.md

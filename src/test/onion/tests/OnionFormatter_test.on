@@ -1,0 +1,121 @@
+import {
+  java.nio.file.Files
+  onion.tools.format.OnionFormatter
+  regression.CorpusSuite
+}
+
+class OnionFormatterSpec extends CorpusSuite {
+  def formatted(source: String): String = OnionFormatter::format(source).text()
+
+  def breaks(source: String): Int = source.length() - source.replace("\n", "").length()
+
+public:
+  def this {
+    val samples = filesIn("run", ".on")
+    test("formatting every run/ sample preserves its tokens and comments exactly") {
+      assert(!samples.isEmpty())
+      foreach path in samples {
+        val source = Files::readString(path)
+        assert(OnionFormatter::signature(formatted(source)) == OnionFormatter::signature(source), path.toString())
+      }
+    }
+
+    test("formatting every run/ sample is idempotent") {
+      foreach path in samples {
+        val once = formatted(Files::readString(path))
+        assert(formatted(once) == once, path.toString())
+      }
+    }
+
+    test("every line break the author wrote survives") {
+      foreach path in samples {
+        val source = Files::readString(path)
+        assert(breaks(formatted(source)) == breaks(source), path.toString())
+      }
+    }
+
+    test("leaves indentation exactly as the author wrote it") {
+      val source = "class C {\n" + "public:\n" + "        def f(): Int {\n" + "  return 1\n" + "        }\n" + "}\n"
+      assertEquals(formatted(source), source)
+    }
+
+    test("keeps a line that continues an expression where the author put it") {
+      val source = "val total = first +\n            second\n"
+      assertEquals(formatted(source), source)
+    }
+
+    test("keeps a method chain aligned as written") {
+      val source = "val open = bookings.filter { b => b.active() }\n      .map { b => b.id() }\n"
+      assertEquals(formatted(source), source)
+    }
+
+    test("keeps a tab inside a line, not only at its start") {
+      assertEquals(formatted("this.text\t\t= new JTextField\n"), "this.text\t\t= new JTextField\n")
+    }
+
+    test("does not glue a soft keyword to a following parenthesis") {
+      val source = "foreach j: Int in (i + 1)..<n { }\n"
+      assertEquals(formatted(source), source)
+    }
+
+    test("keeps tabs, which an early version silently expanded to eight spaces") {
+      assertEquals(formatted("import {\n\tjava.util.*\n}\n"), "import {\n\tjava.util.*\n}\n")
+    }
+
+    test("adds the newline a file is missing at its end") {
+      assertEquals(formatted("val a = 1"), "val a = 1\n")
+      assertEquals(formatted("val a = 1\n\n"), "val a = 1\n\n")
+    }
+
+    test("keeps a comment, including one with nothing after it") {
+      val source = "val x = 1  // why\n// the end\n"
+      val out = formatted(source)
+      assert(out.contains("// why"))
+      assert(out.contains("// the end"))
+    }
+
+    test("leaves brackets alone in both directions, because every firing on real code was damage") {
+      assertEquals(formatted("f( a )\n"), "f( a )\n")
+      assertEquals(formatted("g(new E( 1, x))\ng(new E(10, x))\n"), "g(new E( 1, x))\ng(new E(10, x))\n")
+      assertEquals(formatted("AUTO     (\"Auto\"),\nPROPERTY (\"Property\")\n"), "AUTO     (\"Auto\"),\nPROPERTY (\"Property\")\n")
+    }
+
+    test("leaves a square bracket alone too, since nothing lexical says which kind it is") {
+      assertEquals(formatted("foreach x: Int in [1, 2] { }\n"), "foreach x: Int in [1, 2] { }\n")
+      assertEquals(formatted("val n = a[i]\n"), "val n = a[i]\n")
+    }
+
+    test("binds member access to what it touches") {
+      assertEquals(formatted("IO::println(\"=\" .rep(60))\n"), "IO::println(\"=\".rep(60))\n")
+    }
+
+    test("does not space a sign away from its number") {
+      assertEquals(formatted("f(- 1)\n"), "f(-1)\n")
+    }
+
+    test("leaves a subtraction alone") {
+      assertEquals(formatted("val n = a - b\n"), "val n = a - b\n")
+    }
+
+    test("tightens punctuation without touching the rest of the line") {
+      assertEquals(formatted("f(a , b)\n"), "f(a, b)\n")
+    }
+
+    test("keeps deliberate alignment inside a line") {
+      assertEquals(formatted("val a   = 1\n"), "val a   = 1\n")
+    }
+
+    test("reports whether it changed anything, which is what --check needs") {
+      assertEquals(OnionFormatter::format("val a = 1\n").changed(), false)
+      assertEquals(OnionFormatter::format("val  a = 1\n").changed(), false)
+      assertEquals(OnionFormatter::format("f(a , b)\n").changed(), true)
+    }
+
+    test("leaves a whitespace-only file untouched, since it has no tokens for a rule to apply to") {
+      val source = "   \n\n  \t \n"
+      assertEquals(OnionFormatter::format(source), new OnionFormatter.FormatResult(source, false))
+    }
+  }
+}
+
+new OnionFormatterSpec().run()

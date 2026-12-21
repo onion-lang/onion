@@ -1,0 +1,56 @@
+module regression
+
+import {
+  java.io.StringReader
+  java.nio.file.Files
+  java.nio.file.Path
+  java.util.ArrayList
+  java.util.Collections
+  onion.compiler.AST
+  onion.compiler.parser.JJOnionParser
+  onion.compiler.parser.ParseException
+}
+
+/** Walk declarations too, independently of the scanner for executable children. */
+class AstSuite extends CorpusSuite {
+  def visit(item: Object?, out: List[AST.Node]): void {
+    if item is AST.Node { out.add(item as AST.Node) }
+    if item is AST.Tree {
+      foreach component in (item as AST.Tree).components() { visit(component, out) }
+    } else if item is java.lang.Iterable {
+      foreach component in (item as java.lang.Iterable[?]) { visit(component, out) }
+    }
+  }
+
+public:
+  def this {}
+
+  def nodes(root: AST.Node): List[AST.Node] {
+    val out = new ArrayList[AST.Node]()
+    visit(root, out)
+    return out
+  }
+
+  def sources(dir: String): List[Path] {
+    val files = new ArrayList[Path]()
+    try (val paths = Files::walk(repo(dir))) {
+      val each = paths.iterator()
+      while each.hasNext() {
+        val file: Path = each.next()
+        if Files::isRegularFile(file) && file.toString().endsWith(".on") { files.add(file) }
+      }
+    }
+    Collections::sort(files)
+    return files
+  }
+
+  def directories(): List[String] = ["run", "src/test/run", "src/main/onion", "src/main/onion-late"]
+
+  def relative(file: Path): String = repo("").relativize(file).toString().replace("\\", "/")
+
+  def parseFile(file: Path): AST.CompilationUnit? {
+    val parser = new JJOnionParser(new StringReader(Files::readString(file)))
+    try { return parser.unit() }
+    catch e: ParseException { return null }
+  }
+}

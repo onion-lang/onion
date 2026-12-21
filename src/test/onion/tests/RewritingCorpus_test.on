@@ -1,0 +1,39 @@
+import {
+  java.nio.file.Path
+  onion.compiler.AST
+  onion.compiler.CompilerConfig
+  onion.compiler.exceptions.CompilationException
+  onion.compiler.rewrite.RewritingPhase
+  regression.AstSuite
+}
+
+class RewritingCorpusSpec extends AstSuite {
+  val config: CompilerConfig = new CompilerConfig([], "java.lang.Object", "UTF-8", ".", 10)
+
+  def sample(file: Path): void {
+    test(relative(file) + " produces a tree or compile errors") {
+      val unit = parseFile(file)
+      if unit != null {
+        val tree = AST::withSourceFile(unit!!, relative(file))
+        try { assert(!RewritingPhase::rewrite(config, [tree]).isEmpty()) }
+        catch e: CompilationException {
+          // An ordinary source error is allowed. All other exceptions fail the test.
+        }
+      }
+    }
+  }
+
+  def corpus(dir: String): void {
+    val files = sources(dir)
+    test("finds sources in " + dir) { assert(!files.isEmpty()) }
+    foreach file in files { sample(file) }
+  }
+
+public:
+  def this {
+    test("this build runs the Onion rewriter") { assert(RewritingPhase::create(config) != null) }
+    foreach dir in directories() { corpus(dir) }
+  }
+}
+
+new RewritingCorpusSpec().run()

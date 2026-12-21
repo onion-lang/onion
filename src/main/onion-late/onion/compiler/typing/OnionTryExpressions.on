@@ -13,7 +13,8 @@ import {
  *
  *   resource    must be a non-null AutoCloseable (E0000, E0070)
  *   catch       a non-null Throwable; an unreachable clause is W0030 / E0083
- *   value       the join of the try block and every catch block; finally adds nothing
+ *   value       the join of the try block and every catch block; finally adds nothing.
+ *               Where nothing takes the value (a void lambda's tail) the blocks need not join
  *   lock        a non-null object, not a primitive
  */
 final class OnionTryExpressions {
@@ -39,9 +40,11 @@ final class OnionTryExpressions {
   def tryInScope(node: AST.TryExpression, context: LocalContext, expected: TypedAST.Type?): TypedAST.Term {
     // The expected type reaches the try and catch blocks, not finally (#301).
     var branchExpected: TypedAST.Type? = null
+    var discarded = false
     if expected != null {
       val e = expected as TypedAST.Type
-      if !e.isBottomType() && !host.isVoid(e) { branchExpected = e }
+      if !e.isBottomType() { branchExpected = e }
+      discarded = host.isVoid(e)
     }
     val resourceBindings = new ArrayList[ClosureLocalBinding]()
     val resourceInits = new ArrayList[TypedAST.Term]()
@@ -100,6 +103,10 @@ final class OnionTryExpressions {
     var resultType: TypedAST.Type? = null
     if count == 0 {
       resultType = tryTerm.`type`()
+    } else if discarded {
+      // Every block that ends abruptly leaves the bottom type, so what follows is unreachable.
+      resultType = tryTerm.`type`()
+      foreach term in catchTerms { if !term.`type`().isBottomType() { resultType = host.voidType() } }
     } else {
       val types = new TypedAST.Type[count + 1]
       types[0] = tryTerm.`type`()
@@ -107,6 +114,7 @@ final class OnionTryExpressions {
       resultType = host.foldLubAgainst(node, typeSlot(branchExpected), types)
     }
     if resultType == null { return none() }
+    if discarded && !(resultType as TypedAST.Type).isBottomType() { resultType = host.voidType() }
     val rt = resultType as TypedAST.Type
 
     var resultVar: ClosureLocalBinding? = null
@@ -126,7 +134,7 @@ final class OnionTryExpressions {
 
     var finallyStmt: TypedAST.ActionStatement? = null
     if node.finBlock() != null {
-      val finallyTerm: TypedAST.Term? = host.typeBlockExpression(node.finBlock(), context, null)
+      val finallyTerm: TypedAST.Term? = host.typeBlockExpression(node.finBlock(), context, host.voidType())
       if finallyTerm != null { finallyStmt = host.termToStatement(node.finBlock(), finallyTerm as TypedAST.Term) }
     }
 
@@ -169,7 +177,7 @@ final class OnionTryExpressions {
     return term as TypedAST.Term
   }
 
-  def synchronizedInScope(node: AST.SynchronizedExpression, context: LocalContext): TypedAST.Term {
+  def synchronizedInScope(node: AST.SynchronizedExpression, context: LocalContext, expected: TypedAST.Type?): TypedAST.Term {
     val lock0: TypedAST.Term? = host.typed(node.condition(), context, null)
     if lock0 == null { return none() }
     val lock = lock0 as TypedAST.Term
@@ -182,7 +190,7 @@ final class OnionTryExpressions {
       host.report(host.INCOMPATIBLE_TYPE(), node.condition(), two(host.load("java.lang.Object"), lock.`type`()))
       return none()
     }
-    val body: TypedAST.Term? = host.typeBlockExpression(node.block(), context, null)
+    val body: TypedAST.Term? = host.typeBlockExpression(node.block(), context, typeSlot(expected))
     if body == null { return none() }
     return new TypedAST.SynchronizedTerm(node.location(), lock, body as TypedAST.Term)
   }
@@ -198,8 +206,8 @@ public:
     return result as TypedAST.Term
   }
 
-  def typeSynchronized(node: AST.SynchronizedExpression, context: LocalContext): TypedAST.Term {
-    val result: TypedAST.Term? = host.inScope(context, () -> synchronizedInScope(node, context))
+  def typeSynchronized(node: AST.SynchronizedExpression, context: LocalContext, expected: TypedAST.Type): TypedAST.Term {
+    val result: TypedAST.Term? = host.inScope(context, () -> synchronizedInScope(node, context, expected))
     if result == null { return none() }
     return result as TypedAST.Term
   }

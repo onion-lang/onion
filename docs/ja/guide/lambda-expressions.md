@@ -99,6 +99,14 @@ val func1: Int -> Int = (x: Int) -> { return x * 2; }
 val func2: (Int, Int) -> Int = (x: Int, y: Int) -> { return x + y; }
 ```
 
+関数型は括弧で囲めます。`(Int -> Int)` は `Int -> Int` と同じ型で、`as` の後ろで読みやすくなります：
+
+```onion
+val stored: Object = (x: Int) -> x * 2
+val twice = stored as (Int -> Int)
+println(twice(21))   // 42
+```
+
 ### void/Unit を返す関数型
 
 副作用のみのラムダでは、返り型を `void` または `Unit` と書けます。実行時には `Object` に消去され、ラムダ本体は `null` を返します：
@@ -112,6 +120,15 @@ def repeat(n: Int, block: () -> Unit): void {
 
 repeat(3, () -> { println("tick") })
 ```
+
+このようなラムダの値は誰も使いません。そのため、末尾の `try`、`if`、`select` の各分岐に
+共通の型は要りません。`void` を返すメソッドを持つ Java インターフェースでも同じです：
+
+```onion
+repeat(1) { try { Integer::parseInt("x") } catch e: Exception { println("not a number") } }
+```
+
+結果が使われる場所では、これまでどおりすべての分岐に値が必要です（`E0000`）。
 
 ## JavaのSAM変換
 

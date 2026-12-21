@@ -5,6 +5,7 @@ import {
   onion.compiler.LocalContext
   onion.compiler.NodeVisitor
   onion.compiler.TypedAST
+  java.util.ArrayList
 }
 
 /** Finds a `return` anywhere in a body, in a nested statement or a closure. */
@@ -210,25 +211,25 @@ public:
   }
 
   def finishConstructorBody(constructor: TypedAST.ConstructorDefinition, initializer: TypedAST.Super, block: AST.BlockExpression,
-                            context: LocalContext, primaryAssignments: Int): void {
+                            context: LocalContext, primary: Boolean): void {
     host.setSuperInitializer(constructor, initializer)
     val body = host.translate(block, context)
     // The class's `invariant` must hold once the object is built (RFC #2557, design 7.4). A body
     // with a `return` of its own is not guarded, since that path would skip the check: W0026.
-    var checked = body
+    val statements = new ArrayList[TypedAST.ActionStatement](context.parameterPrologue())
+    statements.add(body)
+    // The field initializers go after a primary constructor's own `this.x = x`, and before the guards.
+    val leading = if primary { statements.size() } else { 0 }
     val guards: TypedAST.ActionStatement[]? = host.constructionInvariantGuards(constructor.classType())
     if guards != null {
       if containsReturn(block) {
         host.warnConstructorReturn(constructor.classType(), block)
       } else {
-        val gs = guards as TypedAST.ActionStatement[]
-        val statements = new TypedAST.ActionStatement[gs.length + 1]
-        statements[0] = body
-        for var i: Int = 0; i < gs.length; i++ { statements[i + 1] = gs[i] }
-        checked = host.newBlock(body.location(), statements)
+        foreach guard in (guards as TypedAST.ActionStatement[]) { statements.add(guard) }
       }
     }
-    host.setConstructorBody(constructor, initializer, host.addReturnNode(host.withPrologue(context, checked), host.voidType()), context, primaryAssignments)
+    statements.add(host.voidReturn())
+    host.setConstructorBody(constructor, initializer, new TypedAST.StatementBlock(statements), context, leading)
   }
 
   /** Whether a `return` appears anywhere in the body, in a nested statement or not. */

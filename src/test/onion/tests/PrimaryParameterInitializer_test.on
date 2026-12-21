@@ -1,0 +1,87 @@
+import {
+  regression.ShellSuite
+  regression.CompilerSuite
+}
+
+/** A field initializer reads the primary constructor's plain parameters. */
+class PrimaryParameterInitializerSpec extends ShellSuite {
+  def assertPrints(expected: String, source: String): void {
+    val captured = captureOutput(() -> runScript(source, "None"))
+    Assert::equals(expected, captured.text())
+  }
+  def codes(source: String): List[String?] = new CompilerSuite().allCodes(source, "Test.on", 10)
+
+public:
+  def this {
+    test("initializers run in order and see plain parameters and fields") {
+      assertPrints("6 7 c!c!", """
+class Counter(start: Int, val step: Int, label: String = "c") {
+public:
+  var n: Int = start * step
+  val next: Int = n + 1
+  val name: String = if start > 1 {
+    val t = label + "!"
+    t + t
+  } else { label }
+}
+val c = new Counter(2, 3)
+IO::print(c.n + " " + c.next + " " + c.name)
+""")
+    }
+
+    test("a closure keeps a plain parameter, and reads a val/var one as the field") {
+      assertPrints("102 3 4", """
+class V(var x: Int, y: Int) {
+  val sum: () -> Int = () -> x + y
+  var count: () -> Int = () -> { y = y + 1
+    y }
+public:
+  def go(): String {
+    x = 100
+    return sum() + " " + count() + " " + count()
+  }
+}
+IO::print(new V(1, 2).go())
+""")
+    }
+
+    test("a generic class, a superclass argument, a secondary constructor and wide parameters") {
+      assertPrints("t 4.5 10", """
+class Box[T](init: T, n: Long, d: Double) {
+public:
+  var value: T = init
+  val sum: Double = d + n
+}
+class Base(val b: Int) { }
+class Sub(a: Int, c: Int) extends Base(a) {
+public:
+  val s: Int = b + c + a - a
+  def this(a: Int): this(a, 9) { }
+}
+val x = new Box[String]("t", 3L, 1.5)
+IO::print(x.value + " " + x.sum + " " + new Sub(1).s)
+""")
+    }
+
+    test("a forward field is initialized from a parameter") {
+      assertPrints("3", """
+interface Sized { def count(): Int }
+class Three conforms Sized { public: def count(): Int = 3 }
+class Wrapper(inner: Sized) conforms Sized { forward val target: Sized = inner
+}
+IO::print("" + new Wrapper(new Three()).count())
+""")
+    }
+
+    test("a method and a static field still cannot read a plain parameter (E0002)") {
+      Assert::equals(["E0002"], codes("class C(p: Int) { public: def m(): Int = p }"))
+      Assert::equals(["E0002"], codes("class C(p: Int) { static val s: Int = p }"))
+    }
+
+    test("an initializer of the wrong type is E0000") {
+      Assert::equals(["E0000"], codes("class C(p: Int) { val s: String = p }"))
+    }
+  }
+}
+
+new PrimaryParameterInitializerSpec().run()

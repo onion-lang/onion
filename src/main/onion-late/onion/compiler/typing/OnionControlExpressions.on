@@ -159,9 +159,15 @@ final class OnionControlExpressions {
       if pinnedThen != null { thenTerm = pinnedThen as TypedAST.Term }
     }
 
-    val joined: TypedAST.Type? = host.leastUpperBound(node, thenTerm.`type`(), elseTerm.`type`())
-    if joined == null { return none() }
-    var resultType = joined as TypedAST.Type
+    // Where nothing takes the value (a void lambda's tail) branches that do not join are no error.
+    val discarded = expected != null && (expected as TypedAST.Type) == host.voidType()
+    val joined: TypedAST.Type? = if discarded {
+      host.leastUpperBoundSilently(node, thenTerm.`type`(), elseTerm.`type`())
+    } else {
+      host.leastUpperBound(node, thenTerm.`type`(), elseTerm.`type`())
+    }
+    if joined == null && !discarded { return none() }
+    var resultType = if joined == null { host.voidType() } else { joined as TypedAST.Type }
 
     // Target-type the branches: when their join is wider than the expected type but each
     // branch fits it, adopt it (`val e: Event = if b { new Click() } else { new Key() }`).

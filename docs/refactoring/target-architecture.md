@@ -40,7 +40,7 @@ Each phase should converge on this shape:
 
 ```text
 ParsingPhase
-  -> Parsing (reader lifecycle and JavaCC recovery)
+  -> Parsing (reader lifecycle and recovery mode)
      -> ParseDiagnosticBuilder
         -> SourceContext (pure source slicing)
         -> ExpectedTokenFormatter (pure terminal-token rendering)
@@ -55,7 +55,7 @@ a message key and literal arguments rather than localized text and delegates
 only cohesive, evidence-backed rule families; `ControlFlowSyntaxHints` is the
 first such family. Global family priority remains visible in the classifier.
 `Parsing` remains responsible for localization and exact final message
-assembly. The JavaCC grammar retains its recovery-specific expected-token
+assembly. The parser's recovery mode keeps its own expected-token
 summary because its existing output contract differs from terminal parse
 errors.
 

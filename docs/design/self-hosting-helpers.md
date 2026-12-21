@@ -1,5 +1,9 @@
 # Self-hosting: the compiler's helpers
 
+> **Historical.** The Scala classes, stand-ins and `-Donion.standins` switches named below are
+> gone: the compiler is all Onion. The Onion files and the behaviour described are current. See
+> [status and verification](self-hosting-endgame.md).
+
 The compiler uses helpers in `src/main/onion/onion/compiler/` and
 `src/main/onion-late/onion/compiler/`. The seed builds the early helpers
 together with the typed trees. Their Scala stand-ins have been removed.

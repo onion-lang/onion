@@ -536,7 +536,8 @@ try {
 | 誤り（Java/Scala風） | 正しい（Onion） |
 |---------------------|----------------|
 | `public ClassName() { }` | `def this { }` - コンストラクタは`def this` |
-| `class Point(val x: Int, val y: Int)` | ✓ 正しい - プライマリコンストラクタ。`val`/`var`引数は公開フィールドになり、素の引数は`: Super(args)`に渡される |
+| `class Point(val x: Int, val y: Int)` | ✓ 正しい - プライマリコンストラクタ。`val`/`var`引数は公開フィールドになり、素の引数は`extends Super(args)`とフィールド初期化子（`var n: Int = start`）から読める。メソッドからは読めない（E0002） |
+| `ClassName(x: Int) throws IOException { }` | `def this(x: Int) throws IOException { }` - メソッドと同じく本体の前に`throws` |
 | `public ClassName(x: Int) { }` | `def this(x: Int) { }` - 引数付き |
 | `catch (e: Exception) { }` | `catch e: Exception { }` - 括弧なし |
 | `public void method()` | `public: def method(): void` - セクションベースのアクセス |
@@ -632,6 +633,7 @@ try {
 | `Runnable`/`Comparator`としてのラムダ | ✓ 正しい - JavaのSAM（関数型インターフェース）への変換が効く |
 | `Int -> Int` | ✓ 正しい - 単一引数の関数型 |
 | `(Int, Int) -> Int` | ✓ 正しい - 複数引数の関数型 |
+| `f as (Int -> Int)` | ✓ 正しい - 関数型は括弧で囲める |
 | `list.map { x => x * 2 }` | `list.map { x -> x * 2 }` - トレイリングラムダの矢印も`->`。`=>`は言語には存在しない（関数型、`(x) -> e`、`{ x -> e }`のすべてで矢印は`->`の一種類だけ） |
 | `Future::async(() -> { return compute(); })` | `Future::async { compute() }` - トレイリングラムダは static 呼び出しにも直接付けられる（間に空の`()`は不要）。引数なしなら矢印も不要（`{ -> 本体 }`も可）で、ブロック最後の式が値になる。条件位置（`if c {`・`while c {`・`foreach x in xs {`・`select v {`・`for`ヘッダ）では裸の`{`は従来どおり文ブロックなので、そこでラムダを渡すなら呼び出しを括弧で囲む（`if (f { 1 }) == 1 {`） |
 | `stream().map().collect()` | `list.map { ... }.filter { ... }` - List/Iterable/配列に組み込みのextensionパイプラインがある |

@@ -1,5 +1,9 @@
 # Self-hosting: typing method calls
 
+> **Historical.** The Scala classes, stand-ins and `-Donion.standins` switches named below are
+> gone: the compiler is all Onion. The Onion files and the behaviour described are current. See
+> [status and verification](self-hosting-endgame.md).
+
 Four kinds of method call are typed in Onion:
 `src/main/onion-late/onion/compiler/typing/OnionMethodCalls.on`.
 Their Scala stand-ins are deleted. `MethodCallTyping` hands each call over through a trait.

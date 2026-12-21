@@ -813,10 +813,13 @@ public:
   def typeSelect(node: AST.SelectExpression, context: LocalContext, asStatement: Boolean, expected: TypedAST.Type?): TypedAST.Term {
     // The expected type reaches each case and the else branch (#300).
     var branchExpected: TypedAST.Type? = null
+    // Nothing takes the value (a void lambda's tail): the branches need not unify.
+    var discarded = false
     val expectedOrNull: TypedAST.Type? = expected
     if expectedOrNull != null {
       val e = expectedOrNull as TypedAST.Type
-      if !e.isBottomType() && !host.isVoid(e) { branchExpected = e }
+      if !e.isBottomType() { branchExpected = e }
+      discarded = host.isVoid(e)
     }
     val typedCondition = typed(node.condition(), context)
     if typedCondition == null { return none() }
@@ -890,7 +893,7 @@ public:
     var resultType: TypedAST.Type? = null
     if elseBlock == null && !isExhaustive {
       // After E0042 an expression select takes the expected type, so no second E0020 follows.
-      resultType = if reportedNonExhaustive && !asStatement && branchExpected != null { branchExpected } else { host.voidType() }
+      resultType = if reportedNonExhaustive && !asStatement && !discarded && branchExpected != null { branchExpected } else { host.voidType() }
     } else {
       val branchTypes: List[TypedAST.Type] = new ArrayList[TypedAST.Type]()
       foreach t in caseTerms { branchTypes.add(t.`type`()) }
@@ -899,7 +902,9 @@ public:
       // Silent first, so an all-returning statement select still yields BOTTOM (E0067);
       // in statement position the branches need not unify (#297).
       val join: TypedAST.Type? = sel.foldLubSilent(types)
-      if join != null {
+      if discarded {
+        resultType = if join != null && (join as TypedAST.Type).isBottomType() { join } else { host.voidType() }
+      } else if join != null {
         resultType = sel.checkErasedJoinAgainst(typeSlot(branchExpected), join as TypedAST.Type, types)
       } else if asStatement {
         resultType = host.voidType()

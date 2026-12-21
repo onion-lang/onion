@@ -37,7 +37,7 @@ println(person.greet())  // "Hello, I'm Alice"
 The concise way to declare a class: parameters after the class name form
 the primary constructor. `val`/`var` parameters become public fields
 (final/mutable) assigned automatically; plain parameters exist only in
-the constructor (useful for superclass arguments). Defaults and named
+the constructor: superclass arguments and field initializers can read them, methods cannot. Defaults and named
 arguments work like everywhere else.
 
 ```onion
@@ -220,8 +220,8 @@ longer exists -- the compiler points at the `extends` clause if it meets it.)
 
 ### Field Initializers
 
-Field initializers run after the primary constructor has stored its parameters, so
-they can read the `val`/`var` parameter fields:
+Field initializers run after the primary constructor has stored its parameters. They
+can read every primary parameter, with or without `val`/`var`:
 
 ```onion
 class Account(val opening: Int) {
@@ -229,11 +229,36 @@ public:
   var balance: Int = opening        // reads the field the primary just stored
   var history: List[Int] = [opening]
 }
+
+class Timer(seconds: Int) {
+public:
+  val millis: Long = seconds * 1000L   // reads the constructor's parameter
+}
 ```
 
 They run once, in the primary, regardless of which constructor `new` went through.
-A plain (non-`val`/`var`) primary parameter is not a field and is not visible to an
-initializer.
+A plain (non-`val`/`var`) parameter is still not a field:
+
+- A method or a `static` initializer that reads one is an error (`E0002`). Declare it
+  `val` or `var` to use it there.
+- In an initializer it wins over a field of the same name.
+- A lambda in an initializer keeps its value after the constructor returns.
+
+### Checked Exceptions
+
+A constructor declares the checked exceptions it throws as a method does, with `throws`
+before the body. Onion does not check them; Java callers must catch or declare them.
+
+```onion
+import { java.io.IOException }
+
+class Source(val path: String) {
+public:
+  def this(dir: String, name: String) : this(dir + "/" + name) throws IOException {
+    if name == "" { throw new IOException("no name") }
+  }
+}
+```
 
 ### What a Constructor's Arguments May Not Do
 

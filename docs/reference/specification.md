@@ -176,8 +176,8 @@ class Name [TypeParams] [(primary params)] [extends Super[(args)]] [conforms I1,
 
 **Primary constructors:** `val`/`var` parameters declare public
 (final/mutable) fields assigned automatically; plain parameters exist only
-in the constructor (to feed `extends Super(args)`). Class bodies are
-optional.
+in the constructor: `extends Super(args)` and instance field initializers read
+them, methods do not (E0002). Class bodies are optional.
 
 ```onion
 class Point(val x: Int, val y: Int)
@@ -194,6 +194,7 @@ stores the `val`/`var` parameter fields. A class with no primary may declare
 ```onion
 def this(params) : this(args) { body }   // delegate to a sibling constructor
 def this(params) { body }                // only in a class with no primary
+def this(params) throws E1, E2 { body }  // `throws` as on a method, after any `: this(args)`
 ```
 
 Members default to private; `public:` / `protected:` / `private:` sections

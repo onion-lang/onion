@@ -96,6 +96,8 @@ public:
     context.saveNarrowings()
   def restoreNarrowings(context: LocalContext, saved: Object): void =
     context.restoreNarrowings(saved)
+  def leastUpperBoundSilently(node: AST.Node, left: TypedAST.Type, right: TypedAST.Type): TypedAST.Type? =
+    typing.withSuppressedReporting(() -> leastUpperBound(node, left, right))
   def leastUpperBound(node: AST.Node, left: TypedAST.Type, right: TypedAST.Type): TypedAST.Type =
     TypeCheckingHelpers::leastUpperBound(bodyContext.table(), left, right, bodyContext.rootClass(), new BranchJoin(bodyContext, node))
   def tryUnboxToBoolean(term: TypedAST.Term): TypedAST.Term =

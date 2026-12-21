@@ -348,9 +348,15 @@ final class OnionUnqualifiedCalls {
     }
     val hasMalleable = host.hasMalleableArgs(node)
     val muted = new Boolean[1]
+    val problemsBefore = host.problemCount()
     val params0: TypedAST.Term[]? = eagerArguments(node, context, hasMalleable, muted)
     val eagerMutedErrors = muted[0]
     if params0 == null {
+      val branching: Object? = host.branchingClosures(node)
+      if branching != null {
+        host.dropProblemsSince(problemsBefore)
+        return typeWithClosures(node, context, expected, branching as Object)
+      }
       if hasMalleable { host.typedTerms(node, context) } // re-type unsuppressed to report the real error
       return none()
     }
@@ -475,8 +481,17 @@ final class OnionUnqualifiedCalls {
       val withClosures: Object[]? = localCallableWithClosures(node, context, expected, indices as Object)
       if withClosures != null { return lookupResult(withClosures as Object[]) }
     }
+    val problemsBefore = host.problemCount()
     val params0: TypedAST.Term[]? = host.typedTerms(node, context)
-    if params0 == null { return none() }
+    if params0 == null {
+      val branching: Object? = host.branchingClosures(node)
+      if branching == null { return none() }
+      host.dropProblemsSince(problemsBefore)
+      val withClosures: Object[]? = localCallableWithClosures(node, context, expected, branching as Object)
+      if withClosures != null { return lookupResult(withClosures as Object[]) }
+      host.typedTerms(node, context) // re-type to report the real error
+      return none()
+    }
     val local: Object[]? = localCallable(node, params0 as TypedAST.Term[], context, expected)
     if local != null { return lookupResult(local as Object[]) }
     return notFound(node, params0 as TypedAST.Term[], context)

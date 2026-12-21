@@ -321,6 +321,7 @@ final class OnionOutlinePass {
     val types = args as TypedAST.Type[]
     val constructor = host.newConstructor(node.location(), withSectionAccess(run, node.modifiers()), host.currentDefinition(), types, null, null)
     if lastIsVararg(node.argsList()) { host.setVararg(constructor) }
+    constructor.setThrowsTypes(host.throwsTypes(node.throwsTypesList()))
     // The parameter names are known now, so a named call or delegation typed before this
     // constructor's body binds them. The body pass replaces this with the typed defaults.
     host.nameArguments(constructor, node.argsList(), types)
@@ -608,7 +609,9 @@ final class OnionOutlinePass {
     foreach section in node.sectionsList() {
       foreach member: Object in section.membersList() {
         if member is AST.ConstructorDeclaration && (member as AST.ConstructorDeclaration).primary() {
-          host.put(member as AST.ConstructorDeclaration, ctor)
+          val written = member as AST.ConstructorDeclaration
+          ctor.setThrowsTypes(host.throwsTypes(written.throwsTypesList()))
+          host.put(written, ctor)
         }
       }
     }

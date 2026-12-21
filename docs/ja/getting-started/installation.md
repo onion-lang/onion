@@ -7,7 +7,7 @@
 OnionはJVM上で動作し、以下が必要です：
 
 - **Java Development Kit (JDK) 17以降**
-- **SBT (Scala Build Tool)** - ソースからビルドする場合
+- **Python 3.10 以降**（ソースからビルドする場合）
 
 ## インストール方法
 
@@ -32,26 +32,21 @@ OnionはJVM上で動作し、以下が必要です：
    cd onion
    ```
 
-2. SBTでプロジェクトをビルド：
+2. 配布用 ZIP を作成します。初回は依存ライブラリを取得します。
    ```bash
-   sbt package
+   python3 build.py dist
    ```
 
-3. 配布パッケージを作成：
+   出力先は `target/standalone/onion-dist.zip` です。展開済みの
+   `target/standalone/dist/bin` を直接 PATH に追加することもできます。
+
+3. コンパイラと依存ライブラリを単体の JAR にまとめるには、次のコマンドを実行します。
    ```bash
-   sbt dist
+   python3 build.py assembly
+   java -jar target/standalone/onion-assembly.jar --help
    ```
 
-   `target/out/jvm/scala-3.3.7/onion/onion-dist-<version>.zip` に配布用 ZIP が作成されます。
-
-4. または、スタンドアロンJARをビルド：
-   ```bash
-   sbt assembly
-   ```
-
-   `target/out/jvm/scala-3.3.7/onion/onion-<version>.jar` に依存関係を含む JAR が作成されます。
-
-5. `~/.local/bin` にコマンドを入れたい場合はローカル installer を実行：
+4. `~/.local/bin` にコマンドを入れたい場合はローカル installer を実行：
    ```bash
    ./install.sh --from-source
    ```
@@ -164,9 +159,8 @@ onion.tools.daemon.DaemonClient stop`（または `status`）で操作できま�
 
 Onionコンパイラ自体を開発する場合：
 
-1. Scalaプラグインをインストール
-2. プロジェクトをSBTプロジェクトとしてインポート
-3. IDEが自動的に依存関係をダウンロード
+リポジトリのルートを開き、JDK を設定します。ターミナルで `python3 build.py test` を
+実行すると依存ライブラリの取得からビルド、テストまで進みます。
 
 ## 次のステップ
 

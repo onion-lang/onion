@@ -7,7 +7,7 @@ This guide will help you install and set up the Onion programming language on yo
 Onion runs on the JVM and requires:
 
 - **Java Development Kit (JDK) 17 or later**
-- **SBT (Scala Build Tool)** - for building from source
+- **Python 3.10 or later** for source builds
 
 ## Installation Methods
 
@@ -32,26 +32,21 @@ Onion runs on the JVM and requires:
    cd onion
    ```
 
-2. Build the project with SBT:
+2. Build the distribution. The first run downloads the pinned dependencies.
    ```bash
-   sbt package
+   python3 build.py dist
    ```
 
-3. Create the distribution package:
+   The archive is `target/standalone/onion-dist.zip`. You can also add
+   `target/standalone/dist/bin` directly to PATH.
+
+3. To package the compiler and dependencies in a single JAR, run
    ```bash
-   sbt dist
+   python3 build.py assembly
+   java -jar target/standalone/onion-assembly.jar --help
    ```
 
-   `target/out/jvm/scala-3.3.7/onion/onion-dist-<version>.zip` is the distribution ZIP.
-
-4. Or build a standalone JAR:
-   ```bash
-   sbt assembly
-   ```
-
-   `target/out/jvm/scala-3.3.7/onion/onion-<version>.jar` contains the compiler and its dependencies.
-
-5. Run the local installer if you want shell commands in `~/.local/bin`:
+4. Run the local installer if you want shell commands in `~/.local/bin`:
    ```bash
    ./install.sh --from-source
    ```
@@ -163,9 +158,8 @@ While there's no official Onion extension yet, you can use:
 
 For developing the Onion compiler itself:
 
-1. Install the Scala plugin
-2. Import the project as an SBT project
-3. The IDE will automatically download dependencies
+Open the repository root and configure a JDK. Run `python3 build.py test`
+in the terminal to fetch dependencies, build and run the Onion suites.
 
 ## Next Steps
 

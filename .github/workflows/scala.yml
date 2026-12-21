@@ -17,6 +17,14 @@ jobs:
         java-version: '21'
     - name: Bootstrap and test the compiler and LLM battery without sbt
       run: python3 build.py test
+    - name: Check the source installer and its standalone jar
+      env:
+        ONION_INSTALL_DIR: ${{ runner.temp }}/onion-local
+      run: |
+        ./install.sh --from-source
+        echo 'IO::println("source install ok")' > "$RUNNER_TEMP/installed.on"
+        "$ONION_INSTALL_DIR/bin/onion" "$RUNNER_TEMP/installed.on" | grep -Fx "source install ok"
+        "$ONION_INSTALL_DIR/bin/onionjar" --version
 
   test:
     runs-on: ubuntu-latest

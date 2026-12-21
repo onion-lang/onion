@@ -154,7 +154,7 @@ public:
   }
 }
 
-final class OnionStaticCalls conforms StaticCalls {
+final class OnionStaticCalls {
   val host: MethodCallReach
 
   def classTypeOf(typeNode: AST.TypeNode): TypedAST.ClassType? {
@@ -399,7 +399,7 @@ public:
   def candidates(): TreeSet[TypedAST.Method] = methods
 }
 
-final class OnionStaticImportCalls conforms StaticImportCalls {
+final class OnionStaticImportCalls {
   val host: MethodCallReach
   // The imports are fixed for the unit, so the walk over them is made once per name.
   val memo: HashMap[String, ArrayList[ImportedStatics]]
@@ -1267,13 +1267,13 @@ public:
 
   // ---- static members and imports
   def findField(typeRef: TypedAST.ClassType, name: String): TypedAST.FieldRef = MemberAccess::findField(typeRef as TypedAST.ObjectType, name)
-  def lookupFound(term: TypedAST.Term): Object = MethodCallGlue::lookupFound(term)
-  def lookupNotFound(): Object = MethodCallGlue::lookupNotFound()
-  def lookupError(): Object = MethodCallGlue::lookupError()
-  def noSoleType(): Object = scala.Option::empty()
-  def soleTypeFailed(): Object = scala.Option::apply(scala.Option::empty())
+  def lookupFound(term: TypedAST.Term): Object = CallBits::items1(term)
+  def lookupNotFound(): Object = null
+  def lookupError(): Object = CallBits::items1(null)
+  def noSoleType(): Object = null
+  def soleTypeFailed(): Object = CallBits::items1(null)
   def soleType(typeRef: TypedAST.ClassType, params: TypedAST.Term[]): Object =
-    scala.Option::apply(scala.Option::apply(new scala.Tuple2[TypedAST.ClassType, TypedAST.Term[]](typeRef, params)))
+    CallBits::items2(typeRef, params)
 
   // ---- instance calls and their fallbacks
   def normalizeTarget(node: AST.MethodCall, target: TypedAST.Term): ResolvedMethodTarget = unwrap(calls.normalizeMethodCallTarget(node, target))

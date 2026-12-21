@@ -13,11 +13,11 @@ import {
 final class CallableHost(val bodyContext: BodyTypingContext, val calls: CallTypingContext) {
 public:
   def found(term: TypedAST.Term): Object =
-    MethodCallGlue::lookupFound(term)
+    CallBits::items1(term)
   def error(): Object =
-    MethodCallGlue::lookupError()
+    CallBits::items1(null)
   def notFound(): Object =
-    MethodCallGlue::lookupNotFound()
+    null
   def report(error: SemanticError, node: AST.Node, items: Object[]): void =
     bodyContext.report(error, node, ScalaInterop::varargs(items))
   def hasTypeArgs(node: AST.UnqualifiedMethodCall): Boolean =

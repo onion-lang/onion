@@ -1,0 +1,213 @@
+module onion.compiler.typing
+
+import {
+  onion.compiler.AST
+  onion.compiler.LocalContext
+  onion.compiler.Location
+  onion.compiler.Modifier
+  onion.compiler.SemanticError
+  onion.compiler.TypedAST
+  onion.compiler.Typing
+  onion.compiler.toolbox.OnionBoxingRules
+  onion.compiler.typing.session.BodyTypingContext
+  java.util.ArrayList
+  scala.jdk.javaapi.CollectionConverters
+}
+
+final class MemberSelectionHost(val typing: Typing, val bodyContext: BodyTypingContext, val calls: CallTypingContext) {
+  // A missing result means the next fallback can try. A null element means the error was reported.
+  def outcome(value: scala.Option[scala.Option[TypedAST.Term]]): TypedAST.Term[] {
+    if value.isEmpty() { return null }
+    val result = new TypedAST.Term[1]
+    result[0] = ScalaInterop::orNull(value.get())
+    return result
+  }
+public:
+  def report(error: SemanticError, node: AST.Node, items: Object[]): void =
+    bodyContext.report(error, node, ScalaInterop::varargs(items))
+  def definition(): TypedAST.ClassDefinition =
+    bodyContext.definition()
+  def rootClass(): TypedAST.ClassType =
+    bodyContext.rootClass()
+  def isNullableTypeVariable(tp: TypedAST.Type): Boolean =
+    tp is TypedAST.TypeVariableType && (tp as TypedAST.TypeVariableType).nullability() == TypedAST.Nullability::Nullable
+  def isVoid(tp: TypedAST.Type): Boolean =
+    tp === TypedAST.BasicType::VOID
+  def isStatic(method: TypedAST.Method): Boolean =
+    Modifier::isStatic(method.modifier())
+  def findField(targetType: TypedAST.ObjectType, name: String): TypedAST.FieldRef =
+    MemberAccess::findField(targetType, name)
+  def isFieldAccessible(field: TypedAST.FieldRef, targetType: TypedAST.ObjectType): Boolean =
+    MemberAccess::isMemberAccessible(field, bodyContext.definition(), targetType)
+  def getterName(name: String): String =
+    calls.getter(name)
+  def booleanGetterName(name: String): String =
+    calls.getterBoolean(name)
+  def getterLookup(node: AST.Node, targetType: TypedAST.ObjectType, name: String): Object {
+    val found = calls.tryFindMethod(node, targetType, name, new TypedAST.Term[0], targetType)
+    if found.isRight() { return found.toOption().get() }
+    return found.swap().toOption().get()
+  }
+  def ensureTypeAccessible(node: AST.Node, tp: TypedAST.ObjectType): Boolean =
+    MemberAccess::ensureTypeAccessible(typing, node, tp, bodyContext.definition())
+  def boxing(term: TypedAST.Term): TypedAST.Term =
+    OnionBoxingRules::boxing(bodyContext.table(), term)
+  def boxedType(bt: TypedAST.BasicType): TypedAST.ClassType =
+    OnionBoxingRules::boxedType(bodyContext.table(), bt)
+  def readsTopLevelVar(target: TypedAST.Term): Boolean {
+    if !(target is TypedAST.RefStaticField) { return false }
+    val field = (target as TypedAST.RefStaticField).field()
+    return !Modifier::isFinal(field.modifier()) && bodyContext.topLevelClass().contains(field.affiliation())
+  }
+  def arrayLengthSelection(): ResolvedMemberSelection =
+    new ResolvedArrayLengthSelection()
+  def isArrayLengthSelection(r: ResolvedMemberSelection): Boolean =
+    r is ResolvedArrayLengthSelection
+  def target(term: TypedAST.Term, targetType: TypedAST.ObjectType): ResolvedMemberSelectionTarget =
+    new ResolvedMemberSelectionTarget(term, targetType)
+  def typed(node: AST.Expression, context: LocalContext): TypedAST.Term =
+    ScalaInterop::orNull(calls.typed(node, context, null))
+  def typedArguments(node: AST.SafeMethodCall, context: LocalContext): TypedAST.Term[] =
+    calls.typedTerms(node.argsList().toArray(new AST.Expression[0]), context)
+  def normalizeSafeMemberSelectionTarget(node: AST.SafeMemberSelection, target: TypedAST.Term): ResolvedMemberSelectionTarget =
+    ScalaInterop::orNull(calls.normalizeSafeMemberSelectionTarget(node, target))
+  def normalizeSafeMethodCallTarget(node: AST.SafeMethodCall, target: TypedAST.Term): ResolvedMethodTarget =
+    ScalaInterop::orNull(calls.normalizeSafeMethodCallTarget(node, target))
+  def resolveMemberSelection(node: AST.Node, targetType: TypedAST.ObjectType, name: String, report: Boolean): ResolvedMemberSelection =
+    ScalaInterop::orNull(calls.resolveMemberSelection(node, targetType, name, report))
+  def reportIllegalMethodCall(node: AST.Node, method: TypedAST.Method, name: String): void =
+    calls.reportIllegalMethodCall(node, method, name)
+  def reportMethodNotFound(node: AST.Node, targetType: Object, name: String): void =
+    calls.reportMethodNotFound(node, targetType, name, new TypedAST.Type[0], false, null, false, null)
+  def tryZeroArgExtensionAccessForSafeNav(node: AST.Node, name: String, target: TypedAST.Term, targetType: TypedAST.ObjectType, context: LocalContext): TypedAST.Term =
+    ScalaInterop::orNull(calls.tryZeroArgExtensionAccessForSafeNav(node, name, target, targetType, context, null))
+  def safeFieldAccess(location: Location, target: TypedAST.Term, field: TypedAST.FieldRef): TypedAST.Term =
+    new TypedAST.SafeFieldAccess(location, target, field)
+  def safeArrayLength(location: Location, target: TypedAST.Term): TypedAST.Term =
+    new TypedAST.SafeFieldAccess(location, target, new TypedAST.FieldDefinition(location, 0, null, "length", TypedAST.BasicType::INT))
+  def safeCall(location: Location, target: TypedAST.Term, method: TypedAST.Method, params: TypedAST.Term[]): TypedAST.Term =
+    new TypedAST.SafeCall(location, target, method, params)
+  def hasNamedArguments(node: AST.SafeMethodCall): Boolean =
+    ArgumentHelpers::hasNamedArguments(ScalaInterop::list(node.argsList()))
+  def hasUntypedLambdas(node: AST.SafeMethodCall): Boolean =
+    ArgumentHelpers::untypedClosureIndicesOf(ScalaInterop::list(node.argsList())).nonEmpty()
+  def argumentCount(node: AST.SafeMethodCall): Int =
+    node.argsList().size()
+  def plainCall(node: AST.SafeMethodCall): AST.MethodCall =
+    new AST.MethodCall(node.location(), node.target(), node.name(), node.argsList(), node.typeArgsList())
+  def castTerm(location: Location, target: TypedAST.Term, tp: TypedAST.Type): TypedAST.Term =
+    new TypedAST.AsInstanceOf(location, target, tp)
+  def typeMethodCallOnObject(node: AST.MethodCall, target: TypedAST.Term, targetType: TypedAST.ObjectType, context: LocalContext, expected: TypedAST.Type): TypedAST.Term =
+    ScalaInterop::orNull(calls.typeMethodCallOnObject(node, target, targetType, null, context, expected))
+  def withCast(term: TypedAST.Term, tp: TypedAST.Type): TypedAST.Term =
+    TypeSubst::withCast(term, tp)
+  def nullableOf(tp: TypedAST.Type): TypedAST.Type =
+    TypedAST.NullableType::of(tp)
+  def safeExtensionCall(location: Location, target: TypedAST.Term, call: TypedAST.CallStatic): TypedAST.Term {
+    val slots = call.method().arguments()
+    var primitive: TypedAST.BasicType = null
+    if slots.length > 0 && slots[0] is TypedAST.BasicType { primitive = slots[0] as TypedAST.BasicType }
+    val args = call.parameters()
+    val tail = new TypedAST.Term[args.length - 1]
+    System::arraycopy(args, 1, tail, 0, tail.length)
+    return new TypedAST.SafeStaticExtensionCall(location, target, call.target(), call.method(), java.util.Optional::ofNullable(primitive), tail)
+  }
+  def tryRecordCopy(node: AST.SafeMethodCall, target: TypedAST.Term, targetType: TypedAST.ObjectType, context: LocalContext): TypedAST.Term[] =
+    outcome(calls.tryRecordCopy(node, node.name(), ScalaInterop::list(node.argsList()), ScalaInterop::list(node.typeArgsList()),
+      context, target, targetType, (receiver: TypedAST.Term, method: TypedAST.Method, params: TypedAST.Term[]) ->
+        new TypedAST.SafeCall(node.location(), receiver, method, params)))
+  def findMethods(targetType: TypedAST.ObjectType, name: String, params: TypedAST.Term[]): TypedAST.Method[] =
+    MethodResolution::findMethods(targetType, name, params, bodyContext.table())
+  def findAccessibleMethods(targetType: TypedAST.ObjectType, name: String, params: TypedAST.Term[]): TypedAST.Method[] =
+    MethodResolution::findMethods(targetType, name, params, bodyContext.table(),
+      (m: TypedAST.Method) -> MemberAccess::isMemberAccessible(m, bodyContext.definition()))
+  def isMemberAccessible(member: TypedAST.MemberRef): Boolean =
+    MemberAccess::isMemberAccessible(member, bodyContext.definition())
+  def isAccessibleThrough(member: TypedAST.MemberRef, receiver: TypedAST.Type): Boolean =
+    MemberAccess::isMemberAccessible(member, bodyContext.definition(), receiver)
+  def tryExtensionMethodCallForSafeNav(node: AST.SafeMethodCall, target: TypedAST.Term, targetType: TypedAST.ObjectType, params: TypedAST.Term[],
+                                      context: LocalContext, expected: TypedAST.Type): TypedAST.Term =
+    ScalaInterop::orNull(calls.tryExtensionMethodCallForSafeNav(node, target, targetType, params, context, expected))
+  def selectSingleMethod(node: AST.Node, targetType: TypedAST.ObjectType, name: String, methods: TypedAST.Method[], params: TypedAST.Term[]): TypedAST.Method =
+    ScalaInterop::orNull(calls.selectSingleMethod(node, targetType, name, methods, calls.types(params)))
+  def buildSafeCall(node: AST.SafeMethodCall, target: TypedAST.Term, targetType: TypedAST.ObjectType, method: TypedAST.Method, params: TypedAST.Term[],
+                    context: LocalContext, expected: TypedAST.Type): TypedAST.Term {
+    val subst = TypeSubstitution::hierarchySubstitution(targetType, method.affiliation(), false)
+    val prepare: scala.Function1[TypedAST.Type[], scala.Option[TypedAST.Term[]]] =
+      (slots: TypedAST.Type[]) -> calls.prepareCallParams(node, ScalaInterop::list(node.argsList()), method, params, slots)
+    return ScalaInterop::orNull(calls.buildResolvedCall(node, method, params, ScalaInterop::list(node.typeArgsList()), subst, expected,
+      context, prepare, (args: TypedAST.Term[]) -> new TypedAST.SafeCall(node.location(), target, method, args)))
+  }
+  def instanceCandidates(targetType: TypedAST.ObjectType, name: String): java.util.TreeSet[TypedAST.Method] {
+    val candidates = new java.util.TreeSet[TypedAST.Method](new onion.compiler.typed.MethodComparator())
+    calls.collectMethodsMatching(targetType, name, candidates, (m: TypedAST.Method) -> calls.isInstanceMethod(m))
+    return candidates
+  }
+  def tryExtensionMethodCallWithNamedArgsForSafeNav(node: AST.SafeMethodCall, target: TypedAST.Term, targetType: TypedAST.ObjectType,
+                                                    context: LocalContext, expected: TypedAST.Type): TypedAST.Term[] =
+    outcome(calls.tryExtensionMethodCallWithNamedArgsForSafeNav(node, target, targetType, context, expected))
+  def selectNamedArgumentMethod(node: AST.SafeMethodCall, candidates: java.util.TreeSet[TypedAST.Method], targetType: TypedAST.ObjectType, context: LocalContext,
+                                pretyped: java.util.IdentityHashMap[AST.Expression, TypedAST.Term]): Object =
+    MethodCallGlue::pickNamed(new CallOverloadSupport(typing, calls), candidates, node.argsList(), context,
+      (m: TypedAST.Method) -> TypeSubstitution::hierarchySubstitution(targetType, m.affiliation(), false), pretyped)
+  def selectedMethod(selection: Object): TypedAST.Method {
+    val pick = selection as CallPick
+    if pick.kind() == 1 { return pick.first() as TypedAST.Method }
+    return null
+  }
+  def ambiguousMethods(selection: Object): TypedAST.Method[] {
+    val pick = selection as CallPick
+    if pick.kind() != 2 { return null }
+    val pair = new TypedAST.Method[2]
+    pair[0] = pick.first() as TypedAST.Method
+    pair[1] = pick.second() as TypedAST.Method
+    return pair
+  }
+  def reportNoNamedMatch(node: AST.SafeMethodCall, candidates: java.util.TreeSet[TypedAST.Method], targetType: TypedAST.ObjectType): void {
+    val unknown = ArgumentHelpers::findUnknownNamedArg(CollectionConverters::asScala(candidates), ScalaInterop::list(node.argsList()))
+    if unknown.isDefined() {
+      val named = unknown.get()
+      val args = new Object[2]
+      args[0] = named.name()
+      args[1] = ArgumentHelpers::parameterNameCandidates(CollectionConverters::asScala(candidates))
+      report(SemanticError::valueOf("UNKNOWN_PARAMETER_NAME"), named, args)
+    } else { reportMethodNotFound(node, targetType, node.name()) }
+  }
+  def reportAmbiguousMethod(node: AST.Node, first: TypedAST.Method, second: TypedAST.Method, name: String): void =
+    calls.reportAmbiguousMethod(node, first, second, name, null)
+  def reportMethodNotAccessible(node: AST.SafeMethodCall, method: TypedAST.Method): void {
+    val args = new Object[4]
+    args[0] = method.affiliation()
+    args[1] = node.name()
+    args[2] = method.arguments()
+    args[3] = bodyContext.definition()
+    report(SemanticError::valueOf("METHOD_NOT_ACCESSIBLE"), node, args)
+  }
+  def buildNamedSafeCall(node: AST.SafeMethodCall, target: TypedAST.Term, targetType: TypedAST.ObjectType, method: TypedAST.Method, context: LocalContext,
+                         expected: TypedAST.Type, pretyped: java.util.IdentityHashMap[AST.Expression, TypedAST.Term]): TypedAST.Term {
+    val subst = TypeSubstitution::hierarchySubstitution(targetType, method.affiliation(), false)
+    val written = ScalaInterop::list(node.argsList())
+    val processed = calls.processNamedArguments(node, written, method, context, pretyped)
+    if processed.isEmpty() { return null }
+    val params = processed.get()
+    val prepare: scala.Function1[TypedAST.Type[], scala.Option[TypedAST.Term[]]] = (slots: TypedAST.Type[]) -> {
+      val checked = calls.processParamsWithExpected(node, params, slots, method)
+      if checked.isEmpty() { return checked }
+      val names = new ArrayList[String]()
+      foreach arg in method.argumentsWithDefaults() { names.add(arg.name()) }
+      return scala.Option::apply(ArgumentHelpers::evaluateInWrittenOrder(written, ScalaInterop::list(names), checked.get(), context))
+    }
+    return ScalaInterop::orNull(calls.buildResolvedCall(node, method, params, ScalaInterop::list(node.typeArgsList()), subst, expected,
+      context, prepare, (args: TypedAST.Term[]) -> new TypedAST.SafeCall(node.location(), target, method, args)))
+  }
+  def TYPE_PARAMETER_MAY_BE_NULL(): SemanticError =
+    SemanticError::valueOf("TYPE_PARAMETER_MAY_BE_NULL")
+  def INCOMPATIBLE_TYPE(): SemanticError =
+    SemanticError::valueOf("INCOMPATIBLE_TYPE")
+  def FIELD_NOT_FOUND(): SemanticError =
+    SemanticError::valueOf("FIELD_NOT_FOUND")
+  def FIELD_NOT_ACCESSIBLE(): SemanticError =
+    SemanticError::valueOf("FIELD_NOT_ACCESSIBLE")
+  def NULLABLE_MEMBER_ACCESS(): SemanticError =
+    SemanticError::valueOf("NULLABLE_MEMBER_ACCESS")
+}

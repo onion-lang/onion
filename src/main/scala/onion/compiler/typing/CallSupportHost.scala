@@ -9,40 +9,34 @@ import scala.jdk.javaapi.CollectionConverters
 /**
  * The method-call helpers written in Onion (`OnionCallSupport.on`): argument preparation,
  * call errors, record `copy` sugar and lambda-argument (bidirectional) inference. Each Scala
- * class keeps its signature and its original body as the stand-in; it hands the work to the
- * Onion class when there is one and the stand-ins are not forced.
- *
- * `-Donion.callsupport=scala` forces the stand-ins.
+ * class keeps its signature and hands the work to the Onion class.
  */
 object CallSupports {
-  private def load(name: String): Class[?] =
-    if (System.getProperty("onion.callsupport", "onion") == "scala") null
-    else
-      try Class.forName("onion.compiler.typing." + name)
-      catch { case _: ClassNotFoundException => null }
+  private val argumentHelpersClass = LateClass.load("onion.compiler.typing.OnionArgumentHelpers")
+  private val callArgumentsClass = LateClass.load("onion.compiler.typing.OnionCallArguments")
+  private val reportingClass = LateClass.load("onion.compiler.typing.OnionCallReporting")
+  private val recordCopyClass = LateClass.load("onion.compiler.typing.OnionRecordCopy")
+  private val fallbackClass = LateClass.load("onion.compiler.typing.OnionCallFallback")
 
-  private val argumentHelpersClass = load("OnionArgumentHelpers")
-  private val callArgumentsClass = load("OnionCallArguments")
-  private val reportingClass = load("OnionCallReporting")
-  private val recordCopyClass = load("OnionRecordCopy")
-  private val fallbackClass = load("OnionCallFallback")
+  /** The Onion argument helpers (stateless, one for the compiler). */
+  val helpers: ArgumentHelperOps = argumentHelpersClass.getConstructor().newInstance().asInstanceOf[ArgumentHelperOps]
 
-  /** The Onion argument helpers (stateless, one for the compiler); null when absent. */
-  val argumentHelpers: ArgumentHelperOps =
-    if (argumentHelpersClass == null) null
-    else argumentHelpersClass.getConstructor().newInstance().asInstanceOf[ArgumentHelperOps]
-
-  /** The Onion helpers when they are present and the stand-ins are not forced on this thread. */
-  def helpers: ArgumentHelperOps = if (argumentHelpers == null || StandIns.forced) null else argumentHelpers
-
-  private def make[T](cls: Class[?], host: AnyRef): T =
-    if (cls == null) null.asInstanceOf[T]
-    else cls.getConstructors()(0).newInstance(host).asInstanceOf[T]
+  private def make[T](cls: Class[?], host: AnyRef): T = cls.getConstructors()(0).newInstance(host).asInstanceOf[T]
 
   def callArguments(host: CallArgumentHost): CallArgumentOps = make(callArgumentsClass, host)
   def reporting(host: CallReportingHost): CallReportingOps = make(reportingClass, host)
   def recordCopy(host: CallHost): RecordCopyOps = make(recordCopyClass, host)
   def fallback(host: CallHost): CallFallbackOps = make(fallbackClass, host)
+}
+
+/** Loads a class the build compiles from the late sources (`src/main/onion-late`). */
+private[compiler] object LateClass {
+  def load(name: String): Class[?] =
+    try Class.forName(name)
+    catch {
+      case e: ClassNotFoundException =>
+        throw new IllegalStateException(s"$name is missing: this compiler was built without its late sources (src/main/onion-late)", e)
+    }
 }
 
 trait ArgumentHelperOps {
@@ -233,7 +227,7 @@ final class CallHost(typing: Typing, calls: MethodCallTyping, extensions: Extens
     extensions.tryExtensionMethodCallBidirectional(node, target, targetType, context, expected, untyped.asInstanceOf[Set[Int]]).orNull
   def candidatesOf(targetType: ObjectType, name: String): Array[Method] = MethodResolution.candidatesOf(targetType, name, typing.table_)
   def isStatic(m: Method): Boolean = (m.modifier & AST.M_STATIC) != 0
-  /** The argument types known before the lambdas are typed, in the order the stand-in reports them. */
+  /** The argument types known before the lambdas are typed, in the order the Scala version reported them. */
   def knownArgumentTypes(params: Array[Term]): Array[Type] =
     params.zipWithIndex.collect { case (term, i) if term != null => (i, term.`type`) }.toMap.values.toArray
 

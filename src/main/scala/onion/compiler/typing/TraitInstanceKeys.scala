@@ -10,23 +10,5 @@ import onion.compiler.TypedAST.*
   * `Show[List[Integer]]` are two instances, as their two instance classes are (#2778).
   * Nullability is left out, as the instance class name leaves it out. */
 private[compiler] object TraitInstanceKeys {
-  def typeArgumentName(tp: Type): String = {
-    val inOnion = TypingChecks.inOnion
-    if (inOnion != null) inOnion.typeArgumentName(tp) else standIn(tp)
-  }
-
-  private def standIn(tp: Type): String = tp match {
-    case b: BasicType => b.name match {
-      case "int" => "java.lang.Integer"; case "long" => "java.lang.Long"
-      case "double" => "java.lang.Double"; case "float" => "java.lang.Float"
-      case "boolean" => "java.lang.Boolean"; case "byte" => "java.lang.Byte"
-      case "short" => "java.lang.Short"; case "char" => "java.lang.Character"
-      case other => other
-    }
-    case a: AppliedClassType =>
-      if (a.typeArguments.isEmpty) a.raw.name
-      else a.typeArguments.map(standIn).mkString(a.raw.name + "[", ",", "]")
-    case n: NullableType => standIn(n.innerType)
-    case other => other.name
-  }
+  def typeArgumentName(tp: Type): String = TypingChecks.inOnion.typeArgumentName(tp)
 }

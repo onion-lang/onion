@@ -16,7 +16,7 @@ class StandardExceptionEffectSpec extends AnyFunSpec {
     val result = new OnionCompiler(new CompilerConfig(Seq("."), null, "UTF-8", "", 10, runContracts = false))
       .compileDetailed(Seq(new StreamInputSource(() => new StringReader(src), "Exc.on")))
     assert(!result.hasErrors, s"$name: ${result.allErrors.map(_.message).mkString("; ")}")
-    val typed = result.debugArtifacts.typedClasses.getOrElse(Seq.empty)
+    val typed = onion.compiler.ScalaAstInterop.typedClasses(result.debugArtifacts).getOrElse(Seq.empty)
     EffectInference.infer(typed).find(_.methodName == "f").get.effects
   }
 

@@ -8,7 +8,7 @@ import scala.collection.immutable.List
  * Test implementation of ASTBuilder that demonstrates how the builder pattern
  * allows for custom AST construction behavior without modifying the parser.
  */
-class TestASTBuilder extends DefaultASTBuilder {
+class TestASTBuilder extends ScalaASTBuilder {
   
   // Track all method declarations for analysis
   var methodCount = 0
@@ -51,7 +51,7 @@ class TestASTBuilder extends DefaultASTBuilder {
 /**
  * Logging AST builder that prints AST construction for debugging
  */
-class LoggingASTBuilder extends DefaultASTBuilder {
+class LoggingASTBuilder extends ScalaASTBuilder {
   
   override def createClassDeclaration(
     location: Location,
@@ -84,7 +84,7 @@ class LoggingASTBuilder extends DefaultASTBuilder {
 /**
  * Validating AST builder that enforces coding standards
  */
-class ValidatingASTBuilder extends DefaultASTBuilder {
+class ValidatingASTBuilder extends ScalaASTBuilder {
   
   override def createMethodDeclaration(
     location: Location,

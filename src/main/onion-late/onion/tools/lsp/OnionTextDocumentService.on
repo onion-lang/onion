@@ -111,7 +111,7 @@ class OnionTextDocumentService conforms TextDocumentService {
             val sources = new ArrayList[InputSource]()
             sources.add(new StringInputSource(content, fileName))
             val result = new OnionCompiler(CompilerConfig::forEditor(classpath))
-              .compileDetailed(scala.jdk.javaapi.CollectionConverters::asScala(sources).toSeq())
+              .compileSources(sources)
             foreach e in scala.jdk.javaapi.CollectionConverters::asJava(result.diagnostics().errors()) {
               diagnostics.add(analysis.errorDiagnostic(e, content))
             }

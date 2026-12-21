@@ -25,7 +25,7 @@ class MutateEffectSpec extends AnyFunSpec {
   private def infer(source: String): Map[String, Set[Effect]] = {
     val result = compile(source)
     assert(!result.hasErrors, s"compile failed: ${result.allErrors.map(_.message).mkString("; ")}")
-    val typed = result.debugArtifacts.typedClasses.getOrElse(Seq.empty)
+    val typed = onion.compiler.ScalaAstInterop.typedClasses(result.debugArtifacts).getOrElse(Seq.empty)
     EffectInference.infer(typed).map(me => s"${me.className}#${me.methodName}" -> me.effects).toMap
   }
 

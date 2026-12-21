@@ -43,7 +43,7 @@ final class OnionShell {
     try {
       val sources = new ArrayList[InputSource]()
       sources.add(new StringInputSource(script, fileName))
-      return new OnionCompiler(config).compileDetailed(CollectionConverters::asScala(sources).toSeq())
+      return new OnionCompiler(config).compileSources(sources)
     } finally {
       thread.setContextClassLoader(previous as ClassLoader)
     }

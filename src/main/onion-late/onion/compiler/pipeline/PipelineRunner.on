@@ -40,7 +40,7 @@ import {
  * `--warn error`, warnings become errors after typing, after the optimizations and after the
  * contract checks. Each phase's time and input/output sizes are recorded for the profile.
  *
- * `OnionCompiler` reaches it by name; there is no Scala copy (docs/design/self-hosting-pipeline.md).
+ * `OnionCompiler` constructs the runner directly (docs/design/self-hosting-pipeline.md).
  */
 final class PipelineRunner {
   val phases: CompilationPhases
@@ -100,7 +100,7 @@ final class PipelineRunner {
       failure is LinkageError || failure is ControlThrowable
 
   static def time(ctx: PhaseContext, name: String, start: Long, input: Object?, output: Object?): void {
-    ctx.timings().addOne(new PhaseTiming(name, System::nanoTime() - start, countOf(input), countOf(output)))
+    ctx.addTiming(new PhaseTiming(name, System::nanoTime() - start, countOf(input), countOf(output)))
   }
 
   /** `phase` run on `input`; null when it failed, its errors then recorded in `ctx`. */
@@ -124,7 +124,7 @@ final class PipelineRunner {
   }
 
   static def result(classes: scala.collection.immutable.Seq[CompiledClass], ctx: PhaseContext, request: CompilationRequest): CompilationResult =
-    new CompilationResult(classes, ctx.diagnostics(), ctx.debugArtifacts(), ctx.timings().toList(), request.sources().size(),
+    new CompilationResult(classes, ctx.diagnostics(), ctx.debugArtifacts(), ctx.timings(), request.sources().size(),
       request.config().classPath().size())
 
   static def failed(ctx: PhaseContext, request: CompilationRequest): CompilationResult = result(emptySeq(), ctx, request)
@@ -232,13 +232,4 @@ public:
     }
     return input
   }
-}
-
-/** One compilation with the compiler's own phases; `OnionCompiler` loads it by name. */
-final class DefaultCompilerRun conforms onion.compiler.CompilerRun {
-public:
-  def this { }
-  def compile(sources: SSeq[onion.compiler.InputSource], config: CompilerConfig): CompilationResult =
-    new PipelineRunner(PipelineRunner::defaultPhases(config))
-      .run(new CompilationRequest(onion.compiler.source.InputSourceAdapter::fromInputSources(sources), config))
 }

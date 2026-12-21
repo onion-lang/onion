@@ -56,8 +56,12 @@ public:
 
 private:
   static def numericZero(number: Number): Boolean {
-    if number is scala.math.BigInt { return (number as scala.math.BigInt).signum() == 0 }
-    if number is scala.math.BigDecimal { return (number as scala.math.BigDecimal).signum() == 0 }
+    // Both Scala numeric types compare exactly to a boxed integer, even when a
+    // decimal would underflow as a double. They may come from a project's own loader.
+    val name = number.getClass().getName()
+    if name == "scala.math.BigInt" || name == "scala.math.BigDecimal" {
+      return number.equals(JInteger::valueOf(0))
+    }
     if number is java.math.BigDecimal { return (number as java.math.BigDecimal).signum() == 0 }
     if number is java.math.BigInteger { return (number as java.math.BigInteger).signum() == 0 }
     if number is JByte { return (number as JByte).byteValue() == 0 }

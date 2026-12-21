@@ -28,8 +28,20 @@ public:
   static def failure(message: String, cause: Throwable?): ProjectFailure = new ProjectFailure(new ProjectError(message, cause))
 
   static def nonFatal(error: Throwable): Boolean =
-    !(error is VirtualMachineError) && !(error is ThreadDeath) && !(error is InterruptedException) &&
-    !(error is LinkageError) && !(error is scala.util.control.ControlThrowable)
+    !(error is LinkageError) && !isFatal(error)
+
+  /** A linkage failure in a program counts as that program's failure. */
+  static def isFatal(error: Throwable): Boolean {
+    if (error is VirtualMachineError) || (error is ThreadDeath) || (error is InterruptedException) { return true }
+    // A Scala project may throw a control signal. Preserve it without loading Scala here.
+    var parent: Object? = error.getClass()
+    while parent != null {
+      val current = parent as Class[?]
+      if current.getName() == "scala.util.control.ControlThrowable" { return true }
+      parent = current.getSuperclass()
+    }
+    return false
+  }
 
   static def writeNewFile(path: Path, name: String): void {
     val contents = new OnionProjectFiles().scaffoldContents(path.getFileName().toString(), name)

@@ -45,7 +45,7 @@ public:
       contextChanged = true
       outcome = invoke(created, className, args)
     } catch error: Throwable {
-      if !isFatal(error) {
+      if !ProjectGlue::isFatal(error) {
         outcome = runtimeFailure(className, error)
       } else {
         throw error
@@ -147,15 +147,10 @@ private:
       val thrown: Throwable = if cause == null { error } else { cause!! }
       return new ProgramResult.Failure(describe(thrown), thrown)
     } catch error: Throwable {
-      if isFatal(error) { throw error }
+      if ProjectGlue::isFatal(error) { throw error }
       return runtimeFailure(className, error)
     }
   }
-
-  /** As Scala's NonFatal, plus a LinkageError, which counts as the program's failure. */
-  static def isFatal(error: Throwable): Boolean =
-    (error is VirtualMachineError) || (error is ThreadDeath) || (error is InterruptedException) ||
-    (error is scala.util.control.ControlThrowable)
 
   static def runtimeFailure(className: String, error: Throwable): ProgramResult =
     new ProgramResult.Failure("Could not invoke entrypoint " + className + ": " + describe(error), error)

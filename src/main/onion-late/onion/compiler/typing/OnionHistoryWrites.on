@@ -263,6 +263,15 @@ final class HistoryAnalysis(val host: HistoryWritePass) {
   /** Two clauses spelled the same, wherever they are written. */
   static def sameClause(a: Object?, b: Object?): Boolean {
     if a is Location && b is Location { return true }
+    if a is AST.Tree && b is AST.Tree {
+      if a.getClass() != b.getClass() { return false }
+      val left = (a as AST.Tree).components()
+      val right = (b as AST.Tree).components()
+      for var i: Int = 0; i < left.length; i++ {
+        if !sameClause(left[i], right[i]) { return false }
+      }
+      return true
+    }
     if a is scala.Product && b is scala.Product {
       val x = a as scala.Product
       val y = b as scala.Product
@@ -355,7 +364,8 @@ final class HistoryAnalysis(val host: HistoryWritePass) {
     var c = cls
     var going = true
     while going {
-      val name = host.supertypeName(c.superClass())
+      val superType = c.superClass()
+      val name: String? = if superType == null { null } else { host.supertypeName(superType) }
       val parent: AST.ClassDeclaration? = if name == null { null } else { classes.get(name as String) }
       if parent == null || seen.contains(parent) {
         going = false

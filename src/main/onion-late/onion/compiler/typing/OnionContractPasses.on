@@ -497,7 +497,9 @@ public:
   }
 
   static def walkCalls(node: Object?, name: String, found: ArrayList[Location]): void {
-    if node is scala.Product {
+    if node is AST.Tree {
+      foreach child: Object in (node as AST.Tree).components() { walkCalls(child, name, found) }
+    } else if node is scala.Product {
       val it = (node as scala.Product).productIterator()
       while it.hasNext() { walkCalls(it.next(), name, found) }
     } else if node is scala.collection.Iterable {
@@ -820,7 +822,8 @@ final class OnionContractPasses conforms ContractPasses {
     var c = cls
     var going = true
     while going {
-      val name = host.supertypeName(c.superClass())
+      val superType = c.superClass()
+      val name: String? = if superType == null { null } else { host.supertypeName(superType) }
       val parent: AST.ClassDeclaration? = if name == null { null } else { classes.get(name as String) }
       if parent == null || seen.contains(parent) {
         going = false
@@ -930,6 +933,13 @@ final class OnionContractPasses conforms ContractPasses {
     if node is AST.MemberSelection {
       val n = node as AST.MemberSelection
       if n.target() is AST.CurrentInstance && n.name() == field && n.location() != null { return n.location() }
+    }
+    if node is AST.Tree {
+      foreach child: Object in (node as AST.Tree).components() {
+        val position = find(child, field)
+        if position != null { return position }
+      }
+      return null
     }
     if node is scala.Product {
       val it = (node as scala.Product).productIterator()

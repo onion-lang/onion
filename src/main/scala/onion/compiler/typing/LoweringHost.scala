@@ -158,8 +158,8 @@ final class LoweringHost(typing: Typing, bodyContext: TypingBodyContext, body: T
   def isFinal(modifiers: Int): Boolean = Modifier.isFinal(modifiers)
   def isStatic(modifiers: Int): Boolean = Modifier.isStatic(modifiers)
   def catchCount(node: AST.TryExpression): Int = node.recClauses.length
-  def catchArgument(node: AST.TryExpression, i: Int): AST.Argument = node.recClauses(i)._1
-  def catchBody(node: AST.TryExpression, i: Int): AST.BlockExpression = node.recClauses(i)._2
+  def catchArgument(node: AST.TryExpression, i: Int): AST.Argument = node.recClausesList.get(i)._1
+  def catchBody(node: AST.TryExpression, i: Int): AST.BlockExpression = node.recClausesList.get(i)._2
   /** `x` of `foreach (k, v) in x`, which the parser made `x.entrySet()`; null for any other foreach. */
   def pairForeachTarget(node: AST.ForeachExpression): AST.Expression =
     (node.arg.name == AST.ForeachEntryName, node.collection) match {
@@ -169,7 +169,7 @@ final class LoweringHost(typing: Typing, bodyContext: TypingBodyContext, body: T
   /** `name.entrySet()`, written where the foreach's collection was. */
   def entrySetCall(node: AST.ForeachExpression, name: String): AST.Expression = {
     val location = node.collection.location
-    new AST.MethodCall(location, AST.Id(location, name), "entrySet", Nil)
+    new AST.MethodCall(location, AST.Id(location, name), "entrySet", java.util.Collections.emptyList(), java.util.Collections.emptyList())
   }
   /** `v` of `(v = e) != null` or `null != (v = e)`; null for any other condition (#289). */
   def assignInConditionTarget(condition: AST.Expression): String = {

@@ -19,9 +19,9 @@ import {
  *                their own message; any other error names the token found and those expected,
  *                plus a hint for a common foreign-syntax mistake
  *
- * A `#!` line at the very top is dropped, keeping line numbers (#262). It answers as `Parsing`
- * does, the Scala code that stays as the stand-in for a compiler built without this class
- * (docs/design/self-hosting-bootstrap.md, "late sources").
+ * A `#!` line at the very top is dropped, keeping line numbers (#262). Scala reaches it
+ * through `Parsing`; there is no Scala copy
+ * (docs/design/self-hosting-parsing.md).
  */
 final class OnionSourceParsing conforms SourceFileParsing {
   val host: ParsingHost

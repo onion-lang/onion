@@ -19,9 +19,8 @@ import {
  *   unary      + - ! and ++ / -- (the parser tells prefix from postfix)
  *   literal    Boolean, Char, Int, Long, Float, Double, String and null
  *
- * An unknown operator or literal is an IllegalArgumentException. It answers as
- * `DefaultASTBuilder` does, the Scala code that stays as the stand-in for a compiler built
- * without this class (docs/design/self-hosting-bootstrap.md, "late sources").
+ * An unknown operator or literal is an IllegalArgumentException. Scala reaches it
+ * through `DefaultASTBuilder`; there is no Scala copy (docs/design/self-hosting-parsing.md).
  */
 final class OnionAstFactory conforms ASTBuilder {
   val host: AstFactoryHost

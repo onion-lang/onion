@@ -17,10 +17,43 @@ private[typing] object MemberAccess {
     name1 == name2
   }
 
-  def isTypeAccessible(target: ClassType, context: ClassType): Boolean =
+  def isTypeAccessible(target: ClassType, context: ClassType): Boolean = MemberAccesses.rules match {
+    case null => standInIsTypeAccessible(target, context)
+    case viaOnion => viaOnion.isTypeAccessible(target, context)
+  }
+
+  def isMemberAccessible(member: MemberRef, context: ClassType): Boolean = MemberAccesses.rules match {
+    case null => standInIsMemberAccessible(member, context)
+    case viaOnion => viaOnion.isMemberAccessible(member, context)
+  }
+
+  def isMemberAccessible(member: MemberRef, context: ClassType, receiver: Type): Boolean = MemberAccesses.rules match {
+    case null => standInIsMemberAccessible(member, context, receiver)
+    case viaOnion => viaOnion.isMemberAccessibleThrough(member, context, receiver)
+  }
+
+  def isConstructorAccessibleByNew(ctor: MemberRef, context: ClassType): Boolean = MemberAccesses.rules match {
+    case null => standInIsConstructorAccessibleByNew(ctor, context)
+    case viaOnion => viaOnion.isConstructorAccessibleByNew(ctor, context)
+  }
+
+  def findField(target: ObjectType, name: String): FieldRef = MemberAccesses.rules match {
+    case null => standInFindField(target, name)
+    case viaOnion => viaOnion.findField(target, name)
+  }
+
+  def ensureTypeAccessible(typing: Typing, node: AST.Node, target: ObjectType, context: ClassType): Boolean =
+    MemberAccesses.rules match {
+      case null => standInEnsureTypeAccessible(typing, node, target, context)
+      case viaOnion => viaOnion.ensureTypeAccessible(typing, node, target, context)
+    }
+
+  // The stand-ins: the same rules in Scala, for a compiler built without OnionMemberAccess.on.
+
+  def standInIsTypeAccessible(target: ClassType, context: ClassType): Boolean =
     if (hasSamePackage(target, context)) true else (target.modifier & AST.M_INTERNAL) == 0
 
-  def isMemberAccessible(member: MemberRef, context: ClassType): Boolean = {
+  def standInIsMemberAccessible(member: MemberRef, context: ClassType): Boolean = {
     val targetType = member.affiliation
     val modifier = member.modifier
     if (targetType == context) {
@@ -43,16 +76,16 @@ private[typing] object MemberAccess {
    * verifier enforces. `new Object().clone()` passed the subclass check alone, then
    * failed to load with VerifyError "Bad access to protected data" (#2900).
    */
-  def isMemberAccessible(member: MemberRef, context: ClassType, receiver: Type): Boolean =
-    isMemberAccessible(member, context) && protectedReceiverAllowed(member, context, receiver)
+  def standInIsMemberAccessible(member: MemberRef, context: ClassType, receiver: Type): Boolean =
+    standInIsMemberAccessible(member, context) && protectedReceiverAllowed(member, context, receiver)
 
   /**
    * [[isMemberAccessible]] for a constructor reached through `new`. A protected constructor
    * of a class in another package is callable only through `super(...)`, never `new`
    * (JLS 6.6.2.2); the verifier rejects it ("Bad access to protected <init>", #2918).
    */
-  def isConstructorAccessibleByNew(ctor: MemberRef, context: ClassType): Boolean =
-    isMemberAccessible(ctor, context) && {
+  def standInIsConstructorAccessibleByNew(ctor: MemberRef, context: ClassType): Boolean =
+    standInIsMemberAccessible(ctor, context) && {
       val owner = ctor.affiliation
       val protectedOnly = (ctor.modifier & AST.M_PUBLIC) == 0 && (ctor.modifier & AST.M_PROTECTED) != 0
       !protectedOnly || owner == null || context == null || owner == context || hasSamePackage(owner, context)
@@ -89,7 +122,7 @@ private[typing] object MemberAccess {
     false
   }
 
-  def findField(target: ObjectType, name: String): FieldRef =
+  def standInFindField(target: ObjectType, name: String): FieldRef =
     if (target == null) {
       null
     } else {
@@ -97,19 +130,19 @@ private[typing] object MemberAccess {
       if (direct != null) {
         direct
       } else {
-        val fromSuper = findField(target.superClass, name)
+        val fromSuper = standInFindField(target.superClass, name)
         if (fromSuper != null) {
           fromSuper
         } else {
           target.interfaces.iterator
-            .map(findField(_, name))
+            .map(standInFindField(_, name))
             .find(_ != null)
             .getOrElse(null)
         }
       }
     }
 
-  def ensureTypeAccessible(typing: Typing, node: AST.Node, target: ObjectType, context: ClassType): Boolean = {
+  def standInEnsureTypeAccessible(typing: Typing, node: AST.Node, target: ObjectType, context: ClassType): Boolean = {
     if (target.isArrayType) {
       val component = target.asInstanceOf[ArrayType].component
       // The component may be nullable (e.g. String?[]) or itself an array; only a plain
@@ -121,7 +154,7 @@ private[typing] object MemberAccess {
       }
       componentClass match {
         case ct: ClassType =>
-          if (!isTypeAccessible(ct, context)) {
+          if (!standInIsTypeAccessible(ct, context)) {
             typing.report(CLASS_NOT_ACCESSIBLE, node, target, context)
             return false
           }
@@ -129,7 +162,7 @@ private[typing] object MemberAccess {
       }
     } else {
       target match {
-        case classTarget: ClassType if isTypeAccessible(classTarget, context) => ()
+        case classTarget: ClassType if standInIsTypeAccessible(classTarget, context) => ()
         case _: ClassType =>
           typing.report(CLASS_NOT_ACCESSIBLE, node, target, context)
           return false

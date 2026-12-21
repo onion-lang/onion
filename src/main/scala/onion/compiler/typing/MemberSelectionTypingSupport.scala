@@ -6,7 +6,20 @@ import onion.compiler.TypedAST.*
 private[compiler] final class MemberSelectionTypingSupport(
   calls: MethodCallTyping
 ) {
-  def typeMemberSelection(node: AST.MemberSelection, context: LocalContext): Option[Term] = {
+  private lazy val inOnion: MemberSelectionTypingOps = MemberAccesses.selections(new MemberSelectionTypingHost(calls))
+  private def viaOnion: MemberSelectionTypingOps = if (StandIns.forced) null else inOnion
+
+  def typeMemberSelection(node: AST.MemberSelection, context: LocalContext): Option[Term] = viaOnion match {
+    case null => standInTypeMemberSelection(node, context)
+    case onion => Option(onion.typeMemberSelection(node, context))
+  }
+
+  private[typing] def tryMemberSelectionQuiet(node: AST.MemberSelection, context: LocalContext): Option[Term] = viaOnion match {
+    case null => standInTryMemberSelectionQuiet(node, context)
+    case onion => Option(onion.tryMemberSelectionQuiet(node, context))
+  }
+
+  def standInTypeMemberSelection(node: AST.MemberSelection, context: LocalContext): Option[Term] = {
     val target = calls.typed(node.target, context).getOrElse(null)
     if (target == null) return None
 
@@ -30,7 +43,7 @@ private[compiler] final class MemberSelectionTypingSupport(
    * instead, same as any other explicit receiver, and reports E0019 for a
    * static method just as `self.name()` already does (#2249 review).
    */
-  private[typing] def tryMemberSelectionQuiet(node: AST.MemberSelection, context: LocalContext): Option[Term] = {
+  private[typing] def standInTryMemberSelectionQuiet(node: AST.MemberSelection, context: LocalContext): Option[Term] = {
     val target = calls.typed(node.target, context).getOrElse(null)
     if (target == null) return None
     calls.normalizeMemberSelectionTarget(node, target).flatMap(resolveQuiet(node, _, context, allowStaticSelf = true))

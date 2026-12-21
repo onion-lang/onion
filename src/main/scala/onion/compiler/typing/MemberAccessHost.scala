@@ -11,33 +11,17 @@ import scala.jdk.javaapi.CollectionConverters
  * Access rules, the receiver of a method call, and `expr.name` member selection, written in
  * Onion (`OnionMemberAccess.on`). The Scala classes (`MemberAccess`,
  * `MethodTargetTypingSupport`, `MemberSelectionTypingSupport`) keep their signatures and
- * their original bodies as the stand-ins; they hand the work to the Onion classes when those
- * are present and the stand-ins are not forced on this thread.
- *
- * `-Donion.memberaccess=scala` forces the stand-ins.
+ * hand the work to the Onion classes.
  */
 object MemberAccesses {
-  private def load(name: String): Class[?] =
-    if (System.getProperty("onion.memberaccess", "onion") == "scala") null
-    else
-      try Class.forName("onion.compiler.typing." + name)
-      catch { case _: ClassNotFoundException => null }
+  private val rulesClass = LateClass.load("onion.compiler.typing.OnionAccessRules")
+  private val targetsClass = LateClass.load("onion.compiler.typing.OnionMethodTargets")
+  private val selectionsClass = LateClass.load("onion.compiler.typing.OnionMemberSelectionTyping")
 
-  private val rulesClass = load("OnionAccessRules")
-  private val targetsClass = load("OnionMethodTargets")
-  private val selectionsClass = load("OnionMemberSelectionTyping")
+  /** The Onion access rules (stateless, one for the compiler). */
+  val rules: AccessRuleOps = rulesClass.getConstructor().newInstance().asInstanceOf[AccessRuleOps]
 
-  /** The Onion access rules (stateless, one for the compiler); null when absent. */
-  val accessRules: AccessRuleOps =
-    if (rulesClass == null) null
-    else rulesClass.getConstructor().newInstance().asInstanceOf[AccessRuleOps]
-
-  /** The Onion access rules when present and the stand-ins are not forced on this thread. */
-  def rules: AccessRuleOps = if (accessRules == null || StandIns.forced) null else accessRules
-
-  private def make[T](cls: Class[?], host: AnyRef): T =
-    if (cls == null) null.asInstanceOf[T]
-    else cls.getConstructors()(0).newInstance(host).asInstanceOf[T]
+  private def make[T](cls: Class[?], host: AnyRef): T = cls.getConstructors()(0).newInstance(host).asInstanceOf[T]
 
   def targets(host: MethodTargetHost): MethodTargetOps = make(targetsClass, host)
   def selections(host: MemberSelectionTypingHost): MemberSelectionTypingOps = make(selectionsClass, host)

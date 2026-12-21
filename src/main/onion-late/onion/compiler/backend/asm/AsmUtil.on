@@ -35,21 +35,21 @@ public:
   }
 
   static def asmType(tp: TypedAST.Type): AsmType {
-    if tp === TypedAST.BasicType::VOID() { return AsmType::VOID_TYPE }
-    if tp === TypedAST.BasicType::BOOLEAN() { return AsmType::BOOLEAN_TYPE }
-    if tp === TypedAST.BasicType::BYTE() { return AsmType::BYTE_TYPE }
-    if tp === TypedAST.BasicType::SHORT() { return AsmType::SHORT_TYPE }
-    if tp === TypedAST.BasicType::CHAR() { return AsmType::CHAR_TYPE }
-    if tp === TypedAST.BasicType::INT() { return AsmType::INT_TYPE }
-    if tp === TypedAST.BasicType::LONG() { return AsmType::LONG_TYPE }
-    if tp === TypedAST.BasicType::FLOAT() { return AsmType::FLOAT_TYPE }
-    if tp === TypedAST.BasicType::DOUBLE() { return AsmType::DOUBLE_TYPE }
+    if tp === TypedAST.BasicType::VOID { return AsmType::VOID_TYPE }
+    if tp === TypedAST.BasicType::BOOLEAN { return AsmType::BOOLEAN_TYPE }
+    if tp === TypedAST.BasicType::BYTE { return AsmType::BYTE_TYPE }
+    if tp === TypedAST.BasicType::SHORT { return AsmType::SHORT_TYPE }
+    if tp === TypedAST.BasicType::CHAR { return AsmType::CHAR_TYPE }
+    if tp === TypedAST.BasicType::INT { return AsmType::INT_TYPE }
+    if tp === TypedAST.BasicType::LONG { return AsmType::LONG_TYPE }
+    if tp === TypedAST.BasicType::FLOAT { return AsmType::FLOAT_TYPE }
+    if tp === TypedAST.BasicType::DOUBLE { return AsmType::DOUBLE_TYPE }
     if tp is TypedAST.TypeVariableType { return asmType(((tp as TypedAST.TypeVariableType).upperBound() as Object) as TypedAST.Type) }
     if tp is TypedAST.AppliedClassType { return asmType(((tp as TypedAST.AppliedClassType).raw() as Object) as TypedAST.Type) }
     if tp is TypedAST.WildcardType { return asmType((tp as TypedAST.WildcardType).upperBound()) }
     if tp is TypedAST.NullableType {
       val inner = (tp as TypedAST.NullableType).innerType()
-      if inner === TypedAST.BasicType::VOID() { return objectType(JavaLangObject) }
+      if inner === TypedAST.BasicType::VOID { return objectType(JavaLangObject) }
       if inner is TypedAST.BasicType { return objectType(CodegenGlue::boxedClassName(inner as TypedAST.BasicType)) }
       return asmType(inner)
     }
@@ -62,7 +62,7 @@ public:
         val array = tp as TypedAST.ArrayType
         AsmType::getType("[".repeat(array.dimension()) + asmType(array.component()).getDescriptor())
       } else { objectType(tp.name()) }
-      owner.`asmTypeCache_$eq`(fresh)
+      owner.setAsmTypeCache(fresh)
       return fresh
     }
     if tp is TypedAST.BottomType { return AsmType::VOID_TYPE }
@@ -71,10 +71,10 @@ public:
 
   /** A captured mutable primitive uses a specialized box shared with its closure. */
   static def boxAsmType(tp: TypedAST.Type): AsmType {
-    if tp === TypedAST.BasicType::LONG() { return AsmType::getObjectType("onion/runtime/LongBox") }
-    if tp === TypedAST.BasicType::DOUBLE() { return AsmType::getObjectType("onion/runtime/DoubleBox") }
-    if tp === TypedAST.BasicType::FLOAT() { return AsmType::getObjectType("onion/runtime/FloatBox") }
-    if tp is TypedAST.BasicType && tp !== TypedAST.BasicType::VOID() { return AsmType::getObjectType("onion/runtime/IntBox") }
+    if tp === TypedAST.BasicType::LONG { return AsmType::getObjectType("onion/runtime/LongBox") }
+    if tp === TypedAST.BasicType::DOUBLE { return AsmType::getObjectType("onion/runtime/DoubleBox") }
+    if tp === TypedAST.BasicType::FLOAT { return AsmType::getObjectType("onion/runtime/FloatBox") }
+    if tp is TypedAST.BasicType && tp !== TypedAST.BasicType::VOID { return AsmType::getObjectType("onion/runtime/IntBox") }
     return AsmType::getObjectType("onion/runtime/ObjectBox")
   }
 }

@@ -644,7 +644,7 @@ public:
   }
 
   def setPrimaryParameterNames(definition: TypedAST.ClassDefinition, names: java.util.List[String]): void {
-    definition.`primaryParameterNames_$eq`(ScalaInterop::set(new java.util.LinkedHashSet[String](names)))
+    definition.setPrimaryParameterNames(ScalaInterop::set(new java.util.LinkedHashSet[String](names)))
   }
   def constructorsOf(tp: TypedAST.ClassType): TypedAST.ConstructorRef[] = tp.constructors()
   def isAccessible(ctor: TypedAST.ConstructorRef, from: TypedAST.ClassDefinition): Boolean = MemberAccess::isMemberAccessible(ctor, from)
@@ -677,14 +677,14 @@ public:
     return false
   }
   def holdBack(method: TypedAST.MethodDefinition, roots: scala.collection.immutable.Seq[String], via: scala.collection.immutable.Seq[String], omittableFrom: Int): void {
-    method.`defaultsHeldBackBy_$eq`(roots)
-    method.`defaultsHeldBackVia_$eq`(via)
-    method.`defaultsOmittableFrom_$eq`(omittableFrom)
+    method.setDefaultsHeldBackBy(roots)
+    method.setDefaultsHeldBackVia(via)
+    method.setDefaultsOmittableFrom(omittableFrom)
   }
   def holdBack(ctor: TypedAST.ConstructorDefinition, roots: scala.collection.immutable.Seq[String], via: scala.collection.immutable.Seq[String], omittableFrom: Int): void {
-    ctor.`defaultsHeldBackBy_$eq`(roots)
-    ctor.`defaultsHeldBackVia_$eq`(via)
-    ctor.`defaultsOmittableFrom_$eq`(omittableFrom)
+    ctor.setDefaultsHeldBackBy(roots)
+    ctor.setDefaultsHeldBackVia(via)
+    ctor.setDefaultsOmittableFrom(omittableFrom)
   }
   /** Every type alias, as `[name0, name1, ...]`, beside [[typeAliasTargets]]. */
   def typeAliasNames(): String[] {

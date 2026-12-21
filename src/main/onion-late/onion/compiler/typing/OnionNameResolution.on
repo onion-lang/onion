@@ -425,15 +425,15 @@ public:
   def primitive(desc: AST.TypeDescriptor): TypedAST.Type? {
     if !(desc is AST.PrimitiveType) { return null }
     select (desc as AST.PrimitiveType).kind().name() {
-      case "char": return TypedAST.BasicType::CHAR()
-      case "byte": return TypedAST.BasicType::BYTE()
-      case "short": return TypedAST.BasicType::SHORT()
-      case "int": return TypedAST.BasicType::INT()
-      case "long": return TypedAST.BasicType::LONG()
-      case "float": return TypedAST.BasicType::FLOAT()
-      case "double": return TypedAST.BasicType::DOUBLE()
-      case "boolean": return TypedAST.BasicType::BOOLEAN()
-      case "void": return TypedAST.BasicType::VOID()
+      case "char": return TypedAST.BasicType::CHAR
+      case "byte": return TypedAST.BasicType::BYTE
+      case "short": return TypedAST.BasicType::SHORT
+      case "int": return TypedAST.BasicType::INT
+      case "long": return TypedAST.BasicType::LONG
+      case "float": return TypedAST.BasicType::FLOAT
+      case "double": return TypedAST.BasicType::DOUBLE
+      case "boolean": return TypedAST.BasicType::BOOLEAN
+      case "void": return TypedAST.BasicType::VOID
       else: return null
     }
   }
@@ -450,18 +450,18 @@ public:
     ((context.typing().split(desc) as scala.Tuple2[Object, Object])._2() as Integer).intValue()
 
   // Types.
-  def isVoid(tp: TypedAST.Type): Boolean = (tp as Object) === (TypedAST.BasicType::VOID() as Object)
+  def isVoid(tp: TypedAST.Type): Boolean = (tp as Object) === (TypedAST.BasicType::VOID as Object)
   /** The class a primitive type argument is stored as; null when `tp` is no such primitive. */
   def wrapperName(tp: TypedAST.Type): String? {
     val t = tp as Object
-    if t === (TypedAST.BasicType::BOOLEAN() as Object) { return "java.lang.Boolean" }
-    if t === (TypedAST.BasicType::BYTE() as Object) { return "java.lang.Byte" }
-    if t === (TypedAST.BasicType::SHORT() as Object) { return "java.lang.Short" }
-    if t === (TypedAST.BasicType::CHAR() as Object) { return "java.lang.Character" }
-    if t === (TypedAST.BasicType::INT() as Object) { return "java.lang.Integer" }
-    if t === (TypedAST.BasicType::LONG() as Object) { return "java.lang.Long" }
-    if t === (TypedAST.BasicType::FLOAT() as Object) { return "java.lang.Float" }
-    if t === (TypedAST.BasicType::DOUBLE() as Object) { return "java.lang.Double" }
+    if t === (TypedAST.BasicType::BOOLEAN as Object) { return "java.lang.Boolean" }
+    if t === (TypedAST.BasicType::BYTE as Object) { return "java.lang.Byte" }
+    if t === (TypedAST.BasicType::SHORT as Object) { return "java.lang.Short" }
+    if t === (TypedAST.BasicType::CHAR as Object) { return "java.lang.Character" }
+    if t === (TypedAST.BasicType::INT as Object) { return "java.lang.Integer" }
+    if t === (TypedAST.BasicType::LONG as Object) { return "java.lang.Long" }
+    if t === (TypedAST.BasicType::FLOAT as Object) { return "java.lang.Float" }
+    if t === (TypedAST.BasicType::DOUBLE as Object) { return "java.lang.Double" }
     return null
   }
   def applied(raw: TypedAST.ClassType, args: TypedAST.Type[]): TypedAST.Type =
@@ -491,7 +491,7 @@ public:
   def compiledClassCount(): Int = context.typing().table_().classes().size()
   def compiledClassNames(): String[] {
     val names = new java.util.ArrayList[String]()
-    foreach c in javaList(context.typing().table_().classes().values() as scala.collection.Seq[Object]) { names.add((c as TypedAST.ClassDefinition).name()) }
+    foreach c in context.typing().table_().classes().values() { names.add((c as TypedAST.ClassDefinition).name()) }
     return strings(names)
   }
   def loadArray(component: TypedAST.Type, dimension: Int): TypedAST.Type = context.typing().table_().loadArray(component, dimension)

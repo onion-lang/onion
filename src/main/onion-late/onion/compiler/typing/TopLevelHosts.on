@@ -35,7 +35,7 @@ public:
   def block(statements: java.util.List[TypedAST.ActionStatement]): TypedAST.StatementBlock =
     new TypedAST.StatementBlock(statements)
   def withVoidReturn(block: TypedAST.StatementBlock): TypedAST.StatementBlock =
-    body.addReturnNode(block, TypedAST.BasicType::VOID())
+    body.addReturnNode(block, TypedAST.BasicType::VOID)
   def warnDiscardedTopLevelStatements(location: Location, count: Int): void =
     typing.warningReporter_().discardedTopLevelStatements(location, count)
 }
@@ -54,7 +54,7 @@ public:
   def constructorsOf(classDef: TypedAST.ClassDefinition): TypedAST.ConstructorRef[] =
     classDef.constructors()
   def setBlock(ctor: TypedAST.ConstructorDefinition, statements: java.util.List[TypedAST.ActionStatement]): void =
-    ctor.`block_$eq`(new TypedAST.StatementBlock(statements))
+    ctor.setBlock(new TypedAST.StatementBlock(statements))
 }
 
 final class TopLevelHost(val typing: Typing, val unitContext: TypingUnitContext, val body: TypingBody) {
@@ -78,7 +78,7 @@ public:
   def createStartMethod(unit: AST.CompilationUnit, klass: TypedAST.ClassDefinition, argsType: TypedAST.Type): TypedAST.MethodDefinition {
     val args = new TypedAST.Type[1]
     args[0] = argsType
-    return entryHost().newMethod(unit.location(), AST::M_PUBLIC(), klass, "start", args, TypedAST.BasicType::VOID())
+    return entryHost().newMethod(unit.location(), AST::M_PUBLIC(), klass, "start", args, TypedAST.BasicType::VOID)
   }
   def allowUninitializedLocals(context: LocalContext): void =
     context.`allowUninitializedLocal_$eq`(true)

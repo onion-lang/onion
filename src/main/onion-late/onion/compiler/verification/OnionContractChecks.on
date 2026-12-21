@@ -112,7 +112,7 @@ public:
 
   /** A class loader over the classpath and the classes just compiled. */
   static def loaderFor(config: CompilerConfig, classes: ScalaSeq[CompiledClass]): OnionClassLoader =
-    new OnionClassLoader(OnionClassLoader::class.getClassLoader(), config.classPath(), classes)
+    new OnionClassLoader(OnionClassLoader::class.getClassLoader(), CollectionConverters::asJava(config.classPath()), CollectionConverters::asJava(classes))
 
   /** Adds what `--warn off` and `--Wno` leave of `warnings`, then fails with `errors`, if any. */
   static def report(config: CompilerConfig, ctx: PhaseContext, warnings: List[CompileWarning], errors: List[CompileError]): void {
@@ -174,7 +174,7 @@ public:
 }
 
 /**
- * What the build may run, and how long it waits (#2601, `docs/design/contracts.md` §6).
+ * What the build may run, and how long it waits (#2601, `docs/design/contracts.md` `6).
  *
  * The build runs user code for a closed or sampled predicate, for an `E0112` replay and for a
  * `Shape` round-trip. It may only when the code's inferred effects are at most `mutate`:

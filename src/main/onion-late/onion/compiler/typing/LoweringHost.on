@@ -171,9 +171,9 @@ public:
   def nop(location: Location): TypedAST.ActionStatement =
     new TypedAST.NOP(location)
   def block(statements: TypedAST.ActionStatement[]): TypedAST.ActionStatement =
-    new TypedAST.StatementBlock(ScalaInterop::seq(statements))
+    new TypedAST.StatementBlock(null, statements)
   def blockAt(location: Location, statements: TypedAST.ActionStatement[]): TypedAST.ActionStatement =
-    new TypedAST.StatementBlock(location, ScalaInterop::seq(statements))
+    new TypedAST.StatementBlock(location, statements)
   def breakStatement(location: Location, label: String): TypedAST.ActionStatement =
     new TypedAST.Break(location, label)
   def continueStatement(location: Location, label: String): TypedAST.ActionStatement =
@@ -214,9 +214,9 @@ public:
   def asInstanceOf(term: TypedAST.Term, tp: TypedAST.Type): TypedAST.Term =
     new TypedAST.AsInstanceOf(term, tp)
   def lessThanLength(counter: ClosureLocalBinding, array: ClosureLocalBinding): TypedAST.Term =
-    new TypedAST.BinaryTerm(TypedAST.BinaryTerm.Kind::valueOf("LESS_THAN"), TypedAST.BasicType::BOOLEAN(), new TypedAST.RefLocal(counter), new TypedAST.ArrayLength(new TypedAST.RefLocal(array)))
+    new TypedAST.BinaryTerm(TypedAST.BinaryTerm.Kind::valueOf("LESS_THAN"), TypedAST.BasicType::BOOLEAN, new TypedAST.RefLocal(counter), new TypedAST.ArrayLength(new TypedAST.RefLocal(array)))
   def plusOne(counter: ClosureLocalBinding): TypedAST.Term =
-    new TypedAST.BinaryTerm(TypedAST.BinaryTerm.Kind::valueOf("ADD"), TypedAST.BasicType::INT(), new TypedAST.RefLocal(counter), new TypedAST.IntValue(1))
+    new TypedAST.BinaryTerm(TypedAST.BinaryTerm.Kind::valueOf("ADD"), TypedAST.BasicType::INT, new TypedAST.RefLocal(counter), new TypedAST.IntValue(1))
   def tryStatement(location: Location, bindings: ClosureLocalBinding[], inits: TypedAST.Term[], tryStatement: TypedAST.ActionStatement,
                    catchBindings: ClosureLocalBinding[], catchStatements: TypedAST.ActionStatement[], finallyStatement: TypedAST.ActionStatement): TypedAST.ActionStatement =
     new TypedAST.Try(location, ScalaInterop::resourcePairs(bindings, inits), tryStatement, catchBindings, catchStatements, finallyStatement)
@@ -256,9 +256,9 @@ public:
     return noString()
   }
   def voidType(): TypedAST.Type =
-    TypedAST.BasicType::VOID()
+    TypedAST.BasicType::VOID
   def intType(): TypedAST.Type =
-    TypedAST.BasicType::INT()
+    TypedAST.BasicType::INT
   def BREAK_OUTSIDE_LOOP(): SemanticError =
     SemanticError::valueOf("BREAK_OUTSIDE_LOOP")
   def CONTINUE_OUTSIDE_LOOP(): SemanticError =

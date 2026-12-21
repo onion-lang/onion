@@ -1,13 +1,12 @@
-module onion.compiler.locals
+module onion.compiler
 
 import {
-  onion.compiler.TypedAST
   java.util.Objects
 }
 
 /** One slot in a method or lambda. Nullability facts belong to the declaration,
  *  not the temporary reference made by lookup in a nested frame. */
-class LocalBinding(val slot: Int, val slotType: TypedAST.Type, val mutable: Boolean, val boxed: Boolean) extends onion.compiler.LocalBinding() {
+class LocalBinding(val slot: Int, val slotType: TypedAST.Type, val mutable: Boolean, val boxed: Boolean) {
   var nonNull: Boolean = false
   var nonNullElements: Boolean = false
 
@@ -33,14 +32,9 @@ public:
 
 /** A reference to a slot, counted from the innermost frame. Capture identity
  *  uses the exact type object, even for types with structural equality. */
-final class ClosureLocalBinding(val distance: Int, val slot: Int, val slotType: TypedAST.Type, val mutable: Boolean, val boxed: Boolean)
-    extends onion.compiler.ClosureLocalBinding() {
+final class ClosureLocalBinding(val distance: Int, slot: Int, slotType: TypedAST.Type, mutable: Boolean, boxed: Boolean)
+    extends LocalBinding(slot, slotType, mutable, boxed) {
 public:
-  def index(): Int = slot
-  def tp(): TypedAST.Type = slotType
-  def isMutable(): Boolean = mutable
-  def isBoxed(): Boolean = boxed
-
   def frameIndex(): Int = distance
 
   override def equals(other: Object?): Boolean {

@@ -30,7 +30,7 @@ final class OnionBoxingRules conforms BoxingRules {
 
   static def noTerms(): TypedAST.Term[] = new TypedAST.Term[0]
 
-  static def isVoid(x: Object): Boolean = x === TypedAST.BasicType::VOID()
+  static def isVoid(x: Object): Boolean = x === TypedAST.BasicType::VOID
 
   static def asType(x: Object): TypedAST.Type = x as TypedAST.Type
 
@@ -55,14 +55,14 @@ final class OnionBoxingRules conforms BoxingRules {
   }
 
   static def unboxMethodName(target: TypedAST.BasicType): String {
-    if target === TypedAST.BasicType::BOOLEAN() { return "booleanValue" }
-    if target === TypedAST.BasicType::BYTE() { return "byteValue" }
-    if target === TypedAST.BasicType::SHORT() { return "shortValue" }
-    if target === TypedAST.BasicType::CHAR() { return "charValue" }
-    if target === TypedAST.BasicType::INT() { return "intValue" }
-    if target === TypedAST.BasicType::LONG() { return "longValue" }
-    if target === TypedAST.BasicType::FLOAT() { return "floatValue" }
-    if target === TypedAST.BasicType::DOUBLE() { return "doubleValue" }
+    if target === TypedAST.BasicType::BOOLEAN { return "booleanValue" }
+    if target === TypedAST.BasicType::BYTE { return "byteValue" }
+    if target === TypedAST.BasicType::SHORT { return "shortValue" }
+    if target === TypedAST.BasicType::CHAR { return "charValue" }
+    if target === TypedAST.BasicType::INT { return "intValue" }
+    if target === TypedAST.BasicType::LONG { return "longValue" }
+    if target === TypedAST.BasicType::FLOAT { return "floatValue" }
+    if target === TypedAST.BasicType::DOUBLE { return "doubleValue" }
     throw new IllegalArgumentException("cannot unbox to " + target)
   }
 
@@ -142,7 +142,7 @@ public:
     val slot = if slotType is TypedAST.BasicType { slotType as TypedAST.BasicType } else { unboxedType(table, slotType) }
     val from = term.`type`()
     var widened = term
-    if !(slot === none()) && !isVoid(slot) && !(slot === TypedAST.BasicType::BOOLEAN()) && slot != from &&
+    if !(slot === none()) && !isVoid(slot) && !(slot === TypedAST.BasicType::BOOLEAN) && slot != from &&
         ToolboxGlue::isAssignable(slot, from) {
       widened = new TypedAST.AsInstanceOf(term.location(), term, slot)
     }

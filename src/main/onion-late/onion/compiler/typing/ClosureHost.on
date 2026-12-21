@@ -105,7 +105,7 @@ public:
     new TypedAST.ExpressionActionStatement(
       new TypedAST.SetLocal(arg.location(), 0, index, argType, new TypedAST.RefLocal(arg.location(), 0, from.index(), argType)))
   def castParameter(bind: ClosureLocalBinding, erased: TypedAST.Type, desired: TypedAST.Type): TypedAST.ActionStatement {
-    val rawBind = LocalContext::factory().binding(bind.frameIndex(), bind.index(), erased, bind.isMutable(), false)
+    val rawBind = new ClosureLocalBinding(bind.frameIndex(), bind.index(), erased, bind.isMutable(), false)
     return new TypedAST.ExpressionActionStatement(new TypedAST.SetLocal(bind, new TypedAST.AsInstanceOf(new TypedAST.RefLocal(rawBind), desired)))
   }
   def closureMethod(method: TypedAST.Method, argTypes: TypedAST.Type[], result: TypedAST.Type): TypedAST.Method =
@@ -113,9 +113,9 @@ public:
   def newClosure(tp: TypedAST.ClassType, method: TypedAST.Method, block: TypedAST.ActionStatement, mayContainTry: Boolean,
                  producesOnlyNull: Boolean, context: LocalContext): TypedAST.Term {
     val result = new TypedAST.NewClosure(tp, method, block)
-    result.`mayContainTry_$eq`(mayContainTry)
-    result.`producesOnlyNull_$eq`(producesOnlyNull)
-    result.`frame_$eq`(context.getContextFrame())
+    result.setMayContainTry(mayContainTry)
+    result.setProducesOnlyNull(producesOnlyNull)
+    result.setFrame(context.getContextFrame())
     return result
   }
   def table(): ClassTable =
@@ -174,9 +174,9 @@ public:
   def nullableUnwrap(tp: TypedAST.Type): TypedAST.Type =
     nullableInner(tp)
   def isVoid(tp: TypedAST.Type): Boolean =
-    tp === TypedAST.BasicType::VOID()
+    tp === TypedAST.BasicType::VOID
   def voidType(): TypedAST.Type =
-    TypedAST.BasicType::VOID()
+    TypedAST.BasicType::VOID
   def terms(term: TypedAST.Term): TypedAST.Term[] {
     if term is TypedAST.Begin { return (term as TypedAST.Begin).terms() }
     val terms = new TypedAST.Term[1]
@@ -195,7 +195,7 @@ public:
   def returnBlock(location: Location, value: TypedAST.Term): TypedAST.ActionStatement {
     val block = new TypedAST.ActionStatement[1]
     block[0] = new TypedAST.Return(value)
-    return new TypedAST.StatementBlock(location, ScalaInterop::seq(block))
+    return new TypedAST.StatementBlock(location, block)
   }
   def returnStatement(location: Location, value: TypedAST.Term): TypedAST.ActionStatement =
     new TypedAST.Return(location, value)

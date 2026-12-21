@@ -8,7 +8,7 @@ import scala.jdk.CollectionConverters.*
 /**
  * Reading classes the program uses but does not define, as the compiler calls the code written
  * in Onion (`src/main/onion-late/onion/compiler/environment/OnionClassReading.on`, a late source
- * loaded by name): finding a class file or a package on the classpath ([[ClassFileTable]]),
+ * loaded by name):
  * reading a generic `Signature` attribute or a reflected generic type into the checker's types
  * ([[AsmRefs]], [[ReflectionRefs]]), telling a bridge method from a real one ([[BridgeMethods]]),
  * and the facts an Onion compilation records in a class file (parameter names, `T?` and
@@ -17,9 +17,6 @@ import scala.jdk.CollectionConverters.*
  * Every answer that can be absent is `null` here, never an `Option`.
  */
 trait ClassReading {
-  /** The class files and packages reachable from `classPath`. */
-  def classFiles(classPath: String): ClassFiles
-
   /** [[BridgeMethods.isShadowedBridge]] for a method read from a class file. */
   def isShadowedBridge(method: MethodNode, siblings: java.util.List[MethodNode]): Boolean
   /** [[BridgeMethods.visibilityBridges]], each as `name + descriptor`. */
@@ -61,13 +58,6 @@ trait ClassReading {
 /** `java.lang.Object` as a signature reader sees it: asked for only when needed, since reading it may load it (#125). */
 trait RootClass {
   def get(): TypedAST.ClassType
-}
-
-/** See [[ClassFileTable]]. */
-trait ClassFiles {
-  def packageExists(pkg: String): Boolean
-  /** The bytes of a class file, or null. */
-  def loadBytes(className: String): Array[Byte]
 }
 
 /** A class's or method's type parameters, and the type variables in scope after them. */
@@ -114,19 +104,11 @@ object ClassReading {
 /** What the Onion code cannot build without Scala: an `Option`, a default argument, a Scala list. */
 object ReadingGlue {
   def typeVariable(name: String, upper: TypedAST.ClassType): TypedAST.TypeVariableType = new TypedAST.TypeVariableType(name, upper)
-  def typeParameter(name: String, upper: TypedAST.ClassType): TypedAST.TypeParameter = TypedAST.TypeParameter(name, Some(upper))
+  def typeParameter(name: String, upper: TypedAST.ClassType): TypedAST.TypeParameter = new TypedAST.TypeParameter(name, Some(upper), TypedAST.Nullability.Platform, Nil)
   /** The upper bound of a type parameter, or null. */
   def upperOf(tp: TypedAST.TypeParameter): TypedAST.Type = tp.upperBound.orNull
   def applied(raw: TypedAST.ClassType, args: java.util.List[TypedAST.Type]): TypedAST.AppliedClassType =
     TypedAST.AppliedClassType(raw, args.asScala.toList)
   def wildcard(upper: TypedAST.Type, lower: TypedAST.Type): TypedAST.WildcardType = new TypedAST.WildcardType(upper, Option(lower))
-  def loader(urls: Array[java.net.URL], parent: ClassLoader): ClassLoader = onion.compiler.ExplicitClasspathClassLoader(urls, parent)
-  /** Every package of the boot layer's modules (`java.base`'s `java.util`, ...). */
-  lazy val jdkPackages: java.util.Set[String] = {
-    val out = new java.util.HashSet[String]()
-    ModuleLayer.boot().modules().forEach(m => out.addAll(m.getPackages))
-    java.util.Collections.unmodifiableSet(out)
-  }
-
   def scalaEnv(env: java.util.Map[String, TypedAST.TypeVariableType]): Map[String, TypedAST.TypeVariableType] = env.asScala.toMap
 }

@@ -1,0 +1,54 @@
+module onion.compiler
+
+import {
+  java.net.URL
+  java.net.URLClassLoader
+  java.util.Collections
+  java.util.Enumeration
+  java.util.LinkedHashSet
+}
+
+/** Look in the explicit classpath first, except for platform classes. */
+final class ExplicitClasspathClassLoader(urls: URL[], parent: ClassLoader) extends URLClassLoader(urls, parent) {
+  static def parentFirst(name: String): Boolean =
+    name.startsWith("java.") || name.startsWith("javax.") || name.startsWith("jdk.") ||
+      name.startsWith("sun.") || name.startsWith("com.sun.")
+
+protected:
+  override def loadClass(name: String, resolve: Boolean): Class[?] {
+    synchronized (getClassLoadingLock(name)) {
+      var loaded: Class[?]? = findLoadedClass(name)
+      if loaded == null {
+        if parentFirst(name) {
+          loaded = super.loadClass(name, false)
+        } else {
+          try {
+            loaded = findClass(name)
+          } catch absent: ClassNotFoundException {
+            loaded = super.loadClass(name, false)
+          }
+        }
+      }
+      if resolve { resolveClass(loaded!!) }
+      return loaded!!
+    }
+  }
+
+public:
+  override def getResource(name: String): URL {
+    val resource: URL? = findResource(name)
+    if resource != null { return resource }
+    val parent: ClassLoader? = getParent()
+    return if parent == null { ClassLoader::getSystemResource(name) } else { parent.getResource(name) }
+  }
+
+  override def getResources(name: String): Enumeration[URL] {
+    val result = new LinkedHashSet[URL]()
+    val local = findResources(name)
+    while local.hasMoreElements() { result.add(local.nextElement()) }
+    val parent: ClassLoader? = getParent()
+    val inherited = if parent == null { ClassLoader::getSystemResources(name) } else { parent.getResources(name) }
+    while inherited.hasMoreElements() { result.add(inherited.nextElement()) }
+    return Collections::enumeration(result)
+  }
+}

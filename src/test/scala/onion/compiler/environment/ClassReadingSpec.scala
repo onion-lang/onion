@@ -88,11 +88,11 @@ class ClassReadingSpec extends AnyFunSpec {
         "java.util.function.BiFunction", "onion.Result", "onion.Outcome")
       val onionViews = {
         val table = new ClassTable(classPath)
-        reflected.map(n => render(new ReflectionRefs.ReflectClassType(Class.forName(n), table)))
+        reflected.map(n => render(onion.compiler.ScalaAstInterop.reflectedClass(Class.forName(n), table)))
       }
       val secondViews = {
         val table = new ClassTable(classPath)
-        reflected.map(n => render(new ReflectionRefs.ReflectClassType(Class.forName(n), table)))
+        reflected.map(n => render(onion.compiler.ScalaAstInterop.reflectedClass(Class.forName(n), table)))
       }
       reflected.indices.foreach(i => assert(onionViews(i) == secondViews(i), reflected(i)))
     }

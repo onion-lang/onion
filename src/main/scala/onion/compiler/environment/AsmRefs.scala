@@ -1,5 +1,7 @@
 package onion.compiler.environment
 
+import scala.jdk.CollectionConverters.*
+
 import onion.compiler.{TypedAST, Modifier, OnionTypeConversion, MultiTable, OrderedTable, ClassTable}
 import scala.jdk.CollectionConverters.*
 import org.objectweb.asm.{ClassReader, Opcodes, Type}
@@ -113,10 +115,10 @@ object AsmRefs {
         }
         dictionary match {
           case a: TypedAST.AppliedClassType if a.typeArguments.length == 1 =>
-            a.typeArguments(0) match {
+            a.typeArguments()(0) match {
               case tv: TypedAST.TypeVariableType =>
                 val at = tps.indexWhere(_.name == tv.name)
-                if (at >= 0) tps(at) = tps(at).copy(constraints = tps(at).constraints :+ a.raw)
+                if (at >= 0) tps(at) = tps(at).copy(tps(at).name, tps(at).upperBound, tps(at).nullability, tps(at).constraints :+ a.raw)
               case _ =>
             }
           case _ =>
@@ -155,7 +157,7 @@ object AsmRefs {
       val base = if (dictionaryIndices.isEmpty) classFileDefaults.getOrElse(super.argumentsWithDefaults) else withDefaults
       if (!onionCompiled) base
       else parameterNames() match {
-        case Some(names) if names.length == base.length => base.zip(names).map { case (a, n) => a.copy(name = n) }
+        case Some(names) if names.length == base.length => base.zip(names).map { case (a, n) => a.copy(n, a.argType, a.defaultValue) }
         case _ => base
       }
     }
@@ -300,7 +302,7 @@ object AsmRefs {
 
     // `values` flattened the whole table into a fresh List per call; SAM/closure typing
     // asks for it per lambda.
-    private lazy val allMethods: Seq[TypedAST.Method] = methods_.values
+    private lazy val allMethods: Seq[TypedAST.Method] = methods_.values.asScala.toSeq
     def methods: Seq[TypedAST.Method] = allMethods
     // Overload resolution asks for the same names over and over; the List-to-array copy
     // per call was visible in the profile. The array is handed out as-is: callers only read it.
@@ -309,11 +311,11 @@ object AsmRefs {
       val cached = methodArrays.get(name)
       if cached != null then cached
       else
-        val fresh = methods_.get(name).toArray
+        val fresh = methods_.get(name).asScala.toArray
         val winner = methodArrays.putIfAbsent(name, fresh)
         if winner == null then fresh else winner
-    def fields: Array[TypedAST.FieldRef] = fields_.values.toArray
-    def field(name: String): TypedAST.FieldRef = fields_.get(name).orNull
+    def fields: Array[TypedAST.FieldRef] = fields_.values.asScala.toArray
+    def field(name: String): TypedAST.FieldRef = fields_.getOrNull(name)
     def constructors: Array[TypedAST.ConstructorRef] = constructors_.toArray
 
     override lazy val javaPermittedSubclassNames: Seq[String] = {

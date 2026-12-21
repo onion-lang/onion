@@ -11,17 +11,18 @@ lazy val onion = (project in file(".")).settings(onionSettings, publishingSettin
 //
 // Stage 0 is a compiler checked into the repository, the seed (bootstrap/seed/onion-seed.jar),
 // as OCaml keeps boot/ocamlc (docs/design/self-hosting-bootstrap.md):
-//   src/main/onion:      compiled by the seed BEFORE Scala and Java are compiled, so both can
-//                        call a class written in Onion like any other class file; stage 1, the
+//   src/main/onion:      compiled by the seed before the Java runtime and parser, so Java can
+//                        call a class written in Onion like any other class file. Stage 1, the
 //                        compiler this build has just built, compiles them again for onion.jar;
-//   src/main/onion-late: compiler parts written in Onion that use this build's Scala and Java
-//                        classes; compiled by the seed against those classes, after them.
+//   src/main/onion-late: compiler parts that use this build's Java and early Onion classes,
+//                        compiled by the seed against those classes.
 // So an Onion source in the build may only use what the seed can compile. Refresh the seed
 // with `sbt updateSeed` when a source needs a newer feature.
 val stage0Seed = file("bootstrap/seed/onion-seed.jar")
 
 // Exists only to resolve the seed's own dependencies; it has no sources and the root project
-// neither aggregates nor depends on it. Keep the list in step with the root's.
+// neither aggregates nor depends on it. Older seeds require Scala on the seed JVM's
+// classpath. Do not put those dependencies on the compiler's own classpath.
 lazy val stage0 = (project in file("bootstrap/stage0")).settings(
   name := "onion-stage0",
   scalaVersion := "3.3.7",
@@ -89,6 +90,13 @@ def isArchive(file: File): Boolean = {
     lc.endsWith(".war") || lc.endsWith(".ear")
 }
 
+def isScalaRuntime(file: File): Boolean = {
+  val name = file.getName
+  name.startsWith("scala-library-") || name.startsWith("scala3-library_") ||
+    name.startsWith("scala-reflect-") || name.startsWith("scala-compiler-") ||
+    name.startsWith("scala3-compiler_")
+}
+
 inline def manifestExtra(artifact: File, classpath: Classpath) = {
   val converter = fileConverter.value
   val libs = classpath.map(_.data).map(converter.toPath).map(_.toFile).filter(isArchive) :+ artifact
@@ -102,6 +110,8 @@ inline def distTask(target: File, out: File, artifact: File, classpath: Classpat
   val libs = classpath.map(_.data).map(converter.toPath).map(_.toFile).filter(isArchive)
   val libdir = out / "lib"
   IO.createDirectory(libdir)
+  // An incremental dist may still have libraries copied by the old Scala build.
+  IO.delete((libdir * "*.jar").get().filter(isScalaRuntime))
   val map = libs.map(source => (source.asFile, libdir / source.getName))
   IO.copy(map)
   IO.copyDirectory(file("bin"), out / "bin")
@@ -148,8 +158,9 @@ lazy val onionSettings = Seq(
   scalaVersion := "3.3.7",
   name := "onion",
   description := "Onion: a statically typed, object-oriented language for the JVM (compiler, runtime library and tools)",
-  // Published as plain `onion`, not `onion_3`: Java and Gradle consumers depend on the
-  // compiler and runtime too, and the Scala library is an ordinary POM dependency.
+  // Scala runs the test suites. It is absent from the compiler, its POM's runtime
+  // dependencies and the distribution. Keep publishing the plain onion artifact.
+  autoScalaLibrary := false,
   // crossPaths stays on, so the target/out/jvm/scala-3.3.7/onion/ layout that the
   // release workflow and RELEASING.md point at does not move.
   crossVersion := CrossVersion.disabled,
@@ -163,11 +174,7 @@ lazy val onionSettings = Seq(
   // The thin jar is also the distribution's onion.jar. Keep its manifest as it was:
   // `homepage` (set for the POM's <url>) would otherwise add an Implementation-URL line.
   Compile / packageBin / homepage := None,
-  // The published -javadoc.jar. Scaladoc 3.3 cannot document this build (it dies with
-  // "UnsupportedOperationException: complete" reading onion.compiler.Parsing's TASTy), and
-  // the API a Java or Scala consumer calls is the Java runtime library anyway (onion.IO,
-  // onion.Result, onion.Shape, ...). So it is javadoc over src/main/java/onion, leaving
-  // out the compiler-internal parser glue under onion/compiler.
+  // Document the public Java runtime API, leaving out the compiler-internal parser glue.
   Compile / doc / sources := (Compile / doc / sources).value.filter { f =>
     val p = f.toString.replace('\\', '/')
     p.contains("/src/main/java/onion/") && !p.contains("/src/main/java/onion/compiler/")
@@ -210,6 +217,7 @@ lazy val onionSettings = Seq(
     // a real JDBC driver without a server and without growing the shipped jar.
     "com.h2database" % "h2" % "2.3.232" % "test",
     "junit" % "junit" % "4.7" % "test",
+    "org.scala-lang" % "scala3-library_3" % scalaVersion.value % Test,
     "org.scalatest" %% "scalatest" % "3.2.19" % "test"
   ),
   stage0Classes := {
@@ -239,13 +247,21 @@ lazy val onionSettings = Seq(
     }
     out
   },
-  // Scala and Java compile against the stage 0 classes; nothing that runs or ships sees
-  // them: at run time, in tests and in the jars the stage 1 classes take their place.
+  // Java compiles against stage 0. Runtime, tests and jars use stage 1 instead.
   Compile / unmanagedClasspath += Attributed.blank(fileConverter.value.toVirtualFile(stage0Classes.value.toPath): xsbti.HashedVirtualFileRef),
   Runtime / unmanagedClasspath := {
     val conv = fileConverter.value
     val dir = (target.value / "stage0-classes").toPath
     (Runtime / unmanagedClasspath).value.filterNot(a => conv.toPath(a.data) == dir)
+  },
+  // A transitive dependency can bring Scala back even with autoScalaLibrary off.
+  // Check the actual production classpath used by run, packageBin and dist.
+  Runtime / dependencyClasspath := {
+    val cp = (Runtime / dependencyClasspath).value
+    val conv = fileConverter.value
+    val leaked = cp.map(a => conv.toPath(a.data).toFile).filter(isScalaRuntime)
+    if (leaked.nonEmpty) sys.error("Scala on the Onion runtime classpath: " + leaked.mkString(", "))
+    cp
   },
   Test / unmanagedClasspath := {
     val conv = fileConverter.value
@@ -282,7 +298,7 @@ lazy val onionSettings = Seq(
     IO.delete((out ** "*.class").get())
     IO.createDirectory(out)
     // The late sources (src/main/onion-late): compiler parts written in Onion that use the
-    // Scala and Java classes of this very build. The seed compiles them first, against those
+    // early Onion and Java classes of this build. The seed compiles them first, against those
     // classes (`classpathFirst`: a class of this checkout wins over the seed's own of the same
     // name), so the compiler this build makes always has them.
     val lateSources = ((baseDirectory.value / "src" / "main" / "onion-late") ** "*.on").get()
@@ -448,8 +464,7 @@ lazy val llm = (project in file("batteries/llm"))
     doc / javacOptions := Seq("-Xdoclint:none", "-quiet", "-encoding", "UTF-8"),
     libraryDependencies ++= Seq(
       "com.anthropic" % "anthropic-java" % "2.68.0",
-      // The tests are ScalaTest specs like the root project's; the Scala library comes
-      // from the provided Onion dependency at compile time and is pinned here for tests.
+      // Scala is needed only by the ScalaTest suites.
       "org.scala-lang" % "scala3-library_3" % "3.3.7" % Test,
       "org.scalatest" %% "scalatest" % "3.2.19" % Test
     ),

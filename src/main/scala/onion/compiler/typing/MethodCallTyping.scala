@@ -14,14 +14,12 @@ final class MethodCallTyping(
 ) {
   private val callArgumentTypingSupport = new CallArgumentTypingSupport(bodyContext, typed(_, _, _), processAssignable, processAssignableForJavaCallee)
   private val methodInvocationBuilderSupport = new MethodInvocationBuilderSupport(typing, this)
-  /** The parts below written in Onion (`OnionMethodCalls.on`); null when absent or forced off. */
-  private lazy val logicPart: MethodCallLogic =
+  /** The parts below written in Onion (`OnionMethodCalls.on`). */
+  private lazy val onion: MethodCallLogic =
     MethodCallParts.methodCallLogic(new MethodCallHost(this, bodyContext, methodCallFallbackSupport))
-  private def onion: MethodCallLogic = if (logicPart == null || StandIns.forced) null else logicPart
 
   private[typing] def reportDuplicateArgument(node: AST.Node, name: String): Unit =
-    if (onion != null) onion.reportDuplicateArgument(node, name)
-    else bodyContext.report(DUPLICATE_ARGUMENT, node, name)
+    onion.reportDuplicateArgument(node, name)
 
   private val methodCallReportingSupport = new MethodCallReportingSupport(bodyContext)
   private val methodTargetTypingSupport = new MethodTargetTypingSupport(bodyContext)
@@ -107,28 +105,7 @@ final class MethodCallTyping(
     methods: Array[Method],
     argTypes: Array[Type]
   ): Option[Method] =
-    if (onion != null) Option(onion.selectSingleMethod(node, targetType, name, methods, argTypes))
-    else standInSelectSingleMethod(node, targetType, name, methods, argTypes)
-
-  private def standInSelectSingleMethod(
-    node: AST.Node,
-    targetType: ObjectType,
-    name: String,
-    methods: Array[Method],
-    argTypes: Array[Type]
-  ): Option[Method] = methods match {
-    case Array() =>
-      reportMethodNotFound(node, targetType, name, argTypes)
-      None
-    case Array(m) =>
-      if (!MemberAccess.isMemberAccessible(m, bodyContext.definition, targetType)) {
-        bodyContext.report(SemanticError.METHOD_NOT_ACCESSIBLE, node, targetType, name, argTypes, bodyContext.definition)
-        None
-      } else Some(m)
-    case _ =>
-      reportAmbiguousMethods(node, name, methods, argTypes)
-      None
-  }
+    Option(onion.selectSingleMethod(node, targetType, name, methods, argTypes))
 
   /** Resolve method type arguments - explicit if provided, otherwise inferred */
   private[typing] def resolveMethodTypeArgs(
@@ -139,13 +116,8 @@ final class MethodCallTyping(
     classSubst: scala.collection.immutable.Map[String, Type],
     expected: Type
   ): Option[scala.collection.immutable.Map[String, Type]] =
-    if (onion != null)
-      Option(onion.resolveMethodTypeArgs(node, method, params, typeArgs, classSubst, expected))
-        .map(_.asInstanceOf[scala.collection.immutable.Map[String, Type]])
-    else if (typeArgs.nonEmpty)
-      GenericMethodTypeArguments.explicit(typing, node, method, typeArgs, classSubst)
-    else
-      Some(GenericMethodTypeArguments.infer(typing, node, method, params, classSubst, expected))
+    Option(onion.resolveMethodTypeArgs(node, method, params, typeArgs, classSubst, expected))
+      .map(_.asInstanceOf[scala.collection.immutable.Map[String, Type]])
 
   private[typing] def resolveInvocation(
     node: AST.Node,
@@ -160,29 +132,7 @@ final class MethodCallTyping(
   /** Whether any method of `name` accepted by `filter` exists in the hierarchy: the walk of
     * `collectMethodsMatching` with an early exit and no candidate set. */
   private[typing] def existsMethodMatching(sourceType: ObjectType, name: String, filter: Method => Boolean): Boolean =
-    if (onion != null) onion.existsMethodMatching(sourceType, name, m => filter(m))
-    else standInExistsMethodMatching(sourceType, name, filter)
-
-  private def standInExistsMethodMatching(sourceType: ObjectType, name: String, filter: Method => Boolean): Boolean = {
-    def walk(currentType: ObjectType): Boolean = {
-      if (currentType == null) return false
-      val own = currentType.methods(name)
-      var i = 0
-      while (i < own.length) {
-        if (filter(own(i))) return true
-        i += 1
-      }
-      if (walk(currentType.superClass)) return true
-      val ifaces = currentType.interfaces
-      var j = 0
-      while (j < ifaces.length) {
-        if (walk(ifaces(j))) return true
-        j += 1
-      }
-      false
-    }
-    walk(sourceType)
-  }
+    onion.existsMethodMatching(sourceType, name, m => filter(m))
 
   /** Collects methods matching the filter from a type hierarchy into candidates set */
   private[typing] def collectMethodsMatching(
@@ -191,24 +141,7 @@ final class MethodCallTyping(
     candidates: JTreeSet[Method],
     filter: Method => Boolean
   ): Unit =
-    if (onion != null) onion.collectMethodsMatching(sourceType, name, candidates, m => filter(m))
-    else standInCollectMethodsMatching(sourceType, name, candidates, filter)
-
-  private def standInCollectMethodsMatching(
-    sourceType: ObjectType,
-    name: String,
-    candidates: JTreeSet[Method],
-    filter: Method => Boolean
-  ): Unit = {
-    // The hierarchy walk is memoized per (receiver, name) for the compilation; only the
-    // filter is applied here.
-    val all = MethodResolution.candidatesOf(sourceType, name, typing.table_)
-    var i = 0
-    while (i < all.length) {
-      if (filter(all(i))) candidates.add(all(i))
-      i += 1
-    }
-  }
+    onion.collectMethodsMatching(sourceType, name, candidates, m => filter(m))
 
   /** Filter for instance (non-static) methods */
   private[typing] def isInstanceMethod(m: Method): Boolean = (m.modifier & AST.M_STATIC) == 0
@@ -278,21 +211,7 @@ final class MethodCallTyping(
   ): Option[Term] = {
     // `() -> Option::none()` takes its result type from the call's target type (#3067).
     // The update is made in place: `prepareParams` reads the same array.
-    if (onion != null) onion.retypeBeforeBuild(node, method, params, typeArgs, classSubst, expected, context)
-    else if (expected != null && context != null && typeArgs.isEmpty && params != null) {
-      val args = node match {
-        case n: AST.MethodCall => n.args
-        case n: AST.StaticMethodCall => n.args
-        case n: AST.UnqualifiedMethodCall => n.args
-        case _ => Nil
-      }
-      // Only when each argument is its own parameter: an extension call's receiver takes
-      // slot 0, so its arguments and parameters do not line up.
-      if (args.nonEmpty && args.length == params.length && !ArgumentHelpers.hasNamedArguments(args)) {
-        val retyped = retypeTargetTypedClosures(node, method, args, params, classSubst, context, expected)
-        if (retyped ne params) System.arraycopy(retyped, 0, params, 0, params.length)
-      }
-    }
+    onion.retypeBeforeBuild(node, method, params, typeArgs, classSubst, expected, context)
     methodInvocationBuilderSupport.buildResolvedCall(node, method, params, typeArgs, classSubst, expected, context)(prepareParams, buildRawCall)
   }
 
@@ -429,15 +348,7 @@ final class MethodCallTyping(
     unqualifiedMethodCallSupport.typeUnqualifiedMethodCall(node, context, expected)
 
   private[typing] def mapTypeArgs(typeArgs: List[AST.TypeNode]): Option[Array[Type]] =
-    if (onion != null) Option(onion.mapTypeArgs(typeArgs))
-    else typeArgs.foldLeft(Option(List.empty[Type])) { (accOpt, typeArg) =>
-      accOpt.flatMap { acc =>
-        typing.mapFrom(typeArg).flatMap { mapped =>
-          if (mapped eq BasicType.VOID) { typing.report(TYPE_ARGUMENT_MUST_BE_REFERENCE, typeArg, mapped.name); None }
-          else Some(acc :+ mapped)
-        }
-      }
-    }.map(_.toArray)
+    Option(onion.mapTypeArgs(typeArgs))
 
   def typeStaticMemberSelection(node: AST.StaticMemberSelection): Option[Term] =
     staticMethodCallSupport.typeStaticMemberSelection(node)
@@ -502,10 +413,7 @@ final class MethodCallTyping(
     context: LocalContext,
     expected: Type
   ): Option[Term] =
-    if (onion != null) Option(onion.tryExtensionMethodCallForSafeNav(node, target, targetType, params, context, expected))
-    else if (methodCallFallbackSupport.hasErasureTwinExtension(targetType, node.name, target))
-      typing.withSuppressedReporting(methodCallFallbackSupport.tryExtensionMethodCallForSafeNav(node, target, targetType, params, context, expected))
-    else methodCallFallbackSupport.tryExtensionMethodCallForSafeNav(node, target, targetType, params, context, expected)
+    Option(onion.tryExtensionMethodCallForSafeNav(node, target, targetType, params, context, expected))
 
   /** Named arguments on a safe call (`s?.f(y = 2, x = 1)`) resolved against extension methods (#3405). */
   private[typing] def tryExtensionMethodCallWithNamedArgsForSafeNav(
@@ -535,10 +443,10 @@ final class MethodCallTyping(
     body.typeNames(types)
 
   private[typing] def getter(name: String): String =
-    if (onion != null) onion.getter(name) else MethodNames.GET_PREFIX + Character.toUpperCase(name.charAt(0)) + name.substring(1)
+    onion.getter(name)
 
   private[typing] def getterBoolean(name: String): String =
-    if (onion != null) onion.getterBoolean(name) else MethodNames.IS_PREFIX + Character.toUpperCase(name.charAt(0)) + name.substring(1)
+    onion.getterBoolean(name)
 
   /**
    * 名前付き引数を含む引数リストを並べ替えて型付けする
@@ -592,24 +500,7 @@ final class MethodCallTyping(
    * None when any other argument fails to type (already reported).
    */
   private[typing] def typePreliminaryParams(args: Seq[AST.Expression], context: LocalContext, untypedClosureIndices: Set[Int]): Option[Array[Term]] =
-    if (onion != null) Option(onion.typePreliminaryParams(args, context, untypedClosureIndices))
-    else standInTypePreliminaryParams(args, context, untypedClosureIndices)
-
-  private def standInTypePreliminaryParams(args: Seq[AST.Expression], context: LocalContext, untypedClosureIndices: Set[Int]): Option[Array[Term]] = {
-    val params = new Array[Term](args.length)
-    var failed = false
-    var i = 0
-    val it = args.iterator
-    while (it.hasNext) {
-      val arg = it.next()
-      if (!untypedClosureIndices.contains(i)) typed(arg, context) match {
-        case Some(term) => params(i) = term
-        case None => failed = true
-      }
-      i += 1
-    }
-    if (failed) None else Some(params)
-  }
+    Option(onion.typePreliminaryParams(args, context, untypedClosureIndices))
 
   /** For overload disambiguation: whether the closure at argument `i` fits a candidate's SAM parameter type. */
   private[typing] def closureSamMatcher(args: Seq[AST.Expression], context: LocalContext): (Int, Type) => Option[Boolean] =

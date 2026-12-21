@@ -12,8 +12,8 @@ import scala.jdk.CollectionConverters.*
 /*
  * Four kinds of call, typed in Onion (`src/main/onion-late/onion/compiler/typing/OnionMethodCalls.on`):
  * `C::m(..)` and `C::f`, a bare call that a static import answers, `super.m(..)`, and `obj.m(..)`.
- * The Scala classes they replace (StaticMethodCallSupport, StaticImportMethodCallSupport,
- * SuperMethodCallSupport, InstanceMethodCallSupport) keep their bodies as the stand-ins. A term
+ * The Scala classes (StaticMethodCallSupport, StaticImportMethodCallSupport,
+ * SuperMethodCallSupport, InstanceMethodCallSupport) hand each call over. A term
  * of null means the call failed, its error reported. A Scala `Set[Int]` of argument positions, a
  * `List[AST.Expression]` and a type substitution pass through Onion as `AnyRef`, unread there.
  */
@@ -61,19 +61,13 @@ trait MethodCallLogic {
 }
 
 private[typing] object MethodCallParts {
-  private def load(property: String, className: String): Class[?] =
-    if (System.getProperty(property, "onion") == "scala") null
-    else
-      try Class.forName(className)
-      catch { case _: ClassNotFoundException => null }
-  private lazy val static = load("onion.staticcalls", "onion.compiler.typing.OnionStaticCalls")
-  private lazy val staticImport = load("onion.staticimportcalls", "onion.compiler.typing.OnionStaticImportCalls")
-  private lazy val superCalls = load("onion.supercalls", "onion.compiler.typing.OnionSuperCalls")
-  private lazy val logic = load("onion.methodcalls", "onion.compiler.typing.OnionMethodCallLogic")
-  private lazy val instance = load("onion.instancecalls", "onion.compiler.typing.OnionInstanceCalls")
+  private lazy val static = LateClass.load("onion.compiler.typing.OnionStaticCalls")
+  private lazy val staticImport = LateClass.load("onion.compiler.typing.OnionStaticImportCalls")
+  private lazy val superCalls = LateClass.load("onion.compiler.typing.OnionSuperCalls")
+  private lazy val logic = LateClass.load("onion.compiler.typing.OnionMethodCallLogic")
+  private lazy val instance = LateClass.load("onion.compiler.typing.OnionInstanceCalls")
   private def make[A](c: Class[?], host: MethodCallHost): A =
-    if (c == null) null.asInstanceOf[A]
-    else c.getConstructor(classOf[MethodCallHost]).newInstance(host).asInstanceOf[A]
+    c.getConstructor(classOf[MethodCallHost]).newInstance(host).asInstanceOf[A]
   def staticCalls(host: MethodCallHost): StaticCalls = make(static, host)
   def staticImportCalls(host: MethodCallHost): StaticImportCalls = make(staticImport, host)
   def superCalls(host: MethodCallHost): SuperCalls = make(superCalls, host)

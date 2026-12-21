@@ -12,9 +12,7 @@ import {
   onion.compiler.source.SourceHandle
   onion.compiler.typing.TypingPhase
   onion.compiler.typing.TypingPhaseResult
-  onion.compiler.verification.ClosedPredicatePhase
-  onion.compiler.verification.HistoryReproPhase
-  onion.compiler.verification.ShapeContractPhase
+  onion.compiler.verification.OnionContractChecksPhase
   scala.collection.immutable.Seq as SSeq
   java.lang.ClassFormatError
   java.lang.InterruptedException
@@ -140,7 +138,7 @@ public:
   static def defaultPhases(config: CompilerConfig): CompilationPhases =
     new CompilationPhases(new ParsingPhase(config), new RewritingPhase(config), new TypingPhase(config),
       new TailCallPhase(config), new MutualRecursionPhase(config), new BytecodeGenerationPhase(config),
-      new ContractChecksPhase(config))
+      new OnionContractChecksPhase(config))
 
   def run(request: CompilationRequest): CompilationResult {
     val ctx = new PhaseContext(request.config())
@@ -232,22 +230,6 @@ public:
     }
     return result
   }
-}
-
-/** Phase 7: history counterexamples replayed, closed predicates run, shape round-trips checked. */
-final class ContractChecksPhase conforms CompilerPhase[SSeq[CompiledClass], SSeq[CompiledClass]] {
-  val histories: HistoryReproPhase
-  val closed: ClosedPredicatePhase
-  val shapes: ShapeContractPhase
-public:
-  def this(config: CompilerConfig) {
-    this.histories = new HistoryReproPhase(config)
-    this.closed = new ClosedPredicatePhase(config)
-    this.shapes = new ShapeContractPhase(config)
-  }
-  def name(): String = "ContractChecks"
-  def run(classes: SSeq[CompiledClass], ctx: PhaseContext): SSeq[CompiledClass] =
-    shapes.run(closed.run(histories.run(classes, ctx), ctx), ctx)
 }
 
 /** One compilation with the compiler's own phases; `OnionCompiler` loads it by name. */

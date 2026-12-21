@@ -11,7 +11,7 @@ import scala.jdk.CollectionConverters.*
  * category -- and six of them never do (W0011 has fired since #2665): their `WarningReporter` convenience method
  * (`unusedImport`, `deprecatedFeature`, `emptyBlock`, `redundantCast`,
  * `possibleNullDereference`, `unnecessaryConversion`) is defined but
- * called from nowhere else in `src/main/scala`, so `--Wno unused-import` and friends name
+ * called from nowhere else in `src/main`, so `--Wno unused-import` and friends name
  * a warning that can be suppressed but can never fire. Nothing told a reader of
  * docs/reference/error-codes.md's "W codes don't fail compilation by default... and can
  * be suppressed" framing that these particular codes are pure dead code, declared ahead
@@ -30,7 +30,7 @@ import scala.jdk.CollectionConverters.*
 class ReservedWarningCodeSpec extends AnyFunSpec {
 
   // As of this writing, precisely these codes have no caller of their WarningReporter
-  // convenience method anywhere in src/main/scala outside WarningReporter.scala itself.
+  // convenience method outside the warning log and its forwarding facade.
   // Implementing one moves it out of this set *and* out of the doc's reserved markers.
   private val reservedByConvention: Set[String] =
     Set("W0002", "W0004", "W0007", "W0008", "W0009", "W0010")
@@ -39,7 +39,8 @@ class ReservedWarningCodeSpec extends AnyFunSpec {
   private def read(p: String): String = readPath(Path.of(p))
 
   private val warningScala = "src/main/scala/onion/compiler/Warning.scala"
-  private val reporterScala = "src/main/scala/onion/compiler/WarningReporter.scala"
+  private val reporterScala = Path.of("src/main/scala/onion/compiler/WarningReporter.scala")
+  private val warningLog = Path.of("src/main/onion-late/onion/compiler/OnionWarningLog.on")
 
   /** category name (e.g. "UnusedImport") -> declared code (e.g. "W0002"). */
   private lazy val categoryToCode: Map[String, String] =
@@ -49,35 +50,42 @@ class ReservedWarningCodeSpec extends AnyFunSpec {
       .toMap
 
   /** convenience-method name (e.g. "unusedImport") -> category it reports, by scanning
-   * each `def foo(...) = ... report(WarningCategory.Bar, ...)` block in WarningReporter. */
+   * each `def foo(...) { ... report(category("Bar"), ...)` block in OnionWarningLog. */
   private lazy val methodToCategory: Map[String, String] = {
-    val src = read(reporterScala)
+    val src = readPath(warningLog)
     val defStarts = """(?m)^\s{2}def (\w+)\(""".r.findAllMatchIn(src).map(m => (m.group(1), m.start)).toList
     val boundaries = defStarts.map(_._2).drop(1) :+ src.length
     defStarts.zip(boundaries).flatMap { case ((name, start), end) =>
-      """report\(WarningCategory\.(\w+)""".r.findFirstMatchIn(src.substring(start, end)).map(m => name -> m.group(1))
+      """report\(category\("(\w+)"\)""".r.findFirstMatchIn(src.substring(start, end)).map(m => name -> m.group(1))
     }.toMap
   }
 
-  private lazy val mainScalaFiles: Seq[Path] = {
-    val root = Path.of("src/main/scala")
-    val excluded = root.resolve("onion/compiler/WarningReporter.scala")
-    val stream = Files.walk(root)
-    try stream.iterator().asScala.filter(p => p.toString.endsWith(".scala") && p != excluded).toSeq
+  private lazy val mainSources: String = {
+    val stream = Files.walk(Path.of("src/main"))
+    try stream.iterator().asScala
+      .filter(p => p.toString.endsWith(".scala") || p.toString.endsWith(".on"))
+      .filterNot(p => p == reporterScala || p == warningLog)
+      .map(readPath).mkString("\n")
     finally stream.close()
   }
 
-  private lazy val mainScalaSources: String = mainScalaFiles.map(readPath).mkString(" ")
+  private def isWired(method: String, sources: String): Boolean = method match
+    // TypeBodyHost.emptyBlock(location) builds an AST node. Only the warning takes a second argument.
+    case "emptyBlock" => """\.emptyBlock\s*\((?:[^(),]|\([^()]*\))*,""".r.findFirstIn(sources).nonEmpty
+    case _ => sources.contains(s".$method(")
 
-  private def isWired(method: String): Boolean = mainScalaSources.contains(s".$method(")
-
-  /** Codes whose convenience method is (from this scan) never called outside WarningReporter. */
+  /** Codes whose convenience method is never called outside the log and its facade. */
   private lazy val computedReserved: Set[String] =
-    methodToCategory.collect { case (method, category) if !isWired(method) => categoryToCode(category) }.toSet
+    methodToCategory.collect { case (method, category) if !isWired(method, mainSources) => categoryToCode(category) }.toSet
 
-  it("scans WarningReporter/Warning.scala successfully (sanity check)") {
+  it("scans OnionWarningLog.on and Warning.scala successfully (sanity check)") {
     assert(categoryToCode.size >= 16, s"expected at least 16 declared categories, found ${categoryToCode.size}")
-    assert(methodToCategory.size >= 15, s"expected at least 15 convenience methods, found ${methodToCategory.size}: ${methodToCategory.keys}")
+    assert(methodToCategory.size >= 19, s"expected at least 19 convenience methods, found ${methodToCategory.size}: ${methodToCategory.keys}")
+  }
+
+  it("distinguishes reporting W0007 from constructing an empty statement block") {
+    assert(!isWired("emptyBlock", "host.emptyBlock(node.location())"))
+    assert(isWired("emptyBlock", """reporter.emptyBlock(node.location(), "while")"""))
   }
 
   it("the reserved set recorded here matches what is actually never called from production code") {

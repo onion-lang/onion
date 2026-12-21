@@ -13,6 +13,7 @@ parsing -> rewriting -> typing -> tail calls -> mutual recursion -> bytecode -> 
 | Parsing phase and the per-file parse loop | `parser/ParsingPhase.on`, `Parsing.on` |
 | Typing phase (runs `Typing`) | `typing/TypingPhase.on` |
 | Bytecode phase | `backend/BytecodeGenerationPhase.on` |
+| Build-time contract checks | `verification/OnionContractChecks.on`, `verification/OnionBuildRunning.on` |
 | Error printing, compile profile output | `CompilationReporter.on`, `pipeline/CompileProfileReporter.on` |
 
 What the loop does:

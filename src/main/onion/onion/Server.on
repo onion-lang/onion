@@ -1,0 +1,387 @@
+module onion
+
+import {
+  com.sun.net.httpserver.HttpExchange
+  com.sun.net.httpserver.HttpServer
+  java.io.IOException
+  java.net.InetSocketAddress
+  java.net.URLDecoder
+  java.nio.charset.StandardCharsets
+  java.util.ArrayList
+  java.util.LinkedHashMap
+  java.util.List
+  java.util.Map
+  java.util.concurrent.ExecutorService
+  java.util.concurrent.Executors
+  java.util.concurrent.atomic.AtomicReference
+}
+
+/**
+ * A small HTTP server.
+ *
+ * Built on the JDK's own `com.sun.net.httpserver`, so this adds no dependency —
+ * a language that can only make requests and never answer one is missing half of what
+ * people write tools for.
+ *
+ * Usage:
+ *   val server = Server::start(8080)
+ *   server.handle("/hello") { req -> Server::text("hi") }
+ *   server.await()
+ *
+ * Routing by regex, which is what pairs with Onion's `re"…"` select patterns:
+ *
+ *   server.handleAll { req ->
+ *     select req.path() {
+ *       case re"/users/(\d+)" (id): Server::json("{\"id\":" + id + "}")
+ *       case "/health":             Server::text("ok")
+ *       else:                       Server::notFound()
+ *     }
+ *   }
+ *
+ * Port 0 asks the OS for a free port, which `port()` then reports — that is what makes a
+ * server testable without picking a number and hoping.
+ */
+final class Server {
+public:
+  /** What a handler receives. */
+  final class Request {
+    val exchange: HttpExchange
+    val body: String
+
+    internal def this(exchange: HttpExchange, body: String) {
+      this.exchange = exchange
+      this.body = body
+    }
+
+    static def decode(value: String): String = URLDecoder::decode(value, StandardCharsets::UTF_8)
+
+  public:
+    def method(): String = exchange.getRequestMethod()
+
+    /** The path only, without the query string. */
+    def path(): String = exchange.getRequestURI().getPath()
+
+    /** The raw query string, or "" when there is none. */
+    def query(): String = exchange.getRequestURI().getRawQuery() ?: ""
+
+    /** The decoded body, read in full before the handler runs. */
+    def body(): String = body
+
+    /** One header, case-insensitively, or null when absent. */
+    def header(name: String): String = exchange.getRequestHeaders().getFirst(name)
+
+    /** Every header, as a name-to-value Map — not an array, per the stdlib's habit. */
+    def headers(): Map[String, String] {
+      val out = new LinkedHashMap[String, String]()
+      foreach (name, values) in exchange.getRequestHeaders() {
+        if !values.isEmpty() { out.put(name, values.get(0)) }
+      }
+      return out
+    }
+
+    /** Query parameters split out of `query()`, in the order written. */
+    def params(): Map[String, String] {
+      val out = new LinkedHashMap[String, String]()
+      foreach pair: String in query().split("&") {
+        if pair.isEmpty() { continue }
+        val equals = pair.indexOf("=")
+        val key = if equals < 0 { pair } else { pair.substring(0, equals) }
+        val value = if equals < 0 { "" } else { pair.substring(equals + 1) }
+        out.put(decode(key), decode(value))
+      }
+      return out
+    }
+
+    override def toString(): String = "Server.Request(#{method()} #{path()})"
+  }
+
+  /** What a handler returns. Immutable: every wither hands back a new one. */
+  final class Response {
+    val status: Int
+    val body: String
+    internal val headers: Map[String, String]
+
+    internal def this(status: Int, body: String, headers: Map[String, String]) {
+      this.status = status
+      this.body = body
+      this.headers = headers
+    }
+
+  public:
+    static def of(status: Int, body: String?): Response =
+      new Response(status, body ?: "", new LinkedHashMap[String, String]())
+
+    def status(): Int = status
+    def body(): String = body
+
+    def withStatus(status: Int): Response =
+      new Response(status, body, new LinkedHashMap[String, String](headers))
+
+    def withHeader(name: String, value: String): Response {
+      val next = new LinkedHashMap[String, String](headers)
+      next.put(name, value)
+      return new Response(status, body, next)
+    }
+
+    override def toString(): String = "Server.Response(#{status}, #{body.length()} bytes)"
+  }
+
+  /** What a route does. A single method, so an Onion lambda converts to it directly. */
+  interface Handler {
+    def handle(request: Request): Response
+  }
+
+  // ========== Responses ==========
+
+  /** 200 text/plain. */
+  static def text(body: String?): Response = typed(200, body, "text/plain")
+
+  /** 200 application/json. The body is passed through untouched. */
+  static def json(body: String?): Response = typed(200, body, "application/json")
+
+  /** 200 text/html. */
+  static def html(body: String?): Response = typed(200, body, "text/html")
+
+  static def notFound(): Response = typed(404, "Not Found", "text/plain")
+
+  static def status(code: Int, body: String?): Response = typed(code, body, "text/plain")
+
+  // ========== Lifecycle ==========
+
+  /** Binds every local address. Port 0 asks the OS for a free one. */
+  static def start(port: Int): Instance = start(null, port)
+
+  /**
+   * Binds one address.
+   *
+   * @param host the interface to bind, or null for every local address. Binding
+   *             "localhost" is what keeps a development server off the network.
+   */
+  static def start(host: String?, port: Int): Instance {
+    if port < 0 || port > 65535 {
+      throw new IllegalArgumentException("Server: port must be between 0 and 65535, got " + port)
+    }
+    val address = if host == null { new InetSocketAddress(port) } else { new InetSocketAddress(host, port) }
+    // A pool rather than the default (which runs handlers on the accept thread and
+    // serialises every request), bounded so a flood cannot exhaust memory.
+    //
+    // Daemon threads, deliberately: a non-daemon pool keeps the JVM alive after
+    // `main` returns, so a script that forgets to call `stop()` never exits. That
+    // is not a hypothetical -- it hung the first sample written against this API.
+    val pool = Executors::newFixedThreadPool(8) { task -> daemon(task, "onion-server") }
+    val started = new AtomicReference[HttpServer]()
+    val failure = new AtomicReference[IOException]()
+    // The daemon pool above only covers handler threads. The JDK's HttpServer also
+    // spawns its own internal dispatcher thread, and that thread's daemon status is
+    // inherited from whichever thread calls HttpServer.start() -- not from the
+    // executor. Calling it here from the caller's (often non-daemon, e.g. `main`)
+    // thread would leave that dispatcher thread non-daemon, defeating the whole
+    // point of the daemon pool above: the JVM would still hang if a script forgot
+    // to call `stop()`. Creating and starting the server from a daemon thread of
+    // our own makes the dispatcher thread daemon too.
+    val launch: Runnable = () -> {
+      try {
+        val server = HttpServer::create(address, 0)
+        server.setExecutor(pool)
+        server.start()
+        started.set(server)
+      } catch e: IOException {
+        failure.set(e)
+      }
+    }
+    val starter = daemon(launch, "onion-server-starter")
+    starter.start()
+    try {
+      starter.join()
+    } catch e: InterruptedException {
+      pool.shutdownNow()
+      Thread::currentThread().interrupt()
+      throw new RuntimeException("Server: interrupted while starting", e)
+    }
+    val e = failure.get()
+    if e != null {
+      pool.shutdownNow()
+      throw new RuntimeException("Server: could not bind " + (host ?: "*") + ":" + port +
+        " (" + e.getMessage() + ")", e)
+    }
+    return new Instance(started.get(), pool)
+  }
+
+  /** A running server. */
+  final class Instance conforms AutoCloseable {
+    val server: HttpServer
+    val pool: ExecutorService
+    val routes: List[Route] = new ArrayList[Route]()
+    volatile var fallback: Handler?
+
+    internal def this(server: HttpServer, pool: ExecutorService) {
+      this.server = server
+      this.pool = pool
+      server.createContext("/", (exchange: HttpExchange) -> dispatch(exchange))
+    }
+
+  public:
+    /** Routes one exact path. Returns this, so calls chain. */
+    def handle(path: String?, handler: Handler?): Instance {
+      if path == null || !path.startsWith("/") {
+        throw new IllegalArgumentException("Server: a route path must start with '/', got " + path)
+      }
+      routes.add(new Route(path, checked(handler)))
+      return this
+    }
+
+    /**
+     * Routes everything not matched by `handle`. This is the hook for doing the
+     * routing in Onion — `select` over `request.path()` with `re"…"` patterns — rather
+     * than registering paths one at a time.
+     */
+    def handleAll(handler: Handler?): Instance {
+      this.fallback = checked(handler)
+      return this
+    }
+
+    /** The port actually bound, which is the one to use after starting on 0. */
+    def port(): Int = server.getAddress().getPort()
+
+    /** Blocks until the process ends. What a `main` calls after wiring the routes. */
+    def await(): void {
+      try {
+        Thread::currentThread().join()
+      } catch e: InterruptedException {
+        Thread::currentThread().interrupt()
+      }
+    }
+
+    /**
+     * Stops accepting and waits up to a second for handlers in flight.
+     *
+     * The pool is shut down too. `HttpServer.stop` does not touch an executor it was
+     * given, so leaving it running would keep threads (and whatever they hold) alive
+     * for the rest of the process.
+     */
+    def stop(): void {
+      server.stop(1)
+      pool.shutdownNow()
+    }
+
+    /** Same as `stop`, so a server works in try-with-resources. */
+    override def close(): void { stop() }
+
+  private:
+    static def checked(handler: Handler?): Handler {
+      if handler == null { throw new IllegalArgumentException("Server: handler must not be null") }
+      return handler
+    }
+
+    def dispatch(exchange: HttpExchange): void throws IOException {
+      var response: Response? = null
+      var fatal: Error? = null
+      try {
+        val request = new Request(exchange, readBody(exchange))
+        val handler = route(request.path())
+        if handler != null { response = handler.handle(request) }
+        if response == null { response = Server::notFound() }
+      } catch e: Throwable {
+        // A handler that throws - including a VirtualMachineError such as
+        // StackOverflowError or OutOfMemoryError - must not take the server down
+        // or leave the client hanging on a socket that never answers. Answer 500
+        // first, then rethrow a VirtualMachineError so the JVM still hears about it.
+        response = Server::status(500, "Internal Server Error")
+        reportHandlerError(exchange, e)
+        if e is VirtualMachineError { fatal = e as VirtualMachineError }
+      }
+      send(exchange, response!!)
+      if fatal != null { throw fatal }
+    }
+
+    /**
+     * Reports a handler failure the way the script runner reports an uncaught error:
+     * one line naming the script line and the request, instead of a raw trace full of
+     * JDK frames (#3516). `--stacktrace` (system property `onion.stacktrace`) restores
+     * the full trace.
+     */
+    static def reportHandlerError(exchange: HttpExchange, e: Throwable): void {
+      if Boolean::getBoolean("onion.stacktrace") {
+        e.printStackTrace()
+        return
+      }
+      var where = System::getProperty("onion.cli.script", "<script>")
+      foreach f: StackTraceElement in e.getStackTrace() {
+        val file = f.getFileName()
+        if file != null && file.endsWith(".on") && f.getLineNumber() > 0 && !isLibraryFrame(f) {
+          where = file + ":" + f.getLineNumber()
+          break
+        }
+      }
+      var what = e.getClass().getSimpleName()
+      val message = e.getMessage()
+      if message != null && !message.isEmpty() { what = what + ": " + message }
+      System::err.println(where + ": error in handler for " + exchange.getRequestMethod() + " " +
+        exchange.getRequestURI().getPath() + ": " + what)
+      System::err.println("  (run with --stacktrace, or -Donion.stacktrace=true, for the full trace)")
+    }
+
+    /** The standard library is Onion source too, so its frames must not pass for the script's. */
+    static def isLibraryFrame(f: StackTraceElement): Boolean = f.getClassName().startsWith("onion.")
+
+    def route(path: String): Handler? {
+      foreach route: Route in routes {
+        if route.path == path { return route.handler }
+      }
+      return fallback
+    }
+
+    static def readBody(exchange: HttpExchange): String throws IOException {
+      try (val in = exchange.getRequestBody()) {
+        return new String(in.readAllBytes(), StandardCharsets::UTF_8)
+      }
+    }
+
+    static def send(exchange: HttpExchange, response: Response): void throws IOException {
+      val body = response.body().getBytes(StandardCharsets::UTF_8)
+      val status = response.status()
+      val headers = exchange.getResponseHeaders()
+      foreach (name, value) in response.headers { headers.set(name, value) }
+      // A 204 or 304 must not carry a body length at all; -1 is how this API says so.
+      // A HEAD answer carries the headers a GET would, including its length, but no body;
+      // passing the length to sendResponseHeaders makes the JDK log a warning per request.
+      val empty = status == 204 || status == 304
+      val head = "HEAD".equalsIgnoreCase(exchange.getRequestMethod())
+      if head && !empty && !response.headers.containsKey("Content-Length") {
+        headers.set("Content-Length", Integer::toString(body.length))
+      }
+      if head || empty {
+        exchange.sendResponseHeaders(status, -1L)
+        exchange.close()
+      } else {
+        exchange.sendResponseHeaders(status, body.length as Long)
+        try (val out = exchange.getResponseBody()) {
+          out.write(body)
+        }
+      }
+    }
+  }
+
+private:
+  def this { }
+
+  static def typed(code: Int, body: String?, mediaType: String): Response =
+    Response::of(code, body).withHeader("Content-Type", mediaType + "; charset=utf-8")
+
+  /** A thread that does not keep the JVM alive. */
+  static def daemon(task: Runnable, name: String): Thread {
+    val thread = new Thread(task, name)
+    thread.setDaemon(true)
+    return thread
+  }
+
+  internal final class Route {
+    internal val path: String
+    internal val handler: Handler
+
+    internal def this(path: String, handler: Handler) {
+      this.path = path
+      this.handler = handler
+    }
+  }
+}

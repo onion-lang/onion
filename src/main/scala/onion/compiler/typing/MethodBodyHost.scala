@@ -295,7 +295,7 @@ final class MethodBodyHost(
   /** The class's `invariant` guards a constructor runs after its body; null when there are none to run. */
   def constructionInvariantGuards(classType: ClassType): Array[ActionStatement] = classType match {
     case d: ClassDefinition if bodyContext.contractMode == ContractMode.Runtime && d.invariantSources.nonEmpty =>
-      d.invariants.zip(invariantSourcesOf(d)).map { case (t, s) => pass.contractClauses.invariantGuard(d, "<init>", t, s, "invariant (after construction)") }.toArray
+      d.invariants.zip(d.invariantSources).map { case (t, s) => pass.contractClauses.invariantGuard(d, "<init>", t, s, "invariant (after construction)") }.toArray
     case _ => null
   }
   def warnConstructorReturn(classType: ClassType, at: AST.Node): Unit = {
@@ -343,9 +343,9 @@ final class MethodBodyHost(
   def setAssertsResult(method: MethodDefinition, ensures: Array[AST.Expression]): Unit =
     method.setAssertsResult(ensures.exists { case AST.Id(_, "result") => true; case _ => false })
   def invariantsOf(d: ClassDefinition): Array[Term] = d.invariants.toArray
-  def invariantSourcesOf(d: ClassDefinition): Array[AST.Expression] = d.invariantSources.map(_.asInstanceOf[AST.Expression]).toArray
+  def invariantSourcesOf(d: ClassDefinition): Array[AST.Expression] = d.invariantSources.toArray
   def historiesOf(d: ClassDefinition): Array[Term] = d.histories.toArray
-  def historySourcesOf(d: ClassDefinition): Array[AST.Expression] = d.historySources.map(_.asInstanceOf[AST.Expression]).toArray
+  def historySourcesOf(d: ClassDefinition): Array[AST.Expression] = d.historySources.toArray
   def setInvariants(d: ClassDefinition, terms: Array[Term], sources: Array[AST.Expression]): Unit = {
     d.setInvariants(terms.toSeq); d.setInvariantSources(sources.toList)
   }

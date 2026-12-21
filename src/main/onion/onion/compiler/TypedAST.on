@@ -644,8 +644,8 @@ public:
     var _clashedGeneratedMethodNames: SSet[String] = TypedAST::emptySet()
     var _invariants: SSeq[Term] = TypedAST::emptyList()
     var _histories: SSeq[Term] = TypedAST::emptyList()
-    var _invariantSources: SList[Object] = TypedAST::emptyList()
-    var _historySources: SList[Object] = TypedAST::emptyList()
+    var _invariantSources: SList[AST.Expression] = TypedAST::emptyList()
+    var _historySources: SList[AST.Expression] = TypedAST::emptyList()
     var _isTopLevelContainer: Boolean = false
     var _extensionReceiverName: scala.Option[String] = scala.Option::empty()
     var _ownTypeVariables: TypeVariableType[] = new TypeVariableType[0]
@@ -669,10 +669,10 @@ public:
     def setInvariants(x: SSeq[Term]): void { _invariants = x }
     def histories(): SSeq[Term] = _histories
     def setHistories(x: SSeq[Term]): void { _histories = x }
-    def invariantSources(): SList[Object] = _invariantSources
-    def setInvariantSources(x: SList[Object]): void { _invariantSources = x }
-    def historySources(): SList[Object] = _historySources
-    def setHistorySources(x: SList[Object]): void { _historySources = x }
+    def invariantSources(): SList[AST.Expression] = _invariantSources
+    def setInvariantSources(x: SList[AST.Expression]): void { _invariantSources = x }
+    def historySources(): SList[AST.Expression] = _historySources
+    def setHistorySources(x: SList[AST.Expression]): void { _historySources = x }
     def isTopLevelContainer(): Boolean = _isTopLevelContainer
     def setTopLevelContainer(x: Boolean): void { _isTopLevelContainer = x }
     def extensionReceiverName(): scala.Option[String] = _extensionReceiverName

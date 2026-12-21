@@ -13,6 +13,10 @@ import onion.compiler.SemanticError
  * and the object goes when the Scala it bridges to does (docs/design/self-hosting-endgame.md).
  */
 object ScalaInterop {
+  def resourcePairs(bindings: Array[onion.compiler.ClosureLocalBinding], values: Array[onion.compiler.TypedAST.Term])
+      : Array[(onion.compiler.ClosureLocalBinding, onion.compiler.TypedAST.Term)] =
+    bindings.zip(values)
+
   def semanticError(name: String): SemanticError = SemanticError.valueOf(name)
 
   /** `items` as the `Seq` a Scala varargs parameter takes. */

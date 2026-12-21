@@ -12,8 +12,8 @@ import scala.jdk.CollectionConverters.*
 
 /**
  * Member selection resolved (`x.name`, `x?.name`): `OnionMemberSelections.on` implements it;
- * [[MemberSelectionResolutionSupport]] keeps its Scala bodies as the stand-in.
- * Each answer is null where the stand-in answers None.
+ * [[MemberSelectionResolutionSupport]] delegates to it.
+ * Each answer is null where the Scala signature answers None.
  */
 trait MemberSelections {
   def normalizeMemberSelectionTarget(node: AST.MemberSelection, target: Term): ResolvedMemberSelectionTarget
@@ -22,20 +22,15 @@ trait MemberSelections {
 }
 
 object MemberSelections {
-  private val chosen: Class[?] =
-    if (System.getProperty("onion.memberselections", "onion") == "scala") null
-    else
-      try Class.forName("onion.compiler.typing.OnionMemberSelections")
-      catch { case _: ClassNotFoundException => null }
+  private val chosen: Class[?] = LateClass.load("onion.compiler.typing.OnionMemberSelections")
   def create(host: MemberSelectionHost): MemberSelections =
-    if (chosen == null) null
-    else chosen.getConstructor(classOf[MemberSelectionHost]).newInstance(host).asInstanceOf[MemberSelections]
+    chosen.getConstructor(classOf[MemberSelectionHost]).newInstance(host).asInstanceOf[MemberSelections]
 }
 
 /**
  * `x?.name` and `x?.m(..)` typed: `OnionSafeNavigations.on` implements it;
- * [[SafeNavigationTypingSupport]] keeps its Scala bodies as the stand-in.
- * Each answer is null where the stand-in answers None.
+ * [[SafeNavigationTypingSupport]] delegates to it.
+ * Each answer is null where the Scala signature answers None.
  */
 trait SafeNavigations {
   def typeSafeMemberSelection(node: AST.SafeMemberSelection, context: LocalContext): Term
@@ -43,19 +38,14 @@ trait SafeNavigations {
 }
 
 object SafeNavigations {
-  private val chosen: Class[?] =
-    if (System.getProperty("onion.safenavigations", "onion") == "scala") null
-    else
-      try Class.forName("onion.compiler.typing.OnionSafeNavigations")
-      catch { case _: ClassNotFoundException => null }
+  private val chosen: Class[?] = LateClass.load("onion.compiler.typing.OnionSafeNavigations")
   def create(host: MemberSelectionHost): SafeNavigations =
-    if (chosen == null) null
-    else chosen.getConstructor(classOf[MemberSelectionHost]).newInstance(host).asInstanceOf[SafeNavigations]
+    chosen.getConstructor(classOf[MemberSelectionHost]).newInstance(host).asInstanceOf[SafeNavigations]
 }
 
 /**
  * What `OnionMemberSelections.on` and `OnionSafeNavigations.on` reach of the typing in
- * progress. An `Option[Option[Term]]` of the stand-in crosses as an array: null when the
+ * progress. An `Option[Option[Term]]` of the Scala signature crosses as an array: null when the
  * case is not handled, else one element, itself null when handled with its error reported.
  */
 final class MemberSelectionHost(

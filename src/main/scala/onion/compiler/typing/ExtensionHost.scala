@@ -5,7 +5,7 @@ import onion.compiler.TypedAST.*
 
 /**
  * Which `extension` methods a call can mean: `OnionExtensionCandidates.on` implements it;
- * [[ExtensionMethodFallbackSupport]] keeps its Scala bodies as the stand-in. A selection
+ * [[ExtensionMethodFallbackSupport]] delegates to it. A selection
  * answers with no method (no match), one (chosen) or two (ambiguous); null stands for None.
  */
 trait ExtensionCandidates {
@@ -29,14 +29,9 @@ trait ExtensionCandidates {
 }
 
 object ExtensionCandidates {
-  private val chosen: Class[?] =
-    if (System.getProperty("onion.extensioncandidates", "onion") == "scala") null
-    else
-      try Class.forName("onion.compiler.typing.OnionExtensionCandidates")
-      catch { case _: ClassNotFoundException => null }
+  private val chosen: Class[?] = LateClass.load("onion.compiler.typing.OnionExtensionCandidates")
   def create(host: ExtensionHost): ExtensionCandidates =
-    if (chosen == null) null
-    else chosen.getConstructor(classOf[ExtensionHost]).newInstance(host).asInstanceOf[ExtensionCandidates]
+    chosen.getConstructor(classOf[ExtensionHost]).newInstance(host).asInstanceOf[ExtensionCandidates]
 }
 
 /** What `OnionExtensionCandidates.on` reaches of the typing in progress: the registered

@@ -1,0 +1,56 @@
+module onion.compiler.typing
+
+import {
+  java.util.ArrayList
+  onion.compiler.AST
+  onion.compiler.CompileWarning
+  onion.compiler.CompilerConfig
+  onion.compiler.TypedAST
+  onion.compiler.Typing
+  onion.compiler.WarningCategory
+  onion.compiler.exceptions.CompilationException
+  onion.compiler.pipeline.CompilerPhase
+  onion.compiler.pipeline.PhaseContext
+  scala.collection.immutable.Seq as SSeq
+  scala.jdk.javaapi.CollectionConverters
+}
+
+/** What typing gives the later phases: the classes, the warnings, and node-to-typed-node bindings. */
+record TypingPhaseResult(classes: SSeq[TypedAST.ClassDefinition], warnings: SSeq[CompileWarning],
+                         typedBindings: scala.collection.immutable.Map[AST.Node, TypedAST.Node])
+
+/**
+ * Phase 3: untyped trees to typed classes. The work is `Typing`; this only runs it.
+ * A failed run drops its warnings except a library effect-table warning (W0017/W0018), which is
+ * often why the run failed: the E0077 `unknown` a tool gets when the library's table was ignored.
+ */
+final class TypingPhase conforms CompilerPhase[SSeq[AST.CompilationUnit], TypingPhaseResult] {
+  val config: CompilerConfig
+
+  static def keptOnFailure(warning: CompileWarning): Boolean {
+    val name = warning.category().toString()
+    return name == "LibraryEffectTableMalformed" || name == "LibraryEffectTableForeignClass"
+  }
+
+public:
+  def this(config: CompilerConfig) {
+    this.config = config
+  }
+
+  def name(): String = "Typing"
+
+  def run(input: SSeq[AST.CompilationUnit], ctx: PhaseContext): TypingPhaseResult {
+    val typing = new Typing(config)
+    try {
+      val classes = typing.process(input)
+      return new TypingPhaseResult(classes, typing.warnings(), typing.typedBindings())
+    } catch e: CompilationException {
+      val kept = new ArrayList[CompileWarning]()
+      foreach w: CompileWarning in CollectionConverters::asJava(typing.warnings()) {
+        if keptOnFailure(w) { kept.add(w) }
+      }
+      ctx.addWarnings(CollectionConverters::asScala(kept).toList())
+      throw e
+    }
+  }
+}

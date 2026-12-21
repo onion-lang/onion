@@ -77,7 +77,7 @@ Onionコンパイラは、古典的なコンパイラアーキテクチャに従
 
 すべてのフェーズは `Processor[A, B]` トレイトを継承し、`andThen()` を使って合成できます：
 
-1. **パース** (`src/main/scala/onion/compiler/Parsing.scala`)
+1. **パース** (`src/main/onion-late/onion/compiler/Parsing.on`、Onion で記述)
    - `grammar/JJOnionParser.jj` (36KBの文法ファイル) からJavaCC生成パーサーを使用
    - パーサークラス: `JJOnionParser` (`sourceManaged/`に自動生成)
    - ソーステキスト → 型なしAST (`AST.scala`) に変換
@@ -132,7 +132,7 @@ Onionコンパイラは、古典的なコンパイラアーキテクチャに従
 
 **オーケストレーション:**
 - `OnionCompiler.scala` - メインコンパイラ facade
-- 実フェーズ実行は `compiler/pipeline/PipelineRunner.scala`
+- 実フェーズ実行は `src/main/onion-late/onion/compiler/pipeline/PipelineRunner.on`
 - `compileDetailed` で diagnostics / timings / debug artifacts を返せる
 
 **エントリーポイント:**
@@ -158,7 +158,7 @@ Onionコンパイラは、古典的なコンパイラアーキテクチャに従
 **エラー処理:**
 - `CompileError.scala`, `SemanticError.scala` - エラー型
 - `SemanticErrorReporter.scala` - エラー収集と報告
-- `CompilationReporter.scala` - ユーザー向けエラーフォーマット
+- `CompilationReporter.on`（late source）- ユーザー向けエラーフォーマット
 
 **ランタイムサポート:**
 - `onion/Function0.java` から `Function10.java` まで - クロージャ用の関数インターフェース

@@ -276,11 +276,11 @@ public:
   def hiddenShapeMethod(): String =
     JsonShapeComponents::HiddenShapeMethod()
   def hasJsonClause(declaration: AST.RecordDeclaration): Boolean =
-    JsonShapeComponents::firstJsonClause(declaration).isDefined()
-  def jsonTagOfType(tp: TypedAST.Type, isJsonRecord: java.util.function.Predicate[TypedAST.ClassType]): String =
-    ScalaInterop::orNull(JsonShapeComponents::tagOfType(tp, (ct: TypedAST.ClassType) -> isJsonRecord.test(ct)))
-  def jsonTagOfAst(node: AST.TypeNode): String =
-    ScalaInterop::orNull(JsonShapeComponents::tagOfAst(node))
+    JsonShapeComponents::firstJsonClause(declaration) != null
+  def jsonTagOfType(tp: TypedAST.Type, isJsonRecord: java.util.function.Predicate[TypedAST.ClassType]): String? =
+    JsonShapeComponents::tagOfType(tp, (ct: TypedAST.ClassType) -> isJsonRecord.test(ct))
+  def jsonTagOfAst(node: AST.TypeNode): String? =
+    JsonShapeComponents::tagOfAst(node)
   def synthesisArgType(node: AST.RecordDeclaration, i: Int, arg: AST.Argument): AST.TypeNode =
     if i < node.synthesisArgTypesList().size() { node.synthesisArgTypesList().get(i) } else { arg.typeRef() }
   def generatedClashesComponent(componentType: TypedAST.Type): Object =

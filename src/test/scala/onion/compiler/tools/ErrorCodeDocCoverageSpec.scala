@@ -1,6 +1,7 @@
 package onion.compiler.tools
 
 import org.scalatest.funspec.AnyFunSpec
+import scala.jdk.CollectionConverters.*
 
 /**
  * Drift guard for the diagnostic-code reference (release prep for 0.10.6).
@@ -56,7 +57,7 @@ class ErrorCodeDocCoverageSpec extends AnyFunSpec {
   }
 
   private def checkDeriveMarkers(docPath: String): Unit = {
-    val markers = onion.compiler.DeriveMarkers.all
+    val markers = onion.compiler.DeriveMarkers.all.asScala
     assert(markers.nonEmpty, "no derive! markers found in DeriveMarkers.all -- the scan has rotted")
     val e0063 = section(read(docPath), "E0063")
     val missing = markers.filterNot(e0063.contains)
@@ -78,7 +79,7 @@ class ErrorCodeDocCoverageSpec extends AnyFunSpec {
   // adding a fourth format can't leave the example stale again.
 
   private def checkShapeFormats(docPath: String): Unit = {
-    val names = onion.compiler.ShapeFormats.all.map(_._1)
+    val names = onion.compiler.ShapeFormats.all.asScala.map(_.name)
     assert(names.nonEmpty, "no shape formats found in ShapeFormats.all -- the scan has rotted")
     val e0076 = section(read(docPath), "E0076")
     val missing = names.filterNot(e0076.contains)
@@ -101,7 +102,7 @@ class ErrorCodeDocCoverageSpec extends AnyFunSpec {
   // E0063's markers and E0076's formats, one section over each time.
 
   private def checkScalarConversions(docPath: String, code: String): Unit = {
-    val tags = onion.compiler.ScalarConversions.all.map(_.tag)
+    val tags = onion.compiler.ScalarConversions.all.asScala.map(_.tag)
     assert(tags.nonEmpty, "no scalar conversions found in ScalarConversions.all -- the scan has rotted")
     val doc = section(read(docPath), code)
     val missing = tags.filterNot(doc.contains)

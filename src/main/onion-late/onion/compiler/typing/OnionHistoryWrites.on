@@ -12,7 +12,6 @@ import {
   onion.compiler.NodeVisitor
   onion.compiler.OnionAstScans
   onion.compiler.TypedAST
-  onion.compiler.rewrite.Glue
   onion.compiler.contracts.ProofKind
 }
 

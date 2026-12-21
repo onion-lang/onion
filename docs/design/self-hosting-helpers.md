@@ -53,6 +53,16 @@ The following changes affect Scala code that embeds compiler internals.
   predicate together. The hint constants are static fields and the hints
   carrying additional information are records.
 
+## Shape and scalar conversion tables
+
+The seed builds `OnionComponentTags.on`, `ScalarConversions.on`,
+`JsonShapeComponents.on` and `ShapeFormats.on` with the syntax and typed trees.
+Rewriting and typing use the same tables for CLI parameters, regex captures and
+record shapes. A JSON component must have the same tag before and after name
+resolution. A missing tag means the format cannot read the component.
+`DeriveMarkers`, `ShapeFormats` and `ScalarConversions` expose their entries as
+immutable Java lists. Their lookups return nullable values directly.
+
 ## Sources, diagnostics and typing state
 
 The seed builds the files under `src/main/onion/onion/compiler/` before

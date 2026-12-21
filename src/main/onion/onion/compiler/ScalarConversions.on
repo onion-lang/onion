@@ -1,0 +1,55 @@
+module onion.compiler
+
+import {
+  java.util.ArrayList
+  java.util.HashMap
+  java.util.List
+}
+
+/** A captured string needs no conversion. Its wrapper and parse names are empty. */
+record ScalarConversion(tag: String, wrapper: String, parseMethod: String, cliParseMethod: String, jsonGetter: String)
+
+/** One conversion table for regex captures, CLI arguments, derived parsers and JSON. */
+final class ScalarConversions {
+  // Boolean.parseBoolean silently accepts malformed text as false. The Onion helper rejects it.
+public:
+  static val all: List[ScalarConversion] = List::copyOf([
+    new ScalarConversion("String",  "",                    "",             "",             "getString"),
+    new ScalarConversion("Int",     "java.lang.Integer",   "parseInt",     "parseInt",     "getInt"),
+    new ScalarConversion("Long",    "java.lang.Long",      "parseLong",    "parseLong",    "getLong"),
+    new ScalarConversion("Double",  "java.lang.Double",    "parseDouble",  "parseDouble",  "getDouble"),
+    new ScalarConversion("Float",   "java.lang.Float",     "parseFloat",   "parseFloat",   "getFloat"),
+    new ScalarConversion("Boolean", "onion.Scalars",       "toBoolean",    "parseBoolean", "getBoolean"),
+    new ScalarConversion("Short",   "java.lang.Short",     "parseShort",   "parseShort",   "getShort"),
+    new ScalarConversion("Byte",    "java.lang.Byte",      "parseByte",    "parseByte",    "getByte")
+  ])
+
+private:
+  static val index: HashMap[String, ScalarConversion] = buildIndex()
+
+  static def buildIndex(): HashMap[String, ScalarConversion] {
+    val result = new HashMap[String, ScalarConversion]()
+    foreach kind in all { result.put(kind.tag(), kind) }
+    return result
+  }
+
+public:
+  static def byTag(tag: String?): ScalarConversion? = if tag == null { null } else { index.get(tag) }
+  static def isIdentity(kind: ScalarConversion): Boolean = kind.wrapper().isEmpty()
+  static def ofAst(typeRef: AST.TypeNode?): ScalarConversion? =
+    byTag(ComponentTags::inOnion.scalarOfAst(typeRef))
+  static def ofType(tp: TypedAST.Type): ScalarConversion? =
+    byTag(ComponentTags::inOnion.scalarOfType(tp))
+  static def isDerivable(tp: TypedAST.Type): Boolean = ofType(tp) != null
+
+  /** A missing regex group or JSON key can supply null to a nullable scalar. */
+  static def isDerivableOrNullable(tp: TypedAST.Type): Boolean {
+    if tp is TypedAST.NullableType { return isDerivable((tp as TypedAST.NullableType).innerType()) }
+    return isDerivable(tp)
+  }
+  static def supportedNames(): String {
+    val names = new ArrayList[String]()
+    foreach kind in all { names.add(kind.tag()) }
+    return String::join(", ", names)
+  }
+}

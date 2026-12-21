@@ -13,7 +13,7 @@ import onion.compiler.TypedAST.*
  * Reading a written type (`List[String]`, `T?`, `(Int) -> Int`) and declaring type parameters,
  * as the compiler calls the version written in Onion
  * (`src/main/onion-late/onion/compiler/typing/OnionTypeNodes.on`). [[TypingTypeSupport]]
- * delegates here and keeps its Scala bodies as the stand-in (`-Donion.typenodes=scala`).
+ * delegates here; the Onion class is required (its absence is an internal error).
  * A type of null means the node did not resolve (its error reported).
  */
 trait TypeNodeResolution {
@@ -27,14 +27,11 @@ trait TypeNodeResolution {
 }
 
 object TypeNodeResolution {
-  private val chosen: Class[?] =
-    if (System.getProperty("onion.typenodes", "onion") == "scala") null
-    else
-      try Class.forName("onion.compiler.typing.OnionTypeNodes")
-      catch { case _: ClassNotFoundException => null }
+  private lazy val chosen: Class[?] =
+    try Class.forName("onion.compiler.typing.OnionTypeNodes")
+    catch { case e: ClassNotFoundException => throw new IllegalStateException("internal error: the type-node reading written in Onion is not on the classpath", e) }
   def create(host: TypeNodeHost): TypeNodeResolution =
-    if (chosen == null) null
-    else chosen.getConstructor(classOf[TypeNodeHost]).newInstance(host).asInstanceOf[TypeNodeResolution]
+    chosen.getConstructor(classOf[TypeNodeHost]).newInstance(host).asInstanceOf[TypeNodeResolution]
 }
 
 /** What the Onion type-node reading reaches of the typing in progress. */

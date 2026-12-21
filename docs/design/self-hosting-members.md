@@ -8,7 +8,7 @@ Scala code as the stand-in (see [self-hosting-bootstrap.md](self-hosting-bootstr
 |---|---|---|---|
 | Which receiver a selection reads, and what `name` is on it | `OnionMemberSelections.on` | `-Donion.memberselections=scala` | `MemberSelectionResolutionSupport` |
 | `x?.name` and `x?.m(..)` | `OnionSafeNavigations.on` | `-Donion.safenavigations=scala` | `SafeNavigationTypingSupport` |
-| The type a written type name means | `OnionNameResolution.on` | `-Donion.nameresolution=scala` | `NameResolver` |
+| The type a written type name means | `OnionNameResolution.on` | none | none: removed, the seed compiles it |
 | Which `extension` methods a call can mean | `OnionExtensionCandidates.on` | `-Donion.extensioncandidates=scala` | `ExtensionMethodFallbackSupport` |
 | The call built against the chosen extension | `OnionExtensionCalls.on` | `-Donion.extensioncalls=scala` | `ExtensionMethodFallbackSupport` |
 

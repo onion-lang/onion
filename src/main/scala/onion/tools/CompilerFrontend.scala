@@ -14,6 +14,9 @@ import scala.jdk.CollectionConverters.*
 import onion.tools.CompilerOptions.*
 
 /**
+ * `onionc`. The implementation is written in Onion (`src/main/onion-late/onion/tools/OnionCompilerFrontend.on`),
+ * reached through [[FrontEnds]]; the Scala bodies (`standIn...`) stand in for it while the
+ * build compiles the late sources with this very class, and with `-Donion.frontends=scala`.
  *
  * @author Kota Mizushima
  *
@@ -23,6 +26,13 @@ object CompilerFrontend {
 
   def main(args: Array[String]): Unit = {
     ConsoleEncoding.install()
+    val inOnion = FrontEnds.current
+    val exitCode = if (inOnion != null) inOnion.compilerMain(args) else standInMain(args)
+    if (exitCode != 0) System.exit(exitCode)
+  }
+
+  /** The Scala stand-in for `main`, without the console setup and the exit. */
+  private def standInMain(args: Array[String]): Int = {
     // With ONION_DAEMON set, the command line goes to the resident compile daemon (see
     // onion.tools.daemon.DaemonClient); when the daemon cannot be reached, compile here.
     val viaDaemon =
@@ -32,12 +42,16 @@ object CompilerFrontend {
         else Option(onion.tools.daemon.DaemonClient.compile(args)).map(_.intValue)
       }
       else None
-    val exitCode = viaDaemon.getOrElse(runCommandLine(args))
-    if (exitCode != 0) System.exit(exitCode)
+    viaDaemon.getOrElse(runCommandLine(args))
   }
 
   /** `main` without the exit: runs a complete `onionc` command line and returns its exit code. */
   def runCommandLine(args: Array[String]): Int = {
+    val inOnion = FrontEnds.current
+    if (inOnion != null) inOnion.compilerCommandLine(args) else standInRunCommandLine(args)
+  }
+
+  private def standInRunCommandLine(args: Array[String]): Int = {
     // Handle help and version flags early
     if (args.exists(a => a == "-h" || a == "--help")) {
       new CompilerFrontend().printUsage()
@@ -65,7 +79,13 @@ class CompilerFrontend {
       OptionConfig(PRINT_CLASSPATH, false)).asJava
   )
 
+  /** Compiles a command line (without `--verbose`); the Scala body is the stand-in for [[FrontEnds.compilerRun]]. */
   def run(commandLine: Array[String], verbose: Boolean = false): Int = {
+    val inOnion = FrontEnds.current
+    if (inOnion != null) inOnion.compilerRun(commandLine, verbose) else standInRun(commandLine, verbose)
+  }
+
+  private def standInRun(commandLine: Array[String], verbose: Boolean): Int = {
     if (commandLine.length == 0) {
       printUsage()
       return -1
@@ -144,7 +164,12 @@ class CompilerFrontend {
    * the compile; false then. A command line that does not parse is left to the daemon to
    * report.
    */
-  private[tools] def prefetchDependencies(commandLine: Array[String]): Boolean =
+  private[tools] def prefetchDependencies(commandLine: Array[String]): Boolean = {
+    val inOnion = FrontEnds.current
+    if (inOnion != null) inOnion.compilerPrefetch(commandLine) else standInPrefetch(commandLine)
+  }
+
+  private def standInPrefetch(commandLine: Array[String]): Boolean =
     commandLineParser.parse(commandLine) match {
       case success: ParseSuccess if !success.arguments.isEmpty =>
         val encoding = success.options.get(ENCODING) match {

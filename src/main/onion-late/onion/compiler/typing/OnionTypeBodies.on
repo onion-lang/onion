@@ -1,0 +1,314 @@
+module onion.compiler.typing
+
+import {
+  onion.compiler.AST
+  onion.compiler.LocalContext
+  onion.compiler.ClosureLocalBinding
+  onion.compiler.TypedAST
+}
+
+/**
+ * The bodies of declarations, walked in Onion:
+ *
+ *   def f(..) { .. }          its body, contract clauses and parameter defaults; an
+ *                             `abstract` method with a body is E0127
+ *   def f(..)                 (abstract, interface) its defaults and clauses
+ *   record R(..) { .. }       its synthesized and user methods, defaults and clauses
+ *   interface I { .. }        its default methods and clauses
+ *   enum E(..) { A(1), .. }   each constant, lowered to `A = new E("A", 0, 1)` in the
+ *                             static initializer; its arguments bind as `new R(..)`'s do
+ *   val x = e  (top level)    a public static field of the script class
+ *
+ * It answers as `TypingBodyPass` does, the Scala code that stays as the stand-in for a
+ * compiler built without this class (docs/design/self-hosting-bootstrap.md, "late sources").
+ */
+final class OnionTypeBodies conforms TypeBodies {
+  val host: TypeBodyHost
+
+  static def none(): TypedAST.ActionStatement {
+    val absent: TypedAST.ActionStatement? = null
+    return absent as TypedAST.ActionStatement
+  }
+  static def noType(): TypedAST.Type {
+    val absent: TypedAST.Type? = null
+    return absent as TypedAST.Type
+  }
+  static def items1(a: Object?): Object[] {
+    val xs = new Object[1]
+    xs[0] = a
+    return xs
+  }
+  static def items2(a: Object?, b: Object?): Object[] {
+    val xs = new Object[2]
+    xs[0] = a
+    xs[1] = b
+    return xs
+  }
+  static def items3(a: Object?, b: Object?, c: Object?): Object[] {
+    val xs = new Object[3]
+    xs[0] = a
+    xs[1] = b
+    xs[2] = c
+    return xs
+  }
+
+  /** The members of a record or enum body: methods are typed, a `def this` is E0141. */
+  def processMembers(members: AST.MemberDeclaration[], kind: String, definition: TypedAST.ClassDefinition): void {
+    foreach member: AST.MemberDeclaration in members {
+      if member is AST.MethodDeclaration {
+        processMethodDeclaration(member as AST.MethodDeclaration)
+      } else if member is AST.ConstructorDeclaration {
+        // The constructor is the component (parameter) list; a `def this` would be left untyped.
+        host.report(host.CONSTRUCTOR_IN_RECORD_OR_ENUM(), member as AST.ConstructorDeclaration, items2(kind, definition))
+      }
+    }
+  }
+
+  /** The clauses of an abstract or interface method bind every override (#2577); off, each is E0105. */
+  def processBodilessClauses(node: AST.MethodDeclaration): void {
+    val requires = host.requiresOf(node)
+    val ensures = host.ensuresOf(node)
+    if requires.length == 0 && ensures.length == 0 { return }
+    val method: TypedAST.MethodDefinition? = host.methodOf(node)
+    if method != null {
+      val m = method as TypedAST.MethodDefinition
+      host.withTypeParams(node, true, () -> host.bodilessContracts(m, node))
+    } else if host.contractsOff() {
+      foreach c: AST.Expression in requires { host.report(host.CONTRACTS_NOT_ENABLED(), c, items1("requires")) }
+      foreach c: AST.Expression in ensures { host.report(host.CONTRACTS_NOT_ENABLED(), c, items1("ensures")) }
+    }
+  }
+
+  /**
+   * One enum constant's arguments bound to the constructor's slots, as `new R(..)` binds a
+   * record's (#3062, #3064): positional ones first, then `name = e`. Null on an error reported.
+   */
+  def bindConstant(constant: AST.EnumConstant, paramNames: String[], slotCount: Int): AST.Expression[]? {
+    val slots = new AST.Expression[slotCount]
+    var sawNamed = false
+    var hasError = false
+    var positional = 0
+    foreach arg: AST.Expression in host.constantArgs(constant) {
+      if arg is AST.NamedArgument {
+        sawNamed = true
+        val named = arg as AST.NamedArgument
+        var index = -1
+        for var i: Int = 0; i < paramNames.length; i++ {
+          if index < 0 && paramNames[i] == named.name() { index = i }
+        }
+        if index < 0 || index >= slotCount {
+          host.report(host.UNKNOWN_PARAMETER_NAME(), named, items2(named.name(), paramNames))
+          hasError = true
+        } else if slots[index] != null {
+          host.report(host.DUPLICATE_ARGUMENT(), named, items1(named.name()))
+          hasError = true
+        } else {
+          slots[index] = named.value()
+        }
+      } else if sawNamed {
+        host.report(host.POSITIONAL_AFTER_NAMED(), arg, new Object[0])
+        hasError = true
+      } else {
+        if positional < slotCount { slots[positional] = arg }
+        positional = positional + 1
+      }
+    }
+    if hasError { return null }
+    return slots
+  }
+
+  def lowerConstants(node: AST.EnumDeclaration, definition: TypedAST.ClassDefinition, ctor: TypedAST.ConstructorRef): void {
+    val paramTypes = host.enumParamTypes(ctor)
+    val defaults = host.enumDefaults(node, ctor)
+    val enumContext = host.staticContext()
+    val statements = new java.util.ArrayList[TypedAST.ActionStatement]()
+    val paramNames = host.paramNames(node)
+    var ordinal = 0
+    foreach constant: AST.EnumConstant in host.constants(node) {
+      val bound: AST.Expression[]? = bindConstant(constant, paramNames, paramTypes.length)
+      if bound != null {
+        val slots = bound as AST.Expression[]
+        var positional = 0
+        foreach arg: AST.Expression in host.constantArgs(constant) {
+          if !(arg is AST.NamedArgument) { positional = positional + 1 }
+        }
+        var complete = positional <= slots.length
+        for var i: Int = 0; i < slots.length; i++ {
+          val d: Object? = defaults[i]
+          if slots[i] == null && d == null { complete = false }
+        }
+        if !complete {
+          val argCount = host.constantArgs(constant).length
+          val argTypes = new TypedAST.Type[argCount]
+          for var i: Int = 0; i < argCount; i++ { argTypes[i] = host.rootClass() }
+          host.report(host.CONSTRUCTOR_NOT_FOUND(), constant, items3(definition, argTypes, host.constructors(definition)))
+        } else {
+          val typedArgs = new TypedAST.Term[slots.length]
+          var allTyped = true
+          for var i: Int = 0; i < slots.length; i++ {
+            val slot: AST.Expression? = slots[i]
+            var term: TypedAST.Term? = null
+            if slot == null {
+              term = defaults[i]
+            } else {
+              val value: TypedAST.Term? = host.typed(slot as AST.Expression, enumContext, paramTypes[i])
+              if value != null {
+                term = host.processAssignable(slot as AST.Expression, paramTypes[i], value as TypedAST.Term)
+              }
+            }
+            if term == null { allTyped = false } else { typedArgs[i] = term as TypedAST.Term }
+          }
+          if allTyped {
+            statements.add(host.constantInit(constant, definition, ctor, ordinal, typedArgs))
+          }
+        }
+      }
+      ordinal = ordinal + 1
+    }
+    val array = new TypedAST.ActionStatement[statements.size]
+    for var i: Int = 0; i < statements.size; i++ { array[i] = statements[i] }
+    host.setStaticInitializers(definition, array)
+    processMembers(host.enumMembers(node), "enum", definition)
+  }
+
+  public:
+  def this(host: TypeBodyHost) {
+    this.host = host
+  }
+
+  def processMethodDeclaration(node: AST.MethodDeclaration): void {
+    val method: TypedAST.MethodDefinition? = host.methodOf(node)
+    if node.block() != null {
+      // An explicitly `abstract` method with a body: the body would be dropped at codegen.
+      if host.isAbstract(node) {
+        host.report(host.ABSTRACT_METHOD_WITH_BODY(), node, items1(node.name()))
+        return
+      }
+      if method != null {
+        val m = method as TypedAST.MethodDefinition
+        host.withTypeParams(node, true, () -> host.methodLikeBody(m, node))
+      }
+      return
+    }
+    if method != null {
+      val m = method as TypedAST.MethodDefinition
+      host.withTypeParams(node, true, () -> host.bodilessDefaults(m, node))
+    }
+    processBodilessClauses(node)
+  }
+
+  def processRecordDeclaration(node: AST.RecordDeclaration): void {
+    // Synthesized parse/parseAll, user methods, clauses and component defaults; else nothing.
+    if !host.recordHasWork(node) { return }
+    val found: TypedAST.ClassDefinition? = host.classOf(node)
+    if found == null { return }
+    val definition = found as TypedAST.ClassDefinition
+    host.enter(definition)
+    host.withTypeParams(node, false, () -> {
+      // A component default held back by DefaultScheduling is typed here, in source order (#2829).
+      host.predefineRecordDefaults(node)
+      host.recordContracts(definition, node)
+      // A record's constructor runs no user code: its `invariant` is not checked when one is built.
+      if host.contractsAtRuntime() && node.invariants().nonEmpty() {
+        host.warnRecordInvariantNotEnforced(node)
+      }
+      foreach m: AST.MethodDeclaration in host.synthesizedMethods(node) { processMethodDeclaration(m) }
+      processMembers(host.recordMembers(node), "record", definition)
+    })
+  }
+
+  def processInterfaceDeclaration(node: AST.InterfaceDeclaration): void {
+    // Default methods, and signatures with contract clauses or defaults; else nothing.
+    val methods = host.interfaceMethods(node)
+    var hasWork = host.interfaceHasClauses(node)
+    foreach m: AST.MethodDeclaration in methods {
+      if host.hasWorkInBody(m) { hasWork = true }
+    }
+    if !hasWork { return }
+    val found: TypedAST.ClassDefinition? = host.classOf(node)
+    if found == null { return }
+    val definition = found as TypedAST.ClassDefinition
+    host.enter(definition)
+    host.withTypeParams(node, false, () -> {
+      host.interfaceContracts(definition, node)
+      foreach m: AST.MethodDeclaration in methods { processMethodDeclaration(m) }
+    })
+  }
+
+  def processEnumDeclaration(node: AST.EnumDeclaration): void {
+    val found: TypedAST.ClassDefinition? = host.classOf(node)
+    if found == null { return }
+    val definition = found as TypedAST.ClassDefinition
+    host.enter(definition)
+    host.enumContracts(definition, node)
+    val ctor: TypedAST.ConstructorRef? = host.enumConstructor(definition)
+    if ctor != null { lowerConstants(node, definition, ctor as TypedAST.ConstructorRef) }
+  }
+
+  def processFunctionDeclaration(node: AST.FunctionDeclaration): void {
+    val found: TypedAST.MethodDefinition? = host.methodOf(node)
+    if found == null { return }
+    val function = found as TypedAST.MethodDefinition
+    if node.block() == null {
+      host.report(host.FUNCTION_BODY_REQUIRED(), node, items1(node.name()))
+      return
+    }
+    host.withTypeParams(node, false, () -> host.functionBody(function, node))
+  }
+
+  def processGlobalVariableDeclaration(node: AST.GlobalVariableDeclaration, context: LocalContext): TypedAST.ActionStatement {
+    val init: AST.Expression? = node.init()
+    if init == null { return none() }
+    val found: TypedAST.FieldDefinition? = host.fieldOf(node)
+    if found == null { return none() }
+    val field = found as TypedAST.FieldDefinition
+    val value: TypedAST.Term? = host.typed(init as AST.Expression, context, field.`type`())
+    if value == null { return none() }
+    val adapted: TypedAST.Term? = host.processAssignable(init as AST.Expression, field.`type`(), value as TypedAST.Term)
+    if adapted == null { return none() }
+    return host.setStatic(node.location(), field.affiliation(), field, adapted as TypedAST.Term)
+  }
+
+  /**
+   * A top-level `var`/`val` of a script: a public static field of its class, so functions
+   * see it. A `var` is the field alone; a `val` is a local first (it narrows like one, #165)
+   * whose value is mirrored into a read-only field. A second one of a name is E0089 (#445).
+   */
+  def processTopLevelVarDeclaration(node: AST.LocalVariableDeclaration, klass: TypedAST.ClassDefinition,
+                                    context: LocalContext): TypedAST.ActionStatement {
+    val init: AST.Expression? = node.init()
+    if init == null { return none() }
+    val name = node.name()
+    if host.hasField(klass, name) {
+      host.report(host.DUPLICATE_GLOBAL_VARIABLE(), node, items1(name))
+      return host.emptyBlock(node.location())
+    }
+    if !host.isFinal(node.modifiers()) {
+      val typeRef: AST.TypeNode? = node.typeRef()
+      val explicitType: TypedAST.Type? = if typeRef == null { null } else { host.mapFrom(typeRef as AST.TypeNode) }
+      val value: TypedAST.Term? =
+        if explicitType != null { host.typed(init as AST.Expression, context, explicitType as TypedAST.Type) }
+        else { host.typed(init as AST.Expression, context, noType()) }
+      if value == null { return none() }
+      val term = value as TypedAST.Term
+      val fieldType: TypedAST.Type = if explicitType != null { explicitType as TypedAST.Type } else { host.termType(term) }
+      if host.isVoid(fieldType) { return none() }
+      val field = host.addStaticField(node.location(), klass, name, fieldType, false)
+      host.addField(klass, field)
+      val adapted: TypedAST.Term? = host.processAssignable(init as AST.Expression, fieldType, term)
+      if adapted == null { return none() }
+      return host.setStatic(node.location(), klass, field, adapted as TypedAST.Term)
+    }
+    val localStatement = host.translate(node, context)
+    val found: ClosureLocalBinding? = context.lookup(name)
+    if found == null { return localStatement }
+    val binding = found as ClosureLocalBinding
+    val fieldType = binding.tp()
+    if host.isVoid(fieldType) { return localStatement }
+    val field = host.addStaticField(node.location(), klass, name, fieldType, true)
+    host.setConstantValue(field, host.constantValueOf(init as AST.Expression, fieldType))
+    host.addField(klass, field)
+    val read = host.readLocal(node.location(), binding, fieldType)
+    return host.block2(node.location(), localStatement, host.setStatic(node.location(), klass, field, read))
+  }
+}

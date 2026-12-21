@@ -55,6 +55,39 @@ compiler builds, so it needs no Scala stand-in: the Scala version is deleted.
 `ReplSupport` (Scala) hands the REPL the compiler's results as Java collections and nulls, and
 makes the one case-class copy Onion cannot (dropping the placeholder class of a lone `import`).
 
+## Ported as late sources, with a stand-in
+
+`onionc` and `onion script.on` call the compiler, so they are late sources. The build runs
+`onionc` to compile the late sources, before they exist, so the Scala versions stay as the
+stand-in.
+
+| Part | Onion source | How Scala reaches it |
+|---|---|---|
+| `onionc` (`main`, `runCommandLine`, `run`, `--print-classpath`, the daemon prefetch, class writing) | `onion-late/onion/tools/OnionCompilerFrontend.on` | `CompilerFrontend` delegates through the trait `FrontEnds` |
+| `onion script.on` (`runMain`, `run`, `prepare`, `execute`, `--watch`, `--stacktrace`, the daemon path) | `onion-late/onion/tools/OnionScriptRunner.on` | `ScriptRunner` delegates through `FrontEnds` |
+| The shared options: names, checks, `CompilerConfig`, the dumps, diagnostics, profile and `--effects` output | `onion-late/onion/tools/OnionCompilerOptions.on` | called by the two files above only |
+
+| Switch | Effect |
+|---|---|
+| (none) | the Onion version runs when its classes are present |
+| `-Donion.frontends=scala` | the Scala stand-in runs |
+| `StandIns.run { ... }` | the Scala stand-in runs on that thread |
+| the build's own `onionc` step | the Scala stand-in runs: the late classes are not there yet |
+
+Notes:
+
+- `FrontEnds.inOnion` loads `onion.tools.OnionFrontEnds` by name; null means "not built yet".
+- `FrontEndGlue` (Scala) only builds a `CompilerConfig` with Scala's default arguments and
+  appends jars to its class path.
+- The Scala `CompilerOptions` stays: the stand-in uses it, and its constants are the flag
+  registry the documentation specs read.
+- Usage, version lines and diagnostics go to Scala's `Console.out`/`Console.err`, as before,
+  so the daemon's capture and the specs see them.
+- `FrontEndsParitySpec` runs each command line both ways and compares exit code, stdout and
+  stderr.
+- Removal of the stand-in waits for the stage 0 pin to move (see
+  [self-hosting-bootstrap.md](self-hosting-bootstrap.md), "Removing the stand-ins").
+
 ## Readiness benchmark, ported without a stand-in
 
 `sbt benchmark` (`onion.tools.BenchmarkRunner`) and its performance policy are stage 0 sources.

@@ -14,7 +14,20 @@ private[compiler] final class CallableValueCallSupport(
     case _ => false
   }
 
+  /** The Onion code (`OnionCallableValues.on`); `-Donion.callables=scala` forces the stand-in below. */
+  private val inOnion: CallableValues = CallableValues.create(new CallableHost(bodyContext, calls))
+  private def onion: CallableValues = if (inOnion == null || StandIns.forced) null else inOnion
+
   def resolveCallableValue(
+    node: AST.UnqualifiedMethodCall,
+    params: Array[Term],
+    context: LocalContext,
+    expected: Type
+  ): MethodFallbackLookup[Term] =
+    if (onion != null) onion.resolve(node, params, context, expected).asInstanceOf[MethodFallbackLookup[Term]]
+    else standInResolveCallableValue(node, params, context, expected)
+
+  private def standInResolveCallableValue(
     node: AST.UnqualifiedMethodCall,
     params: Array[Term],
     context: LocalContext,

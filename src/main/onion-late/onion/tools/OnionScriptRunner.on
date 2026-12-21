@@ -1,0 +1,301 @@
+module onion.tools
+/* ************************************************************** *
+ *                                                                *
+ * Copyright (c) 2016-, Kota Mizushima, All rights reserved.      *
+ *                                                                *
+ *                                                                *
+ * This software is distributed under the modified BSD License.   *
+ * ************************************************************** */
+
+import {
+  onion.compiler.CompilerConfig
+  onion.compiler.exceptions.ScriptException
+  onion.tools.daemon.CompilerWork
+  onion.tools.daemon.DaemonClient
+  onion.tools.option.CommandLineParser
+  onion.tools.option.ParseFailure
+  onion.tools.option.ParseSuccess
+  java.io.File
+  java.nio.file.FileSystems
+  java.nio.file.Path
+  java.nio.file.Paths
+  java.nio.file.StandardWatchEventKinds
+  java.nio.file.WatchKey
+  java.util.ArrayList
+  java.util.Arrays
+  java.util.List
+  scala.jdk.javaapi.CollectionConverters
+}
+
+/**
+ * `onion script.on`: compiles a script and runs it in this process.
+ *
+ * It answers as the Scala `ScriptRunner`, which stays as the stand-in
+ * (docs/design/self-hosting-cli.md).
+ */
+final class OnionScriptRunner {
+public:
+  def this { }
+
+  /**
+   * Index of the script-file argument: walks the leading runner options
+   * (skipping each value-taking option's value). Everything from that index
+   * on belongs to the script, so script arguments like --count are never
+   * mistaken for runner options (python/node behavior).
+   */
+  static def scriptIndex(args: String[]): Int {
+    var i = 0
+    while i < args.length && args[i].startsWith("-") {
+      i += if OnionCompilerOptions::takesValue(args[i]) { 2 } else { 1 }
+    }
+    return i
+  }
+
+  static def runMain(args: String[]): Int {
+    // Only the runner-option prefix (before the script file) is inspected;
+    // flags after the script path are the script's own arguments.
+    val si = scriptIndex(args)
+    val prefix = Arrays::asList(Arrays::copyOfRange(args, 0, Math::min(si, args.length)))
+    if prefix.contains("-h") || prefix.contains("--help") {
+      printUsage()
+      return 0
+    }
+    if prefix.contains("-v") || prefix.contains("--version") {
+      scala.Console::out().println("Onion Script Runner version " + OnionVersion::value())
+      return 0
+    }
+    val verbose = prefix.contains("--verbose")
+    val watch = prefix.contains("--watch")
+    val filtered = new ArrayList[String]()
+    foreach a in prefix {
+      if a != "--verbose" && a != "--watch" { filtered.add(a) }
+    }
+    for var i: Int = si; i < args.length; i++ { filtered.add(args[i]) }
+    if watch {
+      runWatching(filtered.toArray(new String[0]), verbose)
+      return 0
+    }
+    // An uncaught runtime error used to be rethrown so the JVM's default handler
+    // printed it, which meant synthesized wrappers and launcher frames the user never
+    // wrote (issue #450). Render it like a diagnostic instead; --stacktrace keeps the
+    // untouched trace for when the JVM detail is the point.
+    val wantTrace = prefix.contains(OnionCompilerOptions::STACKTRACE)
+    val runnerArgs = OnionCompilerFrontend::without(filtered.toArray(new String[0]), OnionCompilerOptions::STACKTRACE)
+    // A Server handler's failure is reported by the runtime itself (#3516); tell it too.
+    if wantTrace { System::setProperty("onion.stacktrace", "true") }
+    try {
+      // With ONION_DAEMON set, the compile happens in the resident daemon and only the run
+      // happens here (the program must run in the user's own process). When the daemon
+      // cannot be reached, everything happens here as before.
+      if DaemonClient::enabledByEnvironment() {
+        if !prefetchDependencies(runnerArgs) { return -1 }
+        val runnerIndex = scriptIndex(runnerArgs)
+        val outcome = DaemonClient::compileScript(runnerArgs, runnerIndex)
+        if outcome != null {
+          if outcome.exitCode() != 0 { return outcome.exitCode() }
+          val scriptArgs = Arrays::copyOfRange(runnerArgs, Math::min(runnerIndex + 1, runnerArgs.length), runnerArgs.length)
+          return execute(CompilerWork::prepared(outcome.bundle()!!, scriptArgs))
+        }
+      }
+      return run(runnerArgs, verbose)
+    } catch e: ScriptException {
+      val cause = e.getCause()
+      if wantTrace { throw cause }
+      val script = if si < args.length { args[si] } else { "<script>" }
+      System::err.print(RuntimeErrorReporter::render(cause, script))
+      return 1
+    }
+  }
+
+  static def run(commandLine: String[], verbose: Boolean): Int {
+    val preparation = prepare(commandLine, verbose)
+    val prepared = preparation.prepared()
+    return if prepared == null { preparation.exitCode() } else { execute(prepared as ScriptRunner.Prepared) }
+  }
+
+  /**
+   * The compile half of `run`: option parsing, compilation, diagnostics and profile output.
+   * Answers the exit code when there is nothing to run, else what `execute` needs. Split out
+   * so the compile daemon can do this half in its own process and hand the classes back.
+   */
+  static def prepare(commandLine: String[], verbose: Boolean): ScriptPreparation {
+    if commandLine.length == 0 {
+      printUsage()
+      return new ScriptPreparation(-1, null)
+    }
+    // Runner options end at the script file; everything after it goes to the
+    // script verbatim (so script flags like --count are never parsed here).
+    val si = scriptIndex(commandLine)
+    if si >= commandLine.length {
+      printUsage()
+      return new ScriptPreparation(-1, null)
+    }
+    val runnerLine = Arrays::copyOfRange(commandLine, 0, si + 1)
+    val scriptArgs = Arrays::copyOfRange(commandLine, si + 1, commandLine.length)
+    val parsed = new CommandLineParser(OnionCompilerOptions::sharedOptionConfigs()).parse(runnerLine)
+    if parsed is ParseFailure {
+      OnionCompilerOptions::printFailure(parsed as ParseFailure)
+      return new ScriptPreparation(-1, null)
+    }
+    val success = parsed as ParseSuccess
+    val params = success.arguments()
+    if params.isEmpty() {
+      printUsage()
+      return new ScriptPreparation(-1, null)
+    }
+    val baseConfig = OnionCompilerOptions::configFrom(success.options(), ".", verbose, true)
+    if baseConfig == null { return new ScriptPreparation(-1, null) }
+    val script = params.get(0)
+    // `//> using dep` directives: their jars join the class path for compiling and,
+    // through Prepared.classPath, for running (in this process or via the daemon).
+    val jars = OnionCompilerFrontend::dependencyJars([script], (baseConfig as CompilerConfig).encoding())
+    if jars == null { return new ScriptPreparation(-1, null) }
+    val config = FrontEndGlue::withJars(baseConfig as CompilerConfig, jars as List[String])
+    val files = new String[1]
+    files[0] = script
+    val result = OnionCompilerOptions::compile(config, files)
+    if !OnionCompilerOptions::report(config, result, success.options().containsKey(OnionCompilerOptions::SHOW_EFFECTS)) {
+      return new ScriptPreparation(-1, null)
+    }
+    return new ScriptPreparation(0, new ScriptRunner.Prepared(new File(script).getName(), config.classPath(), result.classes(), scriptArgs))
+  }
+
+  /** The run half of `run`: executes compiled classes in this process. */
+  static def execute(prepared: ScriptRunner.Prepared): Int {
+    // Expose the script's file name so auto-CLI usage messages read
+    // `usage: myscript.on <arg>` instead of the literal `<script>`.
+    System::setProperty("onion.cli.script", prepared.scriptName())
+    val loader = Class::forName("onion.compiler.OnionClassLoader").getClassLoader()
+    val result = new Shell(loader, prepared.classPath()).run(prepared.classes(), prepared.scriptArgs())
+    // main's returned Int is the documented exit code (docs/guide/tools.md's
+    // "Failures are exit codes ... return 1 from main"); a void main (or any
+    // other return type) has no such meaning, so it keeps exiting 0.
+    if result is Shell.Failure { return (result as Shell.Failure).code() }
+    val value: Object? = (result as Shell.Success).value()
+    return if value is Integer { (value as Integer).intValue() } else { 0 }
+  }
+
+  static def printUsage(): void {
+    scala.Console::out().println(
+      "Onion Script Runner version " + OnionVersion::value() + "\n" +
+      "\n" +
+      "Usage: onion [options] <source_file> [arguments...]\n" +
+      "\n" +
+      "Options:\n" +
+      "  -classpath <path>           Specify classpath\n" +
+      "  -encoding <encoding>        Specify source file encoding\n" +
+      "  -maxErrorReport <number>    Set maximum number of errors to report\n" +
+      "  -super <super class>        Specify script's super class\n" +
+      "  --verbose                   Show compilation phase timing\n" +
+      "  --dump-ast                  Print parsed AST to stderr\n" +
+      "  --dump-typed-ast            Print typed AST summary to stderr\n" +
+      "  --profile-compile           Emit compile profile for all phases\n" +
+      "  --profile-format <text|json>\n" +
+      "                              Set profile output format (default: text)\n" +
+      "  --profile-output <target>   Send profile to stderr, stdout, or a file path\n" +
+      "  --warn <off|on|error>       Set warning level\n" +
+      "  --Wno <codes>               Suppress warnings (e.g., W0001,unused-parameter)\n" +
+      "  --contract-seed <n>         RNG seed for sampling a predicate with parameters\n" +
+      "  --contract-samples <n>      Number of samples generated per predicate parameter\n" +
+      "  --effects                   Print each method's inferred effect set to stderr\n" +
+      "  --contracts <off|check>\n" +
+      "                              Accept contract clauses (requires/ensures/invariant/history) and check them statically; default: off\n" +
+      "  --stacktrace                Print the raw JVM trace for an uncaught runtime error\n" +
+      "  --watch                     Re-run the script whenever its file changes\n" +
+      "  -h, --help                  Show this help message\n" +
+      "  -v, --version               Show version information\n" +
+      "\n" +
+      "Dependencies:\n" +
+      "  A script can declare Maven dependencies in its leading comment block:\n" +
+      "    //> using dep \"group:artifact:version\"\n" +
+      "    //> using repository \"https://repo.example.com/maven\"\n" +
+      "\n" +
+      "Examples:\n" +
+      "  onion Hello.on\n" +
+      "  onion -classpath lib/*.jar Script.on arg1 arg2")
+  }
+
+private:
+  /**
+   * Before a daemon compile: resolves the script's `//> using` directives here, so download
+   * progress reaches this terminal as it happens (the daemon's output is captured and only
+   * relayed once it answers) and the daemon then finds the classpath cache warm. The daemon
+   * still resolves for itself, from that cache, so its class path is the same either way. A
+   * directive error is printed here and ends the run; false then.
+   */
+  static def prefetchDependencies(args: String[]): Boolean {
+    val si = scriptIndex(args)
+    if si >= args.length { return true }
+    var encoding = OnionCompilerOptions::DEFAULT_ENCODING
+    val at = Arrays::asList(Arrays::copyOfRange(args, 0, si)).indexOf(OnionCompilerOptions::ENCODING)
+    if at >= 0 && at + 1 < si { encoding = args[at + 1] }
+    return OnionCompilerFrontend::dependencyJars([args[si]], encoding) != null
+  }
+
+  /**
+   * --watch: run the script, then rerun it whenever the file changes.
+   * Runtime exceptions and compile errors are printed but don't stop
+   * the watch loop.
+   */
+  static def runWatching(args: String[], verbose: Boolean): void {
+    var scriptPath: String? = null
+    foreach a in args {
+      if scriptPath == null && !a.startsWith("-") { scriptPath = a }
+    }
+    if scriptPath == null {
+      printUsage()
+      return
+    }
+    val path = Paths::get(scriptPath as String).toAbsolutePath()
+    val dir = path.getParent()
+    val watcher = FileSystems::getDefault().newWatchService()
+    dir.register(watcher, StandardWatchEventKinds::ENTRY_MODIFY, StandardWatchEventKinds::ENTRY_CREATE)
+    runOnce(args, verbose, path)
+    while true {
+      val key = watcher.take()
+      var touched = false
+      foreach event in key.pollEvents() {
+        val context = event.context()
+        if context is Path && dir.resolve(context as Path) == path { touched = true }
+      }
+      key.reset()
+      if touched {
+        Thread::sleep(80L) // editors often write in bursts
+        var drained: WatchKey? = watcher.poll()
+        while drained != null {
+          (drained as WatchKey).pollEvents()
+          (drained as WatchKey).reset()
+          drained = watcher.poll()
+        }
+        runOnce(args, verbose, path)
+      }
+    }
+  }
+
+  static def runOnce(args: String[], verbose: Boolean, path: Path): void {
+    try {
+      run(args, verbose)
+    } catch e: ScriptException {
+      val cause = e.getCause()
+      if cause == null { e.printStackTrace() } else { cause.printStackTrace() }
+    } catch e: Exception {
+      e.printStackTrace()
+    }
+    System::err.println("[watch] " + path.getFileName() + " — waiting for changes (Ctrl-C to stop)")
+  }
+}
+
+/** The front ends as the Scala entry points call them (`FrontEnds`). */
+final class OnionFrontEnds conforms FrontEnds {
+public:
+  def this { }
+
+  def compilerMain(args: String[]): Int = OnionCompilerFrontend::main(args)
+  def compilerCommandLine(args: String[]): Int = OnionCompilerFrontend::runCommandLine(args)
+  def compilerRun(commandLine: String[], verbose: Boolean): Int = OnionCompilerFrontend::run(commandLine, verbose)
+  def compilerPrefetch(commandLine: String[]): Boolean = OnionCompilerFrontend::prefetchDependencies(commandLine)
+  def scriptMain(args: String[]): Int = OnionScriptRunner::runMain(args)
+  def scriptRun(commandLine: String[], verbose: Boolean): Int = OnionScriptRunner::run(commandLine, verbose)
+  def scriptPrepare(commandLine: String[], verbose: Boolean): ScriptPreparation = OnionScriptRunner::prepare(commandLine, verbose)
+  def scriptExecute(prepared: ScriptRunner.Prepared): Int = OnionScriptRunner::execute(prepared)
+}

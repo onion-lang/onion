@@ -7,6 +7,7 @@ the two (see [self-hosting-bootstrap.md](self-hosting-bootstrap.md), "Late sourc
 | Part | Onion source (`src/main/onion-late/onion/compiler/typing/`) | Forced by |
 |---|---|---|
 | Default arguments | `OnionParameterDefaults.on` | `-Donion.parameterdefaults=scala` |
+| Constructor delegation | `OnionConstructorBodies.on` | `-Donion.constructorbodies=scala` |
 
 ## Default arguments
 
@@ -23,5 +24,16 @@ def f(a: Int, b: Int = a + 1)   // b's default: f$default$2$C(a: Int): Int
 - Defaults are typed before any body, so a call written above the method sees them (#2637).
   Extension methods and constructors work the same way (#2653).
 - A method with no defaults still names its parameters, for a named call above it (#3105, #3248).
+
+## Constructor delegation
+
+A constructor's `: Super(args)` or `: this(args)` picks the constructor it calls:
+
+- Arguments are typed in the order written, also with names (#2659, #2660).
+- A missing trailing argument takes its default; a vararg tail is packed (#2801).
+- An `Int` boxes into an `Integer` slot, and a type variable slot of a generic superclass is
+  fitted from the arguments (#3006).
+- `this` before the delegation is E0090. An inaccessible super constructor is E0013.
+- `null` passed to a non-null parameter warns with W0012.
 
 The Onion code reaches the typing through `MethodBodyHost`.

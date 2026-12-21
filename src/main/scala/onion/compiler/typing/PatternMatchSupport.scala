@@ -11,7 +11,15 @@ private[compiler] final class PatternMatchSupport(
   typed: (AST.Expression, LocalContext) => Option[Term],
   createEqualsForRef: (Term, Term) => Term
 ) {
-  def processNodes(nodes: Array[AST.Expression], typeRef: Type, bind: ClosureLocalBinding, context: LocalContext): Term = {
+  /** The Onion code (`OnionPatternEquals.on`); `-Donion.patternequals=scala` forces the stand-in below. */
+  private val inOnion: PatternEquals = PatternEquals.create(new PatternHost(bodyContext, typed, createEqualsForRef))
+  private def onion: PatternEquals = if (inOnion == null || StandIns.forced) null else inOnion
+
+  def processNodes(nodes: Array[AST.Expression], typeRef: Type, bind: ClosureLocalBinding, context: LocalContext): Term =
+    if (onion != null) onion.processNodes(nodes, typeRef, bind, context)
+    else standInProcessNodes(nodes, typeRef, bind, context)
+
+  private def standInProcessNodes(nodes: Array[AST.Expression], typeRef: Type, bind: ClosureLocalBinding, context: LocalContext): Term = {
     val expressions = new Array[Term](nodes.length)
     var error = false
     var i = 0

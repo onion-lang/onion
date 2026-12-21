@@ -148,6 +148,20 @@ retired `self`), `.name` written without a receiver, and a string literal with i
 check. The E0003 hints (the qualified form, E0124 for a class name) are there too.
 `SimpleExpressionTypingSupport` stays as the stand-in; `-Donion.names=scala` forces it.
 
+## Typing: building a resolved call
+
+- `OnionInvocationBuilder.on` (`-Donion.invocationbuilder=scala` forces the stand-in,
+  `MethodInvocationBuilderSupport`): a call's method type arguments, the dictionaries a
+  `[T: Trait]` method takes (an instance class, or the caller's own dictionary), and the cast
+  of the result, which stays nullable after `?.`.
+- Its Scala host is `InvocationBuilderHost.scala`.
+- Overload applicability (`MethodResolutionSupport`) was already in Onion: `OverloadCheck` in
+  `OnionOverloads.on` (`-Donion.overloads=scala`).
+
+| Check | Result |
+|---|---|
+| Same class files, errors and warnings as the stand-in | the whole suite with `-Donion.standins=check`: no difference |
+
 ## Typing: reading written types, and which rule an expression goes to
 
 - Reading a written type (`List[String]`, `T?`, `(Int) -> Int`) and declaring type parameters:

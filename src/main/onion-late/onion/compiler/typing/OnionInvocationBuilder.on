@@ -1,0 +1,301 @@
+module onion.compiler.typing
+
+import {
+  java.util.ArrayList
+  java.util.List
+  java.util.function.Function
+  onion.compiler.AST
+  onion.compiler.ClosureLocalBinding
+  onion.compiler.LocalContext
+  onion.compiler.TypedAST
+  scala.collection.immutable.Map as Subst
+}
+
+/**
+ * Building a resolved call, written in Onion: the method's type arguments, the dictionaries a
+ * `[T: Trait]` method takes, and the cast of its result.
+ *
+ *   sum[T: Numeric](xs: List[T])   called with a List[Int]   gets `new Numeric$$Integer()` last
+ *   inside `[T: Numeric]`, `sum(ys)`                           forwards the caller's own dictionary
+ *   `p?.f()`                                                    keeps its nullable result
+ *
+ * It answers as `MethodInvocationBuilderSupport`, the Scala class that stays as the stand-in for
+ * a compiler built without this class (docs/design/self-hosting-bootstrap.md, "late sources").
+ */
+final class OnionInvocationBuilder conforms InvocationBuilder {
+  val host: InvocationBuilderHost
+
+  /** The separator Rewriting puts between a trait and its type argument in an instance class name. */
+  static val MANGLE: String = "$" + "$"
+
+  static def asType(x: Object): TypedAST.Type = x as TypedAST.Type
+  static def nameOf(x: Object): String = (x as TypedAST.Type).name()
+
+  static def noTerm(): TypedAST.Term {
+    val t: TypedAST.Term? = null
+    return t as TypedAST.Term
+  }
+  static def noTerms(): TypedAST.Term[] {
+    val t: TypedAST.Term[]? = null
+    return t as TypedAST.Term[]
+  }
+  static def items1(a: Object?): Object[] {
+    val xs = new Object[1]
+    xs[0] = a
+    return xs
+  }
+  static def items2(a: Object?, b: Object?): Object[] {
+    val xs = new Object[2]
+    xs[0] = a
+    xs[1] = b
+    return xs
+  }
+
+  static def simpleName(n: String): String {
+    val i = n.lastIndexOf(".")
+    return if i >= 0 { n.substring(i + 1) } else { n }
+  }
+
+  static def boxedSimpleName(n: String): String = select n {
+    case "int": "Integer"
+    case "long": "Long"
+    case "double": "Double"
+    case "float": "Float"
+    case "boolean": "Boolean"
+    case "byte": "Byte"
+    case "short": "Short"
+    case "char": "Character"
+    else: simpleName(n)
+  }
+
+  /** The package of a qualified name; "" for none. */
+  static def packageOf(n: String): String {
+    val i = n.lastIndexOf(".")
+    return if i >= 0 { n.substring(0, i) } else { "" }
+  }
+
+  /** The synthesized instance-class name for `Trait[Concrete]`, as Rewriting mangles it from `instance Trait[Concrete]`. */
+  static def instanceClassName(traitClass: TypedAST.ClassType, concrete: TypedAST.Type): String =
+    simpleName(nameOf(traitClass)) + MANGLE + boxedSimpleName(concrete.name())
+
+  static def rawOf(x: Object): TypedAST.ClassType {
+    if x is TypedAST.AppliedClassType { return (x as TypedAST.AppliedClassType).raw() }
+    return x as TypedAST.ClassType
+  }
+
+  static def dictParamName(traitClass: TypedAST.ClassType, typeParamName: String): String =
+    "dict$" + simpleName(nameOf(traitClass)) + "$" + typeParamName
+
+  /** A named-argument call fills a `[T: Trait]` method's trailing dictionary slots too; inference must not read them (#3278). */
+  def withoutDictionarySlots(method: TypedAST.Method, params: TypedAST.Term[]): TypedAST.Term[] {
+    val dictCount = dictionaryCount(method)
+    val paramsOrNull: TypedAST.Term[]? = params
+    if dictCount > 0 && paramsOrNull != null && params.length == method.argumentsWithDefaults().length && params.length >= dictCount {
+      val kept = new TypedAST.Term[params.length - dictCount]
+      for var i: Int = 0; i < kept.length; i++ { kept[i] = params[i] }
+      return kept
+    }
+    return params
+  }
+
+  def dictionaryCount(method: TypedAST.Method): Int {
+    var count = 0
+    foreach tp in method.typeParameters() { count = count + host.constraintsOf(tp).size() }
+    return count
+  }
+
+  /**
+   * Whether `candidate` is the instance for `wanted`, not one for another type sharing its simple
+   * name (`pa.Point` vs `pb.Point`): its `Trait[X]` interface must name exactly `wanted`. A raw
+   * interface is taken on its name.
+   */
+  def declaredFor(candidate: TypedAST.ClassType, traitRaw: TypedAST.ClassType, wanted: String): Boolean {
+    val traitName = nameOf(traitRaw)
+    foreach iface in host.interfacesOf(candidate) {
+      val x: Object = iface
+      if x is TypedAST.AppliedClassType && nameOf((x as TypedAST.AppliedClassType).raw()) == traitName {
+        val args = (x as TypedAST.AppliedClassType).typeArguments()
+        if args.length == 0 { return true }
+        return host.typeArgumentName(args[0]) == wanted
+      }
+      if nameOf(iface) == traitName { return true }
+    }
+    return true
+  }
+
+  /**
+   * The instance class for `Trait[Concrete]`: in the caller's package, beside the trait, beside
+   * the type argument, then in the default package. It must really implement this trait (#2769).
+   */
+  def findInstanceClass(traitClass: TypedAST.ClassType, concrete: TypedAST.Type): TypedAST.ClassType? {
+    val names = new ArrayList[String]()
+    names.add(instanceClassName(traitClass, concrete))
+    // A type argument written qualified mangles with its package (`Show$$java_sql_Date`, #3082).
+    val c: Object = concrete
+    if c is TypedAST.ClassType && (!(c is TypedAST.AppliedClassType) || (c as TypedAST.AppliedClassType).typeArguments().length == 0) {
+      val n = if c is TypedAST.AppliedClassType { nameOf((c as TypedAST.AppliedClassType).raw()) } else { concrete.name() }
+      if n.contains(".") { names.add(simpleName(nameOf(traitClass)) + MANGLE + n.replace(".", "_")) }
+    }
+    val packages = new ArrayList[String]()
+    foreach p in [host.moduleName(), packageOf(nameOf(traitClass)), packageOf(concrete.name()), ""] {
+      if !packages.contains(p) { packages.add(p) }
+    }
+    val traitRaw = rawOf(traitClass)
+    val wanted = host.typeArgumentName(concrete)
+    foreach p in packages {
+      foreach m in names {
+        val found: TypedAST.ClassType? = host.loadOrNull(p, m)
+        if found != null {
+          val candidate = found as TypedAST.ClassType
+          if host.isSuperType(asType(traitRaw), asType(candidate)) && declaredFor(candidate, traitRaw, wanted) { return candidate }
+        }
+      }
+    }
+    return null
+  }
+
+  def dictionaryInstanceTerm(node: AST.Node, traitClass: TypedAST.ClassType, concrete: TypedAST.Type): TypedAST.Term? {
+    val instanceClass = findInstanceClass(traitClass, concrete)
+    if instanceClass == null { return null }
+    val ctors = (instanceClass as TypedAST.ClassType).findConstructor(new TypedAST.Term[0])
+    if ctors.length == 0 { return null }
+    return new TypedAST.NewObject(node.location(), ctors[0], new TypedAST.Term[0])
+  }
+
+  /**
+   * The dictionary for `(type parameter, trait)`: a fresh instance for a ground type, or the
+   * caller's own dictionary parameter for a type variable. Null (reported) when neither exists.
+   */
+  def resolveDictionary(node: AST.Node, traitClass: TypedAST.ClassType, concrete: TypedAST.Type, context: LocalContext?,
+                        callName: String): TypedAST.Term? {
+    val c: Object = concrete
+    if c is TypedAST.TypeVariableType {
+      val tvName = (c as TypedAST.TypeVariableType).name()
+      var forwarded: TypedAST.Term? = null
+      if context != null {
+        val binding: ClosureLocalBinding? = host.lookupLocal(context as LocalContext, dictParamName(traitClass, tvName))
+        if binding != null { forwarded = new TypedAST.RefLocal(binding as ClosureLocalBinding) }
+      }
+      if forwarded == null {
+        host.report(host.CLASS_NOT_FOUND(), node, items1("instance " + simpleName(nameOf(traitClass)) + "[" + tvName + "]"))
+      }
+      return forwarded
+    }
+    // An `Int?` element asks for the instance of `Int`: a null is skipped by the caller (RFC #2760).
+    val inner = if c is TypedAST.NullableType { (c as TypedAST.NullableType).innerType() } else { concrete }
+    var term = dictionaryInstanceTerm(node, traitClass, concrete)
+    if term == null { term = dictionaryInstanceTerm(node, traitClass, inner) }
+    if term == null {
+      if nameOf(traitClass) == "onion.typeclass.Numeric" && callName != "" {
+        host.report(host.MISSING_NUMERIC_INSTANCE(), node, items2(callName, host.sourceForm(concrete)))
+      } else {
+        host.report(host.CLASS_NOT_FOUND(), node,
+          items1("instance " + simpleName(nameOf(traitClass)) + "[" + simpleName(concrete.name()) + "]"))
+      }
+    }
+    return term
+  }
+
+  def isSafeNavigation(call: TypedAST.Term): Boolean =
+    call is TypedAST.SafeCall || call is TypedAST.SafeFieldAccess || call is TypedAST.SafeStaticExtensionCall
+
+  /** Whether `name` is a type parameter of `method` constrained by `Numeric`. */
+  def numericParameter(method: TypedAST.Method, name: String): Boolean {
+    foreach tp in method.typeParameters() {
+      if tp.name() == name {
+        foreach c in host.constraintsOf(tp) {
+          if nameOf(c) == "onion.typeclass.Numeric" { return true }
+        }
+      }
+    }
+    return false
+  }
+
+public:
+  def this(host: InvocationBuilderHost) {
+    this.host = host
+  }
+
+  def methodTypeArguments(node: AST.Node, method: TypedAST.Method, params: TypedAST.Term[], typeArgs: Object,
+                          classSubst: Subst[String, TypedAST.Type], expected: TypedAST.Type): Subst[String, TypedAST.Type] =
+    host.resolveMethodTypeArgs(node, method, withoutDictionarySlots(method, params), typeArgs, classSubst, expected)
+
+  def buildResolvedCall(node: AST.Node, method: TypedAST.Method, params: TypedAST.Term[], typeArgs: Object,
+                        classSubst: Subst[String, TypedAST.Type], expected: TypedAST.Type, context: LocalContext,
+                        prepareParams: Function[TypedAST.Type[], TypedAST.Term[]],
+                        buildRawCall: Function[TypedAST.Term[], TypedAST.Term]): TypedAST.Term {
+    val methodSubst: Subst[String, TypedAST.Type]? = methodTypeArguments(node, method, params, typeArgs, classSubst, expected)
+    if methodSubst == null { return noTerm() }
+    val subst = methodSubst as Subst[String, TypedAST.Type]
+    val finalParams: TypedAST.Term[]? = prepareParams.apply(host.paramArgs(method, classSubst, subst))
+    if finalParams == null { return noTerm() }
+    val injected: TypedAST.Term[]? = injectDictionaries(node, method, finalParams as TypedAST.Term[], classSubst, subst, context)
+    if injected == null { return noTerm() }
+    return castCall(buildRawCall.apply(injected as TypedAST.Term[]), method, classSubst, subst)
+  }
+
+  /**
+   * Fills a `[T: Trait]` method's trailing dictionary slots, one per (type parameter, trait),
+   * once inference has pinned each `T`; null (reported) when one has no instance.
+   */
+  def injectDictionaries(node: AST.Node, method: TypedAST.Method, finalParams: TypedAST.Term[],
+                         classSubst: Subst[String, TypedAST.Type], methodSubst: Subst[String, TypedAST.Type],
+                         context: LocalContext): TypedAST.Term[] {
+    val names = new ArrayList[String]()
+    val traits = new ArrayList[TypedAST.ClassType]()
+    foreach tp in method.typeParameters() {
+      foreach c in host.constraintsOf(tp) {
+        names.add(tp.name())
+        traits.add(c)
+      }
+    }
+    if names.isEmpty() { return finalParams }
+    val realCount = finalParams.length - names.size()
+    if realCount < 0 { return finalParams }
+    val result = new TypedAST.Term[finalParams.length]
+    for var i: Int = 0; i < finalParams.length; i++ { result[i] = finalParams[i] }
+    val contextOrNull: LocalContext? = context
+    var ok = true
+    for var i: Int = 0; i < names.size(); i++ {
+      val tpName = names[i]
+      val traitClass = traits[i]
+      var concrete: TypedAST.Type? = host.substGet(methodSubst, tpName)
+      if concrete == null { concrete = host.substGet(classSubst, tpName) }
+      if concrete == null {
+        host.report(host.CLASS_NOT_FOUND(), node,
+          items1("instance " + simpleName(nameOf(traitClass)) + "[" + tpName + "] (cannot infer " + tpName + ")"))
+        ok = false
+      } else {
+        val t = resolveDictionary(node, traitClass, concrete as TypedAST.Type, contextOrNull, method.name())
+        if t == null { ok = false } else { result[realCount + i] = t as TypedAST.Term }
+      }
+    }
+    if ok { return result }
+    return noTerms()
+  }
+
+  def castCall(call: TypedAST.Term, method: TypedAST.Method, classSubst: Subst[String, TypedAST.Type],
+               methodSubst: Subst[String, TypedAST.Type]): TypedAST.Term {
+    // A `List[Int?]` summed through `Numeric[Int]` is an `Int`: the nulls were skipped (RFC #2760).
+    val entries = host.substEntries(methodSubst)
+    val keys = new String[entries.size() / 2]
+    val values = new TypedAST.Type[entries.size() / 2]
+    for var i: Int = 0; i < keys.length; i++ {
+      val name = entries[2 * i] as String
+      val value: Object = entries[2 * i + 1]
+      keys[i] = name
+      values[i] =
+        if value is TypedAST.NullableType && numericParameter(method, name) { (value as TypedAST.NullableType).innerType() }
+        else { value as TypedAST.Type }
+    }
+    val castType = host.resultType(method.returnType(), classSubst, host.substOf(keys, values))
+    if !isSafeNavigation(call) { return host.withCast(call, castType) }
+    // Safe navigation yields null when the target is null: keep the nullable result type
+    // instead of casting back to the raw return type (which unboxes and NPEs on the null path).
+    val x: Object = castType
+    if x is TypedAST.NullableType || x is TypedAST.NullType { return host.withCast(call, castType) }
+    if x is TypedAST.BasicType { return call }
+    if castType === method.returnType() { return call }
+    return host.withCast(call, host.nullableOf(castType))
+  }
+}

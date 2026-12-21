@@ -1,7 +1,6 @@
 package onion.compiler.pipeline
 
 import onion.compiler.*
-import onion.compiler.backend.BytecodeGenerationPhase
 import onion.compiler.parser.ParsingPhase
 import onion.compiler.rewrite.RewritingPhase
 import onion.compiler.source.SourceHandle
@@ -37,17 +36,9 @@ object PipelineRunner {
           result
         }
       },
-      bytecodeGeneration = new BytecodeGenerationPhase(config),
-      lawCheck = {
-        val histories = new onion.compiler.verification.HistoryReproPhase(config)
-        val closed = new onion.compiler.verification.ClosedPredicatePhase(config)
-        val shapes = new onion.compiler.verification.ShapeContractPhase(config)
-        new CompilerPhase[Seq[CompiledClass], Seq[CompiledClass]] {
-          override def name: String = "ContractChecks"
-          override def run(classes: Seq[CompiledClass], ctx: PhaseContext): Seq[CompiledClass] =
-            shapes.run(closed.run(histories.run(classes, ctx), ctx), ctx)
-        }
-      }
+      // Both written in Onion (src/main/onion-late), so loaded by name.
+      bytecodeGeneration = PhaseLoader.load("onion.compiler.backend.OnionBytecodeGenerationPhase", config),
+      lawCheck = PhaseLoader.load("onion.compiler.verification.OnionContractChecksPhase", config)
     )
 }
 

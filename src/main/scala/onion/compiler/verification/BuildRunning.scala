@@ -47,23 +47,10 @@ final class PredicateCandidate(val owner: String, val name: String, val arity: I
                                val location: Location, val topLevel: Boolean, val readsGlobal: String)
 
 /** What a run found: [[Finding.None]], [[Finding.NotChecked]] or [[Finding.Broken]], with its text. */
-final class Finding(val kind: Int, val text: String) {
-  def toOption: Option[Either[String, String]] = kind match {
-    case Finding.NotChecked => Some(Left(text))
-    case Finding.Broken     => Some(Right(text))
-    case _                  => None
-  }
-}
+final class Finding(val kind: Int, val text: String)
 
 object Finding {
   final val None = 0
   final val NotChecked = 1
   final val Broken = 2
-}
-
-object BuildRunning {
-  /** The runner written in Onion. */
-  val inOnion: BuildRunning =
-    try Class.forName("onion.compiler.verification.OnionBuildRunning").getConstructor().newInstance().asInstanceOf[BuildRunning]
-    catch { case e: ClassNotFoundException => throw new IllegalStateException("internal error: the compiler's Onion classes are missing (OnionBuildRunning)", e) }
 }

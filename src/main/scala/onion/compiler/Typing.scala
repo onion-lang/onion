@@ -73,7 +73,7 @@ import collection.mutable.{Map}
  * @param config Compiler configuration options
  *
  * @see [[onion.compiler.Rewriting]] for the previous phase
- * @see [[onion.compiler.AsmCodeGeneration]] for the next phase
+ * @see [[onion.compiler.backend.asm.AsmCodeGeneration]] for the next phase
  * @see [[onion.compiler.TypedAST]] for the output AST types
  *
  * @author Kota Mizushima

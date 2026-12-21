@@ -8,7 +8,7 @@ import scala.collection.immutable.List
  * Test implementation of ASTBuilder that demonstrates how the builder pattern
  * allows for custom AST construction behavior without modifying the parser.
  */
-class TestASTBuilder extends ScalaASTBuilder {
+class TestASTBuilder extends DefaultASTBuilder {
   
   // Track all method declarations for analysis
   var methodCount = 0
@@ -51,7 +51,7 @@ class TestASTBuilder extends ScalaASTBuilder {
 /**
  * Logging AST builder that prints AST construction for debugging
  */
-class LoggingASTBuilder extends ScalaASTBuilder {
+class LoggingASTBuilder extends DefaultASTBuilder {
   
   override def createClassDeclaration(
     location: Location,
@@ -84,7 +84,7 @@ class LoggingASTBuilder extends ScalaASTBuilder {
 /**
  * Validating AST builder that enforces coding standards
  */
-class ValidatingASTBuilder extends ScalaASTBuilder {
+class ValidatingASTBuilder extends DefaultASTBuilder {
   
   override def createMethodDeclaration(
     location: Location,
@@ -140,7 +140,7 @@ class ASTBuilderSpec extends AnyFunSpec with Diagrams {
         "doSomething", 
         List.empty, 
         null, 
-        AST.BlockExpression(location, List.empty)
+        AST.BlockExpression(location, AST.items(List.empty), null)
       )
       
       testBuilder.createMethodDeclaration(
@@ -149,7 +149,7 @@ class ASTBuilderSpec extends AnyFunSpec with Diagrams {
         "helper", 
         List.empty, 
         null, 
-        AST.BlockExpression(location, List.empty)
+        AST.BlockExpression(location, AST.items(List.empty), null)
       )
       
       assert(testBuilder.methodCount == 2)
@@ -167,7 +167,7 @@ class ASTBuilderSpec extends AnyFunSpec with Diagrams {
         "validMethodName",
         List.empty,
         null,
-        AST.BlockExpression(location, List.empty)
+        AST.BlockExpression(location, AST.items(List.empty), null)
       )
       
       // Invalid method name should throw
@@ -178,12 +178,12 @@ class ASTBuilderSpec extends AnyFunSpec with Diagrams {
           "InvalidMethodName", // Starts with capital
           List.empty,
           null,
-          AST.BlockExpression(location, List.empty)
+          AST.BlockExpression(location, AST.items(List.empty), null)
         )
       }
       
       // Too many parameters should throw
-      val tooManyArgs = (1 to 11).map(i => AST.Argument(location, s"arg$i", null)).toList
+      val tooManyArgs = (1 to 11).map(i => AST.Argument(location, s"arg$i", null, null, false)).toList
       intercept[IllegalArgumentException] {
         validatingBuilder.createMethodDeclaration(
           location,
@@ -191,7 +191,7 @@ class ASTBuilderSpec extends AnyFunSpec with Diagrams {
           "methodWithTooManyArgs",
           tooManyArgs,
           null,
-          AST.BlockExpression(location, List.empty)
+          AST.BlockExpression(location, AST.items(List.empty), null)
         )
       }
     }

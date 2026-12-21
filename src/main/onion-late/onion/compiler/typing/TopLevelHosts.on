@@ -60,7 +60,7 @@ public:
 final class TopLevelHost(val typing: Typing, val unitContext: TypingUnitContext, val body: TypingBody) {
 public:
   def toplevels(unit: AST.CompilationUnit): AST.Toplevel[] =
-    CollectionConverters::asJava(unit.toplevels()).toArray(new AST.Toplevel[0])
+    unit.toplevelsList().toArray(new AST.Toplevel[0])
   def useTopClassMapper(): void {
     val mapper = typing.findTopClassMapper()
     if !mapper.isEmpty() { unitContext.`currentMapper_$eq`(mapper.get() as NameResolver) }
@@ -88,7 +88,7 @@ public:
     args.add(argsBindingName)
     val elements = new ArrayList[AST.BlockElement]()
     val assignments = new HashSet[String]()
-    val recorded: Object = unit.topLevelAssignedNames()
+    val recorded = unit.topLevelAssignedNamesSet()
     foreach element: Object in toplevels(unit) {
       if element is AST.BlockElement {
         val node = element as AST.BlockElement
@@ -99,7 +99,7 @@ public:
     }
     context.markAsBoxed(CapturedVariableScanner::scanElements(ScalaInterop::list(elements), ScalaInterop::set(args)))
     if recorded == null { context.setReassignedNames(ScalaInterop::set(assignments)) }
-    else { context.setReassignedNames(unit.topLevelAssignedNames()) }
+    else { context.setReassignedNames(ScalaInterop::set(recorded)) }
   }
   def translate(node: AST.BlockElement, context: LocalContext): TypedAST.ActionStatement =
     body.translate(node, context)

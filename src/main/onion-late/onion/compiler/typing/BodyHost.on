@@ -81,11 +81,11 @@ public:
   def voidType(): TypedAST.Type =
     TypedAST.BasicType::VOID()
   def catchCount(node: AST.TryExpression): Int =
-    node.recClauses().length()
+    node.recClausesList().size()
   def catchArgument(node: AST.TryExpression, i: Int): AST.Argument =
-    node.recClauses().apply(i)._1()
+    node.recClausesList().get(i)._1()
   def catchBody(node: AST.TryExpression, i: Int): AST.BlockExpression =
-    node.recClauses().apply(i)._2()
+    node.recClausesList().get(i)._2()
   def checkUnreachableCatchClause(node: AST.TryExpression, catchTypes: TypedAST.Type[], valid: Boolean[], i: Int,
                                   argument: AST.Argument, argType: TypedAST.Type, catchBody: AST.BlockExpression): void =
     DuplicationChecks::checkUnreachableCatchClause(bodyContext, node.recClauses(), catchTypes, valid, i, argument, argType, catchBody)
@@ -282,23 +282,23 @@ public:
     if target === shortType() { kind = AST::K_SHORT() }
     if target === charType() { kind = AST::K_CHAR() }
     if kind == null { return operation }
-    return new AST.Cast(loc, operation, new AST.TypeNode(loc, new AST.PrimitiveType(kind as AST.PrimitiveTypeKind), false))
+    return new AST.Cast(loc, operation, new AST.TypeNode(loc, new AST.PrimitiveType(kind as AST.PrimitiveTypeKind), false), false)
   }
   def listElements(node: AST.ListLiteral): AST.Expression[] =
-    CollectionConverters::asJava(node.elements()).toArray(new AST.Expression[0])
+    node.elementsList().toArray(new AST.Expression[0])
   def mapKeys(node: AST.MapLiteral): AST.Expression[] {
-    val result = new AST.Expression[node.entries().size()]
+    val result = new AST.Expression[node.entriesList().size()]
     var i = 0
-    foreach entry in CollectionConverters::asJava(node.entries()) {
+    foreach entry in node.entriesList() {
       result[i] = entry._1()
       i++
     }
     return result
   }
   def mapValues(node: AST.MapLiteral): AST.Expression[] {
-    val result = new AST.Expression[node.entries().size()]
+    val result = new AST.Expression[node.entriesList().size()]
     var i = 0
-    foreach entry in CollectionConverters::asJava(node.entries()) {
+    foreach entry in node.entriesList() {
       result[i] = entry._2()
       i++
     }

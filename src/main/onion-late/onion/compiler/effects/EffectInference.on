@@ -1,0 +1,137 @@
+module onion.compiler.effects
+
+import {
+  java.util.ArrayList
+  java.util.Arrays
+  java.util.Collections
+  java.util.HashMap
+  java.util.HashSet
+  java.util.LinkedHashMap
+  java.util.LinkedHashSet
+  java.util.WeakHashMap
+  onion.compiler.Location
+  onion.compiler.Modifier
+  onion.compiler.TypedAST
+  scala.collection.immutable.Seq as ScalaSeq
+  scala.collection.immutable.Set as ScalaSet
+  scala.jdk.javaapi.CollectionConverters
+}
+
+/** List the bodies in declaration order, then solve the effects of their calls.
+ *  Static initializers and callbacks also have entries in the solution, but
+ *  only source methods and constructors appear in --effects. */
+final class EffectInference {
+  static val callbacksByClass: WeakHashMap[ScalaSeq[TypedAST.ClassDefinition], Map[String, List[TypedAST.MethodDefinition]]] =
+    new WeakHashMap[ScalaSeq[TypedAST.ClassDefinition], Map[String, List[TypedAST.MethodDefinition]]]()
+
+  static def sites(state: EffectWalkState, solved: Map[Object, Set[Effect]], term: Boolean): List[CallSite] {
+    val out = new ArrayList[CallSite]()
+    foreach raw in state.rawSites() {
+      val target = raw.unit()
+      var effects: Set[Effect]? = null
+      var init: String? = null
+      if target != null {
+        effects = solved.get(target)
+        if !term && target is ClassInit { init = (target as ClassInit).cls().name() }
+      } else {
+        effects = CollectionConverters::asJava(raw.resolved()!!)
+      }
+      if effects == null { effects = Collections::singleton(Effect::Unknown) }
+      out.add(new CallSite(raw.location(), raw.callee(), effects as Set[Effect], init, term && raw.written()))
+    }
+    return out
+  }
+
+public:
+  record ClassInit(cls: TypedAST.ClassDefinition)
+  record Callback(method: TypedAST.MethodDefinition)
+  record Signature(className: String, methodName: String, arguments: String[])
+  record Result(units: Map[Object, Signature], effects: Map[Object, Set[Effect]])
+  record MethodEffects(className: String, methodName: String, argumentTypes: ScalaSeq[String], effects: ScalaSet[Effect]) {
+  public:
+    def render(): String =
+      className() + "#" + methodName() + "(" + argumentTypes().mkString(", ") + "): " + Effect::render(effects())
+  }
+  record CallSite(location: Location, callee: String, effects: Set[Effect], initializerOf: String?, written: Boolean)
+  record TermEffects(effects: Set[Effect], sites: List[CallSite])
+
+  static def infer(classes: ScalaSeq[TypedAST.ClassDefinition]): ScalaSeq[MethodEffects] =
+    infer(classes, EffectTable::builtin)
+  static def infer(classes: ScalaSeq[TypedAST.ClassDefinition], table: EffectTable.Table): ScalaSeq[MethodEffects] {
+    val solved = inferUnits(classes, table, false)
+    val out = new ArrayList[MethodEffects]()
+    foreach entry in solved.units().entrySet() {
+      val unit = entry.getKey()
+      if unit is TypedAST.MethodDefinition && Modifier::isSynthetic((unit as TypedAST.MethodDefinition).modifier()) { continue }
+      val sig = entry.getValue()
+      val effects: ScalaSet[Effect] = CollectionConverters::asScala(solved.effects().get(unit)).toSet()
+      out.add(new MethodEffects(sig.className(), sig.methodName(), CollectionConverters::asScala(Arrays::asList(sig.arguments())).toList(),
+        effects))
+    }
+    return CollectionConverters::asScala(out).toList()
+  }
+
+  static def inferUnits(classes: ScalaSeq[TypedAST.ClassDefinition], table: EffectTable.Table, callbacks: Boolean): Result {
+    val fixpoint = new OnionEffectFixpoint()
+    val units = new LinkedHashMap[Object, Signature]()
+    fixpoint.units(CollectionConverters::asJava(classes), units)
+    val solved = fixpoint.infer(new ArrayList[Object](units.keySet()), units.keySet(), classes, table, callbacks)
+    return new Result(units, solved)
+  }
+
+  /** A library can invoke program overrides on an object it receives. Cache
+   *  the expensive lookup across walks, filtering to this run's units. */
+  static def libraryCallbacks(classes: ScalaSeq[TypedAST.ClassDefinition], units: Set[Object]): Map[String, List[TypedAST.MethodDefinition]] {
+    val out = new HashMap[String, List[TypedAST.MethodDefinition]]()
+    synchronized (callbacksByClass) {
+      var found = callbacksByClass.get(classes)
+      if found == null {
+        found = new OnionEffectFixpoint().libraryCallbacks(CollectionConverters::asJava(classes))
+        callbacksByClass.put(classes, found)
+      }
+      foreach entry in found.entrySet() {
+        val methods = new ArrayList[TypedAST.MethodDefinition]()
+        foreach md in entry.getValue() { if units.contains(md) { methods.add(md) } }
+        out.put(entry.getKey(), methods)
+      }
+    }
+    return out
+  }
+
+  static def callSites(body: TypedAST.ActionStatement, classes: ScalaSeq[TypedAST.ClassDefinition],
+                       solved: Map[Object, Set[Effect]], table: EffectTable.Table,
+                       owner: TypedAST.ClassDefinition?, callbacks: Boolean): List[CallSite] {
+    val state = new EffectWalkState()
+    new OnionEffectWalk(state, solved.keySet(), classes, table, false, owner, false, callbacks).statement(body)
+    return sites(state, solved, false)
+  }
+
+  static def termEffects(term: TypedAST.Term, classes: ScalaSeq[TypedAST.ClassDefinition],
+                         solved: Map[Object, Set[Effect]], table: EffectTable.Table,
+                         owner: TypedAST.ClassDefinition?): TermEffects {
+    val state = new EffectWalkState()
+    new OnionEffectWalk(state, solved.keySet(), classes, table, false, owner, false, false).term(term)
+    val calls = sites(state, solved, true)
+    val effects = state.effectSet()
+    foreach call in calls { effects.addAll(call.effects()) }
+    return new TermEffects(effects, calls)
+  }
+
+  /** The completeness test independently scans both TypedAST declarations
+   *  and the walk's pattern arms against this list. */
+  static val handledNodes: ScalaSet[String] = CollectionConverters::asScala([
+    // statements
+    "StatementBlock", "ExpressionActionStatement", "IfStatement", "ConditionalLoop",
+    "Return", "Throw", "Synchronized", "Try", "Break", "Continue", "NOP",
+    // terms with children
+    "Call", "SafeCall", "SafeStaticExtensionCall", "CallStatic", "CallSuper", "NewObject", "NewClosure",
+    "Begin", "BinaryTerm", "UnaryTerm", "ArrayLength", "RefArray", "SafeRefArray",
+    "SetArray", "NonNullAssert", "AsInstanceOf", "InstanceOf", "StatementTerm",
+    "SynchronizedTerm", "RefField", "SafeFieldAccess", "SetField", "SetStaticField",
+    "SetLocal", "ListLiteral", "MapLiteral", "NewArray", "NewArrayWithValues",
+    // leaves
+    "RefLocal", "RefStaticField", "This", "OuterThis", "DefaultArgument",
+    "BoolValue", "ByteValue", "ShortValue", "IntValue", "LongValue",
+    "FloatValue", "DoubleValue", "CharacterValue", "StringValue", "NullValue", "ClassLiteral"
+  ]).toSet()
+}

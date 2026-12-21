@@ -1,0 +1,49 @@
+module onion.compiler.effects
+
+import {
+  java.util.ArrayList
+  java.util.HashMap
+  java.util.HashSet
+  java.util.LinkedHashSet
+  onion.compiler.TypedAST
+  scala.collection.immutable.Seq as ScalaSeq
+  scala.jdk.javaapi.CollectionConverters
+}
+
+/** The operands --plan can name, with a flag for every effect for which a
+ *  call's operand was unknown. Preserve first-seen order and distinct argv
+ *  vectors, including the null placeholders for non-literal arguments. */
+final class StaticOperands {
+  val operands: HashMap[String, LinkedHashSet[String]] = new HashMap[String, LinkedHashSet[String]]()
+  val open: HashSet[String] = new HashSet[String]()
+  val commands: LinkedHashSet[List[String]] = new LinkedHashSet[List[String]]()
+
+  def fragment(): String? {
+    val entries = new ArrayList[String]()
+    val text = EffectText::`instance`
+    foreach e in CollectionConverters::asJava(Effect::all) {
+      val ops = operands.get(e.name())
+      if ops == null || ops.isEmpty() { continue }
+      var argv: List[List[String]]? = null
+      if e === Effect::Exec && !commands.isEmpty() { argv = new ArrayList[List[String]](commands) }
+      entries.add(text.operandsEntry(e.name(), ops.toArray(new String[0]), open.contains(e.name()), argv as List[List[String]]))
+    }
+    if entries.isEmpty() { return null }
+    return text.operandsFragment(entries.toArray(new String[0]))
+  }
+public:
+  def this {}
+  def known(effect: String, operand: String): void {
+    if !operands.containsKey(effect) { operands.put(effect, new LinkedHashSet[String]()) }
+    operands.get(effect).add(operand)
+  }
+  def unresolved(effect: String): void { open.add(effect) }
+  def command(argv: List[String]): void { commands.add(argv) }
+
+  static def forTool(tool: TypedAST.MethodDefinition, units: Set[Object], classes: ScalaSeq[TypedAST.ClassDefinition],
+                     table: EffectTable.Table): String? {
+    val sink = new StaticOperands()
+    new OnionToolOperands().collect(tool, units, classes, table, sink)
+    return sink.fragment()
+  }
+}

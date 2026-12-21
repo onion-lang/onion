@@ -287,9 +287,9 @@ onionjar xf app.jar config.txt
 
 The [Onion implementation](src/main/onion/onion/tools/OnionJar.on) handles ordinary
 archive creation, listing, updates and extraction, including fixed dates, manifest
-updates, streaming creation, listing and extraction. The standalone build packages
-itself with only the `java.base` module. For extended operations (including module
-descriptors, multi-release validation, argument files and help) and some errors,
+updates, argument files and reading or writing archives through pipes.
+The standalone build packages itself with only the `java.base` module. For extended operations (including module
+descriptors, multi-release validation and help) and some errors,
 `onionjar` runs the installed JDK's `jdk.jartool` module in a separate JVM.
 Use a full OpenJDK-compatible JDK for those commands. No `jar` executable is needed
 on PATH. Native extraction refuses symlinks and overwriting the input archive.

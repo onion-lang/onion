@@ -1,0 +1,65 @@
+import {
+  onion.compiler.toolbox.MessageBundle
+  regression.CompilerSuite
+}
+
+class InterpolationErrorLocationSpec extends CompilerSuite {
+  val prefix: String = "\n\n\n\n\n"
+
+  def checkLocation(code: String, line: Int, column: Int): void {
+    val problems = errors(code, "Test.on", 10)
+    assertEquals(problems.size(), 1)
+    val location = problems.get(0).location()!!
+    assertEquals(location.line(), line)
+    assertEquals(location.column(), column)
+  }
+
+  def checkRange(code: String, column: Int): void {
+    val expected = MessageBundle::apply("error.parsing.int_literal_out_of_range")
+    val problems = errors(prefix + code, "Test.on", 10)
+    val matching = problems.filter((e: onion.compiler.CompileError) -> e.message().contains(expected))
+    assert(!matching.isEmpty(), problems.toString())
+    foreach problem in matching {
+      val location = problem.location()!!
+      assertEquals(location.line(), 6)
+      assertEquals(location.column(), column)
+    }
+  }
+
+public:
+  def this {
+    test("is reported on the line it is written on (two levels)") {
+      checkLocation(prefix + ("IO::println(\"a #" + "{\"b #" + "{1 +} c\"} d\")\n"), 6, 25)
+    }
+    test("is reported on the line it is written on (three levels)") {
+      checkLocation(prefix + ("IO::println(\"a #" + "{\"b #" + "{\"c #" + "{1 +} d\"} e\"} f\")\n"), 6, 30)
+    }
+    test("keeps the column right on line 1") {
+      checkLocation(("IO::println(\"a #" + "{\"b #" + "{1 +} c\"} d\")\n"), 1, 25)
+    }
+    test("reports an out-of-range literal on its own line and column") {
+      checkRange(("IO::println(\"a #" + "{\"b #" + "{99999999999} c\"} d\")\n"), 23)
+    }
+    test("reports a minimum-value magnitude that is not the whole operand of `-` on its own line (one level)") {
+      checkRange(("IO::println(\"a #" + "{-2147483648 as Long} d\")\n"), 19)
+    }
+    test("reports a minimum-value magnitude that is not the whole operand of `-` on its own line (two levels)") {
+      checkRange(("IO::println(\"a #" + "{\"b #" + "{-2147483648 as Long} c\"} d\")\n"), 24)
+    }
+    test("is reported at its `{`, with the same hint as outside an interpolation") {
+      val code = ("def main: void {\n  val xs = [1, 2]\n  val b = 2\n  val c = 3\n  val d = 4\n  println(\"v=#" + "{xs.map { (x) -> x }}\")\n}\n")
+      val outside = """def main: void {
+  val xs = [1, 2]
+  println(xs.map { (x) -> x })
+}
+"""
+      checkLocation(code, 6, 23)
+      val inner = errors(code, "Test.on", 10)
+      val outer = errors(outside, "Test.on", 10)
+      assert(!outer.isEmpty())
+      assertEquals(inner.get(0).message(), outer.get(0).message())
+    }
+  }
+}
+
+new InterpolationErrorLocationSpec().run()

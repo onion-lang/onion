@@ -8,6 +8,7 @@ import {
   onion.compiler.CompilerConfig
   onion.compiler.InputSource
   onion.compiler.OnionCompiler
+  onion.compiler.pipeline.CompilationResult
   onion.compiler.StringInputSource
   onion.test.FunSuite
 }
@@ -18,10 +19,14 @@ public:
   def this {}
 
   def errors(source: String, file: String, limit: Int): List[CompileError] {
+    return compileDetailed(source, file, limit).allErrors()
+  }
+
+  def compileDetailed(source: String, file: String, limit: Int): CompilationResult {
     val config = new CompilerConfig(["."], null, "UTF-8", "", limit)
     val inputs = new ArrayList[InputSource]()
     inputs.add(new StringInputSource(source, file))
-    return new OnionCompiler(config).compileDetailed(inputs).allErrors()
+    return new OnionCompiler(config).compileDetailed(inputs)
   }
 
   def messages(source: String, file: String, limit: Int, separator: String): String {
@@ -50,13 +55,24 @@ public:
     return String::join(separator, lines)
   }
 
-  def firstMessage(problems: List[CompileError], code: String): String {
-    foreach error in problems { if error.errorCodeOrNull() == code { return error.message() } }
-    throw new AssertionError("Missing diagnostic " + code)
+  def firstMessage(problems: List[CompileError], code: String): String =
+    firstDiagnostic(problems, code).message()
+
+  def firstDiagnostic(problems: List[CompileError], code: String): CompileError {
+    foreach error in problems { if error.errorCodeOrNull() == code { return error } }
+    throw new AssertionError("Missing diagnostic " + code + " in " + problems)
   }
 
   def hasCode(problems: List[CompileError], code: String): Boolean =
     anyDiagnostic(problems, (error: CompileError) -> error.errorCodeOrNull() == code)
+
+  def atLine(problems: List[CompileError], line: Int): Boolean {
+    foreach problem in problems {
+      val location = problem.location()
+      if location != null && location.line() == line { return true }
+    }
+    return false
+  }
 
   def anyDiagnostic(problems: List[CompileError], matches: (CompileError) -> Boolean): Boolean {
     foreach problem in problems { if matches(problem) { return true } }

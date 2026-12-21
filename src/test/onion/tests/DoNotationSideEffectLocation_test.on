@@ -1,0 +1,30 @@
+import { regression.ShellSuite }
+
+class DoNotationSideEffectLocationSpec extends ShellSuite {
+  def compile(code: String): onion.compiler.pipeline.CompilationResult = compileDetailed(code, "Test.on", 10)
+
+public:
+  def this {
+    // "a do-block statement that is not itself a monadic value (plain void call)"
+    test("reports the bind-target error at the statement's own line, not the previous clause's") {
+      val result = compile("""
+record Pair(a: Int, b: Int)
+
+def main: void {
+  val pairs: List[Pair] = [new Pair(1,2)]
+  val sums = do[List] {
+    p <- pairs
+    IO::println("processing")
+    yield p.a() + p.b()
+  }
+}
+""")
+      assert(result.hasErrors)
+      val errors = result.allErrors
+      assert(atLine(errors, 8))
+      assert(!atLine(errors, 7))
+    }
+  }
+}
+
+new DoNotationSideEffectLocationSpec().run()

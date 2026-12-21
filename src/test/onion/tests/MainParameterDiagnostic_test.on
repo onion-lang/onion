@@ -1,0 +1,58 @@
+import { regression.ShellSuite }
+
+class MainParameterDiagnosticSpec extends ShellSuite {
+  def compile(code: String): onion.compiler.pipeline.CompilationResult = compileDetailed(code, "Test.on", 10)
+
+public:
+  def this {
+    // "a main parameter with a type auto-CLI cannot parse"
+    test("names the parameter, points at it, and carries E0094") {
+      val result = compile("""
+def main(name: String, count: Int = 3, opts: Map[String, String] = [:]): Int {
+  return 0
+}
+""")
+      assert(result.hasErrors)
+      val errors = result.allErrors
+      assert(hasCode(errors, "E0094"))
+      val expected = onion.compiler.toolbox.MessageBundle::apply("error.semantic.mainParameterNotCliConvertible", ["opts", "Map[String,String]", onion.compiler.ScalarConversions::supportedNames()].toArray(new Object[0]))
+      assert(anyDiagnostic(errors, (e: onion.compiler.CompileError) -> e.message().contains(expected)))
+      val badParam = firstDiagnostic(errors, "E0094")
+      assert(badParam.location()!!.line() == 2)
+    }
+
+    // "a main with a misplaced String[] parameter"
+    test("names the parameter, points at it, and carries E0095") {
+      val result = compile("""
+def main(args: String[], flag: Boolean = false): void {
+  IO::println("BODY RAN")
+}
+""")
+      assert(result.hasErrors)
+      val errors = result.allErrors
+      assert(hasCode(errors, "E0095"))
+      val expected = onion.compiler.toolbox.MessageBundle::apply("error.semantic.mainParameterMisplacedArray", ["args"].toArray(new Object[0]))
+      assert(anyDiagnostic(errors, (e: onion.compiler.CompileError) -> e.message().contains(expected)))
+    }
+
+    // "a valid main parameter list"
+    test("still compiles the conventional single String[] main") {
+      val result = compile("""
+def main(args: String[]): String {
+  return "ok"
+}
+""")
+      assert(!result.hasErrors)
+    }
+
+    test("still compiles a scalar-prefix + String[] rest collector main") {
+      val result = compile("""
+def main(cmd: String, files: String[]): void {
+}
+""")
+      assert(!result.hasErrors)
+    }
+  }
+}
+
+new MainParameterDiagnosticSpec().run()

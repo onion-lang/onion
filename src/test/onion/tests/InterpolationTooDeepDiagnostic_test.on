@@ -1,0 +1,26 @@
+import {
+  onion.compiler.toolbox.MessageBundle
+  regression.CompilerSuite
+}
+
+class InterpolationTooDeepDiagnosticSpec extends CompilerSuite {
+  def nested(depth: Int): String {
+    val value = "if true { ".repeat(depth) + "\"deep\"" + " } else { \"x\" }".repeat(depth)
+    return "\nIO::println(\"" + depth + ": #" + "{" + value + "}\")\n"
+  }
+
+public:
+  def this {
+    test("reports excessive depth on the interpolation line instead of an unclosed string") {
+      val problems = errors(nested(5), "Test.on", 10)
+      assert(anyDiagnostic(problems, (e: onion.compiler.CompileError) ->
+        !e.message().contains("unclosed") && !e.message().contains("閉じ")))
+      assert(atLine(problems, 2))
+    }
+    test("compiles at the supported depth") {
+      assert(errors(nested(4), "Test.on", 10).isEmpty())
+    }
+  }
+}
+
+new InterpolationTooDeepDiagnosticSpec().run()

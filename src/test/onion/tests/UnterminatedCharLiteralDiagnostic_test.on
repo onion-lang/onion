@@ -1,0 +1,34 @@
+import { regression.ShellSuite }
+
+class UnterminatedCharLiteralDiagnosticSpec extends ShellSuite {
+  def compile(code: String): onion.compiler.pipeline.CompilationResult = compileDetailed(code, "Test.on", 10)
+
+public:
+  def this {
+    // "an unclosed character literal"
+    test("is reported as an unterminated character literal, not a generic syntax error") {
+      val result = compile("""
+val c: Int = 'x
+""")
+      assert(result.hasErrors)
+      val errors = result.allErrors
+      val expected = onion.compiler.toolbox.MessageBundle::apply("error.parsing.unterminated_char")
+      assert(anyDiagnostic(errors, (e: onion.compiler.CompileError) -> e.message().contains(expected)))
+    }
+
+    test("still parses a complete character literal (no false positive)") {
+      val result = compile("""
+class Test {
+public:
+  static def main(args: String[]): String {
+    val c: Int = 'x'
+    return "" + c
+  }
+}
+""")
+      assert(!result.hasErrors)
+    }
+  }
+}
+
+new UnterminatedCharLiteralDiagnosticSpec().run()

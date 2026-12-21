@@ -1,0 +1,49 @@
+import { regression.ShellSuite }
+
+class DoNotationRetPositionSpec extends ShellSuite {
+  def compile(code: String): onion.compiler.pipeline.CompilationResult = compileDetailed(code, "Test.on", 10)
+
+public:
+  def this {
+    // "a do-block's final `yield expr` with no preceding binding"
+    test("reports a type mismatch at yield's own line, not the enclosing do[M] { line") {
+      val result = compile("""
+import { onion.Future }
+
+def main: void {
+  val f: Future[Int] = do[Future] {
+    yield 1.5
+  }
+  IO::println(f.await())
+}
+""")
+      assert(result.hasErrors)
+      val errors = result.allErrors
+      assert(atLine(errors, 6))
+      assert(!atLine(errors, 5))
+    }
+
+    // "a do-block's final `yield expr` preceded by a binding"
+    test("reports a type mismatch at yield's own line, not the preceding binding's line") {
+      val result = compile("""
+import { onion.Future }
+
+def fetchA(): Future[List[Int]] = Future::async { [1, 2, 3] }
+
+def main: void {
+  val f: Future[Int] = do[Future] {
+    xs <- fetchA();
+    yield xs.sumBy { v -> v }
+  }
+  IO::println(f.await())
+}
+""")
+      assert(result.hasErrors)
+      val errors = result.allErrors
+      assert(atLine(errors, 9))
+      assert(!atLine(errors, 8))
+    }
+  }
+}
+
+new DoNotationRetPositionSpec().run()

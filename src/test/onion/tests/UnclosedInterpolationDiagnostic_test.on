@@ -1,0 +1,31 @@
+import { regression.ShellSuite }
+
+class UnclosedInterpolationDiagnosticSpec extends ShellSuite {
+  def compile(code: String): onion.compiler.pipeline.CompilationResult = compileDetailed(code, "Test.on", 10)
+
+public:
+  def this {
+    // ("an unclosed #" + "{ interpolation")
+    test("is reported at the string, not as a generic top-level syntax error") {
+      val result = compile(("\nIO::println(\"oops #" + "{1 + 2\")\n"))
+      assert(result.hasErrors)
+      val errors = result.allErrors
+      assert(anyDiagnostic(errors, (e: onion.compiler.CompileError) -> e.message().contains(("#" + "{"))))
+      assert(anyDiagnostic(errors, (e: onion.compiler.CompileError) -> e.location() != null && e.location()!!.line == 2 && e.location()!!.column > 1))
+    }
+
+    test("is reported for a multi-line (triple-quoted) string too") {
+      val result = compile(("\nIO::println(\"\"\"oops #" + "{1 + 2\"\"\")\n"))
+      assert(result.hasErrors)
+      val errors = result.allErrors
+      assert(anyDiagnostic(errors, (e: onion.compiler.CompileError) -> e.message().contains(("#" + "{"))))
+    }
+
+    test(("still parses a literal #" + "{ that is not meant as interpolation when followed by a closing brace")) {
+      val result = compile(("\nclass Test {\npublic:\n  static def main(args: String[]): String {\n    val a: Int = 3\n    return \"value is #" + "{a}\"\n  }\n}\n"))
+      assert(!result.hasErrors)
+    }
+  }
+}
+
+new UnclosedInterpolationDiagnosticSpec().run()

@@ -1,0 +1,156 @@
+import {
+  onion.compiler.toolbox.MessageBundle
+  regression.CompilerSuite
+  java.io.StringReader
+  onion.compiler.parser.JJOnionParser
+  onion.compiler.parser.OnionParser
+  onion.compiler.parser.ParseException
+  onion.compiler.AST
+}
+
+class IntegerLiteralOutOfRangeDiagnosticSpec extends CompilerSuite {
+  def rejected(code: String, key: String): void {
+    test("rejects " + code + " as out of range") {
+      val messages = errorMessages(code + "\n", "Test.on", 10)
+      val expected = MessageBundle::apply(key)
+      assert(String::join("\n", messages).contains(expected), messages.toString())
+    }
+    test("JavaCC rejects " + code) {
+      intercept(ParseException::class) {
+        new JJOnionParser(new StringReader(code + "\n")).unit()
+      }
+    }
+  }
+
+  def compareIfAccepted(source: String): void {
+    var fast: AST.CompilationUnit? = null
+    try { fast = OnionParser::parse(source) } catch e: OnionParser.Fail { return }
+    assertEquals(fast, new JJOnionParser(new StringReader(source)).unit())
+  }
+
+  def accepted(code: String): void {
+    test("accepts " + code + " with matching syntax trees") {
+      val source = code + "\n"
+      val problems = errors(source, "Test.on", 10)
+      assert(problems.isEmpty(), problems.toString())
+      compareIfAccepted(source)
+    }
+  }
+
+public:
+  def this {
+    test("is reported as out of range for Int, not a generic syntax error") {
+      val problems = errors("""
+def main: void {
+  var x: Long = 99999999999
+  IO::println(x)
+}
+""", "Test.on", 10)
+      val expected = MessageBundle::apply("error.parsing.int_literal_out_of_range")
+      val matching = problems.filter((e: onion.compiler.CompileError) -> e.message().contains(expected))
+      assert(!matching.isEmpty(), problems.toString())
+      assert(!joinedMessages(problems, "\n").contains("valid token"))
+    }
+
+    test("is reported as out of range for Long") {
+      val problems = errors("""
+def main: void {
+  var x: Long = 99999999999999999999999999L
+  IO::println(x)
+}
+""", "Test.on", 10)
+      val expected = MessageBundle::apply("error.parsing.long_literal_out_of_range")
+      val matching = problems.filter((e: onion.compiler.CompileError) -> e.message().contains(expected))
+      assert(!matching.isEmpty(), problems.toString())
+    }
+
+    test("is reported as out of range for Byte") {
+      val problems = errors("""
+def main: void {
+  var x: Byte = 999B
+  IO::println(x)
+}
+""", "Test.on", 10)
+      val expected = MessageBundle::apply("error.parsing.byte_literal_out_of_range")
+      val matching = problems.filter((e: onion.compiler.CompileError) -> e.message().contains(expected))
+      assert(!matching.isEmpty(), problems.toString())
+    }
+
+    test("is reported as out of range for Short") {
+      val problems = errors("""
+def main: void {
+  var x: Short = 999999S
+  IO::println(x)
+}
+""", "Test.on", 10)
+      val expected = MessageBundle::apply("error.parsing.short_literal_out_of_range")
+      val matching = problems.filter((e: onion.compiler.CompileError) -> e.message().contains(expected))
+      assert(!matching.isEmpty(), problems.toString())
+    }
+
+    test("is reported on the line it is written on") {
+      val problems = errors(("def main: void {\n  val a = 1\n  val b = 2\n  val c = 3\n  val d = 4\n  println(\"v=#" + "{99999999999}\")\n}\n"), "Test.on", 10)
+      val expected = MessageBundle::apply("error.parsing.int_literal_out_of_range")
+      val matching = problems.filter((e: onion.compiler.CompileError) -> e.message().contains(expected))
+      assert(!matching.isEmpty(), problems.toString())
+      foreach problem in matching {
+        val location = problem.location()!!
+        assertEquals(location.line(), 6)
+        assertEquals(location.column(), 16)
+      }
+    }
+
+    test("still compiles (no false positive)") {
+      val problems = errors("""
+def main: void {
+  var x: Long = 99999999999L
+  IO::println(x)
+}
+""", "Test.on", 10)
+      assert(problems.isEmpty(), problems.toString())
+    }
+
+    rejected("val x: Int = 2147483648", "error.parsing.int_literal_out_of_range")
+    rejected("println(2147483648)", "error.parsing.int_literal_out_of_range")
+    rejected("val x = 1 - 2147483648", "error.parsing.int_literal_out_of_range")
+    rejected("val x = -(2147483648)", "error.parsing.int_literal_out_of_range")
+    rejected("val x = 9223372036854775808L", "error.parsing.long_literal_out_of_range")
+    rejected("val x = 1L - 9223372036854775808L", "error.parsing.long_literal_out_of_range")
+    rejected("val x = -2147483648 as Long", "error.parsing.int_literal_out_of_range")
+    rejected("val x = -9223372036854775808L as Double", "error.parsing.long_literal_out_of_range")
+    rejected("val x = -2147483648.toString()", "error.parsing.int_literal_out_of_range")
+    rejected("val x = -2147483648 / 2", "error.parsing.int_literal_out_of_range")
+    rejected("val x = 3 * -2147483648.hashCode()", "error.parsing.int_literal_out_of_range")
+    accepted("val x: Int = -2147483648")
+    accepted("val x = (-2147483648) * 2")
+    accepted("val x = (-2147483648) as Long")
+    accepted("val x = - -2147483648")
+    accepted("val x = 1 + -2147483648")
+    accepted("val x = 3 * -2147483648")
+    accepted("val x: Int = 0x80000000")
+    accepted("val x: Long = -9223372036854775808L")
+    accepted("val x: Long = 2147483648L")
+    rejected("val x: Byte = 128B", "error.parsing.byte_literal_out_of_range")
+    rejected("val x: Byte = 255B", "error.parsing.byte_literal_out_of_range")
+    rejected("val x: Byte = -129B", "error.parsing.byte_literal_out_of_range")
+    rejected("val x: Byte = 0200B", "error.parsing.byte_literal_out_of_range")
+    rejected("val x: Byte = 0b111111111B", "error.parsing.byte_literal_out_of_range")
+    rejected("val x: Short = 32768S", "error.parsing.short_literal_out_of_range")
+    rejected("val x: Short = 40000S", "error.parsing.short_literal_out_of_range")
+    rejected("val x: Short = -32769S", "error.parsing.short_literal_out_of_range")
+    rejected("val x: Short = 0x10000S", "error.parsing.short_literal_out_of_range")
+    rejected("val x = -128B as Int", "error.parsing.byte_literal_out_of_range")
+    rejected("val x = -(128B)", "error.parsing.byte_literal_out_of_range")
+    rejected("val x = -32768S.toString()", "error.parsing.short_literal_out_of_range")
+    accepted("val x: Byte = 127B")
+    accepted("val x: Byte = -128B")
+    accepted("val x: Byte = 0b11111111B")
+    accepted("val x = (-128B) as Int")
+    accepted("val x: Short = 32767S")
+    accepted("val x: Short = -32768S")
+    accepted("val x: Short = 0xFFFFS")
+    accepted("val x: Short = 0b1000000000000000S")
+  }
+}
+
+new IntegerLiteralOutOfRangeDiagnosticSpec().run()

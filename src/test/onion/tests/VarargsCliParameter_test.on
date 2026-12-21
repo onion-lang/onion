@@ -1,0 +1,77 @@
+import { regression.ShellSuite }
+
+class VarargsCliParameterSpec extends ShellSuite {
+  def compile(code: String): onion.compiler.pipeline.CompilationResult = compileDetailed(code, "Test.on", 10)
+
+  def assertRejected(code: String, errorCode: String, expected: String, line: Int): void {
+    val hit = firstDiagnostic(compile(code).allErrors(), errorCode)
+    assert(hit.message().contains(expected), hit.message())
+    assertEquals(hit.location()!!.line(), line)
+  }
+
+  def mainMessage(name: String, kind: String): String =
+    onion.compiler.toolbox.MessageBundle::apply("error.semantic.mainParameterNotCliConvertible",
+      [name, kind, onion.compiler.ScalarConversions::supportedNames()].toArray(new Object[0]))
+
+public:
+  def this {
+    // "a varargs parameter on a top-level main"
+    test("is E0094 after a scalar, naming the type as String...") {
+      assertRejected("""
+def main(cmd: String, files: String...): void {
+  IO::println("cmd=" + cmd + " n=" + files.length)
+}
+""", "E0094", mainMessage("files", "String..."), 2)
+    }
+
+    test("is E0094 as the only parameter") {
+      assertRejected("""
+def main(args: String...): void {
+  IO::println("n=" + args.length)
+}
+""", "E0094", mainMessage("args", "String..."), 2)
+    }
+
+    test("is E0094 for a non-String element type") {
+      assertRejected("""
+def main(n: Int...): void {
+  IO::println("n=" + n.length)
+}
+""", "E0094", "...", 2)
+    }
+
+    // "a varargs parameter on a tool"
+    test("is E0081, naming the type as String...") {
+      assertRejected("""
+tool lint(files: String...) requires { console } {
+  IO::println("n=" + files.length)
+}
+""", "E0081", onion.compiler.toolbox.MessageBundle::apply("error.semantic.toolParameterNotCliConvertible", ["lint", "files", "String...", onion.compiler.ScalarConversions::supportedNames()].toArray(new Object[0])), 2)
+    }
+
+    // "varargs outside the command line"
+    test("still compiles in a helper function next to an auto-CLI main") {
+      val result = compile("""
+def count(xs: String...): Int = xs.length
+def main(cmd: String): void {
+  IO::println(cmd + count("a", "b"))
+}
+""")
+      assert(!result.hasErrors)
+    }
+
+    test("still compiles a class's static def main(args: String...)") {
+      val result = compile("""
+class App {
+public:
+  static def main(args: String...): void {
+    IO::println("n=" + args.length)
+  }
+}
+""")
+      assert(!result.hasErrors)
+    }
+  }
+}
+
+new VarargsCliParameterSpec().run()

@@ -1,0 +1,29 @@
+import {
+  onion.compiler.toolbox.MessageBundle
+  regression.CompilerSuite
+}
+
+class ToolListParameterDiagnosticSpec extends CompilerSuite {
+  def checkList(kind: String): void {
+    test(kind + " is E0081 with the list-specific message") {
+      val source = """
+tool greet(names: #{kind}) requires { console } {
+  IO::println("hi")
+}
+"""
+      val text = firstMessage(errors(source, "Test.on", 10), "E0081")
+      val expected = MessageBundle::apply("error.semantic.toolListParameter",
+        ["greet", "names", kind].toArray(new Object[0]))
+      assert(text.contains(expected), text)
+      assert(!text.contains("String[]") || kind == "String[]", text)
+    }
+  }
+
+public:
+  def this {
+    checkList("List[String]")
+    checkList("String[]")
+  }
+}
+
+new ToolListParameterDiagnosticSpec().run()

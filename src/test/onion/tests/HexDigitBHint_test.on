@@ -1,0 +1,48 @@
+import {
+  onion.compiler.toolbox.MessageBundle
+  regression.CompilerSuite
+  java.io.StringReader
+  onion.compiler.parser.JJOnionParser
+  onion.compiler.parser.OnionParser
+}
+
+class HexDigitBHintSpec extends CompilerSuite {
+  def checkHint(code: String, expected: Boolean): void {
+    test("hex digit hint " + expected + " for " + code.replace("\n", "; ")) {
+      val messages = errorMessages(code + "\n", "Test.on", 10)
+      assert(!messages.isEmpty(), code)
+      val hint = MessageBundle::apply("suggestion.hexDigitB")
+      assertEquals(String::join("\n", messages).contains(hint), expected)
+    }
+  }
+
+public:
+  def this {
+    checkHint("val x: Byte = 0xFFB", true)
+    checkHint("val bs = new Byte[2]\nbs[0] = 0x80B", true)
+    checkHint("var x: Byte = 1B\nx = -0x80B", true)
+    checkHint("def g(): Byte = 0xFFB", true)
+    checkHint("def f(b: Byte): Int = b\nval y = f(0xFFB)", true)
+    checkHint("class K {\npublic:\n  def m(s: String, b: Byte): Int = b\n}\nval y = new K().m(\"a\", 0x1FFB)", true)
+    checkHint("class K {\npublic:\n  static def m(b: Byte): Int = b\n}\nval y = K::m(0xFFB)", true)
+    checkHint("val x: Byte = 0xFF", false)
+    checkHint("val x: Byte = 4091", false)
+    checkHint("def f(b: Byte): Int = b\nval y = f(0xFF)", false)
+    checkHint("def f(s: String): Int = 0\nval y = f(0xAB)", false)
+    checkHint("val x: String = 0xAB", false)
+
+    test("a hex literal ending in B can still fit a Byte slot") {
+      assert(errors("val bs = new Byte[1]\nbs[0] = 0x1B\n", "Test.on", 10).isEmpty())
+    }
+    test("both parsers agree on hex literals ending in B") {
+      foreach src in ["val x: Int = 0xFFB\n", "val x = -0xAB\n", "val x = 0xab\n"] {
+        assertEquals(OnionParser::parse(src), new JJOnionParser(new StringReader(src)).unit())
+      }
+    }
+    test("the Byte range message does not suggest 0xFF") {
+      assert(!MessageBundle::apply("error.parsing.byte_literal_out_of_range").contains("0xFF"))
+    }
+  }
+}
+
+new HexDigitBHintSpec().run()

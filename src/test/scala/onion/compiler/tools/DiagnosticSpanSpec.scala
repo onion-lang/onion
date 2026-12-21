@@ -1,5 +1,7 @@
 package onion.compiler.tools
 
+import onion.compiler.CompilerTestApi.*
+
 import java.io.StringReader
 
 import onion.compiler.{CompileError, CompilerConfig, OnionCompiler, StreamInputSource}

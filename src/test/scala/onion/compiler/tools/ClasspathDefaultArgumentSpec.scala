@@ -1,5 +1,7 @@
 package onion.compiler.tools
 
+import onion.compiler.CompilerTestApi.*
+
 import java.io.StringReader
 import java.nio.file.Files
 import onion.compiler.{CompilationOutcome, CompilerConfig, OnionCompiler, StreamInputSource}
@@ -26,7 +28,7 @@ class ClasspathDefaultArgumentSpec extends AnyFunSpec {
   private def againstPar(kid: String): CompilationOutcome = {
     val out = Files.createTempDirectory("onion-cp-defaults")
     compile(Seq("."), "Par.on" -> par) match {
-      case CompilationOutcome.Success(classes) =>
+      case CompileSucceeded(classes) =>
         val written = CompiledClassWriter.writeAll(classes.map(c => c.copy(c.className, out.toString, c.content)).asJava)
         assert(written.error == null, String.valueOf(written.error))
       case other => fail(other.toString)
@@ -57,7 +59,7 @@ class ClasspathDefaultArgumentSpec extends AnyFunSpec {
   private def againstCx(kid: String): CompilationOutcome = {
     val out = Files.createTempDirectory("onion-cp-named")
     compile(Seq("."), "Cx.on" -> cx) match {
-      case CompilationOutcome.Success(classes) =>
+      case CompileSucceeded(classes) =>
         val written = CompiledClassWriter.writeAll(classes.map(c => c.copy(c.className, out.toString, c.content)).asJava)
         assert(written.error == null, String.valueOf(written.error))
       case other => fail(other.toString)

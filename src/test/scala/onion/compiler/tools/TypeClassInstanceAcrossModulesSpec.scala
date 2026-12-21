@@ -1,5 +1,7 @@
 package onion.compiler.tools
 
+import onion.compiler.CompilerTestApi.*
+
 import java.io.{ByteArrayOutputStream, PrintStream, StringReader}
 import java.net.URLClassLoader
 import java.nio.file.{Files, Path}
@@ -40,7 +42,7 @@ class TypeClassInstanceAcrossModulesSpec extends AnyFunSpec {
     val config = new CompilerConfig(Seq("."), null, "UTF-8", "", 10)
     val inputs = sources.map { case (name, src) => new StreamInputSource(() => new StringReader(src), name) }
     new OnionCompiler(config).compile(inputs) match {
-      case CompilationOutcome.Success(classes) =>
+      case CompileSucceeded(classes) =>
         val dir: Path = Files.createTempDirectory("onion-tc-2769")
         classes.foreach { c =>
           val f = dir.resolve(c.className.replace('.', '/') + ".class")
@@ -54,7 +56,7 @@ class TypeClassInstanceAcrossModulesSpec extends AnyFunSpec {
         try loader.loadClass(mainClass).getMethod("main", classOf[Array[String]]).invoke(null, Array[String]())
         finally System.setOut(old)
         Right(buffer.toString("UTF-8").trim)
-      case CompilationOutcome.Failure(errors) => Left(errors.map(_.toString).mkString("\n"))
+      case CompileFailed(errors) => Left(errors.map(_.toString).mkString("\n"))
     }
   }
 

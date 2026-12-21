@@ -1,18 +1,11 @@
 module onion.compiler
 
 import {
-  scala.Option as SOption
-  scala.collection.immutable.Seq as SSeq
+  java.util.List
 }
 
-/** Success or failure of a compilation, with extractors for Scala callers. */
+/** The generated classes on success or source diagnostics on failure. */
 sealed interface CompilationOutcome {
-  record Success(classes: SSeq[CompiledClass]) conforms CompilationOutcome {
-  public:
-    static def unapply(value: Success): SOption[SSeq[CompiledClass]] = new scala.Some(value.classes())
-  }
-  record Failure(errors: SSeq[CompileError]) conforms CompilationOutcome {
-  public:
-    static def unapply(value: Failure): SOption[SSeq[CompileError]] = new scala.Some(value.errors())
-  }
+  record Success(classes: List[CompiledClass]) conforms CompilationOutcome
+  record Failure(errors: List[CompileError]) conforms CompilationOutcome
 }

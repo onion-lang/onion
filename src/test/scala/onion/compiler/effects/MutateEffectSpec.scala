@@ -1,5 +1,7 @@
 package onion.compiler.effects
 
+import onion.compiler.CompilerTestApi.*
+
 import scala.jdk.CollectionConverters.*
 import java.io.StringReader
 import onion.compiler.{CompilerConfig, OnionCompiler, StreamInputSource}

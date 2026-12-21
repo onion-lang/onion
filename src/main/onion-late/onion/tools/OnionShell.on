@@ -7,7 +7,6 @@ import {
   java.nio.file.Path
   java.util.ArrayList
   java.util.List
-  scala.jdk.javaapi.CollectionConverters
   onion.compiler.CompiledClass
   onion.compiler.CompilerConfig
   onion.compiler.InputSource
@@ -79,7 +78,7 @@ public:
       DiagnosticRenderer::printDiagnostics(result.diagnostics(), err)
       return failure()
     }
-    return runClasses(CollectionConverters::asJava(result.classes()), args)
+    return runClasses(result.classes(), args)
   }
 
   /** True if the script compiles with no errors; it is not run. */

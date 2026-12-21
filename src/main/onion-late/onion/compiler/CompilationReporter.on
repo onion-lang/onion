@@ -1,6 +1,7 @@
 module onion.compiler
 
 import {
+  java.util.List
   java.io.PrintStream
   onion.compiler.diagnostics.DiagnosticRenderer
 }
@@ -14,29 +15,29 @@ public:
   def this { }
 
   /** Prints `errors` to `out`. */
-  static def printErrors(errors: scala.collection.immutable.Seq[CompileError], out: PrintStream): void {
+  static def printErrors(errors: List[CompileError], out: PrintStream): void {
     DiagnosticRenderer::printErrors(errors, out)
   }
 
   /** Prints `errors` to the console's error stream. */
-  static def printErrors(errors: scala.collection.immutable.Seq[CompileError]): void {
+  static def printErrors(errors: List[CompileError]): void {
     DiagnosticRenderer::printErrors(errors, System::err)
   }
 
   /** `errors` as the lines `printErrors` would print. */
-  static def formatErrors(errors: scala.collection.immutable.Seq[CompileError]): scala.collection.immutable.Seq[String] =
+  static def formatErrors(errors: List[CompileError]): List[String] =
     DiagnosticRenderer::formatErrors(errors)
 }
 
 /** Render a tree dump without running the command-line entry point. */
 final class DiagnosticsPrinter {
 public:
-  static def dumpAst(units: scala.collection.immutable.Seq[AST.CompilationUnit]): Unit =
+  static def dumpAst(units: List[AST.CompilationUnit]): Unit =
     DiagnosticRenderer::dumpAst(units)
-  static def dumpAst(units: scala.collection.immutable.Seq[AST.CompilationUnit], out: PrintStream): Unit =
+  static def dumpAst(units: List[AST.CompilationUnit], out: PrintStream): Unit =
     DiagnosticRenderer::dumpAst(units, out)
-  static def dumpTyped(classes: scala.collection.immutable.Seq[TypedAST.ClassDefinition]): Unit =
+  static def dumpTyped(classes: List[TypedAST.ClassDefinition]): Unit =
     DiagnosticRenderer::dumpTyped(classes)
-  static def dumpTyped(classes: scala.collection.immutable.Seq[TypedAST.ClassDefinition], out: PrintStream): Unit =
+  static def dumpTyped(classes: List[TypedAST.ClassDefinition], out: PrintStream): Unit =
     DiagnosticRenderer::dumpTyped(classes, out)
 }

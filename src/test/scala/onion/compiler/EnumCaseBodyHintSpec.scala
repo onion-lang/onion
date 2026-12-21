@@ -1,5 +1,7 @@
 package onion.compiler
 
+import onion.compiler.CompilerTestApi.*
+
 import org.scalatest.diagrams.Diagrams
 import org.scalatest.funspec.AnyFunSpec
 
@@ -23,7 +25,7 @@ class EnumCaseBodyHintSpec extends AnyFunSpec with Diagrams {
   private def compile(src: String): Either[String, Unit] = {
     val config = new CompilerConfig(List("."), null, "UTF-8", "", 10)
     new OnionCompiler(config).compile(Seq(new StreamInputSource(() => new StringReader(src), "test.on"))) match {
-      case CompilationOutcome.Failure(errors) =>
+      case CompileFailed(errors) =>
         Left(errors.map(e => e.errorCode.fold("")(c => s"[$c] ") + e.message).mkString("\n"))
       case _ => Right(())
     }

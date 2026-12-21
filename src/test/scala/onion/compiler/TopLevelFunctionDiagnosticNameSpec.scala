@@ -1,5 +1,7 @@
 package onion.compiler
 
+import onion.compiler.CompilerTestApi.*
+
 import org.scalatest.funspec.AnyFunSpec
 
 import java.io.StringReader
@@ -17,7 +19,7 @@ class TopLevelFunctionDiagnosticNameSpec extends AnyFunSpec {
   private def errors(src: String, file: String = "main.on"): Seq[CompileError] =
     new OnionCompiler(new CompilerConfig(List("."), null, "UTF-8", "", 10))
       .compile(Seq(new StreamInputSource(() => new StringReader(src), file))) match {
-      case CompilationOutcome.Failure(errs) => errs
+      case CompileFailed(errs) => errs
       case other                            => fail(s"expected a compile failure, got $other")
     }
 

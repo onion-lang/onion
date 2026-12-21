@@ -1,5 +1,7 @@
 package onion.compiler.tools
 
+import onion.compiler.CompilerTestApi.*
+
 import java.io.StringReader
 import onion.compiler.{CompilationOutcome, CompilerConfig, OnionCompiler, StreamInputSource}
 import org.scalatest.funspec.AnyFunSpec
@@ -9,7 +11,7 @@ class TopLevelValConstantSpec extends AnyFunSpec {
   private def runMain(files: (String, String)*): String = {
     val config = new CompilerConfig(Seq("."), null, "UTF-8", "", 10)
     new OnionCompiler(config).compile(files.map { case (n, s) => new StreamInputSource(() => new StringReader(s), n) }) match {
-      case CompilationOutcome.Success(cs) =>
+      case CompileSucceeded(cs) =>
         val loader = new ClassLoader(getClass.getClassLoader) {
           override def findClass(n: String): Class[?] =
             cs.find(_.className == n).map(c => defineClass(n, c.content, 0, c.content.length)).getOrElse(super.findClass(n))

@@ -1,5 +1,7 @@
 package onion.tools.migrate
 
+import onion.compiler.CompilerTestApi.*
+
 import java.io.{ByteArrayOutputStream, PrintStream}
 import java.nio.charset.StandardCharsets.UTF_8
 import java.nio.file.{Files, Path}

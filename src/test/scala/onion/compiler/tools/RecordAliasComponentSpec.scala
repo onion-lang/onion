@@ -1,5 +1,7 @@
 package onion.compiler.tools
 
+import onion.compiler.CompilerTestApi.*
+
 import onion.compiler.{CompilationOutcome, CompilerConfig, OnionCompiler, StreamInputSource}
 import onion.tools.Shell
 import org.objectweb.asm.{ClassReader, ClassVisitor, MethodVisitor, Opcodes}
@@ -106,8 +108,8 @@ class RecordAliasComponentSpec extends AbstractShellSpec {
     new OnionCompiler(CompilerConfig(Seq("."), null, "UTF-8", "", 10)).compile(
       files.map { case (name, src) => new StreamInputSource(() => new StringReader(src), name) }
     ) match {
-      case CompilationOutcome.Success(classes) => Right(classes.map(c => c.className -> c.content).toMap)
-      case CompilationOutcome.Failure(errors)  => Left(errors.map(e => e.code.getOrElse("?") + " " + e.message))
+      case CompileSucceeded(classes) => Right(classes.map(c => c.className -> c.content).toMap)
+      case CompileFailed(errors)  => Left(errors.map(e => e.code.getOrElse("?") + " " + e.message))
     }
 
   /** The descriptors of the public constructors of the class compiled to `bytes`. */

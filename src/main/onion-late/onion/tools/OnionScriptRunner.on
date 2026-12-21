@@ -24,7 +24,6 @@ import {
   java.util.ArrayList
   java.util.Arrays
   java.util.List
-  scala.jdk.javaapi.CollectionConverters
 }
 
 /**
@@ -156,7 +155,7 @@ public:
     if !OnionCompilerOptions::report(config, result, success.options().containsKey(OnionCompilerOptions::SHOW_EFFECTS)) {
       return new ScriptPreparation(-1, null)
     }
-    return new ScriptPreparation(0, new ScriptRunner.Prepared(new File(script).getName(), CollectionConverters::asJava(config.classPath()), CollectionConverters::asJava(result.classes()), scriptArgs))
+    return new ScriptPreparation(0, new ScriptRunner.Prepared(new File(script).getName(), config.classPath(), result.classes(), scriptArgs))
   }
 
   /** The run half of `run`: executes compiled classes in this process. */

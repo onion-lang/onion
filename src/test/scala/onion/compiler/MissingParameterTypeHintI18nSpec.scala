@@ -1,5 +1,7 @@
 package onion.compiler
 
+import onion.compiler.CompilerTestApi.*
+
 import org.scalatest.diagrams.Diagrams
 import org.scalatest.funspec.AnyFunSpec
 
@@ -25,7 +27,7 @@ class MissingParameterTypeHintI18nSpec extends AnyFunSpec with Diagrams {
   private def messages(src: String): String = {
     val config = new CompilerConfig(List("."), null, "UTF-8", "", 10)
     new OnionCompiler(config).compile(Seq(new StreamInputSource(() => new StringReader(src), "test.on"))) match {
-      case CompilationOutcome.Failure(errors) => errors.map(_.message).mkString("\n")
+      case CompileFailed(errors) => errors.map(_.message).mkString("\n")
       case _ => ""
     }
   }

@@ -1,5 +1,7 @@
 package onion.compiler.tools
 
+import onion.compiler.CompilerTestApi.*
+
 import java.io.StringReader
 import onion.compiler.{CompilationOutcome, CompilerConfig, ContractMode, OnionCompiler, StreamInputSource}
 import org.scalatest.funspec.AnyFunSpec
@@ -23,7 +25,7 @@ class InterfaceHistoryRuntimeSpec extends AnyFunSpec {
     it("throws ContractViolation when an implementation breaks it, under --contracts runtime") {
       val config = new CompilerConfig(Seq("."), null, "UTF-8", "", 10).withContracts(ContractMode.Runtime)
       new OnionCompiler(config).compile(Seq(new StreamInputSource(() => new StringReader(src), "Q.on"))) match {
-        case CompilationOutcome.Success(cs) =>
+        case CompileSucceeded(cs) =>
           val loader = new ClassLoader(getClass.getClassLoader) {
             override def findClass(n: String): Class[?] =
               cs.find(_.className == n).map(c => defineClass(n, c.content, 0, c.content.length)).getOrElse(super.findClass(n))

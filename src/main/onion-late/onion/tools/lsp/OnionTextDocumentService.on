@@ -1,6 +1,7 @@
 module onion.tools.lsp
 
 import {
+  java.util.List
   java.net.URI
   java.nio.file.Path
   java.util.ArrayList
@@ -112,10 +113,10 @@ class OnionTextDocumentService conforms TextDocumentService {
             sources.add(new StringInputSource(content, fileName))
             val result = new OnionCompiler(CompilerConfig::forEditor(classpath))
               .compileSources(sources)
-            foreach e in scala.jdk.javaapi.CollectionConverters::asJava(result.diagnostics().errors()) {
+            foreach e in result.diagnostics().errors() {
               diagnostics.add(analysis.errorDiagnostic(e, content))
             }
-            foreach w in scala.jdk.javaapi.CollectionConverters::asJava(result.diagnostics().warnings()) {
+            foreach w in result.diagnostics().warnings() {
               diagnostics.add(analysis.warningDiagnostic(w, content))
             }
           } catch e: Throwable {

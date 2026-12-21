@@ -1,5 +1,7 @@
 package onion.compiler
 
+import onion.compiler.CompilerTestApi.*
+
 import java.io.StringReader
 import java.util.Locale
 import org.scalatest.funspec.AnyFunSpec
@@ -15,7 +17,7 @@ class PredicateMessageSpec extends AnyFunSpec {
   private def e0113(source: String): String = {
     val config = new CompilerConfig(Seq("."), null, "UTF-8", "", 10).withContracts(ContractMode.Check)
     new OnionCompiler(config).compile(Seq(new StreamInputSource(() => new StringReader(source), "C.on"))) match {
-      case CompilationOutcome.Failure(errs) => errs.filter(_.errorCode.contains("E0113")).map(_.message).mkString("\n")
+      case CompileFailed(errs) => errs.filter(_.errorCode.contains("E0113")).map(_.message).mkString("\n")
       case _                                => ""
     }
   }

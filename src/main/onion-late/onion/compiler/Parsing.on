@@ -1,9 +1,9 @@
 module onion.compiler
 
 import {
+  java.util.List
   java.util.ArrayList
   onion.compiler.exceptions.CompilationException
-  scala.jdk.javaapi.CollectionConverters
 }
 
 /**
@@ -20,13 +20,13 @@ public:
     this.fileParsing = new OnionSourceParsing(config.maxErrorReports())
   }
 
-  def process(sources: scala.collection.immutable.Seq[InputSource]): scala.collection.immutable.Seq[AST.CompilationUnit] {
+  def process(sources: List[InputSource]): List[AST.CompilationUnit] {
     val units = new ArrayList[AST.CompilationUnit]()
     val problems = new ArrayList[CompileError]()
-    foreach source: InputSource in CollectionConverters::asJava(sources) {
+    foreach source: InputSource in sources {
       fileParsing.parseFile(source, units, problems)
     }
-    if !problems.isEmpty() { throw new CompilationException(CollectionConverters::asScala(problems).toList()) }
-    return CollectionConverters::asScala(units).toList()
+    if !problems.isEmpty() { throw new CompilationException(problems) }
+    return List::copyOf(units)
   }
 }

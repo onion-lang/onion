@@ -1,5 +1,7 @@
 package onion.tools.project
 
+import onion.compiler.CompilerTestApi.*
+
 import ProjectFixtures.*
 import scala.jdk.CollectionConverters.*
 

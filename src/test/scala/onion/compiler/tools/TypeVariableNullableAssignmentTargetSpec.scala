@@ -1,5 +1,7 @@
 package onion.compiler.tools
 
+import onion.compiler.CompilerTestApi.*
+
 import onion.compiler.{OnionCompiler, CompilerConfig, StreamInputSource, CompilationOutcome, CompileError}
 import onion.tools.Shell
 import java.io.StringReader
@@ -29,7 +31,7 @@ class TypeVariableNullableAssignmentTargetSpec extends AbstractShellSpec {
   private def errors(src: String): Seq[CompileError] = {
     val config = new CompilerConfig(List("."), null, "UTF-8", "", 10)
     new OnionCompiler(config).compile(Seq(new StreamInputSource(() => new StringReader(src), "test.on"))) match {
-      case CompilationOutcome.Failure(errs) => errs
+      case CompileFailed(errs) => errs
       case _ => Seq.empty
     }
   }

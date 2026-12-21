@@ -1,5 +1,7 @@
 package onion.compiler.tools
 
+import onion.compiler.CompilerTestApi.*
+
 import onion.tools.Shell
 import onion.compiler.{CompilationOutcome, CompilerConfig, OnionCompiler, StreamInputSource}
 import java.io.StringReader
@@ -14,7 +16,7 @@ class InstanceMethodAccessSpec extends AbstractShellSpec {
   private def codes(src: String): Seq[String] = {
     val config = new CompilerConfig(List("."), null, "UTF-8", "", 10)
     new OnionCompiler(config).compile(Seq(new StreamInputSource(() => new StringReader(src), "test.on"))) match {
-      case CompilationOutcome.Failure(errors) => errors.map(_.errorCode.getOrElse("?"))
+      case CompileFailed(errors) => errors.map(_.errorCode.getOrElse("?"))
       case _ => Seq.empty
     }
   }

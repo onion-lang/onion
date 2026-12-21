@@ -1,5 +1,7 @@
 package onion.compiler.tools
 
+import onion.compiler.CompilerTestApi.*
+
 import java.io.File
 import java.net.{URL, URLClassLoader}
 import java.nio.file.Files
@@ -31,8 +33,8 @@ class SeparateCompilationGenericsSpec extends AnyFunSpec with Matchers {
   ): Seq[CompiledClass] =
     val config = baseConfig(classPath, outputDirectory)
     new OnionCompiler(config).compile(Seq(StringInputSource(source, name))) match
-      case CompilationOutcome.Success(classes) => classes
-      case CompilationOutcome.Failure(errors) =>
+      case CompileSucceeded(classes) => classes
+      case CompileFailed(errors) =>
         fail(s"compilation of $name failed: " + errors.mkString("; "))
 
   /** Write compiled classes to a directory as real `.class` files. */
@@ -132,11 +134,11 @@ class SeparateCompilationGenericsSpec extends AnyFunSpec with Matchers {
       val rawOutcome =
         new OnionCompiler(rawConfig).compile(Seq(StringInputSource(rawSrc, "RawApp.on")))
       rawOutcome match
-        case CompilationOutcome.Failure(errors) =>
+        case CompileFailed(errors) =>
           val text = errors.mkString("; ")
           text should include("E0066")
           text should not include "E0030"
-        case CompilationOutcome.Success(_) =>
+        case CompileSucceeded(_) =>
           fail("expected raw-generic use of NumBox to be rejected")
 
       // A parameterized use compiles without errors.

@@ -1,5 +1,7 @@
 package onion.compiler
 
+import onion.compiler.CompilerTestApi.*
+
 import org.scalatest.diagrams.Diagrams
 import org.scalatest.funspec.AnyFunSpec
 
@@ -14,7 +16,7 @@ class IterableToListHintSpec extends AnyFunSpec with Diagrams {
     val config = new CompilerConfig(List("."), null, "UTF-8", "", 10)
     val src = "class Main {\npublic:\n  static def main(args: String[]): void {\n" + body + "\n  }\n}\n"
     new OnionCompiler(config).compile(Seq(new StreamInputSource(() => new StringReader(src), "test.on"))) match {
-      case CompilationOutcome.Failure(es) => es.map(_.message).mkString("\n")
+      case CompileFailed(es) => es.map(_.message).mkString("\n")
       case _ => ""
     }
   }

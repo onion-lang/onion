@@ -1,5 +1,7 @@
 package onion.compiler.tools
 
+import onion.compiler.CompilerTestApi.*
+
 import onion.compiler.{CompilerConfig, OnionCompiler, StreamInputSource, CompilationOutcome}
 import onion.tools.Shell
 
@@ -37,7 +39,7 @@ class ExtensionReceiverTypeParameterSpec extends AbstractShellSpec {
 
     it("still reports E0003 (the receiver genuinely doesn't resolve)") {
       compile(src) match {
-        case CompilationOutcome.Failure(errors) =>
+        case CompileFailed(errors) =>
           val codes = errors.flatMap(_.errorCode)
           assert(codes.contains("E0003"), s"expected E0003 in $codes")
         case other => fail(s"expected a compile failure, got: $other")
@@ -46,7 +48,7 @@ class ExtensionReceiverTypeParameterSpec extends AbstractShellSpec {
 
     it("hints at `extension[T] List[T] { ... }` / `extension List[Int] { ... }` instead of just 'check spelling'") {
       compile(src) match {
-        case CompilationOutcome.Failure(errors) =>
+        case CompileFailed(errors) =>
           val messages = errors.map(_.message)
           assert(
             messages.exists(m => m.contains("extension[T] List[T]") && m.contains("extension List[Int]")),

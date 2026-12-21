@@ -31,16 +31,23 @@ What the loop does:
   after the contract checks;
 - records each phase's time and input/output sizes for `--profile-compile`.
 
-## What stays in Scala, and why
+## Embedding the compiler
 
-`OnionCompiler` constructs the pipeline directly. Its `compileSources` method
-accepts a JVM list. The overloads accepting a Scala `Seq` remain available for
-callers that use them.
+`OnionCompiler` accepts file names or a `java.util.List[InputSource]`. The compiler
+configuration takes a JVM list for the classpath and a JVM set for suppressed warnings.
+Phases use JVM lists for source handles, units and classes. A compilation result
+exposes classes, diagnostics and timings directly. `CompilationOutcome.Success`
+and `CompilationOutcome.Failure` are records with `classes()` and `errors()`.
 
-`CompilerConfig` reads the profile settings during the Scala build, so profile
-records live in stage 0. `CompilationOutcome.on` provides nested success and failure
-records with extractors that let Scala callers continue to pattern match. The typing and optimization
-implementations use the Scala `Processor` type.
+For an optional diagnostic value or intermediate artifact, use its `OrNull` accessor.
+For example, `error.errorCodeOrNull()` returns the code when assigned, and
+`result.debugArtifacts().parsedUnitsOrNull()` returns the units after parsing.
+Locations expose `endLineOrNone()` and `endColumnOrNone()` with -1 for a missing end.
+Use `hasSpan()` to check whether both positions are present.
+
+Scala callers can pass `sources.asJava` and read `result.classes().asScala` with
+`scala.jdk.CollectionConverters.*`. The test suite has its own extractors and
+conversions in `CompilerTestApi.scala`. They do not ship with the compiler.
 
 ## A trap for specs
 

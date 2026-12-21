@@ -15,43 +15,39 @@ import {
   java.util.Set
   onion.compiler.pipeline.CompileProfileSettings
   onion.compiler.verification.SampleValues
-  scala.Option as SOption
-  scala.collection.immutable.Seq as SSeq
-  scala.collection.immutable.Set as SSet
-  scala.jdk.javaapi.CollectionConverters
 }
 
 /** Check types and static contracts by default. Verify is reserved for the prover. */
 enum ContractMode {
   Off, Check, Runtime, Verify
 public:
-  static def accepted(): SSeq[ContractMode] =
-    CollectionConverters::asScala([ContractMode::Off, ContractMode::Check, ContractMode::Runtime]).toSeq()
+  static def accepted(): List[ContractMode] =
+    [ContractMode::Off, ContractMode::Check, ContractMode::Runtime]
   static def flagName(mode: ContractMode): String = mode.toString().toLowerCase(java.util.Locale::ROOT)
-  static def fromName(name: String): SOption[ContractMode] {
+  static def fromNameOrNull(name: String): ContractMode? {
     foreach mode in ContractMode::values() {
-      if flagName(mode).equalsIgnoreCase(name) { return SOption::apply(mode) }
+      if flagName(mode).equalsIgnoreCase(name) { return mode }
     }
-    return SOption::empty()
+    return null
   }
   static def isAvailable(mode: ContractMode): Boolean = accepted().contains(mode)
 }
 
 /** Options shared by the editor, command line and in-process builds. */
-record CompilerFlags(verbose: Boolean, warningLevel: WarningLevel, suppressedWarnings: SSet[WarningCategory],
+record CompilerFlags(verbose: Boolean, warningLevel: WarningLevel, suppressedWarnings: java.util.Set[WarningCategory],
                      dumpAst: Boolean, dumpTypedAst: Boolean, compileProfile: CompileProfileSettings, runContracts: Boolean,
                      contractSamples: Int, contractSeed: Long, contractTimeoutMillis: Long, emitDebugInfo: Boolean, contracts: ContractMode) {
 public:
   /** Keep debug symbols and cap a single contract predicate run at ten seconds (#2601). */
   static def defaults(): CompilerFlags {
-    val suppressed = CollectionConverters::asScala(Collections::emptySet[WarningCategory]()).toSet[WarningCategory]()
+    val suppressed = Collections::emptySet[WarningCategory]()
     return new CompilerFlags(false, WarningLevel::On, suppressed, false, false, CompileProfileSettings::disabled(),
       true, SampleValues::DEFAULT_SAMPLES, SampleValues::DEFAULT_SEED, 10000L, true, ContractMode::Check)
   }
 }
 
 final class CompilerConfig {
-  val path: SSeq[String]
+  val path: List[String]
   val parent: String?
   val charset: String
   val output: String
@@ -59,8 +55,8 @@ final class CompilerConfig {
   val flags: CompilerFlags
 
 public:
-  def this(path: SSeq[String], parent: String?, charset: String, output: String, maxErrors: Int, flags: CompilerFlags) {
-    this.path = path
+  def this(path: List[String], parent: String?, charset: String, output: String, maxErrors: Int, flags: CompilerFlags) {
+    this.path = Collections::unmodifiableList(new ArrayList[String](path))
     this.parent = parent
     this.charset = charset
     this.output = output
@@ -68,17 +64,17 @@ public:
     this.flags = flags
   }
 
-  def this(path: SSeq[String], parent: String?, charset: String, output: String, maxErrors: Int) :
+  def this(path: List[String], parent: String?, charset: String, output: String, maxErrors: Int) :
     this(path, parent, charset, output, maxErrors, CompilerFlags::defaults()) { }
 
-  def classPath(): SSeq[String] = path
+  def classPath(): List[String] = path
   def superClass(): String? = parent
   def encoding(): String = charset
   def outputDirectory(): String = output
   def maxErrorReports(): Int = maxErrors
   def verbose(): Boolean = flags.verbose()
   def warningLevel(): WarningLevel = flags.warningLevel()
-  def suppressedWarnings(): SSet[WarningCategory] = flags.suppressedWarnings()
+  def suppressedWarnings(): java.util.Set[WarningCategory] = flags.suppressedWarnings()
   def dumpAst(): Boolean = flags.dumpAst()
   def dumpTypedAst(): Boolean = flags.dumpTypedAst()
   def compileProfile(): CompileProfileSettings = flags.compileProfile()
@@ -93,7 +89,7 @@ public:
 
   def withVerbose(value: Boolean): CompilerConfig = withFlags(flags.copy(verbose = value))
   def withWarningLevel(value: WarningLevel): CompilerConfig = withFlags(flags.copy(warningLevel = value))
-  def withSuppressedWarnings(value: SSet[WarningCategory]): CompilerConfig = withFlags(flags.copy(suppressedWarnings = value))
+  def withSuppressedWarnings(value: java.util.Set[WarningCategory]): CompilerConfig = withFlags(flags.copy(suppressedWarnings = value))
   def withCompileProfile(value: CompileProfileSettings): CompilerConfig = withFlags(flags.copy(compileProfile = value))
   def withRunContracts(value: Boolean): CompilerConfig = withFlags(flags.copy(runContracts = value))
   def withContractTimeoutMillis(value: Long): CompilerConfig = withFlags(flags.copy(contractTimeoutMillis = value))
@@ -110,7 +106,7 @@ public:
   override def hashCode(): Int = Objects::hash(path, parent, charset, output, JInteger::valueOf(maxErrors), flags)
 
   static def basic(path: List[String], parent: String?, charset: String, output: String, maxErrors: Int): CompilerConfig =
-    new CompilerConfig(CollectionConverters::asScala(path).toSeq(), parent, charset, output, maxErrors)
+    new CompilerConfig(path, parent, charset, output, maxErrors)
 
   /** Validation on each keystroke must never execute user code (#346). */
   static def forEditor(path: List[String]): CompilerConfig =
@@ -120,10 +116,10 @@ public:
                       verbose: Boolean, warningLevel: WarningLevel, suppressed: Set[WarningCategory],
                       dumpAst: Boolean, dumpTypedAst: Boolean, profile: CompileProfileSettings,
                       emitDebugInfo: Boolean, seed: Long, samples: Int, contracts: ContractMode): CompilerConfig =
-    new CompilerConfig(CollectionConverters::asScala(path).toSeq(), parent, charset, output, maxErrors,
+    new CompilerConfig(path, parent, charset, output, maxErrors,
       CompilerFlags::defaults().copy(
         verbose = verbose, warningLevel = warningLevel,
-        suppressedWarnings = CollectionConverters::asScala(suppressed).toSet[WarningCategory](),
+        suppressedWarnings = java.util.Set::copyOf(suppressed),
         dumpAst = dumpAst, dumpTypedAst = dumpTypedAst, compileProfile = profile, emitDebugInfo = emitDebugInfo,
         contractSeed = seed, contractSamples = samples, contracts = contracts))
 
@@ -131,9 +127,9 @@ public:
 
   static def withJars(config: CompilerConfig, jars: List[String]): CompilerConfig {
     if jars.isEmpty() { return config }
-    val paths = new ArrayList[String](CollectionConverters::asJava(config.classPath()))
+    val paths = new ArrayList[String](config.classPath())
     paths.addAll(jars)
-    return new CompilerConfig(CollectionConverters::asScala(paths).toSeq(), config.superClass(), config.encoding(),
+    return new CompilerConfig(paths, config.superClass(), config.encoding(),
       config.outputDirectory(), config.maxErrorReports(), config.flags)
   }
 }

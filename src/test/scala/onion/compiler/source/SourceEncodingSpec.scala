@@ -1,5 +1,7 @@
 package onion.compiler.source
 
+import onion.compiler.CompilerTestApi.*
+
 import onion.compiler.{CompilerConfig, OnionCompiler}
 import onion.tools.OnionOptions as CompilerOptions
 import org.scalatest.funsuite.AnyFunSuite

@@ -1,5 +1,7 @@
 package onion.compiler.typing
 
+import scala.jdk.CollectionConverters.*
+
 import onion.compiler.*
 import onion.compiler.typing.session.TypingSession
 
@@ -9,7 +11,7 @@ final class TypingDiagnostics(private val typing: Typing, private val session: T
 
   def finishOrThrow(): Unit = {
     val problems = reporter.getProblems
-    if (problems.nonEmpty) throw new onion.compiler.exceptions.CompilationException(problems.toSeq)
+    if (problems.nonEmpty) throw new onion.compiler.exceptions.CompilationException(problems.toSeq.asJava)
   }
 
   def report(error: SemanticError, location: Location, items: Seq[AnyRef]): Unit = {
@@ -52,5 +54,5 @@ final class TypingDiagnostics(private val typing: Typing, private val session: T
   /** Error count so far; used to checkpoint speculative closure-body typing (issue #316). */
   def problemCount: Int = reporter.problemCount
 
-  def warnings: Seq[CompileWarning] = warningReporter.getWarnings
+  def warnings: Seq[CompileWarning] = warningReporter.getWarnings.asScala.toSeq
 }

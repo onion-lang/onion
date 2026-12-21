@@ -6,8 +6,6 @@ import {
   onion.compiler.CompilerConfig
   onion.compiler.pipeline.CompilerPhase
   onion.compiler.pipeline.PhaseContext
-  scala.collection.immutable.Seq as SSeq
-  scala.jdk.javaapi.CollectionConverters
 }
 
 interface UnitRewriter {
@@ -17,13 +15,13 @@ interface UnitRewriter {
 }
 
 /** Phase 2: lower surface syntax before typing. */
-final class RewritingPhase conforms CompilerPhase[SSeq[AST.CompilationUnit], SSeq[AST.CompilationUnit]] {
+final class RewritingPhase conforms CompilerPhase[List[AST.CompilationUnit], List[AST.CompilationUnit]] {
   val config: CompilerConfig
 public:
   def this(config: CompilerConfig) { this.config = config }
   def name(): String = "Rewriting"
-  def run(input: SSeq[AST.CompilationUnit], ctx: PhaseContext): SSeq[AST.CompilationUnit] = rewrite(config, input)
+  def run(input: List[AST.CompilationUnit], ctx: PhaseContext): List[AST.CompilationUnit] = rewrite(config, input)
   static def create(config: CompilerConfig): UnitRewriter = new OnionRewriting(config)
-  static def rewrite(config: CompilerConfig, input: SSeq[AST.CompilationUnit]): SSeq[AST.CompilationUnit] =
-    CollectionConverters::asScala(create(config).rewriteAll(CollectionConverters::asJava(input))).toSeq()
+  static def rewrite(config: CompilerConfig, input: List[AST.CompilationUnit]): List[AST.CompilationUnit] =
+    create(config).rewriteAll(input)
 }

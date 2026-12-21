@@ -11,14 +11,6 @@ import {
 
 /** Comment parsing, source analysis and HTML rendering for oniondoc. */
 final class OnionDocGeneration {
-  // Only compiler AST values still use Scala collections.
-  static def list[T](xs: scala.collection.immutable.List[T]?): List[T] {
-    if xs == null { return new ArrayList[T]() }
-    return scala.jdk.javaapi.CollectionConverters::asJava(xs!!)
-  }
-
-  static def orNull[T](x: scala.Option[T]): T? = if x.isDefined() { x.get() } else { null }
-
   // ---- Text helpers ----
 
   static def escape(s: String): String = s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")

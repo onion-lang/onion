@@ -39,7 +39,6 @@ import {
   java.util.List
   java.util.Map
   java.util.Set
-  scala.jdk.javaapi.CollectionConverters
 }
 
 /**
@@ -211,11 +210,11 @@ public:
    * already report is printed here, under the same `--warn`/`--Wno` settings.
    */
   static def emitEffects(config: CompilerConfig, result: CompilationResult): void {
-    val typed = result.debugArtifacts().typedClasses()
-    val classes = if typed.isDefined() { typed.get() } else { CollectionConverters::asScala(new ArrayList[TypedAST.ClassDefinition]()).toSeq() }
-    val loaded = EffectTable::forClasspath(CollectionConverters::asJava(config.classPath()))
+    val typed = result.debugArtifacts().typedClassesOrNull()
+    val classes = typed ?: new ArrayList[TypedAST.ClassDefinition]()
+    val loaded = EffectTable::forClasspath(config.classPath())
     val already = new HashSet[List[Object]]()
-    foreach w in CollectionConverters::asJava(result.diagnostics().warnings()) {
+    foreach w in result.diagnostics().warnings() {
       already.add(warningKey(w.category(), w.sourceFile(), w.location()))
     }
     val reporter = new WarningReporter(config.warningLevel(), config.suppressedWarnings())
@@ -228,7 +227,7 @@ public:
         reporter.libraryEffectTableForeignClass(p.source(), at, p.message())
       }
     }
-    foreach w in CollectionConverters::asJava(reporter.getWarnings()) {
+    foreach w in reporter.getWarnings() {
       if !already.contains(warningKey(w.category(), w.sourceFile(), w.location())) {
         System::err.println(DiagnosticRenderer::formatWarning(w))
       }
@@ -237,21 +236,21 @@ public:
     // are charged to each caller that omits the argument, and its name is not one the user
     // wrote (#2548).
     val synthesized = "$" + "default$"
-    foreach me in EffectInference::infer(CollectionConverters::asJava(classes), loaded.table()) {
+    foreach me in EffectInference::infer(classes, loaded.table()) {
       if !me.methodName().contains(synthesized) { System::err.println(me.render()) }
     }
   }
 
   /** `--dump-ast`: the parsed AST, to stderr. Available even if a later phase fails. */
   static def emitAstDump(result: CompilationResult): void {
-    val units = result.debugArtifacts().parsedUnits()
-    if units.isDefined() { DiagnosticRenderer::dumpAst(units.get(), System::err) }
+    val units = result.debugArtifacts().parsedUnitsOrNull()
+    if units != null { DiagnosticRenderer::dumpAst(units, System::err) }
   }
 
   /** `--dump-typed-ast`: the typed AST summary, to stderr. */
   static def emitTypedAstDump(result: CompilationResult): void {
-    val classes = result.debugArtifacts().typedClasses()
-    if classes.isDefined() { DiagnosticRenderer::dumpTyped(classes.get(), System::err) }
+    val classes = result.debugArtifacts().typedClassesOrNull()
+    if classes != null { DiagnosticRenderer::dumpTyped(classes, System::err) }
   }
 
   static def emitProfile(config: CompilerConfig, result: CompilationResult): void {
@@ -323,12 +322,12 @@ public:
       return null
     }
     val value = (param as ValuedParam).value()
-    val parsed = ContractMode::fromName(value)
-    if !parsed.isDefined() {
+    val parsed = ContractMode::fromNameOrNull(value)
+    if parsed == null {
       printError(MessageBundle::apply("error.command.contractsInvalidMode", CONTRACTS, value))
       return null
     }
-    val mode: ContractMode = parsed.get()
+    val mode: ContractMode = parsed
     if ContractMode::isAvailable(mode) { return mode }
     // runtime and verify are reserved names: refuse them rather than accept a mode that checks nothing.
     printError(MessageBundle::apply("error.command.contractsModeNotBuilt", CONTRACTS, ContractMode::flagName(mode)))
@@ -345,12 +344,12 @@ public:
     foreach token in (param as ValuedParam).value().split(",") {
       val name = token.trim()
       if !name.isEmpty() {
-        val category = WarningCategory::fromString(name)
-        if !category.isDefined() {
+        val category = WarningCategory::fromStringOrNull(name)
+        if category == null {
           printError(MessageBundle::apply("error.command.invalidArgument", SUPPRESS_WARNINGS))
           return null
         }
-        categories.add(category.get())
+        categories.add(category)
       }
     }
     return categories

@@ -1,5 +1,7 @@
 package onion.compiler
 
+import onion.compiler.CompilerTestApi.*
+
 import org.scalatest.funspec.AnyFunSpec
 
 import java.io.StringReader
@@ -11,7 +13,7 @@ class ExtensionReceiverDiagnosticNameSpec extends AnyFunSpec {
   private def e0077(src: String): String =
     new OnionCompiler(new CompilerConfig(List("."), null, "UTF-8", "", 10))
       .compile(Seq(new StreamInputSource(() => new StringReader(src), "main.on"))) match {
-      case CompilationOutcome.Failure(errs) =>
+      case CompileFailed(errs) =>
         errs.filter(_.errorCode.contains("E0077")).map(_.message).mkString("\n")
       case other => fail(s"expected a compile failure, got $other")
     }

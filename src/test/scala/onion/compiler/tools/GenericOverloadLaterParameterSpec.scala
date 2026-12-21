@@ -1,5 +1,7 @@
 package onion.compiler.tools
 
+import onion.compiler.CompilerTestApi.*
+
 import onion.compiler.{OnionCompiler, CompilerConfig, StreamInputSource, CompilationOutcome}
 import onion.tools.Shell
 import java.io.StringReader
@@ -14,7 +16,7 @@ class GenericOverloadLaterParameterSpec extends AbstractShellSpec {
   private def errorCodes(src: String): Seq[Option[String]] = {
     val config = new CompilerConfig(List("."), null, "UTF-8", "", 10)
     new OnionCompiler(config).compile(Seq(new StreamInputSource(() => new StringReader(src), "test.on"))) match {
-      case CompilationOutcome.Failure(errs) => errs.map(_.errorCode)
+      case CompileFailed(errs) => errs.map(_.errorCode)
       case _ => Seq.empty
     }
   }

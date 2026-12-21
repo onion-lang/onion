@@ -1,5 +1,7 @@
 package onion.compiler.tools
 
+import onion.compiler.CompilerTestApi.*
+
 import onion.tools.Shell
 
 /**
@@ -254,7 +256,7 @@ class GenericInstanceCallViewInferenceSpec extends AbstractShellSpec {
       val config = new onion.compiler.CompilerConfig(List("."), null, "UTF-8", "", 10)
       new onion.compiler.OnionCompiler(config).compile(Seq(
         new onion.compiler.StreamInputSource(() => new java.io.StringReader(src), "test.on"))) match {
-        case onion.compiler.CompilationOutcome.Failure(errs) => errs
+        case CompileFailed(errs) => errs
         case _ => Seq.empty
       }
     }

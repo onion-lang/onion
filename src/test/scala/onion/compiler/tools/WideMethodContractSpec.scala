@@ -1,5 +1,7 @@
 package onion.compiler.tools
 
+import onion.compiler.CompilerTestApi.*
+
 import onion.compiler.{CompilationOutcome, CompilerConfig, OnionCompiler, StreamInputSource}
 import onion.tools.Shell
 import java.io.StringReader
@@ -41,7 +43,7 @@ class WideMethodContractSpec extends AbstractShellSpec {
     val config = new CompilerConfig(List("."), null, "UTF-8", "", 10)
     new OnionCompiler(config).compile(Seq(new StreamInputSource(
       () => new StringReader(source), "WideMismatch.on"))) match {
-      case CompilationOutcome.Failure(errors) =>
+      case CompileFailed(errors) =>
         val codes = errors.flatMap(_.errorCode).toSet
         assert(codes.contains("E0068"))
         assert(codes.contains("E0037"))

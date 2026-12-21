@@ -1,13 +1,12 @@
 module onion.compiler.typing
 
 import {
+  java.util.List
   java.util.ArrayList
   java.util.Set
   onion.compiler.AST
   onion.compiler.TypedAST
   onion.compiler.Typing
-  scala.collection.immutable.Seq as SSeq
-  scala.jdk.javaapi.CollectionConverters
 }
 
 record DefaultSchedule(held: Int[], roots: String[][], via: String[][], order: Int[])
@@ -82,8 +81,8 @@ final class TypingRun(val typing: Typing) {
   }
 
 public:
-  def process(source: SSeq[AST.CompilationUnit]): SSeq[TypedAST.ClassDefinition] {
-    val units = CollectionConverters::asJava(source).toArray(new AST.CompilationUnit[0])
+  def process(source: List[AST.CompilationUnit]): List[TypedAST.ClassDefinition] {
+    val units = source.toArray(new AST.CompilationUnit[0])
     val session = typing.session()
     val header = new OnionHeaderPass()
     val contracts = new OnionContractPasses()
@@ -104,6 +103,6 @@ public:
     contracts.checkOverrides(host, units)
     if typing.contractsEnabled() { contracts.verifyEnsures(new ContractPassHost(typing, true), units) }
     contracts.checkFraming(host, classes)
-    return typing.finish()
+    return scala.jdk.javaapi.CollectionConverters::asJava(typing.finish())
   }
 }

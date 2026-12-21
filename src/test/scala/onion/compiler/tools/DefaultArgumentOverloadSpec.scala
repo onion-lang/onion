@@ -1,5 +1,7 @@
 package onion.compiler.tools
 
+import onion.compiler.CompilerTestApi.*
+
 import onion.compiler.{CompilationOutcome, CompilerConfig, OnionCompiler, StreamInputSource}
 import onion.tools.Shell
 import java.io.StringReader
@@ -17,7 +19,7 @@ class DefaultArgumentOverloadSpec extends AbstractShellSpec {
   private def errors(src: String): Seq[onion.compiler.CompileError] = {
     val config = new CompilerConfig(List("."), null, "UTF-8", "", 10)
     new OnionCompiler(config).compile(Seq(new StreamInputSource(() => new StringReader(src.stripMargin), "test.on"))) match {
-      case CompilationOutcome.Failure(errors) => errors
+      case CompileFailed(errors) => errors
       case _ => Seq.empty
     }
   }

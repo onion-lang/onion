@@ -1,5 +1,7 @@
 package onion.compiler.diagnostics
 
+import onion.compiler.CompilerTestApi.*
+
 import onion.compiler.*
 import onion.compiler.exceptions.CompilationException
 import org.scalatest.funsuite.AnyFunSuite
@@ -40,8 +42,8 @@ class DiagnosticStateSpec extends AnyFunSuite:
   test("every warning can be suppressed by its code, name or alias"):
     for category <- WarningCategory.values() do
       for spelling <- Seq(category.code, category.name(), category.alias) do
-        assert(WarningCategory.fromString(spelling).contains(category))
-    assert(WarningCategory.fromString("deprecated").contains(WarningCategory.DeprecatedFeature))
-    assert(WarningCategory.fromString("possible-null-deref").contains(WarningCategory.PossibleNullDeref))
-    assert(WarningCategory.fromString("W0029").contains(WarningCategory.UnmarkedNullableOverload))
-    assert(WarningCategory.fromString("unmarked-nullable-override").contains(WarningCategory.UnmarkedNullableOverload))
+        assert(Option(WarningCategory.fromStringOrNull(spelling)).contains(category))
+    assert(Option(WarningCategory.fromStringOrNull("deprecated")).contains(WarningCategory.DeprecatedFeature))
+    assert(Option(WarningCategory.fromStringOrNull("possible-null-deref")).contains(WarningCategory.PossibleNullDeref))
+    assert(Option(WarningCategory.fromStringOrNull("W0029")).contains(WarningCategory.UnmarkedNullableOverload))
+    assert(Option(WarningCategory.fromStringOrNull("unmarked-nullable-override")).contains(WarningCategory.UnmarkedNullableOverload))

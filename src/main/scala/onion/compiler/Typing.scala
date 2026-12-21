@@ -177,7 +177,7 @@ class Typing(config: CompilerConfig) {
     loop(descriptor, 0)
   }
   private val globalState = TypingGlobalState(
-    new ClassTable(classpath(config.classPath), if (ClassTable.classpathFirst) None else Some(ClassTable.shared)),
+    new ClassTable(classpath(config.classPath.asScala.toSeq), if (ClassTable.classpathFirst) None else Some(ClassTable.shared)),
     new AstBindingIndex,
     Map[String, TypeNameResolver](),
     // Identity-keyed for the same reason as AstBindingIndex: a structural key hashes the
@@ -206,7 +206,7 @@ class Typing(config: CompilerConfig) {
    */
   private[compiler] lazy val effectTable: onion.compiler.effects.EffectTable.Table = {
     import onion.compiler.effects.EffectTable.ProblemKind
-    val loaded = onion.compiler.effects.EffectTable.forClasspath(config.classPath.asJava)
+    val loaded = onion.compiler.effects.EffectTable.forClasspath(config.classPath)
     for (p <- loaded.problems.asScala) {
       val at = Location(p.line, 1)
       p.kind match {

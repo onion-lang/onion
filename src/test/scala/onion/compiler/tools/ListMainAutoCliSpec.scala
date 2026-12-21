@@ -1,5 +1,7 @@
 package onion.compiler.tools
 
+import onion.compiler.CompilerTestApi.*
+
 import onion.tools.Shell
 import onion.compiler.{CompilerConfig, OnionCompiler, ScalarConversions, StreamInputSource}
 import onion.compiler.toolbox.Message

@@ -9,33 +9,34 @@ module onion.compiler
 
 import {
   onion.compiler.diagnostics.Diagnostic
-  scala.Option as ScalaOption
 }
 
-record CompilationContext(currentClass: ScalaOption[String], currentMethod: ScalaOption[String], currentPhase: String) {
+record CompilationContext(currentClassOrNull: String?, currentMethodOrNull: String?, currentPhase: String) {
 public:
-  static def empty(): CompilationContext = new CompilationContext(ScalaOption::empty(), ScalaOption::empty(), "typing")
+  static def empty(): CompilationContext = new CompilationContext(null, null, "typing")
 
-  def formatContext(): ScalaOption[String] {
-    if currentClass().isDefined() {
-      val base = "in class " + currentClass().get()
-      if currentMethod().isDefined() { return ScalaOption::apply(base + ", method " + currentMethod().get()) }
-      return ScalaOption::apply(base)
+  def formatContextOrNull(): String? {
+    val owner = currentClassOrNull()
+    val method = currentMethodOrNull()
+    if owner != null {
+      val base = "in class " + owner
+      if method != null { return base + ", method " + method }
+      return base
     }
-    if currentMethod().isDefined() { return ScalaOption::apply("in method " + currentMethod().get()) }
-    return ScalaOption::empty()
+    if method != null { return "in method " + method }
+    return null
   }
 
-  def withClass(name: String): CompilationContext = copy(currentClass = ScalaOption::apply(name))
-  def withMethod(name: String): CompilationContext = copy(currentMethod = ScalaOption::apply(name))
+  def withClass(name: String): CompilationContext = copy(currentClassOrNull = name)
+  def withMethod(name: String): CompilationContext = copy(currentMethodOrNull = name)
   def withPhase(phase: String): CompilationContext = copy(currentPhase = phase)
-  def clearMethod(): CompilationContext = copy(currentMethod = ScalaOption::empty())
-  def clearClass(): CompilationContext = copy(currentClass = ScalaOption::empty(), currentMethod = ScalaOption::empty())
+  def clearMethod(): CompilationContext = copy(currentMethodOrNull = null)
+  def clearClass(): CompilationContext = copy(currentClassOrNull = null, currentMethodOrNull = null)
 }
 
 record CompileWarning(sourceFile: String?, location: Location?, category: WarningCategory, message: String) conforms Diagnostic {
 public:
-  def code(): ScalaOption[String] = ScalaOption::apply(category().code())
+  def codeOrNull(): String? = category().code()
 
   def formatted(): String {
     val at = location()
@@ -45,24 +46,24 @@ public:
 }
 
 final class CompileError(val file: String?, val at: Location?, val text: String,
-                         val number: ScalaOption[String], val ctx: ScalaOption[CompilationContext]) conforms Diagnostic {
+                         val number: String?, val ctx: CompilationContext?) conforms Diagnostic {
 public:
-  def this(file: String?, at: Location?, text: String) : this(file, at, text, ScalaOption::empty[String](), ScalaOption::empty[CompilationContext]()) {}
-  def this(file: String?, at: Location?, text: String, code: ScalaOption[String]) : this(file, at, text, code, ScalaOption::empty[CompilationContext]()) {}
+  def this(file: String?, at: Location?, text: String) : this(file, at, text, null, null) {}
+  def this(file: String?, at: Location?, text: String, code: String?) : this(file, at, text, code, null) {}
 
   def sourceFile(): String? = file
   def location(): Location? = at
   def message(): String = text
-  def code(): ScalaOption[String] = number
-  def errorCode(): ScalaOption[String] = number
-  def context(): ScalaOption[CompilationContext] = ctx
+  def codeOrNull(): String? = number
+  def errorCodeOrNull(): String? = number
+  def contextOrNull(): CompilationContext? = ctx
 
   def withSourceFile(name: String?): CompileError = new CompileError(name, at, text, number, ctx)
 
   def fullMessage(): String {
-    if !ctx.isDefined() { return text }
-    val suffix = ctx.get().formatContext()
-    return if suffix.isDefined() { text + " (" + suffix.get() + ")" } else { text }
+    if ctx == null { return text }
+    val suffix = ctx!!.formatContextOrNull()
+    return if suffix != null { text + " (" + suffix + ")" } else { text }
   }
 
   override def equals(other: Object?): Boolean {

@@ -1,5 +1,7 @@
 package onion.compiler.tools
 
+import onion.compiler.CompilerTestApi.*
+
 import onion.compiler.{CompileError, CompilerConfig, OnionCompiler, StreamInputSource}
 import onion.tools.Shell
 
@@ -22,7 +24,7 @@ class ErrorAvalancheSpec extends AbstractShellSpec {
   private def diagnose(script: String, fileName: String): Vector[CompileError] = {
     val config = new CompilerConfig(Seq(), null, java.nio.charset.Charset.defaultCharset().name(), "", 100)
     val compiler = new OnionCompiler(config)
-    compiler.compileDetailed(Seq(new StreamInputSource(() => new StringReader(script), fileName))).allErrors
+    compiler.compileDetailed(Seq(new StreamInputSource(() => new StringReader(script), fileName))).allErrors.toVector
   }
 
   private def codes(errors: Vector[CompileError]): Vector[String] =

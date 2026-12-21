@@ -12,8 +12,6 @@ import {
   onion.compiler.Location
   onion.compiler.exceptions.CompilationException
   onion.compiler.toolbox.MessageBundle
-  scala.Option as SOption
-  scala.jdk.javaapi.CollectionConverters
 }
 
 /** Rewriting failures and lookup on the configured classpath alone. */
@@ -25,7 +23,7 @@ final class RewriteSupport {
       val found: URLClassLoader? = loaders.get(config)
       if found != null { return found }
       val urls = new ArrayList[URL]()
-      foreach path in CollectionConverters::asJava(config.classPath()) {
+      foreach path in config.classPath() {
         if path != null && !path.isEmpty() {
           try {
             urls.add(new File(path).toURI().toURL())
@@ -45,18 +43,18 @@ public:
     classLoader(config).getResource(fqcn.replace('.', '/') + ".class") != null
 
   static def error(location: Location?, key: String, arguments: List[Object], code: String): CompileError =
-    new CompileError("", location, MessageBundle::apply(key, arguments.toArray()), SOption::apply(code))
+    new CompileError("", location, MessageBundle::apply(key, arguments.toArray()), code)
 
   static def plainError(location: Location?, message: String): CompileError =
     new CompileError("", location, message)
 
   static def failure(errors: List[CompileError]): CompilationException =
-    new CompilationException(CollectionConverters::asScala(errors).toList())
+    new CompilationException(List::copyOf(errors))
 
   /** Only attach the current file to errors that did not already carry one. */
   static def located(e: CompilationException, sourceFile: String): CompilationException {
     val errors = new ArrayList[CompileError]()
-    foreach problem in CollectionConverters::asJava(e.problems()) {
+    foreach problem in e.problems() {
       val path = problem.sourceFile()
       if path == null || path.isEmpty() { errors.add(problem.withSourceFile(sourceFile)) }
       else { errors.add(problem) }

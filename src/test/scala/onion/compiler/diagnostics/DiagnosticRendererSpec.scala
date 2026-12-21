@@ -1,5 +1,7 @@
 package onion.compiler.diagnostics
 
+import onion.compiler.CompilerTestApi.*
+
 import onion.compiler.{CompileError, CompileWarning, Location, WarningCategory}
 import org.scalatest.diagrams.Diagrams
 import org.scalatest.funspec.AnyFunSpec
@@ -23,7 +25,7 @@ class DiagnosticRendererSpec extends AnyFunSpec with Diagrams {
         case Some(ec) => new Location(line, column).withSpan(line, ec)
         case None     => new Location(line, column)
       }
-      val error = CompileError(file.toString, loc, "boom", Some("E9999"))
+      val error = CompileError(file.toString, loc, "boom", "E9999")
       val rendered = DiagnosticRenderer.formatError(error)
       val lines = rendered.split("\\R", -1)
       val sourceLine = lines.find(_.startsWith(s"  $line | ")).getOrElse(fail(s"no source line in:\n$rendered"))
@@ -72,7 +74,7 @@ class DiagnosticRendererSpec extends AnyFunSpec with Diagrams {
 
   it("formats errors without source file paths") {
     val formatted = DiagnosticRenderer.formatErrors(
-      Seq(CompileError("", null, "Internal compiler error", Some("I0000")))
+      Seq(CompileError("", null, "Internal compiler error", "I0000"))
     )
     assert(formatted.exists(_.contains("[I0000] Internal compiler error")))
   }

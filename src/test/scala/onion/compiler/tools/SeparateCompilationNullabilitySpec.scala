@@ -1,5 +1,7 @@
 package onion.compiler.tools
 
+import onion.compiler.CompilerTestApi.*
+
 import java.io.File
 import java.net.URLClassLoader
 import java.nio.file.Files
@@ -68,8 +70,8 @@ class SeparateCompilationNullabilitySpec extends AnyFunSpec with Matchers {
 
   private def compile(source: String, name: String, classPath: Seq[String], out: File): Either[Seq[String], Seq[CompiledClass]] =
     new OnionCompiler(config(classPath, out)).compile(Seq(StringInputSource(source, name))) match
-      case CompilationOutcome.Success(classes) => Right(classes)
-      case CompilationOutcome.Failure(errors)  => Left(errors.map(_.errorCode.getOrElse("syntax")).distinct.sorted)
+      case CompileSucceeded(classes) => Right(classes)
+      case CompileFailed(errors)  => Left(errors.map(_.errorCode.getOrElse("syntax")).distinct.sorted)
 
   private def write(classes: Seq[CompiledClass], dir: File): Unit =
     for c <- classes do

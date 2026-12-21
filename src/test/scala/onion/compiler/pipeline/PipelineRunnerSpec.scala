@@ -1,5 +1,7 @@
 package onion.compiler.pipeline
 
+import onion.compiler.CompilerTestApi.*
+
 import onion.compiler.*
 import onion.compiler.source.SourceHandle
 import org.scalatest.funspec.AnyFunSpec
@@ -37,38 +39,38 @@ class PipelineRunnerSpec extends AnyFunSpec with Matchers {
       // Built reflectively: the record's generic signature names `AST$CompilationUnit`, which Scala
       // cannot resolve as the member of the `AST` object, so a typed constructor call does not compile.
       val phases = newPhases(
-        new CompilerPhase[Seq[SourceHandle], Seq[AST.CompilationUnit]] {
+        new CompilerPhase[java.util.List[SourceHandle], java.util.List[AST.CompilationUnit]] {
           override def name(): String = "Parsing"
-          override def run(input: Seq[SourceHandle], ctx: PhaseContext): Seq[AST.CompilationUnit] = Seq.empty
+          override def run(input: java.util.List[SourceHandle], ctx: PhaseContext): java.util.List[AST.CompilationUnit] = Seq.empty
         },
-        new CompilerPhase[Seq[AST.CompilationUnit], Seq[AST.CompilationUnit]] {
+        new CompilerPhase[java.util.List[AST.CompilationUnit], java.util.List[AST.CompilationUnit]] {
           override def name(): String = "Rewriting"
-          override def run(input: Seq[AST.CompilationUnit], ctx: PhaseContext): Seq[AST.CompilationUnit] =
+          override def run(input: java.util.List[AST.CompilationUnit], ctx: PhaseContext): java.util.List[AST.CompilationUnit] =
             throw new IllegalStateException("boom")
         },
-        new CompilerPhase[Seq[AST.CompilationUnit], onion.compiler.typing.TypingPhaseResult] {
+        new CompilerPhase[java.util.List[AST.CompilationUnit], onion.compiler.typing.TypingPhaseResult] {
           override def name(): String = "Typing"
-          override def run(input: Seq[AST.CompilationUnit], ctx: PhaseContext): onion.compiler.typing.TypingPhaseResult =
+          override def run(input: java.util.List[AST.CompilationUnit], ctx: PhaseContext): onion.compiler.typing.TypingPhaseResult =
             fail("typing phase should not run after a rewriting failure")
         },
-        new CompilerPhase[Seq[TypedAST.ClassDefinition], Seq[TypedAST.ClassDefinition]] {
+        new CompilerPhase[java.util.List[TypedAST.ClassDefinition], java.util.List[TypedAST.ClassDefinition]] {
           override def name(): String = "TailCallOptimization"
-          override def run(input: Seq[TypedAST.ClassDefinition], ctx: PhaseContext): Seq[TypedAST.ClassDefinition] =
+          override def run(input: java.util.List[TypedAST.ClassDefinition], ctx: PhaseContext): java.util.List[TypedAST.ClassDefinition] =
             fail("tail-call optimization should not run after a rewriting failure")
         },
-        new CompilerPhase[Seq[TypedAST.ClassDefinition], Seq[TypedAST.ClassDefinition]] {
+        new CompilerPhase[java.util.List[TypedAST.ClassDefinition], java.util.List[TypedAST.ClassDefinition]] {
           override def name(): String = "MutualRecursionOptimization"
-          override def run(input: Seq[TypedAST.ClassDefinition], ctx: PhaseContext): Seq[TypedAST.ClassDefinition] =
+          override def run(input: java.util.List[TypedAST.ClassDefinition], ctx: PhaseContext): java.util.List[TypedAST.ClassDefinition] =
             fail("mutual recursion optimization should not run after a rewriting failure")
         },
-        new CompilerPhase[Seq[TypedAST.ClassDefinition], Seq[CompiledClass]] {
+        new CompilerPhase[java.util.List[TypedAST.ClassDefinition], java.util.List[CompiledClass]] {
           override def name(): String = "BytecodeGeneration"
-          override def run(input: Seq[TypedAST.ClassDefinition], ctx: PhaseContext): Seq[CompiledClass] =
+          override def run(input: java.util.List[TypedAST.ClassDefinition], ctx: PhaseContext): java.util.List[CompiledClass] =
             fail("bytecode generation should not run after a rewriting failure")
         },
-        new CompilerPhase[Seq[CompiledClass], Seq[CompiledClass]] {
+        new CompilerPhase[java.util.List[CompiledClass], java.util.List[CompiledClass]] {
           override def name(): String = "LawCheck"
-          override def run(input: Seq[CompiledClass], ctx: PhaseContext): Seq[CompiledClass] =
+          override def run(input: java.util.List[CompiledClass], ctx: PhaseContext): java.util.List[CompiledClass] =
             fail("law check should not run after a rewriting failure")
         }
       )

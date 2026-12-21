@@ -1,5 +1,7 @@
 package onion.compiler.typing
 
+import onion.compiler.CompilerTestApi.*
+
 import onion.compiler.*
 import onion.compiler.TypedAST.*
 import org.scalatest.funsuite.AnyFunSuite

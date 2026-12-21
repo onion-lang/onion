@@ -1,5 +1,7 @@
 package onion.compiler.tools
 
+import onion.compiler.CompilerTestApi.*
+
 import onion.compiler.{OnionCompiler, CompilerConfig, StreamInputSource, CompilationOutcome}
 import java.io.StringReader
 
@@ -10,7 +12,7 @@ class DoStepErrorCodeSpec extends AbstractShellSpec {
   private def codes(src: String): Seq[String] = {
     val config = new CompilerConfig(List("."), null, "UTF-8", "", 10)
     new OnionCompiler(config).compile(Seq(new StreamInputSource(() => new StringReader(src), "test.on"))) match {
-      case CompilationOutcome.Failure(errs) => errs.flatMap(_.code)
+      case CompileFailed(errs) => errs.flatMap(_.code)
       case _ => Seq.empty
     }
   }

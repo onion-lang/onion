@@ -15,8 +15,8 @@ jobs:
       with:
         distribution: 'temurin'
         java-version: '21'
-    - name: Bootstrap and run Java tests without sbt
-      run: python3 build.py test-java
+    - name: Bootstrap and test the compiler and LLM battery without sbt
+      run: python3 build.py test
 
   test:
     runs-on: ubuntu-latest

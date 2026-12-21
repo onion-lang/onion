@@ -12,14 +12,11 @@ import {
  * lines starting with `#` or `//` are comments. A line that does not parse fails loudly:
  * a silently dropped entry would turn into a silently wrong verdict downstream.
  */
-final class OnionEffectTableReader conforms EffectTableReader {
+final class EffectTableReader {
   /** Every effect name a table may use, the internal ones last. */
   static val KNOWN: String = "read, write, net, exec, env, clock, rand, console, unknown, mutate"
 
-  static def isEffect(name: String): Boolean {
-    foreach known in KNOWN.split(", ") { if known == name { return true } }
-    return false
-  }
+  static def isEffect(name: String): Boolean = Effect::parse(name).isDefined()
 
   static def hasPair(effects: List[String], operands: List[String], effect: String, operand: String): Boolean {
     for var i: Int = 0; i < effects.size(); i++ {
@@ -35,7 +32,7 @@ final class OnionEffectTableReader conforms EffectTableReader {
   }
 
   /** Reads one non-comment line; false when it failed (the sink has thrown by then). */
-  static def readLine(line: String, number: Int, sink: EffectTableSink): Boolean {
+  static def readLine(line: String, number: Int, sink: EffectTable.Parsed): Boolean {
     val halves = line.split("=", 2)
     if halves.length != 2 {
       sink.fail(number, "missing '=': " + line)
@@ -85,7 +82,7 @@ final class OnionEffectTableReader conforms EffectTableReader {
 public:
   def this { }
 
-  def read(lines: List[String], sink: EffectTableSink): void {
+  def read(lines: List[String], sink: EffectTable.Parsed): void {
     var number = 0
     foreach raw in lines {
       number++

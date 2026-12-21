@@ -12,7 +12,7 @@ import {
   onion.compiler.Modifier
   onion.compiler.TypedAST
   onion.compiler.rewrite.Glue
-  onion.compiler.contracts.ProofResult
+  onion.compiler.contracts.ProofKind
   scala.collection.immutable.List as SList
 }
 
@@ -770,11 +770,9 @@ public:
 
 /**
  * The contract passes of typing, written in Onion: history shapes, the order of defaults, the
- * proofs of an `ensures` and of an override, and the framing rules. Each answers as the Scala
- * pass it replaces, which stays as the stand-in for a compiler built without this class
- * (docs/design/self-hosting-bootstrap.md, "late sources").
+ * proofs of an `ensures` and of an override, and the framing rules.
  */
-final class OnionContractPasses conforms ContractPasses {
+final class OnionContractPasses {
   static def nameOf(x: Object): String = (x as TypedAST.Type).name()
   static def asType(x: Object): TypedAST.Type = x as TypedAST.Type
 
@@ -1025,10 +1023,10 @@ public:
         if m.block() != null && !m.ensuresList().isEmpty() && !trusted(m) {
           val ensures = new ArrayList[AST.Expression](m.ensuresList())
           val answer = host.proveEnsures(m, ensures, invariants, fields, callees, new String[0])
-          if answer.kind() == ProofResult::Proved() {
+          if answer.kind() == ProofKind::Proved {
             // A proof may lean on a class invariant only once something checks it (#2602, #2672).
             val leans = !invariants.isEmpty() &&
-              host.proveEnsures(m, ensures, none, fields, callees, new String[0]).kind() != ProofResult::Proved()
+              host.proveEnsures(m, ensures, none, fields, callees, new String[0]).kind() != ProofKind::Proved
             if !leans {
               host.onProved(cls.name(), m.name(), m.location())
               val text = new StringBuilder()
@@ -1038,7 +1036,7 @@ public:
               }
               host.proved(cls.name() + "." + m.name() + ": " + text.toString())
             }
-          } else if answer.kind() == ProofResult::Counterexample() {
+          } else if answer.kind() == ProofKind::Counterexample {
             val values = shown(answer.before())
             // No bindings means the body breaks the ensures for any input (#3265).
             if values.isEmpty() {
@@ -1114,7 +1112,7 @@ public:
     val posts = new ArrayList[AST.Expression]()
     posts.add(post as AST.Expression)
     val answer = host.proveEnsures(host.withoutRequires(sub), posts, assumed, fields, callees, aliases.toArray(new String[0]))
-    if answer.kind() != ProofResult::Counterexample() { return null }
+    if answer.kind() != ProofKind::Counterexample { return null }
     val items = new Object[2]
     items[0] = sub.name()
     items[1] = shown(answer.before())

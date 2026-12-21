@@ -10,7 +10,7 @@ import {
  * `--effects` and diagnostics print it, a type as `--effects` names it, and the
  * `staticOperands` fragment `--contract` carries for `--plan` (FRICTION F11).
  */
-final class OnionEffectText conforms EffectText {
+final class EffectText {
   internal static def nameOfType(t: Object?): String {
     if t == null { return "?" }
     if t is TypedAST.ArrayType { return nameOfType((t as TypedAST.ArrayType).component()) + "[]" }
@@ -54,6 +54,7 @@ final class OnionEffectText conforms EffectText {
 
 public:
   def this { }
+  static val `instance`: EffectText = new EffectText()
 
   def render(names: String[]): String {
     if names.length == 0 { return "pure" }

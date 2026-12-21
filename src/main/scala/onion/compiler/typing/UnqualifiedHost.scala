@@ -195,7 +195,6 @@ final class UnqualifiedHost private[typing] (
     case Some(other) => other.toString
     case None => null
   }
-  def expressionText(node: AST.Expression): String = onion.compiler.contracts.ExpressionText.of(node)
   /** Under the run-time guard the value on entry is kept in a local: its reference; else `term` itself. */
   def savedOnEntry(term: Term, context: LocalContext): Term = context.oldSaves match {
     case Some(saves) =>

@@ -21,7 +21,6 @@ import {
   scala.Option as SOption
   scala.collection.immutable.Map as SMap
   scala.collection.immutable.Seq as SSeq
-  scala.collection.immutable.Set as SSet
   scala.jdk.javaapi.CollectionConverters
 }
 
@@ -46,19 +45,10 @@ public:
   static def historyAnalysis(config: CompilerConfig, bindings: SOption[SMap[AST.Node, TypedAST.Node]]): HistoryWritePass {
     val path = String::join(java.io.File::pathSeparator, CollectionConverters::asJava(config.classPath()))
     val table = new ClassTable(path, SOption::apply(ClassTable::shared()))
-    return new HistoryWritePass(null, (name: String) -> table.load(name),
-      (node: AST.Node) -> if bindings.isDefined() { bindings.get().get(node) } else { SOption::empty[TypedAST.Node]() })
+    return new HistoryWritePass(null, table, bindings)
   }
 
-  static def before(repro: HistoryWritePass.Repro): Map[String, JInteger] {
-    val values = new java.util.HashMap[String, JInteger]()
-    val entries = repro.before().iterator()
-    while entries.hasNext() {
-      val pair = entries.next()
-      values.put(pair._1(), pair._2() as JInteger)
-    }
-    return values
-  }
+  static def before(repro: HistoryWritePass.Repro): Map[String, JInteger] = repro.before()
 
   static def argNames(repro: HistoryWritePass.Repro): List[String] {
     val names = new ArrayList[String]()
@@ -71,11 +61,11 @@ public:
 final class UnitEffects {
   val typed: SSeq[TypedAST.ClassDefinition]
   val table: EffectTable.Table
-  val effects: SMap[Object, SSet[Effect]]
+  val effects: Map[Object, Set[Effect]]
 
-  static def outsideNames(set: SSet[Effect]): TreeSet[String] {
+  static def outsideNames(set: Set[Effect]): TreeSet[String] {
     val names = new TreeSet[String]()
-    foreach effect in CollectionConverters::asJava(set) {
+    foreach effect in set {
       if effect.name() != "mutate" { names.add(effect.name()) }
     }
     return names
@@ -85,26 +75,26 @@ public:
   def this(config: CompilerConfig, typed: SSeq[TypedAST.ClassDefinition]) {
     this.typed = typed
     this.table = EffectTable::forClasspath(config.classPath()).table()
-    this.effects = EffectInference::inferUnits(typed, table, true)._2()
+    this.effects = EffectInference::inferUnits(typed, table, true).effects()
   }
 
   def outside(unit: Object): TreeSet[String] {
     val found = effects.get(unit)
-    if found.isDefined() { return outsideNames(found.get()) }
+    if found != null { return outsideNames(found) }
     val unknown = new TreeSet[String]()
     unknown.add("unknown")
     return unknown
   }
 
-  def known(unit: Object): Boolean = effects.contains(unit)
+  def known(unit: Object): Boolean = effects.containsKey(unit)
   def classInit(cls: TypedAST.ClassDefinition): Object = new EffectInference.ClassInit(cls)
 
   def firstOutsideCall(body: TypedAST.ActionStatement, owner: TypedAST.ClassDefinition): String? {
     val sites = EffectInference::callSites(body, typed, effects, table, owner, true)
-    foreach site in CollectionConverters::asJava(sites) {
+    foreach site in sites {
       if !outsideNames(site.effects()).isEmpty() {
         val init = site.initializerOf()
-        return if init.isDefined() { "init:" + init.get() } else { "call:" + site.callee() }
+        return if init != null { "init:" + init } else { "call:" + site.callee() }
       }
     }
     return null

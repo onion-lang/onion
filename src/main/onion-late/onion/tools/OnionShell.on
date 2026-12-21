@@ -93,8 +93,7 @@ public:
     val thread = Thread::currentThread()
     val previous: ClassLoader? = thread.getContextClassLoader()
     try {
-      val loader = new OnionClassLoader(classLoader, CollectionConverters::asScala(classpath).toSeq(),
-        CollectionConverters::asScala(classes).toSeq())
+      val loader = new OnionClassLoader(classLoader, classpath, classes)
       thread.setContextClassLoader(loader)
       val search = ScriptEntryPoint::find(loader, names)
       val method = search.method()

@@ -1,0 +1,199 @@
+module onion.compiler.environment
+
+import {
+  java.lang.reflect.Constructor
+  java.lang.reflect.Field
+  java.lang.reflect.Method
+  java.lang.reflect.Type
+  java.util.ArrayList
+  java.util.Collections
+  java.util.Map
+  onion.compiler.ClassTable
+  onion.compiler.MultiTable
+  onion.compiler.OrderedTable
+  onion.compiler.TypedAST
+  scala.collection.immutable.Seq as SSeq
+  scala.jdk.javaapi.CollectionConverters
+}
+
+/** Reflected member signatures are interpreted in the declaring class's generic environment. */
+final class ReflectionRefs {
+public:
+  static def parameters(types: Type[], mapper: ReflectedTypes, env: Map[String, TypedAST.TypeVariableType]): TypedAST.Type[] {
+    val result = new TypedAST.Type[types.length]
+    for var i: Int = 0; i < types.length; i++ { result[i] = mapper.toOnionType(types[i], env) }
+    return result
+  }
+
+  static def names(classes: Class[?][]?): SSeq[String] {
+    val result = new ArrayList[String]()
+    if classes != null {
+      foreach cls in classes { result.add(cls.getName()) }
+    }
+    return CollectionConverters::asScala(result).toList()
+  }
+
+  class ReflectClassType extends TypedAST.AbstractClassType {
+    val klass: Class[?]
+    val table: ClassTable
+    val reader: OnionClassReading
+    val mapper: ReflectedTypes
+    var typeInfo: ParsedParameters? = null
+    var methodsByName: MultiTable[TypedAST.Method]? = null
+    var fieldsByName: OrderedTable[TypedAST.FieldRef]? = null
+    var constructorsFound: TypedAST.ConstructorRef[]? = null
+
+    synchronized def generics(): ParsedParameters {
+      if typeInfo == null {
+        typeInfo = mapper.typeParametersFrom(klass.getTypeParameters() as Type[], Collections::emptyMap())
+      }
+      return typeInfo!!
+    }
+
+    synchronized def methodTable(): MultiTable[TypedAST.Method] {
+      if methodsByName == null {
+        val found = new MultiTable[TypedAST.Method]()
+        val all = klass.getMethods()
+        foreach method in all {
+          if method.getName() != "<init>" && !reader.isShadowedReflectedBridge(method, all) {
+            val owner = table.loadOrNull(method.getDeclaringClass().getName())
+            val env = mapper.typeParameterEnv(owner.typeParameters())
+            found.add(new ReflectedMethod(method, owner, mapper, env))
+          }
+        }
+        methodsByName = found
+      }
+      return methodsByName!!
+    }
+
+    synchronized def fieldTable(): OrderedTable[TypedAST.FieldRef] {
+      if fieldsByName == null {
+        val found = new OrderedTable[TypedAST.FieldRef]()
+        foreach field in klass.getFields() {
+          val owner = table.loadOrNull(field.getDeclaringClass().getName())
+          val env = mapper.typeParameterEnv(owner.typeParameters())
+          found.add(new ReflectedField(field, owner, mapper.toOnionType(field.getGenericType(), env)))
+        }
+        fieldsByName = found
+      }
+      return fieldsByName!!
+    }
+
+  public:
+    def this(klass: Class[?], table: ClassTable) {
+      this.klass = klass
+      this.table = table
+      this.reader = new OnionClassReading()
+      this.mapper = reader.reflectedTypes(table)
+    }
+
+    def isInterface(): Boolean = klass.isInterface()
+    def modifier(): Int = reader.reflectedModifiers(klass.getModifiers())
+    def name(): String = klass.getName()
+    override def typeParameters(): TypedAST.TypeParameter[] = generics().typeParameters().clone() as TypedAST.TypeParameter[]
+
+    def superClass(): TypedAST.ClassType {
+      val generic: Type? = klass.getGenericSuperclass()
+      if generic == null { return table.rootClass() }
+      val mapped = mapper.toOnionType(generic, generics().env())
+      if mapped is TypedAST.ClassType && mapped !== this { return mapped as TypedAST.ClassType }
+      return table.rootClass()
+    }
+
+    def interfaces(): SSeq[TypedAST.ClassType] {
+      val result = new ArrayList[TypedAST.ClassType]()
+      foreach t in klass.getGenericInterfaces() {
+        val mapped = mapper.toOnionType(t, generics().env())
+        if mapped is TypedAST.ClassType { result.add(mapped as TypedAST.ClassType) }
+      }
+      return CollectionConverters::asScala(result).toList()
+    }
+
+    def methods(): SSeq[TypedAST.Method] = CollectionConverters::asScala(methodTable().values()).toList()
+    def methods(name: String): TypedAST.Method[] = methodTable().get(name).toArray(new TypedAST.Method[0])
+    def fields(): TypedAST.FieldRef[] = fieldTable().values().toArray(new TypedAST.FieldRef[0])
+    def field(name: String): TypedAST.FieldRef = fieldTable().getOrNull(name) as TypedAST.FieldRef
+
+    synchronized def constructors(): TypedAST.ConstructorRef[] {
+      if constructorsFound == null {
+        val result = new ArrayList[TypedAST.ConstructorRef]()
+        foreach ctor in klass.getConstructors() {
+          result.add(new ReflectedConstructor(ctor, this, mapper, generics().env()))
+        }
+        constructorsFound = result.toArray(new TypedAST.ConstructorRef[0])
+      }
+      return constructorsFound!!.clone() as TypedAST.ConstructorRef[]
+    }
+
+    override def javaPermittedSubclassNames(): SSeq[String] {
+      try { return ReflectionRefs::names(klass.getPermittedSubclasses()) }
+      catch e: LinkageError { return ReflectionRefs::names(null) }
+    }
+
+    override def memberClassNames(): SSeq[String] {
+      try { return ReflectionRefs::names(klass.getDeclaredClasses()) }
+      catch e: LinkageError { return ReflectionRefs::names(null) }
+      catch e: SecurityException { return ReflectionRefs::names(null) }
+    }
+  }
+}
+
+final class ReflectedMethod conforms TypedAST.Method {
+  val method: Method
+  val owner: TypedAST.ClassType
+  val info: ParsedParameters
+  val types: TypedAST.Type[]
+  val result: TypedAST.Type
+
+public:
+  def this(method: Method, owner: TypedAST.ClassType, mapper: ReflectedTypes, env: Map[String, TypedAST.TypeVariableType]) {
+    this.method = method
+    this.owner = owner
+    this.info = mapper.typeParametersFrom(method.getTypeParameters() as Type[], env)
+    this.types = ReflectionRefs::parameters(method.getGenericParameterTypes(), mapper, info.env())
+    this.result = mapper.toOnionType(method.getGenericReturnType(), info.env())
+  }
+
+  def affiliation(): TypedAST.ClassType = owner
+  override def isJavaOrigin(): Boolean = true
+  def modifier(): Int = new OnionClassReading().reflectedModifiers(method.getModifiers())
+  def name(): String = method.getName()
+  override def isVararg(): Boolean = method.isVarArgs()
+  override def typeParameters(): TypedAST.TypeParameter[] = info.typeParameters()
+  def arguments(): TypedAST.Type[] = types.clone() as TypedAST.Type[]
+  override def argumentCount(): Int = types.length
+  override def argumentTypeAt(index: Int): TypedAST.Type = types[index]
+  def returnType(): TypedAST.Type = result
+  def underlying(): Method = method
+}
+
+final class ReflectedField(val field: Field, val owner: TypedAST.ClassType, val fieldType: TypedAST.Type) conforms TypedAST.FieldRef {
+public:
+  def affiliation(): TypedAST.ClassType = owner
+  def modifier(): Int = new OnionClassReading().reflectedModifiers(field.getModifiers())
+  def name(): String = field.getName()
+  def `type`(): TypedAST.Type = fieldType
+  def underlying(): Field = field
+}
+
+final class ReflectedConstructor conforms TypedAST.ConstructorRef {
+  val constructor: Constructor[?]
+  val owner: TypedAST.ClassType
+  val info: ParsedParameters
+  val types: TypedAST.Type[]
+public:
+  def this(ctor: Constructor[?], owner: TypedAST.ClassType, mapper: ReflectedTypes, env: Map[String, TypedAST.TypeVariableType]) {
+    this.constructor = ctor
+    this.owner = owner
+    this.info = mapper.typeParametersFrom(ctor.getTypeParameters() as Type[], env)
+    this.types = ReflectionRefs::parameters(ctor.getGenericParameterTypes(), mapper, info.env())
+  }
+
+  def affiliation(): TypedAST.ClassType = owner
+  def modifier(): Int = new OnionClassReading().reflectedModifiers(constructor.getModifiers())
+  def name(): String = "<init>"
+  override def isVararg(): Boolean = constructor.isVarArgs()
+  override def typeParameters(): TypedAST.TypeParameter[] = info.typeParameters()
+  def getArgs(): TypedAST.Type[] = types.clone() as TypedAST.Type[]
+  def underlying(): Constructor[?] = constructor
+}

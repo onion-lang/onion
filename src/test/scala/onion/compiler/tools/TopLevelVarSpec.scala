@@ -28,7 +28,8 @@ class TopLevelVarSpec extends AnyFunSpec {
     val result = new OnionCompiler(config)
       .compileDetailed(Seq(new StreamInputSource(() => new StringReader(source), "TopLevelVar.on")))
     assert(!result.hasErrors, s"failed to compile: ${result.allErrors.map(_.message).mkString("; ")}")
-    val loader = new OnionClassLoader(getClass.getClassLoader, Seq("."), result.classes)
+    import scala.jdk.CollectionConverters.*
+    val loader = new OnionClassLoader(this.getClass.getClassLoader, java.util.List.of("."), result.classes.asJava)
     // The synthetic script class is the one carrying `main(String[])`.
     val scriptClass = result.classes.iterator
       .map(c => Class.forName(c.className, true, loader))

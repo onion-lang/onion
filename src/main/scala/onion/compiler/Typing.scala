@@ -243,7 +243,7 @@ class Typing(config: CompilerConfig) {
   /** Under `--contracts runtime` a proved `ensures` needs no guard: take it out of the guarded method. */
   private[compiler] def dropProvedEnsuresGuard(className: String, methodName: String, location: Location): Unit =
     if (config.contracts == ContractMode.Runtime)
-      table_.classes.get(className).foreach { definition =>
+      Option(table_.classes.getOrNull(className)).foreach { definition =>
         definition.ensuresGuards.remove((methodName, location)).foreach { guards =>
           definition.methods.collect { case m: MethodDefinition if m.name == methodName && m.location == location => m }.foreach { m =>
             val kept = m.block.statements.filterNot(st => guards.exists(_ eq st))
@@ -263,7 +263,7 @@ class Typing(config: CompilerConfig) {
     reportMutedRetiredSelf()
     reportMutedLoopJumps()
     diagnostics.finishOrThrow()
-    table_.classes.values.toSeq
+    table_.classes.values.asScala.toSeq
   }
 
   /**
@@ -529,7 +529,7 @@ class Typing(config: CompilerConfig) {
   private[compiler] def problemCount: Int = diagnostics.problemCount
   def warnings: Seq[CompileWarning] = diagnostics.warnings
   def typedBindings: scala.collection.immutable.Map[AST.Node, TypedAST.Node] = session.global.bindings.allTypedBindings
-  def sourceClasses: Array[ClassDefinition] = table_.classes.values.toArray
+  def sourceClasses: Array[ClassDefinition] = table_.classes.values.asScala.toArray
   def topClass: String = {
     val module = unit_.module
     val moduleName = if (module != null) module.name else null

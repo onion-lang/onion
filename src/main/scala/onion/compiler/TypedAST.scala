@@ -517,8 +517,8 @@ object TypedAST {
       staticInitializers_ = initializers
 
     def constructors: Array[TypedAST.ConstructorRef] = constructors_.toArray
-    def methods: Seq[TypedAST.Method] = methods_.values.toSeq
-    def fields: Array[TypedAST.FieldRef] = fields_.values.toArray
+    def methods: Seq[TypedAST.Method] = methods_.values.asScala.toSeq
+    def fields: Array[TypedAST.FieldRef] = fields_.values.asScala.toArray
 
     val fields_ : OrderedTable[TypedAST.FieldRef]     = new OrderedTable[TypedAST.FieldRef]
     val methods_ : MultiTable[TypedAST.Method]        = new MultiTable[TypedAST.Method]
@@ -576,13 +576,13 @@ object TypedAST {
       val cached = methodArrays.get(name)
       if (cached != null) cached
       else {
-        val fresh = methods_.get(name).toArray(using methodTag)
+        val fresh = methods_.get(name).asScala.toArray(using methodTag)
         methodArrays.put(name, fresh)
         fresh
       }
     }
 
-    def field(name: String): TypedAST.FieldRef = fields_.get(name).orNull
+    def field(name: String): TypedAST.FieldRef = fields_.getOrNull(name)
 
     def setSourceFile(sourceFile: String): Unit = this.sourceFile = sourceFile
 

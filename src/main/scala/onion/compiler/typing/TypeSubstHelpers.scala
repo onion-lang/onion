@@ -46,11 +46,8 @@ private[typing] object TypeSubst {
   /** Substitute all argument types of a method */
   def args(method: Method, classSubst: Map[String, Type], methodSubst: Map[String, Type]): Array[Type] = {
     val inOnion = TypeViews.inOnion
-    if (inOnion != null) inOnion.args(method, classSubst, methodSubst) else standInArgs(method, classSubst, methodSubst)
+    inOnion.args(method, classSubst, methodSubst)
   }
-
-  private def standInArgs(method: Method, classSubst: Map[String, Type], methodSubst: Map[String, Type]): Array[Type] =
-    method.arguments.map(tp => apply(tp, classSubst, methodSubst))(using onion.compiler.TypedAST.typeTag)
 
   /**
    * Like [[args]], for checking the arguments of a call already chosen: a
@@ -61,19 +58,8 @@ private[typing] object TypeSubst {
    */
   def paramArgs(method: Method, classSubst: Map[String, Type], methodSubst: Map[String, Type]): Array[Type] = {
     val inOnion = TypeViews.inOnion
-    if (inOnion != null) inOnion.paramArgs(method, classSubst, methodSubst) else standInParamArgs(method, classSubst, methodSubst)
+    inOnion.paramArgs(method, classSubst, methodSubst)
   }
-
-  private def standInParamArgs(method: Method, classSubst: Map[String, Type], methodSubst: Map[String, Type]): Array[Type] =
-    method.arguments.map { tp =>
-      val substituted = apply(tp, classSubst, methodSubst)
-      tp match {
-        case tv: TypeVariableType
-          if tv.nullability == Nullability.Nullable && !methodSubst.contains(tv.name) && !classSubst.contains(tv.name) =>
-          NullableType.of(substituted)
-        case _ => substituted
-      }
-    }(using onion.compiler.TypedAST.typeTag)
 
   /** Wrap term in AsInstanceOf if types differ, otherwise return as-is */
   def withCast(term: Term, targetType: Type): Term =
@@ -112,46 +98,7 @@ private[typing] object TypeSubst {
 
   def specializeFromScrutinee(matched: Type, scrutinee: Type): Type = {
     val inOnion = TypeViews.inOnion
-    if (inOnion != null) inOnion.specializeFromScrutinee(matched, scrutinee) else standInSpecializeFromScrutinee(matched, scrutinee)
+    inOnion.specializeFromScrutinee(matched, scrutinee)
   }
 
-  private def standInSpecializeFromScrutinee(matched: Type, scrutinee: Type): Type = (matched, scrutinee) match {
-    // The common case: the matched class *is* the scrutinee's own class (e.g.
-    // destructuring `Wrap(v)` straight out of a `Wrap[Int]` scrutinee, no
-    // sealed-hierarchy narrowing involved). The scrutinee's type arguments
-    // already line up 1:1 with `raw`'s own type parameters, so this can skip
-    // the ancestor-view unification below entirely -- which only ever
-    // produces an empty-argument self view (AppliedTypeViews's traversal
-    // starting point, not a real parameterization) and would fail to unify.
-    case (raw: ClassType, applied: AppliedClassType)
-      if !raw.isInstanceOf[AppliedClassType] && raw.typeParameters.nonEmpty &&
-        TypeRelations.sameClass(raw, applied.raw) =>
-      AppliedClassType(raw, applied.typeArguments.toList)
-    case (raw: ClassType, applied: AppliedClassType)
-      if !raw.isInstanceOf[AppliedClassType] && raw.typeParameters.nonEmpty =>
-      val solved = scala.collection.mutable.HashMap[String, Type]()
-      val paramNames = raw.typeParameters.map(_.name).toSet
-
-      def unify(formal: Type, actual: Type): Unit = formal match {
-        case tv: TypeVariableType if paramNames.contains(tv.name) =>
-          if (!solved.contains(tv.name)) solved += tv.name -> actual
-        case fa: AppliedClassType =>
-          actual match {
-            case aa: AppliedClassType
-              if TypeRelations.sameClass(fa.raw, aa.raw) && fa.typeArguments.length == aa.typeArguments.length =>
-              fa.typeArguments.zip(aa.typeArguments).foreach((f, a) => unify(f, a))
-            case _ =>
-          }
-        case _ =>
-      }
-
-      AppliedTypeViews.collectAppliedViewsFrom(raw)
-        .collectFirst { case (viewRaw, view) if TypeRelations.sameClass(viewRaw, applied.raw) => view }
-        .foreach(view => unify(view, applied))
-
-      if (raw.typeParameters.forall(tp => solved.contains(tp.name)))
-        AppliedClassType(raw, raw.typeParameters.map(tp => solved(tp.name)).toList)
-      else matched
-    case _ => matched
-  }
 }

@@ -1,7 +1,16 @@
 # Self-hosting: the typing ports
 
-The typing parts written in Onion after those in [self-hosting.md](self-hosting.md). Each keeps
-its Scala code as the stand-in, and `-Donion.standins=check` compares the two.
+The typing parts written in Onion after those in [self-hosting.md](self-hosting.md).
+
+**The stand-ins below are gone (2026-12-21).** The seed compiles these parts before stage 1
+runs (see [self-hosting-bootstrap.md](self-hosting-bootstrap.md), "Removing the stand-ins"),
+so their Scala copies were deleted. These switches no longer exist: `operators` (typing),
+`assignments`, `literals`, `names`, `unqualified`, `typebodies`, `casts`, `elvis`,
+`tryexpressions`, `interpolation`, `addition`, `typingchecks`, `typeviews`,
+`typesubstitution`, `typerelations`, `typejoins`, `overloads`, `narrowings`,
+`assignability`, `typeinference`, `specificity`, `duplicationchecks`, `lowering`, `control`,
+`expressiondispatch`. A missing Onion class is now an internal error. The sections below
+still describe each port; read "stand-in" there as history.
 
 ## Typing: the type arguments of a generic call
 

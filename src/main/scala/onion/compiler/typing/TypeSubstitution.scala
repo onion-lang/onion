@@ -60,19 +60,7 @@ private[compiler] object TypeSubstitution {
    */
   def classSubstitution(tp: Type): scala.collection.immutable.Map[String, Type] = {
     val inOnion = TypeSubstitutions.inOnion
-    if (inOnion != null) inOnion.classSubstitution(tp) else standInClassSubstitution(tp)
-  }
-
-  private def standInClassSubstitution(tp: Type): scala.collection.immutable.Map[String, Type] = receiverView(tp) match {
-    case applied: TypedAST.AppliedClassType =>
-      val rawParams = applied.raw.typeParameters
-      val args = applied.typeArguments.map {
-        case tv: TypedAST.TypeVariableType => tv.resolvedView
-        case other => other
-      }(using onion.compiler.TypedAST.typeTag)
-      rawParams.map(_.name)(using onion.compiler.TypedAST.stringTag).zip(args).toMap
-    case _ =>
-      scala.collection.immutable.Map.empty
+    inOnion.classSubstitution(tp)
   }
 
   /**
@@ -110,63 +98,8 @@ private[compiler] object TypeSubstitution {
    */
   def hierarchySubstitution(receiver: Type, declaring: TypedAST.ClassType, selfReceiver: Boolean = false): scala.collection.immutable.Map[String, Type] = {
     val inOnion = TypeSubstitutions.inOnion
-    if (inOnion != null) inOnion.hierarchySubstitution(receiver, declaring, selfReceiver)
-    else standInHierarchySubstitution(receiver, declaring, selfReceiver)
+    inOnion.hierarchySubstitution(receiver, declaring, selfReceiver)
   }
-
-  private def standInHierarchySubstitution(receiver: Type, declaring: TypedAST.ClassType, selfReceiver: Boolean): scala.collection.immutable.Map[String, Type] = {
-    def rawOf(ct: TypedAST.ClassType): TypedAST.ClassType = ct match {
-      case a: TypedAST.AppliedClassType => a.raw
-      case c => c
-    }
-    val targetName = rawOf(declaring).name
-    // `this` in a generic class's body is the class applied to its own variables:
-    // read raw, a self-call's `Comparable[T]` collapsed to `Comparable[Comparable]`,
-    // which no `T` argument fits (#2547).
-    val self = receiver match {
-      case d: TypedAST.ClassDefinition if selfReceiver => d.selfType
-      case other => other
-    }
-    val direct = classSubstitution(self)
-    val receiverClass = receiverView(self) match {
-      case ct: TypedAST.ClassType => rawOf(ct)
-      case _ => return direct
-    }
-    if (receiverClass.name == targetName) return direct
-
-    def walk(current: TypedAST.ClassType, subst: scala.collection.immutable.Map[String, Type], seen: Set[String]): Option[scala.collection.immutable.Map[String, Type]] = {
-      if (current == null || seen(current.name)) return None
-      if (current.name == targetName) return Some(subst)
-      val parents = Option(current.superClass).toSeq ++ Option(current.interfaces).map(_.toSeq).getOrElse(Seq.empty)
-      parents.iterator.flatMap { parent =>
-        val parentSubst = parent match {
-          case ap: TypedAST.AppliedClassType =>
-            ap.raw.typeParameters.map(_.name)(using onion.compiler.TypedAST.stringTag)
-              .zip(ap.typeArguments.map(arg => substituteType(arg, subst, scala.collection.immutable.Map.empty, defaultToBound = !selfReceiver))(using onion.compiler.TypedAST.typeTag))
-              .toMap
-          case _ => scala.collection.immutable.Map.empty[String, Type]
-        }
-        walk(rawOf(parent), parentSubst, seen + current.name)
-      }.nextOption()
-    }
-    walk(receiverClass, direct, Set.empty).getOrElse(direct)
-  }
-
-  /**
-   * The type an uninstantiated variable collapses to. An F-bounded variable
-   * (`[T extends Comparable[T]]`) collapses to its erased bound: the literal
-   * bound `Comparable[T]` mentions the very variable being dropped, so no
-   * actual argument (`Comparable[Thing]`) could satisfy it.
-   */
-  private def collapsedBound(tv: TypedAST.TypeVariableType): Type =
-    tv.upperBound match {
-      case applied: TypedAST.AppliedClassType
-        if applied.typeArguments.exists {
-          case a: TypedAST.TypeVariableType => a.name == tv.name
-          case _ => false
-        } => applied.raw
-      case bound => bound
-    }
 
   /**
    * Applies type substitution to a type, replacing type variables with their mapped types.
@@ -192,39 +125,7 @@ private[compiler] object TypeSubstitution {
     defaultToBound: Boolean
   ): Type = {
     val inOnion = TypeSubstitutions.inOnion
-    if (inOnion != null) inOnion.substituteType(tp, classSubst, methodSubst, defaultToBound)
-    else standInSubstituteType(tp, classSubst, methodSubst, defaultToBound)
+    inOnion.substituteType(tp, classSubst, methodSubst, defaultToBound)
   }
 
-  private def standInSubstituteType(
-    tp: Type,
-    classSubst: scala.collection.immutable.Map[String, Type],
-    methodSubst: scala.collection.immutable.Map[String, Type],
-    defaultToBound: Boolean
-  ): Type = {
-    def lookup(name: String): Option[Type] = methodSubst.get(name).orElse(classSubst.get(name))
-    tp match {
-      case tv: TypedAST.TypeVariableType =>
-        lookup(tv.name).getOrElse(if (defaultToBound) collapsedBound(tv) else tv)
-      case applied: TypedAST.AppliedClassType =>
-        val newArgs = applied.typeArguments.map(arg => substituteType(arg, classSubst, methodSubst, defaultToBound))(using onion.compiler.TypedAST.typeTag)
-        if (newArgs.sameElements(applied.typeArguments)) applied
-        else TypedAST.AppliedClassType(applied.raw, newArgs.toList)
-      case at: ArrayType =>
-        val newComponent = substituteType(at.component, classSubst, methodSubst, defaultToBound)
-        if (newComponent eq at.component) at
-        else at.table.loadArray(newComponent, at.dimension)
-      case w: TypedAST.WildcardType =>
-        val newUpper = substituteType(w.upperBound, classSubst, methodSubst, defaultToBound)
-        val newLower = w.lowerBound.map(lb => substituteType(lb, classSubst, methodSubst, defaultToBound))
-        if ((newUpper eq w.upperBound) && newLower == w.lowerBound) w
-        else new TypedAST.WildcardType(newUpper, newLower)
-      case n: TypedAST.NullableType =>
-        val newInner = substituteType(n.innerType, classSubst, methodSubst, defaultToBound)
-        if (newInner eq n.innerType) n
-        else TypedAST.NullableType.of(newInner)
-      case other =>
-        other
-    }
-  }
 }

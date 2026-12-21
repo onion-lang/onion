@@ -3,7 +3,7 @@
 ## Current build
 
 The seed is a checked-in compiler built from this repository. Its provenance
-is recorded in [bootstrap/seed/README.md](../../bootstrap/seed/README.md).
+is recorded in `bootstrap/seed/README.md`.
 The seed and the compiler it builds both run without Scala.
 
 1. The seed compiles `src/main/onion` into `stage0-classes`. sbt caches these

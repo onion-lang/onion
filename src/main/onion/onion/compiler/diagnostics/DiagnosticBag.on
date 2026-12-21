@@ -1,0 +1,44 @@
+module onion.compiler.diagnostics
+
+import {
+  java.util.ArrayList
+  onion.compiler.CompileError
+  onion.compiler.CompileWarning
+  scala.collection.immutable.Seq as SSeq
+  scala.collection.immutable.Vector as SVector
+  scala.collection.IterableOnce as SIterableOnce
+  scala.jdk.javaapi.CollectionConverters
+}
+
+/** Immutable snapshots let each phase append its own diagnostics in order. */
+record DiagnosticBag(errors: SVector[CompileError], warnings: SVector[CompileWarning], internals: SVector[CompileError]) {
+public:
+  static def empty(): DiagnosticBag = new DiagnosticBag(new ErrorCollector().result(), new WarningCollector().result(), new ErrorCollector().result())
+
+  def hasErrors(): Boolean = errors.nonEmpty() || internals.nonEmpty()
+  def allErrors(): SVector[CompileError] = errors.appendedAll(internals) as SVector[CompileError]
+  def addErrors(next: SSeq[CompileError]): DiagnosticBag = new DiagnosticBag(errors.appendedAll(next) as SVector[CompileError], warnings, internals)
+  def addWarnings(next: SSeq[CompileWarning]): DiagnosticBag = new DiagnosticBag(errors, warnings.appendedAll(next) as SVector[CompileWarning], internals)
+  def addInternals(next: SSeq[CompileError]): DiagnosticBag = new DiagnosticBag(errors, warnings, internals.appendedAll(next) as SVector[CompileError])
+}
+
+final class DiagnosticException(val bag: DiagnosticBag)
+    extends RuntimeException("Compilation produced " + bag.allErrors().size() + " diagnostic error(s)") {
+public:
+  def diagnostics(): DiagnosticBag = bag
+}
+
+class DiagnosticCollector[T] {
+  val items: ArrayList[T] = new ArrayList[T]()
+public:
+  def this { }
+  def add(value: T): Unit { items.add(value) }
+  def addAll(values: SIterableOnce[T]): Unit {
+    val iter = values.iterator()
+    while iter.hasNext() { add(iter.next()) }
+  }
+  def result(): SVector[T] = CollectionConverters::asScala(items).toVector()
+}
+
+final class ErrorCollector extends DiagnosticCollector[CompileError] { public: def this { } }
+final class WarningCollector extends DiagnosticCollector[CompileWarning] { public: def this { } }

@@ -27,3 +27,16 @@ public:
   static def formatErrors(errors: scala.collection.immutable.Seq[CompileError]): scala.collection.immutable.Seq[String] =
     DiagnosticRenderer::formatErrors(errors)
 }
+
+/** Render a tree dump without running the command-line entry point. */
+final class DiagnosticsPrinter {
+public:
+  static def dumpAst(units: scala.collection.immutable.Seq[AST.CompilationUnit]): Unit =
+    DiagnosticRenderer::dumpAst(units)
+  static def dumpAst(units: scala.collection.immutable.Seq[AST.CompilationUnit], out: PrintStream): Unit =
+    DiagnosticRenderer::dumpAst(units, out)
+  static def dumpTyped(classes: scala.collection.immutable.Seq[TypedAST.ClassDefinition]): Unit =
+    DiagnosticRenderer::dumpTyped(classes)
+  static def dumpTyped(classes: scala.collection.immutable.Seq[TypedAST.ClassDefinition], out: PrintStream): Unit =
+    DiagnosticRenderer::dumpTyped(classes, out)
+}

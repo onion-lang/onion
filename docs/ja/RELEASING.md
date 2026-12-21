@@ -1,19 +1,15 @@
 # Onion のリリース
 
-Onion は **git タグ** をリリースの起点としています。バージョンは [sbt-dynver](https://github.com/sbt/sbt-dynver) によって最新のタグから自動的に導出されるため、`build.sbt` の `version := ...` を手動で更新する必要はありません。
+リリースのバージョンは、作業ツリーがクリーンな状態で HEAD を指す Git タグから取得します。
 
 ## リリースチェックリスト
 
 1. **`main` が両ロケールで green であることを確認する。**
    ```bash
-   sbt shutdown && sbt -Duser.language=en testFull
-   sbt shutdown && sbt -Duser.language=ja testFull
+   python3 build.py test --language en
+   python3 build.py test --language ja
    ```
-   どちらも必要です。診断は二言語で、リリース CI は英語ロケール、ローカル開発は多くの場合
-   `ja_JP` なので、メッセージ文字列を検査するテストは片方でだけ通ることがあります。
-   sbt 2 では `test` が `testQuick` に委譲され、変更のないツリーでは `No tests to run` を
-   返します。また `-D` は**新規起動した**サーバにしか反映されません。そのため `shutdown` と
-   `testFull` なしでは、何も実行していないのに green に見えることがあります。
+   診断メッセージが異なるため、両言語で全件を実行します。
 
 2. **次のバージョンを決める。**
    Onion は [Semantic Versioning](https://semver.org/) に従い、必要に応じてマイルストーンやRCプレリリースを行います。
@@ -69,8 +65,8 @@ Onion は **git タグ** をリリースの起点としています。バージ�
 5. **CI に残りの作業を任せる。**
    [release workflow](https://github.com/onion-lang/onion/blob/main/.github/workflows/release.yml) は以下を実行します。
    - テストスイートの実行
-   - fat jar（`sbt assembly`）と配布用ZIP（`sbt dist`）のビルド
-   - タグがsbtから導出されたバージョンと一致することの確認
+   - fat jar（`python3 build.py assembly`）と配布用ZIP（`python3 build.py dist`）のビルド
+   - タグがチェックアウトしたコミットを指していることの確認
    - fat jarの動作確認
    - SHA-256チェックサムの生成
    - 成果物と自動生成ノート付きGitHubリリースの作成
@@ -90,12 +86,11 @@ Onion は **git タグ** をリリースの起点としています。バージ�
 リリースを作成せずに同じ成果物をローカルでビルドするには:
 
 ```bash
-sbt "assembly; dist"
+python3 build.py release
 ```
 
-出力 (sbt 2 の既定レイアウトではビルド成果物が `target/out/<platform>/<scalaVersion>/<project>/` 以下に配置される):
-- `target/out/jvm/scala-3.3.7/onion/onion-<version>.jar` (fat jar)
-- `target/out/jvm/scala-3.3.7/onion/onion-dist-<version>.zip` (配布用アーカイブ)
+- `target/standalone/onion-assembly.jar`
+- `target/standalone/onion-dist.zip`
 
 ## Maven Central への公開 {#publishing-to-maven-central}
 
@@ -112,30 +107,16 @@ sbt "assembly; dist"
 
 ### 仕組み
 
-- [リリースワークフロー](https://github.com/onion-lang/onion/blob/main/.github/workflows/release.yml)の `publish-central` ジョブが、`release` ジョブの後に
-  同じタグで動きます。署名鍵をインポートして `sbt centralStage sonaUpload` を実行します。
-  `centralStage` はバージョンを検査してから両モジュールの `publishSigned` を
-  `target/sona-staging` に対して実行し、`sonaUpload`（sbt 2 の組み込み）がその
-  ディレクトリを zip にして、1つのデプロイメントとして Central Portal にアップロード
-  します。署名は sbt 2 向けビルドの [sbt-pgp](https://github.com/sbt/sbt-pgp) 2.3.2 が
-  `gpg` コマンドで行います。
-- **既定は手動リリース。** `sonaUpload` はデプロイメントを検証済み・未公開の状態で
-  残します。<https://central.sonatype.com/publishing/deployments> を開いて **Publish**
-  （または **Drop**）を押してください。Central へのリリースは永続的で、削除も差し替えも
-  できないので、最初の何回かは人の目を通します。それが何度か問題なく済んだら、
-  リポジトリ変数 `CENTRAL_AUTO_RELEASE` を `true` にすると（Settings → Secrets and
-  variables → Actions → Variables）、ジョブは待たずに公開する `sonaRelease` を
-  実行するようになります。
-- **シークレットがなければ**、ジョブは「Maven Central publishing skipped」という
-  notice を出して成功するだけで、GitHub リリースには影響しません。4つのシークレットの
-  一部だけが設定されているときは失敗するので、設定の途中で止まっていれば気づけます。
-- **リリースバージョンだけ。** `centralStage`、`publish`、`publishSigned`、
-  `sonaUpload`、`sonaRelease` は、素のリリースバージョン（`0.137.0`、`0.138.0-RC1`）
-  以外を拒否します。タグのないコミットに sbt-dynver が付ける `+<距離>-<sha>`、
-  dirty なツリーの日付サフィックス、`-SNAPSHOT` は、何もビルドする前に失敗します。
-  `publishM2` と `publishLocal` は影響を受けません。
-- ジョブはビルドキャッシュを使わずにタグのソースからビルドし、ステージした
-  ディレクトリを確認用にワークフローの成果物（`maven-central-vX.Y.Z`）として残します。
+`publish-central` はタグのソースから両モジュールをビルドします。
+`python3 project/central.py upload vX.Y.Z` はタグと HEAD の一致を検査し、
+作業ツリーに変更がある場合や SNAPSHOT 版の場合は停止します。
+GPG で各ファイルに署名し、署名を検証してから、`onionjar` でまとめた
+`target/standalone/central-bundle.zip` を [Central Portal API](https://central.sonatype.org/publish/publish-portal-api/) に送信します。
+
+既定は `USER_MANAGED` です。検証が終わったら [Central Portal](https://central.sonatype.com/publishing/deployments)
+で **Publish** または **Drop** を選びます。公開後は差し替えられません。
+リポジトリ変数 `CENTRAL_AUTO_RELEASE` が `true` のときだけ自動公開します。
+4 つのシークレットがすべて未設定なら公開をスキップし、一部だけ設定されている場合は失敗します。
 
 ### 初回だけの準備
 
@@ -183,17 +164,10 @@ sbt "assembly; dist"
 
 ### ローカルでのドライラン
 
-同じステージングをローカルで実行でき、何もアップロードしません。リリースタグの上で
-（または `set ThisBuild / version := "0.0.0-dryrun"` の後で）、使い捨ての鍵を一時的な
-`GNUPGHOME` に置き、そのパスフレーズを `PGP_PASSPHRASE` に入れて:
-
-```bash
-sbt centralStage sonaBundle
-```
-
-`target/sona-staging/org/onion-lang/` に両モジュールができ、
-`target/sona-bundle/bundle.zip` が `sonaUpload` の送るものそのものです。Windows では
-sbt-pgp に Git の gpg を指定します: `set Global / PgpKeys.gpgCommand := "C:/Program Files/Git/usr/bin/gpg.exe"`。
+`python3 build.py maven` で署名前の成果物を確認できます。署名も確認する場合は
+リリースタグをチェックアウトし、GPG 鍵と `PGP_PASSPHRASE` を設定して
+`python3 project/central.py bundle vX.Y.Z` を実行します。出力先は
+`target/standalone/central-bundle.zip` です。アップロードは行いません。
 
 ### アーティファクトへの依存
 

@@ -18,69 +18,12 @@ private[compiler] final class SafeNavigationTypingSupport(
 ) {
   private val overloadSupport = new CallOverloadSupport(calls.typing, calls)
   private val inOnion: SafeNavigations = SafeNavigations.create(new MemberSelectionHost(calls.typing, bodyContext, calls))
-  private def useOnion: Boolean = inOnion != null && !StandIns.forced
 
   def typeSafeMemberSelection(node: AST.SafeMemberSelection, context: LocalContext): Option[Term] =
-    if (useOnion) Option(inOnion.typeSafeMemberSelection(node, context))
-    else standInTypeSafeMemberSelection(node, context)
+    Option(inOnion.typeSafeMemberSelection(node, context))
 
   def typeSafeMethodCall(node: AST.SafeMethodCall, context: LocalContext, expected: Type = null): Option[Term] =
-    if (useOnion) Option(inOnion.typeSafeMethodCall(node, context, expected))
-    else standInTypeSafeMethodCall(node, context, expected)
-
-  private def standInTypeSafeMemberSelection(node: AST.SafeMemberSelection, context: LocalContext): Option[Term] = {
-    val target = calls.typed(node.target, context).getOrElse(null)
-    if (target == null) return None
-
-    calls.normalizeSafeMemberSelectionTarget(node, target).flatMap { resolved =>
-      def buildResolved(r: ResolvedMemberSelection): Term = r match {
-        case ResolvedArrayLengthSelection =>
-          val lengthField = new FieldDefinition(node.location, 0, null, "length", BasicType.INT)
-          new SafeFieldAccess(node.location, resolved.term, lengthField)
-        case ResolvedFieldSelection(field) =>
-          new SafeFieldAccess(node.location, resolved.term, field)
-        case ResolvedGetterSelection(method) =>
-          new SafeCall(node.location, resolved.term, method, Array.empty)
-      }
-      // Resolution order mirrors the plain (non-null-safe) member-selection path
-      // (MemberSelectionTypingSupport): (1) regular field/getter lookup; (2)
-      // zero-arg extension method (property-style `def name: T`); (3) report error.
-      calls.resolveMemberSelection(node, resolved.targetType, node.name, reportErrorIfMissing = false) match {
-        // A static getter reached through `?.` is the same error as `c?.greet()` (#2298);
-        // built as a SafeCall it was an invokevirtual on a static method.
-        case Some(ResolvedGetterSelection(method)) if (method.modifier & AST.M_STATIC) != 0 =>
-          calls.reportIllegalMethodCall(node, method, node.name)
-          None
-        case Some(r) => Some(buildResolved(r))
-        case None =>
-          calls.tryZeroArgExtensionAccessForSafeNav(node, node.name, resolved.term, resolved.targetType, context, null).orElse {
-            calls.resolveMemberSelection(node, resolved.targetType, node.name, reportErrorIfMissing = true)
-              .map(buildResolved)
-          }
-      }
-    }
-  }
-
-  private def standInTypeSafeMethodCall(node: AST.SafeMethodCall, context: LocalContext, expected: Type): Option[Term] = {
-    val target = calls.typed(node.target, context).getOrElse(null)
-    if (target == null) return None
-
-    // An untyped lambda (`xs?.map { x -> x * 2 }`) takes its parameter types from the method,
-    // so it cannot be typed before the method is chosen (#3007).
-    if (untypedClosureIndicesOf(node.args).nonEmpty && !hasNamedArguments(node.args)) {
-      typeSafeMethodCallWithUntypedLambdas(node, target, context, expected) match {
-        case Some(result) => return result
-        case None =>
-      }
-    }
-
-    val params = calls.typedTerms(node.args.toArray, context)
-    if (params == null) return None
-
-    calls.normalizeSafeMethodCallTarget(node, target).flatMap { resolved =>
-      typeSafeMethodCallOnObject(node, resolved.term, resolved.targetType, params, context, expected)
-    }
-  }
+    Option(inOnion.typeSafeMethodCall(node, context, expected))
 
   /** The plain call each `x?.m(..)` with an untyped lambda is typed as, kept per node so that
    *  memoised overload decisions keyed by the call node are found again on a retyping. */

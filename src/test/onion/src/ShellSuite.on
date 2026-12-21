@@ -1,0 +1,33 @@
+module regression
+
+import {
+  onion.test.FunSuite
+  onion.tools.OnionShell
+  onion.tools.ShellOutcome
+}
+
+/** Test an Onion program without loading any external test library. */
+class ShellSuite extends FunSuite {
+  val shell: OnionShell = OnionShell::forClasspath([])
+
+public:
+  def this {}
+
+  def runScript(script: String, file: String): ShellOutcome =
+    shell.run(script, file, new String[0])
+
+  def runScript(script: String, file: String, args: String[]): ShellOutcome =
+    shell.run(script, file, args)
+
+  def assertSuccess(expected: Object?, result: ShellOutcome): void {
+    assert(result.succeeded(), "Shell failed with code " + result.code())
+    assertEquals(result.value(), expected)
+  }
+
+  def assertFailure(expected: Int, result: ShellOutcome): void {
+    assert(!result.succeeded(), "Unexpected success: " + result.value())
+    assertEquals(result.code(), expected)
+  }
+
+  def compiles(script: String, file: String): Boolean = shell.compiles(script, file)
+}

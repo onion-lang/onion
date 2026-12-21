@@ -1,0 +1,47 @@
+import { regression.ShellSuite }
+
+/**
+ * Regression coverage for issue #317: an explicit lambda parameter type that
+ * mismatches the expected function type must report a clean INCOMPATIBLE_TYPE
+ * rather than leaking the synthetic `.call` method / the raw interface's
+ * unsubstituted type variable. Exact-match and inferred-parameter lambdas must
+ * still compile and run (the boxing/type-variable cases a naive check breaks).
+ */
+class LambdaParamMismatchSpec extends ShellSuite {
+public:
+  def this {
+    // lambda explicit parameter type checking
+    test("rejects a String parameter where Int is expected") {
+      assertFailure(-1, runScript("""
+val f: Function1[Int, Int] = (x: String) -> x
+IO::println(f.call(1))
+""", "None"))
+    }
+
+    test("accepts an exact-match Int parameter (primitive/boxed)") {
+      assertSuccess(10, runScript("""
+class Main {
+public:
+  static def main(args: String[]): Int {
+    val f: Function1[Int, Int] = (x: Int) -> x * 2
+    return f.call(5)
+  }
+}
+""", "None"))
+    }
+
+    test("accepts an inferred parameter lambda") {
+      assertSuccess(10, runScript("""
+class Main {
+public:
+  static def main(args: String[]): Int {
+    val f: Function1[Int, Int] = x -> x * 2
+    return f.call(5)
+  }
+}
+""", "None"))
+    }
+  }
+}
+
+new LambdaParamMismatchSpec().run()

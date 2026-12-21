@@ -1,0 +1,128 @@
+import { regression.ShellSuite }
+
+/**
+ * Tests for lambda ergonomics (issue #120): expression bodies,
+ * parameter type inference from the expected function type, the bare
+ * single-parameter form, and function-call syntax on function values.
+ */
+class LambdaErgonomicsSpec extends ShellSuite {
+public:
+  def this {
+    // Lambda expression bodies
+    test("supports an expression body with typed parameters") {
+      val result = runScript("""
+class Test {
+public:
+  static def main(args: String[]): Int {
+    val f = (x: Int) -> x * 2
+    return f(21)
+  }
+}
+""", "ExprBodyLambda.on")
+      assertSuccess(42, result)
+    }
+
+    test("supports multi-parameter expression bodies") {
+      val result = runScript("""
+class Test {
+public:
+  static def main(args: String[]): Int {
+    val add = (a: Int, b: Int) -> a + b
+    return add(40, 2)
+  }
+}
+""", "MultiParamExprBody.on")
+      assertSuccess(42, result)
+    }
+
+    test("still supports block bodies") {
+      val result = runScript("""
+class Test {
+public:
+  static def main(args: String[]): Int {
+    val f = (x: Int) -> { return x + 1; }
+    return f(41)
+  }
+}
+""", "BlockBodyLambda.on")
+      assertSuccess(42, result)
+    }
+
+    // Lambda parameter type inference
+    test("infers parenthesized parameter types from the expected function type") {
+      val result = runScript("""
+class Test {
+public:
+  static def main(args: String[]): Int {
+    val f: Int -> Int = (x) -> x + 1
+    return f(41)
+  }
+}
+""", "InferredParamLambda.on")
+      assertSuccess(42, result)
+    }
+
+    test("supports the bare single-parameter form") {
+      val result = runScript("""
+class Test {
+public:
+  static def main(args: String[]): Int {
+    val f: Int -> Int = x -> x * 10
+    return f(5)
+  }
+}
+""", "BareParamLambda.on")
+      assertSuccess(50, result)
+    }
+
+    test("infers a constructor-argument lambda's parameter types (issue #164)") {
+      val result = runScript("""
+class Calculator {
+  val op: Function2[Int, Int, Int]
+public:
+  def this(f: Function2[Int, Int, Int]) { this.op = f }
+  def apply(a: Int, b: Int): Int = this.op.call(a, b)
+  static def main(args: String[]): Int {
+    val add = new Calculator((x, y) -> x + y)
+    return add.apply(3, 4)
+  }
+}
+""", "CtorLambdaInfer.on")
+      assertSuccess(7, result)
+    }
+
+    test("infers a constructor lambda for a generic class") {
+      val result = runScript("""
+class Holder[T] {
+  val value: T
+  val transform: Function1[T, String]
+public:
+  def this(v: T, t: Function1[T, String]) { this.value = v; this.transform = t }
+  def show(): String = this.transform.call(this.value)
+  static def main(args: String[]): String {
+    val h = new Holder[Int](42, n -> "val=" + n)
+    return h.show()
+  }
+}
+""", "CtorLambdaGeneric.on")
+      assertSuccess("val=42", result)
+    }
+
+    // Function call syntax on values
+    test("calls function values directly and passes them to functions") {
+      val result = runScript("""
+class Test {
+public:
+  static def apply(g: Int -> Int, v: Int): Int { return g(v) }
+  static def main(args: String[]): Int {
+    val f = (x: Int) -> x * 2
+    return f(20) + apply(f, 1)
+  }
+}
+""", "CallableValue.on")
+      assertSuccess(42, result)
+    }
+  }
+}
+
+new LambdaErgonomicsSpec().run()

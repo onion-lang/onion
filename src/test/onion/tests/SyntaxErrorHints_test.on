@@ -1,0 +1,38 @@
+import { regression.ShellSuite }
+
+class SyntaxErrorHintsSpec extends ShellSuite {
+public:
+  def this {
+    // Syntax error hints
+    test("rejects `for x in xs` syntax") {
+      val result = runScript("""
+class Main {
+public:
+  static def main(args: String[]): Int {
+    val xs = [1, 2, 3]
+    for x in xs {
+      println(x)
+    }
+    return 0
+  }
+}
+""", "ForInHint.on")
+      assert(!result.succeeded())
+    }
+
+    test("rejects `if` used as an expression") {
+      val result = runScript("""
+class Main {
+public:
+  static def main(args: String[]): Int {
+    val x = if (true) 1 else 2
+    return x
+  }
+}
+""", "IfExpressionHint.on")
+      assert(!result.succeeded())
+    }
+  }
+}
+
+new SyntaxErrorHintsSpec().run()

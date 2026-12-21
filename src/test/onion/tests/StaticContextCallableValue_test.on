@@ -1,0 +1,43 @@
+import { regression.ShellSuite }
+
+// #3043: `k()` on a function-valued static field (a top-level val, or a
+// `static var`) was E0005 inside a top-level `def` or `static def`.
+class StaticContextCallableValueSpec extends ShellSuite {
+public:
+  def this {
+    test("calls a top-level function-valued val from a top-level def") {
+      val src = """
+val k: () -> Int = () -> 5
+def h(): Int { return k() }
+def main(args: String[]): Int { return h() }
+"""
+      assertSuccess(5, runScript(src, "None"))
+    }
+
+    test("calls a static function-valued var from a static def") {
+      val src = """
+class C {
+public:
+  static var g: (Int) -> Int = (x: Int) -> x + 1
+  static def run(): Int = g(41)
+}
+def main(args: String[]): Int { return C::run() }
+"""
+      assertSuccess(42, runScript(src, "None"))
+    }
+
+    test("still rejects an instance function-valued field from a static def") {
+      val src = """
+class C {
+public:
+  var g: (Int) -> Int = (x: Int) -> x + 1
+  static def run(): Int = g(41)
+}
+def main(args: String[]): Int { return C::run() }
+"""
+      assertFailure(-1, runScript(src, "None"))
+    }
+  }
+}
+
+new StaticContextCallableValueSpec().run()

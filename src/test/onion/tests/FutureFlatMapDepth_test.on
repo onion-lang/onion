@@ -1,0 +1,42 @@
+import { regression.ShellSuite }
+
+/** #2040: a recursive Future::flatMap / do[Future] chain must not overflow the stack. */
+class FutureFlatMapDepthSpec extends ShellSuite {
+public:
+  def this {
+    // recursive Future chains
+    test("flatMap recursion 200000 levels deep completes") {
+      val result = runScript("""
+class Test {
+public:
+  static def chain(n: Int): Future[Int] {
+    if n <= 0 { return Future::successful(0) }
+    return Future::successful(0).flatMap((x: Int) -> Test::chain(n - 1))
+  }
+  static def main(args: String[]): Int {
+    return Test::chain(200000).await()
+  }
+}
+""", "DeepFlatMap.on")
+      assertSuccess(0, result)
+    }
+
+    test("do[Future] recursion 200000 levels deep completes") {
+      val result = runScript("""
+class Test {
+public:
+  static def chain(n: Int): Future[Int] {
+    if n <= 0 { return Future::successful(0) }
+    return do[Future] { x <- Future::successful(1); y <- Test::chain(n - 1); yield x + y }
+  }
+  static def main(args: String[]): Int {
+    return Test::chain(200000).await()
+  }
+}
+""", "DeepDoFuture.on")
+      assertSuccess(200000, result)
+    }
+  }
+}
+
+new FutureFlatMapDepthSpec().run()

@@ -1,0 +1,35 @@
+import { regression.ShellSuite }
+
+class NamedLambdaArgumentSpec extends ShellSuite {
+public:
+  def this {
+    // an untyped lambda passed as a named argument (#2799)
+    test("takes its parameter type from the named parameter") {
+      val result = runScript("""
+class Test {
+public:
+  static def ap(f: (String) -> String, s: String): String { return f(s); }
+  static def main(args: String[]): String {
+    return ap(s = "S", f = (x) -> x + "!");
+  }
+}
+""" + "        ", "None")
+      assertSuccess("S!", result)
+    }
+
+    test("works on an instance method too") {
+      val result = runScript("""
+class Test {
+public:
+  def ap(f: (String) -> String, s: String): String { return f(s); }
+  static def main(args: String[]): String {
+    return new Test().ap(f = (x) -> x + "?", s = "Q");
+  }
+}
+""" + "        ", "None")
+      assertSuccess("Q?", result)
+    }
+  }
+}
+
+new NamedLambdaArgumentSpec().run()

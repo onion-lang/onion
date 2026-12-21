@@ -1,0 +1,49 @@
+import { regression.ShellSuite }
+
+/**
+ * Regression tests for ICE in CapturedVariableCollector when a closure body
+ * contains a StatementTerm (e.g., a block with a val binding followed by an
+ * if-expression).  Previously crashed with MatchError on StatementTerm.
+ */
+class ClosureStatementTermSpec extends ShellSuite {
+public:
+  def this {
+    // closure with StatementTerm in body
+    test("groupBy with val binding and if-expression in closure does not crash") {
+      val result = runScript("""
+import { java.util.*; }
+class Test {
+public:
+  static def main(args: String[]): String {
+    val list: List[String] = ["hello", "world", "hi", "there"]
+    val grouped: Map[String, List[String]] = list.groupBy { s ->
+      val x = s
+      if x != null { x } else { "??" }
+    }
+    return grouped.size.toString()
+  }
+}
+""", "ClosureStatementTerm.on")
+      assertSuccess("4", result)
+    }
+
+    test("captures outer variable from closure with local val binding") {
+      val result = runScript("""
+class Test {
+public:
+  static def main(args: String[]): String {
+    var prefix = "pre"
+    val f = (s: String) -> {
+      val x = s
+      if x != null { prefix + "_" + x } else { prefix + "_null" }
+    }
+    return f("hello")
+  }
+}
+""", "ClosureStatementTermCapture.on")
+      assertSuccess("pre_hello", result)
+    }
+  }
+}
+
+new ClosureStatementTermSpec().run()

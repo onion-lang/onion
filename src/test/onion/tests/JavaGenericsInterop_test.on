@@ -1,0 +1,521 @@
+import { regression.ShellSuite }
+
+class JavaGenericsInteropSpec extends ShellSuite {
+public:
+  def this {
+    // Java generics interop
+    test("accepts type arguments on Java generic classes") {
+      val result = runScript("""
+class JavaList {
+public:
+  static def main(args: String[]): String {
+    val list: ArrayList[String] = new ArrayList[String]
+    list.add("ok")
+    return list.get(0)
+  }
+}
+""", "JavaList.on")
+      assertSuccess("ok", result)
+    }
+
+    test("accepts primitive type arguments using boxing") {
+      val result = runScript("""
+class JavaListInt {
+public:
+  static def main(args: String[]): Int {
+    val list: ArrayList[Int] = new ArrayList[Int]
+    list.add(1)
+    list.add(2)
+    return list.get(0) + list.get(1)
+  }
+}
+""", "JavaListInt.on")
+      assertSuccess(3, result)
+    }
+
+    test("handles Java generic methods") {
+      val result = runScript("""
+class JavaGenericMethod {
+public:
+  static def main(args: String[]): String {
+    val list: List[String] = Collections::singletonList[String]("x")
+    return list.get(0)
+  }
+}
+""", "JavaGenericMethod.on")
+      assertSuccess("x", result)
+    }
+
+    test("handles multiple type arguments") {
+      val result = runScript("""
+class JavaMap {
+public:
+  static def main(args: String[]): String {
+    val map: HashMap[String, String] = new HashMap[String, String]
+    map.put("k", "v")
+    return map.get("k")
+  }
+}
+""", "JavaMap.on")
+      assertSuccess("v", result)
+    }
+
+    test("preserves generic supertypes for applied Java classes") {
+      val result = runScript("""
+class JavaListAsSuper {
+public:
+  static def main(args: String[]): String {
+    val impl: ArrayList[String] = new ArrayList[String]
+    impl.add("ok")
+    val asList: List[String] = impl
+    return asList.get(0)
+  }
+}
+""", "JavaListAsSuper.on")
+      assertSuccess("ok", result)
+    }
+
+    test("supports Collections.copy with wildcards") {
+      val result = runScript("""
+class JavaCollectionsCopy {
+public:
+  static def main(args: String[]): String {
+    val src: ArrayList[String] = new ArrayList[String]
+    src.add("x")
+    val dest: ArrayList[Object] = new ArrayList[Object]
+    dest.add("y")
+
+    Collections::copy[String](dest, src)
+    return "" + dest.get(0)
+  }
+}
+""", "JavaCollectionsCopy.on")
+      assertSuccess("x", result)
+    }
+
+    test("supports Collections.sort with inferred type arguments") {
+      val result = runScript("""
+class JavaCollectionsSort {
+public:
+  static def main(args: String[]): String {
+    val list: ArrayList[String] = new ArrayList[String]
+    list.add("b")
+    list.add("a")
+    Collections::sort(list)
+    return list.get(0)
+  }
+}
+""", "JavaCollectionsSort.on")
+      assertSuccess("a", result)
+    }
+
+    test("supports Collections.max") {
+      val result = runScript("""
+class JavaCollectionsMax {
+public:
+  static def main(args: String[]): String {
+    val list: ArrayList[String] = new ArrayList[String]
+    list.add("b")
+    list.add("a")
+    return Collections::max(list)
+  }
+}
+""", "JavaCollectionsMax.on")
+      assertSuccess("b", result)
+    }
+
+    test("supports Collections.binarySearch") {
+      val result = runScript("""
+class JavaCollectionsBinarySearch {
+public:
+  static def main(args: String[]): String {
+    val list: ArrayList[String] = new ArrayList[String]
+    list.add("b")
+    list.add("a")
+    Collections::sort(list)
+    val idx: Int = Collections::binarySearch(list, "b")
+    return "" + idx
+  }
+}
+""", "JavaCollectionsBinarySearch.on")
+      assertSuccess("1", result)
+    }
+
+    test("supports Collections.reverse with wildcard parameter") {
+      val result = runScript("""
+class JavaCollectionsReverse {
+public:
+  static def main(args: String[]): String {
+    val list: ArrayList[String] = new ArrayList[String]
+    list.add("a")
+    list.add("b")
+    Collections::reverse(list)
+    return list.get(0)
+  }
+}
+""", "JavaCollectionsReverse.on")
+      assertSuccess("b", result)
+    }
+
+    test("infers generic return type for Collections.emptyList") {
+      val result = runScript("""
+class JavaCollectionsEmptyListInferred {
+public:
+  static def main(args: String[]): String {
+    val list: List[String] = Collections::emptyList()
+    return "" + list.isEmpty()
+  }
+}
+""", "JavaCollectionsEmptyListInferred.on")
+      assertSuccess("true", result)
+    }
+
+    test("supports Collections.unmodifiableList") {
+      val result = runScript("""
+class JavaCollectionsUnmodifiableList {
+public:
+  static def main(args: String[]): String {
+    val src: ArrayList[String] = new ArrayList[String]
+    src.add("ok")
+    val v: List[String] = Collections::unmodifiableList(src)
+    return v.get(0)
+  }
+}
+""", "JavaCollectionsUnmodifiableList.on")
+      assertSuccess("ok", result)
+    }
+
+    test("supports Collections.min") {
+      val result = runScript("""
+class JavaCollectionsMin {
+public:
+  static def main(args: String[]): String {
+    val list: ArrayList[String] = new ArrayList[String]
+    list.add("b")
+    list.add("a")
+    return Collections::min(list)
+  }
+}
+""", "JavaCollectionsMin.on")
+      assertSuccess("a", result)
+    }
+
+    test("supports Collections.swap") {
+      val result = runScript("""
+class JavaCollectionsSwap {
+public:
+  static def main(args: String[]): String {
+    val list: ArrayList[String] = new ArrayList[String]
+    list.add("a")
+    list.add("b")
+    Collections::swap(list, 0, 1)
+    return list.get(0)
+  }
+}
+""", "JavaCollectionsSwap.on")
+      assertSuccess("b", result)
+    }
+
+    test("supports Collections.fill with lower-bounded wildcard") {
+      val result = runScript("""
+class JavaCollectionsFill {
+public:
+  static def main(args: String[]): String {
+    val list: ArrayList[Object] = new ArrayList[Object]
+    list.add(new Object)
+    list.add(new Object)
+    Collections::fill(list, "x")
+    return "" + list.get(0)
+  }
+}
+""", "JavaCollectionsFill.on")
+      assertSuccess("x", result)
+    }
+
+    test("supports Collections.replaceAll") {
+      val result = runScript("""
+class JavaCollectionsReplaceAll {
+public:
+  static def main(args: String[]): String {
+    val list: ArrayList[String] = new ArrayList[String]
+    list.add("a")
+    list.add("b")
+    Collections::replaceAll(list, "a", "x")
+    return list.get(0)
+  }
+}
+""", "JavaCollectionsReplaceAll.on")
+      assertSuccess("x", result)
+    }
+
+    test("supports Collections.frequency") {
+      val result = runScript("""
+class JavaCollectionsFrequency {
+public:
+  static def main(args: String[]): String {
+    val list: ArrayList[String] = new ArrayList[String]
+    list.add("a")
+    list.add("b")
+    list.add("a")
+    return "" + Collections::frequency(list, "a")
+  }
+}
+""", "JavaCollectionsFrequency.on")
+      assertSuccess("2", result)
+    }
+
+    test("supports Collections.disjoint") {
+      val result = runScript("""
+class JavaCollectionsDisjoint {
+public:
+  static def main(args: String[]): String {
+    val a: ArrayList[String] = new ArrayList[String]
+    a.add("a")
+    val b: ArrayList[String] = new ArrayList[String]
+    b.add("b")
+    b.add("a")
+    return "" + Collections::disjoint(a, b)
+  }
+}
+""", "JavaCollectionsDisjoint.on")
+      assertSuccess("false", result)
+    }
+
+    test("supports Collections.indexOfSubList") {
+      val result = runScript("""
+class JavaCollectionsIndexOfSubList {
+public:
+  static def main(args: String[]): String {
+    val list: ArrayList[String] = new ArrayList[String]
+    list.add("a")
+    list.add("b")
+    list.add("c")
+    val sub: ArrayList[String] = new ArrayList[String]
+    sub.add("b")
+    sub.add("c")
+    return "" + Collections::indexOfSubList(list, sub)
+  }
+}
+""", "JavaCollectionsIndexOfSubList.on")
+      assertSuccess("1", result)
+    }
+
+    test("supports Collections.lastIndexOfSubList") {
+      val result = runScript("""
+class JavaCollectionsLastIndexOfSubList {
+public:
+  static def main(args: String[]): String {
+    val list: ArrayList[String] = new ArrayList[String]
+    list.add("a")
+    list.add("b")
+    list.add("c")
+    list.add("b")
+    list.add("c")
+    val sub: ArrayList[String] = new ArrayList[String]
+    sub.add("b")
+    sub.add("c")
+    return "" + Collections::lastIndexOfSubList(list, sub)
+  }
+}
+""", "JavaCollectionsLastIndexOfSubList.on")
+      assertSuccess("3", result)
+    }
+
+    test("supports Collections.rotate") {
+      val result = runScript("""
+class JavaCollectionsRotate {
+public:
+  static def main(args: String[]): String {
+    val list: ArrayList[String] = new ArrayList[String]
+    list.add("a")
+    list.add("b")
+    list.add("c")
+    Collections::rotate(list, 1)
+    return list.get(0) + list.get(1) + list.get(2)
+  }
+}
+""", "JavaCollectionsRotate.on")
+      assertSuccess("cab", result)
+    }
+
+    test("supports Collections.synchronizedList") {
+      val result = runScript("""
+class JavaCollectionsSynchronizedList {
+public:
+  static def main(args: String[]): String {
+    val src: ArrayList[String] = new ArrayList[String]
+    src.add("ok")
+    val v: List[String] = Collections::synchronizedList(src)
+    return v.get(0)
+  }
+}
+""", "JavaCollectionsSynchronizedList.on")
+      assertSuccess("ok", result)
+    }
+
+    test("supports Collections.emptyList") {
+      val result = runScript("""
+class JavaCollectionsEmptyList {
+public:
+  static def main(args: String[]): String {
+    val v: List[String] = Collections::emptyList[String]()
+    return "" + v.isEmpty
+  }
+}
+""", "JavaCollectionsEmptyList.on")
+      assertSuccess("true", result)
+    }
+
+    test("infers type arguments for Collections.emptyList from the expected type") {
+      val result = runScript("""
+class JavaCollectionsEmptyListInferred {
+public:
+  static def main(args: String[]): String {
+    val v: List[String] = Collections::emptyList()
+    return "" + v.isEmpty
+  }
+}
+""", "JavaCollectionsEmptyListInferred.on")
+      assertSuccess("true", result)
+    }
+
+    test("supports Collections.nCopies") {
+      val result = runScript("""
+class JavaCollectionsNCopies {
+public:
+  static def main(args: String[]): String {
+    val v: List[String] = Collections::nCopies(3, "x")
+    return v.get(2)
+  }
+}
+""", "JavaCollectionsNCopies.on")
+      assertSuccess("x", result)
+    }
+
+    test("supports Collections.singletonMap") {
+      val result = runScript("""
+class JavaCollectionsSingletonMap {
+public:
+  static def main(args: String[]): String {
+    val m: Map[String, String] = Collections::singletonMap("k", "v")
+    return m.get("k")
+  }
+}
+""", "JavaCollectionsSingletonMap.on")
+      assertSuccess("v", result)
+    }
+
+    test("supports Collections.emptyMap with explicit type args") {
+      val result = runScript("""
+class JavaCollectionsEmptyMap {
+public:
+  static def main(args: String[]): String {
+    val m: Map[String, String] = Collections::emptyMap[String, String]()
+    val v: String = m.get("missing")
+    if v == null { return "null"; }
+    return v
+  }
+}
+""", "JavaCollectionsEmptyMap.on")
+      assertSuccess("null", result)
+    }
+
+    test("infers type arguments for Collections.emptyMap from the expected type") {
+      val result = runScript("""
+class JavaCollectionsEmptyMapInferred {
+public:
+  static def main(args: String[]): String {
+    val m: Map[String, String] = Collections::emptyMap()
+    val v: String = m.get("missing")
+    if v == null { return "null"; }
+    return v
+  }
+}
+""", "JavaCollectionsEmptyMapInferred.on")
+      assertSuccess("null", result)
+    }
+
+    test("supports Collections.enumeration and list") {
+      val result = runScript("""
+class JavaCollectionsEnumeration {
+public:
+  static def main(args: String[]): String {
+    val list: ArrayList[String] = new ArrayList[String]
+    list.add("a")
+    val e: Enumeration[String] = Collections::enumeration(list)
+    val list2: ArrayList[String] = Collections::list(e)
+    return list2.get(0)
+  }
+}
+""", "JavaCollectionsEnumeration.on")
+      assertSuccess("a", result)
+    }
+
+    test("supports Comparator[Int] implemented with primitive Int parameters") {
+      val result = runScript("""
+class IntComparator conforms Comparator[Int] {
+public:
+  def compare(a: Int, b: Int): Int {
+    return a - b
+  }
+}
+
+class ComparatorIntTest {
+public:
+  static def main(args: String[]): String {
+    val list: ArrayList[Int] = new ArrayList[Int]
+    list.add(5)
+    list.add(1)
+    list.add(3)
+    Collections::sort(list, new IntComparator())
+    return "" + list.get(0) + "," + list.get(1) + "," + list.get(2)
+  }
+}
+""", "ComparatorIntTest.on")
+      assertSuccess("1,3,5", result)
+    }
+
+    test("supports Comparator[Double] implemented with primitive Double parameters") {
+      val result = runScript("""
+class DoubleComparator conforms Comparator[Double] {
+public:
+  def compare(a: Double, b: Double): Int {
+    if a < b { return -1 }
+    if a > b { return 1 }
+    return 0
+  }
+}
+
+class ComparatorDoubleTest {
+public:
+  static def main(args: String[]): String {
+    val list: ArrayList[Double] = new ArrayList[Double]
+    list.add(3.14)
+    list.add(1.5)
+    list.add(2.0)
+    Collections::sort(list, new DoubleComparator())
+    return "" + list.get(0) + "," + list.get(1) + "," + list.get(2)
+  }
+}
+""", "ComparatorDoubleTest.on")
+      assertSuccess("1.5,2.0,3.14", result)
+    }
+
+    test("supports Collections.newSetFromMap") {
+      val result = runScript("""
+class JavaCollectionsNewSetFromMap {
+public:
+  static def main(args: String[]): String {
+    val m: HashMap[String, JBoolean] = new HashMap[String, JBoolean]
+    val s: Set[String] = Collections::newSetFromMap(m)
+    s.add("x")
+    return "" + s.contains("x")
+  }
+}
+""", "JavaCollectionsNewSetFromMap.on")
+      assertSuccess("true", result)
+    }
+  }
+}
+
+new JavaGenericsInteropSpec().run()

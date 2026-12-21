@@ -1,0 +1,236 @@
+import { regression.ShellSuite }
+
+/**
+ * Tests for SAM conversion (issue #127): closures implement a Java
+ * functional interface's single abstract method when the target has no
+ * FunctionN-style `call`, plus the vararg type-argument inference fix
+ * that makes Colls::mutableListOf(1,2,3) a List[Integer].
+ */
+class SamConversionSpec extends ShellSuite {
+public:
+  def this {
+    // SAM conversion
+    test("implements Runnable from a zero-arg lambda") {
+      val result = runScript("""
+class Test {
+public:
+  static def main(args: String[]): String {
+    val sb = new StringBuffer()
+    val r: Runnable = () -> { sb.append("ran"); }
+    r.run()
+    return sb.toString()
+  }
+}
+""", "SamRunnable.on")
+      assertSuccess("ran", result)
+    }
+
+    test("implements Comparator and sorts through Collections.sort") {
+      val result = runScript("""
+import { java.util.Comparator }
+class Test {
+public:
+  static def main(args: String[]): String {
+    val cmp: Comparator[Integer] = (a, b) -> (b as Int) - (a as Int)
+    val xs = Colls::mutableListOf(1, 3, 2)
+    Collections::sort(xs, cmp)
+    return xs.toString()
+  }
+}
+""", "SamComparator.on")
+      assertSuccess("[3, 2, 1]", result)
+    }
+
+    test("passes a SAM value to a Java constructor (Thread)") {
+      val result = runScript("""
+class Test {
+public:
+  static def main(args: String[]): String {
+    val sb = new StringBuffer()
+    val r: Runnable = () -> { sb.append("threaded"); }
+    val t = new Thread(r)
+    t.start()
+    t.join()
+    return sb.toString()
+  }
+}
+""", "SamThread.on")
+      assertSuccess("threaded", result)
+    }
+
+    test("ignores abstract Object-method redeclarations when finding the SAM") {
+      // Comparator also declares equals(Object); compare must still be chosen
+      val result = runScript("""
+import { java.util.Comparator }
+class Test {
+public:
+  static def main(args: String[]): Int {
+    val cmp: Comparator[String] = (a, b) -> a.length() - b.length()
+    return cmp.compare("ab", "a")
+  }
+}
+""", "SamObjectMethods.on")
+      assertSuccess(1, result)
+    }
+
+    // Vararg type-argument inference
+    test("infers List[Integer] from mutableListOf(1, 2, 3)") {
+      val result = runScript("""
+class Test {
+public:
+  static def main(args: String[]): Int {
+    val xs = Colls::mutableListOf(10, 20, 30)
+    val v: Int = xs.get(1)
+    return v + xs.size()
+  }
+}
+""", "VarargInference.on")
+      assertSuccess(23, result)
+    }
+
+    // Argument-position lambdas
+    test("types an untyped lambda against a static call's parameter (Comparator)") {
+      val result = runScript("""
+class Test {
+public:
+  static def main(args: String[]): String {
+    val xs = Colls::mutableListOf(1, 3, 2)
+    Collections::sort(xs, (a, b) -> (b as Int) - (a as Int))
+    return xs.toString()
+  }
+}
+""", "ArgPositionLambda.on")
+      assertSuccess("[3, 2, 1]", result)
+    }
+
+    test("casts a type-variable-typed value to a primitive inside the lambda") {
+      val result = runScript("""
+import { java.util.Comparator }
+class Test {
+public:
+  static def main(args: String[]): Int {
+    val cmp: Comparator[Integer] = (a, b) -> (a as Int) - (b as Int)
+    return cmp.compare(10, 4)
+  }
+}
+""", "TypeVarPrimitiveCast.on")
+      assertSuccess(6, result)
+    }
+
+    // Primitive type arguments for generic SAMs
+    test("implements Comparator[Int] with primitive-typed lambda parameters") {
+      val result = runScript("""
+import { java.util.Comparator }
+class Test {
+public:
+  static def main(args: String[]): Int {
+    val cmp: Comparator[Int] = (a: Int, b: Int) -> a - b
+    return cmp.compare(5, 3)
+  }
+}
+""", "SamComparatorPrimitive.on")
+      assertSuccess(2, result)
+    }
+
+    test("sorts a List[Int] using a primitive-typed Comparator value") {
+      val result = runScript("""
+import { java.util.Comparator }
+class Test {
+public:
+  static def main(args: String[]): String {
+    val xs = Colls::mutableListOf(1, 3, 2)
+    val cmp: Comparator[Int] = (a: Int, b: Int) -> a - b
+    Collections::sort(xs, cmp)
+    return xs.toString()
+  }
+}
+""", "SortListIntPrimitive.on")
+      assertSuccess("[1, 2, 3]", result)
+    }
+
+    test("types an explicit-typed lambda at argument position against Comparator") {
+      val result = runScript("""
+class Test {
+public:
+  static def main(args: String[]): String {
+    val xs = Colls::mutableListOf(3, 1, 2)
+    Collections::sort(xs, (a: Int, b: Int) -> a - b)
+    return xs.toString()
+  }
+}
+""", "ArgPositionPrimitiveLambda.on")
+      assertSuccess("[1, 2, 3]", result)
+    }
+
+    test("types an explicit-typed lambda for an instance method SAM parameter") {
+      val result = runScript("""
+class Test {
+public:
+  static def main(args: String[]): String {
+    val xs = Colls::mutableListOf(3, 1, 2)
+    xs.sort((a: Int, b: Int) -> a - b)
+    return xs.toString()
+  }
+}
+""", "InstanceMethodPrimitiveLambda.on")
+      assertSuccess("[1, 2, 3]", result)
+    }
+
+    test("implements Supplier[Int] with a primitive return expression") {
+      val result = runScript("""
+import { java.util.function.Supplier }
+class Test {
+public:
+  static def main(args: String[]): Int {
+    val s: Supplier[Int] = () -> 42
+    return s.get() as Int
+  }
+}
+""", "SupplierIntPrimitive.on")
+      assertSuccess(42, result)
+    }
+
+    test("implements Predicate[Int] with a primitive parameter and boolean result") {
+      val result = runScript("""
+import { java.util.function.Predicate }
+class Test {
+public:
+  static def main(args: String[]): Boolean {
+    val p: Predicate[Int] = (x: Int) -> x > 0
+    return p.test(5)
+  }
+}
+""", "PredicateIntPrimitive.on")
+      assertSuccess(true, result)
+    }
+
+    test("implements Comparator[Double] with primitive Double parameters") {
+      val result = runScript("""
+import { java.util.Comparator }
+class Test {
+public:
+  static def main(args: String[]): Int {
+    val cmp: Comparator[Double] = (a: Double, b: Double) -> (a - b) as Int
+    return cmp.compare(1.5, 2.5)
+  }
+}
+""", "ComparatorDoublePrimitive.on")
+      assertSuccess(-1, result)
+    }
+
+    test("implements Function1[Int, Int] with primitive parameter and return") {
+      val result = runScript("""
+class Test {
+public:
+  static def main(args: String[]): Int {
+    val f: Function1[Int, Int] = (x: Int) -> x * 2
+    return f.call(21) as Int
+  }
+}
+""", "Function1IntIntPrimitive.on")
+      assertSuccess(42, result)
+    }
+  }
+}
+
+new SamConversionSpec().run()

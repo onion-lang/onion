@@ -1,0 +1,65 @@
+import { regression.ShellSuite }
+
+/**
+ * Onion forbids raw generic types: a generic type used without type arguments
+ * (e.g. `new ArrayList()` or a `List` annotation) is a compile error (E0066).
+ * An applied type such as `ArrayList[String]` is still assignable where
+ * `List[String]` is expected, per the usual subtype rule.
+ */
+class RawGenericAssignabilitySpec extends ShellSuite {
+public:
+  def this {
+    // raw generic types are forbidden
+    test("rejects a raw `new ArrayList()`") {
+      val result = runScript("""
+import { java.util.* }
+class Test {
+public:
+  static def make(): List[String] {
+    val list = new ArrayList()
+    list.add("hello")
+    return list
+  }
+  static def main(args: String[]): String {
+    return make().get(0)
+  }
+}
+""", "None")
+      assertFailure(-1, result)
+    }
+
+    test("rejects a raw `List` annotation") {
+      val result = runScript("""
+import { java.util.* }
+class Test {
+public:
+  static def size(xs: List): Int {
+    return xs.size()
+  }
+  static def main(args: String[]): Int {
+    val raw: List[String] = ["a", "b"]
+    return size(raw)
+  }
+}
+""", "None")
+      assertFailure(-1, result)
+    }
+
+    test("accepts an applied ArrayList[String] where List[String] is expected") {
+      val result = runScript("""
+import { java.util.* }
+class Test {
+public:
+  static def main(args: String[]): String {
+    val list: List[String] = new ArrayList[String]()
+    list.add("ok")
+    return list.get(0)
+  }
+}
+""", "None")
+      assertSuccess("ok", result)
+    }
+  }
+}
+
+new RawGenericAssignabilitySpec().run()

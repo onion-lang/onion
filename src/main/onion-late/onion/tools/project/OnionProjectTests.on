@@ -1,6 +1,7 @@
 module onion.tools.project
 
 import {
+  onion.test.TestSession
   java.io.ByteArrayOutputStream
   java.io.IOException
   java.io.PrintStream
@@ -36,9 +37,15 @@ public:
     Collections::sort(sources, (a: ProjectSource, b: ProjectSource) -> a.relative().compareTo(b.relative()))
     val results = new ArrayList[TestCaseResult]()
     foreach source in sources {
-      val completed = runCase(backend, build, source)
-      results.add(completed.result)
-      renderCase(completed, out, err, verbose)
+      try (val session = new TestSession()) {
+        val completed = runCase(backend, build, source)
+        if session.cases().isEmpty() {
+          results.add(completed.result)
+          renderCase(completed, out, err, verbose)
+        } else {
+          renderSuite(build, source, session, completed, results, out, err, verbose)
+        }
+      }
     }
     val result = new TestRunResult(results)
     if !results.isEmpty() { out.println() }
@@ -71,6 +78,37 @@ private:
     if number is JFloat { return (number as JFloat).floatValue() == 0.0f }
     if number is JDouble { return (number as JDouble).doubleValue() == 0.0 }
     return false
+  }
+
+  // The source owns compilation, captured streams and cleanup. Named cases own
+  // their individual outcomes. Keep a separate file failure for errors outside a test.
+  def renderSuite(build: ProjectBuild, source: ProjectSource, session: TestSession, completed: CompletedCase,
+                  results: ArrayList[TestCaseResult], out: PrintStream, err: PrintStream, verbose: Boolean): void {
+    val file = completed.result
+    if file.passed() { printCaptured(err, completed.diagnostics) }
+    var attach = 0
+    for var i: Int = 0; i < session.cases().size(); i++ {
+      if !session.cases()[i].passed() { attach = i; break }
+    }
+    var index = 0
+    foreach outcome in session.cases() {
+      val label = source.relative() + " / " + outcome.suite() + " / " + outcome.name()
+      val include = file.passed() && index == attach
+      val stdout = if include { file.stdout() } else { "" }
+      val stderr = if include { file.stderr() } else { "" }
+      val failure = outcome.failure()
+      var result = new TestCaseResult(label, outcome.passed(), stdout, stderr, null, null, 0, null)
+      if failure != null {
+        result = locate(build, source, failure!!, result.copy(failure = describe(failure!!)))
+      }
+      results.add(result)
+      renderCase(new CompletedCase(result, ""), out, err, verbose)
+      index++
+    }
+    if !file.passed() {
+      results.add(file)
+      renderCase(completed, out, err, verbose)
+    }
   }
 
   def runCase(backend: ProjectTestBackend, build: ProjectBuild, source: ProjectSource): CompletedCase {

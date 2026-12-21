@@ -1,0 +1,296 @@
+import { regression.ShellSuite }
+
+class StringsSpec extends ShellSuite {
+public:
+  def this {
+    // Strings library
+    // split and join
+    test("splits string by delimiter") {
+      val result = runScript("""
+import { onion.Strings; }
+class Test {
+public:
+  static def main(args: String[]): String {
+    val parts: List[String] = Strings::split("a,b,c", ",");
+    return parts.size.toString();
+  }
+}
+""", "None")
+      assertSuccess("3", result)
+    }
+
+    test("joins array with delimiter") {
+      val result = runScript("""
+import { onion.Strings; }
+class Test {
+public:
+  static def main(args: String[]): String {
+    val parts: List[String] = ["x", "y", "z"];
+    return Strings::join(parts, "-");
+  }
+}
+""", "None")
+      assertSuccess("x-y-z", result)
+    }
+
+    // transformation
+    test("trims whitespace") {
+      val result = runScript("""
+import { onion.Strings; }
+class Test {
+public:
+  static def main(args: String[]): String {
+    return Strings::trim("  hello  ");
+  }
+}
+""", "None")
+      assertSuccess("hello", result)
+    }
+
+    test("converts to upper case") {
+      val result = runScript("""
+import { onion.Strings; }
+class Test {
+public:
+  static def main(args: String[]): String {
+    return Strings::upper("hello");
+  }
+}
+""", "None")
+      assertSuccess("HELLO", result)
+    }
+
+    test("converts to lower case") {
+      val result = runScript("""
+import { onion.Strings; }
+class Test {
+public:
+  static def main(args: String[]): String {
+    return Strings::lower("HELLO");
+  }
+}
+""", "None")
+      assertSuccess("hello", result)
+    }
+
+    test("replaces substring") {
+      val result = runScript("""
+import { onion.Strings; }
+class Test {
+public:
+  static def main(args: String[]): String {
+    return Strings::replace("hello world", "world", "onion");
+  }
+}
+""", "None")
+      assertSuccess("hello onion", result)
+    }
+
+    test("replaces substring matching a regex") {
+      val result = runScript("""
+import { onion.Strings; }
+class Test {
+public:
+  static def main(args: String[]): String {
+    return Strings::replaceRegex("a1b22c333", "[0-9]+", "#");
+  }
+}
+""", "None")
+      assertSuccess("a#b#c#", result)
+    }
+
+    test("reverses string") {
+      val result = runScript("""
+import { onion.Strings; }
+class Test {
+public:
+  static def main(args: String[]): String {
+    return Strings::reverse("abc");
+  }
+}
+""", "None")
+      assertSuccess("cba", result)
+    }
+
+    // inspection
+    test("checks startsWith") {
+      val result = runScript("""
+import { onion.Strings; }
+class Test {
+public:
+  static def main(args: String[]): String {
+    if (Strings::startsWith("hello", "he")) {
+      return "yes";
+    } else {
+      return "no";
+    }
+  }
+}
+""", "None")
+      assertSuccess("yes", result)
+    }
+
+    test("checks endsWith") {
+      val result = runScript("""
+import { onion.Strings; }
+class Test {
+public:
+  static def main(args: String[]): String {
+    if (Strings::endsWith("hello", "lo")) {
+      return "yes";
+    } else {
+      return "no";
+    }
+  }
+}
+""", "None")
+      assertSuccess("yes", result)
+    }
+
+    test("checks contains") {
+      val result = runScript("""
+import { onion.Strings; }
+class Test {
+public:
+  static def main(args: String[]): String {
+    if (Strings::contains("hello", "ell")) {
+      return "yes";
+    } else {
+      return "no";
+    }
+  }
+}
+""", "None")
+      assertSuccess("yes", result)
+    }
+
+    test("checks isEmpty") {
+      val result = runScript("""
+import { onion.Strings; }
+class Test {
+public:
+  static def main(args: String[]): String {
+    if (Strings::isEmpty("")) {
+      return "empty";
+    } else {
+      return "not empty";
+    }
+  }
+}
+""", "None")
+      assertSuccess("empty", result)
+    }
+
+    test("checks isBlank") {
+      val result = runScript("""
+import { onion.Strings; }
+class Test {
+public:
+  static def main(args: String[]): String {
+    if (Strings::isBlank("   ")) {
+      return "blank";
+    } else {
+      return "not blank";
+    }
+  }
+}
+""", "None")
+      assertSuccess("blank", result)
+    }
+
+    // extraction
+    test("gets substring from start") {
+      val result = runScript("""
+import { onion.Strings; }
+class Test {
+public:
+  static def main(args: String[]): String {
+    return Strings::substring("hello", 2);
+  }
+}
+""", "None")
+      assertSuccess("llo", result)
+    }
+
+    test("gets substring with range") {
+      val result = runScript("""
+import { onion.Strings; }
+class Test {
+public:
+  static def main(args: String[]): String {
+    return Strings::substring("hello", 1, 4);
+  }
+}
+""", "None")
+      assertSuccess("ell", result)
+    }
+
+    test("finds indexOf") {
+      val result = runScript("""
+import { onion.Strings; }
+class Test {
+public:
+  static def main(args: String[]): String {
+    return Strings::indexOf("hello", "l").toString();
+  }
+}
+""", "None")
+      assertSuccess("2", result)
+    }
+
+    test("finds lastIndexOf") {
+      val result = runScript("""
+import { onion.Strings; }
+class Test {
+public:
+  static def main(args: String[]): String {
+    return Strings::lastIndexOf("hello", "l").toString();
+  }
+}
+""", "None")
+      assertSuccess("3", result)
+    }
+
+    // padding
+    test("pads left with character") {
+      val result = runScript("""
+import { onion.Strings; }
+class Test {
+public:
+  static def main(args: String[]): String {
+    return Strings::padLeft("42", 5, '0');
+  }
+}
+""", "None")
+      assertSuccess("00042", result)
+    }
+
+    test("pads right with character") {
+      val result = runScript("""
+import { onion.Strings; }
+class Test {
+public:
+  static def main(args: String[]): String {
+    return Strings::padRight("hi", 5, '.');
+  }
+}
+""", "None")
+      assertSuccess("hi...", result)
+    }
+
+    test("repeats string") {
+      val result = runScript("""
+import { onion.Strings; }
+class Test {
+public:
+  static def main(args: String[]): String {
+    return Strings::repeat("ab", 3);
+  }
+}
+""", "None")
+      assertSuccess("ababab", result)
+    }
+  }
+}
+
+new StringsSpec().run()

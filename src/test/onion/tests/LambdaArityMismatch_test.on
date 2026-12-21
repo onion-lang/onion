@@ -1,0 +1,43 @@
+import { regression.ShellSuite }
+
+/**
+ * A lambda with the wrong number of parameters for its target functional
+ * interface is a compile error, not a VerifyError or a silent no-op (#2069).
+ */
+class LambdaArityMismatchSpec extends ShellSuite {
+public:
+  def this {
+    // lambda arity against a functional interface
+    test("rejects a 1-param lambda for Comparator (2 params)") {
+      assertFailure(-1, runScript("""
+val c: Comparator[Int] = (a) -> a
+""", "None"))
+    }
+
+    test("rejects a 2-param lambda for Function1") {
+      assertFailure(-1, runScript("""
+val c: Function1[Int, Int] = (a, b) -> a
+""", "None"))
+    }
+
+    test("rejects a sort-by-key lambda passed to List.sort") {
+      assertFailure(-1, runScript("""
+val xs = [3, 1, 2]
+xs.sort { i -> i }
+""", "None"))
+    }
+
+    test("still accepts the matching arity") {
+      assertSuccess("ok", runScript("""
+def main(args: String[]): String {
+  val xs = [3, 1, 2]
+  xs.sort { a, b -> a - b }
+  val c: Comparator[Int] = (a, b) -> a - b
+  return "ok"
+}
+""", "None"))
+    }
+  }
+}
+
+new LambdaArityMismatchSpec().run()

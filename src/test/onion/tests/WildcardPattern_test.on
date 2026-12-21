@@ -1,0 +1,93 @@
+import { regression.ShellSuite }
+
+class WildcardPatternSpec extends ShellSuite {
+public:
+  def this {
+    // Wildcard pattern matching
+    test("matches any value with wildcard pattern") {
+      val result = runScript("""
+class Test {
+public:
+  static def main(args: String[]): String {
+    val x = 42;
+    return select x {
+      case 1: "one"
+      case 2: "two"
+      case _: "other"
+    };
+  }
+}
+""", "None")
+      assertSuccess("other", result)
+    }
+
+    test("wildcard matches when no other pattern matches") {
+      val result = runScript("""
+class Test {
+public:
+  static def main(args: String[]): String {
+    val s = "hello";
+    return select s {
+      case "foo": "matched foo"
+      case "bar": "matched bar"
+      case _: "default"
+    };
+  }
+}
+""", "None")
+      assertSuccess("default", result)
+    }
+
+    test("wildcard as only pattern acts like else") {
+      val result = runScript("""
+class Test {
+public:
+  static def main(args: String[]): String {
+    val x = 100;
+    return select x {
+      case _: "always matches"
+    };
+  }
+}
+""", "None")
+      assertSuccess("always matches", result)
+    }
+
+    test("wildcard works with sealed interfaces") {
+      val result = runScript("""
+sealed interface Result {}
+record Success(value: String) conforms Result;
+record Error(message: String) conforms Result;
+class Test {
+public:
+  static def main(args: String[]): String {
+    val r: Result = new Error("oops");
+    return select r {
+      case s is Success: s.value()
+      case _: "not success"
+    };
+  }
+}
+""", "None")
+      assertSuccess("not success", result)
+    }
+
+    test("wildcard can be combined with other patterns using comma") {
+      val result = runScript("""
+class Test {
+public:
+  static def main(args: String[]): String {
+    val x = 5;
+    return select x {
+      case 1, 2, 3: "small"
+      case 4, _: "four or more"
+    };
+  }
+}
+""", "None")
+      assertSuccess("four or more", result)
+    }
+  }
+}
+
+new WildcardPatternSpec().run()

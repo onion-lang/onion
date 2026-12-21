@@ -1,0 +1,180 @@
+import { regression.ShellSuite }
+
+class StringInterpolationSpec extends ShellSuite {
+public:
+  def this {
+    // string interpolation
+    test("should interpolate simple expressions") {
+      val result = runScript("""
+class Test {
+public:
+  static def main(args: String[]): String = "The sum of @{5} and @{10} is @{5 + 10}"
+}
+""".replace("@{", "#" + "{") + "        ", "None")
+      assertSuccess("The sum of 5 and 10 is 15", result)
+    }
+
+    test("should interpolate variables in methods") {
+      val result = runScript("""
+class Test {
+public:
+  static def main(args: String[]): String {
+    val x: Int = 5
+    val y: Int = 10
+    return "The sum of @{x} and @{y} is @{x + y}"
+  }
+}
+""".replace("@{", "#" + "{") + "        ", "None")
+      assertSuccess("The sum of 5 and 10 is 15", result)
+    }
+
+    test("should handle empty strings between interpolations") {
+      val result = runScript("""
+class Test {
+public:
+  static def main(args: String[]): String {
+    val a: Int = 1
+    val b: Int = 2
+    return "@{a}@{b}"
+  }
+}
+""".replace("@{", "#" + "{") + "        ", "None")
+      assertSuccess("12", result)
+    }
+
+    test("should handle string interpolation with no expressions") {
+      val result = runScript("""
+class Test {
+public:
+  static def main(args: String[]): String = "No interpolation here"
+}
+""" + "        ", "None")
+      assertSuccess("No interpolation here", result)
+    }
+
+    test("should handle multiple interpolations") {
+      val result = runScript("""
+class Test {
+public:
+  static def main(args: String[]): String {
+    val a: Int = 1
+    val b: Int = 2
+    val c: Int = 3
+    return "a=@{a}, b=@{b}, c=@{c}, sum=@{a+b+c}"
+  }
+}
+""".replace("@{", "#" + "{") + "        ", "None")
+      assertSuccess("a=1, b=2, c=3, sum=6", result)
+    }
+
+    test("renders null as 'null' in interpolation") {
+      val result = runScript("""
+class Test {
+public:
+  static def main(args: String[]): String {
+    return "value: @{null}"
+  }
+}
+""".replace("@{", "#" + "{") + "        ", "None")
+      assertSuccess("value: null", result)
+    }
+
+    test("concatenates null like Java (\\\"x\\\" + null == \\\"xnull\\\")") {
+      val result = runScript("""
+class Test {
+public:
+  static def main(args: String[]): String {
+    return "x" + null
+  }
+}
+""" + "        ", "None")
+      assertSuccess("xnull", result)
+    }
+
+    test("supports string literals inside interpolation") {
+      val result = runScript("""
+class Test {
+public:
+  static def main(args: String[]): String {
+    val m = ["k": "vee"]
+    return "value: @{m.get("k")}"
+  }
+}
+""".replace("@{", "#" + "{") + "        ", "None")
+      assertSuccess("value: vee", result)
+    }
+
+    test("supports nested braces and strings inside interpolation") {
+      val result = runScript("""
+class Test {
+public:
+  static def main(args: String[]): String {
+    return "outer @{ ["a": 41].get("a") as Integer + 1 } end"
+  }
+}
+""".replace("@{", "#" + "{") + "        ", "None")
+      assertSuccess("outer 42 end", result)
+    }
+
+    test("supports braces nested two levels deep inside interpolation (#1952)") {
+      val result = runScript("""
+class Test {
+public:
+  static def main(args: String[]): String {
+    val a: Boolean = true
+    val b: Boolean = false
+    return "r: @{if a { if b { "both" } else { "only a" } } else { "none" }}"
+  }
+}
+""".replace("@{", "#" + "{") + "        ", "None")
+      assertSuccess("r: only a", result)
+    }
+
+    test("leaves bare hash characters alone") {
+      val result = runScript("""
+class Test {
+public:
+  static def main(args: String[]): String {
+    return "issue #124 and #tag"
+  }
+}
+""" + "        ", "None")
+      assertSuccess("issue #124 and #tag", result)
+    }
+
+    // #2816: a StringBuilder part matched AbstractStringBuilder's package-private
+    // append(AbstractStringBuilder), whose result the next append could not take (VerifyError)
+    test("interpolates a StringBuilder part (#2816)") {
+      val result = runScript("""
+class Test {
+public:
+  static def f(s: StringBuilder): String = "[@{s}]"
+  static def main(args: String[]): String {
+    val sb = new StringBuilder("hi")
+    val buf = new StringBuffer("buf")
+    return f(sb) + "@{sb}" + " @{buf}|@{sb}@{sb}"
+  }
+}
+""".replace("@{", "#" + "{") + "        ", "None")
+      assertSuccess("[hi]hi buf|hihi", result)
+    }
+
+    // #2818: the same package-private overload, reached by an explicit call
+    test("appends one StringBuilder to another with append (#2818)") {
+      val result = runScript("""
+class Test {
+public:
+  static def main(args: String[]): String {
+    val a = new StringBuilder("x")
+    val b = new StringBuilder("y")
+    a.append(b).append(b)
+    return a.toString()
+  }
+}
+""" + "        ", "None")
+      assertSuccess("xyy", result)
+    }
+  }
+}
+
+new StringInterpolationSpec().run()

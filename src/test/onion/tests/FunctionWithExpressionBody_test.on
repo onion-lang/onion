@@ -1,0 +1,64 @@
+import { regression.ShellSuite }
+
+class FunctionWithExpressionBodySpec extends ShellSuite {
+public:
+  def this {
+    // ExpressionBody class
+    test("returns String a value") {
+      val resultExpressionBody = runScript("""
+class ExpressionBody {
+public:
+  static def main(args: String[]): String = "ExpressionBody"
+}
+""" + "        ", "None")
+      assertSuccess("ExpressionBody", resultExpressionBody)
+    }
+
+    // top-level function with an expression body
+    // Regression: the expression-body branch named the function after the
+    // `def` keyword instead of its identifier, so it was registered as "def"
+    // and any call by its real name failed to resolve (E0005).
+    test("is callable by its declared name (not misnamed 'def')") {
+      val result = runScript("""
+def greet(name: String): String = "hi " + name
+IO::println(greet("bob"))
+""" + "        ", "None")
+      assert(result.succeeded())
+    }
+
+    test("works with a generic (List) parameter type") {
+      val result = runScript("""
+def firstOf(list: List[String]): String = list[0]
+IO::println(firstOf(["a", "b", "c"]))
+""" + "        ", "None")
+      assert(result.succeeded())
+    }
+
+    // top-level generic function (issue #163)
+    test("declares and calls a type parameter with an explicit type argument") {
+      val result = runScript("""
+def first[T](list: List[T]): T = list[0]
+IO::println(first[String](["a", "b", "c"]))
+""" + "        ", "None")
+      assert(result.succeeded())
+    }
+
+    test("infers the type argument from the call") {
+      val result = runScript("""
+def first[T](list: List[T]): T = list[0]
+IO::println(first(["p", "q"]))
+""" + "        ", "None")
+      assert(result.succeeded())
+    }
+
+    test("supports multiple type parameters") {
+      val result = runScript("""
+def pairUp[A, B](a: A, b: B): String = a + ":" + b
+IO::println(pairUp[String, Int]("x", 5))
+""" + "        ", "None")
+      assert(result.succeeded())
+    }
+  }
+}
+
+new FunctionWithExpressionBodySpec().run()

@@ -1,0 +1,64 @@
+import { onion.test.FunSuite }
+
+class HookSuite extends FunSuite {
+public:
+  var trace: String = ""
+  def this {
+    test("fails") {
+      trace = trace + "A"
+      fail("first failure")
+    }
+    test("continues") { trace = trace + "B" }
+  }
+  override def beforeAll(): void { trace = trace + "<" }
+  override def afterAll(): void { trace = trace + ">" }
+  override def beforeEach(): void { trace = trace + "[" }
+  override def afterEach(): void { trace = trace + "]" }
+}
+
+class FunSuiteSpec extends FunSuite {
+public:
+  def this {
+    test("runs in registration order and tears down after a failure") {
+      val inner = new HookSuite()
+      assertEquals(inner.trace, "")
+      val cases = inner.evaluate()
+      assertEquals(inner.trace, "<[A][B]>")
+      assertEquals(cases.size(), 2)
+      assertEquals(cases[0].name(), "fails")
+      assertEquals(cases[0].failure()!!.getMessage(), "first failure")
+      assert(cases[1].passed())
+    }
+
+    test("rejects duplicate names and empty suites") {
+      val inner = new FunSuite("invalid")
+      intercept(IllegalStateException::class) { inner.run() }
+      inner.test("same") { assert(true) }
+      intercept(IllegalArgumentException::class) { inner.test("same") { assert(false) } }
+      intercept(IllegalArgumentException::class) { inner.test(" ") { assert(false) } }
+    }
+
+    test("reports expected and actual values in that order") {
+      val error = intercept(AssertionError::class) { assertEquals(7, 42) }
+      assertEquals(error.getMessage(), "Expected <42> but was <7>")
+      assertEquals(null, null)
+      assertNotEquals("x", "y")
+      assertEquals(new Int[2], new Int[2])
+    }
+
+    test("intercept checks the exception type and returns the original exception") {
+      val problem = new IllegalArgumentException("wrong value")
+      val caught = intercept(IllegalArgumentException::class) { throw problem }
+      assertEquals(caught, problem)
+      val wrong = intercept(AssertionError::class) {
+        intercept(IllegalStateException::class) { throw problem }
+      }
+      assertEquals(wrong.getCause(), problem)
+      intercept(AssertionError::class) {
+        intercept(IllegalArgumentException::class) { assert(true) }
+      }
+    }
+  }
+}
+
+new FunSuiteSpec().run()

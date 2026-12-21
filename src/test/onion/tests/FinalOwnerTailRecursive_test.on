@@ -1,0 +1,35 @@
+import { regression.ShellSuite }
+
+/** A `@TailRecursive` method of a `final` class or a record cannot be overridden, so it becomes a loop (#3256). */
+class FinalOwnerTailRecursiveSpec extends ShellSuite {
+public:
+  def this {
+    // @TailRecursive in a class that cannot be extended (#3256)
+    test("becomes a loop in a final class") {
+      val result = runScript("""
+final class C {
+public:
+  def this { }
+  @TailRecursive
+  def sum(n: Int, acc: Long): Long = if n == 0 { acc } else { sum(n - 1, acc + n) }
+  static def main(args: String[]): Long = new C().sum(1000000, 0L)
+}
+""", "None")
+      assertSuccess(500000500000L, result)
+    }
+
+    test("becomes a loop in a record") {
+      val result = runScript("""
+record R(x: Int) {
+public:
+  @TailRecursive
+  def sum(n: Int, acc: Long): Long = if n == 0 { acc } else { sum(n - 1, acc + n) }
+  static def main(args: String[]): Long = new R(1).sum(1000000, 0L)
+}
+""", "None")
+      assertSuccess(500000500000L, result)
+    }
+  }
+}
+
+new FinalOwnerTailRecursiveSpec().run()

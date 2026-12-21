@@ -1,0 +1,105 @@
+import { regression.ShellSuite }
+
+/**
+ * Tests for issue #233: a throw-only lambda body (a closure that never returns
+ * normally) used to infer an Object element type when passed to a generative
+ * generic method, e.g. `Future::async(() -> { throw ... })` produced
+ * `Future[Object]` and failed to match the expected `Future[String]`.
+ *
+ * The closure is now routed through bidirectional inference so the expected
+ * parameter/return type pins the type variable before the bottom body is
+ * widened to Object.
+ */
+class ThrowOnlyClosureSpec extends ShellSuite {
+public:
+  def this {
+    // throw-only closures against generic methods
+    test("infers the expected element type for Future::async") {
+      val result = runScript("""
+class Test {
+public:
+  static def main(args: String[]): String {
+    val f: Future[String] = Future::async(() -> { throw new RuntimeException("x") })
+    return "compiled"
+  }
+}
+""", "ThrowOnlyAsync.on")
+      assertSuccess("compiled", result)
+    }
+
+    test("honors an explicit type argument with a throw-only body") {
+      val result = runScript("""
+class Test {
+public:
+  static def main(args: String[]): String {
+    val f: Future[String] = Future::async[String](() -> { throw new RuntimeException("x") })
+    return "compiled"
+  }
+}
+""", "ThrowOnlyAsyncExplicit.on")
+      assertSuccess("compiled", result)
+    }
+
+    test("infers through a user-defined generic method") {
+      val result = runScript("""
+class Box {
+public:
+  static def make[T](f: Function0[T]): T {
+    return null
+  }
+}
+class Test {
+public:
+  static def main(args: String[]): String {
+    val s: String = Box::make(() -> { throw new RuntimeException("x") })
+    return "compiled"
+  }
+}
+""", "ThrowOnlyBox.on")
+      assertSuccess("compiled", result)
+    }
+
+    test("accepts a throw-only body whose paths all complete abruptly") {
+      val result = runScript("""
+class Test {
+public:
+  static def main(args: String[]): String {
+    val f: Future[String] = Future::async(() -> {
+      if true { throw new RuntimeException("a") } else { throw new RuntimeException("b") }
+    })
+    return "compiled"
+  }
+}
+""", "ThrowOnlyIfElse.on")
+      assertSuccess("compiled", result)
+    }
+
+    test("still infers a normal value-returning body") {
+      val result = runScript("""
+class Test {
+public:
+  static def main(args: String[]): String {
+    val f: Future[Int] = Future::async(() -> { 42 })
+    return "compiled"
+  }
+}
+""", "ValueBodyAsync.on")
+      assertSuccess("compiled", result)
+    }
+
+    test("reports a clean error for a wrong-arity explicit type argument") {
+      val result = runScript("""
+class Test {
+public:
+  static def main(args: String[]): String {
+    val f: Future[String] = Future::async[String, Int](() -> { throw new RuntimeException("x") })
+    return "compiled"
+  }
+}
+""", "ThrowOnlyWrongArity.on")
+      assertFailure(-1, result)
+    }
+  }
+}
+
+new ThrowOnlyClosureSpec().run()

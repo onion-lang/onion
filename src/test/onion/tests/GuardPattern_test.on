@@ -1,0 +1,121 @@
+import { regression.ShellSuite }
+
+class GuardPatternSpec extends ShellSuite {
+public:
+  def this {
+    // Guard pattern matching
+    test("works with destructuring pattern and guard") {
+      val result = runScript("""
+record Box(value: Int);
+class Test {
+public:
+  static def main(args: String[]): String {
+    val b = new Box(10);
+    return select b {
+      case Box(v) when v > 5: "big: " + v
+      case Box(v): "small: " + v
+    };
+  }
+}
+""", "None")
+      assertSuccess("big: 10", result)
+    }
+
+    test("small box falls to second case") {
+      val result = runScript("""
+record Box(value: Int);
+class Test {
+public:
+  static def main(args: String[]): String {
+    val b = new Box(3);
+    return select b {
+      case Box(v) when v > 5: "big: " + v
+      case Box(v): "small: " + v
+    };
+  }
+}
+""", "None")
+      assertSuccess("small: 3", result)
+    }
+
+    test("guard with type pattern on sealed interface") {
+      val result = runScript("""
+sealed interface Number {}
+record Positive(value: Int) conforms Number;
+record Negative(value: Int) conforms Number;
+record Zero() conforms Number;
+class Test {
+public:
+  static def main(args: String[]): String {
+    val n: Number = new Positive(5);
+    return select n {
+      case p is Positive when p.value() > 10: "big positive"
+      case p is Positive: "positive"
+      case n is Negative: "negative"
+      case z is Zero: "zero"
+    };
+  }
+}
+""", "None")
+      assertSuccess("positive", result)
+    }
+
+    test("guard matches first matching case") {
+      val result = runScript("""
+sealed interface Number {}
+record Positive(value: Int) conforms Number;
+record Negative(value: Int) conforms Number;
+record Zero() conforms Number;
+class Test {
+public:
+  static def main(args: String[]): String {
+    val n: Number = new Positive(15);
+    return select n {
+      case p is Positive when p.value() > 10: "big positive"
+      case p is Positive: "positive"
+      case n is Negative: "negative"
+      case z is Zero: "zero"
+    };
+  }
+}
+""", "None")
+      assertSuccess("big positive", result)
+    }
+
+    test("guard with simple expression pattern") {
+      val result = runScript("""
+class Test {
+public:
+  static def main(args: String[]): String {
+    val s = "hello";
+    return select s {
+      case _ when s.length() > 3: "long"
+      case _: "short"
+    };
+  }
+}
+""", "None")
+      assertSuccess("long", result)
+    }
+
+    test("guard can reference outer variables") {
+      val result = runScript("""
+record Box(value: Int);
+class Test {
+public:
+  static def main(args: String[]): String {
+    val threshold = 5;
+    val b = new Box(3);
+    return select b {
+      case Box(v) when v > threshold: "above"
+      case _: "below"
+    };
+  }
+}
+""", "None")
+      assertSuccess("below", result)
+    }
+  }
+}
+
+new GuardPatternSpec().run()

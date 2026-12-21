@@ -1,0 +1,21 @@
+import { regression.ShellSuite }
+
+class HelloWorldSpec extends ShellSuite {
+public:
+  def this {
+    // HelloWorld class
+    test("shows 'Hello, World'") {
+      val resultHelloWorld = runScript("""
+class HelloWorld {
+public:
+  static def main(args: String[]): String {
+    return "Hello, World"
+  }
+}
+""", "None")
+      assertSuccess("Hello, World", resultHelloWorld)
+    }
+  }
+}
+
+new HelloWorldSpec().run()

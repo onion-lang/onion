@@ -1,0 +1,100 @@
+import { regression.ShellSuite }
+
+/**
+ * Issue #280: a local `val` declared without an initializer used to be silently
+ * accepted; a later read yielded the JVM default (null/0) or a raw NPE with no
+ * diagnostic. It must now be a compile error (E0069 VAL_REQUIRES_INITIALIZER),
+ * while a `val` that IS initialized still compiles and runs normally.
+ */
+class UninitializedValSpec extends ShellSuite {
+public:
+  def this {
+    // uninitialized local val (issue #280)
+    test("rejects an uninitialized local val that is later read") {
+      val result = runScript("""
+class UninitVal {
+public:
+  static def main(args: String[]): Int {
+    val x: String
+    IO::println(x)
+    return 0
+  }
+}
+""" + "        ", "UninitVal.on")
+      assertFailure(-1, result)
+    }
+
+    test("rejects an uninitialized local val of primitive type") {
+      val result = runScript("""
+class UninitValInt {
+public:
+  static def main(args: String[]): Int {
+    val x: Int
+    return x
+  }
+}
+""" + "        ", "UninitValInt.on")
+      assertFailure(-1, result)
+    }
+
+    test("rejects an uninitialized local val inside a nested block") {
+      val result = runScript("""
+class UninitValNested {
+public:
+  static def main(args: String[]): Int {
+    if true {
+      val y: Int
+      IO::println(y)
+    }
+    return 0
+  }
+}
+""" + "        ", "UninitValNested.on")
+      assertFailure(-1, result)
+    }
+
+    test("accepts a local val that is initialized at its declaration") {
+      val result = runScript("""
+class InitVal {
+public:
+  static def main(args: String[]): Int {
+    val x: Int = 42
+    return x
+  }
+}
+""" + "        ", "InitVal.on")
+      assertSuccess(42, result)
+    }
+
+    test("still accepts a var declared without an initializer and assigned later") {
+      val result = runScript("""
+class VarNoInit {
+public:
+  static def main(args: String[]): Int {
+    var x: Int
+    x = 7
+    return x
+  }
+}
+""" + "        ", "VarNoInit.on")
+      assertSuccess(7, result)
+    }
+
+    test("still accepts a field val initialized in the constructor") {
+      val result = runScript("""
+class Box {
+  val v: Int
+public:
+  def this { v = 9 }
+  def get(): Int = v
+  static def main(args: String[]): Int {
+    return new Box().get()
+  }
+}
+""" + "        ", "BoxField.on")
+      assertSuccess(9, result)
+    }
+  }
+}
+
+new UninitializedValSpec().run()

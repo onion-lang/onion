@@ -1,0 +1,76 @@
+import { regression.ShellSuite }
+
+/**
+ * Constructor default parameter values: omitted positional arguments fill
+ * from declared defaults, alone or combined with named arguments.
+ */
+class ConstructorDefaultArgsSpec extends ShellSuite {
+public:
+  def this {
+    // Constructor default arguments
+    test("fills all defaults for new C()") {
+      val result = runScript("""
+class Conf {
+  val host: String
+  val port: Int
+public:
+  def this(host: String = "localhost", port: Int = 8080) {
+    this.host = host
+    this.port = port
+  }
+  def show(): String { return this.host + ":" + this.port }
+}
+class Test {
+public:
+  static def main(args: String[]): String {
+    return new Conf().show()
+  }
+}
+""", "CtorAllDefaults.on")
+      assertSuccess("localhost:8080", result)
+    }
+
+    test("combines named arguments with defaults") {
+      val result = runScript("""
+class Conf {
+  val host: String
+  val port: Int
+public:
+  def this(host: String = "localhost", port: Int = 8080) {
+    this.host = host
+    this.port = port
+  }
+  def show(): String { return this.host + ":" + this.port }
+}
+class Test {
+public:
+  static def main(args: String[]): String {
+    return new Conf(port = 9090).show() + "/" + new Conf("h").show()
+  }
+}
+""", "CtorNamedDefaults.on")
+      assertSuccess("localhost:9090/h:8080", result)
+    }
+
+    test("still rejects missing required arguments") {
+      val result = runScript("""
+class C {
+  val a: Int
+  val b: Int
+public:
+  def this(a: Int, b: Int = 2) { this.a = a; this.b = b }
+}
+class Test {
+public:
+  static def main(args: String[]): String {
+    val c = new C()
+    return "no"
+  }
+}
+""", "CtorMissingRequired.on")
+      assertFailure(-1, result)
+    }
+  }
+}
+
+new ConstructorDefaultArgsSpec().run()

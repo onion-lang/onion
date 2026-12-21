@@ -1,0 +1,142 @@
+import { regression.ShellSuite }
+
+/**
+ * An override that narrows a reference return type (`name(): String` for an
+ * inherited `name(): Object`) needs a bridge method with the inherited
+ * signature, as javac emits. Without one, a call through the supertype threw
+ * AbstractMethodError (#2386).
+ */
+class CovariantReturnBridgeSpec extends ShellSuite {
+public:
+  def this {
+    // a covariant return override
+    test("dispatches through an interface") {
+      val result = runScript("""
+interface Named { def name(): Object }
+class Q conforms Named {
+public:
+  def this {}
+  def name(): String = "q"
+  static def main(args: String[]): Object {
+    val n: Named = new Q()
+    return n.name()
+  }
+}
+""", "CovariantInterface.on")
+      assertSuccess("q", result)
+    }
+
+    test("dispatches through an interface for a record accessor") {
+      val result = runScript("""
+interface Named { def name(): Object }
+record P(name: String) conforms Named
+class Main {
+public:
+  static def main(args: String[]): Object {
+    val n: Named = new P("p")
+    return n.name()
+  }
+}
+""", "CovariantRecord.on")
+      assertSuccess("p", result)
+    }
+
+    test("dispatches through a superclass, and through an interface the superclass conforms to") {
+      val result = runScript("""
+interface Text { def text(): CharSequence }
+class Base conforms Text {
+public:
+  def this {}
+  def text(): CharSequence = "base"
+  def num(): Number = 1
+}
+class Sub extends Base {
+public:
+  def this {}
+  override def text(): String = "sub"
+  override def num(): Integer = 2
+  static def main(args: String[]): String {
+    val b: Base = new Sub()
+    val t: Text = new Sub()
+    return b.text().toString() + t.text().toString() + b.num()
+  }
+}
+""", "CovariantSuper.on")
+      assertSuccess("subsub2", result)
+    }
+
+    test("leaves an Int overload beside an inherited Integer method alone") {
+      val result = runScript("""
+class Base {
+public:
+  def this {}
+  def foo(x: Integer): String = "boxed"
+}
+class Sub extends Base {
+public:
+  def this {}
+  def foo(x: Int): String = "prim"
+  static def main(args: String[]): String {
+    val b: Base = new Sub()
+    val i: Integer = 3
+    return b.foo(i)
+  }
+}
+""", "OverloadNotBridged.on")
+      assertSuccess("boxed", result)
+    }
+
+    test("still calls the narrower method directly") {
+      val result = runScript("""
+interface Named { def name(): Object }
+class Q conforms Named {
+public:
+  def this {}
+  def name(): String = "q"
+  static def main(args: String[]): Int {
+    return new Q().name().length()
+  }
+}
+""", "CovariantDirect.on")
+      assertSuccess(1, result)
+    }
+
+    test("dispatches an interface default method that narrows the return type") {
+      val result = runScript("""
+interface Named { def name(): Object }
+interface SubNamed conforms Named { def name(): String = "default" }
+class C conforms SubNamed { public: def this {} }
+class Main {
+public:
+  static def main(args: String[]): Object {
+    val n: Named = new C()
+    return n.name()
+  }
+}
+""", "CovariantInterfaceDefault.on")
+      assertSuccess("default", result)
+    }
+
+    test("still lets a class override the narrowed default method") {
+      val result = runScript("""
+interface Named { def name(): Object }
+interface SubNamed conforms Named { def name(): String = "default" }
+class C conforms SubNamed {
+public:
+  def this {}
+  def name(): String = "own"
+}
+class Main {
+public:
+  static def main(args: String[]): Object {
+    val n: Named = new C()
+    return n.name()
+  }
+}
+""", "CovariantInterfaceOverride.on")
+      assertSuccess("own", result)
+    }
+  }
+}
+
+new CovariantReturnBridgeSpec().run()

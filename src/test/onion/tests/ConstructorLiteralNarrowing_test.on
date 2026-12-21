@@ -1,0 +1,44 @@
+import { regression.ShellSuite }
+
+/**
+ * Constant narrowing (issue #374): an integer literal (or its negation) that
+ * fits a Byte/Short/Char parameter's range should be accepted at a
+ * constructor call site, exactly as it already is for `val b: Byte = 100`.
+ */
+class ConstructorLiteralNarrowingSpec extends ShellSuite {
+public:
+  def this {
+    // constant narrowing at a constructor call site
+    test("narrows negative literals to Short/Byte record components") {
+      assertSuccess(-7, runScript("""
+record All(s: String, sh: Short, by: Byte)
+def main(args: String[]): Int {
+  val a = new All("hi", -3, -4)
+  return (a.sh() as Int) + (a.by() as Int)
+}
+""" + "        ", "None"))
+    }
+
+    test("narrows a positive literal to a Byte constructor parameter") {
+      assertSuccess(100, runScript("""
+class C {
+  public: val b: Byte
+  def this(b: Byte) { this.b = b }
+}
+def main(args: String[]): Int { return new C(100).b as Int }
+""" + "        ", "None"))
+    }
+
+    test("still rejects an out-of-range literal at a constructor call site") {
+      assertFailure(-1, runScript("""
+class C {
+  public: val b: Byte
+  def this(b: Byte) { this.b = b }
+}
+def main(args: String[]): Int { return new C(200).b as Int }
+""" + "        ", "None"))
+    }
+  }
+}
+
+new ConstructorLiteralNarrowingSpec().run()

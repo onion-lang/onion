@@ -1,0 +1,93 @@
+import { regression.ShellSuite }
+
+/**
+ * Tests for calling Java varargs APIs and static interface methods.
+ * Covers: vararg flag detection on loaded methods, argument packing,
+ * fixed-arity-over-varargs overload phasing, InterfaceMethodref emission
+ * for static interface methods, and the array-cache fix that kept type
+ * variables from leaking across method signatures.
+ */
+class VarargsInteropSpec extends ShellSuite {
+public:
+  def this {
+    // Java varargs interop
+    test("calls String.format with varargs") {
+      val result = runScript("""
+class Test {
+public:
+  static def main(args: String[]): String {
+    return String::format("x=%d, y=%s", 42, "hello")
+  }
+}
+""", "StringFormat.on")
+      assertSuccess("x=42, y=hello", result)
+    }
+
+    test("calls Arrays.asList with spread arguments") {
+      val result = runScript("""
+class Test {
+public:
+  static def main(args: String[]): String {
+    val xs = Arrays::asList("a", "b", "c")
+    return xs.get(0) + xs.get(2) + xs.size()
+  }
+}
+""", "ArraysAsList.on")
+      assertSuccess("ac3", result)
+    }
+
+    test("prefers the fixed-arity overload of List.of") {
+      val result = runScript("""
+class Test {
+public:
+  static def main(args: String[]): Int {
+    val xs = List::of(1, 2, 3)
+    return xs.size()
+  }
+}
+""", "ListOfFixedArity.on")
+      assertSuccess(3, result)
+    }
+
+    test("falls back to the vararg overload of List.of beyond ten arguments") {
+      val result = runScript("""
+class Test {
+public:
+  static def main(args: String[]): Int {
+    val xs = List::of(1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12)
+    return xs.size()
+  }
+}
+""", "ListOfVararg.on")
+      assertSuccess(12, result)
+    }
+
+    test("calls static interface methods (Path.of) without IncompatibleClassChangeError") {
+      val result = runScript("""
+import { java.nio.file.Path }
+class Test {
+public:
+  static def main(args: String[]): String {
+    val p = Path::of("tmp", "foo", "bar.txt")
+    return p.getFileName().toString()
+  }
+}
+""", "PathOf.on")
+      assertSuccess("bar.txt", result)
+    }
+
+    test("calls a vararg method with zero variable arguments") {
+      val result = runScript("""
+class Test {
+public:
+  static def main(args: String[]): String {
+    return String::format("plain")
+  }
+}
+""", "VarargZeroArgs.on")
+      assertSuccess("plain", result)
+    }
+  }
+}
+
+new VarargsInteropSpec().run()

@@ -183,10 +183,12 @@ public:
     body.append("<testsuite name=\"" + attribute(suiteName) + "\" tests=\"" + cases.size() + "\"" +
       " failures=\"" + result.failed() + "\" errors=\"0\" skipped=\"0\">\n")
     foreach testCase in cases {
-      // The class name is the source path and the name is the file, so a CI report groups
-      // by directory the way it would for any other suite.
       val source = testCase.source()
-      body.append("  <testcase classname=\"" + attribute(source) + "\" name=\"" + attribute(fileName(source)) + "\">\n")
+      // A named case uses "file / suite / label". Keep any slashes in the label.
+      val parts = source.split(" / ", 3)
+      val group = if parts.length == 3 { parts[0] + " / " + parts[1] } else { source }
+      val label = if parts.length == 3 { parts[2] } else { fileName(source) }
+      body.append("  <testcase classname=\"" + attribute(group) + "\" name=\"" + attribute(label) + "\">\n")
       val message: String? = testCase.failure()
       if message != null {
         val newline = firstLineEnd(message)

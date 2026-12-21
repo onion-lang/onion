@@ -1,0 +1,120 @@
+import { regression.ShellSuite }
+
+/**
+ * Tests for issue #232: when a lambda with untyped parameters is passed to a
+ * Java generic functional interface whose SAM parameter is a type variable
+ * bound to a wildcard (e.g. Consumer<? super E>, Predicate<? super E>,
+ * Comparator<? super E>), the receiver's concrete element type must propagate
+ * to the lambda parameter. Previously the parameter was inferred as Object
+ * (the wildcard's upper bound), so element method calls failed with E0005.
+ */
+class GenericSamElementTypeSpec extends ShellSuite {
+public:
+  def this {
+    // generic SAM element type propagation
+    test("propagates element type into a bare Consumer lambda (forEach)") {
+      val result = runScript("""
+import { java.util.* }
+class Test {
+public:
+  static def main(args: String[]): String {
+    val list = new ArrayList[String]()
+    list.add("hi")
+    val sb = new StringBuffer()
+    list.forEach((x) -> sb.append(x.toUpperCase()))
+    return sb.toString()
+  }
+}
+""", "SamForEach.on")
+      assertSuccess("HI", result)
+    }
+
+    test("propagates element type into a bare Predicate lambda (removeIf)") {
+      val result = runScript("""
+import { java.util.* }
+class Test {
+public:
+  static def main(args: String[]): String {
+    val list = new ArrayList[String]()
+    list.add("bb")
+    list.add("c")
+    list.add("ddd")
+    list.removeIf((x) -> x.length() > 2)
+    return list.toString()
+  }
+}
+""", "SamRemoveIf.on")
+      assertSuccess("[bb, c]", result)
+    }
+
+    test("propagates element type into a bare Comparator lambda (List.sort)") {
+      val result = runScript("""
+import { java.util.* }
+class Test {
+public:
+  static def main(args: String[]): String {
+    val list = new ArrayList[String]()
+    list.add("bb")
+    list.add("aaa")
+    list.add("c")
+    list.sort((a, b) -> a.compareTo(b))
+    return list.toString()
+  }
+}
+""", "SamListSort.on")
+      assertSuccess("[aaa, bb, c]", result)
+    }
+
+    test("propagates element type into a bare Comparator lambda (Collections.sort)") {
+      val result = runScript("""
+import { java.util.* }
+class Test {
+public:
+  static def main(args: String[]): String {
+    val list = new ArrayList[String]()
+    list.add("bb")
+    list.add("aaa")
+    list.add("c")
+    Collections::sort(list, (a, b) -> a.compareTo(b))
+    return list.toString()
+  }
+}
+""", "SamCollectionsSort.on")
+      assertSuccess("[aaa, bb, c]", result)
+    }
+
+    test("still honors an explicit lambda parameter type") {
+      val result = runScript("""
+import { java.util.* }
+class Test {
+public:
+  static def main(args: String[]): String {
+    val list = new ArrayList[String]()
+    list.add("hi")
+    val sb = new StringBuffer()
+    list.forEach((x: String) -> sb.append(x.toUpperCase()))
+    return sb.toString()
+  }
+}
+""", "SamExplicit.on")
+      assertSuccess("HI", result)
+    }
+
+    test("still infers element type for the builtin extension pipeline") {
+      val result = runScript("""
+import { java.util.* }
+class Test {
+public:
+  static def main(args: String[]): String {
+    val list = new ArrayList[String]()
+    list.add("hi")
+    return list.map { s -> s.toUpperCase() }.toString()
+  }
+}
+""", "SamBuiltinMap.on")
+      assertSuccess("[HI]", result)
+    }
+  }
+}
+
+new GenericSamElementTypeSpec().run()

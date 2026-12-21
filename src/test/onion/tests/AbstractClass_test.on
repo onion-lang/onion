@@ -1,0 +1,78 @@
+import { regression.ShellSuite }
+
+class AbstractClassSpec extends ShellSuite {
+public:
+  def this {
+    // Abstract class and method support
+    test("allows concrete subclass to override abstract method") {
+      val result = runScript("""
+abstract class Animal {
+public:
+  abstract def speak(): String;
+}
+class Dog extends Animal {
+public:
+  def speak(): String { return "Woof!"; }
+}
+class Test {
+public:
+  static def main(args: String[]): String {
+    val dog: Animal = new Dog();
+    return dog.speak();
+  }
+}
+""" + "        ", "None")
+      assertSuccess("Woof!", result)
+    }
+
+    test("allows abstract class with concrete methods") {
+      val result = runScript("""
+abstract class Shape {
+public:
+  abstract def area(): Int;
+}
+class Square extends Shape {
+  var side: Int;
+public:
+  def this(s: Int) { this.side = s; }
+  def area(): Int { return this.side * this.side; }
+}
+class Test {
+public:
+  static def main(args: String[]): Int {
+    val s: Shape = new Square(5);
+    return s.area();
+  }
+}
+""" + "        ", "None")
+      assertSuccess(25, result)
+    }
+
+    test("supports multiple levels of abstract inheritance") {
+      val result = runScript("""
+abstract class Base {
+public:
+  abstract def getValue(): Int;
+}
+abstract class Middle extends Base {
+public:
+  def getDoubleValue(): Int { return getValue() * 2; }
+}
+class Concrete extends Middle {
+public:
+  def getValue(): Int { return 10; }
+}
+class Test {
+public:
+  static def main(args: String[]): Int {
+    val c: Middle = new Concrete();
+    return c.getDoubleValue();
+  }
+}
+""" + "        ", "None")
+      assertSuccess(20, result)
+    }
+  }
+}
+
+new AbstractClassSpec().run()

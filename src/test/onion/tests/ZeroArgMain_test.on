@@ -1,0 +1,46 @@
+import { regression.ShellSuite }
+
+/**
+ * Regression tests for zero-arg top-level `def main(): void` being silently
+ * ignored as a script entry point (issue: appendAutoCliCall only matched
+ * FunctionDeclaration nodes with nonEmpty args).
+ */
+class ZeroArgMainSpec extends ShellSuite {
+public:
+  def this {
+    // zero-arg top-level main
+    test("is called as the script entry point") {
+      val result = runScript("""
+var called = false
+def main(): void {
+  called = true
+  IO::println("zero-arg called")
+}
+""", "ZeroArgMain.on")
+      // void main returns null via reflection; Success(null) proves it ran
+      assertSuccess(null, result)
+    }
+
+    test("produces the expected output without crashing") {
+      val result = runScript("""
+def main(): void {
+  IO::println("hello from zero-arg main")
+}
+""", "ZeroArgMainOutput.on")
+      // void main returns null via reflection
+      assertSuccess(null, result)
+    }
+
+    test("can access top-level vals defined before main") {
+      val result = runScript("""
+val greeting = "top-level greeting"
+def main(): void {
+  IO::println(greeting)
+}
+""", "ZeroArgMainWithTopLevel.on")
+      assertSuccess(null, result)
+    }
+  }
+}
+
+new ZeroArgMainSpec().run()

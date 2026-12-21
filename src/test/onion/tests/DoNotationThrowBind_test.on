@@ -1,0 +1,98 @@
+import { regression.ShellSuite }
+
+/**
+ * Tests for issue #284: in `do[Future]`, a bind whose RHS is a throw-only lambda
+ * (its body infers to bottom, widened to Object) used to leave the bound variable
+ * typed Object, breaking `+` / `yield` on it. When the do block's result type is
+ * declared (`val r: Future[E] = do[Future] { ... }`), the element type `E` is now
+ * threaded into the throw-only bind so the bound variable is typed `E`.
+ *
+ * Assertions are on the main RETURN value (locale-independent).
+ */
+class DoNotationThrowBindSpec extends ShellSuite {
+public:
+  def this {
+    // do[Future] with a throw-only bind (issue #284)
+    test("types the bound var from the declared element type so `+` type-checks") {
+      val result = runScript("""
+class Test {
+public:
+  static def main(args: String[]): Int {
+    val r: Future[Int] = do[Future] {
+      b <- Future::async(() -> { throw new RuntimeException("mid fail") })
+      yield b + 1
+    }
+    return r.getOrElse(-100)
+  }
+}
+""", "DoThrowBindPlus.on")
+      assertSuccess(-100, result)
+    }
+
+    test("types `yield b` alone against the declared element type") {
+      val result = runScript("""
+class Test {
+public:
+  static def main(args: String[]): Int {
+    val r: Future[Int] = do[Future] {
+      b <- Future::async(() -> { throw new RuntimeException("x") })
+      yield b
+    }
+    return r.getOrElse(-100)
+  }
+}
+""", "DoThrowBindRet.on")
+      assertSuccess(-100, result)
+    }
+
+    test("keeps a value bind usable alongside a later throw-only bind") {
+      val result = runScript("""
+class Test {
+public:
+  static def main(args: String[]): Int {
+    val r: Future[Int] = do[Future] {
+      a <- Future::async(() -> 10)
+      b <- Future::async(() -> { throw new RuntimeException("x") })
+      yield a + b
+    }
+    return r.getOrElse(-100)
+  }
+}
+""", "DoThrowBindMulti.on")
+      assertSuccess(-100, result)
+    }
+
+    test("does not disturb a fully value-terminated do block") {
+      val result = runScript("""
+class Test {
+public:
+  static def main(args: String[]): Int {
+    val r: Future[Int] = do[Future] {
+      a <- Future::async(() -> 10)
+      b <- Future::async(() -> 20)
+      yield a + b
+    }
+    return r.getOrElse(-100)
+  }
+}
+""", "DoThrowBindSuccess.on")
+      assertSuccess(30, result)
+    }
+
+    // standalone throw-only async still works (issue #284 regression guard)
+    test("infers the element type from the declared Future[Int]") {
+      val result = runScript("""
+class Test {
+public:
+  static def main(args: String[]): Int {
+    val r: Future[Int] = Future::async(() -> { throw new RuntimeException("x") })
+    return r.getOrElse(-100)
+  }
+}
+""", "StandaloneThrowAsync.on")
+      assertSuccess(-100, result)
+    }
+  }
+}
+
+new DoNotationThrowBindSpec().run()

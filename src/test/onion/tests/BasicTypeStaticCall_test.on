@@ -1,0 +1,39 @@
+import { regression.ShellSuite }
+
+/**
+ * A basic-type keyword (Long, Int, Double, ...) may be used as a static-call
+ * receiver; it maps to its boxed class, so `Long::toString(42L)` calls
+ * java.lang.Long.toString. Basic-type keywords are otherwise reserved words, so
+ * this was previously a syntax error.
+ */
+class BasicTypeStaticCallSpec extends ShellSuite {
+public:
+  def this {
+    // basic-type keyword static receiver
+    test("Long::toString") {
+      assertSuccess("42", runScript("def main(args: String[]): String { return Long::toString(42L) }", "None"))
+    }
+
+    test("Int::parseInt maps to Integer") {
+      assertSuccess(7, runScript("def main(args: String[]): Int { return Int::parseInt(\"7\") }", "None"))
+    }
+
+    test("Long::MAX_VALUE static field") {
+      assertSuccess(9223372036854775807L, runScript("def main(args: String[]): Long { return Long::MAX_VALUE }", "None"))
+    }
+
+    test("does not disturb basic types in type positions") {
+      val r = runScript("""
+def main(args: String[]): Int {
+  val xs = new Int[3]
+  xs[0] = 5
+  val y = (5 as Long)
+  return xs[0] + (y as Int)
+}
+""", "None")
+      assertSuccess(10, r)
+    }
+  }
+}
+
+new BasicTypeStaticCallSpec().run()

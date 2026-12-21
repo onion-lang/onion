@@ -1,0 +1,20 @@
+import { regression.ShellSuite }
+
+/** `n(x: Int?)` overrides an inherited `n(x: JInteger)`; both are a nullable Integer (#3179). */
+class NullableIntOverridesJIntegerSpec extends ShellSuite {
+public:
+  def this {
+    // an Int? parameter over a JInteger parameter
+    test("overrides, and a call through the base runs the override") {
+      val r = runScript("""class A { public: def this {} def n(x: JInteger): String = "A" }
+class C extends A { public: def this {} def n(x: Int?): String = "CC" }
+def main(args: String[]): Int {
+  val a: A = new C
+  return a.n(4).length()
+}""", "None")
+      assertSuccess(2, r)
+    }
+  }
+}
+
+new NullableIntOverridesJIntegerSpec().run()

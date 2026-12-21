@@ -1,0 +1,29 @@
+import { regression.ShellSuite }
+
+/** `new Box(1, 2, 3)` infers T from the spread arguments of a `T...` constructor (#2868). */
+class CtorVarargsInferSpec extends ShellSuite {
+public:
+  def this {
+    // a generic varargs constructor
+    test("infers the class type argument from the spread arguments") {
+      val r = runScript("""class Box[T] {
+public:
+  val n: Int
+  def this(xs: T...) { this.n = xs.length }
+}
+def main(args: String[]): Int = new Box(1, 2, 3).n""", "None")
+      assertSuccess(3, r)
+    }
+
+    test("still rejects a bare generic nothing pins") {
+      val r = runScript("""class Box[T] {
+public:
+  def this { }
+}
+def main(args: String[]): Int { val b = new Box(); return 0 }""", "None")
+      assertFailure(-1, r)
+    }
+  }
+}
+
+new CtorVarargsInferSpec().run()

@@ -1,0 +1,221 @@
+import { regression.ShellSuite }
+
+class BitwiseCompoundAssignmentSpec extends ShellSuite {
+public:
+  def this {
+    // Bitwise AND assignment (&=)
+    test("computes bitwise AND with assignment") {
+      val result = runScript("""
+class Test {
+public:
+  static def main(args: String[]): Int {
+    var x: Int = 15;
+    x &= 10;
+    return x;
+  }
+}
+""", "None")
+      // 15 & 10 = 0b1111 & 0b1010 = 0b1010 = 10
+      assertSuccess(10, result)
+    }
+
+    test("works with larger values") {
+      val result = runScript("""
+class Test {
+public:
+  static def main(args: String[]): Int {
+    var x: Int = 255;
+    x &= 15;
+    return x;
+  }
+}
+""", "None")
+      assertSuccess(15, result)
+    }
+
+    // Bitwise OR assignment (|=)
+    test("computes bitwise OR with assignment") {
+      val result = runScript("""
+class Test {
+public:
+  static def main(args: String[]): Int {
+    var x: Int = 10;
+    x |= 5;
+    return x;
+  }
+}
+""", "None")
+      // 10 | 5 = 0b1010 | 0b0101 = 0b1111 = 15
+      assertSuccess(15, result)
+    }
+
+    test("works with zero") {
+      val result = runScript("""
+class Test {
+public:
+  static def main(args: String[]): Int {
+    var x: Int = 0;
+    x |= 42;
+    return x;
+  }
+}
+""", "None")
+      assertSuccess(42, result)
+    }
+
+    // Bitwise XOR assignment (^=)
+    test("computes bitwise XOR with assignment") {
+      val result = runScript("""
+class Test {
+public:
+  static def main(args: String[]): Int {
+    var x: Int = 15;
+    x ^= 5;
+    return x;
+  }
+}
+""", "None")
+      // 15 ^ 5 = 0b1111 ^ 0b0101 = 0b1010 = 10
+      assertSuccess(10, result)
+    }
+
+    test("XOR with same value results in zero") {
+      val result = runScript("""
+class Test {
+public:
+  static def main(args: String[]): Int {
+    var x: Int = 12345;
+    x ^= 12345;
+    return x;
+  }
+}
+""", "None")
+      assertSuccess(0, result)
+    }
+
+    // Left shift assignment (<<=)
+    test("shifts bits left with assignment") {
+      val result = runScript("""
+class Test {
+public:
+  static def main(args: String[]): Int {
+    var x: Int = 1;
+    x <<= 4;
+    return x;
+  }
+}
+""", "None")
+      assertSuccess(16, result)
+    }
+
+    test("works with multiple shifts") {
+      val result = runScript("""
+class Test {
+public:
+  static def main(args: String[]): Int {
+    var x: Int = 3;
+    x <<= 2;
+    x <<= 1;
+    return x;
+  }
+}
+""", "None")
+      assertSuccess(24, result)
+    }
+
+    // Arithmetic right shift assignment (>>=)
+    test("shifts bits right with sign extension") {
+      val result = runScript("""
+class Test {
+public:
+  static def main(args: String[]): Int {
+    var x: Int = 32;
+    x >>= 2;
+    return x;
+  }
+}
+""", "None")
+      assertSuccess(8, result)
+    }
+
+    test("preserves sign for negative numbers") {
+      val result = runScript("""
+class Test {
+public:
+  static def main(args: String[]): Int {
+    var x: Int = -16;
+    x >>= 2;
+    return x;
+  }
+}
+""", "None")
+      assertSuccess(-4, result)
+    }
+
+    // Logical right shift assignment (>>>=)
+    test("shifts bits right without sign extension for positive") {
+      val result = runScript("""
+class Test {
+public:
+  static def main(args: String[]): Int {
+    var x: Int = 64;
+    x >>>= 3;
+    return x;
+  }
+}
+""", "None")
+      assertSuccess(8, result)
+    }
+
+    test("fills with zeros for negative numbers") {
+      val result = runScript("""
+class Test {
+public:
+  static def main(args: String[]): Int {
+    var x: Int = -1;
+    x >>>= 28;
+    return x;
+  }
+}
+""", "None")
+      assertSuccess(15, result)
+    }
+
+    // Combined bitwise operations
+    test("chains multiple bitwise compound assignments") {
+      val result = runScript("""
+class Test {
+public:
+  static def main(args: String[]): Int {
+    var x: Int = 240;
+    x &= 252;
+    x |= 3;
+    x ^= 15;
+    return x;
+  }
+}
+""", "None")
+      // 240 & 252 = 240 (0b11110000)
+      // 240 | 3 = 243 (0b11110011)
+      // 243 ^ 15 = 252 (0b11111100)
+      assertSuccess(252, result)
+    }
+
+    test("works with Long type") {
+      val result = runScript("""
+class Test {
+public:
+  static def main(args: String[]): Long {
+    var x: Long = 1L;
+    x <<= 32;
+    x |= 1L;
+    return x;
+  }
+}
+""", "None")
+      assertSuccess(4294967297L, result)
+    }
+  }
+}
+
+new BitwiseCompoundAssignmentSpec().run()

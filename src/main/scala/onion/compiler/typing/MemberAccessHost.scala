@@ -9,21 +9,16 @@ import scala.jdk.javaapi.CollectionConverters
 
 /**
  * Access rules, the receiver of a method call, and `expr.name` member selection, written in
- * Onion (`OnionMemberAccess.on`). `MemberAccess` and `MethodCallTyping` hand the work to
+ * Onion (`OnionMemberAccess.on`). `MemberAccess` and `CallTypingContext` hand the work to
  * the Onion classes.
  */
 object MemberAccesses {
   private val rulesClass = LateClass.load("onion.compiler.typing.OnionAccessRules")
-  private val targetsClass = LateClass.load("onion.compiler.typing.OnionMethodTargets")
-  private val selectionsClass = LateClass.load("onion.compiler.typing.OnionMemberSelectionTyping")
 
   /** The Onion access rules (stateless, one for the compiler). */
   val rules: AccessRuleOps = rulesClass.getConstructor().newInstance().asInstanceOf[AccessRuleOps]
 
-  private def make[T](cls: Class[?], host: AnyRef): T = cls.getConstructors()(0).newInstance(host).asInstanceOf[T]
 
-  def targets(host: MethodTargetHost): MethodTargetOps = make(targetsClass, host)
-  def selections(host: MemberSelectionTypingHost): MemberSelectionTypingOps = make(selectionsClass, host)
 }
 
 trait AccessRuleOps {
@@ -39,11 +34,6 @@ trait MethodTargetOps {
   /** The receiver to look a method up on: `[term, targetType]`, or null when an error was reported. */
   def normalizeMethodCallTarget(node: AST.MethodCall, target: Term): Array[AnyRef]
   def normalizeSafeMethodCallTarget(node: AST.SafeMethodCall, target: Term): Array[AnyRef]
-}
-
-trait MemberSelectionTypingOps {
-  def typeMemberSelection(node: AST.MemberSelection, context: LocalContext): Term
-  def tryMemberSelectionQuiet(node: AST.MemberSelection, context: LocalContext): Term
 }
 
 /** What the Onion access rules ask of Scala. */
@@ -80,7 +70,7 @@ final class MethodTargetHost(bodyContext: TypingBodyContext) {
   def interfacesOf(t: ClassType): java.util.List[ClassType] = CollectionConverters.asJava(t.interfaces)
 }
 
-final class MemberSelectionTypingHost(calls: MethodCallTyping) {
+final class MemberSelectionTypingHost(calls: CallTypingContext) {
   def typed(node: AST.Expression, context: LocalContext): Term = calls.typed(node, context).getOrElse(null)
   def normalize(node: AST.MemberSelection, target: Term): ResolvedMemberSelectionTarget =
     calls.normalizeMemberSelectionTarget(node, target).getOrElse(null)

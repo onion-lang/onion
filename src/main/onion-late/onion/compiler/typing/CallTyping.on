@@ -1,0 +1,110 @@
+module onion.compiler.typing
+
+import {
+  onion.compiler.AST
+  onion.compiler.LocalContext
+  onion.compiler.TypedAST
+  onion.compiler.Typing
+  onion.compiler.typing.session.TypingBodyContext
+}
+
+/** The call typers of a single compilation unit share the same body and lookup state. */
+final class CallTyping extends CallTypingContext {
+  val state: Typing
+  val ctx: TypingBodyContext
+  val pass: TypingBody
+  val host: BodyHost
+  val fallback: MethodCallFallbackSupport
+  val retyping: ArgumentExpectedTypeRetyping
+  val arguments: OnionCallArguments
+  val builder: OnionInvocationBuilder
+  val logic: OnionMethodCallLogic
+  val errors: OnionCallReporting
+  val copies: OnionRecordCopy
+  val targets: OnionMethodTargets
+  val members: OnionMemberSelectionTyping
+  val selections: OnionMemberSelections
+  val safe: OnionSafeNavigations
+  val instances: OnionInstanceCalls
+  val statics: OnionStaticCalls
+  val supers: OnionSuperCalls
+  val unqualified: OnionUnqualifiedCalls
+
+public:
+  def this(state: Typing, ctx: TypingBodyContext, pass: TypingBody, host: BodyHost) {
+    this.state = state
+    this.ctx = ctx
+    this.pass = pass
+    this.host = host
+    fallback = new MethodCallFallbackSupport(state, this)
+    retyping = new ArgumentExpectedTypeRetyping(state, this)
+    arguments = new OnionCallArguments(ctx, pass)
+    builder = new OnionInvocationBuilder(new InvocationBuilderHost(state, this))
+    logic = new OnionMethodCallLogic(this, ctx, fallback)
+    errors = new OnionCallReporting(ctx)
+    copies = new OnionRecordCopy(state, this, null, null)
+    targets = new OnionMethodTargets(new MethodTargetHost(ctx))
+    members = new OnionMemberSelectionTyping(new MemberSelectionTypingHost(this))
+    val memberHost = new MemberSelectionHost(state, ctx, this)
+    selections = new OnionMemberSelections(memberHost)
+    safe = new OnionSafeNavigations(memberHost)
+    instances = new OnionInstanceCalls(this, ctx, fallback)
+    statics = new OnionStaticCalls(this, null, null)
+    supers = new OnionSuperCalls(this, ctx, fallback)
+    unqualified = new OnionUnqualifiedCalls(new UnqualifiedHost(ctx, this, fallback, statics,
+      new OnionStaticImportCalls(this, ctx, null), new OnionCallableValues(new CallableHost(ctx, this))))
+  }
+
+  def typing(): Typing = state
+  def bodyContext(): TypingBodyContext = ctx
+  def body(): TypingBody = pass
+  def argumentRetyping(): ArgumentExpectedTypeRetyping = retyping
+  def methodCallFallbackSupport(): MethodCallFallbackSupport = fallback
+  def callArguments(): CallArgumentOps = arguments
+  def invocations(): InvocationBuilder = builder
+  def callLogic(): MethodCallLogic = logic
+  def reporting(): CallReportingOps = errors
+  def recordCopies(): RecordCopyOps = copies
+  def methodTargets(): MethodTargetOps = targets
+  def memberSelections(): MemberSelections = selections
+  def instanceCalls(): InstanceCalls = instances
+
+  def typeMethodCall(node: AST.MethodCall, context: LocalContext, expected: TypedAST.Type): TypedAST.Term =
+    instances.typeMethodCall(node, context, expected)
+  def typeSuperMethodCall(node: AST.SuperMethodCall, context: LocalContext, expected: TypedAST.Type): TypedAST.Term =
+    supers.typeSuperMethodCall(node, context, expected)
+  def typeUnqualifiedMethodCall(node: AST.UnqualifiedMethodCall, context: LocalContext, expected: TypedAST.Type): TypedAST.Term =
+    unqualified.typeUnqualifiedMethodCall(node, context, expected)
+  def typeStaticMemberSelection(node: AST.StaticMemberSelection): TypedAST.Term =
+    statics.typeStaticMemberSelection(node)
+  def typeStaticMethodCall(node: AST.StaticMethodCall, context: LocalContext, expected: TypedAST.Type): TypedAST.Term =
+    statics.typeStaticMethodCall(node, context, expected)
+  def typeMemberSelection(node: AST.MemberSelection, context: LocalContext): TypedAST.Term =
+    members.typeMemberSelection(node, context)
+  def tryMemberSelectionQuiet(node: AST.MemberSelection, context: LocalContext): TypedAST.Term =
+    members.tryMemberSelectionQuiet(node, context)
+  def typeSafeMemberSelection(node: AST.SafeMemberSelection, context: LocalContext): TypedAST.Term =
+    safe.typeSafeMemberSelection(node, context)
+  def typeSafeMethodCall(node: AST.SafeMethodCall, context: LocalContext, expected: TypedAST.Type): TypedAST.Term =
+    safe.typeSafeMethodCall(node, context, expected)
+
+  /** A class literal denotes the raw class, even for a parameterized type. */
+  def typeClassLiteral(node: AST.ClassLiteral): TypedAST.Term {
+    val found = state.mapFrom(node.typeRef())
+    if found.isEmpty() { return CallParts::noTerm() }
+    val target: Object = found.get()
+    if !(target is TypedAST.ClassType) {
+      val items = new Object[2]
+      items[0] = state.rootClass()
+      items[1] = target
+      host.report(host.INCOMPATIBLE_TYPE(), node.typeRef(), items)
+      return CallParts::noTerm()
+    }
+    var raw = target as TypedAST.ClassType
+    if target is TypedAST.AppliedClassType { raw = (target as TypedAST.AppliedClassType).raw() }
+    val args = new TypedAST.Type[1]
+    args[0] = (raw as Object) as TypedAST.Type
+    val tp: Object = TypingGlue::applied(state.loadRequired("java.lang.Class"), args)
+    return new TypedAST.ClassLiteral(node.location(), raw, tp as TypedAST.Type)
+  }
+}

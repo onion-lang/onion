@@ -1,0 +1,118 @@
+module onion.compiler.locals
+
+import {
+  java.util.Objects
+  java.util.HashSet
+  java.util.StringJoiner
+  scala.collection.mutable.HashMap
+  scala.collection.immutable.Set as SSet
+  scala.jdk.javaapi.CollectionConverters
+  onion.compiler.typing.ScalaInterop
+}
+
+/** A lexical block. Keep the common zero- and one-local scopes inline. A
+ *  separate flag distinguishes the empty scope from a stored null binding. */
+final class LocalScope(val outer: LocalScope?) {
+  var table: HashMap[String, LocalBinding]? = null
+  var occupied: Boolean = false
+  var firstName: String? = null
+  var firstBinding: LocalBinding? = null
+
+public:
+  def parent(): LocalScope? = outer
+
+  def contains(name: String): Boolean {
+    if table != null { return table!!.contains(name) }
+    return occupied && Objects::equals(firstName, name)
+  }
+
+  /** Return true on a duplicate, keeping the original declaration. */
+  def put(name: String, binding: LocalBinding): Boolean {
+    if contains(name) { return true }
+    if table != null {
+      table!!.put(name, binding)
+    } else if occupied {
+      val grown = new HashMap[String, LocalBinding]()
+      grown.put(firstName as String, firstBinding as LocalBinding)
+      grown.put(name, binding)
+      table = grown
+      occupied = false
+      firstName = null
+      firstBinding = null
+    } else {
+      occupied = true
+      firstName = name
+      firstBinding = binding
+    }
+    return false
+  }
+
+  def get(name: String): scala.Option[LocalBinding] {
+    if table != null { return table!!.get(name) }
+    if contains(name) { return new scala.Some[LocalBinding](firstBinding as LocalBinding) }
+    return scala.Option::empty()
+  }
+
+  def local(name: String): LocalBinding? {
+    if table != null { return ScalaInterop::orNull(table!!.get(name)) }
+    return if contains(name) { firstBinding } else { null }
+  }
+
+  def lookup(name: String): LocalBinding? {
+    var scope: LocalScope? = this
+    while scope != null {
+      val found = scope.local(name)
+      if found != null { return found }
+      scope = scope.parent()
+    }
+    return null
+  }
+
+  def bindingEntries(): scala.collection.Iterator[scala.Tuple2[String, LocalBinding]] {
+    if table != null { return table!!.iterator() }
+    val pair = new java.util.ArrayList[scala.Tuple2[String, LocalBinding]](1)
+    if occupied { pair.add(new scala.Tuple2[String, LocalBinding](firstName as String, firstBinding as LocalBinding)) }
+    return CollectionConverters::asScala(pair.iterator())
+  }
+
+  def entries(): scala.collection.mutable.Set[LocalBinding] {
+    val result = new scala.collection.mutable.HashSet[LocalBinding]()
+    val it = bindingEntries()
+    while it.hasNext() { result.add(it.next()._2()) }
+    return result
+  }
+
+  def addNames(out: HashSet[String]): void {
+    if table != null {
+      val it = table!!.keysIterator()
+      while it.hasNext() { out.add(it.next()) }
+    } else if occupied { out.add(firstName as String) }
+  }
+
+  def names(): SSet[String] {
+    val out = new HashSet[String]()
+    addNames(out)
+    return ScalaInterop::set(out)
+  }
+
+  def allNames(): SSet[String] {
+    val out = new HashSet[String]()
+    var scope: LocalScope? = this
+    while scope != null {
+      scope.addNames(out)
+      scope = scope.parent()
+    }
+    return ScalaInterop::set(out)
+  }
+
+  override def toString(): String {
+    val separator = System::lineSeparator()
+    val lines = new StringJoiner(separator, "[" + separator, "]")
+    val it = bindingEntries()
+    while it.hasNext() {
+      val e = it.next()
+      lines.add("  " + e._1() + ":" + e._2().tp())
+    }
+    return lines.toString()
+  }
+}

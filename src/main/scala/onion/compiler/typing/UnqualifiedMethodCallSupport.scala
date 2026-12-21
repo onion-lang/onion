@@ -11,12 +11,31 @@ import java.util.{TreeSet => JTreeSet}
 
 import scala.jdk.CollectionConverters.*
 
+/** The Onion implementation of unqualified calls (`OnionUnqualifiedCalls.on`); `null` answers "no term". */
+trait UnqualifiedCalls {
+  def typeUnqualifiedMethodCall(node: AST.UnqualifiedMethodCall, context: LocalContext, expected: Type): Term
+}
+
+object UnqualifiedCalls {
+  private val chosen: Class[?] =
+    if (System.getProperty("onion.unqualified", "onion") == "scala") null
+    else
+      try Class.forName("onion.compiler.typing.OnionUnqualifiedCalls")
+      catch { case _: ClassNotFoundException => null }
+  def create(host: UnqualifiedHost): UnqualifiedCalls =
+    if (chosen == null) null
+    else chosen.getConstructor(classOf[UnqualifiedHost]).newInstance(host).asInstanceOf[UnqualifiedCalls]
+}
+
 private[compiler] final class UnqualifiedMethodCallSupport(
   bodyContext: TypingBodyContext,
   calls: MethodCallTyping,
   fallback: MethodCallFallbackSupport,
   staticCalls: StaticMethodCallSupport
 ) {
+  private val unqualifiedInOnion: UnqualifiedCalls =
+    UnqualifiedCalls.create(new UnqualifiedHost(bodyContext, calls, fallback, staticCalls))
+  private def inOnion: UnqualifiedCalls = if (unqualifiedInOnion == null || StandIns.forced) null else unqualifiedInOnion
   private val overloadSupport = new CallOverloadSupport(calls.typing, calls)
   private val callableValueCallSupport = new CallableValueCallSupport(bodyContext, calls)
   private val staticImportMethodCallSupport = new StaticImportMethodCallSupport(bodyContext, calls)
@@ -47,6 +66,14 @@ private[compiler] final class UnqualifiedMethodCallSupport(
     node: AST.UnqualifiedMethodCall,
     context: LocalContext,
     expected: Type = null
+  ): Option[Term] =
+    if (inOnion != null) Option(inOnion.typeUnqualifiedMethodCall(node, context, expected))
+    else standInTypeUnqualifiedMethodCall(node, context, expected)
+
+  private def standInTypeUnqualifiedMethodCall(
+    node: AST.UnqualifiedMethodCall,
+    context: LocalContext,
+    expected: Type
   ): Option[Term] = {
     // Inside a contract clause, `old(e)` is the value of `e` on entry (RFC #2557). It is a soft
     // keyword: in any other place `old` is an ordinary name, so a program may define its own.

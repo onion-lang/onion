@@ -130,3 +130,22 @@ check. The E0003 hints (the qualified form, E0124 for a class name) are there to
 | Check | Result |
 |---|---|
 | Same class files, errors and warnings as the stand-in | the whole suite with `-Donion.standins=check`: no difference |
+
+## Typing: unqualified calls
+
+`OnionUnqualifiedCalls.on` types a call with no receiver, `f(a, b)`. It looks in this order:
+
+1. `old(e)` in a contract.
+2. Named arguments, among the current class's methods.
+3. A lambda with untyped parameters, typed once the overload is known.
+4. `copy()` on a record.
+5. A method of the current class, then a local holding a function, a statically
+   imported function, and a top-level function of this file or another one.
+
+What it needs from the typing pass (argument retyping, the fallbacks, building the
+resolved call) comes through `UnqualifiedHost`. `UnqualifiedMethodCallSupport` stays as
+the stand-in; `-Donion.unqualified=scala` forces it.
+
+| Check | Result |
+|---|---|
+| Same class files, errors and warnings as the stand-in | the whole suite with `-Donion.standins=check`: no difference |

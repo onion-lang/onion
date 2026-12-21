@@ -25,7 +25,7 @@ class CompilerInterfaceScalaTypeSpec extends AbstractShellSpec {
           |  def unit(): AST.CompilationUnit = throw new RuntimeException("not used")
           |  def enableErrorRecovery(maxErrors: Int): void { }
           |  def hasErrors(): Boolean = false
-          |  def getCollectedErrors(): SList[OnionParser.CollectedError] = AST::emptyList()
+          |  def getCollectedErrors(): SList[OnionParser.CollectedError] = scala.jdk.javaapi.CollectionConverters::asScala(new java.util.ArrayList[OnionParser.CollectedError]()).toList()
           |}
           |class Test1 {
           |public:

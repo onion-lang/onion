@@ -60,9 +60,9 @@ object HtmlWriter {
   def write(files: List[DocFile], outDir: File): Unit = {
     if (!outDir.exists()) outDir.mkdirs()
     val allTypes = files.flatMap(_.types)
-    writeFile(new File(outDir, "index.html"), page("oniondoc", renderIndex(files)))
+    writeFile(new File(outDir, "index.html"), indexPage(files))
     for (t <- allTypes) {
-      writeFile(new File(outDir, s"${t.name}.html"), page(t.name, renderType(t)))
+      writeFile(new File(outDir, s"${t.name}.html"), typePage(t))
     }
   }
 
@@ -72,6 +72,14 @@ object HtmlWriter {
   }
 
   // ---- Rendering ------------------------------------------------------------
+
+  /** The whole `index.html`. */
+  def indexPage(files: List[DocFile]): String =
+    DocGeneration.answer(_.indexPage(DocGeneration.list(files)), page("oniondoc", renderIndex(files)))
+
+  /** The whole page of one type. */
+  def typePage(t: DocType): String =
+    DocGeneration.answer(_.typePage(t), page(t.name, renderType(t)))
 
   private def renderIndex(files: List[DocFile]): String = {
     val sb = new StringBuilder
@@ -97,7 +105,7 @@ object HtmlWriter {
     sb.append(s"""<p><a href="index.html">← Index</a></p>\n""")
 
     t.doc.foreach { d =>
-      if (d.body.nonEmpty) sb.append(Markdown.toHtml(d.body)).append("\n")
+      if (d.body.nonEmpty) sb.append(Markdown.standInToHtml(d.body)).append("\n")
       renderTypeTags(d, sb)
     }
 
@@ -133,7 +141,7 @@ object HtmlWriter {
     sb.append("<div class=\"member\">\n")
     sb.append(s"<code class=\"sig\">${esc(m.signature)}</code>\n")
     m.doc.foreach { d =>
-      if (d.body.nonEmpty) sb.append(Markdown.toHtml(d.body)).append("\n")
+      if (d.body.nonEmpty) sb.append(Markdown.standInToHtml(d.body)).append("\n")
       renderMemberTags(d, sb)
     }
     sb.append("</div>\n")

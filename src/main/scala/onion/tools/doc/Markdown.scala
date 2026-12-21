@@ -20,7 +20,11 @@ object Markdown {
   def escape(s: String): String =
     s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
 
-  def toHtml(src: String): String = {
+  def toHtml(src: String): String =
+    DocGeneration.answer(_.markdown(src), standInToHtml(src))
+
+  /** [[toHtml]] in Scala: the stand-in for the Onion code. */
+  def standInToHtml(src: String): String = {
     if (src == null) return ""
     val lines = src.replace("\r\n", "\n").replace("\r", "\n").split("\n", -1).toList
     val out = new StringBuilder

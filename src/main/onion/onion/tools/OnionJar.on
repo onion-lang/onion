@@ -259,7 +259,6 @@ final class OnionJar {
       if JFile::isSymbolicLink(component) { throw new IllegalArgumentException("symlink: " + component) }
     }
     if item.isDirectory() {
-      if JFile::isDirectory(path) { return }
       JFile::createDirectories(path)
     } else {
       if keep && JFile::exists(path) { return }
@@ -275,8 +274,7 @@ final class OnionJar {
     }
   }
 
-  def readArchive(): void {
-    val root = if mode == "x" { JFile::createDirectories(Paths::get(destination)).toRealPath() } else { Paths::get("") }
+  def readArchive(root: Path): void {
     if output.isEmpty() {
       try (val stream = new ZipInputStream(System::in)) {
         var next: ZipEntry? = stream.getNextEntry()
@@ -456,7 +454,14 @@ final class OnionJar {
     if !handled { return jdk(args) }
     if mode == "u" && output.isEmpty() { return updatePipe(args) }
     if mode == "x" || mode == "t" {
-      try { readArchive() }
+      // Resolve the extraction directory before consuming stdin or writing entries.
+      // The JDK supplies localized diagnostics for invalid targets.
+      var root = Paths::get("")
+      if mode == "x" {
+        try { root = JFile::createDirectories(Paths::get(destination)).toRealPath() }
+        catch invalidTarget: Exception { return jdk(args) }
+      }
+      try { readArchive(root) }
       catch failure: Exception {
         // Never replay extraction after writes or retry with a consumed pipe.
         if mode == "t" && !output.isEmpty() { return jdk(args) }

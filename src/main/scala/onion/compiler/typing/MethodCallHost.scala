@@ -40,6 +40,26 @@ trait InstanceCalls {
   def typeMethodCallOnObject(node: AST.MethodCall, target: Term, targetType: ObjectType, params: Array[Term], context: LocalContext, expected: Type): Term
 }
 
+/**
+ * What `MethodCallTyping` decides itself, beyond handing a call to the class for its kind:
+ * the single method of a set, method type arguments, the candidate walk, the target-typed
+ * retyping before a call is built, `getX`/`isX` names and the arguments typed ahead of an
+ * untyped lambda. A Scala `Seq`, `List`, `Set` or substitution passes through as `AnyRef`.
+ */
+trait MethodCallLogic {
+  def reportDuplicateArgument(node: AST.Node, name: String): Unit
+  def selectSingleMethod(node: AST.Node, targetType: ObjectType, name: String, methods: Array[Method], argTypes: Array[Type]): Method
+  def resolveMethodTypeArgs(node: AST.Node, method: Method, params: Array[Term], typeArgs: AnyRef, classSubst: AnyRef, expected: Type): AnyRef
+  def existsMethodMatching(sourceType: ObjectType, name: String, filter: java.util.function.Predicate[Method]): Boolean
+  def collectMethodsMatching(sourceType: ObjectType, name: String, candidates: JTreeSet[Method], filter: java.util.function.Predicate[Method]): Unit
+  def retypeBeforeBuild(node: AST.Node, method: Method, params: Array[Term], typeArgs: AnyRef, classSubst: AnyRef, expected: Type, context: LocalContext): Unit
+  def mapTypeArgs(typeArgs: AnyRef): Array[Type]
+  def tryExtensionMethodCallForSafeNav(node: AST.SafeMethodCall, target: Term, targetType: ObjectType, params: Array[Term], context: LocalContext, expected: Type): Term
+  def getter(name: String): String
+  def getterBoolean(name: String): String
+  def typePreliminaryParams(args: AnyRef, context: LocalContext, untypedClosureIndices: AnyRef): Array[Term]
+}
+
 private[typing] object MethodCallParts {
   private def load(property: String, className: String): Class[?] =
     if (System.getProperty(property, "onion") == "scala") null
@@ -49,6 +69,7 @@ private[typing] object MethodCallParts {
   private lazy val static = load("onion.staticcalls", "onion.compiler.typing.OnionStaticCalls")
   private lazy val staticImport = load("onion.staticimportcalls", "onion.compiler.typing.OnionStaticImportCalls")
   private lazy val superCalls = load("onion.supercalls", "onion.compiler.typing.OnionSuperCalls")
+  private lazy val logic = load("onion.methodcalls", "onion.compiler.typing.OnionMethodCallLogic")
   private lazy val instance = load("onion.instancecalls", "onion.compiler.typing.OnionInstanceCalls")
   private def make[A](c: Class[?], host: MethodCallHost): A =
     if (c == null) null.asInstanceOf[A]
@@ -57,6 +78,7 @@ private[typing] object MethodCallParts {
   def staticImportCalls(host: MethodCallHost): StaticImportCalls = make(staticImport, host)
   def superCalls(host: MethodCallHost): SuperCalls = make(superCalls, host)
   def instanceCalls(host: MethodCallHost): InstanceCalls = make(instance, host)
+  def methodCallLogic(host: MethodCallHost): MethodCallLogic = make(logic, host)
 }
 
 /** An overload choice as Onion reads it: kind 0 no match, 1 `first` chosen, 2 `first` and `second` tie. */
@@ -304,7 +326,7 @@ final class MethodCallHost(
     calls.reportAmbiguousMethod(node, first, second, name, argTypes)
   def illegalMethodCall(node: AST.Node, method: Method, name: String): Unit = calls.reportIllegalMethodCall(node, method, name)
   def isAccessible(member: MemberRef, context: ClassType): Boolean = MemberAccess.isMemberAccessible(member, context)
-  def isAccessibleVia(member: MemberRef, context: ClassType, receiver: Type): Boolean = MemberAccess.isMemberAccessible(member, context, receiver)
+  def isAccessibleVia(member: MemberRef, context: ClassType, receiver: AnyRef): Boolean = MemberAccess.isMemberAccessible(member, context, receiver.asInstanceOf[Type])
 
   // ---- super calls
   def isSuperType(a: AnyRef, b: AnyRef): Boolean = TypeRules.isSuperType(a.asInstanceOf[Type], b.asInstanceOf[Type])
@@ -315,6 +337,31 @@ final class MethodCallHost(
   def accessorMethod(contextClass: ClassDefinition, name: String, argTypes: Array[Type], method: Method): MethodDefinition =
     new MethodDefinition(null, Modifier.PRIVATE | Modifier.SYNTHETIC, contextClass, name, argTypes, method.returnType, null, method.typeParameters)
   def block(statements: Array[ActionStatement]): StatementBlock = new StatementBlock(null, statements.toSeq*)
+
+  // ---- what MethodCallTyping decides itself
+  def candidatesOf(target: ObjectType, name: String): Array[Method] = MethodResolution.candidatesOf(target, name, typing.table_)
+  def interfacesOfType(t: ObjectType): Array[ClassType] = t.interfaces.toArray
+  /** The arguments of a call the target-typed retyping reads; an empty list for any other node. */
+  def callArgs(node: AST.Node): AnyRef = node match {
+    case n: AST.MethodCall => n.args
+    case n: AST.StaticMethodCall => n.args
+    case n: AST.UnqualifiedMethodCall => n.args
+    case _ => Nil
+  }
+  def seqArgs(xs: AnyRef): Array[AST.Expression] = xs.asInstanceOf[Seq[AST.Expression]].toArray
+  def typeArgNodes(xs: AnyRef): Array[AST.TypeNode] = xs.asInstanceOf[List[AST.TypeNode]].toArray
+  def reportMethodNotFoundPlain(node: AST.Node, target: AnyRef, name: String, argTypes: Array[Type]): Unit =
+    calls.reportMethodNotFound(node, target, name, argTypes)
+  def ambiguousMethods(node: AST.Node, name: String, methods: Array[Method], argTypes: Array[Type]): Unit =
+    calls.reportAmbiguousMethods(node, name, methods, argTypes)
+  def safeNavExtension(node: AST.SafeMethodCall, target: Term, targetType: ObjectType, params: Array[Term], context: LocalContext, expected: Type): Term =
+    fallback.tryExtensionMethodCallForSafeNav(node, target, targetType, params, context, expected).orNull
+  def suppressed(body: java.util.function.Supplier[Term]): Term = typing.withSuppressedReporting(body.get())
+  def reportTyping(error: SemanticError, node: AST.Node, items: Array[AnyRef]): Unit = typing.report(error, node, items*)
+  def getPrefix: String = MethodNames.GET_PREFIX
+  def isPrefix: String = MethodNames.IS_PREFIX
+  def DUPLICATE_ARGUMENT: SemanticError = SemanticError.DUPLICATE_ARGUMENT
+  def TYPE_ARGUMENT_MUST_BE_REFERENCE: SemanticError = SemanticError.TYPE_ARGUMENT_MUST_BE_REFERENCE
 
   def INCOMPATIBLE_TYPE: SemanticError = SemanticError.INCOMPATIBLE_TYPE
   def FIELD_NOT_FOUND: SemanticError = SemanticError.FIELD_NOT_FOUND

@@ -1,0 +1,358 @@
+module onion.compiler.typing
+
+import {
+  java.util.ArrayList
+  java.util.LinkedHashSet
+  onion.compiler.AST
+  onion.compiler.TypedAST
+}
+
+/**
+ * Which `extension` methods a call `x.m(..)` can mean, in Onion.
+ *
+ *   candidates  the extensions of `m` on the receiver's type and its supertypes; a block for
+ *               `List[Int]` is no candidate for a `List[String]` (#2457); a primitive array
+ *               matches only its own array type (#2458); a primitive receiver widens like
+ *               an argument when nothing else declares `m` (#2724)
+ *   choice      exact arity before defaults (#2401); a user block shadows a builtin one; the
+ *               most specific receiver, then the parameters as class overloads rank
+ *
+ * It answers as `ExtensionMethodFallbackSupport` does, the Scala code that stays as the
+ * stand-in for a compiler built without this class (docs/design/self-hosting-bootstrap.md).
+ */
+final class OnionExtensionCandidates conforms ExtensionCandidates {
+  val host: ExtensionHost
+
+  static def asType(x: Object): TypedAST.Type = x as TypedAST.Type
+  static def asClass(x: Object): TypedAST.ClassType = x as TypedAST.ClassType
+  static def isClass(x: Object): Boolean = x is TypedAST.ClassType
+  static def isArray(x: Object): Boolean = x is TypedAST.ArrayType
+  static def asArray(x: Object): TypedAST.ArrayType = x as TypedAST.ArrayType
+  static def isTypeVariable(x: Object): Boolean = x is TypedAST.TypeVariableType
+  static def nameOf(x: Object): String = (x as TypedAST.Type).name()
+  static def noMethod(): TypedAST.Method {
+    val absent: TypedAST.Method? = null
+    return absent as TypedAST.Method
+  }
+  static def toArray(xs: ArrayList[TypedAST.ExtensionMethodDefinition]): TypedAST.ExtensionMethodDefinition[] {
+    val out = new TypedAST.ExtensionMethodDefinition[xs.size()]
+    for var i: Int = 0; i < out.length; i++ { out[i] = xs.get(i) }
+    return out
+  }
+  static def single(m: TypedAST.ExtensionMethodDefinition): TypedAST.ExtensionMethodDefinition[] {
+    val out = new TypedAST.ExtensionMethodDefinition[1]
+    out[0] = m
+    return out
+  }
+  static def pair(a: TypedAST.ExtensionMethodDefinition, b: TypedAST.ExtensionMethodDefinition): TypedAST.ExtensionMethodDefinition[] {
+    val out = new TypedAST.ExtensionMethodDefinition[2]
+    out[0] = a
+    out[1] = b
+    return out
+  }
+
+  /** The raw class of a class type (`Set` for `Set[T]`). */
+  static def rawOf(ct: TypedAST.ClassType): TypedAST.ClassType {
+    if ct is TypedAST.AppliedClassType { return (ct as TypedAST.AppliedClassType).raw() }
+    return ct
+  }
+
+  def mentionsTypeVariable(tp: TypedAST.Type): Boolean {
+    if isTypeVariable(tp) { return true }
+    if tp is TypedAST.AppliedClassType {
+      foreach a in host.typeArguments(tp as TypedAST.AppliedClassType) {
+        if mentionsTypeVariable(a) { return true }
+      }
+      return false
+    }
+    if isArray(tp) { return mentionsTypeVariable(asArray(tp).component()) }
+    return false
+  }
+
+  /** A block whose type arguments differ from the receiver's own is no candidate (#2457). */
+  def receiverArgumentsMatch(declared: TypedAST.Type, actual: TypedAST.ClassType): Boolean {
+    if declared is TypedAST.AppliedClassType && actual is TypedAST.AppliedClassType {
+      val d = declared as TypedAST.AppliedClassType
+      val a = actual as TypedAST.AppliedClassType
+      val dArgs = host.typeArguments(d)
+      val aArgs = host.typeArguments(a)
+      if nameOf(d.raw()) == nameOf(a.raw()) && dArgs.length == aArgs.length {
+        for var i: Int = 0; i < dArgs.length; i++ {
+          val x = dArgs[i]
+          val y = aArgs[i]
+          if !(mentionsTypeVariable(x) || (host.isSuperType(x, y) && host.isSuperType(y, x))) { return false }
+        }
+      }
+    }
+    return true
+  }
+
+  static def primitiveArray(t: TypedAST.Type): Boolean =
+    isArray(t) && asArray(t).dimension() == 1 && asArray(t).component().isBasicType()
+
+  /** A `T[]` receiver cannot bind `T` to a primitive (#2458). */
+  def arrayReceiverAccepts(receiverType: TypedAST.Type, actual: TypedAST.ArrayType): Boolean {
+    if primitiveArray(asType(actual)) || primitiveArray(receiverType) {
+      if !isArray(receiverType) { return false }
+      val a = asArray(receiverType)
+      return a.dimension() == actual.dimension() && a.component() == actual.component()
+    }
+    if isArray(receiverType) { return host.isAssignable(receiverType, asType(actual)) }
+    return true
+  }
+
+  def collectInto(currentType: TypedAST.ObjectType?, name: String, result: LinkedHashSet[TypedAST.ExtensionMethodDefinition]): void {
+    if currentType == null { return }
+    val current = currentType as TypedAST.ObjectType
+    if isClass(current) {
+      val classType = asClass(current)
+      foreach m in host.lookupExtensionMethods(nameOf(classType)) {
+        if m.name() == name && (isBuiltinExtension(m) || receiverArgumentsMatch(m.receiverType(), classType)) { result.add(m) }
+      }
+    } else if isArray(current) {
+      foreach m in host.lookupExtensionMethods(host.arrayExtensionReceiver()) {
+        if m.name() == name && arrayReceiverAccepts(m.receiverType(), asArray(current)) { result.add(m) }
+      }
+    }
+    val superClass: TypedAST.ClassType? = current.superClass()
+    if superClass != null { collectInto(superClass as Object as TypedAST.ObjectType, name, result) }
+    foreach i in host.interfacesOf(current) { collectInto(i as Object as TypedAST.ObjectType, name, result) }
+  }
+
+public:
+  def this(host: ExtensionHost) {
+    this.host = host
+  }
+
+  def collectUncached(targetType: TypedAST.ObjectType, name: String): TypedAST.ExtensionMethodDefinition[] {
+    val result = new LinkedHashSet[TypedAST.ExtensionMethodDefinition]()
+    collectInto(targetType, name, result)
+    return toArray(new ArrayList[TypedAST.ExtensionMethodDefinition](result))
+  }
+
+  def widened(targetType: TypedAST.ObjectType, name: String): TypedAST.ExtensionMethodDefinition[] {
+    if isClass(targetType) {
+      foreach wider in host.wideningReceivers(nameOf(targetType)) {
+        val found = new ArrayList[TypedAST.ExtensionMethodDefinition]()
+        foreach m in host.lookupExtensionMethods(wider) {
+          if m.name() == name && m.receiverType().isBasicType() { found.add(m) }
+        }
+        if !found.isEmpty() { return toArray(found) }
+      }
+    }
+    return new TypedAST.ExtensionMethodDefinition[0]
+  }
+
+  def isBuiltinExtension(m: TypedAST.ExtensionMethodDefinition): Boolean = host.isBuiltinContainer(nameOf(m.containerClass()))
+
+  /** `a` is a strict subtype of `b`, comparing raw classes (`Set[T]` is below `Iterable[T]`). */
+  def isMoreSpecificReceiver(a: TypedAST.Type, b: TypedAST.Type): Boolean {
+    if !isClass(a) || !isClass(b) { return false }
+    val ar = rawOf(asClass(a))
+    val br = rawOf(asClass(b))
+    return nameOf(ar) != nameOf(br) && host.isSuperType(asType(br), asType(ar))
+  }
+
+  /** The container's static method that implements `extMethod`: the receiver, then the same
+   *  parameter types, by signature (`ez(Object)` for an `Int`). Null unless exactly one. */
+  def backingStaticMethod(extMethod: TypedAST.ExtensionMethodDefinition): TypedAST.Method {
+    val formals = extMethod.arguments()
+    var found: TypedAST.Method? = null
+    var count = 0
+    foreach m in extMethod.containerClass().methods(extMethod.name()) {
+      val margs = m.arguments()
+      var fits = host.isStatic(m) && margs.length == formals.length + 1 && margs[0].name() == extMethod.receiverType().name()
+      for var i: Int = 0; fits && i < formals.length; i++ {
+        if margs[i + 1].name() != formals[i].name() { fits = false }
+      }
+      if fits {
+        found = m
+        count++
+      }
+    }
+    if count == 1 { return found as TypedAST.Method }
+    return noMethod()
+  }
+
+  def isApplicable(extMethod: TypedAST.ExtensionMethodDefinition, params: TypedAST.Term[]): Boolean {
+    val expectedArgs = extMethod.arguments()
+    var countFits = params.length == expectedArgs.length
+    if !countFits && params.length < expectedArgs.length {
+      val backing: TypedAST.Method? = backingStaticMethod(extMethod)
+      countFits = backing != null && (backing as TypedAST.Method).minArguments() - 1 <= params.length
+    }
+    if !countFits { return false }
+    for var i: Int = 0; i < params.length; i++ {
+      if !host.isAssignableWithBoxing(expectedArgs[i], params[i].`type`()) { return false }
+    }
+    return true
+  }
+
+  /** The static for a call with `staticArgs` (receiver first); a call that leaves out trailing
+   *  arguments takes the backing method and fills their defaults afterwards. */
+  def findStaticMethods(extMethod: TypedAST.ExtensionMethodDefinition, name: String, staticArgs: TypedAST.Term[]): TypedAST.Method[] {
+    if staticArgs.length <= extMethod.arguments().length {
+      val backing: TypedAST.Method? = backingStaticMethod(extMethod)
+      if backing != null && (backing as TypedAST.Method).minArguments() <= staticArgs.length {
+        val out = new TypedAST.Method[1]
+        out[0] = backing as TypedAST.Method
+        return out
+      }
+      return new TypedAST.Method[0]
+    }
+    return extMethod.containerClass().findMethod(name, staticArgs)
+  }
+
+  def choose(targetType: TypedAST.ObjectType, name: String, params: TypedAST.Term[], widen: Boolean): TypedAST.ExtensionMethodDefinition[] {
+    // Class and array receivers both resolve through the registry.
+    if !isClass(targetType) && !isArray(targetType) { return new TypedAST.ExtensionMethodDefinition[0] }
+    val applicableAll = new ArrayList[TypedAST.ExtensionMethodDefinition]()
+    foreach m in host.collect(targetType, name, widen) {
+      if m.name() == name && isApplicable(m, params) { applicableAll.add(m) }
+    }
+    // An overload taking exactly the arguments written outranks one needing a default (#2401).
+    val exactArity = new ArrayList[TypedAST.ExtensionMethodDefinition]()
+    foreach m in applicableAll { if m.arguments().length == params.length { exactArity.add(m) } }
+    val applicable = if exactArity.isEmpty() { applicableAll } else { exactArity }
+    // A user-declared extension shadows a builtin one of the same name and arity.
+    val userDefined = new ArrayList[TypedAST.ExtensionMethodDefinition]()
+    foreach m in applicable { if !isBuiltinExtension(m) { userDefined.add(m) } }
+    val pool = if userDefined.isEmpty() { applicable } else { userDefined }
+    // A candidate whose receiver is more specific than every other one's wins.
+    val mostSpecificReceiver = new ArrayList[TypedAST.ExtensionMethodDefinition]()
+    foreach m in pool {
+      var wins = true
+      foreach o in pool {
+        if !(o === m) && !isMoreSpecificReceiver(m.receiverType(), o.receiverType()) { wins = false }
+      }
+      if wins { mostSpecificReceiver.add(m) }
+    }
+    val chosen = if mostSpecificReceiver.size() == 1 { mostSpecificReceiver } else { pool }
+    // Then the rule class methods use, the receiver as the first parameter.
+    val ranked = host.mostSpecific(toArray(chosen), targetType, params)
+    if ranked.length != 1 { return ranked }
+    val winner = ranked[0]
+    // The winner's receiver must also be at least as specific as every other's: unrelated
+    // receivers, or `List` beside `List[Int]`, stay ambiguous in any declaration order.
+    foreach o in chosen {
+      if !(o === winner) && !(o.receiverType() === winner.receiverType()) &&
+          !isMoreSpecificReceiver(winner.receiverType(), o.receiverType()) {
+        return pair(winner, o)
+      }
+    }
+    return single(winner)
+  }
+
+  /** A parameter a lambda can be passed to (rule 1 on #2447): a function type, `Object`, a
+   *  type variable, or an interface with one abstract method beside `Object`'s. */
+  def isLambdaSlot(param: TypedAST.Type): Boolean {
+    if isTypeVariable(param) { return true }
+    if !isClass(param) { return false }
+    val ct = asClass(param)
+    val name = nameOf(ct)
+    if name.startsWith("onion.Function") || name == "java.lang.Object" { return true }
+    if !ct.isInterface() { return false }
+    val names = new LinkedHashSet[String]()
+    foreach m in host.allMethods(rawOf(ct)) {
+      if host.isAbstract(m) && !isPublicObjectMethod(m) { names.add(m.name()) }
+    }
+    return names.size() <= 1
+  }
+
+  static def isPublicObjectMethod(m: TypedAST.Method): Boolean {
+    val name = m.name()
+    if name == "equals" { return m.arguments().length == 1 && m.arguments()[0].name() == "java.lang.Object" }
+    if name == "hashCode" || name == "toString" { return m.arguments().length == 0 }
+    return false
+  }
+
+  /** A parameter a lambda reaches with no SAM conversion. */
+  def takesLambdaDirectly(param: TypedAST.Type): Boolean {
+    if isTypeVariable(param) { return true }
+    if !isClass(param) { return false }
+    val name = nameOf(param)
+    return name.startsWith("onion.Function") || name == "java.lang.Object"
+  }
+
+  /** When no overload fits, the one to report against (rule 2 on #2447): the first whose
+   *  function parameters take as many arguments as the lambdas passed; else the first with a
+   *  lambda slot at every lambda; else the first. */
+  def closestByArity(overloads: TypedAST.ExtensionMethodDefinition[], args: AST.Expression[]): TypedAST.ExtensionMethodDefinition {
+    foreach m in overloads {
+      var fits = true
+      for var i: Int = 0; fits && i < args.length; i++ {
+        if args[i] is AST.ClosureExpression && i < m.arguments().length {
+          val p = m.arguments()[i]
+          fits = isClass(p) && nameOf(p).startsWith("onion.Function") &&
+            nameOf(p) == "onion.Function" + host.closureArity(args[i] as AST.ClosureExpression)
+        }
+      }
+      if fits { return m }
+    }
+    foreach m in overloads {
+      var fits = true
+      for var i: Int = 0; fits && i < args.length; i++ {
+        if args[i] is AST.ClosureExpression && i < m.arguments().length { fits = isLambdaSlot(m.arguments()[i]) }
+      }
+      if fits { return m }
+    }
+    return overloads[0]
+  }
+
+  /** The backing static's first parameter accepts this receiver: array kinds agree, and a
+   *  reference receiver is assignable (`map(List)` is not chosen for a `Set`). */
+  def receiverKindMatches(firstParam: TypedAST.Type, receiver: TypedAST.Type): Boolean {
+    if isArray(firstParam) || isArray(receiver) { return isArray(firstParam) && isArray(receiver) }
+    return host.isAssignableWithBoxing(firstParam, receiver)
+  }
+
+  /** The candidates in the order tried; the prelude's keep their places, but among themselves
+   *  the more specific receiver goes first (`aHashSet.map(f)` is `Set`'s `map`). */
+  def preludeBySpecificity(candidates: TypedAST.ExtensionMethodDefinition[]): TypedAST.ExtensionMethodDefinition[] {
+    val remaining = new ArrayList[TypedAST.ExtensionMethodDefinition]()
+    foreach m in candidates { if host.isPreludeContainer(nameOf(m.containerClass())) { remaining.add(m) } }
+    if remaining.size() < 2 { return candidates }
+    val ordered = new ArrayList[TypedAST.ExtensionMethodDefinition]()
+    while !remaining.isEmpty() {
+      var next = remaining.get(0)
+      var found = false
+      for var i: Int = 0; !found && i < remaining.size(); i++ {
+        val m = remaining.get(i)
+        var beaten = false
+        foreach o in remaining {
+          if !(o === m) && isMoreSpecificReceiver(o.receiverType(), m.receiverType()) { beaten = true }
+        }
+        if !beaten {
+          next = m
+          found = true
+        }
+      }
+      ordered.add(next)
+      remaining.remove(next as Object)
+    }
+    val out = new TypedAST.ExtensionMethodDefinition[candidates.length]
+    var k = 0
+    for var i: Int = 0; i < candidates.length; i++ {
+      if host.isPreludeContainer(nameOf(candidates[i].containerClass())) {
+        out[i] = ordered.get(k)
+        k++
+      } else {
+        out[i] = candidates[i]
+      }
+    }
+    return out
+  }
+
+  /** The receiver is a primitive the call boxed (`5.bytes()`), not a box already (`xs[0]`). */
+  def isBoxedPrimitive(target: TypedAST.Term?): Boolean {
+    if target == null || !(target is TypedAST.CallStatic) { return false }
+    val cs = target as TypedAST.CallStatic
+    return cs.method().name() == "valueOf" && cs.parameters().length == 1 && cs.parameters()[0].`type`().isBasicType()
+  }
+
+  def dictionaryCount(m: TypedAST.Method): Int {
+    var n = 0
+    foreach p in m.typeParameters() { n += host.constraintCount(p) }
+    return n
+  }
+}

@@ -1,6 +1,6 @@
 # Self-hosting: member references
 
-How `x.name`, `x?.name` and `x?.m(..)` are typed, written in Onion. Each part keeps its
+How `x.name`, `x?.name` and `x?.m(..)` are typed, and how a type name is resolved, written in Onion. Each part keeps its
 Scala code as the stand-in (see [self-hosting-bootstrap.md](self-hosting-bootstrap.md),
 "late sources"), and `-Donion.standins=check` compares the two.
 
@@ -8,6 +8,9 @@ Scala code as the stand-in (see [self-hosting-bootstrap.md](self-hosting-bootstr
 |---|---|---|---|
 | Which receiver a selection reads, and what `name` is on it | `OnionMemberSelections.on` | `-Donion.memberselections=scala` | `MemberSelectionResolutionSupport` |
 | `x?.name` and `x?.m(..)` | `OnionSafeNavigations.on` | `-Donion.safenavigations=scala` | `SafeNavigationTypingSupport` |
+| The type a written type name means | `OnionNameResolution.on` | `-Donion.nameresolution=scala` | `NameResolver` |
+| Which `extension` methods a call can mean | `OnionExtensionCandidates.on` | `-Donion.extensioncandidates=scala` | `ExtensionMethodFallbackSupport` |
+| The call built against the chosen extension | `OnionExtensionCalls.on` | `-Donion.extensioncalls=scala` | `ExtensionMethodFallbackSupport` |
 
 The sources are under `src/main/onion-late/onion/compiler/typing/`.
 
@@ -23,6 +26,27 @@ The rules stay in Onion:
 - a field first, then the getters `name`, `getName`, `isName`
 - `?.` on a static getter or method is E0018 (#2298)
 - an untyped lambda argument is typed on a non-null view of the receiver (#3007)
+
+Type names go through `NameResolutionHost`, one per `NameResolver`. The order a simple
+name is looked up in stays in Onion:
+
+1. a type parameter in scope (it also shadows a `type` alias, #2510)
+2. a type nested in the owner, or in a class around it, innermost first
+3. a class of the module
+4. the imports, explicit ones before on-demand ones (#2025), memoized per resolver
+
+A dotted name takes the longest prefix that is a class, then its member classes. A
+primitive type argument is stored as its box, so `Int -> Int` is
+`Function1[Integer, Integer]`.
+
+Extension calls go through `ExtensionHost` and `ExtensionCallHost`. The rules stay in Onion:
+
+- a block for `List[Int]` is no candidate for a `List[String]` (#2457)
+- an overload taking exactly the arguments written beats one needing a default (#2401)
+- a user block shadows a builtin one; then the most specific receiver wins
+- a call with untyped lambdas tries each user overload silently, keeps the fits, and
+  prefers one that takes every lambda directly (#2447); the winner is remembered per
+  call site (#2452)
 
 A Scala `Option[Option[Term]]` crosses to Onion as an array: null when the case is not
 handled, else one element, itself null when the error has been reported.

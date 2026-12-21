@@ -50,6 +50,10 @@ object NameResolver {
 class NameResolver(private val context: NameResolutionContext, private val owner: String = null) {
   private def imports: Seq[ImportItem] = context.imports
 
+  /** `OnionNameResolution.on`, which answers for this resolver; null when absent or forced off. */
+  private lazy val inOnion: NameResolutions = NameResolutions.create(new NameResolutionHost(context, owner))
+  private def useOnion: Boolean = !StandIns.forced && inOnion != null
+
   def resolveNode(typeNode: AST.TypeNode): Type = map(typeNode.desc)
 
   /**
@@ -81,13 +85,19 @@ class NameResolver(private val context: NameResolutionContext, private val owner
     case _ => arg
   }
 
-  def getCandidateClassNames: Array[String] = {
+  def getCandidateClassNames: Array[String] =
+    if (useOnion) inOnion.candidateClassNames() else standInGetCandidateClassNames
+
+  private def standInGetCandidateClassNames: Array[String] = {
     val localClasses = context.table.classes.values.map(_.name).toSeq
     val importedClasses = imports.filterNot(_.isOnDemand).map(_.simpleName)
     (localClasses ++ importedClasses ++ NameResolver.PrimitiveTypeNames ++ NameResolver.CommonDefaultImportNames).distinct.toArray
   }
 
-  def map(descriptor: AST.TypeDescriptor): Type = descriptor match {
+  def map(descriptor: AST.TypeDescriptor): Type =
+    if (useOnion) inOnion.map(descriptor) else standInMap(descriptor)
+
+  private def standInMap(descriptor: AST.TypeDescriptor): Type = descriptor match {
     case AST.PrimitiveType(AST.KChar)       => BasicType.CHAR
     case AST.PrimitiveType(AST.KByte)       => BasicType.BYTE
     case AST.PrimitiveType(AST.KShort)      => BasicType.SHORT
@@ -105,7 +115,7 @@ class NameResolver(private val context: NameResolutionContext, private val owner
           forName(name, qualified)
       }
     case AST.ParameterizedType(base, params) =>
-      val mappedArgs = params.map(map).map(boxTypeArgument)
+      val mappedArgs = params.map(standInMap).map(boxTypeArgument)
       if (mappedArgs.exists(_ == null)) return null
 
       base match {
@@ -118,7 +128,7 @@ class NameResolver(private val context: NameResolutionContext, private val owner
         case _ =>
       }
 
-      val raw = map(base)
+      val raw = standInMap(base)
       if (raw == null) return null
       raw match {
         case clazz: ClassType =>
@@ -127,8 +137,8 @@ class NameResolver(private val context: NameResolutionContext, private val owner
           raw
       }
     case AST.FunctionType(params, result) =>
-      val mappedParams = params.map(map)
-      var mappedResult = map(result)
+      val mappedParams = params.map(standInMap)
+      var mappedResult = standInMap(result)
       if (mappedParams.exists(_ == null) || mappedResult == null) return null
       // A side-effect-only function type (() -> void / () -> Unit) cannot use
       // the JVM void type as a type argument, so we erase it to Object at the
@@ -145,17 +155,17 @@ class NameResolver(private val context: NameResolutionContext, private val owner
       TypedAST.AppliedClassType(functionType, (mappedParams.map(boxTypeArgument) :+ boxTypeArgument(mappedResult)).toList)
     case AST.ArrayType(component) =>
       val (base, dimension) = context.splitDescriptor(descriptor)
-      val mappedBase = map(base)
+      val mappedBase = standInMap(base)
       // The component class may be unresolvable (already reported); don't
       // construct an ArrayType around null (fuzz: 'val xs: L[]')
       if (mappedBase == null) null
       else context.table.loadArray(mappedBase, dimension)
     case AST.WildcardType(upperBound, lowerBound) =>
-      val mappedUpper = upperBound.map(map).getOrElse(context.rootClass)
-      val mappedLower = lowerBound.map(map)
+      val mappedUpper = upperBound.map(standInMap).getOrElse(context.rootClass)
+      val mappedLower = lowerBound.map(standInMap)
       new TypedAST.WildcardType(mappedUpper, mappedLower)
     case AST.NullableType(inner) =>
-      val mappedInner = map(inner)
+      val mappedInner = standInMap(inner)
       if (mappedInner == null) null else TypedAST.NullableType.of(mappedInner)
     case _ =>
       null
@@ -197,10 +207,13 @@ class NameResolver(private val context: NameResolutionContext, private val owner
    * that `tp` names and the owner may not: such a type is named only inside the top-level
    * type that encloses it, as in Java. None when `tp` names no such type.
    */
-  def inaccessibleNested(tp: Type): Option[ClassType] = tp match {
-    case n: NullableType => inaccessibleNested(n.innerType)
-    case a: ArrayType => inaccessibleNested(a.component)
-    case a: AppliedClassType => inaccessibleNested(a.raw).orElse(a.typeArguments.iterator.flatMap(inaccessibleNested).nextOption())
+  def inaccessibleNested(tp: Type): Option[ClassType] =
+    if (useOnion) Option(inOnion.inaccessibleNested(tp)) else standInInaccessibleNested(tp)
+
+  private def standInInaccessibleNested(tp: Type): Option[ClassType] = tp match {
+    case n: NullableType => standInInaccessibleNested(n.innerType)
+    case a: ArrayType => standInInaccessibleNested(a.component)
+    case a: AppliedClassType => standInInaccessibleNested(a.raw).orElse(a.typeArguments.iterator.flatMap(standInInaccessibleNested).nextOption())
     case d: ClassDefinition if (d.modifier & Modifier.NESTED_PRIVATE) != 0 && outermost(d.name) != outermost(owner) => Some(d)
     // An `internal` type is named in its own module only
     case c: ClassType if Modifier.isInternal(c.modifier) && packageOf(c.name) != ownerPackage => Some(c)
@@ -232,7 +245,10 @@ class NameResolver(private val context: NameResolutionContext, private val owner
    * it, that host's simple name (`Box` for `class Box[T] { record Holder(x: T) }`):
    * a nested type is static and never sees its host's type parameters (#3635).
    */
-  def hostTypeParameterOwner(name: String): Option[String] = {
+  def hostTypeParameterOwner(name: String): Option[String] =
+    if (useOnion) Option(inOnion.hostTypeParameterOwner(name)) else standInHostTypeParameterOwner(name)
+
+  private def standInHostTypeParameterOwner(name: String): Option[String] = {
     val self = ownerClass
     if (self == null || !Modifier.isNested(self.modifier)) return None
     var host = owner
@@ -331,7 +347,10 @@ class NameResolver(private val context: NameResolutionContext, private val owner
    * classes in the same spelling (`Result.Ok`, `Result.Err`), so a misspelt nested name gets
    * a suggestion; otherwise the simple class names in scope.
    */
-  def getCandidateClassNames(desc: AST.TypeDescriptor): Array[String] = {
+  def getCandidateClassNames(desc: AST.TypeDescriptor): Array[String] =
+    if (useOnion) inOnion.candidateClassNames(desc) else standInGetCandidateClassNames(desc)
+
+  private def standInGetCandidateClassNames(desc: AST.TypeDescriptor): Array[String] = {
     val dotted = desc match {
       case AST.ReferenceType(name, _) => name
       case AST.ParameterizedType(AST.ReferenceType(name, _), _) => name
@@ -339,7 +358,7 @@ class NameResolver(private val context: NameResolutionContext, private val owner
       case _ => ""
     }
     val nested = if (dotted.contains(".")) nestedCandidates(dotted) else Nil
-    if (nested.nonEmpty) nested.toArray else getCandidateClassNames
+    if (nested.nonEmpty) nested.toArray else standInGetCandidateClassNames
   }
 
   private def nestedCandidates(name: String): Seq[String] = {

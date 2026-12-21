@@ -8,6 +8,9 @@ import onion.compiler.typing.session.TypingBodyContext
 private[compiler] final class MethodCallReportingSupport(
   bodyContext: TypingBodyContext
 ) {
+  private val inOnion: CallReportingOps = CallSupports.reporting(new CallReportingHost(bodyContext))
+  private def viaOnion: CallReportingOps = if (inOnion == null || StandIns.forced) null else inOnion
+
   def reportMethodNotFound(
     node: AST.Node,
     targetType: AnyRef,
@@ -17,6 +20,19 @@ private[compiler] final class MethodCallReportingSupport(
     extensionReceiverHint: ObjectType = null,
     calledStatically: Boolean = false,
     argDisplay: String = null
+  ): Unit =
+    if (viaOnion != null) viaOnion.reportMethodNotFound(node, targetType, name, argTypes, isUnqualifiedCall, extensionReceiverHint, calledStatically, argDisplay)
+    else standInReportMethodNotFound(node, targetType, name, argTypes, isUnqualifiedCall, extensionReceiverHint, calledStatically, argDisplay)
+
+  private def standInReportMethodNotFound(
+    node: AST.Node,
+    targetType: AnyRef,
+    name: String,
+    argTypes: Array[Type],
+    isUnqualifiedCall: Boolean,
+    extensionReceiverHint: ObjectType,
+    calledStatically: Boolean,
+    argDisplay: String
   ): Unit = {
     // `R::x()` where the clause `shape x = ...` clashed with component `x`: E0026 at the
     // clause already says what to rename, and the call is fixed by that rename (#2531).
@@ -90,6 +106,13 @@ private[compiler] final class MethodCallReportingSupport(
   private[typing] def untypedArgumentDisplay(
     args: List[AST.Expression],
     pretyped: java.util.IdentityHashMap[AST.Expression, Term]
+  ): String =
+    if (viaOnion != null) viaOnion.untypedArgumentDisplay(scala.jdk.javaapi.CollectionConverters.asJava(args), pretyped)
+    else standInUntypedArgumentDisplay(args, pretyped)
+
+  private def standInUntypedArgumentDisplay(
+    args: List[AST.Expression],
+    pretyped: java.util.IdentityHashMap[AST.Expression, Term]
   ): String = {
     def show(e: AST.Expression): String = e match {
       case _: AST.ClosureExpression => "<lambda>"
@@ -103,6 +126,9 @@ private[compiler] final class MethodCallReportingSupport(
 
   /** The `bind`/`map` the rewriter makes from `x <- e` (or the final `map` before `yield`) of a `do[M]` block. */
   private[typing] def isDoBindStep(node: AST.Node, name: String): Boolean =
+    if (viaOnion != null) viaOnion.isDoBindStep(node, name) else standInIsDoBindStep(node, name)
+
+  private def standInIsDoBindStep(node: AST.Node, name: String): Boolean =
     (name == "bind" || name == "map") && (node match {
       case AST.MethodCall(_, _, _, List(c: AST.ClosureExpression), _) => c.isDoStep
       case _ => false
@@ -111,6 +137,9 @@ private[compiler] final class MethodCallReportingSupport(
   /** The `bind` the rewriter makes from a bare statement of a `do[M]` block: its closure
    *  parameter is the reserved `AST.DoStatementParameter`. */
   private[typing] def isDoStatementBind(node: AST.Node, name: String): Boolean =
+    if (viaOnion != null) viaOnion.isDoStatementBind(node, name) else standInIsDoStatementBind(node, name)
+
+  private def standInIsDoStatementBind(node: AST.Node, name: String): Boolean =
     name == "bind" && (node match {
       case AST.MethodCall(_, _, _, List(AST.ClosureExpression(_, _, _, List(arg), _, _)), _) => arg.name == AST.DoStatementParameter
       case _ => false
@@ -155,6 +184,16 @@ private[compiler] final class MethodCallReportingSupport(
     second0: Method,
     name: String = null,
     argTypes: Array[Type] = null
+  ): Unit =
+    if (viaOnion != null) viaOnion.reportAmbiguousMethod(node, first0, second0, name, argTypes)
+    else standInReportAmbiguousMethod(node, first0, second0, name, argTypes)
+
+  private def standInReportAmbiguousMethod(
+    node: AST.Node,
+    first0: Method,
+    second0: Method,
+    name: String,
+    argTypes: Array[Type]
   ): Unit = {
     // Two candidates that tie come out of a sort whose order among equals is not fixed: name
     // them in one order, so the same program always gets the same message.
@@ -176,6 +215,19 @@ private[compiler] final class MethodCallReportingSupport(
     secondName: String,
     secondArguments: Array[Type],
     hint: AnyRef = null
+  ): Unit =
+    if (viaOnion != null) viaOnion.reportAmbiguousSignature(node, firstAffiliation, firstName, firstArguments, secondAffiliation, secondName, secondArguments, hint)
+    else standInReportAmbiguousSignature(node, firstAffiliation, firstName, firstArguments, secondAffiliation, secondName, secondArguments, hint)
+
+  private def standInReportAmbiguousSignature(
+    node: AST.Node,
+    firstAffiliation: AnyRef,
+    firstName: String,
+    firstArguments: Array[Type],
+    secondAffiliation: AnyRef,
+    secondName: String,
+    secondArguments: Array[Type],
+    hint: AnyRef
   ): Unit = {
     val first = Array[AnyRef](firstAffiliation, firstName, firstArguments)
     val second = Array[AnyRef](secondAffiliation, secondName, secondArguments)
@@ -188,5 +240,6 @@ private[compiler] final class MethodCallReportingSupport(
     method: Method,
     name: String
   ): Unit =
-    bodyContext.report(ILLEGAL_METHOD_CALL, node, method.affiliation, name, method.arguments)
+    if (viaOnion != null) viaOnion.reportIllegalMethodCall(node, method, name)
+    else bodyContext.report(ILLEGAL_METHOD_CALL, node, method.affiliation, name, method.arguments)
 }

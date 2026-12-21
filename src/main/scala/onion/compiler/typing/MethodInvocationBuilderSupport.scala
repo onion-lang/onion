@@ -12,6 +12,9 @@ private[compiler] final class MethodInvocationBuilderSupport(
   typing: Typing,
   calls: MethodCallTyping
 ) {
+  private val inOnion: InvocationBuilder = InvocationBuilders.create(new InvocationBuilderHost(typing, calls))
+  private def viaOnion: InvocationBuilder = if (inOnion == null || StandIns.forced) null else inOnion
+
   def resolveInvocation(
     node: AST.Node,
     method: Method,
@@ -20,7 +23,11 @@ private[compiler] final class MethodInvocationBuilderSupport(
     classSubst: scala.collection.immutable.Map[String, Type],
     expected: Type
   ): Option[ResolvedMethodInvocation] =
-    calls.resolveMethodTypeArgs(node, method, withoutDictionarySlots(method, params), typeArgs, classSubst, expected).map { methodSubst =>
+    if (viaOnion != null)
+      Option(viaOnion.methodTypeArguments(node, method, params, typeArgs, classSubst, expected)).map { methodSubst =>
+        ResolvedMethodInvocation(methodSubst, TypeSubst.paramArgs(method, classSubst, methodSubst))
+      }
+    else calls.resolveMethodTypeArgs(node, method, withoutDictionarySlots(method, params), typeArgs, classSubst, expected).map { methodSubst =>
       ResolvedMethodInvocation(methodSubst, TypeSubst.paramArgs(method, classSubst, methodSubst))
     }
 
@@ -47,7 +54,10 @@ private[compiler] final class MethodInvocationBuilderSupport(
     prepareParams: Array[Type] => Option[Array[Term]],
     buildRawCall: Array[Term] => Term
   ): Option[Term] =
-    for {
+    if (viaOnion != null)
+      Option(viaOnion.buildResolvedCall(node, method, params, typeArgs, classSubst, expected, context,
+        expectedArgs => prepareParams(expectedArgs).orNull, finalParams => buildRawCall(finalParams)))
+    else for {
       resolved <- resolveInvocation(node, method, params, typeArgs, classSubst, expected)
       finalParams <- prepareParams(resolved.expectedArgs)
       injected <- injectDictionaries(node, method, finalParams, classSubst, resolved.methodSubst, context)
@@ -161,6 +171,17 @@ private[compiler] final class MethodInvocationBuilderSupport(
     classSubst: scala.collection.immutable.Map[String, Type],
     methodSubst: scala.collection.immutable.Map[String, Type],
     context: LocalContext
+  ): Option[Array[Term]] =
+    if (viaOnion != null) Option(viaOnion.injectDictionaries(node, method, finalParams, classSubst, methodSubst, context))
+    else standInInjectDictionaries(node, method, finalParams, classSubst, methodSubst, context)
+
+  private def standInInjectDictionaries(
+    node: AST.Node,
+    method: Method,
+    finalParams: Array[Term],
+    classSubst: scala.collection.immutable.Map[String, Type],
+    methodSubst: scala.collection.immutable.Map[String, Type],
+    context: LocalContext
   ): Option[Array[Term]] = {
     val dictSpecs = method.typeParameters.toSeq.flatMap(tp => tp.constraints.map(c => (tp.name, c)))
     if (dictSpecs.isEmpty) return Some(finalParams)
@@ -182,6 +203,15 @@ private[compiler] final class MethodInvocationBuilderSupport(
   }
 
   def castCall(
+    call: Term,
+    method: Method,
+    classSubst: scala.collection.immutable.Map[String, Type],
+    methodSubst: scala.collection.immutable.Map[String, Type]
+  ): Term =
+    if (viaOnion != null) viaOnion.castCall(call, method, classSubst, methodSubst)
+    else standInCastCall(call, method, classSubst, methodSubst)
+
+  private def standInCastCall(
     call: Term,
     method: Method,
     classSubst: scala.collection.immutable.Map[String, Type],

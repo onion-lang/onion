@@ -1,0 +1,245 @@
+module onion.tools
+/* ************************************************************** *
+ *                                                                *
+ * Copyright (c) 2016-, Kota Mizushima, All rights reserved.      *
+ *                                                                *
+ *                                                                *
+ * This software is distributed under the modified BSD License.   *
+ * ************************************************************** */
+
+import {
+  onion.compiler.CompiledClass
+  onion.compiler.CompilerConfig
+  onion.compiler.exceptions.ScriptException
+  onion.compiler.toolbox.Message
+  onion.tools.daemon.DaemonClient
+  onion.tools.option.CommandLineParam
+  onion.tools.option.CommandLineParser
+  onion.tools.option.NoValuedParam
+  onion.tools.option.OptionConfig
+  onion.tools.option.ParseFailure
+  onion.tools.option.ParseSuccess
+  java.io.File
+  java.nio.file.Files
+  java.nio.file.Paths
+  java.util.ArrayList
+  java.util.LinkedHashSet
+  java.util.List
+  java.util.Map
+  scala.jdk.javaapi.CollectionConverters
+}
+
+/**
+ * `onionc`: compiles source files to class files.
+ *
+ * It answers as the Scala `CompilerFrontend`, which stays as the stand-in: the build runs
+ * `onionc` to compile this very file (docs/design/self-hosting-cli.md).
+ */
+final class OnionCompilerFrontend {
+public:
+  def this { }
+
+  /** `main` without the console setup and the exit: with ONION_DAEMON set, through the daemon. */
+  static def main(args: String[]): Int {
+    // With ONION_DAEMON set, the command line goes to the resident compile daemon (see
+    // onion.tools.daemon.DaemonClient); when the daemon cannot be reached, compile here.
+    // --print-classpath compiles nothing, so there is nothing to hand the daemon.
+    if DaemonClient::enabledByEnvironment() && !hasAny(args, ["-h", "--help", "-v", "--version", OnionCompilerOptions::PRINT_CLASSPATH]) {
+      if !prefetchDependencies(without(args, "--verbose")) { return -1 }
+      val code: Integer? = DaemonClient::compile(args)
+      if code != null { return (code as Integer).intValue() }
+    }
+    return runCommandLine(args)
+  }
+
+  /** `main` without the exit: runs a complete `onionc` command line and returns its exit code. */
+  static def runCommandLine(args: String[]): Int {
+    // Handle help and version flags early
+    if hasAny(args, ["-h", "--help"]) {
+      printUsage()
+      return 0
+    }
+    if hasAny(args, ["-v", "--version"]) {
+      scala.Console::out().println("Onion Compiler version " + OnionVersion::value())
+      return 0
+    }
+    val verbose = hasAny(args, ["--verbose"])
+    try {
+      return run(without(args, "--verbose"), verbose)
+    } catch e: ScriptException {
+      throw e.getCause()
+    }
+  }
+
+  static def run(commandLine: String[], verbose: Boolean): Int {
+    if commandLine.length == 0 {
+      printUsage()
+      return -1
+    }
+    val parsed = parser().parse(commandLine)
+    if parsed is ParseFailure {
+      OnionCompilerOptions::printFailure(parsed as ParseFailure)
+      return -1
+    }
+    val success = parsed as ParseSuccess
+    val params = success.arguments()
+    if params.isEmpty() {
+      printUsage()
+      return -1
+    }
+    val options = success.options()
+    val output = OnionCompilerOptions::valueOf(options, OnionCompilerOptions::OUTPUT)
+    val outputDirectory: String = if output == null { OnionCompilerOptions::DEFAULT_OUTPUT } else { output as String }
+    val noDebugInfo = OnionCompilerOptions::flag(options, OnionCompilerOptions::NO_DEBUG_INFO)
+    val baseConfig = OnionCompilerOptions::configFrom(options, outputDirectory, verbose, !noDebugInfo)
+    if baseConfig == null { return -1 }
+    if options.containsKey(OnionCompilerOptions::PRINT_CLASSPATH) {
+      return printClasspath(options, baseConfig as CompilerConfig, params)
+    }
+    // `//> using dep` directives of the files being compiled, as `onion script.on`
+    // reads them: their union joins the compile classpath (after -classpath).
+    val jars = dependencyJars(params, (baseConfig as CompilerConfig).encoding())
+    if jars == null { return -1 }
+    val config = FrontEndGlue::withJars(baseConfig as CompilerConfig, jars as List[String])
+    val result = OnionCompilerOptions::compile(config, params.toArray(new String[0]))
+    if !OnionCompilerOptions::report(config, result, options.containsKey(OnionCompilerOptions::SHOW_EFFECTS)) { return -1 }
+    return if generateFiles(CollectionConverters::asJava(result.classes())) { 0 } else { -1 }
+  }
+
+  /**
+   * Before a daemon compile: resolves the sources' `//> using` directives here, as
+   * `onion script.on` does, so download progress reaches this terminal as it happens and the
+   * daemon then finds the classpath cache warm. A directive error is printed here and ends
+   * the compile; false then. A command line that does not parse is left to the daemon to
+   * report.
+   */
+  static def prefetchDependencies(commandLine: String[]): Boolean {
+    val parsed = parser().parse(commandLine)
+    if !(parsed is ParseSuccess) { return true }
+    val success = parsed as ParseSuccess
+    if success.arguments().isEmpty() { return true }
+    val given = OnionCompilerOptions::valueOf(success.options(), OnionCompilerOptions::ENCODING)
+    val encoding: String = if given == null { OnionCompilerOptions::DEFAULT_ENCODING } else { given as String }
+    return dependencyJars(success.arguments(), encoding) != null
+  }
+
+  static def printUsage(): void {
+    scala.Console::out().println(
+      "Onion Compiler version " + OnionVersion::value() + "\n" +
+      "\n" +
+      "Usage: onionc [options] source_file ...\n" +
+      "\n" +
+      "Options:\n" +
+      "  -classpath <path>           Specify classpath\n" +
+      "  -d <path>                   Specify output directory\n" +
+      "  -encoding <encoding>        Specify source file encoding\n" +
+      "  -maxErrorReport <number>    Set maximum number of errors to report\n" +
+      "  -super <super class>        Specify script's super class\n" +
+      "  --verbose                   Show compilation phase timing\n" +
+      "  --dump-ast                  Print parsed AST to stderr\n" +
+      "  --dump-typed-ast            Print typed AST summary to stderr\n" +
+      "  --profile-compile           Emit compile profile for all phases\n" +
+      "  --profile-format <text|json>\n" +
+      "                              Set profile output format (default: text)\n" +
+      "  --profile-output <target>   Send profile to stderr, stdout, or a file path\n" +
+      "  --warn <off|on|error>       Set warning level\n" +
+      "  --Wno <codes>               Suppress warnings (e.g., W0001,unused-parameter)\n" +
+      "  --contract-seed <n>         RNG seed for sampling a predicate with parameters\n" +
+      "  --contract-samples <n>      Number of samples generated per predicate parameter\n" +
+      "  --effects                   Print each method's inferred effect set to stderr\n" +
+      "  --contracts <off|check>\n" +
+      "                              Accept contract clauses (requires/ensures/invariant/history) and check them statically; default: off\n" +
+      "  --print-classpath           Print the classpath to run the output with (the -d\n" +
+      "                              directory, -classpath, and the jars of the files'\n" +
+      "                              //> using directives) and exit without compiling\n" +
+      "  -g:none                     Omit the LocalVariableTable (smaller class files,\n" +
+      "                              but a debugger can no longer show variable values)\n" +
+      "  -h, --help                  Show this help message\n" +
+      "  -v, --version               Show version information\n" +
+      "\n" +
+      "Examples:\n" +
+      "  onionc Hello.on\n" +
+      "  onionc -d out -classpath lib/*.jar *.on\n" +
+      "  java -cp \"$" + "(onionc --print-classpath -d out Main.on)\" Main")
+  }
+
+  /** Whether `args` holds any of `names`. */
+  static def hasAny(args: String[], names: List[String]): Boolean {
+    foreach a in args {
+      if names.contains(a) { return true }
+    }
+    return false
+  }
+
+  /** `args` without every `name`. */
+  static def without(args: String[], name: String): String[] {
+    val kept = new ArrayList[String]()
+    foreach a in args {
+      if a != name { kept.add(a) }
+    }
+    return kept.toArray(new String[0])
+  }
+
+  /** The jars the files' `//> using` directives resolve to, or null after printing why they do not. */
+  static def dependencyJars(files: List[String], encoding: String): List[String]? {
+    val resolved = ScriptDependencies::classpathForSources(CollectionConverters::asScala(files).toSeq(), encoding, System::err)
+    if resolved.isLeft() {
+      System::err.println(resolved.swap().toOption().get())
+      return null
+    }
+    return CollectionConverters::asJava(resolved.toOption().get())
+  }
+
+private:
+  static def parser(): CommandLineParser {
+    val configs = OnionCompilerOptions::sharedOptionConfigs()
+    configs.add(new OptionConfig(OnionCompilerOptions::OUTPUT, true))
+    configs.add(new OptionConfig(OnionCompilerOptions::NO_DEBUG_INFO, false))
+    configs.add(new OptionConfig(OnionCompilerOptions::PRINT_CLASSPATH, false))
+    return new CommandLineParser(configs)
+  }
+
+  /**
+   * `--print-classpath`: the classpath to run what this command line compiles with `java`,
+   * on stdout as one platform-separated line, and nothing compiled. In order: the output
+   * directory (`-d`, else `.`, where the classes land), the `-classpath` entries when one is
+   * given, then the jars the files' `//> using` directives resolve to (resolved, and cached,
+   * exactly as a compile would). Each entry once. Resolution progress and errors go to
+   * stderr, so the line can be captured: `java -cp "$(onionc --print-classpath -d out a.on)" A`.
+   * A file that cannot be read is an error here rather than a file with no directives, since
+   * a classpath silently missing its jars is worse than no answer.
+   */
+  static def printClasspath(options: Map[String, CommandLineParam], config: CompilerConfig, files: List[String]): Int {
+    var unreadable = false
+    foreach file in files {
+      if !Files::isReadable(Paths::get(file)) {
+        System::err.println(Message::apply("error.parsing.read_error", file))
+        unreadable = true
+      }
+    }
+    if unreadable { return -1 }
+    val jars = dependencyJars(files, config.encoding())
+    if jars == null { return -1 }
+    val entries = new LinkedHashSet[String]()
+    entries.add(config.outputDirectory())
+    val explicit = OnionCompilerOptions::valueOf(options, OnionCompilerOptions::CLASSPATH)
+    if explicit != null {
+      foreach entry in OnionCompilerOptions::pathArray(explicit as String) { entries.add(entry) }
+    }
+    entries.addAll(jars as List[String])
+    entries.remove("")
+    System::out.println(String::join(File::pathSeparator, entries))
+    System::out.flush()
+    return 0
+  }
+
+  static def generateFiles(binaries: List[CompiledClass]): Boolean {
+    val entries = new ArrayList[ClassFileEntry]()
+    foreach b in binaries { entries.add(new ClassFileEntry(b.className(), b.outputPath(), b.content())) }
+    val written = CompiledClassFiles::writeAll(entries)
+    val error = written.error()
+    if error == null { return true }
+    System::err.println((error as ClassFileWriteError).message())
+    return false
+  }
+}

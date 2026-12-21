@@ -1,0 +1,372 @@
+module onion.tools
+/* ************************************************************** *
+ *                                                                *
+ * Copyright (c) 2016-, Kota Mizushima, All rights reserved.      *
+ *                                                                *
+ *                                                                *
+ * This software is distributed under the modified BSD License.   *
+ * ************************************************************** */
+
+import {
+  onion.compiler.CompilerConfig
+  onion.compiler.ContractMode
+  onion.compiler.Location
+  onion.compiler.OnionCompiler
+  onion.compiler.TypedAST
+  onion.compiler.WarningCategory
+  onion.compiler.WarningLevel
+  onion.compiler.WarningReporter
+  onion.compiler.diagnostics.DiagnosticRenderer
+  onion.compiler.effects.EffectInference
+  onion.compiler.effects.EffectTable
+  onion.compiler.pipeline.CompilationResult
+  onion.compiler.pipeline.CompileProfileFormat
+  onion.compiler.pipeline.CompileProfileReporter
+  onion.compiler.pipeline.CompileProfileSettings
+  onion.compiler.toolbox.Message
+  onion.compiler.toolbox.Systems
+  onion.compiler.verification.ArgGenerator
+  onion.tools.option.CommandLineParam
+  onion.tools.option.NoValuedParam
+  onion.tools.option.OptionConfig
+  onion.tools.option.ParseFailure
+  onion.tools.option.ValuedParam
+  java.io.PrintStream
+  java.lang.Long as JLong;
+  java.io.UnsupportedEncodingException
+  java.util.ArrayList
+  java.util.HashSet
+  java.util.List
+  java.util.Map
+  java.util.Set
+  scala.jdk.javaapi.CollectionConverters
+}
+
+/**
+ * The command-line options `onionc` and `onion` share: their names, how each is validated,
+ * and how a parsed command line becomes a `CompilerConfig`. The two front ends differ only
+ * in what they do with the result (write class files / run the script) and in a few options
+ * of their own (`-d` and `-g:none` for `onionc`, `--watch` and `--stacktrace` for `onion`).
+ *
+ * It answers as the Scala `CompilerOptions`, which stays as the stand-in's half
+ * (docs/design/self-hosting-cli.md). A check that fails prints its message and answers null.
+ */
+final class OnionCompilerOptions {
+public:
+  static val CLASSPATH: String = "-classpath"
+  static val SCRIPT_SUPER_CLASS: String = "-super"
+  static val ENCODING: String = "-encoding"
+  static val OUTPUT: String = "-d"
+  static val MAX_ERROR: String = "-maxErrorReport"
+  static val VERBOSE: String = "--verbose"
+  static val DUMP_AST: String = "--dump-ast"
+  static val DUMP_TYPED_AST: String = "--dump-typed-ast"
+  static val PROFILE_COMPILE: String = "--profile-compile"
+  static val PROFILE_FORMAT: String = "--profile-format"
+  static val PROFILE_OUTPUT: String = "--profile-output"
+  static val WARN_LEVEL: String = "--warn"
+  static val SUPPRESS_WARNINGS: String = "--Wno"
+  static val CONTRACT_SEED: String = "--contract-seed"
+  static val CONTRACT_SAMPLES: String = "--contract-samples"
+  static val SHOW_EFFECTS: String = "--effects"
+  static val CONTRACTS: String = "--contracts"
+  static val NO_DEBUG_INFO: String = "-g:none"
+  static val STACKTRACE: String = "--stacktrace"
+  static val PRINT_CLASSPATH: String = "--print-classpath"
+
+  // UTF-8, not the platform default (JEP 400); `-encoding` still names another one.
+  static val DEFAULT_ENCODING: String = "UTF-8"
+  static val DEFAULT_OUTPUT: String = "."
+  static val DEFAULT_MAX_ERROR: Int = 10
+
+  def this { }
+
+  /** The option configurations both front ends accept, in `onionc`'s order. */
+  static def sharedOptionConfigs(): List[OptionConfig] {
+    val configs = new ArrayList[OptionConfig]()
+    configs.add(new OptionConfig(CLASSPATH, true))
+    configs.add(new OptionConfig(SCRIPT_SUPER_CLASS, true))
+    configs.add(new OptionConfig(ENCODING, true))
+    configs.add(new OptionConfig(MAX_ERROR, true))
+    configs.add(new OptionConfig(DUMP_AST, false))
+    configs.add(new OptionConfig(DUMP_TYPED_AST, false))
+    configs.add(new OptionConfig(PROFILE_COMPILE, false))
+    configs.add(new OptionConfig(PROFILE_FORMAT, true))
+    configs.add(new OptionConfig(PROFILE_OUTPUT, true))
+    configs.add(new OptionConfig(WARN_LEVEL, true))
+    configs.add(new OptionConfig(SUPPRESS_WARNINGS, true))
+    configs.add(new OptionConfig(CONTRACT_SEED, true))
+    configs.add(new OptionConfig(CONTRACT_SAMPLES, true))
+    configs.add(new OptionConfig(SHOW_EFFECTS, false))
+    configs.add(new OptionConfig(CONTRACTS, true))
+    return configs
+  }
+
+  /** Whether a shared option takes a value (its value is skipped when locating a script file). */
+  static def takesValue(option: String): Boolean =
+    option == CLASSPATH || option == SCRIPT_SUPER_CLASS || option == ENCODING || option == MAX_ERROR ||
+    option == PROFILE_FORMAT || option == PROFILE_OUTPUT || option == WARN_LEVEL || option == SUPPRESS_WARNINGS ||
+    option == CONTRACT_SEED || option == CONTRACT_SAMPLES || option == CONTRACTS
+
+  static def pathArray(path: String): String[] = path.split(Systems::pathSeparator())
+
+  /** Reports the invalid and value-less options of a failed parse, one line each. */
+  static def printFailure(failure: ParseFailure): void {
+    foreach opt in failure.invalidOptions() { printError(Message::apply("error.command.invalidArgument", opt.value())) }
+    foreach opt in failure.lackedOptions() { printError(Message::apply("error.command.noArgument", opt.value())) }
+  }
+
+  /** The value of a valued option, or null when it is absent or has none. */
+  static def valueOf(options: Map[String, CommandLineParam], name: String): String? {
+    val param = options.get(name)
+    return if param is ValuedParam { (param as ValuedParam).value() } else { null }
+  }
+
+  /** Whether a flag (an option without a value) is given. */
+  static def flag(options: Map[String, CommandLineParam], name: String): Boolean = options.get(name) is NoValuedParam
+
+  /**
+   * The `CompilerConfig` for a parsed command line, or null after reporting the first invalid
+   * option. `outputDirectory` and `emitDebugInfo` are the two settings only `onionc` exposes.
+   */
+  static def configFrom(options: Map[String, CommandLineParam], outputDirectory: String, verbose: Boolean,
+                        emitDebugInfo: Boolean): CompilerConfig? {
+    val classpath = checkClasspath(options.get(CLASSPATH))
+    val dumpAst = flag(options, DUMP_AST)
+    val dumpTypedAst = flag(options, DUMP_TYPED_AST)
+    val encoding = checkEncoding(options.get(ENCODING))
+    if encoding == null { return null }
+    val maxErrorReport = checkMaxErrorReport(options.get(MAX_ERROR))
+    if maxErrorReport == null { return null }
+    val profile = parseCompileProfile(options)
+    if profile == null { return null }
+    val level = parseWarningLevel(options.get(WARN_LEVEL))
+    if level == null { return null }
+    val suppressed = parseSuppressedWarnings(options.get(SUPPRESS_WARNINGS))
+    if suppressed == null { return null }
+    val contracts = parseContractMode(options.get(CONTRACTS))
+    if contracts == null { return null }
+    return FrontEndGlue::config(
+      java.util.Arrays::asList(classpath), encoding as String, outputDirectory, (maxErrorReport as Integer).intValue(), verbose,
+      level as WarningLevel, suppressed as Set[WarningCategory], dumpAst, dumpTypedAst, profile as CompileProfileSettings,
+      emitDebugInfo, longParam(options, CONTRACT_SEED, ArgGenerator::DefaultSeed()),
+      intParam(options, CONTRACT_SAMPLES, ArgGenerator::DefaultSamples()), contracts as ContractMode)
+  }
+
+  /** A positive integer option, falling back to `default` when absent or unparsable. */
+  static def intParam(options: Map[String, CommandLineParam], name: String, fallback: Int): Int {
+    val value = valueOf(options, name)
+    if value == null { return fallback }
+    try {
+      val n = Integer::parseInt(value as String)
+      return if n > 0 { n } else { fallback }
+    } catch e: NumberFormatException {
+      return fallback
+    }
+  }
+
+  /** A long option, falling back to `default` when absent or unparsable. */
+  static def longParam(options: Map[String, CommandLineParam], name: String, fallback: Long): Long {
+    val value = valueOf(options, name)
+    if value == null { return fallback }
+    try {
+      return JLong::parseLong(value as String)
+    } catch e: NumberFormatException {
+      return fallback
+    }
+  }
+
+  static def parseCompileProfile(options: Map[String, CommandLineParam]): CompileProfileSettings? {
+    val enabled = flag(options, PROFILE_COMPILE)
+    var format: CompileProfileFormat = CompileProfileFormat::valueOf("Text")
+    val param = options.get(PROFILE_FORMAT)
+    if param is ValuedParam {
+      val value = (param as ValuedParam).value()
+      val lower = value.toLowerCase()
+      if lower == "text" {
+        format = CompileProfileFormat::valueOf("Text")
+      } else if lower == "json" {
+        format = CompileProfileFormat::valueOf("Json")
+      } else {
+        printError("Invalid profile format: " + value)
+        return null
+      }
+    }
+    val output = valueOf(options, PROFILE_OUTPUT)
+    val target: scala.Option[String] = if output == null { scala.Option::empty() } else { new scala.Some(output as String) }
+    return new CompileProfileSettings(enabled, format, target)
+  }
+
+  static def compile(config: CompilerConfig, fileNames: String[]): CompilationResult =
+    new OnionCompiler(config).compileDetailed(fileNames)
+
+  static def emitDiagnostics(result: CompilationResult): void {
+    DiagnosticRenderer::printDiagnostics(result.diagnostics(), scala.Console::err())
+  }
+
+  /**
+   * `--effects`: the inferred effect set of every compiled method, to stderr, against the
+   * same table the compilation's capability check uses — the built-in one plus the
+   * library tables of `config`'s classpath. The compilation loads that table only when
+   * the program declares a tool, so a library-table warning (W0017/W0018) it did not
+   * already report is printed here, under the same `--warn`/`--Wno` settings.
+   */
+  static def emitEffects(config: CompilerConfig, result: CompilationResult): void {
+    val typed = result.debugArtifacts().typedClasses()
+    val classes = if typed.isDefined() { typed.get() } else { CollectionConverters::asScala(new ArrayList[TypedAST.ClassDefinition]()).toSeq() }
+    val loaded = EffectTable::forClasspath(config.classPath())
+    val already = new HashSet[List[Object]]()
+    foreach w in CollectionConverters::asJava(result.diagnostics().warnings()) {
+      already.add(warningKey(w.category(), w.sourceFile(), w.location()))
+    }
+    val reporter = new WarningReporter(config.warningLevel(), config.suppressedWarnings())
+    val malformed = EffectTable.ProblemKind::valueOf("Malformed")
+    foreach p in CollectionConverters::asJava(loaded.problems()) {
+      val at = new Location(p.line(), 1, -1, -1)
+      if p.kind() == malformed {
+        reporter.libraryEffectTableMalformed(p.source(), at, p.message())
+      } else {
+        reporter.libraryEffectTableForeignClass(p.source(), at, p.message())
+      }
+    }
+    foreach w in CollectionConverters::asJava(reporter.getWarnings()) {
+      if !already.contains(warningKey(w.category(), w.sourceFile(), w.location())) {
+        System::err.println(DiagnosticRenderer::formatWarning(w))
+      }
+    }
+    // A default argument's synthesized method (`f$default$1$A`) is not listed: its effects
+    // are charged to each caller that omits the argument, and its name is not one the user
+    // wrote (#2548).
+    val synthesized = "$" + "default$"
+    foreach me in CollectionConverters::asJava(EffectInference::infer(classes, loaded.table())) {
+      if !me.methodName().contains(synthesized) { System::err.println(me.render()) }
+    }
+  }
+
+  /** `--dump-ast`: the parsed AST, to stderr. Available even if a later phase fails. */
+  static def emitAstDump(result: CompilationResult): void {
+    val units = result.debugArtifacts().parsedUnits()
+    if units.isDefined() { DiagnosticRenderer::dumpAst(units.get(), System::err) }
+  }
+
+  /** `--dump-typed-ast`: the typed AST summary, to stderr. */
+  static def emitTypedAstDump(result: CompilationResult): void {
+    val classes = result.debugArtifacts().typedClasses()
+    if classes.isDefined() { DiagnosticRenderer::dumpTyped(classes.get(), System::err) }
+  }
+
+  static def emitProfile(config: CompilerConfig, result: CompilationResult): void {
+    if config.verbose() { System::err.println(CompileProfileReporter::renderVerbose(result.toCompileProfile())) }
+    if config.compileProfile().enabled() { CompileProfileReporter::report(result.toCompileProfile(), config.compileProfile()) }
+  }
+
+  /** Prints what `--dump-ast`, `--dump-typed-ast`, the diagnostics, the profile and `--effects` ask for; true when there are no errors. */
+  static def report(config: CompilerConfig, result: CompilationResult, showEffects: Boolean): Boolean {
+    if config.dumpAst() { emitAstDump(result) }
+    if config.dumpTypedAst() { emitTypedAstDump(result) }
+    emitDiagnostics(result)
+    emitProfile(config, result)
+    if !result.hasErrors() && showEffects { emitEffects(config, result) }
+    return !result.hasErrors()
+  }
+
+  static def checkClasspath(param: CommandLineParam?): String[] {
+    if param is ValuedParam { return pathArray((param as ValuedParam).value()) }
+    val defaults = new String[1]
+    defaults[0] = "."
+    return defaults
+  }
+
+  static def checkEncoding(param: CommandLineParam?): String? {
+    if !(param is ValuedParam) { return DEFAULT_ENCODING }
+    val encoding = (param as ValuedParam).value()
+    try {
+      "".getBytes(encoding)
+      return encoding
+    } catch e: UnsupportedEncodingException {
+      printError(Message::apply("error.command.invalidEncoding", ENCODING))
+      return null
+    }
+  }
+
+  static def checkMaxErrorReport(param: CommandLineParam?): Integer? {
+    if !(param is ValuedParam) { return DEFAULT_MAX_ERROR }
+    val text = (param as ValuedParam).value()
+    var n = 0
+    try {
+      n = Integer::parseInt(text)
+    } catch e: NumberFormatException {
+      n = 0
+    }
+    if n > 0 { return n }
+    printError(Message::apply("error.command.requireNaturalNumber", MAX_ERROR))
+    return null
+  }
+
+  static def parseWarningLevel(param: CommandLineParam?): WarningLevel? {
+    if param == null { return WarningLevel::valueOf("On") }
+    if !(param is ValuedParam) {
+      printError(Message::apply("error.command.noArgument", WARN_LEVEL))
+      return null
+    }
+    val value = (param as ValuedParam).value().toLowerCase()
+    if value == "off" { return WarningLevel::valueOf("Off") }
+    if value == "on" { return WarningLevel::valueOf("On") }
+    if value == "error" { return WarningLevel::valueOf("Error") }
+    printError(Message::apply("error.command.invalidArgument", WARN_LEVEL))
+    return null
+  }
+
+  static def parseContractMode(param: CommandLineParam?): ContractMode? {
+    if param == null { return ContractMode::valueOf("Check") }
+    if !(param is ValuedParam) {
+      printError(Message::apply("error.command.noArgument", CONTRACTS))
+      return null
+    }
+    val value = (param as ValuedParam).value()
+    val parsed = ContractMode::fromName(value)
+    if !parsed.isDefined() {
+      printError(Message::apply("error.command.contractsInvalidMode", CONTRACTS, value))
+      return null
+    }
+    val mode: ContractMode = parsed.get()
+    if ContractMode::isAvailable(mode) { return mode }
+    // runtime and verify are reserved names: refuse them rather than accept a mode that checks nothing.
+    printError(Message::apply("error.command.contractsModeNotBuilt", CONTRACTS, ContractMode::flagName(mode)))
+    return null
+  }
+
+  static def parseSuppressedWarnings(param: CommandLineParam?): Set[WarningCategory]? {
+    val categories = new HashSet[WarningCategory]()
+    if param == null { return categories }
+    if !(param is ValuedParam) {
+      printError(Message::apply("error.command.noArgument", SUPPRESS_WARNINGS))
+      return null
+    }
+    foreach token in (param as ValuedParam).value().split(",") {
+      val name = token.trim()
+      if !name.isEmpty() {
+        val category = WarningCategory::fromString(name)
+        if !category.isDefined() {
+          printError(Message::apply("error.command.invalidArgument", SUPPRESS_WARNINGS))
+          return null
+        }
+        categories.add(category.get())
+      }
+    }
+    return categories
+  }
+
+private:
+  static def printError(message: String): void {
+    System::err.println(message)
+  }
+
+  static def warningKey(category: Object, sourceFile: Object?, location: Object?): List[Object] {
+    val key = new ArrayList[Object]()
+    key.add(category)
+    key.add(sourceFile)
+    key.add(location)
+    return key
+  }
+}

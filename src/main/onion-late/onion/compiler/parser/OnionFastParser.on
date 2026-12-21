@@ -8,7 +8,6 @@ import {
   onion.compiler.Location
   onion.compiler.Modifier
   onion.compiler.parser.JJOnionParserConstants as K
-  scala.collection.immutable.List as SList
   java.util.Set as JSet
   java.util.List as JList
   java.util.Collections
@@ -202,7 +201,7 @@ public:
 
   def hasErrors(): Boolean = !collectedErrors.isEmpty()
 
-  def getCollectedErrors(): SList[OnionParser.CollectedError] = scala.jdk.javaapi.CollectionConverters::asScala(collectedErrors).toList()
+  def getCollectedErrors(): JList[OnionParser.CollectedError] = JList::copyOf(collectedErrors)
 
   def unit(): AST.CompilationUnit {
     if errorRecoveryMode { return unitWithRecovery() }

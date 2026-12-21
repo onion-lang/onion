@@ -6,8 +6,6 @@ import {
   java.nio.charset.StandardCharsets
   java.util.ArrayList
   java.util.List
-  scala.collection.immutable.Seq as SSeq
-  scala.jdk.javaapi.CollectionConverters
 }
 
 /** Load the default static imports on first use, ignoring blanks and comments. */
@@ -41,5 +39,5 @@ final class DefaultStaticImports {
 
 public:
   static def names(): List[String] = entries
-  static def classes(): SSeq[String] = CollectionConverters::asScala(entries).toList()
+  static def classes(): List[String] = entries
 }

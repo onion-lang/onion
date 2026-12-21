@@ -14,7 +14,6 @@ import {
   onion.compiler.parser.SourceContext
   onion.compiler.parser.SyntaxHintRules
   onion.compiler.toolbox.MessageBundle
-  scala.jdk.javaapi.CollectionConverters
 }
 
 /**
@@ -85,7 +84,7 @@ final class OnionSourceParsing {
       parser.enableErrorRecovery(maxErrorsPerFile)
       val unit = named(parser.unit(), name)
       if parser.hasErrors() {
-        foreach error in CollectionConverters::asJava(parser.getCollectedErrors()) {
+        foreach error in parser.getCollectedErrors() {
           val context = SourceContext::at(sourceText, error.line(), error.column())
           val kinds = error.expectedKinds()
           val message = syntaxErrorMessage(error.found(), ExpectedTokenFormatter::formatKinds(kinds, JJOnionParserConstants::tokenImage), context.context(), context.sourceLine(),

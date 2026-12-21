@@ -1,0 +1,242 @@
+module onion.compiler.typing
+
+import {
+  java.lang.Long as JLong
+  java.lang.Double as JDouble
+  java.lang.Float as JFloat
+  onion.compiler.AST
+  onion.compiler.ClosureLocalBinding
+  onion.compiler.ContractMode
+  onion.compiler.LocalContext
+  onion.compiler.Location
+  onion.compiler.TypedAST
+  onion.compiler.Typing
+  onion.compiler.SemanticError
+  onion.compiler.WarningCategory
+  onion.compiler.toolbox.MessageBundle
+  onion.compiler.typing.session.TypingBodyContext
+  onion.compiler.typing.session.TypingUnitContext
+  java.util.ArrayList
+}
+
+/** Declaration lookup, enum initialization and top-level fields for the body pass. */
+final class TypeBodyHost(val typing: Typing, val unitContext: TypingUnitContext, val bodyContext: TypingBodyContext, val body: TypingBody) {
+  def hasDefaults(args: java.util.List[AST.Argument]): Boolean {
+    foreach arg in args {
+      if arg.defaultValue() != null { return true }
+    }
+    return false
+  }
+
+  def sectionMembers(sections: java.util.List[AST.AccessSection]): AST.MemberDeclaration[] {
+    val members = new ArrayList[AST.MemberDeclaration]()
+    foreach section in sections { members.addAll(section.membersList()) }
+    return members.toArray(new AST.MemberDeclaration[0])
+  }
+
+public:
+  def methodOf(node: AST.Node): TypedAST.MethodDefinition {
+    val found: Object? = ScalaInterop::orNull(typing.lookupKernelNode(node))
+    if found is TypedAST.MethodDefinition { return found as TypedAST.MethodDefinition }
+    val absent: TypedAST.MethodDefinition? = null
+    return absent as TypedAST.MethodDefinition
+  }
+  def classOf(node: AST.Node): TypedAST.ClassDefinition {
+    val found: Object? = ScalaInterop::orNull(typing.lookupKernelNode(node))
+    if found is TypedAST.ClassDefinition { return found as TypedAST.ClassDefinition }
+    val absent: TypedAST.ClassDefinition? = null
+    return absent as TypedAST.ClassDefinition
+  }
+  def fieldOf(node: AST.Node): TypedAST.FieldDefinition {
+    val found: Object? = ScalaInterop::orNull(typing.lookupKernelNode(node))
+    if found is TypedAST.FieldDefinition { return found as TypedAST.FieldDefinition }
+    val absent: TypedAST.FieldDefinition? = null
+    return absent as TypedAST.FieldDefinition
+  }
+  def enter(definition: TypedAST.ClassDefinition): void {
+    unitContext.`currentDefinition_$eq`(definition)
+    val mapper = typing.find(definition.name())
+    if !mapper.isEmpty() { unitContext.`currentMapper_$eq`(mapper.get() as NameResolver) }
+  }
+  def withTypeParams(node: AST.Node, fromUnit: Boolean, run: Runnable): void {
+    val base = if fromUnit { unitContext.currentTypeParams() } else { typing.emptyTypeParams() }
+    val own = typing.declaredTypeParams_().get(node)
+    val scope = if own.isEmpty() { base } else { base.`$plus$plus`(own.get() as scala.collection.immutable.Seq[TypeParam]) }
+    val previous = typing.typeParams_()
+    if (scope as Object) === (previous as Object) { run.run(); return }
+    typing.setTypeParams(scope)
+    try { run.run() } finally { typing.setTypeParams(previous) }
+  }
+  def report(error: SemanticError, node: AST.Node, items: Object[]): void =
+    bodyContext.report(error, node, ScalaInterop::varargs(items))
+  def ABSTRACT_METHOD_WITH_BODY(): SemanticError =
+    SemanticError::valueOf("ABSTRACT_METHOD_WITH_BODY")
+  def CONTRACTS_NOT_ENABLED(): SemanticError =
+    SemanticError::valueOf("CONTRACTS_NOT_ENABLED")
+  def CONSTRUCTOR_IN_RECORD_OR_ENUM(): SemanticError =
+    SemanticError::valueOf("CONSTRUCTOR_IN_RECORD_OR_ENUM")
+  def FUNCTION_BODY_REQUIRED(): SemanticError =
+    SemanticError::valueOf("FUNCTION_BODY_REQUIRED")
+  def UNKNOWN_PARAMETER_NAME(): SemanticError =
+    SemanticError::valueOf("UNKNOWN_PARAMETER_NAME")
+  def DUPLICATE_ARGUMENT(): SemanticError =
+    SemanticError::valueOf("DUPLICATE_ARGUMENT")
+  def POSITIONAL_AFTER_NAMED(): SemanticError =
+    SemanticError::valueOf("POSITIONAL_AFTER_NAMED")
+  def CONSTRUCTOR_NOT_FOUND(): SemanticError =
+    SemanticError::valueOf("CONSTRUCTOR_NOT_FOUND")
+  def DUPLICATE_GLOBAL_VARIABLE(): SemanticError =
+    SemanticError::valueOf("DUPLICATE_GLOBAL_VARIABLE")
+  def contractsOff(): Boolean =
+    bodyContext.contractMode() == ContractMode::valueOf("Off")
+  def contractsAtRuntime(): Boolean =
+    bodyContext.contractMode() == ContractMode::valueOf("Runtime")
+  def warnRecordInvariantNotEnforced(node: AST.RecordDeclaration): void {
+    bodyContext.warningReporter().setSourceFile(bodyContext.sourceFile())
+    bodyContext.warningReporter().report(WarningCategory::ContractNotEnforced, node.location(),
+      MessageBundle::apply("warning.W0026.record", node.name()))
+  }
+  def isAbstract(node: AST.MethodDeclaration): Boolean =
+    AST::hasModifier(node.modifiers(), AST::M_ABSTRACT())
+  def isFinal(modifiers: Int): Boolean =
+    AST::hasModifier(modifiers, AST::M_FINAL())
+  def requiresOf(node: AST.MethodDeclaration): AST.Expression[] =
+    node.requiresList().toArray(new AST.Expression[0])
+  def ensuresOf(node: AST.MethodDeclaration): AST.Expression[] =
+    node.ensuresList().toArray(new AST.Expression[0])
+  def hasWorkInBody(node: AST.MethodDeclaration): Boolean =
+    node.block() != null || !node.requiresList().isEmpty() || !node.ensuresList().isEmpty() || hasDefaults(node.argsList())
+  def recordMembers(node: AST.RecordDeclaration): AST.MemberDeclaration[] =
+    sectionMembers(node.sectionsList())
+  def enumMembers(node: AST.EnumDeclaration): AST.MemberDeclaration[] =
+    sectionMembers(node.sectionsList())
+  def synthesizedMethods(node: AST.RecordDeclaration): AST.MethodDeclaration[] =
+    node.synthesizedMethodsList().toArray(new AST.MethodDeclaration[0])
+  def recordHasWork(node: AST.RecordDeclaration): Boolean =
+    !node.synthesizedMethodsList().isEmpty() || !node.sectionsList().isEmpty() || !node.invariantsList().isEmpty() ||
+      !node.historiesList().isEmpty() || hasDefaults(node.argsList())
+  def interfaceMethods(node: AST.InterfaceDeclaration): AST.MethodDeclaration[] =
+    node.methodsList().toArray(new AST.MethodDeclaration[0])
+  def interfaceHasClauses(node: AST.InterfaceDeclaration): Boolean =
+    !node.invariantsList().isEmpty() || !node.historiesList().isEmpty()
+  def constants(node: AST.EnumDeclaration): AST.EnumConstant[] =
+    node.constantsList().toArray(new AST.EnumConstant[0])
+  def constantArgs(constant: AST.EnumConstant): AST.Expression[] =
+    constant.argsList().toArray(new AST.Expression[0])
+  def paramNames(node: AST.EnumDeclaration): String[] {
+    val params = node.paramsList()
+    val names = new String[params.size()]
+    for var i: Int = 0; i < names.length; i++ { names[i] = params.get(i).name() }
+    return names
+  }
+  def methodLikeBody(method: TypedAST.MethodDefinition, node: AST.MethodDeclaration): void =
+    body.methodBodies().processMethodLikeBody(method, node.argsList().toArray(new AST.Argument[0]), node.block(), node.requiresList().toArray(new AST.Expression[0]), node.ensuresList().toArray(new AST.Expression[0]))
+  def functionBody(function: TypedAST.MethodDefinition, node: AST.FunctionDeclaration): void =
+    body.methodBodies().processMethodLikeBody(function, node.argsList().toArray(new AST.Argument[0]), node.block(), node.requiresList().toArray(new AST.Expression[0]), node.ensuresList().toArray(new AST.Expression[0]))
+  def bodilessDefaults(method: TypedAST.MethodDefinition, node: AST.MethodDeclaration): void =
+    body.methodBodies().processBodilessDefaults(method, node.argsList().toArray(new AST.Argument[0]))
+  def bodilessContracts(method: TypedAST.MethodDefinition, node: AST.MethodDeclaration): void =
+    body.contractClauses().processBodilessContracts(method, node.argsList().toArray(new AST.Argument[0]), node.requiresList().toArray(new AST.Expression[0]), node.ensuresList().toArray(new AST.Expression[0]))
+  def recordContracts(definition: TypedAST.ClassDefinition, node: AST.RecordDeclaration): void =
+    body.contractClauses().processTypeContracts(definition, node.invariantsList().toArray(new AST.Expression[0]), node.historiesList().toArray(new AST.Expression[0]))
+  def interfaceContracts(definition: TypedAST.ClassDefinition, node: AST.InterfaceDeclaration): void =
+    body.contractClauses().processTypeContracts(definition, node.invariantsList().toArray(new AST.Expression[0]), node.historiesList().toArray(new AST.Expression[0]))
+  def enumContracts(definition: TypedAST.ClassDefinition, node: AST.EnumDeclaration): void =
+    body.contractClauses().processTypeContracts(definition, node.invariantsList().toArray(new AST.Expression[0]), node.historiesList().toArray(new AST.Expression[0]))
+  def predefineRecordDefaults(node: AST.RecordDeclaration): void =
+    body.predefineRecordDefaults(node)
+  def typed(node: AST.Expression, context: LocalContext, expected: TypedAST.Type): TypedAST.Term =
+    CallReachParts::term(body.typed(node, context, expected))
+  def processAssignable(node: AST.Node, expected: TypedAST.Type, term: TypedAST.Term): TypedAST.Term =
+    body.processAssignable(node, expected, term, false)
+  def translate(node: AST.BlockElement, context: LocalContext): TypedAST.ActionStatement =
+    body.translate(node, context)
+  def mapFrom(node: AST.TypeNode): TypedAST.Type =
+    ScalaInterop::orNull(typing.mapFrom(node))
+  def enumConstructor(definition: TypedAST.ClassDefinition): TypedAST.ConstructorRef {
+    val ctors = definition.constructors()
+    if ctors.length > 0 { return ctors[0] }
+    val absent: TypedAST.ConstructorRef? = null
+    return absent as TypedAST.ConstructorRef
+  }
+  def enumParamTypes(ctor: TypedAST.ConstructorRef): TypedAST.Type[] =
+    java.util.Arrays::copyOfRange(ctor.getArgs(), 2, ctor.getArgs().length)
+  def enumDefaults(node: AST.EnumDeclaration, ctor: TypedAST.ConstructorRef): TypedAST.Term[] {
+    // The two hidden JVM arguments precede the user parameters in the defaults table.
+    val values = new TypedAST.Term[ctor.getArgs().length - 2]
+    if !(ctor is TypedAST.ConstructorDefinition) || !hasDefaults(node.paramsList()) { return values }
+    val generated = ctor as TypedAST.ConstructorDefinition
+    val params = new ArrayList[AST.Argument]()
+    params.add(new AST.Argument(node.location(), "$enumName", null, null, false))
+    params.add(new AST.Argument(node.location(), "$enumOrdinal", null, null, false))
+    params.addAll(node.paramsList())
+    body.parameterDefaults().predefineConstructorDefaults(generated, params.toArray(new AST.Argument[0]))
+    val declared = generated.argumentsWithDefaults()
+    if declared.length == generated.getArgs().length {
+      for var i: Int = 0; i < values.length; i++ {
+        values[i] = ScalaInterop::orNull(declared[i + 2].defaultValue())
+      }
+    }
+    return values
+  }
+  def staticContext(): LocalContext {
+    val context = LocalContext::apply()
+    context.setStatic(true)
+    return context
+  }
+  def rootClass(): TypedAST.Type =
+    CallParts::asType(bodyContext.rootClass())
+  def constructors(definition: TypedAST.ClassDefinition): Object =
+    definition.constructors()
+  def constantInit(constant: AST.EnumConstant, definition: TypedAST.ClassDefinition, ctor: TypedAST.ConstructorRef, ordinal: Int,
+                   args: TypedAST.Term[]): TypedAST.ActionStatement {
+    val stringType = CallParts::asType(typing.loadRequired("java.lang.String"))
+    val params = new TypedAST.Term[args.length + 2]
+    params[0] = new TypedAST.StringValue(constant.name(), stringType)
+    params[1] = new TypedAST.IntValue(constant.location(), ordinal, false)
+    System::arraycopy(args, 0, params, 2, args.length)
+    return new TypedAST.ExpressionActionStatement(new TypedAST.SetStaticField(constant.location(), definition,
+      definition.field(constant.name()), new TypedAST.NewObject(ctor, params)))
+  }
+  def setStaticInitializers(definition: TypedAST.ClassDefinition, statements: TypedAST.ActionStatement[]): void =
+    definition.setStaticInitializers(statements)
+  def isVoid(tp: TypedAST.Type): Boolean =
+    tp == TypedAST.BasicType::VOID
+  def termType(term: TypedAST.Term): TypedAST.Type =
+    term.`type`()
+  def setStatic(location: Location, owner: TypedAST.ClassType, field: TypedAST.FieldRef, value: TypedAST.Term): TypedAST.ActionStatement =
+    new TypedAST.ExpressionActionStatement(new TypedAST.SetStaticField(location, owner, field, value))
+  def emptyBlock(location: Location): TypedAST.ActionStatement =
+    new TypedAST.StatementBlock(location, new TypedAST.ActionStatement[0])
+  def block2(location: Location, first: TypedAST.ActionStatement, second: TypedAST.ActionStatement): TypedAST.ActionStatement {
+    val block = new TypedAST.ActionStatement[2]
+    block[0] = first
+    block[1] = second
+    return new TypedAST.StatementBlock(location, block)
+  }
+  def hasField(klass: TypedAST.ClassDefinition, name: String): Boolean =
+    klass.field(name) != null
+  def addStaticField(location: Location, klass: TypedAST.ClassDefinition, name: String, tp: TypedAST.Type, readOnly: Boolean): TypedAST.FieldDefinition {
+    val field = new TypedAST.FieldDefinition(location, AST::M_PUBLIC() | AST::M_STATIC(), klass, name, tp)
+    if readOnly { field.setReadOnly(true) }
+    return field
+  }
+  def addField(klass: TypedAST.ClassDefinition, field: TypedAST.FieldDefinition): void =
+    klass.add(field)
+  def constantValueOf(init: AST.Expression, tp: TypedAST.Type): Object {
+    if init is AST.IntegerLiteral && tp == TypedAST.BasicType::INT { return Integer::valueOf((init as AST.IntegerLiteral).value()) }
+    if init is AST.LongLiteral && tp == TypedAST.BasicType::LONG { return JLong::valueOf((init as AST.LongLiteral).value()) }
+    if init is AST.DoubleLiteral && tp == TypedAST.BasicType::DOUBLE { return JDouble::valueOf((init as AST.DoubleLiteral).value()) }
+    if init is AST.FloatLiteral && tp == TypedAST.BasicType::FLOAT { return JFloat::valueOf((init as AST.FloatLiteral).value()) }
+    if init is AST.BooleanLiteral && tp == TypedAST.BasicType::BOOLEAN {
+      return Integer::valueOf(if (init as AST.BooleanLiteral).value() { 1 } else { 0 })
+    }
+    if init is AST.StringLiteral && tp.name() == "java.lang.String" { return (init as AST.StringLiteral).value() }
+    val absent: Object? = null
+    return absent as Object
+  }
+  def setConstantValue(field: TypedAST.FieldDefinition, value: Object): void =
+    field.setConstantValue(value)
+  def readLocal(location: Location, binding: ClosureLocalBinding, tp: TypedAST.Type): TypedAST.Term =
+    new TypedAST.RefLocal(location, binding.frameIndex(), binding.index(), tp)
+}

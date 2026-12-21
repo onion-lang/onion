@@ -14,11 +14,8 @@ import {
  *   o.m(1)     the one applicable method; E0005 when none, E0006 when two are as good
  *   o.secret() E0013 when the one method found is not accessible here
  *   (x: Int)   `x` added to the scope; E0007 when the scope has an `x` already
- *
- * It answers as `MethodLookupSupport` does, the Scala code that stays as the stand-in for a
- * compiler built without this class (docs/design/self-hosting-bootstrap.md, "late sources").
  */
-final class OnionMethodLookups conforms MethodLookups {
+final class OnionMethodLookups {
   val host: LookupHost
 
   static def noMethod(): TypedAST.Method {

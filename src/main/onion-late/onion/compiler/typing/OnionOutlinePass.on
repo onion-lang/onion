@@ -40,7 +40,7 @@ public:
  * It answers as `TypingOutlinePass` does, the Scala class that stays as the stand-in for a
  * compiler built without this class (docs/design/self-hosting-bootstrap.md, "late sources").
  */
-final class OnionOutlinePass conforms OutlinePass {
+final class OnionOutlinePass {
   static def asType(x: Object): TypedAST.Type = x as TypedAST.Type
   static def nameOf(x: Object): String = (x as TypedAST.Type).name()
 

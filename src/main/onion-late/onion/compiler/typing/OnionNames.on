@@ -18,12 +18,8 @@ import {
  *
  * A name that resolves to nothing is E0003, with the qualified form to use when a field
  * is out of reach and E0124 when it names a class.
- *
- * It answers as `SimpleExpressionTypingSupport` does, the Scala code that stays as the
- * stand-in for a compiler built without this class (docs/design/self-hosting-bootstrap.md,
- * "late sources").
  */
-final class OnionNames conforms NameTyping {
+final class OnionNames {
   val host: BodyHost
 
   static def none(): TypedAST.Term {

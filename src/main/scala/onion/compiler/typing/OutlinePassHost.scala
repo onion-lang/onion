@@ -8,26 +8,6 @@ import onion.compiler.typing.session.{NameResolutionContext, TypingUnitContext}
 import scala.jdk.CollectionConverters.*
 
 /**
- * The outline pass as the compiler calls the version written in Onion
- * (`src/main/onion-late/onion/compiler/typing/OnionOutlinePass.on`). [[TypingOutlinePass]]
- * delegates here; the Onion class is required.
- */
-trait OutlinePass {
-  def registerTypeParameterPlaceholders(host: OutlinePassHost): Unit
-  def registerTypeParameters(host: OutlinePassHost): Unit
-  def run(host: OutlinePassHost): Unit
-}
-
-object OutlinePass {
-  private lazy val chosen: OutlinePass =
-    try Class.forName("onion.compiler.typing.OnionOutlinePass").getConstructor().newInstance().asInstanceOf[OutlinePass]
-    catch { case e: ClassNotFoundException => throw new IllegalStateException("internal error: OnionOutlinePass, written in Onion, is not on the classpath", e) }
-
-  /** The version written in Onion (`OnionOutlinePass.on`); the compiler has no other. */
-  def inOnion: OutlinePass = chosen
-}
-
-/**
  * What the outline pass written in Onion asks of the typing in progress. A list of type
  * parameters (`TypeParams`) is opaque to the Onion code: it only passes one back here.
  */

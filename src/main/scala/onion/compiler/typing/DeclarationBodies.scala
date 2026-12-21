@@ -13,7 +13,6 @@ import scala.jdk.CollectionConverters.*
  */
 trait DeclarationBodies {
   def processClassDeclaration(support: DeclarationBodySupport, node: AST.ClassDeclaration): Unit
-  def unitDefaultJobs(support: DeclarationBodySupport, unit: AST.CompilationUnit): java.util.List[DefaultScheduling.Job]
   def recordConstructor(support: DeclarationBodySupport, node: AST.RecordDeclaration): ConstructorDefinition
   def predefineRecordDefaults(support: DeclarationBodySupport, node: AST.RecordDeclaration): Unit
   def processExtensionDeclaration(support: DeclarationBodySupport, node: AST.ExtensionDeclaration): Unit
@@ -26,9 +25,4 @@ object DeclarationBodies {
 
   /** The version written in Onion (`OnionDeclarationBodies.on`); the compiler has no other. */
   def inOnion: DeclarationBodies = chosen
-}
-
-/** What a held-back default tells its declaration: the top-level names that hold it, and the functions in between. */
-trait DefaultHold {
-  def hold(roots: Seq[String], via: Seq[String]): Unit
 }

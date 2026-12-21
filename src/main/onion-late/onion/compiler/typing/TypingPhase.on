@@ -42,7 +42,7 @@ public:
   def run(input: SSeq[AST.CompilationUnit], ctx: PhaseContext): TypingPhaseResult {
     val typing = new Typing(config)
     try {
-      val classes = typing.process(input)
+      val classes = new TypingRun(typing).process(input)
       return new TypingPhaseResult(classes, typing.warnings(), typing.typedBindings())
     } catch e: CompilationException {
       val kept = new ArrayList[CompileWarning]()

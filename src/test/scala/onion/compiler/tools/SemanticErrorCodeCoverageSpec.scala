@@ -749,6 +749,11 @@ class SemanticErrorCodeCoverageSpec extends AbstractShellSpec {
             && !p.toString.endsWith("SemanticErrorReporter.scala"))
           sb.append(java.nio.file.Files.readString(p)).append('\n')
       }
+      // Compiler parts written in Onion report too (by name, through `ScalaInterop.semanticError`).
+      java.nio.file.Files.walk(java.nio.file.Path.of("src/main/onion-late")).iterator().forEachRemaining { p =>
+        if (p.toString.endsWith(".on") && !p.toString.endsWith("OnionSemanticMessages.on"))
+          sb.append(java.nio.file.Files.readString(p)).append('\n')
+      }
       val allMain = sb.toString
       val declared = """case object (\w+) extends SemanticError""".r
         .findAllMatchIn(java.nio.file.Files.readString(

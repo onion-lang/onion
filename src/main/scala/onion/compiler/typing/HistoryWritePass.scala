@@ -1,7 +1,8 @@
 package onion.compiler.typing
 
-import onion.compiler.{AST, ASTWalk, SemanticError, Typing}
-import onion.compiler.contracts.HistoryProver
+import onion.compiler.{AST, ASTWalk, Location, SemanticError, TermWalk, TypedAST, Typing}
+import onion.compiler.contracts.{ExpressionText, HistoryProver, ProofResult}
+import scala.jdk.CollectionConverters.*
 
 /**
  * Pass 7 of typing (RFC #2557, design 4.1): a write that can break a `history`.
@@ -36,14 +37,15 @@ final class HistoryWritePass(typing: Typing, builtType: String => Option[onion.c
 
 
   /** Under `--contracts runtime` the compiler keeps a guard only for what it could not prove. */
-  private def dropsProvedGuards: Boolean =
+  /** Whether `--contracts runtime` put guards that a proof may drop. */
+  def dropsProvedGuards: Boolean =
     typing != null && typing.contractMode == onion.compiler.ContractMode.Runtime
 
   /**
    * Take the guard of a proved `history` out of the guarded method. Only a clause that is exactly one
    * simple relation can be proved, and so only that kind is ever found in the table.
    */
-  private def dropGuard(className: String, methodName: String, clause: String): Unit =
+  def dropGuard(className: String, methodName: String, clause: String): Unit =
     typing.table_.classes.get(className).foreach { definition =>
       definition.historyGuards.remove((methodName, clause)).foreach { guard =>
         definition.methods.collect { case m: onion.compiler.TypedAST.MethodDefinition if m.name == methodName => m }
@@ -55,19 +57,53 @@ final class HistoryWritePass(typing: Typing, builtType: String => Option[onion.c
     }
 
   private def analyze(units: Seq[AST.CompilationUnit], report: Boolean): Unit =
-    HistoryWrites.inOnion.analyze(new HistoryWriteHost(this, typing, typedOf), units.toArray, report)
+    HistoryWrites.inOnion.analyze(this, units.toArray, report)
 
-  // What the Onion version (through [[HistoryWriteHost]]) reads and writes of this pass.
-  private[typing] def collecting: Boolean = collected != null
-  private[typing] def collect(r: Repro): Unit = if (collected != null) collected += r
-  private[typing] def dropsProvedGuardsNow: Boolean = dropsProvedGuards
-  private[typing] def dropGuardNow(className: String, methodName: String, clause: String): Unit = dropGuard(className, methodName, clause)
-  private[typing] def builtCalleesOf(m: AST.MethodDeclaration): Map[(String, String), HistoryProver.Callee] = builtCallees(m)
+  // What the Onion version reads and writes of this pass.
+  /** The units' classes, keyed by name, in the order a Scala `Map` walks them. */
+  def classes(units: Array[AST.CompilationUnit]): Array[AST.ClassDeclaration] =
+    units.toSeq.flatMap(_.toplevels).collect { case c: AST.ClassDeclaration => c.name -> c }.toMap.valuesIterator.toArray
+  def members(section: AST.AccessSection): java.util.List[AST.MemberDeclaration] = section.members.asJava
+  def supertypeName(t: AST.TypeNode): String = ContractSupertypes.name(t).orNull
+  def text(e: AST.Expression): String = ExpressionText.of(e)
+  def reportBroken(file: String, node: AST.Node, items: Array[AnyRef]): Unit =
+    typing.reportIn(file, SemanticError.HISTORY_BROKEN_BY_WRITE, node, items*)
+  /** A write no check settled; `history`, `fieldType`, `reasonKind`, `at` and `via` may be null. */
+  def addUnchecked(file: String, cls: AST.ClassDeclaration, method: AST.MethodDeclaration, field: String, history: String,
+                   line: Int, fieldType: String, reasonKind: String, reasonDetail: String, at: Location, via: String): Unit =
+    unchecked += Unchecked(file, cls, method, field, Option(history), line, Option(fieldType),
+      Option(reasonKind).map(k => (k, reasonDetail)), at, via)
+  /** Whether the solver's counterexamples are being collected. */
+  def collecting: Boolean = collected != null
+  def repro(file: String, cls: AST.ClassDeclaration, method: AST.MethodDeclaration, field: String, op: String,
+            before: java.util.Map[String, Integer], declaredIn: String): Unit =
+    if (collected != null) collected += Repro(file, cls, method, field, op, before.asScala.map { case (k, v) => k -> v.intValue }.toMap, declaredIn)
+  def addProved(text: String): Unit = proved += text
+
   /**
-   * The contracts of methods of types built in an earlier compilation, for the parameters of `m`
-   * (RFC #2557, across modules). They are read from the `@onion.Contract` in each class file; a
-   * type with none, or one this compilation defines itself, contributes nothing.
+   * [[HistoryProver.prove]], with the contracts of the parameters' built types. `callees` are
+   * taken in order, a later one of a name winning; `intFields` become a set in their order.
    */
+  def prove(method: AST.MethodDeclaration, field: String, op: String, intFields: java.util.List[String],
+            invariants: java.util.List[AST.Expression], callees: java.util.List[AST.MethodDeclaration]): ProofResult =
+    HistoryProver.prove(method, field, op, intFields.asScala.toSet, invariants.asScala.toList,
+      callees.asScala.map(m => m.name -> m).toMap, builtCallees(method)) match {
+      case HistoryProver.Proved => new ProofResult(ProofResult.Proved, null)
+      case HistoryProver.Counterexample(before) =>
+        new ProofResult(ProofResult.Counterexample, before.map { case (k, v) => k -> Integer.valueOf(v) }.asJava)
+      case HistoryProver.Unsupported => new ProofResult(ProofResult.Unsupported, null)
+    }
+
+  /** The typed node for `node`; null when it has none. */
+  def typed(node: AST.Node): TypedAST.Node = typedOf(node).orNull
+  /** A type's erased JVM descriptor. */
+  def descriptor(t: TypedAST.Type): String = onion.compiler.generics.Erasure.asmType(t).getDescriptor
+  /** The method of the first `super` call in `t`, as [[TermWalk.exists]] meets it; null for none. */
+  def superCallIn(t: TypedAST.Term): TypedAST.Method = {
+    var found: TypedAST.Method = null
+    TermWalk.exists(t) { case c: TypedAST.CallSuper => found = c.method; true; case _ => false }
+    found
+  }
   private def builtCallees(m: AST.MethodDeclaration): Map[(String, String), HistoryProver.Callee] =
     (for {
       a <- m.args

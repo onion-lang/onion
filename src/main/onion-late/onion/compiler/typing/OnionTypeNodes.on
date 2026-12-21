@@ -25,8 +25,8 @@ import {
  *   bounds           a type argument meets its parameter's bound, read with this application's
  *                    other arguments substituted in (#2259), its nullability checked apart (#2539).
  *
- * It answers as `TypingTypeSupport` does, the Scala code that stays as the stand-in for a
- * compiler built without this class (docs/design/self-hosting-bootstrap.md, "late sources").
+ * `Typing` reaches it through the Scala trait `TypeNodeResolution`; it reaches the typing in
+ * progress through `TypeNodeAccess`, below.
  */
 final class OnionTypeNodes conforms TypeNodeResolution {
   static val FunctionSpelling: Pattern = Pattern::compile("Function(10|[0-9])")
@@ -335,10 +335,10 @@ final class OnionTypeNodes conforms TypeNodeResolution {
   }
 
 public:
-  val host: TypeNodeHost
+  val host: TypeNodeAccess
 
-  def this(host: TypeNodeHost) {
-    this.host = host
+  def this(typing: onion.compiler.Typing) {
+    this.host = new TypeNodeAccess(typing)
   }
 
   def mapFrom(typeNode: AST.TypeNode, mapper: NameResolver, banRaw: Boolean): TypedAST.Type {
@@ -446,4 +446,94 @@ public:
   def checkInferredTypeArgumentBounds(typeNode: AST.TypeNode, applied: TypedAST.AppliedClassType): void {
     checkTypeArgumentBounds(typeNode, applied, asClass(applied.raw()).typeParameters())
   }
+}
+
+/**
+ * What reading a written type reaches of the typing in progress: the class table, the
+ * reports, the type parameters in scope and the deferred bound checks. Scala values Onion
+ * cannot spell (a case object, a Scala collection, a by-name argument) go through
+ * `ScalaInterop`.
+ */
+final class TypeNodeAccess {
+  val typing: onion.compiler.Typing
+  static def error(name: String): onion.compiler.SemanticError = ScalaInterop::semanticError(name)
+public:
+  def this(typing: onion.compiler.Typing) {
+    this.typing = typing
+  }
+
+  def mapper(): NameResolver = typing.mapper_()
+  def rootClass(): TypedAST.ClassType = typing.rootClass()
+  def arrayOf(component: TypedAST.Type): TypedAST.Type = typing.table_().loadArray(component, 1)
+
+  def report(e: onion.compiler.SemanticError, node: AST.Node, items: Object[]): void {
+    typing.report(e, node, ScalaInterop::varargs(items))
+  }
+  def CLASS_NOT_FOUND(): onion.compiler.SemanticError = error("CLASS_NOT_FOUND")
+  def CLASS_NOT_ACCESSIBLE(): onion.compiler.SemanticError = error("CLASS_NOT_ACCESSIBLE")
+  def RAW_TYPE_NOT_ALLOWED(): onion.compiler.SemanticError = error("RAW_TYPE_NOT_ALLOWED")
+  def DUPLICATE_TYPE_PARAMETER(): onion.compiler.SemanticError = error("DUPLICATE_TYPE_PARAMETER")
+  def INCOMPATIBLE_TYPE(): onion.compiler.SemanticError = error("INCOMPATIBLE_TYPE")
+  def TYPE_NOT_GENERIC(): onion.compiler.SemanticError = error("TYPE_NOT_GENERIC")
+  def TYPE_ARGUMENT_ARITY_MISMATCH(): onion.compiler.SemanticError = error("TYPE_ARGUMENT_ARITY_MISMATCH")
+  def TYPE_ARGUMENT_MUST_BE_REFERENCE(): onion.compiler.SemanticError = error("TYPE_ARGUMENT_MUST_BE_REFERENCE")
+
+  /** W0033: `Function1[A, B]` written where `A -> B` says the same (#3319). */
+  def warnFunctionTypeSpelling(location: onion.compiler.Location, written: String, arrow: String): void {
+    val none: String? = null
+    typing.warningReporter_().report(onion.compiler.WarningCategory::valueOf("FunctionTypeSpelling"), location,
+      onion.compiler.toolbox.Message::apply("warning.W0033", written as Object, arrow as Object), none as String)
+  }
+
+  /** The nested class `tp` names that the owner may not see; null when it may see them all. */
+  def inaccessibleNested(m: NameResolver, tp: TypedAST.Type): TypedAST.ClassType? {
+    val found = m.inaccessibleNested(tp)
+    return if found.isEmpty() { null } else { found.get() as TypedAST.ClassType }
+  }
+  /** The host whose type parameter `name` is (#3635); null when it is none. */
+  def hostTypeParameterOwner(m: NameResolver, name: String): String? {
+    val found = m.hostTypeParameterOwner(name)
+    return if found.isEmpty() { null } else { found.get() as String }
+  }
+
+  /** The type parameters in scope, opaque. */
+  def typeParams(): Object = typing.typeParams_()
+  def setTypeParams(scope: Object): void { typing.setTypeParams(scope as TypeParamScope) }
+  /** `scope` with `params` added. */
+  def extended(scope: Object, params: java.util.List[TypeParam]): Object =
+    ScalaInterop::scopeWith(scope as TypeParamScope, params)
+
+  def withDeferredBoundChecks(block: java.util.function.Supplier[Object]): Object =
+    typing.withDeferredBoundChecks(ScalaInterop::byName(block))
+  def boundChecksDeferred(): Boolean = typing.boundChecksDeferred()
+  def deferBoundCheck(check: Runnable): void { typing.deferBoundCheck(ScalaInterop::thunk(check)) }
+  def boxedTypeArgument(arg: TypedAST.Type): TypedAST.Type = typing.boxedTypeArgument(arg)
+
+  def newTypeParam(name: String, variable: TypedAST.TypeVariableType, upper: TypedAST.ClassType,
+                   constraints: java.util.List[TypedAST.ClassType]): TypeParam =
+    new TypeParam(name, variable, upper, ScalaInterop::list(constraints))
+  def variableOf(param: TypeParam): TypedAST.TypeVariableType = param.variableType()
+  /** A type variable bounded by `upper`: nullable (bare `[T]`, `[T extends B?]`), non-null (`[T extends B]`) or platform. */
+  def newTypeVariable(name: String, upper: TypedAST.ClassType, nullability: String): TypedAST.TypeVariableType =
+    new TypedAST.TypeVariableType(name, upper, TypedAST.Nullability::valueOf(nullability))
+  /** Links the placeholder that stood in for a parameter to the parameter it became (#2308). */
+  def link(placeholder: TypedAST.TypeVariableType, resolved: TypedAST.TypeVariableType): void {
+    ScalaInterop::link(placeholder, resolved)
+  }
+  def isNonNull(param: TypedAST.TypeParameter): Boolean = param.nullability() == TypedAST.Nullability::valueOf("NonNull")
+  def declaredUpper(param: TypedAST.TypeParameter): TypedAST.Type {
+    val upper = param.upperBound()
+    if upper.isEmpty() { return (typing.rootClass() as Object) as TypedAST.Type }
+    return upper.get() as TypedAST.Type
+  }
+
+  def substituteType(tp: TypedAST.Type, subst: java.util.Map[String, TypedAST.Type]): TypedAST.Type =
+    TypeSubstitution::substituteType(tp, ScalaInterop::map(subst), ScalaInterop::emptyMap(), false)
+  def isAssignable(target: TypedAST.Type, source: TypedAST.Type): Boolean = TypedAST.TypeRules::isAssignable(target, source)
+  def isSuperTypeByIdentity(variable: TypedAST.Type, arg: TypedAST.Type): Boolean = TypedAST.TypeRules::isSuperTypeByIdentity(variable, arg)
+  def appliedViewMismatch(upper: TypedAST.AppliedClassType, arg: TypedAST.AppliedClassType): Boolean =
+    TypeRelations::appliedViewMismatch(typing.table_(), upper, arg)
+  def ownViewRejects(upper: TypedAST.Type, arg: TypedAST.Type): Boolean = TypeRelations::ownViewRejects(typing.table_(), upper, arg)
+  def containsTypeVariable(tp: TypedAST.Type): Boolean = TypeCheckingHelpers::containsTypeVariable(tp)
+  def isVoid(tp: TypedAST.Type): Boolean = (tp as Object) === (TypedAST.BasicType::VOID() as Object)
 }

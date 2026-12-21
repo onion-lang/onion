@@ -18,7 +18,7 @@ final class TypingUnitContext(
   // F-bound like `class Sub : Base[Sub]` (Base[T extends Base[T]]) can only be
   // validated once Sub's supertype chain is established, so the check is
   // deferred and flushed afterwards. Other diagnostics (CLASS_NOT_FOUND, raw
-  // types, ...) still report eagerly. See TypingTypeSupport.validateTypeApplication.
+  // types, ...) still report eagerly. See `OnionTypeNodes.on` (the type application check).
   var deferringBoundChecks: Int,
   val deferredBoundChecks: scala.collection.mutable.Buffer[() => Unit]
 ) {

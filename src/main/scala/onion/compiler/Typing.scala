@@ -10,7 +10,7 @@ package onion.compiler
 
 import _root_.scala.jdk.CollectionConverters._
 import _root_.onion.compiler.toolbox.{Paths, Systems}
-import _root_.onion.compiler.typing.{NameResolver, TypeAliasEntry, TypeParam, TypeParamScope, TypingDiagnostics, TypingTypeSupport}
+import _root_.onion.compiler.typing.{NameResolver, TypeAliasEntry, TypeParam, TypeNodeResolution, TypeParamScope, TypingDiagnostics}
 import _root_.onion.compiler.typing.session.{AstBindingIndex, ExtensionRegistry, TypeAliasRegistry, TypingGlobalState, TypingSession, TypingUnitContext}
 import _root_.onion.compiler.TypedAST._
 import collection.mutable.{Map}
@@ -240,7 +240,7 @@ class Typing(config: CompilerConfig) extends AnyRef with Processor[Seq[AST.Compi
     val kept = definition.interfaces.filterNot(reaches)
     if (kept.length != definition.interfaces.length) definition.setInterfaces(kept.toArray)
   }
-  private val typeSupport = new TypingTypeSupport(this)
+  private val typeNodes: TypeNodeResolution = TypeNodeResolution.create(this)
 
   def newEnvironment(source: Seq[AST.CompilationUnit]) = new TypingEnvironment
   /** Under `--contracts runtime` a proved `ensures` needs no guard: take it out of the guarded method. */
@@ -638,39 +638,48 @@ class Typing(config: CompilerConfig) extends AnyRef with Processor[Seq[AST.Compi
   private def classpath(paths: Seq[String]): String =
     paths.mkString(Systems.pathSeparator)
   private[compiler] def typesOf(arguments: List[AST.Argument]): Option[List[Type]] =
-    typeSupport.typesOf(arguments)
+    Option(typeNodes.typesOf(arguments.asJava)).map(_.toList)
 
   private[compiler] def checkInferredTypeArgumentBounds(typeNode: AST.TypeNode, applied: AppliedClassType): Unit =
-    typeSupport.checkInferredTypeArgumentBounds(typeNode, applied)
+    typeNodes.checkInferredTypeArgumentBounds(typeNode, applied)
 
   private[compiler] def mapFrom(typeNode: AST.TypeNode): Option[Type] =
-    typeSupport.mapFrom(typeNode)
+    Option(typeNodes.mapFrom(typeNode, mapper_, false))
 
   private[compiler] def mapFrom(typeNode: AST.TypeNode, mapper: NameResolver): Option[Type] =
-    typeSupport.mapFrom(typeNode, mapper)
+    Option(typeNodes.mapFrom(typeNode, mapper, false))
 
   /** Like [[mapFrom]] but for an `extension` block's receiver type specifically: adds a
     * dedicated hint when the receiver looks like `List[T]` with `T` meant as a fresh type
-    * parameter (`extension` has no such syntax). See `TypingTypeSupport.mapFromExtensionReceiver`. */
+    * parameter (`extension` has no such syntax). See `OnionTypeNodes.on`. */
   private[compiler] def mapFromExtensionReceiver(typeNode: AST.TypeNode): Option[Type] =
-    typeSupport.mapFromExtensionReceiver(typeNode)
+    Option(typeNodes.mapFromExtensionReceiver(typeNode, mapper_))
 
   /** Like [[mapFrom]] but forbids raw generic types (declared/created positions). */
   private[compiler] def mapFromDeclared(typeNode: AST.TypeNode): Option[Type] =
-    typeSupport.mapFrom(typeNode, mapper_, banRaw = true)
+    Option(typeNodes.mapFrom(typeNode, mapper_, true))
 
   private[compiler] def mapFromDeclared(typeNode: AST.TypeNode, mapper: NameResolver): Option[Type] =
-    typeSupport.mapFrom(typeNode, mapper, banRaw = true)
+    Option(typeNodes.mapFrom(typeNode, mapper, true))
 
-  private[compiler] inline def openTypeParams[A](scope: TypeParamScope)(inline block: A): A =
-    typeSupport.openTypeParams(scope)(block)
+  private[compiler] inline def openTypeParams[A](scope: TypeParamScope)(inline block: A): A = {
+    val prev = typeParams_
+    // Most openings add nothing (a method without type parameters inside a class without
+    // them); `++` then returns the same scope, and there is nothing to switch.
+    if (scope eq prev) block
+    else {
+      setTypeParams(scope)
+      try block
+      finally setTypeParams(prev)
+    }
+  }
 
   private[compiler] def createTypeParams(nodes: List[AST.TypeParameter]): Seq[TypeParam] =
-    typeSupport.createTypeParams(nodes)
+    typeNodes.createTypeParams(nodes.asJava).asScala.toSeq
 
   // Accessors below read/write the *active* unit context (session.currentContext); they exist for
   // collaborators that must observe whichever unit is being processed at call time
-  // (TypingTypeSupport, TypingDiagnostics, NameResolutionContext). Pass-local state is accessed
+  // (TypingDiagnostics, NameResolutionContext). Pass-local state is accessed
   // directly through each pass's TypingUnitContext instead.
   private[compiler] def table_ : ClassTable = session.global.table
   private[compiler] def currentDefinition: ClassDefinition = currentUnitContext.currentDefinition

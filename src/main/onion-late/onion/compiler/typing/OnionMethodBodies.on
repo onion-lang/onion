@@ -1,0 +1,318 @@
+module onion.compiler.typing
+
+import {
+  onion.compiler.AST
+  onion.compiler.LocalContext
+  onion.compiler.NodeVisitor
+  onion.compiler.TypedAST
+}
+
+/** Finds a `return` anywhere in a body, in a nested statement or a closure. */
+final class AnyReturnFinder conforms NodeVisitor {
+  val host: MethodBodyHost
+public:
+  var found: Boolean
+
+  def this(host: MethodBodyHost) {
+    this.host = host
+    this.found = false
+  }
+
+  def visit(node: AST.Node): void {
+    if host.isReturn(node) { found = true }
+    if !found { host.visitChildren(node, this) }
+  }
+}
+
+/**
+ * A method's, a constructor's and an extension method's body, set up and typed in Onion.
+ *
+ *   - The context: the parameters, a parameter a closure captures while the body assigns it in a
+ *     box (#2335), a parameter the body never assigns narrowable like a `val` (#273).
+ *   - The defaults, reused when they were typed ahead of the bodies (#2637).
+ *   - A value-returning body that can complete without `return` is E0035-style MISSING_RETURN,
+ *     with the line of a last expression that fits the return type (#3605).
+ *   - The class's `invariant` guards a constructor after its body under `--contracts runtime`,
+ *     unless the body has a `return` of its own (W0026).
+ *
+ * The contract clauses themselves are still typed by `MethodBodySupport`, reached through the
+ * host. It answers as `MethodBodySupport` does, the Scala code that stays as the stand-in for a
+ * compiler built without this class (docs/design/self-hosting-bootstrap.md, "late sources").
+ */
+final class OnionMethodBodies conforms MethodBodies {
+  val host: MethodBodyHost
+
+  static def namesOf(args: AST.Argument[]): String[] {
+    val names = new String[args.length]
+    for var i: Int = 0; i < args.length; i++ { names[i] = args[i].name() }
+    return names
+  }
+
+  static def tail(types: TypedAST.Type[]): TypedAST.Type[] {
+    if types.length == 0 { return types }
+    val result = new TypedAST.Type[types.length - 1]
+    for var i: Int = 1; i < types.length; i++ { result[i - 1] = types[i] }
+    return result
+  }
+
+  static def prepend(first: AST.Argument, rest: AST.Argument[]): AST.Argument[] {
+    val result = new AST.Argument[rest.length + 1]
+    result[0] = first
+    for var i: Int = 0; i < rest.length; i++ { result[i + 1] = rest[i] }
+    return result
+  }
+
+  static def anyDefault(args: AST.Argument[]): Boolean {
+    foreach a in args {
+      val d: AST.Expression? = a.defaultValue()
+      if d != null { return true }
+    }
+    return false
+  }
+
+  /** A shared parameter's argument slot is named so no source can spell it. */
+  static def argumentSlotName(name: String): String = name + "#arg"
+
+  def addParameter(context: LocalContext, arg: AST.Argument, tp: TypedAST.Type, assigned: Object, shared: Object): void {
+    if host.namesContain(shared, arg.name()) {
+      context.add(argumentSlotName(arg.name()), tp, false)
+    } else {
+      context.add(arg.name(), tp, host.namesContain(assigned, arg.name()))
+    }
+    host.recordParameter(context, arg)
+  }
+
+  /** Declares the boxed local for each shared parameter and records the statement that fills it. */
+  def addSharedParameterCopies(context: LocalContext, args: AST.Argument[], types: TypedAST.Type[], shared: Object): void {
+    for var i: Int = 0; i < args.length; i++ {
+      val arg = args[i]
+      if host.namesContain(shared, arg.name()) {
+        val from = context.lookupOnlyCurrentScope(argumentSlotName(arg.name()))
+        val index = context.add(arg.name(), types[i], true)
+        context.addParameterPrologue(host.copyFromArgumentSlot(arg, index, from.index(), types[i]))
+      }
+    }
+  }
+
+  def bindParameters(context: LocalContext, args: AST.Argument[], types: TypedAST.Type[], body: AST.Node?): void {
+    // A parameter never assigned in the body behaves like a val, so `is` and null checks narrow it.
+    val assigned = host.assignedNames(args, body as AST.Node)
+    host.setReassignedNames(context, assigned)
+    host.addClosureAssignedNames(context, body as AST.Node)
+    val shared = host.sharedParameters(args, body as AST.Node, assigned)
+    host.markAsBoxed(context, shared)
+    for var i: Int = 0; i < args.length; i++ {
+      addParameter(context, args[i], types[i], assigned, shared)
+    }
+    addSharedParameterCopies(context, args, types, shared)
+  }
+
+  def prepareMethodContext(method: TypedAST.MethodDefinition, args: AST.Argument[], block: AST.BlockExpression): LocalContext {
+    val context = new LocalContext()
+    if host.isStatic(method.modifier()) { context.setStatic(true) }
+    context.setMethod(method)
+    val arguments = method.arguments()
+    host.markCapturedVariables(context, args, block)
+    bindParameters(context, args, arguments, block)
+    if !host.reusePredefined(method, context) {
+      method.setArgumentsWithDefaults(host.methodDefaults(method, args, context))
+    }
+    return context
+  }
+
+public:
+  def this(host: MethodBodyHost) {
+    this.host = host
+  }
+
+  def processMethodLikeBody(method: TypedAST.MethodDefinition, args: AST.Argument[], block: AST.BlockExpression,
+                            requires: AST.Expression[], ensures: AST.Expression[]): void {
+    val context = prepareMethodContext(method, args, block)
+    // Preconditions see the parameters and the object, before the body runs.
+    if requires.length > 0 {
+      host.typePreconditions(method, requires, context)
+      host.setRequiresText(method, requires)
+    }
+    val triesBefore = host.tryCount()
+    val translated = host.translate(block, context)
+    host.setMayContainTry(method, host.tryCount() != triesBefore)
+    checkMissingReturn(method.returnType(), translated, method.name(), block)
+    // Postconditions are typed in the same context once the body is, with `result` bound.
+    if ensures.length > 0 {
+      host.typePostconditions(method, ensures, context)
+      host.setEnsuresText(method, ensures)
+    }
+    // `@Trusted` (RFC #2557): each use is listed, because each is a claim that nothing checked.
+    if host.isTrusted(method) && (requires.length > 0 || ensures.length > 0) { host.warnTrusted(method, block) }
+    val classClauses = host.hasClassClauses(method)
+    // A public instance method of a class with an `invariant` or a `history` must keep it, so it
+    // is guarded too (RFC #2557, design 7.4).
+    val isStatic = host.isStatic(method.modifier())
+    val isPublic = host.isPublic(method.modifier())
+    val needsGuard = ensures.length > 0 || (classClauses && !isStatic && isPublic)
+    val refusal: String? = host.ensuresRefusal(method, ensures)
+    val runtime = host.isRuntimeContracts()
+    val splitGuards = runtime && needsGuard &&
+      (ensures.length == 0 || host.postconditionCount(method) == ensures.length) && refusal == null
+    if runtime && needsGuard && !splitGuards {
+      if refusal != null { host.warnNotGuarded(method, block, refusal as String) } else { host.warnNotGuarded(method, block, host.untypedRefusal()) }
+    }
+    // With an `ensures` the body moves to `m$body` and `m` becomes the guard; otherwise a
+    // `requires` is guarded in place at the top of the body.
+    var guarded = translated
+    if !splitGuards { guarded = host.withRequiresGuards(method, requires, translated, args, context) }
+    val translatedBlock = host.addReturnNode(host.withPrologue(context, guarded), method.returnType())
+    if splitGuards {
+      host.splitIntoBodyAndGuard(method, args, block, requires, ensures, translatedBlock, context)
+    } else {
+      method.setBlock(translatedBlock)
+      method.setFrame(context.getContextFrame())
+    }
+    host.reportUnused(context)
+  }
+
+  /** MISSING_RETURN: a value-returning body that can complete without returning yields 0 or null. */
+  def checkMissingReturn(returnType: TypedAST.Type, translated: TypedAST.ActionStatement, name: String, at: AST.Node): void {
+    if returnType != host.voidType() && !returnType.isBottomType() && !host.definitelyReturns(translated) {
+      host.reportMissingReturn(at, name, returnType, lastValueLine(returnType, translated) as java.lang.Integer)
+    }
+  }
+
+  /** The line of the body's last statement when its value fits the return type (#3605); null otherwise. */
+  def lastValueLine(returnType: TypedAST.Type, body: TypedAST.ActionStatement): java.lang.Integer? {
+    var last: TypedAST.ActionStatement? = body
+    if body is TypedAST.StatementBlock {
+      val statements = host.statementsOf(body as TypedAST.StatementBlock)
+      if statements.length == 0 { last = null } else { last = statements[statements.length - 1] }
+    }
+    if last == null || !(last is TypedAST.ExpressionActionStatement) { return null }
+    val e = last as TypedAST.ExpressionActionStatement
+    val tp: TypedAST.Type? = e.term().`type`()
+    val location: onion.compiler.Location? = e.location()
+    if tp != null && tp != host.voidType() && host.isAssignable(returnType, tp as TypedAST.Type) && location != null {
+      return JInteger::valueOf((location as onion.compiler.Location).line())
+    }
+    return null
+  }
+
+  def prepareConstructorContext(constructor: TypedAST.ConstructorDefinition, args: AST.Argument[], block: AST.Node): LocalContext {
+    val context = new LocalContext()
+    context.setConstructor(constructor)
+    val paramTypes = constructor.getArgs()
+    if block is AST.BlockExpression { host.markCapturedVariables(context, args, block as AST.BlockExpression) }
+    bindParameters(context, args, paramTypes, block)
+    if !host.reusePredefinedConstructor(constructor, context) {
+      constructor.setArgumentsWithDefaults(host.constructorDefaults(constructor, args, context))
+    }
+    return context
+  }
+
+  def finishConstructorBody(constructor: TypedAST.ConstructorDefinition, initializer: TypedAST.Super, block: AST.BlockExpression,
+                            context: LocalContext, primaryAssignments: Int): void {
+    host.setSuperInitializer(constructor, initializer)
+    val body = host.translate(block, context)
+    // The class's `invariant` must hold once the object is built (RFC #2557, design 7.4). A body
+    // with a `return` of its own is not guarded, since that path would skip the check: W0026.
+    var checked = body
+    val guards: TypedAST.ActionStatement[]? = host.constructionInvariantGuards(constructor.classType())
+    if guards != null {
+      if containsReturn(block) {
+        host.warnConstructorReturn(constructor.classType(), block)
+      } else {
+        val gs = guards as TypedAST.ActionStatement[]
+        val statements = new TypedAST.ActionStatement[gs.length + 1]
+        statements[0] = body
+        for var i: Int = 0; i < gs.length; i++ { statements[i + 1] = gs[i] }
+        checked = host.newBlock(body.location(), statements)
+      }
+    }
+    host.setConstructorBody(constructor, initializer, host.addReturnNode(host.withPrologue(context, checked), host.voidType()), context, primaryAssignments)
+  }
+
+  /** Whether a `return` appears anywhere in the body, in a nested statement or not. */
+  def containsReturn(block: AST.BlockExpression): Boolean {
+    val finder = new AnyReturnFinder(host)
+    finder.visit(block)
+    return finder.found
+  }
+
+  def processExtensionMethodDeclaration(node: AST.MethodDeclaration, receiverType: TypedAST.Type, definition: TypedAST.ClassDefinition): void {
+    val block: AST.BlockExpression? = host.extensionBlockOf(node)
+    if block == null { return }
+    val extMethod: TypedAST.ExtensionMethodDefinition? = host.extensionMethodOf(node)
+    if extMethod == null { return }
+    val ext = extMethod as TypedAST.ExtensionMethodDefinition
+    host.withMethodTypeParams(node) {
+      val staticMethod: TypedAST.MethodDefinition? = host.findStaticExtensionMethod(definition, node, ext, receiverType)
+      if staticMethod != null {
+        processExtensionMethodBody(ext, staticMethod as TypedAST.MethodDefinition, node, receiverType)
+      }
+    }
+  }
+
+  def processExtensionMethodBody(extMethod: TypedAST.ExtensionMethodDefinition, staticMethod: TypedAST.MethodDefinition,
+                                 node: AST.MethodDeclaration, receiverType: TypedAST.Type): void {
+    val block = host.extensionBlockOf(node)
+    val context = prepareExtensionContext(staticMethod, node, receiverType)
+    // The clauses see the receiver as `this` and the parameters, as a class method's do (#2577).
+    val requires = host.requiresOf(node)
+    if requires.length > 0 { host.typePreconditions(staticMethod, requires, context) }
+    val triesBefore = host.tryCount()
+    val translated = host.translate(block, context)
+    host.setMayContainTry(staticMethod, host.tryCount() != triesBefore)
+    checkMissingReturn(staticMethod.returnType(), translated, staticMethod.name(), block)
+    val ensures = host.ensuresOf(node)
+    if ensures.length > 0 { host.typePostconditions(staticMethod, ensures, context) }
+    val translatedBlock = host.addReturnNode(host.withPrologue(context, translated), staticMethod.returnType())
+    staticMethod.setBlock(translatedBlock)
+    staticMethod.setFrame(context.getContextFrame())
+    extMethod.setBlock(translatedBlock)
+    extMethod.setFrame(context.getContextFrame())
+    host.reportUnused(context)
+  }
+
+  def prepareExtensionContext(staticMethod: TypedAST.MethodDefinition, node: AST.MethodDeclaration, receiverType: TypedAST.Type): LocalContext {
+    val context = new LocalContext()
+    context.setStatic(true)
+    context.setMethod(staticMethod)
+    val block = host.extensionBlockOf(node)
+    val args = host.argumentsOf(node)
+    val extArgs = prepend(host.receiverArgument(node, receiverType), args)
+    host.markCapturedVariables(context, extArgs, block)
+    // `this` is never reassigned, so it is bound immutable like any val: a null check on a
+    // nullable receiver then narrows it.
+    context.add("this", receiverType, false)
+    val arguments = staticMethod.arguments()
+    val assigned = host.assignedNames(args, block)
+    host.setReassignedNames(context, assigned)
+    host.addClosureAssignedNames(context, block)
+    val shared = host.sharedParameters(args, block, assigned)
+    host.markAsBoxed(context, shared)
+    for var i: Int = 0; i < args.length; i++ {
+      val arg = args[i]
+      if host.namesContain(shared, arg.name()) {
+        context.add(argumentSlotName(arg.name()), arguments[i + 1], false)
+      } else {
+        context.add(arg.name(), arguments[i + 1], host.namesContain(assigned, arg.name()))
+      }
+    }
+    addSharedParameterCopies(context, args, tail(arguments), shared)
+    if !host.reusePredefined(staticMethod, context) {
+      staticMethod.setArgumentsWithDefaults(host.extensionDefaults(staticMethod, extArgs, context))
+    }
+    return context
+  }
+
+  /**
+   * An abstract or interface method's defaults (#2638): each is a method of the declaring class,
+   * so a call through it that omits the argument works.
+   */
+  def processBodilessDefaults(method: TypedAST.MethodDefinition, args: AST.Argument[]): void {
+    if !anyDefault(args) || host.hasPredefined(method) { return }
+    val context = new LocalContext()
+    if host.isStatic(method.modifier()) { context.setStatic(true) }
+    context.setMethod(method)
+    bindParameters(context, args, method.arguments(), null)
+    method.setArgumentsWithDefaults(host.methodDefaults(method, args, context))
+  }
+}

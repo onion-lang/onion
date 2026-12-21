@@ -1,0 +1,111 @@
+module onion.compiler.typing
+
+import {
+  java.util.Objects
+  onion.compiler.AST
+  onion.compiler.ClosureLocalBinding
+  onion.compiler.LocalContext
+  onion.compiler.TypedAST
+}
+
+/**
+ * `f(x)` where `f` is a local or a field holding a function value, typed in Onion.
+ *
+ *   val f: Int -> Int = ...; f(1)    typed as f.call(1)
+ *   if g != null { g(1) }             `g: (Int -> Int)?` narrowed by the check (#3493)
+ *   g(1)                              E0070 when `g` is still nullable
+ *
+ * It answers as `CallableValueCallSupport` does, the Scala code that stays as the stand-in
+ * for a compiler built without this class (docs/design/self-hosting-bootstrap.md, "late
+ * sources"). The answer is the host's found(term), error() or notFound().
+ */
+final class OnionCallableValues conforms CallableValues {
+  val host: CallableHost
+
+  static def isObject(x: Object?): Boolean = x is TypedAST.ObjectType
+  static def objectType(x: Object): TypedAST.ObjectType = x as TypedAST.ObjectType
+  static def isNullable(x: Object?): Boolean = x is TypedAST.NullableType
+  static def nullable(x: Object): TypedAST.NullableType = x as TypedAST.NullableType
+  static def asType(x: Object): TypedAST.Type = x as TypedAST.Type
+
+  static def one(a: Object): Object[] {
+    val xs = new Object[1]
+    xs[0] = a
+    return xs
+  }
+
+  static def hasCallMethod(tp: Object?): Boolean =
+    isObject(tp) && objectType(tp as Object).methods("call").length > 0
+
+  def callOnTarget(node: AST.UnqualifiedMethodCall, target: TypedAST.Term, targetType: TypedAST.ObjectType,
+                   params: TypedAST.Term[], context: LocalContext, expected: TypedAST.Type?): Object {
+    if targetType.methods("call").length == 0 { return host.notFound() }
+    val term: TypedAST.Term? = host.typeCallOn(host.callNode(node), target, targetType, params, context, expected as TypedAST.Type)
+    return if term == null { host.error() } else { host.found(term as TypedAST.Term) }
+  }
+
+  /**
+   * A nullable value whose inner type is callable is dereferenced by `f(x)` as by the explicit
+   * `f.call(x)`, which reports E0070; not "method not found".
+   */
+  def reportNullable(node: AST.UnqualifiedMethodCall, n: TypedAST.NullableType): Object {
+    host.report(host.NULLABLE_MEMBER_ACCESS(), node, one(n.displayName()))
+    return host.error()
+  }
+
+public:
+  def this(host: CallableHost) {
+    this.host = host
+  }
+
+  def resolve(node: AST.UnqualifiedMethodCall, params: TypedAST.Term[], context: LocalContext, expected: TypedAST.Type): Object {
+    if host.hasTypeArgs(node) { return host.notFound() }
+
+    val local: ClosureLocalBinding? = context.lookup(node.name())
+    if local != null {
+      val binding = local as ClosureLocalBinding
+      context.recordUsage(node.name())
+      // A null check narrows `g: (A -> B)?` for `g(x)` as it does for `g.call(x)` (#3493).
+      val effective: Object? = context.getEffectiveType(node.name())
+      if isObject(effective) {
+        val targetType = objectType(effective as Object)
+        val ref: TypedAST.Term =
+          if !Objects::equals(effective, binding.tp()) { host.cast(host.refLocal(binding), asType(targetType)) }
+          else { host.refLocal(binding) }
+        return callOnTarget(node, ref, targetType, params, context, expected)
+      }
+      if isNullable(effective) && hasCallMethod(nullable(effective as Object).innerType()) {
+        return reportNullable(node, nullable(effective as Object))
+      }
+      return host.notFound()
+    }
+
+    val owner = host.definition()
+    val found: TypedAST.FieldRef? = host.findField(owner, node.name())
+    if found != null {
+      val field = found as TypedAST.FieldRef
+      val isStatic = host.isStatic(field)
+      if host.isAccessible(field, owner) && (!context.isStatic() || isStatic) {
+        val fieldTerm: TypedAST.Term =
+          if isStatic { host.staticFieldRef(node, owner, field) } else { host.instanceFieldRef(owner, field, context) }
+        // A top-level `var` lives as a static field of the top-level class and is
+        // flow-narrowed by a null check, as a bare `v` or `v.call(x)` is (#3493).
+        var narrowed: Object? = host.fieldNarrowing(context, node.name())
+        if narrowed == null && isStatic && host.isTopLevelClass(field.affiliation()) {
+          narrowed = host.flowNarrowing(context, node.name())
+        }
+        val tp: Object? = if narrowed == null { field.`type`() } else { narrowed }
+        if isObject(tp) {
+          val targetType = objectType(tp as Object)
+          val ref: TypedAST.Term =
+            if !Objects::equals(tp, field.`type`()) { host.cast(fieldTerm, asType(targetType)) } else { fieldTerm }
+          return callOnTarget(node, ref, targetType, params, context, expected)
+        }
+        if isNullable(tp) && hasCallMethod(nullable(tp as Object).innerType()) {
+          return reportNullable(node, nullable(tp as Object))
+        }
+      }
+    }
+    return host.notFound()
+  }
+}

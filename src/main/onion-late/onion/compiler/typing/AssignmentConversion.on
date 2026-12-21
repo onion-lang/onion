@@ -7,7 +7,6 @@ import {
 
 /** Assignment conversion and the non-null proofs used to suppress platform unboxing warnings. */
 final class AssignmentConversion(val host: BodyHost) {
-  val rules: OnionAssignability = new OnionAssignability()
 
   static def asType(value: Object): TypedAST.Type = value as TypedAST.Type
   static def absent(): TypedAST.Term {
@@ -24,16 +23,16 @@ final class AssignmentConversion(val host: BodyHost) {
     if term is TypedAST.ListLiteral && args.length == 1 {
       val list = term as TypedAST.ListLiteral
       val raw = host.load("java.util.List")
-      if list.elements().length == 0 && TypingGlue::isSuperType(asType(app.raw()), asType(raw)) {
-        val tp = asType(TypingGlue::applied(raw, args))
+      if list.elements().length == 0 && TypedAST.TypeRules::isSuperType(asType(app.raw()), asType(raw)) {
+        val tp = asType(AppliedTypeViews::appliedType(raw, args))
         if tp != term.`type`() { return new TypedAST.ListLiteral(list.elements(), tp) }
       }
     }
     if term is TypedAST.MapLiteral && args.length == 2 {
       val map = term as TypedAST.MapLiteral
       val raw = host.load("java.util.Map")
-      if map.keys().length == 0 && TypingGlue::isSuperType(asType(app.raw()), asType(raw)) {
-        val tp = asType(TypingGlue::applied(raw, args))
+      if map.keys().length == 0 && TypedAST.TypeRules::isSuperType(asType(app.raw()), asType(raw)) {
+        val tp = asType(AppliedTypeViews::appliedType(raw, args))
         if tp != term.`type`() { return new TypedAST.MapLiteral(map.keys(), map.values(), tp) }
       }
     }
@@ -89,8 +88,8 @@ final class AssignmentConversion(val host: BodyHost) {
     foreach p in method.typeParameters() { if p.name() == name { return false } }
     if !readsElement(call) { return false }
     val bindings = TypeSubstitution::hierarchySubstitution(call.target().`type`(), method.affiliation(), false)
-    val arg = bindings.get(name)
-    return arg.isDefined() && nonNullArgument(arg.get())
+    val arg: TypedAST.Type? = bindings.get(name)
+    return arg != null && nonNullArgument(arg)
   }
 
   // sum uses a standard Numeric zero. min/max return an element of the input.
@@ -252,7 +251,15 @@ public:
       return term
     }
     if expected == actual { return term }
-    if expected is TypedAST.BasicType && TypingGlue::constantFits(expected as TypedAST.BasicType, term) {
+    // Substituting a source class into a library method's T[] can allocate a
+    // fresh array type. The shared table must never intern a local component.
+    // Avoid a redundant cast regardless of which table formed the array.
+    if expected is TypedAST.ArrayType && actual is TypedAST.ArrayType {
+      val target = expected as TypedAST.ArrayType
+      val source = actual as TypedAST.ArrayType
+      if target.dimension() == source.dimension() && target.component() === source.component() { return term }
+    }
+    if expected is TypedAST.BasicType && OnionTypingChecks::fitsLiteral(expected as TypedAST.BasicType, term) {
       return new TypedAST.AsInstanceOf(node.location(), term, expected)
     }
     if !expected.isBasicType() && actual.isBasicType() {
@@ -287,7 +294,7 @@ public:
         return host.unboxing(term, target)
       }
     }
-    if !rules.fitsWithoutConversion(expected, actual, host.table()) {
+    if !AssignabilitySupport::fitsWithoutConversion(expected, actual, host.table()) {
       mismatch(node, expected, term)
       return absent()
     }
@@ -301,7 +308,7 @@ private:
     val appliedFits = !(target is TypedAST.AppliedClassType) ||
       host.boxSupertypeAccepts(target as TypedAST.ClassType, (boxedType as Object) as TypedAST.ClassType)
     if host.containsTypeVariable(expected) {
-      return rules.structurallyAssignable(expected, boxedType, host.table(), false)
+      return AssignabilitySupport::structurallyAssignable(expected, boxedType, host.table(), false)
     }
     return appliedFits && host.isAssignable(expected, boxedType)
   }
@@ -334,7 +341,7 @@ private:
     if actual is TypedAST.NullableType && nonNullArgument(expected) {
       val inner = (actual as TypedAST.NullableType).innerType()
       var fits = false
-      if host.containsTypeVariable(expected) { fits = rules.structurallyAssignable(expected, inner, host.table(), false) }
+      if host.containsTypeVariable(expected) { fits = AssignabilitySupport::structurallyAssignable(expected, inner, host.table(), false) }
       else { fits = TypeRelations::isAssignableWithBoxing(expected, inner, host.table(), true) }
       if fits {
         val items = new Object[2]

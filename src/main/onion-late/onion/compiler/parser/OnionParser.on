@@ -2,7 +2,6 @@ module onion.compiler.parser
 
 import {
   onion.compiler.AST
-  scala.collection.immutable.List as SList
 }
 
 /** A parser in recovery mode retains up to maxErrors syntax errors. */
@@ -10,7 +9,7 @@ interface FastParser {
   def unit(): AST.CompilationUnit
   def enableErrorRecovery(maxErrors: Int): Unit
   def hasErrors(): Boolean
-  def getCollectedErrors(): SList[OnionParser.CollectedError]
+  def getCollectedErrors(): java.util.List[OnionParser.CollectedError]
 }
 
 final class OnionParser {

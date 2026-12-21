@@ -11,16 +11,14 @@ import {
   onion.compiler.toolbox.OnionBoxingRules
   onion.compiler.typing.session.BodyTypingContext
   java.util.ArrayList
-  scala.jdk.javaapi.CollectionConverters
 }
 
-final class MemberSelectionHost(val typing: Typing, val bodyContext: BodyTypingContext, val calls: CallTypingContext) {
-  // A missing result means the next fallback can try. A null element means the error was reported.
-  def outcome(value: scala.Option[scala.Option[TypedAST.Term]]): TypedAST.Term[] {
-    if value.isEmpty() { return null }
-    val result = new TypedAST.Term[1]
-    result[0] = ScalaInterop::orNull(value.get())
-    return result
+final class MemberSelectionHost(val typing: Typing, val bodyContext: BodyTypingContext, val calls: CallTyping) {
+  def copyResult(result: CopyOutcome): TypedAST.Term[] {
+    if result == null { return null }
+    val terms = new TypedAST.Term[1]
+    terms[0] = result.term()
+    return terms
   }
 public:
   def report(error: SemanticError, node: AST.Node, items: Object[]): void =
@@ -44,12 +42,10 @@ public:
   def booleanGetterName(name: String): String =
     calls.getterBoolean(name)
   def getterLookup(node: AST.Node, targetType: TypedAST.ObjectType, name: String): Object {
-    val found = calls.tryFindMethod(node, targetType, name, new TypedAST.Term[0], targetType)
-    if found.isRight() { return found.toOption().get() }
-    return found.swap().toOption().get()
+    return calls.tryFindMethod(node, targetType, name, new TypedAST.Term[0], targetType)
   }
   def ensureTypeAccessible(node: AST.Node, tp: TypedAST.ObjectType): Boolean =
-    MemberAccess::ensureTypeAccessible(typing, node, tp, bodyContext.definition())
+    MemberAccess::ensureTypeAccessible(bodyContext, node, tp, bodyContext.definition())
   def boxing(term: TypedAST.Term): TypedAST.Term =
     OnionBoxingRules::boxing(bodyContext.table(), term)
   def boxedType(bt: TypedAST.BasicType): TypedAST.ClassType =
@@ -66,21 +62,21 @@ public:
   def target(term: TypedAST.Term, targetType: TypedAST.ObjectType): ResolvedMemberSelectionTarget =
     new ResolvedMemberSelectionTarget(term, targetType)
   def typed(node: AST.Expression, context: LocalContext): TypedAST.Term =
-    ScalaInterop::orNull(calls.typed(node, context, null))
+    calls.typed(node, context, null)
   def typedArguments(node: AST.SafeMethodCall, context: LocalContext): TypedAST.Term[] =
     calls.typedTerms(node.argsList().toArray(new AST.Expression[0]), context)
   def normalizeSafeMemberSelectionTarget(node: AST.SafeMemberSelection, target: TypedAST.Term): ResolvedMemberSelectionTarget =
-    ScalaInterop::orNull(calls.normalizeSafeMemberSelectionTarget(node, target))
+    calls.normalizeSafeMemberSelectionTarget(node, target)
   def normalizeSafeMethodCallTarget(node: AST.SafeMethodCall, target: TypedAST.Term): ResolvedMethodTarget =
-    ScalaInterop::orNull(calls.normalizeSafeMethodCallTarget(node, target))
+    calls.normalizeSafeMethodCallTarget(node, target)
   def resolveMemberSelection(node: AST.Node, targetType: TypedAST.ObjectType, name: String, report: Boolean): ResolvedMemberSelection =
-    ScalaInterop::orNull(calls.resolveMemberSelection(node, targetType, name, report))
+    calls.resolveMemberSelection(node, targetType, name, report)
   def reportIllegalMethodCall(node: AST.Node, method: TypedAST.Method, name: String): void =
     calls.reportIllegalMethodCall(node, method, name)
   def reportMethodNotFound(node: AST.Node, targetType: Object, name: String): void =
     calls.reportMethodNotFound(node, targetType, name, new TypedAST.Type[0], false, null, false, null)
   def tryZeroArgExtensionAccessForSafeNav(node: AST.Node, name: String, target: TypedAST.Term, targetType: TypedAST.ObjectType, context: LocalContext): TypedAST.Term =
-    ScalaInterop::orNull(calls.tryZeroArgExtensionAccessForSafeNav(node, name, target, targetType, context, null))
+    calls.tryZeroArgExtensionAccessForSafeNav(node, name, target, targetType, context, null)
   def safeFieldAccess(location: Location, target: TypedAST.Term, field: TypedAST.FieldRef): TypedAST.Term =
     new TypedAST.SafeFieldAccess(location, target, field)
   def safeArrayLength(location: Location, target: TypedAST.Term): TypedAST.Term =
@@ -88,9 +84,9 @@ public:
   def safeCall(location: Location, target: TypedAST.Term, method: TypedAST.Method, params: TypedAST.Term[]): TypedAST.Term =
     new TypedAST.SafeCall(location, target, method, params)
   def hasNamedArguments(node: AST.SafeMethodCall): Boolean =
-    ArgumentHelpers::hasNamedArguments(ScalaInterop::list(node.argsList()))
+    ArgumentHelpers::hasNamedArguments(node.argsList())
   def hasUntypedLambdas(node: AST.SafeMethodCall): Boolean =
-    ArgumentHelpers::untypedClosureIndicesOf(ScalaInterop::list(node.argsList())).nonEmpty()
+    ArgumentHelpers::untypedClosureIndicesOf(node.argsList()).size() > 0
   def argumentCount(node: AST.SafeMethodCall): Int =
     node.argsList().size()
   def plainCall(node: AST.SafeMethodCall): AST.MethodCall =
@@ -98,7 +94,7 @@ public:
   def castTerm(location: Location, target: TypedAST.Term, tp: TypedAST.Type): TypedAST.Term =
     new TypedAST.AsInstanceOf(location, target, tp)
   def typeMethodCallOnObject(node: AST.MethodCall, target: TypedAST.Term, targetType: TypedAST.ObjectType, context: LocalContext, expected: TypedAST.Type): TypedAST.Term =
-    ScalaInterop::orNull(calls.typeMethodCallOnObject(node, target, targetType, null, context, expected))
+    calls.typeMethodCallOnObject(node, target, targetType, null, context, expected)
   def withCast(term: TypedAST.Term, tp: TypedAST.Type): TypedAST.Term =
     TypeSubst::withCast(term, tp)
   def nullableOf(tp: TypedAST.Type): TypedAST.Type =
@@ -113,7 +109,7 @@ public:
     return new TypedAST.SafeStaticExtensionCall(location, target, call.target(), call.method(), java.util.Optional::ofNullable(primitive), tail)
   }
   def tryRecordCopy(node: AST.SafeMethodCall, target: TypedAST.Term, targetType: TypedAST.ObjectType, context: LocalContext): TypedAST.Term[] =
-    outcome(calls.tryRecordCopy(node, node.name(), ScalaInterop::list(node.argsList()), ScalaInterop::list(node.typeArgsList()),
+    copyResult(calls.tryRecordCopy(node, node.name(), node.argsList(), node.typeArgsList(),
       context, target, targetType, (receiver: TypedAST.Term, method: TypedAST.Method, params: TypedAST.Term[]) ->
         new TypedAST.SafeCall(node.location(), receiver, method, params)))
   def findMethods(targetType: TypedAST.ObjectType, name: String, params: TypedAST.Term[]): TypedAST.Method[] =
@@ -127,16 +123,16 @@ public:
     MemberAccess::isMemberAccessible(member, bodyContext.definition(), receiver)
   def tryExtensionMethodCallForSafeNav(node: AST.SafeMethodCall, target: TypedAST.Term, targetType: TypedAST.ObjectType, params: TypedAST.Term[],
                                       context: LocalContext, expected: TypedAST.Type): TypedAST.Term =
-    ScalaInterop::orNull(calls.tryExtensionMethodCallForSafeNav(node, target, targetType, params, context, expected))
+    calls.tryExtensionMethodCallForSafeNav(node, target, targetType, params, context, expected)
   def selectSingleMethod(node: AST.Node, targetType: TypedAST.ObjectType, name: String, methods: TypedAST.Method[], params: TypedAST.Term[]): TypedAST.Method =
-    ScalaInterop::orNull(calls.selectSingleMethod(node, targetType, name, methods, calls.types(params)))
+    calls.selectSingleMethod(node, targetType, name, methods, calls.types(params))
   def buildSafeCall(node: AST.SafeMethodCall, target: TypedAST.Term, targetType: TypedAST.ObjectType, method: TypedAST.Method, params: TypedAST.Term[],
                     context: LocalContext, expected: TypedAST.Type): TypedAST.Term {
     val subst = TypeSubstitution::hierarchySubstitution(targetType, method.affiliation(), false)
-    val prepare: scala.Function1[TypedAST.Type[], scala.Option[TypedAST.Term[]]] =
-      (slots: TypedAST.Type[]) -> calls.prepareCallParams(node, ScalaInterop::list(node.argsList()), method, params, slots)
-    return ScalaInterop::orNull(calls.buildResolvedCall(node, method, params, ScalaInterop::list(node.typeArgsList()), subst, expected,
-      context, prepare, (args: TypedAST.Term[]) -> new TypedAST.SafeCall(node.location(), target, method, args)))
+    val prepare: java.util.function.Function[TypedAST.Type[], TypedAST.Term[]] =
+      (slots: TypedAST.Type[]) -> calls.prepareCallParams(node, node.argsList(), method, params, slots)
+    return calls.buildResolvedCall(node, method, params, node.typeArgsList(), subst, expected,
+      context, prepare, (args: TypedAST.Term[]) -> new TypedAST.SafeCall(node.location(), target, method, args))
   }
   def instanceCandidates(targetType: TypedAST.ObjectType, name: String): java.util.TreeSet[TypedAST.Method] {
     val candidates = new java.util.TreeSet[TypedAST.Method](new onion.compiler.typed.MethodComparator())
@@ -145,10 +141,10 @@ public:
   }
   def tryExtensionMethodCallWithNamedArgsForSafeNav(node: AST.SafeMethodCall, target: TypedAST.Term, targetType: TypedAST.ObjectType,
                                                     context: LocalContext, expected: TypedAST.Type): TypedAST.Term[] =
-    outcome(calls.tryExtensionMethodCallWithNamedArgsForSafeNav(node, target, targetType, context, expected))
+    calls.tryExtensionMethodCallWithNamedArgsForSafeNav(node, target, targetType, context, expected)
   def selectNamedArgumentMethod(node: AST.SafeMethodCall, candidates: java.util.TreeSet[TypedAST.Method], targetType: TypedAST.ObjectType, context: LocalContext,
                                 pretyped: java.util.IdentityHashMap[AST.Expression, TypedAST.Term]): Object =
-    MethodCallGlue::pickNamed(new CallOverloadSupport(typing, calls), candidates, node.argsList(), context,
+    MethodCallGlue::pickNamed(new OnionApplicability(typing, calls), candidates, node.argsList(), context,
       (m: TypedAST.Method) -> TypeSubstitution::hierarchySubstitution(targetType, m.affiliation(), false), pretyped)
   def selectedMethod(selection: Object): TypedAST.Method {
     val pick = selection as CallPick
@@ -164,12 +160,12 @@ public:
     return pair
   }
   def reportNoNamedMatch(node: AST.SafeMethodCall, candidates: java.util.TreeSet[TypedAST.Method], targetType: TypedAST.ObjectType): void {
-    val unknown = ArgumentHelpers::findUnknownNamedArg(CollectionConverters::asScala(candidates), ScalaInterop::list(node.argsList()))
-    if unknown.isDefined() {
-      val named = unknown.get()
+    val unknown = ArgumentHelpers::findUnknownNamedArg(candidates, node.argsList())
+    if unknown != null {
+      val named = unknown
       val args = new Object[2]
       args[0] = named.name()
-      args[1] = ArgumentHelpers::parameterNameCandidates(CollectionConverters::asScala(candidates))
+      args[1] = ArgumentHelpers::parameterNameCandidates(candidates)
       report(SemanticError::valueOf("UNKNOWN_PARAMETER_NAME"), named, args)
     } else { reportMethodNotFound(node, targetType, node.name()) }
   }
@@ -186,19 +182,19 @@ public:
   def buildNamedSafeCall(node: AST.SafeMethodCall, target: TypedAST.Term, targetType: TypedAST.ObjectType, method: TypedAST.Method, context: LocalContext,
                          expected: TypedAST.Type, pretyped: java.util.IdentityHashMap[AST.Expression, TypedAST.Term]): TypedAST.Term {
     val subst = TypeSubstitution::hierarchySubstitution(targetType, method.affiliation(), false)
-    val written = ScalaInterop::list(node.argsList())
+    val written = node.argsList()
     val processed = calls.processNamedArguments(node, written, method, context, pretyped)
-    if processed.isEmpty() { return null }
-    val params = processed.get()
-    val prepare: scala.Function1[TypedAST.Type[], scala.Option[TypedAST.Term[]]] = (slots: TypedAST.Type[]) -> {
+    if processed == null { return null }
+    val params = processed
+    val prepare: java.util.function.Function[TypedAST.Type[], TypedAST.Term[]] = (slots: TypedAST.Type[]) -> {
       val checked = calls.processParamsWithExpected(node, params, slots, method)
-      if checked.isEmpty() { return checked }
+      if checked == null { return checked }
       val names = new ArrayList[String]()
       foreach arg in method.argumentsWithDefaults() { names.add(arg.name()) }
-      return scala.Option::apply(ArgumentHelpers::evaluateInWrittenOrder(written, ScalaInterop::list(names), checked.get(), context))
+      return ArgumentHelpers::evaluateInWrittenOrder(written, names, checked, context)
     }
-    return ScalaInterop::orNull(calls.buildResolvedCall(node, method, params, ScalaInterop::list(node.typeArgsList()), subst, expected,
-      context, prepare, (args: TypedAST.Term[]) -> new TypedAST.SafeCall(node.location(), target, method, args)))
+    return calls.buildResolvedCall(node, method, params, node.typeArgsList(), subst, expected,
+      context, prepare, (args: TypedAST.Term[]) -> new TypedAST.SafeCall(node.location(), target, method, args))
   }
   def TYPE_PARAMETER_MAY_BE_NULL(): SemanticError =
     SemanticError::valueOf("TYPE_PARAMETER_MAY_BE_NULL")

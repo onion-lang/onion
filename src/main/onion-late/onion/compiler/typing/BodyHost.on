@@ -14,17 +14,16 @@ import {
   onion.compiler.toolbox.OnionBoxingRules
   onion.compiler.toolbox.MessageBundle
   onion.compiler.typing.session.BodyTypingContext
-  scala.jdk.javaapi.CollectionConverters
 }
 
 /** Operations on the active unit shared by expression typing and lowering. */
-final class BodyHost(val bodyContext: BodyTypingContext, val body: TypingBody) {
+final class BodyHost(val bodyContext: BodyTypingContext, val body: TypingBodyPass) {
   static def asType(value: Object): TypedAST.Type = value as TypedAST.Type
-  static def emptyTypes(): scala.collection.immutable.Map[String, TypedAST.Type] = ScalaInterop::emptyMap()
+  static def emptyTypes(): java.util.Map[String, TypedAST.Type] = TypeSubstitution::noSubst()
 
 public:
   def typed(node: AST.Expression, context: LocalContext, expected: TypedAST.Type): TypedAST.Term =
-    CallReachParts::term(body.typed(node, context, expected))
+    body.typed(node, context, expected) as TypedAST.Term
   def load(name: String): TypedAST.ClassType =
     bodyContext.load(name)
   def rootClass(): TypedAST.ClassType =
@@ -57,7 +56,7 @@ public:
     (bt === TypedAST.BasicType::BYTE) || (bt === TypedAST.BasicType::SHORT) || (bt === TypedAST.BasicType::CHAR) || (bt === TypedAST.BasicType::INT) ||
       (bt === TypedAST.BasicType::LONG) || (bt === TypedAST.BasicType::FLOAT) || (bt === TypedAST.BasicType::DOUBLE)
   def mapFrom(node: AST.TypeNode): TypedAST.Type =
-    ScalaInterop::orNull(body.owner().mapFrom(node))
+    body.owner().mapFrom(node)
   def addArgument(arg: AST.Argument, context: LocalContext): TypedAST.Type =
     body.addArgument(arg, context)
   def inScope(context: LocalContext, body: java.util.function.Supplier[TypedAST.Term]): TypedAST.Term =
@@ -116,7 +115,7 @@ public:
   def ownViewRejects(expected: TypedAST.Type, actual: TypedAST.Type): Boolean =
     TypeRelations::ownViewRejects(bodyContext.table(), expected, actual)
   def mapFromBody(node: AST.TypeNode): TypedAST.Type =
-    ScalaInterop::orNull(body.owner().mapFrom(node, bodyContext.mapper()))
+    body.owner().mapFrom(node, bodyContext.mapper())
   def castSource(name: String, nullable: Boolean): Object =
     new SemanticErrorReporter.CastSource(name, nullable)
   def warnUncheckedCast(location: Location, source: String, destination: String): void {
@@ -147,7 +146,7 @@ public:
     return TypeSubst::withCast(new TypedAST.Call(left, method, params), result)
   }
   def tryExtensionOperatorMethod(node: AST.Node, name: String, target: TypedAST.Term, targetType: TypedAST.ObjectType, param: TypedAST.Term): TypedAST.Term =
-    CallReachParts::term(body.tryExtensionOperatorMethod(node, name, target, targetType, param, CallParts::noType()))
+    body.tryExtensionOperatorMethod(node, name, target, targetType, param, CallParts::noType()) as TypedAST.Term
   def saveNarrowings(context: LocalContext): Object =
     context.saveNarrowings()
   def restoreNarrowings(context: LocalContext, saved: Object): void =
@@ -203,12 +202,12 @@ public:
     method.typeParameters().length > 0
   def indexedSlots(target: TypedAST.Term, method: TypedAST.Method): TypedAST.Type[] {
     val subst = TypeSubstitution::hierarchySubstitution(target.`type`(), method.affiliation(), TypeSubstitution::isSelfReceiver(target))
-    return TypeSubst::paramArgs(method, subst, emptyTypes())
+    return AppliedTypeViews::paramArgs(method, subst, emptyTypes())
   }
   def isTypeVariable(tp: TypedAST.Type): Boolean =
     (tp is TypedAST.TypeVariableType)
   def primitiveOfNonNullBox(tp: TypedAST.Type): TypedAST.Type =
-    ScalaInterop::orNull(ArgumentHelpers::primitiveOfNonNullBox(tp))
+    ArgumentHelpers::primitiveOfNonNullBox(tp)
   def primitiveTypeArgumentNullHint(): Object =
     SemanticErrorReporter::PrimitiveTypeArgumentNullHint
   def isStaticMember(modifier: Int): Boolean =
@@ -230,7 +229,7 @@ public:
   def isIntegerType(tp: TypedAST.Type): Boolean =
     (tp as TypedAST.BasicType).isInteger()
   def isNullableTypeVariable(tp: TypedAST.Type): Boolean =
-    tp is TypedAST.TypeVariableType && TypingGlue::nullabilityOf(tp as TypedAST.TypeVariableType) == "Nullable"
+    tp is TypedAST.TypeVariableType && (tp as TypedAST.TypeVariableType).nullability().toString() == "Nullable"
   def displayName(tp: TypedAST.Type): String =
     tp.displayName()
   def isClassType(tp: TypedAST.Type): Boolean =
@@ -238,7 +237,7 @@ public:
   def objectType(tp: TypedAST.Type): TypedAST.ObjectType =
     (tp as TypedAST.ObjectType)
   def ensureTypeAccessible(node: AST.Node, target: TypedAST.ObjectType): Boolean =
-    MemberAccess::ensureTypeAccessible(body.owner(), node, target, bodyContext.definition())
+    MemberAccess::ensureTypeAccessible(bodyContext, node, target, bodyContext.definition())
   def findField(target: TypedAST.ObjectType, name: String): TypedAST.FieldRef =
     MemberAccess::findField(target, name)
   def isMemberAccessibleThrough(field: TypedAST.FieldRef, receiver: TypedAST.ObjectType): Boolean =
@@ -247,8 +246,11 @@ public:
     val subst = TypeSubstitution::hierarchySubstitution(target.`type`(), field.affiliation(), TypeSubstitution::isSelfReceiver(target))
     return TypeSubstitution::substituteType(field.`type`(), subst, emptyTypes(), false)
   }
-  def tryFindMethodOn(node: AST.Node, target: TypedAST.ObjectType, name: String, params: TypedAST.Term[], receiver: TypedAST.Type): TypedAST.Method =
-    ScalaInterop::orNull(body.tryFindMethod(node, target, name, params, receiver).toOption())
+  def tryFindMethodOn(node: AST.Node, target: TypedAST.ObjectType, name: String, params: TypedAST.Term[], receiver: TypedAST.Type): TypedAST.Method {
+    val answer = body.tryFindMethod(node, target, name, params, receiver)
+    if answer is TypedAST.Method { return answer as TypedAST.Method }
+    return null
+  }
   def compoundOperation(kind: Object, loc: Location, lhs: AST.Expression, rhs: AST.Expression): AST.Expression {
     val op = kind.toString()
     if op == "ADD" { return new AST.Addition(loc, lhs, rhs) }
@@ -295,16 +297,16 @@ public:
   def listOf(element: TypedAST.Type): TypedAST.Type {
     val types = new TypedAST.Type[1]
     types[0] = element
-    return asType(TypingGlue::applied(load("java.util.List"), types))
+    return asType(AppliedTypeViews::appliedType(load("java.util.List"), types))
   }
   def mapOf(key: TypedAST.Type, value: TypedAST.Type): TypedAST.Type {
     val types = new TypedAST.Type[2]
     types[0] = key
     types[1] = value
-    return asType(TypingGlue::applied(load("java.util.Map"), types))
+    return asType(AppliedTypeViews::appliedType(load("java.util.Map"), types))
   }
   def nullableOf(tp: TypedAST.Type): TypedAST.Type =
-    TypingGlue::nullable(tp)
+    TypedAST.NullableType::of(tp)
   def joinsStrictly(upper: TypedAST.Type, other: TypedAST.Type): Boolean =
     TypeCheckingHelpers::joinsStrictly(bodyContext.table(), upper, other)
   def boundOf(tp: TypedAST.Type): TypedAST.Type =
@@ -314,7 +316,7 @@ public:
   def fitsWithoutConversion(expected: TypedAST.Type, actual: TypedAST.Type): Boolean =
     AssignabilitySupport::fitsWithoutConversion(expected, actual, table())
   def isAssignable(left: TypedAST.Type, right: TypedAST.Type): Boolean =
-    TypingGlue::isAssignable(left, right)
+    TypedAST.TypeRules::isAssignable(left, right)
   def isBareNullableTypeVariable(tp: TypedAST.Type): Boolean =
     TypeRelations::isBareNullableTypeVariable(tp)
   def primitiveOfBoxName(name: String): TypedAST.Type =
@@ -348,9 +350,9 @@ public:
   def staticFieldRef(location: Location, owner: Object, field: TypedAST.FieldRef): TypedAST.Term =
     new TypedAST.RefStaticField(location, (owner as TypedAST.ClassType), field)
   def trySelfMethodQuiet(node: AST.Id, context: LocalContext): TypedAST.Term =
-    ScalaInterop::orNull(body.trySelfMethodQuiet(node, context))
+    body.trySelfMethodQuiet(node, context) as TypedAST.Term
   def typeMemberSelection(node: AST.MemberSelection, context: LocalContext): TypedAST.Term =
-    ScalaInterop::orNull(body.typeMemberSelection(node, context))
+    body.typeMemberSelection(node, context) as TypedAST.Term
   def hasMember(tp: TypedAST.Type, name: String): Boolean {
     val target: Object = tp
     if !(target is TypedAST.ObjectType) { return false }

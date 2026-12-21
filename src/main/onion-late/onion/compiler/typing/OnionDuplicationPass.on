@@ -505,7 +505,7 @@ final class DuplicationAccess {
   val checks: OnionDuplicationChecks
   val checkerHost: DuplicationHost
   val unitContext: onion.compiler.typing.session.TypingUnitContext
-  static def error(name: String): onion.compiler.SemanticError = ScalaInterop::semanticError(name)
+  static def error(name: String): onion.compiler.SemanticError = onion.compiler.SemanticError::valueOf(name)
 public:
   def this(typing: onion.compiler.Typing, unitContext: onion.compiler.typing.session.TypingUnitContext) {
     this.typing = typing
@@ -523,26 +523,22 @@ public:
     return out
   }
   def useTopClassMapper(): void {
-    val m = typing.findTopClassMapper()
-    if !m.isEmpty() { unitContext.setCurrentMapper(m.get() as TypeNameResolver) }
+    val m: TypeNameResolver? = typing.findTopClassMapper()
+    if m != null { unitContext.setCurrentMapper(m) }
   }
   /** Makes `clazz` the class being checked, with its own name resolver. */
   def enter(clazz: TypedAST.ClassDefinition): void {
     unitContext.setCurrentDefinition(clazz)
-    val m = typing.find(clazz.name())
-    if !m.isEmpty() { unitContext.setCurrentMapper(m.get() as TypeNameResolver) }
+    val m: TypeNameResolver? = typing.find(clazz.name())
+    if m != null { unitContext.setCurrentMapper(m) }
   }
   def currentDefinition(): TypedAST.ClassDefinition = unitContext.currentDefinition()
   /** The typed node of a declaration; null when it has none. */
   def kernelOf(node: AST.Node): TypedAST.Node? {
-    val found = typing.lookupKernelNode(node)
-    if found.isEmpty() { return null }
-    return found.get() as TypedAST.Node
+    return typing.lookupKernelNode(node)
   }
   def load(name: String): TypedAST.ClassType? {
-    val found = typing.load(name)
-    if found.isEmpty() { return null }
-    return found.get() as TypedAST.ClassType
+    return typing.load(name)
   }
   def methodsOf(tp: TypedAST.ClassType): TypedAST.Method[] = tp.methods().toArray(new TypedAST.Method[0])
   def interfacesOf(tp: TypedAST.ClassType): TypedAST.ClassType[] {
@@ -558,9 +554,9 @@ public:
     onion.compiler.toolbox.Classes::getInterfaceMethods(tp).toArray(new TypedAST.Method[0])
   def typeArgumentName(tp: TypedAST.Type): String = OnionTypingChecks::typeArgumentName(tp)
   def hasTraitInstance(traitName: String, typeKey: String): Boolean =
-    typing.traitInstances().contains(new scala.Tuple2[String, String](traitName, typeKey))
+    typing.traitInstances().containsKey(new onion.compiler.Typing.InstanceKey(traitName, typeKey))
   def putTraitInstance(traitName: String, typeKey: String, className: String): void {
-    typing.traitInstances().update(new scala.Tuple2[String, String](traitName, typeKey), className)
+    typing.traitInstances().put(new onion.compiler.Typing.InstanceKey(traitName, typeKey), className)
   }
   def checkExtensionShadowing(node: AST.Node, method: TypedAST.ExtensionMethodDefinition): void {
     ExtensionShadowCheck::check(typing, node, method)
@@ -582,9 +578,9 @@ public:
     val args = method.arguments()
     val out = new TypedAST.Type[args.length + 1]
     for var i: Int = 0; i < args.length; i++ {
-      out[i] = TypeSubstitution::substituteType(args[i], classSubst, ScalaInterop::emptyMap(), true)
+      out[i] = TypeSubstitution::substituteType(args[i], classSubst, TypeSubstitution::noSubst(), true)
     }
-    out[args.length] = TypeSubstitution::substituteType(method.returnType(), classSubst, ScalaInterop::emptyMap(), true)
+    out[args.length] = TypeSubstitution::substituteType(method.returnType(), classSubst, TypeSubstitution::noSubst(), true)
     return out
   }
   def mutableBinding(index: Int, tp: TypedAST.Type): onion.compiler.ClosureLocalBinding =
@@ -599,7 +595,7 @@ public:
     new TypedAST.StatementBlock(null, statements)
 
   def checkClass(clazz: TypedAST.ClassDefinition, location: onion.compiler.Location): void {
-    checks.overrideContracts(checkerHost, clazz, location, false, ScalaInterop::emptyMap())
+    checks.overrideContracts(checkerHost, clazz, location, false, java.util.Collections::emptyMap())
     checks.overrideTargets(checkerHost, clazz, location)
     checks.abstractMethodImplementation(checkerHost, clazz, location)
     checks.conflictingInterfaceDefaults(checkerHost, clazz, location)
@@ -614,8 +610,8 @@ public:
       locations.put(a.name(), a.location())
       names.add(a.name())
     }
-    checks.overrideContracts(checkerHost, clazz, node.location(), true, ScalaInterop::map(locations))
-    checks.recordFinalObjectOverrides(checkerHost, clazz, ScalaInterop::set(names), node.location())
+    checks.overrideContracts(checkerHost, clazz, node.location(), true, locations)
+    checks.recordFinalObjectOverrides(checkerHost, clazz, names, node.location())
     checks.abstractMethodImplementation(checkerHost, clazz, node.location())
     checks.conflictingInterfaceDefaults(checkerHost, clazz, node.location())
   }
@@ -624,12 +620,12 @@ public:
     checks.erasureSignatureCollisions(checkerHost, clazz, location)
   }
   def checkEnum(clazz: TypedAST.ClassDefinition, location: onion.compiler.Location): void {
-    checks.overrideContracts(checkerHost, clazz, location, false, ScalaInterop::emptyMap())
+    checks.overrideContracts(checkerHost, clazz, location, false, java.util.Collections::emptyMap())
     checks.erasureSignatureCollisions(checkerHost, clazz, location)
   }
 
   def report(e: onion.compiler.SemanticError, node: AST.Node, items: Object[]): void {
-    typing.report(e, node, ScalaInterop::varargs(items))
+    typing.report(e, node, items)
   }
   def accessorRedefined(componentType: TypedAST.Type): Object = new onion.compiler.SemanticErrorReporter.RecordAccessorRedefined(componentType)
   def objectMethodClash(isStatic: Boolean): Object = new onion.compiler.SemanticErrorReporter.RecordObjectMethodClash(isStatic)

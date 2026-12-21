@@ -11,7 +11,6 @@ import {
   onion.compiler.parser.OnionParser
   onion.compiler.contracts.smt.SatSolver
   onion.compiler.contracts.smt.RupCheck
-  scala.collection.immutable.List as SList
 }
 
 /**

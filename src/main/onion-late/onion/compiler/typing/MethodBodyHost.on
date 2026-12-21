@@ -29,7 +29,6 @@ import {
   java.util.HashSet
   java.util.Set as Names
   onion.compiler.OldValue
-  scala.jdk.javaapi.CollectionConverters
 }
 
 record PreparedDefaults(arguments: TypedAST.MethodArgument[], used: java.util.Set[String])
@@ -38,7 +37,7 @@ final class MethodBodyHost(
   val typing: Typing,
   val unitContext: TypingUnitContext,
   val bodyContext: BodyTypingContext,
-  val pass: TypingBody,
+  val pass: TypingBodyPass,
   val construction: OnionConstructionTyping
 ) {
   val defaults: HashMap[TypedAST.MethodDefinition, PreparedDefaults] = new HashMap[TypedAST.MethodDefinition, PreparedDefaults]()
@@ -80,7 +79,7 @@ public:
 
   // Constructor delegation and argument binding
   def constructorOf(node: AST.ConstructorDeclaration): TypedAST.ConstructorDefinition {
-    val result: Object? = ScalaInterop::orNull(typing.lookupKernelNode(node))
+    val result: Object? = typing.lookupKernelNode(node)
     if result is TypedAST.ConstructorDefinition { return result as TypedAST.ConstructorDefinition }
     val none: TypedAST.ConstructorDefinition? = null
     return none as TypedAST.ConstructorDefinition
@@ -94,7 +93,7 @@ public:
   def superInitsOf(node: AST.ConstructorDeclaration): AST.Expression[] =
     node.superInitsList().toArray(new AST.Expression[0])
   def hasNamedSuperArguments(node: AST.ConstructorDeclaration): Boolean =
-    CallSupports::helpers().hasNamedArguments(node.superInitsList())
+    ArgumentHelpers::hasNamedArguments(node.superInitsList())
   def typedSuperInits(node: AST.ConstructorDeclaration, context: LocalContext): TypedAST.Term[] =
     context.withArgumentSlots(() -> pass.typedTerms(superInitsOf(node), context))
   def resolveWithNamedArgs(node: AST.ConstructorDeclaration, targetClass: TypedAST.ClassType, context: LocalContext, positional: TypedAST.Term[]): Object[] =
@@ -103,7 +102,7 @@ public:
   def evaluateInWrittenOrder(node: AST.ConstructorDeclaration, ctor: TypedAST.ConstructorDefinition, params: TypedAST.Term[], context: LocalContext): TypedAST.Term[] {
     val names = new ArrayList[String]()
     foreach arg in ctor.argumentsWithDefaults() { names.add(arg.name()) }
-    return ArgumentHelpers::evaluateInWrittenOrder(ScalaInterop::list(node.superInitsList()), ScalaInterop::list(names), params, context)
+    return ArgumentHelpers::evaluateInWrittenOrder(node.superInitsList(), names, params, context)
   }
   def newSuper(targetClass: TypedAST.ClassType, args: TypedAST.Type[], terms: TypedAST.Term[], selfDelegation: Boolean): TypedAST.Super =
     new TypedAST.Super(targetClass, args, terms, selfDelegation)
@@ -118,7 +117,7 @@ public:
     val args = c.getArgs()
     val result = new TypedAST.Type[args.length]
     for var i: Int = 0; i < args.length; i++ {
-      result[i] = TypeSubstitution::substituteType(args[i], subst, ScalaInterop::emptyMap(), false)
+      result[i] = TypeSubstitution::substituteType(args[i], subst, TypeSubstitution::noSubst(), false)
     }
     return result
   }
@@ -145,7 +144,7 @@ public:
   def wildcardsAtBounds(formal: TypedAST.Type): TypedAST.Type =
     TypeCheckingHelpers::wildcardsAtBounds(formal)
   def typedQuietly(node: AST.Expression, context: LocalContext, expected: TypedAST.Type): TypedAST.Term =
-    CallReachParts::term(typing.withSuppressedReporting(ScalaInterop::byName(() -> pass.typed(node, context, expected))))
+    typing.withSuppressedReporting(() -> pass.typed(node, context, expected)) as TypedAST.Term
   def adaptArguments(terms: TypedAST.Term[], formals: TypedAST.Type[]): TypedAST.Term[] =
     OnionBoxingRules::adaptArguments(bodyContext.table(), terms, formals)
   def adaptArgument(term: TypedAST.Term, formal: TypedAST.Type): TypedAST.Term =
@@ -191,7 +190,7 @@ public:
     constructors.containsKey(c)
   def rememberPredefinedConstructor(c: TypedAST.ConstructorDefinition, withDefaults: TypedAST.MethodArgument[], used: java.util.Set[String]): void { constructors.put(c, new PreparedDefaults(withDefaults, new HashSet[String](used))) }
   def extensionMethodOf(node: AST.MethodDeclaration): TypedAST.ExtensionMethodDefinition {
-    val result: Object? = ScalaInterop::orNull(typing.lookupKernelNode(node))
+    val result: Object? = typing.lookupKernelNode(node)
     if result is TypedAST.ExtensionMethodDefinition { return result as TypedAST.ExtensionMethodDefinition }
     val none: TypedAST.ExtensionMethodDefinition? = null
     return none as TypedAST.ExtensionMethodDefinition
@@ -232,8 +231,8 @@ public:
   }
   def typedAssignable(expr: AST.Expression, context: LocalContext, tp: TypedAST.Type): TypedAST.Term {
     val term = pass.typed(expr, context, tp)
-    if term.isEmpty() { return CallParts::noTerm() }
-    return pass.processAssignable(expr, tp, term.get(), false)
+    if term == null { return CallParts::noTerm() }
+    return pass.processAssignable(expr, tp, term, false)
   }
   def recordUsedNames(context: LocalContext, recordUsage: java.util.function.Consumer[String]): void {
     foreach name in context.usedNames() { recordUsage.accept(name) }
@@ -271,7 +270,7 @@ public:
   def definitelyReturns(statement: TypedAST.ActionStatement): Boolean =
     OnionTypingChecks::definitelyReturns(statement)
   def isAssignable(target: TypedAST.Type, source: TypedAST.Type): Boolean =
-    TypingGlue::isAssignable(target, source)
+    TypedAST.TypeRules::isAssignable(target, source)
   def statementsOf(block: TypedAST.StatementBlock): TypedAST.ActionStatement[] =
     block.statements()
   def reportMissingReturn(at: AST.Node, name: String, returnType: TypedAST.Type, line: Integer): void {
@@ -446,7 +445,7 @@ public:
   def booleanType(): TypedAST.Type =
     TypedAST.BasicType::BOOLEAN
   def typedTerm(expr: AST.Expression, context: LocalContext, expected: TypedAST.Type): TypedAST.Term =
-    CallReachParts::term(pass.typed(expr, context, expected))
+    pass.typed(expr, context, expected) as TypedAST.Term
   def assignable(node: AST.Node, tp: TypedAST.Type, term: TypedAST.Term): TypedAST.Term =
     pass.processAssignable(node, tp, term, false)
   def rememberClauseSource(term: TypedAST.Term, source: AST.Expression): void { typing.contractClauseSources().put(term, source) }

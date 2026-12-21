@@ -1,0 +1,150 @@
+module onion.compiler.typing
+
+import {
+  onion.compiler.AST
+  onion.compiler.Modifier
+  onion.compiler.SemanticError
+  onion.compiler.TypedAST
+  onion.compiler.typing.session.BodyTypingContext
+  java.util.Objects
+}
+
+/** Access checks for classes, fields, constructors and qualified receivers. */
+final class MemberAccess {
+  static def asType(x: Object): TypedAST.Type = x as TypedAST.Type
+
+  static def packageOf(t: TypedAST.ClassType): String {
+    val name = asType(t).name()
+    val index = name.lastIndexOf(".")
+    if index >= 0 { return name.substring(0, index) }
+    return ""
+  }
+
+  static def hasSamePackage(a: TypedAST.ClassType, b: TypedAST.ClassType): Boolean = packageOf(a) == packageOf(b)
+
+  static def has(modifier: Int, flag: Int): Boolean = (modifier & flag) != 0
+
+  /** The class a receiver type erases to; null for anything else. */
+  static def erasedClass(t: TypedAST.Type?): TypedAST.ClassType? {
+    if t == null { return null }
+    val u = t as TypedAST.Type
+    if u is TypedAST.NullableType { return erasedClass((u as TypedAST.NullableType).innerType()) }
+    if u is TypedAST.TypeVariableType { return erasedClass(asType((u as TypedAST.TypeVariableType).upperBound())) }
+    if u is TypedAST.AppliedClassType { return (u as TypedAST.AppliedClassType).raw() }
+    if u is TypedAST.ClassType { return u as TypedAST.ClassType }
+    return null
+  }
+
+  static def isSubclassOf(cls: TypedAST.ClassType, context: TypedAST.ClassType): Boolean {
+    var current: TypedAST.ClassType? = cls
+    var steps = 0
+    while current != null && steps < 1000 {
+      val c = current as TypedAST.ClassType
+      if Objects::equals(c, context) || asType(c).name() == asType(context).name() { return true }
+      current = c.superClass()
+      steps += 1
+    }
+    return false
+  }
+
+  static def protectedReceiverAllowed(member: TypedAST.MemberRef, context: TypedAST.ClassType?, receiver: TypedAST.Type?): Boolean {
+    val modifier = member.modifier()
+    val owner: TypedAST.ClassType? = member.affiliation()
+    if has(modifier, AST::M_PUBLIC()) || !has(modifier, AST::M_PROTECTED()) || has(modifier, AST::M_STATIC()) { return true }
+    if owner == null || context == null { return true }
+    val o = owner as TypedAST.ClassType
+    val c = context as TypedAST.ClassType
+    if Objects::equals(o, c) || hasSamePackage(o, c) { return true }
+    val cls = erasedClass(receiver)
+    if cls == null { return true }
+    return isSubclassOf(cls as TypedAST.ClassType, c)
+  }
+
+public:
+
+  static def isTypeAccessible(target: TypedAST.ClassType, context: TypedAST.ClassType): Boolean {
+    if hasSamePackage(target, context) { return true }
+    return !has(target.modifier(), AST::M_INTERNAL())
+  }
+
+  static def isMemberAccessible(member: TypedAST.MemberRef, context0: TypedAST.ClassType): Boolean {
+    val context: TypedAST.ClassType? = context0
+    val targetType: TypedAST.ClassType? = member.affiliation()
+    val modifier = member.modifier()
+    if Objects::equals(targetType, context) { return true }
+    if !has(modifier, AST::M_PUBLIC() | AST::M_PROTECTED() | AST::M_PRIVATE()) {
+      // Package access: an `internal` member, or a Java member with no access modifier
+      return targetType != null && context != null &&
+        hasSamePackage(targetType as TypedAST.ClassType, context as TypedAST.ClassType)
+    }
+    if TypedAST.TypeRules::isSuperType(asType(targetType), asType(context)) {
+      return has(modifier, AST::M_PROTECTED()) || has(modifier, AST::M_PUBLIC())
+    }
+    return has(modifier, AST::M_PUBLIC())
+  }
+
+  /** A protected instance member reached only because `context` subclasses its owner also needs
+   *  the receiver to be `context` or a subclass of it (JLS 6.6.2.1, #2900). */
+  static def isMemberAccessible(member: TypedAST.MemberRef, context: TypedAST.ClassType, receiver: TypedAST.Type): Boolean =
+    isMemberAccessible(member, context) && protectedReceiverAllowed(member, context, receiver)
+
+  /** A protected constructor of a class in another package is callable only through `super(...)`,
+   *  never `new` (JLS 6.6.2.2, #2918). */
+  static def isConstructorAccessibleByNew(ctor: TypedAST.MemberRef, context0: TypedAST.ClassType): Boolean {
+    if !isMemberAccessible(ctor, context0) { return false }
+    val context: TypedAST.ClassType? = context0
+    val owner: TypedAST.ClassType? = ctor.affiliation()
+    val protectedOnly = !has(ctor.modifier(), AST::M_PUBLIC()) && has(ctor.modifier(), AST::M_PROTECTED())
+    if !protectedOnly || owner == null || context == null { return true }
+    val o = owner as TypedAST.ClassType
+    val c = context as TypedAST.ClassType
+    return Objects::equals(o, c) || hasSamePackage(o, c)
+  }
+
+  static def findField(target0: TypedAST.ObjectType, name: String): TypedAST.FieldRef {
+    val target: TypedAST.ObjectType? = target0
+    if target == null { val none: TypedAST.FieldRef? = null; return none as TypedAST.FieldRef }
+    val t = target as TypedAST.ObjectType
+    val direct: TypedAST.FieldRef? = t.field(name)
+    if direct != null { return direct as TypedAST.FieldRef }
+    val superClass: TypedAST.ClassType? = t.superClass()
+    if superClass != null {
+      val fromSuper: TypedAST.FieldRef? = findField(superClass as TypedAST.ObjectType, name)
+      if fromSuper != null { return fromSuper as TypedAST.FieldRef }
+    }
+    foreach iface: TypedAST.ClassType in t.interfaces() {
+      val found: TypedAST.FieldRef? = findField(iface as TypedAST.ObjectType, name)
+      if found != null { return found as TypedAST.FieldRef }
+    }
+    val none: TypedAST.FieldRef? = null
+    return none as TypedAST.FieldRef
+  }
+
+  static def ensureTypeAccessible(body: BodyTypingContext, node: AST.Node, target: TypedAST.ObjectType, context: TypedAST.ClassType): Boolean {
+    if asType(target).isArrayType() {
+      // The component may be nullable (String?[]) or itself an array: only a plain class carries
+      // accessibility to check.
+      var component = (target as TypedAST.ArrayType).component()
+      if component is TypedAST.NullableType { component = (component as TypedAST.NullableType).innerType() }
+      if component is TypedAST.ClassType && !isTypeAccessible(component as TypedAST.ClassType, context) {
+        reportNotAccessible(body, node, target, context)
+        return false
+      }
+      return true
+    }
+    if asType(target) is TypedAST.ClassType {
+      if isTypeAccessible(asType(target) as TypedAST.ClassType, context) { return true }
+      reportNotAccessible(body, node, target, context)
+      return false
+    }
+    // Anything else (a wildcard) is no accessibility target: skip the check.
+    return true
+  }
+
+  static def reportNotAccessible(body: BodyTypingContext, node: AST.Node, target: TypedAST.ObjectType, context: TypedAST.ClassType): void {
+    val args = new Object[2]
+    args[0] = target
+    args[1] = context
+    body.report(SemanticError::valueOf("CLASS_NOT_ACCESSIBLE"), node, args)
+  }
+}

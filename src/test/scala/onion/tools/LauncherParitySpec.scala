@@ -88,6 +88,12 @@ class LauncherParitySpec extends AnyFunSpec {
     }
   }
 
+  it("selects the sbt 2 assembly for both source installation and dogfooding") {
+    val assembly = "target/out/jvm/scala-*/onion/onion-[0-9]*.jar"
+    for (script <- Seq("install.sh", "dogfood/run.sh"))
+      assert(read(script).contains(assembly), s"$script does not select the current assembly")
+  }
+
   describe("the Windows shared setup") {
     it("mirrors the POSIX one, since it cannot source it") {
       val bat = read("bin/onion-jvm.bat")

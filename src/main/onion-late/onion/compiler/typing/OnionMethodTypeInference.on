@@ -93,7 +93,7 @@ final class OnionConstraints {
     if isWildcard(t) {
       val w = wildcard(t)
       if mentionsTypeParam(w.upperBound(), names) { return true }
-      val lower = TypingGlue::lowerBound(w)
+      val lower = w.lowerBoundOrNull()
       return lower != null && mentionsTypeParam(lower as TypedAST.Type, names)
     }
     return false
@@ -111,7 +111,7 @@ final class OnionConstraints {
     if isWildcard(t) {
       val w = wildcard(t)
       if mentionsTypeVariable(w.upperBound()) { return true }
-      val lower = TypingGlue::lowerBound(w)
+      val lower = w.lowerBoundOrNull()
       return lower != null && mentionsTypeVariable(lower as TypedAST.Type)
     }
     return false
@@ -131,7 +131,7 @@ final class OnionConstraints {
     if isWildcard(t) {
       val w = wildcard(t)
       addTypeParamsIn(w.upperBound(), names, out)
-      val lower = TypingGlue::lowerBound(w)
+      val lower = w.lowerBoundOrNull()
       if lower != null { addTypeParamsIn(lower as TypedAST.Type, names, out) }
     }
   }
@@ -217,7 +217,7 @@ final class OnionConstraints {
         if prev != null {
           val p = prev as TypedAST.Type
           val same = if isNullable(p) { inner(p) === boxed } else { p === boxed }
-          if same { return TypingGlue::nullable(boxed) }
+          if same { return TypedAST.NullableType::of(boxed) }
         }
       }
     }

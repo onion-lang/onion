@@ -10,7 +10,6 @@ import {
   onion.compiler.WarningCategory
   onion.compiler.toolbox.OnionBoxingRules
   onion.compiler.toolbox.MessageBundle
-  onion.compiler.typing.ScalaInterop
 }
 
 /** Operations shared by the two tail-call passes. */

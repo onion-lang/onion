@@ -18,7 +18,7 @@ record JvmRuntime(javaExecutable: Path, classPath: String) {
 public:
   /**
    * This JVM's executable, and the class path entries that hold the compiler, its Onion-written
-   * classes, the Scala library, ASM, JLine and the message bundle. The classes are named, not
+   * classes, ASM, JLine and the message bundle. The classes are named, not
    * referenced: a stage 0 source cannot see the compiler.
    */
   static def current(): JvmRuntime {
@@ -33,8 +33,6 @@ public:
       // In a checkout the Java runtime and the compiler can occupy different output directories.
       "onion.Function0",
       "onion.compiler.parser.OnionScanner",
-      "scala.Option",
-      "scala.deriving.Mirror",
       "org.objectweb.asm.ClassReader",
       "org.objectweb.asm.commons.GeneratorAdapter",
       "org.objectweb.asm.tree.ClassNode",

@@ -45,7 +45,7 @@ class TypingSessionSpec extends AnyFunSpec with Diagrams {
       val typeParam = TypeParam("T", new TypedAST.TypeVariableType("T", typing.rootClass), typing.rootClass, java.util.List.of())
       typing.setTypeParams(typing.emptyTypeParams.extended(java.util.List.of(typeParam)))
 
-      typing.withSuppressedReporting {
+      typing.withSuppressedReporting { () =>
         assert(!typing.reportingEnabled)
       }
       assert(typing.reportingEnabled)
@@ -65,6 +65,48 @@ class TypingSessionSpec extends AnyFunSpec with Diagrams {
       assert(context1Again.currentAccess == 0)
       assert(typing.typeParams_ == typing.emptyTypeParams)
       assert(typing.reportingEnabled)
+    }
+
+    it("restores reporting after an abandoned nested attempt and counts only its muted error") {
+      val typing = new Typing(config)
+      typing.session.activate(unit("Suppressed"))
+      intercept[IllegalArgumentException] {
+        typing.withSuppressedReporting[Boolean] { () =>
+          typing.withSuppressedReporting[Boolean] { () =>
+            typing.report(SemanticError.INCOMPATIBLE_TYPE, location, Array[AnyRef](BasicType.INT, BasicType.BOOLEAN))
+            typing.reportingEnabled
+          }
+          assert(!typing.reportingEnabled)
+          throw new IllegalArgumentException("abandon speculative argument typing")
+        }
+      }
+      assert(typing.reportingEnabled)
+      assert(typing.suppressedErrorCount == 1)
+      assert(typing.problemCount == 0)
+    }
+
+    it("runs nested bound checks in order at the end of the outer scope and holds explicit batches") {
+      val typing = new Typing(config)
+      typing.session.activate(unit("Bounds"))
+      val completed = scala.collection.mutable.ArrayBuffer.empty[String]
+      def check(name: String): Runnable = () => { completed += name; () }
+
+      val result = typing.withDeferredBoundChecks { () =>
+        typing.deferBoundCheck(check("outer"))
+        val inner = typing.withDeferredBoundChecks { () =>
+          typing.deferBoundCheck(check("inner"))
+          "resolved"
+        }
+        assert(completed.isEmpty)
+        inner
+      }
+      assert(result == "resolved")
+      assert(completed.toList == List("outer", "inner"))
+      assert(!typing.boundChecksDeferred)
+      val pending = typing.holdBoundChecks(() => typing.deferBoundCheck(check("held")))
+      assert(completed.toList == List("outer", "inner"))
+      pending.run()
+      assert(completed.toList == List("outer", "inner", "held"))
     }
 
     it("keeps global type alias and extension registries visible across unit switches") {

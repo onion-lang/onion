@@ -6,10 +6,9 @@ import {
   onion.compiler.TypedAST
   onion.compiler.Typing
   java.util.HashSet
-  scala.jdk.javaapi.CollectionConverters
 }
 
-final class ExtensionHost(val typing: Typing, val calls: CallTypingContext) {
+final class ExtensionHost(val typing: Typing, val calls: CallTyping) {
   val resolver: OnionExtensionCandidates = new OnionExtensionCandidates(this)
   val builtin: HashSet[String] = new HashSet[String]()
   val prelude: HashSet[String] = new HashSet[String]()
@@ -31,7 +30,7 @@ public:
   }
 
   def lookupExtensionMethods(name: String): TypedAST.ExtensionMethodDefinition[] =
-    CollectionConverters::asJava(typing.lookupExtensionMethods(name)).toArray(new TypedAST.ExtensionMethodDefinition[0])
+    typing.lookupExtensionMethods(name).toArray(new TypedAST.ExtensionMethodDefinition[0])
   def arrayExtensionReceiver(): String = "<array>"
   def wideningReceivers(name: String): String[] = ExtensionContainers::wider(name)
   def isBuiltinContainer(name: String): Boolean {
@@ -58,7 +57,7 @@ public:
     val methods = new ApplicableMethod[chosen.length]
     for var i: Int = 0; i < chosen.length; i++ {
       val m = chosen[i]
-      methods[i] = new ApplicableMethod(m, prepend(m.receiverType(), m.arguments()), ScalaInterop::emptyMap())
+      methods[i] = new ApplicableMethod(m, prepend(m.receiverType(), m.arguments()), TypeSubstitution::noSubst())
     }
     val selected = new OnionOverloadSpecificity().mostSpecific(methods, new Int[0], prepend(receiver, calls.types(params)))
     val result = new TypedAST.ExtensionMethodDefinition[selected.length]

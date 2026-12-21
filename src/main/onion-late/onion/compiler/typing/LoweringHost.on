@@ -15,7 +15,7 @@ import {
 }
 
 /** Type and lower block elements in the current method and lexical scope. */
-final class LoweringHost(val typing: Typing, val bodyContext: BodyTypingContext, val body: TypingBody) {
+final class LoweringHost(val typing: Typing, val bodyContext: BodyTypingContext, val body: TypingBodyPass) {
   def noString(): String {
     val absent: String? = null
     return absent as String
@@ -30,9 +30,9 @@ final class LoweringHost(val typing: Typing, val bodyContext: BodyTypingContext,
 
 public:
   def typed(node: AST.Expression, context: LocalContext, expected: TypedAST.Type): TypedAST.Term =
-    CallReachParts::term(body.typed(node, context, expected))
+    body.typed(node, context, expected) as TypedAST.Term
   def typedQuietly(node: AST.Expression, context: LocalContext): TypedAST.Term =
-    CallReachParts::term(typing.withSuppressedReporting(ScalaInterop::byName(() -> body.typed(node, context, CallParts::noType()))))
+    typing.withSuppressedReporting(() -> body.typed(node, context, CallParts::noType())) as TypedAST.Term
   def translate(node: AST.BlockElement, context: LocalContext): TypedAST.ActionStatement =
     body.translate(node, context)
   def processAssignable(node: AST.Node, expected: TypedAST.Type, term: TypedAST.Term): TypedAST.Term =
@@ -40,9 +40,9 @@ public:
   def defaultValue(tp: TypedAST.Type): TypedAST.Term =
     body.defaultValue(tp)
   def mapFromDeclared(node: AST.TypeNode): TypedAST.Type =
-    ScalaInterop::orNull(typing.mapFromDeclared(node))
+    typing.mapFromDeclared(node)
   def mapFrom(node: AST.TypeNode): TypedAST.Type =
-    ScalaInterop::orNull(typing.mapFrom(node))
+    typing.mapFrom(node)
   def addArgument(arg: AST.Argument, context: LocalContext): TypedAST.Type =
     body.addArgument(arg, context)
   def findMethod(node: AST.Node, target: TypedAST.ObjectType, name: String): TypedAST.Method =
@@ -70,7 +70,7 @@ public:
     body.onionMadeCollection(term)
   def elementReadFromOnionCollection(term: TypedAST.Term): Boolean {
     val receiver = body.elementReadReceiver(term)
-    return receiver.isEmpty() || body.onionMadeCollection(receiver.get())
+    return receiver == null || body.onionMadeCollection(receiver)
   }
   def load(name: String): TypedAST.ClassType =
     bodyContext.load(name)
@@ -107,7 +107,7 @@ public:
     return names
   }
   def isNullableTypeVariable(tv: TypedAST.TypeVariableType): Boolean =
-    TypingGlue::nullabilityOf(tv) == "Nullable"
+    tv.nullability().toString() == "Nullable"
   def report(error: SemanticError, node: AST.Node, items: Object[]): void =
     bodyContext.report(error, node, items)
   def reportLoopJumpOutsideLoop(error: SemanticError, node: AST.Node): void =

@@ -81,7 +81,7 @@ if [ "$FROM_SOURCE" = "1" ]; then
   # the literal "onion.jar", and old builds from earlier versions can linger in the
   # same directory, so pick the most recently built match rather than globbing for
   # a fixed name or trusting alphabetical sort.
-  JAR_PATH=$(ls -t "$SRC_DIR"/target/scala-*/onion-*.jar 2>/dev/null | head -1)
+  JAR_PATH=$(ls -t "$SRC_DIR"/target/out/jvm/scala-*/onion/onion-[0-9]*.jar 2>/dev/null | head -1)
   if [ ! -f "$JAR_PATH" ]; then
     echo "Error: onion.jar not found after build" >&2
     exit 1

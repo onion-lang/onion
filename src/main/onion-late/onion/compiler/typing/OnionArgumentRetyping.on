@@ -25,7 +25,7 @@ import {
  * its own diagnostics stand. Scala reaches it through `ArgumentExpectedTypeRetyping`; there is no Scala copy
  * (docs/design/self-hosting-lambdas.md).
  */
-final class OnionArgumentRetyping conforms ArgumentRetyping {
+final class OnionArgumentRetyping {
   val host: RetypingHost
 
   static def asType(x: Object): TypedAST.Type = x as TypedAST.Type

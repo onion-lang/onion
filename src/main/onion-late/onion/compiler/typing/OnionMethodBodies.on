@@ -37,7 +37,7 @@ public:
  *
  * Contract clauses are typed separately by OnionContractClauses.
  */
-final class OnionMethodBodies conforms MethodBodies {
+final class OnionMethodBodies {
   val host: MethodBodyHost
 
   static def namesOf(args: AST.Argument[]): String[] {

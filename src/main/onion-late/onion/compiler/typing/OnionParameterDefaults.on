@@ -37,7 +37,7 @@ public:
  * It answers as `MethodBodySupport` does, the Scala code that stays as the stand-in for a
  * compiler built without this class (docs/design/self-hosting-bootstrap.md, "late sources").
  */
-final class OnionParameterDefaults conforms ParameterDefaults {
+final class OnionParameterDefaults {
   val host: MethodBodyHost
 
   static def dollar(): String = String::valueOf('$')

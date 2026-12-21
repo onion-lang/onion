@@ -10,7 +10,6 @@ import {
   onion.compiler.TypedAST
   onion.compiler.Typing
   onion.compiler.typing.session.TypingUnitContext
-  scala.jdk.javaapi.CollectionConverters
   java.util.ArrayList
   java.util.HashSet
 }
@@ -25,7 +24,7 @@ record PreparedTopLevel(
   startMethod: TypedAST.MethodDefinition
 )
 
-final class EntryPointHost(val typing: Typing, val body: TypingBody) {
+final class EntryPointHost(val typing: Typing, val body: TypingBodyPass) {
 public:
   def newMethod(location: Location, modifiers: Int, owner: TypedAST.ClassType, name: String, args: TypedAST.Type[], ret: TypedAST.Type): TypedAST.MethodDefinition {
     val block: TypedAST.StatementBlock? = null
@@ -40,10 +39,10 @@ public:
     typing.warningReporter_().discardedTopLevelStatements(location, count)
 }
 
-final class ClassInitializerHost(val body: TypingBody) {
+final class ClassInitializerHost(val body: TypingBodyPass) {
 public:
   def typed(init: AST.Expression, context: LocalContext, expected: TypedAST.Type): TypedAST.Term =
-    CallReachParts::term(body.typed(init, context, expected))
+    body.typed(init, context, expected) as TypedAST.Term
   def assignable(node: AST.Node, expected: TypedAST.Type, term: TypedAST.Term): TypedAST.Term =
     body.processAssignable(node, expected, term, false)
   def initializer(frame: LocalFrame, store: TypedAST.ActionStatement): TypedAST.ActionStatement {
@@ -57,18 +56,18 @@ public:
     ctor.setBlock(new TypedAST.StatementBlock(statements))
 }
 
-final class TopLevelHost(val typing: Typing, val unitContext: TypingUnitContext, val body: TypingBody) {
+final class TopLevelHost(val typing: Typing, val unitContext: TypingUnitContext, val body: TypingBodyPass) {
 public:
   def toplevels(unit: AST.CompilationUnit): AST.Toplevel[] =
     unit.toplevelsList().toArray(new AST.Toplevel[0])
   def useTopClassMapper(): void {
-    val mapper = typing.findTopClassMapper()
-    if !mapper.isEmpty() { unitContext.setCurrentMapper(mapper.get() as TypeNameResolver) }
+    val mapper: TypeNameResolver? = typing.findTopClassMapper()
+    if mapper != null { unitContext.setCurrentMapper(mapper) }
   }
   def setCurrentDefinition(klass: TypedAST.ClassDefinition): void =
     unitContext.setCurrentDefinition(klass)
   def topClassDefinition(): TypedAST.ClassDefinition {
-    val klass: Object? = ScalaInterop::orNull(typing.loadTopClass())
+    val klass: Object? = typing.loadTopClass()
     if klass is TypedAST.ClassDefinition { return klass as TypedAST.ClassDefinition }
     val none: TypedAST.ClassDefinition? = null
     return none as TypedAST.ClassDefinition
@@ -116,9 +115,9 @@ public:
   def processFunction(node: AST.FunctionDeclaration): void =
     body.processFunctionDeclaration(node)
   def processTopLevelVar(node: AST.LocalVariableDeclaration, klass: TypedAST.ClassDefinition, context: LocalContext): TypedAST.ActionStatement =
-    ScalaInterop::orNull(body.processTopLevelVarDeclaration(node, klass, context))
+    body.processTopLevelVarDeclaration(node, klass, context) as TypedAST.ActionStatement
   def processGlobalVariable(node: AST.GlobalVariableDeclaration, context: LocalContext): TypedAST.ActionStatement =
-    ScalaInterop::orNull(body.processGlobalVariableDeclaration(node, context))
+    body.processGlobalVariableDeclaration(node, context) as TypedAST.ActionStatement
   def entryHost(): EntryPointHost =
     new EntryPointHost(typing, body)
 }

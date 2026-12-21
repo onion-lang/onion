@@ -3,21 +3,22 @@ module onion.compiler.typing
 import {
   onion.compiler.AST
   onion.compiler.LocalContext
+  onion.compiler.Modifier
   onion.compiler.TypedAST
   onion.compiler.Typing
   onion.compiler.typing.session.BodyTypingContext
 }
 
 /** The call typers of a single compilation unit share the same body and lookup state. */
-final class CallTyping extends CallTypingContext {
+final class CallTyping {
   val state: Typing
   val ctx: BodyTypingContext
-  val pass: TypingBody
+  val pass: TypingBodyPass
   val host: BodyHost
   val applicability: OnionApplicability
   val extensionCalls: OnionExtensionCalls
   val fallback: OnionCallFallback
-  val retyping: ArgumentRetyping
+  val retyping: OnionArgumentRetyping
   val arguments: OnionCallArguments
   val builder: OnionInvocationBuilder
   val logic: OnionMethodCallLogic
@@ -33,7 +34,7 @@ final class CallTyping extends CallTypingContext {
   val unqualified: OnionUnqualifiedCalls
 
 public:
-  def this(state: Typing, ctx: BodyTypingContext, pass: TypingBody, host: BodyHost) {
+  def this(state: Typing, ctx: BodyTypingContext, pass: TypingBodyPass, host: BodyHost) {
     this.state = state
     this.ctx = ctx
     this.pass = pass
@@ -41,7 +42,7 @@ public:
     applicability = new OnionApplicability(state, this)
     val extensionHost = new ExtensionHost(state, this)
     extensionCalls = new OnionExtensionCalls(state, this, extensionHost, extensionHost.candidates())
-    fallback = new OnionCallFallback(state, this, extensionCalls, new CallOverloadSupport(state, this))
+    fallback = new OnionCallFallback(state, this, extensionCalls, new OnionApplicability(state, this))
     retyping = new OnionArgumentRetyping(new RetypingHost(state, this))
     arguments = new OnionCallArguments(ctx, pass)
     builder = new OnionInvocationBuilder(new InvocationBuilderHost(state, this))
@@ -60,20 +61,11 @@ public:
       new OnionStaticImportCalls(this, ctx, null), new OnionCallableValues(new CallableHost(ctx, this))))
   }
 
-  def overloadRules(): Applicability = applicability
   def typing(): Typing = state
+  def extensions(): OnionExtensionCalls = extensionCalls
+  def invocations(): OnionInvocationBuilder = builder
+  def body(): TypingBodyPass = pass
   def bodyContext(): BodyTypingContext = ctx
-  def body(): TypingBody = pass
-  def argumentRetyping(): ArgumentRetyping = retyping
-  def extensions(): ExtensionCalls = extensionCalls
-  def callArguments(): CallArgumentOps = arguments
-  def invocations(): InvocationBuilder = builder
-  def callLogic(): MethodCallLogic = logic
-  def reporting(): CallReportingOps = errors
-  def recordCopies(): RecordCopyOps = copies
-  def methodTargets(): MethodTargetOps = targets
-  def memberSelections(): MemberSelections = selections
-  def instanceCalls(): InstanceCalls = instances
 
   def typeMethodCall(node: AST.MethodCall, context: LocalContext, expected: TypedAST.Type): TypedAST.Term =
     instances.typeMethodCall(node, context, expected)
@@ -96,9 +88,9 @@ public:
 
   /** A class literal denotes the raw class, even for a parameterized type. */
   def typeClassLiteral(node: AST.ClassLiteral): TypedAST.Term {
-    val found = state.mapFrom(node.typeRef())
-    if found.isEmpty() { return CallParts::noTerm() }
-    val target: Object = found.get()
+    val found: TypedAST.Type? = state.mapFrom(node.typeRef())
+    if found == null { return CallParts::noTerm() }
+    val target: Object = found
     if !(target is TypedAST.ClassType) {
       val items = new Object[2]
       items[0] = state.rootClass()
@@ -110,7 +102,112 @@ public:
     if target is TypedAST.AppliedClassType { raw = (target as TypedAST.AppliedClassType).raw() }
     val args = new TypedAST.Type[1]
     args[0] = (raw as Object) as TypedAST.Type
-    val tp: Object = TypingGlue::applied(state.loadRequired("java.lang.Class"), args)
+    val tp: Object = AppliedTypeViews::appliedType(state.loadRequired("java.lang.Class"), args)
     return new TypedAST.ClassLiteral(node.location(), raw, tp as TypedAST.Type)
   }
+  def reportDuplicateArgument(node: AST.Node, name: String): void =
+    logic.reportDuplicateArgument(node, name)
+  def retypeArgumentsForExpected(sourceType: TypedAST.ObjectType, name: String, args: java.util.List[AST.Expression], params: TypedAST.Term[], context: LocalContext, filter: java.util.function.Predicate[TypedAST.Method], receiverType: TypedAST.Type): TypedAST.Term[] =
+    retyping.retypeArguments(sourceType, name, args.toArray(new AST.Expression[0]), params, context, filter, receiverType)
+  def retypeArgumentsForOverloads(sourceType: TypedAST.ObjectType, name: String, args: java.util.List[AST.Expression], params: TypedAST.Term[], context: LocalContext, filter: java.util.function.Predicate[TypedAST.Method], receiverType: TypedAST.Type, resolves: java.util.function.BiPredicate[TypedAST.Term[], TypedAST.Method]): TypedAST.Term[] =
+    retyping.retypeArgumentsForOverloads(sourceType, name, args.toArray(new AST.Expression[0]), params, context, filter, receiverType, resolves)
+  def isNestedGenericCall(e: AST.Expression): Boolean =
+    retyping.isNestedGenericCall(e)
+  def retypeTargetTypedClosures(callNode: AST.Node, method: TypedAST.Method, args: java.util.List[AST.Expression], params: TypedAST.Term[], classSubst: java.util.Map[String, TypedAST.Type], context: LocalContext, expected: TypedAST.Type): TypedAST.Term[] =
+    retyping.retypeTargetTypedClosures(callNode, method, args.toArray(new AST.Expression[0]), params, classSubst, context, expected)
+  def hasMalleableArgs(args: java.util.List[AST.Expression]): Boolean {
+    foreach arg in args { if retyping.isMalleable(arg) { return true } }
+    return false
+  }
+  def resolveArgsAfterFailure(sourceType: TypedAST.ObjectType, name: String, args: java.util.List[AST.Expression], context: LocalContext, filter: java.util.function.Predicate[TypedAST.Method], receiverType: TypedAST.Type): TypedAST.Term[] =
+    retyping.resolveArgsAfterFailure(sourceType, name, args.toArray(new AST.Expression[0]), context, filter, receiverType)
+  def selectSingleMethod(node: AST.Node, targetType: TypedAST.ObjectType, name: String, methods: TypedAST.Method[], argTypes: TypedAST.Type[]): TypedAST.Method =
+    logic.selectSingleMethod(node, targetType, name, methods, argTypes)
+  def resolveMethodTypeArgs(node: AST.Node, method: TypedAST.Method, params: TypedAST.Term[], typeArgs: java.util.List[AST.TypeNode], classSubst: java.util.Map[String, TypedAST.Type], expected: TypedAST.Type): java.util.Map[String, TypedAST.Type] =
+    logic.resolveMethodTypeArgs(node, method, params, typeArgs, classSubst, expected) as java.util.Map[String, TypedAST.Type]
+  def existsMethodMatching(sourceType: TypedAST.ObjectType, name: String, filter: java.util.function.Predicate[TypedAST.Method]): Boolean =
+    logic.existsMethodMatching(sourceType, name, filter)
+  def collectMethodsMatching(sourceType: TypedAST.ObjectType, name: String, candidates: java.util.TreeSet[TypedAST.Method], filter: java.util.function.Predicate[TypedAST.Method]): void =
+    logic.collectMethodsMatching(sourceType, name, candidates, filter)
+  def isInstanceMethod(m: TypedAST.Method): Boolean =
+    !Modifier::isStatic(m.modifier())
+  def isStaticMethod(m: TypedAST.Method): Boolean =
+    Modifier::isStatic(m.modifier())
+  def processParamsWithExpected(node: AST.Node, params: TypedAST.Term[], expectedArgs: TypedAST.Type[], method: TypedAST.Method): TypedAST.Term[] =
+    arguments.processParamsWithExpected(node, params, expectedArgs, method)
+  def prepareCallParams(node: AST.Node, args: java.util.List[AST.Expression], method: TypedAST.Method, params: TypedAST.Term[], expectedArgs: TypedAST.Type[]): TypedAST.Term[] =
+    arguments.prepareCallParams(node, args, method, params, expectedArgs)
+  def isAssignableWithBoxing(target: TypedAST.Type, source: TypedAST.Type): Boolean =
+    TypeRelations::isAssignableWithBoxing(target, source, state.table_(), true)
+  def buildResolvedCall(node: AST.Node, method: TypedAST.Method, params: TypedAST.Term[], typeArgs: java.util.List[AST.TypeNode], classSubst: java.util.Map[String, TypedAST.Type], expected: TypedAST.Type, context: LocalContext, prepareParams: java.util.function.Function[TypedAST.Type[], TypedAST.Term[]], buildRawCall: java.util.function.Function[TypedAST.Term[], TypedAST.Term]): TypedAST.Term {
+    // Retype in place so prepareParams sees the inferred result type (#3067).
+    logic.retypeBeforeBuild(node, method, params, typeArgs, classSubst, expected, context)
+    return builder.buildResolvedCall(node, method, params, typeArgs, classSubst, expected, context, prepareParams, buildRawCall)
+  }
+  def injectDictionaries(node: AST.Node, method: TypedAST.Method, finalParams: TypedAST.Term[], classSubst: java.util.Map[String, TypedAST.Type], methodSubst: java.util.Map[String, TypedAST.Type], context: LocalContext): TypedAST.Term[] =
+    builder.injectDictionaries(node, method, finalParams, classSubst, methodSubst, context)
+  def normalizeMethodCallTarget(node: AST.MethodCall, target: TypedAST.Term): ResolvedMethodTarget =
+    targetOf(targets.normalizeMethodCallTarget(node, target))
+  def normalizeSafeMethodCallTarget(node: AST.SafeMethodCall, target: TypedAST.Term): ResolvedMethodTarget =
+    targetOf(targets.normalizeSafeMethodCallTarget(node, target))
+  def normalizeMemberSelectionTarget(node: AST.MemberSelection, target: TypedAST.Term): ResolvedMemberSelectionTarget =
+    selections.normalizeMemberSelectionTarget(node, target)
+  def normalizeSafeMemberSelectionTarget(node: AST.SafeMemberSelection, target: TypedAST.Term): ResolvedMemberSelectionTarget =
+    selections.normalizeSafeMemberSelectionTarget(node, target)
+  def resolveMemberSelection(node: AST.Node, targetType: TypedAST.ObjectType, name: String, reportErrorIfMissing: Boolean): ResolvedMemberSelection =
+    selections.resolveMemberSelection(node, targetType, name, reportErrorIfMissing)
+  def reportMethodNotFound(node: AST.Node, targetType: Object, name: String, argTypes: TypedAST.Type[], isUnqualifiedCall: Boolean, extensionReceiverHint: TypedAST.ObjectType, calledStatically: Boolean, argDisplay: String): void =
+    errors.reportMethodNotFound(node, targetType, name, argTypes, isUnqualifiedCall, extensionReceiverHint, calledStatically, argDisplay)
+  def untypedArgumentDisplay(args: java.util.List[AST.Expression], pretyped: java.util.IdentityHashMap[AST.Expression, TypedAST.Term]): String =
+    errors.untypedArgumentDisplay(args, pretyped)
+  def problemCount(): Int =
+    ctx.problemCount()
+  def reportAmbiguousMethods(node: AST.Node, name: String, methods: TypedAST.Method[], argTypes: TypedAST.Type[]): void =
+    errors.reportAmbiguousMethod(node, methods[0], methods[1], name, argTypes)
+  def reportAmbiguousMethod(node: AST.Node, first: TypedAST.Method, second: TypedAST.Method, name: String, argTypes: TypedAST.Type[]): void =
+    errors.reportAmbiguousMethod(node, first, second, name, argTypes)
+  def reportAmbiguousSignature(node: AST.Node, firstAffiliation: Object, firstName: String, firstArguments: TypedAST.Type[], secondAffiliation: Object, secondName: String, secondArguments: TypedAST.Type[], hint: Object): void =
+    errors.reportAmbiguousSignature(node, firstAffiliation, firstName, firstArguments, secondAffiliation, secondName, secondArguments, hint)
+  def reportIllegalMethodCall(node: AST.Node, method: TypedAST.Method, name: String): void =
+    errors.reportIllegalMethodCall(node, method, name)
+  def typeMethodCallOnObject(node: AST.MethodCall, target: TypedAST.Term, targetType: TypedAST.ObjectType, params: TypedAST.Term[], context: LocalContext, expected: TypedAST.Type): TypedAST.Term =
+    instances.typeMethodCallOnObject(node, target, targetType, params, context, expected)
+  def mapTypeArgs(typeArgs: java.util.List[AST.TypeNode]): TypedAST.Type[] =
+    logic.mapTypeArgs(typeArgs)
+  def targetOf(r: Object[]): ResolvedMethodTarget {
+    if r == null { return null }
+    return new ResolvedMethodTarget(r[0] as TypedAST.Term, r[1] as TypedAST.ObjectType)
+  }
+  def typed(node: AST.Expression, context: LocalContext, expected: TypedAST.Type): TypedAST.Term =
+    pass.typed(node, context, expected) as TypedAST.Term
+  def typedTerms(nodes: AST.Expression[], context: LocalContext): TypedAST.Term[] =
+    pass.typedTerms(nodes, context)
+  def closureMatchesSam(node: AST.ClosureExpression, context: LocalContext, target: TypedAST.Type): Int =
+    pass.closureMatchesSam(node, context, target)
+  def processAssignable(node: AST.Node, expected: TypedAST.Type, term: TypedAST.Term): TypedAST.Term =
+    pass.processAssignable(node, expected, term, false)
+  def tryFindMethod(node: AST.Node, target: TypedAST.ObjectType, name: String, params: TypedAST.Term[], receiver: TypedAST.Type): Object =
+    pass.tryFindMethod(node, target, name, params, receiver)
+  def tryZeroArgExtensionAccess(node: AST.Node, name: String, target: TypedAST.Term, targetType: TypedAST.ObjectType, context: LocalContext, expected: TypedAST.Type): TypedAST.Term =
+    extensionCalls.tryZeroArgExtensionAccess(node, name, target, targetType, context, expected)
+  def tryZeroArgExtensionAccessForSafeNav(node: AST.Node, name: String, target: TypedAST.Term, targetType: TypedAST.ObjectType, context: LocalContext, expected: TypedAST.Type): TypedAST.Term =
+    extensionCalls.tryZeroArgExtensionAccessForSafeNav(node, name, target, targetType, context, expected)
+  def tryExtensionMethodCallForSafeNav(node: AST.SafeMethodCall, target: TypedAST.Term, targetType: TypedAST.ObjectType, params: TypedAST.Term[], context: LocalContext, expected: TypedAST.Type): TypedAST.Term =
+    logic.tryExtensionMethodCallForSafeNav(node, target, targetType, params, context, expected)
+  def tryExtensionMethodCallWithNamedArgsForSafeNav(node: AST.SafeMethodCall, target: TypedAST.Term, targetType: TypedAST.ObjectType, context: LocalContext, expected: TypedAST.Type): TypedAST.Term[] =
+    extensionCalls.namedArgsExtensionCall(node, node.name(), node.argsList(), node.typeArgsList(), target, targetType, context, expected, true)
+  def tryExtensionOperatorMethod(node: AST.Node, name: String, target: TypedAST.Term, targetType: TypedAST.ObjectType, param: TypedAST.Term, expected: TypedAST.Type): TypedAST.Term =
+    extensionCalls.tryExtensionOperatorMethod(node, name, target, targetType, param, expected)
+  def types(terms: TypedAST.Term[]): TypedAST.Type[] =
+    pass.types(terms)
+  def getter(name: String): String =
+    logic.getter(name)
+  def getterBoolean(name: String): String =
+    logic.getterBoolean(name)
+  def processNamedArguments(node: AST.Node, args: java.util.List[AST.Expression], method: TypedAST.Method, context: LocalContext, pretyped: java.util.IdentityHashMap[AST.Expression, TypedAST.Term]): TypedAST.Term[] =
+    arguments.processNamedArguments(node, args, method, context, pretyped)
+  def tryRecordCopy(node: AST.Node, name: String, args: java.util.List[AST.Expression], typeArgs: java.util.List[AST.TypeNode], context: LocalContext, target: TypedAST.Term, targetType: TypedAST.ObjectType, buildCallOn: CopyCallBuilder): CopyOutcome =
+    copies.tryRecordCopy(node, name, args, typeArgs, context, target, targetType, buildCallOn)
+  def typePreliminaryParams(args: java.util.List[AST.Expression], context: LocalContext, untypedClosureIndices: Object): TypedAST.Term[] =
+    logic.typePreliminaryParams(args, context, untypedClosureIndices)
 }

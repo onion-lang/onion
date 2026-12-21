@@ -335,7 +335,7 @@ final class OnionBlockElements {
       val detected = (expression as TypedAST.Term).`type`()
       if isNullable(detected) {
         host.report(host.NULLABLE_MEMBER_ACCESS(), node, two(nullable(detected).displayName(), "throw"))
-      } else if !TypingGlue::isSuperType(asType(expected), detected) {
+      } else if !TypedAST.TypeRules::isSuperType(asType(expected), detected) {
         host.report(host.INCOMPATIBLE_TYPE(), node, two(expected, detected))
       }
     }
@@ -560,7 +560,7 @@ final class OnionBlockElements {
     return host.block(pair(prelude as TypedAST.ActionStatement, loop))
   }
 
-  def isMapType(tp: TypedAST.Type): Boolean = TypingGlue::isSuperType(asType(host.load("java.util.Map")), tp)
+  def isMapType(tp: TypedAST.Type): Boolean = TypedAST.TypeRules::isSuperType(asType(host.load("java.util.Map")), tp)
 
   def foreachLoop(node: AST.ForeachExpression, collection0: TypedAST.Term?, context: LocalContext): TypedAST.ActionStatement {
     val arg = node.arg()
@@ -640,7 +640,7 @@ final class OnionBlockElements {
           val binding = new onion.compiler.ClosureLocalBinding(0, index, rt, false, false)
           if isNullable(rt) {
             host.report(host.NULLABLE_MEMBER_ACCESS(), resource, two(nullable(rt).displayName(), "resource"))
-          } else if TypingGlue::isSuperType(asType(autoCloseable), rt) {
+          } else if TypedAST.TypeRules::isSuperType(asType(autoCloseable), rt) {
             bindings.add(binding)
             inits.add(initTerm)
           } else {
@@ -675,7 +675,7 @@ final class OnionBlockElements {
     if isNullable(argType) {
       host.report(host.NULLABLE_MEMBER_ACCESS(), argument, two(nullable(argType).displayName(), "catchType"))
       valid[i] = false
-    } else if !TypingGlue::isSuperType(asType(expected), argType) {
+    } else if !TypedAST.TypeRules::isSuperType(asType(expected), argType) {
       host.report(host.INCOMPATIBLE_TYPE(), argument, two(expected, argType))
       valid[i] = false
     } else {
@@ -702,7 +702,7 @@ final class OnionBlockElements {
     if !(tp is TypedAST.ClassType) { return null }
     val ct = tp as TypedAST.ClassType
     val listType: TypedAST.ClassType? = host.loadOrNull("java.util.List")
-    if listType == null || !TypingGlue::isSuperType(asType(listType as Object), asType(tp)) { return null }
+    if listType == null || !TypedAST.TypeRules::isSuperType(asType(listType as Object), asType(tp)) { return null }
     val methods = ct.methods("get")
     for var i: Int = 0; i < methods.length; i++ {
       val m = methods[i]
@@ -729,7 +729,7 @@ final class OnionBlockElements {
       }
     }
     val entryType: TypedAST.ClassType? = host.loadOrNull("java.util.Map" + "$" + "Entry")
-    if entryType == null || !TypingGlue::isSuperType(asType(entryType as Object), asType(tp)) { return null }
+    if entryType == null || !TypedAST.TypeRules::isSuperType(asType(entryType as Object), asType(tp)) { return null }
     val k: TypedAST.Method? = zeroArg(ct, "getKey")
     if k == null { return null }
     val v: TypedAST.Method? = zeroArg(ct, "getValue")

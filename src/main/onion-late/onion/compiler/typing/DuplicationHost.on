@@ -12,8 +12,7 @@ import {
   onion.compiler.toolbox.OnionBoxingRules
   onion.compiler.toolbox.OnionTypeForms
   onion.compiler.typing.session.BodyTypingContext
-  scala.collection.immutable.Map as Subst
-  scala.jdk.javaapi.CollectionConverters
+  java.util.Map as Subst
   java.util.ArrayList
 }
 
@@ -48,9 +47,9 @@ public:
   static def sourceForm(tp: TypedAST.Type): String = OnionTypeForms::sourceForm(tp)
   static def isDeclaredInSource(owner: TypedAST.ClassType): Boolean = owner is TypedAST.ClassDefinition
   static def inSetOrder(names: String[]): String[] {
-    val unique = new scala.collection.mutable.HashSet[String]()
+    val unique = new java.util.LinkedHashSet[String]()
     foreach name in names { unique.add(name) }
-    return CollectionConverters::asJava(unique).toArray(new String[0])
+    return unique.toArray(new String[0])
   }
   static def checkUnreachableCatchClause(bodyContext: BodyTypingContext, node: AST.TryExpression,
       catchTypes: TypedAST.Type[], valid: Boolean[], index: Int, argument: AST.Argument, argType: TypedAST.Type,
@@ -68,15 +67,15 @@ public:
   }
 
   def locationOf(method: TypedAST.Method, fallback: Location): Location {
-    val found = typing.lookupAST(method as TypedAST.Node)
-    if found.isEmpty() { return fallback }
-    return found.get().location()
+    val found: AST.Node? = typing.lookupAST(method as TypedAST.Node)
+    if found == null { return fallback }
+    return found.location()
   }
   def locationOf(method: TypedAST.Method, memberLocations: Subst[String, Location], fallback: Location): Location {
-    val found = typing.lookupAST(method as TypedAST.Node)
-    if found.isDefined() { return found.get().location() }
-    val member = memberLocations.get(method.name())
-    if member.isDefined() { return member.get() }
+    val found: AST.Node? = typing.lookupAST(method as TypedAST.Node)
+    if found != null { return found.location() }
+    val member: Location? = memberLocations.get(method.name())
+    if member != null { return member }
     return fallback
   }
   def table(): ClassTable =
@@ -96,7 +95,7 @@ public:
   def erasedParamsOf(method: TypedAST.Method): String =
     table().erasedParamsOf(method, () -> paramDescriptor(method.arguments()))
   def report(error: SemanticError, location: Location, items: Object[]): void =
-    typing.report(error, location, ScalaInterop::varargs(items))
+    typing.report(error, location, items)
   def reportingEnabled(): Boolean =
     typing.reportingEnabled()
   def isScriptOverClass(name: String): Boolean =

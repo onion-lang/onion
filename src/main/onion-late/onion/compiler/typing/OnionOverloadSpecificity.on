@@ -16,10 +16,10 @@ import {
  *   most specific wins     by the instantiated, then the declared parameter types
  *   boxing tie-break       an `Int` argument favours `int`, an `Integer` one `Object`
  *
- * It answers as `CallOverloadSupport` does, the Scala code that stays as the stand-in for a
+ * It answers as `OnionApplicability` does, the Scala code that stays as the stand-in for a
  * compiler built without this class (docs/design/self-hosting-bootstrap.md, "late sources").
  */
-final class OnionOverloadSpecificity conforms OverloadSpecificity {
+final class OnionOverloadSpecificity {
   static def asType(x: Object): TypedAST.Type = x as TypedAST.Type
   static def isTypeVariable(x: Object): Boolean = x is TypedAST.TypeVariableType
   static def variable(x: Object): TypedAST.TypeVariableType = x as TypedAST.TypeVariableType
@@ -33,9 +33,9 @@ final class OnionOverloadSpecificity conforms OverloadSpecificity {
   /** Overload specificity: two nullable primitives rank by their primitives (#2730). */
   static def superForSpecificity(left: TypedAST.Type, right: TypedAST.Type): Boolean {
     if isNullable(left) && isNullable(right) && inner(left).isBasicType() && inner(right).isBasicType() {
-      return TypingGlue::isSuperType(inner(left), inner(right))
+      return TypedAST.TypeRules::isSuperType(inner(left), inner(right))
     }
-    return TypingGlue::isSuperType(left, right)
+    return TypedAST.TypeRules::isSuperType(left, right)
   }
 
   static def isMoreSpecific(candidate: TypedAST.Type[], baseline: TypedAST.Type[], relevant: Int[]): Boolean {
@@ -45,7 +45,7 @@ final class OnionOverloadSpecificity conforms OverloadSpecificity {
       }
       return true
     }
-    return TypingGlue::isAllSuperType(baseline, candidate)
+    return TypedAST.TypeRules::isAllSuperType(baseline, candidate)
   }
 
   /** A candidate's declared parameter types with each type variable replaced by its bound. */
@@ -103,7 +103,7 @@ final class OnionOverloadSpecificity conforms OverloadSpecificity {
     val last: TypedAST.Type? = actuals[actuals.length - 1]
     if last == null { return false }
     val l = last as TypedAST.Type
-    return l.isArrayType() && TypingGlue::isSuperType(expected[expected.length - 1], l)
+    return l.isArrayType() && TypedAST.TypeRules::isSuperType(expected[expected.length - 1], l)
   }
 
   static def nullFits(a: ApplicableMethod, actuals: TypedAST.Type[]): Boolean {
@@ -122,7 +122,7 @@ final class OnionOverloadSpecificity conforms OverloadSpecificity {
   }
 
   def assignable(target: TypedAST.Type, source: TypedAST.Type, table: ClassTable): Boolean =
-    TypingGlue::assignableWithBoxing(target, source, table)
+    TypeRelations::isAssignableWithBoxing(target, source, table)
 
   def applicableAt(method: TypedAST.Method, expectedArgs: TypedAST.Type[], index: Int, actual: TypedAST.Type, table: ClassTable): Boolean {
     if !method.isVararg() || expectedArgs.length == 0 {
@@ -134,7 +134,7 @@ final class OnionOverloadSpecificity conforms OverloadSpecificity {
     if !last.isArrayType() { return false }
     val component = array(last).base()
     if index == fixedCount {
-      return (actual.isArrayType() && TypingGlue::isSuperType(last, actual)) || assignable(component, actual, table)
+      return (actual.isArrayType() && TypedAST.TypeRules::isSuperType(last, actual)) || assignable(component, actual, table)
     }
     return assignable(component, actual, table)
   }
@@ -223,7 +223,7 @@ public:
       }
       if params.length == expectedArgs.length {
         val lastParam = params[params.length - 1].`type`()
-        return (lastParam.isArrayType() && TypingGlue::isSuperType(last, lastParam)) || assignable(component, lastParam, table)
+        return (lastParam.isArrayType() && TypedAST.TypeRules::isSuperType(last, lastParam)) || assignable(component, lastParam, table)
       }
       if params.length > expectedArgs.length {
         for var i: Int = fixedCount; i < params.length; i++ {
@@ -235,7 +235,7 @@ public:
     if params.length < method.minArguments() || params.length > expectedArgs.length { return false }
     for var i: Int = 0; i < params.length; i++ {
       if !(applicableAt(method, expectedArgs, i, params[i].`type`(), table) ||
-           TypingGlue::emptyCollectionLiteralAccepts(expectedArgs[i], params[i])) { return false }
+           TypedAST.TypeRules::emptyCollectionLiteralAccepts(expectedArgs[i], params[i])) { return false }
     }
     return true
   }

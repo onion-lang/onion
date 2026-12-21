@@ -21,7 +21,6 @@ import {
   onion.compiler.toolbox.OnionBoxingRules
   onion.compiler.toolbox.OnionTypeForms
   onion.compiler.typing.session.BodyTypingContext
-  scala.jdk.javaapi.CollectionConverters
 }
 
 /**
@@ -33,7 +32,7 @@ import {
  *   OnionRecordCopy       `p.copy()` and `p.copy(y = 9)` on a record
  *   OnionCallFallback     choosing the overload for a call with untyped lambda arguments
  *
- * `ArgumentHelpers`, `CallTypingContext` and `MethodCallFallbackSupport` hand the work over
+ * `ArgumentHelpers`, `CallTyping` and `MethodCallFallbackSupport` hand the work over
  * through the traits in `CallSupports.scala`. They reach the typing state themselves, through the reach classes below.
  */
 final class CallParts {
@@ -117,7 +116,7 @@ public:
   }
 }
 
-final class OnionArgumentHelpers conforms ArgumentHelperOps {
+final class OnionArgumentHelpers {
   static def isConstant(term: TypedAST.Term): Boolean =
     term is TypedAST.IntValue || term is TypedAST.LongValue || term is TypedAST.DoubleValue ||
       term is TypedAST.FloatValue || term is TypedAST.ShortValue || term is TypedAST.ByteValue ||
@@ -348,7 +347,7 @@ public:
   }
 }
 
-final class OnionCallArguments conforms CallArgumentOps {
+final class OnionCallArguments {
   val host: CallArgumentReach
   val helpers: OnionArgumentHelpers
 
@@ -452,7 +451,7 @@ final class OnionCallArguments conforms CallArgumentOps {
   }
 
 public:
-  def this(bodyContext: BodyTypingContext, pass: TypingBody) {
+  def this(bodyContext: BodyTypingContext, pass: TypingBodyPass) {
     this.host = new CallArgumentReach(bodyContext, pass)
     this.helpers = new OnionArgumentHelpers()
   }
@@ -582,7 +581,7 @@ public:
   }
 }
 
-final class OnionCallReporting conforms CallReportingOps {
+final class OnionCallReporting {
   val host: CallReportingReach
 
   static def isHexEndingInB(e: Object): Boolean {
@@ -777,7 +776,7 @@ public:
   }
 }
 
-final class OnionRecordCopy conforms RecordCopyOps {
+final class OnionRecordCopy {
   val host: CallReach
   val helpers: OnionArgumentHelpers
 
@@ -808,7 +807,7 @@ final class OnionRecordCopy conforms RecordCopyOps {
   }
 
 public:
-  def this(typing: Typing, calls: CallTypingContext, extensions: ExtensionCalls?, overloads: CallOverloadSupport?) {
+  def this(typing: Typing, calls: CallTyping, extensions: OnionExtensionCalls?, overloads: OnionApplicability?) {
     this.host = new CallReach(typing, calls, extensions, overloads)
     this.helpers = new OnionArgumentHelpers()
   }
@@ -957,7 +956,7 @@ final class OnionCallFallback {
   }
 
 public:
-  def this(typing: Typing, calls: CallTypingContext, extensions: ExtensionCalls?, overloads: CallOverloadSupport?) {
+  def this(typing: Typing, calls: CallTyping, extensions: OnionExtensionCalls?, overloads: OnionApplicability?) {
     this.host = new CallReach(typing, calls, extensions, overloads)
   }
 
@@ -1095,24 +1094,9 @@ final class CallReachParts {
 public:
   def this { }
   static def error(name: String): SemanticError = SemanticError::valueOf(name)
-  static def seqOf(items: Object[]): scala.collection.immutable.Seq[Object] {
-    val list = new ArrayList[Object]()
-    foreach x in items { list.add(x) }
-    return CollectionConverters::asScala(list).toSeq()
-  }
-  static def term(o: scala.Option[TypedAST.Term]): TypedAST.Term {
-    if o.isDefined() { return o.get() }
-    val absent: TypedAST.Term? = null
-    return absent as TypedAST.Term
-  }
-  static def terms(o: scala.Option[TypedAST.Term[]]): TypedAST.Term[] {
-    if o.isDefined() { return o.get() }
-    val absent: TypedAST.Term[]? = null
-    return absent as TypedAST.Term[]
-  }
-  static def subst(s: Object): scala.collection.immutable.Map[String, TypedAST.Type] = s as scala.collection.immutable.Map[String, TypedAST.Type]
-  static def expressions(args: Object): scala.collection.immutable.List[AST.Expression] = args as scala.collection.immutable.List[AST.Expression]
-  static def indices(untyped: Object): scala.collection.immutable.Set[Object] = untyped as scala.collection.immutable.Set[Object]
+  static def subst(s: Object): java.util.Map[String, TypedAST.Type] = s as java.util.Map[String, TypedAST.Type]
+  static def expressions(args: Object): java.util.List[AST.Expression] = args as java.util.List[AST.Expression]
+  static def indices(untyped: Object): java.util.Set[Integer] = untyped as java.util.Set[Integer]
   static def asType(x: Object): TypedAST.Type = x as TypedAST.Type
   static def asObjectType(x: Object): TypedAST.ObjectType = x as TypedAST.ObjectType
   static def asClassType(x: Object): TypedAST.ClassType = x as TypedAST.ClassType
@@ -1121,20 +1105,20 @@ public:
 /** What argument preparation reaches of the typing in progress. */
 final class CallArgumentReach {
   val bodyContext: BodyTypingContext
-  val pass: TypingBody
+  val pass: TypingBodyPass
 public:
-  def this(bodyContext: BodyTypingContext, pass: TypingBody) {
+  def this(bodyContext: BodyTypingContext, pass: TypingBodyPass) {
     this.bodyContext = bodyContext
     this.pass = pass
   }
   def typed(expr: AST.Expression, context: LocalContext, expected: TypedAST.Type): TypedAST.Term =
-    CallReachParts::term(pass.typed(expr, context, expected))
+    pass.typed(expr, context, expected) as TypedAST.Term
   def processAssignable(node: AST.Node, expected: TypedAST.Type, term: TypedAST.Term): TypedAST.Term = pass.processAssignable(node, expected, term, false)
   def processAssignableForJavaCallee(node: AST.Node, expected: TypedAST.Type, term: TypedAST.Term): TypedAST.Term =
     pass.processAssignable(node, expected, term, true)
   def report(error: SemanticError, node: AST.Node, items: Object[]): void { bodyContext.report(error, node, items) }
-  def isSuperType(a: TypedAST.Type, b: TypedAST.Type): Boolean = TypingGlue::isSuperType(a, b)
-  def containsTypeVariable(t: TypedAST.Type): Boolean = TypingGlue::containsTypeVariable(t)
+  def isSuperType(a: TypedAST.Type, b: TypedAST.Type): Boolean = TypedAST.TypeRules::isSuperType(a, b)
+  def containsTypeVariable(t: TypedAST.Type): Boolean = TypeCheckingHelpers::containsTypeVariable(t)
   def dictionaryCount(method: TypedAST.Method): Int {
     var n = 0
     foreach p in method.typeParameters() { n = n + p.constraints().size() }
@@ -1201,22 +1185,22 @@ public:
 
 /**
  * What record `copy` and bidirectional call inference reach: the rest of method-call typing
- * (`CallTypingContext`), the overload machinery, substitutions and inference.
+ * (`CallTyping`), the overload machinery, substitutions and inference.
  */
 final class CallReach {
   val typing: Typing
-  val calls: CallTypingContext
-  val extensions: ExtensionCalls?
-  val overloads: CallOverloadSupport?
+  val calls: CallTyping
+  val extensions: OnionExtensionCalls?
+  val overloads: OnionApplicability?
 public:
-  def this(typing: Typing, calls: CallTypingContext, extensions: ExtensionCalls?, overloads: CallOverloadSupport?) {
+  def this(typing: Typing, calls: CallTyping, extensions: OnionExtensionCalls?, overloads: OnionApplicability?) {
     this.typing = typing
     this.calls = calls
     this.extensions = extensions
     this.overloads = overloads
   }
   def typed(expr: AST.Expression, context: LocalContext, expected: TypedAST.Type): TypedAST.Term =
-    CallReachParts::term(calls.typed(expr, context, expected))
+    calls.typed(expr, context, expected)
   def processAssignable(node: AST.Node, expected: TypedAST.Type, term: TypedAST.Term): TypedAST.Term = calls.processAssignable(node, expected, term)
   def reportDuplicateArgument(node: AST.Node, name: String): void { calls.reportDuplicateArgument(node, name) }
   /** `argDisplay` "" for none. */
@@ -1228,7 +1212,7 @@ public:
     calls.reportAmbiguousMethod(node, first, second, name, argTypes)
   }
   def reportIllegalMethodCall(node: AST.Node, method: TypedAST.Method, name: String): void { calls.reportIllegalMethodCall(node, method, name) }
-  def report(error: SemanticError, node: AST.Node, items: Object[]): void { typing.report(error, node, CallReachParts::seqOf(items)) }
+  def report(error: SemanticError, node: AST.Node, items: Object[]): void { typing.report(error, node, items) }
   def problemCount(): Int = calls.problemCount()
   def untypedArgumentDisplay(args: Object, pretyped: java.util.IdentityHashMap[AST.Expression, TypedAST.Term]?): String =
     calls.untypedArgumentDisplay(CallReachParts::expressions(args), pretyped as java.util.IdentityHashMap[AST.Expression, TypedAST.Term])
@@ -1279,7 +1263,7 @@ public:
   }
   def classSubstitution(t: TypedAST.Type): Object = TypeSubstitution::classSubstitution(t)
   def substituteWithBound(t: TypedAST.Type, classSubst: Object): TypedAST.Type =
-    TypingGlue::substitute(t, CallReachParts::subst(classSubst), TypingGlue::noSubst(), true)
+    TypeSubstitution::substituteType(t, CallReachParts::subst(classSubst), TypeSubstitution::noSubst(), true)
   def boxForSlot(term: TypedAST.Term, slot: TypedAST.Type): TypedAST.Term = OnionBoxingRules::boxForSlot(typing.table_(), term, slot)
   def withCast(term: TypedAST.Term, t: TypedAST.Type): TypedAST.Term = TypeSubst::withCast(term, t)
   def withClassOnly(t: TypedAST.Type, target: TypedAST.Type): TypedAST.Type = TypeSubst::withClassOnly(t, target)
@@ -1295,16 +1279,16 @@ public:
   def buildResolvedCall(node: AST.Node, method: TypedAST.Method, params: TypedAST.Term[], typeArgs: Object, classSubst: Object,
                         context: LocalContext, raw: java.util.function.Function[TypedAST.Term[], TypedAST.Term]): TypedAST.Term {
     val noExpected: TypedAST.Type? = null
-    return CallReachParts::term(calls.buildResolvedCall(node, method, params, typeArgs as scala.collection.immutable.List[AST.TypeNode],
+    return calls.buildResolvedCall(node, method, params, typeArgs as java.util.List[AST.TypeNode],
       CallReachParts::subst(classSubst), noExpected as TypedAST.Type, context,
       (expectedArgs: TypedAST.Type[]) -> calls.processParamsWithExpected(node, params, expectedArgs, null),
-      (finalParams: TypedAST.Term[]) -> raw.apply(finalParams)))
+      (finalParams: TypedAST.Term[]) -> raw.apply(finalParams))
   }
 
   // ---- bidirectional inference ----
   def containsIndex(untyped: Object, i: Int): Boolean = CallReachParts::indices(untyped).contains(i)
   def typePreliminaryParams(args: Object, context: LocalContext, untyped: Object): TypedAST.Term[] =
-    CallReachParts::terms(calls.typePreliminaryParams(CallReachParts::expressions(args), context, untyped as scala.collection.immutable.Set[Object]))
+    calls.typePreliminaryParams(CallReachParts::expressions(args), context, untyped as java.util.Set[Integer])
   def tryExtensionBidirectional(node: AST.MethodCall, target: TypedAST.Term, targetType: TypedAST.ObjectType, context: LocalContext,
                                 expected: TypedAST.Type, untyped: Object): TypedAST.Term {
     val indices = CallReachParts::indices(untyped)
@@ -1313,7 +1297,7 @@ public:
     for var i: Int = 0; i < node.argsList().size(); i++ {
       if indices.contains(i) { positions[used] = i; used++ }
     }
-    return (extensions as ExtensionCalls).tryExtensionMethodCallBidirectional(node, target, targetType, context,
+    return (extensions as OnionExtensionCalls).tryExtensionMethodCallBidirectional(node, target, targetType, context,
       expected, positions)
   }
   def candidatesOf(targetType: TypedAST.ObjectType, name: String): TypedAST.Method[] = MethodResolution::candidatesOf(targetType, name, typing.table_())
@@ -1323,7 +1307,7 @@ public:
   /** Overload selection among the instance candidates for the lambda-argument path: null when none is applicable. */
   def chooseBidirectional(node: AST.Node, args: Object, target: TypedAST.Term, candidates: java.util.List[TypedAST.Method], params: TypedAST.Term[],
                           context: LocalContext, expected: TypedAST.Type, untyped: Object): BidirectionalChoice =
-    CallSupportGlue::chooseBidirectional(calls, overloads as CallOverloadSupport, node, args, target, candidates, params, context, expected, untyped)
+    CallSupportGlue::chooseBidirectional(calls, overloads as OnionApplicability, node, args, target, candidates, params, context, expected, untyped)
   def hierarchySubstitution(target: TypedAST.Term, method: TypedAST.Method): Object =
     TypeSubstitution::hierarchySubstitution(target.`type`(), method.affiliation(), TypeSubstitution::isSelfReceiver(target))
   def retypeTargetTypedClosures(node: AST.Node, method: TypedAST.Method, args: Object, params: TypedAST.Term[], classSubst: Object,
@@ -1334,14 +1318,14 @@ public:
   def infer(node: AST.Node, method: TypedAST.Method, params: TypedAST.Term[], classSubst: Object, expected: TypedAST.Type): Object =
     GenericMethodTypeArguments::infer(typing, node, method, params, CallReachParts::subst(classSubst), expected, true)
   def substitute(t: TypedAST.Type, classSubst: Object, methodSubst: Object): TypedAST.Type =
-    TypingGlue::substitute(t, CallReachParts::subst(classSubst), CallReachParts::subst(methodSubst), false)
+    TypeSubstitution::substituteType(t, CallReachParts::subst(classSubst), CallReachParts::subst(methodSubst), false)
   def paramArgs(method: TypedAST.Method, classSubst: Object, methodSubst: Object): TypedAST.Type[] =
-    TypeSubst::paramArgs(method, CallReachParts::subst(classSubst), CallReachParts::subst(methodSubst))
+    AppliedTypeViews::paramArgs(method, CallReachParts::subst(classSubst), CallReachParts::subst(methodSubst))
   def resultType(method: TypedAST.Method, classSubst: Object, methodSubst: Object): TypedAST.Type =
     TypeSubst::result(method.returnType(), CallReachParts::subst(classSubst), CallReachParts::subst(methodSubst))
   def prepareCallParams(node: AST.Node, args: Object, method: TypedAST.Method, params: TypedAST.Term[], expectedArgs: TypedAST.Type[]): TypedAST.Term[] =
-    CallReachParts::terms(calls.prepareCallParams(node, CallReachParts::expressions(args), method, params, expectedArgs))
+    calls.prepareCallParams(node, CallReachParts::expressions(args), method, params, expectedArgs)
   def injectDictionaries(node: AST.Node, method: TypedAST.Method, params: TypedAST.Term[], classSubst: Object, methodSubst: Object,
                          context: LocalContext): TypedAST.Term[] =
-    CallReachParts::terms(calls.injectDictionaries(node, method, params, CallReachParts::subst(classSubst), CallReachParts::subst(methodSubst), context))
+    calls.injectDictionaries(node, method, params, CallReachParts::subst(classSubst), CallReachParts::subst(methodSubst), context)
 }

@@ -24,7 +24,7 @@ public:
   def isVararg(): Boolean = vararg
 }
 
-final class ConstructionHost(val typing: Typing, val bodyContext: BodyTypingContext, val body: TypingBody) {
+final class ConstructionHost(val typing: Typing, val bodyContext: BodyTypingContext, val body: TypingBodyPass) {
   // A vararg failure reported here must not produce a second not-found diagnostic.
   val sentinel: Object = new Object()
 public:
@@ -33,7 +33,7 @@ public:
   def definition(): TypedAST.ClassDefinition =
     bodyContext.definition()
   def typedQuietly(node: AST.Expression, context: LocalContext, expected: TypedAST.Type): TypedAST.Term =
-    CallReachParts::term(typing.withSuppressedReporting(ScalaInterop::byName(() -> body.typed(node, context, expected))))
+    typing.withSuppressedReporting(() -> body.typed(node, context, expected)) as TypedAST.Term
   def wildcardsAtBounds(formal: TypedAST.Type): TypedAST.Type =
     TypeCheckingHelpers::wildcardsAtBounds(formal)
   def substitutedFormals(typeRef: TypedAST.ClassType, c: TypedAST.ConstructorRef): TypedAST.Type[] {
@@ -41,7 +41,7 @@ public:
     val args = c.getArgs()
     val result = new TypedAST.Type[args.length]
     for var i: Int = 0; i < args.length; i++ {
-      result[i] = TypeSubstitution::substituteType(args[i], subst, ScalaInterop::emptyMap(), false)
+      result[i] = TypeSubstitution::substituteType(args[i], subst, TypeSubstitution::noSubst(), false)
     }
     return result
   }
@@ -77,7 +77,7 @@ public:
   def adaptArguments(terms: TypedAST.Term[], formals: TypedAST.Type[]): TypedAST.Term[] =
     OnionBoxingRules::adaptArguments(bodyContext.table(), terms, formals)
   def primitiveOfNonNullBox(slot: TypedAST.Type): TypedAST.BasicType =
-    ScalaInterop::orNull(ArgumentHelpers::primitiveOfNonNullBox(slot))
+    ArgumentHelpers::primitiveOfNonNullBox(slot)
   def primitiveTypeArgumentNullHint(): Object =
     SemanticErrorReporter::PrimitiveTypeArgumentNullHint
   def warnNullToNonNullable(location: Location, typeName: String): void {
@@ -85,7 +85,7 @@ public:
     bodyContext.warningReporter().nullToNonNullable(location, typeName)
   }
   def typed(node: AST.Expression, context: LocalContext, expected: TypedAST.Type): TypedAST.Term =
-    ScalaInterop::orNull(body.typed(node, context, expected))
+    body.typed(node, context, expected) as TypedAST.Term
   def typedTerms(nodes: AST.Expression[], context: LocalContext): TypedAST.Term[] =
     body.typedTerms(nodes, context)
   def report(error: SemanticError, node: AST.Node, items: Object[]): void =
@@ -94,8 +94,11 @@ public:
     bodyContext.rootClass()
   def types(terms: TypedAST.Term[]): TypedAST.Type[] =
     body.types(terms)
-  def tryFindMethod(node: AST.Node, target: TypedAST.ObjectType, name: String, params: TypedAST.Term[]): TypedAST.Method =
-    ScalaInterop::orNull(body.tryFindMethod(node, target, name, params, null).toOption())
+  def tryFindMethod(node: AST.Node, target: TypedAST.ObjectType, name: String, params: TypedAST.Term[]): TypedAST.Method {
+    val answer = body.tryFindMethod(node, target, name, params, null)
+    if answer is TypedAST.Method { return answer as TypedAST.Method }
+    return null
+  }
   def tryUnboxToInteger(term: TypedAST.Term): TypedAST.Term =
     OnionBoxingRules::tryUnboxToInteger(bodyContext.table(), term)
   def unboxedType(tp: TypedAST.Type): TypedAST.BasicType =
@@ -117,7 +120,7 @@ public:
   def nullableOf(tp: TypedAST.Type): TypedAST.Type =
     TypedAST.NullableType::of(tp)
   def mapFromDeclared(node: AST.TypeNode): TypedAST.Type =
-    ScalaInterop::orNull(typing.mapFromDeclared(node, bodyContext.mapper()))
+    typing.mapFromDeclared(node, bodyContext.mapper())
   def loadArray(base: TypedAST.Type, dimension: Int): TypedAST.ArrayType =
     typing.loadArray(base, dimension)
   def INCOMPATIBLE_TYPE(): SemanticError =
@@ -133,13 +136,13 @@ public:
   def lambdaSlotFits(slot: TypedAST.Type, term: TypedAST.Term): Boolean =
     AssignabilitySupport::lambdaSlotFits(slot, term, bodyContext.table())
   def functionalView(target: TypedAST.ClassType): TypedAST.ClassType =
-    FunctionalInterfaces::functionalView(target)
+    AppliedTypeViews::functionalView(target)
   def isAbstract(modifier: Int): Boolean =
     Modifier::isAbstract(modifier)
   def evaluateInWrittenOrder(node: AST.NewObject, ctor: TypedAST.ConstructorDefinition, resolved: TypedAST.Term[], context: LocalContext): TypedAST.Term[] {
     val names = new ArrayList[String]()
     foreach arg in ctor.argumentsWithDefaults() { names.add(arg.name()) }
-    return ArgumentHelpers::evaluateInWrittenOrder(ScalaInterop::list(node.argsList()), ScalaInterop::list(names), resolved, context)
+    return ArgumentHelpers::evaluateInWrittenOrder(node.argsList(), names, resolved, context)
   }
   def argumentsWithDefaults(c: TypedAST.ConstructorRef): TypedAST.MethodArgument[] {
     if !(c is TypedAST.ConstructorDefinition) { return null }
@@ -150,11 +153,11 @@ public:
   def defaultOf(arg: TypedAST.MethodArgument): TypedAST.Term =
     arg.defaultValue().orElse(null as TypedAST.Term)
   def substitutedType(typeRef: TypedAST.ClassType, t: TypedAST.Type): TypedAST.Type =
-    TypeSubstitution::substituteType(t, TypeSubstitution::classSubstitution(typeRef), ScalaInterop::emptyMap(), false)
+    TypeSubstitution::substituteType(t, TypeSubstitution::classSubstitution(typeRef), TypeSubstitution::noSubst(), false)
   def mapFromQuietly(node: AST.TypeNode): TypedAST.Type =
-    ScalaInterop::orNull(typing.mapFrom(node))
+    typing.mapFrom(node)
   def mapFromDeclaredInUnit(node: AST.TypeNode): TypedAST.Type =
-    ScalaInterop::orNull(typing.mapFromDeclared(node))
+    typing.mapFromDeclared(node)
   def interfacesOf(ct: TypedAST.ClassType): TypedAST.ClassType[] =
     ct.interfaces().toArray(new TypedAST.ClassType[0])
   def methodsOf(ct: TypedAST.ClassType): TypedAST.Method[] =
@@ -166,21 +169,21 @@ public:
   def hasUpperBound(tp: TypedAST.TypeParameter): Boolean =
     tp.upperBound().isPresent()
   def hasNamedArguments(node: AST.NewObject): Boolean =
-    ArgumentHelpers::hasNamedArguments(ScalaInterop::list(node.argsList()))
+    ArgumentHelpers::hasNamedArguments(node.argsList())
   def defaultsOmittableFrom(c: TypedAST.ConstructorRef): Int =
     (c as TypedAST.ConstructorDefinition).defaultsOmittableFrom()
   def typedTermsQuietly(nodes: AST.Expression[], context: LocalContext): TypedAST.Term[] =
-    typing.withSuppressedReporting(ScalaInterop::byName(() -> body.typedTerms(nodes, context)))
+    typing.withSuppressedReporting(() -> body.typedTerms(nodes, context))
   def inferClassTypeArguments(node: AST.NewObject, raw: TypedAST.ClassType, candidate: TypedAST.ConstructorRef, formals: TypedAST.Type[], args: TypedAST.Term[]): TypedAST.Type[] {
     val typeParams = raw.typeParameters()
     val synthetic = new TypedAST.MethodDefinition(node.location(), candidate.modifier(), raw, "<init>", formals, raw, null, typeParams)
-    val bindings = typing.withSuppressedReporting(ScalaInterop::byName(() ->
-      GenericMethodTypeArguments::inferWithoutDefaults(typing, node, synthetic, args, ScalaInterop::emptyMap(), null)))
+    val bindings = typing.withSuppressedReporting(() ->
+      GenericMethodTypeArguments::inferWithoutDefaults(typing, node, synthetic, args, TypeSubstitution::noSubst(), null))
     val result = new TypedAST.Type[typeParams.length]
     for var i: Int = 0; i < typeParams.length; i++ {
       val name = typeParams[i].name()
-      if !bindings.contains(name) { return null }
-      result[i] = bindings.apply(name)
+      if !bindings.containsKey(name) { return null }
+      result[i] = bindings.get(name)
     }
     return result
   }
@@ -189,10 +192,10 @@ public:
   def suppressedErrorCount(): Long =
     typing.suppressedErrorCount()
   def reportErrorsMutedInKeptArguments(node: AST.NewObject, formals: TypedAST.Type[], context: LocalContext): void =
-    ArgumentHelpers::reportErrorsMutedInKeptArguments(typing, ScalaInterop::list(node.argsList()), formals,
+    ArgumentHelpers::reportErrorsMutedInKeptArguments(typing, node.argsList(), formals,
       (arg: AST.Expression, formal: TypedAST.Type) -> {
         body.typed(arg, context, formal)
-        return scala.runtime.BoxedUnit::UNIT
+        return
       })
   def ownViewRejects(expected: TypedAST.Type, actual: TypedAST.Type): Boolean =
     TypeRelations::ownViewRejects(bodyContext.table(), expected, actual)

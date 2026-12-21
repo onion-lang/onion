@@ -394,7 +394,6 @@ final class NameResolutionAccess {
   val ownerName: String?
   var scanMemo: java.util.HashMap[String, onion.compiler.ClassTable.ImportResolution]? = null
 
-  static def javaList(xs: scala.collection.Seq[Object]): java.util.List[Object] = scala.jdk.javaapi.CollectionConverters::asJava(xs)
   static def strings(xs: java.util.List[String]): String[] {
     val out = new String[xs.size()]
     for var i: Int = 0; i < xs.size(); i++ { out[i] = xs.get(i) }
@@ -438,9 +437,9 @@ public:
   def descriptors(xs: java.util.List[AST.TypeDescriptor]): AST.TypeDescriptor[] =
     xs.toArray(new AST.TypeDescriptor[0])
   def splitBase(desc: AST.TypeDescriptor): AST.TypeDescriptor =
-    (typing.split(desc) as scala.Tuple2[Object, Object])._1() as AST.TypeDescriptor
+    typing.split(desc).component()
   def splitDimension(desc: AST.TypeDescriptor): Int =
-    ((typing.split(desc) as scala.Tuple2[Object, Object])._2() as Integer).intValue()
+    typing.split(desc).dimension()
 
   // Types.
   def isVoid(tp: TypedAST.Type): Boolean = (tp as Object) === (TypedAST.BasicType::VOID as Object)
@@ -578,12 +577,12 @@ public:
     for var i: Int = 0; i < parameters.size() && i < args.length; i++ {
       subst.put(parameters.get(i).name(), args[i])
     }
-    return TypeSubstitution::substituteType(target, ScalaInterop::map(subst), ScalaInterop::emptyMap(), false)
+    return TypeSubstitution::substituteType(target, subst, TypeSubstitution::noSubst(), false)
   }
   def report(e: onion.compiler.SemanticError, node: AST.Node, items: Object[]): void {
-    typing.report(e, node, ScalaInterop::varargs(items))
+    typing.report(e, node, items)
   }
 
-  def CYCLIC_TYPE_ALIAS(): onion.compiler.SemanticError = ScalaInterop::semanticError("CYCLIC_TYPE_ALIAS")
-  def TYPE_ARGUMENT_ARITY_MISMATCH(): onion.compiler.SemanticError = ScalaInterop::semanticError("TYPE_ARGUMENT_ARITY_MISMATCH")
+  def CYCLIC_TYPE_ALIAS(): onion.compiler.SemanticError = onion.compiler.SemanticError::valueOf("CYCLIC_TYPE_ALIAS")
+  def TYPE_ARGUMENT_ARITY_MISMATCH(): onion.compiler.SemanticError = onion.compiler.SemanticError::valueOf("TYPE_ARGUMENT_ARITY_MISMATCH")
 }

@@ -15,7 +15,6 @@ import {
   onion.compiler.SemanticError
   onion.compiler.Typing
   onion.compiler.typing.session.BodyTypingContext
-  scala.jdk.javaapi.CollectionConverters
 }
 
 /**
@@ -805,7 +804,7 @@ final class OnionSelectExpressions {
   }
 
 public:
-  def this(typing: Typing, bodyContext: BodyTypingContext, body: TypingBody, control: OnionControlExpressions) {
+  def this(typing: Typing, bodyContext: BodyTypingContext, body: TypingBodyPass, control: OnionControlExpressions) {
     this.host = new BodyHost(bodyContext, body)
     this.sel = new SelectReach(typing, bodyContext, body, control)
     this.regexBinding = noBinding()
@@ -961,19 +960,13 @@ public:
 final class SelectReach {
   val typing: Typing
   val bodyContext: BodyTypingContext
-  val body: TypingBody
+  val body: TypingBodyPass
   val control: OnionControlExpressions
 
   static def error(name: String): SemanticError = SemanticError::valueOf(name)
 
-  static def seqOf(items: Object[]): scala.collection.immutable.Seq[Object] {
-    val list = new ArrayList[Object]()
-    foreach x in items { list.add(x) }
-    return CollectionConverters::asScala(list).toSeq()
-  }
-
 public:
-  def this(typing: Typing, bodyContext: BodyTypingContext, body: TypingBody, control: OnionControlExpressions) {
+  def this(typing: Typing, bodyContext: BodyTypingContext, body: TypingBodyPass, control: OnionControlExpressions) {
     this.typing = typing
     this.bodyContext = bodyContext
     this.body = body
@@ -997,33 +990,29 @@ public:
   def patternClassName(p: AST.Pattern): String = p.getClass().getSimpleName()
 
   // ---- Types ----
-  def isSuperType(a: TypedAST.Type, b: TypedAST.Type): Boolean = TypingGlue::isSuperType(a, b)
-  def isAssignable(a: TypedAST.Type, b: TypedAST.Type): Boolean = TypingGlue::isAssignable(a, b)
+  def isSuperType(a: TypedAST.Type, b: TypedAST.Type): Boolean = TypedAST.TypeRules::isSuperType(a, b)
+  def isAssignable(a: TypedAST.Type, b: TypedAST.Type): Boolean = TypedAST.TypeRules::isAssignable(a, b)
   def specializeFromScrutinee(matched: TypedAST.Type, scrutinee: TypedAST.Type): TypedAST.Type =
-    TypeSubst::specializeFromScrutinee(matched, scrutinee, typing)
+    TypeSubst::specializeFromScrutinee(matched, scrutinee, typing.currentDefinition(), typing.typeParams_())
   /** The same, without the session's view of the type (a nested record's fields). */
   def specializeFromScrutineeBare(matched: TypedAST.Type, scrutinee: TypedAST.Type): TypedAST.Type =
-    TypeSubst::specializeFromScrutinee(matched, scrutinee)
+    AppliedTypeViews::specializeFromScrutinee(matched, scrutinee)
   def withClassOnly(tp: TypedAST.Type, target: TypedAST.Type): TypedAST.Type = TypeSubst::withClassOnly(tp, target)
   def withCast(term: TypedAST.Term, target: TypedAST.Type): TypedAST.Term = TypeSubst::withCast(term, target)
   /** A type written in the source; null when it does not resolve (its error reported). */
   def mapFrom(node: AST.TypeNode): TypedAST.Type? {
-    val found = typing.mapFrom(node)
-    if found.isDefined() { return found.get() }
-    return null
+    return typing.mapFrom(node)
   }
   /** A class by name; null when there is none. */
   def loadOrNone(name: String): TypedAST.ClassType? {
-    val found = typing.load(name)
-    if found.isDefined() { return found.get() }
-    return null
+    return typing.load(name)
   }
   def loadOrNull(name: String): TypedAST.ClassType? = bodyContext.table().loadOrNull(name)
   def typingRootClass(): TypedAST.ClassType = typing.rootClass()
   def tableRootClass(): TypedAST.ClassType = bodyContext.table().rootClass()
   /** Reports through the typing facade, as record patterns always have. */
   def reportTyping(error: SemanticError, node: AST.Node, items: Object[]): void {
-    typing.report(error, node, seqOf(items))
+    typing.report(error, node, items)
   }
   def permittedNames(ct: TypedAST.ClassType): java.util.List[String] = ct.javaPermittedSubclassNames()
   def isRecordClass(ct: TypedAST.ClassType): Boolean {
@@ -1064,13 +1053,13 @@ public:
   def ensureBoolean(node: AST.Node, term: TypedAST.Term): TypedAST.Term = control.ensureBoolean(node, term)
   /** The join of `types`, or null without reporting anything. */
   def foldLubSilent(types: TypedAST.Type[]): TypedAST.Type? {
-    val joins = new OnionTypeJoins()
+
     var acc: TypedAST.Type? = null
     foreach t in types {
       if acc == null {
         acc = t
       } else {
-        val result: TypedAST.Type? = joins.leastUpperBound(bodyContext.table(), acc as TypedAST.Type, t, bodyContext.rootClass(), TypingGlue::silent())
+        val result: TypedAST.Type? = TypeCheckingHelpers::leastUpperBound(bodyContext.table(), acc as TypedAST.Type, t, bodyContext.rootClass(), TypeCheckingHelpers::silent)
         if result == null { return null }
         acc = result
       }

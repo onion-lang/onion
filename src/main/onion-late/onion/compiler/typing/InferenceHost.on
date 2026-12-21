@@ -6,7 +6,7 @@ import {
   onion.compiler.SemanticError
   onion.compiler.TypedAST
   onion.compiler.Typing
-  scala.collection.immutable.Map as Subst
+  java.util.Map as Subst
 }
 
 /** The class substitution and diagnostics of a single generic call. */
@@ -27,14 +27,14 @@ public:
     val items = new Object[2]
     items[0] = left
     items[1] = right
-    if finalInference { typing.reportBoundError(call, error, node, ScalaInterop::varargs(items)) }
-    else { typing.report(error, node, ScalaInterop::varargs(items)) }
+    if finalInference { typing.reportBoundError(call, error, node, items) }
+    else { typing.report(error, node, items) }
   }
 
   def substituteClass(tp: TypedAST.Type, defaultToBound: Boolean): TypedAST.Type =
-    TypingGlue::substitute(tp, classSubst, TypingGlue::noSubst(), defaultToBound)
+    TypeSubstitution::substituteType(tp, classSubst, TypeSubstitution::noSubst(), defaultToBound)
   def substituteWith(tp: TypedAST.Type, methodSubst: Map[String, TypedAST.Type], defaultToBound: Boolean): TypedAST.Type =
-    TypingGlue::substitute(tp, classSubst, ScalaInterop::map(methodSubst), defaultToBound)
+    TypeSubstitution::substituteType(tp, classSubst, methodSubst, defaultToBound)
 
   def upperBound(tp: TypedAST.TypeParameter): TypedAST.Type = tp.upperBound().orElse(null as TypedAST.Type)
   def isNonNull(tp: TypedAST.TypeParameter): Boolean = tp.nullability() == TypedAST.Nullability::valueOf("NonNull")
@@ -51,7 +51,7 @@ public:
   def joinsStrictly(upper: TypedAST.Type, other: TypedAST.Type): Boolean =
     TypeCheckingHelpers::joinsStrictly(table(), upper, other)
   def viewOf(target: TypedAST.ClassType, raw: TypedAST.ClassType): TypedAST.AppliedClassType =
-    TypingGlue::viewByClassOrName(target, raw)
+    AppliedTypeViews::viewByClassOrName(target, raw)
 
   /** Empty collection literals carry no element type of their own. */
   def isEmptyCollectionLiteral(t: TypedAST.Term): Boolean {

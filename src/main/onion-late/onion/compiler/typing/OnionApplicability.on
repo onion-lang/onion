@@ -11,12 +11,12 @@ import {
   java.util.IdentityHashMap
   java.util.List
   java.util.function.Function
-  scala.collection.immutable.Map as Substitution
+  java.util.Map as Substitution
 }
 
 // Collect applicable methods in lookup order. Ranking must see instantiated
 // parameter types, including those inferred from the call's expected result.
-final class OnionApplicability(val typing: Typing, val calls: CallTypingContext) conforms Applicability {
+final class OnionApplicability(val typing: Typing, val calls: CallTyping) {
   val rank: OnionOverloadSpecificity = new OnionOverloadSpecificity()
   val arguments: OnionArgumentHelpers = new OnionArgumentHelpers()
 
@@ -49,7 +49,7 @@ final class OnionApplicability(val typing: Typing, val calls: CallTypingContext)
   def selected(method: TypedAST.Method): CallPick = new CallPick(1, method, null)
 
   def project(method: TypedAST.Method, indices: Int[], terms: TypedAST.Term[], subst: Substitution[String, TypedAST.Type]): ApplicableMethod {
-    val formals = TypeSubst::args(method, subst, ScalaInterop::emptyMap())
+    val formals = AppliedTypeViews::args(method, subst, TypeSubstitution::noSubst())
     val projected = new TypedAST.Type[indices.length]
     for var i: Int = 0; i < indices.length; i++ {
       val slot = indices[i]
@@ -61,7 +61,7 @@ final class OnionApplicability(val typing: Typing, val calls: CallTypingContext)
           !TypedAST.TypeRules::emptyCollectionLiteralAccepts(formal, terms[i]) { return null }
       projected[i] = formal
     }
-    return new ApplicableMethod(method, projected, ScalaInterop::emptyMap())
+    return new ApplicableMethod(method, projected, TypeSubstitution::noSubst())
   }
 
   def matchesAt(method: TypedAST.Method, expected: TypedAST.Type[], index: Int, actual: TypedAST.Type): Boolean {
@@ -116,7 +116,7 @@ public:
     for var i: Int = 0; i < args.size(); i++ {
       val arg = args.get(i)
       val value = if arg is AST.NamedArgument { (arg as AST.NamedArgument).value() } else { arg }
-      val term = ScalaInterop::orNull(calls.typed(value, context, null))
+      val term = calls.typed(value, context, null)
       if term == null { failed = true }
       else {
         pretyped.put(value, term)
@@ -163,7 +163,7 @@ public:
         GenericMethodTypeArguments::explicitFromMappedArgs(typing, node, m, mapped, classSubst, report, null)
       }
       if bindings != null {
-        val slots = TypeSubst::args(m, classSubst, bindings)
+        val slots = AppliedTypeViews::args(m, classSubst, bindings)
         val fits = if partial { acceptsKnown(m, slots, params) }
           else { rank.isStaticApplicable(m, slots, params, typing.table_()) }
         if fits { result.add(new ApplicableMethod(m, slots, bindings)) }

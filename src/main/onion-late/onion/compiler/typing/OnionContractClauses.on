@@ -26,7 +26,7 @@ import {
  * It answers as `MethodBodySupport` does, the Scala code that stays as the stand-in for a
  * compiler built without this class (docs/design/self-hosting-bootstrap.md, "late sources").
  */
-final class OnionContractClauses conforms ContractClauseTyping {
+final class OnionContractClauses {
   val host: MethodBodyHost
 
   static def terms(list: java.util.List[TypedAST.Term]): TypedAST.Term[] {

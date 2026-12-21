@@ -16,9 +16,9 @@ import {
  *   member      an array has `length`/`size` only; otherwise an accessible field, then the
  *               zero-argument method `name`, `getName`, `isName`, in that order
  *
- * `CallTypingContext` reaches it through the `MemberSelections` trait.
+ * `CallTyping` reaches it through the `MemberSelections` trait.
  */
-final class OnionMemberSelections conforms MemberSelections {
+final class OnionMemberSelections {
   val host: MemberSelectionHost
 
   static def asType(x: Object): TypedAST.Type = x as TypedAST.Type

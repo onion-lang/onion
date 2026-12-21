@@ -1,0 +1,75 @@
+import {
+  java.io.File
+  java.nio.charset.StandardCharsets
+  java.nio.file.Files
+  java.nio.file.Path
+  onion.tools.CompilerFrontend
+  regression.TempSuite
+}
+
+/** A compiler interface and its implementation must resolve the same generic return type.
+ * Recreate the old binary names in an isolated VM so shared class tables cannot cache
+ * the fixture for other tests. No Scala compiler or library is required.
+ */
+class CompilerInterfaceScalaTypeSpec extends TempSuite {
+public:
+  def this {
+    test("a parser can override both current and legacy collection signatures") {
+      val root = scratch()
+      val collection = Files::writeString(root.resolve("List.on"), """module scala.collection.immutable
+class List[A] {
+  val values: java.util.List[A]
+public:
+  def this(items: java.util.List[A]) { values = items }
+  def length(): Int = values.size()
+}
+""")
+      val api = Files::writeString(root.resolve("ScalaParserErrors.on"), """module onion.compiler.tools
+import {
+  onion.compiler.parser.OnionParser
+  scala.collection.immutable.List as SList
+}
+interface ScalaParserErrors {
+  def scalaErrors(): SList[OnionParser.CollectedError]
+}
+""")
+      val program = Files::writeString(root.resolve("Stub.on"), """import {
+  onion.compiler.AST
+  onion.compiler.tools.ScalaParserErrors
+  onion.compiler.parser.FastParser
+  onion.compiler.parser.OnionParser
+  scala.collection.immutable.List as SList
+}
+class Stub conforms FastParser, ScalaParserErrors {
+public:
+  def unit(): AST.CompilationUnit = throw new RuntimeException("not used")
+  def enableErrorRecovery(maxErrors: Int): void { }
+  def hasErrors(): Boolean = false
+  def getCollectedErrors(): java.util.List[OnionParser.CollectedError] = new java.util.ArrayList[OnionParser.CollectedError]()
+  def scalaErrors(): SList[OnionParser.CollectedError] = new SList[OnionParser.CollectedError](getCollectedErrors())
+}
+class Test1 {
+public:
+  static def main(args: String[]): void {
+    val stub = new Stub()
+    val p: FastParser = stub
+    val legacy: ScalaParserErrors = stub
+    println(p.getCollectedErrors().size() + legacy.scalaErrors().length() + 7)
+  }
+}
+""")
+      val args = ["-d", root.toString(), collection.toString(), api.toString()]
+      assertEquals(new CompilerFrontend().run(args.toArray(new String[0])), 0)
+      val home = Path::of(System::getProperty("java.home"), "bin", "java")
+      val classpath = root.toString() + File::pathSeparator + System::getProperty("java.class.path")
+      val diagnostics = root.resolve("diagnostics.txt")
+      val process = new ProcessBuilder(home.toString(), "-cp", classpath,
+        "onion.tools.ScriptRunner", program.toString()).redirectError(diagnostics.toFile()).start()
+      val output = new String(process.getInputStream().readAllBytes(), StandardCharsets::UTF_8)
+      assert(process.waitFor() == 0, Files::readString(diagnostics))
+      assertEquals(output.trim(), "7")
+    }
+  }
+}
+
+new CompilerInterfaceScalaTypeSpec().run()

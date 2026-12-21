@@ -16,12 +16,8 @@ import {
  *
  * A `null` for a primitive slot is E0000 at the `null` (#2895); a `null` for a non-null
  * object slot is W0012 (#3260).
- *
- * It answers as `SimpleExpressionTypingSupport` does, the Scala code that stays as the
- * stand-in for a compiler built without this class (docs/design/self-hosting-bootstrap.md,
- * "late sources").
  */
-final class OnionCollectionLiterals conforms CollectionLiterals {
+final class OnionCollectionLiterals {
   val host: BodyHost
 
   static def none(): TypedAST.Term {

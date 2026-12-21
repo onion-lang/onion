@@ -1,0 +1,29 @@
+module onion.compiler.parser
+
+/** Input to syntax hints at a 1-based source position. Only context is truncated.
+ * The full text on either side of the line lets a hint name an enclosing declaration
+ * or suggest a fresh name. */
+record SourceContext(context: String, sourceLine: String, precedingText: String, followingText: String) {
+public:
+  static def at(source: String, line: Int, column: Int): SourceContext {
+    var start = 0
+    var current = 1
+    while current < line && start < source.length() {
+      val nl = source.indexOf("\n", start)
+      start = if nl < 0 { source.length() } else { nl + 1 }
+      current += 1
+    }
+    val newline = source.indexOf("\n", start)
+    val end = if newline < 0 { source.length() } else { newline }
+
+    // Both parsers report visual columns with tab stops every eight columns.
+    var offset = start
+    var visual = 0
+    while offset < end && visual < column - 1 {
+      visual += if source.charAt(offset) == '\t' { 8 - visual % 8 } else { 1 }
+      offset += 1
+    }
+    return new SourceContext(source.substring(offset, Math::min(source.length(), offset + 200)),
+      source.substring(start, end), source.substring(0, start), source.substring(end))
+  }
+}

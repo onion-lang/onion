@@ -14,18 +14,15 @@ import {
  * expression with no rule of its own (a `yield` or `do` that rewriting left behind) has no
  * term. The cases are in frequency order: identifiers, literals and calls are most of a
  * program, and each case is an instance test the node falls through.
- *
- * It answers for the body pass, the Scala code that stays as the stand-in for
- * a compiler built without this class (docs/design/self-hosting-bootstrap.md, "late sources").
  */
-final class OnionExpressionDispatch conforms ExpressionDispatch {
+final class OnionExpressionDispatch {
   static def none(): TypedAST.Term {
     val absent: TypedAST.Term? = null
     return absent as TypedAST.Term
   }
 
 public:
-  val host: ExpressionDispatchHost
+  val host: TypingBodyPass
   val add: Object
   val subtract: Object
   val multiply: Object
@@ -50,7 +47,7 @@ public:
   val not: Object
   val bitNot: Object
 
-  def this(host: ExpressionDispatchHost) {
+  def this(host: TypingBodyPass) {
     this.host = host
     add = host.binaryKind("ADD")
     subtract = host.binaryKind("SUBTRACT")

@@ -15,11 +15,8 @@ import {
  *   nullable         `?` admits only null, so the inner types decide (#2388, #2542, #2730)
  *   arrays           elements must cast as the JVM sees them (#2309)
  *   W0011            a type argument the run-time check cannot test (#2665)
- *
- * It answers for the body pass, the Scala code that stays as the stand-in for a
- * compiler built without this class (docs/design/self-hosting-bootstrap.md, "late sources").
  */
-final class OnionCasts conforms Casts {
+final class OnionCasts {
   val host: BodyHost
 
   static def asType(x: Object): TypedAST.Type = x as TypedAST.Type

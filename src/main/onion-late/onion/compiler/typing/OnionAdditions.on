@@ -13,11 +13,8 @@ import {
  *   operator method   `v + w` calls `v.plus(w)` when neither side is a String
  *   concatenation     "a" + x, through String.valueOf, so null reads "null"
  *   anything else     E0001 (or the null-safety error for a nullable operand)
- *
- * It answers for the body pass, the Scala code that stays as the stand-in for a
- * compiler built without this class (docs/design/self-hosting-bootstrap.md, "late sources").
  */
-final class OnionAdditions conforms Additions {
+final class OnionAdditions {
   val host: BodyHost
   var stringType: TypedAST.ClassType?
   var cachedConcat: TypedAST.Method?

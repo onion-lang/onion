@@ -10,7 +10,7 @@ import org.scalatest.funspec.AnyFunSpec
  */
 class ShapeContractSpec extends AnyFunSpec {
   private def codes(src: String): Seq[String] = {
-    val config = new CompilerConfig(Seq("."), null, "UTF-8", "", 10, contracts = ContractMode.Check)
+    val config = new CompilerConfig(Seq("."), null, "UTF-8", "", 10).withContracts(ContractMode.Check)
     new OnionCompiler(config).compile(Seq(new StreamInputSource(() => new StringReader(src), "S.on"))) match {
       case CompilationOutcome.Failure(errs) => errs.flatMap(_.errorCode)
       case _                                => Nil

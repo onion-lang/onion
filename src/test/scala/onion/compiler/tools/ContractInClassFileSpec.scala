@@ -11,7 +11,7 @@ import scala.jdk.CollectionConverters.*
 /** A contract is written into the class file, so a module built later can read it (RFC #2557). */
 class ContractInClassFileSpec extends AnyFunSpec {
   private def compile(src: String): Seq[(String, Array[Byte])] = {
-    val config = new CompilerConfig(Seq("."), null, "UTF-8", "", 10, contracts = ContractMode.Check)
+    val config = new CompilerConfig(Seq("."), null, "UTF-8", "", 10).withContracts(ContractMode.Check)
     new OnionCompiler(config).compile(Seq(new StreamInputSource(() => new StringReader(src), "M.on"))) match {
       case CompilationOutcome.Success(classes) => classes.map(c => c.className -> c.content)
       case other                               => fail(s"did not compile: $other")

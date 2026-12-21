@@ -482,7 +482,7 @@ public:
   def warnFunctionTypeSpelling(location: onion.compiler.Location, written: String, arrow: String): void {
     val none: String? = null
     typing.warningReporter_().report(onion.compiler.WarningCategory::valueOf("FunctionTypeSpelling"), location,
-      onion.compiler.toolbox.Message::apply("warning.W0033", written as Object, arrow as Object), none as String)
+      onion.compiler.toolbox.MessageBundle::apply("warning.W0033", written as Object, arrow as Object), none as String)
   }
 
   /** The nested class `tp` names that the owner may not see; null when it may see them all. */

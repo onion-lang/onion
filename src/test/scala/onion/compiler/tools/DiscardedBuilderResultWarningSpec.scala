@@ -18,7 +18,7 @@ class DiscardedBuilderResultWarningSpec extends AnyFunSpec {
          |  }
          |}
          |""".stripMargin
-    val config = CompilerConfig(Seq("."), null, "UTF-8", "", 10, warningLevel = level)
+    val config = CompilerConfig(Seq("."), null, "UTF-8", "", 10).withWarningLevel(level)
     new OnionCompiler(config)
       .compileDetailed(Seq(new StreamInputSource(() => new StringReader(source), "W.on")))
   }

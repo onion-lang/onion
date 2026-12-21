@@ -18,8 +18,7 @@ class RewritingCorpusSpec extends AnyFunSpec {
     walk(new File(dir))
   }
 
-  private val config = CompilerConfig(
-    classPath = Nil, superClass = "java.lang.Object", encoding = "UTF-8", outputDirectory = ".", maxErrorReports = 10)
+  private val config = CompilerConfig(Nil, "java.lang.Object", "UTF-8", ".", 10)
 
   describe("the rewriting phase written in Onion") {
     it("is the phase this build runs") {

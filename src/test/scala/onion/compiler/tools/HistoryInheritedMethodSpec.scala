@@ -17,7 +17,9 @@ class HistoryInheritedMethodSpec extends AnyFunSpec {
 
   /** Compiles the files in the order given; also returns each error's file and line. */
   private def compileFiles(files: (String, String)*): (Outcome, Seq[(String, Int)]) = {
-    val config = CompilerConfig(Seq("."), null, "UTF-8", "", 10, warningLevel = WarningLevel.On, contracts = ContractMode.Check)
+    val config = CompilerConfig(Seq("."), null, "UTF-8", "", 10)
+      .withWarningLevel(WarningLevel.On)
+      .withContracts(ContractMode.Check)
     val sources = files.map { case (name, src) => new StreamInputSource(() => new StringReader(src), name) }
     val r = new OnionCompiler(config).compileDetailed(sources)
     (Outcome(r.diagnostics.errors.flatMap(_.errorCode),

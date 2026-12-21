@@ -11,7 +11,9 @@ import org.scalatest.funspec.AnyFunSpec
 class HistoryWriteSpec extends AnyFunSpec {
 
   private def codes(src: String): Seq[String] = {
-    val config = new CompilerConfig(Seq("."), null, "UTF-8", "", 10, runContracts = false, contracts = ContractMode.Check)
+    val config = new CompilerConfig(Seq("."), null, "UTF-8", "", 10)
+      .withRunContracts(false)
+      .withContracts(ContractMode.Check)
     new OnionCompiler(config).compile(Seq(new StreamInputSource(() => new StringReader(src), "C.on"))) match {
       case CompilationOutcome.Failure(errs) => errs.flatMap(_.errorCode)
       case _                                => Nil

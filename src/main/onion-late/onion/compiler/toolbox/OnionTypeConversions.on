@@ -13,11 +13,9 @@ import {
  *   String.class, Ljava/lang/String;   the class table's String
  *   String[][].class, [[I              a two-dimensional array of the component
  *
- * It answers as `OnionTypeConversion` does, the Scala class that stays as the stand-in for
- * a compiler built without this class (docs/design/self-hosting-bootstrap.md, "late
- * sources"). A class the table cannot load is null.
+ * A class the table cannot load is null.
  */
-final class OnionTypeConversions conforms TypeConversions {
+final class OnionTypeConversions {
   static def absent(): TypedAST.Type {
     val none: TypedAST.Type? = null
     return none as TypedAST.Type
@@ -42,24 +40,22 @@ final class OnionTypeConversions conforms TypeConversions {
   }
 
 public:
-  def this { }
-
-  def fromClass(table: ClassTable, klass: Class[Object]): TypedAST.Type {
+  static def fromClass(table: ClassTable, klass: Class[?]): TypedAST.Type {
     if klass.isPrimitive() { return primitive(klass.getName()) }
     if !klass.isArray() {
       val symbol: Object? = table.loadOrNull(klass.getName())
       return if symbol == null { absent() } else { symbol as TypedAST.Type }
     }
-    var component: Class[Object] = klass
+    var component: Class[?] = klass
     var dimension = 0
     while component.isArray() {
-      component = component.getComponentType() as Class[Object]
+      component = component.getComponentType() as Class[?]
       dimension++
     }
     return table.loadArray(fromClass(table, component), dimension)
   }
 
-  def fromAsm(table: ClassTable, asmType: AsmType): TypedAST.Type {
+  static def fromAsm(table: ClassTable, asmType: AsmType): TypedAST.Type {
     val sort = asmType.getSort()
     if sort == AsmType::VOID { return TypedAST.BasicType::VOID }
     if sort == AsmType::BOOLEAN { return TypedAST.BasicType::BOOLEAN }

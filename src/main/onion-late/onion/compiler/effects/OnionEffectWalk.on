@@ -7,7 +7,7 @@ import {
   onion.compiler.Location
   onion.compiler.Modifier
   onion.compiler.TypedAST
-  onion.compiler.toolbox.TypeFormatting
+  onion.compiler.toolbox.OnionTypeForms
   scala.collection.Set as AnySet
   scala.collection.immutable.Seq as ScalaSeq
   scala.jdk.javaapi.CollectionConverters
@@ -114,7 +114,7 @@ final class OnionEffectWalk conforms EffectWalk {
     return names
   }
 
-  static def reference(m: TypedAST.Method): String = TypeFormatting::methodReference(m)
+  static def reference(m: TypedAST.Method): String = OnionTypeForms::methodReference(m)
 
   def here(nodeLoc: Location?): Location? = if nodeLoc != null { nodeLoc } else { currentLoc }
 

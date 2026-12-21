@@ -25,7 +25,7 @@ class EnsuresProverBudgetSpec extends AnyFunSpec {
   private def compileWithin(seconds: Int, src: String, mode: ContractMode): CompilationOutcome = {
     @volatile var outcome: Option[CompilationOutcome] = None
     val t = new Thread(() => {
-      val config = new CompilerConfig(Seq("."), null, "UTF-8", "", 10, contracts = mode)
+      val config = new CompilerConfig(Seq("."), null, "UTF-8", "", 10).withContracts(mode)
       outcome = Some(new OnionCompiler(config).compile(Seq(new StreamInputSource(() => new StringReader(src), "Acct.on"))))
     })
     t.setDaemon(true)

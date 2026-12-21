@@ -12,7 +12,9 @@ class HistoryNotProvedWarningSpec extends AnyFunSpec {
   private final case class Outcome(errors: Seq[String], w21: Seq[String])
 
   private def compile(src: String): Outcome = {
-    val config = CompilerConfig(Seq("."), null, "UTF-8", "", 10, warningLevel = WarningLevel.On, contracts = ContractMode.Check)
+    val config = CompilerConfig(Seq("."), null, "UTF-8", "", 10)
+      .withWarningLevel(WarningLevel.On)
+      .withContracts(ContractMode.Check)
     val r = new OnionCompiler(config).compileDetailed(Seq(new StreamInputSource(() => new StringReader(src), "W.on")))
     Outcome(r.diagnostics.errors.flatMap(_.errorCode),
       r.diagnostics.warnings.filter(_.category.code == "W0021").map(_.message))
@@ -60,7 +62,7 @@ class HistoryNotProvedWarningSpec extends AnyFunSpec {
         |  def inc(): void { n = n + 1 }
         |}""".stripMargin
     def run(level: WarningLevel) = {
-      val config = CompilerConfig(Seq("."), null, "UTF-8", "", 10, warningLevel = level, contracts = ContractMode.Check)
+      val config = CompilerConfig(Seq("."), null, "UTF-8", "", 10).withWarningLevel(level).withContracts(ContractMode.Check)
       new OnionCompiler(config).compileDetailed(Seq(new StreamInputSource(() => new StringReader(src), "W.on")))
     }
     val on = run(WarningLevel.On)

@@ -19,7 +19,7 @@ class GuardedRecursionSpec extends AnyFunSpec {
       |}""".stripMargin
 
   it("runs 1,000,000 deep under --contracts runtime without a stack overflow") {
-    val config = new CompilerConfig(Seq("."), null, "UTF-8", "", 10, contracts = ContractMode.Runtime)
+    val config = new CompilerConfig(Seq("."), null, "UTF-8", "", 10).withContracts(ContractMode.Runtime)
     new OnionCompiler(config).compile(Seq(new StreamInputSource(() => new StringReader(src), "R.on"))) match {
       case CompilationOutcome.Success(cs) =>
         val loader = new ClassLoader(getClass.getClassLoader) {

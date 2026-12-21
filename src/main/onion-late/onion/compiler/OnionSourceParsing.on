@@ -2,11 +2,20 @@ module onion.compiler
 
 import {
   java.io.IOException
+  java.lang.Boolean as JBoolean
   java.lang.VirtualMachineError
   java.util.List
+  onion.compiler.parser.ExpectedTokenFormatter
   onion.compiler.parser.JJOnionParser
+  onion.compiler.parser.JJOnionParserConstants
+  onion.compiler.parser.OnionLexer
+  onion.compiler.parser.OnionParser
   onion.compiler.parser.ParseException
+  onion.compiler.parser.SourceContext
   onion.compiler.parser.SyntaxHintRules
+  onion.compiler.toolbox.Message
+  scala.Option as ScalaOption
+  scala.jdk.javaapi.CollectionConverters
 }
 
 /**
@@ -24,7 +33,32 @@ import {
  * (docs/design/self-hosting-parsing.md).
  */
 final class OnionSourceParsing conforms SourceFileParsing {
-  val host: ParsingHost
+  /** Syntax errors collected per file before the recovery pass stops (`-maxErrorReport`). */
+  val maxErrorsPerFile: Int
+
+  /** `-Donion.parser.javacc=true` disables the handwritten fast path (for A/B tests and triage). */
+  static def forceJavaCC(): Boolean = JBoolean::getBoolean("onion.parser.javacc")
+
+  /** The handwritten parser's unit; null when it gives up. */
+  static def tryFastParse(text: String): AST.CompilationUnit? {
+    try {
+      return OnionParser::parse(text)
+    } catch e: OnionParser.Fail {
+      return null
+    }
+  }
+
+  /** The unit with the file it was read from (its other fields as parsed). */
+  static def named(unit: AST.CompilationUnit, sourceFile: String): AST.CompilationUnit =
+    unit.copy(unit.location(), sourceFile, unit.`module`(), unit.imports(), unit.toplevels(), unit.needsBodyRewrite(),
+      unit.topLevelAssignedNames())
+
+  static def error(sourceFile: String?, location: Location?, message: String): CompileError =
+    new CompileError(sourceFile as String, location as Location, message, ScalaOption::empty(), ScalaOption::empty())
+
+  static def message(key: String): String = Message::apply(key)
+
+  static def message(key: String, arguments: Object[]): String = Message::apply(key, arguments)
 
   static def items1(a: Object): Object[] {
     val xs = new Object[1]
@@ -42,22 +76,22 @@ final class OnionSourceParsing conforms SourceFileParsing {
 
   def parseText(source: InputSource, sourceText: String, units: List[AST.CompilationUnit], problems: List[CompileError]): Unit {
     val name = source.name()
-    if !host.forceJavaCC() && host.fastParserAvailable() {
-      val fast: AST.CompilationUnit? = host.tryFastParse(sourceText)
+    if !forceJavaCC() && OnionParser::isAvailable() {
+      val fast: AST.CompilationUnit? = tryFastParse(sourceText)
       if fast != null {
-        units.add(host.named(fast as AST.CompilationUnit, name))
+        units.add(named(fast as AST.CompilationUnit, name))
         return
       }
       // The fast parser gave up: a second, recovery-mode pass collects every syntax error.
-      val parser = host.createFastParser(sourceText)
-      parser.enableErrorRecovery(host.maxErrorsPerFile())
-      val unit = host.named(parser.unit(), name)
+      val parser = OnionParser::create(sourceText)
+      parser.enableErrorRecovery(maxErrorsPerFile)
+      val unit = named(parser.unit(), name)
       if parser.hasErrors() {
-        foreach error in host.fastErrors(parser) {
-          val context = host.sourceContext(sourceText, error.line(), error.column())
-          val message = syntaxErrorMessage(error.found(), host.expectedKinds(error), context.context(), context.sourceLine(),
-            context.precedingText(), context.followingText(), host.allExpectedKinds(error))
-          problems.add(host.error(name, new Location(error.line(), error.column()), message))
+        foreach error in CollectionConverters::asJava(parser.getCollectedErrors()) {
+          val context = SourceContext::at(sourceText, error.line(), error.column())
+          val message = syntaxErrorMessage(error.found(), ExpectedTokenFormatter::formatKinds(error.expectedKinds(), JJOnionParserConstants::tokenImage), context.context(), context.sourceLine(),
+            context.precedingText(), context.followingText(), ExpectedTokenFormatter::formatAllKinds(error.expectedKinds(), JJOnionParserConstants::tokenImage))
+          problems.add(error(name, new Location(error.line(), error.column()), message))
         }
       } else {
         // The first pass's give-up was spurious; keep the good parse.
@@ -67,10 +101,10 @@ final class OnionSourceParsing conforms SourceFileParsing {
     }
 
     // -Donion.parser.javacc=true: the all-JavaCC flow, kept as a kill-switch and an oracle.
-    val parser: JJOnionParser = host.javaccParser(sourceText)
-    parser.enableErrorRecovery(host.maxErrorsPerFile())
+    val parser: JJOnionParser = new JJOnionParser(new OnionLexer(sourceText))
+    parser.enableErrorRecovery(maxErrorsPerFile)
     try {
-      val unit = host.named(parser.unit(), name)
+      val unit = named(parser.unit(), name)
       if parser.hasErrors() {
         collectParseErrors(parser, name, sourceText, problems)
       } else {
@@ -85,24 +119,24 @@ final class OnionSourceParsing conforms SourceFileParsing {
 
   def collectParseErrors(parser: JJOnionParser, fileName: String, sourceText: String, problems: List[CompileError]): Unit {
     foreach error in parser.getCollectedErrors() {
-      val context = host.sourceContext(sourceText, error.line, error.column)
+      val context = SourceContext::at(sourceText, error.line, error.column)
       val message = syntaxErrorMessage(error.found, error.expected, context.context(), context.sourceLine(),
         context.precedingText(), context.followingText(), error.expectedAll)
-      problems.add(host.error(fileName, new Location(error.line, error.column), message))
+      problems.add(error(fileName, new Location(error.line, error.column), message))
     }
   }
 
   def addParseException(e: ParseException, fileName: String, sourceText: String, problems: List[CompileError]): Unit {
     // A message-only exception (from splitting an interpolated string) carries no token.
     if e.currentToken == null {
-      problems.add(host.error(fileName, new Location(1, 1), e.getMessage()))
+      problems.add(error(fileName, new Location(1, 1), e.getMessage()))
       return
     }
     val error = e.currentToken.next
-    val context = host.sourceContext(sourceText, error.beginLine, error.beginColumn)
-    val message = syntaxErrorMessage(error.image, host.expected(e), context.context(), context.sourceLine(),
-      context.precedingText(), context.followingText(), host.allExpected(e))
-    problems.add(host.error(fileName, new Location(error.beginLine, error.beginColumn), message))
+    val context = SourceContext::at(sourceText, error.beginLine, error.beginColumn)
+    val message = syntaxErrorMessage(error.image, ExpectedTokenFormatter::format(e.expectedTokenSequences, e.tokenImage), context.context(), context.sourceLine(),
+      context.precedingText(), context.followingText(), ExpectedTokenFormatter::formatAll(e.expectedTokenSequences, e.tokenImage))
+    problems.add(error(fileName, new Location(error.beginLine, error.beginColumn), message))
   }
 
   /**
@@ -112,37 +146,37 @@ final class OnionSourceParsing conforms SourceFileParsing {
    */
   def syntaxErrorMessage(found: String?, expected: String, context: String, sourceLine: String, precedingText: String,
                          followingText: String, expectedAll: String?): String {
-    if found == null { return host.message("error.parsing.unexpected_eof") }
+    if found == null { return message("error.parsing.unexpected_eof") }
     val f = found as String
-    if f.isEmpty() { return host.message("error.parsing.unexpected_eof") }
+    if f.isEmpty() { return message("error.parsing.unexpected_eof") }
     var base = ""
     if f == "\"" {
-      base = host.message("error.parsing.unterminated_string")
+      base = message("error.parsing.unterminated_string")
     } else if f == "'" {
-      base = host.message("error.parsing.unterminated_char")
-    } else if f == host.unclosedInterpolationMarker() {
-      base = host.message("error.parsing.unclosed_interpolation")
-    } else if f == host.emptyInterpolationMarker() {
-      base = host.message("error.parsing.empty_interpolation") + " " + host.message("error.parsing.empty_interpolation_escape")
-    } else if f == host.emptyMultiLineInterpolationMarker() {
-      base = host.message("error.parsing.empty_interpolation")
-    } else if f == host.tooDeepInterpolationMarker() {
-      base = host.message("error.parsing.interpolation_too_deep", items1(host.maxInterpolationDepth()))
-    } else if f == host.invalidStringEscapeMarker() {
-      base = host.message("error.parsing.invalid_string_escape")
-    } else if f == host.intLiteralOutOfRangeMarker() {
-      base = host.message("error.parsing.int_literal_out_of_range")
-    } else if f == host.longLiteralOutOfRangeMarker() {
-      base = host.message("error.parsing.long_literal_out_of_range")
-    } else if f == host.byteLiteralOutOfRangeMarker() {
-      base = host.message("error.parsing.byte_literal_out_of_range")
-    } else if f == host.shortLiteralOutOfRangeMarker() {
-      base = host.message("error.parsing.short_literal_out_of_range")
+      base = message("error.parsing.unterminated_char")
+    } else if f == OnionParser::UnclosedInterpolationMarker() {
+      base = message("error.parsing.unclosed_interpolation")
+    } else if f == OnionParser::EmptyInterpolationMarker() {
+      base = message("error.parsing.empty_interpolation") + " " + message("error.parsing.empty_interpolation_escape")
+    } else if f == OnionParser::EmptyMultiLineInterpolationMarker() {
+      base = message("error.parsing.empty_interpolation")
+    } else if f == OnionParser::TooDeepInterpolationMarker() {
+      base = message("error.parsing.interpolation_too_deep", items1(OnionParser::MaxInterpBraceDepth()))
+    } else if f == OnionParser::InvalidStringEscapeMarker() {
+      base = message("error.parsing.invalid_string_escape")
+    } else if f == OnionParser::IntLiteralOutOfRangeMarker() {
+      base = message("error.parsing.int_literal_out_of_range")
+    } else if f == OnionParser::LongLiteralOutOfRangeMarker() {
+      base = message("error.parsing.long_literal_out_of_range")
+    } else if f == OnionParser::ByteLiteralOutOfRangeMarker() {
+      base = message("error.parsing.byte_literal_out_of_range")
+    } else if f == OnionParser::ShortLiteralOutOfRangeMarker() {
+      base = message("error.parsing.short_literal_out_of_range")
     } else {
       val args = new Object[2]
       args[0] = displayTokenImage(f)
       args[1] = expected
-      base = host.message("error.parsing.syntax_error", args)
+      base = message("error.parsing.syntax_error", args)
     }
     var hintExpected = expected
     if expectedAll != null { hintExpected = expectedAll as String }
@@ -157,10 +191,10 @@ final class OnionSourceParsing conforms SourceFileParsing {
     if parts == null { return "" }
     val ps = parts as List[String]
     val key = ps.get(0)
-    if ps.size() == 1 { return host.message(key) }
+    if ps.size() == 1 { return message(key) }
     val args = new Object[ps.size() - 1]
     for var i: Int = 1; i < ps.size(); i++ { args[i - 1] = ps.get(i) }
-    return host.message(key, args)
+    return message(key, args)
   }
 
   /** Control characters and EOF made visible in a message. */
@@ -170,22 +204,22 @@ final class OnionSourceParsing conforms SourceFileParsing {
   }
 
 public:
-  def this(host: ParsingHost) {
-    this.host = host
+  def this(maxErrorsPerFile: Int) {
+    this.maxErrorsPerFile = maxErrorsPerFile
   }
 
   def parseFile(source: InputSource, units: List[AST.CompilationUnit], problems: List[CompileError]): Unit {
     try {
       parseText(source, stripShebang(source.readText()), units, problems)
     } catch e: IOException {
-      problems.add(host.readError(source.name()))
+      problems.add(error(null, null, message("error.parsing.read_error", items1(source.name()))))
     } catch e: Error {
       if e is VirtualMachineError { throw e }
       // The lexer throws an Error for invalid source (a truncated unicode escape): a parse
       // error, not I0000.
       var message = "invalid source"
       if e.getMessage() != null { message = e.getMessage() }
-      problems.add(host.error(source.name(), new Location(1, 1), message))
+      problems.add(error(source.name(), new Location(1, 1), message))
     }
   }
 }

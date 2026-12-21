@@ -120,6 +120,17 @@ trait ASTBuilder {
   ): AST.AccessSection
 }
 
+/** The AST factory written in Onion (`OnionAstFactory.on`), loaded by name. */
+object AstFactory {
+  private lazy val implementation: Class[?] =
+    try Class.forName("onion.compiler.OnionAstFactory")
+    catch {
+      case e: ClassNotFoundException =>
+        throw new IllegalStateException("internal error: the AST factory (OnionAstFactory) is missing from this build", e)
+    }
+  def create(): ASTBuilder = implementation.getConstructor().newInstance().asInstanceOf[ASTBuilder]
+}
+
 /**
  * The AST factory the JavaCC parser calls. The work is done by `OnionAstFactory.on`
  * (docs/design/self-hosting-parsing.md); subclasses may override a factory method.

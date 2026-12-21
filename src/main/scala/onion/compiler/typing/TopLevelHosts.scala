@@ -9,7 +9,7 @@ import scala.jdk.CollectionConverters.*
 /**
  * A script's top level, field initializers and entry point, as the compiler calls the versions
  * written in Onion (`src/main/onion-late/onion/compiler/typing/OnionTopLevel.on`).
- * [[TopLevelTypingSupport]], [[ClassInitializerSupport]] and [[EntryPointSupport]] delegate
+ * The body pass, [[ClassInitializerSupport]] and [[EntryPointSupport]] delegate
  * here; the Onion classes are required.
  */
 trait EntryPoints {
@@ -26,24 +26,16 @@ trait ClassInitializers {
   def injectInstanceInitializers(host: ClassInitializerHost, classDef: ClassDefinition, initializers: java.util.List[ActionStatement]): Unit
 }
 
-trait TopLevelTyping {
-  def prepareUnit(host: TopLevelHost, unit: AST.CompilationUnit): PreparedTopLevel
-  def processToplevels(host: TopLevelHost, toplevels: Array[AST.Toplevel], prepared: PreparedTopLevel): Unit
-  def finishUnit(host: TopLevelHost, prepared: PreparedTopLevel): Unit
-}
-
 object TopLevelParts {
   private def load[A](name: String): A =
     try Class.forName("onion.compiler.typing." + name).getConstructor().newInstance().asInstanceOf[A]
     catch { case e: ClassNotFoundException => throw new IllegalStateException("internal error: " + name + ", written in Onion, is not on the classpath", e) }
   private lazy val entryPoints: EntryPoints = load("OnionEntryPoints")
   private lazy val classInitializers: ClassInitializers = load("OnionClassInitializers")
-  private lazy val topLevel: TopLevelTyping = load("OnionTopLevelTyping")
 
   /** The versions written in Onion; the compiler has no others. */
   def entryPointsInOnion: EntryPoints = entryPoints
   def classInitializersInOnion: ClassInitializers = classInitializers
-  def topLevelInOnion: TopLevelTyping = topLevel
 }
 
 /** A script's top level while it is typed: what goes into `start`, and what of it initializes a field. */
@@ -86,15 +78,7 @@ final class TopLevelHost(
   typing: Typing,
   unitContext: TypingUnitContext,
   entryPointSupport: EntryPointSupport,
-  translateFn: (AST.BlockElement, LocalContext) => ActionStatement,
-  processClassDeclaration: (AST.ClassDeclaration, LocalContext) => Unit,
-  processInterfaceDeclaration: (AST.InterfaceDeclaration, LocalContext) => Unit,
-  processRecordDeclaration: (AST.RecordDeclaration, LocalContext) => Unit,
-  processEnumDeclaration: (AST.EnumDeclaration, LocalContext) => Unit,
-  processExtensionDeclaration: AST.ExtensionDeclaration => Unit,
-  processFunctionDeclaration: (AST.FunctionDeclaration, LocalContext) => Unit,
-  processGlobalVariableDeclaration: (AST.GlobalVariableDeclaration, LocalContext) => Option[ActionStatement],
-  processTopLevelVarDeclaration: (AST.LocalVariableDeclaration, ClassDefinition, LocalContext) => Option[ActionStatement]
+  body: TypingBody
 ) {
   def toplevels(unit: AST.CompilationUnit): Array[AST.Toplevel] = unit.toplevels.toArray
   def useTopClassMapper(): Unit = typing.findTopClassMapper.foreach(unitContext.currentMapper = _)
@@ -121,19 +105,19 @@ final class TopLevelHost(
       CapturedVariableScanner.assignedInClosures(e, n => AssignedVariableScanner.scan(n))).toSet)
   }
 
-  def translate(node: AST.BlockElement, context: LocalContext): ActionStatement = translateFn(node, context)
-  def processClass(node: AST.ClassDeclaration, context: LocalContext): Unit = processClassDeclaration(node, context)
-  def processInterface(node: AST.InterfaceDeclaration, context: LocalContext): Unit = processInterfaceDeclaration(node, context)
-  def processRecord(node: AST.RecordDeclaration, context: LocalContext): Unit = processRecordDeclaration(node, context)
-  def processEnum(node: AST.EnumDeclaration, context: LocalContext): Unit = processEnumDeclaration(node, context)
-  def processExtension(node: AST.ExtensionDeclaration): Unit = processExtensionDeclaration(node)
-  def processFunction(node: AST.FunctionDeclaration, context: LocalContext): Unit = processFunctionDeclaration(node, context)
+  def translate(node: AST.BlockElement, context: LocalContext): ActionStatement = body.translate(node, context)
+  def processClass(node: AST.ClassDeclaration): Unit = body.processClassDeclaration(node)
+  def processInterface(node: AST.InterfaceDeclaration): Unit = body.processInterfaceDeclaration(node)
+  def processRecord(node: AST.RecordDeclaration): Unit = body.processRecordDeclaration(node)
+  def processEnum(node: AST.EnumDeclaration): Unit = body.processEnumDeclaration(node)
+  def processExtension(node: AST.ExtensionDeclaration): Unit = body.processExtensionDeclaration(node)
+  def processFunction(node: AST.FunctionDeclaration): Unit = body.processFunctionDeclaration(node)
   /** The field initializer a top-level `val`/`var` becomes; null when it becomes a plain statement. */
   def processTopLevelVar(node: AST.LocalVariableDeclaration, klass: ClassDefinition, context: LocalContext): ActionStatement =
-    processTopLevelVarDeclaration(node, klass, context).orNull
+    body.processTopLevelVarDeclaration(node, klass, context).orNull
   /** The initializer of a global variable; null when it has none. */
   def processGlobalVariable(node: AST.GlobalVariableDeclaration, context: LocalContext): ActionStatement =
-    processGlobalVariableDeclaration(node, context).orNull
+    body.processGlobalVariableDeclaration(node, context).orNull
   def attachStartAndMain(prepared: PreparedTopLevel): Unit =
     entryPointSupport.attachStartAndMain(prepared.klass, prepared.startMethod, prepared.statements,
       prepared.fieldInitStatements, prepared.context, prepared.argsType)

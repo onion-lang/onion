@@ -279,7 +279,7 @@ class Typing(config: CompilerConfig) extends AnyRef with Processor[Seq[AST.Compi
     for((unit, checks) <- heldBoundChecks) { session.activate(unit); checks.foreach(_()) }
     // Every unit's defaults are typed before any body, so a call may omit a default
     // declared later in its file or in another file (#2653).
-    val bodyPasses = source.map(unit => unit -> new onion.compiler.typing.TypingBodyPass(this, session.activate(unit)))
+    val bodyPasses = source.map(unit => unit -> onion.compiler.typing.TypingBody.create(this, session.activate(unit)))
     val defaultJobs = bodyPasses.flatMap { case (unit, pass) => pass.defaultJobs().map(unit -> _) }
     onion.compiler.typing.DefaultScheduling.run(defaultJobs)(u => session.activate(u))
     for((unit, pass) <- bodyPasses) { session.activate(unit); pass.run() }
@@ -331,13 +331,11 @@ class Typing(config: CompilerConfig) extends AnyRef with Processor[Seq[AST.Compi
     }
   }
   def processTyping(unit: AST.CompilationUnit): Unit = {
-    val pass = new onion.compiler.typing.TypingBodyPass(this, session.activate(unit))
+    val pass = onion.compiler.typing.TypingBody.create(this, session.activate(unit))
     onion.compiler.typing.DefaultScheduling.run(pass.defaultJobs().map(unit -> _))(u => session.activate(u))
     session.activate(unit)
     pass.run()
   }
-
-  // Typing body pass moved to onion.compiler.typing.TypingBodyPass
 
 
   def processDuplication(node: AST.CompilationUnit): Unit =

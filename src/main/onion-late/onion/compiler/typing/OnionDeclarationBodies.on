@@ -608,8 +608,8 @@ public:
   def setStaticInitializers(definition: TypedAST.ClassDefinition, initializers: java.util.List[TypedAST.ActionStatement]): void {
     definition.setStaticInitializers(initializers.toArray(new TypedAST.ActionStatement[0]))
   }
-  def processMethod(node: AST.MethodDeclaration): void { support.processMethodDeclaration().apply(node) }
-  def processConstructor(node: AST.ConstructorDeclaration): void { support.processConstructorDeclaration().apply(node) }
+  def processMethod(node: AST.MethodDeclaration): void { support.body().processMethodDeclaration(node) }
+  def processConstructor(node: AST.ConstructorDeclaration): void { support.body().processConstructorDeclaration(node) }
   def processExtensionMethod(node: AST.MethodDeclaration, receiverType: TypedAST.Type, definition: TypedAST.ClassDefinition): void {
     support.methodBodySupport().processExtensionMethodDeclaration(node, receiverType, definition)
   }

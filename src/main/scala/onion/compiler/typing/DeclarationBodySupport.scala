@@ -15,8 +15,7 @@ private[compiler] final class DeclarationBodySupport(
   val bodyContext: TypingBodyContext,
   val classInitializerSupport: ClassInitializerSupport,
   val methodBodySupport: MethodBodySupport,
-  val processMethodDeclaration: AST.MethodDeclaration => Unit,
-  val processConstructorDeclaration: AST.ConstructorDeclaration => Unit
+  val body: TypingBody
 ) {
 
   def processClassDeclaration(node: AST.ClassDeclaration): Unit = {

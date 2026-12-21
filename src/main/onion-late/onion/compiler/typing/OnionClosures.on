@@ -27,7 +27,7 @@ import {
  * lambda's body gives a value. Scala reaches it through the body pass; there is no Scala copy
  * (docs/design/self-hosting-lambdas.md).
  */
-final class OnionClosures conforms Closures {
+final class OnionClosures {
   val host: ClosureHost
   /** Memoized results, keyed by the lambda, its parameter types and what its body sees (#2452). */
   val returnInferenceMemo: HashMap[Object, Object]

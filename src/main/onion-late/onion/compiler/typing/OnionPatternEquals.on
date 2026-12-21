@@ -14,11 +14,8 @@ import {
  *   select x { case 1, 2, 3: ... }    x == 1 || x == 2 || x == 3
  *   case "a":                          an equals() call for a reference value
  *   case "a": on an Int scrutinee      E0000, the pattern does not fit the scrutinee
- *
- * It answers as `PatternMatchSupport` does, the Scala code that stays as the stand-in for a
- * compiler built without this class (docs/design/self-hosting-bootstrap.md, "late sources").
  */
-final class OnionPatternEquals conforms PatternEquals {
+final class OnionPatternEquals {
   val host: PatternHost
 
   static def none(): TypedAST.Term {

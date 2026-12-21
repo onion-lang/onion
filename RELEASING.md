@@ -106,7 +106,7 @@ Every release also publishes two artifacts to Maven Central:
 
 | Artifact | What it is |
 |---|---|
-| `org.onion-lang:onion` | The compiler, runtime library and tools as a normal library jar (not the fat jar), with a POM listing its dependencies: `scala3-library_3`, ASM, JLine, LSP4J, tomlj, coursier `interface`, ... |
+| `org.onion-lang:onion` | The compiler, runtime library and tools in a library jar. Its POM lists ASM, JLine, LSP4J, tomlj, coursier `interface` and other JVM dependencies. The compiler runs without Scala. |
 | `org.onion-lang:onion-llm` | The [LLM battery](docs/batteries/llm.md). Depends on `com.anthropic:anthropic-java`, and on `org.onion-lang:onion` as `provided` |
 
 Each comes with a `-sources.jar`, a `-javadoc.jar`, `.asc` signatures and `.md5`/`.sha1`

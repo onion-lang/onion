@@ -275,20 +275,18 @@ def main(name: String, count: Int = 3, loud: Boolean = false): void { ... }
 
 ## Architecture
 
-Onion was originally written in Java, and has been rewritten in Scala completely except
-the parser, which uses JavaCC.
-
-The post-parse compiler is now an explicit pipeline:
+Onion is self-hosting. Its compiler and command-line tools are written in Onion.
+A Java runtime library and a JavaCC-generated parser support the compiler on the JVM.
+You can compile and run programs without installing Scala.
 
 ```text
-Parsing -> Rewriting -> Typing -> TailCallOptimization
-        -> MutualRecursionOptimization -> TypedAstCodeGeneration -> backend.asm.AsmBackend
+Parsing -> Rewriting -> Typing -> Tail call optimization
+        -> Mutual recursion optimization -> ASM bytecode generation -> Contract checks
 ```
 
-- `Typing.scala` is the orchestration layer for header/outline/body/duplication passes, with per-unit state held in `typing.session.TypingSession` / `TypingUnitContext`.
-- Type name resolution now lives in `onion.compiler.typing.NameResolver`, with `NameMapper` retained only as a compatibility facade.
-- `TypedGenerating.scala` is now just a public legacy facade over `onion.compiler.codegen.legacy.TypedGeneratingBridge`; the main pipeline targets `onion.compiler.codegen.TypedAstCodeGeneration` and `onion.compiler.backend.asm.AsmBackend`.
-- `OnionCompiler` delegates execution and timing to `onion.compiler.pipeline.PipelineRunner` (its phase loop is written in Onion), which records timings for phase-by-phase compile profiles.
+- [OnionCompiler](src/main/onion-late/onion/compiler/OnionCompiler.on) delegates execution and timing to [PipelineRunner](src/main/onion-late/onion/compiler/pipeline/PipelineRunner.on).
+- [TypingRun](src/main/onion-late/onion/compiler/typing/TypingRun.on) processes declarations, members and bodies across all source files before checking duplicates, effects and contracts.
+- The build starts with a [seed compiler](bootstrap/seed/README.md) from this repository. Run `sbt 'testOnly *BootstrapFixpointSpec'` to check that the new compiler reproduces the class files for both [Onion source trees](src/main/onion/README.md) byte for byte.
 
 ## Tools
 

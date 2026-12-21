@@ -28,3 +28,33 @@ candidate applies at all. `-Donion.specificity=scala` forces the Scala stand-in,
 | Check | Result |
 |---|---|
 | Same class files, errors and warnings as the stand-in | the whole suite with `-Donion.standins=check`: no difference |
+
+## Typing: string interpolation and `+`
+
+The first expression forms typed by Onion code:
+
+- `"a #{x} b"`: `OnionStringInterpolations.on` (`-Donion.interpolation=scala` forces the stand-in)
+- `a + b`, numeric, an operator method, or concatenation: `OnionAdditions.on` (`-Donion.addition=scala`)
+
+They reach the typing in progress through `BodyHost`, a small Scala class: typing a
+subexpression, loading a class, finding a method, reporting an error. The later expression
+ports share it. Each Onion part is created once per typing pass, like the Scala class it
+stands beside, so its caches (`append` by type, `String.concat`) last as long.
+
+| Check | Result |
+|---|---|
+| Same class files, errors and warnings as the stand-in | the whole suite with `-Donion.standins=check`: no difference |
+
+## Typing: `try`, `synchronized`, casts, `is` and `!!`
+
+- `try` (resources, catch clauses, finally) and `synchronized`: `OnionTryExpressions.on`
+  (`-Donion.tryexpressions=scala` forces the stand-in, `TryExpressionTyping`)
+- `x as T`, `x is T`, `x!!`, and whether a cast is valid at all: `OnionCasts.on`
+  (`-Donion.casts=scala`; the stand-in stays in `ExpressionFormTyping`)
+
+`BodyHost` grew what these reach: a scope of the local context, the control-flow helpers
+(block typing, branch joins, statements), the catch clauses of a `try`, and W0011.
+
+| Check | Result |
+|---|---|
+| Same class files, errors and warnings as the stand-in | the whole suite with `-Donion.standins=check`: no difference |

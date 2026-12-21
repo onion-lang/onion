@@ -821,3 +821,30 @@ stand-in and compared on the spot.
 | Same text over the suite | the whole suite with `-Donion.standins=check`: no difference |
 
 No new gap.
+
+## `onion fmt` and `onion migrate`
+
+Both tools' logic is written in Onion:
+
+- `src/main/onion-late/onion/tools/format/OnionSourceFormatting.on`: the formatter behind
+  `onion fmt` and the language server's format-on-save, plus the token signature that proves a
+  format changed only whitespace.
+- `src/main/onion-late/onion/tools/migrate/OnionMigrationRules.on` and
+  `OnionMigrateCommand.on`: all of `onion migrate`, the rewrite rules (`ret` → `yield`,
+  `self` → `this`, `OnionMath::randomInt` → `Rand::nextInt`, `FunctionN[...]` → an arrow,
+  `law`/`example` → a contract predicate) and the command that decides by compiling which
+  rewrites to keep.
+
+Neither tool runs while the compiler builds its late sources, so nothing stands in for them:
+the Scala rules were held to the Onion ones over the whole suite with
+`-Donion.standins=check` (#3692) and then deleted. What is left in Scala is how the CLI
+reaches them (`OnionFormatter`, `MigrateCommand`) and one call into the compiler
+(`MigrateGlue.check`); `OnionFormatter` also keeps the record of why the formatter's rules
+are what they are.
+
+| Check | Result |
+|---|---|
+| Same answers as the Scala rules, before they were deleted | #3692: parity specs over every Onion source in the repository, and the whole suite with `-Donion.standins=check` |
+| Behaviour | `OnionFormatterSpec`, `FormatCommandSpec`, `LspFormattingSpec`, `MigrateCommandSpec`, `OneRandomIntSpec` |
+
+No new gap.

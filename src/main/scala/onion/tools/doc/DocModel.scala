@@ -35,7 +35,11 @@ object DocModel {
    * @param sourceText the raw `.on` source
    * @param sourceName a display name for the file (used in the model)
    */
-  def fromSource(sourceText: String, sourceName: String): DocFile = {
+  def fromSource(sourceText: String, sourceName: String): DocFile =
+    DocGeneration.answer(_.model(sourceText, sourceName), standInFromSource(sourceText, sourceName))
+
+  /** [[fromSource]] in Scala: the stand-in for the Onion code. */
+  def standInFromSource(sourceText: String, sourceName: String): DocFile = {
     val parser = OnionParser.create(sourceText)
     parser.enableErrorRecovery(100)
     val unit = parser.unit()
@@ -129,7 +133,7 @@ object DocModel {
     val result = scala.collection.mutable.Map[Int, DocComment]()
     for (b <- blocks) {
       val declLine = firstCodeLineAfter(b.endLine + 1)
-      if (declLine > 0) result(declLine) = DocComment.parse(b.raw)
+      if (declLine > 0) result(declLine) = DocComment.standInParse(b.raw)
     }
     result.toMap
   }

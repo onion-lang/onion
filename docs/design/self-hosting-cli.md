@@ -97,8 +97,11 @@ They never run while the compiler builds, so they need no stand-in: the Scala ve
 | Process-cold and persistent-REPL scenarios | `onion/tools/readiness/benchmark/{ProcessColdScenario,PersistentReplScenario}.on` | `ProcessColdScenario`, `PersistentReplScenario` |
 | Absolute performance policy | `onion/tools/readiness/policy/PerformancePolicy.on` | `AbsolutePerformancePolicy.evaluate`, `budgets()`; `PolicyCheckStatus`, `PolicyOverallStatus` |
 
-Kept in Scala, because they use the compiler: `FreshCompileScenario` and `CompileScenarioCatalog`
-(`src/main/scala/onion/tools/readiness/benchmark/FreshCompileScenario.scala`).
+The compile scenarios use the compiler, so they are a late source:
+`onion-late/onion/tools/readiness/benchmark/FreshCompileScenario.on` (`FreshCompileScenario`,
+`CompileScenarioCatalog.of`, and `DefaultScenarioCatalog`, which `BenchmarkRunner` loads by name).
+`onion migrate`'s entry point (`MigrateCommand.run`) is a late source too
+(`onion-late/onion/tools/migrate/MigrateCommand.on`).
 
 Notes:
 

@@ -10,6 +10,7 @@ Each keeps its Scala class as the stand-in, and `-Donion.standins=check` compare
 | `m(..)` answered by a static import | `OnionStaticImportCalls` | `StaticImportMethodCallSupport` | `-Donion.staticimportcalls=scala` |
 | `super.m(..)` | `OnionSuperCalls` | `SuperMethodCallSupport` | `-Donion.supercalls=scala` |
 | `obj.m(..)` | `OnionInstanceCalls` | `InstanceMethodCallSupport` | `-Donion.instancecalls=scala` |
+| what every call shares | `OnionMethodCallLogic` | `MethodCallTyping` | `-Donion.methodcalls=scala` |
 
 What the Onion code decides:
 
@@ -21,6 +22,9 @@ What the Onion code decides:
   type for a call with an untyped lambda (#2667).
 - **Super calls:** the superclass method or an interface's default one (#2675), E0013 and
   abstract-method errors, and the synthetic accessor a closure calls (#2636).
+- **Shared logic:** the single method of a set (E0005, E0013, E0006), method type
+  arguments, the walk over candidates, the target-typed retyping before a call is built
+  (#3067), `getX`/`isX` names, and the arguments typed ahead of an untyped lambda.
 - **Instance calls:** accessible overloads first (#2818), then an extension, then a bean
   getter, and record `copy`.
 
@@ -36,5 +40,5 @@ Notes:
 | Check | Result |
 |---|---|
 | Call-related specs under `-Donion.standins=check` | 2127 pass |
-| Whole suite under `-Donion.standins=check` | 16513 pass, no disagreement |
-| `testFull` in en and ja | 16513 pass each |
+| Whole suite under `-Donion.standins=check` | 16513 pass, no disagreement (16620 with the shared logic) |
+| `testFull` in en and ja | 16513 pass each (16620 with the shared logic) |

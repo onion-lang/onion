@@ -8,7 +8,7 @@ the delivered implementation took a **simpler route than the side-channel plan
 below**: each constraint becomes a real, nullable dictionary parameter defaulted
 to `null` (so a call type-checks with the existing default-argument machinery),
 the body calls it via `dict!!.method(...)`, and the shared call builder
-(`MethodInvocationBuilderSupport.buildResolvedCall`) fills those trailing slots
+(`OnionInvocationBuilder.buildResolvedCall`) fills those trailing slots
 after inference with `new <instance>()` — or forwards the caller's own dictionary
 when the type is still abstract. **No codegen changes were needed.** Remaining for
 later stages: built-in `Numeric`/`Eq`/`Ord`/`Show` prelude, class-level `[T: C]`
@@ -245,7 +245,7 @@ Concrete steps (each should keep the build green):
    `DictionaryCall(dictIndex, method, args)` instead of the ground `new
    <mangled>().m(...)` lowering (which Rewriting still does for ground types). The
    ground path is unchanged.
-4. **Call site — one central spot.** `MethodInvocationBuilderSupport.buildResolvedCall`
+4. **Call site — one central spot.** `OnionInvocationBuilder.buildResolvedCall`
    is the shared builder for **every** call path (unqualified / instance / super /
    static / extension). After `methodSubst` pins each `T`, append one term per
    `method.dictionaryParameters`: for a ground `T`, `new <mangled instance>()`

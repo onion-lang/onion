@@ -135,17 +135,16 @@ makes it nullable. An empty `[]` or `[:]` is typed after its siblings, from thei
   - named arguments, defaults, untyped lambda arguments and the written order of named
     arguments (#2767): `OnionArgumentHelpers`, beside `ArgumentHelpers`
   - checking and packing a call's arguments (varargs, Java callees, named calls):
-    `OnionCallArguments`, beside `CallArgumentTypingSupport`
-  - E0005 and the ambiguity errors with their hints: `OnionCallReporting`, beside
-    `MethodCallReportingSupport`
-  - `p.copy()` and `p.copy(y = 9)` on a record: `OnionRecordCopy`, beside `RecordCopySupport`
+    `OnionCallArguments`
+  - E0005 and the ambiguity errors with their hints: `OnionCallReporting`
+  - `p.copy()` and `p.copy(y = 9)` on a record: `OnionRecordCopy`
   - the overload for a call with untyped lambda arguments: `OnionCallFallback`, beside
     `MethodCallFallbackSupport`
 
 They have no Scala host: three reach classes in the same file (`CallArgumentReach`,
 `CallReportingReach`, `CallReach`) reach the typing state directly. One overload choice made over
-Scala collections stays in `CallSupportGlue` (`CallSupports.scala`). The Scala classes keep
-their signatures, so their callers do not change.
+Scala collections stays in `CallSupportGlue` (`CallSupports.scala`). `MethodCallTyping` holds
+the Onion parts through their traits; the Scala wrapper classes are deleted.
 
 | Check | Result |
 |---|---|
@@ -161,8 +160,8 @@ check. The E0003 hints (the qualified form, E0124 for a class name) are there to
 
 ## Typing: building a resolved call
 
-- `OnionInvocationBuilder.on` (`MethodInvocationBuilderSupport` only delegates; its Scala
-  stand-in is deleted): a call's method type arguments, the dictionaries a
+- `OnionInvocationBuilder.on` (its Scala stand-in and wrapper are deleted;
+  `MethodCallTyping` holds it through the `InvocationBuilder` trait): a call's method type arguments, the dictionaries a
   `[T: Trait]` method takes (an instance class, or the caller's own dictionary), and the cast
   of the result, which stays nullable after `?.`.
 - Its Scala host is `InvocationBuilderHost.scala`.

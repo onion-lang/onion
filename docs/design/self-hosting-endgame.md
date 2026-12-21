@@ -1,4 +1,4 @@
-# Self-hosting: the last Scala
+# Self-hosting: status and verification
 
 ## Status
 
@@ -7,9 +7,9 @@
 | Compiler and command-line tools | Onion (`src/main/onion`, `src/main/onion-late`) |
 | Build, release, changelog, evolution gate and docs site | Onion scripts, run by the [seed](self-hosting-bootstrap.md) |
 | Tests | Onion (`src/test/onion`) |
-| Runtime library | Onion and Java (`src/main/java`); the Java part is being ported separately |
+| Runtime library and `onion-llm` | Onion (`src/main/onion/onion`, `batteries/llm`) |
 
-Scala, sbt and Python are gone from the repository. A JDK is the only thing a build needs.
+Scala, Java, sbt and Python sources are gone from the repository. A JDK is the only thing a build needs.
 
 ## Verification checklist
 

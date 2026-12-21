@@ -300,8 +300,8 @@ and compare fixed-date archives byte for byte.
 
 ## Architecture
 
-Onion is self-hosting. Its compiler, command-line tools, build and tests are written in Onion.
-A Java runtime library supports the compiler on the JVM.
+Onion is self-hosting. Its compiler, runtime library, command-line tools,
+build and tests are written in Onion. It compiles to JVM bytecode, so a JDK is all it needs.
 
 ```text
 Parsing -> Rewriting -> Typing -> Tail call optimization
@@ -323,7 +323,7 @@ You need only a JDK (17 or later). [`build.on`](build.on) is an Onion script, ru
 - `./build.on test-onion` runs only the [core suites](src/test/onion/tests), written with the built-in [FunSuite](docs/tools/project-cli.md#named-tests-in-onion).
 - `./build.on test-llm` tests the LLM battery alone and writes `target/standalone/onion-llm.jar`.
 - `./build.on test-bootstrap` checks that the new compiler reproduces the class files for both [Onion source trees](src/main/onion/README.md) byte for byte.
-- `./build.on maven` builds and verifies binaries, source archives, Javadoc and POMs for both Maven modules under `target/standalone/maven`. The default version is `0.0.0-local`. This command does not sign or upload files.
+- `./build.on maven` builds and verifies binaries, source archives, API pages and POMs for both Maven modules under `target/standalone/maven`. The default version is `0.0.0-local`. This command does not sign or upload files.
 
 ## Tools
 

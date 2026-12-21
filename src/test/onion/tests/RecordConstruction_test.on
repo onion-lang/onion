@@ -1,0 +1,77 @@
+import { regression.CorpusSuite }
+
+/** `record R(..) { def this { .. } }`: a block in the canonical constructor, over the components. */
+class RecordConstructionSpec extends CorpusSuite {
+  static val INTERVAL: String = """
+record Interval(lo: Int, hi: Int = 10) {
+public:
+  def this { if lo > hi { throw new IllegalArgumentException("lo > hi: " + lo + ", " + hi) } }
+  def width(): Int = hi - lo
+}
+"""
+
+  def prints(expected: String, source: String): void {
+    val captured = captureScript(source, "None", [])
+    assertEquals(captured.output().trim(), expected)
+  }
+
+  def fails(source: String): void {
+    val captured = captureScript(source, "None", [])
+    assert(!captured.result().succeeded(), source)
+    assert(captured.output().contains("E0089"), captured.output())
+  }
+
+public:
+  def this {
+    test("the components are stored after the block") {
+      prints("8", INTERVAL + "println(new Interval(hi = 10, lo = 2).width())")
+      prints("Interval(lo=1, hi=10)", INTERVAL + "println(new Interval(1))")
+    }
+    test("a construction the block refuses throws, through copy too") {
+      val attempt = "try { println(ACTION) } catch e: IllegalArgumentException { println(e.getMessage()) }"
+      prints("lo > hi: 3, 1", INTERVAL + attempt.replace("ACTION", "new Interval(3, 1)"))
+      prints("lo > hi: 1, 0", INTERVAL + attempt.replace("ACTION", "new Interval(1).copy(hi = 0)"))
+    }
+    test("assigning to a component changes what is stored, from a lambda too") {
+      prints("[a] 4", """
+record Tags[T](items: List[T], size: Int) {
+public:
+  def this {
+    items = List::copyOf(items)
+    val count: () -> Int = () -> { size = size + 1; size }
+    count()
+  }
+}
+val given = new java.util.ArrayList[String](["a"])
+val tags = new Tags[String](given, 3)
+given.add("b")
+println(tags.items() + " " + tags.size())
+""")
+    }
+    test("a local of the block is not visible to the stores") {
+      prints("2 R(n=1)", "record R(n: Int) { public: def this { val m = n * 2; print(m + \" \") } }\nprintln(new R(1))")
+    }
+    test("E0089 a second one, one with parameters, one with a return, one with no components") {
+      fails("record R(n: Int) { public: def this { } def this { } }")
+      fails("record R(n: Int) { public: def this(n: Int) { } }")
+      fails("record R(n: Int) { public: def this { if n > 0 { return } } }")
+      fails("record R() { public: def this { } }")
+    }
+    test("a record from a class file destructures by its dotted name") {
+      prints("1", """
+val r: Outcome[Int] = Outcome::bad(Defect::of("p", "a number", "x"))
+println(select r { case Outcome.Ok(v): 0; case Outcome.Bad(ds): ds.size })
+""")
+    }
+    test("throws of a type parameter names its bound, and keeps the parameter in the signature") {
+      foreach m in Option::class.getMethods().toList {
+        if m.getName() == "orElseThrow" && m.getParameterCount() == 1 {
+          assertEquals(m.getExceptionTypes()[0], Throwable::class)
+          assertEquals(m.getGenericExceptionTypes()[0].getTypeName(), "E")
+        }
+      }
+    }
+  }
+}
+
+new RecordConstructionSpec().run()

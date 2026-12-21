@@ -1,9 +1,8 @@
 # Repository Guidelines
 
 ## Project Structure & Module Organization
-- `src/main/onion/onion/` contains early Onion sources (trees, class tables, scanner, standard library and tools).
+- `src/main/onion/onion/` contains early Onion sources (trees, class tables, scanner, runtime and standard library, tools).
 - `src/main/onion-late/onion/` contains the compiler pipeline (parsing, rewriting, typing, ASM code generation, contract checks) and CLI entry points.
-- `src/main/java/onion/` provides runtime support (`IO`, `FunctionN`, collections helpers).
 - `src/main/onion-late/onion/compiler/parser/OnionFastParser.on` is the parser; `docs/grammar.txt` sketches the grammar.
 - `src/main/resources/` contains compiler resources (default static imports, messages).
 - `src/test/onion/tests/` contains the test suites and `src/test/onion/src/` their helpers; `src/test/run/` has sample programs used by tests.

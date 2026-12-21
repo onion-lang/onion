@@ -1785,6 +1785,7 @@ public:
 ```
 
 修正: static なファクトリメソッドを使ってください（`static def of(a: Int): R = new R(a, 0)`）。
+成分を検査したいときは、パラメータも `return` もない `def this { ... }` を 1 つ書けます（record のみ）。
 
 ### `E0090` — コンストラクタ委譲より前の `this`
 

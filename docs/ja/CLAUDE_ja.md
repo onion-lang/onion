@@ -4,7 +4,7 @@
 
 ## プロジェクト概要
 
-Onionは、JVMバイトコードにコンパイルされる静的型付けのオブジェクト指向プログラミング言語です。コンパイラ、CLI、ビルド、テストは Onion 自身で書いています。ランタイムライブラリの一部には Java を使います。
+Onionは、JVMバイトコードにコンパイルされる静的型付けのオブジェクト指向プログラミング言語です。コンパイラ、ランタイムライブラリ、CLI、ビルド、テストは Onion 自身で書いています。
 
 **構成:**
 - Java: JDK 17 以降。ほかに必要なものはありません。クラスファイルは 17 向けです
@@ -174,11 +174,11 @@ Onionコンパイラは、古典的なコンパイラアーキテクチャに従
 - `CompilationReporter.on`（late source）- ユーザー向けエラーフォーマット
 
 **ランタイムサポート:**
-- `onion/Function0.java` から `Function10.java` まで - クロージャ用の関数インターフェース
-- `onion/IO.java` - Onionプログラム用のI/Oユーティリティ
+- `onion/Function0.on` から `Function10.on` まで - クロージャ用の関数インターフェース
+- `onion/IO.on` - Onionプログラム用のI/Oユーティリティ
 - `OnionClassLoader.on` - コンパイルされたクラス用のカスタムクラスローダー
 
-**標準ライブラリ** (`src/main/java/onion/`, `src/main/onion/onion/`):
+**標準ライブラリ** (`src/main/onion/onion/*.on`、`module onion`):
 - `IO` - コンソールI/O (println, readLine)
 - `Strings` - 文字列ユーティリティ
 - `Rand` - 乱数生成 (int, long, double, boolean, nextInt, shuffle)
@@ -223,7 +223,7 @@ Onionコンパイラは、古典的なコンパイラアーキテクチャに従
 `//> using dep "org.onion-lang:onion-<name>:<version>"`、プロジェクトからは
 `[dependencies]` で取り込む。`./build.on test-llm` でテストする。
 `docs/batteries/`（英語）・`docs/ja/batteries/`（日本語）に個別にドキュメントがある。
-最初の battery である `onion-llm`（`batteries/llm/src/main/java/onion/llm/Llm.java`）は、
+最初の battery である `onion-llm`（`batteries/llm/src/main/onion/onion/llm/Llm.on`）は、
 Anthropic Messages API 経由で Claude を呼び出し、応答を `Shape` 型付きのレコードとして返す。
 
 ## テスト
@@ -344,7 +344,7 @@ Co-Authored-By: ...
   - `OnionTailCallOptimization.on` - 末尾再帰 → ループ変換
   - `OnionMutualRecursionOptimization.on` - `@TailRecursive` 相互再帰グループ → ステートマシン
 - **パーサー**: `src/main/onion-late/onion/compiler/parser/OnionFastParser.on`
-- **ランタイムライブラリ**: `src/main/java/onion/` (Java)、`src/main/onion/onion/` (Onion)
+- **ランタイムライブラリ**: `src/main/onion/onion/`
 - **Batteries（オプションライブラリ）**: `batteries/` (例: `batteries/llm/`)
 - **ツール (CLI)**: `src/main/onion/onion/tools/`, `src/main/onion-late/onion/tools/`
 - **テスト**: `src/test/onion/tests/`、ヘルパーは `src/test/onion/src/`
@@ -523,7 +523,7 @@ try {
 | `else if condition { }` | ✓ 正しい - `else if`チェーンはサポートされている（式としても使える） |
 | `switch value { case 1: }` | `select value { case 1: }` - `switch`ではなく`select` |
 | `case s: String:`（Java/Scala流パターン） | `case s is String:` - 型パターンは`is`を使う。sealedの網羅性チェック（E0042）が適用される |
-| `case o is Result.Ok:`（ネストしたJava型）は未対応？ | ✓ 正しい - 型パターンにはネストしたJavaクラスをドット区切りで書ける（`Result.Ok`、`onion.Outcome.Bad`、`Map.Entry`、さらに深い`a.B.C.D`）。束縛はスクルーティニーの型引数を復元し、Javaの`sealed ... permits`なスクルーティニーにもE0042の網羅性チェックが効く。Javaのレコードは型でのみマッチする（`case Ok(v)`の分解はOnionのレコード専用） |
+| `case o is Result.Ok:`（ネストしたJava型）は未対応？ | ✓ 正しい - 型パターンにはネストしたJavaクラスをドット区切りで書ける（`Result.Ok`、`onion.Outcome.Bad`、`Map.Entry`、さらに深い`a.B.C.D`）。束縛はスクルーティニーの型引数を復元し、Javaの`sealed ... permits`なスクルーティニーにもE0042の網羅性チェックが効く。クラスファイルのレコードも、ドット区切りの名前で分解できる（`case Result.Ok(v)`） |
 | `case Add(l, n is Num):` のようなネストした型パターン？ | ✓ 正しい - 型パターンはデストラクチャリングの中にネストでき、束縛された値は絞り込まれた型として使える。レコードでない要素にも使える（`case Wrap(s is String)`） |
 | `case Circle(r):` は非サポート？ | ✓ 正しい - レコードのデストラクチャリングパターンは動作する。`case x when guard:` も使える |
 | `for (int i = 0; ...)` | `for var i: Int = 0; ...` - 括弧なし |
@@ -613,7 +613,8 @@ try {
 | ADT（直和型）のenum？ | `enum Shape { case Circle(radius: Double); case Square(side: Double); case Origin; public: def area(): Double = select this { case c is Circle: ...; case o is Origin: 0.0 } }` - `case` キーワードで宣言する各ケースがそれぞれのフィールドを持つ。sealedインターフェース＋ケースごとのrecordに脱糖され、`select` の網羅性チェック（E0042）が適用される。フィールドが無いケース（シングルトン）は `new Origin()` で作るゼロフィールドrecordになる。`case`-enumは `java.lang.Enum` ではなくsealed階層（`values()`/`ordinal()` は無い）。共有パラメータと `case` ケースの混在はエラー |
 | ジェネリックなADT enum？ | `enum Opt[T] { case Some(value: T); case Nothing }` - 型パラメータは生成されるsealedインターフェースと各ケースのrecordに伝播する。型パターンはスクルーティニーの型引数を復元するので、`Opt[String]` から `Some` をマッチさせると `Some[String]` が束縛され、`s.value()` は `String` になる。*homogeneous*（データを持たない）enumは型パラメータを取れない（`java.lang.Enum`になるため） |
 | `case Ping(id: Int) derive!(Json)` / `case Leaf { def f() ... }` / `case X(...) from re"..."` | `case` には本体も節も付けられない（ヒント付きの構文エラー）。そのケースは enum の外で record として宣言する: `record Ping(id: Int) [from re"..."] [derive!(Json)] conforms Msg { public: def ... }`（`from`/`derive!` は `conforms` の前。メソッドは `public:` の下）。ジェネリックな enum では型パラメータを両側に書く: `record Some[T](value: T) conforms Opt[T]`。sealed集合に加わるので `select` には引き続き列挙が必要（E0042） |
-| `onion.Result`/`Option`/`Outcome`をケースでマッチ？ | `select r { case o is Result.Ok: o.value(); case e is Result.Err: e.error() }`（`Option.Some`/`Option.None`、`Outcome.Ok`/`Outcome.Bad`も同様） - sealedなJavaインターフェースにネストしたJavaレコード。型でマッチし（`Result.Ok(v)`の分解は不可）、スクルーティニーの型引数で束縛され、全ケースをそろえれば網羅的 |
+| レコードの成分を検査する（Javaのコンパクトコンストラクタ） | `record Interval(lo: Int, hi: Int) { public: def this { if lo > hi { throw ... } } }` - パラメータも`return`もない`def this`を1つ書ける。成分が格納される前に実行され、成分に代入すると格納される値が変わる。それ以外の`def this`はE0089 |
+| `onion.Result`/`Option`/`Outcome`をケースでマッチ？ | `select r { case o is Result.Ok: o.value(); case e is Result.Err: e.error() }`（`Option.Some`/`Option.None`、`Outcome.Ok`/`Outcome.Bad`も同様） - sealedなインターフェースにネストしたレコード。型でマッチするか分解でき（`case Result.Ok(v): v`）、スクルーティニーの型引数で束縛され、全ケースをそろえれば網羅的 |
 | レコードから手でパーサーを書く | `record R(...) from re"..."` - `R::parse(s): R?`（アンカー一致、非マッチ/変換失敗はnull）と `R::parseAll(text): List` を合成する。`from` は `conforms` より前に書く |
 | `null` ではなく失敗理由すべてが欲しい、あるいはレコード1つに複数の境界を名付けたい？ | `record R(...) { shape name = re"..." }` - `R::name(): onion.Shape[R]` を合成する。`.parse(s)` は `Outcome[R]`（値、またはそれが得られなかった全理由を `Defect` として保持する）を返し、可逆な場合は `.print(v)` で書き戻せる。`shape` 節はレコード1つに複数付けられる（正規表現以外に `shape name = json`/`config` という書式指定も可）。`from re"..."` と共存できる |
 | `shape doc = json` のレコードにリストや入れ子のオブジェクトを持たせたい？ / LLM の構造化出力用の JSON Schema が欲しい？ | `record S(tags: List[String], owner: Action, acts: List[Action], note: String?) { shape doc = json }` - json shape （json だけ。正規表現/yaml/config はスカラーのままで、それ以外は句を名指しする E0061）はスカラーの `List[S]`、自身の json shape を宣言したレコード `R`（その最初の json shape で読む）、`List[R]`、`T?`（キーの欠落または null）も読む。欠陥は `acts[2].owner` のようなパスを持つ。`S::doc().jsonSchema()` は JSON Schema のテキストを返し（閉じたオブジェクト、`required` は null 非許容の成分）、`hasJsonSchema()` が true になるのは json shape だけ |

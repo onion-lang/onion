@@ -9,13 +9,12 @@ needs only a JDK.
 
 `./build.on build` does this:
 
-1. The seed compiles `src/main/onion` into temporary early classes. `javac` compiles the
-   runtime library against them.
+1. The seed compiles `src/main/onion` into temporary early classes.
 2. The seed compiles `src/main/onion-late` with
    `-Donion.bootstrap.classpathFirst=true`. The checkout's classes take
    precedence over classes of the same name in the seed.
 3. The compiler assembled from those outputs recompiles the early sources.
-   The resulting classes, late classes and Java classes go into `onion.jar`.
+   The resulting classes and the late classes go into `onion.jar`.
    Neither the seed nor the temporary early classes ship.
 
 `./build.on test-bootstrap` then recompiles both trees using the complete compiler.

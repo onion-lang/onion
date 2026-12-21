@@ -55,9 +55,8 @@ target\standalone\dist\bin\onion.bat run\Hello.on
 ## ビルドの仕組み
 
 1. シードが `src/main/onion` をコンパイルします。
-2. `javac` がランタイムの Java 部分 `src/main/java` をコンパイルします。
-3. シードがこれらのクラスを参照して `src/main/onion-late` をコンパイルします。
-4. 新しいコンパイラが `src/main/onion` をもう一度コンパイルします。
+2. シードがこれらのクラスを参照して `src/main/onion-late` をコンパイルします。
+3. 新しいコンパイラが `src/main/onion` をもう一度コンパイルします。
 
 どちらの Onion ツリーでも、シードが理解できる構文だけを使えます。順序の理由は
 [`src/main/onion/README.md`](https://github.com/onion-lang/onion/blob/main/src/main/onion/README.md)

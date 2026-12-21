@@ -143,7 +143,7 @@ val display: String = name ?: "unknown"  // Elvis operator for default value
 ## Project History
 
 Onion began in Java in 2005. Today the compiler, the tools, the tests and the build are
-written in Onion, and the compiler compiles its own sources. Part of the runtime is still Java.
+written in Onion, and the compiler compiles its own sources. The runtime library is Onion too.
 
 1. **Parsing** - The handwritten Onion parser produces an untyped AST.
 2. **Rewriting** - AST normalization and transformation

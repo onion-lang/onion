@@ -4,16 +4,15 @@
 
 The owner (Kota, GitHub `kmizu`) wants all of Onion written in Onion.
 
-- **Done:** the compiler, the command-line tools, the build and the tests. Scala, sbt and
-  Python are gone from the repository.
-- **In progress, on another branch:** the Java runtime library (`src/main/java`).
+- **Done:** the compiler, the runtime library, the command-line tools, the build and the tests.
+  Scala, Java, sbt and Python sources are gone from the repository.
 
 ## Where things are
 
 | What | Where |
 |---|---|
-| Sources compiled before Java | `src/main/onion` |
-| Sources compiled against this checkout's Java and early Onion classes | `src/main/onion-late` |
+| Sources compiled first: runtime library, trees, scanner | `src/main/onion` |
+| Sources compiled against those: compiler phases, CLI | `src/main/onion-late` |
 | Tests and their helpers | `src/test/onion/tests`, `src/test/onion/src` |
 | Build | `build.on`; the release script is `project/release.on` |
 | Seed compiler (stage 0) | `bootstrap/seed/onion-seed.jar` |

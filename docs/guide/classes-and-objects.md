@@ -242,8 +242,23 @@ so neither `this` nor a field can be read inside `: this(...)` or `extends B(...
 (`E0090`); pass a parameter or a constant instead. A closure in that position is
 fine -- it captures `this` and runs later. Two constructors delegating to each other
 in a cycle are rejected (`E0088`) rather than left to overflow the stack at `new`.
-Records and enums have their canonical constructor and cannot declare `def this`
+Records and enums have their canonical constructor and cannot declare another
 (`E0089`).
+
+A record may check its components in a `def this` without parameters:
+
+```onion
+record Interval(lo: Int, hi: Int) {
+public:
+  def this {
+    if lo > hi { throw new IllegalArgumentException("lo > hi") }
+  }
+}
+```
+
+- It runs on every construction, `copy` included, before the components are stored.
+- It sees the components as variables. Assigning to one changes what is stored.
+- It cannot contain `return`, and a record has at most one (`E0089`).
 
 The primary constructor is always public. A class that wants a private constructor
 -- the factory-method pattern -- declares no primary and uses `def this` in the

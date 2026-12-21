@@ -8,6 +8,7 @@ the two (see [self-hosting-bootstrap.md](self-hosting-bootstrap.md), "Late sourc
 |---|---|---|
 | Default arguments | `OnionParameterDefaults.on` | `-Donion.parameterdefaults=scala` |
 | Constructor delegation | `OnionConstructorBodies.on` | `-Donion.constructorbodies=scala` |
+| Body setup | `OnionMethodBodies.on` | `-Donion.methodbodies=scala` |
 
 ## Default arguments
 
@@ -35,5 +36,24 @@ A constructor's `: Super(args)` or `: this(args)` picks the constructor it calls
   fitted from the arguments (#3006).
 - `this` before the delegation is E0090. An inaccessible super constructor is E0013.
 - `null` passed to a non-null parameter warns with W0012.
+
+## Body setup
+
+Every method, constructor and extension method body is typed in a context built the same way:
+
+- Each parameter is bound. One the body never assigns narrows like a `val` (#273).
+- A parameter that a closure captures while the body assigns it lives in a box (#2335).
+- Defaults typed ahead of the bodies are reused, so their parameters count as used.
+- An extension method binds its receiver as an immutable `this`.
+
+After the body:
+
+- A value-returning body that can end without `return` is an error. It names the last line
+  when that line's value fits the return type (#3605).
+- Under `--contracts runtime`, a constructor checks the class's `invariant` after its body.
+  A body with its own `return` is not checked and warns W0026 instead.
+
+The contract clauses (`requires`, `ensures`, `invariant`, `history`) are still typed by the
+Scala code.
 
 The Onion code reaches the typing through `MethodBodyHost`.

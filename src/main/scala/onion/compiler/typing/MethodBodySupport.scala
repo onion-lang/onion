@@ -18,10 +18,20 @@ private[compiler] final class MethodBodySupport(
   resolveConstructorWithNamedArgs: (AST.Node, List[AST.Expression], ClassType, LocalContext, Array[Term]) =>
     Option[(ConstructorDefinition, Array[Term], Array[AST.Node])]
 ) {
-  private lazy val host = new MethodBodyHost(typing, unitContext, bodyContext, this, typed, processAssignable, typedTerms, resolveConstructorWithNamedArgs)
+  private lazy val host = new MethodBodyHost(typing, unitContext, bodyContext, this, typed, processAssignable, typedTerms, resolveConstructorWithNamedArgs, translate, addReturnNode)
   private lazy val defaults: ParameterDefaults = ParameterDefaults.create(host)
   private lazy val constructorBodies: ConstructorBodies = ConstructorBodies.create(host)
   private def defaultsInOnion: ParameterDefaults = if (defaults == null || StandIns.forced) null else defaults
+  private lazy val bodies: MethodBodies = MethodBodies.create(host)
+  private def bodiesInOnion: MethodBodies = if (bodies == null || StandIns.forced) null else bodies
+
+  /** A method's arguments with their defaults, owned by the method (for [[MethodBodyHost]]). */
+  private[typing] def argumentsWithDefaultsOfMethod(method: MethodDefinition, args: List[AST.Argument], types: Array[Type], context: LocalContext): Array[TypedAST.MethodArgument] =
+    buildArgumentsWithDefaults(args, types, context.recordUsage, DefaultOwner(method.name, method.modifier, method.typeParameters))
+  private[typing] def argumentsWithDefaultsOfConstructor(constructor: ConstructorDefinition, args: List[AST.Argument], context: LocalContext): Array[TypedAST.MethodArgument] =
+    buildArgumentsWithDefaults(args, constructor.getArgs, context.recordUsage, constructorDefaultOwner(constructor))
+  private[typing] def argumentsWithDefaultsOfExtension(staticMethod: MethodDefinition, args: List[AST.Argument], context: LocalContext): Array[TypedAST.MethodArgument] =
+    buildArgumentsWithDefaults(args, staticMethod.arguments, context.recordUsage, extensionDefaultOwner(staticMethod))
 
   def processMethodLikeBody(
     method: MethodDefinition,
@@ -29,6 +39,18 @@ private[compiler] final class MethodBodySupport(
     block: AST.BlockExpression,
     requires: List[AST.Expression] = Nil,
     ensures: List[AST.Expression] = Nil
+  ): Unit = {
+    val onionPart = bodiesInOnion
+    if (onionPart != null) onionPart.processMethodLikeBody(method, args.toArray, block, requires.toArray, ensures.toArray)
+    else standInProcessMethodLikeBody(method, args, block, requires, ensures)
+  }
+
+  private def standInProcessMethodLikeBody(
+    method: MethodDefinition,
+    args: List[AST.Argument],
+    block: AST.BlockExpression,
+    requires: List[AST.Expression],
+    ensures: List[AST.Expression]
   ): Unit = {
     val context = prepareMethodContext(method, args, block)
     // Preconditions see the parameters and the object, before the body runs.
@@ -92,7 +114,7 @@ private[compiler] final class MethodBodySupport(
     (supers ++ ifaces).distinct.flatMap(d => d.historySources.zip(d.histories))
   }
 
-  private def inheritedHistorySources(definition: ClassDefinition): List[AST.Expression] =
+  private[typing] def inheritedHistorySources(definition: ClassDefinition): List[AST.Expression] =
     inheritedHistories(definition).map(_._1)
 
   /** The fields a clause's term reads, by declaring class and name. */
@@ -106,7 +128,7 @@ private[compiler] final class MethodBodySupport(
   }
 
   /** W0026: a clause that `--contracts runtime` does not enforce. Never silent. */
-  private def warnNotGuarded(method: MethodDefinition, at: AST.Node, why: String): Unit =
+  private[typing] def warnNotGuarded(method: MethodDefinition, at: AST.Node, why: String): Unit =
     bodyContext.warningReporter.setSourceFile(bodyContext.sourceFile)
     bodyContext.warningReporter.report(WarningCategory.ContractNotEnforced, at.location,
       onion.compiler.toolbox.Message("warning.W0026", method.name, why))
@@ -115,7 +137,7 @@ private[compiler] final class MethodBodySupport(
    * The body keeps `context`'s frame and becomes the private method `name$body`. The method itself
    * gets a new frame with the same parameters in the same slots, and the guard as its body.
    */
-  private def splitIntoBodyAndGuard(
+  private[typing] def splitIntoBodyAndGuard(
     method: MethodDefinition,
     args: List[AST.Argument],
     block: AST.BlockExpression,
@@ -227,7 +249,7 @@ private[compiler] final class MethodBodySupport(
    * fault, so it is thrown before any of the body runs. With any other mode the body is unchanged,
    * so a program compiled without the flag is byte-for-byte what it was.
    */
-  private def withRequiresGuards(
+  private[typing] def withRequiresGuards(
     method: MethodDefinition,
     sources: List[AST.Expression],
     body: ActionStatement,
@@ -286,7 +308,12 @@ private[compiler] final class MethodBodySupport(
    * works through a receiver typed as the declaring class or interface. A call through a
    * subclass that overrides without a default still needs the argument, as for a concrete method.
    */
-  def processBodilessDefaults(method: MethodDefinition, args: List[AST.Argument]): Unit =
+  def processBodilessDefaults(method: MethodDefinition, args: List[AST.Argument]): Unit = {
+    val onionPart = bodiesInOnion
+    if (onionPart != null) onionPart.processBodilessDefaults(method, args.toArray) else standInProcessBodilessDefaults(method, args)
+  }
+
+  private def standInProcessBodilessDefaults(method: MethodDefinition, args: List[AST.Argument]): Unit =
     if args.exists(_.defaultValue != null) && !predefinedDefaults.contains(method) then
       val context = new LocalContext
       if (method.modifier & AST.M_STATIC) != 0 then context.setStatic(true)
@@ -411,7 +438,7 @@ private[compiler] final class MethodBodySupport(
   }
 
   /** `ensures`: the parameters, the object, `old(e)`, and `result` unless the method is `void`. */
-  private def typePostconditions(method: MethodDefinition, clauses: List[AST.Expression], context: LocalContext): Seq[Term] =
+  private[typing] def typePostconditions(method: MethodDefinition, clauses: List[AST.Expression], context: LocalContext): Seq[Term] =
     if (method.returnType == BasicType.VOID || bodyContext.contractMode == ContractMode.Off)
       typeContractClauses(clauses, context, ContractScope.Post)
     else
@@ -452,6 +479,11 @@ private[compiler] final class MethodBodySupport(
   private def definitelyReturns(stmt: ActionStatement): Boolean = StatementReachability.definitelyReturns(stmt)
 
   def prepareConstructorContext(constructor: ConstructorDefinition, args: List[AST.Argument], block: AST.Node): LocalContext = {
+    val onionPart = bodiesInOnion
+    if (onionPart != null) onionPart.prepareConstructorContext(constructor, args.toArray, block) else standInPrepareConstructorContext(constructor, args, block)
+  }
+
+  private def standInPrepareConstructorContext(constructor: ConstructorDefinition, args: List[AST.Argument], block: AST.Node): LocalContext = {
     val context = new LocalContext
     context.setConstructor(constructor)
     val paramTypes = constructor.getArgs
@@ -735,6 +767,18 @@ private[compiler] final class MethodBodySupport(
     context: LocalContext,
     primaryAssignments: Int = 0
   ): Unit = {
+    val onionPart = bodiesInOnion
+    if (onionPart != null) onionPart.finishConstructorBody(constructor, initializer, block, context, primaryAssignments)
+    else standInFinishConstructorBody(constructor, initializer, block, context, primaryAssignments)
+  }
+
+  private def standInFinishConstructorBody(
+    constructor: ConstructorDefinition,
+    initializer: Super,
+    block: AST.BlockExpression,
+    context: LocalContext,
+    primaryAssignments: Int
+  ): Unit = {
     constructor.superInitializer = initializer
     val body = translate(block, context)
     // A constructor has no `requires` or `ensures`, but the class's `invariant` must hold once the object
@@ -776,7 +820,7 @@ private[compiler] final class MethodBodySupport(
   }
 
   /** `if !(clause) throw new ContractViolation("Class.method() <what> failed: invariant <clause>")`. */
-  private def invariantGuard(classType: ClassType, methodName: String, clause: Term, source: AST.Expression, what: String): ActionStatement = {
+  private[typing] def invariantGuard(classType: ClassType, methodName: String, clause: Term, source: AST.Expression, what: String): ActionStatement = {
     val strings = bodyContext.load("java.lang.String")
     val violation = bodyContext.load("onion.ContractViolation")
     val ctor = violation.findConstructor(Array[Term](new StringValue(null, "", strings)))
@@ -812,6 +856,15 @@ private[compiler] final class MethodBodySupport(
   }
 
   def processExtensionMethodDeclaration(
+    node: AST.MethodDeclaration,
+    receiverType: Type,
+    definition: ClassDefinition
+  ): Unit = {
+    val onionPart = bodiesInOnion
+    if (onionPart != null) onionPart.processExtensionMethodDeclaration(node, receiverType, definition) else standInProcessExtensionMethodDeclaration(node, receiverType, definition)
+  }
+
+  private def standInProcessExtensionMethodDeclaration(
     node: AST.MethodDeclaration,
     receiverType: Type,
     definition: ClassDefinition
@@ -983,7 +1036,7 @@ private[compiler] final class MethodBodySupport(
       }
     }
 
-  private def findStaticExtensionMethod(
+  private[typing] def findStaticExtensionMethod(
     definition: ClassDefinition,
     node: AST.MethodDeclaration,
     extMethod: ExtensionMethodDefinition,

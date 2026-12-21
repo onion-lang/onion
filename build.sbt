@@ -188,7 +188,7 @@ lazy val onionSettings = Seq(
     Seq((Compile / javaSource).value, (Compile / scalaSource).value)
   },
   scalacOptions ++= Seq("-encoding", "utf8", "-unchecked", "-deprecation", "-feature", "-language:implicitConversions", "-language:existentials"),
-  javacOptions ++= Seq("-sourcepath", "src.lib", "-Xlint:unchecked", "-source", "17"),
+  javacOptions ++= Seq("-sourcepath", "src.lib", "-Xlint:unchecked", "--release", "17"),
   exportJars := false,
   libraryDependencies ++= Seq(
     "org.ow2.asm" % "asm" % "9.8",

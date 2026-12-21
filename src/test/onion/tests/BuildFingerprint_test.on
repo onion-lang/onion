@@ -1,0 +1,80 @@
+import {
+  java.nio.file.Files
+  java.nio.file.Path
+  java.util.ArrayList
+  onion.tools.project.OnionProjectFiles
+  regression.ProjectSuite
+}
+
+class BuildFingerprintSpec extends ProjectSuite {
+  val manifestText: String = "[package]\nname = \"demo\"\nversion = \"1.0.0\"\n"
+  val main: String = "src/main.on"
+  val widget: String = "src/demo/Widget.on"
+  val mainText: String = "class Main {}\n"
+  val widgetText: String = "class Widget {}\n"
+
+  def fingerprint(manifestBytes: String = manifestText, names: List[String] = [main, widget],
+                  sources: List[String] = [mainText, widgetText], compiler: String = "test-compiler",
+                  feature: Int = 21, dependencies: List[String] = []): String {
+    val contents = new ArrayList[Byte[]]()
+    foreach text in sources { contents.add(text.getBytes("UTF-8")) }
+    return new OnionProjectFiles().fingerprint(manifestBytes.getBytes("UTF-8"), names, contents,
+      compiler, feature, dependencies)
+  }
+
+  def materialize(root: Path): String {
+    val paths = [write(root, main, mainText), write(root, widget, widgetText)]
+    val names = new ArrayList[String]()
+    val contents = new ArrayList[String]()
+    foreach path in paths {
+      names.add(root.relativize(path).toString().replace("\\", "/"))
+      contents.add(Files::readString(path))
+    }
+    return fingerprint(names = names, sources = contents)
+  }
+
+public:
+  def this {
+    test("returns a lowercase SHA-256 fingerprint") {
+      assert(fingerprint().matches("[0-9a-f]{64}"))
+    }
+
+    test("sorts sources independently of enumeration order") {
+      assertEquals(fingerprint(names = [widget, main], sources = [widgetText, mainText]), fingerprint())
+    }
+
+    test("does not include the absolute project root") {
+      assertEquals(materialize(scratch().resolve("first")), materialize(scratch().resolve("second")))
+    }
+
+    test("changes when any declared input changes") {
+      val baseline = fingerprint()
+      assertNotEquals(fingerprint(manifestBytes = manifestText.replace("demo", "other")), baseline)
+      assertNotEquals(fingerprint(compiler = "other-compiler"), baseline)
+      assertNotEquals(fingerprint(feature = 22), baseline)
+      assertNotEquals(fingerprint(names = [main, widget, "src/extra.on"],
+        sources = [mainText, widgetText, "class Extra {}\n"]), baseline)
+      assertNotEquals(fingerprint(names = [main], sources = [mainText]), baseline)
+      assertNotEquals(fingerprint(names = ["src/renamed.on", widget]), baseline)
+      assertNotEquals(fingerprint(sources = ["class Changed {}\n", widgetText]), baseline)
+      assertNotEquals(fingerprint(dependencies = ["org.postgresql:postgresql:42.7.3"]), baseline)
+    }
+
+    test("changes when a transitive dependency version changes") {
+      assertNotEquals(fingerprint(dependencies = ["a:b:1.0.0", "c:d:2.0.0"]),
+        fingerprint(dependencies = ["a:b:1.0.0", "c:d:2.0.1"]))
+    }
+
+    test("ignores dependency order") {
+      assertEquals(fingerprint(dependencies = ["c:d:2.0.0", "a:b:1.0.0"]),
+        fingerprint(dependencies = ["a:b:1.0.0", "c:d:2.0.0"]))
+    }
+
+    test("length-delimits source paths and contents") {
+      assertNotEquals(fingerprint(names = ["ab"], sources = ["c"]),
+        fingerprint(names = ["a"], sources = ["bc"]))
+    }
+  }
+}
+
+new BuildFingerprintSpec().run()

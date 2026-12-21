@@ -1,0 +1,192 @@
+import {
+  java.io.IOException
+  java.nio.file.Files
+  java.nio.file.Path
+  java.nio.file.LinkOption
+  java.util.ArrayList
+  java.util.HashMap
+  onion.tools.project.OnionBuildRecords
+  onion.tools.project.OnionProjectFiles
+  onion.tools.project.PathMover
+  onion.tools.project.ProjectFailure
+  onion.tools.project.ProjectPaths
+  regression.ProjectSuite
+}
+
+class FailingMover(val failure: Int, val rollback: Path?) conforms PathMover {
+public:
+  val targets: ArrayList[Path] = new ArrayList[Path]()
+  def move(source: Path, target: Path): void {
+    targets.add(target)
+    if targets.size() == failure { throw new IOException("injected move failure " + failure) }
+    if rollback != null && target == rollback && source.getParent().getFileName().toString().startsWith("backup-") {
+      throw new IOException("rollback failure for " + target)
+    }
+    Files::move(source, target)
+  }
+}
+
+class BuildOutputTransactionSpec extends ProjectSuite {
+  val records: OnionBuildRecords = new OnionBuildRecords()
+  val files: OnionProjectFiles = new OnionProjectFiles()
+
+  def project(existing: Boolean): ProjectPaths {
+    val paths = ProjectPaths::at(scratch())
+    Files::createDirectories(paths.onionState())
+    if existing {
+      write(paths.classes(), "demo/Old.class", "old-class")
+      write(paths.classes(), "demo/Stale.class", "stale-class")
+      Files::writeString(paths.buildState(), "old-state")
+    }
+    return paths
+  }
+
+  def staging(p: ProjectPaths): Path {
+    val staged = Files::createTempDirectory(p.onionState(), "staging-").toRealPath()
+    write(staged, "classes/demo/Current.class", "new-current")
+    write(staged, "build-state.json", "new-state")
+    return staged
+  }
+
+  def snapshot(root: Path): Map[String, String] {
+    val values = new HashMap[String, String]()
+    try (val stream = Files::walk(root)) {
+      val paths = stream.iterator()
+      while paths.hasNext() {
+        val path = paths.next()
+        if Files::isRegularFile(path, LinkOption::NOFOLLOW_LINKS) {
+          values.put(root.relativize(path).toString().replace("\\", "/"), Files::readString(path))
+        }
+      }
+    }
+    return values
+  }
+
+  def temporary(p: ProjectPaths): List[Path] {
+    val result = new ArrayList[Path]()
+    try (val stream = Files::list(p.onionState())) {
+      val paths = stream.iterator()
+      while paths.hasNext() {
+        val path = paths.next()
+        val name = path.getFileName().toString()
+        if name.startsWith("staging-") || name.startsWith("backup-") { result.add(path) }
+      }
+    }
+    return result
+  }
+
+  def checkSuccess(existing: Boolean): void {
+    val p = project(existing)
+    records.promote(p, staging(p), new FailingMover(0, null))
+    assertEquals(snapshot(p.classes()), ["demo/Current.class": "new-current"])
+    assertEquals(Files::readString(p.buildState()), "new-state")
+    assert(Files::notExists(p.classes().resolve("demo/Stale.class"), LinkOption::NOFOLLOW_LINKS))
+    assert(temporary(p).isEmpty())
+  }
+
+  def checkRecovery(number: Int, label: String): void {
+    test("restores the prior pair when moving " + label + " fails") {
+      val p = project(true)
+      val expected = snapshot(p.classes())
+      val state = Files::readAllBytes(p.buildState())
+      val stage = staging(p)
+      val error = intercept(ProjectFailure::class) {
+        records.promote(p, stage, new FailingMover(number, null))
+      }
+      assert(error.getCause().getMessage().contains("failure " + number))
+      assertEquals(snapshot(p.classes()), expected)
+      assert(java.util.Arrays::equals(Files::readAllBytes(p.buildState()), state))
+      assert(temporary(p).isEmpty())
+    }
+  }
+
+  def checkOrder(p: ProjectPaths, mover: FailingMover): void {
+    val targets = mover.targets
+    assertEquals(targets.get(targets.size() - 2), p.classes())
+    assertEquals(targets.get(targets.size() - 1), p.buildState())
+    assertEquals(snapshot(p.classes()).get("demo/Old.class"), "old-class")
+  }
+
+  def checkRollbackFailure(classes: Boolean): void {
+    val p = project(true)
+    val target = if classes { p.classes() } else { p.buildState() }
+    val stage = staging(p)
+    val mover = new FailingMover(4, target)
+    val error = intercept(ProjectFailure::class) { records.promote(p, stage, mover) }
+    val primary = error.getCause()
+    assertEquals(primary.getMessage(), "injected move failure 4")
+    assertEquals(primary.getSuppressed().length, 1)
+    assertEquals(primary.getSuppressed()[0].getMessage(), "rollback failure for " + target)
+    assert(Files::notExists(p.buildState(), LinkOption::NOFOLLOW_LINKS))
+    val backups = temporary(p).filter { f -> f.getFileName().toString().startsWith("backup-") }
+    assertEquals(backups.size(), 1)
+    val backup = backups.get(0)
+    assertEquals(Files::readString(backup.resolve("build-state.json")), "old-state")
+    if classes {
+      assertEquals(mover.targets.size(), 5)
+      assert(Files::notExists(p.classes(), LinkOption::NOFOLLOW_LINKS))
+      assertEquals(snapshot(backup.resolve("classes")).get("demo/Old.class"), "old-class")
+    } else {
+      checkOrder(p, mover)
+    }
+  }
+
+public:
+  def this {
+    test("promotes the first staged classes and state") { checkSuccess(false) }
+    test("replaces a previous pair and removes stale classes") { checkSuccess(true) }
+    checkRecovery(1, "old state")
+    checkRecovery(2, "old classes")
+    checkRecovery(3, "new classes")
+    checkRecovery(4, "new state")
+
+    test("does not publish old state if class restoration fails") { checkRollbackFailure(true) }
+    test("retains state in backup when publishing after class restoration fails") { checkRollbackFailure(false) }
+
+    test("restores classes before publishing the old state") {
+      val p = project(true)
+      val mover = new FailingMover(4, null)
+      val stage = staging(p)
+      intercept(ProjectFailure::class) { records.promote(p, stage, mover) }
+      checkOrder(p, mover)
+      assertEquals(Files::readString(p.buildState()), "old-state")
+    }
+
+    test("deletes a directory symlink without traversing it") {
+      val p = project(false)
+      val stage = staging(p)
+      val outside = Files::createDirectory(scratch().resolve("outside"))
+      val sentinel = write(outside, "keep.txt", "keep")
+      Files::createSymbolicLink(stage.resolve("outside"), outside)
+      files.deleteTree(stage, p.target())
+      assert(Files::notExists(stage, LinkOption::NOFOLLOW_LINKS))
+      assertEquals(Files::readString(sentinel), "keep")
+    }
+
+    test("tree deletion rejects the trusted boundary and paths outside it") {
+      val p = project(false)
+      val outside = Files::createDirectory(scratch().resolve("outside"))
+      intercept(IOException::class) { files.deleteTree(p.target(), p.target()) }
+      intercept(IOException::class) { files.deleteTree(outside, p.target()) }
+      assert(Files::isDirectory(p.target(), LinkOption::NOFOLLOW_LINKS))
+      assert(Files::isDirectory(outside, LinkOption::NOFOLLOW_LINKS))
+    }
+
+    test("retains the raw temporary path for cleanup if canonicalization fails") {
+      val p = project(false)
+      val created = new ArrayList[Path]()
+      val error = intercept(IOException::class) {
+        files.temporaryDirectory(p.onionState(), "staging-canonical-failure-", p.target(), (path: Path) -> {
+          created.add(path)
+          throw new IOException("injected canonicalization failure")
+        })
+      }
+      assertEquals(error.getMessage(), "injected canonicalization failure")
+      assertEquals(created.size(), 1)
+      assert(Files::notExists(created.get(0), LinkOption::NOFOLLOW_LINKS))
+      assert(temporary(p).isEmpty())
+    }
+  }
+}
+
+new BuildOutputTransactionSpec().run()

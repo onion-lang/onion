@@ -11,6 +11,10 @@ parsing -> rewriting -> typing -> tail calls -> mutual recursion -> bytecode -> 
 |---|---|
 | The phase loop, the phase list, the request | `pipeline/PipelineRunner.on` |
 | Public entry point for files and in-memory sources | `OnionCompiler.on` |
+| Per-run diagnostics, intermediate trees and timers | `pipeline/PhaseContext.on` |
+| Result and profile construction | `pipeline/CompilationResult.on` |
+| Profile settings and records | `src/main/onion/onion/compiler/pipeline/CompileProfile.on` (stage 0) |
+| Rewriting phase | `rewrite/RewritingPhase.on` |
 | Parsing phase and the per-file parse loop | `parser/ParsingPhase.on`, `Parsing.on` |
 | Typing phase (runs `Typing`) | `typing/TypingPhase.on` |
 | Bytecode phase | `backend/BytecodeGenerationPhase.on` |
@@ -33,18 +37,18 @@ What the loop does:
 accepts a JVM list. The overloads accepting a Scala `Seq` remain available for
 callers that use them.
 
-Scala code still names `CompilerPhase`, `PhaseContext` (the verification and rewriting
-phases), `CompilationResult`, `CompilationOutcome`, `DebugArtifacts`, `PhaseTiming`,
-`CompileProfile*` (`CompilerConfig`), `Processor` (`Typing`, the optimizations),
-and `ASTBuilder` (the JavaCC parser, which is Java). Move each once its Scala users are gone
-([self-hosting-endgame.md](self-hosting-endgame.md), "The rule: top-down").
+`CompilerConfig` reads the profile settings during the Scala build, so profile
+records live in stage 0. `CompilationOutcome.on` provides nested success and failure
+records with extractors that let Scala callers continue to pattern match. The typing and optimization
+implementations use the Scala `Processor` type.
 
 ## A trap for specs
 
 A class compiled by Onion names a member of a Scala object by its JVM name
 (`AST$CompilationUnit`) in its generic signature, and Scala cannot resolve it. A spec that
 receives such a type casts it (`.asInstanceOf[Seq[AST.CompilationUnit]]`) or builds the value
-reflectively (`PipelineRunnerSpec`).
+reflectively (`PipelineRunnerSpec`). The tests also use `ScalaAstInterop` to supply the
+missing inner-class metadata for the rewriting and effect checks.
 
 ## History
 

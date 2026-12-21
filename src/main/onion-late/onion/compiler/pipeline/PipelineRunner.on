@@ -100,7 +100,7 @@ final class PipelineRunner {
       failure is LinkageError || failure is ControlThrowable
 
   static def time(ctx: PhaseContext, name: String, start: Long, input: Object?, output: Object?): void {
-    ctx.timings().addOne(new PhaseTiming(name, System::nanoTime() - start, countOf(input), countOf(output)))
+    ctx.addTiming(new PhaseTiming(name, System::nanoTime() - start, countOf(input), countOf(output)))
   }
 
   /** `phase` run on `input`; null when it failed, its errors then recorded in `ctx`. */
@@ -124,7 +124,7 @@ final class PipelineRunner {
   }
 
   static def result(classes: scala.collection.immutable.Seq[CompiledClass], ctx: PhaseContext, request: CompilationRequest): CompilationResult =
-    new CompilationResult(classes, ctx.diagnostics(), ctx.debugArtifacts(), ctx.timings().toList(), request.sources().size(),
+    new CompilationResult(classes, ctx.diagnostics(), ctx.debugArtifacts(), ctx.timings(), request.sources().size(),
       request.config().classPath().size())
 
   static def failed(ctx: PhaseContext, request: CompilationRequest): CompilationResult = result(emptySeq(), ctx, request)

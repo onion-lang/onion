@@ -38,36 +38,36 @@ class PipelineRunnerSpec extends AnyFunSpec with Matchers {
       // cannot resolve as the member of the `AST` object, so a typed constructor call does not compile.
       val phases = newPhases(
         new CompilerPhase[Seq[SourceHandle], Seq[AST.CompilationUnit]] {
-          override val name: String = "Parsing"
+          override def name(): String = "Parsing"
           override def run(input: Seq[SourceHandle], ctx: PhaseContext): Seq[AST.CompilationUnit] = Seq.empty
         },
         new CompilerPhase[Seq[AST.CompilationUnit], Seq[AST.CompilationUnit]] {
-          override val name: String = "Rewriting"
+          override def name(): String = "Rewriting"
           override def run(input: Seq[AST.CompilationUnit], ctx: PhaseContext): Seq[AST.CompilationUnit] =
             throw new IllegalStateException("boom")
         },
         new CompilerPhase[Seq[AST.CompilationUnit], onion.compiler.typing.TypingPhaseResult] {
-          override val name: String = "Typing"
+          override def name(): String = "Typing"
           override def run(input: Seq[AST.CompilationUnit], ctx: PhaseContext): onion.compiler.typing.TypingPhaseResult =
             fail("typing phase should not run after a rewriting failure")
         },
         new CompilerPhase[Seq[TypedAST.ClassDefinition], Seq[TypedAST.ClassDefinition]] {
-          override val name: String = "TailCallOptimization"
+          override def name(): String = "TailCallOptimization"
           override def run(input: Seq[TypedAST.ClassDefinition], ctx: PhaseContext): Seq[TypedAST.ClassDefinition] =
             fail("tail-call optimization should not run after a rewriting failure")
         },
         new CompilerPhase[Seq[TypedAST.ClassDefinition], Seq[TypedAST.ClassDefinition]] {
-          override val name: String = "MutualRecursionOptimization"
+          override def name(): String = "MutualRecursionOptimization"
           override def run(input: Seq[TypedAST.ClassDefinition], ctx: PhaseContext): Seq[TypedAST.ClassDefinition] =
             fail("mutual recursion optimization should not run after a rewriting failure")
         },
         new CompilerPhase[Seq[TypedAST.ClassDefinition], Seq[CompiledClass]] {
-          override val name: String = "BytecodeGeneration"
+          override def name(): String = "BytecodeGeneration"
           override def run(input: Seq[TypedAST.ClassDefinition], ctx: PhaseContext): Seq[CompiledClass] =
             fail("bytecode generation should not run after a rewriting failure")
         },
         new CompilerPhase[Seq[CompiledClass], Seq[CompiledClass]] {
-          override val name: String = "LawCheck"
+          override def name(): String = "LawCheck"
           override def run(input: Seq[CompiledClass], ctx: PhaseContext): Seq[CompiledClass] =
             fail("law check should not run after a rewriting failure")
         }

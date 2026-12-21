@@ -5,7 +5,6 @@ import {
   java.io.PrintStream
   java.lang.System
   java.lang.Double as JDouble
-  scala.jdk.javaapi.CollectionConverters
 }
 
 /**
@@ -49,29 +48,25 @@ public:
   static def report(profile: CompileProfile, settings: CompileProfileSettings): void {
     if !settings.enabled() { return }
     val text = render(profile, settings.format())
-    if settings.output().isEmpty() {
-      scala.Console::err().println(text)
-      return
-    }
-    val path = settings.output().get() as String
-    if path.equalsIgnoreCase("stdout") {
-      scala.Console::out().println(text)
-    } else if path.equalsIgnoreCase("stderr") {
-      scala.Console::err().println(text)
+    val path: String? = settings.output()
+    if path == null || path.equalsIgnoreCase("stderr") {
+      System::err.println(text)
+    } else if path.equalsIgnoreCase("stdout") {
+      System::out.println(text)
     } else {
       writeToFile(path, text)
     }
   }
 
   static def render(profile: CompileProfile, format: CompileProfileFormat): String {
-    if format == CompileProfileFormat::valueOf("Json") { return renderJson(profile) }
+    if format == CompileProfileFormat::Json { return renderJson(profile) }
     return renderText(profile)
   }
 
   static def renderVerbose(profile: CompileProfile): String {
     val nl = System::lineSeparator()
     val builder = new StringBuilder()
-    foreach phase in CollectionConverters::asJava(profile.phases()) {
+    foreach phase in profile.phases() {
       builder.append("[verbose] " + phase.name() + ": " + fixed(millis(phase.elapsedNanos())) + "ms")
       builder.append(nl)
     }
@@ -87,7 +82,7 @@ public:
     builder.append("  classpath-entries: " + profile.classpathSize()).append(nl)
     builder.append("  generated-classes: " + profile.generatedClasses()).append(nl)
     builder.append("  phases:").append(nl)
-    foreach phase in CollectionConverters::asJava(profile.phases()) {
+    foreach phase in profile.phases() {
       builder.append("    - " + String::format("%-18s", phase.name() as Object) + " " + fixed(millis(phase.elapsedNanos())) +
         "ms (in=" + phase.inputCount() + ", out=" + phase.outputCount() + ")")
       builder.append(nl)
@@ -99,7 +94,7 @@ public:
   static def renderJson(profile: CompileProfile): String {
     val phases = new StringBuilder("[")
     var first = true
-    foreach phase in CollectionConverters::asJava(profile.phases()) {
+    foreach phase in profile.phases() {
       if !first { phases.append(",") }
       first = false
       phases.append("{\"name\":\"" + escape(phase.name()) + "\",\"elapsedNanos\":" + phase.elapsedNanos() +

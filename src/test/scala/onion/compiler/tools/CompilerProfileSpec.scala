@@ -19,11 +19,7 @@ class CompilerProfileSpec extends AnyFunSpec with Matchers {
         encoding = "UTF-8",
         outputDirectory = "",
         maxErrorReports = 10,
-        compileProfile = CompileProfileSettings(
-          enabled = true,
-          format = CompileProfileFormat.Json,
-          output = Some(output.toString)
-        )
+        compileProfile = new CompileProfileSettings(true, CompileProfileFormat.Json, output.toString)
       )
 
       val compiler = new OnionCompiler(config)

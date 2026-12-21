@@ -23,7 +23,7 @@ case class CompilerConfig(
   suppressedWarnings: Set[WarningCategory] = Set.empty,
   dumpAst: Boolean = false,
   dumpTypedAst: Boolean = false,
-  compileProfile: onion.compiler.pipeline.CompileProfileSettings = onion.compiler.pipeline.CompileProfileSettings(),
+  compileProfile: onion.compiler.pipeline.CompileProfileSettings = onion.compiler.pipeline.CompileProfileSettings.disabled(),
   // Sample count and RNG seed for `law` checking. Settings rather than constants so a
   // reported counterexample can be reproduced, and so a run can be widened to look for
   // others (issue #346).

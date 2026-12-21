@@ -178,23 +178,22 @@ public:
 
   static def parseCompileProfile(options: Map[String, CommandLineParam]): CompileProfileSettings? {
     val enabled = flag(options, PROFILE_COMPILE)
-    var format: CompileProfileFormat = CompileProfileFormat::valueOf("Text")
+    var format: CompileProfileFormat = CompileProfileFormat::Text
     val param = options.get(PROFILE_FORMAT)
     if param is ValuedParam {
       val value = (param as ValuedParam).value()
       val lower = value.toLowerCase()
       if lower == "text" {
-        format = CompileProfileFormat::valueOf("Text")
+        format = CompileProfileFormat::Text
       } else if lower == "json" {
-        format = CompileProfileFormat::valueOf("Json")
+        format = CompileProfileFormat::Json
       } else {
         printError("Invalid profile format: " + value)
         return null
       }
     }
     val output = valueOf(options, PROFILE_OUTPUT)
-    val target: scala.Option[String] = if output == null { scala.Option::empty() } else { new scala.Some(output as String) }
-    return new CompileProfileSettings(enabled, format, target)
+    return new CompileProfileSettings(enabled, format, output)
   }
 
   static def compile(config: CompilerConfig, fileNames: String[]): CompilationResult =

@@ -1,0 +1,36 @@
+module onion
+
+import {
+  java.util.ArrayList
+  java.util.List
+}
+
+/** `Shape.orElse`: the first spelling that reads, or every reason none did. */
+internal final class OrElseShape[T] conforms Shape[T] {
+  val first: Shape[T]
+  val second: Shape[T]
+
+  internal def this(first: Shape[T], second: Shape[T]) {
+    this.first = first
+    this.second = second
+  }
+
+public:
+  def parse(text: String, origin: Origin): Outcome[T] {
+    val a = first.parse(text, origin)
+    if a.isOk() { return a }
+    val b = second.parse(text, origin)
+    if b.isOk() { return b }
+    // Report both: the user is being told which spellings were tried, and hiding one
+    // of them helps nobody.
+    val both: List[Defect] = new ArrayList[Defect](a.defects())
+    both.addAll(b.defects())
+    return Outcome::bad(both)
+  }
+
+  def canPrint(): Boolean = first.canPrint()
+
+  def print(value: T): String = first.print(value)
+
+  def describe(): String = first.describe() + " or " + second.describe()
+}

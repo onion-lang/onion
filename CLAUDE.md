@@ -105,9 +105,8 @@ All phases extend `Processor[A, B]` trait and can be composed using `andThen()`:
    - Uses `ASTBuilder.scala` to construct AST from parser tokens
 
 2. **Rewriting** (`src/main/onion-late/onion/compiler/rewrite/OnionRewriting.on`, written in Onion)
-   - Reached through `rewrite/RewritingPhase.scala`; `Rewriting.scala` (Scala) is its stand-in in the
-     build step that compiles it and **must be changed with it** (`RewritingParitySpec`;
-     `-Donion.rewriting=check` runs both, `=scala` forces the stand-in)
+   - Reached through `rewrite/RewritingPhase.scala`; the Scala stand-in is gone (the late sources
+     are compiled by the seed compiler in `bootstrap/seed/`)
    - AST transformation and normalization
    - Simplifies complex constructs
    - Output: Normalized untyped AST
@@ -132,8 +131,7 @@ All phases extend `Processor[A, B]` trait and can be composed using `andThen()`:
    - Output: Typed AST (`TypedAST.scala`)
 
 4. **Tail Call Optimization** (`src/main/onion-late/onion/compiler/optimization/OnionTailCallOptimization.on`, written in Onion)
-   - `optimization/TailCallOptimization.scala` (Scala) is its stand-in in the build step that compiles it and
-     **must be changed with it** (`TailCallParitySpec`; `-Donion.tco=scala` forces the stand-in)
+   - Reached through `optimization/TailCallOptimization.scala`, which only loads it (the Scala stand-in is gone)
    - Detects tail-recursive methods (self-calls in return position)
    - Transforms tail recursion into loops to prevent stack overflow
    - Strategy:
@@ -145,7 +143,7 @@ All phases extend `Processor[A, B]` trait and can be composed using `andThen()`:
    - Output: Optimized Typed AST
 
 5. **Mutual Recursion Optimization** (`src/main/onion-late/onion/compiler/optimization/OnionMutualRecursionOptimization.on` and `TailCallGraph.on`, written in Onion)
-   - `optimization/MutualRecursionOptimization.scala` (Scala) is its stand-in, **to be changed with it**, forced by the same `-Donion.tco=scala`
+   - Reached through `optimization/MutualRecursionOptimization.scala`, which only loads it (the Scala stand-in is gone)
    - Runs after Tail Call Optimization, as a separate phase
    - Opt-in: converts a group of `@TailRecursive`-annotated methods that call each
      other (mutual recursion, detected as a strongly connected component) into a
@@ -405,8 +403,8 @@ If modifying the parser grammar (`grammar/JJOnionParser.jj`):
 
 - **Main compiler logic**: `src/main/scala/onion/compiler/`
 - **Optimizations**: `src/main/scala/onion/compiler/optimization/`
-  - `TailCallOptimization.scala` - Tail recursion → loop transformation
-  - `MutualRecursionOptimization.scala` - `@TailRecursive` mutual-recursion group → state machine
+  - `TailCallOptimization.scala` - loads the tail recursion → loop transformation (written in Onion)
+  - `MutualRecursionOptimization.scala` - loads the `@TailRecursive` mutual-recursion group → state machine (written in Onion)
 - **Parser grammar**: `grammar/JJOnionParser.jj`
 - **Runtime library**: `src/main/java/onion/` (Java), `src/main/onion/onion/` (Onion)
 - **Batteries (optional libraries)**: `batteries/` (e.g. `batteries/llm/`)

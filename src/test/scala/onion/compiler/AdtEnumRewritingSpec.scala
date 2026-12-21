@@ -88,14 +88,10 @@ class AdtEnumRewritingSpec extends AnyFunSuite {
 
   test("reject shared parameters with the original diagnostic and attach the unit source file") {
     val input = unit(List(declaration.copy(params = List(field))))
-    val rewriter = TestSupport.createRewriting
-    val expected = CompileError("", loc,
+    val expected = CompileError("choices.on", loc,
       Message("error.semantic.adtEnumMixesSharedParams", Array[Any]("Choice")),
       Some(SemanticError.ADT_ENUM_MIXES_SHARED_PARAMS.errorCode))
-    val direct = intercept[CompilationException](rewriter.rewrite(input))
-    assert(direct.problems.toList == List(expected))
-    val processed = intercept[CompilationException](
-      rewriter.processBody(Seq(input), rewriter.newEnvironment(Seq(input))))
-    assert(processed.problems.toList == List(expected.copy(sourceFile = "choices.on")))
+    val processed = intercept[CompilationException](TestSupport.rewrite(input))
+    assert(processed.problems.toList == List(expected))
   }
 }

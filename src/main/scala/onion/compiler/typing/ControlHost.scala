@@ -8,7 +8,7 @@ import TypeNarrowingAnalysis.NarrowingInfo
 
 /**
  * Blocks, `if` and the branch helpers `select` and `try` share, typed.
- * `OnionControlExpressions.on` implements it; [[ControlExpressionTyping]] keeps the stand-in.
+ * `OnionControlExpressions.on` implements it.
  * A result of null means the expression failed (its error is reported).
  */
 trait ControlExpressions {
@@ -24,13 +24,9 @@ trait ControlExpressions {
 
 object ControlExpressions {
   private val chosen: Class[?] =
-    if (System.getProperty("onion.control", "onion") == "scala") null
-    else
-      try Class.forName("onion.compiler.typing.OnionControlExpressions")
-      catch { case _: ClassNotFoundException => null }
+    Class.forName("onion.compiler.typing.OnionControlExpressions")
   def create(host: ControlHost): ControlExpressions =
-    if (chosen == null) null
-    else chosen.getConstructor(classOf[ControlHost]).newInstance(host).asInstanceOf[ControlExpressions]
+    chosen.getConstructor(classOf[ControlHost]).newInstance(host).asInstanceOf[ControlExpressions]
 }
 
 /**

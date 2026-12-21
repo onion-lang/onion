@@ -1,7 +1,16 @@
 # Self-hosting: the typing ports
 
-The typing parts written in Onion after those in [self-hosting.md](self-hosting.md). Each keeps
-its Scala code as the stand-in, and `-Donion.standins=check` compares the two.
+The typing parts written in Onion after those in [self-hosting.md](self-hosting.md).
+
+**The stand-ins below are gone (2026-12-21).** The seed compiles these parts before stage 1
+runs (see [self-hosting-bootstrap.md](self-hosting-bootstrap.md), "Removing the stand-ins"),
+so their Scala copies were deleted. These switches no longer exist: `operators` (typing),
+`assignments`, `literals`, `names`, `unqualified`, `typebodies`, `casts`, `elvis`,
+`tryexpressions`, `interpolation`, `addition`, `typingchecks`, `typeviews`,
+`typesubstitution`, `typerelations`, `typejoins`, `overloads`, `narrowings`,
+`assignability`, `typeinference`, `specificity`, `duplicationchecks`, `lowering`, `control`,
+`expressiondispatch`. A missing Onion class is now an internal error. The sections below
+still describe each port; read "stand-in" there as history.
 
 ## Typing: the type arguments of a generic call
 
@@ -63,8 +72,8 @@ stands beside, so its caches (`append` by type, `String.concat`) last as long.
 
 - `select` with every kind of `case` (values, type patterns, record destructuring with nested
   patterns, regex patterns, `when` guards), the exhaustiveness check (E0042) and bare enum
-  constants: `OnionSelectExpressions.on` (`-Donion.select=scala` forces the stand-in, the
-  original bodies kept in `SelectExpressionTyping` and `DestructuringPatternProcessor`)
+  constants: `OnionSelectExpressions.on` (`SelectExpressionTyping` only delegates; the Scala
+  stand-in is deleted)
 
 Its own Scala host, `SelectHost`, sits beside `BodyHost`: the pattern nodes of the AST,
 scrutinee specialization, the guard's narrowing, the term builders a case becomes, and the

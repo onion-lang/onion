@@ -225,12 +225,9 @@ blocks, `case` enums, a record's `from`/`derive!`/`shape` clauses, trait instanc
 and the command line of a `main` or a file of `tool`s. It is the first whole phase
 in Onion.
 
-- It is a late source, like the parser. The Scala `Rewriting` stays as its stand-in:
-  stage 1 compiles the late sources with it, and every later compile uses the Onion one.
-- `-Donion.rewriting=scala` forces the stand-in. `-Donion.rewriting=check` runs both
-  and fails when they disagree.
-- The Scala `Rewriting` goes when the pin moves to a release that has
-  `-Donion.bootstrap.classpathFirst` (see the bootstrap document).
+- It is a late source, like the parser. The Scala `Rewriting` was its stand-in until the
+  seed compiler (`bootstrap/seed/`) took over compiling the late sources; it is now deleted,
+  with `-Donion.rewriting`.
 
 | Check | Result |
 |---|---|
@@ -256,8 +253,8 @@ The phase that turns a self-call in tail position into a loop is now
 `src/main/onion-late/onion/compiler/optimization/OnionTailCallOptimization.on`.
 It is the first part in Onion that works on the typed tree.
 
-- A late source; the Scala `TailCallOptimization` is its stand-in, forced with
-  `-Donion.tco=scala`. It goes with the same pin move as the Scala `Rewriting`.
+- A late source. Its Scala stand-in is deleted, with `-Donion.tco`; the Scala
+  `TailCallOptimization` only loads it.
 - With `--verbose` it prints the four documented `[TCO]` lines; the Scala phase's
   step-by-step trace is gone.
 
@@ -280,9 +277,9 @@ The pass that merges a group of `@TailRecursive` methods into one state machine 
 return sinking it shares with tail call optimization in `TailCallGraph.on`. Both
 optimization phases are now in Onion.
 
-- Late sources; the Scala `MutualRecursionOptimization` (with `TailCallGraphAnalysis`,
-  `StronglyConnectedComponents`, `ReturnSinking`) is the stand-in, forced by the same
-  `-Donion.tco=scala`.
+- Late sources. The Scala stand-in (`MutualRecursionOptimization` with
+  `TailCallGraphAnalysis`, `StronglyConnectedComponents`, `ReturnSinking`) is deleted; the
+  Scala `MutualRecursionOptimization` only loads it.
 - A group of three or more whose members call several others may number its states in
   another order than the Scala pass: that one follows hash order, this one the order
   of the calls in the source.

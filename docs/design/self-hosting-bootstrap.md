@@ -183,6 +183,8 @@ Order:
    `standIn...`, its `-Donion.X=scala` switch, its parity spec's comparison, and the `null`
    branch of its `inOnion`. A part that is missing is then an internal error, not a fallback.
    `StandIns` and `-Donion.standins=check` go with the last one.
+   Done for the typing leaves and expression typing (25 switches, listed in
+   [self-hosting-typing.md](self-hosting-typing.md)).
 4. **Keep porting the Scala that is not a stand-in** (the typing passes and the call
    typing, `Typing`, `TypedAST`, `ClassTable`, the tools). Each port lands with a stand-in,
    as now, until step 2 is in; after it, a port can replace the Scala class outright.

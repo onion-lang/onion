@@ -67,7 +67,7 @@ final class TypingBodyPass(private val typing: Typing, private val unitContext: 
   )
   private val typeBodiesInOnion: TypeBodies = TypeBodies.create(new TypeBodyHost(
     typing, unitContext, bodyContext, this, methodBodySupport, declarationBodySupport, assignabilitySupport))
-  private def typeBodies: TypeBodies = if (typeBodiesInOnion == null || StandIns.forced) null else typeBodiesInOnion
+  private def typeBodies: TypeBodies = typeBodiesInOnion
 
   def run(): Unit = runUnit()
 
@@ -111,249 +111,30 @@ final class TypingBodyPass(private val typing: Typing, private val unitContext: 
   def openFrame[A](context: LocalContext)(block: => A): A = context.openFrame(block)
 
   def processMethodDeclaration(node: AST.MethodDeclaration): Unit =
-    if (typeBodies != null) typeBodies.processMethodDeclaration(node) else standInProcessMethodDeclaration(node)
+    typeBodies.processMethodDeclaration(node)
 
-  private def standInProcessMethodDeclaration(node: AST.MethodDeclaration): Unit =
-    if (node.block != null) {
-      // An explicitly `abstract` method with a body: the body is dropped at codegen (an abstract
-      // method has no bytecode body), so it would be silently ignored. Reject it, matching Java/Kotlin.
-      // Only an explicit `abstract` in the source triggers this; an interface default method (a body
-      // with no `abstract` keyword) is unaffected.
-      if (AST.hasModifier(node.modifiers, AST.M_ABSTRACT)) {
-        typing.report(SemanticError.ABSTRACT_METHOD_WITH_BODY, node, node.name)
-      } else {
-        typing.kernelNodeOf[MethodDefinition](node).foreach { method =>
-          val methodTypeParams = typing.declaredTypeParams_.getOrElse(node, Seq())
-          typing.openTypeParams(unitContext.currentTypeParams ++ methodTypeParams) {
-            methodBodySupport.processMethodLikeBody(method, node.args, node.block, node.requires, node.ensures)
-          }
-        }
-      }
-    } else {
-      typing.kernelNodeOf[MethodDefinition](node).foreach { method =>
-        val methodTypeParams = typing.declaredTypeParams_.getOrElse(node, Seq())
-        typing.openTypeParams(unitContext.currentTypeParams ++ methodTypeParams) {
-          methodBodySupport.processBodilessDefaults(method, node.args)
-        }
-      }
-      processBodilessClauses(node)
-    }
-
-  private def processBodilessClauses(node: AST.MethodDeclaration): Unit =
-    if (node.requires.nonEmpty || node.ensures.nonEmpty) {
-      // An abstract or interface method has no body, but its clauses bind every override, so
-      // they are typed against its parameters (and `result`) like a concrete method's: an
-      // undefined name or an impure call is an error here too (#2577). With contracts off
-      // each clause is E0105, so a clause is never silently ignored.
-      typing.kernelNodeOf[MethodDefinition](node) match {
-        case Some(method) =>
-          val methodTypeParams = typing.declaredTypeParams_.getOrElse(node, Seq())
-          typing.openTypeParams(unitContext.currentTypeParams ++ methodTypeParams) {
-            methodBodySupport.processBodilessContracts(method, node.args, node.requires, node.ensures)
-          }
-        case None if bodyContext.contractMode == ContractMode.Off =>
-          node.requires.foreach(c => typing.report(SemanticError.CONTRACTS_NOT_ENABLED, c, "requires"))
-          node.ensures.foreach(c => typing.report(SemanticError.CONTRACTS_NOT_ENABLED, c, "ensures"))
-        case None =>
-      }
-    }
   def processConstructorDeclaration(node: AST.ConstructorDeclaration): Unit =
     methodBodySupport.processConstructorDeclaration(node)
   def processClassDeclaration(node: AST.ClassDeclaration, context: LocalContext): Unit = {
     declarationBodySupport.processClassDeclaration(node)
   }
   def processRecordDeclaration(node: AST.RecordDeclaration, context: LocalContext): Unit =
-    if (typeBodies != null) typeBodies.processRecordDeclaration(node) else standInProcessRecordDeclaration(node)
+    typeBodies.processRecordDeclaration(node)
 
-  private def standInProcessRecordDeclaration(node: AST.RecordDeclaration): Unit =
-    // Pattern-attached records carry synthesized parse/parseAll methods (built in
-    // Rewriting); type their bodies like ordinary record methods. A record body
-    // (`{ access-section* }`) contributes user methods that must have their bodies
-    // typed too, mirroring enum bodies. Plain records with neither have nothing to do.
-    if (node.synthesizedMethods.nonEmpty || node.sections.nonEmpty || node.invariants.nonEmpty || node.histories.nonEmpty ||
-        node.args.exists(_.defaultValue != null)) {
-      typing.kernelNodeOf[ClassDefinition](node).foreach { definition =>
-        unitContext.currentDefinition = definition
-        typing.find(definition.name).foreach(unitContext.currentMapper = _)
-        val recordTypeParams = typing.declaredTypeParams_.getOrElse(node, Seq())
-        typing.openTypeParams(typing.emptyTypeParams ++ recordTypeParams) {
-          // A component default held back by DefaultScheduling is typed here, in source order (#2829).
-          declarationBodySupport.predefineRecordDefaults(node)
-          methodBodySupport.processTypeContracts(definition, node.invariants, node.histories)
-          // A record is built by a constructor the compiler writes, which assigns the components and
-          // runs no user code, so the `invariant` is not checked when one is built. Say so.
-          if (bodyContext.contractMode == ContractMode.Runtime && node.invariants.nonEmpty) {
-            bodyContext.warningReporter.setSourceFile(bodyContext.sourceFile)
-            bodyContext.warningReporter.report(WarningCategory.ContractNotEnforced, node.location,
-              onion.compiler.toolbox.Message("warning.W0026.record", node.name))
-          }
-          node.synthesizedMethods.foreach(processMethodDeclaration)
-          // Type the bodies of user-defined members from the record body,
-          // mirroring processEnumDeclaration.
-          for (section <- node.sections; member <- section.members) {
-            member match {
-              case m: AST.MethodDeclaration => processMethodDeclaration(m)
-              // A record's constructor is its component list. A `def this` here parsed
-              // and was registered by the outline pass but never typed, and codegen then
-              // took the record's synthetic parameter-to-field path against a
-              // constructor of the wrong arity -- a crash (I0000), not a diagnostic.
-              case c: AST.ConstructorDeclaration =>
-                bodyContext.report(SemanticError.CONSTRUCTOR_IN_RECORD_OR_ENUM, c, "record", definition)
-              case _ => // record bodies otherwise support methods only
-            }
-          }
-        }
-      }
-    }
   def processInterfaceDeclaration(node: AST.InterfaceDeclaration, context: LocalContext): Unit =
-    if (typeBodies != null) typeBodies.processInterfaceDeclaration(node) else standInProcessInterfaceDeclaration(node)
+    typeBodies.processInterfaceDeclaration(node)
 
-  private def standInProcessInterfaceDeclaration(node: AST.InterfaceDeclaration): Unit =
-    // Default methods (interface methods with bodies) get typed like
-    // instance methods; signature-only declarations have nothing to do,
-    // unless they carry contract clauses, which are typed in the interface's scope
-    if (node.methods.exists(m => m.block != null || m.requires.nonEmpty || m.ensures.nonEmpty || m.args.exists(_.defaultValue != null)) ||
-        node.invariants.nonEmpty || node.histories.nonEmpty) {
-      typing.kernelNodeOf[ClassDefinition](node).foreach { definition =>
-        unitContext.currentDefinition = definition
-        typing.find(definition.name).foreach(unitContext.currentMapper = _)
-        val interfaceTypeParams = typing.declaredTypeParams_.getOrElse(node, Seq())
-        typing.openTypeParams(typing.emptyTypeParams ++ interfaceTypeParams) {
-          methodBodySupport.processTypeContracts(definition, node.invariants, node.histories)
-          node.methods.foreach(processMethodDeclaration)
-        }
-      }
-    }
   def processEnumDeclaration(node: AST.EnumDeclaration, context: LocalContext): Unit =
-    if (typeBodies != null) typeBodies.processEnumDeclaration(node) else standInProcessEnumDeclaration(node)
-
-  private def standInProcessEnumDeclaration(node: AST.EnumDeclaration): Unit =
-    // Lower each constant into a static-initializer assignment:
-    //   FIELD = new EnumType("FIELD", ordinal, args...)
-    // so codegen emits the <clinit> like any other static initializer.
-    typing.kernelNodeOf[ClassDefinition](node).foreach { definition =>
-      unitContext.currentDefinition = definition
-      typing.find(definition.name).foreach(unitContext.currentMapper = _)
-      methodBodySupport.processTypeContracts(definition, node.invariants, node.histories)
-      val stringType = typing.loadRequired("java.lang.String")
-      definition.constructors.headOption.foreach { ctor =>
-        val paramTypes = ctor.getArgs.drop(2)
-        // A parameter default (`enum E(a: Int, b: Int = 7)`, #2948) becomes a default of the
-        // hidden constructor, as a record's does: a constant that omits `b` passes a
-        // DefaultArgument, computed by a synthesized static method that sees `a`. The two
-        // leading slots are the hidden name and ordinal, which never have a default.
-        val defaults: Array[Option[Term]] = ctor match {
-          case generated: ConstructorDefinition if node.params.exists(_.defaultValue != null) =>
-            val hidden = List(
-              AST.Argument(node.location, "$enumName", null),
-              AST.Argument(node.location, "$enumOrdinal", null)
-            )
-            methodBodySupport.predefineConstructorDefaults(generated, hidden ++ node.params)
-            val declared = generated.argumentsWithDefaults
-            paramTypes.indices.map(i => if (declared.length == generated.getArgs.length) declared(i + 2).defaultValue else None).toArray
-          case _ => Array.fill(paramTypes.length)(None)
-        }
-        val enumContext = new LocalContext
-        enumContext.setStatic(true)
-        val statements = scala.collection.mutable.Buffer[ActionStatement]()
-        // A constant's arguments bind as `new R(...)` binds a record's (#3062, #3064): positional
-        // ones first, then `name = expr` by name; an unbound parameter takes its default.
-        val paramNames = node.params.map(_.name)
-        node.constants.zipWithIndex.foreach { case (constant, ordinal) =>
-          val slots = new Array[AST.Expression](paramTypes.length)
-          var sawNamed = false
-          var hasError = false
-          var positional = 0
-          constant.args.foreach {
-            case named: AST.NamedArgument =>
-              sawNamed = true
-              val index = paramNames.indexOf(named.name)
-              if (index < 0 || index >= slots.length) {
-                bodyContext.report(SemanticError.UNKNOWN_PARAMETER_NAME, named, named.name, paramNames.toArray)
-                hasError = true
-              } else if (slots(index) != null) {
-                bodyContext.report(SemanticError.DUPLICATE_ARGUMENT, named, named.name)
-                hasError = true
-              } else slots(index) = named.value
-            case expr =>
-              if (sawNamed) {
-                bodyContext.report(SemanticError.POSITIONAL_AFTER_NAMED, expr)
-                hasError = true
-              } else {
-                if (positional < slots.length) slots(positional) = expr
-                positional += 1
-              }
-          }
-          val complete = positional <= slots.length && slots.indices.forall(i => slots(i) != null || defaults(i).isDefined)
-          if (hasError) {
-            // already reported
-          } else if (!complete) {
-            typing.report(
-              SemanticError.CONSTRUCTOR_NOT_FOUND, constant, definition,
-              constant.args.map(_ => bodyContext.rootClass: Type).toArray, definition.constructors
-            )
-          } else {
-            val typedArgs = slots.indices.map { i =>
-              if (slots(i) == null) defaults(i).get
-              else typed(slots(i), enumContext, paramTypes(i)).map { term =>
-                assignabilitySupport.processAssignable(slots(i), paramTypes(i), term)
-              }.orNull
-            }
-            if (typedArgs.forall(_ != null)) {
-              val field = definition.field(constant.name)
-              val callArgs: Array[Term] =
-                Array[Term](new StringValue(constant.name, stringType), new IntValue(constant.location, ordinal)) ++ typedArgs
-              val init = new NewObject(ctor, callArgs)
-              statements += new ExpressionActionStatement(new SetStaticField(constant.location, definition, field, init))
-            }
-          }
-        }
-        definition.setStaticInitializers(statements.toArray)
-
-        // Type the bodies of user-defined members
-        for (section <- node.sections; member <- section.members) {
-          member match {
-            case m: AST.MethodDeclaration => processMethodDeclaration(m)
-            // Same hazard as the record case: an enum's constructor is generated from its
-            // parameter list, and a user `def this` was silently left untyped.
-            case c: AST.ConstructorDeclaration =>
-              bodyContext.report(SemanticError.CONSTRUCTOR_IN_RECORD_OR_ENUM, c, "enum", definition)
-            case _ => // enum bodies otherwise support methods only
-          }
-        }
-      }
-    }
+    typeBodies.processEnumDeclaration(node)
 
   def processExtensionDeclaration(node: AST.ExtensionDeclaration): Unit =
     declarationBodySupport.processExtensionDeclaration(node)
   def processFunctionDeclaration(node: AST.FunctionDeclaration, context: LocalContext): Unit =
-    if (typeBodies != null) typeBodies.processFunctionDeclaration(node) else standInProcessFunctionDeclaration(node)
+    typeBodies.processFunctionDeclaration(node)
 
-  private def standInProcessFunctionDeclaration(node: AST.FunctionDeclaration): Unit =
-    typing.kernelNodeOf[MethodDefinition](node).foreach { function =>
-      if (node.block == null) {
-        typing.report(SemanticError.FUNCTION_BODY_REQUIRED, node, node.name)
-      } else {
-        val functionTypeParams = typing.declaredTypeParams_.getOrElse(node, Seq())
-        typing.openTypeParams(typing.emptyTypeParams ++ functionTypeParams) {
-          methodBodySupport.processMethodLikeBody(function, node.args, node.block, node.requires, node.ensures)
-        }
-      }
-    }
   def processGlobalVariableDeclaration(node: AST.GlobalVariableDeclaration, context: LocalContext): Option[ActionStatement] =
-    if (typeBodies != null) Option(typeBodies.processGlobalVariableDeclaration(node, context))
-    else standInProcessGlobalVariableDeclaration(node, context)
+    Option(typeBodies.processGlobalVariableDeclaration(node, context))
 
-  private def standInProcessGlobalVariableDeclaration(node: AST.GlobalVariableDeclaration, context: LocalContext): Option[ActionStatement] = {
-    if (node.init == null) return None
-    typing.kernelNodeOf[FieldDefinition](node).flatMap { field =>
-      typed(node.init, context, field.`type`).flatMap { value =>
-        val adapted = processAssignable(node.init, field.`type`, value)
-        if (adapted == null) None
-        else Some(new ExpressionActionStatement(new SetStaticField(node.location, field.affiliation, field, adapted)))
-      }
-    }
-  }
   def processLocalAssign(node: AST.Assignment, context: LocalContext): Term =
     assignmentTyping.processLocalAssign(node, context)
   // Removed: processThisFieldAssign - use this.field or self.field instead
@@ -529,78 +310,7 @@ final class TypingBodyPass(private val typing: Typing, private val unitContext: 
     klass: ClassDefinition,
     context: LocalContext
   ): Option[ActionStatement] =
-    if (typeBodies != null) Option(typeBodies.processTopLevelVarDeclaration(node, klass, context))
-    else standInProcessTopLevelVarDeclaration(node, klass, context)
-
-  private def standInProcessTopLevelVarDeclaration(
-    node: AST.LocalVariableDeclaration,
-    klass: ClassDefinition,
-    context: LocalContext
-  ): Option[ActionStatement] = {
-    if (node.init == null) return None
-    if (klass.field(node.name) != null) {
-      // A second bare top-level `var`/`val` with this name (issue #445). It is just as
-      // global as a modifier-qualified one (both become a `public static` field of the
-      // script's synthetic class), so it's the same error, reported the same way here
-      // rather than falling through to `translate` — which would either silently
-      // introduce an unrelated shadowing local (when the first declaration was a `var`,
-      // so never bound a local itself) or misreport E0007 (when the first declaration
-      // was a `val`, so did bind one).
-      typing.report(DUPLICATE_GLOBAL_VARIABLE, node, node.name)
-      return Some(new StatementBlock(node.location))
-    }
-    // A mutable top-level `var` must be single-storage: local-first promotion (below) gives a
-    // `var` two backing stores — later top-level statements write the local, defs write the
-    // field — which silently diverge. So for a `var` use FIELD-ONLY promotion (the pre-#165
-    // behaviour): create the public static field and initialize it directly, introducing no
-    // local binding, so both later top-level statements and defs resolve the name to the field.
-    // A `var` is distinguished from a `val` by the absence of M_FINAL. Mutable fields are not
-    // narrowed (that would be unsound), so no smart-cast is lost.
-    if (!AST.hasModifier(node.modifiers, AST.M_FINAL)) {
-      val explicitType = if (node.typeRef == null) None else typing.mapFrom(node.typeRef)
-      val valueOpt = explicitType match {
-        case Some(t) => typed(node.init, context, t)
-        case None => typed(node.init, context)
-      }
-      return valueOpt.flatMap { value =>
-        val fieldType = explicitType.getOrElse(value.`type`)
-        if (fieldType == BasicType.VOID) None
-        else {
-          val field = new FieldDefinition(node.location, AST.M_PUBLIC | AST.M_STATIC, klass, node.name, fieldType)
-          klass.add(field)
-          val adapted = processAssignable(node.init, fieldType, value)
-          if (adapted == null) None
-          else Some(new ExpressionActionStatement(new SetStaticField(node.location, klass, field, adapted)))
-        }
-      }
-    }
-    // #165, local-first (val only): translate the declaration as an ordinary local so its binding
-    // is a ClosureLocalBinding — smart-cast / null narrowing then works for it within `start`,
-    // exactly like inside a function. Then mirror the value into a public field so later
-    // top-level functions can still reference it (the reason #165 promoted it to a field).
-    val localStmt = translate(node, context)
-    val binding = context.lookup(node.name)
-    if (binding == null || binding.tp == BasicType.VOID) Some(localStmt)
-    else {
-      val fieldType = binding.tp
-      val field = new FieldDefinition(node.location, AST.M_PUBLIC | AST.M_STATIC, klass, node.name, fieldType)
-      field.readOnly = true
-      // A literal initializer is also the field's class-file constant (#2811).
-      field.constantValue = (node.init, fieldType) match {
-        case (AST.IntegerLiteral(_, v, _), BasicType.INT) => Int.box(v)
-        case (AST.LongLiteral(_, v), BasicType.LONG) => Long.box(v)
-        case (AST.DoubleLiteral(_, v), BasicType.DOUBLE) => Double.box(v)
-        case (AST.FloatLiteral(_, v), BasicType.FLOAT) => Float.box(v)
-        case (AST.BooleanLiteral(_, v), BasicType.BOOLEAN) => Int.box(if (v) 1 else 0)
-        case (AST.StringLiteral(_, v), t) if t.name == "java.lang.String" => v
-        case _ => null
-      }
-      klass.add(field)
-      val readLocal = new RefLocal(node.location, binding.frameIndex, binding.index, fieldType)
-      val setField = new ExpressionActionStatement(new SetStaticField(node.location, klass, field, readLocal))
-      Some(new StatementBlock(node.location, localStmt, setField))
-    }
-  }
+    Option(typeBodies.processTopLevelVarDeclaration(node, klass, context))
 
   def defaultValue(typeRef: Type): Term = Term.defaultValue(typeRef)
   def addReturnNode(node: ActionStatement, returnType: Type): StatementBlock = {

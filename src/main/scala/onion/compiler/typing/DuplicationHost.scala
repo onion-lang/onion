@@ -9,7 +9,7 @@ import onion.compiler.toolbox.Boxing
  * The checks a class gets once its members are known (overriding, erasure collisions,
  * unimplemented methods), as the compiler calls the versions written in Onion
  * (`src/main/onion-late/onion/compiler/typing/OnionDuplicationChecks.on`).
- * [[DuplicationChecks]] delegates here and keeps its Scala bodies as the stand-in; each
+ * [[DuplicationChecks]] delegates here ; each
  * method is documented there.
  */
 trait DuplicationCheckers {
@@ -26,13 +26,10 @@ trait DuplicationCheckers {
 
 object DuplicationCheckers {
   private val chosen: DuplicationCheckers =
-    if (System.getProperty("onion.duplicationchecks", "onion") == "scala") null
-    else
-      try Class.forName("onion.compiler.typing.OnionDuplicationChecks").getConstructor().newInstance().asInstanceOf[DuplicationCheckers]
-      catch { case _: ClassNotFoundException => null }
+    Class.forName("onion.compiler.typing.OnionDuplicationChecks").getConstructor().newInstance().asInstanceOf[DuplicationCheckers]
 
-  /** The version written in Onion; null in the build step that compiles it, with `-Donion.duplicationchecks=scala` and inside [[StandIns.run]]. */
-  def inOnion: DuplicationCheckers = if (chosen == null || StandIns.forced) null else chosen
+  /** The version written in Onion. */
+  def inOnion: DuplicationCheckers = chosen
 }
 
 /** What the checks written in Onion ask of the typing in progress: its tables, its memos, its reports. */

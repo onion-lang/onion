@@ -1,0 +1,304 @@
+module onion.tools.project
+
+import {
+  java.io.IOException
+  java.nio.ByteBuffer
+  java.nio.charset.StandardCharsets
+  java.nio.file.FileVisitResult
+  java.nio.file.Files
+  java.nio.file.LinkOption
+  java.nio.file.Path
+  java.nio.file.SimpleFileVisitor
+  java.nio.file.StandardOpenOption
+  java.nio.file.attribute.BasicFileAttributes
+  java.security.MessageDigest
+  java.util.ArrayList
+  java.util.Collections
+  java.util.HexFormat
+  java.util.Locale
+  java.util.function.Consumer
+  java.util.function.UnaryOperator
+}
+
+/**
+ * The file work of `onion new`, `build` and `test`, written in Onion:
+ *
+ *   - what a declared dependency version may look like (`DependencyVersion`);
+ *   - the build fingerprint (`BuildFingerprint`);
+ *   - finding the project root and its sources (`ProjectLocator`, `ProjectLayout`);
+ *   - deleting a tree and making a temporary directory inside a trusted boundary (`FileTree`);
+ *   - a new project's files (`ProjectScaffolder`);
+ *   - a test run as JUnit XML (`JUnitXmlReport`).
+ *
+ * Those Scala objects stay as thin entry points for their callers
+ * (docs/design/self-hosting-project.md).
+ */
+final class OnionProjectFiles conforms ProjectFiles {
+  static val ManifestName: String = "onion.toml"
+
+  // The commented `[dependencies]` block is discoverability, not decoration: a new project
+  // otherwise gives no hint that Maven coordinates are accepted at all.
+  static val ManifestContents: String =
+    "[package]\n" +
+    "name = \"%s\"\n" +
+    "version = \"0.1.0\"\n" +
+    "\n" +
+    "# Maven coordinates, resolved for build, run and test alike.\n" +
+    "# [dependencies]\n" +
+    "# \"org.postgresql:postgresql\" = \"42.7.3\"\n"
+  static val MainContents: String = "def main(): void {\n  println(\"Hello, %s!\")\n}\n"
+  static val TestContents: String = "Assert::equals(4, 2 + 2)\n"
+
+public:
+  def this {}
+
+  // A declared version must be exact: it names one artifact, not a rule for picking one.
+  // Refused: Maven ranges (any of `[](),`), Ivy/Gradle dynamic revisions (ending in `+`),
+  // moving aliases (`LATEST`, `RELEASE`, `latest.*`), and anything empty or with whitespace.
+  // Kept: SemVer build metadata (`1.0.0+build.5`) and `-SNAPSHOT`.
+  def isExactVersion(version: String): Boolean {
+    if version.isEmpty() { return false }
+    for var i: Int = 0; i < version.length(); i++ {
+      val c = version.charAt(i)
+      if Character::isWhitespace(c) || "[](),".indexOf(c) >= 0 { return false }
+    }
+    val lower = version.toLowerCase(Locale::ROOT)
+    return !version.endsWith("+") && !lower.startsWith("latest") && lower != "release"
+  }
+
+  // The whole resolved dependency set goes in, not the manifest's direct entries: a transitive
+  // version can change without `onion.toml` changing a byte. The compiler's identity is its
+  // version and a digest of its jar.
+  def fingerprint(manifestBytes: Byte[], relatives: java.util.List[String], contents: java.util.List[Byte[]],
+                  compilerIdentity: String, javaFeature: Int, dependencyCoordinates: java.util.List[String]): String {
+    val digest = MessageDigest::getInstance("SHA-256")
+    update(digest, utf8(Integer::toString(BuildFingerprint::SchemaVersion())))
+    update(digest, utf8(compilerIdentity))
+    update(digest, utf8(Integer::toString(javaFeature)))
+    update(digest, manifestBytes)
+    val coordinates = new ArrayList[String](dependencyCoordinates)
+    Collections::sort(coordinates)
+    foreach coordinate in coordinates { update(digest, utf8(coordinate)) }
+    // By relative path; two sources never share one.
+    val order = new ArrayList[Integer]()
+    for var i: Int = 0; i < relatives.size(); i++ { order.add(i) }
+    Collections::sort(order, (a: Integer, b: Integer) -> relatives[a].compareTo(relatives[b]))
+    foreach index in order {
+      update(digest, utf8(relatives[index]))
+      update(digest, contents[index])
+    }
+    return HexFormat::of().formatHex(digest.digest())
+  }
+
+  def projectRoot(start: Path): Path {
+    var current: Path? = start
+    while current != null {
+      if Files::isRegularFile(current.resolve(ManifestName)) { return current }
+      current = current.getParent()
+    }
+    val none: Path? = null
+    return none as Path
+  }
+
+  def sourceFiles(directory: Path, root: Path, testsOnly: Boolean): java.util.List[ProjectSource] {
+    val found = new ArrayList[ProjectSource]()
+    try (val walk = Files::walk(directory)) {
+      val each = walk.iterator()
+      while each.hasNext() {
+        val path: Path = each.next()
+        val name = path.getFileName().toString()
+        if Files::isRegularFile(path, LinkOption::NOFOLLOW_LINKS) && !Files::isSymbolicLink(path) &&
+           name.endsWith(".on") && (!testsOnly || name.endsWith("_test.on")) {
+          found.add(new ProjectSource(path, root.relativize(path).toString().replace('\\', '/')))
+        }
+      }
+    }
+    Collections::sort(found, (a: ProjectSource, b: ProjectSource) -> a.relative().compareTo(b.relative()))
+    return found
+  }
+
+  def deleteTree(path: Path, trustedBoundary: Path): void {
+    val boundary = canonicalBoundary(trustedBoundary)
+    val target = path.toAbsolutePath().normalize()
+    if target == boundary || !target.startsWith(boundary) {
+      throw new IOException("Refusing to delete path outside trusted boundary " + boundary + ": " + target)
+    }
+    if !Files::exists(target, LinkOption::NOFOLLOW_LINKS) { return }
+    requireRealAncestors(boundary, target.getParent())
+    Files::walkFileTree(target, new DeletingVisitor())
+  }
+
+  def temporaryDirectory(parent: Path, prefix: String, trustedBoundary: Path, canonicalize: UnaryOperator[Path]): Path {
+    val raw = Files::createTempDirectory(parent, prefix)
+    try {
+      val canonical: Path = canonicalize.apply(raw)
+      val normalized = raw.toAbsolutePath().normalize()
+      if canonical != normalized || Files::isSymbolicLink(canonical) || !Files::isDirectory(canonical, LinkOption::NOFOLLOW_LINKS) {
+        throw new IOException("Temporary directory is not canonical: " + raw)
+      }
+      return canonical
+    } catch error: Exception {
+      try {
+        deleteTree(raw, trustedBoundary)
+      } catch cleanup: Exception {
+        error.addSuppressed(cleanup)
+      }
+      throw error
+    }
+  }
+
+  def scaffold(parent: Path, name: String, writeFile: Consumer[Path]): ProjectPaths {
+    if !ProjectGlue::validName(name) { throw ProjectGlue::failure("Invalid project name: " + name) }
+    val root = parent.toAbsolutePath().normalize().resolve(name)
+    var createdRoot = false
+    try {
+      Files::createDirectory(root)
+      createdRoot = true
+      Files::createDirectory(root.resolve("src"))
+      Files::createDirectory(root.resolve("tests"))
+      writeFile.accept(root.resolve("onion.toml"))
+      writeFile.accept(root.resolve("src/main.on"))
+      writeFile.accept(root.resolve("tests/main_test.on"))
+      return ProjectGlue::paths(root.toRealPath())
+    } catch error: Exception {
+      if createdRoot {
+        try {
+          Files::walkFileTree(root, new DeletingVisitor())
+        } catch ignored: IOException {
+        }
+      }
+      throw ProjectGlue::failure("Could not create project " + name + ": " + error.getMessage(), error)
+    }
+  }
+
+  def scaffoldContents(fileName: String, name: String): String {
+    if fileName == "onion.toml" { return String::format(ManifestContents, name) }
+    if fileName == "main.on" { return String::format(MainContents, name) }
+    if fileName == "main_test.on" { return TestContents }
+    throw new IllegalArgumentException("not a file of a new project: " + fileName)
+  }
+
+  // An XML file the CI parser rejects is worse than none: the failure then looks like a broken
+  // pipeline instead of a failing test. So a test's captured output is escaped fully.
+  def junitXml(result: TestRunResult, suiteName: String): String {
+    val cases = ProjectGlue::cases(result)
+    val body = new StringBuilder()
+    body.append("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n")
+    body.append("<testsuite name=\"" + attribute(suiteName) + "\" tests=\"" + cases.size() + "\"" +
+      " failures=\"" + ProjectGlue::failed(result) + "\" errors=\"0\" skipped=\"0\">\n")
+    foreach testCase in cases {
+      // The class name is the source path and the name is the file, so a CI report groups
+      // by directory the way it would for any other suite.
+      val source = testCase.source()
+      body.append("  <testcase classname=\"" + attribute(source) + "\" name=\"" + attribute(fileName(source)) + "\">\n")
+      val message: String? = ProjectGlue::orNull(testCase.failure())
+      if message != null {
+        val newline = firstLineEnd(message)
+        val summary = if newline < 0 { message } else { message.substring(0, newline) }
+        // The position (`tests/x_test.on:12`) goes in the body, so the summary a CI view
+        // shows stays the message itself.
+        val where: String? = ProjectGlue::orNull(testCase.location())
+        val detail = if where == null { message } else { where + ": " + message }
+        body.append("    <failure message=\"" + attribute(summary) + "\">" + escape(detail) + "</failure>\n")
+      }
+      if !testCase.stdout().isEmpty() { body.append("    <system-out>" + escape(testCase.stdout()) + "</system-out>\n") }
+      if !testCase.stderr().isEmpty() { body.append("    <system-err>" + escape(testCase.stderr()) + "</system-err>\n") }
+      body.append("  </testcase>\n")
+    }
+    body.append("</testsuite>\n")
+    return body.toString()
+  }
+
+private:
+  static def utf8(text: String): Byte[] = text.getBytes(StandardCharsets::UTF_8)
+
+  static def update(digest: MessageDigest, bytes: Byte[]): void {
+    digest.update(ByteBuffer::allocate(Integer::BYTES).putInt(bytes.length).array())
+    digest.update(bytes)
+  }
+
+  def canonicalBoundary(path: Path): Path {
+    val normalized = path.toAbsolutePath().normalize()
+    if Files::isSymbolicLink(normalized) || !Files::isDirectory(normalized, LinkOption::NOFOLLOW_LINKS) {
+      throw new IOException("Trusted boundary is not a real directory: " + normalized)
+    }
+    val canonical = normalized.toRealPath()
+    if canonical != normalized { throw new IOException("Trusted boundary is not canonical: " + normalized) }
+    return canonical
+  }
+
+  def requireRealAncestors(boundary: Path, parent: Path): void {
+    var current = boundary
+    foreach part in boundary.relativize(parent) {
+      current = current.resolve(part)
+      if Files::isSymbolicLink(current) || !Files::isDirectory(current, LinkOption::NOFOLLOW_LINKS) {
+        throw new IOException("Deletion path has a non-directory or symbolic-link ancestor: " + current)
+      }
+    }
+  }
+
+  static def fileName(source: String): String {
+    val slash = source.lastIndexOf('/')
+    return if slash < 0 { source } else { source.substring(slash + 1) }
+  }
+
+  // Where the first line ends, as Scala's `linesIterator` sees it: at `\n` or `\r`; -1 for one line.
+  static def firstLineEnd(text: String): Int {
+    for var i: Int = 0; i < text.length(); i++ {
+      val c = text.charAt(i)
+      if c == '\n' || c == '\r' { return i }
+    }
+    return -1
+  }
+
+  // For an attribute value, where quotes matter as well as markup. A newline inside an
+  // attribute is legal but every parser reads it as a space, so it is written as one.
+  static def attribute(value: String): String =
+    escape(value).replace("\"", "&quot;").replace("'", "&apos;").replace("\n", " ").replace("\r", " ")
+
+  static def escape(value: String): String {
+    val out = new StringBuilder(value.length())
+    for var i: Int = 0; i < value.length(); i++ {
+      val c = value.charAt(i)
+      if c == '&' {
+        out.append("&amp;")
+      } else if c == '<' {
+        out.append("&lt;")
+      } else if c == '>' {
+        out.append("&gt;")
+      } else if isXmlValid(c) {
+        out.append(c)
+      } else {
+        // XML 1.0 cannot represent most control characters, not even as a numeric reference.
+        out.append('\uFFFD')
+      }
+    }
+    return out.toString()
+  }
+
+  // The characters XML 1.0 allows; tab, newline and carriage return are the exceptions.
+  static def isXmlValid(c: Char): Boolean =
+    c == '\t' || c == '\n' || c == '\r' || (c >= ' ' && c <= '\uD7FF') || (c >= '\uE000' && c <= '\uFFFD')
+}
+
+/** Deletes every file and then each directory, failing on the first that cannot be deleted. */
+final class DeletingVisitor extends SimpleFileVisitor[Path] {
+public:
+  def this {}
+
+  override def visitFile(file: Path, attributes: BasicFileAttributes): FileVisitResult {
+    // Every file goes, whatever its attributes.
+    Files::delete(file)
+    return FileVisitResult::CONTINUE
+  }
+
+  override def visitFileFailed(file: Path, error: IOException): FileVisitResult {
+    throw error
+  }
+
+  override def postVisitDirectory(directory: Path, error: IOException?): FileVisitResult {
+    if error != null { throw error }
+    Files::delete(directory)
+    return FileVisitResult::CONTINUE
+  }
+}

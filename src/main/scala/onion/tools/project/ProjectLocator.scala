@@ -1,6 +1,5 @@
 package onion.tools.project
 
-import java.nio.file.Files
 import java.nio.file.Path
 
 final case class ProjectPaths(
@@ -35,9 +34,5 @@ object ProjectLocator:
         catch
           case error: java.io.IOException => Left(ProjectError(s"Could not resolve project root: ${error.getMessage}", Some(error)))
 
-  private def findProjectRoot(start: Path): Option[Path] =
-    var current: Path | Null = start
-    while current != null do
-      if Files.isRegularFile(current.resolve(ManifestName)) then return Some(current)
-      current = current.getParent
-    None
+  /** Written in Onion: `OnionProjectFiles.projectRoot`. */
+  private def findProjectRoot(start: Path): Option[Path] = Option(ProjectInOnion.files.projectRoot(start))

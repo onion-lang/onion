@@ -1,0 +1,236 @@
+import {
+  java.nio.file.Files
+  java.nio.file.Path
+  java.nio.file.attribute.FileTime
+  java.util.ArrayList
+  java.util.Arrays
+  java.util.Base64
+  java.util.jar.JarFile
+  javax.tools.ToolProvider
+  onion.tools.OnionJar
+  regression.TempSuite
+}
+
+record CommandResult(status: Int, stdout: String, stderr: String)
+
+/** Compare each operation with the jar executable from the running JDK. */
+class OnionJarSpec extends TempSuite {
+  val date: String = "--date=2024-02-03T04:05:06Z"
+
+  def invoke(cwd: Path, reference: Boolean, baseOnly: Boolean, args: List[String]): CommandResult =
+    pipe(cwd, reference, baseOnly, null, args)
+
+  def pipe(cwd: Path, reference: Boolean, baseOnly: Boolean, input: Path?, args: List[String]): CommandResult {
+    var tool = if reference { "jar" } else { "java" }
+    if System::getProperty("os.name").startsWith("Windows") { tool += ".exe" }
+    val command = new ArrayList[String]()
+    command.add(Path::of(System::getProperty("java.home"), "bin", tool).toString())
+    if !reference {
+      if baseOnly { command.addAll(["--limit-modules", "java.base"]) }
+      val location = OnionJar::class.getProtectionDomain().getCodeSource().getLocation()
+      command.addAll(["-cp", Path::of(location.toURI()).toString(), "onion.tools.OnionJar"])
+    }
+    command.addAll(args)
+    val stdout = scratch().resolve("stdout")
+    val stderr = scratch().resolve("stderr")
+    val builder = new ProcessBuilder(command).directory(cwd.toFile())
+    builder.redirectOutput(stdout.toFile()).redirectError(stderr.toFile())
+    if input != null { builder.redirectInput(input.toFile()) }
+    val process = builder.start()
+    process.getOutputStream().close()
+    val status = process.waitFor()
+    val encoder = Base64::getEncoder()
+    return new CommandResult(status, encoder.encodeToString(Files::readAllBytes(stdout)),
+      encoder.encodeToString(Files::readAllBytes(stderr)))
+  }
+
+  def compare(cwd: Path, baseOnly: Boolean, args: List[String]): void {
+    val expected = invoke(cwd, true, false, args)
+    assertEquals(invoke(cwd, false, baseOnly, args), expected)
+  }
+
+  def compareArchive(dir: Path, jar: Path, baseOnly: Boolean, args: List[String]): void {
+    var before: Byte[]? = null
+    if Files::exists(jar) { before = Files::readAllBytes(jar) }
+    val expected = invoke(dir, true, false, args)
+    assertEquals(expected.status(), 0)
+    val after = Files::readAllBytes(jar)
+    if before == null { Files::delete(jar) }
+    else { Files::write(jar, before!!) }
+    assertEquals(invoke(dir, false, baseOnly, args), expected)
+    assert(Arrays::equals(after, Files::readAllBytes(jar)), String::join(" ", args))
+  }
+
+  def fixture(): Path {
+    val dir = Files::createDirectory(scratch().resolve("working directory"))
+    val src = Files::createDirectories(dir.resolve("source/a"))
+    Files::writeString(src.resolve("hello.txt"), "Hello!\n")
+    Files::createFile(src.resolve("empty"))
+    Files::writeString(dir.resolve("app.mf"), "Class-Path: lib/one.jar lib/two.jar\n\n")
+    return dir
+  }
+
+public:
+  def this {
+    test("create and list without jar provider") {
+      val dir = fixture()
+      val args = ["--create", "--file", "app.jar", "--date=2024-02-03T05:05:06+01:00", "--main-class", "app.Main", "--manifest", "app.mf", "-C", "source", "."]
+      assertEquals(invoke(dir, true, false, args).status(), 0)
+      val expected = Files::readAllBytes(dir.resolve("app.jar"))
+      Files::delete(dir.resolve("app.jar"))
+      assertEquals(invoke(dir, false, true, args).status(), 0)
+      assert(Arrays::equals(expected, Files::readAllBytes(dir.resolve("app.jar"))))
+      compare(dir, true, ["tf", "app.jar"])
+      compare(dir, true, ["--list", "--file", "app.jar", "a/"])
+      compare(dir, true, ["c0Mf", "data.zip", "-C", "source", "a"])
+      try (val zip = new JarFile(dir.resolve("data.zip").toFile())) {
+        assert(zip.getManifest() == null)
+        assertEquals(zip.getEntry("a/hello.txt").getMethod(), 0)
+      }
+    }
+
+    test("update extract and argument files") {
+      val dir = fixture()
+      Files::writeString(dir.resolve("options"), "cf app.jar -C source .\n")
+      compare(dir, true, ["@options"])
+      Files::writeString(dir.resolve("other"), "new")
+      assertEquals(invoke(dir, false, true, ["uf", "app.jar", "other"]).status(), 0)
+      Files::delete(dir.resolve("other"))
+      assertEquals(invoke(dir, false, true, ["xf", "app.jar", "a/", "other"]).status(), 0)
+      assertEquals(Files::readString(dir.resolve("other")), "new")
+      assertEquals(Files::readString(dir.resolve("a/hello.txt")), "Hello!\n")
+      compare(dir, false, ["--describe-module", "--file", "app.jar"])
+    }
+
+    test("deterministic manifest and updates") {
+      val dir = fixture()
+      val jar = dir.resolve("app.jar")
+      Files::writeString(dir.resolve("source/a/Z"), "last created, first sorted")
+      compareArchive(dir, jar, true,
+        ["--create", "--file=app.jar", "--manifest=app.mf", "--main-class=app.Main", date, "-C", "source", "."])
+      Files::writeString(dir.resolve("source/a/hello.txt"), "changed")
+      Files::writeString(dir.resolve("new.mf"), "Implementation-Version: 2\n\n")
+      compareArchive(dir, jar, true,
+        ["--update", "-f", "app.jar", "--no-compress", "--date=2025-04-12T02:24:16Z", "-C", "source", "a/hello.txt", "new.mf"])
+      compareArchive(dir, jar, true, ["-u", "-f", "app.jar", date, "-e", "other.Main", "-m", "new.mf"])
+      compareArchive(dir, jar, true, ["-u", "-M", "-f", "app.jar", date, "app.mf"])
+      compareArchive(dir, jar, true, ["-u", "-f", "app.jar", date, "-e", "new.Main"])
+      compare(dir, true, ["-c", "--no-compress", date, "-C", "source", "."])
+    }
+
+    test("change directory applies across operands") {
+      val dir = fixture()
+      val jar = dir.resolve("app.jar")
+      compareArchive(dir, jar, true,
+        ["-c", "-f", "app.jar", date, "source/a/hello.txt", "-C", "source", "a/empty", "-C", "source/a", "hello.txt"])
+      compare(dir, false, ["cf", "duplicate.jar", "app.mf", "-C", ".", "app.mf"])
+    }
+
+    test("standard input and existing files") {
+      val dir = fixture()
+      val jar = dir.resolve("app.jar")
+      compareArchive(dir, jar, true, ["-c", "-f", "app.jar", date, "-C", "source", "."])
+      val update = ["--update", date, "app.mf"]
+      val updated = pipe(dir, true, false, jar, update)
+      assertEquals(updated.status(), 0)
+      assertEquals(pipe(dir, false, true, jar, update), updated)
+      val listing = pipe(dir, true, false, jar, ["t", "a/"])
+      assertEquals(listing.status(), 0)
+      assertEquals(pipe(dir, false, true, jar, ["t", "a/"]), listing)
+      val extracted = pipe(dir, true, false, jar, ["-x", "a/hello.txt"])
+      assertEquals(extracted.status(), 0)
+      val file = dir.resolve("a/hello.txt")
+      val bytes = Files::readAllBytes(file)
+      Files::delete(file)
+      assertEquals(pipe(dir, false, true, jar, ["-x", "a/hello.txt"]), extracted)
+      assert(Arrays::equals(bytes, Files::readAllBytes(file)))
+      Files::writeString(file, "keep this")
+      compare(dir, Runtime::version().feature() >= 21, ["xkf", "app.jar"])
+      assertEquals(Files::readString(file), "keep this")
+      val args = ["xf", "app.jar", "-C", "elsewhere"]
+      val expected = invoke(dir, true, false, args)
+      if expected.status() == 0 { Files::delete(dir.resolve("elsewhere/a/hello.txt")) }
+      assertEquals(invoke(dir, false, Runtime::version().feature() >= 24, args), expected)
+      if expected.status() == 0 { assert(Arrays::equals(bytes, Files::readAllBytes(dir.resolve("elsewhere/a/hello.txt")))) }
+    }
+
+    test("modules releases and validation") {
+      val dir = fixture()
+      val compiler = ToolProvider::getSystemJavaCompiler()
+      val descriptor = Files::writeString(dir.resolve("module-info.java"), "module sample { exports app; }")
+      val main = Files::writeString(dir.resolve("Main.java"), "package app; public class Main { public static void main(String[] args) {} }")
+      assertEquals(compiler.run(null, null, null, "--release", "17", "-d", dir.resolve("classes").toString(), descriptor.toString(), main.toString()), 0)
+      val jar = dir.resolve("mod.jar")
+      compareArchive(dir, jar, false,
+        ["--create", "--file=mod.jar", date, "--module-version=1.2", "--main-class=app.Main", "-C", "classes", "."])
+      val update = ["--update", date, "app.mf"]
+      assertEquals(pipe(dir, false, false, jar, update), pipe(dir, true, false, jar, update))
+      compare(dir, false, ["-d", "-f", "mod.jar"])
+      compare(dir, false, ["--validate", "--file=mod.jar"])
+      compareArchive(dir, jar, false,
+        ["--update", "--file=mod.jar", date, "--release", "17", "-C", "classes", "app/Main.class"])
+      compare(dir, false, ["--describe-module", "--file=mod.jar", "--release", "17"])
+      compare(dir, false, ["tvf", "mod.jar"])
+    }
+
+    test("argument file quoting and literal at signs") {
+      val dir = fixture()
+      Files::writeString(dir.resolve("two words"), "one file")
+      Files::writeString(dir.resolve("@nested"), "not an option file")
+      Files::writeString(dir.resolve("@literal"), "escaped")
+      Files::writeString(dir.resolve("args"), "# comment\r\n--create -f 'out file.jar'\r\n" + "--date 2024-02-03T04:05:06Z \"two \\\r\n    words\" @nested # tail\n")
+      compareArchive(dir, dir.resolve("out file.jar"), true, ["@args", "@@literal"])
+      compare(dir, true, ["tf", "out file.jar"])
+      compareArchive(dir, dir.resolve("upper.jar"), true,
+        ["-c", "-f", "upper.jar", "--date=2099-12-31T23:59:59Z", "app.mf"])
+    }
+
+    test("restore timestamps on existing directories") {
+      val dir = fixture()
+      val root = dir.resolve("source")
+      val folder = root.resolve("a")
+      val file = folder.resolve("hello.txt")
+      compareArchive(dir, dir.resolve("dates.jar"), true, ["--create", "-f", "dates.jar", date, "source"])
+      assertEquals(invoke(dir, true, false, ["xf", "dates.jar"]).status(), 0)
+      val paths = [root, folder, file]
+      val expected = new ArrayList[FileTime]()
+      foreach path in paths {
+        expected.add(Files::getLastModifiedTime(path))
+        Files::setLastModifiedTime(path, FileTime::fromMillis(946684800000L))
+      }
+      assertEquals(invoke(dir, false, true, ["xf", "dates.jar"]).status(), 0)
+      for var i = 0; i < paths.size(); i++ {
+        assertEquals(Files::getLastModifiedTime(paths.get(i)), expected.get(i))
+      }
+    }
+
+    test("invalid extraction directories") {
+      val dir = fixture()
+      assertEquals(invoke(dir, false, true, ["cf", "app.jar", "-C", "source", "."]).status(), 0)
+      foreach dest in ["app.mf", "app.mf/child"] {
+        compare(dir, false, ["-x", "-f", "app.jar", "-C", dest])
+        assert(!Files::exists(dir.resolve("a/hello.txt")))
+      }
+    }
+
+    test("options and errors match jdk") {
+      val dir = fixture()
+      compare(dir, false, ["--version"])
+      compare(dir, false, ["-J-Duser.language=en", "--help"])
+      compare(dir, false, ["--invalid-option"])
+      compare(dir, false, ["--help-extra"])
+      compare(dir, false, ["tf", "absent.jar"])
+      compare(dir, false, ["tf", "app.mf"])
+      compare(dir, false, ["--create", "--date=1980-01-01T00:00:00Z", "app.mf"])
+      compare(dir, false, ["-c", "-x", "-f", "app.jar", "app.mf"])
+      compare(dir, false, ["@missing"])
+      compare(dir, false, ["--create", "--file", "--no-compress", "app.mf"])
+      compare(dir, false, ["-c", "-f", "out.jar", "--date=2099-12-31T23:59:59.000000001Z", "app.mf"])
+      compare(dir, false, ["-c", "-f", "out.jar", "--date=2100-01-01T00:00:00Z", "app.mf"])
+      compare(dir, false, ["--validate", "--file", "absent.jar"])
+      compare(dir, false, ["cf", "out.jar", "absent.txt"])
+    }
+  }
+}
+
+new OnionJarSpec().run()

@@ -1,0 +1,92 @@
+import {
+  java.nio.file.Files
+  java.nio.file.Path
+  java.util.ArrayList
+  java.util.Arrays
+  java.util.Collections
+  java.util.jar.JarFile
+  onion.compiler.parser.OnionParser
+  onion.tools.CompilerFrontend
+  regression.TempSuite
+}
+
+class BootstrapFixpointSpec extends TempSuite {
+  def walk(root: Path, suffix: String): List[Path] {
+    val files = new ArrayList[Path]()
+    try (val paths = Files::walk(root)) {
+      val each = paths.iterator()
+      while each.hasNext() {
+        val path: Path = each.next()
+        if Files::isRegularFile(path) && path.toString().endsWith(suffix) { files.add(path) }
+      }
+    }
+    assert(!files.isEmpty(), root.toString())
+    Collections::sort(files)
+    return files
+  }
+
+  def reproduces(tree: String): void {
+    val output = scratch()
+    val args = new ArrayList[String]()
+    args.add("-d")
+    args.add(output.toString())
+    foreach source in walk(Path::of("../../../src/main").resolve(tree), ".on") {
+      args.add(source.toString())
+    }
+    assertEquals(new CompilerFrontend().run(args.toArray(new String[0])), 0)
+    val loader = CompilerFrontend::class.getClassLoader()
+    val differing = new ArrayList[String]()
+    foreach file in walk(output, ".class") {
+      val name = output.relativize(file).toString().replace("\\", "/")
+      try (val input = loader.getResourceAsStream(name)) {
+        if input == null || !Arrays::equals(input.readAllBytes(), Files::readAllBytes(file)) {
+          differing.add(name)
+        }
+      }
+    }
+    assert(differing.isEmpty(), "Stage 2 must reproduce stage 1: " + differing)
+  }
+
+public:
+  def this {
+    test("seed has one launcher manifest and no Scala runtime") {
+      try (val jar = new JarFile("../../../bootstrap/seed/onion-seed.jar")) {
+        var count = 0
+        val entries = jar.entries()
+        while entries.hasMoreElements() {
+          val name = entries.nextElement().getName()
+          if name.equalsIgnoreCase("META-INF/MANIFEST.MF") {
+            assertEquals(name, "META-INF/MANIFEST.MF")
+            count += 1
+          }
+          assert(!name.startsWith("scala/") && !name.endsWith(".tasty"), name)
+        }
+        assertEquals(count, 1)
+        val attrs = jar.getManifest().getMainAttributes()
+        assertEquals(attrs.getValue("Main-Class"), "onion.tools.CompilerFrontend")
+        foreach lib in attrs.getValue("Class-Path").split(" ") {
+          assert(!lib.startsWith("lib/scala"), lib)
+        }
+      }
+    }
+
+    test("stage two reproduces early classes") { reproduces("onion") }
+
+    test("complete compiler reproduces late classes") {
+      assert(OnionParser::isAvailable())
+      reproduces("onion-late")
+    }
+
+    test("preferring the classpath does not change output") {
+      val key = "onion.bootstrap.classpathFirst"
+      val previous = System::setProperty(key, "true")
+      try { reproduces("onion-late") }
+      finally {
+        if previous == null { System::clearProperty(key) }
+        else { System::setProperty(key, previous) }
+      }
+    }
+  }
+}
+
+new BootstrapFixpointSpec().run()

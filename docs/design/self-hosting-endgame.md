@@ -11,7 +11,7 @@ live exclusively under `src/test`.
 For a fresh checkout, run the following checks with the JDK used in CI.
 
 ```sh
-sbt 'testOnly *BootstrapFixpointSpec'
+python build.py test-bootstrap
 sbt testFull
 sbt shutdown
 SBT_OPTS="-Xmx10G -Xss16m -Duser.language=ja -Duser.country=JP" sbt testFull

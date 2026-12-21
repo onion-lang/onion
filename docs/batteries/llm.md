@@ -258,7 +258,7 @@ aggregates it nor depends on it, so `sbt test`, `sbt assembly` and `sbt dist` ar
 unchanged. Work on it by name:
 
 ```bash
-sbt llm/test          # Java API and Onion-script tests against a local fake API
+python build.py test-llm          # Java API and Onion-script tests against a local fake API
 sbt llm/package       # target/out/jvm/u/onion-llm/onion-llm-<version>.jar
 sbt llm/publishM2     # install into ~/.m2/repository
 ```

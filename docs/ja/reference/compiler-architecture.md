@@ -301,7 +301,7 @@ Error: Type mismatch
 シード `bootstrap/seed/onion-seed.jar` が先に `src/main/onion` をコンパイルします。
 Java ランタイムと JavaCC 生成パーサーのビルド後、シードはそれらのクラスを参照して `src/main/onion-late` をコンパイルします。
 新しいコンパイラで `src/main/onion` を再コンパイルします。
-`sbt 'testOnly *BootstrapFixpointSpec'` で両方のツリーの再コンパイル結果をバイト単位で比較できます。
+`python build.py test-bootstrap` で両方のツリーの再コンパイル結果をバイト単位で比較できます。
 
 ### アセンブリ
 

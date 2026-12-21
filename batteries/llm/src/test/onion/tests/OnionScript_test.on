@@ -1,0 +1,144 @@
+import {
+  fixture.FakeAnthropic
+  fixture.LlmSuite
+  fixture.Reply
+  fixture.Request
+  java.io.ByteArrayOutputStream
+  java.io.PrintStream
+  java.nio.charset.StandardCharsets
+  java.util.ArrayList
+  onion.compiler.CompilerConfig
+  onion.compiler.InputSource
+  onion.compiler.OnionCompiler
+  onion.compiler.StringInputSource
+  onion.tools.OnionShell
+}
+
+class OnionScriptSpec extends LlmSuite {
+  val script: String = """import { onion.llm.Llm; onion.llm.LlmError }
+record Action(owner: String, task: String) { shape doc = json }
+record Summary(title: String, actions: List[Action], risk: Int?) { shape doc = json }
+
+def show(r: Result[Summary, LlmError]): void {
+  select r {
+    case ok is Result.Ok:   println("ok: " + ok.value().title() + " / " + ok.value().actions()[1].owner() + " / " + ok.value().risk())
+    case err is Result.Err:
+      select err.error() {
+        case e is LlmError.Refusal:   println("declined: " + e.category())
+        case e is LlmError.Invalid:   foreach d: Defect in e.defects() { println("defect: " + d.path()) }
+        case e is LlmError.Truncated: println("output cut at max_tokens")
+        case e is LlmError.Api:       println("api " + e.status() + ": " + e.message())
+        case e is LlmError.Transport: println("network")
+      }
+  }
+}
+
+val fake: String = System::getProperty("onion.llm.fake")
+val claude = Llm::claude().effort("low").system("You summarize meetings.").baseUrl(fake).apiKey("test-key")
+foreach c: String in ["ok", "invalid", "refusal", "truncated", "api"] {
+  show(claude.ask(Summary::doc(), "case:" + c))
+}
+show(Llm::claude().baseUrl(System::getProperty("onion.llm.dead")).apiKey("test-key").ask(Summary::doc(), "case:ok"))
+val t: Result[String, LlmError] = claude.text("Say hi in Japanese")
+println("text: " + t.getOrElse("?"))
+println("schema-sent: " + Summary::doc().jsonSchema())
+"""
+
+  def respond(request: Request): Reply {
+    select request.prompt() {
+      case "case:ok":
+        return message("""{"title":"Weekly sync","actions":[{"owner":"Sato","task":"design"},{"owner":"Suzuki","task":"estimate"}],"risk":2}""")
+      case "case:invalid":
+        return message("""{"title":"x","actions":[{"owner":"Sato","task":"a"},{"owner":7,"task":"b"}]}""")
+      case "case:refusal": return refusal("cyber", "declined")
+      case "case:truncated": return message("{\"title\":", "max_tokens")
+      case "case:api": return error(400, "invalid_request_error", "bad request", false)
+      else: return message("こんにちは")
+    }
+  }
+
+  def runCapturing(): String {
+    val shell = new OnionShell(getClass().getClassLoader(), [])
+    val buffer = new ByteArrayOutputStream()
+    val previous = System::out
+    try (val out = new PrintStream(buffer, true, StandardCharsets::UTF_8)) {
+      System::setOut(out)
+      val result = shell.run(script, "LlmScript.on", new String[0])
+      out.flush()
+      val output = buffer.toString(StandardCharsets::UTF_8)
+      assert(result.succeeded(), output)
+      return output
+    } finally { System::setOut(previous) }
+  }
+
+  def restore(key: String, value: String?): void {
+    if value == null { System::clearProperty(key) }
+    else { System::setProperty(key, value!!) }
+  }
+
+  def checkRequest(fake: FakeAnthropic, schema: String): void {
+    foreach request in fake.requests() {
+      if request.prompt() == "case:ok" {
+        val ask = request.json()
+        assertEquals(ask.path("output_config").path("format").path("schema"), json().readTree(schema))
+        assertEquals(ask.path("output_config").path("effort").asText(), "low")
+        assertEquals(ask.path("fallbacks").asText(), "default")
+        return
+      }
+    }
+    fail("No successful case was sent")
+  }
+
+public:
+  def this {
+    test("exhaustive select handles every outcome") {
+      val oldFake = System::getProperty("onion.llm.fake")
+      val oldDead = System::getProperty("onion.llm.dead")
+      try (val fake = new FakeAnthropic((r: Request) -> respond(r))) {
+        System::setProperty("onion.llm.fake", fake.url())
+        System::setProperty("onion.llm.dead", deadUrl())
+        val output = runCapturing()
+        val lines = output.lines().toList()
+        foreach expected in ["ok: Weekly sync / Suzuki / 2", "defect: actions[1].owner",
+            "declined: cyber", "output cut at max_tokens", "api 400: bad request", "network", "text: こんにちは"] {
+          assert(lines.contains(expected), output)
+        }
+        val prefix = "schema-sent: "
+        var schema = ""
+        foreach line in lines {
+          if line.startsWith(prefix) { schema = line.substring(prefix.length()); break }
+        }
+        assert(!schema.isEmpty(), output)
+        checkRequest(fake, schema)
+      } finally {
+        restore("onion.llm.fake", oldFake)
+        restore("onion.llm.dead", oldDead)
+      }
+    }
+
+    test("missing transport case reports E0042") {
+      val lines = new ArrayList[String]()
+      foreach line in script.lines().toList() {
+        if !line.contains("LlmError.Transport") { lines.add(line) }
+      }
+      val compiler = new OnionCompiler(new CompilerConfig([], null, "UTF-8", "", 10))
+      val thread = Thread::currentThread()
+      val previous = thread.getContextClassLoader()
+      try {
+        thread.setContextClassLoader(getClass().getClassLoader())
+        val inputs = new ArrayList[InputSource]()
+        inputs.add(new StringInputSource(String::join("\n", lines), "Missing.on"))
+        val result = compiler.compileDetailed(inputs)
+        assert(result.hasErrors())
+        val errors = result.diagnostics().allErrors()
+        var found = false
+        foreach error in errors {
+          if error.codeOrNull() == "E0042" { found = true }
+        }
+        assert(found, errors.toString())
+      } finally { thread.setContextClassLoader(previous) }
+    }
+  }
+}
+
+new OnionScriptSpec().run()

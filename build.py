@@ -104,19 +104,6 @@ def build(libs, work):
     dist.rename(destination)
 
 
-def run_tests(root, work, classpath):
-    tests = root / "java"
-    suite = sources(tests, "java")
-    run("javac", "--release", 17, "-encoding", "UTF-8", "-proc:none",
-        "-cp", cp(classpath), "-d", work, *suite)
-    specs = [".".join(f.relative_to(tests).with_suffix("").parts)
-             for f in suite if f.name.endswith("Spec.java")]
-    if not specs:
-        raise SystemExit(f"No Java test suites found under {tests}")
-    run("java", "-Xss16m", "-cp", cp([work, root / "resources", *classpath]),
-        "org.junit.runner.JUnitCore", *specs)
-
-
 def test_llm(work, compiler, offline):
     root = Path("batteries/llm/src")
     classes = work / "llm"
@@ -127,13 +114,14 @@ def test_llm(work, compiler, offline):
     jar = work / "onion-llm.jar"
     run("java", "--limit-modules", "java.base", "-cp", compiler, "onion.tools.OnionJar",
         "cf", jar, "-C", classes, ".", "-C", root / "main/resources", ".")
-    run_tests(root / "test", work / "llm-tests", [jar, *deps, *dependencies("test", offline)])
+    run("java", "-Xss16m", "-cp", cp([jar, *deps]), "onion.tools.OnionCli",
+        "test", "--report-xml", OUT / "llm-tests.xml", cwd=root / "test/onion")
     jar.replace(OUT / jar.name)
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("task", choices=["build", "dist", "test-onion", "test-java", "test-llm", "test"])
+    parser.add_argument("task", choices=["build", "dist", "test-onion", "test-bootstrap", "test-java", "test-llm", "test"])
     parser.add_argument("--offline", action="store_true")
     args = parser.parse_args()
     os.chdir(ROOT)
@@ -145,14 +133,19 @@ def main():
         if args.task == "dist":
             run("java", "--limit-modules", "java.base", "-cp", dist / "onion.jar",
                 "onion.tools.OnionJar", "cfM", OUT / "onion-dist.zip", "-C", dist, ".")
-        if args.task in ("test-onion", "test"):
+        if args.task == "test-bootstrap":
+            project = ROOT / "src/test/onion"
+            classes = work / "bootstrap-tests"
+            classes.mkdir()
+            run("java", "-cp", dist / "onion.jar", FRONTEND, "-d", classes,
+                "src/TempSuite.on", "tests/BootstrapFixpoint_test.on", cwd=project)
+            run("java", "-Xss16m", "-cp", cp([dist / "onion.jar", classes]),
+                "BootstrapFixpoint_testMain", cwd=project)
+        # Preserve the original core-suite command for existing scripts.
+        if args.task in ("test-onion", "test-java", "test"):
             run("java", "-Xss16m", "-cp", cp([dist / "onion.jar", *dependencies("jdbc", args.offline)]),
                 "onion.tools.OnionCli",
                 "test", "--report-xml", OUT / "onion-tests.xml", cwd=ROOT / "src/test/onion")
-        if args.task in ("test-java", "test"):
-            run_tests(Path("src/test"), work / "tests",
-                      [dist / "onion.jar", *libs, *dependencies("jdbc", args.offline),
-                       *dependencies("test", args.offline)])
         if args.task in ("test-llm", "test"):
             test_llm(work, dist / "onion.jar", args.offline)
 

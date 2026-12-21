@@ -18,13 +18,9 @@ import {
  *   copy(x, n)   new P(x, n)
  *
  * Each leaves the result on the stack; the caller writes the return.
- *
- * It writes the same instructions as the methods of `AsmCodeGeneration` it replaces,
- * which stay as the stand-in for a compiler built without this class
- * (docs/design/self-hosting-bootstrap.md, "late sources").
  */
-final class OnionRecordMethods conforms RecordMethodEmitter {
-  static val OBJECT: AsmType = CodegenGlue::objectType("java.lang.Object")
+final class OnionRecordMethods {
+  static val OBJECT: AsmType = AsmUtil::objectType("java.lang.Object")
   static val OBJECTS: AsmType = AsmType::getType("Ljava/util/Objects;")
   static val BUILDER: AsmType = AsmType::getType("Ljava/lang/StringBuilder;")
   static val APPEND_STRING: AsmMethod = AsmMethod::getMethod("StringBuilder append(String)")
@@ -52,7 +48,7 @@ public:
   def this { }
 
   def emitEquals(gen: GeneratorAdapter, className: String, names: String[], types: TypedAST.Type[]): void {
-    val classType = CodegenGlue::objectType(className)
+    val classType = AsmUtil::objectType(className)
 
     // this == other
     gen.loadThis()
@@ -86,7 +82,7 @@ public:
     gen.storeLocal(that)
 
     for var i: Int = 0; i < names.length; i++ {
-      val fieldType = CodegenGlue::asmType(types[i])
+      val fieldType = AsmUtil::asmType(types[i])
       val matches = gen.newLabel()
       gen.loadThis()
       gen.getField(classType, names[i], fieldType)
@@ -106,14 +102,14 @@ public:
   }
 
   def emitHashCode(gen: GeneratorAdapter, className: String, names: String[], types: TypedAST.Type[]): void {
-    val classType = CodegenGlue::objectType(className)
+    val classType = AsmUtil::objectType(className)
     gen.push(1)
     val result = gen.newLocal(AsmType::INT_TYPE)
     gen.storeLocal(result)
 
     for var i: Int = 0; i < names.length; i++ {
       val tp = types[i]
-      val fieldType = CodegenGlue::asmType(tp)
+      val fieldType = AsmUtil::asmType(tp)
       gen.push(31)
       gen.loadLocal(result)
       gen.math(GeneratorAdapter::MUL, AsmType::INT_TYPE)
@@ -152,7 +148,7 @@ public:
   }
 
   def emitToString(gen: GeneratorAdapter, className: String, printedName: String, names: String[], types: TypedAST.Type[]): void {
-    val classType = CodegenGlue::objectType(className)
+    val classType = AsmUtil::objectType(className)
     val shortName = printedName.substring(printedName.lastIndexOf(".") + 1)
 
     gen.newInstance(OnionRecordMethods::BUILDER)
@@ -164,7 +160,7 @@ public:
       gen.push(names[i] + "=")
       gen.invokeVirtual(OnionRecordMethods::BUILDER, OnionRecordMethods::APPEND_STRING)
       gen.loadThis()
-      gen.getField(classType, names[i], CodegenGlue::asmType(types[i]))
+      gen.getField(classType, names[i], AsmUtil::asmType(types[i]))
       gen.invokeVirtual(OnionRecordMethods::BUILDER, AsmMethod::getMethod(appendOf(types[i])))
       if i < names.length - 1 {
         gen.push(", ")
@@ -178,9 +174,9 @@ public:
   }
 
   def emitCopy(gen: GeneratorAdapter, className: String, types: TypedAST.Type[]): void {
-    val classType = CodegenGlue::objectType(className)
+    val classType = AsmUtil::objectType(className)
     val argTypes = new AsmType[types.length]
-    for var i: Int = 0; i < types.length; i++ { argTypes[i] = CodegenGlue::asmType(types[i]) }
+    for var i: Int = 0; i < types.length; i++ { argTypes[i] = AsmUtil::asmType(types[i]) }
     gen.newInstance(classType)
     gen.dup()
     for var i: Int = 0; i < types.length; i++ { gen.loadArg(i) }
@@ -189,7 +185,7 @@ public:
 
   /** `values()`: a new array of the enum's constants, in declaration order. */
   def emitEnumValues(gen: GeneratorAdapter, className: String, constants: String[]): void {
-    val enumType = CodegenGlue::objectType(className)
+    val enumType = AsmUtil::objectType(className)
     gen.push(constants.length)
     gen.newArray(enumType)
     for var i: Int = 0; i < constants.length; i++ {
@@ -202,7 +198,7 @@ public:
 
   /** `valueOf(String)`: java.lang.Enum.valueOf with the class constant. */
   def emitEnumValueOf(gen: GeneratorAdapter, className: String): void {
-    val enumType = CodegenGlue::objectType(className)
+    val enumType = AsmUtil::objectType(className)
     gen.push(enumType)
     gen.loadArg(0)
     gen.invokeStatic(AsmType::getType("Ljava/lang/Enum;"), AsmMethod::getMethod("Enum valueOf(Class, String)"))

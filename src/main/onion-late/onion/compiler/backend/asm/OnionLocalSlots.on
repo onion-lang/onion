@@ -20,12 +20,8 @@ import {
  * only thing that still knows what the author called a variable by the time codegen runs.
  * A slot with no name is left out of the table rather than invented: a debugger showing
  * `var3` is worse than showing nothing.
- *
- * It answers exactly as `StandInLocalVarContext`, the Scala class it replaces, which
- * stays as the stand-in for a compiler built without this one
- * (docs/design/self-hosting-bootstrap.md, "late sources").
  */
-class OnionLocalVarContext(val gen: GeneratorAdapter) conforms LocalVarContext {
+class OnionLocalVarContext(val gen: GeneratorAdapter) {
   // Typed-AST index -> JVM slot (-1 = none), and two index sets.
   var slots: Int[] = OnionLocalVarContext::unassigned(16)
   var parameterSet: BitSet = new BitSet()
@@ -63,7 +59,7 @@ class OnionLocalVarContext(val gen: GeneratorAdapter) conforms LocalVarContext {
     if name != null { debugLocals.add(new DebugLocal(slot, name, tp.getDescriptor())) }
   }
 public:
-  def withNames(frame: LocalFrame?): LocalVarContext {
+  def withNames(frame: LocalFrame?): OnionLocalVarContext {
     if frame != null {
       nameFrame = frame
       namesCache = null
@@ -98,7 +94,7 @@ public:
 
   def markAsBoxed(typedIndex: Int): void { boxedSet.set(typedIndex) }
 
-  def withParameters(isStatic: Boolean, argTypes: AsmType[]): LocalVarContext {
+  def withParameters(isStatic: Boolean, argTypes: AsmType[]): OnionLocalVarContext {
     var slot = if isStatic { 0 } else { 1 }
     for var i: Int = 0; i < argTypes.length; i++ {
       val tp = argTypes[i]
@@ -110,12 +106,12 @@ public:
     return this
   }
 
-  def withThis(ownerDescriptor: String): LocalVarContext {
+  def withThis(ownerDescriptor: String): OnionLocalVarContext {
     debugLocals.add(new DebugLocal(0, "this", ownerDescriptor))
     return this
   }
 
-  def withBoxedVariables(frame: LocalFrame?): LocalVarContext {
+  def withBoxedVariables(frame: LocalFrame?): OnionLocalVarContext {
     if frame != null {
       val bindings = (frame as LocalFrame).allBindings()
       while bindings.hasNext() {
@@ -129,7 +125,7 @@ public:
 
 /** The slots of a closure's method, which also reads what the closure captured from its own fields. */
 final class OnionClosureLocalVarContext(closureGen: GeneratorAdapter, val className: String, val captured: ClosureLocalBinding[])
-    extends OnionLocalVarContext(closureGen) conforms ClosureLocalVarContext {
+    extends OnionLocalVarContext(closureGen) {
   // A closure captures a handful of variables: a linear scan beats a map.
   def find(frameIndex: Int, typedIndex: Int): ClosureLocalBinding? {
     foreach b in captured {
@@ -153,13 +149,5 @@ public:
   }
 }
 
-/** Makes the slot tables of methods. */
-final class OnionLocalSlots conforms LocalSlotFactory {
-public:
-  def this {}
-
-  def fresh(gen: GeneratorAdapter): LocalVarContext = new OnionLocalVarContext(gen)
-
-  def closure(gen: GeneratorAdapter, closureClassName: String, captured: ClosureLocalBinding[]): ClosureLocalVarContext =
-    new OnionClosureLocalVarContext(gen, closureClassName, captured)
-}
+/** One row in the JVM LocalVariableTable. */
+record DebugLocal(slot: Int, name: String, descriptor: String)

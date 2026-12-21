@@ -30,16 +30,16 @@ class ClaudeMdPipelinePhaseParitySpec extends AnyFunSpec {
     assert(en.contains("Mutual Recursion Optimization"),
       "CLAUDE.md's Compilation Pipeline diagram doesn't mention Mutual Recursion Optimization, " +
       "a real phase run by PipelineRunner.on between Tail Call Optimization and Code Generation")
-    assert(en.contains("MutualRecursionOptimization.scala"),
-      "CLAUDE.md's Core Compiler Phases list doesn't reference optimization/MutualRecursionOptimization.scala")
+    assert(en.contains("OnionMutualRecursionOptimization.on"),
+      "CLAUDE.md's Core Compiler Phases list doesn't reference optimization/OnionMutualRecursionOptimization.on")
   }
 
   it("mentions the same phase in docs/ja/CLAUDE_ja.md") {
     val ja = read("docs/ja/CLAUDE_ja.md")
     assert(ja.contains("相互再帰最適化"),
       "docs/ja/CLAUDE_ja.md's pipeline diagram doesn't mention 相互再帰最適化 (Mutual Recursion Optimization)")
-    assert(ja.contains("MutualRecursionOptimization.scala"),
-      "docs/ja/CLAUDE_ja.md's phase list doesn't reference optimization/MutualRecursionOptimization.scala")
+    assert(ja.contains("OnionMutualRecursionOptimization.on"),
+      "docs/ja/CLAUDE_ja.md's phase list doesn't reference optimization/OnionMutualRecursionOptimization.on")
   }
 
   it("has the same number of numbered Core Compiler Phases entries in English and Japanese") {

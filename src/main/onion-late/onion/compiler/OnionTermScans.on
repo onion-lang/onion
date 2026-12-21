@@ -19,10 +19,6 @@ import {
  *     saved, because a `try` clears the stack when it catches (#669);
  *   - `captures` lists the outer locals a closure body uses, and `outerThis` the outer
  *     `this` it refers to: both become fields of the closure's class.
- *
- * They answer exactly as `TermWalk`, `TermContainsTry` and `CapturedVariableCollector`,
- * the Scala code they replace, which stays as the stand-in for a compiler built without
- * this class (docs/design/self-hosting-bootstrap.md, "late sources").
  */
 final class OnionTermScans conforms TermScans {
 public:
@@ -256,7 +252,7 @@ public:
       // What a nested closure captures from beyond this one passes through this one:
       // one frame closer here than it is there.
       val closure = node as TypedAST.NewClosure
-      val nested = CollectionConverters::asJava(onion.compiler.backend.asm.CapturedVariableCollector::collect(closure.block(), closure.frame()))
+      val nested = onion.compiler.backend.asm.MethodScans::captures(closure.block(), closure.frame())
       foreach binding in nested {
         val frame = binding.frameIndex() - 1
         if frame > 0 { note(frame, binding.index(), binding.tp()) }

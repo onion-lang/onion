@@ -16,7 +16,7 @@ Onion runs on the JVM and requires:
 1. Download the latest release from the [GitHub Releases page](https://github.com/onion-lang/onion/releases)
 2. Extract the archive:
    ```bash
-   unzip onion-dist.zip
+   unzip onion-dist-*.zip -d onion-dist
    cd onion-dist
    ```
 3. Add the `bin` directory to your PATH:
@@ -34,7 +34,7 @@ Onion runs on the JVM and requires:
 
 2. Build the project with SBT:
    ```bash
-   sbt compile
+   sbt package
    ```
 
 3. Create the distribution package:
@@ -42,18 +42,18 @@ Onion runs on the JVM and requires:
    sbt dist
    ```
 
-   This creates a distribution ZIP in `target/onion-dist.zip`
+   `target/out/jvm/scala-3.3.7/onion/onion-dist-<version>.zip` is the distribution ZIP.
 
 4. Or build a standalone JAR:
    ```bash
    sbt assembly
    ```
 
-   This creates `onion.jar` under the active Scala target directory (currently `target/scala-3.3.7/`)
+   `target/out/jvm/scala-3.3.7/onion/onion-<version>.jar` contains the compiler and its dependencies.
 
 5. Run the local installer if you want shell commands in `~/.local/bin`:
    ```bash
-   ./install.sh
+   ./install.sh --from-source
    ```
 
 ## Verify Installation

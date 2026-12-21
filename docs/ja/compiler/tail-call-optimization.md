@@ -97,7 +97,7 @@ public:
 ```
 
 グループが最適化されるのは、**すべて**の条件を満たしたときだけです
-（`MutualRecursionOptimization.validateGroup`）。
+（`OnionMutualRecursionOptimization.validateGroup`）。
 
 - グループ内の全メソッドが **private** であること（直接 TCO と同じ理由: public
   メソッドはオーバーライドされ得るため、共有ループへ書き換えると挙動が黙って変わる
@@ -136,13 +136,13 @@ sbt 'runScript --verbose your_program.on'
 
 ### ファイルの場所
 
-- ソース: `src/main/scala/onion/compiler/optimization/TailCallOptimization.scala`
-- パイプライン統合: `Typing` と `AsmCodeGeneration` の間、`MutualRecursionOptimization` の直前で実行される
+- ソース: `src/main/onion-late/onion/compiler/optimization/OnionTailCallOptimization.on`
+- パイプライン統合: `Typing` と `BytecodeGenerationPhase` の間、`MutualRecursionOptimization` の直前で実行される
 
 ### コンパイラパイプライン
 
 ```
-Parsing → Rewriting → Typing → [TailCallOptimization] → MutualRecursionOptimization → AsmCodeGeneration
+Parsing → Rewriting → Typing → [TailCallOptimization] → MutualRecursionOptimization → BytecodeGenerationPhase → Contract checks
 ```
 
 ## テスト

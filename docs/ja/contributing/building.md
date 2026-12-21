@@ -51,38 +51,36 @@ cd onion
 プロジェクト全体をコンパイルします。
 
 ```bash
-sbt compile
+sbt package
 ```
 
-これにより以下が行われます。
-1. 依存関係のダウンロード（初回のみ）
-2. JavaCC文法からのパーサー生成
-3. ScalaおよびJavaソースファイルのコンパイル
+1. シード（`bootstrap/seed/onion-seed.jar`）が `src/main/onion` をコンパイルします。
+2. JavaCC が生成するパーサーと Java ランタイムをビルドします。
+3. シードがこれらのクラスを参照して `src/main/onion-late` をコンパイルします。
+4. 新しいコンパイラが `src/main/onion` を再コンパイルします。
 
-想定される出力:
-```
-[info] compiling ... Scala sources and ... Java sources to target/scala-3.3.7/classes ...
-[success] Total time: 45 s
-```
+`sbt compile` だけでは後半のソースを検証できません。
+両方のツリーを再コンパイルし、出力がバイト単位で一致することを確認するには
+`sbt 'testOnly *BootstrapFixpointSpec'` を実行してください。
 
 ### クリーンビルド
 
 生成されたファイルをすべて削除してから再ビルドします。
 
 ```bash
-sbt clean compile
+sbt clean package
 ```
 
 ### インクリメンタルコンパイル
 
-SBTは自動的にインクリメンタルコンパイルを行います。変更したファイルのみが再コンパイルされます。
+早い段階の Onion ソースとシードに変更がなければ、sbt はステージ 0 の結果を再利用します。
 
 ```bash
 # ファイルを編集
-vim src/main/scala/onion/compiler/Typing.scala
+vim src/main/onion-late/onion/compiler/Typing.on
 
 # 高速な再コンパイル
-sbt compile
+sbt package
 ```
 
 ## テスト
@@ -90,7 +88,7 @@ sbt compile
 ### すべてのテストを実行
 
 ```bash
-sbt test
+sbt testFull
 ```
 
 ### 特定のテストスイートを実行
@@ -116,20 +114,15 @@ sbt 'testOnly *String*'
 sbt assembly
 ```
 
-出力: `target/scala-3.3.7/onion.jar`
+出力: `target/out/jvm/scala-3.3.7/onion/onion-<version>.jar`
 
-JAR のデフォルトメインクラスはコンパイラ（`onionc`）なので、`java -jar` はソースを
-`.class` に**コンパイル**します:
-
-```bash
-java -jar target/scala-3.3.7/onion.jar Hello.on   # Hello.on をコンパイル
-```
-
-スクリプトを**実行**するには `ScriptRunner` メインクラスを呼びます（`onion` ランチャが
-行っているのと同じです）:
+`java -jar` は `onionc` としてソースをコンパイルします。
+スクリプトを実行するには `onion.tools.OnionCli` を指定します。
 
 ```bash
-java -cp target/scala-3.3.7/onion.jar onion.tools.ScriptRunner Hello.on
+jar=$(ls -t target/out/jvm/scala-*/onion/onion-[0-9]*.jar | head -n 1)
+java -jar "$jar" run/Hello.on
+java -cp "$jar" onion.tools.OnionCli run/Hello.on
 ```
 
 ### ディストリビューションパッケージ
@@ -140,7 +133,7 @@ java -cp target/scala-3.3.7/onion.jar onion.tools.ScriptRunner Hello.on
 sbt dist
 ```
 
-出力: `target/onion-dist.zip`
+出力: `target/out/jvm/scala-3.3.7/onion/onion-dist-<version>.zip`
 
 内容:
 ```
@@ -148,7 +141,7 @@ onion-dist/
 ├── onion.jar          # メインコンパイラJAR
 ├── lib/               # 依存関係
 │   ├── asm-9.8.jar
-│   ├── scala-library-3.3.7.jar
+│   ├── jline-3.25.1.jar
 │   └── ...
 ├── bin/               # 実行ファイル
 │   ├── onionc
@@ -163,7 +156,8 @@ onion-dist/
 
 展開して使う:
 ```bash
-unzip target/onion-dist.zip
+archive=$(ls -t target/out/jvm/scala-*/onion/onion-dist-*.zip | head -n 1)
+unzip "$archive" -d onion-dist
 cd onion-dist
 export PATH=$PATH:$PWD/bin
 onionc run/Hello.on
@@ -176,7 +170,7 @@ onionc run/Hello.on
 変更を検知して自動的に再コンパイルします。
 
 ```bash
-sbt ~compile
+sbt ~package
 ```
 
 ### SBTから実行
@@ -266,10 +260,10 @@ sbt
 
 その後、コマンドを実行:
 ```
-> compile
+> package
 > test
 > run Hello.on
-> ~compile  # 継続的コンパイル
+> ~package
 > exit
 ```
 
@@ -277,14 +271,14 @@ sbt
 
 ### 文法の修正
 
-1. JavaCC文法を編集:
+1. JavaCC 文法と手書きパーサーを編集します。
    ```bash
-   vim grammar/JJOnionParser.jj
+   vim grammar/JJOnionParser.jj src/main/onion-late/onion/compiler/parser/OnionFastParser.on
    ```
 
 2. パーサーを再生成:
    ```bash
-   sbt clean compile
+   sbt clean package
    ```
 
 パーサーは以下の場合に自動的に再生成されます。
@@ -295,7 +289,7 @@ sbt
 
 生成されたパーサー:
 ```
-target/scala-3.3.7/src_managed/main/java/onion/compiler/parser/
+target/out/jvm/scala-3.3.7/onion/src_managed/main/java/onion/compiler/parser/
 ├── JJOnionParser.java
 ├── Token.java
 ├── TokenManager.java
@@ -331,7 +325,7 @@ target/scala-3.3.7/src_managed/main/java/onion/compiler/parser/
 # クリーンして再ビルド
 sbt clean
 rm -rf target
-sbt compile
+sbt package
 ```
 
 ### メモリ不足
@@ -364,7 +358,7 @@ java -version
 ```
 
 要件を満たしていることを確認:
-- Scala 3.3.7
+- Scala 3.3.7（テスト用）
 - Java 17+
 
 ## ビルド設定
@@ -376,6 +370,7 @@ java -version
 ```scala
 // バージョンは sbt-dynver によって git タグから導出される
 scalaVersion := "3.3.7"
+autoScalaLibrary := false
 name := "onion"
 organization := "org.onion-lang"   // Maven の groupId。パッケージ名は onion.* のまま
 
@@ -383,7 +378,8 @@ organization := "org.onion-lang"   // Maven の groupId。パッケージ名は 
 libraryDependencies ++= Seq(
   "org.ow2.asm" % "asm" % "9.8",
   "net.java.dev.javacc" % "javacc" % "5.0",
-  "org.scalatest" %% "scalatest" % "3.2.19" % "test"
+  "org.scala-lang" % "scala3-library_3" % scalaVersion.value % Test,
+  "org.scalatest" %% "scalatest" % "3.2.19" % Test
 )
 
 // メインクラス
@@ -392,7 +388,7 @@ mainClass := Some("onion.tools.CompilerFrontend")
 
 ### コンパイラオプション
 
-Scalaコンパイラオプション:
+テスト用の Scala コンパイラオプション:
 ```scala
 scalacOptions ++= Seq(
   "-encoding", "utf8",
@@ -451,10 +447,10 @@ free -h
 PowerShellまたはGit Bashを使用します。パスはバックスラッシュを使います。
 ```powershell
 sbt assembly
-# ソースをコンパイル:
-java -jar target\scala-3.3.7\onion.jar Hello.on
-# またはスクリプトを実行:
-java -cp target\scala-3.3.7\onion.jar onion.tools.ScriptRunner Hello.on
+$jar = Get-ChildItem target/out/jvm/scala-*/onion/onion-[0-9]*.jar |
+    Sort-Object LastWriteTime -Descending | Select-Object -First 1
+java -jar $jar.FullName run/Hello.on
+java -cp $jar.FullName onion.tools.OnionCli run/Hello.on
 ```
 
 ## 次のステップ

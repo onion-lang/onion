@@ -112,7 +112,7 @@ public:
 }
 ```
 
-The group is optimized only when **all** of the following hold — `MutualRecursionOptimization.validateGroup`:
+The group is optimized only when **all** of the following hold — `OnionMutualRecursionOptimization.validateGroup`:
 
 - every method in the group is **private** (same dispatch-safety reasoning as
   direct TCO: a public method could be overridden, so rewriting it into a shared
@@ -153,14 +153,14 @@ Sample output:
 
 ### File Location
 
-- Source: `src/main/scala/onion/compiler/optimization/TailCallOptimization.scala`
-- Pipeline Integration: runs between `Typing` and `AsmCodeGeneration`, immediately
+- Source: `src/main/onion-late/onion/compiler/optimization/OnionTailCallOptimization.on`
+- Pipeline Integration: runs between `Typing` and `BytecodeGenerationPhase`, immediately
   before `MutualRecursionOptimization`
 
 ### Compiler Pipeline
 
 ```
-Parsing → Rewriting → Typing → [TailCallOptimization] → MutualRecursionOptimization → AsmCodeGeneration
+Parsing → Rewriting → Typing → [TailCallOptimization] → MutualRecursionOptimization → BytecodeGenerationPhase → Contract checks
 ```
 
 ## Testing

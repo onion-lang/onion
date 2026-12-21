@@ -1,0 +1,286 @@
+module onion.compiler.typing
+
+import {
+  onion.compiler.AST
+  onion.compiler.ClassTable
+  onion.compiler.ClosureLocalBinding
+  onion.compiler.LocalContext
+  onion.compiler.Location
+  onion.compiler.Modifier
+  onion.compiler.SemanticError
+  onion.compiler.SemanticErrorReporter
+  onion.compiler.TypedAST
+  onion.compiler.Typing
+  onion.compiler.typing.session.TypingBodyContext
+}
+
+/** Type and lower block elements in the current method and lexical scope. */
+final class LoweringHost(val typing: Typing, val bodyContext: TypingBodyContext, val body: TypingBody) {
+  def noString(): String {
+    val absent: String? = null
+    return absent as String
+  }
+  def targetOf(e: AST.Expression): String {
+    if e is AST.Assignment {
+      val left = (e as AST.Assignment).lhs()
+      if left is AST.Id { return (left as AST.Id).name() }
+    }
+    return noString()
+  }
+
+public:
+  def typed(node: AST.Expression, context: LocalContext, expected: TypedAST.Type): TypedAST.Term =
+    CallReachParts::term(body.typed(node, context, expected))
+  def typedQuietly(node: AST.Expression, context: LocalContext): TypedAST.Term =
+    CallReachParts::term(typing.withSuppressedReporting(ScalaInterop::byName(() -> body.typed(node, context, CallParts::noType()))))
+  def translate(node: AST.BlockElement, context: LocalContext): TypedAST.ActionStatement =
+    body.translate(node, context)
+  def processAssignable(node: AST.Node, expected: TypedAST.Type, term: TypedAST.Term): TypedAST.Term =
+    body.processAssignable(node, expected, term, false)
+  def defaultValue(tp: TypedAST.Type): TypedAST.Term =
+    body.defaultValue(tp)
+  def mapFromDeclared(node: AST.TypeNode): TypedAST.Type =
+    ScalaInterop::orNull(typing.mapFromDeclared(node))
+  def mapFrom(node: AST.TypeNode): TypedAST.Type =
+    ScalaInterop::orNull(typing.mapFrom(node))
+  def addArgument(arg: AST.Argument, context: LocalContext): TypedAST.Type =
+    body.addArgument(arg, context)
+  def findMethod(node: AST.Node, target: TypedAST.ObjectType, name: String): TypedAST.Method =
+    body.findMethod(node, target, name)
+  def isValidCast(source: TypedAST.Type, destination: TypedAST.Type): Boolean =
+    body.isValidCast(source, destination)
+  def castTerm(term: TypedAST.Term, destination: TypedAST.Type): TypedAST.Term =
+    body.castTerm(term, destination)
+  def ensureBoolean(node: AST.Node, term: TypedAST.Term): TypedAST.Term =
+    body.controlExpressionTyping().ensureBoolean(node, term)
+  def termToStatement(node: AST.Node, term: TypedAST.Term): TypedAST.ActionStatement =
+    body.controlExpressionTyping().termToStatement(node, term)
+  def isCallExpression(e: AST.Expression): Boolean =
+    e is AST.MethodCall || e is AST.SafeMethodCall || e is AST.UnqualifiedMethodCall ||
+      e is AST.StaticMethodCall || e is AST.TraitMethodCall || e is AST.SuperMethodCall
+  def typeSelectStatement(node: AST.SelectExpression, context: LocalContext): TypedAST.Term =
+    body.typeSelectStatement(node, context)
+  def put(node: AST.Node, term: TypedAST.Term): void =
+    typing.put(node, term)
+  def checkAndReportShadowing(name: String, location: Location, context: LocalContext): void =
+    typing.checkAndReportShadowing(name, location, context)
+  def knownNonNullBoxed(term: TypedAST.Term): Boolean =
+    body.knownNonNullBoxed(term)
+  def onionMadeCollection(term: TypedAST.Term): Boolean =
+    body.onionMadeCollection(term)
+  def elementReadFromOnionCollection(term: TypedAST.Term): Boolean {
+    val receiver = body.elementReadReceiver(term)
+    return receiver.isEmpty() || body.onionMadeCollection(receiver.get())
+  }
+  def load(name: String): TypedAST.ClassType =
+    bodyContext.load(name)
+  def loadOrNull(name: String): TypedAST.ClassType =
+    ScalaInterop::orNull(bodyContext.table().load(name))
+  def loadArray(component: TypedAST.Type, dimension: Int): TypedAST.Type =
+    bodyContext.table().loadArray(component, dimension)
+  def rootClass(): TypedAST.ClassType =
+    bodyContext.rootClass()
+  def effectiveType(tp: TypedAST.Type): TypedAST.Type =
+    TypeCheckingHelpers::effectiveType(tp)
+  def iterableViewArgument(ct: TypedAST.ClassType): TypedAST.Type {
+    val views = bodyContext.table().appliedViewsOf(ct, ScalaInterop::byName(() -> AppliedTypeViews::collectAppliedViewsFrom(ct)))
+    val it = views.iterator()
+    while it.hasNext() {
+      val view = it.next()
+      if CallParts::asType(view._1()).name() == "java.lang.Iterable" && view._2().typeArguments().length > 0 {
+        return view._2().typeArguments()[0]
+      }
+    }
+    return CallParts::noType()
+  }
+  def withCast(term: TypedAST.Term, target: TypedAST.Type): TypedAST.Term =
+    TypeSubst::withCast(term, target)
+  def withClassOnly(tp: TypedAST.Type, target: TypedAST.Type): TypedAST.Type =
+    TypeSubst::withClassOnly(tp, target)
+  def recordComponentNames(d: TypedAST.ClassDefinition): String[] {
+    val components = d.recordComponents()
+    if !components.isDefined() {
+      val absent: String[]? = null
+      return absent as String[]
+    }
+    val pairs = components.get()
+    val names = new String[pairs.length]
+    for var i: Int = 0; i < pairs.length; i++ { names[i] = pairs[i]._1() }
+    return names
+  }
+  def isNullableTypeVariable(tv: TypedAST.TypeVariableType): Boolean =
+    TypingGlue::nullabilityOf(tv) == "Nullable"
+  def report(error: SemanticError, node: AST.Node, items: Object[]): void =
+    bodyContext.report(error, node, ScalaInterop::varargs(items))
+  def reportLoopJumpOutsideLoop(error: SemanticError, node: AST.Node): void =
+    bodyContext.reportLoopJumpOutsideLoop(error, node)
+  def acceptLoopJump(node: AST.Node): void =
+    bodyContext.acceptLoopJump(node)
+  def warnUnreachable(location: Location): void {
+    bodyContext.warningReporter().setSourceFile(bodyContext.sourceFile())
+    bodyContext.warningReporter().unreachableCode(location)
+  }
+  def checkUnreachableCatchClause(node: AST.TryExpression, catchTypes: TypedAST.Type[], valid: Boolean[], i: Int,
+                                  argument: AST.Argument, argType: TypedAST.Type, catchBody: AST.BlockExpression): void =
+    DuplicationChecks::checkUnreachableCatchClause(bodyContext, node.recClauses(), catchTypes, valid, i, argument, argType, catchBody)
+  def voidInitializerHint(node: AST.LocalVariableDeclaration): Object =
+    new SemanticErrorReporter.VoidInitializerHint(node.name(), isCallExpression(node.init()))
+  def inScope(context: LocalContext, lower: java.util.function.Supplier[TypedAST.ActionStatement]): TypedAST.ActionStatement =
+    context.openScope(ScalaInterop::byName(lower)) as TypedAST.ActionStatement
+  def inLoop(context: LocalContext, lower: java.util.function.Supplier[TypedAST.ActionStatement]): TypedAST.ActionStatement =
+    context.openLoop(ScalaInterop::byName(lower)) as TypedAST.ActionStatement
+  def inLabeledLoop(context: LocalContext, name: String, lower: java.util.function.Supplier[TypedAST.ActionStatement]): TypedAST.ActionStatement =
+    context.openLabeledLoop(name, ScalaInterop::byName(lower)) as TypedAST.ActionStatement
+  def guarded(element: AST.Node, context: LocalContext, lower: java.util.function.Supplier[TypedAST.ActionStatement]): TypedAST.ActionStatement {
+    return FlowNarrowingGuard::typeElement(bodyContext, element, context, lower)
+  }
+  def isAssigned(node: AST.Node, name: String): Boolean =
+    bodyContext.assignedNames(node).contains(name)
+  def saveNarrowings(context: LocalContext): Object =
+    context.saveNarrowings()
+  def restoreNarrowings(context: LocalContext, saved: Object): void =
+    context.restoreNarrowings(saved)
+  def narrowing(condition: AST.Expression, context: LocalContext): Object =
+    body.extractNarrowing(condition, context)
+  def addNarrowings(context: LocalContext, narrowing: Object, whenTrue: Boolean): void {
+    val facts = narrowing as TypeNarrowingAnalysis.NarrowingInfo
+    val stable = if whenTrue { facts.positive() } else { facts.negative() }
+    val it = stable.iterator()
+    while it.hasNext() {
+      val entry = it.next()
+      context.addNarrowing(entry._1(), entry._2())
+    }
+  }
+  def addFlowNarrowings(context: LocalContext, narrowing: Object, whenTrue: Boolean, condition: AST.Node, update: AST.Node): void {
+    val facts = narrowing as TypeNarrowingAnalysis.NarrowingInfo
+    val mutable = if whenTrue { facts.mutablePositive() } else { facts.mutableNegative() }
+    if mutable.isEmpty() { return }
+    // A loop's condition and update can invalidate the facts before the next iteration.
+    val changed = bodyContext.assignedNames(condition)
+    val it = mutable.iterator()
+    while it.hasNext() {
+      val entry = it.next()
+      val name = entry._1()
+      if !changed.contains(name) && (update == null || !bodyContext.assignedNames(update).contains(name)) {
+        context.addFlowNarrowing(name, entry._2())
+      }
+    }
+  }
+  def addFlowNarrowing(context: LocalContext, name: String, tp: TypedAST.Type): void =
+    context.addFlowNarrowing(name, tp)
+  def nop(location: Location): TypedAST.ActionStatement =
+    new TypedAST.NOP(location)
+  def block(statements: TypedAST.ActionStatement[]): TypedAST.ActionStatement =
+    new TypedAST.StatementBlock(ScalaInterop::seq(statements))
+  def blockAt(location: Location, statements: TypedAST.ActionStatement[]): TypedAST.ActionStatement =
+    new TypedAST.StatementBlock(location, ScalaInterop::seq(statements))
+  def breakStatement(location: Location, label: String): TypedAST.ActionStatement =
+    new TypedAST.Break(location, label)
+  def continueStatement(location: Location, label: String): TypedAST.ActionStatement =
+    new TypedAST.Continue(location, label)
+  def ifStatement(condition: TypedAST.Term, thenStatement: TypedAST.ActionStatement, elseStatement: TypedAST.ActionStatement): TypedAST.ActionStatement =
+    new TypedAST.IfStatement(condition, thenStatement, elseStatement)
+  def expressionStatement(location: Location, term: TypedAST.Term): TypedAST.ActionStatement =
+    new TypedAST.ExpressionActionStatement(location, term)
+  def expressionStatement(term: TypedAST.Term): TypedAST.ActionStatement =
+    new TypedAST.ExpressionActionStatement(term)
+  def setLocal(location: Location, index: Int, tp: TypedAST.Type, value: TypedAST.Term): TypedAST.ActionStatement =
+    new TypedAST.ExpressionActionStatement(new TypedAST.SetLocal(location, 0, index, tp, value))
+  def assign(binding: ClosureLocalBinding, value: TypedAST.Term): TypedAST.ActionStatement =
+    new TypedAST.ExpressionActionStatement(new TypedAST.SetLocal(binding, value))
+  def ref(binding: ClosureLocalBinding): TypedAST.Term =
+    new TypedAST.RefLocal(binding)
+  def refSlot(index: Int, tp: TypedAST.Type): TypedAST.Term =
+    new TypedAST.RefLocal(0, index, tp)
+  def indexRef(binding: ClosureLocalBinding, index: TypedAST.Term): TypedAST.Term =
+    new TypedAST.RefArray(new TypedAST.RefLocal(binding), index)
+  def returnStatement(location: Location, term: TypedAST.Term): TypedAST.ActionStatement =
+    new TypedAST.Return(location, term)
+  def throwStatement(location: Location, term: TypedAST.Term): TypedAST.ActionStatement =
+    new TypedAST.Throw(location, term)
+  def synchronizedStatement(location: Location, lock: TypedAST.Term, statement: TypedAST.ActionStatement): TypedAST.ActionStatement =
+    new TypedAST.Synchronized(location, lock, statement)
+  def loop(location: Location, condition: TypedAST.Term, statement: TypedAST.ActionStatement, isPostTest: Boolean, label: String,
+           update: TypedAST.ActionStatement): TypedAST.ActionStatement =
+    new TypedAST.ConditionalLoop(location, condition, statement, isPostTest, label, update)
+  def nullValue(location: Location): TypedAST.Term =
+    new TypedAST.NullValue(location)
+  def intValue(value: Int): TypedAST.Term =
+    new TypedAST.IntValue(value)
+  def trueValue(location: Location): TypedAST.Term =
+    new TypedAST.BoolValue(location, true)
+  def call(target: TypedAST.Term, method: TypedAST.Method, args: TypedAST.Term[]): TypedAST.Term =
+    new TypedAST.Call(target, method, args)
+  def asInstanceOf(term: TypedAST.Term, tp: TypedAST.Type): TypedAST.Term =
+    new TypedAST.AsInstanceOf(term, tp)
+  def lessThanLength(counter: ClosureLocalBinding, array: ClosureLocalBinding): TypedAST.Term =
+    new TypedAST.BinaryTerm(TypedAST.BinaryTerm.Kind::valueOf("LESS_THAN"), TypedAST.BasicType::BOOLEAN(), new TypedAST.RefLocal(counter), new TypedAST.ArrayLength(new TypedAST.RefLocal(array)))
+  def plusOne(counter: ClosureLocalBinding): TypedAST.Term =
+    new TypedAST.BinaryTerm(TypedAST.BinaryTerm.Kind::valueOf("ADD"), TypedAST.BasicType::INT(), new TypedAST.RefLocal(counter), new TypedAST.IntValue(1))
+  def tryStatement(location: Location, bindings: ClosureLocalBinding[], inits: TypedAST.Term[], tryStatement: TypedAST.ActionStatement,
+                   catchBindings: ClosureLocalBinding[], catchStatements: TypedAST.ActionStatement[], finallyStatement: TypedAST.ActionStatement): TypedAST.ActionStatement =
+    new TypedAST.Try(location, ScalaInterop::resourcePairs(bindings, inits), tryStatement, catchBindings, catchStatements, finallyStatement)
+  def isDoBinding(modifiers: Int): Boolean =
+    AST::hasModifier(modifiers, AST::M_DO_BINDING())
+  def isLocalDef(modifiers: Int): Boolean =
+    AST::hasModifier(modifiers, AST::M_LOCAL_DEF())
+  def isFinal(modifiers: Int): Boolean =
+    Modifier::isFinal(modifiers)
+  def isStatic(modifiers: Int): Boolean =
+    Modifier::isStatic(modifiers)
+  def catchCount(node: AST.TryExpression): Int =
+    node.recClausesList().size()
+  def catchArgument(node: AST.TryExpression, i: Int): AST.Argument =
+    node.recClausesList().get(i)._1()
+  def catchBody(node: AST.TryExpression, i: Int): AST.BlockExpression =
+    node.recClausesList().get(i)._2()
+  def pairForeachTarget(node: AST.ForeachExpression): AST.Expression {
+    val collection = node.collection()
+    if node.arg().name() == AST::ForeachEntryName() && collection is AST.MethodCall {
+      val call = collection as AST.MethodCall
+      if call.name() == "entrySet" && call.argsList().isEmpty() { return call.target() }
+    }
+    val absent: AST.Expression? = null
+    return absent as AST.Expression
+  }
+  def entrySetCall(node: AST.ForeachExpression, name: String): AST.Expression {
+    val location = node.collection().location()
+    return new AST.MethodCall(location, new AST.Id(location, name), "entrySet", java.util.Collections::emptyList(), java.util.Collections::emptyList())
+  }
+  def assignInConditionTarget(condition: AST.Expression): String {
+    if condition is AST.NotEqual {
+      val test = condition as AST.NotEqual
+      if test.rhs() is AST.NullLiteral { return targetOf(test.lhs()) }
+      if test.lhs() is AST.NullLiteral { return targetOf(test.rhs()) }
+    }
+    return noString()
+  }
+  def voidType(): TypedAST.Type =
+    TypedAST.BasicType::VOID()
+  def intType(): TypedAST.Type =
+    TypedAST.BasicType::INT()
+  def BREAK_OUTSIDE_LOOP(): SemanticError =
+    SemanticError::valueOf("BREAK_OUTSIDE_LOOP")
+  def CONTINUE_OUTSIDE_LOOP(): SemanticError =
+    SemanticError::valueOf("CONTINUE_OUTSIDE_LOOP")
+  def LABEL_NOT_FOUND(): SemanticError =
+    SemanticError::valueOf("LABEL_NOT_FOUND")
+  def DUPLICATE_LOCAL_VARIABLE(): SemanticError =
+    SemanticError::valueOf("DUPLICATE_LOCAL_VARIABLE")
+  def INCOMPATIBLE_TYPE(): SemanticError =
+    SemanticError::valueOf("INCOMPATIBLE_TYPE")
+  def VAL_REQUIRES_INITIALIZER(): SemanticError =
+    SemanticError::valueOf("VAL_REQUIRES_INITIALIZER")
+  def CANNOT_RETURN_VALUE(): SemanticError =
+    SemanticError::valueOf("CANNOT_RETURN_VALUE")
+  def NULLABLE_MEMBER_ACCESS(): SemanticError =
+    SemanticError::valueOf("NULLABLE_MEMBER_ACCESS")
+  def NOT_A_RECORD_TYPE(): SemanticError =
+    SemanticError::valueOf("NOT_A_RECORD_TYPE")
+  def WRONG_BINDING_COUNT(): SemanticError =
+    SemanticError::valueOf("WRONG_BINDING_COUNT")
+  def MAP_NOT_DIRECTLY_ITERABLE(): SemanticError =
+    SemanticError::valueOf("MAP_NOT_DIRECTLY_ITERABLE")
+  def FOREACH_PAIR_NOT_MAP(): SemanticError =
+    SemanticError::valueOf("FOREACH_PAIR_NOT_MAP")
+}

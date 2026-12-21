@@ -10,8 +10,12 @@ import {
   onion.compiler.AST
   onion.compiler.CompileError
   onion.compiler.CompilerConfig
+  onion.compiler.JsonShapeComponents
   onion.compiler.Location
   onion.compiler.ScalarConversion
+  onion.compiler.ScalarConversions
+  onion.compiler.SemanticError
+  onion.compiler.ShapeFormats
   onion.compiler.exceptions.CompilationException
 }
 
@@ -24,11 +28,6 @@ import {
  *   - a trait instance becomes a class, a trait method call a call on it;
  *   - a top-level `main` with parameters, or a file of `tool`s, gets its command line.
  *
- * It produces the same AST as `onion.compiler.Rewriting`, the Scala phase it replaces,
- * which stays as the stand-in for a compiler built without this class.
- *
- * This file is compiled after the Scala and Java sources (docs/design/self-hosting-bootstrap.md,
- * "late sources"), so it may use every class of the compiler and the whole language.
  */
 final class OnionRewriting conforms UnitRewriter {
   val config: CompilerConfig
@@ -117,11 +116,11 @@ final class OnionRewriting conforms UnitRewriter {
   static def isListName(name: String?): Boolean = name == "List" || name == "java.util.List"
 
   static def error(location: Location, key: String, arguments: List[Object], code: String): CompileError =
-    Glue::error(location, key, arguments, code)
+    RewriteSupport::error(location, key, arguments, code)
   static def failure1(e: CompileError): CompilationException {
     val errors = new ArrayList[CompileError]()
     errors.add(e)
-    return Glue::failure(errors)
+    return RewriteSupport::failure(errors)
   }
   static def objects1(a: Object): List[Object] {
     val items = new ArrayList[Object]()
@@ -218,7 +217,7 @@ public:
         // A rewriting-phase error is built with no source file, so it would render without
         // the file:line:col and the caret every other error shows. Fill in the unit's file
         // here, the one point that covers them all.
-        if unit.sourceFile() != null { throw Glue::located(e, unit.sourceFile()) }
+        if unit.sourceFile() != null { throw RewriteSupport::located(e, unit.sourceFile()) }
         throw e
       }
     }
@@ -443,7 +442,7 @@ private:
           // to be generic. The grammar accepts the type parameters so this can say why
           // instead of failing as a bare syntax error (#311).
           throw failure1(error(declaration.location(), "error.semantic.homogeneousEnumWithTypeParameters",
-            objects1(declaration.name()), Glue::homogeneousEnumWithTypeParameters()))
+            objects1(declaration.name()), SemanticError::HOMOGENEOUS_ENUM_WITH_TYPE_PARAMETERS.errorCode()))
         } else {
           // A homogeneous enum's constant arguments, parameter defaults and methods are
           // expressions like a class's; without this, `do[M]` in them reached typing raw (#3063).
@@ -564,10 +563,10 @@ private:
     foreach group in byName.values() {
       for var i: Int = 1; i < group.size(); i += 1 {
         val t = group.get(i)
-        duplicates.add(error(t.location(), "error.semantic.duplicateToolName", objects1(t.name()), Glue::duplicateToolName()))
+        duplicates.add(error(t.location(), "error.semantic.duplicateToolName", objects1(t.name()), SemanticError::DUPLICATE_TOOL_NAME.errorCode()))
       }
     }
-    if !duplicates.isEmpty() { throw Glue::failure(duplicates) }
+    if !duplicates.isEmpty() { throw RewriteSupport::failure(duplicates) }
     // Every parameter of every tool must be CLI-convertible, or the CLI cannot be derived
     // (#424). One report per offending parameter, not just the first.
     val badParams = new ArrayList[CompileError]()
@@ -576,18 +575,18 @@ private:
         if cliKindOfArg(a) == null {
           if isListArg(a) {
             badParams.add(error(a.location(), "error.semantic.toolListParameter",
-              objects3(t.name(), a.name(), cliTypeDesc(a)), Glue::toolParameterNotCliConvertible()))
+              objects3(t.name(), a.name(), cliTypeDesc(a)), SemanticError::TOOL_PARAMETER_NOT_CLI_CONVERTIBLE.errorCode()))
           } else {
             badParams.add(error(a.location(), "error.semantic.toolParameterNotCliConvertible",
-              objects4(t.name(), a.name(), cliTypeDesc(a), Glue::scalarNames()), Glue::toolParameterNotCliConvertible()))
+              objects4(t.name(), a.name(), cliTypeDesc(a), ScalarConversions::supportedNames()), SemanticError::TOOL_PARAMETER_NOT_CLI_CONVERTIBLE.errorCode()))
           }
         }
       }
     }
-    if !badParams.isEmpty() { throw Glue::failure(badParams) }
+    if !badParams.isEmpty() { throw RewriteSupport::failure(badParams) }
     val collisions = new ArrayList[CompileError]()
     foreach t in tools { collisions.addAll(flagSpellingCollisions(t.name(), t.argsList())) }
-    if !collisions.isEmpty() { throw Glue::failure(collisions) }
+    if !collisions.isEmpty() { throw RewriteSupport::failure(collisions) }
 
     val loc = tools.get(0).location()
     val contract = new StringBuilder("[")
@@ -800,7 +799,7 @@ private:
         foreach a in args {
           if cliKindOfArg(a) == null && !isStringArrayArg(a) && !isStringListArg(a) {
             throw failure1(error(a.location(), "error.semantic.mainParameterNotCliConvertible",
-              objects3(a.name(), cliTypeDesc(a), Glue::scalarNames()), Glue::mainParameterNotCliConvertible()))
+              objects3(a.name(), cliTypeDesc(a), ScalarConversions::supportedNames()), SemanticError::MAIN_PARAMETER_NOT_CLI_CONVERTIBLE.errorCode()))
           }
         }
         var culprit = args.get(args.size() - 1)
@@ -813,7 +812,7 @@ private:
           }
         }
         throw failure1(error(culprit.location(), "error.semantic.mainParameterMisplacedArray",
-          objects1(culprit.name()), Glue::mainParameterMisplacedArray()))
+          objects1(culprit.name()), SemanticError::MAIN_PARAMETER_MISPLACED_ARRAY.errorCode()))
       }
     }
 
@@ -865,7 +864,7 @@ private:
       return
     }
     val collisions = flagSpellingCollisions("main", f.argsList())
-    if !collisions.isEmpty() { throw Glue::failure(collisions) }
+    if !collisions.isEmpty() { throw RewriteSupport::failure(collisions) }
     val cliVar = "__cliArgs"
     val spec = new StringBuilder()
     for var i: Int = 0; i < args.size(); i += 1 {
@@ -1000,7 +999,7 @@ private:
         shared.retainAll(other)
         if !shared.isEmpty() {
           errors.add(error(b.location(), "error.semantic.cliFlagSpellingCollision",
-            objects4(owner, a.name(), b.name(), shared.first()), Glue::cliFlagSpellingCollision()))
+            objects4(owner, a.name(), b.name(), shared.first()), SemanticError::CLI_FLAG_SPELLING_COLLISION.errorCode()))
           reported = true
         }
       }
@@ -1021,13 +1020,13 @@ private:
       if name != null && cliEnumsAllowed && cliEnums.containsKey(name) { return "enum:" + name }
       if desc is AST.NullableType && isStringName(refName((desc as AST.NullableType).inner())) { return "String" }
     }
-    val kind: ScalarConversion? = Glue::scalarOf(slot(t))
+    val kind: ScalarConversion? = ScalarConversions::ofAst(slot(t))
     return if kind == null { null } else { kind.tag() }
   }
 
   /** The scalar kind of a type as written (record synthesis dealiases its components first). */
   static def scalarKindOf(typeRef: AST.TypeNode?): String? {
-    val kind: ScalarConversion? = Glue::scalarOf(slot(typeRef))
+    val kind: ScalarConversion? = ScalarConversions::ofAst(slot(typeRef))
     return if kind == null { null } else { kind.tag() }
   }
 
@@ -1047,8 +1046,8 @@ private:
       val chosen = staticCall(loc, cliType, "choice", exprs3(str(loc, paramName), raw, new AST.ListLiteral(loc, choices)))
       return staticCall(loc, new AST.TypeNode(loc, new AST.ReferenceType(name, false), false), "valueOf", exprs1(chosen))
     }
-    val k: ScalarConversion? = Glue::scalarByTag(kind)
-    if k != null && !Glue::scalarIsIdentity(k) { return staticCall(loc, cliType, k.cliParseMethod(), exprs2(str(loc, paramName), raw)) }
+    val k: ScalarConversion? = ScalarConversions::byTag(kind)
+    if k != null && !ScalarConversions::isIdentity(k) { return staticCall(loc, cliType, k.cliParseMethod(), exprs2(str(loc, paramName), raw)) }
     return raw
   }
 
@@ -1059,8 +1058,8 @@ private:
    * synthesized parse() catches to return null.
    */
   static def convertCapturedValue(loc: Location, kind: String, raw: AST.Expression): AST.Expression {
-    val k: ScalarConversion? = Glue::scalarByTag(kind)
-    if k != null && !Glue::scalarIsIdentity(k) { return staticCall(loc, typeOf(loc, k.wrapper()), k.parseMethod(), exprs1(raw)) }
+    val k: ScalarConversion? = ScalarConversions::byTag(kind)
+    if k != null && !ScalarConversions::isIdentity(k) { return staticCall(loc, typeOf(loc, k.wrapper()), k.parseMethod(), exprs1(raw)) }
     return raw
   }
 
@@ -1117,7 +1116,7 @@ private:
         val inst = top as AST.InstanceDeclaration
         if !seen.add(mangleInstanceClassName(inst.traitType().desc())) {
           throw failure1(error(inst.location(), "error.semantic.duplicateTraitInstance",
-            objects1(inst.traitType().desc()), Glue::duplicateTraitInstance()))
+            objects1(inst.traitType().desc()), SemanticError::DUPLICATE_TRAIT_INSTANCE.errorCode()))
         }
       }
     }
@@ -1136,7 +1135,7 @@ private:
         val ext = top as AST.ExtensionDeclaration
         if !seen.add(mangleExtensionClassName(ext.receiverType().desc())) {
           throw failure1(error(ext.location(), "error.semantic.duplicateExtensionBlock",
-            objects1(ext.receiverType().desc()), Glue::duplicateExtensionBlock()))
+            objects1(ext.receiverType().desc()), SemanticError::DUPLICATE_EXTENSION_BLOCK.errorCode()))
         }
       }
     }
@@ -1318,7 +1317,7 @@ private:
       }
       // A record with a json shape can be a component of another json shape; the nesting
       // record reaches it through this one hidden method rather than by the shape's name.
-      val jsonClause: AST.ShapeClause? = Glue::firstJsonClause(declaration)
+      val jsonClause: AST.ShapeClause? = JsonShapeComponents::firstJsonClause(declaration)
       if jsonClause != null && shapeNames.contains(jsonClause.name()) { generated.add(synthesizeHiddenJsonShape(declaration, jsonClause)) }
       // A generic record's synthesized statics take and return `R[T, ...]`, so each one is
       // generic over the record's own type parameters (#2321).
@@ -1393,7 +1392,7 @@ private:
   def synthesizeFormatShape(declaration: AST.RecordDeclaration, clause: AST.ShapeClause, format: String): AST.MethodDeclaration? {
     val loc = clause.location()
     val recordType = new AST.TypeNode(loc, recordDescriptor(declaration), false)
-    val factory: String? = Glue::shapeFactoryFor(format)
+    val factory: String? = ShapeFormats::factoryFor(format)
     // typing reports the unknown format
     if factory == null { return null }
     val components = declaration.argsList()
@@ -1402,7 +1401,7 @@ private:
     // read (E0061).
     val tags = new ArrayList[String]()
     foreach a in components {
-      val tag: String? = if Glue::isJsonFormat(format) { Glue::jsonTagOf(a.typeRef()) } else { scalarShapeTag(a.typeRef()) }
+      val tag: String? = if JsonShapeComponents::isJsonFormat(format) { JsonShapeComponents::tagOfAst(a.typeRef()) } else { scalarShapeTag(a.typeRef()) }
       if tag == null { return null }
       tags.add(tag)
     }
@@ -1410,7 +1409,7 @@ private:
     // component is a plain scalar, so a nullable scalar does not wrongly look structured.
     var structured = false
     foreach t in tags {
-      if !Glue::isPlainJsonScalar(if t.endsWith("?") { t.substring(0, t.length() - 1) } else { t }) { structured = true }
+      if !JsonShapeComponents::isPlainScalar(if t.endsWith("?") { t.substring(0, t.length() - 1) } else { t }) { structured = true }
     }
     // explode: { __v -> [__v.c0(), __v.c1(), ...] }  (boxing is automatic into the list)
     val values = new ArrayList[AST.Expression]()
@@ -1431,7 +1430,7 @@ private:
       val objectType = typeOf(loc, "java.lang.Object")
       val nested = new ArrayList[AST.Expression]()
       foreach a in components {
-        val desc: AST.TypeDescriptor? = Glue::nestedJsonRecordOf(a.typeRef())
+        val desc: AST.TypeDescriptor? = JsonShapeComponents::nestedRecordOfAst(a.typeRef())
         if desc != null {
           nested.add(syntheticCast(loc, nestedShapeThunk(loc, desc), objectType))
         } else {
@@ -1448,7 +1447,7 @@ private:
 
   /** `{ -> Inner::onion$$jsonShape() }`, resolved by the runtime on first use. */
   static def nestedShapeThunk(loc: Location, recordDesc: AST.TypeDescriptor): AST.Expression =
-    returningLambda(loc, 0, noArgs(), staticCall(loc, new AST.TypeNode(loc, recordDesc, false), Glue::hiddenShapeMethod(), NO_EXPRS))
+    returningLambda(loc, 0, noArgs(), staticCall(loc, new AST.TypeNode(loc, recordDesc, false), JsonShapeComponents::HiddenShapeMethod(), NO_EXPRS))
 
   /**
    * `static def onion$$jsonShape(): Shape[R] = R::<first json shape>()`: what a record
@@ -1458,7 +1457,7 @@ private:
     val loc = clause.location()
     val recordRef = new AST.TypeNode(loc, new AST.ReferenceType(declaration.name(), false), false)
     val built = staticCall(loc, recordRef, clause.name(), NO_EXPRS)
-    return publicStatic(loc, Glue::hiddenShapeMethod(), noArgs(), shapeTypeOf(loc, declaration), block1(loc, new AST.ReturnExpression(loc, built)))
+    return publicStatic(loc, JsonShapeComponents::HiddenShapeMethod(), noArgs(), shapeTypeOf(loc, declaration), block1(loc, new AST.ReturnExpression(loc, built)))
   }
 
   static def shapeStringList(loc: Location, values: List[String]): AST.Expression {
@@ -1571,7 +1570,7 @@ private:
    */
   static def partTypeNodeFor(loc: Location, arg: AST.Argument, tag: String): AST.TypeNode {
     val base = if tag.endsWith("?") { tag.substring(0, tag.length() - 1) } else { tag }
-    val known: ScalarConversion? = Glue::scalarByTag(base)
+    val known: ScalarConversion? = ScalarConversions::byTag(base)
     if known != null { return boxedTypeNodeFor(loc, base) }
     val desc = arg.typeRef().desc()
     if desc is AST.NullableType { return new AST.TypeNode(loc, (desc as AST.NullableType).inner(), false) }
@@ -1722,7 +1721,7 @@ private:
   static def jsonGetterOf(kind: String): String {
     // getString is also the fallback for an unsupported component; typing rejects those
     // before synthesis runs (E0062).
-    val k: ScalarConversion? = Glue::scalarByTag(kind)
+    val k: ScalarConversion? = ScalarConversions::byTag(kind)
     return if k == null { "getString" } else { k.jsonGetter() }
   }
 
@@ -2374,14 +2373,14 @@ private:
    */
   def desugarDoExpression(doExpr: AST.DoExpression, elementHint: AST.TypeNode?): AST.Expression {
     val statements = doExpr.statementsList()
-    if statements.isEmpty() { throw failure1(Glue::plainError(doExpr.location(), "Do expression cannot be empty")) }
+    if statements.isEmpty() { throw failure1(RewriteSupport::plainError(doExpr.location(), "Do expression cannot be empty")) }
     // `yield` gives the do-block's final value and must be the last statement. A `yield`
     // in any earlier position is malformed and would otherwise desugar into invalid
     // bytecode, so reject it up front.
     for var i: Int = 0; i < statements.size() - 1; i += 1 {
       val s = statements.get(i)
       if s is AST.YieldStatement {
-        throw failure1(Glue::plainError((s as AST.YieldStatement).location(), "yield must be the final statement of a do block"))
+        throw failure1(RewriteSupport::plainError((s as AST.YieldStatement).location(), "yield must be the final statement of a do block"))
       }
     }
     val pinned = pinThrowOnlyGenerativeBinds(pinEmptyBindElementTypes(statements, elementHint), elementHint)
@@ -2593,7 +2592,7 @@ private:
     foreach m in currentImports {
       if m.first() == "Result" && m.second() != "onion.Result" { return false }
     }
-    return !Glue::onClasspath(config, if currentModuleName.isEmpty() { "Result" } else { currentModuleName + ".Result" })
+    return !RewriteSupport::onClasspath(config, if currentModuleName.isEmpty() { "Result" } else { currentModuleName + ".Result" })
   }
 
   /**
@@ -2705,6 +2704,6 @@ private:
       val closure = doClosure(exprLoc, AST::DoStatementParameter(), block1(exprLoc, restExpr)).inDoMonad(monadType)
       return call(exprLoc, rewritten, "bind", exprs1(closure))
     }
-    throw failure1(Glue::plainError(loc, "Invalid do notation statement"))
+    throw failure1(RewriteSupport::plainError(loc, "Invalid do notation statement"))
   }
 }

@@ -1,6 +1,7 @@
 package onion.compiler
 
 import org.scalatest.funspec.AnyFunSpec
+import scala.jdk.CollectionConverters.*
 
 import java.io.StringReader
 
@@ -16,7 +17,7 @@ import java.io.StringReader
 class DeriveMarkersConsistencySpec extends AnyFunSpec {
 
   it("lists Json and Yaml") {
-    assert(DeriveMarkers.all == List("Json", "Yaml"))
+    assert(DeriveMarkers.all.asScala.toList == List("Json", "Yaml"))
   }
 
   it("reports every marker in DeriveMarkers.all when an unknown marker is used") {
@@ -33,7 +34,7 @@ class DeriveMarkersConsistencySpec extends AnyFunSpec {
       case CompilationOutcome.Failure(errors) => errors.map(_.message).mkString("\n")
       case _ => ""
     }
-    DeriveMarkers.all.foreach { marker =>
+    DeriveMarkers.all.asScala.foreach { marker =>
       assert(msgs.contains(marker), s"expected the E0063 message to name marker `$marker`, got: $msgs")
     }
   }

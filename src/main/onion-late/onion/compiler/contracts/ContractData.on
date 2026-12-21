@@ -4,12 +4,11 @@ import {
   java.util.ArrayList
   java.util.LinkedHashMap
   onion.compiler.AST
-  scala.collection.immutable.List as SList
 }
 
 /** Clauses read from a separately compiled method. Argument names are needed
  *  to bind its preconditions and postconditions to the actual arguments. */
-record ContractClauses(`requires`: SList[AST.Expression], `ensures`: SList[AST.Expression], params: SList[String]) {
+record ContractClauses(`requires`: List[AST.Expression], `ensures`: List[AST.Expression], params: List[String]) {
 public:
   def isEmpty(): Boolean = `requires`().isEmpty() && `ensures`().isEmpty()
 }

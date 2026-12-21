@@ -15,7 +15,7 @@ import {
  * One unit's duplication pass: the members each declaration has seen so far.
  */
 final class DuplicationRun {
-  val host: DuplicationPassHost
+  val host: DuplicationAccess
   val seenMethods: TreeSet[TypedAST.Method]
   val seenFields: TreeSet[TypedAST.FieldRef]
   val seenConstructors: TreeSet[TypedAST.ConstructorRef]
@@ -449,7 +449,7 @@ final class DuplicationRun {
   }
 
 public:
-  def this(host: DuplicationPassHost) {
+  def this(host: DuplicationAccess) {
     this.host = host
     this.seenMethods = new TreeSet[TypedAST.Method](new TypedAST.MethodComparator())
     this.seenFields = new TreeSet[TypedAST.FieldRef](new TypedAST.FieldComparator())
@@ -488,14 +488,166 @@ public:
  * Then each class gets the checks `OnionDuplicationChecks` makes (overrides, unimplemented
  * methods, erasure collisions).
  *
- * It answers as `TypingDuplicationPass` does, the Scala class that stays as the stand-in for
- * a compiler built without this class (docs/design/self-hosting-bootstrap.md, "late sources").
+ * `Typing` runs it through the Scala trait `DuplicationPass`; it reaches the typing in progress
+ * through `DuplicationAccess`, below.
  */
 final class OnionDuplicationPass conforms DuplicationPass {
 public:
   def this { }
 
-  def run(host: DuplicationPassHost): void {
-    new DuplicationRun(host).run()
+  def run(typing: onion.compiler.Typing, unitContext: onion.compiler.typing.session.TypingUnitContext): void {
+    new DuplicationRun(new DuplicationAccess(typing, unitContext)).run()
   }
+}
+
+/** What the duplication pass reaches of the typing in progress. */
+final class DuplicationAccess {
+  val typing: onion.compiler.Typing
+  val unitContext: onion.compiler.typing.session.TypingUnitContext
+  static def error(name: String): onion.compiler.SemanticError = ScalaInterop::semanticError(name)
+  static def methodArray(xs: scala.collection.Seq[TypedAST.Method]): TypedAST.Method[] {
+    val out = new TypedAST.Method[xs.size()]
+    var i = 0
+    val it = xs.iterator()
+    while it.hasNext() { out[i] = it.next() as TypedAST.Method; i++ }
+    return out
+  }
+public:
+  def this(typing: onion.compiler.Typing, unitContext: onion.compiler.typing.session.TypingUnitContext) {
+    this.typing = typing
+    this.unitContext = unitContext
+  }
+
+  def toplevels(): AST.Toplevel[] {
+    val xs = unitContext.unit().toplevels()
+    val out = new AST.Toplevel[xs.size()]
+    var i = 0
+    val it = xs.iterator()
+    while it.hasNext() { out[i] = it.next() as AST.Toplevel; i++ }
+    return out
+  }
+  def useTopClassMapper(): void {
+    val m = typing.findTopClassMapper()
+    if !m.isEmpty() { unitContext.`currentMapper_$eq`(m.get() as NameResolver) }
+  }
+  /** Makes `clazz` the class being checked, with its own name resolver. */
+  def enter(clazz: TypedAST.ClassDefinition): void {
+    unitContext.`currentDefinition_$eq`(clazz)
+    val m = typing.find(clazz.name())
+    if !m.isEmpty() { unitContext.`currentMapper_$eq`(m.get() as NameResolver) }
+  }
+  def currentDefinition(): TypedAST.ClassDefinition = unitContext.currentDefinition()
+  /** The typed node of a declaration; null when it has none. */
+  def kernelOf(node: AST.Node): TypedAST.Node? {
+    val found = typing.lookupKernelNode(node)
+    if found.isEmpty() { return null }
+    return found.get() as TypedAST.Node
+  }
+  def load(name: String): TypedAST.ClassType? {
+    val found = typing.load(name)
+    if found.isEmpty() { return null }
+    return found.get() as TypedAST.ClassType
+  }
+  def methodsOf(tp: TypedAST.ClassType): TypedAST.Method[] = methodArray(tp.methods())
+  def interfacesOf(tp: TypedAST.ClassType): TypedAST.ClassType[] {
+    val xs = tp.interfaces()
+    val out = new TypedAST.ClassType[xs.size()]
+    var i = 0
+    val it = xs.iterator()
+    while it.hasNext() { out[i] = it.next() as TypedAST.ClassType; i++ }
+    return out
+  }
+  def displayName(tp: TypedAST.Type): String = tp.displayName()
+  def interfaceMethods(tp: TypedAST.ClassType): TypedAST.Method[] =
+    onion.compiler.toolbox.Classes::getInterfaceMethods(tp).toArray(new TypedAST.Method[0])
+  def typeArgumentName(tp: TypedAST.Type): String = TraitInstanceKeys::typeArgumentName(tp)
+  def hasTraitInstance(traitName: String, typeKey: String): Boolean =
+    typing.traitInstances().contains(new scala.Tuple2[String, String](traitName, typeKey))
+  def putTraitInstance(traitName: String, typeKey: String, className: String): void {
+    typing.traitInstances().update(new scala.Tuple2[String, String](traitName, typeKey), className)
+  }
+  def checkExtensionShadowing(node: AST.Node, method: TypedAST.ExtensionMethodDefinition): void {
+    ExtensionShadowCheck::check(typing, node, method)
+  }
+
+  def erasedConstructorDescriptor(ctor: TypedAST.ConstructorRef): String = DuplicationChecks::erasedConstructorDescriptor(ctor)
+  /** A method's name and erased descriptor, the key two JVM methods collide on. */
+  def erasedSignatureKey(method: TypedAST.Method): String[] {
+    val key = DuplicationChecks::erasedSignatureKey(method)
+    val out = new String[2]
+    out[0] = key._1() as String
+    out[1] = key._2() as String
+    return out
+  }
+
+  /** The parameter types of a method forwarded to a `forward val` field, then its return type, at the field's type arguments. */
+  def forwardedSignature(fieldType: TypedAST.Type, method: TypedAST.Method): TypedAST.Type[] {
+    val classSubst = TypeSubstitution::hierarchySubstitution(fieldType, method.affiliation(), false)
+    val args = method.arguments()
+    val out = new TypedAST.Type[args.length + 1]
+    for var i: Int = 0; i < args.length; i++ {
+      out[i] = TypeSubstitution::substituteType(args[i], classSubst, ScalaInterop::emptyMap(), true)
+    }
+    out[args.length] = TypeSubstitution::substituteType(method.returnType(), classSubst, ScalaInterop::emptyMap(), true)
+    return out
+  }
+  def mutableBinding(index: Int, tp: TypedAST.Type): onion.compiler.ClosureLocalBinding =
+    new onion.compiler.ClosureLocalBinding(0, index, tp, true, false)
+  def newMethod(modifiers: Int, owner: TypedAST.ClassType, name: String, args: TypedAST.Type[], ret: TypedAST.Type,
+                block: TypedAST.StatementBlock): TypedAST.MethodDefinition {
+    val noLocation: onion.compiler.Location? = null
+    return new TypedAST.MethodDefinition(noLocation as onion.compiler.Location, modifiers, owner, name, args, ret, block,
+      new TypedAST.TypeParameter[0], new TypedAST.ClassType[0], false, ScalaInterop::emptySet())
+  }
+  def block(statements: TypedAST.ActionStatement[]): TypedAST.StatementBlock =
+    new TypedAST.StatementBlock(ScalaInterop::seq(statements))
+
+  def checkClass(clazz: TypedAST.ClassDefinition, location: onion.compiler.Location): void {
+    DuplicationChecks::checkOverrideContracts(typing, clazz, location, false, ScalaInterop::emptyMap())
+    DuplicationChecks::checkOverrideTargets(typing, clazz, location)
+    DuplicationChecks::checkAbstractMethodImplementation(typing, clazz, location)
+    DuplicationChecks::checkConflictingInterfaceDefaults(typing, clazz, location)
+    DuplicationChecks::checkErasureSignatureCollisions(typing, clazz, location)
+  }
+  def checkRecord(clazz: TypedAST.ClassDefinition, node: AST.RecordDeclaration): void {
+    val locations = new java.util.LinkedHashMap[String, onion.compiler.Location]()
+    val names = new java.util.LinkedHashSet[String]()
+    val it = node.args().iterator()
+    while it.hasNext() {
+      val a = it.next() as AST.Argument
+      locations.put(a.name(), a.location())
+      names.add(a.name())
+    }
+    DuplicationChecks::checkOverrideContracts(typing, clazz, node.location(), true, ScalaInterop::map(locations))
+    DuplicationChecks::checkRecordFinalObjectOverrides(typing, clazz, ScalaInterop::set(names), node.location())
+    DuplicationChecks::checkAbstractMethodImplementation(typing, clazz, node.location())
+    DuplicationChecks::checkConflictingInterfaceDefaults(typing, clazz, node.location())
+  }
+  def checkInterface(clazz: TypedAST.ClassDefinition, location: onion.compiler.Location): void {
+    DuplicationChecks::checkInterfaceFinalObjectOverrides(typing, clazz, location)
+    DuplicationChecks::checkErasureSignatureCollisions(typing, clazz, location)
+  }
+  def checkEnum(clazz: TypedAST.ClassDefinition, location: onion.compiler.Location): void {
+    DuplicationChecks::checkOverrideContracts(typing, clazz, location, false, ScalaInterop::emptyMap())
+    DuplicationChecks::checkErasureSignatureCollisions(typing, clazz, location)
+  }
+
+  def report(e: onion.compiler.SemanticError, node: AST.Node, items: Object[]): void {
+    typing.report(e, node, ScalaInterop::varargs(items))
+  }
+  def accessorRedefined(componentType: TypedAST.Type): Object = new onion.compiler.SemanticErrorReporter.RecordAccessorRedefined(componentType)
+  def objectMethodClash(isStatic: Boolean): Object = new onion.compiler.SemanticErrorReporter.RecordObjectMethodClash(isStatic)
+  def componentClash(componentType: TypedAST.Type, overridesFinal: Boolean, otherReturnType: Boolean): Object =
+    new onion.compiler.SemanticErrorReporter.RecordComponentClash(componentType, overridesFinal, otherReturnType)
+
+  def DUPLICATE_FIELD(): onion.compiler.SemanticError = error("DUPLICATE_FIELD")
+  def DUPLICATE_METHOD(): onion.compiler.SemanticError = error("DUPLICATE_METHOD")
+  def DUPLICATE_CONSTRUCTOR(): onion.compiler.SemanticError = error("DUPLICATE_CONSTRUCTOR")
+  def ERASURE_SIGNATURE_COLLISION(): onion.compiler.SemanticError = error("ERASURE_SIGNATURE_COLLISION")
+  def DUPLICATE_GLOBAL_VARIABLE(): onion.compiler.SemanticError = error("DUPLICATE_GLOBAL_VARIABLE")
+  def DUPLICATE_FUNCTION(): onion.compiler.SemanticError = error("DUPLICATE_FUNCTION")
+  def DUPLICATE_TRAIT_INSTANCE(): onion.compiler.SemanticError = error("DUPLICATE_TRAIT_INSTANCE")
+  def DUPLICATE_RECORD_COMPONENT(): onion.compiler.SemanticError = error("DUPLICATE_RECORD_COMPONENT")
+  def DUPLICATE_GENERATED_METHOD(): onion.compiler.SemanticError = error("DUPLICATE_GENERATED_METHOD")
+  def DUPLICATE_EXTENSION_METHOD(): onion.compiler.SemanticError = error("DUPLICATE_EXTENSION_METHOD")
 }

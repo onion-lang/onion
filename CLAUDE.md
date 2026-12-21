@@ -91,7 +91,7 @@ Class Loading & Execution
 
 All phases extend `Processor[A, B]` trait and can be composed using `andThen()`:
 
-1. **Parsing** (`src/main/scala/onion/compiler/Parsing.scala`)
+1. **Parsing** (`src/main/onion-late/onion/compiler/Parsing.on`, written in Onion)
    - Fast path: the handwritten recursive-descent parser, written in Onion
      (`src/main/onion-late/onion/compiler/parser/OnionFastParser.on`, reached through
      `parser/OnionParser.scala`), over the handwritten lexer (`parser/OnionLexer.scala`, whose scanner is written in Onion:
@@ -187,7 +187,7 @@ All phases extend `Processor[A, B]` trait and can be composed using `andThen()`:
 **Error Handling:**
 - `CompileError.scala`, `SemanticError.scala` - Error types
 - `SemanticErrorReporter.scala` - Error collection and reporting
-- `CompilationReporter.scala` - User-facing error formatting
+- `CompilationReporter.on` (late source) - User-facing error formatting
 
 **Runtime Support:**
 - `onion/Function0.java` through `Function10.java` - Function interfaces for closures

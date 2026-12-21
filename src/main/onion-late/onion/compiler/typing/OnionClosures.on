@@ -24,7 +24,7 @@ import {
  *                and an error where a concrete result needs a value (#3044)
  *
  * It also answers, for overload choice (`submit(Runnable)` / `submit(Callable)`), whether a
- * lambda's body gives a value. Scala reaches it through `ClosureTyping`; there is no Scala copy
+ * lambda's body gives a value. Scala reaches it through the body pass; there is no Scala copy
  * (docs/design/self-hosting-lambdas.md).
  */
 final class OnionClosures conforms Closures {

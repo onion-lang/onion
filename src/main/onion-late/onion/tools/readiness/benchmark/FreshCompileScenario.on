@@ -1,0 +1,180 @@
+module onion.tools.readiness.benchmark
+
+import {
+  java.nio.charset.StandardCharsets
+  java.nio.file.Files
+  java.nio.file.Path
+  java.security.MessageDigest
+  java.util.ArrayList
+  scala.jdk.javaapi.CollectionConverters
+  onion.compiler.CompileError
+  onion.compiler.CompilerConfig
+  onion.compiler.FileInputSource
+  onion.compiler.InputSource
+  onion.compiler.OnionCompiler
+  onion.compiler.WarningLevel
+  onion.compiler.pipeline.PhaseTiming
+}
+
+/**
+ * A fresh compile of a workload per iteration, with the compiler's own phase timings. The
+ * compile scenarios and their catalog use this build's compiler, so they are a late source;
+ * the rest of the readiness benchmark is a stage 0 source (src/main/onion/onion/tools/readiness/benchmark).
+ */
+final class FreshCompileScenario conforms BenchmarkScenario {
+  val workload: CompileWorkload
+  val compilerConfig: CompilerConfig
+  val scenarioMetadata: ScenarioMetadata
+
+public:
+  def this(workload: CompileWorkload, compilerConfig: CompilerConfig) : this(workload, compilerConfig, ScenarioKind::STEADY_FRESH, "onionc") {
+  }
+
+  def this(workload: CompileWorkload, compilerConfig: CompilerConfig, kind: ScenarioKind, driver: String) {
+    this.workload = workload
+    this.compilerConfig = compilerConfig
+    this.scenarioMetadata = new ScenarioMetadata(kind.wireName() + ":" + driver + ":" + workload.id(), kind,
+      workload.label(), workload.workloadHash())
+  }
+
+  def metadata(): ScenarioMetadata = scenarioMetadata
+
+  def open(): BenchmarkSession = new FreshCompileSession(workload, compilerConfig)
+}
+
+/** One session of a [[FreshCompileScenario]]: each iteration compiles the workload from scratch. */
+final class FreshCompileSession conforms BenchmarkSession {
+  val workload: CompileWorkload
+  val compilerConfig: CompilerConfig
+
+public:
+  def this(workload: CompileWorkload, compilerConfig: CompilerConfig) {
+    this.workload = workload
+    this.compilerConfig = compilerConfig
+  }
+
+  def runIteration(index: Int): IterationPayload {
+    val sources = new ArrayList[InputSource]()
+    foreach path in workload.paths() { sources.add(new FileInputSource(path.toString())) }
+    val result = new OnionCompiler(compilerConfig).compileDetailed(CollectionConverters::asScala(sources).toSeq())
+    if result.hasErrors() {
+      val messages = new ArrayList[String]()
+      foreach e in CollectionConverters::asJava(result.allErrors()) { messages.add((e as CompileError).message()) }
+      throw new BenchmarkScenarioException("compilation failed for " + workload.label() + ": " + String::join("; ", messages))
+    }
+    val phases = new ArrayList[PhaseObservation]()
+    foreach t in CollectionConverters::asJava(result.timings()) {
+      val phase = t as PhaseTiming
+      phases.add(new PhaseObservation(phase.name(), phase.elapsedNanos(), phase.inputCount(), phase.outputCount()))
+    }
+    return new IterationPayload(phases,
+      new SourceMetrics(workload.sourceCount(), workload.lineCount(), workload.byteCount(), result.classes().size()), 0)
+  }
+}
+
+/** Starts the REPL client a persistent-session scenario talks to. */
+interface ReplStarter {
+  def start(runtime: JvmRuntime, workingDirectory: Path, timeoutMillis: Long): ReplClient
+}
+
+/** The catalog `BenchmarkRunner` (a stage 0 source) loads by name. */
+final class DefaultScenarioCatalog conforms ScenarioCatalog {
+public:
+  def this { }
+
+  def scenarios(repoRoot: Path, runtime: JvmRuntime, timeoutMillis: Long): List[BenchmarkScenario] =
+    CompileScenarioCatalog::of(repoRoot, runtime, timeoutMillis)
+}
+
+/** The scenarios `sbt benchmark` runs, in report order. */
+final class CompileScenarioCatalog {
+  static def one(path: String): List[String] {
+    val list = new ArrayList[String]()
+    list.add(path)
+    return list
+  }
+
+  static def hashText(value: String): String =
+    CompileWorkload::hex(MessageDigest::getInstance("SHA-256").digest(value.getBytes(StandardCharsets::UTF_8)))
+
+public:
+  static def of(repoRoot: Path): List[BenchmarkScenario] = of(repoRoot, JvmRuntime::current(), 30000L)
+
+  static def of(repoRoot: Path, runtime: JvmRuntime, timeoutMillis: Long): List[BenchmarkScenario] {
+    val config = CompilerConfig::withWarningLevel(CompilerConfig::basic(one("."), "", "UTF-8", "", 20),
+      WarningLevel::valueOf("Off"))
+    val hello = CompileWorkload::fromFiles(repoRoot, "hello", "run/Hello.on", one("run/Hello.on"))
+    val todoManager = CompileWorkload::fromFiles(repoRoot, "todo-manager", "run/TodoManager.on", one("run/TodoManager.on"))
+    val statsApp = CompileWorkload::fromFiles(repoRoot, "stats-app", "run/StatsApp.on", one("run/StatsApp.on"))
+    val multiFilePaths = new ArrayList[String]()
+    for var index: Int = 1; index <= 19; index++ {
+      multiFilePaths.add("benchmarks/fixtures/automation-project/Stage" + (if index < 10 { "0" } else { "" }) + index + ".on")
+    }
+    multiFilePaths.add("benchmarks/fixtures/automation-project/Pipeline.on")
+    val multiFile = CompileWorkload::fromFiles(repoRoot, "automation-project", "benchmarks/fixtures/automation-project",
+      multiFilePaths)
+    val scenarios = new ArrayList[BenchmarkScenario]()
+    scenarios.add(new FreshCompileScenario(hello, config))
+    scenarios.add(new FreshCompileScenario(todoManager, config))
+    scenarios.add(new FreshCompileScenario(statsApp, config))
+    scenarios.add(new ProcessColdScenario(hello, runtime, new SystemProcessLauncher(), "Hello\n"))
+    scenarios.add(new PersistentReplScenario(replFactory(runtime, timeoutMillis), hashText("onion-repl-growing-state-v1")))
+    scenarios.add(new FreshCompileScenario(multiFile, config, ScenarioKind::MULTI_FILE, "onionc"))
+    return scenarios
+  }
+
+  static def replFactory(runtime: JvmRuntime, timeoutMillis: Long): ReplClientFactory =
+    replFactory(runtime, timeoutMillis, (r, directory, timeout) -> ProcessReplClient::start(r, directory, timeout))
+
+  /** REPL sessions in a temporary directory each, removed when the session closes or fails to start. */
+  static def replFactory(runtime: JvmRuntime, timeoutMillis: Long, starter: ReplStarter): ReplClientFactory =
+    new TemporaryReplFactory(runtime, timeoutMillis, starter)
+}
+
+final class TemporaryReplFactory conforms ReplClientFactory {
+  val runtime: JvmRuntime
+  val timeoutMillis: Long
+  val starter: ReplStarter
+
+public:
+  def this(runtime: JvmRuntime, timeoutMillis: Long, starter: ReplStarter) {
+    this.runtime = runtime
+    this.timeoutMillis = timeoutMillis
+    this.starter = starter
+  }
+
+  def open(): ReplClient {
+    val workingDirectory = Files::createTempDirectory("onion-repl-benchmark")
+    try {
+      return new TemporaryReplClient(starter.start(runtime, workingDirectory, timeoutMillis), workingDirectory)
+    } catch error: Throwable {
+      try {
+        ProcessColdScenario::deleteRecursively(workingDirectory)
+      } catch closeError: Throwable {
+        error.addSuppressed(closeError)
+      }
+      throw error
+    }
+  }
+}
+
+final class TemporaryReplClient conforms ReplClient {
+  val delegate: ReplClient
+  val workingDirectory: Path
+
+public:
+  def this(delegate: ReplClient, workingDirectory: Path) {
+    this.delegate = delegate
+    this.workingDirectory = workingDirectory
+  }
+
+  def submit(code: String): String = delegate.submit(code)
+
+  def close(): void {
+    try {
+      delegate.close()
+    } finally {
+      ProcessColdScenario::deleteRecursively(workingDirectory)
+    }
+  }
+}

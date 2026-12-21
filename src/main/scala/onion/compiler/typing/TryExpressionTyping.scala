@@ -28,7 +28,7 @@ object TryExpressions {
 final class TryExpressionTyping(
   private val typing: Typing,
   private val bodyContext: TypingBodyContext,
-  private val body: TypingBodyPass,
+  private val body: TypingBody,
   private val control: ControlExpressionTyping
 ) {
   private val inOnion: TryExpressions = TryExpressions.create(new BodyHost(bodyContext, body))

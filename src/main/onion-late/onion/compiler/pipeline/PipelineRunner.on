@@ -1,6 +1,19 @@
 module onion.compiler.pipeline
 
 import {
+  onion.compiler.AST
+  onion.compiler.CompilerConfig
+  onion.compiler.TypedAST
+  onion.compiler.backend.BytecodeGenerationPhase
+  onion.compiler.optimization.MutualRecursionOptimization
+  onion.compiler.optimization.TailCallOptimization
+  onion.compiler.parser.ParsingPhase
+  onion.compiler.rewrite.RewritingPhase
+  onion.compiler.source.SourceHandle
+  onion.compiler.typing.TypingPhase
+  onion.compiler.typing.TypingPhaseResult
+  onion.compiler.verification.OnionContractChecksPhase
+  scala.collection.immutable.Seq as SSeq
   java.lang.ClassFormatError
   java.lang.InterruptedException
   java.lang.LinkageError
@@ -27,10 +40,11 @@ import {
  * `--warn error`, warnings become errors after typing, after the optimizations and after the
  * contract checks. Each phase's time and input/output sizes are recorded for the profile.
  *
- * Scala reaches it through `PipelineRunner`; there is no Scala copy
- * (docs/design/self-hosting-pipeline.md).
+ * `OnionCompiler` reaches it by name; there is no Scala copy (docs/design/self-hosting-pipeline.md).
  */
-final class OnionPipelineRunner conforms PhaseSequence {
+final class PipelineRunner {
+  val phases: CompilationPhases
+
   static def emptySeq[T](): scala.collection.immutable.Seq[T] =
     CollectionConverters::asScala(new ArrayList[T]()).toList()
 
@@ -116,10 +130,17 @@ final class OnionPipelineRunner conforms PhaseSequence {
   static def failed(ctx: PhaseContext, request: CompilationRequest): CompilationResult = result(emptySeq(), ctx, request)
 
 public:
-  def this {
+  def this(phases: CompilationPhases) {
+    this.phases = phases
   }
 
-  def run(phases: CompilationPhases, request: CompilationRequest): CompilationResult {
+  /** The compiler's own phases, for `config`. */
+  static def defaultPhases(config: CompilerConfig): CompilationPhases =
+    new CompilationPhases(new ParsingPhase(config), new RewritingPhase(config), new TypingPhase(config),
+      new TailCallPhase(config), new MutualRecursionPhase(config), new BytecodeGenerationPhase(config),
+      new OnionContractChecksPhase(config))
+
+  def run(request: CompilationRequest): CompilationResult {
     val ctx = new PhaseContext(request.config())
 
     val parsed = runPhase(phases.parsing(), request.sources(), ctx)
@@ -163,4 +184,59 @@ public:
     }
     return result(checked, ctx, request)
   }
+}
+
+/** The seven phases a run goes through, in order. */
+record CompilationPhases(
+  parsing: CompilerPhase[SSeq[SourceHandle], SSeq[AST.CompilationUnit]],
+  rewriting: CompilerPhase[SSeq[AST.CompilationUnit], SSeq[AST.CompilationUnit]],
+  typing: CompilerPhase[SSeq[AST.CompilationUnit], TypingPhaseResult],
+  tailCallOptimization: CompilerPhase[SSeq[TypedAST.ClassDefinition], SSeq[TypedAST.ClassDefinition]],
+  mutualRecursionOptimization: CompilerPhase[SSeq[TypedAST.ClassDefinition], SSeq[TypedAST.ClassDefinition]],
+  bytecodeGeneration: CompilerPhase[SSeq[TypedAST.ClassDefinition], SSeq[onion.compiler.CompiledClass]],
+  lawCheck: CompilerPhase[SSeq[onion.compiler.CompiledClass], SSeq[onion.compiler.CompiledClass]])
+
+/** What a run compiles, and how. */
+record CompilationRequest(sources: SSeq[SourceHandle], config: CompilerConfig)
+
+/** Phase 4: tail-recursive methods to loops. */
+final class TailCallPhase conforms CompilerPhase[SSeq[TypedAST.ClassDefinition], SSeq[TypedAST.ClassDefinition]] {
+  val config: CompilerConfig
+public:
+  def this(config: CompilerConfig) { this.config = config }
+  def name(): String = "TailCallOptimization"
+  def run(input: SSeq[TypedAST.ClassDefinition], ctx: PhaseContext): SSeq[TypedAST.ClassDefinition] =
+    new TailCallOptimization(config).process(input)
+}
+
+/**
+ * Phase 5: `@TailRecursive` mutual-recursion groups to state machines. Its W0016 warnings honour
+ * `--warn off` and `--Wno` like every other warning (#2654).
+ */
+final class MutualRecursionPhase conforms CompilerPhase[SSeq[TypedAST.ClassDefinition], SSeq[TypedAST.ClassDefinition]] {
+  val config: CompilerConfig
+public:
+  def this(config: CompilerConfig) { this.config = config }
+  def name(): String = "MutualRecursionOptimization"
+  def run(input: SSeq[TypedAST.ClassDefinition], ctx: PhaseContext): SSeq[TypedAST.ClassDefinition] {
+    val optimization = new MutualRecursionOptimization(config)
+    val result = optimization.process(input)
+    if config.warningLevel() != WarningLevel::valueOf("Off") {
+      val kept = new ArrayList[CompileWarning]()
+      foreach w: CompileWarning in CollectionConverters::asJava(optimization.collectedWarnings()) {
+        if !config.suppressedWarnings().contains(w.category()) { kept.add(w) }
+      }
+      ctx.addWarnings(CollectionConverters::asScala(kept).toList())
+    }
+    return result
+  }
+}
+
+/** One compilation with the compiler's own phases; `OnionCompiler` loads it by name. */
+final class DefaultCompilerRun conforms onion.compiler.CompilerRun {
+public:
+  def this { }
+  def compile(sources: SSeq[onion.compiler.InputSource], config: CompilerConfig): CompilationResult =
+    new PipelineRunner(PipelineRunner::defaultPhases(config))
+      .run(new CompilationRequest(onion.compiler.source.InputSourceAdapter::fromInputSources(sources), config))
 }

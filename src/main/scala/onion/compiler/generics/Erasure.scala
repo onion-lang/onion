@@ -1,7 +1,7 @@
 package onion.compiler.generics
 
 import onion.compiler.TypedAST
-import onion.compiler.backend.asm.AsmBackend
+import onion.compiler.backend.asm.AsmCodeGeneration
 import org.objectweb.asm.{Type => AsmType}
 
 /**
@@ -13,9 +13,9 @@ import org.objectweb.asm.{Type => AsmType}
 object Erasure {
   /**
     * Compute the erased ASM type for a TypedAST type.
-    * Delegates to the canonical implementation exposed through the ASM backend boundary.
+    * Delegates to the code generator's own.
     */
-  def asmType(tp: TypedAST.Type): AsmType = AsmBackend.asmType(tp)
+  def asmType(tp: TypedAST.Type): AsmType = AsmCodeGeneration.asmType(tp)
 
   def methodDescriptor(ret: TypedAST.Type, args: Array[TypedAST.Type]): String =
     AsmType.getMethodDescriptor(asmType(ret), args.map(asmType)*)

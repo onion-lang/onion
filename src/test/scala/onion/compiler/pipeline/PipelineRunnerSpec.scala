@@ -8,10 +8,13 @@ import org.scalatest.matchers.should.Matchers
 import java.io.StringReader
 
 class PipelineRunnerSpec extends AnyFunSpec with Matchers {
+  private def newPhases(phases: CompilerPhase[?, ?]*): CompilationPhases =
+    classOf[CompilationPhases].getConstructors.head.newInstance(phases*).asInstanceOf[CompilationPhases]
+
   describe("PipelineRunner") {
     it("runs the default phases in the fixed order") {
       val config = CompilerConfig(Seq("."), "", "UTF-8", "", 10)
-      val request = CompilationRequest(
+      val request = new CompilationRequest(
         Seq(new StreamInputSource(() => new StringReader("""IO::println("ok")"""), "Order.on")),
         config
       )
@@ -31,37 +34,39 @@ class PipelineRunnerSpec extends AnyFunSpec with Matchers {
     }
 
     it("stops after a failing phase and records an internal diagnostic") {
-      val phases = CompilationPhases(
-        parsing = new CompilerPhase[Seq[SourceHandle], Seq[AST.CompilationUnit]] {
+      // Built reflectively: the record's generic signature names `AST$CompilationUnit`, which Scala
+      // cannot resolve as the member of the `AST` object, so a typed constructor call does not compile.
+      val phases = newPhases(
+        new CompilerPhase[Seq[SourceHandle], Seq[AST.CompilationUnit]] {
           override val name: String = "Parsing"
           override def run(input: Seq[SourceHandle], ctx: PhaseContext): Seq[AST.CompilationUnit] = Seq.empty
         },
-        rewriting = new CompilerPhase[Seq[AST.CompilationUnit], Seq[AST.CompilationUnit]] {
+        new CompilerPhase[Seq[AST.CompilationUnit], Seq[AST.CompilationUnit]] {
           override val name: String = "Rewriting"
           override def run(input: Seq[AST.CompilationUnit], ctx: PhaseContext): Seq[AST.CompilationUnit] =
             throw new IllegalStateException("boom")
         },
-        typing = new CompilerPhase[Seq[AST.CompilationUnit], onion.compiler.typing.TypingPhaseResult] {
+        new CompilerPhase[Seq[AST.CompilationUnit], onion.compiler.typing.TypingPhaseResult] {
           override val name: String = "Typing"
           override def run(input: Seq[AST.CompilationUnit], ctx: PhaseContext): onion.compiler.typing.TypingPhaseResult =
             fail("typing phase should not run after a rewriting failure")
         },
-        tailCallOptimization = new CompilerPhase[Seq[TypedAST.ClassDefinition], Seq[TypedAST.ClassDefinition]] {
+        new CompilerPhase[Seq[TypedAST.ClassDefinition], Seq[TypedAST.ClassDefinition]] {
           override val name: String = "TailCallOptimization"
           override def run(input: Seq[TypedAST.ClassDefinition], ctx: PhaseContext): Seq[TypedAST.ClassDefinition] =
             fail("tail-call optimization should not run after a rewriting failure")
         },
-        mutualRecursionOptimization = new CompilerPhase[Seq[TypedAST.ClassDefinition], Seq[TypedAST.ClassDefinition]] {
+        new CompilerPhase[Seq[TypedAST.ClassDefinition], Seq[TypedAST.ClassDefinition]] {
           override val name: String = "MutualRecursionOptimization"
           override def run(input: Seq[TypedAST.ClassDefinition], ctx: PhaseContext): Seq[TypedAST.ClassDefinition] =
             fail("mutual recursion optimization should not run after a rewriting failure")
         },
-        bytecodeGeneration = new CompilerPhase[Seq[TypedAST.ClassDefinition], Seq[CompiledClass]] {
+        new CompilerPhase[Seq[TypedAST.ClassDefinition], Seq[CompiledClass]] {
           override val name: String = "BytecodeGeneration"
           override def run(input: Seq[TypedAST.ClassDefinition], ctx: PhaseContext): Seq[CompiledClass] =
             fail("bytecode generation should not run after a rewriting failure")
         },
-        lawCheck = new CompilerPhase[Seq[CompiledClass], Seq[CompiledClass]] {
+        new CompilerPhase[Seq[CompiledClass], Seq[CompiledClass]] {
           override val name: String = "LawCheck"
           override def run(input: Seq[CompiledClass], ctx: PhaseContext): Seq[CompiledClass] =
             fail("law check should not run after a rewriting failure")
@@ -69,7 +74,7 @@ class PipelineRunnerSpec extends AnyFunSpec with Matchers {
       )
 
       val result = new PipelineRunner(phases).run(
-        CompilationRequest(
+        new CompilationRequest(
           Seq(new StreamInputSource(() => new StringReader(""), "Broken.on")),
           CompilerConfig(Seq("."), "", "UTF-8", "", 10)
         )
@@ -83,7 +88,7 @@ class PipelineRunnerSpec extends AnyFunSpec with Matchers {
 
     it("promotes warnings to errors when warning level is error") {
       val config = CompilerConfig(Seq("."), "", "UTF-8", "", 10, warningLevel = WarningLevel.Error)
-      val request = CompilationRequest(
+      val request = new CompilationRequest(
         Seq(
           new StreamInputSource(
             () =>

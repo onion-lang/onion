@@ -29,7 +29,7 @@ import collection.mutable.{Map}
  *
  * The type checking is organized into four sequential sub-phases:
  *
- * '''1. Header Pass''' ([[onion.compiler.typing.TypingHeaderPass]])
+ * '''1. Header Pass''' (`OnionHeaderPass.on`, through [[onion.compiler.typing.HeaderPass]])
  *   - Collects class/interface/record declarations
  *   - Builds the initial class table
  *   - Processes imports and module declarations
@@ -45,7 +45,7 @@ import collection.mutable.{Map}
  *   - Resolves method calls and field accesses
  *   - Generates typed AST nodes
  *
- * '''4. Duplication Pass''' ([[onion.compiler.typing.TypingDuplicationPass]])
+ * '''4. Duplication Pass''' (`OnionDuplicationPass.on`, through [[onion.compiler.typing.DuplicationPass]])
  *   - Detects duplicate declarations
  *   - Validates method signatures (erasure collision detection)
  *
@@ -73,7 +73,7 @@ import collection.mutable.{Map}
  * @param config Compiler configuration options
  *
  * @see [[onion.compiler.Rewriting]] for the previous phase
- * @see [[onion.compiler.AsmCodeGeneration]] for the next phase
+ * @see [[onion.compiler.backend.asm.AsmCodeGeneration]] for the next phase
  * @see [[onion.compiler.TypedAST]] for the output AST types
  *
  * @author Kota Mizushima
@@ -188,9 +188,9 @@ class Typing(config: CompilerConfig) extends AnyRef with Processor[Seq[AST.Compi
   )
   private[compiler] val session = new TypingSession(config, globalState, emptyTypeParams)
   /** (trait FQCN, type argument FQCN) -> the instance class declared for it, across
-    * every unit of this run; a second one is E0097 (TypingDuplicationPass, #2770). */
+    * every unit of this run; a second one is E0097 (the duplication pass, #2770). */
   private[compiler] val traitInstances = scala.collection.mutable.HashMap.empty[(String, String), String]
-  /** Names of classes registered from a lowered `instance` (TypingHeaderPass.registerClass). */
+  /** Names of classes registered from a lowered `instance` (`OnionHeaderPass.on`). */
   private[compiler] val loweredInstanceNames = scala.collection.mutable.Set.empty[String]
   /** Whether contract clauses are accepted (RFC #2557). */
   private[compiler] def contractMode: ContractMode = config.contracts
@@ -261,7 +261,7 @@ class Typing(config: CompilerConfig) extends AnyRef with Processor[Seq[AST.Compi
     unitCount = source.size
     for(unit <- source) processHeader(unit)
     for(unit <- source) {
-      new onion.compiler.typing.TypingHeaderPass(this, session.activate(unit)).checkImports()
+      onion.compiler.typing.HeaderPass.inOnion.checkImports(this, session.activate(unit))
     }
     val heldBoundChecks = processTypeParameters(source)
     // A bound inside a member type (a method bound, a field type, a superclass argument) also
@@ -318,7 +318,7 @@ class Typing(config: CompilerConfig) extends AnyRef with Processor[Seq[AST.Compi
 
   def processHeader(unit: AST.CompilationUnit): Unit = {
     val unitContext = session.activate(unit)
-    new onion.compiler.typing.TypingHeaderPass(this, unitContext).run()
+    onion.compiler.typing.HeaderPass.inOnion.run(this, unitContext)
   }
   def processOutline(unit: AST.CompilationUnit): Unit =
     new onion.compiler.typing.TypingOutlinePass(this, session.activate(unit)).run()
@@ -341,7 +341,7 @@ class Typing(config: CompilerConfig) extends AnyRef with Processor[Seq[AST.Compi
 
 
   def processDuplication(node: AST.CompilationUnit): Unit =
-    new onion.compiler.typing.TypingDuplicationPass(this, session.activate(node)).run()
+    onion.compiler.typing.DuplicationPass.inOnion.run(this, session.activate(node))
 
   /**
    * How many errors were reported, and dropped, while reporting was suppressed. A speculative

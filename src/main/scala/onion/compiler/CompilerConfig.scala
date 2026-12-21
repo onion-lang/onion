@@ -52,4 +52,57 @@ object CompilerConfig {
    */
   def forEditor(classPath: java.util.List[String]): CompilerConfig =
     CompilerConfig(scala.jdk.javaapi.CollectionConverters.asScala(classPath).toSeq, null, "UTF-8", "", 100, runContracts = false)
+
+  /** The five settings without a default, the rest at their defaults: for callers written in Onion. `superClass` may be null. */
+  def basic(classPath: java.util.List[String], superClass: String | Null, encoding: String, outputDirectory: String,
+            maxErrorReports: Int): CompilerConfig =
+    CompilerConfig(scala.jdk.javaapi.CollectionConverters.asScala(classPath).toSeq, superClass, encoding, outputDirectory,
+      maxErrorReports)
+
+  /**
+   * Every setting a command line of `onionc` or `onion` can change, the rest at their defaults:
+   * for the front ends, which are written in Onion.
+   */
+  def forTools(
+    classPath: java.util.List[String],
+    superClass: String | Null,
+    encoding: String,
+    outputDirectory: String,
+    maxErrorReports: Int,
+    verbose: Boolean,
+    warningLevel: WarningLevel,
+    suppressedWarnings: java.util.Set[WarningCategory],
+    dumpAst: Boolean,
+    dumpTypedAst: Boolean,
+    compileProfile: onion.compiler.pipeline.CompileProfileSettings,
+    emitDebugInfo: Boolean,
+    contractSeed: Long,
+    contractSamples: Int,
+    contracts: ContractMode
+  ): CompilerConfig =
+    CompilerConfig(
+      scala.jdk.javaapi.CollectionConverters.asScala(classPath).toSeq,
+      superClass,
+      encoding,
+      outputDirectory,
+      maxErrorReports,
+      verbose = verbose,
+      warningLevel = warningLevel,
+      suppressedWarnings = scala.jdk.javaapi.CollectionConverters.asScala(suppressedWarnings).toSet,
+      dumpAst = dumpAst,
+      dumpTypedAst = dumpTypedAst,
+      compileProfile = compileProfile,
+      emitDebugInfo = emitDebugInfo,
+      contractSeed = contractSeed,
+      contractSamples = contractSamples,
+      contracts = contracts
+    )
+
+  /** `config` at another warning level. */
+  def withWarningLevel(config: CompilerConfig, level: WarningLevel): CompilerConfig = config.copy(warningLevel = level)
+
+  /** `config` with `jars` after its class path. */
+  def withJars(config: CompilerConfig, jars: java.util.List[String]): CompilerConfig =
+    if (jars.isEmpty) config
+    else config.copy(classPath = config.classPath ++ scala.jdk.javaapi.CollectionConverters.asScala(jars))
 }

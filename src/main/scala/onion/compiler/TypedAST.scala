@@ -67,7 +67,7 @@ import scala.jdk.CollectionConverters._
  *
  * @see [[onion.compiler.AST]] for the untyped AST
  * @see [[onion.compiler.Typing]] for the phase that creates typed AST
- * @see [[onion.compiler.AsmCodeGeneration]] for bytecode generation
+ * @see [[onion.compiler.backend.asm.AsmCodeGeneration]] for bytecode generation
  *
  * @author Kota Mizushima
  */

@@ -21,13 +21,13 @@ import {
  * a hint. A call above it may still name its parameters (#3261).
  */
 final class DeclarationHold conforms DefaultHold {
-  val host: DeclarationBodyHost
+  val host: DeclarationBodyAccess
   val declaration: Object?
   val args: scala.collection.immutable.List[AST.Argument]
   val omittableFrom: Int
 
 public:
-  def this(host: DeclarationBodyHost, declaration: Object?, args: scala.collection.immutable.List[AST.Argument], omittableFrom: Int) {
+  def this(host: DeclarationBodyAccess, declaration: Object?, args: scala.collection.immutable.List[AST.Argument], omittableFrom: Int) {
     this.host = host
     this.declaration = declaration
     this.args = args
@@ -88,7 +88,7 @@ final class OnionDeclarationBodies conforms DeclarationBodies {
   }
 
   /** A plain primary-constructor parameter is not a field; E0002 on one hints so (#2515). */
-  static def recordPrimaryParameterNames(host: DeclarationBodyHost, node: AST.ClassDeclaration, definition: TypedAST.ClassDefinition): void {
+  static def recordPrimaryParameterNames(host: DeclarationBodyAccess, node: AST.ClassDeclaration, definition: TypedAST.ClassDefinition): void {
     val names = new ArrayList[String]()
     foreach member: Object in membersOf(node.defaultSection(), node.sections()) {
       if member is AST.ConstructorDeclaration && (member as AST.ConstructorDeclaration).primary() {
@@ -99,7 +99,7 @@ final class OnionDeclarationBodies conforms DeclarationBodies {
   }
 
   /** An explicitly `abstract` method with a body is an error the body pass reports; its defaults wait for that. */
-  static def predefineMethodDefaults(host: DeclarationBodyHost, m: AST.MethodDeclaration): void {
+  static def predefineMethodDefaults(host: DeclarationBodyAccess, m: AST.MethodDeclaration): void {
     val block: Object = m.block()
     if block != null && AST::hasModifier(m.modifiers(), AST::M_ABSTRACT()) { return }
     val kernel: Object = host.kernelOf(m)
@@ -109,13 +109,13 @@ final class OnionDeclarationBodies conforms DeclarationBodies {
     }
   }
 
-  static def predefineConstructorDefaults(host: DeclarationBodyHost, c: AST.ConstructorDeclaration): void {
+  static def predefineConstructorDefaults(host: DeclarationBodyAccess, c: AST.ConstructorDeclaration): void {
     val kernel: Object = host.kernelOf(c)
     if kernel is TypedAST.ConstructorDefinition { host.predefineConstructorDefaults(kernel as TypedAST.ConstructorDefinition, c.args()) }
   }
 
   /** The primary constructor's parameter types, for the E0087 message's `: this(...)`. */
-  static def primaryArguments(host: DeclarationBodyHost, node: AST.ClassDeclaration): TypedAST.Type[] {
+  static def primaryArguments(host: DeclarationBodyAccess, node: AST.ClassDeclaration): TypedAST.Type[] {
     foreach member: Object in membersOf(node.defaultSection(), node.sections()) {
       if member is AST.ConstructorDeclaration && (member as AST.ConstructorDeclaration).primary() {
         val kernel: Object = host.kernelOf(member as AST.Node)
@@ -129,7 +129,7 @@ final class OnionDeclarationBodies conforms DeclarationBodies {
    * A class that declares no constructor gets one that calls `super()`: the parent needs an
    * accessible no-arg constructor, or `new C()` throws NoSuchMethodError (#2664).
    */
-  static def checkImplicitSuperConstructor(host: DeclarationBodyHost, node: AST.ClassDeclaration, definition: TypedAST.ClassDefinition): void {
+  static def checkImplicitSuperConstructor(host: DeclarationBodyAccess, node: AST.ClassDeclaration, definition: TypedAST.ClassDefinition): void {
     foreach member: Object in membersOf(node.defaultSection(), node.sections()) {
       if member is AST.ConstructorDeclaration { return }
     }
@@ -169,7 +169,7 @@ final class OnionDeclarationBodies conforms DeclarationBodies {
    * self-delegating constructor has one outgoing edge, so a walk from each constructor reaches
    * one that calls the superclass or comes back to its own path: E0088, once per cycle.
    */
-  static def reportDelegationCycles(host: DeclarationBodyHost, node: AST.ClassDeclaration, definition: TypedAST.ClassDefinition): void {
+  static def reportDelegationCycles(host: DeclarationBodyAccess, node: AST.ClassDeclaration, definition: TypedAST.ClassDefinition): void {
     val ctors = new ArrayList[TypedAST.ConstructorDefinition]()
     foreach c: Object in host.constructorsOf(definition) {
       if c is TypedAST.ConstructorDefinition { ctors.add(c as TypedAST.ConstructorDefinition) }
@@ -209,7 +209,7 @@ final class OnionDeclarationBodies conforms DeclarationBodies {
     }
   }
 
-  static def typeClassBody(host: DeclarationBodyHost, node: AST.ClassDeclaration, definition: TypedAST.ClassDefinition): void {
+  static def typeClassBody(host: DeclarationBodyAccess, node: AST.ClassDeclaration, definition: TypedAST.ClassDefinition): void {
     host.processTypeContracts(definition, node)
     val instances = new ArrayList[TypedAST.ActionStatement]()
     val statics = new ArrayList[TypedAST.ActionStatement]()
@@ -288,7 +288,7 @@ final class OnionDeclarationBodies conforms DeclarationBodies {
    * included. A name that renames a class (a `type` alias, an import alias) also names that
    * class, chains included. A false match only keeps a default in source order.
    */
-  static def mentionedNames(host: DeclarationBodyHost, unit: AST.CompilationUnit, args: scala.collection.immutable.List[AST.Argument]): Set[String] {
+  static def mentionedNames(host: DeclarationBodyAccess, unit: AST.CompilationUnit, args: scala.collection.immutable.List[AST.Argument]): Set[String] {
     val names = new HashSet[String]()
     foreach arg in CollectionConverters::asJava(args) {
       val value: Object = arg.defaultValue()
@@ -333,7 +333,7 @@ final class OnionDeclarationBodies conforms DeclarationBodies {
    * none still names its parameters now: a call above it may use the names (#3110). A job
    * that reads a top-level `val`/`var` is held back, after it in source order.
    */
-  static def job(host: DeclarationBodyHost, unit: AST.CompilationUnit, topLevelVariables: Set[String], name: String,
+  static def job(host: DeclarationBodyAccess, unit: AST.CompilationUnit, topLevelVariables: Set[String], name: String,
                  args: scala.collection.immutable.List[AST.Argument], declaration: Object?, body: Runnable): DefaultScheduling.Job? {
     if !hasDefault(args) {
       if declaration is TypedAST.MethodDefinition && (declaration as TypedAST.MethodDefinition).arguments().length == args.size() {
@@ -364,7 +364,7 @@ final class OnionDeclarationBodies conforms DeclarationBodies {
   }
 
   /** Runs `body` in a type declaration, with its type parameters (none for a null `typeParamsOf`). */
-  static def inDefinition(host: DeclarationBodyHost, node: AST.TypeDeclaration, typeParamsOf: AST.Node?, body: Runnable): void {
+  static def inDefinition(host: DeclarationBodyAccess, node: AST.TypeDeclaration, typeParamsOf: AST.Node?, body: Runnable): void {
     val kernel: Object = host.kernelOf(node)
     if !(kernel is TypedAST.ClassDefinition) { return }
     val definition = kernel as TypedAST.ClassDefinition
@@ -374,30 +374,30 @@ final class OnionDeclarationBodies conforms DeclarationBodies {
     if typeParamsOf == null { host.withNoTypeParams(body) } else { host.withTypeParams(typeParamsOf as AST.Node, true, body) }
   }
 
-  static def methodJob(host: DeclarationBodyHost, unit: AST.CompilationUnit, topLevelVariables: Set[String],
+  static def methodJob(host: DeclarationBodyAccess, unit: AST.CompilationUnit, topLevelVariables: Set[String],
                        node: AST.TypeDeclaration, typeParamsOf: AST.Node?, m: AST.MethodDeclaration): DefaultScheduling.Job? =
     job(host, unit, topLevelVariables, m.name(), m.args(), host.kernelOf(m), () -> {
       inDefinition(host, node, typeParamsOf, () -> { predefineMethodDefaults(host, m) })
     })
 
-  static def methodJobs(host: DeclarationBodyHost, unit: AST.CompilationUnit, topLevelVariables: Set[String],
+  static def methodJobs(host: DeclarationBodyAccess, unit: AST.CompilationUnit, topLevelVariables: Set[String],
                         node: AST.TypeDeclaration, typeParamsOf: AST.Node?, methods: List[AST.MethodDeclaration], jobs: List[DefaultScheduling.Job]): void {
     foreach m in methods { addJob(jobs, methodJob(host, unit, topLevelVariables, node, typeParamsOf, m)) }
   }
 
-  static def constructorJob(host: DeclarationBodyHost, unit: AST.CompilationUnit, topLevelVariables: Set[String],
+  static def constructorJob(host: DeclarationBodyAccess, unit: AST.CompilationUnit, topLevelVariables: Set[String],
                             node: AST.ClassDeclaration, c: AST.ConstructorDeclaration): DefaultScheduling.Job? =
     job(host, unit, topLevelVariables, node.name(), c.args(), host.kernelOf(c), () -> {
       inDefinition(host, node, node, () -> { predefineConstructorDefaults(host, c) })
     })
 
-  static def recordJob(bodies: OnionDeclarationBodies, host: DeclarationBodyHost, unit: AST.CompilationUnit, topLevelVariables: Set[String],
+  static def recordJob(bodies: OnionDeclarationBodies, host: DeclarationBodyAccess, unit: AST.CompilationUnit, topLevelVariables: Set[String],
                        node: AST.RecordDeclaration): DefaultScheduling.Job? =
-    job(host, unit, topLevelVariables, node.name(), node.args(), bodies.recordConstructor(host, node), () -> {
-      inDefinition(host, node, node, () -> { bodies.predefineRecordDefaults(host, node) })
+    job(host, unit, topLevelVariables, node.name(), node.args(), bodies.recordConstructor(host.support, node), () -> {
+      inDefinition(host, node, node, () -> { bodies.predefineRecordDefaults(host.support, node) })
     })
 
-  static def extensionJob(host: DeclarationBodyHost, unit: AST.CompilationUnit, topLevelVariables: Set[String],
+  static def extensionJob(host: DeclarationBodyAccess, unit: AST.CompilationUnit, topLevelVariables: Set[String],
                           node: AST.ExtensionDeclaration, m: AST.MethodDeclaration): DefaultScheduling.Job? =
     job(host, unit, topLevelVariables, m.name(), m.args(), null, () -> {
       val kernel: Object = host.kernelOf(node)
@@ -411,7 +411,7 @@ final class OnionDeclarationBodies conforms DeclarationBodies {
       }
     })
 
-  static def functionJob(host: DeclarationBodyHost, unit: AST.CompilationUnit, topLevelVariables: Set[String],
+  static def functionJob(host: DeclarationBodyAccess, unit: AST.CompilationUnit, topLevelVariables: Set[String],
                          node: AST.FunctionDeclaration): DefaultScheduling.Job? =
     job(host, unit, topLevelVariables, node.name(), node.args(), host.kernelOf(node), () -> {
       val kernel: Object = host.kernelOf(node)
@@ -425,7 +425,8 @@ final class OnionDeclarationBodies conforms DeclarationBodies {
 public:
   def this { }
 
-  def processClassDeclaration(host: DeclarationBodyHost, node: AST.ClassDeclaration): void {
+  def processClassDeclaration(support: DeclarationBodySupport, node: AST.ClassDeclaration): void {
+    val host = new DeclarationBodyAccess(support)
     val kernel: Object = host.kernelOf(node)
     if !(kernel is TypedAST.ClassDefinition) { return }
     val definition = kernel as TypedAST.ClassDefinition
@@ -434,7 +435,8 @@ public:
   }
 
   /** The constructor the outline pass built from a record's component list; null when none. */
-  def recordConstructor(host: DeclarationBodyHost, node: AST.RecordDeclaration): TypedAST.ConstructorDefinition {
+  def recordConstructor(support: DeclarationBodySupport, node: AST.RecordDeclaration): TypedAST.ConstructorDefinition {
+    val host = new DeclarationBodyAccess(support)
     val none: Object? = null
     val kernel: Object = host.kernelOf(node)
     if !(kernel is TypedAST.ClassDefinition) { return none as TypedAST.ConstructorDefinition }
@@ -447,12 +449,14 @@ public:
   }
 
   /** Types a record's component defaults, so `new R(1)` can omit `b` in `record R(a: Int, b: Int = 2)` (#2829). */
-  def predefineRecordDefaults(host: DeclarationBodyHost, node: AST.RecordDeclaration): void {
-    val ctor: Object = recordConstructor(host, node)
+  def predefineRecordDefaults(support: DeclarationBodySupport, node: AST.RecordDeclaration): void {
+    val host = new DeclarationBodyAccess(support)
+    val ctor: Object = recordConstructor(support, node)
     if ctor != null { host.predefineConstructorDefaults(ctor as TypedAST.ConstructorDefinition, node.args()) }
   }
 
-  def unitDefaultJobs(host: DeclarationBodyHost, unit: AST.CompilationUnit): List[DefaultScheduling.Job] {
+  def unitDefaultJobs(support: DeclarationBodySupport, unit: AST.CompilationUnit): List[DefaultScheduling.Job] {
+    val host = new DeclarationBodyAccess(support)
     val toplevels = CollectionConverters::asJava(unit.toplevels())
     val topLevelVariables = new HashSet[String]()
     foreach toplevel: Object in toplevels {
@@ -503,7 +507,8 @@ public:
     return jobs
   }
 
-  def processExtensionDeclaration(host: DeclarationBodyHost, node: AST.ExtensionDeclaration): void {
+  def processExtensionDeclaration(support: DeclarationBodySupport, node: AST.ExtensionDeclaration): void {
+    val host = new DeclarationBodyAccess(support)
     val kernel: Object = host.kernelOf(node)
     if !(kernel is TypedAST.ClassDefinition) { return }
     val definition = kernel as TypedAST.ClassDefinition
@@ -517,4 +522,185 @@ public:
       }
     })
   }
+}
+
+/** What the declaration-body code reaches of the typing in progress, and the body pass's steps it hands members to. */
+final class DeclarationBodyAccess {
+  val typing: onion.compiler.Typing
+  val unitContext: onion.compiler.typing.session.TypingUnitContext
+  static def error(name: String): onion.compiler.SemanticError = ScalaInterop::semanticError(name)
+  static def strings(xs: java.util.List[String]): String[] {
+    val out = new String[xs.size()]
+    for var i: Int = 0; i < xs.size(); i++ { out[i] = xs.get(i) }
+    return out
+  }
+  def withScope(scope: TypeParamScope, body: Runnable): void {
+    val prev = typing.typeParams_()
+    if (scope as Object) === (prev as Object) { body.run(); return }
+    typing.setTypeParams(scope)
+    try { body.run() } finally { typing.setTypeParams(prev) }
+  }
+public:
+  val support: DeclarationBodySupport
+  def this(support: DeclarationBodySupport) {
+    this.support = support
+    this.typing = support.typing()
+    this.unitContext = support.unitContext()
+  }
+
+  /** The typed node of a declaration; null when it has none. */
+  def kernelOf(node: AST.Node): TypedAST.Node? {
+    val found = typing.lookupKernelNode(node)
+    if found.isEmpty() { return null }
+    return found.get() as TypedAST.Node
+  }
+  /** Makes `definition` the class being typed, with its own name resolver. */
+  def enter(definition: TypedAST.ClassDefinition): void {
+    unitContext.`currentDefinition_$eq`(definition)
+    val m = typing.find(definition.name())
+    if !m.isEmpty() { unitContext.`currentMapper_$eq`(m.get() as NameResolver) }
+  }
+  def leave(): void {
+    val noDefinition: TypedAST.ClassDefinition? = null
+    val noMapper: NameResolver? = null
+    unitContext.`currentDefinition_$eq`(noDefinition as TypedAST.ClassDefinition)
+    unitContext.`currentMapper_$eq`(noMapper as NameResolver)
+  }
+  def enterTopClass(): void {
+    val top = typing.loadTopClass()
+    if !top.isEmpty() && (top.get() is TypedAST.ClassDefinition) {
+      unitContext.`currentDefinition_$eq`(top.get() as TypedAST.ClassDefinition)
+    }
+    val m = typing.findTopClassMapper()
+    if !m.isEmpty() { unitContext.`currentMapper_$eq`(m.get() as NameResolver) }
+  }
+  /** Runs `body` with the type parameters `node` declares in scope, over none (`fresh`) or over those in scope now. */
+  def withTypeParams(node: AST.Node, fresh: Boolean, body: Runnable): void {
+    val base = if fresh { typing.emptyTypeParams() } else { unitContext.currentTypeParams() }
+    val declared = typing.declaredTypeParams_().get(node)
+    val scope = if declared.isEmpty() { base } else { base.`$plus$plus`(declared.get() as scala.collection.immutable.Seq[TypeParam]) }
+    withScope(scope, body)
+  }
+  /** Runs `body` with no type parameters in scope. */
+  def withNoTypeParams(body: Runnable): void { withScope(typing.emptyTypeParams(), body) }
+  def receiverType(node: AST.ExtensionDeclaration): TypedAST.Type? {
+    val found = typing.mapFromExtensionReceiver(node.receiverType())
+    if found.isEmpty() { return null }
+    return found.get() as TypedAST.Type
+  }
+
+  def processTypeContracts(definition: TypedAST.ClassDefinition, node: AST.ClassDeclaration): void {
+    support.methodBodySupport().processTypeContracts(definition, node.invariants(), node.histories())
+  }
+  def collectFieldInitializer(node: AST.FieldDeclaration, definition: TypedAST.ClassDefinition,
+    instances: java.util.List[TypedAST.ActionStatement], statics: java.util.List[TypedAST.ActionStatement]): void {
+    support.classInitializerSupport().collectFieldInitializer(node, definition,
+      scala.jdk.javaapi.CollectionConverters::asScala(instances), scala.jdk.javaapi.CollectionConverters::asScala(statics))
+  }
+  def collectDelegatedFieldInitializer(node: AST.DelegatedFieldDeclaration, definition: TypedAST.ClassDefinition,
+    instances: java.util.List[TypedAST.ActionStatement], statics: java.util.List[TypedAST.ActionStatement]): void {
+    support.classInitializerSupport().collectDelegatedFieldInitializer(node, definition,
+      scala.jdk.javaapi.CollectionConverters::asScala(instances), scala.jdk.javaapi.CollectionConverters::asScala(statics))
+  }
+  def injectInstanceInitializers(definition: TypedAST.ClassDefinition, initializers: java.util.List[TypedAST.ActionStatement]): void {
+    support.classInitializerSupport().injectInstanceInitializers(definition, ScalaInterop::list(initializers))
+  }
+  def setStaticInitializers(definition: TypedAST.ClassDefinition, initializers: java.util.List[TypedAST.ActionStatement]): void {
+    definition.setStaticInitializers(initializers.toArray(new TypedAST.ActionStatement[0]))
+  }
+  def processMethod(node: AST.MethodDeclaration): void { support.processMethodDeclaration().apply(node) }
+  def processConstructor(node: AST.ConstructorDeclaration): void { support.processConstructorDeclaration().apply(node) }
+  def processExtensionMethod(node: AST.MethodDeclaration, receiverType: TypedAST.Type, definition: TypedAST.ClassDefinition): void {
+    support.methodBodySupport().processExtensionMethodDeclaration(node, receiverType, definition)
+  }
+
+  def predefineDefaults(method: TypedAST.MethodDefinition, args: scala.collection.immutable.List[AST.Argument]): void {
+    support.methodBodySupport().predefineDefaults(method, args)
+  }
+  def predefineConstructorDefaults(ctor: TypedAST.ConstructorDefinition, args: scala.collection.immutable.List[AST.Argument]): void {
+    support.methodBodySupport().predefineConstructorDefaults(ctor, args)
+  }
+  def predefineExtensionDefaults(node: AST.MethodDeclaration, receiverType: TypedAST.Type, definition: TypedAST.ClassDefinition): void {
+    support.methodBodySupport().predefineExtensionDefaults(node, receiverType, definition)
+  }
+  def predefineExtensionParameterNames(node: AST.MethodDeclaration): void {
+    support.methodBodySupport().predefineExtensionParameterNames(node)
+  }
+
+  def setPrimaryParameterNames(definition: TypedAST.ClassDefinition, names: java.util.List[String]): void {
+    definition.`primaryParameterNames_$eq`(ScalaInterop::set(new java.util.LinkedHashSet[String](names)))
+  }
+  def constructorsOf(tp: TypedAST.ClassType): TypedAST.ConstructorRef[] = tp.constructors()
+  def isAccessible(ctor: TypedAST.ConstructorRef, from: TypedAST.ClassDefinition): Boolean = MemberAccess::isMemberAccessible(ctor, from)
+  /** E0021 for the implicit `super()`, with the parent's constructors as the message lists them. */
+  def reportNoSuperConstructor(node: AST.Node, parent: TypedAST.ClassType): void {
+    val items = new Object[3]
+    items[0] = parent
+    items[1] = new TypedAST.Type[0]
+    items[2] = parent.constructors()
+    support.bodyContext().report(error("CONSTRUCTOR_NOT_FOUND"), node, ScalaInterop::varargs(items))
+  }
+  def report(e: onion.compiler.SemanticError, node: AST.Node, items: Object[]): void {
+    support.bodyContext().report(e, node, ScalaInterop::varargs(items))
+  }
+
+  /** A call above the declaration may name its parameters before its defaults are typed (#3110, #3261). */
+  def nameParameters(method: TypedAST.MethodDefinition, args: scala.collection.immutable.List[AST.Argument]): void {
+    val out = new TypedAST.MethodArgument[args.size()]
+    var i = 0
+    val it = args.iterator()
+    while it.hasNext() {
+      val arg = it.next() as AST.Argument
+      out[i] = new TypedAST.MethodArgument(arg.name(), method.arguments()[i], scala.Option::empty())
+      i++
+    }
+    method.setArgumentsWithDefaults(out)
+  }
+  def hasTypedDefaults(method: TypedAST.MethodDefinition): Boolean {
+    foreach a in method.argumentsWithDefaults() { if a.defaultValue().isDefined() { return true } }
+    return false
+  }
+  def holdBack(method: TypedAST.MethodDefinition, roots: scala.collection.immutable.Seq[String], via: scala.collection.immutable.Seq[String], omittableFrom: Int): void {
+    method.`defaultsHeldBackBy_$eq`(roots)
+    method.`defaultsHeldBackVia_$eq`(via)
+    method.`defaultsOmittableFrom_$eq`(omittableFrom)
+  }
+  def holdBack(ctor: TypedAST.ConstructorDefinition, roots: scala.collection.immutable.Seq[String], via: scala.collection.immutable.Seq[String], omittableFrom: Int): void {
+    ctor.`defaultsHeldBackBy_$eq`(roots)
+    ctor.`defaultsHeldBackVia_$eq`(via)
+    ctor.`defaultsOmittableFrom_$eq`(omittableFrom)
+  }
+  def job(name: String, mentions: java.util.Set[String], topLevelReads: java.util.Set[String], hold: DefaultHold, body: Runnable): DefaultScheduling.Job =
+    DeclarationBodySupport::job(name, mentions, topLevelReads, hold, body)
+
+  /** Every type alias, as `[name0, name1, ...]`, beside [[typeAliasTargets]]. */
+  def typeAliasNames(): String[] {
+    val out = new java.util.ArrayList[String]()
+    val it = typing.typeAliases_().values().iterator()
+    while it.hasNext() { out.add((it.next() as TypeAliasEntry).node().name()) }
+    return strings(out)
+  }
+  def typeAliasTargets(): AST.TypeNode[] {
+    val out = new java.util.ArrayList[AST.TypeNode]()
+    val it = typing.typeAliases_().values().iterator()
+    while it.hasNext() { out.add((it.next() as TypeAliasEntry).node().targetType()) }
+    return out.toArray(new AST.TypeNode[0])
+  }
+  /** The unit's imports as `[name0, written0, name1, written1, ...]`; empty when it has none. */
+  def importPairs(unit: AST.CompilationUnit): String[] {
+    val imports: AST.ImportClause? = unit.imports()
+    if imports == null { return new String[0] }
+    val out = new java.util.ArrayList[String]()
+    val it = imports.mapping().iterator()
+    while it.hasNext() {
+      val pair = it.next() as scala.Tuple2[Object, Object]
+      out.add(pair._1() as String)
+      out.add(pair._2() as String)
+    }
+    return strings(out)
+  }
+
+  def CONSTRUCTOR_DELEGATION_CYCLE(): onion.compiler.SemanticError = error("CONSTRUCTOR_DELEGATION_CYCLE")
+  def METHOD_NOT_ACCESSIBLE(): onion.compiler.SemanticError = error("METHOD_NOT_ACCESSIBLE")
+  def SECONDARY_CONSTRUCTOR_MUST_DELEGATE(): onion.compiler.SemanticError = error("SECONDARY_CONSTRUCTOR_MUST_DELEGATE")
 }

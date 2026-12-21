@@ -180,7 +180,7 @@ class ErrorRecoverySpec extends AbstractShellSpec {
       ))
 
       // This should not throw for valid code
-      val result = parsing.processBody(sources, null)
+      val result = parsing.process(sources)
       assert(result.nonEmpty)
     }
 
@@ -201,7 +201,7 @@ class ErrorRecoverySpec extends AbstractShellSpec {
       ))
 
       val exception = intercept[CompilationException] {
-        parsing.processBody(sources, null)
+        parsing.process(sources)
       }
 
       // Verify error was collected
@@ -229,7 +229,7 @@ class ErrorRecoverySpec extends AbstractShellSpec {
       ))
 
       val exception = intercept[CompilationException] {
-        parsing.processBody(sources, null)
+        parsing.process(sources)
       }
 
       assert(exception.problems.size >= 2,

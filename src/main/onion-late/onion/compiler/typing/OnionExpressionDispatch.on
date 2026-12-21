@@ -15,7 +15,7 @@ import {
  * term. The cases are in frequency order: identifiers, literals and calls are most of a
  * program, and each case is an instance test the node falls through.
  *
- * It answers as `ExpressionDispatchSupport` does, the Scala code that stays as the stand-in for
+ * It answers for the body pass, the Scala code that stays as the stand-in for
  * a compiler built without this class (docs/design/self-hosting-bootstrap.md, "late sources").
  */
 final class OnionExpressionDispatch conforms ExpressionDispatch {

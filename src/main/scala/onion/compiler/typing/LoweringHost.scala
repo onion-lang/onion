@@ -27,7 +27,7 @@ object BlockElements {
  * condition (Scala maps), and the typed tree's statement classes, built here through their
  * Scala constructors as the stand-in builds them.
  */
-final class LoweringHost(typing: Typing, bodyContext: TypingBodyContext, body: TypingBodyPass) {
+final class LoweringHost(typing: Typing, bodyContext: TypingBodyContext, body: TypingBody) {
   // Typing.
   /** `node` typed against `expected` (null for none); null when it fails, its error reported. */
   def typed(node: AST.Expression, context: LocalContext, expected: Type): Term = body.typed(node, context, expected).orNull

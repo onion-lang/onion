@@ -74,7 +74,7 @@ class FreshCompileScenarioSpec extends AnyFunSpec with Matchers:
     it("contains every honest practical performance protocol"):
       val root = Paths.get(".").toAbsolutePath.normalize()
       val scenarios =
-        CompileScenarioCatalog.default(root, JvmRuntime.current(), 30000L)
+        CompileScenarioCatalog.of(root, JvmRuntime.current(), 30000L).asScala.toVector
       scenarios.map(_.metadata.id) shouldBe Vector(
         "steady-fresh:onionc:hello",
         "steady-fresh:onionc:todo-manager",
@@ -106,7 +106,7 @@ class FreshCompileScenarioSpec extends AnyFunSpec with Matchers:
     it("compiles the complete deterministic multi-file fixture"):
       val root = Paths.get(".").toAbsolutePath.normalize()
       val scenario =
-        CompileScenarioCatalog.default(root, JvmRuntime.current(), 30000L).last
+        CompileScenarioCatalog.of(root, JvmRuntime.current(), 30000L).asScala.last
       val executor = Executors.newSingleThreadExecutor()
       val engine = new BenchmarkEngine(
         BenchmarkRunConfig(0, 1, 30000L),

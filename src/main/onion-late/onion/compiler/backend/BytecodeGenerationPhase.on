@@ -1,0 +1,26 @@
+module onion.compiler.backend
+
+import {
+  onion.compiler.CompiledClass
+  onion.compiler.CompilerConfig
+  onion.compiler.TypedAST
+  onion.compiler.backend.asm.AsmCodeGeneration
+  onion.compiler.pipeline.CompilerPhase
+  onion.compiler.pipeline.PhaseContext
+  scala.collection.immutable.Seq as SSeq
+}
+
+/** Phase 6: typed classes to JVM class files (`AsmCodeGeneration`). */
+final class BytecodeGenerationPhase conforms CompilerPhase[SSeq[TypedAST.ClassDefinition], SSeq[CompiledClass]] {
+  val config: CompilerConfig
+
+public:
+  def this(config: CompilerConfig) {
+    this.config = config
+  }
+
+  def name(): String = "BytecodeGeneration"
+
+  def run(input: SSeq[TypedAST.ClassDefinition], ctx: PhaseContext): SSeq[CompiledClass] =
+    new AsmCodeGeneration(config).process(input)
+}

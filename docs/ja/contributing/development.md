@@ -206,7 +206,7 @@ println(s"Debug: AST = $ast")
 - シンボル管理
 - スコープ処理
 
-**エラー処理** (`SemanticError.scala`, `CompilationReporter.scala`):
+**エラー処理** (`SemanticError.scala`, `CompilationReporter.on`):
 - エラー収集
 - エラー整形
 

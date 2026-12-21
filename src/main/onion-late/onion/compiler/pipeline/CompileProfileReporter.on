@@ -1,12 +1,15 @@
 module onion.compiler.pipeline
 
 import {
+  java.io.File
+  java.io.PrintStream
   java.lang.System
+  java.lang.Double as JDouble
   scala.jdk.javaapi.CollectionConverters
 }
 
 /**
- * The text of a compile-time profile (`--profile-compile`, `--verbose`), written in Onion.
+ * A compile-time profile (`--profile-compile`, `--verbose`) rendered and written, in Onion.
  *
  *   compile-profile
  *     sources: 1
@@ -15,12 +18,11 @@ import {
  *       - Parsing            3.20ms (in=1, out=1)
  *     total: 41.07ms
  *
- * It answers as `CompileProfileReporter` does, the Scala object that stays as the stand-in
- * for a compiler built without this class (docs/design/self-hosting-bootstrap.md, "late
- * sources"). Numbers are formatted as Scala's `f"..."` formats them: `String.format` in the
- * default locale.
+ * `--profile-format json` gives one JSON object instead. `--profile-output` names a file, or
+ * `stdout`/`stderr`; the default is stderr. Numbers are formatted with `String.format` in the
+ * default locale. There is no Scala copy (docs/design/self-hosting-pipeline.md).
  */
-final class OnionProfileText conforms ProfileText {
+final class CompileProfileReporter {
   static def millis(nanos: Long): Double = (nanos as Double) / 1000000.0
 
   static def fixed(value: Double): String = String::format("%.2f", value as Object)
@@ -28,10 +30,45 @@ final class OnionProfileText conforms ProfileText {
   static def escape(value: String): String =
     value.replace("\\", "\\\\").replace("\"", "\\\"").replace("\n", "\\n").replace("\r", "\\r")
 
+  static def writeToFile(path: String, content: String): void {
+    val file = new File(path)
+    val parent: File? = file.getParentFile()
+    if parent != null { (parent as File).mkdirs() }
+    val out = new PrintStream(file)
+    try {
+      out.print(content)
+    } finally {
+      out.close()
+    }
+  }
+
 public:
   def this { }
 
-  def verbose(profile: CompileProfile): String {
+  /** Writes `profile` where `settings` says; nothing when profiling is off. */
+  static def report(profile: CompileProfile, settings: CompileProfileSettings): void {
+    if !settings.enabled() { return }
+    val text = render(profile, settings.format())
+    if settings.output().isEmpty() {
+      scala.Console::err().println(text)
+      return
+    }
+    val path = settings.output().get() as String
+    if path.equalsIgnoreCase("stdout") {
+      scala.Console::out().println(text)
+    } else if path.equalsIgnoreCase("stderr") {
+      scala.Console::err().println(text)
+    } else {
+      writeToFile(path, text)
+    }
+  }
+
+  static def render(profile: CompileProfile, format: CompileProfileFormat): String {
+    if format == CompileProfileFormat::valueOf("Json") { return renderJson(profile) }
+    return renderText(profile)
+  }
+
+  static def renderVerbose(profile: CompileProfile): String {
     val nl = System::lineSeparator()
     val builder = new StringBuilder()
     foreach phase in CollectionConverters::asJava(profile.phases()) {
@@ -42,7 +79,7 @@ public:
     return builder.toString()
   }
 
-  def text(profile: CompileProfile): String {
+  static def renderText(profile: CompileProfile): String {
     val nl = System::lineSeparator()
     val builder = new StringBuilder()
     builder.append("compile-profile").append(nl)
@@ -59,7 +96,7 @@ public:
     return builder.toString()
   }
 
-  def json(profile: CompileProfile): String {
+  static def renderJson(profile: CompileProfile): String {
     val phases = new StringBuilder("[")
     var first = true
     foreach phase in CollectionConverters::asJava(profile.phases()) {

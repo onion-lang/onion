@@ -1,0 +1,82 @@
+module onion.tools.migrate
+
+import {
+  java.io.PrintStream
+  java.nio.file.Path
+  java.util.ArrayList
+  scala.jdk.javaapi.CollectionConverters
+  onion.compiler.CompileError
+  onion.compiler.CompilerConfig
+  onion.compiler.InputSource
+  onion.compiler.Location
+  onion.compiler.OnionCompiler
+  onion.compiler.StringInputSource
+  onion.compiler.WarningLevel
+  onion.compiler.pipeline.PhaseTiming
+  onion.tools.format.FormatCommand
+}
+
+/** One compile error; `file` (the name it was compiled under) and `code` are null when it has none. */
+record CompileProblem(file: String?, line: Int, column: Int, message: String, code: String?)
+
+/** The errors of one compile, and whether it got as far as type checking. */
+record CompileOutcome(problems: List[CompileProblem], typed: Boolean)
+
+/**
+ * `onion migrate [--check] [-classpath <path>] <path>...`: the entry point the CLI and the specs
+ * call. The command is `OnionMigrateCommand` and its rewrite rules are `OnionMigrationRules`.
+ */
+final class MigrateCommand {
+public:
+  static def run(cwd: Path, args: String[], out: PrintStream, err: PrintStream): Int =
+    new OnionMigrateCommand().run(cwd, args, out, err)
+}
+
+/** What the migrate command asks of the compiler and of `onion fmt`. */
+final class MigrateGlue {
+  static val TYPING_PHASE: String = "Typing"
+
+public:
+  /** `path`, or the `.on` files under it, as `onion fmt` walks them. */
+  static def expand(path: Path): List[Path] {
+    val out = new ArrayList[Path]()
+    foreach p in CollectionConverters::asJava(FormatCommand::expand(path)) { out.add(p as Path) }
+    return out
+  }
+
+  /** Compiles `texts` together under `names` against `classpath`, writing and running nothing. */
+  static def check(names: List[String], texts: List[String], classpath: List[String], maxErrors: Int): CompileOutcome {
+    val config = CompilerConfig::withWarningLevel(CompilerConfig::basic(classpath, null, "UTF-8", "", maxErrors),
+      WarningLevel::valueOf("Off"))
+    try {
+      val inputs = new ArrayList[InputSource]()
+      for var i: Int = 0; i < names.size(); i++ { inputs.add(new StringInputSource(texts[i], names[i])) }
+      val result = new OnionCompiler(config).compileDetailed(CollectionConverters::asScala(inputs).toSeq())
+      val problems = new ArrayList[CompileProblem]()
+      foreach e in CollectionConverters::asJava(result.allErrors()) {
+        val error = e as CompileError
+        val location: Location? = error.location()
+        val line = if location != null { location!!.line() } else { 0 }
+        val column = if location != null { location!!.column() } else { 0 }
+        val code = error.errorCode()
+        val codeText: String? = if code.isDefined() { code.get() as String } else { null }
+        problems.add(new CompileProblem(error.sourceFile(), line, column, error.message(), codeText))
+      }
+      var typed = false
+      foreach t in CollectionConverters::asJava(result.timings()) {
+        if (t as PhaseTiming).name() == TYPING_PHASE { typed = true }
+      }
+      return new CompileOutcome(problems, typed)
+    } catch error: Exception {
+      return failed(error)
+    } catch error: StackOverflowError {
+      return failed(error)
+    }
+  }
+
+  static def failed(error: Throwable): CompileOutcome {
+    val problems = new ArrayList[CompileProblem]()
+    problems.add(new CompileProblem(null, 0, 0, "the compiler failed: " + error, null))
+    return new CompileOutcome(problems, false)
+  }
+}

@@ -71,8 +71,8 @@ public:
         each(n.elementsList(), visitor)
       case n is AST.MapLiteral:
         foreach entry in n.entriesList() {
-          visitor.visit(entry._1())
-          visitor.visit(entry._2())
+          visitor.visit(entry.first())
+          visitor.visit(entry.second())
         }
       case n is AST.Cast:
         visitor.visit(n.src())
@@ -87,7 +87,7 @@ public:
       case n is AST.TryExpression:
         each(n.resourcesList(), visitor)
         visitor.visit(n.tryBlock())
-        foreach clause in n.recClausesList() { visitor.visit(clause._2()) }
+        foreach clause in n.recClausesList() { visitor.visit(clause.second()) }
         if n.finBlock() != null { visitor.visit(n.finBlock()) }
       case n is AST.SynchronizedExpression:
         visitor.visit(n.condition())
@@ -95,8 +95,8 @@ public:
       case n is AST.SelectExpression:
         visitor.visit(n.condition())
         foreach branch in n.casesList() {
-          each(branch._1(), visitor)
-          visitor.visit(branch._2())
+          each(branch.first(), visitor)
+          visitor.visit(branch.second())
         }
         if n.elseBlock() != null { visitor.visit(n.elseBlock()) }
       case n is AST.StringInterpolation:
@@ -230,7 +230,7 @@ public:
     } else if node is AST.TryExpression {
       val attempt = node as AST.TryExpression
       visit(attempt.tryBlock())
-      foreach clause in attempt.recClausesList() { visit(clause._2()) }
+      foreach clause in attempt.recClausesList() { visit(clause.second()) }
       if attempt.finBlock() != null { visit(attempt.finBlock()) }
     } else {
       scans.visitChildren(node, this)
@@ -284,7 +284,7 @@ public:
     } else if node is AST.TryExpression {
       val attempt = node as AST.TryExpression
       // A catch binding is local to the closure body, and so is a resource (#2164).
-      foreach clause in attempt.recClausesList() { declared.add(clause._1().name()) }
+      foreach clause in attempt.recClausesList() { declared.add(clause.first().name()) }
       foreach resource in attempt.resourcesList() {
         declared.add(resource.name())
         if resource.init() != null { visit(resource.init()) }

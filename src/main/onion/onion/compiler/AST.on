@@ -14,7 +14,6 @@ import {
   scala.collection.immutable.List as SList
   scala.collection.immutable.Set as SSet
   scala.Option as SOption
-  scala.Tuple2
   scala.jdk.javaapi.CollectionConverters as Convert
 }
 
@@ -35,21 +34,14 @@ public:
   static def emptyList[A](): SList[A] = listOf(Collections::emptyList[A]())
   static def optionOf[A](value: A): SOption[A] = SOption::apply(value)
   static def noOption[A](): SOption[A] = SOption::empty[A]()
-  static def pair[A, B](first: A, second: B): Tuple2[A, B] = new Tuple2[A, B](first, second)
-  static def toScalaSet(names: Set[String]): SSet[String] = Convert::asScala(names).toSet[String]()
-  static def appendToList[A](items: SList[A], element: A): SList[A] {
-    if element == null { return items }
-    val out = new ArrayList[A](Convert::asJava(items))
-    out.add(element)
-    return listOf(out)
-  }
-  static def prependToList[A](items: SList[A], element: A): SList[A] {
-    val out = new ArrayList[A]()
-    out.add(element)
-    out.addAll(Convert::asJava(items))
-    return listOf(out)
+  /** A pair in an import, map literal, catch clause or select branch. */
+  record Pair[A, B](first: A, second: B) conforms Tree {
+  public:
+    def components(): Object[] = AST::values(first, second)
   }
 
+  static def pair[A, B](first: A, second: B): Pair[A, B] = new Pair[A, B](first, second)
+  static def toScalaSet(names: Set[String]): SSet[String] = Convert::asScala(names).toSet[String]()
   static def items[A](xs: SList[A]): List[A] = Convert::asJava(xs)
   static def optional[A](option: SOption[A]): A {
     if option.isEmpty() { return null as A }
@@ -66,10 +58,6 @@ public:
   static def parts(value: Object?): Object[]? {
     if value is Tree { return (value as Tree).components() }
     if value is java.util.Collection { return (value as java.util.Collection[Object]).toArray() }
-    if value is Tuple2 {
-      val pair = value as Tuple2[Object, Object]
-      return values(pair._1(), pair._2())
-    }
     if value is Object[] { return value as Object[] }
     return null
   }
@@ -86,11 +74,11 @@ public:
   static def withSections(declaration: ClassDeclaration, defaultSection: AccessSection,
                           sections: List[AccessSection]): ClassDeclaration =
     declaration.copy(defaultSectionOrNull = defaultSection, sectionsList = sections)
-  static def withConstantArgs(constant: EnumConstant, args: SList[Expression]): EnumConstant =
-    constant.copy(argsList = items(args))
-  static def withEnumParts(declaration: EnumDeclaration, params: SList[Argument],
+  static def withConstantArgs(constant: EnumConstant, args: List[Expression]): EnumConstant =
+    constant.copy(argsList = args)
+  static def withEnumParts(declaration: EnumDeclaration, params: List[Argument],
                            constants: List[EnumConstant], sections: List[AccessSection]): EnumDeclaration =
-    declaration.copy(paramsList = items(params), constantsList = constants, sectionsList = sections)
+    declaration.copy(paramsList = params, constantsList = constants, sectionsList = sections)
   static def withInterfaceMethods(declaration: InterfaceDeclaration, methods: List[MethodDeclaration]): InterfaceDeclaration =
     declaration.copy(methodsList = methods)
   static def withArgType(arg: Argument, typeRef: TypeNode): Argument =
@@ -116,12 +104,12 @@ public:
   static def withoutConstraints(param: TypeParameter): TypeParameter =
     param.copy(constraintsList = Collections::emptyList[TypeNode]())
 
-  static def recordResult(written: RecordDeclaration, declaration: RecordDeclaration, args: SList[Argument],
+  static def recordResult(written: RecordDeclaration, declaration: RecordDeclaration, args: List[Argument],
                           sections: List[AccessSection], all: List[MethodDeclaration]): RecordDeclaration {
-    if all.isEmpty() { return written.copy(argsList = items(args), sectionsList = sections) }
+    if all.isEmpty() { return written.copy(argsList = args, sectionsList = sections) }
     val types = new ArrayList[TypeNode]()
     foreach arg: Argument in declaration.argsList() { types.add(arg.typeRef()) }
-    return written.copy(argsList = items(args), sectionsList = sections, synthesizedMethodsList = all, synthesisArgTypesList = types)
+    return written.copy(argsList = args, sectionsList = sections, synthesizedMethodsList = all, synthesisArgTypesList = types)
   }
 
   /** The class a trait instance lowers to. */
@@ -361,11 +349,9 @@ public:
     def declaredName(): String? = name
   }
 
-  record ImportClause(location: Location, mappingList: List[Tuple2[String, String]], staticImportsList: List[Tuple2[String, String]]) conforms Node {
+  record ImportClause(location: Location, mappingList: List[Pair[String, String]], staticImportsList: List[Pair[String, String]]) conforms Node {
   public:
     def components(): Object[] = AST::values(location(), mappingList(), staticImportsList())
-    def mapping(): SList[Tuple2[String, String]] = AST::listOf(mappingList)
-    def staticImports(): SList[Tuple2[String, String]] = AST::listOf(staticImportsList)
   }
 
   record Addition(location: Location, lhs: Expression, rhs: Expression) conforms BinaryExpression {
@@ -602,10 +588,9 @@ public:
     def elements(): SList[Expression] = AST::listOf(elementsList)
   }
 
-  record MapLiteral(location: Location, entriesList: List[Tuple2[Expression, Expression]]) conforms Expression {
+  record MapLiteral(location: Location, entriesList: List[Pair[Expression, Expression]]) conforms Expression {
   public:
     def components(): Object[] = AST::values(location(), entriesList())
-    def entries(): SList[Tuple2[Expression, Expression]] = AST::listOf(entriesList)
   }
 
   record LogicalAnd(location: Location, lhs: Expression, rhs: Expression) conforms BinaryExpression {
@@ -1074,11 +1059,10 @@ public:
       AST::optionOf(new scala.Tuple2[Location, Expression](node.location(), node.result()))
   }
 
-  record SelectExpression(location: Location, condition: Expression, casesList: List[Tuple2[List[Pattern], BlockExpression]],
+  record SelectExpression(location: Location, condition: Expression, casesList: List[Pair[List[Pattern], BlockExpression]],
       elseBlock: BlockExpression) conforms Expression {
   public:
     def components(): Object[] = AST::values(location(), condition(), casesList(), elseBlock())
-    def cases(): SList[Tuple2[SList[Pattern], BlockExpression]] = AST::casePairs(casesList)
   }
 
   record SynchronizedExpression(location: Location, condition: Expression, block: BlockExpression) conforms Expression {
@@ -1092,11 +1076,10 @@ public:
   }
 
   record TryExpression(location: Location, resourcesList: List[LocalVariableDeclaration], tryBlock: BlockExpression,
-      recClausesList: List[Tuple2[Argument, BlockExpression]], finBlock: BlockExpression) conforms Expression {
+      recClausesList: List[Pair[Argument, BlockExpression]], finBlock: BlockExpression) conforms Expression {
   public:
     def components(): Object[] = AST::values(location(), resourcesList(), tryBlock(), recClausesList(), finBlock())
     def resources(): SList[LocalVariableDeclaration] = AST::listOf(resourcesList)
-    def recClauses(): SList[Tuple2[Argument, BlockExpression]] = AST::listOf(recClausesList)
   }
 
   record DoWhileExpression(location: Location, block: BlockExpression, condition: Expression) conforms Expression {
@@ -1322,13 +1305,5 @@ public:
     def typeParameters(): SList[TypeParameter] = AST::listOf(typeParametersList)
     def invariants(): SList[Expression] = AST::listOf(invariantsList)
     def histories(): SList[Expression] = AST::listOf(historiesList)
-  }
-
-  static def casePairs(entries: List[Tuple2[List[Pattern], BlockExpression]]): SList[Tuple2[SList[Pattern], BlockExpression]] {
-    val pairs = new ArrayList[Tuple2[SList[Pattern], BlockExpression]]()
-    foreach entry: Tuple2[List[Pattern], BlockExpression] in entries {
-      pairs.add(pair(listOf(entry._1()), entry._2()))
-    }
-    return listOf(pairs)
   }
 }

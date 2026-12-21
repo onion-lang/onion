@@ -38,7 +38,7 @@ class AdtEnumRewritingSpec extends AnyFunSuite {
 
   private def unit(tops: List[Toplevel], rewriteBodies: Boolean = true): CompilationUnit =
     CompilationUnit(Location(1, 1), "choices.on", ModuleDeclaration(Location(1, 1), "demo"),
-      ImportClause(Location(2, 1), java.util.List.of("List" -> "java.util.List"), java.util.List.of()),
+      ImportClause(Location(2, 1), java.util.List.of(AST.pair("List", "java.util.List")), java.util.List.of()),
       items(tops), rewriteBodies, java.util.Set.of("existing"))
 
   private def withTops(input: CompilationUnit, tops: List[Toplevel]): CompilationUnit =

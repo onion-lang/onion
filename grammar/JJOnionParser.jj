@@ -15,7 +15,6 @@ import onion.compiler.AST;
 import onion.compiler.Location;
 import onion.compiler.Parser;
 import onion.compiler.toolbox.*;
-import scala.Tuple2;
 import java.util.List;
 import java.util.Set;
 import java.util.Collections;
@@ -1667,8 +1666,8 @@ AST.ImportClause import_decl() :{
   Token t = null, n, star, alias = null, staticMethod = null;
   StringBuffer sb;
   String s = null;
-  ArrayList<Tuple2<String, String>> imports = new ArrayList<Tuple2<String, String>>();
-  ArrayList<Tuple2<String, String>> staticImports = new ArrayList<Tuple2<String, String>>();
+  ArrayList<AST.Pair<String, String>> imports = new ArrayList<AST.Pair<String, String>>();
+  ArrayList<AST.Pair<String, String>> staticImports = new ArrayList<AST.Pair<String, String>>();
 }{
   t="import" "{"
     ( {sb = new StringBuffer(); alias = null; staticMethod = null; enterSection();}
@@ -1681,9 +1680,9 @@ AST.ImportClause import_decl() :{
       eos_or_block_end()
       {
         if (staticMethod != null) {
-          append(staticImports, new Tuple2<String, String>(c(staticMethod), new String(sb)));
+          append(staticImports, new AST.Pair<String, String>(c(staticMethod), new String(sb)));
         } else {
-          append(imports, new Tuple2<String, String>(s, new String(sb)));
+          append(imports, new AST.Pair<String, String>(s, new String(sb)));
         }
       }
     )*
@@ -2802,7 +2801,7 @@ List<AST.LocalVariableDeclaration> resource_list() :{
 AST.TryExpression try_expression() :{
   Token t; AST.Argument a; AST.BlockExpression b1, b2, b3 = null; AST.TypeNode ety;
   List<AST.LocalVariableDeclaration> resources = Collections.emptyList();
-  ArrayList<Tuple2<AST.Argument,AST.BlockExpression>> as = new ArrayList<Tuple2<AST.Argument, AST.BlockExpression>>();
+  ArrayList<AST.Pair<AST.Argument,AST.BlockExpression>> as = new ArrayList<AST.Pair<AST.Argument, AST.BlockExpression>>();
   java.util.ArrayList<AST.TypeNode> extraTypes;
 }{
   t="try" [LOOKAHEAD(2) "(" resources=resource_list() ")"]
@@ -2811,9 +2810,9 @@ AST.TryExpression try_expression() :{
     // Multi-catch: catch e: A | B desugars to one clause per type sharing the body
     ("|" ety=type() {extraTypes.add(ety);})*
     b2=block() {
-      append(as, new Tuple2<AST.Argument, AST.BlockExpression>(a, b2));
+      append(as, new AST.Pair<AST.Argument, AST.BlockExpression>(a, b2));
       for (AST.TypeNode ty2 : extraTypes) {
-        append(as, new Tuple2<AST.Argument, AST.BlockExpression>(new AST.Argument(a.location(), a.name(), ty2, null, false), b2));
+        append(as, new AST.Pair<AST.Argument, AST.BlockExpression>(new AST.Argument(a.location(), a.name(), ty2, null, false), b2));
       }
     }
   )*
@@ -2898,14 +2897,14 @@ AST.SelectExpression select_expression() :{
   Token t1, t2; AST.Expression e1; AST.Pattern p;
   ArrayList<AST.Pattern> patterns = new ArrayList<AST.Pattern>();
   List<AST.BlockElement> ss = null;
-  ArrayList<Tuple2<List<AST.Pattern>, AST.BlockExpression>> branches = new ArrayList<Tuple2<List<AST.Pattern>, AST.BlockExpression>>();
+  ArrayList<AST.Pair<List<AST.Pattern>, AST.BlockExpression>> branches = new ArrayList<AST.Pair<List<AST.Pattern>, AST.BlockExpression>>();
   AST.BlockExpression elseBlock = null ;
 }{
   t1="select" {enterCondition();} e1=term() {leaveCondition();} eols() "{" eols()
     (
       LOOKAHEAD({la("case")})
       t2="case" p=case_pattern() {append(patterns, p);} ("," p=case_pattern() {append(patterns, p);})* ":" eols() {enterAssignScope();} ss=block_elements() {
-        append(branches, new Tuple2<List<AST.Pattern>, AST.BlockExpression>(toList(patterns), new AST.BlockExpression(p(t2), ss, leaveAssignScope())));
+        append(branches, new AST.Pair<List<AST.Pattern>, AST.BlockExpression>(toList(patterns), new AST.BlockExpression(p(t2), ss, leaveAssignScope())));
         patterns = new ArrayList<AST.Pattern>();
       }
       eols()
@@ -3406,13 +3405,13 @@ List<AST.Expression> terms() :{AST.Expression arg; ArrayList<AST.Expression> arg
 AST.Expression bracket_literal_rest(Token t) :{
   AST.Expression first, k, v;
   ArrayList<AST.Expression> elems = new ArrayList<AST.Expression>();
-  ArrayList<Tuple2<AST.Expression, AST.Expression>> entries = new ArrayList<Tuple2<AST.Expression, AST.Expression>>();
+  ArrayList<AST.Pair<AST.Expression, AST.Expression>> entries = new ArrayList<AST.Pair<AST.Expression, AST.Expression>>();
 }{
   ":" eols() "]" { return new AST.MapLiteral(p(t), toList(entries)); }
 | "]" { return new AST.ListLiteral(p(t), toList(elems)); }
 | first=argument_expr()
-  ( ":" eols() v=term() { append(entries, new Tuple2<AST.Expression, AST.Expression>(first, v)); }
-    ("," eols() k=term() ":" eols() v=term() { append(entries, new Tuple2<AST.Expression, AST.Expression>(k, v)); })*
+  ( ":" eols() v=term() { append(entries, new AST.Pair<AST.Expression, AST.Expression>(first, v)); }
+    ("," eols() k=term() ":" eols() v=term() { append(entries, new AST.Pair<AST.Expression, AST.Expression>(k, v)); })*
     eols() "]"
     { return new AST.MapLiteral(p(t), toList(entries)); }
   | { append(elems, first); }

@@ -83,11 +83,10 @@ public:
   /** The `import { ... }` entries of `unit` as (alias, path) pairs. */
   static def imports(unit: AST.CompilationUnit): List[String[]] {
     val out = new ArrayList[String[]]()
-    foreach entry in CollectionConverters::asJava(unit.imports().mapping()) {
-      val pair = entry as scala.Tuple2[String, String]
+    foreach pair in unit.imports().mappingList() {
       val array = new String[2]
-      array[0] = pair._1()
-      array[1] = pair._2()
+      array[0] = pair.first()
+      array[1] = pair.second()
       out.add(array)
     }
     return out

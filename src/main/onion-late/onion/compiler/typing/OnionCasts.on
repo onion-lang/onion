@@ -283,7 +283,7 @@ public:
     val src = node.src()
     var emptyLiteral = false
     if src is AST.ListLiteral { emptyLiteral = (src as AST.ListLiteral).elements().isEmpty() }
-    if src is AST.MapLiteral { emptyLiteral = (src as AST.MapLiteral).entries().isEmpty() }
+    if src is AST.MapLiteral { emptyLiteral = (src as AST.MapLiteral).entriesList().isEmpty() }
     if !node.synthetic() && !emptyLiteral && isUncheckedCast(term.`type`(), destination) {
       host.warnUncheckedCast(node.location(), term.`type`().displayName(), destination.displayName())
     }

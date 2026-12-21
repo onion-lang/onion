@@ -348,13 +348,13 @@ final class HeaderPassAccess {
     for var i: Int = 0; i < xs.size(); i++ { out[i] = xs.get(i) }
     return out
   }
-  static def pairs(xs: scala.collection.immutable.List[scala.Tuple2[String, String]]): String[] {
+  static def pairs(xs: java.util.List[AST.Pair[String, String]]): String[] {
     val out = new ArrayList[String]()
     val it = xs.iterator()
     while it.hasNext() {
-      val pair = it.next() as scala.Tuple2[Object, Object]
-      out.add(pair._1() as String)
-      out.add(pair._2() as String)
+      val pair = it.next()
+      out.add(pair.first())
+      out.add(pair.second())
     }
     return strings(out)
   }
@@ -384,7 +384,7 @@ public:
   def setStaticImports(list: StaticImportList): void { unitContext.`staticImports_$eq`(list) }
 
   def toplevels(): AST.Toplevel[] {
-    val xs = unit().toplevels()
+    val xs = unit().toplevelsList()
     val out = new AST.Toplevel[xs.size()]
     var i = 0
     val it = xs.iterator()
@@ -395,13 +395,13 @@ public:
   def importPairs(): String[] {
     val imports: AST.ImportClause? = unit().imports()
     if imports == null { return new String[0] }
-    return pairs(imports.mapping())
+    return pairs(imports.mappingList())
   }
   /** The unit's static imports, likewise. */
   def staticImportPairs(): String[] {
     val imports: AST.ImportClause? = unit().imports()
     if imports == null { return new String[0] }
-    return pairs(imports.staticImports())
+    return pairs(imports.staticImportsList())
   }
   def defaultStaticImports(): String[] {
     val out = new ArrayList[String]()

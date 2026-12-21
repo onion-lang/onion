@@ -24,7 +24,7 @@ class AstScansParitySpec extends AnyFunSpec {
     walk(new File(dir))
   }
 
-  /** Every node of a tree, declarations included (which `ASTWalk` itself never enters). */
+  /** Every node of a tree, declarations included (which the executable child visitor never enters). */
   private def nodes(root: Any): Seq[AST.Node] = {
     val out = mutable.ArrayBuffer[AST.Node]()
     def visit(x: Any): Unit = x match {

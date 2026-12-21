@@ -33,7 +33,7 @@ class VariableScansSpec extends AnyFunSuite {
   test("visit both the patterns and bodies in a list of case pairs") {
     val patterns = JList.of[AST.Pattern](AST.ExpressionPattern(write("pattern")))
     val branch = block(write("branch"))
-    val select = AST.SelectExpression(loc, id("subject"), JList.of((patterns, branch)), null)
+    val select = AST.SelectExpression(loc, id("subject"), JList.of(AST.pair(patterns, branch)), null)
     val memo = new IdentityHashMap[AST.Node, Set[String]]()
     assert(AssignedVariableScanner.scan(select, memo) == Set("pattern", "branch"))
     assert(memo.get(branch) == Set("branch"))

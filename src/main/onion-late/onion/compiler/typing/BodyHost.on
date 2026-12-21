@@ -83,12 +83,12 @@ public:
   def catchCount(node: AST.TryExpression): Int =
     node.recClausesList().size()
   def catchArgument(node: AST.TryExpression, i: Int): AST.Argument =
-    node.recClausesList().get(i)._1()
+    node.recClausesList().get(i).first()
   def catchBody(node: AST.TryExpression, i: Int): AST.BlockExpression =
-    node.recClausesList().get(i)._2()
+    node.recClausesList().get(i).second()
   def checkUnreachableCatchClause(node: AST.TryExpression, catchTypes: TypedAST.Type[], valid: Boolean[], i: Int,
                                   argument: AST.Argument, argType: TypedAST.Type, catchBody: AST.BlockExpression): void =
-    DuplicationChecks::checkUnreachableCatchClause(bodyContext, node.recClauses(), catchTypes, valid, i, argument, argType, catchBody)
+    DuplicationChecks::checkUnreachableCatchClause(bodyContext, node.recClausesList(), catchTypes, valid, i, argument, argType, catchBody)
   def countTry(): void { bodyContext.`tryCount_$eq`(bodyContext.tryCount() + 1) }
   def tryStatement(location: Location, bindings: ClosureLocalBinding[], inits: TypedAST.Term[], tryStatement: TypedAST.ActionStatement,
                    catchBindings: ClosureLocalBinding[], catchStatements: TypedAST.ActionStatement[], finallyStatement: TypedAST.ActionStatement): TypedAST.ActionStatement {
@@ -286,7 +286,7 @@ public:
     val result = new AST.Expression[node.entriesList().size()]
     var i = 0
     foreach entry in node.entriesList() {
-      result[i] = entry._1()
+      result[i] = entry.first()
       i++
     }
     return result
@@ -295,7 +295,7 @@ public:
     val result = new AST.Expression[node.entriesList().size()]
     var i = 0
     foreach entry in node.entriesList() {
-      result[i] = entry._2()
+      result[i] = entry.second()
       i++
     }
     return result

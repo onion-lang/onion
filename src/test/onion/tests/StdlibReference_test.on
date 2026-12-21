@@ -1,0 +1,256 @@
+import {
+  java.lang.reflect.Modifier
+  java.util.TreeSet
+  java.util.regex.Pattern
+  regression.ReferenceSuite
+}
+
+class StdlibReferenceSpec extends ReferenceSuite {
+  val guides: List[String] = ["docs/reference/stdlib.md", "docs/ja/reference/stdlib.md"]
+
+  def declared(cls: Class[?], instanceOnly: Boolean = false): TreeSet[String] {
+    val names = new TreeSet[String]()
+    foreach m in cls.getDeclaredMethods() {
+      if !instanceOnly || !Modifier::isStatic(m.getModifiers()) { names.add(m.getName()) }
+    }
+    return names
+  }
+
+  def arities(cls: Class[?], name: String): TreeSet[Integer] {
+    val result = new TreeSet[Integer]()
+    foreach m in cls.getDeclaredMethods() {
+      if m.getName() == name { result.add(m.getParameterCount()) }
+    }
+    return result
+  }
+
+  def matches(text: String, regex: String): TreeSet[String] {
+    val names = new TreeSet[String]()
+    val matcher = Pattern::compile(regex).matcher(text)
+    while matcher.find() { names.add(matcher.group(1)) }
+    return names
+  }
+
+  def checkWords(text: String, names: java.util.Collection[String]): void {
+    foreach name in names {
+      assert(Pattern::compile("\\b" + Pattern::quote(name) + "\\b").matcher(text).find(), name)
+    }
+  }
+
+  def members(cls: Class[?], names: List[String]): void {
+    val typeName = cls.getSimpleName()
+    test(typeName + " declares its documented members") {
+      assert(declared(cls).containsAll(names))
+    }
+    foreach path in guides {
+      test(path + " covers " + typeName) {
+        val doc = read(path)
+        assert(doc.contains("## " + typeName))
+        foreach name in names { assert(doc.contains(name), name) }
+      }
+    }
+  }
+
+  def instanceApi(cls: Class[?], focus: List[String], shape: Boolean): void {
+    val typeName = cls.getSimpleName()
+    val api = declared(cls, true)
+    if typeName == "Lossless" { api.remove("toString") }
+    test(typeName + " has the expected instance API") {
+      if focus.isEmpty() { assert(!api.isEmpty()) }
+      else { assert(declared(cls).containsAll(focus)) }
+    }
+    foreach path in guides {
+      test(path + " covers " + typeName + " methods") {
+        val doc = if shape { shapeSection(path) } else { read(path) }
+        if focus.isEmpty() { checkWords(doc, api) }
+        else { checkWords(doc, focus) }
+      }
+    }
+  }
+
+  def shapeSection(path: String): String {
+    val doc = read(path)
+    val start = doc.indexOf("\n## Shape")
+    assert(start >= 0)
+    val end = doc.indexOf("\n## ", start + 1)
+    if end < 0 { return doc.substring(start) }
+    return doc.substring(start, end)
+  }
+
+  def checkGlance(path: String, heading: String, end: String): void {
+    val text = read(path)
+    val start = text.indexOf(heading)
+    assert(start >= 0)
+    val stop = text.indexOf(end, start)
+    val table = if stop < 0 { text.substring(start) } else { text.substring(start, stop) }
+    assert(table.contains("`Resources`"))
+  }
+
+  def colls(path: String): String {
+    val heading = if path.contains("/ja/") { "## Colls モジュール" } else { "## Colls Module" }
+    return moduleSection(path, heading)
+  }
+
+public:
+  def this {
+    members(onion.Range::class, ["start", "endExclusive", "isEmpty", "size", "contains", "toString"])
+    members(onion.FileResource::class, ["path", "text", "lines", "json", "csv", "csvRows",
+      "read", "readLossless", "eachLine", "exists", "write", "append"])
+    members(onion.HttpResource::class, ["url", "get", "getJson", "read", "eachLine",
+      "post", "postJson", "put", "delete", "request"])
+    instanceApi(Class::forName("onion.Option"), [], false)
+    instanceApi(Class::forName("onion.Result"), [], false)
+    instanceApi(Class::forName("onion.Outcome"), [], false)
+    instanceApi(onion.Defect::class, ["hasOrigin", "onLine", "under", "describe"], false)
+    instanceApi(onion.Origin::class, ["hasColumn", "onLine", "inSource", "describe"], false)
+    instanceApi(Class::forName("onion.Shape"), [], true)
+    instanceApi(Class::forName("onion.Lossless"), [], true)
+
+    val factories = ["regex", "json", "config", "yaml"]
+    test("Shapes declares all public factories") {
+      assert(methodNames("onion.Shapes").containsAll(factories))
+    }
+    test("Args.Parsed has a one-argument option method") {
+      assert(arities(onion.Args.Parsed::class, "option").contains(1))
+    }
+    test("IO.input accepts a string and is public and static") {
+      val m = onion.IO::class.getDeclaredMethod("input", String::class)
+      assert(Modifier::isStatic(m.getModifiers()) && Modifier::isPublic(m.getModifiers()))
+    }
+    test("Json has stringifyPretty") {
+      assert(declared(onion.Json::class).contains("stringifyPretty"))
+    }
+    test("Db.connect has exactly the one- and three-argument forms") {
+      val actual = arities(onion.Db::class, "connect")
+      assert(actual.size() == 2 && actual.contains(1) && actual.contains(3))
+    }
+    test("Db.Conn declares isClosed") { assert(declared(onion.Db.Conn::class).contains("isClosed")) }
+    test("Net.Conn declares isClosed") { assert(declared(onion.Net.Conn::class).contains("isClosed")) }
+    test("Net.Listener declares isClosed") { assert(declared(onion.Net.Listener::class).contains("isClosed")) }
+    test("Net.listen accepts a single port") { assert(arities(onion.Net::class, "listen").contains(1)) }
+
+    test("HttpResource omits the file-specific getters") {
+      val names = declared(onion.HttpResource::class)
+      foreach name in ["text", "lines", "csv", "csvRows"] { assert(!names.contains(name), name) }
+    }
+    test("HttpResource supports all HTTP verbs in the guide") {
+      assert(declared(onion.HttpResource::class).containsAll(["get", "getJson", "post", "postJson", "put", "delete"]))
+    }
+    foreach path in ["docs/reference/specification.md", "docs/ja/reference/specification.md"] {
+      test(path + " describes the fixed HTTP menu") {
+        val text = read(path)
+        val en = text.indexOf("Reading a resource through a shape")
+        val start = if en >= 0 { en } else { text.indexOf("shape でリソースを読む") }
+        assert(start >= 0)
+        val fence = text.indexOf("```onion", start)
+        assert(fence >= 0)
+        val paragraph = text.substring(start, fence)
+        foreach name in ["getJson", "postJson", "delete"] { assert(paragraph.contains(name), name) }
+      }
+    }
+
+    test("Assert exposes public static members") {
+      assert(!methodNames("onion.Assert").isEmpty() || onion.Assert::class.getFields().length > 0)
+    }
+    test("Assert exposes public static methods") { assert(!methodNames("onion.Assert").isEmpty()) }
+    test("the Assert bullet lists real methods") {
+      val lines = read("CLAUDE.md").lines().toList()
+      var found = false
+      foreach line in lines {
+        if line.contains("`Assert`") {
+          val names = matches(line.substring(line.indexOf("(")), "\\b([a-zA-Z]+)\\b")
+          assert(methodNames("onion.Assert").containsAll(names), line)
+          found = true
+          break
+        }
+      }
+      assert(found)
+    }
+    test("Resources exposes static methods") { assert(!methodNames("onion.Resources").isEmpty()) }
+    test("both overview tables mention Resources") {
+      checkGlance(guides.get(0), "## Modules at a glance", "Most helpers")
+      checkGlance(guides.get(1), "## モジュール一覧", "ほとんど")
+    }
+    foreach path in ["CLAUDE.md", "docs/ja/CLAUDE_ja.md"] {
+      test(path + " lists Resources") { assert(read(path).contains("`Resources`")) }
+    }
+    test("Colls exposes named methods") { assert(!collsNames().isEmpty()) }
+    foreach typeName in ["Assert", "Colls"] {
+      test("both references mention " + typeName) {
+        foreach path in guides { assert(read(path).contains(typeName), path) }
+      }
+    }
+
+    foreach path in guides {
+      test(path + " covers all Shapes factories") {
+        val doc = shapeSection(path)
+        foreach name in factories { assert(doc.contains("Shapes::" + name), name) }
+      }
+      test(path + " shows option with one argument") {
+        assert(Pattern::compile("parsed\\.option\\(\"\\w+\"\\)").matcher(read(path)).find())
+      }
+      test(path + " mentions IO.input") { assert(read(path).contains("IO::input")) }
+      test(path + " covers pretty JSON") { assert(read(path).contains("Json::stringifyPretty")) }
+      test(path + " shows Db.connect with one argument") {
+        assert(Pattern::compile("Db::connect\\([^,)]+\\)").matcher(read(path)).find())
+      }
+      foreach call in ["db.isClosed()", "conn.isClosed()", "listener.isClosed()", "args.toList"] {
+        test(path + " shows " + call) { assert(read(path).contains(call)) }
+      }
+      test(path + " shows Net.listen with one argument") {
+        val doc = read(path)
+        assert(doc.contains("Net::listen(port)") || doc.contains("Net::listen(0)"))
+      }
+      test(path + " covers Assert methods and fields") {
+        val names = matches(read(path), "Assert::(\\w+)")
+        assert(names.containsAll(methodNames("onion.Assert")))
+        foreach field in onion.Assert::class.getFields() {
+          if Modifier::isStatic(field.getModifiers()) && field.getDeclaringClass() == onion.Assert::class {
+            assert(names.contains(field.getName()), field.getName())
+          }
+        }
+      }
+      test(path + " names only existing Assert methods") {
+        val names = matches(read(path), "Assert::(\\w+)")
+        assert(methodNames("onion.Assert").containsAll(names), names.toString())
+      }
+      test(path + " covers Assert message overloads") {
+        val doc = read(path)
+        foreach name in ["equals", "notEquals", "notNull", "isNull", "isTrue", "isFalse"] {
+          val commas = if name == "equals" || name == "notEquals" { 2 } else { 1 }
+          val pattern = "Assert::" + name + "\\(" + "[^()]*,".repeat(commas) + "[^()]*\\)"
+          assert(Pattern::compile(pattern).matcher(doc).find(), name)
+        }
+      }
+      test(path + " covers all Resources methods") {
+        assert(matches(read(path), "Resources::(\\w+)").containsAll(methodNames("onion.Resources")))
+      }
+      test(path + " covers Colls methods") { checkWords(read(path), collsNames()) }
+      test(path + " covers list pairing and grouping") {
+        checkWords(colls(path), ["flatMap", "bind", "zip", "groupBy"])
+      }
+      test(path + " covers list predicates and queries") {
+        val doc = colls(path)
+        foreach name in ["any", "all", "none", "find", "forEach", "count", "reverse", "contains"] {
+          assert(doc.contains("xs." + name + "(") || doc.contains("." + name + " {"), name)
+        }
+      }
+      test(path + " covers collection and map calls") {
+        val doc = colls(path)
+        foreach name in ["isEmpty", "size", "get", "containsKey"] {
+          assert(doc.contains("xs." + name + "(") || doc.contains("m." + name + "("), name)
+        }
+      }
+      test(path + " lists contains as a native method") { assert(colls(path).contains("`contains`")) }
+    }
+  }
+
+private:
+  def collsNames(): TreeSet[String] {
+    val names = methodNames("onion.Colls")
+    names.removeIf((name: String) -> name.matches("^(?:listOf|setOf|mapOf|mutableSetOf)\\d+$"))
+    return names
+  }
+}
+
+new StdlibReferenceSpec().run()

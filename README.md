@@ -288,7 +288,7 @@ Parsing -> Rewriting -> Typing -> TailCallOptimization
 - `Typing.scala` is the orchestration layer for header/outline/body/duplication passes, with per-unit state held in `typing.session.TypingSession` / `TypingUnitContext`.
 - Type name resolution now lives in `onion.compiler.typing.NameResolver`, with `NameMapper` retained only as a compatibility facade.
 - `TypedGenerating.scala` is now just a public legacy facade over `onion.compiler.codegen.legacy.TypedGeneratingBridge`; the main pipeline targets `onion.compiler.codegen.TypedAstCodeGeneration` and `onion.compiler.backend.asm.AsmBackend`.
-- `OnionCompiler` delegates execution and timing to `onion.compiler.pipeline.CompilerPipeline`, which can emit phase-by-phase compile profiles.
+- `OnionCompiler` delegates execution and timing to `onion.compiler.pipeline.PipelineRunner` (its phase loop is written in Onion), which records timings for phase-by-phase compile profiles.
 
 ## Tools
 

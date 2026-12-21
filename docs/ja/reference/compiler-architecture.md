@@ -178,9 +178,9 @@ Onion コンパイラは、ソースコードを JVM バイトコードに変換
 ## コンパイラのオーケストレーション
 
 **ファサード**: `src/main/scala/onion/compiler/OnionCompiler.scala`  
-**パイプライン**: `src/main/scala/onion/compiler/pipeline/CompilerPipeline.scala`
+**パイプライン**: `src/main/onion-late/onion/compiler/pipeline/OnionPipelineRunner.on`（Onion で書かれています。`pipeline/PipelineRunner.scala` から呼ばれます）
 
-`OnionCompiler` は意図的に薄くなっています。フェーズ実行を `CompilerPipeline` に委譲し、例外マッピングを処理し、タイミング、診断、デバッグ成果物が必要なツール向けに `compileDetailed` を公開します。
+`OnionCompiler` は意図的に薄くなっています。フェーズ実行を `PipelineRunner` に委譲し、例外マッピングを処理し、タイミング、診断、デバッグ成果物が必要なツール向けに `compileDetailed` を公開します。
 
 ### プロファイリング
 

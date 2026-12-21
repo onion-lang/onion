@@ -36,22 +36,24 @@ without that information falls back to scanning its components.
 `DefaultStaticImports.on` reads the classpath resource, falling back to
 `java.lang.Math` and `onion.IO` when the resource is missing or empty.
 `ImportItem.on` caches a qualified name or a wildcard prefix. A wildcard in
-the default package has an empty prefix. Onion callers can use `resolve` for
-a nullable result. `matches` still returns a Scala `Option`. `PrimitiveTypeNames`
-gets its names from the same list as the syntax hints.
+the default package has an empty prefix. `resolve` returns the qualified
+name or null. `PrimitiveTypeNames` gets its names from the same list as
+the syntax hints.
 
 The following changes affect Scala code that embeds compiler internals.
 
-- Instantiate `ImportItem` and the `GenericModel` records with `new`. These
-  types no longer have Scala case-class companions. `Symbol.apply(name)`
-  still returns the canonical reference for a name.
+- Instantiate `ImportItem` and the `GenericModel` records with `new`. Use
+  Java lists for the name segments and type arguments. These types no longer
+  have Scala case-class companions. `Symbol.apply(name)` still returns the
+  canonical reference for a name.
 - Extend `Processor[A, B, E]` with the environment type as the third argument.
   This replaces the Scala `type Environment` member. `andThen` runs each
   step's own environment setup and hooks.
-- `ClassTable` cache methods take a final `() => value` in the same argument
-  list. `SemanticErrorReporter.dropProblemsSince` takes the start index and
-  predicate together. The hint constants are static fields and the hints
-  carrying additional information are records.
+- `ClassTable` takes a nullable parent directly. Its cache methods take a
+  `java.util.function.Supplier` in the same argument list as the lookup keys.
+  `SemanticErrorReporter.dropProblemsSince` takes the start index and predicate
+  together. The hint constants are static fields and the hints carrying
+  additional information are records.
 
 ## Shape and scalar conversion tables
 

@@ -6,6 +6,7 @@ import onion.compiler.typing.TypeNameSuggestions
 import org.scalatest.funspec.AnyFunSpec
 
 import java.io.StringReader
+import scala.jdk.CollectionConverters.*
 
 /**
  * `PrimitiveTypeNames` (Onion's eight capitalized primitive keywords) used to be
@@ -28,15 +29,15 @@ class PrimitiveTypeNamesConsistencySpec extends AnyFunSpec {
   }
 
   it("lists the eight capitalized primitive keywords") {
-    assert(PrimitiveTypeNames.all == Seq("Int", "Long", "Short", "Byte", "Char", "Float", "Double", "Boolean"))
+    assert(PrimitiveTypeNames.all.asScala.toSeq == Seq("Int", "Long", "Short", "Byte", "Char", "Float", "Double", "Boolean"))
   }
 
   it("is the same list TypeNameResolver suggests for an unresolved lowercase primitive") {
-    assert(TypeNameSuggestions.primitiveTypeNames().toSeq == PrimitiveTypeNames.all)
+    assert(TypeNameSuggestions.primitiveTypeNames().toSeq == PrimitiveTypeNames.all.asScala.toSeq)
   }
 
   it("fires the primitive_dot_static hint for every name in PrimitiveTypeNames.all") {
-    PrimitiveTypeNames.all.foreach { name =>
+    PrimitiveTypeNames.all.asScala.foreach { name =>
       val msgs = messages(
         s"""
            |class Main {

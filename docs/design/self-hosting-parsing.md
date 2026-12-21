@@ -56,3 +56,7 @@ repository has both parts. One without them stops with an internal error.
   suite.
 - The stand-ins were deleted once the seed compiler built the late sources (#3757, #3773).
 - The two Scala hosts (`ParsingHost`, `AstFactoryHost`) were folded into the Onion parts.
+
+`FastParser.getCollectedErrors()` returns an immutable Java list of the recovered
+errors in source order. The Scala-list override regression uses a test-only
+interface so the parser can run without the Scala library.

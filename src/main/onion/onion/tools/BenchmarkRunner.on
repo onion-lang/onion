@@ -80,7 +80,7 @@ public:
 private:
   def this { }
 
-  /** The compile scenarios need the compiler, so their catalog (Scala) is loaded by name. */
+  /** The compile scenarios need the compiler, so their catalog is loaded by name. */
   static def catalog(): ScenarioCatalog =
     Class::forName("onion.tools.readiness.benchmark.DefaultScenarioCatalog").getDeclaredConstructor().newInstance() as ScenarioCatalog
 

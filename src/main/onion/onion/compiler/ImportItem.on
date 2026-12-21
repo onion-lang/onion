@@ -10,26 +10,23 @@ module onion.compiler
 import {
   java.util.Arrays
   java.util.List
-  scala.Option as SOption
-  scala.collection.immutable.Seq as SSeq
-  scala.jdk.javaapi.CollectionConverters
 }
 
 /** Precompute each import's qualified name or prefix once for all lookups. */
 final class ImportItem {
   val name: String
-  val segments: SSeq[String]
+  val segments: List[String]
   val qualified: String
   val prefix: String?
 
 public:
   def this(simpleName: String, fqcn: String[]) :
-    this(simpleName, CollectionConverters::asScala(Arrays::asList(fqcn)).toList()) { }
+    this(simpleName, Arrays::asList(fqcn)) { }
 
-  def this(simpleName: String, fqcn: SSeq[String]) {
+  def this(simpleName: String, fqcn: List[String]) {
     name = simpleName
-    segments = fqcn
-    val parts: List[String] = CollectionConverters::asJava(fqcn)
+    segments = List::copyOf(fqcn)
+    val parts = segments
     qualified = String::join(".", parts)
     // The default package has just one segment (`*`), so it needs no leading dot.
     prefix = if simpleName != "*" || parts.isEmpty() { null }
@@ -38,7 +35,7 @@ public:
   }
 
   def simpleName(): String = name
-  def fqcn(): SSeq[String] = segments
+  def fqcn(): List[String] = segments
   def isOnDemand(): Boolean = name == "*"
 
   def resolve(simpleName: String): String? {
@@ -47,12 +44,6 @@ public:
       return prefix!! + simpleName
     }
     return if name == simpleName { qualified } else { null }
-  }
-
-  def matches(simpleName: String): SOption[String] {
-    val result = resolve(simpleName)
-    if result == null { return SOption::empty[String]() }
-    return SOption::apply(result)
   }
 
   override def equals(other: Object?): Boolean {

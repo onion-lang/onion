@@ -1,5 +1,7 @@
 package onion.compiler
 
+import scala.jdk.CollectionConverters.*
+
 import onion.compiler.parser.{JJOnionParser, OnionLexer, OnionParser, ParseException}
 import org.scalatest.funspec.AnyFunSpec
 
@@ -55,7 +57,7 @@ class ErrorRecoveryParitySpec extends AnyFunSpec {
     val parser = OnionParser.create(src)
     parser.enableErrorRecovery(10)
     parser.unit()
-    parser.getCollectedErrors().map(e => Err(e.line, e.column, e.found))
+    parser.getCollectedErrors().asScala.toList.map(e => Err(e.line, e.column, e.found))
   }
 
   /** Both engines report, and agree exactly on, the first error. */

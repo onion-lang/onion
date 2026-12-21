@@ -7,18 +7,18 @@ import scala.jdk.CollectionConverters.*
 
 class CompilerHelpersSpec extends AnyFunSpec:
   it("resolves explicit, wildcard and default-package imports") {
-    val explicit = new ImportItem("Key", Seq("app", "Key"))
-    assert(explicit.matches("Key").contains("app.Key"))
+    val explicit = new ImportItem("Key", java.util.List.of("app", "Key"))
+    assert(explicit.resolve("Key") == "app.Key")
     assert(explicit.resolve("Other") == null)
     assert(explicit == new ImportItem("Key", Array("app", "Key")))
-    assert(new ImportItem("*", Seq("app", "*")).resolve("Other") == "app.Other")
-    assert(new ImportItem("*", Seq("*")).resolve("Other") == "Other")
-    assert(new ImportItem("*", Seq.empty[String]).matches("Other").isEmpty)
+    assert(new ImportItem("*", java.util.List.of("app", "*")).resolve("Other") == "app.Other")
+    assert(new ImportItem("*", java.util.List.of("*")).resolve("Other") == "Other")
+    assert(new ImportItem("*", java.util.List.of[String]()).resolve("Other") == null)
   }
 
   it("reads the default imports in order without blank lines or comments") {
     val entries = DefaultStaticImports.names().asScala.toList
-    assert(entries == DefaultStaticImports.classes())
+    assert(entries == DefaultStaticImports.classes().asScala.toList)
     assert(entries.take(2) == List("java.lang.Math", "onion.IO"))
     assert(entries.contains("onion.Strings"))
     assert(entries.forall(s => s.nonEmpty && s == s.trim && !s.startsWith("#") && !s.startsWith("//")))

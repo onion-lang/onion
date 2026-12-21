@@ -1,0 +1,76 @@
+import {
+  onion.compiler.verification.SampleValues
+  regression.CompilerSuite
+}
+
+/** Deterministic sampling for law checking, including reproducible counterexamples. */
+class ArgGeneratorSpec extends CompilerSuite {
+  def gen(t: Class[?], samples: Int = 40, seed: Long = 42L): List[Object]? =
+    SampleValues::generate(t as Class[Object], samples, seed)
+
+  def values(t: Class[?], samples: Int = 40, seed: Long = 42L): List[Object] {
+    val found = gen(t, samples, seed)
+    assert(found != null, "no generator for #{t}")
+    return found!!
+  }
+
+public:
+  def this {
+    // determinism and the seed
+    test("produces identical values for the same seed") {
+      assertEquals(gen(JInteger::TYPE), gen(JInteger::TYPE))
+      assertEquals(gen(String::class), gen(String::class))
+    }
+
+    test("produces different values for a different seed") {
+      // Without this, reporting the seed in a counterexample would be theatre.
+      assertNotEquals(gen(JInteger::TYPE, seed = 42L), gen(JInteger::TYPE, seed = 7L))
+      assertNotEquals(gen(String::class, seed = 42L), gen(String::class, seed = 7L))
+    }
+
+    test("keeps the boundary values regardless of seed") {
+      // Boundaries are the part that must not drift: a law is far more likely to be
+      // falsified by 0 or Int.MinValue than by a random draw.
+      val a = values(JInteger::TYPE, seed = 42L).take(11)
+      val b = values(JInteger::TYPE, seed = 7L).take(11)
+      assertEquals(a, b)
+      assert(a.contains(JInteger::valueOf(0)))
+      assert(a.contains(JInteger::valueOf(JInteger::MIN_VALUE)))
+    }
+
+    // the sample count
+    test("caps the number of values produced") {
+      assertEquals(values(JInteger::TYPE, samples = 5).size(), 5)
+      assertEquals(values(String::class, samples = 12).size(), 12)
+    }
+
+    test("produces more values when asked for more") {
+      assertEquals(values(JInteger::TYPE, samples = 100).size(), 100)
+    }
+
+    test("does not invent values for a two-valued type") {
+      // Boolean has exactly two inhabitants; asking for 40 must not fabricate more.
+      assertEquals(values(JBoolean::TYPE, samples = 40).size(), 2)
+    }
+
+    // what can and cannot be generated
+    test("generates every supported scalar") {
+      val supported: List[Class[?]] = [JInteger::TYPE, JLong::TYPE, JShort::TYPE, JByte::TYPE, JDouble::TYPE, JFloat::TYPE, JBoolean::TYPE, String::class]
+      foreach t in supported { assert(gen(t) != null, "no generator for #{t}") }
+    }
+
+    test("refuses arrays, interfaces and collections") {
+      // These are exactly the cases that used to make a law silently not run (E0074).
+      assert(gen(new Int[0].getClass()) == null)
+      assert(gen(java.util.List::class) == null)
+      assert(gen(java.util.Map::class) == null)
+      assert(gen(Runnable::class) == null)
+    }
+
+    test("refuses a class with more than one constructor") {
+      assert(gen(StringBuilder::class) == null)
+    }
+  }
+}
+
+new ArgGeneratorSpec().run()

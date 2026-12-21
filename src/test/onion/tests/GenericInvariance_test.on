@@ -1,0 +1,71 @@
+import { regression.ShellSuite }
+
+/**
+ * Generic type arguments are invariant (erasure-based generics, no variance):
+ * Box[Dog] is NOT a Box[Animal]. The unsound covariant assignment previously
+ * compiled and caused a heap-pollution ClassCastException at run time.
+ */
+class GenericInvarianceSpec extends ShellSuite {
+  val decls: String = """
+class Animal { public: def this {} }
+class Dog extends Animal { public: def this {} }
+class Cat extends Animal { public: def this {} }
+class Box[T] {
+  var value: T
+public:
+  def this(v: T) { value = v }
+  def get(): T { return value }
+  def set(v: T): void { value = v }
+}
+"""
+
+  def fails(body: String): Boolean {
+    val result = runScript(decls + body, "None")
+    return !result.succeeded() && result.code() == -1
+  }
+
+public:
+  def this {
+    // generic invariance
+    test("rejects assigning Box[Dog] to Box[Animal]") {
+      assert(fails("""val bd: Box[Dog] = new Box[Dog](new Dog())
+val ba: Box[Animal] = bd
+"""))
+    }
+
+    test("rejects assigning new Box[Dog] directly to Box[Animal]") {
+      assert(fails("val ba: Box[Animal] = new Box[Dog](new Dog())\n"))
+    }
+
+    test("allows same-parameterization assignment") {
+      val r = runScript(decls +
+        """
+class Test {
+public:
+  static def main(args: String[]): Boolean {
+    val bd: Box[Dog] = new Box[Dog](new Dog())
+    val bd2: Box[Dog] = bd
+    return bd2.get() != null
+  }
+}
+""", "None")
+      assertSuccess(true, r)
+    }
+
+    test("allows List[String] to List[String]") {
+      val r = runScript("""
+class Test {
+public:
+  static def main(args: String[]): Int {
+    val xs: List[String] = ["a", "b"]
+    val ys: List[String] = xs
+    return ys.size
+  }
+}
+""", "None")
+      assertSuccess(2, r)
+    }
+  }
+}
+
+new GenericInvarianceSpec().run()

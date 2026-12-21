@@ -1,0 +1,189 @@
+import {
+  onion.test.FunSuite
+  onion.tools.readiness.benchmark.BenchmarkFailure
+  onion.tools.readiness.benchmark.BenchmarkRunConfig
+  onion.tools.readiness.benchmark.BenchmarkSummary
+  onion.tools.readiness.benchmark.EnvironmentMetadata
+  onion.tools.readiness.benchmark.FailureCategory
+  onion.tools.readiness.benchmark.ScenarioKind
+  onion.tools.readiness.benchmark.ScenarioMetadata
+  onion.tools.readiness.benchmark.ScenarioResult
+  onion.tools.readiness.policy.AbsolutePerformanceCheck
+  onion.tools.readiness.policy.AbsolutePerformanceEvaluation
+  onion.tools.readiness.policy.AbsolutePerformancePolicy
+  onion.tools.readiness.policy.PerformanceBudget
+  onion.tools.readiness.policy.PolicyCheckStatus
+  onion.tools.readiness.policy.PolicyOverallStatus
+}
+
+class PerformancePolicySpec extends FunSuite {
+  val fourGiB: Long = 4L * 1024L * 1024L * 1024L
+  val twoGiB: Long = 2L * 1024L * 1024L * 1024L
+
+  def environment(
+    javaVendor: String = "Eclipse Adoptium",
+    javaVersion: String = "21.0.11",
+    osName: String = "Linux",
+    osArch: String = "amd64",
+    osReleaseId: String = "ubuntu",
+    osReleaseVersion: String = "24.04",
+    processors: Int = 2,
+    totalMemoryBytes: Long = 4294967296L,
+    maxHeapBytes: Long = 2147483648L,
+    garbageCollectors: List[String] = ["G1 Young Generation", "G1 Old Generation"],
+    jvmArguments: List[String] = ["-Xmx2g", "-XX:+UseG1GC"]
+  ): EnvironmentMetadata =
+    new EnvironmentMetadata(
+      javaVendor,
+      javaVersion,
+      osName,
+      osArch,
+      osReleaseId,
+      osReleaseVersion,
+      processors,
+      totalMemoryBytes,
+      maxHeapBytes,
+      garbageCollectors,
+      jvmArguments
+    )
+
+  val reference: EnvironmentMetadata = environment()
+
+  def scenario(
+    budget: PerformanceBudget,
+    medianNanos: Long = -1L,
+    p95Nanos: Long = -1L,
+    failure: BenchmarkFailure? = null
+  ): ScenarioResult {
+    val id = budget.scenarioId()
+    val kind =
+      if id.startsWith("process-cold") { ScenarioKind::PROCESS_COLD }
+      else if id.startsWith("persistent-session") { ScenarioKind::PERSISTENT_SESSION }
+      else if id.startsWith("multi-file") { ScenarioKind::MULTI_FILE }
+      else { ScenarioKind::STEADY_FRESH }
+    val median = if medianNanos < 0L { budget.medianCeilingNanos() } else { medianNanos }
+    val p95 = if p95Nanos < 0L { budget.p95CeilingNanos() } else { p95Nanos }
+    val summary: BenchmarkSummary? = if failure == null { new BenchmarkSummary(median, p95, median, p95) } else { null }
+    return new ScenarioResult(
+      new ScenarioMetadata(id, kind, "test workload", "hash"),
+      new BenchmarkRunConfig(0, 1, 30000L),
+      [],
+      [],
+      summary,
+      failure
+    )
+  }
+
+  def budgets(): List[PerformanceBudget] = AbsolutePerformancePolicy::budgets()
+
+  def budget(prefix: String): PerformanceBudget {
+    val found = budgets().find { it -> it.scenarioId().startsWith(prefix) }
+    if found == null { throw new AssertionError("no budget for " + prefix) }
+    return found
+  }
+
+  def atCeilings(): List[ScenarioResult] = budgets().map { it -> scenario(it) }
+
+  /** Every result at its ceiling, with one scenario's result replaced. */
+  def replacing(changed: ScenarioResult): List[ScenarioResult] =
+    atCeilings().map { it -> if it.metadata().id() == changed.metadata().id() { changed } else { it } }
+
+  def evaluatePolicy(environment: EnvironmentMetadata, scenarios: List[ScenarioResult]): AbsolutePerformanceEvaluation =
+    AbsolutePerformancePolicy::evaluate(environment, scenarios)
+
+  def checkOf(evaluation: AbsolutePerformanceEvaluation, budget: PerformanceBudget): AbsolutePerformanceCheck {
+    val found = evaluation.checks().find { it -> it.scenarioId() == budget.scenarioId() }
+    if found == null { throw new AssertionError("no check for " + budget.scenarioId()) }
+    return found
+  }
+
+  def assertAllChecks(evaluation: AbsolutePerformanceEvaluation, status: PolicyCheckStatus): void {
+    assert(!evaluation.checks().isEmpty())
+    foreach check in evaluation.checks() { assertEquals(check.status(), status) }
+  }
+
+public:
+  def this {
+    // AbsolutePerformancePolicy reference lane
+    test("recognizes only the complete reference environment") {
+      assert(AbsolutePerformancePolicy::isReferenceLane(reference))
+
+      val nonReference = [
+        environment(osName = "Mac OS X"),
+        environment(osReleaseId = "debian"),
+        environment(osReleaseVersion = "22.04"),
+        environment(osArch = "aarch64"),
+        environment(javaVendor = "Oracle Corporation"),
+        environment(javaVersion = "17.0.12"),
+        environment(processors = 3),
+        environment(totalMemoryBytes = fourGiB + 1L),
+        environment(maxHeapBytes = twoGiB - 1L),
+        environment(garbageCollectors = ["ZGC"])
+      ]
+
+      foreach each in nonReference {
+        assert(!AbsolutePerformancePolicy::isReferenceLane(each), each.toString())
+      }
+    }
+
+    // AbsolutePerformancePolicy.evaluate
+    test("passes every result exactly at its inclusive ceiling") {
+      val result = evaluatePolicy(reference, atCeilings())
+
+      assertEquals(result.referenceLane(), true)
+      assertEquals(result.overallStatus(), PolicyOverallStatus::PASS)
+      assertEquals(result.checks().size, 5)
+      assertAllChecks(result, PolicyCheckStatus::PASS)
+    }
+
+    test("fails a median that exceeds its ceiling by one nanosecond") {
+      val hello = budget("steady-fresh:onionc:hello")
+      val scenarios = replacing(scenario(hello, medianNanos = hello.medianCeilingNanos() + 1L))
+
+      val result = evaluatePolicy(reference, scenarios)
+      val check = checkOf(result, hello)
+
+      assertEquals(result.overallStatus(), PolicyOverallStatus::FAIL)
+      assertEquals(check.status(), PolicyCheckStatus::FAIL)
+      assert(check.message().contains("median"), check.message())
+    }
+
+    test("fails a p95 that exceeds its ceiling by one nanosecond") {
+      val repl = budget("persistent-session")
+      val scenarios = replacing(scenario(repl, p95Nanos = repl.p95CeilingNanos() + 1L))
+
+      val check = checkOf(evaluatePolicy(reference, scenarios), repl)
+
+      assertEquals(check.status(), PolicyCheckStatus::FAIL)
+      assert(check.message().contains("p95"), check.message())
+    }
+
+    test("marks every absolute check not-applicable off the reference lane") {
+      val result = evaluatePolicy(environment(processors = 16), atCeilings())
+
+      assertEquals(result.referenceLane(), false)
+      assertEquals(result.overallStatus(), PolicyOverallStatus::INFORMATIONAL)
+      assertAllChecks(result, PolicyCheckStatus::NOT_APPLICABLE)
+    }
+
+    test("fails with unknown checks when reference evidence is missing") {
+      val result = evaluatePolicy(reference, [])
+
+      assertEquals(result.overallStatus(), PolicyOverallStatus::FAIL)
+      assertAllChecks(result, PolicyCheckStatus::UNKNOWN)
+    }
+
+    test("marks a failed reference scenario unknown") {
+      val first = budgets()[0]
+      val failure = BenchmarkFailure::of(FailureCategory::SCENARIO_FAILURE, "child failed")
+      val scenarios = replacing(scenario(first, failure = failure))
+
+      val check = checkOf(evaluatePolicy(reference, scenarios), first)
+
+      assertEquals(check.status(), PolicyCheckStatus::UNKNOWN)
+      assert(check.message().contains("child failed"), check.message())
+    }
+  }
+}
+
+new PerformancePolicySpec().run()

@@ -1,0 +1,133 @@
+import {
+  java.io.StringReader
+  onion.compiler.CompilationOutcome
+  onion.compiler.CompilerConfig
+  onion.compiler.InputSource
+  onion.compiler.OnionCompiler
+  onion.compiler.StreamInputSource
+  regression.CompilerSuite
+}
+
+/**
+ * E0005's "did you mean" used to rank by name alone: `Format::grouped(1234567L)` was
+ * answered with `group`, a private `group(String, Boolean)` helper that no program can
+ * call and that could not take a `Long` anyway. Candidates are now limited to members the
+ * program can call with that many arguments, and ones whose parameters also take the
+ * argument types are tried first. Only when no candidate that fits is close by name does a
+ * member taking a different number of arguments get suggested, so a typo with the wrong
+ * argument count (`Strings::trimm(s, 1)`) is not left without a suggestion.
+ *
+ * The suggested name is spliced into the localized text verbatim, so substring checks on
+ * identifiers hold in both locales.
+ */
+class CallSuggestionCompatibilitySpec extends CompilerSuite {
+  def e0005(src: String): String {
+    val compiler = new OnionCompiler(new CompilerConfig(["."], null, "UTF-8", "", 10))
+    val inputs: List[InputSource] = [new StreamInputSource(() -> new StringReader(src), "test.on")]
+    val outcome = compiler.compile(inputs)
+    assert(outcome is CompilationOutcome.Failure, "expected a compile failure, got #{outcome}")
+    val errs = (outcome as CompilationOutcome.Failure).errors()
+    val found = errs.filter { it -> it.errorCodeOrNull() == "E0005" }
+    assert(!found.isEmpty(), joinedMessages(errs, "\n"))
+    return found.map { it -> it.message() }.join("\n")
+  }
+
+public:
+  def this {
+    test("does not suggest Format's private group helper for grouped(Long) (the dogfood report)") {
+      val msg = e0005("println(Format::grouped(1234567L))\n")
+      assert(msg.contains("grouped"), msg)
+      assert(!msg.replace("grouped", "").contains("group"), msg)
+    }
+
+    test("prefers a candidate whose parameters take the arguments over a closer-named one that cannot") {
+      val msg = e0005(
+        """class K {
+public:
+  static def sizeOff(s: String): Int { return 0 }
+  static def sizeOfInt(n: Int): Int { return n }
+}
+println(K::sizeOf(1))
+""")
+      assert(msg.contains("sizeOfInt"), msg)
+      assert(!msg.contains("sizeOff"), msg)
+    }
+
+    test("passes over a closer-named candidate no overload of which takes that many arguments") {
+      // `total` is one edit from `totl` but takes two arguments; `totals` takes the call.
+      val msg = e0005(
+        """class K {
+public:
+  static def total(a: Int, b: Int): Int { return a + b }
+  static def totals(a: Int): Int { return a }
+}
+println(K::totl(1))
+""")
+      assert(msg.contains("totals"), msg)
+      assert(!msg.replace("totals", "").contains("total"), msg)
+    }
+
+    test("falls back to the closest name when no candidate takes that many arguments") {
+      // A typo with the wrong argument count: no candidate fits, so the nearest name is
+      // still better than no suggestion at all.
+      val msg = e0005(
+        """class K {
+public:
+  static def total(a: Int, b: Int): Int { return a + b }
+}
+println(K::totl(1))
+""")
+      assert(msg.contains("total"), msg)
+    }
+
+    test("falls back for a library method too: Strings::trimm(s, 1) names trim(String)") {
+      val msg = e0005("""val s = " x "
+println(Strings::trimm(s, 1))
+""")
+      // The base message names `trimm`; the suggestion is the only other mention of `trim`.
+      assert(msg.replace("trimm", "").contains("trim"), msg)
+    }
+
+    test("keeps a library class's private members out of the fallback") {
+      // Format.group(String, boolean) is private; grouped(1, 2, 3) fits no Format method,
+      // so only the fallback tier could reach it, and it must still not.
+      val msg = e0005("println(Format::grouped(1, 2, 3))\n")
+      assert(!msg.replace("grouped", "").contains("group"), msg)
+    }
+
+    test("still suggests a plain typo whose arguments fit") {
+      val msg = e0005(
+        """def helper(x: Int): Int { return x + 1 }
+println(helpr(1))
+""")
+      assert(msg.contains("helper"), msg)
+    }
+
+    test("falls back to a count-only match when no candidate takes the argument types") {
+      val msg = e0005(
+        """class K {
+public:
+  static def parse(s: String): Int { return 0 }
+}
+println(K::prse(1))
+""")
+      assert(msg.contains("parse"), msg)
+    }
+
+    test("counts default and vararg parameters when matching the argument count") {
+      val withDefault = e0005(
+        """class K {
+public:
+  static def greet(name: String, loud: Boolean = false): String { return name }
+}
+println(K::gret("x"))
+""")
+      assert(withDefault.contains("greet"), withDefault)
+      // String::format(String, Object...) takes one argument or more.
+      val vararg = e0005("println(String::formatt(\"%d\", 1, 2))\n")
+      assert(vararg.contains("format"), vararg)
+    }
+  }
+}
+
+new CallSuggestionCompatibilitySpec().run()

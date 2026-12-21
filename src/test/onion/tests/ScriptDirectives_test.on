@@ -1,0 +1,182 @@
+import {
+  java.util.ArrayList
+  onion.test.FunSuite
+  onion.tools.ScriptDirectiveScanner
+  onion.tools.ScriptDirectives
+  onion.tools.project.Dependency
+}
+
+class ScriptDirectivesSpec extends FunSuite {
+public:
+  def this {
+    test("no directives is an empty set") {
+      assertEquals(ScriptDirectives::parse("""IO::println("hi")
+""").get(), ScriptDirectives.Directives::empty())
+    }
+    test("reads quoted and bare dependencies, repositories, and trailing comments") {
+      val directives = ScriptDirectives::parse("""#!/usr/bin/env onion
+// A script that needs POI.
+/* license
+   header */
+
+//> using dep "org.apache.poi:poi-ooxml:5.5.1"
+//> using dep com.example:bare:1.0.0   // unquoted works too
+//> using repository "https://example.com/maven"   // optional
+//>using deps "a.b:c:1" "d.e:f:2"
+//> using repository file:///tmp/repo
+
+tool go(): Int { return 0 }
+""").get()
+      assertEquals(directives.dependencies(), [new Dependency("org.apache.poi", "poi-ooxml", "5.5.1"), new Dependency("com.example", "bare", "1.0.0"), new Dependency("a.b", "c", "1"), new Dependency("d.e", "f", "2")])
+      assertEquals(directives.repositories(), ["https://example.com/maven", "file:///tmp/repo"])
+    }
+    test("the same dependency twice at the same version is one dependency") {
+      assertEquals(ScriptDirectives::parse("""//> using dep "a:b:1"
+//> using dep "a:b:1"
+""").get().dependencies(), [new Dependency("a", "b", "1")])
+    }
+    test("a directive after code is an error that says to move it up") {
+      val error = ScriptDirectives::parse("""//> using dep "a:b:1"
+val x: Int = 1
+  //> using dep "c:d:2"
+""").getError()
+      assertEquals(error.line(), 3)
+      assertEquals(error.column(), 3)
+      assert(error.message().contains("must come before any code"))
+    }
+    test("code sharing a line with the end of a block comment ends the leading block") {
+      val error = ScriptDirectives::parse("""/* header */ val x: Int = 1
+//> using dep "a:b:1"
+""").getError()
+      assertEquals(error.line(), 2)
+      assert(error.message().contains("must come before any code"))
+    }
+    test("a //> line in the leading block must be a using directive") {
+      val error = ScriptDirectives::parse("""//> usin dep "a:b:1"
+""").getError()
+      assertEquals(error.line(), 1)
+      assert(error.message().contains("Unknown directive `usin`"))
+      assert(ScriptDirectives::parse("""//>
+""").getError().message().contains("Malformed directive"))
+      assert(ScriptDirectives::parse("""//> using
+""").getError().message().contains("Malformed directive"))
+    }
+    test("an unsupported key is named, with what is supported") {
+      val error = ScriptDirectives::parse("""//> using scala "3.3.7"
+""").getError()
+      assertEquals(error.column(), 11)
+      assert(error.message().contains("`using scala`"))
+      assert(error.message().contains("`using dep`"))
+    }
+    test("a key needs a value, and a quoted value must be terminated") {
+      assert(ScriptDirectives::parse("""//> using dep
+""").getError().message().contains("needs at least one value"))
+      assert(ScriptDirectives::parse("""//> using dep "a:b:1
+""").getError().message().contains("Unterminated string"))
+    }
+    test("a coordinate must be group:artifact:version") {
+      val error = ScriptDirectives::parse("""//> using dep "org.example:lib"
+""").getError()
+      assertEquals(error.line(), 1)
+      assertEquals(error.column(), 15)
+      assert(error.message().contains("expected \"group:artifact:version\""))
+      assert(ScriptDirectives::parse("""//> using dep "a:b:c:d"
+""").getError().message().contains("Invalid dependency coordinate"))
+      assert(ScriptDirectives::parse("""//> using dep "org::lib:1"
+""").getError().message().contains("`::`"))
+    }
+    test("versions must be exact: no ranges, no latest, no +") {
+      foreach version in ["[1.0,2.0)", "(,1.0]", "latest.release", "LATEST", "RELEASE", "1.+"] {
+        assert(ScriptDirectives::parse("""//> using dep "a:b:#{version}"
+""").getError().message().contains("must be exact"))
+      }
+    }
+    test("a repository must be an absolute http, https or file URL") {
+      assert(ScriptDirectives::parse("""//> using repository "ftp://example.com/maven"
+""").getError().message().contains("Invalid repository URL"))
+      assert(ScriptDirectives::parse("""//> using repository "relative/path"
+""").getError().message().contains("Invalid repository URL"))
+    }
+    test("two versions of one module is an error, not a silent pick") {
+      val error = ScriptDirectives::parse("""//> using dep "a:b:1"
+//> using dep "a:b:2"
+""").getError()
+      assertEquals(error.line(), 2)
+      assert(error.message().contains("a:b is declared twice"))
+    }
+    test("renders like a compiler diagnostic, naming the script") {
+      assertEquals(new ScriptDirectives.DirectiveError(3, 5, "boom").render("s.on"), "s.on:3:5: error: boom")
+    }
+    test("parseAll unions the directives of several files, each module once") {
+      val merged = ScriptDirectives::parseAll(["a.on", "b.on", "c.on"], ["""//> using repository "https://one.example.com/maven"
+//> using dep "a:b:1"
+""", """//> using dep "a:b:1" "c:d:2"
+//> using repository "https://two.example.com/maven"
+""", """IO::println("no directives")
+"""]).get()
+      val rendered = new ArrayList[String]()
+      foreach dep in merged.dependencies() { rendered.add(dep.render()) }
+      assertEquals(rendered, ["a:b:1", "c:d:2"])
+      assertEquals(merged.repositories(), ["https://one.example.com/maven", "https://two.example.com/maven"])
+    }
+    test("parseAll of one file is parse") {
+      val text = """//> using dep "a:b:1"
+//> using repository "https://x.example.com/m"
+"""
+      assertEquals(ScriptDirectives::parseAll(["s.on"], [text]).get(), ScriptDirectives::parse(text).get())
+    }
+    test("parseAll rejects two versions of one module across files, naming both") {
+      val error = ScriptDirectives::parseAll(["a.on", "b.on"], ["""//> using dep "a:b:1"
+""", """// header
+//> using dep "a:b:2"
+"""]).getError()
+      assert(error.startsWith("b.on:2:15: error:"))
+      assert(error.contains("a:b is declared at 1 in a.on and at 2 here"))
+    }
+    test("parseAll reports a conflict within one file as parse does") {
+      val error = ScriptDirectives::parseAll(["a.on"], ["""//> using dep "a:b:1"
+//> using dep "a:b:2"
+"""]).getError()
+      assert(error.startsWith("a.on:2:") && error.contains("a:b is declared twice"))
+    }
+    test("parseAll renders a single file's error against that file") {
+      val error = ScriptDirectives::parseAll(["ok.on", "bad.on"], ["""//> using dep "a:b:1"
+""", """//> using dep "a:b:[1,2)"
+"""]).getError()
+      assert(error.startsWith("bad.on:1:") && error.contains("must be exact"))
+    }
+    test("a byte order mark before the first directive is skipped") {
+      assertEquals(ScriptDirectives::parse("""﻿//> using dep "a.b:c:1"
+IO::println(1)
+""").get().dependencies(), [new Dependency("a.b", "c", "1")])
+    }
+    test("only the word `using` after code is an error, not a longer word") {
+      assertEquals(ScriptDirectives::parse("""IO::println(1)
+//> usingx is just a comment
+""").get(), ScriptDirectives.Directives::empty())
+      assertEquals(ScriptDirectives::parse("IO::println(1)\n  //>\tusing dep \"a.b:c:1\"\n").getError().line(), 2)
+    }
+    test("a bad value on an earlier line is reported before a malformed later line") {
+      val error = ScriptDirectives::parse("""//> using dep "a.b:c"
+//> using nonsense x
+""").getError()
+      assertEquals(error.line(), 1)
+      assert(error.message().contains("Invalid dependency coordinate"))
+    }
+    test("the scanner reports the directives it read before its first problem") {
+      val scan = ScriptDirectiveScanner::scan("""//> using dep "a.b:c:1"
+//> using
+""")
+      assertEquals(scan.directives().size(), 1)
+      assertEquals(scan.directives().get(0).values().get(0).column(), 15)
+      assertEquals(scan.problem()!!.line(), 2)
+      assertEquals(ScriptDirectiveScanner::directiveLines("""// x
+//> using dep a:b:1
+code
+//> using dep c:d:1
+""").toString(), "[2]")
+    }
+  }
+}
+
+new ScriptDirectivesSpec().run()

@@ -1,6 +1,6 @@
 <p align="center"><img src="docs/assets/onion-logo.svg" width="128" height="128" alt="Onion logo: a round, smiling onion with a small green sprout"></p>
 
-## Onion — typed tools for a messy world [![Build Status](https://github.com/onion-lang/onion/actions/workflows/scala.yml/badge.svg?branch=main)](https://github.com/onion-lang/onion/actions)
+## Onion — typed tools for a messy world [![Build Status](https://github.com/onion-lang/onion/actions/workflows/build.yml/badge.svg?branch=main)](https://github.com/onion-lang/onion/actions)
 
 Onion is a statically typed language for turning messy external data into checked,
 reversible tools. It runs on the JVM and calls Java directly.
@@ -301,7 +301,7 @@ and compare fixed-date archives byte for byte.
 ## Architecture
 
 Onion is self-hosting. Its compiler and command-line tools are written in Onion.
-A Java runtime library and a JavaCC-generated parser support the compiler on the JVM.
+A Java runtime library supports the compiler on the JVM.
 You can compile and run programs without installing Scala.
 
 ```text

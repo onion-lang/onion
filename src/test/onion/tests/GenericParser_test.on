@@ -1,0 +1,107 @@
+import {
+  java.util.ArrayList
+  onion.compiler.AST
+  onion.compiler.parser.OnionParser
+  regression.CompilerSuite
+}
+
+class GenericParserSpec extends CompilerSuite {
+  def classesOf(unit: AST.CompilationUnit): List[AST.ClassDeclaration] {
+    val found = new ArrayList[AST.ClassDeclaration]()
+    foreach item in unit.toplevelsList() { if item is AST.ClassDeclaration { found.add(item as AST.ClassDeclaration) } }
+    return found
+  }
+
+  def classNamed(classes: List[AST.ClassDeclaration], name: String): AST.ClassDeclaration {
+    foreach item in classes { if item.name() == name { return item } }
+    throw new AssertionError("no class " + name)
+  }
+
+  def methodsOf(declaration: AST.ClassDeclaration): List[AST.MethodDeclaration] {
+    val found = new ArrayList[AST.MethodDeclaration]()
+    foreach section in declaration.sectionsList() {
+      foreach member in section.membersList() { if member is AST.MethodDeclaration { found.add(member as AST.MethodDeclaration) } }
+    }
+    return found
+  }
+
+  def methodNamed(methods: List[AST.MethodDeclaration], name: String): AST.MethodDeclaration {
+    foreach item in methods { if item.name() == name { return item } }
+    throw new AssertionError("no method " + name)
+  }
+
+public:
+  def this {
+    // Parser with generic syntax
+    test("parses class type parameters with extends bounds and type applications") {
+      val source = """
+class Box[T extends Object] {
+public:
+  def id[A](x: A): A = x
+}
+class Use {
+public:
+  def mk(): Box[Int] = new Box[Int]()
+}
+"""
+
+      val unit = OnionParser::parse(source)
+
+      val classes = classesOf(unit)
+      assert(classes.any { it -> it.name() == "Box" })
+      val box = classNamed(classes, "Box")
+      assert(box.typeParametersList().size() > 0)
+      assertEquals(box.typeParametersList().get(0).name(), "T")
+      assertNotEquals(box.typeParametersList().get(0).upperBoundOrNull(), null)
+
+      val boxMethods = methodsOf(box)
+      val id = methodNamed(boxMethods, "id")
+      assertEquals(id.typeParametersList().map { it -> it.name() }, ["A"])
+
+      val use = classNamed(classes, "Use")
+      val useMethods = methodsOf(use)
+      assert(useMethods.any { it -> it.returnType().desc() is AST.ParameterizedType })
+    }
+
+    test("parses method call type arguments") {
+      val source = """
+class Util {
+public:
+  static def id[A extends Object](x: A): A = x
+
+  static def main(args: String[]): String {
+    return Util::id[String]("ok")
+  }
+}
+"""
+
+      val unit = OnionParser::parse(source)
+      val util = classNamed(classesOf(unit), "Util")
+      val methods = methodsOf(util)
+      val main = methodNamed(methods, "main")
+      val returns = main.block().elementsList().filter { it -> it is AST.ReturnExpression }
+      val returned = (returns[0] as AST.ReturnExpression).result()
+      val call = returned as AST.StaticMethodCall
+      assert(!call.typeArgsList().isEmpty())
+      assertEquals(call.typeArgsList().get(0).desc().toString(), "String")
+    }
+
+    test("parses function type syntax") {
+      val source = """
+class FuncTypes {
+public:
+  def applyTwice(f: String -> String, x: String): String = f.call(f.call(x))
+}
+"""
+
+      val unit = OnionParser::parse(source)
+      val clazz = classNamed(classesOf(unit), "FuncTypes")
+      val methods = methodsOf(clazz)
+      val applyTwice = methodNamed(methods, "applyTwice")
+      val fArg = applyTwice.argsList().get(0)
+      assert((fArg.typeRef().desc() is AST.FunctionType))
+    }
+  }
+}
+
+new GenericParserSpec().run()

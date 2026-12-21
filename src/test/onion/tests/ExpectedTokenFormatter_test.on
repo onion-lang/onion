@@ -1,0 +1,45 @@
+import {
+  onion.compiler.parser.ExpectedTokenFormatter
+  regression.CompilerSuite
+}
+
+class ExpectedTokenFormatterSpec extends CompilerSuite {
+  def format(images: List[String], kinds: List[Int]): String =
+    ExpectedTokenFormatter::formatKinds(kinds, images.toArray(new String[0]))
+
+public:
+  def this {
+    val none: List[Int] = []
+
+    test("falls back when no expected token is available") {
+      assertEquals(ExpectedTokenFormatter::formatKinds(none, new String[0]), "valid token")
+      assertEquals(format(["unused"], none), "valid token")
+    }
+
+    test("names each token once and in encounter order") {
+      assertEquals(format(["<EOF>", "\"class\"", "\"interface\"", "\"record\""], [2, 1, 2]),
+        "\"interface\" or \"class\"")
+    }
+
+    test("joins one to three expected tokens with the existing separators") {
+      val images = ["<EOF>", "a", "b", "c"]
+      assertEquals(format(images, [1]), "a")
+      assertEquals(format(images, [1, 2]), "a or b")
+      assertEquals(format(images, [1, 2, 3]), "a, b or c")
+    }
+
+    test("keeps the existing four-token boundary and truncates after four") {
+      val images = ["<EOF>", "a", "b", "c", "d", "e", "f"]
+      assertEquals(format(images, [1, 2, 3, 4]), "a, b, c, d, ... (0 more)")
+      assertEquals(format(images, [1, 2, 3, 4, 5, 6]), "a, b, c, d, ... (2 more)")
+    }
+
+    test("lists every token without truncating") {
+      val images = ["<EOF>", "a", "b", "c", "d", "e", "f"]
+      assertEquals(ExpectedTokenFormatter::formatAllKinds([1, 2, 3, 4, 5, 6], images.toArray(new String[0])),
+        "a, b, c, d, e, f")
+    }
+  }
+}
+
+new ExpectedTokenFormatterSpec().run()

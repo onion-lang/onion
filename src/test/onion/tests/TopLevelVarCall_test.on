@@ -1,0 +1,61 @@
+import {
+  regression.ShellSuite
+}
+
+/** `g()` on a top-level `var` holding a function used to read the static field as an instance field (#3038). */
+class TopLevelVarCallSpec extends ShellSuite {
+  def checkOutput(expected: String, body: String): void {
+    val captured = captureScript(body, "None", [])
+    assertSuccess(null, captured.result())
+    assertEquals(captured.output().trim(), expected)
+  }
+
+public:
+  def this {
+    // calling a top-level var that holds a function
+    test("works for a zero-argument function") {
+      checkOutput("5",
+        "var g: () -> Int = () -> 5\nIO::println(g())")
+    }
+
+    test("works for a one-argument function and sees reassignment") {
+      checkOutput("40",
+        """var g = (x: Int) -> x + 1
+g = (x: Int) -> x * 10
+IO::println(g(4))""")
+    }
+
+    test("still works for a val") {
+      checkOutput("7",
+        "val g: () -> Int = () -> 7\nIO::println(g())")
+    }
+
+    // calling an instance field that holds a function
+    test("works from a lambda in an instance method") {
+      checkOutput("4",
+        """class C {
+  var inf: () -> Int = () -> 4
+public:
+  def this {}
+  def k(): Int { val l: () -> Int = () -> inf(); return l() }
+}
+IO::println(new C().k())""")
+    }
+
+    test("works from a nested lambda and passes arguments") {
+      checkOutput("10",
+        """class C {
+  var add: (Int) -> Int = (x: Int) -> x + 1
+public:
+  def this {}
+  def k(): Int {
+    val outer: () -> Int = () -> { val inner: () -> Int = () -> add(9); inner() }
+    return outer()
+  }
+}
+IO::println(new C().k())""")
+    }
+  }
+}
+
+new TopLevelVarCallSpec().run()

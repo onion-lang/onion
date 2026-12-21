@@ -1,0 +1,41 @@
+import {
+  java.nio.file.Files
+  java.util.TreeSet
+  onion.compiler.SemanticError
+  regression.CorpusSuite
+}
+
+/**
+ * Drift guard tying the "retired codes" note in `SemanticError.on`'s class-level
+ * comment to the numbering gaps the file actually contains. The note undercounted
+ * by one (only mentioning E0017 and E0024) after E0056 was deleted, so a future
+ * deletion or restoration of a code can silently leave the note wrong again without
+ * this test catching it.
+ */
+class SemanticErrorRetiredCodesDocSpec extends CorpusSuite {
+public:
+  def this {
+    val source = Files::readString(repo("src/main/onion/onion/compiler/SemanticError.on"))
+
+    val declaredCodes = new TreeSet[Integer]()
+    foreach error in SemanticError::values() { declaredCodes.add(error.code()) }
+
+    test("names every numbering gap left by a retired SemanticError code, and no other") {
+      assert(!declaredCodes.isEmpty(), "no SemanticError cases found -- the scan has rotted")
+      val actualGaps = new TreeSet[Integer]()
+      foreach code in declaredCodes.first()..declaredCodes.last() {
+        if !declaredCodes.contains(code) { actualGaps.add(code) }
+      }
+
+      val notes = source.lines().toList().filter { l -> l.contains("retired codes") && l.contains("kept unassigned") }
+      assert(!notes.isEmpty(), """no "retired codes, kept unassigned" note found in SemanticError.on""")
+      val notedGaps = new TreeSet[Integer]()
+      val codes = re"E(\d{4})".matcher(notes[0])
+      while codes.find() { notedGaps.add(Integer::parseInt(codes.group(1))) }
+
+      assert(notedGaps == actualGaps, "note lists #{notedGaps} but the actual gaps in the SemanticError(N) numbering are #{actualGaps}")
+    }
+  }
+}
+
+new SemanticErrorRetiredCodesDocSpec().run()

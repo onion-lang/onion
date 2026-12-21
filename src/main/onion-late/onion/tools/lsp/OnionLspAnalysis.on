@@ -8,7 +8,7 @@ import {
   java.util.regex.Pattern
   onion.compiler.CompileError
   onion.compiler.CompileWarning
-  onion.compiler.parser.JJOnionParserConstants as K
+  onion.compiler.parser.TokenKinds as K
   onion.compiler.parser.OnionLexer
   onion.compiler.parser.Token
   org.eclipse.lsp4j.CompletionItem
@@ -220,7 +220,7 @@ final class OnionLspAnalysis {
   /** `kind` 0: keywords, 1: keywords that name a type, 2: operators; read off the parser's own table. */
   static def fixedKinds(which: Int): HashSet[Int] {
     val out = new HashSet[Int]()
-    val images = K::tokenImage
+    val images = K::IMAGES
     for var kind: Int = 0; kind < images.length; kind++ {
       val image = images[kind]
       if image.length() > 2 && image.startsWith("\"") && image.endsWith("\"") {
@@ -270,7 +270,7 @@ final class OnionLspAnalysis {
     return -1
   }
 
-  /** JavaCC's 1-based, tab-expanded column as a 0-based character index. */
+  /** The scanner's 1-based, tab-expanded column as a 0-based character index. */
   static def charColumn(lineText: String, expandedColumn: Int): Int {
     val target = if expandedColumn - 1 < 0 { 0 } else { expandedColumn - 1 }
     var expanded = 0

@@ -1,25 +1,24 @@
 module onion.compiler.parser
 
-/** JavaCC drives lexical state transitions. The scanner reads the source text directly. */
-final class OnionLexer(val scanner: OnionScanner) extends JJOnionParserTokenManager(OnionLexer::unusedStream) {
-  // The generated token manager requires a stream, but never reads this one.
-  static val unusedStream: JavaCharStream = new JavaCharStream(new java.io.StringReader(""), 1, 1, 1)
+/** The scanner with a lexical state: whether a newline is skipped or becomes an `EOL` token. */
+final class OnionLexer(val scanner: OnionScanner) {
+  var state: Int = TokenKinds::DEFAULT
 public:
   def this(text: String) : this(new OnionScanner(text, InvalidStringEscapeMarker)) { }
 
   static val InvalidStringEscapeMarker: String = "\\<esc>"
-  // Keep in sync with INTERP_BODY in grammar/JJOnionParser.jj (#1966).
+  /** How deep braces may nest inside `#{...}` (#1966). */
   static val MaxInterpBraceDepth: Int = 4
 
   static def keywordKind(chars: Char[], start: Int, end: Int): Int = OnionScanner::keywordKind(chars, start, end)
 
-  override def SwitchTo(state: Int): Unit {
-    if state < 0 || state >= 2 {
-      throw new TokenMgrError("Error: Ignoring invalid lexical state : " + state + ". State unchanged.",
-        TokenMgrError::INVALID_LEXICAL_STATE)
+  /** `TokenKinds::DEFAULT` or `TokenKinds::IN_STATEMENT`. */
+  def switchTo(state: Int): void {
+    if state != TokenKinds::DEFAULT && state != TokenKinds::IN_STATEMENT {
+      throw new IllegalArgumentException("no such lexical state: " + state)
     }
-    this.curLexState = state
+    this.state = state
   }
 
-  override def getNextToken(): Token = scanner.nextToken(this.curLexState)
+  def getNextToken(): Token = scanner.nextToken(state)
 }

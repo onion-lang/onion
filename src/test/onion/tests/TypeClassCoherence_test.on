@@ -1,0 +1,86 @@
+import {
+  onion.compiler.toolbox.MessageBundle
+  regression.ShellSuite
+}
+
+/**
+ * Type classes stage 1: coherence -- at most one instance per (trait, type) in a
+ * compilation unit. A duplicate is rejected; distinct type arguments are
+ * unaffected. (The message itself is a clear "already defined" text rather than a
+ * leaked internal class name; verified manually via the CLI.)
+ */
+class TypeClassCoherenceSpec extends ShellSuite {
+  def errorMessages(src: String): List[String] = errorMessages(src, "test.on", 10)
+
+public:
+  def this {
+    // instance coherence
+    test("rejects two instances for the same trait application") {
+      assertFailure(-1, runScript("""trait Numeric[T] { def zero(): T }
+instance Numeric[Integer] { def zero(): Integer = 0 }
+instance Numeric[Integer] { def zero(): Integer = 1 }
+def main(args: String[]): void { IO::println("x") }""", "None"))
+    }
+
+    test("reports the duplicate-instance message, bilingual, carrying E0097 (#2026-adjacent diagnostics cleanup)") {
+      // The message now goes through the same errorMessage.properties
+      // lookup every other diagnostic uses, so it renders in whichever locale the
+      // JVM default locale selects -- this asserts against that same lookup rather
+      // than hardcoding one language's text (see CLAUDE.md's locale-independence
+      // testing note).
+      val expected = MessageBundle::apply("error.semantic.duplicateTraitInstance", "Numeric[Integer]")
+      val messages = errorMessages(
+        """trait Numeric[T] { def zero(): T }
+instance Numeric[Integer] { def zero(): Integer = 0 }
+instance Numeric[Integer] { def zero(): Integer = 1 }
+def main(args: String[]): void { IO::println("x") }""")
+      assert(messages.any { it -> it.contains(expected) }, "expected a message containing '#{expected}', got: #{messages}")
+    }
+
+    test("allows distinct type arguments of the same trait") {
+      assertSuccess("ok", runScript("""trait Show[T] { def show(x: T): String }
+instance Show[String] { def show(x: String): String = x }
+instance Show[Integer] { def show(x: Integer): String { return "" + x } }
+def main(args: String[]): String { return (new `Show$$String`()).show("ok") }""", "None"))
+    }
+
+    test("unifies primitive and boxed of the same type (one instance per erased type)") {
+      // Numeric[Int] and Numeric[Integer] are the same erased instance, so
+      // declaring both is an overlap.
+      assertFailure(-1, runScript("""trait Numeric[T] { def zero(): T }
+instance Numeric[Integer] { def zero(): Integer = 0 }
+instance Numeric[Int] { def zero(): Int = 0 }
+def main(args: String[]): String { return "d" }""", "None"))
+    }
+
+    test("allows genuinely distinct type arguments to coexist") {
+      assertSuccess("d", runScript("""trait Show[T] { def show(x: T): String }
+instance Show[Integer] { def show(x: Integer): String { return "" + x } }
+instance Show[String] { def show(x: String): String = x }
+def main(args: String[]): String { return "d" }""", "None"))
+    }
+
+    test("keeps instances for two instantiations of one generic type apart (#2778)") {
+      val src = """trait Show[T] { def show(x: T): String }
+instance Show[List[String]] { def show(x: List[String]): String = "strings " + x.size }
+instance Show[List[Integer]] { def show(x: List[Integer]): String = "ints " + x.size }
+def main(args: String[]): String {
+  val a: List[String] = ["a"]
+  val b: List[Integer] = [1, 2]
+  return Show[List[String]]::show(a) + "/" + Show[List[Integer]]::show(b)
+}"""
+      assertSuccess("strings 1/ints 2", runScript(src, "None"))
+    }
+
+    test("still rejects the same generic instantiation twice (#2778)") {
+      val messages = errorMessages(
+        """trait Show[T] { def show(x: T): String }
+instance Show[List[String]] { def show(x: List[String]): String = "a" }
+instance Show[List[String]] { def show(x: List[String]): String = "b" }
+def main(args: String[]): void { IO::println("x") }""")
+      assert(!messages.isEmpty(), "expected a duplicate-instance error")
+    }
+  }
+}
+
+new TypeClassCoherenceSpec().run()

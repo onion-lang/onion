@@ -7,32 +7,22 @@ import {
   onion.compiler.AST
   onion.compiler.Location
   onion.compiler.Modifier
-  onion.compiler.parser.JJOnionParserConstants as K
+  onion.compiler.parser.TokenKinds as K
   java.util.Set as JSet
   java.util.List as JList
   java.util.Collections
 }
 
 /**
- * The handwritten recursive-descent parser for Onion, written in Onion. It produces the same
- * AST as the JavaCC-generated `JJOnionParser` for every program that parser accepts.
+ * The recursive-descent parser for Onion. It decides by looking at token kinds, and backtracks
+ * over its own token buffer only where a choice needs a lookahead of more than a few tokens.
  *
- * It exists for speed: JavaCC's generated code decides most choices by syntactic scans
- * that re-walk the token stream. This parser decides by looking at token kinds, and
- * backtracks over its own token buffer only where the grammar genuinely needs a lookahead
- * of more than a few tokens.
+ * On the first thing it cannot parse it throws `OnionParser.Fail`, an exception without a
+ * stack trace. `Parsing` then runs it again in recovery mode, which owns the diagnostics.
  *
- * '''It is the fast path only.''' It throws `OnionParser.Fail` -- an exception without a
- * stack trace -- on the first thing it cannot parse, and `Parsing` then runs it again in
- * recovery mode, which owns the diagnostics. What must never happen is a program the JavaCC
- * parser rejects that this one accepts. The grammar file is the specification; each method
- * below is named after the production it implements and follows it clause by clause.
- *
- * Newlines. The grammar handles newline-terminated statements by switching the lexer
- * between two states -- `IN_STATEMENT`, where a newline is an `EOL` token, and `DEFAULT`,
- * where it is skipped -- at the same points `enterSection`/`enterDefault` are called below.
- * Here the scanner always emits `EOL` and a mode stack decides, at consumption time, whether
- * the parser sees them.
+ * Newlines. A statement ends at a newline, but an expression in parentheses does not. The
+ * scanner always emits `EOL`, and a mode stack decides, at consumption time, whether the parser
+ * sees it: `enterSection` makes newlines significant, `enterDefault` makes them invisible.
  *
  * This file is compiled after the early Onion and Java sources (docs/design/self-hosting-bootstrap.md,
  * "late sources"), so it may use every class of the compiler and the whole language.
@@ -70,9 +60,9 @@ final class OnionFastParser conforms FastParser {
   var buf: Token[]
   var len: Int                  // tokens lexed so far
   var pos: Int                  // index in buf of the next unconsumed raw token
-  var last: Token?              // the last consumed token (JavaCC's `token`)
+  var last: Token?              // the last consumed token 
   var lexedEof: Boolean
-  var eolSignificant: Boolean   // DEFAULT state at the start, as in the grammar
+  var eolSignificant: Boolean   // false (`TokenKinds::DEFAULT`) at the start
   var cur: Token?               // the next visible token, when already determined
   var modes: Boolean[]
   var modeCount: Int
@@ -80,8 +70,7 @@ final class OnionFastParser conforms FastParser {
   // ------------------------------------------------------------- diagnostics
 
   /** >0 while inside a `looksLike` speculative attempt; `recordExpected` is a no-op then, so a
-   *  deep-but-wrong speculative dead end can never out-rank the real error's shallower position
-   *  (mirrors JavaCC's own `jj_rescan`/`jj_add_error_token` guard). */
+   *  deep-but-wrong speculative dead end can never out-rank the real error's shallower position. */
   var speculating: Int
 
   var furthestPos: Int            // buffer index of the deepest failure seen so far
@@ -110,7 +99,7 @@ final class OnionFastParser conforms FastParser {
   val assignedScopes: ArrayList[HashSet[String]?]
   val unitAssigned: HashSet[String]
 
-  // Condition positions (see the grammar): where a bare `{` after a call is the statement
+  // Condition positions: where a bare `{` after a call is the statement
   // block, not an arrow-less trailing lambda. Parentheses, argument lists, index brackets and
   // blocks (including lambda bodies) push a fresh operand context.
   var conds: Boolean[]
@@ -145,7 +134,7 @@ public:
   /**
    * @param lineBase added to every line number; `colBase` is added to the columns of the first
    *                 line only. Together they place the tokens of an interpolated expression at
-   *                 their position in the enclosing file (the grammar pads the text instead).
+   *                 their position in the enclosing file.
    */
   def this(text: String, lineBase: Int, colBase: Int) {
     this.text = text
@@ -192,7 +181,7 @@ public:
 
   /** Collect several syntax errors per file instead of failing on the first: `unit()` then
    *  resynchronizes at the next top-level declaration after each error, and returns a partial
-   *  unit (never throws) once at least one error is collected. Mirrors JJOnionParser's API. */
+   *  unit (never throws) once at least one error is collected. */
   def enableErrorRecovery(maxErrors: Int): void {
     errorRecoveryMode = true
     this.maxErrors = maxErrors
@@ -212,7 +201,7 @@ public:
       tops.add(topLevel())
       takeHoistedTypes(tops)
     }
-    if tops.isEmpty() { throw fail() } // the grammar demands at least one top-level element
+    if tops.isEmpty() { throw fail() } // at least one top-level element
     return new AST.CompilationUnit(new Location(1, 1), null, slot(unitModule), slot(imports), tops, needsBodyRewrite, unitAssigned)
   }
 
@@ -416,7 +405,7 @@ private:
   // ------------------------------------------------------------- diagnostics
 
   /** Record that token kind `k` would have been accepted here; keeps only the deepest position
-   *  reached across every attempt (successful or abandoned), like JavaCC's generated parser. */
+   *  reached across every attempt (successful or abandoned). */
   def recordExpected(k: Int): void {
     if speculating > 0 { return }
     if pos > furthestPos {
@@ -470,7 +459,7 @@ private:
   /** Force a specific diagnostic as this parser's furthest failure, position comparison aside:
    *  the caller knows better than the deepest-reach heuristic — a string-interpolation
    *  sub-parser's own diagnostic, or a slip reported at an already-consumed token (the
-   *  no-arrow trailing-lambda cases are anchored to their `{`, as the grammar does).
+   *  no-arrow trailing-lambda cases are anchored to their `{`).
    *  `loc` is a position in the enclosing file (already lineBase/colBase-adjusted, as `p()`
    *  and a sub-parser's `failureLocation()` give it), so `failureLocation()` must not shift it
    *  again: shifting it once per nesting level reported a line-6 error on line 11 (#2303). */
@@ -529,14 +518,13 @@ private:
    * Panic-mode skip after a top-level parse failure: consume raw tokens while tracking brace
    * depth (relative to the error position) and stop just BEFORE a type-declaration keyword at
    * depth zero, just AFTER the `}` closing the enclosing declaration, or just AFTER a `;` --
-   * or a newline, when the failure happened where the grammar's IN_STATEMENT state would have
+   * or a newline, when the failure happened where newlines were significant and would have
    * made one a statement terminator (`eolSignificant` here, `states.isEmpty()` there).
-   * The port of JJOnionParser.skipToToplevelSyncPoint, over this parser's own token buffer.
    *
    * @return true if a sync point was found, false if EOF was reached
    */
   def skipToToplevelSyncPoint(): Boolean {
-    // Inside a record body a `;` or newline is no statement boundary (#2382); see JJOnionParser.
+    // Inside a record body a `;` or newline is no statement boundary (#2382).
     // Likewise inside a `do[M] { ... }` block: stopping at the `;` after a rejected `val`
     // re-parsed the block's `yield` as a top-level statement (#3540).
     val inRecord = inRecordBody || doBlockDepth > 0
@@ -694,10 +682,8 @@ private:
   }
 
   /**
-   * `enterSection()` of the grammar. The JavaCC parser decides which production to enter by
-   * peeking at the next token, so that token is already lexed -- in the enclosing state -- when
-   * the production switches to IN_STATEMENT; a newline in front of it was therefore skipped.
-   * Skipping the EOLs before the next token reproduces that.
+   * Makes newlines significant from the next token on. A newline in front of that token still
+   * belongs to the enclosing state, so it is skipped.
    */
   def enterSection(): void {
     enterState(true)
@@ -707,8 +693,7 @@ private:
   def enterDefault(): void { enterState(false) }
   def leaveDefault(): void { leaveState() }
 
-  /** The index of the raw token at `pos + startOffset`, skipping EOLs whatever the mode (the
-   *  continuation helpers of the grammar). */
+  /** The index of the raw token at `pos + startOffset`, skipping EOLs whatever the mode. */
   def rawIndexSkippingEol(startOffset: Int): Int {
     var i: Int = pos + startOffset
     while rawAt(i).kind == K::EOL { i += 1 }
@@ -797,7 +782,7 @@ private:
   static def isLambdaHeadKind(k: Int): Boolean =
     k == K::ID || k == K::COMMA || k == K::COLON || k == K::LBRACKET || k == K::RBRACKET || k == K::QUESTION || k == K::FQCN || k == K::DOT
 
-  /** After the `{` of an arrow-less trailing lambda: `(a, b) ->`, the slip the JavaCC hint names. */
+  /** After the `{` of an arrow-less trailing lambda: `(a, b) ->`, the slip its hint names. */
   def parenthesizedLambdaHeadAhead(): Boolean {
     if kind(1) != K::LPAREN { return false }
     var i: Int = 2
@@ -939,7 +924,7 @@ private:
   /**
    * `unit()` under `enableErrorRecovery`: never throws. Each top-level parse failure becomes a
    * CollectedError, the parser resynchronizes at the next top-level sync point, and whatever
-   * parsed cleanly is returned as a partial unit — the port of JJOnionParser's recovery loop.
+   * parsed cleanly is returned as a partial unit.
    */
   def unitWithRecovery(): AST.CompilationUnit {
     recModule = null
@@ -975,7 +960,7 @@ private:
         }
       }
     }
-    // An empty file is a syntax error (the grammar demands one top-level element), reported
+    // An empty file is a syntax error (a file has at least one top-level element), reported
     // rather than thrown: found="" renders as the unexpected-EOF message downstream.
     if tops.isEmpty() && collectedErrors.isEmpty() { snapshotError() }
     return partialUnit(tops)
@@ -1052,9 +1037,9 @@ private:
     val declStart = isModifierKind(k) || k == K::K_TYPE || k == K::K_CLASS || k == K::K_INTERFACE || k == K::K_TRAIT ||
       k == K::K_RECORD || k == K::K_ENUM || k == K::K_DEF || k == K::ANNOTATION
     if !declStart {
-      // JavaCC's top_level records the declaration alternatives' first tokens at this choice
+      // Record the declaration alternatives' first tokens at this choice
       // point, so a statement that fails on its very first token lists them as expected too
-      // (`public class ...` classifies from "class" being in that set). Mirror that.
+      // (`public class ...` classifies from "class" being in that set).
       recordExpectedAll(TOP_DECL_KINDS)
       return topLevelElement()
     }
@@ -1352,7 +1337,7 @@ private:
   }
 
   // The class, record and enum bodies being parsed, innermost last, each by its JVM-style
-  // name (`Outer`, `Outer$Inner`). The port of JJOnionParser's `typeHosts`.
+  // name (`Outer`, `Outer$Inner`).
 
   def pushTypeHost(name: String): void {
     typeHosts.add(if typeHosts.isEmpty() { name } else { typeHosts.get(typeHosts.size() - 1) + "$" + name })
@@ -1460,7 +1445,7 @@ private:
     }
     var ty1: AST.TypeNode? = null
     var superArgs: JList[AST.Expression]? = null
-    // Record the not-taken optional clauses' keywords (JavaCC's choice points do): a later
+    // Record the not-taken optional clauses' keywords: a later
     // failure at this same token then lists `extends`/`{` as expected, which the old-extends
     // and Python-colon-block hints classify from (`class A : B`, `class Foo:`).
     if kind(1) != K::K_EXTENDS { recordExpected(K::K_EXTENDS) }
@@ -1863,7 +1848,7 @@ private:
 
   static val RAW_TYPE_FOLLOW: Int[] = kinds([K::DOT, K::LBRACKET, K::RBRACKET, K::ASSIGN, K::RPAREN, K::LPAREN, K::COMMA, K::SEMI, K::GT,
     K::LBRACE, K::QUESTION, K::ID, K::EOL, K::EOF,
-    // Mirrors raw_type's follow set in JJOnionParser.jj: `case o is Result.Ok:`,
+    // What may follow a type here: `case o is Result.Ok:`,
     // a `when` guard, `&&`/`||`, `->`, `}`, a vararg `...` and `?[`.
     K::COLON, K::K_WHEN, K::AND, K::OR, K::ARROW, K::RBRACE, K::ELLIPSIS, K::SAFE_INDEX])
 
@@ -2007,7 +1992,7 @@ private:
       }
       eols()
       expect(K::RPAREN)
-      // `(Int -> Int)?` / `(Int -> Int)[]`: a grouped function type, as in the grammar.
+      // `(Int -> Int)?` / `(Int -> Int)[]`: a grouped function type.
       val grouped = fargs.size() == 1 && (fargs.get(0) is AST.FunctionType) &&
         (kind(1) == K::QUESTION || ((kind(1) == K::LBRACKET || kind(1) == K::SAFE_INDEX) && kind(2) == K::RBRACKET))
       if grouped {
@@ -2690,7 +2675,7 @@ private:
     if k == K::K_FOR { return forExpression() }
     if k == K::K_SELECT { return selectExpression() }
     if k == K::LBRACE {
-      // `{ [params] -> body }` as a value is a lambda, as in the grammar (#3070).
+      // `{ [params] -> body }` as a value is a lambda (#3070).
       if looksLike(() -> { trailingLambdaHead() }) { return trailingLambda() }
       return block()
     }
@@ -2707,7 +2692,7 @@ private:
   def assignable(): AST.Expression {
     val a = pipeline()
     val k = kind(1)
-    // Two tokens on purpose, like the grammar's LOOKAHEAD(2): `x => y` must fail at the
+    // Two tokens on purpose: `x => y` must fail at the
     // `=`, not after consuming it, for the old-arrow hint to see the `=>`. An assignment
     // commits only when what follows the operator can continue one (a value, or a newline
     // the `eols()` below swallows).
@@ -3249,7 +3234,7 @@ private:
     return new AST.StaticMethodCall(through(n), ty, c(n), es, NO_TYPES)
   }
 
-  /** The `Type::member` alternatives, in the grammar's order; falls through to `primaryRest`. */
+  /** The `Type::member` alternatives, in this order; falls through to `primaryRest`. */
   def staticAccessPrimary(): AST.Expression {
     if isBasicKind(kind(1)) && kind(2) == K::COLON2 && kind(3) == K::K_CLASS {
       val ty = boxedClassType()
@@ -3764,8 +3749,7 @@ private:
     } else if kind(1) == K::K_CASE || parenthesizedLambdaHeadAhead() || oldArrowLambdaHeadAhead() {
       // No arrow: a zero-parameter lambda. The slips that have hints (`{ (k, v) -> }`,
       // `{ x => }`, `switch (x) { case ... }`) are reported at the `{`, expecting `->`,
-      // exactly where their classifier cases read them (the grammar throws the same
-      // synthetic diagnostic here).
+      // exactly where their classifier cases read them.
       adoptFailureAt1(t, K::ARROW)
       throw fail()
     }
@@ -3816,7 +3800,7 @@ private:
 
   def integerValue(t: Token, s: String, negated: Boolean): AST.Expression {
     if isByteSuffix(s) || s.endsWith("S") {
-      // See the grammar's integer_literal: signed range for decimal, bit pattern for
+      // Signed range for decimal, bit pattern for
       // binary/hex, and the minimum's magnitude only as the bare operand of a `-` (#2316).
       val isByte = isByteSuffix(s)
       val max = if isByte { 127 } else { 32767 }
@@ -3933,7 +3917,7 @@ private:
     return slot(parsed)
   }
 
-  /** `parseInterpolatedString` / `parseMultiLineInterpolatedString` of the grammar. */
+  /** A string literal with `#{...}` parts, single-line or multi-line. */
   def interpolated(loc: Location, whole: String, quoteLen: Int): AST.Expression {
     val single = quoteLen == 1
     val inner = whole.substring(quoteLen, whole.length() - quoteLen)
@@ -3976,9 +3960,8 @@ private:
           // parsing eventually resynchronizes (issue #1953).
           throw failInterpolation(str, interpStart, loc, quoteLen, OnionParser::UnclosedInterpolationMarker())
         }
-        // The body IS balanced, but nests deeper than the fixed-depth `INTERP_BODY` token
-        // JavaCC's grammar unrolls to (`OnionLexer.MaxInterpBraceDepth`) can express; report
-        // the real limit instead of accepting what JavaCC would reject (issue #1966).
+        // The body IS balanced, but nests deeper than the language allows
+        // (`OnionLexer.MaxInterpBraceDepth`): report the limit (issue #1966).
         if maxBraceCount - 1 > OnionParser::MaxInterpBraceDepth() {
           throw failInterpolation(str, interpStart, loc, quoteLen, OnionParser::TooDeepInterpolationMarker())
         }

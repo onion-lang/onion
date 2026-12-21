@@ -1,0 +1,40 @@
+import {
+  java.nio.file.Files
+  onion.compiler.CompilationOutcome
+  onion.compiler.CompilerConfig
+  onion.compiler.InputSource
+  onion.compiler.OnionCompiler
+  onion.compiler.StringInputSource
+  onion.compiler.pipeline.CompileProfileFormat
+  onion.compiler.pipeline.CompileProfileReporter
+  onion.compiler.pipeline.CompileProfileSettings
+  regression.TempSuite
+}
+
+class CompilerProfileSpec extends TempSuite {
+public:
+  def this {
+    // compile profiling
+    test("writes a JSON phase profile when enabled") {
+      val output = Files::createTempFile(scratch(), "onion-compile-profile", ".json")
+      val config = new CompilerConfig(["."], "", "UTF-8", "", 10).withCompileProfile(new CompileProfileSettings(true, CompileProfileFormat::Json, output.toString()))
+
+      val inputs: List[InputSource] = [new StringInputSource("""IO::println("profile")""", "Profile.on")]
+      val compiler = new OnionCompiler(config)
+      val result = compiler.compileDetailed(
+        inputs
+      )
+
+      assert(result.toOutcome() is CompilationOutcome.Success)
+      CompileProfileReporter::report(result.toCompileProfile(), config.compileProfile())
+      val profileJson = Files::readString(output)
+      assert(profileJson.contains("\"sourceCount\":1"), profileJson)
+      assert(profileJson.contains("\"generatedClasses\":"), profileJson)
+      assert(profileJson.contains("\"phases\":["), profileJson)
+      assert(profileJson.contains("\"name\":\"Parsing\""), profileJson)
+      assert(profileJson.contains("\"name\":\"BytecodeGeneration\""), profileJson)
+    }
+  }
+}
+
+new CompilerProfileSpec().run()

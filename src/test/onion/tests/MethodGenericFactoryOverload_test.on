@@ -1,0 +1,79 @@
+import {
+  regression.CapturedScript
+  regression.ShellSuite
+}
+
+/**
+ * #2841: `c.f(Collections::emptyList())` with the overload pair `f(xs: List[T])` / `f(o: Object)`
+ * picked `f(Object)`. Java infers the factory's element type from the slot and picks `f(List)`;
+ * so does Onion now.
+ */
+class MethodGenericFactoryOverloadSpec extends ShellSuite {
+  def run(source: String): CapturedScript = captureScript(source, "None", [])
+
+  val classC: String = """import { java.util.* }
+class C[T] {
+public:
+  def f(xs: List[T]): void { IO::println("list") }
+  def f(o: Object): void { IO::println("obj") }
+}
+val c = new C[String]()
+"""
+
+  // #3307: the static and unqualified call forms resolve the same way.
+  val classS: String = """import { java.util.* }
+class S {
+public:
+  static def s(xs: List[String]): void { IO::println("list") }
+  static def s(o: Object): void { IO::println("obj") }
+  def f(xs: List[String]): void { IO::println("list") }
+  def f(o: Object): void { IO::println("obj") }
+  def g(): void { f(Collections::emptyList()) }
+  def k(): void { f("x") }
+}
+"""
+
+public:
+  def this {
+    // a generic factory call into a List[T] / Object method pair
+    test("picks the List overload for Collections::emptyList()") {
+      val run = run(classC + "c.f(Collections::emptyList())\n")
+      val out = run.output()
+      assert(run.result().succeeded(), out)
+      assert(out.trim == "list", out)
+    }
+
+    test("still picks Object for an argument that is not a list") {
+      val run = run(classC + "c.f(\"x\")\n")
+      val out = run.output()
+      assert(run.result().succeeded(), out)
+      assert(out.trim == "obj", out)
+    }
+
+    // the static and unqualified call forms (#3307)
+    test("picks the List overload in a static call") {
+      val run = run(classS + "S::s(Collections::emptyList())\n")
+      val out = run.output()
+      assert(run.result().succeeded(), out)
+      assert(out.trim == "list", out)
+    }
+
+    test("picks the List overload in an unqualified call") {
+      val run = run(classS + "new S().g()\n")
+      val out = run.output()
+      assert(run.result().succeeded(), out)
+      assert(out.trim == "list", out)
+    }
+
+    test("still picks Object for a String, statically and unqualified") {
+      val run = run(classS + """S::s("x")
+new S().k()
+""")
+      val out = run.output()
+      assert(run.result().succeeded(), out)
+      assert(Regex::split(out.trim(), "\\s+") == ["obj", "obj"], out)
+    }
+  }
+}
+
+new MethodGenericFactoryOverloadSpec().run()

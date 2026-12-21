@@ -1,0 +1,68 @@
+import {
+  onion.tools.ShellOutcome
+  regression.ShellSuite
+}
+
+/**
+ * #2327: two inputs outside `Yaml`'s flat scope still came back as wrong data,
+ * with no error: a whole-line flow mapping (`{a: 1, b: 2}` became the one-key
+ * map `{{a=1, b: 2}}`) and a tag (`a: !!str 5` became the String `!!str 5`).
+ * Both are now a `YamlParseException` naming the construct and its line.
+ */
+class YamlFlowLineAndTagSpec extends ShellSuite {
+  def messageOf(yaml: String): ShellOutcome = runScript("""
+ static def main(args: String[]): String {
+   try {
+     return "parsed: " + Yaml::parse("#{yaml}")
+   } catch e: Yaml.YamlParseException {
+     return e.getMessage()
+   }
+ }
+    """, "None")
+
+  def rejects(yaml: String, construct: String, line: Int): Boolean {
+    val message = successText(messageOf(yaml))
+    return message.contains(construct) && message.contains("line " + line)
+  }
+
+public:
+  def this {
+    test("rejects a whole-line flow mapping instead of reading it as a one-key map") {
+      assert(rejects("""{a: 1, b: 2}\n""", "Flow collections", 1))
+    }
+
+    test("rejects a whole-line flow sequence") {
+      assert(rejects("""[1, 2]\n""", "Flow collections", 1))
+    }
+
+    test("rejects a flow mapping after the first line of a mapping") {
+      assert(rejects("""a: 1\n{b: 2}\n""", "Flow collections", 2))
+    }
+
+    test("rejects a flow mapping as a sequence item") {
+      assert(rejects("""- {a: 1}\n""", "Flow collections", 1))
+    }
+
+    test("rejects a tagged value instead of keeping the tag as text") {
+      assert(rejects("""a: !!str 5\n""", "Tags", 1))
+    }
+
+    test("rejects a local tag") {
+      assert(rejects("""a: 1\nb: !point 5\n""", "Tags", 2))
+    }
+
+    test("calls a sequence under a key a nested sequence, not a nested mapping") {
+      assert(rejects("""items:\n  - a\n""", "Nested sequence", 2))
+    }
+
+    test("still reads a quoted value that starts with `!` or `{` as text") {
+      assertSuccess("parsed: {a=!!str 5, b={x}}", messageOf("""a: \"!!str 5\"\nb: '{x}'\n"""))
+    }
+
+    test("still reads a quoted key that starts with `{`") {
+      assertSuccess("parsed: {{k}=1}", messageOf("""\"{k}\": 1\n"""))
+    }
+  }
+}
+
+new YamlFlowLineAndTagSpec().run()

@@ -1,0 +1,99 @@
+import {
+  java.nio.charset.StandardCharsets
+  java.nio.file.Files
+  onion.tools.CompilerFrontend
+  onion.tools.ScriptRunner
+  regression.CliSuite
+}
+
+/**
+ * `--effects` (documented in docs/reference/effects.md): prints each compiled method's
+ * inferred effect set to stderr. Exercised end to end through the real CLI entry points
+ * — `EffectInferenceSpec` covers the inference logic itself, this covers the flag wiring
+ * in `CompilerFrontend`/`ScriptRunner` (`emitEffects`, gated on `!result.hasErrors`).
+ */
+class EffectsCliSpec extends CliSuite {
+  val source: String = """class App {
+public:
+  static def f(p: String): String = Files::readText(p)
+}
+"""
+
+public:
+  def this {
+    test("CompilerFrontend --effects prints the inferred effect set to stderr") {
+      val output = Files::createTempDirectory(scratch(), "onion-effects-cli")
+      val src = Files::createTempFile(scratch(), "onion-effects-cli", ".on")
+      Files::writeString(src, source, StandardCharsets::UTF_8)
+
+      val captured = captureErr { new CompilerFrontend().run(args(["-d", output.toString, "--effects", src.toString])) }
+      val exitCode = captured.exitCode()
+      val err = captured.text()
+      assertEquals(exitCode, 0)
+      assert(err.contains("App#f"), err)
+      assert(err.contains("read"), err)
+    }
+
+    test("--effects lists no synthesized default-argument method (#2548)") {
+      val output = Files::createTempDirectory(scratch(), "onion-effects-cli")
+      // A top-level `def` puts the file's name in a class name, so give it a plain one.
+      val src = Files::createTempDirectory(scratch(), "onion-effects-cli").resolve("eff.on")
+      Files::writeString(src,
+        """class A {
+public:
+  def this {}
+  def f(n: Long = System::currentTimeMillis()): Long = n
+}
+def g(s: String = IO::readLine()): String = s
+""", StandardCharsets::UTF_8)
+
+      val captured = captureErr { new CompilerFrontend().run(args(["-d", output.toString, "--effects", src.toString])) }
+      val exitCode = captured.exitCode()
+      val err = captured.text()
+      assert(exitCode == 0, err)
+      assert(err.contains("A#f("), err)
+      assert(err.contains("#g("), err)
+      assert(!err.contains("$default$"), err)
+    }
+
+    test("CompilerFrontend without --effects prints nothing about effects") {
+      val output = Files::createTempDirectory(scratch(), "onion-effects-cli")
+      val src = Files::createTempFile(scratch(), "onion-effects-cli", ".on")
+      Files::writeString(src, source, StandardCharsets::UTF_8)
+
+      val captured = captureErr { new CompilerFrontend().run(args(["-d", output.toString, src.toString])) }
+      val exitCode = captured.exitCode()
+      val err = captured.text()
+      assertEquals(exitCode, 0)
+      assert(!err.contains("App#f"), err)
+    }
+
+    test("CompilerFrontend --effects is silent when compilation fails") {
+      val output = Files::createTempDirectory(scratch(), "onion-effects-cli")
+      val src = Files::createTempFile(scratch(), "onion-effects-cli-bad", ".on")
+      Files::writeString(src, "class App { public: static def f(: String\n", StandardCharsets::UTF_8)
+
+      val captured = captureErr { new CompilerFrontend().run(args(["-d", output.toString, "--effects", src.toString])) }
+      val exitCode = captured.exitCode()
+      val err = captured.text()
+      assertEquals(exitCode, -1)
+      assert(!err.contains("App#f"), err)
+    }
+
+    test("ScriptRunner --effects prints the inferred effect set to stderr") {
+      val src = Files::createTempFile(scratch(), "onion-effects-cli-script", ".on")
+      Files::writeString(src, source + """
+def main: void {}
+""", StandardCharsets::UTF_8)
+
+      val captured = captureErr { new ScriptRunner().run(args(["--effects", src.toString])) }
+      val exitCode = captured.exitCode()
+      val err = captured.text()
+      assertEquals(exitCode, 0)
+      assert(err.contains("App#f"), err)
+      assert(err.contains("read"), err)
+    }
+  }
+}
+
+new EffectsCliSpec().run()

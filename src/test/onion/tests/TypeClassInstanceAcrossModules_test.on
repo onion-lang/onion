@@ -1,0 +1,187 @@
+import {
+  java.nio.file.Path
+  regression.ClassFilesSuite
+}
+
+/**
+ * Issue #2769: a type-class instance is found by its trait, not by the trait's simple name.
+ * A trait declared in a `module` gets the instance declared beside it, and another trait that
+ * only shares its simple name can no longer capture the dictionary slot (which compiled, then
+ * threw IncompatibleClassChangeError).
+ */
+class TypeClassInstanceAcrossModulesSpec extends ClassFilesSuite {
+  val lib: String = """module numlib;
+trait Numeric[T] {
+  def zero(): T
+  def plus(a: T, b: T): T
+}
+instance Numeric[Int] {
+  def zero(): Int = 0
+  def plus(a: Int, b: Int): Int = a + b
+}
+class Agg {
+public:
+  static def total[T: Numeric](xs: List[T]): T {
+    var acc: T = Numeric[T]::zero()
+    foreach x: T in xs { acc = Numeric[T]::plus(acc, x) }
+    return acc
+  }
+  static def inside(): Int = total([10, 20])
+}"""
+
+  /** Compile the sources together, run `Main.main`, and return what it printed. */
+  def compileAndRun(sources: Map[String, String]): String = compileAndRunMain("Main", sources)
+
+  def compileAndRunMain(mainClass: String, sources: Map[String, String]): String =
+    mainOutput(loadFrom([compiled([Path::of(".")], sources)], mainClass))
+
+  def main(body: String, extra: String = ""): String = """import { numlib.Agg }
+#{extra}
+class Main {
+public:
+  static def main(args: String[]): void {
+    #{body}
+  }
+}"""
+
+public:
+  def this {
+    test("finds the instance declared beside a module's trait") {
+      assertEquals(compileAndRun(["lib.on": lib, "main.on": main("val xs: List[Int] = [1, 2, 4]\n    println(Agg::total(xs))")]), "7")
+    }
+
+    test("finds it from a call inside the module") {
+      assertEquals(compileAndRun(["lib.on": lib, "main.on": main("println(Agg::inside())")]), "30")
+    }
+
+    test("does not pass another trait's instance that only shares the simple name") {
+      val own = """trait Numeric[T] {
+  def zero(): T
+  def plus(a: T, b: T): T
+}
+instance Numeric[Integer] {
+  def zero(): Integer = 0
+  def plus(a: Integer, b: Integer): Integer = a + b
+}"""
+      assertEquals(compileAndRun(["lib.on": lib, "main.on": main("val xs: List[Int] = [1, 2, 4]\n    println(Agg::total(xs))", own)]), "7")
+    }
+
+    test("still reports a missing instance as an error, not a crash") {
+      val problems = errorsIn(["lib.on": lib, "main.on": main("val xs: List[Long] = [1L, 2L]\n    println(Agg::total(xs))")])
+      assert(presentCodes(problems).contains("E0003"), problems.toString())
+    }
+
+    // Panel block on #2770, repro 1: the trait is in a module, its instance in a default-package
+    // file, and the caller in a third module. This printed 7 before #2769 and must still.
+    test("finds an instance declared in the default package for a module's trait") {
+      val tr = """module tb;
+trait Numeric[T] {
+  def zero(): T
+  def plus(a: T, b: T): T
+}
+class Agg {
+public:
+  static def total[T: Numeric](xs: List[T]): T {
+    var acc: T = Numeric[T]::zero()
+    foreach x: T in xs { acc = Numeric[T]::plus(acc, x) }
+    return acc
+  }
+}"""
+      val inst = """import { tb.Numeric }
+instance Numeric[Int] {
+  def zero(): Int = 0
+  def plus(a: Int, b: Int): Int = a + b
+}"""
+      val app = """module app;
+import { tb.Agg }
+class Main {
+public:
+  static def main(args: String[]): void {
+    val xs: List[Int] = [1, 2, 4]
+    println(Agg::total(xs))
+  }
+}"""
+      assertEquals(compileAndRunMain("app.Main", ["tr.on": tr, "inst.on": inst, "main.on": app]), "7")
+    }
+
+    // Panel block on #2770, repro 2: a second instance of numlib.Numeric[Int], declared in another
+    // package, is a duplicate (E0097), not a silent second dictionary that the call site picks.
+    test("rejects a second instance of the same trait and type in another package") {
+      val dup = """import { numlib.Numeric }
+instance Numeric[Integer] {
+  def zero(): Integer = 1000
+  def plus(a: Integer, b: Integer): Integer = a + b
+}"""
+      val problems = errorsIn(["lib.on": lib, "dup.on": dup, "main.on": main("println(Agg::inside())")])
+      assert(presentCodes(problems).contains("E0097"), problems.toString())
+    }
+
+    // Panel block on #2770 round 2, repro 1: `Show[a.Foo]` and `Show[b.Foo]` are two instances,
+    // even though both lower to a class named `Show$$Foo`.
+    test("keeps instances for two types that share a simple name apart") {
+      val tc = "module tc;\ntrait Show[T] { def show(a: T): String }"
+      def side(p: String, user: String): String = """module #{p};
+import { tc.Show }
+class Foo
+instance Show[Foo] { def show(f: Foo): String = "#{p}.Foo" }
+class #{user} {
+public:
+  static def run(): String = Show[Foo]::show(new Foo())
+}"""
+      val app = """import { a.UseA; b.UseB }
+class Main {
+public:
+  static def main(args: String[]): void {
+    println(UseA::run())
+    println(UseB::run())
+  }
+}"""
+      val r = compileAndRun(["tc.on": tc, "a.on": side("a", "UseA"), "b.on": side("b", "UseB"), "main.on": app])
+      assertEquals(r, "a.Foo\nb.Foo")
+    }
+
+    // Panel block on #2770 round 2, repro 2: the instance for `pa.Point` is not passed for a
+    // `pb.Point` (that compiled, then threw ClassCastException); no instance is found instead.
+    test("does not pass the instance of another type that shares the simple name") {
+      val tr = """module tr;
+trait Show[T] { def show(x: T): String }
+class Util {
+public:
+  static def render[T: Show](x: T): String = Show[T]::show(x)
+}"""
+      val pb = "module pb;\nrecord Point(x: Int, y: Int)"
+      val pa = """module pa;
+import { tr.Show; tr.Util }
+record Point(name: String)
+instance Show[Point] { def show(p: Point): String = "pa.Point " + p.name() }
+class Main {
+public:
+  static def main(args: String[]): void { println(Util::render(new pb.Point(1, 2))) }
+}"""
+      val problems = errorsIn(["tr.on": tr, "pb.on": pb, "pa.on": pa])
+      assert(presentCodes(problems).contains("E0003"), problems.toString())
+    }
+
+    // Twin from the same verdict: a default-package `instance Show[Foo]` is not passed for a `b.Foo`.
+    test("does not pass a default-package instance for another package's same-named type") {
+      val tr = """module tr;
+trait Show[T] { def show(x: T): String }
+class Util {
+public:
+  static def render[T: Show](x: T): String = Show[T]::show(x)
+}"""
+      val b = "module b;\nclass Foo"
+      val app = """import { tr.Show; tr.Util }
+class Foo
+instance Show[Foo] { def show(f: Foo): String = "Foo" }
+class Main {
+public:
+  static def main(args: String[]): void { println(Util::render(new b.Foo())) }
+}"""
+      val problems = errorsIn(["tr.on": tr, "b.on": b, "main.on": app])
+      assert(presentCodes(problems).contains("E0003"), problems.toString())
+    }
+  }
+}
+
+new TypeClassInstanceAcrossModulesSpec().run()

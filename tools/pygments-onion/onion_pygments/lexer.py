@@ -5,7 +5,7 @@ read a TextMate grammar, so the ``vscode-onion`` grammar cannot be reused here a
 is a second implementation of the same lexical surface.
 
 That duplication is only safe because ``SyntaxHighlightingDriftSpec`` derives the keyword
-set from ``grammar/JJOnionParser.jj`` -- the compiler's own token definitions -- and fails
+set from ``TokenKinds.on`` and ``OnionFastParser.on`` -- the compiler's own token definitions -- and fails
 the build if either highlighter falls behind it. Add a keyword to the parser and this file
 has to follow, or ``sbt test`` goes red.
 """
@@ -86,8 +86,8 @@ class OnionLexer(RegexLexer):
             # first stops the keyword rules from colouring the word inside.
             (r"`[^`]+`", Name.Variable),
 
-            # Keywords come before the scheme literals on purpose. The lexer in
-            # JJOnionParser.jj pushes a keyword prefix back out of a would-be scheme token,
+            # Keywords come before the scheme literals on purpose. The
+            # compiler's scanner pushes a keyword prefix back out of a would-be scheme token,
             # so `return"x"` is a keyword followed by a string, not a call to `return`.
             # Matching keywords first reproduces that.
             include("keywords"),

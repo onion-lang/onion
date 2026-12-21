@@ -1,0 +1,50 @@
+import {
+  onion.Cli
+  onion.test.FunSuite
+}
+
+/**
+ * Unit tests for the auto-CLI runtime parser `onion.Cli.parse`, exercised
+ * directly (a top-level auto-CLI main does not surface its return value through
+ * the Shell, and `--help` calls System.exit, so the parser is tested here).
+ *
+ * Spec string: "name" positional, "name=" value flag, "name?" boolean switch.
+ * Covers the GNU `--name=value` form (#286); the space form and switches stay
+ * working. `--help` (#287) is verified out-of-process.
+ */
+class CliParseSpec extends FunSuite {
+  def parse(args: List[String], spec: String): List[String] = Cli::parse(args.toArray(new String[0]), spec).toList
+
+public:
+  def this {
+    // onion.Cli.parse
+    test("accepts the --name=value form (#286)") {
+      val r = parse(["world", "--count=5"], "name,count=")
+      assertEquals(r, ["world", "5"])
+    }
+
+    test("still accepts the --name value (space) form") {
+      val r = parse(["world", "--count", "5"], "name,count=")
+      assertEquals(r, ["world", "5"])
+    }
+
+    test("accepts --switch=true and a bare switch (#286)") {
+      val explicit = parse(["world", "--loud=true"], "name,loud?")
+      assertEquals(explicit, ["world", "true"])
+      val bare = parse(["world", "--loud"], "name,loud?")
+      assertEquals(bare, ["world", "true"])
+    }
+
+    test("handles a value that itself contains an equals sign") {
+      val r = parse(["--expr=a=b"], "expr=")
+      assertEquals(r, ["a=b"])
+    }
+
+    test("treats a bare -- as the end-of-options marker, mirroring ToolCli (#437)") {
+      val r = parse(["--", "--not-a-flag"], "name")
+      assertEquals(r, ["--not-a-flag"])
+    }
+  }
+}
+
+new CliParseSpec().run()

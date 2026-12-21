@@ -157,7 +157,7 @@ The Onion compiler follows a multi-phase architecture:
 ```
 Source Code (.on)
     ↓
-[Parsing] - JavaCC grammar → Untyped AST
+[Parsing] - Tokens and grammar → Untyped AST
     ↓
 [Rewriting] - Normalization → Transformed AST
     ↓

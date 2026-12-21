@@ -1,0 +1,58 @@
+import {
+  onion.tools.ShellOutcome
+  regression.HttpSuite
+}
+
+/**
+ * `http"...".request(method)` (#2146, RFC #2236) — the escalation path from the `http"..."`
+ * resource literal to `Http::request`'s full builder, for a header, a timeout, a body on any
+ * method, or the response status: everything `get`/`post`/`put`/`delete` don't cover.
+ */
+class HttpResourceRequestEscalationSpec extends HttpSuite {
+  def call(body: String): ShellOutcome = runScript("""class Test {
+public:
+  static def main(args: String[]): String {
+#{body}
+  }
+}
+""", "None")
+
+public:
+  def this {
+    // http"...".request(method) -> Http.Request
+    test("seeds the builder with the resource's own URL, and header/body/timeoutSeconds/send still work") {
+      withServer { base, seen ->
+        val result = call(
+          """    val r = http"#{base}/echo".request("POST").header("x-api-key", "k-123").body("hi").timeoutSeconds(5).send()
+    val res = r.get()
+    return r.isOk() + "|" + res.status + "|" + res.body""")
+        assertSuccess("true|200|POST:hi", result)
+        val s = seen().get(0)
+        assertEquals(s.method, "POST")
+        assert(s.headers.get("x-api-key") == ["k-123"])
+      }
+    }
+
+    test("exposes the response status, which get()/post() alone cannot") {
+      withServer { base, seen ->
+        val result = call(
+          "    val res = http\"#{base}/missing\".request(\"GET\").send().get()\n    return res.status + \"|\" + res.isError() + \"|\" + res.body")
+        assertSuccess("404|true|no such thing", result)
+      }
+    }
+
+    test("is a fresh builder each call, independent of the other verb methods") {
+      withServer { base, seen ->
+        val result = call(
+          """    val resource = http"#{base}/x"
+    val getBody = resource.get()
+    val putRes = resource.request("PUT").body("v").send().get()
+    return getBody + "|" + putRes.body""")
+        assertSuccess("GET:|PUT:v", result)
+        assertEquals(seen().map { it -> it.method }, ["GET", "PUT"])
+      }
+    }
+  }
+}
+
+new HttpResourceRequestEscalationSpec().run()

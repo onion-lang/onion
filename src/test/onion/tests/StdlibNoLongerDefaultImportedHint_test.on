@@ -1,0 +1,165 @@
+import {
+  onion.compiler.CompileError
+  regression.ShellSuite
+}
+
+/**
+ * v0.10 narrowed the default static import set to pure classes (#360): `System`,
+ * `Runtime`, `Files`, `Http` and `DateTime` are no longer imported into every file, so
+ * a bare `readText(p)` / `get(url)` / `now()` / `exit(1)` stops resolving -- exactly
+ * the gotcha CLAUDE.md documents under "Tools, capabilities and effects". Without a
+ * hint, the failure is an ordinary METHOD_NOT_FOUND naming the synthetic top-level (or
+ * enclosing) class as if the call were simply misspelled, with nothing connecting it
+ * back to the import change. `SemanticErrorReporter.reportMethodNotFound` now points at
+ * the qualified form whenever the name and argument count exactly match one of those
+ * five classes' real static methods -- but only for a genuinely unqualified call, since
+ * that is the one situation where every other resolution path has already failed and a
+ * name+arity match can only be this stdlib method.
+ */
+class StdlibNoLongerDefaultImportedHintSpec extends ShellSuite {
+  def errors(src: String): List[CompileError] = errors(src, "test.on", 10)
+
+  def messagesOf(src: String): String = joinedMessages(errors(src), "\n")
+
+  def codesOf(src: String): List[String] = presentCodes(errors(src))
+
+public:
+  def this {
+    // bare call to a former default import
+    test("hints at Files::readText for a bare one-argument readText call") {
+      val src = """
+def main(): void {
+  val x = readText("f.txt")
+  IO::println(x)
+}
+"""
+      assert(codesOf(src).contains("E0005"), "expected E0005 (method not found), got: #{codesOf(src)}")
+      val msgs = messagesOf(src)
+      assert(msgs.contains("Files::readText"), "expected a hint naming Files::readText, got: #{msgs}")
+    }
+
+    test("hints at DateTime::now for a bare zero-argument now call") {
+      val src = """
+def main(): void {
+  val t = now()
+  IO::println(t)
+}
+"""
+      val msgs = messagesOf(src)
+      assert(msgs.contains("DateTime::now"), "expected a hint naming DateTime::now, got: #{msgs}")
+    }
+
+    test("hints at System::exit for a bare one-argument exit call") {
+      val src = """
+def main(): void {
+  exit(1)
+}
+"""
+      val msgs = messagesOf(src)
+      assert(msgs.contains("System::exit"), "expected a hint naming System::exit, got: #{msgs}")
+    }
+
+    test("fires inside an ordinary class method, not only at the top level") {
+      val src = """
+class Greeter {
+public:
+  def greet(): void {
+    val body = readText("f.txt")
+    IO::println(body)
+  }
+}
+def main(): void {
+  new Greeter().greet()
+}
+"""
+      val msgs = messagesOf(src)
+      assert(msgs.contains("Files::readText"), "expected a hint naming Files::readText, got: #{msgs}")
+    }
+
+    test("does not fire for an unrelated unqualified not-found call") {
+      val src = """
+def main(): void {
+  frobnicate(1)
+}
+"""
+      assert(codesOf(src).contains("E0005"), "expected E0005 (method not found), got: #{codesOf(src)}")
+      val msgs = messagesOf(src)
+      assert(!msgs.contains("no longer a default import"), "hint should not fire for an unrelated name, got: #{msgs}")
+    }
+
+    test("does not fire for a qualified call on an unrelated receiver, even with a matching name") {
+      val src = """
+class Box {
+public:
+  val value: Int
+  def this(value: Int) { this.value = value }
+}
+def main(): void {
+  val b = new Box(1)
+  b.get()
+}
+"""
+      assert(codesOf(src).contains("E0005"), "expected E0005 (method not found), got: #{codesOf(src)}")
+      val msgs = messagesOf(src)
+      assert(!msgs.contains("no longer a default import"), "hint should not fire for a qualified call, got: #{msgs}")
+    }
+
+    // #3163: the hint only names a class whose overload takes the arguments
+    test("does not point readText(Int) at Files::readText") {
+      val src = """def main(): void {
+  val f = readText(42)
+}
+"""
+      assert(codesOf(src).contains("E0005"), codesOf(src).toString())
+      assert(!messagesOf(src).contains("Files::readText"), messagesOf(src))
+    }
+
+    test("does not point exit(String) at System::exit") {
+      val src = """def main(): void {
+  exit("bye")
+}
+"""
+      assert(!messagesOf(src).contains("System::exit"), messagesOf(src))
+    }
+
+    test("still hints at System::exit for a Long-free Int") {
+      val src = """def main(): void {
+  exit(2)
+}
+"""
+      assert(messagesOf(src).contains("System::exit"), messagesOf(src))
+    }
+
+    // #3133: an array argument is checked against the overload's parameter
+    test("does not point sum(Int[]) at Stats::sum, which takes no array") {
+      val src = """def main(): void {
+  val arr = new Int[3]
+  println(sum(arr))
+}
+"""
+      assert(codesOf(src).contains("E0005"), codesOf(src).toString())
+      assert(!messagesOf(src).contains("Stats::sum"), messagesOf(src))
+    }
+
+    test("still points sum(List[Int]) at Stats::sum") {
+      val src = """def main(): void {
+  val xs = [1, 2]
+  println(sum(xs))
+}
+"""
+      assert(messagesOf(src).contains("Stats::sum"), messagesOf(src))
+    }
+
+    test("does not point sum(List[String]) at Stats::sum, whose element type must be a Number (#3133)") {
+      val src = """def main(): void {
+  val xs: List[String] = ["a"]
+  println(sum(xs))
+}
+"""
+      assert(codesOf(src).contains("E0005"), codesOf(src).toString())
+      assert(!messagesOf(src).contains("Stats::sum"), messagesOf(src))
+    }
+  }
+}
+
+new StdlibNoLongerDefaultImportedHintSpec().run()

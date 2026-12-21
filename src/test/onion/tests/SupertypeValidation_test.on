@@ -1,0 +1,66 @@
+import {
+  java.io.OutputStream
+  java.io.PrintStream
+  onion.tools.ShellOutcome
+  regression.ShellSuite
+}
+
+class SupertypeValidationSpec extends ShellSuite {
+  def silenceErr(block: () -> ShellOutcome): ShellOutcome {
+    val original = System::err
+    val silent = new PrintStream(OutputStream::nullOutputStream())
+    try {
+      System::setErr(silent)
+      return block()
+    } finally {
+      System::setErr(original)
+      silent.close()
+    }
+  }
+
+public:
+  def this {
+    // Supertype validation
+    test("rejects primitive superclass types") {
+      val result = silenceErr {
+        runScript("""
+class Bad extends int {
+public:
+  static def main(args: String[]): Int { return 0 }
+}
+""", "BadSuper.on")
+      }
+      assertFailure(-1, result)
+    }
+
+    test("rejects primitive interface types") {
+      val result = silenceErr {
+        runScript("""
+class Bad conforms int {
+public:
+  static def main(args: String[]): Int { return 0 }
+}
+""", "BadInterface.on")
+      }
+      assertFailure(-1, result)
+    }
+
+    test("rejects primitive super interfaces") {
+      val result = silenceErr {
+        runScript("""
+interface I conforms int {
+  def f(): int
+}
+
+class UseI {
+public:
+  static def main(args: String[]): Int { return 0 }
+}
+""", "BadInterface2.on")
+      }
+      assertFailure(-1, result)
+    }
+  }
+}
+
+new SupertypeValidationSpec().run()

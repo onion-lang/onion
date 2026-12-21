@@ -55,7 +55,7 @@ sbt package
 ```
 
 1. シード（`bootstrap/seed/onion-seed.jar`）が `src/main/onion` をコンパイルします。
-2. JavaCC が生成するパーサーと Java ランタイムをビルドします。
+2. Java ランタイムをビルドします。
 3. シードがこれらのクラスを参照して `src/main/onion-late` をコンパイルします。
 4. 新しいコンパイラが `src/main/onion` を再コンパイルします。
 
@@ -269,32 +269,17 @@ sbt
 
 ## パーサー開発
 
-### 文法の修正
+### 構文の変更
 
-1. JavaCC 文法と手書きパーサーを編集します。
+1. パーサーを編集します。新しいトークンには `src/main/onion/onion/compiler/parser/TokenKinds.on` に種別も必要です。
    ```bash
-   vim grammar/JJOnionParser.jj src/main/onion-late/onion/compiler/parser/OnionFastParser.on
+   vim src/main/onion-late/onion/compiler/parser/OnionFastParser.on
    ```
 
-2. パーサーを再生成:
+2. 再ビルドします。
    ```bash
-   sbt clean package
+   sbt package
    ```
-
-パーサーは以下の場合に自動的に再生成されます。
-- 文法ファイルが生成済みパーサーより新しい場合
-- `sbt clean` を実行した場合
-
-### パーサーの場所
-
-生成されたパーサー:
-```
-target/out/jvm/scala-3.3.7/onion/src_managed/main/java/onion/compiler/parser/
-├── JJOnionParser.java
-├── Token.java
-├── TokenManager.java
-└── ...
-```
 
 ## IDE設定
 
@@ -377,7 +362,6 @@ organization := "org.onion-lang"   // Maven の groupId。パッケージ名は 
 // 依存関係
 libraryDependencies ++= Seq(
   "org.ow2.asm" % "asm" % "9.8",
-  "net.java.dev.javacc" % "javacc" % "5.0",
   "org.scala-lang" % "scala3-library_3" % scalaVersion.value % Test,
   "org.scalatest" %% "scalatest" % "3.2.19" % Test
 )

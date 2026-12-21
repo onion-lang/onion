@@ -2,7 +2,6 @@ compile 876eab6a83daecad5ca67eb9fcabb063c97b5aeb8cf1fca7a989ecde17522051 org/ow2
 compile 3301a1c1cb4c59fcc5292648dac1d7c5aed4c0f067dfbe88873b8cdfe77404f4 org/ow2/asm/asm-commons/9.8/asm-commons-9.8.jar
 compile 14b7880cb7c85eed101e2710432fc3ffb83275532a6a894dc4c4095d49ad59f1 org/ow2/asm/asm-tree/9.8/asm-tree-9.8.jar
 compile 8ba0460ecb28fd0e2980e5f3ef3433a513a457bc077f81a53bdc75b587a08d15 org/ow2/asm/asm-util/9.8/asm-util-9.8.jar
-compile 71113161bc8cf6641515541c2818028b87c78ec2e8ffaa75317686ee08967b89 net/java/dev/javacc/javacc/5.0/javacc-5.0.jar
 compile 421efcde9db04c34b9c03cd66e0460e75e5cdd4a3cafde54ef370049ac092e7c org/jline/jline/3.25.1/jline-3.25.1.jar
 compile e94b3fa0e5b62eca1970984bb7fd87fc1d2e3f6ca46c3729bb2533f2aade5342 org/eclipse/lsp4j/org.eclipse.lsp4j/0.21.1/org.eclipse.lsp4j-0.21.1.jar
 compile 383b7c66966c42ee4913ec977a7b6573631866bddc5318ec4a6215b688dd0d6c org/tomlj/tomlj/1.1.1/tomlj-1.1.1.jar

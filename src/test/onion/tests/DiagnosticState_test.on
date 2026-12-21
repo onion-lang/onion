@@ -1,0 +1,63 @@
+import {
+  onion.compiler.*
+  onion.compiler.Location
+  onion.compiler.SemanticError
+  onion.compiler.SemanticErrorReporter
+  onion.compiler.WarningCategory
+  onion.compiler.WarningReporter
+  onion.compiler.exceptions.CompilationException
+  regression.CompilerSuite
+}
+
+class DiagnosticStateSpec extends CompilerSuite {
+public:
+  def this {
+    test("only distinct retained errors count toward the cap, with their original context") {
+      val reporter = new SemanticErrorReporter(2)
+      def report(file: String): void {
+        reporter.setSourceFile(file)
+        reporter.report(SemanticError::BREAK_OUTSIDE_LOOP, new Location(3, 4), new Object[0])
+      }
+      reporter.enterClass("Example")
+      reporter.enterMethod("run")
+      report("a.on")
+      reporter.leaveClass()
+      report("a.on")
+      assertEquals(reporter.problemCount(), 1)
+      val failure = intercept(CompilationException::class) { report("b.on") }
+      val found = failure.problems().toList
+      assertEquals(found.map { it -> it.sourceFile() }, ["a.on", "b.on"])
+      assert(found.all { it -> it.errorCodeOrNull() == "E0048" })
+      assertEquals(found[0].fullMessage(), found[0].message() + " (in class Example, method run)")
+      assert(found[found.size() - 1].contextOrNull() == null)
+    }
+
+    test("a rejected overload can report the same warning again, even after a failed trial") {
+      val reporter = new WarningReporter()
+      def warn(): void { reporter.unusedVariable(new Location(1, 2), "n") }
+      def trial(): String {
+        warn()
+        throw new IllegalStateException("trial")
+      }
+      intercept(IllegalStateException::class) { reporter.discarding(trial) }
+      assert(!reporter.hasWarnings())
+      warn()
+      warn()
+      assertEquals(reporter.getWarnings().map { it -> it.category() }, [WarningCategory::UnusedVariable])
+    }
+
+    test("every warning can be suppressed by its code, name or alias") {
+      foreach category in WarningCategory::values() {
+        foreach spelling in [category.code(), category.name(), category.alias()] {
+          assertEquals(WarningCategory::fromStringOrNull(spelling), category)
+        }
+      }
+      assertEquals(WarningCategory::fromStringOrNull("deprecated"), WarningCategory::DeprecatedFeature)
+      assertEquals(WarningCategory::fromStringOrNull("possible-null-deref"), WarningCategory::PossibleNullDeref)
+      assertEquals(WarningCategory::fromStringOrNull("W0029"), WarningCategory::UnmarkedNullableOverload)
+      assertEquals(WarningCategory::fromStringOrNull("unmarked-nullable-override"), WarningCategory::UnmarkedNullableOverload)
+    }
+  }
+}
+
+new DiagnosticStateSpec().run()

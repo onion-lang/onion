@@ -1,0 +1,99 @@
+import {
+  java.io.IOException
+  java.io.Reader
+  java.io.StringReader
+  java.nio.charset.StandardCharsets
+  java.nio.file.Files
+  onion.compiler.CompilerConfig
+  onion.compiler.FileInputSource
+  onion.compiler.InputSource
+  onion.compiler.Parsing
+  onion.compiler.StreamInputSource
+  onion.compiler.source.InputSourceAdapter
+  onion.compiler.source.ReaderSource
+  regression.CompilerSuite
+}
+
+class InputSourceSpec extends CompilerSuite {
+public:
+  def this {
+    val config = new CompilerConfig(["."], "", "UTF-8", "", 10)
+
+    // InputSource contract
+    test("FileInputSource returns a fresh reader every time") {
+      val path = Files::createTempFile("onion-input-source", ".on")
+      path.toFile().deleteOnExit()
+      Files::writeString(path, "hello")
+      val source = new FileInputSource(path.toString())
+
+      val first = source.openReader()
+      try {
+        assertEquals(first.read(), 'h' as Int)
+      } finally {
+        first.close()
+      }
+
+      val second = source.openReader()
+      try {
+        assertEquals(second.read(), 'h' as Int)
+      } finally {
+        second.close()
+      }
+    }
+
+    test("uses the configured charset on the file and reader paths") {
+      val path = Files::createTempFile("onion-source", ".on")
+      val encoding = StandardCharsets::UTF_16LE
+      try {
+        Files::writeString(path, "日本語", encoding)
+        val source = new FileInputSource(path.toString(), encoding)
+        assertEquals(source.readText(), "日本語")
+        val reader = source.openReader()
+        try { assertEquals(reader.read(), '日' as Int) } finally { reader.close() }
+      } finally { Files::deleteIfExists(path) }
+    }
+
+    test("closes a reader that fails before reaching the end") {
+      val reader = new FailingReader()
+      val source = new ReaderSource(() -> reader, "reader.on")
+      intercept(IOException::class) { InputSourceAdapter::toInputSource(source).readText() }
+      assert(reader.isClosed())
+    }
+
+    test("ReaderSource uses the reader factory for each open") {
+      var opened = 0
+      val source = new ReaderSource(
+        () -> {
+          opened += 1
+          new StringReader("ok")
+        },
+        "reader.on"
+      )
+
+      source.openReader().close()
+      source.openReader().close()
+
+      assertEquals(opened, 2)
+    }
+
+    test("parsing can reread a stream-backed source after the parser closes it") {
+      val source = new StreamInputSource(() -> new StringReader("""IO::println("ok")"""), "Twice.on")
+      val parsing = new Parsing(config)
+
+      assertEquals(parsing.process([source]).size(), 1)
+      assertEquals(parsing.process([source]).size(), 1)
+    }
+  }
+}
+
+class FailingReader extends Reader {
+  var closed: Boolean = false
+
+public:
+  def this {}
+  def isClosed(): Boolean = closed
+  override def read(buffer: Char[], offset: Int, size: Int): Int { throw new IOException("read") }
+  override def close(): void { closed = true }
+}
+
+new InputSourceSpec().run()

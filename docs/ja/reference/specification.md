@@ -1,6 +1,6 @@
 # 言語仕様
 
-このページでは、現在のコンパイラによって実装されている Onion の構文と意味論を要約します。権威ある文法は `grammar/JJOnionParser.jj` です。
+このページでは、現在のコンパイラによって実装されている Onion の構文と意味論を要約します。構文の正本はパーサー（`OnionFastParser.on`）です。
 
 ## 字句構造
 
@@ -857,7 +857,8 @@ TypeArgument   ::= '*' | '+' Type | '-' Type | Type
 
 ## 文法リファレンス
 
-完全な文法は `grammar/JJOnionParser.jj`（JavaCC）にあります。
+文法の概略は `docs/grammar.txt` にあります。パーサーは
+`src/main/onion-late/onion/compiler/parser/OnionFastParser.on` です。
 
 ## 次のステップ
 

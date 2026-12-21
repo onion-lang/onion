@@ -8,7 +8,7 @@ import { regression.ShellSuite }
  * void method ending in the same call with no `return` (`def f(): void { voidExpr }`)
  * already worked, so the expression-body sugar was the one gap. Fixed by desugaring a
  * `void`-returning expression body to a bare statement (`{ voidExpr }`) instead of
- * `{ return voidExpr }`, in both the handwritten parser and the JavaCC grammar -- the same
+ * `{ return voidExpr }`, in the parser -- the same
  * change also lets a `void`-returning expression body discard a non-void value
  * (`def bar(): void = compute()`), matching what the identical block-bodied form
  * (`def bar(): void { compute() }`) already allowed.

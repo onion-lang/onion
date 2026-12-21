@@ -9,16 +9,6 @@ import {
 /** Expected tokens in parser order. Show the first four to the user, but give the hint
  * classifier all tokens so changes in the order of grammar choices do not change hints. */
 final class ExpectedTokenFormatter {
-  static def sequences(expected: Int[][]?, images: String[]): List[String] {
-    val seen = new LinkedHashSet[String]()
-    if expected != null {
-      foreach seq: Int[]? in (expected as Int[][]) {
-        if seq != null && seq.length > 0 { seen.add(images[seq[0]]) }
-      }
-    }
-    return new ArrayList[String](seen)
-  }
-
   static def tokens(kinds: List[?], images: String[]): List[String] {
     val seen = new LinkedHashSet[String]()
     foreach kind in kinds { seen.add(images[(kind as JInteger).intValue()]) }
@@ -35,8 +25,6 @@ final class ExpectedTokenFormatter {
   }
 
 public:
-  static def format(expected: Int[][]?, images: String[]): String = render(sequences(expected, images), false)
-  static def formatAll(expected: Int[][]?, images: String[]): String = render(sequences(expected, images), true)
   static def formatKinds(kinds: List[?], images: String[]): String = render(tokens(kinds, images), false)
   static def formatAllKinds(kinds: List[?], images: String[]): String = render(tokens(kinds, images), true)
 }

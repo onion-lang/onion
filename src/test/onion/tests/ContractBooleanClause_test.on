@@ -1,0 +1,113 @@
+import {
+  onion.compiler.CompileError
+  onion.compiler.CompilerConfig
+  onion.compiler.ContractMode
+  regression.CompilerSuite
+}
+
+/**
+ * A contract clause that is not a Boolean condition (#2605, item 8). It stays E0000, but the
+ * message says the clause must be a condition and shows one, instead of "consider a cast"
+ * (no cast turns an `Int` into a condition) or the type-parameter hint meant for casts.
+ *
+ * Assertions use error codes and the clause written in backticks, which are the same in en
+ * and ja; never localized prose.
+ */
+class ContractBooleanClauseSpec extends CompilerSuite {
+  def compile(source: String): List[CompileError] =
+    errorsWith(new CompilerConfig(["."], null, "UTF-8", "", 10).withRunContracts(false).withContracts(ContractMode::Check), source, "B.on")
+
+  def single(source: String): CompileError = {
+    val errs = compile(source)
+    assert(errs.size == 1, joinedMessages(errs, "\n"))
+    return errs[0]
+  }
+
+  def method(clause: String, params: String = "x: Int"): String = """class K {
+public:
+  static def f(#{params}): Int #{clause} { return 1 }
+}
+println(1)"""
+
+public:
+  def this {
+    // a non-Boolean contract clause
+    test("an Int `requires` says the clause is a condition, with an example, and no cast advice") {
+      val e = single(method("requires x"))
+      assertEquals(e.errorCodeOrNull(), "E0000")
+      assert(e.message().contains("`requires n > 0`"), e.message())
+      assert(!e.message().contains("cast"), e.message())
+      assert(!e.message().contains("キャスト"), e.message())
+    }
+
+    test("an `ensures result` on an Int method names `ensures`") {
+      val e = single(method("ensures result"))
+      assertEquals(e.errorCodeOrNull(), "E0000")
+      assert(e.message().contains("`ensures n > 0`"), e.message())
+    }
+
+    test("a String `requires` gets the same hint") {
+      val e = single(method("requires s", "s: String"))
+      assertEquals(e.errorCodeOrNull(), "E0000")
+      assert(e.message().contains("`requires s != null`"), e.message())
+    }
+
+    test("a type-parameter `requires` gets the clause hint, not the cast hint") {
+      val src = """class K {
+public:
+  static def f[T](t: T): Int requires t { return 1 }
+}
+println(1)"""
+      val e = single(src)
+      assertEquals(e.errorCodeOrNull(), "E0000")
+      assert(e.message().contains("`requires n > 0`"), e.message())
+      assert(!e.message().contains("Generic.Case"), e.message())
+    }
+
+    test("a literal `requires null` gets the clause hint, not cast advice") {
+      val e = single(method("requires null"))
+      assertEquals(e.errorCodeOrNull(), "E0000")
+      assert(e.message().contains("`requires n > 0`"), e.message())
+      assert(!e.message().contains("cast"), e.message())
+      assert(!e.message().contains("キャスト"), e.message())
+    }
+
+    test("an `ensures null` names `ensures`") {
+      val e = single(method("ensures null"))
+      assertEquals(e.errorCodeOrNull(), "E0000")
+      assert(e.message().contains("`ensures n > 0`"), e.message())
+    }
+
+    test("an `invariant` names `invariant`") {
+      val src = """class C {
+  var n: Int
+  invariant n
+public:
+  def this { n = 0 }
+}
+println(new C())"""
+      val e = single(src)
+      assertEquals(e.errorCodeOrNull(), "E0000")
+      assert(e.message().contains("`invariant n > 0`"), e.message())
+    }
+
+    // a Boolean clause is unchanged
+    test("Boolean and a boxed java.lang.Boolean compile") {
+      val src = """import { java.lang.Boolean as JB }
+class K {
+public:
+  static def f(b: Boolean): Int requires b { return 1 }
+  static def g(j: JB): Int requires j { return 1 }
+}
+println(K::f(true))"""
+      assert(compile(src).isEmpty(), joinedMessages(compile(src), "\n"))
+    }
+
+    test("a nullable Boolean is still the null-safety error E0070") {
+      val e = single(method("requires j", "j: Boolean?"))
+      assertEquals(e.errorCodeOrNull(), "E0070")
+    }
+  }
+}
+
+new ContractBooleanClauseSpec().run()

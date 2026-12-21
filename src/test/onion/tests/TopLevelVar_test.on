@@ -1,0 +1,113 @@
+import {
+  java.lang.reflect.Method
+  onion.compiler.OnionClassLoader
+  regression.CompilerSuite
+}
+
+/**
+ * A mutable top-level `var` must have SINGLE storage. Before the fix, the #165
+ * local-first promotion gave a `var` two backing stores -- later top-level statements
+ * wrote the local, top-level `def`s wrote the mirrored field -- and they silently
+ * diverged (the classic miscompilation: `bump()` twice, then read, saw 0 not 2).
+ * A `var` (no M_FINAL) is now promoted FIELD-ONLY so both defs and later top-level
+ * statements resolve the name to the same field. `val` keeps local-first (see
+ * TopLevelValSpec) for smart-cast.
+ *
+ * These are script-style programs (top-level statements + defs, no explicit `main`);
+ * the shared top-level `var` is promoted to a public static field of the script's
+ * synthetic class. We run the synthetic `main` (executing the top-level statements and
+ * the def calls) and then read that field reflectively -- a value-level check that is
+ * independent of stdout.
+ */
+class TopLevelVarSpec extends CompilerSuite {
+  /** Compile+run the script-style source, then read the promoted static field `name`. */
+  def runAndReadField(source: String, name: String): Object {
+    val result = compileDetailed(source, "TopLevelVar.on", 10)
+    assert(!result.hasErrors(), "failed to compile: " + joinedMessages(result.allErrors(), "; "))
+    val loader = new OnionClassLoader(getClass().getClassLoader(), ["."], result.classes())
+    // The synthetic script class is the one carrying `main(String[])`.
+    foreach c in result.classes() {
+      val candidate = Class::forName(c.className(), true, loader)
+      val main = mainOf(candidate)
+      if main != null {
+        val arguments = new Object[1]
+        arguments[0] = new String[0]
+        main.invoke(null, arguments)
+        return candidate.getField(name).get(null)
+      }
+    }
+    throw new AssertionError("no synthetic main class found")
+  }
+
+  def mainOf(candidate: Class[?]): Method? {
+    try { return candidate.getMethod("main", new String[0].getClass()) } catch ignored: NoSuchMethodException { return null }
+  }
+
+public:
+  def this {
+    // top-level var single-storage
+    test("sees a def's mutation of a top-level var from a later top-level read") {
+      // var calls; def bump() increments it; two top-level bump() calls -> field is 2.
+      assertEquals(runAndReadField(
+        """
+var calls: Int = 0
+def bump(): void { calls = calls + 1 }
+bump()
+bump()
+""",
+        "calls"
+      ), 2)
+    }
+
+    test("sees a top-level statement's write of a var from inside a def") {
+      // top-level `c = 5`, then def get() reads the same field.
+      assertEquals(runAndReadField(
+        """
+var c: Int = 0
+def get(): Int = c
+c = 5
+""",
+        "c"
+      ), 5)
+    }
+
+    test("still handles a top-level-only var (no def) correctly") {
+      assertEquals(runAndReadField(
+        """
+var c: Int = 0
+c = c + 1
+c = c + 1
+""",
+        "c"
+      ), 2)
+    }
+
+    test("keeps def writes, def reads and top-level reads all agreeing") {
+      // def set(10) then top-level `c = c + 5` -> single store ends at 15.
+      assertEquals(runAndReadField(
+        """
+var c: Int = 0
+def set(n: Int): void { c = n }
+def get(): Int = c
+set(10)
+c = c + 5
+""",
+        "c"
+      ), 15)
+    }
+
+    test("supports ++ on a top-level var (post-increment through the field)") {
+      assertEquals(runAndReadField(
+        """
+var n: Int = 0
+def bump(): void { n++ }
+bump()
+bump()
+""",
+        "n"
+      ), 2)
+    }
+  }
+}
+
+new TopLevelVarSpec().run()

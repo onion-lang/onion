@@ -1,0 +1,40 @@
+import {
+  regression.ShellSuite
+}
+
+/**
+ * `Iterables::`, `Sets::` and `Maps::` were removed; their functions are methods on the
+ * value now (#3426). A call through the old class is still E0003, but the message says the
+ * class was removed and how to call it, instead of "add an import" and a name-similarity
+ * guess (`Int` for `Sets`, the script class for `Maps`).
+ */
+class RemovedHelperClassHintSpec extends ShellSuite {
+  val src: String = """import { java.util.HashSet }
+val s = new HashSet[Int]()
+println(Iterables::foldl([1, 2], 0, (a: Int, x: Int) -> a + x))
+println(Sets::union(s, s))
+println(Maps::invert(["a": 1]))
+"""
+
+public:
+  def this {
+    // a call through a removed helper class
+    test("is E0003 naming the removal and the value-method form, with no did-you-mean") {
+      val problems = errors(src, "aMain.on", 10)
+      assert(!problems.isEmpty(), "expected a compile failure")
+      val texts = problems.map { problem -> problem.message() }
+      assert(presentCodes(problems).filter { code -> code == "E0003" }.size() == 3, texts.toString())
+      foreach cls in ["Iterables", "Sets", "Maps"] {
+        val found = texts.filter { text -> text.contains(cls) }
+        assert(!found.isEmpty(), "no error names #{cls}")
+        val m = found[0]
+        assert(m.contains("#{cls}::"), m)
+        assert(m.contains("xs.foldl(0, f)"), m)
+        assert(!m.contains("import"), m)
+        assert(!m.contains("did you mean"), m)
+      }
+    }
+  }
+}
+
+new RemovedHelperClassHintSpec().run()

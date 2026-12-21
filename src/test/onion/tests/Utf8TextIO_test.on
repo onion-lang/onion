@@ -1,0 +1,136 @@
+import {
+  java.io.ByteArrayInputStream
+  java.io.InputStream
+  java.nio.charset.Charset
+  java.nio.charset.StandardCharsets
+  java.nio.file.Files as JFiles
+  java.nio.file.Path
+  onion.tools.ConsoleEncoding
+  regression.TempSuite
+}
+
+/**
+ * Onion's stdlib text I/O is UTF-8 on every JDK. JDK 18+ made UTF-8 the default charset
+ * (JEP 400); on JDK 17 the default is the platform charset -- MS932 under a Japanese Windows
+ * locale -- and every call that relied on it (`Files::readLines`, `writeLines`, `appendText`,
+ * `file"…".lines()`/`append()`, and the stdin readers in `IO`) read or wrote MS932 there.
+ *
+ * The byte-level assertions below fail on such a JDK 17 without the fix and pass everywhere
+ * with it; on a UTF-8 platform they pin the behaviour down.
+ */
+class Utf8TextIOSpec extends TempSuite {
+  val japanese: String = "日本語のテキスト、ｶﾀｶﾅ、①"
+
+  val utf8Bytes: Byte[] = (japanese + "\n").getBytes(StandardCharsets::UTF_8)
+
+  val charsetProperty: String = ConsoleEncoding::STDIN_ENCODING_PROPERTY
+
+  var savedIn: InputStream? = null
+
+  var savedProperty: String? = null
+
+  def tempFile(): Path = JFiles::createTempFile(scratch(), "onion-utf8-", ".txt")
+
+public:
+  override def beforeEach(): void {
+    super.beforeEach()
+    savedIn = System::in
+    savedProperty = System::getProperty(charsetProperty)
+    System::clearProperty(charsetProperty)
+  }
+
+  override def afterEach(): void {
+    System::setIn(savedIn!!)
+    val previous = savedProperty
+    if previous == null { System::clearProperty(charsetProperty) }
+    else { System::setProperty(charsetProperty, previous) }
+    super.afterEach()
+  }
+
+  def this {
+    // onion.Files text I/O
+    test("readLines decodes UTF-8") {
+      val f = tempFile()
+      JFiles::write(f, (japanese + """
+second
+""").getBytes(StandardCharsets::UTF_8))
+      assertEquals(onion.Files::readLines(f.toString()).toList, [japanese, "second"])
+    }
+
+    test("writeLines and appendText encode UTF-8") {
+      val f = tempFile()
+      onion.Files::writeLines(f.toString(), [japanese])
+      onion.Files::appendText(f.toString(), "追記")
+      val expected = (japanese + System::lineSeparator() + "追記").getBytes(StandardCharsets::UTF_8)
+      assertEquals(JFiles::readAllBytes(f).toList, expected.toList)
+    }
+
+    test("readText and writeText default to UTF-8 and keep their explicit-charset overloads") {
+      val f = tempFile()
+      onion.Files::writeText(f.toString(), japanese)
+      assertEquals(JFiles::readAllBytes(f).toList, japanese.getBytes(StandardCharsets::UTF_8).toList)
+      assertEquals(onion.Files::readText(f.toString()), japanese)
+
+      val sjis = Charset::forName("Shift_JIS")
+      onion.Files::writeText(f.toString(), "日本語", sjis)
+      assertEquals(JFiles::readAllBytes(f).toList, "日本語".getBytes(sjis).toList)
+      assertEquals(onion.Files::readText(f.toString(), sjis), "日本語")
+    }
+
+    test("""file"…" lines() and append() go through the same UTF-8 path""") {
+      val f = tempFile()
+      val resource = new onion.FileResource(f.toString())
+      resource.write(japanese + "\n")
+      resource.append("末尾\n")
+      assertEquals(JFiles::readAllBytes(f).toList, (japanese + """
+末尾
+""").getBytes(StandardCharsets::UTF_8).toList)
+      assertEquals(resource.lines().toList, [japanese, "末尾"])
+    }
+
+    // onion.IO standard input
+    test("decodes UTF-8 when no launcher chose a charset") {
+      System::setIn(new ByteArrayInputStream(utf8Bytes))
+      assertEquals(onion.IO::readLine(), japanese)
+    }
+
+    test("decodes with the charset the launcher recorded in onion.stdin.encoding") {
+      val ms932 = Charset::forName("MS932")
+      System::setProperty(charsetProperty, "MS932")
+      System::setIn(new ByteArrayInputStream("日本語\n".getBytes(ms932)))
+      assertEquals(onion.IO::readLine(), "日本語")
+    }
+
+    test("falls back to UTF-8 for an unsupported onion.stdin.encoding") {
+      System::setProperty(charsetProperty, "no-such-charset")
+      System::setIn(new ByteArrayInputStream(utf8Bytes))
+      assertEquals(onion.IO::readLine(), japanese)
+    }
+
+    test("readAll decodes UTF-8 and keeps what readLine already buffered") {
+      System::setIn(new ByteArrayInputStream(("first\n" + japanese + "\nlast").getBytes(StandardCharsets::UTF_8)))
+      assertEquals(onion.IO::readLine(), "first")
+      assertEquals(onion.IO::readAll(), japanese + "\nlast")
+    }
+
+    test("onion.IO standard input: readLines decodes UTF-8") {
+      System::setIn(new ByteArrayInputStream((japanese + """
+二行目
+""").getBytes(StandardCharsets::UTF_8)))
+      assertEquals(onion.IO::readLines().toList, [japanese, "二行目"])
+    }
+
+    test("drops a leading BOM, and only a leading one (#3036)") {
+      System::setIn(new ByteArrayInputStream(("\ufeffline1\n\ufeffline2\n").getBytes(StandardCharsets::UTF_8)))
+      assertEquals(onion.IO::readLine(), "line1")
+      assertEquals(onion.IO::readLine(), "\ufeffline2")
+    }
+
+    test("drops a BOM that is the whole first chunk of readAll") {
+      System::setIn(new ByteArrayInputStream("\ufeff".getBytes(StandardCharsets::UTF_8)))
+      assertEquals(onion.IO::readAll(), "")
+    }
+  }
+}
+
+new Utf8TextIOSpec().run()

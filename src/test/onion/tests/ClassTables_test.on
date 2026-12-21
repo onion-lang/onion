@@ -1,0 +1,111 @@
+import {
+  java.util.ArrayList
+  onion.compiler.ClassTable
+  onion.compiler.MultiTable
+  onion.compiler.Named
+  onion.compiler.OrderedTable
+  onion.compiler.TypedAST
+  regression.CompilerSuite
+}
+
+class ClassTablesSpec extends CompilerSuite {
+  // The seed kept its overloads in scala.collection.mutable.HashMap. These are the entry ids that map
+  // gave after the last insertion below, and the digest of the ids after every insertion, one per line.
+  val seedOrder: String = [
+    "10,11,12,13,6,7,8,9,45,47,46,85,14,42,41,44,43,82,38,81,37,84,40,83,39,56,55,58,57",
+    "53,52,54,49,48,51,50,0,2,1,3,67,66,69,25,68,65,64,20,63,19,22,21,60,16,59,15,62,18,61",
+    "17,4,24,23,78,77,80,36,79,35,76,75,31,74,30,33,32,71,27,70,26,73,29,72,28,5,34"
+  ].join(",")
+  val seedTrace: String = "dc1f9eb9a8388baa63d92d242155d918c684b0f838c22aa9d2d1537dcf82d59a"
+
+  def order(table: MultiTable[Entry]): String = table.values().map { it -> it.id() }.join(",")
+
+public:
+  def this {
+    test("ordered lookups replace an entry without moving it or changing earlier views") {
+      val table = new OrderedTable[Entry]()
+      val a = new Entry("a", 1)
+      val b = new Entry("b", 2)
+      table.add(a)
+      table.add(b)
+      val before = table.values()
+      val next = new Entry("a", 3)
+      table.add(next)
+      assertEquals(before, [a, b])
+      assertEquals(table.values(), [next, b])
+      assertEquals(table.getOrNull("a"), next)
+      assertEquals(table.getOrNull("absent"), null)
+      assertEquals(table.size(), 2)
+    }
+
+    test("overload lookup preserves old lists and reuses the full list until a write") {
+      val table = new MultiTable[Entry]()
+      val first = new Entry("run", 1)
+      val second = new Entry("run", 2)
+      assert(!table.add(first))
+      val before = table.get("run")
+      val all = table.values()
+      assert(table.get("absent").isEmpty())
+      assert(table.values() === all)
+      assert(table.add(second))
+      assertEquals(before, [first])
+      assertEquals(all, [first])
+      assertEquals(table.get("run"), [first, second])
+      assertEquals(table.values(), [first, second])
+      intercept(UnsupportedOperationException::class) { table.get("run").clear() }
+    }
+
+    test("method traversal agrees with the seed across resizes, overloads and colliding names") {
+      val table = new MultiTable[Entry]()
+      val names = new ArrayList[String](["Aa", "BB", "Aa", "foo", "copy", "toString"])
+      foreach i in 1..80 { names.add("method#{i}") }
+      val trace = new StringBuilder()
+      foreach id in 0..<names.size() {
+        table.add(new Entry(names[id], id))
+        trace.append(order(table)).append("\n")
+      }
+      assertEquals(order(table), seedOrder)
+      assertEquals(Hash::sha256(trace.toString()), seedTrace)
+    }
+
+    test("shared classes and their arrays have a single identity across compilations") {
+      val first = new ClassTable("", ClassTable::shared())
+      val second = new ClassTable("", ClassTable::shared())
+      val text = first.loadRequired("java.lang.String")
+      assert(second.loadRequired("java.lang.String") === text)
+      assert(first.loadArray(text, 1) === second.loadArray(text, 1))
+      assert(first.loadDottedOrNull("java.util.Map.Entry") === first.loadRequired("java.util.Map$Entry"))
+      assertEquals(first.loadOrNull("java.lang.DoesNotExist"), null)
+      assertEquals(first.loadOrNull("java.lang.DoesNotExist"), null)
+    }
+
+    test("a compiler source under onion.* cannot seed the next run's shared array cache") {
+      val name = "onion.compiler.RecompiledComponent"
+      val first = TypedAST.ClassDefinition::newClass(0, name)
+      val next = TypedAST.ClassDefinition::newClass(0, name)
+      val table = ClassTable::shared()
+      val a = table.loadArray(first, 1)
+      val b = table.loadArray(next, 1)
+      assert(a.component === first)
+      assert(b.component === next)
+      assert(a !== b)
+    }
+
+    test("applied types retain a stable cache key when a caller reuses an argument list") {
+      val owner = TypedAST.ClassDefinition::newClass(0, "Pair")
+      val args = new java.util.ArrayList[TypedAST.Type]()
+      args.add(TypedAST.BasicType::INT)
+      args.add(TypedAST.BasicType::LONG)
+      val pair = TypedAST.AppliedClassType::apply(owner, args)
+      args.set(0, TypedAST.BasicType::DOUBLE)
+      assert(pair.typeArguments()[0] === TypedAST.BasicType::INT)
+      assert(!(TypedAST.AppliedClassType::apply(owner, args) === pair))
+      args.set(0, TypedAST.BasicType::INT)
+      assert(TypedAST.AppliedClassType::apply(owner, args) === pair)
+    }
+  }
+}
+
+record Entry(name: String, id: Int) conforms Named
+
+new ClassTablesSpec().run()

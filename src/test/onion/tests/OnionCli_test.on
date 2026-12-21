@@ -1,0 +1,242 @@
+import {
+  java.io.ByteArrayOutputStream
+  java.io.PrintStream
+  java.nio.file.Files
+  java.nio.file.Path
+  java.nio.file.Paths
+  java.util.ArrayList
+  java.util.Arrays
+  onion.tools.LegacyCommands
+  onion.tools.OnionCli
+  onion.tools.ScriptRunner
+  onion.tools.project.ProjectCommands
+  regression.Invocation
+  regression.ProjectSuite
+}
+
+record ProjectCall(command: String, cwd: Path, verbose: Boolean, args: List[String], report: Path?)
+
+class RecordedLegacy conforms LegacyCommands {
+  val scripts: List[List[String]] = new ArrayList[List[String]]()
+  val repls: List[List[String]] = new ArrayList[List[String]]()
+public:
+  var scriptCode: Int = 0
+  def this(code: Int) { scriptCode = code }
+  def script(args: String[]): Int {
+    scripts.add(Arrays::asList(args))
+    return scriptCode
+  }
+  def repl(args: String[]): Int {
+    repls.add(Arrays::asList(args))
+    return 17
+  }
+  def scriptCalls(): List[List[String]] = scripts
+  def replCalls(): List[List[String]] = repls
+}
+
+class RecordedProjects extends ProjectCommands {
+  val events: List[ProjectCall] = new ArrayList[ProjectCall]()
+public:
+  def this {}
+  def calls(): List[ProjectCall] = events
+  def create(name: String, cwd: Path, _out: PrintStream, _err: PrintStream): Int {
+    events.add(new ProjectCall("new", cwd, false, [name], null))
+    return 0
+  }
+  def build(cwd: Path, verbose: Boolean, _out: PrintStream, _err: PrintStream): Int {
+    events.add(new ProjectCall("build", cwd, verbose, [], null))
+    return 0
+  }
+  def run(cwd: Path, verbose: Boolean, args: String[], _out: PrintStream, _err: PrintStream): Int {
+    events.add(new ProjectCall("run", cwd, verbose, Arrays::asList(args), null))
+    return 0
+  }
+  def test(cwd: Path, verbose: Boolean, _out: PrintStream, _err: PrintStream, report: Path?): Int {
+    events.add(new ProjectCall("test", cwd, verbose, [], report))
+    return 0
+  }
+  def clean(cwd: Path, _out: PrintStream, _err: PrintStream): Int {
+    events.add(new ProjectCall("clean", cwd, false, [], null))
+    return 0
+  }
+}
+
+record Dispatch(result: Invocation, legacy: RecordedLegacy, calls: List[ProjectCall])
+
+class OnionCliSpec extends ProjectSuite {
+  def dispatch(args: List[String], cwd: Path, scriptCode: Int = 0): Dispatch {
+    val legacy = new RecordedLegacy(scriptCode)
+    val projects = new RecordedProjects()
+    val result = capture((out: PrintStream, err: PrintStream) -> OnionCli::run(args.toArray(new String[0]), cwd, out, err, legacy, projects))
+    return new Dispatch(result, legacy, projects.calls())
+  }
+
+  def usage(args: List[String], expected: String): void {
+    val d = dispatch(args, scratch())
+    assertEquals(d.result().exitCode(), 2)
+    assertEquals(d.result().stdout(), "")
+    assert(d.result().stderr().contains("Usage:"))
+    assert(d.result().stderr().contains(expected))
+    assert(d.calls().isEmpty())
+  }
+
+public:
+  def this {
+    test("no arguments report unified project usage on stderr") {
+      val d = dispatch([], scratch())
+      val result = d.result()
+      assertEquals(result.exitCode(), 2)
+      assertEquals(result.stdout(), "")
+      assert(result.stderr().contains("Usage:"))
+      assert(result.stderr().contains("onion new <name>"))
+      assert(result.stderr().contains("onion run [--verbose] [-- <arguments...>]"))
+      assert(d.legacy().scriptCalls().isEmpty())
+      assert(d.legacy().replCalls().isEmpty())
+      assert(d.calls().isEmpty())
+    }
+    test("project command words are reserved when they are the exact first argument") {
+      foreach command in ["new", "build", "run", "test", "clean"] {
+        val d = dispatch([command], scratch())
+        assertEquals(d.result().exitCode(), if command == "new" { 2 } else { 0 })
+        assert(d.legacy().scriptCalls().isEmpty())
+      }
+    }
+    test("near matches and leading script-runner options delegate unchanged") {
+      foreach args in [["new.on", "build"], ["builder", "run"], ["--run", "clean"],
+                       ["--help"], ["--version"], ["--verbose", "build", "--flag"]] {
+        val d = dispatch(args, scratch())
+        assertEquals(d.result().exitCode(), 0)
+        assertEquals(d.legacy().scriptCalls(), [args])
+        assert(d.calls().isEmpty())
+      }
+    }
+    test("repl delegates all remaining arguments and returns its exit code") {
+      val d = dispatch(["repl", "--history", "shared"], scratch())
+      assertEquals(d.result().exitCode(), 17)
+      assertEquals(d.legacy().replCalls(), [["--history", "shared"]])
+      assert(d.legacy().scriptCalls().isEmpty())
+      assert(d.calls().isEmpty())
+    }
+    test("a script path delegates unchanged and returns the legacy exit code") {
+      val args = ["sample.on", "new", "--verbose"]
+      val d = dispatch(args, scratch(), -1)
+      assertEquals(d.result().exitCode(), -1)
+      assertEquals(d.legacy().scriptCalls(), [args])
+      assert(d.legacy().replCalls().isEmpty())
+    }
+    test("new creates a project and reports success only on stdout") {
+      val result = invoke(["new", "hello"], scratch())
+      assertEquals(result.exitCode(), 0)
+      assert(Files::isRegularFile(scratch().resolve("hello/onion.toml")))
+      assert(result.stdout().contains("hello"))
+      assertEquals(result.stderr(), "")
+    }
+    test("new rejects missing and extra names as usage errors") {
+      usage(["new"], "onion new <name>")
+      usage(["new", "one", "two"], "onion new <name>")
+    }
+    test("new reports scaffold failures as project failures on stderr") {
+      Files::createDirectory(scratch().resolve("hello"))
+      val result = invoke(["new", "hello"], scratch())
+      assertEquals(result.exitCode(), 1)
+      assertEquals(result.stdout(), "")
+      assert(result.stderr().contains("error:"))
+    }
+    test("build and test accept one optional verbose flag") {
+      val buildDir = Files::createDirectory(scratch().resolve("build"))
+      val build = dispatch(["build", "--verbose"], buildDir)
+      val tests = dispatch(["test"], scratch())
+      assertEquals(build.result().exitCode(), 0)
+      assertEquals(build.calls(), [new ProjectCall("build", buildDir, true, [], null)])
+      assertEquals(tests.result().exitCode(), 0)
+      assertEquals(tests.calls(), [new ProjectCall("test", scratch(), false, [], null)])
+    }
+    test("run accepts verbose before the separator and passes later arguments verbatim") {
+      val args = ["--verbose", "new", "", "--"]
+      val d = dispatch(["run", "--verbose", "--", "--verbose", "new", "", "--"], scratch())
+      assertEquals(d.result().exitCode(), 0)
+      assertEquals(d.calls(), [new ProjectCall("run", scratch(), true, args, null)])
+    }
+    test("run accepts an empty separator and defaults verbose to false") {
+      val d = dispatch(["run", "--"], scratch())
+      assertEquals(d.result().exitCode(), 0)
+      assertEquals(d.calls(), [new ProjectCall("run", scratch(), false, [], null)])
+    }
+    test("run rejects arguments before the separator as usage errors") {
+      foreach args in [["run", "argument"], ["run", "--verbose", "argument"], ["run", "--verbose", "--verbose"], ["run", "--unknown"]] {
+        usage(args, "onion run [--verbose] [-- <arguments...>]")
+      }
+    }
+    test("other project commands reject unknown options and misplaced arguments") {
+      foreach args in [["new", "--verbose"], ["build", "--unknown"], ["build", "--verbose", "--verbose"], ["test", "--"], ["clean", "--verbose"]] {
+        usage(args, "error:")
+      }
+    }
+    test("clean outside a project reports project discovery failure on stderr") {
+      val result = invoke(["clean"], scratch())
+      assertEquals(result.exitCode(), 1)
+      assertEquals(result.stdout(), "")
+      assert(result.stderr().contains("Could not find onion.toml"))
+    }
+    test("ScriptRunner runMain preserves help, version, watch usage, and empty-invocation exit behavior") {
+      val saved = System::out
+      val buffer = new ByteArrayOutputStream()
+      try (val out = new PrintStream(buffer, true, "UTF-8")) {
+        try {
+          System::setOut(out)
+          assertEquals(ScriptRunner::runMain(["--help"].toArray(new String[0])), 0)
+          assertEquals(ScriptRunner::runMain(["--version"].toArray(new String[0])), 0)
+          assertEquals(ScriptRunner::runMain(new String[0]), -1)
+          assertEquals(ScriptRunner::runMain(["--watch"].toArray(new String[0])), 0)
+        } finally { System::setOut(saved) }
+      }
+      val output = text(buffer)
+      assert(output.contains("Usage: onion [options] <source_file>"))
+      assert(output.contains("Onion Script Runner version " + ScriptRunner::VERSION))
+      foreach flag in ["--effects", "--stacktrace", "--watch"] { assert(output.contains(flag)) }
+    }
+    test("ScriptRunner runMain reports a script's exception instead of rethrowing it") {
+      val file = write(scratch(), "explodes.on", """class Explodes {
+public:
+  static def main(args: String[]): void {
+    throw new RuntimeException("boom");
+  }
+}
+""").toString()
+      val buffer = new ByteArrayOutputStream()
+      val saved = System::err
+      try (val err = new PrintStream(buffer, true, "UTF-8")) {
+        try {
+          System::setErr(err)
+          val args = ["--verbose", "--Wno", "unused-parameter", file]
+          assertEquals(ScriptRunner::runMain(args.toArray(new String[0])), 1)
+        } finally { System::setErr(saved) }
+      }
+      assert(text(buffer).contains("boom"))
+      assert(text(buffer).contains("--stacktrace"))
+      val rethrown = intercept(RuntimeException::class) {
+        val args = ["--verbose", "--stacktrace", "--Wno", "unused-parameter", file]
+        // The flag is a system property, which the suites that follow would inherit.
+        try { ScriptRunner::runMain(args.toArray(new String[0])) }
+        finally { System::clearProperty("onion.stacktrace") }
+      }
+      assertEquals(rethrown.getMessage(), "boom")
+    }
+    test("test passes --report-xml through, in either order with --verbose") {
+      val cwd = Paths::get("/tmp/report").toAbsolutePath()
+      val report = Paths::get("out/junit.xml")
+      foreach args in [["test", "--report-xml", "out/junit.xml"], ["test", "--report-xml", "out/junit.xml", "--verbose"],
+                       ["test", "--verbose", "--report-xml", "out/junit.xml"]] {
+        assertEquals(dispatch(args, cwd).calls(), [new ProjectCall("test", cwd, args.contains("--verbose"), [], report)])
+      }
+    }
+    test("test rejects --report-xml without a path rather than writing somewhere arbitrary") {
+      val d = dispatch(["test", "--report-xml"], scratch())
+      assertEquals(d.result().exitCode(), 2)
+      assert(d.result().stderr().contains("--report-xml"))
+      assert(d.calls().isEmpty())
+    }
+  }
+}
+
+new OnionCliSpec().run()

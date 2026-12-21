@@ -1,0 +1,77 @@
+import {
+  java.util.ArrayList
+  onion.compiler.AST
+  onion.compiler.parser.OnionParser
+  regression.ShellSuite
+}
+
+/**
+ * `Type::class` is the `java.lang.Class` object of a class type, typed `Class[Type]`.
+ * A basic type keyword names its boxed class (`Int::class` is `java.lang.Integer`), as it
+ * does before any other `::`.
+ */
+class ClassLiteralSpec extends ShellSuite {
+  val program: String = """import { java.util.* }
+class Box {
+public:
+  def this { }
+}
+class Test1 {
+public:
+  static def main(args: String[]): Int {
+    val s: Class[String] = String::class
+    var score = 0
+    if s.getName() == "java.lang.String" { score += 1 }
+    if Int::class.getName() == "java.lang.Integer" { score += 2 }
+    if java.util.ArrayList::class.getSimpleName() == "ArrayList" { score += 4 }
+    if List::class.isInterface() { score += 8 }
+    if Box::class.getName() == "Box" { score += 16 }
+    if Map.Entry::class.getName() == "java.util.Map$Entry" { score += 32 }
+    if String::class === "x".getClass() { score += 64 }
+    val all = [String::class, Box::class]
+    return score + all.size * 1000
+  }
+}
+"""
+
+public:
+  def this {
+    // a class literal
+    test("loads the class object of a plain, qualified, nested, generic or boxed type") {
+      assertSuccess(2127, runScript(program, "ClassLiterals.on"))
+    }
+
+    test("is accepted by the handwritten parser") {
+      val unit = try { OnionParser::parse(program) } catch f: OnionParser.Fail { throw new AssertionError("the handwritten parser rejected the program: #{f}") }
+      val types = new ArrayList[String]()
+      foreach top in unit.toplevelsList() { if top is AST.ClassDeclaration { types.add((top as AST.ClassDeclaration).name()) } }
+      assertEquals(types, ["Box", "Test1"])
+    }
+
+    test("is typed Class of its own type") {
+      val result = runScript("""class Test1 {
+public:
+  static def main(args: String[]): Int {
+    val c: Class[String] = Integer::class
+    return 0
+  }
+}
+""", "ClassLiteralType.on")
+      assertFailure(-1, result)
+    }
+
+    test("reports a type that does not exist") {
+      val result = runScript("""class Test1 {
+public:
+  static def main(args: String[]): Int {
+    val c = NoSuchType::class
+    return 0
+  }
+}
+""", "ClassLiteralMissing.on")
+      assertFailure(-1, result)
+    }
+  }
+}
+
+new ClassLiteralSpec().run()

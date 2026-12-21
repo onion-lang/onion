@@ -55,6 +55,25 @@ public:
     }
   }
 
+  /** Run an action with stdout and stderr captured together, line ends normalized. */
+  def captureOutput(action: () -> Object?): CapturedOutput {
+    val bytes = new ByteArrayOutputStream()
+    val stream = new PrintStream(bytes, true, "UTF-8")
+    val stdout = System::out
+    val stderr = System::err
+    try {
+      System::setOut(stream)
+      System::setErr(stream)
+      val value: Object? = action()
+      stream.flush()
+      return new CapturedOutput(value, bytes.toString("UTF-8").replace("\r\n", "\n"))
+    } finally {
+      System::setOut(stdout)
+      System::setErr(stderr)
+      stream.close()
+    }
+  }
+
   def successText(result: ShellOutcome): String {
     assert(result.succeeded(), "Shell failed with code " + result.code())
     assert(result.value() is String)
@@ -75,3 +94,5 @@ public:
 }
 
 record CapturedScript(result: ShellOutcome, output: String)
+
+record CapturedOutput(value: Object?, text: String)

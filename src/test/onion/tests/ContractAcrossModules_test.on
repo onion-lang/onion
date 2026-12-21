@@ -1,0 +1,112 @@
+import {
+  java.nio.file.Files
+  java.nio.file.Path
+  java.util.ArrayList
+  onion.compiler.CompilerConfig
+  onion.compiler.ContractMode
+  onion.compiler.pipeline.CompilationResult
+  onion.compiler.WarningLevel
+  onion.tools.project.OnionProjectFiles
+  regression.ShellSuite
+}
+
+/**
+ * A contract crosses a module boundary (RFC #2557): module A is compiled to class files, and module B
+ * is compiled separately against them. B sees A's contracts only if they were written into A's class
+ * files and read back.
+ */
+class ContractAcrossModulesSpec extends ShellSuite {
+  val built: List[Path] = new ArrayList[Path]()
+
+  /** Compile `src` to a directory of class files and return the directory. */
+  def build(src: String): Path {
+    val dir = Files::createTempDirectory("onion-module-a").toRealPath()
+    built.add(dir)
+    val result = compileWith(new CompilerConfig(["."], null, "UTF-8", "", 10).withContracts(ContractMode::Check), src, "A.on")
+    assert(!result.hasErrors(), "module A did not compile: #{joinedMessages(result.allErrors(), "\n")}")
+    foreach c in result.classes() {
+      val f = dir.resolve(c.className().replace('.', '/') + ".class")
+      Files::createDirectories(f.getParent())
+      Files::write(f, c.content())
+    }
+    return dir
+  }
+
+  /** Compile `src` as module B against the class files in `classes`; returns the result and what `--verbose` printed. */
+  def compileAgainst(classes: Path, src: String): ModuleB {
+    val config = new CompilerConfig([classes.toString(), "."], null, "UTF-8", "", 10).withVerbose(true).withWarningLevel(WarningLevel::On).withContracts(ContractMode::Check)
+    val captured = captureOutput { compileWith(config, src, "B.on") }
+    return new ModuleB(captured.value() as CompilationResult, captured.text())
+  }
+
+  val moduleA: String = """class Step {
+public:
+  def step(x: Int): Int
+    requires x >= 0 && x < 100
+    ensures result >= 0 && result < 100
+  { return x }
+}"""
+
+  val moduleB: String = """class Counter {
+  invariant n >= 0 && n < 1000
+  history n >= old(n)
+public:
+  var n: Int
+  def this { n = 0 }
+  def add(s: Step, k: Int): void
+    requires k >= 0 && k < 100
+  { if n < 1000 { n = n + s.step(k) } }
+}"""
+
+public:
+  def afterEach(): void {
+    foreach dir in built { new OnionProjectFiles().deleteTree(dir, dir.getParent()) }
+    built.clear()
+  }
+
+  def this {
+    test("proves a history in module B from a contract written in module A's class file") {
+      val dir = build(moduleA)
+      val b = """class Counter {
+  invariant n >= 0 && n < 1000
+  history n >= old(n)
+public:
+  var n: Int
+  def this { n = 0 }
+  def add(s: Step, k: Int): void
+    requires k >= 0 && k < 100
+  { if n < 1000 { n = n + s.step(k) } }
+}"""
+      val moduleB = compileAgainst(dir, b)
+      val err = moduleB.err()
+      assert(!moduleB.result().hasErrors(), moduleB.result().diagnostics().toString())
+      // proved, not merely silent: the call to the built Step.step was understood through its contract
+      assert(err.contains("[history] proved: Counter.add: n >= old(n)"), err)
+    }
+
+    test("does not prove it when module A's contract allows a negative result") {
+      val weak = """class Step {
+public:
+  def step(x: Int): Int
+    requires x >= 0 && x < 100
+    ensures result > -100 && result < 100
+  { return x }
+}"""
+      val err = compileAgainst(build(weak), moduleB).err()
+      assert(!err.contains("[history] proved: Counter.add"), err)
+    }
+
+    test("does not use a callee that module A built without a contract") {
+      val bare = """class Step {
+public:
+  def step(x: Int): Int { return x }
+}"""
+      val err = compileAgainst(build(bare), moduleB).err()
+      assert(!err.contains("[history] proved: Counter.add"), err)
+    }
+  }
+}
+
+record ModuleB(result: CompilationResult, err: String)
+
+new ContractAcrossModulesSpec().run()

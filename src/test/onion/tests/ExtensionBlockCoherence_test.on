@@ -1,0 +1,65 @@
+import {
+  regression.ShellSuite
+}
+
+/**
+ * Two `extension` blocks for the same receiver type within one compilation unit used to
+ * collide as a generic duplicate-class error (E0008), naming the internal mangled container
+ * class (`Extension$List_int`) rather than the type the user wrote, and leaving every method
+ * the second block declared silently unreachable -- reported, if at all, through an unrelated
+ * "method not found" at the call site (issue #2204). This asserts the dedicated E0102
+ * diagnostic instead, mirroring TypeClassCoherenceSpec's treatment of a duplicate `instance`.
+ */
+class ExtensionBlockCoherenceSpec extends ShellSuite {
+  def errorCodes(src: String): List[String] = errorCodes(src, "test.on", 10)
+
+public:
+  def this {
+    // extension block coherence
+    test("rejects two extension blocks for the same concrete instantiation (repro 1 of #2204)") {
+      assertFailure(-1, runScript("""extension List[Int] { def foo(): Int = 1 }
+extension List[Int] { def bar(): Int = 2 }
+def main(): void { val xs: List[Int] = [1,2,3]; IO::println(xs.bar()) }""", "None"))
+    }
+
+    test("reports the duplicate-extension-block message, bilingual, carrying E0102 (#2204)") {
+      // The receiver type renders the way the AST sees it pre-resolution -- a written
+      // `Int` is the primitive descriptor's own JVM-style name ("int"), matching the
+      // same pre-typing rendering used elsewhere (e.g. ExplicitTypeArgPrimitiveSpec).
+      val expected = onion.compiler.toolbox.MessageBundle::apply(
+        "error.semantic.duplicateExtensionBlock", "List[int]")
+      val messages = errorMessages(
+        """extension List[Int] { def foo(): Int = 1 }
+extension List[Int] { def bar(): Int = 2 }
+def main(): void { val xs: List[Int] = [1,2,3]; IO::println(xs.bar()) }""", "test.on", 10)
+      assert(messages.any { it -> it.contains(expected) }, "expected a message containing '#{expected}', got: #{messages}")
+    }
+
+    test("rejects the same non-generic type split across two blocks (repro 2 of #2204)") {
+      assertFailure(-1, runScript("""extension List { def tagA(): String = "A" }
+extension List { def tagB(): String = "B" }
+def main(): void { val xs: List[Int] = [1,2,3]; IO::println(xs.tagB()) }""", "None"))
+    }
+
+    test("names the exact code E0102, not the generic duplicate-class E0008") {
+      val codes = errorCodes(
+        """extension List { def tagA(): String = "A" }
+extension List { def tagB(): String = "B" }
+def main(): void { val xs: List[Int] = [1,2,3]; IO::println(xs.tagB()) }""")
+      assert(codes.contains("E0102"), "expected E0102 in diagnostics, got: #{codes}")
+      assert(!codes.contains("E0008"), "E0008 should no longer leak for this case, got: #{codes}")
+    }
+
+    test("allows distinct concrete instantiations of the same generic receiver to coexist") {
+      assertSuccess("3", runScript("""extension List[Int] { def tagInt(): String = "i" }
+extension List[String] { def tagStr(): String = "s" }
+def main(args: String[]): String { val xs: List[Int] = [1,2,3]; return "" + xs.size }""", "None"))
+    }
+
+    test("allows a single extension block to coexist peacefully (no false positive)") {
+      assertSuccess("OK", runScript("extension String { def shout(): String = this.toUpperCase() }\ndef main(args: String[]): String { return \"ok\".shout() }", "None"))
+    }
+  }
+}
+
+new ExtensionBlockCoherenceSpec().run()

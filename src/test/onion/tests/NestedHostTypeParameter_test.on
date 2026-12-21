@@ -1,0 +1,60 @@
+import { regression.CompilerSuite }
+
+/** Issue #3635: a nested type that uses its host's type parameter gets E0003 with a hint. */
+class NestedHostTypeParameterSpec extends CompilerSuite {
+  def errors(src: String): String =
+    errors(src, "t.on", 10).map { e -> e.toString() }.join("\n")
+
+public:
+  def this {
+    foreach use in ["record Holder(x: T)", "record Holder(x: List[T])", "record Holder(x: T?)", "class Holder { public: def get(): T = null }"] {
+      test("`#{use}` inside `class Box[T]` names Box and the fix") {
+        val out = errors("""class Box[T] {
+public:
+  #{use}
+}
+""")
+        assert(out.contains("E0003"), out)
+        assert(out.contains("`Box`"), out)
+        assert(out.contains("Holder[T]"), out)
+        assert(!out.contains("Int"), out)
+      }
+    }
+
+    test("a type two levels down still names the host that declares the parameter") {
+      val out = errors("""class Outer[K] {
+public:
+  class Mid {
+  public:
+    record Leaf(k: K)
+  }
+}
+""")
+      assert(out.contains("E0003"), out)
+      assert(out.contains("`Outer`"), out)
+      assert(out.contains("Leaf[K]"), out)
+    }
+
+    test("an unknown name in a top-level class gets no host hint") {
+      val out = errors("""class Box[T] {
+public:
+  def f(): U = null
+}
+""")
+      assert(out.contains("E0003"), out)
+      assert(!out.contains("Holder"), out)
+      assert(!out.contains("static"), out)
+    }
+
+    test("a nested type that declares its own parameter compiles") {
+      assertEquals(errors("""class Box[T] {
+public:
+  record Holder[T](x: T)
+  def wrap(v: T): Holder[T] = new Holder[T](v)
+}
+"""), "")
+    }
+  }
+}
+
+new NestedHostTypeParameterSpec().run()

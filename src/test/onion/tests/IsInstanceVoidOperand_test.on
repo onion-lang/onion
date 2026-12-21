@@ -1,0 +1,27 @@
+import { regression.CompilerSuite }
+
+/** `u() is T` on a void call is a compile error, not a VerifyError at class load (#2745). */
+class IsInstanceVoidOperandSpec extends CompilerSuite {
+  def errorCodes(source: String): List[String] = codesOrDefault(source, "Test.on", 10, "?")
+
+public:
+  def this {
+    // is on a void expression
+    test("is rejected with E0027") {
+      val errs = errorCodes("""def u(): void { }
+println(u() is Object)
+""")
+      assert(errs.contains("E0027"), errs.join("; "))
+    }
+
+    test("still accepts a primitive and a reference operand") {
+      assert(errorCodes("""val n: Int = 3
+println(n is Object)
+val s: String = "a"
+println(s is Object)
+""").isEmpty)
+    }
+  }
+}
+
+new IsInstanceVoidOperandSpec().run()

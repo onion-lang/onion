@@ -1,0 +1,69 @@
+import {
+  onion.compiler.CompileError
+  regression.CompilerSuite
+}
+
+/**
+ * Regression test for issue #2429: an empty `#{}` interpolation must be reported once, at
+ * the `#{`, as an empty interpolation. It was "unexpected end of file" at line 1 (or at no
+ * line at all), sending the reader after a missing brace that does not exist.
+ */
+class EmptyInterpolationDiagnosticSpec extends CompilerSuite {
+  def errorsOf(code: String): List[CompileError] {
+    val result = compileDetailed(code, "Test.on", 10)
+    assert(result.hasErrors(), "expected a syntax error")
+    return result.allErrors()
+  }
+
+  // Locale-agnostic: both message files name the `#{expr}` form the reader should write.
+  def assertEmptyAt(code: String, line: Int, column: Int, escapable: Boolean = true): void = {
+    val errors = errorsOf(code)
+    assert(errors.size == 1, "expected exactly one error, got: #{errors}")
+    val e = errors[0]
+    val at = e.location()
+    assert(at != null && at.line() == line && at.column() == column, "expected the error at #{line}:#{column} (the '#'), got: #{e}")
+    assert(e.message().contains("\#{expr}"), "expected the empty-interpolation message, got: #{e.message()}")
+    // Only an ordinary string can escape the '#'; a triple-quoted one has no escapes.
+    assert(e.message().contains("""\#{"#"}{}""") == escapable, "escape advice should be #{if escapable { "present" } else { "absent" }}: #{e.message()}")
+  }
+
+public:
+  def this {
+    // an empty #{} interpolation
+    test("is reported at the '#' on its own line, not at line 1") {
+      assertEmptyAt("""val n = 2
+println("a #{"#"}{} b")
+""", 2, 12)
+    }
+
+    test("is reported with a location when it is on the first line") {
+      assertEmptyAt("println(\"a \#{} b\")\n", 1, 12)
+    }
+
+    test("is reported when the braces hold only blanks") {
+      assertEmptyAt("""val n = 2
+val m = 3
+println("a #{"#"}{   } b")
+""", 3, 12)
+    }
+
+    test("is reported after an earlier, valid interpolation in the same string") {
+      assertEmptyAt("""val n = 2
+println("#{"#"}{n} and #{"#"}{}")
+""", 2, 19)
+    }
+
+    test("is reported in a triple-quoted string, on the line it is on") {
+      assertEmptyAt("val n = 2\nprintln(\"\"\"first\n  then \#{} here\"\"\")\n", 3, 8, escapable = false)
+    }
+
+    test("leaves a non-empty interpolation alone") {
+      val result = compileDetailed("""val n = 2
+println("a #{"#"}{ n } b")
+""", "Test.on", 10)
+      assert(!result.hasErrors(), "unexpected errors: #{joinedMessages(result.allErrors(), "\n")}")
+    }
+  }
+}
+
+new EmptyInterpolationDiagnosticSpec().run()

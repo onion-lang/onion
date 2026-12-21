@@ -1,0 +1,75 @@
+import {
+  regression.CompilerSuite
+}
+
+/**
+ * Tests for `() -> void` / `() -> Unit` function types.
+ */
+class FunctionVoidTypeSpec extends CompilerSuite {
+  def compile(source: String): void {
+    val found = compileDetailed(source, "Test.on", 10).diagnostics().errors()
+    assert(found.isEmpty(), "compilation errors: #{joinedMessages(found, ", ")}")
+  }
+
+public:
+  def this {
+    // Function types with void/Unit return
+    test("accepts () -> Unit as a parameter type") {
+      compile(
+        """def run(block: () -> Unit): void { block.call() }
+run(() -> { println("ok") })
+"""
+      )
+    }
+
+    test("accepts () -> void as a parameter type") {
+      compile(
+        """def run(block: () -> void): void { block.call() }
+run(() -> { println("ok") })
+"""
+      )
+    }
+
+    test("accepts (Int) -> Unit as a parameter type") {
+      compile(
+        """def run(block: (Int) -> Unit): void { block.call(42) }
+run((x: Int) -> { println(x) })
+"""
+      )
+    }
+
+    test("accepts () -> Unit as a variable type") {
+      compile(
+        """val f: () -> Unit = () -> { println("ok") }
+f.call()
+"""
+      )
+    }
+
+    test("accepts Int -> Unit as a parameter type (bare single-arg form)") {
+      compile(
+        """def run(block: Int -> Unit): void { block.call(42) }
+run((x: Int) -> { println(x) })
+"""
+      )
+    }
+
+    test("accepts Int -> void as a parameter type (bare single-arg form)") {
+      compile(
+        """def run(block: Int -> void): void { block.call(42) }
+run((x: Int) -> { println(x) })
+"""
+      )
+    }
+
+    test("accepts String -> void as a parameter type (bare single-arg form)") {
+      compile(
+        """def run(block: String -> void): void { block.call("hi") }
+run((s: String) -> { println(s) })
+"""
+      )
+    }
+  }
+}
+
+new FunctionVoidTypeSpec().run()

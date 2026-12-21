@@ -1,0 +1,39 @@
+import { regression.ShellSuite }
+
+/** Issue #3424: `String` and `java.lang.String` are one type, so an instance declared with
+  * one spelling is found by a `Trait[T]::m` call written with the other. */
+class InstanceJavaLangSpellingSpec extends ShellSuite {
+  def runAndCapture(source: String): String {
+    val run = captureScript(source, "None", [])
+    val text = run.output().replace("\r\n", "\n")
+    return if run.result().succeeded() { text } else { text + "FAILED" }
+  }
+
+  val t: String = "trait Show[T] { def show(x: T): String }"
+
+public:
+  def this {
+    // an instance spelled java.lang.String or String
+    test("is found by Show[String]::show when declared qualified") {
+      val src = [t, """instance Show[java.lang.String] { def show(x: String): String = "q" }""", """println(Show[String]::show("x"))"""].join("\n")
+      val out = runAndCapture(src)
+      assert(out == "q\n", out)
+    }
+
+    test("is found by Show[java.lang.String]::show when declared simple") {
+      val src = [t, """instance Show[String] { def show(x: String): String = "s" }""", """println(Show[java.lang.String]::show("x"))"""].join("\n")
+      val out = runAndCapture(src)
+      assert(out == "s\n", out)
+    }
+
+    test("is still found implicitly, and both spellings together are one duplicate") {
+      val ok = [t, """instance Show[java.lang.String] { def show(x: String): String = "q" }""", "def p[T: Show](x: T): String = Show[T]::show(x)", """println(p("x"))"""].join("\n")
+      assertEquals(runAndCapture(ok), "q\n")
+      val dup = [t, """instance Show[java.lang.String] { def show(x: String): String = "q" }""", """instance Show[String] { def show(x: String): String = "s" }"""].join("\n")
+      val out = runAndCapture(dup)
+      assert(out.contains("FAILED"), out)
+    }
+  }
+}
+
+new InstanceJavaLangSpellingSpec().run()

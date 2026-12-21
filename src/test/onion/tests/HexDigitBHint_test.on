@@ -1,8 +1,6 @@
 import {
   onion.compiler.toolbox.MessageBundle
   regression.CompilerSuite
-  java.io.StringReader
-  onion.compiler.parser.JJOnionParser
   onion.compiler.parser.OnionParser
 }
 
@@ -34,9 +32,9 @@ public:
     test("a hex literal ending in B can still fit a Byte slot") {
       assert(errors("val bs = new Byte[1]\nbs[0] = 0x1B\n", "Test.on", 10).isEmpty())
     }
-    test("both parsers agree on hex literals ending in B") {
+    test("a hex literal ending in B parses") {
       foreach src in ["val x: Int = 0xFFB\n", "val x = -0xAB\n", "val x = 0xab\n"] {
-        assertEquals(OnionParser::parse(src), new JJOnionParser(new StringReader(src)).unit())
+        assertEquals(OnionParser::parse(src).toplevelsList().size(), 1)
       }
     }
     test("the Byte range message does not suggest 0xFF") {

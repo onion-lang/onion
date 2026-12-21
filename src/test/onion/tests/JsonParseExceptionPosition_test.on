@@ -1,0 +1,42 @@
+import { regression.ShellSuite }
+
+/**
+ * `Json.JsonParseException` carries the character offset where parsing gave up via
+ * `getPosition()`, in addition to the usual `message()` — documented in
+ * docs/reference/stdlib.md and docs/ja/reference/stdlib.md but never exercised by a
+ * `shell.run` test case.
+ */
+class JsonParseExceptionPositionSpec extends ShellSuite {
+public:
+  def this {
+    test("getPosition() reports the offset where parsing failed") {
+      val result = runScript("""
+ static def main(args: String[]): Int {
+   try {
+     Json::parse("{bad json")
+     return -1
+   } catch e: Json.JsonParseException {
+     return e.getPosition()
+   }
+ }
+      """, "None")
+      assertSuccess(1, result)
+    }
+
+    test("message() and getPosition() are both usable on the caught exception") {
+      val result = runScript("""
+ static def main(args: String[]): String {
+   try {
+     Json::parse("not json")
+     return "no exception"
+   } catch e: Json.JsonParseException {
+     return e.message() + "|" + e.getPosition()
+   }
+ }
+      """, "None")
+      assert(successText(result).contains("|0"))
+    }
+  }
+}
+
+new JsonParseExceptionPositionSpec().run()

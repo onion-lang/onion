@@ -1,0 +1,486 @@
+import {
+  onion.compiler.AST
+  onion.compiler.parser.OnionParser
+  regression.AstBuilderSuite
+}
+
+/**
+ * Unit tests for the Rewriting phase of the Onion compiler.
+ *
+ * The Rewriting phase performs AST transformations before type checking,
+ * including desugaring of do notation and recursive rewriting of nested expressions.
+ */
+class RewritingSpec extends AstBuilderSuite {
+  /** The value of `result`, or of the return, in the rewritten method of a parsed class. */
+  def extractDoExpression(source: String): AST.Expression {
+    val rewritten = rewrite(parseUnit(source))
+    foreach element in firstMethod(rewritten).block().elementsList() {
+      if element is AST.LocalVariableDeclaration && element.name() == "result" { return element.init() }
+      if element is AST.ReturnExpression { return element.result() }
+    }
+    throw new AssertionError("Could not find do expression in rewritten AST")
+  }
+
+  def firstMember(unit: AST.CompilationUnit): AST.MemberDeclaration =
+    (unit.toplevelsList()[0] as AST.ClassDeclaration).sectionsList()[0].membersList()[0]
+
+  def firstMethod(unit: AST.CompilationUnit): AST.MethodDeclaration = firstMember(unit) as AST.MethodDeclaration
+
+  // What a rewritten node must look like. A node of another shape gives false.
+
+  def isInt(node: Object?, value: Int): Boolean =
+    node is AST.IntegerLiteral && (node as AST.IntegerLiteral).value() == value
+
+  def isTrue(node: Object?): Boolean =
+    node is AST.BooleanLiteral && (node as AST.BooleanLiteral).value()
+
+  def isId(node: Object?, name: String): Boolean =
+    node is AST.Id && (node as AST.Id).name() == name
+
+  def isNegate(node: Object?, inner: (Object?) -> Boolean): Boolean =
+    node is AST.Negate && inner((node as AST.Negate).term())
+
+  /** The only argument, when it is a closure. */
+  def onlyClosure(call: AST.MethodCall): AST.ClosureExpression? {
+    val args = call.argsList()
+    return if args.size() == 1 && args[0] is AST.ClosureExpression { args[0] as AST.ClosureExpression } else { null }
+  }
+
+  /** A method call with one closure argument. */
+  def isClosureCall(node: Object?, name: String): Boolean =
+    node is AST.MethodCall && (node as AST.MethodCall).name() == name && onlyClosure(node as AST.MethodCall) != null
+
+  def closureOf(node: Object?): AST.ClosureExpression = onlyClosure(node as AST.MethodCall)!!
+
+  def isStaticCall(node: Object?, name: String): Boolean =
+    node is AST.StaticMethodCall && (node as AST.StaticMethodCall).name() == name
+
+  def firstArgs(node: Object?): List[AST.Expression] = (node as AST.StaticMethodCall).argsList()
+
+  def typeOf(node: Object?): String = (node as AST.StaticMethodCall).typeRef().desc().toString()
+
+public:
+  def this {
+    // Do notation desugaring
+    test("desugars a single yield statement to M::successful(e)") {
+      // do[Future] { yield 42 } => Future::successful(42)
+      val source = """class Test {
+public:
+  def test(): Object {
+    val result = do[Future] { yield 42 };
+    return result
+  }
+}"""
+
+      val result = extractDoExpression(source)
+      assert(isStaticCall(result, "successful") && firstArgs(result).size() == 1 && isInt(firstArgs(result)[0], 42),
+        "Expected StaticMethodCall to Future::successful, got: #{result}")
+      assertEquals(typeOf(result), "Future")
+    }
+
+    test("desugars a single expression to M::successful(e)") {
+      // do[Future] { 42 } => Future::successful(42)
+      val source = """class Test {
+public:
+  def test(): Object {
+    val result = do[Future] { 42 };
+    return result
+  }
+}"""
+
+      val result = extractDoExpression(source)
+      assert(isStaticCall(result, "successful") && firstArgs(result).size() == 1 && isInt(firstArgs(result)[0], 42),
+        "Expected StaticMethodCall to Future::successful, got: #{result}")
+      assertEquals(typeOf(result), "Future")
+    }
+
+    test("desugars a binding followed by yield to a single map call") {
+      // do[Future] { x <- getX(); yield x }
+      // => getX().map((x) -> { x })   — map instead of bind+successful, so a
+      // monad only needs map/bind (which is what lets do[List] work)
+      val source = """class Test {
+public:
+  def test(): Object {
+    val result = do[Future] { x <- getX(); yield x };
+    return result
+  }
+}"""
+
+      val result = extractDoExpression(source)
+      assert(isClosureCall(result, "map") && (result as AST.MethodCall).target() is AST.UnqualifiedMethodCall,
+        "Expected MethodCall to map, got: #{result}")
+      assertEquals(closureOf(result).argsList()[0].name(), "x")
+    }
+
+    test("desugars multiple bindings to bind with a final map") {
+      // do[Future] { x <- getX(); y <- getY(); yield x + y }
+      // => getX().bind((x) -> { getY().map((y) -> { x + y }) })
+      val source = """class Test {
+public:
+  def test(): Object {
+    val result = do[Future] { x <- getX(); y <- getY(); yield x + y };
+    return result
+  }
+}"""
+
+      val result = extractDoExpression(source)
+      assert(isClosureCall(result, "bind"), "Expected MethodCall to bind, got: #{result}")
+      val outerClosure = closureOf(result)
+      assertEquals(outerClosure.argsList()[0].name(), "x")
+      val nested = outerClosure.body().elementsList()[0]
+      assert(isClosureCall(nested, "map"), "Expected nested MethodCall to map, got: #{nested}")
+      assertEquals(closureOf(nested).argsList()[0].name(), "y")
+    }
+
+    test("desugars intermediate expression as side-effect bind") {
+      // do[Future] { sideEffect(); yield 42 }
+      // => sideEffect().bind((_unused) -> { Future::successful(42) })
+      val source = """class Test {
+public:
+  def test(): Object {
+    val result = do[Future] { sideEffect(); yield 42 };
+    return result
+  }
+}"""
+
+      val result = extractDoExpression(source)
+      assert(isClosureCall(result, "bind"), "Expected MethodCall to bind with _unused arg, got: #{result}")
+      assertEquals(closureOf(result).argsList()[0].name(), "_unused")
+    }
+
+    test("rejects empty do expression at parse time") {
+      // Empty do expressions are rejected by the parser, not the rewriter
+      val source = """class Test {
+public:
+  def test(): Object {
+    return do[Future] { }
+  }
+}"""
+
+      intercept(OnionParser.Fail::class) { parseUnit(source) }
+    }
+
+    // Binary expression rewriting
+    test("passes through addition with recursive rewriting") {
+      val lhs = intLit(1)
+      val rhs = intLit(2)
+      val expr = add(lhs, rhs)
+      val result = rewriteExpression(expr)
+
+      assert(result is AST.Addition && isInt((result as AST.Addition).lhs(), 1) && isInt((result as AST.Addition).rhs(), 2),
+        "Expected Addition(1, 2), got: #{result}")
+    }
+
+    test("passes through subtraction with recursive rewriting") {
+      val lhs = intLit(10)
+      val rhs = intLit(5)
+      val expr = sub(lhs, rhs)
+      val result = rewriteExpression(expr)
+
+      assert(result is AST.Subtraction && isInt((result as AST.Subtraction).lhs(), 10) && isInt((result as AST.Subtraction).rhs(), 5),
+        "Expected Subtraction(10, 5), got: #{result}")
+    }
+
+    test("passes through assignment with recursive rewriting") {
+      val lhs = id("x")
+      val rhs = intLit(42)
+      val expr = assign(lhs, rhs)
+      val result = rewriteExpression(expr)
+
+      assert(result is AST.Assignment && isId((result as AST.Assignment).lhs(), "x") && isInt((result as AST.Assignment).rhs(), 42),
+        "Expected Assignment(x, 42), got: #{result}")
+    }
+
+    test("recursively rewrites nested binary expressions") {
+      // (1 + 2) * 3
+      val nested = add(intLit(1), intLit(2))
+      val expr = mul(nested, intLit(3))
+      val result = rewriteExpression(expr)
+
+      assert(result is AST.Multiplication && (result as AST.Multiplication).lhs() is AST.Addition && isInt((result as AST.Multiplication).rhs(), 3),
+        "Expected Multiplication(Addition, 3), got: #{result}")
+    }
+
+    // Unary expression rewriting
+    test("passes through negation") {
+      val expr = new AST.Negate(defaultLoc, intLit(42))
+      val result = rewriteExpression(expr)
+
+      assert(isNegate(result, (term) -> isInt(term, 42)), "Expected Negate(42), got: #{result}")
+    }
+
+    test("passes through logical not") {
+      val expr = new AST.Not(defaultLoc, boolLit(true))
+      val result = rewriteExpression(expr)
+
+      assert(result is AST.Not && isTrue((result as AST.Not).term()), "Expected Not(true), got: #{result}")
+    }
+
+    test("recursively rewrites nested unary expressions") {
+      // -(-42)
+      val inner = new AST.Negate(defaultLoc, intLit(42))
+      val expr = new AST.Negate(defaultLoc, inner)
+      val result = rewriteExpression(expr)
+
+      assert(isNegate(result, (inner) -> isNegate(inner, (term) -> isInt(term, 42))), "Expected Negate(Negate(42)), got: #{result}")
+    }
+
+    // Literal passthrough
+    test("passes through integer literal unchanged") {
+      val expr = intLit(42)
+      val result = rewriteExpression(expr)
+      assertEquals(result, expr)
+    }
+
+    test("passes through long literal unchanged") {
+      val expr = longLit(123456789L)
+      val result = rewriteExpression(expr)
+      assertEquals(result, expr)
+    }
+
+    test("passes through double literal unchanged") {
+      val expr = doubleLit(3.14)
+      val result = rewriteExpression(expr)
+      assertEquals(result, expr)
+    }
+
+    test("passes through boolean literal unchanged") {
+      val trueExpr = boolLit(true)
+      val falseExpr = boolLit(false)
+      assertEquals(rewriteExpression(trueExpr), trueExpr)
+      assertEquals(rewriteExpression(falseExpr), falseExpr)
+    }
+
+    test("passes through string literal unchanged") {
+      val expr = stringLit("hello")
+      val result = rewriteExpression(expr)
+      assertEquals(result, expr)
+    }
+
+    test("passes through null literal unchanged") {
+      val expr = nullLit()
+      val result = rewriteExpression(expr)
+      assertEquals(result, expr)
+    }
+
+    // If expression rewriting
+    test("rewrites if condition, then block, and else block") {
+      val condition = boolLit(true)
+      val thenBlock = block([intLit(1)])
+      val elseBlock = block([intLit(2)])
+      val expr = ifExpr(condition, thenBlock, elseBlock)
+      val result = rewriteExpression(expr)
+
+      assert(result is AST.IfExpression && isTrue((result as AST.IfExpression).condition()), "Expected IfExpression, got: #{result}")
+      val rewritten = result as AST.IfExpression
+      assertNotEquals(rewritten.thenBlock(), null)
+      assertNotEquals(rewritten.elseBlock(), null)
+    }
+
+    test("handles if without else") {
+      val condition = boolLit(true)
+      val thenBlock = block([intLit(1)])
+      val expr = ifExpr(condition, thenBlock, null)
+      val result = rewriteExpression(expr)
+
+      assert(result is AST.IfExpression, "Expected IfExpression without else, got: #{result}")
+      assertEquals((result as AST.IfExpression).elseBlock(), null)
+    }
+
+    // While expression rewriting
+    test("rewrites while condition and body") {
+      val condition = boolLit(true)
+      val body = block([intLit(1)])
+      val expr = whileExpr(condition, body)
+      val result = rewriteExpression(expr)
+
+      assert(result is AST.WhileExpression && isTrue((result as AST.WhileExpression).condition()), "Expected WhileExpression, got: #{result}")
+      assertNotEquals((result as AST.WhileExpression).block(), null)
+    }
+
+    // For expression rewriting
+    test("rewrites for init, condition, update, and body") {
+      val init = localVar("i", intType, intLit(0))
+      val condition = new AST.LessThan(defaultLoc, id("i"), intLit(10))
+      val update = new AST.PostIncrement(defaultLoc, id("i"))
+      val body = block([intLit(1)])
+      val expr = forExpr(forInit(init), condition, update, body)
+      val result = rewriteExpression(expr)
+
+      assert(result is AST.ForExpression, "Expected ForExpression, got: #{result}")
+      val rewritten = result as AST.ForExpression
+      assertNotEquals(rewritten.condition(), null)
+      assertNotEquals(rewritten.update(), null)
+      assertNotEquals(rewritten.block(), null)
+    }
+
+    test("handles for with null condition") {
+      val init = emptyInit()
+      val body = block([intLit(1)])
+      val expr = forExpr(init, null, null, body)
+      val result = rewriteExpression(expr)
+
+      assert(result is AST.ForExpression, "Expected ForExpression with null condition, got: #{result}")
+      val rewritten = result as AST.ForExpression
+      assertEquals(rewritten.condition(), null)
+      assertEquals(rewritten.update(), null)
+    }
+
+    // Block expression rewriting
+    test("rewrites all elements in a block") {
+      val blk = block([intLit(1), intLit(2), intLit(3)])
+      val result = rewriteBlock(blk)
+
+      assertEquals(result.elementsList().size(), 3)
+    }
+
+    test("handles empty block") {
+      val blk = block([])
+      val result = rewriteBlock(blk)
+      assert(result.elementsList().isEmpty())
+    }
+
+    test("handles null block") {
+      val result = rewriteBlock(null)
+      assertEquals(result, null)
+    }
+
+    // Method call rewriting
+    test("rewrites target and arguments") {
+      val target = id("obj")
+      val arg1 = intLit(1)
+      val arg2 = intLit(2)
+      val expr = methodCall(target, "foo", [arg1, arg2])
+      val result = rewriteExpression(expr)
+
+      assert(result is AST.MethodCall, "Expected MethodCall, got: #{result}")
+      val rewritten = result as AST.MethodCall
+      assert(isId(rewritten.target(), "obj") && rewritten.name() == "foo" && rewritten.argsList().size() == 2,
+        "Expected MethodCall, got: #{result}")
+    }
+
+    test("rewrites unqualified method call arguments") {
+      val expr = call("foo", [intLit(1), intLit(2)])
+      val result = rewriteExpression(expr)
+
+      assert(result is AST.UnqualifiedMethodCall, "Expected UnqualifiedMethodCall, got: #{result}")
+      val rewritten = result as AST.UnqualifiedMethodCall
+      assert(rewritten.name() == "foo" && rewritten.argsList().size() == 2, "Expected UnqualifiedMethodCall, got: #{result}")
+    }
+
+    test("rewrites static method call arguments") {
+      val expr = staticCall(refType("Math"), "abs", [intLit(-42)])
+      val result = rewriteExpression(expr)
+
+      assert(isStaticCall(result, "abs") && firstArgs(result).size() == 1 && isInt(firstArgs(result)[0], -42),
+        "Expected StaticMethodCall, got: #{result}")
+    }
+
+    // Closure expression rewriting
+    test("rewrites closure body") {
+      val closureArg = arg("x", intType)
+      val body = block([add(id("x"), intLit(1))])
+      val expr = closure([closureArg], body)
+      val result = rewriteExpression(expr)
+
+      assert(result is AST.ClosureExpression, "Expected ClosureExpression, got: #{result}")
+      val rewritten = result as AST.ClosureExpression
+      assertEquals(rewritten.argsList()[0].name(), "x")
+      assertNotEquals(rewritten.body(), null)
+    }
+
+    // Declaration rewriting
+    test("rewrites method body") {
+      val body = block([returnExpr(intLit(42))])
+      val method = methodDecl("test", [], intType, body)
+      val section = accessSection(AST::M_PUBLIC(), [method])
+      val clazz = classDecl("Test", [section])
+      val unit = compilationUnit([clazz])
+
+      val result = rewrite(unit)
+      assertNotEquals(firstMethod(result).block(), null)
+    }
+
+    test("rewrites field initializer") {
+      val field = fieldDecl("x", intType, intLit(42))
+      val section = accessSection(AST::M_PUBLIC(), [field])
+      val clazz = classDecl("Test", [section])
+      val unit = compilationUnit([clazz])
+
+      val result = rewrite(unit)
+
+      val rewritten = firstMember(result)
+      assert(rewritten is AST.FieldDeclaration, "Expected FieldDeclaration, got: #{rewritten}")
+      val declaration = rewritten as AST.FieldDeclaration
+      assert(declaration.name() == "x" && isInt(declaration.init(), 42), "Expected FieldDeclaration, got: #{rewritten}")
+    }
+
+    test("rewrites global variable initializer") {
+      // Create a GlobalVariableDeclaration directly since the parser
+      // treats top-level val/var as LocalVariableDeclaration
+      val globalVar = new AST.GlobalVariableDeclaration(
+        defaultLoc, 0, "x", intType, add(intLit(40), intLit(2))
+      )
+      val unit = compilationUnit([globalVar])
+      val result = rewrite(unit)
+
+      // The initializer expression is still there after the rewrite.
+      val rewritten = result.toplevelsList()[0]
+      assert(rewritten is AST.GlobalVariableDeclaration, "Expected GlobalVariableDeclaration with rewritten init, got: #{rewritten}")
+      val declaration = rewritten as AST.GlobalVariableDeclaration
+      assert(declaration.name() == "x" && declaration.init() is AST.Addition,
+        "Expected GlobalVariableDeclaration with rewritten init, got: #{rewritten}")
+    }
+
+    // Complex nested rewriting
+    test("rewrites deeply nested expressions") {
+      // if (true) { while (x < 10) { x = x + 1 } }
+      val source = """
+class Test {
+public:
+  def test(): Void {
+    var x: Int = 0
+    if (true) {
+      while (x < 10) {
+        x = x + 1
+      }
+    }
+  }
+}
+"""
+
+      val unit = parseUnit(source)
+      val result = rewrite(unit)
+
+      // If it parses and rewrites without exception, the test passes
+      assert(result.toplevelsList().size() > 0)
+    }
+
+    test("rewrites do expression inside loop") {
+      val source = """
+class Test {
+public:
+  def test(): Object {
+    var i: Int = 0
+    while (i < 10) {
+      i = i + 1
+    }
+    return do[Future] { yield i }
+  }
+}
+"""
+
+      val unit = parseUnit(source)
+      val result = rewrite(unit)
+
+      // Verify the do expression was desugared
+      val elements = firstMethod(result).block().elementsList()
+
+      val returned = (elements[elements.size() - 1] as AST.ReturnExpression).result()
+      assert(isStaticCall(returned, "successful"), "Expected StaticMethodCall to Future::successful, got: #{returned}")
+      assertEquals(typeOf(returned), "Future")
+    }
+  }
+}
+
+new RewritingSpec().run()

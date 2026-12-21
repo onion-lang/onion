@@ -1,0 +1,184 @@
+import {
+  onion.Function1
+  onion.Origin
+  onion.Outcome
+  onion.Shape
+  onion.Shapes
+  regression.CompilerSuite
+}
+
+/**
+ * A shape that does not compose is a macro. These are what make `Shape` an abstraction:
+ * one declarative boundary description, combined rather than re-derived per format.
+ *
+ * The important one is the per-line read. Today `parseAll` guards its accumulator with a
+ * null check and *no else branch* (`Rewriting.scala:683-688`) and returns `List[R]`, so a
+ * caller cannot learn how many lines were dropped, which ones, or why. A thousand-line
+ * log with five bad lines silently becomes nine hundred and ninety-five rows.
+ */
+class ShapeCombinatorSpec extends CompilerSuite {
+  def build(): Function1[List[Object], Pt] =
+    (parts: List[Object]) -> new Pt(parts[0] as Int, parts[1] as Int)
+
+  def withPrinter(printer: (Pt) -> String): Shape[Pt] =
+    Shapes::regex("""(-?\d+),(-?\d+)""", ["x", "y"], ["Int", "Int"], build(), printer)
+
+  val text: String = """1,2
+broken
+3,4
+also bad
+5,6"""
+
+public:
+  def this {
+    val point: Shape[Pt] = Shapes::regex("""(-?\d+),(-?\d+)""", ["x", "y"], ["Int", "Int"], build(), (p: Pt) -> "#{p.x()},#{p.y()}")
+
+    val src = Origin::atLine("points.txt", 1)
+
+    // eachLine — the good rows and the bad ones, both
+    test("returns one outcome per line") {
+      assertEquals(point.eachLine(text, src).size(), 5)
+    }
+
+    test("keeps the rows it could read") {
+      val rows = Outcome::values(point.eachLine(text, src))
+      assertEquals(rows, [new Pt(1, 2), new Pt(3, 4), new Pt(5, 6)])
+    }
+
+    test("reports the lines it could not, with their line numbers") {
+      // This is the whole point: today these two lines vanish without trace.
+      val bad = Outcome::defects(point.eachLine(text, src))
+      assertEquals(bad.size(), 2)
+      assert(bad.map { it -> it.origin().line() } == [2, 4], bad.map { it -> it.describe() }.join("; "))
+      assertEquals(bad[0].origin().source(), "points.txt")
+    }
+
+    test("scales to the shape of the demo: 1000 lines, 5 broken") {
+      val lines = (1..1000).map { i -> if i % 200 == 0 { "broken" } else { "#{i},#{i}" } }
+      val outcomes = point.eachLine(lines.join("\n"), src)
+      assertEquals(Outcome::values(outcomes).size(), 995)
+      val defects = Outcome::defects(outcomes)
+      assertEquals(defects.size(), 5)
+      assertEquals(defects.map { it -> it.origin().line() }, [200, 400, 600, 800, 1000])
+    }
+
+    // lines — all or nothing, for when a partial result is meaningless
+    test("reads every line into a list") {
+      val r = point.lines().parse("1,2\n3,4", src)
+      assert(r.isOk())
+      assertEquals(r.get(), [new Pt(1, 2), new Pt(3, 4)])
+    }
+
+    test("fails with every bad line's defect, not just the first") {
+      val r = point.lines().parse("""1,2
+broken
+3,4
+also bad""", src)
+      assert(r.isBad())
+      assertEquals(r.defects().size(), 2)
+      assertEquals(r.defects().map { it -> it.origin().line() }, [2, 4])
+    }
+
+    test("prints a list back, one per line") {
+      assert(point.lines().canPrint())
+      assertEquals(point.lines().print([new Pt(1, 2), new Pt(3, 4)]), "1,2\n3,4")
+    }
+
+    test("satisfies L1 for the list shape") {
+      val vs = [new Pt(0, 0), new Pt(-1, 2), new Pt(30, -40)]
+      assertEquals(point.lines().parse(point.lines().print(vs), src).get(), vs)
+    }
+
+    test("refuses to print an element whose rendering embeds a newline") {
+      // A `\n` inside a printed element is indistinguishable from a real line break,
+      // so printing it would silently split one element into two bogus lines instead
+      // of merely failing L1 (the same corruption `ConfigShape.print` refuses, #478).
+      val evil = withPrinter((p: Pt) -> "#{p.x()}\n#{p.y()}")
+      val ex = intercept(IllegalArgumentException::class) {
+        evil.lines().print([new Pt(1, 2)])
+      }
+      assert(ex.getMessage().contains("""\n""") || ex.getMessage().toLowerCase().contains("line"))
+    }
+
+    // sepBy — repetition with a literal separator
+    test("reads a separated list") {
+      val r = point.sepBy(" | ").parse("1,2 | 3,4 | 5,6", src)
+      assert(r.isOk())
+      assertEquals(r.get(), [new Pt(1, 2), new Pt(3, 4), new Pt(5, 6)])
+    }
+
+    test("satisfies L1") {
+      val shape = point.sepBy("; ")
+      val vs = [new Pt(1, 2), new Pt(-3, 4)]
+      assertEquals(shape.parse(shape.print(vs), src).get(), vs)
+    }
+
+    test("treats the separator as literal text, not a pattern") {
+      // A regex separator would have no unique rendering, so print could not exist.
+      val shape = point.sepBy(".")
+      assertEquals(shape.parse("1,2.3,4", src).get(), [new Pt(1, 2), new Pt(3, 4)])
+    }
+
+    test("reports every bad element, not just the first") {
+      val r = point.sepBy(",,").parse("bad,,1,2,,worse", src)
+      assert(r.isBad())
+      assert(r.defects().size() == 2, r.describe())
+    }
+
+    test("refuses to print an element whose rendering embeds the separator") {
+      // An element rendering that contains the separator is indistinguishable from a
+      // real boundary on reparse, so printing it would silently split one element into
+      // two on read-back instead of merely failing L1.
+      val evil = withPrinter((p: Pt) -> "#{p.x()} | #{p.y()}")
+      val ex = intercept(IllegalArgumentException::class) {
+        evil.sepBy(" | ").print([new Pt(1, 2)])
+      }
+      assert(ex.getMessage().contains("|"))
+    }
+
+    // xmap — an isomorphism, so print survives
+    // A one-way `map` would silently destroy print. Requiring both directions is the
+    // type telling the truth about what a bidirectional shape needs.
+    val swapped: Shape[Pt] = point.xmap(
+      (p: Pt) -> new Pt(p.y(), p.x()),
+      (p: Pt) -> new Pt(p.y(), p.x())
+    )
+
+    test("maps the parsed value") {
+      assertEquals(swapped.parse("1,2", src).get(), new Pt(2, 1))
+    }
+
+    test("preserves L1") {
+      assertEquals(swapped.parse(swapped.print(new Pt(7, 9)), src).get(), new Pt(7, 9))
+    }
+
+    test("stays read-only when the underlying shape is") {
+      val readOnly: Shape[Pt] = Shapes::regex("""(-?\d+),(-?\d+)""", ["x", "y"], ["Int", "Int"], build(), null)
+      assert(!readOnly.xmap((p: Pt) -> p, (p: Pt) -> p).canPrint())
+    }
+
+    // orElse — first success, both failures
+    val alt: Shape[Pt] = Shapes::regex(
+      """\((-?\d+) (-?\d+)\)""", ["x", "y"], ["Int", "Int"], build(),
+      (p: Pt) -> "(#{p.x()} #{p.y()})")
+
+    test("takes the first shape that reads") {
+      assertEquals(point.orElse(alt).parse("1,2", src).get(), new Pt(1, 2))
+      assertEquals(point.orElse(alt).parse("(3 4)", src).get(), new Pt(3, 4))
+    }
+
+    test("reports both failures when neither reads, so the user can see both spellings") {
+      val r = point.orElse(alt).parse("nonsense", src)
+      assert(r.isBad())
+      assert(r.defects().size() == 2, r.describe())
+    }
+
+    test("prints with the first shape") {
+      assertEquals(point.orElse(alt).print(new Pt(1, 2)), "1,2")
+    }
+  }
+}
+
+record Pt(x: Int, y: Int)
+
+new ShapeCombinatorSpec().run()

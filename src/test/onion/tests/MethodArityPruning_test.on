@@ -1,0 +1,92 @@
+import {
+  java.util.Collections
+  java.util.Optional
+  onion.compiler.ClassTable
+  onion.compiler.TypedAST
+  onion.compiler.typing.MethodResolution
+  regression.CompilerSuite
+}
+
+class MethodArityPruningSpec extends CompilerSuite {
+  def types(items: List[TypedAST.Type]): TypedAST.Type[] = items.toArray(new TypedAST.Type[0])
+
+  def terms(items: List[TypedAST.Term]): TypedAST.Term[] = items.toArray(new TypedAST.Term[0])
+
+  def owner(): TypedAST.ClassDefinition =
+    new TypedAST.ClassDefinition(null, false, 0, "Owner", null, Collections::emptyList())
+
+  def method(arguments: TypedAST.Type[], vararg: Boolean): TypedAST.MethodDefinition =
+    new TypedAST.MethodDefinition(null, 0, owner(), "call", arguments, TypedAST.BasicType::VOID, null,
+      new TypedAST.TypeParameter[0], new TypedAST.ClassType[0], vararg)
+
+  def applicable(method: TypedAST.Method, params: TypedAST.Term[], table: ClassTable): Boolean {
+    val candidates = new TypedAST.Method[1]
+    candidates[0] = method
+    foreach chosen in MethodResolution::choose(candidates, params, Collections::emptyMap(), table) {
+      if chosen === method { return true }
+    }
+    return false
+  }
+
+  def checkRejected(arguments: List[TypedAST.Type], supplied: Int, vararg: Boolean): void {
+    val table = new CountingTable()
+    assert(!applicable(method(types(arguments), vararg), new TypedAST.Term[supplied], table))
+    assert(table.count() == 0, "arity rejection must precede type specialization")
+  }
+
+public:
+  def this {
+    test("rejects too few fixed arguments before type specialization") {
+      checkRejected([TypedAST.BasicType::INT], 0, false)
+    }
+
+    test("rejects too many fixed arguments before type specialization") {
+      checkRejected([], 1, false)
+    }
+
+    test("rejects missing fixed prefix of varargs before type specialization") {
+      val table = new ClassTable("")
+      checkRejected([TypedAST.BasicType::INT, table.loadArray(TypedAST.BasicType::INT, 1)], 0, true)
+    }
+
+    test("keeps omitted default arguments applicable") {
+      val table = new CountingTable()
+      val target = new TypedAST.MethodDefinition(null, 0, owner(), "call", types([TypedAST.BasicType::INT]), TypedAST.BasicType::VOID, null)
+      val defaults = new TypedAST.MethodArgument[1]
+      val seven: TypedAST.Term = new TypedAST.IntValue(7)
+      defaults[0] = new TypedAST.MethodArgument("value", TypedAST.BasicType::INT, Optional::of(seven))
+      target.setArgumentsWithDefaults(defaults)
+      assert(applicable(target, terms([]), table))
+      assertEquals(table.count(), 1)
+    }
+
+    test("keeps empty and expanded varargs applicable") {
+      val table = new CountingTable()
+      val target = method(types([table.loadArray(TypedAST.BasicType::INT, 1)]), true)
+      val array = new TypedAST.NewArrayWithValues(null, table.loadArray(TypedAST.BasicType::INT, 1), terms([new TypedAST.IntValue(1)]))
+      foreach supplied in [terms([]), terms([new TypedAST.IntValue(1), new TypedAST.IntValue(2)]), terms([array])] {
+        assert(applicable(target, supplied, table))
+      }
+    }
+
+    test("preserves the fixed-arity fallback for a zero-parameter vararg declaration") {
+      val table = new CountingTable()
+      val target = method(types([]), true)
+      assert(applicable(target, terms([]), table))
+      checkRejected([], 1, true)
+    }
+  }
+}
+
+class CountingTable() extends ClassTable("") {
+  var specializations: Int = 0
+
+public:
+  def count(): Int = specializations
+  override def specializedArgsIfKnown(views: Object, method: TypedAST.Method): TypedAST.Type[] {
+    specializations += 1
+    return super.specializedArgsIfKnown(views, method)
+  }
+}
+
+new MethodArityPruningSpec().run()

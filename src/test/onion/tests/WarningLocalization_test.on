@@ -1,0 +1,85 @@
+import {
+  java.util.Locale
+  java.util.ResourceBundle
+  onion.compiler.WarningReporter
+  onion.compiler.toolbox.MessageBundle
+  regression.CompilerSuite
+}
+
+/** #3542: a warning's text comes from the message bundles, as an error's does, so a
+ *  Japanese locale gets Japanese warnings. Checked per bundle, not via the JVM locale. */
+class WarningLocalizationSpec extends CompilerSuite {
+  val control: ResourceBundle.Control = ResourceBundle.Control::getNoFallbackControl(ResourceBundle.Control::FORMAT_DEFAULT)
+
+  def bundle(locale: Locale): ResourceBundle = ResourceBundle::getBundle("errorMessage", locale, control)
+
+public:
+  def this {
+    val en = ResourceBundle::getBundle("errorMessage", Locale::ROOT, control)
+
+    val ja = bundle(Locale::JAPANESE)
+
+    // W0015 platform unboxing
+    test("has an English and a Japanese text") {
+      assert(en.containsKey("warning.W0015"))
+      assert(ja.keySet().contains("warning.W0015"))
+      assertNotEquals(en.getString("warning.W0015"), ja.getString("warning.W0015"))
+    }
+
+    test("is the text the compiler reports") {
+      val reporter = new WarningReporter()
+      reporter.platformUnboxing(null, "java.lang.Integer", "Int")
+      val expected = MessageBundle::apply("warning.W0015", "java.lang.Integer", "Int")
+      assertEquals(reporter.getWarnings().map { it -> it.message() }, [expected])
+      assert(expected.contains("'java.lang.Integer'"))
+    }
+
+    // every warning text (#3542)
+    val keys = en.keySet().toList.filter { it -> it.matches("warning\\.W\\d{4}.*") }.sort()
+
+    test("covers the warnings reported by the compiler") {
+      foreach code in ["W0001", "W0003", "W0013", "W0014.one", "W0016.lone", "W0020", "W0026", "W0027", "W0028", "W0031", "W0032", "W0033"] {
+        assert(keys.contains("warning." + code), code)
+      }
+    }
+
+    test("has a Japanese text for each English one") {
+      foreach k in keys {
+        assert(ja.keySet().contains(k), k)
+        assert(en.getString(k) != ja.getString(k), k)
+      }
+    }
+
+    test("keeps the English wording the compiler printed before") {
+      val r = new WarningReporter()
+      r.suspiciousInterpolation(null, "${x}")
+      r.discardedTopLevelStatements(null, 1000)
+      r.extensionMethodShadowed(null, "String", "trim", 0)
+      val ms = r.getWarnings().map { it -> it.message() }
+      if MessageBundle::language() != "ja" {
+        assertEquals(ms[0], "'${x}' looks like shell/Kotlin-style interpolation but is emitted literally; Onion interpolates with '\#{expr}'")
+        assert(ms[1].startsWith("1000 top-level statements are ignored"))
+        assert(ms[2].startsWith("extension method 'trim' (0-arg) on 'String'"))
+      } else {
+        assert(ms[0].contains("'\#{expr}'") && ms[1].contains("1000"))
+      }
+    }
+
+    // W0019 discarded builder result
+    test("W0019 discarded builder result: has an English and a Japanese text") {
+      assert(en.containsKey("warning.W0019"))
+      assert(ja.keySet().contains("warning.W0019"))
+      assertNotEquals(en.getString("warning.W0019"), ja.getString("warning.W0019"))
+    }
+
+    test("W0019 discarded builder result: is the text the compiler reports") {
+      val reporter = new WarningReporter()
+      reporter.discardedBuilderResult(null, "Http.Request", "header")
+      val expected = MessageBundle::apply("warning.W0019", "Http.Request", "header")
+      assertEquals(reporter.getWarnings().map { it -> it.message() }, [expected])
+      assert(expected.contains("'Http.Request.header'"))
+    }
+  }
+}
+
+new WarningLocalizationSpec().run()

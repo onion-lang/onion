@@ -1,0 +1,47 @@
+import {
+  onion.compiler.parser.SourceContext
+  regression.CompilerSuite
+}
+
+class SourceContextSpec extends CompilerSuite {
+public:
+  def this {
+    // SourceContext.at
+    test("extracts hint context and the full source line from a 1-based position") {
+      val source = """first line
+  switch (value) {
+last line"""
+
+      val result = SourceContext::at(source, 2, 3)
+
+      assertEquals(result.context(), "switch (value) {\nlast line")
+      assertEquals(result.sourceLine(), "  switch (value) {")
+    }
+
+    test("bounds hint context without truncating the source line") {
+      val longLine = "x".repeat(205)
+
+      val result = SourceContext::at("header\n#{longLine}", 2, 1)
+
+      assertEquals(result.context(), "x".repeat(200))
+      assertEquals(result.sourceLine(), longLine)
+    }
+
+    test("maps a column that counts each tab as 8 back to a character offset") {
+      val source = "\t\tval n = (1;"
+
+      // two tabs = 16 columns, then `val n = (1` is 10 more, so `;` is column 27
+      assertEquals(SourceContext::at(source, 1, 27).context(), ";")
+      assertEquals(SourceContext::at("a\tb;", 1, 10).context(), ";")
+    }
+
+    test("returns empty text when the requested line is past the end of the source") {
+      val result = SourceContext::at("first\nsecond", 3, 1)
+
+      assertEquals(result.context(), "")
+      assertEquals(result.sourceLine(), "")
+    }
+  }
+}
+
+new SourceContextSpec().run()

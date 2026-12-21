@@ -1,0 +1,57 @@
+import { regression.ShellSuite }
+
+/** A list or map literal takes its element types from a nullable target too (#3001):
+  * `List[Int?]? = [1]` compiles, and `List[Int]? = [1, null]` is E0000 as for `List[Int]`. */
+class NullableCollectionLiteralTargetSpec extends ShellSuite {
+  def errorCodes(src: String): List[String] = errorCodes(src, "test.on", 10)
+
+  def compiles(src: String): Boolean = errors(src, "test.on", 10).isEmpty()
+
+public:
+  def this {
+    // a literal for a nullable collection target
+    test("List[Int?]? = [1] compiles") {
+      assert(compiles("""val a: List[Int?]? = [1]
+println(a)
+"""))
+    }
+
+    test("List[Int?]? = [1, null] compiles") {
+      assert(compiles("""val a: List[Int?]? = [1, null]
+println(a)
+"""))
+    }
+
+    test("""Map[String, Int?]? = ["a": null] compiles""") {
+      assert(compiles("""val m: Map[String, Int?]? = ["a": null]
+println(m)
+"""))
+    }
+
+    test("List[Int]? = [1, null] is E0000, as for List[Int]") {
+      assertEquals(errorCodes("""val b: List[Int]? = [1, null]
+println(b)
+"""), ["E0000"])
+    }
+
+    test("""Map[String, Int]? = ["a": null] is E0000""") {
+      assertEquals(errorCodes("""val m: Map[String, Int]? = ["a": null]
+println(m)
+"""), ["E0000"])
+    }
+
+    test("""List[String]? = ["a"] still compiles""") {
+      assert(compiles("""val c: List[String]? = ["a"]
+println(c)
+"""))
+    }
+
+    test("runs and prints the elements") {
+      assert(runScript("""val a: List[Int?]? = [1, null]
+println(a)
+""", "None").succeeded())
+    }
+  }
+}
+
+new NullableCollectionLiteralTargetSpec().run()

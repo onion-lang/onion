@@ -1,0 +1,37 @@
+import {
+  onion.tools.ShellOutcome
+  regression.ShellSuite
+}
+
+/** #3307: a generic factory nested in another generic call takes its type from the slot. */
+class NestedGenericFactorySpec extends ShellSuite {
+  def run(body: String): ShellOutcome = runScript("import { java.util.* }\n" + body, "None")
+
+  def inMain(body: String): ShellOutcome = run("def main(args: String[]): Int {\n" + body + "\n}")
+
+public:
+  def this {
+    // a nested generic factory argument
+    test("compiles into a typed val (was E0005)") {
+      assertSuccess(0, inMain("val x: List[String] = Collections::unmodifiableList(Collections::emptyList())\nreturn x.size"))
+    }
+
+    test("picks the List overload, not Object, for an unqualified call") {
+      val src = """class C {
+public:
+  def this { }
+  def f(x: List[String]): Int = 1
+  def f(x: Object): Int = 2
+  def g(): Int = f(Collections::unmodifiableList(Collections::emptyList()))
+}
+def main(args: String[]): Int { return new C().g() }"""
+      assertSuccess(1, run(src))
+    }
+
+    test("still types a plain nested call without a target") {
+      assertSuccess(0, inMain("val y = Collections::unmodifiableList(Collections::emptyList())\nreturn y.size"))
+    }
+  }
+}
+
+new NestedGenericFactorySpec().run()

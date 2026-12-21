@@ -3,7 +3,7 @@ import { regression.ShellSuite }
 /**
  * `case x is Outer.Inner:` in a select expression should parse the dotted type
  * name as a single reference type. The bug was that `raw_type()` in both the
- * JavaCC grammar and the handwritten fast-path parser stopped consuming dots
+ * parser stopped consuming dots
  * when the next token after `.ID` was `:` (the case-arm separator), so
  * `Result.Ok` was parsed as just `Result`, leaving `.Ok:` as a syntax error.
  */

@@ -4,13 +4,13 @@
 - `src/main/onion/onion/` contains early Onion sources (trees, class tables, scanner, standard library and tools).
 - `src/main/onion-late/onion/` contains the compiler pipeline (parsing, rewriting, typing, ASM code generation, contract checks) and CLI entry points.
 - `src/main/java/onion/` provides runtime support (`IO`, `FunctionN`, collections helpers).
-- `grammar/JJOnionParser.jj` is the JavaCC grammar; generated sources land under `target/`.
+- `src/main/onion-late/onion/compiler/parser/OnionFastParser.on` is the parser; `docs/grammar.txt` sketches the grammar.
 - `src/main/resources/` contains compiler resources (default static imports, messages).
 - `src/test/scala/` contains remaining ScalaTest suites; `src/test/run/` has sample programs used by tests.
 - `run/` hosts manual examples, `docs/` holds language/reference docs, `bin/` ships CLI scripts.
 
 ## Build, Test, and Development Commands
-- `sbt compile` builds the early Onion and Java sources and regenerates the parser when the grammar changes.
+- `sbt compile` builds the early Onion and Java sources.
 - `sbt package` builds both Onion source trees using `bootstrap/seed/onion-seed.jar` and the new compiler.
 - `python build.py test-bootstrap` checks byte-for-byte recompilation of both Onion trees.
 - `sbt test` is incremental under sbt 2 (it runs `testQuick`); `sbt testFull` runs every suite (see CLAUDE.md, "Running the suite").
@@ -36,5 +36,4 @@
 - PRs should include a clear purpose, tests run, and doc/sample updates for user-facing changes.
 
 ## Notes for Contributors
-- Do not edit generated parser sources under `target/`; keep `grammar/JJOnionParser.jj` and `src/main/onion-late/onion/compiler/parser/OnionFastParser.on` in sync.
 - See `CLAUDE.md` and `docs/` for architecture details and deeper design notes.

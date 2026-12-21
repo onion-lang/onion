@@ -1,0 +1,921 @@
+import {
+  java.io.PrintStream
+  java.nio.file.Files
+  java.nio.file.Path
+  java.util.regex.Pattern
+  onion.compiler.CompilerConfig
+  onion.compiler.InputSource
+  onion.compiler.OnionCompiler
+  onion.compiler.StringInputSource
+  onion.tools.migrate.MigrateCommand
+  regression.Invocation
+  regression.ProjectSuite
+  regression.ShellSuite
+}
+
+record MemberClause(member: String, clause: String)
+
+class MigrateCommandSpec extends ProjectSuite {
+  def migrate(root: Path, args: List[String]): Invocation =
+    capture((out: PrintStream, err: PrintStream) -> MigrateCommand::run(root, args.toArray(new String[0]), out, err))
+
+  def script(content: String, name: String = "old.on"): Path =
+    write(Files::createTempDirectory(scratch(), "script"), name, content)
+
+  def read(file: Path): String = Files::readString(file)
+
+  def compileLibrary(source: String, file: String): Path {
+    val dir = Files::createTempDirectory(scratch(), "classes")
+    val config = new CompilerConfig([], null, "UTF-8", "", 10).withRunContracts(false)
+    val inputs: List[InputSource] = [new StringInputSource(source, file)]
+    val result = new OnionCompiler(config).compileDetailed(inputs)
+    assert(!result.hasErrors(), result.diagnostics().toString())
+    foreach c in result.classes() {
+      val target = dir.resolve(c.className().replace(".", "/") + ".class")
+      Files::createDirectories(target.getParent())
+      Files::write(target, c.content())
+    }
+    return dir
+  }
+
+  def baseClasses(member: String): Path {
+    val base = """class Base {
+public:
+  def this {}
+  #{member}
+}
+"""
+    return compileLibrary(base, "Base.on")
+  }
+
+  def extensionAndUnrelated(dir: Path, unrelated: String): String {
+    val ext = """extension Main {
+  def ret(): Option[Int] = Option::none()
+}
+"""
+    val main = """class Helper {
+public:
+  static def ten(): Int = 10
+}
+class Main {
+public:
+  def this {}
+  def go(): Option[Int] = do[Option] { a <- Option::some(Helper::ten()); ret a }
+  static def main(args: String[]): void { IO::println(new Main().go()) }
+}
+"""
+    Files::writeString(dir.resolve("Ext.on"), ext)
+    Files::writeString(dir.resolve("Main.on"), main)
+    Files::writeString(dir.resolve(unrelated), """class Helper {
+public:
+  static def ten(): Int = 20
+}
+IO::println(Helper::ten())
+""")
+    return main
+  }
+
+public:
+  def this {
+    val shell = new ShellSuite()
+    val OldScript = """// ret a + b: the old way
+def sum(x: Option[Int], y: Option[Int]): Option[Int] = do[Option] {
+  a <- x
+  b <- y   // the second one
+  ret a + b
+}
+IO::println(sum(Option::some(1), Option::some(2)).getOrElse(0))
+IO::println("ret stays in a string")
+"""
+    test("a do block's ret becomes yield, and comments, strings and spacing stay as written") {
+      val file = script(OldScript)
+      val root = file.getParent()
+      val result = migrate(root, [file.toString()])
+      assertEquals(result.exitCode(), 0)
+      assertEquals(read(file), OldScript.replace("  ret a + b", "  yield a + b"))
+      assert(result.stdout().contains("old.on:5:3: ret -> yield"))
+      assert(result.stdout().contains("Migrated 1 of 1 file(s)"))
+    }
+    test("the migrated script compiles and runs with the same answer") {
+      val file = script("""class Old {
+public:
+  static def sum(x: Option[Int], y: Option[Int]): Option[Int] = do[Option] { a <- x; b <- y; ret a + b }
+  static def main(args: String[]): Int = sum(Option::some(40), Option::some(2)).getOrElse(0)
+}
+""")
+      val root = file.getParent()
+      assertEquals(migrate(root, [file.toString()]).exitCode(), 0)
+      shell.assertSuccess(42, shell.runScript(read(file), "old.on"))
+    }
+    test("ret on its own line, with no separator, inside nested do blocks") {
+      val source = """val r = do[Option] {
+  a <- Option::some(1)
+  b <- do[Option] { c <- Option::some(2)
+    ret c }
+  ret
+    a + b
+}
+"""
+      val file = script(source)
+      val root = file.getParent()
+      assertEquals(migrate(root, [file.toString()]).exitCode(), 0)
+      assertEquals(read(file), source.replace("    ret c }", "    yield c }").replace("""  ret
+""", """  yield
+"""))
+    }
+    test("a variable named ret is left alone") {
+      val source = """val ret = 41
+val r = do[Option] { a <- Option::some(ret); yield a + 1 }
+IO::println(ret)
+"""
+      val file = script(source)
+      val root = file.getParent()
+      val result = migrate(root, [file.toString()])
+      assertEquals(result.exitCode(), 0)
+      assertEquals(read(file), source)
+      assert(result.stdout().contains("1 file(s) already up to date"))
+    }
+    test("a file that does not compile with a final ret, and does with yield, is rewritten") {
+      val source = """val ret = 1
+val r = do[Option] { a <- Option::some(ret); ret a + 1 }
+IO::println(r)
+"""
+      val file = script(source)
+      val root = file.getParent()
+      val result = migrate(root, [file.toString()])
+      assertEquals(result.exitCode(), 0)
+      assertEquals(read(file), source.replace("ret a + 1", "yield a + 1"))
+      assert(result.stdout().contains("old.on:2:46: ret -> yield"))
+    }
+    test("a ret bound by a lambda parameter or a destructuring val is left alone") {
+      val sources = ["""val log: (Int) -> Option[Int] = (x) -> Option::some(x)
+val (ret, q) = [log, log]
+val o = do[Option] { a <- Option::some(1); ret(a); yield a }
+""", """val f: ((Int) -> Option[Int]) -> Option[Int] =
+  (ret) -> do[Option] { a <- Option::some(1); ret(a); yield a + 1 }
+""", """record Box(v: (Int) -> Option[Int])
+def g(b: Box): Option[Int] = select b {
+  case Box(ret): do[Option] { a <- Option::some(1); ret(a); yield a }
+}
+"""]
+      foreach source in sources {
+        val file = script(source)
+        val root = file.getParent()
+        val result = migrate(root, [file.toString()])
+        assertEquals(result.exitCode(), 0)
+        assertEquals(read(file), source)
+      }
+    }
+    test("a ret with another clause after it is a call, noted and left alone, with exit 0") {
+      val sources = ["""class Main extends Base {
+public:
+  def this {}
+  def go(): Option[Int] = do[Option] { a <- Option::some(1); ret(a); yield a }
+}
+""", """class Main extends Base {
+public:
+  def this {}
+  def go(): Object = do[Option] { a <- Option::some(1); ret(a) Option::some(a + 1) }
+}
+""", """val o = do[Option] { a <- Option::some(1); ret a Option::some(a) }
+""", """val o = do[Option] {
+  a <- Option::some(1)
+  ret(a)
+  b <- Option::some(2)
+  yield a + b
+}
+""", """val o = do[Option] {
+  a <- Option::some(1)
+  ret(a)
+  log(a)
+}
+"""]
+      foreach source in sources {
+        val file = script(source)
+        val root = file.getParent()
+        val result = migrate(root, [file.toString()])
+        assertEquals(result.exitCode(), 0)
+        assertEquals(read(file), source)
+        assert(result.stdout().contains("note:"))
+        assert(result.stdout().contains("not the last clause of its do block"))
+        assert(result.stdout().contains("1 file(s) already up to date"))
+        assertEquals(result.stderr(), "")
+      }
+    }
+    test("a file that compiles as written is never changed: a final ret through an inherited name") {
+      val cases = [
+        new MemberClause("def ret(): Option[Int] = Option::none()", "ret a"),
+        new MemberClause("val ret: Option[Int] = Option::none()", "ret a"),
+        new MemberClause("def ret(x: Int): Option[Int] = Option::none()", "ret(a)"),
+        new MemberClause("def ret(x: Int): Option[Int] = Option::none()", "ret (a)"),
+        new MemberClause("def ret(x: Int): Option[Int] = Option::none()", "ret(-a)"),
+        new MemberClause("val ret: Option[Int] = Option::none()", "ret a + 1")
+      ]
+      foreach entry in cases {
+        val member = entry.member()
+        val clause = entry.clause()
+        val source = """class Main extends Base {
+public:
+  def this {}
+  def go(): Object = do[Option] { a <- Option::some(1); #{clause} }
+}
+"""
+        val file = script(source, "Main.on")
+        val root = file.getParent()
+        val result = migrate(root, ["-classpath", baseClasses(member).toString(), file.toString()])
+        assertEquals(result.exitCode(), 0)
+        assertEquals(read(file), source)
+        assert(result.stdout().contains("note: the file compiles as written"))
+        assert(result.stdout().contains("1 file(s) already up to date"))
+      }
+    }
+    test("the panel's repro: a final ret a through an inherited ret() is left as written") {
+      val source = """class Main extends Base {
+public:
+  def this {}
+  def go(): Option[Int] = do[Option] { a <- Option::some(1); ret a }
+  static def main(args: String[]): void { IO::println(new Main().go()) }
+}
+"""
+      val file = script(source, "Main.on")
+      val root = file.getParent()
+      val classes = baseClasses("def ret(): Option[Int] = Option::none()")
+      val result = migrate(root, ["-classpath", classes.toString(), file.toString()])
+      assertEquals(result.exitCode(), 0)
+      assertEquals(read(file), source)
+      assert(result.stdout().contains("Main.on:4:62: note: the file compiles as written"))
+      assert(result.stdout().contains("1 file(s) already up to date"))
+    }
+    test("without the class that declares ret, the file is reported, not guessed at") {
+      val source = """class Main extends Base {
+public:
+  def this {}
+  def go(): Option[Int] = do[Option] { a <- Option::some(1); ret a }
+}
+"""
+      val file = script(source, "Main.on")
+      val root = file.getParent()
+      val result = migrate(root, [file.toString()])
+      assertEquals(result.exitCode(), 1)
+      assertEquals(read(file), source)
+      assert(result.stderr().contains("Main.on:4:62: this `ret` may be the old do-block keyword"))
+      assert(result.stderr().contains("-classpath"))
+      assert(result.stdout().contains("1 file(s) need a manual change"))
+      assert(!result.stdout().contains("ret -> yield"))
+    }
+    test("an old final ret followed by ( [ - + ! is rewritten when nothing else declares ret") {
+      val sources = ["""val o = do[Option] { a <- Option::some(1); ret(a) }
+""", """val o = do[Option] { a <- Option::some(1); ret -a }
+""", """val o = do[Option] { a <- Option::some(1); ret [a, 2] }
+""", """val o = do[Option] { a <- Option::some(1); ret +a }
+""", """val o = do[Option] { a <- Option::some(true); ret !a }
+"""]
+      foreach source in sources {
+        val file = script(source)
+        val root = file.getParent()
+        val result = migrate(root, [file.toString()])
+        assertEquals(result.exitCode(), 0)
+        assertEquals(read(file), source.replace("ret", "yield"))
+        assert(result.stdout().contains("ret -> yield"))
+      }
+    }
+    test("an old ret whose expression spans several lines is still rewritten") {
+      val source = """val r = do[Option] {
+  a <- Option::some(1)
+  ret if a > 0 {
+    a +
+      1
+  }
+  else { 0 }
+}
+def count(xs: List[Int]): Int = xs.size
+val s = do[Option] { xs <- Option::some([1, 2])
+  ret xs
+    .map { x -> x * 2 }
+    |> count;
+}
+"""
+      val file = script(source)
+      val root = file.getParent()
+      assertEquals(migrate(root, [file.toString()]).exitCode(), 0)
+      assertEquals(read(file), source.replace("  ret if", "  yield if").replace("  ret xs", "  yield xs"))
+    }
+    test("ret outside a do block, or after a dot, is not the keyword") {
+      val source = """def ret(x: Int): Int = x
+val a = ret(1)
+val b = do[Option] { x <- Option::some(this.ret(2)); yield x }
+"""
+      val file = script(source)
+      val root = file.getParent()
+      assertEquals(migrate(root, [file.toString()]).exitCode(), 0)
+      assertEquals(read(file), source)
+    }
+    test("--check writes nothing and exits 1 when a file would change") {
+      val file = script(OldScript)
+      val root = file.getParent()
+      val result = migrate(root, ["--check", file.toString()])
+      assertEquals(result.exitCode(), 1)
+      assertEquals(read(file), OldScript)
+      assert(result.stdout().contains("old.on:5:3: ret -> yield"))
+      assert(result.stdout().contains("1 file(s) would be migrated"))
+    }
+    test("the panel's repro: a ret inside a string interpolation is rewritten too") {
+      val source = ("val x = Option::some(20)\nprintln(\"answer: #" + "{do[Option] { a <- x; ret a + 1 }}\")\nprintln(\"nested: #" + "{do[Option] { a <- x; ret \"#" + "{a}!\" }} and \\#" + "{do[Option] { a <- x; ret a }}\")\nprintln(QQQ\n  multi: #" + "{do[Option] { a <- x; ret a }}\nQQQ)\n").replace("QQQ", "\"\"\"")
+      val file = script(source)
+      val root = file.getParent()
+      val check = migrate(root, ["--check", file.toString()])
+      assertEquals(check.exitCode(), 1)
+      assert(check.stdout().contains("1 file(s) would be migrated"))
+      val result = migrate(root, [file.toString()])
+      assertEquals(result.exitCode(), 0)
+      assert(result.stdout().contains("old.on:2:41: ret -> yield"))
+      assertEquals(read(file), source.replace("ret a + 1", "yield a + 1").replace(("ret \"#" + "{a}!\""), ("yield \"#" + "{a}!\"")).replace(("  multi: #" + "{do[Option] { a <- x; ret a }}"), ("  multi: #" + "{do[Option] { a <- x; yield a }}")))
+      assert(shell.runScript(read(file), "old.on").succeeded())
+    }
+    test("the panel's repro: files that use each other are compiled together") {
+      val root = scratch()
+      val src = Files::createDirectories(root.resolve("src"))
+      val model = """class Calc {
+public:
+  def this {}
+  def add(x: Int, y: Int): Option[Int] = do[Option] { a <- Option::some(x); b <- Option::some(y); ret a + b * Helper::ten() }
+}
+"""
+      val main = """class Helper {
+public:
+  static def ten(): Int = 10
+}
+val c = new Calc()
+val r = do[Option] { s <- c.add(1, 2); ret s * 10 }
+IO::println(r)
+"""
+      Files::writeString(src.resolve("model.on"), model)
+      Files::writeString(src.resolve("main.on"), main)
+      val result = migrate(root, [src.toString()])
+      assertEquals(result.exitCode(), 0)
+      assertEquals(result.stderr(), "")
+      assert(result.stdout().contains("Migrated 2 of 2 file(s)"))
+      assertEquals(read(src.resolve("model.on")), model.replace("ret a + b", "yield a + b"))
+      assertEquals(read(src.resolve("main.on")), main.replace("ret s * 10", "yield s * 10"))
+    }
+    test("a file that compiles with the other named files is left as written") {
+      val root = scratch()
+      val base = """class Base {
+public:
+  def this {}
+  def ret(): Option[Int] = Option::none()
+}
+"""
+      val main = """class Main extends Base {
+public:
+  def this {}
+  def go(): Option[Int] = do[Option] { a <- Option::some(1); ret a }
+}
+"""
+      Files::writeString(root.resolve("Base.on"), base)
+      Files::writeString(root.resolve("Main.on"), main)
+      val result = migrate(root, [root.toString()])
+      assertEquals(result.exitCode(), 0)
+      assert(result.stdout().contains("Main.on:4:62: note: the file compiles as written"))
+      assert(result.stdout().contains("2 file(s) already up to date"))
+      assertEquals(read(root.resolve("Main.on")), main)
+    }
+    test("the panel's repro: a file that compiles alone only with yield, but together as written, is left alone") {
+      val root = scratch()
+      val ext = """extension Main {
+  def ret(): Option[Int] = Option::none()
+}
+"""
+      val main = """class Main {
+public:
+  def this {}
+  def go(): Option[Int] = do[Option] { a <- Option::some(1); ret a }
+  static def main(args: String[]): void { IO::println(new Main().go()) }
+}
+"""
+      Files::writeString(root.resolve("Ext.on"), ext)
+      Files::writeString(root.resolve("Main.on"), main)
+      val result = migrate(root, [root.resolve("Ext.on").toString(), root.resolve("Main.on").toString()])
+      assertEquals(result.exitCode(), 0)
+      assert(result.stdout().contains("Main.on:4:62: note: the file compiles as written"))
+      assert(!result.stdout().contains("ret -> yield"))
+      assert(result.stdout().contains("2 file(s) already up to date"))
+      assertEquals(read(root.resolve("Main.on")), main)
+    }
+    test("a first-pass rewrite waits when a syntax error in another named file stops the joint compile") {
+      val root = scratch()
+      val main = """val r = do[Option] { a <- Option::some(1); ret a }
+IO::println(r)
+"""
+      Files::writeString(root.resolve("Main.on"), main)
+      Files::writeString(root.resolve("Broken.on"), """val x: Int = (
+""")
+      val result = migrate(root, [root.toString()])
+      assertEquals(result.exitCode(), 1)
+      assert(!result.stdout().contains("ret -> yield"))
+      assert(result.stderr().contains("Main.on:1:44:"))
+      assert(result.stderr().contains("Broken.on"))
+      assert(result.stdout().contains("1 file(s) need a manual change"))
+      assertEquals(read(root.resolve("Main.on")), main)
+    }
+    test("the panel's repro: a file that cannot be read leaves every pending ret undecided") {
+      val root = scratch()
+      val src = Files::createDirectories(root.resolve("src"))
+      val model = """class Calc {
+public:
+  def this {}
+  def add(x: Int, b: Int): Option[Int] = do[Option] { a <- Option::some(x); ret a + b }
+}
+"""
+      val main = """val c = new Calc()
+val r = do[Option] { s <- c.add(1, 2); ret s * 10 }
+IO::println(r)
+"""
+      Files::writeString(src.resolve("model.on"), model)
+      Files::writeString(src.resolve("main.on"), main)
+      Files::write(src.resolve("sjis.on"), """IO::println("こんにちは")
+""".getBytes("Shift_JIS"))
+      foreach args in [["--check", src.toString()], [src.toString()]] {
+        val result = migrate(root, args)
+        assertEquals(result.exitCode(), 1)
+        assert(result.stderr().contains("Could not migrate src/sjis.on: it is not valid UTF-8"))
+        assert(!result.stderr().contains("Exception"))
+        assert(result.stderr().contains("src/model.on:4:77:"))
+        assert(result.stderr().contains("src/main.on:2:40:"))
+        assert(result.stderr().contains("left out: src/sjis.on"))
+        assert(result.stdout().contains("2 file(s) need a manual change"))
+        assert(!result.stdout().contains("Migrated"))
+        assert(!result.stdout().contains("would be migrated"))
+        assertEquals(read(src.resolve("model.on")), model)
+        assertEquals(read(src.resolve("main.on")), main)
+      }
+      Files::writeString(src.resolve("sjis.on"), """IO::println("こんにちは")
+""")
+      val converted = migrate(root, [src.toString()])
+      assertEquals(converted.exitCode(), 0)
+      assert(converted.stdout().contains("Migrated 2 of 3 file(s)"))
+      assertEquals(read(src.resolve("model.on")), model.replace("ret a + b", "yield a + b"))
+      assertEquals(read(src.resolve("main.on")), main.replace("ret s * 10", "yield s * 10"))
+    }
+    test("the panel's repro: an unreadable file that declares ret keeps a ret that calls it") {
+      val dir = scratch()
+      val sj = Files::createDirectories(dir.resolve("sj"))
+      val ext = """// あい comment in Shift_JIS
+extension Main {
+  def ret(): Option[Int] = Option::none()
+}
+"""
+      val main = """class Main {
+public:
+  def this {}
+  def go(): Option[Int] = do[Option] { a <- Option::some(1); ret a }
+  static def main(args: String[]): void { IO::println(new Main().go()) }
+}
+"""
+      Files::write(sj.resolve("Ext.on"), ext.getBytes("Shift_JIS"))
+      Files::writeString(sj.resolve("Main.on"), main)
+      val check = migrate(dir, ["--check", sj.toString()])
+      assertEquals(check.exitCode(), 1)
+      assert(!check.stdout().contains("would be migrated"))
+      assert(check.stderr().contains("sj/Main.on:4:62: this `ret` may be the old do-block keyword"))
+      val result = migrate(dir, [sj.toString()])
+      assertEquals(result.exitCode(), 1)
+      assert(result.stderr().contains("Could not migrate sj/Ext.on"))
+      assert(result.stderr().contains("sj/Main.on:4:62:"))
+      assert(!result.stdout().contains("ret -> yield"))
+      assert(result.stdout().contains("1 file(s) need a manual change"))
+      assertEquals(read(sj.resolve("Main.on")), main)
+    }
+    test("the panel's repro: a syntax error in another file makes a pending ret undecided, not a name") {
+      val root = scratch()
+      val src = Files::createDirectories(root.resolve("src"))
+      val tests = Files::createDirectories(root.resolve("tests"))
+      val util = """class Util {
+public:
+  static def add(a: Int, b: Int): Option[Int] = do[Option] { x <- Option::some(a); ret x + b }
+}
+"""
+      val t = """val r = do[Option] { a <- Util::add(1, 2); ret a * 10 }
+"""
+      val broken = """val x: Int = (
+"""
+      Files::writeString(src.resolve("Util.on"), util)
+      Files::writeString(tests.resolve("T.on"), t)
+      Files::writeString(src.resolve("Main.on"), broken)
+      val result = migrate(root, [src.toString(), tests.toString()])
+      assertEquals(result.exitCode(), 1)
+      assert(!result.stdout().contains("compiles as written"))
+      assert(result.stderr().contains("tests/T.on:1:44:"))
+      assert(result.stderr().contains("src/Main.on"))
+      assert(result.stderr().contains("src/Util.on:3:84:"))
+      assert(result.stdout().contains("2 file(s) need a manual change"))
+      assertEquals(read(tests.resolve("T.on")), t)
+      assertEquals(read(src.resolve("Util.on")), util)
+    }
+    test("the panel's repro: an error that is not at a ret decides nothing, whatever the file names") {
+      foreach unrelated in ["A.on", "Zed.on"] {
+        val root = scratch()
+        val main = extensionAndUnrelated(root, unrelated)
+        val result = migrate(root, [root.toString()])
+        assert(!result.stdout().contains("ret -> yield"))
+        assertEquals(read(root.resolve("Main.on")), main)
+      }
+    }
+    test("an error in another file decides nothing: two unrelated Base classes, only one declares ret") {
+      val root = scratch()
+      val main = """class Main extends Base {
+public:
+  def this {}
+  def go(): Option[Int] = do[Option] { a <- Option::some(1); ret a }
+  static def main(args: String[]): void { IO::println(new Main().go()) }
+}
+"""
+      Files::writeString(root.resolve("A.on"), """class Base {
+public:
+  def this {}
+}
+IO::println(1)
+""")
+      Files::writeString(root.resolve("B.on"), """class Base {
+public:
+  def this {}
+  def ret(): Option[Int] = Option::none()
+}
+""")
+      Files::writeString(root.resolve("Main.on"), main)
+      val result = migrate(root, [root.toString()])
+      assert(!result.stdout().contains("ret -> yield"))
+      assertEquals(read(root.resolve("Main.on")), main)
+    }
+    test("the panel's repro: one file named twice, under two spellings, is migrated once") {
+      val root = scratch()
+      val dir = Files::createDirectories(root.resolve("t6"))
+      val main = """class Main {
+public:
+  def this {}
+  def go(): Option[Int] = do[Option] { a <- Option::some(1); ret a }
+  static def main(args: String[]): void { IO::println(new Main().go()) }
+}
+"""
+      Files::writeString(dir.resolve("Ext.on"), """extension Main {
+  def ret(): Option[Int] = Option::none()
+}
+""")
+      Files::writeString(dir.resolve("Main.on"), main)
+      val result = migrate(root, [dir.toString(), root.toString() + "/./t6/Main.on"])
+      assertEquals(result.exitCode(), 0)
+      assert(result.stdout().contains("t6/Main.on:4:62: note: the file compiles as written"))
+      assert(!result.stdout().contains("ret -> yield"))
+      assert(result.stdout().contains("2 file(s) already up to date"))
+      assertEquals(read(dir.resolve("Main.on")), main)
+    }
+    test("a file whose old ret [..] does not parse is read with yield, and does not hold back the others") {
+      val root = scratch()
+      val list = """val xs = do[Option] { a <- Option::some(1); ret [a, 2] }
+IO::println(xs)
+"""
+      val other = """val o = do[Option] { b <- Option::some(3); ret b }
+IO::println(o)
+"""
+      Files::writeString(root.resolve("list.on"), list)
+      Files::writeString(root.resolve("other.on"), other)
+      val result = migrate(root, [root.toString()])
+      assertEquals(result.exitCode(), 0)
+      assert(result.stdout().contains("Migrated 2 of 2 file(s)"))
+      assertEquals(read(root.resolve("list.on")), list.replace("ret [a, 2]", "yield [a, 2]"))
+      assertEquals(read(root.resolve("other.on")), other.replace("ret b", "yield b"))
+    }
+    test("a file that compiles neither way is reported with the compiler's first error") {
+      val source = """val o = do[Option] { a <- Option::some(1); ret a }
+val n: Int = "no"
+"""
+      val file = script(source)
+      val root = file.getParent()
+      val result = migrate(root, [file.toString()])
+      assertEquals(result.exitCode(), 1)
+      assertEquals(read(file), source)
+      assert(result.stderr().contains("old.on:1:44:"))
+      assert(result.stderr().contains("old.on:2:"))
+      assert(result.stdout().contains("1 file(s) need a manual change"))
+    }
+    test("--help prints the usage and exits 0") {
+      val file = script(OldScript)
+      val root = file.getParent()
+      val result = migrate(root, ["--help"])
+      assertEquals(result.exitCode(), 0)
+      assert(result.stdout().contains("Usage: onion migrate"))
+    }
+    test("--check exits 0 when nothing would change") {
+      val file = script("""IO::println(1)
+""")
+      val root = file.getParent()
+      assertEquals(migrate(root, ["--check", file.toString()]).exitCode(), 0)
+    }
+    test("a directory is walked for .on files") {
+      val file = script(OldScript)
+      val root = file.getParent()
+      Files::writeString(root.resolve("notes.txt"), """ret a + b
+""")
+      val result = migrate(root, [root.toString()])
+      assertEquals(result.exitCode(), 0)
+      assert(read(file).contains("yield a + b"))
+      assertEquals(read(root.resolve("notes.txt")), """ret a + b
+""")
+    }
+    test("a tab before ret does not shift the rewrite") {
+      val source = "val r = do[Option] {\n\ta <- Option::some(1)\n\tret a\n}\n"
+      val file = script(source)
+      val root = file.getParent()
+      assertEquals(migrate(root, [file.toString()]).exitCode(), 0)
+      assertEquals(read(file), "val r = do[Option] {\n\ta <- Option::some(1)\n\tyield a\n}\n")
+    }
+    test("no path is a usage error, and so is an unknown option") {
+      val file = script(OldScript)
+      val root = file.getParent()
+      assertEquals(migrate(root, []).exitCode(), 2)
+      assertEquals(migrate(root, ["--frobnicate", "x.on"]).exitCode(), 2)
+      assertEquals(migrate(root, ["x.on", "-classpath"]).exitCode(), 2)
+      assertEquals(migrate(root, [root.resolve("missing.on").toString()]).exitCode(), 2)
+    }
+    val OldLaws = """// laws, the old way
+record Pt(x: Int, y: Int) from re"(-?\d+),(-?\d+)" {
+  law roundtrip(p: Pt) { Pt::parse(Pt::format(p)) == p }
+  example { Pt::parse("3,4") == new Pt(3, 4) }
+public:
+  static def main(args: String[]): Int = new Pt(40, 2).x() + 2
+}
+"""
+    test("a record's law and example become contract predicates under one public: section") {
+      val file = script(OldLaws)
+      val root = file.getParent()
+      val result = migrate(root, [file.toString()])
+      assertEquals(result.exitCode(), 0)
+      assertEquals(read(file), """// laws, the old way
+record Pt(x: Int, y: Int) from re"(-?\d+),(-?\d+)" {
+  public:
+    static def roundtrip(p: Pt): Boolean
+      ensures result
+      = Pt::parse(Pt::format(p)) == p
+    static def example1(): Boolean
+      ensures result
+      = Pt::parse("3,4") == new Pt(3, 4)
+public:
+  static def main(args: String[]): Int = new Pt(40, 2).x() + 2
+}
+""")
+      assert(result.stdout().contains("old.on:3:3: law -> contract predicate `roundtrip`"))
+      assert(result.stdout().contains("old.on:4:3: example -> contract predicate `example1`"))
+      shell.assertSuccess(42, shell.runScript(read(file), "old.on"))
+    }
+    test("a top-level example becomes a def, and a block body returns its last statement") {
+      val source = ("example two { 1 + 1 == 2 }\nexample {\n  val s = \"a #" + "{1}\"\n  s == \"a 1\"   // the last one\n}\nIO::println(\"ran\")\n")
+      val file = script(source)
+      val root = file.getParent()
+      assertEquals(migrate(root, [file.toString()]).exitCode(), 0)
+      assertEquals(read(file), ("def two(): Boolean\n  ensures result\n  = 1 + 1 == 2\ndef example1(): Boolean\n  ensures result\n  {\n  val s = \"a #" + "{1}\"\n  return s == \"a 1\"   // the last one\n}\nIO::println(\"ran\")\n"))
+      assert(shell.runScript(read(file), "old.on").succeeded())
+    }
+    test("a migrated example that is false still fails the build") {
+      val file = script("""example wrong { 1 + 1 == 3 }
+IO::println(1)
+""")
+      val root = file.getParent()
+      migrate(root, [file.toString()])
+      assert(!read(file).contains("def wrong"))
+      shell.assertFailure(-1, shell.runScript("""def wrong(): Boolean
+  ensures result
+  = 1 + 1 == 3
+IO::println(1)
+""", "w.on"))
+    }
+    test("a function named example, called with a trailing lambda, is left alone") {
+      val source = """def example(f: () -> Boolean): Boolean = f()
+example { 1 == 1 }
+IO::println("ok")
+"""
+      val file = script(source)
+      val root = file.getParent()
+      val result = migrate(root, [file.toString()])
+      assertEquals(result.exitCode(), 0)
+      assertEquals(read(file), source)
+      assert(result.stdout().contains("is a name, not the old `example` clause"))
+    }
+    test("law and example outside a record body or the top level are not touched") {
+      val source = """class C {
+public:
+  def law(x: Int): Int = x
+  def example(): Int = law(1)
+}
+IO::println(new C().example())
+"""
+      val file = script(source)
+      val root = file.getParent()
+      assertEquals(migrate(root, [file.toString()]).exitCode(), 0)
+      assertEquals(read(file), source)
+    }
+    test("a top-level call of a declared example function is not rewritten when a record has an old clause") {
+      val source = """record P(x: Int) {
+  example { new P(1).x() == 1 }
+}
+def example(f: () -> Boolean): void {
+  IO::println("ran: " + f())
+}
+example { true }
+IO::println("ok")
+"""
+      val file = script(source)
+      val root = file.getParent()
+      val result = migrate(root, [file.toString()])
+      assertEquals(result.exitCode(), 0)
+      val migrated =
+      read(file)
+      assert(migrated.contains("static def example1(): Boolean"))
+      assert(migrated.contains("""
+example { true }
+"""))
+      assert(!migrated.contains("def example2"))
+      assert(shell.runScript(migrated, "old.on").succeeded())
+    }
+    test("a clause in a private: section leaves the members after it private") {
+      val source = """record P(x: Int) {
+private:
+  example { new P(1).x() == 1 }
+  def secret(): Int = 42
+}
+println(new P(2).secret())
+"""
+      val file = script(source)
+      val root = file.getParent()
+      assertNotEquals(migrate(root, [file.toString()]).exitCode(), 0)
+      assertEquals(read(file), source)
+    }
+    test("a clause before any section label leaves the default-private members after it private") {
+      val source = """record P(x: Int) {
+  example { new P(1).x() == 1 }
+  def secret(): Int = 42
+public:
+  def open(): Int = secret()
+}
+println(new P(2).open())
+"""
+      val file = script(source)
+      val root = file.getParent()
+      assertEquals(migrate(root, [file.toString()]).exitCode(), 0)
+      val migrated =
+      read(file)
+      val afterPredicate = migrated.substring(migrated.indexOf("example1"))
+      assert(afterPredicate.indexOf("private:") >= 0 && afterPredicate.indexOf("private:") < afterPredicate.indexOf("def secret"))
+      assert(shell.runScript(migrated, "old.on").succeeded())
+    }
+    test("the panel's repro: a top-level example in a file with a ::* import is left alone") {
+      val lib = """module lib;
+class Lib {
+public:
+  static def example(f: () -> Boolean): void { IO::println("ran example: " + f()) }
+}
+"""
+      val classes = compileLibrary(lib, "lib.on")
+      val root = scratch()
+      val main = root.resolve("Main.on")
+      Files::writeString(main, """import { lib.Lib::* }
+record P(x: Int) {
+  law same(a: Int) { a == a }
+}
+example { 1 + 1 == 2 }
+IO::println("done")
+""")
+      val result = migrate(root, ["-classpath", classes.toString(), main.toString()])
+      assertEquals(result.exitCode(), 0)
+      val migrated =
+      read(main)
+      assert(migrated.contains("static def same(a: Int): Boolean"))
+      assert(migrated.contains("""
+example { 1 + 1 == 2 }
+"""))
+      assert(!migrated.contains("def example1"))
+      assert(result.stdout().contains("Main.on:5:1: note: this `example` may be a call"))
+    }
+    test("the panel's repro: a false example is named at its own line, as E0113") {
+      val source = """record Pt(x: Int, y: Int) {
+  law same(p: Pt) { p == p }
+  example { new Pt(1, 2).x() == 1 }
+  example { new Pt(1, 2).y() == 3 }
+}
+IO::println(new Pt(1, 2).x())
+"""
+      val file = script(source, "g.on")
+      val root = file.getParent()
+      val result = migrate(root, [file.toString()])
+      assertEquals(result.exitCode(), 1)
+      assertEquals(read(file), source)
+      assert(result.stderr().contains("g.on:4:3: this `example` is false (E0113)"))
+      assert(!result.stderr().contains("g.on:2:3"))
+      assert(!result.stderr().contains("g.on:3:3"))
+      assert(!result.stderr().contains("example2"))
+    }
+    test("a refusal names lines of the file as written, not of the rewritten text") {
+      val source = """record P(x: Int) {
+private:
+  example { new P(1).x() == 1 }
+  def secret(): Int = 42
+}
+println(new P(2).secret())
+"""
+      val file = script(source, "p.on")
+      val root = file.getParent()
+      val result = migrate(root, [file.toString()])
+      assertEquals(result.exitCode(), 1)
+      assertEquals(read(file), source)
+      assert(result.stderr().contains("p.on:6:"))
+      val lines = Pattern::compile("p\\.on:(\\d+):").matcher(result.stderr())
+      assert(lines.find())
+      assert(Integer::parseInt(lines.group(1)) <= 6)
+      while lines.find() {
+        assert(Integer::parseInt(lines.group(1)) <= 6)
+      }
+    }
+    test(("self becomes this in code and in #" + "{...}, and nothing else changes (RFC #2788)")) {
+      val source = ("// self in a comment stays\nclass Room {\n  val name: String\npublic:\n  def this(n: String) { self.name = n }\n  def label(): String = \"#" + "{self.name} (incl. self) \\#" + "{self}\"\n  def block(): String = TQ\n  #" + "{self.name}\n  TQ\n}\nval `self` = 1\nIO::println(new Room(\"hall\").label())\n").replace("TQ", "\"\"\"")
+      val file = script(source)
+      val root = file.getParent()
+      val result = migrate(root, [file.toString()])
+      assertEquals(result.exitCode(), 0)
+      assertEquals(read(file), source.replace("{ self.name = n }", "{ this.name = n }").replace(("\"#" + "{self.name} (incl. self)"), ("\"#" + "{this.name} (incl. self)")).replace(("  #" + "{self.name}\n"), ("  #" + "{this.name}\n")))
+      assert(result.stdout().contains("old.on:5:25: self -> this"))
+      assert(result.stdout().contains("old.on:6:28: self -> this"))
+      assert(result.stdout().contains("old.on:8:5: self -> this"))
+      assert(shell.runScript(read(file), "old.on").succeeded())
+    }
+    test("a self in static code is left for a manual change: this is E0050 there") {
+      val source = """class S {
+public:
+  static def s(): Object = self
+}
+"""
+      val file = script(source)
+      val root = file.getParent()
+      val result = migrate(root, [file.toString()])
+      assertEquals(result.exitCode(), 1)
+      assertEquals(read(file), source)
+      assert(result.stderr().contains("old.on:3:28: this `self` may be the retired spelling of `this`"))
+    }
+    test("a directory whose joint compile hits the error cap never reports an old file as compiling (#3115)") {
+      val root = scratch()
+      var i = 1
+      while i <= 1100 {
+        Files::writeString(root.resolve(String::format("a%04d.on", i)), """class Dup {}
+""")
+        i = i + 1
+      }
+      val old = root.resolve("zold.on")
+      Files::writeString(old, OldScript)
+      val result = migrate(root, [root.toString()])
+      assert(!result.stdout().contains("compiles as written"))
+      assert(result.stdout().contains("1 file(s) need a manual change"))
+      assertEquals(result.exitCode(), 1)
+    }
+    test("duplicate errors do not hide the error cap, so an old file is not reported as compiling (#3214)") {
+      val root = scratch()
+      var i = 1
+      while i <= 600 {
+        Files::writeString(root.resolve(String::format("a%04d.on", i)), """val a = [1].map { x -> nope }
+""")
+        i = i + 1
+      }
+      val old = root.resolve("zold.on")
+      Files::writeString(old, OldScript)
+      val result = migrate(root, [root.toString()])
+      assert(!result.stdout().contains("compiles as written"))
+      assert(result.stdout().contains("1 file(s) need a manual change"))
+      assertEquals(result.exitCode(), 1)
+    }
+    test("FunctionN[...] is rewritten as an arrow (#3319)") {
+      val file = script("""val f: Function1[Int, Int] = (x: Int) -> x + 1
+""" + """val g: Function2[Int, Int, Int] = (a: Int, b: Int) -> a + b
+""" + """val h: Function0[String]? = null
+""" + """val k: List[Function1[Int, Function1[Int, Int]]] = []
+""" + """println(f(1) + g(1, 2))
+""")
+      val root = file.getParent()
+      val result = migrate(root, [file.toString()])
+      assertEquals(result.exitCode(), 0)
+      val text =
+      read(file)
+      assert(text.contains("val f: Int -> Int ="))
+      assert(text.contains("val g: (Int, Int) -> Int ="))
+      assert(text.contains("val h: (() -> String)? = null"))
+      assert(text.contains("List[Int -> Int -> Int]"))
+      assert(!text.contains("Function1["))
+    }
+    test("a string that mentions FunctionN[...] is left alone (#3319)") {
+      val file = script("""println("Function1[Int, Int]")
+""")
+      val root = file.getParent()
+      migrate(root, [file.toString()])
+      assertEquals(read(file), """println("Function1[Int, Int]")
+""")
+    }
+  }
+}
+
+new MigrateCommandSpec().run()

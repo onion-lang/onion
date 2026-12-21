@@ -1,0 +1,294 @@
+import {
+  java.nio.file.Paths
+  onion.tools.readiness.docs.CompileExample
+  onion.tools.readiness.docs.ExpectedOutput
+  onion.tools.readiness.docs.FragmentExample
+  onion.tools.readiness.docs.MarkdownExampleExtractor
+  onion.tools.readiness.docs.MarkdownLocation
+  onion.tools.readiness.docs.OutputChannel
+  onion.tools.readiness.docs.RejectExample
+  onion.tools.readiness.docs.RunExample
+  onion.test.FunSuite
+}
+
+class MarkdownExampleExtractorSpec extends FunSuite {
+public:
+  def this {
+    val path = Paths::get("docs/example.md")
+
+    // MarkdownExampleExtractor.extract
+    test("extracts all four example kinds and declared output") {
+      val markdown = """# Examples
+<!-- onion-example: compile -->
+```onion
+val x = 1
+```
+
+<!-- onion-example: run -->
+```onion
+println("ok")
+```
+<!-- onion-output: stdout -->
+```text
+ok
+```
+
+<!-- onion-example: reject code=E0059 -->
+```onion
+bad
+```
+
+<!-- onion-example: fragment reason="existing scope" -->
+```onion
+value.method()
+```
+"""
+
+      val result = MarkdownExampleExtractor::extract(path, markdown)
+
+      assert(result.issues().isEmpty())
+      assertEquals(result.examples().map { it -> it.kind() }, [new CompileExample(), new RunExample(), new RejectExample("E0059"), new FragmentExample("existing scope")])
+      assertEquals(result.examples().map { it -> it.location().line() }, [3, 8, 17, 22])
+      assertEquals(result.examples().map { it -> it.codeLine() }, [4, 9, 18, 23])
+      assertEquals(result.examples()[1].outputs(), [new ExpectedOutput(
+          new MarkdownLocation(path, 12),
+          OutputChannel::STDOUT,
+          "ok\n"
+        )])
+      assertEquals(result.examples()[1].outputs().map { it -> it.location().line() }, [12])
+    }
+
+    test("accepts blank lines between a directive and its fence") {
+      val result = MarkdownExampleExtractor::extract(
+        path,
+        """<!-- onion-example: compile -->
+
+```onion
+1
+```
+"""
+      )
+
+      assert(result.issues().isEmpty())
+      assertEquals(result.examples().map { it -> it.code() }, ["1\n"])
+    }
+
+    test("normalizes CRLF and preserves a nested shorter backtick marker") {
+      val result = MarkdownExampleExtractor::extract(
+        path,
+        "<!-- onion-example: compile -->\r\n````onion\r\n```text\r\n````\r\n"
+      )
+
+      assert(result.issues().isEmpty())
+      assertEquals(result.examples()[0].code(), "```text\n")
+    }
+
+    test("ignores directive-looking lines inside fenced content") {
+      val result = MarkdownExampleExtractor::extract(
+        path,
+        """<!-- onion-example: compile -->
+````onion
+<!-- onion-example: run -->
+```
+````
+"""
+      )
+
+      assert(result.issues().isEmpty())
+      assertEquals(result.examples().map { it -> it.kind() }, [new CompileExample()])
+    }
+
+    test("extracts stdout followed by optional stderr") {
+      val markdown = """<!-- onion-example: run -->
+```onion
+System::err.println("warn")
+println("ok")
+```
+<!-- onion-output: stdout -->
+```text
+ok
+```
+<!-- onion-output: stderr -->
+```text
+warn
+```
+"""
+
+      val result = MarkdownExampleExtractor::extract(path, markdown)
+
+      assert(result.issues().isEmpty())
+      assertEquals(result.examples()[0].outputs(), [new ExpectedOutput(
+          new MarkdownLocation(path, 7),
+          OutputChannel::STDOUT,
+          "ok\n"
+        ), new ExpectedOutput(
+          new MarkdownLocation(path, 11),
+          OutputChannel::STDERR,
+          "warn\n"
+        )])
+    }
+
+    test("rejects an unclassified Onion fence") {
+      val result = MarkdownExampleExtractor::extract(
+        path,
+        """```onion
+1
+```
+"""
+      )
+      assert(result.examples().isEmpty())
+      assert(result.issues().exists { it -> it.message().contains("unclassified") })
+    }
+
+    test("rejects multiple example directives for one fence") {
+      val markdown = """<!-- onion-example: compile -->
+<!-- onion-example: run -->
+```onion
+println("x")
+```
+<!-- onion-output: stdout -->
+```text
+x
+```
+"""
+      val result = MarkdownExampleExtractor::extract(path, markdown)
+      assert(result.examples().isEmpty())
+      assert(result.issues().exists { it -> it.message().contains("multiple") })
+    }
+
+    test("reports a malformed directive without a duplicate unclassified issue") {
+      val markdown = """<!--  onion-example: execute -->
+```onion
+1
+```
+"""
+      val result = MarkdownExampleExtractor::extract(path, markdown)
+      assert(result.examples().isEmpty())
+      assertEquals(result.issues().size, 1)
+      assert(result.issues()[0].message().contains("malformed"))
+    }
+
+    test("rejects an orphaned example directive") {
+      val result = MarkdownExampleExtractor::extract(
+        path,
+        """<!-- onion-example: compile -->
+ordinary text
+"""
+      )
+      assert(result.issues().exists { it -> it.message().contains("orphaned") })
+    }
+
+    test("reports directive issues in source order") {
+      val markdown = String::join("\n", (1..12).map { index -> "<!-- onion-example: unknown-#{index} -->" })
+
+      val result = MarkdownExampleExtractor::extract(path, markdown)
+
+      assertEquals(result.issues().map { it -> it.location().line() }, (1..12).toList)
+    }
+
+    test("reports issues in source order across extraction phases") {
+      val markdown = """```onion
+1
+```
+<!-- onion-example: execute -->
+"""
+
+      val result = MarkdownExampleExtractor::extract(path, markdown)
+
+      assertEquals(result.issues().map { it -> it.location().line() }, [1, 4])
+    }
+
+    test("does not attach output declarations to non-run examples") {
+      val markdown = """<!-- onion-example: compile -->
+```onion
+val x = 1
+```
+<!-- onion-output: stdout -->
+```text
+ignored
+```
+"""
+      val result = MarkdownExampleExtractor::extract(path, markdown)
+      assertEquals(result.examples().map { it -> it.outputs() }, [[]])
+      assert(result.issues().exists { it -> it.message().contains("orphaned") })
+    }
+
+    test("requires stdout as the first run output") {
+      val markdown = """<!-- onion-example: run -->
+```onion
+println("x")
+```
+<!-- onion-output: stderr -->
+```text
+x
+```
+"""
+      val result = MarkdownExampleExtractor::extract(path, markdown)
+      assert(result.issues().exists { it -> it.message().contains("stdout") })
+    }
+
+    test("requires each output directive to be followed by a text fence") {
+      val markdown = """<!-- onion-example: run -->
+```onion
+println("x")
+```
+<!-- onion-output: stdout -->
+```json
+"x"
+```
+"""
+      val result = MarkdownExampleExtractor::extract(path, markdown)
+      assert(result.issues().exists { it -> it.message().contains("text fence") })
+    }
+
+    test("rejects duplicate and orphaned output directives") {
+      val markdown = """<!-- onion-example: run -->
+```onion
+println("x")
+```
+<!-- onion-output: stdout -->
+```text
+x
+```
+<!-- onion-output: stdout -->
+```text
+again
+```
+"""
+      val result = MarkdownExampleExtractor::extract(path, markdown)
+      assert(result.issues().exists { issue ->
+        issue.message().contains("duplicate") ||
+          issue.message().contains("orphaned")
+      })
+    }
+
+    test("reports unsupported output streams at their source line") {
+      val markdown = """<!-- onion-example: run -->
+```onion
+println("x")
+```
+<!-- onion-output: stdio -->
+```text
+x
+```
+"""
+      val result = MarkdownExampleExtractor::extract(path, markdown)
+      assert(result.issues().exists { issue ->
+        issue.location().line() == 5 && issue.message().contains("malformed")
+      })
+    }
+
+    test("rejects an unterminated Onion fence without scanning its content") {
+      val result = MarkdownExampleExtractor::extract(
+        path,
+        """<!-- onion-example: compile -->
+```onion
+<!-- onion-example: execute -->
+"""
+      )
+      assertEquals(result.issues().map { it -> it.message() }, ["unterminated Markdown fence"])
+    }
+  }
+}
+
+new MarkdownExampleExtractorSpec().run()

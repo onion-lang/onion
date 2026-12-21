@@ -1,0 +1,33 @@
+import { regression.CompilerSuite }
+
+/** Issue #3635: E0008 for two nested types of one name says `Dup.X`, not the JVM's `Dup$X`. */
+class NestedDuplicateNameSpec extends CompilerSuite {
+  def errors(src: String): String =
+    errors(src, "t.on", 10).map { e -> e.toString() }.join("\n")
+
+public:
+  def this {
+    foreach kind in ["record X(a: Int)", "class X {}", "interface X {}", "enum X { A }"] {
+      test("a duplicated nested `#{kind}` is named with a dot") {
+        val out = errors("""class Dup {
+public:
+  #{kind}
+  #{kind}
+}
+""")
+        assert(out.contains("E0008"), out)
+        assert(out.contains("Dup.X"), out)
+        assert(!out.contains("Dup$X"), out)
+      }
+    }
+
+    test("a top-level class whose name contains `$` keeps it") {
+      val out = errors("""class `Foo$Bar` {}
+class `Foo$Bar` {}
+""")
+      assert(out.contains("Foo$Bar"), out)
+    }
+  }
+}
+
+new NestedDuplicateNameSpec().run()

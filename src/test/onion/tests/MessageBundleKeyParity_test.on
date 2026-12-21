@@ -1,0 +1,51 @@
+import {
+  java.io.FileInputStream
+  java.util.Properties
+  java.util.TreeSet
+  regression.CorpusSuite
+}
+
+/**
+ * Regression guard for key drift between `errorMessage.properties` (English) and
+ * `errorMessage_ja.properties` (Japanese).
+ *
+ * `ResourceBundle.getBundle("errorMessage", Locale.JAPANESE)` chains the Japanese file to
+ * the English one as its parent, so a key present only in English still *resolves* through
+ * the Japanese bundle -- silently, in English, with no test failure. That makes a dropped
+ * or renamed translation invisible to every existing bundle spec (`LawCheckMessageI18nSpec`,
+ * the many `*HintI18nSpec`s), all of which only check that a key resolves in both bundles,
+ * never that both files actually declare it. This reads the two `.properties` files
+ * directly -- bypassing `ResourceBundle`'s fallback chain entirely -- so a key missing from
+ * either side is caught instead of quietly falling back.
+ */
+class MessageBundleKeyParitySpec extends CorpusSuite {
+  def rawKeys(path: String): TreeSet[String] {
+    val props = new Properties()
+    try (val input = new FileInputStream(repo(path).toFile())) { props.load(input) }
+    return new TreeSet[String](props.stringPropertyNames())
+  }
+
+  def absentFrom(keys: TreeSet[String], other: TreeSet[String]): List[String] =
+    keys.toList.filter { key -> !other.contains(key) }
+
+public:
+  def this {
+    val enKeys = rawKeys("src/main/resources/errorMessage.properties")
+
+    val jaKeys = rawKeys("src/main/resources/errorMessage_ja.properties")
+
+    test("declares every English key in the Japanese bundle") {
+      assert(!enKeys.isEmpty(), "no keys read from errorMessage.properties -- the scan has rotted")
+      val missing = absentFrom(enKeys, jaKeys)
+      assert(missing.isEmpty(), "errorMessage_ja.properties is missing key(s): #{missing.join(", ")}")
+    }
+
+    test("declares no Japanese-only key absent from the English bundle") {
+      assert(!jaKeys.isEmpty(), "no keys read from errorMessage_ja.properties -- the scan has rotted")
+      val stale = absentFrom(jaKeys, enKeys)
+      assert(stale.isEmpty(), "errorMessage_ja.properties declares key(s) not in errorMessage.properties: #{stale.join(", ")}")
+    }
+  }
+}
+
+new MessageBundleKeyParitySpec().run()

@@ -1,0 +1,52 @@
+import {
+  java.nio.charset.Charset
+  java.nio.file.Files
+  onion.compiler.CompilerConfig
+  onion.compiler.OnionCompiler
+  onion.tools.OnionCompilerOptions as CompilerOptions
+  regression.CompilerSuite
+}
+
+/**
+ * Source files are decoded in the configured `-encoding`, which defaults to UTF-8 rather than
+ * the platform charset. The check is a top-level `example`, which the compiler evaluates at
+ * build time: a mis-decoded literal has the wrong length, so the predicate fails (E0113).
+ */
+class SourceEncodingSpec extends CompilerSuite {
+  val program: String = """def length(): Boolean
+  ensures result
+  = "日本語".length() == 3
+println("ok")
+"""
+
+  def errorsCompiling(bytesIn: Charset, configured: String): List[String] {
+    val file = Files::createTempFile("onion-source-encoding", ".on")
+    try {
+      Files::write(file, program.getBytes(bytesIn))
+      val config = new CompilerConfig(["."], null, configured, "", 10)
+      val result = new OnionCompiler(config).compileDetailed([file.toString()].toArray(new String[0]))
+      return result.allErrors().map { e -> "#{e.errorCodeOrNull() ?: ""} #{e.message()}" }
+    } finally { Files::deleteIfExists(file) }
+  }
+
+public:
+  def this {
+    test("onion and onionc read sources as UTF-8 unless -encoding says otherwise") {
+      assertEquals(CompilerOptions::DEFAULT_ENCODING, "UTF-8")
+    }
+
+    test("a UTF-8 source is decoded as UTF-8, whatever the platform charset is") {
+      assertEquals(errorsCompiling(Charset::forName("UTF-8"), "UTF-8"), [])
+    }
+
+    test("-encoding is honored for a source in another charset") {
+      assertEquals(errorsCompiling(Charset::forName("Shift_JIS"), "Shift_JIS"), [])
+    }
+
+    test("decoding in the wrong charset is what the predicate would catch") {
+      assert(!errorsCompiling(Charset::forName("Shift_JIS"), "UTF-8").isEmpty())
+    }
+  }
+}
+
+new SourceEncodingSpec().run()

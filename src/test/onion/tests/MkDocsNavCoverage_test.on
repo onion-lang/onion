@@ -1,0 +1,64 @@
+import {
+  java.nio.file.Files
+  java.nio.file.Path
+  java.util.ArrayList
+  java.util.HashSet
+  java.util.regex.Pattern
+  regression.CorpusSuite
+}
+
+/**
+ * Drift guard for mkdocs.yml's nav (issue #486): `mkdocs build --strict` warns about
+ * every file under `docs/` that isn't reachable from `nav`, and nothing before this
+ * tied the two together — `docs/superpowers` (agent-facing planning material, never
+ * meant to be part of the public site) already drifted out of step this way once.
+ * This walks `docs/` and asserts every markdown file is either referenced from `nav`
+ * or named under `exclude_docs`, so a newly orphaned file fails the build instead of
+ * just adding another silent warning line.
+ */
+class MkDocsNavCoverageSpec extends CorpusSuite {
+  /** CRLF folded to LF: a Windows checkout (core.autocrlf) has CRLF here, and `.` in the
+    * exclude_docs pattern below stops at the `\r`, which silently dropped every line but the first. */
+  val mkdocsYml: String = Files::readString(repo("mkdocs.yml")).replace("\r\n", "\n")
+
+  /** Every `foo/bar.md`-shaped token written anywhere in mkdocs.yml (the nav values). */
+  def referenced(): Set[String] = new HashSet[String](Regex::findAll(mkdocsYml, """[\w][\w./-]*\.md"""))
+
+  /** `exclude_docs:` is a literal-block scalar of one gitignore-style pattern per line. */
+  def excluded(): List[String] {
+    val block = Pattern::compile("""(?m)^exclude_docs:\s*\|\s*\n((?:^[ \t]+\S.*\n?)*)""").matcher(mkdocsYml)
+    if !block.find() { return [] }
+    return Strings::split(block.group(1), "\n").map { line -> line.trim() }.filter { line -> !line.isEmpty() }
+  }
+
+  def isExcluded(path: String, patterns: List[String]): Boolean =
+    patterns.any { p -> if p.endsWith("/") { path.startsWith(p) } else { path == p } }
+
+  def markdownFiles(): List[String] {
+    val files = new ArrayList[String]()
+    try (val stream = Files::walk(repo("docs"))) {
+      val each = stream.iterator()
+      while each.hasNext() {
+        val file: Path = each.next()
+        if Files::isRegularFile(file) && file.toString().endsWith(".md") {
+          files.add(repo("docs").relativize(file).toString().replace("\\", "/"))
+        }
+      }
+    }
+    return files
+  }
+
+public:
+  def this {
+    test("every docs/**/*.md file is reachable from mkdocs.yml's nav or listed in exclude_docs") {
+      val files = markdownFiles()
+      assert(!files.isEmpty(), "no markdown files found under docs/ — the scan has rotted")
+      val patterns = excluded()
+      val linked = referenced()
+      val orphans = files.filter { f -> !isExcluded(f, patterns) && !linked.contains(f) }.sorted()
+      assert(orphans.isEmpty, "not in nav and not excluded (mkdocs --strict warns on these): #{orphans.join(", ")}")
+    }
+  }
+}
+
+new MkDocsNavCoverageSpec().run()

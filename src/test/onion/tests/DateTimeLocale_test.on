@@ -1,0 +1,31 @@
+import {
+  java.util.Locale
+  regression.CompilerSuite
+}
+
+/** Pattern-based DateTime formatting and parsing do not follow the JVM default locale (#2134). */
+class DateTimeLocaleSpec extends CompilerSuite {
+  def underLocale[A](l: Locale, body: () -> A): A {
+    val saved = Locale::getDefault()
+    Locale::setDefault(l)
+    try { return body() } finally { Locale::setDefault(saved) }
+  }
+
+public:
+  def this {
+    // DateTime with a text pattern
+    val t = DateTime::of(2026, 3, 8, 12, 0, 0)
+
+    foreach l in [Locale::JAPAN, Locale::GERMANY, Locale::FRANCE] {
+      test("formats in English under #{l}") {
+        assertEquals(underLocale(l, () -> DateTime::format(t, "EEE MMM d")), "Sun Mar 8")
+      }
+      test("parses English month names under #{l}") {
+        val parsed = underLocale(l, () -> DateTime::parse("08 Mar 2026 12:00:00", "dd MMM yyyy HH:mm:ss"))
+        assertEquals(parsed, t)
+      }
+    }
+  }
+}
+
+new DateTimeLocaleSpec().run()

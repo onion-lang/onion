@@ -1,0 +1,100 @@
+import {
+  java.io.File
+  java.net.URL
+  java.net.URLClassLoader
+  java.nio.file.Path
+  java.util.LinkedHashSet
+  onion.compiler.CompilerConfig
+  onion.compiler.pipeline.CompilationResult
+  onion.`internal`.Dictionary
+  onion.typeclass.Numeric
+  regression.JavaSuite
+}
+
+/**
+ * A Java method whose trailing parameter carries `@onion.internal.Dictionary` is read as a
+ * `[T: Trait]` method, and one without the mark stays an ordinary method (RFC #2760, stage 1
+ * item 2).
+ */
+class JavaDictionaryAnnotationSpec extends JavaSuite {
+  val javaSource: String = """package jlib;
+import java.util.List;
+import onion.internal.Dictionary;
+import onion.typeclass.Numeric;
+public class Agg {
+  public static <T> T marked(List<T> xs, @Dictionary Numeric<T> num) {
+    T acc = num.zero();
+    for (T x : xs) acc = num.plus(acc, x);
+    return acc;
+  }
+  public static <T> T unmarked(List<T> xs, Numeric<T> num) {
+    return marked(xs, num);
+  }
+}
+"""
+
+  var javaClasses: Path? = null
+
+  /** The code sources of the annotation and of the type class, which the fixture is compiled against. */
+  def compilerClasspath(): String {
+    val entries = new LinkedHashSet[String]()
+    foreach c: Class[?] in [Numeric::class, Dictionary::class] {
+      entries.add(Path::of(c.getProtectionDomain().getCodeSource().getLocation().toURI()).toAbsolutePath().toString())
+    }
+    return String::join(File::pathSeparator, entries)
+  }
+
+  def compile(body: String, out: Path): CompilationResult {
+    val config = new CompilerConfig([javaClasses!!.toString()], null, "UTF-8", out.toString(), 10)
+    return compileWith(config, client(body), "Client.on")
+  }
+
+  def run(body: String): Object? {
+    val out = newDirectory()
+    val result = compile(body, out)
+    assert(!result.hasErrors(), "" + result.allErrors())
+    writeClasses(out, result.classes())
+    val urls = new URL[2]
+    urls[0] = out.toUri().toURL()
+    urls[1] = javaClasses!!.toUri().toURL()
+    try (val loader = new URLClassLoader(urls, getClass().getClassLoader())) {
+      return loader.loadClass("Client").getMethod("run").invoke(null)
+    }
+  }
+
+  def problems(body: String): String =
+    compile(body, newDirectory()).allErrors().map { e -> e.toString() }.join("; ")
+
+  def client(body: String): String = """import { jlib.Agg; onion.typeclass.Numeric }
+class Client {
+public:
+  static def run(): Object = #{body}
+}
+"""
+
+public:
+  override def beforeAll(): void {
+    super.beforeAll()
+    javaClasses = compileJava(["jlib/Agg.java": javaSource], compilerClasspath())
+  }
+
+  def this {
+    // @onion.internal.Dictionary on a Java parameter
+    test("lets an Onion caller omit the dictionary, which the compiler fills") {
+      assertEquals(run("Agg::marked([3, 4])"), 7)
+      assertEquals(run("Agg::marked([1.5, 2.0])"), 3.5)
+    }
+
+    test("still accepts the dictionary written out") {
+      assertEquals(run("Agg::marked([3, 4], Numeric::forInt())"), 7)
+    }
+
+    // A Java parameter of the same shape without the mark
+    test("stays an ordinary argument the caller must pass") {
+      assert(problems("Agg::unmarked([3, 4])").contains("E0005"), problems("Agg::unmarked([3, 4])"))
+      assertEquals(run("Agg::unmarked([3, 4], Numeric::forInt())"), 7)
+    }
+  }
+}
+
+new JavaDictionaryAnnotationSpec().run()

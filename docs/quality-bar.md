@@ -13,15 +13,13 @@ had already drifted after the effect-table / tool-capability / tool-contracts wo
 
 | # | Dimension | How to measure | Current (approx.; see note below) | Pass threshold |
 |---|-----------|----------------|----------------------|----------------|
-| 1 | Test suite | `python build.py test && sbt shutdown && sbt -Duser.language=en testFull` (see the note below) | 15241 pass / 0 fail / 2 cancelled | 0 failed, 0 skipped |
+| 1 | Test suite | `python build.py test --language en` (see the note below) | 15250 pass / 0 fail | 0 failed, 0 skipped |
 | 2 | Sample health | `SampleCompilesSpec` (compiles every `run/*.on`) | 610 / 610 compile | all compile, no rot |
 | 3 | Large programs | count of `run/*.on` ≥ 100 lines that run end-to-end as-is | 531 (see `run/` for the full, alphabetized list — no longer enumerated here, see note below) | ≥ 5 |
 | 4 | Feature coverage | checklist below demonstrated inside the large samples | complete | every item ✓ |
 | 5 | Known usability bugs | implemented-but-unreachable / broken features still open | 0 | 0 |
 | 6 | Docs parity | `docs/guide` vs `docs/ja/guide` count + every code block compiles | 15 / 15 | parity + all blocks verified |
 | 7 | Diagnostics | distinct `E00xx` codes with EN+JA messages | 106 | every common error has a dedicated code |
-
-The Linux run at #3856 passed 2,758 core Onion cases, 16 battery cases and 12,467 ScalaTest cases. ScalaTest also reported two cancellations.
 
 **Row 3 is a floor, not a goal.** New samples are added only to exercise a new or changed feature, at most one a day (see `docs/evolution/README.md`); growing the count is not progress.
 
@@ -38,33 +36,9 @@ of the two numbers does, once drift approaches the band.
 This fix previously shipped as #1372, then was silently reverted when a stale branch
 (#1336) was merged with an older copy of this file, which is why it needed reapplying here.
 
-**Do not set `SBT_OPTS` to a heap below the project default.** `.jvmopts` pins the
-default to `-Xmx10g` (raised from 4g as the `run/` sample corpus grew — see
-CHANGELOG 0.10.18). Any `SBT_OPTS` heap lower than that — `-Xmx2g` was one
-previous bad recommendation, `-Xmx4G` is another one seen in the wild — lowers
-the effective heap below what the full suite needs and makes it die with an
-`OutOfMemoryError` partway through (see #691). If you need to override
-`SBT_OPTS` for another flag, keep the heap at `-Xmx10G` or higher.
-
-`-Duser.language=en` matters: error messages are bilingual and resolved from the JVM
-default locale, so a test asserting on message text passes in a Japanese locale and fails
-in release CI, which runs in English. Assert on error **codes**, not localized text.
-
-Two sbt 2 behaviours make that easy to get wrong locally, and both fail *quietly*:
-
-- **`test` is incremental.** It delegates to `testQuick`, so running it a second time with
-  no source change prints `No tests to run` and exits 0 — which reads exactly like a pass.
-  `testFull` runs everything.
-- **`-D` only reaches a fresh server.** The sbt server persists across invocations, so
-  `-Duser.language=ja` handed to a server already started under `en` changes nothing;
-  `java.util.Locale.getDefault()` keeps reporting the old locale. `sbt shutdown` first.
-
-Together those mean the obvious `sbt -Duser.language=en test` followed by
-`sbt -Duser.language=ja test` can report two green runs having tested one locale once.
-CI is unaffected: the incremental state lives in `target/`, which `setup-java`'s
-`cache: 'sbt'` does not cache, so every CI run starts cold.
-
-The one cancelled test is the distribution smoke test, gated behind `-Donion.dist.path`.
+Run the suite in both locales (`--language en`, `--language ja`). Error messages are
+bilingual, so a test that asserts message text can pass in one and fail in the other.
+Assert on error **codes**, not localized text.
 
 **Practical quality is reached when rows 1–7 all pass.** This turns the open-ended
 goal "reach practical quality" into a checkable state.

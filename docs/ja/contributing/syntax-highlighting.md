@@ -4,7 +4,7 @@ Onion は自分の字句面を 3 箇所に書いています。正本はその�
 
 | 位置づけ | ファイル | 利用者 |
 |---|---|---|
-| **正本** | `grammar/JJOnionParser.jj` | コンパイラ |
+| **正本** | `TokenKinds.on` と `OnionFastParser.on` | コンパイラ |
 | TextMate 文法 | `vscode-onion/syntaxes/onion.tmLanguage.json` | VS Code とその他の TextMate 系 |
 | Pygments lexer | `tools/pygments-onion/` | このドキュメントサイト |
 
@@ -22,23 +22,22 @@ TextMate 文法を読めず、Material for MkDocs にも「静的生成のまま
 
 ## ドリフトガード
 
-`src/test/scala/onion/compiler/tools/SyntaxHighlightingDriftSpec.scala` が、キーワード集合を
+`src/test/onion/tests/SyntaxHighlightingDrift_test.on` が、キーワード集合を
 パーサから機械的に導出して、両方のハイライタをそれに従わせます。
 
-- **ハードキーワード**は `TOKEN` ブロックの `<K_NAME: "kw">` から
-- **ソフトキーワード**は文法が使う 2 系統のセマンティック先読み、
-  `getToken(n).image.equals("x")` と `la("x")` / `la2("x")` ヘルパから。
-  両方を走査する必要があります——`in` は `la("in")` の形でしか現れません。
+- **ハードキーワード**は `TokenKinds.on` のうち 1 語からなるトークン
+- **ソフトキーワード**は `OnionFastParser.on` が識別子の綴りと比べる名前
+  （`image(1) == "conforms"` など）
 
 検査は両方向です。順方向はパーサに足してハイライタに足し忘れたキーワードを、逆方向は
 パーサから消したのにハイライタに残った腐った項目を捕まえます。さらに、抽出そのものが
-言語の差別化要素を今も見つけられているかも検査するので、文法ファイルを再編しても
+言語の差別化要素を今も見つけられているかも検査するので、パーサを再編しても
 ガードが素通りすることはありません。
 
 ## キーワードを足すとき
 
-1. `grammar/JJOnionParser.jj` に足す。
-2. `sbt 'testOnly *SyntaxHighlightingDriftSpec'` を走らせる。キーワード名つきで落ちる。
+1. `TokenKinds.on`（ハード）またはパーサ（ソフト）に足す。
+2. `python build.py test-onion` を走らせる。`SyntaxHighlightingDrift_test.on` がキーワード名つきで落ちる。
 3. `vscode-onion/syntaxes/onion.tmLanguage.json` と
    `tools/pygments-onion/onion_pygments/lexer.py` に足す。
 
@@ -48,7 +47,7 @@ TextMate 文法を読めず、Material for MkDocs にも「静的生成のまま
 これを実現しています。
 
 キーワードのルールは、両ハイライタで意図的にスキームリテラルより先に置いています。
-`JJOnionParser.jj` の字句解析器はスキームトークンになりかけたキーワード接頭辞を押し戻すので、
+コンパイラのスキャナーはスキームトークンになりかけたキーワード接頭辞を押し戻すので、
 `return"x"` は `return` の呼び出しではなく「キーワード＋文字列」になります。キーワードを
 先に照合することでこの挙動を再現しています。
 

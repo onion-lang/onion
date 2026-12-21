@@ -1,0 +1,89 @@
+import {
+  onion.compiler.CompileError
+  onion.compiler.CompilerConfig
+  regression.CompilerSuite
+}
+
+/**
+ * A diagnostic should underline the construct it is about.
+ *
+ * Every leaf already spanned its own token, but a compound expression was anchored at its
+ * operator and a call at its name — so `3 * "x"` got a single `^` under the `*`, and
+ * `someUndefinedThing(1, 2)` underlined only the eighteen characters of the name and left
+ * the arguments out of the error entirely.
+ *
+ * These assertions are on the span length rather than on the rendered text, because the
+ * message itself is bilingual and the point is the extent, not the wording.
+ */
+class DiagnosticSpanSpec extends CompilerSuite {
+  def problems(source: String): List[CompileError] =
+    errorsWith(new CompilerConfig(["."], null, "UTF-8", "", 10).withRunContracts(false), source, "Span.on")
+
+  def wrap(body: String): String = """class Span {
+public:
+  static def main(args: String[]): Int {
+#{body}
+    return 0
+  }
+}
+"""
+
+  /** The span of the first error, as (column, length). */
+  def firstSpan(body: String): DiagnosticExtent {
+    val all = problems(wrap(body))
+    assert(!all.isEmpty(), "expected a compile error")
+    val location = all[0].location()
+    if location == null { throw new AssertionError("the error carries no location") }
+    return new DiagnosticExtent(location.column(), location.spanLength())
+  }
+
+public:
+  def this {
+    // a binary expression
+    test("underlines both operands and the operator, not just the operator") {
+      // `3 * "x"` is seven characters starting at column 18.
+      val (column, length) = firstSpan("    val n: Int = 3 * \"x\"")
+      assert(length == 7, "underlined #{length} characters from column #{column}")
+      assert(column == 18, "anchored at column #{column}")
+    }
+
+    test("covers a whole chain of operators of the same precedence") {
+      // `1 + 2 + "x"` -- the outer node's left operand is itself a binary expression, so
+      // this only holds if spans compose.
+      val length = firstSpan("    val n: Int = 1 + 2 + \"x\"").length()
+      assert(length == 11, "underlined #{length} characters")
+    }
+
+    // a method call
+    test("underlines its arguments as well as its name") {
+      // `someUndefinedThing(1, 2)` is 24 characters.
+      val length = firstSpan("    val n: Int = someUndefinedThing(1, 2)").length()
+      assert(length == 24, "underlined #{length} characters")
+    }
+
+    test("underlines an instance call from the name through the closing paren") {
+      // `noSuchMethod(1, 2, 3)` is 21 characters: the receiver stays out, since a chain
+      // would otherwise make every link underline everything before it.
+      val length = firstSpan("""    val s: String = "a".noSuchMethod(1, 2, 3)""").length()
+      assert(length == 21, "underlined #{length} characters")
+    }
+
+    test("underlines a static call the same way") {
+      // `noSuchStatic("a", "b")` is 22 characters.
+      val length = firstSpan("""    val q: Int = Strings::noSuchStatic("a", "b")""").length()
+      assert(length == 22, "underlined #{length} characters")
+    }
+
+    // a leaf
+    test("still spans exactly its own token") {
+      // The pre-existing behaviour, which the compound spans are built on: if a leaf ever
+      // stopped spanning its token, every span above it would silently shrink to one caret.
+      val length = firstSpan("    val n: Int = undefinedName").length()
+      assert(length == 13, "underlined #{length} characters")
+    }
+  }
+}
+
+record DiagnosticExtent(column: Int, length: Int)
+
+new DiagnosticSpanSpec().run()

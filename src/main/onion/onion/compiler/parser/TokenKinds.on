@@ -1,0 +1,349 @@
+module onion.compiler.parser
+
+/**
+ * The kinds of token the scanner produces, and how each reads in a syntax error.
+ *
+ * `IMAGES[kind]` is the token's spelling in quotes (`"while"`, `"+="`), or a name in angle
+ * brackets for one with no fixed spelling (`<ID>`, `<INTEGER>`).
+ *
+ * The keywords are the block from `"abstract"` to `"while"`, and the operators and brackets
+ * the block that follows them: `OnionScanner` finds both by their first and last image. To add
+ * a token, give it the next free number and put its image at the same index.
+ */
+final class TokenKinds {
+public:
+  static val EOF: Int = 0
+  static val EOL: Int = 10
+  static val MULTI_LINE_COMMENT: Int = 11
+  static val LINE_COMMENT: Int = 12
+  static val K_ABSTRACT: Int = 13
+  static val K_AND: Int = 14
+  static val K_BOOLEAN: Int = 15
+  static val K_EXTENDS: Int = 16
+  static val K_BREAK: Int = 17
+  static val K_BYTE: Int = 18
+  static val K_CASE: Int = 19
+  static val K_CHAR: Int = 20
+  static val K_CLASS: Int = 21
+  static val K_RECORD: Int = 22
+  static val K_YIELD: Int = 23
+  static val K_CONST: Int = 24
+  static val K_CONTINUE: Int = 25
+  static val K_DEF: Int = 26
+  static val K_DO: Int = 27
+  static val K_DOUBLE: Int = 28
+  static val K_ELSE: Int = 29
+  static val K_ENUM: Int = 30
+  static val K_EXTENSION: Int = 31
+  static val K_FALSE: Int = 32
+  static val K_FINALLY: Int = 33
+  static val K_FINAL: Int = 34
+  static val K_FLOAT: Int = 35
+  static val K_FOR: Int = 36
+  static val K_FOREACH: Int = 37
+  static val K_FORWARD: Int = 38
+  static val K_GOTO: Int = 39
+  static val K_IF: Int = 40
+  static val K_IMPORT: Int = 41
+  static val K_AS: Int = 42
+  static val K_INT: Int = 43
+  static val K_INTERFACE: Int = 44
+  static val K_TRAIT: Int = 45
+  static val K_INSTANCE: Int = 46
+  static val K_INTERNAL: Int = 47
+  static val K_IS: Int = 48
+  static val K_LONG: Int = 49
+  static val K_MODULE: Int = 50
+  static val K_NEW: Int = 51
+  static val K_THIS: Int = 52
+  static val K_NULL: Int = 53
+  static val K_OR: Int = 54
+  static val K_OVERRIDE: Int = 55
+  static val K_PRIVATE: Int = 56
+  static val K_PROTECTED: Int = 57
+  static val K_PUBLIC: Int = 58
+  static val K_CATCH: Int = 59
+  static val K_RETURN: Int = 60
+  static val K_SELECT: Int = 61
+  static val K_SELF: Int = 62
+  static val K_SHORT: Int = 63
+  static val K_STATIC: Int = 64
+  static val K_SUPER: Int = 65
+  static val K_SEALED: Int = 66
+  static val K_SYNCHRONIZED: Int = 67
+  static val K_THROW: Int = 68
+  static val K_THROWS: Int = 69
+  static val K_TRUE: Int = 70
+  static val K_TRY: Int = 71
+  static val K_TYPE: Int = 72
+  static val K_VAL: Int = 73
+  static val K_VAR: Int = 74
+  static val K_VOID: Int = 75
+  static val K_VOLATILE: Int = 76
+  static val K_WHEN: Int = 77
+  static val K_WHILE: Int = 78
+  static val PLUS: Int = 79
+  static val MINUS: Int = 80
+  static val STAR: Int = 81
+  static val SLASH: Int = 82
+  static val PERC: Int = 83
+  static val LTEQ: Int = 84
+  static val GTEQ: Int = 85
+  static val LT: Int = 86
+  static val GT: Int = 87
+  static val ARROW: Int = 88
+  static val DOTDOT_LT: Int = 89
+  static val DOTDOT: Int = 90
+  static val LARROW: Int = 91
+  static val SUBTYPE: Int = 92
+  static val NOT: Int = 93
+  static val AMP: Int = 94
+  static val AND: Int = 95
+  static val BAR: Int = 96
+  static val OR: Int = 97
+  static val PIPELINE: Int = 98
+  static val EOR: Int = 99
+  static val BN: Int = 100
+  static val L2S: Int = 101
+  static val R2S: Int = 102
+  static val R3S: Int = 103
+  static val ASSIGN: Int = 104
+  static val EQ: Int = 105
+  static val NOTEQ: Int = 106
+  static val NOT_NULL: Int = 107
+  static val REFEQ: Int = 108
+  static val REFNOTEQ: Int = 109
+  static val ADDEQ: Int = 110
+  static val SUBEQ: Int = 111
+  static val MULEQ: Int = 112
+  static val DIVEQ: Int = 113
+  static val MODEQ: Int = 114
+  static val ANDEQ: Int = 115
+  static val OREQ: Int = 116
+  static val XOREQ: Int = 117
+  static val LSHIFTEQ: Int = 118
+  static val RSHIFTEQ: Int = 119
+  static val URSHIFTEQ: Int = 120
+  static val PLUSPLUS: Int = 121
+  static val MINUSMINUS: Int = 122
+  static val COLON: Int = 123
+  static val SEMI: Int = 124
+  static val COLON2: Int = 125
+  static val SHARP: Int = 126
+  static val DOT: Int = 127
+  static val ELLIPSIS: Int = 128
+  static val LBRACE: Int = 129
+  static val RBRACE: Int = 130
+  static val BACK_QUOTE: Int = 131
+  static val LPAREN: Int = 132
+  static val RPAREN: Int = 133
+  static val COMMA: Int = 134
+  static val LBRACKET: Int = 135
+  static val RBRACKET: Int = 136
+  static val QUESTION: Int = 137
+  static val ELVIS: Int = 138
+  static val SAFE_ACCESS: Int = 139
+  static val SAFE_INDEX: Int = 140
+  static val INTEGER: Int = 141
+  static val DECIMAL_LITERAL: Int = 142
+  static val HEX_LITERAL: Int = 143
+  static val BINARY_LITERAL: Int = 144
+  static val OCTAL_LITERAL: Int = 145
+  static val FLOAT: Int = 146
+  static val EXPONENT: Int = 147
+  static val CHARACTER: Int = 148
+  static val STRING: Int = 149
+  static val INTERP_STRING: Int = 150
+  static val INTERP_BODY: Int = 151
+  static val INTERP_ATOM0: Int = 152
+  static val INTERP_ATOM1: Int = 153
+  static val INTERP_ATOM2: Int = 154
+  static val INTERP_ATOM3: Int = 155
+  static val MULTI_LINE_STRING: Int = 156
+  static val RE_STRING: Int = 157
+  static val FILE_STRING: Int = 158
+  static val HTTP_STRING: Int = 159
+  static val SCHEME_STRING: Int = 160
+  static val ID: Int = 161
+  static val QUOTED_ID: Int = 162
+  static val FQCN: Int = 163
+  static val ANNOTATION: Int = 164
+  static val ERROR: Int = 165
+
+  /** The lexical state in which a newline is skipped. */
+  static val DEFAULT: Int = 0
+  /** The lexical state in which a newline is an `EOL` token. */
+  static val IN_STATEMENT: Int = 1
+
+  static val IMAGES: String[] = images([
+    "<EOF>",
+    "\"\\r\\n\"",
+    "\"\\t\"",
+    "\"\\f\"",
+    "\"\\r\"",
+    "\"\\n\"",
+    "\" \"",
+    "\" \"",
+    "\"\\t\"",
+    "\"\\f\"",
+    "<EOL>",
+    "<MULTI_LINE_COMMENT>",
+    "<LINE_COMMENT>",
+    "\"abstract\"",
+    "\"and\"",
+    "\"Boolean\"",
+    "\"extends\"",
+    "\"break\"",
+    "\"Byte\"",
+    "\"case\"",
+    "\"Char\"",
+    "\"class\"",
+    "\"record\"",
+    "\"yield\"",
+    "\"const\"",
+    "\"continue\"",
+    "\"def\"",
+    "\"do\"",
+    "\"Double\"",
+    "\"else\"",
+    "\"enum\"",
+    "\"extension\"",
+    "\"false\"",
+    "\"finally\"",
+    "\"final\"",
+    "\"Float\"",
+    "\"for\"",
+    "\"foreach\"",
+    "\"forward\"",
+    "\"goto\"",
+    "\"if\"",
+    "\"import\"",
+    "\"as\"",
+    "\"Int\"",
+    "\"interface\"",
+    "\"trait\"",
+    "\"instance\"",
+    "\"internal\"",
+    "\"is\"",
+    "\"Long\"",
+    "\"module\"",
+    "\"new\"",
+    "\"this\"",
+    "\"null\"",
+    "\"or\"",
+    "\"override\"",
+    "\"private\"",
+    "\"protected\"",
+    "\"public\"",
+    "\"catch\"",
+    "\"return\"",
+    "\"select\"",
+    "\"self\"",
+    "\"Short\"",
+    "\"static\"",
+    "\"super\"",
+    "\"sealed\"",
+    "\"synchronized\"",
+    "\"throw\"",
+    "\"throws\"",
+    "\"true\"",
+    "\"try\"",
+    "\"type\"",
+    "\"val\"",
+    "\"var\"",
+    "<K_VOID>",
+    "\"volatile\"",
+    "\"when\"",
+    "\"while\"",
+    "\"+\"",
+    "\"-\"",
+    "\"*\"",
+    "\"/\"",
+    "\"%\"",
+    "\"<=\"",
+    "\">=\"",
+    "\"<\"",
+    "\">\"",
+    "\"->\"",
+    "\"..<\"",
+    "\"..\"",
+    "\"<-\"",
+    "\"<:\"",
+    "\"!\"",
+    "\"&\"",
+    "\"&&\"",
+    "\"|\"",
+    "\"||\"",
+    "\"|>\"",
+    "\"^\"",
+    "\"~\"",
+    "\"<<\"",
+    "\">>\"",
+    "\">>>\"",
+    "\"=\"",
+    "\"==\"",
+    "\"!=\"",
+    "\"!!\"",
+    "\"===\"",
+    "\"!==\"",
+    "\"+=\"",
+    "\"-=\"",
+    "\"*=\"",
+    "\"/=\"",
+    "\"%=\"",
+    "\"&=\"",
+    "\"|=\"",
+    "\"^=\"",
+    "\"<<=\"",
+    "\">>=\"",
+    "\">>>=\"",
+    "\"++\"",
+    "\"--\"",
+    "\":\"",
+    "\";\"",
+    "\"::\"",
+    "\"#\"",
+    "\".\"",
+    "\"...\"",
+    "\"{\"",
+    "\"}\"",
+    "\"`\"",
+    "\"(\"",
+    "\")\"",
+    "\",\"",
+    "\"[\"",
+    "\"]\"",
+    "\"?\"",
+    "\"?:\"",
+    "\"?.\"",
+    "\"?[\"",
+    "<INTEGER>",
+    "<DECIMAL_LITERAL>",
+    "<HEX_LITERAL>",
+    "<BINARY_LITERAL>",
+    "<OCTAL_LITERAL>",
+    "<FLOAT>",
+    "<EXPONENT>",
+    "<CHARACTER>",
+    "<STRING>",
+    "<INTERP_STRING>",
+    "<INTERP_BODY>",
+    "<INTERP_ATOM0>",
+    "<INTERP_ATOM1>",
+    "<INTERP_ATOM2>",
+    "<INTERP_ATOM3>",
+    "<MULTI_LINE_STRING>",
+    "<RE_STRING>",
+    "<FILE_STRING>",
+    "<HTTP_STRING>",
+    "<SCHEME_STRING>",
+    "<ID>",
+    "<QUOTED_ID>",
+    "<FQCN>",
+    "<ANNOTATION>",
+    "<ERROR>"
+  ])
+
+private:
+  static def images(values: List[String]): String[] = values.toArray(new String[0])
+}

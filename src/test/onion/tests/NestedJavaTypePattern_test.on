@@ -1,0 +1,345 @@
+import {
+  java.nio.file.Path
+  onion.compiler.CompileError
+  onion.compiler.CompilerConfig
+  onion.compiler.parser.OnionParser
+  onion.tools.OnionShell
+  regression.JavaSuite
+}
+
+/**
+ * F21: a nested Java type is named with dots (`Result.Ok`, `onion.Result.Ok`,
+ * `a.B.C.D`) in a type pattern and in an import, the way Java source names it. The
+ * standard library's sealed `Result`/`Outcome`/`Option` interfaces are then matched case
+ * by case, with the binding at the scrutinee's type arguments and E0042 exhaustiveness
+ * read from the Java class's `permits`.
+ *
+ * Assertions are on error codes and program output only (never localized text), so the
+ * suite passes under both `-Duser.language=en` and `ja`.
+ */
+class NestedJavaTypePatternSpec extends JavaSuite {
+  def errorCodes(program: String): List[String] = errorCodes(program, "NestedJavaTypes.on", 10)
+
+  def errorsAgainst(classpath: Path, program: String, file: String): List[CompileError] =
+    errorsWith(new CompilerConfig([classpath.toString()], null, "UTF-8", "", 10), program, file)
+
+  def messages(program: String): List[String] = errorMessages(program, "NestedJavaTypes.on", 10)
+
+  /** The parser accepts the program and keeps every name as written. */
+  def accepts(src: String, names: List[String]): void {
+    val unit = OnionParser::parse(src).toString()
+    foreach name in names { assert(unit.contains(name), "no #{name} in #{unit}") }
+  }
+
+  var geometry: Path? = null
+  var ambiguous: List[String] = []
+
+public:
+  override def beforeAll(): void {
+    super.beforeAll()
+    geometry = compileJava(["fx/Geometry.java": """package fx;
+public final class Geometry {
+  private Geometry() {}
+  public sealed interface Shape<T> permits Shape.Circle, Shape.Square, Shape.Poly {
+    record Circle<T>(T radius) implements Shape<T> {}
+    record Square<T>(T side) implements Shape<T> {}
+    sealed interface Poly<T> extends Shape<T> permits Poly.Tri, Poly.Quad {
+      record Tri<T>(T base) implements Poly<T> {}
+      record Quad<T>(T base) implements Poly<T> {}
+    }
+  }
+  public static <T> Shape<T> circle(T r) { return new Shape.Circle<>(r); }
+  public static <T> Shape<T> square(T s) { return new Shape.Square<>(s); }
+  public static <T> Shape<T> tri(T b) { return new Shape.Poly.Tri<>(b); }
+}
+"""])
+    ambiguous = [compileJava(["amb/box/Item.java": """package amb.box;
+public final class Item {
+  public static Object make() { return new Item(); }
+  public String tag() { return "package class"; }
+}
+"""]).toString(), compileJava(["amb/box.java": """package amb;
+public final class box {
+  public static final class Item {
+    public static Object make() { return new Item(); }
+    public String tag() { return "member Item"; }
+  }
+  public static final class Only {
+    public static Object make() { return new Only(); }
+    public String tag() { return "member Only"; }
+  }
+}
+"""]).toString()]
+  }
+
+  def this {
+    // parsing a dotted nested type name
+    test("reads `case x is Outer.Inner:`") {
+      accepts(
+        """def f(r: Result[Int, String]): String = select r {
+  case o is Result.Ok: "ok"
+  case e is onion.Result.Err: "err"
+}
+""", ["Result.Ok", "onion.Result.Err"])
+    }
+
+    test("reads a dotted type before `when`, `&&`, `||`, `->`, `}`, `...` and `?[`") {
+      accepts(
+        """def g(o: Option[String], r: Object): Boolean {
+  val b = select o {
+    case s is Option.Some when s.value().isEmpty(): true
+    else: false
+  }
+  val c = r is Map.Entry && b || r is java.util.Map.Entry
+  val h: Map.Entry[String, Int] -> String = (e) -> e.getKey()
+  val k = (o as Option.Some)
+  return c
+}
+def v(xs: Map.Entry...): Int = xs.length
+def w(xs: Map.Entry?[]): Int = xs.length
+def u(o: Object): Boolean {
+  if o is Result.Ok { return true }
+  return o is Result.Err
+}
+""",
+        ["Option.Some", "Map.Entry", "java.util.Map.Entry", "Result.Ok", "Result.Err"])
+    }
+
+    test("reads nested-class imports, with and without an alias") {
+      accepts(
+        """import {
+  onion.Result.Ok
+  onion.Result.Err as RErr
+}
+println("x")
+""", ["onion.Result.Ok", "onion.Result.Err", "RErr"])
+    }
+
+    // a type pattern naming a nested Java type
+    test("matches onion.Result case by case, bound at the scrutinee's type arguments") {
+      val r = runScript("""def describe(r: Result[Int, String]): String = select r {
+  case o is Result.Ok:  "ok " + (o.value() + 1)
+  case e is Result.Err: "err " + e.error().length()
+}
+def main(args: String[]): String = describe(Result::ok(41)) + "/" + describe(Result::err("boom"))
+""", "None")
+      assertSuccess("ok 42/err 4", r)
+    }
+
+    test("binds Result.Ok's value at the Ok type argument, so a mismatched use is a type error") {
+      val ok = errorCodes(
+        """def f(r: Result[Int, String]): Int = select r {
+  case o is Result.Ok:  { val n: Int = o.value(); n }
+  case e is Result.Err: { val s: String = e.error(); s.length() }
+}
+""")
+      assert(ok.isEmpty, "expected no errors, got: #{ok}")
+      val bad = errorCodes(
+        """def f(r: Result[Int, String]): Int = select r {
+  case o is Result.Ok:  { val s: String = o.value(); 1 }
+  case e is Result.Err: 0
+}
+""")
+      assert(bad.contains("E0000"), "expected E0000 (incompatible type), got: #{bad}")
+    }
+
+    test("accepts the fully qualified spelling onion.Result.Ok") {
+      val r = runScript("""def f(r: Result[String, String]): String = select r {
+  case o is onion.Result.Ok:  o.value()
+  case e is onion.Result.Err: e.error()
+}
+def main(args: String[]): String = f(Result::ok("fq"))
+""", "None")
+      assertSuccess("fq", r)
+    }
+
+    test("matches onion.Outcome.Ok / Outcome.Bad") {
+      val r = runScript("""def f(x: Outcome[Int]): String = select x {
+  case ok is Outcome.Ok:   "ok " + (ok.value() * 2)
+  case bad is Outcome.Bad: "bad " + bad.defects().size
+}
+def main(args: String[]): String = f(Outcome::ok(21))
+""", "None")
+      assertSuccess("ok 42", r)
+    }
+
+    test("matches onion.Option.Some / Option.None, with a guard") {
+      val r = runScript("""def f(x: Option[String]): String = select x {
+  case s is Option.Some when s.value().isEmpty(): "empty"
+  case s is Option.Some: "some " + s.value().length()
+  case n is Option.None: "none"
+}
+def main(args: String[]): String = f(Option::some("abc")) + "/" + f(Option::some("")) + "/" + f(Option::none())
+""", "None")
+      assertSuccess("some 3/empty/none", r)
+    }
+
+    test("matches the Result an Http request's send() returns") {
+      val codes = errorCodes(
+        """def fetch(url: String): String = select Http::request("GET", url).send() {
+  case ok is Result.Ok:  "HTTP " + ok.value().status
+  case no is Result.Err: "no response: " + no.error().kind()
+}
+""")
+      assert(codes.isEmpty, "expected no errors, got: #{codes}")
+    }
+
+    // exhaustiveness over a sealed Java interface
+    test("reports E0042 when Result.Err is missing") {
+      val codes = errorCodes(
+        """def f(r: Result[Int, String]): String = select r {
+  case o is Result.Ok: "ok"
+}
+""")
+      assert(codes.contains("E0042"), "expected E0042, got: #{codes}")
+      assert(!codes.contains("E0020"), "a spurious E0020 next to E0042: #{codes}")
+    }
+
+    test("reports E0042 when Option.None is missing, and a guarded case does not count") {
+      val codes = errorCodes(
+        """def f(x: Option[String]): String = select x {
+  case s is Option.Some: "some"
+}
+def g(x: Option[String]): String = select x {
+  case s is Option.Some: "some"
+  case n is Option.None when true: "none"
+}
+""")
+      assert(codes.count { c -> c == "E0042" } == 2, "expected two E0042, got: #{codes}")
+    }
+
+    test("names the missing nested case in the message") {
+      val msgs = messages(
+        """def f(r: Outcome[Int]): String = select r {
+  case o is Outcome.Ok: "ok"
+}
+""")
+      assert(msgs.any { it -> it.contains("Outcome.Bad") }, "expected the missing Outcome.Bad to be named: #{msgs}")
+    }
+
+    test("leaves a non-sealed Java interface alone: no E0042, no exhaustiveness") {
+      val codes = errorCodes(
+        """def f(x: java.util.List[String]): String = select x {
+  case a is java.util.ArrayList: "array"
+  else: "other"
+}
+""")
+      assert(codes.isEmpty, "expected no errors, got: #{codes}")
+    }
+
+    // importing a nested Java class by its dotted name
+    test("resolves `import { onion.Result.Ok }` and an aliased `onion.Result.Err as RErr`") {
+      val r = runScript("""import {
+  onion.Result.Ok
+  onion.Result.Err as RErr
+}
+def f(r: Result[Int, String]): String = select r {
+  case o is Ok:   "ok " + o.value()
+  case e is RErr: "err " + e.error()
+}
+def main(args: String[]): String = f(Result::ok(1)) + "/" + f(Result::err("x"))
+""", "None")
+      assertSuccess("ok 1/err x", r)
+    }
+
+    test("lets an imported nested class name a variable's type and a static call receiver") {
+      val r = runScript("""import { java.util.AbstractMap.SimpleEntry }
+def main(args: String[]): String {
+  val e: SimpleEntry[String, Int] = new SimpleEntry[String, Int]("k", 3)
+  return e.getKey() + e.getValue()
+}
+""", "None")
+      assertSuccess("k3", r)
+    }
+
+    // an unknown nested name
+    test("is E0003 in a type pattern, suggesting the outer class's members") {
+      val program = """def f(r: Result[Int, String]): String = select r {
+  case o is Result.Okk: "ok"
+  else: "other"
+}
+"""
+      assert(errorCodes(program).contains("E0003"))
+      assert(messages(program).any { it -> it.contains("Result.Ok") }, "expected a Result.Ok suggestion")
+    }
+
+    test("is E0003 in an import, suggesting the outer class's members") {
+      val program = """import { onion.Result.Errr }
+println("x")
+"""
+      assert(errorCodes(program).contains("E0003"))
+      assert(messages(program).any { it -> it.contains("onion.Result.Err") }, "expected an onion.Result.Err suggestion")
+    }
+
+    test("is E0003 under an outer name that is not a class at all") {
+      assert(errorCodes(
+        "def f(o: Object): Boolean = o is NoSuchOuter.Inner\n").contains("E0003"))
+    }
+
+    // a user-written nested Java hierarchy on the classpath
+    test("matches deeply nested records, binding their generic accessors") {
+      val r = OnionShell::forClasspath([geometry!!.toString()]).run(
+        """import { fx.Geometry }
+def size(s: Geometry.Shape[Int]): Int = select s {
+  case c is Geometry.Shape.Circle:      c.radius() * 3
+  case q is fx.Geometry.Shape.Square:   q.side() * q.side()
+  case t is Geometry.Shape.Poly.Tri:    t.base() + 100
+  case u is Geometry.Shape.Poly.Quad:   u.base() + 200
+}
+def main(args: String[]): String = size(Geometry::circle(2)) + "/" + size(Geometry::square(3)) + "/" + size(Geometry::tri(1))
+""", "None", new String[0])
+      assertSuccess("6/9/101", r)
+    }
+
+    test("covers a nested sealed subtype by its own type or by all of its cases") {
+      val byType = presentCodes(errorsAgainst(geometry!!,
+        """import { fx.Geometry }
+def f(s: Geometry.Shape[Int]): String = select s {
+  case c is Geometry.Shape.Circle: "c"
+  case q is Geometry.Shape.Square: "s"
+  case p is Geometry.Shape.Poly:   "p"
+}
+""", "NestedJavaTypes.on"))
+      assert(byType.isEmpty, "expected no errors, got: #{byType}")
+      val missing = presentCodes(errorsAgainst(geometry!!,
+        """import { fx.Geometry }
+def f(s: Geometry.Shape[Int]): String = select s {
+  case c is Geometry.Shape.Circle:   "c"
+  case q is Geometry.Shape.Square:   "s"
+  case t is Geometry.Shape.Poly.Tri: "t"
+}
+""", "NestedJavaTypes.on"))
+      assert(missing.contains("E0042"), "expected E0042 for the missing Poly.Quad, got: #{missing}")
+    }
+
+    test("names the uncovered leaf of a nested sealed subtype") {
+      val program = """import { fx.Geometry }
+def f(s: Geometry.Shape[Int]): String = select s {
+  case c is Geometry.Shape.Circle:   "c"
+  case q is Geometry.Shape.Square:   "s"
+  case t is Geometry.Shape.Poly.Tri: "t"
+}
+"""
+      val msgs = errorsAgainst(geometry!!, program, "Leaf.on").map { it -> it.message() }
+      assert(msgs.any { it -> it.contains("Quad") }, "expected Quad to be named: #{msgs}")
+    }
+
+    // Package `amb.box` holds a class `Item`; class `amb.box` holds member classes `Item`
+    // and `Only`. Java reads `amb.box.Item` as the package's class (the longest package
+    // prefix wins) and `amb.box.Only` as the member class, and so does Onion.
+    test("resolves an ambiguous a.b.C to the longest package prefix, then to a member class") {
+      val r = OnionShell::forClasspath(ambiguous).run(
+        """import { amb.box.Only as O }
+def tagOf(o: Object): String = select o {
+  case i is amb.box.Item: i.tag()
+  case n is amb.box.Only: n.tag()
+  else: "?"
+}
+def main(args: String[]): String = tagOf(amb.box.Item::make()) + "/" + tagOf(amb.box.Only::make()) + "/" + tagOf(O::make())
+""", "None", new String[0])
+      assertSuccess("package class/member Only/member Only", r)
+    }
+  }
+}
+
+new NestedJavaTypePatternSpec().run()

@@ -1,0 +1,39 @@
+import {
+  java.io.ByteArrayOutputStream
+  java.io.PrintStream
+  regression.CompilerSuite
+}
+
+/** #3592: println/print of an array shows its elements, the way a List prints. */
+class PrintlnArraySpec extends CompilerSuite {
+  def captured(f: () -> void): String {
+    val buf = new ByteArrayOutputStream()
+    val old = System::out
+    System::setOut(new PrintStream(buf, true, "UTF-8"))
+    try { f() } finally { System::setOut(old) }
+    return buf.toString("UTF-8").replace("\r\n", "\n")
+  }
+
+public:
+  def this {
+    // IO.println with an array
+    test("prints a String[] like a List") {
+      assertEquals(captured(() -> { onion.IO::println("a,b,c".split(",")) }), "[a, b, c]\n")
+    }
+
+    test("prints primitive and nested arrays") {
+      assertEquals(captured(() -> { onion.IO::println(new Int[3]) }), "[0, 0, 0]\n")
+      val nested = new String[2][]
+      nested[0] = "x".split(",")
+      nested[1] = "y,z".split(",")
+      assertEquals(captured(() -> { onion.IO::print(nested) }), "[[x], [y, z]]")
+    }
+
+    test("leaves non-arrays and null unchanged") {
+      assertEquals(captured(() -> { onion.IO::println(java.util.List::of("a")) }), "[a]\n")
+      assertEquals(captured(() -> { onion.IO::println(null as Object?) }), "null\n")
+    }
+  }
+}
+
+new PrintlnArraySpec().run()

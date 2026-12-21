@@ -1,0 +1,92 @@
+import {
+  onion.compiler.CompileError
+  regression.ShellSuite
+}
+
+/** `null` never fills a slot a primitive type argument leaves (#2991): a constructor,
+  * a generic method with the argument written out, and `xs[i] = v` / `m[k] = v` are E0000
+  * with the `Int?` hint, as `xs.add(null)` is (#2872). */
+class NullIntoPrimitiveTypeArgumentSpec extends ShellSuite {
+  def outcome(src: String): List[CompileError] = errors(src, "test.on", 10)
+
+  def codes(src: String): List[String?] = diagnosticCodes(outcome(src))
+
+  val box: String = """class Box[T] {
+public:
+  var v: T
+  def this(v: T) { this.v = v }
+}
+"""
+
+public:
+  def this {
+    // null into a primitive type argument
+    test("is E0000 for a generic class's constructor") {
+      assertEquals(codes(box + "val b = new Box[Int](null)\n"), ["E0000"])
+    }
+
+    test("is E0000 for a generic record's constructor") {
+      assertEquals(codes("""record R[T](v: T)
+val r = new R[Int](null)
+"""), ["E0000"])
+    }
+
+    test("is E0000 for a named constructor argument") {
+      assertEquals(codes(box + "val b = new Box[Int](v = null)\n"), ["E0000"])
+    }
+
+    test("is E0000 for a List element assignment") {
+      assertEquals(codes("""val xs: List[Int] = [1]
+xs[0] = null
+"""), ["E0000"])
+    }
+
+    test("is E0000 for a Map value assignment") {
+      assertEquals(codes("""val m: Map[String, Int] = ["a": 1]
+m["b"] = null
+"""), ["E0000"])
+    }
+
+    test("hints at the nullable type argument, with no cast advice") {
+      val messages = outcome(box + "val b = new Box[Long](null)\n").map { it -> it.message() }
+      assertEquals(messages.size, 1)
+      assert(messages.head.contains("`Long?`"), messages.head)
+      assert(!messages.head.contains("cast"), messages.head)
+    }
+
+    // what still compiles and runs
+    test("null for an Int? type argument, in every form") {
+      val src = box +
+          """record R[T](v: T)
+def id[T](x: T): T = x
+def main(args: String[]): Int {
+  val b = new Box[Int?](null)
+  val r = new R[Int?](null)
+  val n: Int? = id[Int?](null)
+  val o: Option[Int] = Option::of(null)
+  val xs: List[Int?] = [1]
+  xs[0] = null
+  val m: Map[String, Int?] = ["a": 1]
+  m["b"] = null
+  return if b.v == null && r.v() == null && n == null && o.isEmpty() && xs[0] == null && m["b"] == null { 0 } else { 1 }
+}
+"""
+      assertSuccess(0, runScript(src, "None"))
+    }
+
+    test("null for a String type argument, and an Int stored through each form") {
+      val src = box +
+          """def main(args: String[]): Int {
+  val s = new Box[String](null)
+  val b = new Box[Int](4)
+  val xs: List[Int] = [1]
+  xs[0] = 5
+  return b.v + xs[0] - 9
+}
+"""
+      assertSuccess(0, runScript(src, "None"))
+    }
+  }
+}
+
+new NullIntoPrimitiveTypeArgumentSpec().run()

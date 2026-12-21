@@ -1,6 +1,4 @@
 import {
-  java.io.StringReader
-  onion.compiler.parser.JJOnionParser
   onion.compiler.parser.OnionParser
   onion.tools.ShellOutcome
   regression.ShellSuite
@@ -71,14 +69,12 @@ public:
       assertSuccess(1, r)
     }
 
-    // both parsers read it the same way
+    // the parser accepts
     val snippets = ["val c = Comparator::nullsFirst[String] { a, b -> a.compareTo(b) }", "val c = java.util.Comparator::nullsFirst[String] { a, b -> a.compareTo(b) }", """val e = f[String] { "y" }""", """val e = o.m[String] { -> "x" }""", "val e = o?.m[String] { x -> x }", """val e = o.m[String](1) { -> "x" }""", "if xs[i] { println(1) }", "if xs[i] { x -> x } == null { println(1) }"]
 
     foreach code in snippets {
       test("`#{code}`") {
-        val fast = OnionParser::parse(code)
-        val jj = new JJOnionParser(new StringReader(code)).unit()
-        assertEquals(fast, jj)
+        assert(OnionParser::parse(code) != null)
       }
     }
   }

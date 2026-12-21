@@ -1,0 +1,34 @@
+import { regression.ShellSuite }
+
+/** Nested lambdas with declared parameters, passed to an overloaded user extension, compile in
+ *  time linear in their depth (#2463). Depth 26 took minutes before. */
+class NestedExtensionLambdaTimeSpec extends ShellSuite {
+public:
+  def this {
+    // nested lambdas passed to an overloaded extension
+    test("compile in time linear in the nesting depth") {
+      val depth = 26
+      var inner = "s" + depth
+      foreach i in (1..depth).toList.reverse() {
+        inner = "\"a\".w((s" + i + ": String) -> " + inner + ")"
+      }
+      val src = """extension String {
+  def w(o: Object): String = "o"
+  def w(f: (String) -> String): String = f("x")
+}
+class Test {
+public:
+  static def main(args: String[]): Int {
+    return """ + inner + """.length()
+  }
+}
+"""
+      val start = System::nanoTime()
+      assertSuccess(1, runScript(src, "NestedExtLambdaTime.on"))
+      val seconds = (System::nanoTime() - start) / 1e9
+      assert(seconds < 30.0, "took #{seconds} s")
+    }
+  }
+}
+
+new NestedExtensionLambdaTimeSpec().run()

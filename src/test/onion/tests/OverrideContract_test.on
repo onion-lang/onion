@@ -1,0 +1,144 @@
+import {
+  onion.compiler.CompilerConfig
+  onion.compiler.ContractMode
+  onion.compiler.WarningLevel
+  regression.CompilerSuite
+}
+
+/** An override's body against the effective contract (RFC #2557, design 4; Liskov and Wing, 1994). */
+class OverrideContractSpec extends CompilerSuite {
+  def w25(src: String): List[String] {
+    val config = new CompilerConfig(["."], null, "UTF-8", "", 10)
+      .withWarningLevel(WarningLevel::On)
+      .withContracts(ContractMode::Check)
+    val r = compileWith(config, src, "O.on")
+    return r.diagnostics().warnings().filter { it -> it.category().code() == "W0025" }.map { it -> it.message() }
+  }
+
+  def program(subBody: String, subContract: String): String = """class Base {
+public:
+  def twice(x: Int): Int
+    requires x >= 0 && x < 1000
+    ensures result == x * 2
+  { return x * 2 }
+}
+class Sub extends Base {
+public:
+  def twice(x: Int): Int
+    #{subContract}
+  { #{subBody} }
+}"""
+
+  def bare(subBody: String): String = """class Base {
+public:
+  def twice(x: Int): Int
+    requires x >= 0 && x < 1000
+    ensures result == x * 2
+  { return x * 2 }
+}
+class Sub extends Base {
+public:
+  def twice(x: Int): Int { #{subBody} }
+}"""
+
+  val base2753: String = """class P {
+public:
+  def f(k: Int): Int requires k >= 0 && k < 100 ensures result >= 0 { return k }
+}
+"""
+
+  def fieldNamed(field: String, body: String): String = """class P {
+public:
+  var #{field}: Int
+  def this { #{field} = 0 - 5 }
+  def f(k: Int): Int requires k >= 0 ensures result >= 0 { return k }
+}
+class C extends P {
+public:
+  override def f(x: Int): Int { #{body} }
+}"""
+
+public:
+  def this {
+    test("accepts an override that keeps what the base promises") {
+      assert(w25(program("return x + x", "requires x >= 0 && x < 1000\n    ensures result == x * 2")).isEmpty)
+    }
+
+    test("warns about an override whose body breaks the base's postcondition") {
+      val ws = w25(program("return x * 3", "requires x >= 0 && x < 1000\n    ensures result >= 0"))
+      assert(ws.size == 1 && ws.head.contains("'twice'"), ws.toString())
+    }
+
+    test("says nothing about an override with no contract of its own and a base with none") {
+      val src = """class Base {
+public:
+  def f(x: Int): Int { return x }
+}
+class Sub extends Base {
+public:
+  def f(x: Int): Int { return x + 1 }
+}"""
+      assert(w25(src).isEmpty)
+    }
+
+    test("warns about an override with no contract of its own whose body breaks the base's ensures (#2639)") {
+      val ws = w25(bare("return 0 - 1"))
+      assert(ws.size == 1 && ws.head.contains("'twice'"), ws.toString())
+    }
+
+    test("accepts an override with no contract of its own that keeps the base's ensures (#2639)") {
+      assert(w25(bare("return x + x")).isEmpty)
+    }
+
+    test("warns about an override two levels down, past a middle class with no contract (#2753)") {
+      val src = base2753 +
+        """class M extends P {
+public:
+  override def f(k: Int): Int { return k + 1 }
+}
+class C extends M {
+public:
+  override def f(k: Int): Int { return 0 - 1 }
+}"""
+      val ws = w25(src)
+      assert(ws.size == 1 && ws.head.contains("'f'"), ws.toString())
+    }
+
+    test("warns about an override that renames the parameter (#2753)") {
+      val src = base2753 + """class C extends P {
+public:
+  override def f(x: Int): Int { return 0 - 1 }
+}"""
+      val ws = w25(src)
+      assert(ws.size == 1 && ws.head.contains("'f'"), ws.toString())
+    }
+
+    test("accepts a renamed parameter when the body keeps the promise (#2753)") {
+      val src = base2753 + """class C extends P {
+public:
+  override def f(x: Int): Int { return x }
+}"""
+      assert(w25(src).isEmpty)
+    }
+
+    test("warns when the body reads a field named like the base's parameter (#3134)") {
+      val ws = w25(fieldNamed("k", "return k"))
+      assert(ws.size == 1 && ws.head.contains("'f'"), ws.toString())
+      assertEquals(w25(fieldNamed("m", "return m")).size, 1)
+    }
+
+    test("accepts a renamed parameter that keeps the promise when a field shares the base's name (#3134)") {
+      assert(w25(fieldNamed("k", "return x")).isEmpty)
+    }
+
+    test("says nothing about a static method, which overrides nothing (#2753)") {
+      val src = base2753 + """class C extends P {
+public:
+  static def f(k: Int): Int { return 0 - 1 }
+}"""
+      assert(w25(src).isEmpty)
+    }
+  }
+}
+
+new OverrideContractSpec().run()

@@ -1,0 +1,137 @@
+import {
+  onion.tools.lsp.SymbolDefinition
+  onion.tools.lsp.SymbolTable
+  org.eclipse.lsp4j.SymbolKind
+  regression.LspSuite
+}
+
+/**
+ * Tests for LSP go-to-definition functionality.
+ */
+class LspDefinitionSpec extends LspSuite {
+public:
+  def this {
+    // SymbolTable
+    test("stores and retrieves class definitions") {
+      val table = new SymbolTable()
+      val symbol = new SymbolDefinition("MyClass", SymbolKind::Class, "file:///test.on", 5, 6, 13, "", "")
+      table.add(symbol)
+
+      val results = table.lookup("MyClass")
+      assertEquals(results.size, 1)
+      assertEquals(results.get(0).name, "MyClass")
+      assertEquals(results.get(0).kind, SymbolKind::Class)
+      assertEquals(results.get(0).line, 5)
+    }
+
+    test("stores and retrieves method definitions") {
+      val table = new SymbolTable()
+      val symbol = new SymbolDefinition("calculate", SymbolKind::Method, "file:///test.on", 10, 4, 13, "", "")
+      table.add(symbol)
+
+      val results = table.lookup("calculate")
+      assertEquals(results.size, 1)
+      assertEquals(results.get(0).name, "calculate")
+      assertEquals(results.get(0).kind, SymbolKind::Method)
+    }
+
+    test("handles multiple definitions with same name") {
+      val table = new SymbolTable()
+      table.add(new SymbolDefinition("process", SymbolKind::Method, "file:///a.on", 5, 4, 11, "", ""))
+      table.add(new SymbolDefinition("process", SymbolKind::Method, "file:///b.on", 10, 4, 11, "", ""))
+
+      val results = table.lookup("process")
+      assertEquals(results.size, 2)
+    }
+
+    test("filters by URI") {
+      val table = new SymbolTable()
+      table.add(new SymbolDefinition("Helper", SymbolKind::Class, "file:///a.on", 5, 6, 12, "", ""))
+      table.add(new SymbolDefinition("Helper", SymbolKind::Class, "file:///b.on", 10, 6, 12, "", ""))
+
+      val resultsA = table.lookupInUri("Helper", "file:///a.on")
+      assertEquals(resultsA.size, 1)
+      assertEquals(resultsA.get(0).line, 5)
+
+      val resultsB = table.lookupInUri("Helper", "file:///b.on")
+      assertEquals(resultsB.size, 1)
+      assertEquals(resultsB.get(0).line, 10)
+    }
+
+    test("clears symbols for a specific URI") {
+      val table = new SymbolTable()
+      table.add(new SymbolDefinition("ClassA", SymbolKind::Class, "file:///a.on", 5, 6, 12, "", ""))
+      table.add(new SymbolDefinition("ClassB", SymbolKind::Class, "file:///b.on", 10, 6, 12, "", ""))
+
+      table.clear("file:///a.on")
+
+      assert(table.lookup("ClassA").isEmpty)
+      assertEquals(table.lookup("ClassB").size, 1)
+    }
+
+    test("converts to Location correctly") {
+      val symbol = new SymbolDefinition("Test", SymbolKind::Class, "file:///test.on", 5, 6, 10, "", "")
+      val location = symbol.toLocation
+
+      assertEquals(location.getUri, "file:///test.on")
+      assertEquals(location.getRange.getStart.getLine, 5)
+      assertEquals(location.getRange.getStart.getCharacter, 6)
+      assertEquals(location.getRange.getEnd.getLine, 5)
+      assertEquals(location.getRange.getEnd.getCharacter, 10)
+    }
+
+    test("returns empty for unknown symbols") {
+      val table = new SymbolTable()
+      val results = table.lookup("NonExistent")
+      assert(results.isEmpty)
+    }
+
+    test("stores variable definitions") {
+      val table = new SymbolTable()
+      table.add(new SymbolDefinition("counter", SymbolKind::Variable, "file:///test.on", 15, 8, 15, "", ""))
+
+      val results = table.lookup("counter")
+      assertEquals(results.size, 1)
+      assertEquals(results.get(0).kind, SymbolKind::Variable)
+    }
+
+    test("stores field definitions") {
+      val table = new SymbolTable()
+      table.add(new SymbolDefinition("name", SymbolKind::Field, "file:///test.on", 3, 6, 10, "", ""))
+
+      val results = table.lookup("name")
+      assertEquals(results.size, 1)
+      assertEquals(results.get(0).kind, SymbolKind::Field)
+    }
+
+    test("stores enum definitions") {
+      val table = new SymbolTable()
+      table.add(new SymbolDefinition("Color", SymbolKind::Enum, "file:///test.on", 1, 5, 10, "", ""))
+
+      val results = table.lookup("Color")
+      assertEquals(results.size, 1)
+      assertEquals(results.get(0).kind, SymbolKind::Enum)
+    }
+
+    test("stores interface definitions") {
+      val table = new SymbolTable()
+      table.add(new SymbolDefinition("Drawable", SymbolKind::Interface, "file:///test.on", 1, 10, 18, "", ""))
+
+      val results = table.lookup("Drawable")
+      assertEquals(results.size, 1)
+      assertEquals(results.get(0).kind, SymbolKind::Interface)
+    }
+
+    test("lists all symbols") {
+      val table = new SymbolTable()
+      table.add(new SymbolDefinition("ClassA", SymbolKind::Class, "file:///a.on", 1, 6, 12, "", ""))
+      table.add(new SymbolDefinition("methodB", SymbolKind::Method, "file:///a.on", 5, 4, 11, "", ""))
+      table.add(new SymbolDefinition("ClassC", SymbolKind::Class, "file:///b.on", 1, 6, 12, "", ""))
+
+      val all = table.allSymbols
+      assertEquals(all.size, 3)
+    }
+  }
+}
+
+new LspDefinitionSpec().run()

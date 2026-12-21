@@ -26,7 +26,6 @@ sbt package
 
 これにより以下が行われます。
 - 依存関係のダウンロード
-- JavaCC文法からのパーサー生成
 - シードが Onion ソースをコンパイルし、その間に javac で Java ランタイムをビルド。新しいコンパイラで `src/main/onion` を再コンパイル
 
 ## プロジェクト構成
@@ -34,8 +33,6 @@ sbt package
 ```
 onion/
 ├── build.sbt                 # SBTビルド設定
-├── grammar/
-│   └── JJOnionParser.jj     # JavaCCパーサー文法
 ├── src/
 │   ├── main/
 │   │   ├── onion/           # 構文木、スキャナー、標準ライブラリなど
@@ -112,18 +109,16 @@ git push origin feature/my-new-feature
 
 ### パーサーの修正
 
-`grammar/JJOnionParser.jj` と `src/main/onion-late/onion/compiler/parser/OnionFastParser.on` を更新します。
+`src/main/onion-late/onion/compiler/parser/OnionFastParser.on` を更新します。
 
 ```bash
-sbt clean package
+sbt package
 sbt 'testOnly *FastPathParserParitySpec *ErrorRecoveryParitySpec'
 ```
 
-パーサーは自動的に再生成されます。
-
 ### 言語機能の追加
 
-1. `JJOnionParser.jj` と `OnionFastParser.on` を更新します。
+1. `OnionFastParser.on` を更新します。
 2. `AST.on` と必要に応じて `TypedAST.on` を更新します。
 3. `Typing.on` と `typing/` の型チェックを更新します。
 4. `backend/BytecodeGenerationPhase.on` と `backend/asm/` のバイトコード生成を更新します。
@@ -176,7 +171,7 @@ println("AST = " + ast)
 
 **パース** (`Parsing.on`):
 - コンパイルのエントリーポイント
-- 通常は手書きパーサーを使い、`-Donion.parser.javacc=true` で JavaCC 版を選択
+- 再帰下降パーサー `OnionFastParser.on` を実行
 - 型なしASTを生成
 
 **書き換え** (`rewrite/OnionRewriting.on`):

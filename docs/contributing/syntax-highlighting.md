@@ -4,7 +4,7 @@ Onion describes its own lexical surface in three places. Only one of them is aut
 
 | Where | File | Used by |
 |---|---|---|
-| **Source of truth** | `grammar/JJOnionParser.jj` | the compiler |
+| **Source of truth** | `TokenKinds.on` and `OnionFastParser.on` | the compiler |
 | TextMate grammar | `vscode-onion/syntaxes/onion.tmLanguage.json` | VS Code, and any TextMate consumer |
 | Pygments lexer | `tools/pygments-onion/` | this documentation site |
 
@@ -24,23 +24,22 @@ unhighlighted ones, and nothing failed.
 
 ## The drift guard
 
-`src/test/scala/onion/compiler/tools/SyntaxHighlightingDriftSpec.scala` derives the keyword
+`src/test/onion/tests/SyntaxHighlightingDrift_test.on` derives the keyword
 set mechanically from the parser and holds both highlighters to it:
 
-- **hard keywords** come from the `TOKEN` block's `<K_NAME: "kw">` entries;
-- **soft keywords** come from the two spellings of semantic lookahead the grammar uses,
-  `getToken(n).image.equals("x")` and the `la("x")` / `la2("x")` helpers. Both must be
-  scanned — `in` only ever appears as `la("in")`.
+- **hard keywords** are the token images in `TokenKinds.on` that are one word;
+- **soft keywords** are the names `OnionFastParser.on` compares an identifier's image with,
+  as in `image(1) == "conforms"`.
 
 It checks both directions. Forward catches a keyword added to the parser and forgotten in a
 highlighter; reverse catches a keyword removed from the parser and left behind as a stale
 entry. It also asserts the extraction itself still finds the language's differentiators, so
-the guard cannot pass vacuously after the grammar file is reorganised.
+the guard cannot pass vacuously after the parser is reorganised.
 
 ## Adding a keyword
 
-1. Add it to `grammar/JJOnionParser.jj`.
-2. Run `sbt 'testOnly *SyntaxHighlightingDriftSpec'`. It will fail, naming the keyword.
+1. Add it to `TokenKinds.on` (hard) or to the parser (soft).
+2. Run `python build.py test-onion`. `SyntaxHighlightingDrift_test.on` will fail, naming the keyword.
 3. Add it to `vscode-onion/syntaxes/onion.tmLanguage.json` and to
    `tools/pygments-onion/onion_pygments/lexer.py`.
 
@@ -48,8 +47,8 @@ For a **soft** keyword, pin the rule to the one shape the parser's lookahead acc
 keyword is a legal identifier everywhere else, so `val shape = 1` must stay uncoloured; the
 existing rules use lookaheads such as `\btool\b(?=\s+[a-zA-Z_]\w*\s*\()` for that.
 
-Keyword rules deliberately precede the scheme-literal rules in both highlighters. The lexer
-in `JJOnionParser.jj` pushes a keyword prefix back out of a would-be scheme token, so
+Keyword rules deliberately precede the scheme-literal rules in both highlighters. The compiler's
+scanner pushes a keyword prefix back out of a would-be scheme token, so
 `return"x"` is a keyword followed by a string rather than a call to `return`; matching
 keywords first reproduces that.
 

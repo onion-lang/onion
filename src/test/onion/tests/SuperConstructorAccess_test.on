@@ -1,0 +1,71 @@
+import { regression.CompilerSuite }
+
+/**
+ * Issue #2662: `extends A(1)` resolving to a private constructor of `A` is E0013, as
+ * `new A(1)` is, instead of compiling and failing with IllegalAccessError at run time.
+ * A `protected:` or `public:` constructor stays reachable from a subclass.
+ */
+class SuperConstructorAccessSpec extends CompilerSuite {
+  def errorCodes(source: String): List[String] = errorCodes(source, "S.on", 10)
+
+public:
+  def this {
+    // super constructor access
+    test("rejects extends A(1) when A's constructor is private (E0013)") {
+      val codes = errorCodes(
+        """class A {
+  def this(a: Int) { }
+}
+class C extends A(1) { }
+""")
+      assert(codes == ["E0013"], "codes: #{codes}")
+    }
+
+    test("rejects a primary constructor's extends A(n) when A's constructor is private (E0013)") {
+      val codes = errorCodes(
+        """class A {
+  def this(a: Int) { }
+}
+class C(n: Int) extends A(n)
+""")
+      assert(codes == ["E0013"], "codes: #{codes}")
+    }
+
+    test("rejects named super arguments, extends A(b = 10), when A's constructor is private (E0013)") {
+      val codes = errorCodes(
+        """class A { def this(a: Int = 3, b: Int = 4) { println(a + b) } }
+class C extends A(b = 10) { }
+new C()
+""")
+      assert(codes == ["E0013"], "codes: #{codes}")
+    }
+
+    test("accepts named super arguments to a protected constructor") {
+      val codes = errorCodes(
+        """class A {
+protected:
+  def this(a: Int = 3, b: Int = 4) { println(a + b) }
+}
+class C extends A(b = 10) { }
+new C()
+""")
+      assert(codes.isEmpty, "codes: #{codes}")
+    }
+
+    test("accepts protected and public constructors") {
+      val codes = errorCodes(
+        """class A {
+protected:
+  def this(a: Int) { }
+public:
+  def this(a: String) { }
+}
+class C extends A(1) { }
+class D extends A("x") { }
+""")
+      assert(codes.isEmpty, "codes: #{codes}")
+    }
+  }
+}
+
+new SuperConstructorAccessSpec().run()

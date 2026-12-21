@@ -1,0 +1,107 @@
+import {
+  java.nio.file.Path
+  onion.tools.OnionShell
+  onion.tools.ShellOutcome
+  regression.JavaSuite
+}
+
+class JavaBridgeMethodLookupSpec extends JavaSuite {
+  def errorCodes(src: String): List[String] = errorCodes(src, "test.on", 10)
+
+  def run(body: String): ShellOutcome = runScript("""import { java.lang.Integer as JInteger }
+class Test {
+public:
+  static def main(args: String[]): String {
+#{body}
+  }
+}
+""", "JavaBridgeMethodLookup.on")
+
+  def runWith(program: String): ShellOutcome =
+    OnionShell::forClasspath([fixture!!.toString()]).run(program, "VisibilityBridge.on", new String[0])
+
+  var fixture: Path? = null
+
+public:
+  override def beforeAll(): void {
+    super.beforeAll()
+    fixture = compileJava(["p/Base.java": """package p;
+class Base {
+  public String foo(String s) { return "base:" + s; }
+  public String put(Object o) { return "obj"; }
+}
+""", "p/Pub.java": """package p;
+public class Pub extends Base {
+  public String foo(Integer i) { return "pub:" + i; }
+  public String put(String s) { return "str"; }
+}
+"""])
+  }
+
+  def this {
+    // A Java bridge method is not an overload (#2708)
+    test("rejects JInteger.compareTo with a String argument (E0005)") {
+      assert(errorCodes(
+        """import { java.lang.Integer as JInteger }
+val i: JInteger = 5
+println(i.compareTo("x"))
+""").contains("E0005"))
+    }
+
+    test("rejects StringBuilder.compareTo with a String argument (E0005)") {
+      assert(errorCodes(
+        """val sb = new StringBuilder("a")
+println(sb.compareTo("b"))
+""").contains("E0005"))
+    }
+
+    test("still calls JInteger.compareTo with a JInteger or an Int") {
+      assertSuccess("-1,1", run(
+        """val i: JInteger = 5
+val j: JInteger = 7
+return "" + i.compareTo(j) + "," + i.compareTo(3)
+"""))
+    }
+
+    test("still calls compareTo through Comparable[String]") {
+      assertSuccess("-1,1", run(
+        """val c: Comparable[String] = "q"
+return "" + c.compareTo("r") + "," + "b".compareTo("a")
+"""))
+    }
+
+    test("keeps a visibility bridge callable (StringBuilder.length, charAt)") {
+      assertSuccess("6babcde1", run(
+        """val sb = new StringBuilder("abc")
+sb.append("de").append(1)
+return "" + sb.length() + sb.charAt(1) + sb.toString()
+"""))
+    }
+
+    // A visibility bridge with a same-name overload stays callable (#2837)
+    // javac re-declares each public method of the package-private `Base` in `Pub` as a bridge
+    // that calls `Base`'s with invokespecial; `Pub`'s own overloads sit next to those bridges.
+    test("calls the inherited foo(String) next to the overload foo(Integer)") {
+      assertSuccess("base:s,pub:3", runWith(
+        """import { p.Pub }
+def main(args: String[]): String {
+  val p = new Pub()
+  return p.foo("s") + "," + p.foo(3)
+}
+"""))
+    }
+
+    test("calls the inherited put(Object) with an Object next to the overload put(String)") {
+      assertSuccess("obj,str", runWith(
+        """import { p.Pub }
+def main(args: String[]): String {
+  val p = new Pub()
+  val o: Object = 1
+  return p.put(o) + "," + p.put("x")
+}
+"""))
+    }
+  }
+}
+
+new JavaBridgeMethodLookupSpec().run()

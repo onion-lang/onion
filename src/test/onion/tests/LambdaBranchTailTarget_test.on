@@ -1,0 +1,97 @@
+import {
+  java.util.ArrayList
+  onion.compiler.CompilerConfig
+  onion.compiler.WarningLevel
+  onion.tools.ShellOutcome
+  regression.ShellSuite
+}
+
+/**
+ * Issue #3243: a lambda passed to a generic method whose last expression is an
+ * `if`/`else` (or `select`, `try`) with `Option[String]` and `Option[Int]` branches
+ * joined to the raw `Option`, which fit the call's target `Option[Int]`, so a
+ * `String` sat in an `Option[Int]` and the program threw ClassCastException later.
+ */
+class LambdaBranchTailTargetSpec extends ShellSuite {
+  val prelude: String = """import { onion.Option; java.util.List; }
+def ch2[U](f: () -> U): U = f()
+val tail: Option[Int] = Option::none()
+val other: Option[String] = Option::some("str")
+val b = 1 < 2
+"""
+
+  /** Error codes and their lines, as `code@line`. */
+  def errors(body: String): List[String] {
+    val config = new CompilerConfig(["."], null, "UTF-8", "", 10).withWarningLevel(WarningLevel::On)
+    val result = compileWith(config, prelude + body, "B.on")
+    val found = new ArrayList[String]()
+    foreach e in result.allErrors() {
+      val at = e.location()
+      val line = if at == null { -1 } else { at.line() }
+      found.add((e.errorCodeOrNull() ?: "?") + "@" + line)
+    }
+    return found
+  }
+
+  def run(body: String, name: String): ShellOutcome = runScript(prelude + body, name)
+
+public:
+  def this {
+    // a branching last expression in a lambda is checked against the call's target (#3243)
+    test("if/else with an Option[String] branch, where the target pins Option[Int] (the issue's repro)") {
+      assertEquals(errors("val c: Option[Int] = ch2(() -> { if b { other } else { tail } })\n"), ["E0000@6"])
+    }
+
+    test("the lambda written without braces") {
+      assertEquals(errors("val c: Option[Int] = ch2(() -> if b { tail } else { other })\n"), ["E0000@6"])
+    }
+
+    test("select and try") {
+      assertEquals(errors(
+        """val c: Option[Int] = ch2(() -> {
+  select 1 {
+  case 1: tail
+  else: other
+  }
+})
+"""), ["E0000@9"])
+      assertEquals(errors(
+        """val c: Option[Int] = ch2(() -> {
+  try { other } catch e: Exception { tail }
+})
+"""), ["E0000@7"])
+    }
+
+    test("list branches") {
+      assertEquals(errors(
+        """val xs: List[Int] = [1]
+val ss: List[String] = ["s"]
+val c: List[Int] = ch2(() -> { if b { xs } else { ss } })
+"""), ["E0000@8"])
+    }
+
+    test("a null branch into a nullable target is not a W0012") {
+      val config = new CompilerConfig(["."], null, "UTF-8", "", 10).withWarningLevel(WarningLevel::On)
+      val result = compileWith(config, prelude + """val c: Option[Int]? = ch2(() -> { if b { null } else { tail } })
+println(c)
+""", "N.on")
+      assert(!result.hasErrors, "unexpected errors: #{result.allErrors}")
+      assert(result.diagnostics.warnings.filter { it -> it.category().code() == "W0012" }.isEmpty)
+    }
+
+    test("well-typed branches still compile and run") {
+      val result = run(
+        """val some: Option[Int] = Option::some(3)
+val c: Option[Int] = ch2(() -> { if b { some } else { tail } })
+val d = ch2(() -> { if b { some } else { tail } })
+val o: Object = ch2(() -> { if b { other } else { tail } })
+def main(args: String[]): String = "" + (c.get() + 1) + " " + d + " " + o
+""",
+        "BranchTailOk.on"
+      )
+      assertSuccess("4 Some(value=3) Some(value=str)", result)
+    }
+  }
+}
+
+new LambdaBranchTailTargetSpec().run()

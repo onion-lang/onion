@@ -1,0 +1,122 @@
+import { regression.ShellSuite }
+
+/**
+ * Regression for #270: a top-level `val`/`var` with an initializer must be
+ * initialized before a user-defined `def main` runs. Previously the initializers
+ * were only emitted into the synthetic `start` method, which is never invoked
+ * when the user supplies their own `main`, so the static fields kept their
+ * default (null/0/false) — a silent miscompile.
+ *
+ * A classless top-level script's user `main` returns whatever the user declares;
+ * for void mains the observed result is written through a unique-keyed system
+ * property.
+ */
+class TopLevelFieldInitWithMainSpec extends ShellSuite {
+  def readAfterRun(key: String, script: String, args: List[String] = []): String? {
+    val previous = System::clearProperty(key)
+    try {
+      runScript(script, "None", args)
+      return System::getProperty(key)
+    } finally {
+      if previous == null { System::clearProperty(key) }
+      else { System::setProperty(key, previous) }
+    }
+  }
+
+public:
+  def this {
+    // top-level field initializer with a user-defined main (#270)
+    test("initializes a String val read directly from main") {
+      val v = readAfterRun(
+        "test270.a",
+        """
+val greeting: String = "hi"
+def main(args: String[]): void { System::setProperty("test270.a", greeting) }
+"""
+      )
+      assertEquals(v, "hi")
+    }
+
+    test("initializes an Int val and returns it from main") {
+      val r = runScript("""
+val answer: Int = 42
+def main(args: String[]): Int { return answer }
+""", "None")
+      assertSuccess(42, r)
+    }
+
+    test("initializes a var read from a helper function") {
+      val r = runScript("""
+var counter: Int = 41
+def helper(): Int { return counter + 1 }
+def main(args: String[]): Int { return helper() }
+""", "None")
+      assertSuccess(42, r)
+    }
+
+    test("initializes multiple fields of different types before main") {
+      val v = readAfterRun(
+        "test270.d",
+        """
+val a: String = "foo"
+val b: Int = 7
+val c: Boolean = true
+def main(args: String[]): void {
+  System::setProperty("test270.d", a + " " + b + " " + c)
+}
+"""
+      )
+      assertEquals(v, "foo 7 true")
+    }
+
+    test("passes the program arguments through to a field initializer") {
+      val v = readAfterRun(
+        "test270.e",
+        """
+val first: String = args[0]
+def main(args: String[]): void { System::setProperty("test270.e", first) }
+""", ["hello"]
+      )
+      assertEquals(v, "hello")
+    }
+
+    test("still lets a helper mutate a top-level var initialized before main") {
+      val r = runScript("""
+var count: Int = 10
+def bump(): void { count = count + 5 }
+def main(args: String[]): Int { bump()
+  return count }
+""", "None")
+      assertSuccess(15, r)
+    }
+
+    test("does not run bare executable top-level statements when a main exists") {
+      // Only the field initializer runs before main; the bare println is skipped
+      // (unchanged behavior). The field value is observed to confirm init ran.
+      System::clearProperty("test270.g.bare")
+      val v = readAfterRun(
+        "test270.g",
+        """
+val greeting: String = "init"
+System::setProperty("test270.g.bare", "ran")
+def main(args: String[]): void { System::setProperty("test270.g", greeting) }
+"""
+      )
+      assertEquals(v, "init")
+      assertEquals(System::getProperty("test270.g.bare"), null)
+    }
+
+    test("leaves a main-less script unaffected") {
+      val v = readAfterRun(
+        "test270.h",
+        """
+val greeting: String = "hi"
+System::setProperty("test270.h", greeting)
+"""
+      )
+      assertEquals(v, "hi")
+    }
+  }
+}
+
+new TopLevelFieldInitWithMainSpec().run()

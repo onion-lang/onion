@@ -1,0 +1,31 @@
+import { regression.ShellSuite }
+
+/** `extends A(b = .., a = ..)` evaluates its named arguments in written order (#2801). */
+class SuperNamedArgOrderSpec extends ShellSuite {
+public:
+  def this {
+    // a super-constructor call with named arguments
+    test("runs the arguments in the order they are written") {
+      val key = "onion.order2801"
+      val previous = System::clearProperty(key)
+      try {
+        val r = runScript("""def t(s: String): String {
+  System::setProperty("onion.order2801", System::getProperty("onion.order2801", "") + s)
+  return s
+}
+class A(val a: String, val b: String)
+class B extends A(b = t("B"), a = t("A"))
+def main(args: String[]): Int {
+  val x = new B()
+  return if System::getProperty("onion.order2801") == "BA" && x.a == "A" && x.b == "B" { 1 } else { 0 }
+}""", "None")
+        assertSuccess(1, r)
+      } finally {
+        if previous == null { System::clearProperty(key) }
+        else { System::setProperty(key, previous) }
+      }
+    }
+  }
+}
+
+new SuperNamedArgOrderSpec().run()

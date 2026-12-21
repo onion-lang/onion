@@ -1,0 +1,185 @@
+import {
+  onion.compiler.typing.ExtensionContainers
+  onion.tools.ShellOutcome
+  regression.ShellSuite
+}
+
+/**
+ * An `extension` block declares its own type parameters after the keyword:
+ * `extension[K, V] Map[K, V] { ... }`. They are in scope for the receiver type and
+ * for every method, and a call infers them from the receiver.
+ *
+ * The prelude (`src/main/onion/onion/prelude/Prelude.on`) is written with them and
+ * is visible to every program without an import.
+ */
+class ExtensionTypeParameterSpec extends ShellSuite {
+  def errorCodes(code: String): List[String] = errorCodes(code, "Test.on", 10)
+
+  def run(body: String): ShellOutcome = runScript("\n#{body}\n", "ExtTypeParams.on")
+
+public:
+  def this {
+    // extension[T] List[T]
+    test("returns the receiver's element type") {
+      val result = run(
+        """
+extension[T] List[T] {
+  def second(): T = this[1]
+}
+class Main {
+public:
+  static def main(args: String[]): String {
+    val s: String = ["x", "y"].second()
+    val n: Int = [10, 20].second()
+    return s.toUpperCase() + (n + 1)
+  }
+}""")
+      assertSuccess("Y21", result)
+    }
+
+    test("combines with a method's own type parameter") {
+      val result = run(
+        """
+extension[T] List[T] {
+  def pairWith[U](u: U): Map[T, U] {
+    val m: Map[T, U] = [:]
+    foreach x in this { m[x] = u }
+    return m
+  }
+}
+class Main {
+public:
+  static def main(args: String[]): String {
+    val m: Map[Int, String] = [1, 2].pairWith("z")
+    return m[2] + m.size
+  }
+}""")
+      assertSuccess("z2", result)
+    }
+
+    test("honours a bound") {
+      val result = run(
+        """
+extension[T extends Comparable[T]] List[T] {
+  def biggest(): T {
+    var b: T = this[0]
+    foreach x in this { if x.compareTo(b) > 0 { b = x } }
+    return b
+  }
+}
+class Main {
+public:
+  static def main(args: String[]): String = ["b", "c", "a"].biggest()
+}""")
+      assertSuccess("c", result)
+    }
+
+    test("checks the body against the type parameter") {
+      val codes = errorCodes(
+        """
+extension[T] List[T] {
+  def bad(): Int = this[0]
+}
+""")
+      assert(codes.contains("E0000"), "expected E0000 in #{codes}")
+    }
+
+    test("is ambiguous beside a block for one instantiation, as a raw receiver is") {
+      val codes = errorCodes(
+        """
+extension[T] List[T] { def tag(): String = "generic" }
+extension List[Int] { def tag(): String = "int" }
+class Main {
+public:
+  static def main(args: String[]): String = [1].tag()
+}
+""")
+      assert(codes.contains("E0006"), "expected E0006 in #{codes}")
+    }
+
+    // extension[K, V] Map[K, V]
+    test("infers both type parameters from the receiver") {
+      val result = run(
+        """
+extension[K, V] Map[K, V] {
+  def firstKey(): K? {
+    foreach e in this.entrySet() { return e.getKey() }
+    return null
+  }
+}
+class Main {
+public:
+  static def main(args: String[]): String {
+    val m: Map[String, Int] = ["a": 1]
+    val k: String? = m.firstKey()
+    return k ?: "none"
+  }
+}""")
+      assertSuccess("a", result)
+    }
+
+    // the prelude
+    test("has one class per registered container") {
+      foreach name in ExtensionContainers::prelude() {
+        assert(getClass().getClassLoader().getResource(name.replace('.', '/') + ".class") != null, "#{name} is not on the classpath")
+      }
+    }
+
+    test("gives a range `step`") {
+      val result = run(
+        """
+class Main {
+public:
+  static def main(args: String[]): String = "" + (0..<10).step(3) + (1..10).step(4)
+}""")
+      assertSuccess("[0, 3, 6, 9][1, 5, 9]", result)
+    }
+
+    test("gives a map `toList`, typed by the map's type arguments") {
+      val result = run(
+        """
+class Main {
+public:
+  static def main(args: String[]): String {
+    val m: Map[String, Int] = ["a": 1, "b": 2]
+    val es: List[Map.Entry[String, Int]] = m.toList
+    return es[1].getKey().toUpperCase() + es.size
+  }
+}""")
+      assertSuccess("B2", result)
+    }
+
+    test("gives a primitive array `toList`, and leaves an object array's alone") {
+      val result = run(
+        """
+class Main {
+public:
+  static def main(args: String[]): String {
+    val a: Int[] = new Int[2]
+    a[0] = 7
+    val d: Double[] = new Double[1]
+    val s: String[] = new String[1]
+    s[0] = "x"
+    val xs: List[Int] = a.toList
+    return "" + xs + d.toList + s.toList
+  }
+}""")
+      assertSuccess("[7, 0][0.0][x]", result)
+    }
+
+    test("is shadowed by a program's own extension of the same name") {
+      val result = run(
+        """
+extension onion.Range {
+  def step(n: Int): List[Int] = [n]
+}
+class Main {
+public:
+  static def main(args: String[]): String = "" + (0..<10).step(3)
+}""")
+      assertSuccess("[3]", result)
+    }
+  }
+}
+
+new ExtensionTypeParameterSpec().run()

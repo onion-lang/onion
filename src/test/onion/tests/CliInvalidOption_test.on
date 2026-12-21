@@ -1,0 +1,54 @@
+import {
+  onion.tools.CompilerFrontend
+  onion.tools.ScriptRunner
+  regression.CliSuite
+}
+
+/**
+ * Both CLI entry points reject a malformed command line before touching any source file, but
+ * they did so inconsistently:
+ *
+ *   - `CompilerFrontend` looked up the message key `error.command..noArgument` (a stray extra
+ *     dot) for an option missing its required argument (e.g. `onionc -classpath` with nothing
+ *     after it). The key does not exist, so `Message.apply` threw an uncaught
+ *     `MissingResourceException` instead of printing a diagnostic — a CLI-level crash reachable
+ *     from a plain typo, not just malformed source.
+ *   - `ScriptRunner`'s `printFailure` only walked `failure.lackedOptions`, never
+ *     `failure.invalidOptions`, so an unrecognized flag (e.g. `onion -maxErrorReports 5 x.on`,
+ *     the exact typo `-maxErrorReports` vs. the real `-maxErrorReport` that used to be
+ *     documented) failed with no message at all: exit code -1 and empty stderr.
+ */
+class CliInvalidOptionSpec extends CliSuite {
+public:
+  def this {
+    test("CompilerFrontend reports a value-option missing its argument instead of crashing") {
+      val captured = captureErr { new CompilerFrontend().run(args(["-classpath"])) }
+      val exitCode = captured.exitCode()
+      val err = captured.text()
+      assertEquals(exitCode, -1)
+      assert(err.contains("-classpath"), err)
+      assert(!err.contains("MissingResourceException"), err)
+      assert(!err.contains("ValuedParam"), err)
+    }
+
+    test("CompilerFrontend reports an unrecognized option") {
+      val captured = captureErr { new CompilerFrontend().run(args(["-maxErrorReports", "5", "Hello.on"])) }
+      val exitCode = captured.exitCode()
+      val err = captured.text()
+      assertEquals(exitCode, -1)
+      assert(err.contains("-maxErrorReports"), err)
+      assert(!err.contains("ValuedParam"), err)
+    }
+
+    test("ScriptRunner reports an unrecognized option instead of failing silently") {
+      val captured = captureErr { new ScriptRunner().run(args(["-maxErrorReports", "5", "Hello.on"])) }
+      val exitCode = captured.exitCode()
+      val err = captured.text()
+      assertEquals(exitCode, -1)
+      assert(err.contains("-maxErrorReports"), err)
+      assert(!err.contains("ValuedParam"), err)
+    }
+  }
+}
+
+new CliInvalidOptionSpec().run()

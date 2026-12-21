@@ -1,0 +1,66 @@
+import {
+  onion.tools.ShellOutcome
+  regression.ShellSuite
+}
+
+/**
+ * A lambda parameter is its own variable, whatever outer variable shares its name (#2462).
+ * A later local `p` captured by another lambda used to box every `p` in the method, so a
+ * lambda parameter `p` read by a nested lambda crashed codegen with I0000.
+ */
+class ClosureParameterNameReuseSpec extends ShellSuite {
+  def run(body: String): ShellOutcome = runScript("""
+class Test {
+public:
+  static def run(f: (Int) -> String): String = f(1)
+  static def main(args: String[]): String {
+#{body}
+  }
+}
+""", "ClosureParameterNameReuse.on")
+
+public:
+  def this {
+    // a lambda parameter read by a nested lambda
+    test("is not boxed by a later captured val of the same name") {
+      val result = run(
+        """    val a = run { p -> run { q -> "" + p } }
+    val p: String = "s"
+    return a + run { q -> p }""")
+      assertSuccess("1s", result)
+    }
+
+    test("is not boxed by an earlier captured var of the same name") {
+      val result = run(
+        """    var p: String = "s"
+    val a = run { q -> p = "t"; p }
+    val b = run { p -> run { q -> "" + p } }
+    return a + b + p""")
+      assertSuccess("t1t", result)
+    }
+
+    test("works three levels deep") {
+      val result = run(
+        """    val a = run { p -> run { q -> run { r -> "" + p + q + r } } }
+    val p: String = "s"
+    return a + run { q -> p }""")
+      assertSuccess("111s", result)
+    }
+
+    // in a top-level script
+    test("runs the issue's program") {
+      val captured = captureScript("""
+def run(f: (Int) -> String): String = f(1)
+IO::println(run { p -> run { q -> "" + p } })
+val p: String = "s"
+IO::println(run { q -> p })
+""", "ClosureParameterNameReuseScript.on", [])
+      val result = captured.result()
+      val out = captured.output()
+      assert(result.succeeded(), "#{result}\n#{out}")
+      assert(out.lines().toList() == ["1", "s"], out)
+    }
+  }
+}
+
+new ClosureParameterNameReuseSpec().run()

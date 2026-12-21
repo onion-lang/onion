@@ -1,0 +1,183 @@
+import {
+  onion.compiler.CompileError
+  onion.tools.ShellOutcome
+  regression.ShellSuite
+}
+
+/** A record accessor must be return-compatible with the inherited method it overrides (#2372). */
+class RecordAccessorOverrideSpec extends ShellSuite {
+  def errors(src: String): List[CompileError] = errors(src, "test.on", 10)
+
+  def runMain(body: String, name: String): ShellOutcome = runScript(body, name)
+
+public:
+  def this {
+    // A primitive return type must match the inherited one exactly (E0104)
+    test("rejects Int over Integer in an enum case, at the component") {
+      val errs = errors(
+        """
+enum Shape {
+  case Circle(area: Int)
+public:
+  def area(): Integer = 0
+}
+val s: Shape = new Circle(3)
+println(s.area())
+""")
+      assertEquals(presentCodes(errs), ["E0104"])
+      assertEquals(errs.head.location()!!.line(), 3)
+      assert(errs.head.message.contains("area"))
+    }
+
+    test("rejects Int over an interface's Integer, which threw AbstractMethodError") {
+      val errs = errors(
+        """
+interface HasN { def n(): Integer }
+record R(n: Int) conforms HasN
+val h: HasN = new R(4)
+println(h.n())
+""")
+      assertEquals(presentCodes(errs), ["E0104"])
+      assertEquals(errs.head.location()!!.line(), 3)
+    }
+
+    test("rejects Int over Double on a record component and on a class method") {
+      val component = errors(
+        """
+interface Shape { def area(): Double }
+record Circle(r: Int, area: Int) conforms Shape
+""")
+      assertEquals(presentCodes(component), ["E0104"])
+      assertEquals(component.head.location()!!.line(), 3)
+      val klass = errors(
+        """
+class Base {
+public:
+  def this {}
+  def size(): Long = 1L
+}
+class D extends Base {
+public:
+  def this {}
+  def size(): Int = 2
+}
+""")
+      assertEquals(presentCodes(klass), ["E0104"])
+      assertEquals(klass.head.location()!!.line(), 10)
+    }
+
+    test("still accepts a primitive accessor for a generic contract, which is bridged") {
+      val result = runScript("""
+interface G[T] { def get(): T }
+record R(get: Int) conforms G[Integer]
+class Test {
+public:
+  static def main(args: String[]): String {
+    val g: G[Integer] = new R(5)
+    return "" + g.get()
+  }
+}
+""", "GenericAccessor.on")
+      assertSuccess("5", result)
+    }
+
+    // A primitive over a boxed contract inherited through a generic supertype is bridged (#2549)
+    test("accepts a record whose Int component covers a JInteger method of G[JInteger]") {
+      val result = runMain(
+        """
+interface G[T] { def get(): T; def n(): JInteger }
+record R(get: Int, n: Int) conforms G[JInteger]
+class Test {
+public:
+  static def main(args: String[]): String {
+    val g: G[JInteger] = new R(5, 7)
+    return "" + g.get() + "," + g.n() + "," + new R(5, 7).n()
+  }
+}
+""", "BoxedBridgeRecord.on")
+      assertSuccess("5,7,7", result)
+    }
+
+    test("accepts a class method Int over JInteger, and over Number, of a generic interface") {
+      val result = runMain(
+        """
+interface G[T] { def get(): T; def n(): JInteger; def m(): Number }
+class C conforms G[JInteger] {
+public:
+  def this {}
+  def get(): JInteger = 1
+  def n(): Int = 2
+  def m(): Int = 3
+}
+class Test {
+public:
+  static def main(args: String[]): String {
+    val g: G[JInteger] = new C
+    return "" + g.n() + "," + g.m() + "," + new C().n()
+  }
+}
+""", "BoxedBridgeClass.on")
+      assertSuccess("2,3,2", result)
+    }
+
+    test("still rejects what no bridge can carry: Int over Double, and JInteger over Int") {
+      val widening = errors(
+        """
+interface G[T] { def get(): T; def d(): Double }
+record R(get: Int, d: Int) conforms G[JInteger]
+""")
+      assertEquals(presentCodes(widening), ["E0104"])
+      val unboxing = errors(
+        """
+interface G[T] { def get(): T; def n(): Int }
+class C conforms G[JInteger] {
+public:
+  def this {}
+  def get(): JInteger = 1
+  def n(): JInteger = 2
+}
+""")
+      assertEquals(presentCodes(unboxing), ["E0104"])
+      val wrongBox = errors(
+        """
+interface G[T] { def get(): T; def n(): JLong }
+record R(get: Int, n: Int) conforms G[JInteger]
+""")
+      assert(!presentCodes(wrongBox).isEmpty())
+    }
+
+    // Record accessor vs inherited method
+    test("rejects a component whose accessor returns a different type than the interface method") {
+      val result = runScript("""
+interface Shape { def area(): Double }
+record Circle(area: Int) conforms Shape
+IO::println(new Circle(3).area())
+""", "RecordAccessorClash.on")
+      assertFailure(-1, result)
+    }
+
+    test("rejects the same clash in an ADT enum case") {
+      val result = runScript("""
+enum Shape {
+  case Circle(area: Int)
+public:
+  def area(): Double = 0.0
+}
+val s: Shape = new Circle(3)
+IO::println(s.area())
+""", "EnumCaseAccessorClash.on")
+      assertFailure(-1, result)
+    }
+
+    test("accepts a component whose accessor matches the interface method") {
+      val result = runScript("""
+interface Shape { def area(): Int }
+record Circle(area: Int) conforms Shape
+IO::println(new Circle(3).area())
+""", "RecordAccessorOk.on")
+      assert(result.succeeded())
+    }
+  }
+}
+
+new RecordAccessorOverrideSpec().run()

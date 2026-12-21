@@ -1,0 +1,284 @@
+import {
+  onion.tools.ShellOutcome
+  regression.ShellSuite
+}
+
+class GenericsTypingSpec extends ShellSuite {
+  /** The outcome of a script that must not compile, without its diagnostics on the console. */
+  def silenced(script: String, file: String): ShellOutcome = captureScript(script, file, []).result()
+
+public:
+  def this {
+    // Generics typing (erasure-based)
+    test("defaults missing upper bounds to Object") {
+      val result = runScript("""
+class Box[T] {
+  var value: T
+public:
+  def this {
+  }
+
+  def set(v: T) : void {
+    this.value = v
+  }
+
+  def get(): T {
+    return this.value
+  }
+}
+
+class UseBox {
+public:
+  static def main(args: String[]): String {
+    val box: Box[String] = new Box[String]
+    box.set("hello")
+    return box.get()
+  }
+}
+""", "UseBoxDefaultBound.on")
+      assertSuccess("hello", result)
+    }
+
+    test("type-checks generic class applications") {
+      val result = runScript("""
+class Box[T extends Object] {
+  var value: T
+public:
+  def this {
+  }
+
+  def set(v: T) : void {
+    this.value = v
+  }
+
+  def get(): T {
+    return this.value
+  }
+}
+
+class UseBox {
+public:
+  static def main(args: String[]): String {
+    val box: Box[String] = new Box[String]
+    box.set("hello")
+    return box.get()
+  }
+}
+""", "UseBox.on")
+      assertSuccess("hello", result)
+    }
+
+    test("infers generic method type arguments") {
+      val result = runScript("""
+class Util {
+public:
+  static def id[A extends Object](x: A): A {
+    return x
+  }
+
+  static def main(args: String[]): String {
+    return Util::id("ok")
+  }
+}
+""", "Util.on")
+      assertSuccess("ok", result)
+    }
+
+    test("accepts explicit generic method type arguments") {
+      val result = runScript("""
+class UtilExplicit {
+public:
+  static def id[A extends Object](x: A): A {
+    return x
+  }
+
+  static def main(args: String[]): String {
+    return UtilExplicit::id[String]("ok")
+  }
+}
+""", "UtilExplicit.on")
+      assertSuccess("ok", result)
+    }
+
+    test("rejects invalid explicit generic method type arguments") {
+      val result = silenced("""
+class UtilExplicitFail {
+public:
+  static def id[A extends Object](x: A): A {
+    return x
+  }
+
+  static def main(args: String[]): String {
+    return UtilExplicitFail::id[String](new Object)
+  }
+}
+""", "UtilExplicitFail.on")
+      assertFailure(-1, result)
+    }
+
+    test("rejects conflicting generic method inference") {
+      val result = silenced("""
+class Util2 {
+public:
+  static def pair[A extends Object](x: A, y: A): A {
+    return x
+  }
+
+  static def main(args: String[]): String {
+    Util2::pair("x", "y")
+    Util2::pair("x", new Object)
+    return "done"
+  }
+}
+""", "Util2.on")
+      assertFailure(-1, result)
+    }
+
+    test("checks upper bounds on type applications") {
+      val result = silenced("""
+class BoundBox[T extends Serializable] {
+public:
+  def this { }
+}
+
+class UseBoundBox {
+public:
+  static def main(args: String[]): String {
+    val good: BoundBox[String] = new BoundBox[String]
+    val bad: BoundBox[Object] = new BoundBox[Object]
+    return "done"
+  }
+}
+""", "UseBoundBox.on")
+      assertFailure(-1, result)
+    }
+
+    test("rejects erased signature collisions") {
+      val result = silenced("""
+class Collision[T] {
+public:
+  def f(x: T): Object {
+    return x
+  }
+
+  def f(x: Object): Object {
+    return x
+  }
+
+  static def main(args: String[]): Int {
+    return 0
+  }
+}
+""", "Collision.on")
+      assertFailure(-1, result)
+    }
+
+    test("checks field assignment types on applied class types") {
+      val ok = runScript("""
+class Box[T] {
+public:
+  var value: T
+  def this { }
+}
+
+class UseBoxFieldOk {
+public:
+  static def main(args: String[]): String {
+    val b: Box[String] = new Box[String]
+    b.value = "ok"
+    return b.value
+  }
+}
+""", "UseBoxFieldOk.on")
+      assertSuccess("ok", ok)
+
+      val bad = silenced("""
+class Box[T] {
+public:
+  var value: T
+  def this { }
+}
+
+class UseBoxFieldBad {
+public:
+  static def main(args: String[]): Int {
+    val b: Box[String] = new Box[String]
+    b.value = new Object
+    return 0
+  }
+}
+""", "UseBoxFieldBad.on")
+      assertFailure(-1, bad)
+    }
+
+    test("resolves generic interface methods on concrete class receivers") {
+      val result = runScript("""
+interface Picker[T] {
+  def pick(x: T): String
+}
+
+class PickerImpl conforms Picker[String] {
+public:
+  def pick(x: String): String {
+    return "ok"
+  }
+
+  static def main(args: String[]): String {
+    val p: PickerImpl = new PickerImpl
+    return p.pick("x")
+  }
+}
+""", "PickerImpl.on")
+      assertSuccess("ok", result)
+    }
+
+    test("rejects incompatible overrides for generic supertypes") {
+      val badBase = silenced("""
+class Base[T] {
+public:
+  def get(): T { return null }
+}
+
+class Sub extends Base[String] {
+public:
+  def get(): Object { return new Object }
+  static def main(args: String[]): Int { return 0 }
+}
+""", "BadOverrideBase.on")
+      assertFailure(-1, badBase)
+
+      val badInterface = silenced("""
+interface Id[T] {
+  def id(x: T): T
+}
+
+class BadImpl conforms Id[String] {
+public:
+  def id(x: String): Object { return x }
+  static def main(args: String[]): Int { return 0 }
+}
+""", "BadOverrideInterface.on")
+      assertFailure(-1, badInterface)
+
+      val okInterface = runScript("""
+interface Id2[T] {
+  def id(x: T): T
+}
+
+class OkImpl conforms Id2[String] {
+public:
+  def id(x: String): String {
+    return x
+  }
+  static def main(args: String[]): String {
+    val i: Id2[String] = new OkImpl
+    return i.id("ok")
+  }
+}
+""", "OkOverrideInterface.on")
+      assertSuccess("ok", okInterface)
+    }
+  }
+}
+
+new GenericsTypingSpec().run()

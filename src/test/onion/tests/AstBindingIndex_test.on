@@ -1,0 +1,54 @@
+import {
+  java.util.ArrayList
+  java.util.IdentityHashMap
+  onion.compiler.AST
+  onion.compiler.Location
+  onion.compiler.TypedAST
+  onion.compiler.typing.session.AstBindingIndex
+  regression.CompilerSuite
+}
+
+class AstBindingIndexSpec extends CompilerSuite {
+public:
+  def this {
+    test("identity bindings survive growth even when all source nodes are structurally equal") {
+      val index = new AstBindingIndex()
+      val nodes = new ArrayList[AST.Id]()
+      val values = new ArrayList[TypedAST.IntValue]()
+      foreach i in 0..<4096 {
+        nodes.add(new AST.Id(new Location(1, 1), "same"))
+        values.add(new TypedAST.IntValue(new Location(1, 1), i))
+      }
+      foreach i in 0..<4096 { index.bind(nodes[i], values[i]) }
+      assertEquals(index.allTypedBindings().size(), 4096)
+      foreach i in 0..<4096 { assert(index.typedOrNull(nodes[i]) === values[i]) }
+      assert(index.typedOrNull(new AST.Id(new Location(1, 1), "same")) == null)
+      foreach i in [0, 127, 1023, 4095] {
+        assert(index.astOrNull(values[i]) === nodes[i])
+      }
+    }
+
+    test("copying a binding view preserves identity and leaves the original untouched") {
+      val index = new AstBindingIndex()
+      val first = new AST.Id(new Location(1, 1), "same")
+      val second = new AST.Id(new Location(1, 1), "same")
+      val value = new TypedAST.IntValue(new Location(1, 1), 1)
+      index.bind(first, value)
+      val original = index.allTypedBindings()
+      intercept(UnsupportedOperationException::class) { original.put(second, value) }
+      val added = new IdentityHashMap[AST.Node, TypedAST.Node](original)
+      added.put(second, value)
+      assertEquals(added.size(), 2)
+      assertEquals(original.size(), 1)
+      assert(!original.containsKey(second))
+      val removed = new IdentityHashMap[AST.Node, TypedAST.Node](added)
+      removed.remove(first)
+      assertEquals(removed.size(), 1)
+      assert(removed.containsKey(second))
+      assert(!removed.containsKey(first))
+      assert(index.typedOrNull(first) === value)
+    }
+  }
+}
+
+new AstBindingIndexSpec().run()

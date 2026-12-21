@@ -1,0 +1,118 @@
+import {
+  java.io.StringReader
+  onion.compiler.CompilationOutcome
+  onion.compiler.CompileError
+  onion.compiler.CompilerConfig
+  onion.compiler.InputSource
+  onion.compiler.OnionCompiler
+  onion.compiler.StreamInputSource
+  regression.CompilerSuite
+}
+
+/**
+ * A record derivation the compiler rejects (E0059/E0060/E0061/E0062/E0076) used to drop
+ * the synthesized accessor entirely, so every call site then failed again with E0005
+ * "Summary.doc() is not found" -- one real error buried under a cascade. The accessor's
+ * signature is now registered anyway (its body is never typed or emitted), so the
+ * original error stands alone.
+ *
+ * Assertions use error codes and the source's own identifiers only, so they hold in
+ * both locales.
+ */
+class RejectedRecordDerivationCascadeSpec extends CompilerSuite {
+  def compile(src: String): CompilationOutcome {
+    val inputs: List[InputSource] = [new StreamInputSource(() -> new StringReader(src), "test.on")]
+    return new OnionCompiler(new CompilerConfig(["."], null, "UTF-8", "", 10)).compile(inputs)
+  }
+
+  def errors(src: String): List[CompileError] {
+    val outcome = compile(src)
+    assert(outcome is CompilationOutcome.Failure, "expected a compile failure, got #{outcome}")
+    return (outcome as CompilationOutcome.Failure).errors()
+  }
+
+  def codes(errs: List[CompileError]): List[String] = presentCodes(errs)
+
+  def assertOnly(src: String, code: String): void {
+    val errs = errors(src)
+    val cs = codes(errs)
+    assert(cs.contains(code), joinedMessages(errs, "\n"))
+    assert(!cs.contains("E0005"), "cascading E0005:\n#{joinedMessages(errs, "\n")}")
+  }
+
+public:
+  def this {
+    // shape clauses
+    test("a json shape over an unsupported component (the dogfood report) is one E0061") {
+      assertOnly(
+        """record Summary(title: String, xs: Map[String, String]) {
+  shape doc = json
+}
+val s = Summary::doc().parse("{}").get()
+println(s.title())
+println(Summary::doc())
+""", "E0061")
+    }
+
+    test("a regex shape with the wrong group count is one E0060") {
+      assertOnly(
+        """record Q(a: String, b: String) {
+  shape s = re"(\S+)"
+}
+println(Q::s().parse("x"))
+""", "E0060")
+    }
+
+    test("an unknown shape format is one E0076") {
+      assertOnly(
+        """record T(a: String, b: Int) {
+  shape doc = xml
+}
+println(T::doc().parse("x"))
+""", "E0076")
+    }
+
+    // from re"..."
+    test("an unsupported component leaves parse/parseAll callable: one E0061") {
+      assertOnly(
+        """record Access(at: java.util.Date, path: String) from re"(\S+) (\S+)"
+val a = Access::parse("x y")
+println(a?.path())
+println(Access::parseAll("x y"))
+""", "E0061")
+    }
+
+    // derive!
+    test("an unsupported component leaves fromJson/toJson callable: one E0062") {
+      assertOnly(
+        """record P(xs: List[String], n: Int) derive!(Json)
+val p = P::fromJson("{}")
+println(P::toJson(p!!))
+""", "E0062")
+    }
+
+    // what is not suppressed
+    test("a call to a name the record never declares is still E0005") {
+      val errs = errors(
+        """record Summary(title: String, xs: Map[String, String]) {
+  shape doc = json
+}
+println(Summary::dco())
+""")
+      assert(codes(errs).contains("E0061"))
+      assert(codes(errs).contains("E0005"), joinedMessages(errs, "\n"))
+    }
+
+    test("a well-formed shape still compiles and runs its accessor") {
+      val outcome = compile(
+          """record Pt(x: Int, y: Int) {
+  shape doc = json
+}
+println(Pt::doc().parse("{\"x\": 1, \"y\": 2}").get().y())
+""")
+      assert((outcome is CompilationOutcome.Success), outcome.toString())
+    }
+  }
+}
+
+new RejectedRecordDerivationCascadeSpec().run()

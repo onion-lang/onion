@@ -1,0 +1,122 @@
+import {
+  onion.tools.ShellOutcome
+  regression.ShellSuite
+}
+
+/**
+ * Extension overloads follow the class-method rule: the most specific applicable
+ * overload wins, an argument boxes into an `Object` parameter, and a real ambiguity
+ * is one E0006 with no E0005 after it (#2446).
+ */
+class ExtensionOverloadSpecificitySpec extends ShellSuite {
+  def errorCodes(src: String): List[String?] = {
+    diagnosticCodes(errors(src, "test.on", 10))
+  }
+
+  def runMain(decls: String, body: String): ShellOutcome = runScript("""
+#{decls}
+class Main {
+public:
+  static def main(args: String[]): String {
+    return #{body}
+  }
+}
+""", "None")
+
+public:
+  def this {
+    // extension overload resolution
+    test("picks the most specific primitive overload") {
+      val result = runMain(
+        """extension String {
+  def ex(c: Char): String = "char:" + c
+  def ex(l: Long): String = "long:" + l
+}""",
+        "\"x\".ex('A') + \",\" + \"x\".ex(5L) + \",\" + \"x\".ex(5)"
+      )
+      assertSuccess("char:A,long:5,long:5", result)
+    }
+
+    test("picks a List parameter over an Object one") {
+      val result = runMain(
+        """extension String {
+  def ey(xs: List[String]): String = "list"
+  def ey(o: Object): String = "obj"
+}""",
+        "\"x\".ey([\"a\"]) + \",\" + \"x\".ey(\"s\")"
+      )
+      assertSuccess("list,obj", result)
+    }
+
+    test("boxes a primitive argument into an Object parameter") {
+      val result = runMain(
+        """extension String {
+  def ez(o: Object): String = "obj:" + o
+}""",
+        "\"x\".ez(3)"
+      )
+      assertSuccess("obj:3", result)
+    }
+
+    test("reports a real ambiguity once, as E0006") {
+      val codes = errorCodes(
+        """extension String {
+  def ew(a: String, b: Object): String = "so"
+  def ew(a: Object, b: String): String = "os"
+}
+IO::println("x".ew("p", "q"))
+"""
+      )
+      assertEquals(codes, ["E0006"])
+    }
+
+    test("reports unrelated receivers with equal parameters as E0006, in either order") {
+      val decls = ["""extension I { def f(): String = "I" }""", """extension J { def f(): String = "J" }"""]
+      foreach order in [decls, [decls[1], decls[0]]] {
+        val codes = errorCodes(
+          """interface I { }
+interface J { }
+class C conforms I, J { public: def this { } }
+#{order.join("\n")}
+IO::println(new C().f())
+"""
+        )
+        assert(codes == ["E0006"], order.toString())
+      }
+    }
+
+    test("reports a raw and an applied receiver with equal parameters as E0006, in either order") {
+      val decls = ["""extension List { def tag(o: Object): String = "raw" }""", """extension List[Int] { def tag(o: Object): String = "int" }"""]
+      foreach order in [decls, [decls[1], decls[0]]] {
+        val codes = errorCodes(
+          """#{order.join("\n")}
+val xs: List[Int] = [1, 2]
+IO::println(xs.tag(1))
+"""
+        )
+        assert(codes == ["E0006"], order.toString())
+      }
+    }
+
+    test("still lets the more specific receiver win when the parameters are equal") {
+      val result = runMain(
+        "extension CharSequence { def g(o: Object): String = \"cs\" }\nextension String { def g(o: Object): String = \"str\" }",
+        "\"x\".g(1)"
+      )
+      assertSuccess("str", result)
+    }
+
+    test("still reports E0005 when no overload applies") {
+      val codes = errorCodes(
+        """extension String {
+  def ex(c: Char): String = "char:" + c
+}
+IO::println("x".ex("no"))
+"""
+      )
+      assertEquals(codes, ["E0005"])
+    }
+  }
+}
+
+new ExtensionOverloadSpecificitySpec().run()

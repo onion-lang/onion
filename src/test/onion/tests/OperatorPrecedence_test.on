@@ -1,8 +1,8 @@
 import { regression.ShellSuite }
 
 /**
- * The grammar nests bitwise/logical/range operators strictly by precedence
- * (see `bit_or`/`xor`/`bit_and`/`range_expr` in grammar/JJOnionParser.jj),
+ * The parser nests bitwise/logical/range operators strictly by precedence
+ * (see OnionFastParser.on),
  * not as the flat "same level" groups `docs/reference/specification.md`
  * used to describe. These pin the actual grouping down operationally so the
  * operator table can't silently drift from the parser again.

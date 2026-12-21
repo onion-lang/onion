@@ -18,18 +18,17 @@ window allow (`docs/evolution/GUARDRAILS.md`); never merge by hand. Write an epi
 
 ## Project Overview
 
-Onion is a statically-typed, object-oriented programming language that compiles to JVM bytecode. Onion compiles its own compiler and command-line tools. Java supplies part of the runtime and the JavaCC-generated parser. The compiler runs without Scala.
+Onion is a statically-typed, object-oriented programming language that compiles to JVM bytecode. Onion compiles its own compiler and command-line tools. Java supplies part of the runtime. The compiler runs without Scala.
 
 **Configuration:**
 - Scala version for tests: 3.3.7
 - Java version: 17
 - SBT version: 2.0.6 (`project/build.properties`)
-- Main dependencies: ASM 9.8 (bytecode), JavaCC 5.0 (parser), ScalaTest 3.2.19 (testing)
+- Main dependencies: ASM 9.8 (bytecode), ScalaTest 3.2.19 (testing)
 
 ## Build Commands
 
 - **Compile project**: `sbt compile`
-  - Automatically regenerates parser from `grammar/JJOnionParser.jj` if modified
 - **Run tests**: `sbt test`
 - **Run single test suite**: `sbt 'testOnly *HelloWorldSpec'`
 - **Package JAR with dependencies**: `sbt assembly` (creates `onion-<version>.jar`)
@@ -78,7 +77,7 @@ The Onion compiler is a **multi-phase pipeline compiler** following the classic 
 ```
 Source Files (.on)
     ↓
-[1] Parsing (handwritten parser, optional JavaCC parser) → Untyped AST
+[1] Parsing (recursive-descent parser) → Untyped AST
     ↓
 [2] Rewriting → Normalized Untyped AST
     ↓
@@ -99,8 +98,7 @@ Source Files (.on)
 
 1. **Parsing** (`src/main/onion-late/onion/compiler/Parsing.on`)
    - `OnionSourceParsing.on` calls the handwritten recursive-descent parser in `parser/OnionFastParser.on` through `parser/OnionParser.on`. On `OnionParser.Fail` it runs the same parser again in recovery mode.
-   - `-Donion.parser.javacc=true` selects the parser generated from `grammar/JJOnionParser.jj`. **Keep the grammar and `OnionFastParser.on` in sync.**
-   - Both parsers use `OnionScanner.on` and produce the untyped AST defined in `AST.on`. `OnionLexer.on` adapts the scanner to JavaCC.
+   - It reads tokens from `OnionScanner.on` (kinds and images in `TokenKinds.on`) and produces the untyped AST defined in `AST.on`. `OnionLexer.on` is the scanner as the tools use it.
 
 2. **Rewriting** (`src/main/onion-late/onion/compiler/rewrite/OnionRewriting.on`)
    - `rewrite/RewritingPhase.on` invokes the rewriter to simplify constructs and normalize the untyped AST.
@@ -374,12 +372,10 @@ Located in `run/` directory:
 - `Hello.on` - Simplest program: `IO::println("Hello")`
 - `Factorial.on`, `Calculator.on`, `Array.on`, `Bean.on`, `List.on`, etc.
 
-## Parser Grammar Modification
+## Changing the Syntax
 
-If modifying the parser grammar (`grammar/JJOnionParser.jj`):
-1. Edit the JavaCC grammar and `OnionFastParser.on` together
-2. Run `sbt compile` - parser will auto-regenerate
-3. Generated parser appears in `target/out/jvm/scala-3.3.7/onion/src_managed/main/java/onion/compiler/parser/` (sbt 2 layout)
+1. Edit `src/main/onion-late/onion/compiler/parser/OnionFastParser.on`. A new token also needs a kind and an image in `src/main/onion/onion/compiler/parser/TokenKinds.on`.
+2. Update `docs/grammar.txt`, and the two highlighters for a new keyword (`docs/contributing/syntax-highlighting.md`).
 
 ## Important Code Locations
 
@@ -387,7 +383,7 @@ If modifying the parser grammar (`grammar/JJOnionParser.jj`):
 - **Optimizations**: `src/main/onion-late/onion/compiler/optimization/`
   - `OnionTailCallOptimization.on` - tail recursion → loop
   - `OnionMutualRecursionOptimization.on` - `@TailRecursive` mutual-recursion group → state machine
-- **Parser grammar**: `grammar/JJOnionParser.jj`
+- **Parser**: `src/main/onion-late/onion/compiler/parser/OnionFastParser.on`
 - **Runtime library**: `src/main/java/onion/` (Java), `src/main/onion/onion/` (Onion)
 - **Batteries (optional libraries)**: `batteries/` (e.g. `batteries/llm/`)
 - **Tools (CLI)**: `src/main/onion/onion/tools/`, `src/main/onion-late/onion/tools/`

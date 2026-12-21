@@ -1,69 +1,87 @@
 import {
-  java.io.StringReader
   java.nio.file.Files
   java.nio.file.Path
   java.util.ArrayList
   java.util.Collections
-  onion.compiler.parser.JJOnionParser
-  onion.compiler.parser.JJOnionParserConstants as K
   onion.compiler.parser.OnionLexer
-  onion.compiler.parser.ParseException
   onion.compiler.parser.Token
+  onion.compiler.parser.TokenKinds as K
   regression.CorpusSuite
 }
 
-record TokenSnapshot(kind: Int, image: String, beginLine: Int, beginColumn: Int, endLine: Int, endColumn: Int)
-
+/**
+ * The tokens and comments of a source, in order, spell the source: each image stands at its
+ * recorded line and column, and only blanks are left between one and the next.
+ */
 class TokenStreamParitySpec extends CorpusSuite {
-  def snapshot(t: Token): TokenSnapshot =
-    new TokenSnapshot(t.kind, t.image, t.beginLine, t.beginColumn, t.endLine, t.endColumn)
-
-  // Drive the parser first so that its lexical state switches apply to both tokenizers.
-  def collect(parser: JJOnionParser, legacy: Boolean): List[TokenSnapshot] {
-    val sentinel = parser.token
-    var rejected = false
-    try { parser.unit() }
-    catch e: ParseException {
-      if !legacy { throw e }
-      rejected = true
-    }
-    assertEquals(rejected, legacy)
-    val result = new ArrayList[TokenSnapshot]()
-    var token = sentinel.next
-    while token != null {
-      val comments = new ArrayList[TokenSnapshot]()
+  /** Every token up to EOF, each comment before the token it hangs off. */
+  def tokensOf(source: String, state: Int): List[Token] {
+    val lexer = new OnionLexer(source)
+    lexer.switchTo(state)
+    val result = new ArrayList[Token]()
+    while true {
+      val token = lexer.getNextToken()
+      val comments = new ArrayList[Token]()
       var special = token.specialToken
       while special != null {
-        comments.add(snapshot(special))
+        comments.add(special)
         special = special.specialToken
       }
       Collections::reverse(comments)
       result.addAll(comments)
-      result.add(snapshot(token))
-      if token.kind == K::EOF { break }
-      token = token.next
+      if token.kind == K::EOF { return result }
+      result.add(token)
     }
-    assert(!result.isEmpty())
     return result
   }
 
-  def sample(dir: String, file: Path): void {
-    val name = dir + "/" + file.getFileName()
-    test(name + " has identical token kinds, images, positions and comments") {
-      val source = Files::readString(file)
-      // This historical fixture lacks the def keyword. Compare both rejected prefixes
-      // and then the complete stream for the corresponding valid declaration.
-      val legacy = name == "src/test/run/Hello.on"
-      compare(source, legacy)
-      if legacy { compare(source.replace("static main", "static def main"), false) }
+  static def isBlank(c: Char): Boolean = c == ' ' || c == '\t' || c == '\f' || c == '\r' || c == '\n'
+
+  def checkSpelling(source: String, state: Int): void {
+    var at = 0
+    var line = 1
+    var column = 1
+    foreach token in tokensOf(source, state) {
+      while at < source.length() && !source.startsWith(token.image, at) {
+        val c = source.charAt(at)
+        assert(isBlank(c), "skipped '" + c + "' at " + line + ":" + column + " before " + token.image)
+        if c == '\n' {
+          line += 1
+          column = 1
+        } else if c == '\t' {
+          column += 8 - (column - 1) % 8
+        } else {
+          column += 1
+        }
+        at += 1
+      }
+      assert(at < source.length(), "missing token " + token.image)
+      assert(token.beginLine == line && token.beginColumn == column, token.image + " at " + token.beginLine + ":" + token.beginColumn + ", not " + line + ":" + column)
+      for var i = 0; i < token.image.length(); i++ {
+        val c = source.charAt(at)
+        if c == '\n' {
+          line += 1
+          column = 1
+        } else if c == '\t' {
+          column += 8 - (column - 1) % 8
+        } else {
+          column += 1
+        }
+        at += 1
+      }
     }
+    assert(source.substring(at).isBlank(), "text left after the last token")
   }
 
-  def compare(source: String, legacy: Boolean): void {
-    val expected = collect(new JJOnionParser(new StringReader(source)), legacy)
-    val actual = collect(new JJOnionParser(new OnionLexer(source)), legacy)
-    assertEquals(actual.size(), expected.size())
-    for var i = 0; i < expected.size(); i++ { assertEquals(actual.get(i), expected.get(i)) }
+  def sample(dir: String, file: Path): void {
+    test(dir + "/" + file.getFileName() + " is spelled by its tokens and comments") {
+      val source = Files::readString(file)
+      assert(!tokensOf(source, K::DEFAULT).isEmpty())
+      // An escaped character is one character of an image and six of the source.
+      if source.contains("\\" + "u") { return }
+      checkSpelling(source, K::DEFAULT)
+      checkSpelling(source, K::IN_STATEMENT)
+    }
   }
 
 public:
@@ -71,6 +89,10 @@ public:
     foreach dir in ["run", "src/test/run"] {
       val files = filesIn(dir, ".on")
       checkCorpus(dir, files)
+    }
+    test("a newline is a token only in a statement") {
+      assertEquals(tokensOf("a\nb", K::DEFAULT).size(), 2)
+      assertEquals(tokensOf("a\nb", K::IN_STATEMENT).size(), 3)
     }
   }
 

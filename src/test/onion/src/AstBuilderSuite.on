@@ -1,0 +1,113 @@
+module regression
+
+import {
+  java.util.ArrayList
+  java.util.Collections
+  onion.compiler.AST
+  onion.compiler.CompilerConfig
+  onion.compiler.Location
+  onion.compiler.parser.OnionParser
+  onion.compiler.rewrite.RewritingPhase
+  onion.compiler.rewrite.UnitRewriter
+}
+
+/** Build and rewrite syntax trees without going through the whole compiler. */
+class AstBuilderSuite extends CompilerSuite {
+  val rewritingConfig: CompilerConfig = new CompilerConfig([], "java.lang.Object", "UTF-8", ".", 10)
+
+public:
+  /** Location for tree nodes whose position does not matter. */
+  val defaultLoc: Location = new Location(1, 1)
+
+  val intType: AST.TypeNode = primType(AST::KInt)
+
+  def this {}
+
+  // Parsing
+
+  def parseUnit(source: String): AST.CompilationUnit = OnionParser::parse(source)
+
+  // Types
+
+  def refType(name: String, qualified: Boolean = false): AST.TypeNode =
+    new AST.TypeNode(defaultLoc, new AST.ReferenceType(name, qualified), true)
+
+  def primType(kind: AST.PrimitiveTypeKind): AST.TypeNode =
+    new AST.TypeNode(defaultLoc, new AST.PrimitiveType(kind), false)
+
+  // Expressions
+
+  def intLit(value: Int): AST.IntegerLiteral = new AST.IntegerLiteral(defaultLoc, value, false)
+  def longLit(value: Long): AST.LongLiteral = new AST.LongLiteral(defaultLoc, value)
+  def doubleLit(value: Double): AST.DoubleLiteral = new AST.DoubleLiteral(defaultLoc, value)
+  def boolLit(value: Boolean): AST.BooleanLiteral = new AST.BooleanLiteral(defaultLoc, value)
+  def stringLit(value: String): AST.StringLiteral = new AST.StringLiteral(defaultLoc, value)
+  def nullLit(): AST.NullLiteral = new AST.NullLiteral(defaultLoc)
+  def id(name: String): AST.Id = new AST.Id(defaultLoc, name)
+
+  def add(lhs: AST.Expression, rhs: AST.Expression): AST.Addition = new AST.Addition(defaultLoc, lhs, rhs)
+  def sub(lhs: AST.Expression, rhs: AST.Expression): AST.Subtraction = new AST.Subtraction(defaultLoc, lhs, rhs)
+  def mul(lhs: AST.Expression, rhs: AST.Expression): AST.Multiplication = new AST.Multiplication(defaultLoc, lhs, rhs)
+  def assign(lhs: AST.Expression, rhs: AST.Expression): AST.Assignment = new AST.Assignment(defaultLoc, lhs, rhs)
+
+  def methodCall(target: AST.Expression, name: String, args: List[AST.Expression]): AST.MethodCall =
+    new AST.MethodCall(defaultLoc, target, name, args, [])
+
+  def call(name: String, args: List[AST.Expression]): AST.UnqualifiedMethodCall =
+    new AST.UnqualifiedMethodCall(defaultLoc, name, args, [])
+
+  def staticCall(typeRef: AST.TypeNode, name: String, args: List[AST.Expression]): AST.StaticMethodCall =
+    new AST.StaticMethodCall(defaultLoc, typeRef, name, args, [])
+
+  def block(elements: List[AST.BlockElement]): AST.BlockExpression =
+    new AST.BlockExpression(defaultLoc, elements, null)
+
+  def ifExpr(condition: AST.Expression, thenBlock: AST.BlockExpression, elseBlock: AST.BlockExpression): AST.IfExpression =
+    new AST.IfExpression(defaultLoc, condition, thenBlock, elseBlock)
+
+  def whileExpr(condition: AST.Expression, body: AST.BlockExpression): AST.WhileExpression =
+    new AST.WhileExpression(defaultLoc, condition, body)
+
+  def forExpr(init: AST.ForInitializer, condition: AST.Expression, update: AST.Expression, body: AST.BlockExpression): AST.ForExpression =
+    new AST.ForExpression(defaultLoc, init, condition, update, body)
+
+  def forInit(init: AST.LocalVariableDeclaration): AST.ForInitializer = new AST.ForInitDeclaration(init)
+  def emptyInit(): AST.ForInitializer = new AST.ForInitEmpty(defaultLoc)
+
+  def localVar(name: String, typeRef: AST.TypeNode, init: AST.Expression): AST.LocalVariableDeclaration =
+    new AST.LocalVariableDeclaration(defaultLoc, 0, name, typeRef, init)
+
+  def returnExpr(result: AST.Expression): AST.ReturnExpression = new AST.ReturnExpression(defaultLoc, result)
+
+  def closure(args: List[AST.Argument], body: AST.BlockExpression): AST.ClosureExpression =
+    new AST.ClosureExpression(defaultLoc, refType("onion.Function#{args.size()}", true), "call", args, null, body)
+
+  // Declarations
+
+  def arg(name: String, typeRef: AST.TypeNode): AST.Argument = new AST.Argument(defaultLoc, name, typeRef, null, false)
+
+  def methodDecl(name: String, args: List[AST.Argument], returnType: AST.TypeNode, body: AST.BlockExpression): AST.MethodDeclaration =
+    new AST.MethodDeclaration(defaultLoc, 0, name, args, returnType, body, [], [], [], [], [])
+
+  def fieldDecl(name: String, typeRef: AST.TypeNode, init: AST.Expression): AST.FieldDeclaration =
+    new AST.FieldDeclaration(defaultLoc, 0, name, typeRef, init)
+
+  def accessSection(modifier: Int, members: List[AST.MemberDeclaration]): AST.AccessSection =
+    new AST.AccessSection(defaultLoc, modifier, members)
+
+  def classDecl(name: String, sections: List[AST.AccessSection]): AST.ClassDeclaration =
+    new AST.ClassDeclaration(defaultLoc, 0, name, null, [], null, sections, [], false, [], [], null)
+
+  def compilationUnit(toplevels: List[AST.Toplevel]): AST.CompilationUnit =
+    new AST.CompilationUnit(defaultLoc, "test.on", null, new AST.ImportClause(defaultLoc, [], []), toplevels, true, null)
+
+  // Rewriting, with the default configuration
+
+  def createRewriting(): UnitRewriter = RewritingPhase::create(rewritingConfig)
+
+  def rewrite(unit: AST.CompilationUnit): AST.CompilationUnit = RewritingPhase::rewrite(rewritingConfig, [unit])[0]
+
+  def rewriteExpression(expr: AST.Expression): AST.Expression = createRewriting().rewriteExpression(expr)
+
+  def rewriteBlock(body: AST.BlockExpression): AST.BlockExpression = createRewriting().rewriteBlockExpression(body)
+}

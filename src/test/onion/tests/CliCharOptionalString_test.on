@@ -1,0 +1,50 @@
+import {
+  onion.tools.ShellOutcome
+  regression.ShellSuite
+}
+
+/** `main(name: String? = null, c: Char = 'x')` reads both from the command line (#2576). */
+class CliCharOptionalStringSpec extends ShellSuite {
+  def run(expectName: String, expectChar: String, args: List[String] = []): ShellOutcome = runScript("""def main(name: String? = null, c: Char = 'a'): void {
+  val seen: String = if name == null { "null" } else { name }
+  if seen != "#{expectName}" || ("" + c) != "#{expectChar}" { throw new RuntimeException("got " + seen + "/" + c) }
+}
+""", "None", args)
+
+  def runEnum(args: List[String]): ShellOutcome = runScript("""enum Mode { FAST, SLOW }
+def main(mode: Mode = Mode::FAST): void {
+  val ok: Boolean = mode == Mode::SLOW
+  IO::println(mode)
+}
+""", "None", args)
+
+public:
+  def this {
+    // auto-CLI Char and String? parameters
+    test("bind their defaults when the flags are omitted") {
+      assert(run("null", "a").succeeded())
+    }
+
+    test("read a String? flag and a Char flag") {
+      assert(run("bob", "z", ["--name", "bob", "--c", "z"]).succeeded())
+    }
+
+    // auto-CLI enum parameter: `main(mode: Mode = Mode::FAST)` reads an enum of the same file (#2576)
+    test("compiles and binds its default") {
+      assert(runEnum([]).succeeded())
+    }
+
+    test("reads a constant name, without regard to case") {
+      assert(runEnum(["--mode", "slow"]).succeeded())
+    }
+
+    test("is still E0094 for a class that is not an enum of the file") {
+      val r = runScript("""class Foo { }
+def main(f: Foo): void { }
+""", "None")
+      assertFailure(-1, r)
+    }
+  }
+}
+
+new CliCharOptionalStringSpec().run()

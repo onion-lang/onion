@@ -60,15 +60,15 @@ public:
   }
   def withTypeParams(node: AST.Node, fromUnit: Boolean, run: Runnable): void {
     val base = if fromUnit { unitContext.currentTypeParams() } else { typing.emptyTypeParams() }
-    val own = typing.declaredTypeParams_().get(node)
-    val scope = if own.isEmpty() { base } else { base.extended(scala.jdk.javaapi.CollectionConverters::asJava(own.get() as scala.collection.immutable.Seq[TypeParam])) }
+    val own: java.util.List[TypeParam]? = typing.declaredTypeParams_().get(node)
+    val scope = if own == null { base } else { base.extended(own) }
     val previous = typing.typeParams_()
     if (scope as Object) === (previous as Object) { run.run(); return }
     typing.setTypeParams(scope)
     try { run.run() } finally { typing.setTypeParams(previous) }
   }
   def report(error: SemanticError, node: AST.Node, items: Object[]): void =
-    bodyContext.report(error, node, ScalaInterop::varargs(items))
+    bodyContext.report(error, node, items)
   def ABSTRACT_METHOD_WITH_BODY(): SemanticError =
     SemanticError::valueOf("ABSTRACT_METHOD_WITH_BODY")
   def CONTRACTS_NOT_ENABLED(): SemanticError =

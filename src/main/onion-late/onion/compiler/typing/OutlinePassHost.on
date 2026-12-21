@@ -29,7 +29,7 @@ import {
 final class OutlinePassHost(val typing: Typing, val unitContext: TypingUnitContext) {
   def descriptors(m: AST.MethodDeclaration): String[] {
     val params = createTypeParams(m.typeParametersList())
-    val scope = unitContext.currentTypeParams().extended(scala.jdk.javaapi.CollectionConverters::asJava(params))
+    val scope = unitContext.currentTypeParams().extended(params)
     val previous = typing.typeParams_()
     typing.setTypeParams(scope)
     try {
@@ -97,43 +97,43 @@ public:
     unitContext.currentAccess()
   def setCurrentAccess(access: Int): void =
     unitContext.setCurrentAccess(access)
-  def createTypeParams(nodes: List[AST.TypeParameter]): SSeq[TypeParam] =
-    typing.createTypeParams(ScalaInterop::list(nodes))
-  def declaredOr(node: AST.Node, nodes: List[AST.TypeParameter]): SSeq[TypeParam] {
-    val found = typing.declaredTypeParams_().get(node)
-    if found.isDefined() { return found.get() }
+  def createTypeParams(nodes: List[AST.TypeParameter]): List[TypeParam] =
+    typing.createTypeParams(nodes)
+  def declaredOr(node: AST.Node, nodes: List[AST.TypeParameter]): List[TypeParam] {
+    val found: List[TypeParam]? = typing.declaredTypeParams_().get(node)
+    if found != null { return found }
     return createTypeParams(nodes)
   }
-  def declaredOrUpdate(node: AST.Node, nodes: List[AST.TypeParameter]): SSeq[TypeParam] {
-    val found = typing.declaredTypeParams_().get(node)
-    if found.isDefined() { return found.get() }
+  def declaredOrUpdate(node: AST.Node, nodes: List[AST.TypeParameter]): List[TypeParam] {
+    val found: List[TypeParam]? = typing.declaredTypeParams_().get(node)
+    if found != null { return found }
     val params = createTypeParams(nodes)
     setDeclared(node, params)
     return params
   }
-  def setDeclared(node: AST.Node, params: SSeq[TypeParam]): void =
-    typing.declaredTypeParams_().update(node, params)
-  def concat(first: Object, second: SSeq[TypeParam]): SSeq[TypeParam] {
-    val result = new ArrayList[TypeParam](CollectionConverters::asJava(first as SSeq[TypeParam]))
-    result.addAll(CollectionConverters::asJava(second))
-    return ScalaInterop::list(result)
+  def setDeclared(node: AST.Node, params: List[TypeParam]): void =
+    typing.declaredTypeParams_().put(node, params)
+  def concat(first: Object, second: List[TypeParam]): List[TypeParam] {
+    val result = new ArrayList[TypeParam](first as List[TypeParam])
+    result.addAll(second)
+    return result
   }
   def reportNowhere(error: SemanticError, items: Object[]): void {
     val absent: Location? = null
     typing.report(error, absent as Location, ScalaInterop::varargs(items))
   }
-  def typeParameters(params: SSeq[TypeParam]): TypedAST.TypeParameter[] {
+  def typeParameters(params: List[TypeParam]): TypedAST.TypeParameter[] {
     val result = new ArrayList[TypedAST.TypeParameter]()
-    foreach param in CollectionConverters::asJava(params) {
+    foreach param in params {
       result.add(new TypedAST.TypeParameter(param.name(), java.util.Optional::ofNullable(CallParts::asType(param.upperBound())),
-        param.variableType().nullability(), scala.jdk.javaapi.CollectionConverters::asJava(param.constraints())))
+        param.variableType().nullability(), param.constraints()))
     }
     return result.toArray(new TypedAST.TypeParameter[0])
   }
-  def setOwnTypeParameters(definition: TypedAST.ClassDefinition, params: SSeq[TypeParam]): void {
+  def setOwnTypeParameters(definition: TypedAST.ClassDefinition, params: List[TypeParam]): void {
     definition.setTypeParameters(typeParameters(params))
     val vars = new ArrayList[TypedAST.TypeVariableType]()
-    foreach param in CollectionConverters::asJava(params) { vars.add(param.variableType()) }
+    foreach param in params { vars.add(param.variableType()) }
     definition.setOwnTypeVariables(vars.toArray(new TypedAST.TypeVariableType[0]))
   }
   def setPlaceholderTypeParameters(definition: TypedAST.ClassDefinition, nodes: List[AST.TypeParameter]): void {
@@ -145,9 +145,9 @@ public:
     }
     definition.setTypeParameters(params.toArray(new TypedAST.TypeParameter[0]))
   }
-  def withTypeParams(params: SSeq[TypeParam], fresh: Boolean, body: Runnable): void {
+  def withTypeParams(params: List[TypeParam], fresh: Boolean, body: Runnable): void {
     val base = if fresh { typing.emptyTypeParams() } else { unitContext.currentTypeParams() }
-    val scope = base.extended(scala.jdk.javaapi.CollectionConverters::asJava(params))
+    val scope = base.extended(params)
     val previous = typing.typeParams_()
     if (scope as Object) === (previous as Object) { body.run(); return }
     typing.setTypeParams(scope)
@@ -297,9 +297,9 @@ public:
       Collections::emptyList(), Collections::emptyList(), Collections::emptyList(), Collections::emptyList())
   }
   def typeAlias(fqcn: String): TypeAliasEntry =
-    ScalaInterop::orNull(typing.typeAliases_().get(fqcn))
-  def setAliasTypeParams(entry: TypeAliasEntry, params: SSeq[TypeParam]): void =
-    typing.typeAliases_().update(entry.fqcn(), new TypeAliasEntry(entry.fqcn(), params, entry.targetDescriptor(), entry.node(), entry.imports()))
+    typing.typeAliases_().get(fqcn)
+  def setAliasTypeParams(entry: TypeAliasEntry, params: List[TypeParam]): void =
+    typing.typeAliases_().put(entry.fqcn(), new TypeAliasEntry(entry.fqcn(), params, entry.targetDescriptor(), entry.node(), entry.imports()))
   def checkAliasTarget(node: AST.TypeAliasDeclaration, entry: TypeAliasEntry): void {
     val mapper = new OnionNameResolution(typing, entry.imports(), null)
     if mapper.map(node.targetType().desc()) == null {

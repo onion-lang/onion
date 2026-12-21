@@ -218,7 +218,7 @@ final class OnionNameResolution conforms TypeNameResolver {
   }
 
 public:
-  def this(typing: onion.compiler.Typing, imports: scala.collection.immutable.Seq[onion.compiler.ImportItem], owner: String?) {
+  def this(typing: onion.compiler.Typing, imports: java.util.List[onion.compiler.ImportItem], owner: String?) {
     this.host = new NameResolutionAccess(typing, imports, owner)
   }
 
@@ -390,7 +390,7 @@ public:
 /** Imports, nested classes and aliases visible in this declaration. */
 final class NameResolutionAccess {
   val typing: onion.compiler.Typing
-  val imported: scala.collection.immutable.Seq[onion.compiler.ImportItem]
+  val imported: java.util.List[onion.compiler.ImportItem]
   val ownerName: String?
   var scanMemo: scala.collection.mutable.HashMap[String, scala.Tuple2[TypedAST.ClassType, Object]]? = null
 
@@ -400,7 +400,7 @@ final class NameResolutionAccess {
     for var i: Int = 0; i < xs.size(); i++ { out[i] = xs.get(i) }
     return out
   }
-  def imports(): java.util.List[onion.compiler.ImportItem] = scala.jdk.javaapi.CollectionConverters::asJava(imported)
+  def imports(): java.util.List[onion.compiler.ImportItem] = imported
   def memo(): scala.collection.mutable.HashMap[String, scala.Tuple2[TypedAST.ClassType, Object]] {
     if scanMemo == null {
       scanMemo = typing.table_().importScanMemo(imported as Object) as scala.collection.mutable.HashMap[String, scala.Tuple2[TypedAST.ClassType, Object]]
@@ -408,7 +408,7 @@ final class NameResolutionAccess {
     return scanMemo as scala.collection.mutable.HashMap[String, scala.Tuple2[TypedAST.ClassType, Object]]
   }
 public:
-  def this(typing: onion.compiler.Typing, imports: scala.collection.immutable.Seq[onion.compiler.ImportItem], owner: String?) {
+  def this(typing: onion.compiler.Typing, imports: java.util.List[onion.compiler.ImportItem], owner: String?) {
     this.typing = typing
     this.imported = imports
     this.ownerName = owner
@@ -497,8 +497,8 @@ public:
   // Names in scope.
   def typeParameter(name: String): TypedAST.TypeVariableType? {
     val found = typing.typeParams_().get(name)
-    if found.isEmpty() { return null }
-    return (found.get() as TypeParam).variableType()
+    if found == null { return null }
+    return found.variableType()
   }
   def moduleName(): String? {
     val declared: AST.ModuleDeclaration? = typing.unit_().`module`()
@@ -556,26 +556,24 @@ public:
   // Type aliases.
   def hasAliases(): Boolean = !typing.typeAliases_().isEmpty()
   def alias(fqcn: String): TypeAliasEntry? {
-    val found = typing.typeAliases_().get(fqcn)
-    if found.isEmpty() { return null }
-    return found.get() as TypeAliasEntry
+    return typing.typeAliases_().get(fqcn)
   }
-  def aliasParameterCount(entry: TypeAliasEntry): Int = entry.typeParameters().length()
+  def aliasParameterCount(entry: TypeAliasEntry): Int = entry.typeParameters().size()
   def isResolvingAlias(entry: TypeAliasEntry): Boolean = typing.typeAliasResolutionStack_().contains(entry.fqcn())
-  def enterAlias(entry: TypeAliasEntry): void { typing.typeAliasResolutionStack_().addOne(entry.fqcn()) }
-  def leaveAlias(entry: TypeAliasEntry): void { typing.typeAliasResolutionStack_().subtractOne(entry.fqcn()) }
+  def enterAlias(entry: TypeAliasEntry): void { typing.typeAliasResolutionStack_().add(entry.fqcn()) }
+  def leaveAlias(entry: TypeAliasEntry): void { typing.typeAliasResolutionStack_().remove(entry.fqcn()) }
   /** The alias's target read where it is declared: its own parameters only in scope (#2510). */
   def aliasTarget(entry: TypeAliasEntry): TypedAST.Type? {
     val mapper = new OnionNameResolution(typing, entry.imports(), null)
     val saved = typing.typeParams_()
-    val parameters = scala.jdk.javaapi.CollectionConverters::asJava(entry.typeParameters())
+    val parameters = entry.typeParameters()
     typing.setTypeParams(new TypeParamScope().extended(parameters))
     try { return mapper.map(entry.targetDescriptor()) }
     finally { typing.setTypeParams(saved) }
   }
   /** `target` with the alias's parameters replaced by `args`. */
   def substituteAliasArguments(target: TypedAST.Type, entry: TypeAliasEntry, args: TypedAST.Type[]): TypedAST.Type {
-    val parameters = scala.jdk.javaapi.CollectionConverters::asJava(entry.typeParameters())
+    val parameters = entry.typeParameters()
     val subst = new java.util.HashMap[String, TypedAST.Type]()
     for var i: Int = 0; i < parameters.size() && i < args.length; i++ {
       subst.put(parameters.get(i).name(), args[i])

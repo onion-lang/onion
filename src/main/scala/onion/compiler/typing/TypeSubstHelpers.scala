@@ -93,7 +93,7 @@ private[typing] object TypeSubst {
   private def selfApplied(scrutinee: Type, typing: onion.compiler.Typing): Type = scrutinee match {
     case ct: ClassType
       if !ct.isInstanceOf[AppliedClassType] && ct.typeParameters.nonEmpty && (ct eq typing.currentDefinition) =>
-      val vars = ct.typeParameters.toList.map(p => typing.typeParams_.get(p.name).map(_.variableType))
+      val vars = ct.typeParameters.toList.map(p => Option(typing.typeParams_.get(p.name)).map(_.variableType))
       if (vars.forall(_.isDefined)) AppliedClassType(ct, vars.map(_.get: Type).asJava) else scrutinee
     case _ => scrutinee
   }

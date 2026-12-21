@@ -14,9 +14,6 @@ import {
   onion.compiler.WarningReporter
   onion.compiler.typing.TypeNameResolver
   onion.compiler.typing.TypeParamScope
-  scala.Option as ScalaOption
-  scala.collection.immutable.Seq as ScalaSeq
-  scala.collection.immutable.List as ScalaList
   java.util.Set as Names
 }
 
@@ -44,16 +41,16 @@ public:
   def rootClass(): TypedAST.ClassType = root
   def sourceFile(): String = ctx.unit.sourceFile()
   def load(name: String): TypedAST.ClassType = typing.loadRequired(name)
-  def loadOption(name: String): ScalaOption[TypedAST.ClassType] = typing.load(name)
-  def topLevelClass(): ScalaOption[TypedAST.ClassType] = typing.loadTopClass()
+  def loadOption(name: String): TypedAST.ClassType? = typing.table_().loadOrNull(name)
+  def topLevelClass(): TypedAST.ClassType? = onion.compiler.typing.ScalaInterop::orNull(typing.loadTopClass())
   def unitCount(): Int = typing.unitCount()
-  def otherTopLevelClasses(): ScalaList[TypedAST.ClassType] = typing.otherTopLevelClasses()
+  def otherTopLevelClasses(): List[TypedAST.ClassType] = scala.jdk.javaapi.CollectionConverters::asJava(typing.otherTopLevelClasses())
   def warningReporter(): WarningReporter = typing.warningReporter_()
   def contractMode(): ContractMode = typing.contractMode()
   def reportLoopJumpOutsideLoop(error: SemanticError, node: AST.Node): void { typing.reportLoopJumpOutsideLoop(error, node) }
   def acceptLoopJump(node: AST.Node): void { typing.acceptLoopJump(node) }
   def reportRetiredSelf(node: AST.Node): void { typing.reportRetiredSelf(node) }
-  def report(error: SemanticError, node: AST.Node, items: ScalaSeq[Object]): void { typing.report(error, node, items) }
+  def report(error: SemanticError, node: AST.Node, items: Object[]): void { typing.report(error, node, onion.compiler.typing.ScalaInterop::varargs(items)) }
   def problemCount(): Int = typing.problemCount()
   def dropProblemsSince(start: Int): void { typing.reporter_().dropProblemsSince(start, e -> true) }
   def tryCount(): Int = tries

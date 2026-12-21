@@ -12,7 +12,7 @@ import {
 final class MethodTargetHost(val bodyContext: BodyTypingContext) {
 public:
   def report(error: SemanticError, node: AST.Node, items: Object[]): void =
-    bodyContext.report(error, node, ScalaInterop::varargs(items))
+    bodyContext.report(error, node, items)
   def TYPE_PARAMETER_MAY_BE_NULL(): SemanticError =
     SemanticError::valueOf("TYPE_PARAMETER_MAY_BE_NULL")
   def NULLABLE_MEMBER_ACCESS(): SemanticError =

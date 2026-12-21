@@ -19,7 +19,7 @@ public:
   def notFound(): Object =
     null
   def report(error: SemanticError, node: AST.Node, items: Object[]): void =
-    bodyContext.report(error, node, ScalaInterop::varargs(items))
+    bodyContext.report(error, node, items)
   def hasTypeArgs(node: AST.UnqualifiedMethodCall): Boolean =
     !node.typeArgsList().isEmpty()
   def callNode(node: AST.UnqualifiedMethodCall): AST.MethodCall =
@@ -29,7 +29,7 @@ public:
   def definition(): TypedAST.ClassType =
     bodyContext.definition()
   def isTopLevelClass(owner: TypedAST.ClassType): Boolean =
-    bodyContext.topLevelClass().contains(owner)
+    bodyContext.topLevelClass() === owner
   def findField(owner: TypedAST.ObjectType, name: String): TypedAST.FieldRef =
     MemberAccess::findField(owner, name)
   def isAccessible(member: TypedAST.MemberRef, owner: TypedAST.ClassType): Boolean =

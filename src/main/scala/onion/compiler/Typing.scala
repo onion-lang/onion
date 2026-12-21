@@ -179,10 +179,10 @@ class Typing(config: CompilerConfig) {
   private val globalState = TypingGlobalState(
     new ClassTable(classpath(config.classPath), if (ClassTable.classpathFirst) None else Some(ClassTable.shared)),
     new AstBindingIndex,
-    Map[String, TypeNameResolver](),
+    new java.util.HashMap[String, TypeNameResolver](),
     // Identity-keyed for the same reason as AstBindingIndex: a structural key hashes the
     // whole declaration subtree on every lookup.
-    new java.util.IdentityHashMap[AST.Node, Seq[TypeParam]]().asScala,
+    new java.util.IdentityHashMap[AST.Node, java.util.List[TypeParam]](),
     new TypeAliasRegistry,
     new ExtensionTable(name => Typing.builtinExtensions.getOrElse(name, Nil).asJava),
     new SemanticErrorReporter(config.maxErrorReports),
@@ -534,8 +534,8 @@ class Typing(config: CompilerConfig) {
   private[compiler] def kernelNodeOf[A <: Node : scala.reflect.ClassTag](astNode: AST.Node): Option[A] =
     lookupKernelNode(astNode).collect { case a: A => a }
   def typedNodeOf(astNode: AST.Node): Option[TypedAST.Node] = lookupKernelNode(astNode)
-  private[compiler] def add(className: String, mapper: TypeNameResolver): Unit = session.global.mappers(className) = mapper
-  private[compiler] def find(className: String): Option[TypeNameResolver] = session.global.mappers.get(className)
+  private[compiler] def add(className: String, mapper: TypeNameResolver): Unit = session.global.mappers.put(className, mapper)
+  private[compiler] def find(className: String): Option[TypeNameResolver] = Option(session.global.mappers.get(className))
   // Extension method registration
   private[compiler] def registerExtensionDeclaration(decl: AST.ExtensionDeclaration, container: ClassDefinition): Unit = {
     session.global.extensions.registerDeclaration(decl, container)
@@ -587,8 +587,8 @@ class Typing(config: CompilerConfig) {
     }
   }
 
-  private[compiler] def createTypeParams(nodes: List[AST.TypeParameter]): Seq[TypeParam] =
-    typeNodes.createTypeParams(nodes.asJava).asScala.toSeq
+  private[compiler] def createTypeParams(nodes: java.util.List[AST.TypeParameter]): java.util.List[TypeParam] =
+    typeNodes.createTypeParams(nodes)
 
   // Accessors below read/write the *active* unit context (session.currentContext); they exist for
   // collaborators that must observe whichever unit is being processed at call time
@@ -600,9 +600,9 @@ class Typing(config: CompilerConfig) {
   private[compiler] def unit_ : AST.CompilationUnit = currentUnitContext.unit
   private[compiler] def typeParams_ : TypeParamScope = currentUnitContext.currentTypeParams
   private[compiler] def setTypeParams(value: TypeParamScope): Unit = currentUnitContext.setCurrentTypeParams(value)
-  private[compiler] def declaredTypeParams_ : collection.mutable.Map[AST.Node, Seq[TypeParam]] = session.global.declaredTypeParams
-  private[compiler] def typeAliases_ : collection.mutable.Map[String, TypeAliasEntry] = session.global.typeAliases.entries
-  private[compiler] def typeAliasResolutionStack_ : collection.mutable.Set[String] = session.global.typeAliases.resolutionStack
+  private[compiler] def declaredTypeParams_ : java.util.Map[AST.Node, java.util.List[TypeParam]] = session.global.declaredTypeParams
+  private[compiler] def typeAliases_ : java.util.Map[String, TypeAliasEntry] = session.global.typeAliases.entries
+  private[compiler] def typeAliasResolutionStack_ : java.util.Set[String] = session.global.typeAliases.resolutionStack
   private[compiler] def reporter_ : SemanticErrorReporter = diagnostics.reporter
   private[compiler] def warningReporter_ : WarningReporter = diagnostics.warningReporter
 

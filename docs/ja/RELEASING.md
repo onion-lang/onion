@@ -103,7 +103,7 @@ sbt "assembly; dist"
 
 | アーティファクト | 内容 |
 |---|---|
-| `org.onion-lang:onion` | コンパイラ、ランタイムライブラリ、ツールを通常のライブラリ jar（fat jar ではない）として。POM には依存（`scala3-library_3`、ASM、JLine、LSP4J、tomlj、coursier `interface` など）が並ぶ |
+| `org.onion-lang:onion` | コンパイラ、ランタイムライブラリ、ツールを含むライブラリ jar。POM に ASM、JLine、LSP4J、tomlj、coursier `interface` などの依存関係を記載。コンパイラの実行に Scala は不要 |
 | `org.onion-lang:onion-llm` | [LLM バッテリー](batteries/llm.md)。`com.anthropic:anthropic-java` に依存し、`org.onion-lang:onion` には `provided` で依存する |
 
 どちらにも `-sources.jar`、`-javadoc.jar`、`.asc` 署名、`.md5`/`.sha1` チェックサムが

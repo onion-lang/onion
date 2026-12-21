@@ -1,7 +1,8 @@
 # Repository Guidelines
 
 ## Project Structure & Module Organization
-- `src/main/scala/onion/compiler/` holds the compiler pipeline (Parsing, Rewriting, Typing, ASM codegen).
+- `src/main/onion/onion/` contains early Onion sources (trees, class tables, scanner, standard library and tools).
+- `src/main/onion-late/onion/` contains the compiler pipeline (parsing, rewriting, typing, ASM code generation, contract checks) and CLI entry points.
 - `src/main/java/onion/` provides runtime support (`IO`, `FunctionN`, collections helpers).
 - `grammar/JJOnionParser.jj` is the JavaCC grammar; generated sources land under `target/`.
 - `src/main/resources/` contains compiler resources (default static imports, messages).
@@ -9,7 +10,9 @@
 - `run/` hosts manual examples, `docs/` holds language/reference docs, `bin/` ships CLI scripts.
 
 ## Build, Test, and Development Commands
-- `sbt compile` builds the compiler; regenerates the parser when the grammar changes.
+- `sbt compile` builds the early Onion and Java sources and regenerates the parser when the grammar changes.
+- `sbt package` builds both Onion source trees using `bootstrap/seed/onion-seed.jar` and the new compiler.
+- `sbt 'testOnly *BootstrapFixpointSpec'` checks byte-for-byte recompilation of both Onion trees.
 - `sbt test` is incremental under sbt 2 (it runs `testQuick`); `sbt testFull` runs every suite (see CLAUDE.md, "Running the suite").
 - `sbt 'testOnly <SuiteName>'` runs a single spec (e.g., `GenericsInterfaceBridgeSpec`).
 - `sbt repl` starts the Onion REPL; `sbt 'runScript path/to/app.on [args]'` runs a script.
@@ -17,7 +20,8 @@
 - `sbt dist` produces a distribution ZIP under `target/`.
 
 ## Coding Style & Naming Conventions
-- Scala uses Scala 3 indentation style (2 spaces, no tabs, minimal braces); match surrounding style.
+- Keep the compiler and tools in Onion, with two-space indentation. Both source trees must compile with the seed.
+- Scala tests use Scala 3 indentation style (2 spaces, no tabs, minimal braces); match surrounding style.
 - Java files use 4-space indentation and standard brace placement.
 - Types/classes use UpperCamelCase; methods/values use lowerCamelCase.
 - Test suites end with `Spec` (e.g., `HelloWorldSpec.scala`).
@@ -32,5 +36,5 @@
 - PRs should include a clear purpose, tests run, and doc/sample updates for user-facing changes.
 
 ## Notes for Contributors
-- Do not edit generated parser sources under `target/`; update `grammar/JJOnionParser.jj` instead.
+- Do not edit generated parser sources under `target/`; keep `grammar/JJOnionParser.jj` and `src/main/onion-late/onion/compiler/parser/OnionFastParser.on` in sync.
 - See `CLAUDE.md` and `docs/` for architecture details and deeper design notes.

@@ -72,17 +72,6 @@ final class EffectWalkState {
   def effectSet: Set[Effect] = effects.toSet
   def calleeList: java.util.List[AnyRef] = java.util.List.of(internalCallees.toSeq*)
 
-  /** Why two walks over the same body disagree, or null when they do not; for the parity spec. */
-  def differenceFrom(other: EffectWalkState): String =
-    if (effects != other.effects) s"effects ${Effect.render(effects.toSet)} against ${Effect.render(other.effects.toSet)}"
-    else if (internalCallees.toSeq != other.internalCallees.toSeq) "the program methods called"
-    else if (rawSites != other.rawSites) {
-      val i = rawSites.indices.find(i => i >= other.rawSites.length || rawSites(i) != other.rawSites(i)).getOrElse(other.rawSites.length)
-      s"call site $i: ${rawSites.lift(i).map(_.callee).orNull} against ${other.rawSites.lift(i).map(_.callee).orNull}"
-    }
-    else if (localWrites != other.localWrites) "the local writes"
-    else if (unsitedEffects != other.unsitedEffects) "the effects no site carries"
-    else null
 }
 
 /** What the effect walk written in Onion reaches in Scala: case classes and Scala collections. */

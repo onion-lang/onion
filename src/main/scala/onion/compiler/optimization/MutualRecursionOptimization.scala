@@ -88,9 +88,6 @@ object MutualRecursionOptimization {
   private lazy val implementation: java.lang.reflect.Constructor[?] =
     OptimizationLoader.load("onion.compiler.optimization.OnionMutualRecursionOptimization")
 
-  /** Whether the phase written in Onion is on the classpath; an internal error when it is not. */
-  def isAvailable: Boolean = implementation != null
-
   private def create(config: CompilerConfig): ReportingClassOptimizer =
     try implementation.newInstance(config).asInstanceOf[ReportingClassOptimizer]
     catch { case e: java.lang.reflect.InvocationTargetException => throw e.getCause }

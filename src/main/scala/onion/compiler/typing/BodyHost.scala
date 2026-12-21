@@ -6,8 +6,7 @@ import onion.compiler.typing.session.TypingBodyContext
 
 /**
  * What the expression typing written in Onion reaches of the typing in progress: typing a
- * subexpression, loading a class, reporting an error. Each Onion part takes one of these;
- * the Scala classes it replaces stay as their stand-ins.
+ * subexpression, loading a class, reporting an error.
  */
 final class BodyHost(bodyContext: TypingBodyContext, body: TypingBody) {
   /** `node` typed against `expected` (null for none); null when it fails, its error reported. */
@@ -70,7 +69,7 @@ final class BodyHost(bodyContext: TypingBodyContext, body: TypingBody) {
   def NULLABLE_MEMBER_ACCESS: SemanticError = SemanticError.NULLABLE_MEMBER_ACCESS
   def boxedType(bt: BasicType): ClassType = onion.compiler.toolbox.Boxing.boxedType(bodyContext.table, bt)
   def isChar(bt: BasicType): Boolean = bt eq BasicType.CHAR
-  /** The numeric primitives codegen unboxes through `java.lang.Number`, in the stand-in's order. */
+  /** The numeric primitives codegen unboxes through `java.lang.Number`, in conversion order. */
   def numericCastTypes: Array[BasicType] =
     Array(BasicType.INT, BasicType.LONG, BasicType.SHORT, BasicType.BYTE, BasicType.FLOAT, BasicType.DOUBLE)
   def boxSupertypeAccepts(ct: ClassType, boxed: ClassType): Boolean = TypeRelations.boxSupertypeAccepts(bodyContext.table, ct, boxed)

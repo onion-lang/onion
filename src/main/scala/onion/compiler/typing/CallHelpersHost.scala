@@ -7,7 +7,7 @@ import onion.compiler.typing.session.TypingBodyContext
 
 /**
  * `f(x)` where `f` is a local or field holding a function value, typed as `f.call(x)`.
- * `OnionCallableValues.on` implements it; [[CallableValueCallSupport]] keeps the stand-in.
+ * `OnionCallableValues.on` implements it.
  * The answer is one of [[CallableHost]]'s `found(term)`, `error()` or `notFound()`.
  */
 trait CallableValues {
@@ -15,31 +15,29 @@ trait CallableValues {
 }
 
 object CallableValues {
-  private val chosen: Class[?] = SupportLoader.load("onion.callables", "onion.compiler.typing.OnionCallableValues")
+  private val chosen: Class[?] = Class.forName("onion.compiler.typing.OnionCallableValues")
   def create(host: CallableHost): CallableValues =
-    if (chosen == null) null
-    else chosen.getConstructor(classOf[CallableHost]).newInstance(host).asInstanceOf[CallableValues]
+    chosen.getConstructor(classOf[CallableHost]).newInstance(host).asInstanceOf[CallableValues]
 }
 
 /**
  * The `case 1, 2, 3:` test of a value `select`: each pattern typed and checked against the
  * scrutinee, joined into `x == 1 || x == 2 || ...`. Null when a pattern fails (reported).
- * `OnionPatternEquals.on` implements it; [[PatternMatchSupport]] keeps the stand-in.
+ * `OnionPatternEquals.on` implements it.
  */
 trait PatternEquals {
   def processNodes(nodes: Array[AST.Expression], typeRef: Type, bind: ClosureLocalBinding, context: LocalContext): Term
 }
 
 object PatternEquals {
-  private val chosen: Class[?] = SupportLoader.load("onion.patternequals", "onion.compiler.typing.OnionPatternEquals")
+  private val chosen: Class[?] = Class.forName("onion.compiler.typing.OnionPatternEquals")
   def create(host: PatternHost): PatternEquals =
-    if (chosen == null) null
-    else chosen.getConstructor(classOf[PatternHost]).newInstance(host).asInstanceOf[PatternEquals]
+    chosen.getConstructor(classOf[PatternHost]).newInstance(host).asInstanceOf[PatternEquals]
 }
 
 /**
  * Finding the method a call names, and declaring a parameter.
- * `OnionMethodLookups.on` implements it; [[MethodLookupSupport]] keeps the stand-in.
+ * `OnionMethodLookups.on` implements it.
  */
 trait MethodLookups {
   /** The method; null when there is none (reported). */
@@ -53,19 +51,9 @@ trait MethodLookups {
 }
 
 object MethodLookups {
-  private val chosen: Class[?] = SupportLoader.load("onion.methodlookups", "onion.compiler.typing.OnionMethodLookups")
+  private val chosen: Class[?] = Class.forName("onion.compiler.typing.OnionMethodLookups")
   def create(host: LookupHost): MethodLookups =
-    if (chosen == null) null
-    else chosen.getConstructor(classOf[LookupHost]).newInstance(host).asInstanceOf[MethodLookups]
-}
-
-private object SupportLoader {
-  /** The Onion class, or null when `-D<property>=scala` or the class is absent. */
-  def load(property: String, className: String): Class[?] =
-    if (System.getProperty(property, "onion") == "scala") null
-    else
-      try Class.forName(className)
-      catch { case _: ClassNotFoundException => null }
+    chosen.getConstructor(classOf[LookupHost]).newInstance(host).asInstanceOf[MethodLookups]
 }
 
 /** What `OnionCallableValues` reaches: the call typing, locals and fields, and the typed tree. */

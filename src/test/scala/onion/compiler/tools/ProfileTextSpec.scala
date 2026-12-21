@@ -1,11 +1,10 @@
 package onion.compiler.tools
 
-import onion.compiler.StandIns
 import onion.compiler.pipeline.{CompileProfile, CompileProfileFormat, CompileProfileReporter, PhaseProfile}
 import org.scalatest.funspec.AnyFunSpec
 import org.scalatest.matchers.should.Matchers
 
-class ProfileTextParitySpec extends AnyFunSpec with Matchers {
+class ProfileTextSpec extends AnyFunSpec with Matchers {
   private val profile = CompileProfile(
     sourceCount = 2,
     classpathSize = 3,
@@ -24,16 +23,5 @@ class ProfileTextParitySpec extends AnyFunSpec with Matchers {
       CompileProfileReporter.render(profile, CompileProfileFormat.Json) should include ("\"name\":\"Name \\\"with\\\" quotes\\nand a newline\"")
     }
 
-    it("matches the Scala stand-in in every format") {
-      val inOnion = (
-        CompileProfileReporter.render(profile, CompileProfileFormat.Text),
-        CompileProfileReporter.render(profile, CompileProfileFormat.Json),
-        CompileProfileReporter.renderVerbose(profile))
-      val inScala = StandIns.run((
-        CompileProfileReporter.render(profile, CompileProfileFormat.Text),
-        CompileProfileReporter.render(profile, CompileProfileFormat.Json),
-        CompileProfileReporter.renderVerbose(profile)))
-      inOnion shouldBe inScala
-    }
   }
 }

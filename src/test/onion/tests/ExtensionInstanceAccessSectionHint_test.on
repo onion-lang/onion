@@ -1,0 +1,50 @@
+import { regression.ShellSuite }
+
+/**
+ * `extension`/`instance` bodies are a flat list of `def` members with no
+ * `public:`/`private:`/`protected:` sections (unlike a class/record/enum body, which
+ * has an `access_section()` alternative the parser falls back to instead). Writing
+ * one anyway used to fail with the bare "Encountered \"private\", but expecting
+ * \"def\"" message and no hint at all.
+ */
+class ExtensionInstanceAccessSectionHintSpec extends ShellSuite {
+public:
+  def this {
+    // access sections inside `extension`/`instance` bodies
+    test("hints at the no-access-section rule for `private:` in an extension block") {
+      val msgs = messages("""
+extension String {
+private:
+  def helper(): String = this + "-helper"
+public:
+  def greet(): String = this.helper() + "!"
+}
+""", "test.on", 10, "\n")
+      assert(msgs.contains("extension"), "expected a hint mentioning `extension`, got: " + msgs)
+    }
+
+    test("hints at the no-access-section rule for `public:` in an instance block") {
+      val msgs = messages("""
+interface Greeter {
+  def greet(): String
+}
+instance Greeter {
+public:
+  def greet(): String = "hi"
+}
+""", "test.on", 10, "\n")
+      assert(msgs.contains("instance"), "expected a hint mentioning `instance`, got: " + msgs)
+    }
+
+    test("does not fire for a correctly flat extension block") {
+      val msgs = messages("""
+extension String {
+  def shout(): String = this.toUpperCase() + "!"
+}
+""", "test.on", 10, "\n")
+      assert(msgs.isEmpty(), "expected no errors for a correctly flat extension block, got: " + msgs)
+    }
+  }
+}
+
+new ExtensionInstanceAccessSectionHintSpec().run()

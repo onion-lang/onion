@@ -1,0 +1,27 @@
+import { regression.HintSuite }
+
+/**
+ * The Python/Rust/TypeScript-style `-> Type` return-type-arrow hint
+ * (`SyntaxHintClassifier`'s `PythonStyleReturnArrow` case) must resolve
+ * through the bilingual `error.parsing.hint.*` bundle in both locales, like
+ * every other hint in that match -- see GuardElseHintI18nSpec for the same
+ * pattern.
+ */
+class PythonStyleReturnArrowHintI18nSpec extends HintSuite {
+public:
+  def this {
+    checkTranslation("error.parsing.hint.python_style_return_arrow", "Hint:")
+
+    test("fires for a `def bar(x: Int) -> Int { ... }` return-type arrow") {
+      val src = """def bar(x: Int) -> Int { yield x }
+"""
+      val msgs = messages(src, "test.on", 10, "\n")
+      // The substituted method name/return type are literal source text,
+      // identical in both bundles, so this assertion holds regardless of the
+      // JVM's default locale.
+      assert(msgs.contains("def bar(...): Int"), "expected the hint's colon-return-type example, got: " + msgs)
+    }
+  }
+}
+
+new PythonStyleReturnArrowHintI18nSpec().run()

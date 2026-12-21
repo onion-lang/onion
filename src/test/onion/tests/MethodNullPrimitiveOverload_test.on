@@ -1,0 +1,33 @@
+import { regression.ShellSuite }
+
+/** `null` never fills a primitive method parameter, so it picks the overload it can (#2876),
+  * as `new K(null)` does. A lone primitive overload still resolves, then reports E0000. */
+class MethodNullPrimitiveOverloadSpec extends ShellSuite {
+  val cls: String = "\nclass K {\npublic:\n  def this { }\n  def f(n: Int): String = \"I\"\n  def f(s: String?): String = \"S\"\n  static def g(n: Int): String = \"I\"\n  static def g(s: String?): String = \"S\"\n}\n    "
+
+public:
+  def this {
+    // null against an Int overload and a String? overload
+    test("instance call picks the String? overload") {
+      val src = cls + "\ndef main(args: String[]): Int { IO::println(new K().f(null)); return 0 }\n"
+      assertSuccess(0, runScript(src, "None"))
+    }
+
+    test("static call picks the String? overload") {
+      val src = cls + "\ndef main(args: String[]): Int { IO::println(K::g(null)); return 0 }\n"
+      assertSuccess(0, runScript(src, "None"))
+    }
+
+    test("a lone Int overload is still a compile error") {
+      val src = "\nclass L {\npublic:\n  def this { }\n  def f(n: Int): String = \"I\"\n}\ndef main(args: String[]): Int { IO::println(new L().f(null)); return 0 }\n        "
+      assertFailure(-1, runScript(src, "None"))
+    }
+
+    test("an Int argument still takes the Int overload") {
+      val src = cls + "\ndef main(args: String[]): Int { IO::println(new K().f(1)); return 0 }\n"
+      assertSuccess(0, runScript(src, "None"))
+    }
+  }
+}
+
+new MethodNullPrimitiveOverloadSpec().run()

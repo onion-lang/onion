@@ -1,0 +1,27 @@
+import { regression.HintSuite }
+
+/**
+ * The Java-style-field hint (`SyntaxHintClassifier`'s `JavaStyleFieldDeclaration` case) must
+ * resolve through the bilingual `error.parsing.hint.*` bundle in both locales, like every
+ * other hint in that match -- see OldForInHintI18nSpec for the motivating regression.
+ */
+class JavaStyleFieldHintI18nSpec extends HintSuite {
+public:
+  def this {
+    checkTranslation("error.parsing.hint.java_style_field", "Hint:")
+
+    test("fires for a Java-style `String name;` field declaration") {
+      val src = """
+class Point {
+  String name;
+}
+"""
+      val msgs = messages(src, "test.on", 10, "\n")
+      // The example code shown in the hint is literal, identical in both bundles,
+      // so this assertion holds regardless of the JVM's default locale.
+      assert(msgs.contains("var name: String"), "expected the hint's `var name: String` example, got: " + msgs)
+    }
+  }
+}
+
+new JavaStyleFieldHintI18nSpec().run()

@@ -1,0 +1,33 @@
+import { regression.HintSuite }
+
+/**
+ * The Go-style `:=` short-variable-declaration hint (`SyntaxHintClassifier`'s
+ * `GoStyleShortVarDecl` case) must resolve through the bilingual
+ * `error.parsing.hint.*` bundle in both locales, like every other hint in
+ * that match -- see JsStyleLetHintI18nSpec for the same pattern.
+ */
+class GoStyleShortVarDeclHintI18nSpec extends HintSuite {
+public:
+  def this {
+    checkTranslation("error.parsing.hint.go_style_short_var_decl", "Hint:")
+
+    test("fires for a Go-style `x := 5` short variable declaration") {
+      val src = """
+class Main {
+public:
+  static def main(args: String[]): void {
+    x := 5
+    IO::println(x)
+  }
+}
+"""
+      val msgs = messages(src, "test.on", 10, "\n")
+      // The substituted name and expression are literal source text, identical
+      // in both bundles, so this assertion holds regardless of the JVM's
+      // default locale.
+      assert(msgs.contains("val x = 5"), "expected the hint's `val x = 5` example, got: " + msgs)
+    }
+  }
+}
+
+new GoStyleShortVarDeclHintI18nSpec().run()

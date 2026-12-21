@@ -1,0 +1,35 @@
+import { regression.HintSuite }
+
+/**
+ * The unless hint (`SyntaxHintClassifier`'s `LeadingUnlessStatement` case) must
+ * resolve through the bilingual `error.parsing.hint.*` bundle in both locales,
+ * like every other hint in that match -- see OldForInHintI18nSpec for the
+ * motivating regression.
+ */
+class UnlessStatementHintI18nSpec extends HintSuite {
+public:
+  def this {
+    checkTranslation("error.parsing.hint.unless_not_supported", "Hint:")
+
+    test("fires for a Ruby-style `unless` statement") {
+      val src = """
+class Main {
+public:
+  static def main(args: String[]): Int {
+    val done = false
+    unless done {
+      IO::println("not done")
+    }
+    return 0
+  }
+}
+"""
+      val msgs = messages(src, "test.on", 10, "\n")
+      // The example code shown in the hint is literal, identical in both bundles,
+      // so this assertion holds regardless of the JVM's default locale.
+      assert(msgs.contains("if !"), "expected the hint's `if !` example, got: " + msgs)
+    }
+  }
+}
+
+new UnlessStatementHintI18nSpec().run()

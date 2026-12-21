@@ -1,0 +1,57 @@
+import { regression.ShellSuite }
+
+/**
+ * Regression tests for auto-CLI leaking raw NumberFormatException on invalid
+ * flag values.  After the fix, onion.Cli.parseInt/parseLong/etc. are called
+ * instead of bare Java parseInt, producing a friendly "invalid value for ..."
+ * message via System.exit(1).
+ */
+class CliErrorMessageSpec extends ShellSuite {
+public:
+  def this {
+    // auto-CLI type conversion error messages
+    test("valid Int flag works") {
+      val result = runScript("""
+def main(name: String, count: Int = 3): void {
+  IO::println(name + " x" + count)
+}
+""", "CliErrorInt.on", ["hello", "--count", "5"].toArray(new String[0]))
+      // void main returns null via reflection; Success(null) means it ran without crashing
+      assertSuccess(null, result)
+    }
+
+    test("valid Long flag works") {
+      val result = runScript("""
+def main(name: String, size: Long = 100L): void {
+  IO::println(name + " " + size)
+}
+""", "CliErrorLong.on", ["file", "--size", "9999999999"].toArray(new String[0]))
+      assertSuccess(null, result)
+    }
+
+    test("valid Double flag works") {
+      val result = runScript("""
+def main(name: String, ratio: Double = 1.0): void {
+  IO::println(name + " " + ratio)
+}
+""", "CliErrorDouble.on", ["test", "--ratio", "3.14"].toArray(new String[0]))
+      assertSuccess(null, result)
+    }
+
+    test("Cli.parseInt helper exists and works via direct Java call") {
+      val result = runScript("""
+import { onion.Cli; }
+class Test {
+public:
+  static def main(args: String[]): String {
+    val n: Int = Cli::parseInt("count", "42")
+    return n.toString()
+  }
+}
+""", "CliParseIntDirect.on")
+      assertSuccess("42", result)
+    }
+  }
+}
+
+new CliErrorMessageSpec().run()

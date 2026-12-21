@@ -1,0 +1,33 @@
+import { regression.HintSuite }
+
+/**
+ * The dangling-`else`-with-no-matching-`if` hint (`SyntaxHintClassifier`'s
+ * bare `"else"` case) must resolve through the bilingual
+ * `error.parsing.hint.*` bundle in both locales, like every other hint in
+ * that match -- see TernaryHintI18nSpec for the same pattern.
+ */
+class DanglingElseHintI18nSpec extends HintSuite {
+public:
+  def this {
+    checkTranslation("error.parsing.hint.dangling_else", "Hint:")
+
+    test("fires for an `else` with no matching preceding `if`") {
+      val src = """
+val x = 5
+else {
+  IO::println(x)
+}
+"""
+      val msgs = messages(src, "test.on", 10, "\n")
+      // Unlike TernaryHintI18nSpec's literal code example, this hint's explanation is
+      // ordinary prose, and the Japanese bundle translates it in full -- so an English
+      // phrase like "only `if` takes an `else`" is not actually present under a
+      // Japanese-locale JVM. The backticked tokens themselves are the one part left
+      // untranslated in both bundles, so assert on those instead.
+      assert(msgs.contains("`else`"), "expected the hint to mention `else`, got: " + msgs)
+      assert(msgs.contains("`if`"), "expected the hint to mention `if`, got: " + msgs)
+    }
+  }
+}
+
+new DanglingElseHintI18nSpec().run()

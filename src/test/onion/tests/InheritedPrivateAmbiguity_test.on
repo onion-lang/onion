@@ -1,0 +1,25 @@
+import { regression.ShellSuite }
+
+/** A private overload that ties with a public one does not make the call ambiguous (#3160). */
+class InheritedPrivateAmbiguitySpec extends ShellSuite {
+public:
+  def this {
+    // foo(1, 1) with private foo(Int, Object) and public foo(Object, Int) in the superclass
+    test("calls the public overload") {
+      val r = runScript("""class A {
+private:
+  def foo(a: Int, b: Object): Int = 1
+public:
+  def foo(a: Object, b: Int): Int = 2
+}
+class B extends A {
+public:
+  def go(): Int = foo(1, 1)
+}
+def main(args: String[]): Int = new B().go()""", "None")
+      assertSuccess(2, r)
+    }
+  }
+}
+
+new InheritedPrivateAmbiguitySpec().run()

@@ -1,0 +1,19 @@
+import { regression.ShellSuite }
+
+/** A top-level sequence of scalars is out of Yaml's scope, and the error says so (#3274). */
+class YamlScalarSequenceSpec extends ShellSuite {
+public:
+  def this {
+    test("a sequence of scalars is reported as out of scope, not as a missing colon") {
+      val result = runScript("\n static def main(args: String[]): Int {\n   try {\n     Yaml::parse(\"- 1\\n- 2\\n\")\n     return -1\n   } catch e: Yaml.YamlParseException {\n     if e.message().contains(\"out of scope\") && e.message().contains(\"Json\") && !e.message().contains(\"no colon\") {\n       return e.getLine()\n     }\n     return -2\n   }\n }\n      ", "None")
+      assertSuccess(1, result)
+    }
+
+    test("a sequence of mappings still parses") {
+      val result = runScript("\n static def main(args: String[]): Int {\n   val xs = Yaml::parse(\"- a: 1\\n- a: 2\\n\") as java.util.List\n   return xs.size()\n }\n      ", "None")
+      assertSuccess(2, result)
+    }
+  }
+}
+
+new YamlScalarSequenceSpec().run()

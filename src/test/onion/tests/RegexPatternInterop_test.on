@@ -1,0 +1,35 @@
+import { regression.ShellSuite }
+
+/**
+ * A re"..." literal (a java.util.regex.Pattern) works with the Regex:: helpers
+ * via Pattern overloads, so the shape-first regex literals interop with the
+ * regex library.
+ */
+class RegexPatternInteropSpec extends ShellSuite {
+public:
+  def this {
+    // Regex:: Pattern overloads
+    test("matches with a re literal") {
+      assertSuccess(true, runScript("def main(args: String[]): Boolean { return Regex::matches(\"hello123\", re\"[a-z]+\\d+\") }", "None"))
+    }
+
+    test("findFirst with a re literal") {
+      assertSuccess("42", runScript("def main(args: String[]): String { return Regex::findFirst(\"xx 42 yy\", re\"\\d+\") }", "None"))
+    }
+
+    test("replace and split with re literals") {
+      assertSuccess("a#b#", runScript("def main(args: String[]): String { return Regex::replace(\"a1b2\", re\"\\d\", \"#\") }", "None"))
+      assertSuccess(3, runScript("def main(args: String[]): Int { return Regex::split(\"a,b,c\", re\",\").size }", "None"))
+    }
+
+    test("still accepts String patterns") {
+      assertSuccess(true, runScript("def main(args: String[]): Boolean { return Regex::matches(\"abc\", \"[a-z]+\") }", "None"))
+    }
+
+    test("groupsAll with a re literal") {
+      assertSuccess(2, runScript("def main(args: String[]): Int { return Regex::groupsAll(\"a1b2\", re\"([a-z])(\\d)\").size }", "None"))
+    }
+  }
+}
+
+new RegexPatternInteropSpec().run()

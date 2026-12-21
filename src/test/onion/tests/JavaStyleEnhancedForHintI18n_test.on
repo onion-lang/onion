@@ -1,0 +1,36 @@
+import { regression.HintSuite }
+
+/**
+ * The Java enhanced-for hint (`SyntaxHintClassifier`'s
+ * `JavaStyleEnhancedForLoop` case, for `for (Type name : coll) { ... }`) must
+ * resolve through the bilingual `error.parsing.hint.*` bundle in both
+ * locales, like every other hint in that match -- see GuardElseHintI18nSpec
+ * for the same pattern.
+ */
+class JavaStyleEnhancedForHintI18nSpec extends HintSuite {
+public:
+  def this {
+    checkTranslation("error.parsing.hint.java_style_enhanced_for", "Hint:")
+
+    test("fires for a Java enhanced-for loop `for (String s : list) { ... }`") {
+      val src = """
+class Main {
+public:
+  static def main(args: String[]): void {
+    val list: List = ["a", "b"]
+    for (String s : list) {
+      IO::println(s)
+    }
+  }
+}
+"""
+      val msgs = messages(src, "test.on", 10, "\n")
+      // The substituted variable/type/collection text is literal source text,
+      // identical in both bundles, so this assertion holds regardless of the
+      // JVM's default locale.
+      assert(msgs.contains("foreach s: String in list"), "expected the hint's `foreach` example, got: " + msgs)
+    }
+  }
+}
+
+new JavaStyleEnhancedForHintI18nSpec().run()

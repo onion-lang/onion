@@ -1,0 +1,36 @@
+import { regression.ShellSuite }
+
+/**
+ * Tests for the batching/windowing helpers added to `onion.Colls`: chunked,
+ * windowed, and slice. These are registered as List extensions, so they chain
+ * (`items.chunked(100).map { ... }`).
+ */
+class CollsChunkingSpec extends ShellSuite {
+  def runInt(body: String): onion.tools.ShellOutcome =
+    runScript("class Test {\npublic:\n  static def main(args: String[]): Int {\n" + body + "\n  }\n}\n", "CollsChunking.on")
+  def runStr(body: String): onion.tools.ShellOutcome =
+    runScript("class Test {\npublic:\n  static def main(args: String[]): String {\n" + body + "\n  }\n}\n", "CollsChunkingStr.on")
+
+public:
+  def this {
+    // Colls chunking helpers
+    test("chunked batches a list, last batch may be smaller") {
+      assertSuccess(4, runInt("val xs = [1, 2, 3, 4, 5, 6, 7]\n" + "val batches = xs.chunked(3)\n" + "return batches.size() + (batches.get(2) as List).size()"))
+      // 3 batches + last batch of size 1
+    }
+
+    test("windowed produces sliding windows of the given size") {
+      assertSuccess(3, runInt("val xs = [1, 2, 3, 4, 5]\n" + "return xs.windowed(3).size()"))
+    }
+
+    test("slice clamps its bounds") {
+      assertSuccess("[2, 3, 4]|5", runStr("val xs = [1, 2, 3, 4, 5]\n" + "return xs.slice(1, 4).toString() + \"|\" + xs.slice(-2, 100).size().toString()"))
+    }
+
+    test("chunked chains into map") {
+      assertSuccess(4, runInt("val xs = [1, 2, 3, 4, 5, 6, 7]\n" + "return xs.chunked(2).map { b -> (b as List).size() }.size()"))
+    }
+  }
+}
+
+new CollsChunkingSpec().run()

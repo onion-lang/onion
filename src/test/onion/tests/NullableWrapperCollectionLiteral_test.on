@@ -1,0 +1,37 @@
+import { regression.ShellSuite }
+
+/**
+ * A collection literal target-typed to a nullable-WRAPPER element (`List[Integer?]`,
+ * `Map[String, Integer?]`) is now honored, matching the primitive `List[Int?]` form
+ * (issue #255). Previously the adopt-expected check used a strict
+ * `isAssignable(Integer?, Int)` which is false for a primitive element, so the
+ * literal fell back to `List[Int]` and failed to assign. The check now also accepts
+ * an element that fits the expected type's non-null boxed inner (a fresh literal is
+ * safely typed at the wider nullable element type).
+ */
+class NullableWrapperCollectionLiteralSpec extends ShellSuite {
+public:
+  def this {
+    test("target-types a list literal to List[Integer?]") {
+      assertSuccess(3, runScript("def main(args: String[]): Int { val xs: List[Integer?] = [1, null, 3]\n return xs.size() }", "None"))
+    }
+
+    test("target-types a single-element list to List[Integer?]") {
+      assertSuccess(1, runScript("def main(args: String[]): Int { val xs: List[Integer?] = [1]\n return xs.size() }", "None"))
+    }
+
+    test("target-types a map value to Map[String, Integer?]") {
+      assertSuccess(2, runScript("def main(args: String[]): Int { val m: Map[String, Integer?] = [\"a\": 1, \"b\": null]\n return m.size() }", "None"))
+    }
+
+    test("still target-types the primitive List[Int?] form") {
+      assertSuccess(3, runScript("def main(args: String[]): Int { val xs: List[Int?] = [1, null, 3]\n return xs.size() }", "None"))
+    }
+
+    test("still builds a non-null List[Integer]") {
+      assertSuccess(2, runScript("def main(args: String[]): Int { val xs: List[Integer] = [1, 2]\n return xs.size() }", "None"))
+    }
+  }
+}
+
+new NullableWrapperCollectionLiteralSpec().run()

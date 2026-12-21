@@ -1,0 +1,38 @@
+import { regression.ShellSuite }
+
+/**
+ * An explicitly `abstract` method with a body is rejected (E0072): the body would
+ * be dropped at codegen (silently ignored). An interface DEFAULT method (a body
+ * with no `abstract` keyword) and a bodiless abstract method are unaffected.
+ */
+class AbstractMethodBodySpec extends ShellSuite {
+public:
+  def this {
+    test("rejects an abstract method that has a body") {
+      val result = runScript("\n abstract class B {\n public:\n   abstract def foo(): Int { return 99 }\n }\n class I extends B { public: override def foo(): Int = 1 }\n static def main(args: String[]): Int { return new I().foo() }\n      ", "None")
+      assertFailure(-1, result)
+    }
+
+    test("reports the E0072 code specifically (not just a generic failure)") {
+      assert(errorCodes("""
+abstract class B {
+public:
+  abstract def foo(): Int { return 99 }
+}
+class I extends B { public: override def foo(): Int = 1 }
+""", "test.on", 10).contains("E0072"))
+    }
+
+    test("allows a bodiless abstract method") {
+      val result = runScript("\n abstract class B {\n public:\n   abstract def foo(): Int\n }\n class I extends B { public: override def foo(): Int = 7 }\n static def main(args: String[]): Int { return new I().foo() }\n      ", "None")
+      assertSuccess(7, result)
+    }
+
+    test("allows an interface default method (body, no abstract keyword)") {
+      val result = runScript("\n interface Greeter {\n   def greet(): String { return \"hi\" }\n }\n class G conforms Greeter { }\n static def main(args: String[]): String { return (new G() as Greeter).greet() }\n      ", "None")
+      assertSuccess("hi", result)
+    }
+  }
+}
+
+new AbstractMethodBodySpec().run()

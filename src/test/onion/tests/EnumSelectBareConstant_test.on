@@ -1,0 +1,32 @@
+import { regression.ShellSuite }
+
+/**
+ * Over an enum scrutinee, a bare `case CONST:` resolves to `EnumType::CONST`
+ * (both for matching and exhaustiveness). A local variable of the same name
+ * still takes precedence, so the change is additive.
+ */
+class EnumSelectBareConstantSpec extends ShellSuite {
+  val op: String = "enum Op { ADD, SUB }\n"
+
+public:
+  def this {
+    // bare enum constants in select
+    test("matches bare constants as a value-producing expression") {
+      assertSuccess(3, runScript(op + "def f(o: Op): Int { return select o { case ADD: 1\n case SUB: 2 } }\ndef main(args: String[]): Int { return f(Op::ADD) + f(Op::SUB) }", "None"))
+    }
+
+    test("flags a non-exhaustive bare-constant match") {
+      assertFailure(-1, runScript(op + "def f(o: Op): Int { return select o { case ADD: 1 } }", "None"))
+    }
+
+    test("still accepts the qualified form") {
+      assertSuccess(2, runScript(op + "def f(o: Op): Int { return select o { case Op::ADD: 1\n case Op::SUB: 2 } }\ndef main(args: String[]): Int { return f(Op::SUB) }", "None"))
+    }
+
+    test("does not affect a plain value select") {
+      assertSuccess(20, runScript("def g(n: Int): Int { return select n { case 1: 10\n case 2: 20\n else: 0 } }\ndef main(args: String[]): Int { return g(2) }", "None"))
+    }
+  }
+}
+
+new EnumSelectBareConstantSpec().run()

@@ -1,0 +1,43 @@
+import { regression.ShellSuite }
+
+/**
+ * Bidirectional pattern-attached records: when a `record ... from re"..."`
+ * pattern is invertible (purely literal text + flat top-level capture groups),
+ * a `format(v: Name): String` method is synthesized alongside parse/parseAll —
+ * the inverse direction. It renders each component into its group's slot, so
+ * `parse(format(x)) == x` holds for data that doesn't collide with the
+ * literals. Non-invertible patterns (non-literal separators such as `\s+`,
+ * `.`, alternation, quantified/nested groups) get no `format`.
+ */
+class RecordFormatSpec extends ShellSuite {
+public:
+  def this {
+    // derived format (the inverse direction)
+    test("reconstructs the exact source string") {
+      val result = runScript("\nrecord Access(time: String, method: String, path: String, status: Int)\n  from re\"(\\S+) (\\w+) (\\S+) (\\d+)\"\nclass Test {\npublic:\n  static def main(args: String[]): String {\n    val a = Access::parse(\"1.2.3.4 GET /index 200\")\n    if a != null { return Access::format(a) }\n    return \"?\"\n  }\n}\n", "None")
+      assertSuccess("1.2.3.4 GET /index 200", result)
+    }
+
+    test("round-trips parse . format for typed components") {
+      val result = runScript("\nrecord Pt(x: Int, y: Int) from re\"(\\d+),(\\d+)\"\nclass Test {\npublic:\n  static def main(args: String[]): String {\n    val p = Pt::parse(\"3,4\")\n    if p == null { return \"no-parse\" }\n    val s = Pt::format(p)\n    val q = Pt::parse(s)\n    if q == null { return \"no-roundtrip\" }\n    return s + \";\" + (q.x() + q.y())\n  }\n}\n", "None")
+      assertSuccess("3,4;7", result)
+    }
+
+    test("formats with literal fragments around groups") {
+      val result = runScript("\nrecord Kv(key: String, value: String) from re\"(\\w+)=(\\w+);\"\nclass Test {\npublic:\n  static def main(args: String[]): String {\n    val k = Kv::parse(\"name=onion;\")\n    if k != null { return Kv::format(k) }\n    return \"?\"\n  }\n}\n", "None")
+      assertSuccess("name=onion;", result)
+    }
+
+    test("does NOT derive format for a non-literal separator (\\\\s+)") {
+      val result = runScript("\nrecord Span(a: Int, b: Int) from re\"(\\d+)\\s+(\\d+)\"\nclass Test {\npublic:\n  static def main(args: String[]): String {\n    val s = Span::parse(\"1   2\")\n    if s != null { return Span::format(s) }\n    return \"?\"\n  }\n}\n", "None")
+      assert(!result.succeeded())
+    }
+
+    test("still parses fine even when format is not derivable") {
+      val result = runScript("\nrecord Span(a: Int, b: Int) from re\"(\\d+)\\s+(\\d+)\"\nclass Test {\npublic:\n  static def main(args: String[]): Int {\n    val s = Span::parse(\"10   20\")\n    if s == null { return -1 }\n    return s.a() + s.b()\n  }\n}\n", "None")
+      assertSuccess(30, result)
+    }
+  }
+}
+
+new RecordFormatSpec().run()

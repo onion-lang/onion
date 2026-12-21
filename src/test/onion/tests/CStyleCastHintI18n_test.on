@@ -1,0 +1,33 @@
+import { regression.HintSuite }
+
+/**
+ * The C-style prefix-cast hint (`SyntaxHintClassifier`'s `CStyleCast` case)
+ * must resolve through the bilingual `error.parsing.hint.*` bundle in both
+ * locales, like every other hint in that match -- see GuardElseHintI18nSpec
+ * for the same pattern.
+ */
+class CStyleCastHintI18nSpec extends HintSuite {
+public:
+  def this {
+    checkTranslation("error.parsing.hint.c_style_cast", "Hint:")
+
+    test("fires for a C-style prefix cast `(Type) expr`") {
+      val src = """
+class Main {
+public:
+  static def main(args: String[]): void {
+    val o: Object = "hi"
+    val s: String = (String) o
+    IO::println(s)
+  }
+}
+"""
+      val msgs = messages(src, "test.on", 10, "\n")
+      // The substituted type name is literal source text, identical in both
+      // bundles, so this assertion holds regardless of the JVM's default locale.
+      assert(msgs.contains("(expr as String)"), "expected the hint's postfix-`as` example, got: " + msgs)
+    }
+  }
+}
+
+new CStyleCastHintI18nSpec().run()

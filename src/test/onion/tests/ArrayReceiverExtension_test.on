@@ -1,0 +1,41 @@
+import { regression.ShellSuite }
+
+class ArrayReceiverExtensionSpec extends ShellSuite {
+  def run(body: String): onion.tools.ShellOutcome =
+    runScript("""
+extension String[] {
+  def total(): Int = this.length
+}
+extension Int[] {
+  def sum2(): Int = this[0] + this[1]
+}
+class Main {
+public:
+  static def main(args: String[]): String {
+$body
+  }
+}
+""".replace("$body", body), "None")
+
+public:
+  def this {
+    // extension on an array type
+    test("finds a String[] extension method") {
+      assertSuccess("3", run("    val ss = new String[3]\n    return \"\" + ss.total()"))
+    }
+
+    test("finds an Int[] extension method") {
+      assertSuccess("5", run("    val xs = new Int[2]\n    xs[0] = 2\n    xs[1] = 3\n    return \"\" + xs.sum2()"))
+    }
+
+    test("does not apply a String[] extension to an Integer[]") {
+      assertFailure(-1, run("    val xs = new Integer[2]\n    return \"\" + xs.total()"))
+    }
+
+    test("does not apply an Int[] extension to a Long[]") {
+      assertFailure(-1, run("    val xs = new Long[2]\n    return \"\" + xs.sum2()"))
+    }
+  }
+}
+
+new ArrayReceiverExtensionSpec().run()

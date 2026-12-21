@@ -1,0 +1,38 @@
+import { regression.HintSuite }
+
+/**
+ * A Kotlin-style `when` expression (`ControlFlowSyntaxHints`'s
+ * `LeadingWhenStatement` case) must resolve through the bilingual
+ * `error.parsing.hint.*` bundle in both locales, like every other hint in
+ * that family -- see SwitchStatementHintI18nSpec for the same pattern. Onion
+ * has no `when` expression (the keyword is reserved only as the case-guard
+ * `case p when guard:`); `select` covers the same ground, so a bare
+ * `when value { ... }` previously had no dedicated diagnostic pointing at it.
+ */
+class WhenStatementHintI18nSpec extends HintSuite {
+public:
+  def this {
+    checkTranslation("error.parsing.hint.when_not_supported", "Hint:")
+
+    test("fires for a Kotlin-style `when` expression") {
+      val src = """
+class Main {
+public:
+  static def main(args: String[]): void {
+    val x: Int = 1
+    when x {
+      case 1:
+        IO::println("one")
+    }
+  }
+}
+"""
+      val msgs = messages(src, "test.on", 10, "\n")
+      // The hint text is identical in both bundles' relevant markers, so this
+      // assertion holds regardless of the JVM's default locale.
+      assert(msgs.contains("select"), "expected the hint's `select` suggestion, got: " + msgs)
+    }
+  }
+}
+
+new WhenStatementHintI18nSpec().run()

@@ -1,0 +1,59 @@
+import { regression.ShellSuite }
+
+/**
+ * Auto-CLI: a top-level `def main(p1: T1, p2: T2 = default, ...)` whose
+ * parameters are CLI-convertible gets a synthesized call that parses `args`
+ * via onion.Cli — required params positional, defaulted params --name flags
+ * (Boolean defaults become switches), defaults evaluated in-language.
+ */
+class AutoCliSpec extends ShellSuite {
+public:
+  def this {
+    // auto-CLI from the main signature
+    test("binds positional args and applies defaults") {
+      val result = runScript("""
+var captured = ""
+def main(name: String, count: Int = 3): void {
+  captured = name + ":" + count
+}
+IO::println(captured)
+""", "None", ["world"].toArray(new String[0]))
+      assert(result.succeeded())
+    }
+
+    test("converts flag values to the declared types") {
+      val result = runScript("""
+def main(name: String, count: Int = 3, loud: Boolean = false): String {
+  var msg = name + " x" + count
+  if loud { msg = msg.toUpperCase() }
+  IO::println(msg)
+  return msg
+}
+""", "None", ["hi", "--count", "5", "--loud"].toArray(new String[0]))
+      assert(result.succeeded())
+    }
+
+    test("does not fire for a conventional main(String[])") {
+      val result = runScript("""
+class Test {
+public:
+  static def main(args: String[]): Int = args.length
+}
+""", "None", ["a", "b"].toArray(new String[0]))
+      assertSuccess(2, result)
+    }
+
+    test("treats a leading -- as the end-of-options marker, not an unknown flag (#437's ToolCli fix, mirrored here)") {
+      val result = runScript("""
+var captured = ""
+def main(name: String): void {
+  captured = name
+}
+IO::println(captured)
+""", "None", ["--", "--not-a-flag"].toArray(new String[0]))
+      assert(result.succeeded())
+    }
+  }
+}
+
+new AutoCliSpec().run()

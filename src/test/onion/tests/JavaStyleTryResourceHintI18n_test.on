@@ -1,0 +1,38 @@
+import { regression.HintSuite }
+
+/**
+ * The Java-style-try-resource hint (`SyntaxHintClassifier`'s `JavaStyleTryResource`
+ * case) must resolve through the bilingual `error.parsing.hint.*` bundle in
+ * both locales, like every other hint in that match -- see
+ * JavaStyleRecordBodyHintI18nSpec for the same pattern.
+ */
+class JavaStyleTryResourceHintI18nSpec extends HintSuite {
+public:
+  def this {
+    checkTranslation("error.parsing.hint.java_style_try_resource", "Hint:")
+
+    test("fires for a Java-style `try (Res r = ...) { ... }` declaration") {
+      val src = """
+class Res {
+public:
+  def this { }
+  def close: void { }
+}
+class Main {
+public:
+  static def main(args: String[]): void {
+    try (Res r = new Res()) {
+      IO::println("using")
+    }
+  }
+}
+"""
+      val msgs = messages(src, "test.on", 10, "\n")
+      // The example code shown in the hint is literal, identical in both bundles,
+      // so this assertion holds regardless of the JVM's default locale.
+      assert(msgs.contains("val r: Res"), "expected the hint's `val r: Res` example, got: " + msgs)
+    }
+  }
+}
+
+new JavaStyleTryResourceHintI18nSpec().run()

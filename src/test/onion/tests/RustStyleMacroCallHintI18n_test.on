@@ -1,0 +1,46 @@
+import { regression.HintSuite }
+
+/**
+ * The Rust-style `name!(...)` macro-call hint (`SyntaxHintClassifier`'s `"!"`
+ * case) must resolve through the bilingual `error.parsing.hint.*` bundle in
+ * both locales, like every other hint in that match -- see
+ * DollarSigilHintI18nSpec for the same pattern.
+ */
+class RustStyleMacroCallHintI18nSpec extends HintSuite {
+public:
+  def this {
+    checkTranslation("error.parsing.hint.rust_style_macro_call", "Hint:")
+
+    test("fires for a Rust-style `println!(...)` macro call") {
+      val src = """
+class Main {
+public:
+  static def main(args: String[]): void {
+    println!("hi")
+  }
+}
+"""
+      val msgs = messages(src, "test.on", 10, "\n")
+      // The substituted macro name is a literal argument, identical in both
+      // bundles, so this assertion holds regardless of the JVM's default locale.
+      assert(msgs.contains("println(...)"), "expected the hint's `println(...)` rewrite, got: " + msgs)
+    }
+
+    test("fires for a Rust-style macro call with an underscore in the name, e.g. `assert_eq!`") {
+      val src = """
+class Main {
+public:
+  static def main(args: String[]): void {
+    val x = 1
+    val y = 1
+    assert_eq!(x, y)
+  }
+}
+"""
+      val msgs = messages(src, "test.on", 10, "\n")
+      assert(msgs.contains("assert_eq(...)"), "expected the hint's `assert_eq(...)` rewrite, got: " + msgs)
+    }
+  }
+}
+
+new RustStyleMacroCallHintI18nSpec().run()

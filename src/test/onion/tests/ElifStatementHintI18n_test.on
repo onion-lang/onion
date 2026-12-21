@@ -1,0 +1,37 @@
+import { regression.HintSuite }
+
+/**
+ * The elif hint (`SyntaxHintClassifier`'s `ElifStatement` case) must resolve
+ * through the bilingual `error.parsing.hint.*` bundle in both locales, like
+ * every other hint in that match -- see OldForInHintI18nSpec for the
+ * motivating regression.
+ */
+class ElifStatementHintI18nSpec extends HintSuite {
+public:
+  def this {
+    checkTranslation("error.parsing.hint.elif_not_supported", "Hint:")
+
+    test("fires for a Python-style `elif` clause") {
+      val src = """
+class Main {
+public:
+  static def main(args: String[]): Int {
+    val x = 1
+    if x == 1 {
+      IO::println("one")
+    } elif x == 2 {
+      IO::println("two")
+    }
+    return 0
+  }
+}
+"""
+      val msgs = messages(src, "test.on", 10, "\n")
+      // The example code shown in the hint is literal, identical in both bundles,
+      // so this assertion holds regardless of the JVM's default locale.
+      assert(msgs.contains("else if"), "expected the hint's `else if` example, got: " + msgs)
+    }
+  }
+}
+
+new ElifStatementHintI18nSpec().run()

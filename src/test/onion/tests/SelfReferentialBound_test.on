@@ -1,0 +1,30 @@
+import { regression.ShellSuite }
+
+/**
+ * A type parameter whose bound refers to the class being declared, with itself as a
+ * type argument (`class C[T extends C[T]]`, the CRTP / recursive self-bound pattern),
+ * is accepted. It used to fail with E0030 because the class's arity was not yet
+ * registered while its own bound was resolved. The bound is still enforced.
+ */
+class SelfReferentialBoundSpec extends ShellSuite {
+public:
+  def this {
+    test("declares a class with a self-referential F-bound") {
+      assertSuccess("ok", runScript("class C[T extends C[T]] { public: def this{} }\ndef main(args: String[]): String { return \"ok\" }", "None"))
+    }
+
+    test("declares a record with a self-referential F-bound") {
+      assertSuccess("ok", runScript("record Box[T extends Box[T]](v: Int)\ndef main(args: String[]): String { return \"ok\" }", "None"))
+    }
+
+    test("still enforces the self-referential bound at instantiation") {
+      assertFailure(-1, runScript("class C[T extends C[T]] { public: def this{} }\ndef main(args: String[]): void { val c = new C[String]() }", "None"))
+    }
+
+    test("still accepts an external F-bound") {
+      assertSuccess("ok", runScript("class Box[T extends Comparable[T]] { public: def this{} }\ndef main(args: String[]): String { return \"ok\" }", "None"))
+    }
+  }
+}
+
+new SelfReferentialBoundSpec().run()

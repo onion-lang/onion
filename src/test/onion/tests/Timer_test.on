@@ -1,0 +1,214 @@
+import { regression.ShellSuite }
+
+class TimerSpec extends ShellSuite {
+public:
+  def this {
+    // Timing module
+    // nanos/elapsedNanos
+    test("measures elapsed time in nanoseconds") {
+      val result = runScript("""
+class Test {
+public:
+  static def main(args: String[]): String {
+    val start = Timing::nanos();
+    var sum: Int = 0;
+    for var i: Int = 0; i < 1000; i = i + 1 {
+      sum = sum + i;
+    }
+    val elapsed = Timing::elapsedNanos(start);
+    return "" + (elapsed > 0L);
+  }
+}
+""", "None")
+      assertSuccess("true", result)
+    }
+
+    // millis/elapsedMillis
+    test("measures elapsed time in milliseconds") {
+      val result = runScript("""
+class Test {
+public:
+  static def main(args: String[]): String {
+    val start = Timing::millis();
+    Timing::sleep(10L);
+    val elapsed = Timing::elapsedMillis(start);
+    return "" + (elapsed >= 5L);
+  }
+}
+""", "None")
+      assertSuccess("true", result)
+    }
+
+    // elapsedMs
+    test("returns elapsed time as double milliseconds") {
+      val result = runScript("""
+class Test {
+public:
+  static def main(args: String[]): String {
+    val start = Timing::nanos();
+    Timing::sleep(10L);
+    val elapsed: Double = Timing::elapsedMs(start);
+    return "" + (elapsed > 5.0);
+  }
+}
+""", "None")
+      assertSuccess("true", result)
+    }
+
+    // formatNanos
+    test("formats nanoseconds") {
+      val result = runScript("""
+class Test {
+public:
+  static def main(args: String[]): String {
+    return Timing::formatNanos(500L);
+  }
+}
+""", "None")
+      assertSuccess("500ns", result)
+    }
+
+    test("formats microseconds") {
+      val result = runScript("""
+class Test {
+public:
+  static def main(args: String[]): String {
+    val s = Timing::formatNanos(1500L);
+    return "" + s.endsWith("us");
+  }
+}
+""", "None")
+      assertSuccess("true", result)
+    }
+
+    test("formats milliseconds") {
+      val result = runScript("""
+class Test {
+public:
+  static def main(args: String[]): String {
+    val s = Timing::formatNanos(1500000L);
+    return "" + s.endsWith("ms");
+  }
+}
+""", "None")
+      assertSuccess("true", result)
+    }
+
+    test("formats seconds") {
+      val result = runScript("""
+class Test {
+public:
+  static def main(args: String[]): String {
+    val s = Timing::formatNanos(1500000000L);
+    return "" + s.endsWith("s");
+  }
+}
+""", "None")
+      assertSuccess("true", result)
+    }
+
+    // formatMillis
+    test(" formats milliseconds") {
+      val result = runScript("""
+class Test {
+public:
+  static def main(args: String[]): String {
+    return Timing::formatMillis(500L);
+  }
+}
+""", "None")
+      assertSuccess("500ms", result)
+    }
+
+    test(" formats seconds") {
+      val result = runScript("""
+class Test {
+public:
+  static def main(args: String[]): String {
+    val s = Timing::formatMillis(1500L);
+    return "" + s.endsWith("s");
+  }
+}
+""", "None")
+      assertSuccess("true", result)
+    }
+
+    test("formats minutes and seconds") {
+      val result = runScript("""
+class Test {
+public:
+  static def main(args: String[]): String {
+    return Timing::formatMillis(90000L);
+  }
+}
+""", "None")
+      assertSuccess("1m30s", result)
+    }
+
+    // sleep
+    test("sleeps for specified milliseconds") {
+      val result = runScript("""
+class Test {
+public:
+  static def main(args: String[]): String {
+    val start = Timing::millis();
+    Timing::sleep(20L);
+    val elapsed = Timing::elapsedMillis(start);
+    return "" + (elapsed >= 15L);
+  }
+}
+""", "None")
+      assertSuccess("true", result)
+    }
+
+    // measure with function
+    test("measures function execution and returns result") {
+      val result = runScript("""
+class Test {
+public:
+  static def main(args: String[]): String {
+    val result = Timing::measure(() -> {
+      Timing::sleep(5L);
+      return "done";
+    });
+    return result;
+  }
+}
+""", "None")
+      assertSuccess("done", result)
+    }
+
+    test("measures function with label") {
+      val result = runScript("""
+class Test {
+public:
+  static def main(args: String[]): String {
+    val result = Timing::measure("task", () -> {
+      return 42;
+    });
+    return "" + result;
+  }
+}
+""", "None")
+      assertSuccess("42", result)
+    }
+
+    test("time returns elapsed nanoseconds") {
+      val result = runScript("""
+class Test {
+public:
+  static def main(args: String[]): String {
+    val elapsed = Timing::time(() -> {
+      Timing::sleep(5L);
+      return "x";
+    });
+    return "" + (elapsed > 0L);
+  }
+}
+""", "None")
+      assertSuccess("true", result)
+    }
+  }
+}
+
+new TimerSpec().run()

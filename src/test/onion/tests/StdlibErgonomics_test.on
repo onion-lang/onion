@@ -1,0 +1,64 @@
+import { regression.ShellSuite }
+
+/** Round-4 audit fixes: Rand accepting List, enum constant args rejected. */
+class StdlibErgonomicsSpec extends ShellSuite {
+public:
+  def this {
+    // Rand with list literals
+    test("accepts a list literal in choice and shuffle") {
+      val result = runScript("""
+class Test {
+public:
+  static def main(args: String[]): String {
+    val xs = ["a", "b", "c"]
+    val c = Rand::choice(xs)
+    val s = Rand::shuffle(xs)
+    return "" + (c != null) + ":" + s.size()
+  }
+}
+""", "RandList.on")
+      assertSuccess("true:3", result)
+    }
+
+    // Enum constant arguments
+    test("rejects constant arguments when the enum declares no parameters") {
+      val result = runScript("""
+enum Planet { MERCURY(1.0), EARTH(2.0) }
+class Test {
+public:
+  static def main(args: String[]): String { return Planet::EARTH.name() }
+}
+""", "EnumArgs.on")
+      assertFailure(-1, result)
+    }
+
+    // Files glob and list
+    test("globs files and pipelines the result") {
+      val result = runScript("""
+class Test {
+public:
+  static def main(args: String[]): String {
+    new java.io.File("/tmp/onion-glob-test").mkdirs()
+    Files::writeText("/tmp/onion-glob-test/a.on", "x")
+    Files::writeText("/tmp/onion-glob-test/b.on", "y")
+    Files::writeText("/tmp/onion-glob-test/c.txt", "z")
+    val found = Files::glob("/tmp/onion-glob-test", "*.on")
+    Files::delete("/tmp/onion-glob-test/a.on")
+    Files::delete("/tmp/onion-glob-test/b.on")
+    Files::delete("/tmp/onion-glob-test/c.txt")
+    return found.toString()
+  }
+}
+""", "GlobBasic.on")
+      assertSuccess("[a.on, b.on]", result)
+    }
+
+    // Json values
+    test("navigates JSON with indexing and as-conversions") {
+      val result = runScript("\nclass Test {\npublic:\n  static def main(args: String[]): String {\n    val v = Json::value(\"{\\\"name\\\": \\\"onion\\\", \\\"tags\\\": [\\\"jvm\\\"], \\\"meta\\\": {\\\"stars\\\": 30}}\")\n    return v[\"name\"].asString() + \":\" + v[\"tags\"][0].asString() +\n      \":\" + (v[\"meta\"][\"stars\"].asInt() + 1) + \":\" + v[\"missing\"].isNull()\n  }\n}\n", "JsonValueNav.on")
+      assertSuccess("onion:jvm:31:true", result)
+    }
+  }
+}
+
+new StdlibErgonomicsSpec().run()

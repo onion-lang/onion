@@ -1,0 +1,25 @@
+import { regression.ShellSuite }
+
+/**
+ * An undefined member on an array (anything but `length`/`size`) must be a proper
+ * type error, not silently accepted (which miscompiled to invalid bytecode — a
+ * java.lang.VerifyError). Found by the mutation fuzzer.
+ */
+class ArrayUnknownMemberSpec extends ShellSuite {
+public:
+  def this {
+    test("rejects an undefined array member instead of miscompiling") {
+      assertFailure(-1, runScript("def main(args: String[]): void { val chars = \"abc\".toCharArray()\n var j: Int = chars.lengt\n IO::println(j) }", "None"))
+    }
+
+    test("still allows array.length") {
+      assertSuccess(3, runScript("def main(args: String[]): Int { val chars = \"abc\".toCharArray()\n return chars.length }", "None"))
+    }
+
+    test("still allows array.size") {
+      assertSuccess(5, runScript("def main(args: String[]): Int { val a = new Int[5]\n return a.size }", "None"))
+    }
+  }
+}
+
+new ArrayUnknownMemberSpec().run()

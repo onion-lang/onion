@@ -1,0 +1,43 @@
+import { regression.ShellSuite }
+
+/**
+ * Constructors overloaded only by the arity of their function parameter are picked
+ * by the lambda's parameter count, as overloaded methods are (#2917).
+ */
+class ConstructorLambdaArityOverloadSpec extends ShellSuite {
+  def run(script: String): onion.tools.ShellOutcome =
+    runScript(script, "None")
+  val header: String = """
+class A {
+  val tag: String
+public:
+  def this(f: (Int) -> Int) { this.tag = "one" + f(1) }
+  def this(f: (Int, Int) -> Int) { this.tag = "two" + f(1, 2) }
+  def show(): String = tag
+}
+"""
+
+public:
+  def this {
+    // an untyped lambda against constructors overloaded by lambda arity
+    test("picks the two-parameter constructor for a two-parameter lambda") {
+      assertSuccess("two3", run(header + """
+def main(args: String[]): String { return (new A((x, y) -> x + y)).show() }
+"""))
+    }
+
+    test("picks the one-parameter constructor for a one-parameter lambda") {
+      assertSuccess("one11", run(header + """
+def main(args: String[]): String { return (new A((x) -> x + 10)).show() }
+"""))
+    }
+
+    test("stays an error when no constructor takes that many parameters") {
+      assertFailure(-1, run(header + """
+def main(args: String[]): String { return (new A((x, y, z) -> x)).show() }
+"""))
+    }
+  }
+}
+
+new ConstructorLambdaArityOverloadSpec().run()

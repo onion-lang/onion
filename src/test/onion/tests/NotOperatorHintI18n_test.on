@@ -1,0 +1,40 @@
+import { regression.HintSuite }
+
+/**
+ * A Python/Ruby-style `not` boolean negation in an `if`/`while`/`else if`
+ * condition (`SyntaxHintClassifier`'s `NotOperatorCondition` case) must
+ * resolve through the bilingual `error.parsing.hint.*` bundle in both
+ * locales, like every other hint in that family -- see
+ * NullishCoalescingHintI18nSpec for the same pattern with a zero-argument
+ * hint. `not` isn't a keyword in Onion, so `if not ready { ... }` previously
+ * fell through to the generic "a block is expected here" fallback, which
+ * pointed nowhere near the actual mistake. Onion's negation is `!`.
+ */
+class NotOperatorHintI18nSpec extends HintSuite {
+public:
+  def this {
+    checkTranslation("error.parsing.hint.not_operator", "Hint:")
+
+    test("fires for a Python/Ruby-style `not` boolean negation in an `if` condition") {
+      val src = """
+class Main {
+public:
+  static def main(args: String[]): void {
+    val ready: Boolean = false
+    if not ready {
+      IO::println("not ready")
+    }
+  }
+}
+"""
+      val msgs = messages(src, "test.on", 10, "\n")
+      // The hint's rewrite and mistake are both literal code examples,
+      // identical in both bundles, so this assertion holds regardless of the
+      // JVM's default locale.
+      assert(msgs.contains("if !condition"), "expected the hint's `!` rewrite, got: " + msgs)
+      assert(msgs.contains("if not condition"), "expected the hint to echo the mistake shape, got: " + msgs)
+    }
+  }
+}
+
+new NotOperatorHintI18nSpec().run()

@@ -1,0 +1,50 @@
+import { regression.ShellSuite }
+
+/**
+ * Regex patterns in select: `case re"..." (g1, g2)` matches a String subject
+ * against an ANCHORED regex literal and binds its capture groups. The literal
+ * is validated at compile time: a malformed pattern is E0059 and a group
+ * count / binding count mismatch is E0060.
+ */
+class RegexPatternSpec extends ShellSuite {
+public:
+  def this {
+    // re\"...\" patterns in select
+    test("matches and binds capture groups") {
+      val result = runScript("\nclass Test {\npublic:\n  static def route(request: String): String {\n    return select request {\n      case re\"GET (\\S+) HTTP/(\\S+)\" (path, ver): \"get \" + path + \" v\" + ver\n      case re\"POST (\\S+)\" (path): \"post \" + path\n      case re\"PING\": \"pong\"\n      else: \"bad\"\n    }\n  }\n  static def main(args: String[]): String {\n    return route(\"GET /a HTTP/1.1\") + \";\" + route(\"POST /u\") + \";\" + route(\"PING\") + \";\" + route(\"zzz\")\n  }\n}\n", "None")
+      assertSuccess("get /a v1.1;post /u;pong;bad", result)
+    }
+
+    test("supports guards over the bound groups") {
+      val result = runScript("\nclass Test {\npublic:\n  static def classify(s: String): String {\n    return select s {\n      case re\"(\\d+)-(\\d+)\" (lo, hi) when Integer::parseInt(lo) < 20: \"low \" + lo + \"..\" + hi\n      case re\"(\\d+)-(\\d+)\" (lo, hi): \"high \" + lo\n      else: \"other\"\n    }\n  }\n  static def main(args: String[]): String {\n    return classify(\"12-34\") + \";\" + classify(\"99-1\") + \";\" + classify(\"xx\")\n  }\n}\n", "None")
+      assertSuccess("low 12..34;high 99;other", result)
+    }
+
+    test("is anchored: a substring match does not count") {
+      val result = runScript("\nclass Test {\npublic:\n  static def main(args: String[]): String {\n    return select \"abc123def\" {\n      case re\"\\d+\": \"digits\"\n      else: \"no\"\n    }\n  }\n}\n", "None")
+      assertSuccess("no", result)
+    }
+
+    test("rejects a group/binding count mismatch at compile time (E0060)") {
+      val result = runScript("\nclass Test {\npublic:\n  static def main(args: String[]): String {\n    return select \"x\" {\n      case re\"(\\d+)-(\\d+)\" (a): a\n      else: \"no\"\n    }\n  }\n}\n", "None")
+      assert(!result.succeeded())
+    }
+
+    test("rejects a malformed regex literal at compile time (E0059)") {
+      val result = runScript("""
+class Test {
+public:
+  static def main(args: String[]): String {
+    return select "x" {
+      case re"([unclosed" (a): a
+      else: "no"
+    }
+  }
+}
+""", "None")
+      assert(!result.succeeded())
+    }
+  }
+}
+
+new RegexPatternSpec().run()

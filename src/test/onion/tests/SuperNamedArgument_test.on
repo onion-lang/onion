@@ -1,0 +1,43 @@
+import { regression.ShellSuite }
+
+class SuperNamedArgumentSpec extends ShellSuite {
+  def run(body: String): onion.tools.ShellOutcome =
+    runScript("""
+class A {
+public:
+  def this {}
+  def d(a: Int = 1, b: Int = 2, c: Int = 3): String = "" + a + b + c
+}
+class B extends A {
+public:
+  def this {}
+  def go(): String = $body
+}
+class Main {
+public:
+  static def main(args: String[]): String = new B().go()
+}
+""".replace("$body", body), "None")
+
+public:
+  def this {
+    // Named arguments on a super call
+    test("binds by name, as the same call on this does") {
+      assertSuccess("153", run("super.d(b = 5)"))
+    }
+
+    test("accepts named arguments out of declaration order") {
+      assertSuccess("425", run("super.d(c = 5, a = 4)"))
+    }
+
+    test("mixes positional and named arguments") {
+      assertSuccess("925", run("super.d(9, c = 5)"))
+    }
+
+    test("rejects an unknown name") {
+      assertFailure(-1, run("super.d(z = 5)"))
+    }
+  }
+}
+
+new SuperNamedArgumentSpec().run()

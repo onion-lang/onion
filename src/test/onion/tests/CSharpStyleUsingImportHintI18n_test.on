@@ -1,0 +1,32 @@
+import { regression.HintSuite }
+
+/**
+ * The C#-style-using-import hint (`SyntaxHintClassifier`'s `CSharpStyleUsingImport` case) must
+ * resolve through the bilingual `error.parsing.hint.*` bundle in both locales, like every other
+ * hint in that match -- see OldForInHintI18nSpec for the motivating regression.
+ */
+class CSharpStyleUsingImportHintI18nSpec extends HintSuite {
+public:
+  def this {
+    checkTranslation("error.parsing.hint.csharp_style_using_import", "Hint:")
+
+    test("fires for a C#-style `using` namespace-import directive") {
+      val src = """
+using System.Collections.Generic;
+
+class Main {
+public:
+  static def main(args: String[]): Int {
+    return 0
+  }
+}
+"""
+      val msgs = messages(src, "test.on", 10, "\n")
+      // The example import shown in the hint is literal code, identical in both bundles,
+      // so this assertion holds regardless of the JVM's default locale.
+      assert(msgs.contains("import { System.Collections.Generic }"), "expected the hint's example import, got: " + msgs)
+    }
+  }
+}
+
+new CSharpStyleUsingImportHintI18nSpec().run()

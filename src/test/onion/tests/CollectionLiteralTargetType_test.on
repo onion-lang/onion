@@ -1,0 +1,30 @@
+import { regression.ShellSuite }
+
+/**
+ * A collection literal adopts the expected element type when every element fits
+ * it, so `val xs: List[String?] = ["a", null]` builds a List[String?] instead of a
+ * List[String] that then fails to assign. (Nullable-primitive lists like
+ * List[Int?] and `as` casts between differing type arguments are still open.)
+ */
+class CollectionLiteralTargetTypeSpec extends ShellSuite {
+public:
+  def this {
+    test("builds a List[String?] from a literal containing null") {
+      assertSuccess("n", runScript("def main(args: String[]): String { val xs: List[String?] = [\"a\", null]\n return xs[1] ?: \"n\" }", "None"))
+    }
+
+    test("builds a List[String?] from all-non-null elements") {
+      assertSuccess("a", runScript("def main(args: String[]): String { val xs: List[String?] = [\"a\", \"b\"]\n return xs[0] ?: \"n\" }", "None"))
+    }
+
+    test("still infers List[String] with no expected type") {
+      assertSuccess(2, runScript("def main(args: String[]): Int { val xs = [\"a\", \"b\"]\n return xs.size() }", "None"))
+    }
+
+    test("rejects an element that does not fit the expected element type") {
+      assertFailure(-1, runScript("def main(args: String[]): void { val xs: List[String?] = [\"a\", 1] }", "None"))
+    }
+  }
+}
+
+new CollectionLiteralTargetTypeSpec().run()

@@ -1,0 +1,34 @@
+import { regression.ShellSuite }
+
+/**
+ * An integer literal (or its negation) that fits the target range narrows to a
+ * Byte/Short/Char assignment target, like Java's `byte b = 100`.
+ */
+class LiteralNarrowingSpec extends ShellSuite {
+public:
+  def this {
+    // integer literal narrowing
+    test("narrows a positive literal to Byte") {
+      assertSuccess(100, runScript("def main(args: String[]): Int { val b: Byte = 100\n return b as Int }", "None"))
+    }
+
+    test("narrows negative boundary literals to Byte/Short") {
+      assertSuccess(-128, runScript("def main(args: String[]): Int { val b: Byte = -128\n return b as Int }", "None"))
+      assertSuccess(-32768, runScript("def main(args: String[]): Int { val s: Short = -32768\n return s as Int }", "None"))
+    }
+
+    test("narrows an int literal to Char") {
+      assertSuccess('A', runScript("def main(args: String[]): Char { val c: Char = 65\n return c }", "None"))
+    }
+
+    test("rejects an out-of-range literal") {
+      assertFailure(-1, runScript("def main(args: String[]): Int { val b: Byte = 200\n return b as Int }", "None"))
+    }
+
+    test("narrows a Byte field initializer and return") {
+      assertSuccess(42, runScript("class C { public: var b: Byte\n def this() { b = 7 } }\ndef make(): Byte { return 42 }\ndef main(args: String[]): Int { return (new C().b as Int) + (make() as Int) - 7 }", "None"))
+    }
+  }
+}
+
+new LiteralNarrowingSpec().run()

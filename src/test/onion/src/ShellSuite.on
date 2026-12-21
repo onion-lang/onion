@@ -1,13 +1,12 @@
 module regression
 
 import {
-  onion.test.FunSuite
   onion.tools.OnionShell
   onion.tools.ShellOutcome
 }
 
 /** Test an Onion program without loading any external test library. */
-class ShellSuite extends FunSuite {
+class ShellSuite extends CompilerSuite {
   val shell: OnionShell = OnionShell::forClasspath([])
 
 public:

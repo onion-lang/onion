@@ -1,0 +1,98 @@
+import { regression.ShellSuite }
+
+/**
+ * Onion has no Python-style `except` clause on a `try` block -- exceptions
+ * are caught with `catch`. `except` isn't a keyword in Onion, so it parses
+ * as a bare identifier-reference statement and the parser actually trips on
+ * whatever follows it (the exception type or bound name), never on `except`
+ * itself.
+ */
+class ExceptClauseHintSpec extends ShellSuite {
+public:
+  def this {
+    // except clause
+    test("hints at catch for a Python-style except chained onto the closing brace") {
+      val msgs = messages("""
+class Main {
+public:
+  static def main(args: String[]): Int {
+    try {
+      IO::println("risky")
+    } except e: Exception {
+      IO::println("caught")
+    }
+    return 0
+  }
+}
+""", "test.on", 10, "\n")
+      assert(msgs.contains("catch"), "expected a hint mentioning catch, got: " + msgs)
+      assert(msgs.contains("except"), "expected the hint to name except, got: " + msgs)
+    }
+
+    test("hints at catch for a Python `except Type as name:` clause") {
+      val msgs = messages("""
+class Main {
+public:
+  static def main(args: String[]): Int {
+    try {
+      IO::println("risky")
+    } except Exception as e {
+      IO::println("caught")
+    }
+    return 0
+  }
+}
+""", "test.on", 10, "\n")
+      assert(msgs.contains("catch"), "expected a hint mentioning catch, got: " + msgs)
+      assert(msgs.contains("except"), "expected the hint to name except, got: " + msgs)
+    }
+
+    test("does not fire for an unrelated bare-identifier-statement typo") {
+      val msgs = messages("""
+class Main {
+public:
+  static def main(args: String[]): Int {
+    foo bar
+    return 0
+  }
+}
+""", "test.on", 10, "\n")
+      assert(!msgs.contains("except"), "hint should not fire without an `except`, got: " + msgs)
+    }
+
+    test("hints at catch when the closing brace is on the previous line") {
+      val msgs = messages("""
+class Main {
+public:
+  static def main(args: String[]): Int {
+    try {
+      IO::println("risky")
+    }
+    except e: Exception {
+      IO::println("caught")
+    }
+    return 0
+  }
+}
+""", "test.on", 10, "\n")
+      assert(msgs.contains("catch"), "expected a hint mentioning catch, got: " + msgs)
+      assert(msgs.contains("except"), "expected the hint to name except, got: " + msgs)
+    }
+
+    test("does not fire when `except` is merely an identifier elsewhere on the error line") {
+      val msgs = messages("""
+class Main {
+public:
+  static def main(args: String[]): Int {
+    foo bar; val except = 1
+    return 0
+  }
+}
+""", "test.on", 10, "\n")
+      assert(!msgs.contains("except"), "hint should not fire for an unrelated `except` identifier, got: " + msgs)
+      assert(msgs.contains("foo(...)"), "expected the missing-call-parens hint instead, got: " + msgs)
+    }
+  }
+}
+
+new ExceptClauseHintSpec().run()

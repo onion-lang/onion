@@ -1,0 +1,39 @@
+import { regression.HintSuite }
+
+/**
+ * A Python-style `with expr as name { ... }` resource-management block
+ * (`ControlFlowSyntaxHints`'s `LeadingWithAsStatement` case) must resolve
+ * through the bilingual `error.parsing.hint.*` bundle in both locales, like
+ * every other hint in that family -- see AwaitStatementHintI18nSpec for the
+ * same pattern. `with` is not a keyword in Onion, so this previously read as
+ * a bare `with` identifier followed by another expression with nothing in
+ * between, hitting the generic "missing call parens" fallback (suggesting
+ * the nonsensical `with(...)`), which pointed nowhere near Onion's actual
+ * equivalent, `try (val name = expr) { ... }`.
+ */
+class WithAsStatementHintI18nSpec extends HintSuite {
+public:
+  def this {
+    checkTranslation("error.parsing.hint.with_as_statement", "Hint:")
+
+    test("fires for a Python-style `with expr as name { ... }` block") {
+      val src = """
+class Main {
+public:
+  static def main(args: String[]): void {
+    with openResource() as f {
+      IO::println(f)
+    }
+  }
+  static def openResource(): Int = 1
+}
+"""
+      val msgs = messages(src, "test.on", 10, "\n")
+      // The substituted name/expression are literal source text, identical in
+      // both bundles, so this assertion holds regardless of the JVM's default locale.
+      assert(msgs.contains("try (val f = openResource())"), "expected the hint's try-with-resources example, got: " + msgs)
+    }
+  }
+}
+
+new WithAsStatementHintI18nSpec().run()

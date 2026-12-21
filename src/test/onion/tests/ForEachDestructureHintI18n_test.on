@@ -1,0 +1,36 @@
+import { regression.HintSuite }
+
+/**
+ * The destructuring `for (a, b) in coll` mistake hint (`SyntaxHintClassifier`'s
+ * `ForEachDestructureMistake`/`ForEachDestructureWrappedMistake` cases -- `for`
+ * doesn't destructure or iterate, that's `foreach`'s job) must resolve through
+ * the bilingual `error.parsing.hint.*` bundle in both locales, like every
+ * other hint in that match -- see GuardElseHintI18nSpec for the same pattern.
+ */
+class ForEachDestructureHintI18nSpec extends HintSuite {
+public:
+  def this {
+    checkTranslation("error.parsing.hint.for_each_destructure", "Hint:")
+
+    test("fires for a `for (key, value) in entries { ... }` destructuring mistake") {
+      val src = """
+class Main {
+public:
+  static def main(args: String[]): void {
+    val entries: Map = ["a": 1, "b": 2]
+    for (key, value) in entries {
+      IO::println(key)
+    }
+  }
+}
+"""
+      val msgs = messages(src, "test.on", 10, "\n")
+      // The substituted variable/collection text is literal source text,
+      // identical in both bundles, so this assertion holds regardless of the
+      // JVM's default locale.
+      assert(msgs.contains("foreach (key, value) in entries"), "expected the hint's `foreach` example, got: " + msgs)
+    }
+  }
+}
+
+new ForEachDestructureHintI18nSpec().run()

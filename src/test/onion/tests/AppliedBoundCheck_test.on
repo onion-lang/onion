@@ -1,0 +1,72 @@
+import { regression.ShellSuite }
+
+/**
+ * A type argument is checked against its bound with the bound's type arguments, not by
+ * erasure: a `Cat` that is an `Animal[Dog]` does not meet `C extends Animal[C]`, and an
+ * `Integer` does not meet `T extends Comparable[String]` (#2780). Before, such calls
+ * compiled and then threw ClassCastException.
+ */
+class AppliedBoundCheckSpec extends ShellSuite {
+  val animals: String = """interface Animal[A] { def me(): A }
+class Dog conforms Animal[Dog] { public: def me(): Dog = this }
+class Cat conforms Animal[Dog] { public: def me(): Dog = new Dog() }
+class G { public: static def f[C extends Animal[C]](c: C): C = c.me() }
+"""
+  val cmp: String = """import { java.lang.Integer as JInteger }
+class K { public: static def m[T extends Comparable[String]](x: T): Int = x.compareTo("x") }
+"""
+
+public:
+  def this {
+    // an inferred type argument
+    test("is rejected when the class meets the F-bound for another type") {
+      val r = runScript(animals + "def main(args: String[]): Int { val c: Cat = G::f(new Cat()); return 0 }\n", "None")
+      assertFailure(-1, r)
+    }
+
+    test("is accepted when the class meets the F-bound for itself") {
+      val r = runScript(animals + "def main(args: String[]): Int { val d: Dog = G::f(new Dog()); return if d != null { 1 } else { 0 } }\n", "None")
+      assertSuccess(1, r)
+    }
+
+    test("is rejected when a boxed class's own view contradicts the bound") {
+      val r = runScript(cmp + "def main(args: String[]): Int { val b: JInteger = 5; return K::m(b) }\n", "None")
+      assertFailure(-1, r)
+    }
+
+    test("is rejected for a primitive argument whose box contradicts the bound") {
+      val r = runScript(cmp + "def main(args: String[]): Int { return K::m(5) }\n", "None")
+      assertFailure(-1, r)
+    }
+
+    test("is accepted when the class's own view matches the bound") {
+      val r = runScript(cmp + "def main(args: String[]): Int { return if K::m(\"x\") == 0 { 1 } else { 0 } }\n", "None")
+      assertSuccess(1, r)
+    }
+
+    test("keeps the Comparable F-bound working for String and Integer") {
+      val r = runScript("""class M { public: static def mx[T extends Comparable[T]](a: T, b: T): T = if a.compareTo(b) >= 0 { a } else { b } }
+def main(args: String[]): Int { return if M::mx("a", "b") == "b" { M::mx(1, 2) } else { 0 } }
+""", "None")
+      assertSuccess(2, r)
+    }
+
+    // an explicit type argument in a type position
+    test("is rejected when a class's own view contradicts the bound") {
+      val r = runScript(cmp + "class H[T extends Comparable[String]] { public: def this {} }\ndef main(args: String[]): Int { val h = new H[JInteger](); return 0 }\n", "None")
+      assertFailure(-1, r)
+    }
+
+    test(" is rejected when the class meets the F-bound for another type") {
+      val r = runScript(animals + "class P[C extends Animal[C]] { public: def this {} }\ndef main(args: String[]): Int { val p = new P[Cat](); return 0 }\n", "None")
+      assertFailure(-1, r)
+    }
+
+    test(" is accepted when the class meets the F-bound for itself") {
+      val r = runScript(animals + "class P[C extends Animal[C]] { public: def this {} }\ndef main(args: String[]): Int { val p = new P[Dog](); return 1 }\n", "None")
+      assertSuccess(1, r)
+    }
+  }
+}
+
+new AppliedBoundCheckSpec().run()

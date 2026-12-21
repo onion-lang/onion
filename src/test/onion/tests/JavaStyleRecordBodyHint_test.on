@@ -1,0 +1,59 @@
+import { regression.ShellSuite }
+
+/**
+ * A Java-style record body, `record Point { int x; int y; }`, that puts the
+ * components inside a brace body instead of Onion's parenthesized component
+ * list. The parser accepts `record Name` and then requires either `[` (type
+ * parameters) or `(` (the component list) -- it trips on the `{` with an
+ * expected-token dump that never mentions the parenthesized form.
+ */
+class JavaStyleRecordBodyHintSpec extends ShellSuite {
+public:
+  def this {
+    // Java-style record body
+    test("hints at the parenthesized component list for `record Point { ... }`") {
+      val msgs = messages("""
+record Point {
+  int x
+  int y
+}
+""", "test.on", 10, "\n")
+      assert(msgs.contains("record Point("), "expected a hint mentioning `record Point(`, got: " + msgs)
+    }
+
+    test("hints for a generic record, `record Box[T] { ... }`") {
+      val msgs = messages("""
+record Box[T] {
+  T value
+}
+""", "test.on", 10, "\n")
+      assert(msgs.contains("record Box("), "expected a hint mentioning `record Box(`, got: " + msgs)
+    }
+
+    test("does not fire for the correct `record Point(x: Int, y: Int)` form") {
+      val msgs = messages("""
+record Point(x: Int, y: Int)
+class Main {
+public:
+  static def main(args: String[]): void {
+    val p: Point = new Point(1, 2)
+    IO::println(p.x())
+  }
+}
+""", "test.on", 10, "\n")
+      assert(msgs.isEmpty(), "expected no errors for the correct `record Point(x: Int, y: Int)` form, got: " + msgs)
+    }
+
+    test("does not fire for a record with a correct parenthesized list followed by a method body") {
+      val msgs = messages("""
+record Point(x: Int, y: Int) {
+public:
+  def sum: Int = x + y
+}
+""", "test.on", 10, "\n")
+      assert(msgs.isEmpty(), "expected no errors for a record with a correct trailing body, got: " + msgs)
+    }
+  }
+}
+
+new JavaStyleRecordBodyHintSpec().run()

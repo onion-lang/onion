@@ -1,0 +1,33 @@
+import { regression.HintSuite }
+
+/**
+ * The Java-style `final Type name = ...` local-variable-declaration hint
+ * (`SyntaxHintClassifier`'s `JavaStyleFinalLocalDeclaration` case) must resolve
+ * through the bilingual `error.parsing.hint.*` bundle in both locales, like
+ * every other hint in that match -- see RustStyleMutDeclarationHintI18nSpec
+ * for the same pattern.
+ */
+class JavaStyleFinalLocalHintI18nSpec extends HintSuite {
+public:
+  def this {
+    checkTranslation("error.parsing.hint.java_style_final_local", "Hint:")
+
+    test("fires for a Java-style `final Int x = 5` local declaration") {
+      val src = """
+class Main {
+public:
+  static def main(args: String[]): void {
+    final Int x = 5
+    IO::println(x)
+  }
+}
+"""
+      val msgs = messages(src, "test.on", 10, "\n")
+      // The substituted type and name are literal source text, identical in
+      // both bundles, so this assertion holds regardless of the JVM's default locale.
+      assert(msgs.contains("val x: Int = ..."), "expected the hint's `val x: Int = ...` example, got: " + msgs)
+    }
+  }
+}
+
+new JavaStyleFinalLocalHintI18nSpec().run()

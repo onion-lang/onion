@@ -1,0 +1,34 @@
+import { regression.HintSuite }
+
+/**
+ * The C++/C#-style `auto x = ...` type-inferred declaration hint
+ * (`SyntaxHintClassifier`'s `LeadingAutoDeclaration` case) must resolve
+ * through the bilingual `error.parsing.hint.*` bundle in both locales, like
+ * every other hint in that match -- see RustStyleMutDeclarationHintI18nSpec
+ * for the same pattern.
+ */
+class CppStyleAutoDeclarationHintI18nSpec extends HintSuite {
+public:
+  def this {
+    checkTranslation("error.parsing.hint.cpp_style_auto", "Hint:")
+
+    test("fires for a C++/C#-style `auto x = 5` declaration") {
+      val src = """
+class Main {
+public:
+  static def main(args: String[]): void {
+    auto x = 5
+    IO::println(x)
+  }
+}
+"""
+      val msgs = messages(src, "test.on", 10, "\n")
+      // The hint's `val`/`var` example text is literal source text, identical
+      // in both bundles, so this assertion holds regardless of the JVM's
+      // default locale.
+      assert(msgs.contains("val name"), "expected the hint's `val name = ...` example, got: " + msgs)
+    }
+  }
+}
+
+new CppStyleAutoDeclarationHintI18nSpec().run()

@@ -1,0 +1,95 @@
+import { regression.ShellSuite }
+
+/**
+ * A Java/C#-style import alias written before the target, `Foo = java.lang.Long`,
+ * instead of Onion's `java.lang.Long as Foo`. Import entries parse as a bare
+ * qualified name with an optional trailing `as alias`, so the parser reads the
+ * leading identifier as the start of that qualified name and trips on the `=`,
+ * expecting `.` to continue it -- never mentioning `as`.
+ */
+class JavaStyleImportAliasHintSpec extends ShellSuite {
+public:
+  def this {
+    // Java-style import alias
+    test("hints at `as` for `Foo = java.lang.Long;` inside an import block") {
+      val msgs = messages("""
+import {
+  Foo = java.lang.Long;
+}
+
+class Main {
+public:
+  static def main(args: String[]): Int {
+    return 0
+  }
+}
+""", "test.on", 10, "\n")
+      assert(msgs.contains("java.lang.Long as Foo"), "expected a hint mentioning `java.lang.Long as Foo`, got: " + msgs)
+    }
+
+    test("hints at `as` with no trailing semicolon") {
+      val msgs = messages("""
+import {
+  JLong = java.lang.Long
+}
+
+class Main {
+public:
+  static def main(args: String[]): Int {
+    return 0
+  }
+}
+""", "test.on", 10, "\n")
+      assert(msgs.contains("java.lang.Long as JLong"), "expected a hint mentioning `java.lang.Long as JLong`, got: " + msgs)
+    }
+
+    test("does not fire for the correct `as` alias form") {
+      val msgs = messages("""
+import {
+  java.lang.Long as JLong;
+}
+
+class Main {
+public:
+  static def main(args: String[]): Int {
+    return 0
+  }
+}
+""", "test.on", 10, "\n")
+      assert(msgs.isEmpty(), "expected no errors for the correct `as` alias form, got: " + msgs)
+    }
+
+    test("does not fire for an ordinary assignment statement") {
+      val msgs = messages("""
+class Main {
+public:
+  static def main(args: String[]): Int {
+    var x: Int = 0
+    x = 5
+    return x
+  }
+}
+""", "test.on", 10, "\n")
+      assert(msgs.isEmpty(), "expected no errors for an ordinary assignment statement, got: " + msgs)
+    }
+
+    test("does not fire for an unrelated `module foo = bar` mistake") {
+      // A malformed `module` declaration's expected-token set also lists `.` (among
+      // `;`, a newline, ...), since `module` parses a dotted qualified name too -- but
+      // as one option among several, never as the sole expected token the way an
+      // import entry's does. This guards against matching on that broader set.
+      val msgs = messages("""
+module foo = bar
+class Main {
+public:
+  static def main(args: String[]): Int {
+    return 0
+  }
+}
+""", "test.on", 10, "\n")
+      assert(!msgs.contains(" as "), "expected no import-alias hint for an unrelated `module` mistake, got: " + msgs)
+    }
+  }
+}
+
+new JavaStyleImportAliasHintSpec().run()

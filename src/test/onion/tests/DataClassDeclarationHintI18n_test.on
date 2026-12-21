@@ -1,0 +1,27 @@
+import { regression.HintSuite }
+
+/**
+ * The Kotlin-style `data class` declaration hint (`SyntaxHintClassifier`'s
+ * `DataClassDeclaration` case) must resolve through the bilingual
+ * `error.parsing.hint.*` bundle in both locales, like every other hint in
+ * that match -- see JsStyleLetHintI18nSpec for the same pattern.
+ */
+class DataClassDeclarationHintI18nSpec extends HintSuite {
+public:
+  def this {
+    checkTranslation("error.parsing.hint.data_class_declaration", "Hint:")
+
+    test("fires for a Kotlin-style `data class` declaration and drops val/var from the record hint") {
+      val src = """
+data class Point(val x: Int, val y: Int)
+"""
+      val msgs = messages(src, "test.on", 10, "\n")
+      // The substituted name and component list are literal source text (with
+      // `val`/`var` stripped), identical in both bundles, so this assertion
+      // holds regardless of the JVM's default locale.
+      assert(msgs.contains("record Point(x: Int, y: Int)"), "expected the hint's `record Point(x: Int, y: Int)` example, got: " + msgs)
+    }
+  }
+}
+
+new DataClassDeclarationHintI18nSpec().run()

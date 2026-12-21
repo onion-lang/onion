@@ -1,0 +1,30 @@
+import { regression.ShellSuite }
+
+/**
+ * A `void`-typed expression cannot be a collection element/key/value. It must be
+ * reported as an ordinary type error rather than crashing the compiler, which it
+ * previously did (I0000 "unknown boxed type" when Boxing tried to box `void`).
+ * Found by the mutation fuzzer.
+ */
+class VoidCollectionElementSpec extends ShellSuite {
+public:
+  def this {
+    test("rejects a void expression as a list element") {
+      assertFailure(-1, runScript("def main(args: String[]): void { val xs = [IO::println(\"x\")] }", "None"))
+    }
+
+    test("rejects a void expression as a map value") {
+      assertFailure(-1, runScript("def main(args: String[]): void { val m = [\"k\": IO::println(\"v\")] }", "None"))
+    }
+
+    test("rejects a void expression as a map key") {
+      assertFailure(-1, runScript("def main(args: String[]): void { val m = [IO::println(\"k\"): 1] }", "None"))
+    }
+
+    test("still accepts a normal list and map") {
+      assertSuccess(3, runScript("def main(args: String[]): Int { val xs = [1, 2, 3]\n return xs.size() }", "None"))
+    }
+  }
+}
+
+new VoidCollectionElementSpec().run()

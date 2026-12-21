@@ -1,0 +1,36 @@
+import { regression.ShellSuite }
+
+/**
+ * A foreach loop variable never reassigned in the body is effectively final, so
+ * a null / is check smart-casts it (issue #253, aspect 1) — just like an
+ * unassigned method parameter. Before, the loop variable was always mutable, so
+ * it was never narrowed: `x + 1` on a `List[Int?]` element silently
+ * string-concatenated ("101") and `2 * x` reported E0001. A loop variable that
+ * IS reassigned in the body stays mutable and is not narrowed.
+ */
+class ForeachNullableSmartCastSpec extends ShellSuite {
+public:
+  def this {
+    test("smart-casts a nullable-primitive foreach var after a null check (sum)") {
+      assertSuccess(40, runScript("def main(args: String[]): Int { val xs: List[Int?] = [10, null, 30]\n var sum = 0\n foreach x: Int? in xs { if x != null { sum += x } }\n return sum }", "None"))
+    }
+
+    test("does numeric addition (not string concat) on a narrowed foreach var") {
+      assertSuccess(11, runScript("def main(args: String[]): Int { val xs: List[Int?] = [10]\n var r = 0\n foreach x: Int? in xs { if x != null { r = x + 1 } }\n return r }", "None"))
+    }
+
+    test("allows multiplication with the narrowed foreach var as the right operand") {
+      assertSuccess(20, runScript("def main(args: String[]): Int { val xs: List[Int?] = [10]\n var r = 0\n foreach x: Int? in xs { if x != null { r = 2 * x } }\n return r }", "None"))
+    }
+
+    test("smart-casts a foreach var by an is-pattern") {
+      assertSuccess(2, runScript("def main(args: String[]): Int { val xs: List[Object] = [\"hi\"]\n var r = 0\n foreach o: Object in xs { if o is String { r = (o as String).length() } }\n return r }", "None"))
+    }
+
+    test("keeps a reassigned foreach loop variable mutable") {
+      assertSuccess(60, runScript("def main(args: String[]): Int { var s = 0\n foreach x: Int in [1, 2, 3] { x = x * 10\n s += x }\n return s }", "None"))
+    }
+  }
+}
+
+new ForeachNullableSmartCastSpec().run()

@@ -1,0 +1,25 @@
+import { regression.ShellSuite }
+
+/** A trailing-lambda call never lets an inherited private overload beat a public one (#3160). */
+class LambdaInheritedPrivateSpec extends ShellSuite {
+public:
+  def this {
+    // foo { v -> v } with a private and a public overload in the superclass
+    test("calls the public overload") {
+      val r = runScript("""class A {
+private:
+  def foo(f: Function1[Int, Int]): Int = 1
+public:
+  def foo(f: java.util.function.UnaryOperator[Object]): Int = 2
+}
+class B extends A {
+public:
+  def go(): Int = foo { v -> v }
+}
+def main(args: String[]): Int = new B().go()""", "None")
+      assertSuccess(2, r)
+    }
+  }
+}
+
+new LambdaInheritedPrivateSpec().run()

@@ -1,0 +1,52 @@
+import { regression.HintSuite }
+
+/**
+ * The elsif hint (`ControlFlowSyntaxHints`'s `RubyStyleElsif` case) must
+ * resolve through the bilingual `error.parsing.hint.*` bundle in both
+ * locales, like every other hint in that match -- see OldForInHintI18nSpec
+ * for the motivating regression.
+ */
+class RubyStyleElsifHintI18nSpec extends HintSuite {
+public:
+  def this {
+    checkTranslation("error.parsing.hint.elsif_not_supported", "Hint:")
+
+    test("fires for a Ruby-style `elsif` clause") {
+      val src = """
+class Main {
+public:
+  static def main(args: String[]): Int {
+    val x = 1
+    if x == 1 {
+      IO::println("one")
+    } elsif x == 2 {
+      IO::println("two")
+    }
+    return 0
+  }
+}
+"""
+      val msgs = messages(src, "test.on", 10, "\n")
+      // The example code shown in the hint is literal, identical in both bundles,
+      // so this assertion holds regardless of the JVM's default locale.
+      assert(msgs.contains("else if"), "expected the hint's `else if` example, got: " + msgs)
+    }
+
+    test("does not fire when `elsif` is merely an identifier elsewhere on the error line") {
+      val src = """
+class Main {
+public:
+  static def main(args: String[]): Int {
+    foo bar; val elsif = 1
+    return 0
+  }
+}
+"""
+      val msgs = messages(src, "test.on", 10, "\n")
+      assert(!msgs.contains("else if"), "hint should not fire for an unrelated `elsif` identifier, got: " + msgs)
+      assert(msgs.contains("foo(...)"), "expected the missing-call-parens hint instead, got: " + msgs)
+    }
+  }
+}
+
+new RubyStyleElsifHintI18nSpec().run()

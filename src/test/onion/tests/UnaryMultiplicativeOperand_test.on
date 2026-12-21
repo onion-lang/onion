@@ -1,0 +1,32 @@
+import { regression.ShellSuite }
+
+/**
+ * The right operand of `*`, `/`, `%` may be a unary-prefixed expression, so
+ * `7 * -3`, `7 / -3`, and `7 % -3` parse (they used to be syntax errors; only the
+ * additive operators accepted a unary-minus operand). Left-associativity and
+ * precedence are unchanged.
+ */
+class UnaryMultiplicativeOperandSpec extends ShellSuite {
+public:
+  def this {
+    test("parses a negative right operand of %") {
+      assertSuccess(1, runScript("def main(args: String[]): Int { return 7 % -3 }", "None"))
+    }
+
+    test("parses a negative right operand of * and /") {
+      assertSuccess(-21, runScript("def main(args: String[]): Int { return 7 * -3 }", "None"))
+      assertSuccess(-2, runScript("def main(args: String[]): Int { return 7 / -3 }", "None"))
+    }
+
+    test("keeps * / % left-associative") {
+      assertSuccess(5, runScript("def main(args: String[]): Int { return 100 / 10 / 2 }", "None"))
+      assertSuccess(2, runScript("def main(args: String[]): Int { return 20 % 7 % 4 }", "None"))
+    }
+
+    test("keeps multiplicative-over-additive precedence") {
+      assertSuccess(14, runScript("def main(args: String[]): Int { return 2 + 3 * 4 }", "None"))
+    }
+  }
+}
+
+new UnaryMultiplicativeOperandSpec().run()

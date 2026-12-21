@@ -1,0 +1,35 @@
+import { regression.HintSuite }
+
+/**
+ * A Go-style prefix `defer expr` statement (`ControlFlowSyntaxHints`'s
+ * `LeadingDeferStatement` case) must resolve through the bilingual `error.parsing.hint.*`
+ * bundle in both locales, like every other hint in that family -- see
+ * AwaitStatementHintI18nSpec for the same pattern. Onion has no `defer` statement, so
+ * the previous generic "missing call parens" fallback (suggesting the nonsensical
+ * `defer(...)`) was actively misleading.
+ */
+class DeferStatementHintI18nSpec extends HintSuite {
+public:
+  def this {
+    checkTranslation("error.parsing.hint.defer_not_supported", "Hint:")
+
+    test("fires for a Go-style prefix `defer expr` statement") {
+      val src = """
+class Main {
+public:
+  static def main(args: String[]): void {
+    val f = "x"
+    defer f.length
+  }
+}
+"""
+      val msgs = messages(src, "test.on", 10, "\n")
+      // The substituted expression is literal source text, identical in both
+      // bundles, so this assertion holds regardless of the JVM's default locale.
+      assert(msgs.contains("finally { f.length }"), "expected the hint's `try`/`finally` example, got: " + msgs)
+      assert(!msgs.contains("defer(f.length)"), "the misleading missing-call-parens fallback should not fire, got: " + msgs)
+    }
+  }
+}
+
+new DeferStatementHintI18nSpec().run()

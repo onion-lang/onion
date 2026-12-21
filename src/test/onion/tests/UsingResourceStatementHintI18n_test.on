@@ -1,0 +1,39 @@
+import { regression.HintSuite }
+
+/**
+ * The `using`-resource-statement hint (`SyntaxHintClassifier`'s
+ * `UsingResourceStatement` case) must resolve through the bilingual
+ * `error.parsing.hint.*` bundle in both locales, like every other hint in
+ * that match -- see JsStyleLetHintI18nSpec for the same pattern.
+ */
+class UsingResourceStatementHintI18nSpec extends HintSuite {
+public:
+  def this {
+    checkTranslation("error.parsing.hint.using_resource_statement", "Hint:")
+
+    test("fires for a C#/Python-style `using r = new Res() { ... }` statement") {
+      val src = """
+class Res {
+public:
+  def this { }
+  def close: void { }
+}
+class Main {
+public:
+  static def main(args: String[]): void {
+    using r = new Res() {
+      IO::println("using")
+    }
+  }
+}
+"""
+      val msgs = messages(src, "test.on", 10, "\n")
+      // The substituted variable name and expression are literal source text,
+      // identical in both bundles, so this assertion holds regardless of the
+      // JVM's default locale.
+      assert(msgs.contains("try (val r = new Res())"), "expected the hint's `try (val r = new Res())` example, got: " + msgs)
+    }
+  }
+}
+
+new UsingResourceStatementHintI18nSpec().run()

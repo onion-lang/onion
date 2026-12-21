@@ -15,7 +15,7 @@ final class CallTyping extends CallTypingContext {
   val pass: TypingBody
   val host: BodyHost
   val fallback: MethodCallFallbackSupport
-  val retyping: ArgumentExpectedTypeRetyping
+  val retyping: ArgumentRetyping
   val arguments: OnionCallArguments
   val builder: OnionInvocationBuilder
   val logic: OnionMethodCallLogic
@@ -37,7 +37,7 @@ public:
     this.pass = pass
     this.host = host
     fallback = new MethodCallFallbackSupport(state, this)
-    retyping = new ArgumentExpectedTypeRetyping(state, this)
+    retyping = new OnionArgumentRetyping(new RetypingHost(state, this))
     arguments = new OnionCallArguments(ctx, pass)
     builder = new OnionInvocationBuilder(new InvocationBuilderHost(state, this))
     logic = new OnionMethodCallLogic(this, ctx, fallback)
@@ -58,7 +58,7 @@ public:
   def typing(): Typing = state
   def bodyContext(): BodyTypingContext = ctx
   def body(): TypingBody = pass
-  def argumentRetyping(): ArgumentExpectedTypeRetyping = retyping
+  def argumentRetyping(): ArgumentRetyping = retyping
   def methodCallFallbackSupport(): MethodCallFallbackSupport = fallback
   def callArguments(): CallArgumentOps = arguments
   def invocations(): InvocationBuilder = builder

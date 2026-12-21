@@ -901,7 +901,7 @@ public:
       val maybe: TypedAST.Term? = p
       if maybe == null { known.add(null) } else { known.add((maybe as TypedAST.Term).`type`()) }
     }
-    return new scala.Tuple4[Object, Object, Object?, Object](targetType, scalaList(known), expected, context.typingViewFor(mentionedNames.of(node.args())))
+    return new scala.Tuple4[Object, Object, Object?, Object](targetType, scalaList(known), expected, context.typingViewFor(mentionedNames.of(node.argsList())))
   }
   /** The fits whose lambdas' void/value shapes fit their SAMs, when only SAM conversions fit. */
   def shapedByLambdas(fits: TypedAST.ExtensionMethodDefinition[], expectedArgs: Object[], untypedClosureIndices: Int[],

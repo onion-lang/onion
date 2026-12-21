@@ -3,8 +3,11 @@ module onion.compiler
 import {
   java.util.ArrayList
   java.util.HashSet
-  onion.compiler.rewrite.Glue
-  scala.collection.immutable.List as SList
+}
+
+/** Receives the direct children of a node, in source order. */
+interface NodeVisitor {
+  def visit(node: AST.Node): void
 }
 
 /**
@@ -15,22 +18,15 @@ import {
  *   - `closures` lists the closures in a node, outermost only;
  *   - `captured` names the variables those closures capture, which typing then keeps in
  *     a box.
- *
- * They answer exactly as `onion.compiler.ASTWalk` and `onion.compiler.CapturedVariableScanner`,
- * the Scala code they replace, which stays as the stand-in for a compiler built without
- * this class.
- *
- * This file is compiled after the Scala and Java sources (docs/design/self-hosting-bootstrap.md,
- * "late sources"), so it may use every class of the compiler and the whole language.
  */
-final class OnionAstScans conforms AstScans {
+final class OnionAstScans {
 public:
   def this {}
 
   def visitChildren(node: AST.Node, visitor: NodeVisitor): void {
     select node {
       case n is AST.BlockExpression:
-        each(n.elements(), visitor)
+        each(n.elementsList(), visitor)
       case n is AST.IfExpression:
         visitor.visit(n.condition())
         visitor.visit(n.thenBlock())
@@ -58,23 +54,23 @@ public:
         visitor.visit(n.term())
       case n is AST.MethodCall:
         if n.target() != null { visitor.visit(n.target()) }
-        each(n.args(), visitor)
+        each(n.argsList(), visitor)
       case n is AST.UnqualifiedMethodCall:
-        each(n.args(), visitor)
+        each(n.argsList(), visitor)
       case n is AST.StaticMethodCall:
-        each(n.args(), visitor)
+        each(n.argsList(), visitor)
       case n is AST.SuperMethodCall:
-        each(n.args(), visitor)
+        each(n.argsList(), visitor)
       case n is AST.NewObject:
-        each(n.args(), visitor)
+        each(n.argsList(), visitor)
       case n is AST.NewArray:
-        each(n.args(), visitor)
+        each(n.argsList(), visitor)
       case n is AST.NewArrayWithValues:
-        each(n.values(), visitor)
+        each(n.valuesList(), visitor)
       case n is AST.ListLiteral:
-        each(n.elements(), visitor)
+        each(n.elementsList(), visitor)
       case n is AST.MapLiteral:
-        foreach entry in Glue::list(n.entries()) {
+        foreach entry in n.entriesList() {
           visitor.visit(entry._1())
           visitor.visit(entry._2())
         }
@@ -89,33 +85,33 @@ public:
       case n is AST.ThrowExpression:
         visitor.visit(n.target())
       case n is AST.TryExpression:
-        each(n.resources(), visitor)
+        each(n.resourcesList(), visitor)
         visitor.visit(n.tryBlock())
-        foreach clause in Glue::list(n.recClauses()) { visitor.visit(clause._2()) }
+        foreach clause in n.recClausesList() { visitor.visit(clause._2()) }
         if n.finBlock() != null { visitor.visit(n.finBlock()) }
       case n is AST.SynchronizedExpression:
         visitor.visit(n.condition())
         visitor.visit(n.block())
       case n is AST.SelectExpression:
         visitor.visit(n.condition())
-        foreach branch in Glue::list(n.cases()) {
+        foreach branch in n.casesList() {
           each(branch._1(), visitor)
           visitor.visit(branch._2())
         }
         if n.elseBlock() != null { visitor.visit(n.elseBlock()) }
       case n is AST.StringInterpolation:
-        each(n.expressions(), visitor)
+        each(n.expressionsList(), visitor)
       // `f = value` in a call's argument list: a lambda in `value` captures like a positional one (#3021).
       case n is AST.NamedArgument:
         visitor.visit(n.value())
       // Every node below has children too; a missing case hid a lambda from the capture scan (#3024).
       case n is AST.SafeMethodCall:
         visitor.visit(n.target())
-        each(n.args(), visitor)
+        each(n.argsList(), visitor)
       case n is AST.SafeMemberSelection:
         visitor.visit(n.target())
       case n is AST.TraitMethodCall:
-        each(n.args(), visitor)
+        each(n.argsList(), visitor)
       case n is AST.DoWhileExpression:
         visitor.visit(n.block())
         visitor.visit(n.condition())
@@ -131,11 +127,11 @@ public:
         visitor.visit(n.pattern())
         visitor.visit(n.guard())
       case n is AST.DestructuringPattern:
-        each(n.bindings(), visitor)
+        each(n.bindingsList(), visitor)
       case n is AST.YieldStatement:
         visitor.visit(n.expr())
       case n is AST.DoExpression:
-        foreach statement in Glue::list(n.statements()) {
+        foreach statement in n.statementsList() {
           if statement is AST.Node { visitor.visit(statement as AST.Node) }
         }
       case n is AST.DoBinding:
@@ -146,6 +142,13 @@ public:
         // Literals, identifiers, closures: no children to visit.
         return
     }
+  }
+
+  /** Identifier spellings among the executable children, including the root. */
+  def idNames(node: AST.Node): java.util.Set[String] {
+    val names = new HashSet[String]()
+    new IdentifierSearch(this, names).visit(node)
+    return names
   }
 
   def closures(node: AST.Node): java.util.List[AST.ClosureExpression] {
@@ -173,7 +176,7 @@ public:
     foreach element in elements {
       foreach closure in closures(element) {
         val own = new HashSet[String]()
-        foreach arg in Glue::list(closure.args()) { own.add(arg.name()) }
+        foreach arg in closure.argsList() { own.add(arg.name()) }
         foreach name in references(closure.body(), new HashSet[String]()) {
           if !own.contains(name) && !parameterNames.contains(name) { names.add(name) }
         }
@@ -194,8 +197,8 @@ public:
   }
 
 private:
-  def each[T](nodes: SList[T], visitor: NodeVisitor): void {
-    foreach node in Glue::list(nodes) { visitor.visit(node as AST.Node) }
+  def each[T](nodes: java.util.List[T], visitor: NodeVisitor): void {
+    foreach node in nodes { visitor.visit(node as AST.Node) }
   }
 }
 
@@ -227,7 +230,7 @@ public:
     } else if node is AST.TryExpression {
       val attempt = node as AST.TryExpression
       visit(attempt.tryBlock())
-      foreach clause in Glue::list(attempt.recClauses()) { visit(clause._2()) }
+      foreach clause in attempt.recClausesList() { visit(clause._2()) }
       if attempt.finBlock() != null { visit(attempt.finBlock()) }
     } else {
       scans.visitChildren(node, this)
@@ -268,7 +271,7 @@ public:
     } else if node is AST.ClosureExpression {
       val closure = node as AST.ClosureExpression
       val inner = new HashSet[String](excluded)
-      foreach arg in Glue::list(closure.args()) { inner.add(arg.name()) }
+      foreach arg in closure.argsList() { inner.add(arg.name()) }
       val nested = scans.references(closure.body(), inner)
       result.addAll(nested)
       relayed.addAll(nested)
@@ -281,8 +284,8 @@ public:
     } else if node is AST.TryExpression {
       val attempt = node as AST.TryExpression
       // A catch binding is local to the closure body, and so is a resource (#2164).
-      foreach clause in Glue::list(attempt.recClauses()) { declared.add(clause._1().name()) }
-      foreach resource in Glue::list(attempt.resources()) {
+      foreach clause in attempt.recClausesList() { declared.add(clause._1().name()) }
+      foreach resource in attempt.resourcesList() {
         declared.add(resource.name())
         if resource.init() != null { visit(resource.init()) }
       }
@@ -301,5 +304,13 @@ public:
 private:
   def note(name: String): void {
     if !excluded.contains(name) { result.add(name) }
+  }
+}
+
+final class IdentifierSearch(val scans: OnionAstScans, val names: HashSet[String]) conforms NodeVisitor {
+public:
+  def visit(node: AST.Node): void {
+    if node is AST.Id { names.add((node as AST.Id).name()) }
+    scans.visitChildren(node, this)
   }
 }

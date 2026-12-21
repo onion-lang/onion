@@ -5,14 +5,15 @@ import java.nio.charset.StandardCharsets
 import java.nio.file.{Files, Path}
 
 import onion.compiler.StandIns
+import scala.jdk.CollectionConverters.*
 import org.scalatest.funsuite.AnyFunSuite
 import org.scalatest.matchers.should.Matchers
 
 /**
  * `onionc` and `onion script.on` are written in Onion (`OnionCompilerFrontend.on`,
- * `OnionScriptRunner.on`); the Scala `CompilerFrontend` and `ScriptRunner` bodies stay as the
- * stand-in (docs/design/self-hosting-cli.md). Each command line here runs both ways and must
- * give the same exit code, stdout, stderr and files.
+ * `OnionScriptRunner.on`), with no Scala stand-in left (docs/design/self-hosting-cli.md). Each
+ * command line here still runs twice, the second time under `StandIns.run`, and must give the
+ * same exit code, stdout, stderr and files: the two runs must not disturb each other.
  */
 class FrontEndsParitySpec extends AnyFunSuite with Matchers:
   private final case class Run(exitCode: Int, out: String, err: String)
@@ -42,7 +43,8 @@ class FrontEndsParitySpec extends AnyFunSuite with Matchers:
     file
 
   test("the shipped compiler has the front ends written in Onion"):
-    FrontEnds.instance.getClass.getName shouldBe "onion.tools.OnionFrontEnds"
+    classOf[CompilerFrontend].getProtectionDomain.getCodeSource should not be null
+    classOf[ScriptRunner].getDeclaredMethods.map(_.getName) should contain ("prepare")
 
   test("onionc: usage, version and rejected command lines"):
     bothWays(CompilerFrontend.runCommandLine(Array("--help"))).out should include("Usage: onionc")
@@ -86,9 +88,11 @@ class FrontEndsParitySpec extends AnyFunSuite with Matchers:
 
   test("onion: prepare and execute, as the daemon splits them"):
     val script = source("IO::println(\"split\")\n").toString
-    val prepared = new ScriptRunner().prepare(Array(script)).toOption.get
-    val viaScala = StandIns.run(new ScriptRunner().prepare(Array(script))).toOption.get
+    val prepared = new ScriptRunner().prepare(Array(script)).prepared
+    val viaScala = StandIns.run(new ScriptRunner().prepare(Array(script))).prepared
     prepared.scriptName shouldBe viaScala.scriptName
-    prepared.classes.map(_.className) shouldBe viaScala.classes.map(_.className)
+    prepared.classes.asScala.map(_.className) shouldBe viaScala.classes.asScala.map(_.className)
     bothWays(new ScriptRunner().execute(prepared)) shouldBe Run(0, "split" + System.lineSeparator(), "")
-    new ScriptRunner().prepare(Array.empty).left.toOption shouldBe Some(-1)
+    val nothing = new ScriptRunner().prepare(Array.empty)
+    nothing.prepared shouldBe null
+    nothing.exitCode shouldBe -1

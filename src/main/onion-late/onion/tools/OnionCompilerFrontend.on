@@ -99,7 +99,7 @@ public:
     // reads them: their union joins the compile classpath (after -classpath).
     val jars = dependencyJars(params, (baseConfig as CompilerConfig).encoding())
     if jars == null { return -1 }
-    val config = FrontEndGlue::withJars(baseConfig as CompilerConfig, jars as List[String])
+    val config = CompilerConfig::withJars(baseConfig as CompilerConfig, jars as List[String])
     val result = OnionCompilerOptions::compile(config, params.toArray(new String[0]))
     if !OnionCompilerOptions::report(config, result, options.containsKey(OnionCompilerOptions::SHOW_EFFECTS)) { return -1 }
     return if generateFiles(CollectionConverters::asJava(result.classes())) { 0 } else { -1 }

@@ -1,0 +1,68 @@
+module onion.tools.daemon
+
+import {
+  java.util.ArrayList
+  onion.compiler.CompiledClass
+  onion.tools.CompilerFrontend
+  onion.tools.ScriptRunner
+}
+
+/**
+ * What the compile daemon (a stage 0 source: `src/main/onion/onion/tools/daemon/`) runs for a
+ * request: `onionc` and the compile half of `onion`. The daemon loads this class by name and
+ * captures `System.out`/`System.err` around each call; Scala's `Console` is pointed at the
+ * captured streams too, since it does not follow `System.setOut`.
+ */
+final class CompilerWork conforms DaemonWork {
+public:
+  def this { }
+
+  def compile(args: String[]): Int {
+    val out = System::out
+    val err = System::err
+    val code: Object = scala.Console::withOut(out, () -> scala.Console::withErr(err, () -> CompilerFrontend::runCommandLine(args) as Object))
+    return (code as Integer).intValue()
+  }
+
+  def compileScript(args: String[]): ScriptOutcome {
+    val out = System::out
+    val err = System::err
+    val outcome: Object = scala.Console::withOut(out, () -> scala.Console::withErr(err, () -> prepareScript(args) as Object))
+    return outcome as ScriptOutcome
+  }
+
+  static def prepareScript(args: String[]): ScriptOutcome {
+    var verbose = false
+    val rest = new ArrayList[String]()
+    foreach a in args {
+      if a == "--verbose" { verbose = true } else { rest.add(a) }
+    }
+    val array = new String[rest.size()]
+    for var i: Int = 0; i < array.length; i++ { array[i] = rest[i] }
+    val preparation = new ScriptRunner().prepare(array, verbose)
+    val prepared: ScriptRunner.Prepared? = preparation.prepared()
+    if prepared == null { return new ScriptOutcome(preparation.exitCode(), null) }
+    return new ScriptOutcome(0, bundle(prepared!!))
+  }
+
+  /** The classes a script compile produced, as they cross the daemon's socket. */
+  static def bundle(prepared: ScriptRunner.Prepared): ClassBundle {
+    val classPath = new String[prepared.classPath().size()]
+    for var i: Int = 0; i < classPath.length; i++ { classPath[i] = prepared.classPath()[i] }
+    val classes = new BundledClass[prepared.classes().size()]
+    for var i: Int = 0; i < classes.length; i++ {
+      val c = prepared.classes()[i]
+      classes[i] = new BundledClass(c.className(), c.outputPath(), c.content())
+    }
+    return new ClassBundle(prepared.scriptName(), classPath, classes)
+  }
+
+  /** What `onion` runs from a bundle the daemon sent back. */
+  static def prepared(bundle: ClassBundle, scriptArgs: String[]): ScriptRunner.Prepared {
+    val classPath = new ArrayList[String]()
+    foreach entry in bundle.classPath() { classPath.add(entry) }
+    val classes = new ArrayList[CompiledClass]()
+    foreach c in bundle.classes() { classes.add(new CompiledClass(c.className(), c.outputPath() as String, c.content())) }
+    return new ScriptRunner.Prepared(bundle.scriptName(), classPath, classes, scriptArgs)
+  }
+}

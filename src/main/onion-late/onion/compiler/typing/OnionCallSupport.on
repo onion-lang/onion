@@ -1190,7 +1190,7 @@ public:
   }
   def closureArgs(c: AST.ClosureExpression): java.util.List[AST.Argument] = CollectionConverters::asJava(c.args())
   def sourceForm(t: TypedAST.Type): String = TypeFormatting::sourceForm(t)
-  def isByte(t: TypedAST.Type): Boolean = t === TypedAST.BasicType::BYTE()
+  def isByte(t: TypedAST.Type): Boolean = t === TypedAST.BasicType::BYTE
   def ambiguousCallArguments(argTypes: TypedAST.Type[], firstVararg: Boolean, secondVararg: Boolean): Object =
     CallSupportGlue::ambiguousCallArguments(argTypes, firstVararg, secondVararg)
   def hexDigitBHint(): Object = CallReachParts::scalaObject("onion.compiler.SemanticErrorReporter$HexDigitBHint$")

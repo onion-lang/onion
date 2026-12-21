@@ -587,9 +587,9 @@ final class OnionBlockElements {
       return host.nop(node.location())
     }
     val collectionType = collection.`type`()
-    val collectionVar = new onion.compiler.locals.ClosureLocalBinding(0, context.add(context.newName(), collectionType), collectionType, true, false)
+    val collectionVar = new onion.compiler.ClosureLocalBinding(0, context.add(context.newName(), collectionType), collectionType, true, false)
     if collection.isArrayType() {
-      val counter = new onion.compiler.locals.ClosureLocalBinding(0, context.add(context.newName(), host.intType()), host.intType(), true, false)
+      val counter = new onion.compiler.ClosureLocalBinding(0, context.add(context.newName(), host.intType()), host.intType(), true, false)
       val init = host.block(pair(host.assign(collectionVar, collection), host.assign(counter, host.intValue(0))))
       // The index increment is the loop's update, so `continue` still advances (#2940).
       val element = arrayElementAs(host.indexRef(collectionVar, host.ref(counter)), elementVar.tp())
@@ -603,7 +603,7 @@ final class OnionBlockElements {
       return host.nop(node.location())
     }
     val iteratorType = host.load("java.util.Iterator")
-    val iteratorVar = new onion.compiler.locals.ClosureLocalBinding(0, context.add(context.newName(), asType(iteratorType)), asType(iteratorType), true, false)
+    val iteratorVar = new onion.compiler.ClosureLocalBinding(0, context.add(context.newName(), asType(iteratorType)), asType(iteratorType), true, false)
     val mIterator = host.findMethod(node.collection(), collectionType as TypedAST.ObjectType, "iterator")
     val mNext = host.findMethod(node.collection(), iteratorType, "next")
     val mHasNext = host.findMethod(node.collection(), iteratorType, "hasNext")
@@ -637,7 +637,7 @@ final class OnionBlockElements {
           val rt = resourceType as TypedAST.Type
           // In scope for the try block even when its type is wrong.
           val index = context.add(resource.name(), rt, false)
-          val binding = new onion.compiler.locals.ClosureLocalBinding(0, index, rt, false, false)
+          val binding = new onion.compiler.ClosureLocalBinding(0, index, rt, false, false)
           if isNullable(rt) {
             host.report(host.NULLABLE_MEMBER_ACCESS(), resource, two(nullable(rt).displayName(), "resource"))
           } else if TypingGlue::isSuperType(asType(autoCloseable), rt) {

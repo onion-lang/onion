@@ -84,14 +84,14 @@ class TypingSessionSpec extends AnyFunSpec with Diagrams {
 
       val container = ClassDefinition.newClass(location, Modifier.PUBLIC, "example.ExtensionContainer", typing.rootClass, Array.empty[ClassType])
       val extensionMethod = new TypedAST.ExtensionMethodDefinition(
-        location = location,
-        modifier = Modifier.PUBLIC | Modifier.STATIC,
-        receiverType = typing.rootClass,
-        containerClass = container,
-        name = "ext",
-        arguments = Array.empty,
-        returnType = typing.rootClass,
-        block = null
+        location,
+        Modifier.PUBLIC | Modifier.STATIC,
+        typing.rootClass,
+        container,
+        "ext",
+        Array.empty,
+        typing.rootClass,
+        null
       )
 
       typing.session.activate(unit1)

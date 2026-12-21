@@ -32,10 +32,10 @@ final class ClassInitializerHost(body: TypingBody) {
   def typed(init: AST.Expression, context: LocalContext, expected: Type): Term = body.typed(init, context, expected).orNull
   /** The value converted to the field's type; null when it does not fit (reported). */
   def assignable(node: AST.Node, expected: Type, term: Term): Term = body.processAssignable(node, expected, term)
-  def initializer(frame: LocalFrame, store: ActionStatement): ActionStatement = new FieldInitializerBlock(frame, store)
+  def initializer(frame: LocalFrame, store: ActionStatement): ActionStatement = new FieldInitializerBlock(frame, Seq(store))
   def constructorsOf(classDef: ClassDefinition): Array[ConstructorRef] = classDef.constructors.toArray
   def setBlock(ctor: ConstructorDefinition, statements: java.util.List[ActionStatement]): Unit =
-    ctor.block = new StatementBlock(statements.asScala.toSeq*)
+    ctor.setBlock(new StatementBlock(statements))
 }
 
 /** What the top-level code written in Onion asks of the typing in progress, and the body pass's steps it hands declarations to. */

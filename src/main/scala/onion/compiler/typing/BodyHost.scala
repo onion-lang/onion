@@ -251,8 +251,8 @@ final class BodyHost(bodyContext: TypingBodyContext, body: TypingBody) {
   def isLaterParameter(context: LocalContext, name: String): Boolean = context.laterParameterNames.contains(name)
   def localRef(bind: ClosureLocalBinding, knownNonNull: Boolean, elementsNonNull: Boolean): Term = {
     val ref = new RefLocal(bind)
-    ref.knownNonNull = knownNonNull
-    ref.elementsNonNull = elementsNonNull
+    ref.setKnownNonNull(knownNonNull)
+    ref.setElementsNonNull(elementsNonNull)
     ref
   }
   def staticFieldRef(location: Location, owner: AnyRef, field: FieldRef): Term =

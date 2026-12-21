@@ -174,7 +174,7 @@ public:
 }
 
 /**
- * What the build may run, and how long it waits (#2601, `docs/design/contracts.md` §6).
+ * What the build may run, and how long it waits (#2601, `docs/design/contracts.md` `6).
  *
  * The build runs user code for a closed or sampled predicate, for an `E0112` replay and for a
  * `Shape` round-trip. It may only when the code's inferred effects are at most `mutate`:

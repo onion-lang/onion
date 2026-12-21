@@ -83,7 +83,7 @@ final class OnionDuplicationChecks conforms DuplicationCheckers {
   static def isNullable(x: Object): Boolean = x is TypedAST.NullableType
   static def inner(x: Object): TypedAST.Type = (x as TypedAST.NullableType).innerType()
   static def isBasic(x: Object): Boolean = x is TypedAST.BasicType
-  static def isVoid(x: Object): Boolean = x === TypedAST.BasicType::VOID()
+  static def isVoid(x: Object): Boolean = x === TypedAST.BasicType::VOID
 
   /** A primitive that has a box: any but `void`. */
   static def isBoxable(x: Object): Boolean = isBasic(x) && !isVoid(x)

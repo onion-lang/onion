@@ -118,8 +118,8 @@ final class LoweringHost(typing: Typing, bodyContext: TypingBodyContext, body: T
 
   // The typed tree, built as the stand-in builds it.
   def nop(location: Location): ActionStatement = new NOP(location)
-  def block(statements: Array[ActionStatement]): ActionStatement = new StatementBlock(statements.toIndexedSeq*)
-  def blockAt(location: Location, statements: Array[ActionStatement]): ActionStatement = new StatementBlock(location, statements.toIndexedSeq*)
+  def block(statements: Array[ActionStatement]): ActionStatement = new StatementBlock(null, statements)
+  def blockAt(location: Location, statements: Array[ActionStatement]): ActionStatement = new StatementBlock(location, statements)
   def breakStatement(location: Location, label: String): ActionStatement = new Break(location, label)
   def continueStatement(location: Location, label: String): ActionStatement = new Continue(location, label)
   def ifStatement(condition: Term, thenStatement: ActionStatement, elseStatement: ActionStatement): ActionStatement =

@@ -37,7 +37,7 @@ trait ClassLookup {
  * Keep the constructor and by-name API available while TypedAST and the checker
  * compile before the late sources. No class information is stored here.
  */
-class ClassTable(classPath: String, parent: Option[ClassTable] = None) {
+class ClassTable(classPath: String, parent: Option[ClassTable] = None) extends TypedAST.ArrayLoader {
   private[compiler] val implementation: ClassLookup =
     ClassTable.create(this, classPath, parent.map(_.implementation).orNull)
   export implementation.{erasedParamsOf as _, specializedArgsOf as _, specializedArgsIfKnown as _, *}

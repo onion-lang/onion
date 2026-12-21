@@ -76,7 +76,7 @@ final class ClosureHost(typing: Typing, bodyContext: TypingBodyContext, body: Ty
       new SetLocal(arg.location, 0, index, argType, new RefLocal(arg.location, 0, from.index, argType)))
   /** A parameter bound at its erased type re-read at the type the target gives it. */
   def castParameter(bind: ClosureLocalBinding, erased: Type, desired: Type): ActionStatement = {
-    val rawBind = LocalContext.factory.binding(bind.frameIndex, bind.index, erased, bind.isMutable, false)
+    val rawBind = new ClosureLocalBinding(bind.frameIndex, bind.index, erased, bind.isMutable, false)
     new ExpressionActionStatement(new SetLocal(bind, new AsInstanceOf(new RefLocal(rawBind), desired)))
   }
   /** The method a lambda implements, with its own parameter types and the target's result. */
@@ -93,9 +93,9 @@ final class ClosureHost(typing: Typing, bodyContext: TypingBodyContext, body: Ty
   def newClosure(tp: ClassType, method: Method, block: ActionStatement, mayContainTry: Boolean,
                  producesOnlyNull: Boolean, context: LocalContext): Term = {
     val result = new NewClosure(tp, method, block)
-    result.mayContainTry = mayContainTry
-    result.producesOnlyNull = producesOnlyNull
-    result.frame_=(context.getContextFrame)
+    result.setMayContainTry(mayContainTry)
+    result.setProducesOnlyNull(producesOnlyNull)
+    result.setFrame(context.getContextFrame)
     result
   }
 

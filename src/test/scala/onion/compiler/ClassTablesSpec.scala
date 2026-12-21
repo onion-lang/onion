@@ -56,3 +56,14 @@ class ClassTablesSpec extends AnyFunSuite:
     assert(first.loadDottedOrNull("java.util.Map.Entry") eq first.loadRequired("java.util.Map$Entry"))
     assert(first.load("java.lang.DoesNotExist").isEmpty)
     assert(first.loadOrNull("java.lang.DoesNotExist") == null)
+
+  test("a compiler source under onion.* cannot seed the next run's shared array cache"):
+    val name = "onion.compiler.RecompiledComponent"
+    val first = TypedAST.ClassDefinition.newClass(0, name)
+    val next = TypedAST.ClassDefinition.newClass(0, name)
+    val table = ClassTable.shared
+    val a = table.loadArray(first, 1)
+    val b = table.loadArray(next, 1)
+    assert(a.component eq first)
+    assert(b.component eq next)
+    assert(a ne b)

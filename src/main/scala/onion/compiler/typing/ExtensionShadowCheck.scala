@@ -19,7 +19,7 @@ private[typing] object ExtensionShadowCheck {
       val shadowedBy = MethodResolution.candidatesOf(receiver, method.name, typing.table_).find { existing =>
         !Modifier.isStatic(existing.modifier) &&
         existing.arguments.length == arity &&
-        existing.arguments.indices.forall(i => paramAssignable(typing, existing.arguments(i), method.arguments(i)))
+        existing.arguments.indices.forall(i => paramAssignable(typing, existing.arguments()(i), method.arguments()(i)))
       }
       shadowedBy.foreach { _ =>
         typing.warningReporter_.setSourceFile(typing.unit_.sourceFile)

@@ -115,10 +115,10 @@ object AsmRefs {
         }
         dictionary match {
           case a: TypedAST.AppliedClassType if a.typeArguments.length == 1 =>
-            a.typeArguments(0) match {
+            a.typeArguments()(0) match {
               case tv: TypedAST.TypeVariableType =>
                 val at = tps.indexWhere(_.name == tv.name)
-                if (at >= 0) tps(at) = tps(at).copy(constraints = tps(at).constraints :+ a.raw)
+                if (at >= 0) tps(at) = tps(at).copy(tps(at).name, tps(at).upperBound, tps(at).nullability, tps(at).constraints :+ a.raw)
               case _ =>
             }
           case _ =>
@@ -157,7 +157,7 @@ object AsmRefs {
       val base = if (dictionaryIndices.isEmpty) classFileDefaults.getOrElse(super.argumentsWithDefaults) else withDefaults
       if (!onionCompiled) base
       else parameterNames() match {
-        case Some(names) if names.length == base.length => base.zip(names).map { case (a, n) => a.copy(name = n) }
+        case Some(names) if names.length == base.length => base.zip(names).map { case (a, n) => a.copy(n, a.argType, a.defaultValue) }
         case _ => base
       }
     }

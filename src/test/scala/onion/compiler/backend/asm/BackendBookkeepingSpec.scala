@@ -69,9 +69,9 @@ class BackendBookkeepingSpec extends AnyFunSpec {
     val params = Array.fill(rnd.nextInt(4))(kinds(rnd.nextInt(kinds.length)))
     val isStatic = rnd.nextBoolean()
     val gen = MethodEmitter.newGenerator(cw, if (isStatic) Opcodes.ACC_STATIC else 0, "f", AsmType.VOID_TYPE, params)
-    val binding = onion.compiler.LocalContext.factory.binding(0, 5, TypedAST.BasicType.INT, false, rnd.nextBoolean())
+    val binding = new onion.compiler.ClosureLocalBinding(0, 5, TypedAST.BasicType.INT, false, rnd.nextBoolean())
     val locals =
-      if (rnd.nextBoolean()) new OnionClosureLocalVarContext(gen, "T$Closure1", Array(binding, onion.compiler.LocalContext.factory.binding(1, 2, TypedAST.BasicType.INT, true, true)))
+      if (rnd.nextBoolean()) new OnionClosureLocalVarContext(gen, "T$Closure1", Array(binding, new onion.compiler.ClosureLocalBinding(1, 2, TypedAST.BasicType.INT, true, true)))
       else new OnionLocalVarContext(gen)
     locals.withParameters(isStatic, params)
     if (!isStatic) locals.withThis("LT;")

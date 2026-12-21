@@ -72,12 +72,12 @@ public:
                                 result: TypedAST.Type, body: TypedAST.StatementBlock): TypedAST.MethodDefinition {
     val args = new TypedAST.Type[params.length + 1]
     for var i: Int = 0; i < params.length; i++ { args[i] = params[i] }
-    args[params.length] = TypedAST.BasicType::INT()
+    args[params.length] = TypedAST.BasicType::INT
     return new TypedAST.MethodDefinition(null, AST::M_PRIVATE() | AST::M_STATIC(), owner as TypedAST.ClassType,
       name, args, result, body, new TypedAST.TypeParameter[0], new TypedAST.ClassType[0], false, ScalaInterop::emptySet())
   }
 
   static def stateIs(index: Int, id: Int): TypedAST.Term =
-    new TypedAST.BinaryTerm(TypedAST.BinaryTerm.Kind::valueOf("EQUAL"), TypedAST.BasicType::BOOLEAN(),
-      new TypedAST.RefLocal(null, 0, index, TypedAST.BasicType::INT()), new TypedAST.IntValue(id))
+    new TypedAST.BinaryTerm(TypedAST.BinaryTerm.Kind::valueOf("EQUAL"), TypedAST.BasicType::BOOLEAN,
+      new TypedAST.RefLocal(null, 0, index, TypedAST.BasicType::INT), new TypedAST.IntValue(id))
 }

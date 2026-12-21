@@ -410,7 +410,7 @@ private:
       val exprStmt = stmt as TypedAST.ExpressionActionStatement
       val term = exprStmt.term()
       val termType: TypedAST.Type =
-        if term is TypedAST.StatementTerm { (term as TypedAST.StatementTerm).termType() } else { TypedAST.BasicType::VOID() }
+        if term is TypedAST.StatementTerm { (term as TypedAST.StatementTerm).termType() } else { TypedAST.BasicType::VOID }
       return new TypedAST.ExpressionActionStatement(exprStmt.location(),
         new TypedAST.StatementTerm(term.location(), transformStatement(inner, method, paramTypes, tempVarOffset), termType))
     }

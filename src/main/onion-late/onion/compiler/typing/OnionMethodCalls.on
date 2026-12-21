@@ -1329,7 +1329,7 @@ public:
   def isSuperType(a: Object, b: Object): Boolean = TypingGlue::isSuperType(a as TypedAST.Type, b as TypedAST.Type)
   def interfacesOf(ct: TypedAST.ClassType): TypedAST.ClassType[] = MethodCallGlue::interfaces(ct)
   def nameOf(t: Object): String = (t as TypedAST.Type).name()
-  def isVoid(t: TypedAST.Type): Boolean = t === TypedAST.BasicType::VOID()
+  def isVoid(t: TypedAST.Type): Boolean = t === TypedAST.BasicType::VOID
   /** The private synthetic method `access$super$..` that holds a `super.f(..)` for a closure (#2636). */
   def accessorMethod(contextClass: TypedAST.ClassDefinition, name: String, argTypes: TypedAST.Type[], method: TypedAST.Method): TypedAST.MethodDefinition =
     MethodCallGlue::accessorMethod(contextClass, name, argTypes, method)

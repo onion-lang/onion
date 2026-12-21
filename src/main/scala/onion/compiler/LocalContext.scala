@@ -6,24 +6,6 @@ import scala.collection.mutable
  *  implementations, including every piece of mutable state, live in onion.compiler.locals.
  *  Scala compiles first, so only Scala callers need the late-source factory below.
  */
-abstract class LocalBinding {
-  def index: Int
-  def tp: TypedAST.Type
-  def isMutable: Boolean
-  def isBoxed: Boolean
-}
-
-abstract class ClosureLocalBinding extends LocalBinding {
-  def frameIndex: Int
-}
-
-abstract class LocalFrame {
-  def parent: LocalFrame
-  def setAllClosed(closed: Boolean): Unit
-  def entries: java.util.List[LocalBinding]
-  def namesArray: Array[String]
-}
-
 abstract class VariableDecl {
   def name: String
   def location: Location
@@ -127,8 +109,6 @@ abstract class LocalContext {
 
 trait LocalsFactory {
   def context(): LocalContext
-  def frame(): LocalFrame
-  def binding(frameIndex: Int, index: Int, tp: TypedAST.Type, isMutable: Boolean, isBoxed: Boolean): ClosureLocalBinding
 }
 
 object LocalContext {

@@ -145,9 +145,9 @@ public:
   }
 
   def fits(target: TypedAST.BasicType, value: Int): Boolean {
-    if target === TypedAST.BasicType::BYTE() { return value >= -128 && value <= 127 }
-    if target === TypedAST.BasicType::SHORT() { return value >= -32768 && value <= 32767 }
-    if target === TypedAST.BasicType::CHAR() { return value >= 0 && value <= 65535 }
+    if target === TypedAST.BasicType::BYTE { return value >= -128 && value <= 127 }
+    if target === TypedAST.BasicType::SHORT { return value >= -32768 && value <= 32767 }
+    if target === TypedAST.BasicType::CHAR { return value >= 0 && value <= 65535 }
     return false
   }
 

@@ -51,7 +51,7 @@ final class HistoryWritePass(typing: Typing, builtType: String => Option[onion.c
         definition.methods.collect { case m: onion.compiler.TypedAST.MethodDefinition if m.name == methodName => m }
           .foreach { m =>
             val kept = m.block.statements.filterNot(_ eq guard)
-            if (kept.length != m.block.statements.length) m.setBlock(new onion.compiler.TypedAST.StatementBlock(m.block.location, kept*))
+            if (kept.length != m.block.statements.length) m.setBlock(new onion.compiler.TypedAST.StatementBlock(m.block.location, kept))
           }
       }
     }

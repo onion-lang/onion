@@ -440,10 +440,10 @@ public:
     return TypedAST.ClassDefinition::newInterface(location, modifiers, name, none as TypedAST.ClassType[])
   }
   def setExtensionReceiver(node: TypedAST.ClassDefinition, written: String): void {
-    node.`extensionReceiverName_$eq`(new scala.Some[String](written))
+    node.setExtensionReceiverName(new scala.Some[String](written))
   }
   def writtenForm(desc: AST.TypeDescriptor): String = TypeCheckingHelpers::writtenForm(desc)
-  def markTopLevelContainer(node: TypedAST.ClassDefinition): void { node.`isTopLevelContainer_$eq`(true) }
+  def markTopLevelContainer(node: TypedAST.ClassDefinition): void { node.setTopLevelContainer(true) }
 
   /** Adds a declared type to the class table, binds it to its declaration and gives it its name resolver. */
   def register(declaration: AST.Node, node: TypedAST.ClassDefinition, imports: Imports[ImportItem]): void {

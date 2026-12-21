@@ -63,11 +63,11 @@ final class OutlinePassHost(typing: Typing, unitContext: TypingUnitContext) {
   /** Gives a declared type its own type parameters and type variables. */
   def setOwnTypeParameters(definition: ClassDefinition, params: TypeParams): Unit = {
     definition.setTypeParameters(typeParameters(params))
-    definition.ownTypeVariables = params.map(_.variableType).toArray
+    definition.setOwnTypeVariables(params.map(_.variableType).toArray)
   }
   /** Phase A: as many type parameters as `nodes`, each bounded by Object, before any bound is resolved. */
   def setPlaceholderTypeParameters(definition: ClassDefinition, nodes: List[AST.TypeParameter]): Unit =
-    if (nodes.nonEmpty) definition.setTypeParameters(nodes.map(tp => TypedAST.TypeParameter(tp.name, Some(typing.rootClass))).toArray)
+    if (nodes.nonEmpty) definition.setTypeParameters(nodes.map(tp => new TypedAST.TypeParameter(tp.name, Some(typing.rootClass), TypedAST.Nullability.Platform, Nil)).toArray)
   /** Runs `body` with `params` in scope, over none (`fresh`) or over those in scope now. */
   def withTypeParams(params: TypeParams, fresh: Boolean, body: Runnable): Unit =
     typing.openTypeParams((if (fresh) typing.emptyTypeParams else unitContext.currentTypeParams) ++ params)(body.run())
@@ -121,20 +121,20 @@ final class OutlinePassHost(typing: Typing, unitContext: TypingUnitContext) {
     new ExtensionMethodDefinition(location, modifiers, receiverType, container, name, args, ret, null, typeParams)
   def newField(location: Location, modifiers: Int, owner: ClassType, name: String, tp: Type): FieldDefinition =
     new FieldDefinition(location, modifiers, owner, name, tp)
-  def setReadOnly(field: FieldDefinition): Unit = field.readOnly = true
+  def setReadOnly(field: FieldDefinition): Unit = field.setReadOnly(true)
   def newConstructor(location: Location, modifiers: Int, owner: ClassType, args: Array[Type], block: StatementBlock, superInit: TypedAST.Super): ConstructorDefinition =
     new ConstructorDefinition(location, modifiers, owner, args, block, superInit)
-  def setVararg(ctor: ConstructorDefinition): Unit = ctor.vararg = true
+  def setVararg(ctor: ConstructorDefinition): Unit = ctor.setVararg(true)
   /** The parameter names, known before the defaults are typed. */
   def nameArguments(ctor: ConstructorDefinition, args: List[AST.Argument], types: Array[Type]): Unit =
     ctor.setArgumentsWithDefaults(args.zip(types).map((arg, tp) => TypedAST.MethodArgument(arg.name, tp, None)).toArray)
-  def binding(index: Int, tp: Type): ClosureLocalBinding = LocalContext.factory.binding(0, index, tp, false, false)
+  def binding(index: Int, tp: Type): ClosureLocalBinding = new ClosureLocalBinding(0, index, tp, false, false)
   def newSuper(superClass: ClassType, args: Array[Type], terms: Array[Term]): TypedAST.Super = new TypedAST.Super(superClass, args, terms)
-  def block(statements: Array[ActionStatement]): StatementBlock = new StatementBlock(statements.toIndexedSeq*)
+  def block(statements: Array[ActionStatement]): StatementBlock = new StatementBlock(null, statements)
   def setRecordComponents(definition: ClassDefinition, names: Array[String], types: Array[Type]): Unit =
     definition.setRecordComponents(names.zip(types))
   def setClashedGeneratedMethodNames(definition: ClassDefinition, names: java.util.Collection[String]): Unit =
-    definition.clashedGeneratedMethodNames = names.asScala.toSet
+    definition.setClashedGeneratedMethodNames(names.asScala.toSet)
 
   // ----- records -----
   def isDerivable(tp: Type): Boolean = ScalarConversions.isDerivable(tp)

@@ -1,9 +1,6 @@
-module onion.compiler.locals
+module onion.compiler
 
 import {
-  onion.compiler.TypedAST
-  onion.compiler.LocalBinding as Binding
-  onion.compiler.LocalFrame as Frame
   java.util.ArrayList
   java.util.HashSet
   java.util.Collections
@@ -11,15 +8,15 @@ import {
 
 /** A method or closure. Lexical scopes disappear on exit, but their slots and
  *  debug names remain in declaration order for code generation and tail calls. */
-final class LocalFrame(val outer: LocalFrame?) extends Frame() {
+final class LocalFrame(val outer: LocalFrame?) {
   var current: LocalScope = new LocalScope(null)
   var closed: Boolean = false
-  val slots: ArrayList[Binding] = new ArrayList[Binding]()
+  val slots: ArrayList[LocalBinding] = new ArrayList[LocalBinding]()
   val names: ArrayList[String] = new ArrayList[String]()
 
 public:
-  def parent(): Frame = outer as Frame
-  def entries(): List[Binding] = Collections::unmodifiableList(slots)
+  def parent(): LocalFrame = outer as LocalFrame
+  def entries(): List[LocalBinding] = Collections::unmodifiableList(slots)
   def namesArray(): String[] = names.toArray(new String[0])
 
   def open[A](body: scala.Function0[A]): A {

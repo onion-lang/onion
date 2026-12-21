@@ -183,7 +183,7 @@ final class OnionControlExpressions conforms ControlExpressions {
       val elseStmt = termToStatement(node.elseBlock(), elseTerm)
       return host.statementTerm(host.ifStatement(cond, thenStmt, elseStmt), resultType, node.location())
     }
-    val resultVar = new onion.compiler.locals.ClosureLocalBinding(0, context.add(context.newName(), resultType, true), resultType, true, false)
+    val resultVar = new onion.compiler.ClosureLocalBinding(0, context.add(context.newName(), resultType, true), resultType, true, false)
     val thenStmt = assignBranch(node.thenBlock(), thenTerm, resultVar, resultType)
     val elseStmt = assignBranch(node.elseBlock(), elseTerm, resultVar, resultType)
     val sequence = new TypedAST.Term[2]
@@ -227,7 +227,7 @@ public:
    * that does not fit (#3241, #3255).
    */
   def checkErasedJoinAgainst(expected: TypedAST.Type, join: TypedAST.Type, branchTypes: TypedAST.Type[]): TypedAST.Type {
-    var joinClass: Object? = strip(join)
+    var joinClass: TypedAST.Type? = strip(join)
     if isApplied(joinClass) {
       val ap = applied(joinClass as Object)
       val arguments = ap.typeArguments()
@@ -235,7 +235,7 @@ public:
       for var i: Int = 0; i < arguments.length; i++ {
         if !(arguments[i] is TypedAST.WildcardType) || !host.hasNoLowerBound(arguments[i] as TypedAST.WildcardType) { allOpen = false }
       }
-      if allOpen { joinClass = ap.raw() }
+      if allOpen { joinClass = asType(ap.raw()) }
     }
     val target: Object? = strip(expected)
     if !isApplied(target) || !(joinClass is TypedAST.ClassType) || isApplied(joinClass) { return join }

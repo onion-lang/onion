@@ -141,7 +141,7 @@ final class ContractPassHost(typing: Typing, ensures: Boolean) {
   // The typed tree
   def methods(cd: ClassDefinition): Array[Method] = cd.methods.toArray
   def terms(xs: Seq[Term]): Array[Term] = xs.toArray
-  def sources(xs: List[AST.Expression]): Array[AST.Expression] = xs.toArray
+  def sources(xs: List[AnyRef]): Array[AST.Expression] = xs.map(_.asInstanceOf[AST.Expression]).toArray
   /** The field reads in `clause`, in the order [[TermWalk.exists]] meets them. */
   def fieldReads(clause: Term, intoClosures: Boolean): Array[RefField] = {
     val found = Array.newBuilder[RefField]

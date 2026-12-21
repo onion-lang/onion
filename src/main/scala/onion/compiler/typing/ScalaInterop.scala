@@ -31,7 +31,7 @@ object ScalaInterop {
   def scopeWith(scope: TypeParamScope, params: JList[TypeParam]): TypeParamScope = scope ++ params.asScala.toSeq
   /** Links the placeholder that stood in for a type parameter to the parameter it became (#2308): a Scala setter. */
   def link(placeholder: onion.compiler.TypedAST.TypeVariableType, resolved: onion.compiler.TypedAST.TypeVariableType): Unit =
-    placeholder.resolvedParameter = resolved
+    placeholder.setResolvedParameter(resolved)
 
   /** A wildcard's lower bound: `Some(lower)` when written, even when it did not resolve (null). */
   def lowerBound(written: Boolean, lower: onion.compiler.TypedAST.Type): Option[onion.compiler.TypedAST.Type] =

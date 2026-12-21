@@ -104,7 +104,7 @@ object ClassReading {
 /** What the Onion code cannot build without Scala: an `Option`, a default argument, a Scala list. */
 object ReadingGlue {
   def typeVariable(name: String, upper: TypedAST.ClassType): TypedAST.TypeVariableType = new TypedAST.TypeVariableType(name, upper)
-  def typeParameter(name: String, upper: TypedAST.ClassType): TypedAST.TypeParameter = TypedAST.TypeParameter(name, Some(upper))
+  def typeParameter(name: String, upper: TypedAST.ClassType): TypedAST.TypeParameter = new TypedAST.TypeParameter(name, Some(upper), TypedAST.Nullability.Platform, Nil)
   /** The upper bound of a type parameter, or null. */
   def upperOf(tp: TypedAST.TypeParameter): TypedAST.Type = tp.upperBound.orNull
   def applied(raw: TypedAST.ClassType, args: java.util.List[TypedAST.Type]): TypedAST.AppliedClassType =

@@ -442,7 +442,7 @@ private:
   }
 
   static def isBoxOf(primitive: TypedAST.Type, box: TypedAST.Type): Boolean {
-    if !(primitive is TypedAST.BasicType) || primitive === TypedAST.BasicType::VOID() || !isClassType(box) { return false }
+    if !(primitive is TypedAST.BasicType) || primitive === TypedAST.BasicType::VOID || !isClassType(box) { return false }
     return box.name() == CodegenGlue::boxedClassName(primitive as TypedAST.BasicType)
   }
 

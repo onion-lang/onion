@@ -142,14 +142,14 @@ final class TypeBodyHost private[typing] (
   def termType(term: Term): Type = term.`type`
   def setStatic(location: Location, owner: ClassType, field: FieldRef, value: Term): ActionStatement =
     new ExpressionActionStatement(new SetStaticField(location, owner, field, value))
-  def emptyBlock(location: Location): ActionStatement = new StatementBlock(location)
+  def emptyBlock(location: Location): ActionStatement = new StatementBlock(location, Seq.empty)
   def block2(location: Location, first: ActionStatement, second: ActionStatement): ActionStatement =
-    new StatementBlock(location, first, second)
+    new StatementBlock(location, Array(first, second))
   def hasField(klass: ClassDefinition, name: String): Boolean = klass.field(name) != null
   /** A new `public static` field of the script class; read-only for a top-level `val`. */
   def addStaticField(location: Location, klass: ClassDefinition, name: String, tp: Type, readOnly: Boolean): FieldDefinition = {
     val field = new FieldDefinition(location, AST.M_PUBLIC | AST.M_STATIC, klass, name, tp)
-    if (readOnly) field.readOnly = true
+    if (readOnly) field.setReadOnly(true)
     field
   }
   def addField(klass: ClassDefinition, field: FieldDefinition): Unit = klass.add(field)
@@ -163,7 +163,7 @@ final class TypeBodyHost private[typing] (
     case (AST.StringLiteral(_, v), t) if t.name == "java.lang.String" => v
     case _ => null
   }
-  def setConstantValue(field: FieldDefinition, value: AnyRef): Unit = field.constantValue = value
+  def setConstantValue(field: FieldDefinition, value: AnyRef): Unit = field.setConstantValue(value)
   def readLocal(location: Location, binding: ClosureLocalBinding, tp: Type): Term =
     new RefLocal(location, binding.frameIndex, binding.index, tp)
 }

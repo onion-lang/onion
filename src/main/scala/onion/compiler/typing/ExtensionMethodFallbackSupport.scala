@@ -113,7 +113,7 @@ private[compiler] final class ExtensionMethodFallbackSupport(
     val lambdaIndices = node.args.indices.filter(i => node.args(i).isInstanceOf[AST.ClosureExpression])
     overloads.exists { o =>
       !(o eq selected) && o.arguments.length == params.length && lambdaIndices.exists { i =>
-        val p = o.arguments(i)
+        val p = o.arguments()(i)
         val functional = p match {
           case ct: ClassType => ct.name != "java.lang.Object" && isLambdaSlot(ct)
           case _ => false

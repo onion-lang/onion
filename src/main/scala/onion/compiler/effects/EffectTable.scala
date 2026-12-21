@@ -208,14 +208,6 @@ object EffectTable {
     EffectLibraries.instance.entries(classPath.asJava, File.pathSeparator).asScala.toSeq
 
   /** The classes `parsed` names that the jar does not contain, in table order. */
-  private def foreignClasses(zip: java.util.zip.ZipFile, parsed: Parsed): Seq[String] = {
-    val lines = new java.util.HashMap[String, Integer]()
-    for ((c, n) <- parsed.firstLine) lines.put(c, Integer.valueOf(n))
-    EffectLibraries.instance.foreign(zip, parsed.classes.toSeq.asJava, lines).asScala.toSeq
-  }
-
-  private def foreignMessage(foreign: Seq[String]): String = EffectLibraries.instance.foreignMessage(foreign.asJava)
-
   private def libraryTable(path: String): Option[JarResult] = {
     val file = new File(path)
     if (!file.isFile) return None
@@ -228,32 +220,28 @@ object EffectTable {
     Some(result)
   }
 
+  /** Reads one jar's table (written in Onion); only the entries for the jar's own classes are kept. */
   private def readJar(file: File, displayPath: String): JarResult = {
-    val zip =
-      try new java.util.zip.ZipFile(file)
-      catch { case _: java.io.IOException => return JarResult(None, Nil) } // not a jar
-    try {
-      val entry = zip.getEntry(LibraryResourcePath)
-      if (entry == null) return JarResult(None, Nil)
-      val source = s"$displayPath!/$LibraryResourcePath"
-      val parsed =
-        try readLines(zip.getInputStream(entry), source)
+    var parsed: Parsed = null
+    val problems = Seq.newBuilder[Problem]
+    EffectLibraries.instance.readJar(file, displayPath, new LibraryJarHost {
+      def parse(lines: java.util.List[String], source: String): Boolean =
+        try { parsed = parseLines(lines.asScala.iterator, source); true }
         catch {
           case e: MalformedTableException =>
-            return JarResult(None, Seq(Problem(ProblemKind.Malformed, displayPath, source, e.line,
-              s"library effect table ignored: ${e.detail}")))
-          case e: java.io.IOException =>
-            return JarResult(None, Seq(Problem(ProblemKind.Malformed, displayPath, source, 1,
-              s"library effect table ignored: cannot read it (${e.getMessage})")))
+            problems += Problem(ProblemKind.Malformed, displayPath, source, e.line, s"library effect table ignored: ${e.detail}")
+            false
         }
-      val inJar: String => Boolean = cls => zip.getEntry(cls.replace('.', '/') + ".class") != null
-      val foreign = foreignClasses(zip, parsed)
-      val problems =
-        if (foreign.isEmpty) Nil
-        else Seq(Problem(ProblemKind.ForeignClass, displayPath, source, parsed.firstLine.getOrElse(foreign.head, 1),
-          foreignMessage(foreign)))
-      val own = if (foreign.isEmpty) parsed else parsed.restrictTo(inJar)
-      JarResult(Some(own).filter(_.classes.nonEmpty), problems)
-    } finally zip.close()
+      def classes(): java.util.List[String] = parsed.classes.toSeq.asJava
+      def firstLines(): java.util.Map[String, Integer] = {
+        val lines = new java.util.HashMap[String, Integer]()
+        for ((c, n) <- parsed.firstLine) lines.put(c, Integer.valueOf(n))
+        lines
+      }
+      def problem(malformed: Boolean, source: String, line: Int, message: String): Unit =
+        problems += Problem(if (malformed) ProblemKind.Malformed else ProblemKind.ForeignClass, displayPath, source, line, message)
+      def keepOnly(inJar: java.util.function.Predicate[String]): Unit = parsed = parsed.restrictTo(inJar.test)
+    })
+    JarResult(Option(parsed).filter(_.classes.nonEmpty), problems.result())
   }
 }

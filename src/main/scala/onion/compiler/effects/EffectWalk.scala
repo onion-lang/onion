@@ -24,6 +24,9 @@ trait EffectWalks {
   def create(state: EffectWalkState, units: collection.Set[AnyRef], classes: Seq[ClassDefinition],
              table: EffectTable.Table, inConstructor: Boolean, owner: ClassDefinition,
              inClassInit: Boolean, callbacks: Boolean): EffectWalk
+  /** Walks one inference unit's body (a method, a constructor or a `ClassInit`) into `state`. */
+  def walkUnit(state: EffectWalkState, unit: AnyRef, units: collection.Set[AnyRef], classes: Seq[ClassDefinition],
+               table: EffectTable.Table, callbacks: Boolean): Unit
 }
 
 object EffectWalks {
@@ -66,6 +69,8 @@ final class EffectWalkState {
                    operands: Seq[(Effect, String)], written: Boolean): Unit =
     rawSites += RawSite(location, callee, Some(eff), null, className, member, target, args.toSeq, depth, operands, written)
   def localWrite(index: Int, value: Term, depth: Int): Unit = localWrites += ((index, value, depth))
+  def effectSet: Set[Effect] = effects.toSet
+  def calleeList: java.util.List[AnyRef] = java.util.List.of(internalCallees.toSeq*)
 
   /** Why two walks over the same body disagree, or null when they do not; for the parity spec. */
   def differenceFrom(other: EffectWalkState): String =

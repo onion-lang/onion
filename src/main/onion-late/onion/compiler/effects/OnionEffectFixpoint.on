@@ -7,6 +7,8 @@ import {
   java.util.LinkedHashMap
   onion.compiler.Modifier
   onion.compiler.TypedAST
+  scala.collection.Set as AnySet
+  scala.collection.immutable.Seq as ScalaSeq
   scala.collection.immutable.Set as ScalaSet
   scala.jdk.javaapi.CollectionConverters
 }
@@ -18,7 +20,7 @@ import {
  *     call back on a value it was handed: those that override a method of a library type
  *     (`toString`, `hashCode`, `equals`, `compareTo`, `run`, ...) (#2601);
  *   - `units` lists the bodies the compiled sources define, as `--effects` names them;
- *   - `solve` joins each body's effects through the program methods it calls, until
+ *   - `infer` walks every body and `solve` joins each body's effects through the program methods it calls, until
  *     nothing changes, so recursion and mutual recursion are covered.
  */
 final class OnionEffectFixpoint conforms EffectFixpoint {
@@ -70,6 +72,15 @@ final class OnionEffectFixpoint conforms EffectFixpoint {
     return effectsIn(result, unit)
   }
 
+  static def walkUnit(u: Object, unitSet: AnySet[Object], classes: ScalaSeq[TypedAST.ClassDefinition],
+                      table: EffectTable.Table, callbacks: Boolean,
+                      base: LinkedHashMap[Object, ScalaSet[Effect]], edges: LinkedHashMap[Object, List[Object]]): void {
+    val state = new EffectWalkState()
+    OnionEffectWalks::walkInto(state, u, unitSet, classes, table, callbacks)
+    base.put(u, state.effectSet())
+    edges.put(u, state.calleeList())
+  }
+
 public:
   def this { }
 
@@ -84,7 +95,12 @@ public:
     }
   }
 
-  def isRecordObjectMethod(md: TypedAST.MethodDefinition): Boolean {
+  /**
+   * A record's generated `toString`, `hashCode` or `equals`. It has no body to walk, but it
+   * calls the same method on each reference component, so it runs whatever those overrides
+   * run; or it forwards to an interface's default for it (#2601).
+   */
+  static def recordObjectMethod(md: TypedAST.MethodDefinition): Boolean {
     val block: Object? = md.getBlock()
     if block != null { return false }
     if !Modifier::isSyntheticRecord(md.modifier()) && !Modifier::isSyntheticInterfaceForward(md.modifier()) { return false }
@@ -104,7 +120,7 @@ public:
         if m is TypedAST.MethodDefinition {
           val md = m as TypedAST.MethodDefinition
           val block: Object? = md.getBlock()
-          if (block != null || isRecordObjectMethod(md)) && !Modifier::isStatic(md.modifier()) &&
+          if (block != null || recordObjectMethod(md)) && !Modifier::isStatic(md.modifier()) &&
              !Modifier::isPrivate(md.modifier()) && overridesLibrary(cd, md, program) {
             found.add(md)
           }
@@ -113,6 +129,21 @@ public:
       if found.size() > 0 { result.put(nameOf(cd), found) }
     }
     return result
+  }
+
+  def infer(units: List[Object], unitSet: AnySet[Object], classes: ScalaSeq[TypedAST.ClassDefinition],
+            table: EffectTable.Table, callbacks: Boolean): LinkedHashMap[Object, ScalaSet[Effect]] {
+    // Each body's own effects, and the program bodies it calls.
+    val base = new LinkedHashMap[Object, ScalaSet[Effect]]()
+    val edges = new LinkedHashMap[Object, List[Object]]()
+    foreach u in units { walkUnit(u, unitSet, classes, table, callbacks, base, edges) }
+    foreach cd in CollectionConverters::asJava(classes) {
+      if cd.staticInitializers().length > 0 {
+        walkUnit(EffectsGlue::classInit(cd), unitSet, classes, table, callbacks, base, edges)
+      }
+    }
+    solve(base, edges)
+    return base
   }
 
   def solve(base: LinkedHashMap[Object, ScalaSet[Effect]], edges: LinkedHashMap[Object, List[Object]]): void {

@@ -763,15 +763,17 @@ Effect inference (issue #356) reads each body through a walk now written in Onio
 | Effect walk | every library call's effects, the program methods a body calls, each call site with its line, writes to memory (`mutate`), and the overrides library code can call back |
 | Operand reader | `OnionStaticOperands.on`: the literal path, host, command line or variable name `--plan` shows for a call |
 | Tool operands | `OnionToolOperands.on`: visits every body a `tool` reaches and gathers those operands, per effect |
-| Fixed point | `OnionEffectFixpoint.on`: joins the bodies' effects through the program's calls, and finds the methods library code can call back |
+| Fixed point | `OnionEffectFixpoint.on`: walks every body (choosing the walk for a method, a constructor or a static initializer), joins the effects through the program's calls, and finds the methods library code can call back |
 | Table parser | `OnionEffectTableReader.on`: the `Class#method=effects` lines of the built-in table and of a library's |
 | Text | `OnionEffectText.on`: an effect set as `--effects` prints it, and the `staticOperands` part of `--contract` |
-| Library tables | `OnionEffectLibraries.on`: the classpath entries to look in, and the classes a jar's table may not classify (W0018) |
+| Library tables | `OnionEffectLibraries.on`: the classpath entries to look in, reading a jar's table, its problems (W0017), and the classes it may not classify (W0018) |
 
 The Scala stand-ins are gone (2026-12-21): the seed compiler (stage 0) builds these late
 sources, so every compiler has them, and a build without one is an internal error. Still in
-Scala: the `Effect` values, the case classes the callers read, and the glue that turns Scala
-collections into Java ones.
+Scala, because Scala code still names them (a late source cannot be named from Scala):
+the `Effect` values, the effect table's data, the case classes the callers read, and thin
+facades that turn Scala collections into Java ones. They move once their Scala callers
+(`Typing`, the contract passes, `BuildRun`) have.
 
 Before the stand-ins went, each part was held to its Scala version:
 

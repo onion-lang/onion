@@ -22,6 +22,44 @@ public:
              table: EffectTable.Table, inConstructor: Boolean, owner: TypedAST.ClassDefinition,
              inClassInit: Boolean, callbacks: Boolean): EffectWalk =
     new OnionEffectWalk(state, units, classes, table, inConstructor, owner, inClassInit, callbacks)
+
+  def walkUnit(state: EffectWalkState, unit: Object, units: AnySet[Object], classes: ScalaSeq[TypedAST.ClassDefinition],
+               table: EffectTable.Table, callbacks: Boolean): void =
+    OnionEffectWalks::walkInto(state, unit, units, classes, table, callbacks)
+
+  /** The class a unit's body belongs to; a reference to that class needs no initializer run. */
+  static def ownerOf(unit: Object): TypedAST.ClassDefinition? {
+    if unit is TypedAST.MethodDefinition {
+      val a: Object? = (unit as TypedAST.MethodDefinition).affiliation()
+      return if a is TypedAST.ClassDefinition { a as TypedAST.ClassDefinition } else { null }
+    }
+    if unit is TypedAST.ConstructorDefinition {
+      val a: Object? = (unit as TypedAST.ConstructorDefinition).affiliation()
+      return if a is TypedAST.ClassDefinition { a as TypedAST.ClassDefinition } else { null }
+    }
+    if unit is EffectInference.ClassInit { return (unit as EffectInference.ClassInit).cls() }
+    return null
+  }
+
+  /** Walks one inference unit: a method's body, a constructor's body and super call, or a class's static initializers. */
+  static def walkInto(state: EffectWalkState, unit: Object, units: AnySet[Object], classes: ScalaSeq[TypedAST.ClassDefinition],
+                      table: EffectTable.Table, callbacks: Boolean): void {
+    val walk = new OnionEffectWalk(state, units, classes, table, unit is TypedAST.ConstructorDefinition,
+      ownerOf(unit), unit is EffectInference.ClassInit, callbacks)
+    if unit is TypedAST.MethodDefinition {
+      val md = unit as TypedAST.MethodDefinition
+      val block: Object? = md.getBlock()
+      if block != null { walk.statement(md.getBlock()) }
+      else if OnionEffectFixpoint::recordObjectMethod(md) { walk.recordObjectMethod(md) }
+    } else if unit is TypedAST.ConstructorDefinition {
+      val ctor = unit as TypedAST.ConstructorDefinition
+      val block: Object? = ctor.block()
+      if block != null { walk.statement(ctor.block()) }
+      walk.superInit(ctor)
+    } else if unit is EffectInference.ClassInit {
+      foreach s in (unit as EffectInference.ClassInit).cls().staticInitializers() { walk.statement(s) }
+    }
+  }
 }
 
 /**

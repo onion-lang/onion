@@ -1,0 +1,84 @@
+import {
+  regression.ShellSuite
+}
+
+/** #2723: a bare `sum(xs)` / `sha256(s)` names the qualified `Stats::sum` / `Hash::sha256`. */
+class StdlibNotDefaultImportedHintSpec extends ShellSuite {
+  def messagesOf(src: String): Reported {
+    val problems = errors(src, "test.on", 10)
+    return new Reported(presentCodes(problems), joinedMessages(problems, "\n"))
+  }
+
+public:
+  def this {
+    // bare call to a pure stdlib helper that is not default-imported
+    test("hints at Stats::sum") {
+      val (codes, msgs) = messagesOf("""def main(): void {
+  IO::println(sum([1, 2, 3]))
+}
+""")
+      assert(codes.contains("E0005"), codes.toString())
+      assert(msgs.contains("Stats::sum"), msgs)
+    }
+
+    test("hints at Hash::sha256") {
+      val (codes, msgs) = messagesOf("""def main(): void {
+  IO::println(sha256("abc"))
+}
+""")
+      assert(codes.contains("E0005"), codes.toString())
+      assert(msgs.contains("Hash::sha256"), msgs)
+    }
+
+    // #2925: the hint only names a class whose overload takes the arguments
+    test("does not point bytes(String) at Format::bytes(Long)") {
+      val (codes, msgs) = messagesOf("""def main(): void {
+  val d = bytes("abc")
+}
+""")
+      assert(codes.contains("E0005"), codes.toString())
+      assert(!msgs.contains("Format::bytes"), msgs)
+    }
+
+    test("does not point sha256(Int) at Hash::sha256(String)") {
+      val (codes, msgs) = messagesOf("""def main(): void {
+  val h = sha256(42)
+}
+""")
+      assert(codes.contains("E0005"), codes.toString())
+      assert(!msgs.contains("Hash::sha256"), msgs)
+    }
+
+    test("still hints at Format::bytes for a Long") {
+      val (codes, msgs) = messagesOf("""def main(): void {
+  IO::println(bytes(1024L))
+}
+""")
+      assert(msgs.contains("Format::bytes"), msgs)
+    }
+
+    test("still hints at Stats::average for a List[Int]") {
+      val (codes, msgs) = messagesOf("""def main(): void {
+  IO::println(average([1, 2, 3]))
+}
+""")
+      assert(msgs.contains("Stats::average"), msgs)
+    }
+
+    // #3571: Rand and Timing functions called bare
+    foreach (line, hint) in ["val n = millis()": "Timing::millis", "Timing::sleep(1L)\n  sleep(100L)": "Timing::sleep", "val n = nextInt(10)": "Rand::nextInt", "val u = uuid()": "Rand::uuid"] {
+      test("hints at #{hint}") {
+        val (codes, msgs) = messagesOf("""def main(): void {
+  #{line}
+}
+""")
+        assert(codes.contains("E0005"), codes.toString())
+        assert(msgs.contains(hint), msgs)
+      }
+    }
+  }
+}
+
+record Reported(codes: List[String], text: String)
+
+new StdlibNotDefaultImportedHintSpec().run()

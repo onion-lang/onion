@@ -1,0 +1,180 @@
+import {
+  onion.compiler.parser.OnionParser
+  regression.CompilerSuite
+}
+
+/**
+ * The handwritten parser's error recovery (`OnionParser.enableErrorRecovery`): panic-mode sync
+ * points and deepest-failure diagnostics, checked over broken programs by position and found token,
+ * not message text (formatting happens later, in Parsing).
+ *
+ * The parser was ported from a generated one. The FIRST error of each program was compared with
+ * that parser's, and is pinned here at the position both gave. The rest of a list was never
+ * required to match: the generated parser kept stale lexer state after a panic, and reported
+ * spurious `"\n"`-found errors inside perfectly valid follow-on declarations. This parser resets
+ * to the top-level baseline instead, so its subsequent errors are the real ones; those are pinned
+ * as exact expected lists, hand-checked against the source.
+ *
+ * It drives the parser directly, NOT through the compile pipeline, so a failure here is a
+ * recovery-logic bug and cannot be confused with a Parsing-wiring or hint-classification bug.
+ */
+class ErrorRecoveryParitySpec extends CompilerSuite {
+  def recovered(src: String): List[Err] {
+    val parser = OnionParser::create(src)
+    parser.enableErrorRecovery(10)
+    parser.unit()
+    return parser.getCollectedErrors().map { e -> new Err(e.line(), e.column(), e.found()) }
+  }
+
+  /** The parser reports at least one error, and the first is the expected one. */
+  def assertFirstError(src: String, expected: Err): List[Err] {
+    val found = recovered(src)
+    assert(!found.isEmpty(), "OnionParser reported no error for:\n#{src}")
+    assert(found[0] == expected, """first error diverged for:
+#{src}
+  expected=#{expected}
+  found=#{found[0]}""")
+    return found
+  }
+
+  /** The first error, plus the full recovered list pinned exactly. */
+  def assertRecoveredErrors(src: String, expected: List[Err]): void {
+    val found = assertFirstError(src, expected[0])
+    assert(found == expected, """recovered error list changed for:
+#{src}
+  expected=#{expected}
+  found=#{found}""")
+  }
+
+public:
+  def this {
+    // single-error programs
+    test("a malformed member declaration inside a class") {
+      assertRecoveredErrors(
+        """class A {
+public:
+  def f(: Int): Int { return 1 }
+}
+""",
+        [new Err(3, 9, ":")])
+    }
+
+    test("a Java-style implements clause") {
+      assertFirstError(
+        """class A implements Runnable {
+}
+""", new Err(1, 20, "Runnable"))
+    }
+
+    test("a Python-style lambda") {
+      assertFirstError(
+        """class Main {
+public:
+  static def main(args: String[]): void {
+    val f = lambda x: x + 1
+  }
+}
+""", new Err(4, 20, "x"))
+    }
+
+    test("a C-style parenthesized for loop") {
+      assertFirstError(
+        """def main(): void {
+  for (int i = 0; i < 10; i++) {
+  }
+}
+""", new Err(2, 12, "i"))
+    }
+
+    test("an unclosed class body (EOF while recovering)") {
+      assertFirstError(
+        """class A {
+public:
+  def f(): Int { return 1 }
+""", new Err(3, 28, ""))
+    }
+
+    test("an empty file") {
+      val found = recovered("")
+      assert(!found.isEmpty())
+      // It must land on EOF, which has an empty image.
+      assert(found[0].found() == "", "found=#{found[0]}")
+    }
+
+    // multi-error programs (exercising the sync-point skip more than once)
+    test("two malformed declarations in a row: both real errors are found") {
+      assertRecoveredErrors(
+        """class A {
+public:
+  def f(: Int): Int { return 1 }
+}
+class B {
+public:
+  def g(: Int): Int { return 2 }
+}
+""",
+        [new Err(3, 9, ":"), new Err(7, 9, ":")])
+    }
+
+    test("three broken top-level statements: one error per statement") {
+      assertRecoveredErrors(
+        """val x = ;
+val y = ;
+val z = ;
+""",
+        [new Err(1, 9, ";"), new Err(2, 9, ";"), new Err(3, 9, ";")])
+    }
+
+    test("a broken declaration, a valid one, then a broken one: the valid one stays silent") {
+      assertRecoveredErrors(
+        """class A {
+public:
+  def f(: Int): Int { return 1 }
+}
+class Ok {
+public:
+  def fine(): Int { return 0 }
+}
+interface I {
+  def m(: Int): Int
+}
+""",
+        [new Err(3, 9, ":"), new Err(10, 9, ":")])
+    }
+
+    test("never reports a spurious newline-found error") {
+      // The exact failure mode of the generated parser's stranded-state recovery, pinned as absent.
+      val srcs = ["""class A {
+public:
+  def f(: Int): Int { return 1 }
+}
+class B {
+public:
+  def g(): Int { return 2 }
+}
+""", """val x = ;
+val y = 2
+"""]
+      foreach src in srcs {
+        foreach e in recovered(src) { assert(!e.found().contains("\n"), "spurious newline error #{e} for:\n#{src}") }
+      }
+    }
+
+    // string interpolation
+    test("a syntax error inside \#{...}") {
+      val src = """class Main {
+public:
+  static def main(args: String[]): void {
+    val s = "x#{"#"}{1 +}"
+  }
+}
+"""
+      val found = recovered(src)
+      assert(!found.isEmpty(), "OnionParser reported no error for interpolation break")
+    }
+  }
+}
+
+record Err(line: Int, column: Int, found: String)
+
+new ErrorRecoveryParitySpec().run()

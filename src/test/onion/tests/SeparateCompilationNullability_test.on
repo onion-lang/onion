@@ -1,0 +1,321 @@
+import {
+  java.nio.file.Files
+  java.nio.file.Path
+  java.util.ArrayList
+  java.util.HashMap
+  java.util.TreeSet
+  onion.compiler.ClassTable
+  onion.compiler.CompiledClass
+  onion.compiler.TypedAST
+  onion.compiler.backend.asm.MemberMetadata
+  onion.compiler.backend.asm.OnionSignatureAttr
+  onion.compiler.backend.asm.OnionSignatureReader
+  onion.compiler.backend.asm.SignatureNode
+  onion.compiler.pipeline.CompilationResult
+  org.objectweb.asm.Attribute
+  org.objectweb.asm.ClassReader
+  org.objectweb.asm.ClassVisitor
+  org.objectweb.asm.ClassWriter
+  org.objectweb.asm.FieldVisitor
+  org.objectweb.asm.MethodVisitor
+  org.objectweb.asm.Opcodes
+  regression.ClassFilesSuite
+}
+
+/**
+ * A nullable type (`T?`) survives separate compilation: a class compiled to a class file
+ * carries an `OnionSignature` attribute on each member whose type mentions `?`, and a later
+ * compilation that sees only the class file checks the member as the first one did.
+ *
+ * Each rejection is asserted twice: the client compiled against the class files must report
+ * the same error codes as the client compiled in one unit with the library source.
+ */
+class SeparateCompilationNullabilitySpec extends ClassFilesSuite {
+  val library: String = """import { java.util.* }
+class Lib {
+public:
+  static def maybe(s: String): String? = if s == "" { null } else { s }
+  static def sure(s: String): String = s + "!"
+  static def names(): List[String?] {
+    val out: List[String?] = []
+    out.add("a")
+    out.add(null)
+    return out
+  }
+  static def pick[T](xs: List[T]): T? = if xs.isEmpty() { null } else { xs[0] }
+  static def size(s: String?): Int? = if s == null { null } else { s.length() }
+}
+class Holder {
+public:
+  var note: String?
+  var label: String
+  def this {
+    this.note = null
+    this.label = "label"
+  }
+}
+class Crate[T] {
+  val v: T
+public:
+  def this(v: T) { this.v = v }
+  def get(): T = v
+  def orNull(keep: Boolean): T? = if keep { v } else { null }
+}
+record Entry(key: String, note: String?)
+class Gh {
+public:
+  static def search(token: String?): String = token ?: "none"
+  static def strict(token: String): String = token
+  def this(base: String?) { }
+}
+extension[T] List[T] {
+  def firstOrNull(): T? = if this.isEmpty() { null } else { this[0] }
+}
+"""
+
+  var libDir: Path? = null
+
+  /** The library's class files, compiled once per test. */
+  def lib(): Path {
+    if libDir == null { libDir = compiled([], ["Lib.on": library]) }
+    return libDir!!
+  }
+
+  def client(body: String): String = """class App {
+public:
+  static def run(): String {
+#{body}
+  }
+}
+"""
+
+  /** The distinct error codes, sorted. */
+  def codesOf(result: CompilationResult): List[String] =
+    new ArrayList[String](new TreeSet[String](result.allErrors().map { e -> e.errorCodeOrNull() ?: "syntax" }))
+
+  /** The error codes of the client compiled against the library's class files. */
+  def separately(body: String): List[String] =
+    codesOf(compileInto(newDirectory(), [lib()], ["App.on": client(body)], 20))
+
+  /** The error codes of the client compiled in one unit with the library's source. */
+  def together(body: String): List[String] =
+    codesOf(compileInto(newDirectory(), [], ["All.on": library + client(body)], 20))
+
+  /** Compiles the client against the class files and returns what `App::run()` returns. */
+  def run(body: String): String = run(body, lib())
+
+  def run(body: String, library: Path): String {
+    val app = compiled([library], ["App.on": client(body)])
+    return "" + loadFrom([library, app], "App").getMethod("run").invoke(null)
+  }
+
+  def rejectedAlike(body: String, code: String): void {
+    val one = together(body)
+    assert(one.contains(code), one.toString())
+    assertEquals(separately(body), one)
+  }
+
+  /** The reader's parse of one attribute text. */
+  def parse(text: String?): List[SignatureNode?]? {
+    val reader = OnionSignatureReader::class.getDeclaredMethod("parse", String::class)
+    reader.setAccessible(true)
+    val arguments = new Object?[1]
+    arguments[0] = text
+    return reader.invoke(null, arguments) as List[SignatureNode?]?
+  }
+
+  /** The parameters, or `field`, and then the result. */
+  def parsed(text: String): String {
+    val parts = parse(text)
+    if parts == null { return "malformed" }
+    val head = parts!![0]
+    val parameters = if head == null { "field" } else { shownAll(head!!.argumentsOf()!!) }
+    return parameters + " -> " + shown(parts!![1]!!)
+  }
+
+  def shownAll(nodes: List[SignatureNode]): String = nodes.map { node -> shown(node) }.toString()
+
+  def shown(node: SignatureNode): String {
+    val kind = node.kindOf()
+    if kind == OnionSignatureReader::BASIC { return "Basic(" + node.letterOf() + ")" }
+    if kind == OnionSignatureReader::NOTHING { return "Nothing" }
+    if kind == OnionSignatureReader::CLASS { return "Class(" + node.nameOf() + ", " + shownAll(node.argumentsOf()!!) + ")" }
+    if kind == OnionSignatureReader::VARIABLE { return "Variable(" + node.nameOf() + ", " + node.flagOf() + ")" }
+    if kind == OnionSignatureReader::UNBOUNDED { return "Unbounded" }
+    val inner = shown(node.innerOf()!!)
+    if kind == OnionSignatureReader::ARRAY { return "Array(" + node.dimensionOf() + ", " + inner + ")" }
+    if kind == OnionSignatureReader::NULLABLE { return "Nullable(" + inner + ")" }
+    if kind == OnionSignatureReader::EXTENDS { return "Extends(" + inner + ")" }
+    if kind == OnionSignatureReader::SUPER { return "Super(" + inner + ")" }
+    if kind == OnionSignatureReader::EXACT { return "Exact(" + inner + ")" }
+    return "kind " + kind
+  }
+
+public:
+  override def afterEach(): void {
+    libDir = null
+    super.afterEach()
+  }
+
+  def this {
+    // a nullable type across separate compilation
+    test("accepts a String? argument for a String? parameter, of a method and of a constructor") {
+      val body = """    val t: String? = null
+    val gh: Gh = new Gh(t)
+    return Gh::search(t)"""
+      assertEquals(separately(body), [])
+      assertEquals(run(body), "none")
+    }
+
+    test("still rejects a String? argument for a non-null String parameter (E0005)") {
+      rejectedAlike(
+        "    val t: String? = null\n    return Gh::strict(t)", "E0005")
+    }
+
+    test("rejects a dereference of a nullable return value (E0070)") {
+      rejectedAlike("""    return "" + Lib::maybe("a").length()""", "E0070")
+    }
+
+    test("rejects assigning a nullable return value to a non-null variable") {
+      val body = "    val s: String = Lib::maybe(\"\")\n    return s"
+      assert(!together(body).isEmpty())
+      assertEquals(separately(body), together(body))
+    }
+
+    test("keeps a nullable primitive return type (Int?)") {
+      val body = "    val n: Int = Lib::size(\"abc\")\n    return \"\" + n"
+      assert(!together(body).isEmpty())
+      assertEquals(separately(body), together(body))
+      assertEquals(run("""    return "" + (Lib::size("abc") ?: -1) + "," + (Lib::size(null) ?: -1)"""), "3,-1")
+    }
+
+    test("keeps a `?` inside a type argument (List[String?])") {
+      rejectedAlike("""    return "" + Lib::names()[0].length()""", "E0070")
+      val body = "    val xs: List[String] = Lib::names()\n    return \"\" + xs.size"
+      assert(!together(body).isEmpty())
+      assertEquals(separately(body), together(body))
+    }
+
+    test("keeps a nullable field, and a nullable record component") {
+      rejectedAlike("""    return "" + new Holder().note.length()""", "E0070")
+      rejectedAlike("""    return "" + new Entry("k", null).note().length()""", "E0070")
+      assertEquals(run("""    return "" + new Holder().label.length() + new Entry("k", null).key().length()"""), "51")
+    }
+
+    test("keeps the `T?` of a generic method and of a generic class's member") {
+      rejectedAlike("""    return "" + Lib::pick(["a"]).length()""", "E0070")
+      rejectedAlike("""    return "" + new Crate[String]("a").orNull(true).length()""", "E0070")
+      assertEquals(run("""    return (Lib::pick(["a"]) ?: "none") + (new Crate[String]("b").orNull(false) ?: "none")"""), "anone")
+    }
+
+    test("keeps the `T?` of an extension method compiled first") {
+      // Only the prelude's extensions are offered from class files, so the method is read
+      // the way the prelude's are: as the static method of its container class.
+      val table = new ClassTable(lib().toString(), ClassTable::shared())
+      val found = table.loadRequired("Extension$List_T").methods("firstOrNull")[0]
+      val returned = found.returnType()
+      assert(returned is TypedAST.NullableType, "expected T?, but read #{returned.name()}")
+      val inner = (returned as TypedAST.NullableType).innerType()
+      assert(inner is TypedAST.TypeVariableType, inner.toString())
+      assertEquals(inner.name(), "T")
+      val arguments = found.arguments()
+      assertEquals(arguments.length, 1)
+      assertEquals(arguments[0].name(), "java.util.List")
+    }
+
+    test("leaves a non-null return type usable without a check") {
+      assertEquals(run("""    return Lib::sure("a") + Lib::sure("b").length() + new Crate[String]("c").get().length()"""), "a!21")
+      assertEquals(run("""    return (Lib::maybe("a")?.length() ?: 0) + (Lib::maybe("") ?: "none")"""), "1none")
+    }
+
+    test("reads a Java class, which has no attribute, as before") {
+      assertEquals(run("    val m: Map[String, String] = [\"a\": \"bc\"]\n    return \"\" + m.get(\"a\").length() + new StringBuilder(\"x\").append(1).toString()"), "2x1")
+    }
+
+    // the OnionSignature attribute
+    test("is written only on members whose type mentions `?`") {
+      val found = new HashMap[String, String]()
+      new ClassReader(Files::readAllBytes(lib().resolve("Lib.class")))
+        .accept(new SignatureCollector(found), MemberMetadata::prototypes(), ClassReader::SKIP_CODE)
+      assertEquals(found, [
+        "maybe": "1:(Ljava/lang/String;)?Ljava/lang/String;",
+        "names": "1:()Ljava/util/List<?Ljava/lang/String;>;",
+        "pick": "1:(Ljava/util/List<TT;>;)?TT;",
+        "size": "1:(?Ljava/lang/String;)?I"
+      ])
+    }
+
+    test("parses its own grammar") {
+      val string = "Class(java/lang/String, [])"
+      assertEquals(parsed("1:(Ljava/util/List<?Ljava/lang/String;>;I)?Ljava/util/Map<Ljava/lang/String;?TT;>;"),
+        "[Class(java/util/List, [Exact(Nullable(#{string}))]), Basic(I)] -> " +
+          "Nullable(Class(java/util/Map, [Exact(#{string}), Exact(Nullable(Variable(T, false)))]))")
+      assertEquals(parsed("1:?[[?I"), "field -> Nullable(Array(2, Nullable(Basic(I))))")
+      assertEquals(parsed("1:()La/B$C<*+La/D;-!TT;>;"),
+        "[] -> Class(a/B$C, [Unbounded, Extends(Class(a/D, [])), Super(Variable(T, true))])")
+      assertEquals(parsed("1:()N"), "[] -> Nothing")
+    }
+
+    test("gives nothing for an unknown version or malformed text") {
+      val bad: List[String?] = [null, "", "1", "1:", ":I", "2:I", "x:I", "99999999999:I", "1:Q", "1:I trailing", "1:(I", "1:(I)", "1:L;", "1:Ljava/lang/String", "1:Ljava/util/List<>;", "1:Ljava/util/List<I;", "1:T;", "1:TT", "1:??I", "1:?V", "1:?N", "1:!I", "1:[", "1:()", "1:(?)I", "\u0000￿", "1:" + "[".repeat(100000)]
+      foreach text in bad {
+        val shown = "" + text
+        assert(parse(text) == null, shown.substring(0, Math::min(30, shown.length())))
+      }
+    }
+
+    test("falls back to the descriptor when a class file's attribute is corrupted") {
+      foreach garbage in ["1:garbage", "7:(Ljava/lang/String;)?Ljava/lang/String;", "1:(I)?I", "1:(Lno/Such;)?Lno/Such;", ""] {
+        val corrupted = newDirectory()
+        val result = compileInto(corrupted, [], ["Lib.on": library])
+        assert(!result.hasErrors(), "the library did not compile")
+        writeClasses(result.classes().map { c ->
+          val writer = new ClassWriter(0)
+          new ClassReader(c.content()).accept(new SignatureCorrupter(writer, garbage), MemberMetadata::prototypes(), 0)
+          new CompiledClass(c.className(), c.outputPath(), writer.toByteArray())
+        }, corrupted)
+        // Read as a class without the attribute: the nullable return is not seen, nothing crashes.
+        assertEquals(garbage + ": " + run("""    return "" + Lib::maybe("a").length() + new Holder().label""", corrupted), garbage + ": 1label")
+      }
+    }
+  }
+}
+
+/** Collects each method's `OnionSignature` text. */
+final class SignatureCollector(val found: Map[String, String]) extends ClassVisitor(Opcodes::ASM9) {
+public:
+  override def visitMethod(access: Int, name: String, desc: String, signature: String, exceptions: String[]): MethodVisitor =
+    new MethodSignatureCollector(found, name)
+}
+
+final class MethodSignatureCollector(val found: Map[String, String], val name: String) extends MethodVisitor(Opcodes::ASM9) {
+public:
+  override def visitAttribute(attribute: Attribute): void {
+    if attribute is OnionSignatureAttr { found.put(name, (attribute as OnionSignatureAttr).value()!!) }
+  }
+}
+
+/** Copies a class, replacing the text of every `OnionSignature` attribute on a method or field. */
+final class SignatureCorrupter(val target: ClassWriter, val garbage: String) extends ClassVisitor(Opcodes::ASM9, target) {
+public:
+  override def visitMethod(access: Int, name: String, desc: String, signature: String, exceptions: String[]): MethodVisitor =
+    new MethodSignatureCorrupter(super.visitMethod(access, name, desc, signature, exceptions), garbage)
+  override def visitField(access: Int, name: String, desc: String, signature: String, value: Object): FieldVisitor =
+    new FieldSignatureCorrupter(super.visitField(access, name, desc, signature, value), garbage)
+}
+
+final class MethodSignatureCorrupter(val next: MethodVisitor, val garbage: String) extends MethodVisitor(Opcodes::ASM9, next) {
+public:
+  override def visitAttribute(attribute: Attribute): void {
+    super.visitAttribute(if attribute is OnionSignatureAttr { new OnionSignatureAttr(garbage) as Attribute } else { attribute })
+  }
+}
+
+final class FieldSignatureCorrupter(val next: FieldVisitor, val garbage: String) extends FieldVisitor(Opcodes::ASM9, next) {
+public:
+  override def visitAttribute(attribute: Attribute): void {
+    super.visitAttribute(if attribute is OnionSignatureAttr { new OnionSignatureAttr(garbage) as Attribute } else { attribute })
+  }
+}
+
+new SeparateCompilationNullabilitySpec().run()

@@ -1,0 +1,38 @@
+import {
+  java.nio.file.Path
+  regression.ClassFilesSuite
+}
+
+/** Issue #2990: an `instance` declared through an import alias is the instance of the real trait. */
+class TypeClassImportAliasSpec extends ClassFilesSuite {
+  val lib: String = """module lib
+trait Sh[T] { def sh(x: T): String }
+"""
+
+  /** Compile the sources together, run `Main.main`, and return what it printed. */
+  def run(sources: Map[String, String]): String =
+    mainOutput(loadFrom([compiled([Path::of(".")], sources)], "Main"))
+
+  def app(imp: String, name: String): String = """import { #{imp} }
+instance #{name}[Integer] {
+  def sh(x: Integer): String = "I" + x
+}
+def show[T: #{name}](x: T): String = #{name}[T]::sh(x)
+class Main {
+public:
+  static def main(args: String[]): void { println(show(5)) }
+}"""
+
+public:
+  def this {
+    test("finds an instance declared under the trait's real name") {
+      assertEquals(run(["lib.on": lib, "app.on": app("lib.Sh", "Sh")]), "I5")
+    }
+
+    test("finds an instance declared through an import alias") {
+      assertEquals(run(["lib.on": lib, "app.on": app("lib.Sh as S", "S")]), "I5")
+    }
+  }
+}
+
+new TypeClassImportAliasSpec().run()

@@ -1,0 +1,125 @@
+import { regression.ShellSuite }
+
+class MultiLineStringSpec extends ShellSuite {
+public:
+  def this {
+    // multi-line string literals
+    test("should preserve newlines") {
+      val result = runScript("""
+class Test {
+public:
+  static def main(args: String[]): String {
+    val s = $triple$Line1
+Line2
+Line3$triple$;
+    return s;
+  }
+}
+        """.replace("$triple$", "\"\"\""), "None")
+      assertSuccess("""Line1
+Line2
+Line3""", result)
+    }
+
+    test("should preserve indentation") {
+      val result = runScript("""
+class Test {
+public:
+  static def main(args: String[]): String {
+    val s = $triple$  indented
+    more indent$triple$;
+    return s;
+  }
+}
+        """.replace("$triple$", "\"\"\""), "None")
+      assertSuccess("  indented\n    more indent", result)
+    }
+
+    test("should support interpolation in multi-line strings") {
+      val result = runScript("""
+class Test {
+public:
+  static def main(args: String[]): String {
+    val x = 42;
+    val s = $triple$Value is: #{"#"}{x}
+Done$triple$;
+    return s;
+  }
+}
+        """.replace("$triple$", "\"\"\""), "None")
+      assertSuccess("Value is: 42\nDone", result)
+    }
+
+    test("should allow single and double quotes inside") {
+      val result = runScript("""
+class Test {
+public:
+  static def main(args: String[]): String {
+    val s = $triple$He said "Hello" and she said 'Hi'$triple$;
+    return s;
+  }
+}
+        """.replace("$triple$", "\"\"\""), "None")
+      assertSuccess("""He said "Hello" and she said 'Hi'""", result)
+    }
+
+    test("should work with SQL-like content") {
+      val result = runScript("""
+class Test {
+public:
+  static def main(args: String[]): String {
+    val table = "users";
+    val sql = $triple$SELECT *
+FROM #{"#"}{table}
+WHERE id = 1$triple$;
+    return sql;
+  }
+}
+        """.replace("$triple$", "\"\"\""), "None")
+      assertSuccess("""SELECT *
+FROM users
+WHERE id = 1""", result)
+    }
+
+    test("should normalize CRLF line endings to LF") {
+      // Built with explicit "\r\n" escapes (not physical line breaks), so the check does
+      // not depend on this spec file's own checked-out line endings: a multi-line string
+      // literal containing a literal CRLF -- as a source file authored on Windows would
+      // have -- must still produce the same value a Unix-authored file would.
+      val src = "class Test {\r\npublic:\r\n  static def main(args: String[]): String {\r\n    val s = \"\"\"Line1\r\nLine2\r\nLine3\"\"\";\r\n    return s;\r\n  }\r\n}\r\n"
+      val result = runScript(src, "None")
+      assertSuccess("""Line1
+Line2
+Line3""", result)
+    }
+
+    test("should normalize bare CR line endings to LF") {
+      val src = "class Test {\rpublic:\r  static def main(args: String[]): String {\r    val s = \"\"\"Line1\rLine2\rLine3\"\"\";\r    return s;\r  }\r}\r"
+      val result = runScript(src, "None")
+      assertSuccess("""Line1
+Line2
+Line3""", result)
+    }
+
+    test("should normalize CRLF line endings inside an interpolated multi-line string") {
+      val src = "class Test {\r\npublic:\r\n  static def main(args: String[]): String {\r\n    val x = 42;\r\n    val s = \"\"\"Value is: \#{x}\r\nDone\"\"\";\r\n    return s;\r\n  }\r\n}\r\n"
+      val result = runScript(src, "None")
+      assertSuccess("Value is: 42\nDone", result)
+    }
+
+    test("should handle empty multi-line string") {
+      val result = runScript("""
+class Test {
+public:
+  static def main(args: String[]): String {
+    val s = $triple$$triple$;
+    return "empty:" + s + ":end";
+  }
+}
+        """.replace("$triple$", "\"\"\""), "None")
+      assertSuccess("empty::end", result)
+    }
+  }
+}
+
+new MultiLineStringSpec().run()

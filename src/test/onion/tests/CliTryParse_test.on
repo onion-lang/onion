@@ -1,0 +1,105 @@
+import {
+  onion.Cli
+  onion.Outcome
+  onion.test.FunSuite
+}
+
+/**
+ * Every failure path in `onion.Cli` called `System.exit`, so a CLI error was uncatchable,
+ * unrecoverable, and untestable in-process. The existing specs say so out loud and route
+ * around it — `CliParseSpec` covers only the paths that succeed, and `CliErrorMessageSpec`
+ * has four cases, all happy-path, because asserting on an error message meant killing the
+ * test JVM.
+ *
+ * `tryParse` is the same parse reporting defects instead of exiting, so the error paths
+ * are finally reachable from a test. These are the cases that could not be written before.
+ */
+class CliTryParseSpec extends FunSuite {
+  def attempt(args: List[String], spec: String): Outcome[String[]] = Cli::tryParse(args.toArray(new String[0]), spec)
+
+  def defects(args: List[String], spec: String): List[String] = select attempt(args, spec) {
+    case bad is Outcome.Bad: bad.defects().map { it -> it.describe() }
+    else: []
+  }
+
+  def parsed(args: List[String], spec: String): List[String] = attempt(args, spec).get().toList
+
+public:
+  def this {
+    // the paths that used to kill the JVM
+    test("reports an unknown option") {
+      val ds = defects(["--nope"], "name")
+      assertEquals(ds.size, 1)
+      assert(ds[0].contains("--nope"), ds[0])
+    }
+
+    test("reports a value flag given no value") {
+      val ds = defects(["--count"], "count=")
+      assert(ds[0].contains("--count"), ds[0])
+      assert(ds[0].contains("a value"), ds[0])
+    }
+
+    test("reports a missing positional, by name") {
+      val ds = defects([], "path")
+      assert(ds[0].contains("path"), ds[0])
+    }
+
+    test("reports every missing positional at once") {
+      // Exiting on the first one meant you fixed them one run at a time.
+      assertEquals(defects([], "src,dst").size, 2)
+    }
+
+    test("reports an unexpected extra argument") {
+      val ds = defects(["a", "b"], "only")
+      assert(ds[0].contains("b"), ds[0])
+    }
+
+    test("surfaces --help rather than printing and exiting") {
+      val ds = defects(["--help"], "name,count=,loud?")
+      assert(ds[0].contains("usage:"), ds[0])
+      assert(ds[0].contains("--count"), ds[0])
+    }
+
+    // the paths that already worked still do
+    test("binds positionals, flags and switches") {
+      assertEquals(parsed(["f.txt", "--count", "3", "--loud"], "path,count=,loud?"), ["f.txt", "3", "true"])
+    }
+
+    test("accepts the GNU --name=value form") {
+      assertEquals(parsed(["f.txt", "--count=3"], "path,count="), ["f.txt", "3"])
+    }
+
+    test("leaves an absent optional as null") {
+      assertEquals(parsed(["f.txt"], "path,count="), ["f.txt", null])
+    }
+
+    test("agrees with the exiting parse on a successful run") {
+      val viaTry = parsed(["f.txt", "--count=3"], "path,count=")
+      val viaParse = Cli::parse(["f.txt", "--count=3"].toArray(new String[0]), "path,count=").toList
+      assertEquals(viaTry, viaParse)
+    }
+
+    // the `--` end-of-options marker (#437's ToolCli fix, mirrored here)
+    test("takes a positional value that itself looks like a flag") {
+      assertEquals(parsed(["--", "--weird"], "name"), ["--weird"])
+    }
+
+    test("stops --help from being recognized once past the marker") {
+      assertEquals(parsed(["--", "--help"], "name"), ["--help"])
+    }
+
+    test("still parses flags and switches before the marker") {
+      assertEquals(parsed(["--count", "3", "--", "--loud"], "count=,name"), ["3", "--loud"])
+    }
+
+    test("consumes the marker itself, not as a positional") {
+      assertEquals(parsed(["a", "--", "b"], "first,second"), ["a", "b"])
+    }
+
+    test("accepts a trailing marker with nothing after it") {
+      assertEquals(parsed(["a", "--"], "only"), ["a"])
+    }
+  }
+}
+
+new CliTryParseSpec().run()

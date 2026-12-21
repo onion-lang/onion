@@ -1,0 +1,94 @@
+import {
+  onion.compiler.CompilerConfig
+  onion.compiler.ContractMode
+  regression.CompilerSuite
+}
+
+/**
+ * #2605: E0106 and E0077 name the call that has the effect. An instance method is named
+ * `Owner.method`, as a call on a value reads; `Owner::method` is how Onion writes a static
+ * call, so it is kept for static methods only. Before, `xs.add(1)` was named
+ * `java.util.List::add`. Assertions use codes and identifiers, the same in every locale.
+ */
+class EffectCallWordingSpec extends CompilerSuite {
+  def messagesOf(source: String, code: String): String {
+    val config = new CompilerConfig(["."], null, "UTF-8", "", 10).withRunContracts(false).withContracts(ContractMode::Check)
+    val errs = errorsWith(config, source, "C.on")
+    assert(!errs.isEmpty(), "expected a compile failure")
+    val found = errs.filter { it -> it.errorCodeOrNull() == code }
+    assert(!found.isEmpty(), "expected #{code}, got:\n" + joinedMessages(errs, "\n"))
+    return joinedMessages(found, "\n")
+  }
+
+public:
+  def this {
+    // E0106 (a contract that is not pure)
+    test("names an instance call as Owner.method, not Owner::method") {
+      val msg = messagesOf(
+        """class K {
+public:
+  static def f(xs: List[Int]): Int ensures xs.add(1) { return 1 }
+}""", "E0106")
+      assert(msg.contains("java.util.List.add"), msg)
+      assert(!msg.contains("List::add"), msg)
+    }
+
+    test("names a program class's instance method as Owner.method") {
+      val msg = messagesOf(
+        """class Counter {
+  var n: Int = 0
+public:
+  def bump(): Int { n = n + 1; return n }
+}
+class K {
+public:
+  static def f(c: Counter): Int requires c.bump() > 0 { return 1 }
+}""", "E0106")
+      assert(msg.contains("Counter.bump"), msg)
+      assert(!msg.contains("Counter::bump"), msg)
+    }
+
+    test("keeps Owner::method for a static call") {
+      val msg = messagesOf(
+        """class K {
+public:
+  static def f(n: Int): Int requires Rand::nextInt(10) >= 0 { return n }
+}""", "E0106")
+      assert(msg.contains("Rand::nextInt"), msg)
+    }
+
+    // E0077 (an undeclared effect in a tool)
+    test("names an instance call as Owner.method") {
+      val msg = messagesOf(
+        """class Logger {
+public:
+  def log(s: String): void { IO::println(s) }
+}
+tool hello(name: String): void
+  requires { read }
+{
+  new Logger().log(name)
+}
+""", "E0077")
+      assert(msg.contains("Logger.log"), msg)
+      assert(!msg.contains("Logger::log"), msg)
+    }
+
+    test("E0077 (an undeclared effect in a tool): keeps Owner::method for a static call") {
+      val msg = messagesOf(
+        """class Loader {
+public:
+  static def load(p: String): String { return Files::readText(p) }
+}
+tool answer(p: String): String
+  requires { console }
+{
+  return Loader::load(p)
+}
+""", "E0077")
+      assert(msg.contains("Loader::load"), msg)
+    }
+  }
+}
+
+new EffectCallWordingSpec().run()

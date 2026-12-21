@@ -1,0 +1,112 @@
+import {
+  java.nio.file.Path
+  java.util.ArrayList
+  onion.tools.ScriptRunner
+  regression.CliRun
+  regression.CliSuite
+}
+
+/**
+ * An exception thrown inside a lambda is reported at the lambda's own line, and its frames
+ * name the script file (#2804). A closure class used to carry no `SourceFile`, so the JVM
+ * printed `Unknown Source` and the runtime report skipped to the line that called it.
+ */
+class ClosureSourceFileSpec extends CliSuite {
+  def script(body: String): Path = sourceFile("closure-source", body)
+
+  def runReport(source: Path): CliRun =
+    captureErr { ScriptRunner::runMain(args(["--Wno", "unused-parameter", source.toString()])) }
+
+public:
+  def this {
+    test("a throw inside a lambda is reported at the lambda's line, not the caller's") {
+      val source = script(
+        """val f: () -> Int = () -> {
+  throw new RuntimeException("in lambda")
+}
+f()
+""")
+      val fileName = source.getFileName().toString()
+
+      val captured = runReport(source)
+      val exit = captured.exitCode()
+      val text = captured.text()
+      assertEquals(exit, 1)
+      assert(text.contains("#{fileName}:2: error: RuntimeException: in lambda"), text)
+      assert(text.contains("""2 |   throw new RuntimeException("in lambda")"""), text)
+    }
+
+    test("a closure's frames name the script file under --stacktrace") {
+      val source = script(
+        """val xs = [1, 2, 3]
+xs.map { x ->
+  if x == 2 { throw new IllegalStateException("two") }
+  x
+}
+""")
+      val fileName = source.getFileName().toString()
+
+      val thrown = intercept(IllegalStateException::class) {
+        // The flag is a system property, which the suites that follow would inherit.
+        try { ScriptRunner::runMain(args(["--stacktrace", "--Wno", "unused-parameter", source.toString()])) }
+        finally { System::clearProperty("onion.stacktrace") }
+      }
+      val closureFrames = new ArrayList[StackTraceElement]()
+      foreach f in thrown.getStackTrace() {
+        // This suite is written in Onion too, so its own closures are on the stack.
+        val name = f.getClassName()
+        if name.contains("$Closure") && !name.startsWith("ClosureSourceFileSpec") { closureFrames.add(f) }
+      }
+      assert(!closureFrames.isEmpty())
+      foreach f in closureFrames { assertEquals(f.getFileName(), fileName) }
+      assert(closureFrames.exists { f -> f.getLineNumber() == 3 })
+    }
+
+    test("an error in a lambda's last expression is reported at that expression's line (#2902)") {
+      val source = script(
+        """val xs = [1, 0]
+val ys = xs.map { x ->
+  println(x)
+  10 / x
+}
+println(ys)
+""")
+      val captured = runReport(source)
+      val exit = captured.exitCode()
+      val text = captured.text()
+      assertEquals(exit, 1)
+      assert(text.contains("#{source.getFileName()}:4: error"), text)
+    }
+
+    test("a one-expression lambda reports its own line, not its caller's (#2902)") {
+      val source = script(
+        """val f: Int -> Int = (x) -> 10 / x
+println(
+  f(0))
+""")
+      val captured = runReport(source)
+      val exit = captured.exitCode()
+      val text = captured.text()
+      assertEquals(exit, 1)
+      assert(text.contains("#{source.getFileName()}:1: error"), text)
+    }
+
+    test("an error in a non-final statement of a lambda block is reported at its own line (#2902)") {
+      val source = script(
+        """val f: () -> Int = () -> {
+  val s: String? = null
+  val n = s!!.length()
+  n
+}
+f()
+""")
+      val captured = runReport(source)
+      val exit = captured.exitCode()
+      val text = captured.text()
+      assertEquals(exit, 1)
+      assert(text.contains("#{source.getFileName()}:3: error"), text)
+    }
+  }
+}
+
+new ClosureSourceFileSpec().run()

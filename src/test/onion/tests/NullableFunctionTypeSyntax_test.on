@@ -1,0 +1,50 @@
+import { regression.ShellSuite }
+
+/** `(A -> B)?` is a nullable function type, and diagnostics print function types as arrows (#3319). */
+class NullableFunctionTypeSyntaxSpec extends ShellSuite {
+  def messages(src: String): List[String] = {
+    compileDetailed(src, "t.on", 10).diagnostics.allErrors.map { it -> it.message }
+  }
+
+public:
+  def this {
+    // a parenthesised function type with ?
+    test("is a nullable function type") {
+      val src = """def main(args: String[]): Int {
+  val f: (Int -> Int)? = (x: Int) -> x + 1
+  val g: Int -> Int = f ?: ((x: Int) -> 0)
+  return g(41)
+}"""
+      assertSuccess(42, runScript(src, "None"))
+    }
+
+    test("takes null") {
+      assertSuccess(1, runScript("""def main(args: String[]): Int {
+  val f: (Int -> Int)? = null
+  return if f == null { 1 } else { 0 }
+}""", "None"))
+    }
+
+    test("still reads (Int -> Int) -> Int as a function of a function") {
+      val src = """def main(args: String[]): Int {
+  val g: (Int -> Int) -> Int = (f: Int -> Int) -> f(2)
+  return g((x: Int) -> x * 5)
+}"""
+      assertSuccess(10, runScript(src, "None"))
+    }
+
+    // a type mismatch on a function type
+    test("names the arrow the user wrote") {
+      val all = messages("""val a: Int -> Int = "x"
+val b: (Int, String) -> Int = "x"
+val c: (Int -> Int)? = "x"
+""").join("\n")
+      assert(all.contains("Int -> Int"), all)
+      assert(all.contains("(Int, String) -> Int"), all)
+      assert(all.contains("(Int -> Int)?"), all)
+      assert(!all.contains("Function1["), all)
+    }
+  }
+}
+
+new NullableFunctionTypeSyntaxSpec().run()

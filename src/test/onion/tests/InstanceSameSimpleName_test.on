@@ -1,0 +1,52 @@
+import { regression.ShellSuite }
+
+/** Issue #3082: instances for two types that share a simple name (`java.util.Date`,
+  * `java.sql.Date`) are two instances, in one file or in two. */
+class InstanceSameSimpleNameSpec extends ShellSuite {
+  def problems(sources: Map[String, String]): String =
+    errorsIn(sources).map { e -> e.toString() }.join("\n")
+
+  def runAndCapture(source: String): String {
+    val run = captureScript(source, "None", [])
+    val text = run.output().replace("\r\n", "\n")
+    return if run.result().succeeded() { text } else { text + "FAILED" }
+  }
+
+  val t: String = "trait Show[T] { def show(x: T): String }"
+
+  val u: String = """instance Show[java.util.Date] { def show(x: java.util.Date): String = "u" }"""
+
+  val s: String = """instance Show[java.sql.Date] { def show(x: java.sql.Date): String = "s" }"""
+
+public:
+  def this {
+    // instances for java.util.Date and java.sql.Date
+    test("compile in three files") {
+      assertEquals(problems(["t.on": t, "a.on": u, "b.on": s]), "")
+    }
+
+    test("compile in one file") {
+      assertEquals(problems(["t.on": [t, u, s].join("\n")]), "")
+    }
+
+    test("each call reaches its own instance") {
+      val src = [t, u, s, "def both[T: Show](x: T): String = Show[T]::show(x)", "println(both(new java.util.Date(0L)) + both(new java.sql.Date(0L)))", "println(Show[java.util.Date]::show(new java.util.Date(0L)) + Show[java.sql.Date]::show(new java.sql.Date(0L)))"].join("\n")
+      val out = runAndCapture(src)
+      assert(out == """us
+us
+""", out)
+    }
+
+    test("an import of the type reaches the qualified instance") {
+      val src = ["import { java.sql.Date }", t, s, "def one[T: Show](x: T): String = Show[T]::show(x)", "println(one(new Date(0L)))"].join("\n")
+      assertEquals(runAndCapture(src), "s\n")
+    }
+
+    test("the same type written two ways is still E0097") {
+      val out = problems(["t.on": ["import { java.util.* }", t, """instance Show[Date] { def show(x: Date): String = "a" }""", u].join("\n")])
+      assert(out.contains("E0097"), out)
+    }
+  }
+}
+
+new InstanceSameSimpleNameSpec().run()

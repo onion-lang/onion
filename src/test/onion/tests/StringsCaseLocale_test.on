@@ -1,0 +1,36 @@
+import {
+  java.util.Locale
+  regression.CompilerSuite
+}
+
+/** `Strings::upper`/`lower`/`containsIgnoreCase` must not depend on the JVM's default locale. */
+class StringsCaseLocaleSpec extends CompilerSuite {
+  def underTurkish(body: () -> Object?): void {
+    val saved = Locale::getDefault()
+    Locale::setDefault(new Locale("tr", "TR"))
+    try { body() } finally { Locale::setDefault(saved) }
+  }
+
+public:
+  def this {
+    test("upper() gives ASCII-stable casing under a Turkish locale") {
+      underTurkish {
+        assertEquals(onion.Strings::upper("i"), "I")
+      }
+    }
+
+    test("lower() gives ASCII-stable casing under a Turkish locale") {
+      underTurkish {
+        assertEquals(onion.Strings::lower("I"), "i")
+      }
+    }
+
+    test("containsIgnoreCase() still matches under a Turkish locale") {
+      underTurkish {
+        assert(onion.Strings::containsIgnoreCase("I", "i"))
+      }
+    }
+  }
+}
+
+new StringsCaseLocaleSpec().run()

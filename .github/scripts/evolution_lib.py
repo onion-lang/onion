@@ -135,14 +135,17 @@ ULTRAHIGH_PATHS = [
 ]
 HIGH_PATHS = [
     "grammar/*",
-    "src/main/scala/onion/compiler/parser/*",
+    "src/main/onion*/onion/compiler/parser/*",
     "docs/evolution/*",
     ".github/*",
-    "build.sbt",
+    "build.py",
+    "bootstrap/*",
     "project/*",
 ]
-SPEC_FILE = re.compile(r"^src/test/.*Spec\.scala$")
+SPEC_FILE = re.compile(r"^(src|batteries/[^/]+/src)/test/onion/.*_test\.on$")
 SECRETS = re.compile(r"secrets\.")
+# The files that say how a release is built, signed and published.
+BUILD_FILES = ("build.py", "project/central.py", "project/maven.py")
 BUILD_PUBLISHING = re.compile(r"^[+-].*(publish|pgp|sonatype|central|credentials|signing)", re.I)
 MAJOR_RELEASE_NOTE = re.compile(r"^docs/releases/([1-9][0-9]*)\.0\.0\.md$")
 
@@ -189,11 +192,11 @@ def classify(files):
             raise_to("high", f"deletes {f['filename']}")
         if any(SECRETS.search(l) for l in lines):
             raise_to("ultrahigh", f"secrets in {f['filename']}")
-        if f["filename"] == "build.sbt":
+        if f["filename"] in BUILD_FILES:
             if f.get("patch") is None and status != "removed":
-                raise_to("ultrahigh", "build.sbt diff not shown by the API")
+                raise_to("ultrahigh", f"{f['filename']} diff not shown by the API")
             elif any(BUILD_PUBLISHING.match(l) for l in lines):
-                raise_to("ultrahigh", "publishing or signing settings in build.sbt")
+                raise_to("ultrahigh", f"publishing or signing settings in {f['filename']}")
         if f["filename"] == "CLAUDE.md" and any("evolution" in l.lower() for l in lines):
             raise_to("high", "CLAUDE.md evolution section")
     return tier, reasons

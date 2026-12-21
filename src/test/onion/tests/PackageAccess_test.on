@@ -1,0 +1,185 @@
+import {
+  java.lang.reflect.Modifier
+  java.nio.file.Files
+  java.nio.file.Path
+  java.util.ArrayList
+  javax.tools.ToolProvider
+  onion.compiler.CompiledClass
+  onion.compiler.CompilerConfig
+  onion.compiler.OnionClassLoader
+  onion.tools.project.OnionProjectFiles
+  regression.ShellSuite
+}
+
+/**
+ * Package access. An `internal` member is visible in its module only, whatever section it
+ * is written in, and is package-private on the JVM; a Java member or class with no access
+ * modifier is used from the module of the same name and from nowhere else.
+ */
+class PackageAccessSpec extends ShellSuite {
+  def errorCodes(classpath: List[String], sources: Map[String, String]): List[String] {
+    val path = new ArrayList[String]()
+    path.add(".")
+    path.addAll(classpath)
+    val config = new CompilerConfig(path, null, "UTF-8", "", 10)
+    return presentCodes(compileSources(config, sources).allErrors())
+  }
+
+  def compiled(sources: Map[String, String]): List[CompiledClass] {
+    val result = compileSources(new CompilerConfig(["."], null, "UTF-8", "", 10), sources)
+    assert(!result.hasErrors(), "expected a clean compile, got: #{joinedMessages(result.allErrors(), ", ")}")
+    return result.classes()
+  }
+
+  static def isPackagePrivate(mods: Int): Boolean =
+    !Modifier::isPublic(mods) && !Modifier::isProtected(mods) && !Modifier::isPrivate(mods)
+
+  val counter: String = """module pkg.a
+class Counter {
+  internal var hits: Int
+public:
+  def this { hits = 0 }
+  internal def bump(): Int { hits += 1; return hits }
+  internal static def start(): Int = 10
+  def read(): Int = hits
+}
+"""
+
+public:
+  def this {
+    // an internal member
+    test("is used from another class of its module, also from a lambda") {
+      val result = runScript("""
+class Counter {
+  internal var hits: Int
+public:
+  def this { hits = 0 }
+  internal def bump(): Int { hits += 1; return hits }
+  internal static def start(): Int = 10
+}
+class Test1 {
+public:
+  static def main(args: String[]): Int {
+    val c = new Counter()
+    c.bump()
+    val again: () -> Int = () -> c.bump()
+    c.hits = c.hits + again()
+    return c.hits + Counter::start()
+  }
+}
+        """, "InternalMember.on")
+      assertSuccess(13, result)
+    }
+
+    test("is used from another file of the same module") {
+      assert(errorCodes([],
+        ["a.on": counter,
+        "b.on":
+          """module pkg.a
+class Same {
+public:
+  static def run(): Int { val c = new Counter(); return c.bump() + c.hits + Counter::start() }
+}
+"""]).isEmpty)
+    }
+
+    test("is not accessible from another module (E0013), in a public section too") {
+      val codes = errorCodes([],
+        ["a.on": counter,
+        "b.on":
+          """module pkg.b
+import { pkg.a.Counter }
+class Other {
+public:
+  static def viaMethod(): Int = new Counter().bump()
+  static def viaStatic(): Int = Counter::start()
+  static def viaPublic(): Int = new Counter().read()
+}
+"""])
+      assert(codes == ["E0013", "E0013"], "got: #{codes}")
+    }
+
+    test("is package-private in the class file, and an internal class is too") {
+      val classes = compiled(
+        ["a.on":
+          """module pkg.a
+internal class Hidden {
+public:
+  def this { }
+  def open(): Int = 1
+  internal def closed(): Int = 2
+}
+"""])
+      val loader = new OnionClassLoader(getClass().getClassLoader(), [], classes)
+      val hidden = loader.loadClass("pkg.a.Hidden")
+      assert(isPackagePrivate(hidden.getModifiers()))
+      assert(isPackagePrivate(hidden.getDeclaredMethod("closed").getModifiers()))
+      assert(Modifier::isPublic(hidden.getDeclaredMethod("open").getModifiers()))
+    }
+
+    // an internal class
+    test("is not named from another module (E0015)") {
+      val codes = errorCodes([],
+        ["a.on": """module pkg.a
+internal class Hidden {
+public:
+  def this { }
+}
+""",
+        "b.on":
+          """module pkg.b
+import { pkg.a.Hidden }
+class Other {
+public:
+  static def make(): Object = new Hidden()
+}
+"""])
+      assert(codes.contains("E0015"), "got: #{codes}")
+    }
+
+    // a Java class or member with no access modifier
+    test("is not used from another package (E0015, E0013)") {
+      assert(errorCodes([], ["a.on":
+        """import { java.lang.AbstractStringBuilder }
+val b: AbstractStringBuilder = new StringBuilder()
+"""]).contains("E0015"))
+      assert(errorCodes([], ["b.on":
+        """import { java.util.ArrayList }
+val xs = new ArrayList[String]()
+println(xs.elementData)
+"""]).any { c -> c == "E0013" || c == "E0014" })
+    }
+
+    test("is used from the module of the same name") {
+      val dir = Files::createTempDirectory("onion-package-access")
+      try {
+        val source = dir.resolve("jp/Hidden.java")
+        Files::createDirectories(source.getParent)
+        Files::writeString(source,
+          """package jp;
+class Hidden {
+  static int count = 3;
+  Hidden() { }
+  static int twice(int n) { return n * 2; }
+  int plus(int n) { return n + count; }
+}
+""")
+        val javac = ToolProvider::getSystemJavaCompiler
+        val args = ["-d", dir.toString(), source.toString()]
+        assertEquals(javac.run(null, null, null, args.toArray(new String[0])), 0)
+        val use = """class Use {
+public:
+  static def run(): Int = Hidden::twice(Hidden::count) + new Hidden().plus(1)
+}
+"""
+        assert(errorCodes([dir.toString()], ["a.on": ("module jp\n" + use)]).isEmpty)
+        val elsewhere = errorCodes([dir.toString()], ["b.on": ("""module other
+import { jp.Hidden }
+""" + use)])
+        assert(elsewhere.contains("E0015"), "got: #{elsewhere}")
+      } finally { new OnionProjectFiles().deleteTree(dir, dir.getParent()) }
+    }
+  }
+}
+
+new PackageAccessSpec().run()

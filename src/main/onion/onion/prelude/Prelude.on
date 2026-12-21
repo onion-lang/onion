@@ -1,6 +1,6 @@
 // The Onion prelude: extension methods written in Onion and shipped in onion.jar.
 // Every program sees them without an import. The build compiles this file with the
-// compiler it has just built (build.sbt, "prelude"); each `extension` block below
+// compiler it has just built (build.py, build_prelude); each `extension` block below
 // must be listed in ExtensionContainers::prelude().
 module onion.prelude
 

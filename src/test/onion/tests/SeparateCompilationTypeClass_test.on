@@ -1,0 +1,144 @@
+import {
+  java.nio.file.Path
+  regression.ClassFilesSuite
+}
+
+/**
+ * A `[T: Trait]` method read back from a `.class` file keeps its constraint, so a separate
+ * compilation can call it without naming the dictionary (#2768).
+ */
+class SeparateCompilationTypeClassSpec extends ClassFilesSuite {
+  def libraryDir(libSrc: String): Path = compiled([], ["NumLib.on": libSrc])
+
+  /** Compiles `client` against `lib`, runs `Client.run()` and returns its result. */
+  def run(client: String, lib: Path): Object? =
+    runClient([compiled([lib], ["Client.on": client]), lib])
+
+  def runClient(directories: List[Path]): Object? =
+    loadFrom(directories, "Client").getMethod("run").invoke(null)
+
+  def errors(client: String, lib: Path): String =
+    compileInto(newDirectory(), [lib], ["Client.on": client]).allErrors().toString()
+
+  val lib: String = """module numlib;
+trait Numeric[T] {
+  def zero(): T
+  def plus(a: T, b: T): T
+}
+trait Show[T] {
+  def show(a: T): String
+}
+instance Numeric[Int] {
+  def zero(): Int = 0
+  def plus(a: Int, b: Int): Int = a + b
+}
+instance Show[Int] {
+  def show(a: Int): String = "#" + a
+}
+class Agg {
+public:
+  static def total[T: Numeric](xs: List[T]): T {
+    var acc: T = Numeric[T]::zero()
+    foreach x: T in xs { acc = Numeric[T]::plus(acc, x) }
+    return acc
+  }
+  static def label[T: Numeric + Show](xs: List[T], prefix: String = "sum"): String =
+    prefix + "=" + Show[T]::show(total(xs))
+}
+"""
+
+public:
+  def this {
+    // A type-class method from a class file
+    test("is called with its dictionary filled from the caller's instance") {
+      val client = """import { numlib.Agg }
+class Client {
+public:
+  static def run(): Int {
+    val xs: List[Int] = [1, 2, 4]
+    return Agg::total(xs)
+  }
+}
+"""
+      assertEquals(run(client, libraryDir(lib)), 7)
+    }
+
+    test("keeps two constraints on one type parameter, in order, after an ordinary parameter") {
+      val client = """import { numlib.Agg }
+class Client {
+public:
+  static def run(): String {
+    val xs: List[Int] = [1, 2, 4]
+    return Agg::label(xs, "total")
+  }
+}
+"""
+      assertEquals(run(client, libraryDir(lib)), "total=#7")
+    }
+
+    test("forwards a caller's own dictionary to it") {
+      val client = """import { numlib.Agg; numlib.Numeric }
+class Client {
+public:
+  static def twice[T: Numeric](xs: List[T]): T {
+    val t: T = Agg::total(xs)
+    return Numeric[T]::plus(t, t)
+  }
+  static def run(): Int {
+    val xs: List[Int] = [1, 2, 4]
+    return twice(xs)
+  }
+}
+"""
+      assertEquals(run(client, libraryDir(lib)), 14)
+    }
+
+    test("fills the dictionary on a statically imported call, ground or forwarded") {
+      val client = """import { numlib.Numeric; numlib.Agg::* }
+class Client {
+public:
+  static def twice[T: Numeric](xs: List[T]): T {
+    val t: T = total(xs)
+    return Numeric[T]::plus(t, t)
+  }
+  static def run(): String {
+    val xs: List[Int] = [1, 2, 4]
+    return "" + total(xs) + " " + twice(xs)
+  }
+}
+"""
+      assertEquals(run(client, libraryDir(lib)), "7 14")
+    }
+
+    test("reports a type with no instance by the instance it lacks, not E0005") {
+      val client = """import { numlib.Agg }
+class Client {
+public:
+  static def run(): String {
+    val xs: List[String] = ["a"]
+    return Agg::total(xs)
+  }
+}
+"""
+      val msg = errors(client, libraryDir(lib))
+      assert(msg.contains("Numeric[String]"), msg)
+      assert(!msg.contains("E0005"), msg)
+    }
+
+    // A statically imported type-class method in the same compilation
+    test("gets its dictionary instead of a null that fails at run time") {
+      val client = """import { numlib.Agg::* }
+class Client {
+public:
+  static def run(): Int {
+    val xs: List[Int] = [1, 2, 4]
+    return total(xs)
+  }
+}
+"""
+      assertEquals(runClient([compiled([], ["NumLib.on": lib, "Client.on": client])]), 7)
+    }
+  }
+}
+
+new SeparateCompilationTypeClassSpec().run()

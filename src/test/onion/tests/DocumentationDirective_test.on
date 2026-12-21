@@ -1,0 +1,64 @@
+import {
+  java.nio.file.Paths
+  onion.tools.readiness.docs.CompileExample
+  onion.tools.readiness.docs.DocumentationDirective
+  onion.tools.readiness.docs.DocumentationDirectives
+  onion.tools.readiness.docs.DocumentationIssue
+  onion.tools.readiness.docs.ExampleDirective
+  onion.tools.readiness.docs.FragmentExample
+  onion.tools.readiness.docs.MarkdownLocation
+  onion.tools.readiness.docs.OutputChannel
+  onion.tools.readiness.docs.OutputDirective
+  onion.tools.readiness.docs.RejectExample
+  onion.tools.readiness.docs.RunExample
+  onion.test.FunSuite
+}
+
+class DocumentationDirectiveSpec extends FunSuite {
+  val location: MarkdownLocation = new MarkdownLocation(Paths::get("docs/example.md"), 7)
+
+  def directive(line: String): DocumentationDirective? = DocumentationDirectives::parse(line, location)?.directive()
+
+  def issue(line: String): DocumentationIssue? = DocumentationDirectives::parse(line, location)?.issue()
+
+public:
+  def this {
+    // DocumentationDirectives.parse
+    test("parses every supported directive") {
+      val cases: Map[String, DocumentationDirective] = [
+        "<!-- onion-example: compile -->": new ExampleDirective(new CompileExample()),
+        "<!-- onion-example: run -->": new ExampleDirective(new RunExample()),
+        "<!-- onion-example: reject code=E0059 -->": new ExampleDirective(new RejectExample("E0059")),
+        """<!-- onion-example: fragment reason="existing scope" -->""": new ExampleDirective(new FragmentExample("existing scope")),
+        "<!-- onion-output: stdout -->": new OutputDirective(OutputChannel::STDOUT),
+        "<!-- onion-output: stderr -->": new OutputDirective(OutputChannel::STDERR)
+      ]
+
+      foreach (line, expected) in cases {
+        assertEquals(directive(line), expected)
+      }
+    }
+
+    test("allows surrounding indentation but not invented syntax") {
+      assertEquals(directive("  <!-- onion-example: compile -->  "), new ExampleDirective(new CompileExample()))
+    }
+
+    test("ignores unrelated Markdown and HTML comments") {
+      assertEquals(DocumentationDirectives::parse("# Heading", location), null)
+      assertEquals(DocumentationDirectives::parse("<!-- ordinary comment -->", location), null)
+    }
+
+    test("rejects malformed and unknown Onion directives") {
+      val malformed = ["<!-- onion-example: reject -->", "<!-- onion-example: reject code=59 -->", "<!-- onion-example: reject code=E59 -->", """<!-- onion-example: fragment reason="" -->""", "<!-- onion-example: execute -->", "<!--  onion-example: execute -->", "<!-- onion-output: stdio -->", "<!-- onion-example: compile", "<!-- onion-output: stdout --> trailing text"]
+
+      foreach line in malformed {
+        val found = issue(line)
+        if found == null { throw new AssertionError("expected malformed directive issue for #{line}") }
+        assertEquals(found.location(), location)
+        assert(found.message().contains("unsupported or malformed"))
+      }
+    }
+  }
+}
+
+new DocumentationDirectiveSpec().run()

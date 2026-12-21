@@ -1,0 +1,41 @@
+import {
+  regression.CompilerSuite
+}
+
+/** A cycle through a generic supertype is E0016, not a ClassCircularityError at load (#2974). */
+class GenericInheritanceCycleSpec extends CompilerSuite {
+  def codes(source: String): List[String] = errorCodes(source, "S.on", 20)
+
+public:
+  def this {
+    // inheritance cycles through type arguments
+    test("two generic classes extending each other") {
+      assert(codes("""class A[T] extends B[T] { }
+class B[T] extends A[T] { }
+println(1)
+""").contains("E0016"))
+    }
+
+    test("a generic class extending itself") {
+      assert(codes("""class Loop[T] extends Loop[T] { }
+println(1)
+""").contains("E0016"))
+    }
+
+    test("a generic interface conforming to itself") {
+      assert(codes("""interface I[T] conforms I[T] { }
+println(1)
+""").contains("E0016"))
+    }
+
+    test("a generic hierarchy without a cycle still compiles") {
+      assert(codes("""class A[T] { }
+class B[T] extends A[T] { }
+class C extends B[String] { }
+println(1)
+""").isEmpty())
+    }
+  }
+}
+
+new GenericInheritanceCycleSpec().run()

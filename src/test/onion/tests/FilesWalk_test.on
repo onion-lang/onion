@@ -1,0 +1,49 @@
+import {
+  java.nio.file.Files as JFiles
+  regression.ShellSuite
+}
+
+/**
+ * `Files::walk(dir)` -- every file under a directory, the name Python's `os.walk` and Java's
+ * `Files.walk` give it -- was E0005; the recursive listing existed only as
+ * `Files::glob(dir, "**")`, which also returns directories. `walk` returns the regular
+ * files under `dir`, as `/`-separated paths relative to it, sorted.
+ */
+class FilesWalkSpec extends ShellSuite {
+public:
+  def this {
+    // Files::walk
+    test("lists every regular file under a directory, relative and sorted, without directories") {
+      val root = JFiles::createTempDirectory("walk")
+      JFiles::createDirectories(root.resolve("a/deep"))
+      JFiles::createDirectories(root.resolve("b"))
+      JFiles::writeString(root.resolve("a/deep/1.txt"), "x")
+      JFiles::writeString(root.resolve("b/2.log"), "y")
+      JFiles::writeString(root.resolve("3.txt"), "z")
+      val dir = root.toString.replace("""\""", "/")
+      val result = runScript("""
+class Test {
+public:
+  static def main(args: String[]): String {
+    return "" + Files::walk("#{dir}") + Files::walk("#{dir}").filter { p -> p.endsWith(".txt") }.size
+  }
+}
+""", "None")
+      assertSuccess("[3.txt, a/deep/1.txt, b/2.log]2", result)
+    }
+
+    test("returns an empty list for a path that is not a directory") {
+      val result = runScript("""
+class Test {
+public:
+  static def main(args: String[]): String {
+    return "" + Files::walk("/no/such/dir/for/walk")
+  }
+}
+""", "None")
+      assertSuccess("[]", result)
+    }
+  }
+}
+
+new FilesWalkSpec().run()

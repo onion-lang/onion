@@ -1,0 +1,175 @@
+import {
+  java.util.ArrayList
+  onion.compiler.CompileError
+  regression.ShellSuite
+}
+
+/** A method whose parameter is the primitive where a non-generic supertype's abstract method
+  * has the boxed class (`n(x: Int)` for `n(x: JInteger)`), or the reverse, is an overload: no
+  * bridge joins the two (#2896's row 5). A concrete class with no other implementation is
+  * E0037 at compile time, not `AbstractMethodError` at the call (#2922). A generic supertype
+  * (`G[JInteger]` with `n(x: T)`) is still bridged; a parameter that differs only by `?` is
+  * another method too, so it is E0037 as well (RFC #3291). */
+class BoxedAbstractImplementationSpec extends ShellSuite {
+  def outcome(src: String): Checked {
+    val problems = new ArrayList[CompileError]()
+    val captured = captureOutput {
+      problems.addAll(errors(src, "test.on", 10))
+      if problems.isEmpty() { runScript(src, "None") }
+      return null
+    }
+    return new Checked(presentCodes(problems), joinedMessages(problems, "\n") + captured.text())
+  }
+
+  // The hint names the method as written and the spelling that implements the contract.
+  def rejects(src: String, written: String, wanted: String): void {
+    val (codes, out) = outcome(src)
+    assert(codes.contains("E0037"), "expected E0037, got #{codes}\n#{out}")
+    assert(out.contains(written) && out.contains(wanted), "expected '#{written}' and '#{wanted}' in the hint, got:\n#{out}")
+  }
+
+  def prints(src: String, expected: String): void {
+    val (codes, out) = outcome(src)
+    assert(codes.isEmpty(), "expected no compile error, got #{codes}\n#{out}")
+    assert(out.contains(expected), "expected '#{expected}' in output, got:\n#{out}")
+  }
+
+public:
+  def this {
+    // a call to the near miss E0037 names (#3494)
+    test("reports only E0037 for apply(Int?) beside Function[JInteger, _]'s apply, not E0006 at the call") {
+      val (codes, out) = outcome(
+        """import { java.util.function.Function; java.lang.Integer as JInteger }
+class R conforms Function[JInteger, String] {
+public:
+  def this {}
+  def apply(k: Int?): String = "k=" + k
+}
+println(new R().apply(1))
+""")
+      assert(codes == ["E0037"], "expected only E0037, got #{codes}\n#{out}")
+      assert(out.contains("apply(JInteger)"), out)
+    }
+
+    test("keeps an unrelated E0006 in the same file") {
+      val (codes, out) = outcome(
+        """import { java.util.function.Function; java.lang.Integer as JInteger }
+class R conforms Function[JInteger, String] {
+public:
+  def this {}
+  def apply(k: Int?): String = "k=" + k
+}
+class O {
+public:
+  def this {}
+  def f(a: Int, b: Long): String = "il"
+  def f(a: Long, b: Int): String = "li"
+}
+println(new O().f(1, 2))
+""")
+      assert(codes.sort() == ["E0006", "E0037"], "expected E0006 and E0037, got #{codes}\n#{out}")
+    }
+
+    // a primitive/boxed parameter against a non-generic abstract method
+    test("is E0037 for n(Int) beside an interface's n(JInteger) (#2922)") {
+      rejects(
+        """interface I { def n(x: JInteger): String }
+class C conforms I {
+public:
+  def this {}
+  def n(x: Int): String = "int " + x
+}
+val i: I = new C
+println(i.n(4))
+""", "n(Int)", "n(JInteger)")
+    }
+
+    test("is E0037 for n(JInteger) beside an interface's n(Int)") {
+      rejects(
+        """interface I { def n(x: Int): String }
+class C conforms I {
+public:
+  def this {}
+  def n(x: JInteger): String = "boxed " + x
+}
+val i: I = new C
+println(i.n(4))
+""", "n(JInteger)", "n(Int)")
+    }
+
+    test("is E0037 for n(Int) beside an abstract class's n(JInteger)") {
+      rejects(
+        """abstract class A {
+public:
+  def this {}
+  abstract def n(x: JInteger): String
+}
+class C extends A {
+public:
+  def this {}
+  def n(x: Int): String = "int " + x
+}
+val a: A = new C
+println(a.n(4))
+""", "n(Int)", "n(JInteger)")
+    }
+
+    test("is E0037 for accept(JInteger) beside a Java interface's accept(int)") {
+      rejects(
+        """import { java.util.function.IntConsumer }
+class C conforms IntConsumer {
+public:
+  def this {}
+  def accept(x: JInteger): void { println("boxed " + x) }
+}
+val c: IntConsumer = new C
+c.accept(4)
+""", "accept(JInteger)", "accept(Int)")
+    }
+
+    // what still compiles and runs
+    test("bridges n(Int) for a generic G[JInteger]'s n(T)") {
+      prints(
+        """interface G[T] { def n(x: T): String }
+class C conforms G[JInteger] {
+public:
+  def this {}
+  def n(x: Int): String = "int " + x
+}
+val g: G[JInteger] = new C
+println(g.n(4))
+""", "int 4")
+    }
+
+    test("is E0037 for n(Int?) beside an interface's n(Int): `?` is not bridged (RFC #3291)") {
+      rejects(
+        """interface I { def n(x: Int): String }
+class C conforms I {
+public:
+  def this {}
+  def n(x: Int?): String = "nullable " + x
+}
+val i: I = new C
+println(i.n(4))
+""", "n(Int?)", "n(Int)")
+    }
+
+    test("accepts n(Int) when an exact n(JInteger) implements the interface") {
+      prints(
+        """interface I { def n(x: JInteger): String }
+class C conforms I {
+public:
+  def this {}
+  def n(x: Int): String = "int " + x
+  def n(x: JInteger): String = "boxed " + x
+}
+val i: I = new C
+println(i.n(4))
+""", "boxed 4")
+    }
+  }
+}
+
+record Checked(codes: List[String], text: String)
+
+new BoxedAbstractImplementationSpec().run()

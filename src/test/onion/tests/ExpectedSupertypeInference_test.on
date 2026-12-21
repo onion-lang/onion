@@ -1,0 +1,59 @@
+import { regression.ShellSuite }
+
+/**
+ * A generic call reads its type arguments off an expected type that is a supertype of
+ * the call's result: `val xs: Collection[String] = List::of()` is a `List[String]` (#3017).
+ */
+class ExpectedSupertypeInferenceSpec extends ShellSuite {
+  def ok(src: String): void = assertSuccess(0, runScript(src, "None"))
+
+  def rejected(src: String): void = assertFailure(-1, runScript(src, "None"))
+
+public:
+  def this {
+    // an expected supertype of a generic call's result
+    test("fixes the type argument of List::of() for a Collection target") {
+      ok(
+        """import { java.util.* }
+def main(args: String[]): Int {
+  val xs: Collection[String] = List::of()
+  return xs.size
+}
+""")
+    }
+
+    test("fixes it for an Iterable target and a method return") {
+      ok(
+        """import { java.util.* }
+def a[T](): Collection[T] = Collections::emptyList()
+def main(args: String[]): Int {
+  val ys: Iterable[String] = Collections::emptyList()
+  val zs: Collection[String] = a()
+  return zs.size
+}
+""")
+    }
+
+    test("still rejects a target whose type argument disagrees with the arguments") {
+      rejected(
+        """import { java.util.* }
+def main(args: String[]): Int {
+  val xs: Collection[String] = List::of(1, 2)
+  return xs.size
+}
+""")
+    }
+
+    test("still rejects an unrelated target") {
+      rejected(
+        """import { java.util.* }
+def main(args: String[]): Int {
+  val m: Map[String, String] = List::of()
+  return 0
+}
+""")
+    }
+  }
+}
+
+new ExpectedSupertypeInferenceSpec().run()

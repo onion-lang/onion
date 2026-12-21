@@ -1,0 +1,82 @@
+import {
+  java.io.ByteArrayInputStream
+  java.io.ByteArrayOutputStream
+  java.io.InputStream
+  java.io.OutputStream
+  java.nio.file.Files
+  java.util.concurrent.TimeUnit
+  onion.tools.readiness.benchmark.JvmRuntime
+  onion.tools.readiness.benchmark.ProcessReplClient
+  regression.TempSuite
+}
+
+class ReplProcessSpec extends TempSuite {
+public:
+  def this {
+    // ProcessReplClient
+    test("retains state across submissions to the real Onion REPL") {
+      val workingDirectory = Files::createTempDirectory(scratch(), "onion-repl-process")
+      val client = ProcessReplClient::start(
+        JvmRuntime::current(),
+        workingDirectory,
+        30000L
+      )
+      try {
+        client.submit("val baseline = 40")
+        val output = client.submit("baseline + 2")
+        assert(output.contains("res0: Int = 42"), output)
+      } finally { client.close() }
+    }
+
+    test("waits for a forcibly destroyed REPL before returning from close") {
+      val process = new StubbornProcess()
+      val client = ProcessReplClient::attach(process, 1000L)
+
+      client.close()
+
+      assertEquals(process.forciblyDestroyed(), true)
+      assertEquals(process.waits(), 2)
+      assertEquals(process.isAlive(), false)
+    }
+  }
+}
+
+/** A process that ends only when it is destroyed forcibly. */
+class StubbornProcess extends Process {
+  val input: InputStream = new ByteArrayInputStream(new Byte[0])
+  val errors: InputStream = new ByteArrayInputStream(new Byte[0])
+  val output: OutputStream = new ByteArrayOutputStream()
+  var waitCount: Int = 0
+  var destroyed: Boolean = false
+  var alive: Boolean = true
+
+public:
+  def this {}
+  def waits(): Int = waitCount
+  def forciblyDestroyed(): Boolean = destroyed
+
+  override def getOutputStream(): OutputStream = output
+  override def getInputStream(): InputStream = input
+  override def getErrorStream(): InputStream = errors
+  override def waitFor(): Int {
+    alive = false
+    return 0
+  }
+  override def waitFor(timeout: Long, unit: TimeUnit): Boolean {
+    waitCount += 1
+    if destroyed { alive = false }
+    return !alive
+  }
+  override def exitValue(): Int {
+    if alive { throw new IllegalThreadStateException() }
+    return 0
+  }
+  override def destroy(): void {}
+  override def destroyForcibly(): Process {
+    destroyed = true
+    return this
+  }
+  override def isAlive(): Boolean = alive
+}
+
+new ReplProcessSpec().run()

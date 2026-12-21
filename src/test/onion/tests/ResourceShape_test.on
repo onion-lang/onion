@@ -1,0 +1,225 @@
+import {
+  com.sun.net.httpserver.HttpExchange
+  com.sun.net.httpserver.HttpHandler
+  com.sun.net.httpserver.HttpServer
+  java.net.InetSocketAddress
+  java.nio.charset.StandardCharsets
+  java.nio.file.Files
+  java.nio.file.Path
+  regression.ShellSuite
+}
+
+/**
+ * `file"…".read(shape)` and `http"…".read(shape)` replace a fixed method menu with an
+ * applied shape. (`read`, not `as`: `as` is the cast keyword.)
+ *
+ * `FileResource` exposes `text`, `lines`, `json`, `csv`, `csvRows` — the parse step is
+ * chosen by which getter you call, so the set of things a file can be read as is closed
+ * and a user cannot extend it. Applying a shape opens it, and carries the file's own path
+ * into every defect, which is what makes a failure say *which file*.
+ */
+class ResourceShapeSpec extends ShellSuite {
+  // `file"…"` is a raw literal, so the path is spliced in verbatim: escaping a Windows
+  // path's backslashes would put doubled backslashes into the path the defect reports.
+  def withTempFile(content: String, body: (Path) -> Object?): void {
+    val f = Files::createTempFile("resource-shape", ".txt")
+    try {
+      Files::write(f, content.getBytes(StandardCharsets::UTF_8))
+      body(f)
+    } finally { Files::deleteIfExists(f) }
+  }
+
+  def withHttpServer(body: String, check: (String) -> Object?): void {
+    val server = HttpServer::create(new InetSocketAddress("127.0.0.1", 0), 0)
+    server.createContext("/", new FixedResponse(body))
+    server.start()
+    try {
+      check("http://127.0.0.1:#{server.getAddress().getPort()}/")
+    } finally { server.stop(0) }
+  }
+
+public:
+  def this {
+    // reading a file through a shape
+    test("parses the whole file") {
+      withTempFile("""{"x": 3, "y": 4}""") { f ->
+        val r = runScript("""
+record Pt(x: Int, y: Int) {
+  shape doc = json
+}
+class Test {
+public:
+  static def main(args: String[]): Int {
+    val o = file"#{f}".read(Pt::doc())
+    if o.isBad() { return -1 }
+    return o.get().x() * 10 + o.get().y()
+  }
+}
+""", "None")
+        assertSuccess(34, r)
+      }
+    }
+
+    test("names the file in a defect, so a failure says which one") {
+      withTempFile("""{"y": 4}""") { f ->
+        val r = runScript("""
+record Pt(x: Int, y: Int) {
+  shape doc = json
+}
+class Test {
+public:
+  static def main(args: String[]): String {
+    val o = file"#{f}".read(Pt::doc())
+    if o.isOk() { return "unexpectedly ok" }
+    return (o.defects()[0] as Defect).origin().source()
+  }
+}
+""", "None")
+        assertSuccess(f.toString(), r)
+      }
+    }
+
+    test("reads line-oriented files, keeping the lines it could not read") {
+      withTempFile("""1,2
+broken
+3,4
+""") { f ->
+        val r = runScript("""
+record Pt(x: Int, y: Int) {
+  shape text = re"(-?\d+),(-?\d+)"
+}
+class Test {
+public:
+  static def main(args: String[]): String {
+    val each = file"#{f}".eachLine(Pt::text())
+    val bad = Outcome::defects(each)
+    return Outcome::values(each).size + "/" + bad.size + "/" +
+           (bad[0] as Defect).origin().line()
+  }
+}
+""", "None")
+        assertSuccess("2/1/2", r)
+      }
+    }
+
+    test("reports a missing file as a defect rather than throwing") {
+      val r = runScript("""
+record Pt(x: Int, y: Int) {
+  shape doc = json
+}
+class Test {
+public:
+  static def main(args: String[]): String {
+    val o = file"/definitely/not/here.json".read(Pt::doc())
+    if o.isOk() { return "unexpectedly ok" }
+    return (o.defects()[0] as Defect).expected()
+  }
+}
+""", "None")
+      assertSuccess("a readable file", r)
+    }
+
+    test("names why a missing file could not be read, not just its path (#2882)") {
+      val r = runScript("""
+record Pt(x: Int, y: Int) {
+  shape doc = json
+}
+class Test {
+public:
+  static def main(args: String[]): String {
+    val o = file"/definitely/not/here.json".read(Pt::doc())
+    return (o.defects()[0] as Defect).actual()
+  }
+}
+""", "None")
+      assertSuccess("no such file", r)
+    }
+
+    test("prints a top-level defect without an empty path (#2882)") {
+      val r = runScript("""
+record Pt(x: Int, y: Int) {
+  shape doc = json
+}
+class Test {
+public:
+  static def main(args: String[]): String {
+    val o = file"/definitely/not/here.json".read(Pt::doc())
+    return (o.defects()[0] as Defect).describe()
+  }
+}
+""", "None")
+      assertSuccess("/definitely/not/here.json:1: expected a readable file, found no such file", r)
+    }
+
+    // reading an http resource through a shape
+    test("reads line-oriented responses, keeping the lines it could not read") {
+      withHttpServer("""1,2
+broken
+3,4
+""") { url ->
+        val r = runScript("""
+record Pt(x: Int, y: Int) {
+  shape text = re"(-?\d+),(-?\d+)"
+}
+class Test {
+public:
+  static def main(args: String[]): String {
+    val each = http"#{url}".eachLine(Pt::text())
+    val bad = Outcome::defects(each)
+    return Outcome::values(each).size + "/" + bad.size + "/" +
+           (bad[0] as Defect).origin().line()
+  }
+}
+""", "None")
+        assertSuccess("2/1/2", r)
+      }
+    }
+
+    test("reports a transport failure as a defect rather than throwing") {
+      val r = runScript("""
+record Pt(x: Int, y: Int) {
+  shape text = re"(-?\d+),(-?\d+)"
+}
+class Test {
+public:
+  static def main(args: String[]): String {
+    val each = http"not a valid url".eachLine(Pt::text())
+    val bad = Outcome::defects(each)
+    if bad.size != 1 { return "expected exactly one defect" }
+    return (bad[0] as Defect).expected()
+  }
+}
+""", "None")
+      assertSuccess("a successful response", r)
+    }
+
+    // the old menu still works
+    test("keeps text() and lines()") {
+      withTempFile("""a
+b
+""") { f ->
+        val r = runScript("""
+class Test {
+public:
+  static def main(args: String[]): String {
+    return file"#{f}".lines().size + ""
+  }
+}
+""", "None")
+        assertSuccess("2", r)
+      }
+    }
+  }
+}
+
+final class FixedResponse(val body: String) conforms HttpHandler {
+public:
+  def handle(exchange: HttpExchange): void {
+    val bytes = body.getBytes(StandardCharsets::UTF_8)
+    exchange.sendResponseHeaders(200, bytes.length)
+    val os = exchange.getResponseBody()
+    try { os.write(bytes) } finally { os.close() }
+  }
+}
+
+new ResourceShapeSpec().run()

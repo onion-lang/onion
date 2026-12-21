@@ -1,0 +1,135 @@
+import {
+  java.io.ByteArrayOutputStream
+  java.io.InputStream
+  java.net.URL
+  java.net.URLClassLoader
+  java.nio.charset.StandardCharsets
+  java.nio.file.Files
+  java.nio.file.Path
+  java.util.ArrayList
+  java.util.Collections
+  java.util.jar.JarEntry
+  java.util.jar.JarOutputStream
+  javax.tools.ToolProvider
+  onion.compiler.ExplicitClasspathClassLoader
+  regression.TempSuite
+}
+
+class ExplicitClasspathClassLoaderSpec extends TempSuite {
+  def compileJava(label: String): Path {
+    val root = Files::createTempDirectory(scratch(), "explicit-classpath-#{label}")
+    val sourceRoot = Files::createDirectory(root.resolve("src"))
+    val classesRoot = Files::createDirectory(root.resolve("classes"))
+    val source = sourceRoot.resolve("precedence/Sample.java")
+    Files::createDirectories(source.getParent())
+    Files::writeString(
+      source,
+      """package precedence;
+public final class Sample {
+  public static String origin() { return "#{label}"; }
+}
+""",
+      StandardCharsets::UTF_8
+    )
+    val errors = new ByteArrayOutputStream()
+    val compiler = ToolProvider::getSystemJavaCompiler()
+    assert(compiler != null, "ExplicitClasspathClassLoaderSpec requires a JDK compiler")
+    val exitCode = compiler.run(
+      null,
+      null,
+      errors,
+      "-d",
+      classesRoot.toString(),
+      source.toString()
+    )
+    assert(exitCode == 0, errors.toString("UTF-8"))
+    val resource = classesRoot.resolve("precedence/marker.txt")
+    Files::writeString(resource, label, StandardCharsets::UTF_8)
+    return classesRoot
+  }
+
+  def jar(classes: Path): Path {
+    val target = Files::createTempFile(scratch(), "explicit-classpath", ".jar")
+    val files = new ArrayList[Path]()
+    try (val paths = Files::walk(classes)) {
+      val each = paths.iterator()
+      while each.hasNext() {
+        val path: Path = each.next()
+        if Files::isRegularFile(path) { files.add(path) }
+      }
+    }
+    Collections::sort(files)
+    try (val output = new JarOutputStream(Files::newOutputStream(target))) {
+      foreach path in files {
+        val name = classes.relativize(path).toString().replace("\\", "/")
+        output.putNextEntry(new JarEntry(name))
+        output.write(Files::readAllBytes(path))
+        output.closeEntry()
+      }
+    }
+    return target
+  }
+
+  def origin(loaded: Class[?]): String = loaded.getMethod("origin").invoke(null) as String
+
+  def resources(loader: ClassLoader, name: String): List[String] {
+    val texts = new ArrayList[String]()
+    foreach url in Collections::list(loader.getResources(name)) { texts.add(read(url.openStream())) }
+    return texts
+  }
+
+  def read(input: InputStream): String {
+    try { return new String(input.readAllBytes(), StandardCharsets::UTF_8) } finally { input.close() }
+  }
+
+  def urls(paths: List[Path]): URL[] = paths.map { path -> path.toUri().toURL() }.toArray(new URL[0])
+
+public:
+  def this {
+    test("loads ordinary classes from explicit URLs in declared order before the parent") {
+      val testClasses = compileJava("test")
+      val testJar = jar(testClasses)
+      val projectClasses = compileJava("project")
+      val parentClasses = compileJava("parent")
+      val parent = new URLClassLoader(urls([parentClasses]), getClass().getClassLoader())
+      val loader = new ExplicitClasspathClassLoader(
+        urls([testJar, projectClasses]),
+        parent
+      )
+
+      try {
+        assertEquals(origin(loader.loadClass("precedence.Sample")), "test")
+        assertEquals(resources(loader, "precedence/marker.txt"), ["test", "project", "parent"])
+        assertEquals(read(loader.getResource("precedence/marker.txt").openStream()), "test")
+        assertEquals(read(loader.getResourceAsStream("precedence/marker.txt")), "test")
+      } finally {
+        loader.close()
+        parent.close()
+      }
+    }
+
+    test("falls back to the parent only when no explicit URL provides the class") {
+      val projectClasses = compileJava("project")
+      val parentClasses = compileJava("parent")
+      val parent = new URLClassLoader(urls([parentClasses]), getClass().getClassLoader())
+      val projectLoader = new ExplicitClasspathClassLoader(
+        urls([projectClasses]),
+        parent
+      )
+      val parentOnlyLoader = new ExplicitClasspathClassLoader(new URL[0], parent)
+
+      try {
+        assertEquals(origin(projectLoader.loadClass("precedence.Sample")), "project")
+        assertEquals(origin(parentOnlyLoader.loadClass("precedence.Sample")), "parent")
+        assert(projectLoader.loadClass("java.lang.String") === String::class)
+        assert(projectLoader.loadClass("onion.Assert") === Assert::class)
+      } finally {
+        projectLoader.close()
+        parentOnlyLoader.close()
+        parent.close()
+      }
+    }
+  }
+}
+
+new ExplicitClasspathClassLoaderSpec().run()

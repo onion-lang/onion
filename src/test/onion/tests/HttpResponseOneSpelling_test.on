@@ -1,0 +1,57 @@
+import {
+  java.util.ArrayList
+  onion.Http
+  onion.tools.ShellOutcome
+  regression.ShellSuite
+}
+
+/**
+ * `Http.Response` reads its data through accessor methods only (#2738), like
+ * `Proc.Result` and every record. Onion's parentheses-optional call keeps
+ * `r.status` working: with no field of that name, it calls `status()`.
+ */
+class HttpResponseOneSpellingSpec extends ShellSuite {
+  def call(body: String): ShellOutcome = runScript("""import { onion.Http; }
+class Test {
+public:
+  static def main(args: String[]): String {
+#{body}
+  }
+}
+""", "None")
+
+public:
+  def this {
+    // Http.Response
+    test("has no public fields; status, body and headers are methods") {
+      val fields = new ArrayList[String]()
+      foreach field in Http.Response::class.getFields() { fields.add(field.getName()) }
+      assert(fields.isEmpty(), "public fields left: #{fields}")
+      val methods = new ArrayList[String]()
+      foreach method in Http.Response::class.getMethods() { methods.add(method.getName()) }
+      assert(methods.containsAll(["status", "body", "headers"]))
+    }
+
+    test("reads the same value with and without parentheses") {
+      val result = call(
+        "    val r = new Http.Response(201, \"hi\", [\"X-A: 1\"])\n    return r.status + \"|\" + r.status() + \"|\" + r.body + \"|\" + r.body() + \"|\" + r.headers.size + \"|\" + r.headers().size + \"|\#{r.status}\"")
+      assertSuccess("201|201|hi|hi|1|1|201", result)
+    }
+
+    test("works in a lambda and in arithmetic") {
+      val result = call(
+        "    val f = (x: Http.Response) -> x.status * 2 + x.status()\n    return \"\" + f(new Http.Response(404, \"\", []))")
+      assertSuccess("1212", result)
+    }
+
+    test("rejects assigning to status, as before") {
+      val result = call(
+        """    val r = new Http.Response(200, "", [])
+    r.status = 500
+    return "" + r.status""")
+      assertFailure(-1, result)
+    }
+  }
+}
+
+new HttpResponseOneSpellingSpec().run()

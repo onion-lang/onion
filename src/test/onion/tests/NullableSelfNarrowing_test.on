@@ -1,0 +1,59 @@
+import { regression.CompilerSuite }
+
+/**
+ * `self`/`this` is bound as an ordinary local inside an `extension T? { ... }`
+ * method (the one place it can be nullable), so a null check on it should
+ * smart-cast it like any other immutable local -- both as a guard-clause
+ * early return and as an if/else branch narrowing.
+ */
+class NullableSelfNarrowingSpec extends CompilerSuite {
+  def compile(source: String): void {
+    val problems = errors(source, "Test.on", 10)
+    assert(problems.isEmpty(), "compilation errors: #{joinedMessages(problems, ", ")}")
+  }
+
+public:
+  def this {
+    // null narrowing of self/this in a nullable-receiver extension
+    test("narrows self after a guard-clause early return (if self == null { return })") {
+      compile(
+        """extension String? {
+  def orEmpty(): String {
+    if this == null { return "" }
+    return this
+  }
+}
+"""
+      )
+    }
+
+    test("narrows self after a guard-clause early return written with this") {
+      compile(
+        """extension String? {
+  def orEmpty2(): String {
+    if this == null { return "" }
+    return this
+  }
+}
+"""
+      )
+    }
+
+    test("narrows self in the then-branch of an if/else on self != null") {
+      compile(
+        """extension String? {
+  def describe(): String {
+    if this != null {
+      return this
+    } else {
+      return "none"
+    }
+  }
+}
+"""
+      )
+    }
+  }
+}
+
+new NullableSelfNarrowingSpec().run()

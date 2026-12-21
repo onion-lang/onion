@@ -1,0 +1,76 @@
+import {
+  java.util.ArrayList
+  java.util.Locale
+  onion.compiler.DefaultStaticImports
+  onion.compiler.ImportItem
+  onion.compiler.Processor
+  onion.compiler.Symbol
+  regression.CompilerSuite
+}
+
+class CompilerHelpersSpec extends CompilerSuite {
+public:
+  def this {
+    test("resolves explicit, wildcard and default-package imports") {
+      val explicit = new ImportItem("Key", ["app", "Key"])
+      assertEquals(explicit.resolve("Key"), "app.Key")
+      assertEquals(explicit.resolve("Other"), null)
+      assertEquals(explicit, new ImportItem("Key", ["app", "Key"]))
+      assertEquals(new ImportItem("*", ["app", "*"]).resolve("Other"), "app.Other")
+      assertEquals(new ImportItem("*", ["*"]).resolve("Other"), "Other")
+      assertEquals(new ImportItem("*", []).resolve("Other"), null)
+    }
+
+    test("reads the default imports in order without blank lines or comments") {
+      val entries = DefaultStaticImports::names()
+      assertEquals(entries, DefaultStaticImports::classes())
+      assertEquals(entries.take(2), ["java.lang.Math", "onion.IO"])
+      assert(entries.contains("onion.Strings"))
+      assert(entries.all((s: String) -> !s.isEmpty() && s == s.trim() && !s.startsWith("#") && !s.startsWith("//")))
+    }
+
+    test("interns symbols by name") {
+      val first = Symbol::apply("first")
+      assertEquals(first.name(), "first")
+      assert(first === Symbol::apply(new String("first")))
+      assert(first !== Symbol::apply("second"))
+    }
+
+    test("runs each processor's hooks and creates its own environment before its body") {
+      val events = new ArrayList[String]()
+      val first = new RecordingProcessor(events)
+      val second = new LengthProcessor(events)
+      assertEquals(first.andThen(second).process("abc"), "abcABC6")
+      assertEquals(events, ["pre", "environment", "body", "abcABC", "second"])
+    }
+  }
+}
+
+class RecordingProcessor(val events: List[String]) extends Processor[String, String, String] {
+protected:
+  override def preprocess(s: String): void { events.add("pre") }
+  override def processBody(s: String, env: String): String {
+    events.add("body")
+    return s + env
+  }
+  override def postprocess(s: String, result: String): void { events.add(result) }
+
+public:
+  override def newEnvironment(s: String): String {
+    events.add("environment")
+    return s.toUpperCase(Locale::ROOT)
+  }
+}
+
+class LengthProcessor(val events: List[String]) extends Processor[String, String, Integer] {
+protected:
+  override def processBody(s: String, length: Integer): String {
+    events.add("second")
+    return s + length
+  }
+
+public:
+  override def newEnvironment(s: String): Integer = s.length()
+}
+
+new CompilerHelpersSpec().run()

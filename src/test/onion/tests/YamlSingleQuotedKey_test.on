@@ -1,0 +1,75 @@
+import {
+  onion.tools.ShellOutcome
+  regression.ShellSuite
+}
+
+/**
+ * `Yaml::parse` reads a single-quoted key the way it reads a single-quoted value:
+ * the quotes are removed and `''` is one literal `'` (#2403). Before, `'k': 1` gave
+ * the key `'k'` with its quotes, so a lookup of `k` silently returned null.
+ */
+class YamlSingleQuotedKeySpec extends ShellSuite {
+  def run(body: String): ShellOutcome = runScript("""
+import { onion.Yaml; java.util.Map; }
+class Test {
+public:
+  static def main(args: String[]): String {
+#{body}
+  }
+}
+""", "None")
+
+public:
+  def this {
+    // Yaml::parse single-quoted keys
+    test("strips the quotes of a single-quoted key") {
+      val result = run(
+        """    val m = (Yaml::parse("'k': 1\n") as Map)
+    if m.containsKey("'k'") { return "quotes kept" }
+    return "" + m.get("k")""")
+      assertSuccess("1", result)
+    }
+
+    test("keeps a tag-like key as text when it is single-quoted") {
+      val result = run(
+        "    val m = (Yaml::parse(\"'!!str 5': x\\n\") as Map)\n    return \"\" + m.get(\"!!str 5\")")
+      assertSuccess("x", result)
+    }
+
+    test("reads '' inside a single-quoted key as one quote") {
+      val result = run(
+        "    val m = (Yaml::parse(\"'it''s': 2\\n\") as Map)\n    return \"\" + m.get(\"it's\")")
+      assertSuccess("2", result)
+    }
+
+    test("does not split a single-quoted key at a colon inside it") {
+      val result = run(
+        "    val m = (Yaml::parse(\"'a: b': 3\\n\") as Map)\n    return m.size() + \" \" + m.get(\"a: b\")")
+      assertSuccess("1 3", result)
+    }
+
+    test("strips single-quoted keys inside a sequence element") {
+      val result = run(
+        """    val xs = (Yaml::parse("- 'k': 1\n  'j': 2\n") as java.util.List)
+    val m = (xs.get(0) as Map)
+    return m.get("k") + " " + m.get("j")""")
+      assertSuccess("1 2", result)
+    }
+
+    test("tells a whole-line flow mapping to use block lines or Json, not to quote a value") {
+      val result = run(
+        """    try {
+      Yaml::parse("{a: 1, b: 2}\n")
+      return "parsed"
+    } catch e: Exception {
+      return e.getMessage()
+    }""")
+      val msg = successText(result)
+        assert(!msg.contains("quote the value"), msg)
+        assert(msg.contains("key: value"), msg)
+        assert(msg.contains("Json"), msg)
+    }
+  }
+}
+
+new YamlSingleQuotedKeySpec().run()

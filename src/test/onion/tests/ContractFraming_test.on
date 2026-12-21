@@ -1,0 +1,128 @@
+import {
+  java.util.ArrayList
+  onion.compiler.CompileError
+  onion.compiler.CompilerConfig
+  onion.compiler.ContractMode
+  regression.CompilerSuite
+}
+
+/** Framing rule 1 (RFC #2557, design 3.2): a clause names only value-typed fields. */
+class ContractFramingSpec extends CompilerSuite {
+  def problems(src: String): List[CompileError] =
+    errorsWith(new CompilerConfig(["."], null, "UTF-8", "", 10).withRunContracts(false).withContracts(ContractMode::Check), src, "C.on")
+
+  def codes(src: String): List[String] = presentCodes(problems(src))
+
+  /** Where each E0110 points, as `line:column` (#2605, item 1: it used to have no location). */
+  def e0110At(src: String): List[String] {
+    val at = new ArrayList[String]()
+    foreach e in problems(src) {
+      if e.errorCodeOrNull() == "E0110" {
+        val l = e.location()
+        at.add(if l == null { "none" } else { "#{l.line()}:#{l.column()}" })
+      }
+    }
+    return at
+  }
+
+public:
+  def this {
+    test("accepts an Int field") {
+      assert(!codes("""class A {
+  invariant n >= 0
+public:
+  var n: Int
+  def this { n = 0 }
+}""").contains("E0110"))
+    }
+
+    test("accepts a String field") {
+      assert(!codes("""class A {
+  invariant s != null
+public:
+  var s: String
+  def this { s = "" }
+}""").contains("E0110"))
+    }
+
+    test("rejects a Java superclass other than Object (rule 4)") {
+      val src = """import { java.util.* }
+class A extends ArrayList {
+  invariant n >= 0
+public:
+  var n: Int
+  def this { n = 0 }
+}"""
+      assert(codes(src).contains("E0111"))
+    }
+
+    test("accepts an Onion superclass") {
+      val src = """class B {
+}
+class A extends B {
+  invariant n >= 0
+public:
+  var n: Int
+  def this { n = 0 }
+}"""
+      assert(!codes(src).contains("E0111"))
+    }
+
+    test("rejects a List field") {
+      val src = """import { java.util.* }
+class A {
+  invariant items != null
+public:
+  var items: List
+  def this { items = new ArrayList() }
+}"""
+      assert(codes(src).contains("E0110"))
+    }
+
+    test("points E0110 at the field an invariant names (#2605)") {
+      val src = """class Bag {
+  val xs: List[String]
+  invariant xs.size >= 0
+public:
+  def this { xs = [] }
+}"""
+      assertEquals(e0110At(src), ["3:13"])
+    }
+
+    test("points E0110 at `this.field` in a history (#2605)") {
+      val src = """class Bag {
+  var xs: List[String]
+  var n: Int
+  history n >= old(n) && this.xs != null
+public:
+  def this { xs = []; n = 0 }
+}"""
+      assert(e0110At(src).size == 1 && e0110At(src)[0].startsWith("4:"), e0110At(src).toString())
+    }
+
+    test("points E0110 at its own clause after an earlier invariant fails to type (#2797)") {
+      val src = """class Bag {
+  val xs: List[String]
+  invariant nope > 0
+  invariant xs.size >= 0
+public:
+  def this { xs = [] }
+}"""
+      assertEquals(e0110At(src), ["4:13"])
+    }
+
+    test("points a history's E0110 at its own clause after an earlier history fails to type (#2797)") {
+      val src = """class Bag {
+  var xs: List[String]
+  var n: Int
+  history nope > 0
+  history n >= old(n) && this.xs != null
+public:
+  def this { xs = []; n = 0 }
+}"""
+      assert(e0110At(src).size == 1 && e0110At(src)[0].startsWith("5:"), e0110At(src).toString())
+    }
+  }
+}
+
+new ContractFramingSpec().run()

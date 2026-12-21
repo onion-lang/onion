@@ -1,0 +1,31 @@
+import { regression.ShellSuite }
+
+/**
+ * `Csv::stringify(rows)` with header-mapped rows (what `csvRows()`/`parseWithHeader`
+ * return) failed listing only `available: stringify(List[List[String]])`; the method
+ * that takes those rows, `stringifyWithHeader`, went unmentioned. When the arguments fit
+ * a sibling whose name extends the called one, the hint now names it.
+ */
+class SiblingMethodHintSpec extends ShellSuite {
+  def messagesOf(src: String): String =
+    String::join("\n", errors(src, "test.on", 10).map { e -> (e.errorCodeOrNull() ?: "") + " " + e.message() })
+
+public:
+  def this {
+    // a sibling method that accepts the arguments
+    test("Csv::stringify on header-mapped rows names stringifyWithHeader") {
+      val msgs = messagesOf(
+        """val rows = [["name": "a", "n": "1"]]
+println(Csv::stringify(rows))
+""")
+      assert(msgs.contains("E0005") && msgs.contains("stringifyWithHeader"), msgs)
+    }
+
+    test("still lists the same-name signatures when no sibling fits") {
+      val msgs = messagesOf("println(Csv::stringify(42))")
+      assert(msgs.contains("E0005") && msgs.contains("stringify(List") && !msgs.contains("stringifyWithHeader"), msgs)
+    }
+  }
+}
+
+new SiblingMethodHintSpec().run()

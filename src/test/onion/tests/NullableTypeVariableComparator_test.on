@@ -1,0 +1,104 @@
+import { regression.ShellSuite }
+
+/**
+ * `T?` is a view of the declared variable `T`, so a `Comparator[T?]` sorts a
+ * `List[T?]` (#2399); an unrelated `U?` still does not.
+ */
+class NullableTypeVariableComparatorSpec extends ShellSuite {
+  def errorCodes(src: String): List[String] = errorCodes(src, "test.on", 10)
+
+  def box(sortWith: String): String = """import { java.util.* }
+class Box[T, U] {
+  val xs: List[T?] = new ArrayList[T?]()
+public:
+  #{sortWith}
+  def size(): Int { return xs.size() }
+}
+def main(args: String[]): Int {
+  return new Box[String, Integer]().size()
+}
+"""
+
+public:
+  def this {
+    // a Comparator of a nullable type variable against List[T?].sort
+    test("accepts a Comparator[T?]") {
+      val r = runScript(box("def sortWith(c: Comparator[T?]): void { xs.sort(c) }"), "None")
+      assertSuccess(0, r)
+    }
+
+    test("rejects a Comparator[U?] for an unrelated U") {
+      val r = runScript(box("def sortWith(c: Comparator[U?]): void { xs.sort(c) }"), "None")
+      assertFailure(-1, r)
+    }
+
+    test("rejects a Comparator[U?] for an unrelated U that would sort at run time (#2527)") {
+      val r = runScript("""import { java.util.* }
+class Nb[T, U] {
+public:
+  val xs: List[T?] = new ArrayList[T?]()
+  def add(x: T?): void { xs.add(x) }
+  def s(c: Comparator[U?]): void { xs.sort(c) }
+}
+def main(args: String[]): Int {
+  val n = new Nb[String, Integer]()
+  n.add("b"); n.add("a")
+  val c: Comparator[Integer?] = (a, b) -> a!!.intValue() - b!!.intValue()
+  n.s(c)
+  return 0
+}
+""", "None")
+      assertFailure(-1, r)
+    }
+
+    test("rejects a non-null Comparator[U] for an unrelated U (#2527)") {
+      val r = runScript(box("def sortWith(c: Comparator[U]): void { xs.sort(c) }"), "None")
+      assertFailure(-1, r)
+    }
+
+    test("rejects a non-null Comparator[T] on a List[T?] as no applicable method (E0005)") {
+      val codes = errorCodes(
+        """import { java.util.* }
+class Nb[T extends Object] {
+public:
+  val xs: List[T?] = new ArrayList[T?]()
+  def s(c: Comparator[T]): void { xs.sort(c) }
+}
+""")
+      assert(codes == ["E0005"], "got #{codes}")
+    }
+
+    test("rejects a Comparator[B] for T extends B on a List[T?] as no applicable method (E0005)") {
+      val codes = errorCodes(
+        """import { java.util.* }
+class Nb[B extends Object, T extends B] {
+public:
+  val xs: List[T?] = new ArrayList[T?]()
+  def s(c: Comparator[B]): void { xs.sort(c) }
+}
+""")
+      assert(codes == ["E0005"], "got #{codes}")
+    }
+
+    test("still sorts a List[T?] with a Comparator[T?] and a List[T] with a Comparator[T?]") {
+      val r = runScript("""import { java.util.* }
+class Nb[T extends Comparable[T]] {
+public:
+  val xs: List[T?] = new ArrayList[T?]()
+  val ys: List[T] = new ArrayList[T]()
+  def add(x: T): void { xs.add(x); ys.add(x) }
+  def s(c: Comparator[T?]): void { xs.sort(c); ys.sort(c) }
+}
+def main(args: String[]): Int {
+  val n = new Nb[String]()
+  n.add("b"); n.add("a")
+  n.s((a, b) -> a!!.compareTo(b!!))
+  return if n.xs[0] == "a" && n.ys[0] == "a" { 1 } else { 0 }
+}
+""", "None")
+      assertSuccess(1, r)
+    }
+  }
+}
+
+new NullableTypeVariableComparatorSpec().run()

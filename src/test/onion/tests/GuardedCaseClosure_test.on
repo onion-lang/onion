@@ -1,0 +1,37 @@
+import {
+  onion.tools.ShellOutcome
+  regression.ShellSuite
+}
+
+/** #2359: cases after a guarded case were emitted twice, so a lambda in one failed JVM verification. */
+class GuardedCaseClosureSpec extends ShellSuite {
+  val prelude: String = "record P(a: Int, b: Int)\n"
+
+public:
+  def this {
+    test("#2359: a lambda in the case after a guarded destructuring case runs") {
+      assertSuccess(3, runScript(prelude +
+          """def f(p: P): Int = select p {
+  case P(a, b) when a == 0: 0
+  case P(a, b) when a > 0: { val g = () -> a; g() }
+  else: -1
+}
+def main(args: String[]): Int { return f(new P(3, 0)) }""", "None"))
+    }
+
+    test("#2359: a failed guard falls through to the next case, then to else") {
+      def run(x: Int): ShellOutcome = runScript(prelude +
+          """def f(p: P): Int = select p {
+  case P(a, b) when a == 0: 100
+  case P(a, b) when a > 5: { val g = () -> a; g() }
+  case P(a, b): { val g = () -> b; g() }
+}
+def main(args: String[]): Int { return f(new P(""" + x + ", 7)) }", "None")
+      assertSuccess(100, run(0))
+      assertSuccess(9, run(9))
+      assertSuccess(7, run(2))
+    }
+  }
+}
+
+new GuardedCaseClosureSpec().run()

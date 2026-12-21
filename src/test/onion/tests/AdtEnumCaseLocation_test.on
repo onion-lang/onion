@@ -1,0 +1,23 @@
+import { regression.CompilerSuite }
+
+/** An error in an ADT enum `case` is reported at that case, not at the `enum` keyword (#2322). */
+class AdtEnumCaseLocationSpec extends CompilerSuite {
+public:
+  def this {
+    test("reports each unimplemented-method error (E0037) at its own case line") {
+      val src = """enum Shape {
+  case Circle(r: Double)
+  case Square(s: Double)
+public:
+  def area(): Double
+}
+println("x")
+"""
+      val found = errors(src, "test.on", 10)
+      val lines = found.filter { it -> it.errorCodeOrNull() == "E0037" }.map { it -> it.location()!!.line() }
+      assert(lines == [2, 3], "got #{lines} from #{found.map { it -> it.message() }}")
+    }
+  }
+}
+
+new AdtEnumCaseLocationSpec().run()

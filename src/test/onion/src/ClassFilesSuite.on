@@ -1,0 +1,85 @@
+module regression
+
+import {
+  java.io.ByteArrayOutputStream
+  java.io.PrintStream
+  java.net.URL
+  java.net.URLClassLoader
+  java.nio.file.Files
+  java.nio.file.Path
+  java.util.ArrayList
+  onion.compiler.CompiledClass
+  onion.compiler.CompilerConfig
+  onion.compiler.pipeline.CompilationResult
+  onion.tools.project.OnionProjectFiles
+}
+
+/** Compile programs to real class files, so a later compilation or a class loader sees only those. */
+class ClassFilesSuite extends CompilerSuite {
+  val directories: List[Path] = new ArrayList[Path]()
+  val loaders: List[URLClassLoader] = new ArrayList[URLClassLoader]()
+
+public:
+  def this {}
+
+  /** A new directory, deleted after the test. */
+  def newDirectory(): Path {
+    val directory = Files::createTempDirectory("onion-classes-").toRealPath()
+    directories.add(directory)
+    return directory
+  }
+
+  def writeClasses(classes: List[CompiledClass], directory: Path): void {
+    foreach c in classes {
+      val file = directory.resolve(c.className().replace('.', '/') + ".class")
+      Files::createDirectories(file.getParent())
+      Files::write(file, c.content())
+    }
+  }
+
+  /** Compile sources that see the given directories; the class files are written unless there are errors. */
+  def compileInto(directory: Path, classPath: List[Path], sources: Map[String, String], limit: Int = 10): CompilationResult {
+    val paths = classPath.map { entry -> entry.toString() }
+    val result = compileSources(new CompilerConfig(paths, null, "UTF-8", directory.toString(), limit), sources)
+    if !result.hasErrors() { writeClasses(result.classes(), directory) }
+    return result
+  }
+
+  /** The directory of a program that must compile. */
+  def compiled(classPath: List[Path], sources: Map[String, String]): Path {
+    val directory = newDirectory()
+    val result = compileInto(directory, classPath, sources)
+    assert(!result.hasErrors(), "compilation failed: " + joinedMessages(result.allErrors(), "; "))
+    return directory
+  }
+
+  /** Load a class from the directories alone. */
+  def loadFrom(directories: List[Path], name: String): Class[?] {
+    val urls = new URL[directories.size()]
+    for var i: Int = 0; i < urls.length; i++ { urls[i] = directories[i].toUri().toURL() }
+    val loader = new URLClassLoader(urls, getClass().getClassLoader())
+    loaders.add(loader)
+    return Class::forName(name, true, loader)
+  }
+
+  /** Run `main` and return what it printed. */
+  def mainOutput(entry: Class[?]): String {
+    val buffer = new ByteArrayOutputStream()
+    val stdout = System::out
+    val arguments = new Object[1]
+    arguments[0] = new String[0]
+    val main = entry.getMethod("main", new String[0].getClass())
+    try {
+      System::setOut(new PrintStream(buffer, true, "UTF-8"))
+      main.invoke(null, arguments)
+    } finally { System::setOut(stdout) }
+    return buffer.toString("UTF-8").replace("\r\n", "\n").trim()
+  }
+
+  override def afterEach(): void {
+    foreach loader in loaders { loader.close() }
+    loaders.clear()
+    foreach directory in directories { new OnionProjectFiles().deleteTree(directory, directory.getParent()) }
+    directories.clear()
+  }
+}

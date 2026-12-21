@@ -1,0 +1,49 @@
+import {
+  onion.tools.ShellOutcome
+  regression.ShellSuite
+}
+
+/** A tag or anchor on a key is out of scope; it used to come back inside the key text (#2369). */
+class YamlKeyTagAnchorSpec extends ShellSuite {
+  def rejects(yaml: String): ShellOutcome = runScript("""
+ static def main(args: String[]): Int {
+   try {
+     Yaml::parse("#{yaml}")
+     return -1
+   } catch e: Yaml.YamlParseException {
+     return 1
+   }
+ }
+      """, "None")
+
+public:
+  def this {
+    test("rejects a tag on a top-level key") {
+      assertSuccess(1, rejects("""!!str 5: x\n"""))
+    }
+
+    test("rejects a tag on a later key") {
+      assertSuccess(1, rejects("""a: 1\n!!str b: 2\n"""))
+    }
+
+    test("rejects a tag on a key inside a sequence item") {
+      assertSuccess(1, rejects("""- a: 1\n  !t b: 2\n"""))
+    }
+
+    test("rejects an anchor on a key") {
+      assertSuccess(1, rejects("""&x k: 1\n"""))
+    }
+
+    test("still reads a quoted key that starts with ! or &") {
+      val result = runScript("""
+ static def main(args: String[]): Int {
+   val m = (Yaml::parse("\"!a\": 1\n\"&b\": 2\n") as Map)
+   return if m.containsKey("!a") && m.containsKey("&b") { 1 } else { -1 }
+ }
+      """, "None")
+      assertSuccess(1, result)
+    }
+  }
+}
+
+new YamlKeyTagAnchorSpec().run()

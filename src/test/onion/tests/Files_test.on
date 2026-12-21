@@ -1,0 +1,246 @@
+import {
+  java.nio.file.Files as JFiles
+  regression.ShellSuite
+}
+
+class FilesSpec extends ShellSuite {
+public:
+  def this {
+    // Files library
+
+    // read and write text
+    test("writes and reads text file") {
+      val tmpFile = JFiles::createTempFile("onion-test-", ".txt").toFile
+      tmpFile.deleteOnExit()
+      val path = tmpFile.getAbsolutePath.replace("""\""", """\\""")
+
+      val result = runScript("""
+import { onion.Files; }
+class Test {
+public:
+  static def main(args: String[]): String {
+    Files::writeText("#{path}", "hello onion");
+    return Files::readText("#{path}");
+  }
+}
+""", "None")
+      assertSuccess("hello onion", result)
+    }
+
+    test("preserves a trailing newline (round-trips exactly, like the file's own bytes)") {
+      val tmpFile = JFiles::createTempFile("onion-test-", ".txt").toFile
+      tmpFile.deleteOnExit()
+      val path = tmpFile.getAbsolutePath.replace("""\""", """\\""")
+      JFiles::writeString(tmpFile.toPath, """line1
+line2
+""")
+
+      val result = runScript("""
+import { onion.Files; }
+class Test {
+public:
+  static def main(args: String[]): String {
+    val content: String = Files::readText("#{path}");
+    return content.length.toString();
+  }
+}
+""", "None")
+      assertSuccess("12", result)
+    }
+
+    test("preserves CRLF line endings instead of normalizing them") {
+      val tmpFile = JFiles::createTempFile("onion-test-", ".txt").toFile
+      tmpFile.deleteOnExit()
+      val path = tmpFile.getAbsolutePath.replace("""\""", """\\""")
+      JFiles::write(tmpFile.toPath, "a\r\nb".getBytes("UTF-8"))
+
+      val result = runScript("""
+import { onion.Files; }
+class Test {
+public:
+  static def main(args: String[]): String {
+    return Files::readText("#{path}");
+  }
+}
+""", "None")
+      assertSuccess("a\r\nb", result)
+    }
+
+    test("reads lines from file") {
+      val tmpFile = JFiles::createTempFile("onion-test-", ".txt").toFile
+      tmpFile.deleteOnExit()
+      val path = tmpFile.getAbsolutePath.replace("""\""", """\\""")
+      JFiles::writeString(tmpFile.toPath, """line1
+line2
+line3""")
+
+      val result = runScript("""
+import { onion.Files; }
+class Test {
+public:
+  static def main(args: String[]): String {
+    val lines: List[String] = Files::readLines("#{path}");
+    return lines.size.toString();
+  }
+}
+""", "None")
+      assertSuccess("3", result)
+    }
+
+    // file operations
+    test("checks if file exists") {
+      val tmpFile = JFiles::createTempFile("onion-test-", ".txt").toFile
+      tmpFile.deleteOnExit()
+      val path = tmpFile.getAbsolutePath.replace("""\""", """\\""")
+
+      val result = runScript("""
+import { onion.Files; }
+class Test {
+public:
+  static def main(args: String[]): String {
+    if (Files::exists("#{path}")) {
+      return "exists";
+    } else {
+      return "not found";
+    }
+  }
+}
+""", "None")
+      assertSuccess("exists", result)
+    }
+
+    test("checks if path is file") {
+      val tmpFile = JFiles::createTempFile("onion-test-", ".txt").toFile
+      tmpFile.deleteOnExit()
+      val path = tmpFile.getAbsolutePath.replace("""\""", """\\""")
+
+      val result = runScript("""
+import { onion.Files; }
+class Test {
+public:
+  static def main(args: String[]): String {
+    if (Files::isFile("#{path}")) {
+      return "is file";
+    } else {
+      return "not file";
+    }
+  }
+}
+""", "None")
+      assertSuccess("is file", result)
+    }
+
+    test("deletes file") {
+      val tmpFile = JFiles::createTempFile("onion-test-delete-", ".txt").toFile
+      val path = tmpFile.getAbsolutePath.replace("""\""", """\\""")
+
+      val result = runScript("""
+import { onion.Files; }
+class Test {
+public:
+  static def main(args: String[]): String {
+    Files::delete("#{path}");
+    if (Files::exists("#{path}")) {
+      return "still exists";
+    } else {
+      return "deleted";
+    }
+  }
+}
+""", "None")
+      assertSuccess("deleted", result)
+    }
+
+    test("gets file size") {
+      val tmpFile = JFiles::createTempFile("onion-test-", ".txt").toFile
+      tmpFile.deleteOnExit()
+      val path = tmpFile.getAbsolutePath.replace("""\""", """\\""")
+      JFiles::writeString(tmpFile.toPath, "12345")
+
+      val result = runScript("""
+import { onion.Files; }
+class Test {
+public:
+  static def main(args: String[]): String {
+    return Files::size("#{path}").toString();
+  }
+}
+""", "None")
+      assertSuccess("5", result)
+    }
+
+    // path operations
+    test("joins paths") {
+      val result = runScript("""
+import { onion.Files; }
+class Test {
+public:
+  static def main(args: String[]): String {
+    val parts: List[String] = ["dir1", "dir2", "file.txt"];
+    val joined: String = Files::joinPath(parts);
+    // Check that it contains the file name
+    if (joined.endsWith("file.txt")) {
+      return "ok";
+    } else {
+      return joined;
+    }
+  }
+}
+""", "None")
+      assertSuccess("ok", result)
+    }
+
+    test("gets file name") {
+      val result = runScript("""
+import { onion.Files; }
+class Test {
+public:
+  static def main(args: String[]): String {
+    return Files::getFileName("/path/to/file.txt");
+  }
+}
+""", "None")
+      assertSuccess("file.txt", result)
+    }
+
+    test("gets parent path") {
+      val result = runScript("""
+import { onion.Files; }
+class Test {
+public:
+  static def main(args: String[]): String {
+    val parent: String = Files::getParent("/path/to/file.txt");
+    if (parent.endsWith("to")) {
+      return "ok";
+    } else {
+      return parent;
+    }
+  }
+}
+""", "None")
+      assertSuccess("ok", result)
+    }
+
+    // append text
+    test("appends to existing file") {
+      val tmpFile = JFiles::createTempFile("onion-test-", ".txt").toFile
+      tmpFile.deleteOnExit()
+      val path = tmpFile.getAbsolutePath.replace("""\""", """\\""")
+      JFiles::writeString(tmpFile.toPath, "hello")
+
+      val result = runScript("""
+import { onion.Files; }
+class Test {
+public:
+  static def main(args: String[]): String {
+    Files::appendText("#{path}", " world");
+    return Files::readText("#{path}");
+  }
+}
+""", "None")
+      assertSuccess("hello world", result)
+    }
+  }
+}
+
+new FilesSpec().run()

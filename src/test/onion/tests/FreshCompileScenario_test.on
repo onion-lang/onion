@@ -1,0 +1,174 @@
+import {
+  java.nio.charset.StandardCharsets
+  java.nio.file.Files
+  java.nio.file.Path
+  java.util.ArrayList
+  java.util.concurrent.Executors
+  onion.compiler.CompilerConfig
+  onion.compiler.WarningLevel
+  onion.tools.readiness.benchmark.BenchmarkEngine
+  onion.tools.readiness.benchmark.BenchmarkRunConfig
+  onion.tools.readiness.benchmark.BenchmarkScenario
+  onion.tools.readiness.benchmark.BenchmarkScenarioException
+  onion.tools.readiness.benchmark.CompileScenarioCatalog
+  onion.tools.readiness.benchmark.CompileWorkload
+  onion.tools.readiness.benchmark.FreshCompileScenario
+  onion.tools.readiness.benchmark.JvmRuntime
+  onion.tools.readiness.benchmark.ScenarioKind
+  onion.tools.readiness.benchmark.SystemNanoClock
+  regression.TempSuite
+}
+
+class FreshCompileScenarioSpec extends TempSuite {
+  def config(): CompilerConfig =
+    new CompilerConfig(["."], "", "UTF-8", "", 20).withWarningLevel(WarningLevel::Off)
+
+  /** The repository; tests run in src/test/onion. */
+  def repositoryRootPath(): Path = Path::of("../../..").toAbsolutePath().normalize()
+
+  def catalog(): List[BenchmarkScenario] = CompileScenarioCatalog::of(repositoryRootPath(), JvmRuntime::current(), 30000L)
+
+public:
+  def this {
+    // CompileWorkload
+    test("counts sources, lines, bytes, and hashes file contents deterministically") {
+      val root = Files::createTempDirectory(scratch(), "onion-benchmark-workload")
+      Files::writeString(root.resolve("One.on"), "val one = 1\n", StandardCharsets::UTF_8)
+      Files::writeString(root.resolve("Two.on"), "val two = 2", StandardCharsets::UTF_8)
+
+      val first = CompileWorkload::fromFiles(
+        root,
+        "fixture",
+        "fixture",
+        ["One.on", "Two.on"]
+      )
+      val second = CompileWorkload::fromFiles(
+        root,
+        "fixture",
+        "fixture",
+        ["One.on", "Two.on"]
+      )
+
+      assertEquals(first.sourceCount(), 2)
+      assertEquals(first.lineCount(), 2)
+      assert(first.byteCount() > 0L)
+      assertEquals(first.workloadHash(), second.workloadHash())
+    }
+
+    // FreshCompileScenario
+    test("creates a fresh compiler result with phase and source metadata") {
+      val root = Files::createTempDirectory(scratch(), "onion-benchmark-compile")
+      Files::writeString(
+        root.resolve("Hello.on"),
+        """IO::println("hello")""",
+        StandardCharsets::UTF_8
+      )
+      val workload = CompileWorkload::fromFiles(root, "hello", "hello", ["Hello.on"])
+      val scenario = new FreshCompileScenario(workload, config())
+      val executor = Executors::newSingleThreadExecutor()
+      val engine = new BenchmarkEngine(
+        new BenchmarkRunConfig(0, 1, 30000L),
+        new SystemNanoClock(),
+        executor
+      )
+      val result = try { engine.run(scenario) } finally { engine.close() }
+
+      assertEquals(result.failure(), null)
+      assertEquals(result.measurements().size, 1)
+      assert(result.measurements()[0].phases().map { it -> it.name() }.contains("Parsing"))
+      assert(result.measurements()[0].phases().map { it -> it.name() }.contains("BytecodeGeneration"))
+      assert(result.measurements()[0].sourceMetrics().generatedClasses() > 0)
+    }
+
+    // CompileScenarioCatalog
+    test("contains every honest practical performance protocol") {
+      val root = repositoryRootPath()
+      val scenarios = catalog()
+      assertEquals(scenarios.map { it -> it.metadata().id() }, ["steady-fresh:onionc:hello", "steady-fresh:onionc:todo-manager", "steady-fresh:onionc:stats-app", "process-cold:onion:hello", "persistent-session:repl:growing-state", "multi-file:onionc:automation-project"])
+      assertEquals(scenarios[scenarios.size - 1].metadata().kind(), ScenarioKind::MULTI_FILE)
+      assertEquals(scenarios[scenarios.size - 1].metadata().workload(), "benchmarks/fixtures/automation-project")
+    }
+
+    test("uses a deterministic 20-file workload of approximately 2,000 lines") {
+      val root = repositoryRootPath()
+      val relativeFiles = new ArrayList[String]()
+      foreach index in 1..19 {
+        val number = if index < 10 { "0" + index } else { "" + index }
+        relativeFiles.add("benchmarks/fixtures/automation-project/Stage#{number}.on")
+      }
+      relativeFiles.add("benchmarks/fixtures/automation-project/Pipeline.on")
+      val workload = CompileWorkload::fromFiles(
+        root,
+        "automation-project",
+        "benchmarks/fixtures/automation-project",
+        relativeFiles
+      )
+      assertEquals(workload.sourceCount(), 20)
+      assert(workload.lineCount() >= 1900 && workload.lineCount() <= 2200, "" + workload.lineCount())
+    }
+
+    test("compiles the complete deterministic multi-file fixture") {
+      val root = repositoryRootPath()
+      val scenario = catalog()[5]
+      val executor = Executors::newSingleThreadExecutor()
+      val engine = new BenchmarkEngine(
+        new BenchmarkRunConfig(0, 1, 30000L),
+        new SystemNanoClock(),
+        executor
+      )
+
+      val result = try { engine.run(scenario) } finally { engine.close() }
+
+      assertEquals(result.failure(), null)
+      assertEquals(result.measurements().size, 1)
+      assertEquals(result.measurements()[0].sourceMetrics().sourceCount(), 20)
+      assertEquals(result.measurements()[0].sourceMetrics().lineCount(), 2019)
+    }
+
+    test("removes a temporary REPL directory when process startup fails") {
+      var capturedDirectory: Path? = null
+      val factory = CompileScenarioCatalog::replFactory(
+        JvmRuntime::current(),
+        1000L,
+        (runtime, directory, timeout) -> {
+          capturedDirectory = directory
+          throw new BenchmarkScenarioException("startup failed")
+        }
+      )
+
+      intercept(BenchmarkScenarioException::class) {
+        factory.open()
+      }
+
+      assert(capturedDirectory != null)
+      assertEquals(Files::exists(capturedDirectory!!), false)
+    }
+
+    test("regenerates byte-identical fixture files under a non-English locale") {
+      val root = repositoryRootPath()
+      val generated = Files::createTempDirectory(scratch(), "onion-fixture-locale")
+      val process = new ProcessBuilder(
+        JvmRuntime::current().javaExecutable().toString(),
+        "-Duser.language=ar",
+        "-Duser.country=EG",
+        root.resolve(
+          "benchmarks/fixtures/automation-project/Generate.java"
+        ).toString(),
+        generated.toString()
+      ).start()
+      assertEquals(process.waitFor(), 0)
+
+      val expectedRoot = root.resolve("benchmarks/fixtures/automation-project")
+      var compared = 0
+      foreach name in expectedRoot.toFile().list() {
+        if name.endsWith(".on") {
+          compared += 1
+          assertEquals(Files::readString(generated.resolve(name)), Files::readString(expectedRoot.resolve(name)))
+        }
+      }
+      assertEquals(compared, 20)
+    }
+  }
+}
+
+new FreshCompileScenarioSpec().run()

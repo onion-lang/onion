@@ -1,0 +1,311 @@
+import {
+  regression.HttpSuite
+  regression.SeenRequest
+}
+
+class HttpSpec extends HttpSuite {
+  def assertSeen(method: String, body: String, requests: List[SeenRequest]): void {
+    val last = requests.get(requests.size - 1)
+    assertEquals(last.method(), method)
+    assertEquals(last.body(), body)
+  }
+
+public:
+  def this {
+    // Http library
+
+    // URL encoding/decoding
+    test("encodes URL parameters") {
+      val result = runScript("""
+import { onion.Http; }
+class Test {
+public:
+  static def main(args: String[]): String {
+    return Http::encodeUrl("hello world");
+  }
+}
+""", "None")
+      assertSuccess("hello+world", result)
+    }
+
+    test("decodes URL parameters") {
+      val result = runScript("""
+import { onion.Http; }
+class Test {
+public:
+  static def main(args: String[]): String {
+    return Http::decodeUrl("hello+world");
+  }
+}
+""", "None")
+      assertSuccess("hello world", result)
+    }
+
+    test("encodes special characters") {
+      val result = runScript("""
+import { onion.Http; }
+class Test {
+public:
+  static def main(args: String[]): String {
+    return Http::encodeUrl("a=b&c=d");
+  }
+}
+""", "None")
+      assertSuccess("a%3Db%26c%3Dd", result)
+    }
+
+    // query string building
+    test("builds query string from array") {
+      val result = runScript("""
+import { onion.Http; }
+class Test {
+public:
+  static def main(args: String[]): String {
+    val params: List[String] = ["name", "John", "age", "30"];
+    return Http::buildQuery(params);
+  }
+}
+""", "None")
+      assertSuccess("name=John&age=30", result)
+    }
+
+    test("handles empty params") {
+      val result = runScript("""
+import { onion.Http; }
+class Test {
+public:
+  static def main(args: String[]): String {
+    val params: List[String] = [];
+    return Http::buildQuery(params);
+  }
+}
+""", "None")
+      assertSuccess("", result)
+    }
+
+    test("encodes special characters in query values") {
+      val result = runScript("""
+import { onion.Http; }
+class Test {
+public:
+  static def main(args: String[]): String {
+    val params: List[String] = ["q", "hello world"];
+    return Http::buildQuery(params);
+  }
+}
+""", "None")
+      assertSuccess("q=hello+world", result)
+    }
+
+    // URL building
+    test("builds URL with query parameters") {
+      val result = runScript("""
+import { onion.Http; }
+class Test {
+public:
+  static def main(args: String[]): String {
+    val params: List[String] = ["id", "123"];
+    return Http::buildUrl("https://example.com/api", params);
+  }
+}
+""", "None")
+      assertSuccess("https://example.com/api?id=123", result)
+    }
+
+    test("appends to existing query string") {
+      val result = runScript("""
+import { onion.Http; }
+class Test {
+public:
+  static def main(args: String[]): String {
+    val params: List[String] = ["extra", "value"];
+    return Http::buildUrl("https://example.com/api?existing=1", params);
+  }
+}
+""", "None")
+      assertSuccess("https://example.com/api?existing=1&extra=value", result)
+    }
+
+    test("returns base URL when no params") {
+      val result = runScript("""
+import { onion.Http; }
+class Test {
+public:
+  static def main(args: String[]): String {
+    val params: List[String] = [];
+    return Http::buildUrl("https://example.com", params);
+  }
+}
+""", "None")
+      assertSuccess("https://example.com", result)
+    }
+
+    // PUT and DELETE requests
+    test("sends a PUT request with a body") {
+      withServer { base, seen ->
+        val url = base + "/"
+        val result = runScript("""
+import { onion.Http; }
+class Test {
+public:
+  static def main(args: String[]): String {
+    return Http::put("#{url}", "updated content");
+  }
+}
+""", "None")
+        assertSuccess("PUT:updated content", result)
+        assertSeen("PUT", "updated content", seen())
+      }
+    }
+
+    test("sends a PUT request with a null body as empty") {
+      withServer { base, seen ->
+        val url = base + "/"
+        val result = runScript("""
+import { onion.Http; }
+class Test {
+public:
+  static def main(args: String[]): String {
+    return Http::put("#{url}", null);
+  }
+}
+""", "None")
+        assertSuccess("PUT:", result)
+        assertSeen("PUT", "", seen())
+      }
+    }
+
+    test("sends a DELETE request") {
+      withServer { base, seen ->
+        val url = base + "/"
+        val result = runScript("""
+import { onion.Http; }
+class Test {
+public:
+  static def main(args: String[]): String {
+    return Http::delete("#{url}");
+  }
+}
+""", "None")
+        assertSuccess("DELETE:", result)
+        assertSeen("DELETE", "", seen())
+      }
+    }
+
+    // POST requests
+    test("sends a POST request with a body") {
+      withServer { base, seen ->
+        val url = base + "/"
+        val result = runScript("""
+import { onion.Http; }
+class Test {
+public:
+  static def main(args: String[]): String {
+    return Http::post("#{url}", "new content");
+  }
+}
+""", "None")
+        assertSuccess("POST:new content", result)
+        assertSeen("POST", "new content", seen())
+      }
+    }
+
+    test("sends a POST request with a null body as empty") {
+      withServer { base, seen ->
+        val url = base + "/"
+        val result = runScript("""
+import { onion.Http; }
+class Test {
+public:
+  static def main(args: String[]): String {
+    return Http::post("#{url}", null);
+  }
+}
+""", "None")
+        assertSuccess("POST:", result)
+        assertSeen("POST", "", seen())
+      }
+    }
+
+    test("sends a POST request with a JSON body") {
+      withServer { base, seen ->
+        val url = base + "/"
+        val result = runScript("""
+import { onion.Http; }
+class Test {
+public:
+  static def main(args: String[]): String {
+    return Http::postJson("#{url}", "{\"a\":1}");
+  }
+}
+""", "None")
+        assertSuccess("""POST:{"a":1}""", result)
+        assertSeen("POST", """{"a":1}""", seen())
+      }
+    }
+
+    test("sends a POST request with a null JSON body defaulting to an empty object") {
+      withServer { base, seen ->
+        val url = base + "/"
+        val result = runScript("""
+import { onion.Http; }
+class Test {
+public:
+  static def main(args: String[]): String {
+    return Http::postJson("#{url}", null);
+  }
+}
+""", "None")
+        assertSuccess("POST:{}", result)
+        assertSeen("POST", "{}", seen())
+      }
+    }
+
+    // null handling
+    test("handles null URL in encodeUrl") {
+      val result = runScript("""
+import { onion.Http; }
+class Test {
+public:
+  static def main(args: String[]): String {
+    return Http::encodeUrl(null);
+  }
+}
+""", "None")
+      assertSuccess("", result)
+    }
+
+    test("decodeUrl reports a bad % escape the way Codec::urlDecode does") {
+      val result = runScript("""
+import { onion.Http; onion.Codec; }
+class Test {
+public:
+  static def main(args: String[]): String {
+    var a: String = "none"
+    var b: String = "none"
+    try { Http::decodeUrl("100%zz") } catch e: IllegalArgumentException { a = e.getMessage() }
+    try { Codec::urlDecode("100%zz") } catch e: IllegalArgumentException { b = e.getMessage() }
+    return a + "|" + b
+  }
+}
+""", "None")
+      val msg = """invalid % escape at index 3 in "100%zz": a % must be followed by two hex digits"""
+      assertSuccess(msg + "|" + msg, result)
+    }
+
+    test("handles null URL in decodeUrl") {
+      val result = runScript("""
+import { onion.Http; }
+class Test {
+public:
+  static def main(args: String[]): String {
+    return Http::decodeUrl(null);
+  }
+}
+""", "None")
+      assertSuccess("", result)
+    }
+  }
+}
+
+new HttpSpec().run()

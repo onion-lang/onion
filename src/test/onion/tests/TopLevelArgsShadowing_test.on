@@ -1,0 +1,62 @@
+import { regression.ShellSuite }
+
+/**
+ * A bare top-level script (no explicit `main`/`tool`) implicitly binds `args`
+ * to the script's command-line arguments. Declaring a `val`/`var` named `args`
+ * at top level used to collide with that invisible binding instead of simply
+ * shadowing it: `val args = ...` misreported `[E0007] duplicated local
+ * variable definition args` against a binding with no source location to
+ * point at, and `var args = ...` compiled with no error but every read of
+ * `args` kept resolving to the (empty, in these tests) CLI-args array instead
+ * of the user's own value (#2039).
+ */
+class TopLevelArgsShadowingSpec extends ShellSuite {
+  def errorCodes(src: String): List[String] = errorCodes(src, "test.on", 10)
+
+  def runAndCapture(src: String): String = captureScript(src, "None", []).output()
+
+public:
+  def this {
+    test("does not report E0007 for a top-level `val args`") {
+      val codes = errorCodes("""val args: Int = 5
+IO::println(args)
+""")
+      assert(!codes.contains("E0007"), "must not misreport E0007 for a user-declared args: #{codes}")
+    }
+
+    test("runs a top-level `val args` and prints the user's own value, not E0007") {
+      val out = runAndCapture("""val args: Int = 5
+IO::println(args)
+""")
+      assert(out.trim() == "5", "expected 5, got: #{out}")
+    }
+
+    test("runs a top-level `var args` and prints the user's own value, not the CLI-args array") {
+      val out = runAndCapture("""var args: Int = 5
+IO::println(args)
+""")
+      assert(out.trim() == "5", "expected 5, got: #{out}")
+    }
+
+    test("still lets a mutable top-level `args` be reassigned") {
+      val out = runAndCapture("""var args: Int = 1
+args = args + 1
+IO::println(args)
+""")
+      assert(out.trim() == "2", "expected 2, got: #{out}")
+    }
+
+    test("still binds `args` to the real command-line arguments when not shadowed") {
+      val src = """
+IO::println(args.length)
+foreach a: String in args {
+  IO::println(a)
+}
+"""
+      val out = captureScript(src, "None", ["foo", "bar"]).output()
+      assert(out.trim() == String::join(System::lineSeparator(), ["2", "foo", "bar"]), "expected the real CLI args to come through, got: #{out}")
+    }
+  }
+}
+
+new TopLevelArgsShadowingSpec().run()

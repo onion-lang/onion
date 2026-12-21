@@ -1,0 +1,105 @@
+import {
+  java.util.ArrayList
+  onion.compiler.AST
+  onion.compiler.CompileError
+  onion.compiler.Location
+  onion.compiler.SemanticError
+  onion.compiler.exceptions.CompilationException
+  onion.compiler.toolbox.MessageBundle
+  regression.AstBuilderSuite
+}
+
+/** Full-AST characterization of the ADT expansion and its position in Rewriting. */
+class AdtEnumRewritingSpec extends AstBuilderSuite {
+  val loc: Location = new Location(3, 5, 12, 6)
+  val fieldLoc: Location = new Location(4, 17)
+  val fieldType: AST.TypeNode = new AST.TypeNode(fieldLoc, new AST.PrimitiveType(AST::KInt), false)
+  val field: AST.Argument = new AST.Argument(fieldLoc, "value", fieldType, new AST.IntegerLiteral(fieldLoc, 7, false), false)
+  val cases: List[AST.EnumConstant] = [
+    AST::enumCaseConstant(new Location(4, 7), "Value", [field]),
+    AST::enumCaseConstant(new Location(5, 7), "Empty", [])
+  ]
+  val declaration: AST.EnumDeclaration = choice()
+
+  def choice(params: List[AST.Argument] = [], constants: List[AST.EnumConstant] = cases,
+             sections: List[AST.AccessSection] = [], typeParameters: List[AST.TypeParameter] = []): AST.EnumDeclaration =
+    new AST.EnumDeclaration(loc, AST::M_PUBLIC(), "Choice", params, constants, sections, typeParameters, [], [])
+
+  def expectedInterface(methods: List[AST.MethodDeclaration] = [], params: List[AST.TypeParameter] = []): AST.InterfaceDeclaration =
+    new AST.InterfaceDeclaration(loc, AST::M_PUBLIC() | AST::M_SEALED(), "Choice", [], methods, params, [], [], null)
+
+  def expectedRecord(at: Location, name: String, params: List[AST.TypeParameter], fields: List[AST.Argument],
+                     parent: AST.TypeNode): AST.RecordDeclaration =
+    new AST.RecordDeclaration(at, AST::M_PUBLIC(), name, params, fields, [parent], null, [], [], [], [], [], [], [])
+
+  def unit(tops: List[AST.Toplevel], rewriteBodies: Boolean = true): AST.CompilationUnit =
+    new AST.CompilationUnit(new Location(1, 1), "choices.on", new AST.ModuleDeclaration(new Location(1, 1), "demo"),
+      new AST.ImportClause(new Location(2, 1), [AST::pair("List", "java.util.List")], []),
+      tops, rewriteBodies, java.util.Set::of("existing"))
+
+  def withTops(input: AST.CompilationUnit, tops: List[AST.Toplevel]): AST.CompilationUnit =
+    AST::withToplevels(input, tops)
+
+  def method(bodyLoc: Location, name: String, monad: AST.TypeNode, body: AST.BlockExpression): AST.MethodDeclaration =
+    new AST.MethodDeclaration(bodyLoc, AST::M_PUBLIC(), name, [], monad, body, [], [], [], [], [])
+
+public:
+  def this {
+    test("expand products and singleton cases in place, retaining fields, spans and unit metadata") {
+      val before = new AST.IntegerLiteral(new Location(2, 8), 1, false)
+      val after = new AST.StringLiteral(new Location(14, 1), "after")
+      val tops: List[AST.Toplevel] = [before, declaration, after]
+      val input = unit(tops, rewriteBodies = false)
+      val parent = new AST.TypeNode(loc, new AST.ReferenceType("Choice", false), false)
+      val expected = withTops(input, [before, expectedInterface(), expectedRecord(new Location(4, 7), "Value", [], [field], parent), expectedRecord(new Location(5, 7), "Empty", [], [], parent), after])
+      assertEquals(rewrite(input), expected)
+    }
+
+    test("propagate ordered type parameters and bounds to every case and apply the parent type") {
+      val params = [new AST.TypeParameter(new Location(3, 17), "T", new AST.TypeNode(loc, new AST.ReferenceType("Object", false), false), []), new AST.TypeParameter(new Location(3, 20), "U", null, [])]
+      val genericField = AST::withArgType(field, new AST.TypeNode(fieldLoc, new AST.ReferenceType("T", false), false))
+      val generic = choice(typeParameters = params, constants = [AST::enumCaseConstant(fieldLoc, "Value", [genericField]), AST::enumCaseConstant(new Location(5, 7), "Empty", [])])
+      val input = unit([generic])
+      val parent = new AST.TypeNode(loc, new AST.ParameterizedType(new AST.ReferenceType("Choice", false),
+        [new AST.ReferenceType("T", false), new AST.ReferenceType("U", false)]), false)
+      assertEquals(rewrite(input), withTops(input, [expectedInterface(params = params), expectedRecord(fieldLoc, "Value", params, [genericField], parent), expectedRecord(new Location(5, 7), "Empty", params, [], parent)]))
+    }
+
+    test("preserve section method order and rewrite generated interface method bodies") {
+      val bodyLoc = new Location(8, 9)
+      val monad = new AST.TypeNode(bodyLoc, new AST.ReferenceType("Future", false), false)
+      val literal = new AST.IntegerLiteral(bodyLoc, 42, false)
+      val body = new AST.BlockExpression(bodyLoc, [new AST.DoExpression(bodyLoc, monad, [literal])], null)
+      val concrete = method(bodyLoc, "answer", monad, body)
+      val abstractMethod = method(bodyLoc, "other", monad, null)
+      val input = unit([choice(sections = [new AST.AccessSection(loc, AST::M_PUBLIC(), [concrete,
+          new AST.FieldDeclaration(fieldLoc, AST::M_PUBLIC(), "ignored", fieldType, null)]), new AST.AccessSection(bodyLoc, AST::M_PUBLIC(), [abstractMethod])])])
+      val successful = new AST.StaticMethodCall(bodyLoc, monad, "successful", [literal], [])
+      val loweredMethod = method(bodyLoc, "answer", monad, new AST.BlockExpression(bodyLoc, [successful], null))
+      val parent = new AST.TypeNode(loc, new AST.ReferenceType("Choice", false), false)
+      assertEquals(rewrite(input), withTops(input, [expectedInterface([loweredMethod, abstractMethod]), expectedRecord(new Location(4, 7), "Value", [], [field], parent), expectedRecord(new Location(5, 7), "Empty", [], [], parent)]))
+    }
+
+    test("leave homogeneous enums untouched and only lower case constants in mixed AST input") {
+      val plain = AST::enumConstant(loc, "PLAIN", [])
+      val homogeneous = choice(constants = [plain])
+      val input = unit([homogeneous])
+      assertEquals(rewrite(input), input)
+      val mixedConstants = new ArrayList[AST.EnumConstant]([plain])
+      mixedConstants.addAll(declaration.constantsList())
+      val mixed = choice(constants = mixedConstants)
+      assertEquals(rewrite(unit([mixed])), rewrite(unit([declaration])))
+    }
+
+    test("reject shared parameters with the original diagnostic and attach the unit source file") {
+      val input = unit([choice(params = [field])])
+      val expected = new CompileError("choices.on", loc,
+        MessageBundle::apply("error.semantic.adtEnumMixesSharedParams", ["Choice"].toArray()),
+        SemanticError::ADT_ENUM_MIXES_SHARED_PARAMS.errorCode())
+      val processed = intercept(CompilationException::class) { rewrite(input) }
+      assertEquals(processed.problems(), [expected])
+    }
+  }
+}
+
+new AdtEnumRewritingSpec().run()

@@ -1,0 +1,58 @@
+import {
+  java.util.HashSet
+  onion.compiler.CompileError
+  regression.ShellSuite
+}
+
+/**
+ * Follow-ups from a review of #2266/#2272/#2273:
+ *  - E0101's one-report-per-lambda guard keyed on line/column only, so a second file
+ *    with a mistaken lambda at the same position lost its E0101.
+ *  - `List + List` with different element types added a spurious E0000 to the E0001,
+ *    though the operator-extension path is meant to report nothing on a miss.
+ *  - The sibling-method hint could name a private method the caller cannot use.
+ */
+class ReviewDiagnosticsFollowUpSpec extends ShellSuite {
+  def described(problems: List[CompileError]): String =
+    problems.map { e -> "#{e.sourceFile()} #{e.errorCodeOrNull()} #{e.message()}" }.toString()
+
+public:
+  def this {
+    // E0101 across files
+    test("reports the same mistake at the same position in two files, once each") {
+      val src = """val m = ["a": 1]
+println(m.filter { e -> true })
+"""
+      val errs = errorsIn(["A.on": src, "B.on": src.replace("m", "n")])
+      val e0101Files = errs.filter { e -> e.errorCodeOrNull() == "E0101" }.map { e -> e.sourceFile() }
+      assert(new HashSet[String?](e0101Files) == new HashSet[String?](["A.on", "B.on"]), described(errs))
+    }
+
+    // List + List with different element types
+    test("reports only the operator error, not an extra E0000") {
+      val errs = errorsIn(["t.on": """val ss: List[String] = ["a"]
+println([1, 2] + ss)
+"""])
+      val codes = presentCodes(errs)
+      assert(codes.contains("E0001") && !codes.contains("E0000"), described(errs))
+    }
+
+    // the sibling-method hint
+    test("does not name a private method") {
+      val errs = errorsIn(["t.on":
+        """class A {
+public:
+  def this {}
+  def foo(x: Int): Int = x
+private:
+  def fooSecret(s: String): Int = 0
+}
+println(new A().foo("s"))
+"""])
+      val msgs = joinedMessages(errs, "\n")
+      assert(presentCodes(errs).contains("E0005") && !msgs.contains("fooSecret"), msgs)
+    }
+  }
+}
+
+new ReviewDiagnosticsFollowUpSpec().run()

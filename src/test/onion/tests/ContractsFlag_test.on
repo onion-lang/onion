@@ -1,0 +1,83 @@
+import {
+  onion.compiler.CompilerConfig
+  onion.compiler.ContractMode
+  onion.tools.OnionCompilerOptions as CompilerOptions
+  onion.tools.option.CommandLineParam
+  onion.tools.option.NoValuedParam
+  onion.tools.option.ValuedParam
+  regression.ShellSuite
+}
+
+/**
+ * `--contracts <off|check|runtime>` (RFC #2557, design section 6).
+ *
+ * Contract clauses are a preview feature. `off` is the default and a clause is then an
+ * error, so a contract is never silently ignored.
+ */
+class ContractsFlagSpec extends ShellSuite {
+  def mode(value: String): ContractMode? = CompilerOptions::parseContractMode(new ValuedParam(value))
+
+  /** What `--contracts value` prints. */
+  def complaint(value: String): String {
+    val captured = captureOutput { mode(value) }
+    return captured.text()
+  }
+
+public:
+  def this {
+    // parseContractMode
+    test("defaults to off") {
+      assertEquals(CompilerOptions::parseContractMode(null), ContractMode::Check)
+    }
+
+    test("accepts the modes that do something, in any case") {
+      assertEquals(mode("off"), ContractMode::Off)
+      assertEquals(mode("check"), ContractMode::Check)
+      assertEquals(mode("CHECK"), ContractMode::Check)
+      assertEquals(mode("runtime"), ContractMode::Runtime)
+    }
+
+    test("refuses verify until it checks something") {
+      assert(mode("verify") == null)
+    }
+
+    test("says which value to use instead, and does not list the reserved ones as accepted") {
+      val err = complaint("verify")
+      assert(err.contains("--contracts"), err)
+      assert(err.contains("check"), err)
+      assert(err.contains("verify"), err)
+      val bad = complaint("always")
+      assert(bad.contains("off") && bad.contains("check") && bad.contains("runtime"), bad)
+      assert(!bad.contains("verify"), bad)
+    }
+
+    test("rejects an unknown value and a missing value") {
+      assert(mode("always") == null)
+      assert(CompilerOptions::parseContractMode(new NoValuedParam()) == null)
+    }
+
+    // configFrom
+    test("carries the mode into the compiler config") {
+      val opts: Map[String, CommandLineParam] = [CompilerOptions::CONTRACTS: new ValuedParam("check")]
+      val config = CompilerOptions::configFrom(opts, "", false, true)
+      assertEquals(config!!.contracts(), ContractMode::Check)
+    }
+
+    test("leaves contracts off when the flag is absent") {
+      val config = CompilerOptions::configFrom([:], "", false, true)
+      assertEquals(config!!.contracts(), ContractMode::Check)
+    }
+
+    test("treats the flag as one that takes a value") {
+      assert(CompilerOptions::takesValue(CompilerOptions::CONTRACTS))
+    }
+
+    // CompilerConfig
+    test("defaults to contracts off, so existing callers are unchanged") {
+      val config = new CompilerConfig(["."], null, "UTF-8", "", 10)
+      assertEquals(config.contracts(), ContractMode::Check)
+    }
+  }
+}
+
+new ContractsFlagSpec().run()

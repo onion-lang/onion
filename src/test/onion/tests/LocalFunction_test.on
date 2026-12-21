@@ -1,0 +1,130 @@
+import {
+  onion.compiler.parser.OnionParser
+  regression.ShellSuite
+}
+
+/**
+ * A `def` in a block declares a local function: a `val` holding a closure, whose own
+ * name is in scope in its body, so it may call itself.
+ */
+class LocalFunctionSpec extends ShellSuite {
+  val program: String = """def outer[T](xs: List[T], f: (T) -> Int): Int {
+  def weigh(x: T): Int = f(x) * 2
+  var sum = 0
+  foreach x in xs { sum = sum + weigh(x) }
+  return sum
+}
+def size(): Int = 1000
+
+class Test1 {
+public:
+  static def main(args: String[]): Int {
+    var total: Int = 0
+    def fact(k: Int): Int {
+      if k <= 1 { return 1 }
+      return k * fact(k - 1)
+    }
+    def bump(d: Int) { total += d }
+    def twice(x: Int): Int = x * 2
+    def seven(): Int = 7
+    bump(fact(5))
+    bump(twice(3))
+    bump(seven())
+    val fibs = [1, 2, 3].map { x ->
+      def fib(i: Int): Int = if i < 2 { i } else { fib(i - 1) + fib(i - 2) }
+      fib(x + 5)
+    }
+    foreach f in fibs { bump(f) }
+    val adders = new java.util.ArrayList[(Int) -> Int]()
+    foreach i in 1..3 {
+      def addI(x: Int): Int = x + i
+      adders.add(addI)
+    }
+    foreach a in adders { bump(a(10)) }
+    if total > 0 {
+      def size(): Int = 5
+      bump(size())
+    }
+    val asValue: (Int) -> Int = twice
+    bump(asValue(1))
+    bump(outer([1, 2], (n: Int) -> n))
+    return total + size()
+  }
+}
+"""
+
+public:
+  def this {
+    // a def in a block
+    test("declares a function that sees the enclosing locals and may call itself") {
+      // 120 + 6 + 7 + (8 + 13 + 21) + (11 + 12 + 13) + 5 + 2 + 6 + 1000
+      assertSuccess(1224, runScript(program, "LocalFunctions.on"))
+    }
+
+    test("is accepted by the handwritten parser") {
+      assertEquals(OnionParser::parse(program).toplevelsList().size, 3)
+    }
+
+    test("lets a function value assigned to a local call itself by name") {
+      val result = runScript("""class Test1 {
+public:
+  static def main(args: String[]): Int {
+    var fact: (Int) -> Int
+    fact = (k: Int) -> {
+      if k <= 1 { return 1 }
+      return k * fact(k - 1)
+    }
+    return fact(5)
+  }
+}
+""", "RecursiveLambda.on")
+      assertSuccess(120, result)
+    }
+
+    test("checks the body against the declared result type") {
+      val result = runScript("""class Test1 {
+public:
+  static def main(args: String[]): Int {
+    def g(x: Int): Int = "s"
+    return g(1)
+  }
+}
+""", "LocalFunctionType.on")
+      assertFailure(-1, result)
+    }
+
+    test("reports a second function of the same name in the block as a duplicate local") {
+      val result = runScript("""class Test1 {
+public:
+  static def main(args: String[]): Int {
+    def h(x: Int): Int = x
+    def h(y: Int): Int = y
+    return h(1)
+  }
+}
+""", "LocalFunctionDuplicate.on")
+      assertFailure(-1, result)
+    }
+
+    test("takes no default value for a parameter") {
+      val result = runScript("""class Test1 {
+public:
+  static def main(args: String[]): Int {
+    def g(x: Int = 3): Int = x
+    return g()
+  }
+}
+""", "LocalFunctionDefault.on")
+      assertFailure(-1, result)
+    }
+
+    test("leaves a top-level def a function of the script") {
+      val result = runScript("""def twice(x: Int): Int = x * 2
+def main(args: String[]): Int = twice(4)
+""", "TopLevelDef.on")
+      assertSuccess(8, result)
+    }
+  }
+}
+
+new LocalFunctionSpec().run()

@@ -1,0 +1,160 @@
+import {
+  java.util.ArrayList
+  java.util.function.Supplier
+  onion.compiler.AST
+  onion.compiler.CompilerConfig
+  onion.compiler.Location
+  onion.compiler.Modifier
+  onion.compiler.SemanticError
+  onion.compiler.StaticImportItem
+  onion.compiler.StaticImportList
+  onion.compiler.TypedAST
+  onion.compiler.Typing
+  onion.compiler.typing.TypeAliasEntry
+  onion.compiler.typing.TypeParam
+  regression.CompilerSuite
+}
+
+class TypingSessionSpec extends CompilerSuite {
+  val config: CompilerConfig = new CompilerConfig(["."], "", "UTF-8", "", 10)
+  val location: Location = new Location(1, 1)
+
+  def unit(name: String): AST.CompilationUnit =
+    new AST.CompilationUnit(location, "#{name}.on", null, new AST.ImportClause(location, [], []), [], true, null)
+
+  def typeNode(name: String): AST.TypeNode =
+    new AST.TypeNode(location, new AST.ReferenceType(name, true), false)
+
+  /** Typing takes a body with a result. This one has none. */
+  def returning(body: Runnable): Supplier[String] = () -> {
+    body.run()
+    return "done"
+  }
+
+public:
+  def this {
+    // Typing session
+    test("keeps structurally equal compilation units separate") {
+      val session = new Typing(config).session()
+      val first = unit("Same")
+      val second = unit("Same")
+      assertEquals(first, second)
+      val original = session.activate(first)
+      assert(session.activate(second) !== original)
+      assert(session.activate(first) === original)
+    }
+
+    test("resets unit-local state while preserving unit-specific static imports") {
+      val typing = new Typing(config)
+      val unit1 = unit("One")
+      val unit2 = unit("Two")
+
+      val context1 = typing.session().activate(unit1)
+      val staticImports = new StaticImportList()
+      staticImports.add(new StaticImportItem("java.lang.Math", true))
+      context1.setStaticImports(staticImports)
+      context1.setCurrentAccess(42)
+      val typeParam = new TypeParam("T", new TypedAST.TypeVariableType("T", typing.rootClass()), typing.rootClass(), [])
+      typing.setTypeParams(typing.emptyTypeParams().extended([typeParam]))
+
+      typing.withSuppressedReporting(returning { assert(!typing.reportingEnabled()) })
+      assert(typing.reportingEnabled())
+
+      val context2 = typing.session().activate(unit2)
+      assert(typing.unit_() === unit2)
+      assertEquals(context2.currentDefinition(), null)
+      assertEquals(context2.currentMapper(), null)
+      assertEquals(context2.currentAccess(), 0)
+      assertEquals(typing.typeParams_(), typing.emptyTypeParams())
+      assert(context2.staticImports().getItems().length == 0)
+      assert(typing.reportingEnabled())
+
+      val context1Again = typing.session().activate(unit1)
+      assert(typing.unit_() === unit1)
+      assert(context1Again.staticImports() === staticImports)
+      assertEquals(context1Again.currentAccess(), 0)
+      assertEquals(typing.typeParams_(), typing.emptyTypeParams())
+      assert(typing.reportingEnabled())
+    }
+
+    test("restores reporting after an abandoned nested attempt and counts only its muted error") {
+      val typing = new Typing(config)
+      typing.session().activate(unit("Suppressed"))
+      intercept(IllegalArgumentException::class) {
+        typing.withSuppressedReporting(returning {
+          typing.withSuppressedReporting(returning {
+            typing.report(SemanticError::INCOMPATIBLE_TYPE, location, [TypedAST.BasicType::INT, TypedAST.BasicType::BOOLEAN].toArray())
+          })
+          assert(!typing.reportingEnabled())
+          throw new IllegalArgumentException("abandon speculative argument typing")
+        })
+      }
+      assert(typing.reportingEnabled())
+      assertEquals(typing.suppressedErrorCount(), 1L)
+      assertEquals(typing.problemCount(), 0)
+    }
+
+    test("runs nested bound checks in order at the end of the outer scope and holds explicit batches") {
+      val typing = new Typing(config)
+      typing.session().activate(unit("Bounds"))
+      val completed = new ArrayList[String]()
+      def check(name: String): Runnable = () -> { completed.add(name) }
+
+      val result = typing.withDeferredBoundChecks {
+        typing.deferBoundCheck(check("outer"))
+        val inner = typing.withDeferredBoundChecks {
+          typing.deferBoundCheck(check("inner"))
+          "resolved"
+        }
+        assert(completed.isEmpty())
+        inner
+      }
+      assertEquals(result, "resolved")
+      assertEquals(completed, ["outer", "inner"])
+      assert(!typing.boundChecksDeferred())
+      val pending = typing.holdBoundChecks { typing.deferBoundCheck(check("held")) }
+      assertEquals(completed, ["outer", "inner"])
+      pending.run()
+      assertEquals(completed, ["outer", "inner", "held"])
+    }
+
+    test("keeps global type alias and extension registries visible across unit switches") {
+      val typing = new Typing(config)
+      val unit1 = unit("One")
+      val unit2 = unit("Two")
+
+      val aliasDecl = new AST.TypeAliasDeclaration(location, 0, "Alias", [], typeNode("java.lang.String"))
+      val aliasEntry = new TypeAliasEntry(
+        "example.Alias",
+        [],
+        aliasDecl.targetType().desc(),
+        aliasDecl,
+        []
+      )
+
+      val container = TypedAST.ClassDefinition::newClass(location, Modifier::PUBLIC, "example.ExtensionContainer", typing.rootClass(), new TypedAST.ClassType[0])
+      val extensionMethod = new TypedAST.ExtensionMethodDefinition(
+        location,
+        Modifier::PUBLIC | Modifier::STATIC,
+        typing.rootClass(),
+        container,
+        "ext",
+        new TypedAST.Type[0],
+        typing.rootClass(),
+        null
+      )
+
+      typing.session().activate(unit1)
+      typing.typeAliases_().put("example.Alias", aliasEntry)
+      typing.registerExtensionMethod("java.lang.String", extensionMethod)
+
+      typing.session().activate(unit2)
+      assertEquals(typing.typeAliases_().get("example.Alias"), aliasEntry)
+      // The registry also holds builtin String extensions (onion.Strings); the
+      // user-registered method must remain visible across the unit switch.
+      assert(typing.lookupExtensionMethods("java.lang.String").contains(extensionMethod))
+    }
+  }
+}
+
+new TypingSessionSpec().run()

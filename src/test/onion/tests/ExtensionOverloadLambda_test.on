@@ -1,0 +1,490 @@
+import {
+  onion.compiler.CompilerConfig
+  onion.compiler.WarningLevel
+  onion.tools.ShellOutcome
+  regression.ShellSuite
+}
+
+/**
+ * A lambda passed to an overloaded extension method is typed against the overload that
+ * can take a lambda, whatever the declaration order, as for class methods (#2447).
+ */
+class ExtensionOverloadLambdaSpec extends ShellSuite {
+  def errorCodes(src: String): List[String?] =
+    diagnosticCodes(errors(src, "test.on", 10))
+
+  def runMain(decls: String, body: String): ShellOutcome = runScript("""
+#{decls}
+class Main {
+public:
+  static def main(args: String[]): String {
+    return #{body}
+  }
+}
+""", "None")
+
+  // The panel's cases on 4ed8553: nesting stays fast for three SAM overloads and on the
+  // class path, and this path's E0006 says how to pick an overload.
+  def timed(src: String): TimedCodes {
+    val start = System::nanoTime()
+    val codes = errorCodes(src)
+    return new TimedCodes(codes, (System::nanoTime() - start) / 1e9)
+  }
+
+  // A typed inner lambda that captures the outer parameter: its body's type depends on
+  // the overload the outer lambda is tried against, so it must be typed again for each.
+  val fnOuter: String = """  def outer(f: (Int) -> Int): String = "oi:" + f(1)"""
+
+  val jfnOuter: String = """  def outer(f: JFn[String, String]): String = "os:" + f.apply("s")"""
+
+public:
+  def this {
+    // a lambda argument to an overloaded extension
+    test("picks the function overload when it is declared first") {
+      val result = runMain(
+        """extension String {
+  def g3(f: (Int) -> String): String = "fn:" + f(1)
+  def g3(s: Int): String = "int:" + s
+}""",
+        "\"a\".g3((n: Int) -> \"n\" + n) + \",\" + \"a\".g3(5)"
+      )
+      assertSuccess("fn:n1,int:5", result)
+    }
+
+    test("picks the function overload when it is declared last") {
+      val result = runMain(
+        """extension String {
+  def g3(s: Int): String = "int:" + s
+  def g3(f: (Int) -> String): String = "fn:" + f(1)
+}""",
+        "\"a\".g3((n: Int) -> \"n\" + n) + \",\" + \"a\".g3(5)"
+      )
+      assertSuccess("fn:n1,int:5", result)
+    }
+
+    test("tells a function slot from a String slot after a shared first parameter") {
+      val result = runMain(
+        """extension String {
+  def g4(xs: List[Int], f: (Int) -> String): String = "fn:" + f(xs[0])
+  def g4(xs: List[Int], s: String): String = "str:" + s
+}""",
+        "\"a\".g4([7], (n: Int) -> \"n\" + n) + \",\" + \"a\".g4([7], \"q\")"
+      )
+      assertSuccess("fn:n7,str:q", result)
+    }
+
+    test("takes a trailing lambda next to a String overload") {
+      val result = runMain(
+        """extension String {
+  def on(f: () -> String): String = "fn:" + f()
+  def on(s: String): String = "str:" + s
+}""",
+        "\"a\".on { \"lam\" } + \",\" + \"a\".on(\"v\")"
+      )
+      assertSuccess("fn:lam,str:v", result)
+    }
+
+    // The panel's cases on #2452: each must print what the class version prints.
+    val neighbours = ["Int": "\"int\"", "String": "\"str\"", "Object": "\"obj\"", "List[Int]": "\"list\"", "Runnable": "\"run\"", "Comparable[String]": "\"cmp\""]
+
+    foreach (tpe, value) in neighbours { foreach fnFirst in [true, false] {
+      test("picks (Int) -> String over a #{tpe} overload, function declared #{if fnFirst { "first" } else { "last" }}") {
+        val fn = """  def t(f: (Int) -> String): String = "fn:" + f(1)"""
+        val other = "  def t(o: #{tpe}): String = #{value}"
+        val decls = ["extension String {", if fnFirst { fn } else { other }, if fnFirst { other } else { fn }, "}"].join("\n")
+        assertSuccess("fn:n1", runMain(decls, "\"a\".t((n: Int) -> \"n\" + n)"))
+      }
+    } }
+
+    test("picks the 2-parameter function overload for a 2-parameter lambda") {
+      val result = runMain(
+        """extension String {
+  def h(f: (Int) -> String): String = "fn1:" + f(1)
+  def h(f: (Int, Int) -> String): String = "fn2:" + f(1, 2)
+}""",
+        "\"a\".h((a: Int, b: Int) -> \"ab\" + a + b) + \",\" + \"a\".h((n: Int) -> \"n\" + n)"
+      )
+      assertSuccess("fn2:ab12,fn1:n1", result)
+    }
+
+    test("takes a trailing lambda over an Object overload declared first") {
+      val result = runMain(
+        """extension String {
+  def on(o: Object): String = "obj"
+  def on(f: () -> String): String = "fn:" + f()
+}""",
+        "\"x\".on { \"lam\" } + \",\" + \"x\".on(\"s\")"
+      )
+      assertSuccess("fn:lam,obj", result)
+    }
+
+    test("infers an untyped trailing lambda's parameter next to an Object or Runnable overload") {
+      val result = runMain(
+        """extension String {
+  def a(o: Object): String = "obj"
+  def a(f: (Int) -> Int): String = "fn:" + f(2)
+  def b(r: Runnable): String = "run"
+  def b(f: (Int) -> Int): String = "fn:" + f(4)
+}""",
+        "\"x\".a { n -> n * 10 } + \",\" + \"x\".b { n -> n * 10 }"
+      )
+      assertSuccess("fn:20,fn:40", result)
+    }
+
+    // The panel's cases on 6b143c6: the receiver is ranked too, and a function type
+    // beats a SAM interface, in either declaration order.
+    foreach stringFirst in [true, false] {
+      val order = if stringFirst { "String block first" } else { "Object block first" }
+      test("picks the String receiver's extension over Object's for a lambda (#{order})") {
+        val str = """extension String { def tap2(f: (Object) -> void): String = "string" }"""
+        val obj = """extension Object { def tap2(f: (Object) -> void): String = "object" }"""
+        val decls = if stringFirst { str + "\n" + obj } else { obj + "\n" + str }
+        assertSuccess("string", runMain(decls, "\"abc\".tap2 { x -> IO::print(\"\") }"))
+      }
+
+      test("picks the List receiver's extension over Collection's for a lambda (#{order})") {
+        val list = """extension List { def each2(f: (Object) -> void): String = "list" }"""
+        val coll = """extension Collection { def each2(f: (Object) -> void): String = "collection" }"""
+        val decls = if stringFirst { list + "\n" + coll } else { coll + "\n" + list }
+        assertSuccess("list", runMain(decls, """["a"].each2 { x -> IO::print("") }"""))
+      }
+
+      test("picks () -> void over Runnable for a block lambda (#{if stringFirst { "function" } else { "Runnable" }} first)") {
+        val fn = "  def k(f: () -> void): String = \"f\""
+        val run = "  def k(r: Runnable): String = \"r\""
+        val decls = ["extension String {", if stringFirst { fn } else { run }, if stringFirst { run } else { fn }, "}"].join("\n")
+        assertSuccess("f", runMain(decls, "\"a\".k { IO::print(\"\") }"))
+      }
+    }
+
+    // The panel's cases on b7deb07, ranked by the rule written on #2447.
+    foreach intFirst in [true, false] {
+      val order = if intFirst { "Int first" } else { "Int last" }
+      test("picks f(n: Int, g) over f(n: Object, g) for an Int argument and a lambda (#{order})") {
+        val i = """  def f(n: Int, g: (Int) -> Int): String = "int:" + g(1)"""
+        val o = """  def f(n: Object, g: (Int) -> Int): String = "obj:" + g(1)"""
+        val decls = ["extension String {", if intFirst { i } else { o }, if intFirst { o } else { i }, "}"].join("\n")
+        assertSuccess("int:1", runMain(decls, "\"a\".f(5, (x: Int) -> x)"))
+      }
+
+      test("picks fold2(z: Int, g) over fold2[A](z: A, g) (#{order})") {
+        val i = """  def fold2(z: Int, g: (Int) -> Int): String = "int:" + g(z)"""
+        val a = """  def fold2[A](z: A, g: (A) -> A): String = "gen:" + g(z)"""
+        val decls = ["extension String {", if intFirst { i } else { a }, if intFirst { a } else { i }, "}"].join("\n")
+        assertSuccess("int:1004", runMain(decls, "\"a\".fold2(1000, (x: Int) -> x + 4)"))
+      }
+
+      test("lets the receiver decide between (String) -> void and (Object) -> void (#{if intFirst { "String" } else { "Object" }} block first)") {
+        val str = """extension String { def m(f: (String) -> void): String = "string" }"""
+        val obj = """extension Object { def m(f: (Object) -> void): String = "object" }"""
+        val decls = if intFirst { str + "\n" + obj } else { obj + "\n" + str }
+        assertSuccess("string,string", runMain(decls, "\"abc\".m { x -> IO::print(\"\") } + \",\" + \"abc\".m((s: String) -> IO::print(\"\"))"))
+      }
+    }
+
+    test("is one E0006 when the parameters and the receivers disagree") {
+      val codes = errorCodes(
+        """extension Object { def z(f: (Object) -> void): String = "objfn" }
+extension String { def z(o: Object): String = "strobj" }
+IO::println("abc".z((x: Object) -> IO::print("")))
+"""
+      )
+      assertEquals(codes, ["E0006"])
+    }
+
+    foreach fnFirst in [true, false] {
+      test("reports a wrong-arity lambda against the function overload, not Int (function #{if fnFirst { "first" } else { "last" }})") {
+        val fn = """  def g3(f: (Int) -> String): String = "fn:" + f(1)"""
+        val int = """  def g3(s: Int): String = "int:" + s"""
+        val decls = ["extension String {", if fnFirst { fn } else { int }, if fnFirst { int } else { fn }, "}"].join("\n")
+        assertEquals(errorCodes(decls + """
+IO::println("a".g3((a: Int, b: Int) -> "x"))
+"""), ["E0101"])
+        assertEquals(errorCodes(decls + """
+IO::println("a".g3((a, b) -> "x"))
+"""), ["E0101"])
+      }
+    }
+
+    // The panel's cases on 268e9cd: non-SAM interfaces are no lambda slot, and SAM vs SAM is
+    // decided by the body's void/value shape (rules 1, 2 and 3b on #2447).
+    foreach first in [true, false] {
+      val order = if first { "function first" } else { "function last" }
+      foreach (tpe, call) in ["List[Int]": "\"a\".k((a: Int, b: Int) -> \"x\")", "CharSequence": "\"a\".k { a, b -> \"x\" }"] {
+        test("reports a wrong-arity lambda as E0101 next to a #{tpe} overload (#{order})") {
+          val fn = "  def k(f: (Int) -> String): String = \"fn\""
+          val other = "  def k(xs: #{tpe}): String = \"other\""
+          val decls = ["extension String {", if first { fn } else { other }, if first { other } else { fn }, "}"].join("\n")
+          assertEquals(errorCodes(decls + """
+IO::println(#{call})
+"""), ["E0101"])
+        }
+      }
+
+      test("sends a value block to Callable and a void block to Runnable (#{if first { "Runnable" } else { "Callable" }} first)") {
+        val run = "  def k(r: Runnable): String = \"run\""
+        val call = "  def k(c: Callable[Integer]): String = \"call\""
+        val decls = ["import { java.util.concurrent.Callable }", "extension String {", if first { run } else { call }, if first { call } else { run }, "}"].join("\n")
+        assertSuccess("call,run", runMain(decls, "\"a\".k { 42 } + \",\" + \"a\".k { IO::print(\"\") }"))
+      }
+
+      test("sends a value block to Supplier over Runnable (#{if first { "Runnable" } else { "Supplier" }} first)") {
+        val run = "  def k(r: Runnable): String = \"run\""
+        val sup = "  def k(s: Supplier[String]): String = \"sup\""
+        val decls = ["import { java.util.function.Supplier }", "extension String {", if first { run } else { sup }, if first { sup } else { run }, "}"].join("\n")
+        assertSuccess("sup", runMain(decls, "\"a\".k { \"v\" }"))
+      }
+    }
+
+    // The panel's cases on 631679d: non-generic over generic once the signatures tie, and
+    // nested lambdas next to an Object overload stay linear.
+    foreach genericFirst in [true, false] {
+      test("picks each2(String, g) over each2[A](A, g) for a typed lambda (generic #{if genericFirst { "first" } else { "last" }})") {
+        val gen = "  def each2[A](z: A, f: (A) -> void): String = \"gen\""
+        val str = "  def each2(s: String, f: (String) -> void): String = \"str\""
+        val decls = ["extension String {", if genericFirst { gen } else { str }, if genericFirst { str } else { gen }, "}"].join("\n")
+        assertSuccess("str", runMain(decls, "\"a\".each2(\"q\", (s: String) -> IO::print(\"\"))"))
+      }
+    }
+
+    test("types nested lambdas next to an Object overload in linear time") {
+      val depth = 12
+      var call = "s" + depth
+      for var i: Int = depth; i >= 1; i-- { call = "\"a\".w((s#{i}: String) -> #{call})" }
+      val decls = """extension String {
+  def w(o: Object): String = "o"
+  def w(f: (String) -> String): String = f("x")
+}"""
+      val start = System::nanoTime()
+      val result = runMain(decls, call)
+      val seconds = (System::nanoTime() - start) / 1e9
+      assertSuccess("x", result)
+      assert(seconds < 30, "took #{seconds} s")
+    }
+
+    // The panel's cases on 56af12b: a call site's remembered choice is keyed by what the
+    // call sees, so a captured variable typed differently by an enclosing overload counts.
+    foreach stringFirst in [true, false] {
+      val order = if stringFirst { "String block first" } else { "Object block first" }
+      test("picks the inner String-receiver overload once the captured p is a String (#{order})") {
+        val str = """extension String {
+  def inner(f: (Int) -> String): String = "str:" + f(1)
+  def outer(f: (String) -> String): String = "os:" + f("s")
+}"""
+        val obj = """extension Object {
+  def inner(f: (Int) -> Object): String = "obj:" + f(1)
+  def outer(f: (Int) -> String): String = "oo:" + f(1)
+}"""
+        val decls = if stringFirst { str + "\n" + obj } else { obj + "\n" + str }
+        assertSuccess("os:str:s", runMain(decls, "\"a\".outer { p -> val r = \"x\".inner { q -> p }; r }"))
+      }
+
+      test("keeps an inner choice whether the captured p is typed or inferred (#{order})") {
+        val n = ["  def n(o: Object): String = \"nobj\"", "  def n(f: (Int) -> Int): String = \"nfn\""]
+        val o = ["""  def o(s: String, f: (String) -> String): String = "oS:" + f("s")""", """  def o(i: Int, f: (Int) -> String): String = "oI:" + f(1)"""]
+        val members = if stringFirst { [n[0], n[1], o[0], o[1]] } else { [o[1], o[0], n[1], n[0]] }
+        val decls = "extension String {\n" + members.join("\n") + "\n}"
+        assertSuccess("oI:nfn,oI:nfn", runMain(decls,
+          "\"a\".o(1) { p -> \"a\".n((x: Int) -> p) } + \",\" + \"a\".o(1, (p: Int) -> \"a\".n((x: Int) -> p))"))
+      }
+    }
+
+    test("reports a warning inside a lambda once, however often overloads try it") {
+      val src = """extension String {
+  def g(o: Object): String = "obj"
+  def g(f: (String) -> String): String = "fn:" + f("x")
+}
+IO::println("a".g((s: String) -> s.g((u: String) -> {
+  val t: String = null
+  u + t
+})))
+"""
+      val config = new CompilerConfig(["."], null, "UTF-8", "", 10).withWarningLevel(WarningLevel::On)
+      val result = compileWith(config, src, "w.on")
+      val w12 = result.diagnostics().warnings().filter { it -> it.category().code() == "W0012" }
+      assert(w12.size == 1, "got: #{w12}")
+    }
+
+    // The panel's cases on 10c7f36: an inner choice is reused only under the same expected
+    // type, and a try against an overload that is not chosen leaves no warning behind.
+    foreach objectFirst in [true, false] { foreach (dType, dArg) in ["Object": "\"s\"", "Int": "5"] {
+      test("picks outer by whether the inner call fits its expected type (d: #{dType}, #{if objectFirst { "Integer-returning first" } else { "String-returning first" }})") {
+        val oi = """  def outer(d: #{dType}, f: (Int) -> Integer): String = "oI:" + f(1)"""
+        val os = """  def outer(d: String, f: (Int) -> String): String = "oS:" + f(1)"""
+        val decls = ["extension Object {", "  def inner(f: (String) -> String): String = \"n\"", "}", "extension String {", "  def inner[A](f: (A) -> String): A = null", if objectFirst { oi } else { os }, if objectFirst { os } else { oi }, "}"].join("\n")
+        assertSuccess("oI:null", runMain(decls, "\"a\".outer(#{dArg}, { p -> \"x\".inner { q -> \"v\" } })"))
+      }
+    } }
+
+    test("reports only the chosen overload's warning") {
+      val src = """import { java.util.function.Function as JFn }
+extension String {
+  def outer(f: JFn[String, String]): String = "os"
+  def outer(f: (Int) -> Object): String = "oi"
+}
+IO::println("a".outer { p -> null })
+"""
+      val config = new CompilerConfig(["."], null, "UTF-8", "", 10).withWarningLevel(WarningLevel::On)
+      val result = compileWith(config, src, "w.on")
+      val w12 = result.diagnostics().warnings().filter { it -> it.category().code() == "W0012" }
+      assert(w12.size == 1 && w12[0].message().contains("java.lang.Object"), "got: #{w12}")
+    }
+
+    test("types nested lambdas against three SAM overloads in linear time") {
+      var inner = "\"z\" + x1"
+      foreach i in 1..16 { inner = "\"a\".g { x#{i} -> #{inner} }" }
+      val (codes, seconds) = timed(
+        """import { java.util.function.Function as JFn; java.util.function.IntFunction }
+extension String {
+  def g(f: JFn[String, String]): String = "fs:" + f.apply("x")
+  def g(f: IntFunction[String]): String = "fi:" + f.apply(1)
+  def g(f: Runnable): String = "r"
+}
+IO::println(#{inner})
+""")
+      assert(!codes.isEmpty())
+      assert(seconds < 30, "took #{seconds} s")
+    }
+
+    test("types nested lambdas on a class method in linear time") {
+      var inner = "\"z\""
+      foreach i in 1..18 { inner = "s.g((x#{i}: String) -> s.g { x#{i} -> #{inner} })" }
+      val (codes, seconds) = timed(
+        """import { java.util.function.Function as JFn; java.util.function.IntFunction }
+class S { public:
+  def g(f: JFn[String, String]): String = "fs:" + f.apply("x")
+  def g(f: IntFunction[Integer]): String = "fi:" + f.apply(1)
+}
+val s = new S()
+IO::println(#{inner})
+""")
+      assert(!codes.isEmpty())
+      assert(seconds < 30, "took #{seconds} s")
+    }
+
+    test("gives this path's E0006 a hint at the fix") {
+      val src = """extension String {
+  def c(n: Long, g: (Long) -> Long): String = "long:" + g(n)
+  def c(n: Object, g: (Long) -> Long): String = "obj"
+}
+IO::println("a".c(5, (x: Long) -> x * 2L))
+"""
+      val errs = errors(src, "h.on", 10)
+      assert(!errs.isEmpty(), "expected E0006")
+      assertEquals(diagnosticCodes(errs), ["E0006"])
+      assert(errs[0].message().contains("5L"), errs[0].message())
+    }
+
+    test("gives a parameters-versus-receiver tie only the rename hint (#2475)") {
+      val src = """extension Object { def z(f: (Object) -> void): String = "objfn" }
+extension String { def z(o: Object): String = "strobj" }
+IO::println("abc".z((x: Object) -> IO::print("")))
+"""
+      val errs = errors(src, "t.on", 10)
+      assert(!errs.isEmpty(), "expected E0006")
+      assertEquals(diagnosticCodes(errs), ["E0006"])
+      // The exact-type and typed-lambda advice does not apply to this tie.
+      assert(!errs[0].message().contains("5L"), errs[0].message())
+      assert(!errs[0].message().contains("Callable"), errs[0].message())
+      // A function type reads as written and the container is not the internal `Extension.String` (#2475).
+      assert(!errs[0].message().contains("Function1["), errs[0].message())
+      assert(!errs[0].message().contains("Extension."), errs[0].message())
+    }
+
+    // The panel's case on b191766: an untyped lambda's own position does not rank, so the
+    // other argument decides (rule 4 on #2447), as on the class path.
+    foreach longFirst in [true, false] {
+      test("lets the Int argument pick m(Int, f) for an untyped lambda (#{if longFirst { "Long" } else { "Int" }} first)") {
+        val l = """  def m(n: Long, f: (Long) -> Long): String = "long:" + f(n)"""
+        val i = """  def m(n: Int, f: (Int) -> Int): String = "int:" + f(n)"""
+        val decls = ["extension String {", if longFirst { l } else { i }, if longFirst { i } else { l }, "}"].join("\n")
+        assertSuccess("int:1,int:1,long:1", runMain(decls, "\"a\".m(1, { x -> x }) + \",\" + \"a\".m(1, (x: Int) -> x) + \",\" + \"a\".m(1L, { x -> x })"))
+      }
+    }
+
+    test("types nested lambdas once per overload that can take them") {
+      val depth = 10
+      var call = "s" + depth
+      for var i: Int = depth; i >= 1; i-- { call = "\"a\".w((s#{i}: String) -> #{call})" }
+      val decls = """extension String {
+  def w(n: Int): String = "i"
+  def w(b: Boolean): String = "b"
+  def w(f: (String) -> String): String = f("x")
+}"""
+      val start = System::nanoTime()
+      val result = runMain(decls, call)
+      val seconds = (System::nanoTime() - start) / 1e9
+      assertSuccess("x", result)
+      assert(seconds < 30, "took #{seconds} s")
+    }
+
+    foreach order in [["function first", fnOuter, jfnOuter], ["SAM first", jfnOuter, fnOuter]] {
+      val label = order[0]
+      val first = order[1]
+      val second = order[2]
+      test("types a capturing inner lambda against each outer overload (#{label})") {
+        val result = runMain(
+          """import { java.util.function.Function as JFn }
+extension String {
+#{first}
+#{second}
+  def inner(f: (Int) -> String): String = "ext:" + f(1)
+}
+def inner(f: (Int) -> Object): String = "fn:" + f(1)
+class K {
+public:
+  def inner(f: (Int) -> Object): String = "k:" + f(1)
+}
+""",
+          "\"a\".outer { p -> inner((q: Int) -> p) } + \",\" +\n      \"a\".outer { p -> \"a\".inner((q: Int) -> p) } + \",\" +\n      \"a\".outer { p -> new K().inner((q: Int) -> p) }"
+        )
+        assertSuccess("os:fn:s,os:ext:s,os:k:s", result)
+      }
+    }
+
+    test("passes an Int literal beside a lambda to the Int overload, not a narrower one") {
+      foreach order in [true, false] {
+        val short = """  def h(x: Short, f: (Int) -> Int): String = "short" + f(1)"""
+        val int = """  def h(x: Int, f: (Int) -> Int): String = "int" + f(1)"""
+        val byte = """  def b(x: Byte, f: (Int) -> Int): String = "byte" + f(1)"""
+        val long = """  def b(x: Long, f: (Int) -> Int): String = "long" + f(1)"""
+        val obj = """  def o(x: Object, f: (Int) -> Int): String = "obj" + f(1)"""
+        val shortO = """  def o(x: Short, f: (Int) -> Int): String = "short" + f(1)"""
+        val decls = if order { [short, int, byte, long, shortO, obj] } else { [int, short, long, byte, obj, shortO] }
+        val result = runMain(
+          "extension String {\n" + decls.join("\n") + "\n}",
+          "\"a\".h(5, { n -> n }) + \",\" + \"a\".h(5, (n: Int) -> n) + \",\" + \"a\".b(100, (n: Int) -> n) + \",\" +\n      \"a\".o(5, (n: Int) -> n) + \",\" + \"a\".h(5 as Short, (n: Int) -> n)"
+        )
+        assertSuccess("int1,int1,long1,obj1,short1", result)
+      }
+    }
+
+    test("reports a lambda that fits nothing against the overload of its arity") {
+      val codes = errorCodes(
+        """extension String {
+  def h(f: (Int) -> String): String = "fn1:" + f(1)
+  def h(f: (Int, Int) -> String): String = "fn2:" + f(1, 2)
+}
+IO::println("a".h((a: Int, b: Int) -> a))
+"""
+      )
+      assertEquals(codes, ["E0000"])
+    }
+
+    test("still rejects a lambda where no overload takes one, with one error") {
+      val codes = errorCodes(
+        """extension String {
+  def g5(s: Int): String = "int:" + s
+  def g5(s: String): String = "str:" + s
+}
+IO::println("a".g5((n: Int) -> "n" + n))
+"""
+      )
+      assertEquals(codes, ["E0000"])
+    }
+  }
+}
+
+record TimedCodes(codes: List[String?], seconds: Double)
+
+new ExtensionOverloadLambdaSpec().run()

@@ -1,0 +1,155 @@
+import {
+  onion.compiler.CompileError
+  onion.compiler.CompilerConfig
+  onion.compiler.ContractMode
+  regression.CompilerSuite
+}
+
+/** A closed predicate runs when the build runs (RFC #2557, design 7.2): the replacement for `example`. */
+class ClosedPredicateSpec extends CompilerSuite {
+  def codes(src: String, mode: ContractMode = ContractMode::Check): List[String] =
+    presentCodes(checked(src, mode))
+
+  def checked(src: String, mode: ContractMode = ContractMode::Check): List[CompileError] =
+    errorsWith(new CompilerConfig(["."], null, "UTF-8", "", 10).withContracts(mode), src, "C.on")
+
+public:
+  def this {
+    test("accepts a true top-level predicate") {
+      assert(codes("""def sums(): Boolean
+  ensures result
+  = 1 + 1 == 2
+""").isEmpty())
+    }
+
+    test("rejects a false top-level predicate with E0113") {
+      assert(codes("""def sums(): Boolean
+  ensures result
+  = 1 + 1 == 3
+""").contains("E0113"))
+    }
+
+    test("""words a predicate that throws without "is threw" (#2605)""") {
+      val src = """def boom(): Boolean
+  ensures result
+  = "a".charAt(5) == 'a'
+"""
+      val message = firstMessage(checked(src), "E0113")
+      if java.util.Locale::getDefault().getLanguage() == "ja" { assert(message.contains("投げました"), message) }
+      else {
+        assert(message.contains("threw"), message)
+        assert(!message.contains("is threw"), message)
+      }
+    }
+
+    test("runs a static predicate of a class") {
+      val src = """class A {
+public:
+  static def ok(): Boolean
+    ensures result
+    = 2 * 3 == 7
+}
+"""
+      assert(codes(src).contains("E0113"))
+    }
+
+    test("runs a static predicate of a record") {
+      val src = """record P(x: Int) {
+public:
+  static def ok(): Boolean
+    ensures result
+    = new P(1).x() == 2
+}
+"""
+      assert(codes(src).contains("E0113"))
+    }
+
+    test("runs a top-level predicate, not a same-named static method of another class (#2604)") {
+      val src = """class Other {
+public:
+  static def check(): Boolean = false
+}
+def check(): Boolean
+  ensures result
+  = true
+"""
+      val errs = checked(src)
+      assert(errs.isEmpty(), joinedMessages(errs, "\n"))
+    }
+
+    test("runs a top-level predicate from its own file when another file declares a same-named method first (#2604)") {
+      val config = new CompilerConfig(["."], null, "UTF-8", "", 10).withContracts(ContractMode::Check)
+      val other = """class Other {
+public:
+  static def check(): Boolean = false
+}
+"""
+      val pred = """def check(): Boolean
+  ensures result
+  = true
+"""
+      val errs = compileSources(config, ["A.on": other, "B.on": pred]).allErrors()
+      assert(errs.isEmpty(), joinedMessages(errs, "\n"))
+    }
+
+    test("keeps the real reason for a false top-level predicate in a file with an unrelated top-level val (#2604)") {
+      val src = """val unused = 1
+def sums(): Boolean
+  ensures result
+  = 1 + 1 == 3
+println("ran")
+"""
+      val message = firstMessage(checked(src), "E0113")
+      assert(message.contains("false"), message) // "returned false" (en) / "false を返しました" (ja)
+    }
+
+    test("does not call a top-level predicate false because it reads an uninitialised top-level val (#2604)") {
+      val src = """val limit = 3
+def withinLimit(): Boolean
+  ensures result
+  = limit == 3
+println("ran")
+"""
+      assert(!codes(src, ContractMode::Check).contains("E0113"))
+    }
+
+    test("does nothing when contracts are off") {
+      assert(!codes("""def sums(): Boolean
+  = 1 + 1 == 3
+""", ContractMode::Off).contains("E0113"))
+    }
+
+    test("samples a predicate with parameters: a true law holds for every sample") {
+      assert(codes("""def commutes(a: Int, b: Int): Boolean
+  ensures result
+  = a + b == b + a
+""").isEmpty())
+    }
+
+    test("falsifies a predicate with parameters, with a counterexample (E0113)") {
+      assert(codes("""def small(a: Int): Boolean
+  ensures result
+  = a < 1000
+""").contains("E0113"))
+    }
+
+    test("does not pass silently when a parameter type cannot be sampled") {
+      val src = """import { java.util.* }
+def f(x: Thread): Boolean
+  ensures result
+  = true
+"""
+      assert(codes(src).contains("E0113"))
+    }
+
+    test("leaves a Boolean function with a real postcondition alone") {
+      val src = """def positive(x: Int): Boolean
+  ensures result == (x > 0)
+  = x > 0
+"""
+      assert(!codes(src).contains("E0113"))
+    }
+  }
+}
+
+new ClosedPredicateSpec().run()

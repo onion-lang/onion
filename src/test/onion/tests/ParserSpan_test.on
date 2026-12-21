@@ -1,0 +1,80 @@
+import {
+  java.io.StringReader
+  onion.compiler.CompilationOutcome
+  onion.compiler.CompileError
+  onion.compiler.CompilerConfig
+  onion.compiler.InputSource
+  onion.compiler.Location
+  onion.compiler.OnionCompiler
+  onion.compiler.StreamInputSource
+  onion.compiler.diagnostics.DiagnosticRenderer
+  regression.CompilerSuite
+}
+
+/**
+ * `Location` has carried `endLine` / `endColumn` since it was written, and
+ * `DiagnosticRenderer` has known how to underline a range with `~` — but no production
+ * code ever set them. The only producers of a spanned `Location` were tests, so
+ * `spanLength` always returned 1 and every caret in every real diagnostic was a single
+ * `^` pointing at the first character of whatever was wrong.
+ *
+ * The parser now records each token's extent, so a diagnostic anchored on a token
+ * underlines the token.
+ */
+class ParserSpanSpec extends CompilerSuite {
+  def firstError(src: String): CompileError {
+    val config = new CompilerConfig(["."], null, "UTF-8", "", 10)
+    val inputs: List[InputSource] = [new StreamInputSource(() -> new StringReader(src), "span.on")]
+    val outcome = new OnionCompiler(config).compile(inputs)
+    assert(outcome is CompilationOutcome.Failure, "expected a compile error for:\n#{src}")
+    return (outcome as CompilationOutcome.Failure).errors()[0]
+  }
+
+  val src: String = """class Test {
+public:
+  static def main(args: String[]): void {
+    println(undefinedName)
+  }
+}
+"""
+
+public:
+  def this {
+    // a diagnostic anchored on an identifier
+    test("has a span") {
+      val e = firstError(src)
+      assertNotEquals(e.location(), null)
+      assert(e.location()!!.hasSpan(), "the parser still produces no span")
+    }
+
+    test("spans the whole identifier, not one character") {
+      val e = firstError(src)
+      // "undefinedName" is 13 characters.
+      assert(e.location()!!.spanLength() == 13, "span was #{e.location()!!.spanLength()}")
+    }
+
+    test("still starts at the identifier") {
+      val e = firstError(src)
+      assertEquals(e.location()!!.line(), 4)
+      // 4 spaces of indent + "println(" is 8 -> column 13
+      assert(e.location()!!.column() == 13, "column was #{e.location()!!.column()}")
+    }
+
+    // a single-character token
+    test("keeps a span of one, so the caret stays a caret") {
+      val e = firstError(
+        """class Test {
+public:
+  static def main(args: String[]): void {
+    val b: Boolean = true + 1
+  }
+}
+"""
+      )
+      assertNotEquals(e.location(), null)
+      assert(e.location()!!.spanLength() >= 1)
+    }
+  }
+}
+
+new ParserSpanSpec().run()

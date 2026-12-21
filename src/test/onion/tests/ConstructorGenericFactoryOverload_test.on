@@ -1,0 +1,111 @@
+import {
+  regression.CapturedScript
+  regression.ShellSuite
+}
+
+/**
+ * #2841: `new C[String](Collections::emptyList())` with the overload pair `this(xs: List[T])` /
+ * `this(o: Object)` was E0021 (`List[Object]` found). Java infers the factory's element type from
+ * the slot and picks the `List` constructor; so does Onion now.
+ */
+class ConstructorGenericFactoryOverloadSpec extends ShellSuite {
+  def run(source: String): CapturedScript = captureScript(source, "None", [])
+
+  val classC: String = """import { java.util.* }
+class C[T] {
+public:
+  def this(xs: List[T]) { IO::println("list") }
+  def this(o: Object) { IO::println("obj") }
+}
+"""
+
+  def pair(first: String, second: String): String = """import { java.util.* }
+class F[T] {
+public:
+  def this(xs: #{first}) { IO::println("F #{first}") }
+  def this(xs: #{second}) { IO::println("F #{second}") }
+}
+def none[X](): X? = null
+"""
+
+public:
+  def this {
+    // a generic factory call into a List[T] / Object constructor pair
+    test("picks the List constructor for Collections::emptyList()") {
+      val captured = run(classC + "new C[String](Collections::emptyList())\n")
+      val result = captured.result()
+      val out = captured.output()
+      assert(result.succeeded(), out)
+      assert(out.trim() == "list", out)
+    }
+
+    test("still picks Object for an argument that is not a list") {
+      val captured = run(classC + "new C[String](\"x\")\n")
+      val result = captured.result()
+      val out = captured.output()
+      assert(result.succeeded(), out)
+      assert(out.trim() == "obj", out)
+    }
+
+    // two candidates that both accept the retyped argument
+    // Neither `Set[T]?` nor `List[T]?` is more specific: Java calls this ambiguous, and the
+    // declaration order must not pick one silently.
+    test("is still an error when they are incomparable, whichever is declared first") {
+      foreach (a, b) in ["Set[T]?": "List[T]?", "List[T]?": "Set[T]?"] {
+        val captured = run(pair(a, b) + "val f = new F[String](none())\n")
+        val result = captured.result()
+        val out = captured.output()
+        assertFailure(-1, result)
+        assert(out.contains("E0021") || out.contains("E0022"), "#{a} / #{b}: #{out}")
+      }
+    }
+
+    test("takes the most specific one when they are comparable, whichever is declared first") {
+      foreach (a, b) in ["Collection[T]": "List[T]", "List[T]": "Collection[T]"] {
+        val captured = run(pair(a, b) + "new F[String](Collections::emptyList())\n")
+        val result = captured.result()
+        val out = captured.output()
+        assert(result.succeeded(), "#{a} / #{b}: #{out}")
+        assert(out.trim() == "F List[T]", "#{a} / #{b}: #{out}")
+      }
+    }
+
+    // a varargs or default-parameter constructor that already resolves the call
+    // `main` calls the fallback constructor here; retyping must not change it silently.
+    test("keeps the varargs constructor for a generic factory argument") {
+      val src = """import { java.util.* }
+class D {
+public:
+  def this(xs: List[String]) { IO::println("list") }
+  def this(o: Object...) { IO::println("varargs " + o.length) }
+}
+new D(Collections::emptyList())
+new D(List::of())
+"""
+      val captured = run(src)
+      val result = captured.result()
+      val out = captured.output()
+      assert(result.succeeded(), out)
+      assert(out.trim().lines().toList() == ["varargs 1", "varargs 1"], out)
+    }
+
+    test("keeps the default-parameter constructor for a generic factory argument") {
+      val src = """import { java.util.* }
+class D {
+public:
+  def this(xs: List[String]) { IO::println("list") }
+  def this(xs: Set[String]) { IO::println("set") }
+  def this(o: Object, n: Int = 7) { IO::println("obj-default " + n) }
+}
+new D(Collections::emptyList())
+"""
+      val captured = run(src)
+      val result = captured.result()
+      val out = captured.output()
+      assert(result.succeeded(), out)
+      assert(out.trim() == "obj-default 7", out)
+    }
+  }
+}
+
+new ConstructorGenericFactoryOverloadSpec().run()

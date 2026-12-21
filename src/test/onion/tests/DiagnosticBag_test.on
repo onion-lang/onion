@@ -1,0 +1,50 @@
+import {
+  onion.compiler.CompileError
+  onion.compiler.CompileWarning
+  onion.compiler.WarningCategory
+  onion.compiler.diagnostics.DiagnosticBag
+  onion.compiler.diagnostics.DiagnosticException
+  onion.compiler.diagnostics.ErrorCollector
+  onion.compiler.exceptions.CompilationException
+  onion.compiler.exceptions.ScriptException
+  regression.CompilerSuite
+}
+
+class DiagnosticBagSpec extends CompilerSuite {
+public:
+  def this {
+    test("phase snapshots retain warnings and append internal errors after source errors") {
+      val source = new CompileError("Example.on", null, "source")
+      val inside = new CompileError("", null, "internal")
+      val warning = new CompileWarning("Example.on", null, WarningCategory::UnusedVariable, "unused")
+      val warnings = DiagnosticBag::empty().addWarnings([warning])
+      val combined = warnings.addInternals([inside]).addErrors([source])
+      assert(!warnings.hasErrors())
+      assert(combined.hasErrors())
+      assertEquals(combined.warnings(), [warning])
+      assertEquals(combined.allErrors(), [source, inside])
+      assertEquals(new DiagnosticException(combined).getMessage(), "Compilation produced 2 diagnostic error(s)")
+    }
+
+    test("collector snapshots stay immutable and exceptions expose the same ordered problems") {
+      val first = new CompileError("One.on", null, "one")
+      val second = new CompileError("Two.on", null, "two")
+      val errors = new ErrorCollector()
+      errors.add(first)
+      val snapshot = errors.result()
+      errors.addAll([second])
+      assertEquals(snapshot, [first])
+      val failure = new CompilationException(errors.result())
+      assertEquals(failure.size(), 2)
+      assertEquals(failure.problems(), [first, second])
+      assertEquals(failure.getMessage(), "Compilation failed with 2 error(s)")
+      assertEquals(new CompilationException([]).getMessage(), "Compilation failed")
+      val script = new ScriptException(failure)
+      assert(script.getCause() === failure)
+      assertEquals(script.getMessage(), failure.getMessage())
+      assertEquals(new ScriptException(null).getMessage(), "Script execution failed")
+    }
+  }
+}
+
+new DiagnosticBagSpec().run()

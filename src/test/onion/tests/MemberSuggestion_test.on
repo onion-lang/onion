@@ -1,0 +1,88 @@
+import { regression.CompilerSuite }
+
+/**
+ * A member that is not found should point at the member that is: reaching for
+ * another language's spelling (`xs.length` on a List) or mixing up a field with
+ * a record-style accessor (`p.name()`) are the everyday mistakes, and the
+ * compiler already knows the answer in both cases.
+ *
+ * Assertions use the suggested *identifier* rather than the surrounding
+ * sentence: error messages are bilingual (errorMessage.properties /
+ * errorMessage_ja.properties) and resolve from the JVM default locale, so
+ * asserting on prose would pass locally and fail in CI's English locale (or
+ * vice versa).
+ */
+class MemberSuggestionSpec extends CompilerSuite {
+  def errors(source: String): List[String] = compileDetailed(source, "S.on", 10).allErrors.map { it -> it.message }
+  
+
+public:
+  def this {
+    // a not-found member suggests the member that exists
+    test("suggests size for length on a collection") {
+      // 6 edit distances apart, so this can only come from the alias table.
+      val messages = errors("""val xs = [1, 2, 3]
+println(xs.length)
+""")
+      assert(!messages.isEmpty())
+      assert(messages.any { it -> it.contains("size") }, messages.join("; "))
+    }
+
+    test("suggests dropping the parentheses when the member is a field") {
+      val messages = errors(
+        """
+class P { public: val name: String
+  def this(n: String) { this.name = n } }
+val p = new P("a")
+println(p.name())
+""")
+      assert(!messages.isEmpty())
+      // "(name)" is the locale-independent part of the hint in both languages.
+      assert(messages.any { it -> it.contains("(name)") }, messages.join("; "))
+    }
+
+    test("still suggests the closest name for an ordinary typo") {
+      val messages = errors("""val xs = [1, 2, 3]
+println(xs.siz)
+""")
+      assert(!messages.isEmpty())
+      assert(messages.any { it -> it.contains("size") }, messages.join("; "))
+    }
+
+    test("does not invent an alias the receiver does not declare") {
+      // String has no `size`, so `length` must not be rewritten into one.
+      val messages = errors("""class Q { public: def this {} }
+val q = new Q()
+println(q.length)
+""")
+      assert(!messages.isEmpty())
+      assert(!messages.any { it -> it.contains("size") }, messages.join("; "))
+    }
+
+    // foreach over a Map
+    test("names the (k, v) form instead of the desugared iterator()") {
+      val messages = errors("""val m = ["a": 1]
+foreach k: String in m { println(k) }
+""")
+      assert(!messages.isEmpty())
+      // The old message leaked the desugaring by naming a method the user
+      // never wrote; the fix must name the form they should write instead.
+      assert(!messages.any { it -> it.contains("iterator()") }, messages.join("; "))
+      assert(messages.any { it -> it.contains("(k, v)") }, messages.join("; "))
+    }
+
+    test("still accepts the destructuring form the message recommends") {
+      assert(errors("""val m = ["a": 1]
+foreach (k, v) in m { println(k + "=" + v) }
+""").isEmpty)
+    }
+
+    test("still iterates an ordinary collection") {
+      assert(errors("""val xs = [1, 2]
+foreach x: Int in xs { println(x) }
+""").isEmpty)
+    }
+  }
+}
+
+new MemberSuggestionSpec().run()

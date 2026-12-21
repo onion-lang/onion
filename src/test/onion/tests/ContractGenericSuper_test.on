@@ -1,0 +1,105 @@
+import {
+  onion.compiler.CompilerConfig
+  onion.compiler.ContractMode
+  onion.compiler.WarningLevel
+  regression.CompilerSuite
+}
+
+/**
+ * A generic Onion supertype is an Onion supertype (#2888). `class Up extends Base[String]` with a
+ * `history` used to be E0111 ("extends the Java class `Base`"), and the contract checks that walk
+ * a hierarchy stopped at `Base[String]` and `conforms I[T]`, so they treated the subclass as if it
+ * had no parent. Each case below is checked against the same program without type arguments.
+ */
+class ContractGenericSuperSpec extends CompilerSuite {
+  def compile(src: String): GenericSuperOutcome {
+    val config = new CompilerConfig(["."], null, "UTF-8", "", 10).withWarningLevel(WarningLevel::On).withContracts(ContractMode::Check)
+    val r = compileWith(config, src, "G.on")
+    return new GenericSuperOutcome(presentCodes(r.diagnostics().errors()), r.diagnostics().warnings().map { it -> it.category().code() })
+  }
+
+  /** The program as written, and with `Name` made generic and used as `Name[String]`. */
+  def plainAndGeneric(src: String, name: String): List[String] =
+    [src, src.replace("extends #{name} {", "extends #{name}[String] {").replace("conforms #{name} {", "conforms #{name}[String] {").replace("class #{name} {", "class #{name}[T] {").replace("interface #{name} {", "interface #{name}[T] {")]
+
+  def base(extra: String = ""): String = """class Base {
+protected:
+  var n: Int
+public:
+  def this { n = 10 }
+  def get(): Int = n
+  #{extra}
+}
+class Up extends Base {
+  history n >= old(n)
+public:
+  def inc(): void { if n < 1000 { n = n + 1 } }
+}
+val u = new Up(); u.inc(); println(u.get())
+"""
+
+public:
+  def this {
+    test("accepts a history in a subclass of a generic Onion class (the issue's repro)") {
+      val (plain, generic) = plainAndGeneric(base(), "Base")
+      assert(compile(plain).errors().isEmpty())
+      assert(compile(generic).errors().isEmpty(), compile(generic).toString())
+    }
+
+    test("still rejects a generic Java superclass with E0111") {
+      val src = """import { java.util.* }
+class A extends ArrayList[String] {
+  invariant n >= 0
+public:
+  var n: Int
+  def this { n = 0 }
+}"""
+      assert(compile(src).errors().contains("E0111"))
+    }
+
+    test("checks a generic base's inherited mutator against the subclass's history (E0109)") {
+      foreach src in plainAndGeneric(base("def dec(): void { n = n - 1 }"), "Base") {
+        assert(compile(src).errors().contains("E0109"), src)
+      }
+    }
+
+    test("warns W0025 when an override breaks the ensures of a generic base") {
+      val src = """class Base {
+public:
+  def this {}
+  def f(x: Int): Int ensures result >= 0 { return x * x }
+}
+class Up extends Base {
+public:
+  def this {}
+  override def f(x: Int): Int { return x - 100 }
+}
+"""
+      foreach s in plainAndGeneric(src, "Base") {
+        assert(compile(s).warnings().contains("W0025"), s)
+      }
+    }
+
+    test("sees a history declared on a generic interface (W0024)") {
+      val src = """interface Counter {
+  history count() >= old(count())
+  def count(): Int
+}
+class C conforms Counter {
+  var n: Int
+public:
+  def this { n = 0 }
+  def count(): Int = n
+  def dec(): void { n = n - 1 }
+}
+"""
+      foreach s in plainAndGeneric(src, "Counter") {
+        assert(compile(s).warnings().contains("W0024"), s)
+      }
+    }
+  }
+}
+
+record GenericSuperOutcome(errors: List[String], warnings: List[String])
+
+new ContractGenericSuperSpec().run()

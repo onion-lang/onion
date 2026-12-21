@@ -1,0 +1,44 @@
+import {
+  java.lang.reflect.Modifier as M
+  onion.compiler.CompiledClass
+  onion.compiler.OnionClassLoader
+  regression.ShellSuite
+}
+
+/**
+ * `volatile` on a field reaches the class file. It was accepted and dropped, so a field
+ * shared between threads was an ordinary one.
+ */
+class VolatileFieldSpec extends ShellSuite {
+  def compiled(source: String): List[CompiledClass] {
+    val result = compileDetailed(source, "Volatile.on", 10)
+    assert(!result.hasErrors(), "expected a clean compile, got: " + joinedMessages(result.allErrors(), "; "))
+    return result.classes()
+  }
+
+public:
+  def this {
+    // a volatile field
+    test("is volatile in the class file, instance or static, in any section") {
+      val classes = compiled(
+        """class Shared {
+  volatile var hits: Int
+  static volatile var last: String?
+  var plain: Int
+public:
+  volatile var open: Long
+  def this { }
+}
+""")
+      val loader = new OnionClassLoader(getClass().getClassLoader(), ["."], classes)
+      val shape = loader.loadClass("Shared")
+      def isVolatile(field: String): Boolean { return M::isVolatile(shape.getDeclaredField(field).getModifiers()) }
+      assert(isVolatile("hits"))
+      assert(isVolatile("last"))
+      assert(isVolatile("open"))
+      assert(!isVolatile("plain"))
+    }
+  }
+}
+
+new VolatileFieldSpec().run()

@@ -1,0 +1,280 @@
+import {
+  java.nio.file.Files as JFiles
+  java.nio.file.Path
+  java.util.ArrayList
+  onion.compiler.exceptions.ScriptException
+  onion.tools.project.OnionProjectFiles
+  regression.ShellSuite
+}
+
+/**
+ * Tests for Files.copy/move/copyDir added to the stdlib.
+ *
+ * Paths are spliced into Onion string literals with forward slashes: a Windows `\` would
+ * start an escape there.
+ */
+class FilesCopyMoveSpec extends ShellSuite {
+  val trees: List[Path] = new ArrayList[Path]()
+
+  def tempTree(prefix: String): Path {
+    val tree = JFiles::createTempDirectory(prefix).toRealPath()
+    trees.add(tree)
+    return tree
+  }
+
+public:
+  def afterEach(): void {
+    foreach tree in trees {
+      if JFiles::exists(tree) { new OnionProjectFiles().deleteTree(tree, tree.getParent()) }
+    }
+    trees.clear()
+  }
+
+  def this {
+    // Files.copy
+    test("copies a file and the copy exists") {
+      val src = JFiles::createTempFile("onion-copy-src-", ".txt").toFile()
+      src.deleteOnExit()
+      val dst = JFiles::createTempFile("onion-copy-dst-", ".txt").toFile()
+      dst.deleteOnExit()
+      dst.delete() // ensure dst doesn't exist beforehand
+      JFiles::writeString(src.toPath(), "copy content")
+
+      val srcPath = src.getAbsolutePath().replace('\\', '/')
+      val dstPath = dst.getAbsolutePath().replace('\\', '/')
+
+      val result = runScript("""
+import { onion.Files; }
+class Test {
+public:
+  static def main(args: String[]): String {
+    Files::copy("#{srcPath}", "#{dstPath}")
+    return Files::readText("#{dstPath}")
+  }
+}
+""", "FilesCopy.on")
+      assertSuccess("copy content", result)
+    }
+
+    test("copy replaces an existing destination") {
+      val src = JFiles::createTempFile("onion-copy-src2-", ".txt").toFile()
+      src.deleteOnExit()
+      val dst = JFiles::createTempFile("onion-copy-dst2-", ".txt").toFile()
+      dst.deleteOnExit()
+      JFiles::writeString(src.toPath(), "new content")
+      JFiles::writeString(dst.toPath(), "old content")
+
+      val srcPath = src.getAbsolutePath().replace('\\', '/')
+      val dstPath = dst.getAbsolutePath().replace('\\', '/')
+
+      val result = runScript("""
+import { onion.Files; }
+class Test {
+public:
+  static def main(args: String[]): String {
+    Files::copy("#{srcPath}", "#{dstPath}")
+    return Files::readText("#{dstPath}")
+  }
+}
+""", "FilesCopyReplace.on")
+      assertSuccess("new content", result)
+    }
+
+    // Files.move
+    test("moves a file: source disappears, destination appears") {
+      val src = JFiles::createTempFile("onion-move-src-", ".txt").toFile()
+      // don't call deleteOnExit — it will be moved away
+      val dst = JFiles::createTempFile("onion-move-dst-", ".txt").toFile()
+      dst.delete()
+      JFiles::writeString(src.toPath(), "move content")
+
+      val srcPath = src.getAbsolutePath().replace('\\', '/')
+      val dstPath = dst.getAbsolutePath().replace('\\', '/')
+
+      val result = runScript("""
+import { onion.Files; }
+class Test {
+public:
+  static def main(args: String[]): String {
+    Files::move("#{srcPath}", "#{dstPath}")
+    val srcGone: Boolean = !Files::exists("#{srcPath}")
+    val dstOk: Boolean = Files::readText("#{dstPath}") == "move content"
+    if srcGone && dstOk {
+      return "ok"
+    } else {
+      return "fail"
+    }
+  }
+}
+""", "FilesMove.on")
+      // Cleanup
+      new java.io.File(dstPath).delete()
+      assertSuccess("ok", result)
+    }
+
+    // Files.copyDir
+    test("recursively copies a directory tree") {
+      val srcDir = tempTree("onion-copydir-src-").toFile()
+      val dstDir = tempTree("onion-copydir-dst-").toFile()
+      dstDir.delete() // remove so copyDir creates it
+
+      val srcFile = new java.io.File(srcDir, "hello.txt")
+      JFiles::writeString(srcFile.toPath(), "dir content")
+
+      val srcPath = srcDir.getAbsolutePath().replace('\\', '/')
+      val dstPath = dstDir.getAbsolutePath().replace('\\', '/')
+
+      val result = runScript("""
+import { onion.Files; }
+class Test {
+public:
+  static def main(args: String[]): String {
+    Files::copyDir("#{srcPath}", "#{dstPath}")
+    return Files::readText("#{dstPath}/hello.txt")
+  }
+}
+""", "FilesCopyDir.on")
+      // Cleanup
+      new java.io.File(dstPath + "/hello.txt").delete()
+      dstDir.delete()
+      srcFile.delete()
+      srcDir.delete()
+      assertSuccess("dir content", result)
+    }
+
+    test("refuses to copy a directory into its own subdirectory, up front, instead of recursing until the OS path limit") {
+      val srcDir = tempTree("onion-copydir-self-").toFile()
+      srcDir.deleteOnExit()
+      val srcFile = new java.io.File(srcDir, "a.txt")
+      JFiles::writeString(srcFile.toPath(), "1")
+
+      val srcPath = srcDir.getAbsolutePath().replace('\\', '/')
+      val dstPath = srcPath + "/sub"
+
+      val thrown = intercept(ScriptException::class) {
+        runScript("""
+import { onion.Files; }
+class Test {
+public:
+  static def main(args: String[]): String {
+    Files::copyDir("#{srcPath}", "#{dstPath}")
+    return "no error"
+  }
+}
+""", "FilesCopyDirIntoSubdir.on")
+      }
+      assert(thrown.getCause() is IllegalArgumentException)
+      assert(!new java.io.File(dstPath).exists())
+
+      // Cleanup
+      srcFile.delete()
+      srcDir.delete()
+    }
+
+    test("refuses to copy a directory into itself (same path)") {
+      val srcDir = tempTree("onion-copydir-same-").toFile()
+      srcDir.deleteOnExit()
+      val srcFile = new java.io.File(srcDir, "a.txt")
+      JFiles::writeString(srcFile.toPath(), "1")
+
+      val srcPath = srcDir.getAbsolutePath().replace('\\', '/')
+
+      val thrown = intercept(ScriptException::class) {
+        runScript("""
+import { onion.Files; }
+class Test {
+public:
+  static def main(args: String[]): String {
+    Files::copyDir("#{srcPath}", "#{srcPath}")
+    return "no error"
+  }
+}
+""", "FilesCopyDirSamePath.on")
+      }
+      assert(thrown.getCause() is IllegalArgumentException)
+
+      // Cleanup
+      srcFile.delete()
+      srcDir.delete()
+    }
+
+    test("refuses to copy a directory into itself through a symlink") {
+      val base = tempTree("onion-copydir-link-")
+      val srcDir = JFiles::createDirectory(base.resolve("sub"))
+      JFiles::writeString(srcDir.resolve("a.txt"), "1")
+      JFiles::createSymbolicLink(base.resolve("lnk"), srcDir)
+
+      val srcPath = srcDir.toString().replace('\\', '/')
+      val dstPath = base.resolve("lnk").resolve("in").toString().replace('\\', '/')
+
+      val thrown = intercept(ScriptException::class) {
+        runScript("""
+import { onion.Files; }
+class Test {
+public:
+  static def main(args: String[]): String {
+    Files::copyDir("#{srcPath}", "#{dstPath}")
+    return "no error"
+  }
+}
+""", "FilesCopyDirSymlink.on")
+      }
+      assert(thrown.getCause() is IllegalArgumentException)
+      assert(!JFiles::exists(srcDir.resolve("in")))
+    }
+
+    test("refuses a destination inside the source that reaches it through symlink/..") {
+      val base = tempTree("onion-copydir-dotdot-in-")
+      val srcDir = JFiles::createDirectories(base.resolve("sub"))
+      JFiles::createDirectories(srcDir.resolve("deep"))
+      JFiles::writeString(srcDir.resolve("a.txt"), "1")
+      JFiles::createSymbolicLink(base.resolve("lnk"), base.resolve("sub").resolve("deep"))
+
+      val srcPath = srcDir.toString().replace('\\', '/')
+      // lnk/.. is sub (the OS follows lnk first), so this is sub/in: inside the source
+      val dstPath = (base.resolve("lnk").toString() + "/../in").replace('\\', '/')
+
+      val thrown = intercept(ScriptException::class) {
+        runScript("""
+import { onion.Files; }
+class Test {
+public:
+  static def main(args: String[]): String {
+    Files::copyDir("#{srcPath}", "#{dstPath}")
+    return "no error"
+  }
+}
+""", "FilesCopyDirDotDotInside.on")
+      }
+      assert(thrown.getCause() is IllegalArgumentException)
+      assert(!JFiles::exists(srcDir.resolve("in")))
+    }
+
+    test("copies when symlink/.. leads outside the source") {
+      val base = tempTree("onion-copydir-dotdot-out-")
+      val srcDir = JFiles::createDirectories(base.resolve("other"))
+      JFiles::createDirectories(base.resolve("far").resolve("deep"))
+      JFiles::writeString(srcDir.resolve("a.txt"), "1")
+      JFiles::createSymbolicLink(base.resolve("lnk"), base.resolve("far").resolve("deep"))
+
+      val srcPath = srcDir.toString().replace('\\', '/')
+      // lnk/.. is far, so this is far/other/x: outside the source, a legal copy
+      val dstPath = (base.resolve("lnk").toString() + "/../other/x").replace('\\', '/')
+
+      val result = runScript("""
+import { onion.Files; }
+class Test {
+public:
+  static def main(args: String[]): String {
+    Files::copyDir("#{srcPath}", "#{dstPath}")
+    return "ok"
+  }
+}
+""", "FilesCopyDirDotDotOutside.on")
+      assertSuccess("ok", result)
+      assert(JFiles::exists(base.resolve("far").resolve("other").resolve("x").resolve("a.txt")))
+    }
+  }
+}
+
+new FilesCopyMoveSpec().run()

@@ -1,0 +1,136 @@
+import {
+  java.nio.file.Files
+  onion.tools.BenchmarkRunner
+  onion.tools.readiness.benchmark.BenchmarkOptions
+  onion.tools.readiness.benchmark.BenchmarkOutputFormat
+  onion.tools.readiness.benchmark.BenchmarkRunConfig
+  onion.tools.readiness.benchmark.BenchmarkScenario
+  onion.tools.readiness.benchmark.BenchmarkSession
+  onion.tools.readiness.benchmark.EnvironmentMetadata
+  onion.tools.readiness.benchmark.FailureCategory
+  onion.tools.readiness.benchmark.GitMetadata
+  onion.tools.readiness.benchmark.IterationPayload
+  onion.tools.readiness.benchmark.PerformanceBenchmarkReport
+  onion.tools.readiness.benchmark.ScenarioKind
+  onion.tools.readiness.benchmark.ScenarioMetadata
+  onion.tools.readiness.benchmark.SourceMetrics
+  onion.tools.readiness.policy.AbsolutePerformanceEvaluation
+  onion.tools.readiness.policy.PolicyOverallStatus
+  regression.TempSuite
+}
+
+class BenchmarkRunnerSpec extends TempSuite {
+  def report(
+    policyStatus: PolicyOverallStatus,
+    referenceLane: Boolean
+  ): PerformanceBenchmarkReport = new PerformanceBenchmarkReport(
+    PerformanceBenchmarkReport::currentSchemaVersion(),
+    "2026-07-24T00:00:00Z",
+    new GitMetadata("deadbeef", false),
+    new EnvironmentMetadata(
+      "test",
+      "21",
+      "Linux",
+      "amd64",
+      "unknown",
+      "unknown",
+      2,
+      0L,
+      1L,
+      ["test"],
+      []
+    ),
+    new BenchmarkRunConfig(0, 1, 1000L),
+    [],
+    [],
+    new AbsolutePerformanceEvaluation(
+      referenceLane,
+      "test",
+      [],
+      policyStatus
+    )
+  )
+
+public:
+  def this {
+    // PerformanceBenchmarkReport policy outcome
+    test("keeps a successful non-reference report informational") {
+      val result = report(
+        PolicyOverallStatus::INFORMATIONAL,
+        false
+      )
+
+      assertEquals(result.policy().overallStatus(), PolicyOverallStatus::INFORMATIONAL)
+      assertEquals(result.succeeded(), true)
+    }
+
+    test("fails a report whose reference policy failed") {
+      val result = report(PolicyOverallStatus::FAIL, true)
+
+      assertEquals(result.policy().overallStatus(), PolicyOverallStatus::FAIL)
+      assertEquals(result.succeeded(), false)
+    }
+
+    // BenchmarkRunner.buildReport
+    test("returns a structured invalid-measurement report when workloads are missing") {
+      val root = Files::createTempDirectory(scratch(), "onion-benchmark-missing-workloads")
+      val options = new BenchmarkOptions(
+        new BenchmarkRunConfig(0, 1, 1000L),
+        root.resolve("report.json"),
+        BenchmarkOutputFormat::TEXT,
+        null
+      )
+
+      val report = BenchmarkRunner::buildReport(root, options)
+
+      assertEquals(report.succeeded(), false)
+      assert(report.scenarios().isEmpty())
+      assert(report.failures().map { it -> it.category() }.contains(FailureCategory::INVALID_MEASUREMENT))
+      val messages = String::join(" ", report.failures().map { it -> it.message() })
+      assert(messages.contains("workload source does not exist"), messages)
+    }
+
+    test("uses scenario warmups unless the CLI overrides them") {
+      val processScenario = new FixedScenario("process", ScenarioKind::PROCESS_COLD, 3)
+      assertEquals(BenchmarkRunner::effectiveConfig(processScenario, BenchmarkOptions::defaults()).warmupIterations(), 3)
+
+      val overrideOptions = BenchmarkOptions::parse(["--warmups", "0"].toArray(new String[0])).options()!!
+      assertEquals(BenchmarkRunner::effectiveConfig(processScenario, overrideOptions).warmupIterations(), 0)
+    }
+
+    test("runs and records each scenario with its effective configuration") {
+      val scenarios: List[BenchmarkScenario] = [
+        new FixedScenario("process", ScenarioKind::PROCESS_COLD, 3),
+        new FixedScenario("steady", ScenarioKind::STEADY_FRESH, 8)
+      ]
+      val options = BenchmarkOptions::defaults().copy(
+        new BenchmarkRunConfig(8, 1, 1000L),
+        BenchmarkOptions::defaults().output(),
+        BenchmarkOutputFormat::TEXT,
+        null
+      )
+
+      val results = BenchmarkRunner::runScenarios(scenarios, options)
+
+      assertEquals(results.map { it -> it.runConfig().warmupIterations() }, [3, 8])
+      assertEquals(results.map { it -> it.warmups().size }, [3, 8])
+    }
+  }
+}
+
+/** A scenario that measures nothing; only its metadata and warmup count matter. */
+class FixedScenario(val name: String, val scenarioKind: ScenarioKind, val warmupCount: Int) conforms BenchmarkScenario {
+public:
+  def metadata(): ScenarioMetadata = new ScenarioMetadata(name, scenarioKind, "test", "hash")
+  def defaultWarmupIterations(): Int = warmupCount
+  def open(): BenchmarkSession = new FixedSession()
+}
+
+class FixedSession conforms BenchmarkSession {
+public:
+  def this {}
+  def runIteration(index: Int): IterationPayload = new IterationPayload([], new SourceMetrics(1, 1, 1L, 1), 0)
+  def close(): void {}
+}
+
+new BenchmarkRunnerSpec().run()

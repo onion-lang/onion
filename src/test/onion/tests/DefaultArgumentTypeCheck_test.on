@@ -46,12 +46,6 @@ IO::println(f())
 
     test("is E0000 on a method and a constructor") {
       val out = compileErrors("""class C {
-  def compileErrors(source: String): String {
-    val captured = captureScript(source, "None", [])
-    assertFailure(-1, captured.result())
-    return captured.output()
-  }
-
 public:
   def g(b: Byte = 128): String = "" + b
   def this(s: Short = 40000) { }

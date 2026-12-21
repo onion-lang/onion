@@ -1,0 +1,221 @@
+import {
+  java.util.concurrent.CountDownLatch
+  java.util.concurrent.ExecutorService
+  java.util.concurrent.Executors
+  java.util.concurrent.TimeUnit
+  java.util.concurrent.atomic.AtomicBoolean
+  onion.tools.readiness.benchmark.BenchmarkEngine
+  onion.tools.readiness.benchmark.BenchmarkRunConfig
+  onion.tools.readiness.benchmark.BenchmarkScenario
+  onion.tools.readiness.benchmark.BenchmarkScenarioException
+  onion.tools.readiness.benchmark.BenchmarkSession
+  onion.tools.readiness.benchmark.BenchmarkSummary
+  onion.tools.readiness.benchmark.FailureCategory
+  onion.tools.readiness.benchmark.IterationPayload
+  onion.tools.readiness.benchmark.NanoClock
+  onion.tools.readiness.benchmark.ScenarioKind
+  onion.tools.readiness.benchmark.ScenarioMetadata
+  onion.tools.readiness.benchmark.SourceMetrics
+  onion.tools.readiness.benchmark.SystemNanoClock
+  onion.test.FunSuite
+}
+
+class BenchmarkEngineSpec extends FunSuite {
+  def scenario(body: (Int) -> IterationPayload): BenchmarkScenario = closingScenario(body, () -> {})
+
+  def closingScenario(body: (Int) -> IterationPayload, onClose: () -> void): BenchmarkScenario =
+    new ScriptedScenario(new ScenarioMetadata("steady-fresh:test", ScenarioKind::STEADY_FRESH, "test", "hash"), body, onClose)
+
+  def started(executor: ExecutorService): ExecutorService {
+    val ready: Runnable = () -> {}
+    executor.submit(ready).get(10L, TimeUnit::SECONDS)
+    return executor
+  }
+
+  def payload(): IterationPayload = new IterationPayload([], new SourceMetrics(1, 1, 1L, 1), 0)
+
+public:
+  def this {
+    // The timeout counts from submit, so a thread that has not started yet can
+    // time out a task that never ran (#3141). Start it first, and give the
+    // timeout room: the iteration blocks until the test releases it anyway.
+    val iterationTimeoutMillis = 500L
+
+    // BenchmarkEngine
+    test("keeps warmups separate and summarizes only measurements") {
+      var calls = 0
+      val workload = scenario((index) -> {
+        calls += 1
+        payload()
+      })
+      val executor = Executors::newSingleThreadExecutor()
+      val engine = new BenchmarkEngine(
+        new BenchmarkRunConfig(1, 2, 1000L),
+        new SequenceClock([0L, 5L, 5L, 12L, 12L, 23L]),
+        executor
+      )
+      val result = try { engine.run(workload) } finally { engine.close() }
+
+      assertEquals(calls, 3)
+      assertEquals(result.warmups().map { it -> it.elapsedNanos() }, [5L])
+      assertEquals(result.measurements().map { it -> it.elapsedNanos() }, [7L, 11L])
+      assertEquals(result.summary(), new BenchmarkSummary(9L, 11L, 7L, 11L))
+      assertEquals(result.failure(), null)
+    }
+
+    test("returns completed observations when a later iteration fails") {
+      var calls = 0
+      val workload = scenario((index) -> {
+        calls += 1
+        if calls == 3 { throw new BenchmarkScenarioException("compiler failed") }
+        payload()
+      })
+      val executor = Executors::newSingleThreadExecutor()
+      val engine = new BenchmarkEngine(
+        new BenchmarkRunConfig(1, 2, 1000L),
+        new SequenceClock([0L, 1L, 1L, 3L, 3L]),
+        executor
+      )
+      val result = try { engine.run(workload) } finally { engine.close() }
+
+      assertEquals(result.warmups().size, 1)
+      assertEquals(result.measurements().size, 1)
+      assertEquals(result.summary(), null)
+      assertEquals(result.failure()!!.category(), FailureCategory::SCENARIO_FAILURE)
+      assertEquals(result.failure()!!.iteration(), Integer::valueOf(1))
+    }
+
+    test("marks an iteration timeout as a scenario failure") {
+      val entered = new CountDownLatch(1)
+      val release = new CountDownLatch(1)
+      val workload = scenario((index) -> {
+        entered.countDown()
+        release.await()
+        payload()
+      })
+      val executor = started(Executors::newSingleThreadExecutor())
+      val engine = new BenchmarkEngine(
+        new BenchmarkRunConfig(0, 1, iterationTimeoutMillis),
+        new SystemNanoClock(),
+        executor
+      )
+      val result = try { engine.run(workload) } finally {
+          release.countDown()
+          engine.close()
+        }
+
+      assertEquals(entered.getCount(), 0L)
+      assert(result.failure()!!.message().contains("timed out"), result.failure()!!.message())
+      assert(result.measurements().isEmpty())
+    }
+
+    test("defers session cleanup when a timed-out iteration ignores interruption") {
+      val entered = new CountDownLatch(1)
+      val release = new CountDownLatch(1)
+      val closed = new CountDownLatch(1)
+      val running = new AtomicBoolean(false)
+      val closeWhileRunning = new AtomicBoolean(false)
+      val workload = closingScenario((index) -> {
+        running.set(true)
+        entered.countDown()
+        while release.getCount() > 0L {
+          try { release.await(10L, TimeUnit::MILLISECONDS) } catch ignored: InterruptedException {}
+        }
+        running.set(false)
+        payload()
+      }, () -> {
+        closeWhileRunning.set(running.get())
+        closed.countDown()
+      })
+      val executor = started(Executors::newSingleThreadExecutor())
+      val engine = new BenchmarkEngine(
+        new BenchmarkRunConfig(0, 1, iterationTimeoutMillis),
+        new SystemNanoClock(),
+        executor
+      )
+      val result = try {
+          val observed = engine.run(workload)
+          assertEquals(entered.getCount(), 0L)
+          assertEquals(closeWhileRunning.get(), false)
+          observed
+        } finally {
+          release.countDown()
+          engine.close()
+        }
+
+      assertEquals(closed.await(1L, TimeUnit::SECONDS), true)
+      assert(result.failure()!!.message().contains("timed out"), result.failure()!!.message())
+    }
+
+    test("rejects nonzero scenario exit codes") {
+      val workload = scenario((index) -> new IterationPayload(payload().phases(), payload().sourceMetrics(), 7))
+      val executor = Executors::newSingleThreadExecutor()
+      val engine = new BenchmarkEngine(
+        new BenchmarkRunConfig(0, 1, 1000L),
+        new SequenceClock([0L, 1L]),
+        executor
+      )
+      val result = try { engine.run(workload) } finally { engine.close() }
+
+      assert(result.measurements().isEmpty())
+      assertEquals(result.failure()!!.category(), FailureCategory::SCENARIO_FAILURE)
+      assert(result.failure()!!.message().contains("exit code 7"), result.failure()!!.message())
+    }
+
+    test("classifies invalid timing data as an invalid measurement") {
+      val workload = scenario((index) -> payload())
+      val executor = Executors::newSingleThreadExecutor()
+      val engine = new BenchmarkEngine(
+        new BenchmarkRunConfig(0, 1, 1000L),
+        new SequenceClock([2L, 1L]),
+        executor
+      )
+      val result = try { engine.run(workload) } finally { engine.close() }
+
+      assert(result.measurements().isEmpty())
+      assertEquals(result.failure()!!.category(), FailureCategory::INVALID_MEASUREMENT)
+    }
+
+    test("records the effective run configuration in the scenario result") {
+      val workload = scenario((index) -> payload())
+      val config = new BenchmarkRunConfig(0, 1, 1000L)
+      val executor = Executors::newSingleThreadExecutor()
+      val engine = new BenchmarkEngine(
+        config,
+        new SequenceClock([0L, 1L]),
+        executor
+      )
+      val result = try { engine.run(workload) } finally { engine.close() }
+
+      assertEquals(result.runConfig(), config)
+    }
+  }
+}
+
+/** A clock that returns the given readings in order. */
+class SequenceClock(val readings: List[Long]) conforms NanoClock {
+  var next: Int = 0
+
+public:
+  def nanoTime(): Long {
+    next += 1
+    return readings[next - 1]
+  }
+}
+
+/** A scenario whose iterations and close are given as functions. */
+class ScriptedScenario(val about: ScenarioMetadata, val body: (Int) -> IterationPayload, val onClose: () -> void)
+    conforms BenchmarkScenario {
+public:
+  def metadata(): ScenarioMetadata = about
+  def defaultWarmupIterations(): Int = 0
+  def open(): BenchmarkSession = new ScriptedSession(body, onClose)
+}
+
+class ScriptedSession(val body: (Int) -> IterationPayload, val onClose: () -> void) conforms BenchmarkSession {
+public:
+  def runIteration(index: Int): IterationPayload = body(index)
+  def close(): void { onClose() }
+}
+
+new BenchmarkEngineSpec().run()

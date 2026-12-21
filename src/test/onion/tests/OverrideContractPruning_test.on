@@ -1,0 +1,81 @@
+import {
+  java.util.ArrayList
+  java.util.Collections
+  java.util.function.Supplier
+  onion.compiler.ClassTable
+  onion.compiler.CompilerConfig
+  onion.compiler.Location
+  onion.compiler.Modifier
+  onion.compiler.TypedAST
+  onion.compiler.Typing
+  onion.compiler.typing.DuplicationHost
+  onion.compiler.typing.OnionDuplicationChecks
+  regression.CompilerSuite
+}
+
+class OverrideContractPruningSpec extends CompilerSuite {
+  def intParameter(): TypedAST.Type[] {
+    val types = new TypedAST.Type[1]
+    types[0] = TypedAST.BasicType::INT
+    return types
+  }
+
+  def check(includeMatch: Boolean): CountingTable {
+    val table = new CountingTable()
+    val typing = new TypingOverTable(new CompilerConfig([], "", "UTF-8", "", 10), table)
+    val base = new TypedAST.ClassDefinition(null, false, 0, "Base", null, Collections::emptyList())
+    val child = new TypedAST.ClassDefinition(null, false, 0, "Child", base, Collections::emptyList())
+    def method(owner: TypedAST.ClassDefinition, name: String): TypedAST.MethodDefinition {
+      return new TypedAST.MethodDefinition(null, Modifier::PUBLIC, owner, name, intParameter(), TypedAST.BasicType::VOID, null)
+    }
+    base.add(method(base, "inherited"))
+    child.add(method(child, "unrelated"))
+    if includeMatch { child.add(method(child, "inherited")) }
+    new OnionDuplicationChecks().overrideContracts(new DuplicationHost(typing), child, new Location(1, 1), false, Collections::emptyMap())
+    return table
+  }
+
+public:
+  def this {
+    test("does not erase implementations with no possible inherited name match") {
+      assert(check(false).erased().isEmpty())
+    }
+
+    test("still checks matching contracts without erasing unrelated implementations") {
+      val table = check(true)
+      assert(table.erased().contains("inherited"))
+      assert(!table.erased().contains("unrelated"))
+    }
+
+    test("preserves the last implementation for duplicate erased keys") {
+      val typing = new Typing(new CompilerConfig([], "", "UTF-8", "", 10))
+      val base = new TypedAST.ClassDefinition(null, false, 0, "Base", null, Collections::emptyList())
+      val child = new TypedAST.ClassDefinition(null, false, 0, "Child", base, Collections::emptyList())
+      base.add(new TypedAST.MethodDefinition(null, Modifier::PUBLIC, base, "call", intParameter(), TypedAST.BasicType::VOID, null))
+      child.add(new TypedAST.MethodDefinition(null, Modifier::PUBLIC, child, "call", intParameter(), TypedAST.BasicType::INT, null))
+      child.add(new TypedAST.MethodDefinition(null, Modifier::PUBLIC, child, "call", intParameter(), TypedAST.BasicType::VOID, null))
+      // Duplicate signatures are diagnosed elsewhere. This pass historically used
+      // the last implementation when deciding which return type to check.
+      new OnionDuplicationChecks().overrideContracts(new DuplicationHost(typing), child, new Location(1, 1), false, Collections::emptyMap())
+      assert(typing.session().global.diagnostics().getProblems().length == 0)
+    }
+  }
+}
+
+class CountingTable() extends ClassTable("") {
+  val erasedNames: List[String] = new ArrayList[String]()
+
+public:
+  def erased(): List[String] = erasedNames
+  override def erasedParamsOf(method: TypedAST.Method, compute: Supplier[String]): String {
+    erasedNames.add(method.name())
+    return super.erasedParamsOf(method, compute)
+  }
+}
+
+class TypingOverTable(settings: CompilerConfig, val replacement: ClassTable) extends Typing(settings) {
+public:
+  override def table_(): ClassTable = replacement
+}
+
+new OverrideContractPruningSpec().run()

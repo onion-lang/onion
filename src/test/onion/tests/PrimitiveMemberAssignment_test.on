@@ -1,0 +1,95 @@
+import {
+  onion.compiler.CompileError
+  regression.ShellSuite
+}
+
+/**
+ * Assigning to a nonexistent member on a primitive-typed target (`n.bogus = 5`
+ * where `n: Int`) used to report the read path's error code, `E0000`
+ * (INCOMPATIBLE_TYPE, "type Object is expected"), with the caret on the
+ * receiver -- because `AssignmentTyping.processMemberAssign` bailed out on any
+ * `BasicType` target instead of boxing it first, unlike the read path
+ * (`MemberSelectionResolutionSupport.normalizeTarget`), which boxes a
+ * primitive target before field/getter lookup. The equivalent read
+ * (`n.bogus`) and the equivalent assignment on a reference-typed target
+ * (`s.bogus = 5` where `s: String`) both already reported the correct
+ * `E0004` (FIELD_NOT_FOUND).
+ */
+class PrimitiveMemberAssignmentSpec extends ShellSuite {
+  def errors(src: String): List[CompileError] = errors(src, "test.on", 10)
+
+public:
+  def this {
+    // assigning to an undeclared member on a primitive-typed target
+    test("reports E0004, not E0000, for a plain field assignment") {
+      val results = errors(
+        """
+class Test {
+public:
+  static def main(args: String[]): Int {
+    val n: Int = 3;
+    n.bogus = 5;
+    return 0;
+  }
+}
+"""
+      )
+      assert(!diagnosticCodes(results).contains("E0000"))
+      assert(diagnosticCodes(results).contains("E0004"))
+    }
+
+    test("positions the error at the member name, not the receiver") {
+      val results = errors(
+        """
+class Test {
+public:
+  static def main(args: String[]): Int {
+    val n: Int = 3;
+    n.bogus = 5;
+    return 0;
+  }
+}
+"""
+      )
+      val fieldNotFound = results.find { it -> it.errorCodeOrNull() == "E0004" }
+      assert(fieldNotFound != null)
+      // "    n.bogus = 5;" -- column 1 is the receiver `n`, `bogus` starts at column 7.
+      assert(fieldNotFound!!.location()!!.column() > 5)
+    }
+
+    test("reports E0004, not E0000, for a compound assignment") {
+      val results = errors(
+        """
+class Test {
+public:
+  static def main(args: String[]): Int {
+    val n: Int = 3;
+    n.bogus += 1;
+    return 0;
+  }
+}
+"""
+      )
+      assert(!diagnosticCodes(results).contains("E0000"))
+      assert(diagnosticCodes(results).contains("E0004"))
+    }
+
+    test("still reports E0004 for the equivalent reference-typed target (unchanged behavior)") {
+      val results = errors(
+        """
+class Test {
+public:
+  static def main(args: String[]): Int {
+    val s: String = "hello";
+    s.bogus = 5;
+    return 0;
+  }
+}
+"""
+      )
+      assert(diagnosticCodes(results).contains("E0004"))
+    }
+  }
+}
+
+new PrimitiveMemberAssignmentSpec().run()

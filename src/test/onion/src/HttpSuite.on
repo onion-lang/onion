@@ -1,0 +1,77 @@
+module regression
+
+import {
+  com.sun.net.httpserver.HttpExchange
+  com.sun.net.httpserver.HttpHandler
+  com.sun.net.httpserver.HttpServer
+  java.net.InetSocketAddress
+  java.nio.charset.StandardCharsets
+  java.util.ArrayList
+  java.util.LinkedHashMap
+  java.util.concurrent.ConcurrentLinkedQueue
+  java.util.concurrent.Executors
+  java.util.concurrent.TimeUnit
+}
+
+/** What the server saw for one request. Header names are in lower case. */
+record SeenRequest(method: String, path: String, body: String, headers: Map[String, List[String]])
+
+/** Echo the method and body, except on the paths that stand for a failure. */
+class EchoHandler(val requests: ConcurrentLinkedQueue[SeenRequest]) conforms HttpHandler {
+public:
+  def handle(exchange: HttpExchange): void {
+    val method = exchange.getRequestMethod()
+    val path = exchange.getRequestURI().getPath()
+    val body = new String(exchange.getRequestBody().readAllBytes(), StandardCharsets::UTF_8)
+    val headers = new LinkedHashMap[String, List[String]]()
+    foreach (name, values) in exchange.getRequestHeaders() { headers.put(name.toLowerCase(), values) }
+    requests.add(new SeenRequest(method, path, body, headers))
+    var status = 200
+    var reply = method + ":" + body
+    select path {
+      case "/missing":
+        status = 404
+        reply = "no such thing"
+      case "/boom":
+        status = 500
+        reply = "server broke"
+      case "/slow":
+        Thread::sleep(5000L)
+        reply = "too late"
+      else:
+    }
+    exchange.getResponseHeaders().add("X-Reply", "yes")
+    val bytes = reply.getBytes(StandardCharsets::UTF_8)
+    try {
+      exchange.sendResponseHeaders(status, if bytes.length == 0 { -1L } else { bytes.length as Long })
+      if bytes.length > 0 { try (val out = exchange.getResponseBody()) { out.write(bytes) } }
+    } catch gone: java.io.IOException {
+      // The client gave up, as the timeout cases want.
+    } finally { exchange.close() }
+  }
+}
+
+/** Run Onion HTTP programs against a server of their own on an ephemeral loopback port. */
+class HttpSuite extends ShellSuite {
+public:
+  def this {}
+
+  /** Call `body` with the server's base URL and a view of the requests it received so far. */
+  def withServer(body: (String, () -> List[SeenRequest]) -> void): void {
+    val requests = new ConcurrentLinkedQueue[SeenRequest]()
+    val server = HttpServer::create(new InetSocketAddress("127.0.0.1", 0), 0)
+    // A pool, so the deliberately slow reply does not block the dispatcher.
+    val pool = Executors::newCachedThreadPool()
+    server.setExecutor(pool)
+    server.createContext("/", new EchoHandler(requests))
+    server.start()
+    try {
+      val base = "http://127.0.0.1:" + server.getAddress().getPort()
+      body(base, () -> new ArrayList[SeenRequest](requests))
+    } finally {
+      server.stop(0)
+      pool.shutdownNow()
+      pool.awaitTermination(5L, TimeUnit::SECONDS)
+    }
+  }
+}

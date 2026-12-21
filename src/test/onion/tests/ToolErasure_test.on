@@ -1,0 +1,70 @@
+import {
+  java.io.PrintWriter
+  java.io.StringWriter
+  onion.compiler.CompilerConfig
+  org.objectweb.asm.ClassReader
+  org.objectweb.asm.util.Textifier
+  org.objectweb.asm.util.TraceClassVisitor
+  regression.CompilerSuite
+}
+
+/**
+ * Erasure is a feasibility condition, not an optimization (issue #357): there is no IR
+ * between the typed AST and codegen, so effects must vanish inside Typing. A `tool`
+ * therefore compiles to exactly the bytecode of the equivalent function — the backend
+ * learns nothing. This spec pins that by disassembling both and comparing.
+ */
+class ToolErasureSpec extends CompilerSuite {
+  def compileBytes(source: String): Byte[] {
+    val config = new CompilerConfig(["."], null, "UTF-8", "", 10).withRunContracts(false)
+    val result = compileWith(config, source, "Erasure.on")
+    assert(!result.hasErrors(), "compile failed: " + joinedMessages(result.allErrors(), "; "))
+    return result.classes()[0].content()
+  }
+
+  def disassemble(bytes: Byte[]): String {
+    val sw = new StringWriter()
+    new ClassReader(bytes).accept(
+      new TraceClassVisitor(null, new Textifier(), new PrintWriter(sw)), 0)
+    // The requires clause shifts the body down a couple of source lines, so the debug
+    // LINENUMBER entries legitimately differ; instructions must not.
+    return String::join("\n", sw.toString().lines().toList().filter { l -> !l.contains("LINENUMBER") })
+  }
+
+public:
+  def this {
+    test("a tool emits the same bytecode as the equivalent function") {
+      val asTool = """tool copy(src: String, dst: String): Int
+  requires { read(src), write(dst) }
+{
+  Files::writeText(dst, Files::readText(src))
+  return 0
+}
+class Test {
+public:
+  static def main(args: String[]): Int { return 0 }
+}
+"""
+      val asDef = """def copy(src: String, dst: String): Int
+{
+  Files::writeText(dst, Files::readText(src))
+  return 0
+}
+class Test {
+public:
+  static def main(args: String[]): Int { return 0 }
+}
+"""
+
+      val toolText = disassemble(compileBytes(asTool))
+      val defText  = disassemble(compileBytes(asDef))
+      assert(toolText == defText, """tool and def bytecode differ — effects leaked below typing:
+--- tool ---
+#{toolText}
+--- def ---
+#{defText}""")
+    }
+  }
+}
+
+new ToolErasureSpec().run()

@@ -1,0 +1,124 @@
+import {
+  onion.compiler.CompileError
+  regression.ShellSuite
+}
+
+/**
+ * A record component named like a method the record generates itself (`hashCode`,
+ * `toString`) made the accessor collide with the generated method. The record compiled,
+ * then failed to load with a raw `ClassFormatError` (#2391).
+ */
+class RecordComponentGeneratedNameSpec extends ShellSuite {
+  def errors(src: String): List[CompileError] = errors(src, "test.on", 10)
+
+  def clashes(src: String): List[String] =
+    errors(src).filter { it -> it.errorCodeOrNull() == "E0010" }.map { it -> it.message() }
+
+  def codes(src: String): List[String?] = diagnosticCodes(errors(src))
+
+public:
+  def this {
+    // a record component named like a generated method
+    test("rejects hashCode at compile time") {
+      assert(codes("record H(hashCode: Int)\nprintln(new H(3).hashCode())").contains("E0010"))
+    }
+
+    test("rejects hashCode or toString of another type, which would give one object two answers (#2546)") {
+      assert(codes("record R(hashCode: Long)\nprintln(new R(5L).hashCode())").contains("E0010"))
+      assert(codes("record R(toString: Int)\nprintln(new R(5))").contains("E0010"))
+      assert(codes("record R(hashCode: String?)\nprintln(\"x\")").contains("E0010"))
+    }
+
+    test("rejects toString at compile time") {
+      assert(codes("record T(toString: String)\nprintln(new T(\"x\").toString())").contains("E0010"))
+    }
+
+    test("rejects a nullable String toString, which erases to the same signature") {
+      assert(codes("record T(toString: String?)\nprintln(new T(null))").contains("E0010"))
+    }
+
+    test("reports a repeated hashCode component once per clash, not once per occurrence") {
+      val cs = codes("record H(hashCode: Int, hashCode: Int)")
+      assert(cs.count { it -> it == "E0010" } == 1, cs.toString())
+    }
+
+    test("says the component clashes with the generated method, not that a method is duplicated") {
+      // Locale-agnostic: both the en and ja texts quote the accessor and the generated method.
+      val msgs = clashes("record H(hashCode: Int)")
+      assert(msgs.size == 1, msgs.toString())
+      assert(msgs.head.contains("hashCode: Int") && msgs.head.contains("hashCode()"), msgs.toString())
+      assert(!msgs.head.contains("H.hashCode()"), msgs.toString())
+      val ts = clashes("record T(toString: String?)")
+      assert(ts.size == 1 && ts.head.contains("toString: String?") && ts.head.contains("toString()"), ts.toString())
+    }
+
+    test("rejects getClass: Class, whose accessor would override the final Object.getClass (#2512)") {
+      assert(codes("record G(getClass: Class[String])").contains("E0010"))
+      assert(codes("record G(getClass: Class[String]?)").contains("E0010"))
+    }
+
+    test("rejects a getClass component of another type, which would answer getClass() two ways (#2546)") {
+      assert(codes("record G(getClass: Int)\nprintln(new G(1).getClass())").contains("E0010"))
+      assert(codes("record G(getClass: String?)\nprintln(\"x\")").contains("E0010"))
+      assert(codes("enum E { case A(getClass: Long) }\nprintln(\"x\")").contains("E0010"))
+    }
+
+    test("says getClass: Class would override the final Object.getClass(), which no record generates") {
+      // Locale-agnostic: both the en and ja texts name `Object.getClass()`.
+      val msgs = clashes("record G(getClass: Class[String])")
+      assert(msgs.size == 1, msgs.toString())
+      assert(msgs.head.contains("getClass: Class[String]") && msgs.head.contains("Object.getClass()"), msgs.toString())
+      val hs = clashes("record H(hashCode: Int)")
+      assert(hs.size == 1 && !hs.head.contains("Object."), hs.toString())
+    }
+
+    test("rejects getClass typed by a type parameter that erases to Class") {
+      assert(codes("record G[T extends Class[String]](getClass: T)\nprintln(\"ok\")").contains("E0010"))
+      assert(codes("record G[T](getClass: T)\nprintln(new G[Int](1).getClass())").contains("E0010"))
+    }
+
+    test("rejects toString typed by a type parameter bounded by String, which erases to String (#2522)") {
+      assert(codes("record T[X extends String](toString: X)\nprintln(new T[String](\"a\"))").contains("E0010"))
+      assert(codes("record T[X extends String](toString: X?)").contains("E0010"))
+      assert(codes("record T[Y extends String, X extends Y](toString: X)").contains("E0010"))
+    }
+
+    // #2546: the accessor `hashCode(): Long` sits next to Object's `hashCode(): Int`, so one
+    // object answers hashCode() two ways (a HashMap uses the one the user never sees).
+    test("rejects toString typed by a type parameter that erases to something else") {
+      assert(codes("record T[X](toString: X)\nprintln(new T[String](\"a\").toString())").contains("E0010"))
+      assert(codes("record T[X extends CharSequence](toString: X)\nprintln(new T[String](\"a\"))").contains("E0010"))
+    }
+
+    test("rejects a component whose type gives the accessor another return type") {
+      assert(codes("record T(toString: Int)\nprintln(new T(5).toString())").contains("E0010"))
+      assert(codes("record H(hashCode: String)\nprintln(new H(\"a\").hashCode())").contains("E0010"))
+    }
+
+    test("names the clash in the default locale") {
+      val msgs = clashes("record R(hashCode: Long)")
+      assert(msgs.size == 1 && msgs.head.contains("hashCode(): Long"), msgs.toString())
+    }
+
+    // Any type is E0010 now, so no clash message may still offer "give it another type".
+    test("only says to rename the component, in en and ja") {
+      val keys = ["recordComponentClashesGeneratedMethod", "recordComponentOverridesFinalMethod", "recordComponentOtherReturnType"]
+      foreach file in ["/errorMessage.properties", "/errorMessage_ja.properties"] {
+        val props = new java.util.Properties()
+        val input = getClass().getResourceAsStream(file)
+        try { props.load(new java.io.InputStreamReader(input, "UTF-8")) } finally { input.close() }
+        foreach k in keys {
+          val text = props.getProperty("error.semantic." + k)
+          assert(text != null, "#{file} #{k}")
+          assert(!text.contains("another type") && !text.contains("名前か型"), "#{file} #{k}: #{text}")
+        }
+      }
+    }
+
+    test("still accepts ordinary and Object-method-like names") {
+      assert(codes("record W(wait: Int, hash: Int, equals: Int)\nprintln(new W(1, 2, 3).hash())").isEmpty)
+    }
+  }
+}
+
+new RecordComponentGeneratedNameSpec().run()

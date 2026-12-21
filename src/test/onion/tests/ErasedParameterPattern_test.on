@@ -1,0 +1,67 @@
+import {
+  java.util.ArrayList
+  java.util.Collections
+  java.util.HashSet
+  onion.compiler.typing.ParameterForms
+  regression.CompilerSuite
+}
+
+class ErasedParameterPatternSpec extends CompilerSuite {
+  def pattern(forms: List[List[String]]): ParameterForms {
+    val positions = new ArrayList[HashSet[String]]()
+    foreach alternatives in forms { positions.add(new HashSet[String](alternatives)) }
+    return new ParameterForms(positions)
+  }
+
+  def descriptors(names: List[String]): String[] = names.toArray(new String[0])
+
+public:
+  def this {
+    val intForms = ["I", "Ljava/lang/Integer;"]
+
+    test("raw implementation descriptors must match every contract position") {
+      val contract = pattern([intForms, ["Ljava/lang/String;"]])
+      assert(contract.accepts(descriptors(["I", "Ljava/lang/String;"])))
+      assert(contract.accepts(descriptors(["Ljava/lang/Integer;", "Ljava/lang/String;"])))
+      assert(!contract.accepts(descriptors(["J", "Ljava/lang/String;"])))
+      assert(!contract.accepts(descriptors(["I", "Ljava/lang/Object;"])))
+      assert(!contract.accepts(descriptors(["I"])))
+    }
+
+    test("override patterns must intersect at every position without combining positions") {
+      val left = pattern([intForms, ["J"]])
+      assert(left.overlaps(pattern([["I"], ["J", "Ljava/lang/Long;"]])))
+      assert(!left.overlaps(pattern([["J"], intForms])))
+      assert(!left.overlaps(pattern([intForms])))
+    }
+
+    test("raw acceptance does not expand the implementation's boxing alternatives") {
+      val rawOnly = pattern([["Ljava/lang/Integer;"]])
+      assert(!rawOnly.accepts(descriptors(["I"])))
+      assert(rawOnly.overlaps(pattern([intForms])))
+    }
+
+    test("empty parameter lists match only empty parameter lists") {
+      val empty = pattern([])
+      assert(empty.accepts(descriptors([])))
+      assert(empty.overlaps(empty))
+      assert(!empty.accepts(descriptors(["I"])))
+      assert(!empty.overlaps(pattern([intForms])))
+    }
+
+    test("wide patterns match without enumerating their Cartesian product") {
+      val wide = pattern(Collections::nCopies(64, intForms))
+      val actual = new String[64]
+      for var i: Int = 0; i < 64; i++ { actual[i] = if i % 2 == 0 { "I" } else { "Ljava/lang/Integer;" } }
+      assert(wide.accepts(actual))
+      assert(wide.overlaps(pattern(Collections::nCopies(64, ["I"]))))
+      actual[63] = "J"
+      assert(!wide.accepts(actual))
+      val mismatch = new ArrayList[List[String]](Collections::nCopies(64, ["I"]))
+      mismatch[63] = ["J"]
+      assert(!wide.overlaps(pattern(mismatch)))
+    }
+  }
+}
+
+new ErasedParameterPatternSpec().run()

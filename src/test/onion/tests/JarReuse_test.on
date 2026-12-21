@@ -1,0 +1,65 @@
+import {
+  java.nio.file.Files
+  java.nio.file.Path
+  java.util.jar.JarEntry
+  java.util.jar.JarOutputStream
+  onion.tools.OnionShell
+  regression.JavaSuite
+}
+
+/**
+ * Verifies Onion-to-Onion library reuse (issue #126): classes compiled in
+ * one compilation can be packaged into a jar and consumed by a later
+ * compilation through the classpath, at compile time and at runtime.
+ */
+class JarReuseSpec extends JavaSuite {
+  def compileToJar(source: String, fileName: String): Path {
+    val result = compileDetailed(source, fileName, 10)
+    assert(!result.hasErrors, "library failed to compile: #{joinedMessages(result.allErrors, "; ")}")
+
+    val jarFile = newDirectory().resolve("onion-lib.jar")
+    try (val out = new JarOutputStream(Files::newOutputStream(jarFile))) {
+      foreach compiled in result.classes {
+        out.putNextEntry(new JarEntry(compiled.className.replace('.', '/') + ".class"))
+        out.write(compiled.content)
+        out.closeEntry()
+      }
+    }
+    return jarFile
+  }
+
+public:
+  def this {
+    // Onion-to-Onion jar reuse
+    test("consumes classes, records and static methods from a jar") {
+      val jar = compileToJar(
+        """
+class Greeter {
+public:
+  def this {}
+  def greet(name: String): String { return "Hello, " + name }
+  static def version(): Int { return 7 }
+}
+
+record Pair(a: Int, b: Int)
+""",
+        "MyLib.on"
+      )
+
+      val shell = OnionShell::forClasspath([jar.toString()])
+      val result = shell.run("""
+class App {
+public:
+  static def main(args: String[]): String {
+    val g = new Greeter()
+    val p = new Pair(40, 2)
+    return g.greet("jar") + ":" + Greeter::version() + ":" + (p.a() + p.b())
+  }
+}
+""", "App.on", new String[0])
+      assertSuccess("Hello, jar:7:42", result)
+    }
+  }
+}
+
+new JarReuseSpec().run()

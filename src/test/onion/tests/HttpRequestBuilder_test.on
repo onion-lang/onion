@@ -1,0 +1,203 @@
+import {
+  onion.tools.ShellOutcome
+  regression.HttpSuite
+}
+
+/**
+ * `Http::request(method, url)` — the request builder (FRICTION F10): any method, headers,
+ * a body and a per-request timeout. `send()` returns `Result[Http.Response, Http.HttpFailure]`:
+ * every HTTP response, 4xx/5xx included, is `Ok`; getting no response (timeout, refused
+ * connection) is `Err` with a `kind`. Also `sendOrThrow()` and the header-taking
+ * `getResponse`/`postResponse` overloads. Everything runs against a local `HttpServer` on
+ * an ephemeral port, or a loopback port nothing listens on.
+ */
+class HttpRequestBuilderSpec extends HttpSuite {
+  /** Runs `body` as the body of a `static def main(...): String`. */
+  def call(body: String): ShellOutcome = runScript("""import { onion.Http; }
+class Test {
+public:
+  static def main(args: String[]): String {
+#{body}
+  }
+}
+""", "None")
+
+  /** A loopback port nothing listens on: bound, then closed. */
+  def refusedPort(): Int {
+    try (val s = new java.net.ServerSocket(0, 0, java.net.InetAddress::getLoopbackAddress())) { return s.getLocalPort() }
+  }
+
+public:
+  def this {
+    // Http::request(...).send() -> Result[Http.Response, Http.HttpFailure]
+    test("sends the headers it was given, and the body") {
+      withServer { base, seen ->
+        val result = call(
+          """    val r = Http::request("POST", "#{base}/echo").header("content-type", "application/json").header("x-api-key", "k-123").headers(["anthropic-version", "2023-06-01"]).body("{\"a\":1}").send()
+    val res = r.get()
+    return r.isOk() + "|" + res.status + "|" + res.body""")
+        assertSuccess("""true|200|POST:{"a":1}""", result)
+        val s = seen().get(0)
+        assertEquals(s.method, "POST")
+        assert(s.headers.get("content-type") == ["application/json"])
+        assert(s.headers.get("x-api-key") == ["k-123"])
+        assert(s.headers.get("anthropic-version") == ["2023-06-01"])
+      }
+    }
+
+    test("chains across lines, the way a long request is written") {
+      withServer { base, seen ->
+        val result = call(
+          """    val r = Http::request("POST", "#{base}/echo")
+      .header("x-api-key", "k")
+      .body("hi")
+      .timeoutSeconds(30)
+      .send()
+    return r.get().body""")
+        assertSuccess("POST:hi", result)
+      }
+    }
+
+    test("returns a 4xx as Ok(response): the server answered") {
+      withServer { base, seen ->
+        val result = call(
+          """    val r = Http::request("GET", "#{base}/missing").send()
+    val res = r.get()
+    return r.isOk() + "|" + res.status + "|" + res.isOk() + "|" + res.isError() + "|" + res.body""")
+        assertSuccess("true|404|false|true|no such thing", result)
+      }
+    }
+
+    test("returns a 5xx as Ok(response), and a 2xx as Ok") {
+      withServer { base, seen ->
+        val result = call(
+          """    val bad = Http::request("POST", "#{base}/boom").body("x").send()
+    val good = Http::request("GET", "#{base}/fine").send()
+    return bad.isOk() + "|" + bad.get().status + "|" + bad.get().isError() + "|" + good.get().status + "|" + good.get().isOk()""")
+        assertSuccess("true|500|true|200|true", result)
+      }
+    }
+
+    test("composes with fold, map and do[Result]") {
+      withServer { base, seen ->
+        val result = call(
+          """    val folded: String = Http::request("GET", "#{base}/missing").send().fold((f) -> "failed " + f.kind(), (res) -> "status " + res.status)
+    val body = Http::request("PUT", "#{base}/x").body("v").send().map { res -> res.body }
+    val st = do[Result] {
+      a <- Http::request("GET", "#{base}/a").send()
+      b <- Http::request("GET", "#{base}/missing").send()
+      yield a.status + b.status
+    }
+    return folded + "|" + body.get() + "|" + st.get()""")
+        assertSuccess("status 404|PUT:v|604", result)
+      }
+    }
+
+    test("reads a response header case-insensitively") {
+      withServer { base, seen ->
+        val result = call(
+          "    val res = Http::request(\"GET\", \"#{base}/fine\").send().get()\n    return res.header(\"x-reply\") + \"|\" + res.header(\"X-REPLY\") + \"|\" + res.header(\"absent\")")
+        assertSuccess("yes|yes|null", result)
+      }
+    }
+
+    test("""returns Err(kind "timeout") when the timeout elapses, without throwing""") {
+      withServer { base, seen ->
+        val started = System::nanoTime()
+        val result = call(
+          """    val r = Http::request("GET", "#{base}/slow").timeoutMillis(300L).send()
+    if r.isOk() { return "no timeout" }
+    val f = r.getError()
+    return f.kind() + "|" + f.isTimeout() + "|" + f.isConnect() + "|" + f.method() + "|" + f.url() + "|" + (f.message() != null) + "|" + f.cause().getClass().getName()""")
+        val elapsedMs = (System::nanoTime() - started) / 1000000
+        assertSuccess("timeout|true|false|GET|#{base}/slow|true|java.net.http.HttpTimeoutException", result)
+        assert(elapsedMs < 4500, "the request waited #{elapsedMs}ms; the timeout did not fire")
+      }
+    }
+
+    test("""returns Err(kind "connect") when the connection is refused, and select can branch on kind""") {
+      val port = refusedPort()
+      val result = call(
+        """    val r = Http::request("GET", "http://127.0.0.1:#{port}/x").timeoutSeconds(5).send()
+    if r.isOk() { return "connected" }
+    val f = r.getError()
+    val word: String = select f.kind() {
+      case "timeout": "slow"
+      case "connect": "unreachable"
+      else: "broken"
+    }
+    return word + "|" + f.isConnect() + "|" + f.toString().startsWith("connect: GET http://127.0.0.1:#{port}/x: ")""")
+      assertSuccess("unreachable|true|true", result)
+    }
+
+    test("sendOrThrow() returns the Response, and rethrows the original exception on no response") {
+      withServer { base, seen ->
+        val port = refusedPort()
+        val result = call(
+          """    val res = Http::request("GET", "#{base}/missing").sendOrThrow()
+    var out = res.status + "|"
+    try {
+      Http::request("GET", "#{base}/slow").timeoutMillis(300L).sendOrThrow()
+    } catch e: Exception { out = out + e.getClass().getName() + "|" }
+    try {
+      Http::request("GET", "http://127.0.0.1:#{port}/").sendOrThrow()
+    } catch e: java.io.IOException { out = out + "io" }
+    return out""")
+        assertSuccess("404|java.net.http.HttpTimeoutException|io", result)
+      }
+    }
+
+    test("sends PUT, DELETE and PATCH") {
+      withServer { base, seen ->
+        val result = call(
+          """    val put = Http::request("PUT", "#{base}/item").body("v2").send().get()
+    val del = Http::request("DELETE", "#{base}/item").send().get()
+    val patch = Http::request("PATCH", "#{base}/item").body("p").send().get()
+    return put.body + "|" + del.body + "|" + patch.body""")
+        assertSuccess("PUT:v2|DELETE:|PATCH:p", result)
+        assertEquals(seen().map { it -> it.method }, ["PUT", "DELETE", "PATCH"])
+      }
+    }
+
+    test("is immutable: a shared base request is extended, not changed") {
+      withServer { base, seen ->
+        val result = call(
+          """    val authed = Http::request("POST", "#{base}/echo").header("x-api-key", "k")
+    val a = authed.header("x-extra", "1").body("a").send().get()
+    val b = authed.body("b").send().get()
+    return a.body + "|" + b.body + "|" + authed.toString()""")
+        assertSuccess("POST:a|POST:b|POST #{base}/echo", result)
+        val (first, second) = seen()
+        assert(first.headers.get("x-extra") == ["1"])
+        assert(second.headers.get("x-extra") == null)
+        assert(second.headers.get("x-api-key") == ["k"])
+      }
+    }
+
+    test("still throws IllegalArgumentException where a bad request is written: a programming error, not an outcome") {
+      val result = call(
+        """    var out = ""
+    try { Http::request("GET", "not a url") } catch e: IllegalArgumentException { out = out + "url;" }
+    try { Http::request("GET", "https://example.com").header("x-api-key", null) } catch e: IllegalArgumentException { out = out + "header;" }
+    try { Http::request("GET", "https://example.com").headers(["odd"]) } catch e: IllegalArgumentException { out = out + "pairs;" }
+    try { Http::request("GET", "https://example.com").timeoutSeconds(0) } catch e: IllegalArgumentException { out = out + "timeout;" }
+    try { Http::request("GET", "https://example.com").header("Host", "x") } catch e: IllegalArgumentException { out = out + "restricted;" }
+    return out""")
+      assertSuccess("url;header;pairs;timeout;restricted;", result)
+    }
+
+    // header-taking Response overloads
+    test("getResponse(url, headers) and postResponse(url, body, headers) keep the status and send the headers") {
+      withServer { base, seen ->
+        val result = call(
+          """    val g = Http::getResponse("#{base}/missing", ["x-api-key", "g"])
+    val p = Http::postResponse("#{base}/echo", "body", ["x-api-key", "p"])
+    return g.status + "|" + p.status + "|" + p.body""")
+        assertSuccess("404|200|POST:body", result)
+        assertEquals(seen().map { it -> it.headers.get("x-api-key") }, [["g"], ["p"]])
+      }
+    }
+  }
+}
+
+new HttpRequestBuilderSpec().run()

@@ -1,0 +1,42 @@
+import {
+  onion.tools.readiness.benchmark.BenchmarkStatistics
+  onion.tools.readiness.benchmark.BenchmarkSummary
+  onion.tools.readiness.benchmark.FailureCategory
+  onion.tools.readiness.benchmark.SummaryOutcome
+  onion.test.FunSuite
+}
+
+class BenchmarkStatisticsSpec extends FunSuite {
+  def nanos(values: List[Long]): Long[] {
+    val out = new Long[values.size]
+    for var i: Int = 0; i < values.size; i++ { out[i] = values[i] }
+    return out
+  }
+
+public:
+  def this {
+    // BenchmarkStatistics.summarize
+    test("calculates median and nearest-rank p95 without dropping observations") {
+      val result = BenchmarkStatistics::summarize(nanos([50L, 10L, 40L, 20L, 30L]))
+      assertEquals(result, new SummaryOutcome(new BenchmarkSummary(30L, 50L, 10L, 50L), null))
+    }
+
+    test("uses the mean of the middle pair for an even observation count") {
+      assertEquals(BenchmarkStatistics::summarize(nanos([7L, 11L])), new SummaryOutcome(new BenchmarkSummary(9L, 11L, 7L, 11L), null))
+    }
+
+    test("rejects an empty observation set as an invalid measurement") {
+      val result = BenchmarkStatistics::summarize(new Long[0])
+      assertEquals(result.summary(), null)
+      assertEquals(result.failure()!!.category(), FailureCategory::INVALID_MEASUREMENT)
+    }
+
+    test("rejects a negative duration") {
+      val result = BenchmarkStatistics::summarize(nanos([1L, -1L]))
+      assertEquals(result.summary(), null)
+      assert(result.failure()!!.message().contains("negative"), result.failure()!!.message())
+    }
+  }
+}
+
+new BenchmarkStatisticsSpec().run()

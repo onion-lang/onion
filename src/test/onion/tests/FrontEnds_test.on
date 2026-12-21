@@ -1,0 +1,116 @@
+import {
+  java.io.ByteArrayOutputStream
+  java.io.PrintStream
+  java.nio.file.Files
+  java.nio.file.Path
+  onion.tools.CompilerFrontend
+  onion.tools.ScriptRunner
+  regression.TempSuite
+}
+
+class FrontEndsSpec extends TempSuite {
+  def capture(body: () -> Int): Run {
+    val outBuf = new ByteArrayOutputStream()
+    val errBuf = new ByteArrayOutputStream()
+    val out = new PrintStream(outBuf, true, "UTF-8")
+    val err = new PrintStream(errBuf, true, "UTF-8")
+    val savedOut = System::out
+    val savedErr = System::err
+    try {
+      System::setOut(out)
+      System::setErr(err)
+      val code = body()
+      out.flush()
+      err.flush()
+      return new Run(code, outBuf.toString("UTF-8"), errBuf.toString("UTF-8"))
+    } finally {
+      System::setOut(savedOut)
+      System::setErr(savedErr)
+    }
+  }
+
+  // Repeating a command in the same JVM must not leak options or diagnostics.
+  def runTwice(body: () -> Int): Run {
+    // Both runs start at one line, so that a runtime error report is the same twice.
+    val runs = [1, 2].map { time -> capture(body) }
+    assertEquals(runs[1], runs[0])
+    return runs[0]
+  }
+
+  def onionc(words: List[String]): Run = runTwice { CompilerFrontend::runCommandLine(args(words)) }
+
+  def onion(words: List[String]): Run = runTwice { ScriptRunner::runMain(args(words)) }
+
+  def assertContains(text: String, part: String): void { assert(text.contains(part), text) }
+
+  def args(words: List[String]): String[] = words.toArray(new String[0])
+
+  def source(text: String): Path = Files::writeString(Files::createTempFile(scratch(), "frontends", ".on"), text)
+
+public:
+  def this {
+    test("the shipped compiler has the front ends written in Onion") {
+      assert(CompilerFrontend::class.getProtectionDomain().getCodeSource() != null)
+      var hasPrepare = false
+      foreach m in ScriptRunner::class.getDeclaredMethods() { if m.getName() == "prepare" { hasPrepare = true } }
+      assert(hasPrepare)
+    }
+
+    test("onionc: usage, version and rejected command lines") {
+      assertContains(onionc(["--help"]).out(), "Usage: onionc")
+      assertContains(onionc(["-v"]).out(), "Onion Compiler version")
+      assertEquals(onionc([]).exitCode(), -1)
+      val hello = source("IO::println(\"hi\")\n").toString
+      val rejected = [["-classpath"], ["-maxErrorReports", "5", hello], ["--warn", "loud", hello], ["--contracts", "verify", hello], ["--contracts", "never", hello], ["-encoding", "no-such-charset", hello], ["-maxErrorReport", "0", hello], ["--Wno", "W9999", hello], ["--profile-format", "xml", hello], ["-d"], ["--print-classpath", "/no/such/file.on"]]
+      foreach words in rejected { assertEquals(onionc(words).exitCode(), -1) }
+    }
+
+    test("onionc: a compile error, a compile, --effects and --print-classpath") {
+      val broken = source("val x: Int = \"no\"\n").toString
+      assertContains(onionc([broken]).err(), "E0")
+      val tool = source("""def greet(name: String): String = "hi " + name
+IO::println(greet("x"))
+""").toString
+      val out = Files::createTempDirectory(scratch(), "frontends-out")
+      val compiled = onionc(["-d", out.toString, "--effects", "--dump-typed-ast", tool])
+      assertEquals(compiled.exitCode(), 0)
+      assert(compiled.err().contains("greet"), compiled.err())
+      assert(!out.toFile().list().toList.isEmpty())
+      val classpath = onionc(["--print-classpath", "-d", out.toString, "-classpath", "a.jar", tool])
+      assertEquals(classpath.out().trim(), out.toString() + java.io.File::pathSeparator + "a.jar")
+    }
+
+    test("onion: usage, version, a run, a compile error and a runtime error") {
+      assertContains(onion(["--help"]).out(), "Usage: onion")
+      assertContains(onion(["--version"]).out(), "Onion Script Runner version")
+      assertEquals(onion([]).exitCode(), -1)
+      assertContains(onion(["--watch"]).out(), "Usage: onion")
+      val script = source("def main(args: String[]): Int { IO::println(\"n=\" + args.length); return 3 }\n").toString
+      val ran = onion(["--Wno", "unused-parameter", script, "--count", "2"])
+      assertEquals(ran, new Run(3, "n=2" + System::lineSeparator(), ""))
+      val broken = source("val x: Int = \"no\"\n").toString
+      assertEquals(onion([broken]).exitCode(), -1)
+      val throwing = source("throw new RuntimeException(\"boom\")\n").toString
+      val thrown = onion([throwing])
+      assertEquals(thrown.exitCode(), 1)
+      assert(thrown.err().contains("boom"), thrown.err())
+      assertEquals(runTwice { new ScriptRunner().run(args(["-maxErrorReports", "5", script])) }.exitCode(), -1)
+    }
+
+    test("onion: prepare and execute, as the daemon splits them") {
+      val script = source("IO::println(\"split\")\n").toString
+      val prepared = new ScriptRunner().prepare(args([script])).prepared()!!
+      val repeated = new ScriptRunner().prepare(args([script])).prepared()!!
+      assertEquals(prepared.scriptName(), repeated.scriptName())
+      assertEquals(prepared.classes().map { it -> it.className() }, repeated.classes().map { it -> it.className() })
+      assertEquals(runTwice { new ScriptRunner().execute(prepared) }, new Run(0, "split" + System::lineSeparator(), ""))
+      val nothing = new ScriptRunner().prepare(args([]))
+      assertEquals(nothing.prepared(), null)
+      assertEquals(nothing.exitCode(), -1)
+    }
+  }
+}
+
+record Run(exitCode: Int, out: String, err: String)
+
+new FrontEndsSpec().run()

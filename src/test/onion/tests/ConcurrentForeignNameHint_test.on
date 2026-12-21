@@ -1,0 +1,47 @@
+import { regression.ShellSuite }
+
+/**
+ * Java users guess `BlockingQueue`/`ExecutorService` names on `onion.Concurrent`'s channel
+ * and pool. `ch.take()` suggested `size` (which compiles and does something else) and
+ * `pool.shutdown()` got no hint (#3556). Each now names Onion's method.
+ */
+class ConcurrentForeignNameHintSpec extends ShellSuite {
+  def messagesOf(src: String): String = {
+    joinedMessages(errors(src, "test.on", 10), "\n")
+  }
+
+  def program(stmt: String): String = """import { onion.Concurrent }
+val ch = Concurrent::channel(4)
+val pool = Concurrent::pool(1)
+#{stmt}
+"""
+
+  def hinted(msgs: String, name: String): Boolean = msgs.contains(": #{name}\n") || msgs.endsWith(": #{name}")
+
+public:
+  def this {
+    // a Java collection/executor name on Concurrent
+    foreach (call, expected) in ["ch.take()": "receive", "ch.put(1)": "send", "ch.offer(1)": "trySend", "pool.shutdown()": "close", "pool.shutdownNow()": "close"] {
+      test("hints at #{expected} for #{call}") {
+        val msgs = messagesOf(program(call))
+        assert(hinted(msgs, expected), "expected #{expected}, got: #{msgs}")
+      }
+    }
+
+    test("the suggested names compile") {
+      assert(messagesOf(program("""ch.send(1)
+println(ch.receive())
+println(ch.trySend(2))
+pool.close()""")).isEmpty)
+    }
+
+    test("leaves the same name on another class alone") {
+      val msgs = messagesOf("""class Foo { public: def this {} }
+new Foo().take()
+""")
+      assert(!hinted(msgs, "receive"), msgs)
+    }
+  }
+}
+
+new ConcurrentForeignNameHintSpec().run()

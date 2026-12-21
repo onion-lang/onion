@@ -1,0 +1,69 @@
+import {
+  onion.compiler.CompileError
+  regression.ShellSuite
+}
+
+/**
+ * `extension List[T] { ... }` uses `T` without declaring it. An `extension` block
+ * declares its type parameters after the keyword (`extension[T] List[T] { ... }`),
+ * so here `T` is an ordinary type reference that does not resolve: E0003, with a
+ * hint that shows where the declaration goes.
+ */
+class ExtensionReceiverTypeParameterSpec extends ShellSuite {
+  def compile(code: String): List[CompileError] = errors(code, "Test.on", 10)
+
+  val src: String = """
+extension List[T] {
+  def second: Object? = if this.size > 1 { this[1] } else { null }
+}
+
+class Main {
+public:
+  static def main(args: String[]): void { }
+}
+"""
+
+public:
+  def this {
+    // extension List[T] { ... } (T meant as a fresh type parameter)
+    test("fails to compile") {
+      val result = runScript(src, "ExtTypeParam.on")
+      assertFailure(-1, result)
+    }
+
+    test("still reports E0003 (the receiver genuinely doesn't resolve)") {
+      val errors = compile(src)
+      assert(!errors.isEmpty(), "expected a compile failure")
+      val codes = presentCodes(errors)
+      assert(codes.contains("E0003"), "expected E0003 in #{codes}")
+    }
+
+    test("hints at `extension[T] List[T] { ... }` / `extension List[Int] { ... }` instead of just 'check spelling'") {
+      val errors = compile(src)
+      assert(!errors.isEmpty(), "expected a compile failure")
+      val messages = errors.map { it -> it.message() }
+      assert(messages.any { m -> m.contains("extension[T] List[T]") && m.contains("extension List[Int]") }, "expected a hint naming `extension List { ... }`/`extension List[Int] { ... }`, got: #{messages}")
+    }
+
+    // extension List[Int] { ... } (a real concrete instantiation, no regression)
+    test("still compiles fine") {
+      val result = runScript("""
+extension List[Int] {
+  def intSum(): Int {
+    return this.fold(0) { acc, x -> (acc as Int) + (x as Int) }
+  }
+}
+
+class Main {
+public:
+  static def main(args: String[]): String {
+    return "" + [1, 2, 3].intSum()
+  }
+}
+""", "ExtConcrete.on")
+      assertSuccess("6", result)
+    }
+  }
+}
+
+new ExtensionReceiverTypeParameterSpec().run()

@@ -1,0 +1,151 @@
+import {
+  java.io.PrintStream
+  java.nio.charset.StandardCharsets
+  java.nio.file.Files
+  java.nio.file.Path
+  onion.tools.format.FormatCommand
+  regression.Invocation
+  regression.ProjectSuite
+}
+
+/**
+ * `onion fmt`.
+ *
+ * The exit codes carry the whole contract for CI — `--check` must be 1 when something
+ * would change and 0 when nothing would — so they are asserted on every path rather than
+ * treated as incidental.
+ */
+class FormatCommandSpec extends ProjectSuite {
+  def invokeFmt(cwd: Path, args: List[String] = []): Invocation =
+    capture((out: PrintStream, err: PrintStream) -> FormatCommand::run(cwd, args.toArray(new String[0]), out, err))
+
+  def project(sources: Map[String, String]): Path {
+    val root = Files::createTempDirectory(scratch(), "onion-fmt").toRealPath()
+    Files::writeString(
+      root.resolve("onion.toml"), """[package]
+name = "fmtdemo"
+version = "0.1.0"
+""", StandardCharsets::UTF_8)
+    foreach (relative, content) in sources {
+      val file = root.resolve(relative)
+      Files::createDirectories(file.getParent())
+      Files::writeString(file, content, StandardCharsets::UTF_8)
+    }
+    return root
+  }
+
+  val Unformatted: String = "IO::println(\"hi\" , 1)\n"
+
+  val Formatted: String = "IO::println(\"hi\", 1)\n"
+
+public:
+  def this {
+    test("formats the project's own sources with no arguments at all") {
+      val root = project(["src/main.on": Unformatted])
+
+      val result = invokeFmt(root)
+
+      assert(result.exitCode() == 0, result.stderr())
+      assertEquals(Files::readString(root.resolve("src/main.on"), StandardCharsets::UTF_8), Formatted)
+      assert(result.stdout().contains("Formatted 1"), result.stdout())
+    }
+
+    test("formats the tests directory too, since it is source people read") {
+      val root = project([
+        "src/main.on": Formatted,
+        "tests/main_test.on": Unformatted])
+
+      assertEquals(invokeFmt(root).exitCode(), 0)
+
+      assertEquals(Files::readString(root.resolve("tests/main_test.on"), StandardCharsets::UTF_8), Formatted)
+    }
+
+    test("says nothing needed doing rather than staying silent") {
+      val root = project(["src/main.on": Formatted])
+
+      val result = invokeFmt(root)
+
+      assertEquals(result.exitCode(), 0)
+      assert(result.stdout().contains("already formatted"), result.stdout())
+    }
+
+    test("--check writes nothing and fails, which is what CI reads") {
+      val root = project(["src/main.on": Unformatted])
+
+      val result = invokeFmt(root, ["--check"])
+
+      assertEquals(result.exitCode(), 1)
+      assertEquals(Files::readString(root.resolve("src/main.on"), StandardCharsets::UTF_8), Unformatted)
+      // Naming the file matters: "1 file would be reformatted" is not actionable from a log.
+      assert(result.stdout().contains("main.on"), result.stdout())
+    }
+
+    test("--check succeeds when the tree is already formatted") {
+      assertEquals(invokeFmt(project(["src/main.on": Formatted]), ["--check"]).exitCode(), 0)
+    }
+
+    test("accepts a file, so it works outside a project") {
+      val loose = Files::createTempDirectory(scratch(), "onion-fmt-loose").toRealPath()
+      val file = loose.resolve("script.on")
+      Files::writeString(file, Unformatted, StandardCharsets::UTF_8)
+
+      assertEquals(invokeFmt(loose, [file.toString()]).exitCode(), 0)
+
+      assertEquals(Files::readString(file, StandardCharsets::UTF_8), Formatted)
+    }
+
+    test("walks a directory, rather than making people name each file") {
+      val loose = Files::createTempDirectory(scratch(), "onion-fmt-dir").toRealPath()
+      Files::createDirectories(loose.resolve("nested"))
+      Files::writeString(loose.resolve("a.on"), Unformatted, StandardCharsets::UTF_8)
+      Files::writeString(loose.resolve("nested/b.on"), Unformatted, StandardCharsets::UTF_8)
+      Files::writeString(loose.resolve("notes.txt"), "not source", StandardCharsets::UTF_8)
+
+      val result = invokeFmt(loose, [loose.toString()])
+
+      assertEquals(result.exitCode(), 0)
+      assertEquals(Files::readString(loose.resolve("nested/b.on"), StandardCharsets::UTF_8), Formatted)
+      assertEquals(Files::readString(loose.resolve("notes.txt"), StandardCharsets::UTF_8), "not source")
+    }
+
+    test("says where to run it when there is no project and no files") {
+      val loose = Files::createTempDirectory(scratch(), "onion-fmt-nowhere").toRealPath()
+
+      val result = invokeFmt(loose)
+
+      assertEquals(result.exitCode(), 2)
+      assert(result.stderr().contains("onion.toml"), result.stderr())
+    }
+
+    test("reports a path that does not exist instead of silently doing nothing") {
+      val loose = Files::createTempDirectory(scratch(), "onion-fmt-missing").toRealPath()
+
+      val result = invokeFmt(loose, [loose.resolve("ghost.on").toString()])
+
+      assertEquals(result.exitCode(), 2)
+      assert(result.stderr().contains("ghost.on"), result.stderr())
+    }
+
+    test("rejects an unknown option rather than treating it as a file name") {
+      val result = invokeFmt(project([:]), ["--write"])
+
+      assertEquals(result.exitCode(), 2)
+      assert(result.stderr().contains("--write"), result.stderr())
+    }
+
+    test("leaves a file it cannot format without changing its tokens") {
+      // The formatter is whitespace-only by construction, so this cannot happen -- which is
+      // exactly why it is checked before every write. A formatter that damages a source file
+      // is worse than one that does nothing.
+      val loose = Files::createTempDirectory(scratch(), "onion-fmt-empty").toRealPath()
+      Files::writeString(loose.resolve("empty.on"), "", StandardCharsets::UTF_8)
+
+      val result = invokeFmt(loose, [loose.toString()])
+
+      assertEquals(result.exitCode(), 0)
+      assertEquals(Files::readString(loose.resolve("empty.on"), StandardCharsets::UTF_8), "")
+    }
+  }
+}
+
+new FormatCommandSpec().run()

@@ -1,0 +1,56 @@
+import { regression.ShellSuite }
+
+/**
+ * `Yaml.YamlParseException` carries the line number where parsing gave up via
+ * `getLine()`, in addition to the usual `message()` -- documented in
+ * docs/reference/stdlib.md and docs/ja/reference/stdlib.md but never exercised by a
+ * `shell.run` test case.
+ */
+class YamlParseExceptionLineSpec extends ShellSuite {
+public:
+  def this {
+    test("getLine() reports the line number where parsing failed") {
+      val result = runScript("""
+ static def main(args: String[]): Int {
+   try {
+     Yaml::parse("no colon here")
+     return -1
+   } catch e: Yaml.YamlParseException {
+     return e.getLine()
+   }
+ }
+      """, "None")
+      assertSuccess(1, result)
+    }
+
+    test("getLine() reports the failing line, not the first, on a later bad line") {
+      val result = runScript("""
+ static def main(args: String[]): Int {
+   try {
+     Yaml::parse("name: Alice\nage: 30\nno colon here")
+     return -1
+   } catch e: Yaml.YamlParseException {
+     return e.getLine()
+   }
+ }
+      """, "None")
+      assertSuccess(3, result)
+    }
+
+    test("message() and getLine() are both usable on the caught exception") {
+      val result = runScript("""
+ static def main(args: String[]): String {
+   try {
+     Yaml::parse("no colon here")
+     return "no exception"
+   } catch e: Yaml.YamlParseException {
+     return e.message() + "|" + e.getLine()
+   }
+ }
+      """, "None")
+      assert(successText(result).contains("|1"))
+    }
+  }
+}
+
+new YamlParseExceptionLineSpec().run()

@@ -1,0 +1,30 @@
+import {
+  onion.compiler.pipeline.CompileProfile
+  onion.compiler.pipeline.CompileProfileFormat
+  onion.compiler.pipeline.CompileProfileReporter
+  onion.compiler.pipeline.PhaseProfile
+  regression.CompilerSuite
+}
+
+class ProfileTextSpec extends CompilerSuite {
+public:
+  def this {
+    val profile = new CompileProfile(
+      2, 3, 4,
+      java.util.List::of(
+        new PhaseProfile("Parsing", 3_204_511L, 2, 2),
+        new PhaseProfile("Name \"with\" quotes\nand a newline", 17L, 0, 1),
+        new PhaseProfile("CodeGeneration", 41_000_000_123L, 7, 4)
+      ),
+      41_003_204_651L
+    )
+
+    // the profile text written in Onion
+    test("renders the text and JSON forms") {
+      assert(CompileProfileReporter::render(profile, CompileProfileFormat::Text).startsWith("compile-profile"))
+      assert(CompileProfileReporter::render(profile, CompileProfileFormat::Json).contains("\"name\":\"Name \\\"with\\\" quotes\\nand a newline\""))
+    }
+  }
+}
+
+new ProfileTextSpec().run()

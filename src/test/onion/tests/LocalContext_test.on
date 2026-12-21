@@ -1,0 +1,117 @@
+import {
+  java.util.function.Supplier
+  onion.compiler.LocalContext
+  onion.compiler.TypedAST
+  regression.CompilerSuite
+}
+
+class LocalContextSpec extends CompilerSuite {
+  val INT: TypedAST.Type = TypedAST.BasicType::INT
+  val LONG: TypedAST.Type = TypedAST.BasicType::LONG
+  val SHORT: TypedAST.Type = TypedAST.BasicType::SHORT
+
+  /** The context takes a body with a result. These checks have none. */
+  def returning(body: Runnable): Supplier[String] = () -> {
+    body.run()
+    return "done"
+  }
+
+public:
+  def this {
+    test("a hidden slot remains hidden in a closure, but a shadow with the same slot number is visible") {
+      val c = new LocalContext()
+      assertEquals(c.add("x", INT, false), 0)
+      c.withHidden(java.util.Set::of("x"), returning {
+        assertEquals(c.lookup("x"), null)
+        c.openFrame(returning {
+          assertEquals(c.depth, 1)
+          assertEquals(c.lookup("x"), null)
+          assertEquals(c.add("x", LONG, false), 0)
+          assert(c.lookup("x").tp === LONG)
+          assertEquals(c.allNames, java.util.Set::of("x"))
+        })
+        assert(c.allNames.isEmpty)
+      })
+      assert(c.lookup("x").tp === INT)
+    }
+
+    test("exceptional exit restores scopes, frame and loop labels while retaining debug slots") {
+      val c = new LocalContext()
+      val frame = c.getContextFrame
+      c.add("outer", INT)
+      c.openLoop(returning {
+        c.openLabeledLoop("label", returning {
+          intercept(IllegalStateException::class) {
+            c.openScope(returning {
+              c.add("inner", INT)
+              c.openFrame(returning {
+                assertEquals(c.lookup("inner").frameIndex, 1)
+                c.withoutLoopContext(returning {
+                  assert(!c.inLoop && !c.hasLabel("label"))
+                  throw new IllegalStateException()
+                })
+              })
+            })
+          }
+          assert(c.inLoop && c.hasLabel("label"))
+        })
+      })
+      assert(!c.inLoop && c.labels().length == 0)
+      assert(c.getContextFrame === frame)
+      assertEquals(c.lookup("inner"), null)
+      assertEquals(c.add("outer", SHORT), -1)
+      assertEquals(c.add("after", LONG), 2)
+      assertEquals(frame.namesArray().toList, ["outer", "inner", "after"])
+    }
+
+    test("argument reads, non-null facts and flow narrowings respect the binding and the region") {
+      val c = new LocalContext()
+      c.markAsBoxed("x")
+      c.add("x", INT, true)
+      c.addUnboxed("x#arg", INT, false)
+      assert(c.lookup("x").isBoxed)
+      c.withArgumentSlots(returning { assert(!c.lookup("x").isBoxed) })
+      assertEquals(c.allNames, java.util.Set::of("x"))
+      c.markKnownNonNull("x")
+      assert(!c.isKnownNonNull("x"))
+      c.addNarrowing("x", LONG)
+      assert(c.getEffectiveType("x") === INT)
+      c.addFlowNarrowing("x", SHORT)
+      val snapshot = c.saveNarrowings()
+      c.withoutFlowNarrowings(returning { assert(c.getEffectiveType("x") === INT) })
+      assert(c.getEffectiveType("x") === SHORT)
+      c.clearFlowNarrowing("x")
+      c.addClosureAssignedNames(java.util.Set::of("x"))
+      c.addFlowNarrowing("x", LONG)
+      assert(c.getEffectiveType("x") === INT)
+      c.restoreNarrowings(snapshot)
+      assert(c.getEffectiveType("x") === SHORT)
+      c.openScope(returning {
+        c.add("x", LONG, false)
+        c.markKnownNonNull("x")
+        c.markElementsNonNull("x")
+        c.openFrame(returning { assert(c.isKnownNonNull("x") && c.hasElementsNonNull("x")) })
+      })
+      assert(!c.isKnownNonNull("x") && !c.hasElementsNonNull("x"))
+    }
+
+    test("an inner return collector restores the enclosing collector's depth") {
+      val c = new LocalContext()
+      val outer = c.startReturnTypeCollection()
+      c.collectReturnType(INT)
+      c.pushReturnTypeCollectionDepth()
+      c.startReturnTypeCollection()
+      c.collectReturnType(LONG)
+      assertEquals(c.collectedReturnTypes, [LONG])
+      c.stopReturnTypeCollection()
+      c.collectReturnType(LONG)
+      c.popReturnTypeCollectionDepth()
+      c.collectReturnType(SHORT)
+      assertEquals(outer, [INT, SHORT])
+      c.stopReturnTypeCollection()
+      assert(!c.hasReturnTypeCollector)
+    }
+  }
+}
+
+new LocalContextSpec().run()

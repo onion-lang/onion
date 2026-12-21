@@ -1,0 +1,46 @@
+import { regression.ShellSuite }
+
+/**
+ * `s.lines()` and `s.chars()` resolve to Java's `String.lines()`/`chars()`, which return a
+ * Stream, not a List, so `s.lines().size`, `.first()`, `.join(",")` or `[0]` failed with a
+ * misleading guess (`min`, `limit`, `map`). A List-style name on a Stream now says to
+ * convert first: `toList()` for a Stream, `boxed().toList()` for an IntStream.
+ */
+class StreamToListHintSpec extends ShellSuite {
+  def messagesOf(src: String): String = {
+    joinedMessages(errors(src, "test.on", 10), "\n")
+  }
+
+public:
+  def this {
+    // a List-style name on a Java Stream
+    foreach access in ["size", "size()", "first()", """join(",")"""] {
+      test("s.lines().#{access} says toList()") {
+        val msgs = messagesOf("""val s = "a"
+println(s.lines().#{access})
+""")
+        assert(msgs.contains("toList()"), msgs)
+      }
+    }
+
+    test("indexing a Stream says toList()") {
+      assert(messagesOf("""val s = "a"
+println(s.lines()[0])
+""").contains("toList()"))
+    }
+
+    test("an IntStream (chars()) says boxed().toList()") {
+      assert(messagesOf("""val s = "a"
+println(s.chars().size())
+""").contains("boxed().toList()"))
+    }
+
+    test("leaves a real Stream method alone") {
+      assert(messagesOf("""val s = "a"
+println(s.lines().count())
+""").isEmpty)
+    }
+  }
+}
+
+new StreamToListHintSpec().run()

@@ -1,0 +1,172 @@
+import {
+  onion.compiler.CompilerConfig
+  onion.compiler.WarningLevel
+  onion.tools.ShellOutcome
+  regression.ShellSuite
+}
+
+/**
+ * Issue #3255 (and #3247): branches of one generic class with different type
+ * arguments joined as the raw class, which fits every instantiation. A join that
+ * reaches a call argument, a non-generic lambda result or an untyped local is no
+ * longer an `Option[Int]`.
+ */
+class RawJoinSpec extends ShellSuite {
+  val header: String = """import { onion.Option; java.util.List; }
+val tail: Option[Int] = Option::none()
+val other: Option[String] = Option::some("str")
+"""
+
+  def run(body: String, name: String): ShellOutcome = runScript(header + body, name)
+
+  /** Error codes with their line and column, as `code@line:column`. */
+  def errors(body: String): List[String] {
+    val config = new CompilerConfig(["."], null, "UTF-8", "", 10).withWarningLevel(WarningLevel::On)
+    return errorsWith(config, header + body, "J.on").map { e ->
+      val location = e.location()
+      val at = if location == null { "-1" } else { "#{location!!.line()}:#{location!!.column()}" }
+      return "#{e.errorCodeOrNull() ?: "?"}@#{at}"
+    }
+  }
+
+  // Top-level statements do not run beside a `main`, so each case is one `main`.
+  def lists(body: String, name: String): ShellOutcome = runScript("""import { java.util.ArrayList; }
+def main(args: String[]): String {
+  val ints = new ArrayList[Int](); ints.add(1)
+  val strs = new ArrayList[String]()
+  val xs = if 1 < 2 { ints } else { strs }
+""" +
+  body + """
+}
+""", name)
+
+public:
+  def this {
+    // a join of Option[String] and Option[Int] is not an Option[Int] (#3255)
+    test("a lambda for a non-generic function parameter") {
+      val r = run(
+        """def chk(f: () -> Option[Int]): Option[Int] = f()
+val c: Option[Int] = chk { if 1 < 2 { other } else { tail } }
+def main(args: String[]): String = "" + (c.get() + 1)
+""", "RawJoinLambda.on")
+      assertFailure(-1, r)
+    }
+
+    test("an untyped local") {
+      val r = run(
+        """val x = if 1 < 2 { other } else { tail }
+val c: Option[Int] = x
+def main(args: String[]): String = "" + (c.get() + 1)
+""", "RawJoinLocal.on")
+      assertFailure(-1, r)
+    }
+
+    test("a call argument, for a function, a method and a constructor (#3247)") {
+      val fn = run(
+        """def f(x: Option[Int]): Option[Int] = x
+def main(args: String[]): String = "" + f(if 1 < 2 { other } else { tail }).get()
+""", "RawJoinArgFn.on")
+      assertFailure(-1, fn)
+      val st = run(
+        """class K { public: static def g(x: Option[Int]): Option[Int] = x }
+def main(args: String[]): String = "" + K::g(if 1 < 2 { other } else { tail }).get()
+""", "RawJoinArgStatic.on")
+      assertFailure(-1, st)
+      val ctor = run(
+        """class W(x: Option[Int]) { public: def get: Option[Int] = x }
+def main(args: String[]): String = "" + new W(if 1 < 2 { other } else { tail }).get
+""", "RawJoinArgCtor.on")
+      assertFailure(-1, ctor)
+    }
+
+    test("a join still goes to Object, to a raw value and through a method of the class") {
+      val r = run(
+        """def show(o: Object): String = "" + o
+val x = if 1 < 2 { other } else { tail }
+val o: Object = x
+val same: Option[Int] = if 1 > 2 { Option::some(4) } else { tail }
+def main(args: String[]): String = show(x) + " " + o + " " + x.isDefined() + " " + same
+""", "RawJoinOk.on")
+      assertSuccess("Some(value=str) Some(value=str) true None()", r)
+    }
+
+    // the error is on the branch that does not fit (#3255)
+    // Line 4 is the first line after the header; `other` is the bad branch.
+    test("a call argument, a typed val and a lambda for a non-generic parameter") {
+      assertEquals(errors("""def f(x: Option[Int]): Int = x.get()
+println(f(if 1 < 2 { other } else { tail }))
+"""), ["E0000@5:20"])
+      assertEquals(errors("val x: Option[Int] = if 1 < 2 { other } else { tail }\n"), ["E0000@4:31"])
+      assertEquals(errors(
+        """def chk(f: () -> Option[Int]): Option[Int] = f()
+val c: Option[Int] = chk { if 1 < 2 { other } else { tail } }
+"""), ["E0000@5:37"])
+    }
+
+    test("an untyped local is reported where it is used") {
+      assertEquals(errors("""val x = if 1 < 2 { other } else { tail }
+val c: Option[Int] = x
+"""), ["E0000@5:22"])
+    }
+
+    // sound programs keep compiling (#3255)
+    test("a lambda method on a join of List[Int] and List[String] sees Object elements") {
+      val r = run(
+        """val li: List[Int] = [1, 2]
+val ls: List[String] = ["a"]
+val j = if 1 < 2 { li } else { ls }
+def main(args: String[]): String =
+  "" + j.map { x -> "" + x } + j.flatMap { x -> [x, x] } + j.mapIndexed { i, x -> "" + i + x }
+""", "RawJoinMap.on")
+      assertSuccess("[1, 2][1, 1, 2, 2][01, 12]", r)
+    }
+
+    test("an empty branch takes the parameter's type") {
+      val r = run(
+        """def f(x: Option[Int]): Int = x.get() + 1
+def g(xs: List[Int]): Int = xs.size
+val b = 1 < 2
+def main(args: String[]): String =
+  "" + f(if b { Option::some(1) } else { Option::none() }) + g(if b { [1, 2] } else { [] })
+""", "RawJoinEmptyArg.on")
+      assertSuccess("22", r)
+    }
+
+    test("an empty branch takes the other branch's type, with no target") {
+      val r = run(
+        """val b = 1 < 2
+val x = if b { Option::some(1) } else { Option::none() }
+val y: Option[Int] = x
+val l = if b { [] } else { [1, 2] }
+val l2: List[Int] = l
+val m = if b { ["a": 1] } else { [:] }
+val m2: java.util.Map[String, Int] = m
+def main(args: String[]): String = "" + (y.get() + 1) + l2.size + m2
+""", "RawJoinEmptyLocal.on")
+      assertSuccess("20{a=1}", r)
+    }
+
+    // a join of ArrayList[Int] and ArrayList[String] takes no element (#3263)
+    test("""rejects add("s"), which would put a String into the List[Int]""") {
+      assertFailure(-1, lists("  xs.add(\"s\")\n  return \"\" + (ints.get(1) + 1)", "JoinAddString.on"))
+    }
+
+    test("rejects add(2) too: the join's element type is unknown") {
+      assertFailure(-1, lists("  xs.add(2)\n  return \"\" + xs.size()", "JoinAddInt.on"))
+    }
+
+    test("rejects addAll(strs), which would put Strings into the List[Int] (#3348)") {
+      assertFailure(-1, lists("  xs.addAll(strs)\n  return \"\" + (ints.get(1) + 1)", "JoinAddAll.on"))
+    }
+
+    test("still takes containsAll and removeAll, which only read") {
+      assertSuccess("truetrue", lists("""  return "" + xs.containsAll(strs) + xs.removeAll(ints)""", "JoinContainsAll.on"))
+    }
+
+    test("still reads and removes, as Java's List<?> does") {
+      assertSuccess("1110", lists("""  return "" + xs.get(0) + xs.size() + xs.remove(0) + xs.size()""", "JoinRead.on"))
+    }
+  }
+}
+
+new RawJoinSpec().run()

@@ -1,0 +1,62 @@
+import { regression.ShellSuite }
+
+/**
+ * A nullable operand in a unary operator (e.g. `-n` where `n: Int?`, `~n`
+ * where `n: Int?`, or `!b` where `b: Boolean?`) reported the generic
+ * "operator X is not applicable for type ..." (E0001) instead of the
+ * null-safety error (E0070) that the equivalent binary operators
+ * (`n - 1`, fixed in v0.97.0 via `OperatorTyping.reportNullableOperandIfPresent`)
+ * already report on a nullable operand.
+ *
+ * None of `OperatorTyping.typeUnaryNumeric` (`-`/`+`), `.typeUnaryIntegral`
+ * (`~`), or `.typeUnaryBoolean` (`!`) special-cased a `NullableType` operand
+ * before falling into the generic `INCOMPATIBLE_OPERAND_TYPE` report, unlike
+ * their binary siblings.
+ */
+class NullableUnaryOperandSpec extends ShellSuite {
+  def errorCodes(src: String): List[String] = {
+    presentCodes(errors(src, "test.on", 10))
+  }
+
+  def program(decl: String, expr: String): String = """
+class Test {
+public:
+  static def main(args: String[]): Int {
+    #{decl}
+    val r = #{expr}
+    return 0
+  }
+}
+"""
+
+public:
+  def this {
+    val numericAndIntegral = ["val n: Int? = null": "-n", "val n: Int? = null": "+n", "val n: Int? = null": "~n"]
+
+    foreach (decl, expr) in numericAndIntegral {
+      test("reports E0070, not the generic E0001 fallback, for a nullable operand in `#{expr}`") {
+        val codes = errorCodes(program(decl, expr))
+        assert(codes.contains("E0070"), "expected E0070 in #{codes} for `#{expr}`")
+        assert(!codes.contains("E0001"), "must not fall back to the generic E0001 message for `#{expr}`: #{codes}")
+      }
+    }
+
+    test("reports E0070, not the generic E0001 fallback, for a nullable operand in `!b`") {
+      val codes = errorCodes(program("val b: Boolean? = null", "!b"))
+      assert(codes.contains("E0070"), "expected E0070 in #{codes}")
+      assert(!codes.contains("E0001"), "must not fall back to the generic E0001 message: #{codes}")
+    }
+
+    test("rejects a nullable unary operand at runtime-failure granularity via Shell.Failure(-1)") {
+      assertFailure(-1, runScript(program("val n: Int? = null", "-n"), "None"))
+    }
+
+    test("still reports the generic E0001 for a genuinely incompatible, non-nullable unary operand") {
+      val codes = errorCodes(program("val s: String = \"x\"", "-s"))
+      assert(codes.contains("E0001"), "expected E0001 for a non-nullable incompatible operand: #{codes}")
+      assert(!codes.contains("E0070"), "must not claim nullability for a non-nullable operand: #{codes}")
+    }
+  }
+}
+
+new NullableUnaryOperandSpec().run()

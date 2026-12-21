@@ -1,0 +1,63 @@
+import {
+  java.nio.file.Paths
+  onion.tools.readiness.benchmark.BenchmarkOptions
+  onion.tools.readiness.benchmark.BenchmarkOptionsParse
+  onion.tools.readiness.benchmark.BenchmarkOutputFormat
+  onion.tools.readiness.benchmark.BenchmarkRunConfig
+  onion.test.FunSuite
+}
+
+class BenchmarkOptionsSpec extends FunSuite {
+  def parse(args: List[String]): BenchmarkOptionsParse = BenchmarkOptions::parse(args.toArray(new String[0]))
+
+  def parsed(args: List[String]): BenchmarkOptions {
+    val result = parse(args)
+    assertEquals(result.error(), null)
+    return result.options()!!
+  }
+
+  def error(args: List[String]): String {
+    val result = parse(args)
+    assertEquals(result.options(), null)
+    return result.error()!!
+  }
+
+public:
+  def this {
+    // BenchmarkOptions.parse
+    test("uses readiness-safe defaults") {
+      assertEquals(parsed([]), new BenchmarkOptions(
+          new BenchmarkRunConfig(8, 25, 30000L),
+          Paths::get("target/readiness/benchmark-v3.json"),
+          BenchmarkOutputFormat::TEXT,
+          null
+        ))
+      assertEquals(parsed([]).warmupOverride(), null)
+    }
+
+    test("preserves --iterations and --json compatibility") {
+      val options = parsed(["--iterations", "3", "--json"])
+      assertEquals(options.runConfig().measuredIterations(), 3)
+      assertEquals(options.stdoutFormat(), BenchmarkOutputFormat::JSON)
+    }
+
+    test("accepts explicit warmup, timeout, and output values") {
+      val options = parsed([
+        "--warmups", "2",
+        "--timeout-seconds", "5",
+        "--output", "target/custom.json",
+        "--format", "text"
+      ])
+      assertEquals(options.runConfig(), new BenchmarkRunConfig(2, 25, 5000L))
+      assertEquals(options.output(), Paths::get("target/custom.json"))
+      assertEquals(options.warmupOverride(), Integer::valueOf(2))
+    }
+
+    test("rejects unknown and invalid options") {
+      assert(error(["--iterations", "0"]).contains("positive"), error(["--iterations", "0"]))
+      assert(error(["--wat"]).contains("unknown"), error(["--wat"]))
+    }
+  }
+}
+
+new BenchmarkOptionsSpec().run()

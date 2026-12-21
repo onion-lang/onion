@@ -1,0 +1,50 @@
+module onion.compiler.typing
+
+import {
+  onion.compiler.AST
+  onion.compiler.Modifier
+  onion.compiler.TypedAST
+  onion.compiler.Typing
+  onion.compiler.toolbox.OnionBoxingRules
+}
+
+// A declared member takes precedence over an extension on the same receiver (#2205).
+class ExtensionShadowCheck {
+  static def boxed(typing: Typing, primitive: TypedAST.BasicType, other: TypedAST.Type): Boolean =
+    primitive !== TypedAST.BasicType::VOID && other is TypedAST.ClassType &&
+      typing.boxedTypeArgument(primitive).name() == other.name()
+
+  static def matches(typing: Typing, required: TypedAST.Type, supplied: TypedAST.Type): Boolean {
+    if TypedAST.TypeRules::isAssignable(required, supplied) { return true }
+    if required is TypedAST.BasicType { return boxed(typing, required as TypedAST.BasicType, supplied) }
+    if supplied is TypedAST.BasicType { return boxed(typing, supplied as TypedAST.BasicType, required) }
+    return false
+  }
+
+  static def shadows(typing: Typing, member: TypedAST.Method, args: TypedAST.Type[]): Boolean {
+    val params = member.arguments()
+    if Modifier::isStatic(member.modifier()) || params.length != args.length { return false }
+    for var i: Int = 0; i < args.length; i++ {
+      if !matches(typing, params[i], args[i]) { return false }
+    }
+    return true
+  }
+public:
+  static def check(typing: Typing, node: AST.Node, method: TypedAST.ExtensionMethodDefinition): void {
+    if !typing.reportingEnabled() { return }
+    var receiver = method.receiverType()
+    if receiver is TypedAST.BasicType && receiver !== TypedAST.BasicType::VOID {
+      receiver = OnionBoxingRules::boxedType(typing.table_(), receiver as TypedAST.BasicType)
+    }
+    // Built-in array operations are not declared members.
+    if !(receiver is TypedAST.ClassType) { return }
+    foreach member in MethodResolution::candidatesOf(receiver as TypedAST.ClassType, method.name(), typing.table_()) {
+      if shadows(typing, member, method.arguments()) {
+        val reporter = typing.warningReporter_()
+        reporter.setSourceFile(typing.unit_().sourceFile())
+        reporter.extensionMethodShadowed(node.location(), receiver.name(), method.name(), method.arguments().length)
+        return
+      }
+    }
+  }
+}

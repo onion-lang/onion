@@ -23,7 +23,7 @@ abstract class CallTypingContext {
   def methodTargets: MethodTargetOps
   def memberSelections: MemberSelections
   def instanceCalls: InstanceCalls
-  def argumentRetyping: ArgumentExpectedTypeRetyping
+  def argumentRetyping: ArgumentRetyping
 
   private[typing] def reportDuplicateArgument(node: AST.Node, name: String): Unit =
     callLogic.reportDuplicateArgument(node, name)
@@ -37,7 +37,7 @@ abstract class CallTypingContext {
     filter: Method => Boolean,
     receiverType: Type = null
   ): Option[Array[Term]] =
-    argumentRetyping.retypeArguments(sourceType, name, args, params, context, filter, receiverType)
+    Option(argumentRetyping.retypeArguments(sourceType, name, args.toArray, params, context, m => filter(m), receiverType))
 
   private[typing] def retypeArgumentsForOverloads(
     sourceType: ObjectType,
@@ -49,7 +49,8 @@ abstract class CallTypingContext {
     receiverType: Type,
     resolves: (Array[Term], Method) => Boolean
   ): Option[Array[Term]] =
-    argumentRetyping.retypeArgumentsForOverloads(sourceType, name, args, params, context, filter, receiverType, resolves)
+    Option(argumentRetyping.retypeArgumentsForOverloads(sourceType, name, args.toArray, params, context, m => filter(m), receiverType,
+      (ps, m) => resolves(ps, m)))
 
   private[typing] def isNestedGenericCall(e: AST.Expression): Boolean = argumentRetyping.isNestedGenericCall(e)
 
@@ -62,7 +63,7 @@ abstract class CallTypingContext {
     context: LocalContext,
     expected: Type
   ): Array[Term] =
-    argumentRetyping.retypeTargetTypedClosures(callNode, method, args, params, classSubst, context, expected)
+    argumentRetyping.retypeTargetTypedClosures(callNode, method, args.toArray, params, classSubst, context, expected)
 
   private[typing] def hasMalleableArgs(args: Seq[AST.Expression]): Boolean =
     args.exists(argumentRetyping.isMalleable)
@@ -80,7 +81,7 @@ abstract class CallTypingContext {
     filter: Method => Boolean,
     receiverType: Type = null
   ): Option[Array[Term]] =
-    argumentRetyping.resolveArgsAfterFailure(sourceType, name, args, context, filter, receiverType)
+    Option(argumentRetyping.resolveArgsAfterFailure(sourceType, name, args.toArray, context, m => filter(m), receiverType))
 
   private[typing] def selectSingleMethod(
     node: AST.Node,

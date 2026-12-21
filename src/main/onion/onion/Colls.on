@@ -1,0 +1,724 @@
+module onion
+
+import {
+  java.util.AbstractMap
+  java.util.ArrayList
+  java.util.Arrays
+  java.util.Collection
+  java.util.Collections
+  java.util.HashMap
+  java.util.HashSet
+  java.util.LinkedHashMap
+  java.util.LinkedHashSet
+  java.util.List
+  java.util.Map
+  java.util.NoSuchElementException
+  java.util.Set
+}
+
+/**
+ * Collections module providing immutable collection utilities for Onion programs.
+ * All methods are static and can be called as `Colls::methodName(...)`; the ones that
+ * take a list first are also its methods (`list.map { x -> x * 2 }`).
+ *
+ * Example usage:
+ *   val list = Colls::listOf(1, 2, 3, 4, 5)
+ *   val doubled = Colls::map(list, (x) -> x * 2)
+ *   val evens = Colls::filter(list, (x) -> x % 2 == 0)
+ *   val sum = Colls::reduce(list, 0, (a, b) -> a + b)
+ *
+ *   val set = Colls::setOf("a", "b", "c")
+ *   val map = Colls::mapOf(Colls::entry("name", "Alice"), Colls::entry("age", "30"))
+ */
+final class Colls {
+public:
+  // ===== List Creation =====
+
+  /** Creates an immutable list from the given elements (varargs). */
+  static def listOf[T](elements: T...): List[T] = List::of(elements)
+
+  // Fixed-arity versions of `listOf`.
+  static def listOf0[T](): List[T] = List::of()
+
+  static def listOf1[T](a: T): List[T] = List::of(a)
+
+  static def listOf2[T](a: T, b: T): List[T] = List::of(a, b)
+
+  static def listOf3[T](a: T, b: T, c: T): List[T] = List::of(a, b, c)
+
+  static def listOf4[T](a: T, b: T, c: T, d: T): List[T] = List::of(a, b, c, d)
+
+  static def listOf5[T](a: T, b: T, c: T, d: T, e: T): List[T] = List::of(a, b, c, d, e)
+
+  static def listOf6[T](a: T, b: T, c: T, d: T, e: T, f: T): List[T] = List::of(a, b, c, d, e, f)
+
+  /** Creates an empty immutable list. */
+  static def emptyList[T](): List[T] = List::of()
+
+  /** Creates a mutable ArrayList from the given elements. */
+  static def mutableListOf[T](elements: T...): ArrayList[T] = new ArrayList[T](Arrays::asList(elements))
+
+  /** The integers from `start` (inclusive) to `end` (exclusive); empty when `end <= start`. */
+  static def range(start: Int, end: Int): List[Int] {
+    if end <= start { return List::of() }
+    val result: List[Int] = new ArrayList[Int](Math::min((end as Long) - start, 1024L) as Int)
+    for var i = start; i < end; i++ { result.add(i) }
+    return Collections::unmodifiableList(result)
+  }
+
+  /**
+   * The integers from `start` (inclusive) to `end` (exclusive), `step` apart. A negative
+   * step counts down; a zero step throws `IllegalArgumentException`.
+   */
+  static def rangeWithStep(start: Int, end: Int, step: Int): List[Int] {
+    if step == 0 { throw new IllegalArgumentException("Step cannot be zero") }
+    val result: List[Int] = new ArrayList[Int]()
+    // A Long counter cannot wrap around past the last value.
+    var i: Long = start
+    while if step > 0 { i < end } else { i > end } {
+      result.add(i as Int)
+      i += step
+    }
+    return Collections::unmodifiableList(result)
+  }
+
+  // ===== Set Creation =====
+
+  /** Creates an immutable set from the given elements. */
+  static def setOf[T](elements: T...): Set[T] = Set::of(elements)
+
+  // Fixed-arity versions of `setOf`.
+  static def setOf0[T](): Set[T] = Set::of()
+
+  static def setOf1[T](a: T): Set[T] = Set::of(a)
+
+  static def setOf2[T](a: T, b: T): Set[T] = Set::of(a, b)
+
+  static def setOf3[T](a: T, b: T, c: T): Set[T] = Set::of(a, b, c)
+
+  static def setOf4[T](a: T, b: T, c: T, d: T): Set[T] = Set::of(a, b, c, d)
+
+  static def setOf5[T](a: T, b: T, c: T, d: T, e: T): Set[T] = Set::of(a, b, c, d, e)
+
+  /** Creates an empty immutable set. */
+  static def emptySet[T](): Set[T] = Set::of()
+
+  /** Creates a mutable HashSet from the given elements. */
+  static def mutableSetOf[T](elements: T...): HashSet[T] = new HashSet[T](Arrays::asList(elements))
+
+  // Fixed-arity versions of `mutableSetOf`.
+  static def mutableSetOf0[T](): HashSet[T] = new HashSet[T]()
+
+  static def mutableSetOf1[T](a: T): HashSet[T] {
+    val set = new HashSet[T]()
+    set.add(a)
+    return set
+  }
+
+  static def mutableSetOf2[T](a: T, b: T): HashSet[T] {
+    val set = new HashSet[T]()
+    set.add(a)
+    set.add(b)
+    return set
+  }
+
+  static def mutableSetOf3[T](a: T, b: T, c: T): HashSet[T] {
+    val set = new HashSet[T]()
+    set.add(a)
+    set.add(b)
+    set.add(c)
+    return set
+  }
+
+  // ===== Map Creation =====
+
+  /** Creates a map entry (key-value pair) for use with `mapOf`. */
+  static def entry[K, V](key: K, value: V): Map.Entry[K, V] =
+    new AbstractMap.SimpleImmutableEntry[K, V](key, value)
+
+  /** Creates an immutable map from the given entries, in their order. */
+  static def mapOf[K, V](entries: Map.Entry[K, V]...): Map[K, V] {
+    val result: Map[K, V] = new LinkedHashMap[K, V]()
+    foreach e in entries { result.put(e.getKey(), e.getValue()) }
+    return Collections::unmodifiableMap(result)
+  }
+
+  // Fixed-arity versions of `mapOf`.
+  static def mapOf0[K, V](): Map[K, V] = Map::of()
+
+  static def mapOf1[K, V](e1: Map.Entry[K, V]): Map[K, V] {
+    val result: Map[K, V] = new LinkedHashMap[K, V]()
+    result.put(e1.getKey(), e1.getValue())
+    return Collections::unmodifiableMap(result)
+  }
+
+  static def mapOf2[K, V](e1: Map.Entry[K, V], e2: Map.Entry[K, V]): Map[K, V] {
+    val result: Map[K, V] = new LinkedHashMap[K, V]()
+    result.put(e1.getKey(), e1.getValue())
+    result.put(e2.getKey(), e2.getValue())
+    return Collections::unmodifiableMap(result)
+  }
+
+  static def mapOf3[K, V](e1: Map.Entry[K, V], e2: Map.Entry[K, V], e3: Map.Entry[K, V]): Map[K, V] {
+    val result: Map[K, V] = new LinkedHashMap[K, V]()
+    result.put(e1.getKey(), e1.getValue())
+    result.put(e2.getKey(), e2.getValue())
+    result.put(e3.getKey(), e3.getValue())
+    return Collections::unmodifiableMap(result)
+  }
+
+  /** Creates an empty immutable map. */
+  static def emptyMap[K, V](): Map[K, V] = Map::of()
+
+  /** Creates a mutable HashMap from the given entries. */
+  static def mutableMapOf[K, V](entries: Map.Entry[K, V]...): HashMap[K, V] {
+    val result = new HashMap[K, V]()
+    foreach e in entries { result.put(e.getKey(), e.getValue()) }
+    return result
+  }
+
+  // ===== Array Pipelines =====
+  // Arrays gain map/filter/toList like List does. A null array counts as an empty one.
+
+  /** `f` of each array element, as a new list. */
+  static def map[T, R](array: T[], f: T -> R): List[R] {
+    val result = new ArrayList[R]()
+    if array != null {
+      foreach item: T in array { result.add(f.call(item)) }
+    }
+    return result
+  }
+
+  /** The array elements `predicate` accepts, as a new list. */
+  static def filter[T](array: T[], predicate: T -> Boolean): List[T] {
+    val result = new ArrayList[T]()
+    if array != null {
+      foreach item: T in array { if accepts(predicate, item) { result.add(item) } }
+    }
+    return result
+  }
+
+  /** The array elements as a new list. */
+  static def toList[T](array: T[]): List[T] {
+    val result = new ArrayList[T]()
+    if array != null {
+      foreach item: T in array { result.add(item) }
+    }
+    return result
+  }
+
+  // ===== List Operations =====
+
+  /** Transforms each element of a list using the given function. */
+  static def map[T, U](list: List[T], f: T -> U): List[U] {
+    val result: List[U] = new ArrayList[U](list.size())
+    foreach element: T in list { result.add(f.call(element)) }
+    return Collections::unmodifiableList(result)
+  }
+
+  /** The elements of a list that match the given predicate. */
+  static def filter[T](list: List[T], predicate: T -> Boolean): List[T] {
+    val result: List[T] = new ArrayList[T]()
+    foreach element: T in list { if predicate.call(element) { result.add(element) } }
+    return Collections::unmodifiableList(result)
+  }
+
+  /**
+   * Combines elements left-to-right: reduce([1,2,3]) { a, b -> a + b }.
+   * Returns null for an empty or null list.
+   */
+  static def reduce[T](list: List[T]?, f: (T, T) -> T): T {
+    if list == null || list.isEmpty() { return null }
+    var acc = list.get(0)
+    for var i = 1; i < list.size(); i++ { acc = f.call(acc, list.get(i)) }
+    return acc
+  }
+
+  /** Reduces a list to a single value, starting from `initial`. */
+  static def reduce[T, U](list: List[T], initial: U, f: (U, T) -> U): U {
+    var result = initial
+    foreach element: T in list { result = f.call(result, element) }
+    return result
+  }
+
+  /** Folds elements left-to-right from an initial value. */
+  static def fold[T, R](list: List[T]?, initial: R, f: (R, T) -> R): R {
+    var acc = initial
+    if list != null {
+      foreach item: T in list { acc = f.call(acc, item) }
+    }
+    return acc
+  }
+
+  /** Performs an action for each element in a list. */
+  static def forEach[T](list: List[T], action: T -> ?): void {
+    foreach element: T in list { action.call(element) }
+  }
+
+  /** The first element of a list, or null if the list is empty. */
+  static def first[T](list: List[T]): T = if list.isEmpty() { null } else { list.get(0) }
+
+  /** The last element of a list, or null if the list is empty. */
+  static def last[T](list: List[T]): T = if list.isEmpty() { null } else { list.get(list.size() - 1) }
+
+  /** The first element matching the predicate, or null if none does. */
+  static def find[T](list: List[T], predicate: T -> Boolean): T {
+    foreach element: T in list { if predicate.call(element) { return element } }
+    return null
+  }
+
+  /** True if any element matches the predicate. */
+  static def any[T](list: List[T], predicate: T -> Boolean): Boolean {
+    foreach element: T in list { if predicate.call(element) { return true } }
+    return false
+  }
+
+  /** True if every element matches the predicate; true for an empty list. */
+  static def all[T](list: List[T], predicate: T -> Boolean): Boolean {
+    foreach element: T in list { if !predicate.call(element) { return false } }
+    return true
+  }
+
+  /** True if no element matches the predicate. */
+  static def none[T](list: List[T], predicate: T -> Boolean): Boolean = !any(list, predicate)
+
+  /** How many elements match the predicate. */
+  static def count[T](list: List[T], predicate: T -> Boolean): Int {
+    var count = 0
+    foreach element: T in list { if predicate.call(element) { count += 1 } }
+    return count
+  }
+
+  /** The first `n` elements of a list: the list itself when it has no more than that. */
+  static def take[T](list: List[T], n: Int): List[T] {
+    if n <= 0 { return List::of() }
+    if n >= list.size() { return list }
+    return Collections::unmodifiableList(new ArrayList[T](list.subList(0, n)))
+  }
+
+  /** A list without its first `n` elements: the list itself when `n` is not positive. */
+  static def drop[T](list: List[T], n: Int): List[T] {
+    if n <= 0 { return list }
+    if n >= list.size() { return List::of() }
+    return Collections::unmodifiableList(new ArrayList[T](list.subList(n, list.size())))
+  }
+
+  /** A new list with the elements in reverse order. */
+  static def reverse[T](list: List[T]): List[T] {
+    val result: List[T] = new ArrayList[T](list)
+    Collections::reverse(result)
+    return Collections::unmodifiableList(result)
+  }
+
+  /** Returns a new list sorted by the given key: names.sortedBy { s -> s.length() } */
+  static def sortedBy[T](list: List[T]?, key: T -> ?): List[T] {
+    val copy = new ArrayList[T](list ?: Collections::emptyList())
+    Collections::sort(copy, (a: T, b: T) -> compareKeys(key.call(a), key.call(b)))
+    return copy
+  }
+
+  /**
+   * Returns a new list sorted by the given key in DESCENDING order:
+   * people.sortedByDescending { p -> p.age() }
+   */
+  static def sortedByDescending[T](list: List[T]?, key: T -> ?): List[T] {
+    val copy = new ArrayList[T](list ?: Collections::emptyList())
+    Collections::sort(copy, (a: T, b: T) -> compareKeys(key.call(b), key.call(a)))
+    return copy
+  }
+
+  /** A new list with the comparable elements in ascending order. */
+  static def sorted[T extends Comparable[T]](list: List[T]): List[T] {
+    val result: List[T] = new ArrayList[T](list)
+    Collections::sort(result)
+    return Collections::unmodifiableList(result)
+  }
+
+  /** The distinct elements of a list, in first-seen order. */
+  static def distinct[T](list: List[T]): List[T] {
+    val result: List[T] = new ArrayList[T]()
+    val seen: Set[T] = new HashSet[T]()
+    foreach element: T in list { if seen.add(element) { result.add(element) } }
+    return Collections::unmodifiableList(result)
+  }
+
+  /**
+   * Joins a list's elements into a string separated by `separator`:
+   * `["a", "b", "c"].mkString(", ")` -> `"a, b, c"`.
+   */
+  static def mkString[T](list: List[T], separator: String): String {
+    val sb = new StringBuilder()
+    var first = true
+    foreach element: T in list {
+      if !first { sb.append(separator) }
+      sb.append(element)
+      first = false
+    }
+    return sb.toString()
+  }
+
+  /** Joins a list's elements into a string with no separator. */
+  static def mkString[T](list: List[T]): String = mkString(list, "")
+
+  /** Alias for `mkString(list, separator)`. */
+  static def join[T](list: List[T], separator: String): String = mkString(list, separator)
+
+  /** The smallest element of a non-empty list of comparable elements. */
+  static def min[T extends Comparable[T]](list: List[T]): T {
+    if list.isEmpty() { throw new NoSuchElementException("min of empty list") }
+    return Collections::min(list)
+  }
+
+  /** The largest element of a non-empty list of comparable elements. */
+  static def max[T extends Comparable[T]](list: List[T]): T {
+    if list.isEmpty() { throw new NoSuchElementException("max of empty list") }
+    return Collections::max(list)
+  }
+
+  /** The smallest element, or null for an empty list (where `min` throws). */
+  static def minOrNull[T extends Comparable[T]](list: List[T]): T =
+    if list.isEmpty() { absent[T]() } else { Collections::min(list) }
+
+  /** The largest element, or null for an empty list (where `max` throws). */
+  static def maxOrNull[T extends Comparable[T]](list: List[T]): T =
+    if list.isEmpty() { absent[T]() } else { Collections::max(list) }
+
+  /**
+   * The elements keyed by index, in order: `["a", "b"].withIndex()` is `{0=a, 1=b}`, so
+   * `foreach (i, x) in xs.withIndex() { ... }` walks each index with its element. The
+   * result is unmodifiable.
+   */
+  static def withIndex[T](list: List[T]): Map[Int, T] {
+    val result: Map[Int, T] = new LinkedHashMap[Int, T]()
+    var i = 0
+    foreach element: T in list {
+      result.put(i, element)
+      i += 1
+    }
+    return Collections::unmodifiableMap(result)
+  }
+
+  /** Like map, with each element's index: `xs.mapIndexed { i, x -> x + i }`. */
+  static def mapIndexed[T, R](list: List[T], mapper: (Int, T) -> R): List[R] {
+    val result: List[R] = new ArrayList[R](list.size())
+    var i = 0
+    foreach element: T in list {
+      result.add(mapper.call(i, element))
+      i += 1
+    }
+    return Collections::unmodifiableList(result)
+  }
+
+  /** Calls `action` with each index and element, in order. */
+  static def forEachIndexed[T](list: List[T], action: (Int, T) -> ?): void {
+    var i = 0
+    foreach element: T in list {
+      action.call(i, element)
+      i += 1
+    }
+  }
+
+  /**
+   * Indexes the elements by a key: `["apple", "cat"].associateBy { w -> w.length() }` is
+   * `{5=apple, 3=cat}`. A later element replaces an earlier one with the same key; keys
+   * keep first-seen order. The result is unmodifiable.
+   */
+  static def associateBy[T, K](list: List[T], keySelector: T -> K): Map[K, T] {
+    val result: Map[K, T] = new LinkedHashMap[K, T]()
+    foreach element: T in list { result.put(keySelector.call(element), element) }
+    return Collections::unmodifiableMap(result)
+  }
+
+  /** The index of the first element matching the predicate, or -1 if none does. */
+  static def indexOfFirst[T](list: List[T], predicate: T -> Boolean): Int {
+    var i = 0
+    foreach element: T in list {
+      if predicate.call(element) { return i }
+      i += 1
+    }
+    return -1
+  }
+
+  /** The first element of a list, or null if the list is empty (alias for `first`). */
+  static def head[T](list: List[T]): T = first(list)
+
+  /** All but the first element of a non-empty list. */
+  static def tail[T](list: List[T]): List[T] {
+    if list.isEmpty() { throw new NoSuchElementException("tail of empty list") }
+    return drop(list, 1)
+  }
+
+  /** The longest leading run of elements satisfying `predicate`. */
+  static def takeWhile[T](list: List[T], predicate: T -> Boolean): List[T] {
+    val result: List[T] = new ArrayList[T]()
+    foreach element: T in list {
+      if !accepts(predicate, element) { break }
+      result.add(element)
+    }
+    return Collections::unmodifiableList(result)
+  }
+
+  /** The list with its longest leading run satisfying `predicate` removed. */
+  static def dropWhile[T](list: List[T], predicate: T -> Boolean): List[T] {
+    var i = 0
+    foreach element: T in list {
+      if !accepts(predicate, element) { break }
+      i += 1
+    }
+    return drop(list, i)
+  }
+
+  /** Flattens a list of lists into a single list. */
+  static def flatten[T](list: List[List[T]]): List[T] {
+    val result: List[T] = new ArrayList[T]()
+    foreach inner: List[T] in list { result.addAll(inner) }
+    return Collections::unmodifiableList(result)
+  }
+
+  /** Maps each element to a list and flattens the result. */
+  static def flatMap[T, U](list: List[T], f: T -> List[U]): List[U] {
+    val result: List[U] = new ArrayList[U]()
+    foreach element: T in list { result.addAll(f.call(element)) }
+    return Collections::unmodifiableList(result)
+  }
+
+  /**
+   * Monadic bind for lists: an alias for `flatMap`, so `do[List] { x <- xs; ... }`
+   * works through the do-notation desugaring.
+   */
+  static def bind[T, U](list: List[T], f: T -> List[U]): List[U] = flatMap(list, f)
+
+  /**
+   * Zips two lists into a list of pairs, each a list of two elements. The longer list's
+   * remaining elements are left out.
+   */
+  static def zip[T, U](list1: List[T], list2: List[U]): List[List[Object]] {
+    val size = Math::min(list1.size(), list2.size())
+    val result: List[List[Object]] = new ArrayList[List[Object]](size)
+    for var i = 0; i < size; i++ {
+      val pair: List[Object] = new ArrayList[Object](2)
+      pair.add(list1.get(i))
+      pair.add(list2.get(i))
+      result.add(Collections::unmodifiableList(pair))
+    }
+    return Collections::unmodifiableList(result)
+  }
+
+  /** Groups elements by a key function: a map from each key, in first-seen order, to its elements. */
+  static def groupBy[T, K](list: List[T], keySelector: T -> K): Map[K, List[T]] {
+    val groups: Map[K, List[T]] = new LinkedHashMap[K, List[T]]()
+    foreach element: T in list {
+      groups.computeIfAbsent(keySelector.call(element), (k) -> new ArrayList[T]()).add(element)
+    }
+    // Make the inner lists immutable
+    groups.replaceAll((k, group) -> Collections::unmodifiableList(group))
+    return Collections::unmodifiableMap(groups)
+  }
+
+  /** Splits a list by a predicate into two lists: [matching, non-matching]. */
+  static def partition[T](list: List[T], predicate: T -> Boolean): List[List[T]] {
+    val matching: List[T] = new ArrayList[T]()
+    val nonMatching: List[T] = new ArrayList[T]()
+    foreach element: T in list {
+      if predicate.call(element) { matching.add(element) } else { nonMatching.add(element) }
+    }
+    return List::of(Collections::unmodifiableList(matching), Collections::unmodifiableList(nonMatching))
+  }
+
+  /** A new list with the elements of both lists. */
+  static def concat[T](list1: List[T], list2: List[T]): List[T] {
+    val result: List[T] = new ArrayList[T](list1.size() + list2.size())
+    result.addAll(list1)
+    result.addAll(list2)
+    return Collections::unmodifiableList(result)
+  }
+
+  /**
+   * The `+` operator on two lists: `[1, 2] + [3]` is `[1, 2, 3]`.
+   * Same as `concat`; neither operand is changed.
+   */
+  static def plus[T](list1: List[T], list2: List[T]): List[T] = concat(list1, list2)
+
+  /** The number of elements in a collection. */
+  static def size[T](collection: Collection[T]): Int = collection.size()
+
+  /** True if the collection has no elements. */
+  static def isEmpty[T](collection: Collection[T]): Boolean = collection.isEmpty()
+
+  /** True if the collection has at least one element. */
+  static def isNotEmpty[T](collection: Collection[T]): Boolean = !collection.isEmpty()
+
+  /** True if the collection contains the given element. */
+  static def contains[T](collection: Collection[T], element: T): Boolean = collection.contains(element)
+
+  // ===== Map Operations =====
+
+  /** The value at `key`, or null if the map has none. */
+  static def get[K, V](map: Map[K, V], key: K): V = map.get(key)
+
+  /** The value at `key`, or `defaultValue` if the map does not contain the key. */
+  static def getOrDefault[K, V](map: Map[K, V], key: K, defaultValue: V): V = map.getOrDefault(key, defaultValue)
+
+  /** The keys of a map as a list. */
+  static def keys[K, V](map: Map[K, V]): List[K] = Collections::unmodifiableList(new ArrayList[K](map.keySet()))
+
+  /** The values of a map as a list. */
+  static def values[K, V](map: Map[K, V]): List[V] = Collections::unmodifiableList(new ArrayList[V](map.values()))
+
+  /** True if the map contains the given key. */
+  static def containsKey[K, V](map: Map[K, V], key: K): Boolean = map.containsKey(key)
+
+  /** A new map with the same keys and `f` of each value. */
+  static def mapValues[K, V, U](map: Map[K, V], f: V -> U): Map[K, U] {
+    val result: Map[K, U] = new LinkedHashMap[K, U]()
+    foreach e in map.entrySet() { result.put(e.getKey(), f.call(e.getValue())) }
+    return Collections::unmodifiableMap(result)
+  }
+
+  /** A new map with only the entries whose key and value `predicate` accepts. */
+  static def filterMap[K, V](map: Map[K, V], predicate: (K, V) -> Boolean): Map[K, V] {
+    val result: Map[K, V] = new LinkedHashMap[K, V]()
+    foreach e in map.entrySet() {
+      if predicate.call(e.getKey(), e.getValue()) { result.put(e.getKey(), e.getValue()) }
+    }
+    return Collections::unmodifiableMap(result)
+  }
+
+  // ===== Set Operations =====
+
+  /** A new set with the elements of both sets. */
+  static def union[T](set1: Set[T], set2: Set[T]): Set[T] {
+    val result: Set[T] = new LinkedHashSet[T](set1)
+    result.addAll(set2)
+    return Collections::unmodifiableSet(result)
+  }
+
+  /** A new set with the elements present in both sets. */
+  static def intersection[T](set1: Set[T], set2: Set[T]): Set[T] {
+    val result: Set[T] = new LinkedHashSet[T](set1)
+    result.retainAll(set2)
+    return Collections::unmodifiableSet(result)
+  }
+
+  /** A new set with the elements of `set1` that are not in `set2`. */
+  static def difference[T](set1: Set[T], set2: Set[T]): Set[T] {
+    val result: Set[T] = new LinkedHashSet[T](set1)
+    result.removeAll(set2)
+    return Collections::unmodifiableSet(result)
+  }
+
+  /** The unique elements of a list as a set, in first-seen order. */
+  static def toSet[T](list: List[T]): Set[T] = Collections::unmodifiableSet(new LinkedHashSet[T](list))
+
+  /** The elements of a set as a list. */
+  static def toList[T](set: Set[T]): List[T] = Collections::unmodifiableList(new ArrayList[T](set))
+
+  // ===== Slices of a List =====
+
+  /**
+   * Splits a list into consecutive chunks of at most `size` elements (the last chunk may
+   * be smaller). A non-positive size yields an empty list.
+   * Useful for batching: `items.chunked(100)`.
+   */
+  static def chunked[T](list: List[T]?, size: Int): List[List[T]] {
+    val result: List[List[T]] = new ArrayList[List[T]]()
+    if list == null || size <= 0 { return result }
+    for var i = 0; i < list.size(); i += size {
+      result.add(new ArrayList[T](list.subList(i, Math::min(i + size, list.size()))))
+    }
+    return result
+  }
+
+  /**
+   * Sliding windows of `size` consecutive elements, advancing one element at a time.
+   * Fewer than `size` elements yields an empty list.
+   */
+  static def windowed[T](list: List[T]?, size: Int): List[List[T]] {
+    val result: List[List[T]] = new ArrayList[List[T]]()
+    if list == null || size <= 0 { return result }
+    for var i = 0; i + size <= list.size(); i++ {
+      result.add(new ArrayList[T](list.subList(i, i + size)))
+    }
+    return result
+  }
+
+  /**
+   * Safe sublist from `from` (inclusive) to `to` (exclusive), clamping both bounds into
+   * range; an empty list when the range is empty.
+   */
+  static def slice[T](list: List[T]?, from: Int, to: Int): List[T] {
+    if list == null { return new ArrayList[T]() }
+    val lo = Math::max(0, from)
+    val hi = Math::min(list.size(), to)
+    if lo >= hi { return new ArrayList[T]() }
+    return new ArrayList[T](list.subList(lo, hi))
+  }
+
+  // ===== Aggregation by a Selector =====
+
+  /** Sum of `selector` applied to each element, in double precision; a null value counts as 0. */
+  static def sumBy[T, R extends Number](list: List[T]?, selector: T -> R): Double {
+    var total = 0.0
+    if list == null { return total }
+    foreach item: T in list {
+      val value: R? = selector.call(item)
+      if value != null { total += value.doubleValue() }
+    }
+    return total
+  }
+
+  /** Average of `selector` over the elements, or 0.0 for an empty list. */
+  static def averageBy[T, R extends Number](list: List[T]?, selector: T -> R): Double {
+    if list == null || list.isEmpty() { return 0.0 }
+    return sumBy(list, selector) / list.size()
+  }
+
+  /** The element with the greatest `selector` value, or null if empty. */
+  static def maxBy[T, R extends Number](list: List[T]?, selector: T -> R): T {
+    var best: T = null
+    var bestValue = JDouble::NEGATIVE_INFINITY
+    if list == null { return best }
+    foreach item: T in list {
+      val value: R? = selector.call(item)
+      val d = if value == null { JDouble::NEGATIVE_INFINITY } else { value.doubleValue() }
+      if best == null || d > bestValue {
+        best = item
+        bestValue = d
+      }
+    }
+    return best
+  }
+
+  /** The element with the smallest `selector` value, or null if empty. */
+  static def minBy[T, R extends Number](list: List[T]?, selector: T -> R): T {
+    var best: T = null
+    var bestValue = JDouble::POSITIVE_INFINITY
+    if list == null { return best }
+    foreach item: T in list {
+      val value: R? = selector.call(item)
+      val d = if value == null { JDouble::POSITIVE_INFINITY } else { value.doubleValue() }
+      if best == null || d < bestValue {
+        best = item
+        bestValue = d
+      }
+    }
+    return best
+  }
+
+private:
+  def this { }
+
+  // Null for a `T` bounded to be non-null.
+  static def absent[T](): T {
+    val none: T? = null
+    return none as T
+  }
+
+  // Whether `predicate` accepts `item`; a null answer counts as no.
+  static def accepts[T](predicate: T -> Boolean, item: T): Boolean {
+    val answer: Object? = (predicate as T -> ?).call(item)
+    return true == answer
+  }
+
+  static def compareKeys(a: Object?, b: Object?): Int = (a as Comparable[Object?]).compareTo(b)
+}

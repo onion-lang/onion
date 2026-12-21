@@ -1,0 +1,489 @@
+module onion
+
+import {
+  java.lang.Boolean as JBoolean
+  java.lang.Byte as JByte
+  java.lang.Double as JDouble
+  java.lang.Float as JFloat
+  java.lang.Integer as JInteger
+  java.lang.Long as JLong
+  java.lang.Short as JShort
+  java.util.ArrayList
+  java.util.Arrays
+  java.util.HashSet
+  java.util.LinkedHashMap
+  java.util.LinkedHashSet
+  java.util.List
+  java.util.Map
+  java.util.Set
+}
+
+/**
+ * The runtime half of tool CLIs (issue #358).
+ *
+ * A script whose top level declares tools gets a synthesized `main` that hands
+ * `argv` plus the tools' machine-readable contract (a JSON string built by the
+ * compiler from the declarations) to `dispatch`. Everything the CLI does
+ * (`--contract`, `--help` with types and defaults, subcommand selection,
+ * flag/positional parsing, typed conversion, error reporting) is derived from that
+ * one contract. There is no spec string, no parallel per-type switch, and no
+ * `System.exit` anywhere on this path: failures return an exit code the caller
+ * returns from `main`, which is what makes them testable in-process.
+ *
+ * Contract schema (an array; one entry per tool):
+ *
+ *   [{"tool": "ingest",
+ *     "params": [{"name":"src","type":"String","role":"positional"},
+ *                {"name":"count","type":"Int","role":"flag","default":"3"}],
+ *     "returns": "Int",
+ *     "capabilities": ["read(src)","console"]}]
+ *
+ * Roles: `positional` (required, in order), `flag` (`--name value` or
+ * `--name=value`), `switch` (`--name`, boolean). A defaulted parameter whose flag is
+ * absent yields a null slot in `Result.value`; the synthesized call site evaluates the
+ * default expression in-language, so defaults stay arbitrary expressions, not strings.
+ * A default that is not a literal (e.g. `= 1 + 2`) has no value to quote, so the entry
+ * carries `"defaultComputed":true` instead of a `"default"` key; `--help` and `--plan`
+ * describe it as computed rather than fabricating a value.
+ *
+ * An entry may also carry `"staticOperands"`, present only when the compiler could read
+ * at least one operand off the source (a literal URL's host, a `Proc` command name, a
+ * `System::getenv` variable name, a literal path):
+ *
+ *   "staticOperands": {"net": {"known": ["api.github.com"], "unresolved": false}}
+ *
+ * `known` is a lower bound; `unresolved` is true when some call site of that effect has
+ * an operand the analysis could not determine. `--plan` prints each known operand on its
+ * own line. An `exec` entry may also carry `"commands": [["gh", "pr", "list", null, ...]]`:
+ * each call site's argument vector, null where an argument is not a literal. `--plan`
+ * then prints the whole command instead of the bare name: literal arguments verbatim,
+ * `…` for each run of non-literal ones, cut at 72 characters.
+ */
+final class ToolCli {
+  static val CONVERSION_FAILED: Object = new Object()
+
+public:
+  /** How wide a command may get on a plan line before it is cut with `…`. */
+  internal static val COMMAND_WIDTH: Int = 72
+
+  /** What dispatch decided: either exit with a code, or run tool #tool with values. */
+  static final class Result {
+    val exits: Boolean
+    val code: Int
+    val index: Int
+    val values: Object[]?
+
+    def this(exits: Boolean, code: Int, index: Int, values: Object[]?) {
+      this.exits = exits
+      this.code = code
+      this.index = index
+      this.values = values
+    }
+
+  public:
+    def isExit(): Boolean = exits
+    def exitCode(): Int = code
+    def tool(): Int = index
+    def value(i: Int): Object = (values as Object[])[i]
+
+    internal static def exit(code: Int): Result = new Result(true, code, -1, null)
+    internal static def run(tool: Int, values: Object[]): Result = new Result(false, 0, tool, values)
+  }
+
+  static def dispatch(args: String[], contractJson: String): Result {
+    var parsed: List[Map[String, Object]]? = null
+    try {
+      parsed = Json::parse(contractJson) as List[Map[String, Object]]
+    } catch e: Exception {
+      System::err.println("internal error: malformed tool contract: " + e.getMessage())
+      return Result::exit(70) // EX_SOFTWARE
+    }
+    val tools = parsed as List[Map[String, Object]]
+
+    // Everything after a bare `--` is a value, however it is spelled, so a tool can
+    // be handed an argument that starts with `--` (issue #437). The mode scan below
+    // must stop there too, or `-- --help` would still print help.
+    val given: List[String] = Arrays::asList(args)
+    val marker = given.indexOf("--")
+    val options = if marker < 0 { given } else { given.subList(0, marker) }
+    val literals: List[String] = if marker < 0 { [] } else { given.subList(marker + 1, given.size) }
+
+    // The three modes are mutually exclusive. Picking one by the order the checks
+    // happen to be written in silently discards the other flag the user passed
+    // (issue #439), so collect them and say when more than one arrived.
+    val wantHelp = options.contains("--help") || options.contains("-h")
+    val wantContract = options.contains("--contract")
+    val wantPlan = options.contains("--plan")
+    val modes: List[String] = []
+    if wantHelp { modes.add("--help") }
+    if wantContract { modes.add("--contract") }
+    if wantPlan { modes.add("--plan") }
+    if modes.size > 1 { return fail("only one of " + String::join(", ", modes) + " can be used at a time.") }
+    if wantContract {
+      System::out.println(contractJson)
+      return Result::exit(0)
+    }
+    if wantHelp {
+      System::out.print(help(tools))
+      return Result::exit(0)
+    }
+
+    // Strip `--plan` and the `--` marker. `optionCount` is how many of the surviving
+    // arguments precede the marker: those may be options, the rest are values.
+    var rest: List[String] = new ArrayList[String]()
+    foreach option in options { if option != "--plan" { rest.add(option) } }
+    var optionCount = rest.size
+    rest.addAll(literals)
+
+    var toolIndex = 0
+    val subcommands = tools.size > 1
+    if subcommands {
+      if rest.isEmpty() {
+        System::err.print(help(tools))
+        return Result::exit(1)
+      }
+      toolIndex = indexOfNamed(tools, "tool", rest[0])
+      if toolIndex < 0 { return fail("unknown tool `" + rest[0] + "`. " + toolNames(tools)) }
+      rest = rest.subList(1, rest.size)
+      if optionCount > 0 { optionCount -= 1 } // the subcommand was one of them
+    }
+
+    val tool = tools[toolIndex]
+    val params = paramsOf(tool)
+    val values = new Object[params.size]
+
+    // Index the declared flags/switches; walk argv filling positionals in order.
+    val named: Map[String, Int] = new LinkedHashMap[String, Int]()
+    val positionals: List[Int] = new ArrayList[Int]()
+    foreach i in 0..<params.size {
+      if str(params[i], "role") == "positional" {
+        positionals.add(i)
+      } else {
+        // The parameter's own name and its kebab-case spelling both select it
+        // (`makeSample` answers to `--make-sample` and `--makeSample`). The
+        // compiler rejects two parameters that would share a spelling, so
+        // neither put can shadow another parameter.
+        val pname = str(params[i], "name")
+        named["--" + pname] = i
+        named["--" + Cli::kebab(pname)] = i
+      }
+    }
+
+    var nextPositional = 0
+    var a = 0
+    while a < rest.size {
+      val arg = rest[a]
+      // Past the `--` marker every token is a value, even one spelled like an
+      // option: that is the whole point of the marker (issue #437).
+      if a < optionCount && arg.startsWith("--") {
+        val eq = arg.indexOf("=")
+        val key = if eq >= 0 { arg.substring(0, eq) } else { arg }
+        val inline: String? = if eq >= 0 { arg.substring(eq + 1) } else { null }
+        val found: JInteger? = named[key]
+        if found == null {
+          var note = ""
+          foreach i in positionals {
+            val pname = str(params[i], "name")
+            if Cli::flagMatches(pname, key.substring(2)) {
+              note = " `" + pname + "` is positional: pass the value without `" + key + "`."
+            }
+          }
+          return fail("unknown option `" + key + "` for tool `" + nameOf(tool) + "`." + note + " Try --help.")
+        }
+        val idx = found.intValue()
+        val p = params[idx]
+        if values[idx] != null { return fail("option `" + key + "` was given more than once.") }
+        if str(p, "role") == "switch" {
+          if inline != null { return fail("switch `" + key + "` does not take a value.") }
+          values[idx] = JBoolean::TRUE
+        } else {
+          var raw = inline
+          if raw == null {
+            if a + 1 >= rest.size { return fail("option `" + key + "` needs a value (" + str(p, "type") + ").") }
+            a += 1
+            raw = rest[a]
+          }
+          val converted = convert(raw as String, str(p, "type"))
+          if converted === CONVERSION_FAILED {
+            return fail("option `" + key + "`: `" + raw + "` is not a valid " + str(p, "type") + ".")
+          }
+          values[idx] = converted
+        }
+      } else {
+        if nextPositional >= positionals.size { return fail("unexpected argument `" + arg + "`. Try --help.") }
+        val idx = positionals[nextPositional]
+        nextPositional += 1
+        val p = params[idx]
+        val converted = convert(arg, str(p, "type"))
+        if converted === CONVERSION_FAILED {
+          return fail("argument `" + str(p, "name") + "`: `" + arg + "` is not a valid " + str(p, "type") + ".")
+        }
+        values[idx] = converted
+      }
+      a += 1
+    }
+
+    if nextPositional < positionals.size {
+      val missing: List[String] = []
+      foreach i in positionals.subList(nextPositional, positionals.size) {
+        missing.add("<" + str(params[i], "name") + ": " + str(params[i], "type") + ">")
+      }
+      System::err.println("missing argument" + (if missing.size > 1 { "s " } else { " " }) + String::join(" ", missing))
+      System::err.print(usage(tool, subcommands))
+      return Result::exit(1)
+    }
+    if wantPlan {
+      System::out.print(plan(tool, params, values))
+      return Result::exit(0)
+    }
+    return Result::run(toolIndex, values)
+  }
+
+  /**
+   * A command as a plan line shows it: every literal argument verbatim, and `…` in
+   * place of an argument that is not a literal (null), consecutive holes collapsing
+   * into one: `gh … list --repo onion-lang/onion --search …`. Past `COMMAND_WIDTH`
+   * characters the line is cut and ends in `…`. An argument that is empty or holds
+   * whitespace or a quote is shown single-quoted, so the words stay countable and a
+   * literal `…` argument cannot pass for a hole.
+   */
+  internal static def renderCommand(argv: List[?]): String {
+    val sb = new StringBuilder()
+    var lastWasHole = false
+    foreach a: Object? in argv {
+      if a == null && lastWasHole { continue }
+      if sb.length() > 0 { sb.append(" ") }
+      sb.append(if a == null { "…" } else { shellWord(String::valueOf(a)) })
+      lastWasHole = a == null
+    }
+    if sb.length() > COMMAND_WIDTH {
+      sb.setLength(COMMAND_WIDTH - 1)
+      sb.append("…")
+    }
+    return sb.toString()
+  }
+
+private:
+  def this { }
+
+  static def fail(message: String): Result {
+    System::err.println(message)
+    return Result::exit(1)
+  }
+
+  // ---- the plan: declared capabilities instantiated with bound arguments --------
+
+  static def plan(tool: Map[String, Object], params: List[Map[String, Object]], values: Object[]): String {
+    val sb = new StringBuilder("plan: `" + nameOf(tool) + "` would\n")
+    val caps = listAt(tool, "capabilities")
+    if caps.isEmpty() { sb.append("  perform no effects (pure)\n") }
+    // Operands the compiler read off the source (FRICTION F11): literal hosts,
+    // commands, env-var names and paths. One line per operand, the effect repeated,
+    // printed once per effect. Absent from contracts built before this existed.
+    val staticOps = mapAt(tool, "staticOperands")
+    val staticDone: Set[String] = new HashSet[String]()
+    foreach capability in caps {
+      val cap = String::valueOf(capability)
+      val open = cap.indexOf("(")
+      val bound = open >= 0 && cap.endsWith(")")
+      val effect = if bound { cap.substring(0, open) } else { cap }
+      val operands = mapAt(staticOps, effect)
+      val known = !listAt(operands, "known").isEmpty()
+      if effect == "unknown" {
+        // A plan that quietly omits what it could not characterize is worse
+        // than no plan.
+        sb.append("  unknown  — calls code the analysis cannot characterize; this plan is a lower bound\n")
+      } else if bound {
+        appendLine(sb, effect, boundOperand(cap.substring(open + 1, cap.length() - 1), params, values))
+        // Literal operands of the same effect elsewhere in the body (a fixed log
+        // file next to `write(out)`) are added below the parameter line, which
+        // itself stays exactly as it was.
+        if known && staticDone.add(effect) { appendStaticOperands(sb, effect, operands) }
+      } else if known {
+        // Known operands replace the bare line. A lower bound: when some
+        // call site's operand could not be read, say so on its own line.
+        if staticDone.add(effect) {
+          appendStaticOperands(sb, effect, operands)
+          if JBoolean::TRUE.equals(operands["unresolved"]) { appendLine(sb, effect, "(operand not statically known)") }
+        }
+      } else if effect == "console" || effect == "env" || effect == "clock" || effect == "rand" {
+        // Ambient effects have no operand; a parameterizable one declared bare
+        // has an operand the analysis could not tie down. Say which is which.
+        sb.append("  ").append(effect).append("\n")
+      } else {
+        appendLine(sb, effect, "(operand not statically known)")
+      }
+    }
+    sb.append("(nothing was executed; operands are the arguments the effects are\n")
+    sb.append(" derived from, not necessarily the exact paths or hosts touched)\n")
+    return sb.toString()
+  }
+
+  // The operand of an effect tied to the parameter `paramName`.
+  static def boundOperand(paramName: String, params: List[Map[String, Object]], values: Object[]): String {
+    val idx = indexOfNamed(params, "name", paramName)
+    if idx < 0 { return "(operand not statically known)" }
+    val p = params[idx]
+    val bound = if values[idx] != null {
+      String::valueOf(values[idx])
+    } else if p["default"] != null {
+      p["default"] + " (default)"
+    } else if JBoolean::TRUE.equals(p["defaultComputed"]) {
+      // A non-literal default (e.g. `= 1 + 2`) has no value the contract can
+      // quote: saying so is more honest than fabricating one.
+      "(computed default; exact value determined at call time)"
+    } else {
+      "(unset)"
+    }
+    // The capability ties the effect to a PARAMETER, not to the path the body
+    // finally passes to the effectful call: a body is free to build
+    // `dst + "." + i` out of it, which is what the shipped demo does. So
+    // `write dst = out.txt` read as a promise that the run touches exactly
+    // that path, which nothing checked (issue #425). Say what is known.
+    return "derived from " + paramName + " = " + bound
+  }
+
+  static def appendLine(sb: StringBuilder, effect: String, operand: Object?): void {
+    sb.append("  ").append(pad(effect, 8)).append(operand).append("\n")
+  }
+
+  static def appendStaticOperands(sb: StringBuilder, effect: String, entry: Map[String, Object]): void {
+    val rendered: Set[String] = new LinkedHashSet[String]()
+    foreach command in listAt(entry, "commands") {
+      if command is List { rendered.add(renderCommand(command as List[?])) }
+    }
+    if rendered.isEmpty() {
+      foreach operand in listAt(entry, "known") { appendLine(sb, effect, operand) }
+    } else {
+      foreach command in rendered { appendLine(sb, effect, command) }
+    }
+  }
+
+  static def shellWord(s: String): String {
+    var plain = !s.isEmpty()
+    foreach i in 0..<s.length() {
+      val c = s.charAt(i)
+      if Character::isWhitespace(c) || c == '\'' || c == '"' || c == '…' { plain = false }
+    }
+    return if plain { s } else { "'" + s.replace("'", "'\\''") + "'" }
+  }
+
+  // ---- help / usage, straight from the contract -------------------------------
+
+  static def help(tools: List[Map[String, Object]]): String {
+    val sb = new StringBuilder()
+    val sub = tools.size > 1
+    foreach tool in tools {
+      sb.append(usage(tool, sub))
+      foreach p in paramsOf(tool) {
+        sb.append("  ").append(pad(paramLabel(p), 24)).append(paramDoc(p)).append("\n")
+      }
+      val caps = listAt(tool, "capabilities")
+      if !caps.isEmpty() {
+        val rendered: List[String] = []
+        foreach c in caps { rendered.add(String::valueOf(c)) }
+        sb.append("  requires: ").append(String::join(", ", rendered)).append("\n")
+      }
+      if sub { sb.append("\n") }
+    }
+    sb.append("  ").append(pad("--plan", 24)).append("show what a run would do, without doing it\n")
+    sb.append("  ").append(pad("--contract", 24)).append("print the machine-readable contract\n")
+    sb.append("  ").append(pad("--help, -h", 24)).append("show this help\n")
+    return sb.toString()
+  }
+
+  static def usage(tool: Map[String, Object], sub: Boolean): String {
+    val sb = new StringBuilder("usage: ")
+    sb.append(System::getProperty("onion.cli.script", "<script>"))
+    if sub { sb.append(" ").append(nameOf(tool)) }
+    foreach p in paramsOf(tool) {
+      sb.append(select str(p, "role") {
+        case "positional": " <" + str(p, "name") + ">"
+        case "switch": " [--" + flagName(p) + "]"
+        else: " [--" + flagName(p) + " <" + str(p, "type") + ">]"
+      })
+    }
+    sb.append("\n")
+    return sb.toString()
+  }
+
+  static def paramLabel(p: Map[String, Object]): String = select str(p, "role") {
+    case "positional": "<" + str(p, "name") + ">"
+    case "switch": "--" + flagName(p)
+    else: "--" + flagName(p) + " <" + str(p, "type").toLowerCase() + ">"
+  }
+
+  /** The spelling `--help` and usage show for a flag: kebab-case (FRICTION F13). */
+  static def flagName(p: Map[String, Object]): String = Cli::kebab(str(p, "name"))
+
+  static def paramDoc(p: Map[String, Object]): String {
+    val typeName = str(p, "type")
+    if p["default"] != null { return typeName + " (default: " + p["default"] + ")" }
+    if JBoolean::TRUE.equals(p["defaultComputed"]) { return typeName + " (default: computed at call time)" }
+    return typeName
+  }
+
+  // `s` padded to `width` columns; one that fills them still gets a space after it.
+  static def pad(s: String, width: Int): String =
+    if s.length() >= width { s + " " } else { s + " ".repeat(width - s.length()) }
+
+  static def toolNames(tools: List[Map[String, Object]]): String {
+    val names: List[String] = []
+    foreach tool in tools { names.add(nameOf(tool)) }
+    return "Tools: " + String::join(", ", names)
+  }
+
+  // ---- conversion --------------------------------------------------------------
+
+  static def convert(raw: String, typeName: String): Object {
+    try {
+      select typeName {
+      case "String": return raw
+      case "Int": return JInteger::valueOf(raw.trim())
+      case "Long": return JLong::valueOf(raw.trim())
+      case "Double": return JDouble::valueOf(raw.trim())
+      case "Float": return JFloat::valueOf(raw.trim())
+      case "Char": if raw.length() == 1 { return Character::valueOf(raw.charAt(0)) }
+      case "Short": return JShort::valueOf(raw.trim())
+      case "Byte": return JByte::valueOf(raw.trim())
+      case "Boolean":
+        val word = raw.trim().toLowerCase()
+        if word == "true" { return JBoolean::TRUE }
+        if word == "false" { return JBoolean::FALSE }
+      }
+    } catch e: NumberFormatException {
+      // Not a number: the caller reports it.
+    }
+    return CONVERSION_FAILED
+  }
+
+  // ---- tiny typed views over the parsed contract -------------------------------
+
+  static def nameOf(tool: Map[String, Object]): String = str(tool, "tool")
+
+  // The index of the entry whose `key` reads `name`, or -1.
+  static def indexOfNamed(entries: List[Map[String, Object]], key: String, name: String): Int {
+    foreach i in 0..<entries.size { if str(entries[i], key) == name { return i } }
+    return -1
+  }
+
+  static def paramsOf(tool: Map[String, Object]): List[Map[String, Object]] {
+    val v: Object? = tool["params"]
+    return if v == null { new ArrayList[Map[String, Object]]() } else { v as List[Map[String, Object]] }
+  }
+
+  static def mapAt(m: Map[String, Object], key: String): Map[String, Object] {
+    val v: Object? = m[key]
+    return if v is Map { v as Map[String, Object] } else { new LinkedHashMap[String, Object]() }
+  }
+
+  static def listAt(m: Map[String, Object], key: String): List[Object] {
+    val v: Object? = m[key]
+    return if v == null { new ArrayList[Object]() } else { v as List[Object] }
+  }
+
+  static def str(m: Map[String, Object], key: String): String {
+    val v: Object? = m[key]
+    return if v == null { "" } else { String::valueOf(v) }
+  }
+}

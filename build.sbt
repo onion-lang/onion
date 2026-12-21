@@ -46,7 +46,7 @@ lazy val stage0 = (project in file("bootstrap/stage0")).settings(
 lazy val updateSeed = taskKey[Unit]("Makes this build's onion jar the stage 0 seed")
 
 @transient
-lazy val stage0Classes = taskKey[File]("Compiles src/main/onion with the pinned released compiler")
+lazy val stage0Classes = taskKey[File]("Compiles src/main/onion with the checked-in seed")
 
 @transient
 lazy val dist = taskKey[Unit]("Builds a runnable distribution under target/dist")
@@ -97,9 +97,9 @@ def isScalaRuntime(file: File): Boolean = {
     name.startsWith("scala3-compiler_")
 }
 
-inline def manifestExtra(artifact: File, classpath: Classpath) = {
+inline def manifestExtra(classpath: Classpath) = {
   val converter = fileConverter.value
-  val libs = classpath.map(_.data).map(converter.toPath).map(_.toFile).filter(isArchive) :+ artifact
+  val libs = classpath.map(_.data).map(converter.toPath).map(_.toFile).filter(isArchive)
   val mf = new Manifest
   mf.getMainAttributes.put(Attributes.Name.CLASS_PATH, libs.map("lib/" + _.getName).mkString(" "))
   Package.JarManifest(mf)
@@ -185,7 +185,7 @@ lazy val onionSettings = Seq(
   // before javacc's IO.delete ran and a regenerate-from-scratch tripped over the
   // already-scanned (now removed) files. Keep only the hand-written source roots.
   Compile / unmanagedSourceDirectories  := {
-    Seq((Compile / javaSource).value, (Compile / scalaSource).value)
+    Seq((Compile / javaSource).value)
   },
   scalacOptions ++= Seq("-encoding", "utf8", "-unchecked", "-deprecation", "-feature", "-language:implicitConversions", "-language:existentials"),
   javacOptions ++= Seq("-sourcepath", "src.lib", "-Xlint:unchecked", "--release", "17"),
@@ -334,9 +334,8 @@ lazy val onionSettings = Seq(
   },
   Compile / packageBin / packageOptions := {
     val opts = (Compile / packageBin / packageOptions).value
-    val a = fileConverter.value.toPath((Compile / packageBin / artifactPath).value).toFile
     val cp = (Runtime / dependencyClasspath).value
-    opts :+ manifestExtra(a, cp)
+    opts :+ manifestExtra(cp)
   },
   updateSeed := {
     val jar = fileConverter.value.toPath((Compile / packageBin).value).toFile

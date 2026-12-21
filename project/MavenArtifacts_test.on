@@ -1,0 +1,58 @@
+import {
+  java.nio.file.Files
+  java.nio.file.Path
+  java.util.jar.JarFile
+  onion.test.FunSuite
+}
+
+class MavenArtifactsSpec extends FunSuite {
+  def checkJar(file: Path, entries: List[String]): void {
+    try (val jar = new JarFile(file.toFile())) {
+      foreach entry in entries { assert(jar.getEntry(entry) != null, file + " lacks " + entry) }
+      val names = jar.entries()
+      while names.hasMoreElements() {
+        val name = names.nextElement().getName()
+        assert(!name.endsWith(".tasty") && !name.endsWith(".scala") && !name.startsWith("scala/"), name)
+        if file.toString().endsWith("-sources.jar") { assert(!name.endsWith(".class"), name) }
+      }
+    }
+  }
+
+public:
+  def this(root: Path, version: String) {
+    foreach moduleName in ["onion", "onion-llm"] {
+      val directory = root.resolve("org/onion-lang").resolve(moduleName).resolve(version)
+      val stem = moduleName + "-" + version
+      val core = moduleName == "onion"
+
+      test(moduleName + " Maven metadata") {
+        val pom = Files::readString(directory.resolve(stem + ".pom"))
+        foreach fragment in ["<groupId>org.onion-lang</groupId>", "<artifactId>" + moduleName + "</artifactId>",
+                             "<version>" + version + "</version>", "<licenses>", "<scm>", "<developers>"] {
+          assert(pom.contains(fragment), fragment)
+        }
+        assert(!pom.contains("scala-library") && !pom.contains("coursier"))
+        if core {
+          assert(pom.contains("<artifactId>ivy</artifactId>"))
+          assert(!pom.contains("anthropic-java"))
+        } else {
+          assert(pom.contains("<artifactId>anthropic-java</artifactId>"))
+          assert(pom.contains("<scope>provided</scope>"))
+        }
+      }
+
+      test(moduleName + " binary, sources and API reference") {
+        val binary = if core { "onion/tools/CompilerFrontend.class" } else { "onion/llm/Claude.class" }
+        checkJar(directory.resolve(stem + ".jar"), [binary])
+        val sources = if core {
+          ["onion/IO.java", "onion/test/FunSuite.on", "onion/tools/OnionCompilerFrontend.on"]
+        } else { ["onion/llm/Claude.java"] }
+        checkJar(directory.resolve(stem + "-sources.jar"), sources)
+        val doc = if core { "onion/IO.html" } else { "onion/llm/Claude.html" }
+        checkJar(directory.resolve(stem + "-javadoc.jar"), ["index.html", doc])
+      }
+    }
+  }
+}
+
+new MavenArtifactsSpec(Path::of(args[0]), args[1]).run()

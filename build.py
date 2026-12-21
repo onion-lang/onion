@@ -9,6 +9,8 @@ import tempfile
 from urllib.request import urlopen
 from zipfile import ZipFile
 
+from project import maven
+
 ROOT = Path(__file__).resolve().parent
 OUT = ROOT / "target" / "standalone"
 CACHE = OUT / "dependencies"
@@ -163,29 +165,54 @@ def test_llm(work, compiler, offline):
     repo = OUT / "repository/org/onion-lang/onion-llm" / version
     repo.mkdir(parents=True, exist_ok=True)
     shutil.copyfile(jar, repo / f"onion-llm-{version}.jar")
-    sdk = next(p.name for p in deps if p.match("anthropic-java-[0-9]*.jar"))
-    revision = sdk.removeprefix("anthropic-java-").removesuffix(".jar")
-    (repo / f"onion-llm-{version}.pom").write_text(f"""<project xmlns="http://maven.apache.org/POM/4.0.0">
-  <modelVersion>4.0.0</modelVersion>
-  <groupId>org.onion-lang</groupId>
-  <artifactId>onion-llm</artifactId>
-  <version>{version}</version>
-  <dependencies>
-    <dependency>
-      <groupId>com.anthropic</groupId>
-      <artifactId>anthropic-java</artifactId>
-      <version>{revision}</version>
-    </dependency>
-  </dependencies>
-</project>
-""", encoding="utf-8")
+    maven.write_pom(repo / f"onion-llm-{version}.pom", "onion-llm", version, local=True)
+
+
+def maven_artifacts(work, dist, version, offline):
+    compiler = dist / "onion.jar"
+    staging = work / "maven"
+    for name in maven.DESCRIPTIONS:
+        core = name == "onion"
+        dest = staging / "org/onion-lang" / name / version
+        dest.mkdir(parents=True)
+        stem = f"{name}-{version}"
+        binary = compiler if core else OUT / "onion-llm.jar"
+        shutil.copyfile(binary, dest / (stem + ".jar"))
+        maven.write_pom(dest / (stem + ".pom"), name, version)
+        main = MAIN if core else Path("batteries/llm/src/main")
+        roots = [main / "java"]
+        if core:
+            roots.extend([main / "onion", main / "onion-late", work / "generated"])
+        docs = work / (name + "-docs")
+        classpath = [binary, compiler, *dependencies("compile" if core else "llm", offline)]
+        public = [p for p in sources(main / "java", "java")
+                  if not core or "compiler" not in p.relative_to(main / "java").parts]
+        run("java", "-cp", compiler, "onion.tools.ScriptRunner", "project/Javadoc.on",
+            "-quiet", "-Xdoclint:none", "-encoding", "UTF-8",
+            "-classpath", cp(classpath), "-d", docs, *public)
+        for classifier, dirs in (("sources", roots), ("javadoc", [docs])):
+            args = [part for folder in dirs for part in ("-C", folder, ".")]
+            run("java", "--limit-modules", "java.base", "-cp", compiler, "onion.tools.OnionJar",
+                "cf", dest / f"{stem}-{classifier}.jar", *args)
+    run("java", "-cp", compiler, "onion.tools.ScriptRunner",
+        "project/MavenArtifacts_test.on", staging, version)
+    destination = OUT / "maven"
+    if destination.exists():
+        shutil.rmtree(destination)
+    staging.rename(destination)
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("task", choices=["build", "dist", "assembly", "test-onion", "test-bootstrap", "test-java", "test-llm", "test"])
+    parser.add_argument("task", choices=["build", "dist", "assembly", "maven", "test-onion", "test-bootstrap", "test-java", "test-llm", "test"])
     parser.add_argument("--offline", action="store_true")
+    parser.add_argument("--with-maven", action="store_true", help="also verify Maven artifacts after test")
+    parser.add_argument("--version", default="0.0.0-local", help="version for local Maven artifacts")
     args = parser.parse_args()
+    if args.with_maven and args.task != "test":
+        parser.error("--with-maven requires the test task")
+    if not maven.valid_version(args.version):
+        parser.error("expected X.Y.Z or X.Y.Z-qualifier")
     os.chdir(ROOT)
     libs = dependencies("compile", args.offline)
     with tempfile.TemporaryDirectory(dir=OUT) as tmp:
@@ -213,8 +240,10 @@ def main():
                 run("java", "-Xss16m", *options, "-cp", cp([dist / "onion.jar", *dependencies("jdbc", args.offline)]),
                     "onion.tools.OnionCli",
                     "test", "--report-xml", OUT / "onion-tests.xml", cwd=ROOT / "src/test/onion")
-        if args.task in ("test-llm", "test"):
+        if args.task in ("test-llm", "test", "maven"):
             test_llm(work, dist / "onion.jar", args.offline)
+        if args.task == "maven" or args.with_maven:
+            maven_artifacts(work, dist, args.version, args.offline)
 
 
 if __name__ == "__main__":

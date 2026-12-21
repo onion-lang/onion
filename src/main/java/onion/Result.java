@@ -242,7 +242,7 @@ public sealed interface Result<T, E> permits Result.Ok, Result.Err {
     <U> Result<U, E> flatMap(Function1<T, Result<U, E>> f);
 
     /**
-     * Monadic bind used by do-notation: do[Result] '{' x <- res; ... '}'.
+     * Monadic bind used by do-notation: do[Result] '{' x &lt;- res; ... '}'.
      */
     default <U> Result<U, E> bind(Function1<T, Result<U, E>> f) {
         return flatMap(f);

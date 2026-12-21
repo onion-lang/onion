@@ -401,6 +401,9 @@ final class TypingBodyPass(private val typing: Typing, private val unitContext: 
       case term => Some(term)
     }
 
+  def typeClassLiteral(node: AST.ClassLiteral): Option[Term] =
+    methodCallTyping.typeClassLiteral(node)
+
   def typeStaticMethodCall(node: AST.StaticMethodCall, context: LocalContext, expected: Type = null): Option[Term] =
     methodCallTyping.typeStaticMethodCall(node, context, expected)
 

@@ -3244,6 +3244,24 @@ private:
 
   /** The `Type::member` alternatives, in the grammar's order; falls through to `primaryRest`. */
   def staticAccessPrimary(): AST.Expression {
+    if isBasicKind(kind(1)) && kind(2) == K::COLON2 && kind(3) == K::K_CLASS {
+      val ty = boxedClassType()
+      val t = expect(K::COLON2)
+      expect(K::K_CLASS)
+      return new AST.ClassLiteral(p(t), ty)
+    }
+    if isId(kind(1)) && kind(2) == K::DOT && looksLike(() -> { dottedClassType(); expect(K::COLON2); expect(K::K_CLASS) }) {
+      val ty = dottedClassType()
+      val t = expect(K::COLON2)
+      expect(K::K_CLASS)
+      return new AST.ClassLiteral(p(t), ty)
+    }
+    if (isId(kind(1)) || kind(1) == K::FQCN) && kind(2) == K::COLON2 && kind(3) == K::K_CLASS {
+      val ty = classType()
+      val t = expect(K::COLON2)
+      expect(K::K_CLASS)
+      return new AST.ClassLiteral(p(t), ty)
+    }
     if looksLike(() -> { classType(); typeArguments(); expect(K::COLON2) }) {
       val ty = classType()
       val tas = typeArguments()

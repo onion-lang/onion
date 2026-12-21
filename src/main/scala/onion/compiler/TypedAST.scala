@@ -1131,6 +1131,9 @@ object TypedAST {
 
   abstract class ActionStatement(val location: Location)
 
+  /** `Type::class`: loads the class object of `target` (one LDC); its type is `Class[target]`. */
+  class ClassLiteral(location: Location, val target: TypedAST.ClassType, val `type`: TypedAST.Type) extends Term(location)
+
   class RefStaticField(location: Location, val target: TypedAST.ClassType, val field: TypedAST.FieldRef)  extends Term(location) {
 
     def this(target: TypedAST.ClassType, field: TypedAST.FieldRef) = {

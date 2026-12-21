@@ -5,8 +5,6 @@ import java.nio.file.Path
 
 import scala.jdk.CollectionConverters.*
 
-import coursierapi.{Cache, Fetch, Logger, Module, ResolutionParams}
-import coursierapi.error.CoursierError
 
 /**
  * The outcome of resolving a manifest's `[dependencies]`.
@@ -33,6 +31,8 @@ object ResolvedDependencies:
  *
  * Resolution is not a compiler concern, so failures come back as `ProjectError` with
  * coursier's own message, which already names the coordinate it could not find.
+ *
+ * Written in Onion: `OnionProjectRunning.resolve` (src/main/onion-late/onion/tools/project).
  */
 object DependencyResolver:
 
@@ -66,44 +66,5 @@ object DependencyResolver:
   ): Either[ProjectError, ResolvedDependencies] =
     if dependencies.isEmpty then Right(ResolvedDependencies.empty)
     else
-      val cache = progress match
-        case Some(stream) => Cache.create().withLogger(Logger.progressBars(stream))
-        case None         => Cache.create().withLogger(Logger.nop())
-
-      // Declared repositories go *before* the defaults, not after: an internal mirror
-      // should win over Maven Central, and a coordinate that only exists internally
-      // should not cost a public round trip (and a failed one) to discover that. The
-      // defaults are kept rather than replaced, because a project that names a private
-      // repository almost always still wants the public artifacts too.
-      val base = Fetch.create().withCache(cache)
-      val declared = repositories.map(coursierapi.MavenRepository.of(_))
-      val withRepositories =
-        if declared.isEmpty then base
-        else base.withRepositories((declared ++ base.getRepositories.asScala)*)
-      val withDependencies = dependencies.foldLeft(withRepositories) { (acc, dependency) =>
-        acc.addDependencies(
-          coursierapi.Dependency.of(dependency.group, dependency.artifact, dependency.version))
-      }
-      val fetch =
-        if forced.isEmpty then withDependencies
-        else
-          val params = Option(withDependencies.getResolutionParams)
-            .map(ResolutionParams.of(_))
-            .getOrElse(ResolutionParams.create())
-          withDependencies.withResolutionParams(forced.foldLeft(params) { (acc, pin) =>
-            acc.forceVersion(Module.of(pin.group, pin.artifact), pin.version)
-          })
-
-      try
-        val result = fetch.fetchResult()
-        val coordinates = result.getDependencies.asScala.toSeq.map { resolved =>
-          val module = resolved.getModule
-          s"${module.getOrganization}:${module.getName}:${resolved.getVersion}"
-        }.distinct.sorted
-        Right(ResolvedDependencies(
-          coordinates = coordinates,
-          classpath = result.getFiles.asScala.toSeq.map(_.toPath)
-        ))
-      catch
-        case error: CoursierError =>
-          Left(ProjectError(s"Could not resolve dependencies: ${error.getMessage}", Some(error)))
+      ProjectInOnion.answer(ProjectInOnion.running.resolve(dependencies.asJava, repositories.asJava, progress.orNull,
+        forced.asJava))

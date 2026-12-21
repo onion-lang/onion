@@ -31,6 +31,10 @@ object ScalaInterop {
   def link(placeholder: onion.compiler.TypedAST.TypeVariableType, resolved: onion.compiler.TypedAST.TypeVariableType): Unit =
     placeholder.resolvedParameter = resolved
 
+  /** A wildcard's lower bound: `Some(lower)` when written, even when it did not resolve (null). */
+  def lowerBound(written: Boolean, lower: onion.compiler.TypedAST.Type): Option[onion.compiler.TypedAST.Type] =
+    if (written) Some(lower) else None
+
   /** A by-name argument evaluated from `block`. */
   def byName[A](block: Supplier[A]): () => A = () => block.get()
   def thunk(block: Runnable): () => Unit = () => block.run()

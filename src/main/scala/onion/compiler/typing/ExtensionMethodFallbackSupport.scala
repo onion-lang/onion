@@ -9,7 +9,7 @@ import scala.util.boundary.break
 
 private[compiler] final class ExtensionMethodFallbackSupport(
   typing: Typing,
-  calls: MethodCallTyping
+  calls: CallTypingContext
 ) {
   private val overloadSupport = new CallOverloadSupport(typing, calls)
   private val mentionedNames = new MentionedNames

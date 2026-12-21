@@ -31,7 +31,7 @@ trait ExtensionCalls {
 
 object ExtensionCalls {
   private val chosen: Class[?] = LateClass.load("onion.compiler.typing.OnionExtensionCalls")
-  def create(typing: Typing, calls: MethodCallTyping, base: ExtensionHost, candidates: ExtensionCandidates): ExtensionCalls =
-    chosen.getConstructor(classOf[Typing], classOf[MethodCallTyping], classOf[ExtensionHost], classOf[ExtensionCandidates])
+  def create(typing: Typing, calls: CallTypingContext, base: ExtensionHost, candidates: ExtensionCandidates): ExtensionCalls =
+    chosen.getConstructor(classOf[Typing], classOf[CallTypingContext], classOf[ExtensionHost], classOf[ExtensionCandidates])
       .newInstance(typing, calls, base, candidates).asInstanceOf[ExtensionCalls]
 }

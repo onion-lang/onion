@@ -12,35 +12,13 @@ import scala.jdk.CollectionConverters.*
 
 /**
  * Member selection resolved (`x.name`, `x?.name`): `OnionMemberSelections.on` implements it;
- * [[MethodCallTyping]] delegates to it.
+ * [[CallTypingContext]] delegates to it.
  * Each answer is null where the Scala signature answers None.
  */
 trait MemberSelections {
   def normalizeMemberSelectionTarget(node: AST.MemberSelection, target: Term): ResolvedMemberSelectionTarget
   def normalizeSafeMemberSelectionTarget(node: AST.SafeMemberSelection, target: Term): ResolvedMemberSelectionTarget
   def resolveMemberSelection(node: AST.Node, targetType: ObjectType, name: String, reportErrorIfMissing: Boolean): ResolvedMemberSelection
-}
-
-object MemberSelections {
-  private val chosen: Class[?] = LateClass.load("onion.compiler.typing.OnionMemberSelections")
-  def create(host: MemberSelectionHost): MemberSelections =
-    chosen.getConstructor(classOf[MemberSelectionHost]).newInstance(host).asInstanceOf[MemberSelections]
-}
-
-/**
- * `x?.name` and `x?.m(..)` typed: `OnionSafeNavigations.on` implements it;
- * [[MethodCallTyping]] delegates to it.
- * Each answer is null where the Scala signature answers None.
- */
-trait SafeNavigations {
-  def typeSafeMemberSelection(node: AST.SafeMemberSelection, context: LocalContext): Term
-  def typeSafeMethodCall(node: AST.SafeMethodCall, context: LocalContext, expected: Type): Term
-}
-
-object SafeNavigations {
-  private val chosen: Class[?] = LateClass.load("onion.compiler.typing.OnionSafeNavigations")
-  def create(host: MemberSelectionHost): SafeNavigations =
-    chosen.getConstructor(classOf[MemberSelectionHost]).newInstance(host).asInstanceOf[SafeNavigations]
 }
 
 /**
@@ -51,7 +29,7 @@ object SafeNavigations {
 final class MemberSelectionHost(
   typing: Typing,
   bodyContext: TypingBodyContext,
-  calls: MethodCallTyping
+  calls: CallTypingContext
 ) {
   private lazy val overloadSupport = new CallOverloadSupport(calls.typing, calls)
 

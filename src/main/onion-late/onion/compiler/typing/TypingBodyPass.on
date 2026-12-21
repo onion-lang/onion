@@ -17,7 +17,7 @@ final class TypingBodyPass conforms TypingBody {
   val unit: AST.CompilationUnit
   val bodyContext: TypingBodyContext
   val host: BodyHost
-  val calls: MethodCallTyping
+  val calls: CallTyping
   val assignments: OnionAssignments
   val ops: OnionOperatorTyping
   val construction: OnionConstructionTyping
@@ -52,7 +52,7 @@ public:
     unit = unitContext.unit()
     bodyContext = TypingBodyContext::fromTyping(typing, unitContext)
     host = new BodyHost(bodyContext, this)
-    calls = new MethodCallTyping(typing, bodyContext, this)
+    calls = new CallTyping(typing, bodyContext, this, host)
     assignments = new OnionAssignments(host)
     ops = new OnionOperatorTyping(host)
     construction = new OnionConstructionTyping(new ConstructionHost(typing, bodyContext, this))
@@ -134,17 +134,17 @@ public:
         val m = siblings[i]
         if host.isStaticMember(m.modifier()) && m.arguments().length == 0 {
           val call = new AST.UnqualifiedMethodCall(node.location(), node.name(), java.util.Collections::emptyList(), java.util.Collections::emptyList())
-          return calls.typeUnqualifiedMethodCall(call, context, CallParts::noType())
+          return Option::apply(calls.typeUnqualifiedMethodCall(call, context, CallParts::noType()))
         }
       }
       return Option::empty()
     }
     val target = new AST.CurrentInstance(node.location())
-    return calls.tryMemberSelectionQuiet(new AST.MemberSelection(node.location(), target, node.name()), context)
+    return Option::apply(calls.tryMemberSelectionQuiet(new AST.MemberSelection(node.location(), target, node.name()), context))
   }
 
   def staticMemberSelection(node: AST.StaticMemberSelection): TypedAST.Term {
-    val resolved = CallReachParts::term(calls.typeStaticMemberSelection(node))
+    val resolved = calls.typeStaticMemberSelection(node)
     if resolved is TypedAST.RefStaticField {
       val ref = resolved as TypedAST.RefStaticField
       if !host.isMemberAccessible(ref.field(), bodyContext.definition()) {
@@ -214,7 +214,7 @@ public:
     Option::apply(typeBodies.processGlobalVariableDeclaration(node, context))
 
   def typeMemberSelection(node: AST.MemberSelection, context: LocalContext): Option[TypedAST.Term] =
-    calls.typeMemberSelection(node, context)
+    Option::apply(calls.typeMemberSelection(node, context))
 
   def isValidCast(source: TypedAST.Type, destination: TypedAST.Type): Boolean =
     casts.isValidCast(source, destination)
@@ -257,13 +257,13 @@ public:
 
   // Expression rules used by OnionExpressionDispatch.
   def methodCall(node: AST.MethodCall, context: LocalContext, expected: TypedAST.Type): TypedAST.Term =
-    CallReachParts::term(calls.typeMethodCall(node, context, expected))
+    calls.typeMethodCall(node, context, expected)
   def unqualifiedMethodCall(node: AST.UnqualifiedMethodCall, context: LocalContext, expected: TypedAST.Type): TypedAST.Term =
-    CallReachParts::term(calls.typeUnqualifiedMethodCall(node, context, expected))
+    calls.typeUnqualifiedMethodCall(node, context, expected)
   def memberSelection(node: AST.MemberSelection, context: LocalContext): TypedAST.Term =
-    CallReachParts::term(calls.typeMemberSelection(node, context))
+    calls.typeMemberSelection(node, context)
   def staticMethodCall(node: AST.StaticMethodCall, context: LocalContext, expected: TypedAST.Type): TypedAST.Term =
-    CallReachParts::term(calls.typeStaticMethodCall(node, context, expected))
+    calls.typeStaticMethodCall(node, context, expected)
   def stringInterpolation(node: AST.StringInterpolation, context: LocalContext): TypedAST.Term =
     interpolation.typeInterpolation(node, context)
   def addition(node: AST.Addition, context: LocalContext): TypedAST.Term =
@@ -299,9 +299,9 @@ public:
   def isInstance(node: AST.IsInstance, context: LocalContext): TypedAST.Term =
     casts.typeIsInstance(node, context)
   def safeMemberSelection(node: AST.SafeMemberSelection, context: LocalContext): TypedAST.Term =
-    CallReachParts::term(calls.typeSafeMemberSelection(node, context))
+    calls.typeSafeMemberSelection(node, context)
   def safeMethodCall(node: AST.SafeMethodCall, context: LocalContext, expected: TypedAST.Type): TypedAST.Term =
-    CallReachParts::term(calls.typeSafeMethodCall(node, context, expected))
+    calls.typeSafeMethodCall(node, context, expected)
   def unaryNumeric(node: AST.UnaryExpression, symbol: String, kind: Object, context: LocalContext): TypedAST.Term =
     ops.typeUnaryNumeric(node, symbol, kind, context)
   def unaryBoolean(node: AST.UnaryExpression, symbol: String, kind: Object, context: LocalContext): TypedAST.Term =
@@ -317,9 +317,9 @@ public:
   def postUpdate(node: AST.Expression, term: AST.Expression, symbol: String, kind: Object, context: LocalContext): TypedAST.Term =
     ops.typePostUpdate(node, term, symbol, kind, context)
   def classLiteral(node: AST.ClassLiteral): TypedAST.Term =
-    CallReachParts::term(calls.typeClassLiteral(node))
+    calls.typeClassLiteral(node)
   def superMethodCall(node: AST.SuperMethodCall, context: LocalContext, expected: TypedAST.Type): TypedAST.Term =
-    CallReachParts::term(calls.typeSuperMethodCall(node, context, expected))
+    calls.typeSuperMethodCall(node, context, expected)
   def block(node: AST.BlockExpression, context: LocalContext, expected: TypedAST.Type): TypedAST.Term =
     control.typeBlockExpression(node, context, expected)
   def breakExpression(node: AST.BreakExpression, context: LocalContext): TypedAST.Term =

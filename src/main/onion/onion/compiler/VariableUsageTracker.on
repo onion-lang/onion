@@ -1,25 +1,17 @@
-module onion.compiler.locals
+module onion.compiler
 
 import {
-  onion.compiler.Location
-  onion.compiler.VariableDecl as Declaration
-  onion.compiler.typing.ScalaInterop
   java.util.ArrayList
   scala.collection.mutable.HashMap
   scala.collection.mutable.HashSet
   scala.collection.immutable.Seq as SSeq
 }
 
-final class VariableDecl(val id: String, val site: Location, val parameter: Boolean) extends Declaration() {
-public:
-  def name(): String = id
-  def location(): Location = site
-  def isParameter(): Boolean = parameter
-}
+record VariableDecl(name: String, location: Location, isParameter: Boolean)
 
 /** Keep Scala's hash iteration order for the diagnostics the Scala typer reports. */
 final class VariableUsageTracker {
-  val declarations: HashMap[String, Declaration] = new HashMap[String, Declaration]()
+  val declarations: HashMap[String, VariableDecl] = new HashMap[String, VariableDecl]()
   val usages: HashSet[String] = new HashSet[String]()
 
 public:
@@ -34,14 +26,14 @@ public:
   def recordUsage(name: String): void { usages.add(name) }
   def usedNames(): scala.collection.Set[String] = usages
 
-  def unused(parameters: Boolean): SSeq[Declaration] {
-    val result = new ArrayList[Declaration]()
+  def unused(parameters: Boolean): SSeq[VariableDecl] {
+    val result = new ArrayList[VariableDecl]()
     val it = declarations.valuesIterator()
     while it.hasNext() {
       val d = it.next()
       if d.isParameter() == parameters && d.name() != "_" && !usages.contains(d.name()) { result.add(d) }
     }
-    return ScalaInterop::list(result)
+    return scala.jdk.javaapi.CollectionConverters::asScala(result).toList()
   }
 
   def clear(): void {

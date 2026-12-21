@@ -14,6 +14,7 @@ import onion.compiler.exceptions.CompilationException
  * including desugaring of do notation and recursive rewriting of nested expressions.
  */
 class RewritingSpec extends AnyFunSpec with Diagrams {
+  import RewritingSpec.Patterns
 
   private object Arguments {
     def unapplySeq(args: java.util.List[AST.Expression]): Some[Seq[AST.Expression]] =
@@ -34,8 +35,8 @@ class RewritingSpec extends AnyFunSpec with Diagrams {
       val method = clazz.sectionsList.get(0).membersList.get(0).asInstanceOf[AST.MethodDeclaration]
       // Find the variable declaration with the do expression
       method.block.elementsList.asScala.toList.collectFirst {
-        case AST.LocalVariableDeclaration(_, _, "result", _, init) => init
-        case AST.ReturnExpression(_, result) => result
+        case Patterns.LocalVariableDeclaration(_, _, "result", _, init) => init
+        case Patterns.ReturnExpression(_, result) => result
       }.getOrElse(fail("Could not find do expression in rewritten AST"))
     }
 
@@ -52,7 +53,7 @@ class RewritingSpec extends AnyFunSpec with Diagrams {
 
       val result = extractDoExpression(source)
       result match {
-        case AST.StaticMethodCall(_, typeRef, "successful", Arguments(AST.IntegerLiteral(_, 42, _)), _) =>
+        case Patterns.StaticMethodCall(_, typeRef, "successful", Arguments(Patterns.IntegerLiteral(_, 42, _)), _) =>
           assert(typeRef.desc.toString == "Future")
         case other =>
           fail(s"Expected StaticMethodCall to Future::successful, got: $other")
@@ -72,7 +73,7 @@ class RewritingSpec extends AnyFunSpec with Diagrams {
 
       val result = extractDoExpression(source)
       result match {
-        case AST.StaticMethodCall(_, typeRef, "successful", Arguments(AST.IntegerLiteral(_, 42, _)), _) =>
+        case Patterns.StaticMethodCall(_, typeRef, "successful", Arguments(Patterns.IntegerLiteral(_, 42, _)), _) =>
           assert(typeRef.desc.toString == "Future")
         case other =>
           fail(s"Expected StaticMethodCall to Future::successful, got: $other")
@@ -94,7 +95,7 @@ class RewritingSpec extends AnyFunSpec with Diagrams {
 
       val result = extractDoExpression(source)
       result match {
-        case AST.MethodCall(_, _: AST.UnqualifiedMethodCall, "map", Arguments(closure: AST.ClosureExpression), _) =>
+        case Patterns.MethodCall(_, _: AST.UnqualifiedMethodCall, "map", Arguments(closure: AST.ClosureExpression), _) =>
           assert(closure.argsList.get(0).name == "x")
         case other =>
           fail(s"Expected MethodCall to map, got: $other")
@@ -115,10 +116,10 @@ class RewritingSpec extends AnyFunSpec with Diagrams {
 
       val result = extractDoExpression(source)
       result match {
-        case AST.MethodCall(_, _, "bind", Arguments(outerClosure: AST.ClosureExpression), _) =>
+        case Patterns.MethodCall(_, _, "bind", Arguments(outerClosure: AST.ClosureExpression), _) =>
           assert(outerClosure.argsList.get(0).name == "x")
           outerClosure.body.elementsList.get(0) match {
-            case AST.MethodCall(_, _, "map", Arguments(innerClosure: AST.ClosureExpression), _) =>
+            case Patterns.MethodCall(_, _, "map", Arguments(innerClosure: AST.ClosureExpression), _) =>
               assert(innerClosure.argsList.get(0).name == "y")
             case other =>
               fail(s"Expected nested MethodCall to map, got: $other")
@@ -142,7 +143,7 @@ class RewritingSpec extends AnyFunSpec with Diagrams {
 
       val result = extractDoExpression(source)
       result match {
-        case AST.MethodCall(_, _, "bind", Arguments(closure: AST.ClosureExpression), _) =>
+        case Patterns.MethodCall(_, _, "bind", Arguments(closure: AST.ClosureExpression), _) =>
           assert(closure.argsList.get(0).name == "_unused")
         case other =>
           fail(s"Expected MethodCall to bind with _unused arg, got: $other")
@@ -179,7 +180,7 @@ class RewritingSpec extends AnyFunSpec with Diagrams {
       val result = rewriteExpression(expr)
 
       result match {
-        case AST.Addition(_, AST.IntegerLiteral(_, 1, _), AST.IntegerLiteral(_, 2, _)) =>
+        case Patterns.Addition(_, Patterns.IntegerLiteral(_, 1, _), Patterns.IntegerLiteral(_, 2, _)) =>
           // Success
         case other =>
           fail(s"Expected Addition(1, 2), got: $other")
@@ -193,7 +194,7 @@ class RewritingSpec extends AnyFunSpec with Diagrams {
       val result = rewriteExpression(expr)
 
       result match {
-        case AST.Subtraction(_, AST.IntegerLiteral(_, 10, _), AST.IntegerLiteral(_, 5, _)) =>
+        case Patterns.Subtraction(_, Patterns.IntegerLiteral(_, 10, _), Patterns.IntegerLiteral(_, 5, _)) =>
           // Success
         case other =>
           fail(s"Expected Subtraction(10, 5), got: $other")
@@ -207,7 +208,7 @@ class RewritingSpec extends AnyFunSpec with Diagrams {
       val result = rewriteExpression(expr)
 
       result match {
-        case AST.Assignment(_, AST.Id(_, "x"), AST.IntegerLiteral(_, 42, _)) =>
+        case Patterns.Assignment(_, Patterns.Id(_, "x"), Patterns.IntegerLiteral(_, 42, _)) =>
           // Success
         case other =>
           fail(s"Expected Assignment(x, 42), got: $other")
@@ -221,7 +222,7 @@ class RewritingSpec extends AnyFunSpec with Diagrams {
       val result = rewriteExpression(expr)
 
       result match {
-        case AST.Multiplication(_, AST.Addition(_, _, _), AST.IntegerLiteral(_, 3, _)) =>
+        case Patterns.Multiplication(_, Patterns.Addition(_, _, _), Patterns.IntegerLiteral(_, 3, _)) =>
           // Success
         case other =>
           fail(s"Expected Multiplication(Addition, 3), got: $other")
@@ -240,7 +241,7 @@ class RewritingSpec extends AnyFunSpec with Diagrams {
       val result = rewriteExpression(expr)
 
       result match {
-        case AST.Negate(_, AST.IntegerLiteral(_, 42, _)) =>
+        case Patterns.Negate(_, Patterns.IntegerLiteral(_, 42, _)) =>
           // Success
         case other =>
           fail(s"Expected Negate(42), got: $other")
@@ -252,7 +253,7 @@ class RewritingSpec extends AnyFunSpec with Diagrams {
       val result = rewriteExpression(expr)
 
       result match {
-        case AST.Not(_, AST.BooleanLiteral(_, flag)) if flag.booleanValue() =>
+        case Patterns.Not(_, Patterns.BooleanLiteral(_, flag)) if flag.booleanValue() =>
           // Success
         case other =>
           fail(s"Expected Not(true), got: $other")
@@ -266,7 +267,7 @@ class RewritingSpec extends AnyFunSpec with Diagrams {
       val result = rewriteExpression(expr)
 
       result match {
-        case AST.Negate(_, AST.Negate(_, AST.IntegerLiteral(_, 42, _))) =>
+        case Patterns.Negate(_, Patterns.Negate(_, Patterns.IntegerLiteral(_, 42, _))) =>
           // Success
         case other =>
           fail(s"Expected Negate(Negate(42)), got: $other")
@@ -332,7 +333,7 @@ class RewritingSpec extends AnyFunSpec with Diagrams {
       val result = rewriteExpression(expr)
 
       result match {
-        case AST.IfExpression(_, AST.BooleanLiteral(_, flag), thenB, elseB) if flag.booleanValue() =>
+        case Patterns.IfExpression(_, Patterns.BooleanLiteral(_, flag), thenB, elseB) if flag.booleanValue() =>
           assert(thenB != null)
           assert(elseB != null)
         case other =>
@@ -347,7 +348,7 @@ class RewritingSpec extends AnyFunSpec with Diagrams {
       val result = rewriteExpression(expr)
 
       result match {
-        case AST.IfExpression(_, _, _, elseB) =>
+        case Patterns.IfExpression(_, _, _, elseB) =>
           assert(elseB == null)
         case other =>
           fail(s"Expected IfExpression without else, got: $other")
@@ -364,7 +365,7 @@ class RewritingSpec extends AnyFunSpec with Diagrams {
       val result = rewriteExpression(expr)
 
       result match {
-        case AST.WhileExpression(_, AST.BooleanLiteral(_, flag), bodyBlock) if flag.booleanValue() =>
+        case Patterns.WhileExpression(_, Patterns.BooleanLiteral(_, flag), bodyBlock) if flag.booleanValue() =>
           assert(bodyBlock != null)
         case other =>
           fail(s"Expected WhileExpression, got: $other")
@@ -383,7 +384,7 @@ class RewritingSpec extends AnyFunSpec with Diagrams {
       val result = rewriteExpression(expr)
 
       result match {
-        case AST.ForExpression(_, _, cond, upd, bodyBlock) =>
+        case Patterns.ForExpression(_, _, cond, upd, bodyBlock) =>
           assert(cond != null)
           assert(upd != null)
           assert(bodyBlock != null)
@@ -399,7 +400,7 @@ class RewritingSpec extends AnyFunSpec with Diagrams {
       val result = rewriteExpression(expr)
 
       result match {
-        case AST.ForExpression(_, _, cond, upd, _) =>
+        case Patterns.ForExpression(_, _, cond, upd, _) =>
           assert(cond == null)
           assert(upd == null)
         case other =>
@@ -443,7 +444,7 @@ class RewritingSpec extends AnyFunSpec with Diagrams {
       val result = rewriteExpression(expr)
 
       result match {
-        case AST.MethodCall(_, AST.Id(_, "obj"), "foo", Arguments(_, _), _) =>
+        case Patterns.MethodCall(_, Patterns.Id(_, "obj"), "foo", Arguments(_, _), _) =>
           // Success
         case other =>
           fail(s"Expected MethodCall, got: $other")
@@ -455,7 +456,7 @@ class RewritingSpec extends AnyFunSpec with Diagrams {
       val result = rewriteExpression(expr)
 
       result match {
-        case AST.UnqualifiedMethodCall(_, "foo", Arguments(_, _), _) =>
+        case Patterns.UnqualifiedMethodCall(_, "foo", Arguments(_, _), _) =>
           // Success
         case other =>
           fail(s"Expected UnqualifiedMethodCall, got: $other")
@@ -467,7 +468,7 @@ class RewritingSpec extends AnyFunSpec with Diagrams {
       val result = rewriteExpression(expr)
 
       result match {
-        case AST.StaticMethodCall(_, _, "abs", Arguments(AST.IntegerLiteral(_, -42, _)), _) =>
+        case Patterns.StaticMethodCall(_, _, "abs", Arguments(Patterns.IntegerLiteral(_, -42, _)), _) =>
           // Success
         case other =>
           fail(s"Expected StaticMethodCall, got: $other")
@@ -488,7 +489,7 @@ class RewritingSpec extends AnyFunSpec with Diagrams {
       val result = rewriteExpression(expr)
 
       result match {
-        case AST.ClosureExpression(_, _, _, args, _, body) =>
+        case Patterns.ClosureExpression(_, _, _, args, _, body) =>
           assert(args.get(0).name == "x")
           assert(body != null)
         case other =>
@@ -530,7 +531,7 @@ class RewritingSpec extends AnyFunSpec with Diagrams {
       result.toplevelsList.get(0) match {
         case declaration: AST.ClassDeclaration =>
           declaration.sectionsList.get(0).membersList.get(0) match {
-            case AST.FieldDeclaration(_, _, "x", _, AST.IntegerLiteral(_, 42, _)) =>
+            case Patterns.FieldDeclaration(_, _, "x", _, Patterns.IntegerLiteral(_, 42, _)) =>
               // Success
             case other =>
               fail(s"Expected FieldDeclaration, got: $other")
@@ -550,7 +551,7 @@ class RewritingSpec extends AnyFunSpec with Diagrams {
       val result = rewrite(unit)
 
       result.toplevelsList.get(0) match {
-        case AST.GlobalVariableDeclaration(_, _, "x", _, AST.Addition(_, _, _)) =>
+        case Patterns.GlobalVariableDeclaration(_, _, "x", _, Patterns.Addition(_, _, _)) =>
           // Success - initializer expression was rewritten
         case other =>
           fail(s"Expected GlobalVariableDeclaration with rewritten init, got: $other")
@@ -612,11 +613,78 @@ class RewritingSpec extends AnyFunSpec with Diagrams {
       val returnExpr = testMethod.block.elementsList.asScala.toList.last.asInstanceOf[AST.ReturnExpression]
 
       returnExpr.result match {
-        case AST.StaticMethodCall(_, typeRef, "successful", _, _) =>
+        case Patterns.StaticMethodCall(_, typeRef, "successful", _, _) =>
           assert(typeRef.desc.toString == "Future")
         case other =>
           fail(s"Expected StaticMethodCall to Future::successful, got: $other")
       }
+    }
+  }
+}
+
+
+private object RewritingSpec {
+  // Keep the structural assertions local to the suite that uses them.
+  object Patterns {
+    object Addition {
+      def unapply(n: AST.Addition) = Some((n.location, n.lhs, n.rhs))
+    }
+    object Assignment {
+      def unapply(n: AST.Assignment) = Some((n.location, n.lhs, n.rhs))
+    }
+    object BooleanLiteral {
+      def unapply(n: AST.BooleanLiteral) = Some((n.location, n.value))
+    }
+    object ClosureExpression {
+      def unapply(n: AST.ClosureExpression) = Some((n.location, n.typeRef, n.mname, n.argsList, n.returns, n.body))
+    }
+    object Id {
+      def unapply(n: AST.Id) = Some((n.location, n.name))
+    }
+    object IntegerLiteral {
+      def unapply(n: AST.IntegerLiteral) = Some((n.location, n.value, n.hexEndsInB))
+    }
+    object MethodCall {
+      def unapply(n: AST.MethodCall) = Some((n.location, n.target, n.name, n.argsList, n.typeArgsList))
+    }
+    object Multiplication {
+      def unapply(n: AST.Multiplication) = Some((n.location, n.lhs, n.rhs))
+    }
+    object Negate {
+      def unapply(n: AST.Negate) = Some((n.location, n.term))
+    }
+    object Not {
+      def unapply(n: AST.Not) = Some((n.location, n.term))
+    }
+    object UnqualifiedMethodCall {
+      def unapply(n: AST.UnqualifiedMethodCall) = Some((n.location, n.name, n.argsList, n.typeArgsList))
+    }
+    object StaticMethodCall {
+      def unapply(n: AST.StaticMethodCall) = Some((n.location, n.typeRef, n.name, n.argsList, n.typeArgsList))
+    }
+    object Subtraction {
+      def unapply(n: AST.Subtraction) = Some((n.location, n.lhs, n.rhs))
+    }
+    object ForExpression {
+      def unapply(n: AST.ForExpression) = Some((n.location, n.init, n.condition, n.update, n.block))
+    }
+    object IfExpression {
+      def unapply(n: AST.IfExpression) = Some((n.location, n.condition, n.thenBlock, n.elseBlock))
+    }
+    object LocalVariableDeclaration {
+      def unapply(n: AST.LocalVariableDeclaration) = Some((n.location, n.modifiers, n.name, n.typeRef, n.init))
+    }
+    object ReturnExpression {
+      def unapply(n: AST.ReturnExpression) = Some((n.location, n.result))
+    }
+    object WhileExpression {
+      def unapply(n: AST.WhileExpression) = Some((n.location, n.condition, n.block))
+    }
+    object GlobalVariableDeclaration {
+      def unapply(n: AST.GlobalVariableDeclaration) = Some((n.location, n.modifiers, n.name, n.typeRef, n.init))
+    }
+    object FieldDeclaration {
+      def unapply(n: AST.FieldDeclaration) = Some((n.location, n.modifiers, n.name, n.typeRef, n.init))
     }
   }
 }

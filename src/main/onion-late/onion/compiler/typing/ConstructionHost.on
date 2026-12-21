@@ -12,7 +12,6 @@ import {
   onion.compiler.toolbox.OnionBoxingRules
   onion.compiler.typing.session.TypingBodyContext
   java.util.ArrayList
-  scala.jdk.javaapi.CollectionConverters
 }
 
 // Keep the original declaration's signature while exposing its applied owner.
@@ -161,9 +160,9 @@ public:
   def mapFromDeclaredInUnit(node: AST.TypeNode): TypedAST.Type =
     ScalaInterop::orNull(typing.mapFromDeclared(node))
   def interfacesOf(ct: TypedAST.ClassType): TypedAST.ClassType[] =
-    CollectionConverters::asJava(ct.interfaces()).toArray(new TypedAST.ClassType[0])
+    ct.interfaces().toArray(new TypedAST.ClassType[0])
   def methodsOf(ct: TypedAST.ClassType): TypedAST.Method[] =
-    CollectionConverters::asJava(ct.methods()).toArray(new TypedAST.Method[0])
+    ct.methods().toArray(new TypedAST.Method[0])
   def sameClass(left: TypedAST.ClassType, right: TypedAST.ClassType): Boolean =
     TypeRelations::sameClass(left, right)
   def applied(raw: TypedAST.ClassType, args: TypedAST.Type[]): TypedAST.ClassType =

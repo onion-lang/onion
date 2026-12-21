@@ -10,7 +10,7 @@ import {
   onion.compiler.ContractMode
   onion.compiler.Location
   onion.compiler.SemanticError
-  onion.compiler.TermWalk
+  onion.compiler.OnionTermScans
   onion.compiler.TypedAST
   onion.compiler.Typing
   onion.compiler.contracts.ContractClauses
@@ -44,7 +44,7 @@ final class HistoryWritePass(val typing: Typing?, val dependencies: ClassTable?,
       val loaded = dependencies!!.load(name)
       if loaded.isEmpty() { continue }
       val methods = new HashMap[String, ContractClauses]()
-      foreach method in CollectionConverters::asJava(loaded.get().methods()) {
+      foreach method in loaded.get().methods() {
         if method is AsmRefs.AsmMethodRef {
           val contract = (method as AsmRefs.AsmMethodRef).contract()
           if !contract.isEmpty() { methods.put(method.name(), contract) }
@@ -93,12 +93,12 @@ public:
     val definition = typing!!.table_().classes().getOrNull(className)
     if definition == null { return }
     val removed = definition.historyGuards().remove(new scala.Tuple2[String, String](methodName, clause))
-    if removed.isEmpty() { return }
-    foreach member in CollectionConverters::asJava(definition.methods()) {
+    if removed == null { return }
+    foreach member in definition.methods() {
       if !(member is TypedAST.MethodDefinition) || member.name() != methodName { continue }
       val m = member as TypedAST.MethodDefinition
       val kept = new ArrayList[TypedAST.ActionStatement]()
-      foreach statement in m.block().statements() { if statement !== removed.get() { kept.add(statement) } }
+      foreach statement in m.block().statements() { if statement !== removed { kept.add(statement) } }
       if kept.size() != m.block().statements().length {
         m.setBlock(new TypedAST.StatementBlock(m.block().location(), kept.toArray(new TypedAST.ActionStatement[0])))
       }
@@ -131,7 +131,7 @@ public:
   def descriptor(t: TypedAST.Type): String = Erasure::asmType(t).getDescriptor()
   def superCallIn(t: TypedAST.Term): TypedAST.Method {
     val found = new TypedAST.Method[1]
-    TermWalk::exists(t, false, false, (n: Object) -> {
+    new OnionTermScans().exists(t, false, false, (n: Object) -> {
       if n is TypedAST.CallSuper { found[0] = (n as TypedAST.CallSuper).method(); return true }
       return false
     })

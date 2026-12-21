@@ -1,8 +1,8 @@
 # Self-hosting: the compiler's helpers
 
-The small helpers the whole compiler calls, written in Onion after those in
-[self-hosting.md](self-hosting.md). Most are late sources
-(`src/main/onion-late/onion/compiler/toolbox/` and `src/main/onion-late/onion/compiler/`). Their Scala stand-ins have been removed.
+The compiler uses helpers in `src/main/onion/onion/compiler/` and
+`src/main/onion-late/onion/compiler/`. The seed builds the early helpers
+together with the typed trees. Their Scala stand-ins have been removed.
 
 | Helper | Onion source | Scala stand-in | Forces the stand-in |
 |---|---|---|---|
@@ -30,6 +30,28 @@ without that information falls back to scanning its components.
 | Same class files, errors and warnings as the stand-in | the whole suite with `-Donion.standins=check`: no difference |
 | Same profile text in every format | `ProfileTextParitySpec` |
 | Test suite in English and Japanese locales | `testFull` passes in both |
+
+## Imports and compiler helper APIs
+
+`DefaultStaticImports.on` reads the classpath resource, falling back to
+`java.lang.Math` and `onion.IO` when the resource is missing or empty.
+`ImportItem.on` caches a qualified name or a wildcard prefix. A wildcard in
+the default package has an empty prefix. Onion callers can use `resolve` for
+a nullable result. `matches` still returns a Scala `Option`. `PrimitiveTypeNames`
+gets its names from the same list as the syntax hints.
+
+The following changes affect Scala code that embeds compiler internals.
+
+- Instantiate `ImportItem` and the `GenericModel` records with `new`. These
+  types no longer have Scala case-class companions. `Symbol.apply(name)`
+  still returns the canonical reference for a name.
+- Extend `Processor[A, B, E]` with the environment type as the third argument.
+  This replaces the Scala `type Environment` member. `andThen` runs each
+  step's own environment setup and hooks.
+- `ClassTable` cache methods take a final `() => value` in the same argument
+  list. `SemanticErrorReporter.dropProblemsSince` takes the start index and
+  predicate together. The hint constants are static fields and the hints
+  carrying additional information are records.
 
 ## Sources, diagnostics and typing state
 

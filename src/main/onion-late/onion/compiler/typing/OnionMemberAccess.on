@@ -10,7 +10,6 @@ import {
   onion.compiler.Modifier
   onion.compiler.Typing
   onion.compiler.TypedAST
-  scala.jdk.javaapi.CollectionConverters
 }
 
 /**

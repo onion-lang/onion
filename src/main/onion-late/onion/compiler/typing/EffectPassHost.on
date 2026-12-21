@@ -63,11 +63,11 @@ public:
     EffectText::`instance`.insertIntoContract(json, toolName, fragment)
   def clauseSource(clause: TypedAST.Term): AST.Expression = typing.contractClauseSources().get(clause)
   def annotations(md: TypedAST.MethodDefinition): String[] =
-    CollectionConverters::asJava(md.annotations()).toArray(new String[0])
+    md.annotations().toArray(new String[0])
   def methods(cd: TypedAST.ClassDefinition): TypedAST.Method[] =
-    CollectionConverters::asJava(cd.methods()).toArray(new TypedAST.Method[0])
-  def terms(xs: ScalaSeq[TypedAST.Term]): TypedAST.Term[] =
-    CollectionConverters::asJava(xs).toArray(new TypedAST.Term[0])
+    cd.methods().toArray(new TypedAST.Method[0])
+  def terms(xs: List[TypedAST.Term]): TypedAST.Term[] =
+    xs.toArray(new TypedAST.Term[0])
   def report(error: SemanticError, location: Location, items: Object[]): void =
     typing.report(error, location, ScalaInterop::varargs(items))
   def message(key: String, items: Object[]): String = MessageBundle::apply(key, items)

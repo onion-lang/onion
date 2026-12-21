@@ -1,4 +1,6 @@
 /* ************************************************************** *
+
+import scala.jdk.CollectionConverters.*
  *                                                                *
  * Copyright (c) 2016-, Kota Mizushima, All rights reserved.  *
  *                                                                *
@@ -114,7 +116,7 @@ object Typing {
     for {
       containerName <- _root_.onion.compiler.typing.ExtensionMethodFallbackSupport.BuiltinExtensionContainers
       container <- table.load(containerName)
-      method <- container.methods
+      method <- container.methods.asScala
       if Modifier.isStatic(method.modifier) && Modifier.isPublic(method.modifier) && method.arguments.nonEmpty
     } {
       // A nullable first parameter (`text: String?`, as an Onion-written container declares
@@ -167,7 +169,7 @@ class Typing(config: CompilerConfig) {
   type Dimension = Int
   private[compiler] def split(descriptor: AST.TypeDescriptor): (AST.TypeDescriptor, Dimension) = {
     def loop(target: AST.TypeDescriptor, dimension: Int): (AST.TypeDescriptor, Int) = target match {
-      case AST.ArrayType(component) => loop(component, dimension + 1)
+      case a: AST.ArrayType => loop(a.component, dimension + 1)
       case otherwise => (otherwise, dimension)
     }
     loop(descriptor, 0)
@@ -230,13 +232,13 @@ class Typing(config: CompilerConfig) {
       val seen = scala.collection.mutable.Set[ClassType]()
       def walk(t: ClassType): Boolean = t != null && {
         val raw = rawOf(t)
-        (raw eq definition) || (seen.add(raw) && (walk(raw.superClass) || raw.interfaces.exists(walk)))
+        (raw eq definition) || (seen.add(raw) && (walk(raw.superClass) || raw.interfaces.asScala.exists(walk)))
       }
       walk(from)
     }
     if (reaches(definition.superClass)) definition.setSuperClass(rootClass)
-    val kept = definition.interfaces.filterNot(reaches)
-    if (kept.length != definition.interfaces.length) definition.setInterfaces(kept.toArray)
+    val kept = definition.interfaces.asScala.filterNot(reaches)
+    if (kept.length != definition.interfaces.size) definition.setInterfaces(kept.toArray)
   }
   private val typeNodes: TypeNodeResolution = TypeNodeResolution.create(this)
 
@@ -244,9 +246,9 @@ class Typing(config: CompilerConfig) {
   private[compiler] def dropProvedEnsuresGuard(className: String, methodName: String, location: Location): Unit =
     if (config.contracts == ContractMode.Runtime)
       Option(table_.classes.getOrNull(className)).foreach { definition =>
-        definition.ensuresGuards.remove((methodName, location)).foreach { guards =>
-          definition.methods.collect { case m: MethodDefinition if m.name == methodName && m.location == location => m }.foreach { m =>
-            val kept = m.block.statements.filterNot(st => guards.exists(_ eq st))
+        Option(definition.ensuresGuards.remove((methodName, location))).foreach { guards =>
+          definition.methods.asScala.collect { case m: MethodDefinition if m.name == methodName && m.location == location => m }.foreach { m =>
+            val kept = m.block.statements.filterNot(st => guards.asScala.exists(_ eq st))
             if (kept.length != m.block.statements.length) m.setBlock(new StatementBlock(m.block.location, kept))
           }
         }
@@ -363,11 +365,11 @@ class Typing(config: CompilerConfig) {
   private[compiler] def reportBoundErrorsKeptIn(term: TypedAST.Term): Unit = {
     val kept = currentUnitContext.boundErrorsByTerm
     if (!kept.isEmpty && reportingEnabled) {
-      TermWalk.exists(term, intoClosures = true, intoResources = true) { node =>
+      new OnionTermScans().exists(term, true, true, node => {
         val errors = kept.remove(node)
         if (errors != null) errors.foreach(_())
         kept.isEmpty
-      }
+      })
     }
   }
 
@@ -447,7 +449,7 @@ class Typing(config: CompilerConfig) {
         case t: ClassType if !seen.contains(t) =>
           cyclic.contains(t) || {
             val next = seen + t
-            (Option(t.superClass).toSeq ++ t.interfaces.toSeq).exists(reachesCycle(_, next))
+            (Option(t.superClass).toSeq ++ t.interfaces.asScala.toSeq).exists(reachesCycle(_, next))
           }
         case _ => false
       }
@@ -455,7 +457,7 @@ class Typing(config: CompilerConfig) {
       if (error == SemanticError.METHOD_NOT_FOUND) items match {
         case Seq(receiver, name: String, args*) =>
           // a lookup through the cut supertype edge: the cycle declares the method
-          (touches(receiver) && cyclicDefinitions.exists(_.methods.exists(_.name == name))) ||
+          (touches(receiver) && cyclicDefinitions.exists(_.methods.asScala.exists(_.name == name))) ||
           // or an argument fails only the cut conversion: a same-arity candidate whose
           // mismatched parameters are all cyclic, given arguments that reach the cycle
           (receiver match {

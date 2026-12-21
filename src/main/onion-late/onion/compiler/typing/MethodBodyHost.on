@@ -12,7 +12,7 @@ import {
   onion.compiler.OnionAstScans
   onion.compiler.SemanticError
   onion.compiler.SemanticErrorReporter
-  onion.compiler.TermWalk
+  onion.compiler.OnionTermScans
   onion.compiler.TypedAST
   onion.compiler.Typing
   onion.compiler.WarningCategory
@@ -27,7 +27,7 @@ import {
   java.util.Arrays
   java.util.HashMap
   java.util.HashSet
-  scala.collection.immutable.Set as Names
+  java.util.Set as Names
   scala.collection.mutable.ArrayBuffer
   scala.jdk.javaapi.CollectionConverters
 }
@@ -50,7 +50,7 @@ final class MethodBodyHost(
     foreach arg in args { names.add(arg.name()) }
     return names
   }
-  def namesSet(args: AST.Argument[]): Names[String] = ScalaInterop::set(new HashSet[String](namesOf(args)))
+  def namesSet(args: AST.Argument[]): Names[String] = new HashSet[String](namesOf(args))
   def typeOf(klass: TypedAST.ClassType): TypedAST.Type = CallParts::asType(klass)
   def noString(): String {
     val none: String? = null
@@ -61,13 +61,13 @@ final class MethodBodyHost(
     args[0] = value
     return args
   }
-  def texts(clauses: AST.Expression[]): scala.collection.immutable.List[String] {
+  def texts(clauses: AST.Expression[]): List[String] {
     val strings = new ArrayList[String]()
     foreach clause in clauses {
       val text = ContractText::write(clause)
       if text.isDefined() { strings.add(text.get()) }
     }
-    return ScalaInterop::list(strings)
+    return strings
   }
   def assertsResult(clauses: AST.Expression[]): Boolean {
     foreach clause in clauses {
@@ -216,18 +216,18 @@ public:
 
   // A default sees earlier parameters in unboxed slots. Later names are reserved.
   def defaultContext(method: TypedAST.MethodDefinition, isStatic: Boolean, expr: AST.Expression, args: AST.Argument[], i: Int, prefixTypes: TypedAST.Type[]): LocalContext {
-    val context = LocalContext::apply()
+    val context = new LocalContext()
     if isStatic { context.setStatic(true) }
     context.setMethod(method)
     context.setReassignedNames(bodyContext.assignedNames(expr))
     addClosureAssignedNames(context, expr)
     val elements = new ArrayList[AST.BlockElement]()
     elements.add(expr)
-    context.markAsBoxed(CapturedVariableScanner::scanElements(ScalaInterop::list(elements)))
+    context.markAsBoxed(CapturedVariableScanner::scanElements(elements))
     for var j: Int = 0; j < i && j < prefixTypes.length; j++ { context.addUnboxed(args[j].name(), prefixTypes[j], false) }
     val later = new HashSet[String]()
     for var j: Int = i; j < args.length; j++ { later.add(args[j].name()) }
-    context.`laterParameterNames_$eq`(ScalaInterop::set(later))
+    context.`laterParameterNames_$eq`(later)
     return context
   }
   def typedAssignable(expr: AST.Expression, context: LocalContext, tp: TypedAST.Type): TypedAST.Term {
@@ -261,7 +261,7 @@ public:
     Modifier::SYNTHETIC
   def newMethod(location: Location, modifier: Int, definition: TypedAST.ClassDefinition, name: String, args: TypedAST.Type[], returnType: TypedAST.Type,
                 typeParameters: TypedAST.TypeParameter[]): TypedAST.MethodDefinition =
-    new TypedAST.MethodDefinition(location, modifier, definition, name, args, returnType, null, typeParameters, new TypedAST.ClassType[0], false, ScalaInterop::emptySet())
+    new TypedAST.MethodDefinition(location, modifier, definition, name, args, returnType, null, typeParameters, new TypedAST.ClassType[0], false, TypedAST::emptySet())
   def translate(element: AST.BlockElement, context: LocalContext): TypedAST.ActionStatement =
     pass.translate(element, context)
   def addReturnNode(statement: TypedAST.ActionStatement, returnType: TypedAST.Type): TypedAST.StatementBlock =
@@ -320,7 +320,7 @@ public:
   def addClosureAssignedNames(context: LocalContext, body: AST.Node): void =
     context.addClosureAssignedNames(CapturedVariableScanner::assignedInClosures(body, (n: AST.Node) -> bodyContext.assignedNames(n)))
   def sharedParameters(args: AST.Argument[], body: AST.Node, assigned: Object): Object =
-    CapturedVariableScanner::sharedParameters(ScalaInterop::list(namesOf(args)), body, assigned as Names[String])
+    CapturedVariableScanner::sharedParameters(namesOf(args), body, assigned as Names[String])
   def markAsBoxed(context: LocalContext, names: Object): void =
     context.markAsBoxed(names as Names[String])
   def markCapturedVariables(context: LocalContext, args: AST.Argument[], block: AST.BlockExpression): void =
@@ -465,28 +465,28 @@ public:
   def addLocal(context: LocalContext, name: String, tp: TypedAST.Type): Int =
     context.add(name, tp, false)
   def setPreconditions(method: TypedAST.MethodDefinition, terms: TypedAST.Term[]): void =
-    method.setPreconditions(ScalaInterop::seq(terms))
+    method.setPreconditions(Arrays::asList(terms))
   def setPostconditions(method: TypedAST.MethodDefinition, terms: TypedAST.Term[]): void =
-    method.setPostconditions(ScalaInterop::seq(terms))
+    method.setPostconditions(Arrays::asList(terms))
   def preconditionsOf(method: TypedAST.MethodDefinition): TypedAST.Term[] =
-    CollectionConverters::asJava(method.preconditions()).toArray(new TypedAST.Term[0])
+    method.preconditions().toArray(new TypedAST.Term[0])
   def setAssertsResult(method: TypedAST.MethodDefinition, ensures: AST.Expression[]): void =
     method.setAssertsResult(assertsResult(ensures))
   def invariantsOf(d: TypedAST.ClassDefinition): TypedAST.Term[] =
-    CollectionConverters::asJava(d.invariants()).toArray(new TypedAST.Term[0])
+    d.invariants().toArray(new TypedAST.Term[0])
   def invariantSourcesOf(d: TypedAST.ClassDefinition): AST.Expression[] =
-    CollectionConverters::asJava(d.invariantSources()).toArray(new AST.Expression[0])
+    d.invariantSources().toArray(new AST.Expression[0])
   def historiesOf(d: TypedAST.ClassDefinition): TypedAST.Term[] =
-    CollectionConverters::asJava(d.histories()).toArray(new TypedAST.Term[0])
+    d.histories().toArray(new TypedAST.Term[0])
   def historySourcesOf(d: TypedAST.ClassDefinition): AST.Expression[] =
-    CollectionConverters::asJava(d.historySources()).toArray(new AST.Expression[0])
+    d.historySources().toArray(new AST.Expression[0])
   def setInvariants(d: TypedAST.ClassDefinition, terms: TypedAST.Term[], sources: AST.Expression[]): void {
-    d.setInvariants(ScalaInterop::seq(terms))
-    d.setInvariantSources(ScalaInterop::list(Arrays::asList(sources)))
+    d.setInvariants(Arrays::asList(terms))
+    d.setInvariantSources(Arrays::asList(sources))
   }
   def setHistories(d: TypedAST.ClassDefinition, terms: TypedAST.Term[], sources: AST.Expression[]): void {
-    d.setHistories(ScalaInterop::seq(terms))
-    d.setHistorySources(ScalaInterop::list(Arrays::asList(sources)))
+    d.setHistories(Arrays::asList(terms))
+    d.setHistorySources(Arrays::asList(sources))
   }
   def historyNotPreorder(h: AST.Expression): String {
     val reason: String? = new OnionContractPasses().classifyHistory(h)
@@ -499,9 +499,9 @@ public:
     report(SemanticError::valueOf("HISTORY_NOT_PREORDER"), h, args)
   }
   def interfacesOfClass(d: TypedAST.ClassDefinition): TypedAST.ClassType[] =
-    CollectionConverters::asJava(d.interfaces()).toArray(new TypedAST.ClassType[0])
+    d.interfaces().toArray(new TypedAST.ClassType[0])
   def termExists(term: TypedAST.Term, intoClosures: Boolean, predicate: java.util.function.Predicate[Object]): Boolean =
-    TermWalk::exists(term, intoClosures, false, (n: Object) -> predicate.test(n))
+    new OnionTermScans().exists(term, intoClosures, false, (n: Object) -> predicate.test(n))
   def warnContractNotEnforced(method: TypedAST.MethodDefinition, at: AST.Node, why: String): void {
     bodyContext.warningReporter().setSourceFile(bodyContext.sourceFile())
     bodyContext.warningReporter().report(WarningCategory::ContractNotEnforced, at.location(),
@@ -541,7 +541,7 @@ public:
     val owner = method.classType()
     val flags = AST::M_PRIVATE() | (method.modifier() & AST::M_STATIC())
     val impl = new TypedAST.MethodDefinition(method.location(), flags, owner, method.name() + "$body", method.arguments(),
-      method.returnType(), body, method.typeParameters(), method.throwsTypes(), method.isVararg(), ScalaInterop::emptySet())
+      method.returnType(), body, method.typeParameters(), method.throwsTypes(), method.isVararg(), TypedAST::emptySet())
     impl.setMayContainTry(method.mayContainTry())
     impl.setFrame(context.getContextFrame())
     impl.setArgumentsWithDefaults(method.argumentsWithDefaults())
@@ -585,11 +585,11 @@ public:
     val typed = new TypedAST.IfStatement[guards.length]
     for var i: Int = 0; i < guards.length; i++ { typed[i] = guards[i] as TypedAST.IfStatement }
     val key = new scala.Tuple2[String, Location](method.name(), method.location())
-    definition.ensuresGuards().update(key, ScalaInterop::seq(typed))
+    definition.ensuresGuards().put(key, Arrays::asList(typed))
   }
   def rememberHistoryGuard(definition: TypedAST.ClassDefinition, method: TypedAST.MethodDefinition, source: AST.Expression, guard: TypedAST.ActionStatement): void {
     val key = new scala.Tuple2[String, String](method.name(), ExpressionText::of(source))
-    definition.historyGuards().update(key, guard as TypedAST.IfStatement)
+    definition.historyGuards().put(key, guard as TypedAST.IfStatement)
   }
   def statementOf(term: TypedAST.Term, location: Location): TypedAST.ActionStatement =
     new TypedAST.ExpressionActionStatement(location, term)

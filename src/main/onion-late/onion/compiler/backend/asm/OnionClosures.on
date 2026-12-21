@@ -11,7 +11,6 @@ import {
   org.objectweb.asm.Type as AsmType
   org.objectweb.asm.commons.GeneratorAdapter
   org.objectweb.asm.commons.Method as AsmMethod
-  scala.jdk.javaapi.CollectionConverters
 }
 
 /**
@@ -211,7 +210,7 @@ private:
     foreach method in interfaceType.methods(name) {
       if method.arguments().length == argCount { return method }
     }
-    foreach parent in CollectionConverters::asJava(interfaceType.interfaces()) {
+    foreach parent in interfaceType.interfaces() {
       val found = interfaceMethod(parent, name, argCount)
       if found != null { return found }
     }

@@ -138,7 +138,7 @@ public:
                          definition: TypedAST.ClassDefinition, instances: List[TypedAST.ActionStatement], statics: List[TypedAST.ActionStatement]): void {
     if init == null { return }
     val expression = init as AST.Expression
-    val context = new onion.compiler.locals.LocalContext()
+    val context = new onion.compiler.LocalContext()
     val isStatic = Modifier::isStatic(modifiers)
     context.setStatic(isStatic)
     val fieldType = field.`type`()
@@ -201,7 +201,7 @@ public:
   def this { }
 
   def prepareUnit(host: TopLevelHost, unit: AST.CompilationUnit): PreparedTopLevel {
-    val context = new onion.compiler.locals.LocalContext()
+    val context = new onion.compiler.LocalContext()
     // Top-level `val`/`var` declarations are lowered to static fields, so an uninitialized
     // top-level `val` is allowed (#280 is about locals only).
     host.allowUninitializedLocals(context)

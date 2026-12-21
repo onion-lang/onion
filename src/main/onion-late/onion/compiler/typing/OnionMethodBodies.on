@@ -116,7 +116,7 @@ public:
   }
 
   def prepareMethodContext(method: TypedAST.MethodDefinition, args: AST.Argument[], block: AST.BlockExpression): LocalContext {
-    val context = new onion.compiler.locals.LocalContext()
+    val context = new onion.compiler.LocalContext()
     if host.isStatic(method.modifier()) { context.setStatic(true) }
     context.setMethod(method)
     val arguments = method.arguments()
@@ -198,7 +198,7 @@ public:
   }
 
   def prepareConstructorContext(constructor: TypedAST.ConstructorDefinition, args: AST.Argument[], block: AST.Node): LocalContext {
-    val context = new onion.compiler.locals.LocalContext()
+    val context = new onion.compiler.LocalContext()
     context.setConstructor(constructor)
     val paramTypes = constructor.getArgs()
     if block is AST.BlockExpression { host.markCapturedVariables(context, args, block as AST.BlockExpression) }
@@ -274,7 +274,7 @@ public:
   }
 
   def prepareExtensionContext(staticMethod: TypedAST.MethodDefinition, node: AST.MethodDeclaration, receiverType: TypedAST.Type): LocalContext {
-    val context = new onion.compiler.locals.LocalContext()
+    val context = new onion.compiler.LocalContext()
     context.setStatic(true)
     context.setMethod(staticMethod)
     val block = host.extensionBlockOf(node)
@@ -311,7 +311,7 @@ public:
    */
   def processBodilessDefaults(method: TypedAST.MethodDefinition, args: AST.Argument[]): void {
     if !anyDefault(args) || host.hasPredefined(method) { return }
-    val context = new onion.compiler.locals.LocalContext()
+    val context = new onion.compiler.LocalContext()
     if host.isStatic(method.modifier()) { context.setStatic(true) }
     context.setMethod(method)
     bindAll(context, args, method.arguments(), null)

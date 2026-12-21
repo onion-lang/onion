@@ -33,7 +33,7 @@ public:
   def loadOrNull(pkg: String, simpleName: String): TypedAST.ClassType =
     ScalaInterop::orNull(typing.load(typing.createFQCN(if pkg.isEmpty() { null } else { pkg }, simpleName)))
   def interfacesOf(c: TypedAST.ClassType): java.util.List[TypedAST.ClassType] =
-    CollectionConverters::asJava(c.interfaces())
+    c.interfaces()
   def isSuperType(a: TypedAST.Type, b: TypedAST.Type): Boolean =
     TypedAST.TypeRules::isSuperType(a, b)
   def typeArgumentName(t: TypedAST.Type): String =
@@ -41,7 +41,7 @@ public:
   def sourceForm(t: TypedAST.Type): String =
     onion.compiler.toolbox.OnionTypeForms::sourceForm(t)
   def constraintsOf(tp: TypedAST.TypeParameter): java.util.List[TypedAST.ClassType] =
-    CollectionConverters::asJava(tp.constraints())
+    tp.constraints()
   def lookupLocal(context: LocalContext, name: String): ClosureLocalBinding =
     ScalaInterop::orNull(context.lookupOpt(name))
   def substGet(subst: scala.collection.immutable.Map[String, TypedAST.Type], name: String): TypedAST.Type =

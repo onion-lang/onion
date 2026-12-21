@@ -178,7 +178,7 @@ object TypingGlue {
   /** A type variable's bound, with the variable itself where an F-bound names it. */
   def selfBound(tv: TypeVariableType): Type =
     TypeSubstitution.substituteType(tv.upperBound, Map(tv.name -> tv), Map.empty, defaultToBound = false)
-  def applied(raw: ClassType, arguments: Array[Type]): AppliedClassType = AppliedClassType(raw, arguments.toList)
+  def applied(raw: ClassType, arguments: Array[Type]): AppliedClassType = AppliedClassType(raw, java.util.Arrays.asList(arguments*))
   def isSuperType(left: Type, right: Type): Boolean = TypeRules.isSuperType(left, right)
   def isAssignable(left: Type, right: Type): Boolean = TypeRules.isAssignable(left, right)
   def isSuperTypeByIdentity(left: Type, right: Type): Boolean = TypeRules.isSuperTypeByIdentity(left, right)

@@ -4,7 +4,6 @@ import {
   onion.compiler.AST
   onion.compiler.LocalContext
   onion.compiler.TypedAST
-  scala.jdk.javaapi.CollectionConverters
 }
 
 /** A varargs constructor that takes the arguments spread: its formals and its trailing array type. */

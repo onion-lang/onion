@@ -129,7 +129,7 @@ final class SyntaxHintRules {
   // independent of the found token, to still catch it.
   static val JavaStyleGenericConstructorCall: Pattern = re"\bnew\s+([A-Za-z_][\w.]*)\s*<\s*([^<>]*?)\s*>\s*\("
   // Onion's primitive type keywords, capitalized. `void` stays lowercase in the grammar, so
-  // it is not one. `onion.compiler.PrimitiveTypeNames` (Scala) reads this list, so the
+  // it is not one. `onion.compiler.PrimitiveTypeNames` reads this list, so the
   // "did you mean a primitive?" suggestion of name resolution uses the same names.
   static val PRIMITIVE_TYPE_NAMES: List[String] = ["Int", "Long", "Short", "Byte", "Char", "Float", "Double", "Boolean"]
   static val PrimitiveTypeNames: HashSet[String] = new HashSet[String](PRIMITIVE_TYPE_NAMES)

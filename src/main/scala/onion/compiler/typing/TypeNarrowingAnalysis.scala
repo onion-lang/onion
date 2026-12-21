@@ -74,9 +74,9 @@ private[typing] object TypeNarrowingAnalysis {
    */
   private object NullCheckTarget {
     def unapply(expr: AST.Expression): Option[(String, Boolean)] = expr match {
-      case AST.Id(_, name) => Some((name, false))
-      case AST.MemberSelection(_, AST.CurrentInstance(_), name) => Some((name, true))
-      case AST.CurrentInstance(_) => Some(("this", false))
+      case ref: AST.Id => Some((ref.name, false))
+      case m: AST.MemberSelection if m.target.isInstanceOf[AST.CurrentInstance] => Some((m.name, true))
+      case _: AST.CurrentInstance => Some(("this", false))
       case _ => None
     }
   }

@@ -7,7 +7,6 @@ import {
   java.util.HashMap
   java.util.HashSet
   java.util.regex.Pattern
-  scala.jdk.javaapi.CollectionConverters
 }
 
 /**

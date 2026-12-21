@@ -971,11 +971,6 @@ final class SelectReach {
     foreach x in items { list.add(x) }
     return CollectionConverters::asScala(list).toSeq()
   }
-  static def statementSeq(statements: TypedAST.ActionStatement[]): scala.collection.immutable.Seq[TypedAST.ActionStatement] {
-    val list = new ArrayList[TypedAST.ActionStatement]()
-    foreach s in statements { list.add(s) }
-    return CollectionConverters::asScala(list).toSeq()
-  }
 
 public:
   def this(typing: Typing, bodyContext: TypingBodyContext, body: TypingBody, control: OnionControlExpressions) {
@@ -1030,7 +1025,7 @@ public:
   def reportTyping(error: SemanticError, node: AST.Node, items: Object[]): void {
     typing.report(error, node, seqOf(items))
   }
-  def permittedNames(ct: TypedAST.ClassType): java.util.List[String] = CollectionConverters::asJava(ct.javaPermittedSubclassNames())
+  def permittedNames(ct: TypedAST.ClassType): java.util.List[String] = ct.javaPermittedSubclassNames()
   def isRecordClass(ct: TypedAST.ClassType): Boolean {
     val parent: TypedAST.ClassType? = ct.superClass()
     return parent != null && (parent as TypedAST.Type).name() == "java.lang.Record"
@@ -1118,11 +1113,11 @@ public:
   def negate(a: TypedAST.Term): TypedAST.Term =
     new TypedAST.UnaryTerm(TypedAST.UnaryTerm.Kind::valueOf("NOT"), TypedAST.BasicType::BOOLEAN, a)
   def block(location: Location, statements: TypedAST.ActionStatement[]): TypedAST.ActionStatement =
-    new TypedAST.StatementBlock(location, statementSeq(statements))
+    new TypedAST.StatementBlock(location, java.util.Arrays::asList(statements))
   def guardedBody(location: Location, statements: TypedAST.ActionStatement[]): TypedAST.ActionStatement =
-    new TypedAST.GuardedBody(location, statementSeq(statements))
+    new TypedAST.GuardedBody(location, java.util.Arrays::asList(statements))
   def guardedCaseBlock(location: Location, statements: TypedAST.ActionStatement[]): TypedAST.ActionStatement =
-    new TypedAST.GuardedCaseBlock(location, statementSeq(statements))
+    new TypedAST.GuardedCaseBlock(location, java.util.Arrays::asList(statements))
   def booleanType(): TypedAST.BasicType = TypedAST.BasicType::BOOLEAN
   def intType(): TypedAST.BasicType = TypedAST.BasicType::INT
   def byteType(): TypedAST.BasicType = TypedAST.BasicType::BYTE

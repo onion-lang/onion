@@ -16,7 +16,7 @@ final class MethodCallTyping(
   private val methodInvocationBuilderSupport = new MethodInvocationBuilderSupport(typing, this)
   /** The parts below written in Onion (`OnionMethodCalls.on`). */
   private lazy val onion: MethodCallLogic =
-    MethodCallParts.methodCallLogic(new MethodCallHost(this, bodyContext, methodCallFallbackSupport))
+    MethodCallParts.methodCallLogic(this, bodyContext, methodCallFallbackSupport)
 
   private[typing] def reportDuplicateArgument(node: AST.Node, name: String): Unit =
     onion.reportDuplicateArgument(node, name)

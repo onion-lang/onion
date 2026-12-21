@@ -9,7 +9,7 @@ private[compiler] final class SuperMethodCallSupport(
   calls: MethodCallTyping,
   fallback: MethodCallFallbackSupport
 ) {
-  private val onion: SuperCalls = MethodCallParts.superCalls(new MethodCallHost(calls, bodyContext, fallback))
+  private val onion: SuperCalls = MethodCallParts.superCalls(calls, bodyContext, fallback)
 
   def typeSuperMethodCall(node: AST.SuperMethodCall, context: LocalContext, expected: Type = null): Option[Term] =
     Option(onion.typeSuperMethodCall(node, context, expected))

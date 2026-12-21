@@ -14,14 +14,7 @@ private[compiler] final class StaticImportMethodCallSupport(
   bodyContext: TypingBodyContext,
   calls: MethodCallTyping
 ) {
-  private val onion: StaticImportCalls = MethodCallParts.staticImportCalls(new MethodCallHost(calls, bodyContext, null))
-
-  private sealed trait StaticImportResolution
-  private case class StaticImportResolved(method: Method, term: Term) extends StaticImportResolution
-  private case class StaticImportAmbiguous(first: Method, second: Method) extends StaticImportResolution
-  private case object StaticImportNoMatch extends StaticImportResolution
-  /** The method was chosen but the call could not be built; the error is already reported. */
-  private case object StaticImportFailed extends StaticImportResolution
+  private val onion: StaticImportCalls = MethodCallParts.staticImportCalls(calls, bodyContext)
 
   def resolveStaticImportMethodCall(
     node: AST.UnqualifiedMethodCall,

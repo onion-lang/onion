@@ -8,7 +8,7 @@ private[compiler] final class StaticMethodCallSupport(
   typing: Typing,
   calls: MethodCallTyping
 ) {
-  private val onion: StaticCalls = MethodCallParts.staticCalls(new MethodCallHost(calls, null, null))
+  private val onion: StaticCalls = MethodCallParts.staticCalls(calls)
 
   private def classTypeOf(typeNode: AST.TypeNode): Option[ClassType] =
     typing.mapFrom(typeNode) match {

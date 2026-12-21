@@ -30,9 +30,10 @@ What the Onion code decides:
 
 Notes:
 
-- The Onion code reaches the compiler through `MethodCallHost`, a small Scala class. It turns
-  Scala `Option`, `Either` and the overload choice into values Onion reads, and passes Scala
-  lists and type substitutions through unread.
+- The Onion code reaches the compiler itself, through `MethodCallReach` in the same file; there
+  is no Scala host. What needs Scala shapes (`Option`, `Either`, `Set`, the overload choice,
+  curried builders) comes from `MethodCallGlue`, a stateless Scala object. Scala lists and
+  type substitutions pass through unread.
 - `Type::class` (`typeClassLiteral`, added after this port began) is still Scala only.
 - Callers see the same method shapes as before, so the ports of `MethodCallTyping` and the
   call diagnostics can proceed beside it.

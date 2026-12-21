@@ -9,7 +9,7 @@ private[compiler] final class InstanceMethodCallSupport(
   calls: MethodCallTyping,
   fallback: MethodCallFallbackSupport
 ) {
-  private val onion: InstanceCalls = MethodCallParts.instanceCalls(new MethodCallHost(calls, bodyContext, fallback))
+  private val onion: InstanceCalls = MethodCallParts.instanceCalls(calls, bodyContext, fallback)
 
   def typeMethodCall(node: AST.MethodCall, context: LocalContext, expected: Type = null): Option[Term] =
     Option(onion.typeMethodCall(node, context, expected))

@@ -1,0 +1,53 @@
+module onion.compiler.typing
+
+import {
+  onion.compiler.AST
+  onion.compiler.LocalContext
+  onion.compiler.typing.session.TypingBodyContext
+  java.util.HashSet
+  java.util.function.Supplier
+  scala.jdk.javaapi.CollectionConverters
+}
+
+/** End flow narrowings at the first element that can change the narrowed variable. */
+final class FlowNarrowingGuard {
+  static def clear(context: LocalContext, names: HashSet[String]): void {
+    foreach name in names { context.clearFlowNarrowing(name) }
+  }
+
+  static def unchanged(body: TypingBodyContext, node: AST.Node, names: HashSet[String]): Boolean {
+    val writes = body.assignedNames(node)
+    foreach name in names {
+      if writes.contains(name) { return false }
+    }
+    return true
+  }
+
+public:
+  static def typeElement[A](body: TypingBodyContext, element: AST.Node, context: LocalContext, typeIt: Supplier[A]): A {
+    val narrowed = context.flowNarrowedNames()
+    if narrowed.isEmpty() { return typeIt.get() }
+    val assigned = body.assignedNames(element)
+    val hit = new HashSet[String]()
+    foreach name in CollectionConverters::asJava(narrowed) {
+      if assigned.contains(name) { hit.add(name) }
+    }
+    if hit.isEmpty() { return typeIt.get() }
+
+    // In x = f(x), the old value is still valid on the right. The assignment updates x.
+    if element is AST.Assignment {
+      val assignment = element as AST.Assignment
+      if assignment.lhs() is AST.Id && unchanged(body, assignment.rhs(), hit) { return typeIt.get() }
+    }
+    // Each branch starts with the facts that survived the condition.
+    if element is AST.IfExpression && unchanged(body, (element as AST.IfExpression).condition(), hit) {
+      try {
+        return typeIt.get()
+      } finally {
+        clear(context, hit)
+      }
+    }
+    clear(context, hit)
+    return typeIt.get()
+  }
+}

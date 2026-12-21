@@ -23,6 +23,25 @@ public:
     return new OnionCompiler(config).compileDetailed(files)
   }
 
+  def compileWith(config: CompilerConfig, source: String, file: String): CompilationResult {
+    val inputs = new ArrayList[InputSource]()
+    inputs.add(new StringInputSource(source, file))
+    return new OnionCompiler(config).compileDetailed(inputs)
+  }
+
+  def errorsWith(config: CompilerConfig, source: String, file: String): List[CompileError] =
+    compileWith(config, source, file).allErrors()
+
+  /** Compile several named sources together. */
+  def compileSources(config: CompilerConfig, sources: Map[String, String]): CompilationResult {
+    val inputs = new ArrayList[InputSource]()
+    foreach (name, source) in sources { inputs.add(new StringInputSource(source, name)) }
+    return new OnionCompiler(config).compileDetailed(inputs)
+  }
+
+  def errorsIn(sources: Map[String, String]): List[CompileError] =
+    compileSources(new CompilerConfig(["."], null, "UTF-8", "", 10), sources).allErrors()
+
   def errors(source: String, file: String, limit: Int): List[CompileError] {
     return compileDetailed(source, file, limit).allErrors()
   }

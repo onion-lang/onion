@@ -1,0 +1,86 @@
+import {
+  onion.tools.ShellOutcome
+  regression.ShellSuite
+}
+
+/**
+ * `foreach x in xs { ... }` without a type annotation was a syntax error ("expecting
+ * ':'"), even though the element type is right there in the collection's type and the
+ * `(k, v)` map form already takes no annotation. The loop variable's type is now inferred:
+ * an array's component type, an Iterable's element type, or Object for a raw collection.
+ */
+class ForeachInferredTypeSpec extends ShellSuite {
+  def eval(body: String, prelude: String = ""): ShellOutcome = runScript("""
+#{prelude}
+class Test {
+public:
+  static def main(args: String[]): String {
+    #{body}
+  }
+}
+""", "None")
+
+public:
+  def this {
+    // foreach without a type annotation
+    test("infers the element type of a List") {
+      assertSuccess("6", eval("""var sum = 0
+foreach x in [1, 2, 3] { sum += x }
+return "" + sum"""))
+    }
+
+    test("infers the component type of an array") {
+      assertSuccess("BA", eval("""var out = ""
+foreach w in "b a".split(" ") { out = out + w.toUpperCase() }
+return out"""))
+    }
+
+    test("infers a record element type, so its accessors resolve") {
+      assertSuccess("x1y2", eval("""var out = ""
+foreach p in [new P("x", 1), new P("y", 2)] { out = out + p.name() + p.n() }
+return out""", "record P(name: String, n: Int)"))
+    }
+
+    test("infers through a Map's values()") {
+      assertSuccess("3", eval("""var sum = 0
+foreach v in ["a": 1, "b": 2].values() { sum += v }
+return "" + sum"""))
+    }
+
+    test("nests, inferring a List element of a List") {
+      assertSuccess("6", eval("""var sum = 0
+foreach row in [[1, 2], [3]] { foreach x in row { sum += x } }
+return "" + sum"""))
+    }
+
+    test("binds Object for a raw collection") {
+      assertSuccess("ab", eval("""val raw = (["a", "b"] as java.util.List)
+var out = ""
+foreach o in raw { out = out + o }
+return out"""))
+    }
+
+    test("lets a lambda capture the loop variable") {
+      assertSuccess("1020", eval("""var out = ""
+foreach x in [1, 2] { val f: () -> Int = () -> x * 10
+  out = out + f() }
+return out"""))
+    }
+
+    test("leaves the annotated form unchanged") {
+      assertSuccess("6", eval("""var sum = 0
+foreach x: Int in [1, 2, 3] { sum += x }
+return "" + sum"""))
+    }
+
+    test("still rejects a non-iterable collection") {
+      assertFailure(-1, eval("foreach x in 5 { }\nreturn \"\" "))
+    }
+
+    test("still rejects iterating a Map directly") {
+      assertFailure(-1, eval("foreach e in [\"a\": 1] { }\nreturn \"\" "))
+    }
+  }
+}
+
+new ForeachInferredTypeSpec().run()

@@ -1,0 +1,31 @@
+import {
+  onion.tools.ShellOutcome
+  regression.ShellSuite
+}
+
+/** #2880: a UTF-8 BOM is an encoding marker, so text readers must not return it as text. */
+class FilesBomSpec extends ShellSuite {
+  def run(body: String): ShellOutcome = {
+    val path = (System::getProperty("java.io.tmpdir") + "/onion-bom-2880.txt").replace('\\', '/')
+    runScript("\nclass Test {\npublic:\n  static def main(args: String[]): String {\n    Files::writeText(\"#{path}\", \"\\uFEFFhi\\nj\\n\")\n    #{body}\n  }\n}\n".replace("$p", path), "FilesBom.on")
+  }
+
+public:
+  def this {
+    val p = (System::getProperty("java.io.tmpdir") + "/onion-bom-2880.txt").replace('\\', '/')
+
+    test("readText drops a leading BOM") {
+      assertSuccess("104", run("""return "" + (Files::readText("#{p}").charAt(0) as Int)"""))
+    }
+
+    test("readLines drops a BOM from the first line only") {
+      assertSuccess("hi,j", run("""return Files::readLines("#{p}").join(",")"""))
+    }
+
+    test("file literal text() drops a leading BOM") {
+      assertSuccess("104", run("""return "" + (file("#{p}").text().charAt(0) as Int)"""))
+    }
+  }
+}
+
+new FilesBomSpec().run()

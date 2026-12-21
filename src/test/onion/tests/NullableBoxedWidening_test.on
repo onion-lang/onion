@@ -1,0 +1,39 @@
+import {
+  onion.tools.ShellOutcome
+  regression.ShellSuite
+}
+
+/** `val a: Long? = 5` widens the Int literal before boxing, as `val a: Long = 5` does (#2684). */
+class NullableBoxedWideningSpec extends ShellSuite {
+  def run(decl: String, ret: String, expr: String): ShellOutcome = runScript("""
+class Test {
+public:
+  static def main(args: String[]): #{ret} {
+    #{decl}
+    return #{expr}
+  }
+}
+""", "None")
+
+public:
+  def this {
+    // an Int assigned to a nullable wider numeric
+    test("Long? takes an Int literal") {
+      assertSuccess(5L, run("val a: Long? = 5", "Long", "a ?: 0L"))
+    }
+
+    test("Double? takes an Int literal") {
+      assertSuccess(5.0, run("val d: Double? = 5", "Double", "d ?: 0.0"))
+    }
+
+    test("Long? takes an Int variable") {
+      assertSuccess(7L, run("val i: Int = 7\n    val a: Long? = i", "Long", "a ?: 0L"))
+    }
+
+    test("a var Long? accepts an Int on reassignment") {
+      assertSuccess(3L, run("var a: Long? = null\n    a = 3", "Long", "a ?: 0L"))
+    }
+  }
+}
+
+new NullableBoxedWideningSpec().run()

@@ -1,0 +1,29 @@
+import {
+  onion.compiler.environment.Strings
+  regression.ShellSuite
+}
+
+/**
+ * Issue #285: `Files::writeLines` accepts a `List` argument, not only a
+ * `String[]`, matching `Strings::join` which takes both. The script writes a
+ * List of lines to a temp file and reads it back, returning the line count.
+ */
+class FilesWriteLinesListSpec extends ShellSuite {
+public:
+  def this {
+    test("writes a List of lines and reads them back") {
+      // Forward slashes: a Windows `\` would start an escape inside the Onion string literal.
+      val path = (System::getProperty("java.io.tmpdir") + "/onion-writelines-list-285.txt").replace('\\', '/')
+      val result = runScript("""
+def main(args: String[]): Int {
+  val p = "#{path}"
+  Files::writeLines(p, ["alpha", "beta", "gamma"])
+  return Files::readLines(p).size
+}
+""", "None")
+      assertSuccess(3, result)
+    }
+  }
+}
+
+new FilesWriteLinesListSpec().run()

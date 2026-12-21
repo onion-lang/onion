@@ -20,6 +20,9 @@ public:
   def runScript(script: String, file: String, args: String[]): ShellOutcome =
     shell.run(script, file, args)
 
+  def runScript(script: String, file: String, args: List[String]): ShellOutcome =
+    shell.run(script, file, args.toArray(new String[0]))
+
   def runReadingProperty(key: String, script: String): String {
     val previous = System::clearProperty(key)
     try {

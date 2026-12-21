@@ -1,0 +1,76 @@
+import {
+  onion.tools.ShellOutcome
+  regression.ShellSuite
+}
+
+/**
+ * Overloads that differ only in the arity of a function parameter are chosen by the
+ * lambda's parameter count, the same way for every call and in any order (#2823).
+ * Before, the second call silently reused the first one's overload: a statement
+ * vanished from the program, or a valid lambda got E0101.
+ */
+class LambdaArityOverloadSpec extends ShellSuite {
+  val decls: String = """class A {
+public:
+  static def f(x: Int, g: (Int) -> Int): String = "A1:" + g(x)
+  static def f(x: Int, g: (Int, Int) -> Int): String = "A2:" + g(x, x)
+}
+class B {
+public:
+  def this { }
+  def f(x: Int, g: (Int) -> Int): String = "B1:" + g(x)
+  def f(x: Int, g: (Int, Int) -> Int): String = "B2:" + g(x, x)
+}"""
+
+  def runMain(body: String): ShellOutcome = runScript("""
+#{decls}
+class Main {
+public:
+  static def main(args: String[]): String {
+    val sb = new StringBuilder()
+#{body}
+    return sb.toString()
+  }
+}
+""", "None")
+
+public:
+  def this {
+    // overloads that differ only in a lambda parameter's arity
+    test("pick one-then-two parameters for static calls, keeping both statements") {
+      val result = runMain(
+        "    sb.append(A::f(3) { x -> x + 1 }).append(\",\")\n    sb.append(A::f(3) { x, y -> x * y })")
+      assertSuccess("A1:4,A2:9", result)
+    }
+
+    test("pick two-then-one parameters for static calls, keeping both statements") {
+      val result = runMain(
+        "    sb.append(A::f(3) { x, y -> x * y }).append(\",\")\n    sb.append(A::f(3) { x -> x + 1 })")
+      assertSuccess("A2:9,A1:4", result)
+    }
+
+    test("pick by arity when the results are bound to vals") {
+      val result = runMain(
+        """    val s = A::f(3) { x, y -> x * y }
+    val t = A::f(3) { x -> x + 1 }
+    sb.append(s).append(",").append(t)""")
+      assertSuccess("A2:9,A1:4", result)
+    }
+
+    test("pick by arity for instance calls too") {
+      val result = runMain(
+        """    val b = new B()
+    sb.append(b.f(3) { x -> x + 1 }).append(",")
+    sb.append(b.f(3) { x, y -> x * y }).append(",")
+    sb.append(b.f(3) { x -> x + 1 })""")
+      assertSuccess("B1:4,B2:9,B1:4", result)
+    }
+
+    test("still reports E0101 for a lambda whose arity fits no overload") {
+      val result = runMain("    sb.append(A::f(3) { x, y, z -> x })")
+      assertFailure(-1, result)
+    }
+  }
+}
+
+new LambdaArityOverloadSpec().run()

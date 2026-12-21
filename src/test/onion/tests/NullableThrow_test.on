@@ -1,0 +1,89 @@
+import {
+  onion.compiler.AST
+  onion.compiler.typed.TypeRules
+  regression.ShellSuite
+}
+
+/**
+ * `throw expr` where `expr: E?` (a nullable exception type, never null-checked)
+ * reported the generic "type java.lang.Throwable is expected, but type E? is
+ * used" (E0000) instead of the null-safety error (E0070, NULLABLE_MEMBER_ACCESS)
+ * that every other dereference-like use of a nullable value (member access,
+ * indexing, operators, conditions, array size, try-with-resources, foreach,
+ * destructuring) already reports.
+ *
+ * `BlockElementLowering.translate`'s `AST.ThrowExpression` case checked
+ * `TypeRules.isSuperType(expected, detected)` directly and, on failure, fell
+ * straight into a generic `INCOMPATIBLE_TYPE` report against the original
+ * (still-nullable) detected type -- `isSuperType` always returns `false` when
+ * the right-hand side is a bare `NullableType`, so a nullable throw operand
+ * can never pass the check, even when its inner type does extend Throwable.
+ * Fixed by special-casing a `NullableType` operand up front, before the
+ * `isSuperType` check, and reporting `NULLABLE_MEMBER_ACCESS`.
+ */
+class NullableThrowSpec extends ShellSuite {
+  def errorCodes(src: String): List[String] = {
+    presentCodes(errors(src, "test.on", 10))
+  }
+
+  def program(throwExpr: String): String = """
+import { java.lang.Exception; }
+class Test {
+public:
+  static def main(args: String[]): Int {
+    val e: Exception? = null
+    throw #{throwExpr}
+    return 0
+  }
+}
+"""
+
+public:
+  def this {
+    test("reports E0070, not the generic E0000 fallback, for a nullable throw operand") {
+      val codes = errorCodes(program("e"))
+      assert(codes.contains("E0070"), "expected E0070 in #{codes}")
+      assert(!codes.contains("E0000"), "must not fall back to the generic E0000 message: #{codes}")
+    }
+
+    test("rejects a nullable throw operand at runtime-failure granularity via Shell.Failure(-1)") {
+      assertFailure(-1, runScript(program("e"), "None"))
+    }
+
+    test("still reports the generic E0000 for a genuinely incompatible, non-nullable throw operand") {
+      val codes = errorCodes(
+        """
+class Test {
+public:
+  static def main(args: String[]): Int {
+    val s: String = "3"
+    throw s
+    return 0
+  }
+}
+"""
+      )
+      assert(codes.contains("E0000"), "expected E0000 for a non-nullable incompatible throw operand: #{codes}")
+      assert(!codes.contains("E0070"), "must not claim nullability for a non-nullable throw operand: #{codes}")
+    }
+
+    test("still compiles and throws a genuinely non-null operand typed as nullable") {
+      val codes = errorCodes(
+        """
+import { java.lang.Exception; }
+class Test {
+public:
+  static def main(args: String[]): Int {
+    val e: Exception? = new Exception("boom")
+    throw e!!
+    return 0
+  }
+}
+"""
+      )
+      assert(codes.isEmpty, "expected no errors after `!!`-asserting non-null: #{codes}")
+    }
+  }
+}
+
+new NullableThrowSpec().run()

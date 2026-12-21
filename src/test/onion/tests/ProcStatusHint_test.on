@@ -1,0 +1,41 @@
+import { regression.ShellSuite }
+
+/**
+ * `Proc::capture(...)` returns a `Proc.Result` whose exit code is `status()`. Other
+ * languages call it `exitCode` (Kotlin/Node), `exitValue` (Java), `returncode` (Python),
+ * `exitStatus` (Ruby); each failed with a bare E0005 (#3554). Each now names `status`.
+ */
+class ProcStatusHintSpec extends ShellSuite {
+  def messagesOf(src: String): String = {
+    joinedMessages(errors(src, "test.on", 10), "\n")
+  }
+
+  def program(call: String): String = """import { onion.Proc }
+val r = Proc::capture("true")
+println(r.#{call})
+"""
+
+public:
+  def this {
+    // a foreign exit-code accessor on Proc.Result
+    foreach call in ["exitCode()", "exitValue()", "returncode()", "exitStatus()"] {
+      test("hints at status for r.#{call}") {
+        val msgs = messagesOf(program(call))
+        assert(msgs.contains(": status\n") || msgs.endsWith(": status"), "expected status, got: #{msgs}")
+      }
+    }
+
+    test("the suggested name compiles") {
+      assert(messagesOf(program("status()")).isEmpty)
+    }
+
+    test("leaves the same name on another class alone") {
+      val msgs = messagesOf("""class Foo { public: def this {} }
+println(new Foo().exitCode())
+""")
+      assert(!msgs.contains(": status"), msgs)
+    }
+  }
+}
+
+new ProcStatusHintSpec().run()

@@ -1,0 +1,48 @@
+import { regression.ShellSuite }
+
+/**
+ * The String counterpart of ForeignCollectionNameHintSpec: Kotlin's `reversed`/`padStart`,
+ * Python's `splitlines`/`title`/`find`, JavaScript's `includes`/`trimStart` and the like
+ * failed on a String with no hint or a wrong one (`padEnd` -> `indent`, `len` -> `lines`,
+ * `find` -> `lines`). Each now names the Onion spelling of the same operation.
+ */
+class ForeignStringNameHintSpec extends ShellSuite {
+  def messagesOf(src: String): String = {
+    joinedMessages(errors(src, "test.on", 10), "\n")
+  }
+
+public:
+  def this {
+    val cases = ["reversed()": "reverse", "format(3)": "formatted", "padStart(5, '*')": "padLeft", "padEnd(5, '*')": "padRight", "toUpper()": "upper", "splitWhitespace()": "words", "trimStart()": "stripLeading", "trimEnd()": "stripTrailing", "splitlines()": "lines", "len()": "length", """find("b")""": "indexOf", """includes("b")""": "contains", "title()": "capitalizeWords"]
+
+    // a foreign String method name
+    foreach (call, onionName) in cases {
+      test("hints at #{onionName} for s.#{call}") {
+        val msgs = messagesOf("""val s = "abc"
+println(s.#{call})
+""")
+        assert(msgs.contains(": " + onionName + "\n") || msgs.endsWith(": " + onionName), "expected #{onionName}, got: #{msgs}")
+      }
+    }
+
+    test("every suggested name compiles on a String") {
+      foreach call in ["reverse()", "formatted(3)", "padLeft(5, '*')", "padRight(5, '*')", "upper()", "words()", "stripLeading()", "stripTrailing()", "lines()", "length()", """indexOf("b")""", """contains("b")""", "capitalizeWords()"] {
+        val msgs = messagesOf("""val s = "abc"
+println(s.#{call})
+""")
+        assert(msgs.isEmpty, "expected s.#{call} to compile, got: #{msgs}")
+      }
+    }
+
+    test("does not fire the List table on a String, or the String table on a List") {
+      assert(!messagesOf("""val s = "abc"
+println(s.forall { c -> true })
+""").contains(": all"))
+      assert(!messagesOf("""val xs = [1]
+println(xs.includes(1))
+""").contains(": contains"))
+    }
+  }
+}
+
+new ForeignStringNameHintSpec().run()

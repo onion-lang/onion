@@ -1,0 +1,23 @@
+import { regression.CompilerSuite }
+
+/** `Future::delay(deadline - Timing::millis())` completes at once when the deadline has passed (#2453). */
+class FutureDelayNegativeSpec extends CompilerSuite {
+public:
+  def this {
+    test("delay completes immediately for a zero or negative duration") {
+      foreach ms in [-5L, 0L, JLong::MIN_VALUE] {
+        assertEquals(onion.Future::delay(ms).await(), null)
+        val f = onion.Future::delay(ms)
+        assert(f.isCompleted && f.isSuccess, "delay(#{ms}) should already have succeeded")
+      }
+    }
+
+    test("delay still waits for a positive duration") {
+      val start = System::nanoTime()
+      onion.Future::delay(20L).await()
+      assert(System::nanoTime() - start >= 20000000L)
+    }
+  }
+}
+
+new FutureDelayNegativeSpec().run()

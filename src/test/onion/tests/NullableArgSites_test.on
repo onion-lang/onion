@@ -1,0 +1,101 @@
+import {
+  onion.tools.ShellOutcome
+  regression.ShellSuite
+}
+
+/** An Int argument for a `Long?` slot is widened at every argument site, not
+ *  only `new R(5)` (#2701; #2684 and #2700 fixed two sites one at a time). */
+class NullableArgSitesSpec extends ShellSuite {
+  def run(decls: String, ret: String, expr: String): ShellOutcome = runScript("""
+#{decls}
+class Test {
+public:
+  static def main(args: String[]): #{ret} {
+    return #{expr}
+  }
+}
+""", "None")
+
+public:
+  def this {
+    // an Int argument for a Long? parameter
+    test("a superclass constructor call widens it") {
+      val d = "class P(val v: Long?)\nclass Q extends P(5)"
+      assertSuccess(5L, run(d, "Long", "(new Q()).v ?: 0L"))
+    }
+
+    test("a this(...) delegation widens it") {
+      val d = """class P {
+public:
+  val v: Long?
+  def this(v: Long?) { this.v = v }
+  def this: this(5) { }
+}"""
+      assertSuccess(5L, run(d, "Long", "(new P()).v ?: 0L"))
+    }
+
+    test("a named copy widens it") {
+      val d = "record N(a: Int, b: Long?)"
+      assertSuccess(9L, run(d, "Long", "(new N(1, 2L).copy(b = 9)).b() ?: 0L"))
+    }
+
+    test("a constructor call with a lambda argument widens it") {
+      val d = "record R(x: Long?, f: (Int) -> Int)"
+      assertSuccess(5L, run(d, "Long", "(new R(5, (y) -> y + 1)).x() ?: 0L"))
+    }
+
+    // super(..)/this(..) adapt their arguments the way `new` does, so a plain
+    // primitive slot is widened too, not only a boxed one (panel on #2703).
+
+    // an Int argument for a plain Long parameter
+    test("an Int argument for a plain Long parameter: a superclass constructor call widens it") {
+      val d = "class P2(val v: Long)\nclass Q2 extends P2(5)"
+      assertSuccess(5L, run(d, "Long", "(new Q2()).v"))
+    }
+
+    test("an Int argument for a plain Long parameter: a this(...) delegation widens it") {
+      val d = """class P {
+public:
+  val v: Long
+  def this(v: Long) { this.v = v }
+  def this: this(5) { }
+}"""
+      assertSuccess(5L, run(d, "Long", "(new P()).v"))
+    }
+
+    test("a superclass constructor call with a Double slot widens it") {
+      val d = "class P3(val v: Double)\nclass Q3 extends P3(2)"
+      assertSuccess(2.0, run(d, "Double", "(new Q3()).v"))
+    }
+
+    // The lambda-argument constructor paths adapt each argument through the
+    // same step as `new P(5)` (panel on #2703: they only boxed).
+    test("a constructor call with an untyped lambda argument widens it") {
+      val d = "record R(x: Long, f: (Int) -> Int)"
+      assertSuccess(6L, run(d, "Long", "(new R(5, (y) -> y + 1)).x() + 1L"))
+    }
+
+    test("a constructor call with a typed lambda argument widens it") {
+      val d = "record R(x: Long, f: (Int) -> Int)"
+      assertSuccess(6L, run(d, "Long", "(new R(5, (y: Int) -> y + 1)).x() + 1L"))
+    }
+
+    test("a constructor call with a lambda argument and a Double slot widens it") {
+      val d = "record R(x: Double, f: (Int) -> Int)"
+      assertSuccess(5.0, run(d, "Double", "(new R(5, (y) -> y + 1)).x()"))
+    }
+
+    test("a class constructor call with a lambda argument widens it") {
+      val d = "class K(val x: Long, val f: (Int) -> Int)"
+      assertSuccess(5L, run(d, "Long", "(new K(5, (y) -> y + 1)).x"))
+    }
+
+    // an Int argument for a generic parent's type-argument slot
+    test("a superclass constructor call widens it to the type argument") {
+      val d = "class Box[T](val v: T)\nclass LB extends Box[Long?](5)"
+      assertSuccess(5L, run(d, "Long", "(new LB()).v ?: 0L"))
+    }
+  }
+}
+
+new NullableArgSitesSpec().run()

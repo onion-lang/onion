@@ -1,0 +1,171 @@
+import {
+  onion.compiler.Named
+  onion.tools.ShellOutcome
+  regression.ShellSuite
+}
+
+class ConstructorDelegationNamedArgumentSpec extends ShellSuite {
+  val base: String = """class A {
+  val s: String
+public:
+  def this(a: Int = 1, b: Int = 2) { s = "" + a + b }
+  def this(t: String) : this(b = 8, a = 4) { }
+  def show(): String = s
+}
+"""
+
+  def run(decls: String, expr: String): ShellOutcome = runScript("""#{base}
+#{decls}
+class Main {
+public:
+  static def main(args: String[]): String = #{expr}
+}
+""", "None")
+
+  def runAlone(src: String): ShellOutcome = runScript(src, "None")
+
+public:
+  def this {
+    // Named arguments in a constructor delegation
+    test("binds `extends A(b = 7, a = 3)` by name") {
+      assertSuccess("37", run("class C(x: Int) extends A(b = 7, a = 3)", "new C(1).show()"))
+    }
+
+    test("binds `: this(b = 8, a = 4)` by name") {
+      assertSuccess("48", run("", """new A("s").show()"""))
+    }
+
+    test("fills an omitted parameter from its default") {
+      assertSuccess("17", run("class C(x: Int) extends A(b = 7)", "new C(1).show()"))
+    }
+
+    test("fills a default for `: this(...)`") {
+      val decls = """class G {
+  val s: String
+public:
+  def this(a: Int = 1, b: Int = 2) { s = "" + a + b }
+  def this(t: String) : this(b = 5) { }
+  def show(): String = s
+}
+"""
+      assertSuccess("15", run(decls, """new G("t").show()"""))
+    }
+
+    test("computes a default from the arguments before it") {
+      val decls = """class H {
+  val s: String
+public:
+  def this(a: Int = 1, b: Int = a * 10) { s = "" + a + "," + b }
+  def show(): String = s
+}
+class K extends H(a = 3)
+"""
+      assertSuccess("3,30", run(decls, "new K().show()"))
+    }
+
+    test("mixes positional and named arguments") {
+      assertSuccess("95", run("class C extends A(9, b = 5)", "new C().show()"))
+    }
+
+    test("passes a constructor parameter by name") {
+      assertSuccess("26", run("class C(x: Int) extends A(b = x, a = 2)", "new C(6).show()"))
+    }
+
+    test("binds by name for a generic parent") {
+      val decls = """class Box[T] {
+  val v: T
+  val n: Int
+public:
+  def this(v: T, n: Int = 0) { this.v = v; this.n = n }
+  def show(): String = "" + v + n
+}
+class IntBox extends Box[Int](n = 2, v = 5)
+"""
+      assertSuccess("52", run(decls, "new IntBox().show()"))
+    }
+
+    test("rejects an unknown name") {
+      assertFailure(-1, run("class C extends A(z = 7)", "new C().show()"))
+    }
+
+    test("rejects a name given twice") {
+      assertFailure(-1, run("class C extends A(b = 1, b = 2)", "new C().show()"))
+    }
+
+    test("rejects a field read in a named delegation argument (E0090)") {
+      val decls = """class F {
+  val f: Int = 3
+public:
+  def this(a: Int = 1, b: Int = 2) { }
+  def this(s: String) : this(b = f) { }
+}
+"""
+      assertFailure(-1, run(decls, "\"x\""))
+    }
+
+    // Panel block at 4b9d347: a constructor's parameter names were only known once its body
+    // was typed, so a named delegation to one declared later failed with E0043.
+
+    // A named delegation to a constructor declared later
+    test("binds `: this(z = 1, w = 2)` to the primary constructor") {
+      val src = """class R(val z: Int, val w: Int) {
+public:
+  def this() : this(w = 2, z = 1) { }
+}
+class Main {
+public:
+  static def main(args: String[]): String { val q = new R(); return "" + q.z + q.w }
+}
+"""
+      assertSuccess("12", runAlone(src))
+    }
+
+    test("fills the primary constructor's default") {
+      val src = """class R(val z: Int, val w: Int = 9) {
+public:
+  def this() : this(z = 1) { }
+}
+class Main {
+public:
+  static def main(args: String[]): String { val q = new R(); return "" + q.z + q.w }
+}
+"""
+      assertSuccess("19", runAlone(src))
+    }
+
+    test("binds `extends A(b = 7, a = x)` when A comes after the subclass") {
+      val src = """class C(x: Int) extends B(b = 7, a = x) {
+}
+class B {
+  val s: String
+public:
+  def this(a: Int, b: Int) { s = "" + a + b }
+  def show(): String = s
+}
+class Main {
+public:
+  static def main(args: String[]): String = new C(3).show()
+}
+"""
+      assertSuccess("37", runAlone(src))
+    }
+
+    test("binds `: this(q = 1L, r = 4)` written above its target") {
+      val src = """class K {
+  val s: String
+public:
+  def this(t: String) : this(r = 4, q = 1L) { }
+  def this(q: Long, r: Int) { s = "" + q + r }
+  def show(): String = s
+}
+class Main {
+public:
+  static def main(args: String[]): String = new K("t").show()
+}
+"""
+      assertSuccess("14", runAlone(src))
+    }
+  }
+}
+
+new ConstructorDelegationNamedArgumentSpec().run()

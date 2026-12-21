@@ -1,0 +1,57 @@
+import {
+  onion.tools.ShellOutcome
+  regression.ShellSuite
+}
+
+/**
+ * Follow-ups from a review of #2271 and #2268:
+ *  - A boxed argument to a static method overloaded on int and Object
+ *    (`String::valueOf(boxed)`, a user's `static def f(x: Object)` / `f(x: Int)`) was still
+ *    E0006; #2271 had fixed only instance calls. It now picks the Object overload too.
+ *  - An unannotated `foreach` over a value whose type is a type variable bounded by an
+ *    Iterable (`[T extends Iterable[Int]]`) bound the loop variable as Object; it now takes
+ *    the bound's element type.
+ */
+class ReviewTypingFollowUpSpec extends ShellSuite {
+  def eval(body: String, prelude: String = ""): ShellOutcome = runScript("""
+#{prelude}
+class Test {
+public:
+  static def main(args: String[]): String {
+    #{body}
+  }
+}
+""", "None")
+
+public:
+  def this {
+    // a boxed argument to a static int/Object overload
+    test("String::valueOf on a boxed Integer") {
+      assertSuccess("3", eval("val v: java.lang.Integer = 3\nreturn String::valueOf(v)"))
+    }
+
+    test("a user class's static overloads") {
+      assertSuccess("objint", eval("val v: java.lang.Integer = 3\nreturn K::f(v) + K::f(4)",
+        """class K {
+public:
+  static def f(x: Object): String = "obj"
+  static def f(x: Int): String = "int"
+}"""))
+    }
+
+    // an unannotated foreach over a type-variable collection
+    test("takes the bound's element type") {
+      assertSuccess("6", eval("""return "" + Sum::total([1, 2, 3])""",
+        """class Sum {
+public:
+  static def total[T extends Iterable[Int]](t: T): Int {
+    var s = 0
+    foreach v in t { s += v }
+    return s
+  }
+}"""))
+    }
+  }
+}
+
+new ReviewTypingFollowUpSpec().run()

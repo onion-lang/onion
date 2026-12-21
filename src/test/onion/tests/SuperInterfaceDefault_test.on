@@ -1,0 +1,182 @@
+import {
+  onion.tools.ShellOutcome
+  regression.ShellSuite
+}
+
+/**
+ * `super.m()` reaching an interface default method.
+ *
+ *  - #2675: a class that conforms to a trait or interface directly could not reach its
+ *    default at all (E0005 that listed the method as available). Java writes this
+ *    `I.super.m()`; Onion's `super.m()` now falls back to the class's own interfaces when
+ *    the superclass chain has no such method.
+ *  - #2702: a default reached through an abstract superclass compiled, then threw
+ *    IncompatibleClassChangeError, because the call named the interface as a class method.
+ */
+class SuperInterfaceDefaultSpec extends ShellSuite {
+  def run(code: String): ShellOutcome = runScript(code, "None")
+
+  def errorCodes(code: String): List[String] = {
+    val result = compileDetailed(code, "Test.on", 10)
+    assert(result.hasErrors, "expected a compile error")
+    presentCodes(result.allErrors)
+  }
+
+public:
+  def this {
+    // super.m() on a class that conforms to the interface directly (#2675)
+    test("reaches a trait's default method") {
+      assertSuccess("HELLO", run(
+        """trait Greeter {
+  def greet(): String = "hello"
+}
+class Loud conforms Greeter {
+public:
+  def this {}
+  override def greet(): String = super.greet().toUpperCase()
+}
+class Main { public: static def main(args: String[]): String { return new Loud().greet() } }"""))
+    }
+
+    test("reaches an interface's default method, with an argument") {
+      assertSuccess(41, run(
+        """interface A { def g(x: Int): Int = x * 10 }
+class C conforms A {
+public:
+  def this {}
+  override def g(x: Int): Int = super.g(x) + 1
+}
+class Main { public: static def main(args: String[]): Int { return new C().g(4) } }"""))
+    }
+
+    test("reaches a default inherited by a direct superinterface") {
+      assertSuccess(41, run(
+        """interface A { def g(x: Int): Int = x * 10 }
+interface B conforms A { }
+class C conforms B {
+public:
+  def this {}
+  override def g(x: Int): Int = super.g(x) + 1
+}
+class Main { public: static def main(args: String[]): Int { return new C().g(4) } }"""))
+    }
+
+    test("substitutes a generic interface's type argument") {
+      assertSuccess("[HI]", run(
+        """interface Box[T] { def wrap(x: T): String = "[" + x + "]" }
+class SB conforms Box[String] {
+public:
+  def this {}
+  override def wrap(x: String): String = super.wrap(x.toUpperCase())
+}
+class Main { public: static def main(args: String[]): String { return new SB().wrap("hi") } }"""))
+    }
+
+    test("still prefers the superclass's method, as Java does") {
+      assertSuccess("BASE", run(
+        """trait Greeter {
+  def greet(): String = "hello"
+}
+class Base { public: def this {} def greet(): String = "base" }
+class Loud extends Base conforms Greeter {
+public:
+  def this {}
+  override def greet(): String = super.greet().toUpperCase()
+}
+class Main { public: static def main(args: String[]): String { return new Loud().greet() } }"""))
+    }
+
+    test("reports two different defaults as ambiguous, once (E0006)") {
+      val codes = errorCodes(
+        """interface A { def g(): Int = 1 }
+interface B { def g(): Int = 2 }
+class C conforms A, B {
+public:
+  def this {}
+  override def g(): Int = super.g()
+}
+""")
+      assert(codes == ["E0006"], "expected exactly one E0006, got: #{codes}")
+    }
+
+    test("still rejects a call to an abstract interface method (E0005)") {
+      val codes = errorCodes(
+        """interface A { def g(): Int }
+class C conforms A {
+public:
+  def this {}
+  def g(): Int = super.g()
+}
+""")
+      assert(codes == ["E0005"], "expected E0005, got: #{codes}")
+    }
+
+    // super.m() reaching a default through an abstract superclass (#2702)
+    test("runs instead of throwing IncompatibleClassChangeError") {
+      assertSuccess(6, run(
+        """interface I {
+  def g(): Int = 5
+}
+abstract class Base conforms I { }
+class Child extends Base {
+public:
+  override def g(): Int = super.g() + 1
+}
+class Main { public: static def main(args: String[]): Int { return new Child().g() } }"""))
+    }
+
+    test("runs for a Java default reached through a JDK superclass") {
+      assertSuccess(3L, run(
+        """import { java.util.* }
+class L extends AbstractList[String] {
+public:
+  def this {}
+  def get(i: Int): String = "x" + i
+  def size(): Int = 3
+  def count(): Long = super.stream().count()
+}
+class Main { public: static def main(args: String[]): Long { return new L().count() } }"""))
+    }
+
+    // super.m() to an interface default inside a lambda
+    test("reaches the default through the enclosing class (no VerifyError)") {
+      assertSuccess(8, run(
+        """interface A { def g(): Int = 7 }
+class C conforms A {
+public:
+  def this {}
+  override def g(): Int { val f: () -> Int = () -> super.g() + 1; return f() }
+}
+class Main { public: static def main(args: String[]): Int { return new C().g() } }"""))
+    }
+
+    test("reaches a default through an abstract superclass (#2702)") {
+      assertSuccess(6, run(
+        """interface I {
+  def g(): Int = 5
+}
+abstract class Base conforms I { }
+class Child extends Base {
+public:
+  def this {}
+  override def g(): Int { val f: () -> Int = () -> super.g() + 1; return f() }
+}
+class Main { public: static def main(args: String[]): Int { return new Child().g() } }"""))
+    }
+
+    // the most specific default wins, as in Java
+    test("calls B's override when B conforms A") {
+      assertSuccess(20, run(
+        """interface A { def g(): Int = 1 }
+interface B conforms A { def g(): Int = 2 }
+class C conforms A, B {
+public:
+  def this {}
+  override def g(): Int = super.g() * 10
+}
+class Main { public: static def main(args: String[]): Int { return new C().g() } }"""))
+    }
+  }
+}
+
+new SuperInterfaceDefaultSpec().run()

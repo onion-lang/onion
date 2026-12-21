@@ -1,0 +1,57 @@
+import {
+  onion.tools.ShellOutcome
+  regression.ShellSuite
+}
+
+/**
+ * The elvis operator `a ?: b` must work for nullable primitives (Int?/Long?/
+ * Double?/Boolean?), not only nullable references. Previously a primitive
+ * fallback (e.g. `n ?: -1`) failed with E0001 because the operator rejected any
+ * primitive operand and had no boxing bridge.
+ */
+class ElvisNullablePrimitiveSpec extends ShellSuite {
+  def run(body: String, ret: String = "Int"): ShellOutcome = runScript("""
+class Test {
+public:
+  static def main(args: String[]): #{ret} {
+#{body}
+  }
+}
+""", "None")
+
+public:
+  def this {
+    // elvis with nullable primitives
+    test("Int? ?: primitive falls back when null") {
+      assertSuccess(-1, run("    val n: Int? = null\n    return n ?: -1"))
+    }
+
+    test("Int? ?: primitive keeps the value when non-null") {
+      assertSuccess(42, run("    val n: Int? = 42\n    return n ?: -1"))
+    }
+
+    test("safe-call chain s?.length() ?: -1 (the canonical idiom)") {
+      assertSuccess(-1, run("    val s: String? = null\n    return s?.length() ?: -1"))
+      assertSuccess(5, run("    val s: String? = \"hello\"\n    return s?.length() ?: -1"))
+    }
+
+    test("Long? and Double? fallbacks") {
+      assertSuccess(7L, run("    val x: Long? = null\n    return x ?: 7L", "Long"))
+      assertSuccess(3.5, run("    val d: Double? = null\n    return d ?: 3.5", "Double"))
+    }
+
+    test("still works for nullable references") {
+      assertSuccess("default", run("    val s: String? = null\n    return s ?: \"default\"", "String"))
+    }
+
+    test("an Int fallback widens to the Long?/Double? left, as in `val l: Long = 5` (#2727)") {
+      assertSuccess(5L, run("""    val x: Long? = null
+    val b: Long = x ?: 5
+    return b""", "Long"))
+      assertSuccess(9L, run("    val x: Long? = 9L\n    return x ?: 5", "Long"))
+      assertSuccess(5.0, run("    val d: Double? = null\n    return d ?: 5", "Double"))
+    }
+  }
+}
+
+new ElvisNullablePrimitiveSpec().run()

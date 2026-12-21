@@ -1,0 +1,82 @@
+import {
+  onion.tools.ShellOutcome
+  regression.ShellSuite
+}
+
+class NamedArgumentOverloadSpec extends ShellSuite {
+  val base: String = """class C {
+public:
+  def this {}
+  def f(name: Long): String = "long:" + name
+  def f(name: String): String = "str:" + name
+  def g(name: Int): String = "int:" + name
+  def g(name: Long): String = "long:" + name
+  def h(name: String, n: Int): String = "two:" + name + n
+  def h(name: String): String = "one:" + name
+  def k(a: Int, b: String): String = "ab"
+  def k(b: String, a: Int): String = "ba"
+  static def s(v: Long): String = "long"
+  static def s(v: String): String = "str"
+  def self1(): String = f(name = "u")
+}
+class D extends C {
+public:
+  def this {}
+  def viaSuper(): String = super.f(name = "p")
+}
+class G[T] {
+public:
+  def this {}
+  def m(v: T): String = "t"
+  def m(v: Int): String = "int"
+}
+"""
+
+  def run(expr: String): ShellOutcome = runScript("""#{base}
+class Main {
+public:
+  static def main(args: String[]): String = #{expr}
+}
+""", "None")
+
+public:
+  def this {
+    // A named argument picks among overloads that share its name
+    test("by the argument's type on an instance call") {
+      assertSuccess("str:s", run("""new C().f(name = "s")"""))
+      assertSuccess("long:5", run("new C().f(name = 5L)"))
+    }
+
+    test("the same way as the positional call") {
+      assertSuccess("str:s", run("""new C().f("s")"""))
+    }
+
+    test("on a static, unqualified, safe and super call") {
+      assertSuccess("str", run("""C::s(v = "x")"""))
+      assertSuccess("str:u", run("new C().self1()"))
+      assertSuccess("str:q", run("""{ val c: C? = new C(); c?.f(name = "q") ?: "" }"""))
+      assertSuccess("str:p", run("new D().viaSuper()"))
+    }
+
+    test("prefers the most specific fit, as a positional call does") {
+      assertEquals(run("new C().g(5)"), run("new C().g(name = 5)"))
+      assertSuccess("int:5", run("new C().g(name = 5)"))
+    }
+
+    test("drops an overload that would leave a parameter without a value") {
+      assertSuccess("one:x", run("""new C().h(name = "x")"""))
+      assertSuccess("two:x1", run("""new C().h(name = "x", n = 1)"""))
+    }
+
+    test("reads a generic receiver's type argument") {
+      assertSuccess("t", run("""new G[String]().m(v = "x")"""))
+      assertSuccess("int", run("new G[String]().m(v = 1)"))
+    }
+
+    test("stays E0006 when both overloads fit equally") {
+      assertFailure(-1, run("""new C().k(a = 1, b = "x")"""))
+    }
+  }
+}
+
+new NamedArgumentOverloadSpec().run()

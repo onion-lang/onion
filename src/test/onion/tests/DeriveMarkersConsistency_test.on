@@ -1,0 +1,39 @@
+import {
+  onion.compiler.DeriveMarkers
+  onion.compiler.ShapeFormats
+  regression.CompilerSuite
+}
+
+/**
+ * `derive!`'s marker whitelist was written out twice in `TypingOutlinePass` (the
+ * `hasData` guard and the unknown-marker check) and a third time as literal text in
+ * `errorMessage.properties`/`errorMessage_ja.properties` ("Supported markers: Json,
+ * Yaml.") -- the exact drift risk `ShapeFormats` was introduced to close for
+ * `shape name = <format>` (see its own doc comment). `DeriveMarkers` is the same fix
+ * for `derive!`: one list, and the diagnostic interpolates its `supportedNames`
+ * rather than repeating it.
+ */
+class DeriveMarkersConsistencySpec extends CompilerSuite {
+public:
+  def this {
+    test("lists Json and Yaml") {
+      assertEquals(DeriveMarkers::all.toList, ["Json", "Yaml"])
+    }
+
+    test("reports every marker in DeriveMarkers.all when an unknown marker is used") {
+      val src = """
+record U(a: String) derive!(Bogus)
+class Main {
+public:
+  static def main(args: String[]): void {}
+}
+"""
+      val msgs = joinedMessages(errors(src, "test.on", 10), "\n")
+      foreach marker in DeriveMarkers::all {
+        assert(msgs.contains(marker), "expected the E0063 message to name marker `#{marker}`, got: #{msgs}")
+      }
+    }
+  }
+}
+
+new DeriveMarkersConsistencySpec().run()

@@ -1,0 +1,49 @@
+import { regression.ShellSuite }
+
+/**
+ * An empty `[]` / `[:]` next to typed siblings takes the siblings' type, so
+ * `[[1, 2], []]` is a List[List[Int]] and `adj[1].add(5)` compiles (#2430).
+ */
+class EmptyLiteralSiblingTypeSpec extends ShellSuite {
+  def main(body: String, ret: String = "Int"): String = """def main(args: String[]): #{ret} {
+#{body}
+}"""
+
+public:
+  def this {
+    test("types an empty list after a typed sibling list") {
+      assertSuccess(3, runScript(main("""val adj = [[1, 2], []]
+adj[1].add(5)
+return adj[0].size + adj[1].size"""), "None"))
+    }
+
+    test("types an empty list written before its sibling") {
+      assertSuccess(1, runScript(main("""val z = [[], [1]]
+z[0].add(9)
+return z[0].size"""), "None"))
+    }
+
+    test("types an empty list value in a map literal") {
+      assertSuccess(7, runScript(main("""val m = ["a": [1], "b": []]
+m["b"].add(7)
+return m["b"][0]"""), "None"))
+    }
+
+    test("types an empty map after a typed sibling map") {
+      assertSuccess(2, runScript(main("""val q = [[:], ["k": 1]]
+q[0]["x"] = 2
+return q[0]["x"]"""), "None"))
+    }
+
+    test("keeps evaluation order of the elements") {
+      assertSuccess("ab", runScript(main("""val sb = new StringBuilder()
+val xs = [f(sb, "a"), [], f(sb, "b")]
+return sb.toString()""", "String") +
+          """
+def f(sb: StringBuilder, s: String): List[String] { sb.append(s)
+ return [s] }""", "None"))
+    }
+  }
+}
+
+new EmptyLiteralSiblingTypeSpec().run()

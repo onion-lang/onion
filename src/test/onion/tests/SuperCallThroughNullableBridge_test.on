@@ -1,0 +1,37 @@
+import {
+  onion.tools.ShellOutcome
+  regression.ShellSuite
+}
+
+class SuperCallThroughNullableBridgeSpec extends ShellSuite {
+  def run(chain: String): ShellOutcome = runScript("""#{chain}
+class Test {
+public:
+  static def main(args: String[]): String {
+    val a: A = new C()
+    return a.f(1)
+  }
+}
+""", "SuperCallThroughNullableBridge.on")
+
+public:
+  def this {
+    // super.f(x) across a `?` override (#3136)
+    test("reports E0068 for `override def f(x: Int?)` in an Int / Int? / Int chain") {
+      val errs = presentCodes(errors( """class A { public: def this {} def f(x: Int): String = "A" }
+class B extends A { public: def this {} override def f(x: Int?): String = "B" }
+class C extends B { public: def this {} override def f(x: Int): String = "C" + super.f(x) }""", "test.on", 10))
+      assert(errs.contains("E0068"), "got: #{errs}")
+    }
+
+    test("runs A's body once for `super.f(x)` beside an unmarked B.f(Int?)") {
+      assertSuccess("CA", run(
+        """class A { public: def f(x: Int): String = "A" }
+class B extends A { public: def f(x: Int?): String = "B" }
+class C extends B { public: override def f(x: Int): String = "C" + super.f(x) }"""
+      ))
+    }
+  }
+}
+
+new SuperCallThroughNullableBridgeSpec().run()

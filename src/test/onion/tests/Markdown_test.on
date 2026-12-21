@@ -1,0 +1,73 @@
+import {
+  onion.tools.doc.Markdown
+  regression.CompilerSuite
+}
+
+class MarkdownSpec extends CompilerSuite {
+public:
+  def this {
+    // Markdown.toHtml
+    test("renders ATX headings") {
+      val html = Markdown::toHtml("""# Title
+
+## Sub""")
+      assert(html.contains("<h1>Title</h1>"))
+      assert(html.contains("<h2>Sub</h2>"))
+    }
+
+    test("renders bold and italic") {
+      val html = Markdown::toHtml("This is **bold** and *italic* and _also_.")
+      assert(html.contains("<strong>bold</strong>"))
+      assert(html.contains("<em>italic</em>"))
+      assert(html.contains("<em>also</em>"))
+    }
+
+    test("renders inline code") {
+      val html = Markdown::toHtml("Use `x + 1` here.")
+      assert(html.contains("<code>x + 1</code>"))
+    }
+
+    test("renders a fenced code block") {
+      val html = Markdown::toHtml("""```onion
+val x = 1
+```""")
+      assert(html.contains("<pre><code"))
+      assert(html.contains("val x = 1"))
+      assert(html.contains("language-onion"))
+    }
+
+    test("renders unordered lists") {
+      val html = Markdown::toHtml("- one\n- two")
+      assert(html.contains("<ul>"))
+      assert(html.contains("<li>one</li>"))
+      assert(html.contains("<li>two</li>"))
+    }
+
+    test("renders ordered lists") {
+      val html = Markdown::toHtml("1. first\n2. second")
+      assert(html.contains("<ol>"))
+      assert(html.contains("<li>first</li>"))
+      assert(html.contains("<li>second</li>"))
+    }
+
+    test("renders links") {
+      val html = Markdown::toHtml("See [Onion](https://example.com/onion).")
+      assert(html.contains("""<a href="https://example.com/onion">Onion</a>"""))
+    }
+
+    test("escapes <, >, and &") {
+      val html = Markdown::toHtml("a < b && c > d")
+      assert(html.contains("<"))
+      assert(html.contains(">"))
+      assert(html.contains("&"))
+      assert(!html.contains("a < b"))
+    }
+
+    test("wraps plain text in paragraphs") {
+      val html = Markdown::toHtml("hello world")
+      assert(html.contains("<p>hello world</p>"))
+    }
+  }
+}
+
+new MarkdownSpec().run()

@@ -1,0 +1,158 @@
+import { regression.ShellSuite }
+
+/**
+ * A `Comparator[U]` is not a `Comparator[? super T]` for an unrelated type
+ * parameter `U`, so `List[T].sort` rejects it at compile time (#2367), and
+ * neither is a `Comparator[? super U]`, nor a `Comparator[U]` for a concrete
+ * element type such as `String` (#2397).
+ */
+class SuperWildcardTypeVariableSpec extends ShellSuite {
+  def box(sortWith: String): String = """import { java.util.* }
+class Box[T, U] {
+  val xs: List[T] = new ArrayList[T]()
+public:
+  def add(t: T): void { xs.add(t) }
+  #{sortWith}
+  def size(): Int { return xs.size() }
+}
+def main(args: String[]): Int {
+  val b = new Box[String, Integer]()
+  b.add("b"); b.add("a")
+  return b.size()
+}
+"""
+
+  def strings(typeParams: String, sortWith: String): String = """import { java.util.* }
+class Box#{typeParams} {
+public:
+  #{sortWith}
+}
+def main(args: String[]): Int {
+  return 1
+}
+"""
+
+public:
+  def this {
+    // a Comparator against a `? super T` parameter inside a generic class
+    test("rejects a Comparator[U] for an unrelated U") {
+      val r = runScript(box("def sortWith(c: Comparator[U]): void { xs.sort(c) }"), "None")
+      assertFailure(-1, r)
+    }
+
+    test("accepts a Comparator[T]") {
+      val r = runScript(box("def sortWith(c: Comparator[T]): void { xs.sort(c) }"), "None")
+      assertSuccess(2, r)
+    }
+
+    test("accepts a Comparator[Object]") {
+      val r = runScript(box("def sortWith(c: Comparator[Object]): void { xs.sort(c) }"), "None")
+      assertSuccess(2, r)
+    }
+
+    test("accepts a null-tolerant Comparator[T?] (#2420)") {
+      val r = runScript(box("def sortWith(c: Comparator[T?]): void { xs.sort(c) }"), "None")
+      assertSuccess(2, r)
+    }
+
+    test("accepts a null-tolerant Comparator[Object?] (#2420)") {
+      val r = runScript(box("def sortWith(c: Comparator[Object?]): void { xs.sort(c) }"), "None")
+      assertSuccess(2, r)
+    }
+
+    // a wildcard or a concrete element type against a `? super` parameter (#2397)
+    test("rejects a Comparator[? super U] for a List[T] with unrelated U") {
+      val r = runScript(box("def sortWith(c: Comparator[? super U]): void { xs.sort(c) }"), "None")
+      assertFailure(-1, r)
+    }
+
+    test("accepts a Comparator[? super T] for a List[T]") {
+      val r = runScript(box("def sortWith(c: Comparator[? super T]): void { xs.sort(c) }"), "None")
+      assertSuccess(2, r)
+    }
+
+    test("rejects a Comparator[U] for a List[String]") {
+      val r = runScript(strings("[U]",
+        "def sortStrings(c: Comparator[U], ss: List[String]): void { ss.sort(c) }"), "None")
+      assertFailure(-1, r)
+    }
+
+    test("rejects a Comparator[U] for a List[String] even when U is bounded") {
+      val r = runScript(strings("[U extends CharSequence]",
+        "def sortStrings(c: Comparator[U], ss: List[String]): void { ss.sort(c) }"), "None")
+      assertFailure(-1, r)
+    }
+
+    test("accepts a Comparator[U] for a List[T] when T extends U") {
+      val r = runScript(strings("[U, T extends U]",
+        "def sortTs(c: Comparator[U], ts: List[T]): void { ts.sort(c) }"), "None")
+      assertSuccess(1, r)
+    }
+
+    test("accepts a Comparator[CharSequence] and a Comparator[Object] for a List[String]") {
+      val r = runScript(strings("",
+        "def sortStrings(c: Comparator[CharSequence], d: Comparator[Object], ss: List[String]): void { ss.sort(c); ss.sort(d) }"), "None")
+      assertSuccess(1, r)
+    }
+
+    // an inherited `? super` method reached through `this` in a generic subclass (#2400)
+    test("sorts with an unqualified sort(c) and with this.sort(c) on ArrayList[S]") {
+      val r = runScript("""import { java.util.* }
+class Sub[S] extends ArrayList[S] {
+public:
+  def sortSub(c: Comparator[S]): void { sort(c) }
+  def sortThis(c: Comparator[S]): void { this.sort(c) }
+}
+def main(args: String[]): String {
+  val s = new Sub[String]()
+  s.add("z"); s.add("y")
+  s.sortSub((x: String, y: String) -> x.compareTo(y))
+  val first = "" + s
+  s.add("a")
+  s.sortThis((x: String, y: String) -> x.compareTo(y))
+  return first + s
+}
+""", "None")
+      assertSuccess("[y, z][a, y, z]", r)
+    }
+
+    test("rejects add(42) on an inherited ArrayList[S] member, written or implied (#2535)") {
+      foreach call in ["add(42)", "this.add(42)"] {
+        val r = runScript("""import { java.util.* }
+class Sub[S] extends ArrayList[S] {
+public:
+  def sneak(): void { #{call} }
+}
+def main(args: String[]): Int { return 0 }
+""", "None")
+        assertFailure(-1, r)
+      }
+    }
+
+    test("calls an inherited sortWith(Comparator[? super T]) of an Onion base class") {
+      val r = runScript("""import { java.util.* }
+class Box[T] {
+  val items: ArrayList[T]
+public:
+  def this { items = new ArrayList[T]() }
+  def add(t: T): void { items.add(t) }
+  def sortWith(c: Comparator[? super T]): void { items.sort(c) }
+  def show(): String = "" + items
+}
+class Sub[S] extends Box[S] {
+public:
+  def sortSub(c: Comparator[S]): void { sortWith(c) }
+}
+def main(args: String[]): String {
+  val s = new Sub[String]()
+  s.add("z"); s.add("y")
+  s.sortSub((x: String, y: String) -> x.compareTo(y))
+  return s.show()
+}
+""", "None")
+      assertSuccess("[y, z]", r)
+    }
+  }
+}
+
+new SuperWildcardTypeVariableSpec().run()

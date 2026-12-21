@@ -1,0 +1,120 @@
+import {
+  java.nio.file.Files
+  java.nio.file.Path
+  java.util.HashSet
+  onion.tools.project.*
+  regression.ProjectSuite
+}
+
+class DependencyLockSpec extends ProjectSuite {
+  val pg: Dependency = new Dependency("org.postgresql", "postgresql", "42.7.3")
+  val records: OnionBuildRecords = new OnionBuildRecords()
+
+  def manifest(deps: List[Dependency], repos: List[String] = []): ProjectManifest =
+    new ProjectManifest("demo", "0.1.0", Path::of("onion.toml"), new Byte[0], deps, repos)
+
+  def writeFile(name: String, content: String): Path =
+    Files::writeString(scratch().resolve(name), content)
+
+  def resolved(files: List[Path]): ResolvedDependencies {
+    val names = new java.util.ArrayList[String]()
+    foreach f in files { names.add(f.getFileName().toString()) }
+    java.util.Collections::sort(names)
+    return new ResolvedDependencies(names, files)
+  }
+
+  def roundTrip(result: ResolvedDependencies): DependencyLock.Locked {
+    val p = createProject()
+    DependencyLock::write(p, manifest([pg]), result)
+    return records.readLock(DependencyLock::path(p))!!
+  }
+
+public:
+  def this {
+    test("round-trips the direct dependencies and artifact names") {
+      val lock = roundTrip(resolved([writeFile("postgresql-42.7.3.jar", "bytes")]))
+      assertEquals(lock.dependencies(), ["org.postgresql:postgresql:42.7.3"])
+      assertEquals(lock.artifacts().size(), 1)
+      assertEquals(lock.artifacts().iterator().next().file(), "postgresql-42.7.3.jar")
+    }
+
+    test("records the whole transitive set separately from manifest inputs") {
+      val checker = "org.checkerframework:checker-qual:3.42.0"
+      val lock = roundTrip(new ResolvedDependencies([checker, pg.render()],
+        [writeFile("postgresql-42.7.3.jar", "a"), writeFile("checker-qual-3.42.0.jar", "b")]))
+      assertEquals(lock.dependencies(), [pg.render()])
+      assert(lock.coordinates().contains(checker))
+    }
+
+    test("stops applying when the manifest changes") {
+      val lock = new DependencyLock.Locked([pg.render()], [], [], new HashSet[DependencyLock.LockedArtifact]())
+      assert(lock.matches(manifest([pg])))
+      assert(!lock.matches(manifest([new Dependency(pg.group(), pg.artifact(), "42.7.4")])))
+      assert(!lock.matches(manifest([pg], ["https://internal/maven"])))
+      assert(!lock.matches(manifest([])))
+    }
+
+    test("ignores the order of direct dependencies") {
+      val other = new Dependency("com.zaxxer", "HikariCP", "5.1.0")
+      val lock = new DependencyLock.Locked([other.render(), pg.render()], [], [], new HashSet[DependencyLock.LockedArtifact]())
+      assert(lock.matches(manifest([pg, other])))
+      assert(lock.matches(manifest([other, pg])))
+    }
+
+    test("reports changed bytes and how to recover") {
+      val file = writeFile("postgresql-42.7.3.jar", "the original bytes")
+      val lock = roundTrip(resolved([file]))
+      Files::writeString(file, "something else entirely")
+      val message = failureMessage { records.verifyLock(lock, resolved([file])) }
+      assert(message.contains("postgresql-42.7.3.jar"))
+      assert(message.contains("different bytes"))
+      assert(message.contains("delete onion.lock"))
+    }
+
+    test("reports new and missing artifacts separately") {
+      val kept = writeFile("kept.jar", "a")
+      val gone = writeFile("gone.jar", "b")
+      val files = new HashSet[DependencyLock.LockedArtifact]()
+      files.add(new DependencyLock.LockedArtifact("kept.jar", records.sha256(kept)))
+      files.add(new DependencyLock.LockedArtifact("gone.jar", records.sha256(gone)))
+      val lock = new DependencyLock.Locked([], [], [], files)
+      val fresh = writeFile("new.jar", "c")
+      val message = failureMessage { records.verifyLock(lock, resolved([kept, fresh])) }
+      assert(message.contains("not in the lock: new.jar"))
+      assert(message.contains("missing: gone.jar"))
+    }
+
+    test("passes when nothing has changed") {
+      val result = resolved([writeFile("a.jar", "one"), writeFile("b.jar", "two")])
+      records.verifyLock(roundTrip(result), result)
+    }
+
+    test("resolution order does not affect integrity") {
+      val a = writeFile("a.jar", "one")
+      val b = writeFile("b.jar", "two")
+      records.verifyLock(roundTrip(resolved([a, b])), resolved([b, a]))
+    }
+
+    test("ignores a future lock version") {
+      assert(records.readLock(writeFile("onion.lock", "version = 99\n[input]\n")) == null)
+    }
+
+    test("ignores invalid TOML") {
+      assert(records.readLock(writeFile("onion.lock", "this is not toml [[[\n")) == null)
+    }
+
+    test("has no lock to read when there is no file") {
+      assert(records.readLock(scratch().resolve("onion.lock")) == null)
+    }
+
+    test("writes a human readable file") {
+      val p = createProject()
+      DependencyLock::write(p, manifest([pg]), resolved([writeFile("postgresql-42.7.3.jar", "bytes")]))
+      val text = Files::readString(p.root().resolve("onion.lock"))
+      assert(text.contains("Commit this file"))
+      assert(text.contains("[[artifact]]"))
+    }
+  }
+}
+
+new DependencyLockSpec().run()

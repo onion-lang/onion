@@ -1,0 +1,25 @@
+import { regression.ShellSuite }
+
+/**
+ * A nullable primitive compares by value against a plain primitive with `==`
+ * (`Int? == Int`), symmetric with `String? == String`. It used to be rejected with
+ * E0001 because one operand was primitive and the other was not.
+ */
+class NullablePrimitiveEqualsSpec extends ShellSuite {
+public:
+  def this {
+    test("compares a nullable primitive to a primitive") {
+      assertSuccess(true, runScript("def main(args: String[]): Boolean { val n: Int? = 5\n return n == 5 }", "None"))
+    }
+
+    test("is symmetric") {
+      assertSuccess(true, runScript("def main(args: String[]): Boolean { val n: Int? = 5\n return 5 == n }", "None"))
+    }
+
+    test("is false when the nullable side is null") {
+      assertSuccess(false, runScript("def main(args: String[]): Boolean { val n: Int? = null\n return n == 3 }", "None"))
+    }
+  }
+}
+
+new NullablePrimitiveEqualsSpec().run()

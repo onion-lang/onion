@@ -1,0 +1,54 @@
+import { regression.ShellSuite }
+
+/**
+ * A call whose arguments are written without parentheses (a Python 2
+ * `print "x"` or Ruby `puts x` habit) parses as a bare identifier-reference
+ * statement followed by a stray token, with a generic expected-token dump
+ * that never mentions the missing parentheses.
+ */
+class MissingCallParensHintSpec extends ShellSuite {
+public:
+  def this {
+    // missing call parentheses
+    test("hints at parentheses for a call written without them") {
+      val msgs = messages("""
+class Main {
+public:
+  static def main(args: String[]): Int {
+    foo bar
+    return 0
+  }
+}
+""", "test.on", 10, "\n")
+      assert(msgs.contains("foo(...)"), "expected a hint mentioning foo(...), got: " + msgs)
+    }
+
+    test("hints at parentheses for a Python2-style `print` statement") {
+      val msgs = messages("""
+class Main {
+public:
+  static def main(args: String[]): Int {
+    println "Hello"
+    return 0
+  }
+}
+""", "test.on", 10, "\n")
+      assert(msgs.contains("println(...)"), "expected a hint mentioning println(...), got: " + msgs)
+    }
+
+    test("does not fire when the leading token is a keyword, not a call name") {
+      val msgs = messages("""
+class Main {
+public:
+  static def main(args: String[]): Int {
+    val x = 5
+    return x
+  }
+}
+""", "test.on", 10, "\n")
+      assert(!msgs.contains("(...)"), "hint should not fire for a well-formed val, got: " + msgs)
+    }
+  }
+}
+
+new MissingCallParensHintSpec().run()

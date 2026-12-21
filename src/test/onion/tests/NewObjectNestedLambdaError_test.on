@@ -1,0 +1,41 @@
+import { regression.ShellSuite }
+
+/**
+ * A type error inside a lambda must be reported when the lambda goes to a call that is itself
+ * a constructor argument (`new K(call { ... })`). The constructor muted errors while typing its
+ * arguments and kept the result, so the program compiled and then failed with a VerifyError,
+ * or ran code that was never type-checked (#3178; the method-call shape was #3174).
+ */
+class NewObjectNestedLambdaErrorSpec extends ShellSuite {
+  val defs: String = """class K {
+  val s: String
+public:
+  def this(s: String) { this.s = s }
+  def get(): String = s
+}
+record R(s: String)
+def call(f: (Int) -> String): String = f(1)
+"""
+
+public:
+  def this {
+    // a type error in a lambda nested in a constructor argument (#3178)
+    test("is E0000 for new K(call { ... })") {
+      assertEquals(errorCodes(defs + "println(new K(call { x -> val n: Int = \"s\"; \"got \" + (n + 1) }).get())\n", "test.on", 10), ["E0000"])
+    }
+
+    test("is E0000 when assigned to a typed val") {
+      assertEquals(errorCodes(defs + "val k: K = new K(call { x -> val n: Int = \"s\"; \"y\" })\n", "test.on", 10), ["E0000"])
+    }
+
+    test("is E0000 for a record constructor") {
+      assertEquals(errorCodes(defs + "val r = new R(call { x -> val n: Int = \"s\"; \"y\" })\n", "test.on", 10), ["E0000"])
+    }
+
+    test("still compiles a correct lambda") {
+      assert(errorCodes(defs + "val k = new K(call { x -> \"v\" + x })\nprintln(k.get())\n", "test.on", 10).isEmpty())
+    }
+  }
+}
+
+new NewObjectNestedLambdaErrorSpec().run()

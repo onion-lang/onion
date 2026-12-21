@@ -1,0 +1,41 @@
+import { regression.ShellSuite }
+
+/**
+ * `s::m()` where `s` is a local variable is the Java/Kotlin habit of using the
+ * static-member operator for an instance call. Instead of the generic
+ * "type s not found" (E0003), the compiler points at `.` (E0071). A genuine
+ * static call on a type name is unaffected.
+ */
+class StaticCallOnInstanceSpec extends ShellSuite {
+public:
+  def this {
+    test("reports E0071 for :: on a local variable") {
+      val result = runScript("\n static def main(args: String[]): void {\n   val s: String = \"hi\"\n   IO::println(s::length())\n }\n      ", "None")
+      assertFailure(-1, result)
+    }
+
+    test("reports the E0071 code specifically (not just a generic failure)") {
+      assert(errorCodes("""
+class Test {
+public:
+  static def main(args: String[]): void {
+    val s: String = "hi"
+    IO::println(s::length())
+  }
+}
+""", "test.on", 10).contains("E0071"))
+    }
+
+    test("still allows a genuine static call on a type") {
+      val result = runScript("\n static def main(args: String[]): String {\n   return Long::toString(42L)\n }\n      ", "None")
+      assertSuccess("42", result)
+    }
+
+    test("a real type wins over a like-named local (no E0071 misfire)") {
+      val result = runScript("\n class Helper { public: static def greet(): String = \"hi\" }\n class Main { public: static def main(args: String[]): String {\n   val Helper = \"shadow\"\n   return Helper::greet()\n }}\n      ", "None")
+      assertSuccess("hi", result)
+    }
+  }
+}
+
+new StaticCallOnInstanceSpec().run()

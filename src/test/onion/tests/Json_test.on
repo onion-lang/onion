@@ -1,0 +1,560 @@
+import { regression.ShellSuite }
+
+class JsonSpec extends ShellSuite {
+public:
+  def this {
+    // Json library
+    // parse() - primitives
+    test("parses null") {
+      val result = runScript("""
+import { onion.Json; }
+class Test {
+public:
+  static def main(args: String[]): String {
+    val obj = Json::parse("null")
+    if (obj == null) {
+      return "null"
+    } else {
+      return "not null"
+    }
+  }
+}
+""", "None")
+      assertSuccess("null", result)
+    }
+
+    test("parses true") {
+      val result = runScript("""
+import { onion.Json; }
+class Test {
+public:
+  static def main(args: String[]): String {
+    val obj = Json::parse("true")
+    return obj.toString()
+  }
+}
+""", "None")
+      assertSuccess("true", result)
+    }
+
+    test("parses false") {
+      val result = runScript("""
+import { onion.Json; }
+class Test {
+public:
+  static def main(args: String[]): String {
+    val obj = Json::parse("false")
+    return obj.toString()
+  }
+}
+""", "None")
+      assertSuccess("false", result)
+    }
+
+    test("parses integer") {
+      val result = runScript("""
+import { onion.Json; }
+class Test {
+public:
+  static def main(args: String[]): String {
+    val obj = Json::parse("42")
+    return obj.toString()
+  }
+}
+""", "None")
+      assertSuccess("42", result)
+    }
+
+    test("parses negative integer") {
+      val result = runScript("""
+import { onion.Json; }
+class Test {
+public:
+  static def main(args: String[]): String {
+    val obj = Json::parse("-123")
+    return obj.toString()
+  }
+}
+""", "None")
+      assertSuccess("-123", result)
+    }
+
+    test("parses floating-point") {
+      val result = runScript("""
+import { onion.Json; }
+class Test {
+public:
+  static def main(args: String[]): String {
+    val obj = Json::parse("3.14")
+    return obj.toString()
+  }
+}
+""", "None")
+      assertSuccess("3.14", result)
+    }
+
+    test("parses simple string") {
+      val result = runScript("\nimport { onion.Json; }\nclass Test {\npublic:\n  static def main(args: String[]): String {\n    val obj = Json::parse(\"\\\"hello\\\"\")\n    return obj.toString()\n  }\n}\n", "None")
+      assertSuccess("hello", result)
+    }
+
+    // parse() - arrays
+    test("parses empty array") {
+      val result = runScript("""
+import { onion.Json; }
+class Test {
+public:
+  static def main(args: String[]): String {
+    val obj = Json::parse("[]")
+    return Json::stringify(obj)
+  }
+}
+""", "None")
+      assertSuccess("[]", result)
+    }
+
+    test("parses array with numbers") {
+      val result = runScript("""
+import { onion.Json; }
+class Test {
+public:
+  static def main(args: String[]): String {
+    val obj = Json::parse("[1,2,3]")
+    return Json::stringify(obj)
+  }
+}
+""", "None")
+      assertSuccess("[1,2,3]", result)
+    }
+
+    test("parses array with mixed types") {
+      val result = runScript("\nimport { onion.Json; }\nclass Test {\npublic:\n  static def main(args: String[]): String {\n    val obj = Json::parse(\"[1,\\\"hello\\\",true,null]\")\n    return Json::stringify(obj)\n  }\n}\n", "None")
+      assertSuccess("[1,\"hello\",true,null]", result)
+    }
+
+    // parse() - objects
+    test("parses empty object") {
+      val result = runScript("""
+import { onion.Json; }
+class Test {
+public:
+  static def main(args: String[]): String {
+    val obj = Json::parse("{}")
+    return Json::stringify(obj)
+  }
+}
+""", "None")
+      assertSuccess("{}", result)
+    }
+
+    test("parses simple object") {
+      val result = runScript("\nimport { onion.Json; java.util.Map; }\nclass Test {\npublic:\n  static def main(args: String[]): String {\n    val obj = Json::parse(\"{\\\"name\\\": \\\"John\\\", \\\"age\\\": 30}\")\n    val name: String = Json::getString(obj, \"name\")\n    val age: Integer = Json::getInt(obj, \"age\")\n    return name + \":\" + age.toString()\n  }\n}\n", "None")
+      assertSuccess("John:30", result)
+    }
+
+    test("parses nested object") {
+      val result = runScript("\nimport { onion.Json; }\nclass Test {\npublic:\n  static def main(args: String[]): String {\n    val obj = Json::parse(\"{\\\"person\\\": {\\\"name\\\": \\\"Alice\\\"}}\")\n    val person = Json::get(obj, \"person\")\n    val name: String = Json::getString(person, \"name\")\n    return name\n  }\n}\n", "None")
+      assertSuccess("Alice", result)
+    }
+
+    // parse() - escape sequences
+    test("parses escaped quote") {
+      val result = runScript("\nimport { onion.Json; }\nclass Test {\npublic:\n  static def main(args: String[]): String {\n    val obj = Json::parse(\"\\\"say \\\\\\\"hello\\\\\\\"\\\"\")\n    return obj.toString()\n  }\n}\n", "None")
+      assertSuccess("say \"hello\"", result)
+    }
+
+    test("parses escaped backslash") {
+      val result = runScript("\nimport { onion.Json; }\nclass Test {\npublic:\n  static def main(args: String[]): String {\n    val obj = Json::parse(\"\\\"path\\\\\\\\file\\\"\")\n    return obj.toString()\n  }\n}\n", "None")
+      assertSuccess("path\\file", result)
+    }
+
+    test("parses newline escape") {
+      val result = runScript("\nimport { onion.Json; }\nclass Test {\npublic:\n  static def main(args: String[]): String {\n    val obj = Json::parse(\"\\\"line1\\\\nline2\\\"\")\n    val s: String = obj.toString()\n    if (s.contains(\"\\n\")) {\n      return \"has newline\"\n    } else {\n      return \"no newline\"\n    }\n  }\n}\n", "None")
+      assertSuccess("has newline", result)
+    }
+
+    // stringify()
+    test("stringifies null") {
+      val result = runScript("""
+import { onion.Json; }
+class Test {
+public:
+  static def main(args: String[]): String {
+    return Json::stringify(null)
+  }
+}
+""", "None")
+      assertSuccess("null", result)
+    }
+
+    test("stringifies boolean") {
+      val result = runScript("""
+import { onion.Json; }
+class Test {
+public:
+  static def main(args: String[]): String {
+    val t = Json::parse("true")
+    val f = Json::parse("false")
+    return Json::stringify(t) + "," + Json::stringify(f)
+  }
+}
+""", "None")
+      assertSuccess("true,false", result)
+    }
+
+    test("stringifies number") {
+      val result = runScript("""
+import { onion.Json; }
+class Test {
+public:
+  static def main(args: String[]): String {
+    return Json::stringify(new Integer(42))
+  }
+}
+""", "None")
+      assertSuccess("42", result)
+    }
+
+    test("stringifies string") {
+      val result = runScript("""
+import { onion.Json; }
+class Test {
+public:
+  static def main(args: String[]): String {
+    return Json::stringify("hello")
+  }
+}
+""", "None")
+      assertSuccess("\"hello\"", result)
+    }
+
+    test("stringifies empty array") {
+      val result = runScript("""
+import { onion.Json; java.util.List; }
+class Test {
+public:
+  static def main(args: String[]): String {
+    val arr: List[Object] = Json::array()
+    return Json::stringify(arr)
+  }
+}
+""", "None")
+      assertSuccess("[]", result)
+    }
+
+    test("stringifies array with values") {
+      val result = runScript("""
+import { onion.Json; java.util.List; }
+class Test {
+public:
+  static def main(args: String[]): String {
+    val arr: List[Object] = Json::array()
+    arr.add(new Integer(1))
+    arr.add(new Integer(2))
+    arr.add(new Integer(3))
+    return Json::stringify(arr)
+  }
+}
+""", "None")
+      assertSuccess("[1,2,3]", result)
+    }
+
+    test("stringifies empty object") {
+      val result = runScript("""
+import { onion.Json; java.util.Map; }
+class Test {
+public:
+  static def main(args: String[]): String {
+    val obj: Map[String, Object] = Json::object()
+    return Json::stringify(obj)
+  }
+}
+""", "None")
+      assertSuccess("{}", result)
+    }
+
+    test("stringifies object with values") {
+      val result = runScript("""
+import { onion.Json; java.util.Map; }
+class Test {
+public:
+  static def main(args: String[]): String {
+    val obj: Map[String, Object] = Json::object()
+    obj.put("name", "John")
+    obj.put("age", new Integer(30))
+    return Json::stringify(obj)
+  }
+}
+""", "None")
+      assertSuccess("{\"name\":\"John\",\"age\":30}", result)
+    }
+
+    test("escapes special characters in strings") {
+      val result = runScript("\nimport { onion.Json; }\nclass Test {\npublic:\n  static def main(args: String[]): String {\n    return Json::stringify(\"line1\\nline2\")\n  }\n}\n", "None")
+      assertSuccess("\"line1\\nline2\"", result)
+    }
+
+    // #2993: a Java array or a non-List Collection was written as a quoted toString()
+    // ("[I@2d1dee39", "[a]") instead of a JSON array.
+    test("writes a primitive array and a String array as JSON arrays") {
+      val result = runScript("""
+import { onion.Json; }
+class Test {
+public:
+  static def main(args: String[]): String {
+    val arr = new Int[3]
+    arr[0] = 1
+    val names = new String[2]
+    names[0] = "x"
+    names[1] = "y"
+    val empty = new Long[0]
+    return Json::stringify(arr) + " " + Json::stringify(names) + " " + Json::stringify(empty)
+  }
+}
+""", "None")
+      assertSuccess("[1,0,0] [\"x\",\"y\"] []", result)
+    }
+
+    test("writes a Set, and an array or Set nested in a Map, as JSON arrays") {
+      val result = runScript("""
+import { onion.Json; java.util.LinkedHashSet; }
+class Test {
+public:
+  static def main(args: String[]): String {
+    val s = new LinkedHashSet[String]()
+    s.add("b")
+    s.add("a")
+    val bytes = new Byte[2]
+    bytes[1] = 7 as Byte
+    return Json::stringify(s) + " " + Json::stringify(["tags": s, "raw": bytes])
+  }
+}
+""", "None")
+      assertSuccess("[\"b\",\"a\"] {\"tags\":[\"b\",\"a\"],\"raw\":[0,7]}", result)
+    }
+
+    test("pretty-prints an array like a List") {
+      val result = runScript("""
+import { onion.Json; }
+class Test {
+public:
+  static def main(args: String[]): String {
+    val arr = new Int[2]
+    arr[1] = 5
+    if Json::stringifyPretty(arr) == Json::stringifyPretty([0, 5]) { return "same" }
+    return "diff"
+  }
+}
+""", "None")
+      assertSuccess("same", result)
+    }
+
+    // stringifyPretty()
+    test("pretty-prints an object with indentation") {
+      val result = runScript("""
+import { onion.Json; java.util.Map; }
+class Test {
+public:
+  static def main(args: String[]): String {
+    val obj: Map[String, Object] = Json::object()
+    obj.put("name", "John")
+    obj.put("age", new Integer(30))
+    return Json::stringifyPretty(obj)
+  }
+}
+""", "None")
+      assertSuccess("{\n  \"name\": \"John\",\n  \"age\": 30\n}", result)
+    }
+
+    test("pretty-prints a nested array inside an object") {
+      val result = runScript("""
+import { onion.Json; java.util.Map; java.util.List; }
+class Test {
+public:
+  static def main(args: String[]): String {
+    val arr: List[Object] = Json::array()
+    arr.add(new Integer(2))
+    arr.add(new Integer(3))
+    val obj: Map[String, Object] = Json::object()
+    obj.put("a", new Integer(1))
+    obj.put("b", arr)
+    return Json::stringifyPretty(obj)
+  }
+}
+""", "None")
+      assertSuccess("{\n  \"a\": 1,\n  \"b\": [\n    2,\n    3\n  ]\n}", result)
+    }
+
+    // round-trip parse and stringify
+    test("round-trips simple object") {
+      val result = runScript("\nimport { onion.Json; }\nclass Test {\npublic:\n  static def main(args: String[]): String {\n    val json1 = \"{\\\"name\\\":\\\"John\\\",\\\"age\\\":30}\"\n    val obj = Json::parse(json1)\n    val json2 = Json::stringify(obj)\n    return json2\n  }\n}\n", "None")
+      assertSuccess("{\"name\":\"John\",\"age\":30}", result)
+    }
+
+    test("round-trips nested structure") {
+      val result = runScript("\nimport { onion.Json; }\nclass Test {\npublic:\n  static def main(args: String[]): String {\n    val json1 = \"{\\\"data\\\":[1,2,3]}\"\n    val obj = Json::parse(json1)\n    val json2 = Json::stringify(obj)\n    return json2\n  }\n}\n", "None")
+      assertSuccess("{\"data\":[1,2,3]}", result)
+    }
+
+    // error handling
+    test("parseOrNull returns null on error") {
+      val result = runScript("""
+import { onion.Json; }
+class Test {
+public:
+  static def main(args: String[]): String {
+    val obj = Json::parseOrNull("{invalid json}")
+    if (obj == null) {
+      return "null"
+    } else {
+      return "not null"
+    }
+  }
+}
+""", "None")
+      assertSuccess("null", result)
+    }
+
+    // helper methods
+    test("asObject returns null for non-object") {
+      val result = runScript("""
+import { onion.Json; java.util.Map; }
+class Test {
+public:
+  static def main(args: String[]): String {
+    val obj = Json::parse("42")
+    val m: Map[String, Object] = Json::asObject(obj)
+    if (m == null) {
+      return "null"
+    } else {
+      return "not null"
+    }
+  }
+}
+""", "None")
+      assertSuccess("null", result)
+    }
+
+    test("asArray returns null for non-array") {
+      val result = runScript("""
+import { onion.Json; java.util.List; }
+class Test {
+public:
+  static def main(args: String[]): String {
+    val obj = Json::parse("42")
+    val arr: List[Object] = Json::asArray(obj)
+    if (arr == null) {
+      return "null"
+    } else {
+      return "not null"
+    }
+  }
+}
+""", "None")
+      assertSuccess("null", result)
+    }
+
+    test("get() retrieves value by key") {
+      val result = runScript("\nimport { onion.Json; }\nclass Test {\npublic:\n  static def main(args: String[]): String {\n    val obj = Json::parse(\"{\\\"key\\\": \\\"value\\\"}\")\n    val value = Json::get(obj, \"key\")\n    return value.toString()\n  }\n}\n", "None")
+      assertSuccess("value", result)
+    }
+
+    test("getInt() converts number to int") {
+      val result = runScript("\nimport { onion.Json; }\nclass Test {\npublic:\n  static def main(args: String[]): String {\n    val obj = Json::parse(\"{\\\"count\\\": 42}\")\n    val count: Integer = Json::getInt(obj, \"count\")\n    return count.toString()\n  }\n}\n", "None")
+      assertSuccess("42", result)
+    }
+
+    test("getDouble() converts number to double") {
+      val result = runScript("\nimport { onion.Json; }\nclass Test {\npublic:\n  static def main(args: String[]): String {\n    val obj = Json::parse(\"{\\\"pi\\\": 3.14}\")\n    return Json::getDouble(obj, \"pi\").toString()\n  }\n}\n", "None")
+      assertSuccess("3.14", result)
+    }
+
+    test("getBoolean() retrieves boolean value") {
+      val result = runScript("\nimport { onion.Json; }\nclass Test {\npublic:\n  static def main(args: String[]): String {\n    val obj = Json::parse(\"{\\\"active\\\": true}\")\n    return Json::getBoolean(obj, \"active\").toString()\n  }\n}\n", "None")
+      assertSuccess("true", result)
+    }
+
+    // Type inference with Java standard library methods
+    test("calls size() on asArray() return value") {
+      val result = runScript("""
+import { onion.Json; }
+class Test {
+public:
+  static def main(args: String[]): String {
+    val json = "[1,2,3]"
+    val obj = Json::parse(json)
+    val arr = Json::asArray(obj)
+    val size = arr.size()
+    return "Size: " + size
+  }
+}
+""", "None")
+      assertSuccess("Size: 3", result)
+    }
+
+    test("chains method calls on asArray()") {
+      val result = runScript("""
+import { onion.Json; }
+class Test {
+public:
+  static def main(args: String[]): String {
+    val size = Json::asArray(Json::parse("[1,2,3]")).size()
+    return "Count: " + size
+  }
+}
+""", "None")
+      assertSuccess("Count: 3", result)
+    }
+
+    test("calls isEmpty() on asArray() return value") {
+      val result = runScript("""
+import { onion.Json; }
+class Test {
+public:
+  static def main(args: String[]): String {
+    val arr = Json::asArray(Json::parse("[]"))
+    val empty = arr.isEmpty()
+    return "Empty: " + empty
+  }
+}
+""", "None")
+      assertSuccess("Empty: true", result)
+    }
+
+    test("calls keySet() on asObject() return value") {
+      val result = runScript("\nimport { onion.Json; }\nclass Test {\npublic:\n  static def main(args: String[]): String {\n    val obj = Json::asObject(Json::parse(\"{\\\"a\\\":1}\"))\n    return obj.keySet().toString()\n  }\n}\n", "None")
+      assertSuccess("[a]", result)
+    }
+
+    // nesting depth
+    test("parseOrNull returns null on 5000 nested arrays instead of overflowing the stack") {
+      val result = runScript("""
+import { onion.Json; }
+class Test {
+public:
+  static def main(args: String[]): String {
+    val sb = new StringBuilder()
+    for var i: Int = 0; i < 5000; i++ { sb.append("[") }
+    for var i: Int = 0; i < 5000; i++ { sb.append("]") }
+    val deep = Json::parseOrNull(sb.toString())
+    var msg: String = "none"
+    try {
+      Json::parse(sb.toString())
+    } catch e: Json.JsonParseException {
+      msg = "threw"
+    }
+    return "" + (deep == null) + " " + msg
+  }
+}
+""", "None")
+      assertSuccess("true threw", result)
+    }
+
+    test("still parses 400 nested objects") {
+      val result = runScript("\nimport { onion.Json; }\nclass Test {\npublic:\n  static def main(args: String[]): String {\n    val sb = new StringBuilder()\n    for var i: Int = 0; i < 400; i++ { sb.append(\"{\\\"a\\\":\") }\n    sb.append(\"1\")\n    for var i: Int = 0; i < 400; i++ { sb.append(\"}\") }\n    return \"\" + (Json::parseOrNull(sb.toString()) != null)\n  }\n}\n", "None")
+      assertSuccess("true", result)
+    }
+  }
+}
+
+new JsonSpec().run()

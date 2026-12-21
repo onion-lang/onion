@@ -1,0 +1,62 @@
+import { regression.ShellSuite }
+
+/**
+ * Onion has no Python/Ruby-style `not` operator for boolean negation --
+ * conditions are negated with `!`. `not` isn't a keyword in Onion, so it
+ * parses as a bare identifier-reference expression and the parser actually
+ * trips on whatever follows it, never on `not` itself.
+ */
+class NotOperatorHintSpec extends ShellSuite {
+public:
+  def this {
+    // not operator
+    test("hints at ! for a Python-style `not` in an if condition") {
+      val msgs = messages("""
+class Main {
+public:
+  static def main(args: String[]): Int {
+    val done = false
+    if not done {
+      IO::println("not done")
+    }
+    return 0
+  }
+}
+""", "test.on", 10, "\n")
+      assert(msgs.contains("!"), "expected a hint mentioning !, got: " + msgs)
+      assert(msgs.contains("not"), "expected the hint to name not, got: " + msgs)
+    }
+
+    test("hints at ! for a Python-style `not` in a while condition") {
+      val msgs = messages("""
+class Main {
+public:
+  static def main(args: String[]): Int {
+    val empty = true
+    while not empty {
+      IO::println("looping")
+    }
+    return 0
+  }
+}
+""", "test.on", 10, "\n")
+      assert(msgs.contains("!"), "expected a hint mentioning !, got: " + msgs)
+      assert(msgs.contains("not"), "expected the hint to name not, got: " + msgs)
+    }
+
+    test("does not fire for an unrelated bare-identifier-statement typo") {
+      val msgs = messages("""
+class Main {
+public:
+  static def main(args: String[]): Int {
+    foo bar
+    return 0
+  }
+}
+""", "test.on", 10, "\n")
+      assert(!msgs.contains("not"), "hint should not fire without a `not`, got: " + msgs)
+    }
+  }
+}
+
+new NotOperatorHintSpec().run()

@@ -1,0 +1,24 @@
+import { regression.ShellSuite }
+
+/**
+ * A top-level `main` whose parameter list fits none of the supported shapes —
+ * a single `String[]` (argv), all scalars (auto-CLI), or a scalar prefix plus a
+ * trailing `String[]` rest collector — used to compile to a SILENT no-op (the
+ * body landed on an unreachable overload). It must now be a clean error.
+ */
+class MainSignatureSpec extends ShellSuite {
+public:
+  def this {
+    test("rejects main with String[] first and an extra parameter (was a silent no-op)") {
+      val result = runScript("\n def main(args: String[], flag: Boolean = false): void {\n   IO::println(\"BODY RAN\")\n }\n      ", "None", ["x"].toArray(new String[0]))
+      assertFailure(-1, result)
+    }
+
+    test("still accepts the conventional single String[] main") {
+      val result = runScript("\n def main(args: String[]): String {\n   return \"ok\"\n }\n      ", "None")
+      assertSuccess("ok", result)
+    }
+  }
+}
+
+new MainSignatureSpec().run()

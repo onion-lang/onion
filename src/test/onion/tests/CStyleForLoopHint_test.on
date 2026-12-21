@@ -1,0 +1,61 @@
+import { regression.ShellSuite }
+
+/**
+ * Onion's `for` loop is never parenthesized (`for var i: Int = 0; i < 10; i++ { ... }`),
+ * unlike the C/Java/JS `for (init; cond; step) { ... }` form. `for` is a real keyword, so
+ * the parser consumes it and then tries to parse the `(` as the start of a parenthesized
+ * initializer expression -- it trips several tokens later (on the identifier after the
+ * type name, or similar), never mentioning that `for` itself takes no parens.
+ */
+class CStyleForLoopHintSpec extends ShellSuite {
+public:
+  def this {
+    // C-style for loop
+    test("hints at the unparenthesized form for `for (int i = 0; i < 10; i++)`") {
+      val msgs = messages("""
+class Main {
+public:
+  static def main(args: String[]): Int {
+    for (int i = 0; i < 10; i++) {
+      IO::println(i)
+    }
+    return 0
+  }
+}
+""", "test.on", 10, "\n")
+      assert(msgs.contains("for var i"), "expected a hint mentioning the unparenthesized form, got: " + msgs)
+    }
+
+    test("hints for a for loop with only whitespace between `for` and `(`") {
+      val msgs = messages("""
+class Main {
+public:
+  static def main(args: String[]): Int {
+    for   (var i = 0; i < 10; i = i + 1) {
+      IO::println(i)
+    }
+    return 0
+  }
+}
+""", "test.on", 10, "\n")
+      assert(msgs.contains("for var i"), "expected a hint mentioning the unparenthesized form, got: " + msgs)
+    }
+
+    test("does not fire for the correct unparenthesized for loop") {
+      val msgs = messages("""
+class Main {
+public:
+  static def main(args: String[]): Int {
+    for var i: Int = 0; i < 10; i++ {
+      IO::println(i)
+    }
+    return 0
+  }
+}
+""", "test.on", 10, "\n")
+      assert(msgs.isEmpty(), "expected no errors for a correct for loop, got: " + msgs)
+    }
+  }
+}
+
+new CStyleForLoopHintSpec().run()

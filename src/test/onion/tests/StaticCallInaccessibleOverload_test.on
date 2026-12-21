@@ -1,0 +1,30 @@
+import { regression.ShellSuite }
+
+/** #2981: `C::m(..)` resolves among the overloads the caller may name, as Java does. */
+class StaticCallInaccessibleOverloadSpec extends ShellSuite {
+public:
+  def this {
+    // a static call from outside the class
+    test("skips a more specific private overload for an accessible one") {
+      assertSuccess(1, runScript("""class P {
+  static def f(s: String): String = "priv-String"
+public:
+  static def f(o: Object): String = "public-Object"
+}
+def main(args: String[]): Int { return if P::f("x") == "public-Object" { 1 } else { 0 } }
+""", "None"))
+    }
+
+    test("is still E0013 when only a private overload applies") {
+      assertFailure(-1, runScript("""class P {
+  static def f(s: String): String = "priv-String"
+public:
+  static def g(o: Object): String = "g"
+}
+def main(args: String[]): Int { return if P::f("x") == "priv-String" { 1 } else { 0 } }
+""", "None"))
+    }
+  }
+}
+
+new StaticCallInaccessibleOverloadSpec().run()

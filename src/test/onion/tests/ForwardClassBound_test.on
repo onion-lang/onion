@@ -1,0 +1,41 @@
+import { regression.ShellSuite }
+
+/** A class that meets a bound is accepted when it is declared further down the file (#3087). */
+class ForwardClassBoundSpec extends ShellSuite {
+  val num: String = """class MyNum2 extends Number {
+public:
+  def this { }
+  def intValue: Int = 0
+  def longValue: Long = 0L
+  def floatValue: Float = 0.0f
+  def doubleValue: Double = 0.0
+}
+class Box[T extends Number] { }
+"""
+
+public:
+  def this {
+    // a bound met by a class declared later
+    test("is accepted in a method bound") {
+      val r = runScript("class Y { public: def f[U extends Box[MyNum2]](u: U): void { } }\n" + num + "def main(args: String[]): Int { return 1 }", "None")
+      assertSuccess(1, r)
+    }
+
+    test("is accepted in a field type") {
+      val r = runScript("class Y { public: var b: Box[MyNum2] }\n" + num + "def main(args: String[]): Int { return 2 }", "None")
+      assertSuccess(2, r)
+    }
+
+    test("is accepted in a superclass argument") {
+      val r = runScript("class Y extends Box[MyNum2] { }\n" + num + "def main(args: String[]): Int { return 3 }", "None")
+      assertSuccess(3, r)
+    }
+
+    test("still rejects a class that does not meet the bound") {
+      val r = runScript("class Y { public: var b: Box[String] }\n" + num + "def main(args: String[]): Int { return 4 }", "None")
+      assertFailure(-1, r)
+    }
+  }
+}
+
+new ForwardClassBoundSpec().run()

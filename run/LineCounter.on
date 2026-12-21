@@ -31,13 +31,14 @@ public:
     linesArray[0] = 0;
 
     val fileCounter: (File) -> Object = (f: File) -> {
-      if f.name.endsWith(".scala") || f.name.endsWith(".java") || f.name.endsWith(".jj") {
+      if f.name.endsWith(".on") || f.name.endsWith(".scala") || f.name.endsWith(".java") || f.name.endsWith(".jj") {
         linesArray[0] = linesArray[0] + countLines(f);
       }
       return null;
     };
 
-    foreach file: File in [new File("src"), new File("run")] {
+    val root = if args.length > 0 { args[0] } else { "." };
+    foreach file: File in [new File(root, "src"), new File(root, "run")] {
       process(file, fileCounter);
     }
     IO::println("lines: " + linesArray[0]);

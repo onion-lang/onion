@@ -1,0 +1,58 @@
+import { regression.ShellSuite }
+
+/**
+ * A Java/C++-style generic type with angle brackets, `List<String>`, in a type-annotation
+ * position (a `val`/`var` declaration, a parameter type, ...). Onion's generics use square
+ * brackets (`List[String]`) -- `<` and `>` are only comparison operators, never valid in a
+ * type -- so the parser accepts the bare type name and then trips on the `<`, expecting the
+ * declaration to end (`=`, `;`, newline, ...), never mentioning `[`.
+ */
+class JavaStyleGenericsHintSpec extends ShellSuite {
+public:
+  def this {
+    // Java-style generic angle brackets
+    test("hints at `[...]` for a `var` declaration's type") {
+      val msgs = messages("""
+class Main {
+  static def main(args: String[]): void {
+    var xs: List<String> = null
+  }
+}
+""", "test.on", 10, "\n")
+      assert(msgs.contains("List[String]"), "expected a hint mentioning `List[String]`, got: " + msgs)
+    }
+
+    test("hints at `[...]` for a `val` declaration's type") {
+      val msgs = messages("""
+class Main {
+  static def main(args: String[]): void {
+    val b: Box<String> = null
+  }
+}
+""", "test.on", 10, "\n")
+      assert(msgs.contains("Box[String]"), "expected a hint mentioning `Box[String]`, got: " + msgs)
+    }
+
+    test("hints at `[...]` for a parameter's type") {
+      val msgs = messages("""
+class Main {
+  static def foo(x: List<String>): void { }
+}
+""", "test.on", 10, "\n")
+      assert(msgs.contains("List[String]"), "expected a hint mentioning `List[String]`, got: " + msgs)
+    }
+
+    test("does not fire for the correct `List[String]` form") {
+      val msgs = messages("""
+class Main {
+  static def main(args: String[]): void {
+    var xs: List[String] = null
+  }
+}
+""", "test.on", 10, "\n")
+      assert(msgs.isEmpty(), "expected no errors for the correct `List[String]` form, got: " + msgs)
+    }
+  }
+}
+
+new JavaStyleGenericsHintSpec().run()

@@ -1,0 +1,50 @@
+import { regression.ShellSuite }
+
+/**
+ * A Java-style parenthesized `catch (e: Exception) { }` clause. `catch` is a
+ * real keyword in Onion, but its binding is never parenthesized, so the parser
+ * expects the variable name directly after `catch` and trips on the `(` with an
+ * expected-token dump that never mentions the actual mistake.
+ */
+class CatchParensHintSpec extends ShellSuite {
+public:
+  def this {
+    // parenthesized catch clause
+    test("hints at the unparenthesized form for `catch (e: Exception) { }`") {
+      val msgs = messages("""
+class Main {
+public:
+  static def main(args: String[]): Int {
+    try {
+      IO::println("hi")
+    } catch (e: Exception) {
+      IO::println("caught")
+    }
+    return 0
+  }
+}
+""", "test.on", 10, "\n")
+      assert(msgs.contains("catch e: Exception"), "expected a hint showing the unparenthesized form, got: " + msgs)
+      assert(msgs.contains("catch (e: Exception)"), "expected the hint to name the mistaken form, got: " + msgs)
+    }
+
+    test("does not fire for the correct unparenthesized form") {
+      val msgs = messages("""
+class Main {
+public:
+  static def main(args: String[]): Int {
+    try {
+      IO::println("hi")
+    } catch e: Exception {
+      IO::println("caught")
+    }
+    return 0
+  }
+}
+""", "test.on", 10, "\n")
+      assert(msgs.isEmpty(), "expected no errors for valid syntax, got: " + msgs)
+    }
+  }
+}
+
+new CatchParensHintSpec().run()

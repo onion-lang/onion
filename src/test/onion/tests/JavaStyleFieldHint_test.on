@@ -1,0 +1,74 @@
+import { regression.ShellSuite }
+
+/**
+ * A Java-style field or local-variable declaration -- `String name;` or
+ * `String name = "x";` -- that puts the type before the name instead of using
+ * `val`/`var`. As a class member the parser trips on the type identifier itself,
+ * expecting a member declarator; as a local statement the type is read as a bare
+ * expression and the parser trips on the name that follows. Neither mentions
+ * `val`/`var`.
+ */
+class JavaStyleFieldHintSpec extends ShellSuite {
+public:
+  def this {
+    // Java-style field/local declaration
+    test("hints at `val`/`var` for a field declared `String name;`") {
+      val msgs = messages("""
+class Point {
+  String name;
+}
+""", "test.on", 10, "\n")
+      assert(msgs.contains("var name: String"), "expected a hint mentioning `var name: String`, got: " + msgs)
+    }
+
+    test("hints at `val`/`var` for a local declared `String x = \\\"a\\\";`") {
+      val msgs = messages("""
+def main: void {
+  String x = "a"
+  IO::println(x)
+}
+""", "test.on", 10, "\n")
+      assert(msgs.contains("var x: String"), "expected a hint mentioning `var x: String`, got: " + msgs)
+    }
+
+    test("hints at `val`/`var` for a bracketed generic type, `List[String] items;`") {
+      val msgs = messages("""
+class Box {
+  List[String] items;
+}
+""", "test.on", 10, "\n")
+      assert(msgs.contains("var items: List[String]"), "expected a hint mentioning `var items: List[String]`, got: " + msgs)
+    }
+
+    test("does not fire for the correct `var name: String` field form") {
+      val msgs = messages("""
+class Point {
+  var name: String
+public:
+  def this(n: String) { name = n }
+}
+""", "test.on", 10, "\n")
+      assert(msgs.isEmpty(), "expected no errors for the correct `var name: String` form, got: " + msgs)
+    }
+
+    test("does not fire for an ordinary constructor call statement") {
+      val msgs = messages("""
+class Point {
+  val x: Int
+public:
+  def this(x: Int) { this.x = x }
+}
+class Main {
+public:
+  static def main(args: String[]): void {
+    val p: Point = new Point(3)
+    IO::println(p)
+  }
+}
+""", "test.on", 10, "\n")
+      assert(msgs.isEmpty(), "expected no errors for an ordinary `new Point(3)` call, got: " + msgs)
+    }
+  }
+}
+
+new JavaStyleFieldHintSpec().run()

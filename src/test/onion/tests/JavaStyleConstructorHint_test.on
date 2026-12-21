@@ -1,0 +1,74 @@
+import { regression.ShellSuite }
+
+/**
+ * A Java-style constructor declaration -- `public ClassName(...) { }`, named after the
+ * class instead of using `def this`. `public`/`private`/`protected` are real keywords
+ * (access-section markers), so the parser consumes the modifier and then trips on the
+ * class name, expecting `:` -- never mentioning `def this`. Without a modifier the bare
+ * `ClassName(...) { }` trips at the class-name identifier itself, expecting a member
+ * declarator (`def`, `val`, `var`, ...).
+ */
+class JavaStyleConstructorHintSpec extends ShellSuite {
+public:
+  def this {
+    // Java-style constructor declaration
+    test("hints at `def this` for `public ClassName(...) { }`") {
+      val msgs = messages("""
+class Point {
+  val x: Int
+  val y: Int
+public:
+  public Point(x: Int, y: Int) {
+    this.x = x
+    this.y = y
+  }
+}
+""", "test.on", 10, "\n")
+      assert(msgs.contains("def this"), "expected a hint mentioning `def this`, got: " + msgs)
+    }
+
+    test("hints at `def this` for a no-arg `private ClassName() { }`") {
+      val msgs = messages("""
+class Point {
+  val x: Int
+private:
+  private Point() {
+  }
+}
+""", "test.on", 10, "\n")
+      assert(msgs.contains("def this"), "expected a hint mentioning `def this`, got: " + msgs)
+    }
+
+    test("hints at `def this` for a bare `ClassName(...) { }` with no modifier") {
+      val msgs = messages("""
+class Point {
+  val x: Int
+  val y: Int
+public:
+  Point(x: Int, y: Int) {
+    this.x = x
+    this.y = y
+  }
+}
+""", "test.on", 10, "\n")
+      assert(msgs.contains("def this"), "expected a hint mentioning `def this`, got: " + msgs)
+    }
+
+    test("does not fire for the correct `def this` form") {
+      val msgs = messages("""
+class Point {
+  val x: Int
+  val y: Int
+public:
+  def this(x: Int, y: Int) {
+    this.x = x
+    this.y = y
+  }
+}
+""", "test.on", 10, "\n")
+      assert(msgs.isEmpty(), "expected no errors for the correct `def this` form, got: " + msgs)
+    }
+  }
+}
+
+new JavaStyleConstructorHintSpec().run()

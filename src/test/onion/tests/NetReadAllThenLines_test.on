@@ -1,0 +1,15 @@
+import { regression.ShellSuite }
+
+/** Bytes a timed-out `readAll` kept still split into lines for a later `readLine` (#3236). */
+class NetReadAllThenLinesSpec extends ShellSuite {
+public:
+  def this {
+    // Net.Conn.readLine after a timed-out readAll
+    test("keeps the line breaks of the saved bytes") {
+      val result = runScript("\nclass Test {\npublic:\n  static def main(args: String[]): String {\n    val l = Net::listen(0)\n    val port = l.port()\n    val t = new Thread(() -> {\n      val s = l.accept()\n      s.write(\"a\\nb\")\n      Thread::sleep(600L)\n      s.write(\"c\\nd\")\n      s.close()\n    })\n    t.start()\n    val c = Net::connect(\"127.0.0.1\", port)\n    c.timeout(200)\n    val out = new ArrayList[String]\n    try { out.add(c.readAll()) } catch e: RuntimeException { out.add(\"TIMEOUT\") }\n    c.timeout(0)\n    out.add(c.readLine())\n    out.add(c.readLine())\n    out.add(c.readLine())\n    c.close()\n    l.close()\n    t.join()\n    return String::join(\",\", out)\n  }\n}\n", "NetReadAllThenLines.on")
+      assertSuccess("TIMEOUT,a,bc,d", result)
+    }
+  }
+}
+
+new NetReadAllThenLinesSpec().run()

@@ -1,0 +1,111 @@
+import { regression.ShellSuite }
+
+/**
+ * Generic ADT enums (issue #311): `enum Opt[T] { case Some(value: T); case
+ * Nothing }`. Two gaps were in the way — the grammar rejected the type
+ * parameters outright, and a type pattern did not recover the scrutinee's type
+ * argument, so a matched case's components came back as bare type variables.
+ *
+ * The type-argument recovery is independent of enums: it applies to any type
+ * pattern over a parameterized sealed hierarchy, so the hand-written desugared
+ * form is covered too.
+ */
+class GenericAdtEnumSpec extends ShellSuite {
+  val optEnum: String = """enum Opt[T] {
+  case Some(value: T)
+  case Nothing
+}
+"""
+
+public:
+  def this {
+    test("declares a generic ADT enum and narrows a case to the scrutinee's type argument") {
+      // "some:hi" requires value() to be a String, not the bare T.
+      assertSuccess("some:hi", runScript(optEnum + """def describe(o: Opt[String]): String = select o {
+  case s is Some: "some:" + s.value()
+  case n is Nothing: "none"
+}
+def main(args: String[]): String { return describe(new Some[String]("hi")) }
+""", "None"))
+    }
+
+    test("matches the singleton case of a generic ADT enum") {
+      assertSuccess("none", runScript(optEnum + """def describe(o: Opt[String]): String = select o {
+  case s is Some: "some:" + s.value()
+  case n is Nothing: "none"
+}
+def main(args: String[]): String { return describe(new Nothing[String]()) }
+""", "None"))
+    }
+
+    test("infers the singleton case's type argument from the expected type (constructor diamond)") {
+      // `Nothing` conforms to `Opt[T]` by passing its own type parameter straight
+      // through, so `val o: Opt[String] = new Nothing()` should pin T the same way
+      // `val b: Box[String] = new Box(...)` already does for a same-class
+      // constructor (ConstructorDiamondSpec) -- just via a supertype instead of
+      // an exact class match.
+      assertSuccess("none", runScript(optEnum + """def describe(o: Opt[String]): String = select o {
+  case s is Some: "some:" + s.value()
+  case n is Nothing: "none"
+}
+def main(args: String[]): String { val o: Opt[String] = new Nothing()
+  return describe(o) }
+""", "None"))
+    }
+
+    test("infers a hand-written generic sealed hierarchy's singleton case the same way") {
+      assertSuccess("none", runScript("""sealed interface Box[T] {}
+record Full[T](value: T) conforms Box[T]
+record Empty[T]() conforms Box[T]
+def get(b: Box[String]): String = select b {
+  case f is Full: f.value()
+  case e is Empty: "none"
+}
+def main(args: String[]): String { val b: Box[String] = new Empty()
+  return get(b) }
+""", "None"))
+    }
+
+    test("checks exhaustiveness over a generic sealed hierarchy") {
+      // Before, the parameterized scrutinee skipped the sealed check entirely and
+      // a missing case compiled, then returned null at runtime.
+      assertFailure(-1, runScript(optEnum + """def describe(o: Opt[String]): String = select o {
+  case s is Some: "some"
+}
+def main(args: String[]): String { return describe(new Nothing[String]()) }
+""", "None"))
+    }
+
+    test("recovers the type argument for a hand-written generic sealed hierarchy too") {
+      assertSuccess("hi", runScript("""sealed interface Box[T] {}
+record Full[T](value: T) conforms Box[T]
+record Empty[T]() conforms Box[T]
+def get(b: Box[String]): String = select b {
+  case f is Full: f.value()
+  case e is Empty: "none"
+}
+def main(args: String[]): String { return get(new Full[String]("hi")) }
+""", "None"))
+    }
+
+    test("rejects type parameters on a homogeneous enum") {
+      // A plain enum compiles to a java.lang.Enum, which cannot be generic.
+      assertFailure(-1, runScript("enum Color[T] { RED, GREEN }\ndef main(args: String[]): String { return \"x\" }", "None"))
+    }
+
+    test("still supports a non-generic ADT enum unchanged") {
+      assertSuccess("circle", runScript("""enum Shape {
+  case Circle(r: Double)
+  case Square(s: Double)
+}
+def name(x: Shape): String = select x {
+  case c is Circle: "circle"
+  case s is Square: "square"
+}
+def main(args: String[]): String { return name(new Circle(1.0)) }
+""", "None"))
+    }
+  }
+}
+
+new GenericAdtEnumSpec().run()

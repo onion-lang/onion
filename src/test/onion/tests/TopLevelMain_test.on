@@ -1,0 +1,35 @@
+import { regression.ShellSuite }
+
+/**
+ * A user-defined top-level `def main(args: String[])` must be used as the entry
+ * point, not collide with the synthesized main (previously E0010).
+ */
+class TopLevelMainSpec extends ShellSuite {
+public:
+  def this {
+    // top-level def main
+    test("is used as the entry point") {
+      val r = runScript("def main(args: String[]): Int { return 7 }", "None")
+      assertSuccess(7, r)
+    }
+
+    test("receives the program arguments") {
+      val r = runScript("""
+def main(args: String[]): Int {
+  var total: Int = 0
+  foreach a: String in args { total = total + a.length() }
+  return total
+}
+""", "None", ["aa", "bbb"].toArray(new String[0]))
+      assertSuccess(5, r)
+    }
+
+    test("does not break plain top-level scripts") {
+      // No user main: the synthesized void main runs the top-level statements.
+      val r = runScript("IO::println(\"x\")\n1 + 2", "None")
+      assertSuccess(null, r)
+    }
+  }
+}
+
+new TopLevelMainSpec().run()

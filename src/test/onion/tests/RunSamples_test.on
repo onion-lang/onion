@@ -1,0 +1,1356 @@
+import {
+  java.io.ByteArrayInputStream
+  java.io.ByteArrayOutputStream
+  java.io.PrintStream
+  java.nio.charset.StandardCharsets
+  java.nio.file.Files
+  java.nio.file.Path
+  onion.tools.ShellOutcome
+  regression.ShellSuite
+}
+
+class RunSamplesSpec extends ShellSuite {
+  val scratch: List[Path] = new java.util.ArrayList[Path]()
+
+  def tempDir(): Path {
+    val dir = Files::createTempDirectory("onion-sample")
+    scratch.add(dir)
+    return dir
+  }
+
+  def runSample(path: String): ShellOutcome = runSample(path, new String[0])
+
+  def runSample(path: String, args: String[]): ShellOutcome =
+    runScript(Files::readString(Path::of("../../..").resolve(path)), path, args)
+
+  def runSampleWithStdin(path: String, input: String): ShellOutcome {
+    val original = System::in
+    try {
+      System::setIn(new ByteArrayInputStream(input.getBytes(StandardCharsets::UTF_8)))
+      return runSample(path)
+    } finally {
+      System::setIn(original)
+    }
+  }
+
+  def capture(path: String, input: String): String {
+    val original = System::out
+    val bytes = new ByteArrayOutputStream()
+    val stream = new PrintStream(bytes, true, StandardCharsets::UTF_8)
+    try {
+      System::setOut(stream)
+      assertSuccess(null, runSampleWithStdin(path, input))
+      return bytes.toString(StandardCharsets::UTF_8)
+    } finally {
+      System::setOut(original)
+      stream.close()
+    }
+  }
+
+public:
+  def afterEach(): void {
+    foreach dir in scratch {
+      foreach file in dir.toFile().listFiles() { Files::delete(file.toPath()) }
+      Files::delete(dir)
+    }
+    scratch.clear()
+  }
+
+  def this {
+    test("runs ValVarInference.on") {
+      assertSuccess(60, runSample("run/ValVarInference.on"))
+    }
+
+    test("runs FunctionTypesSample.on") {
+      assertSuccess(12, runSample("run/FunctionTypesSample.on"))
+    }
+
+    test("runs PairSample.on") {
+      assertSuccess("x", runSample("run/PairSample.on"))
+    }
+
+    test("runs JavaCollectionsSample.on") {
+      assertSuccess("a", runSample("run/JavaCollectionsSample.on"))
+    }
+
+    test("runs PrimitivePrint.on") {
+      assertSuccess(0, runSample("run/PrimitivePrint.on"))
+    }
+
+    test("runs RecordLaws.on") {
+      assertSuccess("ok", runSample("run/RecordLaws.on"))
+    }
+
+    test("runs ToolDemo.on: contract, plan (no effects), then execution") {
+      val dir = tempDir()
+      val src = dir.resolve("access.log")
+      val out = dir.resolve("report.txt")
+      Files::writeString(src, "10.0.0.1 GET /index 200\nbroken\n10.0.0.2 GET /about 404\n")
+      assertSuccess(0, runSample("run/ToolDemo.on", ["--contract"].toArray(new String[0])))
+      // --plan binds the real arguments and performs nothing.
+      assertSuccess(0, runSample("run/ToolDemo.on", [src.toString(), out.toString(), "--plan"].toArray(new String[0])))
+      assert(!Files::exists(out), "--plan wrote the report")
+      // The real run writes it.
+      assertSuccess(0, runSample("run/ToolDemo.on", [src.toString(), out.toString(), "--top", "1"].toArray(new String[0])))
+      val report = Files::readString(out)
+      assert(report.contains("lines read:    2"), report)
+      assert(report.contains("lines skipped: 1"), report)
+      assert(report.contains("line 2"), report)
+    }
+
+    test("runs ConfigEditDemo.on: the edit changes exactly one line") {
+      val dir = tempDir()
+      val conf = dir.resolve("app.conf")
+      val original = "# app config — do not commit secrets\nhost = prod.example.com\n\n" + "# port history: 8080 until 2025\nport   =   8080\ndebug = false\nowner = kota\n"
+      Files::writeString(conf, original)
+      // Plan first: nothing changes.
+      assertSuccess(0, runSample("run/ConfigEditDemo.on", [conf.toString(), "9090", "--plan"].toArray(new String[0])))
+      assertEquals(Files::readString(conf), original)
+      // The edit changes exactly the port line; every other byte survives.
+      assertSuccess(0, runSample("run/ConfigEditDemo.on", [conf.toString(), "9090"].toArray(new String[0])))
+      val edited = Files::readString(conf)
+      assertEquals(edited, original.replace("port   =   8080", "port   =   9090"))
+    }
+
+    test("runs FixedWidthDemo.on") {
+      // A user-written Shape: prints the padded record, then eachLine splits
+      // 2 good rows from 1 bad one. Compiling at all proves the L1 example held.
+      assert(runSample("run/FixedWidthDemo.on").succeeded())
+    }
+
+    test("runs BrokenLogDemo.on") {
+      // Returns the number of lines it refused to pretend it had read: a thousand-line
+      // log with every 200th line truncated.
+      assertSuccess(5, runSample("run/BrokenLogDemo.on"))
+    }
+
+    test("runs Primes.on") {
+      assertSuccess(null, runSample("run/Primes.on"))
+    }
+
+    test("runs LogSummary.on") {
+      assertSuccess(null, runSample("run/LogSummary.on"))
+    }
+
+    test("runs DeptReport.on") {
+      assertSuccess(null, runSample("run/DeptReport.on"))
+    }
+
+    test("runs WordStats.on") {
+      assertSuccess(null, runSample("run/WordStats.on"))
+    }
+
+    test("runs AdtExpr.on") {
+      assertSuccess(null, runSample("run/AdtExpr.on"))
+    }
+
+    test("runs ArchiveDemo.on") {
+      assertSuccess(null, runSample("run/ArchiveDemo.on"))
+    }
+
+    test("runs OnionMathDemo.on") {
+      assertSuccess(0, runSample("run/OnionMathDemo.on"))
+    }
+
+    test("runs HashDemo.on") {
+      assertSuccess(0, runSample("run/HashDemo.on"))
+    }
+
+    test("runs DateTimeDemo.on") {
+      assertSuccess(0, runSample("run/DateTimeDemo.on"))
+    }
+
+    test("runs ScalarsDemo.on") {
+      assertSuccess(0, runSample("run/ScalarsDemo.on"))
+    }
+
+    test("runs CodecDemo.on") {
+      assertSuccess(0, runSample("run/CodecDemo.on"))
+    }
+
+    test("runs TextDemo.on") {
+      assertSuccess(0, runSample("run/TextDemo.on"))
+    }
+
+    test("runs FormatDemo.on") {
+      assertSuccess(0, runSample("run/FormatDemo.on"))
+    }
+
+    test("runs SetOperations.on") {
+      assertSuccess("union=[apple, banana, cherry, date] intersection=[banana, cherry] diff=[apple]", runSample("run/SetOperations.on"))
+    }
+
+    test("runs PrimitivePredicate.on") {
+      assertSuccess("[1, 3, 5]", runSample("run/PrimitivePredicate.on"))
+    }
+
+    test("runs PrimitiveFunctionalInterfaces.on") {
+      assertSuccess("[isPositive(5) = true, answer.get() = 42, doubleIt(21) = 42]", runSample("run/PrimitiveFunctionalInterfaces.on"))
+    }
+
+    test("runs SortWithPrimitiveComparator.on") {
+      assertSuccess("[10, 20, 30] [10, 20, 30]", runSample("run/SortWithPrimitiveComparator.on"))
+    }
+
+    test("runs CollectionUtilities.on") {
+      assertSuccess("[Bob, Alice, Charlie]", runSample("run/CollectionUtilities.on"))
+    }
+
+    test("runs Bidirectional.on") {
+      assertSuccess(null, runSample("run/Bidirectional.on"))
+    }
+
+    test("runs CsvProcessor.on") {
+      assertSuccess("Processed 4 rows, average score = 87", runSample("run/CsvProcessor.on"))
+    }
+
+    test("runs DataClass.on") {
+      assertSuccess(null, runSample("run/DataClass.on"))
+    }
+
+    test("runs Fibonacci.on") {
+      assertSuccess(null, runSample("run/Fibonacci.on"))
+    }
+
+    test("runs FizzBuzz.on") {
+      assertSuccess(null, runSample("run/FizzBuzz.on"))
+    }
+
+    test("runs CliArgsDemo.on") {
+      assertSuccess("output=out.txt, paths=[a.txt, b.txt], verbose=true", runSample("run/CliArgsDemo.on", ["--verbose", "--output=out.txt", "a.txt", "b.txt"].toArray(new String[0])))
+    }
+
+    test("runs FileWordCounter.on") {
+      val dir = tempDir()
+      val f = dir.resolve("words.txt")
+      Files::writeString(f, "hello world\nfoo bar baz\n\ngood day\n")
+      assertSuccess("Total words: 7", runSample("run/FileWordCounter.on", [f.toString()].toArray(new String[0])))
+    }
+
+    test("runs Factorial.on") {
+      assertSuccess(null, runSample("run/Factorial.on"))
+    }
+
+    test("runs Generics.on") {
+      assertSuccess(null, runSample("run/Generics.on"))
+    }
+
+    test("runs List.on") {
+      assertSuccess(null, runSample("run/List.on"))
+    }
+
+    test("runs Array.on") {
+      assertSuccess(null, runSample("run/Array.on"))
+    }
+
+    test("runs StringCat.on") {
+      assertSuccess(null, runSample("run/StringCat.on"))
+    }
+
+    test("runs Foreach.on") {
+      assertSuccess(null, runSample("run/Foreach.on"))
+    }
+
+    test("runs Hello.on") {
+      assertSuccess(null, runSample("run/Hello.on"))
+    }
+
+    test("runs NullSafety.on") {
+      assertSuccess(null, runSample("run/NullSafety.on"))
+    }
+
+    test("runs StaticImports.on") {
+      assertSuccess(null, runSample("run/StaticImports.on"))
+    }
+
+    test("runs DataPipeline.on") {
+      assertSuccess(null, runSample("run/DataPipeline.on"))
+    }
+
+    test("runs Delegation.on") {
+      assertSuccess(null, runSample("run/Delegation.on"))
+    }
+
+    test("runs Extension.on") {
+      assertSuccess(null, runSample("run/Extension.on"))
+    }
+
+    test("runs ExprEval.on") {
+      assertSuccess(null, runSample("run/ExprEval.on"))
+    }
+
+    test("runs Trie.on") {
+      assertSuccess(null, runSample("run/Trie.on"))
+    }
+
+    test("runs RegexEngine.on") {
+      assertSuccess(null, runSample("run/RegexEngine.on"))
+    }
+
+    test("runs JavaGenerics.on") {
+      assertSuccess(null, runSample("run/JavaGenerics.on"))
+    }
+
+    test("runs Bean.on") {
+      assertSuccess(null, runSample("run/Bean.on"))
+    }
+
+    test("runs ResultValidation.on") {
+      assertSuccess(null, runSample("run/ResultValidation.on"))
+    }
+
+    test("runs ShapeProcessor.on") {
+      assertSuccess(null, runSample("run/ShapeProcessor.on"))
+    }
+
+    test("runs OrderReport.on") {
+      assertSuccess(null, runSample("run/OrderReport.on"))
+    }
+
+    test("runs RegexLogParser.on") {
+      assertSuccess("Average response time: 65ms", runSample("run/RegexLogParser.on"))
+    }
+
+    test("runs SchemePrefix.on") {
+      assertSuccess(null, runSample("run/SchemePrefix.on"))
+    }
+
+    test("runs TextAnalyzer.on") {
+      assertSuccess(null, runSample("run/TextAnalyzer.on"))
+    }
+
+    test("runs StatsApp.on") {
+      assertSuccess(null, runSample("run/StatsApp.on"))
+    }
+
+    test("runs TodoManager.on") {
+      assertSuccess(null, runSample("run/TodoManager.on"))
+    }
+
+    test("runs UnitConverter.on") {
+      assertSuccess(null, runSample("run/UnitConverter.on"))
+    }
+
+    test("runs ConfigApp.on") {
+      assertSuccess(null, runSample("run/ConfigApp.on"))
+    }
+
+    test("runs JsonYamlShapeDemo.on") {
+      assertSuccess(0, runSample("run/JsonYamlShapeDemo.on"))
+    }
+
+    test("runs ShapeFirst.on") {
+      assertSuccess(null, runSample("run/ShapeFirst.on"))
+    }
+
+    test("runs HttpJsonClient.on with no args (usage message, no network call)") {
+      assertSuccess("Usage: HttpJsonClient <url>", runSample("run/HttpJsonClient.on"))
+    }
+
+    test("runs AsyncDownloader.on") {
+      assertSuccess(null, runSample("run/AsyncDownloader.on"))
+    }
+
+    test("runs JsonApiClient.on (network call falls back gracefully when unreachable)") {
+      assertSuccess(null, runSample("run/JsonApiClient.on"))
+    }
+
+    if !System::getProperty("os.name").startsWith("Windows") {
+      test("runs ShellPipeline.on") {
+        // The sample is a POSIX shell demo: it writes /tmp and runs wc, sh, sort and head.
+        // Windows has none of them on a plain PATH, so the run is skipped there, not faked.
+        assertSuccess(null, runSample("run/ShellPipeline.on"))
+      }
+    }
+
+    test("runs Select.on") {
+      assertSuccess(null, runSample("run/Select.on"))
+    }
+
+    test("runs LineCounter.on") {
+      assertSuccess(null, runSample("run/LineCounter.on", ["../../.."].toArray(new String[0])))
+    }
+
+    test("runs GuessNumber.on: EOF on the first prompt exits immediately regardless of the random answer") {
+      assertSuccess(null, runSampleWithStdin("run/GuessNumber.on", ""))
+    }
+
+    test("runs LineFilter.on") {
+      assertSuccess(null, runSampleWithStdin("run/LineFilter.on", "hello\nworld\n"))
+    }
+
+    test("runs TodoApp.on: add, list, done, then quit") {
+      assertSuccess(null, runSampleWithStdin("run/TodoApp.on", "add buy milk\nlist\ndone 1\nlist\nquit\n"))
+    }
+
+    test("runs ReadLine.on, reading its answer via onion.IO from the redirected stdin") {
+      val output = capture("run/ReadLine.on", "hello there\n")
+      assert(output.contains("You input: hello there"), output)
+    }
+
+    test("runs SpellCheck.on") {
+      assertSuccess(null, runSample("run/SpellCheck.on"))
+    }
+
+    test("runs WeatherReport.on") {
+      assertSuccess(null, runSample("run/WeatherReport.on"))
+    }
+
+    test("runs SprintPlanner.on") {
+      assertSuccess(null, runSample("run/SprintPlanner.on"))
+    }
+
+    test("runs ClinicRecords.on") {
+      assertSuccess(null, runSample("run/ClinicRecords.on"))
+    }
+
+    test("runs GradeReport.on") {
+      assertSuccess(null, runSample("run/GradeReport.on"))
+    }
+
+    test("runs SocialNetwork.on") {
+      assertSuccess(null, runSample("run/SocialNetwork.on"))
+    }
+
+    test("runs TextAnalytics.on") {
+      assertSuccess(null, runSample("run/TextAnalytics.on"))
+    }
+
+    test("runs PetShelter.on") {
+      assertSuccess(null, runSample("run/PetShelter.on"))
+    }
+
+    test("runs PerfReview.on") {
+      assertSuccess(null, runSample("run/PerfReview.on"))
+    }
+
+    test("runs GameOfLife.on") {
+      assertSuccess(null, runSample("run/GameOfLife.on"))
+    }
+
+    test("runs RecipeBook.on") {
+      assertSuccess(null, runSample("run/RecipeBook.on"))
+    }
+
+    test("runs MusicFestival.on") {
+      assertSuccess(null, runSample("run/MusicFestival.on"))
+    }
+
+    test("runs LibrarySystem.on") {
+      assertSuccess(null, runSample("run/LibrarySystem.on"))
+    }
+
+    test("runs PharmacySystem.on") {
+      assertSuccess(null, runSample("run/PharmacySystem.on"))
+    }
+
+    test("runs PropertyManager.on") {
+      assertSuccess(null, runSample("run/PropertyManager.on"))
+    }
+
+    test("runs BankLedger.on") {
+      assertSuccess(null, runSample("run/BankLedger.on"))
+    }
+
+    test("runs Inventory.on") {
+      assertSuccess(null, runSample("run/Inventory.on"))
+    }
+
+    test("runs MathParser.on") {
+      assertSuccess(null, runSample("run/MathParser.on"))
+    }
+
+    test("runs TicTacToe.on") {
+      assertSuccess(null, runSample("run/TicTacToe.on"))
+    }
+
+    test("runs GraphAlgorithms.on") {
+      assertSuccess(null, runSample("run/GraphAlgorithms.on"))
+    }
+
+    test("runs GradeBook.on") {
+      assertSuccess(null, runSample("run/GradeBook.on"))
+    }
+
+    test("runs GraphSearch.on") {
+      assertSuccess(null, runSample("run/GraphSearch.on"))
+    }
+
+    test("runs InventoryReport.on") {
+      assertSuccess(null, runSample("run/InventoryReport.on"))
+    }
+
+    test("runs BudgetTracker.on") {
+      assertSuccess(null, runSample("run/BudgetTracker.on"))
+    }
+
+    test("runs CensusAnalyzer.on") {
+      assertSuccess(null, runSample("run/CensusAnalyzer.on"))
+    }
+
+    test("runs AirlineReservation.on") {
+      assertSuccess(null, runSample("run/AirlineReservation.on"))
+    }
+
+    test("runs AuctionHouse.on") {
+      assertSuccess(null, runSample("run/AuctionHouse.on"))
+    }
+
+    test("runs BankSystem.on") {
+      assertSuccess(null, runSample("run/BankSystem.on"))
+    }
+
+    test("runs Blackjack.on") {
+      assertSuccess(null, runSample("run/Blackjack.on"))
+    }
+
+    test("runs BookClub.on") {
+      assertSuccess(null, runSample("run/BookClub.on"))
+    }
+
+    test("runs BugTracker.on") {
+      assertSuccess(null, runSample("run/BugTracker.on"))
+    }
+
+    test("runs CarRentalFleet.on") {
+      assertSuccess(null, runSample("run/CarRentalFleet.on"))
+    }
+
+    test("runs CinemaBooking.on") {
+      assertSuccess(null, runSample("run/CinemaBooking.on"))
+    }
+
+    test("runs CipherSuite.on") {
+      assertSuccess(null, runSample("run/CipherSuite.on"))
+    }
+
+    test("runs ConferenceSchedule.on") {
+      assertSuccess(null, runSample("run/ConferenceSchedule.on"))
+    }
+
+    test("runs ConwayLife.on") {
+      assertSuccess(null, runSample("run/ConwayLife.on"))
+    }
+
+    test("runs CourseRegistration.on") {
+      assertSuccess(null, runSample("run/CourseRegistration.on"))
+    }
+
+    test("runs DoctorScheduler.on") {
+      assertSuccess(null, runSample("run/DoctorScheduler.on"))
+    }
+
+    test("runs EspressoShop.on") {
+      assertSuccess(null, runSample("run/EspressoShop.on"))
+    }
+
+    test("runs EventTicketing.on") {
+      assertSuccess(null, runSample("run/EventTicketing.on"))
+    }
+
+    test("runs FitnessTracker.on") {
+      assertSuccess(null, runSample("run/FitnessTracker.on"))
+    }
+
+    test("runs FleetManager.on") {
+      assertSuccess(null, runSample("run/FleetManager.on"))
+    }
+
+    test("runs HRSystem.on") {
+      assertSuccess(null, runSample("run/HRSystem.on"))
+    }
+
+    test("runs HotelReservation.on") {
+      assertSuccess(null, runSample("run/HotelReservation.on"))
+    }
+
+    test("runs HuffmanCoding.on") {
+      assertSuccess(null, runSample("run/HuffmanCoding.on"))
+    }
+
+    test("runs InventoryManager.on") {
+      assertSuccess(null, runSample("run/InventoryManager.on"))
+    }
+
+    test("runs JobScheduler.on") {
+      assertSuccess(null, runSample("run/JobScheduler.on"))
+    }
+
+    test("runs KingdomSim.on") {
+      assertSuccess(null, runSample("run/KingdomSim.on"))
+    }
+
+    test("runs LibraryCatalog.on") {
+      assertSuccess(null, runSample("run/LibraryCatalog.on"))
+    }
+
+    test("runs LogAnalytics.on") {
+      assertSuccess(null, runSample("run/LogAnalytics.on"))
+    }
+
+    test("runs AccessLogAnalyzer.on and reports deterministic aggregate stats") {
+      val output = capture("run/AccessLogAnalyzer.on", "")
+      assert(output.contains("Parsed 15 entries"), output)
+      assert(output.contains("Total requests : 15"), output)
+      assert(output.contains("Successful     : 9 (60.0%)"), output)
+      assert(output.contains("Errors         : 5 (33.3%)"), output)
+      assert(output.contains("Total bytes    : 25353"), output)
+      assert(output.contains("/api/data                            3 hits  33.0% err  avg 5896.0 B"), output)
+      assert(output.contains("192.168.1.10       5 req  2 err"), output)
+      assert(output.contains("[ALERT] 192.168.1.10 -- multiple errors detected"), output)
+      assert(output.contains("[ALERT] 10.0.0.99 -- multiple errors detected"), output)
+      assert(output.contains("Last error from 192.168.1.10: 500 GET /api/data"), output)
+      assert(output.contains("Successes: 9   Failures: 6"), output)
+      assert(output.contains("Recursive total bytes: 25353"), output)
+      assert(output.contains("Analysis complete."), output)
+    }
+
+    test("runs TryCatchEdgeCases.on") {
+      assertSuccess(138, runSample("run/TryCatchEdgeCases.on"))
+    }
+
+    test("runs ChemCalculator.on") {
+      assertSuccess(null, runSample("run/ChemCalculator.on"))
+    }
+
+    test("runs CodeContest.on") {
+      assertSuccess(null, runSample("run/CodeContest.on"))
+    }
+
+    test("runs CryptoPortfolio.on") {
+      assertSuccess(null, runSample("run/CryptoPortfolio.on"))
+    }
+
+    test("runs DependencyResolver.on") {
+      assertSuccess(null, runSample("run/DependencyResolver.on"))
+    }
+
+    test("runs DnaAnalyzer.on") {
+      assertSuccess(null, runSample("run/DnaAnalyzer.on"))
+    }
+
+    test("runs ElevatorDispatcher.on") {
+      assertSuccess(null, runSample("run/ElevatorDispatcher.on"))
+    }
+
+    test("runs GenericLeaderboard.on") {
+      assertSuccess(null, runSample("run/GenericLeaderboard.on"))
+    }
+
+    test("runs GeneticSequencer.on") {
+      assertSuccess(null, runSample("run/GeneticSequencer.on"))
+    }
+
+    test("runs HospitalWard.on") {
+      assertSuccess(null, runSample("run/HospitalWard.on"))
+    }
+
+    test("runs InsuranceClaims.on") {
+      assertSuccess(null, runSample("run/InsuranceClaims.on"))
+    }
+
+    test("runs KaraokeNight.on") {
+      assertSuccess(null, runSample("run/KaraokeNight.on"))
+    }
+
+    test("runs MarkdownConverter.on") {
+      assertSuccess(null, runSample("run/MarkdownConverter.on"))
+    }
+
+    test("runs MiniTypeChecker.on") {
+      assertSuccess(null, runSample("run/MiniTypeChecker.on"))
+    }
+
+    test("runs NetworkMonitor.on") {
+      assertSuccess(null, runSample("run/NetworkMonitor.on"))
+    }
+
+    test("runs PlantCare.on") {
+      assertSuccess(null, runSample("run/PlantCare.on"))
+    }
+
+    test("runs RecipeVault.on") {
+      assertSuccess(null, runSample("run/RecipeVault.on"))
+    }
+
+    test("runs RuleEngine.on") {
+      assertSuccess(null, runSample("run/RuleEngine.on"))
+    }
+
+    test("runs SortAlgorithms.on") {
+      assertSuccess(null, runSample("run/SortAlgorithms.on"))
+    }
+
+    test("runs SupplyChain.on") {
+      assertSuccess(null, runSample("run/SupplyChain.on"))
+    }
+
+    test("runs TransitPlanner.on") {
+      assertSuccess(null, runSample("run/TransitPlanner.on"))
+    }
+
+    test("runs Automaton.on") {
+      assertSuccess(null, runSample("run/Automaton.on"))
+    }
+
+    test("runs EmployeeManager.on") {
+      assertSuccess(null, runSample("run/EmployeeManager.on"))
+    }
+
+    test("runs ExpenseAuditor.on: audits expenses and writes a report") {
+      val dir = tempDir()
+      val src = dir.resolve("expenses.txt")
+      val out = dir.resolve("report.txt")
+      Files::writeString(src, "2026-01-05|Travel|120.50|taxi to airport\n2026-01-06|Meals|500.00|team dinner\n")
+      assertSuccess(0, runSample("run/ExpenseAuditor.on", [src.toString(), out.toString()].toArray(new String[0])))
+      val report = Files::readString(out)
+      assert(!report.isEmpty(), report)
+    }
+
+    test("runs GameStore.on") {
+      assertSuccess(null, runSample("run/GameStore.on"))
+    }
+
+    test("runs MatrixCalc.on") {
+      assertSuccess(null, runSample("run/MatrixCalc.on"))
+    }
+
+    test("runs MazeSolver.on") {
+      assertSuccess(null, runSample("run/MazeSolver.on"))
+    }
+
+    test("runs MiniRpg.on") {
+      assertSuccess(null, runSample("run/MiniRpg.on"))
+    }
+
+    test("runs MovieRecommender.on") {
+      assertSuccess(null, runSample("run/MovieRecommender.on"))
+    }
+
+    test("runs MuseumCollection.on") {
+      assertSuccess(null, runSample("run/MuseumCollection.on"))
+    }
+
+    test("runs MusicLibrary.on") {
+      assertSuccess(null, runSample("run/MusicLibrary.on"))
+    }
+
+    test("runs NationalParkTracker.on") {
+      assertSuccess(null, runSample("run/NationalParkTracker.on"))
+    }
+
+    test("runs NutritionTracker.on") {
+      assertSuccess(null, runSample("run/NutritionTracker.on"))
+    }
+
+    test("runs ParkingGarage.on") {
+      assertSuccess(null, runSample("run/ParkingGarage.on"))
+    }
+
+    test("runs PayrollReport.on") {
+      assertSuccess(null, runSample("run/PayrollReport.on"))
+    }
+
+    test("runs PlaylistManager.on") {
+      assertSuccess(null, runSample("run/PlaylistManager.on"))
+    }
+
+    test("runs PokerHands.on") {
+      assertSuccess(null, runSample("run/PokerHands.on"))
+    }
+
+    test("runs RankedChoice.on") {
+      assertSuccess(null, runSample("run/RankedChoice.on"))
+    }
+
+    test("runs RecipeManager.on") {
+      assertSuccess(null, runSample("run/RecipeManager.on"))
+    }
+
+    test("runs RestaurantOrders.on") {
+      assertSuccess(null, runSample("run/RestaurantOrders.on"))
+    }
+
+    test("runs ShipmentTracker.on") {
+      assertSuccess(null, runSample("run/ShipmentTracker.on"))
+    }
+
+    test("runs ShoppingCart.on") {
+      assertSuccess(null, runSample("run/ShoppingCart.on"))
+    }
+
+    test("runs SnippetLibrary.on") {
+      assertSuccess(null, runSample("run/SnippetLibrary.on"))
+    }
+
+    test("runs SortingShowcase.on") {
+      assertSuccess(null, runSample("run/SortingShowcase.on"))
+    }
+
+    test("runs SpaceMission.on") {
+      assertSuccess(null, runSample("run/SpaceMission.on"))
+    }
+
+    test("runs StockPortfolio.on") {
+      assertSuccess(null, runSample("run/StockPortfolio.on"))
+    }
+
+    test("runs StudentGradeBook.on") {
+      assertSuccess(null, runSample("run/StudentGradeBook.on"))
+    }
+
+    test("runs Sudoku.on") {
+      assertSuccess(null, runSample("run/Sudoku.on"))
+    }
+
+    test("runs SudokuSolver.on") {
+      assertSuccess(null, runSample("run/SudokuSolver.on"))
+    }
+
+    test("runs TaskPlanner.on") {
+      assertSuccess(null, runSample("run/TaskPlanner.on"))
+    }
+
+    test("runs TimesheetTracker.on") {
+      assertSuccess(null, runSample("run/TimesheetTracker.on"))
+    }
+
+    test("runs TournamentStandings.on") {
+      assertSuccess(null, runSample("run/TournamentStandings.on"))
+    }
+
+    test("runs TournamentTracker.on") {
+      assertSuccess(null, runSample("run/TournamentTracker.on"))
+    }
+
+    test("runs LambdaArrows.on") {
+      assertSuccess(null, runSample("run/LambdaArrows.on"))
+    }
+
+    test("runs VirtualMachine.on") {
+      assertSuccess(null, runSample("run/VirtualMachine.on"))
+    }
+
+    test("runs CacheSimulator.on") {
+      assertSuccess(null, runSample("run/CacheSimulator.on"))
+    }
+
+    test("runs VirtualShell.on") {
+      assertSuccess(null, runSample("run/VirtualShell.on"))
+    }
+
+    test("runs ObservatoryLog.on") {
+      assert(runSample("run/ObservatoryLog.on").succeeded())
+    }
+
+    test("runs MiniWebService.on: it answers its own requests and stops") {
+      // Binds port 0 on localhost, so this needs no fixed port and is not reachable from
+      // the network. The assertions cover the regex route capturing its group, the
+      // catch-all falling through to 404, and -- because a non-daemon handler pool would
+      // keep the JVM alive after `main` returned -- that the program actually terminates.
+      val output = capture("run/MiniWebService.on", "")
+      assert(output.contains("/health -> HTTP/1.1 200 OK | ok"), output)
+      assert(output.contains("/users/42 -> HTTP/1.1 200 OK | {\"id\": 42}"), output)
+      assert(output.contains("/missing -> HTTP/1.1 404 Not Found | Not Found"), output)
+      assert(output.contains("stopped"), output)
+    }
+
+    test("runs AnagramSolver.on") {
+      assertSuccess(null, runSample("run/AnagramSolver.on"))
+    }
+
+    test("runs AntColony.on") {
+      assertSuccess(null, runSample("run/AntColony.on"))
+    }
+
+    test("runs AstronomyCatalog.on") {
+      assertSuccess(null, runSample("run/AstronomyCatalog.on"))
+    }
+
+    test("runs BattleshipSim.on") {
+      assertSuccess(null, runSample("run/BattleshipSim.on"))
+    }
+
+    test("runs BinaryHeap.on") {
+      assertSuccess(null, runSample("run/BinaryHeap.on"))
+    }
+
+    test("runs Blockchain.on") {
+      assertSuccess(null, runSample("run/Blockchain.on"))
+    }
+
+    test("runs BowlingGame.on") {
+      assertSuccess(null, runSample("run/BowlingGame.on"))
+    }
+
+    test("runs BrainFuck.on") {
+      assertSuccess(null, runSample("run/BrainFuck.on"))
+    }
+
+    test("runs BuildSim.on") {
+      assertSuccess(null, runSample("run/BuildSim.on"))
+    }
+
+    test("runs CalendarManager.on") {
+      assertSuccess(null, runSample("run/CalendarManager.on"))
+    }
+
+    test("runs CellularAutomata.on") {
+      assertSuccess(null, runSample("run/CellularAutomata.on"))
+    }
+
+    test("runs Chess.on") {
+      assertSuccess(null, runSample("run/Chess.on"))
+    }
+
+    test("runs CircuitBreakerSim.on") {
+      assertSuccess(null, runSample("run/CircuitBreakerSim.on"))
+    }
+
+    test("runs CircuitSimulator.on") {
+      assertSuccess(null, runSample("run/CircuitSimulator.on"))
+    }
+
+    test("runs ColorPalette.on") {
+      assertSuccess(null, runSample("run/ColorPalette.on"))
+    }
+
+    test("runs CommitAnalyzer.on") {
+      assertSuccess(null, runSample("run/CommitAnalyzer.on"))
+    }
+
+    test("runs ConnectFour.on") {
+      assertSuccess(null, runSample("run/ConnectFour.on"))
+    }
+
+    test("runs ContactBook.on") {
+      assertSuccess(null, runSample("run/ContactBook.on"))
+    }
+
+    test("runs CPUScheduler.on") {
+      assertSuccess(null, runSample("run/CPUScheduler.on"))
+    }
+
+    test("runs CronScheduler.on") {
+      assertSuccess(null, runSample("run/CronScheduler.on"))
+    }
+
+    test("runs CryptArithmetic.on") {
+      assertSuccess(null, runSample("run/CryptArithmetic.on"))
+    }
+
+    test("runs CustomerLoyalty.on") {
+      assertSuccess(null, runSample("run/CustomerLoyalty.on"))
+    }
+
+    test("runs DNAAnalysis.on") {
+      assertSuccess(null, runSample("run/DNAAnalysis.on"))
+    }
+
+    test("runs DiscreteEventSim.on") {
+      assertSuccess(null, runSample("run/DiscreteEventSim.on"))
+    }
+
+    test("runs DpShowcase.on") {
+      assertSuccess(null, runSample("run/DpShowcase.on"))
+    }
+
+    test("runs DungeonCrawler.on") {
+      assertSuccess(null, runSample("run/DungeonCrawler.on"))
+    }
+
+    test("runs EpidemiologySim.on") {
+      assertSuccess(null, runSample("run/EpidemiologySim.on"))
+    }
+
+    test("runs ExpenseAnalyzer.on") {
+      assertSuccess(null, runSample("run/ExpenseAnalyzer.on"))
+    }
+
+    test("runs ExpenseTracker.on") {
+      assertSuccess(null, runSample("run/ExpenseTracker.on"))
+    }
+
+    test("runs FamilyTree.on") {
+      assertSuccess(null, runSample("run/FamilyTree.on"))
+    }
+
+    test("runs FileSystemSim.on") {
+      assertSuccess(null, runSample("run/FileSystemSim.on"))
+    }
+
+    test("runs FinanceTracker.on") {
+      assertSuccess(null, runSample("run/FinanceTracker.on"))
+    }
+
+    test("runs FlashcardDeck.on") {
+      assertSuccess(null, runSample("run/FlashcardDeck.on"))
+    }
+
+    test("runs FlightDelayReport.on") {
+      assertSuccess(null, runSample("run/FlightDelayReport.on"))
+    }
+
+    test("runs ForthMachine.on") {
+      assertSuccess(null, runSample("run/ForthMachine.on"))
+    }
+
+    test("runs FullTextSearch.on") {
+      assertSuccess(null, runSample("run/FullTextSearch.on"))
+    }
+
+    test("runs GeneticAlgorithm.on") {
+      assertSuccess(null, runSample("run/GeneticAlgorithm.on"))
+    }
+
+    test("runs GraphPathfinder.on") {
+      assertSuccess(null, runSample("run/GraphPathfinder.on"))
+    }
+
+    test("runs HMTypeInference.on") {
+      assertSuccess(null, runSample("run/HMTypeInference.on"))
+    }
+
+    test("runs HabitTracker.on") {
+      assertSuccess(null, runSample("run/HabitTracker.on"))
+    }
+
+    test("runs HuffmanCode.on") {
+      assertSuccess(null, runSample("run/HuffmanCode.on"))
+    }
+
+    test("runs IntervalCalendar.on") {
+      assertSuccess(null, runSample("run/IntervalCalendar.on"))
+    }
+
+    test("runs Kalah.on") {
+      assertSuccess(null, runSample("run/Kalah.on"))
+    }
+
+    test("runs KnapsackAdvisor.on") {
+      assertSuccess(null, runSample("run/KnapsackAdvisor.on"))
+    }
+
+    test("runs LSystem.on") {
+      assertSuccess(null, runSample("run/LSystem.on"))
+    }
+
+    test("runs LambdaCalc.on") {
+      assertSuccess(null, runSample("run/LambdaCalc.on"))
+    }
+
+    test("runs LispInterp.on") {
+      assertSuccess(null, runSample("run/LispInterp.on"))
+    }
+
+    test("runs LogCorrelator.on") {
+      assertSuccess(null, runSample("run/LogCorrelator.on"))
+    }
+
+    test("runs LogDispatch.on") {
+      assertSuccess(null, runSample("run/LogDispatch.on"))
+    }
+
+    test("runs Mandelbrot.on") {
+      assertSuccess(null, runSample("run/Mandelbrot.on"))
+    }
+
+    test("runs MarkovText.on") {
+      assertSuccess(null, runSample("run/MarkovText.on"))
+    }
+
+    test("runs Mastermind.on") {
+      assertSuccess(null, runSample("run/Mastermind.on"))
+    }
+
+    test("runs MaxFlow.on") {
+      assertSuccess(null, runSample("run/MaxFlow.on"))
+    }
+
+    test("runs Measurements.on") {
+      assertSuccess(null, runSample("run/Measurements.on"))
+    }
+
+    test("runs Minesweeper.on") {
+      assertSuccess(null, runSample("run/Minesweeper.on"))
+    }
+
+    test("runs MinesweeperSim.on") {
+      assertSuccess(null, runSample("run/MinesweeperSim.on"))
+    }
+
+    test("runs MiniGit.on") {
+      assertSuccess(null, runSample("run/MiniGit.on"))
+    }
+
+    test("runs MiniSQL.on") {
+      assertSuccess(null, runSample("run/MiniSQL.on"))
+    }
+
+    test("runs MiniVcs.on") {
+      assertSuccess(null, runSample("run/MiniVcs.on"))
+    }
+
+    test("runs MorseCode.on") {
+      assertSuccess(null, runSample("run/MorseCode.on"))
+    }
+
+    test("runs MortgageCalc.on") {
+      assertSuccess(null, runSample("run/MortgageCalc.on"))
+    }
+
+    test("runs MusicEngine.on") {
+      assertSuccess(null, runSample("run/MusicEngine.on"))
+    }
+
+    test("runs MusicTheory.on") {
+      assertSuccess(null, runSample("run/MusicTheory.on"))
+    }
+
+    test("runs NetCidr.on") {
+      assertSuccess(null, runSample("run/NetCidr.on"))
+    }
+
+    test("runs NetFlowAnalyzer.on") {
+      assertSuccess(null, runSample("run/NetFlowAnalyzer.on"))
+    }
+
+    test("runs NeuralNet.on") {
+      assertSuccess(null, runSample("run/NeuralNet.on"))
+    }
+
+    test("runs NumberFormats.on") {
+      assertSuccess(null, runSample("run/NumberFormats.on"))
+    }
+
+    test("runs NumberTheory.on") {
+      assertSuccess(null, runSample("run/NumberTheory.on"))
+    }
+
+    test("runs Othello.on") {
+      assertSuccess(null, runSample("run/Othello.on"))
+    }
+
+    test("runs PackageDelivery.on") {
+      assertSuccess(null, runSample("run/PackageDelivery.on"))
+    }
+
+    test("runs PackageInstaller.on") {
+      assertSuccess(null, runSample("run/PackageInstaller.on"))
+    }
+
+    test("runs PacketInspector.on") {
+      assertSuccess(null, runSample("run/PacketInspector.on"))
+    }
+
+    test("runs ParallelCrawler.on") {
+      assertSuccess(null, runSample("run/ParallelCrawler.on"))
+    }
+
+    test("runs ParticlePhysicsSim.on") {
+      assertSuccess(null, runSample("run/ParticlePhysicsSim.on"))
+    }
+
+    test("runs PasswordAnalyzer.on") {
+      assertSuccess(null, runSample("run/PasswordAnalyzer.on"))
+    }
+
+    test("runs PaymentProcessor.on") {
+      assertSuccess(null, runSample("run/PaymentProcessor.on"))
+    }
+
+    test("runs PersonalFinance.on") {
+      assertSuccess(null, runSample("run/PersonalFinance.on"))
+    }
+
+    test("runs PetriNet.on") {
+      assertSuccess(null, runSample("run/PetriNet.on"))
+    }
+
+    test("runs PhysicsSim.on") {
+      assertSuccess(null, runSample("run/PhysicsSim.on"))
+    }
+
+    test("runs PilotLogbook.on") {
+      assertSuccess(null, runSample("run/PilotLogbook.on"))
+    }
+
+    test("runs PolyCalc.on") {
+      assertSuccess(null, runSample("run/PolyCalc.on"))
+    }
+
+    test("runs PolynomialAlgebra.on") {
+      assertSuccess(null, runSample("run/PolynomialAlgebra.on"))
+    }
+
+    test("runs PowerGrid.on") {
+      assertSuccess(null, runSample("run/PowerGrid.on"))
+    }
+
+    test("runs PrintShop.on") {
+      assertSuccess(null, runSample("run/PrintShop.on"))
+    }
+
+    test("runs ProbDataStructures.on") {
+      assertSuccess(null, runSample("run/ProbDataStructures.on"))
+    }
+
+    test("runs ProjectBuildAnalyzer.on") {
+      assertSuccess(null, runSample("run/ProjectBuildAnalyzer.on"))
+    }
+
+    test("runs ProjectTracker.on") {
+      assertSuccess(null, runSample("run/ProjectTracker.on"))
+    }
+
+    test("runs PropCheck.on") {
+      assertSuccess(null, runSample("run/PropCheck.on"))
+    }
+
+    test("runs PropLogic.on") {
+      assertSuccess(null, runSample("run/PropLogic.on"))
+    }
+
+    test("runs QueryEngine.on") {
+      assertSuccess(null, runSample("run/QueryEngine.on"))
+    }
+
+    test("runs RateLimiter.on") {
+      assertSuccess(null, runSample("run/RateLimiter.on"))
+    }
+
+    test("runs RationalCalc.on") {
+      assertSuccess(null, runSample("run/RationalCalc.on"))
+    }
+
+    test("runs RideSharePool.on") {
+      assertSuccess(null, runSample("run/RideSharePool.on"))
+    }
+
+    test("runs SatSolver.on") {
+      assertSuccess(null, runSample("run/SatSolver.on"))
+    }
+
+    test("runs ScaleAnalyzer.on") {
+      assertSuccess(null, runSample("run/ScaleAnalyzer.on"))
+    }
+
+    test("runs SemanticVersion.on") {
+      assertSuccess(null, runSample("run/SemanticVersion.on"))
+    }
+
+    test("runs ShiftPlanner.on") {
+      assertSuccess(null, runSample("run/ShiftPlanner.on"))
+    }
+
+    test("runs SimulatedAnnealing.on") {
+      assertSuccess(null, runSample("run/SimulatedAnnealing.on"))
+    }
+
+    test("runs SmartHome.on") {
+      assertSuccess(null, runSample("run/SmartHome.on"))
+    }
+
+    test("runs SpaceStationLog.on") {
+      assertSuccess(null, runSample("run/SpaceStationLog.on"))
+    }
+
+    test("runs SpreadsheetCalc.on") {
+      assertSuccess(null, runSample("run/SpreadsheetCalc.on"))
+    }
+
+    test("runs SpreadsheetEngine.on") {
+      assertSuccess(null, runSample("run/SpreadsheetEngine.on"))
+    }
+
+    test("runs SuffixArray.on") {
+      assertSuccess(null, runSample("run/SuffixArray.on"))
+    }
+
+    test("runs SymbolicMath.on") {
+      assertSuccess(null, runSample("run/SymbolicMath.on"))
+    }
+
+    test("runs TaxCalculator.on") {
+      assertSuccess(null, runSample("run/TaxCalculator.on"))
+    }
+
+    test("runs TemplateEngine.on") {
+      assertSuccess(null, runSample("run/TemplateEngine.on"))
+    }
+
+    test("runs TermRewriter.on") {
+      assertSuccess(null, runSample("run/TermRewriter.on"))
+    }
+
+    test("runs TerrainGenerator.on") {
+      assertSuccess(null, runSample("run/TerrainGenerator.on"))
+    }
+
+    test("runs TextDiff.on") {
+      assertSuccess(null, runSample("run/TextDiff.on"))
+    }
+
+    test("runs TextTransformPipeline.on") {
+      assertSuccess(null, runSample("run/TextTransformPipeline.on"))
+    }
+
+    test("runs TimeSeries.on") {
+      assertSuccess(null, runSample("run/TimeSeries.on"))
+    }
+
+    test("runs TollRoadBilling.on") {
+      assertSuccess(null, runSample("run/TollRoadBilling.on"))
+    }
+
+    test("runs TradeMatchingEngine.on") {
+      assertSuccess(null, runSample("run/TradeMatchingEngine.on"))
+    }
+
+    test("runs TrainDispatch.on") {
+      assertSuccess(null, runSample("run/TrainDispatch.on"))
+    }
+
+    test("runs TuringMachine.on") {
+      assertSuccess(null, runSample("run/TuringMachine.on"))
+    }
+
+    test("runs TuringMachineLab.on") {
+      assertSuccess(null, runSample("run/TuringMachineLab.on"))
+    }
+
+    test("runs UnionFind.on") {
+      assertSuccess(null, runSample("run/UnionFind.on"))
+    }
+
+    test("runs VendingMachine.on") {
+      assertSuccess(null, runSample("run/VendingMachine.on"))
+    }
+
+    test("runs VotingMethods.on") {
+      assertSuccess(null, runSample("run/VotingMethods.on"))
+    }
+
+    test("runs WordLadder.on") {
+      assertSuccess(null, runSample("run/WordLadder.on"))
+    }
+
+    test("runs WordSearch.on") {
+      assertSuccess(null, runSample("run/WordSearch.on"))
+    }
+
+    test("runs WorkoutLog.on") {
+      assertSuccess(null, runSample("run/WorkoutLog.on"))
+    }
+
+    test("runs IteratedPD.on") {
+      assertSuccess(null, runSample("run/IteratedPD.on"))
+    }
+
+    test("runs SimplexLP.on") {
+      assertSuccess(null, runSample("run/SimplexLP.on"))
+    }
+  }
+}
+
+new RunSamplesSpec().run()

@@ -1,0 +1,199 @@
+import { regression.ShellSuite }
+
+/**
+ * Bidirectional `derive!(Json)`: a record's shape derives both directions of JSON
+ * serialization. `derive!` is a macro-style code derivation (the `!` marks expansion at
+ * the use site), not a type class. Two static methods are synthesized:
+ *
+ *   Name::fromJson(s: String): Name?   - parses JSON, fills components by name; null on
+ *                                        parse failure or a missing/wrong-typed numeric key.
+ *   Name::toJson(v: Name): String      - renders the record as a JSON object string.
+ *
+ * They round-trip: fromJson(toJson(v)) == v for scalar components. Unsupported component
+ * types are E0062; unknown markers are E0063. Coexists with a `from re"..."` clause.
+ */
+class RecordJsonSpec extends ShellSuite {
+public:
+  def this {
+    // record ... derive!(Json)
+    test("round-trips scalar components (String/Int/Long/Double/Boolean)") {
+      val result = runScript("""
+record Rec(name: String, age: Int, big: Long, ratio: Double, flag: Boolean) derive!(Json)
+class Test {
+public:
+  static def main(args: String[]): String {
+    val v = new Rec("ko", 3, 100L, 3.5, true)
+    val v2 = Rec::fromJson(Rec::toJson(v))
+    if v2 == null { return "null" }
+    if v2 == v { return "ok" } else { return "mismatch" }
+  }
+}
+""", "None")
+      assertSuccess("ok", result)
+    }
+
+    test("round-trips a Float component read from JSON") {
+      val result = runScript("\nrecord F(ratio: Float) derive!(Json)\nclass Test {\npublic:\n  static def main(args: String[]): String {\n    val v = F::fromJson(\"{\\\"ratio\\\": 2.5}\")\n    if v == null { return \"null\" }\n    val v2 = F::fromJson(F::toJson(v))\n    if v2 != null && v2 == v { return \"ok\" } else { return \"ng\" }\n  }\n}\n", "None")
+      assertSuccess("ok", result)
+    }
+
+    test("round-trips a Float component built from a literal `f`/`F` suffix") {
+      val result = runScript("""
+record F(ratio: Float) derive!(Json)
+class Test {
+public:
+  static def main(args: String[]): String {
+    val v1 = new F(2.5f)
+    val v2 = new F(3.5F)
+    val r1 = F::fromJson(F::toJson(v1))
+    val r2 = F::fromJson(F::toJson(v2))
+    if r1 != null && r1 == v1 && r2 != null && r2 == v2 { return "ok" } else { return "ng" }
+  }
+}
+""", "None")
+      assertSuccess("ok", result)
+    }
+
+    test("reads Short and Byte components from JSON") {
+      val result = runScript("\nrecord S(a: Short, b: Byte) derive!(Json)\nclass Test {\npublic:\n  static def main(args: String[]): String {\n    val v = S::fromJson(\"{\\\"a\\\": 1, \\\"b\\\": 2}\")\n    if v == null { return \"null\" }\n    return \"\" + (v.a() + v.b())\n  }\n}\n", "None")
+      assertSuccess("3", result)
+    }
+
+    test("toJson renders fields the parser reads back (real values, not strings)") {
+      val result = runScript("""
+record Pt(x: Int, y: Int) derive!(Json)
+class Test {
+public:
+  static def main(args: String[]): String {
+    val p = Pt::fromJson(Pt::toJson(new Pt(3, 4)))
+    if p == null { return "null" }
+    return "" + (p.x() + p.y())
+  }
+}
+""", "None")
+      assertSuccess("7", result)
+    }
+
+    test("fromJson returns null on malformed JSON") {
+      val result = runScript("""
+record Pt(x: Int, y: Int) derive!(Json)
+class Test {
+public:
+  static def main(args: String[]): String {
+    val p = Pt::fromJson("not json at all")
+    if p == null { return "null" } else { return "got" }
+  }
+}
+""", "None")
+      assertSuccess("null", result)
+    }
+
+    test("fromJson returns null when a numeric key is missing") {
+      val result = runScript("\nrecord Pt(x: Int, y: Int) derive!(Json)\nclass Test {\npublic:\n  static def main(args: String[]): String {\n    val p = Pt::fromJson(\"{\\\"x\\\": 1}\")\n    if p == null { return \"null\" } else { return \"got\" }\n  }\n}\n", "None")
+      assertSuccess("null", result)
+    }
+
+    test("fromJson returns null when a String key is missing") {
+      // The numeric case above fails via an unboxing NPE that fromMap's try/catch already
+      // catches. A missing String key has no such NPE -- Json::getString just returns Java
+      // null -- so fromMap must check for it explicitly, or a record declared with a
+      // non-nullable `String` component silently ends up holding a null field.
+      val result = runScript("\nrecord Pt(name: String, x: Int) derive!(Json)\nclass Test {\npublic:\n  static def main(args: String[]): String {\n    val p = Pt::fromJson(\"{\\\"x\\\": 1}\")\n    if p == null { return \"null\" } else { return \"got\" }\n  }\n}\n", "None")
+      assertSuccess("null", result)
+    }
+
+    test("rejects an unsupported component type (E0062)") {
+      val result = runScript("""
+record Inner(z: Int)
+record Bad(a: String, b: Inner) derive!(Json)
+class Test {
+public:
+  static def main(args: String[]): String { return "x" }
+}
+""", "None")
+      assert(!result.succeeded())
+    }
+
+    test("round-trips a present nullable scalar component (String?) (#1969)") {
+      val result = runScript("""
+record Person(name: String, nickname: String?) derive!(Json)
+class Test {
+public:
+  static def main(args: String[]): String {
+    val v = new Person("Ko", "ko-chan")
+    val v2 = Person::fromJson(Person::toJson(v))
+    if v2 == null { return "null" }
+    if v2 == v { return "ok" } else { return "mismatch" }
+  }
+}
+""", "None")
+      assertSuccess("ok", result)
+    }
+
+    test("round-trips a nullable scalar component that is null, as a real JSON null (#1969)") {
+      val result = runScript("\nrecord Person(name: String, nickname: String?) derive!(Json)\nclass Test {\npublic:\n  static def main(args: String[]): String {\n    val v = new Person(\"Ko\", null)\n    val j = Person::toJson(v)\n    if !j.contains(\"\\\"nickname\\\":null\") { return \"not-null-literal: \" + j }\n    val v2 = Person::fromJson(j)\n    if v2 == null { return \"null\" }\n    if v2 == v { return \"ok\" } else { return \"mismatch\" }\n  }\n}\n", "None")
+      assertSuccess("ok", result)
+    }
+
+    test("reads an absent key as null for a nullable scalar component (#1969)") {
+      val result = runScript("\nrecord Person(name: String, nickname: String?) derive!(Json)\nclass Test {\npublic:\n  static def main(args: String[]): String {\n    val v = Person::fromJson(\"{\\\"name\\\": \\\"Ko\\\"}\")\n    if v == null { return \"null\" }\n    if v.nickname() == null { return \"ok\" } else { return \"not-null: \" + v.nickname() }\n  }\n}\n", "None")
+      assertSuccess("ok", result)
+    }
+
+    test("a nullable Int? component present with the wrong JSON type still fails the whole record (#1969)") {
+      val result = runScript("\nrecord Person(name: String, age: Int?) derive!(Json)\nclass Test {\npublic:\n  static def main(args: String[]): String {\n    val v = Person::fromJson(\"{\\\"name\\\": \\\"Ko\\\", \\\"age\\\": \\\"not-a-number\\\"}\")\n    if v == null { return \"null\" } else { return \"built\" }\n  }\n}\n", "None")
+      assertSuccess("null", result)
+    }
+
+    test("rejects an unknown derive! marker (E0063)") {
+      val result = runScript("""
+record U(a: String) derive!(Bogus)
+class Test {
+public:
+  static def main(args: String[]): String { return "x" }
+}
+""", "None")
+      assert(!result.succeeded())
+    }
+
+    test("coexists with a from re\\\"...\\\" clause (parse + fromJson + toJson)") {
+      val result = runScript("\nrecord Access(host: String, status: Int)\n  from re\"(\\S+) (\\d+)\" derive!(Json)\nclass Test {\npublic:\n  static def main(args: String[]): String {\n    val a = Access::parse(\"1.2.3.4 200\")\n    if a == null { return \"noparse\" }\n    val a2 = Access::fromJson(Access::toJson(a))\n    if a2 != null && a2 == a { return \"ok\" } else { return \"ng\" }\n  }\n}\n", "None")
+      assertSuccess("ok", result)
+    }
+
+    test("fromJsonList parses a JSON array into a List[R]") {
+      val result = runScript("\nrecord Pt(x: Int, y: Int) derive!(Json)\nclass Test {\npublic:\n  static def main(args: String[]): String {\n    val pts = Pt::fromJsonList(\"[{\\\"x\\\": 1, \\\"y\\\": 2}, {\\\"x\\\": 3, \\\"y\\\": 4}]\")\n    if pts.size != 2 { return \"size=\" + pts.size }\n    val p0: Pt = pts[0]\n    val p1: Pt = pts[1]\n    return \"\" + (p0.x() + p0.y() + p1.x() + p1.y())\n  }\n}\n", "None")
+      assertSuccess("10", result)
+    }
+
+    test("fromJsonList skips elements that don't fit, rather than failing the whole array") {
+      val result = runScript("\nrecord Pt(x: Int, y: Int) derive!(Json)\nclass Test {\npublic:\n  static def main(args: String[]): String {\n    val pts = Pt::fromJsonList(\"[{\\\"x\\\": 1, \\\"y\\\": 2}, {\\\"x\\\": 1}, \\\"not an object\\\"]\")\n    return \"\" + pts.size\n  }\n}\n", "None")
+      assertSuccess("1", result)
+    }
+
+    test("fromJsonList skips an element missing a String key, not just a numeric one") {
+      val result = runScript("\nrecord Item(name: String, qty: Int) derive!(Json)\nclass Test {\npublic:\n  static def main(args: String[]): String {\n    val items = Item::fromJsonList(\"[{\\\"name\\\": \\\"apple\\\", \\\"qty\\\": 3}, {\\\"qty\\\": 5}, {\\\"name\\\": \\\"plum\\\", \\\"qty\\\": 2}]\")\n    return \"\" + items.size\n  }\n}\n", "None")
+      assertSuccess("2", result)
+    }
+
+    test("fromJsonList returns an empty List on malformed JSON or a non-array top level") {
+      val result = runScript("\nrecord Pt(x: Int, y: Int) derive!(Json)\nclass Test {\npublic:\n  static def main(args: String[]): String {\n    val a = Pt::fromJsonList(\"not json at all\")\n    val b = Pt::fromJsonList(\"{\\\"x\\\": 1, \\\"y\\\": 2}\")\n    return \"\" + a.size + \",\" + b.size\n  }\n}\n", "None")
+      assertSuccess("0,0", result)
+    }
+
+    test("keeps `derive` usable as an ordinary identifier") {
+      val result = runScript("""
+class Test {
+public:
+  static def main(args: String[]): String {
+    val derive = 41
+    return "" + (derive + 1)
+  }
+}
+""", "None")
+      assertSuccess("42", result)
+    }
+  }
+}
+
+new RecordJsonSpec().run()

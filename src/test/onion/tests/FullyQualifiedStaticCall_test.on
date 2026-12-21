@@ -1,0 +1,32 @@
+import { regression.ShellSuite }
+
+/**
+ * A static call/member on a fully-qualified (dotted) class name, e.g.
+ * `java.lang.Math::max(...)`, works without an import. (Basic-type keyword
+ * receivers such as `Long::` are a separate matter — Long/Int/etc. are keywords,
+ * not identifiers.)
+ */
+class FullyQualifiedStaticCallSpec extends ShellSuite {
+public:
+  def this {
+    // fully-qualified static call
+    test("calls a static method on a dotted class name") {
+      assertSuccess(7, runScript("def main(args: String[]): Int { return java.lang.Math::max(3, 7) }", "None"))
+    }
+
+    test("calls a static method returning a value") {
+      assertSuccess("255", runScript("def main(args: String[]): String { return java.lang.Integer::toString(255) }", "None"))
+    }
+
+    test("reads a static field on a dotted class name") {
+      assertSuccess(2147483647, runScript("def main(args: String[]): Int { return java.lang.Integer::MAX_VALUE }", "None"))
+    }
+
+    test("does not disturb member access or imported static calls") {
+      assertSuccess(3, runScript("def main(args: String[]): Int { val s = \"abc\"\n return s.length() }", "None"))
+      assertSuccess(7, runScript("def main(args: String[]): Int { return Math::max(3, 7) }", "None"))
+    }
+  }
+}
+
+new FullyQualifiedStaticCallSpec().run()

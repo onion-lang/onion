@@ -1,0 +1,55 @@
+import { regression.ShellSuite }
+
+/**
+ * A hard keyword token (`class`, `type`, `case`, ...) used where an identifier is
+ * expected, e.g. `val class = 5`. Onion lets a reserved word be used as an
+ * identifier by escaping it with backticks (`` `class` ``), but the raw
+ * expected-token dump (`<ID>, <QUOTED_ID>`) never mentions that. A *soft* keyword
+ * like `conforms`/`from`/`shape` lexes as a plain `<ID>` and is already a legal
+ * identifier on its own, so it must not trigger this hint.
+ */
+class ReservedWordIdentifierHintSpec extends ShellSuite {
+public:
+  def this {
+    // reserved word used as an identifier
+    test("hints at backtick-escaping for `val class = 5` at top level") {
+      val msgs = messages("""
+val class = 5
+IO::println(class)
+""", "test.on", 10, "\n")
+      assert(msgs.contains("`class`"), "expected a hint mentioning backtick-escaped `class`, got: " + msgs)
+    }
+
+    test("hints at backtick-escaping for a `type` local inside a method body") {
+      val msgs = messages("""
+class Test {
+public:
+  static def main(args: String[]): Int {
+    val type = 5
+    IO::println(type)
+    return 0
+  }
+}
+""", "test.on", 10, "\n")
+      assert(msgs.contains("`type`"), "expected a hint mentioning backtick-escaped `type`, got: " + msgs)
+    }
+
+    test("does not fire for the correct backtick-escaped form") {
+      val msgs = messages("""
+val `class` = 5
+IO::println(`class`)
+""", "test.on", 10, "\n")
+      assert(msgs.isEmpty(), "expected no errors for the correct backtick-escaped form, got: " + msgs)
+    }
+
+    test("does not fire for the soft keyword `conforms` used as a plain identifier") {
+      val msgs = messages("""
+val conforms = 5
+IO::println(conforms)
+""", "test.on", 10, "\n")
+      assert(msgs.isEmpty(), "expected no errors for the soft keyword `conforms` used as an identifier, got: " + msgs)
+    }
+  }
+}
+
+new ReservedWordIdentifierHintSpec().run()

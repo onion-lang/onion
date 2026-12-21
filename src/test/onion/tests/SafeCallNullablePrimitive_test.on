@@ -1,0 +1,26 @@
+import { regression.ShellSuite }
+
+/**
+ * A safe call on a nullable primitive (o?.method() where o: Int?/Double?/...)
+ * compiles and runs — it used to crash the compiler (I0000).
+ */
+class SafeCallNullablePrimitiveSpec extends ShellSuite {
+public:
+  def this {
+    // safe call on a nullable primitive
+    test("returns the fallback when the receiver is null") {
+      assertSuccess("none", runScript("def main(args: String[]): String { val o: Int? = null\n return o?.toString() ?: \"none\" }", "None"))
+    }
+
+    test("calls through when the receiver is non-null") {
+      assertSuccess("42", runScript("def main(args: String[]): String { val o: Int? = 42\n return o?.toString() ?: \"none\" }", "None"))
+    }
+
+    test("works for Double? and Boolean?") {
+      assertSuccess("3.5", runScript("def main(args: String[]): String { val d: Double? = 3.5\n return d?.toString() ?: \"n\" }", "None"))
+      assertSuccess("true", runScript("def main(args: String[]): String { val b: Boolean? = true\n return b?.toString() ?: \"n\" }", "None"))
+    }
+  }
+}
+
+new SafeCallNullablePrimitiveSpec().run()

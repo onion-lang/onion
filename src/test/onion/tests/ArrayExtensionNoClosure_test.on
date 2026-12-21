@@ -1,0 +1,31 @@
+import { regression.ShellSuite }
+
+/**
+ * A no-closure extension call on an array receiver (e.g. `arr.toList()`) resolves
+ * through the extension registry, just like the closure-taking `arr.map { ... }`
+ * path already did. Regression test for the array case of
+ * selectApplicableExtensionMethod. This makes `Strings::split(...)` /
+ * `Strings::words(...)` results flow into the collection pipeline via `.toList()`.
+ */
+class ArrayExtensionNoClosureSpec extends ShellSuite {
+  def runInt(body: String): onion.tools.ShellOutcome =
+    runScript("class Test {\npublic:\n  static def main(args: String[]): Int {\n" + body + "\n  }\n}\n", "ArrayExtNoClosure.on")
+
+public:
+  def this {
+    // no-closure extension calls on arrays
+    test("arr.toList() converts a String[] to a List") {
+      assertSuccess(3, runInt("val a = Strings::split(\"a,b,c\", \",\")\n" + "return a.toList().size()"))
+    }
+
+    test("a split result flows into the collection pipeline via toList") {
+      assertSuccess(3, runInt("val freq = Strings::words(\"the fox the dog the\").toList().countBy((w: String) -> w)\n" + "return freq.get(\"the\") as Int"))
+    }
+
+    test("closure array extensions still work alongside no-closure ones") {
+      assertSuccess(8, runInt("val a = Strings::split(\"1,2,3,4\", \",\")\n" + "return a.map { s -> (s as String).length() }.size() + a.toList().size()"))
+    }
+  }
+}
+
+new ArrayExtensionNoClosureSpec().run()

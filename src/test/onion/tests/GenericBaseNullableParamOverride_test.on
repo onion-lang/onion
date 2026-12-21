@@ -1,0 +1,41 @@
+import { regression.ShellSuite }
+
+/** `override def f(k: Int, ...)` over a generic base's `f(k: Int?, ...)` is E0068, as for a
+ *  non-generic base, and an unmarked own `f(k: Int, ...)` stays an overload (#3229). */
+class GenericBaseNullableParamOverrideSpec extends ShellSuite {
+  val base: String = """class Base[T] {
+public:
+  def this {}
+  def f(k: Int?, t: T): String = "Base"
+}
+"""
+
+public:
+  def this {
+    // an own Int parameter over a generic base's Int? parameter
+    test("is rejected when marked override") {
+      val r = runScript(base + """class Up extends Base[String] {
+public:
+  def this {}
+  override def f(k: Int, t: String): String = "Up"
+}
+def main(args: String[]): Int { return 0 }""", "None")
+      assertFailure(-1, r)
+    }
+
+    test("runs the base method for a null through the base when not marked override") {
+      val r = runScript(base + """class Up extends Base[String] {
+public:
+  def this {}
+  def f(k: Int, t: String): String = "Up"
+}
+def main(args: String[]): Int {
+  val b: Base[String] = new Up()
+  return b.f(null, "x").length()
+}""", "None")
+      assertSuccess(4, r)
+    }
+  }
+}
+
+new GenericBaseNullableParamOverrideSpec().run()

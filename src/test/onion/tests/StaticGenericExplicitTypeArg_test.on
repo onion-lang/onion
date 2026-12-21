@@ -1,0 +1,28 @@
+import { regression.ShellSuite }
+
+/**
+ * A static generic method called with an explicit primitive type argument boxes
+ * the primitive argument, e.g. `Util::identity[Int](99)`.
+ */
+class StaticGenericExplicitTypeArgSpec extends ShellSuite {
+  val util: String = "class Util {\npublic:\n  static def identity[T](x: T): T { return x }\n}\n"
+
+public:
+  def this {
+    // static generic method with an explicit primitive type argument
+    test("boxes an Int argument") {
+      assertSuccess(99, runScript(util + "def main(args: String[]): Int { return Util::identity[Int](99) }", "None"))
+    }
+
+    test("boxes a Long argument") {
+      assertSuccess(5L, runScript(util + "def main(args: String[]): Long { return Util::identity[Long](5L) }", "None"))
+    }
+
+    test("still accepts a reference type argument and inference") {
+      assertSuccess("ok", runScript(util + "def main(args: String[]): String { return Util::identity[String](\"ok\") }", "None"))
+      assertSuccess(7, runScript(util + "def main(args: String[]): Int { return Util::identity(7) }", "None"))
+    }
+  }
+}
+
+new StaticGenericExplicitTypeArgSpec().run()

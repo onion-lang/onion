@@ -1,0 +1,42 @@
+import { regression.ShellSuite }
+
+/**
+ * `++`/`--` work on every numeric lvalue. A Long/Double/Float local or field used
+ * to crash codegen (I0000) because the literal 1 was an int; the increment now
+ * matches the operand type. Array elements (`a[i]++`) are also supported and
+ * evaluate the index once.
+ */
+class IncrementDecrementSpec extends ShellSuite {
+public:
+  def this {
+    test("increments a Long local (previously crashed)") {
+      assertSuccess(7L, runScript("def main(args: String[]): Long { var x = 5L\n x++\n x++\n return x }", "None"))
+    }
+
+    test("decrements a Double local (previously crashed)") {
+      assertSuccess(4.0, runScript("def main(args: String[]): Double { var d = 5.0\n d--\n return d }", "None"))
+    }
+
+    test("increments a Long field (previously crashed)") {
+      assertSuccess(11L, runScript("class C { public: var big: Long = 10L\n def this{} }\ndef main(args: String[]): Long { val c = new C()\n c.big++\n return c.big }", "None"))
+    }
+
+    test("increments an array element") {
+      assertSuccess(6, runScript("def main(args: String[]): Int { val a = new Int[1]\n a[0] = 5\n a[0]++\n return a[0] }", "None"))
+    }
+
+    test("post-increment yields the old element value") {
+      assertSuccess("10,11", runScript("def main(args: String[]): String { val a = new Int[1]\n a[0] = 10\n val old = a[0]++\n return old + \",\" + a[0] }", "None"))
+    }
+
+    test("evaluates a side-effecting array index only once") {
+      assertSuccess("1,6", runScript("class Log { public: static var n: Int = 0 }\ndef idx(): Int { Log::n = Log::n + 1\n return 0 }\ndef main(args: String[]): String { val a = new Int[1]\n a[0] = 5\n a[idx()]++\n return Log::n + \",\" + a[0] }", "None"))
+    }
+
+    test("still increments an Int local") {
+      assertSuccess(6, runScript("def main(args: String[]): Int { var x = 5\n x++\n return x }", "None"))
+    }
+  }
+}
+
+new IncrementDecrementSpec().run()

@@ -1,0 +1,34 @@
+import { regression.ShellSuite }
+
+/**
+ * Regression tests for `\#{` escape in string literals — previously the lexer
+ * could not parse a `\#` escape at all, causing "string literal not closed"
+ * parse errors.
+ */
+class StringHashEscapeSpec extends ShellSuite {
+public:
+  def this {
+    // \\#{ escape in string literals
+    test("produces a literal #" + "{ without triggering interpolation") {
+      val result = runScript(("\nclass Test {\npublic:\n  static def main(args: String[]): String {\n    return \"\\#" + "{ not interpolated }\"\n  }\n}\n"), "StringHashEscape.on")
+      assertSuccess(("#" + "{ not interpolated }"), result)
+    }
+
+    test("\\\\#" + "{ can be mixed with real interpolation") {
+      val result = runScript(("\nclass Test {\npublic:\n  static def main(args: String[]): String {\n    val name = \"world\"\n    return \"hello #" + "{name} and \\#" + "{ escaped }\"\n  }\n}\n"), "StringHashEscapeMixed.on")
+      assertSuccess(("hello world and #" + "{ escaped }"), result)
+    }
+
+    test("multiple \\\\#" + "{ escapes work in one string") {
+      val result = runScript(("\nclass Test {\npublic:\n  static def main(args: String[]): String {\n    return \"\\#" + "{ a } and \\#" + "{ b }\"\n  }\n}\n"), "StringMultiHashEscape.on")
+      assertSuccess(("#" + "{ a } and #" + "{ b }"), result)
+    }
+
+    test("normal string interpolation still works after fix") {
+      val result = runScript(("\nclass Test {\npublic:\n  static def main(args: String[]): String {\n    val x = 42\n    return \"value is #" + "{x}\"\n  }\n}\n"), "StringInterpStillWorks.on")
+      assertSuccess("value is 42", result)
+    }
+  }
+}
+
+new StringHashEscapeSpec().run()

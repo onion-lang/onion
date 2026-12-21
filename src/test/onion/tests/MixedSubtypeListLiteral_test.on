@@ -1,0 +1,32 @@
+import { regression.ShellSuite }
+
+/**
+ * A list literal of distinct subtypes adopts the expected element type when every
+ * element fits it, so `val es: List[Event] = [new Click(..), new Key(..)]` builds a
+ * List[Event] instead of a List of the elements' widened join (Object), which then
+ * failed to assign. Extends the reference-type target-typing to the subtype case.
+ */
+class MixedSubtypeListLiteralSpec extends ShellSuite {
+  val decls: String = "sealed interface Event\nrecord Click(x: Int, y: Int) conforms Event\nrecord Key(code: Int) conforms Event\n"
+
+public:
+  def this {
+    test("builds a List[Event] from mixed record subtypes") {
+      assertSuccess(3, runScript(decls + "def main(args: String[]): Int { val es: List[Event] = [new Click(1, 2), new Key(3), new Click(4, 5)]\n return es.size() }", "None"))
+    }
+
+    test("still infers a homogeneous element type with no expected type") {
+      assertSuccess(3, runScript("def main(args: String[]): Int { val xs = [1, 2, 3]\n return xs.size() }", "None"))
+    }
+
+    test("still adopts a nullable reference element type") {
+      assertSuccess("n", runScript("def main(args: String[]): String { val xs: List[String?] = [\"a\", null]\n return xs.get(1) ?: \"n\" }", "None"))
+    }
+
+    test("rejects an element that does not fit the expected element type") {
+      assertFailure(-1, runScript("def main(args: String[]): void { val xs: List[String?] = [\"a\", 1] }", "None"))
+    }
+  }
+}
+
+new MixedSubtypeListLiteralSpec().run()

@@ -22,9 +22,6 @@ import {
  * A name taken twice is E0008 (E0097 for two lowered `instance`s, E0054 for two aliases).
  * It also collects the unit's imports, and reports, once every unit has run, an import
  * that names no class.
- *
- * It answers as `TypingHeaderPass` does, the Scala class that stays as the stand-in for a
- * compiler built without this class (docs/design/self-hosting-bootstrap.md, "late sources").
  */
 final class OnionHeaderPass {
   static def nameOf(x: Object): String = (x as TypedAST.Type).name()

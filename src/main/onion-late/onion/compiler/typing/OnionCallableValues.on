@@ -14,10 +14,7 @@ import {
  *   val f: Int -> Int = ...; f(1)    typed as f.call(1)
  *   if g != null { g(1) }             `g: (Int -> Int)?` narrowed by the check (#3493)
  *   g(1)                              E0070 when `g` is still nullable
- *
- * It answers as `CallableValueCallSupport` does, the Scala code that stays as the stand-in
- * for a compiler built without this class (docs/design/self-hosting-bootstrap.md, "late
- * sources"). The answer is the host's found(term), error() or notFound().
+ * The answer is the host's found(term), error() or notFound().
  */
 final class OnionCallableValues {
   val host: CallableHost

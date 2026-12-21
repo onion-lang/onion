@@ -88,6 +88,7 @@ final class OnionApplicability(val typing: Typing, val calls: CallTyping) {
   }
 
 public:
+  def specificity(): OnionOverloadSpecificity = rank
   // No name matches, one winner or two tied candidates. Null denotes an
   // argument that failed to type and has already produced its own diagnostic.
   def named(candidates: Collection[TypedAST.Method], args: List[AST.Expression], context: LocalContext,

@@ -92,14 +92,14 @@ public:
     val methods = overloads.collect(target.`type`(), candidates, node, params, expected, true, null, false)
     if methods.isEmpty() { return null }
     val xs = args as List[AST.Expression]
-    val kept = MethodCallGlue::disambiguateClosures(overloads, calls, methods, untyped, xs, context)
+    val kept = MethodCallGlue::disambiguateClosures(calls, methods, untyped, xs, context)
     val known = new Int[params.length]
     var count = 0
     for var i: Int = 0; i < params.length; i++ {
       if params[i] != null { known[count] = i; count++ }
     }
     val relevant = java.util.Arrays::copyOf(known, count)
-    val rank = new OnionOverloadSpecificity()
+    val rank = overloads.specificity()
     var selected = rank.mostSpecific(kept.toArray(new ApplicableMethod[0]), relevant, null)
     if selected.length > 1 {
       val direct = MethodCallGlue::preferDirectLambdaSlots(overloads, kept, untyped, xs)
@@ -146,7 +146,7 @@ public:
   static def partialApplicables(overloads: OnionApplicability, receiver: Object, candidates: Collection[TypedAST.Method],
       node: AST.Node, params: TypedAST.Term[], expected: TypedAST.Type): List[ApplicableMethod] =
     overloads.collect(receiver as TypedAST.Type, candidates, node, params, expected, true, null, false)
-  static def disambiguateClosures(overloads: OnionApplicability, calls: CallTyping, applicable: List[ApplicableMethod],
+  static def disambiguateClosures(calls: CallTyping, applicable: List[ApplicableMethod],
       set: Object, xs: List[AST.Expression], context: LocalContext): List[ApplicableMethod] {
     val indices = set as Set[Integer]
     if applicable.size() <= 1 || indices.isEmpty() { return applicable }
@@ -175,13 +175,13 @@ public:
         count++
       }
     }
-    val kept = new OnionOverloadSpecificity().preferDirectLambdaSlots(applicable.toArray(new ApplicableMethod[0]),
+    val kept = overloads.specificity().preferDirectLambdaSlots(applicable.toArray(new ApplicableMethod[0]),
       java.util.Arrays::copyOf(indices, count), java.util.Arrays::copyOf(arities, count))
     return java.util.Arrays::asList(kept)
   }
 
   static def mostSpecific(overloads: OnionApplicability, applicable: List[ApplicableMethod], relevant: Int[], argTypes: TypedAST.Type[]): CallPick {
-    val best = new OnionOverloadSpecificity().mostSpecific(applicable.toArray(new ApplicableMethod[0]), relevant, argTypes)
+    val best = overloads.specificity().mostSpecific(applicable.toArray(new ApplicableMethod[0]), relevant, argTypes)
     if best.length == 0 { return new CallPick(0, null, null) }
     if best.length == 1 { return new CallPick(1, best[0], null) }
     return new CallPick(2, best[0], best[1])

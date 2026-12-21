@@ -22,9 +22,6 @@ import {
  * `requires` at the top of the body, and with an `ensures`, an invariant or a history the body
  * moves to `m$body` behind a guarding `m`. A superclass's or an interface's `history` binds the
  * subclasses too (#2731, #2735). A clause the guard cannot enforce is named by W0026.
- *
- * It answers as `MethodBodySupport` does, the Scala code that stays as the stand-in for a
- * compiler built without this class (docs/design/self-hosting-bootstrap.md, "late sources").
  */
 final class OnionContractClauses {
   val host: MethodBodyHost

@@ -30,9 +30,6 @@ public:
  * assignment rule (#2840, #3003, #3016); trailing arguments spread into varargs (#3006).
  * Reading the object before it exists is E0090; a private parent constructor E0013 (#2662);
  * `null` into a non-null parameter W0012 (#2477).
- *
- * It answers as `MethodBodySupport` does, the Scala code that stays as the stand-in for a
- * compiler built without this class (docs/design/self-hosting-bootstrap.md, "late sources").
  */
 final class OnionConstructorBodies {
   val host: MethodBodyHost

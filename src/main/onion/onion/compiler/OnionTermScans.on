@@ -140,7 +140,7 @@ public:
         if n.finallyStatement() != null { parts.add(n.finallyStatement()) }
         return parts.toArray()
       else:
-        // A node class this walk does not know: found through its accessors, in Scala.
+        // A node class this walk does not know: found through its accessors.
         return OnionTermScans::otherChildren(node)
     }
   }

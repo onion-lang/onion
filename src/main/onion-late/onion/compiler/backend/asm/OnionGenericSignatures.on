@@ -218,7 +218,7 @@ private:
     return true
   }
 
-  /** "No signature": the interface is Scala's, where a `String` may be null. */
+  /** "No signature": the JVM accepts a null signature. */
   static def absent(): String {
     val nothing: String? = null
     return nothing as String
@@ -226,7 +226,7 @@ private:
 
   static def slashed(name: String): String = name.replace('.', '/')
 
-  // `ClassType` is a Scala trait over the class `Type`: to the JVM an unrelated interface.
+  // `ClassType` is a JVM interface separate from the class `Type`.
   static def asType(classType: Object): TypedAST.Type = classType as TypedAST.Type
   static def isClassType(tp: Object): Boolean = tp is TypedAST.ClassType
   static def isApplied(classType: Object?): Boolean = classType is TypedAST.AppliedClassType

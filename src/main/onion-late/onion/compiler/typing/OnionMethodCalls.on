@@ -26,9 +26,8 @@ import {
  *   super.m(..)      a superclass method, or an interface's default one
  *   obj.m(..)        an instance method, then an extension, then a bean getter
  *
- * The Scala class named beside each hands the call over. They reach the typing state through
- * `MethodCallReach` below, with no Scala host. A term of null means the call failed, its error
- * reported.
+ * `MethodCallReach` supplies the typing state. A null term means the call failed
+ * and the diagnostic has already been reported.
  */
 class CallBits {
 public:
@@ -41,7 +40,7 @@ public:
     return absent as TypedAST.Term[]
   }
   static def noTypes(): TypedAST.Type[] = new TypedAST.Type[0]
-  /** No argument types at all: the error then lists none (a null array, as the stand-in passes). */
+  /** No argument types at all: the error then lists none. */
   static def noTypes2(): TypedAST.Type[] {
     val absent: TypedAST.Type[]? = null
     return absent as TypedAST.Type[]
@@ -930,7 +929,7 @@ public:
  * What the call typing decides beyond handing a call to the class for its kind: the single
  * method of a set, method type arguments, the walk over candidates, the target-typed
  * retyping before a call is built (#3067), `getX`/`isX` names and the arguments typed ahead
- * of an untyped lambda. It answers as `CallTyping`, whose bodies stay as the stand-in.
+ * of an untyped lambda.
  */
 final class OnionMethodCallLogic {
   val host: MethodCallReach
@@ -1050,9 +1049,8 @@ public:
 }
 
 /**
- * What the four kinds of call reach of the typing in progress. Most answers are read here;
- * those built from Scala collections, `Option`s and the overload choice come from
- * `MethodCallGlue`, a stateless Scala object.
+ * The four call forms share this view of the typing state. `MethodCallGlue`
+ * handles candidate filtering and overload selection.
  */
 final class MethodCallReach {
   val calls: CallTyping
@@ -1078,7 +1076,7 @@ public:
     this.bodyContext = bodyContext
     this.fallback = fallback
     this.typing = calls.typing()
-    this.overloads = new OnionApplicability(calls.typing(), calls)
+    this.overloads = calls.overloadRules()
   }
 
   // ---- the typing in progress
@@ -1114,7 +1112,7 @@ public:
   def args(xs: java.util.List[AST.Expression]): AST.Expression[] = expressionArray(xs)
   def isEmptyList(xs: java.util.List[AST.Expression]): Boolean = xs.isEmpty()
   def hasNamedArguments(xs: java.util.List[AST.Expression]): Boolean = ArgumentHelpers::hasNamedArguments(expressions(xs))
-  /** The positions of the untyped lambdas (`onlyUntyped`) or of every lambda, as a Scala `Set`. */
+  /** The positions of the untyped lambdas (`onlyUntyped`) or of every lambda. */
   def closureIndices(xs: java.util.List[AST.Expression], onlyUntyped: Boolean): Object = MethodCallGlue::closureIndices(expressions(xs), onlyUntyped)
   def untypedClosureIndicesOf(xs: java.util.List[AST.Expression]): Object = ArgumentHelpers::untypedClosureIndicesOf(expressions(xs))
   def isEmptySet(set: Object): Boolean = CallReachParts::indices(set).isEmpty()
@@ -1166,13 +1164,13 @@ public:
                          expected: TypedAST.Type?): java.util.List[ApplicableMethod] =
     MethodCallGlue::partialApplicables(overloads, receiver, candidates, node, params, expected as TypedAST.Type)
   def disambiguateClosures(applicable: java.util.List[ApplicableMethod], set: Object, xs: java.util.List[AST.Expression], context: LocalContext): java.util.List[ApplicableMethod] =
-    MethodCallGlue::disambiguateClosures(overloads, calls, applicable, set, xs, context)
+    MethodCallGlue::disambiguateClosures(calls, applicable, set, xs, context)
   /** Among tied candidates, those whose lambda slots take the lambda as it is (#2447). */
   def preferDirectLambdaSlots(applicable: java.util.List[ApplicableMethod], set: Object, xs: java.util.List[AST.Expression]): java.util.List[ApplicableMethod] =
     MethodCallGlue::preferDirectLambdaSlots(overloads, applicable, set, xs)
   def mostSpecific(applicable: java.util.List[ApplicableMethod], relevant: Int[], argTypes: TypedAST.Type[]?): CallPick =
     MethodCallGlue::mostSpecific(overloads, applicable, relevant, argTypes as TypedAST.Type[])
-  /** The types of the typed arguments, in the order the stand-in lists them in its error. */
+  /** The types of the typed arguments, in diagnostic order. */
   def knownArgumentTypes(params: TypedAST.Term[]): TypedAST.Type[] = CallSupportGlue::knownArgumentTypes(params)
   /** The named-argument overload; null when typing an argument failed (reported). */
   def pickNamed(candidates: java.util.TreeSet[TypedAST.Method], xs: java.util.List[AST.Expression], context: LocalContext,

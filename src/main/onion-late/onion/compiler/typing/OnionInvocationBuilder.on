@@ -18,8 +18,6 @@ import {
  *   sum[T: Numeric](xs: List[T])   called with a List[Int]   gets `new Numeric$$Integer()` last
  *   inside `[T: Numeric]`, `sum(ys)`                           forwards the caller's own dictionary
  *   `p?.f()`                                                    keeps its nullable result
- *
- * `CallTyping` reaches it through the `InvocationBuilder` trait.
  */
 final class OnionInvocationBuilder {
   val host: InvocationBuilderHost

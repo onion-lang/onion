@@ -16,9 +16,6 @@ import {
  *               an argument when nothing else declares `m` (#2724)
  *   choice      exact arity before defaults (#2401); a user block shadows a builtin one; the
  *               most specific receiver, then the parameters as class overloads rank
- *
- * It answers as `ExtensionMethodFallbackSupport` does, the Scala code that stays as the
- * stand-in for a compiler built without this class (docs/design/self-hosting-bootstrap.md).
  */
 final class OnionExtensionCandidates {
   val host: ExtensionHost

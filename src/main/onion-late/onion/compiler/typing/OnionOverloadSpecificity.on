@@ -15,9 +15,6 @@ import {
  *   null avoids primitives `f(null)` takes f(String) over f(int) (#2876)
  *   most specific wins     by the instantiated, then the declared parameter types
  *   boxing tie-break       an `Int` argument favours `int`, an `Integer` one `Object`
- *
- * It answers as `OnionApplicability` does, the Scala code that stays as the stand-in for a
- * compiler built without this class (docs/design/self-hosting-bootstrap.md, "late sources").
  */
 final class OnionOverloadSpecificity {
   static def asType(x: Object): TypedAST.Type = x as TypedAST.Type

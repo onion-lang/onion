@@ -27,7 +27,6 @@ import {
  *   - a record's `from re"..."`, `derive!` and `shape` clauses become methods;
  *   - a trait instance becomes a class, a trait method call a call on it;
  *   - a top-level `main` with parameters, or a file of `tool`s, gets its command line.
- *
  */
 final class OnionRewriting conforms UnitRewriter {
   val config: CompilerConfig
@@ -66,7 +65,7 @@ final class OnionRewriting conforms UnitRewriter {
   static val NO_TYPE_PARAMS: List[AST.TypeParameter] = Collections::emptyList()
   static val NO_ANNOTATIONS: List[AST.Annotation] = Collections::emptyList()
 
-  // ---- small helpers over the AST's Scala collections ----
+  // ---- small helpers over the AST collections ----
 
   static def slot(e: AST.Expression?): AST.Expression = e as AST.Expression
   static def slot(ty: AST.TypeNode?): AST.TypeNode = ty as AST.TypeNode

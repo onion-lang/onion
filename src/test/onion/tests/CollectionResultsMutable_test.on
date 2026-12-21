@@ -1,0 +1,77 @@
+import {
+  onion.tools.ShellOutcome
+  regression.ShellSuite
+}
+
+/** RFC #3604: a collection method returns a new mutable collection, and the receiver never changes. */
+class CollectionResultsMutableSpec extends ShellSuite {
+  def eval(body: String): ShellOutcome = runScript("""class Main {
+public:
+  static def main(args: String[]): String {
+    val xs: List[Int] = [3, 1, 2]
+    val m: Map[String, Int] = ["a": 1, "b": 2]
+    val s: Set[Int] = new java.util.LinkedHashSet[Int]([1, 2])
+#{body}
+  }
+}""", "CollectionResults.on")
+
+  /** `change` works on the result, and the receivers are as they were. */
+  def changes(change: String): void {
+    assertSuccess("[3, 1, 2] {a=1, b=2} [1, 2]", eval("    #{change}\n    return \"\" + xs + \" \" + m + \" \" + s"))
+  }
+
+public:
+  def this {
+    test("a List's methods that return a List") {
+      foreach call in ["map { x -> x }", "filter { x -> true }", "take(2)", "take(9)", "take(0)", "drop(1)", "drop(0)",
+                       "drop(9)", "tail()", "reverse()", "sorted()", "sortedBy { x -> x }", "sortedByDescending { x -> x }",
+                       "distinct()", "mapIndexed { i, x -> x }", "takeWhile { x -> true }", "dropWhile { x -> false }",
+                       "flatMap { x -> [x] }", "concat([4])", "toList()", "slice(0, 9)"] {
+        changes("xs." + call + ".add(9)")
+      }
+      changes("(xs + [4]).add(9)")
+    }
+
+    test("nested results: zip, partition, groupBy, chunked") {
+      changes("xs.zip(xs).remove(0)")
+      changes("xs.zip(xs)[0].add(9)")
+      changes("xs.partition { x -> x > 1 }.remove(0)")
+      changes("xs.partition { x -> x > 1 }[0].add(9)")
+      changes("xs.partition { x -> x > 1 }[1].add(9)")
+      changes("xs.groupBy { x -> x % 2 }[1].add(9)")
+      changes("xs.groupBy { x -> x % 2 }.put(9, [9])")
+      changes("xs.chunked(2)[0].add(9)")
+    }
+
+    test("a List's methods that return a Map or a Set") {
+      changes("xs.withIndex().put(9, 9)")
+      changes("xs.associateBy { x -> x }.put(9, 9)")
+      changes("xs.toSet().add(9)")
+    }
+
+    test("a Map's methods") {
+      changes("m.keys().add(\"z\")")
+      changes("m.mapValues { v -> v }.put(\"z\", 0)")
+      changes("m.filterValues { v -> true }.put(\"z\", 0)")
+    }
+
+    test("a Set's methods") {
+      foreach call in ["toList()", "union(s)", "intersection(s)", "difference(s)", "symmetricDifference(s)"] {
+        changes("s." + call + ".add(9)")
+      }
+    }
+
+    test("the static form returns the same, and the factories stay unmodifiable") {
+      changes("Colls::map(xs, (x: Int) -> x).add(9)")
+      assertSuccess("3 refused", eval("""    var refused = 0
+    val fixed: List[List[Int]] = [Colls::listOf(1, 2), Colls::emptyList(), Colls::range(0, 3)]
+    foreach made in fixed {
+      try { made.add(9) } catch e: UnsupportedOperationException { refused += 1 }
+    }
+    return refused + " refused"
+"""))
+    }
+  }
+}
+
+new CollectionResultsMutableSpec().run()

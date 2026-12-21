@@ -973,18 +973,14 @@ val evens = (1..10).filter { x -> x % 2 == 0 }                 // 現在
 | `Iterables::listOf(1, 2, 3)` | `[1, 2, 3]` |
 | `Iterables::newList(n)` | 型を宣言した `[]`: `val xs: List[Int] = []` |
 
-- **`List` に対する七つの呼び出しは、`Iterables::` の形とは違うものを返します。** メソッド呼び出しそのものは変わっていません。以前からこの結果を返していました。
+- **`List` に対する三つの呼び出しは、`Iterables::` の形とは違うものを返します。**
 
 | 以前 | 現在 | 違い |
 |--------|-----|------------|
-| `Iterables::map(xs, f)` | `xs.map(f)` | 変更不可のリスト。以前は変更可能でした |
-| `Iterables::filter(xs, p)` | `xs.filter(p)` | 変更不可のリスト。以前は変更可能でした。`p` が `null` を返すと `NullPointerException` を投げます。以前は `false` 扱いでした |
-| `Iterables::reverse(xs)` | `xs.reverse()` | 変更不可のリスト。以前は変更可能でした |
-| `Iterables::take(xs, n)`、`Iterables::drop(xs, n)` | `xs.take(n)`、`xs.drop(n)` | 何も削らないときは `xs` そのもの。以前は常にコピーでした |
+| `Iterables::filter(xs, p)` | `xs.filter(p)` | `p` が `null` を返すと `NullPointerException` を投げます。以前は `false` 扱いでした |
 | `Iterables::reduce(xs, init, f)` | `xs.reduce(init, f)` | `init` の型になります。以前は `Object` でした |
 | `Iterables::sort(xs, comparator)` | `xs.sortedBy { x -> key }` | `xs.sort(comparator)` は `java.util.List` のメソッドです。その場で並べ替え、何も返しません |
 
-  結果を変更したいときはコピーします: `new ArrayList[Int](xs.map(f))`、または `xs.toList()`。
 - **`map`、`filter`、`toList`、`foldl`、`exists`、`forAll`、`mapMap`、`xs.sort()`** は、メソッド呼び出しが以前返していたものを返します。変わった呼び出しが一つあります。Set クラス（`HashSet`、`TreeSet`）として宣言された値の `filter` は、`Set` のときと同じく `Set` を返します。以前は `List` を返していました。
 - **`null`:** `Iterables::toList(null)` は空のリストでした。`null` に対するメソッド呼び出しは `NullPointerException` を投げます。
 - **`onion migrate` の規則はありません。**
@@ -998,3 +994,15 @@ val evens = (1..10).filter { x -> x % 2 == 0 }                 // 現在
 | `xs.sum()` を `Double` として使う | `(xs.sum() as Double)` |
 | `List[Short]` や `List[Number]` の `sum` | E0119。`xs.sumBy { x -> x.doubleValue() }` と書きます |
 
+## コレクションのメソッドは、変更できる新しいコレクションを返します
+
+```onion
+val ys = xs.take(2)
+ys.add(9)            // 以前: UnsupportedOperationException。現在: 追加でき、xs は変わりません
+```
+
+- **変わったこと:** `map`、`filter`、`take`、`drop`、`reverse`、`sorted`、`groupBy`、`keys`、`mapValues`、`union` などは、新しい変更可能なコレクションを返します。以前は変更不可のものがありました。
+- **`take` と `drop` は常にコピーします。** 以前は、何も削らないときに `xs` そのものを返していました。
+- **変わらないこと:** ファクトリの `Colls::listOf`、`setOf`、`mapOf`、`emptyList`、`range` は変更不可のままです。
+- **直し方:** 例外に頼るコードでなければ、何もしなくて構いません。読み取り専用にしたいときは包みます: `java.util.Collections::unmodifiableList(xs.take(2))`。
+- **`onion migrate` の規則もヒントもありません。** どのプログラムもそのままコンパイルできます。

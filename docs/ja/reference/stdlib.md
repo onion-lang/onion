@@ -1349,7 +1349,7 @@ scalar の型推論規則（Json と同一、ただし YAML 独自の2項目を�
 - `true` / `false` → `Boolean`
 - 整数リテラル（`-?\d+` にマッチ）→ `Long`
 - 浮動小数点パターンや `.`/`e`/`E` を含む数値 → `Double`
-- ダブルクォートされた `"..."` → `String`（バックスラッシュのエスケープ解除のみ、それ以上の変換なし）
+- ダブルクォートされた `"..."` → `String`（`\n`、`\xe9`、`\u00e9` など YAML 1.2 のエスケープを読む。それ以上の変換なし）
 - シングルクォートされた `'...'` → `String`（`''` はリテラルの `'` 一文字、バックスラッシュのエスケープはなし、それ以上の変換なし）
 - それ以外 → `String`
 
@@ -1634,7 +1634,7 @@ val empty: Map[String, Int] = [:]            // 空で変更可能
 | 呼び出し | 結果 |
 |------|--------|
 | `m.getOrElse("x") { compute() }` | キーの値。ブロックはキーがないときだけ実行されます |
-| `m.keys()` | キーの `List`（順序どおり）。変更不可のスナップショット |
+| `m.keys()` | キーの `List`（順序どおり）。Map から切り離されたスナップショット |
 | `m.toList()` | エントリの `List[Map.Entry[K, V]]`（順序どおり） |
 | `m.getOrDefault("x", 0)` | `java.util.Map` 自身のメソッド |
 | `m.values()` | `java.util.Map` 自身のメソッド。スナップショットではなく、Map に連動するビュー |
@@ -1644,7 +1644,7 @@ val empty: Map[String, Int] = [:]            // 空で変更可能
 結果の Map はレシーバの反復順を保ちます。
 
 ```onion
-m.mapValues((v: Int) -> v * 2)                 // 同じキーに新しい値。変更不可
+m.mapValues((v: Int) -> v * 2)                 // 同じキーに新しい値。変更可能
 m.mapKeys((k: String) -> k.toUpperCase())      // 新しいキー。変更可能。キーが重なれば後のエントリが残る
 m.filter((k: String, v: Int) -> v > 0)         // 条件を満たすエントリ。変更可能
 m.filterKeys((k: String) -> k.startsWith("a")) // キーで絞る。変更可能
@@ -1669,7 +1669,7 @@ m.allEntries((k: String, v: Int) -> v >= 0)    // すべて満たせば true（�
 ### リストから作る
 
 ```onion
-xs.groupBy((x: Item) -> x.category())   // Map[K, List[Item]]。Map も中の List も変更不可
+xs.groupBy((x: Item) -> x.category())   // Map[K, List[Item]]。Map も中の List も変更可能
 xs.countBy((x: Item) -> x.category())   // 頻度の Map[K, Int]。変更可能
 ```
 
@@ -1696,8 +1696,8 @@ m.update("a", (v: Int) -> v + 1)               // 1つの値を置き換え。�
 ```onion
 val a = Set::of(1, 2, 3)               // 変更不可（java.util.Set）
 val b = new HashSet[Int]()             // 空で変更可能
-val c = [1, 1, 2, 3].toSet()           // 重複を除く。最初に現れた順。変更不可
-a.toList()                             // List に戻す: 変更不可、反復順
+val c = [1, 1, 2, 3].toSet()           // 重複を除く。最初に現れた順。変更可能
+a.toList()                             // List に戻す: 変更可能、反復順
 ```
 
 ### 集合演算
@@ -1706,9 +1706,9 @@ a.toList()                             // List に戻す: 変更不可、反復�
 
 | 呼び出し | 結果 |
 |------|--------|
-| `a.union(b)` | どちらかにある要素すべて。変更不可 |
-| `a.intersection(b)` | 両方にある要素。変更不可 |
-| `a.difference(b)` | `a` の要素のうち `b` にないもの。変更不可 |
+| `a.union(b)` | どちらかにある要素すべて。変更可能 |
+| `a.intersection(b)` | 両方にある要素。変更可能 |
+| `a.difference(b)` | `a` の要素のうち `b` にないもの。変更可能 |
 | `a.symmetricDifference(b)` | どちらか一方だけにある要素。変更可能 |
 | `a.isSubsetOf(b)` | `a` の要素がすべて `b` にあれば `true` |
 | `a.isSupersetOf(b)` | `b` の要素がすべて `a` にあれば `true` |
@@ -1985,17 +1985,24 @@ r.forAll((x: Int) -> x > 0)                 // すべての要素が条件を満
 
 | 宣言された型 | `map`、`filter` | `toList` |
 |--------------|-----------------|----------|
-| `List` | List のもの: 変更不可の `List` | 新しい変更可能な `List` |
-| `ArrayList`、`LinkedList` などの List クラス | 新しい変更可能な `List` | 新しい変更可能な `List` |
-| `Set`、`HashSet`、`TreeSet` などの Set クラス | Set のもの: 変更可能な `Set` | Set のもの: 変更不可の `List` |
-| `Range`、`ArrayDeque`、`Collection`、`Iterable` など | 新しい変更可能な `List` | 新しい変更可能な `List` |
+| `Set`、`HashSet`、`TreeSet` などの Set クラス | 新しい `Set` | 新しい `List` |
+| それ以外すべて: `List`、`ArrayList`、`Range`、`ArrayDeque`、`Iterable` など | 新しい `List` | 新しい `List` |
+
+### コレクションのメソッドは、変更できる新しいコレクションを返します
+
+値に対して呼ぶコレクションのメソッドすべてに当てはまります。
+たとえば `xs.take(2)`、`m.keys()`、`s.union(t)` です。レシーバは変わりません。
+入れ子の結果（`groupBy`、`partition`、`zip`、`chunked`）も、新しく変更可能です。
 
 ```onion
 val xs: List[Int] = [1, 2, 3]
-xs.map { x -> x * 2 }.add(8)        // UnsupportedOperationException を投げます
-xs.toList().add(8)                  // OK。変更可能なコピーで、xs は変わりません
-(1..3).map { x -> x * 2 }.add(8)    // OK
+val ys = xs.map { x -> x * 2 }
+ys.add(8)                           // ys は [2, 4, 6, 8]。xs は変わりません
 ```
+
+- **ファクトリは例外です。** `Colls::listOf`、`Colls::setOf`、`Colls::mapOf`、`Colls::emptyList`、
+  `Colls::range` と、Java の `List::of` や `Set::of` は、変更不可のコレクションを返します。
+- **読み取り専用の結果がほしいとき**は包みます: `java.util.Collections::unmodifiableList(xs.take(2))`。
 
 `exists`、`forAll`、`foldl` はどのレシーバでも同じです。`fold` は `List` のメソッドです。
 ほかの Iterable では `foldl` を使います。
@@ -2268,8 +2275,7 @@ xs.sortedByDescending { x -> x }  // sortedBy と同様だが降順
 xs.head()                         // 先頭要素、空ならnull（first の別名）
 xs.first() / xs.last()            // 先頭 / 末尾の要素、空ならnull
 xs.tail()                         // 先頭要素を除いた残り（空リストでは例外）
-xs.take(2) / xs.drop(1)           // 先頭 n 個 / 先頭 n 個を除いた残り。n は範囲内に丸められる。
-                                  // 何も削らないときは xs そのもの（コピーなし）を返す
+xs.take(2) / xs.drop(1)           // 先頭 n 個 / 先頭 n 個を除いた残り。n は範囲内に丸められる
 xs.takeWhile { x -> x < 3 }       // 述語を満たす先頭の連続部分
 xs.dropWhile { x -> x < 3 }       // その先頭の連続部分を取り除いた残り
 xs.zip(ys)                        // [[x0, y0], [x1, y1], ...] - ペアのList、短い方に合わせて切り詰め

@@ -48,8 +48,8 @@ extension[K, V] Map[K, V] {
     return supplier()
   }
 
-  // The keys as an unmodifiable list, in iteration order.
-  def keys(): List[K] = Collections::unmodifiableList(new ArrayList[K](this.keySet()))
+  // The keys as a list, in iteration order.
+  def keys(): List[K] = new ArrayList[K](this.keySet())
 
   // The entries whose key `p` accepts.
   def filterKeys(p: K -> Boolean): Map[K, V] {
@@ -72,11 +72,11 @@ extension[K, V] Map[K, V] {
     return out
   }
 
-  // The same keys with `f` applied to each value; unmodifiable.
+  // The same keys with `f` applied to each value.
   def mapValues[R](f: V -> R): Map[K, R] {
     val out: Map[K, R] = new LinkedHashMap[K, R]()
     foreach e in this.entrySet() { out.put(e.getKey(), f(e.getValue())) }
-    return Collections::unmodifiableMap(out)
+    return out
   }
 
   // The same values under `f` of each key. When two keys become equal, the later entry wins.
@@ -219,7 +219,7 @@ extension[C extends Comparable] List[C] {
 // Grouping a List into a Map. The rest of a List's methods are still Java (onion.Colls).
 extension[T] List[T] {
 
-  // The elements under each key, in first-seen key order; the map and its lists are unmodifiable.
+  // The elements under each key, in first-seen key order.
   def groupBy[K](keyOf: T -> K): Map[K, List[T]] {
     val out: Map[K, List[T]] = new LinkedHashMap[K, List[T]]()
     foreach x in this {
@@ -233,8 +233,7 @@ extension[T] List[T] {
         bucket.add(x)
       }
     }
-    foreach e in out.entrySet() { e.setValue(Collections::unmodifiableList(e.getValue())) }
-    return Collections::unmodifiableMap(out)
+    return out
   }
 
   // How many elements fall under each key, in first-seen key order.
@@ -252,28 +251,28 @@ extension[T] List[T] {
 // What a Set can do beyond java.util.Set. A result set keeps the receiver's iteration
 // order. `containsAll` and `forEach` are java.util.Set's own methods.
 extension[T] Set[T] {
-  // The elements as an unmodifiable list, in iteration order.
-  def toList(): List[T] = Collections::unmodifiableList(new ArrayList[T](this))
+  // The elements as a list, in iteration order.
+  def toList(): List[T] = new ArrayList[T](this)
 
-  // Every element of either set; unmodifiable.
+  // Every element of either set.
   def union(other: Set[T]): Set[T] {
     val out: Set[T] = new LinkedHashSet[T](this)
     out.addAll(other)
-    return Collections::unmodifiableSet(out)
+    return out
   }
 
-  // The elements that are in both sets; unmodifiable.
+  // The elements that are in both sets.
   def intersection(other: Set[T]): Set[T] {
     val out: Set[T] = new LinkedHashSet[T](this)
     out.retainAll(other)
-    return Collections::unmodifiableSet(out)
+    return out
   }
 
-  // The elements that are not in `other`; unmodifiable.
+  // The elements that are not in `other`.
   def difference(other: Set[T]): Set[T] {
     val out: Set[T] = new LinkedHashSet[T](this)
     out.removeAll(other)
-    return Collections::unmodifiableSet(out)
+    return out
   }
 
   // The elements that are in exactly one of the two sets: the receiver's first.

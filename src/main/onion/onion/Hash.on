@@ -14,7 +14,10 @@ import {
  * MD5 and SHA-1 are provided for checksums and interop with legacy systems;
  * prefer SHA-256 or SHA-512 for security-sensitive uses.
  *
- * Every parameter is a non-null `String`: a value from a nullable boundary needs
+ * The `...Bytes` variants hash a byte array as is (for example a file's
+ * bytes from `Files::readBytes`), so their digest matches `sha256sum`.
+ *
+ * Every text parameter is a non-null `String`: a value from a nullable boundary needs
  * `Hash::md5(maybe ?: "")` at the call site.
  */
 final class Hash {
@@ -31,15 +34,31 @@ public:
   /** SHA-512 digest as a 128-char hex string. */
   static def sha512(text: String?): String = hexDigest("SHA-512", text)
 
+  /** MD5 digest of raw bytes, as a 32-char hex string. */
+  static def md5Bytes(bytes: Byte[]): String = hexOf("MD5", bytes)
+
+  /** SHA-1 digest of raw bytes, as a 40-char hex string. */
+  static def sha1Bytes(bytes: Byte[]): String = hexOf("SHA-1", bytes)
+
+  /** SHA-256 digest of raw bytes, as a 64-char hex string (what `sha256sum` prints). */
+  static def sha256Bytes(bytes: Byte[]): String = hexOf("SHA-256", bytes)
+
+  /** SHA-512 digest of raw bytes, as a 128-char hex string. */
+  static def sha512Bytes(bytes: Byte[]): String = hexOf("SHA-512", bytes)
+
 private:
   def this { }
 
   static def hexDigest(algorithm: String, text: String?): String {
     // A Java caller may still pass null; it hashes as "".
     val input = if text == null { "" } else { text }
+    return hexOf(algorithm, input.getBytes(StandardCharsets::UTF_8))
+  }
+
+  static def hexOf(algorithm: String, bytes: Byte[]): String {
     try {
       val md = MessageDigest::getInstance(algorithm)
-      val digest = md.digest(input.getBytes(StandardCharsets::UTF_8))
+      val digest = md.digest(bytes)
       val sb = new StringBuilder(digest.length * 2)
       foreach b: Byte in digest {
         sb.append(Character::forDigit((b >> 4) & 0xF, 16))

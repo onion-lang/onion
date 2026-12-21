@@ -14,6 +14,8 @@ private[compiler] final class StaticMethodCallSupport(
   calls: MethodCallTyping
 ) {
   private val overloadSupport = new CallOverloadSupport(typing, calls)
+  private val part: StaticCalls = MethodCallParts.staticCalls(new MethodCallHost(calls, null, null))
+  private def onion: StaticCalls = if (part == null || StandIns.forced) null else part
 
   private def classTypeOf(typeNode: AST.TypeNode): Option[ClassType] =
     typing.mapFrom(typeNode) match {
@@ -25,6 +27,9 @@ private[compiler] final class StaticMethodCallSupport(
     }
 
   def typeStaticMemberSelection(node: AST.StaticMemberSelection): Option[Term] =
+    if (onion != null) Option(onion.typeStaticMemberSelection(node)) else standInStaticMemberSelection(node)
+
+  private def standInStaticMemberSelection(node: AST.StaticMemberSelection): Option[Term] =
     classTypeOf(node.typeRef).flatMap { typeRef =>
       val field = MemberAccess.findField(typeRef, node.name)
       if (field != null) {
@@ -50,7 +55,10 @@ private[compiler] final class StaticMethodCallSupport(
     candidates.asScala.find(_.arguments.isEmpty)
   }
 
-  def typeStaticMethodCall(node: AST.StaticMethodCall, context: LocalContext, expected: Type = null): Option[Term] = {
+  def typeStaticMethodCall(node: AST.StaticMethodCall, context: LocalContext, expected: Type = null): Option[Term] =
+    if (onion != null) Option(onion.typeStaticMethodCall(node, context, expected)) else standInStaticMethodCall(node, context, expected)
+
+  private def standInStaticMethodCall(node: AST.StaticMethodCall, context: LocalContext, expected: Type): Option[Term] = {
     // `::` is for static members. `s::m()` where `s` is a local variable is almost always an
     // instance call written Java/Kotlin-style with the wrong operator; point at `.` instead of the
     // generic "type s not found" (E0003). But `::` explicitly means "static member of a TYPE", so a
@@ -213,6 +221,21 @@ private[compiler] final class StaticMethodCallSupport(
     expected: Type,
     untypedClosureIndices: Set[Int],
     typedArgs: Array[Term] = null
+  ): Option[Term] =
+    if (onion != null)
+      Option(onion.typeStaticCallWithBidirectionalInferenceCore(node, name, argList, typeArgs, typeRef, context, expected, untypedClosureIndices, typedArgs))
+    else standInBidirectionalCore(node, name, argList, typeArgs, typeRef, context, expected, untypedClosureIndices, typedArgs)
+
+  private def standInBidirectionalCore(
+    node: AST.Node,
+    name: String,
+    argList: List[AST.Expression],
+    typeArgs: List[AST.TypeNode],
+    typeRef: ClassType,
+    context: LocalContext,
+    expected: Type,
+    untypedClosureIndices: Set[Int],
+    typedArgs: Array[Term]
   ): Option[Term] = {
     val args = argList
 

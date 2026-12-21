@@ -213,7 +213,7 @@ def total(xs: List[Int]): Int {
 - The parentheses are required, also with no parameters: `def now(): Long = ...`.
 - Parameters take no default value and no varargs. There are no type parameters, but
   the enclosing method's are in scope.
-- A self-call in return position is [a loop](#tail-recursion-optimization), as in a
+- A self-call in return position is [a loop](#tail-recursion), as in a
   method: it does not grow the stack.
 
 ## Lambda Expressions

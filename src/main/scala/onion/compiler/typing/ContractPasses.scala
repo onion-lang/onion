@@ -9,7 +9,6 @@ import onion.compiler.contracts.{ContractLogic, EffectiveContract, ExpressionTex
  * The contract passes of typing, as the compiler calls the versions written in Onion
  * (`src/main/onion-late/onion/compiler/typing/OnionContractPasses.on`): history shapes, the
  * order defaults are typed in, the `ensures` and override proofs, and the framing rules.
- * Each Scala pass delegates here and keeps its own body as the stand-in.
  */
 trait ContractPasses {
   /** [[HistoryPreorder.classify]]: null when not classified, "" for a preorder, else the offending relation. */

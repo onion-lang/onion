@@ -125,11 +125,6 @@ object EffectInference {
     state
   }
 
-  /** What the walk over one unit finds; for the parity spec. */
-  private[effects] def walked(unit: Unit0, units: collection.Set[Unit0], classes: Seq[ClassDefinition],
-                              table: EffectTable.Table, callbacks: Boolean): EffectWalkState =
-    walk(unit, units, classes, table, callbacks)
-
   /** Runs `drive` over a fresh walk (written in Onion) and returns what it found. */
   private def collect(units: collection.Set[Unit0], classes: Seq[ClassDefinition], table: EffectTable.Table,
                       inConstructor: Boolean, owner: ClassDefinition, inClassInit: Boolean,

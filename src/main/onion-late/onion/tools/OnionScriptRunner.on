@@ -30,7 +30,7 @@ import {
 /**
  * `onion script.on`: compiles a script and runs it in this process.
  *
- * The Scala `ScriptRunner` is only its entry point (docs/design/self-hosting-cli.md).
+ * `ScriptRunner` below is its entry point (docs/design/self-hosting-cli.md).
  */
 final class OnionScriptRunner {
 public:
@@ -149,14 +149,14 @@ public:
     // through Prepared.classPath, for running (in this process or via the daemon).
     val jars = OnionCompilerFrontend::dependencyJars([script], (baseConfig as CompilerConfig).encoding())
     if jars == null { return new ScriptPreparation(-1, null) }
-    val config = FrontEndGlue::withJars(baseConfig as CompilerConfig, jars as List[String])
+    val config = CompilerConfig::withJars(baseConfig as CompilerConfig, jars as List[String])
     val files = new String[1]
     files[0] = script
     val result = OnionCompilerOptions::compile(config, files)
     if !OnionCompilerOptions::report(config, result, success.options().containsKey(OnionCompilerOptions::SHOW_EFFECTS)) {
       return new ScriptPreparation(-1, null)
     }
-    return new ScriptPreparation(0, new ScriptRunner.Prepared(new File(script).getName(), config.classPath(), result.classes(), scriptArgs))
+    return new ScriptPreparation(0, new ScriptRunner.Prepared(new File(script).getName(), CollectionConverters::asJava(config.classPath()), CollectionConverters::asJava(result.classes()), scriptArgs))
   }
 
   /** The run half of `run`: executes compiled classes in this process. */
@@ -165,12 +165,12 @@ public:
     // `usage: myscript.on <arg>` instead of the literal `<script>`.
     System::setProperty("onion.cli.script", prepared.scriptName())
     val loader = Class::forName("onion.compiler.OnionClassLoader").getClassLoader()
-    val result = new Shell(loader, prepared.classPath()).run(prepared.classes(), prepared.scriptArgs())
+    val result = new OnionShell(loader, prepared.classPath()).runClasses(prepared.classes(), prepared.scriptArgs())
     // main's returned Int is the documented exit code (docs/guide/tools.md's
     // "Failures are exit codes ... return 1 from main"); a void main (or any
     // other return type) has no such meaning, so it keeps exiting 0.
-    if result is Shell.Failure { return (result as Shell.Failure).code() }
-    val value: Object? = (result as Shell.Success).value()
+    if !result.succeeded() { return result.code() }
+    val value: Object? = result.value()
     return if value is Integer { (value as Integer).intValue() } else { 0 }
   }
 
@@ -284,17 +284,77 @@ private:
   }
 }
 
-/** The front ends as the Scala entry points call them (`FrontEnds`). */
-final class OnionFrontEnds conforms FrontEnds {
+/** What `ScriptRunner.prepare` answers: `prepared` is null when there is nothing to run, and `exitCode` says why. */
+record ScriptPreparation(exitCode: Int, prepared: ScriptRunner.Prepared?)
+
+/**
+ * `onion script.on`: the entry point the launchers, the compile daemon and the specs call.
+ * The work is `OnionScriptRunner`'s (above).
+ */
+final class ScriptRunner {
 public:
+  /** A compiled script, ready to run: what the compile daemon hands back to the caller. */
+  record Prepared(scriptName: String, classPath: List[String], classes: List[onion.compiler.CompiledClass], scriptArgs: String[])
+
+  static val VERSION: String = OnionVersion::value()
+
+  static def main(args: String[]): void {
+    ConsoleEncoding::install()
+    val exitCode = runMain(args)
+    if exitCode != 0 { System::exit(exitCode) }
+  }
+
+  /** `main` without the exit: runs a complete `onion` command line and returns its exit code. */
+  static def runMain(args: String[]): Int = OnionScriptRunner::runMain(args)
+
   def this { }
 
-  def compilerMain(args: String[]): Int = OnionCompilerFrontend::main(args)
-  def compilerCommandLine(args: String[]): Int = OnionCompilerFrontend::runCommandLine(args)
-  def compilerRun(commandLine: String[], verbose: Boolean): Int = OnionCompilerFrontend::run(commandLine, verbose)
-  def compilerPrefetch(commandLine: String[]): Boolean = OnionCompilerFrontend::prefetchDependencies(commandLine)
-  def scriptMain(args: String[]): Int = OnionScriptRunner::runMain(args)
-  def scriptRun(commandLine: String[], verbose: Boolean): Int = OnionScriptRunner::run(commandLine, verbose)
-  def scriptPrepare(commandLine: String[], verbose: Boolean): ScriptPreparation = OnionScriptRunner::prepare(commandLine, verbose)
-  def scriptExecute(prepared: ScriptRunner.Prepared): Int = OnionScriptRunner::execute(prepared)
+  /** Compiles and runs a command line. */
+  def run(commandLine: String[]): Int = OnionScriptRunner::run(commandLine, false)
+
+  /** Compiles and runs a command line (without `--verbose`, which `verbose` stands for). */
+  def run(commandLine: String[], verbose: Boolean): Int = OnionScriptRunner::run(commandLine, verbose)
+
+  /**
+   * The compile half of `run`: what to run, or the exit code when there is nothing to run,
+   * so the compile daemon can do this half in its own process and hand the classes back.
+   */
+  def prepare(commandLine: String[]): ScriptPreparation = OnionScriptRunner::prepare(commandLine, false)
+
+  def prepare(commandLine: String[], verbose: Boolean): ScriptPreparation = OnionScriptRunner::prepare(commandLine, verbose)
+
+  /** The run half of `run`: executes compiled classes in this process. */
+  def execute(prepared: ScriptRunner.Prepared): Int = OnionScriptRunner::execute(prepared)
+}
+
+/**
+ * `onionc`: the entry point the launchers, the build, the compile daemon and the specs call.
+ * The work is `OnionCompilerFrontend`'s.
+ */
+final class CompilerFrontend {
+public:
+  static val VERSION: String = OnionVersion::value()
+
+  static def main(args: String[]): void {
+    ConsoleEncoding::install()
+    val exitCode = OnionCompilerFrontend::main(args)
+    if exitCode != 0 { System::exit(exitCode) }
+  }
+
+  /** `main` without the exit: runs a complete `onionc` command line and returns its exit code. */
+  static def runCommandLine(args: String[]): Int = OnionCompilerFrontend::runCommandLine(args)
+
+  def this { }
+
+  /** Compiles a command line. */
+  def run(commandLine: String[]): Int = OnionCompilerFrontend::run(commandLine, false)
+
+  /** Compiles a command line (without `--verbose`, which `verbose` stands for). */
+  def run(commandLine: String[], verbose: Boolean): Int = OnionCompilerFrontend::run(commandLine, verbose)
+
+  /**
+   * Resolves the `//> using` dependencies of the files on a command line before the daemon
+   * compiles it: true when there are none or they resolved; false after printing the error.
+   */
+  def prefetchDependencies(commandLine: String[]): Boolean = OnionCompilerFrontend::prefetchDependencies(commandLine)
 }

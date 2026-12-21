@@ -8,13 +8,8 @@ import java.io.{File, StringReader}
 import org.scalatest.funspec.AnyFunSpec
 import scala.io.Source
 
-/**
- * The rewriting phase is written in Onion (`OnionRewriting`, a late source). It used to be
- * compared here with a Scala stand-in, now deleted; this spec only runs the phase over every
- * Onion source in the repository: a tree or compile errors, never an internal error.
- * Kept until the parity specs are retired together.
- */
-class RewritingParitySpec extends AnyFunSpec {
+/** Rewrite the entire corpus. Errors in the source are allowed, internal errors are not. */
+class RewritingCorpusSpec extends AnyFunSpec {
 
   private def under(dir: String): Seq[File] = {
     def walk(f: File): Seq[File] =

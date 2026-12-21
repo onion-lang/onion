@@ -27,14 +27,14 @@ final class TypingBodyPass(private val typing: Typing, private val unitContext: 
   private val blockElementLowering = new BlockElementLowering(typing, bodyContext, this)
   val controlExpressionTyping = new ControlExpressionTyping(typing, bodyContext, this)
   private val additions: Additions = Additions.create(new BodyHost(bodyContext, this))
-  private val methodLookupSupport = new MethodLookupSupport(typing, bodyContext)
+  private val lookups = MethodLookups.create(new LookupHost(typing, bodyContext))
   private val classInitializerSupport = new ClassInitializerSupport(typing, typed(_, _, _), processAssignable(_, _, _))
   private val methodBodySupport = new MethodBodySupport(typing, unitContext, bodyContext, typed(_, _, _), typedTerms, translate, addReturnNode, processAssignable(_, _, _),
     constructionTyping.resolveConstructorWithNamedArgs(_, _, _, _, _))
   private val entryPointSupport = new EntryPointSupport(typing, addReturnNode)
   private val assignabilitySupport = new AssignabilitySupport(bodyContext)
   private val dispatch: ExpressionDispatch = ExpressionDispatch.create(new ExpressionDispatchHost(this))
-  private val patternMatchSupport = new PatternMatchSupport(bodyContext, (node, context) => typed(node, context), createEqualsForRef)
+  private val patterns = PatternEquals.create(new PatternHost(bodyContext, (node, context) => typed(node, context), createEqualsForRef))
   private val simpleExpressionTypingSupport = new SimpleExpressionTypingSupport(
     bodyContext,
     typed(_, _, _),
@@ -85,7 +85,7 @@ final class TypingBodyPass(private val typing: Typing, private val unitContext: 
     controlExpressionTyping.extractNarrowing(condition, context)
 
   def processNodes(nodes: Array[AST.Expression], typeRef: Type, bind: ClosureLocalBinding, context: LocalContext): Term =
-    patternMatchSupport.processNodes(nodes, typeRef, bind, context)
+    patterns.processNodes(nodes, typeRef, bind, context)
 
   def knownNonNullBoxed(actual: Term): Boolean = assignabilitySupport.knownNonNullBoxed(actual)
   def assignability: AssignabilitySupport = assignabilitySupport
@@ -321,20 +321,24 @@ final class TypingBodyPass(private val typing: Typing, private val unitContext: 
   }
 
   def findMethod(node: AST.Node, target: ObjectType, name: String): Method =
-    methodLookupSupport.findMethod(node, target, name)
+    lookups.findMethod(node, target, name, Array.empty)
   def findMethod(node: AST.Node, target: ObjectType, name: String, params: Array[Term]): Method =
-    methodLookupSupport.findMethod(node, target, name, params)
+    lookups.findMethod(node, target, name, params)
   def types(terms: Array[Term]): Array[Type] =
-    methodLookupSupport.types(terms)
+    lookups.types(terms)
   def typeNames(types: Array[Type]): Array[String] =
-    methodLookupSupport.typeNames(types)
+    lookups.typeNames(types)
   def tryFindMethod(node: AST.Node, target: ObjectType, name: String, params: Array[Term], receiver: Type): Either[typing.Continuable, Method] =
-    methodLookupSupport.tryFindMethod(node, target, name, params, receiver)
+    lookups.tryFindMethod(node, target, name, params, receiver) match {
+      case found: Method => Right(found)
+      case missing: java.lang.Boolean => Left(missing.booleanValue)
+      case other => throw new IllegalStateException(s"tryFindMethod answered $other")
+    }
   def tryExtensionOperatorMethod(node: AST.Node, name: String, target: Term, targetType: ObjectType, param: Term, expected: Type): Option[Term] =
     methodCallTyping.tryExtensionOperatorMethod(node, name, target, targetType, param, expected)
 
   def addArgument(arg: AST.Argument, context: LocalContext): Type =
-    methodLookupSupport.addArgument(arg, context)
+    lookups.addArgument(arg, context)
   def typeClosureNode(node: AST.ClosureExpression, context: LocalContext, expected: Type): Option[Term] =
     Option(closures.typeClosure(node, context, expected))
   def closureMatchesSam(node: AST.ClosureExpression, context: LocalContext, target: Type): Option[Boolean] =

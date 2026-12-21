@@ -12,7 +12,6 @@ import {
   onion.compiler.AST
   onion.compiler.Location
   onion.compiler.TypedAST
-  scala.jdk.javaapi.CollectionConverters
 }
 
 record DeclarationBodySupport(typing: onion.compiler.Typing, unitContext: onion.compiler.typing.session.TypingUnitContext,
@@ -39,7 +38,7 @@ public:
     this.omittableFrom = omittableFrom
   }
 
-  def hold(roots: scala.collection.immutable.Seq[String], via: scala.collection.immutable.Seq[String]): void {
+  def hold(roots: List[String], via: List[String]): void {
     val target: Object? = declaration
     if target is TypedAST.MethodDefinition {
       val m = target as TypedAST.MethodDefinition
@@ -260,9 +259,6 @@ final class OnionDeclarationBodies {
       names.add(name.substring(name.lastIndexOf(".") + 1))
     } else if x is Location {
       return
-    } else if x is scala.collection.IterableOnce {
-      val items = (x as scala.collection.IterableOnce).iterator()
-      while items.hasNext() { visitMentions(items.next(), names) }
     } else {
       if x is AST.Tree {
         val name = (x as AST.Tree).declaredName()
@@ -529,7 +525,7 @@ public:
 final class DeclarationBodyAccess {
   val typing: onion.compiler.Typing
   val unitContext: onion.compiler.typing.session.TypingUnitContext
-  static def error(name: String): onion.compiler.SemanticError = ScalaInterop::semanticError(name)
+  static def error(name: String): onion.compiler.SemanticError = onion.compiler.SemanticError::valueOf(name)
   static def strings(xs: java.util.List[String]): String[] {
     val out = new String[xs.size()]
     for var i: Int = 0; i < xs.size(); i++ { out[i] = xs.get(i) }
@@ -665,14 +661,14 @@ public:
     foreach a in method.argumentsWithDefaults() { if a.defaultValue().isPresent() { return true } }
     return false
   }
-  def holdBack(method: TypedAST.MethodDefinition, roots: scala.collection.immutable.Seq[String], via: scala.collection.immutable.Seq[String], omittableFrom: Int): void {
-    method.setDefaultsHeldBackBy(CollectionConverters::asJava(roots))
-    method.setDefaultsHeldBackVia(CollectionConverters::asJava(via))
+  def holdBack(method: TypedAST.MethodDefinition, roots: List[String], via: List[String], omittableFrom: Int): void {
+    method.setDefaultsHeldBackBy(roots)
+    method.setDefaultsHeldBackVia(via)
     method.setDefaultsOmittableFrom(omittableFrom)
   }
-  def holdBack(ctor: TypedAST.ConstructorDefinition, roots: scala.collection.immutable.Seq[String], via: scala.collection.immutable.Seq[String], omittableFrom: Int): void {
-    ctor.setDefaultsHeldBackBy(CollectionConverters::asJava(roots))
-    ctor.setDefaultsHeldBackVia(CollectionConverters::asJava(via))
+  def holdBack(ctor: TypedAST.ConstructorDefinition, roots: List[String], via: List[String], omittableFrom: Int): void {
+    ctor.setDefaultsHeldBackBy(roots)
+    ctor.setDefaultsHeldBackVia(via)
     ctor.setDefaultsOmittableFrom(omittableFrom)
   }
   /** Every type alias, as `[name0, name1, ...]`, beside [[typeAliasTargets]]. */

@@ -505,7 +505,7 @@ final class DuplicationAccess {
   val checks: OnionDuplicationChecks
   val checkerHost: DuplicationHost
   val unitContext: onion.compiler.typing.session.TypingUnitContext
-  static def error(name: String): onion.compiler.SemanticError = ScalaInterop::semanticError(name)
+  static def error(name: String): onion.compiler.SemanticError = onion.compiler.SemanticError::valueOf(name)
 public:
   def this(typing: onion.compiler.Typing, unitContext: onion.compiler.typing.session.TypingUnitContext) {
     this.typing = typing
@@ -611,7 +611,7 @@ public:
       names.add(a.name())
     }
     checks.overrideContracts(checkerHost, clazz, node.location(), true, locations)
-    checks.recordFinalObjectOverrides(checkerHost, clazz, ScalaInterop::set(names), node.location())
+    checks.recordFinalObjectOverrides(checkerHost, clazz, names, node.location())
     checks.abstractMethodImplementation(checkerHost, clazz, node.location())
     checks.conflictingInterfaceDefaults(checkerHost, clazz, node.location())
   }

@@ -446,13 +446,11 @@ public:
 
 /**
  * What reading a written type reaches of the typing in progress: the class table, the
- * reports, the type parameters in scope and the deferred bound checks. Scala values Onion
- * cannot spell (a case object, a Scala collection, a by-name argument) go through
- * `ScalaInterop`.
+ * reports, the type parameters in scope and the deferred bound checks.
  */
 final class TypeNodeAccess {
   val typing: onion.compiler.Typing
-  static def error(name: String): onion.compiler.SemanticError = ScalaInterop::semanticError(name)
+  static def error(name: String): onion.compiler.SemanticError = onion.compiler.SemanticError::valueOf(name)
 public:
   def this(typing: onion.compiler.Typing) {
     this.typing = typing
@@ -512,7 +510,7 @@ public:
     new TypedAST.TypeVariableType(name, upper, TypedAST.Nullability::valueOf(nullability))
   /** Links the placeholder that stood in for a parameter to the parameter it became (#2308). */
   def link(placeholder: TypedAST.TypeVariableType, resolved: TypedAST.TypeVariableType): void {
-    ScalaInterop::link(placeholder, resolved)
+    placeholder.setResolvedParameter(resolved)
   }
   def isNonNull(param: TypedAST.TypeParameter): Boolean = param.nullability() == TypedAST.Nullability::valueOf("NonNull")
   def declaredUpper(param: TypedAST.TypeParameter): TypedAST.Type {

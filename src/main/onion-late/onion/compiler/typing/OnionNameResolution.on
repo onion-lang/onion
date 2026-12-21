@@ -394,7 +394,6 @@ final class NameResolutionAccess {
   val ownerName: String?
   var scanMemo: java.util.HashMap[String, onion.compiler.ClassTable.ImportResolution]? = null
 
-  static def javaList(xs: scala.collection.Seq[Object]): java.util.List[Object] = scala.jdk.javaapi.CollectionConverters::asJava(xs)
   static def strings(xs: java.util.List[String]): String[] {
     val out = new String[xs.size()]
     for var i: Int = 0; i < xs.size(); i++ { out[i] = xs.get(i) }
@@ -584,6 +583,6 @@ public:
     typing.report(e, node, items)
   }
 
-  def CYCLIC_TYPE_ALIAS(): onion.compiler.SemanticError = ScalaInterop::semanticError("CYCLIC_TYPE_ALIAS")
-  def TYPE_ARGUMENT_ARITY_MISMATCH(): onion.compiler.SemanticError = ScalaInterop::semanticError("TYPE_ARGUMENT_ARITY_MISMATCH")
+  def CYCLIC_TYPE_ALIAS(): onion.compiler.SemanticError = onion.compiler.SemanticError::valueOf("CYCLIC_TYPE_ALIAS")
+  def TYPE_ARGUMENT_ARITY_MISMATCH(): onion.compiler.SemanticError = onion.compiler.SemanticError::valueOf("TYPE_ARGUMENT_ARITY_MISMATCH")
 }

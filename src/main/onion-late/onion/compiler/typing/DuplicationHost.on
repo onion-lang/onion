@@ -13,7 +13,6 @@ import {
   onion.compiler.toolbox.OnionTypeForms
   onion.compiler.typing.session.BodyTypingContext
   java.util.Map as Subst
-  scala.jdk.javaapi.CollectionConverters
   java.util.ArrayList
 }
 
@@ -48,9 +47,9 @@ public:
   static def sourceForm(tp: TypedAST.Type): String = OnionTypeForms::sourceForm(tp)
   static def isDeclaredInSource(owner: TypedAST.ClassType): Boolean = owner is TypedAST.ClassDefinition
   static def inSetOrder(names: String[]): String[] {
-    val unique = new scala.collection.mutable.HashSet[String]()
+    val unique = new java.util.LinkedHashSet[String]()
     foreach name in names { unique.add(name) }
-    return CollectionConverters::asJava(unique).toArray(new String[0])
+    return unique.toArray(new String[0])
   }
   static def checkUnreachableCatchClause(bodyContext: BodyTypingContext, node: AST.TryExpression,
       catchTypes: TypedAST.Type[], valid: Boolean[], index: Int, argument: AST.Argument, argType: TypedAST.Type,

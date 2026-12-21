@@ -20,9 +20,6 @@ import {
   java.util.Collections
   java.util.HashSet
   java.util.List
-  scala.collection.immutable.Seq as SSeq
-  scala.collection.immutable.Set as SSet
-  scala.jdk.javaapi.CollectionConverters
 }
 
 /** Enter declarations in the active unit while preserving the enclosing type parameter scope. */
@@ -47,7 +44,7 @@ final class OutlinePassHost(val typing: Typing, val unitContext: TypingUnitConte
   }
 
 public:
-  def noAnnotations(): SSet[String] = ScalaInterop::emptySet()
+  def noAnnotations(): Set[String] = java.util.Collections::emptySet()
   def unit(): AST.CompilationUnit =
     unitContext.unit
   def toplevels(): AST.Toplevel[] =
@@ -201,10 +198,10 @@ public:
   def addCyclic(definition: TypedAST.ClassDefinition): void { typing.cyclicDefinitions().add(definition) }
   def writtenForm(desc: AST.TypeDescriptor): String =
     TypeCheckingHelpers::writtenForm(desc)
-  def annotationNames(nodes: List[AST.Annotation]): SSet[String] {
+  def annotationNames(nodes: List[AST.Annotation]): Set[String] {
     val names = new HashSet[String]()
     foreach annotation in nodes { names.add(annotation.name()) }
-    return ScalaInterop::set(names)
+    return names
   }
   def isTool(node: AST.FunctionDeclaration): Boolean {
     foreach annotation in node.annotationsList() {
@@ -213,8 +210,8 @@ public:
     return false
   }
   def newMethod(location: Location, modifiers: Int, owner: TypedAST.ClassType, name: String, args: TypedAST.Type[], ret: TypedAST.Type,
-    typeParams: TypedAST.TypeParameter[], throwsTypes: TypedAST.ClassType[], vararg: Boolean, annotations: SSet[String]): TypedAST.MethodDefinition =
-    new TypedAST.MethodDefinition(location, modifiers, owner, name, args, ret, null, typeParams, throwsTypes, vararg, scala.jdk.javaapi.CollectionConverters::asJava(annotations))
+    typeParams: TypedAST.TypeParameter[], throwsTypes: TypedAST.ClassType[], vararg: Boolean, annotations: Set[String]): TypedAST.MethodDefinition =
+    new TypedAST.MethodDefinition(location, modifiers, owner, name, args, ret, null, typeParams, throwsTypes, vararg, annotations)
   def newMethod(location: Location, modifiers: Int, owner: TypedAST.ClassType, name: String, args: TypedAST.Type[], ret: TypedAST.Type): TypedAST.MethodDefinition =
     new TypedAST.MethodDefinition(location, modifiers, owner, name, args, ret, null)
   def newExtensionMethod(location: Location, modifiers: Int, receiverType: TypedAST.Type, container: TypedAST.ClassType, name: String,

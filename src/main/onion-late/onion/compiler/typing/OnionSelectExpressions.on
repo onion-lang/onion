@@ -15,7 +15,6 @@ import {
   onion.compiler.SemanticError
   onion.compiler.Typing
   onion.compiler.typing.session.BodyTypingContext
-  scala.jdk.javaapi.CollectionConverters
 }
 
 /**
@@ -965,12 +964,6 @@ final class SelectReach {
   val control: OnionControlExpressions
 
   static def error(name: String): SemanticError = SemanticError::valueOf(name)
-
-  static def seqOf(items: Object[]): scala.collection.immutable.Seq[Object] {
-    val list = new ArrayList[Object]()
-    foreach x in items { list.add(x) }
-    return CollectionConverters::asScala(list).toSeq()
-  }
 
 public:
   def this(typing: Typing, bodyContext: BodyTypingContext, body: TypingBodyPass, control: OnionControlExpressions) {

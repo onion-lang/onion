@@ -341,7 +341,7 @@ public:
 final class HeaderPassAccess {
   val typing: onion.compiler.Typing
   val unitContext: onion.compiler.typing.session.TypingUnitContext
-  static def error(name: String): onion.compiler.SemanticError = ScalaInterop::semanticError(name)
+  static def error(name: String): onion.compiler.SemanticError = onion.compiler.SemanticError::valueOf(name)
   static def strings(xs: java.util.List[String]): String[] {
     val out = new String[xs.size()]
     for var i: Int = 0; i < xs.size(); i++ { out[i] = xs.get(i) }

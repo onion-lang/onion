@@ -67,7 +67,7 @@ final class TypingRun(val typing: Typing) {
     }
     val plan = contracts.schedule(names, mentions, reads)
     for var i: Int = 0; i < plan.held().length; i++ {
-      jobs.get(plan.held()[i]).hold().hold(ScalaInterop::seq(plan.roots()[i]), ScalaInterop::seq(plan.via()[i]))
+      jobs.get(plan.held()[i]).hold().hold(java.util.Arrays::asList(plan.roots()[i]), java.util.Arrays::asList(plan.via()[i]))
     }
     foreach index in plan.order() {
       val job = jobs.get(index)

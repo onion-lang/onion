@@ -11,7 +11,6 @@ import {
   onion.compiler.Modifier
   onion.compiler.TypedAST
   java.util.Map as Subst
-  scala.collection.immutable.Set as Names
 }
 
 /** For each parameter, the JVM descriptors that would fill it: the type's own and its box's or primitive's. */
@@ -361,7 +360,7 @@ public:
    * with an overridable one's name and parameters but another return (#2713). A component's
    * own accessor is left to E0010.
    */
-  def recordFinalObjectOverrides(host: DuplicationHost, clazz: TypedAST.ClassDefinition, componentNames: Names[String], fallback: Location): void {
+  def recordFinalObjectOverrides(host: DuplicationHost, clazz: TypedAST.ClassDefinition, componentNames: Set[String], fallback: Location): void {
     val all = host.views(clazz)
     var found: TypedAST.AppliedClassType? = null
     for var i: Int = 0; i < all.length && found == null; i++ {

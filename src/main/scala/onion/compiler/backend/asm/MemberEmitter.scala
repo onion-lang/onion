@@ -35,13 +35,11 @@ trait MemberEmitter {
 }
 
 object MemberEmitter {
-  private val implementation: java.lang.reflect.Constructor[?] =
-    if (System.getProperty("onion.members", "onion") == "scala") null
-    else
-      try Class.forName("onion.compiler.backend.asm.OnionMembers").getConstructor(classOf[MemberHost])
-      catch { case _: ClassNotFoundException => null }
+  private lazy val implementation: java.lang.reflect.Constructor[?] =
+    try Class.forName("onion.compiler.backend.asm.OnionMembers").getConstructor(classOf[MemberHost])
+    catch { case e: ClassNotFoundException => throw BackendLoader.missing(e) }
 
-  /** An emitter written in Onion; null in the build step that compiles it and with `-Donion.members=scala`. */
+  /** An emitter written in Onion. */
   def create(host: MemberHost): MemberEmitter =
-    if (implementation == null) null else implementation.newInstance(host).asInstanceOf[MemberEmitter]
+    implementation.newInstance(host).asInstanceOf[MemberEmitter]
 }

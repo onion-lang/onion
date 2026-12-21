@@ -27,17 +27,13 @@ trait ClosureEmitter {
 }
 
 object ClosureEmitter {
-  private val implementation: java.lang.reflect.Constructor[?] =
-    if (System.getProperty("onion.closures", "onion") == "scala") null
-    else
-      try Class.forName("onion.compiler.backend.asm.OnionClosures").getConstructor(classOf[ClosureHost])
-      catch { case _: ClassNotFoundException => null }
+  private lazy val implementation: java.lang.reflect.Constructor[?] =
+    try Class.forName("onion.compiler.backend.asm.OnionClosures").getConstructor(classOf[ClosureHost])
+    catch { case e: ClassNotFoundException => throw BackendLoader.missing(e) }
 
   /**
-   * An emitter written in Onion for the closures of one class; null in the build step that
-   * compiles it, with `-Donion.closures=scala` and inside `StandIns.run`.
+   * An emitter written in Onion for the closures of one class.
    */
   def create(host: ClosureHost): ClosureEmitter =
-    if (implementation == null || onion.compiler.StandIns.forced) null
-    else implementation.newInstance(host).asInstanceOf[ClosureEmitter]
+    implementation.newInstance(host).asInstanceOf[ClosureEmitter]
 }

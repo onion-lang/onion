@@ -3,7 +3,8 @@
 Every instruction the compiler writes is Onion code (see [self-hosting.md](self-hosting.md)).
 This page lists the code generator's other parts written in Onion: the ones that keep track
 of a method while it is written, and the reader of the compiler's own class-file attribute.
-Each keeps its Scala code as the stand-in, and `-Donion.standins=check` compares the two.
+Their Scala stand-ins are deleted, with the `-Donion.<part>=scala` switches the sections
+below name. A missing Onion part is an internal error.
 
 ## Reading the `OnionSignature` attribute
 

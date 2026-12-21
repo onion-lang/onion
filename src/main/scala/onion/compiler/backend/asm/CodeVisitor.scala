@@ -7,7 +7,7 @@ import org.objectweb.asm.commons.GeneratorAdapter
  * Writes the code of one method's terms and statements, by handing each node to the
  * emitter for its kind. The one written in Onion is
  * `src/main/onion-late/onion/compiler/backend/asm/OnionCodeVisitor.on`, a late source loaded
- * by name; `AsmCodeGenerationVisitor` is its Scala stand-in. [[CodeVisitors]] makes them.
+ * by name. [[CodeVisitors]] makes it.
  */
 trait CodeVisitor {
   def visitTerm(term: Term): Unit
@@ -26,19 +26,14 @@ trait VisitorHost {
 }
 
 object CodeVisitors {
-  private val factory: java.lang.reflect.Method =
-    if (System.getProperty("onion.visitor", "onion") == "scala") null
-    else
-      try Class.forName("onion.compiler.backend.asm.OnionCodeVisitor").getMethod("create",
-        classOf[GeneratorAdapter], classOf[String], classOf[LocalVarContext], classOf[VisitorHost])
-      catch { case _: ClassNotFoundException => null }
+  private lazy val factory: java.lang.reflect.Method =
+    try Class.forName("onion.compiler.backend.asm.OnionCodeVisitor").getMethod("create",
+      classOf[GeneratorAdapter], classOf[String], classOf[LocalVarContext], classOf[VisitorHost])
+    catch { case e: ClassNotFoundException => throw BackendLoader.missing(e) }
 
   /**
-   * The visitor written in Onion for the method `gen` writes; null in the build step that
-   * compiles it, with `-Donion.visitor=scala`, inside `StandIns.run`, and when an emitter it
-   * hands nodes to is not the Onion one.
+   * The visitor written in Onion for the method `gen` writes.
    */
   def inOnion(gen: GeneratorAdapter, className: String, localVars: LocalVarContext, host: VisitorHost): CodeVisitor =
-    if (factory == null || onion.compiler.StandIns.forced) null
-    else factory.invoke(null, gen, className, localVars, host).asInstanceOf[CodeVisitor]
+    factory.invoke(null, gen, className, localVars, host).asInstanceOf[CodeVisitor]
 }

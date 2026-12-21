@@ -317,6 +317,10 @@ The same file also holds the check for a `return` in a closure body
 
 ## Generic signatures
 
+> **Stand-ins deleted.** The Scala stand-ins of every code generation part below are gone,
+> and so are their `-Donion.<part>=scala` switches. A missing Onion part is an internal
+> error. The sections keep their history.
+
 The JVM `Signature` text of a class, a method and a field (`GenericSignatureEncoder`) is
 written in Onion: `src/main/onion-late/onion/compiler/backend/asm/OnionGenericSignatures.on`,
 the first part of code generation to move. The Scala stand-in has been removed.

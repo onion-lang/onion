@@ -18,19 +18,15 @@ trait BridgeEmitter {
 }
 
 object BridgeEmitter {
-  private val implementation: java.lang.reflect.Constructor[?] =
-    if (System.getProperty("onion.bridges", "onion") == "scala") null
-    else
-      try Class.forName("onion.compiler.backend.asm.OnionBridgeMethods").getConstructor()
-      catch { case _: ClassNotFoundException => null }
+  private lazy val implementation: java.lang.reflect.Constructor[?] =
+    try Class.forName("onion.compiler.backend.asm.OnionBridgeMethods").getConstructor()
+    catch { case e: ClassNotFoundException => throw BackendLoader.missing(e) }
 
   /**
-   * A fresh emitter written in Onion; null in the build step that compiles it, with
-   * `-Donion.bridges=scala` and inside `StandIns.run`.
+   * A fresh emitter written in Onion.
    */
   def create(): BridgeEmitter =
-    if (implementation == null || onion.compiler.StandIns.forced) null
-    else implementation.newInstance().asInstanceOf[BridgeEmitter]
+    implementation.newInstance().asInstanceOf[BridgeEmitter]
 }
 
 /** What the code generation written in Onion asks of the Scala side. */

@@ -25,17 +25,13 @@ trait ValueEmitter {
 }
 
 object ValueEmitter {
-  private val implementation: java.lang.reflect.Constructor[?] =
-    if (System.getProperty("onion.values", "onion") == "scala") null
-    else
-      try Class.forName("onion.compiler.backend.asm.OnionValues").getConstructor(classOf[GeneratorAdapter], classOf[TermSink])
-      catch { case _: ClassNotFoundException => null }
+  private lazy val implementation: java.lang.reflect.Constructor[?] =
+    try Class.forName("onion.compiler.backend.asm.OnionValues").getConstructor(classOf[GeneratorAdapter], classOf[TermSink])
+    catch { case e: ClassNotFoundException => throw BackendLoader.missing(e) }
 
   /**
-   * An emitter written in Onion for the method `gen` writes; null in the build step that
-   * compiles it, with `-Donion.values=scala` and inside `StandIns.run`.
+   * An emitter written in Onion for the method `gen` writes.
    */
   def create(gen: GeneratorAdapter, sink: TermSink): ValueEmitter =
-    if (implementation == null || onion.compiler.StandIns.forced) null
-    else implementation.newInstance(gen, sink).asInstanceOf[ValueEmitter]
+    implementation.newInstance(gen, sink).asInstanceOf[ValueEmitter]
 }

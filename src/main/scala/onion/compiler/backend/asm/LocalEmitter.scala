@@ -21,15 +21,13 @@ trait LocalEmitter {
 }
 
 object LocalEmitter {
-  private val implementation: java.lang.reflect.Constructor[?] =
-    if (System.getProperty("onion.locals", "onion") == "scala") null
-    else
-      try Class.forName("onion.compiler.backend.asm.OnionLocals").getConstructor(classOf[LocalHost])
-      catch { case _: ClassNotFoundException => null }
+  private lazy val implementation: java.lang.reflect.Constructor[?] =
+    try Class.forName("onion.compiler.backend.asm.OnionLocals").getConstructor(classOf[LocalHost])
+    catch { case e: ClassNotFoundException => throw BackendLoader.missing(e) }
 
-  /** An emitter written in Onion; null in the build step that compiles it and with `-Donion.locals=scala`. */
+  /** An emitter written in Onion. */
   def create(host: LocalHost): LocalEmitter =
-    if (implementation == null) null else implementation.newInstance(host).asInstanceOf[LocalEmitter]
+    implementation.newInstance(host).asInstanceOf[LocalEmitter]
 }
 
 /**
@@ -49,12 +47,10 @@ trait RecordMethodEmitter {
 }
 
 object RecordMethodEmitter {
-  private val implementation: RecordMethodEmitter =
-    if (System.getProperty("onion.recordmethods", "onion") == "scala") null
-    else
-      try Class.forName("onion.compiler.backend.asm.OnionRecordMethods").getConstructor().newInstance().asInstanceOf[RecordMethodEmitter]
-      catch { case _: ClassNotFoundException => null }
+  private lazy val implementation: RecordMethodEmitter =
+    try Class.forName("onion.compiler.backend.asm.OnionRecordMethods").getConstructor().newInstance().asInstanceOf[RecordMethodEmitter]
+    catch { case e: ClassNotFoundException => throw BackendLoader.missing(e) }
 
-  /** The emitter written in Onion; null in the build step that compiles it, with `-Donion.recordmethods=scala` and inside `StandIns.run`. */
-  def inOnion: RecordMethodEmitter = if (onion.compiler.StandIns.forced) null else implementation
+  /** The emitter written in Onion. */
+  def inOnion: RecordMethodEmitter = implementation
 }

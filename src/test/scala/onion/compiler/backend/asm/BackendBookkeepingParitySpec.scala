@@ -210,7 +210,7 @@ class BackendBookkeepingParitySpec extends AnyFunSpec {
   }
 
   describe("the visitor written in Onion") {
-    it("is made when every emitter is the Onion one, and not inside StandIns.run") {
+    it("is made, also inside StandIns.run: code generation has no Scala stand-in") {
       import org.objectweb.asm.{Type as AsmType}
       val cw = new ClassWriter(0)
       cw.visit(Opcodes.V17, Opcodes.ACC_PUBLIC, "T", null, "java/lang/Object", null)
@@ -223,7 +223,7 @@ class BackendBookkeepingParitySpec extends AnyFunSpec {
         def callHost(g: org.objectweb.asm.commons.GeneratorAdapter, l: LocalVarContext): CallHost = null
       }
       assert(CodeVisitors.inOnion(gen, "T", LocalSlots.fresh(gen), host) != null)
-      assert(StandIns.run(CodeVisitors.inOnion(gen, "T", LocalSlots.fresh(gen), host)) == null)
+      assert(StandIns.run(CodeVisitors.inOnion(gen, "T", LocalSlots.fresh(gen), host)) != null)
     }
   }
 }

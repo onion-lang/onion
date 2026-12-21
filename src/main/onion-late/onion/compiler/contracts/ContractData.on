@@ -3,6 +3,7 @@ module onion.compiler.contracts
 import {
   java.util.ArrayList
   java.util.LinkedHashMap
+  java.util.Optional
   onion.compiler.AST
 }
 
@@ -15,8 +16,8 @@ public:
 
 final class ContractText {
 public:
-  static def read(text: String): scala.Option[AST.Expression] = scala.Option::apply(new OnionContracts().read(text))
-  static def write(e: AST.Expression): scala.Option[String] = scala.Option::apply(new OnionContracts().write(e))
+  static def read(text: String): Optional[AST.Expression] = Optional::ofNullable(new OnionContracts().read(text))
+  static def write(e: AST.Expression): Optional[String] = Optional::ofNullable(new OnionContracts().write(e))
 }
 
 /** Built-in round-trip laws used by the shape verifier. */
@@ -24,9 +25,9 @@ final class ContractTable {
 public:
   record RoundTrip(`interface`: String, canPrint: String, printable: String, print: String, parse: String)
   static val shape: RoundTrip = new RoundTrip("onion.Shape", "canPrint", "printable", "print", "parse")
-  static def forInterface(name: String): scala.Option[RoundTrip] {
-    if name == shape.`interface`() { return new scala.Some(shape) }
-    return scala.Option::empty()
+  static def forInterface(name: String): Optional[RoundTrip] {
+    if name == shape.`interface`() { return Optional::of(shape) }
+    return Optional::empty()
   }
 }
 

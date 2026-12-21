@@ -1,0 +1,16 @@
+module onion.compiler.typing
+
+import {
+  onion.compiler.AST
+  onion.compiler.TypedAST
+}
+
+/** Type nodes resolve to null only after a diagnostic. A vararg in typesOf
+ *  is read as its array type. */
+interface TypeNodeResolution {
+  def mapFrom(typeNode: AST.TypeNode, mapper: TypeNameResolver, banRaw: Boolean): TypedAST.Type
+  def mapFromExtensionReceiver(typeNode: AST.TypeNode, mapper: TypeNameResolver): TypedAST.Type
+  def typesOf(arguments: List[AST.Argument]): TypedAST.Type[]
+  def createTypeParams(nodes: List[AST.TypeParameter]): List[TypeParam]
+  def checkInferredTypeArgumentBounds(typeNode: AST.TypeNode, applied: TypedAST.AppliedClassType): void
+}

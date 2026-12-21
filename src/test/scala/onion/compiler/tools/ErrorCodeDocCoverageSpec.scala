@@ -1,5 +1,6 @@
 package onion.compiler.tools
 
+import scala.jdk.CollectionConverters.*
 import org.scalatest.funspec.AnyFunSpec
 import scala.jdk.CollectionConverters.*
 
@@ -141,7 +142,7 @@ class ErrorCodeDocCoverageSpec extends AnyFunSpec {
   // source of truth both the pass and this test read from.
 
   private def checkParameterizedEffects(docPath: String): Unit = {
-    val names = onion.compiler.effects.Effect.parameterized.toSeq.sorted.map(_.name)
+    val names = onion.compiler.effects.Effect.parameterized.asScala.toSeq.sorted.map(_.name)
     assert(names.nonEmpty, "no parameterized effects found in Effect.parameterized -- the scan has rotted")
     val e0079 = section(read(docPath), "E0079")
     val missing = names.filterNot(e0079.contains)
@@ -162,7 +163,7 @@ class ErrorCodeDocCoverageSpec extends AnyFunSpec {
   // above already guards for the parameterized subset, one list over.
 
   private def checkEffectVocabulary(docPath: String): Unit = {
-    val names = onion.compiler.effects.Effect.all.map(_.name)
+    val names = onion.compiler.effects.Effect.all.asScala.map(_.name)
     assert(names.nonEmpty, "no effects found in Effect.all -- the scan has rotted")
     val e0079 = section(read(docPath), "E0079")
     val missing = names.filterNot(e0079.contains)

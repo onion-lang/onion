@@ -213,14 +213,14 @@ public:
   static def emitEffects(config: CompilerConfig, result: CompilationResult): void {
     val typed = result.debugArtifacts().typedClasses()
     val classes = if typed.isDefined() { typed.get() } else { CollectionConverters::asScala(new ArrayList[TypedAST.ClassDefinition]()).toSeq() }
-    val loaded = EffectTable::forClasspath(config.classPath())
+    val loaded = EffectTable::forClasspath(CollectionConverters::asJava(config.classPath()))
     val already = new HashSet[List[Object]]()
     foreach w in CollectionConverters::asJava(result.diagnostics().warnings()) {
       already.add(warningKey(w.category(), w.sourceFile(), w.location()))
     }
     val reporter = new WarningReporter(config.warningLevel(), config.suppressedWarnings())
     val malformed = EffectTable.ProblemKind::valueOf("Malformed")
-    foreach p in CollectionConverters::asJava(loaded.problems()) {
+    foreach p in loaded.problems() {
       val at = new Location(p.line(), 1, -1, -1)
       if p.kind() == malformed {
         reporter.libraryEffectTableMalformed(p.source(), at, p.message())
@@ -237,7 +237,7 @@ public:
     // are charged to each caller that omits the argument, and its name is not one the user
     // wrote (#2548).
     val synthesized = "$" + "default$"
-    foreach me in CollectionConverters::asJava(EffectInference::infer(classes, loaded.table())) {
+    foreach me in EffectInference::infer(CollectionConverters::asJava(classes), loaded.table()) {
       if !me.methodName().contains(synthesized) { System::err.println(me.render()) }
     }
   }

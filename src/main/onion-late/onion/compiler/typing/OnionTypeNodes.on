@@ -24,7 +24,7 @@ import {
  *   bounds           a type argument meets its parameter's bound, read with this application's
  *                    other arguments substituted in (#2259), its nullability checked apart (#2539).
  *
- * `Typing` reaches it through the Scala trait `TypeNodeResolution`; it reaches the typing in
+ * `Typing` reaches it through the interface `TypeNodeResolution`; it reaches the typing in
  * progress through `TypeNodeAccess`, below.
  */
 final class OnionTypeNodes conforms TypeNodeResolution {

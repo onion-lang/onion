@@ -26,14 +26,14 @@ class EffectWalkerCompletenessSpec extends AnyFunSpec {
   it("the walker handles every Term/ActionStatement node TypedAST declares") {
     val declared = declaredNodes
     assert(declared.nonEmpty, "source scan found no nodes — the regex has rotted")
-    val missing = declared -- EffectInference.handledNodes
+    val missing = declared -- EffectInference.handledNodes.asScala
     assert(missing.isEmpty,
       s"TypedAST nodes with no walker arm (add them to EffectInference and handledNodes): ${missing.toSeq.sorted.mkString(", ")}")
   }
 
   it("handledNodes lists no node that TypedAST no longer declares") {
     val declared = declaredNodes
-    val stale = EffectInference.handledNodes -- declared
+    val stale = EffectInference.handledNodes.asScala.toSet -- declared
     assert(stale.isEmpty,
       s"handledNodes entries with no TypedAST declaration (remove them): ${stale.toSeq.sorted.mkString(", ")}")
   }
@@ -42,7 +42,7 @@ class EffectWalkerCompletenessSpec extends AnyFunSpec {
     val src = java.nio.file.Files.readString(
       java.nio.file.Path.of("src/main/onion-late/onion/compiler/effects/OnionEffectWalk.on"))
     val arms = """is TypedAST\.([A-Za-z0-9_]+):""".r.findAllMatchIn(src).map(_.group(1)).toSet
-    val missing = EffectInference.handledNodes -- arms
+    val missing = EffectInference.handledNodes.asScala.toSet -- arms
     assert(missing.isEmpty,
       s"nodes with no arm in OnionEffectWalk.on (add them there too): ${missing.toSeq.sorted.mkString(", ")}")
   }

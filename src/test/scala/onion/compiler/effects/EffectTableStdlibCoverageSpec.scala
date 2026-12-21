@@ -39,9 +39,9 @@ class EffectTableStdlibCoverageSpec extends AnyFunSpec {
 
   private def registeredClasses: Set[String] = {
     val lines = Files.readAllLines(Path.of("src/main/resources/onion/effect-table.txt")).asScala.iterator
-    val parsed = EffectTable.parseLines(lines)
-    val fromWildcards = parsed.wildcard.keySet
-    val fromExact = parsed.exact.keySet.map(_._1)
+    val parsed = EffectTable.parseLines(lines.toList.asJava)
+    val fromWildcards = parsed.wildcard.keySet.asScala.toSet
+    val fromExact = parsed.exact.keySet.asScala.map(_.className)
     (fromWildcards ++ fromExact)
       .filter(_.startsWith("onion."))
       .map(_.stripPrefix("onion."))
@@ -108,6 +108,6 @@ class EffectTableStdlibCoverageSpec extends AnyFunSpec {
     import scala.jdk.CollectionConverters._
     val lines = java.nio.file.Files.readAllLines(
       java.nio.file.Path.of("src/main/resources/onion/effect-table.txt")).asScala
-    EffectTable.parseLines(lines.iterator)
+    EffectTable.parseLines(lines.asJava)
   }
 }

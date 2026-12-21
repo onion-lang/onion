@@ -12,7 +12,6 @@ import {
   onion.compiler.Modifier
   onion.compiler.TypedAST
   onion.compiler.contracts.ProofKind
-  scala.collection.immutable.List as SList
 }
 
 /** What one side of a history relation says: `field` now, or `old(field)` shifted by `offset`. */
@@ -499,12 +498,6 @@ public:
     val parts = AST::parts(node)
     if parts != null {
       foreach child: Object in parts { walkCalls(child, name, found) }
-    } else if node is scala.Product {
-      val it = (node as scala.Product).productIterator()
-      while it.hasNext() { walkCalls(it.next(), name, found) }
-    } else if node is scala.collection.Iterable {
-      val it = (node as scala.collection.Iterable[Object]).iterator()
-      while it.hasNext() { walkCalls(it.next(), name, found) }
     }
     var called: String? = null
     var at: Location? = null
@@ -939,21 +932,6 @@ final class OnionContractPasses {
         if position != null { return position }
       }
       return null
-    }
-    if node is scala.Product {
-      val it = (node as scala.Product).productIterator()
-      while it.hasNext() {
-        val l = find(it.next(), field)
-        if l != null { return l }
-      }
-      return null
-    }
-    if node is scala.collection.Iterable {
-      val it = (node as scala.collection.Iterable[Object]).iterator()
-      while it.hasNext() {
-        val l = find(it.next(), field)
-        if l != null { return l }
-      }
     }
     return null
   }

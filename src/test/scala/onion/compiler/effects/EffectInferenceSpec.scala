@@ -1,5 +1,6 @@
 package onion.compiler.effects
 
+import scala.jdk.CollectionConverters.*
 import java.io.StringReader
 import onion.compiler.{CompilerConfig, OnionCompiler, StreamInputSource}
 import org.scalatest.funspec.AnyFunSpec
@@ -17,8 +18,8 @@ class EffectInferenceSpec extends AnyFunSpec {
       .compileDetailed(Seq(new StreamInputSource(() => new StringReader(source), "Effects.on")))
     assert(!result.hasErrors, s"compile failed: ${result.allErrors.map(_.message).mkString("; ")}")
     val typed = onion.compiler.ScalaAstInterop.typedClasses(result.debugArtifacts).getOrElse(Seq.empty)
-    EffectInference.infer(typed)
-      .map(me => s"${me.className}#${me.methodName}" -> me.effects).toMap
+    EffectInference.infer(typed.asJava).asScala
+      .map(me => s"${me.className}#${me.methodName}" -> me.effects.asScala.toSet).toMap
   }
 
   describe("direct calls") {
@@ -164,8 +165,8 @@ class EffectInferenceSpec extends AnyFunSpec {
 
   describe("the Method-trait default") {
     it("answers unknown for an unlisted method and the table's verdict for a listed one") {
-      assert(EffectTable.effectsOrUnknown("no.such.Class", "m") == Set(Unknown))
-      assert(EffectTable.effectsOrUnknown("onion.Files", "readText") == Set(Read))
+      assert(EffectTable.effectsOrUnknown("no.such.Class", "m").asScala.toSet == Set(Unknown))
+      assert(EffectTable.effectsOrUnknown("onion.Files", "readText").asScala.toSet == Set(Read))
     }
   }
 

@@ -1,5 +1,6 @@
 package onion.compiler.contracts
 
+import java.util.Optional
 import onion.compiler.AST
 import org.scalatest.funspec.AnyFunSpec
 
@@ -12,8 +13,8 @@ class ContractTextSpec extends AnyFunSpec {
       it(s"reads back as the same text: $clause") {
         val e = parse(clause)
         val stored = ContractText.write(e)
-        assert(stored.isDefined, clause)
-        assert(ContractText.read(stored.get).map(ExpressionText.of) == Some(ExpressionText.of(e)))
+        assert(stored.isPresent, clause)
+        assert(ContractText.read(stored.get).map(ExpressionText.of) == Optional.of(ExpressionText.of(e)))
       }
   }
 
@@ -28,7 +29,7 @@ class ContractTextSpec extends AnyFunSpec {
       it(s"is shown as written and stored: $clause") {
         val e = parse(clause)
         assert(ExpressionText.of(e) == clause)
-        assert(ContractText.write(e) == Some(clause))
+        assert(ContractText.write(e) == Optional.of(clause))
       }
   }
 

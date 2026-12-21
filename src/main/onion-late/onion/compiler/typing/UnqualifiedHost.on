@@ -1,0 +1,218 @@
+module onion.compiler.typing
+
+import {
+  onion.compiler.AST
+  onion.compiler.ClosureLocalBinding
+  onion.compiler.LocalContext
+  onion.compiler.Modifier
+  onion.compiler.SemanticError
+  onion.compiler.TypedAST
+  onion.compiler.typing.session.BodyTypingContext
+  java.util.ArrayList
+  scala.jdk.javaapi.CollectionConverters
+}
+
+// A null lookup means no match. A one-element array holds either the resolved
+// term or null when the lookup reported an error.
+final class UnqualifiedHost(
+  val bodyContext: BodyTypingContext,
+  val calls: CallTypingContext,
+  val fallback: MethodCallFallbackSupport,
+  val staticCalls: OnionStaticCalls,
+  val staticImports: OnionStaticImportCalls,
+  val callableValues: OnionCallableValues
+) {
+public:
+  def definition(): TypedAST.ClassType =
+    bodyContext.definition()
+  def otherTopLevel(): TypedAST.ClassType {
+    val top = ScalaInterop::orNull(bodyContext.topLevelClass())
+    if top === bodyContext.definition() { return null }
+    return top
+  }
+  def otherTopLevelClasses(): TypedAST.ClassType[] =
+    CollectionConverters::asJava(bodyContext.otherTopLevelClasses()).toArray(new TypedAST.ClassType[0])
+  def isMemberAccessible(member: TypedAST.MemberRef, context: TypedAST.ClassType): Boolean =
+    MemberAccess::isMemberAccessible(member, context)
+  def isStaticMember(method: TypedAST.Method): Boolean =
+    Modifier::isStatic(method.modifier())
+  def report(error: SemanticError, node: AST.Node, items: Object[]): void =
+    bodyContext.report(error, node, ScalaInterop::varargs(items))
+  def METHOD_NOT_ACCESSIBLE(): SemanticError =
+    SemanticError::valueOf("METHOD_NOT_ACCESSIBLE")
+  def CURRENT_INSTANCE_NOT_AVAILABLE(): SemanticError =
+    SemanticError::valueOf("CURRENT_INSTANCE_NOT_AVAILABLE")
+  def REGEX_PATTERN_INVALID(): SemanticError =
+    SemanticError::valueOf("REGEX_PATTERN_INVALID")
+  def NULLABLE_MEMBER_ACCESS(): SemanticError =
+    SemanticError::valueOf("NULLABLE_MEMBER_ACCESS")
+  def CONTRACT_MISPLACED(): SemanticError =
+    SemanticError::valueOf("CONTRACT_MISPLACED")
+  def UNKNOWN_PARAMETER_NAME(): SemanticError =
+    SemanticError::valueOf("UNKNOWN_PARAMETER_NAME")
+  def reportMethodNotFound(node: AST.Node, target: TypedAST.ClassType, name: String, params: TypedAST.Term[], hint: TypedAST.ObjectType): void =
+    calls.reportMethodNotFound(node, target, name, calls.types(params), true, hint, false, null)
+  def reportNoMethod(node: AST.Node, target: TypedAST.ClassType, name: String): void =
+    calls.reportMethodNotFound(node, target, name, new TypedAST.Type[0], false, null, false, null)
+  def reportAmbiguousMethods(node: AST.Node, name: String, methods: TypedAST.Method[], params: TypedAST.Term[]): void =
+    calls.reportAmbiguousMethods(node, name, methods, calls.types(params))
+  def reportAmbiguousMethod(node: AST.Node, first: TypedAST.Method, second: TypedAST.Method, name: String): void =
+    calls.reportAmbiguousMethod(node, first, second, name, null)
+  def reportErrorsMutedInKeptArguments(node: AST.UnqualifiedMethodCall, expectedArgs: TypedAST.Type[], context: LocalContext): void =
+    ArgumentHelpers::reportErrorsMutedInKeptArguments(calls.typing(), ScalaInterop::list(node.argsList()), expectedArgs,
+      (arg: AST.Expression, formal: TypedAST.Type) -> {
+        calls.typed(arg, context, formal)
+        return scala.runtime.BoxedUnit::UNIT
+      })
+  def args(node: AST.UnqualifiedMethodCall): AST.Expression[] =
+    node.argsList().toArray(new AST.Expression[0])
+  def hasNamedArguments(node: AST.UnqualifiedMethodCall): Boolean =
+    ArgumentHelpers::hasNamedArguments(ScalaInterop::list(node.argsList()))
+  def hasTypeArguments(node: AST.UnqualifiedMethodCall): Boolean =
+    !node.typeArgsList().isEmpty()
+  def untypedClosureIndices(node: AST.UnqualifiedMethodCall): Object {
+    val indices = ArgumentHelpers::untypedClosureIndicesOf(ScalaInterop::list(node.argsList()))
+    if indices.isEmpty() { return null }
+    return indices
+  }
+  def closureIndices(node: AST.UnqualifiedMethodCall): Object {
+    val indices = new java.util.HashSet[Integer]()
+    val args = node.argsList()
+    for var i: Int = 0; i < args.size(); i++ {
+      if args.get(i) is AST.ClosureExpression { indices.add(i) }
+    }
+    return ScalaInterop::set(indices)
+  }
+  def hasClosureArgument(node: AST.UnqualifiedMethodCall): Boolean {
+    foreach arg in node.argsList() { if arg is AST.ClosureExpression { return true } }
+    return false
+  }
+  def hasMalleableArgs(node: AST.UnqualifiedMethodCall): Boolean =
+    calls.hasMalleableArgs(ScalaInterop::list(node.argsList()))
+  def typedTerms(node: AST.UnqualifiedMethodCall, context: LocalContext): TypedAST.Term[] =
+    calls.typedTerms(args(node), context)
+  def typed(node: AST.Expression, context: LocalContext): TypedAST.Term =
+    ScalaInterop::orNull(calls.typed(node, context, null))
+  def suppressedErrorCount(): Long =
+    calls.typing().suppressedErrorCount()
+  def suppressed(body: java.util.function.Supplier[TypedAST.Term[]]): TypedAST.Term[] =
+    calls.typing().withSuppressedReporting(ScalaInterop::byName(body))
+  def findMethods(target: TypedAST.ClassType, name: String, params: TypedAST.Term[]): TypedAST.Method[] =
+    MethodResolution::findMethods(target, name, params, bodyContext.table())
+  def findAccessibleMethods(target: TypedAST.ClassType, name: String, params: TypedAST.Term[]): TypedAST.Method[] =
+    MethodResolution::findMethods(target, name, params, bodyContext.table(), (m: TypedAST.Method) -> MemberAccess::isMemberAccessible(m, target))
+  def existsMethod(target: TypedAST.ClassType, name: String, kind: Int): Boolean =
+    calls.existsMethodMatching(target, name, (m: TypedAST.Method) ->
+      if kind == 1 { calls.isInstanceMethod(m) } else if kind == 2 { calls.isStaticMethod(m) } else { true })
+  def resolveArgsAfterFailure(target: TypedAST.ClassType, node: AST.UnqualifiedMethodCall, context: LocalContext, onlyStatic: Boolean): TypedAST.Term[] =
+    ScalaInterop::orNull(calls.resolveArgsAfterFailure(target, node.name(), ScalaInterop::list(node.argsList()), context,
+      (m: TypedAST.Method) -> !onlyStatic || calls.isStaticMethod(m), null))
+  def retypeForExpected(target: TypedAST.ClassType, node: AST.UnqualifiedMethodCall, params: TypedAST.Term[], context: LocalContext, onlyStatic: Boolean): TypedAST.Term[] =
+    ScalaInterop::orNull(calls.retypeArgumentsForExpected(target, node.name(), ScalaInterop::list(node.argsList()), params, context,
+      (m: TypedAST.Method) -> !onlyStatic || calls.isStaticMethod(m), null))
+  def retypeForOverloads(target: TypedAST.ClassType, node: AST.UnqualifiedMethodCall, params: TypedAST.Term[], context: LocalContext,
+                         resolves: java.util.function.BiPredicate[TypedAST.Term[], TypedAST.Method]): TypedAST.Term[] =
+    ScalaInterop::orNull(calls.retypeArgumentsForOverloads(target, node.name(), ScalaInterop::list(node.argsList()), params, context,
+      (m: TypedAST.Method) -> true, null, (ps: TypedAST.Term[], c: TypedAST.Method) -> resolves.test(ps, c)))
+  def selfClassSubstitution(method: TypedAST.Method): Object =
+    TypeSubstitution::hierarchySubstitution(bodyContext.definition(), method.affiliation(), true)
+  def noSubstitution(): Object =
+    ScalaInterop::emptyMap()
+  def buildCall(node: AST.UnqualifiedMethodCall, method: TypedAST.Method, params: TypedAST.Term[], classSubst: Object, expected: TypedAST.Type,
+                context: LocalContext, reportMuted: Boolean, make: java.util.function.Function[TypedAST.Term[], TypedAST.Term]): TypedAST.Term {
+    val prepare: scala.Function1[TypedAST.Type[], scala.Option[TypedAST.Term[]]] = (slots: TypedAST.Type[]) -> {
+      val result = calls.prepareCallParams(node, ScalaInterop::list(node.argsList()), method, params, slots)
+      if result.isDefined() && reportMuted { reportErrorsMutedInKeptArguments(node, slots, context) }
+      return result
+    }
+    return ScalaInterop::orNull(calls.buildResolvedCall(node, method, params, ScalaInterop::list(node.typeArgsList()),
+      classSubst as scala.collection.immutable.Map[String, TypedAST.Type], expected, context, prepare, (xs: TypedAST.Term[]) -> make.apply(xs)))
+  }
+  def buildNamedCall(node: AST.UnqualifiedMethodCall, method: TypedAST.Method, params: TypedAST.Term[], classSubst: Object, expected: TypedAST.Type,
+                     context: LocalContext, make: java.util.function.Function[TypedAST.Term[], TypedAST.Term]): TypedAST.Term {
+    val written = ScalaInterop::list(node.argsList())
+    val prepare: scala.Function1[TypedAST.Type[], scala.Option[TypedAST.Term[]]] = (slots: TypedAST.Type[]) -> {
+      val checked = calls.processParamsWithExpected(node, params, slots, method)
+      if checked.isEmpty() { return checked }
+      val names = new ArrayList[String]()
+      foreach arg in method.argumentsWithDefaults() { names.add(arg.name()) }
+      return scala.Option::apply(ArgumentHelpers::evaluateInWrittenOrder(written, ScalaInterop::list(names), checked.get(), context))
+    }
+    return ScalaInterop::orNull(calls.buildResolvedCall(node, method, params, ScalaInterop::list(node.typeArgsList()),
+      classSubst as scala.collection.immutable.Map[String, TypedAST.Type], expected, context, prepare, (xs: TypedAST.Term[]) -> make.apply(xs)))
+  }
+  def tryRecordCopy(node: AST.UnqualifiedMethodCall, context: LocalContext, receiver: TypedAST.Term, target: TypedAST.ClassType,
+                    make: java.util.function.BiFunction[TypedAST.Method, TypedAST.Term[], TypedAST.Term]): Object[] {
+    val answer = calls.tryRecordCopy(node, node.name(), ScalaInterop::list(node.argsList()), ScalaInterop::list(node.typeArgsList()),
+      context, receiver, target, (ignoredReceiver: TypedAST.Term, method: TypedAST.Method, params: TypedAST.Term[]) -> make.apply(method, params))
+    if answer.isEmpty() { return null }
+    return CallBits::items1(ScalaInterop::orNull(answer.get()))
+  }
+  def resolveStaticImport(node: AST.UnqualifiedMethodCall, params: TypedAST.Term[], expected: TypedAST.Type, context: LocalContext): Object[] =
+    staticImports.resolveStaticImportMethodCall(node, params, expected, context) as Object[]
+  def resolveCallableValue(node: AST.UnqualifiedMethodCall, params: TypedAST.Term[], context: LocalContext, expected: TypedAST.Type): Object[] =
+    callableValues.resolve(node, params, context, expected) as Object[]
+  def soleImportedTypeFor(node: AST.UnqualifiedMethodCall, context: LocalContext, expected: TypedAST.Type, indices: Object): Object[] =
+    staticImports.soleImportedTypeFor(node, context, expected, indices) as Object[]
+  def instanceCallWithClosures(node: AST.UnqualifiedMethodCall, name: String, withTypeArgs: Boolean, receiver: TypedAST.Term,
+                               target: TypedAST.ObjectType, context: LocalContext, expected: TypedAST.Type, indices: Object): TypedAST.Term {
+    val typeArgs = if withTypeArgs { node.typeArgsList() } else { java.util.Collections::emptyList[AST.TypeNode]() }
+    return ScalaInterop::orNull(fallback.typeCallWithBidirectionalInferenceCore(node, name, ScalaInterop::list(node.argsList()),
+      ScalaInterop::list(typeArgs), receiver, target, context, expected, indices as scala.collection.immutable.Set[Object], null))
+  }
+  def staticCallWithClosures(node: AST.UnqualifiedMethodCall, target: TypedAST.ClassType, context: LocalContext, expected: TypedAST.Type,
+                             indices: Object, typedArgs: TypedAST.Term[]): TypedAST.Term =
+    staticCalls.typeStaticCallWithBidirectionalInferenceCore(node, node.name(), node.argsList(), node.typeArgsList(), target, context, expected, indices, typedArgs)
+  def hasCallMethod(tp: TypedAST.Type): Boolean =
+    tp is TypedAST.ObjectType && (tp as TypedAST.ObjectType).methods("call").length > 0
+  def nullableInner(tp: TypedAST.Type): TypedAST.Type =
+    if tp is TypedAST.NullableType { (tp as TypedAST.NullableType).innerType() } else { null }
+  def displayName(tp: TypedAST.Type): String =
+    tp.displayName()
+  def localRef(local: ClosureLocalBinding, target: TypedAST.Type): TypedAST.Term =
+    if target != local.tp() { new TypedAST.AsInstanceOf(new TypedAST.RefLocal(local), target) } else { new TypedAST.RefLocal(local) }
+  def asObjectType(tp: TypedAST.Type): TypedAST.ObjectType =
+    if tp is TypedAST.ObjectType { tp as TypedAST.ObjectType } else { null }
+  def outerThis(target: TypedAST.ClassType): TypedAST.Term =
+    new TypedAST.OuterThis(target)
+  def thisOf(target: TypedAST.ClassType): TypedAST.Term =
+    new TypedAST.This(target)
+  def callStatic(target: TypedAST.ClassType, method: TypedAST.Method, params: TypedAST.Term[]): TypedAST.Term =
+    new TypedAST.CallStatic(target, method, params)
+  def call(receiver: TypedAST.Term, method: TypedAST.Method, params: TypedAST.Term[]): TypedAST.Term =
+    new TypedAST.Call(receiver, method, params)
+  def contractScope(context: LocalContext): String {
+    val scope = context.contractScope()
+    if scope.isEmpty() { return null }
+    return scope.get().toString()
+  }
+  def savedOnEntry(term: TypedAST.Term, context: LocalContext): TypedAST.Term {
+    if context.oldSaves().isEmpty() { return term }
+    val saves = context.oldSaves().get()
+    val slot = context.add("old$" + saves.size(), term.`type`(), false)
+    saves.addOne(new scala.Tuple2[Object, TypedAST.Term](slot, term))
+    return new TypedAST.RefLocal(0, slot, term.`type`())
+  }
+  def methodsNamed(target: TypedAST.ClassType, name: String): java.util.TreeSet[TypedAST.Method] {
+    val all = newMethodSet()
+    calls.collectMethodsMatching(target, name, all, (method: TypedAST.Method) -> true)
+    return all
+  }
+  def newMethodSet(): java.util.TreeSet[TypedAST.Method] =
+    new java.util.TreeSet[TypedAST.Method](new onion.compiler.typed.MethodComparator())
+  def selectNamedArgumentMethod(candidates: java.util.TreeSet[TypedAST.Method], node: AST.UnqualifiedMethodCall, context: LocalContext,
+                                pretyped: java.util.IdentityHashMap[AST.Expression, TypedAST.Term]): Object[] {
+    val pick = MethodCallGlue::pickNamed(new CallOverloadSupport(calls.typing(), calls), candidates, node.argsList(), context,
+      (method: TypedAST.Method) -> selfClassSubstitution(method), pretyped)
+    if pick == null { return null }
+    val kind = if pick.kind() == 0 { "none" } else if pick.kind() == 1 { "selected" } else { "ambiguous" }
+    return CallBits::items4Short(kind, pick.first(), pick.second())
+  }
+  def unknownNamedArgument(candidates: java.util.TreeSet[TypedAST.Method], node: AST.UnqualifiedMethodCall): AST.NamedArgument =
+    ScalaInterop::orNull(ArgumentHelpers::findUnknownNamedArg(CollectionConverters::asScala(candidates), ScalaInterop::list(node.argsList())))
+  def parameterNameCandidates(candidates: java.util.TreeSet[TypedAST.Method]): Object =
+    ArgumentHelpers::parameterNameCandidates(CollectionConverters::asScala(candidates))
+  def processNamedArguments(node: AST.UnqualifiedMethodCall, method: TypedAST.Method, context: LocalContext,
+                            pretyped: java.util.IdentityHashMap[AST.Expression, TypedAST.Term]): TypedAST.Term[] =
+    ScalaInterop::orNull(calls.processNamedArguments(node, ScalaInterop::list(node.argsList()), method, context, pretyped))
+}

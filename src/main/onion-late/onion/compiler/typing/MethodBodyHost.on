@@ -65,7 +65,7 @@ final class MethodBodyHost(
     val strings = new ArrayList[String]()
     foreach clause in clauses {
       val text = ContractText::write(clause)
-      if text.isDefined() { strings.add(text.get()) }
+      if text.isPresent() { strings.add(text.get()) }
     }
     return strings
   }
@@ -269,7 +269,7 @@ public:
   def voidType(): TypedAST.Type =
     TypedAST.BasicType::VOID
   def definitelyReturns(statement: TypedAST.ActionStatement): Boolean =
-    StatementReachability::definitelyReturns(statement)
+    OnionTypingChecks::definitelyReturns(statement)
   def isAssignable(target: TypedAST.Type, source: TypedAST.Type): Boolean =
     TypingGlue::isAssignable(target, source)
   def statementsOf(block: TypedAST.StatementBlock): TypedAST.ActionStatement[] =

@@ -17,17 +17,6 @@ import scala.jdk.CollectionConverters.*
  * type substitution pass through Onion as `AnyRef`, unread there.
  */
 
-trait StaticCalls {
-  def typeStaticCallWithBidirectionalInferenceCore(node: AST.Node, name: String, args: java.util.List[AST.Expression], typeArgs: java.util.List[AST.TypeNode], typeRef: ClassType,
-                                                   context: LocalContext, expected: Type, untypedClosureIndices: AnyRef, typedArgs: Array[Term]): Term
-}
-
-/** A static-import lookup answers a `MethodFallbackLookup`; the sole imported type, an `Option[Option[..]]`. */
-trait StaticImportCalls {
-  def resolveStaticImportMethodCall(node: AST.UnqualifiedMethodCall, params: Array[Term], expected: Type, context: LocalContext): AnyRef
-  def soleImportedTypeFor(node: AST.UnqualifiedMethodCall, context: LocalContext, expected: Type, untypedClosureIndices: AnyRef): AnyRef
-}
-
 trait InstanceCalls {
   def typeMethodCallOnObject(node: AST.MethodCall, target: Term, targetType: ObjectType, params: Array[Term], context: LocalContext, expected: Type): Term
 }
@@ -132,9 +121,6 @@ object MethodCallGlue {
                          static: Boolean, receiver: AnyRef, resolves: java.util.function.BiPredicate[Array[Term], Method]): Array[Term] =
     calls.retypeArgumentsForOverloads(target, name, xs.asScala.toList, params, context, if (static) calls.isStaticMethod else calls.isInstanceMethod,
       receiver.asInstanceOf[Type], (ps, c) => resolves.test(ps, c)).orNull
-  def lookupFound(term: Term): AnyRef = MethodFallbackLookup.Found(term)
-  def lookupNotFound: AnyRef = MethodFallbackLookup.NotFound
-  def lookupError: AnyRef = MethodFallbackLookup.Error
   /** After a call to an erasure-twin extension name: drop the call's own resolution errors (#2475, #2550). */
   def dropTwinResolutionErrors(typing: Typing, start: Int, node: AST.MethodCall): Unit = {
     val callLocation = node.location
@@ -169,11 +155,4 @@ object MethodCallGlue {
   def accessorMethod(contextClass: ClassDefinition, name: String, argTypes: Array[Type], method: Method): MethodDefinition =
     new MethodDefinition(null, Modifier.PRIVATE | Modifier.SYNTHETIC, contextClass, name, argTypes, method.returnType, null, method.typeParameters)
   def block(statements: Array[ActionStatement]): StatementBlock = new StatementBlock(null, statements)
-}
-
-/** What a fallback lookup answered: a term, nothing to say, or an error already reported. */
-private[typing] enum MethodFallbackLookup[+A] {
-  case Found(value: A)
-  case NotFound
-  case Error
 }

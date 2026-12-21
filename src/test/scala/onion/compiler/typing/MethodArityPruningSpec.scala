@@ -12,7 +12,7 @@ class MethodArityPruningSpec extends AnyFunSuite:
       super.specializedArgsIfKnown(views, method)
 
   private def applicable(method: Method, params: Array[Term], table: ClassTable): Boolean =
-    Overloads.inOnion.choose(Array(method), params, java.util.Collections.emptyMap(), table).contains(method)
+    MethodResolution.choose(Array(method), params, java.util.Collections.emptyMap(), table).contains(method)
 
   private def checkRejected(arguments: Array[Type], supplied: Int, vararg: Boolean): Unit =
     val table = new CountingTable

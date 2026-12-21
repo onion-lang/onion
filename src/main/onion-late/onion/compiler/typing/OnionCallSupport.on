@@ -1110,7 +1110,7 @@ public:
     val absent: TypedAST.Term[]? = null
     return absent as TypedAST.Term[]
   }
-  static def subst(s: Object): scala.collection.immutable.Map[String, TypedAST.Type] = s as scala.collection.immutable.Map[String, TypedAST.Type]
+  static def subst(s: Object): java.util.Map[String, TypedAST.Type] = s as java.util.Map[String, TypedAST.Type]
   static def expressions(args: Object): scala.collection.immutable.List[AST.Expression] = args as scala.collection.immutable.List[AST.Expression]
   static def indices(untyped: Object): scala.collection.immutable.Set[Object] = untyped as scala.collection.immutable.Set[Object]
   static def asType(x: Object): TypedAST.Type = x as TypedAST.Type
@@ -1133,8 +1133,8 @@ public:
   def processAssignableForJavaCallee(node: AST.Node, expected: TypedAST.Type, term: TypedAST.Term): TypedAST.Term =
     pass.processAssignable(node, expected, term, true)
   def report(error: SemanticError, node: AST.Node, items: Object[]): void { bodyContext.report(error, node, items) }
-  def isSuperType(a: TypedAST.Type, b: TypedAST.Type): Boolean = TypingGlue::isSuperType(a, b)
-  def containsTypeVariable(t: TypedAST.Type): Boolean = TypingGlue::containsTypeVariable(t)
+  def isSuperType(a: TypedAST.Type, b: TypedAST.Type): Boolean = TypedAST.TypeRules::isSuperType(a, b)
+  def containsTypeVariable(t: TypedAST.Type): Boolean = TypeCheckingHelpers::containsTypeVariable(t)
   def dictionaryCount(method: TypedAST.Method): Int {
     var n = 0
     foreach p in method.typeParameters() { n = n + p.constraints().size() }
@@ -1279,7 +1279,7 @@ public:
   }
   def classSubstitution(t: TypedAST.Type): Object = TypeSubstitution::classSubstitution(t)
   def substituteWithBound(t: TypedAST.Type, classSubst: Object): TypedAST.Type =
-    TypingGlue::substitute(t, CallReachParts::subst(classSubst), TypingGlue::noSubst(), true)
+    TypeSubstitution::substituteType(t, CallReachParts::subst(classSubst), TypeSubstitution::noSubst(), true)
   def boxForSlot(term: TypedAST.Term, slot: TypedAST.Type): TypedAST.Term = OnionBoxingRules::boxForSlot(typing.table_(), term, slot)
   def withCast(term: TypedAST.Term, t: TypedAST.Type): TypedAST.Term = TypeSubst::withCast(term, t)
   def withClassOnly(t: TypedAST.Type, target: TypedAST.Type): TypedAST.Type = TypeSubst::withClassOnly(t, target)
@@ -1334,9 +1334,9 @@ public:
   def infer(node: AST.Node, method: TypedAST.Method, params: TypedAST.Term[], classSubst: Object, expected: TypedAST.Type): Object =
     GenericMethodTypeArguments::infer(typing, node, method, params, CallReachParts::subst(classSubst), expected, true)
   def substitute(t: TypedAST.Type, classSubst: Object, methodSubst: Object): TypedAST.Type =
-    TypingGlue::substitute(t, CallReachParts::subst(classSubst), CallReachParts::subst(methodSubst), false)
+    TypeSubstitution::substituteType(t, CallReachParts::subst(classSubst), CallReachParts::subst(methodSubst), false)
   def paramArgs(method: TypedAST.Method, classSubst: Object, methodSubst: Object): TypedAST.Type[] =
-    TypeSubst::paramArgs(method, CallReachParts::subst(classSubst), CallReachParts::subst(methodSubst))
+    AppliedTypeViews::paramArgs(method, CallReachParts::subst(classSubst), CallReachParts::subst(methodSubst))
   def resultType(method: TypedAST.Method, classSubst: Object, methodSubst: Object): TypedAST.Type =
     TypeSubst::result(method.returnType(), CallReachParts::subst(classSubst), CallReachParts::subst(methodSubst))
   def prepareCallParams(node: AST.Node, args: Object, method: TypedAST.Method, params: TypedAST.Term[], expectedArgs: TypedAST.Type[]): TypedAST.Term[] =

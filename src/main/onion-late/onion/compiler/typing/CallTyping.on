@@ -110,7 +110,7 @@ public:
     if target is TypedAST.AppliedClassType { raw = (target as TypedAST.AppliedClassType).raw() }
     val args = new TypedAST.Type[1]
     args[0] = (raw as Object) as TypedAST.Type
-    val tp: Object = TypingGlue::applied(state.loadRequired("java.lang.Class"), args)
+    val tp: Object = AppliedTypeViews::appliedType(state.loadRequired("java.lang.Class"), args)
     return new TypedAST.ClassLiteral(node.location(), raw, tp as TypedAST.Type)
   }
 }

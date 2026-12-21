@@ -1072,7 +1072,7 @@ final class MethodCallReach {
     return nothing()
   }
   static def expressions(xs: java.util.List[AST.Expression]): scala.collection.immutable.List[AST.Expression] = CollectionConverters::asScala(xs).toList()
-  static def subst(s: Object): scala.collection.immutable.Map[String, TypedAST.Type] = CallReachParts::subst(s)
+  static def subst(s: Object): java.util.Map[String, TypedAST.Type] = CallReachParts::subst(s)
   static def typeArgList(xs: java.util.List[AST.TypeNode]): scala.collection.immutable.List[AST.TypeNode] = CollectionConverters::asScala(xs).toList()
   static def expressionArray(xs: java.util.List[AST.Expression]): AST.Expression[] = xs.toArray(new AST.Expression[0])
   static def fly(fallback: OnionCallFallback?): OnionCallFallback = fallback as OnionCallFallback
@@ -1223,11 +1223,11 @@ public:
   def preliminaryParamTypes(method: TypedAST.Method, classSubst: Object, methodSubst: Object): TypedAST.Type[] {
     val formals = method.arguments()
     val result = new TypedAST.Type[formals.length]
-    for var i: Int = 0; i < formals.length; i++ { result[i] = TypingGlue::substitute(formals[i], subst(classSubst), subst(methodSubst), false) }
+    for var i: Int = 0; i < formals.length; i++ { result[i] = TypeSubstitution::substituteType(formals[i], subst(classSubst), subst(methodSubst), false) }
     return result
   }
   def paramArgs(method: TypedAST.Method, classSubst: Object, methodSubst: Object): TypedAST.Type[] =
-    TypeSubst::paramArgs(method, subst(classSubst), subst(methodSubst))
+    AppliedTypeViews::paramArgs(method, subst(classSubst), subst(methodSubst))
   def castResult(call: TypedAST.Term, method: TypedAST.Method, classSubst: Object, methodSubst: Object): TypedAST.Term =
     TypeSubst::withCast(call, TypeSubst::result(method.returnType(), subst(classSubst), subst(methodSubst)))
 
@@ -1328,7 +1328,7 @@ public:
     MemberAccess::isMemberAccessible(member, context, receiver as TypedAST.Type)
 
   // ---- super calls
-  def isSuperType(a: Object, b: Object): Boolean = TypingGlue::isSuperType(a as TypedAST.Type, b as TypedAST.Type)
+  def isSuperType(a: Object, b: Object): Boolean = TypedAST.TypeRules::isSuperType(a as TypedAST.Type, b as TypedAST.Type)
   def interfacesOf(ct: TypedAST.ClassType): TypedAST.ClassType[] = MethodCallGlue::interfaces(ct)
   def nameOf(t: Object): String = (t as TypedAST.Type).name()
   def isVoid(t: TypedAST.Type): Boolean = t === TypedAST.BasicType::VOID
@@ -1360,8 +1360,8 @@ public:
   def suppressed(body: java.util.function.Supplier[TypedAST.Term?]): TypedAST.Term =
     typing.withSuppressedReporting(() -> body.get()) as TypedAST.Term
   def reportTyping(error: SemanticError, node: AST.Node, items: Object[]): void { typing.report(error, node, CallReachParts::seqOf(items)) }
-  def getPrefix(): String = MethodNames::GET_PREFIX()
-  def isPrefix(): String = MethodNames::IS_PREFIX()
+  def getPrefix(): String = "get"
+  def isPrefix(): String = "is"
   def DUPLICATE_ARGUMENT(): SemanticError = error("DUPLICATE_ARGUMENT")
   def TYPE_ARGUMENT_MUST_BE_REFERENCE(): SemanticError = error("TYPE_ARGUMENT_MUST_BE_REFERENCE")
   def INCOMPATIBLE_TYPE(): SemanticError = error("INCOMPATIBLE_TYPE")

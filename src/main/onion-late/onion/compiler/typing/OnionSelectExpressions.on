@@ -997,13 +997,13 @@ public:
   def patternClassName(p: AST.Pattern): String = p.getClass().getSimpleName()
 
   // ---- Types ----
-  def isSuperType(a: TypedAST.Type, b: TypedAST.Type): Boolean = TypingGlue::isSuperType(a, b)
-  def isAssignable(a: TypedAST.Type, b: TypedAST.Type): Boolean = TypingGlue::isAssignable(a, b)
+  def isSuperType(a: TypedAST.Type, b: TypedAST.Type): Boolean = TypedAST.TypeRules::isSuperType(a, b)
+  def isAssignable(a: TypedAST.Type, b: TypedAST.Type): Boolean = TypedAST.TypeRules::isAssignable(a, b)
   def specializeFromScrutinee(matched: TypedAST.Type, scrutinee: TypedAST.Type): TypedAST.Type =
-    TypeSubst::specializeFromScrutinee(matched, scrutinee, typing)
+    TypeSubst::specializeFromScrutinee(matched, scrutinee, typing.currentDefinition(), typing.typeParams_())
   /** The same, without the session's view of the type (a nested record's fields). */
   def specializeFromScrutineeBare(matched: TypedAST.Type, scrutinee: TypedAST.Type): TypedAST.Type =
-    TypeSubst::specializeFromScrutinee(matched, scrutinee)
+    AppliedTypeViews::specializeFromScrutinee(matched, scrutinee)
   def withClassOnly(tp: TypedAST.Type, target: TypedAST.Type): TypedAST.Type = TypeSubst::withClassOnly(tp, target)
   def withCast(term: TypedAST.Term, target: TypedAST.Type): TypedAST.Term = TypeSubst::withCast(term, target)
   /** A type written in the source; null when it does not resolve (its error reported). */
@@ -1064,13 +1064,13 @@ public:
   def ensureBoolean(node: AST.Node, term: TypedAST.Term): TypedAST.Term = control.ensureBoolean(node, term)
   /** The join of `types`, or null without reporting anything. */
   def foldLubSilent(types: TypedAST.Type[]): TypedAST.Type? {
-    val joins = new OnionTypeJoins()
+
     var acc: TypedAST.Type? = null
     foreach t in types {
       if acc == null {
         acc = t
       } else {
-        val result: TypedAST.Type? = joins.leastUpperBound(bodyContext.table(), acc as TypedAST.Type, t, bodyContext.rootClass(), TypingGlue::silent())
+        val result: TypedAST.Type? = TypeCheckingHelpers::leastUpperBound(bodyContext.table(), acc as TypedAST.Type, t, bodyContext.rootClass(), TypeCheckingHelpers::silent)
         if result == null { return null }
         acc = result
       }

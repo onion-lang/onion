@@ -582,9 +582,9 @@ public:
     val args = method.arguments()
     val out = new TypedAST.Type[args.length + 1]
     for var i: Int = 0; i < args.length; i++ {
-      out[i] = TypeSubstitution::substituteType(args[i], classSubst, ScalaInterop::emptyMap(), true)
+      out[i] = TypeSubstitution::substituteType(args[i], classSubst, TypeSubstitution::noSubst(), true)
     }
-    out[args.length] = TypeSubstitution::substituteType(method.returnType(), classSubst, ScalaInterop::emptyMap(), true)
+    out[args.length] = TypeSubstitution::substituteType(method.returnType(), classSubst, TypeSubstitution::noSubst(), true)
     return out
   }
   def mutableBinding(index: Int, tp: TypedAST.Type): onion.compiler.ClosureLocalBinding =
@@ -599,7 +599,7 @@ public:
     new TypedAST.StatementBlock(null, statements)
 
   def checkClass(clazz: TypedAST.ClassDefinition, location: onion.compiler.Location): void {
-    checks.overrideContracts(checkerHost, clazz, location, false, ScalaInterop::emptyMap())
+    checks.overrideContracts(checkerHost, clazz, location, false, java.util.Collections::emptyMap())
     checks.overrideTargets(checkerHost, clazz, location)
     checks.abstractMethodImplementation(checkerHost, clazz, location)
     checks.conflictingInterfaceDefaults(checkerHost, clazz, location)
@@ -614,7 +614,7 @@ public:
       locations.put(a.name(), a.location())
       names.add(a.name())
     }
-    checks.overrideContracts(checkerHost, clazz, node.location(), true, ScalaInterop::map(locations))
+    checks.overrideContracts(checkerHost, clazz, node.location(), true, locations)
     checks.recordFinalObjectOverrides(checkerHost, clazz, ScalaInterop::set(names), node.location())
     checks.abstractMethodImplementation(checkerHost, clazz, node.location())
     checks.conflictingInterfaceDefaults(checkerHost, clazz, node.location())
@@ -624,7 +624,7 @@ public:
     checks.erasureSignatureCollisions(checkerHost, clazz, location)
   }
   def checkEnum(clazz: TypedAST.ClassDefinition, location: onion.compiler.Location): void {
-    checks.overrideContracts(checkerHost, clazz, location, false, ScalaInterop::emptyMap())
+    checks.overrideContracts(checkerHost, clazz, location, false, java.util.Collections::emptyMap())
     checks.erasureSignatureCollisions(checkerHost, clazz, location)
   }
 

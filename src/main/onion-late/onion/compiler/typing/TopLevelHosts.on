@@ -10,7 +10,6 @@ import {
   onion.compiler.TypedAST
   onion.compiler.Typing
   onion.compiler.typing.session.TypingUnitContext
-  scala.jdk.javaapi.CollectionConverters
   java.util.ArrayList
   java.util.HashSet
 }

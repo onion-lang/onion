@@ -522,7 +522,7 @@ public:
   }
 
   def substituteType(tp: TypedAST.Type, subst: java.util.Map[String, TypedAST.Type]): TypedAST.Type =
-    TypeSubstitution::substituteType(tp, ScalaInterop::map(subst), ScalaInterop::emptyMap(), false)
+    TypeSubstitution::substituteType(tp, subst, TypeSubstitution::noSubst(), false)
   def isAssignable(target: TypedAST.Type, source: TypedAST.Type): Boolean = TypedAST.TypeRules::isAssignable(target, source)
   def isSuperTypeByIdentity(variable: TypedAST.Type, arg: TypedAST.Type): Boolean = TypedAST.TypeRules::isSuperTypeByIdentity(variable, arg)
   def appliedViewMismatch(upper: TypedAST.AppliedClassType, arg: TypedAST.AppliedClassType): Boolean =

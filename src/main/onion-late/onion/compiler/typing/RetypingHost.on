@@ -23,14 +23,14 @@ public:
   def classSubstitution(tp: TypedAST.Type): Object =
     TypeSubstitution::classSubstitution(tp)
   def noSubstitution(): Object =
-    ScalaInterop::emptyMap()
+    TypeSubstitution::noSubst()
   def substitute(tp: TypedAST.Type, classSubst: Object, methodSubst: Object, defaultToBound: Boolean): TypedAST.Type =
-    TypeSubstitution::substituteType(tp, classSubst as scala.collection.immutable.Map[String, TypedAST.Type],
-      methodSubst as scala.collection.immutable.Map[String, TypedAST.Type], defaultToBound)
+    TypeSubstitution::substituteType(tp, classSubst as java.util.Map[String, TypedAST.Type],
+      methodSubst as java.util.Map[String, TypedAST.Type], defaultToBound)
   def inferWithoutDefaults(callNode: AST.Node, method: TypedAST.Method, params: TypedAST.Term[], classSubst: Object, target: TypedAST.Type): Object =
     typing.withSuppressedReporting(ScalaInterop::byName(() ->
       GenericMethodTypeArguments::inferWithoutDefaults(typing, callNode, method, params,
-        classSubst as scala.collection.immutable.Map[String, TypedAST.Type], target)))
+        classSubst as java.util.Map[String, TypedAST.Type], target)))
   def containsTypeVariable(tp: TypedAST.Type): Boolean =
     TypeCheckingHelpers::containsTypeVariable(tp)
   def isAssignable(expected: TypedAST.Type, actual: TypedAST.Type): Boolean =

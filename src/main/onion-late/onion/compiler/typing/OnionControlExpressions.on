@@ -106,7 +106,7 @@ final class OnionControlExpressions conforms ControlExpressions {
     for var i: Int = 0; i < arguments.length; i++ {
       if !(arguments[i] === host.rootClass()) { return none() }
     }
-    if TypingGlue::containsTypeVariable(asType(target)) { return none() }
+    if TypeCheckingHelpers::containsTypeVariable(asType(target)) { return none() }
     val targetArguments = target.typeArguments()
     for var i: Int = 0; i < targetArguments.length; i++ {
       if targetArguments[i] is TypedAST.WildcardType { return none() }
@@ -117,7 +117,7 @@ final class OnionControlExpressions conforms ControlExpressions {
     val t = retyped as TypedAST.Term
     val tType: Object? = t.`type`()
     if host.suppressedErrorCount() == errorsBefore && tType != null &&
-        TypingGlue::isAssignable(asType(target), t.`type`()) && TypingGlue::isAssignable(t.`type`(), asType(target)) {
+        TypedAST.TypeRules::isAssignable(asType(target), t.`type`()) && TypedAST.TypeRules::isAssignable(t.`type`(), asType(target)) {
       return t
     }
     return none()
@@ -167,8 +167,8 @@ final class OnionControlExpressions conforms ControlExpressions {
     // branch fits it, adopt it (`val e: Event = if b { new Click() } else { new Key() }`).
     if expected != null {
       val e = expected as TypedAST.Type
-      if !e.isBottomType() && e != host.voidType() && !TypingGlue::isAssignable(e, resultType) &&
-          TypingGlue::isAssignable(e, thenTerm.`type`()) && TypingGlue::isAssignable(e, elseTerm.`type`()) {
+      if !e.isBottomType() && e != host.voidType() && !TypedAST.TypeRules::isAssignable(e, resultType) &&
+          TypedAST.TypeRules::isAssignable(e, thenTerm.`type`()) && TypedAST.TypeRules::isAssignable(e, elseTerm.`type`()) {
         resultType = e
       }
     }
@@ -246,7 +246,7 @@ public:
       if isApplied(branch) {
         val ap = applied(branch as Object)
         if host.sameClass(ap.raw(), raw) ||
-            (TypingGlue::containsTypeVariable(asType(target as Object)) && TypingGlue::containsTypeVariable(asType(ap))) {
+            (TypeCheckingHelpers::containsTypeVariable(asType(target as Object)) && TypeCheckingHelpers::containsTypeVariable(asType(ap))) {
           return expected
         }
       }

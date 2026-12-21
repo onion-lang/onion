@@ -49,7 +49,7 @@ public:
     return found.swap().toOption().get()
   }
   def ensureTypeAccessible(node: AST.Node, tp: TypedAST.ObjectType): Boolean =
-    MemberAccess::ensureTypeAccessible(typing, node, tp, bodyContext.definition())
+    MemberAccess::ensureTypeAccessible(bodyContext, node, tp, bodyContext.definition())
   def boxing(term: TypedAST.Term): TypedAST.Term =
     OnionBoxingRules::boxing(bodyContext.table(), term)
   def boxedType(bt: TypedAST.BasicType): TypedAST.ClassType =

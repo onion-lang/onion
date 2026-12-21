@@ -54,7 +54,7 @@ final class CallFound(val term: Term)
  */
 object MethodCallGlue {
   private def indices(xs: AnyRef): Set[Int] = xs.asInstanceOf[Set[Int]]
-  private def subst(s: AnyRef): scala.collection.immutable.Map[String, Type] = s.asInstanceOf[scala.collection.immutable.Map[String, Type]]
+  private def subst(s: AnyRef): java.util.Map[String, Type] = s.asInstanceOf[java.util.Map[String, Type]]
 
   /** The positions of the untyped lambdas (`onlyUntyped`) or of every lambda, as a Scala `Set`. */
   def closureIndices(xs: List[AST.Expression], onlyUntyped: Boolean): AnyRef =

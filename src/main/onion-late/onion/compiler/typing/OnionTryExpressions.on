@@ -69,7 +69,7 @@ final class OnionTryExpressions {
           if isNullable(rt) {
             host.report(host.NULLABLE_MEMBER_ACCESS(), resource, two(nullable(rt).displayName(), "resource"))
             resourceFailed = true
-          } else if !TypingGlue::isSuperType(asType(autoCloseable), rt) {
+          } else if !TypedAST.TypeRules::isSuperType(asType(autoCloseable), rt) {
             host.report(host.INCOMPATIBLE_TYPE(), resource, two(autoCloseable, rt))
             resourceFailed = true
           } else {
@@ -157,7 +157,7 @@ final class OnionTryExpressions {
     if isNullable(argType) {
       host.report(host.NULLABLE_MEMBER_ACCESS(), argument, two(nullable(argType).displayName(), "catchType"))
       catchTypesValid[i] = false
-    } else if !TypingGlue::isSuperType(asType(throwable), argType) {
+    } else if !TypedAST.TypeRules::isSuperType(asType(throwable), argType) {
       host.report(host.INCOMPATIBLE_TYPE(), argument, two(throwable, argType))
       catchTypesValid[i] = false
     } else {

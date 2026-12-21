@@ -60,7 +60,7 @@ abstract class CallTypingContext {
     method: Method,
     args: Seq[AST.Expression],
     params: Array[Term],
-    classSubst: scala.collection.immutable.Map[String, Type],
+    classSubst: java.util.Map[String, Type],
     context: LocalContext,
     expected: Type
   ): Array[Term] =
@@ -98,11 +98,11 @@ abstract class CallTypingContext {
     method: Method,
     params: Array[Term],
     typeArgs: List[AST.TypeNode],
-    classSubst: scala.collection.immutable.Map[String, Type],
+    classSubst: java.util.Map[String, Type],
     expected: Type
-  ): Option[scala.collection.immutable.Map[String, Type]] =
+  ): Option[java.util.Map[String, Type]] =
     Option(callLogic.resolveMethodTypeArgs(node, method, params, typeArgs.asJava, classSubst, expected))
-      .map(_.asInstanceOf[scala.collection.immutable.Map[String, Type]])
+      .map(_.asInstanceOf[java.util.Map[String, Type]])
 
   private[typing] def existsMethodMatching(sourceType: ObjectType, name: String, filter: Method => Boolean): Boolean =
     callLogic.existsMethodMatching(sourceType, name, m => filter(m))
@@ -151,7 +151,7 @@ abstract class CallTypingContext {
     method: Method,
     params: Array[Term],
     typeArgs: List[AST.TypeNode],
-    classSubst: scala.collection.immutable.Map[String, Type],
+    classSubst: java.util.Map[String, Type],
     expected: Type,
     context: LocalContext
   )(
@@ -169,8 +169,8 @@ abstract class CallTypingContext {
     node: AST.Node,
     method: Method,
     finalParams: Array[Term],
-    classSubst: scala.collection.immutable.Map[String, Type],
-    methodSubst: scala.collection.immutable.Map[String, Type],
+    classSubst: java.util.Map[String, Type],
+    methodSubst: java.util.Map[String, Type],
     context: LocalContext
   ): Option[Array[Term]] =
     Option(invocations.injectDictionaries(node, method, finalParams, classSubst, methodSubst, context))

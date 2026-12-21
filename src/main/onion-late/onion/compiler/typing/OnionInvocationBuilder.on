@@ -8,7 +8,7 @@ import {
   onion.compiler.ClosureLocalBinding
   onion.compiler.LocalContext
   onion.compiler.TypedAST
-  scala.collection.immutable.Map as Subst
+  java.util.Map as Subst
 }
 
 /**

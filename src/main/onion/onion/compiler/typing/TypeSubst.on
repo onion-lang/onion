@@ -1,0 +1,39 @@
+module onion.compiler.typing
+
+import {
+  onion.compiler.TypedAST
+  java.util.ArrayList
+  java.util.Map
+}
+
+/** Use bounds for checking arguments and retain free variables in result types. */
+final class TypeSubst {
+public:
+  static def withClassOnly(tp: TypedAST.Type, target: TypedAST.Type): TypedAST.Type =
+    result(tp, TypeSubstitution::classSubstitution(target), TypeSubstitution::noSubst())
+
+  static def apply(tp: TypedAST.Type, cls: Map[String, TypedAST.Type], method: Map[String, TypedAST.Type]): TypedAST.Type =
+    TypeSubstitution::substituteType(tp, cls, method, true)
+
+  static def result(tp: TypedAST.Type, cls: Map[String, TypedAST.Type], method: Map[String, TypedAST.Type]): TypedAST.Type =
+    TypeSubstitution::substituteType(tp, cls, method, false)
+
+  static def withCast(term: TypedAST.Term, target: TypedAST.Type): TypedAST.Term =
+    if target === term.`type`() { term } else { new TypedAST.AsInstanceOf(term, target) }
+
+  /** A raw self reference is the current class applied to its own type parameters (#311). */
+  static def specializeFromScrutinee(matched: TypedAST.Type, scrutinee: TypedAST.Type,
+                                     current: TypedAST.ClassType, params: TypeParamScope): TypedAST.Type {
+    var source = scrutinee
+    if scrutinee === current && !(current is TypedAST.AppliedClassType) && current.typeParameters().length > 0 {
+      val args = new ArrayList[TypedAST.Type]()
+      foreach p in current.typeParameters() {
+        val found = params.get(p.name())
+        if found == null { return AppliedTypeViews::specializeFromScrutinee(matched, scrutinee) }
+        args.add(found.variableType())
+      }
+      source = TypedAST.AppliedClassType::apply(current, args)
+    }
+    return AppliedTypeViews::specializeFromScrutinee(matched, source)
+  }
+}

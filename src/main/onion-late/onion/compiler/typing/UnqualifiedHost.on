@@ -117,7 +117,7 @@ public:
   def selfClassSubstitution(method: TypedAST.Method): Object =
     TypeSubstitution::hierarchySubstitution(bodyContext.definition(), method.affiliation(), true)
   def noSubstitution(): Object =
-    ScalaInterop::emptyMap()
+    TypeSubstitution::noSubst()
   def buildCall(node: AST.UnqualifiedMethodCall, method: TypedAST.Method, params: TypedAST.Term[], classSubst: Object, expected: TypedAST.Type,
                 context: LocalContext, reportMuted: Boolean, make: java.util.function.Function[TypedAST.Term[], TypedAST.Term]): TypedAST.Term {
     val prepare: scala.Function1[TypedAST.Type[], scala.Option[TypedAST.Term[]]] = (slots: TypedAST.Type[]) -> {
@@ -126,7 +126,7 @@ public:
       return result
     }
     return ScalaInterop::orNull(calls.buildResolvedCall(node, method, params, ScalaInterop::list(node.typeArgsList()),
-      classSubst as scala.collection.immutable.Map[String, TypedAST.Type], expected, context, prepare, (xs: TypedAST.Term[]) -> make.apply(xs)))
+      classSubst as java.util.Map[String, TypedAST.Type], expected, context, prepare, (xs: TypedAST.Term[]) -> make.apply(xs)))
   }
   def buildNamedCall(node: AST.UnqualifiedMethodCall, method: TypedAST.Method, params: TypedAST.Term[], classSubst: Object, expected: TypedAST.Type,
                      context: LocalContext, make: java.util.function.Function[TypedAST.Term[], TypedAST.Term]): TypedAST.Term {
@@ -139,7 +139,7 @@ public:
       return scala.Option::apply(ArgumentHelpers::evaluateInWrittenOrder(written, ScalaInterop::list(names), checked.get(), context))
     }
     return ScalaInterop::orNull(calls.buildResolvedCall(node, method, params, ScalaInterop::list(node.typeArgsList()),
-      classSubst as scala.collection.immutable.Map[String, TypedAST.Type], expected, context, prepare, (xs: TypedAST.Term[]) -> make.apply(xs)))
+      classSubst as java.util.Map[String, TypedAST.Type], expected, context, prepare, (xs: TypedAST.Term[]) -> make.apply(xs)))
   }
   def tryRecordCopy(node: AST.UnqualifiedMethodCall, context: LocalContext, receiver: TypedAST.Term, target: TypedAST.ClassType,
                     make: java.util.function.BiFunction[TypedAST.Method, TypedAST.Term[], TypedAST.Term]): Object[] {

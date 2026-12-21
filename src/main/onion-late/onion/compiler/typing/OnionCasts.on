@@ -116,7 +116,7 @@ final class OnionCasts {
 
   /** `d`'s own view of `s`'s class is `s` itself, and each of `d`'s arguments shows up in it. */
   def argumentsFollowFrom(s: TypedAST.AppliedClassType, d: TypedAST.AppliedClassType): Boolean {
-    val view0: TypedAST.AppliedClassType? = TypingGlue::cachedViewOf(host.table(), classType(d), s.raw())
+    val view0: TypedAST.AppliedClassType? = AppliedTypeViews::cachedViewOf(host.table(), classType(d), s.raw())
     if view0 == null { return false }
     val view = view0 as TypedAST.AppliedClassType
     val viewArgs = view.typeArguments()
@@ -145,7 +145,7 @@ final class OnionCasts {
     }
     if !takesOnTrust { return false }
     if isTypeVariable(dst) { return !(src === dst) }
-    if TypingGlue::isSuperType(dst, src) { return false }
+    if TypedAST.TypeRules::isSuperType(dst, src) { return false }
     if isApplied(src) && isApplied(dst) { return !argumentsFollowFrom(applied(src), applied(dst)) }
     return true
   }
@@ -210,9 +210,9 @@ public:
       val dt = classType(destination)
       // A class's own view of an interface fixes its arguments (#2649).
       if host.ownViewRejects(asType(dt), asType(ct)) || host.ownViewRejects(asType(ct), asType(dt)) { return false }
-      return TypingGlue::isSuperType(asType(dt), asType(ct)) || TypingGlue::isSuperType(asType(ct), asType(dt)) ||
-        TypingGlue::isSuperType(asType(erasure(dt)), asType(erasure(ct))) ||
-        TypingGlue::isSuperType(asType(erasure(ct)), asType(erasure(dt))) ||
+      return TypedAST.TypeRules::isSuperType(asType(dt), asType(ct)) || TypedAST.TypeRules::isSuperType(asType(ct), asType(dt)) ||
+        TypedAST.TypeRules::isSuperType(asType(erasure(dt)), asType(erasure(ct))) ||
+        TypedAST.TypeRules::isSuperType(asType(erasure(ct)), asType(erasure(dt))) ||
         isTypeVariable(ct) || isTypeVariable(dt) || interfaceCastAllowed(ct, dt)
     }
     if isBasic(source) && isBasic(destination) {
@@ -311,7 +311,7 @@ public:
     val target = target0 as TypedAST.Term
     val t = target.`type`()
     if isNullable(t) { return new TypedAST.NonNullAssert(target, inner(t)) }
-    if isTypeVariable(t) && TypingGlue::nullabilityOf(variable(t)) == "Nullable" {
+    if isTypeVariable(t) && variable(t).nullability().toString() == "Nullable" {
       return new TypedAST.NonNullAssert(target, asType(variable(t).nonNullView()))
     }
     if t.isBasicType() { return target }

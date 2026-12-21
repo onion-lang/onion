@@ -29,7 +29,6 @@ import {
   java.util.HashSet
   java.util.Set as Names
   onion.compiler.OldValue
-  scala.jdk.javaapi.CollectionConverters
 }
 
 record PreparedDefaults(arguments: TypedAST.MethodArgument[], used: java.util.Set[String])
@@ -118,7 +117,7 @@ public:
     val args = c.getArgs()
     val result = new TypedAST.Type[args.length]
     for var i: Int = 0; i < args.length; i++ {
-      result[i] = TypeSubstitution::substituteType(args[i], subst, ScalaInterop::emptyMap(), false)
+      result[i] = TypeSubstitution::substituteType(args[i], subst, TypeSubstitution::noSubst(), false)
     }
     return result
   }
@@ -271,7 +270,7 @@ public:
   def definitelyReturns(statement: TypedAST.ActionStatement): Boolean =
     OnionTypingChecks::definitelyReturns(statement)
   def isAssignable(target: TypedAST.Type, source: TypedAST.Type): Boolean =
-    TypingGlue::isAssignable(target, source)
+    TypedAST.TypeRules::isAssignable(target, source)
   def statementsOf(block: TypedAST.StatementBlock): TypedAST.ActionStatement[] =
     block.statements()
   def reportMissingReturn(at: AST.Node, name: String, returnType: TypedAST.Type, line: Integer): void {

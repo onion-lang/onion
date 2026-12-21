@@ -58,7 +58,7 @@ public:
     val methods = new ApplicableMethod[chosen.length]
     for var i: Int = 0; i < chosen.length; i++ {
       val m = chosen[i]
-      methods[i] = new ApplicableMethod(m, prepend(m.receiverType(), m.arguments()), ScalaInterop::emptyMap())
+      methods[i] = new ApplicableMethod(m, prepend(m.receiverType(), m.arguments()), TypeSubstitution::noSubst())
     }
     val selected = new OnionOverloadSpecificity().mostSpecific(methods, new Int[0], prepend(receiver, calls.types(params)))
     val result = new TypedAST.ExtensionMethodDefinition[selected.length]

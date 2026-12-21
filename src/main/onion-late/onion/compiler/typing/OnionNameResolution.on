@@ -578,7 +578,7 @@ public:
     for var i: Int = 0; i < parameters.size() && i < args.length; i++ {
       subst.put(parameters.get(i).name(), args[i])
     }
-    return TypeSubstitution::substituteType(target, ScalaInterop::map(subst), ScalaInterop::emptyMap(), false)
+    return TypeSubstitution::substituteType(target, subst, TypeSubstitution::noSubst(), false)
   }
   def report(e: onion.compiler.SemanticError, node: AST.Node, items: Object[]): void {
     typing.report(e, node, ScalaInterop::varargs(items))

@@ -41,7 +41,7 @@ public:
     val args = c.getArgs()
     val result = new TypedAST.Type[args.length]
     for var i: Int = 0; i < args.length; i++ {
-      result[i] = TypeSubstitution::substituteType(args[i], subst, ScalaInterop::emptyMap(), false)
+      result[i] = TypeSubstitution::substituteType(args[i], subst, TypeSubstitution::noSubst(), false)
     }
     return result
   }
@@ -133,7 +133,7 @@ public:
   def lambdaSlotFits(slot: TypedAST.Type, term: TypedAST.Term): Boolean =
     AssignabilitySupport::lambdaSlotFits(slot, term, bodyContext.table())
   def functionalView(target: TypedAST.ClassType): TypedAST.ClassType =
-    FunctionalInterfaces::functionalView(target)
+    AppliedTypeViews::functionalView(target)
   def isAbstract(modifier: Int): Boolean =
     Modifier::isAbstract(modifier)
   def evaluateInWrittenOrder(node: AST.NewObject, ctor: TypedAST.ConstructorDefinition, resolved: TypedAST.Term[], context: LocalContext): TypedAST.Term[] {
@@ -150,7 +150,7 @@ public:
   def defaultOf(arg: TypedAST.MethodArgument): TypedAST.Term =
     arg.defaultValue().orElse(null as TypedAST.Term)
   def substitutedType(typeRef: TypedAST.ClassType, t: TypedAST.Type): TypedAST.Type =
-    TypeSubstitution::substituteType(t, TypeSubstitution::classSubstitution(typeRef), ScalaInterop::emptyMap(), false)
+    TypeSubstitution::substituteType(t, TypeSubstitution::classSubstitution(typeRef), TypeSubstitution::noSubst(), false)
   def mapFromQuietly(node: AST.TypeNode): TypedAST.Type =
     ScalaInterop::orNull(typing.mapFrom(node))
   def mapFromDeclaredInUnit(node: AST.TypeNode): TypedAST.Type =
@@ -175,7 +175,7 @@ public:
     val typeParams = raw.typeParameters()
     val synthetic = new TypedAST.MethodDefinition(node.location(), candidate.modifier(), raw, "<init>", formals, raw, null, typeParams)
     val bindings = typing.withSuppressedReporting(ScalaInterop::byName(() ->
-      GenericMethodTypeArguments::inferWithoutDefaults(typing, node, synthetic, args, ScalaInterop::emptyMap(), null)))
+      GenericMethodTypeArguments::inferWithoutDefaults(typing, node, synthetic, args, TypeSubstitution::noSubst(), null)))
     val result = new TypedAST.Type[typeParams.length]
     for var i: Int = 0; i < typeParams.length; i++ {
       val name = typeParams[i].name()

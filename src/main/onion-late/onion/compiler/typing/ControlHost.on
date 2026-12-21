@@ -28,7 +28,7 @@ public:
 
 final class ControlHost(val typing: Typing, val bodyContext: BodyTypingContext, val body: TypingBody) conforms NarrowingQuestions {
   val analyzer: OnionNarrowings = new OnionNarrowings()
-  val joins: OnionTypeJoins = new OnionTypeJoins()
+
 
 public:
   def guarded[A](element: AST.Node, context: LocalContext, typeIt: java.util.function.Supplier[A]): A {
@@ -97,7 +97,7 @@ public:
   def restoreNarrowings(context: LocalContext, saved: Object): void =
     context.restoreNarrowings(saved)
   def leastUpperBound(node: AST.Node, left: TypedAST.Type, right: TypedAST.Type): TypedAST.Type =
-    joins.leastUpperBound(bodyContext.table(), left, right, bodyContext.rootClass(), new BranchJoin(bodyContext, node))
+    TypeCheckingHelpers::leastUpperBound(bodyContext.table(), left, right, bodyContext.rootClass(), new BranchJoin(bodyContext, node))
   def tryUnboxToBoolean(term: TypedAST.Term): TypedAST.Term =
     OnionBoxingRules::tryUnboxToBoolean(bodyContext.table(), term)
   def checkDiscardedBuilderResult(node: AST.Node, term: TypedAST.Term): void {

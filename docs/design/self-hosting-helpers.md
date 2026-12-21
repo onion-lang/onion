@@ -56,10 +56,10 @@ disables contract execution so validation never runs a half-written predicate.
 prints warnings before errors and delegates source excerpts and typed class dumps
 to `OnionDiagnosticText.on`. Both are late sources because they use the tree types.
 
-The semantic reporter needs the typed trees, so it is a late source.
-`OnionSemanticLog.on` owns the list, cap and duplicate filtering.
-`OnionSemanticMessages.on` renders each message. The Scala entry point
-keeps the hint types callers still construct.
+The early `SemanticErrorReporter` in `OnionSemanticLog.on` declares the
+hint types and owns the list, cap and duplicate filtering. It calls the
+late `OnionSemanticMessages.on` through `SemanticMessageText` to render
+each message with access to the typing pass's built-in extensions.
 
 In `typing/session/`, `OnionTypingContexts.on` selects the active unit by
 identity and keeps the per-body assignment cache. `OnionSessionParts.on`

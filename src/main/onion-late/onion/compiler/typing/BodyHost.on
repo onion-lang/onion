@@ -218,7 +218,7 @@ public:
   def primitiveOfNonNullBox(tp: TypedAST.Type): TypedAST.Type =
     ScalaInterop::orNull(ArgumentHelpers::primitiveOfNonNullBox(tp))
   def primitiveTypeArgumentNullHint(): Object =
-    CallReachParts::scalaObject("onion.compiler.SemanticErrorReporter" + "$" + "PrimitiveTypeArgumentNullHint" + "$")
+    SemanticErrorReporter::PrimitiveTypeArgumentNullHint
   def isStaticMember(modifier: Int): Boolean =
     (modifier & AST::M_STATIC()) != 0
   def isFinalMember(modifier: Int): Boolean =
@@ -328,9 +328,9 @@ public:
   def primitiveOfBoxName(name: String): TypedAST.Type =
     OnionBoxingRules::primitiveOfBoxName(name) as TypedAST.Type
   def doBindErrorHint(): Object =
-    CallReachParts::scalaObject("onion.compiler.SemanticErrorReporter" + "$" + "DoBindErrorTypeHint" + "$")
+    SemanticErrorReporter::DoBindErrorTypeHint
   def hexDigitBHint(): Object =
-    CallReachParts::scalaObject("onion.compiler.SemanticErrorReporter" + "$" + "HexDigitBHint" + "$")
+    SemanticErrorReporter::HexDigitBHint
   def warnPlatformUnboxing(location: Location, from: String, to: String): void {
     bodyContext.warningReporter().setSourceFile(bodyContext.sourceFile())
     bodyContext.warningReporter().platformUnboxing(location, from, to)

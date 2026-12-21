@@ -1,0 +1,189 @@
+module onion.compiler
+
+import {
+  java.util.ArrayList
+  java.util.Arrays
+  java.util.HashSet
+  java.util.function.Predicate
+  onion.compiler.exceptions.CompilationException
+  scala.Option as ScalaOption
+  scala.jdk.javaapi.CollectionConverters
+}
+
+interface SemanticMessageText {
+  def render(error: SemanticError, items: Object[]): String
+}
+
+/** A compilation's semantic diagnostics. Repeated closure typing and overload trials
+ * may report one error several times. The cap counts only retained diagnostics. */
+final class SemanticErrorReporter {
+  record Site(file: String?, position: Location?)
+  record Candidate(owner: Object, name: Object, args: Object[])
+  record Ambiguity(site: Site, first: Candidate, second: Candidate)
+
+  // The renderer consults the late typing pass for array extension methods.
+  static val messages: SemanticMessageText =
+    Class::forName("onion.compiler.OnionSemanticMessages").getConstructor().newInstance() as SemanticMessageText
+  val threshold: Int
+  val problems: ArrayList[CompileError] = new ArrayList[CompileError]()
+  val arityMismatches: HashSet[Site] = new HashSet[Site]()
+  val ambiguities: ArrayList[Ambiguity] = new ArrayList[Ambiguity]()
+  var file: String? = null
+  var context: CompilationContext = CompilationContext::empty()
+
+  static def candidate(item: Object): Candidate? {
+    if !(item is Object[]) { return null }
+    val parts = item as Object[]
+    if parts.length != 3 || !(parts[2] is Object[]) { return null }
+    return new Candidate(parts[0], parts[1], parts[2] as Object[])
+  }
+
+  def noteAmbiguity(position: Location?, items: Object[]): void {
+    if items.length < 2 { return }
+    val a = candidate(items[0])
+    val b = candidate(items[1])
+    if a != null && b != null {
+      ambiguities.add(new Ambiguity(new Site(file, position), a as Candidate, b as Candidate))
+    }
+  }
+
+  static def matches(side: Candidate, owner: Object, args: Object[]): Boolean =
+    side.owner() == owner && Arrays::equals(side.args(), args)
+
+  def duplicate(position: Location?, message: String): Boolean {
+    foreach p in problems {
+      if p.sourceFile() == file && p.location() == position && p.message() == message { return true }
+    }
+    return false
+  }
+
+public:
+  /**
+   * An extra item on INCOMPATIBLE_TYPE (third) or METHOD_NOT_FOUND (ninth): the failing value
+   * is a hex literal ending in `B`, which was a Byte before #2324, so the error says why.
+   */
+  static val HexDigitBHint: Object = new Object()
+
+  /** An extra (third) item on INCOMPATIBLE_TYPE: a `do[M]` bind returned another error type than
+   * the block's first bind, so the hint says to convert it with `.mapError` (#2670). */
+  static val DoBindErrorTypeHint: Object = new Object()
+
+  /** An extra (third) item on INCOMPATIBLE_TYPE: a `val`/`var` named `name` is initialized by a
+   * call that returns `void`, so the hint says there is no value to store (#3528). */
+  record VoidInitializerHint(name: String, isCall: Boolean)
+
+  /** An extra (third) item on INCOMPATIBLE_TYPE: `null` went into a slot typed by a class
+   *  type variable whose type argument is a primitive (`xs.add(null)` on a `List[Int]`), so
+   *  the hint names the nullable type argument that accepts it (#2872). */
+  static val PrimitiveTypeArgumentNullHint: Object = new Object()
+
+  /** An extra (third) item on INCOMPATIBLE_TYPE: the variable `name` is a `List`, the value
+   *  another `Iterable`, and declaring the variable `wider` (`Iterable[E]`) would accept it.
+   *  `var xs = (1..3).map { ... }` is a `List` since #2496, so this is the migration hint. */
+  record WidenToIterableHint(name: String, wider: TypedAST.Type)
+
+  /**
+   * An extra (third) item on INCOMPATIBLE_TYPE for every rejected `as` cast (#2309, #2388),
+   * so no `!!` hint is offered (`!!` never makes a rejected cast valid): how the source is
+   * written when it is a plain name (else null), and whether its type was nullable. The
+   * List/array hint then names that variable and stays null-safe (`xs!!.toArray(..)`).
+   */
+  record CastSource(name: String?, nullable: Boolean)
+
+  /**
+   * An extra (third) item on INCOMPATIBLE_TYPE: the value is a contract clause (`requires`,
+   * `ensures`, `invariant`, `history`; the word is `keyword`) that is not a Boolean condition
+   * (#2605). No cast makes an `Int` a condition, so the message shows one instead.
+   */
+  record ContractClauseHint(keyword: String)
+
+  /** An extra (third) item on CANNOT_CALL_METHOD_ON_PRIMITIVE: the void value is a bare
+   *  statement of a `do[M]` block, which the rewriter turned into a `bind` call (#2715). */
+  static val DoStatementVoidHint: Object = new Object()
+
+  /** The same, for the right side of a `<-` bind (or the final `map`) in a `do[M]` block (#3124). */
+  static val DoBindVoidHint: Object = new Object()
+
+  /** An extra (third) item on AMBIGUOUS_METHOD: a lambda fits two overloaded extension
+   *  methods equally, so the error says how to pick one (#2447). */
+  static val LambdaOverloadHint: Object = new Object()
+
+  /** An extra (third) item on AMBIGUOUS_METHOD: the call's argument types (null for a
+   *  lambda) and whether each candidate is varargs, so a hint can name an argument (#2845). */
+  record AmbiguousCallArguments(argTypes: TypedAST.Type[], firstVararg: Boolean, secondVararg: Boolean)
+
+  /** An extra (fourth) item on DUPLICATE_METHOD: the duplicate is a record component's
+   *  accessor colliding with a method the record generates, so the error says so (#2391).
+   *  `overridesFinal`: the accessor would instead override a final `Object` method, which no
+   *  record generates (`getClass: Class`, #2512), so the error names that method. */
+  record RecordComponentClash(componentType: TypedAST.Type, overridesFinal: Boolean, otherReturnType: Boolean)
+
+  /** An extra (fourth) item on DUPLICATE_METHOD: the duplicate is a record body method
+   *  `a()` that redefines component `a`'s generated accessor, so the error says so (#2396). */
+  record RecordAccessorRedefined(componentType: TypedAST.Type)
+
+  /** An extra (fourth) item on DUPLICATE_METHOD: a `static` or private record body method with
+   *  the signature of the generated `equals(Object)`, `hashCode()` or `toString()`. It cannot
+   *  replace the public instance method `==` and string conversion call (#2746, #2754). */
+  record RecordObjectMethodClash(isStatic: Boolean)
+
+  /** An extra (fourth) item on DUPLICATE_GENERATED_METHOD: a clause (`shape x = ...`,
+   *  `derive!`) generates a no-argument method named like component `x`, whose accessor
+   *  `x()` already exists (#2531). */
+  record GeneratedMethodClashesComponent(componentType: TypedAST.Type)
+
+  def this(threshold: Int) { this.threshold = threshold }
+
+  def report(error: SemanticError, position: Location?, items: Object[]): void {
+    // An arity mismatch is independent of which overload was tried.
+    if error == SemanticError::LAMBDA_ARITY_MISMATCH && position != null &&
+       !arityMismatches.add(new Site(file, position)) { return }
+    if error == SemanticError::AMBIGUOUS_METHOD { noteAmbiguity(position, items) }
+
+    val message = messages.render(error, items)
+    if !duplicate(position, message) {
+      val ctx: ScalaOption[CompilationContext] = if context == CompilationContext::empty() {
+        ScalaOption::empty()
+      } else { ScalaOption::apply(context) }
+      problems.add(new CompileError(file as String, position as Location, message, ScalaOption::apply(error.errorCode()), ctx))
+    }
+    if problems.size() >= threshold {
+      throw new CompilationException(CollectionConverters::asScala(problems).toList())
+    }
+  }
+
+  def getProblems(): CompileError[] = problems.toArray(new CompileError[0])
+  def problemCount(): Int = problems.size()
+
+  /** A later E0037 explains both candidates of the E0006 at each matching call (#3494). */
+  def dropAmbiguityExplainedBy(abstractOwner: Object, implOwner: Object, name: String, implArgs: TypedAST.Type[]): void {
+    val sites = new HashSet[Site]()
+    foreach pair in ambiguities {
+      val a = pair.first()
+      val b = pair.second()
+      if a.name() == name && b.name() == name &&
+         (matches(a, implOwner, implArgs) || matches(b, implOwner, implArgs)) &&
+         (a.owner() == abstractOwner || b.owner() == abstractOwner) {
+        sites.add(pair.site())
+      }
+    }
+    if !sites.isEmpty() {
+      problems.removeIf(e -> e.errorCode().contains("E0006") && sites.contains(new Site(e.sourceFile(), e.location())))
+    }
+  }
+
+  /** Keep earlier diagnostics when discarding redundant errors from a speculative attempt. */
+  def dropProblemsSince(start: Int, drop: Predicate[CompileError]): void {
+    problems.subList(start, problems.size()).removeIf(drop)
+  }
+
+  def setSourceFile(sourceFile: String?): void { file = sourceFile }
+  def setContext(ctx: CompilationContext): void { context = ctx }
+  def getContext(): CompilationContext = context
+  def enterClass(className: String): void { context = context.withClass(className) }
+  def enterMethod(methodName: String): void { context = context.withMethod(methodName) }
+  def leaveMethod(): void { context = context.clearMethod() }
+  def leaveClass(): void { context = context.clearClass() }
+  def setPhase(phase: String): void { context = context.withPhase(phase) }
+  def resetContext(): void { context = CompilationContext::empty() }
+}

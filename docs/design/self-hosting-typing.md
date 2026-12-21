@@ -66,7 +66,8 @@ stands beside, so its caches (`append` by type, `String.concat`) last as long.
   `&& ||` `- + ~ !`), including operator methods, `compareTo` and the narrowing `&&` and
   `||` give their right operand: `OnionOperatorTyping.on` (`-Donion.operators=scala`)
 
-`x++` and `x--` stay in `OperatorTyping` for now. The operator kinds cross into Onion as
+`x++` and `x--` are typed in the same class: a local, a field, a static field, an array
+element, and a `List` or `Map` element (lowered like `xs[i] += 1`). The operator kinds cross into Onion as
 plain values that `BodyHost` turns back into terms, so the Onion code never names a Scala
 enum.
 

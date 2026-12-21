@@ -176,8 +176,8 @@ class EffectTableSpec extends AnyFunSpec {
   describe("the parser") {
     it("applies specific-beats-wildcard") {
       val t = EffectTable.parseLines(Iterator("a.B#*=exec", "a.B#quiet=pure"))
-      assert(t.exact((("a.B", "quiet"))).isEmpty)
-      assert(t.wildcard("a.B") == Set(Effect.Exec))
+      assert(t.exact()(("a.B", "quiet")).isEmpty)
+      assert(t.wildcard()("a.B") == Set(Effect.Exec))
     }
     it("fails loudly on a malformed line rather than dropping it") {
       intercept[RuntimeException](EffectTable.parseLines(Iterator("no-equals-here")))

@@ -28,7 +28,7 @@ final class OnionEffectFixpoint conforms EffectFixpoint {
 
   static def names(types: TypedAST.Type[]): String[] {
     val out = new String[types.length]
-    for var i: Int = 0; i < types.length; i++ { out[i] = OnionEffectText::nameOfType(types[i]) }
+    for var i: Int = 0; i < types.length; i++ { out[i] = EffectText::nameOfType(types[i]) }
     return out
   }
 

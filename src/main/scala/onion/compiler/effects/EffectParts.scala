@@ -19,44 +19,6 @@ private[effects] object EffectParts {
     }
 }
 
-/** Where the table parser written in Onion puts each line it reads. */
-trait EffectTableSink {
-  /** One `Class#method=effects` line: effect names, and the fixed operands as (effect, operand) pairs. */
-  def entry(className: String, methodName: String, effects: Array[String],
-            operandEffects: Array[String], operands: Array[String], line: Int): Unit
-  /** A line that does not parse: throws [[EffectTable.MalformedTableException]]. */
-  def fail(line: Int, detail: String): Unit
-}
-
-/** The effect table's line parser. */
-trait EffectTableReader {
-  def read(lines: java.util.List[String], sink: EffectTableSink): Unit
-}
-
-object EffectTableReader {
-  lazy val instance: EffectTableReader = EffectParts.load("onion.compiler.effects.OnionEffectTableReader")
-}
-
-/** The text `--effects`, diagnostics and `--contract` show. */
-trait EffectText {
-  /** `pure` for no effects, otherwise the names sorted and comma-joined. */
-  def render(names: Array[String]): String
-  /** A type as `--effects` names it: `?` for none, `T[]` for an array. */
-  def typeName(t: TypedAST.Type): String
-  def jsonEscape(s: String): String
-  def insertIntoContract(contract: String, toolName: String, fragment: String): String
-  /** One effect's entry of the `staticOperands` fragment; `commands` is null when it has none. */
-  def operandsEntry(effect: String, known: Array[String], unresolved: Boolean,
-                    commands: java.util.List[java.util.List[String]]): String
-  /** The `staticOperands` fragment from its entries. */
-  def operandsFragment(entries: Array[String]): String
-}
-
-object EffectText {
-  lazy val instance: EffectText = EffectParts.load("onion.compiler.effects.OnionEffectText")
-}
-
-/** The program-wide part of inference: library call-backs and the fixed point. */
 /** Where the unit listing written in Onion puts each body: the unit, its class, its name and its argument types. */
 trait EffectUnitSink {
   def unit(unit: AnyRef, className: String, methodName: String, argumentTypes: Array[String]): Unit
@@ -92,25 +54,4 @@ trait ToolOperands {
 
 object ToolOperands {
   lazy val instance: ToolOperands = EffectParts.load("onion.compiler.effects.OnionToolOperands")
-}
-
-/** How a compilation finds the effect tables libraries ship. */
-/** What reading one library jar's effect table reports back to the Scala side. */
-trait LibraryJarHost {
-  /** Parses the table's lines; false when they are malformed (the problem is then recorded). */
-  def parse(lines: java.util.List[String], source: String): Boolean
-  def classes(): java.util.List[String]
-  def firstLines(): java.util.Map[String, Integer]
-  def problem(malformed: Boolean, source: String, line: Int, message: String): Unit
-  /** Keeps only the entries for the classes `inJar` accepts. */
-  def keepOnly(inJar: java.util.function.Predicate[String]): Unit
-}
-
-trait EffectLibraries {
-  def entries(classPath: java.util.List[String], separator: String): java.util.List[String]
-  def readJar(file: java.io.File, displayPath: String, host: LibraryJarHost): Unit
-}
-
-object EffectLibraries {
-  lazy val instance: EffectLibraries = EffectParts.load("onion.compiler.effects.OnionEffectLibraries")
 }

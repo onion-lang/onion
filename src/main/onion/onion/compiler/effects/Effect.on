@@ -1,0 +1,77 @@
+module onion.compiler.effects
+
+import {
+  java.util.ArrayList
+  scala.collection.immutable.Seq as SSeq
+  scala.collection.immutable.Set as SSet
+  scala.jdk.javaapi.CollectionConverters
+}
+
+/**
+ * The effect vocabulary (issue #356). One value per way a call can touch the world
+ * outside the program:
+ *
+ *   - `Read`    — reads the filesystem
+ *   - `Write`   — writes the filesystem
+ *   - `Net`     — talks to the network
+ *   - `Exec`    — starts, replaces or terminates a process (includes `System::exit`)
+ *   - `Env`     — reads process environment: env vars, system properties, cwd, JVM stats
+ *   - `Clock`   — reads the clock, or blocks on it (sleep, timeouts)
+ *   - `Rand`    — draws from a random source
+ *   - `Console` — reads or writes the attached console (stdin/stdout/stderr)
+ *   - `Unknown` — a call the effect table cannot vouch for
+ *
+ * One more value is *internal*: `Mutate` — writes to memory that outlives the call (a
+ * field, an array element, a collection). It describes the program's own state, not the
+ * outside world, so it is not a capability: a `tool` never declares it, and the
+ * capability layer ignores it. It exists so that "pure" can mean what it says: a contract
+ * expression must have no effects and must not write (RFC #2557).
+ *
+ * A pure call has the empty set. `Unknown` is deliberately an effect rather than an
+ * absence: an unlisted Java method is *not known to be pure*, and pretending otherwise
+ * would make every guarantee built on this vocabulary a lie. The capability layer
+ * (#357) treats `Unknown` as "needs an explicit allow", not as "harmless".
+ */
+final class Effect conforms Comparable[Effect] {
+  val key: String
+  def this(key: String) { this.key = key }
+public:
+  def name(): String = key
+  def compareTo(other: Effect): Int = key.compareTo(other.name())
+  override def toString(): String = key
+
+  static val Read: Effect = new Effect("read")
+  static val Write: Effect = new Effect("write")
+  static val Net: Effect = new Effect("net")
+  static val Exec: Effect = new Effect("exec")
+  static val Env: Effect = new Effect("env")
+  static val Clock: Effect = new Effect("clock")
+  static val Rand: Effect = new Effect("rand")
+  static val Console: Effect = new Effect("console")
+  static val Unknown: Effect = new Effect("unknown")
+  static val Mutate: Effect = new Effect("mutate")
+
+  /** The internal mutation effect cannot appear in a tool declaration. */
+  static val all: SSeq[Effect] =
+    CollectionConverters::asScala([Read, Write, Net, Exec, Env, Clock, Rand, Console, Unknown]).toList()
+  static val `internal`: SSet[Effect] = CollectionConverters::asScala([Mutate]).toSet()
+  static val parameterized: SSet[Effect] = CollectionConverters::asScala([Read, Write, Net, Exec]).toSet()
+
+  static def parseCapability(name: String): scala.Option[Effect] {
+    foreach e in CollectionConverters::asJava(all) {
+      if e.name() == name { return new scala.Some(e) }
+    }
+    return scala.Option::empty()
+  }
+
+  static def parse(name: String): scala.Option[Effect] {
+    if name == Mutate.name() { return new scala.Some(Mutate) }
+    return parseCapability(name)
+  }
+
+  static def render(effects: SSet[Effect]): String {
+    val names = new ArrayList[String]()
+    foreach effect in CollectionConverters::asJava(effects) { names.add(effect.name()) }
+    return EffectText::`instance`.render(names.toArray(new String[0]))
+  }
+}

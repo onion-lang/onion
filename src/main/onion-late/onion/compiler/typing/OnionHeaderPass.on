@@ -429,7 +429,7 @@ public:
     typing.warningReporter_().setSourceFile(unit().sourceFile())
     val none: String? = null
     typing.warningReporter_().report(onion.compiler.WarningCategory::valueOf("UnknownImportPackage"), location,
-      onion.compiler.toolbox.Message::apply("warning.W0031", pkg as Object), none as String)
+      onion.compiler.toolbox.MessageBundle::apply("warning.W0031", pkg as Object), none as String)
   }
 
   def newClass(location: onion.compiler.Location, modifiers: Int, name: String, superClass: TypedAST.ClassType?,
@@ -495,7 +495,7 @@ public:
   def report(e: onion.compiler.SemanticError, location: onion.compiler.Location, items: Object[]): void {
     typing.report(e, location, ScalaInterop::varargs(items))
   }
-  def message(key: String, a: String, b: String): String = onion.compiler.toolbox.Message::apply(key, a as Object, b as Object)
+  def message(key: String, a: String, b: String): String = onion.compiler.toolbox.MessageBundle::apply(key, a as Object, b as Object)
 
   def CLASS_NOT_FOUND(): onion.compiler.SemanticError = error("CLASS_NOT_FOUND")
   def DUPLICATE_CLASS(): onion.compiler.SemanticError = error("DUPLICATE_CLASS")

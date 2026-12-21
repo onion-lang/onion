@@ -4,7 +4,7 @@ import {
   onion.compiler.ClosureLocalBinding
   onion.compiler.LocalFrame
   onion.compiler.TypedAST
-  onion.compiler.toolbox.Boxing
+  onion.compiler.toolbox.OnionBoxingRules
   org.objectweb.asm.Type as AsmType
   org.objectweb.asm.commons.GeneratorAdapter
   scala.jdk.javaapi.CollectionConverters
@@ -23,7 +23,7 @@ public:
   static def applied(raw: TypedAST.ClassType, args: List[TypedAST.Type]): TypedAST.Type =
     (TypedAST.AppliedClassType::apply(raw, CollectionConverters::asScala(args).toList()) as Object) as TypedAST.Type
   static def nullable(tp: TypedAST.Type): TypedAST.Type = TypedAST.NullableType::of(tp)
-  static def boxedClassName(primitive: TypedAST.BasicType): String = Boxing::boxedClassName(primitive).get()
+  static def boxedClassName(primitive: TypedAST.BasicType): String = OnionBoxingRules::boxedClassName(primitive)!!
 
   static def closureLocals(gen: GeneratorAdapter, name: String, captured: List[ClosureLocalBinding],
                            args: AsmType[], frame: LocalFrame): OnionLocalVarContext {

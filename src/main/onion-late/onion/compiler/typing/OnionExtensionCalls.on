@@ -12,7 +12,7 @@ import {
   onion.compiler.SemanticError
   onion.compiler.TypedAST
   onion.compiler.Typing
-  onion.compiler.toolbox.Boxing
+  onion.compiler.toolbox.OnionBoxingRules
   scala.jdk.javaapi.CollectionConverters
 }
 
@@ -775,7 +775,7 @@ public:
     return result
   }
   def isClosureWithUntypedParams(e: AST.Expression): Boolean = ArgumentHelpers::isClosureWithUntypedParams(e)
-  def unboxing(term: TypedAST.Term, bt: TypedAST.BasicType): TypedAST.Term = Boxing::unboxing(typing.table_(), term, bt)
+  def unboxing(term: TypedAST.Term, bt: TypedAST.BasicType): TypedAST.Term = OnionBoxingRules::unboxing(typing.table_(), term, bt)
   def castTerm(location: Location, term: TypedAST.Term, tp: TypedAST.Type): TypedAST.Term = new TypedAST.AsInstanceOf(location, term, tp)
   def castTerm(term: TypedAST.Term, tp: TypedAST.Type): TypedAST.Term = new TypedAST.AsInstanceOf(term, tp)
   /** `List[?, ?]` read at the wildcards' upper bounds (#3255); null unless every argument is a `?` with no lower bound. */

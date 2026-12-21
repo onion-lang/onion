@@ -7,10 +7,10 @@ import {
   java.util.ArrayList
   java.util.HashSet
   onion.compiler.TypedAST
-  onion.compiler.toolbox.Message
+  onion.compiler.toolbox.MessageBundle
   onion.compiler.toolbox.Similarity
   onion.compiler.toolbox.Systems
-  onion.compiler.toolbox.TypeFormatting
+  onion.compiler.toolbox.OnionTypeForms
 }
 
 /**
@@ -51,29 +51,29 @@ final class OnionSemanticMessages {
   /** `<unknown>` for a missing type, else the type as the source writes it. */
   static def typeName(item: Object): String {
     if item == null { return "<unknown>" }
-    return TypeFormatting::sourceForm(asType(item))
+    return OnionTypeForms::sourceForm(asType(item))
   }
 
   static def writtenTypeName(item: Object): String {
     if item == null { return "<unknown>" }
-    return TypeFormatting::componentWrittenForm(asType(item))
+    return OnionTypeForms::componentWrittenForm(asType(item))
   }
 
   static def classTypeName(item: Object): String {
     if item == null { return "<unknown>" }
-    return TypeFormatting::sourceForm(classType(item) as Object as TypedAST.Type)
+    return OnionTypeForms::sourceForm(classType(item) as Object as TypedAST.Type)
   }
 
   static def objectTypeName(item: Object): String {
     if item == null { return "<unknown>" }
-    return TypeFormatting::sourceForm(objectType(item) as Object as TypedAST.Type)
+    return OnionTypeForms::sourceForm(objectType(item) as Object as TypedAST.Type)
   }
 
   static def typeNames(types: TypedAST.Type[]): String {
     val text = new StringBuilder()
     for var i: Int = 0; i < types.length; i++ {
       if i > 0 { text.append(", ") }
-      text.append(TypeFormatting::sourceForm(types[i]))
+      text.append(OnionTypeForms::sourceForm(types[i]))
     }
     return text.toString()
   }
@@ -96,7 +96,7 @@ final class OnionSemanticMessages {
 
   // ---- Message formatting ----
 
-  static def message(property: String): String = Message::apply(property)
+  static def message(property: String): String = MessageBundle::apply(property)
 
   /** The template filled with `args`; a template with no arguments is used as it is, quotes and all. */
   static def format(template: String, args: List[String]): String {
@@ -508,9 +508,9 @@ final class OnionSemanticMessages {
     val names = new StringBuilder()
     for var i: Int = 0; i < missing.length; i++ {
       if i > 0 { names.append(", ") }
-      if isType(missing[i]) { names.append(TypeFormatting::sourceForm(asType(missing[i]))) } else { names.append(String::valueOf(missing[i])) }
+      if isType(missing[i]) { names.append(OnionTypeForms::sourceForm(asType(missing[i]))) } else { names.append(String::valueOf(missing[i])) }
     }
-    return format(message("error.semantic.nonExhaustivePatternMatch"), [TypeFormatting::sourceForm(asType(items[0])), names.toString()])
+    return format(message("error.semantic.nonExhaustivePatternMatch"), [OnionTypeForms::sourceForm(asType(items[0])), names.toString()])
   }
 
   /** The `public:` advice only helps an owner that is Onion source; a Java class has no section (#2764). */
@@ -1231,7 +1231,7 @@ final class OnionSemanticMessages {
     val enclosingStaticOwner: String? = if items.length > 7 && items[7] != null { str(items[7]) } else { null }
     // A top-level function lives on the file's synthetic class: name the function alone.
     val baseMessage =
-      if TypeFormatting::isTopLevelContainer(targetType as TypedAST.Type) {
+      if OnionTypeForms::isTopLevelContainer(targetType as TypedAST.Type) {
         format(message("error.semantic.functionNotFound"), [name, args])
       } else {
         format(message("error.semantic.methodNotFound"), [typeName(targetType), name, args])
@@ -1351,7 +1351,7 @@ final class OnionSemanticMessages {
             // Its other arguments are checked without nullability, so a `T?` one would be the next error (#3125).
             val otherNullable = if nullableArg != null { nullableArg } else { nullableSlot(params, argTypes, params.length - 1) }
             val before = if otherNullable != null { andThen(withHexDigitB, nullableArgumentHint(otherNullable as Object[])) } else { withHexDigitB }
-            val written = TypeFormatting::componentWrittenForm(array(last).component()) + "[0]"
+            val written = OnionTypeForms::componentWrittenForm(array(last).component()) + "[0]"
             // A `List[T]?` needs `!!` first, or the suggested call is itself E0070 (#2903).
             val receiver = if argTypes[argTypes.length - 1].isNullable() { "list!!" } else { "list" }
             listHint = andThen(before, format(message("suggestion.listToVarargs"), [written, receiver]))
@@ -1391,7 +1391,7 @@ final class OnionSemanticMessages {
         val params = all[i].getArgs()
         for var k: Int = 0; k < params.length; k++ {
           if k > 0 { text.append(", ") }
-          text.append(TypeFormatting::sourceForm(params[k]))
+          text.append(OnionTypeForms::sourceForm(params[k]))
         }
         text.append(")")
       }
@@ -1465,7 +1465,7 @@ final class OnionSemanticMessages {
         return shown + " -> " + writtenFunction(arguments[arguments.length - 1])
       }
     }
-    return TypeFormatting::sourceForm(typeOf(tp))
+    return OnionTypeForms::sourceForm(typeOf(tp))
   }
 
   static def writtenFunctions(types: TypedAST.Type[]): String {
@@ -1546,7 +1546,7 @@ final class OnionSemanticMessages {
   }
 
   static def ordinal(n: Int): String {
-    if Message::language() == "ja" { return String::valueOf(n) }
+    if MessageBundle::language() == "ja" { return String::valueOf(n) }
     val suffix =
       if n % 100 >= 11 && n % 100 <= 13 { "th" }
       else if n % 10 == 1 { "st" }
@@ -1648,8 +1648,8 @@ final class OnionSemanticMessages {
     val voidInitializer = SemanticMessages::voidInitializerHint(extra)
     val noCast = castArray != null || widen != null || primitiveTypeArgumentNull || doBindErrorType || voidInitializer != null ||
       castSource != null || contractClause != null
-    val expectedText = if castArray != null && isArray(expected) { TypeFormatting::arrayWrittenForm(array(expected as Object)) } else { typeName(expected) }
-    val actualText = if castArray != null && isArray(actual) { TypeFormatting::arrayWrittenForm(array(actual as Object)) } else { typeName(actual) }
+    val expectedText = if castArray != null && isArray(expected) { OnionTypeForms::arrayWrittenForm(array(expected as Object)) } else { typeName(expected) }
+    val actualText = if castArray != null && isArray(actual) { OnionTypeForms::arrayWrittenForm(array(actual as Object)) } else { typeName(actual) }
     val baseMessage = format(message(if noCast { "error.semantic.incompatibleType.noCast" } else { "error.semantic.incompatibleType" }),
       [expectedText, actualText + (if sourceNullable { "?" } else { "" })])
     var hint: String? = null
@@ -1685,7 +1685,7 @@ final class OnionSemanticMessages {
         hint = null
       } else if listToArray {
         // A fully sized `new Int[0][0]` is as empty as a jagged one, which Onion cannot write.
-        val literal = new StringBuilder(TypeFormatting::componentWrittenForm(arrayType.component()))
+        val literal = new StringBuilder(OnionTypeForms::componentWrittenForm(arrayType.component()))
         for var i: Int = 0; i < arrayType.dimension(); i++ { literal.append("[0]") }
         hint = format(message("suggestion.listAsArrayCast"), [literal.toString(), sourceRef])
       } else {

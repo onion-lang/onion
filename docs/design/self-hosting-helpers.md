@@ -13,11 +13,11 @@ The small helpers the whole compiler calls, written in Onion after those in
 | The text of a compile-time profile (`--profile-compile`, `--verbose`) | `pipeline/CompileProfileReporter.on` | removed | (none) |
 | The tag a boundary derivation reads a record component by (`Int`, `String?`, `List[Nested]`) | `OnionComponentTags.on` | removed | (none) |
 
-Scala reaches each one by name through a small interface (`TypeForms`, `BoxingRules`,
-`TypeConversions`, `AssignedNames`, `ComponentTags`). `ToolboxGlue` and `AssignedNamesGlue`
-answer what Onion cannot read from Scala directly: `Option`s, nested objects, the box
-table, and the fields of a case class. The assigned names are Scala sets built by the same
-Scala operations in both versions, so they iterate in the same order.
+Onion callers use `OnionTypeForms`, `OnionBoxingRules` and `OnionTypeConversions`
+directly. `ScalaToolbox` exposes the same operations to Scala typing hosts through
+`ToolboxParts` during bootstrap. `Classes.on` collects inherited interface methods
+in the compiler's method order. `MethodInvoker.on` resolves reflective calls by
+argument class and retains the cause when invocation fails.
 
 | Check | Result |
 |---|---|

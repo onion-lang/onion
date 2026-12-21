@@ -13,7 +13,7 @@ import {
   onion.compiler.parser.ParseException
   onion.compiler.parser.SourceContext
   onion.compiler.parser.SyntaxHintRules
-  onion.compiler.toolbox.Message
+  onion.compiler.toolbox.MessageBundle
   scala.Option as ScalaOption
   scala.jdk.javaapi.CollectionConverters
 }
@@ -56,9 +56,9 @@ final class OnionSourceParsing {
   static def error(sourceFile: String?, location: Location?, message: String): CompileError =
     new CompileError(sourceFile as String, location as Location, message, ScalaOption::empty(), ScalaOption::empty())
 
-  static def message(key: String): String = Message::apply(key)
+  static def message(key: String): String = MessageBundle::apply(key)
 
-  static def message(key: String, arguments: Object[]): String = Message::apply(key, arguments)
+  static def message(key: String, arguments: Object[]): String = MessageBundle::apply(key, arguments)
 
   static def items1(a: Object): Object[] {
     val xs = new Object[1]

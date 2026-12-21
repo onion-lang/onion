@@ -143,11 +143,6 @@ object MethodCallGlue {
       (receiver, method, finalParams) => new Call(receiver, method, finalParams)
     }.map(r => new CallFound(r.orNull)).orNull
   /** Bidirectional inference with the call built by `build` (null when it fails, reported). */
-  def bidirectionalBuilt(fallback: MethodCallFallbackSupport, node: AST.Node, name: String, xs: java.util.List[AST.Expression], typeArgs: java.util.List[AST.TypeNode], target: Term,
-                         targetType: ObjectType, context: LocalContext, expected: Type, set: AnyRef,
-                         build: java.util.function.BiFunction[Method, Array[Term], Term]): Term =
-    fallback.typeCallWithBidirectionalInferenceCore(node, name, xs.asScala.toList, typeArgs.asScala.toList, target, targetType,
-      context, expected, indices(set), (m, ps) => Option(build.apply(m, ps))).orNull
   /** An `Option[Option[Term]]` read as a lookup that answered (`CallFound`) or not (null). */
   def found(answer: Option[Option[Term]]): CallFound = answer.map(r => new CallFound(r.orNull)).orNull
   def interfaces(t: ObjectType): Array[ClassType] = t.interfaces.toArray(new Array[ClassType](0))

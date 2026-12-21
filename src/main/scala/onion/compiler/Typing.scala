@@ -119,7 +119,7 @@ object Typing {
     val registered = scala.collection.mutable.HashSet[String]()
     val out = scala.collection.mutable.LinkedHashMap[String, scala.collection.mutable.ListBuffer[ExtensionMethodDefinition]]()
     for {
-      containerName <- _root_.onion.compiler.typing.ExtensionMethodFallbackSupport.BuiltinExtensionContainers
+      containerName <- _root_.onion.compiler.typing.ExtensionContainers.builtins()
       container <- Option(table.loadOrNull(containerName))
       method <- container.methods.asScala
       if Modifier.isStatic(method.modifier) && Modifier.isPublic(method.modifier) && method.arguments.nonEmpty

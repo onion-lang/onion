@@ -20,7 +20,7 @@ import {
  * It answers as `ExtensionMethodFallbackSupport` does, the Scala code that stays as the
  * stand-in for a compiler built without this class (docs/design/self-hosting-bootstrap.md).
  */
-final class OnionExtensionCandidates conforms ExtensionCandidates {
+final class OnionExtensionCandidates {
   val host: ExtensionHost
 
   static def asType(x: Object): TypedAST.Type = x as TypedAST.Type

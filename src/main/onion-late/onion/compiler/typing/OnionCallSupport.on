@@ -808,7 +808,7 @@ final class OnionRecordCopy conforms RecordCopyOps {
   }
 
 public:
-  def this(typing: Typing, calls: CallTypingContext, extensions: ExtensionMethodFallbackSupport?, overloads: CallOverloadSupport?) {
+  def this(typing: Typing, calls: CallTypingContext, extensions: ExtensionCalls?, overloads: CallOverloadSupport?) {
     this.host = new CallReach(typing, calls, extensions, overloads)
     this.helpers = new OnionArgumentHelpers()
   }
@@ -929,7 +929,7 @@ public:
   }
 }
 
-final class OnionCallFallback conforms CallFallbackOps {
+final class OnionCallFallback {
   val host: CallReach
 
   /**
@@ -957,7 +957,7 @@ final class OnionCallFallback conforms CallFallbackOps {
   }
 
 public:
-  def this(typing: Typing, calls: CallTypingContext, extensions: ExtensionMethodFallbackSupport?, overloads: CallOverloadSupport?) {
+  def this(typing: Typing, calls: CallTypingContext, extensions: ExtensionCalls?, overloads: CallOverloadSupport?) {
     this.host = new CallReach(typing, calls, extensions, overloads)
   }
 
@@ -1206,10 +1206,10 @@ public:
 final class CallReach {
   val typing: Typing
   val calls: CallTypingContext
-  val extensions: ExtensionMethodFallbackSupport?
+  val extensions: ExtensionCalls?
   val overloads: CallOverloadSupport?
 public:
-  def this(typing: Typing, calls: CallTypingContext, extensions: ExtensionMethodFallbackSupport?, overloads: CallOverloadSupport?) {
+  def this(typing: Typing, calls: CallTypingContext, extensions: ExtensionCalls?, overloads: CallOverloadSupport?) {
     this.typing = typing
     this.calls = calls
     this.extensions = extensions
@@ -1306,9 +1306,16 @@ public:
   def typePreliminaryParams(args: Object, context: LocalContext, untyped: Object): TypedAST.Term[] =
     CallReachParts::terms(calls.typePreliminaryParams(CallReachParts::expressions(args), context, untyped as scala.collection.immutable.Set[Object]))
   def tryExtensionBidirectional(node: AST.MethodCall, target: TypedAST.Term, targetType: TypedAST.ObjectType, context: LocalContext,
-                                expected: TypedAST.Type, untyped: Object): TypedAST.Term =
-    CallReachParts::term((extensions as ExtensionMethodFallbackSupport).tryExtensionMethodCallBidirectional(node, target, targetType, context,
-      expected, untyped as scala.collection.immutable.Set[Object]))
+                                expected: TypedAST.Type, untyped: Object): TypedAST.Term {
+    val indices = CallReachParts::indices(untyped)
+    val positions = new Int[indices.size()]
+    var used = 0
+    for var i: Int = 0; i < node.argsList().size(); i++ {
+      if indices.contains(i) { positions[used] = i; used++ }
+    }
+    return (extensions as ExtensionCalls).tryExtensionMethodCallBidirectional(node, target, targetType, context,
+      expected, positions)
+  }
   def candidatesOf(targetType: TypedAST.ObjectType, name: String): TypedAST.Method[] = MethodResolution::candidatesOf(targetType, name, typing.table_())
   def isStatic(m: TypedAST.Method): Boolean = (m.modifier() & AST::M_STATIC()) != 0
   /** The argument types known before the lambdas are typed, in the order the Scala version reported them. */

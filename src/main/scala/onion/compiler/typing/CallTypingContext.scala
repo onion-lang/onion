@@ -19,7 +19,7 @@ abstract class CallTypingContext {
   def invocations: InvocationBuilder
   def callLogic: MethodCallLogic
   def reporting: CallReportingOps
-  def methodCallFallbackSupport: MethodCallFallbackSupport
+  def extensions: ExtensionCalls
   def recordCopies: RecordCopyOps
   def methodTargets: MethodTargetOps
   def memberSelections: MemberSelections
@@ -306,7 +306,7 @@ abstract class CallTypingContext {
     context: LocalContext,
     expected: Type
   ): Option[Term] =
-    methodCallFallbackSupport.tryZeroArgExtensionAccess(node, name, target, targetType, context, expected)
+    Option(extensions.tryZeroArgExtensionAccess(node, name, target, targetType, context, expected))
 
   private[typing] def tryZeroArgExtensionAccessForSafeNav(
     node: AST.Node,
@@ -316,7 +316,7 @@ abstract class CallTypingContext {
     context: LocalContext,
     expected: Type
   ): Option[Term] =
-    methodCallFallbackSupport.tryZeroArgExtensionAccessForSafeNav(node, name, target, targetType, context, expected)
+    Option(extensions.tryZeroArgExtensionAccessForSafeNav(node, name, target, targetType, context, expected))
 
   private[typing] def tryExtensionMethodCallForSafeNav(
     node: AST.SafeMethodCall,
@@ -335,7 +335,8 @@ abstract class CallTypingContext {
     context: LocalContext,
     expected: Type
   ): Option[Option[Term]] =
-    methodCallFallbackSupport.tryExtensionMethodCallWithNamedArgsForSafeNav(node, target, targetType, context, expected)
+    Option(extensions.namedArgsExtensionCall(node, node.name, node.argsList.asScala.toList, node.typeArgsList.asScala.toList,
+      target, targetType, context, expected, true)).map(result => Option(result(0)))
 
   private[typing] def tryExtensionOperatorMethod(
     node: AST.Node,
@@ -345,7 +346,7 @@ abstract class CallTypingContext {
     param: Term,
     expected: Type
   ): Option[Term] =
-    methodCallFallbackSupport.tryExtensionOperatorMethod(node, name, target, targetType, param, expected)
+    Option(extensions.tryExtensionOperatorMethod(node, name, target, targetType, param, expected))
 
   private[typing] def types(terms: Array[Term]): Array[Type] =
     body.types(terms)

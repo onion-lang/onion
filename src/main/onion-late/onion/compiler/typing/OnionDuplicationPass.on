@@ -216,7 +216,7 @@ final class DuplicationRun {
     for var i: Int = 0; i < args.length; i++ { args[i] = signature[i] }
     val returnType = signature[signature.length - 1]
     val params = new TypedAST.Term[args.length]
-    val frame = new LocalFrame(null)
+    val frame = new onion.compiler.locals.LocalFrame(null)
     for var i: Int = 0; i < params.length; i++ {
       val index = frame.add("arg" + i, args[i])
       params[i] = new TypedAST.RefLocal(host.mutableBinding(index, args[i]))
@@ -592,7 +592,7 @@ public:
     return out
   }
   def mutableBinding(index: Int, tp: TypedAST.Type): onion.compiler.ClosureLocalBinding =
-    new onion.compiler.ClosureLocalBinding(0, index, tp, true, false)
+    new onion.compiler.locals.ClosureLocalBinding(0, index, tp, true, false)
   def newMethod(modifiers: Int, owner: TypedAST.ClassType, name: String, args: TypedAST.Type[], ret: TypedAST.Type,
                 block: TypedAST.StatementBlock): TypedAST.MethodDefinition {
     val noLocation: onion.compiler.Location? = null

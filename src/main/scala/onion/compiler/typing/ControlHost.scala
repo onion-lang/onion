@@ -69,7 +69,7 @@ final class ControlHost(typing: Typing, bodyContext: TypingBodyContext, body: Ty
   }
   def saveNarrowings(context: LocalContext): AnyRef = context.saveNarrowings()
   def restoreNarrowings(context: LocalContext, saved: AnyRef): Unit =
-    context.restoreNarrowings(saved.asInstanceOf[context.NarrowingSnapshot])
+    context.restoreNarrowings(saved)
 
   /** The join of two types; null when they have none (reported as E0000 at `node`). */
   def leastUpperBound(node: AST.Node, left: Type, right: Type): Type =

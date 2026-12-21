@@ -44,7 +44,7 @@ final class OnionToolOperands conforms ToolOperands {
     val frame: LocalFrame? = frameOf(unit)
     if frame == null { return out }
     val immutable = new HashSet[JInteger]()
-    foreach binding in CollectionConverters::asJava(frame.allBindings().toList()) {
+    foreach binding in frame.entries() {
       if !binding.isMutable() { immutable.add(JInteger::valueOf(binding.index())) }
     }
     val writes = new HashMap[JInteger, JInteger]()

@@ -67,7 +67,7 @@ final class OnionTryExpressions conforms TryExpressions {
           val rt = resourceType as TypedAST.Type
           // The variable is in scope for the try block even when its type is wrong.
           val index = context.add(resource.name(), rt, false)
-          val binding = new ClosureLocalBinding(0, index, rt, false, false)
+          val binding = new onion.compiler.locals.ClosureLocalBinding(0, index, rt, false, false)
           if isNullable(rt) {
             host.report(host.NULLABLE_MEMBER_ACCESS(), resource, two(nullable(rt).displayName(), "resource"))
             resourceFailed = true
@@ -114,7 +114,7 @@ final class OnionTryExpressions conforms TryExpressions {
 
     var resultVar: ClosureLocalBinding? = null
     if !rt.isBottomType() && !host.isVoid(rt) {
-      resultVar = new ClosureLocalBinding(0, context.add(context.newName(), rt, true), rt, true, false)
+      resultVar = new onion.compiler.locals.ClosureLocalBinding(0, context.add(context.newName(), rt, true), rt, true, false)
     }
 
     val tryStmt = if resultVar == null { host.termToStatement(node.tryBlock(), tryTerm) }

@@ -1,0 +1,55 @@
+module onion.compiler.locals
+
+import {
+  onion.compiler.TypedAST
+  java.util.Objects
+}
+
+/** One slot in a method or lambda. Nullability facts belong to the declaration,
+ *  not the temporary reference made by lookup in a nested frame. */
+class LocalBinding(val slot: Int, val slotType: TypedAST.Type, val mutable: Boolean, val boxed: Boolean) extends onion.compiler.LocalBinding() {
+  var nonNull: Boolean = false
+  var nonNullElements: Boolean = false
+
+public:
+  def index(): Int = slot
+  def tp(): TypedAST.Type = slotType
+  def isMutable(): Boolean = mutable
+  def isBoxed(): Boolean = boxed
+
+  def markKnownNonNull(): void { if !mutable { nonNull = true } }
+  def markElementsNonNull(): void { if !mutable { nonNullElements = true } }
+  def knownNonNull(): Boolean = nonNull
+  def elementsNonNull(): Boolean = nonNullElements
+
+  override def equals(other: Object?): Boolean {
+    if !(other is LocalBinding) { return false }
+    val b = other as LocalBinding
+    return slot == b.index() && Objects::equals(slotType, b.tp()) && mutable == b.isMutable() && boxed == b.isBoxed()
+  }
+
+  override def hashCode(): Int = Objects::hash(slot, slotType, mutable, boxed)
+}
+
+/** A reference to a slot, counted from the innermost frame. Capture identity
+ *  uses the exact type object, even for types with structural equality. */
+final class ClosureLocalBinding(val distance: Int, val slot: Int, val slotType: TypedAST.Type, val mutable: Boolean, val boxed: Boolean)
+    extends onion.compiler.ClosureLocalBinding() {
+public:
+  def index(): Int = slot
+  def tp(): TypedAST.Type = slotType
+  def isMutable(): Boolean = mutable
+  def isBoxed(): Boolean = boxed
+
+  def frameIndex(): Int = distance
+
+  override def equals(other: Object?): Boolean {
+    if !(other is ClosureLocalBinding) { return false }
+    val b = other as ClosureLocalBinding
+    return distance == b.frameIndex() && index() == b.index() && tp() === b.tp() &&
+      isMutable() == b.isMutable() && isBoxed() == b.isBoxed()
+  }
+
+  override def hashCode(): Int =
+    distance + index() + tp().hashCode() + (if isMutable() { 1 } else { 0 }) + (if isBoxed() { 2 } else { 0 })
+}

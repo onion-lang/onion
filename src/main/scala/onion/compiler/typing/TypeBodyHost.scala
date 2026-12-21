@@ -123,7 +123,7 @@ final class TypeBodyHost private[typing] (
     }
   }
   def staticContext(): LocalContext = {
-    val context = new LocalContext
+    val context = LocalContext()
     context.setStatic(true)
     context
   }

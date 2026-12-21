@@ -111,7 +111,7 @@ final class BodyHost(bodyContext: TypingBodyContext, body: TypingBody) {
     body.tryExtensionOperatorMethod(node, name, target, targetType, param, null).orNull
   def saveNarrowings(context: LocalContext): AnyRef = context.saveNarrowings()
   def restoreNarrowings(context: LocalContext, saved: AnyRef): Unit =
-    context.restoreNarrowings(saved.asInstanceOf[context.NarrowingSnapshot])
+    context.restoreNarrowings(saved)
   /** The facts `condition` gives the right operand of `&&` (when true) or `||` (when false). */
   def narrowForRightOperand(condition: AST.Expression, context: LocalContext, whenTrue: Boolean): Unit = {
     val narrowing = body.extractNarrowing(condition, context)

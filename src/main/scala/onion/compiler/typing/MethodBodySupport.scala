@@ -252,7 +252,7 @@ private[compiler] final class MethodBodySupport(
     args: List[AST.Argument],
     block: AST.BlockExpression
   ): LocalContext = {
-    val context = new LocalContext
+    val context = LocalContext()
     if (method.modifier & AST.M_STATIC) != 0 then
       context.setStatic(true)
     context.setMethod(method)
@@ -299,7 +299,7 @@ private[compiler] final class MethodBodySupport(
     node: AST.MethodDeclaration,
     receiverType: Type
   ): LocalContext = {
-    val context = new LocalContext
+    val context = LocalContext()
     context.setStatic(true)
     context.setMethod(staticMethod)
 

@@ -214,7 +214,7 @@ final class MethodBodyHost(
    * and the later ones named so a read of them is reported.
    */
   def defaultContext(method: MethodDefinition, isStatic: Boolean, expr: AST.Expression, args: Array[AST.Argument], i: Int, prefixTypes: Array[Type]): LocalContext = {
-    val context = new LocalContext
+    val context = LocalContext()
     if isStatic then context.setStatic(true)
     context.setMethod(method)
     context.setReassignedNames(bodyContext.assignedNames(expr))

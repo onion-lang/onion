@@ -33,9 +33,6 @@ public:
  * an overload over the same erased types gets `$2`, `$3`, ... (#3168). Defaults are typed
  * ahead of every body, so a call written above the method sees them (#2637, #2653); a method
  * with none still names its parameters for a named call (#3105, #3248).
- *
- * It answers as `MethodBodySupport` does, the Scala code that stays as the stand-in for a
- * compiler built without this class (docs/design/self-hosting-bootstrap.md, "late sources").
  */
 final class OnionParameterDefaults {
   val host: MethodBodyHost

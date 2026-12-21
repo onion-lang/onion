@@ -256,8 +256,7 @@ private:
     return false
   }
 
-  // `ClassType` and `ObjectType` are Scala traits that extend the class `Type`; the JVM
-  // sees interfaces with no tie to it, so the type's own members need this cast.
+  // `ClassType` and `ObjectType` are JVM interfaces. Cast to access members of `Type`.
   static def asType(objectType: TypedAST.ObjectType): TypedAST.Type = objectType as TypedAST.Type
   static def nameOf(objectType: TypedAST.ObjectType): String = asType(objectType).name()
 

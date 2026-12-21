@@ -630,7 +630,7 @@ private:
   }
 }
 
-/** A Scala trait extending a class is an unrelated interface to Onion: `ClassType` is cast to `Type` here. */
+/** Use the underlying `Type` of a `ClassType`. */
 final class Cast {
 public:
   static def asType(x: Object): TypedAST.Type = x as TypedAST.Type

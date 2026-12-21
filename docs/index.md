@@ -143,14 +143,16 @@ val display: String = name ?: "unknown"  // Elvis operator for default value
 
 ## Project History
 
-Originally written in Java in 2005, Onion has been completely rewritten in Scala 3.3.7, with only the parser using JavaCC. The compiler follows a classic multi-phase architecture:
+Onion began in Java in 2005. Today the compiler is written in Onion and compiles its own sources.
+Parts of the runtime use Java. The tests use ScalaTest, and the compiler runs without Scala.
 
-1. **Parsing** - JavaCC-generated parser produces untyped AST
+1. **Parsing** - The handwritten Onion parser produces an untyped AST. A JavaCC-generated parser provides a second implementation for comparison.
 2. **Rewriting** - AST normalization and transformation
 3. **Type Checking** - Type inference, name resolution, overload resolution, and typed AST construction
 4. **Tail-Call Optimization** - Self-recursive loop lowering
 5. **Mutual Recursion Optimization** - State-machine lowering for `@TailRecursive` groups
 6. **Code Generation** - Direct typed-AST bytecode generation via ASM
+7. **Contract checks** - Run checks such as sampled predicates against generated classes
 
 ## Community
 

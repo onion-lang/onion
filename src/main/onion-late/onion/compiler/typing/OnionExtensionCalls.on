@@ -29,8 +29,7 @@ import {
  *                  remembered per call site (#2452)
  *   arr.m()        an array of references reads as its `toList()` when only `List` has `m`
  *
- * `ExtensionMethodFallbackSupport` creates it through the `ExtensionCalls` trait. It reaches the
- * typing state itself, through [[ExtensionCallReach]] below.
+ * `ExtensionCallReach` supplies the typing state for extension calls.
  */
 final class OnionExtensionCalls {
   val host: ExtensionCallReach
@@ -737,7 +736,7 @@ public:
     this.typing = typing
     this.calls = calls
     this.base = base
-    this.overloadSupport = new OnionApplicability(typing, calls)
+    this.overloadSupport = calls.overloadRules()
     this.mentionedNames = new MentionedNames()
   }
 
@@ -899,7 +898,7 @@ public:
     }
     val indices = new java.util.LinkedHashSet[Object]()
     foreach i in untypedClosureIndices { indices.add(i) }
-    val kept = MethodCallGlue::disambiguateClosures(overloadSupport, calls, applicable, indices, node.argsList(), context)
+    val kept = MethodCallGlue::disambiguateClosures(calls, applicable, indices, node.argsList(), context)
     val result = new TypedAST.Method[kept.size()]
     for var i: Int = 0; i < kept.size(); i++ { result[i] = kept[i].method() }
     return result

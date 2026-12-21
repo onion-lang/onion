@@ -32,8 +32,7 @@ import {
  *   OnionRecordCopy       `p.copy()` and `p.copy(y = 9)` on a record
  *   OnionCallFallback     choosing the overload for a call with untyped lambda arguments
  *
- * `ArgumentHelpers`, `CallTyping` and `MethodCallFallbackSupport` hand the work over
- * through the traits in `CallSupports.scala`. They reach the typing state themselves, through the reach classes below.
+ * `CallTyping` owns the call helpers and supplies the typing state.
  */
 final class CallParts {
 public:
@@ -1089,7 +1088,7 @@ public:
   }
 }
 
-/** Scala-side helpers every call reach shares: errors by name, `Option`, `Seq`. */
+/** Shared conversions for method and constructor calls. */
 final class CallReachParts {
 public:
   def this { }

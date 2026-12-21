@@ -21,13 +21,13 @@ cd onion
 ### プロジェクトのビルド
 
 ```bash
-sbt compile
+sbt package
 ```
 
 これにより以下が行われます。
 - 依存関係のダウンロード
 - JavaCC文法からのパーサー生成
-- すべてのScalaおよびJavaソースファイルのコンパイル
+- シードが Onion ソースをコンパイルし、その間に javac で Java ランタイムをビルド。新しいコンパイラで `src/main/onion` を再コンパイル
 
 ## プロジェクト構成
 
@@ -38,11 +38,8 @@ onion/
 │   └── JJOnionParser.jj     # JavaCCパーサー文法
 ├── src/
 │   ├── main/
-│   │   ├── scala/           # Scalaソースコード
-│   │   │   └── onion/
-│   │   │       ├── compiler/        # コンパイラフェーズ
-│   │   │       ├── tools/           # CLIツール
-│   │   │       └── ...
+│   │   ├── onion/           # 構文木、スキャナー、標準ライブラリなど
+│   │   ├── onion-late/      # コンパイラの処理フェーズ、CLI など
 │   │   └── java/            # Javaランタイムライブラリ
 │   │       └── onion/
 │   │           ├── Function0.java - Function10.java
@@ -70,13 +67,13 @@ git checkout -b feature/my-new-feature
 ### 3. コンパイル
 
 ```bash
-sbt compile
+sbt package
 ```
 
 ### 4. テストを実行
 
 ```bash
-sbt test
+sbt testFull
 ```
 
 ### 5. 手動での確認
@@ -86,14 +83,12 @@ sbt test
 sbt 'runScript run/Hello.on'
 
 # またはコンパイラを使う
-sbt compile
-sbt 'run-main onion.tools.CompilerFrontend run/Hello.on'
-java -cp . Hello
+sbt 'runMain onion.tools.CompilerFrontend run/Hello.on'
 ```
 
 ### 6. コードの整形
 
-Scalaのスタイル規約に従います。
+Onion コードでは、既存のファイルの書式に合わせてください。
 - インデントは2スペース
 - 行の長さ制限: 120文字
 - 意味のある変数名を使う
@@ -117,39 +112,41 @@ git push origin feature/my-new-feature
 
 ### パーサーの修正
 
-`grammar/JJOnionParser.jj` を編集してから:
+`grammar/JJOnionParser.jj` と `src/main/onion-late/onion/compiler/parser/OnionFastParser.on` を更新します。
 
 ```bash
-sbt clean compile
+sbt clean package
+sbt 'testOnly *FastPathParserParitySpec *ErrorRecoveryParitySpec'
 ```
 
 パーサーは自動的に再生成されます。
 
 ### 言語機能の追加
 
-1. `JJOnionParser.jj` の文法を更新
-2. `AST.scala` のASTを更新
-3. `Typing.scala` の型チェックを更新
-4. バイトコード境界を `codegen/TypedAstCodeGeneration.scala` / `backend/asm/AsmBackend.scala` で更新
-5. 必要に応じて、従来の実装本体 `backend/asm/AsmCodeGeneration.scala` を更新
-6. テストを追加
+1. `JJOnionParser.jj` と `OnionFastParser.on` を更新します。
+2. `AST.on` と必要に応じて `TypedAST.on` を更新します。
+3. `Typing.on` と `typing/` の型チェックを更新します。
+4. `backend/BytecodeGenerationPhase.on` と `backend/asm/` のバイトコード生成を更新します。
+5. テストを追加し、`sbt 'testOnly *BootstrapFixpointSpec'` でも検証します。
+
+新しい構文をコンパイラ自身で使うには、その構文を扱えるシードが必要です。先に対応するコンパイラをビルドし、`sbt updateSeed` でシードを更新します。
 
 ### テストの追加
 
 `src/test/scala/onion/compiler/tools/` に新しいテストを作成します。
 
+`onion.tools.Shell` は ScalaTest 用のヘルパーです。製品コードでは `onion.tools.OnionShell` を使います。
+
 ```scala
 package onion.compiler.tools
 
-class MyFeatureSpec extends AbstractShellSpec {
-  "MyFeature" should "work correctly" in {
-    val source = """
-      |// Your test code here
-      |println("Test")
-    """.stripMargin
+import onion.tools.Shell
 
-    val result = runShell(source)
-    result should include("Test")
+class MyFeatureSpec extends AbstractShellSpec {
+  it("returns the result of main") {
+    val source = "class Answer { public: static def main(args: String[]): Int = 42 }"
+    val result = shell.run(source, "Answer.on", Array())
+    assert(result == Shell.Success(42))
   }
 }
 ```
@@ -164,9 +161,9 @@ sbt 'testOnly *MyFeatureSpec'
 
 print文の追加またはデバッガの使用:
 
-```scala
-// コンパイラコード内
-println(s"Debug: AST = $ast")
+<!-- onion-example: fragment reason="AST variable in the compiler" -->
+```onion
+println("AST = " + ast)
 ```
 
 またはIntelliJ IDEAのデバッガを使います。
@@ -177,36 +174,36 @@ println(s"Debug: AST = $ast")
 
 ### コンパイラフェーズ
 
-**パース** (`Parsing.scala`):
+**パース** (`Parsing.on`):
 - コンパイルのエントリーポイント
-- JavaCC生成パーサーを使用
+- 通常は手書きパーサーを使い、`-Donion.parser.javacc=true` で JavaCC 版を選択
 - 型なしASTを生成
 
-**書き換え** (`Rewriting.scala`):
+**書き換え** (`rewrite/OnionRewriting.on`):
 - ASTの正規化
 - 複雑な構文を脱糖
 
-**型チェック** (`Typing.scala`):
+**型チェック** (`Typing.on`):
 - 型推論と検証
 - 名前解決
 - シンボルテーブル管理
-- セッション状態は `typing/session/TypingSession.scala` で保持
+- セッション状態は `typing/session/TypingSession.on` で保持
 
-**コード生成** (`codegen/TypedAstCodeGeneration.scala`, `backend/asm/AsmBackend.scala`):
+**コード生成** (`backend/BytecodeGenerationPhase.on`、`backend/asm/OnionCodeGeneration.on`):
 - 型付きASTからバイトコード境界へ
 - ASMベースのバイトコード生成
 - JVM命令の出力
 
 ### サポートモジュール
 
-**AST** (`AST.scala`, `TypedAST.scala`):
+**AST** (`AST.on`, `TypedAST.on`):
 - 抽象構文木の定義
 
-**シンボルテーブル** (`ClassTable.scala`, `LocalContext.scala`):
+**シンボルテーブル** (`ClassTable.on`, `LocalContext.on`):
 - シンボル管理
 - スコープ処理
 
-**エラー処理** (`SemanticError.scala`, `CompilationReporter.on`):
+**エラー処理** (`SemanticError.on`, `CompilationReporter.on`):
 - エラー収集
 - エラー整形
 
@@ -229,11 +226,12 @@ class TypingSpec extends AnyFlatSpec with Matchers {
 完全なコンパイルをテストします。
 
 ```scala
+import onion.tools.Shell
+
 class IntegrationSpec extends AbstractShellSpec {
-  "Compiler" should "compile and run program" in {
-    val source = """println("Hello")"""
-    val result = runShell(source)
-    result should include("Hello")
+  it("compiles and runs a program") {
+    val source = """class Greeter { public: static def main(args: String[]): String = "Hello" }"""
+    assert(shell.run(source, "Greeter.on", Array()) == Shell.Success("Hello"))
   }
 }
 ```
@@ -243,7 +241,7 @@ class IntegrationSpec extends AbstractShellSpec {
 サンプルプログラムがコンパイル・実行できることを確認します。
 
 ```bash
-sbt test
+sbt testFull
 # サンプルの検証も含めてすべてのテストを実行
 ```
 
@@ -251,19 +249,12 @@ sbt test
 
 ### コードドキュメント
 
-公開APIにはScalaDocを使います。
+Onion の公開 API にはドキュメントコメントを付けます。
 
-```scala
-/**
- * OnionのソースコードをJVMバイトコードにコンパイルします。
- *
- * @param source ソースコード文字列
- * @param config コンパイラ設定
- * @return コンパイル結果
- */
-def compile(source: String, config: CompilerConfig): CompilationOutcome = {
-  // ...
-}
+<!-- onion-example: fragment reason="Method inside OnionCompiler" -->
+```onion
+/** ファイルのコンパイル結果または診断を返す。 */
+def compile(fileNames: String[]): CompilationOutcome = compileDetailed(fileNames).toOutcome()
 ```
 
 ### ユーザードキュメント
@@ -277,7 +268,7 @@ def compile(source: String, config: CompilerConfig): CompilationOutcome = {
 
 ### コードスタイル
 
-- Scalaの規約に従う
+- Onion でコンパイラを実装し、テストは ScalaTest で記述する
 - 意味のある名前を使う
 - 関数は単一の責務に保つ
 - 複雑なロジックにはコメントを追加
@@ -342,12 +333,8 @@ Add feature: Lambda expression support
 
 ## リリースプロセス
 
-1. `build.sbt` のバージョンを更新
-2. すべてのテストを実行: `sbt test`
-3. ディストリビューションを作成: `sbt dist`
-4. リリースタグを作成: `git tag v0.2.0`
-5. タグをプッシュ: `git push origin v0.2.0`
-6. GitHubリリースを作成
+1. `sbt testFull` で全テストを実行します。
+2. `sbt "assembly; dist"` で JAR と配布用 ZIP を作成して確認します。
 
 詳細は [RELEASING.md](../RELEASING.md) を参照してください。
 

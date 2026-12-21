@@ -22,8 +22,7 @@ import {
  *                                 call's target fixes (#3067)
  *
  * Every re-type is speculative: one that fails or changes nothing keeps the original argument, so
- * its own diagnostics stand. Scala reaches it through `ArgumentExpectedTypeRetyping`; there is no Scala copy
- * (docs/design/self-hosting-lambdas.md).
+ * its own diagnostics stand.
  */
 final class OnionArgumentRetyping {
   val host: RetypingHost

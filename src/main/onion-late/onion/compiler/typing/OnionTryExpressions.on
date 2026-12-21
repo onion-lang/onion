@@ -15,7 +15,6 @@ import {
  *   catch       a non-null Throwable; an unreachable clause is W0030 / E0083
  *   value       the join of the try block and every catch block; finally adds nothing
  *   lock        a non-null object, not a primitive
- *
  */
 final class OnionTryExpressions {
   val host: BodyHost
@@ -23,7 +22,7 @@ final class OnionTryExpressions {
   static def asType(x: Object): TypedAST.Type = x as TypedAST.Type
   static def isNullable(x: Object): Boolean = x is TypedAST.NullableType
   static def nullable(x: Object): TypedAST.NullableType = x as TypedAST.NullableType
-  /** A nullable value handed to a Scala parameter that takes null. */
+  /** Pass a missing value through the JVM boundary. */
   static def typeSlot(x: TypedAST.Type?): TypedAST.Type = x as TypedAST.Type
   static def statementSlot(x: TypedAST.ActionStatement?): TypedAST.ActionStatement = x as TypedAST.ActionStatement
   static def none(): TypedAST.Term {

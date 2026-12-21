@@ -71,6 +71,15 @@ class ProjectDistributionSpec extends AnyFunSuite with Matchers:
         }
         jars.filter(jar => jar.startsWith("scala-library-") || jar.startsWith("scala3-library_3-")) shouldBe empty
         jars.exists(_.startsWith("tomlj-")) shouldBe true
+        scala.util.Using.resource(new java.util.jar.JarFile(dist.resolve("onion.jar").toFile)) { jar =>
+          val manifests = jar.entries().asScala.map(_.getName).filter(_.equalsIgnoreCase("META-INF/MANIFEST.MF"))
+          manifests.toList shouldBe List("META-INF/MANIFEST.MF")
+          val attrs = jar.getManifest.getMainAttributes
+          attrs.getValue("Main-Class") shouldBe "onion.tools.CompilerFrontend"
+          attrs.getValue("Class-Path").split(" ").foreach { entry =>
+            withClue(entry) { Files.isRegularFile(dist.resolve(entry)) shouldBe true }
+          }
+        }
         // slf4j-api comes in transitively via the coursier interface jar with no
         // binding; slf4j-nop must ship alongside it or every script that logs through
         // SLF4J (a JDBC driver resolved via `using dep`, coursier itself) prints

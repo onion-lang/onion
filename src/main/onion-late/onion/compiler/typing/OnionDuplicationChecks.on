@@ -67,10 +67,6 @@ final class Declarer(val owner: TypedAST.ClassType, val method: TypedAST.Method)
  *   def f(x: List[Int]) beside
  *   def f(x: List[String])          have one JVM signature (E0067)
  *   two interfaces' defaults        need a method here to choose (E0116)
- *
- * It answers as `DuplicationChecks` does, the Scala object that stays as the stand-in for
- * a compiler built without this class (docs/design/self-hosting-bootstrap.md, "late
- * sources").
  */
 final class OnionDuplicationChecks {
   static def asType(x: Object): TypedAST.Type = x as TypedAST.Type

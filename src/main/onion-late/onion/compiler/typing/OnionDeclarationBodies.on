@@ -58,7 +58,6 @@ public:
  *   def this(a) : this(b) ...     a cycle of delegating constructors is E0088
  *   class C extends P { }         the implicit `super()` must find P's no-arg constructor (E0021)
  *   def f(x: Int = g())           one job per declaration with defaults, typed before any body
- *
  */
 final class OnionDeclarationBodies {
   /** The members of a declaration's sections: the default one first, if any. */

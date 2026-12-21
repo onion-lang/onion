@@ -15,8 +15,6 @@ import {
  *               (a nullable primitive is already its box)
  *   member      an array has `length`/`size` only; otherwise an accessible field, then the
  *               zero-argument method `name`, `getName`, `isName`, in that order
- *
- * `CallTyping` reaches it through the `MemberSelections` trait.
  */
 final class OnionMemberSelections {
   val host: MemberSelectionHost

@@ -252,7 +252,7 @@ final class SyntaxHintRules {
   // A homogeneous/data-carrying enum's constants need a literal `,` between them --
   // one per line, as every other brace-delimited list in Onion allows, fails right
   // at the next constant's name with nothing but "}" expected (enum_decl's comma-only
-  // separator, grammar/JJOnionParser.jj:1991-1999 / OnionParser.scala:1201-1206). The
+  // separator, grammar/JJOnionParser.jj and OnionFastParser.on). The
   // classifier gets no backward-looking context to confirm the previous line really
   // was a constant, so this is scoped as tightly as the parser state allows: nothing
   // but "}" is expected right here, and the found token looks like another constant

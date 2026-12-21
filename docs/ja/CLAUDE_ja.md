@@ -4,10 +4,10 @@
 
 ## プロジェクト概要
 
-Onionは、JVMバイトコードにコンパイルされる静的型付けのオブジェクト指向プログラミング言語です。元々はJavaで書かれていましたが、パーサー（JavaCCを使用）を除き、Scalaで書き直されています。
+Onionは、JVMバイトコードにコンパイルされる静的型付けのオブジェクト指向プログラミング言語です。コンパイラと CLI は Onion 自身で実装しています。ランタイムの一部と JavaCC で生成するパーサーには Java を使います。コンパイラの実行に Scala は不要です。
 
 **構成:**
-- Scala バージョン: 3.3.7
+- テスト用の Scala バージョン: 3.3.7
 - Java バージョン: 17
 - SBT バージョン: 2.0.6 (`project/build.properties`)
 - 主要な依存関係: ASM 9.8 (バイトコード), JavaCC 5.0 (パーサー), ScalaTest 3.2.19 (テスト)
@@ -24,7 +24,12 @@ Onionは、JVMバイトコードにコンパイルされる静的型付けのオ
 - **REPLの起動**: `sbt repl`
 - **クリーンビルド**: `sbt clean`
 - **battery のビルド/テスト**（`batteries/` 配下の任意ライブラリ。例: `onion-llm`）: `sbt llm/test`、`sbt llm/publishM2` - ルートプロジェクトは battery を集約も依存もしないため、`sbt assembly`/`dist`/`test` や `onion.jar` のサイズには影響しない
-- **Scalaコンソール**: `sbt console`
+- **両方の Onion ソースをビルド**: `sbt package`
+- **再コンパイルの検証**: `sbt 'testOnly *BootstrapFixpointSpec'`
+
+シード（`bootstrap/seed/onion-seed.jar`）で `src/main/onion` をコンパイルし、その結果を使って Java をビルドします。
+次にシードがこれらのクラスを参照して `src/main/onion-late` をコンパイルします。
+新しいコンパイラは `src/main/onion` を再コンパイルします。両方のソースはシードで扱える構文で記述してください。
 
 ### コンパイラオプション (onionc/onion用)
 
@@ -58,7 +63,7 @@ Onionコンパイラは、古典的なコンパイラアーキテクチャに従
 ```
 ソースファイル (.on)
     ↓
-[1] パース (手書き高速パス、JavaCCフォールバック) → 型なしAST
+[1] パース (手書きパーサー、比較用に JavaCC) → 型なしAST
     ↓
 [2] 書き換え → 正規化された型なしAST
     ↓
@@ -70,35 +75,26 @@ Onionコンパイラは、古典的なコンパイラアーキテクチャに従
     ↓
 [6] コード生成 (ASM) → JVMバイトコード
     ↓
-クラスのロードと実行
+[7] 契約の検査 → クラスのロードと実行
 ```
 
 ### コアコンパイラフェーズ
 
-すべてのフェーズは `Processor[A, B]` トレイトを継承し、`andThen()` を使って合成できます：
+`pipeline/PipelineRunner.on` が各フェーズを順番に実行します。診断と計測結果は `PhaseContext` が保持します。
 
-1. **パース** (`src/main/onion-late/onion/compiler/Parsing.on`、Onion で記述)
-   - `grammar/JJOnionParser.jj` (36KBの文法ファイル) からJavaCC生成パーサーを使用
-   - パーサークラス: `JJOnionParser` (`sourceManaged/`に自動生成)
-   - ソーステキスト → 型なしAST (`AST.scala`) に変換
-   - `ASTBuilder.scala` を使用してパーサートークンからASTを構築
+1. **パース** (`src/main/onion-late/onion/compiler/Parsing.on`)
+   - `OnionSourceParsing.on` が手書きの `parser/OnionFastParser.on` を呼び出し、失敗時は同じパーサーをエラー回復モードで実行します。
+   - `-Donion.parser.javacc=true` で `grammar/JJOnionParser.jj` から生成したパーサーを使えます。構文を変更するときは両方を更新してください。
+   - 両パーサーは `OnionScanner.on` を共有し、`AST.on` で定義した型なし AST を生成します。
 
-2. **書き換え** (`src/main/onion-late/onion/compiler/rewrite/OnionRewriting.on`、Onion で記述。`rewrite/RewritingPhase.scala` から読み込む)
-   - ASTの変換と正規化
-   - 複雑な構文の簡略化
-   - 出力: 正規化された型なしAST
+2. **書き換え** (`src/main/onion-late/onion/compiler/rewrite/OnionRewriting.on`)
+   - `rewrite/RewritingPhase.on` から呼び出し、構文を簡略化して型なし AST を正規化します。
 
-3. **型チェック** (`src/main/scala/onion/compiler/Typing.scala`, 86KB - 最大のコンポーネント)
-   - 型推論と検証
-   - シンボル解決と名前束縛
-   - オーバーロードを伴うメソッド解決
-   - アクセス制御チェック
-   - 主要なサポートファイル:
-     - `ClassTable.scala` - クラスシンボルテーブル
-     - `LocalContext.scala` - ローカル変数環境
-     - `Symbol.scala` - シンボル定義
-     - `SemanticErrorReporter.scala` - エラー収集
-   - 出力: 型付きAST (`TypedAST.on`)
+3. **型チェック** (`src/main/onion-late/onion/compiler/Typing.on`)
+   - `typing/TypingRun.on` が `OnionHeaderPass`、`OnionOutlinePass`、`TypingBodyPass`、`OnionDuplicationPass` を順に実行し、効果と契約を検査します。
+   - `typing/session/TypingSession.on` でコンパイル全体の状態とファイルごとの状態を管理します。
+   - `ClassTable.on`、`LocalContext.on`、`OnionSemanticLog.on` がクラス検索、ローカル変数、エラー収集を担当します。
+   - 出力は `TypedAST.on` で定義した型付き AST です。
 
 4. **末尾呼び出し最適化** (`src/main/onion-late/onion/compiler/optimization/OnionTailCallOptimization.on`、Onion で記述)
    - 末尾再帰メソッド（return位置での自己呼び出し）を検出
@@ -124,44 +120,47 @@ Onionコンパイラは、古典的なコンパイラアーキテクチャに従
    - `asm/MethodEmitter.on`、`asm/OnionLocalSlots.on`、`asm/AsmUtil.on` がメソッド、ローカル変数のスロット、JVM の型を扱います。
    - 出力は `CompiledClass` オブジェクトの列です。
 
+7. **契約の検査** (`src/main/onion-late/onion/compiler/verification/OnionContractChecks.on`)
+   - 生成したクラスを使い、履歴の反例の再現や述語の検査を行います。
+
 ### 主要なアーキテクチャコンポーネント
 
 **オーケストレーション:**
-- `OnionCompiler.scala` - メインコンパイラ facade
+- `OnionCompiler.on` - メインコンパイラ facade
 - 実フェーズ実行は `src/main/onion-late/onion/compiler/pipeline/PipelineRunner.on`
 - `compileDetailed` で diagnostics / timings / debug artifacts を返せる
 
 **エントリーポイント:**
 - `onion.tools.CompilerFrontend` - `onionc` コマンドのCLI（.classファイルにコンパイル）
-- `onion.tools.ScriptRunner` - `onion` コマンドのCLI（メモリ内でコンパイルして実行）
-- `onion.tools.Shell` - 対話型REPLシェル
+- `onion.tools.OnionCli` - `onion` コマンドの入口。スクリプトは `ScriptRunner` に渡す
+- `onion.tools.Repl` - 対話型REPLシェル
 
 **型システム:**
 - `BasicType` - プリミティブ (int, long, double, boolean, byte, short, char, float)
-- `typing/session/TypingSession.scala` - unit-local / global typing state
-- `typing/NameResolver.scala` 相当 (`NameResolution.scala`) - 型名解決の本体
+- `typing/session/TypingSession.on` - unit-local / global typing state
+- `typing/OnionNameResolution.on` - 型名解決の本体
 - `ClassType` - 参照型
 - `ArrayType` - コンポーネント追跡付きの配列型
 - `NullType` - nullリテラル型
-- `OnionTypeConversion.scala` - 型変換ロジック
+- `toolbox/OnionTypeConversions.on` - 型変換ロジック
 
 **シンボルテーブルと環境:**
-- `AbstractTable.scala`, `OrderedTable.scala`, `MultiTable.scala` - シンボルストレージ
-- `LocalBinding.scala`, `ClosureLocalBinding.scala` - 変数束縛
-- `LocalFrame.scala`, `LocalScope.scala` - スコープ管理
-- `environment/ClassFileTable.scala` - ロードされたクラスメタデータのキャッシュ
+- `ClassTables.on` - シンボルストレージ
+- `LocalBinding.on` - 変数束縛
+- `LocalFrame.on`, `LocalScope.on` - スコープ管理
+- `environment/ClassFileTable.on` - ロードされたクラスメタデータのキャッシュ
 
 **エラー処理:**
-- `CompileError.scala`, `SemanticError.scala` - エラー型
-- `SemanticErrorReporter.scala` - エラー収集と報告
+- `DiagnosticValues.on`, `SemanticError.on` - エラー型
+- `OnionSemanticLog.on` - エラー収集と報告
 - `CompilationReporter.on`（late source）- ユーザー向けエラーフォーマット
 
 **ランタイムサポート:**
 - `onion/Function0.java` から `Function10.java` まで - クロージャ用の関数インターフェース
 - `onion/IO.java` - Onionプログラム用のI/Oユーティリティ
-- `OnionClassLoader.scala` - コンパイルされたクラス用のカスタムクラスローダー
+- `OnionClassLoader.on` - コンパイルされたクラス用のカスタムクラスローダー
 
-**標準ライブラリ** (`src/main/java/onion/`):
+**標準ライブラリ** (`src/main/java/onion/`, `src/main/onion/onion/`):
 - `IO` - コンソールI/O (println, readLine)
 - `Strings` - 文字列ユーティリティ
 - `Rand` - 乱数生成 (int, long, double, boolean, nextInt, shuffle)
@@ -182,7 +181,7 @@ Onionコンパイラは、古典的なコンパイラアーキテクチャに従
 - `Args` - コマンドライン引数のパース
 - `Cli` - auto-CLI を支える低レベルランタイム（spec文字列のパース、型変換、usage テキスト生成）
 - `Colls` - コレクションのファクトリとパイプライン (map/filter/fold、chunked/windowed、sumBy/maxBy)
-- `Format`、`Stats`、`Hash`、`Text`、`Assert`、`OnionMath`、`Codec`、`Scalars`、`Strings`、`Rand`、`Timing`、`Resources`、`Csv`、`Regex`、`Archive`、`HttpResource`、`ContractViolation`、`Residue` も Onion で書かれています（`src/main/onion/onion/*.on`、`module onion`）。ビルドはまず、リポジトリに置いたコンパイラ（種、`bootstrap/seed/onion-seed.jar`。stage 0 です。`sbt updateSeed` で更新します）でこれらをコンパイルします。そのため Java と Scala から普通のクラスとして呼べます。こうしたソースで使えるのは、種がコンパイルできる機能だけです。呼べる Java のライブラリも、種にあるメソッドだけです。種は `src/main/onion-late`（Onion で書いたコンパイラの部品）も、ビルドの Scala クラスを相手にコンパイルします。計画: `docs/design/self-hosting.md`
+- `Format`、`Stats`、`Hash`、`Text`、`Assert`、`OnionMath`、`Codec`、`Scalars`、`Strings`、`Rand`、`Timing`、`Resources`、`Csv`、`Regex`、`Archive`、`HttpResource`、`ContractViolation`、`Residue` も Onion で書かれています（`src/main/onion/onion/*.on`、`module onion`）。
 - `Iterable`、`Map`、`Set` のメソッドと、`List` の `sort`/`groupBy`/`countBy` は Onion で書かれています: `src/main/onion/onion/prelude/Prelude.on`（`Iterables`、`Maps`、`Sets` の代わりです）
 - `Text` - コンソール向けテキストレイアウト (wrap、indent、テーブル整形)
 - `OnionMath` - 双曲線三角関数、安全な丸め/クランプ、範囲付き乱数整数
@@ -308,20 +307,20 @@ Co-Authored-By: ...
 ## パーサー文法の変更
 
 パーサー文法 (`grammar/JJOnionParser.jj`) を変更する場合：
-1. JavaCC文法ファイルを編集
+1. JavaCC 文法と `OnionFastParser.on` の両方を編集
 2. `sbt compile` を実行 - パーサーが自動再生成される
 3. 生成されたパーサーは `target/out/jvm/scala-3.3.7/onion/src_managed/main/java/onion/compiler/parser/` に出力される（sbt 2 のレイアウト）
 
 ## 重要なコードの場所
 
-- **メインコンパイラロジック**: `src/main/scala/onion/compiler/`
+- **メインコンパイラロジック**: `src/main/onion/onion/compiler/`, `src/main/onion-late/onion/compiler/`
 - **最適化**: `src/main/onion-late/onion/compiler/optimization/`
   - `OnionTailCallOptimization.on` - 末尾再帰 → ループ変換
   - `OnionMutualRecursionOptimization.on` - `@TailRecursive` 相互再帰グループ → ステートマシン
 - **パーサー文法**: `grammar/JJOnionParser.jj`
 - **ランタイムライブラリ**: `src/main/java/onion/` (Java)、`src/main/onion/onion/` (Onion)
 - **Batteries（オプションライブラリ）**: `batteries/` (例: `batteries/llm/`)
-- **ツール (CLI)**: `src/main/scala/onion/tools/`
+- **ツール (CLI)**: `src/main/onion/onion/tools/`, `src/main/onion-late/onion/tools/`
 - **テスト**: `src/test/scala/onion/compiler/tools/`
 - **テストプログラム**: `src/test/run/` (Onionプログラムの例)
 - **ビルド設定**: `build.sbt`

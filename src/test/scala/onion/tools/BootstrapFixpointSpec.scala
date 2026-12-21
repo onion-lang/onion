@@ -44,17 +44,28 @@ class BootstrapFixpointSpec extends AnyFunSuite with Matchers:
         else Some(s"$name: stage 1 and stage 2 differ")
     differing shouldBe empty
 
+  test("the seed has one launcher manifest and no Scala runtime") {
+    val path = Paths.get("bootstrap", "seed", "onion-seed.jar")
+    scala.util.Using.resource(new java.util.jar.JarFile(path.toFile)) { jar =>
+      val entries = jar.entries().asScala.map(_.getName).toList
+      entries.filter(_.equalsIgnoreCase("META-INF/MANIFEST.MF")) shouldBe List("META-INF/MANIFEST.MF")
+      val attrs = jar.getManifest.getMainAttributes
+      attrs.getValue("Main-Class") shouldBe "onion.tools.CompilerFrontend"
+      attrs.getValue("Class-Path").split(" ").filter(_.startsWith("lib/scala")) shouldBe empty
+      entries.filter(name => name.startsWith("scala/") || name.endsWith(".tasty")) shouldBe empty
+    }
+  }
+
   test("stage 2 reproduces the stage 1 class files byte for byte"):
     reproduces(sourceRoot)
 
-  // The late sources were compiled by a compiler that did not have them yet: it parsed them
-  // with the JavaCC parser. Here the complete compiler, parsing with the handwritten parser
-  // those sources define, must produce the same class files.
+  // Stage 0 compiles late sources against the checkout's early and Java classes.
+  // Recompile them with the complete compiler after the early classes have been rebuilt.
   test("the complete compiler reproduces the late sources' class files byte for byte"):
     onion.compiler.parser.OnionParser.isAvailable shouldBe true
     reproduces(Paths.get("src", "main", "onion-late"))
 
-  // A released compiler builds a compiler part with -Donion.bootstrap.classpathFirst=true.
+  // The seed builds a compiler part with -Donion.bootstrap.classpathFirst=true.
   // That mode must not change what is generated, or stage 0 and stage 1 would never agree.
   test("preferring the classpath does not change the class files"):
     System.setProperty("onion.bootstrap.classpathFirst", "true")

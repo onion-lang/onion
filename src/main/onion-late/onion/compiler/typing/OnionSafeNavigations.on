@@ -18,8 +18,6 @@ import {
  *   lambdas     an untyped lambda argument is typed as `x.m(..)` on a non-null view of
  *               `x`, then rebuilt as a safe call (#3007)
  *   named args  `x?.m(b = 1)`, and `p?.copy(..)` on a record
- *
- * `CallTyping` reaches it through the `SafeNavigations` trait.
  */
 final class OnionSafeNavigations {
   val host: MemberSelectionHost

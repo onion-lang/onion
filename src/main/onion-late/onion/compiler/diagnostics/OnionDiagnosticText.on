@@ -12,7 +12,6 @@ import {
 
 /**
  * How an error, a warning and a typed class read on the console, written in Onion.
- *
  */
 final class OnionDiagnosticText {
   /**

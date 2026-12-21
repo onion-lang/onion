@@ -1,7 +1,10 @@
 # Self-hosting: handoff (2026-12-21)
 
-The self-hosting work is handed over from Claude to another agent (Codex).
-Read this file first, then [self-hosting-endgame.md](self-hosting-endgame.md) for the order.
+**Historical handoff.** The production Scala files and temporary stand-ins
+listed here have been removed. The seed now runs without Scala. Use
+[the bootstrap guide](self-hosting-bootstrap.md) for the current build and
+[the endgame checklist](self-hosting-endgame.md) for verification.
+The remaining sections preserve the starting point for this migration.
 
 ## Goal
 

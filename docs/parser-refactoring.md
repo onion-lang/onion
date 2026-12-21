@@ -1,5 +1,9 @@
 # Parser Refactoring: Separating Grammar from AST Building
 
+> This page records the earlier Scala implementation. The current builder and adapter live in
+> `src/main/onion-late/onion/compiler/ASTBuilder.on` and `parser/ASTBuilderAdapter.on`.
+> See [compiler architecture](reference/compiler-architecture.md) for the active parser paths.
+
 ## Overview
 
 This refactoring introduces the Builder pattern to separate parsing concerns from AST construction in the Onion compiler. This separation provides several benefits:

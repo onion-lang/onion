@@ -487,8 +487,7 @@ public:
  * Then each class gets the checks `OnionDuplicationChecks` makes (overrides, unimplemented
  * methods, erasure collisions).
  *
- * `Typing` runs it through the Scala trait `DuplicationPass`; it reaches the typing in progress
- * through `DuplicationAccess`, below.
+ * `DuplicationAccess` supplies the typing state for this pass.
  */
 final class OnionDuplicationPass {
 public:

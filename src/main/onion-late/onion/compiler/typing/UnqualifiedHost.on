@@ -200,7 +200,7 @@ public:
     new java.util.TreeSet[TypedAST.Method](new onion.compiler.typed.MethodComparator())
   def selectNamedArgumentMethod(candidates: java.util.TreeSet[TypedAST.Method], node: AST.UnqualifiedMethodCall, context: LocalContext,
                                 pretyped: java.util.IdentityHashMap[AST.Expression, TypedAST.Term]): Object[] {
-    val pick = MethodCallGlue::pickNamed(new OnionApplicability(calls.typing(), calls), candidates, node.argsList(), context,
+    val pick = MethodCallGlue::pickNamed(calls.overloadRules(), candidates, node.argsList(), context,
       (method: TypedAST.Method) -> selfClassSubstitution(method), pretyped)
     if pick == null { return null }
     val kind = if pick.kind() == 0 { "none" } else if pick.kind() == 1 { "selected" } else { "ambiguous" }

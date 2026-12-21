@@ -34,7 +34,7 @@ import {
  * Here the scanner always emits `EOL` and a mode stack decides, at consumption time, whether
  * the parser sees them.
  *
- * This file is compiled after the Scala and Java sources (docs/design/self-hosting-bootstrap.md,
+ * This file is compiled after the early Onion and Java sources (docs/design/self-hosting-bootstrap.md,
  * "late sources"), so it may use every class of the compiler and the whole language.
  */
 final class OnionFastParser conforms FastParser {
@@ -227,8 +227,7 @@ private:
     return result
   }
 
-  // The AST is declared in Scala, whose types do not say which slots take null (there they
-  // are marked `/*nullable*/`). `slot` hands a value that may be absent to such a slot.
+  // Some AST constructor parameters allow null without a nullable type annotation.
   static def slot(e: AST.Expression?): AST.Expression = e as AST.Expression
   static def slot(ty: AST.TypeNode?): AST.TypeNode = ty as AST.TypeNode
   static def slot(d: AST.TypeDescriptor?): AST.TypeDescriptor = d as AST.TypeDescriptor

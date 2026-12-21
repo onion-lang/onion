@@ -144,7 +144,7 @@ public:
     calls.tryExtensionMethodCallWithNamedArgsForSafeNav(node, target, targetType, context, expected)
   def selectNamedArgumentMethod(node: AST.SafeMethodCall, candidates: java.util.TreeSet[TypedAST.Method], targetType: TypedAST.ObjectType, context: LocalContext,
                                 pretyped: java.util.IdentityHashMap[AST.Expression, TypedAST.Term]): Object =
-    MethodCallGlue::pickNamed(new OnionApplicability(typing, calls), candidates, node.argsList(), context,
+    MethodCallGlue::pickNamed(calls.overloadRules(), candidates, node.argsList(), context,
       (m: TypedAST.Method) -> TypeSubstitution::hierarchySubstitution(targetType, m.affiliation(), false), pretyped)
   def selectedMethod(selection: Object): TypedAST.Method {
     val pick = selection as CallPick

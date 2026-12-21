@@ -25,9 +25,10 @@ class ProjectCliDocCoverageSpec extends AnyFunSpec {
 
   /** Subcommands named in the `Usage` string, e.g. `new`, `build`, `fmt`. */
   private lazy val subcommands: Set[String] = {
-    val source = read("src/main/scala/onion/tools/OnionCli.scala")
-    val usage = source.substring(source.indexOf("Usage:"), source.indexOf("\"\"\".stripMargin"))
-    """\|\s+onion (\w+)""".r.findAllMatchIn(usage).map(_.group(1)).toSet
+    // The usage text is written in Onion, one `"  onion <cmd> ...\n"` line each.
+    val source = read("src/main/onion/onion/tools/OnionCliArguments.on")
+    val usage = source.substring(source.indexOf("\"Usage:"), source.indexOf("/** `new <name>`"))
+    """"\s+onion (\w+)""".r.findAllMatchIn(usage).map(_.group(1)).toSet
   }
 
   /** Subcommands named in a page's `## Commands` code block. */

@@ -1,0 +1,61 @@
+module onion.tools
+
+import {
+  java.lang.reflect.Method
+  java.lang.reflect.Modifier
+  java.util.List
+}
+
+/**
+ * Where a compiled script starts: the first class, in compile order, with a public static
+ * `main(String[])`. When there is none, `nonPublicClass` names the first class whose static
+ * `main(String[])` is not public, so the error can say why; both are null when no class
+ * declares `main` at all.
+ */
+record EntryPointSearch(method: Method?, nonPublicClass: String?)
+
+/** Finds a compiled script's entry point (`onion script.on`, the test shell). */
+final class ScriptEntryPoint {
+public:
+  /** Loads each class through `loader` (initializing it, as the run will) and finds `main`. */
+  static def find(loader: ClassLoader, classNames: List[String]): EntryPointSearch {
+    foreach name: String in classNames {
+      val main = publicMethod(Class::forName(name, true, loader))
+      if main != null {
+        val modifiers = (main as Method).getModifiers()
+        if (modifiers & Modifier::PUBLIC) != 0 && (modifiers & Modifier::STATIC) != 0 {
+          return new EntryPointSearch(main, null)
+        }
+      }
+    }
+    foreach name: String in classNames {
+      val main = declaredMethod(Class::forName(name, true, loader))
+      if main != null {
+        val modifiers = (main as Method).getModifiers()
+        if (modifiers & Modifier::STATIC) != 0 && (modifiers & Modifier::PUBLIC) == 0 {
+          return new EntryPointSearch(null, name)
+        }
+      }
+    }
+    return new EntryPointSearch(null, null)
+  }
+
+private:
+  static def stringArray(): Class[Object] = (new String[0]).getClass() as Class[Object]
+
+  static def publicMethod(clazz: Class[Object]): Method? {
+    try {
+      return clazz.getMethod("main", stringArray())
+    } catch missing: NoSuchMethodException {
+      return null
+    }
+  }
+
+  static def declaredMethod(clazz: Class[Object]): Method? {
+    try {
+      return clazz.getDeclaredMethod("main", stringArray())
+    } catch missing: NoSuchMethodException {
+      return null
+    }
+  }
+}

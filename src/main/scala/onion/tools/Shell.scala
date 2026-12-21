@@ -10,7 +10,6 @@ package onion.tools
 import java.io.StringReader
 import java.lang.reflect.InvocationTargetException
 import java.lang.reflect.Method
-import java.lang.reflect.Modifier
 import java.net.MalformedURLException
 import onion.compiler._
 import onion.compiler.diagnostics.DiagnosticRenderer
@@ -66,37 +65,12 @@ class Shell (val classLoader: ClassLoader, val classpath: Seq[String]) {
     }
   }
 
-  /** `Right` the public static entry point if one exists. Otherwise `Left`:
-   *  `Some(className)` naming a class whose `main(String[])` exists but is not
-   *  public (so the generic "no entry point found" message can be replaced with
-   *  one that names the actual cause), or `None` if no class declares `main`
-   *  at all. */
+  /** `Right` the public static entry point, else `Left` naming a class whose static `main` is
+   *  not public (or `None`): see [[ScriptEntryPoint]] (written in Onion). */
   private def findFirstMainMethod(loader: OnionClassLoader, classes: Seq[CompiledClass]): Either[Option[String], Method] = {
-    val publicMain = classes.view.flatMap { compiled =>
-      val clazz = Class.forName(compiled.className, true, loader)
-      try {
-        val main = clazz.getMethod("main", classOf[Array[String]])
-        val modifier = main.getModifiers
-        if ((modifier & Modifier.PUBLIC) != 0 && (modifier & Modifier.STATIC) != 0) Some(main) else None
-      } catch {
-        case _: NoSuchMethodException => None
-      }
-    }.headOption
-    publicMain match {
-      case Some(method) => Right(method)
-      case None =>
-        val nonPublicStaticMain = classes.view.flatMap { compiled =>
-          val clazz = Class.forName(compiled.className, true, loader)
-          try {
-            val main = clazz.getDeclaredMethod("main", classOf[Array[String]])
-            val modifier = main.getModifiers
-            if ((modifier & Modifier.STATIC) != 0 && (modifier & Modifier.PUBLIC) == 0) Some(compiled.className) else None
-          } catch {
-            case _: NoSuchMethodException => None
-          }
-        }.headOption
-        Left(nonPublicStaticMain)
-    }
+    import scala.jdk.CollectionConverters.*
+    val search = ScriptEntryPoint.find(loader, classes.map(_.className).asJava)
+    if (search.method != null) Right(search.method) else Left(Option(search.nonPublicClass))
   }
 
   private def withContextClassLoader[T](loader: ClassLoader)(body: => T): T = {

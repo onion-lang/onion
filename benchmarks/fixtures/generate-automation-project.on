@@ -1,0 +1,34 @@
+// Writes the fixture:
+//
+//   java -jar bootstrap/seed/onion-seed.jar benchmarks/fixtures/generate-automation-project.on benchmarks/fixtures/automation-project
+import {
+  java.nio.file.Files as JFiles
+  java.nio.file.Path
+}
+
+def padded(n: Int): String = (if n < 10 { "0" } else { "" }) + n
+
+def stage(number: Int): String {
+  val text = new StringBuilder("module readiness.automation\n\nclass Stage" + padded(number) + " {\npublic:\n")
+  foreach method in 1..32 {
+    text.append("  def step" + padded(method) + "(value: Int): Int {\n    return value + " + (number + method) + "\n  }\n")
+  }
+  return text.append("}\n").toString()
+}
+
+def pipeline(): String {
+  val text = new StringBuilder("module readiness.automation\n\nclass AutomationPipeline {\npublic:\n")
+  text.append("  def run(value: Int): Int {\n    var current = value\n")
+  foreach number in 1..19 { text.append("    current = new Stage" + padded(number) + "().step01(current)\n") }
+  text.append("    return current\n  }\n")
+  foreach method in 1..24 {
+    text.append("  def normalize" + padded(method) + "(value: Int): Int {\n    return value - " + method + "\n  }\n")
+  }
+  return text.append("}\n").toString()
+}
+
+def main(dir: String): void {
+  val root = JFiles::createDirectories(Path::of(dir))
+  foreach number in 1..19 { JFiles::writeString(root.resolve("Stage" + padded(number) + ".on"), stage(number)) }
+  JFiles::writeString(root.resolve("Pipeline.on"), pipeline())
+}

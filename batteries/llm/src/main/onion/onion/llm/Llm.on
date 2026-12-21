@@ -1,0 +1,27 @@
+module onion.llm
+
+/**
+ * Entry point of the `onion-llm` battery.
+ *
+ *     //> using dep "org.onion-lang:onion-llm:<version>"
+ *     import { onion.llm.Llm; onion.llm.LlmError }
+ *
+ *     val claude = Llm::claude().effort("low").system("You summarize meetings.")
+ *     val r: Result[Summary, LlmError] = claude.ask(Summary::doc(), "Summarize: " + notes)
+ *
+ * Building a client is effect-free; only `Claude.ask` and `Claude.text` touch the network.
+ */
+final class Llm {
+  def this {}
+
+public:
+  /**
+   * A Claude client with the defaults: `Claude::DEFAULT_MODEL`, `Claude::DEFAULT_EFFORT`,
+   * `Claude::DEFAULT_MAX_TOKENS`, the server-side refusal fallback on, credentials from the
+   * environment.
+   */
+  static def claude(): Claude = Claude::defaults()
+
+  /** `claude()` with another model, e.g. `Llm::claude("claude-sonnet-5-5")`. */
+  static def claude(model: String?): Claude = Claude::defaults().model(model)
+}

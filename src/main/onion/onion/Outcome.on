@@ -32,26 +32,17 @@ sealed interface Outcome[T] {
     def defects(): List[Defect] = Collections::emptyList()
   }
 
-  /**
-   * Every reason the value could not be read. Never empty, which its constructor checks; that is
-   * why it is a class and not a record.
-   */
-  final class Bad[T] conforms Outcome[T] {
-    val defects: List[Defect]
+  /** Every reason the value could not be read. Never empty, which its constructor checks. */
+  record Bad[T](defects: List[Defect]) conforms Outcome[T] {
   public:
-    def this(defects: List[Defect]) {
+    def this {
       if defects == null || defects.isEmpty() {
         throw new IllegalArgumentException("Outcome.Bad: defects must not be empty (use Outcome.ok(...) for success)")
       }
-      this.defects = List::copyOf(defects)
+      defects = List::copyOf(defects)
     }
-    def defects(): List[Defect] = this.defects
     def isOk(): Boolean = false
     def get(): T { throw new NoSuchElementException("Outcome.Bad.get(): " + describe()) }
-    override def equals(other: Object?): Boolean =
-      other is Outcome.Bad && defects.equals((other as Outcome.Bad[?]).defects())
-    override def hashCode(): Int = defects.hashCode()
-    override def toString(): String = "Bad(defects=" + defects + ")"
   }
 
   // ----- factories -----

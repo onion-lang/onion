@@ -45,10 +45,10 @@ public:
         val binary = if core { "onion/tools/CompilerFrontend.class" } else { "onion/llm/Claude.class" }
         checkJar(directory.resolve(stem + ".jar"), [binary])
         val sources = if core {
-          ["onion/IO.java", "onion/test/FunSuite.on", "onion/tools/OnionCompilerFrontend.on"]
-        } else { ["onion/llm/Claude.java"] }
+          ["onion/IO.on", "onion/test/FunSuite.on", "onion/tools/OnionCompilerFrontend.on"]
+        } else { ["onion/llm/Claude.on"] }
         checkJar(directory.resolve(stem + "-sources.jar"), sources)
-        val doc = if core { "onion/IO.html" } else { "onion/llm/Claude.html" }
+        val doc = if core { "IO.html" } else { "Claude.html" }
         checkJar(directory.resolve(stem + "-javadoc.jar"), ["index.html", doc])
       }
     }

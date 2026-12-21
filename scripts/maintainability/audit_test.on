@@ -47,7 +47,7 @@ public:
       Proc::runIn(repo, "git", "init", "-q")
       write("src/main/onion-late/example/App.on", APP)
       write("src/main/onion/example/b/Helper.on", "module example.b\n\nfinal class Helper {}\n")
-      write("src/main/java/example/c/Legacy.java", "package example.c;\n\nimport example.b.Helper;\n\nclass Legacy {}\n")
+      write("src/main/onion-late/a/Legacy.on", "module example.c\n\nimport { example.b.Helper }\n\nclass Legacy {}\n")
       write("target/generated/Generated.on", "module generated\n\nclass Generated {}\n")
       commit("initial")
       write("src/main/onion-late/example/App.on", APP + "\nclass Added {}\n")
@@ -62,7 +62,7 @@ public:
       assertEquals(report["schema_version"].asInt(), 1)
       assertEquals(report["history"]["max_commits"].asInt(), 20)
       assertEquals(report["history"]["commits_scanned"].asInt(), 2)
-      val paths = ["src/main/java/example/c/Legacy.java", "src/main/onion-late/example/App.on",
+      val paths = ["src/main/onion-late/a/Legacy.on", "src/main/onion-late/example/App.on",
         "src/main/onion/example/b/Helper.on"]
       assertEquals(report["files"].size(), paths.size)
       foreach i in 0..<paths.size { assertEquals(report["files"][i]["path"].asString(), paths[i]) }

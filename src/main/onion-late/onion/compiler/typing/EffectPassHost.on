@@ -1,7 +1,6 @@
 module onion.compiler.typing
 
 import {
-  java.util.ArrayList
   java.util.Arrays
   java.util.TreeSet
   onion.compiler.AST
@@ -33,9 +32,13 @@ final class EffectPassHost(val typing: Typing) {
     return names.toArray(new String[0])
   }
   static def sites(calls: List[EffectInference.CallSite]): EffectSite[] {
-    val out = new ArrayList[EffectSite]()
-    foreach s in calls { out.add(new EffectSite(s.location(), s.callee(), names(s.effects()), s.written())) }
-    return out.toArray(new EffectSite[0])
+    val out = new EffectSite[calls.size()]
+    var index = 0
+    foreach s in calls {
+      out[index] = new EffectSite(s.location(), s.callee(), names(s.effects()), s.written())
+      index++
+    }
+    return out
   }
 public:
   def infer(all: TypedAST.ClassDefinition[]): void {

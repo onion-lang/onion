@@ -5,7 +5,7 @@ import org.scalatest.funspec.AnyFunSpec
 /**
  * Drift guard tying `docs/tools/compiler.md` and `docs/tools/script-runner.md` (and
  * their `docs/ja` translations) to the actual `--help` option lists in
- * `CompilerFrontend.printUsage` and `ScriptRunner.printUsage`. `-super` and
+ * the usage texts in `OnionCompilerFrontend.on` and `OnionScriptRunner.on`. `-super` and
  * `--verbose` are real, working flags on both CLIs but had no `### \`<flag>\`` section
  * on any of the four pages; `--effects` was additionally missing from both
  * `compiler.md` pages. Nothing tied the option reference to the usage string, so a
@@ -22,7 +22,7 @@ class CliOptionDocCoverageSpec extends AnyFunSpec {
 
   private def optionsFrom(usage: String): Set[String] = {
     val optionsSection = usage.substring(usage.indexOf("Options:"))
-    """\|\s+(-{1,2}[A-Za-z][\w-]*)""".r
+    """"\s+(-{1,2}[A-Za-z][\w-]*)""".r
       .findAllMatchIn(optionsSection)
       .map(_.group(1))
       .toSet
@@ -30,10 +30,10 @@ class CliOptionDocCoverageSpec extends AnyFunSpec {
   }
 
   private lazy val compilerOptions: Set[String] =
-    optionsFrom(read("src/main/scala/onion/tools/CompilerFrontend.scala"))
+    optionsFrom(read("src/main/onion-late/onion/tools/OnionCompilerFrontend.on"))
 
   private lazy val scriptRunnerOptions: Set[String] =
-    optionsFrom(read("src/main/scala/onion/tools/ScriptRunner.scala"))
+    optionsFrom(read("src/main/onion-late/onion/tools/OnionScriptRunner.on"))
 
   private def check(path: String, options: Set[String]): Unit = {
     assert(options.nonEmpty, s"no options extracted for $path — the scan has rotted")

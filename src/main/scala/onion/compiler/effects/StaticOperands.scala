@@ -1,6 +1,5 @@
 package onion.compiler.effects
 
-import onion.compiler.TypedAST
 import onion.compiler.TypedAST._
 
 import scala.collection.mutable
@@ -12,7 +11,7 @@ import scala.jdk.CollectionConverters._
  * A capability tied to a tool parameter (`write(out)`) already tells `--plan` what the
  * effect is about. A bare one (`net`, `exec`, `env`) used to print
  * `(operand not statically known)` even when the operand sat in the source as a
- * literal. This object reads those literals off the typed AST: for every external call
+ * literal. Those literals are read off the typed AST: for every external call
  * reachable from a tool (the tool's body, closures it creates, and program-defined
  * methods it calls, transitively), a small table says which argument is the operand of
  * which effect, and a light resolver decides whether that argument is known.
@@ -59,7 +58,8 @@ object StaticOperands {
   /**
    * The statically known operands of `tool`, per effect, in [[Effect.all]] order. Only
    * effects with at least one known operand appear; for the rest the plan keeps its
-   * previous rendering. The walk is written in Onion ([[ToolOperands]], [[OperandReader]]).
+   * previous rendering. The walk is `OnionToolOperands.on`, the resolver
+   * `OnionStaticOperands.on`.
    */
   def forTool(tool: MethodDefinition, units: collection.Set[EffectInference.Unit0],
               classes: Seq[ClassDefinition],
@@ -67,7 +67,7 @@ object StaticOperands {
     val knownOps = mutable.LinkedHashMap[Effect, mutable.LinkedHashSet[String]]()
     val open = mutable.Set[Effect]()
     val argvs = mutable.LinkedHashSet[Seq[Option[String]]]()
-    ToolOperands.inOnion.collect(tool, units, classes, table, new ToolOperandSink {
+    ToolOperands.instance.collect(tool, units, classes, table, new ToolOperandSink {
       def known(effect: String, operand: String): Unit =
         knownOps.getOrElseUpdate(Effect.parse(effect).get, mutable.LinkedHashSet[String]()) += operand
       def unresolved(effect: String): Unit = open += Effect.parse(effect).get
@@ -89,7 +89,7 @@ object StaticOperands {
   def contractFragment(operands: Seq[(Effect, Operands)]): Option[String] =
     if (operands.isEmpty) None
     else {
-      val text = EffectText.inOnion
+      val text = EffectText.instance
       val entries = operands.map { case (e, ops) =>
         val commands =
           if (ops.commands.isEmpty) null
@@ -106,26 +106,7 @@ object StaticOperands {
    * is the old plan, never a broken one.
    */
   def insertIntoContract(contract: String, toolName: String, fragment: String): String =
-    EffectText.inOnion.insertIntoContract(contract, toolName, fragment)
+    EffectText.instance.insertIntoContract(contract, toolName, fragment)
 
-  def jsonEscape(s: String): String = EffectText.inOnion.jsonEscape(s)
-}
-
-/**
- * What `--plan` reads off one external call, as the version written in Onion
- * (`src/main/onion-late/onion/compiler/effects/OnionStaticOperands.on`, a late source
- * loaded by name) answers it.
- */
-trait OperandReader {
-  /** The operand of the effect named `effect` at one call, or null when it is not known. */
-  def operand(className: String, methodName: String, method: TypedAST.Method, target: Term,
-              args: Array[Term], depth: Int, effect: String, locals: java.util.Map[Integer, Term]): String
-  /** A `Proc` call's argument vector (null for an argument that is not a literal), or null. */
-  def argv(className: String, methodName: String, args: Array[Term], depth: Int,
-           locals: java.util.Map[Integer, Term]): java.util.List[String]
-}
-
-object OperandReader {
-  /** The reader written in Onion. */
-  val inOnion: OperandReader = EffectParts.load("onion.compiler.effects.OnionStaticOperands")
+  def jsonEscape(s: String): String = EffectText.instance.jsonEscape(s)
 }

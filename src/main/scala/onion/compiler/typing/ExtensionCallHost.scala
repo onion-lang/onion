@@ -8,7 +8,7 @@ import scala.jdk.CollectionConverters.*
 
 /**
  * A call typed against `extension` methods: `OnionExtensionCalls.on` implements it;
- * [[ExtensionMethodFallbackSupport]] keeps its Scala bodies as the stand-in. Null stands for
+ * [[ExtensionMethodFallbackSupport]] delegates to it. Null stands for
  * None; an `Option[Option[Term]]` crosses as an array (null: not handled; one element, null
  * when the error has been reported).
  */
@@ -33,14 +33,9 @@ trait ExtensionCalls {
 }
 
 object ExtensionCalls {
-  private val chosen: Class[?] =
-    if (System.getProperty("onion.extensioncalls", "onion") == "scala") null
-    else
-      try Class.forName("onion.compiler.typing.OnionExtensionCalls")
-      catch { case _: ClassNotFoundException => null }
+  private val chosen: Class[?] = LateClass.load("onion.compiler.typing.OnionExtensionCalls")
   def create(host: ExtensionCallHost, candidates: ExtensionCandidates): ExtensionCalls =
-    if (chosen == null || candidates == null) null
-    else chosen.getConstructor(classOf[ExtensionCallHost], classOf[ExtensionCandidates]).newInstance(host, candidates).asInstanceOf[ExtensionCalls]
+    chosen.getConstructor(classOf[ExtensionCallHost], classOf[ExtensionCandidates]).newInstance(host, candidates).asInstanceOf[ExtensionCalls]
 }
 
 /** One overload a lambda call was typed against: the call, the parameter types the call's
@@ -137,7 +132,7 @@ final class ExtensionCallHost(typing: Typing, calls: MethodCallTyping, base: Ext
         finalExpectedArgs.slice(1, argCount + 1), staticArgs.drop(1).map(_.`type`))
     }.orNull
   }
-  /** The statics whose receiver is most specific first, in the stand-in's (stable) order. */
+  /** The statics whose receiver is most specific first, in a stable order. */
   def byReceiverSpecificity(methods: Array[Method]): Array[Method] =
     methods.sortWith((a, b) => TypeRules.isSuperType(b.arguments(0), a.arguments(0)))
 

@@ -42,8 +42,7 @@ class FrontEndsParitySpec extends AnyFunSuite with Matchers:
     file
 
   test("the shipped compiler has the front ends written in Onion"):
-    FrontEnds.inOnion should not be null
-    StandIns.run(FrontEnds.current) shouldBe null
+    FrontEnds.instance.getClass.getName shouldBe "onion.tools.OnionFrontEnds"
 
   test("onionc: usage, version and rejected command lines"):
     bothWays(CompilerFrontend.runCommandLine(Array("--help"))).out should include("Usage: onionc")

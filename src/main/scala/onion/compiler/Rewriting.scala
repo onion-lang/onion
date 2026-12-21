@@ -936,7 +936,7 @@ class Rewriting(config: CompilerConfig) extends AnyRef with Processor[Seq[AST.Co
   /** Canonical instance-class name for a trait application. Primitive type
     * arguments are normalized to their boxed simple name (`Long` not `long`) so it
     * agrees with call-site resolution, where a type argument is always boxed. Must
-    * stay in sync with MethodInvocationBuilderSupport.instanceClassName. */
+    * stay in sync with the instance-class name in OnionInvocationBuilder.on. */
   private def mangleInstanceClassName(applied: AST.TypeDescriptor): String = applied match {
     case AST.PrimitiveType(k) => boxedPrimitiveName(k)
     case AST.ReferenceType(n, _) =>

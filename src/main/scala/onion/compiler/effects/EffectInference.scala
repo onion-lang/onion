@@ -103,14 +103,15 @@ object EffectInference {
     for ((u, e) <- base) result.put(u, e)
     val links = new java.util.LinkedHashMap[AnyRef, java.util.List[AnyRef]]()
     for ((u, deps) <- edges) links.put(u, java.util.List.of(deps.toSeq*))
-    EffectFixpoint.inOnion.solve(result, links)
-    (units, result.asScala.toMap)
+    EffectFixpoint.instance.solve(result, links)
+    val solved = result.asScala.toMap
+    (units, solved)
   }
 
   /** The bodies the compiled sources define, with their class, name and argument types. */
   private def listUnits(classes: Seq[ClassDefinition]): mutable.LinkedHashMap[Unit0, (String, String, Seq[String])] = {
     val units = mutable.LinkedHashMap[Unit0, (String, String, Seq[String])]()
-    EffectFixpoint.inOnion.units(classes.asJava, new EffectUnitSink {
+    EffectFixpoint.instance.units(classes.asJava, new EffectUnitSink {
       def unit(u: AnyRef, cls: String, name: String, args: Array[String]): scala.Unit = units(u) = (cls, name, args.toSeq)
     })
     units
@@ -129,7 +130,8 @@ object EffectInference {
       val cached = callbackCache.get(classes)
       if (cached != null) cached
       else {
-        val result = EffectFixpoint.inOnion.libraryCallbacks(classes.asJava).asScala.map { case (k, v) => k -> v.asScala.toSeq }.toMap
+        val result = EffectFixpoint.instance.libraryCallbacks(classes.asJava).asScala
+          .map { case (k, v) => k -> v.asScala.toSeq }.toMap
         callbackCache.put(classes, result)
         result
       }
@@ -141,7 +143,7 @@ object EffectInference {
    * run; or, when an interface the record conforms to has a default for it, it forwards to
    * that default (#2601).
    */
-  private def isRecordObjectMethod(md: MethodDefinition): Boolean = EffectFixpoint.inOnion.isRecordObjectMethod(md)
+  private def isRecordObjectMethod(md: MethodDefinition): Boolean = EffectFixpoint.instance.isRecordObjectMethod(md)
 
   /** The class a unit's body belongs to; a reference to that class needs no initializer run. */
   private def ownerOf(unit: Unit0): ClassDefinition = unit match {
@@ -180,7 +182,7 @@ object EffectInference {
                       inConstructor: Boolean, owner: ClassDefinition, inClassInit: Boolean,
                       callbacks: Boolean)(drive: EffectWalk => scala.Unit): EffectWalkState = {
     val state = new EffectWalkState
-    drive(EffectWalks.inOnion.create(state, units, classes, table, inConstructor, owner, inClassInit, callbacks))
+    drive(EffectWalks.instance.create(state, units, classes, table, inConstructor, owner, inClassInit, callbacks))
     state
   }
 
@@ -225,8 +227,8 @@ object EffectInference {
   /**
    * Every `Term`/`ActionStatement` node the effect walk (`OnionEffectWalk.on`) handles, by
    * simple name. `EffectWalkerCompletenessSpec` scans `TypedAST.scala` and fails when a node
-   * exists that is not in this set — the drift guard for the no-silently-dropped-effect
-   * property. Keep this list and the walk's arms in step.
+   * exists that is not in this set, and checks the walk has an arm for each — the drift
+   * guard for the no-silently-dropped-effect property.
    */
   val handledNodes: Set[String] = Set(
     // statements
@@ -243,6 +245,8 @@ object EffectInference {
     "BoolValue", "ByteValue", "ShortValue", "IntValue", "LongValue",
     "FloatValue", "DoubleValue", "CharacterValue", "StringValue", "NullValue", "ClassLiteral"
   )
+
+  private def typeName(t: TypedAST.Type): String = EffectText.instance.typeName(t)
 
   /**
    * One external (table-classified) call in a body, with what [[StaticOperands]] needs

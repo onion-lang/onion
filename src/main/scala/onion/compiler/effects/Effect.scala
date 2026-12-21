@@ -63,5 +63,5 @@ object Effect {
 
   /** Renders a set the way diagnostics and `--effects` print it: `pure` for the
    *  empty set, otherwise the names sorted and comma-joined (`read,write`). */
-  def render(effects: Set[Effect]): String = EffectText.inOnion.render(effects.toArray.map(_.name))
+  def render(effects: Set[Effect]): String = EffectText.instance.render(effects.toArray.map(_.name))
 }

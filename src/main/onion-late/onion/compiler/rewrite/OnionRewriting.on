@@ -1201,7 +1201,7 @@ private:
    * becomes `Numeric$$Integer`. Primitive type arguments are normalized to their boxed
    * simple name (`Long` not `long`) so it agrees with call-site resolution, where a type
    * argument is always boxed. Must stay in sync with
-   * MethodInvocationBuilderSupport.instanceClassName.
+   * the instance-class name in OnionInvocationBuilder.on.
    */
   def mangleInstanceClassName(applied: AST.TypeDescriptor): String {
     if applied is AST.PrimitiveType { return boxedPrimitiveName((applied as AST.PrimitiveType).kind()) }

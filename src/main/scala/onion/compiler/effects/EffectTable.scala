@@ -89,17 +89,12 @@ object EffectTable {
    *  turn into a silently wrong `unknown`/`pure` verdict downstream. Throws
    *  [[MalformedTableException]] naming `source` and the line. */
   def parseLines(lines: Iterator[String], source: String = ResourcePath): Parsed = {
-    readWith(EffectTableReader.inOnion, lines.toSeq, source)
-  }
-
-  /** Builds the table from what the parser written in Onion reads. */
-  private def readWith(reader: EffectTableReader, lines: Seq[String], source: String): Parsed = {
     var exact = Map.empty[(String, String), Set[Effect]]
     var wildcard = Map.empty[String, Set[Effect]]
     var exactOps = Map.empty[(String, String), Seq[(Effect, String)]]
     var wildcardOps = Map.empty[String, Seq[(Effect, String)]]
     var firstLine = Map.empty[String, Int]
-    reader.read(lines.asJava, new EffectTableSink {
+    EffectTableReader.instance.read(lines.toSeq.asJava, new EffectTableSink {
       def entry(cls: String, method: String, effectNames: Array[String],
                 operandEffects: Array[String], operandValues: Array[String], line: Int): Unit = {
         val effects = effectNames.map(n => Effect.parse(n).get).toSet
@@ -209,20 +204,17 @@ object EffectTable {
     Loaded(if (tables.isEmpty) builtin else new Table(builtinParsed, tables), results.flatMap(_.problems))
   }
 
-  private def classPathEntries(classPath: Seq[String]): Seq[String] = {
-    EffectLibraries.inOnion.entries(classPath.asJava, File.pathSeparator).asScala.toSeq
-  }
+  private def classPathEntries(classPath: Seq[String]): Seq[String] =
+    EffectLibraries.instance.entries(classPath.asJava, File.pathSeparator).asScala.toSeq
 
   /** The classes `parsed` names that the jar does not contain, in table order. */
   private def foreignClasses(zip: java.util.zip.ZipFile, parsed: Parsed): Seq[String] = {
     val lines = new java.util.HashMap[String, Integer]()
     for ((c, n) <- parsed.firstLine) lines.put(c, Integer.valueOf(n))
-    EffectLibraries.inOnion.foreign(zip, parsed.classes.toSeq.asJava, lines).asScala.toSeq
+    EffectLibraries.instance.foreign(zip, parsed.classes.toSeq.asJava, lines).asScala.toSeq
   }
 
-  private def foreignMessage(foreign: Seq[String]): String = {
-    EffectLibraries.inOnion.foreignMessage(foreign.asJava)
-  }
+  private def foreignMessage(foreign: Seq[String]): String = EffectLibraries.instance.foreignMessage(foreign.asJava)
 
   private def libraryTable(path: String): Option[JarResult] = {
     val file = new File(path)

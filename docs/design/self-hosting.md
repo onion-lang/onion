@@ -768,18 +768,18 @@ Effect inference (issue #356) reads each body through a walk now written in Onio
 | Text | `OnionEffectText.on`: an effect set as `--effects` prints it, and the `staticOperands` part of `--contract` |
 | Library tables | `OnionEffectLibraries.on`: the classpath entries to look in, and the classes a jar's table may not classify (W0018) |
 
-The Scala stand-ins (the `Collector` in `EffectInference`, the bodies kept in
-`EffectInference`, `EffectTable` and `StaticOperands`, and `Effect.render`) have been removed.
-Still in Scala: the `Effect` values, the case classes the callers read, and the glue
-that turns Scala collections into Java ones.
+The Scala stand-ins are gone (2026-12-21): the seed compiler (stage 0) builds these late
+sources, so every compiler has them, and a build without one is an internal error. Still in
+Scala: the `Effect` values, the case classes the callers read, and the glue that turns Scala
+collections into Java ones.
+
+Before the stand-ins went, each part was held to its Scala version:
 
 | Check | Result |
 |---|---|
 | Same class files and error codes as the stand-in | the whole suite with `-Donion.standins=check`: no difference |
 | Same effects, callees and call sites | `EffectWalkParitySpec`: every body of every program in `run/`, `src/test/run` and `src/main/onion`, with and without call-backs |
-
-Under `-Donion.standins=check` each walk and each operand is also held to the stand-in's:
-most of what they find reaches only a diagnostic or `--plan`, which the class files do not show.
+| Same answer from each part | `-Donion.standins=check` compared each walk, operand, table, fixed point and text, since most of them reach only a diagnostic or `--plan` |
 
 One more reserved name met as a method name: `is`.
 

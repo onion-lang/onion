@@ -10,12 +10,12 @@ import onion.compiler.TypedAST._
  * `--contract` print.
  */
 private[effects] object EffectParts {
-  /** The instance of `className`; an internal error when the compiler was built without it. */
+  /** The instance of `className`; an internal error when the build did not compile it. */
   def load[A](className: String): A =
     try Class.forName(className).getConstructor().newInstance().asInstanceOf[A]
     catch {
       case e: ClassNotFoundException =>
-        throw new IllegalStateException(s"internal error: the compiler's Onion classes are missing (${className.substring(className.lastIndexOf('.') + 1)})", e)
+        throw new IllegalStateException(s"internal error: $className, a compiler part written in Onion, is missing from this build", e)
     }
 }
 
@@ -34,7 +34,7 @@ trait EffectTableReader {
 }
 
 object EffectTableReader {
-  val inOnion: EffectTableReader = EffectParts.load("onion.compiler.effects.OnionEffectTableReader")
+  lazy val instance: EffectTableReader = EffectParts.load("onion.compiler.effects.OnionEffectTableReader")
 }
 
 /** The text `--effects`, diagnostics and `--contract` show. */
@@ -53,7 +53,7 @@ trait EffectText {
 }
 
 object EffectText {
-  val inOnion: EffectText = EffectParts.load("onion.compiler.effects.OnionEffectText")
+  lazy val instance: EffectText = EffectParts.load("onion.compiler.effects.OnionEffectText")
 }
 
 /** The program-wide part of inference: library call-backs and the fixed point. */
@@ -75,7 +75,7 @@ trait EffectFixpoint {
 }
 
 object EffectFixpoint {
-  val inOnion: EffectFixpoint = EffectParts.load("onion.compiler.effects.OnionEffectFixpoint")
+  lazy val instance: EffectFixpoint = EffectParts.load("onion.compiler.effects.OnionEffectFixpoint")
 }
 
 /** Where the operand collection written in Onion puts what it finds for one tool. */
@@ -93,7 +93,7 @@ trait ToolOperands {
 }
 
 object ToolOperands {
-  val inOnion: ToolOperands = EffectParts.load("onion.compiler.effects.OnionToolOperands")
+  lazy val instance: ToolOperands = EffectParts.load("onion.compiler.effects.OnionToolOperands")
 }
 
 /** How a compilation finds the effect tables libraries ship. */
@@ -108,5 +108,5 @@ trait EffectLibraries {
 }
 
 object EffectLibraries {
-  val inOnion: EffectLibraries = EffectParts.load("onion.compiler.effects.OnionEffectLibraries")
+  lazy val instance: EffectLibraries = EffectParts.load("onion.compiler.effects.OnionEffectLibraries")
 }

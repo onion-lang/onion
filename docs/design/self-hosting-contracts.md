@@ -2,7 +2,9 @@
 
 Typing's contract passes written in Onion, after the contract logic in
 [self-hosting.md](self-hosting.md) ("Contracts: clause text, overrides and the prover").
-Each keeps its Scala code as the stand-in, and `-Donion.standins=check` compares the two.
+The Scala stand-ins have been removed: the build's seed compiler (`bootstrap/seed/onion-seed.jar`)
+compiles these sources, so the compiler no longer needs a Scala copy to build them. A missing
+Onion class is an internal error.
 
 ## History shapes, default order, proofs and framing
 
@@ -19,10 +21,11 @@ These passes are Onion code:
 | Purity | a contract clause with an effect (E0106), and the call it points at |
 | Capabilities | a `tool`'s undeclared effect (E0077), unused capability (E0078), bad capability (E0079), and the operands `--plan` shows |
 
-- `-Donion.contractpasses=scala` forces the Scala stand-ins.
 - The Onion code reaches the compiler through `ContractPassHost` and `EffectPassHost`, small
   Scala classes. They hand over the Scala maps' iteration order, so reports come out in the same
   order, and run the effect inference, which purity and capabilities read.
+- `ContractPassesParitySpec` still compares the history shapes and the default order with
+  their old Scala versions, which stay until that spec is removed.
 - The `ensures` guard split (`EnsuresGuardSupport`) never refuses a method, so it has no logic
   to port.
 
@@ -41,8 +44,8 @@ The history-write pass is Onion code:
 - It hands the rest to the solver: a proved history drops its runtime guard, a counterexample goes
   to the replay after code generation.
 - What nothing settles is W0024, with its reason.
-- `-Donion.historywrites=scala` forces the Scala stand-in, `HistoryWritePass`. The Onion code
-  reaches the compiler through `HistoryWriteHost`, a small Scala class.
+- The Onion code reaches the compiler through `HistoryWriteHost`, a small Scala class;
+  `HistoryWritePass` only hands the units to it.
 
 | Check | Result |
 |---|---|

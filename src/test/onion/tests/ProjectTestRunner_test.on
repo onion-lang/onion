@@ -1,0 +1,170 @@
+import {
+  java.io.ByteArrayOutputStream
+  java.io.IOException
+  java.io.PrintStream
+  java.nio.file.Files
+  java.util.ArrayList
+  onion.tools.project.*
+  regression.ProjectSuite
+}
+
+class TestBackendFixture conforms ProjectTestBackend {
+public:
+  val events: ArrayList[String] = new ArrayList[String]()
+  def this {}
+
+  def createWorkspace(build: ProjectBuild, source: ProjectSource): ProjectTestWorkspace {
+    events.add("create:" + source.relative())
+    val root = Files::createTempDirectory(build.paths().root(), "workspace-")
+    return new ProjectTestWorkspace(root, Files::createDirectory(root.resolve("classes")))
+  }
+
+  def compile(_build: ProjectBuild, source: ProjectSource, _workspace: ProjectTestWorkspace): Result[PreparedProjectTest, ProjectTestFailure] {
+    val file = source.relative()
+    events.add("compile:" + file)
+    if file == "tests/a_bad_test.on" {
+      return Result::err(new ProjectTestFailure("Test compilation failed", "tests/a_bad_test.on:1:1: unknown name\n1 error(s)\n"))
+    }
+    if file == "tests/a_broken_test.on" { throw new IOException("compiler unavailable") }
+    return Result::ok(new PreparedProjectTest(file, ""))
+  }
+
+  def invoke(_build: ProjectBuild, _workspace: ProjectTestWorkspace, prepared: PreparedProjectTest): ProgramResult {
+    val file = prepared.className()
+    events.add("invoke:" + file)
+    if file == "tests/alpha_test.on" { System::out.print("hidden-alpha") }
+    if file == "tests/beta_test.on" {
+      System::out.print("beta-out")
+      System::err.print("beta-err")
+      // Simulate a failure without an Onion source location.
+      val cause = new IllegalStateException("boom")
+      cause.setStackTrace(new StackTraceElement[0])
+      return new ProgramResult.Failure("IllegalStateException: boom", cause)
+    }
+    if file == "tests/passing_test.on" {
+      System::out.print("passed-out")
+      System::err.print("passed-err")
+    }
+    if file == "tests/throws_test.on" {
+      System::out.print("before-throw")
+      System::err.print("error-before-throw")
+      throw new IllegalStateException("injected runtime throw")
+    }
+    if file == "tests/failing_test.on" {
+      return new ProgramResult.Failure("AssertionError: primary", new AssertionError("primary"))
+    }
+    return new ProgramResult.Success(null)
+  }
+
+  def cleanup(build: ProjectBuild, source: ProjectSource, workspace: ProjectTestWorkspace): void {
+    events.add("cleanup:" + source.relative())
+    if source.relative() == "tests/failing_test.on" { throw new IOException("cleanup exploded") }
+    new OnionProjectFiles().deleteTree(workspace.root(), build.paths().root())
+  }
+}
+
+record TestOutput(result: TestRunResult, stdout: String, stderr: String, events: List[String])
+
+class ProjectTestRunnerSpec extends ProjectSuite {
+  def execute(names: List[String], verbose: Boolean = false): TestOutput {
+    val paths = createProject()
+    val sources = new ArrayList[ProjectSource]()
+    foreach name in names {
+      val relative = "tests/" + name + "_test.on"
+      sources.add(new ProjectSource(write(paths.root(), relative, ""), relative))
+    }
+    val build = new ProjectBuild(paths, ProjectManifest::load(paths.manifest()), new ProjectLayout([], sources),
+      new BuildState(BuildState::schema(), "fingerprint", ["mainMain"], []), false, ResolvedDependencies::empty())
+    val backend = new TestBackendFixture()
+    val stdout = new ByteArrayOutputStream()
+    val stderr = new ByteArrayOutputStream()
+    try (val out = new PrintStream(stdout, true, "UTF-8")) {
+      try (val err = new PrintStream(stderr, true, "UTF-8")) {
+        val result = new OnionProjectTests().run(backend, build, out, err, verbose)
+        return new TestOutput(result, text(stdout), text(stderr), backend.events)
+      }
+    }
+  }
+
+public:
+  def this {
+    test("derives deterministic summary counts") {
+      val result = new TestRunResult([
+        new TestCaseResult("tests/a_test.on", true, "", "", null, null, 0, null),
+        new TestCaseResult("tests/b_test.on", false, "", "", "boom", null, 0, null),
+        new TestCaseResult("tests/c_test.on", true, "", "", null, null, 0, null)])
+      assertEquals(result.passed(), 2)
+      assertEquals(result.failed(), 1)
+      assert(!result.successful())
+      assert(new TestRunResult([]).successful())
+    }
+
+    test("runs sorted tests sequentially and continues after failure") {
+      val run = execute(["zeta", "beta", "alpha"])
+      val sorted = ["tests/alpha_test.on", "tests/beta_test.on", "tests/zeta_test.on"]
+      assertEquals(run.result().cases().map { c -> c.source() }, sorted)
+      assertEquals(run.result().passed(), 2)
+      assertEquals(run.result().failed(), 1)
+      val events = new ArrayList[String]()
+      foreach name in sorted {
+        foreach action in ["create", "compile", "invoke", "cleanup"] { events.add(action + ":" + name) }
+      }
+      assertEquals(run.events(), events)
+      assertEquals(run.stdout(), "test tests/alpha_test.on ... ok\ntest tests/beta_test.on ... FAILED\nbeta-out\n" +
+        "test tests/zeta_test.on ... ok\n\n3 tests, 2 passed, 1 failed\n")
+      assertEquals(run.stderr(), "beta-err\nerror: tests/beta_test.on: IllegalStateException: boom\n")
+    }
+
+    test("renders compile diagnostics and runs later tests") {
+      val run = execute(["z_good", "a_bad"])
+      assertEquals(run.result().failed(), 1)
+      assert(run.events().contains("invoke:tests/z_good_test.on"))
+      assert(!run.events().contains("invoke:tests/a_bad_test.on"))
+      assertEquals(run.stdout(), "test tests/a_bad_test.on ... FAILED\ntest tests/z_good_test.on ... ok\n\n2 tests, 1 passed, 1 failed\n")
+      assertEquals(run.stderr(), "tests/a_bad_test.on:1:1: unknown name\n1 error(s)\nerror: tests/a_bad_test.on: Test compilation failed\n")
+    }
+
+    test("a compiler exception fails one case and still triggers cleanup") {
+      val run = execute(["b_good", "a_broken"])
+      assertEquals(run.result().failed(), 1)
+      assert(run.events().contains("cleanup:tests/a_broken_test.on"))
+      assert(run.events().contains("invoke:tests/b_good_test.on"))
+      assert(run.stderr().contains("error: tests/a_broken_test.on: Could not prepare test: IOException: compiler unavailable\n"))
+    }
+
+    test("verbose mode preserves line boundaries on both streams") {
+      val run = execute(["passing"], true)
+      assertEquals(run.stdout(), "test tests/passing_test.on ... ok\npassed-out\n\n1 tests, 1 passed, 0 failed\n")
+      assertEquals(run.stderr(), "passed-err\n")
+    }
+
+    test("restores global streams after an exception") {
+      val stdout = System::out
+      val stderr = System::err
+      val run = execute(["throws"])
+      assert(System::out === stdout)
+      assert(System::err === stderr)
+      assertEquals(run.result().failed(), 1)
+      val item = run.result().cases().get(0)
+      assertEquals(item.stdout(), "before-throw")
+      assertEquals(item.stderr(), "error-before-throw")
+      assertEquals(item.failure(), "Could not invoke test: IllegalStateException: injected runtime throw")
+    }
+
+    test("cleanup failure preserves the primary failure") {
+      val run = execute(["failing"])
+      assertEquals(run.result().cases().get(0).failure(),
+        "AssertionError: primary; additionally, could not clean temporary test output: cleanup exploded")
+      assertEquals(run.result().failed(), 1)
+    }
+
+    test("empty test set prints the zero summary") {
+      val run = execute([])
+      assertEquals(run.result(), new TestRunResult([]))
+      assertEquals(run.stdout(), "0 tests, 0 passed, 0 failed\n")
+      assertEquals(run.stderr(), "")
+    }
+  }
+}
+
+new ProjectTestRunnerSpec().run()

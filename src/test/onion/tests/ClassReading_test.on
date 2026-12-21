@@ -1,0 +1,170 @@
+import {
+  java.net.URI
+  java.nio.file.Files
+  java.nio.file.FileSystems
+  java.nio.file.Path
+  java.util.ArrayList
+  java.util.Collections
+  onion.compiler.ClassTable
+  onion.compiler.TypedAST
+  onion.compiler.environment.AsmRefs
+  onion.compiler.environment.ClassFileTable
+  onion.compiler.environment.MemberTypes
+  onion.compiler.environment.OnionClassReading
+  onion.compiler.environment.ReflectionRefs
+  onion.test.FunSuite
+}
+
+class ClassReadingSpec extends FunSuite {
+  val classPath: String = System::getProperty("java.class.path")
+
+  def shown(t: TypedAST.Type?): String {
+    if t == null { return "null" }
+    return t.name()
+  }
+
+  def params(types: TypedAST.TypeParameter[]): String {
+    val result = new ArrayList[String]()
+    foreach t in types {
+      var bound = "-"
+      if t.upperBound().isPresent() { bound = shown(t.upperBound().get()) }
+      val constraints = new ArrayList[String]()
+      foreach c in t.constraints() { constraints.add(c.name()) }
+      result.add(t.name() + "<:" + bound + "{" + String::join(",", constraints) + "}")
+    }
+    return "[" + String::join(",", result) + "]"
+  }
+
+  def arguments(types: TypedAST.Type[]): String {
+    val names = new ArrayList[String]()
+    foreach t in types { names.add(shown(t)) }
+    return String::join(",", names)
+  }
+
+  def render(c: TypedAST.ClassType?): String {
+    if c == null { return "absent" }
+    try { return renderClass(c) }
+    catch error: StackOverflowError { return "stack overflow" }
+  }
+
+  def renderClass(c: TypedAST.ClassType): String {
+    val lines = new ArrayList[String]()
+    lines.add(c.name() + " mod=" + c.modifier() + " iface=" + c.isInterface() + " " + params(c.typeParameters()))
+    val interfaces = new ArrayList[String]()
+    foreach iface in c.interfaces() { interfaces.add(shown(iface)) }
+    lines.add("super " + shown(c.superClass()) + " interfaces " + String::join(",", interfaces))
+    lines.add("members " + String::join(",", c.memberClassNames()) + " permits " + String::join(",", c.javaPermittedSubclassNames()))
+    val members = new ArrayList[String]()
+    foreach m in c.methods() {
+      val defaults = new ArrayList[String]()
+      foreach arg in m.argumentsWithDefaults() {
+        var suffix = ""
+        if arg.defaultValue().isPresent() { suffix = "=" }
+        defaults.add(arg.name() + ":" + shown(arg.argType()) + suffix)
+      }
+      var contract = ""
+      if m is AsmRefs.AsmMethodRef { contract = " contract=" + (m as AsmRefs.AsmMethodRef).contract() }
+      members.add("def " + m.name() + params(m.typeParameters()) + "(" + arguments(m.arguments()) +
+        "): " + shown(m.returnType()) + " mod=" + m.modifier() + " vararg=" + m.isVararg() +
+        " java=" + m.isJavaOrigin() + " [" + String::join(",", defaults) + "]" + contract)
+    }
+    foreach f in c.fields() {
+      members.add("field " + f.name() + ": " + shown(f.`type`()) + " mod=" + f.modifier())
+    }
+    foreach k in c.constructors() {
+      members.add("new" + params(k.typeParameters()) + "(" + arguments(k.getArgs()) +
+        ") mod=" + k.modifier() + " vararg=" + k.isVararg())
+    }
+    Collections::sort(members)
+    lines.addAll(members)
+    return String::join("\n", lines)
+  }
+
+  def collect(names: List[String], dir: Path, pkg: String, runtime: Boolean): void {
+    try (val entries = Files::list(dir)) {
+      val each = entries.iterator()
+      while each.hasNext() {
+        val name = each.next().getFileName().toString()
+        if name.endsWith(".class") && (runtime || (!name.contains("$") && name != "module-info.class")) {
+          names.add(pkg + "." + name.substring(0, name.length() - 6))
+        }
+      }
+    }
+  }
+
+  def classNames(): List[String] {
+    val names = new ArrayList[String]()
+    val jrt = FileSystems::getFileSystem(URI::create("jrt:/"))
+    foreach pkg in ["java/lang", "java/util", "java/util/function", "java/util/stream", "java/io", "java/time"] {
+      collect(names, jrt.getPath("modules/java.base/" + pkg), pkg.replace("/", "."), false)
+    }
+    // The standalone runner loads its runtime from the distribution JAR.
+    val io = this.getClass().getClassLoader().getResource("onion/IO.class")
+    if io.getProtocol() == "file" {
+      collect(names, Path::of(io.toURI()).getParent(), "onion", true)
+    } else {
+      val connection = io.openConnection() as java.net.JarURLConnection
+      connection.setUseCaches(false)
+      try (val jar = connection.getJarFile()) {
+        val each = jar.entries()
+        while each.hasMoreElements() {
+          val name = each.nextElement().getName()
+          if name.startsWith("onion/") && name.endsWith(".class") && name.lastIndexOf("/") == 5 {
+            names.add(name.substring(0, name.length() - 6).replace("/", "."))
+          }
+        }
+      }
+    }
+    Collections::sort(names)
+    return names
+  }
+
+public:
+  def this {
+    test("uses the Onion class reader") {
+      assertEquals(MemberTypes::reader.getClass(), OnionClassReading::class)
+    }
+
+    val names = classNames()
+    test("finds runtime classes to compare") {
+      assert(names.contains("onion.IO"))
+    }
+
+    test("independent tables read each class file alike") {
+      val first = new ClassTable(classPath)
+      val second = new ClassTable(classPath)
+      val unread = new ArrayList[String]()
+      foreach name in names {
+        val a = render(first.loadOrNull(name))
+        val b = render(second.loadOrNull(name))
+        assert(a == b, name)
+        if a == "absent" || a == "stack overflow" { unread.add(name) }
+      }
+      assert(unread.size() * 20 < names.size(), unread.toString())
+    }
+
+    test("independent tables read each class alike through reflection") {
+      val first = new ClassTable(classPath)
+      val second = new ClassTable(classPath)
+      foreach name in ["java.util.HashMap", "java.util.ArrayList", "java.lang.StringBuilder", "java.lang.Integer",
+          "java.util.stream.Collectors", "java.util.Optional", "java.util.concurrent.ConcurrentHashMap",
+          "java.util.function.BiFunction", "onion.Result", "onion.Outcome"] {
+        val klass = Class::forName(name)
+        val a = render(new ReflectionRefs.ReflectClassType(klass, first))
+        val b = render(new ReflectionRefs.ReflectClassType(klass, second))
+        assert(a == b, name)
+      }
+    }
+
+    test("independent tables find the same packages") {
+      val first = new ClassFileTable(classPath)
+      val second = new ClassFileTable(classPath)
+      foreach pkg in ["java.util", "java.util.function", "onion", "onion.compiler", "scala.collection",
+          "org.objectweb.asm", "no.such.pkg", "java.nothing", "org"] {
+        assertEquals(first.packageExists(pkg), second.packageExists(pkg))
+      }
+    }
+  }
+}
+
+new ClassReadingSpec().run()

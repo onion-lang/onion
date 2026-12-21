@@ -9,8 +9,8 @@ import scala.util.boundary.break
 /**
  * Record `copy` sugar (`p.copy()` full clone, `p.copy(y = 9)` partial copy
  * with named arguments) shared between the plain member-call path
- * (`InstanceMethodCallSupport`) and the safe-navigation path
- * (`SafeNavigationTypingSupport`), which differ only in how the resolved
+ * (`OnionInstanceCalls`) and the safe-navigation path
+ * (`OnionSafeNavigations`), which differ only in how the resolved
  * `copy` method is wrapped into a call term (`Call` vs `SafeCall`).
  *
  * The result is `None` when the call is not record-copy sugar (the caller

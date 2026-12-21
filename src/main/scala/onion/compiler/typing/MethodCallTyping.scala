@@ -22,16 +22,18 @@ final class MethodCallTyping(
     onion.reportDuplicateArgument(node, name)
 
   private val methodCallReportingSupport = new MethodCallReportingSupport(bodyContext)
-  private val methodTargetTypingSupport = new MethodTargetTypingSupport(bodyContext)
-  private val memberSelectionResolutionSupport = new MemberSelectionResolutionSupport(typing, bodyContext, this)
-  private val memberSelectionTypingSupport = new MemberSelectionTypingSupport(this)
   private val methodCallFallbackSupport = new MethodCallFallbackSupport(typing, this)
   private val recordCopySupport = new RecordCopySupport(this)
-  private val instanceMethodCallSupport = new InstanceMethodCallSupport(bodyContext, this, methodCallFallbackSupport)
-  private val safeNavigationTypingSupport = new SafeNavigationTypingSupport(bodyContext, this)
-  private val staticMethodCallSupport = new StaticMethodCallSupport(typing, this)
-  private val unqualifiedMethodCallSupport = new UnqualifiedMethodCallSupport(bodyContext, this, methodCallFallbackSupport, staticMethodCallSupport)
-  private val superMethodCallSupport = new SuperMethodCallSupport(bodyContext, this, methodCallFallbackSupport)
+  /** Each kind of call and member reference, typed in Onion (src/main/onion-late/onion/compiler/typing). */
+  private lazy val methodTargets: MethodTargetOps = MemberAccesses.targets(new MethodTargetHost(bodyContext))
+  private lazy val memberSelectionTyping: MemberSelectionTypingOps = MemberAccesses.selections(new MemberSelectionTypingHost(this))
+  private lazy val memberSelections: MemberSelections = MemberSelections.create(new MemberSelectionHost(typing, bodyContext, this))
+  private lazy val safeNavigations: SafeNavigations = SafeNavigations.create(new MemberSelectionHost(typing, bodyContext, this))
+  private lazy val instanceCalls: InstanceCalls = MethodCallParts.instanceCalls(this, bodyContext, methodCallFallbackSupport)
+  private lazy val staticCalls: StaticCalls = MethodCallParts.staticCalls(this)
+  private lazy val superCalls: SuperCalls = MethodCallParts.superCalls(this, bodyContext, methodCallFallbackSupport)
+  private lazy val unqualifiedCalls: UnqualifiedCalls =
+    UnqualifiedCalls.create(new UnqualifiedHost(bodyContext, this, methodCallFallbackSupport, staticCalls))
   private val argumentRetyping = new ArgumentExpectedTypeRetyping(typing, this)
 
   /**
@@ -238,25 +240,25 @@ final class MethodCallTyping(
     node: AST.MethodCall,
     target: Term
   ): Option[ResolvedMethodTarget] =
-    methodTargetTypingSupport.normalizeMethodCallTarget(node, target)
+    targetOf(methodTargets.normalizeMethodCallTarget(node, target))
 
   private[typing] def normalizeSafeMethodCallTarget(
     node: AST.SafeMethodCall,
     target: Term
   ): Option[ResolvedMethodTarget] =
-    methodTargetTypingSupport.normalizeSafeMethodCallTarget(node, target)
+    targetOf(methodTargets.normalizeSafeMethodCallTarget(node, target))
 
   private[typing] def normalizeMemberSelectionTarget(
     node: AST.MemberSelection,
     target: Term
   ): Option[ResolvedMemberSelectionTarget] =
-    memberSelectionResolutionSupport.normalizeMemberSelectionTarget(node, target)
+    Option(memberSelections.normalizeMemberSelectionTarget(node, target))
 
   private[typing] def normalizeSafeMemberSelectionTarget(
     node: AST.SafeMemberSelection,
     target: Term
   ): Option[ResolvedMemberSelectionTarget] =
-    memberSelectionResolutionSupport.normalizeSafeMemberSelectionTarget(node, target)
+    Option(memberSelections.normalizeSafeMemberSelectionTarget(node, target))
 
   private[typing] def resolveMemberSelection(
     node: AST.Node,
@@ -264,7 +266,7 @@ final class MethodCallTyping(
     name: String,
     reportErrorIfMissing: Boolean = true
   ): Option[ResolvedMemberSelection] =
-    memberSelectionResolutionSupport.resolveMemberSelection(node, targetType, name, reportErrorIfMissing)
+    Option(memberSelections.resolveMemberSelection(node, targetType, name, reportErrorIfMissing))
 
   private[typing] def reportMethodNotFound(
     node: AST.Node,
@@ -332,35 +334,54 @@ final class MethodCallTyping(
     methodCallReportingSupport.reportIllegalMethodCall(node, method, name)
 
   def typeMemberSelection(node: AST.MemberSelection, context: LocalContext): Option[Term] =
-    memberSelectionTypingSupport.typeMemberSelection(node, context)
+    Option(memberSelectionTyping.typeMemberSelection(node, context))
 
   /** Quiet probe variant of [[typeMemberSelection]]; see its doc for why. */
   private[typing] def tryMemberSelectionQuiet(node: AST.MemberSelection, context: LocalContext): Option[Term] =
-    memberSelectionTypingSupport.tryMemberSelectionQuiet(node, context)
+    Option(memberSelectionTyping.tryMemberSelectionQuiet(node, context))
 
   def typeMethodCall(node: AST.MethodCall, context: LocalContext, expected: Type = null): Option[Term] =
-    instanceMethodCallSupport.typeMethodCall(node, context, expected)
+    Option(instanceCalls.typeMethodCall(node, context, expected))
 
   private[typing] def typeMethodCallOnObject(node: AST.MethodCall, target: Term, targetType: ObjectType, params: Array[Term], context: LocalContext, expected: Type = null): Option[Term] =
-    instanceMethodCallSupport.typeMethodCallOnObject(node, target, targetType, params, context, expected)
+    Option(instanceCalls.typeMethodCallOnObject(node, target, targetType, params, context, expected))
 
   def typeUnqualifiedMethodCall(node: AST.UnqualifiedMethodCall, context: LocalContext, expected: Type = null): Option[Term] =
-    unqualifiedMethodCallSupport.typeUnqualifiedMethodCall(node, context, expected)
+    Option(unqualifiedCalls.typeUnqualifiedMethodCall(node, context, expected))
 
   private[typing] def mapTypeArgs(typeArgs: List[AST.TypeNode]): Option[Array[Type]] =
     Option(onion.mapTypeArgs(typeArgs))
 
   def typeStaticMemberSelection(node: AST.StaticMemberSelection): Option[Term] =
-    staticMethodCallSupport.typeStaticMemberSelection(node)
+    Option(staticCalls.typeStaticMemberSelection(node))
 
-  def typeClassLiteral(node: AST.ClassLiteral): Option[Term] =
-    staticMethodCallSupport.typeClassLiteral(node)
+  /** `Type::class`: a `Class[Type]` (a generic class is its raw type, as in Java's `List.class`). */
+  def typeClassLiteral(node: AST.ClassLiteral): Option[Term] = {
+    val target = typing.mapFrom(node.typeRef) match {
+      case Some(ct: ClassType) => Some(ct)
+      case Some(other) =>
+        typing.report(INCOMPATIBLE_TYPE, node.typeRef, typing.rootClass, other)
+        None
+      case None => None
+    }
+    target.map { target =>
+      val raw = target match {
+        case applied: AppliedClassType => applied.raw
+        case other => other
+      }
+      val classClass = typing.loadRequired("java.lang.Class")
+      new ClassLiteral(node.location, raw, AppliedClassType(classClass, List(raw)))
+    }
+  }
+
+  private def targetOf(r: Array[AnyRef]): Option[ResolvedMethodTarget] =
+    if (r == null) None else Some(ResolvedMethodTarget(r(0).asInstanceOf[Term], r(1).asInstanceOf[ObjectType]))
 
   def typeStaticMethodCall(node: AST.StaticMethodCall, context: LocalContext, expected: Type = null): Option[Term] =
-    staticMethodCallSupport.typeStaticMethodCall(node, context, expected)
+    Option(staticCalls.typeStaticMethodCall(node, context, expected))
 
   def typeSuperMethodCall(node: AST.SuperMethodCall, context: LocalContext, expected: Type = null): Option[Term] =
-    superMethodCallSupport.typeSuperMethodCall(node, context, expected)
+    Option(superCalls.typeSuperMethodCall(node, context, expected))
 
   private[typing] def typed(node: AST.Expression, context: LocalContext, expected: Type = null): Option[Term] =
     body.typed(node, context, expected)
@@ -485,14 +506,14 @@ final class MethodCallTyping(
    * Returns null if target is null, otherwise accesses the field.
    */
   def typeSafeMemberSelection(node: AST.SafeMemberSelection, context: LocalContext): Option[Term] =
-    safeNavigationTypingSupport.typeSafeMemberSelection(node, context)
+    Option(safeNavigations.typeSafeMemberSelection(node, context))
 
   /**
    * Type a safe method call: expr?.method(args)
    * Returns null if target is null, otherwise calls the method.
    */
   def typeSafeMethodCall(node: AST.SafeMethodCall, context: LocalContext, expected: Type = null): Option[Term] =
-    safeNavigationTypingSupport.typeSafeMethodCall(node, context, expected)
+    Option(safeNavigations.typeSafeMethodCall(node, context, expected))
 
   /**
    * The arguments typed ahead of overload resolution for a call with untyped-parameter

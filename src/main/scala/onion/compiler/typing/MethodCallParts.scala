@@ -12,8 +12,7 @@ import scala.jdk.CollectionConverters.*
 /*
  * Four kinds of call, typed in Onion (`src/main/onion-late/onion/compiler/typing/OnionMethodCalls.on`):
  * `C::m(..)` and `C::f`, a bare call that a static import answers, `super.m(..)`, and `obj.m(..)`.
- * The Scala classes (StaticMethodCallSupport, StaticImportMethodCallSupport,
- * SuperMethodCallSupport, InstanceMethodCallSupport) hand each call over. A term
+ * `MethodCallTyping` hands each call over through the traits below. A term
  * of null means the call failed, its error reported. A Scala `Set[Int]` of argument positions, a
  * `List[AST.Expression]` and a type substitution pass through Onion as `AnyRef`, unread there.
  */
@@ -197,4 +196,11 @@ object MethodCallGlue {
   def accessorMethod(contextClass: ClassDefinition, name: String, argTypes: Array[Type], method: Method): MethodDefinition =
     new MethodDefinition(null, Modifier.PRIVATE | Modifier.SYNTHETIC, contextClass, name, argTypes, method.returnType, null, method.typeParameters)
   def block(statements: Array[ActionStatement]): StatementBlock = new StatementBlock(null, statements.toSeq*)
+}
+
+/** What a fallback lookup answered: a term, nothing to say, or an error already reported. */
+private[typing] enum MethodFallbackLookup[+A] {
+  case Found(value: A)
+  case NotFound
+  case Error
 }

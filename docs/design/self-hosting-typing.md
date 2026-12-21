@@ -74,3 +74,18 @@ enum.
 | Check | Result |
 |---|---|
 | Same class files, errors and warnings as the stand-in | the whole suite with `-Donion.standins=check`: no difference |
+
+## Typing: assignments
+
+`OnionAssignments.on` types every assignment: a local, a bare field name (through `this`,
+or the class for a static field or a top-level `var`), `a[i] = v` on an array or as the
+`set`/`put` call on a `List` or `Map`, `o.f = v` (or the setter `setF(v)`), and `C::f = v`.
+`AssignmentTyping` stays as the stand-in; `-Donion.assignments=scala` forces it.
+
+The check that a `List[E]` variable given another `Iterable[E]` should be declared
+`Iterable[E]` stays in Scala for now, in the `AssignmentTyping` object, and the Onion code
+reaches it through `BodyHost`.
+
+| Check | Result |
+|---|---|
+| Same class files, errors and warnings as the stand-in | the whole suite with `-Donion.standins=check`: no difference |

@@ -6,6 +6,8 @@ from pathlib import Path
 import shutil
 import subprocess
 import tempfile
+import time
+from urllib.error import HTTPError
 from urllib.request import urlopen
 from zipfile import ZipFile
 
@@ -19,6 +21,23 @@ MAIN = Path("src/main")
 FRONTEND = "onion.tools.CompilerFrontend"
 
 
+def download(path):
+    url = "https://repo.maven.apache.org/maven2/" + path
+    for attempt in range(5):
+        try:
+            with urlopen(url, timeout=90) as response:
+                return response.read()
+        except HTTPError as error:
+            if attempt == 4 or error.code not in (429, 500, 502, 503, 504):
+                raise
+            hint = error.headers.get("Retry-After", "")
+            delay = int(hint) if hint.isdigit() else 5 * 2**attempt
+            if delay > 120:
+                raise
+            print(f"HTTP {error.code} fetching {path}, retrying in {delay}s", flush=True)
+            time.sleep(delay)
+
+
 def dependencies(scope, offline):
     CACHE.mkdir(parents=True, exist_ok=True)
     result = []
@@ -30,8 +49,7 @@ def dependencies(scope, offline):
         if not jar.exists():
             if offline:
                 raise SystemExit(f"Missing offline dependency: {jar}")
-            with urlopen("https://repo.maven.apache.org/maven2/" + path, timeout=90) as r:
-                data = r.read()
+            data = download(path)
             if hashlib.sha256(data).hexdigest() != digest:
                 raise SystemExit(f"Unverified download: {path}")
             jar.write_bytes(data)
@@ -147,7 +165,7 @@ def assembly(work, dist):
     result.replace(OUT / result.name)
 
 
-def test_llm(work, compiler, offline):
+def test_llm(work, compiler, offline, locale):
     root = Path("batteries/llm/src")
     classes = work / "llm"
     # The SDK uses a newer slf4j-api, so put the battery dependencies first.
@@ -157,7 +175,7 @@ def test_llm(work, compiler, offline):
     jar = work / "onion-llm.jar"
     run("java", "--limit-modules", "java.base", "-cp", compiler, "onion.tools.OnionJar",
         "cf", jar, "-C", classes, ".", "-C", root / "main/resources", ".")
-    run("java", "-Xss16m", "-cp", cp([jar, *deps]), "onion.tools.OnionCli",
+    run("java", "-Xss16m", *locale, "-cp", cp([jar, *deps]), "onion.tools.OnionCli",
         "test", "--report-xml", OUT / "llm-tests.xml", cwd=root / "test/onion")
     jar = jar.replace(OUT / jar.name)
     # Give dogfood a private file repository, independent of the user's Maven cache.
@@ -204,8 +222,9 @@ def maven_artifacts(work, dist, version, offline):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("task", choices=["build", "dist", "assembly", "maven", "test-onion", "test-bootstrap", "test-java", "test-llm", "test"])
+    parser.add_argument("task", choices=["build", "dist", "assembly", "maven", "release", "update-seed", "test-onion", "test-bootstrap", "test-java", "test-llm", "test"])
     parser.add_argument("--offline", action="store_true")
+    parser.add_argument("--language", choices=["en", "ja"], help="locale for the test JVMs")
     parser.add_argument("--with-maven", action="store_true", help="also verify Maven artifacts after test")
     parser.add_argument("--version", default="0.0.0-local", help="version for local Maven artifacts")
     args = parser.parse_args()
@@ -213,35 +232,41 @@ def main():
         parser.error("--with-maven requires the test task")
     if not maven.valid_version(args.version):
         parser.error("expected X.Y.Z or X.Y.Z-qualifier")
+    locale = [f"-Duser.language={args.language}"] if args.language else []
     os.chdir(ROOT)
     libs = dependencies("compile", args.offline)
     with tempfile.TemporaryDirectory(dir=OUT) as tmp:
         work = Path(tmp)
         build(libs, work)
         dist = OUT / "dist"
-        if args.task == "assembly":
+        if args.task in ("assembly", "release"):
             assembly(work, dist)
-        if args.task == "dist":
+        if args.task in ("dist", "release"):
             run("java", "--limit-modules", "java.base", "-cp", dist / "onion.jar",
                 "onion.tools.OnionJar", "cfM", OUT / "onion-dist.zip", "-C", dist, ".")
-        if args.task == "test-bootstrap":
+        if args.task in ("test-bootstrap", "update-seed"):
             project = ROOT / "src/test/onion"
             classes = work / "bootstrap-tests"
             classes.mkdir()
             run("java", "-cp", dist / "onion.jar", FRONTEND, "-d", classes,
                 "src/TempSuite.on", "tests/BootstrapFixpoint_test.on", cwd=project)
-            run("java", "-Xss16m", "-cp", cp([dist / "onion.jar", classes]),
+            run("java", "-Xss16m", *locale, "-cp", cp([dist / "onion.jar", classes]),
                 "BootstrapFixpoint_testMain", cwd=project)
+        if args.task == "update-seed":
+            # Only replace the seed on explicit request after checking the fixpoint.
+            candidate = work / "onion-seed.jar"
+            shutil.copyfile(dist / "onion.jar", candidate)
+            candidate.replace(SEED)
         # Preserve the original core-suite command for existing scripts.
-        if args.task in ("test-onion", "test-java", "test"):
+        if args.task in ("test-onion", "test-java", "test", "release"):
             # Windows class loaders may hold fixture jars open for the lifetime of the JVM.
             with tempfile.TemporaryDirectory() as repos:
                 options = [f"-Donion.test.repositories={repos}"] if os.name == "nt" else []
-                run("java", "-Xss16m", *options, "-cp", cp([dist / "onion.jar", *dependencies("jdbc", args.offline)]),
+                run("java", "-Xss16m", *locale, *options, "-cp", cp([dist / "onion.jar", *dependencies("jdbc", args.offline)]),
                     "onion.tools.OnionCli",
                     "test", "--report-xml", OUT / "onion-tests.xml", cwd=ROOT / "src/test/onion")
-        if args.task in ("test-llm", "test", "maven"):
-            test_llm(work, dist / "onion.jar", args.offline)
+        if args.task in ("test-llm", "test", "maven", "release"):
+            test_llm(work, dist / "onion.jar", args.offline, locale)
         if args.task == "maven" or args.with_maven:
             maven_artifacts(work, dist, args.version, args.offline)
 

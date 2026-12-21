@@ -1,0 +1,68 @@
+import {
+  java.nio.file.Files
+  regression.ReferenceSuite
+}
+
+class ReleaseChecklistSpec extends ReferenceSuite {
+  val docs: List[String] = ["RELEASING.md", "docs/RELEASING.md", "docs/ja/RELEASING.md"]
+  val secrets: List[String] = ["CENTRAL_USERNAME", "CENTRAL_PASSWORD", "PGP_SECRET", "PGP_PASSPHRASE"]
+
+  def requireInDocs(term: String): void {
+    foreach doc in docs { assert(read(doc).contains(term), doc + " must mention " + term) }
+  }
+
+public:
+  def this {
+    test("the release checklists document workflow_dispatch for protected tags") {
+      requireInDocs("workflow_dispatch")
+      requireInDocs("403")
+    }
+
+    test("the release checklists run both locales") {
+      foreach language in ["en", "ja"] { requireInDocs("build.py test --language " + language) }
+    }
+
+    test("the release checklists locate both local artifacts") {
+      requireInDocs("target/standalone/onion-assembly.jar")
+      requireInDocs("target/standalone/onion-dist.zip")
+    }
+
+    test("the Maven build uses the published group") {
+      val build = read("project/maven.py")
+      assert(build.contains("GROUP = \"org.onion-lang\""))
+      assert(!build.contains("org.onion_lang"))
+    }
+
+    test("docs and batteries never use the unpublished Maven group") {
+      assert(!read("README.md").contains("org.onion_lang:"))
+      foreach directory in ["docs", "batteries"] {
+        try (val paths = Files::walk(repo(directory))) {
+          val iterator = paths.iterator()
+          while iterator.hasNext() {
+            val path = iterator.next()
+            val name = path.toString()
+            if Files::isRegularFile(path) && (name.endsWith(".md") || (directory == "batteries" &&
+                (name.endsWith(".java") || name.endsWith(".on") || name.endsWith(".scala")))) {
+              assert(!Files::readString(path).contains("org.onion_lang:"), name)
+            }
+          }
+        }
+      }
+    }
+
+    test("the checklists document Central Portal credentials and upload") {
+      foreach secret in secrets { requireInDocs(secret) }
+      foreach term in ["org.onion-lang", "central.py upload", "CENTRAL_AUTO_RELEASE", "USER_MANAGED"] {
+        requireInDocs(term)
+      }
+    }
+
+    test("the release workflow reads each secret and runs the uploader") {
+      val workflow = read(".github/workflows/release.yml")
+      foreach secret in secrets { assert(workflow.contains("secrets." + secret), secret) }
+      assert(workflow.contains("project/central.py upload"))
+    }
+  }
+}
+
+new ReleaseChecklistSpec().run()

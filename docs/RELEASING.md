@@ -1,22 +1,15 @@
 # Releasing Onion
 
-Onion uses **git tags** to drive releases. The version is derived automatically
-from the latest tag by [sbt-dynver](https://github.com/sbt/sbt-dynver), so there
-is no manual `version := ...` line to update in `build.sbt`.
+The release version comes from the Git tag pointing at HEAD in a clean checkout.
 
 ## Release checklist
 
 1. **Make sure `main` is green — in both locales.**
    ```bash
-   sbt shutdown && sbt -Duser.language=en testFull
-   sbt shutdown && sbt -Duser.language=ja testFull
+   python3 build.py test --language en
+   python3 build.py test --language ja
    ```
-   Both parts matter. Diagnostics are bilingual, and release CI runs in English while
-   local development is usually `ja_JP`, so a test asserting on message text can pass
-   in one locale and fail in the other. Under sbt 2, `test` delegates to `testQuick`
-   and reports `No tests to run` on an unchanged tree, and `-D` is only picked up by a
-   *freshly started* server — so without `shutdown` and `testFull` this step can look
-   green having run nothing.
+   Run the full suite in each locale to catch differences in diagnostic messages.
 
 2. **Decide the next version.**
    Onion follows [Semantic Versioning](https://semver.org/) with milestone and
@@ -68,8 +61,8 @@ is no manual `version := ...` line to update in `build.sbt`.
 5. **Let CI do the rest.**
    The [release workflow](https://github.com/onion-lang/onion/blob/main/.github/workflows/release.yml) will:
    - run the test suite,
-   - build the fat jar (`sbt assembly`) and the distribution zip (`sbt dist`),
-   - verify the tag matches the sbt-derived version,
+   - build the fat jar (`python3 build.py assembly`) and the distribution zip (`python3 build.py dist`),
+   - verify the release tag points at the checked-out commit,
    - smoke-test the fat jar,
    - generate SHA-256 checksums,
    - create a GitHub Release with the artifacts and auto-generated notes.
@@ -90,7 +83,7 @@ The build compiles `src/main/onion` and `src/main/onion-late` with a compiler ch
 the repository, `bootstrap/seed/onion-seed.jar` ([the bootstrap](design/self-hosting-bootstrap.md)).
 A release does not change it.
 
-- Refresh it with `sbt updateSeed`, in an ordinary pull request, when a source in the build
+- Refresh it with `python3 build.py update-seed`, in an ordinary pull request, when a source in the build
   needs a feature the seed lacks. Drop the workaround in the same pull request.
 - Not urgent otherwise: an old seed keeps working as long as the sources compile with it.
 
@@ -99,12 +92,11 @@ A release does not change it.
 To build the same artifacts locally without creating a release:
 
 ```bash
-sbt "assembly; dist"
+python3 build.py release
 ```
 
-Outputs (sbt 2's default layout nests build products under `target/out/<platform>/<scalaVersion>/<project>/`):
-- `target/out/jvm/scala-3.3.7/onion/onion-<version>.jar` (fat jar)
-- `target/out/jvm/scala-3.3.7/onion/onion-dist-<version>.zip` (distribution archive)
+- `target/standalone/onion-assembly.jar`
+- `target/standalone/onion-dist.zip`
 
 ## Publishing to Maven Central
 
@@ -120,30 +112,18 @@ checksums. Only the Maven groupId is `org.onion-lang`; the packages stay `onion.
 
 ### How it works
 
-- The `publish-central` job of the [release workflow](https://github.com/onion-lang/onion/blob/main/.github/workflows/release.yml) runs after the
-  `release` job, on the same tag. It imports the signing key and runs
-  `sbt centralStage sonaUpload`: `centralStage` checks the version and then runs
-  `publishSigned` for both modules into `target/sona-staging`, and `sonaUpload` (built
-  into sbt 2) zips that directory and uploads it to the Central Portal as one deployment.
-  Signatures come from [sbt-pgp](https://github.com/sbt/sbt-pgp) 2.3.2, the sbt 2 build,
-  which drives the `gpg` binary.
-- **Manual release by default.** `sonaUpload` leaves the deployment validated but not
-  published. Open <https://central.sonatype.com/publishing/deployments> and press
-  **Publish** (or **Drop**). A release on Central is permanent: it can never be deleted or
-  replaced, so the first releases get a human look. When that has gone well a few times,
-  set the repository variable `CENTRAL_AUTO_RELEASE` to `true` (Settings → Secrets and
-  variables → Actions → Variables) and the job runs `sonaRelease` instead, which
-  publishes without waiting.
-- **Without the secrets** the job only prints the notice "Maven Central publishing
-  skipped" and succeeds; the GitHub Release is not affected. If only some of the four
-  secrets are set it fails, so a half-finished setup does not go unnoticed.
-- **Only release versions.** `centralStage`, `publish`, `publishSigned`, `sonaUpload` and
-  `sonaRelease` refuse any version that is not a plain release version (`0.137.0`,
-  `0.138.0-RC1`): sbt-dynver's `+<distance>-<sha>` versions of an untagged commit, the
-  date suffix of a dirty tree and `-SNAPSHOT` all fail before anything is built.
-  `publishM2` and `publishLocal` are not affected.
-- The job builds from the tag's sources with no build cache, and keeps the staged
-  directory as a workflow artifact (`maven-central-vX.Y.Z`) for inspection.
+The `publish-central` job rebuilds both modules from the tag.
+`python3 project/central.py upload vX.Y.Z` requires a clean checkout with HEAD
+at the given release tag and rejects SNAPSHOT versions. It signs each file with
+GPG, verifies the signatures, packages `target/standalone/central-bundle.zip`
+with `onionjar` and sends it through the [Central Portal API](https://central.sonatype.org/publish/publish-portal-api/).
+
+The default is `USER_MANAGED`. After validation choose **Publish** or **Drop**
+in the [Central Portal](https://central.sonatype.com/publishing/deployments).
+Publication is permanent. Only the repository variable `CENTRAL_AUTO_RELEASE=true`
+enables automatic publication. The job skips publishing when all four secrets
+are missing and fails when only some are present. The workflow retains the signed
+bundle as an artifact.
 
 ### One-time setup
 
@@ -189,17 +169,10 @@ checksums. Only the Maven groupId is `org.onion-lang`; the packages stay `onion.
 
 ### Local dry run
 
-The same staging runs locally and uploads nothing. On a release tag (or after
-`set ThisBuild / version := "0.0.0-dryrun"`), with a throwaway key in a temporary
-`GNUPGHOME` and its passphrase in `PGP_PASSPHRASE`:
-
-```bash
-sbt centralStage sonaBundle
-```
-
-`target/sona-staging/org/onion-lang/` then holds both modules and
-`target/sona-bundle/bundle.zip` is exactly what `sonaUpload` would send. On Windows,
-point sbt-pgp at Git's gpg: `set Global / PgpKeys.gpgCommand := "C:/Program Files/Git/usr/bin/gpg.exe"`.
+Run `python3 build.py maven` to check unsigned artifacts. To test signing,
+check out a release tag, configure GPG and `PGP_PASSPHRASE`, and run
+`python3 project/central.py bundle vX.Y.Z` with that tag. The command creates
+`target/standalone/central-bundle.zip` locally without uploading it.
 
 ### Depending on the artifacts
 

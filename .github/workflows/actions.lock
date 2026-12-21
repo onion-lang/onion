@@ -23,8 +23,8 @@ workflows:
         - 'actions/checkout@v4.4.0'
         - 'actions/setup-java@v4.9.1'
         - 'actions/upload-artifact@v4.6.2'
-        - 'sbt/setup-sbt@v1.5.16'
     '.github/workflows/scala.yml':
+        - 'actions/cache@v4.3.0'
         - 'actions/checkout@v4.4.0'
         - 'actions/setup-java@v4.9.1'
         - 'sbt/setup-sbt@v1.5.16'

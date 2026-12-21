@@ -42,26 +42,21 @@ jobs:
           else
             TAG="${GITHUB_REF_NAME}"
           fi
-          case "$TAG" in
-            v[0-9]*) ;;
-            *) echo "Release tag must start with 'v' followed by a digit: $TAG" >&2; exit 1 ;;
-          esac
+          if ! [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[a-zA-Z0-9]+(\.[a-zA-Z0-9]+)*)?$ ]] || [[ "${TAG^^}" == *SNAPSHOT* ]]; then
+            echo "Expected vX.Y.Z or vX.Y.Z-qualifier" >&2
+            exit 1
+          fi
           echo "tag=$TAG" >> "$GITHUB_OUTPUT"
           echo "release tag: $TAG"
-      - name: Install sbt
-        uses: sbt/setup-sbt@v1.5.16
       - name: Checkout
         uses: actions/checkout@v4.4.0
         with:
-          # sbt-dynver derives the version from the tag history, so the full
-          # history (and existing tags) must be present.
           fetch-depth: 0
       - name: Setup JDK
         uses: actions/setup-java@v4.9.1
         with:
           distribution: 'temurin'
           java-version: '21'
-          cache: 'sbt'
       - name: Release only what main already contains
         # A manual run can start from any branch. Only a commit reachable from `main`
         # (which only merged, gated PRs reach) may be released or tagged.
@@ -85,8 +80,6 @@ jobs:
               -f "sha=${GITHUB_SHA}"
             git fetch --tags --force
           fi
-          # sbt-dynver reads the checked-out commit's tags, so point HEAD at
-          # the tag we just created before resolving the version.
           git checkout -q "$TAG"
       - name: Release only a tag that main already contains
         # Checked again after the checkout above: a manual run may name an existing tag, and a
@@ -110,11 +103,7 @@ jobs:
       - name: Resolve version
         id: version
         run: |
-          # sbt can emit ANSI control sequences even with -error, so disable
-          # formatting and strip any residual escapes, then take the last line
-          # that looks like a version number.
-          RAW="$(sbt -Dsbt.log.noformat=true -Dsbt.color=false -error 'print version' 2>/dev/null)"
-          VERSION="$(printf '%s\n' "$RAW" | sed -E 's/\x1b\[[0-9;?]*[A-Za-z]//g' | grep -E '^[0-9]+\.[0-9]+' | tail -1)"
+          VERSION="$(python3 project/central.py version '${{ steps.tag.outputs.tag }}')"
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
           echo "resolved version: $VERSION"
       - name: Verify tag matches version
@@ -127,23 +116,14 @@ jobs:
             echo "Tag version ($TAG_VERSION) does not match build version ($VERSION)" >&2
             exit 1
           fi
-      - name: Test
-        env:
-          SBT_OPTS: "-Xmx10G -XX:+UseG1GC -Xss16m"
-        run: sbt test
-      - name: Build artifacts
-        env:
-          SBT_OPTS: "-Xmx10G -XX:+UseG1GC -Xss16m"
-        run: sbt "assembly; dist"
+      - name: Test and build artifacts
+        run: python3 build.py release --language en
       - name: Collect artifacts
         run: |
           VERSION="${{ steps.version.outputs.version }}"
           mkdir -p release-artifacts
-          OUT_DIR="target/out/jvm/scala-3.3.7/onion"
-          FAT_JAR="$OUT_DIR/onion-${VERSION}.jar"
-          test -f "$FAT_JAR"
-          cp "$FAT_JAR" "release-artifacts/onion-${VERSION}.jar"
-          cp "$OUT_DIR/onion-dist-${VERSION}.zip" "release-artifacts/onion-dist-${VERSION}.zip"
+          cp target/standalone/onion-assembly.jar "release-artifacts/onion-${VERSION}.jar"
+          cp target/standalone/onion-dist.zip "release-artifacts/onion-dist-${VERSION}.zip"
       - name: Generate checksums
         run: |
           cd release-artifacts
@@ -214,13 +194,6 @@ jobs:
           else
             echo "available=true" >> "$GITHUB_OUTPUT"
           fi
-      - name: Install sbt
-        if: steps.secrets.outputs.available == 'true'
-        uses: sbt/setup-sbt@v1.5.16
-        with:
-          # No build caches in this job (here or in setup-java below): what goes to
-          # Central, permanently, is built from the tag's sources from scratch.
-          disk-cache: false
       - name: Checkout the release tag
         if: steps.secrets.outputs.available == 'true'
         uses: actions/checkout@v4.4.0
@@ -248,17 +221,10 @@ jobs:
       - name: Stage, sign and upload
         if: steps.secrets.outputs.available == 'true'
         env:
-          SBT_OPTS: "-Xmx6G -XX:+UseG1GC -Xss16m"
-          AUTO_RELEASE: ${{ vars.CENTRAL_AUTO_RELEASE }}
+          CENTRAL_AUTO_RELEASE: ${{ vars.CENTRAL_AUTO_RELEASE }}
         run: |
-          # centralStage refuses any version that is not a clean release version, then
-          # runs publishSigned for both artifacts into target/sona-staging.
-          if [ "$AUTO_RELEASE" = "true" ]; then UPLOAD=sonaRelease; else UPLOAD=sonaUpload; fi
-          echo "version: ${{ needs.release.outputs.version }}, upload command: $UPLOAD"
-          # One ;-separated command: the sbt 2 client joins separate arguments with spaces,
-          # which glued the alias tail and the upload into one invalid command.
-          sbt -v "centralStage; $UPLOAD"
-          if [ "$UPLOAD" = "sonaUpload" ]; then
+          python3 project/central.py upload '${{ needs.release.outputs.tag }}'
+          if [ "$CENTRAL_AUTO_RELEASE" != "true" ]; then
             echo "::notice title=Maven Central deployment awaiting release::${{ needs.release.outputs.tag }} is uploaded and validated. Release it at https://central.sonatype.com/publishing/deployments (Publish), or Drop it."
           fi
       - name: Keep the staged bundle
@@ -266,5 +232,5 @@ jobs:
         uses: actions/upload-artifact@v4.6.2
         with:
           name: maven-central-${{ needs.release.outputs.tag }}
-          path: target/sona-staging
+          path: target/standalone/central-bundle.zip
           if-no-files-found: ignore

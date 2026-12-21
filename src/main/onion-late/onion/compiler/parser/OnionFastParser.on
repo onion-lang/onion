@@ -511,13 +511,13 @@ private:
   /** Turn the deepest failure reached (or, failing that, the next unconsumed token) into a
    *  CollectedError, and clear the furthest-failure state for the next recovery round. */
   def snapshotError(): void {
-    val kinds = new ArrayList[Object]()
+    val kinds = new ArrayList[JInteger]()
     if furthestFoundImage != null {
       foreach k: JInteger in expectedKinds { kinds.add(k) }
-      collectedErrors.add(new OnionParser.CollectedError(furthestLine, furthestColumn, slot(furthestFoundImage), scala.jdk.javaapi.CollectionConverters::asScala(kinds).toList()))
+      collectedErrors.add(new OnionParser.CollectedError(furthestLine, furthestColumn, slot(furthestFoundImage), kinds))
     } else {
       val t = peek(1)
-      collectedErrors.add(new OnionParser.CollectedError(t.beginLine, t.beginColumn, t.image, scala.jdk.javaapi.CollectionConverters::asScala(kinds).toList()))
+      collectedErrors.add(new OnionParser.CollectedError(t.beginLine, t.beginColumn, t.image, kinds))
     }
     furthestPos = -1
     furthestLine = -1
@@ -3923,7 +3923,7 @@ private:
     var parsed: AST.Expression? = null
     try {
       val t = sub.term()
-      parsed = OnionParser::withWidth(t, sub.requireEnd())
+      parsed = Interpolation::withWidth(t, sub.requireEnd())
     } catch e: Exception {
       parsed = null
     }
@@ -4018,7 +4018,7 @@ private:
         recordExpected(K::INTEGER)
         throw fail()
       }
-      width = OnionParser::interpolationWidth(image(1), neg)
+      width = Interpolation::interpolationWidth(image(1), neg)
       next()
     }
     val k = kind(1)

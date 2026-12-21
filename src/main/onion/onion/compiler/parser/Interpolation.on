@@ -1,0 +1,30 @@
+module onion.compiler.parser
+
+import {
+  onion.compiler.AST
+  java.util.ArrayList
+}
+
+/** Both parsers lower interpolation widths to the same padding call (#1966). */
+final class Interpolation {
+public:
+  static def interpolationWidth(image: String, negative: Boolean): Int {
+    try {
+      val width = JInteger::parseInt(image.replace("_", ""))
+      return if negative { -width } else { width }
+    } catch e: NumberFormatException {
+      return 0
+    }
+  }
+
+  static def withWidth(expr: AST.Expression, width: Int): AST.Expression {
+    if width == 0 { return expr }
+    val loc = expr.location()
+    val strings = new AST.TypeNode(loc, new AST.ReferenceType("onion.Strings", true), false)
+    val args = new ArrayList[AST.Expression]()
+    args.add(new AST.Addition(loc, new AST.StringLiteral(loc, ""), expr))
+    args.add(new AST.IntegerLiteral(loc, Math::abs(width), false))
+    return new AST.StaticMethodCall(loc, strings, if width > 0 { "padLeft" } else { "padRight" },
+      args, new ArrayList[AST.TypeNode]())
+  }
+}

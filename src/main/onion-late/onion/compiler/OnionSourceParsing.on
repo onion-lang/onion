@@ -88,7 +88,7 @@ final class OnionSourceParsing {
       if parser.hasErrors() {
         foreach error in CollectionConverters::asJava(parser.getCollectedErrors()) {
           val context = SourceContext::at(sourceText, error.line(), error.column())
-          val kinds = CollectionConverters::asJava(error.expectedKinds())
+          val kinds = error.expectedKinds()
           val message = syntaxErrorMessage(error.found(), ExpectedTokenFormatter::formatKinds(kinds, JJOnionParserConstants::tokenImage), context.context(), context.sourceLine(),
             context.precedingText(), context.followingText(), ExpectedTokenFormatter::formatAllKinds(kinds, JJOnionParserConstants::tokenImage))
           problems.add(error(name, new Location(error.line(), error.column()), message))

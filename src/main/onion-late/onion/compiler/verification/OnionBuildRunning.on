@@ -23,10 +23,8 @@ import {
  *     the solver found, the method called, the history checked on the field before and after;
  *   - the round-trip a `Shape` owes: `parse(print(v))` reads `v` back for each sample.
  *
- * It answers as `ClosedPredicatePhase`, `HistoryReproPhase` and `ShapeContractPhase`, whose
- * Scala bodies stay as the stand-in for a compiler built without this class
- * (docs/design/self-hosting-bootstrap.md, "late sources"). Those phases still decide what may
- * run (only code without outside effects) and how long the build waits for it.
+ * It answers for the build-time contract checks (`OnionContractChecks.on`), which decide
+ * what may run (only code without outside effects) and how long the build waits for it.
  */
 final class OnionBuildRunning conforms BuildRunning {
 public:

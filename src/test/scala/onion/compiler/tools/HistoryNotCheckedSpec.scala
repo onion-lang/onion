@@ -12,8 +12,8 @@ import org.scalatest.funspec.AnyFunSpec
 class HistoryNotCheckedSpec extends AnyFunSpec {
   private final case class Outcome(errors: Seq[String], w24: Seq[String])
 
-  private def compile(src: String): Outcome = {
-    val config = CompilerConfig(Seq("."), null, "UTF-8", "", 10, warningLevel = WarningLevel.On, contracts = ContractMode.Check)
+  private def compile(src: String, mode: ContractMode = ContractMode.Check): Outcome = {
+    val config = CompilerConfig(Seq("."), null, "UTF-8", "", 10, warningLevel = WarningLevel.On, contracts = mode)
     val r = new OnionCompiler(config).compileDetailed(Seq(new StreamInputSource(() => new StringReader(src), "H.on")))
     Outcome(r.diagnostics.errors.flatMap(_.errorCode),
       r.diagnostics.warnings.filter(_.category.code == "W0024").map(_.message))
@@ -52,6 +52,13 @@ class HistoryNotCheckedSpec extends AnyFunSpec {
       assert(o.errors.isEmpty, o.toString)
       assert(o.w24.size == 1, o.toString)
       assert(o.w24.head.contains("tick") && o.w24.head.contains("t >= old(t)") && o.w24.head.contains("Long"), o.toString)
+    }
+
+    it("also reports the unsupported field type when runtime guards are enabled") {
+      val src = clock("Long", "0L", "1L", "  def tick(): void { t = t + 1L }")
+      val o = compile(src, ContractMode.Runtime)
+      assert(o.errors.isEmpty, o.toString)
+      assert(o.w24.size == 1 && o.w24.head.contains("Clock.tick") && o.w24.head.contains("Long"), o.toString)
     }
 
     it("names an Int method whose body the solver does not model") {

@@ -1,0 +1,175 @@
+module onion
+
+import {
+  java.io.File
+  java.io.IOException
+  java.io.InputStream
+  java.nio.charset.StandardCharsets
+  java.util.Arrays
+}
+
+/**
+ * External process execution for scripting.
+ *
+ * Usage:
+ *   val out = Proc::run("git", "status", "--short")   // capture stdout
+ *   val code = Proc::exec("make", "build")            // inherit IO, exit code
+ *   val r = Proc::capture("ls", "missing")            // status + stdout + stderr
+ *   if r.failed() { IO::println(r.stderr()) }
+ *
+ * Each command runs directly via `ProcessBuilder`: a single string containing
+ * shell syntax (pipes, redirection, &&, ...) is passed to the OS as one literal argument,
+ * not interpreted by a shell. To use shell syntax, pass it explicitly:
+ * Proc::capture("sh", "-c", "ls | wc -l").
+ */
+final class Proc {
+public:
+  /** Full result of a finished process. */
+  final class Result {
+    val exitStatus: Int
+    val output: String
+    val errors: String
+
+    internal def this(status: Int, stdout: String, stderr: String) {
+      this.exitStatus = status
+      this.output = stdout
+      this.errors = stderr
+    }
+
+  public:
+    def status(): Int = exitStatus
+    def stdout(): String = output
+    def stderr(): String = errors
+    def succeeded(): Boolean = exitStatus == 0
+    def failed(): Boolean = exitStatus != 0
+
+    override def toString(): String = "Proc.Result(status=" + exitStatus + ")"
+  }
+
+  // ========== Capture ==========
+
+  /**
+   * Runs a command and captures exit status, stdout and stderr.
+   * Never throws on non-zero exit; inspect the Result instead.
+   */
+  static def capture(command: String...): Result = captureIn(null, command)
+
+  /** Like capture, but runs in the given working directory. */
+  static def captureIn(dir: String?, command: String...): Result {
+    val builder = processBuilder(dir, command)
+    try {
+      val process = builder.start()
+      // The child gets an empty stdin; left open, a command that reads it (cat, sort)
+      // would wait forever
+      process.getOutputStream().close()
+      // Drain stderr on a separate thread so a full pipe buffer on either
+      // stream cannot deadlock the child process
+      val errStream = process.getErrorStream()
+      var err = ""
+      val errReader = new Thread(() -> { err = readAllOrEmpty(errStream) })
+      errReader.start()
+      val out = readAll(process.getInputStream())
+      errReader.join()
+      return new Result(process.waitFor(), out, err)
+    } catch e: IOException {
+      throw failedToRun(command, e)
+    } catch e: InterruptedException {
+      throw interrupted(command, e)
+    }
+  }
+
+  // ========== Convenience ==========
+
+  /**
+   * Runs a command and returns its stdout (trailing newline stripped).
+   * Throws RuntimeException including stderr when the exit status is non-zero.
+   */
+  static def run(command: String...): String = runIn(null, command)
+
+  /** Like run, but executes in the given working directory. */
+  static def runIn(dir: String?, command: String...): String {
+    val result = captureIn(dir, command)
+    if result.failed() {
+      val reason = if result.stderr().isEmpty() { "" } else { ": " + result.stderr().strip() }
+      throw new RuntimeException("Proc: " + Arrays::toString(command) + " exited with " + result.status() + reason)
+    }
+    return stripTrailingNewline(result.stdout())
+  }
+
+  /**
+   * Runs a command with stdin/stdout/stderr inherited from this process
+   * (output goes straight to the console) and returns the exit status.
+   */
+  static def exec(command: String...): Int = execIn(null, command)
+
+  /** Like exec, but executes in the given working directory. */
+  static def execIn(dir: String?, command: String...): Int {
+    val builder = processBuilder(dir, command).inheritIO()
+    try {
+      // The child writes to the same handles directly, bypassing System.out/err; flush
+      // what this script printed first (e.g. a prompt without a newline) so the two
+      // outputs appear in the order they were produced.
+      System::out.flush()
+      System::err.flush()
+      return builder.start().waitFor()
+    } catch e: IOException {
+      throw failedToRun(command, e)
+    } catch e: InterruptedException {
+      throw interrupted(command, e)
+    }
+  }
+
+private:
+  def this { }
+
+  // ========== Helpers ==========
+
+  static def processBuilder(dir: String?, command: String[]?): ProcessBuilder {
+    if command == null || command.length == 0 {
+      throw new IllegalArgumentException("Proc: command must not be empty")
+    }
+    val builder = new ProcessBuilder(command)
+    if dir != null { builder.directory(workingDirectory(dir)) }
+    return builder
+  }
+
+  /**
+   * The working directory for a *In call, checked up front: ProcessBuilder reports a missing
+   * one as "Cannot run program ...", which blames the program instead of the directory.
+   */
+  static def workingDirectory(dir: String): File {
+    val file = new File(dir)
+    if !file.exists() {
+      throw new RuntimeException("Proc: working directory does not exist: " + dir)
+    }
+    if !file.isDirectory() {
+      throw new RuntimeException("Proc: working directory is not a directory: " + dir)
+    }
+    return file
+  }
+
+  static def failedToRun(command: String[], e: IOException): RuntimeException =
+    new RuntimeException("Proc: failed to run " + Arrays::toString(command) + ": " + e.getMessage(), e)
+
+  static def interrupted(command: String[], e: InterruptedException): RuntimeException {
+    Thread::currentThread().interrupt()
+    return new RuntimeException("Proc: interrupted while running " + Arrays::toString(command), e)
+  }
+
+  static def readAll(input: InputStream): String = new String(input.readAllBytes(), StandardCharsets::UTF_8)
+
+  /** Like `readAll`, but a stream that cannot be read is empty. */
+  static def readAllOrEmpty(input: InputStream): String {
+    try {
+      return readAll(input)
+    } catch e: IOException {
+      return ""
+    }
+  }
+
+  static def stripTrailingNewline(s: String): String {
+    if s.endsWith("\r\n") { return s.substring(0, s.length() - 2) }
+    if s.endsWith("\n") { return s.substring(0, s.length() - 1) }
+    return s
+  }
+}

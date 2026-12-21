@@ -36,9 +36,6 @@ class EffectCoverageSpec extends ReferenceSuite {
 
   def library(): TreeSet[String] {
     val names = new TreeSet[String]()
-    foreach file in filesIn("src/main/java/onion", ".java") {
-      names.add(file.getFileName().toString().replace(".java", ""))
-    }
     foreach file in filesIn("src/main/onion/onion", ".on") {
       foreach line in Files::readAllLines(file) {
         if line.trim() == "module onion" { names.add(file.getFileName().toString().replace(".on", "")) }
@@ -61,8 +58,8 @@ public:
   def this {
     test("every typeclass is in the table") {
       val names = new TreeSet[String]()
-      foreach file in filesIn("src/main/java/onion/typeclass", ".java") {
-        names.add("typeclass." + file.getFileName().toString().replace(".java", ""))
+      foreach file in filesIn("src/main/onion/onion/typeclass", ".on") {
+        names.add("typeclass." + file.getFileName().toString().replace(".on", ""))
       }
       assert(names.contains("typeclass.Numeric"))
       covered(names, classified(false))

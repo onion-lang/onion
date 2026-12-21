@@ -1,13 +1,12 @@
 # Self-hosting — plan and findings
 
-The compiler and tools are written in Onion. The Java runtime remains part of
-the JVM build. The tests and the build itself (`build.on`) are Onion too, so a
-JDK is all a build needs.
+The compiler, the runtime library, the tools, the tests and the build itself
+(`build.on`) are written in Onion. A JDK is all a build needs.
 
 See [the current bootstrap](self-hosting-bootstrap.md) for the build order and
 [the endgame](self-hosting-endgame.md) for verification. The following notes
 document the original plan and findings at each step. References to Scala
-implementations, temporary stand-ins and parity tests describe those snapshots.
+and Java implementations, temporary stand-ins and parity tests describe those snapshots.
 
 ## Plan
 

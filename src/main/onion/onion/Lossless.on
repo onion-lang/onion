@@ -1,0 +1,55 @@
+module onion
+
+/**
+ * A value together with the residue of the text it was read from, and the shape that
+ * read it (issues #362, #363).
+ *
+ * The pair is what makes L2, `print(parse(t)) == t`, achievable. The shape reference is
+ * what makes the pair a lens: `edit` focuses an update on the value, `render` reassembles
+ * text through the residue, and everything the update did not touch (comments, spacing,
+ * key order, other values' spellings) survives byte for byte.
+ *
+ *   val r   = file"app.conf".readLossless(Server::cfg()).get()
+ *   val out = r.edit { v -> v.copy(port = 9090) }.render()
+ *   // diff app.conf out  ->  one changed line
+ */
+final class Lossless[T] {
+  val current: T
+  val rest: Residue
+  val shape: Shape[T]
+  // Text the shape never saw, put back in front on render: the byte order mark that
+  // file(p).readLossless strips before parsing, as read(shape) does (#3213).
+  val prefix: String
+
+  def this(value: T, residue: Residue, shape: Shape[T], prefix: String) {
+    this.current = value
+    this.rest = residue
+    this.shape = shape
+    this.prefix = prefix
+  }
+
+  /** The same pair, rendering with `prefix` in front of the shape's text. */
+  internal static def prefixed[T](r: Lossless[T], prefix: String): Lossless[T] =
+    new Lossless[T](r.current, r.rest, r.shape, prefix + r.prefix)
+
+public:
+  def this(value: T, residue: Residue, shape: Shape[T]): this(value, residue, shape, "") { }
+
+  def value(): T = current
+
+  def residue(): Residue = rest
+
+  /** The same residue around a new value: the heart of an edit-and-write-back. */
+  def withValue(newValue: T): Lossless[T] = new Lossless[T](newValue, rest, shape, prefix)
+
+  /** Focuses an update on the value: `r.edit { v -> v.copy(port = 9090) }`. */
+  def edit(update: T -> T): Lossless[T] = withValue(update.call(current))
+
+  /**
+   * Renders through the residue: unchanged parts reproduce exactly, edited values
+   * re-render in place. Rendering an unedited pair returns the original text (L2).
+   */
+  def render(): String = prefix + shape.printLossless(current, rest)
+
+  override def toString(): String = "Lossless(" + current + ")"
+}

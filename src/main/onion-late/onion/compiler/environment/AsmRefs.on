@@ -21,6 +21,7 @@ import {
   org.objectweb.asm.ClassReader
   org.objectweb.asm.Opcodes
   org.objectweb.asm.Type as AsmType
+  org.objectweb.asm.tree.AnnotationNode
   org.objectweb.asm.tree.ClassNode
   org.objectweb.asm.tree.FieldNode
   org.objectweb.asm.tree.MethodNode
@@ -365,6 +366,14 @@ public:
         permitted = MemberTypes::reader.permittedSubclassNames(node)
       }
       return permitted!!
+    }
+
+    override def isCompiledRecord(): Boolean {
+      if node.superName == "java/lang/Record" { return true }
+      if node.visibleAnnotations != null {
+        foreach item in node.visibleAnnotations { if (item as AnnotationNode).desc == "Lonion/OnionRecordMarker;" { return true } }
+      }
+      return false
     }
 
     override synchronized def memberClassNames(): List[String] {

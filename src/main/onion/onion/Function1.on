@@ -1,0 +1,6 @@
+module onion
+
+/** The function type `A -> R`: a lambda with 1 parameter. */
+interface Function1[A, R] {
+  def call(arg: A): R
+}

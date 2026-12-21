@@ -1,0 +1,268 @@
+module onion
+
+import {
+  java.sql.Connection
+  java.sql.Driver
+  java.sql.DriverManager
+  java.sql.PreparedStatement
+  java.sql.ResultSet
+  java.sql.SQLException
+  java.util.ArrayList
+  java.util.Collection
+  java.util.LinkedHashMap
+  java.util.List
+  java.util.Map
+  java.util.Properties
+  java.util.ServiceLoader
+}
+
+/**
+ * SQL databases, over JDBC.
+ *
+ * The driver is not bundled — it is whatever the project declares:
+ *
+ *   [dependencies]
+ *   "org.postgresql:postgresql" = "42.7.3"
+ *
+ * Usage:
+ *   val db = Db::connect("jdbc:postgresql://localhost/app", "user", "secret")
+ *   val rows = db.query("SELECT id, name FROM users WHERE age > ?", 18)
+ *   foreach row in rows { IO::println(row["name"]) }
+ *   db.close()
+ *
+ * Values are always *bound*, never pasted into the SQL. `db.query("… WHERE name =
+ * ?", name)` is safe with any name; building that string by concatenation is how SQL
+ * injection happens, and this API gives no way to do it by accident.
+ */
+final class Db {
+public:
+  /** What a transaction body is. One method, so an Onion lambda converts to it. */
+  interface Work {
+    def run(conn: Conn): void
+  }
+
+  // ========== Connecting ==========
+
+  static def connect(url: String?): Conn = connect(url, null, null)
+
+  static def connect(url: String?, user: String?, password: String?): Conn {
+    if url == null || !url.startsWith("jdbc:") {
+      throw new IllegalArgumentException("Db: a JDBC URL must start with \"jdbc:\", got " + url)
+    }
+    val properties = new Properties()
+    if user != null { properties.setProperty("user", user) }
+    if password != null { properties.setProperty("password", password) }
+    try {
+      return new Conn(open(url, properties), url)
+    } catch e: SQLException {
+      throw new RuntimeException("Db: could not connect to " + url + " (" + e.getMessage() + ")", e)
+    }
+  }
+
+  // ========== Connection ==========
+
+  /** One open database connection. Not safe to share between threads. */
+  final class Conn conforms AutoCloseable {
+    val connection: Connection
+    val url: String
+    var transactionDepth: Int = 0
+
+    internal def this(connection: Connection, url: String) {
+      this.connection = connection
+      this.url = url
+    }
+
+  public:
+    /**
+     * Runs a query and returns every row as a Map from column label to value, in the
+     * order the columns were selected.
+     *
+     * @param params bound in order to the `?` placeholders.
+     */
+    def query(sql: String, params: Object? ...): List[Map[String, Object]] {
+      try (val statement = prepare(sql, params); val results = statement.executeQuery()) {
+        return readAll(results, sql)
+      } catch e: SQLException {
+        throw failure("query", sql, e)
+      }
+    }
+
+    /** The first row, or null when there are none. */
+    def queryOne(sql: String, params: Object? ...): Map[String, Object] {
+      val rows = query(sql, params)
+      val none: Map[String, Object]? = null
+      return if rows.isEmpty() { none as Map[String, Object] } else { rows[0] }
+    }
+
+    /** The first column of the first row, or null. What a COUNT or a MAX wants. */
+    def queryValue(sql: String, params: Object? ...): Object {
+      try (val statement = prepare(sql, params); val results = statement.executeQuery()) {
+        val value: Object? = if results.next() { results.getObject(1) } else { null }
+        return value as Object
+      } catch e: SQLException {
+        throw failure("query", sql, e)
+      }
+    }
+
+    /** Runs an INSERT, UPDATE, DELETE or DDL statement; returns rows affected. */
+    def update(sql: String, params: Object? ...): Int {
+      try (val statement = prepare(sql, params)) {
+        return statement.executeUpdate()
+      } catch e: SQLException {
+        throw failure("update", sql, e)
+      }
+    }
+
+    /**
+     * Runs the body in a transaction: commits when it returns, rolls back when it
+     * throws, and rethrows either way.
+     *
+     * There is no `begin`/`commit` pair to forget. A body that throws between a manual
+     * pair leaves the connection holding an open transaction, and the next unrelated
+     * statement joins it.
+     *
+     * Nested calls (a body that calls `transaction` again on the same `Conn`) join the
+     * outermost transaction instead of committing early: only the outermost call touches
+     * autocommit or issues `commit`/`rollback`, so a failure anywhere in the nest rolls
+     * back everything, including work an inner call already returned from.
+     */
+    def transaction(work: Work?): void {
+      if work == null { throw new IllegalArgumentException("Db: work must not be null") }
+      if transactionDepth > 0 {
+        transactionDepth++
+        try {
+          work.run(this)
+        } finally {
+          transactionDepth--
+        }
+        return
+      }
+      var previous = false
+      try {
+        previous = connection.getAutoCommit()
+        connection.setAutoCommit(false)
+      } catch e: SQLException {
+        throw new RuntimeException("Db: could not begin a transaction on " + url +
+          " (" + e.getMessage() + ")", e)
+      }
+      transactionDepth = 1
+      try {
+        work.run(this)
+        connection.commit()
+      } catch failure: Throwable {
+        try {
+          connection.rollback()
+        } catch rollbackFailure: SQLException {
+          // The rollback failing must not replace the reason we are rolling back.
+          failure.addSuppressed(rollbackFailure)
+        }
+        if failure is RuntimeException || failure is Error { throw failure }
+        throw new RuntimeException("Db: transaction failed on " + url +
+          " (" + failure.getMessage() + ")", failure)
+      } finally {
+        transactionDepth = 0
+        try {
+          connection.setAutoCommit(previous)
+        } catch e: SQLException {
+          // The connection is on its way out; the original outcome stands.
+        }
+      }
+    }
+
+    def isClosed(): Boolean {
+      try {
+        return connection.isClosed()
+      } catch e: SQLException {
+        return true
+      }
+    }
+
+    /** Idempotent. */
+    def close(): void {
+      try {
+        connection.close()
+      } catch e: SQLException {
+        // Closing an already-broken connection is not a failure worth handling.
+      }
+    }
+
+  private:
+    def prepare(sql: String, params: Object?[]?): PreparedStatement throws SQLException {
+      if params != null {
+        for var i = 0; i < params.length; i++ {
+          // A JDBC driver binds a whole collection to one `?`: `IN (?)` with
+          // [1, 2, 3] then matches nothing, and no one finds out (#3565).
+          if params[i] is Collection {
+            throw new IllegalArgumentException(
+              "Db: parameter " + (i + 1) + " is a List, but one ? takes one value." +
+                " Pass the values as separate arguments, and write one ? per" +
+                " element for IN (?, ?, ?): " + sql)
+          }
+        }
+      }
+      val statement = connection.prepareStatement(sql)
+      if params != null {
+        for var i = 0; i < params.length; i++ { statement.setObject(i + 1, params[i]) }
+      }
+      return statement
+    }
+
+    static def failure(what: String, sql: String, e: SQLException): RuntimeException =
+      new RuntimeException("Db: " + what + " failed (" + e.getMessage() + "): " + sql, e)
+
+    static def readAll(results: ResultSet, sql: String): List[Map[String, Object]] throws SQLException {
+      val meta = results.getMetaData()
+      val labels = new ArrayList[String]()
+      foreach i in 1..meta.getColumnCount() {
+        // The label, not the name: it is what honours `SELECT x AS y`.
+        val label = meta.getColumnLabel(i)
+        if labels.contains(label) {
+          // Silently keeping one of them would lose a column the query asked
+          // for, and the caller would never find out. Say so instead.
+          throw new IllegalStateException(
+            "Db: two columns are both labelled \"" + label +
+              "\", so a row cannot be a Map — alias one with AS: " + sql)
+        }
+        labels.add(label)
+      }
+      val rows = new ArrayList[Map[String, Object]]()
+      while results.next() {
+        val row = new LinkedHashMap[String, Object]()
+        for var i = 0; i < labels.size(); i++ { row.put(labels[i], results.getObject(i + 1)) }
+        rows.add(row)
+      }
+      return rows
+    }
+  }
+
+private:
+  def this { }
+
+  /**
+   * Opens a connection, falling back past `DriverManager` when it comes up empty.
+   *
+   * DriverManager only offers drivers its *caller* can see. A driver pulled in through
+   * a project's `[dependencies]` is loaded by Onion's own classpath loader, not the one
+   * that loaded this class, so DriverManager reports "No suitable driver" for a driver
+   * that is demonstrably present — the exact case this class exists to serve. The
+   * fallback asks the context classloader directly.
+   */
+  static def open(url: String, properties: Properties): Connection throws SQLException {
+    try {
+      return DriverManager::getConnection(url, properties)
+    } catch first: SQLException {
+      val loader = Thread::currentThread().getContextClassLoader()
+      if loader == null { throw first }
+      foreach driver: Driver in ServiceLoader::load(Driver::class, loader) {
+        try {
+          if !driver.acceptsURL(url) { continue }
+          val connection = driver.connect(url, properties)
+          if connection != null { return connection }
+        } catch e: SQLException {
+          // Try the next driver; report the original failure if none work.
+        }
+      }
+      throw first
+    }
+  }
+}

@@ -1,0 +1,362 @@
+module onion.llm
+
+import {
+  com.anthropic.client.AnthropicClient
+  com.anthropic.client.okhttp.AnthropicOkHttpClient
+  com.anthropic.core.JsonValue
+  com.anthropic.core.ObjectMappers
+  com.anthropic.errors.AnthropicException
+  com.anthropic.errors.AnthropicInvalidDataException
+  com.anthropic.errors.AnthropicIoException
+  com.anthropic.errors.AnthropicRetryableException
+  com.anthropic.errors.AnthropicServiceException
+  com.anthropic.errors.CredentialResolutionException
+  com.anthropic.errors.NoCredentialsException
+  com.anthropic.models.beta.messages.BetaJsonOutputFormat
+  com.anthropic.models.beta.messages.BetaMessage
+  com.anthropic.models.beta.messages.BetaOutputConfig
+  com.anthropic.models.beta.messages.MessageCreateParams
+  java.net.URI
+  java.util.Arrays
+  java.util.LinkedHashMap
+  java.util.Locale
+  java.util.concurrent.ConcurrentHashMap
+}
+
+/**
+ * An immutable Claude client description, made by `Llm::claude()`. Every builder method
+ * returns a new `Claude` and leaves the receiver unchanged, so a base client (say, with a
+ * system prompt) can be shared and specialised. Building is effect-free; only `ask` and
+ * `text` call the API.
+ *
+ * Each call goes to the Messages API (beta endpoint, non-streaming) and checks the response in
+ * this order: `stop_reason` "refusal" is `LlmError.Refusal`; "max_tokens" (or
+ * "model_context_window_exceeded") is `LlmError.Truncated`; otherwise the answer is the text of
+ * the text blocks, thinking blocks skipped. HTTP errors are `LlmError.Api`, no response at all
+ * is `LlmError.Transport`. The SDK's default retries (with backoff, for 429 and 5xx and
+ * connection failures) run before any of these is reported.
+ *
+ * Credentials resolve the way `AnthropicOkHttpClient.fromEnv()` resolves them:
+ * `ANTHROPIC_API_KEY` (or `ANTHROPIC_AUTH_TOKEN`), else an `ant auth login` profile.
+ * `ANTHROPIC_BASE_URL` is honoured too; `baseUrl` overrides it. With no credentials at all the
+ * SDK still sends the request, unauthenticated, and the API's answer comes back as
+ * `LlmError.Api` 401 `authentication_error`.
+ */
+final class Claude {
+public:
+  /** The model a client starts with. */
+  static val DEFAULT_MODEL: String = "claude-opus-5-5"
+  /** The `output_config.effort` a client starts with. */
+  static val DEFAULT_EFFORT: String = "medium"
+  /** The `max_tokens` a client starts with. */
+  static val DEFAULT_MAX_TOKENS: Int = 16000
+  /** The beta header that gates the `fallbacks: "default"` request parameter. */
+  static val FALLBACK_BETA: String = "server-side-fallback-2026-07-01"
+
+private:
+  static val EFFORTS: List[String] = List::of("low", "medium", "high", "xhigh", "max")
+
+  /**
+   * One SDK client per (base URL, explicit key), shared for the life of the JVM, as the SDK
+   * intends: it keeps a connection pool, so later calls reuse the TLS/HTTP/2 connection. Never
+   * closed, on purpose: closing evicts the pooled HTTP/2 connection, and OkHttp finishes that
+   * shutdown on a background thread that may still be loading classes after an Onion script has
+   * returned and its class loader has been closed (a NoClassDefFoundError on stderr at exit).
+   * OkHttp's own threads are daemons, so an open client does not keep the JVM alive.
+   */
+  static val CLIENTS: ConcurrentHashMap[List[String], AnthropicClient] = new ConcurrentHashMap[List[String], AnthropicClient]()
+
+  val modelId: String
+  val effortLevel: String
+  val tokenLimit: Int
+  val systemPrompt: String?  // null: no system prompt
+  val withFallbacks: Boolean
+  val url: String?           // null: from the environment, else the SDK default
+  val key: String?           // null: from the environment / profile
+
+  def this(model: String, effort: String, maxTokens: Int, system: String?, fallbacks: Boolean, baseUrl: String?, apiKey: String?) {
+    this.modelId = model
+    this.effortLevel = effort
+    this.tokenLimit = maxTokens
+    this.systemPrompt = system
+    this.withFallbacks = fallbacks
+    this.url = baseUrl
+    this.key = apiKey
+  }
+
+  internal static def defaults(): Claude =
+    new Claude(DEFAULT_MODEL, DEFAULT_EFFORT, DEFAULT_MAX_TOKENS, null, true, null, null)
+
+public:
+  // ------------------------------------------------------------------ builder steps
+
+  /**
+   * Uses another model, by its API id (e.g. "claude-sonnet-5-5").
+   *
+   * @throws IllegalArgumentException if the id is null or blank
+   */
+  def model(model: String?): Claude {
+    if model == null || model.isBlank() { throw new IllegalArgumentException("Claude.model: model id is null or blank") }
+    return new Claude(model, effortLevel, tokenLimit, systemPrompt, withFallbacks, url, key)
+  }
+
+  /**
+   * Sets `output_config.effort`: "low", "medium" (the default), "high", "xhigh" or "max".
+   * Thinking depth follows effort; the battery never sends a `thinking` parameter (Claude
+   * Opus 5.5 rejects disabling it or giving it a token budget).
+   *
+   * @throws IllegalArgumentException for any other value
+   */
+  def effort(effort: String?): Claude {
+    val e = if effort == null { "" } else { effort.trim().toLowerCase(Locale::ROOT) }
+    if !EFFORTS.contains(e) {
+      throw new IllegalArgumentException("Claude.effort: expected one of " + EFFORTS + ", got " +
+        (if effort == null { "null" } else { "'" + effort + "'" }))
+    }
+    return new Claude(modelId, e, tokenLimit, systemPrompt, withFallbacks, url, key)
+  }
+
+  /**
+   * Sets `max_tokens`, the cap on the output (thinking included). A response that reaches it is
+   * `LlmError.Truncated`.
+   *
+   * @throws IllegalArgumentException if not positive
+   */
+  def maxTokens(maxTokens: Int): Claude {
+    if maxTokens <= 0 { throw new IllegalArgumentException("Claude.maxTokens: must be positive, got " + maxTokens) }
+    return new Claude(modelId, effortLevel, maxTokens, systemPrompt, withFallbacks, url, key)
+  }
+
+  /** Sets the system prompt; null removes it. */
+  def system(system: String?): Claude =
+    new Claude(modelId, effortLevel, tokenLimit, system, withFallbacks, url, key)
+
+  /**
+   * Turns the server-side refusal fallback on (the default) or off. When on, the request
+   * carries `fallbacks: "default"` with the `FALLBACK_BETA` beta header, so a request a safety
+   * classifier declines is re-run server-side on Anthropic's recommended fallback model instead
+   * of coming back as a refusal.
+   */
+  def fallbacks(enabled: Boolean): Claude =
+    new Claude(modelId, effortLevel, tokenLimit, systemPrompt, enabled, url, key)
+
+  /**
+   * Sends requests to another base URL (a proxy, a gateway, or a local fake in tests) instead
+   * of `https://api.anthropic.com`.
+   *
+   * @throws IllegalArgumentException if it is not an absolute http or https URL
+   */
+  def baseUrl(url: String?): Claude {
+    if url == null { throw new IllegalArgumentException("Claude.baseUrl: url is null") }
+    val uri = parsed(url)
+    val scheme = if uri.getScheme() == null { "" } else { uri.getScheme().toLowerCase(Locale::ROOT) }
+    if !(scheme == "http" || scheme == "https") || uri.getHost() == null {
+      throw new IllegalArgumentException("Claude.baseUrl: expected an absolute http(s) URL, got " + url)
+    }
+    return new Claude(modelId, effortLevel, tokenLimit, systemPrompt, withFallbacks, url, key)
+  }
+
+  /**
+   * Uses this API key instead of resolving credentials from the environment. Prefer the
+   * environment (`ANTHROPIC_API_KEY` or `ant auth login`): a key in a script is a key in
+   * version control.
+   *
+   * @throws IllegalArgumentException if the key is null or blank
+   */
+  def apiKey(key: String?): Claude {
+    if key == null || key.isBlank() { throw new IllegalArgumentException("Claude.apiKey: key is null or blank") }
+    return new Claude(modelId, effortLevel, tokenLimit, systemPrompt, withFallbacks, url, key)
+  }
+
+  // ------------------------------------------------------------------ accessors
+
+  /** The model id requests are sent to. */
+  def model(): String = modelId
+
+  /** The `output_config.effort` sent with each request. */
+  def effort(): String = effortLevel
+
+  /** The `max_tokens` sent with each request. */
+  def maxTokens(): Int = tokenLimit
+
+  /** Whether the server-side refusal fallback is requested. */
+  def fallbacksEnabled(): Boolean = withFallbacks
+
+  // ------------------------------------------------------------------ calls
+
+  /**
+   * Asks for an answer of the given shape: the shape's JSON Schema is sent as the
+   * structured-output format (`output_config.format`), and the answer is read back with
+   * `shape.parse`. An answer that does not read is `LlmError.Invalid`, carrying every defect
+   * and the raw text.
+   *
+   * @throws IllegalArgumentException if the shape has no JSON Schema (only a `shape name = json`
+   *         shape has one), or the prompt is null: both programming errors, reported where they
+   *         were written, before any request
+   */
+  def ask[T](shape: Shape[T]?, prompt: String?): Result[T, LlmError] {
+    if shape == null { throw new IllegalArgumentException("Claude.ask: shape is null") }
+    if !shape.hasJsonSchema() {
+      throw new IllegalArgumentException("Claude.ask: shape " + shape.describe() +
+        " has no JSON Schema; declare it as `shape name = json`")
+    }
+    val answer = call(required("ask", prompt), schemaOf(shape.jsonSchema()))
+    if answer.isErr() { return Result::err(answer.getError()) }
+    val raw = answer.get()
+    val read = shape.parse(raw)
+    if read.isOk() { return Result::ok(read.get()) }
+    return Result::err(new LlmError.Invalid(read.defects(), raw))
+  }
+
+  /** Asks for a free-text answer. */
+  def text(prompt: String?): Result[String, LlmError] = call(required("text", prompt), null)
+
+  override def toString(): String =
+    "Claude(model=" + modelId + ", effort=" + effortLevel + ", maxTokens=" + tokenLimit +
+      ", fallbacks=" + (if withFallbacks { "default" } else { "off" }) +
+      (if systemPrompt == null { "" } else { ", system=set" }) +
+      (if url == null { "" } else { ", baseUrl=" + url }) + ")"
+
+private:
+  // ------------------------------------------------------------------ internals
+
+  static def required(method: String, prompt: String?): String {
+    if prompt == null { throw new IllegalArgumentException("Claude." + method + ": prompt is null") }
+    return prompt
+  }
+
+  static def parsed(url: String): URI {
+    try { return URI::create(url) }
+    catch e: IllegalArgumentException { throw new IllegalArgumentException("Claude.baseUrl: not a URL: " + url, e) }
+  }
+
+  /** The shape's schema text as the SDK's JSON values, key order kept. */
+  static def schemaOf(json: String): Map[String, JsonValue] {
+    val out = new LinkedHashMap[String, JsonValue]()
+    try {
+      val read = ObjectMappers::jsonMapper().readValue(json, LinkedHashMap::class)
+      foreach entry in (read as Map[String, Object]).entrySet() { out.put(entry.getKey(), JsonValue::from(entry.getValue())) }
+    } catch e: Exception {
+      throw new IllegalStateException("Claude.ask: the shape's JSON Schema is not a JSON object: " + json, e)
+    }
+    return out
+  }
+
+  internal def params(prompt: String, schema: Map[String, JsonValue]?): MessageCreateParams {
+    val output = BetaOutputConfig::builder().effort(BetaOutputConfig.Effort::of(effortLevel))
+    if schema != null {
+      output.format(BetaJsonOutputFormat::builder()
+        .schema(BetaJsonOutputFormat.Schema::builder().putAllAdditionalProperties(schema).build())
+        .build())
+    }
+    val p = MessageCreateParams::builder()
+      .model(modelId)
+      .maxTokens(tokenLimit as Long)
+      .outputConfig(output.build())
+      .addUserMessage(prompt)
+    if systemPrompt != null { p.system(systemPrompt!!) }
+    if withFallbacks {
+      p.addBeta(FALLBACK_BETA)
+      p.fallbacksDefault()
+    }
+    return p.build()
+  }
+
+  def client(): AnthropicClient {
+    val id = new String[2]
+    id[0] = url as String
+    id[1] = key as String
+    return CLIENTS.computeIfAbsent(Arrays::asList(id), (k) -> {
+      val b = AnthropicOkHttpClient::builder().fromEnv()
+      if url != null { b.baseUrl(url!!) }
+      if key != null { b.apiKey(key!!) }
+      b.build()
+    })
+  }
+
+  /** One request: the answer's text, or why there is none. */
+  def call(prompt: String, schema: Map[String, JsonValue]?): Result[String, LlmError] {
+    val request = params(prompt, schema)
+    try { return read(client().beta().messages().create(request)) }
+    // An error status. A 4xx needs another request; the SDK has already retried 429 and 5xx.
+    catch e: AnthropicServiceException { return Result::err(api(e)) }
+    catch e: AnthropicIoException { return Result::err(transport("connection failed", e)) }
+    catch e: AnthropicRetryableException { return Result::err(transport("request failed", e)) }
+    catch e: NoCredentialsException { return Result::err(noCredentials(e)) }
+    catch e: CredentialResolutionException { return Result::err(noCredentials(e)) }
+    catch e: AnthropicInvalidDataException { return Result::err(transport("unreadable response", e)) }
+    catch e: AnthropicException { return Result::err(transport("client error", e)) }
+  }
+
+  static def noCredentials(e: Throwable): LlmError =
+    transport("no credentials: set ANTHROPIC_API_KEY or run `ant auth login`", e)
+
+  /** Reads a response: stop_reason first, content only after. */
+  static def read(message: BetaMessage): Result[String, LlmError] {
+    val stop = if message.stopReason().isPresent() { message.stopReason().get().asString() } else { "" }
+    if stop == "refusal" {
+      var category: String? = null
+      var explanation: String? = null
+      if message.stopDetails().isPresent() {
+        val details = message.stopDetails().get()
+        if details.category().isPresent() { category = details.category().get().asString() }
+        if details.explanation().isPresent() { explanation = details.explanation().get() }
+      }
+      return failed(new LlmError.Refusal(category as String, explanation as String))
+    }
+    val text = textOf(message)
+    if stop == "max_tokens" || stop == "model_context_window_exceeded" {
+      return failed(new LlmError.Truncated(stop, text))
+    }
+    return Result::ok(text)
+  }
+
+  static def failed(error: LlmError): Result[String, LlmError] = Result::err(error)
+
+  /** The concatenated text blocks; thinking (and any other) blocks are skipped. */
+  static def textOf(message: BetaMessage): String {
+    val b = new StringBuilder()
+    foreach block in message.content() {
+      if block.text().isPresent() { b.append(block.text().get().text()) }
+    }
+    return b.toString()
+  }
+
+  static def api(e: AnthropicServiceException): LlmError {
+    val status = e.statusCode()
+    val error = errorObject(e)
+    val `type` = if e.errorType().isPresent() { e.errorType().get().asString() } else { textAt(error, "type") ?: "unknown" }
+    val given: String? = e.getMessage()
+    return new LlmError.Api(status, `type`, textAt(error, "message") ?: (given ?: "HTTP " + status), status == 429 || status >= 500)
+  }
+
+  static def textAt(error: Map[?, ?]?, name: String): String? {
+    if error == null { return null }
+    val found: Object? = error.get(name)
+    return if found is String { found as String } else { null }
+  }
+
+  /** The `error` object of an API error body, or null if the body has none. */
+  static def errorObject(e: AnthropicServiceException): Map[?, ?]? {
+    try {
+      val body: Object? = e.body().convert(Object::class)
+      if body is Map {
+        val error: Object? = (body as Map[?, ?]).get("error")
+        if error is Map { return error as Map[?, ?] }
+      }
+    } catch ignored: RuntimeException {
+      // a non-JSON body: fall back to the exception's own message
+    }
+    return null
+  }
+
+  static def transport(what: String, e: Throwable): LlmError {
+    var detail: String? = e.getMessage()
+    var cause: Throwable? = e.getCause()
+    while (detail == null || detail.isEmpty()) && cause != null {
+      detail = cause.getMessage()
+      cause = cause.getCause()
+    }
+    return new LlmError.Transport(if detail == null || detail.isEmpty() { what } else { what + ": " + detail }, e)
+  }
+}

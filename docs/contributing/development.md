@@ -36,12 +36,7 @@ onion/
 ├── src/
 │   ├── main/
 │   │   ├── onion/           # Trees, scanner, standard library and other early sources
-│   │   ├── onion-late/      # Compiler phases, CLI entry points and other late sources
-│   │   └── java/            # Java runtime library
-│   │       └── onion/
-│   │           ├── Function0.java - Function10.java
-│   │           ├── IO.java
-│   │           └── ...
+│   │   └── onion-late/      # Compiler phases, CLI entry points and other late sources
 │   └── test/
 │       ├── onion/
 │       │   ├── src/         # Shared test helpers

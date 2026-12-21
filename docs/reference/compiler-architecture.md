@@ -24,7 +24,7 @@ Source Code (.on files)
 
 ## Implementation
 
-- **Implementation**: Onion, with Java for parts of the runtime
+- **Implementation**: Onion, the runtime library included
 - **Parser**: handwritten recursive descent
 - **Bytecode Library**: ASM 9.8
 - **Build**: `build.on`, an Onion script that the checked-in seed compiler runs
@@ -289,7 +289,7 @@ The build script is `build.on`. It needs only a JDK and writes to `target/standa
 ### Self-hosting
 
 The seed in `bootstrap/seed/onion-seed.jar` compiles `src/main/onion` first.
-After Java builds the runtime, the seed compiles
+The seed then compiles
 `src/main/onion-late` against the resulting classes. The new compiler recompiles
 `src/main/onion`. Run `./build.on test-bootstrap` to check that the
 compiler reproduces both trees' class files byte for byte.

@@ -12,6 +12,7 @@ import {
   onion.compiler.CompilerConfig
   onion.compiler.JsonShapeComponents
   onion.compiler.Location
+  onion.compiler.OnionAstScans
   onion.compiler.ScalarConversion
   onion.compiler.ScalarConversions
   onion.compiler.SemanticError
@@ -1325,7 +1326,7 @@ private:
         all.add(if declaration.typeParametersList().isEmpty() { m } else { AST::genericOver(m, declaration.typeParametersList()) })
       }
       // A record's own methods need the same body-level rewriting a class's sections get.
-      val newSections = rewriteAccessSections(declaration.sectionsList())
+      val newSections = rewriteAccessSections(checkedConstruction(written))
       // A component default is an expression like a parameter default: `do[M]` in it needs
       // the same desugaring (#3224).
       val newArgs = rewriteDefaults(written.argsList())
@@ -1336,6 +1337,50 @@ private:
       typeParamsInScope = savedNames
       dictScope = savedDicts
     }
+  }
+
+  /**
+   * A record body's `def this { ... }` names no parameters: it runs in the canonical
+   * constructor, over the components, before they are stored. It becomes the primary
+   * constructor, with the stores after the written block. Only the first is taken, and not
+   * one with a `return`, which would skip the stores: typing reports the rest (E0089).
+   */
+  def checkedConstruction(host: AST.RecordDeclaration): List[AST.AccessSection] {
+    var found = host.argsList().isEmpty()
+    val sections = new ArrayList[AST.AccessSection]()
+    foreach section in host.sectionsList() {
+      val members = new ArrayList[AST.MemberDeclaration]()
+      foreach member in section.membersList() {
+        if !found && isBareConstructor(member) {
+          found = true
+          members.add(canonicalConstructor(host, member as AST.ConstructorDeclaration))
+        } else {
+          members.add(member)
+        }
+      }
+      sections.add(new AST.AccessSection(section.location(), section.modifiers(), members))
+    }
+    return sections
+  }
+
+  static def isBareConstructor(member: AST.MemberDeclaration): Boolean {
+    if !(member is AST.ConstructorDeclaration) { return false }
+    val c = member as AST.ConstructorDeclaration
+    return c.argsList().isEmpty() && c.superInitsList().isEmpty() && !c.selfDelegation() &&
+      !new OnionAstScans().containsReturn(c.block())
+  }
+
+  static def canonicalConstructor(host: AST.RecordDeclaration, written: AST.ConstructorDeclaration): AST.ConstructorDeclaration {
+    val elements = new ArrayList[AST.BlockElement]()
+    elements.add(written.block())
+    foreach component in host.argsList() {
+      val at = component.location()
+      elements.add(new AST.Assignment(at,
+        new AST.MemberSelection(at, new AST.CurrentInstance(at), component.name()), new AST.Id(at, component.name())))
+    }
+    val block = new AST.BlockExpression(written.block().location(), elements, null)
+    return new AST.ConstructorDeclaration(written.location(), written.modifiers(), host.argsList(), written.superInitsList(),
+      block, false, true, 0)
   }
 
   /**

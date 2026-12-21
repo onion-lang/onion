@@ -1,0 +1,478 @@
+module onion
+
+import {
+  java.io.IOException
+  java.net.ConnectException
+  java.net.NoRouteToHostException
+  java.net.URI
+  java.net.URLEncoder
+  java.net.UnknownHostException
+  java.net.http.HttpClient
+  java.net.http.HttpConnectTimeoutException
+  java.net.http.HttpRequest
+  java.net.http.HttpResponse
+  java.net.http.HttpTimeoutException
+  java.nio.channels.UnresolvedAddressException
+  java.nio.charset.StandardCharsets
+  java.time.Duration
+  java.util.ArrayList
+  java.util.List
+  javax.net.ssl.SSLHandshakeException
+}
+
+/**
+ * HTTP client utilities for Onion programs.
+ * All methods are static; call them qualified, e.g. `Http::get(url)`
+ * (Http is not in the default static import set).
+ * For a request that needs its own method, headers, body or timeout and must report
+ * the status, build it with `Http::request(method, url)` (see `Request`).
+ */
+final class Http {
+  static val client: HttpClient = HttpClient::newBuilder()
+    .connectTimeout(Duration::ofSeconds(30))
+    .followRedirects(HttpClient.Redirect::NORMAL)
+    .build()
+
+public:
+  // ========== Simple GET ==========
+
+  /** Performs a GET request and returns the response body. */
+  static def get(url: String?): String throws Exception {
+    if url == null { return "" }
+    return fetch(to(url).GET()).body()
+  }
+
+  /**
+   * Performs a GET request with custom headers.
+   * Headers are provided as alternating key-value pairs: ["Header1", "Value1", "Header2", "Value2"]
+   */
+  static def get(url: String?, headers: List[?]?): String throws Exception {
+    if url == null { return "" }
+    return fetch(addHeaders(to(url).GET(), headers)).body()
+  }
+
+  // ========== Simple POST ==========
+
+  /** Performs a POST request with the given body. */
+  static def post(url: String?, body: String?): String throws Exception {
+    if url == null { return "" }
+    return fetch(to(url).POST(text(body ?: ""))).body()
+  }
+
+  /** Performs a POST request with JSON body. */
+  static def postJson(url: String?, jsonBody: String?): String throws Exception {
+    if url == null { return "" }
+    return fetch(to(url).header("Content-Type", "application/json").POST(text(jsonBody ?: "{}"))).body()
+  }
+
+  /** Performs a POST request with custom headers. */
+  static def post(url: String?, body: String?, headers: List[?]?): String throws Exception {
+    if url == null { return "" }
+    return fetch(addHeaders(to(url).POST(text(body ?: "")), headers)).body()
+  }
+
+  // ========== Response with Status ==========
+
+  /**
+   * Response object containing status code, body, and headers. Read them with
+   * `status()`, `body()` and `headers()`; in Onion, `r.status`
+   * calls the same method (#2738).
+   */
+  class Response {
+    val statusCode: Int
+    val content: String?
+    val headerLines: List[String]?
+
+  public:
+    def this(status: Int, body: String?, headers: List[String]?) {
+      this.statusCode = status
+      this.content = body
+      this.headerLines = headers
+    }
+
+    /** The status code. */
+    def status(): Int = statusCode
+
+    /** The response body. */
+    def body(): String = content as String
+
+    /** The raw header lines. */
+    def headers(): List[String] = headerLines as List[String]
+
+    def isOk(): Boolean = statusCode >= 200 && statusCode < 300
+
+    def isError(): Boolean = statusCode >= 400
+
+    /**
+     * The first value of the named response header, compared case-insensitively,
+     * or null when the response has no such header.
+     */
+    def header(name: String?): String {
+      val absent: String? = null
+      val lines = headerLines
+      if name == null || lines == null { return absent as String }
+      var i = 0
+      while i + 1 < lines.size() {
+        if name.equalsIgnoreCase(lines[i]) { return lines[i + 1] }
+        i += 2
+      }
+      return absent as String
+    }
+
+    /** The status and the body's size in UTF-8 bytes, e.g. `Http.Response(200, 29 bytes)` (#3301). */
+    override def toString(): String {
+      val size = (content ?: "").getBytes(StandardCharsets::UTF_8).length
+      return "Http.Response(" + statusCode + ", " + size + " bytes)"
+    }
+  }
+
+  /** Performs a GET request and returns a Response object. */
+  static def getResponse(url: String?): Response throws Exception {
+    if url == null { return noResponse() }
+    return toResponse(fetch(to(url).GET()))
+  }
+
+  /** Performs a POST request and returns a Response object. */
+  static def postResponse(url: String?, body: String?): Response throws Exception {
+    if url == null { return noResponse() }
+    return toResponse(fetch(to(url).POST(text(body ?: ""))))
+  }
+
+  /**
+   * Performs a GET request with custom headers and returns a Response object.
+   * Headers are alternating names and values, as for `get(url, headers)`.
+   */
+  static def getResponse(url: String?, headers: List[?]?): Response throws Exception {
+    if url == null { return noResponse() }
+    return toResponse(fetch(addHeaders(to(url).GET(), headers)))
+  }
+
+  /**
+   * Performs a POST request with custom headers and returns a Response object.
+   * Headers are alternating names and values, as for `post(url, body, headers)`.
+   */
+  static def postResponse(url: String?, body: String?, headers: List[?]?): Response throws Exception {
+    if url == null { return noResponse() }
+    return toResponse(fetch(addHeaders(to(url).POST(text(body ?: "")), headers)))
+  }
+
+  // ========== Request Builder ==========
+
+  /**
+   * Starts building a request with any method, headers, body and timeout:
+   *
+   *   val res = Http::request("POST", url)
+   *     .header("content-type", "application/json")
+   *     .body(json)
+   *     .timeoutSeconds(120)
+   *     .send()                    // Result[Http.Response, Http.HttpFailure]
+   *
+   * Building is effect-free; only `send()` (and `sendOrThrow()`) touches the network.
+   * The method is sent as written (HTTP methods are case-sensitive; use upper case).
+   *
+   * Throws IllegalArgumentException if the method is not a valid HTTP method token,
+   * or the URL is not an absolute http/https URL.
+   */
+  static def request(method: String?, url: String?): Request {
+    if method == null || method.isEmpty() {
+      throw new IllegalArgumentException("Http::request: method is null or empty")
+    }
+    if url == null { throw new IllegalArgumentException("Http::request: url is null") }
+    // Validate now, so a bad method or URL fails where it was written, not at send().
+    to(url).method(method, HttpRequest.BodyPublishers::noBody())
+    return new Request(method, url, new ArrayList[String](), null, 0L)
+  }
+
+  /**
+   * An immutable HTTP request description, made by `Http::request(method, url)`.
+   * Every builder method returns a new Request and leaves the receiver unchanged, so
+   * a base request (say, with authentication headers) can be shared and extended.
+   */
+  final class Request {
+    val verb: String
+    val address: String
+    val headerPairs: List[String] // alternating names and values
+    val content: String?          // null: no body
+    val timeout: Long             // milliseconds; 0: no per-request timeout
+
+    internal def this(method: String, url: String, headers: List[String], body: String?, timeoutMillis: Long) {
+      this.verb = method
+      this.address = url
+      this.headerPairs = headers
+      this.content = body
+      this.timeout = timeoutMillis
+    }
+
+  public:
+    /** The HTTP method, as given to `Http::request`. */
+    def method(): String = verb
+
+    /** The request URL. */
+    def url(): String = address
+
+    /**
+     * Adds a header. A name given twice is sent twice (nothing is replaced).
+     *
+     * Throws IllegalArgumentException if the name or value is null, or the JDK
+     * HTTP client does not allow setting that header (e.g. Host, Content-Length).
+     */
+    def header(name: String?, value: String?): Request {
+      if name == null { throw new IllegalArgumentException("Http.Request.header: name is null") }
+      if value == null {
+        throw new IllegalArgumentException("Http.Request.header: value of '" + name + "' is null")
+      }
+      HttpRequest::newBuilder().header(name, value) // validates name and value
+      val next: List[String] = new ArrayList[String](headerPairs)
+      next.add(name)
+      next.add(value)
+      return new Request(verb, address, next, content, timeout)
+    }
+
+    /**
+     * Adds headers given as alternating names and values: `["Name1", "Value1", ...]`.
+     *
+     * Throws IllegalArgumentException if the list has an odd length or holds a null.
+     */
+    def headers(pairs: List[?]?): Request {
+      if pairs == null { return this }
+      if pairs.size() % 2 != 0 {
+        throw new IllegalArgumentException(
+          "Http.Request.headers: expected alternating names and values, got " + pairs.size() + " elements")
+      }
+      var extended = this
+      for var i = 0; i < pairs.size(); i += 2 {
+        extended = extended.header((pairs[i] as Object?)?.toString(), (pairs[i + 1] as Object?)?.toString())
+      }
+      return extended
+    }
+
+    /** Sets the request body (sent as UTF-8). `null` means no body. */
+    def body(body: String?): Request = new Request(verb, address, headerPairs, body, timeout)
+
+    /**
+     * Sets a per-request timeout: if no response arrives in time, `send()`
+     * returns an `Err` whose `kind()` is `"timeout"`.
+     * Without one, a request waits as long as the server takes (connecting is always
+     * bounded at 30 seconds).
+     *
+     * Throws IllegalArgumentException if seconds is not positive.
+     */
+    def timeoutSeconds(seconds: Int): Request {
+      if seconds <= 0 {
+        throw new IllegalArgumentException("Http.Request.timeoutSeconds: must be positive, got " + seconds)
+      }
+      return new Request(verb, address, headerPairs, content, seconds * 1000L)
+    }
+
+    /**
+     * Sets a per-request timeout in milliseconds; see `timeoutSeconds`.
+     *
+     * Throws IllegalArgumentException if millis is not positive.
+     */
+    def timeoutMillis(millis: Long): Request {
+      if millis <= 0L {
+        throw new IllegalArgumentException("Http.Request.timeoutMillis: must be positive, got " + millis)
+      }
+      return new Request(verb, address, headerPairs, content, millis)
+    }
+
+    /**
+     * Sends the request. Any HTTP response, whatever its status, is
+     * `Ok(response)`: a 4xx or 5xx is a Response like any other (check
+     * `status`, `isOk()` or `isError()`). Not getting a response at
+     * all is `Err(failure)`, an `HttpFailure` saying why: `"timeout"`,
+     * `"connect"` or `"io"`. So "the server said no" and "the server was
+     * never reached" are distinct in the type, and neither one throws.
+     *
+     * Throws InterruptedException if the calling thread is interrupted while waiting.
+     */
+    def send(): Result[Response, HttpFailure] throws InterruptedException {
+      try {
+        return Result::ok(sendOrThrow())
+      } catch e: IOException {
+        return Result::err(HttpFailure::of(verb, address, e))
+      }
+    }
+
+    /**
+     * Sends the request and returns the response, whatever its status, or throws the
+     * underlying exception when no response arrives: `HttpTimeoutException`
+     * for a timeout, another `java.io.IOException` for a connection failure.
+     * For scripts where "no response" should simply stop the program. Unlike
+     * `send().getOrThrow()`, it rethrows the original exception (its type and
+     * cause) instead of wrapping the `HttpFailure`'s text.
+     */
+    def sendOrThrow(): Response throws IOException, InterruptedException = Http::toResponse(Http::fetch(builder()))
+
+    override def toString(): String = verb + " " + address
+
+  private:
+    def builder(): HttpRequest.Builder {
+      val body = content
+      val publisher = if body == null { HttpRequest.BodyPublishers::noBody() } else { Http::text(body) }
+      val builder = Http::addHeaders(Http::to(address).method(verb, publisher), headerPairs)
+      if timeout > 0L { builder.timeout(Duration::ofMillis(timeout)) }
+      return builder
+    }
+  }
+
+  /**
+   * Why `send()` got no response at all (as opposed to an HTTP error
+   * status, which is an ordinary `Response`). A plain value: it is returned in
+   * an `Err`, never thrown.
+   *
+   * `kind` is one of three strings, so it can be matched with `select`:
+   *   - `"timeout"`: the per-request timeout elapsed before a response arrived
+   *   - `"connect"`: no connection was made (refused, unknown host, unreachable,
+   *     the 30-second connect timeout, a failed TLS handshake)
+   *   - `"io"`: the connection broke while sending or receiving
+   *
+   * `method` and `url` are the request's, `message` is a human-readable reason
+   * (never null), and `cause` is the underlying exception.
+   */
+  record HttpFailure(kind: String, method: String, url: String, message: String, cause: Throwable) {
+  public:
+    /** True when the per-request timeout elapsed. */
+    def isTimeout(): Boolean = "timeout" == kind()
+
+    /** True when no connection could be made. */
+    def isConnect(): Boolean = "connect" == kind()
+
+    override def toString(): String = kind() + ": " + method() + " " + url() + ": " + message()
+
+    internal static def of(method: String, url: String, e: IOException): HttpFailure {
+      val kind = classify(e)
+      return new HttpFailure(kind, method, url, describe(e, kind), e)
+    }
+
+  private:
+    static def classify(e: Throwable): String {
+      // The connect timeout is a subclass of the request timeout, so check it first.
+      if e is HttpConnectTimeoutException { return "connect" }
+      if e is HttpTimeoutException { return "timeout" }
+      foreach t: Throwable in causes(e) {
+        if isUnconnected(t) { return "connect" }
+      }
+      return "io"
+    }
+
+    static def isUnconnected(t: Throwable): Boolean =
+      t is ConnectException || t is UnknownHostException || t is NoRouteToHostException ||
+        t is UnresolvedAddressException || t is SSLHandshakeException
+
+    /** The first message in the cause chain; the JDK often leaves ConnectException's empty. */
+    static def describe(e: Throwable, kind: String): String {
+      foreach t: Throwable in causes(e) {
+        val message = t.getMessage()
+        if message != null && !message.isEmpty() { return message }
+      }
+      val what = select kind {
+        case "timeout": "timed out"
+        case "connect": "could not connect"
+        else: "I/O error"
+      }
+      return what + " (" + e.getClass().getSimpleName() + ")"
+    }
+
+    /** The exception and the causes behind it, outermost first. */
+    static def causes(e: Throwable): List[Throwable] {
+      val chain: List[Throwable] = new ArrayList[Throwable]()
+      var current: Throwable? = e
+      while current != null {
+        chain.add(current)
+        val cause: Throwable? = current.getCause()
+        current = if cause === current { null } else { cause }
+      }
+      return chain
+    }
+  }
+
+  // ========== Other Methods ==========
+
+  /** Performs a PUT request. */
+  static def put(url: String?, body: String?): String throws Exception {
+    if url == null { return "" }
+    return fetch(to(url).PUT(text(body ?: ""))).body()
+  }
+
+  /** Performs a DELETE request. */
+  static def delete(url: String?): String throws Exception {
+    if url == null { return "" }
+    return fetch(to(url).DELETE()).body()
+  }
+
+  // ========== URL Utilities ==========
+
+  /** URL-encodes the given value. */
+  static def encodeUrl(value: String?): String {
+    if value == null { return "" }
+    return URLEncoder::encode(value, StandardCharsets::UTF_8)
+  }
+
+  /**
+   * URL-decodes the given value; the same as `Codec::urlDecode`.
+   * Throws IllegalArgumentException on a % not followed by two hex digits.
+   */
+  static def decodeUrl(value: String?): String = Codec::urlDecode(value)
+
+  /**
+   * Builds a query string from a list of alternating key-value pairs.
+   * Example: buildQuery(["name", "John", "age", "30"]) returns "name=John&age=30"
+   */
+  static def buildQuery(params: List[?]?): String {
+    if params == null { return "" }
+    val query = new StringBuilder()
+    for var i = 0; i + 1 < params.size(); i += 2 {
+      if query.length() > 0 { query.append("&") }
+      query.append(encodeUrl((params[i] as Object?)?.toString()))
+      query.append("=")
+      query.append(encodeUrl((params[i + 1] as Object?)?.toString()))
+    }
+    return query.toString()
+  }
+
+  /** Builds a full URL with query parameters. */
+  static def buildUrl(baseUrl: String?, params: List[?]?): String {
+    if baseUrl == null { return "" }
+    val query = buildQuery(params)
+    if query.isEmpty() { return baseUrl }
+    return baseUrl + (if baseUrl.contains("?") { "&" } else { "?" }) + query
+  }
+
+private:
+  def this { }
+
+  // ========== Helpers ==========
+
+  internal static def to(url: String): HttpRequest.Builder = HttpRequest::newBuilder().uri(URI::create(url))
+
+  internal static def text(body: String): HttpRequest.BodyPublisher = HttpRequest.BodyPublishers::ofString(body)
+
+  internal static def fetch(request: HttpRequest.Builder): HttpResponse[String] =
+    client.send(request.build(), HttpResponse.BodyHandlers::ofString())
+
+  /** Adds alternating names and values; a pair with a null in it is left out. */
+  internal static def addHeaders(builder: HttpRequest.Builder, headers: List[?]?): HttpRequest.Builder {
+    if headers == null { return builder }
+    for var i = 0; i + 1 < headers.size(); i += 2 {
+      val name: Object? = headers[i]
+      val value: Object? = headers[i + 1]
+      if name != null && value != null { builder.header(name.toString(), value.toString()) }
+    }
+    return builder
+  }
+
+  internal static def toResponse(response: HttpResponse[String]): Response {
+    val headers: List[String] = new ArrayList[String]()
+    foreach (name, values) in response.headers().map() {
+      foreach value in values {
+        headers.add(name)
+        headers.add(value)
+      }
+    }
+    return new Response(response.statusCode(), response.body(), headers)
+  }
+
+  /** What a request to no URL answers. */
+  static def noResponse(): Response = new Response(0, "", new ArrayList[String]())
+}

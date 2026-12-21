@@ -1,0 +1,695 @@
+module onion
+
+import {
+  java.lang.reflect.Array as JArray
+  java.math.BigInteger
+  java.nio.file.Path
+  java.util.ArrayList
+  java.util.Collection
+  java.util.HashMap
+  java.util.IdentityHashMap
+  java.util.LinkedHashMap
+  java.util.List
+  java.util.Map
+}
+
+/**
+ * Lightweight JSON parser and serializer for Onion programs.
+ * No external dependencies - completely self-contained.
+ *
+ * JSON values are represented as:
+ * - JSON object: LinkedHashMap[String, Object]
+ * - JSON array: ArrayList[Object]
+ * - JSON string: String
+ * - JSON number (integer): Long, or BigInteger beyond the Long range
+ * - JSON number (floating-point): Double
+ * - JSON boolean: Boolean
+ * - JSON null: null
+ *
+ * Usage:
+ *   val data = Json::parse("{\"name\": \"John\", \"age\": 30}")
+ *   val json = Json::stringify(data)
+ */
+final class Json {
+  // A method below that may return null still declares a plain return type, as the Java
+  // class this replaced did: a `T?` would force a null check on every existing caller.
+  // `x as T` hands the null on, since the cast checks nothing.
+
+public:
+  // ========== Exceptions ==========
+
+  /** Exception thrown when JSON parsing fails. */
+  class JsonParseException extends Exception {
+    val text: String
+    val position: Int
+
+  public:
+    def this(message: String?, position: Int) {
+      this.text = message + " at position " + position
+      this.position = position
+    }
+
+    override def getMessage(): String = text
+
+    /** The character offset the parser stopped at. */
+    def getPosition(): Int = position
+  }
+
+  // ========== Core API ==========
+
+  /**
+   * Parses a JSON string.
+   *
+   * @param json JSON string to parse
+   * @return the parsed value (Map, List, String, Long, BigInteger, Double, Boolean, or null)
+   *
+   * Throws JsonParseException if the JSON is invalid.
+   */
+  static def parse(json: String?): Object throws JsonParseException = parse(json, null)
+
+  /**
+   * Parses like the public `parse`, and records where each value of every object and
+   * array starts: `positions` maps a parsed Map or List (by identity) to a table from
+   * its keys (or indexes) to the character offset of the value. Module-internal: this is
+   * what lets a shape point a defect at the field's own line.
+   */
+  internal static def parse(
+    json: String?, positions: IdentityHashMap[Object, Map[Object, JInteger]]?
+  ): Object throws JsonParseException {
+    if json == null { throw new JsonParseException("JSON string is null", 0) }
+    return new JsonParser(json, positions).parseDocument() as Object
+  }
+
+  /** Parses a JSON string, returning null on error instead of throwing. */
+  static def parseOrNull(json: String?): Object {
+    var result: Object? = null
+    try {
+      result = parse(json)
+    } catch e: JsonParseException {
+      // null is the answer
+    }
+    return result as Object
+  }
+
+  /**
+   * Converts a value to a JSON string.
+   *
+   * @param obj the value to serialize (Map, List or any other Collection, an array,
+   *            a record, String, Number, Boolean, or null). Any Iterable (a range included)
+   *            or array is written as a JSON array, in its iteration order.
+   */
+  static def stringify(obj: Object?): String = render(obj, false)
+
+  /** Converts a value to a pretty-printed JSON string, indented by two spaces. */
+  static def stringifyPretty(obj: Object?): String = render(obj, true)
+
+  // ========== Type-safe accessors ==========
+
+  /** The value as a Map (JSON object), or null when it is not one. */
+  static def asObject(obj: Object?): Map[String, Object] {
+    val map: Object? = if obj is Map { obj } else { null }
+    return map as Map[String, Object]
+  }
+
+  /** The value as a List (JSON array), or null when it is not one. */
+  static def asArray(obj: Object?): List[Object] {
+    val list: Object? = if obj is List { obj } else { null }
+    return list as List[Object]
+  }
+
+  /** The value of `key` in a JSON object, or null. */
+  static def get(obj: Object?, key: String?): Object = member(obj, key) as Object
+
+  /** The String under `key`, or null if absent or not a String. */
+  static def getString(obj: Object?, key: String?): String {
+    val value = member(obj, key)
+    val text: Object? = if value is String { value } else { null }
+    return text as String
+  }
+
+  /** The Int under `key`, or null if absent, not a number, or not a whole number within Int range. */
+  static def getInt(obj: Object?, key: String?): JInteger {
+    val v = integralMember(obj, key, JInteger::MIN_VALUE as Long, JInteger::MAX_VALUE as Long)
+    val n: JInteger? = if v == null { null } else { JInteger::valueOf(v.intValue()) }
+    return n as JInteger
+  }
+
+  /** The Double under `key`, or null if absent or not a number. */
+  static def getDouble(obj: Object?, key: String?): JDouble {
+    val value = member(obj, key)
+    val n: JDouble? = if value is Number { JDouble::valueOf((value as Number).doubleValue()) } else { null }
+    return n as JDouble
+  }
+
+  /** The Boolean under `key`, or null if absent or not a Boolean. */
+  static def getBoolean(obj: Object?, key: String?): JBoolean {
+    val value = member(obj, key)
+    val flag: Object? = if value is JBoolean { value } else { null }
+    return flag as JBoolean
+  }
+
+  /** The Long under `key`, or null if absent, not a number, or not a whole number within Long range. */
+  static def getLong(obj: Object?, key: String?): JLong =
+    integralMember(obj, key, JLong::MIN_VALUE, JLong::MAX_VALUE) as JLong
+
+  /** The Float under `key`, or null if absent or not a number. */
+  static def getFloat(obj: Object?, key: String?): JFloat {
+    val value = member(obj, key)
+    val n: JFloat? = if value is Number { JFloat::valueOf((value as Number).floatValue()) } else { null }
+    return n as JFloat
+  }
+
+  /** The Short under `key`, or null if absent, not a number, or not a whole number within Short range. */
+  static def getShort(obj: Object?, key: String?): JShort {
+    val v = integralMember(obj, key, JShort::MIN_VALUE as Long, JShort::MAX_VALUE as Long)
+    val n: JShort? = if v == null { null } else { JShort::valueOf(v.shortValue()) }
+    return n as JShort
+  }
+
+  /** The Byte under `key`, or null if absent, not a number, or not a whole number within Byte range. */
+  static def getByte(obj: Object?, key: String?): JByte {
+    val v = integralMember(obj, key, JByte::MIN_VALUE as Long, JByte::MAX_VALUE as Long)
+    val n: JByte? = if v == null { null } else { JByte::valueOf(v.byteValue()) }
+    return n as JByte
+  }
+
+  // ========== Defaulted accessors (missing/wrong-typed key -> default) ==========
+  // The plain getInt/getDouble/... return a boxed value that is null when the key
+  // is absent or has the wrong type; assigning that to a non-null primitive throws
+  // NullPointerException. These *Or variants return a primitive with an explicit
+  // fallback, so a missing key is handled without a null dereference.
+
+  static def getStringOr(obj: Object?, key: String?, defaultValue: String?): String {
+    val v: String? = getString(obj, key)
+    return (if v != null { v } else { defaultValue }) as String
+  }
+
+  static def getIntOr(obj: Object?, key: String?, defaultValue: Int): Int {
+    val v: JInteger? = getInt(obj, key)
+    return if v != null { v.intValue() } else { defaultValue }
+  }
+
+  static def getLongOr(obj: Object?, key: String?, defaultValue: Long): Long {
+    val v: JLong? = getLong(obj, key)
+    return if v != null { v.longValue() } else { defaultValue }
+  }
+
+  static def getDoubleOr(obj: Object?, key: String?, defaultValue: Double): Double {
+    val v: JDouble? = getDouble(obj, key)
+    return if v != null { v.doubleValue() } else { defaultValue }
+  }
+
+  static def getFloatOr(obj: Object?, key: String?, defaultValue: Float): Float {
+    val v: JFloat? = getFloat(obj, key)
+    return if v != null { v.floatValue() } else { defaultValue }
+  }
+
+  static def getBooleanOr(obj: Object?, key: String?, defaultValue: Boolean): Boolean {
+    val v: JBoolean? = getBoolean(obj, key)
+    return if v != null { v.booleanValue() } else { defaultValue }
+  }
+
+  // ========== Builder helpers ==========
+
+  /** A new empty JSON object (LinkedHashMap). */
+  static def object(): Map[String, Object] = new LinkedHashMap[String, Object]()
+
+  /** A new empty JSON array (ArrayList). */
+  static def array(): List[Object] = new ArrayList[Object]()
+
+  // ========== Navigable JSON values ==========
+
+  /**
+   * Parses JSON into a navigable value supporting indexing:
+   *   val v = Json::value(text)
+   *   v["user"]["name"].asString()
+   *   v["tags"][0].asString()
+   */
+  static def value(json: String?): Value throws JsonParseException = new Value(parse(json))
+
+  /** A JSON value that can be indexed without null checks; absent members hold null. */
+  final class Value {
+    val content: Object?
+
+  public:
+    def this(raw: Object?) { this.content = raw }
+
+    /** Object member access; returns a null-holding Value when absent. */
+    def get(key: String?): Value {
+      if content is Map { return new Value((content as Map[Object, Object]).get(key)) }
+      return new Value(null)
+    }
+
+    /** Array element access; returns a null-holding Value when out of range. */
+    def get(index: Int): Value {
+      if content is List {
+        val list = content as List[Object]
+        if index >= 0 && index < list.size() { return new Value(list.get(index)) }
+      }
+      return new Value(null)
+    }
+
+    def isNull(): Boolean = content == null
+
+    /** The number of elements or members; 0 for a scalar or null. */
+    def size(): Int {
+      if content is List { return (content as List[Object]).size() }
+      if content is Map { return (content as Map[Object, Object]).size() }
+      return 0
+    }
+
+    /** The value's text, or null when absent. */
+    def asString(): String {
+      val text: String? = if content == null { null } else { content.toString() }
+      return text as String
+    }
+
+    /** The number as an Int; 0 when absent, not a number, a fraction, or outside Int range (as `getInt`, never a wrapped value). */
+    def asInt(): Int {
+      val v = Json::integralOf(content, JInteger::MIN_VALUE as Long, JInteger::MAX_VALUE as Long)
+      return if v == null { 0 } else { v.intValue() }
+    }
+
+    /** The number as a Long; 0 when absent, not a number, a fraction, or outside Long range. */
+    def asLong(): Long {
+      val v = Json::integralOf(content, JLong::MIN_VALUE, JLong::MAX_VALUE)
+      return if v == null { 0L } else { v.longValue() }
+    }
+
+    /** The number as a Double; 0.0 when absent or not a number. */
+    def asDouble(): Double = if content is Number { (content as Number).doubleValue() } else { 0.0 }
+
+    /** Whether the value is `true`. */
+    def asBoolean(): Boolean = JBoolean::TRUE.equals(content)
+
+    /** The underlying Map/List/String/Number/Boolean/null. */
+    def raw(): Object = content as Object
+
+    override def toString(): String = Json::stringify(content)
+  }
+
+  // ========== JSON Parser (recursive descent) ==========
+
+  /** Reads one document; `positions`, when given, is filled as `Json::parse` describes. */
+  internal final class JsonParser {
+    static val MAX_DEPTH: Int = 512
+
+    val json: String
+    val positions: IdentityHashMap[Object, Map[Object, JInteger]]?
+    var position: Int
+    var depth: Int
+
+    internal def this(json: String, positions: IdentityHashMap[Object, Map[Object, JInteger]]?) {
+      this.json = json
+      this.positions = positions
+      this.position = 0
+      this.depth = 0
+    }
+
+    internal def parseDocument(): Object? {
+      val result = parseValue()
+      skipWhitespace()
+      if !isEOF() { throw failure("Unexpected characters after JSON value") }
+      return result
+    }
+
+    def failure(message: String): JsonParseException = new JsonParseException(message, position)
+
+    def isEOF(): Boolean = position >= json.length()
+
+    def peek(): Char {
+      if isEOF() { throw failure("Unexpected end of JSON") }
+      return json.charAt(position)
+    }
+
+    def consume(): Char {
+      val c = peek()
+      position += 1
+      return c
+    }
+
+    /** Whether the next character is `c`; false at the end of the text. */
+    def at(c: Char): Boolean = !isEOF() && json.charAt(position) == c
+
+    def atDigit(): Boolean {
+      if isEOF() { return false }
+      val c = json.charAt(position)
+      return c >= '0' && c <= '9'
+    }
+
+    def skipWhitespace(): void {
+      while at(' ') || at('\t') || at('\n') || at('\r') { position += 1 }
+    }
+
+    def skipDigits(): void {
+      while atDigit() { position += 1 }
+    }
+
+    /** The position table for a new container, or null when nobody asked for positions. */
+    def track(container: Object): Map[Object, JInteger]? {
+      if positions == null { return null }
+      val starts = new HashMap[Object, JInteger]()
+      positions.put(container, starts)
+      return starts
+    }
+
+    def enter(): void {
+      depth += 1
+      if depth > MAX_DEPTH { throw failure("Nesting too deep (limit " + MAX_DEPTH + ")") }
+    }
+
+    def parseValue(): Object? {
+      skipWhitespace()
+      val c = peek()
+      select c {
+        case '{':
+          enter()
+          try { return parseObject() } finally { depth -= 1 }
+        case '[':
+          enter()
+          try { return parseArray() } finally { depth -= 1 }
+        case '"':
+          return parseString()
+        case 't':
+          expectLiteral("true")
+          return JBoolean::TRUE
+        case 'f':
+          expectLiteral("false")
+          return JBoolean::FALSE
+        case 'n':
+          expectLiteral("null")
+          return null
+        case '-', '0', '1', '2', '3', '4', '5', '6', '7', '8', '9':
+          return parseNumber()
+        else:
+          throw failure("Unexpected character: " + c)
+      }
+    }
+
+    def expectLiteral(word: String): void {
+      if !json.startsWith(word, position) { throw failure("Invalid literal") }
+      position += word.length()
+    }
+
+    def parseObject(): Object {
+      val result = new LinkedHashMap[String, Object?]()
+      val starts = track(result)
+      consume() // the opening brace
+      skipWhitespace()
+      if at('}') {
+        consume()
+        return result
+      }
+
+      while true {
+        skipWhitespace()
+        if peek() != '"' { throw failure("Expected string key") }
+        val key = parseString()
+
+        skipWhitespace()
+        if peek() != ':' { throw failure("Expected ':' after object key") }
+        consume()
+
+        skipWhitespace()
+        if starts != null { starts.put(key, JInteger::valueOf(position)) }
+        result.put(key, parseValue())
+
+        skipWhitespace()
+        val c = peek()
+        if c != '}' && c != ',' { throw failure("Expected ',' or '}' in object") }
+        consume()
+        if c == '}' { return result }
+      }
+    }
+
+    def parseArray(): Object {
+      val result = new ArrayList[Object?]()
+      val starts = track(result)
+      consume() // the opening bracket
+      skipWhitespace()
+      if at(']') {
+        consume()
+        return result
+      }
+
+      while true {
+        skipWhitespace()
+        if starts != null { starts.put(JInteger::valueOf(result.size()), JInteger::valueOf(position)) }
+        result.add(parseValue())
+
+        skipWhitespace()
+        val c = peek()
+        if c != ']' && c != ',' { throw failure("Expected ',' or ']' in array") }
+        consume()
+        if c == ']' { return result }
+      }
+    }
+
+    def parseString(): String {
+      consume() // the opening quote
+      val sb = new StringBuilder()
+      while true {
+        if isEOF() { throw failure("Unterminated string") }
+        val c = consume()
+        if c == '"' {
+          return sb.toString()
+        } else if c == '\\' {
+          sb.append(parseEscape())
+        } else if c < ' ' {
+          // Control characters must be escaped
+          throw failure("Unescaped control character")
+        } else {
+          sb.append(c)
+        }
+      }
+    }
+
+    /** The character an escape stands for; the backslash is already consumed. */
+    def parseEscape(): Char {
+      if isEOF() { throw failure("Unterminated string escape") }
+      val escape = consume()
+      select escape {
+        case '"', '\\', '/': return escape
+        case 'b': return '\b'
+        case 'f': return '\f'
+        case 'n': return '\n'
+        case 'r': return '\r'
+        case 't': return '\t'
+        case 'u': return parseUnicodeEscape()
+        else: throw failure("Invalid escape sequence: \\" + escape)
+      }
+    }
+
+    /** The four hex digits of a unicode escape. */
+    def parseUnicodeEscape(): Char {
+      if position + 4 > json.length() { throw failure("Invalid unicode escape") }
+      try {
+        val code = JInteger::parseInt(json.substring(position, position + 4), 16)
+        position += 4
+        return code as Char
+      } catch e: NumberFormatException {
+        throw failure("Invalid unicode escape")
+      }
+    }
+
+    def parseNumber(): Object {
+      val start = position
+      if at('-') { consume() }
+
+      // Integer part: a leading zero stands alone
+      if at('0') {
+        consume()
+      } else if atDigit() {
+        skipDigits()
+      } else {
+        throw failure("Invalid number")
+      }
+
+      var isFloat = false
+      if at('.') {
+        isFloat = true
+        consume()
+        if !atDigit() { throw failure("Invalid number: expected digit after '.'") }
+        skipDigits()
+      }
+      if at('e') || at('E') {
+        isFloat = true
+        consume()
+        if at('+') || at('-') { consume() }
+        if !atDigit() { throw failure("Invalid number: expected digit in exponent") }
+        skipDigits()
+      }
+
+      val text = json.substring(start, position)
+      if isFloat {
+        val d = JDouble::parseDouble(text)
+        // JSON has no Infinity: a magnitude beyond Double would otherwise be
+        // read as Infinity and written back as null (#3323).
+        if JDouble::isInfinite(d) { throw new JsonParseException("Number out of range: " + text, start) }
+        return JDouble::valueOf(d)
+      }
+      if text.length() < 19 || (text.startsWith("-") && text.length() < 20) {
+        return JLong::valueOf(JLong::parseLong(text))
+      }
+      // An integer beyond Long (a 64-bit unsigned id) keeps its value (#3323).
+      val big = new BigInteger(text)
+      if big.bitLength() <= 63 { return JLong::valueOf(big.longValue()) }
+      return big
+    }
+  }
+
+private:
+  def this { }
+
+  static def member(obj: Object?, key: String?): Object? {
+    if obj is Map { return (obj as Map[Object, Object]).get(key) }
+    return null
+  }
+
+  static def integralMember(obj: Object?, key: String?, min: Long, max: Long): JLong? =
+    integralOf(member(obj, key), min, max)
+
+  /** `value` as a whole number within `[min, max]`, or null. */
+  internal static def integralOf(value: Object?, min: Long, max: Long): JLong? {
+    if value is Number { return Scalars::integral(value as Number, min, max) }
+    return null
+  }
+
+  // ========== JSON Stringifier ==========
+
+  static def render(obj: Object?, pretty: Boolean): String {
+    val sb = new StringBuilder()
+    writeValue(sb, obj, 0, pretty)
+    return sb.toString()
+  }
+
+  static def writeValue(sb: StringBuilder, obj: Object?, depth: Int, pretty: Boolean): void {
+    if obj == null || isNonFinite(obj) {
+      // JSON (RFC 8259) has no token for a non-finite number -- Json::parse can
+      // never produce NaN or +/-Infinity, so neither should stringify emit one.
+      // JSON.stringify's well-known JS convention (write `null`) keeps the result
+      // parseable instead of producing a bare word no conformant parser accepts.
+      sb.append("null")
+    } else if obj is String {
+      writeString(sb, obj as String)
+    } else if obj is JBoolean || obj is Number {
+      sb.append(obj.toString())
+    } else if obj is Map {
+      writeObject(sb, obj as Map[Object, Object], depth, pretty)
+    } else if obj is Collection {
+      // A List keeps its order; a Set or other Collection is written in its own
+      // iteration order. Before #2993 a Set fell through to the toString() fallback.
+      writeArray(sb, obj as Collection[Object?], depth, pretty)
+    } else if obj is Iterable && !(obj is Path) {
+      // An Iterable that is not a Collection, such as a range `1..3` (#3010).
+      // A Path is Iterable[Path] but is a single value, so it keeps the string form.
+      val items = new ArrayList[Object?]()
+      foreach item: Object? in obj as Iterable[Object] { items.add(item) }
+      writeArray(sb, items, depth, pretty)
+    } else if obj.getClass().isArray() {
+      // Object and primitive arrays alike; the fallback below wrote the JVM
+      // identity string ("[I@2d1dee39"), which changes on every run (#2993).
+      val items = new ArrayList[Object?]()
+      foreach i in 0..<JArray::getLength(obj) { items.add(JArray::get(obj, i)) }
+      writeArray(sb, items, depth, pretty)
+    } else {
+      val marker: OnionRecordMarker? = obj.getClass().getAnnotation(OnionRecordMarker::class)
+      if marker != null {
+        writeObject(sb, recordToMap(obj, marker), depth, pretty)
+      } else {
+        // An unknown type is written as its string form
+        writeString(sb, obj.toString())
+      }
+    }
+  }
+
+  static def isNonFinite(obj: Object): Boolean {
+    if obj is JDouble || obj is JFloat { return !JDouble::isFinite((obj as Number).doubleValue()) }
+    return false
+  }
+
+  /**
+   * Reads an Onion record's components, in declaration order, into a Map. An Onion record
+   * is not a `java.lang.Record` (it is a plain class with private final fields and public
+   * accessor methods), so the compiler-applied `OnionRecordMarker` annotation is the only
+   * reliable source of both the component names and their declaration order; each name has
+   * a matching public no-arg accessor method.
+   */
+  static def recordToMap(rec: Object, marker: OnionRecordMarker): Map[Object, Object] {
+    val map = new LinkedHashMap[Object, Object]()
+    foreach name: String in marker.`value`() {
+      try {
+        map.put(name, rec.getClass().getMethod(name).invoke(rec))
+      } catch e: ReflectiveOperationException {
+        throw new IllegalStateException(
+          "onion.Json: record component accessor " + name + "() is missing or inaccessible", e)
+      }
+    }
+    return map
+  }
+
+  static def writeObject(sb: StringBuilder, map: Map[Object, Object], depth: Int, pretty: Boolean): void {
+    if map.isEmpty() {
+      sb.append("{}")
+      return
+    }
+    sb.append('{')
+    var first = true
+    foreach (key, item) in map {
+      if !first { sb.append(',') }
+      first = false
+      if pretty { newLine(sb, depth + 1) }
+      writeString(sb, key.toString())
+      sb.append(if pretty { ": " } else { ":" })
+      writeValue(sb, item, depth + 1, pretty)
+    }
+    if pretty { newLine(sb, depth) }
+    sb.append('}')
+  }
+
+  static def writeArray(sb: StringBuilder, items: Collection[Object?], depth: Int, pretty: Boolean): void {
+    if items.isEmpty() {
+      sb.append("[]")
+      return
+    }
+    sb.append('[')
+    var first = true
+    foreach item: Object? in items {
+      if !first { sb.append(',') }
+      first = false
+      if pretty { newLine(sb, depth + 1) }
+      writeValue(sb, item, depth + 1, pretty)
+    }
+    if pretty { newLine(sb, depth) }
+    sb.append(']')
+  }
+
+  static def writeString(sb: StringBuilder, text: String): void {
+    sb.append('"')
+    for var i = 0; i < text.length(); i += 1 {
+      val c = text.charAt(i)
+      select c {
+        case '"':  sb.append("\\\"")
+        case '\\': sb.append("\\\\")
+        case '\b': sb.append("\\b")
+        case '\f': sb.append("\\f")
+        case '\n': sb.append("\\n")
+        case '\r': sb.append("\\r")
+        case '\t': sb.append("\\t")
+        else:
+          if c < ' ' {
+            // Any other control character is written as a unicode escape
+            sb.append(String::format("\\u%04x", c as Int))
+          } else {
+            sb.append(c)
+          }
+      }
+    }
+    sb.append('"')
+  }
+
+  /** Starts a new line at the given nesting depth. */
+  static def newLine(sb: StringBuilder, depth: Int): void {
+    sb.append('\n').append("  ".repeat(depth))
+  }
+}

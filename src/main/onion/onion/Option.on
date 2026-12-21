@@ -1,0 +1,131 @@
+module onion
+
+import {
+  java.util.ArrayList
+  java.util.List
+  java.util.NoSuchElementException
+  java.util.Objects
+}
+
+/**
+ * A value that may or may not be there: `Some(value)` or `None`.
+ *
+ *   val port = Option::of(System::getenv("PORT")).map { s -> s.length() }.getOrElse(0)
+ */
+sealed interface Option[T] {
+  /** A present value. */
+  record Some[T](value: T) conforms Option[T] {
+  public:
+    override def toString(): String = "Some(value=" + value + ")"
+    def isDefined(): Boolean = true
+    def isEmpty(): Boolean = false
+    def get(): T = value
+    def getOrElse(defaultValue: T): T = value
+    def map[U](f: T -> U): Option[U] = new Some[U](f.call(value))
+    def flatMap[U](f: T -> Option[U]): Option[U] = f.call(value)
+    def filter(predicate: T -> Boolean): Option[T] = if predicate.call(value) { this } else { Option::none() }
+    def forEach(action: T -> ?): void { action.call(value) }
+    def orElseThrow(): T = value
+    def orElseThrow[E extends Throwable](exceptionSupplier: () -> E): T = value
+  }
+
+  /** An absent value. */
+  record None[T]() conforms Option[T] {
+  public:
+    override def toString(): String = "None()"
+    def isDefined(): Boolean = false
+    def isEmpty(): Boolean = true
+    def get(): T { throw new NoSuchElementException("None.get()") }
+    def getOrElse(defaultValue: T): T = defaultValue
+    def map[U](f: T -> U): Option[U] = Option::none()
+    def flatMap[U](f: T -> Option[U]): Option[U] = Option::none()
+    def filter(predicate: T -> Boolean): Option[T] = this
+    def forEach(action: T -> ?): void { }
+    def orElseThrow(): T { throw new NoSuchElementException("None.orElseThrow()") }
+    def orElseThrow[E extends Throwable](exceptionSupplier: () -> E): T throws E { throw exceptionSupplier.call() }
+  }
+
+  /** Holds the one None that every absent value shares. */
+  class NoneHolder {
+    internal static val INSTANCE: None[Object] = new None[Object]()
+  }
+
+  // ----- factories -----
+
+  /** `Some(value)`, or `None` when `value` is null. */
+  static def of[T](value: T): Option[T] = if value != null { some(value) } else { none() }
+
+  /** The unit of do-notation, behind `yield`. */
+  static def successful[T](value: T): Option[T] = some(value)
+
+  /** A Some holding `value`. */
+  static def some[T](value: T): Option[T] = new Some[T](value)
+
+  /** The absent value; there is only one. */
+  static def none[T](): Option[T] = (NoneHolder::INSTANCE as Object) as Option[T]
+
+  // ----- operations -----
+
+  /** Whether a value is present. */
+  def isDefined(): Boolean
+
+  /** Whether no value is present. */
+  def isEmpty(): Boolean
+
+  /** The value. Throws NoSuchElementException when there is none. */
+  def get(): T
+
+  /** The value, or `defaultValue` when there is none. */
+  def getOrElse(defaultValue: T): T
+
+  /** `f` applied to the value, when there is one. */
+  def map[U](f: T -> U): Option[U]
+
+  /** `f` applied to the value, when there is one; `f` answers with an Option itself. */
+  def flatMap[U](f: T -> Option[U]): Option[U]
+
+  /** The bind of do-notation: `do[Option] { x <- opt; ... }`. */
+  def bind[U](f: T -> Option[U]): Option[U] = flatMap(f)
+
+  /** This option when its value satisfies `predicate`, else None. */
+  def filter(predicate: T -> Boolean): Option[T]
+
+  /** Runs `action` on the value, when there is one. */
+  def forEach(action: T -> ?): void
+
+  /** The value. Throws NoSuchElementException when there is none. */
+  def orElseThrow(): T
+
+  /** The value. Throws what `exceptionSupplier` makes when there is none. */
+  def orElseThrow[E extends Throwable](exceptionSupplier: () -> E): T throws E
+
+  /** The value, or the result of `supplier`, which runs only when there is none. */
+  def orElseGet(supplier: () -> T): T = if isDefined() { get() } else { supplier.call() }
+
+  /** The value, or null. */
+  def orNull(): T = if isDefined() { get() } else { null }
+
+  /** This option when it has a value, else `alternative`. */
+  def orElse(alternative: Option[T]): Option[T] = if isDefined() { this } else { alternative }
+
+  /** Whether there is a value and it equals `value`. */
+  def contains(value: T): Boolean = isDefined() && Objects::equals(get(), value)
+
+  /** Whether there is a value and it satisfies `predicate`. */
+  def exists(predicate: T -> Boolean): Boolean {
+    if !isDefined() { return false }
+    val hit = predicate.call(get())
+    return hit != null && hit
+  }
+
+  /** One value from either case: `ifPresent(value)`, or `ifEmpty()`. */
+  def fold[U](ifEmpty: () -> U, ifPresent: T -> U): U =
+    if isDefined() { ifPresent.call(get()) } else { ifEmpty.call() }
+
+  /** A list of the value, or an empty list. */
+  def toList(): List[T] {
+    val result = new ArrayList[T]()
+    if isDefined() { result.add(get()) }
+    return result
+  }
+}

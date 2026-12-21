@@ -151,9 +151,10 @@ public:
         JvmRuntime::current().javaExecutable().toString(),
         "-Duser.language=ar",
         "-Duser.country=EG",
-        root.resolve(
-          "benchmarks/fixtures/automation-project/Generate.java"
-        ).toString(),
+        "-cp",
+        System::getProperty("java.class.path"),
+        "onion.tools.ScriptRunner",
+        root.resolve("benchmarks/fixtures/generate-automation-project.on").toString(),
         generated.toString()
       ).start()
       assertEquals(process.waitFor(), 0)

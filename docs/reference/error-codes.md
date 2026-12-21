@@ -1804,7 +1804,8 @@ public:
 }
 ```
 
-Fix: use a static factory method (`static def of(a: Int): R = new R(a, 0)`).
+Fix: use a static factory method (`static def of(a: Int): R = new R(a, 0)`). To check the
+components, write one `def this { ... }` without parameters or `return`; a record allows that.
 
 ### `E0090` — `this` before constructor delegation
 

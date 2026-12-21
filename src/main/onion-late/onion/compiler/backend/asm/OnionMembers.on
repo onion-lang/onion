@@ -53,7 +53,7 @@ final class OnionMembers {
     val none: String[]? = null
     if thrown.length == 0 { return none as String[] }
     val names = new String[thrown.length]
-    for var i: Int = 0; i < thrown.length; i++ { names[i] = AsmUtil::internalName(nameOf(thrown[i])) }
+    for var i: Int = 0; i < thrown.length; i++ { names[i] = AsmUtil::asmType(thrown[i] as Object as TypedAST.Type).getInternalName() }
     return names
   }
 
@@ -291,7 +291,7 @@ public:
     if node.isVararg() { access = access | Opcodes::ACC_VARARGS }
     val argTypes = asmTypes(node.arguments())
     val descriptor = CodegenGlue::methodDescriptor(AsmUtil::asmType(node.returnType()), argTypes)
-    val signature = CodegenGlue::methodSignature(node.typeParameters(), node.arguments(), node.returnType())
+    val signature = CodegenGlue::methodSignature(node)
     val mv = cw.visitMethod(access, node.name(), descriptor, signature, exceptions(node))
     describe(mv, node, argTypes.length)
     if default_ != null {
@@ -313,7 +313,7 @@ public:
     if node.isVararg() { access = access | Opcodes::ACC_VARARGS }
     val argTypes = asmTypes(node.arguments())
     val returnType = AsmUtil::asmType(node.returnType())
-    val signature = CodegenGlue::methodSignature(node.typeParameters(), node.arguments(), node.returnType())
+    val signature = CodegenGlue::methodSignature(node)
     val gen = MethodEmitter::newGenerator(cw, access, node.name(), returnType, argTypes, exceptions(node), signature)
     describe(gen, node, argTypes.length)
 

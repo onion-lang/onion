@@ -85,20 +85,16 @@ public:
   static def classpath(paths: List[Path]): String =
     String::join(java.io.File::pathSeparator, paths.map { p -> p.toString() })
 
-  static def java(args: List[Object], cwd: Path = Disk::ROOT): void { run("java", args, cwd) }
-
-  static def javac(args: List[Object]): void { run("javac", args, Disk::ROOT) }
-
   // The JDK that runs the build also runs its steps. Arguments go through a file, because the
   // list of sources is longer than a Windows command line may be.
-  static def run(tool: String, args: List[Object], cwd: Path): void {
+  static def java(args: List[Object], cwd: Path = Disk::ROOT): void {
     val argumentFile = JFiles::createTempFile(Disk::OUT, "args", ".txt")
     try {
       val lines = args.map { a -> "\"" + a.toString().replace("\\", "\\\\").replace("\"", "\\\"") + "\"" }
       JFiles::write(argumentFile, lines)
-      val executable = Path::of(System::getProperty("java.home"), "bin", tool).toString()
+      val executable = Path::of(System::getProperty("java.home"), "bin", "java").toString()
       val status = new ProcessBuilder([executable, "@" + argumentFile]).directory(cwd.toFile()).inheritIO().start().waitFor()
-      if status != 0 { throw new BuildFailure(tool + " exited with status " + status) }
+      if status != 0 { throw new BuildFailure("java exited with status " + status) }
     } finally { JFiles::deleteIfExists(argumentFile) }
   }
 }
@@ -268,10 +264,6 @@ class Build(val dependencies: Dependencies, val work: Path, val locale: List[Str
     Jdk::java(words(["--limit-modules", "java.base", "-cp", tool, "onion.tools.OnionJar", args]))
   }
 
-  static def compileJava(classpath: List[Path], out: Path, sources: List[Path]): void {
-    Jdk::javac(words(["--release", "17", "-encoding", "UTF-8", "-proc:none", "-cp", Jdk::classpath(classpath), "-d", out, sources]))
-  }
-
   static def rejectScala(archive: Path): void {
     try (val zip = new ZipFile(archive.toFile())) {
       foreach entry in java.util.Collections::list(zip.entries()) {
@@ -315,7 +307,7 @@ class Build(val dependencies: Dependencies, val work: Path, val locale: List[Str
 public:
   static val SEED: Path = Path::of("bootstrap/seed/onion-seed.jar")
 
-  // Seed -> early Onion sources -> Java -> late Onion sources; the compiler that results then
+  // Seed -> early Onion sources -> late Onion sources; the compiler that results then
   // compiles the early sources again. src/main/onion/README.md explains the order.
   def compile(): void {
     val libs = dependencies.jars("compile")
@@ -323,21 +315,19 @@ public:
     val late = Disk::sources(MAIN.resolve("onion-late"), ".on")
     val resources = MAIN.resolve("resources")
     val initial = directory("initial")
-    val java = directory("java")
     val classes = directory("classes")
     val seed = ["-Xss16m", "-cp", Jdk::classpath([compiledBy] + libs), FRONTEND]
     Jdk::java(words([seed, "-d", initial, early]))
-    compileJava([initial] + libs, java, Disk::sources(MAIN.resolve("java"), ".java"))
     Jdk::java(words(["-Donion.bootstrap.classpathFirst=true", seed,
-      "-classpath", Jdk::classpath([java, resources, initial] + libs), "-d", classes, late]))
-    Jdk::java(words(["-Xss16m", "-cp", Jdk::classpath([java, classes, resources, initial] + libs), FRONTEND, "-d", classes, early]))
+      "-classpath", Jdk::classpath([resources, initial] + libs), "-d", classes, late]))
+    Jdk::java(words(["-Xss16m", "-cp", Jdk::classpath([classes, resources, initial] + libs), FRONTEND, "-d", classes, early]))
 
     val dist = directory("dist")
     foreach lib in libs { Disk::copy(lib, dist.resolve("lib").resolve(lib.getFileName().toString())) }
     foreach folder in ["bin", "run"] { Disk::copyTree(Path::of(folder), dist.resolve(folder)) }
     Disk::copy(Path::of("README.md"), dist.resolve("README.md"))
     val manifestFile = manifest(FRONTEND, "Class-Path", String::join(" ", libs.map { lib -> "lib/" + lib.getFileName() }))
-    jar(initial, ["cfm", dist.resolve("onion.jar"), manifestFile, "-C", java, ".", "-C", classes, ".", "-C", resources, "."])
+    jar(initial, ["cfm", dist.resolve("onion.jar"), manifestFile, "-C", classes, ".", "-C", resources, "."])
     // Shaded dependencies can bring Scala back without a scala-library jar.
     foreach archive in Disk::sources(dist, ".jar") { rejectScala(archive) }
     Disk::publish(dist, DIST)
@@ -389,7 +379,8 @@ public:
     // The SDK needs a newer slf4j-api than the compiler, so its jars come first.
     val classpath = dependencies.jars("llm") + [COMPILER]
     val classes = directory("llm")
-    compileJava(classpath, classes, Disk::sources(BATTERY.resolve("main/java"), ".java"))
+    Jdk::java(words(["-Xss16m", "-cp", Jdk::classpath([COMPILER] + dependencies.jars("compile")), FRONTEND,
+      "-classpath", Jdk::classpath(classpath), "-d", classes, Disk::sources(BATTERY.resolve("main/onion"), ".on")]))
     val binary = work.resolve("onion-llm.jar")
     jar(COMPILER, ["cf", binary, "-C", classes, ".", "-C", BATTERY.resolve("main/resources"), "."])
     Jdk::java(words(["-Xss16m", locale, "-cp", Jdk::classpath([binary] + classpath), "onion.tools.OnionCli",
@@ -413,16 +404,13 @@ public:
       val stem = staging.resolve("org/onion-lang/#{name}/#{version}/#{name}-#{version}")
       Disk::copy(binary, Path::of(stem + ".jar"))
       Maven::writePom(Path::of(stem + ".pom"), name, version, false)
-      val roots = [main.resolve("java")] + (if core { [main.resolve("onion"), main.resolve("onion-late")] } else { new ArrayList[Path]() })
+      val roots = [main.resolve("onion")] + (if core { [main.resolve("onion-late")] } else { new ArrayList[Path]() })
       jar(COMPILER, words(["cf", stem + "-sources.jar"]) + contents(roots))
       val docs = directory(name + "-docs")
-      val classpath = [binary, COMPILER] + dependencies.jars(if core { "compile" } else { "llm" })
-      // The compiler's own Java is not an API.
-      val documented = Disk::sources(main.resolve("java"), ".java").filter { p ->
-        !core || !p.toString().replace('\\', '/').contains("/compiler/")
-      }
-      Jdk::java(words(["-cp", COMPILER, "onion.tools.ScriptRunner", "project/Javadoc.on",
-        "-quiet", "-Xdoclint:none", "-encoding", "UTF-8", "-classpath", Jdk::classpath(classpath), "-d", docs, documented]))
+      // The library is the API; the compiler and the tools below it are not.
+      val library = main.resolve(if core { "onion/onion" } else { "onion/onion/llm" })
+      val documented = Disk::sources(library, ".on").filter { p -> !core || p.getParent() == library }
+      Jdk::java(words(["-cp", COMPILER, "onion.tools.doc.OnionDoc", "-d", docs, documented]))
       jar(COMPILER, words(["cf", stem + "-javadoc.jar"]) + contents([docs]))
     }
     Jdk::java(words(["-cp", COMPILER, "onion.tools.ScriptRunner", "project/MavenArtifacts_test.on", staging, version]))

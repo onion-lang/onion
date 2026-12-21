@@ -1,0 +1,134 @@
+module onion
+
+import {
+  java.io.IOException
+  java.nio.charset.StandardCharsets
+  java.nio.file.AccessDeniedException
+  java.nio.file.NoSuchFileException
+  java.nio.file.Paths
+  java.util.ArrayList
+  java.util.List
+  java.util.Map
+  java.nio.file.Files as JFiles
+}
+
+/**
+ * A file as a typed resource. Created by the `file"path"` literal (or
+ * `file(path)`); reading methods derive the parse step from what you ask
+ * for, so the read-parse layer collapses to one call:
+ *
+ *   val text = file"notes.txt".text
+ *   val rows = file"data.csv".csv          // List of List of String
+ *   val recs = file"data.csv".csvRows      // List of Map (header -> value)
+ *   val conf = file"config.json".json      // parsed JSON value
+ *   foreach line: String in file"app.log".lines { ... }
+ */
+final class FileResource {
+  val location: String
+
+public:
+  def this(path: String) { this.location = path }
+
+  /** The underlying path string. */
+  def path(): String = location
+
+  /** Whole file as text (UTF-8). */
+  def text(): String throws IOException = Files::readText(location)
+
+  /** File contents split into lines. */
+  def lines(): List[String] throws IOException = Files::readLines(location)
+
+  /** File parsed as JSON (see `Json::parse`). */
+  def json(): Object throws Exception = Json::parse(text())
+
+  /** File parsed as CSV rows (see `Csv::parse`). */
+  def csv(): List[List[String]] throws IOException = Csv::parse(text())
+
+  /** File parsed as CSV with a header row (see `Csv::parseWithHeader`). */
+  def csvRows(): List[Map[String, String]] throws IOException = Csv::parseWithHeader(text())
+
+  /**
+   * The file read through a lossless shape, keeping the residue — the read half of a
+   * config lens: `file"app.conf".readLossless(Server::cfg())`, then
+   * `.edit { ... }.render()` and write the result back.
+   */
+  def readLossless[T](shape: Shape[T]): Outcome[Lossless[T]] {
+    try {
+      // Byte-faithful on purpose: readText() drops a leading byte order mark, which would
+      // silently break L2. A lossless read must see the file as it is.
+      // A leading BOM is not the shape's text: it is dropped before parsing, as
+      // read(shape) does, and put back in front on render, so the round trip stays
+      // byte for byte for every lossless shape (#3035, #3213).
+      val content = new String(JFiles::readAllBytes(Paths::get(location)), StandardCharsets::UTF_8)
+      if content.startsWith("\uFEFF") {
+        return shape.parseLossless(content.substring(1), origin())
+          .map((r: Lossless[T]) -> Lossless::prefixed(r, "\uFEFF"))
+      }
+      return shape.parseLossless(content, origin())
+    } catch e: Exception {
+      return Outcome::bad(unreadable(e))
+    }
+  }
+
+  /**
+   * The file read through `shape`.
+   *
+   * The fixed getters above close the set of things a file can be read as -- the
+   * parse step is chosen by which one you call, and a user cannot add to it. A shape
+   * opens that set, and carries this file's path into every defect, so a failure says
+   * *which file* rather than only what was wrong (issue #353). Named `read` rather than `as`, which is Onion's cast keyword.
+   *
+   * An unreadable file is a defect too, not an exception: reading a file that might
+   * not be there is the ordinary case at a boundary.
+   */
+  def read[T](shape: Shape[T]): Outcome[T] {
+    var content = ""
+    try {
+      content = text()
+    } catch e: IOException {
+      return Outcome::bad(unreadable(e))
+    }
+    return shape.parse(content, origin())
+  }
+
+  /**
+   * One value per line, keeping both the lines that read and the reasons the rest did
+   * not -- see `Shape.eachLine`. Each defect is positioned on its line of this file.
+   */
+  def eachLine[T](shape: Shape[T]): List[Outcome[T]] {
+    var content = ""
+    try {
+      content = text()
+    } catch e: IOException {
+      val failed: List[Outcome[T]] = new ArrayList[Outcome[T]]()
+      val bad: Outcome[T] = Outcome::bad(unreadable(e))
+      failed.add(bad)
+      return failed
+    }
+    return shape.eachLine(content, origin())
+  }
+
+  /** Whether the file exists. */
+  def exists(): Boolean = Files::exists(location)
+
+  /** Replaces the file's contents. */
+  def write(content: String): void throws IOException { Files::writeText(location, content) }
+
+  /** Appends to the file. */
+  def append(content: String): void throws IOException { Files::appendText(location, content) }
+
+  override def toString(): String = "file\"" + location + "\""
+
+private:
+  def origin(): Origin = Origin::atLine(location, 1)
+
+  def unreadable(e: Exception): Defect = Defect::at(origin(), "", "a readable file", describe(e))
+
+  static def describe(e: Exception): String {
+    if e is NoSuchFileException { return "no such file" }
+    if e is AccessDeniedException { return "permission denied" }
+    val message = e.getMessage()
+    if message == null || message.isEmpty() { return e.getClass().getSimpleName() }
+    return if message.endsWith("Is a directory") { "a directory" } else { message }
+  }
+}

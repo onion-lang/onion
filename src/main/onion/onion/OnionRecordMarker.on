@@ -1,0 +1,11 @@
+module onion
+
+/**
+ * Written by the compiler on every record, with its component names in declaration order;
+ * each has a public accessor without parameters. `Json::stringify`, which sees only an
+ * `Object`, recognizes a record by it and reads the components by name.
+ *
+ * It is an annotation and not an interface on purpose: a second supertype shared by every
+ * record would be a candidate whenever the compiler looks for two records' common ancestor.
+ */
+annotation OnionRecordMarker(value: String[]) on TYPE retention RUNTIME

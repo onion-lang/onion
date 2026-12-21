@@ -73,6 +73,6 @@ class TopLevelArgsShadowingSpec extends AbstractShellSpec {
       } }
     } finally { System.setOut(o); System.setErr(e) }
     val out = new String(buf.toByteArray, "UTF-8")
-    assert(out.trim == "2\nfoo\nbar", s"expected the real CLI args to come through, got: $out")
+    assert(out.trim == Seq("2", "foo", "bar").mkString(System.lineSeparator()), s"expected the real CLI args to come through, got: $out")
   }
 }

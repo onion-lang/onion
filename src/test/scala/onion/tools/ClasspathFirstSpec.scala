@@ -45,3 +45,25 @@ class ClasspathFirstSpec extends AnyFunSuite with Matchers:
     try compile("-classpath", lib, "-d", out, useSource) shouldBe 0
     finally System.clearProperty("onion.bootstrap.classpathFirst")
     Files.exists(dir.resolve("out").resolve("Use.class")) shouldBe true
+
+  test("substitution of a source array in List.toArray emits the same casts with either class table"):
+    val dir = Files.createTempDirectory("onion-source-array")
+    val source = write(dir, "Rows.on",
+      """record Row(id: Int)
+        |class Rows {
+        |public:
+        |  static def copy(rows: java.util.List[Row]): Row[] = rows.toArray(new Row[0])
+        |}
+        |""".stripMargin)
+    val key = "onion.bootstrap.classpathFirst"
+    val previous = Option(System.getProperty(key))
+    def compileRows(mode: String): Array[Byte] =
+      System.setProperty(key, mode)
+      val out = dir.resolve(mode)
+      compile("-d", out.toString, source) shouldBe 0
+      Files.readAllBytes(out.resolve("Rows.class"))
+    try compileRows("true") shouldBe compileRows("false")
+    finally
+      previous match
+        case Some(value) => System.setProperty(key, value)
+        case None => System.clearProperty(key)

@@ -21,14 +21,12 @@ lazy val onion = (project in file(".")).settings(onionSettings, publishingSettin
 val stage0Seed = file("bootstrap/seed/onion-seed.jar")
 
 // Exists only to resolve the seed's own dependencies; it has no sources and the root project
-// neither aggregates nor depends on it. Older seeds require Scala on the seed JVM's
-// classpath. Do not put those dependencies on the compiler's own classpath.
+// neither aggregates nor depends on it. The seed also runs without Scala.
 lazy val stage0 = (project in file("bootstrap/stage0")).settings(
   name := "onion-stage0",
   scalaVersion := "3.3.7",
   autoScalaLibrary := false,
   libraryDependencies ++= Seq(
-    "org.scala-lang" % "scala3-library_3" % "3.3.7",
     "org.ow2.asm" % "asm" % "9.8",
     "org.ow2.asm" % "asm-commons" % "9.8",
     "org.ow2.asm" % "asm-tree" % "9.8",

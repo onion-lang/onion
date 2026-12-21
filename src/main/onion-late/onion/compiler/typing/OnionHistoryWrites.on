@@ -46,7 +46,7 @@ public:
       // Its own parameters and locals shadow a field of the same name inside it.
       if c.body() != null {
         val inner = new HashSet[String](hidden)
-        foreach a in Glue::list(c.args()) { inner.add(a.name()) }
+        foreach a in c.argsList() { inner.add(a.name()) }
         inner.addAll(HistoryAnalysis::localsIn(scans, c.body()))
         new WriteCollector(scans, inner, true, out).visit(c.body())
       }
@@ -114,11 +114,11 @@ public:
   def visit(n: AST.Node): void {
     if n is AST.UnqualifiedMethodCall {
       val c = n as AST.UnqualifiedMethodCall
-      out.add(c.name() + "/" + c.args().size())
+      out.add(c.name() + "/" + c.argsList().size())
     } else if n is AST.MethodCall {
       val c = n as AST.MethodCall
       val target: Object? = c.target()
-      if target == null || target is AST.CurrentInstance { out.add(c.name() + "/" + c.args().size()) }
+      if target == null || target is AST.CurrentInstance { out.add(c.name() + "/" + c.argsList().size()) }
     }
     scans.visitChildren(n, this)
   }
@@ -291,9 +291,9 @@ final class HistoryAnalysis(val host: HistoryWritePass) {
 
   static def sections(c: AST.ClassDeclaration): ArrayList[AST.AccessSection] {
     val out = new ArrayList[AST.AccessSection]()
-    val first: Object? = Glue::orNull(c.defaultSection())
+    val first: Object? = c.defaultSectionOrNull()
     if first != null { out.add(first as AST.AccessSection) }
-    out.addAll(Glue::list(c.sections()))
+    out.addAll(c.sectionsList())
     return out
   }
 
@@ -375,8 +375,8 @@ final class HistoryAnalysis(val host: HistoryWritePass) {
     val out = new ArrayList[AST.Expression]()
     val refs = new ArrayList[AST.TypeNode]()
     foreach c in chain {
-      out.addAll(Glue::list(c.histories()))
-      refs.addAll(Glue::list(c.superInterfaces()))
+      out.addAll(c.historiesList())
+      refs.addAll(c.superInterfacesList())
     }
     out.addAll(interfaceHistories(refs, new HashSet[String]()))
     return out
@@ -390,10 +390,10 @@ final class HistoryAnalysis(val host: HistoryWritePass) {
         val found = interfaces.get(name as String)
         if found != null {
           val i = found as AST.InterfaceDeclaration
-          out.addAll(Glue::list(i.histories()))
+          out.addAll(i.historiesList())
           val deeper = new HashSet[String](seen)
           deeper.add(name as String)
-          out.addAll(interfaceHistories(Glue::list(i.superInterfaces()), deeper))
+          out.addAll(interfaceHistories(i.superInterfacesList(), deeper))
         }
       }
     }
@@ -426,7 +426,7 @@ final class HistoryAnalysis(val host: HistoryWritePass) {
 
   def invariantsOf(chain: JList[AST.ClassDeclaration]): ArrayList[AST.Expression] {
     val out = new ArrayList[AST.Expression]()
-    foreach c in chain { out.addAll(Glue::list(c.invariants())) }
+    foreach c in chain { out.addAll(c.invariantsList()) }
     return out
   }
 
@@ -458,7 +458,7 @@ final class HistoryAnalysis(val host: HistoryWritePass) {
 
   def declaredNames(m: AST.MethodDeclaration): HashSet[String] {
     val out = new HashSet[String]()
-    foreach a in Glue::list(m.args()) { out.add(a.name()) }
+    foreach a in m.argsList() { out.add(a.name()) }
     out.addAll(localsIn(scans, m.block()))
     return out
   }
@@ -544,7 +544,7 @@ public:
     unitOf = new HashMap[String, AST.CompilationUnit]()
     var any = false
     foreach u in units {
-      foreach t in Glue::list(u.toplevels()) {
+      foreach t in u.toplevelsList() {
         if t is AST.ClassDeclaration {
           val c = t as AST.ClassDeclaration
           classes.put(c.name(), c)
@@ -556,10 +556,10 @@ public:
       }
     }
     foreach c in classes.values() {
-      if !c.histories().isEmpty() { any = true }
+      if !c.historiesList().isEmpty() { any = true }
     }
     foreach i in interfaces.values() {
-      if !i.histories().isEmpty() { any = true }
+      if !i.historiesList().isEmpty() { any = true }
     }
     if !any { return }
     foreach cls in h.classes(units) {
@@ -619,7 +619,7 @@ public:
 
   static def holder(h: AST.Expression, among: JList[AST.ClassDeclaration], fallback: AST.ClassDeclaration): AST.ClassDeclaration {
     foreach c in among {
-      foreach x in Glue::list(c.histories()) {
+      foreach x in c.historiesList() {
         if x === h { return c }
       }
     }
@@ -920,7 +920,7 @@ public:
 
   /** Whether `sub` may override `base`: the same name and arity, and no parameter of another erased type (#2786, #2897). */
   def mayOverride(sub: AST.MethodDeclaration, base: AST.MethodDeclaration): Boolean {
-    if sub.name() != base.name() || sub.args().size() != base.args().size() { return false }
+    if sub.name() != base.name() || sub.argsList().size() != base.argsList().size() { return false }
     val s: Object? = host.typed(sub)
     val b: Object? = host.typed(base)
     if s is TypedAST.Method && b is TypedAST.Method {
@@ -959,12 +959,12 @@ public:
    */
   def superTarget(call: AST.SuperMethodCall, chain: ArrayList[AST.ClassDeclaration], from: Int): Reach? {
     val name = call.name()
-    val arity = call.args().size()
+    val arity = call.argsList().size()
     val resolved = resolvedSuper(call)
     if resolved != null {
       for var j: Int = from + 1; j < chain.size(); j++ {
         foreach m in visible(chain[j]) {
-          if m.name() == name && m.args().size() == arity && isResolved(m, resolved as TypedAST.Method) {
+          if m.name() == name && m.argsList().size() == arity && isResolved(m, resolved as TypedAST.Method) {
             return if m.block() != null { new Reach(chain[j], m, m, null, null) } else { null }
           }
         }
@@ -974,11 +974,11 @@ public:
     for var j: Int = from + 1; j < chain.size(); j++ {
       var has = false
       foreach m in visible(chain[j]) {
-        if m.name() == name && m.args().size() == arity { has = true }
+        if m.name() == name && m.argsList().size() == arity { has = true }
       }
       if has {
         foreach m in visible(chain[j]) {
-          if m.name() == name && m.args().size() == arity && m.block() != null { return new Reach(chain[j], m, m, null, null) }
+          if m.name() == name && m.argsList().size() == arity && m.block() != null { return new Reach(chain[j], m, m, null, null) }
         }
         return null
       }
@@ -1045,7 +1045,7 @@ public:
   def reach(m: AST.MethodDeclaration, privates: ArrayList[AST.MethodDeclaration], seen: ArrayList[AST.MethodDeclaration]): void {
     val called = callsOnThis(m)
     foreach p in privates {
-      if called.contains(p.name() + "/" + p.args().size()) && !containsSame(seen, p) {
+      if called.contains(p.name() + "/" + p.argsList().size()) && !containsSame(seen, p) {
         seen.add(p)
         reach(p, privates, seen)
       }

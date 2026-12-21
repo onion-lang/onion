@@ -41,9 +41,9 @@ object HistoryProver {
   object Callee {
     /** A method of this compilation. Only an `Int` method over `Int` parameters that states a contract is a callee. */
     def of(m: AST.MethodDeclaration): Option[Callee] =
-      if (m.args.forall(a => a.typeRef != null && a.typeRef.desc == AST.PrimitiveType(AST.KInt)) &&
-          m.returnType != null && m.returnType.desc == AST.PrimitiveType(AST.KInt) && m.ensures.nonEmpty)
-        Some(Callee(m.args.map(_.name), m.requires, m.ensures))
+      if (m.argsList.asScala.forall(a => a.typeRef != null && a.typeRef.desc == AST.PrimitiveType(AST.KInt)) &&
+          m.returnType != null && m.returnType.desc == AST.PrimitiveType(AST.KInt) && m.ensuresList.size() > 0)
+        Some(Callee(m.argsList.asScala.toList.map(_.name), m.requiresList.asScala.toList, m.ensuresList.asScala.toList))
       else None
   }
 

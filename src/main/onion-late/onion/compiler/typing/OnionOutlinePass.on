@@ -72,8 +72,8 @@ final class OnionOutlinePass {
     return array
   }
 
-  static def lastIsVararg(args: scala.collection.immutable.List[AST.Argument]): Boolean =
-    !args.isEmpty() && (args.last() as AST.Argument).isVararg()
+  static def lastIsVararg(args: List[AST.Argument]): Boolean =
+    !args.isEmpty() && args.get(args.size() - 1).isVararg()
 
   static def rawOf(tp: TypedAST.ClassType): TypedAST.ClassType =
     if tp is TypedAST.AppliedClassType { (tp as TypedAST.AppliedClassType).raw() } else { tp }
@@ -134,8 +134,8 @@ final class OnionOutlinePass {
     return typeRef
   }
 
-  static def addSuperInterfaces(run: OutlineRun, nodes: scala.collection.immutable.List[AST.TypeNode], resolver: NameResolver, interfaces: List[TypedAST.ClassType]): void {
-    foreach typeSpec in CollectionConverters::asJava(nodes) {
+  static def addSuperInterfaces(run: OutlineRun, nodes: List[AST.TypeNode], resolver: NameResolver, interfaces: List[TypedAST.ClassType]): void {
+    foreach typeSpec in nodes {
       val superType: Object = validateSuperType(run, typeSpec, true, resolver)
       if superType != null { interfaces.add(superType as TypedAST.ClassType) }
     }
@@ -151,14 +151,14 @@ final class OnionOutlinePass {
     superClass[0] = host.rootClass()
     if resolver != null && ast is AST.InterfaceDeclaration {
       val declaration = ast as AST.InterfaceDeclaration
-      host.withTypeParams(host.declaredOr(declaration, declaration.typeParameters()), true, () -> {
-        addSuperInterfaces(run, declaration.superInterfaces(), resolver as NameResolver, interfaces)
+      host.withTypeParams(host.declaredOr(declaration, declaration.typeParametersList()), true, () -> {
+        addSuperInterfaces(run, declaration.superInterfacesList(), resolver as NameResolver, interfaces)
       })
     } else if resolver != null && ast is AST.ClassDeclaration {
       val declaration = ast as AST.ClassDeclaration
-      host.withTypeParams(host.declaredOr(declaration, declaration.typeParameters()), true, () -> {
+      host.withTypeParams(host.declaredOr(declaration, declaration.typeParametersList()), true, () -> {
         superClass[0] = validateSuperType(run, declaration.superClass(), false, resolver as NameResolver) as TypedAST.ClassType
-        addSuperInterfaces(run, declaration.superInterfaces(), resolver as NameResolver, interfaces)
+        addSuperInterfaces(run, declaration.superInterfacesList(), resolver as NameResolver, interfaces)
       })
     }
     constructTypeHierarchy(run, superClass[0], visit)
@@ -240,10 +240,10 @@ final class OnionOutlinePass {
    */
   static def processMethod(run: OutlineRun, node: AST.MethodDeclaration, signatureOnly: Boolean): void {
     val host = run.host
-    val methodTypeParams = host.createTypeParams(node.typeParameters())
+    val methodTypeParams = host.createTypeParams(node.typeParametersList())
     host.setDeclared(node, methodTypeParams)
     host.withTypeParams(methodTypeParams, false, () -> {
-      val args: Object = host.typesOf(node.args())
+      val args: Object = host.typesOf(node.argsList())
       val returnType: Object = returnTypeOf(run, node, nameOf(host.currentDefinition()) + "." + node.name())
       if args != null && returnType != null {
         var modifier = withSectionAccess(run, node.modifiers())
@@ -259,9 +259,9 @@ final class OnionOutlinePass {
             modifier = modifier | Modifier::ABSTRACT
           }
         }
-        val throwsTypes = host.throwsTypes(node.throwsTypes())
-        val hasVararg = lastIsVararg(node.args())
-        val annotations = host.annotationNames(node.annotations())
+        val throwsTypes = host.throwsTypes(node.throwsTypesList())
+        val hasVararg = lastIsVararg(node.argsList())
+        val annotations = host.annotationNames(node.annotationsList())
         val method = host.newMethod(node.location(), modifier, host.currentDefinition(), node.name(), args as TypedAST.Type[],
           returnType as TypedAST.Type, host.typeParameters(methodTypeParams), throwsTypes, hasVararg, annotations)
         if !signatureOnly { host.put(node, method) }
@@ -272,10 +272,10 @@ final class OnionOutlinePass {
 
   static def processInterfaceMethod(run: OutlineRun, node: AST.MethodDeclaration): void {
     val host = run.host
-    val methodTypeParams = host.createTypeParams(node.typeParameters())
+    val methodTypeParams = host.createTypeParams(node.typeParametersList())
     host.setDeclared(node, methodTypeParams)
     host.withTypeParams(methodTypeParams, false, () -> {
-      val args: Object = host.typesOf(node.args())
+      val args: Object = host.typesOf(node.argsList())
       val returnType: Object = returnTypeOf(run, node, nameOf(host.currentDefinition()) + "." + node.name())
       if args != null && returnType != null {
         // A body makes it a default method. A static one (an ADT case-enum's factory, from
@@ -288,8 +288,8 @@ final class OnionOutlinePass {
         } else {
           Modifier::PUBLIC
         }
-        val throwsTypes = host.throwsTypes(node.throwsTypes())
-        val hasVararg = lastIsVararg(node.args())
+        val throwsTypes = host.throwsTypes(node.throwsTypesList())
+        val hasVararg = lastIsVararg(node.argsList())
         val method = host.newMethod(node.location(), modifier, host.currentDefinition(), node.name(), args as TypedAST.Type[],
           returnType as TypedAST.Type, host.typeParameters(methodTypeParams), throwsTypes, hasVararg, host.noAnnotations())
         host.put(node, method)
@@ -301,14 +301,14 @@ final class OnionOutlinePass {
   static def processConstructor(run: OutlineRun, node: AST.ConstructorDeclaration): void {
     val host = run.host
     run.constructorCount = run.constructorCount + 1
-    val args: Object = host.typesOf(node.args())
+    val args: Object = host.typesOf(node.argsList())
     if args == null { return }
     val types = args as TypedAST.Type[]
     val constructor = host.newConstructor(node.location(), withSectionAccess(run, node.modifiers()), host.currentDefinition(), types, null, null)
-    if lastIsVararg(node.args()) { host.setVararg(constructor) }
+    if lastIsVararg(node.argsList()) { host.setVararg(constructor) }
     // The parameter names are known now, so a named call or delegation typed before this
     // constructor's body binds them. The body pass replaces this with the typed defaults.
-    host.nameArguments(constructor, node.args(), types)
+    host.nameArguments(constructor, node.argsList(), types)
     host.put(node, constructor)
     host.currentDefinition().add(constructor)
   }
@@ -329,7 +329,7 @@ final class OnionOutlinePass {
 
   static def processSection(run: OutlineRun, section: AST.AccessSection): void {
     run.host.setCurrentAccess(section.modifiers())
-    foreach member: Object in CollectionConverters::asJava(section.members()) {
+    foreach member: Object in section.membersList() {
       if member is AST.FieldDeclaration { processField(run, member as AST.FieldDeclaration) }
       else if member is AST.MethodDeclaration { processMethod(run, member as AST.MethodDeclaration, false) }
       else if member is AST.ConstructorDeclaration { processConstructor(run, member as AST.ConstructorDeclaration) }
@@ -346,14 +346,14 @@ final class OnionOutlinePass {
     val definition = kernel as TypedAST.ClassDefinition
     run.constructorCount = 0
     host.enter(definition)
-    val classTypeParams = host.declaredOr(node, node.typeParameters())
+    val classTypeParams = host.declaredOr(node, node.typeParametersList())
     host.setDeclared(node, classTypeParams)
     host.setOwnTypeParameters(definition, classTypeParams)
     constructTypeHierarchy(run, definition, new HashSet[TypedAST.ClassType]())
     checkCycle(run, node, definition)
     host.withTypeParams(classTypeParams, true, () -> {
-      if node.defaultSection().isDefined() { processSection(run, node.defaultSection().get() as AST.AccessSection) }
-      foreach section in CollectionConverters::asJava(node.sections()) { processSection(run, section) }
+      if (node.defaultSectionOrNull() != null) { processSection(run, node.defaultSectionOrNull() as AST.AccessSection) }
+      foreach section in node.sectionsList() { processSection(run, section) }
     })
     if run.constructorCount == 0 { definition.addDefaultConstructor() }
   }
@@ -364,13 +364,13 @@ final class OnionOutlinePass {
     if !(kernel is TypedAST.ClassDefinition) { return }
     val definition = kernel as TypedAST.ClassDefinition
     host.enter(definition)
-    val interfaceTypeParams = host.declaredOr(node, node.typeParameters())
+    val interfaceTypeParams = host.declaredOr(node, node.typeParametersList())
     host.setDeclared(node, interfaceTypeParams)
     host.setOwnTypeParameters(definition, interfaceTypeParams)
     constructTypeHierarchy(run, definition, new HashSet[TypedAST.ClassType]())
     checkCycle(run, node, definition)
     host.withTypeParams(interfaceTypeParams, true, () -> {
-      foreach m in CollectionConverters::asJava(node.methods()) { processInterfaceMethod(run, m) }
+      foreach m in node.methodsList() { processInterfaceMethod(run, m) }
     })
   }
 
@@ -414,7 +414,7 @@ final class OnionOutlinePass {
       val ast: Object = host.astOf(ct as TypedAST.ClassDefinition)
       if !(ast is AST.RecordDeclaration) { return false }
       val rd = ast as AST.RecordDeclaration
-      return rd.typeParameters().isEmpty() && !rd.args().isEmpty() && host.hasJsonClause(rd)
+      return rd.typeParametersList().isEmpty() && !rd.argsList().isEmpty() && host.hasJsonClause(rd)
     }
     foreach m in host.methodsOf(ct, host.hiddenShapeMethod()) {
       if Modifier::isStatic(m.modifier()) && m.arguments().length == 0 { return true }
@@ -488,7 +488,7 @@ final class OnionOutlinePass {
       aliasStringShadowed = plain != null && host.displayName(plain as TypedAST.Type) != "java.lang.String"
     }
     val jsonReadable = !aliasStringShadowed && resolved != null && java.util.Objects::equals(resolved, host.jsonTagOfAst(synthesized))
-    val shapes = CollectionConverters::asJava(node.shapes())
+    val shapes = node.shapesList()
     var anyJson = false
     foreach sc in shapes { if isJsonClause(run, sc) { anyJson = true } }
     if host.isDerivable(argType) && (jsonReadable || !anyJson) { return null }
@@ -507,11 +507,11 @@ final class OnionOutlinePass {
   static def replacesGenerated(run: OutlineRun, m: AST.MethodDeclaration, publicInstanceMethods: HashSet[AST.MethodDeclaration]): Boolean {
     val name = m.name()
     if name == "equals" {
-      if m.args().size() != 1 || !publicInstanceMethods.contains(m) { return false }
+      if m.argsList().size() != 1 || !publicInstanceMethods.contains(m) { return false }
       val descriptors: Object = run.host.erasedParameterDescriptors(m)
       return descriptors != null && (descriptors as String[]).length == 1 && (descriptors as String[])[0] == "Ljava/lang/Object;"
     }
-    if name == "hashCode" || name == "toString" { return m.args().isEmpty() && publicInstanceMethods.contains(m) }
+    if name == "hashCode" || name == "toString" { return m.argsList().isEmpty() && publicInstanceMethods.contains(m) }
     return true
   }
 
@@ -536,7 +536,7 @@ final class OnionOutlinePass {
   static def processRecordComponents(run: OutlineRun, node: AST.RecordDeclaration, interfaces: List[TypedAST.ClassType], argTypes: TypedAST.Type[]): void {
     val host = run.host
     val definition = host.currentDefinition()
-    val args = CollectionConverters::asJava(node.args())
+    val args = node.argsList()
     val count = if args.size < argTypes.length { args.size } else { argTypes.length }
     val names = new String[count]
     val types = new TypedAST.Type[count]
@@ -554,7 +554,7 @@ final class OnionOutlinePass {
     }
     val ctor = host.newConstructor(node.location(), Modifier::PUBLIC, definition, argTypes, null, null)
     // Argument names for named arguments; component defaults are typed by the body pass (#2829).
-    host.nameArguments(ctor, node.args(), argTypes)
+    host.nameArguments(ctor, node.argsList(), argTypes)
     definition.add(ctor)
 
     // A method under no section or under `private:` is private, and with `static` a class
@@ -562,8 +562,8 @@ final class OnionOutlinePass {
     // and string conversion call (#2746, #2754).
     val userMethods = new ArrayList[AST.MethodDeclaration]()
     val publicInstanceMethods = new HashSet[AST.MethodDeclaration]()
-    foreach section in CollectionConverters::asJava(node.sections()) {
-      foreach member: Object in CollectionConverters::asJava(section.members()) {
+    foreach section in node.sectionsList() {
+      foreach member: Object in section.membersList() {
         if member is AST.MethodDeclaration {
           val m = member as AST.MethodDeclaration
           userMethods.add(m)
@@ -606,16 +606,16 @@ final class OnionOutlinePass {
   static def processRecordClauses(run: OutlineRun, node: AST.RecordDeclaration, argTypes: TypedAST.Type[]): void {
     val host = run.host
     val definition = host.currentDefinition()
-    val args = CollectionConverters::asJava(node.args())
-    val shapes = CollectionConverters::asJava(node.shapes())
-    val hasFrom = node.fromPattern().isDefined()
+    val args = node.argsList()
+    val shapes = node.shapesList()
+    val hasFrom = (node.fromPatternOrNull() != null)
     var hasData = false
-    foreach marker in CollectionConverters::asJava(node.derives()) { if host.isSupportedDerive(marker) { hasData = true } }
+    foreach marker in node.derivesList() { if host.isSupportedDerive(marker) { hasData = true } }
     val hasShapes = !shapes.isEmpty()
     val dollars = "$" + "$"
     val checkMethods = new ArrayList[AST.MethodDeclaration]()
     val derivedMethods = new ArrayList[AST.MethodDeclaration]()
-    foreach m in CollectionConverters::asJava(node.synthesizedMethods()) {
+    foreach m in node.synthesizedMethodsList() {
       if m.name().startsWith("onion" + dollars + "law" + dollars) || m.name().startsWith("onion" + dollars + "example" + dollars) {
         checkMethods.add(m)
       } else {
@@ -680,7 +680,7 @@ final class OnionOutlinePass {
       for var i: Int = 0; i < count; i++ { componentTypes.put(args[i].name(), argTypes[i]) }
       val clashingNames = new LinkedHashSet[String]()
       foreach m in derivedMethods {
-        if m.args().isEmpty() && componentTypes.containsKey(m.name()) && !clashingNames.contains(m.name()) {
+        if m.argsList().isEmpty() && componentTypes.containsKey(m.name()) && !clashingNames.contains(m.name()) {
           clashingNames.add(m.name())
           host.report(host.DUPLICATE_GENERATED_METHOD(), m, items4(definition, m.name(), new TypedAST.Type[0],
             host.generatedClashesComponent(componentTypes.get(m.name()) as TypedAST.Type)))
@@ -695,7 +695,7 @@ final class OnionOutlinePass {
         val synthesized = new HashSet[String]()
         foreach m in derivedMethods {
           synthesized.add(m.name())
-          if !(m.args().isEmpty() && clashingNames.contains(m.name())) { processMethod(run, m, true) }
+          if !(m.argsList().isEmpty() && clashingNames.contains(m.name())) { processMethod(run, m, true) }
         }
         // Rewriting synthesizes no accessor for a shape it cannot classify or whose format
         // is unknown: those get the accessor's signature too.
@@ -706,7 +706,7 @@ final class OnionOutlinePass {
         }
       }
     }
-    foreach marker in CollectionConverters::asJava(node.derives()) {
+    foreach marker in node.derivesList() {
       if !host.isSupportedDerive(marker) {
         host.report(host.RECORD_DERIVE_UNKNOWN_MARKER(), node, items2(marker, host.deriveNames()))
       }
@@ -719,7 +719,7 @@ final class OnionOutlinePass {
     if !(kernel is TypedAST.ClassDefinition) { return }
     val definition = kernel as TypedAST.ClassDefinition
     host.enter(definition)
-    val recordTypeParams = host.declaredOr(node, node.typeParameters())
+    val recordTypeParams = host.declaredOr(node, node.typeParametersList())
     host.setDeclared(node, recordTypeParams)
     host.setOwnTypeParameters(definition, recordTypeParams)
     // A record extends Object and may implement interfaces, resolved with its type
@@ -728,7 +728,7 @@ final class OnionOutlinePass {
     definition.setSuperClass(host.rootClass())
     val interfaces = new ArrayList[TypedAST.ClassType]()
     host.withTypeParams(recordTypeParams, true, () -> {
-      foreach typeSpec in CollectionConverters::asJava(node.superInterfaces()) {
+      foreach typeSpec in node.superInterfacesList() {
         val superType: Object = validateSuperType(run, typeSpec, true, host.currentMapper())
         if superType != null {
           interfaces.add(superType as TypedAST.ClassType)
@@ -740,10 +740,10 @@ final class OnionOutlinePass {
     definition.setInterfaces(classTypes(interfaces))
     definition.setResolutionComplete(true)
     host.withTypeParams(recordTypeParams, true, () -> {
-      val argTypes: Object = host.typesOf(node.args())
+      val argTypes: Object = host.typesOf(node.argsList())
       if argTypes != null { processRecordComponents(run, node, interfaces, argTypes as TypedAST.Type[]) }
       // The record body's own members, beside the generated accessors.
-      foreach section in CollectionConverters::asJava(node.sections()) { processSection(run, section) }
+      foreach section in node.sectionsList() { processSection(run, section) }
     })
   }
 
@@ -759,14 +759,14 @@ final class OnionOutlinePass {
     definition.setSuperClass(host.enumType())
     definition.setInterfaces(new TypedAST.ClassType[0])
     definition.setResolutionComplete(true)
-    val typed: Object = host.typesOf(node.params())
+    val typed: Object = host.typesOf(node.paramsList())
     val paramTypes = if typed != null { typed as TypedAST.Type[] } else { new TypedAST.Type[0] }
     val selfType = asType(definition)
-    foreach constant in CollectionConverters::asJava(node.constants()) {
+    foreach constant in node.constantsList() {
       definition.add(host.newField(constant.location(), Modifier::PUBLIC | Modifier::STATIC | Modifier::FINAL, definition, constant.name(), selfType))
     }
     // Parameters become private final fields with public accessors.
-    val params = CollectionConverters::asJava(node.params())
+    val params = node.paramsList()
     val count = if params.size < paramTypes.length { params.size } else { paramTypes.length }
     for var i: Int = 0; i < count; i++ {
       definition.add(host.newField(node.location(), Modifier::PRIVATE | Modifier::FINAL, definition, params[i].name(), paramTypes[i]))
@@ -802,21 +802,21 @@ final class OnionOutlinePass {
       definition.add(host.newConstructor(node.location(), Modifier::PRIVATE, definition, ctorArgs, host.block(stores), superInit))
     }
     // The members after the constant list.
-    foreach section in CollectionConverters::asJava(node.sections()) { processSection(run, section) }
+    foreach section in node.sectionsList() { processSection(run, section) }
   }
 
   static def processExtensionMethod(run: OutlineRun, node: AST.MethodDeclaration, receiverType: TypedAST.Type, receiverName: String, blockTypeParams: Object): void {
     val host = run.host
-    val methodTypeParams = host.concat(blockTypeParams, host.createTypeParams(node.typeParameters()))
+    val methodTypeParams = host.concat(blockTypeParams, host.createTypeParams(node.typeParametersList()))
     host.setDeclared(node, methodTypeParams)
     host.withTypeParams(methodTypeParams, false, () -> {
-      val args: Object = host.typesOf(node.args())
+      val args: Object = host.typesOf(node.argsList())
       val returnType: Object = returnTypeOf(run, node, "extension " + receiverName + "." + node.name())
       if args != null && returnType != null {
         // Public and static in the container class.
         val modifier = Modifier::PUBLIC | Modifier::STATIC
-        val throwsTypes = host.throwsTypes(node.throwsTypes())
-        val hasVararg = lastIsVararg(node.args())
+        val throwsTypes = host.throwsTypes(node.throwsTypesList())
+        val hasVararg = lastIsVararg(node.argsList())
         val types = args as TypedAST.Type[]
         val extensionMethod = host.newExtensionMethod(node.location(), modifier, receiverType, host.currentDefinition(), node.name(),
           types, returnType as TypedAST.Type, host.typeParameters(methodTypeParams))
@@ -841,7 +841,7 @@ final class OnionOutlinePass {
     // The block's type parameters (`extension[K, V] Map[K, V]`) are in scope for the receiver
     // and every method; each method carries them in front of its own. The receiver resolves
     // leniently: an extension of a generic type applies to every instantiation.
-    val blockTypeParams = host.declaredOrUpdate(node, node.typeParameters())
+    val blockTypeParams = host.declaredOrUpdate(node, node.typeParametersList())
     host.withTypeParams(blockTypeParams, false, () -> {
       val receiver: Object = host.receiverType(node)
       if receiver != null {
@@ -851,7 +851,7 @@ final class OnionOutlinePass {
         if !host.claimExtensionReceiver(receiverType.toString(), definition) {
           host.report(host.DUPLICATE_EXTENSION_BLOCK(), node, items1(host.writtenForm(node.receiverType().desc())))
         } else {
-          foreach m in CollectionConverters::asJava(node.methods()) { processExtensionMethod(run, m, receiverType, receiverName, blockTypeParams) }
+          foreach m in node.methodsList() { processExtensionMethod(run, m, receiverType, receiverName, blockTypeParams) }
         }
         definition.addDefaultConstructor()
       }
@@ -879,10 +879,10 @@ final class OnionOutlinePass {
 
   static def processFunction(run: OutlineRun, node: AST.FunctionDeclaration): void {
     val host = run.host
-    val functionTypeParams = host.createTypeParams(node.typeParameters())
+    val functionTypeParams = host.createTypeParams(node.typeParametersList())
     host.setDeclared(node, functionTypeParams)
     host.withTypeParams(functionTypeParams, true, () -> {
-      val args: Object = host.typesOf(node.args())
+      val args: Object = host.typesOf(node.argsList())
       val written: Object = node.returnType()
       var returnType: TypedAST.Type? = null
       if written == null {
@@ -901,9 +901,9 @@ final class OnionOutlinePass {
           val container = top as TypedAST.ClassDefinition
           // Final: a top-level function is never overridden, so tail calls become loops.
           val modifier = node.modifiers() | Modifier::PUBLIC | Modifier::FINAL | Modifier::STATIC
-          val throwsTypes = host.throwsTypes(node.throwsTypes())
-          val hasVararg = lastIsVararg(node.args())
-          val annotations = host.annotationNames(node.annotations())
+          val throwsTypes = host.throwsTypes(node.throwsTypesList())
+          val hasVararg = lastIsVararg(node.argsList())
+          val annotations = host.annotationNames(node.annotationsList())
           val method = host.newMethod(node.location(), modifier, container, node.name(), args as TypedAST.Type[],
             returnType as TypedAST.Type, host.typeParameters(functionTypeParams), throwsTypes, hasVararg, annotations)
           host.put(node, method)
@@ -917,7 +917,7 @@ final class OnionOutlinePass {
     val host = run.host
     val entry: Object = host.typeAlias(host.fqcn(node.name()))
     if entry == null { return }
-    val aliasTypeParams = host.createTypeParams(node.typeParameters())
+    val aliasTypeParams = host.createTypeParams(node.typeParametersList())
     host.setAliasTypeParams(entry as TypeAliasEntry, aliasTypeParams)
     host.withTypeParams(aliasTypeParams, true, () -> { host.checkAliasTarget(node, entry as TypeAliasEntry) })
   }
@@ -930,14 +930,14 @@ public:
     // Phase A: as many type parameters as declared, bounded by Object, for every generic type
     // before any bound resolves, so `class C[T extends C[T]]` can name `C[T]`.
     foreach toplevel: Object in host.toplevels() {
-      var params: scala.collection.immutable.List[AST.TypeParameter]? = null
-      if toplevel is AST.ClassDeclaration { params = (toplevel as AST.ClassDeclaration).typeParameters() }
-      else if toplevel is AST.InterfaceDeclaration { params = (toplevel as AST.InterfaceDeclaration).typeParameters() }
-      else if toplevel is AST.RecordDeclaration { params = (toplevel as AST.RecordDeclaration).typeParameters() }
-      if params != null && !(params as scala.collection.immutable.List[AST.TypeParameter]).isEmpty() {
+      var params: List[AST.TypeParameter]? = null
+      if toplevel is AST.ClassDeclaration { params = (toplevel as AST.ClassDeclaration).typeParametersList() }
+      else if toplevel is AST.InterfaceDeclaration { params = (toplevel as AST.InterfaceDeclaration).typeParametersList() }
+      else if toplevel is AST.RecordDeclaration { params = (toplevel as AST.RecordDeclaration).typeParametersList() }
+      if params != null && !(params as List[AST.TypeParameter]).isEmpty() {
         val kernel: Object = host.kernelOf(toplevel as AST.Node)
         if kernel is TypedAST.ClassDefinition {
-          host.setPlaceholderTypeParameters(kernel as TypedAST.ClassDefinition, params as scala.collection.immutable.List[AST.TypeParameter])
+          host.setPlaceholderTypeParameters(kernel as TypedAST.ClassDefinition, params as List[AST.TypeParameter])
         }
       }
     }
@@ -947,16 +947,16 @@ public:
     // Every declared type's type parameters before any hierarchy resolves, so
     // `class A extends B[String]` works when B is declared later, or in a later file (#2853).
     foreach toplevel: Object in host.toplevels() {
-      var params: scala.collection.immutable.List[AST.TypeParameter]? = null
-      if toplevel is AST.ClassDeclaration { params = (toplevel as AST.ClassDeclaration).typeParameters() }
-      else if toplevel is AST.InterfaceDeclaration { params = (toplevel as AST.InterfaceDeclaration).typeParameters() }
-      else if toplevel is AST.RecordDeclaration { params = (toplevel as AST.RecordDeclaration).typeParameters() }
+      var params: List[AST.TypeParameter]? = null
+      if toplevel is AST.ClassDeclaration { params = (toplevel as AST.ClassDeclaration).typeParametersList() }
+      else if toplevel is AST.InterfaceDeclaration { params = (toplevel as AST.InterfaceDeclaration).typeParametersList() }
+      else if toplevel is AST.RecordDeclaration { params = (toplevel as AST.RecordDeclaration).typeParametersList() }
       if params != null {
         val kernel: Object = host.kernelOf(toplevel as AST.Node)
         if kernel is TypedAST.ClassDefinition {
           val definition = kernel as TypedAST.ClassDefinition
           host.useMapperOf(nameOf(definition))
-          val tps = host.createTypeParams(params as scala.collection.immutable.List[AST.TypeParameter])
+          val tps = host.createTypeParams(params as List[AST.TypeParameter])
           host.setDeclared(toplevel as AST.Node, tps)
           host.setOwnTypeParameters(definition, tps)
         }

@@ -1,6 +1,8 @@
 package onion.compiler.typing
 
 import onion.compiler.toolbox.OnionBoxingRules
+import scala.jdk.CollectionConverters.*
+
 import onion.compiler.*
 import onion.compiler.TypedAST.*
 import onion.compiler.typing.session.TypingBodyContext
@@ -59,8 +61,8 @@ final class MethodTargetHost(bodyContext: TypingBodyContext) {
     case tv: TypeVariableType => tv.nullability == Nullability.Nullable
     case _ => false
   }
-  def closureArgs(c: AST.ClosureExpression): java.util.List[AST.Argument] = CollectionConverters.asJava(c.args)
-  def methodCallArgs(node: AST.MethodCall): java.util.List[AST.Expression] = CollectionConverters.asJava(node.args)
+  def closureArgs(c: AST.ClosureExpression): java.util.List[AST.Argument] = c.argsList
+  def methodCallArgs(node: AST.MethodCall): java.util.List[AST.Expression] = node.argsList
   /** The monad a `do[M]` step names, resolved; null when the closure is not a step or `M` does not resolve. */
   def doMonad(c: AST.ClosureExpression): Type =
     if (c.doMonad == null) null else bodyContext.mapper.resolveNode(c.doMonad)

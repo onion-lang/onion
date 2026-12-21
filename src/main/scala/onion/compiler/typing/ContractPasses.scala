@@ -109,16 +109,16 @@ final class ContractPassHost(typing: Typing, ensures: Boolean) {
   def classes(units: Array[AST.CompilationUnit]): Array[AST.ClassDeclaration] = classMap(units).valuesIterator.map(_._1).toArray
   def unitsOfClasses(units: Array[AST.CompilationUnit]): Array[AST.CompilationUnit] = classMap(units).valuesIterator.map(_._2).toArray
   private def classMap(units: Array[AST.CompilationUnit]): Map[String, (AST.ClassDeclaration, AST.CompilationUnit)] =
-    units.toSeq.flatMap(u => u.toplevels.collect { case c: AST.ClassDeclaration => c.name -> ((c, u)) }).toMap
+    units.toSeq.flatMap(u => u.toplevelsList.asScala.toList.collect { case c: AST.ClassDeclaration => c.name -> ((c, u)) }).toMap
 
   def supertypeName(t: AST.TypeNode): String = ContractSupertypes.name(t).orNull
   def text(e: AST.Expression): String = ExpressionText.of(e)
   def withoutRequires(m: AST.MethodDeclaration): AST.MethodDeclaration = AST.withoutRequires(m)
-  def members(section: AST.AccessSection): java.util.List[AST.MemberDeclaration] = section.members.asJava
+  def members(section: AST.AccessSection): java.util.List[AST.MemberDeclaration] = section.membersList
 
   /** The effective precondition and postcondition of an override, each null for none. */
   def effective(sup: AST.MethodDeclaration, sub: AST.MethodDeclaration): Array[AST.Expression] = {
-    val eff = EffectiveContract.of(EffectiveContract.Clauses(sup.requires, sup.ensures), EffectiveContract.Clauses(sub.requires, sub.ensures))
+    val eff = EffectiveContract.of(EffectiveContract.Clauses(sup.requiresList.asScala.toList, sup.ensuresList.asScala.toList), EffectiveContract.Clauses(sub.requiresList.asScala.toList, sub.ensuresList.asScala.toList))
     Array(eff.pre.orNull, eff.post.orNull)
   }
 

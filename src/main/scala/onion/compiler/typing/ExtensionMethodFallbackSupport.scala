@@ -110,7 +110,7 @@ private[compiler] final class ExtensionMethodFallbackSupport(
     node: AST.MethodCall,
     params: Array[Term]
   ): Boolean = {
-    val lambdaIndices = node.args.indices.filter(i => node.argsList.get(i).isInstanceOf[AST.ClosureExpression])
+    val lambdaIndices = node.argsList.asScala.indices.filter(i => node.argsList.get(i).isInstanceOf[AST.ClosureExpression])
     overloads.exists { o =>
       !(o eq selected) && o.arguments.length == params.length && lambdaIndices.exists { i =>
         val p = o.arguments()(i)
@@ -156,7 +156,7 @@ private[compiler] final class ExtensionMethodFallbackSupport(
     context: LocalContext,
     expected: Type
   ): Option[Option[Term]] =
-    namedArgsExtensionCall(node, node.name, node.args, node.typeArgs, target, targetType, context, expected, safe = false)
+    namedArgsExtensionCall(node, node.name, node.argsList.asScala.toList, node.typeArgsList.asScala.toList, target, targetType, context, expected, safe = false)
 
   /**
    * The `?.` form of [[tryExtensionMethodCallWithNamedArgs]]: `s?.f(y = 2, x = 1)` on a
@@ -170,7 +170,7 @@ private[compiler] final class ExtensionMethodFallbackSupport(
     context: LocalContext,
     expected: Type
   ): Option[Option[Term]] =
-    namedArgsExtensionCall(node, node.name, node.args, node.typeArgs, target, targetType, context, expected, safe = true)
+    namedArgsExtensionCall(node, node.name, node.argsList.asScala.toList, node.typeArgsList.asScala.toList, target, targetType, context, expected, safe = true)
 
   /** A `List` pipeline call on an array of references (`line.split(" ").distinct()`):
    *  the array as `toList()` and that `List` type, when the array has no extension of
@@ -256,7 +256,7 @@ private[compiler] final class ExtensionMethodFallbackSupport(
         None
       case Array(staticMethod) =>
         val classSubst = TypeSubstitution.classSubstitution(containerClass)
-        calls.buildResolvedCall(node, staticMethod, staticArgs, node.typeArgs, classSubst, expected, context)(
+        calls.buildResolvedCall(node, staticMethod, staticArgs, node.typeArgsList.asScala.toList, classSubst, expected, context)(
           // Defaults are filled before the dictionaries are injected, so a `[T: Trait]`
           // method's trailing dictionary slots line up with its formals (#3223).
           expectedArgs => calls.processParamsWithExpected(node, staticArgs, expectedArgs).map(withDefaults(staticMethod, _)),
@@ -296,7 +296,7 @@ private[compiler] final class ExtensionMethodFallbackSupport(
         None
       case Array(staticMethod) =>
         val classSubst = TypeSubstitution.classSubstitution(containerClass)
-        calls.buildResolvedCall(node, staticMethod, staticArgs, node.typeArgs, classSubst, expected, context)(
+        calls.buildResolvedCall(node, staticMethod, staticArgs, node.typeArgsList.asScala.toList, classSubst, expected, context)(
           // Defaults first, then the dictionaries (#3223): injected into a short argument
           // list, a dictionary overwrote the last real argument and kept its null default.
           expectedArgs => calls.processParamsWithExpected(node, staticArgs, expectedArgs).map(withDefaults(staticMethod, _)),

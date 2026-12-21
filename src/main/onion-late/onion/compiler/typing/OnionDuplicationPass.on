@@ -76,13 +76,13 @@ final class DuplicationRun {
   }
 
   /** The members of a declaration's sections: the default one first, if any. */
-  static def membersOf(defaultSection: scala.Option[AST.AccessSection], sections: scala.collection.immutable.List[AST.AccessSection]): java.util.List[AST.MemberDeclaration] {
+  static def membersOf(defaultSection: AST.AccessSection?, sections: java.util.List[AST.AccessSection]): java.util.List[AST.MemberDeclaration] {
     val members = new java.util.ArrayList[AST.MemberDeclaration]()
-    if defaultSection.isDefined() {
-      members.addAll(CollectionConverters::asJava((defaultSection.get() as AST.AccessSection).members()))
+    if defaultSection != null {
+      members.addAll(defaultSection.membersList())
     }
-    foreach section in CollectionConverters::asJava(sections) {
-      members.addAll(CollectionConverters::asJava(section.members()))
+    foreach section in sections {
+      members.addAll(section.membersList())
     }
     return members
   }
@@ -178,7 +178,7 @@ final class DuplicationRun {
   }
 
   def processSection(section: AST.AccessSection): void {
-    foreach member in CollectionConverters::asJava(section.members()) { processMember(member) }
+    foreach member in section.membersList() { processMember(member) }
   }
 
   def processGlobalVariable(node: AST.GlobalVariableDeclaration): void {
@@ -301,7 +301,7 @@ final class DuplicationRun {
    */
   def checkTraitInstanceCoherence(node: AST.ClassDeclaration, clazz: TypedAST.ClassDefinition): void {
     val superClass: Object = node.superClass()
-    if !node.name().contains("$" + "$") || superClass != null || node.superInterfaces().size() != 1 { return }
+    if !node.name().contains("$" + "$") || superClass != null || node.superInterfacesList().size() != 1 { return }
     val interfaces = host.interfacesOf(clazz)
     if interfaces.length == 0 { return }
     val traitType = interfaces[0]
@@ -330,7 +330,7 @@ final class DuplicationRun {
     val clazz = kernel as TypedAST.ClassDefinition
     resetFor(clazz)
     checkTraitInstanceCoherence(node, clazz)
-    foreach member in membersOf(node.defaultSection(), node.sections()) { processMember(member) }
+    foreach member in membersOf(node.defaultSectionOrNull(), node.sectionsList()) { processMember(member) }
     generateForwardedMethods()
     host.checkClass(clazz, node.location())
   }
@@ -352,7 +352,7 @@ final class DuplicationRun {
    */
   def checkDuplicateRecordComponents(node: AST.RecordDeclaration, clazz: TypedAST.ClassDefinition): void {
     val seen = new HashSet[String]()
-    foreach arg in CollectionConverters::asJava(node.args()) {
+    foreach arg in node.argsList() {
       val name = arg.name()
       if seen.contains(name) {
         host.report(host.DUPLICATE_RECORD_COMPONENT(), arg, items2(clazz, name))
@@ -390,19 +390,19 @@ final class DuplicationRun {
     resetFor(clazz)
     checkDuplicateRecordComponents(node, clazz)
     val components = new HashMap[String, TypedAST.Type]()
-    foreach arg in CollectionConverters::asJava(node.args()) {
+    foreach arg in node.argsList() {
       val field: Object = clazz.field(arg.name())
       if field != null { components.put(arg.name(), (field as TypedAST.FieldRef).`type`()) }
     }
     recordComponents = components
     inRecordBody = true
     try {
-      foreach section in CollectionConverters::asJava(node.sections()) { processSection(section) }
+      foreach section in node.sectionsList() { processSection(section) }
     } finally {
       recordComponents = new HashMap[String, TypedAST.Type]()
       inRecordBody = false
     }
-    foreach method in CollectionConverters::asJava(node.synthesizedMethods()) { processSynthesizedMethod(method) }
+    foreach method in node.synthesizedMethodsList() { processSynthesizedMethod(method) }
     host.checkRecord(clazz, node)
   }
 
@@ -413,7 +413,7 @@ final class DuplicationRun {
     seenMethods.clear()
     seenExtensionErasures.clear()
     host.enter(kernel as TypedAST.ClassDefinition)
-    foreach methodNode in CollectionConverters::asJava(node.methods()) {
+    foreach methodNode in node.methodsList() {
       val found: Object = host.kernelOf(methodNode)
       if found is TypedAST.ExtensionMethodDefinition {
         val method = found as TypedAST.ExtensionMethodDefinition
@@ -433,7 +433,7 @@ final class DuplicationRun {
     if !(kernel is TypedAST.ClassDefinition) { return }
     val clazz = kernel as TypedAST.ClassDefinition
     resetFor(clazz)
-    foreach methodNode in CollectionConverters::asJava(node.methods()) { processMember(methodNode) }
+    foreach methodNode in node.methodsList() { processMember(methodNode) }
     host.checkInterface(clazz, node.location())
   }
 
@@ -444,7 +444,7 @@ final class DuplicationRun {
     if !(kernel is TypedAST.ClassDefinition) { return }
     val clazz = kernel as TypedAST.ClassDefinition
     resetFor(clazz)
-    foreach section in CollectionConverters::asJava(node.sections()) { processSection(section) }
+    foreach section in node.sectionsList() { processSection(section) }
     host.checkEnum(clazz, node.location())
   }
 
@@ -503,6 +503,8 @@ public:
 /** What the duplication pass reaches of the typing in progress. */
 final class DuplicationAccess {
   val typing: onion.compiler.Typing
+  val checks: OnionDuplicationChecks
+  val checkerHost: DuplicationHost
   val unitContext: onion.compiler.typing.session.TypingUnitContext
   static def error(name: String): onion.compiler.SemanticError = ScalaInterop::semanticError(name)
   static def methodArray(xs: scala.collection.Seq[TypedAST.Method]): TypedAST.Method[] {
@@ -515,11 +517,13 @@ final class DuplicationAccess {
 public:
   def this(typing: onion.compiler.Typing, unitContext: onion.compiler.typing.session.TypingUnitContext) {
     this.typing = typing
+    checks = new OnionDuplicationChecks()
+    checkerHost = new DuplicationHost(typing)
     this.unitContext = unitContext
   }
 
   def toplevels(): AST.Toplevel[] {
-    val xs = unitContext.unit().toplevels()
+    val xs = unitContext.unit().toplevelsList()
     val out = new AST.Toplevel[xs.size()]
     var i = 0
     val it = xs.iterator()
@@ -570,13 +574,13 @@ public:
     ExtensionShadowCheck::check(typing, node, method)
   }
 
-  def erasedConstructorDescriptor(ctor: TypedAST.ConstructorRef): String = DuplicationChecks::erasedConstructorDescriptor(ctor)
+  def erasedConstructorDescriptor(ctor: TypedAST.ConstructorRef): String = DuplicationHost::methodDescriptor(TypedAST.BasicType::VOID, ctor.getArgs())
   /** A method's name and erased descriptor, the key two JVM methods collide on. */
   def erasedSignatureKey(method: TypedAST.Method): String[] {
-    val key = DuplicationChecks::erasedSignatureKey(method)
+    val key = DuplicationHost::erasedSignatureKey(method)
     val out = new String[2]
-    out[0] = key._1() as String
-    out[1] = key._2() as String
+    out[0] = key.name()
+    out[1] = key.descriptor()
     return out
   }
 
@@ -603,33 +607,33 @@ public:
     new TypedAST.StatementBlock(ScalaInterop::seq(statements))
 
   def checkClass(clazz: TypedAST.ClassDefinition, location: onion.compiler.Location): void {
-    DuplicationChecks::checkOverrideContracts(typing, clazz, location, false, ScalaInterop::emptyMap())
-    DuplicationChecks::checkOverrideTargets(typing, clazz, location)
-    DuplicationChecks::checkAbstractMethodImplementation(typing, clazz, location)
-    DuplicationChecks::checkConflictingInterfaceDefaults(typing, clazz, location)
-    DuplicationChecks::checkErasureSignatureCollisions(typing, clazz, location)
+    checks.overrideContracts(checkerHost, clazz, location, false, ScalaInterop::emptyMap())
+    checks.overrideTargets(checkerHost, clazz, location)
+    checks.abstractMethodImplementation(checkerHost, clazz, location)
+    checks.conflictingInterfaceDefaults(checkerHost, clazz, location)
+    checks.erasureSignatureCollisions(checkerHost, clazz, location)
   }
   def checkRecord(clazz: TypedAST.ClassDefinition, node: AST.RecordDeclaration): void {
     val locations = new java.util.LinkedHashMap[String, onion.compiler.Location]()
     val names = new java.util.LinkedHashSet[String]()
-    val it = node.args().iterator()
+    val it = node.argsList().iterator()
     while it.hasNext() {
       val a = it.next() as AST.Argument
       locations.put(a.name(), a.location())
       names.add(a.name())
     }
-    DuplicationChecks::checkOverrideContracts(typing, clazz, node.location(), true, ScalaInterop::map(locations))
-    DuplicationChecks::checkRecordFinalObjectOverrides(typing, clazz, ScalaInterop::set(names), node.location())
-    DuplicationChecks::checkAbstractMethodImplementation(typing, clazz, node.location())
-    DuplicationChecks::checkConflictingInterfaceDefaults(typing, clazz, node.location())
+    checks.overrideContracts(checkerHost, clazz, node.location(), true, ScalaInterop::map(locations))
+    checks.recordFinalObjectOverrides(checkerHost, clazz, ScalaInterop::set(names), node.location())
+    checks.abstractMethodImplementation(checkerHost, clazz, node.location())
+    checks.conflictingInterfaceDefaults(checkerHost, clazz, node.location())
   }
   def checkInterface(clazz: TypedAST.ClassDefinition, location: onion.compiler.Location): void {
-    DuplicationChecks::checkInterfaceFinalObjectOverrides(typing, clazz, location)
-    DuplicationChecks::checkErasureSignatureCollisions(typing, clazz, location)
+    checks.interfaceFinalObjectOverrides(checkerHost, clazz, location)
+    checks.erasureSignatureCollisions(checkerHost, clazz, location)
   }
   def checkEnum(clazz: TypedAST.ClassDefinition, location: onion.compiler.Location): void {
-    DuplicationChecks::checkOverrideContracts(typing, clazz, location, false, ScalaInterop::emptyMap())
-    DuplicationChecks::checkErasureSignatureCollisions(typing, clazz, location)
+    checks.overrideContracts(checkerHost, clazz, location, false, ScalaInterop::emptyMap())
+    checks.erasureSignatureCollisions(checkerHost, clazz, location)
   }
 
   def report(e: onion.compiler.SemanticError, node: AST.Node, items: Object[]): void {

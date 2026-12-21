@@ -43,10 +43,10 @@ class ContractLogicParitySpec extends AnyFunSpec {
   private def answered(o: ProofResult): HistoryProver.Outcome = o.toOutcome
 
   private def methodsOf(cls: AST.ClassDeclaration): Seq[AST.MethodDeclaration] =
-    (cls.defaultSection.toSeq ++ cls.sections).flatMap(_.members).collect { case m: AST.MethodDeclaration => m }
+    (Option(cls.defaultSectionOrNull).toSeq ++ cls.sectionsList.asScala.toList).flatMap(_.membersList.asScala.toList).collect { case m: AST.MethodDeclaration => m }
 
   private def intFieldsOf(cls: AST.ClassDeclaration): Set[String] =
-    (cls.defaultSection.toSeq ++ cls.sections).flatMap(_.members).collect {
+    (Option(cls.defaultSectionOrNull).toSeq ++ cls.sectionsList.asScala.toList).flatMap(_.membersList.asScala.toList).collect {
       case f: AST.FieldDeclaration if f.typeRef != null && f.typeRef.desc == AST.PrimitiveType(AST.KInt) => f.name
     }.toSet
 
@@ -57,15 +57,15 @@ class ContractLogicParitySpec extends AnyFunSpec {
     val callees = methods.map(m => m.name -> m).toMap
     methods.foreach { m =>
       for (field <- intFields.toSeq.sorted; op <- Seq(">=", "<=", "==")) {
-        val inOnion = answered(logic.prove(m, field, op, intFields.asJava, cls.invariants.asJava, callees.asJava,
+        val inOnion = answered(logic.prove(m, field, op, intFields.asJava, cls.invariantsList, callees.asJava,
           new java.util.HashMap[String, java.util.Map[String, HistoryProver.Callee]]()))
-        val again = HistoryProver.prove(m, field, op, intFields, cls.invariants, callees, Map.empty)
+        val again = HistoryProver.prove(m, field, op, intFields, cls.invariantsList.asScala.toList, callees, Map.empty)
         assert(inOnion == again, s"${cls.name}.${m.name}: history $field $op old($field)")
       }
-      if (m.ensures.nonEmpty) {
-        val inOnion = answered(logic.proveEnsures(m, m.ensures.asJava, cls.invariants.asJava, intFields.asJava, callees.asJava,
+      if (m.ensuresList.size() > 0) {
+        val inOnion = answered(logic.proveEnsures(m, m.ensuresList, cls.invariantsList, intFields.asJava, callees.asJava,
           new java.util.HashMap[String, java.util.Map[String, HistoryProver.Callee]](), new java.util.HashMap[String, String]()))
-        val again = HistoryProver.proveEnsures(m, m.ensures, cls.invariants, intFields, callees, Map.empty, Map.empty)
+        val again = HistoryProver.proveEnsures(m, m.ensuresList.asScala.toList, cls.invariantsList.asScala.toList, intFields, callees, Map.empty, Map.empty)
         assert(inOnion == again, s"${cls.name}.${m.name}: ensures")
       }
     }
@@ -119,7 +119,7 @@ class ContractLogicParitySpec extends AnyFunSpec {
              |  def f(k: Int): void $req { $body }
              |  def g(k: Int): Int $req ensures result >= k { return k + 1 }
              |}""".stripMargin
-        val cls = OnionParser.parse(src).toplevels.collectFirst { case c: AST.ClassDeclaration => c }.get
+        val cls = OnionParser.parse(src).toplevelsList.asScala.toList.collectFirst { case c: AST.ClassDeclaration => c }.get
         compareClass(cls)
       }
     }

@@ -22,7 +22,7 @@ class OverrideContractPruningSpec extends AnyFunSuite:
     base.add(method(base, "inherited"))
     child.add(method(child, "unrelated"))
     if includeMatch then child.add(method(child, "inherited"))
-    DuplicationChecks.checkOverrideContracts(typing, child, Location(1, 1))
+    new OnionDuplicationChecks().overrideContracts(new DuplicationHost(typing), child, Location(1, 1), false, Map.empty)
     table
 
   test("does not erase implementations with no possible inherited name match"):
@@ -42,5 +42,5 @@ class OverrideContractPruningSpec extends AnyFunSuite:
     child.add(new MethodDefinition(null, Modifier.PUBLIC, child, "call", Array(BasicType.INT), BasicType.VOID, null))
     // Duplicate signatures are diagnosed elsewhere. This pass historically used
     // the last implementation when deciding which return type to check.
-    DuplicationChecks.checkOverrideContracts(typing, child, Location(1, 1))
+    new OnionDuplicationChecks().overrideContracts(new DuplicationHost(typing), child, Location(1, 1), false, Map.empty)
     assert(typing.session.global.diagnostics.getProblems.isEmpty)

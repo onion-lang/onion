@@ -21,10 +21,10 @@ final class CallableHost(bodyContext: TypingBodyContext, calls: CallTypingContex
   def notFound(): AnyRef = MethodFallbackLookup.NotFound
 
   def report(error: SemanticError, node: AST.Node, items: Array[AnyRef]): Unit = bodyContext.report(error, node, items*)
-  def hasTypeArgs(node: AST.UnqualifiedMethodCall): Boolean = node.typeArgs.nonEmpty
+  def hasTypeArgs(node: AST.UnqualifiedMethodCall): Boolean = node.typeArgsList.size() > 0
   /** `f(args)` rewritten as `f.call(args)`. */
   def callNode(node: AST.UnqualifiedMethodCall): AST.MethodCall =
-    new AST.MethodCall(node.location, new AST.Id(node.location, node.name), "call", AST.items(node.args), java.util.Collections.emptyList())
+    new AST.MethodCall(node.location, new AST.Id(node.location, node.name), "call", node.argsList, java.util.Collections.emptyList())
   /** The call typed on `target`; null when it fails (reported). */
   def typeCallOn(node: AST.MethodCall, target: Term, targetType: ObjectType, params: Array[Term], context: LocalContext, expected: Type): Term =
     calls.typeMethodCallOnObject(node, target, targetType, params, context, expected).orNull

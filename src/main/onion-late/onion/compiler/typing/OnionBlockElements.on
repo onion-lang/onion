@@ -108,9 +108,9 @@ final class OnionBlockElements {
     try {
       val lowered = new ArrayList[TypedAST.ActionStatement]()
       var foundTerminating = false
-      val elements = node.elements()
-      for var i: Int = 0; i < elements.length(); i++ {
-        val element: AST.BlockElement = elements.apply(i)
+      val elements = node.elementsList()
+      for var i: Int = 0; i < elements.size(); i++ {
+        val element: AST.BlockElement = elements.get(i)
         if foundTerminating { host.warnUnreachable(element.location()) }
         val stmt = host.guarded(element, context, () -> host.translate(element, context))
         lowered.add(stmt)
@@ -625,9 +625,9 @@ final class OnionBlockElements {
     val bindings = new ArrayList[ClosureLocalBinding]()
     val inits = new ArrayList[TypedAST.Term]()
     val autoCloseable = host.load("java.lang.AutoCloseable")
-    val resources = node.resources()
+    val resources = node.resourcesList()
     for var r: Int = 0; r < resources.size(); r++ {
-      val resource = resources.apply(r)
+      val resource = resources.get(r)
       val init: TypedAST.Term? = host.typed(resource.init(), context, null)
       if init != null {
         val initTerm = init as TypedAST.Term
@@ -749,7 +749,7 @@ final class OnionBlockElements {
       host.report(host.NULLABLE_MEMBER_ACCESS(), node.init(), one(nullable(initType).displayName()))
       return host.nop(node.location())
     }
-    val names = node.names()
+    val names = node.namesList()
     val get: TypedAST.Method? = listGet(initType)
     if get != null { return destructureList(node, context, initTerm, initType, get as TypedAST.Method) }
     val found: ArrayList[TypedAST.Method]? = accessors(initType)
@@ -758,15 +758,15 @@ final class OnionBlockElements {
       return host.nop(node.location())
     }
     val methods = found as ArrayList[TypedAST.Method]
-    if methods.size() != names.length() {
-      host.report(host.WRONG_BINDING_COUNT(), node, three(JInteger::valueOf(methods.size()), JInteger::valueOf(names.length()), initType.displayName()))
+    if methods.size() != names.size() {
+      host.report(host.WRONG_BINDING_COUNT(), node, three(JInteger::valueOf(methods.size()), JInteger::valueOf(names.size()), initType.displayName()))
       return host.nop(node.location())
     }
     val lowered = new ArrayList[TypedAST.ActionStatement]()
     val tmpIndex = context.add(context.newName(), initType, false)
     lowered.add(host.setLocal(node.location(), tmpIndex, initType, initTerm))
     for var i: Int = 0; i < methods.size(); i++ {
-      val name: String = names.apply(i)
+      val name: String = names.get(i)
       val method = methods.get(i)
       val compType = host.withClassOnly(method.returnType(), initType)
       val existing: Object? = context.lookupOnlyCurrentScope(name)
@@ -791,9 +791,9 @@ final class OnionBlockElements {
     val lowered = new ArrayList[TypedAST.ActionStatement]()
     val tmpIndex = context.add(context.newName(), initType, false)
     lowered.add(host.setLocal(node.location(), tmpIndex, initType, initTerm))
-    val names = node.names()
-    for var i: Int = 0; i < names.length(); i++ {
-      val name: String = names.apply(i)
+    val names = node.namesList()
+    for var i: Int = 0; i < names.size(); i++ {
+      val name: String = names.get(i)
       val existing: Object? = context.lookupOnlyCurrentScope(name)
       if existing != null {
         host.report(host.DUPLICATE_LOCAL_VARIABLE(), node, one(name))

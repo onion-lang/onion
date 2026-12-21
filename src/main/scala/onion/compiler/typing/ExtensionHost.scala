@@ -56,7 +56,7 @@ final class ExtensionHost(typing: Typing, calls: CallTypingContext, collect: (Ob
   def constraintCount(p: TypeParameter): Int = p.constraints.length
   def interfacesOf(tp: ObjectType): Array[ClassType] = tp.interfaces.toArray
   def allMethods(ct: ClassType): Array[Method] = ct.methods.toArray
-  def closureArity(c: AST.ClosureExpression): Int = c.args.length
+  def closureArity(c: AST.ClosureExpression): Int = c.argsList.size()
 
   /** The most specific of `chosen`, the receiver ranked as the first parameter, as class
    *  methods rank: no method, the winner, or two equally good ones. */

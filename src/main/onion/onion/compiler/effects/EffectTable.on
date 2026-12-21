@@ -1,0 +1,204 @@
+module onion.compiler.effects
+
+import {
+  java.io.BufferedReader
+  java.io.File
+  java.io.InputStreamReader
+  java.nio.charset.StandardCharsets
+  java.util.ArrayList
+  java.util.Collections
+  java.util.HashMap
+  java.util.HashSet
+  java.util.concurrent.ConcurrentHashMap
+  java.util.function.Predicate
+  scala.Tuple2
+  scala.collection.immutable.Seq as SSeq
+  scala.collection.immutable.Set as SSet
+  scala.jdk.javaapi.CollectionConverters
+}
+
+/**
+ * One effect table per compilation. A jar may only classify classes it contains,
+ * and the first jar naming a class owns that class. Built-in entries for onion.*
+ * and java.* always take precedence. An exact entry replaces a wildcard,
+ * including its fixed operands.
+ */
+final class EffectTable {
+  static val resourcePath: String = "onion/effect-table.txt"
+  static val cache: ConcurrentHashMap[String, Library] = new ConcurrentHashMap[String, Library]()
+
+  static def readBuiltin(): Parsed {
+    var loader: ClassLoader? = Thread::currentThread().getContextClassLoader()
+    if loader == null { loader = new EffectTable().getClass().getClassLoader() }
+    val input = loader!!.getResourceAsStream(resourcePath)
+    val result = new Parsed(resourcePath)
+    if input == null { return result }
+    try (val reader = new BufferedReader(new InputStreamReader(input, StandardCharsets::UTF_8))) {
+      new EffectTableReader().read(reader.lines().toList(), result)
+    }
+    return result
+  }
+
+  static def library(file: File, path: String): Library {
+    var key = file.getAbsolutePath()
+    try { key = file.getCanonicalPath() } catch ex: java.io.IOException { }
+    val known = cache.get(key)
+    if known != null && known.current(file) { return known }
+    val fresh = new Library(file, path)
+    new EffectLibraries().readJar(file, path, fresh)
+    cache.put(key, fresh)
+    return fresh
+  }
+
+public:
+  static val LibraryResourcePath: String = "META-INF/onion/effect-table.txt"
+  static val builtin: Table = new Table(readBuiltin())
+
+  class MalformedTableException(val origin: String, val number: Int, val reason: String)
+      extends RuntimeException(origin + ":" + number + ": " + reason) {
+  public:
+    def source(): String = origin
+    def line(): Int = number
+    def detail(): String = reason
+  }
+
+  /** The parser writes one whole line at a time. A later duplicate replaces the
+   *  earlier entry even when the new line declares no fixed operands. */
+  final class Parsed(val source: String) {
+    val methods: HashMap[Tuple2[String, String], SSet[Effect]] = new HashMap[Tuple2[String, String], SSet[Effect]]()
+    val defaults: HashMap[String, SSet[Effect]] = new HashMap[String, SSet[Effect]]()
+    val fixed: HashMap[Tuple2[String, String], SSeq[Tuple2[Effect, String]]] =
+      new HashMap[Tuple2[String, String], SSeq[Tuple2[Effect, String]]]()
+    val lines: HashMap[String, JInteger] = new HashMap[String, JInteger]()
+  public:
+    def exact(): scala.collection.immutable.Map[Tuple2[String, String], SSet[Effect]] =
+      scala.collection.immutable.Map::from(CollectionConverters::asScala(methods))
+    def wildcard(): scala.collection.immutable.Map[String, SSet[Effect]] =
+      scala.collection.immutable.Map::from(CollectionConverters::asScala(defaults))
+    def classes(): List[String] = new ArrayList[String](lines.keySet())
+    def firstLines(): Map[String, JInteger] = lines
+
+    def fail(line: Int, detail: String): void { throw new MalformedTableException(source, line, detail) }
+    def entry(cls: String, method: String, names: String[], effects: String[], values: String[], line: Int): void {
+      val found = new HashSet[Effect]()
+      foreach name in names { found.add(Effect::parse(name).get()) }
+      val operands = new ArrayList[Tuple2[Effect, String]]()
+      for var i: Int = 0; i < effects.length; i++ {
+        operands.add(new Tuple2[Effect, String](Effect::parse(effects[i]).get(), values[i]))
+      }
+      val key = new Tuple2[String, String](cls, method)
+      lines.putIfAbsent(cls, JInteger::valueOf(line))
+      val result: SSet[Effect] = CollectionConverters::asScala(found).toSet()
+      if method == "*" { defaults.put(cls, result) } else { methods.put(key, result) }
+      if operands.isEmpty() { fixed.remove(key) } else { fixed.put(key, CollectionConverters::asScala(operands).toList()) }
+    }
+
+    def keepOnly(keep: Predicate[String]): void {
+      lines.keySet().removeIf { name -> !keep.test(name) }
+      defaults.keySet().retainAll(lines.keySet())
+      methods.keySet().removeIf { key -> !lines.containsKey(key._1()) }
+      fixed.keySet().removeIf { key -> !lines.containsKey(key._1()) }
+    }
+
+    def lookup(cls: String, method: String): scala.Option[SSet[Effect]] {
+      val found = methods.get(new Tuple2[String, String](cls, method))
+      if found != null { return new scala.Some(found) }
+      return scala.Option::apply(defaults.get(cls))
+    }
+
+    def operands(cls: String, method: String): SSeq[Tuple2[Effect, String]] {
+      var key = new Tuple2[String, String](cls, method)
+      if !methods.containsKey(key) { key = new Tuple2[String, String](cls, "*") }
+      val result = fixed.get(key)
+      if result != null { return result }
+      return CollectionConverters::asScala(new ArrayList[Tuple2[Effect, String]]()).toList()
+    }
+  }
+
+  static def parseLines(lines: scala.collection.Iterator[String]): Parsed = parseLines(lines, resourcePath)
+  static def parseLines(lines: scala.collection.Iterator[String], source: String): Parsed {
+    val result = new Parsed(source)
+    new EffectTableReader().read(CollectionConverters::asJava(lines.toList()), result)
+    return result
+  }
+
+  static def builtinFirst(cls: String): Boolean = cls.startsWith("onion.") || cls.startsWith("java.")
+
+  final class Table(val base: Parsed) {
+    val owner: HashMap[String, Parsed] = new HashMap[String, Parsed]()
+    def source(cls: String, method: String): Parsed {
+      if EffectTable::builtinFirst(cls) && base.lookup(cls, method).isDefined() { return base }
+      val lib = owner.get(cls)
+      if lib != null && lib.lookup(cls, method).isDefined() { return lib }
+      return base
+    }
+  public:
+    def builtins(): Parsed = base
+    def include(parsed: Parsed): void {
+      foreach cls in parsed.classes() { owner.putIfAbsent(cls, parsed) }
+    }
+    def lookup(cls: String, method: String): scala.Option[SSet[Effect]] = source(cls, method).lookup(cls, method)
+    def operands(cls: String, method: String): SSeq[Tuple2[Effect, String]] = source(cls, method).operands(cls, method)
+    def effectsOrUnknown(cls: String, method: String): SSet[Effect] {
+      val known = lookup(cls, method)
+      if known.isDefined() { return known.get() }
+      return CollectionConverters::asScala(Collections::singleton(Effect::Unknown)).toSet()
+    }
+  }
+
+  static def lookup(cls: String, method: String): scala.Option[SSet[Effect]] = builtin.lookup(cls, method)
+  static def effectsOrUnknown(cls: String, method: String): SSet[Effect] = builtin.effectsOrUnknown(cls, method)
+
+  enum ProblemKind { Malformed, ForeignClass }
+  record Problem(kind: ProblemKind, jar: String, source: String, line: Int, message: String)
+  record Loaded(table: Table, problems: SSeq[Problem])
+
+  /** A cached result never contains a partially parsed table. Otherwise dropping
+   *  one bad line could leave a permissive wildcard in charge of that method. */
+  final class Library(val file: File, val path: String) {
+    val size: Long = file.length()
+    val modified: Long = file.lastModified()
+    val warnings: ArrayList[Problem] = new ArrayList[Problem]()
+    var parsed: Parsed? = null
+  public:
+    def current(candidate: File): Boolean = size == candidate.length() && modified == candidate.lastModified()
+    def problems(): List[Problem] = warnings
+    def parse(lines: List[String], source: String): Boolean {
+      val result = new Parsed(source)
+      try {
+        new EffectTableReader().read(lines, result)
+        parsed = result
+        return true
+      } catch e: MalformedTableException {
+        problem(true, source, e.line(), "library effect table ignored: " + e.detail())
+        return false
+      }
+    }
+    def problem(malformed: Boolean, source: String, line: Int, message: String): void {
+      val kind = if malformed { ProblemKind::Malformed } else { ProblemKind::ForeignClass }
+      warnings.add(new Problem(kind, path, source, line, message))
+    }
+    def classes(): List[String] = parsed!!.classes()
+    def firstLines(): Map[String, JInteger] = parsed!!.firstLines()
+    def keepOnly(keep: Predicate[String]): void { parsed!!.keepOnly(keep) }
+    def table(): Parsed? = parsed
+  }
+
+  static def forClasspath(paths: SSeq[String]): Loaded {
+    val problems = new ArrayList[Problem]()
+    var table = builtin
+    foreach path in new EffectLibraries().entries(CollectionConverters::asJava(paths), File::pathSeparator) {
+      val file = new File(path)
+      if file.isFile() {
+        val result = library(file, path)
+        problems.addAll(result.problems())
+        val parsed = result.table()
+        if parsed != null && !parsed.classes().isEmpty() {
+          if table === builtin { table = new Table(builtin.builtins()) }
+          table.include(parsed)
+        }
+      }
+    }
+    return new Loaded(table, CollectionConverters::asScala(problems).toList())
+  }
+}

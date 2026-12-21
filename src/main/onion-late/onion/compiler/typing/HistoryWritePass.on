@@ -1,0 +1,140 @@
+module onion.compiler.typing
+
+import {
+  java.util.ArrayList
+  java.util.HashMap
+  java.util.HashSet
+  java.util.TreeMap
+  onion.compiler.AST
+  onion.compiler.ClassTable
+  onion.compiler.ContractMode
+  onion.compiler.Location
+  onion.compiler.SemanticError
+  onion.compiler.TermWalk
+  onion.compiler.TypedAST
+  onion.compiler.Typing
+  onion.compiler.contracts.ContractClauses
+  onion.compiler.contracts.ExpressionText
+  onion.compiler.contracts.OnionContracts
+  onion.compiler.contracts.ProofResult
+  onion.compiler.environment.AsmRefs
+  onion.compiler.generics.Erasure
+  scala.Option as SOption
+  scala.collection.immutable.Map as SMap
+  scala.collection.immutable.Seq as SSeq
+  scala.jdk.javaapi.CollectionConverters
+}
+
+/** During typing, report broken histories and remove runtime guards only
+ *  after a proof. During verification, collect counterexamples for replay
+ *  using the bindings saved by typing and the build's dependency classes. */
+final class HistoryWritePass(val typing: Typing?, val dependencies: ClassTable?, val bindings: SOption[SMap[AST.Node, TypedAST.Node]]) {
+  val proofs: ArrayList[String] = new ArrayList[String]()
+  val pending: ArrayList[Unchecked] = new ArrayList[Unchecked]()
+  val examples: ArrayList[Repro] = new ArrayList[Repro]()
+  val logic: OnionContracts = new OnionContracts()
+
+  def builtCallees(m: AST.MethodDeclaration): Map[String, Map[String, ContractClauses]] {
+    val result = new HashMap[String, Map[String, ContractClauses]]()
+    if dependencies == null { return result }
+    foreach arg in m.argsList() {
+      val tp = arg.typeRef()
+      if tp == null || !(tp.desc() is AST.ReferenceType) { continue }
+      val name = (tp.desc() as AST.ReferenceType).name()
+      val loaded = dependencies!!.load(name)
+      if loaded.isEmpty() { continue }
+      val methods = new HashMap[String, ContractClauses]()
+      foreach method in CollectionConverters::asJava(loaded.get().methods()) {
+        if method is AsmRefs.AsmMethodRef {
+          val contract = (method as AsmRefs.AsmMethodRef).contract()
+          if !contract.isEmpty() { methods.put(method.name(), contract) }
+        }
+      }
+      if !methods.isEmpty() { result.put(name, methods) }
+    }
+    return result
+  }
+
+public:
+  def this(typing: Typing): this(typing, null, SOption::empty[SMap[AST.Node, TypedAST.Node]]()) {}
+
+  record Repro(sourceFile: String, cls: AST.ClassDeclaration, method: AST.MethodDeclaration, field: String, op: String,
+               before: Map[String, JInteger], declaredIn: String) {
+  public:
+    def owner(): String = if declaredIn() == null { cls().name() } else { declaredIn() }
+    def history(): String = field() + " " + op() + " old(" + field() + ")"
+    def shown(): String {
+      val out = new StringBuilder()
+      foreach entry in new TreeMap[String, JInteger](before()).entrySet() {
+        if out.length() != 0 { out.append(", ") }
+        out.append(entry.getKey()).append(" = ").append(entry.getValue())
+      }
+      return out.toString()
+    }
+  }
+
+  record Unchecked(sourceFile: String, cls: AST.ClassDeclaration, method: AST.MethodDeclaration, field: String,
+                   history: SOption[String], line: Int, fieldType: SOption[String], reason: SOption[scala.Tuple2[String, String]],
+                   at: Location, via: String)
+
+  def run(units: AST.CompilationUnit[]): void = new OnionHistoryWrites().analyze(this, units, true)
+  def collecting(): Boolean = typing == null
+  def counterexamples(units: SSeq[AST.CompilationUnit]): List[Repro] {
+    examples.clear()
+    new OnionHistoryWrites().analyze(this, CollectionConverters::asJava(units).toArray(new AST.CompilationUnit[0]), false)
+    return examples
+  }
+  def proved(): List[String] = proofs
+  def unchecked(): List[Unchecked] = pending
+  def addProved(text: String): void { proofs.add(text) }
+
+  def dropsProvedGuards(): Boolean = typing != null && typing!!.contractMode() == ContractMode::valueOf("Runtime")
+  def dropGuard(className: String, methodName: String, clause: String): void {
+    val definition = typing!!.table_().classes().getOrNull(className)
+    if definition == null { return }
+    val removed = definition.historyGuards().remove(new scala.Tuple2[String, String](methodName, clause))
+    if removed.isEmpty() { return }
+    foreach member in CollectionConverters::asJava(definition.methods()) {
+      if !(member is TypedAST.MethodDefinition) || member.name() != methodName { continue }
+      val m = member as TypedAST.MethodDefinition
+      val kept = new ArrayList[TypedAST.ActionStatement]()
+      foreach statement in m.block().statements() { if statement !== removed.get() { kept.add(statement) } }
+      if kept.size() != m.block().statements().length {
+        m.setBlock(new TypedAST.StatementBlock(m.block().location(), kept.toArray(new TypedAST.ActionStatement[0])))
+      }
+    }
+  }
+  def classes(units: AST.CompilationUnit[]): AST.ClassDeclaration[] = ContractClasses::declarations(units)
+  def members(section: AST.AccessSection): List[AST.MemberDeclaration] = section.membersList()
+  def supertypeName(t: AST.TypeNode): String = ContractClasses::supertypeName(t)
+  def text(e: AST.Expression): String = ExpressionText::of(e)
+  def reportBroken(file: String, node: AST.Node, items: Object[]): void =
+    typing!!.reportIn(file, SemanticError::valueOf("HISTORY_BROKEN_BY_WRITE"), node, ScalaInterop::varargs(items))
+  def addUnchecked(file: String, cls: AST.ClassDeclaration, method: AST.MethodDeclaration, field: String, history: String,
+                   line: Int, fieldType: String, kind: String, detail: String, at: Location, via: String): void {
+    var reason = SOption::empty[scala.Tuple2[String, String]]()
+    if kind != null { reason = SOption::apply(new scala.Tuple2[String, String](kind, detail)) }
+    pending.add(new Unchecked(file, cls, method, field, SOption::apply(history), line, SOption::apply(fieldType), reason, at, via))
+  }
+  def repro(file: String, cls: AST.ClassDeclaration, method: AST.MethodDeclaration, field: String, op: String,
+            before: Map[String, JInteger], declaredIn: String): void {
+    if collecting() { examples.add(new Repro(file, cls, method, field, op, before, declaredIn)) }
+  }
+  def prove(method: AST.MethodDeclaration, field: String, op: String, intFields: List[String],
+            invariants: List[AST.Expression], callees: List[AST.MethodDeclaration]): ProofResult =
+    logic.prove(method, field, op, new HashSet[String](intFields), invariants, ContractClasses::methods(callees), builtCallees(method))
+  def typed(node: AST.Node): TypedAST.Node {
+    if typing != null { return ScalaInterop::orNull(typing!!.typedNodeOf(node)) }
+    if bindings.isDefined() { return ScalaInterop::orNull(bindings.get().get(node)) }
+    return null as TypedAST.Node
+  }
+  def descriptor(t: TypedAST.Type): String = Erasure::asmType(t).getDescriptor()
+  def superCallIn(t: TypedAST.Term): TypedAST.Method {
+    val found = new TypedAST.Method[1]
+    TermWalk::exists(t, false, false, (n: Object) -> {
+      if n is TypedAST.CallSuper { found[0] = (n as TypedAST.CallSuper).method(); return true }
+      return false
+    })
+    return found[0]
+  }
+}

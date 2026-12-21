@@ -1,0 +1,78 @@
+module onion.compiler.typing
+
+import {
+  java.util.Arrays
+  java.util.TreeSet
+  onion.compiler.AST
+  onion.compiler.Location
+  onion.compiler.SemanticError
+  onion.compiler.TypedAST
+  onion.compiler.Typing
+  onion.compiler.effects.Effect
+  onion.compiler.effects.EffectInference
+  onion.compiler.effects.EffectText
+  onion.compiler.effects.StaticOperands
+  onion.compiler.toolbox.MessageBundle
+  scala.collection.immutable.Seq as ScalaSeq
+  scala.jdk.javaapi.CollectionConverters
+}
+
+record EffectSite(location: Location, callee: String, effects: String[], written: Boolean)
+record TermEffects(effects: String[], sites: EffectSite[])
+
+/** Infer once per purity or capability pass. The pass uses sorted effect names
+ *  for diagnostics, and the original call order to locate the offending site. */
+final class EffectPassHost(val typing: Typing) {
+  var classes: ScalaSeq[TypedAST.ClassDefinition]? = null
+  var result: EffectInference.Result? = null
+
+  static def names(effects: Set[Effect]?): String[] {
+    val names = new TreeSet[String]()
+    if effects != null { foreach e in effects { names.add(e.name()) } }
+    return names.toArray(new String[0])
+  }
+  static def sites(calls: List[EffectInference.CallSite]): EffectSite[] {
+    val out = new EffectSite[calls.size()]
+    var index = 0
+    foreach s in calls {
+      out[index] = new EffectSite(s.location(), s.callee(), names(s.effects()), s.written())
+      index++
+    }
+    return out
+  }
+public:
+  def infer(all: TypedAST.ClassDefinition[]): void {
+    classes = CollectionConverters::asScala(Arrays::asList(all)).toList()
+    result = EffectInference::inferUnits(classes!!, typing.effectTable(), false)
+  }
+  def ownerClass(md: TypedAST.MethodDefinition): TypedAST.ClassDefinition {
+    val owner = md.affiliation()
+    if owner is TypedAST.ClassDefinition { return owner as TypedAST.ClassDefinition }
+    return null as TypedAST.ClassDefinition
+  }
+  def termEffects(clause: TypedAST.Term, owner: TypedAST.ClassDefinition): TermEffects {
+    val term = EffectInference::termEffects(clause, classes!!, result!!.effects(), typing.effectTable(), owner)
+    return new TermEffects(names(term.effects()), sites(term.sites()))
+  }
+  def callSites(tool: TypedAST.MethodDefinition): EffectSite[] =
+    sites(EffectInference::callSites(tool.getBlock(), classes!!, result!!.effects(), typing.effectTable(), ownerClass(tool), false))
+  def effectsOf(tool: TypedAST.MethodDefinition): String[] = names(result!!.effects().get(tool))
+  def operandFragment(tool: TypedAST.MethodDefinition): String? =
+    StaticOperands::forTool(tool, result!!.units().keySet(), classes!!, typing.effectTable())
+  def insertIntoContract(json: String, toolName: String, fragment: String): String =
+    EffectText::`instance`.insertIntoContract(json, toolName, fragment)
+  def clauseSource(clause: TypedAST.Term): AST.Expression = typing.contractClauseSources().get(clause)
+  def annotations(md: TypedAST.MethodDefinition): String[] =
+    CollectionConverters::asJava(md.annotations()).toArray(new String[0])
+  def methods(cd: TypedAST.ClassDefinition): TypedAST.Method[] =
+    CollectionConverters::asJava(cd.methods()).toArray(new TypedAST.Method[0])
+  def terms(xs: ScalaSeq[TypedAST.Term]): TypedAST.Term[] =
+    CollectionConverters::asJava(xs).toArray(new TypedAST.Term[0])
+  def report(error: SemanticError, location: Location, items: Object[]): void =
+    typing.report(error, location, ScalaInterop::varargs(items))
+  def message(key: String, items: Object[]): String = MessageBundle::apply(key, items)
+  def CONTRACT_NOT_PURE(): SemanticError = SemanticError::valueOf("CONTRACT_NOT_PURE")
+  def TOOL_BAD_CAPABILITY(): SemanticError = SemanticError::valueOf("TOOL_BAD_CAPABILITY")
+  def TOOL_UNDECLARED_EFFECT(): SemanticError = SemanticError::valueOf("TOOL_UNDECLARED_EFFECT")
+  def TOOL_UNUSED_CAPABILITY(): SemanticError = SemanticError::valueOf("TOOL_UNUSED_CAPABILITY")
+}

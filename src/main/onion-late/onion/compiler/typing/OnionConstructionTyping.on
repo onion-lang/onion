@@ -37,7 +37,7 @@ public:
  * A nullable receiver gets E0070, a bare `[T]` receiver E0057.
  *
  */
-final class OnionConstructionTyping conforms NamedConstructorResolver {
+final class OnionConstructionTyping {
   val host: ConstructionHost
 
   static def asType(x: Object): TypedAST.Type = x as TypedAST.Type

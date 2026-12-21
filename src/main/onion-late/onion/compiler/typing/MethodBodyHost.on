@@ -39,7 +39,7 @@ final class MethodBodyHost(
   val unitContext: TypingUnitContext,
   val bodyContext: TypingBodyContext,
   val pass: TypingBody,
-  val construction: NamedConstructorResolver
+  val construction: OnionConstructionTyping
 ) {
   val defaults: HashMap[TypedAST.MethodDefinition, PreparedDefaults] = new HashMap[TypedAST.MethodDefinition, PreparedDefaults]()
   val constructors: HashMap[TypedAST.ConstructorDefinition, PreparedDefaults] = new HashMap[TypedAST.ConstructorDefinition, PreparedDefaults]()

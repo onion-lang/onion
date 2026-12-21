@@ -1,0 +1,38 @@
+module onion.compiler.typing
+
+import {
+  onion.compiler.AST
+  onion.compiler.SemanticError
+  onion.compiler.TypedAST
+  onion.compiler.Typing
+  onion.compiler.typing.session.TypingBodyContext
+}
+
+final class LookupHost(val typing: Typing, val bodyContext: TypingBodyContext) {
+public:
+  def findMethods(target: TypedAST.ObjectType, name: String, params: TypedAST.Term[]): TypedAST.Method[] =
+    MethodResolution::findMethods(target, name, params, bodyContext.table())
+  def report(error: SemanticError, node: AST.Node, items: Object[]): void =
+    bodyContext.report(error, node, ScalaInterop::varargs(items))
+  def definition(): TypedAST.ClassType =
+    bodyContext.definition()
+  def isAccessible(member: TypedAST.MemberRef, receiver: TypedAST.Type): Boolean =
+    MemberAccess::isMemberAccessible(member, bodyContext.definition(), receiver)
+  def ambiguousArguments(params: TypedAST.Term[], first: TypedAST.Method, second: TypedAST.Method): Object {
+    val types = new TypedAST.Type[params.length]
+    for var i: Int = 0; i < params.length; i++ {
+      if params[i] != null { types[i] = params[i].`type`() }
+    }
+    return CallSupportGlue::ambiguousCallArguments(types, first.isVararg(), second.isVararg())
+  }
+  def mapFrom(typeRef: AST.TypeNode): TypedAST.Type =
+    ScalaInterop::orNull(typing.mapFrom(typeRef, bodyContext.mapper()))
+  def METHOD_NOT_FOUND(): SemanticError =
+    SemanticError::valueOf("METHOD_NOT_FOUND")
+  def AMBIGUOUS_METHOD(): SemanticError =
+    SemanticError::valueOf("AMBIGUOUS_METHOD")
+  def METHOD_NOT_ACCESSIBLE(): SemanticError =
+    SemanticError::valueOf("METHOD_NOT_ACCESSIBLE")
+  def DUPLICATE_LOCAL_VARIABLE(): SemanticError =
+    SemanticError::valueOf("DUPLICATE_LOCAL_VARIABLE")
+}

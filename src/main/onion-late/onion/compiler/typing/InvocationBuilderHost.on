@@ -1,0 +1,69 @@
+module onion.compiler.typing
+
+import {
+  onion.compiler.AST
+  onion.compiler.ClosureLocalBinding
+  onion.compiler.LocalContext
+  onion.compiler.SemanticError
+  onion.compiler.TypedAST
+  onion.compiler.Typing
+  java.util.ArrayList
+  scala.jdk.javaapi.CollectionConverters
+}
+
+final class InvocationBuilderHost(val typing: Typing, val calls: CallTypingContext) {
+public:
+  def resolveMethodTypeArgs(node: AST.Node, method: TypedAST.Method, params: TypedAST.Term[], typeArgs: Object,
+                            classSubst: scala.collection.immutable.Map[String, TypedAST.Type], expected: TypedAST.Type): scala.collection.immutable.Map[String, TypedAST.Type] =
+    ScalaInterop::orNull(calls.resolveMethodTypeArgs(node, method, params, typeArgs as scala.collection.immutable.List[AST.TypeNode], classSubst, expected))
+  def paramArgs(method: TypedAST.Method, classSubst: scala.collection.immutable.Map[String, TypedAST.Type],
+                methodSubst: scala.collection.immutable.Map[String, TypedAST.Type]): TypedAST.Type[] =
+    TypeSubst::paramArgs(method, classSubst, methodSubst)
+  def report(error: SemanticError, node: AST.Node, items: Object[]): void =
+    typing.report(error, node, ScalaInterop::varargs(items))
+  def CLASS_NOT_FOUND(): SemanticError =
+    SemanticError::valueOf("CLASS_NOT_FOUND")
+  def MISSING_NUMERIC_INSTANCE(): SemanticError =
+    SemanticError::valueOf("MISSING_NUMERIC_INSTANCE")
+  def moduleName(): String {
+    val owner = typing.unit_().`module`()
+    if owner == null || owner.name() == null { return "" }
+    return owner.name()
+  }
+  def loadOrNull(pkg: String, simpleName: String): TypedAST.ClassType =
+    ScalaInterop::orNull(typing.load(typing.createFQCN(if pkg.isEmpty() { null } else { pkg }, simpleName)))
+  def interfacesOf(c: TypedAST.ClassType): java.util.List[TypedAST.ClassType] =
+    c.interfaces()
+  def isSuperType(a: TypedAST.Type, b: TypedAST.Type): Boolean =
+    TypedAST.TypeRules::isSuperType(a, b)
+  def typeArgumentName(t: TypedAST.Type): String =
+    TraitInstanceKeys::typeArgumentName(t)
+  def sourceForm(t: TypedAST.Type): String =
+    onion.compiler.toolbox.OnionTypeForms::sourceForm(t)
+  def constraintsOf(tp: TypedAST.TypeParameter): java.util.List[TypedAST.ClassType] =
+    tp.constraints()
+  def lookupLocal(context: LocalContext, name: String): ClosureLocalBinding =
+    ScalaInterop::orNull(context.lookupOpt(name))
+  def substGet(subst: scala.collection.immutable.Map[String, TypedAST.Type], name: String): TypedAST.Type =
+    ScalaInterop::orNull(subst.get(name))
+  def substEntries(subst: scala.collection.immutable.Map[String, TypedAST.Type]): java.util.List[Object] {
+    val out = new ArrayList[Object]()
+    foreach entry in CollectionConverters::asJava(subst).entrySet() {
+      out.add(entry.getKey())
+      out.add(entry.getValue())
+    }
+    return out
+  }
+  def substOf(keys: String[], values: TypedAST.Type[]): scala.collection.immutable.Map[String, TypedAST.Type] {
+    val result = new java.util.LinkedHashMap[String, TypedAST.Type]()
+    for var i: Int = 0; i < keys.length; i++ { result.put(keys[i], values[i]) }
+    return ScalaInterop::map(result)
+  }
+  def resultType(t: TypedAST.Type, classSubst: scala.collection.immutable.Map[String, TypedAST.Type],
+                 methodSubst: scala.collection.immutable.Map[String, TypedAST.Type]): TypedAST.Type =
+    TypeSubst::result(t, classSubst, methodSubst)
+  def withCast(term: TypedAST.Term, t: TypedAST.Type): TypedAST.Term =
+    TypeSubst::withCast(term, t)
+  def nullableOf(t: TypedAST.Type): TypedAST.Type =
+    TypedAST.NullableType::of(t)
+}

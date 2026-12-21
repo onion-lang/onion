@@ -1,0 +1,60 @@
+module onion.tools
+
+import {
+  java.util.jar.Manifest
+}
+
+/**
+ * Single source of truth for the Onion version reported by the CLI tools
+ * (compiler, script runner, REPL). The value is read from the jar manifest's
+ * `Implementation-Version`, which sbt-dynver derives from the git tag at build
+ * time, so a release build reports e.g. `0.2.0`. Falls back to a default when
+ * running without a packaged manifest (e.g. `sbt run`).
+ */
+final class OnionVersion {
+  static val FALLBACK: String = "0.2.0"
+  static val VERSION: String = compute()
+public:
+  /** The version this build of Onion reports. */
+  static def value(): String = VERSION
+
+private:
+  def this { }
+
+  static def compute(): String {
+    val fromPackage: String? = packageVersion()
+    if fromPackage != null { return fromPackage }
+    val fromManifest: String? = manifestVersion()
+    if fromManifest != null { return fromManifest }
+    return FALLBACK
+  }
+
+  static def packageVersion(): String? {
+    val pkg: Package? = Class::forName("onion.tools.OnionVersion").getPackage()
+    if pkg == null { return null }
+    val version: String? = pkg.getImplementationVersion()
+    if version == null || version.isEmpty() { return null }
+    return version
+  }
+
+  static def manifestVersion(): String? {
+    try {
+      val resources = Class::forName("onion.tools.OnionVersion").getClassLoader().getResources("META-INF/MANIFEST.MF")
+      while resources.hasMoreElements() {
+        val stream = resources.nextElement().openStream()
+        try {
+          val attributes = new Manifest(stream).getMainAttributes()
+          if attributes.getValue("Implementation-Title") == "onion" {
+            val version: String? = attributes.getValue("Implementation-Version")
+            if version != null && !version.isEmpty() { return version }
+          }
+        } finally {
+          stream.close()
+        }
+      }
+      return null
+    } catch e: Throwable {
+      return null
+    }
+  }
+}

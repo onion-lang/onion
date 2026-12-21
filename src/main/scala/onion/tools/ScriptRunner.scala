@@ -10,6 +10,7 @@ package onion.tools
 import onion.compiler._
 import onion.compiler.exceptions.ScriptException
 import onion.tools.option._
+import scala.jdk.CollectionConverters.*
 import onion.tools.CompilerOptions.*
 
 /**
@@ -177,7 +178,7 @@ object ScriptRunner {
 }
 
 class ScriptRunner {
-  private[this] val parser = new CommandLineParser(sharedOptionConfigs*)
+  private[this] val parser = new CommandLineParser(sharedOptionConfigs.asJava)
 
   def run(commandLine: Array[String], verbose: Boolean = false): Int =
     prepare(commandLine, verbose) match {
@@ -205,11 +206,11 @@ class ScriptRunner {
     val runnerLine = commandLine.take(si + 1)
     val passThroughArgs = commandLine.drop(si + 1)
     parser.parse(runnerLine) match {
-      case failure@ParseFailure(_, _) =>
+      case failure: ParseFailure =>
         printFailure(failure)
         return Left(-1)
-      case success@ParseSuccess(_, _) =>
-        val params = success.arguments
+      case success: ParseSuccess =>
+        val params = success.arguments.asScala.toSeq
         if (params.isEmpty) {
           printUsage()
           return Left(-1)
@@ -234,7 +235,7 @@ class ScriptRunner {
             if (config.dumpTypedAst) emitTypedAstDump(result)
             emitDiagnostics(result)
             emitProfile(config, result)
-            if (!result.hasErrors && success.options.contains(SHOW_EFFECTS)) emitEffects(config, result)
+            if (!result.hasErrors && success.options.containsKey(SHOW_EFFECTS)) emitEffects(config, result)
             if (result.hasErrors) Left(-1)
             else Right(ScriptRunner.Prepared(new java.io.File(params.head).getName, config.classPath, result.classes, scriptArgs))
         }
@@ -297,5 +298,5 @@ class ScriptRunner {
   }
 
   private def createConfig(result: ParseSuccess, verbose: Boolean): Option[CompilerConfig] =
-    configFrom(result.options.toMap, ".", verbose)
+    configFrom(result.options.asScala.toMap, ".", verbose)
 }

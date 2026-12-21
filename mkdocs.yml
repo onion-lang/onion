@@ -202,6 +202,7 @@ nav:
       - "Self-hosting: typing the declarations": design/self-hosting-declarations.md
       - "Self-hosting: the compiler's helpers": design/self-hosting-helpers.md
       - "Self-hosting: the tools": design/self-hosting-tools.md
+      - "Self-hosting: the command-line tools": design/self-hosting-cli.md
       - "Self-hosting: the build tool": design/self-hosting-project.md
       - Generics Design: GENERICS_DESIGN.md
       - Parser Refactoring: parser-refactoring.md

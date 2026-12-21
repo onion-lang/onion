@@ -1,0 +1,439 @@
+module onion.compiler.typing
+
+import {
+  onion.compiler.AST
+  onion.compiler.LocalContext
+  onion.compiler.TypedAST
+  onion.compiler.ContractScope
+  java.util.ArrayList
+  java.util.HashSet
+}
+
+/**
+ * Contract clauses (RFC #2557), typed in Onion.
+ *
+ *   requires c    a condition on the parameters and the object, before the body runs
+ *   ensures c     the same after it, with `result` and `old(e)`
+ *   invariant c   a condition on the object's fields
+ *   history c     how the fields may change, `old(e)` for the earlier state
+ *
+ * A clause must be a condition, else INCOMPATIBLE_TYPE with the clause hint (#2605); with
+ * `--contracts off` it is E0105. Under `--contracts runtime` the clauses become guards: a
+ * `requires` at the top of the body, and with an `ensures`, an invariant or a history the body
+ * moves to `m$body` behind a guarding `m`. A superclass's or an interface's `history` binds the
+ * subclasses too (#2731, #2735). A clause the guard cannot enforce is named by W0026.
+ *
+ * It answers as `MethodBodySupport` does, the Scala code that stays as the stand-in for a
+ * compiler built without this class (docs/design/self-hosting-bootstrap.md, "late sources").
+ */
+final class OnionContractClauses conforms ContractClauseTyping {
+  val host: MethodBodyHost
+
+  static def terms(list: java.util.List[TypedAST.Term]): TypedAST.Term[] {
+    val result = new TypedAST.Term[list.size()]
+    for var i: Int = 0; i < result.length; i++ { result[i] = list[i] }
+    return result
+  }
+
+  static def statements(list: java.util.List[TypedAST.ActionStatement]): TypedAST.ActionStatement[] {
+    val result = new TypedAST.ActionStatement[list.size()]
+    for var i: Int = 0; i < result.length; i++ { result[i] = list[i] }
+    return result
+  }
+
+  static def expressions(list: java.util.List[AST.Expression]): AST.Expression[] {
+    val result = new AST.Expression[list.size()]
+    for var i: Int = 0; i < result.length; i++ { result[i] = list[i] }
+    return result
+  }
+
+  static def one(e: AST.Expression): AST.Expression[] {
+    val result = new AST.Expression[1]
+    result[0] = e
+    return result
+  }
+
+  def keywordOf(scope: ContractScope): String {
+    if scope == host.scopePre() { return "requires" }
+    if scope == host.scopePost() { return "ensures" }
+    if scope == host.scopeInvariant() { return "invariant" }
+    return "history"
+  }
+
+  /** Whether a clause's type can be a condition: `Boolean` or its box, nullable or not, or a type that never completes. */
+  def isCondition(tpe: TypedAST.Type): Boolean {
+    var inner = tpe
+    if tpe is TypedAST.NullableType { inner = (tpe as TypedAST.NullableType).innerType() }
+    return inner.isBottomType() || inner.isNullType() || host.isAssignableWithBoxing(host.booleanType(), inner)
+  }
+
+  def typeClause(c: AST.Expression, context: LocalContext, word: String): TypedAST.Term? {
+    if host.isNullLiteral(c) {
+      // No cast makes `null` a condition, so it gets the clause hint too (#2605).
+      host.reportNotCondition(c, null, word)
+      return null
+    }
+    val t: TypedAST.Term? = host.typedTerm(c, context, host.booleanType())
+    if t == null { return null }
+    val tt = t as TypedAST.Term
+    if !isCondition(tt.`type`()) {
+      // Not a condition at all (`requires x` with `x: Int`): say what a clause is (#2605).
+      host.reportNotCondition(c, tt.`type`(), word)
+      return null
+    }
+    val term: TypedAST.Term? = host.assignable(c, host.booleanType(), tt)
+    if term != null { host.rememberClauseSource(term as TypedAST.Term, c) }
+    return term
+  }
+
+  /** The `history` clauses of the classes and interfaces `definition` inherits, nearest first, with their terms. */
+  def declared(t: TypedAST.ClassType?): TypedAST.ClassDefinition? {
+    if t == null { return null }
+    if t is TypedAST.ClassDefinition { return t as TypedAST.ClassDefinition }
+    if t is TypedAST.AppliedClassType { return declared((t as TypedAST.AppliedClassType).raw()) }
+    return null
+  }
+
+  def addInterfaces(d: TypedAST.ClassDefinition, seen: java.util.List[TypedAST.ClassDefinition], out: java.util.List[TypedAST.ClassDefinition]): void {
+    foreach t in host.interfacesOfClass(d) {
+      val i: TypedAST.ClassDefinition? = declared(t)
+      if i != null && !seen.contains(i) {
+        val ii = i as TypedAST.ClassDefinition
+        out.add(ii)
+        val deeper = new ArrayList[TypedAST.ClassDefinition](seen)
+        deeper.add(ii)
+        addInterfaces(ii, deeper, out)
+      }
+    }
+  }
+
+  def inheritedDeclarations(definition: TypedAST.ClassDefinition): java.util.List[TypedAST.ClassDefinition] {
+    val supers = new ArrayList[TypedAST.ClassDefinition]()
+    var d: TypedAST.ClassDefinition? = declared(definition.superClass())
+    while d != null {
+      val dd = d as TypedAST.ClassDefinition
+      supers.add(dd)
+      d = declared(dd.superClass())
+    }
+    // An interface's `history` binds every implementation (#2735).
+    val owners = new ArrayList[TypedAST.ClassDefinition]()
+    owners.add(definition)
+    owners.addAll(supers)
+    val ifaces = new ArrayList[TypedAST.ClassDefinition]()
+    foreach o in owners {
+      val seen = new ArrayList[TypedAST.ClassDefinition]()
+      seen.add(o)
+      addInterfaces(o, seen, ifaces)
+    }
+    val result = new ArrayList[TypedAST.ClassDefinition]()
+    foreach s in supers { if !result.contains(s) { result.add(s) } }
+    foreach i in ifaces { if !result.contains(i) { result.add(i) } }
+    return result
+  }
+
+  /** The fields a term reads, as "class field". */
+  def fieldsRead(term: TypedAST.Term): java.util.Set[String] {
+    val named = new HashSet[String]()
+    host.termExists(term, true) { n ->
+      if n is TypedAST.RefField {
+        val field = (n as TypedAST.RefField).field()
+        val owner: TypedAST.ClassType? = field.affiliation()
+        if owner != null { named.add((owner as TypedAST.Type).name() + " " + field.name()) }
+      }
+      false
+    }
+    return named
+  }
+
+  def callsMethod(term: TypedAST.Term, method: TypedAST.MethodDefinition): Boolean =
+    host.termExists(term, true) { n ->
+      if n is TypedAST.Call {
+        val m = (n as TypedAST.Call).method()
+        m.name() == method.name() && m.arguments().length == method.arguments().length
+      } else {
+        false
+      }
+    }
+
+  /** The message text, and for a precondition the values of the parameters the clause names (#3613). */
+  def messageTerm(message: String, location: onion.compiler.Location?, values: java.util.List[Object[]]): TypedAST.Term {
+    var text = host.stringLiteral(location as onion.compiler.Location, message)
+    foreach v in values {
+      text = host.concatStrings(host.concatStrings(text, host.stringLiteral(location as onion.compiler.Location, "    " + (v[0] as String) + " = ")), v[1] as TypedAST.Term)
+    }
+    return text
+  }
+
+  /** The parameters a clause names, in declaration order, each as `String.valueOf(p)`. */
+  def parameterValues(clause: AST.Expression, args: AST.Argument[], context: LocalContext, location: onion.compiler.Location?): java.util.List[Object[]] {
+    val named = host.identifiersIn(clause)
+    val values = new ArrayList[Object[]]()
+    foreach a in args {
+      if named.contains(a.name()) {
+        val t: TypedAST.Term? = host.typedTerm(host.identifier(location as onion.compiler.Location, a.name()), context, null)
+        if t != null {
+          val pair = new Object[2]
+          pair[0] = a.name()
+          pair[1] = host.stringValueOf(t as TypedAST.Term)
+          values.add(pair)
+        }
+      }
+    }
+    return values
+  }
+
+  def contractKeyword(what: String): String {
+    if what == "precondition" { return "requires" }
+    if what == "postcondition" { return "ensures" }
+    if what.startsWith("invariant") { return "invariant" }
+    return "history"
+  }
+
+public:
+  def this(host: MethodBodyHost) {
+    this.host = host
+  }
+
+  def typeContractClauses(clauses: AST.Expression[], context: LocalContext, scope: ContractScope): TypedAST.Term[] {
+    val word = keywordOf(scope)
+    if host.contractsOff() {
+      foreach c in clauses { host.reportContractsNotEnabled(c, word) }
+      return new TypedAST.Term[0]
+    }
+    val saved = host.contractScopeOf(context)
+    host.enterContractScope(context, scope)
+    val typed = new ArrayList[TypedAST.Term]()
+    try {
+      foreach c in clauses {
+        val t: TypedAST.Term? = typeClause(c, context, word)
+        if t != null { typed.add(t as TypedAST.Term) }
+      }
+    } finally {
+      host.restoreContractScope(context, saved)
+    }
+    return terms(typed)
+  }
+
+  /** `ensures`: the parameters, the object, `old(e)`, and `result` unless the method is `void`. */
+  def typePostconditions(method: TypedAST.MethodDefinition, clauses: AST.Expression[], context: LocalContext): TypedAST.Term[] {
+    if method.returnType() == host.voidType() || host.contractsOff() {
+      return typeContractClauses(clauses, context, host.scopePost())
+    }
+    // `result` lives in a scope of its own, so it is gone again after the clauses.
+    return host.inScope(context) { ->
+      host.addLocal(context, "result", method.returnType())
+      typeContractClauses(clauses, context, host.scopePost())
+    } as TypedAST.Term[]
+  }
+
+  def processBodilessContracts(method: TypedAST.MethodDefinition, args: AST.Argument[], requires: AST.Expression[], ensures: AST.Expression[]): void {
+    val context = new LocalContext()
+    if host.isStatic(method.modifier()) { context.setStatic(true) }
+    context.setMethod(method)
+    host.bindBodilessParameters(context, args, method.arguments())
+    if requires.length > 0 { host.setPreconditions(method, typeContractClauses(requires, context, host.scopePre())) }
+    if ensures.length > 0 {
+      host.setPostconditions(method, typePostconditions(method, ensures, context))
+      host.setAssertsResult(method, ensures)
+    }
+  }
+
+  def processTypeContracts(definition: TypedAST.ClassDefinition, invariants: AST.Expression[], histories: AST.Expression[]): void {
+    if invariants.length == 0 && histories.length == 0 { return }
+    val context = new LocalContext()
+    context.setStatic(false)
+    val invariantTerms = typeContractClauses(invariants, context, host.scopeInvariant())
+    val historyTerms = typeContractClauses(histories, context, host.scopeHistory())
+    // A clause that failed to type has no term: keep only the sources that have one, since the
+    // two lists are paired by position (#2797).
+    host.setInvariants(definition, invariantTerms, typedSources(invariantTerms, invariants))
+    host.setHistories(definition, historyTerms, typedSources(historyTerms, histories))
+    foreach h in histories {
+      val reason: String? = host.historyNotPreorder(h)
+      if reason != null { host.reportHistoryNotPreorder(h, reason as String) }
+    }
+  }
+
+  def typedSources(typed: TypedAST.Term[], sources: AST.Expression[]): AST.Expression[] {
+    val kept = new java.util.IdentityHashMap[AST.Expression, Object]()
+    foreach t in typed {
+      val s: AST.Expression? = host.clauseSourceOf(t)
+      if s != null { kept.put(s as AST.Expression, "") }
+    }
+    val result = new ArrayList[AST.Expression]()
+    foreach s in sources { if kept.containsKey(s) { result.add(s) } }
+    return expressions(result)
+  }
+
+  def withRequiresGuards(method: TypedAST.MethodDefinition, sources: AST.Expression[], body: TypedAST.ActionStatement, args: AST.Argument[],
+                         context: LocalContext): TypedAST.ActionStatement {
+    val preconditions = host.preconditionsOf(method)
+    if !host.isRuntimeContracts() || preconditions.length == 0 { return body }
+    val guards = new ArrayList[TypedAST.ActionStatement]()
+    for var i: Int = 0; i < preconditions.length && i < sources.length; i++ {
+      val clause = preconditions[i]
+      val source = sources[i]
+      // A top-level function lives in the script's class, whose name the reader never wrote (#3613).
+      var owner = ""
+      if !host.isTopLevelClass(method.classType()) { owner = (method.classType() as TypedAST.Type).name() + "." }
+      val message = owner + method.name() + "() precondition failed: requires " + host.clauseText(source)
+      val text = messageTerm(message, clause.location(), parameterValues(source, args, context, clause.location()))
+      guards.add(host.violationGuard(clause, text))
+    }
+    guards.add(body)
+    return host.newBlock(body.location(), statements(guards))
+  }
+
+  def warnNotGuarded(method: TypedAST.MethodDefinition, at: AST.Node, why: String): void {
+    host.warnContractNotEnforced(method, at, why)
+  }
+
+  def invariantGuard(classType: TypedAST.ClassType, methodName: String, clause: TypedAST.Term, source: AST.Expression, what: String): TypedAST.ActionStatement {
+    val message = (classType as TypedAST.Type).name() + "." + methodName + "() " + what + " failed: invariant " + host.clauseText(source)
+    return host.violationGuard(clause, host.stringLiteral(clause.location() as onion.compiler.Location, message))
+  }
+
+  def inheritedHistorySources(definition: TypedAST.ClassDefinition): AST.Expression[] {
+    val result = new ArrayList[AST.Expression]()
+    foreach d in inheritedDeclarations(definition) {
+      val sources = host.historySourcesOf(d)
+      val n = Math::min(sources.length, host.historiesOf(d).length)
+      for var i: Int = 0; i < n; i++ { result.add(sources[i]) }
+    }
+    return expressions(result)
+  }
+
+  /**
+   * The body keeps `context`'s frame and becomes the private `name$body`. The method gets a new
+   * frame with the same parameters in the same slots, and the guard as its body.
+   */
+  def splitIntoBodyAndGuard(method: TypedAST.MethodDefinition, args: AST.Argument[], block: AST.BlockExpression, requires: AST.Expression[],
+                            ensures: AST.Expression[], body: TypedAST.StatementBlock, context: LocalContext): void {
+    val classType = method.classType()
+    val isStatic = host.isStatic(method.modifier())
+    val bodyMethod = host.addBodyMethod(method, body, context)
+    // The guard: a fresh context with the same parameters, so the clauses are typed over its own
+    // frame (and `result` gets a slot of its own).
+    val gctx = host.prepareMethodContextOf(method, args, block)
+    val isVoid = method.returnType() == host.voidType()
+    val argTerms = new TypedAST.Term[args.length]
+    for var i: Int = 0; i < args.length; i++ { argTerms[i] = host.parameterReference(gctx, args[i].name()) }
+    val call = host.callBody(method, bodyMethod, argTerms)
+    var requiresTerms = new TypedAST.Term[0]
+    if requires.length > 0 { requiresTerms = typeContractClauses(requires, gctx, host.scopePre()) }
+    val saves = host.startSaves(gctx)
+    var resultSlot = -1
+    var ensuresTerms = new TypedAST.Term[0]
+    if isVoid {
+      ensuresTerms = typeContractClauses(ensures, gctx, host.scopePost())
+    } else {
+      val slotAndTerms = host.inScope(gctx) { ->
+        val pair = new Object[2]
+        pair[0] = JInteger::valueOf(host.addLocal(gctx, "result", method.returnType()))
+        pair[1] = typeContractClauses(ensures, gctx, host.scopePost())
+        pair
+      } as Object[]
+      resultSlot = (slotAndTerms[0] as JInteger).intValue()
+      ensuresTerms = slotAndTerms[1] as TypedAST.Term[]
+    }
+    val definition = classType as TypedAST.ClassDefinition
+    // The class's `invariant` has no local in it, so the clauses typed once are shared. The
+    // `history` is typed again over this frame, because its `old(field)` is saved at entry. A
+    // static method has neither: they speak about an object.
+    var invariantTerms = new TypedAST.Term[0]
+    var invariantSources = new AST.Expression[0]
+    var historyTerms = new TypedAST.Term[0]
+    var historySources = new AST.Expression[0]
+    val inheritedGuards = new ArrayList[TypedAST.ActionStatement]()
+    if !isStatic {
+      invariantTerms = host.invariantsOf(definition)
+      invariantSources = host.invariantSourcesOf(definition)
+      historySources = host.historySourcesOf(definition)
+      val hs = historySources
+      // Its names are the object's fields, so a parameter with a field's name is hidden (#2633).
+      historyTerms = host.withParametersHidden(gctx, args) { -> typeContractClauses(hs, gctx, host.scopeHistory()) } as TypedAST.Term[]
+      // A superclass's `history` binds its subclasses too (#2731). It is typed again here and kept
+      // only when it reads the same fields there; it is left out when it cannot be read from here,
+      // or when a field of this class shadows one it reads.
+      foreach d in inheritedDeclarations(definition) {
+        val sources = host.historySourcesOf(d)
+        val declaredTerms = host.historiesOf(d)
+        val n = Math::min(sources.length, declaredTerms.length)
+        for var k: Int = 0; k < n; k++ {
+          val s = sources[k]
+          val declaredTerm = declaredTerms[k]
+          val start = host.problemCount()
+          val savesStart = host.savesLength(saves)
+          val typed = host.withParametersHidden(gctx, args) { -> typeContractClauses(one(s), gctx, host.scopeHistory()) } as TypedAST.Term[]
+          // A clause that is left out must not leave its `old(..)` saves behind: they run at entry.
+          if host.problemCount() != start {
+            host.dropProblemsSince(start)
+            host.dropSavesFrom(saves, savesStart)
+          } else if readsOtherFields(typed, declaredTerm) {
+            host.dropSavesFrom(saves, savesStart)
+          } else if callsItself(typed, method) {
+            // A clause observing through this very method would run its own guard again (#2735).
+            host.dropSavesFrom(saves, savesStart)
+          } else {
+            foreach t in typed { inheritedGuards.add(guard(method, args, gctx, t, s, "history")) }
+          }
+        }
+      }
+    }
+    val pre = new ArrayList[TypedAST.ActionStatement]()
+    for var i: Int = 0; i < requiresTerms.length && i < requires.length; i++ {
+      pre.add(guard(method, args, gctx, requiresTerms[i], requires[i], "precondition"))
+    }
+    for var i: Int = 0; i < invariantTerms.length && i < invariantSources.length; i++ {
+      pre.add(guard(method, args, gctx, invariantTerms[i], invariantSources[i], "invariant (on entry)"))
+    }
+    val ensuresGuards = new ArrayList[TypedAST.ActionStatement]()
+    for var i: Int = 0; i < ensuresTerms.length && i < ensures.length; i++ {
+      ensuresGuards.add(guard(method, args, gctx, ensuresTerms[i], ensures[i], "postcondition"))
+    }
+    if !ensuresGuards.isEmpty() && !isStatic { host.rememberEnsuresGuards(definition, method, statements(ensuresGuards)) }
+    val post = new ArrayList[TypedAST.ActionStatement](ensuresGuards)
+    for var i: Int = 0; i < invariantTerms.length && i < invariantSources.length; i++ {
+      post.add(guard(method, args, gctx, invariantTerms[i], invariantSources[i], "invariant (on exit)"))
+    }
+    for var i: Int = 0; i < historyTerms.length && i < historySources.length; i++ {
+      val g = guard(method, args, gctx, historyTerms[i], historySources[i], "history")
+      host.rememberHistoryGuard(definition, method, historySources[i], g)
+      post.add(g)
+    }
+    post.addAll(inheritedGuards)
+    // `old(e)` is e on entry: assigned after `requires` holds and before the body runs.
+    val all = new ArrayList[TypedAST.ActionStatement](pre)
+    foreach s in host.savedStatements(saves) { all.add(s) }
+    if isVoid {
+      all.add(host.statementOf(call, method.location()))
+      all.addAll(post)
+      all.add(host.returnStatement(method.location(), null))
+    } else {
+      all.add(host.setLocalStatement(method.location(), resultSlot, method.returnType(), call))
+      all.addAll(post)
+      all.add(host.returnStatement(method.location(), host.localReference(resultSlot, method.returnType())))
+    }
+    host.setMethodBody(method, host.newBlock(method.location(), statements(all)), gctx)
+  }
+
+  def readsOtherFields(typed: TypedAST.Term[], declaredTerm: TypedAST.Term): Boolean {
+    val expected = fieldsRead(declaredTerm)
+    foreach t in typed { if !fieldsRead(t).equals(expected) { return true } }
+    return false
+  }
+
+  def callsItself(typed: TypedAST.Term[], method: TypedAST.MethodDefinition): Boolean {
+    foreach t in typed { if callsMethod(t, method) { return true } }
+    return false
+  }
+
+  /** `if !(clause) throw new ContractViolation("C.m() <what> failed: <keyword> <clause>")`. */
+  def guard(method: TypedAST.MethodDefinition, args: AST.Argument[], gctx: LocalContext, clause: TypedAST.Term, source: AST.Expression,
+            what: String): TypedAST.ActionStatement {
+    val message = (method.classType() as TypedAST.Type).name() + "." + method.name() + "() " + what + " failed: " + contractKeyword(what) + " " + host.clauseText(source)
+    var values: java.util.List[Object[]] = new ArrayList[Object[]]()
+    if what == "precondition" { values = parameterValues(source, args, gctx, clause.location()) }
+    return host.violationGuard(clause, messageTerm(message, clause.location(), values))
+  }
+}

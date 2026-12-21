@@ -69,6 +69,40 @@ trait MethodBodies {
                             context: LocalContext, primaryAssignments: Int): Unit
   def processExtensionMethodDeclaration(node: AST.MethodDeclaration, receiverType: Type, definition: ClassDefinition): Unit
   def processBodilessDefaults(method: MethodDefinition, args: Array[AST.Argument]): Unit
+  /** Binds the parameters in `context`; `body` null for a method with no body. */
+  def bindParameters(context: LocalContext, args: Array[AST.Argument], types: Array[Type], body: AST.Node): Unit
+  def prepareMethodContext(method: MethodDefinition, args: Array[AST.Argument], block: AST.BlockExpression): LocalContext
+}
+
+/**
+ * Contract clauses (RFC #2557) as the compiler calls the version written in Onion
+ * (`OnionContractClauses.on`): `requires`/`ensures`/`invariant`/`history` typed as conditions, and
+ * the guards `--contracts runtime` puts around a body. [[MethodBodySupport]] keeps its Scala bodies
+ * as the stand-in (`-Donion.contractclauses=scala`).
+ */
+trait ContractClauseTyping {
+  def typeContractClauses(clauses: Array[AST.Expression], context: LocalContext, scope: ContractScope): Array[Term]
+  def typePostconditions(method: MethodDefinition, clauses: Array[AST.Expression], context: LocalContext): Array[Term]
+  def processBodilessContracts(method: MethodDefinition, args: Array[AST.Argument], requires: Array[AST.Expression], ensures: Array[AST.Expression]): Unit
+  def processTypeContracts(definition: ClassDefinition, invariants: Array[AST.Expression], histories: Array[AST.Expression]): Unit
+  def withRequiresGuards(method: MethodDefinition, sources: Array[AST.Expression], body: ActionStatement, args: Array[AST.Argument],
+                         context: LocalContext): ActionStatement
+  def splitIntoBodyAndGuard(method: MethodDefinition, args: Array[AST.Argument], block: AST.BlockExpression, requires: Array[AST.Expression],
+                            ensures: Array[AST.Expression], body: StatementBlock, context: LocalContext): Unit
+  def warnNotGuarded(method: MethodDefinition, at: AST.Node, why: String): Unit
+  def invariantGuard(classType: ClassType, methodName: String, clause: Term, source: AST.Expression, what: String): ActionStatement
+  def inheritedHistorySources(definition: ClassDefinition): Array[AST.Expression]
+}
+
+object ContractClauseTyping {
+  private val chosen: Class[?] =
+    if (System.getProperty("onion.contractclauses", "onion") == "scala") null
+    else
+      try Class.forName("onion.compiler.typing.OnionContractClauses")
+      catch { case _: ClassNotFoundException => null }
+  def create(host: MethodBodyHost): ContractClauseTyping =
+    if (chosen == null) null
+    else chosen.getConstructor(classOf[MethodBodyHost]).newInstance(host).asInstanceOf[ContractClauseTyping]
 }
 
 object MethodBodies {
@@ -331,4 +365,151 @@ final class MethodBodyHost(
       onion.compiler.toolbox.Message("warning.W0026.constructorReturn", classType.name))
   }
   def newBlock(location: Location, statements: Array[ActionStatement]): StatementBlock = new StatementBlock(location, statements*)
+
+  // Contract clauses typed by the Onion code.
+  def bindParameters(context: LocalContext, args: Array[AST.Argument], types: Array[Type], body: AST.Node): Unit =
+    support.bindParametersOf(context, args.toList, types, body)
+  def bindBodilessParameters(context: LocalContext, args: Array[AST.Argument], types: Array[Type]): Unit =
+    support.bindParametersOf(context, args.toList, types, null)
+  def prepareMethodContextOf(method: MethodDefinition, args: Array[AST.Argument], block: AST.BlockExpression): LocalContext =
+    support.prepareMethodContextOf(method, args.toList, block)
+  def contractsOff: Boolean = bodyContext.contractMode == ContractMode.Off
+  def scopePre: ContractScope = ContractScope.Pre
+  def scopePost: ContractScope = ContractScope.Post
+  def scopeInvariant: ContractScope = ContractScope.Invariant
+  def scopeHistory: ContractScope = ContractScope.History
+  def reportContractsNotEnabled(clause: AST.Expression, word: String): Unit = bodyContext.report(SemanticError.CONTRACTS_NOT_ENABLED, clause, word)
+  def isNullLiteral(clause: AST.Expression): Boolean = clause.isInstanceOf[AST.NullLiteral]
+  /** INCOMPATIBLE_TYPE with the contract-clause hint; `actual` null for a `null` clause. */
+  def reportNotCondition(clause: AST.Expression, actual: Type, word: String): Unit =
+    bodyContext.report(SemanticError.INCOMPATIBLE_TYPE, clause, BasicType.BOOLEAN, if actual == null then NullType.NULL else actual,
+      SemanticErrorReporter.ContractClauseHint(word))
+  def booleanType: Type = BasicType.BOOLEAN
+  def typedTerm(expr: AST.Expression, context: LocalContext, expected: Type): Term = typedFn(expr, context, expected).orNull
+  def assignable(node: AST.Node, tp: Type, term: Term): Term = processAssignableFn(node, tp, term)
+  def rememberClauseSource(term: Term, source: AST.Expression): Unit = typing.contractClauseSources.put(term, source)
+  def clauseSourceOf(term: Term): AST.Expression = typing.contractClauseSources.get(term)
+  def contractScopeOf(context: LocalContext): AnyRef = context.contractScope
+  def enterContractScope(context: LocalContext, scope: ContractScope): Unit = context.contractScope = Some(scope)
+  def restoreContractScope(context: LocalContext, saved: AnyRef): Unit = context.contractScope = saved.asInstanceOf[Option[ContractScope]]
+  /** `body` run in a scope of its own, which is closed again after it. */
+  def inScope(context: LocalContext, body: java.util.function.Supplier[AnyRef]): AnyRef = context.openScope(body.get())
+  /** `body` run with the parameters' names hidden (a history speaks of fields, #2633). */
+  def withParametersHidden(context: LocalContext, args: Array[AST.Argument], body: java.util.function.Supplier[AnyRef]): AnyRef =
+    context.withHidden(args.map(_.name).toSet)(body.get())
+  def addLocal(context: LocalContext, name: String, tp: Type): Int = context.add(name, tp, false)
+  def setPreconditions(method: MethodDefinition, terms: Array[Term]): Unit = method.preconditions = terms.toSeq
+  def setPostconditions(method: MethodDefinition, terms: Array[Term]): Unit = method.postconditions = terms.toSeq
+  def preconditionsOf(method: MethodDefinition): Array[Term] = method.preconditions.toArray
+  def setAssertsResult(method: MethodDefinition, ensures: Array[AST.Expression]): Unit =
+    method.assertsResult = ensures.exists { case AST.Id(_, "result") => true; case _ => false }
+  def invariantsOf(d: ClassDefinition): Array[Term] = d.invariants.toArray
+  def invariantSourcesOf(d: ClassDefinition): Array[AST.Expression] = d.invariantSources.toArray
+  def historiesOf(d: ClassDefinition): Array[Term] = d.histories.toArray
+  def historySourcesOf(d: ClassDefinition): Array[AST.Expression] = d.historySources.toArray
+  def setInvariants(d: ClassDefinition, terms: Array[Term], sources: Array[AST.Expression]): Unit = {
+    d.invariants = terms.toSeq; d.invariantSources = sources.toList
+  }
+  def setHistories(d: ClassDefinition, terms: Array[Term], sources: Array[AST.Expression]): Unit = {
+    d.histories = terms.toSeq; d.historySources = sources.toList
+  }
+  /** Why a `history` is not a preorder; null when it is one. */
+  def historyNotPreorder(h: AST.Expression): String = HistoryPreorder.classify(h) match {
+    case HistoryPreorder.NotPreorder(reason) => reason
+    case _ => null
+  }
+  def reportHistoryNotPreorder(h: AST.Expression, reason: String): Unit = bodyContext.report(SemanticError.HISTORY_NOT_PREORDER, h, reason)
+  def interfacesOfClass(d: ClassDefinition): Array[ClassType] = d.interfaces.toArray
+  def termExists(term: Term, intoClosures: Boolean, predicate: java.util.function.Predicate[AnyRef]): Boolean =
+    TermWalk.exists(term, intoClosures = intoClosures)(n => predicate.test(n))
+  def warnContractNotEnforced(method: MethodDefinition, at: AST.Node, why: String): Unit = {
+    bodyContext.warningReporter.setSourceFile(bodyContext.sourceFile)
+    bodyContext.warningReporter.report(WarningCategory.ContractNotEnforced, at.location, onion.compiler.toolbox.Message("warning.W0026", method.name, why))
+  }
+  def isTopLevelClass(classType: ClassType): Boolean = bodyContext.topLevelClass.exists(_ eq classType)
+  def clauseText(source: AST.Expression): String = onion.compiler.contracts.ExpressionText.of(source)
+  /** The names a clause mentions as identifiers, anywhere in it. */
+  def identifiersIn(clause: AST.Expression): java.util.Set[String] = {
+    val named = new java.util.HashSet[String]()
+    def walk(n: Any): Unit = n match {
+      case AST.Id(_, name) => named.add(name)
+      case p: Product => p.productIterator.foreach(walk)
+      case it: Iterable[?] => it.foreach(walk)
+      case _ =>
+    }
+    walk(clause)
+    named
+  }
+  def identifier(location: Location, name: String): AST.Expression = AST.Id(location, name)
+  def stringLiteral(location: Location, value: String): Term = new StringValue(location, value, bodyContext.load("java.lang.String"))
+  /** `String.valueOf(term)`, boxed first when primitive. */
+  def stringValueOf(term: Term): Term = {
+    val stringType = bodyContext.load("java.lang.String")
+    val boxed = if (term.isBasicType) onion.compiler.toolbox.Boxing.boxing(bodyContext.table, term) else term
+    val arg: Term = new AsInstanceOf(boxed, bodyContext.rootClass)
+    new CallStatic(stringType, stringType.findMethod("valueOf", Array[Term](arg))(0), Array[Term](arg))
+  }
+  def concatStrings(left: Term, right: Term): Term = {
+    val stringType = bodyContext.load("java.lang.String")
+    new Call(left, stringType.findMethod("concat", Array[Term](right))(0), Array[Term](right))
+  }
+  /** `if !(clause) throw new ContractViolation(text)`. */
+  def violationGuard(clause: Term, text: Term): ActionStatement = {
+    val strings = bodyContext.load("java.lang.String")
+    val violation = bodyContext.load("onion.ContractViolation")
+    val ctor = violation.findConstructor(Array[Term](new StringValue(null, "", strings)))
+    val fail = new Throw(clause.location, new NewObject(clause.location, ctor(0), Array[Term](text)))
+    new IfStatement(clause.location, new UnaryTerm(clause.location, UnaryTerm.Kind.NOT, BasicType.BOOLEAN, clause), fail, null)
+  }
+  // The split of a guarded method into `m$body` and the guard `m`.
+  /** The private `name$body` that takes the method's body, added to its class. */
+  def addBodyMethod(method: MethodDefinition, body: StatementBlock, context: LocalContext): MethodDefinition = {
+    val classType = method.classType
+    val isStatic = (method.modifier & AST.M_STATIC) != 0
+    val bodyMethod = new MethodDefinition(method.location, AST.M_PRIVATE | (if (isStatic) AST.M_STATIC else 0), classType, method.name + "$body",
+      method.arguments, method.returnType, body, method.typeParameters, method.throwsTypes, method.isVararg)
+    bodyMethod.mayContainTry = method.mayContainTry
+    bodyMethod.setFrame(context.getContextFrame)
+    bodyMethod.setArgumentsWithDefaults(method.argumentsWithDefaults)
+    classType.asInstanceOf[ClassDefinition].add(bodyMethod)
+    bodyMethod
+  }
+  def parameterReference(context: LocalContext, name: String): Term = {
+    val b = context.lookup(name)
+    new RefLocal(b.frameIndex, b.index, b.tp)
+  }
+  /** The guard's call of `m$body`: static for a static method, on `this` otherwise. */
+  def callBody(method: MethodDefinition, bodyMethod: MethodDefinition, args: Array[Term]): Term =
+    if ((method.modifier & AST.M_STATIC) != 0) new CallStatic(method.location, method.classType, bodyMethod, args)
+    else new Call(method.location, new This(method.location, method.classType), bodyMethod, args)
+  /** A fresh list of `old(e)` saves for `context`; the clauses typed after this add to it. */
+  def startSaves(context: LocalContext): AnyRef = {
+    val saves = scala.collection.mutable.ArrayBuffer.empty[(Int, Term)]
+    context.oldSaves = Some(saves)
+    saves
+  }
+  def savesLength(saves: AnyRef): Int = saves.asInstanceOf[scala.collection.mutable.ArrayBuffer[(Int, Term)]].length
+  def dropSavesFrom(saves: AnyRef, start: Int): Unit = {
+    val buf = saves.asInstanceOf[scala.collection.mutable.ArrayBuffer[(Int, Term)]]
+    buf.remove(start, buf.length - start)
+  }
+  /** `slot = e` for each `old(e)`, run on entry. */
+  def savedStatements(saves: AnyRef): Array[ActionStatement] =
+    saves.asInstanceOf[scala.collection.mutable.ArrayBuffer[(Int, Term)]].toArray.map { case (slot, term) =>
+      new ExpressionActionStatement(term.location, new SetLocal(0, slot, term.`type`, term)): ActionStatement
+    }
+  def dropProblemsSince(start: Int): Unit = bodyContext.dropProblemsSince(start)
+  def rememberEnsuresGuards(definition: ClassDefinition, method: MethodDefinition, guards: Array[ActionStatement]): Unit =
+    definition.ensuresGuards((method.name, method.location)) = guards.toSeq.map(_.asInstanceOf[IfStatement])
+  def rememberHistoryGuard(definition: ClassDefinition, method: MethodDefinition, source: AST.Expression, guard: ActionStatement): Unit =
+    definition.historyGuards((method.name, onion.compiler.contracts.ExpressionText.of(source))) = guard.asInstanceOf[IfStatement]
+  def statementOf(term: Term, location: Location): ActionStatement = new ExpressionActionStatement(location, term)
+  def setLocalStatement(location: Location, slot: Int, tp: Type, value: Term): ActionStatement =
+    new ExpressionActionStatement(location, new SetLocal(0, slot, tp, value))
+  def returnStatement(location: Location, term: Term): ActionStatement = new Return(location, term)
+  def localReference(slot: Int, tp: Type): Term = new RefLocal(0, slot, tp)
+  def setMethodBody(method: MethodDefinition, block: StatementBlock, context: LocalContext): Unit = {
+    method.setBlock(block)
+    method.setFrame(context.getContextFrame)
+  }
 }

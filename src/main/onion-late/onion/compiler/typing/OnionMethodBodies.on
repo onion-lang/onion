@@ -94,7 +94,17 @@ final class OnionMethodBodies conforms MethodBodies {
     }
   }
 
-  def bindParameters(context: LocalContext, args: AST.Argument[], types: TypedAST.Type[], body: AST.Node?): void {
+public:
+  def this(host: MethodBodyHost) {
+    this.host = host
+  }
+
+  def bindParameters(context: LocalContext, args: AST.Argument[], types: TypedAST.Type[], body: AST.Node): void {
+    bindAll(context, args, types, body)
+  }
+
+  /** Binds the parameters; `body` null for a method with no body. */
+  def bindAll(context: LocalContext, args: AST.Argument[], types: TypedAST.Type[], body: AST.Node?): void {
     // A parameter never assigned in the body behaves like a val, so `is` and null checks narrow it.
     val assigned = host.assignedNames(args, body as AST.Node)
     host.setReassignedNames(context, assigned)
@@ -118,11 +128,6 @@ final class OnionMethodBodies conforms MethodBodies {
       method.setArgumentsWithDefaults(host.methodDefaults(method, args, context))
     }
     return context
-  }
-
-public:
-  def this(host: MethodBodyHost) {
-    this.host = host
   }
 
   def processMethodLikeBody(method: TypedAST.MethodDefinition, args: AST.Argument[], block: AST.BlockExpression,
@@ -312,7 +317,7 @@ public:
     val context = new LocalContext()
     if host.isStatic(method.modifier()) { context.setStatic(true) }
     context.setMethod(method)
-    bindParameters(context, args, method.arguments(), null)
+    bindAll(context, args, method.arguments(), null)
     method.setArgumentsWithDefaults(host.methodDefaults(method, args, context))
   }
 }

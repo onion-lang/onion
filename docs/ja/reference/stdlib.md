@@ -1739,6 +1739,14 @@ Hash::sha512(text)         // 128文字 hex
 Hash::md5(text) / Hash::sha1(text)   // チェックサム・互換用（衝突耐性なし）
 ```
 
+ファイルの中身などのバイト列をそのままハッシュ化するには `...Bytes` 版を使います。
+UTF-8 テキストでないファイルでも、ダイジェストは `sha256sum` と一致します:
+
+```onion
+Hash::sha256Bytes(Files::readBytes("photo.jpg"))   // 64文字 hex
+Hash::md5Bytes(bytes) / Hash::sha1Bytes(bytes) / Hash::sha512Bytes(bytes)
+```
+
 いずれも `String` の組み込み拡張メソッドとしても使え、静的呼び出しの代わりに
 メソッドチェーンで書けます:
 

@@ -36,6 +36,14 @@ class HashCodecStatsSpec extends AbstractShellSpec {
         "return Hash::sha1(\"x\").length() + Hash::sha512(\"x\").length()",
         Shell.Success(168)) // 40 + 128
     }
+
+    it("hashes raw bytes that are not valid UTF-8 (#3728)") {
+      runStr(
+        "import { onion.Hash }",
+        "val b = new Byte[2]\nb[0] = (0xFF as Byte)\nreturn Hash::sha256Bytes(b) + \"|\" + Hash::md5Bytes(b) + \"|\" + Hash::sha1Bytes(b) + \"|\" + Hash::sha512Bytes(b).substring(0, 20)",
+        Shell.Success(
+          "ea5dbf9596d187e9500f23e9a680109475341cf4e81f7e043f7d97152c10772f|e0e8bfafbb0689563b2fba789c97b3cc|da33e41954997c24ad31f6c1845e18510b384f67|823ff44c829aa3b7ca79"))
+    }
   }
 
   describe("Codec module") {

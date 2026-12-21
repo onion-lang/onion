@@ -1,0 +1,110 @@
+import {
+  regression.WarningSuite
+  onion.compiler.WarningLevel
+}
+
+class ExtensionMethodShadowedWarningSpec extends WarningSuite {
+public:
+  def this {
+    test("warns when an extension method's name/arity match an existing stdlib member (List.size)") {
+      val result = compileWarnings("""extension List { def size(): Int = 999 }
+class Test {
+public:
+  static def main(args: String[]): void {
+    val xs: List[Int] = [1, 2, 3]
+    IO::println(xs.size())
+  }
+}
+""")
+      assert(!result.hasErrors(), result.diagnostics().toString())
+      assert(warnings(result, "W0020").size() == 1)
+    }
+
+    test("warns when an extension method matches a user-defined class's own method") {
+      val result = compileWarnings("""class Box {
+public:
+  def this { }
+  def describe(): String = "box"
+}
+extension Box { def describe(): String = "shadowed" }
+class Test {
+public:
+  static def main(args: String[]): void {
+    IO::println(new Box().describe())
+  }
+}
+""")
+      assert(!result.hasErrors(), result.diagnostics().toString())
+      assert(warnings(result, "W0020").size() == 1)
+    }
+
+    test("does not warn for a genuinely new extension method name") {
+      val result = compileWarnings("""extension List { def doubledSize(): Int = this.size * 2 }
+class Test {
+public:
+  static def main(args: String[]): void {
+    val xs: List[Int] = [1, 2, 3]
+    IO::println(xs.doubledSize())
+  }
+}
+""")
+      assert(!result.hasErrors(), result.diagnostics().toString())
+      assert(warnings(result, "W0020").isEmpty())
+    }
+
+    test("does not warn when arity differs from the existing member") {
+      val result = compileWarnings("""class Box {
+public:
+  def this { }
+  def describe(): String = "box"
+}
+extension Box { def describe(suffix: String): String = "shadowed-" + suffix }
+class Test {
+public:
+  static def main(args: String[]): void {
+    IO::println(new Box().describe("x"))
+  }
+}
+""")
+      assert(!result.hasErrors(), result.diagnostics().toString())
+      assert(warnings(result, "W0020").isEmpty())
+    }
+
+    test("does not warn for a same-name/arity extension that is a distinguishable overload (different param type)") {
+      val result = compileWarnings("""class Box {
+public:
+  def this { }
+  def describe(n: Int): String = "box-" + n
+}
+extension Box { def describe(s: String): String = "shadowed-" + s }
+class Test {
+public:
+  static def main(args: String[]): void {
+    IO::println(new Box().describe("x"))
+  }
+}
+""")
+      assert(!result.hasErrors(), result.diagnostics().toString())
+      assert(warnings(result, "W0020").isEmpty())
+    }
+
+    test("fails compilation under warnings-as-errors") {
+      val result = compileWarnings("""class Box {
+public:
+  def this { }
+  def describe(): String = "box"
+}
+extension Box { def describe(): String = "shadowed" }
+class Test {
+public:
+  static def main(args: String[]): void {
+    IO::println(new Box().describe())
+  }
+}
+""", WarningLevel::Error)
+      assert(result.hasErrors(), result.diagnostics().toString())
+    }
+  }
+}
+
+new ExtensionMethodShadowedWarningSpec().run()

@@ -1,0 +1,58 @@
+import {
+  regression.WarningSuite
+  onion.compiler.WarningLevel
+}
+
+class UnderscoreUnusedWarningSpec extends WarningSuite {
+public:
+  def this {
+    test("does not warn for a foreach-destructured `_` component") {
+      val result = compileWarnings("""
+class Test {
+public:
+  static def main(args: String[]): Int {
+    val m = ["a": 1, "b": 2]
+    var total = args.length
+    foreach (_, v) in m { total = total + v }
+    return total
+  }
+}
+""", WarningLevel::On, "U.on")
+      assert(!result.hasErrors(), result.diagnostics().toString())
+      assert(warnings(result, "W0001").isEmpty())
+      assert(warnings(result, "W0006").isEmpty())
+    }
+
+    test("does not warn for an unused `_` parameter") {
+      val result = compileWarnings("""
+class Test {
+public:
+  static def main(args: String[]): Int {
+    val f = (_: Int, y: Int) -> y
+    return f(1, 2) + args.length
+  }
+}
+""", WarningLevel::On, "U.on")
+      assert(!result.hasErrors(), result.diagnostics().toString())
+      assert(warnings(result, "W0001").isEmpty())
+      assert(warnings(result, "W0006").isEmpty())
+    }
+
+    test("still warns for a genuinely unused, normally-named local variable") {
+      val result = compileWarnings("""
+class Test {
+public:
+  static def main(args: String[]): Int {
+    val unused = 42
+    return 0
+  }
+}
+""", WarningLevel::On, "U.on")
+      assert(!result.hasErrors(), result.diagnostics().toString())
+      val w1 = warnings(result, "W0001")
+      assert(w1.size() == 1)
+    }
+  }
+}
+
+new UnderscoreUnusedWarningSpec().run()

@@ -1,0 +1,35 @@
+import {
+  regression.WarningSuite
+  onion.compiler.StringInputSource
+}
+
+class FunctionTypeSpellingSpec extends WarningSuite {
+public:
+  def this {
+    test("warns for a variable's declared type") {
+      assert(fileCodes([new StringInputSource("""val f: Function1[Int, Int] = (x: Int) -> x + 1
+println(f(1))
+""", "F.on")]).contains("W0033"))
+    }
+
+    test("warns inside another type") {
+      assert(fileCodes([new StringInputSource("""val xs: List[Function0[Int]] = [() -> 1]
+println(xs.size)
+""", "F.on")]).contains("W0033"))
+    }
+
+    test("does not warn for the arrow form") {
+      assert(!fileCodes([new StringInputSource("""val f: Int -> Int = (x: Int) -> x + 1
+println(f(1))
+""", "F.on")]).contains("W0033"))
+    }
+
+    test("does not warn for an unrelated generic type") {
+      assert(!fileCodes([new StringInputSource("""val xs: List[Int] = [1]
+println(xs.size)
+""", "F.on")]).contains("W0033"))
+    }
+  }
+}
+
+new FunctionTypeSpellingSpec().run()

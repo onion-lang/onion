@@ -1,0 +1,75 @@
+import {
+  regression.WarningSuite
+  onion.compiler.WarningLevel
+}
+
+class NullBranchLubSpec extends WarningSuite {
+public:
+  def this {
+    test("does not warn for a select with a null branch returned as String?") {
+      val result = compileWarnings("""
+class Test {
+public:
+  static def lookup(k: Int): String? {
+    return select k {
+      case 1: "one"
+      case 2: "two"
+      else: null
+    }
+  }
+  static def main(args: String[]): String {
+    return "" + lookup(1) + lookup(9)
+  }
+}
+""")
+      assert(!result.hasErrors(), result.diagnostics().toString())
+      assert(warnings(result, "W0012").isEmpty())
+    }
+
+    test("does not warn for an if/else with a null branch returned as String?") {
+      val result = compileWarnings("""
+class Test {
+public:
+  static def pick(b: Boolean): String? {
+    return if b { "yes" } else { null }
+  }
+  static def main(args: String[]): String {
+    return "" + pick(true) + pick(false)
+  }
+}
+""")
+      assert(!result.hasErrors(), result.diagnostics().toString())
+      assert(warnings(result, "W0012").isEmpty())
+    }
+
+    test("emits no W0012 under warnings-as-errors for the nullable-merge case") {
+      val result = compileWarnings("""
+class Test {
+public:
+  static def pick(b: Boolean): String? {
+    return if b { "yes" } else { null }
+  }
+  static def main(args: String[]): String {
+    return "" + pick(args.length > 0)
+  }
+}
+""", WarningLevel::Error)
+      assert(warnings(result, "W0012").isEmpty())
+    }
+
+    test("still warns when null flows into a genuinely non-nullable target") {
+      val result = compileWarnings("""
+class Test {
+public:
+  static def main(args: String[]): String {
+    val s: String = null
+    return s
+  }
+}
+""")
+      assert(warnings(result, "W0012").size() > 0, "expected W0012 for direct null-to-non-nullable")
+    }
+  }
+}
+
+new NullBranchLubSpec().run()

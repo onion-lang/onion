@@ -1,0 +1,42 @@
+import {
+  regression.WarningSuite
+}
+
+class NullLiteralElementWarningSpec extends WarningSuite {
+  def w12(source: String): List[String] = warningMessages(source, "W0012", "W.on")
+
+public:
+  def this {
+    test("warns for a List[String] argument") {
+      val ws = w12("""def t(xs: List[String]): Int = xs.size
+IO::println(t(["x", null]))
+""")
+      assert(ws.size() == 1, ws.toString())
+    }
+
+    test("warns for a Map[String, String] argument") {
+      val ws = w12("""def t(m: Map[String, String]): Int = m.size
+IO::println(t(["a": "x", "b": null]))
+""")
+      assert(ws.size() == 1, ws.toString())
+    }
+
+    test("warns for a typed val") {
+      val ws = w12("""val xs: List[String] = ["x", null]
+IO::println(xs.size)
+""")
+      assert(ws.size() == 1, ws.toString())
+    }
+
+    test("does not warn for a nullable slot or an inferred literal") {
+      val ws = w12("""val a: List[String?] = ["x", null]
+val m: Map[String, String?] = ["a": null]
+val b = ["x", null]
+IO::println(a.size + m.size + b.size)
+""")
+      assert(ws.isEmpty(), ws.toString())
+    }
+  }
+}
+
+new NullLiteralElementWarningSpec().run()

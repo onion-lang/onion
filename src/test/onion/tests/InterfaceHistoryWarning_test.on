@@ -1,0 +1,45 @@
+import {
+  regression.WarningSuite
+}
+
+class InterfaceHistoryWarningSpec extends WarningSuite {
+  val impl: String = """class IfaceCounter conforms IfaceWatched {
+  var v: Int
+public:
+  def this { v = 0 }
+  def x(): Int = v
+  def setX(k: Int): void { v = k }
+}"""
+
+  def w24(source: String): List[String] = warningMessages(source, "W0024", "H.on")
+
+public:
+  def this {
+    test("warns at a method that writes a field when the interface history names only method calls") {
+      val src = """interface IfaceWatched {
+  def x(): Int
+  history x() >= old(x())
+}
+""" + impl
+      val ws = w24(src)
+      assert(ws.size() == 1, ws.toString())
+      assert(ws.get(0).contains("setX"))
+    }
+
+    test("stays silent when no method writes a field") {
+      val src = """interface IfaceWatched {
+  def x(): Int
+  history x() >= old(x())
+}
+""" + """class IfaceReader conforms IfaceWatched {
+  val v: Int
+public:
+  def this { v = 0 }
+  def x(): Int = v
+}"""
+      assert(w24(src).isEmpty())
+    }
+  }
+}
+
+new InterfaceHistoryWarningSpec().run()

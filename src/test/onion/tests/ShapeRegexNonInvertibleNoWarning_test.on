@@ -1,0 +1,25 @@
+import {
+  regression.WarningSuite
+}
+
+class ShapeRegexNonInvertibleNoWarningSpec extends WarningSuite {
+public:
+  def this {
+    test("synthesizes its read-only (null-printer) shape with no W0012 warning") {
+      val result = compileWarnings("""
+record Pt(x: Int, y: Int) {
+  shape loose = re"(-?\d+)\s+(-?\d+)"
+}
+class Test {
+public:
+  static def main(args: String[]): String { return "ok" }
+}
+""")
+      assert(!result.hasErrors(), result.diagnostics().toString())
+      val w12 = warnings(result, "W0012")
+      assert(w12.isEmpty())
+    }
+  }
+}
+
+new ShapeRegexNonInvertibleNoWarningSpec().run()

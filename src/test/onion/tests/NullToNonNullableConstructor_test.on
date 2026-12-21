@@ -1,0 +1,54 @@
+import {
+  regression.WarningSuite
+}
+
+class NullToNonNullableConstructorSpec extends WarningSuite {
+public:
+  def this {
+    test("warns for a primary constructor, a record and an explicit constructor") {
+      val lines = w12Lines("""class Q(val n: String) {
+public:
+  def m(s: String): Int = 0
+}
+record R(s: String)
+class E {
+public:
+  def this(s: String, k: Int) { }
+}
+new Q("a").m(null)
+val q = new Q(null)
+val r = new R(null)
+val e = new E(null, 1)
+""")
+      assertEquals(lines, [10, 11, 12, 13])
+    }
+
+    test("warns for a named argument and next to a defaulted parameter") {
+      val lines = w12Lines("""class D(val a: String, val b: String = "x")
+val d1 = new D(null)
+val d2 = new D(a = null)
+val d3 = new D("a", b = null)
+""")
+      assertEquals(lines, [2, 3, 4])
+    }
+
+    test("warns for an applied generic class whose type argument is non-null") {
+      val lines = w12Lines("""class Box[T](val v: T, val label: String)
+val b = new Box[String?](null, null)
+""")
+      assertEquals(lines, [2])
+    }
+
+    test("does not warn for a nullable parameter or a Java constructor") {
+      val lines = w12Lines("""class N(val n: String?)
+record M(s: String?)
+val n = new N(null)
+val m = new M(null)
+val j = new java.util.StringJoiner(null)
+""")
+      assert(lines.isEmpty())
+    }
+  }
+}
+
+new NullToNonNullableConstructorSpec().run()

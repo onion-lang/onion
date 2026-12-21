@@ -1,0 +1,99 @@
+import {
+  regression.WarningSuite
+}
+
+class WarningEmissionSpec extends WarningSuite {
+public:
+  def this {
+    test("W0003: warns on a statement after a terminating return") {
+      val result = compileWarnings("""
+class Test {
+public:
+  static def main(args: String[]): void {
+    return
+    IO::println("dead")
+  }
+}
+""")
+      assert(!result.hasErrors(), result.diagnostics().toString())
+      val unreachable = warnings(result, "W0003")
+      assert(unreachable.size() == 1)
+    }
+
+    test("W0003: does not warn when no statement follows a terminating return") {
+      val result = compileWarnings("""
+class Test {
+public:
+  static def main(args: String[]): Int {
+    return args.length
+  }
+}
+""")
+      assert(!result.hasErrors(), result.diagnostics().toString())
+      assert(warnings(result, "W0003").isEmpty())
+    }
+
+    test("W0005: warns when a nested block shadows an enclosing local") {
+      val result = compileWarnings("""
+class Test {
+public:
+  static def main(args: String[]): Int {
+    val x = 1
+    if args.length == 0 {
+      val x = 2
+      IO::println(x)
+    }
+    return x
+  }
+}
+""")
+      assert(!result.hasErrors(), result.diagnostics().toString())
+      val shadowed = warnings(result, "W0005")
+      assert(shadowed.size() == 1)
+    }
+
+    test("W0005: does not warn for two sibling blocks each declaring their own local") {
+      val result = compileWarnings("""
+class Test {
+public:
+  static def main(args: String[]): Int {
+    if args.length == 0 {
+      val y = 1
+      IO::println(y)
+    } else {
+      val y = 2
+      IO::println(y)
+    }
+    return 0
+  }
+}
+""")
+      assert(!result.hasErrors(), result.diagnostics().toString())
+      assert(warnings(result, "W0005").isEmpty())
+    }
+
+    test("W0014: warns on bare top-level statements discarded because a top-level main exists") {
+      val result = compileWarnings("""
+def main(args: String[]): void {
+  IO::println("hi")
+}
+IO::println("discarded")
+""")
+      assert(!result.hasErrors(), result.diagnostics().toString())
+      val discarded = warnings(result, "W0014")
+      assert(discarded.size() == 1)
+    }
+
+    test("W0014: does not warn when the only top-level declaration is main itself") {
+      val result = compileWarnings("""
+def main(args: String[]): void {
+  IO::println("hi")
+}
+""")
+      assert(!result.hasErrors(), result.diagnostics().toString())
+      assert(warnings(result, "W0014").isEmpty())
+    }
+  }
+}
+
+new WarningEmissionSpec().run()

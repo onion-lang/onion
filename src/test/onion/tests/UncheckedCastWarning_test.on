@@ -1,0 +1,130 @@
+import {
+  regression.WarningSuite
+  onion.compiler.WarningLevel
+  onion.compiler.StringInputSource
+}
+
+class UncheckedCastWarningSpec extends WarningSuite {
+  def body(stmts: String): String = """import { java.util.* }
+def main(args: String[]): void {
+  val o: Object = new ArrayList[Object]()
+  val lo: List[Object] = new ArrayList[Object]()
+  val ls: List[String] = new ArrayList[String]()
+  val al: ArrayList[String] = new ArrayList[String]()
+  #{stmts}
+  println(args.length)
+}
+"""
+
+  def w0011(source: String): List[onion.compiler.CompileWarning] = checkedWarnings(source, "W0011")
+
+public:
+  def this {
+    test("warns at the cast in the issue's repro, naming both types") {
+      val ws = w0011("""import { java.util.* }
+class G[T] {
+public:
+  def c(o: List[Object], x: List[T?]): void { Collections::copy(x, o as List[T?]) }
+}
+def main(args: String[]): void {
+  val x: List[String?] = new ArrayList[String?](["a"])
+  new G[String]().c(new ArrayList[Object](), x)
+  println(args.length)
+}
+""")
+      assert(ws.size() == 1, ws.toString())
+      assert(ws.get(0).location()!!.line() == 4, ws.toString())
+      assert(ws.get(0).message().contains("List[java.lang.Object]") && ws.get(0).message().contains("List[T?]"), ws.get(0).message())
+    }
+
+    test("warns for a cast from Object to an applied type, and to a type variable") {
+      assert(w0011(body("""val a = o as List[String]
+  println(a.size)""")).size() == 1)
+      assert(w0011(body("""val b = lo as List[String]
+  println(b.size)""")).size() == 1)
+      assert(w0011(body("""val c = o as Map[String, Int?]
+  println(c.size)""")).size() == 1)
+      val tv = """class Box[T] {
+public:
+  def get(o: Object): T = o as T
+}
+println(new Box[String]().get("x"))
+"""
+      assert(w0011(tv).size() == 1)
+      val same = """class Box[T] {
+public:
+  def id(t: T): T = t as T
+}
+println(new Box[String]().id("x"))
+"""
+      assert(w0011(same).isEmpty())
+    }
+
+    test("does not warn when the run-time check is the whole check") {
+      assert(w0011(body("""val a = o as List[Object]
+  val b = o as List[Object?]
+  val c = o as String
+  val d = o as ArrayList
+  println(a.size + b.size + c.length + d.size)""")).isEmpty())
+      assert(w0011(body("""val a = al as List[String]
+  val b = ls as List[String]
+  val c = (ls as Object)
+  println(a.size + b.size + c.hashCode)""")).isEmpty())
+      assert(w0011(body("""val a = ls as ArrayList[String]
+  println(a.size)""")).isEmpty())
+      assert(w0011(body("""val a = [] as List[String]
+  val b = [:] as Map[String, Int]
+  println(a.size + b.size)""")).isEmpty())
+      assert(w0011(body("""val a = [o] as List[String]
+  println(a.size)""")).size() == 1)
+      assert(w0011(body("""val n = (5 as Object)
+  val i = n as Int
+  println(i)""")).isEmpty())
+    }
+
+    test("does not warn for casts the compiler writes itself (a json shape's build lambda)") {
+      val shape = """record S(tags: List[String], name: String) { shape doc = json }
+println(S::doc().parse("{\"tags\": [\"a\"], \"name\": \"n\"}").get().name())
+"""
+      assert(w0011(shape).isEmpty())
+    }
+
+    test("names the file of the cast, in a one-file and a two-file build") {
+      val one = w0011("""class Box[T] {
+public:
+  def get(o: Object): T = o as T
+}
+def f(o: Object): List[String] = o as List[String]
+println(new Box[String]().get("x"))
+""")
+      assert(one.size() == 2, one.toString())
+      assert(one.stream().allMatch((w: onion.compiler.CompileWarning) -> w.sourceFile() == "W.on"), one.toString())
+      val a: onion.compiler.InputSource = new StringInputSource("""class A {
+public:
+  static def run(): void { println("a") }
+}
+""", "A.on")
+      val b: onion.compiler.InputSource = new StringInputSource("""class B[T] {
+public:
+  def get(o: Object): T = o as T
+}
+""", "B.on")
+      foreach order in [[a, b], [b, a]] {
+        val result = compileFiles(order)
+        assert(!result.hasErrors(), result.diagnostics().toString())
+        val ws = warnings(result, "W0011")
+        assertEquals(ws.size(), 1)
+        assertEquals(ws.get(0).sourceFile(), "B.on")
+      }
+    }
+
+    test("is silenced by --Wno unchecked-cast") {
+      val result = compileWarnings(body("val a = o as List[String]\n  println(a.size)"),
+        WarningLevel::On, "W.on", ["."], java.util.Set::of(onion.compiler.WarningCategory::UncheckedCast))
+      assert(!result.hasErrors())
+      assert(warnings(result, "W0011").isEmpty())
+    }
+  }
+}
+
+new UncheckedCastWarningSpec().run()

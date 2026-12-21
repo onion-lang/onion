@@ -1,0 +1,32 @@
+import {
+  regression.WarningSuite
+  onion.compiler.StringInputSource
+}
+
+class WildcardImportPackageSpec extends WarningSuite {
+public:
+  def this {
+    test("of a package that holds no class warns") {
+      assert(fileCodes([new StringInputSource("""import { totally.nonexistent.pkg.* }
+println(1)
+""", "a.on")], true).contains("W0031"))
+    }
+
+    test("of a bogus sub-package of a real root warns") {
+      assert(fileCodes([new StringInputSource("""import { java.util.NoSuchPackage.* }
+println(1)
+""", "a.on")], true).contains("W0031"))
+    }
+
+    test("of a JDK, onion or source-declared package does not") {
+      val w = fileCodes([new StringInputSource("""module p
+class Q { }
+""", "p.on"), new StringInputSource("""import { java.util.*; java.util.concurrent.*; onion.*; p.* }
+println(1)
+""", "a.on")], true)
+      assert(!w.contains("W0031"), w.toString())
+    }
+  }
+}
+
+new WildcardImportPackageSpec().run()

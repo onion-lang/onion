@@ -1,0 +1,49 @@
+import {
+  regression.WarningSuite
+}
+
+class DictParameterNoUnusedWarningSpec extends WarningSuite {
+  val prelude: String = """
+trait Numeric[T] {
+  def zero(): T
+  def plus(a: T, b: T): T
+}
+instance Numeric[Integer] {
+  def zero(): Integer = 0
+  def plus(a: Integer, b: Integer): Integer = a + b
+}
+def sum[T: Numeric](xs: List[T]): T {
+  var acc: T = Numeric[T]::zero()
+  foreach x in xs { acc = Numeric[T]::plus(acc, x) }
+  return acc
+}
+"""
+
+  def w0006(source: String): List[String] = warningMessages(source, "W0006", "W.on")
+
+public:
+  def this {
+    test("that only forwards its instance has no W0006") {
+      val w = w0006(prelude + """def total[T: Numeric](xs: List[T]): T = sum(xs)
+println(total([1, 2, 4]))
+""")
+      assert(w.isEmpty())
+    }
+
+    test("that never uses its instance has no W0006 naming dict$") {
+      val w = w0006(prelude + """def first[T: Numeric](xs: List[T]): T = xs[0]
+println(first([1]))
+""")
+      assert(w.stream().noneMatch((item: String) -> item.contains("dict$")))
+    }
+
+    test("still reports a user-written unused parameter") {
+      val w = w0006(prelude + """def g[T: Numeric](xs: List[T], unusedOne: Int): T = sum(xs)
+println(g([1], 2))
+""")
+      assert(w.stream().anyMatch((item: String) -> item.contains("unusedOne")))
+    }
+  }
+}
+
+new DictParameterNoUnusedWarningSpec().run()

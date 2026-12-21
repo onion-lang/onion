@@ -178,9 +178,9 @@ The main pipeline now targets `TypedAstCodeGeneration`, which delegates to `back
 ## Compiler Orchestration
 
 **Facade**: `src/main/scala/onion/compiler/OnionCompiler.scala`  
-**Pipeline**: `src/main/scala/onion/compiler/pipeline/CompilerPipeline.scala`
+**Pipeline**: `src/main/onion-late/onion/compiler/pipeline/OnionPipelineRunner.on` (written in Onion, reached through `pipeline/PipelineRunner.scala`)
 
-`OnionCompiler` is intentionally thin: it delegates phase execution to `CompilerPipeline`, handles exception mapping, and exposes `compileDetailed` for tools that need timings, diagnostics, and debug artifacts.
+`OnionCompiler` is intentionally thin: it delegates phase execution to `PipelineRunner`, handles exception mapping, and exposes `compileDetailed` for tools that need timings, diagnostics, and debug artifacts.
 
 ### Profiling
 

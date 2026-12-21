@@ -529,6 +529,7 @@ try {
 | `this.field = value` コンストラクタ内 | ✓ 正しい - `this.`は使える。今は省略も可能（裸の`field`は暗黙アクセスでフィールドに解決される） |
 | `Long.toString(0)` | `Long::toString(0L)` - 静的メソッドは`::`、longは`L`サフィックス |
 | `System.out` | `System::out` - 静的フィールドも`::` |
+| `String.class` / `classOf[String]` | `String::class` - 型は `Class[String]`。`Int::class` は `java.lang.Integer`（`int.class` には `JInteger::TYPE`） |
 | `C::field = v` は非サポート？ | ✓ 正しい - 静的フィールドへの代入は動作する（公開フィールド） |
 
 ### インポートと型

@@ -408,6 +408,9 @@ final class MethodCallTyping(
   def typeStaticMemberSelection(node: AST.StaticMemberSelection): Option[Term] =
     staticMethodCallSupport.typeStaticMemberSelection(node)
 
+  def typeClassLiteral(node: AST.ClassLiteral): Option[Term] =
+    staticMethodCallSupport.typeClassLiteral(node)
+
   def typeStaticMethodCall(node: AST.StaticMethodCall, context: LocalContext, expected: Type = null): Option[Term] =
     staticMethodCallSupport.typeStaticMethodCall(node, context, expected)
 

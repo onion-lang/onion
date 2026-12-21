@@ -1937,6 +1937,7 @@ class Rewriting(config: CompilerConfig) extends AnyRef with Processor[Seq[AST.Co
       AST.UnqualifiedMethodCall(loc, name, args.map(rewriteExpression), typeArgs)
     case AST.NamedArgument(loc, name, value) => AST.NamedArgument(loc, name, rewriteExpression(value))
     case AST.StaticMemberSelection(_, typeRef, name) => expr
+    case AST.ClassLiteral(_, _) => expr
     case AST.StaticMethodCall(loc, typeRef, name, args, typeArgs) =>
       AST.StaticMethodCall(loc, typeRef, name, args.map(rewriteExpression), typeArgs)
     case node: AST.TraitMethodCall =>

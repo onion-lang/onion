@@ -1211,8 +1211,8 @@ public:
   def isSelfReceiver(target: TypedAST.Term): Boolean = TypeSubstitution::isSelfReceiver(target)
   /** Explicit method type arguments; null when they are wrong (reported). */
   def explicitSubst(node: AST.Node, method: TypedAST.Method, typeArgs: java.util.List[AST.TypeNode], classSubst: Object): Object {
-    val found = GenericMethodTypeArguments::explicit(typing, node, method, typeArgList(typeArgs), subst(classSubst))
-    if found.isDefined() { return found.get() }
+    val found = GenericMethodTypeArguments::explicit(typing, node, method, typeArgs, subst(classSubst))
+    if found != null { return found }
     return nothing()
   }
   def inferWithoutDefaults(node: AST.Node, method: TypedAST.Method, params: TypedAST.Term[], classSubst: Object, expected: TypedAST.Type?): Object =

@@ -1,0 +1,39 @@
+module onion.compiler.typing
+
+import {
+  onion.compiler.ClassTable
+  onion.compiler.Modifier
+  onion.compiler.TypedAST
+}
+
+class AssignmentTyping {
+  static def raw(tp: TypedAST.Type): TypedAST.ClassType {
+    if tp is TypedAST.TypeVariableType { return null }
+    if tp is TypedAST.AppliedClassType { return (tp as TypedAST.AppliedClassType).raw() }
+    if tp is TypedAST.ClassType { return tp as TypedAST.ClassType }
+    return null
+  }
+public:
+  // A top-level val may be read-only even when its JVM field is mutable.
+  static def isReadOnly(field: TypedAST.FieldRef): Boolean =
+    Modifier::isFinal(field.modifier()) || (field is TypedAST.FieldDefinition && (field as TypedAST.FieldDefinition).readOnly())
+
+  // Suggest Iterable[E] only when it accepts the actual value and List[E] cannot.
+  static def iterableWideningOf(table: ClassTable, target: TypedAST.Type, actual: TypedAST.Type): TypedAST.Type {
+    val list = table.loadOrNull("java.util.List")
+    val iterable = table.loadOrNull("java.lang.Iterable")
+    val to = raw(target)
+    if list == null || iterable == null || to == null || to.name() != list.name() { return null }
+    val from = raw(actual)
+    if from == null || TypedAST.TypeRules::isSuperType(list, from) || !TypedAST.TypeRules::isSuperType(iterable, from) {
+      return null
+    }
+    var wider: TypedAST.ClassType = iterable
+    if target is TypedAST.AppliedClassType {
+      val args = (target as TypedAST.AppliedClassType).typeArguments()
+      if args.length == 1 { wider = new TypedAST.AppliedClassType(iterable, args) }
+    }
+    if TypeRelations::isAssignableWithBoxing(wider, actual, table, true) { return wider }
+    return null
+  }
+}

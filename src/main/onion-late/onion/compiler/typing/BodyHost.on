@@ -156,16 +156,8 @@ public:
     val facts = body.extractNarrowing(condition, context)
     val stable = if whenTrue { facts.positive() } else { facts.negative() }
     val mutable = if whenTrue { facts.mutablePositive() } else { facts.mutableNegative() }
-    val it = stable.iterator()
-    while it.hasNext() {
-      val entry = it.next()
-      context.addNarrowing(entry._1(), entry._2())
-    }
-    val flows = mutable.iterator()
-    while flows.hasNext() {
-      val entry = flows.next()
-      context.addFlowNarrowing(entry._1(), entry._2())
-    }
+    foreach (name, tp) in stable { context.addNarrowing(name, tp) }
+    foreach (name, tp) in mutable { context.addFlowNarrowing(name, tp) }
   }
   def binaryTerm(kind: Object, tp: TypedAST.Type, left: TypedAST.Term, right: TypedAST.Term): TypedAST.Term =
     new TypedAST.BinaryTerm((kind as TypedAST.BinaryTerm.Kind), tp, left, right)

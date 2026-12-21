@@ -65,6 +65,10 @@ final class TypingBodyPass(private val typing: Typing, private val unitContext: 
     processGlobalVariableDeclaration,
     processTopLevelVarDeclaration
   )
+  private val typeBodiesInOnion: TypeBodies = TypeBodies.create(new TypeBodyHost(
+    typing, unitContext, bodyContext, this, methodBodySupport, declarationBodySupport, assignabilitySupport))
+  private def typeBodies: TypeBodies = if (typeBodiesInOnion == null || StandIns.forced) null else typeBodiesInOnion
+
   def run(): Unit = runUnit()
 
   /** This unit's defaults; [[Typing.processBody]] schedules every unit's before any [[run]] (#2653). */
@@ -107,6 +111,9 @@ final class TypingBodyPass(private val typing: Typing, private val unitContext: 
   def openFrame[A](context: LocalContext)(block: => A): A = context.openFrame(block)
 
   def processMethodDeclaration(node: AST.MethodDeclaration): Unit =
+    if (typeBodies != null) typeBodies.processMethodDeclaration(node) else standInProcessMethodDeclaration(node)
+
+  private def standInProcessMethodDeclaration(node: AST.MethodDeclaration): Unit =
     if (node.block != null) {
       // An explicitly `abstract` method with a body: the body is dropped at codegen (an abstract
       // method has no bytecode body), so it would be silently ignored. Reject it, matching Java/Kotlin.
@@ -156,6 +163,9 @@ final class TypingBodyPass(private val typing: Typing, private val unitContext: 
     declarationBodySupport.processClassDeclaration(node)
   }
   def processRecordDeclaration(node: AST.RecordDeclaration, context: LocalContext): Unit =
+    if (typeBodies != null) typeBodies.processRecordDeclaration(node) else standInProcessRecordDeclaration(node)
+
+  private def standInProcessRecordDeclaration(node: AST.RecordDeclaration): Unit =
     // Pattern-attached records carry synthesized parse/parseAll methods (built in
     // Rewriting); type their bodies like ordinary record methods. A record body
     // (`{ access-section* }`) contributes user methods that must have their bodies
@@ -196,6 +206,9 @@ final class TypingBodyPass(private val typing: Typing, private val unitContext: 
       }
     }
   def processInterfaceDeclaration(node: AST.InterfaceDeclaration, context: LocalContext): Unit =
+    if (typeBodies != null) typeBodies.processInterfaceDeclaration(node) else standInProcessInterfaceDeclaration(node)
+
+  private def standInProcessInterfaceDeclaration(node: AST.InterfaceDeclaration): Unit =
     // Default methods (interface methods with bodies) get typed like
     // instance methods; signature-only declarations have nothing to do,
     // unless they carry contract clauses, which are typed in the interface's scope
@@ -212,6 +225,9 @@ final class TypingBodyPass(private val typing: Typing, private val unitContext: 
       }
     }
   def processEnumDeclaration(node: AST.EnumDeclaration, context: LocalContext): Unit =
+    if (typeBodies != null) typeBodies.processEnumDeclaration(node) else standInProcessEnumDeclaration(node)
+
+  private def standInProcessEnumDeclaration(node: AST.EnumDeclaration): Unit =
     // Lower each constant into a static-initializer assignment:
     //   FIELD = new EnumType("FIELD", ordinal, args...)
     // so codegen emits the <clinit> like any other static initializer.
@@ -311,6 +327,9 @@ final class TypingBodyPass(private val typing: Typing, private val unitContext: 
   def processExtensionDeclaration(node: AST.ExtensionDeclaration): Unit =
     declarationBodySupport.processExtensionDeclaration(node)
   def processFunctionDeclaration(node: AST.FunctionDeclaration, context: LocalContext): Unit =
+    if (typeBodies != null) typeBodies.processFunctionDeclaration(node) else standInProcessFunctionDeclaration(node)
+
+  private def standInProcessFunctionDeclaration(node: AST.FunctionDeclaration): Unit =
     typing.kernelNodeOf[MethodDefinition](node).foreach { function =>
       if (node.block == null) {
         typing.report(SemanticError.FUNCTION_BODY_REQUIRED, node, node.name)
@@ -321,7 +340,11 @@ final class TypingBodyPass(private val typing: Typing, private val unitContext: 
         }
       }
     }
-  def processGlobalVariableDeclaration(node: AST.GlobalVariableDeclaration, context: LocalContext): Option[ActionStatement] = {
+  def processGlobalVariableDeclaration(node: AST.GlobalVariableDeclaration, context: LocalContext): Option[ActionStatement] =
+    if (typeBodies != null) Option(typeBodies.processGlobalVariableDeclaration(node, context))
+    else standInProcessGlobalVariableDeclaration(node, context)
+
+  private def standInProcessGlobalVariableDeclaration(node: AST.GlobalVariableDeclaration, context: LocalContext): Option[ActionStatement] = {
     if (node.init == null) return None
     typing.kernelNodeOf[FieldDefinition](node).flatMap { field =>
       typed(node.init, context, field.`type`).flatMap { value =>
@@ -502,6 +525,14 @@ final class TypingBodyPass(private val typing: Typing, private val unitContext: 
    * assign it; immutability of a top-level `val` is not strictly enforced.
    */
   def processTopLevelVarDeclaration(
+    node: AST.LocalVariableDeclaration,
+    klass: ClassDefinition,
+    context: LocalContext
+  ): Option[ActionStatement] =
+    if (typeBodies != null) Option(typeBodies.processTopLevelVarDeclaration(node, klass, context))
+    else standInProcessTopLevelVarDeclaration(node, klass, context)
+
+  private def standInProcessTopLevelVarDeclaration(
     node: AST.LocalVariableDeclaration,
     klass: ClassDefinition,
     context: LocalContext

@@ -198,3 +198,34 @@ the stand-in; `-Donion.unqualified=scala` forces it.
 | Check | Result |
 |---|---|
 | Same class files, errors and warnings as the stand-in | the whole suite with `-Donion.standins=check`: no difference |
+
+## Typing: access rules, a call's receiver, and `expr.name`
+
+- `OnionMemberAccess.on` (`-Donion.memberaccess=scala` forces the stand-ins):
+  - `OnionAccessRules`: which types and members a class may reach (`internal`, protected
+    through a receiver, #2900, and protected constructors through `new`, #2918). Stand-in
+    `MemberAccess`.
+  - `OnionMethodTargets`: the receiver a method is looked up on (a primitive boxed, `Int?`
+    retyped, a wildcard's bound, E0057 for a bare `[T]`, a `do[M]` step of another monad).
+    Stand-in `MethodTargetTypingSupport`.
+  - `OnionMemberSelectionTyping`: `expr.name` as a field, a getter, then a zero-argument
+    extension. Stand-in `MemberSelectionTypingSupport`.
+- Their Scala host is `MemberAccessHost.scala`.
+
+## Typing: declaration bodies
+
+`OnionTypeBodies.on` walks the bodies of declarations:
+
+- a method's body, contract clauses and parameter defaults (an `abstract` method with a
+  body is an error);
+- a record's synthesized and user methods, an interface's default methods;
+- each enum constant, lowered to `A = new E("A", 0, ..)` in the static initializer, its
+  arguments bound as `new R(..)` binds a record's;
+- a script's top-level `var`/`val`, a public static field of the script class.
+
+It reaches the typing pass through `TypeBodyHost`. `TypingBodyPass` stays as the stand-in;
+`-Donion.typebodies=scala` forces it.
+
+| Check | Result |
+|---|---|
+| Same class files, errors and warnings as the stand-in | the whole suite with `-Donion.standins=check`: no difference |

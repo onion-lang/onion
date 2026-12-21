@@ -13,7 +13,23 @@ private[typing] final case class ResolvedMethodTarget(
 
 private[compiler] final class MethodTargetTypingSupport(private val bodyContext: TypingBodyContext) {
 
-  def normalizeMethodCallTarget(
+  private lazy val inOnion: MethodTargetOps = MemberAccesses.targets(new MethodTargetHost(bodyContext))
+  private def viaOnion: MethodTargetOps = if (StandIns.forced) null else inOnion
+
+  private def fromOnion(r: Array[AnyRef]): Option[ResolvedMethodTarget] =
+    if (r == null) None else Some(ResolvedMethodTarget(r(0).asInstanceOf[Term], r(1).asInstanceOf[ObjectType]))
+
+  def normalizeMethodCallTarget(node: AST.MethodCall, target: Term): Option[ResolvedMethodTarget] = viaOnion match {
+    case null => standInNormalizeMethodCallTarget(node, target)
+    case onion => fromOnion(onion.normalizeMethodCallTarget(node, target))
+  }
+
+  def normalizeSafeMethodCallTarget(node: AST.SafeMethodCall, target: Term): Option[ResolvedMethodTarget] = viaOnion match {
+    case null => standInNormalizeSafeMethodCallTarget(node, target)
+    case onion => fromOnion(onion.normalizeSafeMethodCallTarget(node, target))
+  }
+
+  def standInNormalizeMethodCallTarget(
     node: AST.MethodCall,
     target: Term
   ): Option[ResolvedMethodTarget] =
@@ -32,7 +48,7 @@ private[compiler] final class MethodTargetTypingSupport(private val bodyContext:
     }
 
   /** `?.` accepts a nullable receiver: the call is typed against the inner type. */
-  def normalizeSafeMethodCallTarget(
+  def standInNormalizeSafeMethodCallTarget(
     node: AST.SafeMethodCall,
     target: Term
   ): Option[ResolvedMethodTarget] = {

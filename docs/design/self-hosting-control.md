@@ -51,6 +51,23 @@ What the Onion code decides, for every statement form a block can hold:
 `LoweringHost` keeps the same Scala-shaped parts as `ControlHost`, plus the typed tree's
 statement and loop constructors.
 
+## Call and pattern helpers
+
+| Onion source | Scala stand-in | Forces the stand-in |
+|---|---|---|
+| `OnionCallableValues.on` | `CallableValueCallSupport` | `-Donion.callables=scala` |
+| `OnionPatternEquals.on` | `PatternMatchSupport` | `-Donion.patternequals=scala` |
+| `OnionMethodLookups.on` | `MethodLookupSupport` | `-Donion.methodlookups=scala` |
+
+The interfaces and their hosts are in `typing/CallHelpersHost.scala`.
+
+- `f(x)` on a local or field holding a function value is typed as `f.call(x)`. A null check
+  narrows it (#3493). A still-nullable `f` gets E0070.
+- `case 1, 2, 3:` in a value `select` becomes `x == 1 || x == 2 || x == 3`. A pattern that
+  does not fit the scrutinee gets E0000.
+- A method lookup reports E0005 (none), E0006 (two equally good) or E0013 (not accessible).
+  Declaring a parameter twice in one scope reports E0007.
+
 | Check | Result |
 |---|---|
 | Same class files, errors and warnings as the stand-in | the whole suite with `-Donion.standins=check`: no difference |

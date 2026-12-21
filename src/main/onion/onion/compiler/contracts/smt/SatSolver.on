@@ -254,6 +254,8 @@ final class SatSolver {
   }
 
 public:
+  /** Bound the work for one contract clause even on hard formulas. */
+  static val DefaultMaxConflicts: Int = 5000
   static val SATISFIABLE: Int = 1
   static val UNSATISFIABLE: Int = 0
   /** The conflict budget ran out before an answer. */

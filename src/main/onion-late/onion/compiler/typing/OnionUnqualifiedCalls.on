@@ -227,7 +227,7 @@ final class OnionUnqualifiedCalls {
       if context.isClosure() {
         val inner: TypedAST.Term? = host.typed(arg, context)
         val argType: Object? = if inner != null { (inner as TypedAST.Term).`type`() } else { null }
-        host.report(host.CONTRACT_MISPLACED(), node, items3("Lambda", host.expressionText(arg), argType))
+        host.report(host.CONTRACT_MISPLACED(), node, items3("Lambda", onion.compiler.contracts.ExpressionText::of(arg), argType))
         return none()
       }
       val inner: TypedAST.Term? = host.typed(arg, context)

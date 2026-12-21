@@ -17,7 +17,7 @@ import scala.jdk.CollectionConverters.*
  * and an effective contract drops a precondition exactly when either side has none.
  */
 class ContractLogicParitySpec extends AnyFunSpec {
-  private val logic = ContractLogic.inOnion
+  private val logic = new OnionContracts()
 
   private def under(dir: String): Seq[File] = {
     def walk(f: File): Seq[File] =
@@ -40,13 +40,11 @@ class ContractLogicParitySpec extends AnyFunSpec {
     out.toSeq
   }
 
-  private def answered(o: ProofResult): HistoryProver.Outcome = o.toOutcome
-
   private def methodsOf(cls: AST.ClassDeclaration): Seq[AST.MethodDeclaration] =
-    (Option(cls.defaultSectionOrNull).toSeq ++ cls.sectionsList.asScala.toList).flatMap(_.membersList.asScala.toList).collect { case m: AST.MethodDeclaration => m }
+    (Option(cls.defaultSectionOrNull).toSeq ++ cls.sectionsList.asScala).flatMap(_.membersList.asScala).collect { case m: AST.MethodDeclaration => m }
 
   private def intFieldsOf(cls: AST.ClassDeclaration): Set[String] =
-    (Option(cls.defaultSectionOrNull).toSeq ++ cls.sectionsList.asScala.toList).flatMap(_.membersList.asScala.toList).collect {
+    (Option(cls.defaultSectionOrNull).toSeq ++ cls.sectionsList.asScala).flatMap(_.membersList.asScala).collect {
       case f: AST.FieldDeclaration if f.typeRef != null && f.typeRef.desc == AST.PrimitiveType(AST.KInt) => f.name
     }.toSet
 
@@ -57,15 +55,19 @@ class ContractLogicParitySpec extends AnyFunSpec {
     val callees = methods.map(m => m.name -> m).toMap
     methods.foreach { m =>
       for (field <- intFields.toSeq.sorted; op <- Seq(">=", "<=", "==")) {
-        val inOnion = answered(logic.prove(m, field, op, intFields.asJava, cls.invariantsList, callees.asJava,
-          new java.util.HashMap[String, java.util.Map[String, HistoryProver.Callee]]()))
-        val again = HistoryProver.prove(m, field, op, intFields, cls.invariantsList.asScala.toList, callees, Map.empty)
+        def run(prover: OnionContracts): ProofResult =
+          prover.prove(m, field, op, intFields.asJava, cls.invariantsList, callees.asJava,
+            new java.util.HashMap[String, java.util.Map[String, ContractClauses]]())
+        val inOnion = run(logic)
+        val again = run(new OnionContracts())
         assert(inOnion == again, s"${cls.name}.${m.name}: history $field $op old($field)")
       }
-      if (m.ensuresList.size() > 0) {
-        val inOnion = answered(logic.proveEnsures(m, m.ensuresList, cls.invariantsList, intFields.asJava, callees.asJava,
-          new java.util.HashMap[String, java.util.Map[String, HistoryProver.Callee]](), new java.util.HashMap[String, String]()))
-        val again = HistoryProver.proveEnsures(m, m.ensuresList.asScala.toList, cls.invariantsList.asScala.toList, intFields, callees, Map.empty, Map.empty)
+      if (!m.ensuresList.isEmpty) {
+        def run(prover: OnionContracts): ProofResult =
+          prover.proveEnsures(m, m.ensuresList, cls.invariantsList, intFields.asJava, callees.asJava,
+            new java.util.HashMap[String, java.util.Map[String, ContractClauses]](), new java.util.HashMap[String, String]())
+        val inOnion = run(logic)
+        val again = run(new OnionContracts())
         assert(inOnion == again, s"${cls.name}.${m.name}: ensures")
       }
     }
@@ -119,7 +121,7 @@ class ContractLogicParitySpec extends AnyFunSpec {
              |  def f(k: Int): void $req { $body }
              |  def g(k: Int): Int $req ensures result >= k { return k + 1 }
              |}""".stripMargin
-        val cls = OnionParser.parse(src).toplevelsList.asScala.toList.collectFirst { case c: AST.ClassDeclaration => c }.get
+        val cls = OnionParser.parse(src).toplevelsList.asScala.collectFirst { case c: AST.ClassDeclaration => c }.get
         compareClass(cls)
       }
     }
@@ -133,10 +135,10 @@ class ContractLogicParitySpec extends AnyFunSpec {
         (Nil, Nil, Nil, Nil))
       cases.foreach { case (supR, supE, subR, subE) =>
         val both = logic.effective(supR.asJava, supE.asJava, subR.asJava, subE.asJava)
-        val effective = EffectiveContract.of(EffectiveContract.Clauses(supR, supE), EffectiveContract.Clauses(subR, subE))
-        assert(EffectiveContract.Effective(Option(both(0)), Option(both(1))) == effective)
-        assert(effective.pre.isDefined == (supR.nonEmpty && subR.nonEmpty))
-        assert(effective.post.isDefined == (supE.nonEmpty || subE.nonEmpty))
+        val again = new OnionContracts().effective(supR.asJava, supE.asJava, subR.asJava, subE.asJava)
+        assert(both.sameElements(again))
+        assert(Option(both(0)).isDefined == (supR.nonEmpty && subR.nonEmpty))
+        assert(Option(both(1)).isDefined == (supE.nonEmpty || subE.nonEmpty))
       }
     }
 

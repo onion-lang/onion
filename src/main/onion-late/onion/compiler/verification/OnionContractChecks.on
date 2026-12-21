@@ -583,13 +583,13 @@ public:
     val units: ScalaSeq[AST.CompilationUnit]? = ctx.rewrittenUnits()
     if units == null { return }
     val analysis = VerificationGlue::historyAnalysis(config, ctx.debugArtifacts().typedBindings())
-    val repros = CollectionConverters::asJava(analysis.counterexamples(units as ScalaSeq[AST.CompilationUnit]))
+    val repros = analysis.counterexamples(units as ScalaSeq[AST.CompilationUnit])
     // A proved history prints nothing by default; --verbose lists what the solver proved.
     if config.verbose() {
-      foreach p in CollectionConverters::asJava(analysis.proved()) { System::err.println("[history] proved: " + p) }
+      foreach p in analysis.proved() { System::err.println("[history] proved: " + p) }
     }
     val unchecked = new ArrayList[CompileWarning]()
-    foreach u in CollectionConverters::asJava(analysis.unchecked()) { unchecked.add(notChecked(u)) }
+    foreach u in analysis.unchecked() { unchecked.add(notChecked(u)) }
     ctx.addWarnings(VerificationGlue::shown(config, unchecked))
     if repros.size() == 0 { return }
 

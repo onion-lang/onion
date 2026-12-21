@@ -45,19 +45,10 @@ public:
   static def historyAnalysis(config: CompilerConfig, bindings: SOption[SMap[AST.Node, TypedAST.Node]]): HistoryWritePass {
     val path = String::join(java.io.File::pathSeparator, CollectionConverters::asJava(config.classPath()))
     val table = new ClassTable(path, SOption::apply(ClassTable::shared()))
-    return new HistoryWritePass(null, (name: String) -> table.load(name),
-      (node: AST.Node) -> if bindings.isDefined() { bindings.get().get(node) } else { SOption::empty[TypedAST.Node]() })
+    return new HistoryWritePass(null, table, bindings)
   }
 
-  static def before(repro: HistoryWritePass.Repro): Map[String, JInteger] {
-    val values = new java.util.HashMap[String, JInteger]()
-    val entries = repro.before().iterator()
-    while entries.hasNext() {
-      val pair = entries.next()
-      values.put(pair._1(), pair._2() as JInteger)
-    }
-    return values
-  }
+  static def before(repro: HistoryWritePass.Repro): Map[String, JInteger] = repro.before()
 
   static def argNames(repro: HistoryWritePass.Repro): List[String] {
     val names = new ArrayList[String]()

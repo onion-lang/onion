@@ -7,7 +7,6 @@ import onion.compiler.toolbox.Message
 import onion.compiler.typing.HistoryWritePass
 import onion.compiler.typing.HistoryWritePass.Repro
 
-import java.lang.reflect.{Constructor, Field, Method}
 import scala.collection.mutable.ArrayBuffer
 
 /**
@@ -65,14 +64,11 @@ final class HistoryReproPhase(config: CompilerConfig) extends CompilerPhase[Seq[
           warnings += CompileWarning(r.sourceFile, location, WarningCategory.PredicateNotRun, message)
         val replayed =
           if (effects.nonEmpty) { notRun(BuildRun.replayNotRunMessage(r.method.name, r.history, effects)); false }
-          else build.timed(loader)(
-            if (running == null) reproduce(r, loader)
-            else {
-              import scala.jdk.CollectionConverters._
-              BuildRunning.checked(running.reproduce(r.cls.name, r.before.map { case (k, v) => k -> Integer.valueOf(v) }.asJava,
-                r.method.args.map(_.name).asJava, r.method.name, r.owner, r.field, r.op, loader), reproduce(r, loader),
-                s"the replay of ${r.method.name}")
-            }) match {
+          else build.timed(loader) {
+            import scala.jdk.CollectionConverters._
+            running.reproduce(r.cls.name, r.before.map { case (k, v) => k -> Integer.valueOf(v) }.asJava,
+              r.method.args.map(_.name).asJava, r.method.name, r.owner, r.field, r.op, loader)
+          } match {
             case None =>
               notRun(BuildRun.replayTimeoutMessage(r.method.name, r.history, config.contractTimeoutMillis)); false
             case Some(result) => result.contains(true)
@@ -116,58 +112,5 @@ final class HistoryReproPhase(config: CompilerConfig) extends CompilerPhase[Seq[
       case None => Message("warning.historyNotChecked.form", Array[Any](method, u.field, u.line.toString))
     }
     CompileWarning(u.sourceFile, Option(u.at).getOrElse(u.method.location), WarningCategory.HistoryNotChecked, message)
-  }
-
-  /** Whether running the method from the solver's state breaks the history. False when it cannot be run. */
-  private def reproduce(r: Repro, loader: ClassLoader): Boolean =
-    try {
-      val clazz = Class.forName(r.cls.name, true, loader)
-      val ctor: Constructor[?] = clazz.getDeclaredConstructor()
-      ctor.setAccessible(true)
-      val obj = ctor.newInstance().asInstanceOf[AnyRef]
-      for ((name, value) <- r.before if findField(clazz, name).isDefined && !r.method.args.exists(_.name == name))
-        findField(clazz, name).get.setInt(obj, value)
-      val method = findMethod(clazz, r.method.name, r.method.args.size).getOrElse(return false)
-      val args = r.method.args.map(a => Int.box(r.before.getOrElse(a.name, 0)).asInstanceOf[AnyRef])
-      val field = findField(clazz, r.field).getOrElse(return false)
-      val before = field.getInt(obj)
-      try method.invoke(obj, args*)
-      catch {
-        // Under `--contracts runtime` the method's own guard trips on the bad state: that is the break.
-        case e: java.lang.reflect.InvocationTargetException if ownGuard(e.getCause, r) => return true
-      }
-      val after = field.getInt(obj)
-      r.op match {
-        case ">=" => after < before
-        case "<=" => after > before
-        case _    => after != before
-      }
-    } catch { case _: Throwable => false }
-
-  /** Whether `t` is a contract guard of the method under replay, not one a callee or constructor raised. */
-  private def ownGuard(t: Throwable, r: Repro): Boolean =
-    t != null && t.getClass.getName == "onion.ContractViolation" &&
-      t.getStackTrace.find(_.getClassName != "onion.ContractViolation").exists { f =>
-        f.getMethodName == r.method.name && (f.getClassName == r.owner || f.getClassName == r.cls.name)
-      }
-
-  private def findField(c: Class[?], name: String): Option[Field] = {
-    var k: Class[?] = c
-    while (k != null) {
-      try { val f = k.getDeclaredField(name); f.setAccessible(true); return Some(f) }
-      catch { case _: NoSuchFieldException => k = k.getSuperclass }
-    }
-    None
-  }
-
-  private def findMethod(c: Class[?], name: String, arity: Int): Option[Method] = {
-    var k: Class[?] = c
-    while (k != null) {
-      k.getDeclaredMethods.find(m => m.getName == name && m.getParameterCount == arity) match {
-        case Some(m) => m.setAccessible(true); return Some(m)
-        case None => k = k.getSuperclass
-      }
-    }
-    None
   }
 }

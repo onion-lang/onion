@@ -1,6 +1,6 @@
 package onion.compiler.verification
 
-import onion.compiler.{AST, Location, StandIns}
+import onion.compiler.{AST, Location}
 
 /**
  * What the build runs of a program, as the compiler calls the code written in Onion
@@ -8,8 +8,7 @@ import onion.compiler.{AST, Location, StandIns}
  * name): finding the closed and sampled predicates and running them ([[ClosedPredicatePhase]]),
  * replaying a history counterexample ([[HistoryReproPhase]]), and the round-trip a `Shape` owes
  * ([[ShapeContractPhase]]). The phases keep deciding what may run ([[BuildRun]]) and how long
- * to wait, and keep their Scala bodies as the stand-in for a compiler built without the Onion
- * class (docs/design/self-hosting-bootstrap.md, "Late sources").
+ * to wait.
  *
  * Every answer that can be absent is `null` here, never an `Option`.
  */
@@ -63,34 +62,8 @@ object Finding {
 }
 
 object BuildRunning {
-  private val chosen: BuildRunning =
-    if (System.getProperty("onion.buildrunning", "onion") == "scala") null
-    else available
-
-  /** The runner written in Onion; null in the build step that compiles it, with `-Donion.buildrunning=scala` and inside [[StandIns.run]]. */
-  def inOnion: BuildRunning = if (chosen == null || StandIns.forced) null else chosen
-
-  /**
-   * The Onion answer, held to the stand-in's under `-Donion.standins=check`: a finding only reaches
-   * a message, which the class-file comparison does not see. Text that shows an identity hash
-   * (`Foo@1b6d3586`) differs between two runs of the same code, so only its kind is compared.
-   */
-  def checked[A](inOnion: A, standIn: => A, what: String): A = {
-    if (StandIns.checking) {
-      val expected = StandIns.run(standIn)
-      def comparable(a: A): Any = a match {
-        case Some(Left(t: String)) if t.contains("@")  => "not checked"
-        case Some(Right(t: String)) if t.contains("@") => "broken"
-        case other                                     => other
-      }
-      if (comparable(expected) != comparable(inOnion))
-        throw new IllegalStateException(s"the parts written in Onion and their Scala stand-ins disagree: $what: $inOnion against $expected")
-    }
-    inOnion
-  }
-
-  /** The runner written in Onion, whatever the property says; null only in the build step that compiles it. */
-  lazy val available: BuildRunning =
+  /** The runner written in Onion. */
+  val inOnion: BuildRunning =
     try Class.forName("onion.compiler.verification.OnionBuildRunning").getConstructor().newInstance().asInstanceOf[BuildRunning]
-    catch { case _: ClassNotFoundException => null }
+    catch { case e: ClassNotFoundException => throw new IllegalStateException("internal error: the compiler's Onion classes are missing (OnionBuildRunning)", e) }
 }

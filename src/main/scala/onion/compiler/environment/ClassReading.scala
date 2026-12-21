@@ -1,6 +1,6 @@
 package onion.compiler.environment
 
-import onion.compiler.{ClassTable, StandIns, TypedAST}
+import onion.compiler.{ClassTable, TypedAST}
 import org.objectweb.asm.tree.{ClassNode, MethodNode}
 
 import scala.jdk.CollectionConverters.*
@@ -12,8 +12,7 @@ import scala.jdk.CollectionConverters.*
  * reading a generic `Signature` attribute or a reflected generic type into the checker's types
  * ([[AsmRefs]], [[ReflectionRefs]]), telling a bridge method from a real one ([[BridgeMethods]]),
  * and the facts an Onion compilation records in a class file (parameter names, `T?` and
- * dictionary marks, `@onion.Contract`). The Scala code keeps its bodies as the stand-in for a
- * compiler built without the Onion class (docs/design/self-hosting-bootstrap.md, "Late sources").
+ * dictionary marks, `@onion.Contract`). The Scala code delegates here.
  *
  * Every answer that can be absent is `null` here, never an `Option`.
  */
@@ -95,17 +94,13 @@ trait ReflectedTypes {
 }
 
 object ClassReading {
-  private val chosen: ClassReading =
-    if (System.getProperty("onion.classreading", "onion") == "scala") null
-    else available
-
-  /** The reading written in Onion; null in the build step that compiles it, with `-Donion.classreading=scala` and inside [[StandIns.run]]. */
-  def inOnion: ClassReading = if (chosen == null || StandIns.forced) null else chosen
-
-  /** The reading written in Onion, whatever the property says; null only in the build step that compiles it. */
-  lazy val available: ClassReading =
+  /** The reading written in Onion. */
+  val inOnion: ClassReading =
     try Class.forName("onion.compiler.environment.OnionClassReading").getConstructor().newInstance().asInstanceOf[ClassReading]
-    catch { case _: ClassNotFoundException => null }
+    catch { case e: ClassNotFoundException => throw new IllegalStateException("internal error: the compiler's Onion classes are missing (OnionClassReading)", e) }
+
+  /** The same as [[inOnion]]; kept for the spec that names it. */
+  def available: ClassReading = inOnion
 }
 
 /** What the Onion code cannot build without Scala: an `Option`, a default argument, a Scala list. */

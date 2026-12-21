@@ -8,8 +8,7 @@ import onion.compiler.typing.session.TypingBodyContext
 /**
  * `xs[i]`, `xs?[i]`, `new T[n]` and `new T[] { ... }` as the compiler calls the version written in
  * Onion (`src/main/onion-late/onion/compiler/typing/OnionConstructionTyping.on`).
- * [[ConstructionTyping]] delegates here and keeps its Scala bodies as the stand-in
- * (`-Donion.construction=scala`). A result of null means the expression failed (its error reported).
+ * [[ConstructionTyping]] delegates here. A result of null means the expression failed (its error reported).
  */
 trait Constructions {
   def typeIndexing(node: AST.Indexing, context: LocalContext): Term
@@ -48,14 +47,9 @@ trait Constructions {
 }
 
 object Constructions {
-  private val chosen: Class[?] =
-    if (System.getProperty("onion.construction", "onion") == "scala") null
-    else
-      try Class.forName("onion.compiler.typing.OnionConstructionTyping")
-      catch { case _: ClassNotFoundException => null }
+  private val chosen: Class[?] = LateClass.load("onion.compiler.typing.OnionConstructionTyping")
   def create(host: ConstructionHost): Constructions =
-    if (chosen == null) null
-    else chosen.getConstructor(classOf[ConstructionHost]).newInstance(host).asInstanceOf[Constructions]
+    chosen.getConstructor(classOf[ConstructionHost]).newInstance(host).asInstanceOf[Constructions]
 }
 
 object ConstructionHost {

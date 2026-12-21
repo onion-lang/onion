@@ -1,6 +1,6 @@
 package onion.compiler.contracts
 
-import onion.compiler.{AST, StandIns}
+import onion.compiler.AST
 
 import scala.jdk.CollectionConverters.*
 
@@ -9,8 +9,7 @@ import scala.jdk.CollectionConverters.*
  * (`src/main/onion-late/onion/compiler/contracts/OnionContracts.on`, a late source loaded by
  * name): a clause as text ([[ExpressionText]], [[ContractText]]), the effective contract of an
  * override ([[EffectiveContract]]) and the `history` / `ensures` prover ([[HistoryProver]]).
- * Those Scala objects delegate here and keep their bodies as the stand-in for a compiler built
- * without the Onion class (docs/design/self-hosting-bootstrap.md, "Late sources").
+ * Those Scala objects delegate here.
  *
  * Every answer that can be absent is `null` here, never an `Option`.
  */
@@ -51,9 +50,7 @@ object ProofResult {
 }
 
 /**
- * The symbolic state of the prover: each name bound to a word. It is a Scala immutable map, so
- * the names are visited in the order the Scala stand-in visits them, and the two number the
- * solver's variables alike.
+ * The symbolic state of the prover: each name bound to a word, in a Scala immutable map.
  */
 final class ProverEnv(private val map: Map[String, Array[Int]]) {
   def bind(name: String, word: Array[Int]): ProverEnv = new ProverEnv(map.updated(name, word))
@@ -68,30 +65,10 @@ object ProverEnv {
 }
 
 object ContractLogic {
-  private val chosen: ContractLogic =
-    if (System.getProperty("onion.contracts.logic", "onion") == "scala") null
-    else available
-
-  /** The logic written in Onion; null in the build step that compiles it, with `-Donion.contracts.logic=scala` and inside [[StandIns.run]]. */
-  def inOnion: ContractLogic = if (chosen == null || StandIns.forced) null else chosen
-
-  /** The logic written in Onion, whatever the property says; null only in the build step that compiles it. */
-  lazy val available: ContractLogic =
+  /** The logic written in Onion. */
+  val inOnion: ContractLogic =
     try Class.forName("onion.compiler.contracts.OnionContracts").getConstructor().newInstance().asInstanceOf[ContractLogic]
-    catch { case _: ClassNotFoundException => null }
-
-  /**
-   * The Onion answer, held to the stand-in's under `-Donion.standins=check`: a counterexample or a
-   * clause text only reaches a message, which the class-file comparison does not see.
-   */
-  private[contracts] def checked[A](inOnion: A, standIn: => A, what: String): A = {
-    if (StandIns.checking) {
-      val expected = StandIns.run(standIn)
-      if (expected != inOnion)
-        throw new IllegalStateException(s"the parts written in Onion and their Scala stand-ins disagree: $what: $inOnion against $expected")
-    }
-    inOnion
-  }
+    catch { case e: ClassNotFoundException => throw new IllegalStateException("internal error: the compiler's Onion classes are missing (OnionContracts)", e) }
 
   def javaList[A](xs: Seq[A]): java.util.List[A] = xs.asJava
   def javaSet(xs: Set[String]): java.util.Set[String] = xs.asJava

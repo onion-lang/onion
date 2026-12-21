@@ -1,0 +1,21 @@
+import { regression.ShellSuite }
+
+class NullCastSpec extends ShellSuite {
+public:
+  def this {
+    // Null cast handling
+    test("rejects null as Int at compile time") {
+      val result = runScript("""
+class Main {
+public:
+  static def main(args: String[]): Int {
+    return null as Int
+  }
+}
+""", "NullAsInt.on")
+      assert(!result.succeeded())
+    }
+  }
+}
+
+new NullCastSpec().run()

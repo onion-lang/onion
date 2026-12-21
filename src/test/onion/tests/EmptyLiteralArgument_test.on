@@ -1,0 +1,56 @@
+import { regression.ShellSuite }
+
+/**
+ * An empty collection literal (`[]` / `[:]`) is target-typed at argument position,
+ * so `foo([])` binds `[]` to the parameter's element type instead of failing
+ * overload resolution (it defaulted to `List[Object]`, which no longer matches
+ * `List[String]` under type-argument invariance).
+ */
+class EmptyLiteralArgumentSpec extends ShellSuite {
+public:
+  def this {
+    // empty literal across call kinds
+    test("top-level function") {
+      assertSuccess(0, runScript("def size(xs: List[String]): Int = xs.size()\ndef main(args: String[]): Int { return size([]) }", "None"))
+    }
+
+    test("instance method") {
+      assertSuccess(0, runScript("""
+class C { public: def this {} def take(xs: List[String]): Int = xs.size() }
+def main(args: String[]): Int { return new C().take([]) }
+""", "None"))
+    }
+
+    test("static method and constructor") {
+      assertSuccess(0, runScript("""
+class Box {
+  val xs: List[Int]
+public:
+  def this(items: List[Int]) { xs = items }
+  static def count(ys: List[Int]): Int = ys.size()
+  def n(): Int = xs.size()
+}
+def main(args: String[]): Int { return Box::count([]) + new Box([]).n() }
+""", "None"))
+    }
+
+    test("empty map literal") {
+      assertSuccess(0, runScript("def keys(m: Map[String, Int]): Int = m.size()\ndef main(args: String[]): Int { return keys([:]) }", "None"))
+    }
+
+    test("multiple empty arguments, and target typing is applied") {
+      assertSuccess(0, runScript("def both(a: List[String], b: List[Int]): Int = a.size() + b.size()\ndef main(args: String[]): Int { return both([], []) }", "None"))
+      assertSuccess("none", runScript("def firstOr(xs: List[String], d: String): String { if xs.size() > 0 { return xs.get(0) } else { return d } }\ndef main(args: String[]): String { return firstOr([], \"none\") }", "None"))
+    }
+
+    test("a non-empty literal with the wrong element type still fails") {
+      assertFailure(-1, runScript("def size(xs: List[String]): Int = xs.size()\ndef main(args: String[]): Int { return size([1, 2]) }", "None"))
+    }
+
+    test("an empty literal does not match a non-collection parameter") {
+      assertFailure(-1, runScript("def g(x: String): Int = x.length()\ndef main(args: String[]): Int { return g([]) }", "None"))
+    }
+  }
+}
+
+new EmptyLiteralArgumentSpec().run()

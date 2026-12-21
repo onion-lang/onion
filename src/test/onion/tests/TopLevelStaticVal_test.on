@@ -1,0 +1,74 @@
+import { regression.ShellSuite }
+
+class TopLevelStaticValSpec extends ShellSuite {
+public:
+  def this {
+    // top-level static val / static var
+    test("initializes a static Int val at the top level") {
+      val result = runScript("""
+static val X: Int = 42
+def main(args: String[]): Int = X
+""", "None")
+      assertSuccess(42, result)
+    }
+
+    test("initializes a static String val at the top level") {
+      val result = runScript("""
+static val MSG: String = "hello"
+def main(args: String[]): String = MSG
+""", "None")
+      assertSuccess("hello", result)
+    }
+
+    test("initializes a static val with a list literal") {
+      val result = runScript("""
+import { java.util.List; }
+static val ITEMS: List[String] = ["a", "b", "c"]
+def main(args: String[]): Int = ITEMS.size()
+""", "None")
+      assertSuccess(3, result)
+    }
+
+    test("initializes a static val with enum constants") {
+      val result = runScript("""
+import { java.util.List; }
+enum Color { Red, Green, Blue }
+static val PRIMARIES: List[Color] = [Color::Red, Color::Green, Color::Blue]
+def main(args: String[]): Int = PRIMARIES.size()
+""", "None")
+      assertSuccess(3, result)
+    }
+
+    test("static val is accessible from a top-level function") {
+      val result = runScript("""
+static val GREETING: String = "world"
+static def greet(): String = "Hello, " + GREETING + "!"
+def main(args: String[]): String = greet()
+""", "None")
+      assertSuccess("Hello, world!", result)
+    }
+
+    test("initializes a static var and allows assignment") {
+      val result = runScript("""
+static var counter: Int = 10
+static def bump(): void { counter = counter + 5 }
+def main(args: String[]): Int {
+  bump()
+  return counter
+}
+""", "None")
+      assertSuccess(15, result)
+    }
+
+    test("two static vals are independently initialized") {
+      val result = runScript("""
+static val A: Int = 3
+static val B: Int = 7
+def main(args: String[]): Int = A + B
+""", "None")
+      assertSuccess(10, result)
+    }
+  }
+}
+
+new TopLevelStaticValSpec().run()

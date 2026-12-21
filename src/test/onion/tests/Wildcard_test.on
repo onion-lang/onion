@@ -1,0 +1,236 @@
+import { regression.ShellSuite }
+
+/**
+ * Tests for wildcard type support in generics.
+ * Tests cover:
+ * - Wildcard syntax parsing (?, ? extends T, ? super T)
+ * - Type compatibility with wildcards
+ * - Passing wildcard-typed values to methods
+ */
+class WildcardSpec extends ShellSuite {
+public:
+  def this {
+    // Wildcard types
+    // basic wildcard syntax
+    test("accepts unbounded wildcard in type declaration") {
+      val result = runScript("""
+import { java.util.List; java.util.ArrayList; }
+class Test {
+public:
+  static def main(args: String[]): Int {
+    val list: List[?] = new ArrayList[String]()
+    return list.size()
+  }
+}
+""" + "          ", "None")
+      assertSuccess(0, result)
+    }
+
+    test("accepts upper bounded wildcard") {
+      val result = runScript("""
+import { java.util.List; java.util.ArrayList; }
+class Test {
+public:
+  static def main(args: String[]): Int {
+    val list: List[? extends Number] = new ArrayList[Integer]()
+    return list.size()
+  }
+}
+""" + "          ", "None")
+      assertSuccess(0, result)
+    }
+
+    test("accepts lower bounded wildcard") {
+      val result = runScript("""
+import { java.util.List; java.util.ArrayList; }
+class Test {
+public:
+  static def main(args: String[]): Int {
+    val list: List[? super Integer] = new ArrayList[Number]()
+    return list.size()
+  }
+}
+""" + "          ", "None")
+      assertSuccess(0, result)
+    }
+
+    // wildcard type compatibility - covariance (? extends)
+    test("List[Integer] is assignable to List[? extends Number]") {
+      val result = runScript("""
+import { java.util.List; java.util.ArrayList; }
+class Test {
+public:
+  static def main(args: String[]): Int {
+    val intList: List[Integer] = new ArrayList[Integer]()
+    val numList: List[? extends Number] = intList
+    return numList.size()
+  }
+}
+""" + "          ", "None")
+      assertSuccess(0, result)
+    }
+
+    test("List[? extends Integer] is assignable to List[? extends Number]") {
+      val result = runScript("""
+import { java.util.List; java.util.ArrayList; }
+class Test {
+public:
+  static def main(args: String[]): Int {
+    val intList: List[? extends Integer] = new ArrayList[Integer]()
+    val numList: List[? extends Number] = intList
+    return numList.size()
+  }
+}
+""" + "          ", "None")
+      assertSuccess(0, result)
+    }
+
+    test("List[? extends T] is assignable to List[?]") {
+      val result = runScript("""
+import { java.util.List; java.util.ArrayList; }
+class Test {
+public:
+  static def main(args: String[]): Int {
+    val intList: List[? extends Integer] = new ArrayList[Integer]()
+    val anyList: List[?] = intList
+    return anyList.size()
+  }
+}
+""" + "          ", "None")
+      assertSuccess(0, result)
+    }
+
+    // wildcard type compatibility - contravariance (? super)
+    test("List[Number] is assignable to List[? super Integer]") {
+      val result = runScript("""
+import { java.util.List; java.util.ArrayList; }
+class Test {
+public:
+  static def main(args: String[]): Int {
+    val numList: List[Number] = new ArrayList[Number]()
+    val superList: List[? super Integer] = numList
+    return superList.size()
+  }
+}
+""" + "          ", "None")
+      assertSuccess(0, result)
+    }
+
+    test("List[? super Number] is assignable to List[? super Integer]") {
+      val result = runScript("""
+import { java.util.List; java.util.ArrayList; }
+class Test {
+public:
+  static def main(args: String[]): Int {
+    val superNum: List[? super Number] = new ArrayList[Object]()
+    val superInt: List[? super Integer] = superNum
+    return superInt.size()
+  }
+}
+""" + "          ", "None")
+      assertSuccess(0, result)
+    }
+
+    // passing wildcard-typed values to methods
+    test("passes List[Integer] to method expecting List[? extends Number]") {
+      val result = runScript("""
+import { java.util.List; java.util.ArrayList; }
+class Test {
+public:
+  static def sumList(list: List[? extends Number]): Int {
+    var sum = 0
+    val iter = list.iterator()
+    while(iter.hasNext()) {
+      val n = iter.next()
+      sum = sum + n.intValue()
+    }
+    return sum
+  }
+  static def main(args: String[]): Int {
+    val list = new ArrayList[Integer]()
+    list.add(1)
+    list.add(2)
+    list.add(3)
+    return sumList(list)
+  }
+}
+""" + "          ", "None")
+      assertSuccess(6, result)
+    }
+
+    test("passes List[? extends Integer] to method expecting List[? extends Number]") {
+      val result = runScript("""
+import { java.util.List; java.util.ArrayList; }
+class Test {
+public:
+  static def processNumbers(list: List[? extends Number]): Int {
+    return list.size()
+  }
+  static def main(args: String[]): Int {
+    val list: List[? extends Integer] = new ArrayList[Integer]()
+    return processNumbers(list)
+  }
+}
+""" + "          ", "None")
+      assertSuccess(0, result)
+    }
+
+    test("passes List[Number] to method expecting List[? super Integer]") {
+      val result = runScript("""
+import { java.util.List; java.util.ArrayList; }
+class Test {
+public:
+  static def addIntegers(list: List[? super Integer]): Unit {
+    list.add(1)
+    list.add(2)
+  }
+  static def main(args: String[]): Int {
+    val list = new ArrayList[Number]()
+    addIntegers(list)
+    return list.size()
+  }
+}
+""" + "          ", "None")
+      assertSuccess(2, result)
+    }
+
+    // wildcard with Java interop
+    test("calls Java method returning wildcard type") {
+      val result = runScript("""
+import { java.util.Collections; java.util.ArrayList; }
+class Test {
+public:
+  static def main(args: String[]): Int {
+    val list = new ArrayList[Integer]()
+    list.add(3)
+    list.add(1)
+    list.add(2)
+    Collections::sort(list)
+    return list.get(0)
+  }
+}
+""" + "          ", "None")
+      assertSuccess(1, result)
+    }
+
+    // nested wildcards
+    test("handles List[List[? extends Number]]") {
+      val result = runScript("""
+import { java.util.List; java.util.ArrayList; }
+class Test {
+public:
+  static def main(args: String[]): Int {
+    val innerList = new ArrayList[Integer]()
+    innerList.add(42)
+    val outerList = new ArrayList[List[? extends Number]]()
+    outerList.add(innerList)
+    return outerList.size()
+  }
+}
+""" + "          ", "None")
+      assertSuccess(1, result)
+    }
+  }
+}
+
+new WildcardSpec().run()

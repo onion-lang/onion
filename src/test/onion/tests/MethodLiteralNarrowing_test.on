@@ -1,0 +1,40 @@
+import { regression.ShellSuite }
+
+/**
+ * Constant narrowing at a method call site: an integer literal (or its
+ * negation) that fits a Byte/Short/Char parameter's range should be accepted
+ * exactly as it already is for a constructor call site (issue #374) and for
+ * plain assignment (`val b: Byte = 100`).
+ */
+class MethodLiteralNarrowingSpec extends ShellSuite {
+public:
+  def this {
+    // constant narrowing at a method call site
+    test("narrows negative literals to Short/Byte top-level function parameters") {
+      assertSuccess(-7, runScript("""
+def takesShort(x: Short): Int { return x as Int }
+def takesByte(x: Byte): Int { return x as Int }
+def main(args: String[]): Int { return takesShort(-3) + takesByte(-4) }
+""" + "        ", "None"))
+    }
+
+    test("narrows a positive literal to a Byte instance method parameter") {
+      assertSuccess(100, runScript("""
+class C {
+public:
+  def takesByte(b: Byte): Int { return b as Int }
+}
+def main(args: String[]): Int { return new C().takesByte(100) }
+""" + "        ", "None"))
+    }
+
+    test("still rejects an out-of-range literal at a method call site") {
+      assertFailure(-1, runScript("""
+def takesByte(b: Byte): Int { return b as Int }
+def main(args: String[]): Int { return takesByte(200) }
+""" + "        ", "None"))
+    }
+  }
+}
+
+new MethodLiteralNarrowingSpec().run()

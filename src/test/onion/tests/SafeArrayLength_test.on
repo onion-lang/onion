@@ -1,0 +1,36 @@
+import { regression.ShellSuite }
+
+/**
+ * `arr?.length` on a nullable array used to crash the compiler (I0000) — the
+ * array `length` pseudo-field has no affiliation class, and the safe-field-access
+ * codegen dereferenced it unconditionally instead of emitting ARRAYLENGTH.
+ */
+class SafeArrayLengthSpec extends ShellSuite {
+public:
+  def this {
+    // safe access to an array's length
+    test("returns the length when the array is non-null") {
+      val result = runScript("""
+ static def main(args: String[]): Int {
+   val a: Int[]? = new Int[3]
+   val m: Int? = a?.length
+   return m!!
+ }
+""" + "        ", "None")
+      assertSuccess(3, result)
+    }
+
+    test("returns null when the array is null") {
+      val result = runScript("""
+ static def main(args: String[]): String {
+   val a: Int[]? = null
+   val m: Int? = a?.length
+   return "" + m
+ }
+""" + "        ", "None")
+      assertSuccess("null", result)
+    }
+  }
+}
+
+new SafeArrayLengthSpec().run()

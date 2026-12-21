@@ -1,0 +1,57 @@
+import { regression.ShellSuite }
+
+/**
+ * Tests for compound assignment to indexed lvalues (issue #122) and the
+ * underlying fix: xs[i] on a generic collection is typed with the
+ * specialized element type instead of the erased one.
+ */
+class IndexedCompoundAssignmentSpec extends ShellSuite {
+public:
+  def this {
+    // Indexed compound assignment
+    test("applies += to a list element") {
+      val result = runScript("""
+class Test {
+public:
+  static def main(args: String[]): Int {
+    val xs = [10, 20, 30]
+    xs[1] += 5
+    return xs.get(1) as Integer
+  }
+}
+""", "ListCompoundAssign.on")
+      assertSuccess(25, result)
+    }
+
+    test("applies *= to an array element") {
+      val result = runScript("""
+class Test {
+public:
+  static def main(args: String[]): Int {
+    val arr = new Int[3]
+    arr[0] = 7
+    arr[0] *= 6
+    return arr[0]
+  }
+}
+""", "ArrayCompoundAssign.on")
+      assertSuccess(42, result)
+    }
+
+    test("types indexed reads with the specialized element type") {
+      val result = runScript("""
+class Test {
+public:
+  static def main(args: String[]): Int {
+    val xs = [40, 1]
+    val a: Int = xs[0]
+    return a + xs[1]
+  }
+}
+""", "IndexedReadElementType.on")
+      assertSuccess(41, result)
+    }
+  }
+}
+
+new IndexedCompoundAssignmentSpec().run()

@@ -1,0 +1,35 @@
+import { regression.ShellSuite }
+
+/** Bitwise complement ~x for integral operands. */
+class BitNotSpec extends ShellSuite {
+public:
+  def this {
+    // Bitwise complement
+    test("complements int, long and promoted byte operands") {
+      val result = runScript("""
+class Test {
+public:
+  static def main(args: String[]): String {
+    val b = 5B
+    return "" + ~5 + " " + ~0L + " " + ~b + " " + ~~7
+  }
+}
+""", "BitNot.on")
+      assertSuccess("-6 -1 -6 7", result)
+    }
+
+    test("rejects non-integral operands") {
+      val result = runScript("""
+class Test {
+public:
+  static def main(args: String[]): String {
+    return "" + ~1.5
+  }
+}
+""", "BitNotDouble.on")
+      assertFailure(-1, result)
+    }
+  }
+}
+
+new BitNotSpec().run()

@@ -1,0 +1,131 @@
+import { regression.ShellSuite }
+
+class SafeNavigationNamedArgumentsSpec extends ShellSuite {
+public:
+  def this {
+    // Named arguments through safe navigation (?.)
+    test("resolves a named-argument method call on a non-null receiver, out of declaration order") {
+      val result = runScript("""
+class Greeter {
+public:
+  def this {}
+  def greet(name: String, loud: Boolean): String = {
+    if loud { name.toUpperCase() + "!" } else { name }
+  }
+}
+
+class Main {
+public:
+  static def main(args: String[]): String {
+    val g: Greeter? = new Greeter()
+    return "" + g?.greet(loud = true, name = "hi")
+  }
+}
+""", "None")
+      assertSuccess("HI!", result)
+    }
+
+    test("short-circuits a named-argument method call to null on a null receiver") {
+      val result = runScript("""
+class Greeter {
+public:
+  def this {}
+  def greet(name: String, loud: Boolean): String = {
+    if loud { name.toUpperCase() + "!" } else { name }
+  }
+}
+
+class Main {
+public:
+  static def main(args: String[]): String {
+    val g: Greeter? = null
+    return "" + g?.greet(loud = true, name = "hi")
+  }
+}
+""", "None")
+      assertSuccess("null", result)
+    }
+
+    test("reports an error for an unknown parameter name in a named-argument safe-nav call") {
+      val result = runScript("""
+class Greeter {
+public:
+  def this {}
+  def greet(name: String, loud: Boolean): String = name
+}
+
+class Main {
+public:
+  static def main(args: String[]): String {
+    val g: Greeter? = new Greeter()
+    return "" + g?.greet(shout = true, name = "hi")
+  }
+}
+""", "None")
+      assertFailure(-1, result)
+    }
+
+    // Record copy() sugar through safe navigation (?.)
+    test("full-clones a record via zero-arg copy() on a non-null receiver") {
+      val result = runScript("""
+record Point(x: Int, y: Int)
+
+class Main {
+public:
+  static def main(args: String[]): String {
+    val p: Point? = new Point(1, 2)
+    return "" + p?.copy()
+  }
+}
+""", "None")
+      assertSuccess("Point(x=1, y=2)", result)
+    }
+
+    test("short-circuits zero-arg copy() to null on a null receiver") {
+      val result = runScript("""
+record Point(x: Int, y: Int)
+
+class Main {
+public:
+  static def main(args: String[]): String {
+    val p: Point? = null
+    return "" + p?.copy()
+  }
+}
+""", "None")
+      assertSuccess("null", result)
+    }
+
+    test("partially copies a record via named arguments on a non-null receiver") {
+      val result = runScript("""
+record Point(x: Int, y: Int)
+
+class Main {
+public:
+  static def main(args: String[]): String {
+    val p: Point? = new Point(1, 2)
+    return "" + p?.copy(y = 9)
+  }
+}
+""", "None")
+      assertSuccess("Point(x=1, y=9)", result)
+    }
+
+    test("short-circuits a named-argument partial copy to null on a null receiver") {
+      val result = runScript("""
+record Point(x: Int, y: Int)
+
+class Main {
+public:
+  static def main(args: String[]): String {
+    val p: Point? = null
+    return "" + p?.copy(y = 9)
+  }
+}
+""", "None")
+      assertSuccess("null", result)
+    }
+  }
+}
+
+new SafeNavigationNamedArgumentsSpec().run()

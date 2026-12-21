@@ -1,0 +1,574 @@
+import { regression.ShellSuite }
+
+/**
+ * Tests for the Future library for asynchronous programming.
+ *
+ * Note: Some transformation methods (map, flatMap, filter) require generic type
+ * parameter inference that Onion's current type system doesn't fully support.
+ * These are tested through direct Java interop in more complex scenarios.
+ */
+class FutureSpec extends ShellSuite {
+public:
+  def this {
+    // Future
+    // factory methods
+    test("creates a successful future with value") {
+      val result = runScript("""
+import { onion.Future; }
+class Test {
+public:
+  static def main(args: String[]): String {
+    val f = Future::successful[String]("hello");
+    return f.await()
+  }
+}
+""" + "          ", "None")
+      assertSuccess("hello", result)
+    }
+
+    test("creates a failed future with exception") {
+      val result = runScript("""
+import { onion.Future; }
+class Test {
+public:
+  static def main(args: String[]): String {
+    val f = Future::failed[String](new RuntimeException("test error"));
+    return if(f.isFailure()) { "failed" } else { "success" }
+  }
+}
+""" + "          ", "None")
+      assertSuccess("failed", result)
+    }
+
+    test("async runs operation in background and returns result") {
+      val result = runScript("""
+import { onion.Future; java.lang.Integer; }
+class Test {
+public:
+  static def main(args: String[]): Integer {
+    val f = Future::async[Integer](() -> { Integer::valueOf(40 + 2) });
+    return f.await()
+  }
+}
+""" + "          ", "None")
+      assertSuccess(42, result)
+    }
+
+    // transformation methods
+    test("map transforms the value when successful") {
+      val result = runScript("""
+import { onion.Future; }
+class Test {
+public:
+  static def main(args: String[]): String {
+    val f = Future::successful[String]("hello");
+    val f2 = f.map((s: String) -> { s + " world" });
+    return f2.await()
+  }
+}
+""" + "          ", "None")
+      assertSuccess("hello world", result)
+    }
+
+    test("map propagates failure") {
+      val result = runScript("""
+import { onion.Future; }
+class Test {
+public:
+  static def main(args: String[]): String {
+    val f = Future::failed[String](new RuntimeException("error"));
+    val f2 = f.map((s: String) -> { s + " world" });
+    return if(f2.isFailure()) { "failed" } else { "success" }
+  }
+}
+""" + "          ", "None")
+      assertSuccess("failed", result)
+    }
+
+    test("flatMap chains async operations") {
+      val result = runScript("""
+import { onion.Future; }
+class Test {
+public:
+  static def main(args: String[]): String {
+    val f1 = Future::successful[String]("hello");
+    val f2 = f1.flatMap((s: String) -> { Future::successful[String](s + "!") });
+    return f2.await()
+  }
+}
+""" + "          ", "None")
+      assertSuccess("hello!", result)
+    }
+
+    test("filter keeps value when predicate is true") {
+      val result = runScript("""
+import { onion.Future; }
+class Test {
+public:
+  static def main(args: String[]): String {
+    val f = Future::successful[String]("hello");
+    val f2 = f.filter((s: String) -> { s.length() > 3 });
+    return f2.await()
+  }
+}
+""" + "          ", "None")
+      assertSuccess("hello", result)
+    }
+
+    test("filter fails when predicate is false") {
+      val result = runScript("""
+import { onion.Future; }
+class Test {
+public:
+  static def main(args: String[]): Boolean {
+    val f = Future::successful[String]("hi");
+    val f2 = f.filter((s: String) -> { s.length() > 3 });
+    return f2.isFailure()
+  }
+}
+""" + "          ", "None")
+      assertSuccess(true, result)
+    }
+
+    // error handling
+    test("recover provides fallback value on failure") {
+      val result = runScript("""
+import { onion.Future; java.lang.Throwable; }
+class Test {
+public:
+  static def main(args: String[]): String {
+    val f = Future::failed[String](new RuntimeException("error"));
+    val f2 = f.recover((e: Throwable) -> { "recovered" });
+    return f2.await()
+  }
+}
+""" + "          ", "None")
+      assertSuccess("recovered", result)
+    }
+
+    test("recover does nothing on success") {
+      val result = runScript("""
+import { onion.Future; java.lang.Throwable; }
+class Test {
+public:
+  static def main(args: String[]): String {
+    val f = Future::successful[String]("original");
+    val f2 = f.recover((e: Throwable) -> { "recovered" });
+    return f2.await()
+  }
+}
+""" + "          ", "None")
+      assertSuccess("original", result)
+    }
+
+    // blocking operations
+    test("getOrElse returns value on success") {
+      val result = runScript("""
+import { onion.Future; }
+class Test {
+public:
+  static def main(args: String[]): String {
+    val f = Future::successful[String]("value");
+    return f.getOrElse("default")
+  }
+}
+""" + "          ", "None")
+      assertSuccess("value", result)
+    }
+
+    test("getOrElse returns default on failure") {
+      val result = runScript("""
+import { onion.Future; }
+class Test {
+public:
+  static def main(args: String[]): String {
+    val f = Future::failed[String](new RuntimeException("error"));
+    return f.getOrElse("default")
+  }
+}
+""" + "          ", "None")
+      assertSuccess("default", result)
+    }
+
+    test("awaitTimeout returns value within timeout") {
+      val result = runScript("""
+import { onion.Future; }
+class Test {
+public:
+  static def main(args: String[]): String {
+    val f = Future::successful[String]("quick");
+    return f.awaitTimeout(1000L)
+  }
+}
+""" + "          ", "None")
+      assertSuccess("quick", result)
+    }
+
+    // status queries
+    test("isCompleted returns true for completed future") {
+      val result = runScript("""
+import { onion.Future; java.lang.Integer; }
+class Test {
+public:
+  static def main(args: String[]): Boolean {
+    val f = Future::successful[Integer](Integer::valueOf(1));
+    return f.isCompleted()
+  }
+}
+""" + "          ", "None")
+      assertSuccess(true, result)
+    }
+
+    test("isSuccess returns true for successful future") {
+      val result = runScript("""
+import { onion.Future; java.lang.Integer; }
+class Test {
+public:
+  static def main(args: String[]): Boolean {
+    val f = Future::successful[Integer](Integer::valueOf(1));
+    return f.isSuccess()
+  }
+}
+""" + "          ", "None")
+      assertSuccess(true, result)
+    }
+
+    test("isFailure returns true for failed future") {
+      val result = runScript("""
+import { onion.Future; }
+class Test {
+public:
+  static def main(args: String[]): Boolean {
+    val f = Future::failed[String](new RuntimeException("error"));
+    return f.isFailure()
+  }
+}
+""" + "          ", "None")
+      assertSuccess(true, result)
+    }
+
+    // type inference
+    test("infers type argument for static method from argument type") {
+      val result = runScript("""
+import { onion.Future; }
+class Test {
+public:
+  static def main(args: String[]): String {
+    val f = Future::successful("hello");
+    return f.await()
+  }
+}
+""" + "          ", "None")
+      assertSuccess("hello", result)
+    }
+
+    test("infers lambda parameter type from context") {
+      val result = runScript("""
+import { onion.Future; }
+class Test {
+public:
+  static def main(args: String[]): String {
+    val f = Future::successful[String]("hello");
+    val f2 = f.map((s) -> { s + " world" });
+    return f2.await()
+  }
+}
+""" + "          ", "None")
+      assertSuccess("hello world", result)
+    }
+
+    test("chains type inference through multiple map calls") {
+      val result = runScript("""
+import { onion.Future; java.lang.Integer; }
+class Test {
+public:
+  static def main(args: String[]): Integer {
+    val f1 = Future::successful("test");
+    val f2 = f1.map((s) -> { Integer::valueOf(s.length()) });
+    val f3 = f2.map((n) -> { Integer::valueOf(n.intValue() * 2) });
+    return f3.await()
+  }
+}
+""" + "          ", "None")
+      assertSuccess(8, result)
+    }
+
+    test("supports trailing lambda syntax for instance method") {
+      val result = runScript("""
+import { onion.Future; }
+class Test {
+public:
+  static def main(args: String[]): String {
+    val f = Future::successful[String]("hello");
+    val f2 = f.map() { s -> s + " world" };
+    return f2.await()
+  }
+}
+""" + "          ", "None")
+      assertSuccess("hello world", result)
+    }
+
+    test("supports trailing lambda with type inference") {
+      val result = runScript("""
+import { onion.Future; }
+class Test {
+public:
+  static def main(args: String[]): String {
+    val f = Future::successful("hi");
+    val f2 = f.map() { s -> s + "!" };
+    return f2.await()
+  }
+}
+""" + "          ", "None")
+      assertSuccess("hi!", result)
+    }
+
+    // conversion methods
+    test("toOption returns Some for success") {
+      val result = runScript("""
+import { onion.Future; onion.Option; }
+class Test {
+public:
+  static def main(args: String[]): Boolean {
+    val f = Future::successful[String]("value");
+    val opt = f.toOption();
+    return opt.isDefined()
+  }
+}
+""" + "          ", "None")
+      assertSuccess(true, result)
+    }
+
+    test("toOption returns None for failure") {
+      val result = runScript("""
+import { onion.Future; onion.Option; }
+class Test {
+public:
+  static def main(args: String[]): Boolean {
+    val f = Future::failed[String](new RuntimeException("error"));
+    val opt = f.toOption();
+    return opt.isEmpty()
+  }
+}
+""" + "          ", "None")
+      assertSuccess(true, result)
+    }
+
+    test("toResult returns Ok for success") {
+      val result = runScript("""
+import { onion.Future; onion.Result; }
+class Test {
+public:
+  static def main(args: String[]): Boolean {
+    val f = Future::successful[String]("value");
+    val res = f.toResult();
+    return res.isOk()
+  }
+}
+""" + "          ", "None")
+      assertSuccess(true, result)
+    }
+
+    test("toResult returns Err for failure") {
+      val result = runScript("""
+import { onion.Future; onion.Result; }
+class Test {
+public:
+  static def main(args: String[]): Boolean {
+    val f = Future::failed[String](new RuntimeException("error"));
+    val res = f.toResult();
+    return res.isErr()
+  }
+}
+""" + "          ", "None")
+      assertSuccess(true, result)
+    }
+
+    // do notation
+    test("desugars single yield to successful") {
+      val result = runScript("""
+import { onion.Future; }
+class Test {
+public:
+  static def main(args: String[]): String {
+    val f = do[Future] { yield "hello" };
+    return f.await()
+  }
+}
+""" + "          ", "None")
+      assertSuccess("hello", result)
+    }
+
+    test("desugars bind with arrow notation") {
+      val result = runScript("""
+import { onion.Future; }
+class Test {
+public:
+  static def main(args: String[]): String {
+    val f = do[Future] {
+      x <- Future::successful("hello");
+      yield x + " world"
+    };
+    return f.await()
+  }
+}
+""" + "          ", "None")
+      assertSuccess("hello world", result)
+    }
+
+    test("chains multiple bindings") {
+      val result = runScript("""
+import { onion.Future; java.lang.Integer; }
+class Test {
+public:
+  static def main(args: String[]): Integer {
+    val f = do[Future] {
+      x <- Future::successful(Integer::valueOf(10));
+      y <- Future::successful(Integer::valueOf(20));
+      z <- Future::successful(Integer::valueOf(12));
+      yield Integer::valueOf(x.intValue() + y.intValue() + z.intValue())
+    };
+    return f.await()
+  }
+}
+""" + "          ", "None")
+      assertSuccess(42, result)
+    }
+
+    test("supports final expression without yield") {
+      val result = runScript("""
+import { onion.Future; }
+class Test {
+public:
+  static def main(args: String[]): String {
+    val f = do[Future] {
+      x <- Future::successful("test");
+      x + "!"
+    };
+    return f.await()
+  }
+}
+""" + "          ", "None")
+      assertSuccess("test!", result)
+    }
+
+    test("works with type inference") {
+      val result = runScript("""
+import { onion.Future; }
+class Test {
+public:
+  static def main(args: String[]): String {
+    val f = do[Future] {
+      x <- Future::successful("hi");
+      y <- Future::successful(" there");
+      yield x + y
+    };
+    return f.await()
+  }
+}
+""" + "          ", "None")
+      assertSuccess("hi there", result)
+    }
+
+    // combining futures
+    test("race returns the value shared by both completed futures") {
+      val result = runScript("""
+import { onion.Future; }
+class Test {
+public:
+  static def main(args: String[]): Int {
+    val f1 = Future::successful[Int](42);
+    val f2 = Future::successful[Int](42);
+    val raced = f1.race(f2);
+    return raced.await()
+  }
+}
+""" + "          ", "None")
+      assertSuccess(42, result)
+    }
+
+    test("all combines multiple futures into a List of results in order") {
+      val result = runScript("""
+import { onion.Future; }
+class Test {
+public:
+  static def main(args: String[]): String {
+    val f1 = Future::successful[Int](1);
+    val f2 = Future::successful[Int](2);
+    val f3 = Future::successful[Int](3);
+    val combined = Future::all(f1, f2, f3);
+    return combined.await().toString()
+  }
+}
+""" + "          ", "None")
+      assertSuccess("[1, 2, 3]", result)
+    }
+
+    test("all accepts a dynamically built List[Future[T]], not just varargs") {
+      val result = runScript("""
+import { onion.Future; }
+class Test {
+public:
+  static def main(args: String[]): String {
+    val fs: List[Future[Int]] = [Future::successful[Int](1), Future::successful[Int](2), Future::successful[Int](3)];
+    val combined = Future::all(fs);
+    return combined.await().toString()
+  }
+}
+""" + "          ", "None")
+      assertSuccess("[1, 2, 3]", result)
+    }
+
+    test("all keeps the element type, so the result assigns to Future[List[Int]]") {
+      val result = runScript("""
+import { onion.Future; }
+class Test {
+public:
+  static def main(args: String[]): String {
+    val fs: List[Future[Int]] = [Future::successful[Int](1), Future::successful[Int](2)];
+    val combined: Future[List[Int]] = Future::all(fs);
+    val viaVarargs: Future[List[Int]] = Future::all(Future::successful[Int](3), Future::successful[Int](4));
+    return combined.await().toString() + viaVarargs.await().toString()
+  }
+}
+""" + "          ", "None")
+      assertSuccess("[1, 2][3, 4]", result)
+    }
+
+    test("first returns the value shared by both completed futures") {
+      val result = runScript("""
+import { onion.Future; }
+class Test {
+public:
+  static def main(args: String[]): Int {
+    val f1 = Future::successful[Int](42);
+    val f2 = Future::successful[Int](42);
+    val firstDone = Future::first(f1, f2);
+    return firstDone.await()
+  }
+}
+""" + "          ", "None")
+      assertSuccess(42, result)
+    }
+
+    test("first with no futures reports an error instead of hanging forever") {
+      val result = runScript("""
+import { onion.Future; }
+class Test {
+public:
+  static def main(args: String[]): String {
+    try {
+      val f: Future[Int] = Future::first();
+      return f.awaitTimeout(2000L).toString()
+    } catch e: Exception {
+      return "rejected: " + e.message()
+    }
+  }
+}
+""" + "          ", "None")
+      assertSuccess("rejected: Future.first: requires at least one future", result)
+    }
+  }
+}
+
+new FutureSpec().run()

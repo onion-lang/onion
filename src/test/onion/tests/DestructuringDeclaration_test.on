@@ -1,0 +1,104 @@
+import { regression.ShellSuite }
+
+/**
+ * Destructuring declarations: val/var (a, b) = record binds positional
+ * components; arity mismatches report E0046 and non-records E0047.
+ */
+class DestructuringDeclarationSpec extends ShellSuite {
+public:
+  def this {
+    // Destructuring declarations
+    test("binds record components positionally") {
+      val result = runScript("""
+record Point(x: Int, y: Int)
+class Test {
+public:
+  static def main(args: String[]): String {
+    val p = new Point(1, 2)
+    val (a, b) = p
+    return "" + a + "," + b
+  }
+}
+""", "DestructureVal.on")
+      assertSuccess("1,2", result)
+    }
+
+    test("var destructuring yields mutable bindings") {
+      val result = runScript("""
+record Point(x: Int, y: Int)
+class Test {
+public:
+  static def main(args: String[]): String {
+    var (mx, my) = new Point(7, 8)
+    mx = mx + 1
+    return "" + mx + "," + my
+  }
+}
+""", "DestructureVar.on")
+      assertSuccess("8,8", result)
+    }
+
+    test("val destructuring bindings reject reassignment") {
+      val result = runScript("""
+record Point(x: Int, y: Int)
+class Test {
+public:
+  static def main(args: String[]): String {
+    val (a, b) = new Point(1, 2)
+    a = 5
+    return "no"
+  }
+}
+""", "DestructureValImmutable.on")
+      assertFailure(-1, result)
+    }
+
+    test("reports E0046 on arity mismatch") {
+      val result = runScript("""
+record Point(x: Int, y: Int)
+class Test {
+public:
+  static def main(args: String[]): String {
+    val (a, b, c) = new Point(1, 2)
+    return "no"
+  }
+}
+""", "DestructureArity.on")
+      assertFailure(-1, result)
+    }
+
+    test("reports an error for non-record initializers") {
+      val result = runScript("""
+class Test {
+public:
+  static def main(args: String[]): String {
+    val (a, b) = "not a record"
+    return "no"
+  }
+}
+""", "DestructureNonRecord.on")
+      assertFailure(-1, result)
+    }
+
+    test("evaluates the initializer exactly once") {
+      val result = runScript("""
+record Point(x: Int, y: Int)
+class Test {
+  static var count: Int
+public:
+  static def make(): Point {
+    Test::count = Test::count + 1
+    return new Point(3, 4)
+  }
+  static def main(args: String[]): String {
+    val (a, b) = Test::make()
+    return "" + a + b + Test::count
+  }
+}
+""", "DestructureOnce.on")
+      assertSuccess("341", result)
+    }
+  }
+}
+
+new DestructuringDeclarationSpec().run()

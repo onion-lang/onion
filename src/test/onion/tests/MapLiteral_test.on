@@ -1,0 +1,112 @@
+import { regression.ShellSuite }
+
+/**
+ * Tests for map literals: ["key": value, ...] and the empty map [:].
+ * Map literals build a java.util.LinkedHashMap (insertion order preserved)
+ * typed as Map[K, V].
+ */
+class MapLiteralSpec extends ShellSuite {
+public:
+  def this {
+    // Map literals
+    test("creates a map and reads values back") {
+      val result = runScript("""
+class Test {
+public:
+  static def main(args: String[]): Int {
+    val ages = ["a": 1, "b": 2, "c": 3]
+    return (ages.get("a") as Integer) + (ages.get("c") as Integer) + ages.size()
+  }
+}
+""", "MapLiteralBasic.on")
+      assertSuccess(7, result)
+    }
+
+    test("creates an empty map with [:]") {
+      val result = runScript("""
+class Test {
+public:
+  static def main(args: String[]): Int {
+    val empty = [:]
+    return empty.size()
+  }
+}
+""", "EmptyMapLiteral.on")
+      assertSuccess(0, result)
+    }
+
+    test("preserves insertion order") {
+      val result = runScript("""
+class Test {
+public:
+  static def main(args: String[]): String {
+    val m = ["one": 1, "two": 2, "three": 3]
+    var keys = ""
+    foreach k: String in m.keySet() {
+      keys = keys + k + ","
+    }
+    return keys
+  }
+}
+""", "MapLiteralOrder.on")
+      assertSuccess("one,two,three,", result)
+    }
+
+    test("supports nested collection literals") {
+      val result = runScript("""
+class Test {
+public:
+  static def main(args: String[]): Int {
+    val m = ["xs": [1, 2, 3], "ys": [4, 5]]
+    val xs = m.get("xs") as List
+    val ys = m.get("ys") as List
+    return xs.size() + ys.size()
+  }
+}
+""", "NestedMapLiteral.on")
+      assertSuccess(5, result)
+    }
+
+    test("can be declared with an explicit Map type") {
+      val result = runScript("""
+class Test {
+public:
+  static def main(args: String[]): Int {
+    val m: Map[String, Int] = ["k": 42]
+    return m.get("k") as Integer
+  }
+}
+""", "TypedMapLiteral.on")
+      assertSuccess(42, result)
+    }
+
+    test("boxes primitive keys and values") {
+      val result = runScript("""
+class Test {
+public:
+  static def main(args: String[]): Int {
+    val squares = [1: 1, 2: 4, 3: 9]
+    return squares.get(3) as Integer
+  }
+}
+""", "PrimitiveMapLiteral.on")
+      assertSuccess(9, result)
+    }
+
+    test("does not break list literals") {
+      val result = runScript("""
+class Test {
+public:
+  static def main(args: String[]): Int {
+    val xs = [1, 2, 3]
+    val empty = []
+    return xs.size() + empty.size()
+  }
+}
+""", "ListLiteralStillWorks.on")
+      assertSuccess(3, result)
+    }
+  }
+}
+
+new MapLiteralSpec().run()

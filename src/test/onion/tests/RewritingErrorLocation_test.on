@@ -1,0 +1,32 @@
+import { regression.ShellSuite }
+
+/**
+ * Rewriting-phase errors (desugar guards, auto-CLI, coherence) must render with a
+ * file:line:col location like every other diagnostic. They were built with an empty
+ * sourceFile, so processBody fills in the unit's source file. This asserts the error
+ * still fires (Shell.Failure) — the location prefix is verified by the compiler's
+ * reporter; we keep the assertion locale-agnostic.
+ */
+class RewritingErrorLocationSpec extends ShellSuite {
+public:
+  def this {
+    test("an enum mixing shared params with case cases is a failure") {
+      val result = runScript("""
+ enum Bad(x: Int) {
+   case Foo(y: Int)
+   case Baz(z: Int)
+ }
+""" + "      ", "None")
+      assertFailure(-1, result)
+    }
+
+    test("an unsupported main signature is a failure") {
+      val result = runScript("""
+ def main(args: String[], flag: Boolean): void { IO::println("x") }
+""" + "      ", "None")
+      assertFailure(-1, result)
+    }
+  }
+}
+
+new RewritingErrorLocationSpec().run()

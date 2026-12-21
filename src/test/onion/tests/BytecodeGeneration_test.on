@@ -1,0 +1,31 @@
+import { regression.ShellSuite }
+
+class BytecodeGenerationSpec extends ShellSuite {
+public:
+  def this {
+    // Bytecode generation helpers
+    test("handles loops with local context tracking") {
+      val result = runScript("""
+class BytecodeHelperSample {
+public:
+  static def sum(args: String[]): Int {
+    var total = 0
+    var i = 0
+    while (i < 4) {
+      total += i
+      i += 1
+    }
+    return total
+  }
+
+  static def main(args: String[]): Int {
+    return BytecodeHelperSample::sum(args)
+  }
+}
+""", "BytecodeHelperSample.on")
+      assertSuccess(6, result)
+    }
+  }
+}
+
+new BytecodeGenerationSpec().run()

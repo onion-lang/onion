@@ -1,0 +1,34 @@
+import { regression.ShellSuite }
+
+class CountersSpec extends ShellSuite {
+public:
+  def this {
+    // Counters class
+    test("creates a Counter using closure") {
+      val result = runScript("""
+ interface Counter {
+   def count :Int
+ }
+
+ class Counters {
+ public:
+   static def counter(begin :Int, up :Int) :() -> JInteger =
+     () -> {
+       begin = begin + up
+       return new JInteger(begin);
+     }
+
+   static def main(args: String[]): Int {
+     val c: () -> JInteger = counter(1, 10)
+     c.call().intValue()
+     c.call().intValue()
+     return c.call().intValue()
+   }
+}
+""", "None")
+      assertSuccess(31, result)
+    }
+  }
+}
+
+new CountersSpec().run()

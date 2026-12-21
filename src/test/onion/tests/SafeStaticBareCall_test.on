@@ -1,0 +1,23 @@
+import { regression.ShellSuite }
+
+/** A static method through `?.` without parentheses is a compile error, not an
+ *  IncompatibleClassChangeError at run time (#2298). */
+class SafeStaticBareCallSpec extends ShellSuite {
+public:
+  def this {
+    // c?.staticMethod without parentheses
+    test("is rejected at compile time") {
+      val r = runScript("""class C {
+public:
+  static def greet(): String = "hi"
+}
+def main(args: String[]): void {
+  val c: C? = new C()
+  IO::println(c?.greet)
+}""", "None")
+      assertFailure(-1, r)
+    }
+  }
+}
+
+new SafeStaticBareCallSpec().run()

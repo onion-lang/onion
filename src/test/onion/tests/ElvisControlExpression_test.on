@@ -1,0 +1,52 @@
+import { regression.ShellSuite }
+
+/**
+ * The elvis operator's right-hand side may be a control expression
+ * (`throw` / `return`), so a null-check early-exit fits on one line.
+ */
+class ElvisControlExpressionSpec extends ShellSuite {
+public:
+  def this {
+    // elvis with a control-expression right-hand side
+    test("keeps the value when the left is non-null (throw RHS)") {
+      val r = runScript("""
+def firstOr(xs: List[String]): String {
+  val x: String? = xs.get(0)
+  return x ?: throw new RuntimeException("empty")
+}
+def main(args: String[]): String { return firstOr(["hi"]) }
+""", "None")
+      assertSuccess("hi", r)
+    }
+
+    test("throws when the left is null (throw RHS)") {
+      val r = runScript("""
+def main(args: String[]): Int {
+  val s: String? = null
+  var caught: Int = 0
+  try { val v: String = s ?: throw new RuntimeException("nil") } catch e: Exception { caught = 1 }
+  return caught
+}
+""", "None")
+      assertSuccess(1, r)
+    }
+
+    test("allows return as the RHS") {
+      val r = runScript("""
+def firstOrEmpty(xs: List[String]): String {
+  val x: String? = if xs.size() > 0 { xs.get(0) } else { null }
+  return x ?: return "default"
+}
+def main(args: String[]): String { return firstOrEmpty([]) }
+""", "None")
+      assertSuccess("default", r)
+    }
+
+    test("still works for an ordinary value RHS") {
+      val r = runScript("def main(args: String[]): Int { val n: Int? = null\n return n ?: -1 }", "None")
+      assertSuccess(-1, r)
+    }
+  }
+}
+
+new ElvisControlExpressionSpec().run()

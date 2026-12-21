@@ -1,0 +1,120 @@
+import { regression.ShellSuite }
+
+/**
+ * Tests for issue #232 (method-argument sub-case): the expected parameter type
+ * is now propagated into a generic call that appears in argument position, so
+ * its type arguments are pinned instead of defaulting to Object.
+ *
+ * `take(Result::ok(7))` where `take` expects `Result[Integer, String]` used to
+ * fail with `take(Result[Int, Object]) not found`: the argument `Result::ok(7)`
+ * was typed with no expected type, so `Result::ok`'s error type parameter E was
+ * left unbound and defaulted to Object, which is not assignable to the expected
+ * `Result[Integer, String]` under invariant generics.
+ *
+ * When resolution finds no applicable method, the compiler now narrows the
+ * candidates to a single one by name and arity, re-types the malleable
+ * arguments (a generic static/unqualified call, or a collection literal)
+ * against that candidate's parameter types, and retries resolution.
+ */
+class MethodArgExpectedTypeSpec extends ShellSuite {
+public:
+  def this {
+    // expected-type propagation into a method argument
+    test("pins the error type of Result::ok passed to a top-level function") {
+      val result = runScript("""
+def take(r: Result[Integer, String]): Int = r.getOrElse(-1)
+def main(args: String[]): Int { return take(Result::ok(7)) }
+""", "TopLevelResultArg.on")
+      assertSuccess(7, result)
+    }
+
+    test("pins Result::ok passed to a generic context-bound function (#232 repro)") {
+      val result = runScript("""
+trait Show[T] { def show(x: T): String }
+instance Show[Integer] { def show(x: Integer): String = "n" + x }
+def render[T: Show](r: Result[T, String]): String = r.map((x) -> Show[T]::show(x)).getOrElse("err")
+def main(args: String[]): String { return render(Result::ok(42)) }
+""", "RenderResultArg.on")
+      assertSuccess("n42", result)
+    }
+
+    test("pins the error type of Result::ok passed to an instance method") {
+      val result = runScript("""
+class Box {
+public:
+  def unwrap(r: Result[Integer, String]): Int = r.getOrElse(-1)
+}
+def main(args: String[]): Int {
+  val b = new Box()
+  return b.unwrap(Result::ok(11))
+}
+""", "InstanceResultArg.on")
+      assertSuccess(11, result)
+    }
+
+    test("pins the error type of Result::ok passed to a static method") {
+      val result = runScript("""
+class Helper {
+public:
+  static def take(r: Result[Integer, String]): Int = r.getOrElse(-1)
+}
+def main(args: String[]): Int { return Helper::take(Result::ok(5)) }
+""", "StaticResultArg.on")
+      assertSuccess(5, result)
+    }
+
+    test("pins Option::some passed as an argument") {
+      val result = runScript("""
+def unwrap(o: Option[Integer]): Int = o.getOrElse(-1)
+def main(args: String[]): Int { return unwrap(Option::some(9)) }
+""", "OptionSomeArg.on")
+      assertSuccess(9, result)
+    }
+
+    test("takes the error branch when the argument is Result::err") {
+      val result = runScript("""
+def take(r: Result[Integer, String]): Int = r.getOrElse(-3)
+def main(args: String[]): Int { return take(Result::err("bad")) }
+""", "ResultErrArg.on")
+      assertSuccess(-3, result)
+    }
+
+    // existing resolution is preserved
+    test("still resolves an ordinary overloaded call") {
+      val result = runScript("""
+def g(x: Integer): String = "int"
+def g(x: String): String = "str"
+def main(args: String[]): String { return g(3) + g("x") }
+""", "OverloadPreserved.on")
+      assertSuccess("intstr", result)
+    }
+
+    test("still reports an ambiguous overloaded call") {
+      val result = runScript("""
+def f(x: Integer): Int = 1
+def f(x: String): Int = 2
+def main(args: String[]): Int { return f(null) }
+""", "AmbiguousPreserved.on")
+      assertFailure(-1, result)
+    }
+
+    test("still reports a genuine not-found call") {
+      val result = runScript("""
+def take(r: Result[Integer, String]): Int = r.getOrElse(-1)
+def main(args: String[]): Int { return take("not a result") }
+""", "NotFoundPreserved.on")
+      assertFailure(-1, result)
+    }
+
+    test("still resolves a non-generic argument") {
+      val result = runScript("""
+def take(r: Result[Integer, String]): Int = r.getOrElse(-1)
+def make(): Result[Integer, String] = Result::ok(4)
+def main(args: String[]): Int { return take(make()) }
+""", "NonGenericArg.on")
+      assertSuccess(4, result)
+    }
+  }
+}
+
+new MethodArgExpectedTypeSpec().run()

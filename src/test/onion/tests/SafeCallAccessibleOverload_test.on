@@ -1,0 +1,20 @@
+import { regression.ShellSuite }
+
+/** `a?.append(b)` resolves among accessible overloads, as `a.append(b)` does (#2981). */
+class SafeCallAccessibleOverloadSpec extends ShellSuite {
+public:
+  def this {
+    // a safe call whose most specific overload is not accessible
+    test("takes the public overload") {
+      val r = runScript("""def main(args: String[]): Int {
+  val a: StringBuilder? = new StringBuilder("x")
+  val b = new StringBuilder("y")
+  a?.append(b)
+  return a!!.length()
+}""", "None")
+      assertSuccess(2, r)
+    }
+  }
+}
+
+new SafeCallAccessibleOverloadSpec().run()

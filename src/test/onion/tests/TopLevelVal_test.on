@@ -1,0 +1,81 @@
+import { regression.ShellSuite }
+
+/**
+ * Top-level `val`/`var` declarations are translated local-first -- so smart-cast /
+ * null narrowing works on them within `start`, exactly like inside a function -- and
+ * mirrored into a field of the script's synthetic class (#165) so top-level functions
+ * and later statements can still see them. The field is initialised in order; a `val`
+ * declared after a function that uses it (forward reference) is still not visible.
+ */
+class TopLevelValSpec extends ShellSuite {
+public:
+  def this {
+    // top-level val/var visibility
+    test("lets a top-level function read a top-level val") {
+      val result = runScript("""
+val counter = 100
+def getIt(): Int = counter
+IO::println(getIt())
+""", "None")
+      assert(result.succeeded())
+    }
+
+    test("lets a top-level function reassign a top-level var") {
+      val result = runScript("""
+var total = 0
+def add(n: Int): void { total = total + n }
+add(10)
+add(20)
+IO::println(total)
+""", "None")
+      assert(result.succeeded())
+    }
+
+    test("supports a memoizing recursive function over a top-level cache") {
+      val result = runScript("""
+import { java.util.HashMap }
+val cache = new HashMap[Int, Long]()
+def fib(n: Int): Long {
+  if n <= 1 { return n as Long }
+  if cache.containsKey(n) { return cache.get(n) }
+  val r = fib(n - 1) + fib(n - 2)
+  cache.put(n, r)
+  return r
+}
+IO::println(fib(50))
+""", "None")
+      assert(result.succeeded())
+    }
+
+    test("initialises dependent top-level vals in order") {
+      val result = runScript("""
+val a: Int = 5
+val b = a * 2
+def sum(): Int = a + b
+IO::println(sum())
+""", "None")
+      assert(result.succeeded())
+    }
+
+    test("does not see a val declared after the function (forward reference)") {
+      val result = runScript("""
+def getIt(): Int = counter
+val counter = 100
+IO::println(getIt())
+""", "None")
+      assert(!result.succeeded())
+    }
+
+    test("smart-casts a top-level val after a null check (#165 local-first)") {
+      val result = runScript("""
+val a: String? = "hello"
+if a != null {
+  IO::println(a.length)
+}
+""", "None")
+      assert(result.succeeded())
+    }
+  }
+}
+
+new TopLevelValSpec().run()

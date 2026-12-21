@@ -1,0 +1,51 @@
+import { regression.ShellSuite }
+
+/**
+ * An immutable (`val`) nullable field is smart-cast after a null check, like a
+ * local. A `var` field is not (it could be reassigned between check and use).
+ */
+class FieldSmartCastSpec extends ShellSuite {
+public:
+  def this {
+    // field smart cast
+    test("narrows a val instance field after a null check") {
+      val r = runScript("""
+class C {
+  val name: String?
+public:
+  def this(n: String?) { name = n }
+  def show(): Int { if name != null { return name.length() } else { return -1 } }
+}
+def main(args: String[]): Int { return new C("hello").show() - new C(null).show() }
+""", "None")
+      assertSuccess(6, r)
+      // 5 - (-1)
+    }
+
+    test("narrows a static val field") {
+      val r = runScript("""
+class C {
+public:
+  static val TAG: String? = "tag"
+  static def len(): Int { if TAG != null { return TAG.length() } else { return -1 } }
+}
+def main(args: String[]): Int { return C::len() }
+""", "None")
+      assertSuccess(3, r)
+    }
+
+    test("does NOT narrow a var field") {
+      val r = runScript("""
+class C {
+  var name: String?
+public:
+  def this(n: String?) { name = n }
+  def show(): Int { if name != null { return name.length() } else { return -1 } }
+}
+""", "None")
+      assertFailure(-1, r)
+    }
+  }
+}
+
+new FieldSmartCastSpec().run()

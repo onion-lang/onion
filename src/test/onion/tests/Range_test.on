@@ -1,0 +1,155 @@
+import { regression.ShellSuite }
+
+/**
+ * Tests for range literals a..b / a..<b (issue #121), desugared to
+ * onion.Range (Iterable[Integer]).
+ */
+class RangeSpec extends ShellSuite {
+public:
+  def this {
+    // Range equality (#3068)
+    test("compares ranges by the values they produce") {
+      val result = runScript("""
+class Test {
+public:
+  static def main(args: String[]): String {
+    val same = (1..3) == (1..3)
+    val inclusiveVsExclusive = (1..3) == (1..<4)
+    val differ = (1..3) == (1..4)
+    val empties = (5..1) == (2..<2)
+    val hashes = (1..3).hashCode() == (1..<4).hashCode()
+    return "" + same + inclusiveVsExclusive + differ + empties + hashes
+  }
+}
+""", "RangeEquality.on")
+      assertSuccess("truetruefalsetruetrue", result)
+    }
+
+    // Range literals
+    test("iterates an inclusive range") {
+      val result = runScript("""
+class Test {
+public:
+  static def main(args: String[]): Int {
+    var sum = 0
+    foreach i: Int in 1..5 { sum += i }
+    return sum
+  }
+}
+""", "InclusiveRange.on")
+      assertSuccess(15, result)
+    }
+
+    test("iterates an exclusive range") {
+      val result = runScript("""
+class Test {
+public:
+  static def main(args: String[]): String {
+    var s = ""
+    foreach i: Int in 0..<3 { s = s + i }
+    return s
+  }
+}
+""", "ExclusiveRange.on")
+      assertSuccess("012", result)
+    }
+
+    test("supports expression endpoints for index iteration") {
+      val result = runScript("""
+class Test {
+public:
+  static def main(args: String[]): Int {
+    val xs = [10, 20, 30]
+    var total = 0
+    foreach i: Int in 0..<xs.size() { total += xs[i] }
+    return total
+  }
+}
+""", "RangeIndexIteration.on")
+      assertSuccess(60, result)
+    }
+
+    test("is a first-class value with size and contains") {
+      val result = runScript("""
+class Test {
+public:
+  static def main(args: String[]): String {
+    val r = 2..4
+    return r.size() + ":" + r.contains(3) + ":" + r.contains(5)
+  }
+}
+""", "RangeValue.on")
+      assertSuccess("3:true:false", result)
+    }
+
+    test("treats a descending range as empty") {
+      val result = runScript("""
+class Test {
+public:
+  static def main(args: String[]): Int {
+    var count = 0
+    foreach i: Int in 5..1 { count += 1 }
+    return count
+  }
+}
+""", "EmptyRange.on")
+      assertSuccess(0, result)
+    }
+
+    test("pipelines through toList") {
+      val result = runScript("""
+class Test {
+public:
+  static def main(args: String[]): Int {
+    val sum = (1..100).toList().fold(0) { a, x -> (a as Int) + (x as Int) }
+    return (sum as Int)
+  }
+}
+""", "RangePipeline.on")
+      assertSuccess(5050, result)
+    }
+
+    test("does not break floating point literals") {
+      val result = runScript("""
+class Test {
+public:
+  static def main(args: String[]): String {
+    val d = 1.5 + 0.5
+    val e = 2.0
+    return "" + (d == e)
+  }
+}
+""", "FloatStillWorks.on")
+      assertSuccess("true", result)
+    }
+
+    // ranges at the Int limits
+    test("keeps the last value of an inclusive range ending at Int.MAX_VALUE") {
+      val result = runScript("""
+class Test {
+public:
+  static def main(args: String[]): String {
+    val r = 2147483646..2147483647
+    return "" + r.size + " " + r.toList()
+  }
+}
+""", "RangeIntMax.on")
+      assertSuccess("2 [2147483646, 2147483647]", result)
+    }
+
+    test("never reports a negative size for a range wider than Int.MAX_VALUE") {
+      val result = runScript("""
+class Test {
+public:
+  static def main(args: String[]): Boolean {
+    val r = -2000000000..2000000000
+    return r.size > 0 && !r.isEmpty
+  }
+}
+""", "RangeWide.on")
+      assertSuccess(true, result)
+    }
+  }
+}
+
+new RangeSpec().run()

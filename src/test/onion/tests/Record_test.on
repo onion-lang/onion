@@ -1,0 +1,208 @@
+import { regression.ShellSuite }
+
+class RecordSpec extends ShellSuite {
+public:
+  def this {
+    // Record type
+    test("creates record with components and getters") {
+      val result = runScript("""
+record Person(name: String, age: Int);
+class Test {
+public:
+  static def main(args: String[]): String {
+    val p = new Person("Alice", 30);
+    return p.name() + ":" + p.age();
+  }
+}
+""", "None")
+      assertSuccess("Alice:30", result)
+    }
+
+    test("supports nested records") {
+      val result = runScript("""
+record Point(x: Int, y: Int);
+record Line(start: Point, end: Point);
+class Test {
+public:
+  static def main(args: String[]): String {
+    val line = new Line(new Point(0, 0), new Point(10, 20));
+    return line.start().x() + "," + line.start().y() + "-" + line.end().x() + "," + line.end().y();
+  }
+}
+""", "None")
+      assertSuccess("0,0-10,20", result)
+    }
+
+    // Data Class functionality: equals, hashCode, toString, copy
+    // Record Data Class methods
+    test("auto-generates equals method") {
+      val result = runScript("""
+record Point(x: Int, y: Int);
+class Test {
+public:
+  static def main(args: String[]): String {
+    val p1 = new Point(1, 2);
+    val p2 = new Point(1, 2);
+    val p3 = new Point(3, 4);
+    return "" + p1.equals(p2) + "," + p1.equals(p3);
+  }
+}
+""", "None")
+      assertSuccess("true,false", result)
+    }
+
+    test("equals returns true for same instance") {
+      val result = runScript("""
+record Point(x: Int, y: Int);
+class Test {
+public:
+  static def main(args: String[]): String {
+    val p1 = new Point(1, 2);
+    return "" + p1.equals(p1);
+  }
+}
+""", "None")
+      assertSuccess("true", result)
+    }
+
+    test("equals returns false for null") {
+      val result = runScript("""
+record Point(x: Int, y: Int);
+class Test {
+public:
+  static def main(args: String[]): String {
+    val p1 = new Point(1, 2);
+    return "" + p1.equals(null);
+  }
+}
+""", "None")
+      assertSuccess("false", result)
+    }
+
+    test("equals works with object fields") {
+      val result = runScript("""
+record Person(name: String, age: Int);
+class Test {
+public:
+  static def main(args: String[]): String {
+    val p1 = new Person("Alice", 30);
+    val p2 = new Person("Alice", 30);
+    val p3 = new Person("Bob", 30);
+    return "" + p1.equals(p2) + "," + p1.equals(p3);
+  }
+}
+""", "None")
+      assertSuccess("true,false", result)
+    }
+
+    test("auto-generates hashCode method") {
+      val result = runScript("""
+record Point(x: Int, y: Int);
+class Test {
+public:
+  static def main(args: String[]): String {
+    val p1 = new Point(1, 2);
+    val p2 = new Point(1, 2);
+    return "" + (p1.hashCode() == p2.hashCode());
+  }
+}
+""", "None")
+      assertSuccess("true", result)
+    }
+
+    test("hashCode is different for different values") {
+      val result = runScript("""
+record Point(x: Int, y: Int);
+class Test {
+public:
+  static def main(args: String[]): String {
+    val p1 = new Point(1, 2);
+    val p2 = new Point(3, 4);
+    return "" + (p1.hashCode() != p2.hashCode());
+  }
+}
+""", "None")
+      assertSuccess("true", result)
+    }
+
+    test("auto-generates toString method") {
+      val result = runScript("""
+record Person(name: String, age: Int);
+class Test {
+public:
+  static def main(args: String[]): String {
+    val p = new Person("Alice", 30);
+    return p.toString();
+  }
+}
+""", "None")
+      assertSuccess("Person(name=Alice, age=30)", result)
+    }
+
+    test("toString works with multiple primitive types") {
+      val result = runScript("""
+record Data(x: Int, y: Long, z: Double, flag: Boolean);
+class Test {
+public:
+  static def main(args: String[]): String {
+    val d = new Data(42, 100L, 3.14, true);
+    return d.toString();
+  }
+}
+""", "None")
+      assertSuccess("Data(x=42, y=100, z=3.14, flag=true)", result)
+    }
+
+    test("auto-generates copy method") {
+      val result = runScript("""
+record Person(name: String, age: Int);
+class Test {
+public:
+  static def main(args: String[]): String {
+    val p1 = new Person("Alice", 30);
+    val p2 = p1.copy("Alice", 31);
+    return p2.toString();
+  }
+}
+""", "None")
+      assertSuccess("Person(name=Alice, age=31)", result)
+    }
+
+    test("copy creates new instance") {
+      val result = runScript("""
+record Point(x: Int, y: Int);
+class Test {
+public:
+  static def main(args: String[]): String {
+    val p1 = new Point(1, 2);
+    val p2 = p1.copy(1, 2);
+    return "" + (p1 === p2) + "," + p1.equals(p2);
+  }
+}
+""", "None")
+      assertSuccess("false,true", result)
+    }
+
+    test("all Data Class methods work together") {
+      val result = runScript("""
+record Person(name: String, age: Int);
+class Test {
+public:
+  static def main(args: String[]): String {
+    val p1 = new Person("Alice", 30);
+    val p2 = p1.copy("Alice", 30);
+    val p3 = p1.copy("Bob", 25);
+    val eq = p1.equals(p2);
+    val hash = p1.hashCode() == p2.hashCode();
+    val neq = !p1.equals(p3);
+    val str = p1.toString();
+    return "" + eq + "," + hash + "," + neq + "," + str;
+  }
+}
+""", "None")
+      assertSuccess("true,true,true,Person(name=Alice, age=30)", result)
+    }
+  }
+}
+
+new RecordSpec().run()

@@ -1,0 +1,75 @@
+import { regression.ShellSuite }
+
+/**
+ * Non-null assertion expr!!: strips one level of nullability, throwing
+ * NullPointerException when the value is actually null.
+ */
+class NotNullAssertionSpec extends ShellSuite {
+public:
+  def this {
+    // Non-null assertion !!
+    test("unwraps a nullable value and allows direct dereference") {
+      val result = runScript("""
+class Test {
+public:
+  static def main(args: String[]): String {
+    val maybe: String? = "hello"
+    return "" + maybe!!.length()
+  }
+}
+""", "BangDeref.on")
+      assertSuccess("5", result)
+    }
+
+    test("throws NullPointerException when the value is null") {
+      val result = runScript("""
+class Test {
+public:
+  static def len(s: String?): Int { return s!!.length() }
+  static def main(args: String[]): String {
+    try {
+      return "" + Test::len(null)
+    } catch e: NullPointerException {
+      return "NPE"
+    }
+  }
+}
+""", "BangThrows.on")
+      assertSuccess("NPE", result)
+    }
+
+    test("unwraps a nullable type variable inside a generic body") {
+      val result = runScript("""
+class Box[T] {
+  val item: T
+public:
+  def this(item: T) { this.item = item }
+  def force(): String { return this.item!!.toString() }
+}
+class Test {
+public:
+  static def main(args: String[]): String {
+    return new Box[String?]("forced").force()
+  }
+}
+""", "BangGeneric.on")
+      assertSuccess("forced", result)
+    }
+
+    test("assigns the unwrapped type") {
+      val result = runScript("""
+class Test {
+public:
+  static def main(args: String[]): String {
+    val maybe: String? = "typed"
+    val sure: String = maybe!!
+    return sure
+  }
+}
+""", "BangAssign.on")
+      assertSuccess("typed", result)
+    }
+  }
+}
+
+new NotNullAssertionSpec().run()

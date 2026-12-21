@@ -1,0 +1,23 @@
+import { regression.ShellSuite }
+
+class DecrementSpec extends ShellSuite {
+public:
+  def this {
+    // Decrement class
+    test("demonstrate decrement(--) feature") {
+      val result = runScript("""
+ class Decrement {
+ public:
+   static def main(args: String[]): Int {
+     var i = 10;
+     for ; i >= 0; i-- { }
+     return i;
+   }
+ }
+""" + "        ", "None")
+      assertSuccess(-1, result)
+    }
+  }
+}
+
+new DecrementSpec().run()

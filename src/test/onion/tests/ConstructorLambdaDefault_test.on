@@ -1,0 +1,207 @@
+import { regression.ShellSuite }
+
+/**
+ * An untyped lambda passed to a constructor whose later parameters take their defaults is
+ * typed against that constructor's parameter, as the same call on a method is (#2919).
+ */
+class ConstructorLambdaDefaultSpec extends ShellSuite {
+public:
+  def this {
+    // a lambda argument with a defaulted constructor parameter
+    test("types the lambda against the only candidate") {
+      val result = runScript("""
+class A {
+public:
+  val r: Int
+  def this(f: Int -> Int, k: Int = 1) { this.r = f(k) }
+}
+class Test {
+public:
+  static def main(args: String[]): String {
+    return "" + new A(x -> x * 2).r + "," + new A(x -> x * 2, 5).r
+  }
+}
+""", "ld.on")
+      assertSuccess("2,10", result)
+    }
+
+    test("types a lambda that follows another argument") {
+      val result = runScript("""
+class A {
+public:
+  val r: Int
+  def this(n: Int, f: Int -> Int, k: Int = 1) { this.r = n + f(k) }
+}
+class Test {
+public:
+  static def main(args: String[]): String { return "" + new A(10, x -> x * 2).r }
+}
+""", "ld2.on")
+      assertSuccess("12", result)
+    }
+
+    test("still types the lambda when an unrelated constructor has the same arity") {
+      val result = runScript("""
+class A {
+public:
+  val r: Int
+  def this(f: Int -> Int, k: Int = 1) { this.r = f(k) }
+  def this(s: String) { this.r = s.length() }
+}
+class Test {
+public:
+  static def main(args: String[]): String {
+    return "" + new A(x -> x * 2).r + "," + new A("abc").r
+  }
+}
+""", "ld3.on")
+      assertSuccess("2,3", result)
+    }
+
+    test("keeps an Object overload with more defaults for a zero-parameter lambda") {
+      val result = runScript("""
+class A {
+public:
+  val tag: String
+  def this(f: Int -> Int, k: Int = 1) { tag = "fn" + f(k) }
+  def this(o: Object, k: Int = 2, j: Int = 3) { tag = "obj" + k }
+}
+class Test {
+public:
+  static def main(args: String[]): String { return new A(() -> 5).tag }
+}
+""", "ld4.on")
+      assertSuccess("obj2", result)
+    }
+
+    test("keeps an Object overload with more defaults for a typed lambda") {
+      val result = runScript("""
+class A {
+public:
+  val tag: String
+  def this(f: (String) -> Int, k: Int = 1) { tag = "fn" + f("ab") }
+  def this(o: Object, k: Int = 2, j: Int = 3) { tag = "obj" + k + j }
+}
+class Test {
+public:
+  static def main(args: String[]): String { return new A((x: Int) -> x * 10).tag }
+}
+""", "ld5.on")
+      assertSuccess("obj23", result)
+    }
+
+    test("stays E0052 when an Object constructor takes the same call, so an annotation cannot switch constructors") {
+      val result = runScript("""
+class A {
+public:
+  def this(f: Int -> Int, k: Int = 1) { println("fn") }
+  def this(o: Object) { println("obj") }
+}
+new A(x -> x)
+""", "ld9.on")
+      assertFailure(-1, result)
+    }
+
+    test("keeps a typed lambda on the Object constructor, as on main") {
+      val result = runScript("""
+class A {
+public:
+  val tag: String
+  def this(f: Int -> Int, k: Int = 1) { tag = "fn" }
+  def this(o: Object) { tag = "obj" }
+}
+class Test {
+public:
+  static def main(args: String[]): String { return new A((x: Int) -> x).tag }
+}
+""", "ld10.on")
+      assertSuccess("obj", result)
+    }
+
+    test("stays E0052 when an Object? constructor takes the same call") {
+      val result = runScript("""
+class A {
+public:
+  def this(f: Int -> Int, k: Int = 1) { println("fn") }
+  def this(o: Object?) { println("obj?") }
+}
+new A(x -> x)
+""", "ld11.on")
+      assertFailure(-1, result)
+    }
+
+    test("stays E0052 when a type-parameter constructor instantiated at Object takes the call") {
+      val result = runScript("""
+class A[T] {
+public:
+  def this(f: Int -> Int, k: Int = 1) { println("fn") }
+  def this(o: T) { println("T") }
+}
+new A[Object](x -> x)
+""", "ld12.on")
+      assertFailure(-1, result)
+    }
+
+    test("stays E0052 when Object competes at only one of two lambda positions") {
+      val result = runScript("""
+class A {
+public:
+  def this(f: Int -> Int, g: Int -> Int, k: Int = 1) { println("fn") }
+  def this(o: Object, g: Int -> Int) { println("objfn") }
+}
+new A(x -> x, y -> y)
+""", "ld13.on")
+      assertFailure(-1, result)
+    }
+
+    test("takes the exact-arity nullable function-typed constructor, as a typed lambda does (#3514)") {
+      val result = runScript("""
+class A {
+public:
+  val r: String
+  def this(f: Int -> Int, k: Int = 1) { this.r = "default-fn" }
+  def this(g: Function1[Int, Int]?) { this.r = "nullable-fn " + g!!.call(5) }
+}
+class Test {
+public:
+  static def main(args: String[]): String { return new A(x -> x * 2).r }
+}
+""", "ld14.on")
+      assertSuccess("nullable-fn 10", result)
+    }
+
+    test("takes the exact-arity T? constructor instantiated at a function type (#3514)") {
+      val result = runScript("""
+class A[T] {
+public:
+  val r: String
+  def this(f: Int -> Int, k: Int = 1) { this.r = "default-fn" }
+  def this(o: T?) { this.r = "T?" }
+}
+class Test {
+public:
+  static def main(args: String[]): String { return new A[Function1[Int, Int]](x -> x * 2).r }
+}
+""", "ld15.on")
+      assertSuccess("T?", result)
+    }
+
+    test("keeps a typed lambda on the nullable function-typed constructor, as on main") {
+      val result = runScript("""
+class A {
+public:
+  val r: String
+  def this(f: Int -> Int, k: Int = 1) { this.r = "default-fn" }
+  def this(g: Function1[Int, Int]?) { this.r = "nullable-fn" }
+}
+class Test {
+public:
+  static def main(args: String[]): String { return new A((x: Int) -> x * 2).r }
+}
+""", "ld16.on")
+      assertSuccess("nullable-fn", result)
+    }
+  }
+}
+
+new ConstructorLambdaDefaultSpec().run()

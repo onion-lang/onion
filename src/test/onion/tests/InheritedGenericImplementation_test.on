@@ -1,0 +1,45 @@
+import { regression.ShellSuite }
+
+/** A subclass that fixes a generic superclass's type parameter inherits the superclass's
+  * implementation of a generic interface method; E0037 must not ask for a redundant override. */
+class InheritedGenericImplementationSpec extends ShellSuite {
+public:
+  def this {
+    test("accepts a subclass that inherits an interface method implemented by a generic superclass") {
+      val result = runScript("""
+interface Foo[T] {
+  def apply(x: T): T
+}
+class Base[T] conforms Foo[T] {
+public:
+  def apply(x: T): T = x
+}
+class Concrete extends Base[String] {
+}
+static def main(args: String[]): void {
+  val c: Concrete = new Concrete()
+  IO::println(c.apply("hi"))
+}
+""" + "      ", "None")
+      assert(result.succeeded())
+    }
+
+    test("still reports E0037 when the superclass implementation has a different parameter type") {
+      val result = runScript("""
+interface Foo[T] {
+  def apply(x: T): T
+}
+class Base[T] {
+public:
+  def apply(x: T): T = x
+}
+class Concrete extends Base[Int] conforms Foo[String] {
+}
+static def main(args: String[]): void { }
+""" + "      ", "None")
+      assertFailure(-1, result)
+    }
+  }
+}
+
+new InheritedGenericImplementationSpec().run()

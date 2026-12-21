@@ -1,0 +1,413 @@
+import { regression.ShellSuite }
+
+/**
+ * Tests for the Collections standard library module.
+ * Note: Tests using lambda/closure functions are commented out due to
+ * compatibility issues with static method generic inference.
+ */
+class CollectionsSpec extends ShellSuite {
+public:
+  def this {
+    // Collections module
+    // list creation
+    test("creates a list with listOf3") {
+      val result = runScript("""
+class Test {
+public:
+  static def main(args: String[]): Int {
+    val list = Colls::listOf3(1, 2, 3)
+    return list.size()
+  }
+}
+""" + "          ", "None")
+      assertSuccess(3, result)
+    }
+
+    test("creates range") {
+      val result = runScript("""
+class Test {
+public:
+  static def main(args: String[]): Int {
+    val list = Colls::range(1, 5)
+    return list.size()
+  }
+}
+""" + "          ", "None")
+      assertSuccess(4, result)
+    }
+
+    test("returns an empty list when the end is below the start") {
+      val result = runScript("""
+class Test {
+public:
+  static def main(args: String[]): Int {
+    return Colls::range(5, 0).size() + Colls::range(3, 3).size()
+  }
+}
+""" + "          ", "None")
+      assertSuccess(0, result)
+    }
+
+    test("accesses range elements") {
+      val result = runScript("""
+class Test {
+public:
+  static def main(args: String[]): Int {
+    val list = Colls::range(10, 15)
+    return list.get(2)
+  }
+}
+""" + "          ", "None")
+      assertSuccess(12, result)
+    }
+
+    test("creates range with step") {
+      val result = runScript("""
+class Test {
+public:
+  static def main(args: String[]): Int {
+    val list = Colls::rangeWithStep(0, 10, 2)
+    return list.size()
+  }
+}
+""" + "          ", "None")
+      assertSuccess(5, result)
+    }
+
+    test("stops rangeWithStep instead of wrapping past Int.MAX_VALUE") {
+      val result = runScript("""
+class Test {
+public:
+  static def main(args: String[]): Int {
+    val list = Colls::rangeWithStep(2147483600, 2147483647, 30)
+    return list.size()
+  }
+}
+""" + "          ", "None")
+      assertSuccess(2, result)
+    }
+
+    test("stops rangeWithStep instead of wrapping past Int.MIN_VALUE") {
+      val result = runScript("""
+class Test {
+public:
+  static def main(args: String[]): Int {
+    val list = Colls::rangeWithStep(-2147483600, -2147483648, -30)
+    return list.size()
+  }
+}
+""" + "          ", "None")
+      assertSuccess(2, result)
+    }
+
+    // set creation
+    test("creates a set with setOf3") {
+      val result = runScript("""
+class Test {
+public:
+  static def main(args: String[]): Int {
+    val set = Colls::setOf3("a", "b", "c")
+    return set.size()
+  }
+}
+""" + "          ", "None")
+      assertSuccess(3, result)
+    }
+
+    test("set eliminates duplicates") {
+      val result = runScript("""
+class Test {
+public:
+  static def main(args: String[]): Int {
+    val set = Colls::mutableSetOf3("a", "a", "b")
+    return set.size()
+  }
+}
+""" + "          ", "None")
+      assertSuccess(2, result)
+    }
+
+    // map creation
+    test("creates a map with mapOf") {
+      val result = runScript("""
+class Test {
+public:
+  static def main(args: String[]): Int {
+    val e1 = Colls::entry("name", "Alice")
+    val e2 = Colls::entry("city", "Tokyo")
+    val map = Colls::mapOf2(e1, e2)
+    return map.size()
+  }
+}
+""" + "          ", "None")
+      assertSuccess(2, result)
+    }
+
+    test("gets value from map") {
+      val result = runScript("""
+class Test {
+public:
+  static def main(args: String[]): String {
+    val e1 = Colls::entry("name", "Alice")
+    val map = Colls::mapOf1(e1)
+    return map.get("name")
+  }
+}
+""" + "          ", "None")
+      assertSuccess("Alice", result)
+    }
+
+    // take and drop
+    test("takes first n elements") {
+      val result = runScript("""
+class Test {
+public:
+  static def main(args: String[]): Int {
+    val list = Colls::listOf5(1, 2, 3, 4, 5)
+    val taken = Colls::take(list, 3)
+    return taken.size()
+  }
+}
+""" + "          ", "None")
+      assertSuccess(3, result)
+    }
+
+    test("drops first n elements") {
+      val result = runScript("""
+class Test {
+public:
+  static def main(args: String[]): Int {
+    val list = Colls::listOf5(1, 2, 3, 4, 5)
+    val dropped = Colls::drop(list, 2)
+    return dropped.get(0)
+  }
+}
+""" + "          ", "None")
+      assertSuccess(3, result)
+    }
+
+    // reverse and sorted
+    test("reverses a list") {
+      val result = runScript("""
+class Test {
+public:
+  static def main(args: String[]): Int {
+    val list = Colls::listOf3(1, 2, 3)
+    val reversed = Colls::reverse(list)
+    return reversed.get(0)
+  }
+}
+""" + "          ", "None")
+      assertSuccess(3, result)
+    }
+
+    test("sorts a list") {
+      val result = runScript("""
+class Test {
+public:
+  static def main(args: String[]): Int {
+    val list = Colls::listOf3(3, 1, 2)
+    val sorted = Colls::sorted(list)
+    return sorted.get(0)
+  }
+}
+""" + "          ", "None")
+      assertSuccess(1, result)
+    }
+
+    // distinct
+    test("removes duplicates") {
+      val result = runScript("""
+class Test {
+public:
+  static def main(args: String[]): Int {
+    val list = Colls::listOf6(1, 2, 2, 3, 3, 3)
+    val unique = Colls::distinct(list)
+    return unique.size()
+  }
+}
+""" + "          ", "None")
+      assertSuccess(3, result)
+    }
+
+    // concat
+    test("concatenates two lists") {
+      val result = runScript("""
+class Test {
+public:
+  static def main(args: String[]): Int {
+    val list1 = Colls::listOf2(1, 2)
+    val list2 = Colls::listOf2(3, 4)
+    val combined = Colls::concat(list1, list2)
+    return combined.size()
+  }
+}
+""" + "          ", "None")
+      assertSuccess(4, result)
+    }
+
+    // first and last
+    test("gets first element") {
+      val result = runScript("""
+class Test {
+public:
+  static def main(args: String[]): Int {
+    val list = Colls::listOf3(1, 2, 3)
+    return Colls::first(list)
+  }
+}
+""" + "          ", "None")
+      assertSuccess(1, result)
+    }
+
+    test("gets last element") {
+      val result = runScript("""
+class Test {
+public:
+  static def main(args: String[]): Int {
+    val list = Colls::listOf3(1, 2, 3)
+    return Colls::last(list)
+  }
+}
+""" + "          ", "None")
+      assertSuccess(3, result)
+    }
+
+    // size and empty checks
+    test("checks size") {
+      val result = runScript("""
+class Test {
+public:
+  static def main(args: String[]): Int {
+    val list = Colls::listOf3(1, 2, 3)
+    return Colls::size(list)
+  }
+}
+""" + "          ", "None")
+      assertSuccess(3, result)
+    }
+
+    test("checks isEmpty for non-empty list") {
+      val result = runScript("""
+class Test {
+public:
+  static def main(args: String[]): Boolean {
+    val list = Colls::listOf1(1)
+    return Colls::isEmpty(list)
+  }
+}
+""" + "          ", "None")
+      assertSuccess(false, result)
+    }
+
+    // map operations
+    test("gets keys from map") {
+      val result = runScript("""
+class Test {
+public:
+  static def main(args: String[]): Int {
+    val e1 = Colls::entry("a", 1)
+    val e2 = Colls::entry("b", 2)
+    val map = Colls::mapOf2(e1, e2)
+    val keys = Colls::keys(map)
+    return keys.size()
+  }
+}
+""" + "          ", "None")
+      assertSuccess(2, result)
+    }
+
+    test("gets values from map") {
+      val result = runScript("""
+class Test {
+public:
+  static def main(args: String[]): Int {
+    val e1 = Colls::entry("a", 1)
+    val e2 = Colls::entry("b", 2)
+    val map = Colls::mapOf2(e1, e2)
+    val vals = Colls::values(map)
+    return vals.size()
+  }
+}
+""" + "          ", "None")
+      assertSuccess(2, result)
+    }
+
+    // set operations
+    test("computes union") {
+      val result = runScript("""
+class Test {
+public:
+  static def main(args: String[]): Int {
+    val set1 = Colls::setOf3(1, 2, 3)
+    val set2 = Colls::setOf3(3, 4, 5)
+    val u = Colls::union(set1, set2)
+    return u.size()
+  }
+}
+""" + "          ", "None")
+      assertSuccess(5, result)
+    }
+
+    test("computes intersection") {
+      val result = runScript("""
+class Test {
+public:
+  static def main(args: String[]): Int {
+    val set1 = Colls::setOf3(1, 2, 3)
+    val set2 = Colls::setOf3(2, 3, 4)
+    val i = Colls::intersection(set1, set2)
+    return i.size()
+  }
+}
+""" + "          ", "None")
+      assertSuccess(2, result)
+    }
+
+    test("computes difference") {
+      val result = runScript("""
+class Test {
+public:
+  static def main(args: String[]): Int {
+    val set1 = Colls::setOf3(1, 2, 3)
+    val set2 = Colls::setOf2(2, 3)
+    val d = Colls::difference(set1, set2)
+    return d.size()
+  }
+}
+""" + "          ", "None")
+      assertSuccess(1, result)
+    }
+
+    // conversion
+    test("converts list to set") {
+      val result = runScript("""
+class Test {
+public:
+  static def main(args: String[]): Int {
+    val list = Colls::listOf6(1, 2, 2, 3, 3, 3)
+    val set = Colls::toSet(list)
+    return set.size()
+  }
+}
+""" + "          ", "None")
+      assertSuccess(3, result)
+    }
+
+    test("converts set to list") {
+      val result = runScript("""
+class Test {
+public:
+  static def main(args: String[]): Int {
+    val set = Colls::setOf3(1, 2, 3)
+    val list = Colls::toList(set)
+    return list.size()
+  }
+}
+""" + "          ", "None")
+      assertSuccess(3, result)
+    }
+  }
+}
+
+new CollectionsSpec().run()

@@ -1,0 +1,31 @@
+import { regression.ShellSuite }
+
+/** #2861: an applied interface as a type argument meets an F-bound by its type arguments,
+  * not by erasure: `Comparable[String]` is no `Comparable[Comparable[String]]`. */
+class AppliedInterfaceFBoundSpec extends ShellSuite {
+public:
+  def this {
+    // an explicit applied type argument against an F-bound
+    test("is rejected when its view of the bound's class names another type") {
+      assertFailure(-1, runScript("""class H[A extends Comparable[A]] { public: def this {} }
+def main(args: String[]): Int { val h = new H[Comparable[String]](); return 1 }
+""", "None"))
+    }
+
+    test("is accepted when the argument is its own bound's type argument") {
+      assertSuccess(1, runScript("""interface Node[A] { def me(): A }
+class Leaf conforms Node[Leaf] { public: def me(): Leaf = this }
+class H[A extends Node[A]] { public: def this {} }
+def main(args: String[]): Int { val h = new H[Leaf](); return 1 }
+""", "None"))
+    }
+
+    test("still accepts a class that is a Comparable of itself") {
+      assertSuccess(1, runScript("""class H[A extends Comparable[A]] { public: def this {} }
+def main(args: String[]): Int { val h = new H[String](); return 1 }
+""", "None"))
+    }
+  }
+}
+
+new AppliedInterfaceFBoundSpec().run()

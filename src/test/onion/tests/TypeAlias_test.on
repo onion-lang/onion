@@ -1,0 +1,124 @@
+import { regression.ShellSuite }
+
+class TypeAliasSpec extends ShellSuite {
+public:
+  def this {
+    // Type Aliases
+    // simple type alias
+    test("works with String alias") {
+      val result = runScript("""
+type MyString = String;
+class Main {
+public:
+  static def main(args: String[]): String {
+    val s: MyString = "hello";
+    return s.toUpperCase();
+  }
+}
+""", "None")
+      assertSuccess("HELLO", result)
+    }
+
+    test("works with ArrayList alias") {
+      val result = runScript("""
+type StringList = ArrayList[String];
+class Main {
+public:
+  static def main(args: String[]): String {
+    val list: StringList = new ArrayList[String]();
+    list.add("hello");
+    return list.get(0);
+  }
+}
+""", "None")
+      assertSuccess("hello", result)
+    }
+
+    // generic type alias
+    test("works with generic alias with two type parameters") {
+      val result = runScript("""
+type Pair[A, B] = HashMap[A, B];
+class Main {
+public:
+  static def main(args: String[]): String {
+    val p: Pair[String, String] = new HashMap[String, String]();
+    p.put("key", "value");
+    return p.get("key");
+  }
+}
+""", "None")
+      assertSuccess("value", result)
+    }
+
+    test("works with partially applied generic alias") {
+      val result = runScript("""
+type StringMap[V] = HashMap[String, V];
+class Main {
+public:
+  static def main(args: String[]): String {
+    val m: StringMap[JInteger] = new HashMap[String, JInteger]();
+    m.put("one", 1);
+    return m.get("one").toString();
+  }
+}
+""", "None")
+      assertSuccess("1", result)
+    }
+
+    // nullable type alias
+    test("works with nullable type alias") {
+      val result = runScript("""
+type MaybeString = String?;
+class Main {
+public:
+  static def main(args: String[]): String {
+    val s: MaybeString = null;
+    if (s == null) {
+      return "true";
+    }
+    return "false";
+  }
+}
+""", "None")
+      assertSuccess("true", result)
+    }
+
+    // function type alias
+    test("works with function type alias") {
+      val result = runScript("""
+type Predicate = String -> Boolean;
+class Main {
+public:
+  static def main(args: String[]): String {
+    val isEmpty: Predicate = (s: String) -> { s.length() == 0 };
+    if (isEmpty("")) {
+      return "true";
+    }
+    return "false";
+  }
+}
+""", "None")
+      assertSuccess("true", result)
+    }
+
+    // type alias in method parameters and return types
+    test("works in method signature") {
+      val result = runScript("""
+type Handler = String -> String;
+class Main {
+public:
+  static def apply(h: Handler, s: String): String {
+    return h(s);
+  }
+  static def main(args: String[]): String {
+    val upper: Handler = (s: String) -> { s.toUpperCase() };
+    return Main::apply(upper, "hello");
+  }
+}
+""", "None")
+      assertSuccess("HELLO", result)
+    }
+  }
+}
+
+new TypeAliasSpec().run()

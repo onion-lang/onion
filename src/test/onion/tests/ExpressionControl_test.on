@@ -1,0 +1,54 @@
+import { regression.ShellSuite }
+
+class ExpressionControlSpec extends ShellSuite {
+public:
+  def this {
+    // Expression control forms
+    test("uses if expression in val assignment") {
+      val result = runScript("""
+class IfExpressionSample {
+public:
+  static def main(args: String[]): String = {
+    val value = if true { "ok" } else { "ng" }
+    value
+  }
+}
+""" + "        ", "None")
+      assertSuccess("ok", result)
+    }
+
+    test("returns last expression in a block") {
+      val result = runScript("""
+class BlockExpressionSample {
+public:
+  static def main(args: String[]): String = {
+    val value = {
+      val base = "a"
+      base + "!"
+    }
+    value
+  }
+}
+""" + "        ", "None")
+      assertSuccess("a!", result)
+    }
+
+    test("propagates return in an if branch") {
+      val result = runScript("""
+class IfReturnSample {
+public:
+  static def main(args: String[]): String = {
+    if false {
+      return "no"
+    } else {
+      "yes"
+    }
+  }
+}
+""" + "        ", "None")
+      assertSuccess("yes", result)
+    }
+  }
+}
+
+new ExpressionControlSpec().run()

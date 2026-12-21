@@ -1,0 +1,51 @@
+import { regression.ShellSuite }
+
+// #3105: a call with named arguments to a method declared later in the class was
+// E0043 "unknown parameter name", because the later method's names were not known yet.
+class NamedArgumentLaterMethodSpec extends ShellSuite {
+public:
+  def this {
+    // Named arguments to a method declared later in the class
+    test("binds a static call by name") {
+      assertSuccess(41, runScript("""class C {
+public:
+  static def a(k: Int): Int = b(y = 1, x = k)
+  static def b(x: Int, y: Int): Int = x * 10 + y
+  static def main(args: String[]): Int = a(4)
+}
+""", "None"))
+    }
+
+    test("binds a qualified call and a block body by name") {
+      assertSuccess(41, runScript("""class C {
+public:
+  static def a(k: Int): Int { return C::b(y = 1, x = k) }
+  static def b(x: Int, y: Int): Int = x * 10 + y
+  static def main(args: String[]): Int = a(4)
+}
+""", "None"))
+    }
+
+    test("binds an instance call by name") {
+      assertSuccess(41, runScript("""class C {
+public:
+  def a(k: Int): Int = b(y = 1, x = k)
+  def b(x: Int, y: Int): Int = x * 10 + y
+  static def main(args: String[]): Int = new C().a(4)
+}
+""", "None"))
+    }
+
+    test("still rejects an unknown name") {
+      assertFailure(-1, runScript("""class C {
+public:
+  static def a(k: Int): Int = b(z = 1, x = k)
+  static def b(x: Int, y: Int): Int = x * 10 + y
+  static def main(args: String[]): Int = a(4)
+}
+""", "None"))
+    }
+  }
+}
+
+new NamedArgumentLaterMethodSpec().run()

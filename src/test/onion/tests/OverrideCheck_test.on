@@ -1,0 +1,111 @@
+import { regression.ShellSuite }
+
+class OverrideCheckSpec extends ShellSuite {
+public:
+  def this {
+    // override keyword target checking (issue #268)
+    test("rejects an override method that overrides nothing") {
+      val result = runScript("""
+class Base {
+public:
+  def foo(): Int { return 1 }
+}
+class Derived extends Base {
+public:
+  override def bar(): Int { return 2 }
+}
+class Main {
+public:
+  static def main(args: String[]): Int { return 0 }
+}
+""" + "        ", "OverrideNothing.on")
+      assertFailure(-1, result)
+    }
+
+    test("rejects an override method whose arity does not match any base method") {
+      val result = runScript("""
+class Base {
+public:
+  def foo(x: Int): Int { return x }
+}
+class Derived extends Base {
+public:
+  override def foo(): Int { return 0 }
+}
+class Main {
+public:
+  static def main(args: String[]): Int { return 0 }
+}
+""" + "        ", "OverrideWrongArity.on")
+      assertFailure(-1, result)
+    }
+
+    test("accepts a real override of a base class method") {
+      val result = runScript("""
+class Base {
+public:
+  def foo(): Int { return 1 }
+}
+class Derived extends Base {
+public:
+  override def foo(): Int { return 2 }
+}
+class Main {
+public:
+  static def main(args: String[]): Int { return new Derived().foo() }
+}
+""" + "        ", "OverrideBase.on")
+      assertSuccess(2, result)
+    }
+
+    test("accepts a real override of an interface method") {
+      val result = runScript("""
+interface Greeter {
+  def greet(): String
+}
+class Hello conforms Greeter {
+public:
+  override def greet(): String { return "hi" }
+}
+class Main {
+public:
+  static def main(args: String[]): String { return (new Hello() as Greeter).greet() }
+}
+""" + "        ", "OverrideInterface.on")
+      assertSuccess("hi", result)
+    }
+
+    test("accepts an override of a generic interface method specialized to a primitive") {
+      val result = runScript("""
+interface Box[T] {
+  def get(): T
+}
+class IntBox conforms Box[Int] {
+public:
+  override def get(): Int { return 42 }
+}
+class Main {
+public:
+  static def main(args: String[]): Int { return (new IntBox() as Box[Int]).get() }
+}
+""" + "        ", "OverrideGeneric.on")
+      assertSuccess(42, result)
+    }
+
+    test("accepts an override of java.lang.Object.toString") {
+      val result = runScript("""
+class Thing {
+public:
+  override def toString(): String { return "thing" }
+}
+class Main {
+public:
+  static def main(args: String[]): String { return new Thing().toString() }
+}
+""" + "        ", "OverrideToString.on")
+      assertSuccess("thing", result)
+    }
+  }
+}
+
+new OverrideCheckSpec().run()

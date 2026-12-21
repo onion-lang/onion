@@ -1,0 +1,81 @@
+import { regression.ShellSuite }
+
+class SynchronizedSpec extends ShellSuite {
+public:
+  def this {
+    // Synchronized statement
+    test("synchronizes on object reference") {
+      val result = runScript("""
+class Test {
+public:
+  static def main(args: String[]): Int {
+    val lock = new Object();
+    var counter: Int = 0;
+    synchronized(lock) {
+      counter = counter + 1;
+    }
+    return counter;
+  }
+}
+""", "None")
+      assertSuccess(1, result)
+    }
+
+    test("synchronizes on this") {
+      val result = runScript("""
+class Counter {
+  var value: Int = 0;
+public:
+  def increment(): Int {
+    synchronized(this) {
+      this.value = this.value + 1;
+    }
+    return this.value;
+  }
+}
+class Test {
+public:
+  static def main(args: String[]): Int {
+    val c = new Counter();
+    c.increment();
+    c.increment();
+    return c.increment();
+  }
+}
+""", "None")
+      assertSuccess(3, result)
+    }
+
+    test("synchronizes on string literal") {
+      val result = runScript("""
+class Test {
+public:
+  static def main(args: String[]): String {
+    var result: String = "";
+    synchronized("lock") {
+      result = "synchronized";
+    }
+    return result;
+  }
+}
+""", "None")
+      assertSuccess("synchronized", result)
+    }
+
+    test("rejects primitive type as lock") {
+      val result = runScript("""
+class Test {
+public:
+  static def main(args: String[]): Int {
+    synchronized(123) {
+      return 1;
+    }
+  }
+}
+""", "None")
+      assert(!result.succeeded())
+    }
+  }
+}
+
+new SynchronizedSpec().run()

@@ -1,0 +1,97 @@
+import { regression.ShellSuite }
+
+class RaggedArraySpec extends ShellSuite {
+public:
+  def this {
+    // new T[n][] (trailing empty dimensions)
+    test("allocates the outer array and leaves each row null") {
+      val result = runScript("""
+class Test1 {
+public:
+  static def main(args: String[]): Int {
+    val rows: Int[][] = new Int[3][]
+    var nulls: Int = 0
+    for var i: Int = 0; i < rows.length; i++ {
+      if rows[i] == null { nulls += 1 }
+    }
+    return rows.length * 10 + nulls
+  }
+}
+""" + "        ", "RaggedNull.on")
+      assertSuccess(33, result)
+    }
+
+    test("takes rows of different lengths") {
+      val result = runScript("""
+class Test1 {
+public:
+  static def main(args: String[]): Int {
+    val rows: Int[][] = new Int[3][]
+    for var i: Int = 0; i < 3; i++ {
+      rows[i] = new Int[i + 1]
+      rows[i][i] = i + 1
+    }
+    return rows[0].length + rows[1].length * 10 + rows[2].length * 100 + rows[2][2] * 1000
+  }
+}
+""" + "        ", "RaggedRows.on")
+      assertSuccess(3321, result)
+    }
+
+    test("infers the array type without an annotation") {
+      val result = runScript("""
+class Test1 {
+public:
+  static def main(args: String[]): Int {
+    val rows = new String[2][]
+    rows[1] = new String[1]
+    rows[1][0] = "ok"
+    return rows[1][0].length() + rows.length * 10
+  }
+}
+""" + "        ", "RaggedInfer.on")
+      assertSuccess(22, result)
+    }
+
+    test("mixes sized and empty dimensions") {
+      val result = runScript("""
+class Test1 {
+public:
+  static def main(args: String[]): Int {
+    val cube: Int[][][] = new Int[2][3][]
+    cube[1][2] = new Int[5]
+    val deep: Long[][][] = new Long[4][][]
+    deep[3] = new Long[2][]
+    var n: Int = cube.length + cube[0].length * 10 + cube[1][2].length * 100
+    if cube[0][0] == null { n += 1000 }
+    return n + deep.length * 10000 + deep[3].length * 100000
+  }
+}
+""" + "        ", "RaggedMixed.on")
+      assertSuccess(241532, result)
+    }
+
+    test("works for a nullable element type") {
+      val result = runScript("""
+class Test1 {
+public:
+  static def main(args: String[]): Int {
+    val rows: String?[][] = new String?[2][]
+    rows[0] = new String?[3]
+    if rows[0][1] == null { return rows[0].length } else { return -1 }
+  }
+}
+""" + "        ", "RaggedNullable.on")
+      assertSuccess(3, result)
+    }
+
+    test("rejects a size after an empty dimension") {
+      val result = runScript("""
+val rows = new Int[][3]
+""" + "        ", "RaggedBad.on")
+      assertFailure(-1, result)
+    }
+  }
+}
+
+new RaggedArraySpec().run()

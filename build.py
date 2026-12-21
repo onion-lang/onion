@@ -146,11 +146,13 @@ def main():
             run("java", "--limit-modules", "java.base", "-cp", dist / "onion.jar",
                 "onion.tools.OnionJar", "cfM", OUT / "onion-dist.zip", "-C", dist, ".")
         if args.task in ("test-onion", "test"):
-            run("java", "-Xss16m", "-cp", dist / "onion.jar", "onion.tools.OnionCli",
+            run("java", "-Xss16m", "-cp", cp([dist / "onion.jar", *dependencies("jdbc", args.offline)]),
+                "onion.tools.OnionCli",
                 "test", "--report-xml", OUT / "onion-tests.xml", cwd=ROOT / "src/test/onion")
         if args.task in ("test-java", "test"):
             run_tests(Path("src/test"), work / "tests",
-                      [dist / "onion.jar", *libs, *dependencies("test", args.offline)])
+                      [dist / "onion.jar", *libs, *dependencies("jdbc", args.offline),
+                       *dependencies("test", args.offline)])
         if args.task in ("test-llm", "test"):
             test_llm(work, dist / "onion.jar", args.offline)
 

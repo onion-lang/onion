@@ -1,0 +1,121 @@
+import { regression.ShellSuite }
+
+/**
+ * Regression tests for issue #296: a block used as an EXPRESSION value
+ * (a `val x = { ... }` block-expression, or a `select` `case P: { ... }` body)
+ * failed to parse when a control-flow statement (if/while/foreach) appeared
+ * before the trailing value expression.
+ */
+class BlockExpressionControlFlowSpec extends ShellSuite {
+public:
+  def this {
+    // Block-as-expression with a control-flow statement before the trailing value
+    test("accepts an if statement before the trailing expression in a val block-expression") {
+      val result = runScript("""
+class BlockExprIf {
+public:
+  static def main(args: String[]): Int {
+    val y = {
+      var x = 0
+      if true { x = 5 }
+      x + 5
+    }
+    return y
+  }
+}
+""" + "        ", "None")
+      assertSuccess(10, result)
+    }
+
+    test("accepts a while statement before the trailing expression in a val block-expression") {
+      val result = runScript("""
+class BlockExprWhile {
+public:
+  static def main(args: String[]): Int {
+    val y = {
+      var x = 0
+      while x < 3 { x = x + 1 }
+      x + 100
+    }
+    return y
+  }
+}
+""" + "        ", "None")
+      assertSuccess(103, result)
+    }
+
+    test("accepts a foreach statement before the trailing expression in a val block-expression") {
+      val result = runScript("""
+class BlockExprForeach {
+public:
+  static def main(args: String[]): Int {
+    val y = {
+      var s = 0
+      foreach i: Int in [1, 2, 3] { s = s + i }
+      s * 10
+    }
+    return y
+  }
+}
+""" + "        ", "None")
+      assertSuccess(60, result)
+    }
+
+    test("accepts a control-flow statement before the trailing value in a select case body") {
+      val result = runScript("""
+class SelectCaseBlock {
+public:
+  static def main(args: String[]): Int {
+    val n = 2
+    val r = select n {
+      case 2: {
+        var x = 0
+        if true { x = 10 }
+        x + 5
+      }
+      else: 0
+    }
+    return r
+  }
+}
+""" + "        ", "None")
+      assertSuccess(15, result)
+    }
+
+    test("still accepts a block-expression with only simple statements") {
+      val result = runScript("""
+class BlockExprSimple {
+public:
+  static def main(args: String[]): Int {
+    val y = {
+      var x = 5
+      x + 5
+    }
+    return y
+  }
+}
+""" + "        ", "None")
+      assertSuccess(10, result)
+    }
+
+    test("still accepts an ordinary statement-position block containing control flow") {
+      val result = runScript("""
+class StatementBlock {
+public:
+  static def main(args: String[]): Int {
+    var out: Int = 0
+    {
+      var x = 0
+      if true { x = 5 }
+      out = x
+    }
+    return out
+  }
+}
+""" + "        ", "None")
+      assertSuccess(5, result)
+    }
+  }
+}
+
+new BlockExpressionControlFlowSpec().run()

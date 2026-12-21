@@ -1,0 +1,174 @@
+import { regression.ShellSuite }
+
+class ExpressionOrientedSpec extends ShellSuite {
+public:
+  def this {
+    // Expression-oriented synchronized
+    test("returns Int value from synchronized body") {
+      val result = runScript("""
+class Test {
+public:
+  static def main(args: String[]): Int {
+    val lock = new Object();
+    val x: Int = synchronized(lock) { 42 };
+    return x;
+  }
+}
+""", "None")
+      assertSuccess(42, result)
+    }
+
+    test("returns String value from synchronized body") {
+      val result = runScript("""
+class Test {
+public:
+  static def main(args: String[]): String {
+    val lock = new Object();
+    val s: String = synchronized(lock) { "hello" };
+    return s;
+  }
+}
+""", "None")
+      assertSuccess("hello", result)
+    }
+
+    test("returns value from nested synchronized") {
+      val result = runScript("""
+class Test {
+public:
+  static def main(args: String[]): Int {
+    val lock1 = new Object();
+    val lock2 = new Object();
+    val x: Int = synchronized(lock1) {
+      synchronized(lock2) { 100 }
+    };
+    return x;
+  }
+}
+""", "None")
+      assertSuccess(100, result)
+    }
+
+    test("returns result of expression in synchronized body") {
+      val result = runScript("""
+class Test {
+public:
+  static def main(args: String[]): Int {
+    val lock = new Object();
+    var counter: Int = 10;
+    val result: Int = synchronized(lock) { counter + 5 };
+    return result;
+  }
+}
+""", "None")
+      assertSuccess(15, result)
+    }
+
+    test("returns Long value from synchronized body") {
+      val result = runScript("""
+class Test {
+public:
+  static def main(args: String[]): Long {
+    val lock = new Object();
+    val x: Long = synchronized(lock) { 123456789L };
+    return x;
+  }
+}
+""", "None")
+      assertSuccess(123456789L, result)
+    }
+
+    test("synchronized as statement still works") {
+      val result = runScript("""
+class Test {
+public:
+  static def main(args: String[]): Int {
+    val lock = new Object();
+    var counter: Int = 0;
+    synchronized(lock) {
+      counter = counter + 1;
+    }
+    return counter;
+  }
+}
+""", "None")
+      assertSuccess(1, result)
+    }
+
+    // Expression-oriented loops
+    test("while expression as statement") {
+      val result = runScript("""
+class Test {
+public:
+  static def main(args: String[]): Int {
+    var counter: Int = 0
+    while counter < 3 {
+      counter = counter + 1
+    }
+    return counter
+  }
+}
+""", "None")
+      assertSuccess(3, result)
+    }
+
+    test("for expression as statement") {
+      val result = runScript("""
+class Test {
+public:
+  static def main(args: String[]): Int {
+    var sum: Int = 0
+    var i: Int = 1
+    while i <= 5 {
+      sum = sum + i
+      i = i + 1
+    }
+    return sum
+  }
+}
+""", "None")
+      assertSuccess(15, result)
+    }
+
+    test("foreach expression as statement") {
+      val result = runScript("""
+class Test {
+public:
+  static def main(args: String[]): String {
+    val list: List[String] = ["A", "B", "C"]
+    var result: String = ""
+    foreach s:String in list {
+      result = result + s
+    }
+    return result
+  }
+}
+""", "None")
+      assertSuccess("ABC", result)
+    }
+
+    test("nested while loops") {
+      val result = runScript("""
+class Test {
+public:
+  static def main(args: String[]): Int {
+    var total: Int = 0
+    var i: Int = 0
+    while i < 3 {
+      var j: Int = 0
+      while j < 2 {
+        total = total + 1
+        j = j + 1
+      }
+      i = i + 1
+    }
+    return total
+  }
+}
+""", "None")
+      assertSuccess(6, result)
+    }
+  }
+}
+
+new ExpressionOrientedSpec().run()

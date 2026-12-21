@@ -1,0 +1,81 @@
+import { regression.ShellSuite }
+
+/**
+ * Issue #260: assigning a lambda to a function type whose result is exactly
+ * `Object` must succeed. Return-type inference re-specializes the closure's
+ * result (e.g. Object -> Int), but because generic type arguments are invariant
+ * the resulting `Function1[String, Int]` must still be usable where the declared
+ * `Function1[String, Object]` target is expected.
+ */
+class FunctionObjectResultSpec extends ShellSuite {
+public:
+  def this {
+    // Function type with an Object result
+    test("accepts a primitive-returning lambda for a Function1[String, Object] target") {
+      val result = runScript("""
+class ObjResultPrimitive {
+public:
+  static def main(args: String[]): String {
+    val f: Function1[String, Object] = (s: String) -> 42
+    return f.call("x").toString()
+  }
+}
+""", "ObjResultPrimitive.on")
+      assertSuccess("42", result)
+    }
+
+    test("accepts a String-returning lambda for a Function1[String, Object] target") {
+      val result = runScript("""
+class ObjResultString {
+public:
+  static def main(args: String[]): String {
+    val g: Function1[String, Object] = (s: String) -> s + "!"
+    return g.call("y").toString()
+  }
+}
+""", "ObjResultString.on")
+      assertSuccess("y!", result)
+    }
+
+    test("still allows widening to a concrete reference supertype (CharSequence)") {
+      val result = runScript("""
+class ResultCharSequence {
+public:
+  static def main(args: String[]): String {
+    val h: Function1[String, CharSequence] = (s: String) -> s + "!"
+    return h.call("z").toString()
+  }
+}
+""", "ResultCharSequence.on")
+      assertSuccess("z!", result)
+    }
+
+    test("still allows boxing widening to Number") {
+      val result = runScript("""
+class ResultNumber {
+public:
+  static def main(args: String[]): String {
+    val n: Function1[String, Number] = (s: String) -> 7
+    return n.call("w").toString()
+  }
+}
+""", "ResultNumber.on")
+      assertSuccess("7", result)
+    }
+
+    test("still rejects a genuinely incompatible concrete result type") {
+      val result = runScript("""
+class BadResult {
+public:
+  static def main(args: String[]): String {
+    val bad: Function1[String, Number] = (s: String) -> s + "!"
+    return "no"
+  }
+}
+""", "BadResult.on")
+      assertFailure(-1, result)
+    }
+  }
+}
+
+new FunctionObjectResultSpec().run()

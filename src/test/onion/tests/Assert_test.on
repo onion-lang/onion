@@ -1,0 +1,296 @@
+import { regression.ShellSuite }
+
+class AssertSpec extends ShellSuite {
+public:
+  def this {
+    // Assert module
+    // equals
+    test("passes for equal strings") {
+      val result = runScript("""
+class Test {
+public:
+  static def main(args: String[]): String {
+    Assert::equals("hello", "hello");
+    return "passed";
+  }
+}
+""", "None")
+      assertSuccess("passed", result)
+    }
+
+    test("passes for equal integers") {
+      val result = runScript("""
+class Test {
+public:
+  static def main(args: String[]): String {
+    Assert::equals(42, 42);
+    return "passed";
+  }
+}
+""", "None")
+      assertSuccess("passed", result)
+    }
+
+    test("names both types when unequal values print the same (#3634)") {
+      val result = runScript("""
+class Test {
+public:
+  static def main(args: String[]): String {
+    val total: Long = 6L
+    try { Assert::equals(6, total) } catch e: AssertionError { return e.getMessage() }
+    return "no error"
+  }
+}
+""", "None")
+      assertSuccess("Expected <6> (Integer) but was <6> (Long)", result)
+    }
+
+    test("keeps the plain message when the values print differently (#3634)") {
+      val result = runScript("""
+class Test {
+public:
+  static def main(args: String[]): String {
+    try { Assert::equals(3, 2) } catch e: AssertionError { return e.getMessage() }
+    return "no error"
+  }
+}
+""", "None")
+      assertSuccess("Expected <3> but was <2>", result)
+    }
+
+    test("throws for unequal values") {
+      val result = runScript("""
+import { java.lang.AssertionError; }
+class Test {
+public:
+  static def main(args: String[]): String {
+    try {
+      Assert::equals("a", "b");
+      return "no error";
+    } catch e: AssertionError {
+      return "caught";
+    }
+  }
+}
+""", "None")
+      assertSuccess("caught", result)
+    }
+
+    test("passes for both null") {
+      val result = runScript("""
+class Test {
+public:
+  static def main(args: String[]): String {
+    val a: String = null;
+    val b: String = null;
+    Assert::equals(a, b);
+    return "passed";
+  }
+}
+""", "None")
+      assertSuccess("passed", result)
+    }
+
+    // notEquals
+    test("passes for different values") {
+      val result = runScript("""
+class Test {
+public:
+  static def main(args: String[]): String {
+    Assert::notEquals("a", "b");
+    return "passed";
+  }
+}
+""", "None")
+      assertSuccess("passed", result)
+    }
+
+    test("throws for equal values") {
+      val result = runScript("""
+import { java.lang.AssertionError; }
+class Test {
+public:
+  static def main(args: String[]): String {
+    try {
+      Assert::notEquals("same", "same");
+      return "no error";
+    } catch e: AssertionError {
+      return "caught";
+    }
+  }
+}
+""", "None")
+      assertSuccess("caught", result)
+    }
+
+    // notNull
+    test("passes for non-null value") {
+      val result = runScript("""
+class Test {
+public:
+  static def main(args: String[]): String {
+    Assert::notNull("value");
+    return "passed";
+  }
+}
+""", "None")
+      assertSuccess("passed", result)
+    }
+
+    test("throws for null value") {
+      val result = runScript("""
+import { java.lang.AssertionError; }
+class Test {
+public:
+  static def main(args: String[]): String {
+    try {
+      val x: String = null;
+      Assert::notNull(x);
+      return "no error";
+    } catch e: AssertionError {
+      return "caught";
+    }
+  }
+}
+""", "None")
+      assertSuccess("caught", result)
+    }
+
+    // isNull
+    test("passes for null value") {
+      val result = runScript("""
+class Test {
+public:
+  static def main(args: String[]): String {
+    val x: String = null;
+    Assert::isNull(x);
+    return "passed";
+  }
+}
+""", "None")
+      assertSuccess("passed", result)
+    }
+
+    test("throws for non-null value") {
+      val result = runScript("""
+import { java.lang.AssertionError; }
+class Test {
+public:
+  static def main(args: String[]): String {
+    try {
+      Assert::isNull("not null");
+      return "no error";
+    } catch e: AssertionError {
+      return "caught";
+    }
+  }
+}
+""", "None")
+      assertSuccess("caught", result)
+    }
+
+    // isTrue
+    test("passes for true condition") {
+      val result = runScript("""
+class Test {
+public:
+  static def main(args: String[]): String {
+    Assert::isTrue(1 < 2);
+    return "passed";
+  }
+}
+""", "None")
+      assertSuccess("passed", result)
+    }
+
+    test("throws for false condition") {
+      val result = runScript("""
+import { java.lang.AssertionError; }
+class Test {
+public:
+  static def main(args: String[]): String {
+    try {
+      Assert::isTrue(1 > 2);
+      return "no error";
+    } catch e: AssertionError {
+      return "caught";
+    }
+  }
+}
+""", "None")
+      assertSuccess("caught", result)
+    }
+
+    // isFalse
+    test("passes for false condition") {
+      val result = runScript("""
+class Test {
+public:
+  static def main(args: String[]): String {
+    Assert::isFalse(1 > 2);
+    return "passed";
+  }
+}
+""", "None")
+      assertSuccess("passed", result)
+    }
+
+    test("throws for true condition") {
+      val result = runScript("""
+import { java.lang.AssertionError; }
+class Test {
+public:
+  static def main(args: String[]): String {
+    try {
+      Assert::isFalse(1 < 2);
+      return "no error";
+    } catch e: AssertionError {
+      return "caught";
+    }
+  }
+}
+""", "None")
+      assertSuccess("caught", result)
+    }
+
+    // fail
+    test("always throws") {
+      val result = runScript("""
+import { java.lang.AssertionError; }
+class Test {
+public:
+  static def main(args: String[]): String {
+    try {
+      Assert::fail("intentional failure");
+      return "no error";
+    } catch e: AssertionError {
+      return "caught";
+    }
+  }
+}
+""", "None")
+      assertSuccess("caught", result)
+    }
+
+    // custom messages
+    test("uses custom message in equals") {
+      val result = runScript("""
+import { java.lang.AssertionError; }
+class Test {
+public:
+  static def main(args: String[]): String {
+    try {
+      Assert::equals("a", "b", "custom message");
+      return "no error";
+    } catch e: AssertionError {
+      return e.getMessage();
+    }
+  }
+}
+""", "None")
+      assertSuccess("custom message", result)
+    }
+  }
+}
+
+new AssertSpec().run()

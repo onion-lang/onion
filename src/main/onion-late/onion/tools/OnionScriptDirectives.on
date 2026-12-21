@@ -1,0 +1,266 @@
+module onion.tools
+
+import {
+  java.io.PrintStream
+  java.nio.charset.Charset
+  java.nio.charset.StandardCharsets
+  java.nio.file.Files
+  java.nio.file.Path
+  java.nio.file.Paths
+  java.util.ArrayList
+  java.util.HashMap
+  java.util.HashSet
+  scala.jdk.javaapi.CollectionConverters
+  onion.tools.project.Dependency
+  onion.tools.project.DependencyVersion
+  onion.tools.project.ProjectFailure
+  onion.tools.project.ProjectInOnion
+}
+
+/** A `using dep` value, the file it is in and the 1-based position it was written at. */
+record DeclaredDependency(dependency: Dependency, file: String, line: Int, column: Int)
+
+/** One file's declarations and repositories, or the first directive it could not accept. */
+record DirectiveFileScan(declared: List[DeclaredDependency], repositories: List[String], error: ScriptDirectives.DirectiveError?)
+
+/** A declaration naming a module that `previous` declared at another version. */
+record DirectiveConflict(previous: DeclaredDependency, conflicting: DeclaredDependency)
+
+/**
+ * What a script's `//> using` directives mean, and the classpath they add
+ * (docs/design/self-hosting-cli.md). `ScriptDirectives` and `ScriptDependencies` stay as the
+ * Scala entry points for their callers; where a directive may stand and how a line splits is
+ * `ScriptDirectiveScanner`'s (a stage 0 source).
+ *
+ * Every answer that is one of two things is an `Object`: the Scala side turns it into an `Either`.
+ */
+final class OnionScriptDirectives conforms ScriptDirectiveRules, ScriptClasspaths {
+  /**
+   * One file's directives, every check applied except the one between declarations (two
+   * versions of a module), which `parse` and `parseAll` apply over their own scope. What a
+   * value means is checked in file order, before the scanner's own problem.
+   */
+  static def scanFile(file: String, text: String): DirectiveFileScan {
+    val scanned = ScriptDirectiveScanner::scan(text)
+    val declared = new ArrayList[DeclaredDependency]()
+    val repositories = new ArrayList[String]()
+    foreach directive in scanned.directives() {
+      val line = directive.line()
+      foreach value in directive.values() {
+        if ScriptDirectiveScanner::dependencyKey(directive.key()) {
+          val parsed = dependencyOf(value.text())
+          if parsed is String { return failedScan(line, value.column(), parsed as String) }
+          declared.add(new DeclaredDependency(parsed as Dependency, file, line, value.column()))
+        } else {
+          if !ProjectInOnion::manifest().validRepository(value.text()) {
+            return failedScan(line, value.column(),
+              "Invalid repository URL: " + value.text() + " (expected an absolute http, https or file URL)")
+          }
+          if !repositories.contains(value.text()) { repositories.add(value.text()) }
+        }
+      }
+    }
+    val problem: DirectiveProblem? = scanned.problem()
+    if problem != null {
+      return failedScan(problem!!.line(), problem!!.column(), problem!!.message())
+    }
+    return new DirectiveFileScan(declared, repositories, null)
+  }
+
+  static def failedScan(line: Int, column: Int, message: String): DirectiveFileScan =
+    new DirectiveFileScan(new ArrayList[DeclaredDependency](), new ArrayList[String](),
+      new ScriptDirectives.DirectiveError(line, column, message))
+
+  /** `group:artifact:version` with an exact version: a `Dependency`, or the message saying what is wrong. */
+  static def dependencyOf(value: String): Object {
+    if value.contains("::") {
+      return "Invalid dependency coordinate: " + value + " (`::` is scala-cli's Scala cross-version form; " +
+        "an Onion script names the full artifact, e.g. \"org.example:lib_3:1.0.0\")"
+    }
+    val parts = value.split(":", -1)
+    if parts.length != 3 || parts[0].isEmpty() || parts[1].isEmpty() || parts[2].isEmpty() {
+      return "Invalid dependency coordinate: " + value + " (expected \"group:artifact:version\")"
+    }
+    // The rule `onion.toml` applies too.
+    if !DependencyVersion::isExact(parts[2]) {
+      return "Dependency version must be exact: " + value + " (no ranges, no `latest`, no `+`)"
+    }
+    return new Dependency(parts[0], parts[1], parts[2])
+  }
+
+  static def moduleKey(d: Dependency): String = d.group() + ":" + d.artifact()
+
+  /** The first declaration naming a module already declared at another version, with that earlier one. */
+  static def firstConflict(declared: List[DeclaredDependency]): DirectiveConflict? {
+    val byModule = new HashMap[String, DeclaredDependency]()
+    foreach d in declared {
+      val key = moduleKey(d.dependency())
+      val previous: DeclaredDependency? = byModule.get(key)
+      if previous == null {
+        byModule.put(key, d)
+      } else if previous!!.dependency().version() != d.dependency().version() {
+        return new DirectiveConflict(previous!!, d)
+      }
+    }
+    return null
+  }
+
+  static def declaredTwice(previous: Dependency, dependency: Dependency): String =
+    moduleKey(dependency) + " is declared twice, at " + previous.version() + " and " + dependency.version()
+
+  /** Each module once, in first-declaration order (callers have ruled out conflicts). */
+  static def directivesOf(declared: List[DeclaredDependency], repositories: List[String]): ScriptDirectives.Directives {
+    val seen = new HashSet[String]()
+    val dependencies = new ArrayList[Dependency]()
+    foreach d in declared {
+      if seen.add(moduleKey(d.dependency())) { dependencies.add(d.dependency()) }
+    }
+    return new ScriptDirectives.Directives(CollectionConverters::asScala(dependencies).toSeq(),
+      CollectionConverters::asScala(repositories).toSeq())
+  }
+
+  static def charsetOf(name: String): Charset {
+    try {
+      return Charset::forName(name)
+    } catch e: Exception {
+      return StandardCharsets::UTF_8
+    }
+  }
+
+  static def cacheFile(directives: ScriptDirectives.Directives, cacheDir: Path?): Path? {
+    if cacheDir == null { return null }
+    return ScriptClasspathCache::file(cacheDir!!, keyOf(directives))
+  }
+
+  static def keyOf(directives: ScriptDirectives.Directives): String {
+    val coordinates = new ArrayList[String]()
+    foreach d in CollectionConverters::asJava(directives.dependencies()) { coordinates.add((d as Dependency).render()) }
+    val repositories = new ArrayList[String]()
+    foreach r in CollectionConverters::asJava(directives.repositories()) { repositories.add(r as String) }
+    return ScriptClasspathCache::key(coordinates, repositories)
+  }
+
+public:
+  def this {}
+
+  /** A `ScriptDirectives.Directives`, or the `ScriptDirectives.DirectiveError`. */
+  def parse(text: String): Object {
+    val scan = scanFile("", text)
+    val error: ScriptDirectives.DirectiveError? = scan.error()
+    if error != null { return error!! }
+    // A second version of the same module is a contradiction, not a preference; say so
+    // rather than letting the resolver pick one.
+    val conflict: DirectiveConflict? = firstConflict(scan.declared())
+    if conflict != null {
+      val conflicting = conflict!!.conflicting()
+      return new ScriptDirectives.DirectiveError(conflicting.line(), conflicting.column(),
+        declaredTwice(conflict!!.previous().dependency(), conflicting.dependency()))
+    }
+    return directivesOf(scan.declared(), scan.repositories())
+  }
+
+  /**
+   * The union of several sources' directives (a `ScriptDirectives.Directives`), or the error
+   * rendered like a compiler diagnostic. Two versions of one module are an error wherever the
+   * two declarations are; it names the second one's file and position, and the first's file
+   * when that is another one.
+   */
+  def parseAll(files: List[String], texts: List[String]): Object {
+    val declared = new ArrayList[DeclaredDependency]()
+    val repositories = new ArrayList[String]()
+    for var i: Int = 0; i < files.size(); i++ {
+      val scan = scanFile(files[i], texts[i])
+      val error: ScriptDirectives.DirectiveError? = scan.error()
+      if error != null { return error!!.render(files[i]) }
+      declared.addAll(scan.declared())
+      foreach r in scan.repositories() {
+        if !repositories.contains(r) { repositories.add(r) }
+      }
+    }
+    val conflict: DirectiveConflict? = firstConflict(declared)
+    if conflict != null {
+      val previous = conflict!!.previous()
+      val conflicting = conflict!!.conflicting()
+      val dependency = conflicting.dependency()
+      val message = if previous.file() == conflicting.file() {
+        declaredTwice(previous.dependency(), dependency)
+      } else {
+        moduleKey(dependency) + " is declared at " + previous.dependency().version() + " in " + previous.file() +
+          " and at " + dependency.version() + " here"
+      }
+      return new ScriptDirectives.DirectiveError(conflicting.line(), conflicting.column(), message).render(conflicting.file())
+    }
+    return directivesOf(declared, repositories)
+  }
+
+  /**
+   * The jars the directives of `files` add (a `List[String]`), or the error to print. Files that
+   * cannot be read add nothing (the compiler reports them).
+   */
+  def classpathForSources(files: List[String], encoding: String, progress: PrintStream): Object {
+    val names = new ArrayList[String]()
+    val texts = new ArrayList[String]()
+    val charset = charsetOf(encoding)
+    foreach file in files {
+      try {
+        val text = new String(Files::readAllBytes(Paths::get(file)), charset)
+        names.add(file)
+        texts.add(text)
+      } catch e: Exception {
+      }
+    }
+    val merged = parseAll(names, texts)
+    if merged is String { return merged }
+    val directives = merged as ScriptDirectives.Directives
+    if directives.isEmpty() { return new ArrayList[String]() }
+    val resolved = resolve(directives, ScriptClasspathCache::directory() as Path, progress)
+    if resolved is String {
+      // Name the files that asked for something: they are where the fix goes.
+      val declaring = new ArrayList[String]()
+      for var i: Int = 0; i < names.size(); i++ {
+        val one = parse(texts[i])
+        if one is ScriptDirectives.Directives {
+          if !(one as ScriptDirectives.Directives).isEmpty() { declaring.add(names[i]) }
+        }
+      }
+      return String::join(", ", declaring) + ": error: " + (resolved as String)
+    }
+    return resolved
+  }
+
+  /**
+   * The jars `directives` resolve to (a `List[String]`), through the cache under `cacheDir` when
+   * there is one (it may be null), or the resolver's message. Download progress is drawn on
+   * `progress` unless it is null.
+   */
+  def resolve(directives: ScriptDirectives.Directives, cacheDir: Path, progress: PrintStream): Object {
+    val file: Path? = cacheFile(directives, cacheDir)
+    if file != null {
+      val hit: List[String]? = ScriptClasspathCache::read(file!!)
+      if hit != null { return hit!! }
+    }
+    val dependencies = new ArrayList[Dependency]()
+    foreach d in CollectionConverters::asJava(directives.dependencies()) { dependencies.add(d as Dependency) }
+    val repositories = new ArrayList[String]()
+    foreach r in CollectionConverters::asJava(directives.repositories()) { repositories.add(r as String) }
+    try {
+      val resolved = ProjectInOnion::running().resolve(dependencies, repositories, progress, new ArrayList[Dependency]())
+      val jars = new ArrayList[String]()
+      foreach p in CollectionConverters::asJava(resolved.classpath()) { jars.add((p as Path).toAbsolutePath().toString()) }
+      if file != null { ScriptClasspathCache::write(file!!, jars) }
+      return jars
+    } catch failure: ProjectFailure {
+      return failure.error().message()
+    }
+  }
+
+  /** The cached jars for `directives`, or null: reads one small file, never the network. */
+  def cached(directives: ScriptDirectives.Directives, cacheDir: Path): List[String] {
+    val file: Path? = cacheFile(directives, cacheDir)
+    val none: List[String]? = null
+    if file == null { return none as List[String] }
+    return ScriptClasspathCache::read(file!!) as List[String]
+  }
+
+  def cacheKey(directives: ScriptDirectives.Directives): String = keyOf(directives)
+}

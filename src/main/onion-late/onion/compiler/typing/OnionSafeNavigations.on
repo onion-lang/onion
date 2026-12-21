@@ -19,8 +19,7 @@ import {
  *               `x`, then rebuilt as a safe call (#3007)
  *   named args  `x?.m(b = 1)`, and `p?.copy(..)` on a record
  *
- * It answers as `SafeNavigationTypingSupport` does, the Scala code that stays as the
- * stand-in for a compiler built without this class (docs/design/self-hosting-bootstrap.md).
+ * `MethodCallTyping` reaches it through the `SafeNavigations` trait.
  */
 final class OnionSafeNavigations conforms SafeNavigations {
   val host: MemberSelectionHost

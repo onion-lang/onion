@@ -47,7 +47,7 @@ private[compiler] final class CallableValueCallSupport(
     // A nullable local/field whose inner type is a genuinely callable value
     // (e.g. `f: Function1[A, B]?`) is dereferenced by `f(x)` exactly like the
     // equivalent explicit `f.call(x)`, which already reports NULLABLE_MEMBER_ACCESS
-    // via MethodTargetTypingSupport.normalizeMethodCallTarget -- mirror that here
+    // via MethodCallTyping.normalizeMethodCallTarget -- mirror that here
     // instead of silently falling through to a misleading "method not found".
     def reportNullable(nullable: NullableType): MethodFallbackLookup[Term] = {
       bodyContext.report(NULLABLE_MEMBER_ACCESS, node, nullable.displayName)

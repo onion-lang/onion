@@ -9,9 +9,8 @@ import scala.jdk.javaapi.CollectionConverters
 
 /**
  * Access rules, the receiver of a method call, and `expr.name` member selection, written in
- * Onion (`OnionMemberAccess.on`). The Scala classes (`MemberAccess`,
- * `MethodTargetTypingSupport`, `MemberSelectionTypingSupport`) keep their signatures and
- * hand the work to the Onion classes.
+ * Onion (`OnionMemberAccess.on`). `MemberAccess` and `MethodCallTyping` hand the work to
+ * the Onion classes.
  */
 object MemberAccesses {
   private val rulesClass = LateClass.load("onion.compiler.typing.OnionAccessRules")
@@ -112,3 +111,9 @@ final class MemberSelectionTypingHost(calls: MethodCallTyping) {
     TypeSubst.result(typ, classSubst, Map.empty)
   }
 }
+
+/** The receiver a method is looked up on, and the type to look it up in. */
+private[typing] final case class ResolvedMethodTarget(
+  term: Term,
+  targetType: ObjectType
+)

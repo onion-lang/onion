@@ -22,11 +22,11 @@ final class UnqualifiedHost private[typing] (
   bodyContext: TypingBodyContext,
   calls: MethodCallTyping,
   fallback: MethodCallFallbackSupport,
-  staticCalls: StaticMethodCallSupport
+  staticCalls: StaticCalls
 ) {
   private val overloadSupport = new CallOverloadSupport(calls.typing, calls)
   private val callableValueCallSupport = new CallableValueCallSupport(bodyContext, calls)
-  private val staticImportMethodCallSupport = new StaticImportMethodCallSupport(bodyContext, calls)
+  private val staticImports: StaticImportCalls = MethodCallParts.staticImportCalls(calls, bodyContext)
 
   private def one(term: Term): Array[Object] = Array[Object](term)
   private def lookup(found: MethodFallbackLookup[Term]): Array[Object] = found match {
@@ -141,12 +141,12 @@ final class UnqualifiedHost private[typing] (
 
   // The fallbacks
   def resolveStaticImport(node: AST.UnqualifiedMethodCall, params: Array[Term], expected: Type, context: LocalContext): Array[Object] =
-    lookup(staticImportMethodCallSupport.resolveStaticImportMethodCall(node, params, expected, context))
+    lookup(staticImports.resolveStaticImportMethodCall(node, params, expected, context).asInstanceOf[MethodFallbackLookup[Term]])
   def resolveCallableValue(node: AST.UnqualifiedMethodCall, params: Array[Term], context: LocalContext, expected: Type): Array[Object] =
     lookup(callableValueCallSupport.resolveCallableValue(node, params, context, expected))
   /** `null`: no sole imported type; `[null]`: reported; `[type, typedArgs]`: call it as `type::name(..)`. */
   def soleImportedTypeFor(node: AST.UnqualifiedMethodCall, context: LocalContext, expected: Type, indices: AnyRef): Array[Object] =
-    staticImportMethodCallSupport.soleImportedTypeFor(node, context, expected, indices.asInstanceOf[Set[Int]]) match {
+    staticImports.soleImportedTypeFor(node, context, expected, indices).asInstanceOf[Option[Option[(ClassType, Array[Term])]]] match {
       case None => null
       case Some(None) => Array[Object](null)
       case Some(Some((typeRef, typedArgs))) => Array[Object](typeRef, typedArgs)
@@ -160,8 +160,8 @@ final class UnqualifiedHost private[typing] (
   def staticCallWithClosures(node: AST.UnqualifiedMethodCall, target: ClassType, context: LocalContext, expected: Type,
                              indices: AnyRef, typedArgs: Array[Term]): Term =
     staticCalls.typeStaticCallWithBidirectionalInferenceCore(
-      node, node.name, node.args, node.typeArgs, target, context, expected, indices.asInstanceOf[Set[Int]], typedArgs
-    ).orNull
+      node, node.name, node.args, node.typeArgs, target, context, expected, indices, typedArgs
+    )
 
   // Locals holding a function value
   def hasCallMethod(tp: Type): Boolean = tp match {
@@ -229,4 +229,15 @@ final class UnqualifiedHost private[typing] (
   def processNamedArguments(node: AST.UnqualifiedMethodCall, method: Method, context: LocalContext,
                             pretyped: java.util.IdentityHashMap[AST.Expression, Term]): Array[Term] =
     calls.processNamedArguments(node, node.args, method, context, pretyped).orNull
+}
+
+/** The Onion implementation of unqualified calls (`OnionUnqualifiedCalls.on`); `null` answers "no term". */
+trait UnqualifiedCalls {
+  def typeUnqualifiedMethodCall(node: AST.UnqualifiedMethodCall, context: LocalContext, expected: Type): Term
+}
+
+object UnqualifiedCalls {
+  private val chosen: Class[?] = LateClass.load("onion.compiler.typing.OnionUnqualifiedCalls")
+  def create(host: UnqualifiedHost): UnqualifiedCalls =
+    chosen.getConstructor(classOf[UnqualifiedHost]).newInstance(host).asInstanceOf[UnqualifiedCalls]
 }

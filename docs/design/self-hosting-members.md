@@ -7,8 +7,8 @@ reads "deleted" exists only in Onion now; the Scala class named only delegates (
 
 | Part | Onion source | Forces the stand-in | Stand-in |
 |---|---|---|---|
-| Which receiver a selection reads, and what `name` is on it | `OnionMemberSelections.on` | deleted | `MemberSelectionResolutionSupport` |
-| `x?.name` and `x?.m(..)` | `OnionSafeNavigations.on` | deleted | `SafeNavigationTypingSupport` |
+| Which receiver a selection reads, and what `name` is on it | `OnionMemberSelections.on` | deleted | deleted (trait `MemberSelections`) |
+| `x?.name` and `x?.m(..)` | `OnionSafeNavigations.on` | deleted | deleted (trait `SafeNavigations`) |
 | The type a written type name means | `OnionNameResolution.on` | deleted | `NameResolver` |
 | Which `extension` methods a call can mean | `OnionExtensionCandidates.on` | deleted | `ExtensionMethodFallbackSupport` |
 | The call built against the chosen extension | `OnionExtensionCalls.on` | deleted | `ExtensionMethodFallbackSupport` |

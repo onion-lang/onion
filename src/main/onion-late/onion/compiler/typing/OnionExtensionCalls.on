@@ -762,7 +762,7 @@ public:
   def isAllSuperType(a: TypedAST.Type[], b: TypedAST.Type[]): Boolean = TypingGlue::isAllSuperType(a, b)
   def isAssignableWithBoxing(left: TypedAST.Type, right: TypedAST.Type): Boolean = calls.isAssignableWithBoxing(left, right)
   def isStatic(m: TypedAST.Method): Boolean = Modifier::isStatic(m.modifier())
-  def erasedSignatureKey(m: TypedAST.Method): Object = DuplicationChecks::erasedSignatureKey(m)
+  def erasedSignatureKey(m: TypedAST.Method): Object = DuplicationHost::erasedSignatureKey(m)
 
   // Arguments and terms.
   def typed(node: AST.Expression, context: LocalContext, expected: TypedAST.Type?): TypedAST.Term? =

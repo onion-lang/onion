@@ -503,6 +503,8 @@ public:
 /** What the duplication pass reaches of the typing in progress. */
 final class DuplicationAccess {
   val typing: onion.compiler.Typing
+  val checks: OnionDuplicationChecks
+  val checkerHost: DuplicationHost
   val unitContext: onion.compiler.typing.session.TypingUnitContext
   static def error(name: String): onion.compiler.SemanticError = ScalaInterop::semanticError(name)
   static def methodArray(xs: scala.collection.Seq[TypedAST.Method]): TypedAST.Method[] {
@@ -515,6 +517,8 @@ final class DuplicationAccess {
 public:
   def this(typing: onion.compiler.Typing, unitContext: onion.compiler.typing.session.TypingUnitContext) {
     this.typing = typing
+    checks = new OnionDuplicationChecks()
+    checkerHost = new DuplicationHost(typing)
     this.unitContext = unitContext
   }
 
@@ -570,13 +574,13 @@ public:
     ExtensionShadowCheck::check(typing, node, method)
   }
 
-  def erasedConstructorDescriptor(ctor: TypedAST.ConstructorRef): String = DuplicationChecks::erasedConstructorDescriptor(ctor)
+  def erasedConstructorDescriptor(ctor: TypedAST.ConstructorRef): String = DuplicationHost::methodDescriptor(TypedAST.BasicType::VOID, ctor.getArgs())
   /** A method's name and erased descriptor, the key two JVM methods collide on. */
   def erasedSignatureKey(method: TypedAST.Method): String[] {
-    val key = DuplicationChecks::erasedSignatureKey(method)
+    val key = DuplicationHost::erasedSignatureKey(method)
     val out = new String[2]
-    out[0] = key._1() as String
-    out[1] = key._2() as String
+    out[0] = key.name()
+    out[1] = key.descriptor()
     return out
   }
 
@@ -603,11 +607,11 @@ public:
     new TypedAST.StatementBlock(ScalaInterop::seq(statements))
 
   def checkClass(clazz: TypedAST.ClassDefinition, location: onion.compiler.Location): void {
-    DuplicationChecks::checkOverrideContracts(typing, clazz, location, false, ScalaInterop::emptyMap())
-    DuplicationChecks::checkOverrideTargets(typing, clazz, location)
-    DuplicationChecks::checkAbstractMethodImplementation(typing, clazz, location)
-    DuplicationChecks::checkConflictingInterfaceDefaults(typing, clazz, location)
-    DuplicationChecks::checkErasureSignatureCollisions(typing, clazz, location)
+    checks.overrideContracts(checkerHost, clazz, location, false, ScalaInterop::emptyMap())
+    checks.overrideTargets(checkerHost, clazz, location)
+    checks.abstractMethodImplementation(checkerHost, clazz, location)
+    checks.conflictingInterfaceDefaults(checkerHost, clazz, location)
+    checks.erasureSignatureCollisions(checkerHost, clazz, location)
   }
   def checkRecord(clazz: TypedAST.ClassDefinition, node: AST.RecordDeclaration): void {
     val locations = new java.util.LinkedHashMap[String, onion.compiler.Location]()
@@ -618,18 +622,18 @@ public:
       locations.put(a.name(), a.location())
       names.add(a.name())
     }
-    DuplicationChecks::checkOverrideContracts(typing, clazz, node.location(), true, ScalaInterop::map(locations))
-    DuplicationChecks::checkRecordFinalObjectOverrides(typing, clazz, ScalaInterop::set(names), node.location())
-    DuplicationChecks::checkAbstractMethodImplementation(typing, clazz, node.location())
-    DuplicationChecks::checkConflictingInterfaceDefaults(typing, clazz, node.location())
+    checks.overrideContracts(checkerHost, clazz, node.location(), true, ScalaInterop::map(locations))
+    checks.recordFinalObjectOverrides(checkerHost, clazz, ScalaInterop::set(names), node.location())
+    checks.abstractMethodImplementation(checkerHost, clazz, node.location())
+    checks.conflictingInterfaceDefaults(checkerHost, clazz, node.location())
   }
   def checkInterface(clazz: TypedAST.ClassDefinition, location: onion.compiler.Location): void {
-    DuplicationChecks::checkInterfaceFinalObjectOverrides(typing, clazz, location)
-    DuplicationChecks::checkErasureSignatureCollisions(typing, clazz, location)
+    checks.interfaceFinalObjectOverrides(checkerHost, clazz, location)
+    checks.erasureSignatureCollisions(checkerHost, clazz, location)
   }
   def checkEnum(clazz: TypedAST.ClassDefinition, location: onion.compiler.Location): void {
-    DuplicationChecks::checkOverrideContracts(typing, clazz, location, false, ScalaInterop::emptyMap())
-    DuplicationChecks::checkErasureSignatureCollisions(typing, clazz, location)
+    checks.overrideContracts(checkerHost, clazz, location, false, ScalaInterop::emptyMap())
+    checks.erasureSignatureCollisions(checkerHost, clazz, location)
   }
 
   def report(e: onion.compiler.SemanticError, node: AST.Node, items: Object[]): void {

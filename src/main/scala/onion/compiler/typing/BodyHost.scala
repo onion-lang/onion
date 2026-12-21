@@ -219,6 +219,25 @@ final class BodyHost(bodyContext: TypingBodyContext, body: TypingBodyPass) {
     }
     if (kind != null) new AST.Cast(loc, operation, new AST.TypeNode(loc, new AST.PrimitiveType(kind), false)) else operation
   }
+  // List and map literals (OnionCollectionLiterals.on)
+  def listElements(node: AST.ListLiteral): Array[AST.Expression] = node.elements.toArray
+  def mapKeys(node: AST.MapLiteral): Array[AST.Expression] = node.entries.map(_._1).toArray
+  def mapValues(node: AST.MapLiteral): Array[AST.Expression] = node.entries.map(_._2).toArray
+  def listOf(element: Type): Type = AppliedClassType(bodyContext.load("java.util.List"), scala.collection.immutable.List(element))
+  def mapOf(key: Type, value: Type): Type =
+    AppliedClassType(bodyContext.load("java.util.Map"), scala.collection.immutable.List(key, value))
+  def nullableOf(tp: Type): Type = NullableType.of(tp)
+  def joinsStrictly(upper: Type, other: Type): Boolean = TypeCheckingHelpers.joinsStrictly(bodyContext.table, upper, other)
+  def boundOf(tp: Type): Type = TypeCheckingHelpers.boundOf(tp)
+  def containsTypeVariable(tp: Type): Boolean = TypeCheckingHelpers.containsTypeVariable(tp)
+  def fitsWithoutConversion(expected: Type, actual: Type): Boolean = body.assignability.fitsWithoutConversion(expected, actual)
+  def isAssignable(left: Type, right: Type): Boolean = TypeRules.isAssignable(left, right)
+  def isBareNullableTypeVariable(tp: Type): Boolean = TypeRelations.isBareNullableTypeVariable(tp)
+  def primitiveOfBoxName(name: String): Type = onion.compiler.toolbox.Boxing.primitiveOfBoxName(name).orNull
+  def warnNullToNonNullable(location: Location, typeName: String): Unit = {
+    bodyContext.warningReporter.setSourceFile(bodyContext.sourceFile)
+    bodyContext.warningReporter.nullToNonNullable(location, typeName)
+  }
   def VARIABLE_NOT_FOUND: SemanticError = SemanticError.VARIABLE_NOT_FOUND
   def TYPE_PARAMETER_MAY_BE_NULL: SemanticError = SemanticError.TYPE_PARAMETER_MAY_BE_NULL
   def INVALID_METHOD_CALL_TARGET: SemanticError = SemanticError.INVALID_METHOD_CALL_TARGET

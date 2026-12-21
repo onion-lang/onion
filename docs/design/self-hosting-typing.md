@@ -107,3 +107,14 @@ reaches it through `BodyHost`.
 | Check | Result |
 |---|---|
 | Same class files, errors and warnings as the stand-in | the whole suite with `-Donion.standins=check`: no difference |
+
+## Typing: list and map literals
+
+`OnionCollectionLiterals.on` types `[a, b]` and `[k: v]`. The element (key, value) type is
+the expected one when every element fits it, else the elements' join; a `null` element
+makes it nullable. An empty `[]` or `[:]` is typed after its siblings, from theirs.
+`SimpleExpressionTypingSupport` stays as the stand-in; `-Donion.literals=scala` forces it.
+
+| Check | Result |
+|---|---|
+| Same class files, errors and warnings as the stand-in | the whole suite with `-Donion.standins=check`: no difference |

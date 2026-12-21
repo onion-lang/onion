@@ -3,9 +3,8 @@ module onion.compiler
 import {
   java.util.HashSet
   java.util.Collections
-  scala.collection.immutable.Seq as SSeq
-  scala.collection.immutable.Set as Names
-  scala.jdk.javaapi.CollectionConverters as Convert
+  java.util.List
+  java.util.Set as Names
 }
 
 /** A typing context can supply its memoized assignment scan. */
@@ -22,26 +21,21 @@ public:
     scan(block, AssignedVariableScanner::none())
 
   static def scan(block: AST.BlockExpression, parameters: Names[String]): Names[String] =
-    scala.jdk.javaapi.CollectionConverters::asScala(scans.captured(block.elementsList(), Convert::asJava(parameters))).toSet[String]()
+    scans.captured(block.elementsList(), parameters)
 
-  static def scanElements(elements: SSeq[AST.BlockElement]): Names[String] =
+  static def scanElements(elements: List[AST.BlockElement]): Names[String] =
     scanElements(elements, AssignedVariableScanner::none())
 
-  static def scanElements(elements: SSeq[AST.BlockElement], parameters: Names[String]): Names[String] =
-    scala.jdk.javaapi.CollectionConverters::asScala(scans.captured(Convert::asJava(elements), Convert::asJava(parameters))).toSet[String]()
+  static def scanElements(elements: List[AST.BlockElement], parameters: Names[String]): Names[String] =
+    scans.captured(elements, parameters)
 
+  /** A parameter needs a shared box only if a closure captures it and its body assigns it. */
   static def sharedParameters(names: java.util.List[String], body: AST.Node, assigned: java.util.Set[String]): java.util.Set[String] {
     if !(body is AST.BlockExpression) { return Collections::emptySet[String]() }
     val captured = scans.captured((body as AST.BlockExpression).elementsList(), Collections::emptySet[String]())
     captured.retainAll(names)
     captured.retainAll(assigned)
     return captured
-  }
-
-  /** A parameter needs a shared box only if a closure captures it and its body assigns it. */
-  static def sharedParameters(names: scala.collection.Iterable[String], body: AST.Node, assigned: Names[String]): Names[String] {
-    val params = Convert::asJava(names.toList())
-    return scala.jdk.javaapi.CollectionConverters::asScala(sharedParameters(params, body, Convert::asJava(assigned))).toSet[String]()
   }
 
   static def assignedInClosures(node: AST.Node): Names[String] =
@@ -56,10 +50,10 @@ public:
       val assigned = if lookup == null { AssignedVariableScanner::scan(closure.body()) } else { lookup.names(closure.body()) }
       val parameters = new HashSet[String]()
       foreach arg in closure.argsList() { parameters.add(arg.name()) }
-      foreach name in Convert::asJava(assigned) {
+      foreach name in assigned {
         if !parameters.contains(name) { result.add(name) }
       }
     }
-    return scala.jdk.javaapi.CollectionConverters::asScala(result).toSet[String]()
+    return result
   }
 }

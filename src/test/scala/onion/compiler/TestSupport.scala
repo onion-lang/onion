@@ -43,7 +43,7 @@ object TestSupport extends Assertions {
     val clazz = unit.toplevelsList.get(0).asInstanceOf[AST.ClassDeclaration]
     val method = clazz.sectionsList.get(0).membersList.get(0).asInstanceOf[AST.MethodDeclaration]
     method.block.elementsList.get(0) match {
-      case AST.ReturnExpression(_, result) => result
+      case r: AST.ReturnExpression => r.result
       case body: AST.Expression => body
       case other => other.asInstanceOf[AST.Expression]
     }

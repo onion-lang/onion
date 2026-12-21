@@ -167,7 +167,7 @@ class Typing(config: CompilerConfig) {
   type Dimension = Int
   private[compiler] def split(descriptor: AST.TypeDescriptor): (AST.TypeDescriptor, Dimension) = {
     def loop(target: AST.TypeDescriptor, dimension: Int): (AST.TypeDescriptor, Int) = target match {
-      case AST.ArrayType(component) => loop(component, dimension + 1)
+      case a: AST.ArrayType => loop(a.component, dimension + 1)
       case otherwise => (otherwise, dimension)
     }
     loop(descriptor, 0)

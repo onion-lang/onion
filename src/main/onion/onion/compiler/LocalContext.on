@@ -1,34 +1,18 @@
-module onion.compiler.locals
+module onion.compiler
 
 import {
-  onion.compiler.ContractScope
-  onion.compiler.Location
-  onion.compiler.TypedAST
-  onion.compiler.LocalContext as Context
-  onion.compiler.LocalFrame
-  onion.compiler.ClosureLocalBinding
-  onion.compiler.VariableDecl as Declaration
   onion.compiler.toolbox.SymbolGenerator
-  onion.compiler.typing.ScalaInterop
   java.util.ArrayList
   java.util.HashMap
   java.util.HashSet
   java.util.LinkedList
   scala.Tuple2
-  scala.Tuple3
   scala.collection.mutable.Buffer
   scala.collection.mutable.ArrayBuffer
-  scala.collection.immutable.Map as SMap
-  scala.collection.immutable.Set as SSet
+  java.util.Map
+  java.util.Set
   scala.collection.immutable.Seq as SSeq
   scala.jdk.javaapi.CollectionConverters
-}
-
-/** The remaining Scala callers instantiate this once. Onion callers construct the classes directly. */
-final class LocalsFactory conforms onion.compiler.LocalsFactory {
-public:
-  def this {}
-  def context(): Context = new LocalContext()
 }
 
 final class HiddenSlot(val owner: LocalFrame, val index: Int)
@@ -40,24 +24,26 @@ public:
   def this {}
 }
 
-final class NarrowingSnapshot(val stable: SMap[String, TypedAST.Type], val flow: SMap[String, TypedAST.Type])
+record LocalTypingView(visible: Map[String, TypedAST.Type], stable: Map[String, TypedAST.Type], flow: Map[String, TypedAST.Type])
+
+final class NarrowingSnapshot(val stable: Map[String, TypedAST.Type], val flow: Map[String, TypedAST.Type])
 
 /** The local environment for typing a body. Blocks open scopes within a frame.
  *  A lambda opens another frame and can capture slots in the enclosing ones. */
-final class LocalContext extends Context() {
+final class LocalContext {
   var frame: LocalFrame = new LocalFrame(null)
   val generator: SymbolGenerator = new SymbolGenerator("symbol#")
   val boxed: HashSet[String] = new HashSet[String]()
   val usage: VariableUsageTracker = new VariableUsageTracker()
   val failed: HashSet[String] = new HashSet[String]()
   val prologue: ArrayList[TypedAST.ActionStatement] = new ArrayList[TypedAST.ActionStatement]()
-  var reassigned: SSet[String]? = null
+  var reassigned: Set[String]? = null
   var closure: Boolean = false
   var global: Boolean = false
   var inStatic: Boolean = false
   var allowUninitialized: Boolean = false
   var nullReturn: Boolean = false
-  var laterParameters: SSet[String] = ScalaInterop::emptySet()
+  var laterParameters: Set[String] = java.util.Collections::emptySet()
   var contract: scala.Option[ContractScope] = scala.Option::empty()
   var saves: scala.Option[ArrayBuffer[Tuple2[Object, TypedAST.Term]]] = scala.Option::empty()
   var currentMethod: TypedAST.Method? = null
@@ -68,8 +54,8 @@ final class LocalContext extends Context() {
   val hidden: ArrayList[HiddenSlot] = new ArrayList[HiddenSlot]()
   var readingArgumentSlots: Boolean = false
   val collectors: LinkedList[ReturnCollection] = new LinkedList[ReturnCollection]()
-  var stable: SMap[String, TypedAST.Type] = ScalaInterop::emptyMap()
-  var flow: SMap[String, TypedAST.Type] = ScalaInterop::emptyMap()
+  var stable: Map[String, TypedAST.Type] = new HashMap[String, TypedAST.Type]()
+  var flow: Map[String, TypedAST.Type] = new HashMap[String, TypedAST.Type]()
   val closureAssigned: HashSet[String] = new HashSet[String]()
 
 public:
@@ -86,8 +72,8 @@ public:
   def `allowUninitializedLocal_$eq`(value: Boolean): void { allowUninitialized = value }
   def bareReturnYieldsNull(): Boolean = nullReturn
   def `bareReturnYieldsNull_$eq`(value: Boolean): void { nullReturn = value }
-  def laterParameterNames(): SSet[String] = laterParameters
-  def `laterParameterNames_$eq`(names: SSet[String]): void { laterParameters = names }
+  def laterParameterNames(): Set[String] = laterParameters
+  def `laterParameterNames_$eq`(names: Set[String]): void { laterParameters = names }
   def contractScope(): scala.Option[ContractScope] = contract
   def `contractScope_$eq`(scope: scala.Option[ContractScope]): void { contract = scope }
 
@@ -96,8 +82,8 @@ public:
   def `oldSaves_$eq`(entries: scala.Option[ArrayBuffer[Tuple2[Object, TypedAST.Term]]]): void { saves = entries }
 
   def addParameterPrologue(statement: TypedAST.ActionStatement): void { prologue.add(statement) }
-  def parameterPrologue(): scala.collection.immutable.List[TypedAST.ActionStatement] = ScalaInterop::list(prologue)
-  def setReassignedNames(names: SSet[String]): void { reassigned = names }
+  def parameterPrologue(): scala.collection.immutable.List[TypedAST.ActionStatement] = CollectionConverters::asScala(prologue).toList()
+  def setReassignedNames(names: Set[String]): void { reassigned = names }
   // Until the body has been scanned, every var could be reassigned.
   def isReassigned(name: String): Boolean = reassigned == null || reassigned!!.contains(name)
 
@@ -114,7 +100,7 @@ public:
   }
 
   // Defaults are spliced at a call site, outside the callee's parameter scope.
-  def withoutParameters(): Context {
+  def withoutParameters(): LocalContext {
     val fresh = new LocalContext()
     fresh.setStatic(inStatic)
     fresh.setConstructor(constructor())
@@ -194,10 +180,10 @@ public:
     return false
   }
 
-  def withHidden[A](names: SSet[String], body: scala.Function0[A]): A {
+  def withHidden[A](names: Set[String], body: scala.Function0[A]): A {
     val size = hidden.size()
     try {
-      foreach name in CollectionConverters::asJava(names) {
+      foreach name in names {
         val b = frame.lookup(name)
         if b != null { hidden.add(new HiddenSlot(frameAt(b.frameIndex()), b.index())) }
       }
@@ -232,7 +218,7 @@ public:
     return scala.Option::empty()
   }
 
-  def allNames(): SSet[String] {
+  def allNames(): Set[String] {
     val names = new HashSet[String]()
     var f: LocalFrame? = frame
     while f != null { f.addNames(names); f = f.outer }
@@ -241,7 +227,7 @@ public:
       val name = it.next()
       if name.contains("#") || isHidden(frame.lookup(name) as ClosureLocalBinding) { it.remove() }
     }
-    return ScalaInterop::set(names)
+    return names
   }
 
   def markKnownNonNull(name: String): void {
@@ -274,7 +260,7 @@ public:
   }
 
   def markAsBoxed(name: String): void { boxed.add(name) }
-  def markAsBoxed(names: SSet[String]): void { boxed.addAll(CollectionConverters::asJava(names)) }
+  def markAsBoxed(names: Set[String]): void { boxed.addAll(names) }
   def isBoxed(name: String): Boolean = boxed.contains(name)
 
   def recordDeclaration(name: String, location: Location, parameter: Boolean): void {
@@ -284,8 +270,8 @@ public:
   def usedNames(): scala.collection.Set[String] = usage.usedNames()
   def recordFailedDeclaration(name: String): void { failed.add(name) }
   def isFailedDeclaration(name: String): Boolean = failed.contains(name)
-  def unusedLocalVariables(): SSeq[Declaration] = usage.unused(false)
-  def unusedParameters(): SSeq[Declaration] = usage.unused(true)
+  def unusedLocalVariables(): SSeq[VariableDecl] = usage.unused(false)
+  def unusedParameters(): SSeq[VariableDecl] = usage.unused(true)
   def clearUsageTracking(): void { usage.clear() }
 
   // Each inference run has its own buffer and nesting depth. A nested lambda's
@@ -308,7 +294,7 @@ public:
     if collectingReturnTypes() && tp != null { collectors.peek().types.addOne(tp) }
   }
   def collectedReturnTypes(): SSeq[TypedAST.Type] {
-    if !hasReturnTypeCollector() { return ScalaInterop::list(new ArrayList[TypedAST.Type]()) }
+    if !hasReturnTypeCollector() { return CollectionConverters::asScala(new ArrayList[TypedAST.Type]()).toList() }
     return collectors.peek().types.toList()
   }
 
@@ -319,60 +305,58 @@ public:
     val binding = lookup(name)
     if binding == null { return null as TypedAST.Type }
     val current = flow.get(name)
-    if current.isDefined() { return current.get() }
+    if current != null { return current }
     if binding.isMutable() { return binding.tp() }
     val fixed = stable.get(name)
-    return if fixed.isDefined() { fixed.get() } else { binding.tp() }
+    return if fixed != null { fixed } else { binding.tp() }
   }
 
-  def getFieldNarrowing(name: String): scala.Option[TypedAST.Type] = stable.get(name)
-  def getFlowNarrowing(name: String): scala.Option[TypedAST.Type] = flow.get(name)
-  def flowNarrowedNames(): SSet[String] = flow.keySet() as SSet[String]
-  def addNarrowing(name: String, tp: TypedAST.Type): void { stable = stable.updated(name, tp) }
-  def clearNarrowing(name: String): void { stable = stable.removed(name) }
+  def getFieldNarrowing(name: String): scala.Option[TypedAST.Type] = scala.Option::apply(stable.get(name))
+  def getFlowNarrowing(name: String): scala.Option[TypedAST.Type] = scala.Option::apply(flow.get(name))
+  def flowNarrowedNames(): Set[String] = flow.keySet()
+  def addNarrowing(name: String, tp: TypedAST.Type): void { stable.put(name, tp) }
+  def clearNarrowing(name: String): void { stable.remove(name) }
   def addFlowNarrowing(name: String, tp: TypedAST.Type): void {
-    if !closureAssigned.contains(name) { flow = flow.updated(name, tp) }
+    if !closureAssigned.contains(name) { flow.put(name, tp) }
   }
-  def addClosureAssignedNames(names: SSet[String]): void { closureAssigned.addAll(CollectionConverters::asJava(names)) }
-  def clearFlowNarrowing(name: String): void { if flow.contains(name) { flow = flow.removed(name) } }
+  def addClosureAssignedNames(names: Set[String]): void { closureAssigned.addAll(names) }
+  def clearFlowNarrowing(name: String): void { flow.remove(name) }
 
   def withoutFlowNarrowings[A](body: scala.Function0[A]): A {
     val saved = flow
-    flow = ScalaInterop::emptyMap()
+    flow = new HashMap[String, TypedAST.Type]()
     try { return body.apply() }
     finally { flow = saved }
   }
 
-  def saveNarrowings(): Object = new NarrowingSnapshot(stable, flow)
+  def saveNarrowings(): Object = new NarrowingSnapshot(copyFacts(stable), copyFacts(flow))
   def restoreNarrowings(saved: Object): void {
     val snapshot = saved as NarrowingSnapshot
-    stable = snapshot.stable
-    flow = snapshot.flow
+    stable = copyFacts(snapshot.stable)
+    flow = copyFacts(snapshot.flow)
   }
 
   // Freeze the visible bindings and facts used as the closure memo key.
-  def visibleTypes(names: SSet[String]?): SMap[String, TypedAST.Type] {
+  def visibleTypes(names: Set[String]?): Map[String, TypedAST.Type] {
     val out = new HashMap[String, TypedAST.Type]()
-    foreach name in CollectionConverters::asJava(allNames()) {
+    foreach name in allNames() {
       if names == null || names.contains(name) { out.put(name, lookup(name).tp()) }
     }
-    return ScalaInterop::map(out)
+    return out
   }
 
-  def restrict(facts: SMap[String, TypedAST.Type], names: SSet[String]): SMap[String, TypedAST.Type] {
-    if facts.isEmpty() { return facts }
-    val out = new HashMap[String, TypedAST.Type]()
-    val it = facts.iterator()
-    while it.hasNext() {
-      val pair = it.next()
-      if names.contains(pair._1()) { out.put(pair._1(), pair._2()) }
-    }
-    return ScalaInterop::map(out)
+  def copyFacts(facts: Map[String, TypedAST.Type]): Map[String, TypedAST.Type] =
+    new HashMap[String, TypedAST.Type](facts)
+
+  def restrict(facts: Map[String, TypedAST.Type], names: Set[String]): Map[String, TypedAST.Type] {
+    val out = copyFacts(facts)
+    out.keySet().retainAll(names)
+    return out
   }
 
-  def typingView(): Tuple3[SMap[String, TypedAST.Type], SMap[String, TypedAST.Type], SMap[String, TypedAST.Type]] =
-    new Tuple3(visibleTypes(null), stable, flow)
+  def typingView(): LocalTypingView =
+    new LocalTypingView(visibleTypes(null), copyFacts(stable), copyFacts(flow))
 
-  def typingViewFor(names: SSet[String]): Tuple3[SMap[String, TypedAST.Type], SMap[String, TypedAST.Type], SMap[String, TypedAST.Type]] =
-    new Tuple3(visibleTypes(names), restrict(stable, names), restrict(flow, names))
+  def typingViewFor(names: Set[String]): LocalTypingView =
+    new LocalTypingView(visibleTypes(names), restrict(stable, names), restrict(flow, names))
 }

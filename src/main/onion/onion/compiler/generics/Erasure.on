@@ -1,0 +1,20 @@
+module onion.compiler.generics
+
+import {
+  onion.compiler.TypedAST
+  onion.compiler.backend.asm.AsmUtil
+  org.objectweb.asm.Type as AsmType
+}
+
+/** The JVM types shared by typing and code generation. */
+interface TypeErasure {
+  def erased(tp: TypedAST.Type): AsmType
+  def descriptor(result: TypedAST.Type, args: TypedAST.Type[]): String
+}
+
+final class Erasure {
+  static val types: AsmUtil = new AsmUtil()
+public:
+  static def asmType(tp: TypedAST.Type): AsmType = AsmUtil::asmType(tp)
+  static def methodDescriptor(ret: TypedAST.Type, args: TypedAST.Type[]): String = types.descriptor(ret, args)
+}

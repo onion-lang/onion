@@ -4,6 +4,7 @@ import {
   java.util.concurrent.ConcurrentHashMap
   onion.compiler.TypedAST
   onion.compiler.generics.TypeErasure
+  onion.compiler.toolbox.OnionBoxingRules
   org.objectweb.asm.Type as AsmType
 }
 
@@ -50,7 +51,7 @@ public:
     if tp is TypedAST.NullableType {
       val inner = (tp as TypedAST.NullableType).innerType()
       if inner === TypedAST.BasicType::VOID { return objectType(JavaLangObject) }
-      if inner is TypedAST.BasicType { return objectType(CodegenGlue::boxedClassName(inner as TypedAST.BasicType)) }
+      if inner is TypedAST.BasicType { return objectType(OnionBoxingRules::boxedClassName(inner as TypedAST.BasicType)!!) }
       return asmType(inner)
     }
     if tp is TypedAST.ClassType || tp is TypedAST.ArrayType {

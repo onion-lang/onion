@@ -1,0 +1,283 @@
+module onion.compiler.typing
+
+import {
+  java.util.ArrayList
+  java.util.List
+  onion.compiler.AST
+  onion.compiler.LocalContext
+  onion.compiler.LocalFrame
+  onion.compiler.Modifier
+  onion.compiler.TypedAST
+}
+
+/**
+ * A script's entry point, written in Onion.
+ *
+ *   println("hi")               runs in `start(args)`; a synthesized `main` calls it
+ *   def main(args: String[])    is the entry point itself: `start` is never called, the
+ *                               top-level `val`/`var` initializers run first, and any other
+ *                               top-level statement is dropped with W0014 (#270, #278)
+ *
+ * It answers as `EntryPointSupport` does, the Scala class that stays as the stand-in for a
+ * compiler built without this class (docs/design/self-hosting-bootstrap.md, "late sources").
+ */
+final class OnionEntryPoints conforms EntryPoints {
+  static def terms1(a: TypedAST.Term): TypedAST.Term[] {
+    val terms = new TypedAST.Term[1]
+    terms[0] = a
+    return terms
+  }
+
+  static def types1(a: TypedAST.Type): TypedAST.Type[] {
+    val types = new TypedAST.Type[1]
+    types[0] = a
+    return types
+  }
+
+  /**
+   * A field-initializer-only instance method sharing `start`'s frame, called first thing in the
+   * user's `main`, so top-level `val`/`var` initializers run before `main` does (#270).
+   */
+  static def prependFieldInitializers(host: EntryPointHost, klass: TypedAST.ClassDefinition, main: TypedAST.MethodDefinition,
+                                      fieldInitStatements: List[TypedAST.ActionStatement], context: LocalContext, argsType: TypedAST.Type): void {
+    val initMethod = host.newMethod(null, Modifier::PUBLIC, klass, "onion$" + "fieldinit", types1(argsType), TypedAST.BasicType::VOID())
+    val initStatements = new ArrayList[TypedAST.ActionStatement](fieldInitStatements)
+    initStatements.add(new TypedAST.Return(null))
+    initMethod.setBlock(host.block(initStatements))
+    // The field initializers reference locals in `start`'s frame; share it.
+    initMethod.setFrame(context.getContextFrame())
+    klass.add(initMethod)
+    // `new TopClass().onion$fieldinit(args)`: `args` is the first parameter of the static
+    // `main`, so it lives at local slot 0.
+    val constructor = klass.findConstructor(new TypedAST.Term[0])[0]
+    val argsRef = new TypedAST.RefLocal(0, 0, argsType)
+    val call = new TypedAST.Call(new TypedAST.NewObject(constructor, new TypedAST.Term[0]), initMethod, terms1(argsRef))
+    val initCall = new TypedAST.ExpressionActionStatement(call)
+    val body: Object = main.getBlock()
+    val statements = new ArrayList[TypedAST.ActionStatement]()
+    statements.add(initCall)
+    if body != null {
+      foreach statement in (body as TypedAST.StatementBlock).statements() { statements.add(statement) }
+    }
+    main.setBlock(host.block(statements))
+  }
+
+public:
+  def this { }
+
+  def createMain(host: EntryPointHost, top: TypedAST.ClassType, ref: TypedAST.Method, name: String, args: TypedAST.Type[], ret: TypedAST.Type): TypedAST.MethodDefinition {
+    val method = host.newMethod(null, Modifier::STATIC | Modifier::PUBLIC, top, name, args, ret)
+    val frame = new LocalFrame(null)
+    val params = new TypedAST.Term[args.length]
+    for var i: Int = 0; i < args.length; i++ {
+      val index = frame.add("args" + i, args[i])
+      params[i] = new TypedAST.RefLocal(0, index, args[i])
+    }
+    method.setFrame(frame)
+    val constructor = top.findConstructor(new TypedAST.Term[0])[0]
+    val statements = new ArrayList[TypedAST.ActionStatement]()
+    statements.add(new TypedAST.ExpressionActionStatement(new TypedAST.Call(new TypedAST.NewObject(constructor, new TypedAST.Term[0]), ref, params)))
+    method.setBlock(host.withVoidReturn(host.block(statements)))
+    return method
+  }
+
+  def attachStartAndMain(host: EntryPointHost, klass: TypedAST.ClassDefinition, startMethod: TypedAST.MethodDefinition,
+                         statements: List[TypedAST.ActionStatement], fieldInitStatements: List[TypedAST.ActionStatement],
+                         context: LocalContext, argsType: TypedAST.Type): void {
+    statements.add(new TypedAST.Return(null))
+    startMethod.setBlock(host.block(statements))
+    startMethod.setFrame(context.getContextFrame())
+    klass.add(startMethod)
+    // A top-level `def main(args: String[])` is already a public static method of this class,
+    // so it is the JVM entry point; a synthesized `main` would collide with it.
+    var userMain: TypedAST.MethodDefinition? = null
+    foreach candidate: Object in klass.methods("main") {
+      if userMain == null && candidate is TypedAST.MethodDefinition {
+        val m = candidate as TypedAST.MethodDefinition
+        if m.arguments().length == 1 && m.arguments()[0] == argsType { userMain = m }
+      }
+    }
+    if userMain == null {
+      klass.add(createMain(host, klass, startMethod, "main", types1(argsType), TypedAST.BasicType::VOID()))
+      return
+    }
+    val main = userMain as TypedAST.MethodDefinition
+    // `start` never runs, so the top-level `val`/`var` initializers would leave the fields at
+    // their defaults (#270): run them before `main`'s body.
+    if !fieldInitStatements.isEmpty() {
+      prependFieldInitializers(host, klass, main, fieldInitStatements, context, argsType)
+    }
+    // Any other top-level statement never runs either: say so (#278).
+    var first: TypedAST.ActionStatement? = null
+    var count = 0
+    foreach statement in statements {
+      if !(statement is TypedAST.Return) && !fieldInitStatements.contains(statement) {
+        if first == null { first = statement }
+        count = count + 1
+      }
+    }
+    if first != null {
+      val written: Object = (first as TypedAST.ActionStatement).location()
+      val location = if written != null { (first as TypedAST.ActionStatement).location() } else { main.location() }
+      host.warnDiscardedTopLevelStatements(location, count)
+    }
+  }
+}
+
+/**
+ * Field initializers, written in Onion.
+ *
+ *   var total: Int = x * 2        is typed as an assignment to the field, and runs in each
+ *                                 constructor after the primary constructor's own `this.x = x`
+ *   static val cache = ...        runs in the static initializer
+ *
+ * A constructor that delegates with `: this(...)` runs none: the one it reaches does.
+ *
+ * It answers as `ClassInitializerSupport` does, the Scala class that stays as the stand-in.
+ */
+final class OnionClassInitializers conforms ClassInitializers {
+public:
+  def this { }
+
+  def collectInitializer(host: ClassInitializerHost, modifiers: Int, init: AST.Expression?, field: TypedAST.FieldDefinition,
+                         definition: TypedAST.ClassDefinition, instances: List[TypedAST.ActionStatement], statics: List[TypedAST.ActionStatement]): void {
+    if init == null { return }
+    val expression = init as AST.Expression
+    val context = new LocalContext()
+    val isStatic = Modifier::isStatic(modifiers)
+    context.setStatic(isStatic)
+    val fieldType = field.`type`()
+    val term: Object = host.typed(expression, context, fieldType)
+    if term == null { return }
+    val value: Object = host.assignable(expression, fieldType, term as TypedAST.Term)
+    if value == null { return }
+    val store = if isStatic {
+      new TypedAST.ExpressionActionStatement(new TypedAST.SetStaticField(definition, field, value as TypedAST.Term))
+    } else {
+      new TypedAST.ExpressionActionStatement(new TypedAST.SetField(new TypedAST.This(definition), field, value as TypedAST.Term))
+    }
+    val statement = host.initializer(context.getContextFrame(), store)
+    if isStatic { statics.add(statement) } else { instances.add(statement) }
+  }
+
+  def injectInstanceInitializers(host: ClassInitializerHost, classDef: TypedAST.ClassDefinition, initializers: List[TypedAST.ActionStatement]): void {
+    if initializers.isEmpty() { return }
+    foreach candidate: Object in host.constructorsOf(classDef) {
+      if candidate is TypedAST.ConstructorDefinition {
+        val ctor = candidate as TypedAST.ConstructorDefinition
+        val superInit: Object = ctor.superInitializer()
+        val delegates = superInit != null && ctor.superInitializer().selfDelegation()
+        if !delegates {
+          val existing = new ArrayList[TypedAST.ActionStatement]()
+          val block: Object = ctor.block()
+          if block != null {
+            foreach statement in ctor.block().statements() { existing.add(statement) }
+          }
+          // The primary constructor's own `this.x = x` assignments (the whole first statement
+          // of its typed body) come first, then the field initializers, then the rest: an
+          // initializer such as `var total: Int = x * 2` reads the field `x`.
+          val combined = new ArrayList[TypedAST.ActionStatement]()
+          if ctor.primaryAssignments() > 0 && !existing.isEmpty() {
+            combined.add(existing[0])
+            combined.addAll(initializers)
+            for var i: Int = 1; i < existing.size; i++ { combined.add(existing[i]) }
+          } else {
+            combined.addAll(initializers)
+            combined.addAll(existing)
+          }
+          host.setBlock(ctor, combined)
+        }
+      }
+    }
+  }
+}
+
+/**
+ * A script's top level, written in Onion.
+ *
+ *   val x = 1         a static field of the container, initialized in `start`
+ *   println(x)        a statement of `start`
+ *   class C { }       typed like any other class
+ *
+ * The CLI arguments are the local `args`, unless the script declares its own `args` (#2039).
+ *
+ * It answers as `TopLevelTypingSupport` does, the Scala class that stays as the stand-in.
+ */
+final class OnionTopLevelTyping conforms TopLevelTyping {
+public:
+  def this { }
+
+  def prepareUnit(host: TopLevelHost, unit: AST.CompilationUnit): PreparedTopLevel {
+    val context = new LocalContext()
+    // Top-level `val`/`var` declarations are lowered to static fields, so an uninitialized
+    // top-level `val` is allowed (#280 is about locals only).
+    host.allowUninitializedLocals(context)
+    val statements = new ArrayList[TypedAST.ActionStatement]()
+    val fieldInitStatements = new ArrayList[TypedAST.ActionStatement]()
+    host.useTopClassMapper()
+    val klass = host.topClassDefinition()
+    val argsType = host.stringArgsType()
+    val startMethod = host.createStartMethod(unit, klass, argsType)
+    // A declared top-level `args` wins over the CLI arguments (#2039). The CLI arguments still
+    // take frame slot 0, under a name no source can spell.
+    var argsBindingName = "args"
+    foreach toplevel: Object in host.toplevels(unit) {
+      if toplevel is AST.LocalVariableDeclaration && (toplevel as AST.LocalVariableDeclaration).name() == "args" {
+        argsBindingName = "args#cli"
+      }
+    }
+    host.markScriptVariables(context, unit, argsBindingName)
+    context.add(argsBindingName, argsType)
+    return new PreparedTopLevel(context, statements, fieldInitStatements, klass, argsType, startMethod)
+  }
+
+  def processToplevels(host: TopLevelHost, toplevels: AST.Toplevel[], prepared: PreparedTopLevel): void {
+    val klass: Object = prepared.klass()
+    foreach element: Object in toplevels {
+      if !(element is AST.TypeDeclaration) {
+        host.setCurrentDefinition(prepared.klass())
+        // Not the resolver of the type declared just before: that one sees its nested types too.
+        host.useTopClassMapper()
+      }
+      if element is AST.LocalVariableDeclaration && klass != null {
+        val node = element as AST.LocalVariableDeclaration
+        prepared.context().setMethod(prepared.startMethod())
+        val initializer: Object = host.processTopLevelVar(node, prepared.klass(), prepared.context())
+        if initializer != null {
+          // A field initializer: in `start`, and also run before a user's `main` (#270).
+          prepared.statements().add(initializer as TypedAST.ActionStatement)
+          prepared.fieldInitStatements().add(initializer as TypedAST.ActionStatement)
+        } else {
+          prepared.statements().add(host.translate(node, prepared.context()))
+        }
+      } else if element is AST.BlockElement {
+        prepared.context().setMethod(prepared.startMethod())
+        prepared.statements().add(host.translate(element as AST.BlockElement, prepared.context()))
+      } else if element is AST.ClassDeclaration {
+        host.processClass(element as AST.ClassDeclaration, prepared.context())
+      } else if element is AST.InterfaceDeclaration {
+        host.processInterface(element as AST.InterfaceDeclaration, prepared.context())
+      } else if element is AST.RecordDeclaration {
+        host.processRecord(element as AST.RecordDeclaration, prepared.context())
+      } else if element is AST.EnumDeclaration {
+        host.processEnum(element as AST.EnumDeclaration, prepared.context())
+      } else if element is AST.ExtensionDeclaration {
+        host.processExtension(element as AST.ExtensionDeclaration)
+      } else if element is AST.FunctionDeclaration {
+        host.processFunction(element as AST.FunctionDeclaration, prepared.context())
+      } else if element is AST.GlobalVariableDeclaration && klass != null {
+        prepared.context().setMethod(prepared.startMethod())
+        val initializer: Object = host.processGlobalVariable(element as AST.GlobalVariableDeclaration, prepared.context())
+        if initializer != null {
+          prepared.statements().add(initializer as TypedAST.ActionStatement)
+          prepared.fieldInitStatements().add(initializer as TypedAST.ActionStatement)
+        }
+      }
+    }
+  }
+
+  def finishUnit(host: TopLevelHost, prepared: PreparedTopLevel): void {
+    val klass: Object = prepared.klass()
+    if klass != null { host.attachStartAndMain(prepared) }
+  }
+}

@@ -100,6 +100,15 @@ object EffectsGlue {
     out
   }
 
+  def none(): Set[Effect] = Set.empty
+  def union(a: Set[Effect], b: Set[Effect]): Set[Effect] = a ++ b
+  def withoutMutate(a: Set[Effect]): Set[Effect] = a - Effect.Mutate
+  /** The method of a call-back unit, or null for any other unit. */
+  def callbackMethod(unit: AnyRef): MethodDefinition = unit match {
+    case EffectInference.Callback(md) => md
+    case _                            => null
+  }
+
   /** The types of a record's components; empty for any other class. */
   def recordComponentTypes(cd: ClassDefinition): Array[TypedAST.Type] =
     cd.recordComponents.map(_.map(_._2)).getOrElse(Array.empty[TypedAST.Type])

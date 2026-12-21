@@ -1,0 +1,92 @@
+module onion.compiler.typing
+
+import {
+  onion.compiler.AST
+  onion.compiler.LocalContext
+  onion.compiler.TypedAST
+}
+
+/**
+ * `a ?: b`, typed in Onion.
+ *
+ *   left        a reference: a nullable primitive is its box
+ *   fallback    takes the left's slot, so `Long? ?: 5` boxes a Long (#2727)
+ *   result      non-null when the fallback cannot be null: `T? ?: T` is `T`
+ *
+ * It answers as `ExpressionFormTyping.typeElvis` does, the Scala code that stays as the
+ * stand-in for a compiler built without this class (docs/design/self-hosting-bootstrap.md).
+ */
+final class OnionElvis conforms Elvises {
+  val host: BodyHost
+
+  static def asType(x: Object): TypedAST.Type = x as TypedAST.Type
+  static def isNullable(x: Object): Boolean = x is TypedAST.NullableType
+  static def inner(x: Object): TypedAST.Type = (x as TypedAST.NullableType).innerType()
+  static def isBasic(x: Object): Boolean = x is TypedAST.BasicType
+  static def isTypeVariable(x: Object): Boolean = x is TypedAST.TypeVariableType
+  static def variable(x: Object): TypedAST.TypeVariableType = x as TypedAST.TypeVariableType
+  static def nullableVariable(t: TypedAST.Type): Boolean =
+    isTypeVariable(t) && TypingGlue::nullabilityOf(variable(t)) == "Nullable"
+  static def none(): TypedAST.Term {
+    val absent: TypedAST.Term? = null
+    return absent as TypedAST.Term
+  }
+
+  /** A nullable primitive holds a box at run time, so its non-null form is the box. */
+  def boxedInner(t: TypedAST.Type): TypedAST.Type {
+    if isBasic(t) && !host.isVoid(t) { return asType(host.boxedType(t as TypedAST.BasicType)) }
+    return t
+  }
+
+  def nonNullOf(t: TypedAST.Type): TypedAST.Type {
+    if isNullable(t) { return boxedInner(inner(t)) }
+    if nullableVariable(t) { return asType(variable(t).nonNullView()) }
+    return t
+  }
+
+  static def definitelyNonNull(t: TypedAST.Type): Boolean {
+    if isNullable(t) { return false }
+    if t.isNullType() { return false }
+    if isTypeVariable(t) { return TypingGlue::nullabilityOf(variable(t)) == "NonNull" }
+    return true
+  }
+
+public:
+  def this(host: BodyHost) {
+    this.host = host
+  }
+
+  def typeElvis(node: AST.Elvis, context: LocalContext, expected: TypedAST.Type): TypedAST.Term {
+    // The expected type reaches only the fallback (#301).
+    var rightExpected: TypedAST.Type? = null
+    val e: TypedAST.Type? = expected
+    if e != null && !(e as TypedAST.Type).isBottomType() && !host.isVoid(e as TypedAST.Type) { rightExpected = e }
+    val left0: TypedAST.Term? = host.typed(node.lhs(), context, null)
+    if left0 == null { return none() }
+    val right00: TypedAST.Term? = host.typed(node.rhs(), context, rightExpected as TypedAST.Type)
+    if right00 == null { return none() }
+    val left = left0 as TypedAST.Term
+    val right0 = right00 as TypedAST.Term
+    val leftT = left.`type`()
+    val leftNonNull = nonNullOf(leftT)
+    // Both branches must leave the same stack type: a primitive fallback is boxed for the left's slot.
+    val right = if right0.isBasicType() && !leftNonNull.isBasicType() { host.boxForSlot(right0, leftT) } else { right0 }
+    val rightNonNull = nonNullOf(right.`type`())
+    // `o ?: 5` with `o: Comparable[String]?`: the erasure fits, the arguments do not (#2649).
+    if leftT.isBasicType() || (!leftNonNull.isBottomType() && (!TypingGlue::isAssignable(leftNonNull, rightNonNull) ||
+        host.ownViewRejects(leftNonNull, rightNonNull))) {
+      val types = new TypedAST.Type[2]
+      types[0] = leftT
+      types[1] = right0.`type`()
+      val items = new Object[2]
+      items[0] = node.symbol()
+      items[1] = types
+      host.report(host.INCOMPATIBLE_OPERAND_TYPE(), node, items)
+      return none()
+    }
+    var resultType = leftT
+    if isNullable(leftT) && definitelyNonNull(right.`type`()) { resultType = boxedInner(inner(leftT)) }
+    else if nullableVariable(leftT) && definitelyNonNull(right.`type`()) { resultType = asType(variable(leftT).nonNullView()) }
+    return host.elvisTerm(resultType, left, right)
+  }
+}

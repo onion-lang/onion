@@ -14,6 +14,13 @@ import onion.compiler.contracts.{EffectiveContract, HistoryProver}
  */
 final class OverrideContractPass(report: (String, onion.compiler.Location, String) => Unit) {
   def run(units: Seq[AST.CompilationUnit]): Unit = {
+    val inOnion = ContractPasses.inOnion
+    if (inOnion == null) standIn(units)
+    else inOnion.checkOverrides(new ContractPassHost(null, report), units.toArray)
+  }
+
+  /** The Scala stand-in for the Onion code ([[ContractPasses]]). */
+  def standIn(units: Seq[AST.CompilationUnit]): Unit = {
     val classes: Map[String, (AST.ClassDeclaration, AST.CompilationUnit)] =
       units.flatMap(u => u.toplevels.collect { case c: AST.ClassDeclaration => c.name -> ((c, u)) }).toMap
     for ((_, (cls, unit)) <- classes) {

@@ -8,10 +8,20 @@ import onion.compiler.typing.session.TypingUnitContext
 
 import scala.collection.mutable.Buffer
 
+/**
+ * The first typing pass: every type a unit declares gets its name. Written in Onion
+ * (`OnionHeaderPass.on`, through [[HeaderPass]]); these Scala bodies are its stand-in
+ * (`-Donion.headerpass=scala`) and must be changed with it.
+ */
 final class TypingHeaderPass(private val typing: Typing, private val unitContext: TypingUnitContext) {
   private val unit = unitContext.unit
 
   def run(): Unit = {
+    val inOnion = HeaderPass.inOnion
+    if (inOnion != null) inOnion.run(new HeaderPassHost(typing, unitContext)) else standInRun()
+  }
+
+  private def standInRun(): Unit = {
     val moduleName = if (unit.module != null) unit.module.name else null
     val imports = buildImports(moduleName)
     unitContext.staticImports = collectStaticImports()
@@ -86,6 +96,11 @@ final class TypingHeaderPass(private val typing: Typing, private val unitContext
     * unit's header pass, so an import of a class declared in a file later on the command
     * line is found (#2776). */
   def checkImports(): Unit = {
+    val inOnion = HeaderPass.inOnion
+    if (inOnion != null) inOnion.checkImports(new HeaderPassHost(typing, unitContext)) else standInCheckImports()
+  }
+
+  private def standInCheckImports(): Unit = {
     if (unit.imports == null) return
     def missing(name: String): Boolean = typing.table_.loadDottedOrNull(name) == null
     for ((key, value) <- unit.imports.mapping) {
@@ -111,6 +126,11 @@ final class TypingHeaderPass(private val typing: Typing, private val unitContext
   }
 
   def collectStaticImports(): StaticImportList = {
+    val inOnion = HeaderPass.inOnion
+    if (inOnion != null) inOnion.collectStaticImports(new HeaderPassHost(typing, unitContext)) else standInCollectStaticImports()
+  }
+
+  private def standInCollectStaticImports(): StaticImportList = {
     val staticList = defaultStaticImports()
     if (unit.imports != null) {
       for ((methodName, writtenName) <- unit.imports.staticImports) {

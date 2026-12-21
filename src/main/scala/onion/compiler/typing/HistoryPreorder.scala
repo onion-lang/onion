@@ -17,8 +17,19 @@ private[typing] object HistoryPreorder {
   final case class NotPreorder(reason: String) extends Verdict
   case object Unknown extends Verdict
 
-  def classify(e: AST.Expression): Verdict = e match {
-    case AST.LogicalAnd(_, l, r) => combine(classify(l), classify(r))
+  def classify(e: AST.Expression): Verdict = {
+    val inOnion = ContractPasses.inOnion
+    if (inOnion == null) standInClassify(e)
+    else inOnion.classifyHistory(e) match {
+      case null => Unknown
+      case ""   => Preorder
+      case why  => NotPreorder(why)
+    }
+  }
+
+  /** The Scala stand-in for the Onion code ([[ContractPasses]]). */
+  def standInClassify(e: AST.Expression): Verdict = e match {
+    case AST.LogicalAnd(_, l, r) => combine(standInClassify(l), standInClassify(r))
     case AST.GreaterOrEqual(_, l, r) => relation(">=", l, r)
     case AST.LessOrEqual(_, l, r) => relation("<=", l, r)
     case AST.Equal(_, l, r) => relation("==", l, r)
@@ -32,8 +43,15 @@ private[typing] object HistoryPreorder {
    * The plain relations of a history, `(field, op)` with `op` one of `>=`, `<=`, `==` and the
    * field on the left (`old(n) <= n` is `(n, >=)`). Clauses of any other shape are skipped.
    */
-  def simpleRelations(e: AST.Expression): List[(String, String)] = e match {
-    case AST.LogicalAnd(_, l, r) => simpleRelations(l) ++ simpleRelations(r)
+  def simpleRelations(e: AST.Expression): List[(String, String)] = {
+    val inOnion = ContractPasses.inOnion
+    if (inOnion == null) standInSimpleRelations(e)
+    else inOnion.simpleRelations(e).grouped(2).map(p => (p(0), p(1))).toList
+  }
+
+  /** The Scala stand-in for the Onion code ([[ContractPasses]]). */
+  def standInSimpleRelations(e: AST.Expression): List[(String, String)] = e match {
+    case AST.LogicalAnd(_, l, r) => standInSimpleRelations(l) ++ standInSimpleRelations(r)
     case AST.GreaterOrEqual(_, l, r) => pair(">=", "<=", l, r)
     case AST.LessOrEqual(_, l, r) => pair("<=", ">=", l, r)
     case AST.Equal(_, l, r) => pair("==", "==", l, r)

@@ -131,7 +131,7 @@ class Repl(classpath: Seq[String]) {
       // Not a console (a pipe, or mintty): when the launcher switched stdout to UTF-8 (see
       // ConsoleEncoding), the terminal's own reads and writes follow, so the prompt, the
       // echoed results and println agree on one encoding.
-      if (ConsoleEncoding.stdoutIsUtf8) builder.encoding(java.nio.charset.StandardCharsets.UTF_8)
+      if (ConsoleEncoding.stdoutIsUtf8()) builder.encoding(java.nio.charset.StandardCharsets.UTF_8)
       return TerminalContext(builder.build(), useJLine = false)
     }
     // Prefer the system terminal: it puts the terminal into raw mode and

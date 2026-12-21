@@ -6,7 +6,9 @@ import onion.compiler.typing.session.{TypingBodyContext, TypingUnitContext}
 
 import scala.collection.mutable
 import scala.collection.mutable.Buffer
+import scala.jdk.CollectionConverters.*
 
+/** The bodies of declarations. Written in Onion (`OnionDeclarationBodies.on`, through [[DeclarationBodies]]); these Scala bodies are its stand-in (`-Donion.declarationbodies=scala`) and must be changed with it. */
 private[compiler] final class DeclarationBodySupport(
   typing: Typing,
   unitContext: TypingUnitContext,
@@ -16,7 +18,35 @@ private[compiler] final class DeclarationBodySupport(
   processMethodDeclaration: AST.MethodDeclaration => Unit,
   processConstructorDeclaration: AST.ConstructorDeclaration => Unit
 ) {
-  def processClassDeclaration(node: AST.ClassDeclaration): Unit = typing.kernelNodeOf[ClassDefinition](node).foreach { definition =>
+  private def host = new DeclarationBodyHost(typing, unitContext, bodyContext, classInitializerSupport, methodBodySupport,
+    processMethodDeclaration, processConstructorDeclaration)
+
+  def processClassDeclaration(node: AST.ClassDeclaration): Unit = {
+    val inOnion = DeclarationBodies.inOnion
+    if (inOnion != null) inOnion.processClassDeclaration(host, node) else standInProcessClassDeclaration(node)
+  }
+
+  def unitDefaultJobs(unit: AST.CompilationUnit): Seq[DefaultScheduling.Job] = {
+    val inOnion = DeclarationBodies.inOnion
+    if (inOnion != null) inOnion.unitDefaultJobs(host, unit).asScala.toSeq else standInUnitDefaultJobs(unit)
+  }
+
+  def recordConstructor(node: AST.RecordDeclaration): Option[ConstructorDefinition] = {
+    val inOnion = DeclarationBodies.inOnion
+    if (inOnion != null) Option(inOnion.recordConstructor(host, node)) else standInRecordConstructor(node)
+  }
+
+  def predefineRecordDefaults(node: AST.RecordDeclaration): Unit = {
+    val inOnion = DeclarationBodies.inOnion
+    if (inOnion != null) inOnion.predefineRecordDefaults(host, node) else standInPredefineRecordDefaults(node)
+  }
+
+  def processExtensionDeclaration(node: AST.ExtensionDeclaration): Unit = {
+    val inOnion = DeclarationBodies.inOnion
+    if (inOnion != null) inOnion.processExtensionDeclaration(host, node) else standInProcessExtensionDeclaration(node)
+  }
+
+  private def standInProcessClassDeclaration(node: AST.ClassDeclaration): Unit = typing.kernelNodeOf[ClassDefinition](node).foreach { definition =>
     unitContext.currentDefinition = definition
     typing.find(definition.name).foreach(unitContext.currentMapper = _)
     val classTypeParams = typing.declaredTypeParams_.getOrElse(node, Seq())
@@ -73,7 +103,7 @@ private[compiler] final class DeclarationBodySupport(
    * default declared later in the file, in another type, or in another file, as #2637 already
    * allowed within one class body. A job that is never run is typed in source order instead.
    */
-  def unitDefaultJobs(unit: AST.CompilationUnit): Seq[DefaultScheduling.Job] = {
+  private def standInUnitDefaultJobs(unit: AST.CompilationUnit): Seq[DefaultScheduling.Job] = {
     val topLevelVariables = unit.toplevels.collect {
       case v: AST.LocalVariableDeclaration => v.name
       case v: AST.GlobalVariableDeclaration => v.name
@@ -223,7 +253,7 @@ private[compiler] final class DeclarationBodySupport(
     }.flatten.toSet
 
   /** The constructor the outline pass built from a record's component list. */
-  def recordConstructor(node: AST.RecordDeclaration): Option[ConstructorDefinition] =
+  private def standInRecordConstructor(node: AST.RecordDeclaration): Option[ConstructorDefinition] =
     typing.kernelNodeOf[ClassDefinition](node).flatMap { definition =>
       definition.constructors.collectFirst {
         case c: ConstructorDefinition if c.getArgs.length == node.args.length => c
@@ -231,8 +261,8 @@ private[compiler] final class DeclarationBodySupport(
     }
 
   /** Types a record's component defaults, so `new R(1)` can omit `b` in `record R(a: Int, b: Int = 2)` (#2829). */
-  def predefineRecordDefaults(node: AST.RecordDeclaration): Unit =
-    recordConstructor(node).foreach(methodBodySupport.predefineConstructorDefaults(_, node.args))
+  private def standInPredefineRecordDefaults(node: AST.RecordDeclaration): Unit =
+    standInRecordConstructor(node).foreach(methodBodySupport.predefineConstructorDefaults(_, node.args))
 
   private def inDefinition(node: AST.TypeDeclaration, typeParams: Seq[TypeParam])(body: ClassDefinition => Unit): Unit =
     typing.kernelNodeOf[ClassDefinition](node).foreach { definition =>
@@ -322,7 +352,7 @@ private[compiler] final class DeclarationBodySupport(
     }
   }
 
-  def processExtensionDeclaration(node: AST.ExtensionDeclaration): Unit = typing.kernelNodeOf[ClassDefinition](node).foreach { definition =>
+  private def standInProcessExtensionDeclaration(node: AST.ExtensionDeclaration): Unit = typing.kernelNodeOf[ClassDefinition](node).foreach { definition =>
     unitContext.currentDefinition = definition
     typing.find(definition.name).foreach(unitContext.currentMapper = _)
 

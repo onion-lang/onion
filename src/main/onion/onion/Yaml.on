@@ -77,10 +77,21 @@ public:
    * either end, or a newline round-trips through `parse` instead of colliding with the
    * `key: value` separator.
    *
-   * @param obj a List, a Map, or a scalar (String, Number, Boolean, null)
+   * @param obj a Map, or a non-empty List of flat Maps. A top-level scalar, `null` or an
+   *            empty List throws `IllegalArgumentException`, since `parse` could not read it back.
    */
   static def stringify(obj: Object?): String {
+    if obj == null {
+      throw new IllegalArgumentException(
+        "Yaml::stringify cannot write a top-level null: parse reads only a mapping " +
+        "or a sequence back (wrap it in a Map, e.g. [\"v\": x])")
+    }
     if obj is List {
+      if (obj as List[Object]).isEmpty() {
+        throw new IllegalArgumentException(
+          "Yaml::stringify cannot write an empty List: parse would read it back " +
+          "as an empty Map (write an empty Map instead, or use Json)")
+      }
       val sb = new StringBuilder()
       foreach item: Object? in obj as List[Object] { sb.append(renderSequenceItem(item)) }
       return sb.toString()
@@ -90,8 +101,9 @@ public:
       foreach (key, value) in obj as Map[Object, Object] { sb.append(renderMappingLine(key, value)) }
       return sb.toString()
     }
-    // Bare scalar at top level
-    return renderScalar(obj) + "\n"
+    throw new IllegalArgumentException(
+      "Yaml::stringify cannot write a top-level scalar (" + obj.getClass().getSimpleName() +
+      "): parse reads only a mapping or a sequence back (wrap it in a Map, e.g. [\"v\": x])")
   }
 
   /**

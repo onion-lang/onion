@@ -52,7 +52,14 @@ final class BlockElementLowering(
     case _ => false
   }
 
-  def translate(node: AST.BlockElement, context: LocalContext): ActionStatement = node match {
+  /** The Onion lowering (`OnionBlockElements.on`); `-Donion.lowering=scala` forces the stand-in below. */
+  private val inOnion: BlockElements = BlockElements.create(new LoweringHost(typing, bodyContext, body))
+  private def onion: BlockElements = if (inOnion == null || StandIns.forced) null else inOnion
+
+  def translate(node: AST.BlockElement, context: LocalContext): ActionStatement =
+    if (onion != null) onion.translate(node, context) else standInTranslate(node, context)
+
+  private def standInTranslate(node: AST.BlockElement, context: LocalContext): ActionStatement = node match {
     case AST.BlockExpression(_, elements, _) =>
       context.openScope {
         // Guard-clause narrowings (see IfExpression) leak forward to later

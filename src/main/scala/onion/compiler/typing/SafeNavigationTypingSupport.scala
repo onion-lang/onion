@@ -17,8 +17,18 @@ private[compiler] final class SafeNavigationTypingSupport(
   calls: MethodCallTyping
 ) {
   private val overloadSupport = new CallOverloadSupport(calls.typing, calls)
+  private val inOnion: SafeNavigations = SafeNavigations.create(new MemberSelectionHost(calls.typing, bodyContext, calls))
+  private def useOnion: Boolean = inOnion != null && !StandIns.forced
 
-  def typeSafeMemberSelection(node: AST.SafeMemberSelection, context: LocalContext): Option[Term] = {
+  def typeSafeMemberSelection(node: AST.SafeMemberSelection, context: LocalContext): Option[Term] =
+    if (useOnion) Option(inOnion.typeSafeMemberSelection(node, context))
+    else standInTypeSafeMemberSelection(node, context)
+
+  def typeSafeMethodCall(node: AST.SafeMethodCall, context: LocalContext, expected: Type = null): Option[Term] =
+    if (useOnion) Option(inOnion.typeSafeMethodCall(node, context, expected))
+    else standInTypeSafeMethodCall(node, context, expected)
+
+  private def standInTypeSafeMemberSelection(node: AST.SafeMemberSelection, context: LocalContext): Option[Term] = {
     val target = calls.typed(node.target, context).getOrElse(null)
     if (target == null) return None
 
@@ -51,7 +61,7 @@ private[compiler] final class SafeNavigationTypingSupport(
     }
   }
 
-  def typeSafeMethodCall(node: AST.SafeMethodCall, context: LocalContext, expected: Type = null): Option[Term] = {
+  private def standInTypeSafeMethodCall(node: AST.SafeMethodCall, context: LocalContext, expected: Type): Option[Term] = {
     val target = calls.typed(node.target, context).getOrElse(null)
     if (target == null) return None
 

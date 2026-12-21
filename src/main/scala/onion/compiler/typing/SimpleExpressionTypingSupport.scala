@@ -26,6 +26,26 @@ object CollectionLiterals {
     else chosen.getConstructor(classOf[BodyHost]).newInstance(host).asInstanceOf[CollectionLiterals]
 }
 
+/** Names, `this` and string literals: the class written in Onion (`OnionNames.on`)
+  * implements this. A null answer is "no term" (the error, if any, is reported). */
+trait NameTyping {
+  def typeIdentifier(node: AST.Id, context: LocalContext): Term
+  def typeCurrentInstance(node: AST.CurrentInstance, context: LocalContext): Term
+  def typeUnqualifiedFieldReference(node: AST.UnqualifiedFieldReference, context: LocalContext): Term
+  def typeStringLiteral(node: AST.StringLiteral): Term
+}
+
+object NameTyping {
+  private val chosen: Class[?] =
+    if (System.getProperty("onion.names", "onion") == "scala") null
+    else
+      try Class.forName("onion.compiler.typing.OnionNames")
+      catch { case _: ClassNotFoundException => null }
+  def create(host: BodyHost): NameTyping =
+    if (chosen == null) null
+    else chosen.getConstructor(classOf[BodyHost]).newInstance(host).asInstanceOf[NameTyping]
+}
+
 private[compiler] final class SimpleExpressionTypingSupport(
   bodyContext: TypingBodyContext,
   typed: (AST.Expression, LocalContext, Type) => Option[Term],
@@ -33,8 +53,10 @@ private[compiler] final class SimpleExpressionTypingSupport(
   typeBinaryAssignment: (AST.Expression, AST.Expression, AST.Expression, BinaryKind, LocalContext) => Option[Term],
   trySelfMethodQuiet: (AST.Id, LocalContext) => Option[Term],
   assignability: AssignabilitySupport,
-  collectionLiterals: CollectionLiterals
+  collectionLiterals: CollectionLiterals,
+  namesInOnion: NameTyping
 ) {
+  private def names: NameTyping = if (namesInOnion == null || StandIns.forced) null else namesInOnion
   private def literals: CollectionLiterals = if (collectionLiterals == null || StandIns.forced) null else collectionLiterals
 
   def typeSimple(node: AST.Expression, context: LocalContext, expected: Type = null): Option[Term] =
@@ -84,14 +106,17 @@ private[compiler] final class SimpleExpressionTypingSupport(
       case node@AST.NullLiteral(loc) =>
         Some(new NullValue(loc))
       case node@AST.CurrentInstance(_) =>
-        typeCurrentInstance(node, context)
+        if (names != null) Option(names.typeCurrentInstance(node, context)) else typeCurrentInstance(node, context)
       case node@AST.Id(_, name) =>
-        typeIdentifier(node, context)
+        if (names != null) Option(names.typeIdentifier(node, context)) else typeIdentifier(node, context)
       case node: AST.UnqualifiedFieldReference =>
-        typeUnqualifiedFieldReference(node, context)
+        if (names != null) Option(names.typeUnqualifiedFieldReference(node, context)) else typeUnqualifiedFieldReference(node, context)
       case node@AST.StringLiteral(loc, value) =>
-        warnSuspiciousInterpolation(loc, value)
-        Some(new StringValue(loc, value, bodyContext.load("java.lang.String")))
+        if (names != null) Option(names.typeStringLiteral(node))
+        else {
+          warnSuspiciousInterpolation(loc, value)
+          Some(new StringValue(loc, value, bodyContext.load("java.lang.String")))
+        }
       case node: AST.NamedArgument =>
         typed(node.value, context, expected)
       case _ =>

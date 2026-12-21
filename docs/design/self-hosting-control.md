@@ -27,6 +27,30 @@ What the Onion code decides:
 `ControlHost` keeps what is Scala-shaped: the narrowing facts (Scala maps), the flow-narrowing
 guard, scopes opened with a by-name block, and the typed tree's statement constructors.
 
+## Statements in a block
+
+| | |
+|---|---|
+| Onion source | `OnionBlockElements.on` |
+| Scala stand-in | `BlockElementLowering` (`standInTranslate` and its helpers) |
+| Forces the stand-in | `-Donion.lowering=scala` |
+| Scala side | `BlockElements` (interface) and `LoweringHost` in `typing/LoweringHost.scala` |
+
+What the Onion code decides, for every statement form a block can hold:
+
+- Local declarations: inferred, declared, `val` without an initializer, local `def`, and
+  destructuring of a record, a `List` (by index) or a `Map.Entry`.
+- Loops: `while` (an assignment in the condition narrows the loop body), `do`/`while`, `for`
+  (with the induction variable), `foreach` over an array, an `Iterable`, or a map's
+  `(k, v)` pairs, labeled loops, and `break`/`continue` outside a loop.
+- `if` as a statement, including a guard clause that narrows the rest of the block.
+- `return`, `throw`, `synchronized`, `select` as a statement, and `try` with resources and
+  catch clauses (an unreachable catch is reported).
+- A statement after one that cannot complete gets the unreachable-code warning.
+
+`LoweringHost` keeps the same Scala-shaped parts as `ControlHost`, plus the typed tree's
+statement and loop constructors.
+
 | Check | Result |
 |---|---|
 | Same class files, errors and warnings as the stand-in | the whole suite with `-Donion.standins=check`: no difference |

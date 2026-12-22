@@ -188,6 +188,8 @@ onion.Server$Instance#route=pure
 onion.Server$Instance#maxBodySize=pure
 onion.Server$Instance#maxConcurrent=pure
 onion.Server$Instance#graceSeconds=pure
+onion.Server$Instance#accessLog=console
+onion.Server$Instance#metrics=pure
 onion.Server$Instance#use=pure
 onion.Server$Instance#behindProxy=pure
 onion.Server$Instance#api=pure
@@ -204,6 +206,8 @@ onion.Server$WebSocket#send=net
 onion.Server$WebSocket#close=net
 # Internal, so no program calls it: what reaches the network is Server#start.
 onion.HttpWire#*=pure
+onion.HttpMetrics#*=pure
+onion.HttpMetrics$Times#*=pure
 onion.HttpWire$BadRequest#*=pure
 onion.HttpWire$Exchange#*=pure
 onion.HttpWire$Fixed#*=pure

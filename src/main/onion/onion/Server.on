@@ -145,16 +145,15 @@ public:
      * The address the request came from, such as `203.0.113.7`. Behind a proxy that is the
      * proxy's own, unless `Server.Instance.behindProxy` says to believe it about the client.
      */
-    def clientAddress(): String {
-      val direct = exchange.getRemoteAddress().getAddress().getHostAddress()
-      if !proxied { return direct }
-      val lines: List[String]? = exchange.getRequestHeaders().get("X-Forwarded-For")
-      if lines == null { return direct }
-      // The last address is the one the proxy saw; those before it are what the client claims.
-      val seen = lines!![lines!!.size() - 1]
-      val last = seen.substring(seen.lastIndexOf(",") + 1).trim()
-      return if last.isEmpty() { direct } else { last }
-    }
+    def clientAddress(): String = Server::clientOf(exchange, proxied)
+
+    /**
+     * Names this request in the log, as `id=` on the lines of `Instance.accessLog`. Put it on
+     * your own lines too: `Log::info("paid", ["id": req.id()])`.
+     *
+     * Behind a proxy (`Instance.behindProxy`) it is the proxy's `X-Request-Id`, if it sends one.
+     */
+    def id(): String = exchange.id
 
     /** One header, case-insensitively, or null when absent. */
     def header(name: String): String = exchange.getRequestHeaders().getFirst(name)
@@ -826,13 +825,16 @@ public:
     volatile var fallback: Handler?
     volatile var bodyLimit: Long = 10L * 1024L * 1024L
     volatile var grace: Long = 5L
+    volatile var logs: Boolean = false
+    val counted: HttpMetrics = new HttpMetrics()
     var ended: Boolean = false    // under the lock of this
     var hooked: Boolean = false   // under the lock of this
 
     internal def this(wire: HttpWire) {
       this.wire = wire
       // Daemon threads, all of them: a script that forgets to call `stop()` still exits.
-      wire.start((exchange: HttpWire.Exchange) -> dispatch(exchange))
+      wire.start((exchange: HttpWire.Exchange) -> dispatch(exchange), (exchange, status, whole) -> done(exchange, status, whole),
+        (client, e) -> turnedAway(client, e))
     }
 
   public:
@@ -1005,6 +1007,38 @@ public:
       return this
     }
 
+    /**
+     * Writes a line through `Log` for every request, once it is answered:
+     *
+     *   2026-12-22T09:25:23.120+09:00 INFO  request id=5f0c... method=GET path=/todos/7 status=200 ms=3 bytes=41 client=127.0.0.1
+     *
+     * - An answer of 500 or more is a warning. `cut=true` says that the client was gone first.
+     * - What a handler throws is logged as an error with the same `id` and its stack trace.
+     * - The query is left out, since it may hold secrets. So are cookies and headers.
+     */
+    def accessLog(): Instance {
+      this.logs = true
+      return this
+    }
+
+    /**
+     * Counts of requests by route and status, how long they took, and what is going on now, as
+     * the text Prometheus reads. Serve it where only your monitoring can reach it:
+     *
+     *   Server::start("localhost", 9100).get("/metrics") { req -> Server::text(server.metrics()) }
+     */
+    def metrics(): String {
+      val heap = Runtime::getRuntime()
+      val gauges = new LinkedHashMap[String, Long]()
+      gauges.put("http_requests_in_flight", wire.inFlight() as Long)
+      gauges.put("http_requests_waiting", wire.waiting() as Long)
+      gauges.put("http_connections_open", wire.connections() as Long)
+      gauges.put("http_websockets_open", sockets.size() as Long)
+      gauges.put("jvm_heap_used_bytes", heap.totalMemory() - heap.freeMemory())
+      gauges.put("jvm_heap_max_bytes", heap.maxMemory())
+      return counted.text(gauges)
+    }
+
     /** The port actually bound, which is the one to use after starting on 0. */
     def port(): Int = wire.address().getPort()
 
@@ -1095,7 +1129,46 @@ public:
       return handler
     }
 
+    /** The proxy's name for the request, or one of our own. */
+    def idOf(exchange: HttpWire.Exchange): String {
+      val given: String? = if proxied { exchange.getRequestHeaders().getFirst("X-Request-Id") } else { null }
+      if given != null && given.matches("[A-Za-z0-9._-]{1,64}") { return given }
+      val random = java.util.concurrent.ThreadLocalRandom::current().nextLong()
+      return String::format("%016x", random)
+    }
+
+    def done(exchange: HttpWire.Exchange, status: Int, whole: Boolean): void {
+      val nanos = exchange.nanos()
+      counted.answered(exchange.getRequestMethod(), exchange.route, status, nanos, whole)
+      if !logs { return }
+      val fields = new LinkedHashMap[String, Object]()
+      fields.put("id", exchange.id)
+      fields.put("method", exchange.getRequestMethod())
+      fields.put("path", pathOf(exchange))
+      if status != 0 { fields.put("status", status) }
+      fields.put("ms", nanos / 1000000L)
+      fields.put("bytes", exchange.bytes())
+      fields.put("client", Server::clientOf(exchange, proxied))
+      if !whole { fields.put("cut", true) }
+      if status >= 500 { Log::warn("request", fields) } else { Log::info("request", fields) }
+    }
+
+    def turnedAway(client: java.net.Socket, e: HttpWire.BadRequest): void {
+      counted.turnedAway(e.status())
+      if !logs { return }
+      val address = (client.getRemoteSocketAddress() as InetSocketAddress).getAddress().getHostAddress()
+      Log::info("refused", ["status": e.status(), "reason": e.getMessage(), "client": address])
+    }
+
+    /** The path as it was sent, and not all of an endless one. */
+    static def pathOf(exchange: HttpWire.Exchange): String {
+      val path = exchange.getRequestURI().getRawPath()
+      return if path.length() > 1000 { path.substring(0, 1000) + "..." } else { path }
+    }
+
     def dispatch(exchange: HttpWire.Exchange): void throws IOException, InterruptedException {
+      exchange.id = idOf(exchange)
+      exchange.logs = logs
       val body = readBody(exchange)
       if body == null {
         send(exchange, Server::status(413, "Content Too Large"))
@@ -1135,6 +1208,10 @@ public:
      * the full trace.
      */
     internal static def reportHandlerError(exchange: HttpWire.Exchange, e: Throwable): void {
+      if exchange.logs {
+        Log::error("handler failed", ["id": exchange.id, "method": exchange.getRequestMethod(), "path": pathOf(exchange)], e)
+        return
+      }
       if Boolean::getBoolean("onion.stacktrace") {
         e.printStackTrace()
         return
@@ -1197,17 +1274,17 @@ public:
         if !route.accepts(method) { allowed.add(route.method!!); continue }
         if best == null || route.beats(best!!, method) { best = route }
       }
-      if best != null { return run(best!!.handler, request.at(best!!.capture(path))) }
+      if best != null { exchange.route = best!!.path(); return run(best!!.handler, request.at(best!!.capture(path))) }
       val file = staticFile(path)
       if file != null {
-        if method == "GET" || method == "HEAD" { return served(exchange, file) }
+        if method == "GET" || method == "HEAD" { exchange.route = "(file)"; return served(exchange, file) }
         allowed.add("GET")
       }
       val page = if inApi || (method != "GET" && method != "HEAD") { null } else { appPage(exchange, path) }
       // Even where another method has a route: `POST /login` may well sit beside the page `/login`.
-      if page != null { return page }
+      if page != null { exchange.route = "(app)"; return page }
       val all = fallback
-      if all != null { return run(all, request) }
+      if all != null { exchange.route = "(other)"; return run(all, request) }
       if allowed.isEmpty() { return Server::notFound() }
       if allowed.contains("GET") { allowed.add("HEAD") }
       return Server::status(405, "Method Not Allowed").withHeader("Allow", String::join(", ", allowed))
@@ -1417,6 +1494,18 @@ private:
       "Server: query parameters need the JSON shape of a record of scalars or lists of them, got " + shape.describe())
   }
 
+  /** Whom a request came from: see `Request.clientAddress`. */
+  internal static def clientOf(exchange: HttpWire.Exchange, proxied: Boolean): String {
+    val direct = exchange.getRemoteAddress().getAddress().getHostAddress()
+    if !proxied { return direct }
+    val lines: List[String]? = exchange.getRequestHeaders().get("X-Forwarded-For")
+    if lines == null { return direct }
+    // The last address is the one the proxy saw; those before it are what the client claims.
+    val seen = lines!![lines!!.size() - 1]
+    val last = seen.substring(seen.lastIndexOf(",") + 1).trim()
+    return if last.isEmpty() { direct } else { last }
+  }
+
   /** The value read, or the failure that says why a part of the request (`what`) does not fit. */
   internal static def fitting[T](what: String, read: () -> Outcome[T]): T {
     var outcome: Outcome[T]? = null
@@ -1457,6 +1546,8 @@ private:
       foreach segment: String in path.split("/", -1) { out.add(Server::percentDecode(segment)) }
       return out
     }
+
+    internal def path(): String = "/" + String::join("/", pattern)
 
     static def isName(segment: String): Boolean = segment.length() > 1 && segment.startsWith(":")
 

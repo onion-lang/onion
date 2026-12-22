@@ -149,6 +149,7 @@
       { "v0.5 Audit": "design/onion-v0.5-audit.md" },
       { "Roadmap: v0.6-v0.8 (shipped)": "design/roadmap.md" },
       { "Roadmap: daily work": "design/practical-roadmap.md" },
+      { "Roadmap: web server": "design/web-server-roadmap.md" },
       { "README Rewrite Proposal": "design/readme-rewrite-proposal.md" },
       { "Type Classes": "design/type-classes.md" },
       { "Self-hosting (plan)": "design/self-hosting.md" },

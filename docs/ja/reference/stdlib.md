@@ -3038,6 +3038,9 @@ Server::start("localhost", 9100).get("/metrics") { req -> Server::text(server.me
 - 遅いクライアントは接続を 1 本使いますが、ハンドラの順番はふさぎません。
 - **Java 24 以降では、数千の同時接続も軽く扱えます。** 接続に仮想スレッド（JVM が管理する軽いスレッド）を使うためです。
   ハンドラは通常のスレッドで動くので、長い計算がほかのリクエストを止めることはありません。
+  - 代わりに、数十本の接続が休みなくリクエストを送る場合は、1 秒あたりの応答数が減ります。
+    [計測](https://github.com/onion-lang/onion/blob/main/benchmarks/server/README.md)では約半分でした。
+  - `ONION_JAVA_OPTS=-Donion.server.virtualThreads=false` で無効にできます。
 - 1 クライアントとは、IPv4 アドレス 1 つ、または IPv6 の /64 ネットワーク 1 つです。会社や携帯電話の
   ネットワークは 1 つのアドレスを共有することがあるので、余裕を持たせてください。
 - `server.behindProxy(true)` のあとは、クライアントごとの接続を数えません。`limitRequests` は

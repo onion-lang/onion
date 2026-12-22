@@ -1,4 +1,6 @@
 import {
+  java.lang.management.BufferPoolMXBean
+  java.lang.management.ManagementFactory
   java.net.Socket
   java.net.URI
   java.net.http.HttpClient
@@ -132,6 +134,16 @@ public:
         assertEquals(post(url + "/", "text/plain", latin("a=b")).statusCode(), 415)
         assertEquals(post(url + "/", "multipart/form-data", latin("a")).statusCode(), 400)
         assertEquals(post(url + "/", "application/x-www-form-urlencoded", latin("a=%zz")).statusCode(), 400)
+      }
+    }
+
+    test("a long body leaves no memory behind outside the heap") {
+      def outside(): Long = ManagementFactory::getPlatformMXBeans(BufferPoolMXBean::class).filter { pool -> pool.getName() == "direct" }[0].getMemoryUsed()
+      serve({ server -> server.maxBodySize(50L * MIB).post("/") { req -> Server::text("" + req.bytes().length) } }) { url ->
+        val before = outside()
+        assertEquals(post(url + "/", "text/plain", new Byte[10 * MIB]).body(), "" + 10 * MIB)
+        // The client is in this JVM too, and keeps some buffers of 16 KiB.
+        assert(outside() - before < 1L * MIB, "kept " + (outside() - before))
       }
     }
 

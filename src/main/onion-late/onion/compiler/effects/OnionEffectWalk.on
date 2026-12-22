@@ -350,6 +350,12 @@ final class OnionEffectWalk {
     return out
   }
 
+  /** An operand before it was passed as an `Object`: its own type says whose `equals` it has. */
+  static def uncast(t: TypedAST.Term): TypedAST.Term {
+    if t is TypedAST.AsInstanceOf && nameOf(t.`type`()) == OBJECT { return (t as TypedAST.AsInstanceOf).target() }
+    return t
+  }
+
   /** The operands an operator compiles to library calls on: those of an object type. */
   static def objectOperands(operands: List[TypedAST.Term]): List[TypedAST.Term] {
     val out = new ArrayList[TypedAST.Term]()
@@ -382,6 +388,27 @@ final class OnionEffectWalk {
         state.callee(om)
         state.internalSite(location as Location, reference(om), om, false)
       }
+    }
+  }
+
+  /** `==` compiles to `Objects.equals`, which calls the left operand's own `equals`. */
+  def objectsEquals(args: TypedAST.Term[], location: Location?): void {
+    val left = uncast(args[0])
+    val written = left.`type`()
+    val of = if written is TypedAST.NullableType { (written as TypedAST.NullableType).innerType() } else { written }
+    if !(of is TypedAST.ObjectType) { return }
+    val rest = new TypedAST.Term[1]
+    rest[0] = args[1]
+    val found = (of as TypedAST.ObjectType).findMethod("equals", rest)
+    if found.length == 0 { return }
+    val m = found[0]
+    if m is TypedAST.MethodDefinition && isUnit(m) {
+      method(m, location, left, rest)
+      return
+    }
+    foreach om in overridesOf(m) {
+      state.callee(om)
+      state.internalSite(location as Location, reference(om), om, false)
     }
   }
 
@@ -606,6 +633,9 @@ public:
       case c is TypedAST.CallStatic:
         foreach p in c.parameters() { termOrNull(p) }
         method(c.method(), entry, null, c.parameters())
+        if c.method().name() == "equals" && nameOf(c.method().affiliation()) == "java.util.Objects" {
+          objectsEquals(c.parameters(), entry)
+        }
       case c is TypedAST.CallSuper:
         termOrNull(c.target()); foreach p in c.params() { termOrNull(p) }
         method(c.method(), entry, null, noTerms())

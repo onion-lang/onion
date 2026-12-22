@@ -428,6 +428,15 @@ Output:
 no match
 ```
 
+The same holds when the type does not say `?`. A `Map` gives `null` for an absent key, and so may a
+Java method:
+
+```onion
+val ages: Map[String, Int] = ["ann": 30]
+println(ages["bob"] == 30)        // false
+println(ages["bob"] != 30)        // true
+```
+
 Use `===` when you need reference identity instead of value equality.
 
 ## Safe Indexing (`?[]`) and Non-Null Assertion (`!!`)

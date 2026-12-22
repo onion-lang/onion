@@ -678,7 +678,7 @@ try {
 | 誤り | 正しい（Onion） |
 |-----|----------------|
 | `null`チェックに`== null` | ✓ 正しい - 期待通りに動作 |
-| nullable（`T?`）な`a`に対する`a == b` | ✓ 正しい - null安全な値等価（`java.util.Objects.equals`）：両方nullなら等しい、片方だけnullなら等しくない、それ以外は`equals()`。事前のnullチェックは不要 |
+| `null`かもしれない`a`（`T?`、`m[key]`、Javaの戻り値）に対する`a == b` | ✓ 正しい - null安全な値等価（`java.util.Objects.equals`）：両方nullなら等しい、片方だけnullなら等しくない、それ以外は`equals()`。事前のnullチェックは不要 |
 | `&&`, `\|\|` 演算子 | ✓ 正しい - Javaと同じ |
 | `!condition` | ✓ 正しい - Javaと同じ |
 | `a ? b : c` 三項演算子 | 非サポート - `if/else`式を使用 |

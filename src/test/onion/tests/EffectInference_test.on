@@ -15,6 +15,24 @@ public:
       assert(eff.get("A#f") == new HashSet[Effect]([Effect::Read]))
     }
 
+    test("== has the effects of the equals it calls, on a nullable operand too") {
+      val eff = infer("""class K {
+public:
+  def this { }
+  override def equals(o: Object): Boolean { println("asked"); return this === o }
+  override def hashCode(): Int = 1
+}
+class A {
+public:
+  static def plain(a: K, b: K): Boolean = a == b
+  static def nullable(a: K?, b: K): Boolean = a != b
+  static def text(a: String, b: String?): Boolean = a == b
+}""", "Effects.on")
+      assert(eff.get("A#plain").contains(Effect::Console))
+      assert(eff.get("A#nullable").contains(Effect::Console))
+      assert(eff.get("A#text").isEmpty())
+    }
+
     test("reports an unlisted Java call as unknown") {
       val eff = infer("""import { java.io.BufferedReader; java.io.FileReader; }
 class A {

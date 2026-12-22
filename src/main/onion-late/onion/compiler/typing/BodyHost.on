@@ -166,6 +166,7 @@ public:
     new TypedAST.UnaryTerm((kind as TypedAST.UnaryTerm.Kind), tp, operand)
   def notTerm(operand: TypedAST.Term): TypedAST.Term =
     new TypedAST.UnaryTerm(TypedAST.UnaryTerm.Kind::valueOf("NOT"), TypedAST.BasicType::BOOLEAN, operand)
+  def binaryKind(name: String): Object = TypedAST.BinaryTerm.Kind::valueOf(name)
   def isNotEqual(kind: Object): Boolean =
     kind == TypedAST.BinaryTerm.Kind::valueOf("NOT_EQUAL")
   def isUnaryMinus(kind: Object): Boolean =

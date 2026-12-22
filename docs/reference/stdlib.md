@@ -7,7 +7,7 @@ Onion's standard library consists of built-in modules and interfaces for common 
 | Area | Modules |
 |------|---------|
 | **I/O & system** | `IO` (console), `Files` (files + paths), `FileResource` (the `file"…"` literal), `Resources` (backs the `file"…"`/`http"…"`/`re"…"` literals as bare functions), `System`, `Proc` (subprocesses), `Args` (CLI), `Cli` (auto-CLI runtime) |
-| **Network** | `Http` (HTTP client), `HttpResource` (the `http"…"` literal), `Net` (TCP sockets), `Server` (HTTP server) |
+| **Network** | `Http` (HTTP client), `HttpResource` (the `http"…"` literal), `Net` (TCP sockets), `Server` (HTTP server), `WebApi` (typed JSON API for a single-page app) |
 | **Data stores** | `Db` (SQL over JDBC) |
 | **Archives** | `Archive` (zip, gzip) |
 | **Concurrency** | `Future`, `Concurrent` (pools, counters, locks, channels) |
@@ -634,6 +634,7 @@ and calls chain (`s.describe("owner", "...").describe("task", "...")`). It throw
   a log file where most lines parse.
 - `lines()` — a `Shape[List[T]]` reading one value per line, all or nothing.
 - `sepBy(separator)` — a `Shape[List[T]]` split on a literal separator, all or nothing.
+- `list()` — a `Shape[List[T]]` over a JSON array, for a JSON shape only.
 - `xmap(forward, backward)` — transports a shape along an isomorphism; both directions
   are required so `print` isn't silently destroyed.
 - `orElse(other)` — this shape, or `other` when it doesn't read; reports both shapes'
@@ -2660,6 +2661,7 @@ server
 | `route(method, path, handler)` | any other method, such as `"OPTIONS"` |
 | `handle(path, handler)` | every method |
 | `files(prefix, directory)` | the files under a directory (see below) |
+| `spa(directory)` | a single-page app: its files, and `index.html` for the addresses it routes itself |
 | `handleAll(handler)` | whatever nothing else matched |
 
 - **The more literal route wins.** `/todos/new` is chosen over `/todos/:id`, in whatever order
@@ -2696,6 +2698,7 @@ server.files("/assets", "public")      // GET /assets/app.css is public/app.css
 |---|---|
 | `method()`, `path()` | the path is without the query string |
 | `param(name)` | what `:name` matched; an error if the route has no such name |
+| `longParam(name)` | the same as a `Long`; anything but a whole number is a 404 |
 | `params()`, `query()` | the query parameters as a `Map`; the raw query string, `""` when absent |
 | `body()`, `bytes()` | the body as UTF-8 text, or as it was sent |
 | `header(name)`, `headers()` | one header or null; all of them as a `Map` |
@@ -2713,6 +2716,7 @@ handler. `server.maxBodySize(bytes)` changes the limit.
 | `Server::file(path)` | 200 with one file, sent from disk |
 | `Server::notFound()` | 404 |
 | `Server::status(code, body)` | anything else |
+| `throw Server::failure(code, message)` | an error, from however deep in a handler, as problem JSON |
 
 `Server::file` serves exactly the path it is given. To let a client choose the file, use `files`.
 
@@ -2737,8 +2741,35 @@ val signedOut = Server::text("bye").withoutCookie("sid")
   `SameSite=Lax`.
 - `Server::cookie` returns a `Server.Cookie`. Its steps are `maxAgeSeconds`, `path`, `domain`,
   `secure`, `httpOnly` and `sameSite`.
+- `req.setCookie(cookie)` sets one from a handler that returns no `Response`.
 - The value may be any text. What a cookie cannot hold is percent-encoded, and `req.cookie`
   decodes it.
+
+### Filters
+
+`server.use { req, next -> ... next.handle(req) ... }` runs around every request. The first one
+added is the outermost. A filter may answer by itself, or change what `next` answered.
+
+### WebApi
+
+`server.api("/api")` returns a `WebApi`, a JSON API whose handlers deal in records:
+
+```onion
+val api = server.api("/api")
+api.get("/todos").returns(Todo::doc().list()) { req -> store.all() }
+api.post("/todos").takes(Draft::doc()).returns(Todo::doc()) { req, draft -> store.add(draft) }
+api.delete("/todos/:id").runs { req -> store.remove(req.longParam("id")) }
+```
+
+| Method | Does |
+|---|---|
+| `get`, `post`, `put`, `patch`, `delete` | starts a route; `takes`, `returns` and `runs` finish it |
+| `events(path, shape)` | a feed; `send(value)` pushes to every page listening, `listeners()` counts them |
+| `typescript()`, `javascript()` | the browser's client, with and without types |
+| `allowOrigin(origin)` | lets an app served from another origin call the API |
+
+The client is also served as `client.js` under the prefix. The guide is
+[Web Apps](../guide/web-apps.md).
 
 ---
 

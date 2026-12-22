@@ -1,0 +1,179 @@
+# Webアプリ
+
+Onion は標準ライブラリだけで、シングルページアプリ（SPA）とその裏の JSON API を配信できます。
+画面を描くのはブラウザです。サーバは record を扱います。
+
+HTML テンプレート言語はありません。**record が契約です。** 入力を検証し、出力の形を決め、
+画面側をチェックする TypeScript の型にもなります。
+
+## 完全なアプリ
+
+**`todos.on`**
+
+```onion
+import {
+  onion.Server
+  java.util.concurrent.ConcurrentSkipListMap
+  java.util.concurrent.atomic.AtomicLong
+}
+
+record Todo(id: Long, title: String) { shape doc = json }
+record Draft(title: String) { shape doc = json }
+
+val todos = new ConcurrentSkipListMap[Long, Todo]()
+val ids = new AtomicLong()
+
+val server = Server::start("localhost", 8080)
+val api = server.api("/api")
+
+api.get("/todos").returns(Todo::doc().list()) { req -> todos.values().toList }
+
+api.post("/todos").takes(Draft::doc()).returns(Todo::doc()) { req, draft ->
+  val todo = new Todo(ids.incrementAndGet(), draft.title())
+  todos.put(todo.id(), todo)
+  todo
+}
+
+api.delete("/todos/:id").runs { req ->
+  if todos.remove(req.longParam("id")) == null { throw Server::failure(404, "no such todo") }
+}
+
+server.spa("web")
+server.await()
+```
+
+**`web/index.html`**
+
+```html
+<!doctype html>
+<ul id="list"></ul>
+<script type="module">
+  import { api } from "/api/client.js";
+  await api.post("/todos", { body: { title: "milk" } });
+  const todos = await api.get("/todos");
+  document.querySelector("#list").append(...todos.map((todo) => {
+    const item = document.createElement("li");
+    item.textContent = todo.title;
+    return item;
+  }));
+</script>
+```
+
+`/api/client.js` はサーバが自分で作ります。Node.js もビルドも要りません。
+即時更新と画面内ルーティングを含む大きめの例は
+[`dogfood/todo-spa`](https://github.com/onion-lang/onion/tree/main/dogfood/todo-spa) にあります。
+
+## ルート
+
+ルートはメソッドとパスから始め、何を読み、何を返すかを続けて書きます。
+
+| 書き方 | 意味 |
+|---|---|
+| `.takes(shape)` | 本文はこの record です。ハンドラの第 2 引数になります |
+| `.returns(shape) { ... }` | この record を 200 で返します。`null` は 404 です |
+| `.runs { ... }` | 本文なしの 204 を返します |
+
+- shape は JSON の shape です。record に `shape doc = json` と書きます。`Todo::doc().list()` はその配列です。
+- `req.longParam("id")` はパスから id を読みます。数値でなければ 404 です。
+- `req.setCookie(Server::cookie("sid", token))` はレスポンスに Cookie を付けます。
+- `server.get(...)` のようにサーバへ直接追加したルートも、API と並べて使えます。
+
+## エラー
+
+| ステータス | 場面 |
+|---|---|
+| 400 | 本文が JSON でない、またはオブジェクトでない |
+| 403 | 別オリジンのページが変更を求めた |
+| 404 | ルートがない、またはハンドラが `null` を返した |
+| 415 | 本文が `application/json` として送られていない |
+| 422 | フィールドが誤っている。誤りはすべて名前つきで返る |
+| 任意 | ハンドラが `Server::failure(status, message)` を投げた |
+
+レスポンスは problem JSON（RFC 9457）です。クライアントはそれを、`status`・`message`・`errors` を持つ
+`ApiError` に変えます。
+
+独自の規則は record に書きます。そこで投げた `IllegalArgumentException` は、そのメッセージを持つ
+422 になります。
+
+```onion
+record Draft(title: String) {
+  shape doc = json
+public:
+  def this {
+    if title.isBlank() { throw new IllegalArgumentException("a todo needs a title") }
+  }
+}
+```
+
+## TypeScript、React、Vue、Vite
+
+`api.typescript()` は、型つきのクライアントモジュールを返します。アプリのソースに書き出してください。
+
+```onion
+Files::writeText("web/src/api.ts", api.typescript())
+```
+
+```typescript
+import { api } from "./api";
+
+const todos = await api.get("/todos");                       // Todo[]
+await api.post("/todos", { body: { title: "milk" } });       // Draft と照合される
+await api.delete("/todos/:id", { params: { id: 3 } });
+await api.get("/todo");                                      // コンパイルできない
+```
+
+Onion の record でフィールド名を変えてファイルを書き直すと、画面側で直すべき場所を TypeScript
+コンパイラがすべて挙げます。
+
+- **開発中**は Vite に画面を配信させ、API の呼び出しを転送します。`vite.config.ts` に
+  `server: { proxy: { "/api": "http://localhost:8080" } }` と書きます。
+- **本番**ではビルド結果を配信します。`server.spa("web/dist")` です。
+- `Long` は画面では `number` です。正確に表せるのは 2^53 までです。
+
+## 画面の配信
+
+`server.spa(directory)` は、アプリのファイルと、画面が自分でルーティングするアドレスへの `index.html` を
+配信します。`/todos/7` を再読み込みしても動きます。
+
+- `index.html` を返すのはページの読み込みだけです。存在しないスクリプトや未知の API パスは 404 のままです。
+- `index.html` には `Cache-Control: no-cache` が付きます。新しいリリースはすぐに反映されます。
+
+## 変更を画面へ送る
+
+```onion
+val changes = api.events("/changes", Todo::doc())
+changes.send(todo)               // 聞いているすべてのページへ
+```
+
+```javascript
+const stop = api.subscribe("/changes", (todo) => show(todo), {
+  onOpen: async () => showAll(await api.get("/todos")),
+});
+```
+
+- Server-Sent Events を使います。切断されると、ブラウザが自動でつなぎ直します。
+- 切断中に送った値は再送しません。`onOpen` で現在の状態を読み込んでください。
+- 受信が追いつかないページは切断します。ほかのページを待たせることはありません。
+
+## フィルタ
+
+フィルタはすべてのリクエストの前後で動きます。ログやアクセス制限に使います。
+
+```onion
+server.use { req, next ->
+  if req.path().startsWith("/api/admin") && !isAdmin(req) {
+    throw Server::failure(403, "admins only")
+  }
+  next.handle(req)
+}
+```
+
+最初に追加したフィルタがいちばん外側です。
+
+## 別オリジンからのリクエスト
+
+- **CSRF:** 別サイトのページからの `POST`・`PUT`・`PATCH`・`DELETE` を API は拒否します。リクエストの
+  出どころはブラウザが知らせるので、トークンは要りません。
+- **CORS:** `api.allowOrigin("https://app.example.com")` は、別の場所から配信するアプリを許可します。
+  画面側では `createClient({ baseUrl: "https://api.example.com" })` を使います。
+- この規則が及ぶのは API の接頭辞以下のパスだけです。ほかのルートには及びません。

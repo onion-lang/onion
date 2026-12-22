@@ -210,7 +210,8 @@ Source Files (.on)
 - `Archive` - Zip/gzip creation and extraction
 - `Concurrent` - Thread pools, counters, locks, channels
 - `Net` - TCP sockets (connect, listen)
-- `Server` - HTTP server: `srv.get("/todos/:id") { req -> ... req.param("id") }` (also post/put/delete/patch), `files(prefix, dir)`, bytes, cookies, a 10 MiB body limit
+- `Server` - HTTP server: `srv.get("/todos/:id") { req -> ... req.param("id") }` (also post/put/delete/patch), `files(prefix, dir)`, bytes, cookies, a 10 MiB body limit; `spa(dir)`, `use { req, next -> }`, `throw Server::failure(404, "...")`
+- `WebApi` - Typed JSON API for a single-page app: `server.api("/api").post("/todos").takes(Draft::doc()).returns(Todo::doc()) { req, draft -> ... }`; `typescript()` writes the browser's client, `events(path, shape)` pushes (guide: `docs/guide/web-apps.md`). There is no HTML template language on purpose
 - `Proc` - Subprocess execution (run, capture)
 - `Args` - Command-line argument parsing
 - `Cli` - Lower-level runtime behind auto-CLI (spec-string parsing, typed conversion, usage text)

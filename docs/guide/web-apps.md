@@ -1,0 +1,179 @@
+# Web Apps
+
+Onion serves a single-page app (SPA) and the JSON API behind it, with nothing but the standard
+library. The browser renders the page. The server deals in records.
+
+There is no HTML template language. **The record is the contract:** it validates what comes in,
+shapes what goes out, and becomes the TypeScript type the page is checked against.
+
+## A complete app
+
+**`todos.on`**
+
+```onion
+import {
+  onion.Server
+  java.util.concurrent.ConcurrentSkipListMap
+  java.util.concurrent.atomic.AtomicLong
+}
+
+record Todo(id: Long, title: String) { shape doc = json }
+record Draft(title: String) { shape doc = json }
+
+val todos = new ConcurrentSkipListMap[Long, Todo]()
+val ids = new AtomicLong()
+
+val server = Server::start("localhost", 8080)
+val api = server.api("/api")
+
+api.get("/todos").returns(Todo::doc().list()) { req -> todos.values().toList }
+
+api.post("/todos").takes(Draft::doc()).returns(Todo::doc()) { req, draft ->
+  val todo = new Todo(ids.incrementAndGet(), draft.title())
+  todos.put(todo.id(), todo)
+  todo
+}
+
+api.delete("/todos/:id").runs { req ->
+  if todos.remove(req.longParam("id")) == null { throw Server::failure(404, "no such todo") }
+}
+
+server.spa("web")
+server.await()
+```
+
+**`web/index.html`**
+
+```html
+<!doctype html>
+<ul id="list"></ul>
+<script type="module">
+  import { api } from "/api/client.js";
+  await api.post("/todos", { body: { title: "milk" } });
+  const todos = await api.get("/todos");
+  document.querySelector("#list").append(...todos.map((todo) => {
+    const item = document.createElement("li");
+    item.textContent = todo.title;
+    return item;
+  }));
+</script>
+```
+
+The server makes `/api/client.js` itself, so this needs no Node.js and no build step.
+A larger example, with live updates and routing in the page, is
+[`dogfood/todo-spa`](https://github.com/onion-lang/onion/tree/main/dogfood/todo-spa).
+
+## Routes
+
+A route starts with its method and path, then says what it reads and answers:
+
+| Step | Meaning |
+|---|---|
+| `.takes(shape)` | the body is this record; the handler gets it as its second parameter |
+| `.returns(shape) { ... }` | 200 with this record; `null` is a 404 |
+| `.runs { ... }` | 204 with no body |
+
+- Shapes are JSON shapes: `shape doc = json` in a record. `Todo::doc().list()` is an array of them.
+- `req.longParam("id")` reads an id from the path. Text that is not a number is a 404.
+- `req.setCookie(Server::cookie("sid", token))` sets a cookie on the answer.
+- Routes added directly to the server, such as `server.get(...)`, work beside the API.
+
+## Errors
+
+| Status | When |
+|---|---|
+| 400 | the body is not JSON, or not an object |
+| 403 | a page of another origin asked for a change |
+| 404 | no such route, or the handler returned `null` |
+| 415 | the body is not sent as `application/json` |
+| 422 | a field is wrong; every wrong field is named |
+| any | the handler threw `Server::failure(status, message)` |
+
+The answer is problem JSON (RFC 9457). The client turns it into an `ApiError` with `status`,
+`message` and `errors`.
+
+A rule of your own goes in the record. An `IllegalArgumentException` from it is a 422 with its
+message:
+
+```onion
+record Draft(title: String) {
+  shape doc = json
+public:
+  def this {
+    if title.isBlank() { throw new IllegalArgumentException("a todo needs a title") }
+  }
+}
+```
+
+## TypeScript, React, Vue, Vite
+
+`api.typescript()` returns the client as a typed module. Write it into the app's sources:
+
+```onion
+Files::writeText("web/src/api.ts", api.typescript())
+```
+
+```typescript
+import { api } from "./api";
+
+const todos = await api.get("/todos");                       // Todo[]
+await api.post("/todos", { body: { title: "milk" } });       // checked against Draft
+await api.delete("/todos/:id", { params: { id: 3 } });
+await api.get("/todo");                                      // does not compile
+```
+
+Rename a field in the Onion record, write the file again, and the TypeScript compiler lists
+every place in the page to change.
+
+- **In development**, let Vite serve the page and pass API calls on:
+  `server: { proxy: { "/api": "http://localhost:8080" } }` in `vite.config.ts`.
+- **In production**, serve what it built: `server.spa("web/dist")`.
+- A `Long` is a `number` in the page, which is exact up to 2^53.
+
+## Serving the page
+
+`server.spa(directory)` serves the app's files, and `index.html` for any address the page routes
+by itself. Reloading `/todos/7` works.
+
+- Only a page load gets `index.html`. A missing script and an unknown API path are still 404.
+- `index.html` is sent with `Cache-Control: no-cache`, so a new release is seen at once.
+
+## Pushing changes to the page
+
+```onion
+val changes = api.events("/changes", Todo::doc())
+changes.send(todo)               // to every page listening
+```
+
+```javascript
+const stop = api.subscribe("/changes", (todo) => show(todo), {
+  onOpen: async () => showAll(await api.get("/todos")),
+});
+```
+
+- It uses server-sent events. The browser reconnects by itself after a break.
+- What was sent during a break is not sent again. Load the current state in `onOpen`.
+- A page too slow to keep up is disconnected, and never holds up the others.
+
+## Filters
+
+A filter runs around every request, for logging or access rules:
+
+```onion
+server.use { req, next ->
+  if req.path().startsWith("/api/admin") && !isAdmin(req) {
+    throw Server::failure(403, "admins only")
+  }
+  next.handle(req)
+}
+```
+
+The first filter added is the outermost.
+
+## Cross-origin requests
+
+- **CSRF:** the API refuses a `POST`, `PUT`, `PATCH` or `DELETE` that another site's page makes.
+  The browser says where a request comes from, so no token is needed.
+- **CORS:** `api.allowOrigin("https://app.example.com")` admits an app served from elsewhere. In
+  the page, use `createClient({ baseUrl: "https://api.example.com" })`.
+- These rules cover the paths under the API's prefix. They do not cover routes elsewhere.

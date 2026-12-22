@@ -1,0 +1,53 @@
+import {
+  onion.Http
+  onion.Server
+  onion.test.FunSuite
+  todo.app.*
+  todo.model.*
+  todo.store.*
+}
+
+class AppSuite extends FunSuite {
+  val server: Server.Instance = Server::start("localhost", 0)
+  val base: String = "http://localhost:#{server.port()}"
+
+  def call(method: String, path: String, body: String = "{}"): Http.Response =
+    Http::request(method, base + path).header("Content-Type", "application/json").body(body).sendOrThrow()
+
+public:
+  override def beforeAll(): void {
+    new TodoApi(new TodoStore()).mount(server)
+    server.spa("web")
+  }
+
+  override def afterAll(): void { server.stop() }
+
+  def this {
+    test("adds, finishes and deletes a todo") {
+      val made = Todo::doc().parse(call("POST", "/api/todos", "{\"title\":\" milk \"}").body()).get()
+      assertEquals(made, new Todo(1L, "milk", false, null))
+      val done = call("PATCH", "/api/todos/1", "{\"done\":true}").body()
+      assertEquals(Todo::doc().parse(done).get().done(), true)
+      assertEquals(call("DELETE", "/api/todos/1").status(), 204)
+      assertEquals(call("DELETE", "/api/todos/1").status(), 404)
+      assertEquals(call("PATCH", "/api/todos/1", "{\"done\":true}").status(), 404)
+      assertEquals(Http::get(base + "/api/todos"), "[]")
+    }
+
+    test("turns down a todo without a title") {
+      val answer = call("POST", "/api/todos", "{\"title\":\"\"}")
+      assertEquals(answer.status(), 422)
+      assert(answer.body().contains("a todo needs a title"))
+    }
+
+    test("serves the page at every address it has") {
+      foreach path in ["/", "/open", "/done"] {
+        val page = Http::request("GET", base + path).header("Accept", "text/html").sendOrThrow()
+        assert(page.body().contains("/app.js"), path)
+      }
+      assert(Http::get(base + "/api/client.js").contains("export const api"))
+    }
+  }
+}
+
+new AppSuite().run()

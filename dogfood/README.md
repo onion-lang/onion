@@ -12,6 +12,7 @@ workaround, becomes a `kind:friction` or `kind:bug` issue labelled `source:dogfo
 | `sdk-probe` | The Anthropic Java SDK called directly | Interop with a large Kotlin-built SDK: builders, overloads, `Optional`, a caught SDK exception |
 | `xlsx-report` | A sales spreadsheet to a slide deck of regional totals | Apache POI through plain interop, try-with-resources, `groupBy`/`sumBy`, auto-CLI flags |
 | `notes-service` | A JSON API for notes, kept in a SQL database | `Server` on several threads, `Db::pool`, `queryAs`, `insert`, json shapes, routes with path parameters, modules, HTTP tests |
+| `todo-spa` | A single-page app with live updates, page and API from one server | `WebApi`, `Server.spa`, the generated client, events, a record's own check, HTTP tests |
 
 ## Run them
 

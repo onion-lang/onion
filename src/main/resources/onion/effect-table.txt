@@ -187,6 +187,7 @@ onion.Server$Instance#patch=pure
 onion.Server$Instance#route=pure
 onion.Server$Instance#maxBodySize=pure
 onion.Server$Instance#maxConcurrent=pure
+onion.Server$Instance#graceSeconds=pure
 onion.Server$Instance#use=pure
 onion.Server$Instance#behindProxy=pure
 onion.Server$Instance#api=pure

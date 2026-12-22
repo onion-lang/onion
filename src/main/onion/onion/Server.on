@@ -825,6 +825,9 @@ public:
     volatile var proxied: Boolean = false
     volatile var fallback: Handler?
     volatile var bodyLimit: Long = 10L * 1024L * 1024L
+    volatile var grace: Long = 5L
+    var ended: Boolean = false    // under the lock of this
+    var hooked: Boolean = false   // under the lock of this
 
     internal def this(wire: HttpWire) {
       this.wire = wire
@@ -1014,8 +1017,14 @@ public:
       return "Server on " + (if host.contains(":") { "[" + host + "]" } else { host }) + ":" + port()
     }
 
-    /** Blocks until the process ends. What a `main` calls after wiring the routes. */
+    /**
+     * Blocks until the process ends. What a `main` calls after wiring the routes.
+     *
+     * When the process is asked to end, by SIGTERM or Ctrl-C, the server stops as `stop` does:
+     * requests in flight are answered first.
+     */
     def await(): void {
+      stopAtExit()
       try {
         Thread::currentThread().join()
       } catch e: InterruptedException {
@@ -1024,22 +1033,55 @@ public:
     }
 
     /**
-     * Stops accepting and waits up to a second for handlers in flight. Feeds and WebSockets
-     * are closed.
+     * How long `stop` waits for the requests in flight, in seconds; 5 unless set. It never
+     * waits longer than they take. What is not done by then is cut off.
+     *
+     * Keep it below the time the system gives a process between SIGTERM and SIGKILL: 10
+     * seconds under Docker, 30 under Kubernetes.
      */
-    def stop(): void {
-      foreach api: WebApi in apis { api.closeFeeds() }
-      foreach socket: WebSocket in sockets { socket.close() }
+    def graceSeconds(seconds: Long): Instance {
+      if seconds < 0L || seconds > 86400L {
+        throw new IllegalArgumentException("Server.graceSeconds: must be between 0 and 86400, got " + seconds)
+      }
+      this.grace = seconds
+      return this
+    }
+
+    /**
+     * Stops accepting, and waits for the requests in flight as long as `graceSeconds` allows.
+     * Feeds and WebSockets are closed. A second call waits for the first.
+     */
+    synchronized def stop(): void {
+      if ended { return }
+      ended = true
+      val until = System::nanoTime() + grace * 1000000000L
+      wire.refuseMore()
+      sayGoodbye()
+      wire.drain(until)
+      sayGoodbye() // to those a request in flight has opened meanwhile
       // The goodbyes go out on threads of their own, so closing at once would cut them off.
-      val until = System::nanoTime() + 1000000000L
-      foreach socket: WebSocket in sockets { socket.awaitEnd(until) }
-      wire.stop()
+      val soon = System::nanoTime() + 1000000000L
+      foreach socket: WebSocket in sockets { socket.awaitEnd(soon) }
+      wire.end()
     }
 
     /** Same as `stop`, so a server works in try-with-resources. */
     override def close(): void { stop() }
 
   private:
+    def sayGoodbye(): void {
+      foreach api: WebApi in apis { api.closeFeeds() }
+      foreach socket: WebSocket in sockets { socket.close() }
+    }
+
+    synchronized def stopAtExit(): void {
+      if hooked || ended { return }
+      hooked = true
+      try {
+        Runtime::getRuntime().addShutdownHook(new Thread(() -> stop(), "onion-server-stop"))
+      } catch e: IllegalStateException { } // the process is ending already
+    }
+
     def add(method: String?, path: String?, handler: Handler?): Instance {
       if path == null || !path.startsWith("/") {
         throw new IllegalArgumentException("Server: a route path must start with '/', got " + path)
@@ -1073,6 +1115,7 @@ public:
         reportHandlerError(exchange, e)
         if e is VirtualMachineError { fatal = e as VirtualMachineError }
       } finally { turn.release() }
+      if wire.isStopping() { exchange.last() }
       try {
         send(exchange, response!!)
       } catch e: Exception {

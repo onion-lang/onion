@@ -106,7 +106,7 @@ internal final class HttpWire {
 
   /** Java's sockets have no time limit for writing, so this closes one that is stuck in it. */
   def watch(): void {
-    while !stopping {
+    while !threads.isShutdown() { // a drain still writes
       try { Thread::sleep(1000L) } catch e: InterruptedException { return }
       val now = System::nanoTime()
       foreach (client, until) in writing {
@@ -127,7 +127,7 @@ internal final class HttpWire {
       val in = new BufferedInputStream(client.getInputStream(), 8192)
       val out = new BufferedOutputStream(new Timed(client, client.getOutputStream(), writing), 8192)
       var again = true
-      while again && !stopping {
+      while again {
         var asked: Exchange? = null
         try {
           asked = Exchange::read(client, in, out, share)
@@ -136,7 +136,7 @@ internal final class HttpWire {
           return
         }
         if asked == null { return }
-        again = answer(asked!!, handler)
+        again = answer(asked!!, handler) && !stopping
         share.giveAll()
       }
     } catch e: IOException {
@@ -206,14 +206,23 @@ public:
     return turn
   }
 
-  /** Stops accepting, waits up to a second for the requests in flight, then closes everything. */
-  internal def stop(): void {
+  internal def isStopping(): Boolean = stopping
+
+  /** Accepts no more connections. Those open now end with the answer they wait for. */
+  internal def refuseMore(): void {
     stopping = true
     try { socket.close() } catch e: IOException { }
+  }
+
+  /** Waits for the requests in flight, until a moment of `System::nanoTime`. */
+  internal def drain(until: Long): void {
     try {
-      val until = System::nanoTime() + 1000000000L
-      while busy.get() > 0 && System::nanoTime() < until { Thread::sleep(5L) }
+      while busy.get() > 0 && until - System::nanoTime() > 0L { Thread::sleep(5L) }
     } catch e: InterruptedException { Thread::currentThread().interrupt() }
+  }
+
+  /** Closes everything, finished or not. */
+  internal def end(): void {
     threads.shutdownNow()
     foreach client: Socket in open { forget(client) }
   }
@@ -495,6 +504,9 @@ public:
     static def isToken(text: String): Boolean = text.matches("[!#$%&'*+.^_`|~0-9A-Za-z-]+")
 
     internal def isAnswered(): Boolean = answered
+
+    /** Tells the client that the connection ends with this answer. */
+    internal def last(): void { persists = false }
 
     /** Ends the answer; whether the connection can carry another request. */
     internal def finish(): Boolean throws IOException {

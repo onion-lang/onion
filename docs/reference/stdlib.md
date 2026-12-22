@@ -2700,7 +2700,7 @@ server.await()
 
 `Server::start(port)` binds every local address; `Server::start(host, port)` binds one.
 Port 0 asks the OS for a free port, which `port()` then reports. `await()` blocks until the
-process ends; `stop()` stops accepting and waits a second for handlers in flight.
+process ends. `stop()` stops the server; see [Stopping](#stopping).
 
 ### Routing
 
@@ -2766,6 +2766,16 @@ server.files("/assets", "public")      // GET /assets/app.css is public/app.css
 
 The body is read in full before the handler runs. A body over 10 MiB is a 413 and reaches no
 handler. `server.maxBodySize(bytes)` changes the limit.
+
+### Stopping
+
+`stop()` accepts no more connections, waits for the requests in flight, and then closes the rest.
+Feeds and WebSockets are closed first.
+
+- It waits at most 5 seconds. `server.graceSeconds(n)` changes that. What is not done by then is cut off.
+- A server in `await()` stops the same way when the process gets SIGTERM or Ctrl-C.
+- Keep the time below what the system allows before it kills the process: 10 seconds under
+  Docker, 30 under Kubernetes.
 
 ### Limits
 

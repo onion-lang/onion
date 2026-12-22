@@ -1,0 +1,205 @@
+module onion.tools.project
+
+import {
+  java.net.URL
+  java.net.URLClassLoader
+  java.nio.charset.StandardCharsets
+  java.nio.file.Files
+  java.nio.file.Path
+  java.util.ArrayList
+  java.util.HashMap
+  java.util.TreeMap
+  java.util.TreeSet
+  onion.compiler.parser.OnionParser
+  org.objectweb.asm.ClassReader
+  org.objectweb.asm.ClassWriter
+  org.objectweb.asm.MethodTooLargeException
+  org.objectweb.asm.Opcodes
+  org.objectweb.asm.tree.AbstractInsnNode
+  org.objectweb.asm.tree.ClassNode
+  org.objectweb.asm.tree.FieldInsnNode
+  org.objectweb.asm.tree.InsnList
+  org.objectweb.asm.tree.InsnNode
+  org.objectweb.asm.tree.LdcInsnNode
+  org.objectweb.asm.tree.LineNumberNode
+  org.objectweb.asm.tree.MethodNode
+}
+
+/** Which lines of one source have code, and whether each ran. */
+record SourceCoverage(source: ProjectSource, lines: TreeMap[Integer, Boolean]) {
+public:
+  def covered(): Int {
+    var count = 0
+    foreach ran in lines.values() { if ran { count++ } }
+    return count
+  }
+  def total(): Int = lines.size()
+}
+
+/**
+ * Line coverage of `onion test`. The tests run a copy of the project's classes in which each
+ * line first sets its element of one array:
+ *
+ *   Hits.hits[17] = true
+ *
+ * The array is in a class of its own, which the loader above the tests' loaders defines, so
+ * all tests share it. `target/classes` is not touched, and neither are the tests' own classes.
+ */
+final class OnionCoverage {
+  static val HITS: String = "onionCoverage/Hits"
+
+  val build: ProjectBuild
+  val directory: Path
+  val copies: Path
+  /** The sources by package and file name, which is what a class file records. A build has one of each. */
+  val sources: HashMap[String, ProjectSource] = new HashMap[String, ProjectSource]()
+  /** For each source, the array index of each of its lines. */
+  val probes: HashMap[ProjectSource, TreeMap[Integer, Integer]] = new HashMap[ProjectSource, TreeMap[Integer, Integer]]()
+  val skipped: TreeSet[String] = new TreeSet[String]()
+  var count: Int = 0
+  var hits: URLClassLoader? = null
+
+  static def packageOf(source: ProjectSource): String {
+    val text = Files::readString(source.path(), StandardCharsets::UTF_8)
+    // The parser does not take a `#!` line; the compiler removes it first.
+    val declared: onion.compiler.AST.ModuleDeclaration? = OnionParser::parse(if text.startsWith("#!") { "//" + text } else { text }).`module`()
+    return if declared == null { "" } else { declared.name().replace('.', '/') + "/" }
+  }
+
+  def instrument(name: String, bytes: Byte[]): Byte[] {
+    val node = new ClassNode()
+    val reader = new ClassReader(bytes)
+    reader.accept(node, 0)
+    val file: String? = node.sourceFile
+    if file == null { return bytes }
+    val source: ProjectSource? = sources[name.substring(0, name.lastIndexOf('/') + 1) + file]
+    if source == null { return bytes }
+    val known = probes.computeIfAbsent(source, (s: ProjectSource) -> new TreeMap[Integer, Integer]())
+    val added = new TreeMap[Integer, Integer]()
+    foreach each in node.methods {
+      val method = each as MethodNode
+      if (method.access & (Opcodes::ACC_SYNTHETIC | Opcodes::ACC_BRIDGE)) == 0 && !isEmptyStart(method) { addProbes(method, known, added) }
+    }
+    if added.isEmpty() { return bytes }
+    val writer = new ClassWriter(ClassWriter::COMPUTE_MAXS)
+    node.accept(writer)
+    try {
+      val out = writer.toByteArray()
+      known.putAll(added)
+      return out
+    } catch e: MethodTooLargeException {
+      // The method was near the JVM's 64 KB limit already.
+      skipped.add(source.relative())
+      return bytes
+    }
+  }
+
+  /** A source without top-level statements still has a `start` method, which does nothing. */
+  static def isEmptyStart(method: MethodNode): Boolean {
+    if method.name != "start" || method.desc != "([Ljava/lang/String;)V" { return false }
+    foreach i in java.util.Arrays::asList(method.instructions.toArray()) {
+      if i.getOpcode() >= 0 && i.getOpcode() != Opcodes::RETURN { return false }
+    }
+    return true
+  }
+
+  def addProbes(method: MethodNode, known: TreeMap[Integer, Integer], added: TreeMap[Integer, Integer]): void {
+    var line = -1
+    foreach i in java.util.Arrays::asList(method.instructions.toArray()) {
+      if i is LineNumberNode {
+        line = (i as LineNumberNode).line
+      } else if line > 0 && i.getOpcode() >= 0 {
+        var index: Integer? = known[line] ?: added[line]
+        if index == null {
+          index = count
+          added[line] = count
+          count++
+        }
+        val probe = new InsnList()
+        probe.add(new FieldInsnNode(Opcodes::GETSTATIC, HITS, "hits", "[Z"))
+        probe.add(new LdcInsnNode(index!!))
+        probe.add(new InsnNode(Opcodes::ICONST_1))
+        probe.add(new InsnNode(Opcodes::BASTORE))
+        // A stack map names an object under construction by the position of its `new`, so
+        // nothing may come between that instruction and its label.
+        if i.getOpcode() == Opcodes::NEW { method.instructions.insert(i, probe) } else { method.instructions.insertBefore(i, probe) }
+        line = -1
+      }
+    }
+  }
+
+  /** `public class Hits { public static boolean[] hits; }` */
+  static def hitsClass(): Byte[] {
+    val writer = new ClassWriter(0)
+    writer.visit(Opcodes::V17, Opcodes::ACC_PUBLIC | Opcodes::ACC_SUPER, HITS, null, "java/lang/Object", null)
+    writer.visitField(Opcodes::ACC_PUBLIC | Opcodes::ACC_STATIC, "hits", "[Z", null, null).visitEnd()
+    writer.visitEnd()
+    return writer.toByteArray()
+  }
+
+  def ran(): Boolean[] =
+    hits!!.loadClass(HITS.replace('/', '.')).getField("hits").get(null) as Boolean[]
+
+public:
+  def this(build: ProjectBuild) {
+    this.build = build
+    val paths = build.paths()
+    this.directory = new OnionProjectFiles().temporaryDirectory(paths.onionState(), "coverage-", paths.target(), (p: Path) -> p.toRealPath())
+    this.copies = directory.resolve("classes")
+  }
+
+  /** Copies the project's classes with the probes in them. */
+  def prepare(): void {
+    foreach source in build.layout().productionSources() {
+      sources[packageOf(source) + source.path().getFileName()] = source
+    }
+    val from = build.paths().classes()
+    try (val files = Files::walk(from)) {
+      val each = files.iterator()
+      while each.hasNext() {
+        val file = each.next()
+        val name = from.relativize(file).toString().replace('\\', '/')
+        val copy = copies.resolve(name)
+        if Files::isDirectory(file) { Files::createDirectories(copy) }
+        else if name.endsWith(".class") { Files::write(copy, instrument(name, Files::readAllBytes(file))) }
+        else { Files::copy(file, copy) }
+      }
+    }
+    val shared = directory.resolve("shared")
+    val file = shared.resolve(HITS + ".class")
+    Files::createDirectories(file.getParent())
+    Files::write(file, hitsClass())
+    val loader = new URLClassLoader([shared.toUri().toURL()].toArray(new URL[0]), OnionCoverage::class.getClassLoader())
+    hits = loader
+    loader.loadClass(HITS.replace('/', '.')).getField("hits").set(null, new Boolean[count])
+  }
+
+  /** What the tests run instead of `target/classes`. */
+  def classes(): Path = copies
+
+  /** The parent of the tests' class loaders. */
+  def parent(): ClassLoader = hits!!
+
+  /** Sources with a method too large to measure; the lines of its class are left out. */
+  def tooLarge(): List[String] = new ArrayList[String](skipped)
+
+  /** The sources that have code, by path. */
+  def result(): List[SourceCoverage] {
+    val flags = ran()
+    val out = new ArrayList[SourceCoverage]()
+    foreach (source, indexes) in probes {
+      if indexes.isEmpty() { continue }
+      val lines = new TreeMap[Integer, Boolean]()
+      foreach (line, index) in indexes { lines[line] = flags[index] }
+      out.add(new SourceCoverage(source, lines))
+    }
+    java.util.Collections::sort(out, (a: SourceCoverage, b: SourceCoverage) -> a.source().relative().compareTo(b.source().relative()))
+    return out
+  }
+
+  def close(): void {
+    val loader = hits
+    if loader != null { loader.close() }
+    new OnionProjectFiles().deleteTree(directory, build.paths().target())
+  }
+}

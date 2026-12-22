@@ -391,7 +391,7 @@ new NAME().run()
       write(project.root(), "tests/wrong_test.on", "val x: Int = \"adds\"\n")
       val named = (names: List[String]) -> {
         System::setProperty("onion.names", "")
-        capture((out: PrintStream, err: PrintStream) -> new ProjectCommands().test(project.root(), false, out, err, null, names))
+        capture((out: PrintStream, err: PrintStream) -> new ProjectCommands().test(project.root(), false, out, err, null, names, false))
       }
       try {
         val cases = named.call(["adds two"])

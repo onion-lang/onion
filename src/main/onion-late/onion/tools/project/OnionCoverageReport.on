@@ -1,0 +1,139 @@
+module onion.tools.project
+
+import {
+  java.nio.charset.StandardCharsets
+  java.nio.file.Files
+  java.nio.file.Path
+  java.util.Locale
+  java.util.TreeMap
+}
+
+/** Writes a run's line coverage as HTML pages and as Cobertura XML, the format CI services read. */
+final class OnionCoverageReport {
+  static val STYLE: String = """
+:root { color-scheme: light dark; --line: #d8dee4; --soft: #59636e; --hit: #dafbe1; --miss: #ffebe9; --bar: #1a7f37; --rest: #cf222e; }
+@media (prefers-color-scheme: dark) { :root { --line: #3d444d; --soft: #9198a1; --hit: #12361f; --miss: #4b1a1c; --bar: #3fb950; --rest: #f85149; } }
+body { font: 15px/1.5 system-ui, sans-serif; max-width: 72rem; margin: 2rem auto; padding: 0 1rem; }
+h1 { font-size: 1.4rem; } p, th { color: var(--soft); } a { color: inherit; }
+table { border-collapse: collapse; width: 100%; } th, td { text-align: left; padding: .4rem .6rem; border-bottom: 1px solid var(--line); }
+td.n, th.n { text-align: right; font-variant-numeric: tabular-nums; }
+.bar { display: block; width: 8rem; height: .5rem; background: var(--rest); } .bar i { display: block; height: 100%; background: var(--bar); }
+pre { font: 13px/1.5 ui-monospace, monospace; border: 1px solid var(--line); overflow-x: auto; padding: 0; }
+pre span { display: block; min-width: max-content; padding-right: 1rem; } pre b { display: inline-block; width: 4rem; padding-right: 1rem; text-align: right; font-weight: normal; color: var(--soft); user-select: none; }
+.miss b::before { content: "\2717  "; }
+.hit { background: var(--hit); } .miss { background: var(--miss); }
+"""
+
+  static def text(value: String): String = OnionProjectFiles::escape(value)
+  static def attribute(value: String): String = OnionProjectFiles::attribute(value)
+
+  static def rate(covered: Int, total: Int): String =
+    if total == 0 { "1" } else { String::format(Locale::ROOT, "%.4f", (covered as Double) / (total as Double)) }
+
+  static def page(title: String, body: String): String =
+    "<!DOCTYPE html>\n<html lang=\"en\">\n<meta charset=\"utf-8\">\n<meta name=\"viewport\" content=\"width=device-width\">\n<title>" +
+      text(title) + "</title>\n<style>" + STYLE + "</style>\n" + body + "</html>\n"
+
+  static def cells(covered: Int, total: Int): String =
+    "<td class=\"n\">" + percent(covered, total) + "</td><td class=\"n\">" + covered + " / " + total +
+      "</td><td><span class=\"bar\"><i style=\"width:" + percent(covered, total) + "\"></i></span></td>"
+
+  /** A path as a link: each part encoded, the slashes kept. */
+  static def link(path: String): String =
+    new java.net.URI(null, null, "/" + path, null).toASCIIString().substring(1)
+
+  static def index(name: String, sources: List[SourceCoverage]): String {
+    val body = new StringBuilder()
+    body.append("<h1>Line coverage of " + text(name) + "</h1>\n<p>" + summary(sources) + "</p>\n<table>\n")
+    body.append("<tr><th>File</th><th class=\"n\">Covered</th><th class=\"n\">Lines</th><th></th></tr>\n")
+    foreach c in sources {
+      val path = c.source().relative()
+      body.append("<tr><td><a href=\"" + attribute(link(path + ".html")) + "\">" + text(path) + "</a></td>" + cells(c.covered(), c.total()) + "</tr>\n")
+    }
+    return page("Line coverage of " + name, body.append("</table>\n").toString())
+  }
+
+  static def sourcePage(c: SourceCoverage): String {
+    val path = c.source().relative()
+    val up = "../".repeat(path.split("/").length - 1)
+    val body = new StringBuilder()
+    body.append("<h1>" + text(path) + "</h1>\n<p>" + summary([c]) + " · <a href=\"" + up + "index.html\">All files</a></p>\n<pre>")
+    var number = 0
+    foreach line in Files::readAllLines(c.source().path(), StandardCharsets::UTF_8) {
+      number++
+      val ran: Boolean? = c.lines()[number]
+      val kind = if ran == null { "" } else if ran { " class=\"hit\"" } else { " class=\"miss\" title=\"never ran\"" }
+      body.append("<span id=\"L" + number + "\"" + kind + "><b>" + number + "</b>" + text(line) + "</span>")
+    }
+    return page(path, body.append("</pre>\n").toString())
+  }
+
+  static def directoryOf(path: String): String =
+    if path.contains("/") { path.substring(0, path.lastIndexOf('/')) } else { "" }
+
+public:
+  static def percent(covered: Int, total: Int): String {
+    if total == 0 { return "100.0%" }
+    // Rounded down: 100% means every line.
+    val tenths = (covered as Long) * 1000L / (total as Long)
+    return (tenths / 10L) + "." + (tenths % 10L) + "%"
+  }
+
+  static def covered(sources: List[SourceCoverage]): Int {
+    var sum = 0
+    foreach c in sources { sum += c.covered() }
+    return sum
+  }
+  static def total(sources: List[SourceCoverage]): Int {
+    var sum = 0
+    foreach c in sources { sum += c.total() }
+    return sum
+  }
+
+  static def summary(sources: List[SourceCoverage]): String =
+    percent(covered(sources), total(sources)) + " (" + covered(sources) + " of " + total(sources) + " lines)"
+
+  static def cobertura(root: Path, sources: List[SourceCoverage], millis: Long): String {
+    val packages = new TreeMap[String, List[SourceCoverage]]()
+    foreach c in sources { 
+      packages.computeIfAbsent(directoryOf(c.source().relative()), (name: String) -> new java.util.ArrayList[SourceCoverage]()).add(c)
+    }
+    val out = new StringBuilder()
+    out.append("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n")
+    out.append("<!DOCTYPE coverage SYSTEM \"http://cobertura.sourceforge.net/xml/coverage-04.dtd\">\n")
+    out.append("<coverage line-rate=\"" + rate(covered(sources), total(sources)) + "\" branch-rate=\"0\" lines-covered=\"" +
+      covered(sources) + "\" lines-valid=\"" + total(sources) + "\" branches-covered=\"0\" branches-valid=\"0\" complexity=\"0\" version=\"" +
+      attribute(onion.tools.OnionVersion::value()) + "\" timestamp=\"" + millis + "\">\n")
+    out.append("  <sources>\n    <source>" + text(root.toString()) + "</source>\n  </sources>\n  <packages>\n")
+    foreach (name, members) in packages {
+      out.append("    <package name=\"" + attribute(name.replace('/', '.')) + "\" line-rate=\"" + rate(covered(members), total(members)) +
+        "\" branch-rate=\"0\" complexity=\"0\">\n      <classes>\n")
+      foreach c in members {
+        val path = c.source().relative()
+        out.append("        <class name=\"" + attribute(c.source().path().getFileName().toString()) + "\" filename=\"" + attribute(path) +
+          "\" line-rate=\"" + rate(c.covered(), c.total()) + "\" branch-rate=\"0\" complexity=\"0\">\n          <methods/>\n          <lines>\n")
+        foreach (line, ran) in c.lines() {
+          out.append("            <line number=\"" + line + "\" hits=\"" + (if ran { 1 } else { 0 }) + "\"/>\n")
+        }
+        out.append("          </lines>\n        </class>\n")
+      }
+      out.append("      </classes>\n    </package>\n")
+    }
+    return out.append("  </packages>\n</coverage>\n").toString()
+  }
+
+  /** Replaces `target/coverage` with this run's report, and answers that directory. */
+  static def write(build: ProjectBuild, sources: List[SourceCoverage]): Path {
+    val directory = build.paths().target().resolve("coverage")
+    new OnionProjectFiles().deleteTree(directory, build.paths().target())
+    Files::createDirectories(directory)
+    Files::writeString(directory.resolve("index.html"), index(build.manifest().name(), sources), StandardCharsets::UTF_8)
+    Files::writeString(directory.resolve("cobertura.xml"), cobertura(build.paths().root(), sources, System::currentTimeMillis()), StandardCharsets::UTF_8)
+    foreach c in sources {
+      val file = directory.resolve(c.source().relative() + ".html")
+      Files::createDirectories(file.getParent())
+      Files::writeString(file, sourcePage(c), StandardCharsets::UTF_8)
+    }
+    return directory
+  }
+}

@@ -28,6 +28,17 @@ public:
 }""", "None")
       assertSuccess(3, r)
     }
+
+    test("writes a Long key with an Int index") {
+      val r = runScript("""def main(args: String[]): String {
+  val m: Map[Long, Int] = [1L: 7]
+  m[1] = 8
+  m[2] = 1
+  m[2] += 4
+  return m.toString()
+}""", "None")
+      assertSuccess("{1=8, 2=5}", r)
+    }
   }
 }
 

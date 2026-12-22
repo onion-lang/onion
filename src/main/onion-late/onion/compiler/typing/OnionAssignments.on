@@ -262,6 +262,8 @@ public:
     }
     if t is TypedAST.ObjectType {
       val objType = t as TypedAST.ObjectType
+      // `m[1] = v` on a `Map[Long, V]` widens the key, as reading `m[1]` does (#2825).
+      index = host.widenMapIndex(t, index)
       val params = terms2(index, value)
       // `list[i] = v` is set(i, v); `map[k] = v` is put(k, v).
       val set = host.tryFindMethod(node, objType, "set", terms2(index, value))

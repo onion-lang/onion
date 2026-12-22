@@ -34,6 +34,12 @@ public:
       assertFailure(-1, lengthOf(("\"#" + "{x,y}\"")))
       assertFailure(-1, lengthOf(("\"#" + "{x 5}\"")))
     }
+
+    test("rejects a width that is not a decimal Int") {
+      foreach width in ["3000000000", "-3000000000", "5L", "0x5"] {
+        assertFailure(-1, lengthOf("\"#" + "{x," + width + "}\""))
+      }
+    }
   }
 }
 

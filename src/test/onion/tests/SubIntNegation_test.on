@@ -46,6 +46,12 @@ public:
       assertSuccess(7, runInt("val s: Short = -7S; val i: Int = s; return -i"))
       assertSuccess(-127, runInt("val b: Byte = -127B; val i: Int = b; return i"))
     }
+
+    test("negating a negative literal is an Int, so -(-128B) is 128") {
+      assertSuccess(128, runInt("return -(-128B)"))
+      assertSuccess(32768, runInt("return -(-32768S)"))
+      assertSuccess(-128, runInt("return -(-(-128B))"))
+    }
   }
 }
 

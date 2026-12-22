@@ -224,6 +224,12 @@ public:
   }
 
   def loadArray(component: TypedAST.Type, dimension: Int): TypedAST.ArrayType {
+    // `String[]` in one dimension and `String` in two are one type, and the cache below names
+    // them alike. Keep one form, the flat one, or whichever came first answers for both.
+    if component is TypedAST.ArrayType {
+      val inner = component as TypedAST.ArrayType
+      return loadArray(inner.component(), inner.dimension() + dimension)
+    }
     // Never cache a user component in the shared table, even if the receiver
     // that caused the substitution belongs to the runtime.
     if !cacheable(component) || (this === platform && !sharedComponent(component)) {

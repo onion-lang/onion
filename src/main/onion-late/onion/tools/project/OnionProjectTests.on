@@ -44,8 +44,28 @@ public:
           names: List[String]): TestRunResult {
     val sources = new ArrayList[ProjectSource](build.layout().testSources())
     Collections::sort(sources, (a: ProjectSource, b: ProjectSource) -> a.relative().compareTo(b.relative()))
+    val guard = new TestExitGuard(err)
+    guard.install()
+    try {
+      return runAll(backend, build, sources, out, err, verbose, names, guard)
+    } finally {
+      guard.remove()
+    }
+  }
+
+  // 1 for a nonzero number, else 0. A compiler-generated auto-CLI wrapper returns void; a
+  // number only comes from a directly invokable raw-argv main.
+  def exitCode(value: Object?): Int {
+    if value == null || !(value is Number) { return 0 }
+    return if numericZero(value as Number) { 0 } else { 1 }
+  }
+
+private:
+  def runAll(backend: ProjectTestBackend, build: ProjectBuild, sources: List[ProjectSource], out: PrintStream, err: PrintStream,
+             verbose: Boolean, names: List[String], guard: TestExitGuard): TestRunResult {
     val results = new ArrayList[TestCaseResult]()
     foreach source in sources {
+      guard.file = source.relative()
       var whole = names.isEmpty()
       foreach name in names { if source.relative().contains(name) { whole = true } }
       try (val session = new TestSession(source.relative(), if whole { [] } else { names })) {
@@ -69,14 +89,6 @@ public:
     return result
   }
 
-  // 1 for a nonzero number, else 0. A compiler-generated auto-CLI wrapper returns void; a
-  // number only comes from a directly invokable raw-argv main.
-  def exitCode(value: Object?): Int {
-    if value == null || !(value is Number) { return 0 }
-    return if numericZero(value as Number) { 0 } else { 1 }
-  }
-
-private:
   static def numericZero(number: Number): Boolean {
     // Both Scala numeric types compare exactly to a boxed integer, even when a
     // decimal would underflow as a double. They may come from a project's own loader.
@@ -339,6 +351,41 @@ private:
     } finally {
       lock.unlock()
     }
+  }
+}
+
+/**
+ * Fails the run when a test calls `System::exit`. The tests after it never run, so the code the
+ * test gave (often 0) must not pass for the run's. An interrupt keeps its own exit code.
+ */
+final class TestExitGuard(val err: PrintStream) extends Thread {
+  static def exitCalled(): Boolean {
+    foreach frames in Thread::getAllStackTraces().values() {
+      foreach frame in frames {
+        if frame.getClassName() == "java.lang.Runtime" && frame.getMethodName() == "exit" { return true }
+      }
+    }
+    return false
+  }
+
+public:
+  volatile var file: String = ""
+
+  def install(): void { Runtime::getRuntime().addShutdownHook(this) }
+
+  def remove(): void {
+    try {
+      Runtime::getRuntime().removeShutdownHook(this)
+    } catch stopping: IllegalStateException {
+      // Another thread of a test called `System::exit`: the hook is running.
+    }
+  }
+
+  override def run(): void {
+    if !TestExitGuard::exitCalled() { return }
+    err.println("error: " + file + ": the test called System::exit, which ends the whole run; the tests after it did not run")
+    err.flush()
+    Runtime::getRuntime().halt(1)
   }
 }
 

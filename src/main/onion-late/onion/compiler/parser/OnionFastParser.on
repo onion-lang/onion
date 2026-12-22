@@ -4053,6 +4053,17 @@ private:
     return new AST.StringInterpolation(loc, parts, expressions)
   }
 
+  /** `#{x,3000000000}` is a number too large for an Int; `#{x,8L}` and `#{x,0x8}` are not a width at all. */
+  def badWidth(t: Token): OnionParser.Fail {
+    if !Interpolation::isDecimal(t.image) {
+      recordExpected(K::INTEGER)
+      return fail()
+    }
+    val at = p(t)
+    adoptFailure(new Location(at.line(), at.column()), OnionParser::IntLiteralOutOfRangeMarker(), new LinkedHashSet[JInteger]())
+    return fail()
+  }
+
   /** What may follow an interpolation's term: nothing, or `,width` (`#{x,8}` pads right-aligned to 8,
    *  `#{x,-8}` left-aligned; #3207). Anything else (`#{ 1 2 }`, `#{ (1)(2) }`) is a syntax error,
    *  never silently dropped (#3166). Returns the width, or 0 for none. */
@@ -4066,7 +4077,9 @@ private:
         recordExpected(K::INTEGER)
         throw fail()
       }
-      width = Interpolation::interpolationWidth(image(1), neg)
+      val given: JInteger? = Interpolation::interpolationWidth(image(1), neg)
+      if given == null { throw badWidth(peek(1)) }
+      width = given!!.intValue()
       next()
     }
     val k = kind(1)

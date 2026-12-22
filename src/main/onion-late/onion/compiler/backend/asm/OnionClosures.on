@@ -114,7 +114,7 @@ private:
   static def fieldName(binding: ClosureLocalBinding): String = "captured_" + binding.frameIndex() + "_" + binding.index()
 
   static def fieldType(binding: ClosureLocalBinding): AsmType =
-    if binding.isBoxed() { AsmUtil::boxAsmType(binding.tp()) } else { AsmUtil::asmType(binding.tp()) }
+    if binding.isBoxed() { AsmUtil::boxAsmType(binding.tp()) } else { OnionLocals::localType(binding.tp()) }
 
   static def asmTypes(types: TypedAST.Type[]): AsmType[] {
     val result = new AsmType[types.length]

@@ -63,6 +63,8 @@ public:
     context.openScope(body) as TypedAST.Term
   def typeBlockExpression(node: AST.BlockExpression, context: LocalContext, expected: TypedAST.Type): TypedAST.Term =
     body.controlExpressionTyping().typeBlockExpression(node, context, expected)
+  def widenMapIndex(receiver: TypedAST.Type, index: TypedAST.Term): TypedAST.Term =
+    body.constructionTyping().widenMapIndex(receiver, index)
   def termToStatement(node: AST.Node, term: TypedAST.Term): TypedAST.ActionStatement =
     body.controlExpressionTyping().termToStatement(node, term)
   def assignBranch(node: AST.Node, term: TypedAST.Term, resultVar: ClosureLocalBinding, resultType: TypedAST.Type): TypedAST.ActionStatement =

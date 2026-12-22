@@ -35,8 +35,10 @@ public:
     new TypedAST.StatementBlock(statements)
   def withVoidReturn(block: TypedAST.StatementBlock): TypedAST.StatementBlock =
     body.addReturnNode(block, TypedAST.BasicType::VOID)
-  def warnDiscardedTopLevelStatements(location: Location, count: Int): void =
+  def warnDiscardedTopLevelStatements(location: Location, count: Int): void {
+    typing.warningReporter_().setSourceFile(typing.unit_().sourceFile())
     typing.warningReporter_().discardedTopLevelStatements(location, count)
+  }
 }
 
 final class ClassInitializerHost(val body: TypingBodyPass) {

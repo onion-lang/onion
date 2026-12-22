@@ -1,5 +1,6 @@
 import {
   regression.WarningSuite
+  onion.compiler.InputSource
   onion.compiler.StringInputSource
 }
 
@@ -28,6 +29,16 @@ println(f(1))
       assert(!fileCodes([new StringInputSource("""val xs: List[Int] = [1]
 println(xs.size)
 """, "F.on")]).contains("W0033"))
+    }
+
+    test("names the file the type is written in") {
+      val files: List[InputSource] = [
+        new StringInputSource("val f: Function1[Int, Int] = (x: Int) -> x + 1\nprintln(f(1))\n", "First.on"),
+        new StringInputSource("import { no.such.pkg.* }\nclass Second {}\n", "Second.on"),
+        new StringInputSource("class Third { public: def f(g: Function0[Int]): Int = g() }\n", "Third.on")
+      ]
+      val found = warnings(compileFiles(files), "W0033").map { w -> w.sourceFile() }
+      assertEquals(found.sort(), ["First.on", "Third.on"])
     }
   }
 }

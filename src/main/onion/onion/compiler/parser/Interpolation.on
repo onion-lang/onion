@@ -8,12 +8,22 @@ import {
 /** Both parsers lower interpolation widths to the same padding call (#1966). */
 final class Interpolation {
 public:
-  static def interpolationWidth(image: String, negative: Boolean): Int {
+  static def isDecimal(image: String): Boolean {
+    for var i: Int = 0; i < image.length(); i++ {
+      val c = image.charAt(i)
+      if c != '_' && !(c >= '0' && c <= '9') { return false }
+    }
+    return true
+  }
+
+  /** The width `image` spells, or null when it is not a decimal Int. */
+  static def interpolationWidth(image: String, negative: Boolean): JInteger? {
+    if !isDecimal(image) { return null }
     try {
       val width = JInteger::parseInt(image.replace("_", ""))
-      return if negative { -width } else { width }
+      return JInteger::valueOf(if negative { -width } else { width })
     } catch e: NumberFormatException {
-      return 0
+      return null
     }
   }
 

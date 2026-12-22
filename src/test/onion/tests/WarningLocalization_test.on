@@ -50,6 +50,20 @@ public:
       }
     }
 
+    test("every message with arguments fills in each of them") {
+      val arguments = new Object[10]
+      for var i: Int = 0; i < 10; i++ { arguments[i] = "arg" + i }
+      foreach messages in [en, ja] {
+        foreach k in messages.keySet() {
+          val text = messages.getString(k)
+          if re"\{\d\}".matcher(text).find() {
+            val shown = java.text.MessageFormat::format(text, arguments)
+            assert(!re"\{\d\}".matcher(shown).find(), k + ": " + shown)
+          }
+        }
+      }
+    }
+
     test("keeps the English wording the compiler printed before") {
       val r = new WarningReporter()
       r.suspiciousInterpolation(null, "${x}")

@@ -403,8 +403,10 @@ public:
     method.postconditions().size()
   def isTrusted(method: TypedAST.MethodDefinition): Boolean =
     method.annotations().contains("Trusted")
-  def warnTrusted(method: TypedAST.MethodDefinition, at: AST.Node): void =
+  def warnTrusted(method: TypedAST.MethodDefinition, at: AST.Node): void {
+    bodyContext.warningReporter().setSourceFile(bodyContext.sourceFile())
     bodyContext.warningReporter().report(WarningCategory::ContractTrusted, at.location(), MessageBundle::apply("warning.W0027", method.name()))
+  }
   def hasClassClauses(method: TypedAST.MethodDefinition): Boolean {
     if !(method.classType() is TypedAST.ClassDefinition) { return false }
     val d = method.classType() as TypedAST.ClassDefinition

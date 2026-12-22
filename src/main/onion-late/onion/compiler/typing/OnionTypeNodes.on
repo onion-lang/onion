@@ -475,6 +475,7 @@ public:
   /** W0033: `Function1[A, B]` written where `A -> B` says the same (#3319). */
   def warnFunctionTypeSpelling(location: onion.compiler.Location, written: String, arrow: String): void {
     val none: String? = null
+    typing.warningReporter_().setSourceFile(typing.unit_().sourceFile())
     typing.warningReporter_().report(onion.compiler.WarningCategory::valueOf("FunctionTypeSpelling"), location,
       onion.compiler.toolbox.MessageBundle::apply("warning.W0033", written as Object, arrow as Object), none as String)
   }

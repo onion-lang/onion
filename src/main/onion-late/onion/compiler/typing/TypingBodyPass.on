@@ -88,6 +88,7 @@ public:
   def owner(): Typing = typing
   def operators(): OnionOperatorTyping = ops
   def controlExpressionTyping(): OnionControlExpressions = control
+  def constructionTyping(): OnionConstructionTyping = construction
   def typeSelectStatement(node: AST.SelectExpression, context: LocalContext): TypedAST.Term =
     selections.typeSelect(node, context, true, null)
   def methodBodies(): OnionMethodBodies = methods

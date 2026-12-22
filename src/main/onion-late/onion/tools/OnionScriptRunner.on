@@ -196,8 +196,9 @@ public:
       "  --contract-seed <n>         RNG seed for sampling a predicate with parameters\n" +
       "  --contract-samples <n>      Number of samples generated per predicate parameter\n" +
       "  --effects                   Print each method's inferred effect set to stderr\n" +
-      "  --contracts <off|check>\n" +
-      "                              Accept contract clauses (requires/ensures/invariant/history) and check them statically; default: off\n" +
+      "  --contracts <off|check|runtime>\n" +
+      "                              Accept contract clauses (requires/ensures/invariant/history) and check them statically;\n" +
+      "                              runtime also enforces requires at run time; default: check\n" +
       "  --stacktrace                Print the raw JVM trace for an uncaught runtime error\n" +
       "  --watch                     Re-run the script whenever its file changes\n" +
       "  -h, --help                  Show this help message\n" +

@@ -1043,7 +1043,7 @@ public:
 
     override def toString(): String = "Server.Certificate(" + String::join(", ", sources.map { one -> one.toString() }) + ")"
 
-    internal def over(client: java.net.Socket): java.net.Socket = HttpTls::over(context, client)
+    internal def over(client: java.net.Socket, two: Boolean): java.net.Socket = HttpTls::over(context, client, two)
 
     internal def orders(): List[HttpAcme] {
       val out = new ArrayList[HttpAcme]()
@@ -1058,7 +1058,7 @@ public:
     }
     val address = if host == null { new InetSocketAddress(port) } else { new InetSocketAddress(host, port) }
     try {
-      val tls: ((java.net.Socket) -> java.net.Socket)? = if certificate == null { null } else { (client) -> certificate.over(client) }
+      val tls: ((java.net.Socket, Boolean) -> java.net.Socket)? = if certificate == null { null } else { (client, two) -> certificate.over(client, two) }
       return new Instance(new HttpWire(address, tls), certificate)
     } catch e: IOException {
       throw new RuntimeException("Server: could not bind " + (host ?: "*") + ":" + port +
@@ -1431,6 +1431,15 @@ public:
       helpers.add(plain)
       foreach order: HttpAcme in orders { order.begin() }
       return plain
+    }
+
+    /**
+     * Whether clients may speak HTTP/2 over HTTPS, as browsers like to. They may, unless this
+     * says no; it holds for connections made from then on.
+     */
+    def http2(on: Boolean): Instance {
+      wire.speaksTwo = on
+      return this
     }
 
     /**

@@ -2868,6 +2868,8 @@ server.strictTransport(300L)     // tells browsers to use HTTPS only
 - **A renewed certificate needs no restart.** The files are looked at every minute. While the new
   ones cannot be read, the old certificate stays, and the log says why.
 - It speaks TLS 1.3, and TLS 1.2 with ciphers that have forward secrecy.
+- **Browsers use HTTP/2 by themselves**, and nothing changes for your handlers. One connection carries up to 100
+  requests at once. `server.http2(false)` turns it off. WebSockets, and plain HTTP, stay on HTTP/1.1.
 - `redirectHttp` returns the listener on the other port, which stops with the server.
 - `strictTransport(seconds)` cannot be taken back until the time is over. Start with a short one.
 - `req.isSecure()` tells whether the client used HTTPS, and `Sessions` then marks its cookie `Secure`.

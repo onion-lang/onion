@@ -84,13 +84,13 @@ public:
   }
 
   /** The connection with TLS on it, before the handshake. */
-  internal static def over(context: SSLContext, client: Socket): SSLSocket throws IOException {
+  internal static def over(context: SSLContext, client: Socket, two: Boolean): SSLSocket throws IOException {
     val secure = context.getSocketFactory().createSocket(client, null as java.io.InputStream, true) as SSLSocket
     val settings = secure.getSSLParameters()
     settings.setProtocols(toArray(["TLSv1.3", "TLSv1.2"]))
     settings.setCipherSuites(toArray(settings.getCipherSuites().toList.filter { suite -> isModern(suite) }))
     settings.setUseCipherSuitesOrder(true)
-    settings.setApplicationProtocols(toArray(["http/1.1"]))
+    settings.setApplicationProtocols(toArray(if two { ["h2", "http/1.1"] } else { ["http/1.1"] }))
     secure.setSSLParameters(settings)
     return secure
   }

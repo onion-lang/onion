@@ -322,6 +322,10 @@ public:
     return Arrays::copyOfRange(args, from, args.length)
   }
 
+  /** The same rest for a `main(..., xs: List[String])` parameter: a new, mutable list. */
+  static def restList(args: String[]?, from: Int): List[String] =
+    new ArrayList[String](Arrays::asList(rest(args, from)))
+
   /**
    * Fails with a usage message when fewer than `required` arguments were given, for a
    * main with required leading parameters plus a String[] rest.

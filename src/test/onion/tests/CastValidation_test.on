@@ -380,14 +380,14 @@ val a = (xs as String[])
       assertSuccess(1, followed)
     }
 
-    test("gives a nullable array source a null-safe Colls::toList hint that compiles (#2309 panel round 4)") {
+    test("gives a nullable array source a null-safe toList hint that compiles (#2309 panel round 4)") {
       val msgs = castMessages("""val arr: String[]? = new String[1]
 val l = (arr as List[String])
 """)
-      assert(msgs.contains("`Colls::toList(arr!!)`"), msgs)
+      assert(msgs.contains("`arr!!.toList`"), msgs)
       assert(msgs.contains("String[]?"), msgs)
       val followed = runScript(inMain("""val arr: String[]? = new String[1]
-    return Colls::toList(arr!!).size"""), "None")
+    return arr!!.toList.size"""), "None")
       assertSuccess(1, followed)
     }
 

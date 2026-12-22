@@ -191,6 +191,7 @@ onion.Cli#parse=console,exec
 onion.Cli#requireArgs=console,exec
 onion.Cli#tryParse=pure
 onion.Cli#rest=pure
+onion.Cli#restList=pure
 onion.Cli#parseBoolean=pure
 onion.Cli#parseByte=pure
 onion.Cli#parseShort=pure

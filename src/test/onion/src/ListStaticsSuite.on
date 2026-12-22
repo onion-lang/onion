@@ -1,0 +1,40 @@
+module regression
+
+import {
+  java.nio.file.Path
+  onion.compiler.CompilerConfig
+  onion.tools.OnionShell
+  onion.tools.ShellOutcome
+}
+
+/** Runs scripts that import `lists.ListStatics`: static functions that take a list and a lambda. */
+class ListStaticsSuite extends ClassFilesSuite {
+  val library: String = """module lists
+class ListStatics {
+public:
+  static def first[T](xs: List[T]): T = xs[0]
+  static def last[T](xs: List[T]): T = xs[xs.size - 1]
+  static def map[T, R](xs: List[T], f: (T) -> R): List[R] = xs.map(f)
+  static def filter[T](xs: List[T], f: (T) -> Boolean): List[T] = xs.filter(f)
+  static def takeWhile[T](xs: List[T], f: (T) -> Boolean): List[T] = xs.takeWhile(f)
+  static def count[T](xs: List[T], f: (T) -> Boolean): Int = xs.count(f)
+  static def sumBy[T](xs: List[T], f: (T) -> Number): Double = xs.sumBy(f)
+}
+"""
+
+public:
+  def this {}
+
+  def libraryPath(): String = compiled([], ["ListStatics.on": library]).toString()
+
+  def runScript(script: String, file: String): ShellOutcome =
+    OnionShell::forClasspath([libraryPath()]).run(script, file, new String[0])
+
+  def scriptCodes(script: String): List[String?] =
+    diagnosticCodes(errorsWith(new CompilerConfig([libraryPath()], null, "UTF-8", "", 10), script, "test.on"))
+
+  def assertSuccess(expected: Object?, result: ShellOutcome): void {
+    assert(result.succeeded(), "Shell failed with code " + result.code())
+    assertEquals(result.value(), expected)
+  }
+}

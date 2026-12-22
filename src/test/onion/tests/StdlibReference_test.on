@@ -87,7 +87,7 @@ class StdlibReferenceSpec extends ReferenceSuite {
   }
 
   def colls(path: String): String {
-    val heading = if path.contains("/ja/") { "## Colls モジュール" } else { "## Colls Module" }
+    val heading = if path.contains("/ja/") { "## コレクションのメソッド一覧" } else { "## Collection methods" }
     return moduleSection(path, heading)
   }
 
@@ -246,11 +246,7 @@ public:
   }
 
 private:
-  def collsNames(): TreeSet[String] {
-    val names = methodNames("onion.Colls")
-    names.removeIf((name: String) -> name.matches("^(?:listOf|setOf|mapOf|mutableSetOf)\\d+$"))
-    return names
-  }
+  def collsNames(): TreeSet[String] = methodNames("onion.Colls")
 }
 
 new StdlibReferenceSpec().run()

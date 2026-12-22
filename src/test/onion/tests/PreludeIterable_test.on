@@ -142,16 +142,16 @@ public:
     }
 
     test("makes a new mutable LinkedHashMap of f's entries, in the receiver's order") {
-      assertSuccess("{b!=4, a!=2}", value("m.mapMap { e -> Colls::entry(e.getKey() + \"!\", e.getValue() * 2) }"))
+      assertSuccess("{b!=4, a!=2}", value("m.mapMap { e -> Map::entry(e.getKey() + \"!\", e.getValue() * 2) }"))
       assertSuccess("LinkedHashMap {b=2, a=1, z=26} {b=2, a=1}", eval("""    val copy = m.mapMap { e -> e }
     copy.put("z", 26)
     return copy.getClass().getSimpleName() + " " + copy + " " + m"""))
     }
 
     test("changes the key and value types; a later entry wins a shared key") {
-      assertSuccess("b", eval("""    val swapped: Map[Int, String] = new TreeMap[String, Int](m).mapMap((e) -> Colls::entry(e.getValue(), e.getKey()))
+      assertSuccess("b", eval("""    val swapped: Map[Int, String] = new TreeMap[String, Int](m).mapMap((e) -> Map::entry(e.getValue(), e.getKey()))
     return swapped.get(2)"""))
-      assertSuccess("{k=1}", value("m.mapMap { e -> Colls::entry(\"k\", e.getValue()) }"))
+      assertSuccess("{k=1}", value("m.mapMap { e -> Map::entry(\"k\", e.getValue()) }"))
     }
 
     test("sort(): a sorted mutable copy in natural order; the receiver is unchanged") {

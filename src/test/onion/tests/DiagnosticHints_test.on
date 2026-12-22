@@ -36,9 +36,9 @@ public:
       assert(contains(errors, "toArray(new String[0])"), errors.toString())
     }
 
-    test("hints at Colls::toList for a T[] as List[T] cast") {
+    test("hints at toList for a T[] as List[T] cast") {
       val errors = compile("\nclass Test {\npublic:\n  static def main(args: String[]): Int {\n    val arr: String[] = new String[2]\n    val list = (arr as List[String])\n    return list.size\n  }\n}\n        ")
-      assert(contains(errors, "Colls::toList(arr)"), errors.toString())
+      assert(contains(errors, "arr.toList"), errors.toString())
     }
 
     test("suppresses the toArray hint for a primitive-component List[Int] as Int[] cast, since toArray has no such overload") {
@@ -47,9 +47,9 @@ public:
       assert(!contains(errors, "Consider a cast"), errors.toString())
     }
 
-    test("suppresses the Colls::toList hint for a primitive-component Int[] as List[Int] cast, since toList has no such overload") {
+    test("suppresses the toList hint for a primitive-component Int[] as List[Int] cast, since toList has no such overload") {
       val errors = compile("\nclass Test {\npublic:\n  static def main(args: String[]): Int {\n    val arr: Int[] = new Int[2]\n    val list = (arr as List[Int])\n    return list.size\n  }\n}\n        ")
-      assert(!contains(errors, "Colls::toList"), errors.toString())
+      assert(!contains(errors, ".toList"), errors.toString())
     }
 
     test("hints at a fully-dimensioned array literal for a List[Int[]] as Int[][] cast") {
@@ -100,7 +100,7 @@ public:
 
     test("does not add the List/array hint for an ordinary incompatible cast") {
       val errors = compile("\nclass Test {\npublic:\n  static def main(args: String[]): Int {\n    val s: String = \"42\"\n    return s as Int\n  }\n}\n        ")
-      assert(!contains(errors, "toArray") && !contains(errors, "Colls::toList"), errors.toString())
+      assert(!contains(errors, "toArray") && !contains(errors, ".toList"), errors.toString())
     }
 
     test("hints at toArray when the List is the whole varargs tail") {

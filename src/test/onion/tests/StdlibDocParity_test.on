@@ -61,14 +61,14 @@ public:
     val collsMethods = ["chunked", "windowed", "sumBy", "maxBy", "minBy"]
 
     test("mentions every Colls batching/aggregation helper in the English Colls Module section") {
-      val text = section(en, "## Colls Module")
+      val text = section(en, "## Collection methods")
       foreach name in collsMethods {
         assert(text.contains("Colls::" + name) || text.contains("." + name + "("), name)
       }
     }
 
     test("mentions every Colls batching/aggregation helper in the Japanese Colls Module section") {
-      val text = section(ja, "## Colls モジュール")
+      val text = section(ja, "## コレクションのメソッド一覧")
       foreach name in collsMethods {
         assert(text.contains("Colls::" + name) || text.contains("." + name + "("), name)
       }

@@ -21,8 +21,8 @@ public:
 public:
   def this {
     // toList on a Set
-    test("a Set built by Colls::toSet") {
-      assertSuccess("[a]", eval("return \"\" + Colls::toSet([\"a\"]).toList()"))
+    test("a Set built by toSet") {
+      assertSuccess("[a]", eval("return \"\" + [\"a\"].toSet().toList()"))
     }
 
     test("a Map's keySet()") {

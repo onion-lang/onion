@@ -58,7 +58,7 @@ def orEmpty(o: List[Int]?): List[Int] = o ?: []              // [] is List[Int]
 ## Pipelines
 
 `java.util.List` and `java.lang.Iterable` are extended with helper methods
-(`onion.Colls` and the prelude), so transformations chain with
+(built in, no import), so transformations chain with
 trailing lambdas:
 
 ```onion

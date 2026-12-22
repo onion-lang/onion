@@ -88,13 +88,13 @@ public:
       assertSuccess("10:[20, 30]", result)
     }
 
-    test("keeps explicit Colls:: calls working") {
+    test("takes a lambda whose parameter is written Integer") {
       val result = runScript("""
 class Test {
 public:
   static def main(args: String[]): String {
     val xs = [1, 2, 3]
-    return Colls::map(xs, (x: Integer) -> (x as Int) * 2).toString()
+    return xs.map((x: Integer) -> (x as Int) * 2).toString()
   }
 }
 """, "PipelineExplicit.on")

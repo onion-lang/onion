@@ -11,7 +11,7 @@ Onion's standard library consists of built-in modules and interfaces for common 
 | **Data stores** | `Db` (SQL over JDBC) |
 | **Archives** | `Archive` (zip, gzip) |
 | **Concurrency** | `Future`, `Concurrent` (pools, counters, locks, channels) |
-| **Collections** | `Colls` (lists: map/filter/fold, chunked/windowed, sumBy/maxBy), [`Iterable` methods](#iterable-methods), [`Map` methods](#map-methods), [`Set` methods](#set-methods), `Range` (the `a..b`/`a..<b` literal type) |
+| **Collections** | [collection methods](#collection-methods) (map/filter/fold, chunked/windowed, sumBy/maxBy), [`Iterable` methods](#iterable-methods), [`Map` methods](#map-methods), [`Set` methods](#set-methods), `Range` (the `a..b`/`a..<b` literal type) |
 | **Text** | `Strings` (case, split, pad, parse), `Text` (wrap/indent/table), `Regex` |
 | **Numbers** | `Math`, `OnionMath` (hyperbolic trig, `clamp`, `hypot`), `Stats` (sum/average/median/stddev), `Format` (grouping, bytes, durations) |
 | **Data formats** | `Json`, `Yaml`, `Csv`, `Config` (dot-notation config access) |
@@ -977,8 +977,7 @@ val ys = xs.map { x -> x * 2 }
 ys.add(8)                           // ys is [2, 4, 6, 8]; xs is unchanged
 ```
 
-- **Factories are the exception.** `Colls::listOf`, `Colls::setOf`, `Colls::mapOf`,
-  `Colls::emptyList`, `Colls::range` and Java's own immutable factories return an unmodifiable collection.
+- **Java's own immutable factories are the exception.** What they return cannot change.
 - **For a read-only result,** wrap it: `java.util.Collections::unmodifiableList(xs.take(2))`.
 
 `exists`, `forAll` and `foldl` are the same for every receiver. `fold` is a `List` method:
@@ -998,7 +997,7 @@ val t: Int = keys.fold(0) { a, k -> m.get(k) }      // [W0015]: Map.get can retu
 A lambda that returns `null` still gets `[W0012]`, and a nullable initial value
 (`Int?`) is `E0070`, as before. `[W0015]` stays for a lambda that returns a Java
 value such as `m.get(k)`, for a function value that is not a lambda, and for
-other generic statics such as `Colls::getOrDefault`.
+other generic statics such as `Objects::requireNonNullElse`.
 
 ### Sorting a List
 
@@ -1445,12 +1444,12 @@ List-returning, exception-safe behavior.
 
 **`join` is shadowed too, but by `onion.Colls`, not the JDK**: `String` has
 no native `join` instance method, but `onion.Colls` also declares a
-`join(List, String)` extension (an alias for `mkString`, see the Colls
-Module section below) with the same erased signature, and `Colls` is
+`join(List, String)` extension (an alias for `mkString`, see
+[Collection methods](#collection-methods) below) with the same erased signature, and `Colls` is
 registered ahead of `Strings` in the builtin extension container list, so
 `parts.join(sep)` always reaches *`onion.Colls`*'s version --
 `onion.Strings`'s `join` is never reachable by extension-call syntax at
-all. The two disagree on a `null` element: `Colls::join` appends the
+all. The two disagree on a `null` element: `xs.join` appends the
 literal `"null"`, while `Strings::join` throws `NullPointerException`. Use
 the `Strings::join(...)` static-call form to get the throwing behavior (or
 just rely on `Colls`'s `xs.join(sep)` / `xs.mkString(sep)`, which never
@@ -1871,7 +1870,7 @@ Config::getString(config, "users.0.name", "unknown")   // "Alice"
 ```
 
 The config can be any `Map` and `List`, not only parsed JSON. A map built with
-`Colls::mapOf` or a Java `HashMap` works the same way.
+a map literal or a Java `HashMap` works the same way.
 
 A missing key, an out-of-range array index, or a value that can't convert to the requested
 type all fall back to the supplied default instead of throwing; the numeric getters accept
@@ -1999,7 +1998,7 @@ need the `Double` result and the empty-list-safe `0.0` fallback:
 
 ```onion
 val xs: List[Int] = [10, 20, 30, 40]
-xs.min()             // 10   (Int — onion.Colls::min, not onion.Stats::min)
+xs.min()             // 10   (Int — the list's own min, not onion.Stats::min)
 Stats::min(xs)       // 10.0 (Double, and 0.0 rather than a throw for [])
 ```
 
@@ -2135,41 +2134,33 @@ A flag entry matches both its own name and its kebab-case spelling, so
 it returns an `Outcome[String[]]` instead of printing to stderr and calling
 `System::exit`, for callers that want to handle a parse failure themselves.
 
-## Colls Module
+## Collection methods
 
-Collection factories and pipelines (`onion.Colls`):
+A list, a set, a map and an array have these methods without an import:
 
 ```onion
-Colls::listOf("a", "b", "c")            // immutable List
-Colls::mutableListOf(1, 2, 3)           // ArrayList
-Colls::range(0, 5)                      // List [0,1,2,3,4]
-(0..<10).step(2)                        // [0,2,4,6,8]: write the range with a step instead of Colls::rangeWithStep
+xs.map { x -> x * 2 }.filter { x -> x > 0 }
 people.sortedBy { p -> p.age() }        // a new List, youngest first
-// map/filter/reduce/fold pipelines are extension methods on
-// List/Iterable/arrays: xs.map { x -> x * 2 }.filter { x -> x > 0 }
 ```
 
-Write the pipeline form, `xs.map { }`. `Colls::map(xs, f)` is the function underneath it: on a `List` they are the same call, so the static spelling adds nothing. Factories with no pipeline twin (`listOf`, `mutableListOf`, `range`) stay as shown; an array becomes a list with `args.toList`.
+### Making a collection
 
-### More factories: sets, maps, and empty collections
+| To make | Write |
+|---|---|
+| a list | `[1, 2, 3]`, or `[]` with a declared type |
+| a map | `["a": 1]`, or `[:]` with a declared type |
+| a set | `[1, 2].toSet`, or `new HashSet[Int]()` |
+| consecutive integers | `0..<5` (`(0..<5).toList` for a list) |
+| integers with a step | `(0..<10).step(2)`, which is `[0, 2, 4, 6, 8]` |
+| a map entry | `new AbstractMap.SimpleEntry[String, String]("name", "Alice")` |
+| a list from an array | `args.toList` |
+| a list that cannot change | `Collections::unmodifiableList(xs)` |
 
-```onion
-Colls::setOf("a", "b", "c")             // immutable Set (iteration order unspecified)
-Colls::mutableSetOf(1, 2, 3)            // HashSet
-
-Colls::entry("name", "Alice")           // a Map.Entry, for mapOf/mutableMapOf
-Colls::mapOf(Colls::entry("name", "Alice"), Colls::entry("age", "30"))   // immutable Map, insertion order preserved
-Colls::mutableMapOf(Colls::entry("x", 1))                               // HashMap
-
-Colls::emptyList()                      // []
-Colls::emptySet()                       // empty Set
-Colls::emptyMap()                       // empty Map
-```
+There is no `Colls::` class to call. `Colls::map(xs, f)` is E0003: write `xs.map(f)`.
 
 ### List, set, and map utilities
 
-Also usable as extension methods on their first (list/map) argument, chaining
-into a pipeline like the rest of `Colls`:
+Each one chains into a pipeline:
 
 ```onion
 xs.concat(ys)                     // elements of xs followed by elements of ys
@@ -2198,7 +2189,7 @@ xs.dropWhile { x -> x < 3 }       // xs with that leading run removed
 xs.zip(ys)                        // [[x0, y0], [x1, y1], ...] - pairs, truncated to the shorter list
 xs.groupBy { x -> x % 2 }         // Map from key to the List of elements with that key
 xs.mkString(", ")                 // "1, 2, 3" - joins elements into a String (join is an alias)
-Colls::isNotEmpty(xs)             // true - the negation of isEmpty
+xs.isNotEmpty()                   // true - the negation of isEmpty
 m.filterMap { k, v -> k == "name" }   // Map with only the matching entries
 xs.any { x -> x > 1 }             // true if some element matches
 xs.all { x -> x > 0 }             // true if every element matches
@@ -2217,22 +2208,17 @@ args.toList                       // a Java array (e.g. main's String[]) as a Li
 
 `contains`, `isEmpty`, `size`, `get` and `containsKey` are also plain instance methods on
 `List`/`Set`/`Map`, which always win over an extension method of the same name --
-so these five calls never actually reach `onion.Colls`'s versions, only the
-native ones. That is not observable here: `Colls`'s implementations are
-one-line pass-throughs to the same native method.
+so these five calls reach the native methods.
 
 `forEach` shadows the same way: `List` (via `Iterable`)
 already declares a matching one-arg instance `forEach(Consumer)` (a default
 method since Java 8), so `xs.forEach(action)` reaches the *native* method,
-never `onion.Colls::forEach`. That shadowing
-hides no null-safety gap: `onion.Colls::forEach` performs no null check at
-all, so calling it directly on a null platform `List` also throws
-`NullPointerException` -- there is no null-safe form to fall back on here.
+never an extension. On a null platform `List` it throws `NullPointerException`;
+write `xs?.forEach(action)` when `xs` may be null.
 
 ### Batching, windowing, and selector aggregation
 
-Also available as `Colls::` static calls and, like the rest of `Colls`, as
-List extensions that chain into a pipeline:
+These chain into a pipeline too:
 
 ```onion
 xs.chunked(3)                     // [[1,2,3],[4,5,6],[7]] - batches of at most 3, last may be smaller
@@ -2988,7 +2974,7 @@ m.filter((k: String, v: Int) -> v > 0)         // the accepted entries; mutable
 m.filterKeys((k: String) -> k.startsWith("a")) // by key; mutable
 m.filterValues((v: Int) -> v > 0)              // by value; mutable
 m.invert()                                     // keys and values swapped; mutable
-m.mapMap((e) -> Colls::entry(e.getValue(), e.getKey()))   // a new Map of what f makes of each entry; mutable
+m.mapMap((e) -> new AbstractMap.SimpleEntry[Int, String](e.getValue(), e.getKey()))   // a new Map of what f makes of each entry; mutable
 m.map((k: String, v: Int) -> k + "=" + v)      // one value per entry, as a mutable List
 m.toList((k: String, v: Int) -> k + "=" + v)   // the same as map
 m.forEach((k: String, v: Int) -> println(k))   // java.util.Map's own method

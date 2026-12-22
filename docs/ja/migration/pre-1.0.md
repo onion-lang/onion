@@ -1003,6 +1003,24 @@ ys.add(9)            // 以前: UnsupportedOperationException。現在: 追加�
 
 - **変わったこと:** `map`、`filter`、`take`、`drop`、`reverse`、`sorted`、`groupBy`、`keys`、`mapValues`、`union` などは、新しい変更可能なコレクションを返します。以前は変更不可のものがありました。
 - **`take` と `drop` は常にコピーします。** 以前は、何も削らないときに `xs` そのものを返していました。
-- **変わらないこと:** ファクトリの `Colls::listOf`、`setOf`、`mapOf`、`emptyList`、`range` は変更不可のままです。
 - **直し方:** 例外に頼るコードでなければ、何もしなくて構いません。読み取り専用にしたいときは包みます: `java.util.Collections::unmodifiableList(xs.take(2))`。
 - **`onion migrate` の規則もヒントもありません。** どのプログラムもそのままコンパイルできます。
+
+## `Colls::` は廃止されました。メソッドは値に対して呼びます（#3284）
+
+- **変更前:** `Colls::map(xs, f)`、`Colls::listOf(1, 2)`、`import { onion.Colls::* }`
+- **変更後:** どれも E0003 です。下の表のファクトリを呼ぶコンパイル済みのプログラムは、再コンパイルするまで動きません。
+
+| 変更前 | 変更後 |
+|---|---|
+| `Colls::map(xs, f)` など、コレクションを受け取る関数すべて | `xs.map(f)` |
+| `Colls::listOf(1, 2)`、`mutableListOf(1, 2)`、`emptyList()` | `[1, 2]`、`[]` |
+| `Colls::mapOf(Colls::entry("a", 1))`、`mutableMapOf(..)`、`emptyMap()` | `["a": 1]`、`[:]` |
+| `Colls::setOf(1, 2)`、`mutableSetOf(1, 2)` | `[1, 2].toSet` |
+| `Colls::entry(k, v)` | `Map::entry(k, v)`（null は不可） |
+| `Colls::range(0, 5)` | `0..<5` |
+| `Colls::rangeWithStep(0, 10, 2)` | `(0..<10).step(2)` |
+| `Colls::rangeWithStep(10, 0, -3)` | `for var i = 10; i > 0; i -= 3 { .. }` |
+| `Colls::toList(args)` | `args.toList` |
+
+リテラルは変更できます。`listOf`、`setOf`、`mapOf` の結果は変更できませんでした。

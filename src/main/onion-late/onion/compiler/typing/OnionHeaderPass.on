@@ -93,8 +93,7 @@ final class OnionHeaderPass {
   }
 
   static def missing(host: HeaderPassAccess, name: String): Boolean {
-    val found: Object = host.table().loadDottedOrNull(name)
-    return found == null
+    return SourceNames::visible(host.table().loadDottedOrNull(name)) == null
   }
 
   /** "Did you mean" candidates for an import whose nested part did not resolve: the member

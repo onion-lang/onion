@@ -1,21 +1,17 @@
 import { regression.ShellSuite }
 
-/**
- * Tests for the Collections standard library module.
- * Note: Tests using lambda/closure functions are commented out due to
- * compatibility issues with static method generic inference.
- */
+/** Making a collection and the methods every collection has. */
 class CollectionsSpec extends ShellSuite {
 public:
   def this {
     // Collections module
     // list creation
-    test("creates a list with listOf3") {
+    test("creates a list from a literal") {
       val result = runScript("""
 class Test {
 public:
   static def main(args: String[]): Int {
-    val list = Colls::listOf3(1, 2, 3)
+    val list = [1, 2, 3]
     return list.size()
   }
 }
@@ -28,7 +24,7 @@ public:
 class Test {
 public:
   static def main(args: String[]): Int {
-    val list = Colls::range(1, 5)
+    val list = (1..<5)
     return list.size()
   }
 }
@@ -41,7 +37,7 @@ public:
 class Test {
 public:
   static def main(args: String[]): Int {
-    return Colls::range(5, 0).size() + Colls::range(3, 3).size()
+    return (5..<0).size() + (3..<3).size()
   }
 }
 """ + "          ", "None")
@@ -53,7 +49,7 @@ public:
 class Test {
 public:
   static def main(args: String[]): Int {
-    val list = Colls::range(10, 15)
+    val list = (10..<15).toList
     return list.get(2)
   }
 }
@@ -66,7 +62,7 @@ public:
 class Test {
 public:
   static def main(args: String[]): Int {
-    val list = Colls::rangeWithStep(0, 10, 2)
+    val list = (0..<10).step(2)
     return list.size()
   }
 }
@@ -74,12 +70,12 @@ public:
       assertSuccess(5, result)
     }
 
-    test("stops rangeWithStep instead of wrapping past Int.MAX_VALUE") {
+    test("stops a stepped range instead of wrapping past Int.MAX_VALUE") {
       val result = runScript("""
 class Test {
 public:
   static def main(args: String[]): Int {
-    val list = Colls::rangeWithStep(2147483600, 2147483647, 30)
+    val list = (2147483600..<2147483647).step(30)
     return list.size()
   }
 }
@@ -87,12 +83,12 @@ public:
       assertSuccess(2, result)
     }
 
-    test("stops rangeWithStep instead of wrapping past Int.MIN_VALUE") {
+    test("stops a stepped range instead of wrapping at Int.MIN_VALUE") {
       val result = runScript("""
 class Test {
 public:
   static def main(args: String[]): Int {
-    val list = Colls::rangeWithStep(-2147483600, -2147483648, -30)
+    val list = (-2147483648..<-2147483600).step(30)
     return list.size()
   }
 }
@@ -101,12 +97,12 @@ public:
     }
 
     // set creation
-    test("creates a set with setOf3") {
+    test("creates a set from a literal") {
       val result = runScript("""
 class Test {
 public:
   static def main(args: String[]): Int {
-    val set = Colls::setOf3("a", "b", "c")
+    val set = ["a", "b", "c"].toSet
     return set.size()
   }
 }
@@ -119,7 +115,7 @@ public:
 class Test {
 public:
   static def main(args: String[]): Int {
-    val set = Colls::mutableSetOf3("a", "a", "b")
+    val set = ["a", "a", "b"].toSet
     return set.size()
   }
 }
@@ -128,14 +124,12 @@ public:
     }
 
     // map creation
-    test("creates a map with mapOf") {
+    test("creates a map from a literal") {
       val result = runScript("""
 class Test {
 public:
   static def main(args: String[]): Int {
-    val e1 = Colls::entry("name", "Alice")
-    val e2 = Colls::entry("city", "Tokyo")
-    val map = Colls::mapOf2(e1, e2)
+    val map = ["name": "Alice", "city": "Tokyo"]
     return map.size()
   }
 }
@@ -148,8 +142,7 @@ public:
 class Test {
 public:
   static def main(args: String[]): String {
-    val e1 = Colls::entry("name", "Alice")
-    val map = Colls::mapOf1(e1)
+    val map = ["name": "Alice"]
     return map.get("name")
   }
 }
@@ -163,8 +156,8 @@ public:
 class Test {
 public:
   static def main(args: String[]): Int {
-    val list = Colls::listOf5(1, 2, 3, 4, 5)
-    val taken = Colls::take(list, 3)
+    val list = [1, 2, 3, 4, 5]
+    val taken = list.take(3)
     return taken.size()
   }
 }
@@ -177,8 +170,8 @@ public:
 class Test {
 public:
   static def main(args: String[]): Int {
-    val list = Colls::listOf5(1, 2, 3, 4, 5)
-    val dropped = Colls::drop(list, 2)
+    val list = [1, 2, 3, 4, 5]
+    val dropped = list.drop(2)
     return dropped.get(0)
   }
 }
@@ -192,8 +185,8 @@ public:
 class Test {
 public:
   static def main(args: String[]): Int {
-    val list = Colls::listOf3(1, 2, 3)
-    val reversed = Colls::reverse(list)
+    val list = [1, 2, 3]
+    val reversed = list.reverse
     return reversed.get(0)
   }
 }
@@ -206,8 +199,8 @@ public:
 class Test {
 public:
   static def main(args: String[]): Int {
-    val list = Colls::listOf3(3, 1, 2)
-    val sorted = Colls::sorted(list)
+    val list = [3, 1, 2]
+    val sorted = list.sorted
     return sorted.get(0)
   }
 }
@@ -221,8 +214,8 @@ public:
 class Test {
 public:
   static def main(args: String[]): Int {
-    val list = Colls::listOf6(1, 2, 2, 3, 3, 3)
-    val unique = Colls::distinct(list)
+    val list = [1, 2, 2, 3, 3, 3]
+    val unique = list.distinct
     return unique.size()
   }
 }
@@ -236,9 +229,9 @@ public:
 class Test {
 public:
   static def main(args: String[]): Int {
-    val list1 = Colls::listOf2(1, 2)
-    val list2 = Colls::listOf2(3, 4)
-    val combined = Colls::concat(list1, list2)
+    val list1 = [1, 2]
+    val list2 = [3, 4]
+    val combined = list1 + list2
     return combined.size()
   }
 }
@@ -252,8 +245,8 @@ public:
 class Test {
 public:
   static def main(args: String[]): Int {
-    val list = Colls::listOf3(1, 2, 3)
-    return Colls::first(list)
+    val list = [1, 2, 3]
+    return list.first
   }
 }
 """ + "          ", "None")
@@ -265,8 +258,8 @@ public:
 class Test {
 public:
   static def main(args: String[]): Int {
-    val list = Colls::listOf3(1, 2, 3)
-    return Colls::last(list)
+    val list = [1, 2, 3]
+    return list.last
   }
 }
 """ + "          ", "None")
@@ -279,8 +272,8 @@ public:
 class Test {
 public:
   static def main(args: String[]): Int {
-    val list = Colls::listOf3(1, 2, 3)
-    return Colls::size(list)
+    val list = [1, 2, 3]
+    return list.size
   }
 }
 """ + "          ", "None")
@@ -292,8 +285,8 @@ public:
 class Test {
 public:
   static def main(args: String[]): Boolean {
-    val list = Colls::listOf1(1)
-    return Colls::isEmpty(list)
+    val list = [1]
+    return list.isEmpty
   }
 }
 """ + "          ", "None")
@@ -306,10 +299,8 @@ public:
 class Test {
 public:
   static def main(args: String[]): Int {
-    val e1 = Colls::entry("a", 1)
-    val e2 = Colls::entry("b", 2)
-    val map = Colls::mapOf2(e1, e2)
-    val keys = Colls::keys(map)
+    val map = ["a": 1, "b": 2]
+    val keys = map.keys
     return keys.size()
   }
 }
@@ -322,10 +313,8 @@ public:
 class Test {
 public:
   static def main(args: String[]): Int {
-    val e1 = Colls::entry("a", 1)
-    val e2 = Colls::entry("b", 2)
-    val map = Colls::mapOf2(e1, e2)
-    val vals = Colls::values(map)
+    val map = ["a": 1, "b": 2]
+    val vals = map.values
     return vals.size()
   }
 }
@@ -339,9 +328,9 @@ public:
 class Test {
 public:
   static def main(args: String[]): Int {
-    val set1 = Colls::setOf3(1, 2, 3)
-    val set2 = Colls::setOf3(3, 4, 5)
-    val u = Colls::union(set1, set2)
+    val set1 = [1, 2, 3].toSet
+    val set2 = [3, 4, 5].toSet
+    val u = set1.union(set2)
     return u.size()
   }
 }
@@ -354,9 +343,9 @@ public:
 class Test {
 public:
   static def main(args: String[]): Int {
-    val set1 = Colls::setOf3(1, 2, 3)
-    val set2 = Colls::setOf3(2, 3, 4)
-    val i = Colls::intersection(set1, set2)
+    val set1 = [1, 2, 3].toSet
+    val set2 = [2, 3, 4].toSet
+    val i = set1.intersection(set2)
     return i.size()
   }
 }
@@ -369,9 +358,9 @@ public:
 class Test {
 public:
   static def main(args: String[]): Int {
-    val set1 = Colls::setOf3(1, 2, 3)
-    val set2 = Colls::setOf2(2, 3)
-    val d = Colls::difference(set1, set2)
+    val set1 = [1, 2, 3].toSet
+    val set2 = [2, 3].toSet
+    val d = set1.difference(set2)
     return d.size()
   }
 }
@@ -385,8 +374,8 @@ public:
 class Test {
 public:
   static def main(args: String[]): Int {
-    val list = Colls::listOf6(1, 2, 2, 3, 3, 3)
-    val set = Colls::toSet(list)
+    val list = [1, 2, 2, 3, 3, 3]
+    val set = list.toSet
     return set.size()
   }
 }
@@ -399,8 +388,8 @@ public:
 class Test {
 public:
   static def main(args: String[]): Int {
-    val set = Colls::setOf3(1, 2, 3)
-    val list = Colls::toList(set)
+    val set = [1, 2, 3].toSet
+    val list = set.toList
     return list.size()
   }
 }

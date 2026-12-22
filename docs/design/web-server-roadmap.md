@@ -17,8 +17,8 @@ no nginx or Caddy in front. This page lists what is missing, in the order it is 
 - [x] Load a renewed certificate without a restart.
 - [x] Redirect plain HTTP to HTTPS, and send `Strict-Transport-Security` when asked to.
 - [x] A client that is slow in the handshake holds nothing but its connection.
-- [ ] Several certificates on one port, chosen by the name asked for (SNI).
-- [ ] Get and renew certificates by itself (ACME), as Caddy does.
+- [x] Several certificates on one port, chosen by the name asked for (SNI).
+- [x] Get and renew certificates by itself (ACME), as Caddy does.
 
 ### 2. Limits for each client address
 

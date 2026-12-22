@@ -976,52 +976,80 @@ public:
    * connection on. If the new one cannot be read, the old one stays.
    */
   static def certificate(chainFile: String, keyFile: String): Certificate throws IOException =
-    new Certificate(Path::of(chainFile), Path::of(keyFile))
+    new Certificate([new HttpTls.Files(Path::of(chainFile), Path::of(keyFile)) as HttpTls.Source])
 
-  /** What a server proves its name with. Made by `Server::certificate`. */
+  /**
+   * A certificate that the server gets by itself from Let's Encrypt, and renews:
+   *
+   *   val server = Server::startHttps(443, Server::letsEncrypt("you@example.com", ["example.com"], "certificates"))
+   *   server.redirectHttp(80)
+   *
+   * - The names must already lead to this machine, and `redirectHttp(80)` is needed: Let's
+   *   Encrypt looks there for a proof that the names are yours.
+   * - Until the first certificate is there, some seconds as a rule, HTTPS is refused.
+   * - Keep the directory from one start to the next. Let's Encrypt gives a name only a few
+   *   certificates a week.
+   * - Calling this accepts the terms of Let's Encrypt.
+   */
+  static def letsEncrypt(email: String, names: List[String], directory: String): Certificate =
+    acme("https://acme-v02.api.letsencrypt.org/directory", email, names, directory)
+
+  /** The same from another authority that speaks ACME (RFC 8555), by its directory's address. */
+  static def acme(authority: String, email: String, names: List[String], directory: String): Certificate =
+    new Certificate([new HttpAcme(authority, email, names, Path::of(directory)) as HttpTls.Source])
+
+  /** What a server proves its name with. Made by `Server::certificate` or `Server::letsEncrypt`. */
   final class Certificate {
-    val chainFile: Path
-    val keyFile: Path
-    volatile var current: HttpTls
-    var stamp: String      // under the lock of this
-    var looked: Long = System::nanoTime()
+    val sources: List[HttpTls.Source]
+    internal val context: javax.net.ssl.SSLContext
 
-    internal def this(chainFile: Path, keyFile: Path) {
-      this.chainFile = chainFile
-      this.keyFile = keyFile
-      this.stamp = stampOf()
-      this.current = HttpTls::load(chainFile, keyFile)
+    internal def this(sources: List[HttpTls.Source]) {
+      this.sources = sources
+      this.context = HttpTls::contextOf(() -> Certificate::now(sources))
+    }
+
+    static def now(sources: List[HttpTls.Source]): List[HttpTls] {
+      val out = new ArrayList[HttpTls]()
+      foreach source: HttpTls.Source in sources {
+        val one = source.current()
+        if one != null { out.add(one) }
+      }
+      return out
     }
 
   public:
-    /** When it ends, in milliseconds since 1970. */
-    def expiresAt(): Long = current.leaf().getNotAfter().getTime()
+    /**
+     * This certificate and another, for a server with several names. Each client gets the one
+     * for the name it asks for, and the first if there is none: `first + second`.
+     */
+    def plus(other: Certificate): Certificate {
+      val all = new ArrayList[HttpTls.Source](sources)
+      all.addAll(other.sources)
+      return new Certificate(all)
+    }
 
-    /** Reads the files again if they changed. A server does so by itself, once a minute. */
-    synchronized def refresh(): void {
-      looked = System::nanoTime()
-      try {
-        val now = stampOf()
-        if now == stamp { return }
-        // Both files change, one after the other: until they fit, the old pair stays.
-        this.current = HttpTls::load(chainFile, keyFile)
-        this.stamp = now
-        Log::info("certificate renewed", ["file": chainFile.toString(), "until": current.leaf().getNotAfter().toInstant().toString()])
-      } catch e: Exception {
-        Log::warn("certificate not renewed", ["file": chainFile.toString(), "reason": "" + e.getMessage()])
+    /** When the first of them ends, in milliseconds since 1970; 0 while there is none. */
+    def expiresAt(): Long {
+      var first = 0L
+      foreach one: HttpTls in now(sources) {
+        val end = one.leaf().getNotAfter().getTime()
+        if first == 0L || end < first { first = end }
       }
+      return first
     }
 
-    override def toString(): String = "Server.Certificate(" + chainFile + ")"
+    /** Reads files again if they changed. A server does so by itself, once a minute. */
+    def refresh(): void { foreach source: HttpTls.Source in sources { source.refresh() } }
 
-    internal def tls(): HttpTls {
-      if System::nanoTime() - looked > 60000000000L { refresh() }
-      return current
+    override def toString(): String = "Server.Certificate(" + String::join(", ", sources.map { one -> one.toString() }) + ")"
+
+    internal def over(client: java.net.Socket): java.net.Socket = HttpTls::over(context, client)
+
+    internal def orders(): List[HttpAcme] {
+      val out = new ArrayList[HttpAcme]()
+      foreach source: HttpTls.Source in sources { if source is HttpAcme { out.add(source as HttpAcme) } }
+      return out
     }
-
-  private:
-    def stampOf(): String throws IOException =
-      JFiles::getLastModifiedTime(chainFile) + " " + JFiles::size(chainFile) + " " + JFiles::getLastModifiedTime(keyFile) + " " + JFiles::size(keyFile)
   }
 
   internal static def bind(host: String?, port: Int, certificate: Certificate?): Instance {
@@ -1030,7 +1058,7 @@ public:
     }
     val address = if host == null { new InetSocketAddress(port) } else { new InetSocketAddress(host, port) }
     try {
-      val tls: (() -> HttpTls)? = if certificate == null { null } else { () -> certificate.tls() }
+      val tls: ((java.net.Socket) -> java.net.Socket)? = if certificate == null { null } else { (client) -> certificate.over(client) }
       return new Instance(new HttpWire(address, tls), certificate)
     } catch e: IOException {
       throw new RuntimeException("Server: could not bind " + (host ?: "*") + ":" + port +
@@ -1362,6 +1390,10 @@ public:
      * requests in flight are answered first.
      */
     def await(): void {
+      val proof = certificate
+      if proof != null && !proof.orders().isEmpty() && helpers.isEmpty() {
+        throw new IllegalStateException("Server.await: a certificate from an authority needs server.redirectHttp(80), where it looks for the proof")
+      }
       stopAtExit()
       try {
         Thread::currentThread().join()
@@ -1381,7 +1413,15 @@ public:
       if certificate == null { throw new IllegalStateException("Server.redirectHttp: this server has no HTTPS to send clients to") }
       val plain = Server::bind(host, port, null)
       val target = if this.port() == 443 { "" } else { ":" + this.port() }
+      val orders = certificate.orders()
       plain.handleAll { req ->
+        val asked = req.path()
+        if asked.startsWith(HttpAcme::PROOFS) {
+          foreach order: HttpAcme in orders {
+            val proof = order.proof(asked.substring(HttpAcme::PROOFS.length()))
+            if proof != null { return Server::text(proof) }
+          }
+        }
         val name = ("" + req.header("Host")).replaceFirst(":[0-9]*$", "")
         if !name.matches("[A-Za-z0-9._-]+|\\[[0-9A-Fa-f:.]+\\]") { return Server::status(400, "Bad Request") }
         val uri = req.exchange.getRequestURI()
@@ -1389,6 +1429,7 @@ public:
         Server::status(308, "").withHeader("Location", "https://" + name + target + uri.getRawPath() + (if query == null { "" } else { "?" + query }))
       }
       helpers.add(plain)
+      foreach order: HttpAcme in orders { order.begin() }
       return plain
     }
 
@@ -1426,6 +1467,8 @@ public:
       if ended { return }
       ended = true
       foreach helper: Instance in helpers { helper.stop() }
+      val proof = certificate
+      if proof != null { foreach order: HttpAcme in proof.orders() { order.end() } }
       val until = System::nanoTime() + grace * 1000000000L
       wire.refuseMore()
       sayGoodbye()

@@ -87,6 +87,7 @@ onion.Proc$Command#*=pure
 onion.Proc$Command#run=exec
 onion.Proc$Command#capture=exec
 onion.Proc$Command#exec=exec
+onion.Proc$Drain#*=exec
 
 # ---- network ---------------------------------------------------------------
 

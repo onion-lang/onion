@@ -263,10 +263,13 @@ final class OnionConstraints {
     }
   }
 
-  /** Whether the expected type may replace what bare `a: T` arguments gave: each of them still fits it. */
+  /**
+   * Whether the expected type may replace what bare `a: T` arguments gave: each of them still
+   * fits it. A type variable of the function being called is not known yet, so it decides nothing.
+   */
   def mayWiden(name: String, given: TypedAST.Type, wanted: TypedAST.Type): Boolean =
     inferredFromArgs.containsKey(name) && !fixedInside.contains(name) && !boundByView.contains(name) &&
-      isAssignableForBounds(wanted, given)
+      !mentionsTypeVariable(wanted) && isAssignableForBounds(wanted, given)
 
   static def sameRawClass(c1: TypedAST.ClassType, c2: TypedAST.ClassType): Boolean =
     c1 === c2 || nameOf(c1) == nameOf(c2)

@@ -93,7 +93,7 @@ final class OnionExtensionCalls {
     val t = target.`type`()
     if t is TypedAST.NullableType {
       val inner = (t as TypedAST.NullableType).innerType()
-      if isObjectType(inner) { return host.castTerm(target, inner) }
+      if isObjectType(inner) { return new TypedAST.AsInstanceOf(target, inner) }
     }
     return target
   }
@@ -109,7 +109,7 @@ final class OnionExtensionCalls {
   def wildcardView(node: AST.Node, target: TypedAST.Term, targetType: TypedAST.ObjectType): TypedAST.Term? {
     val read: TypedAST.ObjectType? = host.atWildcardBounds(targetType)
     if read == null { return null }
-    return host.castTerm(node.location(), target, asType(read))
+    return new TypedAST.AsInstanceOf(node.location(), target, asType(read))
   }
 
   /** `arr.distinct()` on an array of references: the array as its `toList()`, when the array
@@ -252,7 +252,7 @@ final class OnionExtensionCalls {
       val arg: TypedAST.Term? = preliminaryParams[i]
       if arg != null && i < params.length {
         val argType = (arg as TypedAST.Term).`type`()
-        if argType.isBasicType() && params[i].isBasicType() && !host.isAssignable(params[i], argType) { return true }
+        if argType.isBasicType() && params[i].isBasicType() && !TypedAST.TypeRules::isAssignable(params[i], argType) { return true }
       }
     }
     return false
@@ -269,7 +269,7 @@ final class OnionExtensionCalls {
   def dominates(a: TypedAST.ExtensionMethodDefinition, b: TypedAST.ExtensionMethodDefinition, preliminaryParams: TypedAST.Term[], untyped: Int[]): Boolean =
     a.typeParameters().length == 0 && b.typeParameters().length == 0 && !narrows(preliminaryParams, a.arguments()) &&
       takesEveryLambdaDirectly(a, untyped) &&
-      host.isAllSuperType(b.arguments(), a.arguments()) && !host.isAllSuperType(a.arguments(), b.arguments()) &&
+      TypedAST.TypeRules::isAllSuperType(b.arguments(), a.arguments()) && !TypedAST.TypeRules::isAllSuperType(a.arguments(), b.arguments()) &&
       !candidates.isMoreSpecificReceiver(b.receiverType(), a.receiverType())
 
   /** -1 when the parameters of `a` rank above `b`'s as class overloads do, 1 the reverse, 0 neither. */
@@ -285,7 +285,7 @@ final class OnionExtensionCalls {
       pa[i] = a[positions[i]]
       pb[i] = b[positions[i]]
     }
-    if host.isAllSuperType(pa, pb) && host.isAllSuperType(pb, pa) {
+    if TypedAST.TypeRules::isAllSuperType(pa, pb) && TypedAST.TypeRules::isAllSuperType(pb, pa) {
       // Equal once substituted: the non-generic overload wins.
       val aPlain = ma.typeParameters().length == 0
       val bPlain = mb.typeParameters().length == 0
@@ -327,7 +327,7 @@ public:
     foreach group in byContainer.values() {
       if group.size() > 1 {
         val keys = new HashSet[Object]()
-        foreach m in group { keys.add(host.erasedSignatureKey(m)) }
+        foreach m in group { keys.add(DuplicationHost::erasedSignatureKey(m)) }
         if keys.size() < group.size() { return true }
       }
     }
@@ -646,11 +646,11 @@ public:
       }
       // An untyped lambda's own position does not rank (rule 4 on #2447).
       var rankedCount = 0
-      for var i: Int = 0; i < args.length; i++ { if !host.isClosureWithUntypedParams(args[i]) { rankedCount++ } }
+      for var i: Int = 0; i < args.length; i++ { if !ArgumentHelpers::isClosureWithUntypedParams(args[i]) { rankedCount++ } }
       val ranked = new Int[rankedCount]
       var r = 0
       for var i: Int = 0; i < args.length; i++ {
-        if !host.isClosureWithUntypedParams(args[i]) {
+        if !ArgumentHelpers::isClosureWithUntypedParams(args[i]) {
           ranked[r] = i
           r++
         }
@@ -735,12 +735,8 @@ public:
   def collect(targetType: TypedAST.ObjectType, name: String, widen: Boolean): TypedAST.ExtensionMethodDefinition[] = base.collect(targetType, name, widen)
   def mostSpecific(chosen: TypedAST.ExtensionMethodDefinition[], targetType: TypedAST.ObjectType, params: TypedAST.Term[]): TypedAST.ExtensionMethodDefinition[] =
     base.mostSpecific(chosen, targetType, params)
-  def isSuperType(left: TypedAST.Type, right: TypedAST.Type): Boolean = TypedAST.TypeRules::isSuperType(left, right)
-  def isAssignable(left: TypedAST.Type, right: TypedAST.Type): Boolean = TypedAST.TypeRules::isAssignable(left, right)
-  def isAllSuperType(a: TypedAST.Type[], b: TypedAST.Type[]): Boolean = TypedAST.TypeRules::isAllSuperType(a, b)
   def isAssignableWithBoxing(left: TypedAST.Type, right: TypedAST.Type): Boolean = calls.isAssignableWithBoxing(left, right)
   def isStatic(m: TypedAST.Method): Boolean = Modifier::isStatic(m.modifier())
-  def erasedSignatureKey(m: TypedAST.Method): Object = DuplicationHost::erasedSignatureKey(m)
 
   // Arguments and terms.
   def typed(node: AST.Expression, context: LocalContext, expected: TypedAST.Type?): TypedAST.Term? =
@@ -752,10 +748,7 @@ public:
     for var i: Int = 0; i < args.size(); i++ { result[i] = args[i] }
     return result
   }
-  def isClosureWithUntypedParams(e: AST.Expression): Boolean = ArgumentHelpers::isClosureWithUntypedParams(e)
   def unboxing(term: TypedAST.Term, bt: TypedAST.BasicType): TypedAST.Term = OnionBoxingRules::unboxing(typing.table_(), term, bt)
-  def castTerm(location: Location, term: TypedAST.Term, tp: TypedAST.Type): TypedAST.Term = new TypedAST.AsInstanceOf(location, term, tp)
-  def castTerm(term: TypedAST.Term, tp: TypedAST.Type): TypedAST.Term = new TypedAST.AsInstanceOf(term, tp)
   /** `List[?, ?]` read at the wildcards' upper bounds (#3255); null unless every argument is a `?` with no lower bound. */
   def atWildcardBounds(targetType: TypedAST.ObjectType): TypedAST.ObjectType? {
     if !(targetType is TypedAST.AppliedClassType) { return null }

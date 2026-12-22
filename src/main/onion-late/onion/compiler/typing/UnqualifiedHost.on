@@ -32,8 +32,6 @@ public:
   }
   def otherTopLevelClasses(): TypedAST.ClassType[] =
     bodyContext.otherTopLevelClasses().toArray(new TypedAST.ClassType[0])
-  def isMemberAccessible(member: TypedAST.MemberRef, context: TypedAST.ClassType): Boolean =
-    MemberAccess::isMemberAccessible(member, context)
   def isStaticMember(method: TypedAST.Method): Boolean =
     Modifier::isStatic(method.modifier())
   def report(error: SemanticError, node: AST.Node, items: Object[]): void =
@@ -167,14 +165,6 @@ public:
     if target != local.tp() { new TypedAST.AsInstanceOf(new TypedAST.RefLocal(local), target) } else { new TypedAST.RefLocal(local) }
   def asObjectType(tp: TypedAST.Type): TypedAST.ObjectType =
     if tp is TypedAST.ObjectType { tp as TypedAST.ObjectType } else { null }
-  def outerThis(target: TypedAST.ClassType): TypedAST.Term =
-    new TypedAST.OuterThis(target)
-  def thisOf(target: TypedAST.ClassType): TypedAST.Term =
-    new TypedAST.This(target)
-  def callStatic(target: TypedAST.ClassType, method: TypedAST.Method, params: TypedAST.Term[]): TypedAST.Term =
-    new TypedAST.CallStatic(target, method, params)
-  def call(receiver: TypedAST.Term, method: TypedAST.Method, params: TypedAST.Term[]): TypedAST.Term =
-    new TypedAST.Call(receiver, method, params)
   def contractScope(context: LocalContext): String {
     val scope = context.contractScope()
     if scope == null { return null }
@@ -204,8 +194,6 @@ public:
   }
   def unknownNamedArgument(candidates: java.util.TreeSet[TypedAST.Method], node: AST.UnqualifiedMethodCall): AST.NamedArgument =
     ArgumentHelpers::findUnknownNamedArg(candidates, node.argsList())
-  def parameterNameCandidates(candidates: java.util.TreeSet[TypedAST.Method]): Object =
-    ArgumentHelpers::parameterNameCandidates(candidates)
   def processNamedArguments(node: AST.UnqualifiedMethodCall, method: TypedAST.Method, context: LocalContext,
                             pretyped: java.util.IdentityHashMap[AST.Expression, TypedAST.Term]): TypedAST.Term[] =
     calls.processNamedArguments(node, node.argsList(), method, context, pretyped)

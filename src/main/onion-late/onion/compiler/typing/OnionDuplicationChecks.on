@@ -12,6 +12,8 @@ import {
   onion.compiler.Modifier
   onion.compiler.SemanticError
   onion.compiler.TypedAST
+  onion.compiler.generics.Erasure
+  onion.compiler.toolbox.OnionTypeForms
   java.util.Map as Subst
 }
 
@@ -119,7 +121,7 @@ final class OnionDuplicationChecks {
   }
 
   static def signatureKey(m: TypedAST.Method): String =
-    m.name() + "\n" + DuplicationHost::methodDescriptor(m.returnType(), m.arguments())
+    m.name() + "\n" + Erasure::methodDescriptor(m.returnType(), m.arguments())
 
   /** The parameter types' names, joined: `java.lang.String, int`. */
   static def namesOf(args: TypedAST.Type[]): String {
@@ -156,7 +158,7 @@ final class OnionDuplicationChecks {
       val alias = boxedAlias(nameOf(tp))
       if alias != null { return alias as String }
     }
-    return DuplicationHost::sourceForm(tp)
+    return OnionTypeForms::sourceForm(tp)
   }
 
   static def sourceForms(args: TypedAST.Type[]): String {
@@ -612,7 +614,7 @@ public:
       val m = methods[i]
       if !seen.add(signatureKey(m)) {
         host.report(SemanticError::ERASURE_SIGNATURE_COLLISION, host.locationOf(m, fallback),
-          Items::of(clazz, m.name(), DuplicationHost::methodDescriptor(m.returnType(), m.arguments())))
+          Items::of(clazz, m.name(), Erasure::methodDescriptor(m.returnType(), m.arguments())))
       }
     }
   }

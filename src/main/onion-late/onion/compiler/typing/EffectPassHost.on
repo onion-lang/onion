@@ -12,7 +12,6 @@ import {
   onion.compiler.effects.EffectInference
   onion.compiler.effects.EffectText
   onion.compiler.effects.StaticOperands
-  onion.compiler.toolbox.MessageBundle
 }
 
 record EffectSite(location: Location, callee: String, effects: String[], written: Boolean)
@@ -68,5 +67,4 @@ public:
     xs.toArray(new TypedAST.Term[0])
   def report(owner: TypedAST.ClassDefinition, error: SemanticError, location: Location, items: Object[]): void =
     typing.reportFrom(owner, error, location, items)
-  def message(key: String, items: Object[]): String = MessageBundle::apply(key, items)
 }

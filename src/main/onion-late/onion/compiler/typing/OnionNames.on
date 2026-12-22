@@ -78,7 +78,7 @@ final class OnionNames {
     if host.isStaticMember(field.modifier()) {
       // An inherited private static is as unreachable bare as through `A::K` (#3155); the
       // term is kept so the caller adds no "not found".
-      if !host.isMemberAccessible(field, definition) {
+      if !MemberAccess::isMemberAccessible(field, definition) {
         host.report(SemanticError::FIELD_NOT_ACCESSIBLE, node, Items::of(field.affiliation(), node.name(), definition))
       }
       return host.staticFieldRef(node.location(), definition, field)

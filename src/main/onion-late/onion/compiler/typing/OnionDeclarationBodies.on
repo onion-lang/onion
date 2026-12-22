@@ -193,7 +193,7 @@ final class OnionDeclarationBodies {
     val matched = superClass.findConstructor(new TypedAST.Term[0])
     if matched.length == 0 {
       host.reportNoSuperConstructor(node, superClass)
-    } else if matched.length == 1 && !host.isAccessible(matched[0], definition) {
+    } else if matched.length == 1 && !MemberAccess::isMemberAccessible(matched[0], definition) {
       val items = new Object[4]
       items[0] = matched[0].affiliation()
       items[1] = "new"
@@ -690,7 +690,6 @@ public:
     definition.setPrimaryParameterNames(new java.util.LinkedHashSet[String](names))
   }
   def constructorsOf(tp: TypedAST.ClassType): TypedAST.ConstructorRef[] = tp.constructors()
-  def isAccessible(ctor: TypedAST.ConstructorRef, from: TypedAST.ClassDefinition): Boolean = MemberAccess::isMemberAccessible(ctor, from)
   /** E0021 for the implicit `super()`, with the parent's constructors as the message lists them. */
   def reportNoSuperConstructor(node: AST.Node, parent: TypedAST.ClassType): void {
     val items = new Object[3]
@@ -755,5 +754,4 @@ public:
     }
     return strings(out)
   }
-
 }

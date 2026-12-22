@@ -13,10 +13,8 @@ import {
   onion.compiler.Typing
   onion.compiler.WarningCategory
   onion.compiler.contracts.ContractClauses
-  onion.compiler.contracts.ExpressionText
   onion.compiler.contracts.OnionContracts
   onion.compiler.contracts.ProofResult
-  onion.compiler.toolbox.MessageBundle
 }
 
 /** Pair declarations with their source units using the last definition of
@@ -70,13 +68,7 @@ public:
     typing.dropProvedEnsuresGuard(className, methodName, location)
   def reportError(owner: TypedAST.ClassDefinition, error: SemanticError, location: Location, items: Object[]): void =
     typing.reportFrom(owner, error, location, items)
-  def message(key: String, items: Object[]): String = MessageBundle::apply(key, items)
 
-  def classes(units: AST.CompilationUnit[]): AST.ClassDeclaration[] = ContractClasses::declarations(units)
-  def unitsOfClasses(units: AST.CompilationUnit[]): AST.CompilationUnit[] = ContractClasses::unitsOfClasses(units)
-  def supertypeName(t: AST.TypeNode): String = ContractClasses::supertypeName(t)
-  def text(e: AST.Expression): String = ExpressionText::of(e)
-  def withoutRequires(m: AST.MethodDeclaration): AST.MethodDeclaration = AST::withoutRequires(m)
   def members(section: AST.AccessSection): List[AST.MemberDeclaration] = section.membersList()
   def effective(sup: AST.MethodDeclaration, sub: AST.MethodDeclaration): AST.Expression[] =
     logic.effective(sup.requiresList(), sup.ensuresList(),

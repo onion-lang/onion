@@ -6,6 +6,7 @@ import {
   onion.compiler.Items
   onion.compiler.LocalContext
   onion.compiler.SemanticError
+  onion.compiler.SemanticErrorReporter
   onion.compiler.TypedAST
 }
 
@@ -83,10 +84,10 @@ final class OnionCollectionLiterals {
     * mentions a type variable takes only what an assignment to it takes (#2332); others
     * the subtype test, less what the element's own view contradicts (#2649). */
   def fitsLiteralSlot(expected: TypedAST.Type, actual: TypedAST.Type): Boolean {
-    if host.containsTypeVariable(expected) && !(expected is TypedAST.WildcardType) {
+    if TypeCheckingHelpers::containsTypeVariable(expected) && !(expected is TypedAST.WildcardType) {
       return host.fitsWithoutConversion(expected, actual)
     }
-    return host.isAssignable(expected, actual) && !host.ownViewRejects(expected, actual)
+    return TypedAST.TypeRules::isAssignable(expected, actual) && !host.ownViewRejects(expected, actual)
   }
 
   /** The one fit rule of list and map literals: a nullable slot also takes the non-null
@@ -99,7 +100,7 @@ final class OnionCollectionLiterals {
     if slot is TypedAST.NullableType {
       val inner = (slot as TypedAST.NullableType).innerType()
       if inner.isBasicType() && !host.isVoid(inner) {
-        val boxedNullable = host.nullableOf(host.boxedType(inner as TypedAST.BasicType) as Object as TypedAST.Type)
+        val boxedNullable = TypedAST.NullableType::of(host.boxedType(inner as TypedAST.BasicType) as Object as TypedAST.Type)
         return fitsLiteralSlot(boxedNullable, t.`type`())
       }
     }
@@ -123,7 +124,7 @@ final class OnionCollectionLiterals {
     if !term.`type`().isNullType() || slot == null { return }
     val s = slot as TypedAST.Type
     if s.isBasicType() || s.isNullable() || s.isNullType() || s is TypedAST.WildcardType { return }
-    if host.isBareNullableTypeVariable(s) || host.containsTypeVariable(s) { return }
+    if TypeRelations::isBareNullableTypeVariable(s) || TypeCheckingHelpers::containsTypeVariable(s) { return }
     host.warnNullToNonNullable(node.location(), s.displayName())
   }
 
@@ -138,7 +139,7 @@ final class OnionCollectionLiterals {
     if slotType.isBasicType() { target = slotType } else { target = host.unboxedType(slotType) as Object? as TypedAST.Type? }
     if target == null { return element }
     val t = target as TypedAST.Type
-    if host.isVoid(t) || host.isBoolean(t) || t === from || !host.isAssignable(t, from) { return element }
+    if host.isVoid(t) || host.isBoolean(t) || t === from || !TypedAST.TypeRules::isAssignable(t, from) { return element }
     return new TypedAST.AsInstanceOf(element.location(), element, t)
   }
 
@@ -170,9 +171,9 @@ final class OnionCollectionLiterals {
     if host.joinsStrictly(l, r) { return l }
     if host.joinsStrictly(r, l) { return r }
     // Retry through a type variable's bound, as the if/else join does (#2589).
-    val leftBound = host.boundOf(l)
+    val leftBound = TypeCheckingHelpers::boundOf(l)
     if leftBound != null { return merge(leftBound, r) }
-    val rightBound = host.boundOf(r)
+    val rightBound = TypeCheckingHelpers::boundOf(r)
     if rightBound != null { return merge(l, rightBound) }
     if !l.isBasicType() && !r.isBasicType() { return host.rootClass() as Object as TypedAST.Type }
     return null
@@ -183,7 +184,7 @@ final class OnionCollectionLiterals {
     if !term.`type`().isNullType() { return false }
     val primitive = primitiveElement(slot)
     if primitive == null { return false }
-    host.report(SemanticError::INCOMPATIBLE_TYPE, node, Items::of(primitive, term.`type`(), host.primitiveTypeArgumentNullHint()))
+    host.report(SemanticError::INCOMPATIBLE_TYPE, node, Items::of(primitive, term.`type`(), SemanticErrorReporter::PrimitiveTypeArgumentNullHint))
     return true
   }
 
@@ -209,7 +210,7 @@ final class OnionCollectionLiterals {
     }
     if expected != null && fitsAll(expected as TypedAST.Type, terms) { return expected as TypedAST.Type }
     val j = joined as TypedAST.Type
-    if sawNull && !j.isNullType() && !(j is TypedAST.NullableType) { return host.nullableOf(j) }
+    if sawNull && !j.isNullType() && !(j is TypedAST.NullableType) { return TypedAST.NullableType::of(j) }
     return j
   }
 

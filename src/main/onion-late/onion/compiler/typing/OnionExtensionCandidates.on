@@ -74,7 +74,7 @@ final class OnionExtensionCandidates {
         for var i: Int = 0; i < dArgs.length; i++ {
           val x = dArgs[i]
           val y = aArgs[i]
-          if !(mentionsTypeVariable(x) || (host.isSuperType(x, y) && host.isSuperType(y, x))) { return false }
+          if !(mentionsTypeVariable(x) || (TypedAST.TypeRules::isSuperType(x, y) && TypedAST.TypeRules::isSuperType(y, x))) { return false }
         }
       }
     }
@@ -91,7 +91,7 @@ final class OnionExtensionCandidates {
       val a = asArray(receiverType)
       return a.dimension() == actual.dimension() && a.component() == actual.component()
     }
-    if isArray(receiverType) { return host.isAssignable(receiverType, asType(actual)) }
+    if isArray(receiverType) { return TypedAST.TypeRules::isAssignable(receiverType, asType(actual)) }
     return true
   }
 
@@ -126,7 +126,7 @@ public:
 
   def widened(targetType: TypedAST.ObjectType, name: String): TypedAST.ExtensionMethodDefinition[] {
     if isClass(targetType) {
-      foreach wider in host.wideningReceivers(nameOf(targetType)) {
+      foreach wider in ExtensionContainers::wider(nameOf(targetType)) {
         val found = new ArrayList[TypedAST.ExtensionMethodDefinition]()
         foreach m in host.lookupExtensionMethods(wider) {
           if m.name() == name && m.receiverType().isBasicType() { found.add(m) }
@@ -144,7 +144,7 @@ public:
     if !isClass(a) || !isClass(b) { return false }
     val ar = rawOf(asClass(a))
     val br = rawOf(asClass(b))
-    return nameOf(ar) != nameOf(br) && host.isSuperType(asType(br), asType(ar))
+    return nameOf(ar) != nameOf(br) && TypedAST.TypeRules::isSuperType(asType(br), asType(ar))
   }
 
   /** The container's static method that implements `extMethod`: the receiver, then the same

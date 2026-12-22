@@ -3,7 +3,6 @@ module onion.compiler.typing
 import {
   onion.compiler.AST
   onion.compiler.SemanticError
-  onion.compiler.SemanticErrorReporter
   onion.compiler.TypedAST
   onion.compiler.toolbox.OnionBoxingRules
   onion.compiler.typing.session.BodyTypingContext
@@ -13,10 +12,6 @@ final class MethodTargetHost(val bodyContext: BodyTypingContext) {
 public:
   def report(error: SemanticError, node: AST.Node, items: Object[]): void =
     bodyContext.report(error, node, items)
-  def doStatementVoidHint(): Object =
-    SemanticErrorReporter::DoStatementVoidHint
-  def doBindVoidHint(): Object =
-    SemanticErrorReporter::DoBindVoidHint
   def doStatementParameter(): String =
     AST::DoStatementParameter()
   def isNullableTypeVariable(t: TypedAST.Type): Boolean =

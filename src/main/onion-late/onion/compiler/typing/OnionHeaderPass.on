@@ -179,7 +179,7 @@ final class OnionHeaderPass {
     val node = host.newClass(declaration.location(), Modifier::PUBLIC | Modifier::FINAL, containerClassName, host.rootClass(), new TypedAST.ClassType[0])
     node.setSourceFile(Paths::nameOf(host.unit().sourceFile()))
     node.setResolutionComplete(true) // No inheritance to resolve
-    host.setExtensionReceiver(node, host.writtenForm(declaration.receiverType().desc()))
+    host.setExtensionReceiver(node, TypeCheckingHelpers::writtenForm(declaration.receiverType().desc()))
     val name = nameOf(node)
     val existing: Object = host.table().clashingClass(name)
     if existing != null {
@@ -424,7 +424,6 @@ public:
   def setExtensionReceiver(node: TypedAST.ClassDefinition, written: String): void {
     node.setExtensionReceiverName(java.util.Optional::of(written))
   }
-  def writtenForm(desc: AST.TypeDescriptor): String = TypeCheckingHelpers::writtenForm(desc)
   def markTopLevelContainer(node: TypedAST.ClassDefinition): void { node.setTopLevelContainer(true) }
 
   /** Adds a declared type to the class table, binds it to its declaration and gives it its name resolver. */
@@ -476,5 +475,4 @@ public:
     typing.report(e, location, items)
   }
   def message(key: String, a: String, b: String): String = onion.compiler.toolbox.MessageBundle::apply(key, a as Object, b as Object)
-
 }

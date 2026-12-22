@@ -12,7 +12,6 @@ import {
   java.lang.Boolean as JBoolean
   onion.compiler.AST
   onion.compiler.Absent
-  onion.compiler.ClosureLocalBinding
   onion.compiler.Items
   onion.compiler.LocalContext
   onion.compiler.Modifier
@@ -352,7 +351,7 @@ final class OnionCallArguments {
     if actual.isNullType() && method != null && isClassTypeVariable(method as TypedAST.Method, index, element) {
       val primitive: TypedAST.BasicType? = helpers.primitiveOfNonNullBox(expected)
       if primitive != null {
-        host.report(SemanticError::INCOMPATIBLE_TYPE, node, Items::of(primitive, CallParts::typeOf(actual), host.primitiveTypeArgumentNullHint()))
+        host.report(SemanticError::INCOMPATIBLE_TYPE, node, Items::of(primitive, CallParts::typeOf(actual), SemanticErrorReporter::PrimitiveTypeArgumentNullHint))
         return null
       }
     }
@@ -395,7 +394,7 @@ final class OnionCallArguments {
     if params.length == expectedArgs.length {
       val lastParam = params[params.length - 1]
       val lastType = CallParts::typeOf(lastParam)
-      if lastType.isArrayType() && host.isSuperType(varargType, lastType) {
+      if lastType.isArrayType() && TypedAST.TypeRules::isSuperType(varargType, lastType) {
         val processedLast = assign(node, varargType, lastParam, method, fixedArgCount, false)
         if processedLast == null { return Absent::noTerms() }
         return CallParts::appended(fixedResults, processedLast as TypedAST.Term)
@@ -409,7 +408,7 @@ final class OnionCallArguments {
       if r == null { failed = true } else { elements[i] = r as TypedAST.Term }
     }
     if failed { return Absent::noTerms() }
-    return CallParts::appended(fixedResults, host.newArray(varargType, elements))
+    return CallParts::appended(fixedResults, new TypedAST.NewArrayWithValues(varargType, elements))
   }
 
   def typedArgument(expr: AST.Expression, context: LocalContext, expected: TypedAST.Type?,
@@ -450,14 +449,14 @@ public:
     val varargType = expectedArgs[fixedArgCount] as TypedAST.ArrayType
     if params.length == expectedArgs.length {
       val lastType = CallParts::typeOf(params[params.length - 1])
-      if lastType.isArrayType() && host.isSuperType(varargType, lastType) { return params }
+      if lastType.isArrayType() && TypedAST.TypeRules::isSuperType(varargType, lastType) { return params }
     }
     val fixedCount = if params.length < fixedArgCount { params.length } else { fixedArgCount }
     val fixedParams = new TypedAST.Term[fixedCount]
     for var i: Int = 0; i < fixedCount; i++ { fixedParams[i] = params[i] }
     val elements = new TypedAST.Term[params.length - fixedCount]
     for var i: Int = 0; i < elements.length; i++ { elements[i] = params[fixedCount + i] }
-    return CallParts::appended(fixedParams, host.newArray(varargType, elements))
+    return CallParts::appended(fixedParams, new TypedAST.NewArrayWithValues(varargType, elements))
   }
 
   def prepareCallParams(node: AST.Node, args: List[AST.Expression], method: TypedAST.Method, params: TypedAST.Term[],
@@ -497,7 +496,7 @@ public:
           // does (#2799). Generic parameter types stay untyped here.
           val declared = withDefaults[paramIndex].argType()
           val expected: TypedAST.Type? =
-            if CallParts::isClosure(namedArg.value()) && !host.containsTypeVariable(declared) { declared } else { null }
+            if CallParts::isClosure(namedArg.value()) && !TypeCheckingHelpers::containsTypeVariable(declared) { declared } else { null }
           val term = typedArgument(namedArg.value(), context, expected, pretypedOrNull)
           if term != null {
             result[paramIndex] = term as TypedAST.Term
@@ -594,7 +593,7 @@ final class OnionCallReporting {
     if t == null { return "?" }
     val tp: TypedAST.Type? = (t as TypedAST.Term).`type`()
     if tp == null { return "?" }
-    return host.sourceForm(tp as TypedAST.Type)
+    return OnionTypeForms::sourceForm(tp as TypedAST.Type)
   }
 
   static def methodKey(m: TypedAST.Method): String {
@@ -647,7 +646,7 @@ public:
       }
     }
     val hexDigitBHint: Object? =
-      if passesHexEndingInBForByte(node, targetType, name, argTypes.length) { host.hexDigitBHint() } else { null }
+      if passesHexEndingInBForByte(node, targetType, name, argTypes.length) { SemanticErrorReporter::HexDigitBHint } else { null }
     // A bare `randomInt(a, b)` is rewritten by `onion migrate` only through
     // `import { onion.OnionMath::* }` (#3116 block 7).
     val randomIntMigrates = name == "randomInt" && (!isUnqualifiedCall || host.staticallyImportsRandomInt())
@@ -660,8 +659,8 @@ public:
     }
     // `x <- 42` in a do block, or a bare `42` statement there (#3124); one code for both (#3411).
     val doBindValueHint: Object? =
-      if isDoBindStep(node, name) { host.doBindVoidHint() }
-      else if isDoStatementBind(node, name) { host.doStatementVoidHint() }
+      if isDoBindStep(node, name) { SemanticErrorReporter::DoBindVoidHint }
+      else if isDoStatementBind(node, name) { SemanticErrorReporter::DoStatementVoidHint }
       else { null }
     if doBindValueHint != null {
       host.report(SemanticError::DO_STEP_NOT_MONAD, node, Items::of(targetType, doBindValueHint))
@@ -727,7 +726,7 @@ public:
     val argTypesOrNull: TypedAST.Type[]? = argTypes
     val callInfo: Object? =
       if argTypesOrNull == null { null }
-      else { host.ambiguousCallArguments(argTypes, first.isVararg(), second.isVararg()) }
+      else { CallSupportGlue::ambiguousCallArguments(argTypes, first.isVararg(), second.isVararg()) }
     reportAmbiguousSignature(node, first.affiliation(), methodName, first.arguments(), second.affiliation(), methodName,
       second.arguments(), callInfo as Object)
   }
@@ -772,7 +771,7 @@ final class OnionRecordCopy {
   def nullableView(term: TypedAST.Term, expectedType: TypedAST.Type): TypedAST.Term {
     val x: Object = expectedType
     if x is TypedAST.NullableType && !CallParts::typeOf(term).isNullable() && !CallParts::typeOf(term).isNullType() {
-      return host.withCast(term, expectedType)
+      return TypeSubst::withCast(term, expectedType)
     }
     return term
   }
@@ -843,12 +842,12 @@ public:
     val contextOrNull: LocalContext? = context
     if !(target is TypedAST.This || target is TypedAST.OuterThis || target is TypedAST.RefLocal) && omitsComponent &&
         contextOrNull != null {
-      val bind = host.newLocal(context, CallParts::typeOf(target))
+      val bind = CallSupportGlue::newLocal(context, CallParts::typeOf(target))
       receiver = new TypedAST.RefLocal(bind)
       receiverStore = new TypedAST.SetLocal(bind, target)
     }
 
-    val classSubst = host.classSubstitution(CallParts::asType(targetType))
+    val classSubst = TypeSubstitution::classSubstitution(CallParts::asType(targetType))
     val fullParams = new TypedAST.Term[componentNames.length]
     for var i: Int = 0; i < componentNames.length; i++ {
       val cname = componentNames[i]
@@ -874,8 +873,8 @@ public:
         if getters.length == 0 { return notCopy as CopyOutcome }
         val getter = getters[0]
         // The component type specialized for an applied record (first() on Pair[String, Integer]).
-        val call = host.call(receiver, getter, new TypedAST.Term[0])
-        fullParams[i] = host.withCast(call, host.withClassOnly(getter.returnType(), CallParts::asType(targetType)))
+        val call = new TypedAST.Call(receiver, getter, new TypedAST.Term[0])
+        fullParams[i] = TypeSubst::withCast(call, TypeSubst::withClassOnly(getter.returnType(), CallParts::asType(targetType)))
       }
     }
 
@@ -985,7 +984,7 @@ public:
         val viaExtension: TypedAST.Term? = host.tryExtensionBidirectional(node as AST.MethodCall, target, targetType, context, expected, untyped)
         if viaExtension != null { return viaExtension as TypedAST.Term }
       }
-      reportNotFound(node, name, args, argList, targetType, host.knownArgumentTypes(pre), pre, problemsBefore)
+      reportNotFound(node, name, args, argList, targetType, CallSupportGlue::knownArgumentTypes(pre), pre, problemsBefore)
       return Absent::noTerm()
     }
     val choice = choiceOrNull as BidirectionalChoice
@@ -1001,7 +1000,7 @@ public:
         host.reportAmbiguousMethod(node, first as TypedAST.Method, choice.second(), name, argTypes)
         return Absent::noTerm()
       }
-      reportNotFound(node, name, args, argList, targetType, host.knownArgumentTypes(pre), pre, problemsBefore)
+      reportNotFound(node, name, args, argList, targetType, CallSupportGlue::knownArgumentTypes(pre), pre, problemsBefore)
       return Absent::noTerm()
     }
     val method = chosen as TypedAST.Method
@@ -1053,10 +1052,10 @@ public:
     val processed: TypedAST.Term[]? = host.injectDictionaries(node, method, prepared as TypedAST.Term[], classSubst, finalMethodSubst, context)
     if processed == null { return Absent::noTerm() }
     val call: TypedAST.Term? =
-      if buildCallOrNull == null { host.call(target, method, processed as TypedAST.Term[]) }
+      if buildCallOrNull == null { new TypedAST.Call(target, method, processed as TypedAST.Term[]) }
       else { (buildCallOrNull as ResolvedCallBuilder).build(method, processed as TypedAST.Term[]) }
     if call == null { return Absent::noTerm() }
-    return host.withCast(call as TypedAST.Term, host.resultType(method, classSubst, finalMethodSubst))
+    return TypeSubst::withCast(call as TypedAST.Term, host.resultType(method, classSubst, finalMethodSubst))
   }
 }
 
@@ -1087,8 +1086,6 @@ public:
   def processAssignableForJavaCallee(node: AST.Node, expected: TypedAST.Type, term: TypedAST.Term): TypedAST.Term =
     pass.processAssignable(node, expected, term, true)
   def report(error: SemanticError, node: AST.Node, items: Object[]): void { bodyContext.report(error, node, items) }
-  def isSuperType(a: TypedAST.Type, b: TypedAST.Type): Boolean = TypedAST.TypeRules::isSuperType(a, b)
-  def containsTypeVariable(t: TypedAST.Type): Boolean = TypeCheckingHelpers::containsTypeVariable(t)
   def dictionaryCount(method: TypedAST.Method): Int {
     var n = 0
     foreach p in method.typeParameters() { n = n + p.constraints().size() }
@@ -1103,8 +1100,6 @@ public:
   def defaultValue(arg: TypedAST.MethodArgument): TypedAST.Term = arg.defaultValue().orElse(null as TypedAST.Term)
   def defaultsPending(method: TypedAST.Method): Boolean =
     method is TypedAST.MethodDefinition && (method as TypedAST.MethodDefinition).defaultsPending()
-  def newArray(arrayType: TypedAST.ArrayType, values: TypedAST.Term[]): TypedAST.Term = new TypedAST.NewArrayWithValues(arrayType, values)
-  def primitiveTypeArgumentNullHint(): Object = SemanticErrorReporter::PrimitiveTypeArgumentNullHint
 }
 
 /** What call errors reach of the typing in progress. */
@@ -1134,13 +1129,7 @@ public:
     return java.util.Collections::emptyList()
   }
   def closureArgs(c: AST.ClosureExpression): java.util.List[AST.Argument] = c.argsList()
-  def sourceForm(t: TypedAST.Type): String = OnionTypeForms::sourceForm(t)
   def isByte(t: TypedAST.Type): Boolean = t === TypedAST.BasicType::BYTE
-  def ambiguousCallArguments(argTypes: TypedAST.Type[], firstVararg: Boolean, secondVararg: Boolean): Object =
-    CallSupportGlue::ambiguousCallArguments(argTypes, firstVararg, secondVararg)
-  def hexDigitBHint(): Object = SemanticErrorReporter::HexDigitBHint
-  def doBindVoidHint(): Object = SemanticErrorReporter::DoBindVoidHint
-  def doStatementVoidHint(): Object = SemanticErrorReporter::DoStatementVoidHint
   def doStatementParameter(): String = AST::DoStatementParameter()
 }
 
@@ -1221,21 +1210,16 @@ public:
     for var i: Int = 0; i < arguments.length; i++ { names[i] = arguments[i].name() }
     return names
   }
-  def classSubstitution(t: TypedAST.Type): Object = TypeSubstitution::classSubstitution(t)
   def substituteWithBound(t: TypedAST.Type, classSubst: Object): TypedAST.Type =
     TypeSubstitution::substituteType(t, CallReachParts::subst(classSubst), TypeSubstitution::noSubst(), true)
   def boxForSlot(term: TypedAST.Term, slot: TypedAST.Type): TypedAST.Term = OnionBoxingRules::boxForSlot(typing.table_(), term, slot)
-  def withCast(term: TypedAST.Term, t: TypedAST.Type): TypedAST.Term = TypeSubst::withCast(term, t)
-  def withClassOnly(t: TypedAST.Type, target: TypedAST.Type): TypedAST.Type = TypeSubst::withClassOnly(t, target)
   def findMethods(target: TypedAST.ObjectType, name: String, params: TypedAST.Term[]): TypedAST.Method[] = target.findMethod(name, params)
-  def newLocal(context: LocalContext, t: TypedAST.Type): ClosureLocalBinding = CallSupportGlue::newLocal(context, t)
   def begin(first: TypedAST.Term, second: TypedAST.Term): TypedAST.Term {
     val both = new TypedAST.Term[2]
     both[0] = first
     both[1] = second
     return new TypedAST.Begin(both)
   }
-  def call(target: TypedAST.Term, method: TypedAST.Method, params: TypedAST.Term[]): TypedAST.Term = new TypedAST.Call(target, method, params)
   def buildResolvedCall(node: AST.Node, method: TypedAST.Method, params: TypedAST.Term[], typeArgs: Object, classSubst: Object,
                         context: LocalContext, raw: java.util.function.Function[TypedAST.Term[], TypedAST.Term]): TypedAST.Term {
     val noExpected: TypedAST.Type? = null
@@ -1262,8 +1246,6 @@ public:
   }
   def candidatesOf(targetType: TypedAST.ObjectType, name: String): TypedAST.Method[] = MethodResolution::candidatesOf(targetType, name, typing.table_())
   def isStatic(m: TypedAST.Method): Boolean = (m.modifier() & AST::M_STATIC()) != 0
-  /** The argument types known before the lambdas are typed, in the order the Scala version reported them. */
-  def knownArgumentTypes(params: TypedAST.Term[]): TypedAST.Type[] = CallSupportGlue::knownArgumentTypes(params)
   /** Overload selection among the instance candidates for the lambda-argument path: null when none is applicable. */
   def chooseBidirectional(node: AST.Node, args: Object, target: TypedAST.Term, candidates: java.util.List[TypedAST.Method], params: TypedAST.Term[],
                           context: LocalContext, expected: TypedAST.Type, untyped: Object): BidirectionalChoice =

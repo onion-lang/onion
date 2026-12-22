@@ -118,7 +118,7 @@ public:
         // The most specific `append` can be one the program may not call (#2816).
         val direct = appendFor(sbType, typedExpr)
         val expr: TypedAST.Term =
-          if direct.length > 0 && !host.isMemberAccessible(direct[0], host.definition()) { new TypedAST.AsInstanceOf(typedExpr, asType(host.rootClass())) }
+          if direct.length > 0 && !MemberAccess::isMemberAccessible(direct[0], host.definition()) { new TypedAST.AsInstanceOf(typedExpr, asType(host.rootClass())) }
           else { typedExpr }
         val appendMethods = if expr === typedExpr { direct } else { appendFor(sbType, expr) }
         if appendMethods.length > 0 {

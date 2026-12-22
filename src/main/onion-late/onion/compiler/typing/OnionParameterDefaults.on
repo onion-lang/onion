@@ -3,6 +3,7 @@ module onion.compiler.typing
 import {
   onion.compiler.AST
   onion.compiler.LocalContext
+  onion.compiler.Modifier
   onion.compiler.TypedAST
   java.util.LinkedHashSet
 }
@@ -93,7 +94,7 @@ final class OnionParameterDefaults {
     // The declaring class is part of the name, so no subclass method overrides a default (#2548).
     val classTag = definition.name().replace('.', '$')
     val name = defaultMethodName(definition, ownerName + dollar() + "default" + dollar() + (i + 1) + dollar() + classTag, prefixTypes)
-    val modifier = access | (if isStatic { host.staticModifier() } else { 0 }) | host.syntheticModifier()
+    val modifier = access | (if isStatic { host.staticModifier() } else { 0 }) | Modifier::SYNTHETIC
     val method = host.newMethod(expr.location(), modifier, definition, name, prefixTypes, argTypes[i], ownerTypeParameters)
     val context = host.defaultContext(method, isStatic, expr, args, i, prefixTypes)
     val triesBefore = host.tryCount()

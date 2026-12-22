@@ -37,14 +37,14 @@ final class OnionUnqualifiedCalls {
 
   /** `this` of the current class: the enclosing instance inside a closure. */
   def receiver(target: TypedAST.ClassType, context: LocalContext): TypedAST.Term =
-    if context.isClosure() { host.outerThis(target) } else { host.thisOf(target) }
+    if context.isClosure() { new TypedAST.OuterThis(target) } else { new TypedAST.This(target) }
 
   def rawUnqualifiedCall(target: TypedAST.ClassType, method: TypedAST.Method, params: TypedAST.Term[],
                          context: LocalContext): TypedAST.Term {
     if host.isStaticMember(method) {
-      return host.callStatic(target, method, params)
+      return new TypedAST.CallStatic(target, method, params)
     }
-    return host.call(receiver(target, context), method, params)
+    return new TypedAST.Call(receiver(target, context), method, params)
   }
 
   /**
@@ -164,7 +164,7 @@ final class OnionUnqualifiedCalls {
       val methods = staticMethodsOf(other, node.name(), params)
       val reachable = new java.util.ArrayList[TypedAST.Method]()
       foreach m: TypedAST.Method in methods {
-        if host.isMemberAccessible(m, definition) { reachable.add(m) }
+        if MemberAccess::isMemberAccessible(m, definition) { reachable.add(m) }
       }
       if reachable.size == 1 {
         count = count + 1
@@ -189,7 +189,7 @@ final class OnionUnqualifiedCalls {
   def topLevelCall(node: AST.UnqualifiedMethodCall, top: TypedAST.ClassType, method: TypedAST.Method,
                    params: TypedAST.Term[], context: LocalContext, expected: TypedAST.Type): TypedAST.Term? =
     host.buildCall(node, method, params, host.noSubstitution(), expected, context, false,
-      (finalParams: TypedAST.Term[]) -> host.callStatic(top, method, finalParams))
+      (finalParams: TypedAST.Term[]) -> new TypedAST.CallStatic(top, method, finalParams))
 
   /** `old(e)`: allowed in a postcondition and a history, E0107 elsewhere and inside a lambda (#2732). */
   def typeOld(node: AST.UnqualifiedMethodCall, context: LocalContext): TypedAST.Term {
@@ -223,7 +223,7 @@ final class OnionUnqualifiedCalls {
     if methods00.length > 0 {
       var inaccessible = false
       foreach m: TypedAST.Method in methods00 {
-        if !host.isMemberAccessible(m, target) { inaccessible = true }
+        if !MemberAccess::isMemberAccessible(m, target) { inaccessible = true }
       }
       if inaccessible {
         val accessible = host.findAccessibleMethods(target, name, params0)
@@ -378,7 +378,7 @@ final class OnionUnqualifiedCalls {
     val method = methods[0]
     // An inherited private method cannot be called from here (#3012), unless a top-level
     // function of the same name is in reach (#3160).
-    if !host.isMemberAccessible(method, target) {
+    if !MemberAccess::isMemberAccessible(method, target) {
       val topLevel: Object[]? = resolveTopLevelStaticCall(node, params, context, expected)
       if topLevel != null {
         val term: TypedAST.Term? = (topLevel as Object[])[0] as TypedAST.Term?
@@ -485,7 +485,7 @@ final class OnionUnqualifiedCalls {
     }
     val reachable = host.newMethodSet()
     foreach m: TypedAST.Method in allCandidates {
-      if host.isMemberAccessible(m, target) { reachable.add(m) }
+      if MemberAccess::isMemberAccessible(m, target) { reachable.add(m) }
     }
     val candidates = if reachable.isEmpty() { allCandidates } else { reachable }
     val pretyped = new IdentityHashMap[AST.Expression, TypedAST.Term]()
@@ -497,7 +497,7 @@ final class OnionUnqualifiedCalls {
       val named: AST.NamedArgument? = host.unknownNamedArgument(candidates, node)
       if named != null {
         val arg = named as AST.NamedArgument
-        host.report(SemanticError::UNKNOWN_PARAMETER_NAME, arg, Items::of(arg.name(), host.parameterNameCandidates(candidates)))
+        host.report(SemanticError::UNKNOWN_PARAMETER_NAME, arg, Items::of(arg.name(), ArgumentHelpers::parameterNameCandidates(candidates)))
       } else {
         host.reportNoMethod(node, target, name)
       }
@@ -508,7 +508,7 @@ final class OnionUnqualifiedCalls {
       return Absent::noTerm()
     }
     val method = chosen[1] as TypedAST.Method
-    if !host.isMemberAccessible(method, target) {
+    if !MemberAccess::isMemberAccessible(method, target) {
       reportNotAccessible(node, method, method.name(), target)
       return Absent::noTerm()
     }

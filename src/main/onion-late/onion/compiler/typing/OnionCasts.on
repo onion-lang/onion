@@ -7,6 +7,7 @@ import {
   onion.compiler.LocalContext
   onion.compiler.Modifier
   onion.compiler.SemanticError
+  onion.compiler.SemanticErrorReporter
   onion.compiler.TypedAST
 }
 
@@ -147,7 +148,7 @@ final class OnionCasts {
     if term0 == null { return Absent::noTerm() }
     val term = term0 as TypedAST.Term
     if !isValidCast(term.`type`(), destination) {
-      host.report(SemanticError::INCOMPATIBLE_TYPE, node, Items::of(destination, term.`type`(), host.castSource(null, false)))
+      host.report(SemanticError::INCOMPATIBLE_TYPE, node, Items::of(destination, term.`type`(), new SemanticErrorReporter.CastSource(null, false)))
       return Absent::noTerm()
     }
     return new TypedAST.AsInstanceOf(term, destination)
@@ -263,7 +264,7 @@ public:
       }
       val src = node.src()
       val name: String? = if src is AST.Id { (src as AST.Id).name() } else { null }
-      host.report(SemanticError::INCOMPATIBLE_TYPE, node, Items::of(destination, reported, host.castSource(name as String, nullable)))
+      host.report(SemanticError::INCOMPATIBLE_TYPE, node, Items::of(destination, reported, new SemanticErrorReporter.CastSource(name as String, nullable)))
       return Absent::noTerm()
     }
     // An empty `[]` or `[:]` takes no element type on trust, so it does not warn.

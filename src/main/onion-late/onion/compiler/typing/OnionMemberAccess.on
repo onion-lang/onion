@@ -10,6 +10,7 @@ import {
   onion.compiler.LocalContext
   onion.compiler.Modifier
   onion.compiler.SemanticError
+  onion.compiler.SemanticErrorReporter
   onion.compiler.TypedAST
 }
 
@@ -86,7 +87,7 @@ final class OnionMethodTargets {
     if targetType is TypedAST.ObjectType {
       val objType = targetType as TypedAST.ObjectType
       if isStepOfAnotherMonad(node, name, objType) {
-        val hint = if isDoStatementBind(node, name) { host.doStatementVoidHint() } else { host.doBindVoidHint() }
+        val hint = if isDoStatementBind(node, name) { SemanticErrorReporter::DoStatementVoidHint } else { SemanticErrorReporter::DoBindVoidHint }
         host.report(SemanticError::DO_STEP_NOT_MONAD, node, Items::of(objType, hint))
         return none()
       }
@@ -96,9 +97,9 @@ final class OnionMethodTargets {
       val basicType = targetType as TypedAST.BasicType
       if host.isVoid(basicType) {
         if isDoStatementBind(node, name) {
-          host.report(SemanticError::DO_STEP_NOT_MONAD, node, Items::of(basicType, host.doStatementVoidHint()))
+          host.report(SemanticError::DO_STEP_NOT_MONAD, node, Items::of(basicType, SemanticErrorReporter::DoStatementVoidHint))
         } else if isDoBindStep(node, name) {
-          host.report(SemanticError::DO_STEP_NOT_MONAD, node, Items::of(basicType, host.doBindVoidHint()))
+          host.report(SemanticError::DO_STEP_NOT_MONAD, node, Items::of(basicType, SemanticErrorReporter::DoBindVoidHint))
         } else {
           host.report(SemanticError::CANNOT_CALL_METHOD_ON_PRIMITIVE, node, Items::of(basicType, name))
         }

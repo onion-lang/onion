@@ -56,12 +56,12 @@ final class OnionMemberSelections {
         boxed = host.boxing(target)
       }
       val boxedType = asObjectType(boxed.`type`())
-      if host.ensureTypeAccessible(targetNode, boxedType) { return host.target(boxed, boxedType) }
+      if host.ensureTypeAccessible(targetNode, boxedType) { return new ResolvedMemberSelectionTarget(boxed, boxedType) }
       return noTarget()
     }
     if isObjectType(targetType) {
       val objectType = asObjectType(targetType)
-      if host.ensureTypeAccessible(targetNode, objectType) { return host.target(target, objectType) }
+      if host.ensureTypeAccessible(targetNode, objectType) { return new ResolvedMemberSelectionTarget(target, objectType) }
       return noTarget()
     }
     if isNullable(targetType) {
@@ -110,7 +110,7 @@ public:
       if reportErrorIfMissing { host.report(SemanticError::FIELD_NOT_FOUND, node, Items::of(targetType, name)) }
       return noSelection()
     }
-    val field: TypedAST.FieldRef? = host.findField(targetType, name)
+    val field: TypedAST.FieldRef? = MemberAccess::findField(targetType, name)
     if field != null && host.isFieldAccessible(field as TypedAST.FieldRef, targetType) {
       return new ResolvedFieldSelection(field as TypedAST.FieldRef)
     }

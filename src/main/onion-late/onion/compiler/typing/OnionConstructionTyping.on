@@ -5,7 +5,9 @@ import {
   onion.compiler.Absent
   onion.compiler.Items
   onion.compiler.LocalContext
+  onion.compiler.Modifier
   onion.compiler.SemanticError
+  onion.compiler.SemanticErrorReporter
   onion.compiler.TypedAST
 }
 
@@ -64,7 +66,7 @@ final class OnionConstructionTyping {
 
   def badArrayIndex(node: AST.Node, index: TypedAST.Term): Boolean {
     if host.isIntegerTerm(index) { return false }
-    host.report(SemanticError::INCOMPATIBLE_TYPE, node, Items::of(host.intType(), index.`type`()))
+    host.report(SemanticError::INCOMPATIBLE_TYPE, node, Items::of(TypedAST.BasicType::INT, index.`type`()))
     return true
   }
 
@@ -121,7 +123,7 @@ final class OnionConstructionTyping {
       val i: Int = boxed
       val expectedType: TypedAST.Type? = formals[i]
       if expectedType != null {
-        val term: TypedAST.Term? = host.typedQuietly(args[i], context, host.wildcardsAtBounds(expectedType as TypedAST.Type))
+        val term: TypedAST.Term? = host.typedQuietly(args[i], context, TypeCheckingHelpers::wildcardsAtBounds(expectedType as TypedAST.Type))
         if term != null {
           val t = term as TypedAST.Term
           val tt: TypedAST.Type? = t.`type`()
@@ -183,7 +185,7 @@ final class OnionConstructionTyping {
 
   /** `ctor` as `new` names it: seen at `typeRef`'s type arguments when it is applied. */
   def named(typeRef: TypedAST.ClassType, ctor: TypedAST.ConstructorRef): TypedAST.ConstructorRef =
-    if typeRef is TypedAST.AppliedClassType { host.appliedConstructor(ctor, typeRef, false) } else { ctor }
+    if typeRef is TypedAST.AppliedClassType { new AppliedConstructor(ctor, typeRef, false) } else { ctor }
 
   static def refs(list: java.util.List[TypedAST.ConstructorRef]): TypedAST.ConstructorRef[] {
     val result = new TypedAST.ConstructorRef[list.size()]
@@ -208,7 +210,7 @@ final class OnionConstructionTyping {
       if !(d === c) {
         val df = host.substitutedFormals(typeRef, d)
         for var i: Int = 0; i < cf.length; i++ {
-          if !host.isAssignable(df[i], cf[i]) { return false }
+          if !TypedAST.TypeRules::isAssignable(df[i], cf[i]) { return false }
         }
       }
     }
@@ -345,8 +347,8 @@ final class OnionConstructionTyping {
     val mapped: TypedAST.Type? = host.mapFromQuietly(node.typeRef())
     if !isBareGeneric(mapped) { return null }
     val raw = mapped as TypedAST.ClassType
-    if host.sameClass(raw, exp.raw()) && exp.typeArguments().length == raw.typeParameters().length {
-      return host.applied(raw, exp.typeArguments())
+    if TypeRelations::sameClass(raw, exp.raw()) && exp.typeArguments().length == raw.typeParameters().length {
+      return new TypedAST.AppliedClassType(raw, exp.typeArguments())
     }
     return diamondTypeFromSupertype(raw, exp)
   }
@@ -361,7 +363,7 @@ final class OnionConstructionTyping {
     foreach p in parents {
       if parent == null && p is TypedAST.AppliedClassType {
         val ap = p as TypedAST.AppliedClassType
-        if host.sameClass(rawOf(ap), exp.raw()) && ap.typeArguments().length == exp.typeArguments().length { parent = ap }
+        if TypeRelations::sameClass(rawOf(ap), exp.raw()) && ap.typeArguments().length == exp.typeArguments().length { parent = ap }
       }
     }
     if parent == null { return null }
@@ -382,7 +384,7 @@ final class OnionConstructionTyping {
       if !bindings.containsKey(tps[i].name()) { return null }
       args[i] = bindings.get(tps[i].name())
     }
-    return host.applied(raw, args)
+    return new TypedAST.AppliedClassType(raw, args)
   }
 
   /** `new Box("hi")` with nothing expected: the class's type arguments inferred from the arguments (#305). */
@@ -511,7 +513,7 @@ final class OnionConstructionTyping {
     val only = solutions[0]
     val typeArgs = new TypedAST.Type[only.size()]
     for var i: Int = 0; i < typeArgs.length; i++ { typeArgs[i] = only[i] }
-    val result = host.applied(raw, typeArgs)
+    val result = new TypedAST.AppliedClassType(raw, typeArgs)
     // Inference read a bound naming another parameter with that parameter erased; check it now (#2539).
     var bounded = false
     foreach tp in typeParams { if host.hasUpperBound(tp) { bounded = true } }
@@ -560,10 +562,10 @@ final class OnionConstructionTyping {
       var ok = false
       if f is TypedAST.TypeVariableType && actual is TypedAST.TypeVariableType {
         // A type-variable slot is abstract (#2332).
-        ok = host.isSuperTypeByIdentity(f, actual)
+        ok = TypedAST.TypeRules::isSuperTypeByIdentity(f, actual)
       } else if f is TypedAST.NullableType && (f as TypedAST.NullableType).innerType() is TypedAST.TypeVariableType &&
                 nonNullCore(actual) is TypedAST.TypeVariableType {
-        ok = host.isSuperTypeByIdentity((f as TypedAST.NullableType).innerType(), nonNullCore(actual))
+        ok = TypedAST.TypeRules::isSuperTypeByIdentity((f as TypedAST.NullableType).innerType(), nonNullCore(actual))
       } else {
         ok = host.isConstructorArgAssignable(f, actual)
       }
@@ -631,7 +633,7 @@ public:
     val target: TypedAST.Type? = if key is TypedAST.BasicType { key } else { host.unboxedType(key) }
     if target == null { return index }
     val t = target as TypedAST.Type
-    if host.isVoidOrBoolean(t) || t == from || !host.isAssignable(t, from) { return index }
+    if host.isVoidOrBoolean(t) || t == from || !TypedAST.TypeRules::isAssignable(t, from) { return index }
     return new TypedAST.AsInstanceOf(index.location(), index, t)
   }
 
@@ -668,8 +670,8 @@ public:
         return Absent::noTerm()
       }
       val m = method as TypedAST.Method
-      val elementType = host.withClassOnly(m.returnType(), asType(targetType))
-      return host.withCast(new TypedAST.Call(target, m, params), elementType)
+      val elementType = TypeSubst::withClassOnly(m.returnType(), asType(targetType))
+      return TypeSubst::withCast(new TypedAST.Call(target, m, params), elementType)
     }
     if targetType is TypedAST.NullableType {
       host.report(SemanticError::NULLABLE_MEMBER_ACCESS, node.lhs(), Items::of((targetType as TypedAST.NullableType).displayName(), "indexing"))
@@ -703,8 +705,8 @@ public:
       }
       val m = method as TypedAST.Method
       val call = new TypedAST.SafeCall(target, m, params)
-      val elementType = host.withClassOnly(m.returnType(), asType(targetType))
-      return host.withCast(call, host.nullableOf(elementType))
+      val elementType = TypeSubst::withClassOnly(m.returnType(), asType(targetType))
+      return TypeSubst::withCast(call, TypedAST.NullableType::of(elementType))
     }
     host.report(SemanticError::INVALID_METHOD_CALL_TARGET, node.lhs(), Items::of(targetType))
     return Absent::noTerm()
@@ -751,7 +753,7 @@ public:
       val t: TypedAST.Term? = host.typed(values[i], context, elementType)
       if t == null {
         failed = true
-      } else if host.isAssignable(elementType, (t as TypedAST.Term).`type`()) {
+      } else if TypedAST.TypeRules::isAssignable(elementType, (t as TypedAST.Term).`type`()) {
         typedValues[i] = t as TypedAST.Term
       } else {
         host.report(SemanticError::INCOMPATIBLE_TYPE, values[i], Items::of(elementType, (t as TypedAST.Term).`type`()))
@@ -776,7 +778,7 @@ public:
               best = false
             } else {
               for var i: Int = 0; best && i < c.formals.length; i++ {
-                best = host.isAssignable(d.formals[i], c.formals[i])
+                best = TypedAST.TypeRules::isAssignable(d.formals[i], c.formals[i])
               }
             }
           }
@@ -819,7 +821,7 @@ public:
     val args = new TypedAST.Term[fixed + 1]
     for var i: Int = 0; i < fixed; i++ { args[i] = fixedArgs[i] }
     args[fixed] = new TypedAST.NewArrayWithValues(arrayType, elements)
-    val ref = if typeRef is TypedAST.AppliedClassType { host.appliedConstructor(ctor, typeRef, true) } else { ctor }
+    val ref = if typeRef is TypedAST.AppliedClassType { new AppliedConstructor(ctor, typeRef, true) } else { ctor }
     return new TypedAST.NewObject(ref, args)
   }
 
@@ -835,9 +837,9 @@ public:
       val p: TypedAST.Term? = params[i]
       val arg: AST.Node? = args[i]
       if p != null && arg != null && (p as TypedAST.Term).`type`().isNullType() && isTypeVariable(declared[i]) {
-        val primitive: TypedAST.BasicType? = host.primitiveOfNonNullBox(formals[i])
+        val primitive: TypedAST.BasicType? = ArgumentHelpers::primitiveOfNonNullBox(formals[i])
         if primitive != null {
-          host.report(SemanticError::INCOMPATIBLE_TYPE, arg as AST.Node, Items::of(primitive, (p as TypedAST.Term).`type`(), host.primitiveTypeArgumentNullHint()))
+          host.report(SemanticError::INCOMPATIBLE_TYPE, arg as AST.Node, Items::of(primitive, (p as TypedAST.Term).`type`(), SemanticErrorReporter::PrimitiveTypeArgumentNullHint))
           reported = true
         }
       }
@@ -852,7 +854,7 @@ public:
       val arg: AST.Node? = args[i]
       val f = formals[i]
       if p != null && arg != null && (p as TypedAST.Term).`type`().isNullType() && !f.isBasicType() && !f.isNullable() && !f.isNullType() &&
-          !host.isBareNullableTypeVariable(f) {
+          !TypeRelations::isBareNullableTypeVariable(f) {
         host.warnNullToNonNullable((arg as AST.Node).location(), f.displayName())
       }
     }
@@ -861,10 +863,10 @@ public:
   def formalAccepts(formal: TypedAST.Type, actual: TypedAST.Term): Boolean {
     if host.isConstructorArgAssignable(formal, actual.`type`()) { return true }
     if !(formal is TypedAST.BasicType) { return false }
-    val value: java.lang.Integer? = host.constantIntOf(actual)
+    val value: java.lang.Integer? = OnionTypingChecks::constantInt(actual)
     if value == null { return false }
     val v: Int = value as java.lang.Integer
-    return host.constantFits(formal as TypedAST.BasicType, v)
+    return OnionTypingChecks::fits(formal as TypedAST.BasicType, v)
   }
 
   def findConstructorWithBoxing(typeRef: TypedAST.ClassType, parameters: TypedAST.Term[]): TypedAST.ConstructorRef[] {
@@ -942,7 +944,7 @@ public:
           for var i: Int = 0; best && i < cf.length; i++ {
             val a: TypedAST.Type? = cf[i]
             val b: TypedAST.Type? = df[i]
-            best = a != null && b != null && host.isAssignable(b as TypedAST.Type, a as TypedAST.Type)
+            best = a != null && b != null && TypedAST.TypeRules::isAssignable(b as TypedAST.Type, a as TypedAST.Type)
           }
         }
       }
@@ -1001,13 +1003,13 @@ public:
     if !(formal is TypedAST.ClassType) { return false }
     val target = formal as TypedAST.ClassType
     val name: String? = asType(rawOf(target)).name()
-    val raw = rawOf(host.functionalView(target))
+    val raw = rawOf(AppliedTypeViews::functionalView(target))
     if name != null && (name as String).matches("onion\\.Function\\d+") { return true }
     if AppliedTypeViews::isSealed(target) { return false }
     val abstractNames = new java.util.HashSet[String]()
     var arityFits = false
     foreach m in host.methodsOf(raw) {
-      if host.isAbstract(m.modifier()) && !isPublicObjectMethod(m) {
+      if Modifier::isAbstract(m.modifier()) && !isPublicObjectMethod(m) {
         abstractNames.add(m.name())
         if m.arguments().length == arity { arityFits = true }
       }
@@ -1281,7 +1283,7 @@ public:
       }
     }
     val typeRef = typeRefOrNull as TypedAST.ClassType
-    if host.isAbstract(rawOf(typeRef).modifier()) {
+    if Modifier::isAbstract(rawOf(typeRef).modifier()) {
       host.report(SemanticError::ABSTRACT_CLASS_INSTANTIATION, node, Items::of(typeRef))
       return Absent::noTerm()
     }
@@ -1404,7 +1406,7 @@ public:
       if nullIntoPrimitiveTypeArgument(nodes, parameters, ctor.getArgs(), formals) { return Absent::noTerm() }
       warnNullArguments(ctor, nodes, parameters, formals)
       if eagerMutedErrors { host.reportErrorsMutedInKeptArguments(node, formals, context) }
-      return new TypedAST.NewObject(host.appliedConstructor(ctor, typeRef, false), host.adaptArguments(parameters, formals))
+      return new TypedAST.NewObject(new AppliedConstructor(ctor, typeRef, false), host.adaptArguments(parameters, formals))
     }
     warnNullArguments(ctor, nodes, parameters, ctor.getArgs())
     if eagerMutedErrors { host.reportErrorsMutedInKeptArguments(node, ctor.getArgs(), context) }

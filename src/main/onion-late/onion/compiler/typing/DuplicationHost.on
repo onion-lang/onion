@@ -10,7 +10,6 @@ import {
   onion.compiler.WarningCategory
   onion.compiler.generics.Erasure
   onion.compiler.toolbox.OnionBoxingRules
-  onion.compiler.toolbox.OnionTypeForms
   onion.compiler.typing.session.BodyTypingContext
   java.util.Map as Subst
   java.util.ArrayList
@@ -36,15 +35,12 @@ public:
     foreach arg in args { result.append(descriptor(arg)) }
     return result.append(")").toString()
   }
-  static def methodDescriptor(returnType: TypedAST.Type, args: TypedAST.Type[]): String =
-    Erasure::methodDescriptor(returnType, args)
   static def erasedSignatureKey(method: TypedAST.Method): ErasedMethodKey =
-    new ErasedMethodKey(method.name(), methodDescriptor(method.returnType(), method.arguments()))
+    new ErasedMethodKey(method.name(), Erasure::methodDescriptor(method.returnType(), method.arguments()))
   static def isPrimitiveJvm(tp: TypedAST.Type): Boolean {
     val sort = Erasure::asmType(tp).getSort()
     return sort != org.objectweb.asm.Type::OBJECT && sort != org.objectweb.asm.Type::ARRAY
   }
-  static def sourceForm(tp: TypedAST.Type): String = OnionTypeForms::sourceForm(tp)
   static def isDeclaredInSource(owner: TypedAST.ClassType): Boolean = owner is TypedAST.ClassDefinition
   static def inSetOrder(names: String[]): String[] {
     val unique = new java.util.LinkedHashSet[String]()

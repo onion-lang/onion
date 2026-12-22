@@ -36,8 +36,8 @@ final class OnionArgumentRetyping {
   }
 
   def classSubstitutionFor(sourceType: TypedAST.ObjectType, receiverType: TypedAST.Type?): Object {
-    if receiverType != null { return host.classSubstitution(receiverType as TypedAST.Type) }
-    return host.classSubstitution(asType(sourceType))
+    if receiverType != null { return TypeSubstitution::classSubstitution(receiverType as TypedAST.Type) }
+    return TypeSubstitution::classSubstitution(asType(sourceType))
   }
 
   /** The candidate's parameter types with the receiver's type arguments in, its own type
@@ -61,7 +61,7 @@ final class OnionArgumentRetyping {
         if isBranching(args[i]) {
           // A branch that does not fit the only candidate's parameter is the one error: report it
           // there, and pass the call, so no E0005 names the join (#3255).
-          if !host.containsTypeVariable(expectedType) {
+          if !TypeCheckingHelpers::containsTypeVariable(expectedType) {
             val errorsBefore = host.suppressedErrorCount()
             val retyped: TypedAST.Term? = host.typedQuietly(args[i], context, expectedType)
             val muted = host.suppressedErrorCount() != errorsBefore
@@ -167,7 +167,7 @@ final class OnionArgumentRetyping {
     if last.isBasicType() || last.isNullType() { return t }
     val replaced = new TypedAST.Type[args.length]
     for var i: Int = 0; i < args.length - 1; i++ { replaced[i] = args[i] }
-    replaced[args.length - 1] = host.nullableOf(last)
+    replaced[args.length - 1] = TypedAST.NullableType::of(last)
     return host.applied(t, replaced)
   }
 
@@ -178,7 +178,7 @@ final class OnionArgumentRetyping {
     val subst = host.inferWithoutDefaults(callNode, method, params, classSubst, target)
     if host.suppressedErrorCount() != errorsBefore { return false }
     val result: TypedAST.Type? = host.substitute(method.returnType(), classSubst, subst, true)
-    return result != null && host.isAssignable(target, result as TypedAST.Type)
+    return result != null && TypedAST.TypeRules::isAssignable(target, result as TypedAST.Type)
   }
 
   /** A function type whose result is a join of different type arguments, such as `() -> Option[?]`. */
@@ -330,7 +330,7 @@ final class OnionArgumentRetyping {
           var kept = false
           if retyped != null && !muted {
             val term = retyped as TypedAST.Term
-            if differs(term, params[i]) && host.isAssignable(formal, term.`type`()) {
+            if differs(term, params[i]) && TypedAST.TypeRules::isAssignable(formal, term.`type`()) {
               if updated == null { updated = copyOf(params) }
               (updated as TypedAST.Term[])[i] = term
               kept = true

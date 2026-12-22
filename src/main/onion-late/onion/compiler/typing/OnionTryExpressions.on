@@ -99,7 +99,7 @@ final class OnionTryExpressions {
     } else if discarded {
       // Every block that ends abruptly leaves the bottom type, so what follows is unreachable.
       resultType = tryTerm.`type`()
-      foreach term in catchTerms { if !term.`type`().isBottomType() { resultType = host.voidType() } }
+      foreach term in catchTerms { if !term.`type`().isBottomType() { resultType = TypedAST.BasicType::VOID } }
     } else {
       val types = new TypedAST.Type[count + 1]
       types[0] = tryTerm.`type`()
@@ -107,7 +107,7 @@ final class OnionTryExpressions {
       resultType = host.foldLubAgainst(node, typeSlot(branchExpected), types)
     }
     if resultType == null { return Absent::noTerm() }
-    if discarded && !(resultType as TypedAST.Type).isBottomType() { resultType = host.voidType() }
+    if discarded && !(resultType as TypedAST.Type).isBottomType() { resultType = TypedAST.BasicType::VOID }
     val rt = resultType as TypedAST.Type
 
     var resultVar: ClosureLocalBinding? = null
@@ -127,7 +127,7 @@ final class OnionTryExpressions {
 
     var finallyStmt: TypedAST.ActionStatement? = null
     if node.finBlock() != null {
-      val finallyTerm: TypedAST.Term? = host.typeBlockExpression(node.finBlock(), context, host.voidType())
+      val finallyTerm: TypedAST.Term? = host.typeBlockExpression(node.finBlock(), context, TypedAST.BasicType::VOID)
       if finallyTerm != null { finallyStmt = host.termToStatement(node.finBlock(), finallyTerm as TypedAST.Term) }
     }
 
@@ -141,7 +141,7 @@ final class OnionTryExpressions {
     val statement = host.tryStatement(node.location(), bindings, inits, tryStmt, binds, catchStatements, statementSlot(finallyStmt))
     if resultVar == null { return host.statementTerm(statement, rt, node.location()) }
     val terms = new TypedAST.Term[2]
-    terms[0] = host.statementTerm(statement, host.voidType(), node.location())
+    terms[0] = host.statementTerm(statement, TypedAST.BasicType::VOID, node.location())
     terms[1] = new TypedAST.ResultRefLocal(resultVar as ClosureLocalBinding)
     return new TypedAST.Begin(node.location(), terms)
   }

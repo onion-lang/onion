@@ -9,7 +9,6 @@ import {
   onion.compiler.ContractScope
   onion.compiler.LocalContext
   onion.compiler.Location
-  onion.compiler.Modifier
   onion.compiler.OnionAstScans
   onion.compiler.SemanticError
   onion.compiler.SemanticErrorReporter
@@ -52,7 +51,6 @@ final class MethodBodyHost(
     return names
   }
   def namesSet(args: AST.Argument[]): Names[String] = new HashSet[String](namesOf(args))
-  def typeOf(klass: TypedAST.ClassType): TypedAST.Type = CallParts::asType(klass)
   def noString(): String {
     val none: String? = null
     return none as String
@@ -121,7 +119,7 @@ public:
     val terms = new TypedAST.Term[args.length]
     var failed = false
     for var i: Int = 0; i < args.length; i++ {
-      val slot = if args[i] is AST.ClosureExpression { wildcardsAtBounds(formals[i]) } else { Absent::noType() }
+      val slot = if args[i] is AST.ClosureExpression { TypeCheckingHelpers::wildcardsAtBounds(formals[i]) } else { Absent::noType() }
       val term: TypedAST.Term? = pass.typed(args[i], context, slot)
       if term == null { failed = true } else { terms[i] = term as TypedAST.Term }
     }
@@ -136,8 +134,6 @@ public:
     foreach arg in ctor.argumentsWithDefaults() { names.add(arg.name()) }
     return ArgumentHelpers::evaluateInWrittenOrder(node.superInitsList(), names, params, context)
   }
-  def newSuper(targetClass: TypedAST.ClassType, args: TypedAST.Type[], terms: TypedAST.Term[], selfDelegation: Boolean): TypedAST.Super =
-    new TypedAST.Super(targetClass, args, terms, selfDelegation)
   def containsThis(term: TypedAST.Term): Boolean =
     termExists(term, false, (value: Object) -> value is TypedAST.This)
   def findConstructor(targetClass: TypedAST.ClassType, params: TypedAST.Term[]): TypedAST.ConstructorRef[] =
@@ -145,7 +141,7 @@ public:
   def isMemberAccessible(member: TypedAST.MemberRef): Boolean =
     MemberAccess::isMemberAccessible(member, bodyContext.definition())
   def substitutedFormals(typeRef: TypedAST.ClassType, c: TypedAST.ConstructorRef): TypedAST.Type[] {
-    val subst = TypeSubstitution::classSubstitution(typeOf(typeRef))
+    val subst = TypeSubstitution::classSubstitution(CallParts::asType(typeRef))
     val args = c.getArgs()
     val result = new TypedAST.Type[args.length]
     for var i: Int = 0; i < args.length; i++ {
@@ -169,12 +165,6 @@ public:
     TypeRelations::isAssignableWithBoxing(target, source, bodyContext.table(), true)
   def typeVariableSlotFits(slot: TypedAST.Type, arg: TypedAST.Term): Boolean =
     AssignabilitySupport::typeVariableSlotFits(slot, arg, bodyContext.table())
-  def lambdaResultIsFree(term: TypedAST.Term): Boolean =
-    AssignabilitySupport::lambdaResultIsFree(term)
-  def containsTypeVariable(tp: TypedAST.Type): Boolean =
-    TypeCheckingHelpers::containsTypeVariable(tp)
-  def wildcardsAtBounds(formal: TypedAST.Type): TypedAST.Type =
-    TypeCheckingHelpers::wildcardsAtBounds(formal)
   def typedQuietly(node: AST.Expression, context: LocalContext, expected: TypedAST.Type): TypedAST.Term =
     typing.withSuppressedReporting(() -> pass.typed(node, context, expected)) as TypedAST.Term
   def adaptArguments(terms: TypedAST.Term[], formals: TypedAST.Type[]): TypedAST.Term[] =
@@ -280,22 +270,14 @@ public:
     modifier & (AST::M_PUBLIC() | AST::M_PROTECTED() | AST::M_PRIVATE())
   def staticModifier(): Int =
     AST::M_STATIC()
-  def syntheticModifier(): Int =
-    Modifier::SYNTHETIC
   def newMethod(location: Location, modifier: Int, definition: TypedAST.ClassDefinition, name: String, args: TypedAST.Type[], returnType: TypedAST.Type,
                 typeParameters: TypedAST.TypeParameter[]): TypedAST.MethodDefinition =
     new TypedAST.MethodDefinition(location, modifier, definition, name, args, returnType, null, typeParameters, new TypedAST.ClassType[0], false, TypedAST::emptySet())
   def translate(element: AST.BlockElement, context: LocalContext): TypedAST.ActionStatement =
     pass.translate(element, context)
-  def voidReturn(): TypedAST.ActionStatement = new TypedAST.Return(pass.defaultValue(voidType()))
+  def voidReturn(): TypedAST.ActionStatement = new TypedAST.Return(pass.defaultValue(TypedAST.BasicType::VOID))
   def addReturnNode(statement: TypedAST.ActionStatement, returnType: TypedAST.Type): TypedAST.StatementBlock =
     pass.addReturnNode(statement, returnType)
-  def voidType(): TypedAST.Type =
-    TypedAST.BasicType::VOID
-  def definitelyReturns(statement: TypedAST.ActionStatement): Boolean =
-    OnionTypingChecks::definitelyReturns(statement)
-  def isAssignable(target: TypedAST.Type, source: TypedAST.Type): Boolean =
-    TypedAST.TypeRules::isAssignable(target, source)
   def statementsOf(block: TypedAST.StatementBlock): TypedAST.ActionStatement[] =
     block.statements()
   def reportMissingReturn(at: AST.Node, name: String, returnType: TypedAST.Type, line: Integer): void {
@@ -437,8 +419,6 @@ public:
     bodyContext.warningReporter().report(WarningCategory::ContractNotEnforced, at.location(),
       MessageBundle::apply("warning.W0026.constructorReturn", classType.name()))
   }
-  def newBlock(location: Location, statements: TypedAST.ActionStatement[]): TypedAST.StatementBlock =
-    new TypedAST.StatementBlock(location, statements)
   def bindParameters(context: LocalContext, args: AST.Argument[], types: TypedAST.Type[], body: AST.Node): void =
     pass.methodBodies().bindParameters(context, args, types, body)
   def bindBodilessParameters(context: LocalContext, args: AST.Argument[], types: TypedAST.Type[]): void =
@@ -469,8 +449,6 @@ public:
     args[2] = new SemanticErrorReporter.ContractClauseHint(word)
     report(SemanticError::INCOMPATIBLE_TYPE, clause, args)
   }
-  def booleanType(): TypedAST.Type =
-    TypedAST.BasicType::BOOLEAN
   def typedTerm(expr: AST.Expression, context: LocalContext, expected: TypedAST.Type): TypedAST.Term =
     pass.typed(expr, context, expected) as TypedAST.Term
   def assignable(node: AST.Node, tp: TypedAST.Type, term: TypedAST.Term): TypedAST.Term =
@@ -535,18 +513,12 @@ public:
   }
   def isTopLevelClass(classType: TypedAST.ClassType): Boolean =
     bodyContext.topLevelClass() === classType
-  def clauseText(source: AST.Expression): String =
-    ExpressionText::of(source)
-  def identifiersIn(clause: AST.Expression): java.util.Set[String] =
-    MentionedNames::identifiersIn(clause)
-  def identifier(location: Location, name: String): AST.Expression =
-    new AST.Id(location, name)
   def stringLiteral(location: Location, value: String): TypedAST.Term =
-    new TypedAST.StringValue(location, value, typeOf(bodyContext.load("java.lang.String")))
+    new TypedAST.StringValue(location, value, CallParts::asType(bodyContext.load("java.lang.String")))
   def stringValueOf(term: TypedAST.Term): TypedAST.Term {
     val strings = bodyContext.load("java.lang.String")
     val boxed = if term.isBasicType() { OnionBoxingRules::boxing(bodyContext.table(), term) } else { term }
-    val args = terms(new TypedAST.AsInstanceOf(boxed, typeOf(bodyContext.rootClass())))
+    val args = terms(new TypedAST.AsInstanceOf(boxed, CallParts::asType(bodyContext.rootClass())))
     return new TypedAST.CallStatic(strings, strings.findMethod("valueOf", args)[0], args)
   }
   def concatStrings(left: TypedAST.Term, right: TypedAST.Term): TypedAST.Term {
@@ -556,7 +528,7 @@ public:
   }
   def violationGuard(clause: TypedAST.Term, text: TypedAST.Term): TypedAST.ActionStatement {
     val violation = bodyContext.load("onion.ContractViolation")
-    val ctor = violation.findConstructor(terms(new TypedAST.StringValue("", typeOf(bodyContext.load("java.lang.String")))))
+    val ctor = violation.findConstructor(terms(new TypedAST.StringValue("", CallParts::asType(bodyContext.load("java.lang.String")))))
     val fail = new TypedAST.Throw(clause.location(), new TypedAST.NewObject(clause.location(), ctor[0], terms(text)))
     val test = new TypedAST.UnaryTerm(clause.location(), TypedAST.UnaryTerm.Kind::NOT, TypedAST.BasicType::BOOLEAN, clause)
     return new TypedAST.IfStatement(clause.location(), test, fail, null)
@@ -621,8 +593,6 @@ public:
     new TypedAST.ExpressionActionStatement(location, term)
   def setLocalStatement(location: Location, slot: Int, tp: TypedAST.Type, value: TypedAST.Term): TypedAST.ActionStatement =
     new TypedAST.ExpressionActionStatement(location, new TypedAST.SetLocal(0, slot, tp, value))
-  def returnStatement(location: Location, term: TypedAST.Term): TypedAST.ActionStatement =
-    new TypedAST.Return(location, term)
   def localReference(slot: Int, tp: TypedAST.Type): TypedAST.Term =
     new TypedAST.RefLocal(0, slot, tp)
   def setMethodBody(method: TypedAST.MethodDefinition, block: TypedAST.StatementBlock, context: LocalContext): void {

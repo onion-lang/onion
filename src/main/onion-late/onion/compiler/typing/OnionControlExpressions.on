@@ -39,27 +39,27 @@ final class OnionControlExpressions {
     if isNullable(actual) {
       host.report(SemanticError::NULLABLE_MEMBER_ACCESS, node, Items::of(nullable(actual).displayName(), "condition"))
     } else {
-      host.report(SemanticError::INCOMPATIBLE_TYPE, node, Items::of(host.booleanType(), actual))
+      host.report(SemanticError::INCOMPATIBLE_TYPE, node, Items::of(TypedAST.BasicType::BOOLEAN, actual))
     }
   }
 
   def sequenceTerms(location: Location, terms: ArrayList[TypedAST.Term]): TypedAST.Term {
-    if terms.size() == 0 { return host.statementTerm(host.nop(location), host.voidType(), location) }
+    if terms.size() == 0 { return host.statementTerm(new TypedAST.NOP(location), TypedAST.BasicType::VOID, location) }
     if terms.size() == 1 { return terms.get(0) }
-    return host.begin(location, terms.toArray(new TypedAST.Term[0]))
+    return new TypedAST.Begin(location, terms.toArray(new TypedAST.Term[0]))
   }
 
   def blockInScope(node: AST.BlockExpression, context: LocalContext, expected: TypedAST.Type?): TypedAST.Term {
     val elements = node.elementsList()
     val count = elements.size()
-    if count == 0 { return host.statementTerm(host.nop(node.location()), host.voidType(), node.location()) }
+    if count == 0 { return host.statementTerm(new TypedAST.NOP(node.location()), TypedAST.BasicType::VOID, node.location()) }
     val terms = new ArrayList[TypedAST.Term]()
     var failed = false
     for var i: Int = 0; i < count; i++ {
       val element: AST.BlockElement = elements.get(i)
       if i < count - 1 || host.isDeclaration(element) {
         val stmt: TypedAST.ActionStatement = host.guarded(element, context, () -> host.translate(element, context))
-        terms.add(host.statementTerm(stmt, host.voidType(), element.location()))
+        terms.add(host.statementTerm(stmt, TypedAST.BasicType::VOID, element.location()))
       } else {
         // The block's expected type reaches its final (value) expression only, so a
         // generic call there pins its type arguments from it.
@@ -85,7 +85,7 @@ final class OnionControlExpressions {
     if !isApplied(mineType) || !isApplied(other) { return Absent::noTerm() }
     val mine = applied(mineType)
     val target = applied(other)
-    if !host.sameClass(mine.raw(), target.raw()) || mine === target { return Absent::noTerm() }
+    if !TypeRelations::sameClass(mine.raw(), target.raw()) || mine === target { return Absent::noTerm() }
     val arguments = mine.typeArguments()
     if arguments.length == 0 { return Absent::noTerm() }
     for var i: Int = 0; i < arguments.length; i++ {
@@ -125,7 +125,7 @@ final class OnionControlExpressions {
 
     if missing(node.elseBlock()) {
       val thenStmt = termToStatement(node.thenBlock(), thenTerm0 as TypedAST.Term)
-      return host.statementTerm(host.ifStatement(cond, thenStmt, Absent::noStatement()), host.voidType(), node.location())
+      return host.statementTerm(new TypedAST.IfStatement(cond, thenStmt, Absent::noStatement()), TypedAST.BasicType::VOID, node.location())
     }
 
     host.addBranchNarrowings(context, narrowing, false, node.condition())
@@ -145,20 +145,20 @@ final class OnionControlExpressions {
     }
 
     // Where nothing takes the value (a void lambda's tail) branches that do not join are no error.
-    val discarded = expected != null && (expected as TypedAST.Type) == host.voidType()
+    val discarded = expected != null && (expected as TypedAST.Type) == TypedAST.BasicType::VOID
     val joined: TypedAST.Type? = if discarded {
       host.leastUpperBoundSilently(node, thenTerm.`type`(), elseTerm.`type`())
     } else {
       host.leastUpperBound(node, thenTerm.`type`(), elseTerm.`type`())
     }
     if joined == null && !discarded { return Absent::noTerm() }
-    var resultType = if joined == null { host.voidType() } else { joined as TypedAST.Type }
+    var resultType = if joined == null { TypedAST.BasicType::VOID } else { joined as TypedAST.Type }
 
     // Target-type the branches: when their join is wider than the expected type but each
     // branch fits it, adopt it (`val e: Event = if b { new Click() } else { new Key() }`).
     if expected != null {
       val e = expected as TypedAST.Type
-      if !e.isBottomType() && e != host.voidType() && !TypedAST.TypeRules::isAssignable(e, resultType) &&
+      if !e.isBottomType() && e != TypedAST.BasicType::VOID && !TypedAST.TypeRules::isAssignable(e, resultType) &&
           TypedAST.TypeRules::isAssignable(e, thenTerm.`type`()) && TypedAST.TypeRules::isAssignable(e, elseTerm.`type`()) {
         resultType = e
       }
@@ -169,18 +169,18 @@ final class OnionControlExpressions {
     branchTypes[1] = elseTerm.`type`()
     resultType = checkErasedJoinAgainst(typeSlot(expected), resultType, branchTypes)
 
-    if resultType.isBottomType() || resultType == host.voidType() {
+    if resultType.isBottomType() || resultType == TypedAST.BasicType::VOID {
       val thenStmt = termToStatement(node.thenBlock(), thenTerm)
       val elseStmt = termToStatement(node.elseBlock(), elseTerm)
-      return host.statementTerm(host.ifStatement(cond, thenStmt, elseStmt), resultType, node.location())
+      return host.statementTerm(new TypedAST.IfStatement(cond, thenStmt, elseStmt), resultType, node.location())
     }
     val resultVar = new onion.compiler.ClosureLocalBinding(0, context.add(context.newName(), resultType, true), resultType, true, false)
     val thenStmt = assignBranch(node.thenBlock(), thenTerm, resultVar, resultType)
     val elseStmt = assignBranch(node.elseBlock(), elseTerm, resultVar, resultType)
     val sequence = new TypedAST.Term[2]
-    sequence[0] = host.statementTerm(host.ifStatement(cond, thenStmt, elseStmt), host.voidType(), node.location())
-    sequence[1] = host.resultRef(resultVar)
-    return host.begin(node.location(), sequence)
+    sequence[0] = host.statementTerm(new TypedAST.IfStatement(cond, thenStmt, elseStmt), TypedAST.BasicType::VOID, node.location())
+    sequence[1] = new TypedAST.ResultRefLocal(resultVar)
+    return new TypedAST.Begin(node.location(), sequence)
   }
 
 public:
@@ -202,14 +202,14 @@ public:
   def ensureBoolean(node: AST.Node, term: TypedAST.Term): TypedAST.Term {
     if missing(term) { return Absent::noTerm() }
     val result = host.tryUnboxToBoolean(term)
-    if result.`type`() != host.booleanType() { reportNonBooleanCondition(node, result.`type`()) }
+    if result.`type`() != TypedAST.BasicType::BOOLEAN { reportNonBooleanCondition(node, result.`type`()) }
     return result
   }
 
   def termToStatement(node: AST.Node, term: TypedAST.Term): TypedAST.ActionStatement {
     if term is TypedAST.StatementTerm { return (term as TypedAST.StatementTerm).statement() }
     host.checkDiscardedBuilderResult(node, term)
-    return host.expressionStatement(node.location(), term)
+    return new TypedAST.ExpressionActionStatement(node.location(), term)
   }
 
   /**
@@ -236,7 +236,7 @@ public:
       val branch: Object? = strip(branchTypes[i])
       if isApplied(branch) {
         val ap = applied(branch as Object)
-        if host.sameClass(ap.raw(), raw) ||
+        if TypeRelations::sameClass(ap.raw(), raw) ||
             (TypeCheckingHelpers::containsTypeVariable(asType(target as Object)) && TypeCheckingHelpers::containsTypeVariable(asType(ap))) {
           return expected
         }
@@ -248,7 +248,7 @@ public:
   def assignBranch(node: AST.Node, term: TypedAST.Term, resultVar: ClosureLocalBinding, resultType: TypedAST.Type): TypedAST.ActionStatement {
     if term.`type`().isBottomType() { return termToStatement(node, term) }
     val assigned: TypedAST.Term? = host.processAssignable(node, resultType, term)
-    if assigned == null { return host.nop(node.location()) }
+    if assigned == null { return new TypedAST.NOP(node.location()) }
     return host.setLocalStatement(resultVar, assigned as TypedAST.Term)
   }
 

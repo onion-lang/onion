@@ -93,7 +93,7 @@ final class OnionConstructorBodies {
     reportThisBeforeDelegation(params, r[2] as AST.Node[])
     // The named arguments run in written order (#2801).
     val ordered = host.evaluateInWrittenOrder(node, ctor, params, context)
-    host.finishConstructorBody(constructor, host.newSuper(targetClass, ctor.getArgs(), ordered, node.selfDelegation()), node, context)
+    host.finishConstructorBody(constructor, new TypedAST.Super(targetClass, ctor.getArgs(), ordered, node.selfDelegation()), node, context)
   }
 
   /** W0012 for `null` into a non-null parameter of an Onion parent constructor (#2477). */
@@ -124,7 +124,7 @@ final class OnionConstructorBodies {
       primitiveIntoVar = pt != null && (pt as TypedAST.Type).isBasicType() && isTypeVariableSlot(f)
     }
     if primitiveIntoVar { return false }
-    var concreteSlotFits = host.containsTypeVariable(f) || param == null
+    var concreteSlotFits = TypeCheckingHelpers::containsTypeVariable(f) || param == null
     if !concreteSlotFits {
       val pt: TypedAST.Type? = (param as TypedAST.Term).`type`()
       concreteSlotFits = pt == null || host.isConstructorArgAssignable(f, pt as TypedAST.Type)
@@ -147,7 +147,7 @@ final class OnionConstructorBodies {
     foreach boxed in misfits {
       val i: Int = boxed
       if !formals[i].isBasicType() {
-        val term: TypedAST.Term? = host.typedQuietly(args[i], context, host.wildcardsAtBounds(formals[i]))
+        val term: TypedAST.Term? = host.typedQuietly(args[i], context, TypeCheckingHelpers::wildcardsAtBounds(formals[i]))
         if term != null {
           val tt: TypedAST.Type? = (term as TypedAST.Term).`type`()
           if tt != null { retyped[i] = term as TypedAST.Term }
@@ -159,7 +159,7 @@ final class OnionConstructorBodies {
     foreach boxed in misfits {
       val i: Int = boxed
       if fits {
-        fits = (superSlotFits(formals[i], retyped[i]) || host.lambdaResultIsFree(retyped[i])) &&
+        fits = (superSlotFits(formals[i], retyped[i]) || AssignabilitySupport::lambdaResultIsFree(retyped[i])) &&
           host.isConstructorArgAssignable(formals[i], retyped[i].`type`())
       }
     }
@@ -298,7 +298,7 @@ final class OnionConstructorBodies {
         if !superConstructorAccessible(node, ctor) {
           reportInaccessibleSuperConstructor(node, ctor)
         } else {
-          host.finishConstructorBody(constructor, host.newSuper(targetClass, ctor.getArgs(), varargMatch[0].params as TypedAST.Term[], node.selfDelegation()), node, context)
+          host.finishConstructorBody(constructor, new TypedAST.Super(targetClass, ctor.getArgs(), varargMatch[0].params as TypedAST.Term[], node.selfDelegation()), node, context)
         }
         return
       }
@@ -322,7 +322,7 @@ final class OnionConstructorBodies {
       return
     }
     warnNullSuperArguments(targetClass, matched[0], superInits, ps)
-    val init = host.newSuper(targetClass, matched[0].getArgs(), host.adaptArguments(ps, matched[0].getArgs()), node.selfDelegation())
+    val init = new TypedAST.Super(targetClass, matched[0].getArgs(), host.adaptArguments(ps, matched[0].getArgs()), node.selfDelegation())
     host.finishConstructorBody(constructor, init, node, context)
   }
 

@@ -40,8 +40,8 @@ final class OnionSafeNavigations {
 
   def buildResolved(node: AST.SafeMemberSelection, receiver: TypedAST.Term, r: ResolvedMemberSelection): TypedAST.Term {
     if host.isArrayLengthSelection(r) { return host.safeArrayLength(node.location(), receiver) }
-    if r is ResolvedFieldSelection { return host.safeFieldAccess(node.location(), receiver, (r as ResolvedFieldSelection).field()) }
-    return host.safeCall(node.location(), receiver, (r as ResolvedGetterSelection).method(), new TypedAST.Term[0])
+    if r is ResolvedFieldSelection { return new TypedAST.SafeFieldAccess(node.location(), receiver, (r as ResolvedFieldSelection).field()) }
+    return new TypedAST.SafeCall(node.location(), receiver, (r as ResolvedGetterSelection).method(), new TypedAST.Term[0])
   }
 
   def plainCall(node: AST.SafeMethodCall): AST.MethodCall {
@@ -75,13 +75,13 @@ final class OnionSafeNavigations {
       val s = safe as TypedAST.Term
       // As for the eager path: the result stays nullable, and a primitive is not unboxed.
       val destination = cast.destination()
-      if isNullable(destination) || destination.isNullType() { return host.withCast(s, destination) }
+      if isNullable(destination) || destination.isNullType() { return TypeSubst::withCast(s, destination) }
       if isBasic(destination) { return s }
-      return host.withCast(s, host.nullableOf(destination))
+      return TypeSubst::withCast(s, TypedAST.NullableType::of(destination))
     }
     if plain is TypedAST.Call {
       val call = plain as TypedAST.Call
-      return host.safeCall(node.location(), target, call.method(), call.parameters())
+      return new TypedAST.SafeCall(node.location(), target, call.method(), call.parameters())
     }
     if plain is TypedAST.CallStatic && (plain as TypedAST.CallStatic).parameters().length > 0 {
       // An extension method: its static's first parameter is the receiver.
@@ -208,7 +208,7 @@ public:
       val view: TypedAST.ObjectType? = lambdaReceiverView(target)
       if view != null {
         val viewType = view as TypedAST.ObjectType
-        val viewTerm = host.castTerm(node.target().location(), target, asType(viewType))
+        val viewTerm = new TypedAST.AsInstanceOf(node.target().location(), target, asType(viewType))
         val plain: TypedAST.Term? =
           host.typeMethodCallOnObject(plainCall(node), viewTerm, viewType, context, typeSlot(nonNull(wanted)))
         if plain == null { return Absent::noTerm() }

@@ -132,8 +132,6 @@ public:
     owner.emitStatements(gen, statements, className, localVars)
   }
   def adapt(gen: GeneratorAdapter, actual: TypedAST.Type, expected: AsmType): void { OnionCodeGeneration::adaptValue(gen, actual, expected) }
-  def access(modifier: Int): Int = OnionCodeGeneration::asmAccess(modifier)
-  def hasReturn(statements: TypedAST.ActionStatement[]): Boolean = OnionCodeGeneration::endsInReturn(statements)
   def verbose(): Boolean = owner.config().verbose()
   def debugInfo(): Boolean = owner.config().emitDebugInfo()
   def declaredIn(hostName: String): List[TypedAST.ClassDefinition] = owner.nestedIn(hostName)

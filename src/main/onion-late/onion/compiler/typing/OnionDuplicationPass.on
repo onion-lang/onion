@@ -10,6 +10,7 @@ import {
   onion.compiler.Modifier
   onion.compiler.SemanticError
   onion.compiler.TypedAST
+  onion.compiler.generics.Erasure
 }
 
 /**
@@ -260,7 +261,7 @@ final class DuplicationRun {
       if iface is TypedAST.AppliedClassType && nameOf((iface as TypedAST.AppliedClassType).raw()) == traitName {
         val applied = iface as TypedAST.AppliedClassType
         if typeArg == null || applied.typeArguments().length == 0 { return true }
-        if host.typeArgumentName(applied.typeArguments()[0]) == typeArg { return true }
+        if OnionTypingChecks::typeArgumentName(applied.typeArguments()[0]) == typeArg { return true }
       } else if nameOf(iface) == traitName {
         return true
       }
@@ -283,7 +284,7 @@ final class DuplicationRun {
     if traitType is TypedAST.AppliedClassType {
       val applied = traitType as TypedAST.AppliedClassType
       traitRaw = applied.raw()
-      if applied.typeArguments().length > 0 { typeArg = host.typeArgumentName(applied.typeArguments()[0]) }
+      if applied.typeArguments().length > 0 { typeArg = OnionTypingChecks::typeArgumentName(applied.typeArguments()[0]) }
     }
     // Keyed on the type argument's full name: `Show[a.Foo]` and `Show[b.Foo]` are two
     // instances even though both lower to `Show$$Foo`.
@@ -529,7 +530,6 @@ public:
   def displayName(tp: TypedAST.Type): String = tp.displayName()
   def interfaceMethods(tp: TypedAST.ClassType): TypedAST.Method[] =
     onion.compiler.toolbox.Classes::getInterfaceMethods(tp).toArray(new TypedAST.Method[0])
-  def typeArgumentName(tp: TypedAST.Type): String = OnionTypingChecks::typeArgumentName(tp)
   def hasTraitInstance(traitName: String, typeKey: String): Boolean =
     typing.traitInstances().containsKey(new onion.compiler.Typing.InstanceKey(traitName, typeKey))
   def putTraitInstance(traitName: String, typeKey: String, className: String): void {
@@ -539,7 +539,7 @@ public:
     ExtensionShadowCheck::check(typing, node, method)
   }
 
-  def erasedConstructorDescriptor(ctor: TypedAST.ConstructorRef): String = DuplicationHost::methodDescriptor(TypedAST.BasicType::VOID, ctor.getArgs())
+  def erasedConstructorDescriptor(ctor: TypedAST.ConstructorRef): String = Erasure::methodDescriptor(TypedAST.BasicType::VOID, ctor.getArgs())
   /** A method's name and erased descriptor, the key two JVM methods collide on. */
   def erasedSignatureKey(method: TypedAST.Method): String[] {
     val key = DuplicationHost::erasedSignatureKey(method)
@@ -608,5 +608,4 @@ public:
   def objectMethodClash(isStatic: Boolean): Object = new onion.compiler.SemanticErrorReporter.RecordObjectMethodClash(isStatic)
   def componentClash(componentType: TypedAST.Type, overridesFinal: Boolean, otherReturnType: Boolean): Object =
     new onion.compiler.SemanticErrorReporter.RecordComponentClash(componentType, overridesFinal, otherReturnType)
-
 }

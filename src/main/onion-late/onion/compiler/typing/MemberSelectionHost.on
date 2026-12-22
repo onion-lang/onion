@@ -33,8 +33,6 @@ public:
     tp === TypedAST.BasicType::VOID
   def isStatic(method: TypedAST.Method): Boolean =
     Modifier::isStatic(method.modifier())
-  def findField(targetType: TypedAST.ObjectType, name: String): TypedAST.FieldRef =
-    MemberAccess::findField(targetType, name)
   def isFieldAccessible(field: TypedAST.FieldRef, targetType: TypedAST.ObjectType): Boolean =
     MemberAccess::isMemberAccessible(field, bodyContext.definition(), targetType)
   def getterName(name: String): String =
@@ -59,8 +57,6 @@ public:
     new ResolvedArrayLengthSelection()
   def isArrayLengthSelection(r: ResolvedMemberSelection): Boolean =
     r is ResolvedArrayLengthSelection
-  def target(term: TypedAST.Term, targetType: TypedAST.ObjectType): ResolvedMemberSelectionTarget =
-    new ResolvedMemberSelectionTarget(term, targetType)
   def typed(node: AST.Expression, context: LocalContext): TypedAST.Term =
     calls.typed(node, context, null)
   def typedArguments(node: AST.SafeMethodCall, context: LocalContext): TypedAST.Term[] =
@@ -77,12 +73,8 @@ public:
     calls.reportMethodNotFound(node, targetType, name, new TypedAST.Type[0], false, null, false, null)
   def tryZeroArgExtensionAccessForSafeNav(node: AST.Node, name: String, target: TypedAST.Term, targetType: TypedAST.ObjectType, context: LocalContext): TypedAST.Term =
     calls.tryZeroArgExtensionAccessForSafeNav(node, name, target, targetType, context, null)
-  def safeFieldAccess(location: Location, target: TypedAST.Term, field: TypedAST.FieldRef): TypedAST.Term =
-    new TypedAST.SafeFieldAccess(location, target, field)
   def safeArrayLength(location: Location, target: TypedAST.Term): TypedAST.Term =
     new TypedAST.SafeFieldAccess(location, target, new TypedAST.FieldDefinition(location, 0, null, "length", TypedAST.BasicType::INT))
-  def safeCall(location: Location, target: TypedAST.Term, method: TypedAST.Method, params: TypedAST.Term[]): TypedAST.Term =
-    new TypedAST.SafeCall(location, target, method, params)
   def hasNamedArguments(node: AST.SafeMethodCall): Boolean =
     ArgumentHelpers::hasNamedArguments(node.argsList())
   def hasUntypedLambdas(node: AST.SafeMethodCall): Boolean =
@@ -91,14 +83,8 @@ public:
     node.argsList().size()
   def plainCall(node: AST.SafeMethodCall): AST.MethodCall =
     new AST.MethodCall(node.location(), node.target(), node.name(), node.argsList(), node.typeArgsList())
-  def castTerm(location: Location, target: TypedAST.Term, tp: TypedAST.Type): TypedAST.Term =
-    new TypedAST.AsInstanceOf(location, target, tp)
   def typeMethodCallOnObject(node: AST.MethodCall, target: TypedAST.Term, targetType: TypedAST.ObjectType, context: LocalContext, expected: TypedAST.Type): TypedAST.Term =
     calls.typeMethodCallOnObject(node, target, targetType, null, context, expected)
-  def withCast(term: TypedAST.Term, tp: TypedAST.Type): TypedAST.Term =
-    TypeSubst::withCast(term, tp)
-  def nullableOf(tp: TypedAST.Type): TypedAST.Type =
-    TypedAST.NullableType::of(tp)
   def safeExtensionCall(location: Location, target: TypedAST.Term, call: TypedAST.CallStatic): TypedAST.Term {
     val slots = call.method().arguments()
     var primitive: TypedAST.BasicType = null

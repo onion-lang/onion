@@ -281,7 +281,7 @@ public:
     if descriptor is AST.NullableType {
       val inner: TypedAST.Type? = map((descriptor as AST.NullableType).inner())
       if inner == null { return Absent::noType() }
-      return host.nullableOf(inner as TypedAST.Type)
+      return TypedAST.NullableType::of(inner as TypedAST.Type)
     }
     return Absent::noType()
   }
@@ -452,7 +452,6 @@ public:
   /** `? extends upper`, with `super lower` when `hasLower` (a lower bound that did not resolve stays as null). */
   def wildcard(upper: TypedAST.Type, hasLower: Boolean, lower: TypedAST.Type?): TypedAST.Type =
     new TypedAST.WildcardType(upper, lower, hasLower)
-  def nullableOf(tp: TypedAST.Type): TypedAST.Type = TypedAST.NullableType::of(tp)
   def typeArguments(tp: TypedAST.AppliedClassType): TypedAST.Type[] = tp.typeArguments()
   def isNestedPrivate(tp: TypedAST.Type): Boolean {
     if !((tp as Object) is TypedAST.ClassDefinition) { return false }
@@ -573,5 +572,4 @@ public:
   def report(e: onion.compiler.SemanticError, node: AST.Node, items: Object[]): void {
     typing.report(e, node, items)
   }
-
 }

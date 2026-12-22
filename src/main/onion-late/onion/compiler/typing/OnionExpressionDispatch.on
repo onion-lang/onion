@@ -46,29 +46,29 @@ public:
 
   def this(host: TypingBodyPass) {
     this.host = host
-    add = host.binaryKind("ADD")
-    subtract = host.binaryKind("SUBTRACT")
-    multiply = host.binaryKind("MULTIPLY")
-    divide = host.binaryKind("DIVIDE")
-    mod = host.binaryKind("MOD")
-    logicalAnd = host.binaryKind("LOGICAL_AND")
-    logicalOr = host.binaryKind("LOGICAL_OR")
-    bitAnd = host.binaryKind("BIT_AND")
-    bitOr = host.binaryKind("BIT_OR")
-    xor = host.binaryKind("XOR")
-    shiftR3 = host.binaryKind("BIT_SHIFT_R3")
-    shiftL2 = host.binaryKind("BIT_SHIFT_L2")
-    shiftR2 = host.binaryKind("BIT_SHIFT_R2")
-    greaterOrEqual = host.binaryKind("GREATER_OR_EQUAL")
-    greaterThan = host.binaryKind("GREATER_THAN")
-    lessOrEqual = host.binaryKind("LESS_OR_EQUAL")
-    lessThan = host.binaryKind("LESS_THAN")
-    equal = host.binaryKind("EQUAL")
-    notEqual = host.binaryKind("NOT_EQUAL")
-    minus = host.unaryKind("MINUS")
-    plus = host.unaryKind("PLUS")
-    not = host.unaryKind("NOT")
-    bitNot = host.unaryKind("BIT_NOT")
+    add = TypedAST.BinaryTerm.Kind::ADD
+    subtract = TypedAST.BinaryTerm.Kind::SUBTRACT
+    multiply = TypedAST.BinaryTerm.Kind::MULTIPLY
+    divide = TypedAST.BinaryTerm.Kind::DIVIDE
+    mod = TypedAST.BinaryTerm.Kind::MOD
+    logicalAnd = TypedAST.BinaryTerm.Kind::LOGICAL_AND
+    logicalOr = TypedAST.BinaryTerm.Kind::LOGICAL_OR
+    bitAnd = TypedAST.BinaryTerm.Kind::BIT_AND
+    bitOr = TypedAST.BinaryTerm.Kind::BIT_OR
+    xor = TypedAST.BinaryTerm.Kind::XOR
+    shiftR3 = TypedAST.BinaryTerm.Kind::BIT_SHIFT_R3
+    shiftL2 = TypedAST.BinaryTerm.Kind::BIT_SHIFT_L2
+    shiftR2 = TypedAST.BinaryTerm.Kind::BIT_SHIFT_R2
+    greaterOrEqual = TypedAST.BinaryTerm.Kind::GREATER_OR_EQUAL
+    greaterThan = TypedAST.BinaryTerm.Kind::GREATER_THAN
+    lessOrEqual = TypedAST.BinaryTerm.Kind::LESS_OR_EQUAL
+    lessThan = TypedAST.BinaryTerm.Kind::LESS_THAN
+    equal = TypedAST.BinaryTerm.Kind::EQUAL
+    notEqual = TypedAST.BinaryTerm.Kind::NOT_EQUAL
+    minus = TypedAST.UnaryTerm.Kind::MINUS
+    plus = TypedAST.UnaryTerm.Kind::PLUS
+    not = TypedAST.UnaryTerm.Kind::NOT
+    bitNot = TypedAST.UnaryTerm.Kind::BIT_NOT
   }
 
   def typed(node: AST.Expression, context: LocalContext, expected: TypedAST.Type): TypedAST.Term {

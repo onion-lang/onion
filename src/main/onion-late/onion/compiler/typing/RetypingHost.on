@@ -20,8 +20,6 @@ public:
     calls.collectMethodsMatching(sourceType, name, candidates, (m: TypedAST.Method) -> filter.test(m))
     return candidates.toArray(new TypedAST.Method[0])
   }
-  def classSubstitution(tp: TypedAST.Type): Object =
-    TypeSubstitution::classSubstitution(tp)
   def noSubstitution(): Object =
     TypeSubstitution::noSubst()
   def substitute(tp: TypedAST.Type, classSubst: Object, methodSubst: Object, defaultToBound: Boolean): TypedAST.Type =
@@ -31,10 +29,6 @@ public:
     typing.withSuppressedReporting(() ->
       GenericMethodTypeArguments::inferWithoutDefaults(typing, callNode, method, params,
         classSubst as java.util.Map[String, TypedAST.Type], target))
-  def containsTypeVariable(tp: TypedAST.Type): Boolean =
-    TypeCheckingHelpers::containsTypeVariable(tp)
-  def isAssignable(expected: TypedAST.Type, actual: TypedAST.Type): Boolean =
-    TypedAST.TypeRules::isAssignable(expected, actual)
   def hasTypeParameters(method: TypedAST.Method): Boolean =
     method.typeParameters().length > 0
   def typeParameterNames(method: TypedAST.Method): java.util.Set[String] {
@@ -50,8 +44,6 @@ public:
     (tp is TypedAST.AppliedClassType)
   def applied(of: TypedAST.Type, args: TypedAST.Type[]): TypedAST.Type =
     new TypedAST.AppliedClassType((of as TypedAST.AppliedClassType).raw(), args)
-  def nullableOf(tp: TypedAST.Type): TypedAST.Type =
-    TypedAST.NullableType::of(tp)
   def nullableInner(tp: TypedAST.Type): TypedAST.Type =
     if tp is TypedAST.NullableType { (tp as TypedAST.NullableType).innerType() } else { null }
   def typeVariableName(tp: TypedAST.Type): String =

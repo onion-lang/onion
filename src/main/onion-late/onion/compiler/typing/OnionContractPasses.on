@@ -13,7 +13,9 @@ import {
   onion.compiler.Modifier
   onion.compiler.SemanticError
   onion.compiler.TypedAST
+  onion.compiler.contracts.ExpressionText
   onion.compiler.contracts.ProofKind
+  onion.compiler.toolbox.MessageBundle
 }
 
 /** What one side of a history relation says: `field` now, or `old(field)` shifted by `offset`. */
@@ -605,7 +607,7 @@ public:
     val items = new Object[3]
     items[0] = tool.name()
     items[1] = cap
-    items[2] = host.message(key, args)
+    items[2] = MessageBundle::apply(key, args)
     host.report(host.ownerClass(tool), SemanticError::TOOL_BAD_CAPABILITY, tool.location(), items)
   }
 
@@ -816,7 +818,7 @@ final class OnionContractPasses {
     var going = true
     while going {
       val superType = c.superClass()
-      val name: String? = if superType == null { null } else { host.supertypeName(superType) }
+      val name: String? = if superType == null { null } else { ContractClasses::supertypeName(superType) }
       val parent: AST.ClassDeclaration? = if name == null { null } else { classes.get(name as String) }
       if parent == null || seen.contains(parent) {
         going = false
@@ -961,7 +963,7 @@ final class OnionContractPasses {
     val items = if b == null { new Object[1] } else { new Object[2] }
     items[0] = a
     if b != null { items[1] = b }
-    host.report(file, at, host.message(key, items))
+    host.report(file, at, MessageBundle::apply(key, items))
   }
 
 public:
@@ -983,8 +985,8 @@ public:
     new DefaultOrder(names, mentions, topLevelReads).plan()
 
   def verifyEnsures(host: ContractPassHost, units: AST.CompilationUnit[]): void {
-    val classes = host.classes(units)
-    val owners = host.unitsOfClasses(units)
+    val classes = ContractClasses::declarations(units)
+    val owners = ContractClasses::unitsOfClasses(units)
     val named = byName(classes)
     for var i: Int = 0; i < classes.length; i++ {
       val cls = classes[i]
@@ -1006,7 +1008,7 @@ public:
               val text = new StringBuilder()
               foreach e in ensures {
                 if text.length() > 0 { text.append(" && ") }
-                text.append(host.text(e))
+                text.append(ExpressionText::of(e))
               }
               host.proved(cls.name() + "." + m.name() + ": " + text.toString())
             }
@@ -1025,8 +1027,8 @@ public:
   }
 
   def checkOverrides(host: ContractPassHost, units: AST.CompilationUnit[]): void {
-    val classes = host.classes(units)
-    val owners = host.unitsOfClasses(units)
+    val classes = ContractClasses::declarations(units)
+    val owners = ContractClasses::unitsOfClasses(units)
     val named = byName(classes)
     for var i: Int = 0; i < classes.length; i++ {
       val cls = classes[i]
@@ -1085,12 +1087,12 @@ public:
     if pre != null { assumed.add(pre as AST.Expression) }
     val posts = new ArrayList[AST.Expression]()
     posts.add(post as AST.Expression)
-    val answer = host.proveEnsures(host.withoutRequires(sub), posts, assumed, fields, callees, aliases.toArray(new String[0]))
+    val answer = host.proveEnsures(AST::withoutRequires(sub), posts, assumed, fields, callees, aliases.toArray(new String[0]))
     if answer.kind() != ProofKind::Counterexample { return null }
     val items = new Object[2]
     items[0] = sub.name()
     items[1] = shown(answer.before())
-    return host.message("warning.W0025", items)
+    return MessageBundle::apply("warning.W0025", items)
   }
 
   def checkFraming(host: ContractPassHost, classes: TypedAST.ClassDefinition[]): void {

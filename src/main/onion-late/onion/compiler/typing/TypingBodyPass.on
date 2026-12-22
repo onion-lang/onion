@@ -159,7 +159,7 @@ public:
     val resolved = calls.typeStaticMemberSelection(node)
     if resolved is TypedAST.RefStaticField {
       val ref = resolved as TypedAST.RefStaticField
-      if !host.isMemberAccessible(ref.field(), bodyContext.definition()) {
+      if !MemberAccess::isMemberAccessible(ref.field(), bodyContext.definition()) {
         host.report(SemanticError::FIELD_NOT_ACCESSIBLE, node, Items::of(ref.target(), node.name(), bodyContext.definition()))
         return Absent::noTerm()
       }
@@ -174,11 +174,8 @@ public:
     return new TypedAST.StatementBlock(statements)
   }
 
-  def binaryKind(name: String): Object = TypedAST.BinaryTerm.Kind::valueOf(name)
-  def unaryKind(name: String): Object = TypedAST.UnaryTerm.Kind::valueOf(name)
-
   def createEqualsForRef(lhs: TypedAST.Term, rhs: TypedAST.Term): TypedAST.Term =
-    ops.createEquals(binaryKind("EQUAL"), lhs, rhs)
+    ops.createEquals(TypedAST.BinaryTerm.Kind::EQUAL, lhs, rhs)
 
   def extractNarrowing(condition: AST.Expression, context: LocalContext): TypeNarrowingAnalysis.NarrowingInfo =
     controlHost.extractNarrowing(condition, context)
@@ -352,29 +349,29 @@ public:
   def block(node: AST.BlockExpression, context: LocalContext, expected: TypedAST.Type): TypedAST.Term =
     control.typeBlockExpression(node, context, expected)
   def breakExpression(node: AST.BreakExpression, context: LocalContext): TypedAST.Term =
-    new TypedAST.StatementTerm(node.location(), translate(node, context), host.bottomType())
+    new TypedAST.StatementTerm(node.location(), translate(node, context), TypedAST.BottomType::BOTTOM)
   def continueExpression(node: AST.ContinueExpression, context: LocalContext): TypedAST.Term =
-    new TypedAST.StatementTerm(node.location(), translate(node, context), host.bottomType())
+    new TypedAST.StatementTerm(node.location(), translate(node, context), TypedAST.BottomType::BOTTOM)
   def foreachExpression(node: AST.ForeachExpression, context: LocalContext): TypedAST.Term =
-    new TypedAST.StatementTerm(node.location(), translate(node, context), host.voidType())
+    new TypedAST.StatementTerm(node.location(), translate(node, context), TypedAST.BasicType::VOID)
   def forExpression(node: AST.ForExpression, context: LocalContext): TypedAST.Term =
-    new TypedAST.StatementTerm(node.location(), translate(node, context), host.voidType())
+    new TypedAST.StatementTerm(node.location(), translate(node, context), TypedAST.BasicType::VOID)
   def ifExpression(node: AST.IfExpression, context: LocalContext, expected: TypedAST.Type): TypedAST.Term =
     control.typeIfExpression(node, context, expected)
   def returnExpression(node: AST.ReturnExpression, context: LocalContext): TypedAST.Term =
-    new TypedAST.StatementTerm(node.location(), translate(node, context), host.bottomType())
+    new TypedAST.StatementTerm(node.location(), translate(node, context), TypedAST.BottomType::BOTTOM)
   def matchExpression(node: AST.MatchExpression, context: LocalContext, expected: TypedAST.Type): TypedAST.Term =
     selections.typeMatch(node, context, false, expected)
   def synchronizedExpression(node: AST.SynchronizedExpression, context: LocalContext, expected: TypedAST.Type): TypedAST.Term =
     attempts.typeSynchronized(node, context, expected)
   def throwExpression(node: AST.ThrowExpression, context: LocalContext): TypedAST.Term =
-    new TypedAST.StatementTerm(node.location(), translate(node, context), host.bottomType())
+    new TypedAST.StatementTerm(node.location(), translate(node, context), TypedAST.BottomType::BOTTOM)
   def tryExpression(node: AST.TryExpression, context: LocalContext, expected: TypedAST.Type): TypedAST.Term =
     attempts.typeTry(node, context, expected)
   def whileExpression(node: AST.WhileExpression, context: LocalContext): TypedAST.Term =
-    new TypedAST.StatementTerm(node.location(), translate(node, context), host.voidType())
+    new TypedAST.StatementTerm(node.location(), translate(node, context), TypedAST.BasicType::VOID)
   def loopStatement(node: AST.Expression, context: LocalContext): TypedAST.Term =
-    new TypedAST.StatementTerm(node.location(), translate(node, context), host.voidType())
+    new TypedAST.StatementTerm(node.location(), translate(node, context), TypedAST.BasicType::VOID)
 
   def simple(node: AST.Expression, context: LocalContext, expected: TypedAST.Type): TypedAST.Term {
     node match {
@@ -411,5 +408,5 @@ public:
 
 private:
   def compound(node: AST.BinaryExpression, name: String, context: LocalContext): TypedAST.Term =
-    assignments.typeCompoundAssignment(node, node.lhs(), node.rhs(), binaryKind(name), context)
+    assignments.typeCompoundAssignment(node, node.lhs(), node.rhs(), TypedAST.BinaryTerm.Kind::valueOf(name), context)
 }

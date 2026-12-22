@@ -114,28 +114,12 @@ public:
     typing.suppressedErrorCount()
   def typedQuietly(node: AST.Expression, context: LocalContext, expected: TypedAST.Type): TypedAST.Term =
     typing.withSuppressedReporting(() -> body.typed(node, context, expected)) as TypedAST.Term
-  def sameClass(left: TypedAST.ClassType, right: TypedAST.ClassType): Boolean =
-    TypeRelations::sameClass(left, right)
   def hasNoLowerBound(w: TypedAST.WildcardType): Boolean =
     !w.hasLowerBound()
   def isSinglePinnable(element: AST.BlockElement): Boolean =
     element is AST.StaticMethodCall || element is AST.UnqualifiedMethodCall || element is AST.ListLiteral || element is AST.MapLiteral
-  def nop(location: Location): TypedAST.ActionStatement =
-    new TypedAST.NOP(location)
-  def ifStatement(condition: TypedAST.Term, thenStatement: TypedAST.ActionStatement, elseStatement: TypedAST.ActionStatement): TypedAST.ActionStatement =
-    new TypedAST.IfStatement(condition, thenStatement, elseStatement)
-  def begin(location: Location, terms: TypedAST.Term[]): TypedAST.Term =
-    new TypedAST.Begin(location, terms)
-  def resultRef(binding: ClosureLocalBinding): TypedAST.Term =
-    new TypedAST.ResultRefLocal(binding)
-  def expressionStatement(location: Location, term: TypedAST.Term): TypedAST.ActionStatement =
-    new TypedAST.ExpressionActionStatement(location, term)
   def setLocalStatement(binding: ClosureLocalBinding, value: TypedAST.Term): TypedAST.ActionStatement =
     new TypedAST.ExpressionActionStatement(new TypedAST.SetLocal(binding, value))
   def statementTerm(statement: TypedAST.ActionStatement, termType: TypedAST.Type, location: Location): TypedAST.Term =
     new TypedAST.StatementTerm(location, statement, termType)
-  def voidType(): TypedAST.Type =
-    TypedAST.BasicType::VOID
-  def booleanType(): TypedAST.Type =
-    TypedAST.BasicType::BOOLEAN
 }

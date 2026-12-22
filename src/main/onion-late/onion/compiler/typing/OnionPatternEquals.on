@@ -25,16 +25,16 @@ final class OnionPatternEquals {
   def normalize(term: TypedAST.Term, expected: TypedAST.Type): TypedAST.Term {
     var normalized = term
     if normalized.isBasicType() && !Objects::equals(normalized.`type`(), expected) {
-      normalized = host.cast(normalized, expected)
+      normalized = new TypedAST.AsInstanceOf(normalized, expected)
     }
     if normalized.isReferenceType() && !Objects::equals(normalized.`type`(), host.rootClass()) {
-      normalized = host.cast(normalized, host.rootClass() as Object as TypedAST.Type)
+      normalized = new TypedAST.AsInstanceOf(normalized, host.rootClass() as Object as TypedAST.Type)
     }
     return normalized
   }
 
   def equalsChain(expressions: TypedAST.Term[], bind: ClosureLocalBinding): TypedAST.Term {
-    val ref = host.refLocal(bind)
+    val ref = new TypedAST.RefLocal(bind)
     var node: TypedAST.Term =
       if expressions[0].isReferenceType() { host.equalsRef(ref, expressions[0]) }
       else { host.equalTo(ref, expressions[0]) }
@@ -59,7 +59,7 @@ public:
       } else {
         val e = expression as TypedAST.Term
         expressions[i] = e
-        if !host.isAssignable(typeRef, e.`type`()) {
+        if !TypedAST.TypeRules::isAssignable(typeRef, e.`type`()) {
           host.report(SemanticError::INCOMPATIBLE_TYPE, nodes[i], Items::of(typeRef, e.`type`()))
           error = true
         } else {

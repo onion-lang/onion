@@ -176,7 +176,7 @@ public:
 
   /** MISSING_RETURN: a value-returning body that can complete without returning yields 0 or null. */
   def checkMissingReturn(returnType: TypedAST.Type, translated: TypedAST.ActionStatement, name: String, at: AST.Node): void {
-    if returnType != host.voidType() && !returnType.isBottomType() && !host.definitelyReturns(translated) {
+    if returnType != TypedAST.BasicType::VOID && !returnType.isBottomType() && !OnionTypingChecks::definitelyReturns(translated) {
       host.reportMissingReturn(at, name, returnType, lastValueLine(returnType, translated) as java.lang.Integer)
     }
   }
@@ -192,7 +192,7 @@ public:
     val e = last as TypedAST.ExpressionActionStatement
     val tp: TypedAST.Type? = e.term().`type`()
     val location: onion.compiler.Location? = e.location()
-    if tp != null && tp != host.voidType() && host.isAssignable(returnType, tp as TypedAST.Type) && location != null {
+    if tp != null && tp != TypedAST.BasicType::VOID && TypedAST.TypeRules::isAssignable(returnType, tp as TypedAST.Type) && location != null {
       return JInteger::valueOf((location as onion.compiler.Location).line())
     }
     return null

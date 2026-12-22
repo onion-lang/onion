@@ -152,8 +152,8 @@ final class OnionConstraints {
   }
 
   def isSuperTypeForBounds(left: TypedAST.Type, right: TypedAST.Type): Boolean {
-    if !left.isBasicType() && right.isBasicType() { return host.isSuperType(left, host.boxed(right)) }
-    return host.isSuperType(left, right)
+    if !left.isBasicType() && right.isBasicType() { return TypedAST.TypeRules::isSuperType(left, host.boxed(right)) }
+    return TypedAST.TypeRules::isSuperType(left, right)
   }
 
   // A limit takes a value only as the shared join rule does; a wildcard limit counts as its
@@ -173,7 +173,7 @@ final class OnionConstraints {
   // A bound is read with its type arguments, not by erasure (#2780).
   def isAssignableForBounds(left: TypedAST.Type, right: TypedAST.Type): Boolean {
     val r = if !left.isBasicType() && right.isBasicType() { host.boxed(right) } else { right }
-    return host.isAssignable(left, r) && !host.ownViewRejects(left, r)
+    return TypedAST.TypeRules::isAssignable(left, r) && !host.ownViewRejects(left, r)
   }
 
   def addUpper(name: String, bound: TypedAST.Type?, position: AST.Node): void {
@@ -297,7 +297,7 @@ final class OnionConstraints {
         unifyWithApplied(apf, apa, position, returnContext, false)
         return
       }
-      val view = host.viewOf(classType(apa), apf.raw())
+      val view = AppliedTypeViews::viewByClassOrName(classType(apa), apf.raw())
       if view != null {
         unifyWithApplied(apf, applied(view), position, returnContext, false)
         return
@@ -305,7 +305,7 @@ final class OnionConstraints {
       // The expected return type is a supertype of the formal return (`Collection[String]`
       // for a `List[E]`): read the formal through its own view of that class (#3017).
       if returnContext {
-        val up = host.viewOf(classType(apf), apa.raw())
+        val up = AppliedTypeViews::viewByClassOrName(classType(apf), apa.raw())
         if up != null {
           val upArgs = argumentsOf(applied(up))
           val actualArgs = argumentsOf(apa)
@@ -317,7 +317,7 @@ final class OnionConstraints {
       return
     }
     if isClassType(actual) {
-      val view = host.viewOf(classType(actual), apf.raw())
+      val view = AppliedTypeViews::viewByClassOrName(classType(actual), apf.raw())
       if view != null { unifyWithApplied(apf, applied(view), position, returnContext, true) }
       return
     }
@@ -437,7 +437,7 @@ final class OnionConstraints {
       foreach n in names { if !argFixed.containsKey(n) { returnFitsArgs = false } }
       if returnFitsArgs {
         val argReturn = host.substituteWith(formalReturn, argFixed, false)
-        returnFitsArgs = !expectedReturn.isBasicType() && host.isAssignable(expectedReturn, argReturn) && appliedViewFits(expectedReturn, argReturn)
+        returnFitsArgs = !expectedReturn.isBasicType() && TypedAST.TypeRules::isAssignable(expectedReturn, argReturn) && appliedViewFits(expectedReturn, argReturn)
       }
       if !returnFitsArgs { unify(formalReturn, expectedReturn, callNode, true, false) }
       foreach name in inferredBeforeReturn.keySet() {

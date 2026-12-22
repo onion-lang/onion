@@ -5,6 +5,7 @@ import {
   onion.compiler.LocalContext
   onion.compiler.TypedAST
   onion.compiler.ContractScope
+  onion.compiler.contracts.ExpressionText
   java.util.ArrayList
   java.util.HashSet
 }
@@ -61,7 +62,7 @@ final class OnionContractClauses {
   def isCondition(tpe: TypedAST.Type): Boolean {
     var inner = tpe
     if tpe is TypedAST.NullableType { inner = (tpe as TypedAST.NullableType).innerType() }
-    return inner.isBottomType() || inner.isNullType() || host.isAssignableWithBoxing(host.booleanType(), inner)
+    return inner.isBottomType() || inner.isNullType() || host.isAssignableWithBoxing(TypedAST.BasicType::BOOLEAN, inner)
   }
 
   def typeClause(c: AST.Expression, context: LocalContext, word: String): TypedAST.Term? {
@@ -70,7 +71,7 @@ final class OnionContractClauses {
       host.reportNotCondition(c, null, word)
       return null
     }
-    val t: TypedAST.Term? = host.typedTerm(c, context, host.booleanType())
+    val t: TypedAST.Term? = host.typedTerm(c, context, TypedAST.BasicType::BOOLEAN)
     if t == null { return null }
     val tt = t as TypedAST.Term
     if !isCondition(tt.`type`()) {
@@ -78,7 +79,7 @@ final class OnionContractClauses {
       host.reportNotCondition(c, tt.`type`(), word)
       return null
     }
-    val term: TypedAST.Term? = host.assignable(c, host.booleanType(), tt)
+    val term: TypedAST.Term? = host.assignable(c, TypedAST.BasicType::BOOLEAN, tt)
     if term != null { host.rememberClauseSource(term as TypedAST.Term, c) }
     return term
   }
@@ -163,11 +164,11 @@ final class OnionContractClauses {
 
   /** The parameters a clause names, in declaration order, each as `String.valueOf(p)`. */
   def parameterValues(clause: AST.Expression, args: AST.Argument[], context: LocalContext, location: onion.compiler.Location?): java.util.List[Object[]] {
-    val named = host.identifiersIn(clause)
+    val named = MentionedNames::identifiersIn(clause)
     val values = new ArrayList[Object[]]()
     foreach a in args {
       if named.contains(a.name()) {
-        val t: TypedAST.Term? = host.typedTerm(host.identifier(location as onion.compiler.Location, a.name()), context, null)
+        val t: TypedAST.Term? = host.typedTerm(new AST.Id(location as onion.compiler.Location, a.name()), context, null)
         if t != null {
           val pair = new Object[2]
           pair[0] = a.name()
@@ -213,7 +214,7 @@ public:
 
   /** `ensures`: the parameters, the object, `old(e)`, and `result` unless the method is `void`. */
   def typePostconditions(method: TypedAST.MethodDefinition, clauses: AST.Expression[], context: LocalContext): TypedAST.Term[] {
-    if method.returnType() == host.voidType() || host.contractsOff() {
+    if method.returnType() == TypedAST.BasicType::VOID || host.contractsOff() {
       return typeContractClauses(clauses, context, host.scopePost())
     }
     // `result` lives in a scope of its own, so it is gone again after the clauses.
@@ -273,12 +274,12 @@ public:
       // A top-level function lives in the script's class, whose name the reader never wrote (#3613).
       var owner = ""
       if !host.isTopLevelClass(method.classType()) { owner = (method.classType() as TypedAST.Type).name() + "." }
-      val message = owner + method.name() + "() precondition failed: requires " + host.clauseText(source)
+      val message = owner + method.name() + "() precondition failed: requires " + ExpressionText::of(source)
       val text = messageTerm(message, clause.location(), parameterValues(source, args, context, clause.location()))
       guards.add(host.violationGuard(clause, text))
     }
     guards.add(body)
-    return host.newBlock(body.location(), statements(guards))
+    return new TypedAST.StatementBlock(body.location(), statements(guards))
   }
 
   def warnNotGuarded(method: TypedAST.MethodDefinition, at: AST.Node, why: String): void {
@@ -286,7 +287,7 @@ public:
   }
 
   def invariantGuard(classType: TypedAST.ClassType, methodName: String, clause: TypedAST.Term, source: AST.Expression, what: String): TypedAST.ActionStatement {
-    val message = (classType as TypedAST.Type).name() + "." + methodName + "() " + what + " failed: invariant " + host.clauseText(source)
+    val message = (classType as TypedAST.Type).name() + "." + methodName + "() " + what + " failed: invariant " + ExpressionText::of(source)
     return host.violationGuard(clause, host.stringLiteral(clause.location() as onion.compiler.Location, message))
   }
 
@@ -312,7 +313,7 @@ public:
     // The guard: a fresh context with the same parameters, so the clauses are typed over its own
     // frame (and `result` gets a slot of its own).
     val gctx = host.prepareMethodContextOf(method, args, block)
-    val isVoid = method.returnType() == host.voidType()
+    val isVoid = method.returnType() == TypedAST.BasicType::VOID
     val argTerms = new TypedAST.Term[args.length]
     for var i: Int = 0; i < args.length; i++ { argTerms[i] = host.parameterReference(gctx, args[i].name()) }
     val call = host.callBody(method, bodyMethod, argTerms)
@@ -405,13 +406,13 @@ public:
     if isVoid {
       all.add(host.statementOf(call, method.location()))
       all.addAll(post)
-      all.add(host.returnStatement(method.location(), null))
+      all.add(new TypedAST.Return(method.location(), null))
     } else {
       all.add(host.setLocalStatement(method.location(), resultSlot, method.returnType(), call))
       all.addAll(post)
-      all.add(host.returnStatement(method.location(), host.localReference(resultSlot, method.returnType())))
+      all.add(new TypedAST.Return(method.location(), host.localReference(resultSlot, method.returnType())))
     }
-    host.setMethodBody(method, host.newBlock(method.location(), statements(all)), gctx)
+    host.setMethodBody(method, new TypedAST.StatementBlock(method.location(), statements(all)), gctx)
   }
 
   def readsOtherFields(typed: TypedAST.Term[], declaredTerm: TypedAST.Term): Boolean {
@@ -428,7 +429,7 @@ public:
   /** `if !(clause) throw new ContractViolation("C.m() <what> failed: <keyword> <clause>")`. */
   def guard(method: TypedAST.MethodDefinition, args: AST.Argument[], gctx: LocalContext, clause: TypedAST.Term, source: AST.Expression,
             what: String): TypedAST.ActionStatement {
-    val message = (method.classType() as TypedAST.Type).name() + "." + method.name() + "() " + what + " failed: " + contractKeyword(what) + " " + host.clauseText(source)
+    val message = (method.classType() as TypedAST.Type).name() + "." + method.name() + "() " + what + " failed: " + contractKeyword(what) + " " + ExpressionText::of(source)
     var values: java.util.List[Object[]] = new ArrayList[Object[]]()
     if what == "precondition" { values = parameterValues(source, args, gctx, clause.location()) }
     return host.violationGuard(clause, messageTerm(message, clause.location(), values))

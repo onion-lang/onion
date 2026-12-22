@@ -34,7 +34,7 @@ final class OnionCallableValues {
                    params: TypedAST.Term[], context: LocalContext, expected: TypedAST.Type?): Object {
     if targetType.methods("call").length == 0 { return host.notFound() }
     val term: TypedAST.Term? = host.typeCallOn(host.callNode(node), target, targetType, params, context, expected as TypedAST.Type)
-    return if term == null { host.error() } else { host.found(term as TypedAST.Term) }
+    return if term == null { host.error() } else { Items::of(term as TypedAST.Term) }
   }
 
   /**
@@ -63,8 +63,8 @@ public:
       if isObject(effective) {
         val targetType = objectType(effective as Object)
         val ref: TypedAST.Term =
-          if !Objects::equals(effective, binding.tp()) { host.cast(host.refLocal(binding), asType(targetType)) }
-          else { host.refLocal(binding) }
+          if !Objects::equals(effective, binding.tp()) { new TypedAST.AsInstanceOf(new TypedAST.RefLocal(binding), asType(targetType)) }
+          else { new TypedAST.RefLocal(binding) }
         return callOnTarget(node, ref, targetType, params, context, expected)
       }
       if isNullable(effective) && hasCallMethod(nullable(effective as Object).innerType()) {
@@ -74,11 +74,11 @@ public:
     }
 
     val owner = host.definition()
-    val found: TypedAST.FieldRef? = host.findField(owner, node.name())
+    val found: TypedAST.FieldRef? = MemberAccess::findField(owner, node.name())
     if found != null {
       val field = found as TypedAST.FieldRef
       val isStatic = host.isStatic(field)
-      if host.isAccessible(field, owner) && (!context.isStatic() || isStatic) {
+      if MemberAccess::isMemberAccessible(field, owner) && (!context.isStatic() || isStatic) {
         val fieldTerm: TypedAST.Term =
           if isStatic { host.staticFieldRef(node, owner, field) } else { host.instanceFieldRef(owner, field, context) }
         // A top-level `var` lives as a static field of the top-level class and is
@@ -91,7 +91,7 @@ public:
         if isObject(tp) {
           val targetType = objectType(tp as Object)
           val ref: TypedAST.Term =
-            if !Objects::equals(tp, field.`type`()) { host.cast(fieldTerm, asType(targetType)) } else { fieldTerm }
+            if !Objects::equals(tp, field.`type`()) { new TypedAST.AsInstanceOf(fieldTerm, asType(targetType)) } else { fieldTerm }
           return callOnTarget(node, ref, targetType, params, context, expected)
         }
         if isNullable(tp) && hasCallMethod(nullable(tp as Object).innerType()) {

@@ -31,8 +31,6 @@ public:
     return new TypedAST.MethodDefinition(location, modifiers, owner, name, args, ret, block as TypedAST.StatementBlock,
       new TypedAST.TypeParameter[0], new TypedAST.ClassType[0], false, TypedAST::emptySet())
   }
-  def block(statements: java.util.List[TypedAST.ActionStatement]): TypedAST.StatementBlock =
-    new TypedAST.StatementBlock(statements)
   def withVoidReturn(block: TypedAST.StatementBlock): TypedAST.StatementBlock =
     body.addReturnNode(block, TypedAST.BasicType::VOID)
   def warnDiscardedTopLevelStatements(location: Location, count: Int): void {

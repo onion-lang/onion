@@ -57,7 +57,7 @@ public:
       val actual = host.boxed(inner)
       // Object accepts nullable values by the top-type rule. Enforce nullability
       // separately, then compare the argument's own parameterized view (#2864).
-      if (nullable && host.isNonNull(parameter)) || !host.isAssignable(upper, actual) || host.ownViewRejects(upper, actual) {
+      if (nullable && host.isNonNull(parameter)) || !TypedAST.TypeRules::isAssignable(upper, actual) || host.ownViewRejects(upper, actual) {
         var position = node
         if typeArgNodes != null && i < typeArgNodes.length { position = typeArgNodes[i] }
         host.incompatible(false, position, upper, arg)

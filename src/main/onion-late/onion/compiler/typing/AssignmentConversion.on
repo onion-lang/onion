@@ -4,6 +4,7 @@ import {
   onion.compiler.AST
   onion.compiler.Absent
   onion.compiler.SemanticError
+  onion.compiler.SemanticErrorReporter
   onion.compiler.TypedAST
 }
 
@@ -39,7 +40,7 @@ final class AssignmentConversion(val host: BodyHost) {
 
   def receiverIs(call: TypedAST.Call, name: String): Boolean {
     val found = host.table().loadOrNull(name)
-    return found != null && host.isAssignable(asType(found), call.target().`type`())
+    return found != null && TypedAST.TypeRules::isAssignable(asType(found), call.target().`type`())
   }
 
   // Each operation either returns an existing element or throws (#3071).
@@ -198,7 +199,7 @@ final class AssignmentConversion(val host: BodyHost) {
   def holdsElements(tp: TypedAST.Type): Boolean {
     foreach name in ["java.lang.Iterable", "java.util.Iterator", "java.util.Map", "java.util.Map" + "$" + "Entry"] {
       val holder = host.table().loadOrNull(name)
-      if holder != null && host.isAssignable(asType(holder), tp) { return true }
+      if holder != null && TypedAST.TypeRules::isAssignable(asType(holder), tp) { return true }
     }
     return false
   }
@@ -319,7 +320,7 @@ public:
       }
     }
     if actual.isNullType() && !expected.isBasicType() && !expected.isNullable() && !expected.isNullType() &&
-       !host.isBareNullableTypeVariable(expected) && !suppress {
+       !TypeRelations::isBareNullableTypeVariable(expected) && !suppress {
       host.warnNullToNonNullable(node.location(), expected.displayName())
     }
     if expected.isBasicType() && !actual.isBasicType() {
@@ -328,7 +329,7 @@ public:
         return Absent::noTerm()
       }
       val target = expected as TypedAST.BasicType
-      if host.isAssignable(asType(host.boxedType(target)), actual) {
+      if TypedAST.TypeRules::isAssignable(asType(host.boxedType(target)), actual) {
         if !knownNonNullBoxed(term) { host.warnPlatformUnboxing(node.location(), actual.displayName(), target.displayName()) }
         return host.unboxing(term, target)
       }
@@ -346,10 +347,10 @@ private:
     if target is TypedAST.NullableType { target = (target as TypedAST.NullableType).innerType() }
     val appliedFits = !(target is TypedAST.AppliedClassType) ||
       host.boxSupertypeAccepts(target as TypedAST.ClassType, (boxedType as Object) as TypedAST.ClassType)
-    if host.containsTypeVariable(expected) {
+    if TypeCheckingHelpers::containsTypeVariable(expected) {
       return AssignabilitySupport::structurallyAssignable(expected, boxedType, host.table(), false)
     }
-    return appliedFits && host.isAssignable(expected, boxedType)
+    return appliedFits && TypedAST.TypeRules::isAssignable(expected, boxedType)
   }
 
   def incompatible(node: AST.Node, expected: TypedAST.Type, actual: TypedAST.Type, hint: Object?): void {
@@ -380,7 +381,7 @@ private:
     if actual is TypedAST.NullableType && nonNullArgument(expected) {
       val inner = (actual as TypedAST.NullableType).innerType()
       var fits = false
-      if host.containsTypeVariable(expected) { fits = AssignabilitySupport::structurallyAssignable(expected, inner, host.table(), false) }
+      if TypeCheckingHelpers::containsTypeVariable(expected) { fits = AssignabilitySupport::structurallyAssignable(expected, inner, host.table(), false) }
       else { fits = TypeRelations::isAssignableWithBoxing(expected, inner, host.table(), true) }
       if fits {
         val items = new Object[2]
@@ -398,14 +399,14 @@ private:
         val got = result(actual)
         if want != null && got != null {
           var hint: Object? = null
-          if isResult(want) && isResult(got) { hint = host.doBindErrorHint() }
+          if isResult(want) && isResult(got) { hint = SemanticErrorReporter::DoBindErrorTypeHint }
           incompatible(closure.body().elementsList().get(closure.body().elementsList().size() - 1) as AST.Node, want as TypedAST.Type, got as TypedAST.Type, hint)
           return
         }
       }
     }
     var hint: Object? = null
-    if expected == host.byteType() && OnionTypingChecks::isHexEndingInB(term) { hint = host.hexDigitBHint() }
+    if expected == TypedAST.BasicType::BYTE && OnionTypingChecks::isHexEndingInB(term) { hint = SemanticErrorReporter::HexDigitBHint }
     incompatible(node, expected, actual, hint)
   }
 }

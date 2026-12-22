@@ -72,15 +72,15 @@ final class OnionOperatorTyping {
 
   def promote(left: TypedAST.Type, right: TypedAST.Type): TypedAST.Type? {
     if !numeric(left) || !numeric(right) { return null }
-    if left === host.doubleType() || right === host.doubleType() { return host.doubleType() }
-    if left === host.floatType() || right === host.floatType() { return host.floatType() }
-    if left === host.longType() || right === host.longType() { return host.longType() }
-    return host.intType()
+    if left === TypedAST.BasicType::DOUBLE || right === TypedAST.BasicType::DOUBLE { return TypedAST.BasicType::DOUBLE }
+    if left === TypedAST.BasicType::FLOAT || right === TypedAST.BasicType::FLOAT { return TypedAST.BasicType::FLOAT }
+    if left === TypedAST.BasicType::LONG || right === TypedAST.BasicType::LONG { return TypedAST.BasicType::LONG }
+    return TypedAST.BasicType::INT
   }
 
   def promoteInteger(t: TypedAST.Type): TypedAST.Type? {
-    if t === host.byteType() || t === host.shortType() || t === host.charType() || t === host.intType() { return host.intType() }
-    if t === host.longType() { return host.longType() }
+    if t === TypedAST.BasicType::BYTE || t === TypedAST.BasicType::SHORT || t === TypedAST.BasicType::CHAR || t === TypedAST.BasicType::INT { return TypedAST.BasicType::INT }
+    if t === TypedAST.BasicType::LONG { return TypedAST.BasicType::LONG }
     return null
   }
 
@@ -99,7 +99,7 @@ final class OnionOperatorTyping {
     if term.`type`() === t { term } else { new TypedAST.AsInstanceOf(term, t) }
 
   def referenceEquals(kind: Object, lhs: TypedAST.Term, rhs: TypedAST.Term): TypedAST.Term =
-    host.binaryTerm(kind, host.booleanType(), lhs, rhs)
+    host.binaryTerm(kind, TypedAST.BasicType::BOOLEAN, lhs, rhs)
 
   def negated(kind: Object, term: TypedAST.Term): TypedAST.Term =
     if host.isNotEqual(kind) { host.notTerm(term) } else { term }
@@ -143,9 +143,9 @@ final class OnionOperatorTyping {
 
   /** The `1` a `++`/`--` adds: a Long, Float or Double lvalue gets a matching-typed one. */
   def incrementOne(t: TypedAST.Type): TypedAST.Term {
-    if t === host.longType() { return new TypedAST.LongValue(1L) }
-    if t === host.floatType() { return new TypedAST.FloatValue(1.0f) }
-    if t === host.doubleType() { return new TypedAST.DoubleValue(1.0) }
+    if t === TypedAST.BasicType::LONG { return new TypedAST.LongValue(1L) }
+    if t === TypedAST.BasicType::FLOAT { return new TypedAST.FloatValue(1.0f) }
+    if t === TypedAST.BasicType::DOUBLE { return new TypedAST.DoubleValue(1.0) }
     return new TypedAST.IntValue(1)
   }
 
@@ -229,7 +229,7 @@ final class OnionOperatorTyping {
   }
 
   def postUpdateField(ref: TypedAST.RefField, operand: TypedAST.Term, termNode: AST.Expression, kind: Object, context: LocalContext): TypedAST.Term {
-    if host.isReadOnly(ref.field()) {
+    if AssignmentTyping::isReadOnly(ref.field()) {
       host.report(SemanticError::CANNOT_ASSIGN_TO_VAL, termNode, Items::of(ref.field().name()))
       return Absent::noTerm()
     }
@@ -262,7 +262,7 @@ final class OnionOperatorTyping {
   }
 
   def postUpdateStatic(ref: TypedAST.RefStaticField, operand: TypedAST.Term, termNode: AST.Expression, kind: Object, context: LocalContext): TypedAST.Term {
-    if host.isReadOnly(ref.field()) {
+    if AssignmentTyping::isReadOnly(ref.field()) {
       host.report(SemanticError::CANNOT_ASSIGN_TO_VAL, termNode, Items::of(ref.field().name()))
       return Absent::noTerm()
     }
@@ -321,14 +321,14 @@ public:
     val r = context.add(context.newName(), right.`type`())
     val leftRef = new TypedAST.RefLocal(0, l, left.`type`())
     val rightRef = new TypedAST.RefLocal(0, r, right.`type`())
-    val same = primitiveEquals(host.binaryKind("EQUAL"), node, tryUnboxAny(leftRef), tryUnboxAny(rightRef))
+    val same = primitiveEquals(TypedAST.BinaryTerm.Kind::EQUAL, node, tryUnboxAny(leftRef), tryUnboxAny(rightRef))
     if same == null { return Absent::noTerm() }
     val box = if left.isBasicType() { rightRef } else { leftRef }
-    val there = host.binaryTerm(host.binaryKind("NOT_EQUAL"), host.booleanType(), box, new TypedAST.NullValue())
+    val there = host.binaryTerm(TypedAST.BinaryTerm.Kind::NOT_EQUAL, TypedAST.BasicType::BOOLEAN, box, new TypedAST.NullValue())
     return new TypedAST.Begin(
       new TypedAST.SetLocal(0, l, left.`type`(), left),
       new TypedAST.SetLocal(0, r, right.`type`(), right),
-      negated(kind, host.binaryTerm(host.binaryKind("LOGICAL_AND"), host.booleanType(), there, same!!))
+      negated(kind, host.binaryTerm(TypedAST.BinaryTerm.Kind::LOGICAL_AND, TypedAST.BasicType::BOOLEAN, there, same!!))
     )
   }
 
@@ -339,9 +339,9 @@ public:
     if left.isBasicType() && right.isBasicType() {
       if hasNumericType(left) && hasNumericType(right) {
         val resultType = promote(lt, rt) as TypedAST.Type
-        return host.binaryTerm(kind, host.booleanType(), castTo(left, resultType), castTo(right, resultType))
+        return host.binaryTerm(kind, TypedAST.BasicType::BOOLEAN, castTo(left, resultType), castTo(right, resultType))
       }
-      if host.isBoolean(lt) && host.isBoolean(rt) { return host.binaryTerm(kind, host.booleanType(), left, right) }
+      if host.isBoolean(lt) && host.isBoolean(rt) { return host.binaryTerm(kind, TypedAST.BasicType::BOOLEAN, left, right) }
     }
     operandError(node, lt, rt)
     return null
@@ -398,7 +398,7 @@ public:
     }
     val leftResult = promoteInteger(asType(lt)) as TypedAST.Type
     if !(leftResult === asType(lt)) { left = new TypedAST.AsInstanceOf(left, leftResult) }
-    if !host.isInt(asType(rt)) { right = new TypedAST.AsInstanceOf(right, host.intType()) }
+    if !host.isInt(asType(rt)) { right = new TypedAST.AsInstanceOf(right, TypedAST.BasicType::INT) }
     return host.binaryTerm(kind, leftResult, left, right)
   }
 
@@ -425,7 +425,7 @@ public:
     val rt = basic(right.`type`())
     var resultType: TypedAST.Type? = null
     if lt.isInteger() && rt.isInteger() { resultType = promote(asType(lt), asType(rt)) }
-    else if lt.isBoolean() && rt.isBoolean() { resultType = host.booleanType() }
+    else if lt.isBoolean() && rt.isBoolean() { resultType = TypedAST.BasicType::BOOLEAN }
     else {
       operandError(node, asType(lt), asType(rt))
       return Absent::noTerm()
@@ -476,7 +476,7 @@ public:
         return Absent::noTerm()
       }
     }
-    return host.binaryTerm(kind, host.booleanType(), left, right)
+    return host.binaryTerm(kind, TypedAST.BasicType::BOOLEAN, left, right)
   }
 
   def typeNumericBinary(node: AST.BinaryExpression, kind: Object, context: LocalContext): TypedAST.Term {
@@ -523,7 +523,7 @@ public:
   def typeLogicalBinary(node: AST.BinaryExpression, kind: Object, context: LocalContext): TypedAST.Term {
     val ops = processLogicalExpression(node, context)
     if ops == null { return Absent::noTerm() }
-    return host.binaryTerm(kind, host.booleanType(), ops[0], ops[1])
+    return host.binaryTerm(kind, TypedAST.BasicType::BOOLEAN, ops[0], ops[1])
   }
 
   def typeComparableBinary(node: AST.BinaryExpression, kind: Object, context: LocalContext): TypedAST.Term {
@@ -534,11 +534,11 @@ public:
     val rightRaw = r0 as TypedAST.Term
     // `a < b` on a Comparable is `a.compareTo(b) < 0`, as in Kotlin.
     val call = comparableCall(leftRaw, rightRaw)
-    if call != null { return host.binaryTerm(kind, host.booleanType(), call as TypedAST.Term, new TypedAST.IntValue(0)) }
+    if call != null { return host.binaryTerm(kind, TypedAST.BasicType::BOOLEAN, call as TypedAST.Term, new TypedAST.IntValue(0)) }
     val ops = comparableTerms(node, leftRaw, rightRaw)
     if ops == null { return Absent::noTerm() }
     val o = ops as TypedAST.Term[]
-    return host.binaryTerm(kind, host.booleanType(), o[0], o[1])
+    return host.binaryTerm(kind, TypedAST.BasicType::BOOLEAN, o[0], o[1])
   }
 
   def typeUnaryNumeric(node: AST.UnaryExpression, symbol: String, kind: Object, context: LocalContext): TypedAST.Term {
@@ -567,8 +567,8 @@ public:
     }
     // `-x` on a Char, Byte or Short is an Int, as in Java (#2317, #2318).
     val t = term.`type`()
-    if t === host.charType() || t === host.byteType() || t === host.shortType() {
-      return host.unaryTerm(kind, host.intType(), new TypedAST.AsInstanceOf(term, host.intType()))
+    if t === TypedAST.BasicType::CHAR || t === TypedAST.BasicType::BYTE || t === TypedAST.BasicType::SHORT {
+      return host.unaryTerm(kind, TypedAST.BasicType::INT, new TypedAST.AsInstanceOf(term, TypedAST.BasicType::INT))
     }
     return host.unaryTerm(kind, t, term)
   }
@@ -578,9 +578,9 @@ public:
     if raw == null { return Absent::noTerm() }
     val term = host.tryUnboxToNumeric(raw as TypedAST.Term)
     val t = term.`type`()
-    if t === host.intType() || t === host.longType() { return host.unaryTerm(kind, t, term) }
-    if t === host.byteType() || t === host.shortType() || t === host.charType() {
-      return host.unaryTerm(kind, host.intType(), new TypedAST.AsInstanceOf(term, host.intType()))
+    if t === TypedAST.BasicType::INT || t === TypedAST.BasicType::LONG { return host.unaryTerm(kind, t, term) }
+    if t === TypedAST.BasicType::BYTE || t === TypedAST.BasicType::SHORT || t === TypedAST.BasicType::CHAR {
+      return host.unaryTerm(kind, TypedAST.BasicType::INT, new TypedAST.AsInstanceOf(term, TypedAST.BasicType::INT))
     }
     if !reportNullableUnaryOperandIfPresent(node, term) {
       host.report(SemanticError::INCOMPATIBLE_OPERAND_TYPE, node, Items::of(symbol, types1(t)))
@@ -598,7 +598,7 @@ public:
       }
       return Absent::noTerm()
     }
-    return host.unaryTerm(kind, host.booleanType(), term)
+    return host.unaryTerm(kind, TypedAST.BasicType::BOOLEAN, term)
   }
 
   def reportNullableUnaryOperandIfPresent(node: AST.UnaryExpression, term: TypedAST.Term): Boolean {

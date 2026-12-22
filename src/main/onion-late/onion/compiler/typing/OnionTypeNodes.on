@@ -203,14 +203,14 @@ final class OnionTypeNodes conforms TypeNodeResolution {
         host.report(SemanticError::TYPE_ARGUMENT_MUST_BE_REFERENCE, typeNode, items([arg.name()]))
       } else if arg is TypedAST.WildcardType {
         val wildcardUpper = (arg as TypedAST.WildcardType).upperBound()
-        if !host.isAssignable(upper, wildcardUpper) {
+        if !TypedAST.TypeRules::isAssignable(upper, wildcardUpper) {
           host.report(SemanticError::INCOMPATIBLE_TYPE, typeNode, items([upper, wildcardUpper]))
         }
       } else if arg is TypedAST.NullableType {
         // Nullability apart from assignability: the Object top-type rule accepts `T?`.
         if host.isNonNull(param) {
           host.report(SemanticError::INCOMPATIBLE_TYPE, typeNode, items([upper, arg]))
-        } else if !host.isAssignable(upper, host.boxedTypeArgument((arg as TypedAST.NullableType).innerType())) {
+        } else if !TypedAST.TypeRules::isAssignable(upper, host.boxedTypeArgument((arg as TypedAST.NullableType).innerType())) {
           host.report(SemanticError::INCOMPATIBLE_TYPE, typeNode, items([upper, arg]))
         }
       } else {
@@ -221,7 +221,7 @@ final class OnionTypeNodes conforms TypeNodeResolution {
         // A concrete argument meets an F-bound read with itself in place of the parameter, and
         // a bound is read with its type arguments, not by erasure (#2780).
         var appliedUpper: TypedAST.Type = upper
-        if (checkedArg as Object) is TypedAST.ClassType && !host.containsTypeVariable(checkedArg) {
+        if (checkedArg as Object) is TypedAST.ClassType && !TypeCheckingHelpers::containsTypeVariable(checkedArg) {
           val full = host.substituteType(declaredUpper, fullSubst)
           val fullClass = classOf(full)
           appliedUpper = if fullClass != null { asType(fullClass) } else { full }
@@ -229,14 +229,14 @@ final class OnionTypeNodes conforms TypeNodeResolution {
         var satisfied: Boolean = false
         if (upper as Object) is TypedAST.TypeVariableType {
           // An abstract bound is met only through the argument's own bound chain (#2259 review).
-          satisfied = host.isSuperTypeByIdentity(upper, checkedArg)
+          satisfied = TypedAST.TypeRules::isSuperTypeByIdentity(upper, checkedArg)
         } else {
           var appliedMismatch: Boolean = false
           if (appliedUpper as Object) is TypedAST.AppliedClassType && (checkedArg as Object) is TypedAST.AppliedClassType {
             appliedMismatch = host.appliedViewMismatch((appliedUpper as Object) as TypedAST.AppliedClassType, (checkedArg as Object) as TypedAST.AppliedClassType)
           }
           satisfied = satisfiesObjectBound ||
-            (host.isAssignable(upper, checkedArg) && !host.ownViewRejects(appliedUpper, checkedArg) && !appliedMismatch)
+            (TypedAST.TypeRules::isAssignable(upper, checkedArg) && !host.ownViewRejects(appliedUpper, checkedArg) && !appliedMismatch)
         }
         if !satisfied {
           host.report(SemanticError::INCOMPATIBLE_TYPE, typeNode, items([upper, arg]))
@@ -309,7 +309,7 @@ final class OnionTypeNodes conforms TypeNodeResolution {
           val m: TypedAST.Type? = mapFrom(c, host.mapper(), false)
           if m != null && (m as Object) is TypedAST.ClassType { constraints.add(asClass(m)) }
         }
-        val resolved = host.newTypeParam(tp.name(), variableType, upper, constraints)
+        val resolved = new TypeParam(tp.name(), variableType, upper, constraints)
         val one = new ArrayList[TypeParam]()
         one.add(resolved)
         scope = host.extended(scope, one)
@@ -423,7 +423,7 @@ public:
     val root = host.rootClass()
     val placeholders = new ArrayList[TypeParam]()
     foreach tp in distinct {
-      placeholders.add(host.newTypeParam(tp.name(), host.newTypeVariable(tp.name(), root, "Platform"), root, new ArrayList[TypedAST.ClassType]()))
+      placeholders.add(new TypeParam(tp.name(), host.newTypeVariable(tp.name(), root, "Platform"), root, new ArrayList[TypedAST.ClassType]()))
     }
     val byName = new HashMap[String, AST.TypeParameter]()
     foreach tp in distinct { byName.put(tp.name(), tp) }
@@ -498,9 +498,6 @@ public:
   def deferBoundCheck(check: Runnable): void { typing.deferBoundCheck(check) }
   def boxedTypeArgument(arg: TypedAST.Type): TypedAST.Type = typing.boxedTypeArgument(arg)
 
-  def newTypeParam(name: String, variable: TypedAST.TypeVariableType, upper: TypedAST.ClassType,
-                   constraints: java.util.List[TypedAST.ClassType]): TypeParam =
-    new TypeParam(name, variable, upper, constraints)
   def variableOf(param: TypeParam): TypedAST.TypeVariableType = param.variableType()
   /** A type variable bounded by `upper`: nullable (bare `[T]`, `[T extends B?]`), non-null (`[T extends B]`) or platform. */
   def newTypeVariable(name: String, upper: TypedAST.ClassType, nullability: String): TypedAST.TypeVariableType =
@@ -518,11 +515,8 @@ public:
 
   def substituteType(tp: TypedAST.Type, subst: java.util.Map[String, TypedAST.Type]): TypedAST.Type =
     TypeSubstitution::substituteType(tp, subst, TypeSubstitution::noSubst(), false)
-  def isAssignable(target: TypedAST.Type, source: TypedAST.Type): Boolean = TypedAST.TypeRules::isAssignable(target, source)
-  def isSuperTypeByIdentity(variable: TypedAST.Type, arg: TypedAST.Type): Boolean = TypedAST.TypeRules::isSuperTypeByIdentity(variable, arg)
   def appliedViewMismatch(upper: TypedAST.AppliedClassType, arg: TypedAST.AppliedClassType): Boolean =
     TypeRelations::appliedViewMismatch(typing.table_(), upper, arg)
   def ownViewRejects(upper: TypedAST.Type, arg: TypedAST.Type): Boolean = TypeRelations::ownViewRejects(typing.table_(), upper, arg)
-  def containsTypeVariable(tp: TypedAST.Type): Boolean = TypeCheckingHelpers::containsTypeVariable(tp)
   def isVoid(tp: TypedAST.Type): Boolean = (tp as Object) === (TypedAST.BasicType::VOID as Object)
 }

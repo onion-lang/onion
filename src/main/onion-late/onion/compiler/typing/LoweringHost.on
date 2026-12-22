@@ -7,7 +7,6 @@ import {
   onion.compiler.ClosureLocalBinding
   onion.compiler.LocalContext
   onion.compiler.Location
-  onion.compiler.Modifier
   onion.compiler.SemanticError
   onion.compiler.SemanticErrorReporter
   onion.compiler.TypedAST
@@ -83,8 +82,6 @@ public:
     bodyContext.table().loadArray(component, dimension)
   def rootClass(): TypedAST.ClassType =
     bodyContext.rootClass()
-  def effectiveType(tp: TypedAST.Type): TypedAST.Type =
-    TypeCheckingHelpers::effectiveType(tp)
   def iterableViewArgument(ct: TypedAST.ClassType): TypedAST.Type {
     val views = bodyContext.table().appliedViewsOf(ct, () -> AppliedTypeViews::collectAppliedViewsFrom(ct))
     foreach view in views.entrySet() {
@@ -94,10 +91,6 @@ public:
     }
     return Absent::noType()
   }
-  def withCast(term: TypedAST.Term, target: TypedAST.Type): TypedAST.Term =
-    TypeSubst::withCast(term, target)
-  def withClassOnly(tp: TypedAST.Type, target: TypedAST.Type): TypedAST.Type =
-    TypeSubst::withClassOnly(tp, target)
   def recordComponentNames(d: TypedAST.ClassDefinition): String[] {
     val components = d.recordComponents()
     if !components.isPresent() {
@@ -169,22 +162,8 @@ public:
   }
   def addFlowNarrowing(context: LocalContext, name: String, tp: TypedAST.Type): void =
     context.addFlowNarrowing(name, tp)
-  def nop(location: Location): TypedAST.ActionStatement =
-    new TypedAST.NOP(location)
   def block(statements: TypedAST.ActionStatement[]): TypedAST.ActionStatement =
     new TypedAST.StatementBlock(null, statements)
-  def blockAt(location: Location, statements: TypedAST.ActionStatement[]): TypedAST.ActionStatement =
-    new TypedAST.StatementBlock(location, statements)
-  def breakStatement(location: Location, label: String): TypedAST.ActionStatement =
-    new TypedAST.Break(location, label)
-  def continueStatement(location: Location, label: String): TypedAST.ActionStatement =
-    new TypedAST.Continue(location, label)
-  def ifStatement(condition: TypedAST.Term, thenStatement: TypedAST.ActionStatement, elseStatement: TypedAST.ActionStatement): TypedAST.ActionStatement =
-    new TypedAST.IfStatement(condition, thenStatement, elseStatement)
-  def expressionStatement(location: Location, term: TypedAST.Term): TypedAST.ActionStatement =
-    new TypedAST.ExpressionActionStatement(location, term)
-  def expressionStatement(term: TypedAST.Term): TypedAST.ActionStatement =
-    new TypedAST.ExpressionActionStatement(term)
   def setLocal(location: Location, index: Int, tp: TypedAST.Type, value: TypedAST.Term): TypedAST.ActionStatement =
     new TypedAST.ExpressionActionStatement(new TypedAST.SetLocal(location, 0, index, tp, value))
   /** Records on a local `def`'s closure the slot it is stored in, so its self-calls can be recognised. */
@@ -198,43 +177,24 @@ public:
   /** An assignment whose code belongs to the line of `location`. */
   def assignAt(location: Location, binding: ClosureLocalBinding, value: TypedAST.Term): TypedAST.ActionStatement =
     new TypedAST.ExpressionActionStatement(new TypedAST.SetLocal(location, binding.frameIndex(), binding.index(), binding.tp(), value))
-  def ref(binding: ClosureLocalBinding): TypedAST.Term =
-    new TypedAST.RefLocal(binding)
   def refSlot(index: Int, tp: TypedAST.Type): TypedAST.Term =
     new TypedAST.RefLocal(0, index, tp)
   def indexRef(binding: ClosureLocalBinding, index: TypedAST.Term): TypedAST.Term =
     new TypedAST.RefArray(new TypedAST.RefLocal(binding), index)
   /** Element `index` of the array in slot `slot`. */
   def elementAt(slot: Int, array: TypedAST.Type, index: Int): TypedAST.Term =
-    new TypedAST.RefArray(refSlot(slot, array), intValue(index))
-  def returnStatement(location: Location, term: TypedAST.Term): TypedAST.ActionStatement =
-    new TypedAST.Return(location, term)
-  def throwStatement(location: Location, term: TypedAST.Term): TypedAST.ActionStatement =
-    new TypedAST.Throw(location, term)
-  def synchronizedStatement(location: Location, lock: TypedAST.Term, statement: TypedAST.ActionStatement): TypedAST.ActionStatement =
-    new TypedAST.Synchronized(location, lock, statement)
-  def loop(location: Location, condition: TypedAST.Term, statement: TypedAST.ActionStatement, isPostTest: Boolean, label: String,
-           update: TypedAST.ActionStatement): TypedAST.ActionStatement =
-    new TypedAST.ConditionalLoop(location, condition, statement, isPostTest, label, update)
-  def nullValue(location: Location): TypedAST.Term =
-    new TypedAST.NullValue(location)
-  def intValue(value: Int): TypedAST.Term =
-    new TypedAST.IntValue(value)
+    new TypedAST.RefArray(refSlot(slot, array), new TypedAST.IntValue(index))
   def trueValue(location: Location): TypedAST.Term =
     new TypedAST.BoolValue(location, true)
-  def call(target: TypedAST.Term, method: TypedAST.Method, args: TypedAST.Term[]): TypedAST.Term =
-    new TypedAST.Call(target, method, args)
-  def asInstanceOf(term: TypedAST.Term, tp: TypedAST.Type): TypedAST.Term =
-    new TypedAST.AsInstanceOf(term, tp)
   def lessThanLength(counter: ClosureLocalBinding, array: ClosureLocalBinding): TypedAST.Term =
-    new TypedAST.BinaryTerm(TypedAST.BinaryTerm.Kind::valueOf("LESS_THAN"), TypedAST.BasicType::BOOLEAN, new TypedAST.RefLocal(counter), new TypedAST.ArrayLength(new TypedAST.RefLocal(array)))
+    new TypedAST.BinaryTerm(TypedAST.BinaryTerm.Kind::LESS_THAN, TypedAST.BasicType::BOOLEAN, new TypedAST.RefLocal(counter), new TypedAST.ArrayLength(new TypedAST.RefLocal(array)))
   def plusOne(counter: ClosureLocalBinding): TypedAST.Term =
-    new TypedAST.BinaryTerm(TypedAST.BinaryTerm.Kind::valueOf("ADD"), TypedAST.BasicType::INT, new TypedAST.RefLocal(counter), new TypedAST.IntValue(1))
+    new TypedAST.BinaryTerm(TypedAST.BinaryTerm.Kind::ADD, TypedAST.BasicType::INT, new TypedAST.RefLocal(counter), new TypedAST.IntValue(1))
   /** `a..b` or `a..<b` written where it is used. */
   def isRangeLiteral(term: TypedAST.Term): Boolean {
     if !(term is TypedAST.NewObject) || term.`type`().name() != "onion.Range" { return false }
     val args = (term as TypedAST.NewObject).parameters()
-    return args.length == 3 && args[0].`type`() == intType() && args[1].`type`() == intType() && args[2] is TypedAST.BoolValue
+    return args.length == 3 && args[0].`type`() == TypedAST.BasicType::INT && args[1].`type`() == TypedAST.BasicType::INT && args[2] is TypedAST.BoolValue
   }
   def rangeArgument(range: TypedAST.Term, index: Int): TypedAST.Term =
     (range as TypedAST.NewObject).parameters()[index]
@@ -244,7 +204,7 @@ public:
   def rangeCounterType(range: TypedAST.Term): TypedAST.Type {
     val end = rangeArgument(range, 1)
     val fits = !isInclusiveRange(range) || (end is TypedAST.IntValue && (end as TypedAST.IntValue).value() < JInteger::MAX_VALUE)
-    return if fits { intType() } else { TypedAST.BasicType::LONG as TypedAST.Type }
+    return if fits { TypedAST.BasicType::INT } else { TypedAST.BasicType::LONG as TypedAST.Type }
   }
   def rangeStart(range: TypedAST.Term): TypedAST.Term =
     asCounter(rangeArgument(range, 0), rangeCounterType(range))
@@ -255,17 +215,17 @@ public:
     return if isInclusiveRange(range) { addOne(end, tp) } else { end }
   }
   def rangeElement(counter: ClosureLocalBinding): TypedAST.Term =
-    asCounter(new TypedAST.RefLocal(counter), intType())
+    asCounter(new TypedAST.RefLocal(counter), TypedAST.BasicType::INT)
   def nextCounter(counter: ClosureLocalBinding): TypedAST.Term =
     addOne(new TypedAST.RefLocal(counter), counter.tp())
   def asCounter(term: TypedAST.Term, tp: TypedAST.Type): TypedAST.Term =
     if term.`type`() == tp { term } else { new TypedAST.AsInstanceOf(term, tp) as TypedAST.Term }
   def addOne(term: TypedAST.Term, tp: TypedAST.Type): TypedAST.Term {
-    val one: TypedAST.Term = if tp == intType() { new TypedAST.IntValue(1) as TypedAST.Term } else { new TypedAST.LongValue(1L) as TypedAST.Term }
-    return new TypedAST.BinaryTerm(TypedAST.BinaryTerm.Kind::valueOf("ADD"), tp, term, one)
+    val one: TypedAST.Term = if tp == TypedAST.BasicType::INT { new TypedAST.IntValue(1) as TypedAST.Term } else { new TypedAST.LongValue(1L) as TypedAST.Term }
+    return new TypedAST.BinaryTerm(TypedAST.BinaryTerm.Kind::ADD, tp, term, one)
   }
   def lessThan(a: ClosureLocalBinding, b: ClosureLocalBinding): TypedAST.Term =
-    new TypedAST.BinaryTerm(TypedAST.BinaryTerm.Kind::valueOf("LESS_THAN"), TypedAST.BasicType::BOOLEAN, new TypedAST.RefLocal(a), new TypedAST.RefLocal(b))
+    new TypedAST.BinaryTerm(TypedAST.BinaryTerm.Kind::LESS_THAN, TypedAST.BasicType::BOOLEAN, new TypedAST.RefLocal(a), new TypedAST.RefLocal(b))
   def tryStatement(location: Location, bindings: ClosureLocalBinding[], inits: TypedAST.Term[], tryStatement: TypedAST.ActionStatement,
                    catchBindings: ClosureLocalBinding[], catchStatements: TypedAST.ActionStatement[], finallyStatement: TypedAST.ActionStatement): TypedAST.ActionStatement =
     new TypedAST.Try(location, TypedAST::resources(bindings, inits), tryStatement, catchBindings, catchStatements, finallyStatement)
@@ -273,10 +233,6 @@ public:
     AST::hasModifier(modifiers, AST::M_DO_BINDING())
   def isLocalDef(modifiers: Int): Boolean =
     AST::hasModifier(modifiers, AST::M_LOCAL_DEF())
-  def isFinal(modifiers: Int): Boolean =
-    Modifier::isFinal(modifiers)
-  def isStatic(modifiers: Int): Boolean =
-    Modifier::isStatic(modifiers)
   def catchCount(node: AST.TryExpression): Int =
     node.recClausesList().size()
   def catchArgument(node: AST.TryExpression, i: Int): AST.Argument =
@@ -313,8 +269,4 @@ public:
     }
     return noString()
   }
-  def voidType(): TypedAST.Type =
-    TypedAST.BasicType::VOID
-  def intType(): TypedAST.Type =
-    TypedAST.BasicType::INT
 }

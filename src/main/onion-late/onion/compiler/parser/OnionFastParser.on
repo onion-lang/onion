@@ -1554,11 +1554,16 @@ private:
     if accept(K::LBRACE) {
       inRecordBody = true
       var going: Boolean = true
+      var sectioned: Boolean = false
       while going {
         if isAccessSectionStart(kind(1)) {
+          sectioned = true
           sections.add(accessSection())
         } else if typeClauseAhead() {
           typeClause()
+        } else if !sectioned && (isMemberStart(kind(1)) || nestedTypeStart()) {
+          // Before the first `public:` a member is private, as in a class.
+          sections.add(defaultSection())
         } else if kind(1) == K::ID && image(1) == "shape" && kind(2) == K::ID {
           next()
           val st = expect(K::ID)
@@ -1716,6 +1721,8 @@ private:
         constants.add(enumConstant())
       }
       if la(",") && la2("}") { next() }
+      // Before the first `public:` a member is private, as in a class.
+      if isMemberStart(kind(1)) || typeClauseAhead() || nestedTypeStart() { sections.add(defaultSection()) }
       while isAccessSectionStart(kind(1)) { sections.add(accessSection()) }
     }
     expect(K::RBRACE)

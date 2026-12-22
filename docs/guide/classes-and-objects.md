@@ -441,6 +441,22 @@ val third = Fraction::of(1, 3)
 val one = third + third + third            // exactly 1/1
 ```
 
+The body may declare fields as well. A `static val` is a constant of the record type;
+an instance field is computed from the components when the record is built:
+
+```onion
+record Circle(radius: Double) {
+  val squared: Double = radius * radius      // private: before the first section
+public:
+  static val UNIT: Circle = new Circle(1.0)
+  def area(): Double = squared * 3.14
+}
+
+println(Circle::UNIT.area())   // 3.14
+```
+
+Only components take part in `==`, `toString`, `copy` and patterns.
+
 A body cannot redefine a component's accessor: `def num(): Int` in `Fraction` is E0010.
 Rename the method instead; an overload with parameters, such as `num(scale: Int)`, is fine.
 
@@ -531,7 +547,8 @@ Planet::valueOf("EARTH")     // works with java.lang.Enum.valueOf
 ```
 
 Enums can declare methods in access sections after the constant list —
-instance methods see the constant's data, static methods see `values()`:
+instance methods see the constant's data, static methods see `values()`. A
+`static val` works there too, and is set after the constants:
 
 ```onion
 enum Planet(mass: Double) {

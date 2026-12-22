@@ -201,6 +201,38 @@ public:
   }
   def setStaticInitializers(definition: TypedAST.ClassDefinition, statements: TypedAST.ActionStatement[]): void =
     definition.setStaticInitializers(statements)
+  /** Types a field's initializer into `statics` or `instances`; nothing for a field without one. */
+  def collectInitializer(node: AST.Node, modifiers: Int, init: AST.Expression?, definition: TypedAST.ClassDefinition,
+                         instances: java.util.List[TypedAST.ActionStatement], statics: java.util.List[TypedAST.ActionStatement]): void {
+    val field: TypedAST.FieldDefinition? = fieldOf(node)
+    if field == null { return }
+    new OnionClassInitializers().collectInitializer(new ClassInitializerHost(body), modifiers, init,
+      field as TypedAST.FieldDefinition, definition, instances, statics, null)
+  }
+  /** A record's or enum's one constructor stores its parameters, then runs the field initializers. */
+  def appendInstanceInitializers(definition: TypedAST.ClassDefinition, initializers: java.util.List[TypedAST.ActionStatement]): void {
+    val ctor = enumConstructor(definition) as TypedAST.ConstructorDefinition
+    val statements = new ArrayList[TypedAST.ActionStatement]()
+    val block: Object? = ctor.block()
+    if block != null {
+      foreach statement in ctor.block().statements() { statements.add(statement) }
+    } else {
+      val components = definition.recordComponents()
+      if components.isPresent() {
+        val pairs = components.get()
+        for var i: Int = 0; i < pairs.length; i++ {
+          val tp = pairs[i].valueType()
+          statements.add(new TypedAST.ExpressionActionStatement(new TypedAST.SetField(new TypedAST.This(definition),
+            definition.field(pairs[i].name()), new TypedAST.RefLocal(new ClosureLocalBinding(0, i, tp, false, false)))))
+        }
+      }
+    }
+    // A written `def this { ... }` ends in a `return`: the initializers run before it.
+    var at: Int = statements.size()
+    if at > 0 && statements.get(at - 1) is TypedAST.Return { at = at - 1 }
+    statements.addAll(at, initializers)
+    ctor.setBlock(new TypedAST.StatementBlock(statements))
+  }
   def isVoid(tp: TypedAST.Type): Boolean =
     tp == TypedAST.BasicType::VOID
   def termType(term: TypedAST.Term): TypedAST.Type =

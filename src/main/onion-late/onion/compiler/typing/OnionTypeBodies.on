@@ -49,8 +49,14 @@ final class OnionTypeBodies {
     return xs
   }
 
-  /** The members of a record or enum body: methods are typed, a `def this` is E0141. */
-  def processMembers(members: AST.MemberDeclaration[], kind: String, definition: TypedAST.ClassDefinition): void {
+  /**
+   * The members of a record or enum body: methods and field initializers are typed, a second
+   * constructor is E0089. `statics` are the statements the static initializer starts with
+   * (an enum's constants); the `static val`s follow them.
+   */
+  def processMembers(members: AST.MemberDeclaration[], kind: String, definition: TypedAST.ClassDefinition,
+                     statics: java.util.List[TypedAST.ActionStatement]): void {
+    val instances = new java.util.ArrayList[TypedAST.ActionStatement]()
     foreach member: AST.MemberDeclaration in members {
       if member is AST.MethodDeclaration {
         processMethodDeclaration(member as AST.MethodDeclaration)
@@ -60,8 +66,16 @@ final class OnionTypeBodies {
       } else if member is AST.ConstructorDeclaration {
         // The constructor is the component (parameter) list; any other `def this` would be left untyped.
         host.report(host.CONSTRUCTOR_IN_RECORD_OR_ENUM(), member as AST.ConstructorDeclaration, items2(kind, definition))
+      } else if member is AST.FieldDeclaration {
+        val field = member as AST.FieldDeclaration
+        host.collectInitializer(field, field.modifiers(), field.init(), definition, instances, statics)
+      } else if member is AST.DelegatedFieldDeclaration {
+        val field = member as AST.DelegatedFieldDeclaration
+        host.collectInitializer(field, field.modifiers(), field.init(), definition, instances, statics)
       }
     }
+    if !instances.isEmpty() { host.appendInstanceInitializers(definition, instances) }
+    if !statics.isEmpty() { host.setStaticInitializers(definition, statics.toArray(new TypedAST.ActionStatement[0])) }
   }
 
   /** The clauses of an abstract or interface method bind every override (#2577); off, each is E0105. */
@@ -165,10 +179,7 @@ final class OnionTypeBodies {
       }
       ordinal = ordinal + 1
     }
-    val array = new TypedAST.ActionStatement[statements.size]
-    for var i: Int = 0; i < statements.size; i++ { array[i] = statements[i] }
-    host.setStaticInitializers(definition, array)
-    processMembers(host.enumMembers(node), "enum", definition)
+    processMembers(host.enumMembers(node), "enum", definition, statements)
   }
 
   public:
@@ -213,7 +224,7 @@ final class OnionTypeBodies {
         host.warnRecordInvariantNotEnforced(node)
       }
       foreach m: AST.MethodDeclaration in host.synthesizedMethods(node) { processMethodDeclaration(m) }
-      processMembers(host.recordMembers(node), "record", definition)
+      processMembers(host.recordMembers(node), "record", definition, new java.util.ArrayList[TypedAST.ActionStatement]())
     })
   }
 

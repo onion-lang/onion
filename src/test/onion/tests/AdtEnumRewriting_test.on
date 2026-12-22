@@ -72,12 +72,21 @@ public:
       val body = new AST.BlockExpression(bodyLoc, [new AST.DoExpression(bodyLoc, monad, [literal])], null)
       val concrete = method(bodyLoc, "answer", monad, body)
       val abstractMethod = method(bodyLoc, "other", monad, null)
-      val input = unit([choice(sections = [new AST.AccessSection(loc, AST::M_PUBLIC(), [concrete,
-          new AST.FieldDeclaration(fieldLoc, AST::M_PUBLIC(), "ignored", fieldType, null)]), new AST.AccessSection(bodyLoc, AST::M_PUBLIC(), [abstractMethod])])])
+      val input = unit([choice(sections = [new AST.AccessSection(loc, AST::M_PUBLIC(), [concrete]), new AST.AccessSection(bodyLoc, AST::M_PUBLIC(), [abstractMethod])])])
       val successful = new AST.StaticMethodCall(bodyLoc, monad, "successful", [literal], [])
       val loweredMethod = method(bodyLoc, "answer", monad, new AST.BlockExpression(bodyLoc, [successful], null))
       val parent = new AST.TypeNode(loc, new AST.ReferenceType("Choice", false), false)
       assertEquals(rewrite(input), withTops(input, [expectedInterface([loweredMethod, abstractMethod]), expectedRecord(new Location(4, 7), "Value", [], [field], parent), expectedRecord(new Location(5, 7), "Empty", [], [], parent)]))
+    }
+
+    test("reject a field in the body, which the generated interface cannot hold") {
+      val constant = new AST.FieldDeclaration(fieldLoc, AST::M_PUBLIC(), "constant", fieldType, null)
+      val input = unit([choice(sections = [new AST.AccessSection(loc, AST::M_PUBLIC(), [constant])])])
+      val expected = new CompileError("choices.on", fieldLoc,
+        MessageBundle::apply("error.semantic.adtEnumMemberNotMethod", ["Choice"].toArray()),
+        SemanticError::ADT_ENUM_MEMBER_NOT_METHOD.errorCode())
+      val processed = intercept(CompilationException::class) { rewrite(input) }
+      assertEquals(processed.problems(), [expected])
     }
 
     test("leave homogeneous enums untouched and only lower case constants in mixed AST input") {

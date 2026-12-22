@@ -40,7 +40,16 @@ public:
     val methods = new ArrayList[AST.MethodDeclaration]()
     foreach section in declaration.sectionsList() {
       foreach member in section.membersList() {
-        if member is AST.MethodDeclaration { methods.add(member as AST.MethodDeclaration) }
+        if member is AST.MethodDeclaration {
+          methods.add(member as AST.MethodDeclaration)
+        } else {
+          // The body becomes an interface's, which holds methods only: a field or a
+          // `def this` would be dropped without a word.
+          val values = new ArrayList[Object]()
+          values.add(name)
+          throw RewriteSupport::failure(Collections::singletonList(RewriteSupport::error((member as AST.Node).location(),
+            "error.semantic.adtEnumMemberNotMethod", values, SemanticError::ADT_ENUM_MEMBER_NOT_METHOD.errorCode())))
+        }
       }
     }
 

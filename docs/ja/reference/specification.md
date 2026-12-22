@@ -273,8 +273,9 @@ record Pair[A, B](first: A, second: B) conforms SomeInterface
 （`p.copy(y = 9)`）。Records は `val (a, b) = p` と `select` パターンで
 分解できます。
 
-record はクラスや enum と同じく `{ access-section* }` のメソッド本体——インスタンス
-メソッド・静的ファクトリ・private ヘルパー・演算子メソッド——を持てます。メソッドは
+record はクラスや enum と同じく `{ ... }` のメソッド本体——インスタンス
+メソッド・静的ファクトリ・private ヘルパー・演算子メソッド——を持てます。最初の
+アクセスセクションより前のメンバーは、クラスと同じく private です。メソッドは
 生成されたコンポーネントアクセサを参照できます：
 
 ```onion
@@ -285,6 +286,12 @@ public:
     Fraction::of(num() * o.den() + o.num() * den(), den() * o.den())
 }
 ```
+
+本体にはフィールドも宣言できます。`static val` は record 型の定数です
+（`Fraction::ZERO`）。インスタンスフィールドは、コンポーネントが格納された後に
+初期化されます。`copy` を含め、生成のたびに初期化されます。フィールドは
+コンポーネントではありません。`equals`、`hashCode`、`toString`、`copy`、パターンは
+フィールドを無視します。コンポーネントと同じ名前のフィールドは E0009 です。
 
 #### パターン付き records (`from re"..."`)
 
@@ -485,8 +492,10 @@ public:
 
 Enums は JVM enum にコンパイルされます: `name()`、`ordinal()`、`values()`、
 `valueOf(String)` が動作します。record スタイルのパラメータは final フィールドになり、
-アクセサが生成されます。定数リストの後に `public:` などのセクションを書いてメソッドを
-宣言できます。パラメータにはデフォルトを書けます（`enum Level(code: Int, tag: String = "")`）。
+アクセサが生成されます。定数リストの後にはメソッドとフィールドを宣言できます。最初の
+アクセスセクションより前のメンバーは private です。`static val` は定数の後に初期化されます。
+enum 自身の型の `static val`（`static val first: Color = Color::RED`）は定数ではなく、
+`values()` と `select` の対象になりません。パラメータにはデフォルトを書けます（`enum Level(code: Int, tag: String = "")`）。
 引数を省いた定数（`LOW(1)`）にはデフォルトが入ります。record と同じです。
 引数は `new R(...)` と同じく名前でも渡せます（`HIGH(9, tag = "!")`）。enum に対する `select` は、`else` がない場合に網羅性をチェックします。
 
@@ -514,7 +523,8 @@ public:
 `select` パターンマッチが効きます。product case はアクセサ付きの型付きフィールドを持ち、
 singleton case（`case Origin`）は `new Origin()` で使う 0 フィールド record です。この形式の
 enum は sealed 階層であり `java.lang.Enum` ではないので、`values()`/`valueOf()`/`ordinal()`
-はありません。enum レベルの共有パラメータと `case` case の混在はコンパイルエラーです。
+はありません。enum レベルの共有パラメータと `case` case の混在はコンパイルエラーです（E0098）。
+本体にフィールドや `def this` を書いた場合もエラーです（E0121）。
 
 ### 拡張
 

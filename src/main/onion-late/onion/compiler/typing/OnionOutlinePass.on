@@ -822,7 +822,7 @@ final class OnionOutlinePass {
     val paramTypes = if typed != null { typed as TypedAST.Type[] } else { new TypedAST.Type[0] }
     val selfType = asType(definition)
     foreach constant in node.constantsList() {
-      definition.add(host.newField(constant.location(), Modifier::PUBLIC | Modifier::STATIC | Modifier::FINAL, definition, constant.name(), selfType))
+      definition.add(host.newField(constant.location(), Modifier::PUBLIC | Modifier::STATIC | Modifier::FINAL | Modifier::ENUM, definition, constant.name(), selfType))
     }
     // Parameters become private final fields with public accessors.
     val params = node.paramsList()
@@ -855,11 +855,8 @@ final class OnionOutlinePass {
       val paramRef = new TypedAST.RefLocal(host.binding(i + 2, paramTypes[i]))
       stores[i] = new TypedAST.ExpressionActionStatement(new TypedAST.SetField(new TypedAST.This(definition), field, paramRef))
     }
-    if stores.length == 0 {
-      definition.add(host.newConstructor(node.location(), Modifier::PRIVATE, definition, ctorArgs, null, superInit))
-    } else {
-      definition.add(host.newConstructor(node.location(), Modifier::PRIVATE, definition, ctorArgs, host.block(stores), superInit))
-    }
+    // Always a block: without one, codegen stores the arguments as a record's constructor does.
+    definition.add(host.newConstructor(node.location(), Modifier::PRIVATE, definition, ctorArgs, host.block(stores), superInit))
     // The members after the constant list.
     foreach section in node.sectionsList() { processSection(run, section) }
   }

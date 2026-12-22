@@ -57,6 +57,8 @@ internal final class HttpWire {
   var done: (Exchange, Int, Boolean) -> void = (e, status, whole) -> { }
   /** Hears of what was refused before it was a request. */
   var turnedAway: (Socket, BadRequest) -> void = (client, e) -> { }
+  /** The certificate of now, for HTTPS; null for plain HTTP. */
+  val tls: (() -> HttpTls)?
 
   // Not RFC_1123_DATE_TIME, which writes the first days of a month with one digit.
   internal static val DATE: DateTimeFormatter = DateTimeFormatter::ofPattern("EEE, dd MMM yyyy HH:mm:ss 'GMT'", Locale::US)
@@ -67,13 +69,15 @@ internal final class HttpWire {
   internal static val IDLE_MILLIS: Int = 30000
   internal static val BODY_MILLIS: Int = 60000
   internal static val WRITE_MILLIS: Int = 60000
+  internal static val HANDSHAKE_MILLIS: Int = 10000
   internal static val PIECE: Int = 8192
   // What is written under one deadline. A client that takes this much in time is slow, not gone.
   internal static val STRIDE: Int = 16 * 1024
   internal static val MAX_CHUNK_LINE: Int = 1024
   internal static val MAX_TRAILERS: Int = 8192
 
-  internal def this(address: InetSocketAddress) {
+  internal def this(address: InetSocketAddress, tls: (() -> HttpTls)?) {
+    this.tls = tls
     this.socket = new ServerSocket()
     socket.bind(address, 128)
     this.bound = socket.getLocalSocketAddress() as InetSocketAddress
@@ -124,12 +128,42 @@ internal final class HttpWire {
     try { client.close() } catch e: IOException { }
   }
 
-  def serve(client: Socket, handler: (Exchange) -> void): void {
-    val share = new Share(memory)
+  /**
+   * The client's socket, with TLS on it for HTTPS. The handshake has a limit as a whole, since
+   * a client could send it one byte at a time.
+   */
+  def shaken(client: Socket): Socket throws IOException {
+    val certificate = tls
+    if certificate == null { return client }
+    writing.put(client, JLong::valueOf(System::nanoTime() + HANDSHAKE_MILLIS * 1000000L))
     try {
-      client.setTcpNoDelay(true)
+      val secure = certificate.call().over(client)
+      secure.startHandshake()
+      return secure
+    } catch e: IOException {
+      turnedAway(client, new BadRequest(0, "no TLS: " + e.getMessage()))
+      throw e
+    } finally { writing.remove(client) }
+  }
+
+  /** Closes a connection. With TLS that sends a goodbye, which a client could block for ever. */
+  def hangUp(raw: Socket, client: Socket): void {
+    if client !== raw {
+      writing.put(raw, JLong::valueOf(System::nanoTime() + 3000000000L))
+      try { client.close() } catch e: IOException { } finally { writing.remove(raw) }
+    }
+    forget(raw)
+  }
+
+  def serve(raw: Socket, handler: (Exchange) -> void): void {
+    val share = new Share(memory)
+    var client = raw
+    try {
+      raw.setTcpNoDelay(true)
+      client = shaken(raw)
+      val shut = client
       val in = new BufferedInputStream(client.getInputStream(), 8192)
-      val out = new BufferedOutputStream(new Timed(client, client.getOutputStream(), writing), 8192)
+      val out = new BufferedOutputStream(new Timed(raw, client.getOutputStream(), writing), 8192)
       var again = true
       while again {
         var asked: Exchange? = null
@@ -141,6 +175,8 @@ internal final class HttpWire {
           return
         }
         if asked == null { return }
+        asked!!.secure = client !== raw
+        asked!!.hangUp = () -> hangUp(raw, shut)
         again = answer(asked!!, handler) && !stopping
         share.giveAll()
       }
@@ -150,7 +186,7 @@ internal final class HttpWire {
       // The server stops.
     } finally {
       share.giveAll()
-      forget(client)
+      hangUp(raw, client)
     }
   }
 
@@ -428,6 +464,10 @@ public:
     /** The pattern of the route that answers, or a word in parentheses. */
     internal var route: String = "(none)"
     internal var id: String = ""
+    /** Whether the connection itself is HTTPS. */
+    internal var secure: Boolean = false
+    /** Ends the connection from another thread. */
+    internal var hangUp: () -> void = () -> { }
     /** Whether errors of its handler go to `Log`. */
     internal var logs: Boolean = false
     /** What takes the connection over once the handler is done. */

@@ -57,7 +57,7 @@ Run these from the root of the checkout. On Windows, write
 
 **The seed is stage 0.** It compiles `src/main/onion` before Java.
 It then compiles `src/main/onion-late` against those Onion and Java classes.
-The new compiler recompiles `src/main/onion`. Both trees must use syntax the seed
+The new compiler recompiles both. Both trees must use syntax the seed
 can compile. See [the build order](src/main/onion/README.md).
 
 The seed also runs `build.on`, `project/release.on`, `.github/scripts/evolution/`,

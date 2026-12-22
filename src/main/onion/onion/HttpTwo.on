@@ -1,0 +1,962 @@
+module onion
+
+import {
+  com.sun.net.httpserver.Headers
+  java.io.IOException
+  java.io.InputStream
+  java.io.OutputStream
+  java.net.Socket
+  java.net.SocketTimeoutException
+  java.nio.charset.StandardCharsets
+  java.util.ArrayDeque
+  java.util.ArrayList
+  java.util.Arrays
+  java.util.LinkedHashMap
+  java.util.List
+  java.util.Locale
+  java.util.Map
+  java.util.concurrent.RejectedExecutionException
+  java.util.concurrent.locks.ReentrantLock
+}
+
+/**
+ * HTTP/2 on a connection (RFC 9113): many requests at once, in frames. One thread reads the
+ * frames; each request (a stream) then has a thread of its own, with an `HttpWire.Exchange`
+ * like any other, so that nothing above this knows the difference.
+ *
+ * - What the connection and its streams are at is under the lock of this object.
+ * - Whoever writes a frame holds `pen`. Never wait for the client's window with it.
+ * - A client pays for what makes work and costs it nothing: resets, pings, empty frames.
+ */
+internal final class HttpTwo {
+  internal static val DATA: Int = 0
+  internal static val HEADERS: Int = 1
+  internal static val PRIORITY: Int = 2
+  internal static val RESET: Int = 3
+  internal static val SETTINGS: Int = 4
+  internal static val PUSH: Int = 5
+  internal static val PING: Int = 6
+  internal static val GOAWAY: Int = 7
+  internal static val WINDOW: Int = 8
+  internal static val CONTINUATION: Int = 9
+
+  internal static val END: Int = 1 // of a stream; for SETTINGS and PING: an answer
+  internal static val WHOLE: Int = 4 // the block of headers ends here
+  internal static val PADDED: Int = 8
+  internal static val WEIGHED: Int = 0x20
+
+  internal static val FINE: Int = 0
+  internal static val PROTOCOL: Int = 1
+  internal static val INTERNAL: Int = 2
+  internal static val FLOW: Int = 3
+  internal static val CLOSED: Int = 5
+  internal static val SIZE: Int = 6
+  internal static val REFUSED: Int = 7
+  internal static val CANCEL: Int = 8
+  internal static val COMPRESSION: Int = 9
+  internal static val CALM: Int = 11
+
+  internal static val HELLO: String = "PRI * HTTP/2.0\r\n\r\nSM\r\n\r\n"
+  internal static val FRAME: Int = 16384
+  internal static val STREAMS: Int = 100
+  /** What a client may send before the handler reads it: for one stream, and for all. */
+  internal static val STREAM_WINDOW: Int = 256 * 1024
+  internal static val CONNECTION_WINDOW: Int = 1024 * 1024
+  internal static val FIRST_WINDOW: Int = 65535
+  internal static val MOST_WINDOW: Long = 2147483647L
+  /** What a piece of a body costs besides its bytes. */
+  internal static val PIECE_COST: Int = 64
+  internal static val MOST_CONTINUATIONS: Int = 64
+  internal static val BUDGET: Int = 1000 // in 10 seconds
+
+  val wire: HttpWire
+  val raw: Socket
+  val client: Socket
+  val in: InputStream
+  val out: OutputStream
+  val handler: (HttpWire.Exchange) -> void
+  val reader: HttpHpack.Reader = new HttpHpack.Reader()
+
+  val pen: ReentrantLock = new ReentrantLock()
+  var wrote: Boolean = false // a block of headers; under the pen
+
+  // Under the lock of this:
+  val streams: Map[Int, Stream] = new LinkedHashMap[Int, Stream]()
+  /** Those we ended first, whose frames may still be on the way. */
+  val left: ArrayDeque[Int] = new ArrayDeque[Int]()
+  var running: Int = 0 // threads, also of streams that are gone
+  var window: Long = FIRST_WINDOW as Long // for what we send
+  var firstWindow: Long = FIRST_WINDOW as Long // of each new stream
+  var room: Int = CONNECTION_WINDOW // for what the client sends
+  var credit: Int = 0 // taken from it, and not yet given back
+  var held: Long = 0L // of the server's memory
+  var ended: Boolean = false
+  var leaving: Boolean = false
+  var last: Int = 0
+  var between: Boolean = false // the reader waits for a frame to begin
+  var idleUntil: Long = 0L
+
+  // The reader's alone:
+  var spent: Int = 0
+  var spentSince: Long = System::nanoTime()
+
+  internal def this(wire: HttpWire, raw: Socket, client: Socket, in: InputStream, out: OutputStream, handler: (HttpWire.Exchange) -> void) {
+    this.wire = wire
+    this.raw = raw
+    this.client = client
+    this.in = in
+    this.out = out
+    this.handler = handler
+  }
+
+  /** An error that ends the connection. */
+  final class Fault extends IOException {
+    val code: Int
+    val reason: String
+    internal def this(code: Int, reason: String) { this.code = code; this.reason = reason }
+    internal def code(): Int = code
+  public:
+    override def getMessage(): String = reason
+  }
+
+  final class Frame {
+    internal val kind: Int
+    internal val flags: Int
+    internal val id: Int
+    internal val content: Byte[]
+
+    internal def this(kind: Int, flags: Int, id: Int, content: Byte[]) {
+      this.kind = kind
+      this.flags = flags
+      this.id = id
+      this.content = content
+    }
+
+    internal def has(flag: Int): Boolean = (flags & flag) != 0
+    internal def byte(at: Int): Int = (content[at] as Int) & 0xFF
+    internal def int(at: Int): Int = (byte(at) << 24) | (byte(at + 1) << 16) | (byte(at + 2) << 8) | byte(at + 3)
+  }
+
+  /** Reads until the connection ends. */
+  internal def run(): void throws IOException {
+    client.setSoTimeout(0) // `HttpWire.watch` keeps the time instead, by `reading`
+    try {
+      begin()
+      val hello = in.readNBytes(HELLO.length())
+      if new String(hello, StandardCharsets::ISO_8859_1) != HELLO { throw new Fault(PROTOCOL, "no HTTP/2") }
+      greet()
+      idle()
+      var frame = next()
+      if frame != null && (frame!!.kind != SETTINGS || frame!!.has(END)) { throw new Fault(PROTOCOL, "no settings") }
+      while frame != null {
+        take(frame!!)
+        frame = next()
+      }
+    } catch e: Fault {
+      wire.tellTurnedAway(client, new HttpWire.BadRequest(0, "HTTP/2: " + e.getMessage()))
+      goAway(e.code())
+      wire.reading.remove(raw)
+      HttpWire::linger(client, in)
+    } finally {
+      wire.reading.remove(raw)
+      end()
+    }
+  }
+
+  /** Lets the requests under way finish, and asks for no more. */
+  internal def leave(): void {
+    try {
+      goAway(FINE)
+      farewell()
+    } catch e: IOException { }
+  }
+
+  // ---------- Reading ----------
+
+  /** The next frame, or null when the client is done. */
+  def next(): Frame? throws IOException {
+    settle()
+    val first = in.read()
+    if first < 0 { return null }
+    begin()
+    return frame(first)
+  }
+
+  def frame(first: Int): Frame throws IOException {
+    val head = in.readNBytes(8)
+    if head.length < 8 { throw new java.io.EOFException("the connection ends in a frame") }
+    val rest = new Frame(0, 0, 0, head)
+    val length = (first << 16) | (rest.byte(0) << 8) | rest.byte(1)
+    if length > FRAME { throw new Fault(SIZE, "a long frame") }
+    val content = in.readNBytes(length)
+    if content.length < length { throw new java.io.EOFException("the connection ends in a frame") }
+    return new Frame(rest.byte(2), rest.byte(3), rest.int(4) & 0x7FFFFFFF, content)
+  }
+
+  /** The reader waits for as long as requests are under way, or else for half a minute. */
+  synchronized def settle(): void {
+    between = true
+    limit()
+  }
+
+  /** What has begun must not take long. */
+  synchronized def begin(): void {
+    between = false
+    wire.reading.put(raw, JLong::valueOf(System::nanoTime() + HttpWire::IDLE_MILLIS * 1000000L))
+  }
+
+  synchronized def idle(): void { idleUntil = System::nanoTime() + (if leaving { 1000 } else { HttpWire::IDLE_MILLIS }) * 1000000L }
+
+  synchronized def farewell(): void {
+    leaving = true
+    idle()
+    if between { limit() }
+  }
+
+  /** Called with the lock. */
+  def limit(): void {
+    if running == 0 { wire.reading.put(raw, JLong::valueOf(idleUntil)) } else { wire.reading.remove(raw) }
+  }
+
+  /** Counts work that the client asks for at no cost to itself. */
+  def pay(cost: Int): void throws IOException {
+    val now = System::nanoTime()
+    if now - spentSince > 10000000000L { spentSince = now; spent = 0 }
+    spent += cost
+    if spent > BUDGET { throw new Fault(CALM, "too much for nothing") }
+  }
+
+  def take(frame: Frame): void throws IOException {
+    val kind = frame.kind
+    if kind == DATA { data(frame) }
+    else if kind == HEADERS { headers(frame) }
+    else if kind == PRIORITY { priority(frame) }
+    else if kind == RESET { reset(frame) }
+    else if kind == SETTINGS { settings(frame) }
+    else if kind == PING {
+      if frame.id != 0 { throw new Fault(PROTOCOL, "a ping on a stream") }
+      if frame.content.length != 8 { throw new Fault(SIZE, "a ping of another length") }
+      if !frame.has(END) { pay(1); send(PING, END, 0, frame.content); flush() }
+    }
+    else if kind == GOAWAY {
+      if frame.id != 0 { throw new Fault(PROTOCOL, "a goodbye on a stream") }
+    }
+    else if kind == WINDOW { widen(frame) }
+    else if kind == PUSH || kind == CONTINUATION { throw new Fault(PROTOCOL, "a frame out of place") }
+    // Other kinds are to be ignored.
+  }
+
+  /** The content without its padding, and without `skip` bytes before it. */
+  internal static def inner(frame: Frame, skip: Int): Byte[] throws IOException {
+    val content = frame.content
+    var from = skip
+    var pad = 0
+    if frame.has(PADDED) {
+      if content.length == 0 { throw new Fault(SIZE, "no length of the padding") }
+      pad = frame.byte(0)
+      from++
+    }
+    if from > content.length { throw new Fault(SIZE, "a short frame") }
+    if from + pad > content.length { throw new Fault(PROTOCOL, "more padding than frame") }
+    return if from == 0 && pad == 0 { content } else { Arrays::copyOfRange(content, from, content.length - pad) }
+  }
+
+  def data(frame: Frame): void throws IOException {
+    if frame.id == 0 { throw new Fault(PROTOCOL, "data without a stream") }
+    val content = inner(frame, 0)
+    if content.length == 0 && !frame.has(END) { pay(1) }
+    val code = arrived(frame.id, content, frame.content.length, frame.has(END))
+    if code != FINE {
+      pay(5)
+      resetById(frame.id, code)
+    }
+    giveBack()
+  }
+
+  /** Puts a piece where the handler reads it; an error of the stream, or FINE. */
+  synchronized def arrived(id: Int, content: Byte[], cost: Int, ends: Boolean): Int throws IOException {
+    if cost > room { throw new Fault(FLOW, "more than the window") }
+    room -= cost
+    val stream = streams.get(id) as Stream?
+    if stream == null || stream.isOver {
+      credit += cost
+      if stream == null && id > last { throw new Fault(PROTOCOL, "data for no stream") }
+      return if stream == null && left.contains(id) { FINE } else { CLOSED }
+    }
+    credit += cost - content.length // the padding is gone already
+    val price = if content.length == 0 { 0L } else { (content.length + PIECE_COST) as Long }
+    if !wire.store().take(price, held) {
+      credit += content.length
+      return CALM
+    }
+    held += price
+    val error = stream.put(content, cost, ends)
+    if error != FINE {
+      release(price)
+      credit += content.length
+    }
+    this.notifyAll()
+    return error
+  }
+
+  def headers(first: Frame): void throws IOException {
+    val id = first.id
+    if id == 0 || id % 2 == 0 { throw new Fault(PROTOCOL, "headers without a stream") }
+    val weighed = first.has(WEIGHED)
+    var block = inner(first, if weighed { 5 } else { 0 })
+    val parent = if weighed { first.int(if first.has(PADDED) { 1 } else { 0 }) & 0x7FFFFFFF } else { 0 }
+    if !first.has(WHOLE) {
+      val all = new java.io.ByteArrayOutputStream()
+      all.write(block, 0, block.length)
+      var count = 0
+      while true {
+        val byte = in.read()
+        if byte < 0 { throw new java.io.EOFException("the connection ends in headers") }
+        val more = frame(byte)
+        if more.kind != CONTINUATION || more.id != id { throw new Fault(PROTOCOL, "headers broken off") }
+        count++
+        if count > MOST_CONTINUATIONS || all.size() + more.content.length > HttpWire::MAX_HEAD { throw new Fault(CALM, "long headers") }
+        all.write(more.content, 0, more.content.length)
+        if more.has(WHOLE) { break }
+      }
+      block = all.toByteArray()
+    }
+    var fields: List[String]? = null
+    try {
+      fields = reader.read(block, HttpWire::MAX_HEAD)
+    } catch e: HttpHpack.Broken { throw new Fault(COMPRESSION, e.getMessage()) }
+    if parent == id { throw new Fault(PROTOCOL, "a stream that depends on itself") }
+    val code = asked(id, fields, first.has(END))
+    if code != FINE {
+      pay(5)
+      resetById(id, code)
+    }
+    giveBack()
+  }
+
+  /** A request, or what follows its body; an error of the stream, or FINE. */
+  synchronized def asked(id: Int, fields: List[String]?, ends: Boolean): Int throws IOException {
+    val known = streams.get(id) as Stream?
+    if known != null {
+      if known.isOver { throw new Fault(CLOSED, "headers for a closed stream") }
+      if !ends { return PROTOCOL }
+      if fields != null {
+        for var i = 0; i < fields.size(); i += 2 { if !isField(fields[i], fields[i + 1]) { return PROTOCOL } }
+      }
+      val error = known.put(new Byte[0], 0, true)
+      this.notifyAll()
+      return error
+    }
+    if id <= last {
+      if left.contains(id) { return FINE }
+      throw new Fault(CLOSED, "headers for a closed stream")
+    }
+    last = id
+    if leaving || running >= STREAMS || !wire.enroll(raw) { return REFUSED }
+    val stream = new Stream(this, id, firstWindow, STREAM_WINDOW)
+    val request = new Request(fields)
+    if !request.isWellFormed() || !stream.expect(request.length, ends) {
+      wire.discharge(raw)
+      return PROTOCOL
+    }
+    try {
+      wire.run(() -> serve(stream, request))
+    } catch e: RejectedExecutionException {
+      wire.discharge(raw)
+      return REFUSED
+    } catch e: OutOfMemoryError {
+      wire.discharge(raw)
+      return REFUSED
+    }
+    // The new thread needs this lock for all it does with the stream.
+    running++
+    streams.put(id, stream)
+    return FINE
+  }
+
+  /** A header that may stand in a request, or after its body. */
+  internal static def isField(name: String, value: String): Boolean {
+    if !HttpWire.Exchange::isToken(name) { return false }
+    foreach c in name.toCharArray() { if c >= 'A' && c <= 'Z' { return false } }
+    foreach c in value.toCharArray() { if HttpWire::isControl(c as Int) || c == '\r' { return false } }
+    if value.strip().length() != value.length() { return false }
+    return !HOP.contains(name) && (name != "te" || value == "trailers")
+  }
+
+  /** Headers about one connection, which HTTP/2 has other ways for. */
+  internal static val HOP: List[String] = ["connection", "keep-alive", "proxy-connection", "transfer-encoding", "upgrade"]
+
+  /** What the headers of a request say. */
+  final class Request {
+    internal val fields: List[String]?
+    internal val headers: Headers = new Headers()
+    internal val pseudo: Map[String, String] = new LinkedHashMap[String, String]()
+    internal var length: Long = -1L
+
+    internal def this(fields: List[String]?) { this.fields = fields }
+
+    internal def isWellFormed(): Boolean {
+      val all = fields
+      if all == null { return true } // too long, which is answered
+      var cookies = ""
+      for var i = 0; i < all.size(); i += 2 {
+        val name = all[i]
+        val value = all[i + 1]
+        if name.startsWith(":") {
+          if !headers.isEmpty() || !cookies.isEmpty() || pseudo.containsKey(name) { return false }
+          if ![":method", ":scheme", ":authority", ":path"].contains(name) { return false }
+          pseudo.put(name, value)
+          continue
+        }
+        if !HttpTwo::isField(name, value) { return false }
+        if name == "cookie" { cookies = if cookies.isEmpty() { value } else { cookies + "; " + value }; continue }
+        headers.add(name, value)
+      }
+      if !cookies.isEmpty() { headers.set("Cookie", cookies) }
+      val method = pseudo[":method"] as String?
+      if method == null || !HttpWire.Exchange::isToken(method) { return false }
+      if method != "CONNECT" && (pseudo[":scheme"] == null || (pseudo[":path"] ?: "").isEmpty()) { return false }
+      val lengths: List[String]? = headers.get("Content-Length")
+      if lengths != null {
+        if lengths.size() != 1 || !lengths[0].matches("[0-9]{1,18}") { return false }
+        length = lengths[0].toLong()
+      }
+      return true
+    }
+
+    internal def method(): String = pseudo[":method"]
+
+    /** Where it goes; from here on an error can be answered. */
+    internal def path(): String throws IOException {
+      if fields == null { throw new HttpWire.BadRequest(431, "too long") }
+      if method() == "CONNECT" { throw new HttpWire.BadRequest(501, "CONNECT") }
+      val named: List[String]? = headers.get("Host")
+      val authority = pseudo[":authority"] as String?
+      if authority != null {
+        if named != null && (named.size() != 1 || named[0] != authority) { throw new HttpWire.BadRequest(400, "two hosts") }
+        headers.set("Host", authority)
+      } else if named == null || named.size() != 1 { throw new HttpWire.BadRequest(400, "not one Host") }
+      if !HttpWire.Exchange::isHost(headers.getFirst("Host")) { throw new HttpWire.BadRequest(400, "no host") }
+      return pseudo[":path"]
+    }
+  }
+
+  def priority(frame: Frame): void throws IOException {
+    if frame.id == 0 { throw new Fault(PROTOCOL, "a priority without a stream") }
+    if frame.content.length != 5 { throw new Fault(SIZE, "a priority of another length") }
+    if (frame.int(0) & 0x7FFFFFFF) == frame.id { throw new Fault(PROTOCOL, "a stream that depends on itself") }
+  }
+
+  def reset(frame: Frame): void throws IOException {
+    if frame.content.length != 4 { throw new Fault(SIZE, "a reset of another length") }
+    pay(5)
+    if !dropped(frame.id) { throw new Fault(PROTOCOL, "a reset for no stream") }
+    giveBack()
+  }
+
+  synchronized def dropped(id: Int): Boolean {
+    if id == 0 || id > last { return false }
+    val stream = streams.remove(id) as Stream?
+    if stream != null { forget(stream) }
+    return true
+  }
+
+  def settings(frame: Frame): void throws IOException {
+    if frame.id != 0 { throw new Fault(PROTOCOL, "settings on a stream") }
+    if frame.has(END) {
+      if frame.content.length != 0 { throw new Fault(SIZE, "an answer with settings") }
+      return
+    }
+    if frame.content.length % 6 != 0 { throw new Fault(SIZE, "half a setting") }
+    pay(1 + frame.content.length / 60)
+    for var at = 0; at < frame.content.length; at += 6 {
+      val name = (frame.byte(at) << 8) | frame.byte(at + 1)
+      val value = (frame.int(at + 2) as Long) & 0xFFFFFFFFL
+      if name == 2 && value > 1L { throw new Fault(PROTOCOL, "neither push nor none") }
+      if name == 4 { resize(value) }
+      if name == 5 && (value < 16384L || value > 16777215L) { throw new Fault(PROTOCOL, "no size of a frame") }
+    }
+    send(SETTINGS, END, 0, new Byte[0])
+    flush()
+  }
+
+  /** The client gives another window to each stream, those that are open included. */
+  synchronized def resize(size: Long): void throws IOException {
+    if size > MOST_WINDOW { throw new Fault(FLOW, "too wide a window") }
+    foreach stream: Stream in streams.values() {
+      stream.window += size - firstWindow
+      if stream.window > MOST_WINDOW { throw new Fault(FLOW, "too wide a window") }
+    }
+    firstWindow = size
+    this.notifyAll()
+  }
+
+  def widen(frame: Frame): void throws IOException {
+    if frame.content.length != 4 { throw new Fault(SIZE, "a window of another length") }
+    val more = frame.int(0) & 0x7FFFFFFF
+    val code = widened(frame.id, more)
+    if code != FINE {
+      pay(5)
+      resetById(frame.id, code)
+    }
+  }
+
+  synchronized def widened(id: Int, more: Int): Int throws IOException {
+    if id == 0 {
+      if more == 0 { throw new Fault(PROTOCOL, "a window no wider") }
+      window += more
+      if window > MOST_WINDOW { throw new Fault(FLOW, "too wide a window") }
+      this.notifyAll()
+      return FINE
+    }
+    if id > last { throw new Fault(PROTOCOL, "a window for no stream") }
+    val stream = streams.get(id) as Stream?
+    if stream == null { return FINE }
+    if more == 0 { return PROTOCOL }
+    stream.window += more
+    if stream.window > MOST_WINDOW { return FLOW }
+    this.notifyAll()
+    return FINE
+  }
+
+  // ---------- Streams ----------
+
+  /** One request, in a thread of its own. */
+  def serve(stream: Stream, request: Request): void {
+    val share = new HttpWire.Share(wire.store())
+    try {
+      var exchange: HttpWire.Exchange? = null
+      try {
+        exchange = HttpWire.Exchange::over(stream, client, share, request.method(), request.path(), request.headers)
+      } catch e: HttpWire.BadRequest {
+        wire.tellTurnedAway(client, e)
+        stream.refuse(e)
+        return
+      }
+      if exchange!!.asks("Expect", "100-continue") { stream.goOn() }
+      wire.answer(exchange!!, handler)
+      if exchange!!.successor != null { exchange!!.finish() }
+    } catch e: IOException {
+      // The client went away, or gave this request up.
+    } catch e: InterruptedException {
+      // The server stops.
+    } finally {
+      share.giveAll()
+      wire.discharge(raw)
+      // What is not whole must not look so; what the client still sends is of no use now.
+      try {
+        if !isGone(stream) && !(stream.isAnswered() && isOver(stream)) {
+          resetById(stream.id, if stream.isAnswered() { FINE } else { INTERNAL })
+        }
+        finished(stream)
+        giveBack()
+      } catch e: IOException { finished(stream) }
+    }
+  }
+
+  synchronized def isOver(stream: Stream): Boolean = stream.isOver
+  synchronized def isGone(stream: Stream): Boolean = stream.isGone
+
+  synchronized def finished(stream: Stream): void {
+    if stream.isDone { return }
+    stream.isDone = true
+    if streams.remove(stream.id) != null { forget(stream) }
+    running--
+    if running == 0 {
+      idle()
+      if between { limit() }
+    }
+  }
+
+  /** Called with the lock: gives back what the stream holds, and wakes who waits for it. */
+  def forget(stream: Stream): void {
+    stream.isGone = true
+    val bytes = stream.drop()
+    credit += bytes
+    this.notifyAll()
+  }
+
+  /** Called with the lock. */
+  internal def release(price: Long): void {
+    held -= price
+    wire.store().give(price)
+  }
+
+  /** The connection is over: nobody waits for it any longer. */
+  synchronized def end(): void {
+    ended = true
+    foreach stream: Stream in new ArrayList[Stream](streams.values()) { forget(stream) }
+    streams.clear()
+  }
+
+  /** Bytes of the body, or -1 at its end. */
+  internal synchronized def receive(stream: Stream, to: Byte[], from: Int, count: Int, millis: Int): Int throws IOException {
+    val until = System::nanoTime() + millis * 1000000L
+    while stream.isEmpty() {
+      if stream.isGone { throw new IOException("the client gave the request up") }
+      if stream.isOver { return -1 }
+      val left = (until - System::nanoTime()) / 1000000L
+      if left <= 0L { throw new SocketTimeoutException() }
+      pause(left)
+    }
+    val n = stream.get(to, from, count)
+    credit += n
+    return n
+  }
+
+  /** How much may go out now, at most `count`; 0 when it would have to wait. */
+  internal synchronized def allowance(stream: Stream, count: Int): Int throws IOException {
+    if stream.isGone { throw new IOException("the client gave the request up") }
+    val most = Math::min(Math::min(window, stream.window), count as Long)
+    if most <= 0L { return 0 }
+    window -= most
+    stream.window -= most
+    return most as Int
+  }
+
+  /** Waits until some may go out. */
+  internal synchronized def await(stream: Stream, millis: Int): void throws IOException {
+    val until = System::nanoTime() + millis * 1000000L
+    while !stream.isGone && (window <= 0L || stream.window <= 0L) {
+      val left = (until - System::nanoTime()) / 1000000L
+      if left <= 0L { throw new IOException("the client takes nothing") }
+      pause(left)
+    }
+  }
+
+  /** Called with the lock. */
+  def pause(millis: Long): void throws IOException {
+    try { this.wait(millis) } catch e: InterruptedException {
+      Thread::currentThread().interrupt()
+      throw new IOException("the server stops")
+    }
+  }
+
+  // ---------- Writing ----------
+
+  def greet(): void throws IOException {
+    val settings = new Byte[18]
+    setting(settings, 0, 3, STREAMS)
+    setting(settings, 6, 4, STREAM_WINDOW)
+    setting(settings, 12, 6, HttpWire::MAX_HEAD)
+    send(SETTINGS, 0, 0, settings)
+    send(WINDOW, 0, 0, bytes(CONNECTION_WINDOW - FIRST_WINDOW))
+    flush()
+  }
+
+  internal static def setting(to: Byte[], at: Int, name: Int, value: Int): void {
+    to[at + 1] = name as Byte
+    System::arraycopy(bytes(value), 0, to, at + 2, 4)
+  }
+
+  internal static def bytes(value: Int): Byte[] {
+    val out = new Byte[4]
+    for var i = 0; i < 4; i++ { out[i] = (value >> (24 - 8 * i)) as Byte }
+    return out
+  }
+
+  /** Writes one frame. */
+  def send(kind: Int, flags: Int, id: Int, content: Byte[]): void throws IOException { send(kind, flags, id, content, 0, content.length) }
+
+  def send(kind: Int, flags: Int, id: Int, content: Byte[], from: Int, count: Int): void throws IOException {
+    val head = new Byte[9]
+    head[0] = (count >> 16) as Byte
+    head[1] = (count >> 8) as Byte
+    head[2] = count as Byte
+    head[3] = kind as Byte
+    head[4] = flags as Byte
+    System::arraycopy(bytes(id), 0, head, 5, 4)
+    pen.lock()
+    try {
+      out.write(head, 0, 9)
+      out.write(content, from, count)
+    } finally { pen.unlock() }
+  }
+
+  internal def flush(): void throws IOException {
+    pen.lock()
+    try { out.flush() } finally { pen.unlock() }
+  }
+
+  /** The head of an answer. */
+  internal def sendHead(stream: Stream, status: Int, headers: Headers, ends: Boolean): void throws IOException {
+    pen.lock()
+    try {
+      if stream.isCut { throw new IOException("the request was given up") }
+      val block = new HttpHpack.Writer(!wrote)
+      wrote = true
+      block.add(":status", "" + status)
+      foreach (name, values) in headers {
+        val small = name.toLowerCase(Locale::ROOT)
+        if HOP.contains(small) { continue }
+        foreach value: String in values { block.add(small, value) }
+      }
+      val all = block.toBytes()
+      var at = Math::min(all.length, FRAME)
+      send(HEADERS, (if ends { END } else { 0 }) | (if at == all.length { WHOLE } else { 0 }), stream.id, all, 0, at)
+      while at < all.length {
+        val n = Math::min(all.length - at, FRAME)
+        send(CONTINUATION, if at + n == all.length { WHOLE } else { 0 }, stream.id, all, at, n)
+        at += n
+      }
+    } finally { pen.unlock() }
+  }
+
+  internal def sendData(stream: Stream, content: Byte[], from: Int, count: Int, ends: Boolean): void throws IOException {
+    pen.lock()
+    try {
+      if stream.isCut { throw new IOException("the request was given up") }
+      send(DATA, if ends { END } else { 0 }, stream.id, content, from, count)
+    } finally { pen.unlock() }
+  }
+
+  /** Ends a stream before its time. After this no frame of it may go out. */
+  internal def resetById(id: Int, code: Int): void throws IOException {
+    val stream = given(id)
+    pen.lock()
+    try {
+      if stream != null {
+        if stream.isCut { return }
+        stream.isCut = true
+      }
+      send(RESET, 0, id, bytes(code))
+      out.flush()
+    } finally { pen.unlock() }
+  }
+
+  synchronized def given(id: Int): Stream? {
+    val stream = streams.remove(id) as Stream?
+    if stream != null { forget(stream) }
+    if left.size() >= 2 * STREAMS { left.removeFirst() }
+    left.addLast(id)
+    return stream
+  }
+
+  def goAway(code: Int): void throws IOException {
+    val content = new Byte[8]
+    System::arraycopy(bytes(lastSeen()), 0, content, 0, 4)
+    System::arraycopy(bytes(code), 0, content, 4, 4)
+    send(GOAWAY, 0, 0, content)
+    flush()
+  }
+
+  synchronized def lastSeen(): Int = last
+
+  /** Lets the client send as much again as was taken, once that is worth a frame. */
+  internal def giveBack(): void throws IOException {
+    val bytes = earned()
+    if bytes > 0 {
+      send(WINDOW, 0, 0, HttpTwo::bytes(bytes))
+      flush()
+    }
+  }
+
+  synchronized def earned(): Int {
+    if ended || credit < CONNECTION_WINDOW / 2 { return 0 }
+    val bytes = credit
+    credit = 0
+    room += bytes
+    return bytes
+  }
+
+  /** The same for one stream. */
+  internal def giveBack(stream: Stream): void throws IOException {
+    val bytes = earned(stream)
+    if bytes == 0 { return }
+    pen.lock()
+    try { if !stream.isCut { send(WINDOW, 0, stream.id, HttpTwo::bytes(bytes)); out.flush() } } finally { pen.unlock() }
+  }
+
+  synchronized def earned(stream: Stream): Int = stream.earned(STREAM_WINDOW / 2)
+
+public:
+  /** One request on its way in, and its answer on its way out. */
+  internal final class Stream {
+    internal val two: HttpTwo
+    internal val id: Int
+    // Under the lock of `two`:
+    internal var window: Long // for what we send
+    var room: Int // for what the client sends
+    var credit: Int = 0
+    val pieces: ArrayDeque[Byte[]] = new ArrayDeque[Byte[]]()
+    var at: Int = 0 // in the first piece
+    var expected: Long = -1L
+    var received: Long = 0L
+    internal var isOver: Boolean = false // the client sent all
+    internal var isGone: Boolean = false // one side gave it up, or it is done
+    internal var isDone: Boolean = false
+    // Under the pen of `two`:
+    internal var isCut: Boolean = false
+    // Its own thread's alone:
+    var sending: Sending? = null
+
+    internal def this(two: HttpTwo, id: Int, window: Long, room: Int) {
+      this.two = two
+      this.id = id
+      this.window = window
+      this.room = room
+    }
+
+    /** What the headers promise; false when that is broken already. */
+    internal def expect(length: Long, ends: Boolean): Boolean {
+      expected = length
+      isOver = ends
+      return !ends || length <= 0L
+    }
+
+    /** Takes a piece in; an error, or FINE. */
+    internal def put(content: Byte[], cost: Int, ends: Boolean): Int {
+      if cost > room { return HttpTwo::FLOW }
+      room -= cost
+      credit += cost - content.length
+      received += content.length
+      if expected >= 0L && (received > expected || (ends && received < expected)) { return HttpTwo::PROTOCOL }
+      if content.length > 0 { pieces.addLast(content) }
+      if ends { isOver = true }
+      return HttpTwo::FINE
+    }
+
+    internal def isEmpty(): Boolean = pieces.isEmpty()
+
+    internal def get(to: Byte[], from: Int, count: Int): Int {
+      val piece = pieces.getFirst()
+      val n = Math::min(count, piece.length - at)
+      System::arraycopy(piece, at, to, from, n)
+      at += n
+      credit += n
+      if at == piece.length {
+        pieces.removeFirst()
+        at = 0
+        two.release((piece.length + HttpTwo::PIECE_COST) as Long)
+      }
+      return n
+    }
+
+    /** Throws away what nobody read; how many bytes that is. */
+    internal def drop(): Int {
+      var bytes = -at
+      foreach piece: Byte[] in pieces {
+        bytes += piece.length
+        two.release((piece.length + HttpTwo::PIECE_COST) as Long)
+      }
+      pieces.clear()
+      at = 0
+      return bytes
+    }
+
+    internal def earned(least: Int): Int {
+      if isOver || isGone || credit < least { return 0 }
+      val bytes = credit
+      credit = 0
+      room += bytes
+      return bytes
+    }
+
+    internal def isAnswered(): Boolean = sending != null && sending!!.isEnded()
+
+    internal def body(): InputStream {
+      val from = new Receiving(this)
+      return new HttpWire.Paced((millis: Int) -> from.limit(millis), from)
+    }
+
+    /** Sends the head; `length` is the body's, -1 when it is unknown. */
+    internal def answer(status: Int, headers: Headers, length: Long): OutputStream throws IOException {
+      two.sendHead(this, status, headers, length == 0L)
+      if length == 0L { two.flush() }
+      val out = new Sending(this, length)
+      sending = out
+      return out
+    }
+
+    /** Tells the client to send the body it asks about. */
+    internal def goOn(): void throws IOException {
+      two.sendHead(this, 100, new Headers(), false)
+      two.flush()
+    }
+
+    internal def refuse(e: HttpWire.BadRequest): void throws IOException {
+      val text = HttpWire::phrase(e.status()).getBytes(StandardCharsets::ISO_8859_1)
+      val headers = new Headers()
+      headers.set("Content-Type", "text/plain; charset=utf-8")
+      headers.set("Content-Length", "" + text.length)
+      answer(e.status(), headers, text.length as Long).write(text)
+    }
+
+    internal def cancel(): void { try { two.resetById(id, HttpTwo::CANCEL) } catch e: IOException { } }
+  }
+
+  /** The body of a request. */
+  final class Receiving extends InputStream {
+    val stream: Stream
+    var millis: Int = 0
+
+    internal def this(stream: Stream) { this.stream = stream }
+
+    internal def limit(millis: Int): void { this.millis = millis }
+
+  public:
+    override def read(): Int throws IOException {
+      val one = new Byte[1]
+      return if read(one, 0, 1) < 0 { -1 } else { (one[0] as Int) & 0xFF }
+    }
+
+    override def read(to: Byte[], from: Int, count: Int): Int throws IOException {
+      if count == 0 { return 0 }
+      val n = stream.two.receive(stream, to, from, count, millis)
+      stream.two.giveBack()
+      stream.two.giveBack(stream)
+      return n
+    }
+  }
+
+  /** The body of an answer, which waits when the client has no room for it. */
+  internal final class Sending extends OutputStream {
+    val stream: Stream
+    var left: Long // -1: unknown
+    var ended: Boolean
+    val pace: HttpWire.Pace = new HttpWire.Pace()
+
+    internal def this(stream: Stream, length: Long) {
+      this.stream = stream
+      this.left = length
+      this.ended = length == 0L
+    }
+
+    internal def isEnded(): Boolean = ended
+
+  public:
+    override def write(value: Int): void throws IOException {
+      val one = new Byte[1]
+      one[0] = value as Byte
+      write(one, 0, 1)
+    }
+
+    override def write(content: Byte[], from: Int, count: Int): void throws IOException {
+      val two = stream.two
+      var at = 0
+      while at < count {
+        val n = two.allowance(stream, Math::min(count - at, HttpTwo::FRAME))
+        if n == 0 {
+          two.flush() // else the client may wait for what it needs to go on
+          two.await(stream, pace.left())
+          continue
+        }
+        if pace.left() > 0 { pace.moved(n) }
+        if left > 0L { left -= n }
+        if left == 0L { ended = true }
+        two.sendData(stream, content, from + at, n, ended)
+        at += n
+      }
+      if ended { two.flush() }
+    }
+
+    override def flush(): void throws IOException { stream.two.flush() }
+
+    override def close(): void throws IOException {
+      if ended || left > 0L { return }
+      ended = true
+      stream.two.sendData(stream, new Byte[0], 0, 0, true)
+      stream.two.flush()
+    }
+  }
+}

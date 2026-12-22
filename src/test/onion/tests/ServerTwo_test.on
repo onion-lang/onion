@@ -1,0 +1,271 @@
+import {
+  java.io.DataInputStream
+  java.io.OutputStream
+  java.net.URI
+  java.net.http.HttpClient
+  java.net.http.HttpRequest
+  java.net.http.HttpResponse
+  java.nio.file.Path
+  java.security.KeyStore
+  java.security.cert.X509Certificate
+  java.util.ArrayList
+  java.util.Base64
+  java.util.List
+  java.util.concurrent.CompletableFuture
+  javax.net.ssl.SSLContext
+  javax.net.ssl.SSLSocket
+  javax.net.ssl.TrustManager
+  javax.net.ssl.X509ExtendedTrustManager
+  onion.Files
+  onion.Proc
+  onion.Server
+  onion.test.FunSuite
+  java.nio.file.Files as JFiles
+}
+
+/** Trusts everyone, whatever the name: these tests are not about certificates. */
+class Anyone extends X509ExtendedTrustManager {
+public:
+  def checkClientTrusted(chain: X509Certificate[], kind: String): void { }
+  def checkServerTrusted(chain: X509Certificate[], kind: String): void { }
+  def checkClientTrusted(chain: X509Certificate[], kind: String, socket: java.net.Socket): void { }
+  def checkServerTrusted(chain: X509Certificate[], kind: String, socket: java.net.Socket): void { }
+  def checkClientTrusted(chain: X509Certificate[], kind: String, engine: javax.net.ssl.SSLEngine): void { }
+  def checkServerTrusted(chain: X509Certificate[], kind: String, engine: javax.net.ssl.SSLEngine): void { }
+  def getAcceptedIssuers(): X509Certificate[] = new X509Certificate[0]
+}
+
+record Frame(kind: Int, flags: Int, id: Int, content: Byte[]) {
+public:
+  /** The number its last four bytes make: the reason of a reset or, for a goodbye without text, of that. */
+  def code(): Int = java.nio.ByteBuffer::wrap(content).getInt(content.length - 4)
+}
+
+/** A client that speaks in frames, so that it can also misbehave. */
+class Raw {
+  val socket: SSLSocket
+  val in: DataInputStream
+  val out: OutputStream
+public:
+  def this(context: SSLContext, port: Int) {
+    this.socket = context.getSocketFactory().createSocket("localhost", port) as SSLSocket
+    val settings = socket.getSSLParameters()
+    val names = new String[1]
+    names[0] = "h2"
+    settings.setApplicationProtocols(names)
+    socket.setSSLParameters(settings)
+    socket.setSoTimeout(10000)
+    this.in = new DataInputStream(new java.io.BufferedInputStream(socket.getInputStream()))
+    this.out = new java.io.BufferedOutputStream(socket.getOutputStream())
+    out.write("PRI * HTTP/2.0\r\n\r\nSM\r\n\r\n".getBytes())
+  }
+
+  def send(kind: Int, flags: Int, id: Int, content: List[Int]): void {
+    foreach b in [content.size >> 16, content.size >> 8, content.size, kind, flags, id >> 24, id >> 16, id >> 8, id] { out.write(b) }
+    foreach b in content { out.write(b) }
+  }
+
+  /** GET / over https, for localhost. */
+  def ask(id: Int): void { send(1, 5, id, [0x82, 0x84, 0x87, 0x41, 9] + "localhost".getBytes().toList.map { b -> b as Int }) }
+
+  def flush(): void { out.flush() }
+
+  /** The next frame of a kind, or null when the connection ends first. */
+  def next(kind: Int): Frame? {
+    try {
+      while true {
+        val length = (in.read() << 16) | in.readUnsignedShort()
+        val found = in.read()
+        val flags = in.read()
+        val id = in.readInt()
+        val content = in.readNBytes(length)
+        if found == kind { return new Frame(found, flags, id, content) }
+      }
+    } catch e: java.io.IOException { }
+    return null
+  }
+
+  def close(): void { socket.close() }
+}
+
+/** HTTP/2, which a client and `Server::startHttps` agree on by themselves. */
+class ServerTwoSpec extends FunSuite {
+  val context: SSLContext = SSLContext::getInstance("TLS")
+  val certificate: Server.Certificate = make()
+
+  def make(): Server.Certificate {
+    val anyone = new TrustManager[1]
+    anyone[0] = new Anyone()
+    context.init(null, anyone, null)
+    val dir = JFiles::createTempDirectory("onion-two")
+    val file = dir.resolve("a.p12").toString()
+    Proc::run(Path::of(System::getProperty("java.home"), "bin", "keytool").toString(), "-genkeypair", "-alias", "a", "-keyalg", "EC",
+      "-dname", "CN=localhost", "-validity", "30", "-storetype", "PKCS12", "-keystore", file, "-storepass", "secret")
+    val store = KeyStore::getInstance("PKCS12")
+    try (val in = JFiles::newInputStream(Path::of(file))) { store.load(in, "secret".toCharArray()) }
+    def write(name: String, kind: String, content: Byte[]): String {
+      val path = dir.resolve(name).toString()
+      Files::writeText(path, "-----BEGIN " + kind + "-----\n" + Base64::getMimeEncoder().encodeToString(content) + "\n-----END " + kind + "-----\n")
+      return path
+    }
+    return Server::certificate(write("a.crt", "CERTIFICATE", store.getCertificate("a").getEncoded()),
+      write("a.key", "PRIVATE KEY", store.getKey("a", "secret".toCharArray()).getEncoded()))
+  }
+
+  def serve(work: (Server.Instance, HttpClient) -> void): void {
+    val server = Server::startHttps("localhost", 0, certificate)
+    server.get("/") { req -> Server::text("hello") }
+    val client = HttpClient::newBuilder().sslContext(context).build()
+    try { work(server, client) } finally { server.stop() }
+  }
+
+  static def to(server: Server.Instance, path: String): HttpRequest.Builder =
+    HttpRequest::newBuilder(URI::create("https://localhost:" + server.port() + path))
+
+  static def send(client: HttpClient, request: HttpRequest.Builder): HttpResponse[String] =
+    client.send(request.build(), HttpResponse.BodyHandlers::ofString())
+
+  /** What the connection ends with after `work`. */
+  def goodbye(server: Server.Instance, work: (Raw) -> void): Int {
+    val raw = new Raw(context, server.port())
+    try {
+      raw.send(4, 0, 0, [])
+      try { work(raw); raw.flush() } catch e: java.io.IOException { } // it may end before all is sent
+      val last = raw.next(7)
+      return if last == null { -1 } else { last.code() }
+    } finally { raw.close() }
+  }
+
+public:
+  def this {
+    test("answers over HTTP/2: headers, cookies, bodies, and nothing at all") {
+      serve { server, client ->
+        server.post("/echo") { req -> Server::text(req.header("X-Name") + req.cookie("b") + req.query() + req.header("Host") + req.body()) }
+        server.get("/none") { req -> Server::status(204, "") }
+        val first = send(client, to(server, "/"))
+        assertEquals(first.version(), HttpClient.Version::HTTP_2)
+        assertEquals(first.body(), "hello")
+        foreach i in 1..3 { // later ones name headers by their place in the table
+          val echo = send(client, to(server, "/echo?q=1").header("X-Name", "ann").header("Cookie", "a=1; b=2")
+            .POST(HttpRequest.BodyPublishers::ofString("body" + i)))
+          assertEquals(echo.body(), "ann2q=1localhost:" + server.port() + "body" + i)
+        }
+        assertEquals(send(client, to(server, "/none")).statusCode(), 204)
+        val head = send(client, to(server, "/").method("HEAD", HttpRequest.BodyPublishers::noBody()))
+        assertEquals(head.headers().firstValue("content-length").get(), "5")
+        assertEquals(head.body(), "")
+        assertEquals(send(client, to(server, "/nowhere")).statusCode(), 404)
+      }
+    }
+
+    test("carries bodies wider than any window, both ways") {
+      serve { server, client ->
+        val big = "0123456789".repeat(500000)
+        server.post("/echo") { req -> Server::text(req.body()) }
+        server.get("/lines") { req -> Server::stream("text/plain") { out -> foreach i in 1..1000 { out.write(("line " + i + "\n").getBytes()) } } }
+        server.get("/long") { req -> Server::text("x").withHeader("X-Long", "y".repeat(40000)) }
+        assert(send(client, to(server, "/echo").POST(HttpRequest.BodyPublishers::ofString(big))).body() == big, "another body")
+        assertEquals(send(client, to(server, "/lines")).body().lines().count(), 1000L)
+        assertEquals(send(client, to(server, "/long")).headers().firstValue("x-long").get().length(), 40000)
+        server.maxBodySize(1000L)
+        assertEquals(send(client, to(server, "/echo").POST(HttpRequest.BodyPublishers::ofString("a".repeat(100000)))).statusCode(), 413)
+      }
+    }
+
+    test("one slow answer holds up no other on the same connection") {
+      serve { server, client ->
+        val gate = new java.util.concurrent.CountDownLatch(1)
+        server.get("/slow") { req -> gate.await(); Server::text("slow") }
+        send(client, to(server, "/"))
+        val slow = (1..20).toList.map { i -> client.sendAsync(to(server, "/slow").build(), HttpResponse.BodyHandlers::ofString()) }
+        assertEquals(send(client, to(server, "/")).body(), "hello")
+        gate.countDown()
+        foreach one in slow { assertEquals(one.get().body(), "slow") }
+        assertEquals(server.metrics().contains("http_connections_open 1\n"), true)
+      }
+    }
+
+    test("an answer that fails half way does not look whole") {
+      serve { server, client ->
+        val err = System::err
+        System::setErr(new java.io.PrintStream(new java.io.ByteArrayOutputStream()))
+        try {
+          server.get("/half") { req -> Server::stream("text/plain") { out -> out.write(65); out.flush(); throw new RuntimeException("no more") } }
+          intercept(java.io.IOException::class) { send(client, to(server, "/half")) }
+          assertEquals(send(client, to(server, "/")).body(), "hello")
+        } finally { System::setErr(err) }
+      }
+    }
+
+    test("ends a connection that breaks the protocol or makes work for nothing") {
+      serve { server, client ->
+        assertEquals(goodbye(server) { raw -> raw.send(0, 1, 1, [65]) }, 1)                  // data for no stream
+        assertEquals(goodbye(server) { raw -> raw.send(1, 5, 1, [0xFF, 0xFF, 0xFF]) }, 9)    // no such header
+        assertEquals(goodbye(server) { raw -> raw.ask(1); raw.ask(1) }, 5)                   // the same stream twice
+        assertEquals(goodbye(server) { raw -> foreach i in 1..2000 { raw.send(6, 0, 0, [0, 0, 0, 0, 0, 0, 0, 0]) } }, 11)
+        assertEquals(goodbye(server) { raw -> raw.send(1, 1, 1, [0x82]); foreach i in 1..200 { raw.send(9, 0, 1, []) } }, 11)
+        assertEquals(goodbye(server) { raw ->
+          foreach i in 0..<1000 { raw.ask(2 * i + 1); raw.send(3, 0, 2 * i + 1, [0, 0, 0, 8]) }
+        }, 11)
+        assertEquals(send(client, to(server, "/")).body(), "hello")
+      }
+    }
+
+    test("a client that takes nothing, or asks for too much at once, holds up nobody") {
+      serve { server, client ->
+        val raw = new Raw(context, server.port())
+        try {
+          raw.send(4, 0, 0, [0, 4, 0, 0, 0, 0]) // a window of nothing
+          foreach i in 0..<101 { raw.ask(2 * i + 1) }
+          raw.flush()
+          val refused = raw.next(3)
+          assertEquals([refused!!.id(), refused!!.code()], [201, 7])
+          assertEquals(send(client, to(server, "/")).body(), "hello")
+          raw.send(8, 0, 1, [0, 0, 0, 5]) // room for one
+          raw.flush()
+          val data = raw.next(0)
+          assertEquals(new String(data!!.content()), "hello")
+          assertEquals([data!!.id(), data!!.flags()], [1, 1])
+        } finally { raw.close() }
+      }
+    }
+
+    test("a header that unpacks to a multitude is a 431") {
+      serve { server, client ->
+        val raw = new Raw(context, server.port())
+        try {
+          raw.send(4, 0, 0, [])
+          val block = new ArrayList[Int]([0x82, 0x84, 0x87, 0x41, 1, 120, 0x40, 1, 97, 0x7F, 0xA1, 0x1E]) // x-long: 4000 bytes
+          foreach i in 1..4000 { block.add(98) }
+          foreach i in 1..5000 { block.add(0xBE) } // the same again
+          raw.send(1, 5, 1, block)
+          raw.flush()
+          val head = raw.next(1)
+          assertEquals(new String(head!!.content()).contains("431"), true)
+        } finally { raw.close() }
+      }
+    }
+
+    test("http2(false) leaves clients at HTTP/1.1") {
+      serve { server, client ->
+        server.http2(false)
+        assertEquals(send(client, to(server, "/")).version(), HttpClient.Version::HTTP_1_1)
+      }
+    }
+
+    test("stop lets the requests under way finish, and says goodbye") {
+      val begun = new java.util.concurrent.CountDownLatch(1)
+      val answer = new CompletableFuture[String]()
+      serve { server, client ->
+        server.get("/slow") { req -> begun.countDown(); Thread::sleep(300L); Server::text("whole") }
+        val asked = client.sendAsync(to(server, "/slow").build(), HttpResponse.BodyHandlers::ofString())
+        begun.await()
+        server.stop()
+        answer.complete(asked.get().body())
+      }
+      assertEquals(answer.get(), "whole")
+    }
+  }
+}
+
+new ServerTwoSpec().run()

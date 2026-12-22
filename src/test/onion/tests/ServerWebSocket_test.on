@@ -195,6 +195,7 @@ public:
         assertEquals(farewell(port, [0x09, 0x80] + mask), 1002)                            // a ping in parts
         assertEquals(farewell(port, [0x81, 0x81] + mask + [0xFF]), 1007)                   // not UTF-8
         assertEquals(farewell(port, [0x82, 0xFF, 0, 0, 0, 0, 0, 16, 0, 0] + mask), 1009)   // too long
+        assertEquals(farewell(port, [0x88, 0x83] + mask + [0x03, 0xE8, 0xFF]), 1007)       // a reason that is not UTF-8
         assertEquals(farewell(port, [0x88, 0x82] + mask + [0x03, 0xE8]), 1000)
         assertEquals(farewell(port, [0x88, 0x82] + mask + [0x03, 0xED]), 1002)             // 1005 is never sent
       }

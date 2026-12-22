@@ -2835,6 +2835,40 @@ server.files("/assets", "public")      // GET /assets/app.css は public/app.css
 - ディレクトリの外は配信しません。`..` でも、シンボリックリンクでも外には出られません。
 - `.env` のようにドットで始まる名前は 404 です。例外は `.well-known` です。
 
+`files`、`spa`、`Server::file` は、クライアントに必要な分だけを送ります。
+
+| クライアント | 返すもの |
+|---|---|
+| すでにファイルを持っている（`If-None-Match`、`If-Modified-Since`） | 中身のない 304 |
+| 一部だけを求める（`Range`）。動画の再生や `curl -C -` など | その部分の 206。該当する部分がなければ 416 |
+| 複数の部分を一度に求める | ファイル全体 |
+
+- ファイルには `ETag` と `Last-Modified` が付きます。更新時刻とサイズから作ります。
+- `Cache-Control: no-cache` も付きます。ブラウザーはファイルを保存しますが、変わったかどうかを毎回たずねます。
+- 更新時刻が 1981 年より前のファイルには、どれも付きません。再現可能なビルドは全ファイルをそうした日付にするので、
+  版を見分ける役に立たないためです。
+
+Vite のビルドのように、中身が変わると名前も変わるファイルなら、たずねる手間も省けます。
+
+```onion
+server.use { req, next ->
+  val answer = next.handle(req)
+  if req.path().startsWith("/assets/") && answer.status() == 200 {
+    answer.withHeader("Cache-Control", "public, max-age=31536000, immutable")
+  } else { answer }
+}
+```
+
+### 圧縮
+
+テキスト、JSON、スクリプト、SVG、WebAssembly は、gzip を受け取れるクライアントには圧縮して送ります。
+ファイルでも、ハンドラーの応答でも、`WebApi` でも同じです。1 KiB 未満の応答はそのまま送ります。
+
+- `server.compress(false)` で無効にできます。
+- `withHeader("Cache-Control", "no-transform")` を付けた応答は圧縮しません。1 つの応答に、秘密の値と、
+  他人が選べる文字列の両方が入る場合に使ってください。圧縮後の長さから秘密の値が推測されるおそれがあります。
+- ハンドラーが 200 に `ETag` や `Last-Modified` を付けた場合も、304 を返します。
+
 ### Request
 
 | メソッド | 返すもの |
@@ -2849,7 +2883,51 @@ server.files("/assets", "public")      // GET /assets/app.css は public/app.css
 | `cookie(name)`、`cookies()` | Cookie 1 つ（なければ null）。全 Cookie の `Map` |
 
 本文は、ハンドラを実行する前に全部読み込みます。10 MiB を超える本文には 413 を返し、ハンドラには
-渡しません。上限は `server.maxBodySize(bytes)` で変えられます。
+渡しません。上限は `server.maxBodySize(bytes)` で変えられます。1 つのパスだけなら
+`server.maxBodySize("/videos", bytes)` です。
+
+### フォームとアップロード
+
+```onion
+server.maxBodySize("/photos", 100L * 1024L * 1024L)
+server.post("/photos") { req ->
+  val form = req.form()
+  val photo = form.file("photo")
+  if photo == null { throw Server::failure(422, "no photo") }
+  photo.saveTo("photos/" + newId() + ".jpg")
+  Server::text("saved " + (form.value("title") ?: "it")).withStatus(201)
+}
+```
+
+| メソッド | 返すもの |
+|---|---|
+| `form.value(name)`、`form.values(name)`、`form.names()` | 項目の最初のテキストか null。すべてのテキスト。項目名の一覧 |
+| `form.file(name)`、`form.files(name)` | 項目の最初のファイルか null。すべてのファイル |
+| `upload.saveTo(path)` | なし。新しいファイルに書きます |
+| `upload.open()`、`upload.bytes()`、`upload.size()` | 中身のストリーム、メモリ上の中身、長さ |
+| `upload.fileName()`、`upload.contentType()` | クライアントの申告です。どちらも信用しないでください |
+
+- `req.form()` は `multipart/form-data` と `application/x-www-form-urlencoded` を読みます。ほかの形式には 415 を返します。
+- **長い本文がメモリを埋めることはありません。** 1 MiB を超える本文は一時ファイルに置き、答え終わったら
+  消します。全リクエストの合計は、ディスクの空きの半分までです。
+- `req.open()` は、どんな本文もストリームとして読みます。`req.size()` はその長さです。
+- アップロードは、自分で決めた名前で保存してください。クライアントのつけた名前には何が入るかわかりません。
+
+### 長いレスポンス
+
+`Server::stream` は本文を少しずつ書きます。全体がメモリに収まる必要はありません。
+
+```onion
+server.get("/numbers.csv") { req ->
+  Server::stream("text/csv") { out ->
+    foreach i in 1..1000000 { out.write((i + "\n").getBytes("UTF-8")) }
+  }
+}
+```
+
+- ハンドラが戻ったあとに書くので、遅いクライアントがハンドラの順番をふさぐことはありません。
+- 途中で例外が出ると、接続を切ります。クライアントは本文が欠けていると判断できます。
+- `out.flush()` は、そこまでの分をすぐに送ります。
 
 ### 停止
 
@@ -2861,13 +2939,96 @@ WebSocket は最初に閉じます。
 - この時間は、システムがプロセスを強制終了するまでの時間より短くしてください。Docker では 10 秒、
   Kubernetes では 30 秒です。
 
+### HTTPS
+
+```onion
+val server = Server::startHttps(443, Server::certificate("fullchain.pem", "privkey.pem"))
+server.redirectHttp(80)          // HTTP を HTTPS へ転送します
+server.strictTransport(300L)     // HTTPS だけを使うようブラウザに伝えます
+```
+
+- ファイルは PEM 形式です。certbot、acme.sh、mkcert が書くものをそのまま使えます。パスフレーズつきの鍵は使えません。
+- **証明書を更新しても再起動は不要です。** ファイルを 1 分ごとに確認します。新しいファイルを読めない間は、
+  古い証明書を使い続け、理由をログに書きます。
+- TLS 1.3 と、前方秘匿性のある暗号だけを使う TLS 1.2 に対応します。
+- **ブラウザは自動的に HTTP/2 を使います。** ハンドラの書き方は変わりません。1 本の接続で、同時に 100 件までの
+  リクエストを運べます。`server.http2(false)` で無効にできます。WebSocket と、暗号化しない HTTP は HTTP/1.1 のままです。
+- `redirectHttp` は、もう一方のポートのリスナーを返します。サーバーと一緒に止まります。
+- `strictTransport(seconds)` は、時間が過ぎるまで取り消せません。短い時間から始めてください。
+- `req.isSecure()` は、クライアントが HTTPS を使ったかどうかを返します。そのとき `Sessions` は Cookie に
+  `Secure` をつけます。
+- `metrics()` の `tls_certificate_expires_timestamp_seconds` で、期限が切れる前に気づけます。
+- 名前が複数あるときは `Server::certificate(...) + Server::certificate(...)` と書きます。クライアントが求めた名前の
+  証明書を使います。該当するものがなければ、最初の証明書を使います。
+
+### Let's Encrypt の証明書
+
+```onion
+val server = Server::startHttps(443, Server::letsEncrypt("you@example.com", ["example.com"], "certificates"))
+server.redirectHttp(80)          // 必須です。Let's Encrypt がここへ確認に来ます
+```
+
+サーバーが自分で証明書を取得します。残りの期間が 3 分の 1 になると更新します。
+
+- 名前は、あらかじめこのマシンを指している必要があります。80 番ポートもインターネットに開けてください。
+- 最初の証明書が届くまで、HTTPS の接続は拒否されます。ふつうは数秒です。
+- **ディレクトリ（ここでは `certificates`）は、デプロイ後も残してください。** アカウントの鍵と証明書が入っています。
+  Let's Encrypt には、同じ名前に対して 1 週間に発行できる数の上限があります。
+- 失敗すると、理由をログに書きます。15 分後に再試行し、その後は間隔を延ばします。
+- `*.example.com` のような名前は使えません。80 番ポートでは証明できないためです。
+- 呼び出すと、Let's Encrypt の利用規約に同意したことになります。
+- `Server::acme(directoryUrl, email, names, directory)` で、別の認証局を使えます。まず Let's Encrypt の
+  ステージング環境 `https://acme-staging-v02.api.letsencrypt.org/directory` で試してください。
+- 1 つの名前を複数のサーバーで受けるときは、証明書を別の方法で取得し、`Server::certificate` を使ってください。
+
+### アクセスログ
+
+`server.accessLog()` を呼ぶと、リクエストに答えるたびに [`Log`](#log-モジュール) で 1 行書きます。
+
+```text
+2026-12-22T09:25:23.120+09:00 INFO  request id=5f0c2a91b3d4e687 method=GET path=/todos/7 status=200 ms=3 bytes=41 client=127.0.0.1
+```
+
+- `ONION_LOG_FORMAT=json` なら、各行が JSON オブジェクトになります。ログ収集ツール向けです。
+- ステータスが 500 以上なら警告です。`ONION_LOG=warn` にすると、それだけが出ます。
+- ハンドラの例外は、スタックトレースと同じ `id` のついたエラー行になります。
+- `id` は `req.id()` で取れます。自分のログにもつけられます: `Log::info("paid", ["id": req.id()])`。
+  `server.behindProxy(true)` を呼んであれば、プロキシが送る `X-Request-Id` を使います。
+- `cut=true` は、レスポンスを送り終える前にクライアントがいなくなったことを表します。`refused` の行は、
+  正しいリクエストを送らなかった接続です。
+- クエリ、ヘッダ、Cookie は書きません。秘密の値を含むことがあるためです。
+
+### メトリクス
+
+`server.metrics()` は、件数と所要時間を Prometheus が読むテキストで返します。監視ツールだけが届く
+場所で配信してください。たとえば `localhost` に 2 つ目のサーバーを立てます。
+
+```onion
+Server::start("localhost", 9100).get("/metrics") { req -> Server::text(server.metrics()) }
+```
+
+| メトリクス | 意味 |
+|---|---|
+| `http_requests_total` | レスポンスの数。`method`、`route`、`status` ごと |
+| `http_request_duration_seconds` | 所要時間のヒストグラム。`method`、`route` ごと |
+| `http_requests_refused_total`、`http_requests_cut_total` | 不正または遅すぎるリクエスト、途中でいなくなったクライアント |
+| `http_requests_in_flight`、`http_requests_waiting` | いま処理中のリクエスト、`maxConcurrent` の順番待ち |
+| `http_connections_open`、`http_websockets_open` | いま開いている接続 |
+| `jvm_heap_used_bytes`、`jvm_heap_max_bytes` | メモリ |
+
+`route` は `/todos/:id` のようなルートの形なので、系列の数はルートの数に収まります。ファイルは
+`(file)`、`spa` のページは `(app)`、`handleAll` は `(other)`、それ以外は `(none)` です。
+
 ### 上限
 
 | 上限 | 超えたとき |
 |---|---|
 | 同時に動くハンドラは 64 個。`server.maxConcurrent(n)` で変えられます | 後のリクエストは順番を待ちます |
 | 開いている接続は 10,000 本 | 新しい接続を閉じます |
+| そのうち 1 クライアントあたり 2500 本。`server.maxConnectionsPerClient(n)` で変えられます | 新しい接続を閉じます |
+| リクエスト数の上限はありません。`server.limitRequests(600, 60L)` で、1 クライアントを 1 分 600 件までにできます | `Retry-After` つきの 429 |
 | リクエスト行とヘッダは合わせて 64 KiB | 431 |
+| TLS のハンドシェイクは 10 秒 | 接続を閉じます |
 | ヘッダの受信と、同じ接続での次のリクエスト待ちは 30 秒 | 408 を返すか、接続を閉じます |
 | 本文は毎秒 1000 バイト以上。ただし 1 分の猶予があります | 408 |
 | 受信中の本文の合計は、ヒープの 4 分の 1 まで | 503 |
@@ -2875,8 +3036,11 @@ WebSocket は最初に閉じます。
 
 - ハンドラがデータベースやほかのサービスを待つことが多いなら、`maxConcurrent` を増やしてください。
 - 遅いクライアントは接続を 1 本使いますが、ハンドラの順番はふさぎません。
-- HTTPS と、クライアントのアドレスごとの上限はありません。インターネットに公開するときは、
-  nginx や Caddy などのプロキシを前に置いてください。
+- 1 クライアントとは、IPv4 アドレス 1 つ、または IPv6 の /64 ネットワーク 1 つです。会社や携帯電話の
+  ネットワークは 1 つのアドレスを共有することがあるので、余裕を持たせてください。
+- `server.behindProxy(true)` のあとは、クライアントごとの接続を数えません。`limitRequests` は
+  `X-Forwarded-For` のアドレスで数えます。
+- 接続の上限は、自分で設定しないかぎり、同じマシンからの接続には適用しません。
 
 ### Response
 

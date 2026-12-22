@@ -2751,6 +2751,41 @@ server.files("/assets", "public")      // GET /assets/app.css is public/app.css
 - Nothing outside the directory is served: not through `..`, and not through a symbolic link.
 - A name that starts with a dot, such as `.env`, is a 404. `.well-known` is the exception.
 
+`files`, `spa` and `Server::file` send no more than the client needs:
+
+| The client | Gets |
+|---|---|
+| has the file already (`If-None-Match`, `If-Modified-Since`) | a 304 without the content |
+| asks for a part (`Range`), as a video player or `curl -C -` does | a 206 with that part, or a 416 if there is none |
+| asks for several parts at once | the whole file |
+
+- A file carries an `ETag` and `Last-Modified`, made from its time and size.
+- It is sent with `Cache-Control: no-cache`: a browser keeps it, but asks each time whether it changed.
+- A file dated before 1981 gets none of these. Repeatable builds give every file such a date, so it
+  says nothing about the version.
+
+For files whose name changes with their content, as in a Vite build, save even the question:
+
+```onion
+server.use { req, next ->
+  val answer = next.handle(req)
+  if req.path().startsWith("/assets/") && answer.status() == 200 {
+    answer.withHeader("Cache-Control", "public, max-age=31536000, immutable")
+  } else { answer }
+}
+```
+
+### Compression
+
+Text, JSON, scripts, SVG and WebAssembly go out as gzip to clients that take it. That holds for
+files, handlers and a `WebApi` alike. Answers under 1 KiB are sent as they are.
+
+- `server.compress(false)` turns it off.
+- `withHeader("Cache-Control", "no-transform")` leaves one answer as it is. Do that where one answer
+  holds both a secret and text that a stranger can choose: its compressed length tells something
+  about the secret.
+- A handler that sets `ETag` or `Last-Modified` on a 200 gets the 304 as well.
+
 ### Request
 
 | Method | Returns |
@@ -2765,7 +2800,51 @@ server.files("/assets", "public")      // GET /assets/app.css is public/app.css
 | `cookie(name)`, `cookies()` | one cookie or null; all of them as a `Map` |
 
 The body is read in full before the handler runs. A body over 10 MiB is a 413 and reaches no
-handler. `server.maxBodySize(bytes)` changes the limit.
+handler. `server.maxBodySize(bytes)` changes the limit, and `server.maxBodySize("/videos", bytes)` that
+of one path.
+
+### Forms and uploads
+
+```onion
+server.maxBodySize("/photos", 100L * 1024L * 1024L)
+server.post("/photos") { req ->
+  val form = req.form()
+  val photo = form.file("photo")
+  if photo == null { throw Server::failure(422, "no photo") }
+  photo.saveTo("photos/" + newId() + ".jpg")
+  Server::text("saved " + (form.value("title") ?: "it")).withStatus(201)
+}
+```
+
+| Method | Returns |
+|---|---|
+| `form.value(name)`, `form.values(name)`, `form.names()` | the first text of a field or null; all of them; the fields' names |
+| `form.file(name)`, `form.files(name)` | the first file of a field or null; all of them |
+| `upload.saveTo(path)` | nothing; writes a new file |
+| `upload.open()`, `upload.bytes()`, `upload.size()` | the content as a stream or in memory; its length |
+| `upload.fileName()`, `upload.contentType()` | what the client says. Do not trust either |
+
+- `req.form()` reads `multipart/form-data` and `application/x-www-form-urlencoded`. Anything else is a 415.
+- **A long body does not fill the memory.** Over 1 MiB it waits in a temporary file, which is deleted
+  once the request is answered. The files of all requests take at most half of the free disk space.
+- `req.open()` reads any body as a stream, and `req.size()` is its length.
+- Save an upload under a name you chose. The client's name may be anything.
+
+### Long answers
+
+`Server::stream` writes a body bit by bit, so it never has to fit in memory:
+
+```onion
+server.get("/numbers.csv") { req ->
+  Server::stream("text/csv") { out ->
+    foreach i in 1..1000000 { out.write((i + "\n").getBytes("UTF-8")) }
+  }
+}
+```
+
+- It is written after the handler returned, so a slow client takes no handler's turn.
+- If it throws, the connection is cut. The client can then tell that the body is not whole.
+- `out.flush()` sends what there is so far.
 
 ### Stopping
 
@@ -2777,13 +2856,95 @@ Feeds and WebSockets are closed first.
 - Keep the time below what the system allows before it kills the process: 10 seconds under
   Docker, 30 under Kubernetes.
 
+### HTTPS
+
+```onion
+val server = Server::startHttps(443, Server::certificate("fullchain.pem", "privkey.pem"))
+server.redirectHttp(80)          // sends plain HTTP to HTTPS
+server.strictTransport(300L)     // tells browsers to use HTTPS only
+```
+
+- The files are PEM, as certbot, acme.sh and mkcert write them. A key with a passphrase is refused.
+- **A renewed certificate needs no restart.** The files are looked at every minute. While the new
+  ones cannot be read, the old certificate stays, and the log says why.
+- It speaks TLS 1.3, and TLS 1.2 with ciphers that have forward secrecy.
+- **Browsers use HTTP/2 by themselves**, and nothing changes for your handlers. One connection carries up to 100
+  requests at once. `server.http2(false)` turns it off. WebSockets, and plain HTTP, stay on HTTP/1.1.
+- `redirectHttp` returns the listener on the other port, which stops with the server.
+- `strictTransport(seconds)` cannot be taken back until the time is over. Start with a short one.
+- `req.isSecure()` tells whether the client used HTTPS, and `Sessions` then marks its cookie `Secure`.
+- `metrics()` has `tls_certificate_expires_timestamp_seconds`, to be warned before it ends.
+- Several names: `Server::certificate(...) + Server::certificate(...)`. Each client gets the certificate
+  for the name it asks for, and the first one if there is none.
+
+### Certificates from Let's Encrypt
+
+```onion
+val server = Server::startHttps(443, Server::letsEncrypt("you@example.com", ["example.com"], "certificates"))
+server.redirectHttp(80)          // needed: Let's Encrypt looks here for the proof
+```
+
+The server gets the certificate by itself, and renews it when a third of its time is left.
+
+- The names must already lead to this machine, and port 80 must be open to the internet.
+- Until the first certificate is there, some seconds as a rule, HTTPS connections are refused.
+- **Keep the directory**, here `certificates`, from one deployment to the next. It holds the account's
+  key and the certificate, and Let's Encrypt limits how many it gives for the same names in a week.
+- When it fails, the log says why. It tries again after 15 minutes, then less and less often.
+- A name with a star (`*.example.com`) is refused: port 80 cannot prove it.
+- Calling this accepts the terms of Let's Encrypt.
+- `Server::acme(directoryUrl, email, names, directory)` uses another authority. Try yours first with
+  Let's Encrypt's staging one, `https://acme-staging-v02.api.letsencrypt.org/directory`.
+- With several servers behind one name, get the certificate elsewhere, and use `Server::certificate`.
+
+### Access log
+
+`server.accessLog()` writes a line through [`Log`](#log-module) for every request, once it is answered:
+
+```text
+2026-12-22T09:25:23.120+09:00 INFO  request id=5f0c2a91b3d4e687 method=GET path=/todos/7 status=200 ms=3 bytes=41 client=127.0.0.1
+```
+
+- `ONION_LOG_FORMAT=json` makes each line a JSON object, for a log collector.
+- A status of 500 or more is a warning, so `ONION_LOG=warn` shows only those.
+- An exception from a handler is an error line with its stack trace and the same `id`.
+- `req.id()` gives the `id`, to put on your own lines: `Log::info("paid", ["id": req.id()])`. After
+  `server.behindProxy(true)` it is the proxy's `X-Request-Id`, if there is one.
+- `cut=true` means that the client was gone before the answer was out. A `refused` line is a
+  connection that sent no valid request.
+- The query, the headers and the cookies are left out, since they may hold secrets.
+
+### Metrics
+
+`server.metrics()` returns counts and timings as the text Prometheus reads. Serve it where only
+your monitoring can reach it, such as a second server on `localhost`:
+
+```onion
+Server::start("localhost", 9100).get("/metrics") { req -> Server::text(server.metrics()) }
+```
+
+| Metric | Says |
+|---|---|
+| `http_requests_total` | answers, by `method`, `route` and `status` |
+| `http_request_duration_seconds` | a histogram of how long they took, by `method` and `route` |
+| `http_requests_refused_total`, `http_requests_cut_total` | malformed or slow requests; clients gone too early |
+| `http_requests_in_flight`, `http_requests_waiting` | requests now; those waiting for `maxConcurrent` |
+| `http_connections_open`, `http_websockets_open` | connections now |
+| `jvm_heap_used_bytes`, `jvm_heap_max_bytes` | memory |
+
+`route` is the route's pattern, such as `/todos/:id`, so there are never more series than routes.
+Files are `(file)`, the pages of `spa` `(app)`, `handleAll` `(other)`, and everything else `(none)`.
+
 ### Limits
 
 | Limit | What happens past it |
 |---|---|
 | 64 handlers at once; `server.maxConcurrent(n)` changes it | further requests wait their turn |
 | 10,000 open connections | a new one is closed |
+| 2500 of them for one client; `server.maxConnectionsPerClient(n)` changes it | a new one is closed |
+| no limit on requests; `server.limitRequests(600, 60L)` allows a client 600 a minute | 429 with `Retry-After` |
 | 64 KiB of request line and headers | 431 |
+| 10 s for the TLS handshake | the connection is closed |
 | 30 s for the headers, and between requests on one connection | 408, or the connection is closed |
 | a body that arrives slower than 1000 bytes a second, after a minute's grace | 408 |
 | request bodies being received that fill a quarter of the heap | 503 |
@@ -2791,8 +2952,11 @@ Feeds and WebSockets are closed first.
 
 - Raise `maxConcurrent` when handlers mostly wait for a database or another service.
 - A slow client holds a connection, but never a handler's turn.
-- There is no HTTPS, and no limit per client address. On the open internet, put a proxy such as
-  nginx or Caddy in front.
+- A client is an IPv4 address, or an IPv6 /64 network. An office or a phone network may share one
+  address, so leave some room.
+- After `server.behindProxy(true)`, connections are not counted by client, and `limitRequests` goes
+  by `X-Forwarded-For`.
+- The limit on connections spares this machine itself, unless you set it.
 
 ### Response
 

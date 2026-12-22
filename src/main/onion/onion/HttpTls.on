@@ -1,0 +1,292 @@
+module onion
+
+import {
+  java.io.ByteArrayInputStream
+  java.io.ByteArrayOutputStream
+  java.io.IOException
+  java.net.Socket
+  java.nio.charset.StandardCharsets
+  java.nio.file.Path
+  java.security.GeneralSecurityException
+  java.security.KeyFactory
+  java.security.Principal
+  java.security.PrivateKey
+  java.security.PublicKey
+  java.security.Signature
+  java.security.cert.CertificateFactory
+  java.security.cert.X509Certificate
+  java.security.spec.PKCS8EncodedKeySpec
+  java.util.ArrayList
+  java.util.Base64
+  java.util.List
+  java.util.regex.Pattern
+  java.util.concurrent.ConcurrentHashMap
+  java.util.concurrent.atomic.AtomicLong
+  javax.net.ssl.ExtendedSSLSession
+  javax.net.ssl.KeyManager
+  javax.net.ssl.SNIHostName
+  javax.net.ssl.SNIServerName
+  javax.net.ssl.SSLContext
+  javax.net.ssl.SSLSocket
+  javax.net.ssl.X509ExtendedKeyManager
+  java.nio.file.Files as JFiles
+}
+
+/** What HTTPS needs around a connection: PEM files, and TLS as it should be spoken today. */
+internal final class HttpTls {
+  static val PEM: Pattern = re"-----BEGIN ([A-Z0-9 ]+)-----([^-]*)-----END \1-----"
+
+  static val COUNT: AtomicLong = new AtomicLong()
+
+  internal val chain: List[X509Certificate]
+  internal val key: PrivateKey
+  internal val alias: String = "" + COUNT.incrementAndGet()
+
+  internal def this(chain: List[X509Certificate], key: PrivateKey) {
+    this.chain = chain
+    this.key = key
+  }
+
+public:
+  /** The certificate that names the server; those after it say who vouches for it. */
+  internal def leaf(): X509Certificate = chain[0]
+
+  internal static def load(chainFile: Path, keyFile: Path): HttpTls throws IOException {
+    val chain = new ArrayList[X509Certificate]()
+    try {
+      foreach block in blocks(chainFile) {
+        val kind = block.getKey()
+        val content = block.getValue()
+        if kind == "CERTIFICATE" {
+          chain.add(CertificateFactory::getInstance("X.509").generateCertificate(new ByteArrayInputStream(content)) as X509Certificate)
+        }
+      }
+    } catch e: GeneralSecurityException {
+      throw new IllegalArgumentException("Server::certificate: cannot read " + chainFile + " (" + e.getMessage() + ")", e)
+    }
+    if chain.isEmpty() { throw new IllegalArgumentException("Server::certificate: no certificate in " + chainFile) }
+    return new HttpTls(chain, keyOf(keyFile, chain[0].getPublicKey()))
+  }
+
+  /** Whether the certificate is for this host name. */
+  internal def names(host: String): Boolean {
+    val all: java.util.Collection[List[?]]? = leaf().getSubjectAlternativeNames()
+    if all == null { return false }
+    foreach one: List[?] in all {
+      if (one.get(0) as Object) != (2 as Object) { continue } // 2: a DNS name
+      val name = ("" + one.get(1)).toLowerCase(java.util.Locale::ROOT)
+      if name == host { return true }
+      // A star stands for one label: *.example.com is www.example.com, but not a.b.example.com.
+      val dot = host.indexOf(".")
+      if name.startsWith("*.") && dot > 0 && host.substring(dot) == name.substring(1) { return true }
+    }
+    return false
+  }
+
+  /** The connection with TLS on it, before the handshake. */
+  internal static def over(context: SSLContext, client: Socket, two: Boolean): SSLSocket throws IOException {
+    val secure = context.getSocketFactory().createSocket(client, null as java.io.InputStream, true) as SSLSocket
+    val settings = secure.getSSLParameters()
+    settings.setProtocols(toArray(["TLSv1.3", "TLSv1.2"]))
+    settings.setCipherSuites(toArray(settings.getCipherSuites().toList.filter { suite -> isModern(suite) }))
+    settings.setUseCipherSuitesOrder(true)
+    settings.setApplicationProtocols(toArray(if two { ["h2", "http/1.1"] } else { ["http/1.1"] }))
+    secure.setSSLParameters(settings)
+    return secure
+  }
+
+  /** TLS with whatever certificates `current` gives at the time of each handshake. */
+  internal static def contextOf(current: () -> List[HttpTls]): SSLContext {
+    // Else a client of TLS 1.2 may ask for a new handshake as often as it likes, each costly.
+    val renegotiation = "jdk.tls.rejectClientInitiatedRenegotiation"
+    if System::getProperty(renegotiation) == null { System::setProperty(renegotiation, "true") }
+    val context = SSLContext::getInstance("TLS")
+    val keys = new KeyManager[1]
+    keys[0] = new Keys(current)
+    context.init(keys, null, null)
+    return context
+  }
+
+  /** Chooses the certificate by the name the client asks for (SNI). */
+  internal final class Keys extends X509ExtendedKeyManager {
+    val current: () -> List[HttpTls]
+    // The JDK asks for the chain and the key later, when a renewal may have come between.
+    val chosen: ConcurrentHashMap[String, HttpTls] = new ConcurrentHashMap[String, HttpTls]()
+
+    internal def this(current: () -> List[HttpTls]) { this.current = current }
+
+  public:
+    override def chooseServerAlias(keyType: String, issuers: Principal[], socket: Socket): String {
+      val all = current()
+      if all.isEmpty() { return null }
+      val host = hostOf(socket)
+      var fitting = if host == null { [all[0]] } else { all.filter { one -> one.names(host) } }
+      if fitting.isEmpty() { fitting = [all[0]] }
+      foreach one: HttpTls in fitting {
+        if one.leaf().getPublicKey().getAlgorithm() == keyType {
+          chosen.put(one.alias, one)
+          return one.alias
+        }
+      }
+      return null // the JDK asks again for another type of key
+    }
+
+    override def getCertificateChain(alias: String): X509Certificate[] {
+      val one: HttpTls? = chosen.get(alias)
+      return if one == null { null } else { one.chain.toArray(new X509Certificate[0]) }
+    }
+
+    override def getPrivateKey(alias: String): PrivateKey {
+      val one: HttpTls? = chosen.get(alias)
+      return if one == null { null } else { one.key }
+    }
+
+    override def getServerAliases(keyType: String, issuers: Principal[]): String[] = null
+    override def getClientAliases(keyType: String, issuers: Principal[]): String[] = null
+    override def chooseClientAlias(keyType: String[], issuers: Principal[], socket: Socket): String = null
+
+  private:
+    static def hostOf(socket: Socket): String? {
+      if !(socket is SSLSocket) { return null }
+      val session: Object? = (socket as SSLSocket).getHandshakeSession()
+      if session == null || !(session is ExtendedSSLSession) { return null }
+      foreach name: SNIServerName in (session as ExtendedSSLSession).getRequestedServerNames() {
+        if name is SNIHostName { return (name as SNIHostName).getAsciiName().toLowerCase(java.util.Locale::ROOT) }
+      }
+      return null
+    }
+  }
+
+  /** Where a certificate comes from, now and when it is renewed. */
+  internal interface Source {
+    /** The certificate of now, or null while there is none. */
+    def current(): HttpTls?
+
+    /** Looks for a newer one. */
+    def refresh(): void
+  }
+
+  /** A pair of PEM files, which something else renews. */
+  internal final class Files conforms Source {
+    val chainFile: Path
+    val keyFile: Path
+    volatile var pair: HttpTls
+    var stamp: String // under the lock of this
+    volatile var looked: Long = System::nanoTime()
+
+    internal def this(chainFile: Path, keyFile: Path) {
+      this.chainFile = chainFile
+      this.keyFile = keyFile
+      this.stamp = stampOf()
+      this.pair = HttpTls::load(chainFile, keyFile)
+    }
+
+  public:
+    def current(): HttpTls? {
+      if System::nanoTime() - looked > 60000000000L { refresh() }
+      return pair
+    }
+
+    synchronized def refresh(): void {
+      looked = System::nanoTime()
+      try {
+        val now = stampOf()
+        if now == stamp { return }
+        // Both files change, one after the other: until they fit, the old pair stays.
+        this.pair = HttpTls::load(chainFile, keyFile)
+        this.stamp = now
+        Log::info("certificate renewed", ["file": chainFile.toString(), "until": pair.leaf().getNotAfter().toInstant().toString()])
+      } catch e: Exception {
+        Log::warn("certificate not renewed", ["file": chainFile.toString(), "reason": "" + e.getMessage()])
+      }
+    }
+
+    override def toString(): String = chainFile.toString()
+
+  private:
+    def stampOf(): String throws IOException =
+      JFiles::getLastModifiedTime(chainFile) + " " + JFiles::size(chainFile) + " " + JFiles::getLastModifiedTime(keyFile) + " " + JFiles::size(keyFile)
+  }
+
+private:
+  /** Forward secrecy, and encryption that authenticates: what TLS 1.3 has, and the best of 1.2. */
+  static def isModern(suite: String): Boolean =
+    suite.startsWith("TLS_AES_") || suite.startsWith("TLS_CHACHA20_") ||
+      (suite.startsWith("TLS_ECDHE_") && (suite.contains("_GCM_") || suite.contains("_CHACHA20_")))
+
+  static def toArray(texts: List[String]): String[] = texts.toArray(new String[0])
+
+  /** The parts of a PEM file: what each is, and its bytes. */
+  static def blocks(file: Path): List[java.util.Map.Entry[String, Byte[]]] throws IOException {
+    val out = new ArrayList[java.util.Map.Entry[String, Byte[]]]()
+    val found = PEM.matcher(new String(JFiles::readAllBytes(file), StandardCharsets::ISO_8859_1))
+    while found.find() {
+      val content = if found.group(2).contains(":") { new Byte[0] } else { Base64::getMimeDecoder().decode(found.group(2)) }
+      out.add(java.util.Map::entry(found.group(1), content))
+    }
+    return out
+  }
+
+  static def keyOf(file: Path, open: PublicKey): PrivateKey throws IOException {
+    foreach block in blocks(file) {
+      val kind = block.getKey()
+      val content = block.getValue()
+      if !kind.endsWith("PRIVATE KEY") { continue }
+      if kind == "ENCRYPTED PRIVATE KEY" || content.length == 0 {
+        throw new IllegalArgumentException("Server::certificate: the key in " + file + " has a passphrase; remove it with `openssl pkey`")
+      }
+      try {
+        val standard = if kind == "PRIVATE KEY" { content } else { wrapped(content, open) }
+        val key = KeyFactory::getInstance(open.getAlgorithm()).generatePrivate(new PKCS8EncodedKeySpec(standard))
+        if belongs(key, open) { return key }
+      } catch e: GeneralSecurityException {
+        throw new IllegalArgumentException("Server::certificate: cannot read the key in " + file + " (" + e.getMessage() + ")", e)
+      }
+      throw new IllegalArgumentException("Server::certificate: the key in " + file + " is not the certificate's")
+    }
+    throw new IllegalArgumentException("Server::certificate: no private key in " + file)
+  }
+
+  /**
+   * An `RSA PRIVATE KEY` or `EC PRIVATE KEY` as PKCS #8, the only form the JDK reads. That is
+   * the key with the name of its algorithm before it, which the public key has as well.
+   */
+  static def wrapped(key: Byte[], open: PublicKey): Byte[] {
+    val whole = open.getEncoded() // SEQUENCE { algorithm, key }
+    val start = if (whole[1] as Int) >= 0 { 2 } else { 2 + ((whole[1] as Int) & 0x7F) }
+    val algorithm = java.util.Arrays::copyOfRange(whole, start, start + 2 + (whole[start + 1] as Int))
+    val inner = new ByteArrayOutputStream()
+    inner.write(2); inner.write(1); inner.write(0) // the version, 0
+    inner.write(algorithm, 0, algorithm.length)
+    val octets = der(4, key)
+    inner.write(octets, 0, octets.length)
+    return der(0x30, inner.toByteArray())
+  }
+
+  internal static def der(tag: Int, content: Byte[]): Byte[] {
+    val out = new ByteArrayOutputStream()
+    out.write(tag)
+    val n = content.length
+    if n < 128 { out.write(n) }
+    else if n < 256 { out.write(0x81); out.write(n) }
+    else { out.write(0x82); out.write(n >> 8); out.write(n) }
+    out.write(content, 0, n)
+    return out.toByteArray()
+  }
+
+  static def belongs(key: PrivateKey, open: PublicKey): Boolean throws GeneralSecurityException {
+    val name = select open.getAlgorithm() {
+      case "RSA": "SHA256withRSA"
+      case "EC": "SHA256withECDSA"
+      else: open.getAlgorithm()
+    }
+    val text = "onion".getBytes(StandardCharsets::UTF_8)
+    val signer = Signature::getInstance(name)
+    signer.initSign(key)
+    signer.update(text)
+    val checker = Signature::getInstance(name)
+    checker.initVerify(open)
+    checker.update(text)
+    return checker.verify(signer.sign())
+  }
+}

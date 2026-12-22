@@ -1,0 +1,315 @@
+import {
+  java.math.BigInteger
+  java.net.Socket
+  java.net.URI
+  java.net.http.HttpClient
+  java.net.http.HttpRequest
+  java.net.http.HttpResponse
+  java.nio.file.Path
+  java.security.AlgorithmParameters
+  java.security.KeyFactory
+  java.security.KeyStore
+  java.security.MessageDigest
+  java.security.Signature
+  java.security.cert.X509Certificate
+  java.security.spec.ECGenParameterSpec
+  java.security.spec.ECParameterSpec
+  java.security.spec.ECPoint
+  java.security.spec.ECPublicKeySpec
+  java.util.Base64
+  java.util.Map
+  java.util.concurrent.ConcurrentHashMap
+  java.util.concurrent.atomic.AtomicInteger
+  java.util.concurrent.atomic.AtomicReference
+  javax.net.ssl.SNIHostName
+  javax.net.ssl.SSLContext
+  javax.net.ssl.SSLSocket
+  javax.net.ssl.TrustManager
+  javax.net.ssl.TrustManagerFactory
+  javax.net.ssl.X509TrustManager
+  onion.Files
+  onion.Json
+  onion.Proc
+  onion.Server
+  onion.Sessions
+  onion.test.FunSuite
+  java.nio.file.Files as JFiles
+}
+
+/** For tests that only look at which certificate comes. */
+class Trusting conforms X509TrustManager {
+public:
+  def checkClientTrusted(chain: X509Certificate[], kind: String): void { }
+  def checkServerTrusted(chain: X509Certificate[], kind: String): void { }
+  def getAcceptedIssuers(): X509Certificate[] = new X509Certificate[0]
+}
+
+/** `Server::startHttps`: certificates from PEM files, renewed ones, and what plain HTTP is told. */
+class ServerHttpsSpec extends FunSuite {
+  val dir: Path = JFiles::createTempDirectory("onion-https")
+  val keytool: String = Path::of(System::getProperty("java.home"), "bin", "keytool").toString()
+
+  /** Writes `name.crt` and `name.key`, and returns the store that trusts them. */
+  def make(name: String, algorithm: String): KeyStore = make(name, algorithm, "localhost")
+
+  /** The certificate is an authority's, too, so that it can sign others. */
+  def make(name: String, algorithm: String, host: String): KeyStore {
+    val file = dir.resolve(name + ".p12").toString()
+    Proc::run(keytool, "-genkeypair", "-alias", "a", "-keyalg", algorithm,
+      "-dname", "CN=" + host, "-ext", "san=dns:" + host, "-ext", "bc=ca:true", "-validity", "30", "-storetype", "PKCS12", "-keystore", file, "-storepass", "secret")
+    val store = KeyStore::getInstance("PKCS12")
+    try (val in = JFiles::newInputStream(Path::of(file))) { store.load(in, "secret".toCharArray()) }
+    write(name + ".crt", "CERTIFICATE", store.getCertificate("a").getEncoded())
+    write(name + ".key", "PRIVATE KEY", store.getKey("a", "secret".toCharArray()).getEncoded())
+    return store
+  }
+
+  def write(name: String, kind: String, content: Byte[]): void {
+    Files::writeText(dir.resolve(name).toString(), "-----BEGIN " + kind + "-----\n" +
+      Base64::getMimeEncoder().encodeToString(content) + "\n-----END " + kind + "-----\n")
+  }
+
+  def load(certificate: String, key: String): Server.Certificate =
+    Server::certificate(dir.resolve(certificate).toString(), dir.resolve(key).toString())
+
+  /** A client that trusts one certificate only, and follows no redirect. */
+  static def client(store: KeyStore): HttpClient {
+    val certificates = KeyStore::getInstance("PKCS12")
+    certificates.load(null as java.io.InputStream, new Char[0])
+    certificates.setCertificateEntry("a", store.getCertificate("a"))
+    val trust = TrustManagerFactory::getInstance(TrustManagerFactory::getDefaultAlgorithm())
+    trust.init(certificates)
+    val context = SSLContext::getInstance("TLS")
+    context.init(null, trust.getTrustManagers(), null)
+    return HttpClient::newBuilder().sslContext(context).build()
+  }
+
+  static def get(client: HttpClient, address: String): HttpResponse[String] =
+    client.send(HttpRequest::newBuilder(URI::create(address)).build(), HttpResponse.BodyHandlers::ofString())
+
+  /** The name on the certificate that a client asking for `host` is shown. */
+  static def shown(port: Int, host: String): String {
+    val anyone = new TrustManager[1]
+    anyone[0] = new Trusting()
+    val context = SSLContext::getInstance("TLS")
+    context.init(null, anyone, null)
+    try (val socket = context.getSocketFactory().createSocket("localhost", port) as SSLSocket) {
+      val wishes = socket.getSSLParameters()
+      wishes.setServerNames([new SNIHostName(host)])
+      socket.setSSLParameters(wishes)
+      socket.startHandshake()
+      return (socket.getSession().getPeerCertificates()[0] as X509Certificate).getSubjectX500Principal().getName()
+    }
+  }
+
+  static def decoded(text: Object?): Byte[] = Base64::getUrlDecoder().decode("" + text)
+
+  /**
+   * A small ACME authority, which signs with the key in `rsa.p12`. It checks each signature,
+   * turns the first nonce down, and goes to `localhost:port()` for the proof.
+   */
+  def authority(port: () -> Int, orders: AtomicInteger): Server.Instance {
+    val server = Server::start("localhost", 0)
+    val root = "http://localhost:" + server.port()
+    val nonces = new AtomicInteger()
+    val turnedDown = new AtomicInteger()
+    val account = new AtomicReference[Map[String, Object]]()
+    val state = new ConcurrentHashMap[String, String]()
+    state.put("proof", "pending")
+
+    def answer(code: Int, body: String): Server.Response =
+      Server::status(code, body).withHeader("Replay-Nonce", "n" + nonces.incrementAndGet())
+
+    /** The payload, once the signature is found to be the account's. */
+    def opened(req: Server.Request): String {
+      val sent = Json::parse(req.body()) as Map[String, Object]
+      val head = Json::parse(new String(decoded(sent["protected"]))) as Map[String, Object]
+      if head["jwk"] != null { account.set(head["jwk"] as Map[String, Object]) }
+      val parameters = AlgorithmParameters::getInstance("EC")
+      parameters.init(new ECGenParameterSpec("secp256r1"))
+      val point = new ECPoint(new BigInteger(1, decoded(account.get()["x"])), new BigInteger(1, decoded(account.get()["y"])))
+      val check = Signature::getInstance("SHA256withECDSAinP1363Format")
+      check.initVerify(KeyFactory::getInstance("EC").generatePublic(
+        new ECPublicKeySpec(point, parameters.getParameterSpec(ECParameterSpec::class))))
+      check.update((sent["protected"] + "." + sent["payload"]).getBytes())
+      if !check.verify(decoded(sent["signature"])) { throw Server::failure(400, "bad signature") }
+      if head["url"] != root + req.path() { throw Server::failure(400, "bad url") }
+      return new String(decoded(sent["payload"]))
+    }
+
+    server.get("/directory") { req ->
+      Server::json(Json::stringify(["newNonce": root + "/nonce", "newAccount": root + "/account", "newOrder": root + "/order"]))
+    }
+    server.get("/nonce") { req -> answer(200, "") }
+    server.post("/account") { req ->
+      opened(req)
+      if turnedDown.incrementAndGet() == 1 {
+        answer(400, "{\"type\":\"urn:ietf:params:acme:error:badNonce\",\"detail\":\"old\"}")
+      } else { answer(201, "{}").withHeader("Location", root + "/account/1") }
+    }
+    server.post("/order") { req ->
+      opened(req)
+      orders.incrementAndGet()
+      answer(201, Json::stringify(["status": "pending", "authorizations": [root + "/name"], "finalize": root + "/finalize"]))
+        .withHeader("Location", root + "/order/1")
+    }
+    server.post("/name") { req ->
+      opened(req)
+      answer(200, Json::stringify(["status": state["proof"],
+        "challenges": [["type": "http-01", "url": root + "/visit", "token": "tok", "error": ["detail": "nobody there"]]]]))
+    }
+    server.post("/visit") { req ->
+      opened(req)
+      val jwk = account.get()
+      val members = "{\"crv\":\"P-256\",\"kty\":\"EC\",\"x\":\"" + jwk["x"] + "\",\"y\":\"" + jwk["y"] + "\"}"
+      val print = Base64::getUrlEncoder().withoutPadding().encodeToString(MessageDigest::getInstance("SHA-256").digest(members.getBytes()))
+      val found = get(HttpClient::newHttpClient(), "http://localhost:" + port() + "/.well-known/acme-challenge/tok").body()
+      state.put("proof", if found == "tok." + print { "valid" } else { "invalid" })
+      answer(200, "{}")
+    }
+    server.post("/finalize") { req ->
+      val csr = decoded((Json::parse(opened(req)) as Map[String, Object])["csr"])
+      write("wanted.csr", "CERTIFICATE REQUEST", csr)
+      Proc::run(keytool, "-gencert", "-alias", "a", "-keystore", dir.resolve("rsa.p12").toString(), "-storepass", "secret", "-rfc",
+        "-dname", "CN=localhost", "-ext", "honored=all", "-validity", "30", "-infile", dir.resolve("wanted.csr").toString(), "-outfile", dir.resolve("made.pem").toString())
+      answer(200, "{\"status\":\"processing\"}")
+    }
+    server.post("/order/1") { req -> opened(req); answer(200, Json::stringify(["status": "valid", "certificate": root + "/chain"])) }
+    server.post("/chain") { req -> opened(req); answer(200, Files::readText(dir.resolve("made.pem").toString())) }
+    return server
+  }
+
+  def waitFor(certificate: Server.Certificate): void {
+    for var i = 0; i < 300 && certificate.expiresAt() == 0L; i++ { Thread::sleep(100L) }
+    assert(certificate.expiresAt() > System::currentTimeMillis(), "no certificate")
+  }
+
+public:
+  def this {
+    val rsa = make("rsa", "RSA")
+    val ec = make("ec", "EC")
+
+    test("answers over HTTPS, and knows that it does") {
+      foreach (name, store) in ["rsa": rsa, "ec": ec] {
+        val server = Server::startHttps("localhost", 0, load(name + ".crt", name + ".key")).strictTransport(300L)
+        val logins = new Sessions[String]()
+        server.get("/") { req -> logins.start(req, "ali"); Server::text("" + req.isSecure()) }
+        try {
+          val answer = get(client(store), "https://localhost:" + server.port() + "/")
+          assertEquals(answer.body(), "true")
+          assertEquals(answer.headers().firstValue("Strict-Transport-Security").get(), "max-age=300")
+          assert(answer.headers().firstValue("Set-Cookie").get().contains("Secure"))
+        } finally { server.stop() }
+      }
+    }
+
+    test("a renewed certificate is used without a restart, and a broken one is not") {
+      def put(name: String): void {
+        foreach end in [".crt", ".key"] {
+          JFiles::copy(dir.resolve(name + end), dir.resolve("live" + end), java.nio.file.StandardCopyOption::REPLACE_EXISTING)
+        }
+      }
+      put("rsa")
+      val certificate = load("live.crt", "live.key")
+      val server = Server::startHttps("localhost", 0, certificate)
+      server.get("/") { req -> Server::text("hi") }
+      val err = System::err
+      System::setErr(new java.io.PrintStream(new java.io.ByteArrayOutputStream()))
+      try {
+        val address = "https://localhost:" + server.port() + "/"
+        assertEquals(get(client(rsa), address).body(), "hi")
+        put("ec")
+        certificate.refresh()
+        assertEquals(get(client(ec), address).body(), "hi")
+        Files::writeText(dir.resolve("live.crt").toString(), "nothing")
+        certificate.refresh()
+        assertEquals(get(client(ec), address).body(), "hi")
+      } finally {
+        System::setErr(err)
+        server.stop()
+      }
+    }
+
+    test("says what is wrong with the files") {
+      foreach (key, reason) in ["ec.key": "cannot read the key", "rsa.crt": "no private key"] {
+        val e = intercept(IllegalArgumentException::class) { load("rsa.crt", key) }
+        assert(e.getMessage().contains(reason), e.getMessage())
+      }
+      make("other", "RSA")
+      assert(intercept(IllegalArgumentException::class) { load("rsa.crt", "other.key") }.getMessage().contains("not the certificate's"))
+      assert(intercept(IllegalArgumentException::class) { load("rsa.key", "rsa.key") }.getMessage().contains("no certificate"))
+      intercept(java.nio.file.NoSuchFileException::class) { load("none.crt", "rsa.key") }
+    }
+
+    test("redirectHttp sends plain HTTP to the same address under HTTPS") {
+      val server = Server::startHttps("localhost", 0, load("rsa.crt", "rsa.key"))
+      try {
+        val plain = server.redirectHttp("localhost", 0)
+        val answer = get(HttpClient::newHttpClient(), "http://localhost:" + plain.port() + "/a%20b?c=d")
+        assertEquals(answer.statusCode(), 308)
+        assertEquals(answer.headers().firstValue("Location").get(), "https://localhost:" + server.port() + "/a%20b?c=d")
+      } finally { server.stop() }
+      val http = Server::start("localhost", 0)
+      try { intercept(IllegalStateException::class) { http.redirectHttp(0) } } finally { http.stop() }
+    }
+
+    test("several certificates on one port, chosen by the name asked for") {
+      make("star", "RSA", "*.example.test")
+      val both = load("ec.crt", "ec.key") + load("star.crt", "star.key")
+      val server = Server::startHttps("localhost", 0, both)
+      try {
+        foreach (host, name) in ["localhost": "CN=localhost", "WWW.example.test": "CN=*.example.test",
+            "a.b.example.test": "CN=localhost", "other.test": "CN=localhost"] {
+          assertEquals(shown(server.port(), host), name)
+        }
+      } finally { server.stop() }
+    }
+
+    test("gets a certificate from an authority, and uses it again after a restart") {
+      val plain = new AtomicInteger()
+      val orders = new AtomicInteger()
+      val authority = authority(() -> plain.get(), orders)
+      val folder = dir.resolve("acme").toString()
+      val address = "http://localhost:" + authority.port() + "/directory"
+      val err = System::err
+      System::setErr(new java.io.PrintStream(new java.io.ByteArrayOutputStream()))
+      try {
+        foreach round in 1..2 {
+          val certificate = Server::acme(address, "you@example.com", ["localhost"], folder)
+          val server = Server::startHttps("localhost", 0, certificate)
+          server.get("/") { req -> Server::text("hi") }
+          try {
+            plain.set(server.redirectHttp("localhost", 0).port())
+            waitFor(certificate)
+            assertEquals(get(client(rsa), "https://localhost:" + server.port() + "/").body(), "hi")
+            assertEquals(get(HttpClient::newHttpClient(), "http://localhost:" + plain.get() + "/.well-known/acme-challenge/tok").statusCode(), 308)
+          } finally { server.stop() }
+        }
+        assertEquals(orders.get(), 1)
+      } finally {
+        System::setErr(err)
+        authority.stop()
+      }
+    }
+
+    test("an automatic certificate needs plain HTTP, and real host names") {
+      val server = Server::startHttps("localhost", 0, Server::acme("http://localhost:1/", "", ["localhost"], dir.resolve("none").toString()))
+      try { intercept(IllegalStateException::class) { server.await() } } finally { server.stop() }
+      foreach name in ["*.example.com", "", "a/b", "../x"] {
+        intercept(IllegalArgumentException::class) { Server::letsEncrypt("", [name], dir.resolve("none").toString()) }
+      }
+    }
+
+    test("clients that never finish the handshake keep nobody waiting") {
+      val server = Server::startHttps("localhost", 0, load("rsa.crt", "rsa.key"))
+      server.get("/") { req -> Server::text("hi") }
+      try {
+        val stuck = (1..100).toList.map { i -> new Socket("localhost", server.port()) }
+        assertEquals(get(client(rsa), "https://localhost:" + server.port() + "/").body(), "hi")
+        foreach socket in stuck { socket.close() }
+      } finally { server.stop() }
+    }
+  }
+}
+
+new ServerHttpsSpec().run()

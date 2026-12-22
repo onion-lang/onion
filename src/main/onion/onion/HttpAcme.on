@@ -1,0 +1,355 @@
+module onion
+
+import {
+  java.io.IOException
+  onion.Http.Response as HttpAnswer
+  java.math.BigInteger
+  java.net.IDN
+  java.nio.charset.StandardCharsets
+  java.nio.file.Path
+  java.nio.file.StandardCopyOption
+  java.security.KeyFactory
+  java.security.KeyPair
+  java.security.KeyPairGenerator
+  java.security.MessageDigest
+  java.security.PrivateKey
+  java.security.PublicKey
+  java.security.Signature
+  java.security.interfaces.ECPublicKey
+  java.security.spec.ECGenParameterSpec
+  java.security.spec.PKCS8EncodedKeySpec
+  java.security.spec.X509EncodedKeySpec
+  java.util.ArrayList
+  java.util.Base64
+  java.util.LinkedHashMap
+  java.util.List
+  java.util.Map
+  java.util.concurrent.ConcurrentHashMap
+  java.nio.file.Files as JFiles
+}
+
+/**
+ * A certificate from an authority that speaks ACME (RFC 8555), such as Let's Encrypt. It is
+ * asked for as soon as somebody listens for the authority's visit, and again when a third of
+ * its life is left.
+ */
+internal final class HttpAcme conforms HttpTls.Source {
+  internal static val PROOFS: String = "/.well-known/acme-challenge/"
+  static val HOUR: Long = 3600000L
+
+  val authority: String
+  val email: String
+  val names: List[String]
+  val folder: Path
+  val file: Path
+  /** What the authority may ask for on port 80 just now, by its token. */
+  val proofs: Map[String, String] = new ConcurrentHashMap[String, String]()
+  volatile var pair: HttpTls?
+  volatile var worker: Thread?
+
+  // For one order; the worker's alone.
+  var endpoints: Map[String, Object] = new LinkedHashMap[String, Object]()
+  var account: String = ""
+  var nonce: String = ""
+  var keys: KeyPair?
+
+  internal def this(authority: String, email: String, names: List[String], folder: Path) {
+    if names.isEmpty() { throw new IllegalArgumentException("Server::acme: no names") }
+    this.names = names.map { name -> checked(name) }
+    this.authority = authority
+    this.email = email
+    this.folder = folder
+    JFiles::createDirectories(folder)
+    this.file = folder.resolve(this.names[0] + ".pem")
+    if JFiles::exists(file) {
+      try {
+        val kept = HttpTls::load(file, file)
+        if this.names.all { name -> kept.names(name) } { this.pair = kept }
+      } catch e: IllegalArgumentException {
+        Log::warn("certificate not readable, asking for a new one", ["file": file.toString(), "reason": "" + e.getMessage()])
+      }
+    }
+  }
+
+  static def checked(name: String): String {
+    val plain = IDN::toASCII(name).toLowerCase(java.util.Locale::ROOT)
+    // Port 80 proves one name at a time, never all of a domain.
+    if !plain.matches("([a-z0-9]([a-z0-9-]*[a-z0-9])?\\.)*[a-z0-9]([a-z0-9-]*[a-z0-9])?") {
+      throw new IllegalArgumentException("Server::acme: not a host name: '" + name + "'")
+    }
+    return plain
+  }
+
+public:
+  def current(): HttpTls? = pair
+
+  def refresh(): void { }
+
+  override def toString(): String = authority + " for " + String::join(", ", names)
+
+  /** The answer to the authority's visit. */
+  internal def proof(token: String): String? = proofs.get(token)
+
+  /** Starts to look after the certificate. */
+  internal synchronized def begin(): void {
+    if worker != null { return }
+    val thread = Server::daemon(() -> watch(), "onion-server-acme")
+    this.worker = thread
+    thread.start()
+  }
+
+  internal synchronized def end(): void {
+    val thread = worker
+    if thread != null { thread.interrupt() }
+  }
+
+private:
+  def watch(): void {
+    // An authority limits how often one may fail, too: five times an hour for Let's Encrypt.
+    var pause = HOUR / 4L
+    try {
+      while true {
+        if isDue() {
+          try {
+            obtain()
+            pause = HOUR / 4L
+            Log::info("certificate obtained", ["names": String::join(" ", names), "until": pair!!.leaf().getNotAfter().toInstant().toString()])
+          } catch e: InterruptedException {
+            throw e
+          } catch e: Exception {
+            proofs.clear()
+            Log::error("certificate not obtained", ["names": String::join(" ", names), "authority": authority, "reason": "" + e.getMessage(),
+              "again in minutes": pause / 60000L])
+            Thread::sleep(pause)
+            pause = Math::min(pause * 2L, 12L * HOUR)
+            continue
+          }
+        }
+        // Short enough for a certificate of a few days.
+        Thread::sleep(HOUR)
+      }
+    } catch e: InterruptedException { }
+  }
+
+  def isDue(): Boolean {
+    val now = pair
+    if now == null { return true }
+    val from = now.leaf().getNotBefore().getTime()
+    val until = now.leaf().getNotAfter().getTime()
+    return System::currentTimeMillis() > until - (until - from) / 3L
+  }
+
+  /** One order, from the account to the file. */
+  def obtain(): void throws IOException, InterruptedException {
+    keys = accountKeys()
+    account = ""
+    nonce = ""
+    endpoints = read(Http::request("GET", authority).timeoutSeconds(30).sendOrThrow())
+    val contact = new LinkedHashMap[String, Object]()
+    contact.put("termsOfServiceAgreed", true)
+    if !email.isEmpty() { contact.put("contact", ["mailto:" + email]) }
+    account = place(post(endpoint("newAccount"), contact))
+
+    val wanted = new LinkedHashMap[String, Object]()
+    wanted.put("identifiers", names.map { name -> ["type": "dns", "value": name] })
+    val first = post(endpoint("newOrder"), wanted)
+    val address = place(first)
+    var order = read(first)
+    foreach one in order["authorizations"] as List[Object] { prove("" + one) }
+
+    val made = newKeys()
+    val request = new LinkedHashMap[String, Object]()
+    request.put("csr", url(csr(made)))
+    post("" + order["finalize"], request)
+    order = settled(address, "the order")
+    val chain = post("" + order["certificate"], null).body()
+    keep(chain, made.getPrivate())
+    this.pair = HttpTls::load(file, file)
+  }
+
+  /** Proves one name, by an answer on port 80 only its owner can give. */
+  def prove(address: String): void throws IOException, InterruptedException {
+    val asked = read(post(address, null))
+    if asked["status"] == "valid" { return } // proved not long ago
+    foreach one in asked["challenges"] as List[Object] {
+      val challenge = one as Map[String, Object]
+      if challenge["type"] != "http-01" { continue }
+      val token = "" + challenge["token"]
+      proofs.put(token, token + "." + thumbprint())
+      try {
+        post("" + challenge["url"], new LinkedHashMap[String, Object]())
+        settled(address, "the proof")
+      } finally { proofs.remove(token) }
+      return
+    }
+    throw new IOException("the authority offers no proof by HTTP")
+  }
+
+  /** Waits until the authority has made up its mind. */
+  def settled(address: String, what: String): Map[String, Object] throws IOException, InterruptedException {
+    val until = System::nanoTime() + 120000000000L
+    var pause = 500L
+    while System::nanoTime() < until {
+      val now = read(post(address, null))
+      val status = "" + now["status"]
+      if status == "valid" { return now }
+      if status == "invalid" { throw new IOException(what + " was turned down: " + reason(now)) }
+      Thread::sleep(pause)
+      pause = Math::min(pause * 2L, 5000L)
+    }
+    throw new IOException(what + " took too long")
+  }
+
+  /** The authority's own words, wherever in its answer they are. */
+  static def reason(answer: Map[String, Object]): String {
+    val out = new ArrayList[String]()
+    collect(answer, out)
+    return if out.isEmpty() { "no reason given" } else { String::join("; ", out) }
+  }
+
+  static def collect(value: Object?, out: List[String]): void {
+    if value is Map {
+      foreach (key, inner) in value as Map[String, Object?] {
+        if key == "detail" { out.add("" + inner) } else { collect(inner, out) }
+      }
+    } else if value is List { foreach inner in value as List[Object?] { collect(inner, out) } }
+  }
+
+  // ---------- Signed requests (RFC 8555, 6) ----------
+
+  /** Posts a signed request; without content it is how ACME reads. */
+  def post(address: String, content: Map[String, Object]?): HttpAnswer throws IOException, InterruptedException {
+    val payload = if content == null { "" } else { url(Json::stringify(content).getBytes(StandardCharsets::UTF_8)) }
+    for var tries = 0; ; tries++ {
+      if nonce.isEmpty() { nonce = Http::request("HEAD", endpoint("newNonce")).timeoutSeconds(30).sendOrThrow().header("Replay-Nonce") }
+      val head = new LinkedHashMap[String, Object]()
+      head.put("alg", "ES256")
+      head.put("nonce", nonce)
+      head.put("url", address)
+      if account.isEmpty() { head.put("jwk", jwk()) } else { head.put("kid", account) }
+      val body = new LinkedHashMap[String, Object]()
+      body.put("protected", url(Json::stringify(head).getBytes(StandardCharsets::UTF_8)))
+      body.put("payload", payload)
+      body.put("signature", url(sign("SHA256withECDSAinP1363Format", keys!!.getPrivate(),
+        (body["protected"] + "." + payload).getBytes(StandardCharsets::US_ASCII))))
+      val answer = Http::request("POST", address).header("Content-Type", "application/jose+json").timeoutSeconds(30)
+        .body(Json::stringify(body)).sendOrThrow()
+      nonce = (answer.header("Replay-Nonce") as String?) ?: ""
+      if answer.status() < 400 { return answer }
+      // A nonce may have grown old meanwhile, which is nobody's fault.
+      if answer.body().contains("urn:ietf:params:acme:error:badNonce") && tries < 5 { continue }
+      throw new IOException("the authority answered " + answer.status() + " (" + detail(answer) + ")")
+    }
+    throw new IOException("unreachable")
+  }
+
+  static def detail(answer: HttpAnswer): String {
+    val read = Json::parseOrNull(answer.body())
+    return if read is Map { reason(read as Map[String, Object]) } else { "no reason given" }
+  }
+
+  static def read(answer: HttpAnswer): Map[String, Object] throws IOException {
+    val value = Json::parseOrNull(answer.body())
+    if answer.status() >= 400 || !(value is Map) { throw new IOException("the authority's answer (" + answer.status() + ") is no JSON object") }
+    return value as Map[String, Object]
+  }
+
+  def endpoint(name: String): String throws IOException {
+    val address = endpoints[name]
+    if address == null { throw new IOException("the authority's directory has no " + name) }
+    return "" + address
+  }
+
+  static def place(answer: HttpAnswer): String throws IOException {
+    val address: String? = answer.header("Location")
+    if address == null { throw new IOException("the authority's answer has no Location") }
+    return address
+  }
+
+  /** The account's public key, its members in the order the thumbprint needs (RFC 7638). */
+  def jwk(): Map[String, Object] {
+    val point = (keys!!.getPublic() as ECPublicKey).getW()
+    val out = new LinkedHashMap[String, Object]()
+    out.put("crv", "P-256")
+    out.put("kty", "EC")
+    out.put("x", url(fixed(point.getAffineX())))
+    out.put("y", url(fixed(point.getAffineY())))
+    return out
+  }
+
+  def thumbprint(): String =
+    url(MessageDigest::getInstance("SHA-256").digest(Json::stringify(jwk()).getBytes(StandardCharsets::UTF_8)))
+
+  /** 32 bytes, whatever the number's own length. */
+  static def fixed(n: BigInteger): Byte[] {
+    val bytes = n.toByteArray()
+    val out = new Byte[32]
+    val count = Math::min(32, bytes.length)
+    System::arraycopy(bytes, bytes.length - count, out, 32 - count, count)
+    return out
+  }
+
+  static def url(bytes: Byte[]): String = Base64::getUrlEncoder().withoutPadding().encodeToString(bytes)
+
+  static def sign(algorithm: String, key: PrivateKey, bytes: Byte[]): Byte[] {
+    val signer = Signature::getInstance(algorithm)
+    signer.initSign(key)
+    signer.update(bytes)
+    return signer.sign()
+  }
+
+  // ---------- Keys, and the request for a certificate ----------
+
+  static def newKeys(): KeyPair {
+    val maker = KeyPairGenerator::getInstance("EC")
+    maker.initialize(new ECGenParameterSpec("secp256r1"))
+    return maker.generateKeyPair()
+  }
+
+  /** The account is its key, so the key is kept. */
+  def accountKeys(): KeyPair throws IOException {
+    val kept = folder.resolve("account.key")
+    if JFiles::exists(kept) {
+      val lines = JFiles::readAllLines(kept)
+      val maker = KeyFactory::getInstance("EC")
+      return new KeyPair(maker.generatePublic(new X509EncodedKeySpec(Base64::getDecoder().decode(lines.get(1)))) as PublicKey,
+        maker.generatePrivate(new PKCS8EncodedKeySpec(Base64::getDecoder().decode(lines.get(0)))) as PrivateKey)
+    }
+    val made = newKeys()
+    val encoder = Base64::getEncoder()
+    write(kept, encoder.encodeToString(made.getPrivate().getEncoded()) + "\n" + encoder.encodeToString(made.getPublic().getEncoded()) + "\n")
+    return made
+  }
+
+  def keep(chain: String, key: PrivateKey): void throws IOException {
+    write(file, chain.strip() + "\n-----BEGIN PRIVATE KEY-----\n" +
+      Base64::getMimeEncoder(64, "\n".getBytes()).encodeToString(key.getEncoded()) + "\n-----END PRIVATE KEY-----\n")
+  }
+
+  /** Whole or not at all, and for nobody else to read: a temporary file belongs to its maker only. */
+  def write(to: Path, text: String): void throws IOException {
+    val draft = JFiles::createTempFile(folder, "new", ".tmp")
+    JFiles::write(draft, text.getBytes(StandardCharsets::US_ASCII))
+    JFiles::move(draft, to, StandardCopyOption::REPLACE_EXISTING)
+  }
+
+  static def joined(parts: List[Byte[]]): Byte[] {
+    val out = new java.io.ByteArrayOutputStream()
+    foreach part: Byte[] in parts { out.write(part, 0, part.length) }
+    return out.toByteArray()
+  }
+
+  static def hex(text: String): Byte[] = java.util.HexFormat::of().parseHex(text)
+
+  /** A PKCS #10 request (RFC 2986) that names the hosts, signed with the new key. */
+  def csr(made: KeyPair): Byte[] {
+    val hosts = HttpTls::der(0x30, joined(names.map { name -> HttpTls::der(0x82, name.getBytes(StandardCharsets::US_ASCII)) }))
+    // extensionRequest { subjectAltName { hosts } }
+    val wish = HttpTls::der(0x30, joined([hex("0603551d11"), HttpTls::der(4, hosts)]))
+    val attribute = HttpTls::der(0x30, joined([hex("06092a864886f70d01090e"), HttpTls::der(0x31, HttpTls::der(0x30, wish))]))
+    val about = HttpTls::der(0x30, joined([hex("020100"), hex("3000"), made.getPublic().getEncoded(), HttpTls::der(0xA0, attribute)]))
+    val signature = sign("SHA256withECDSA", made.getPrivate(), about)
+    // The algorithm is ecdsa-with-SHA256.
+    return HttpTls::der(0x30, joined([about, hex("300a06082a8648ce3d040302"), HttpTls::der(3, joined([hex("00"), signature]))]))
+  }
+}

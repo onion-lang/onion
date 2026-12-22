@@ -1,0 +1,255 @@
+module onion
+
+import {
+  java.io.ByteArrayOutputStream
+  java.io.IOException
+  java.nio.charset.StandardCharsets
+  java.util.ArrayList
+  java.util.List
+}
+
+/**
+ * The headers of HTTP/2 as they travel (HPACK, RFC 7541). Reading needs all of it, a table
+ * that grows with the connection included. Writing gets by without that table, which a client
+ * must allow for: answers have few headers.
+ */
+internal final class HttpHpack {
+  internal static val TABLE: Int = 4096
+
+  internal static val FIXED: List[String] = [
+    ":authority", "", ":method", "GET", ":method", "POST", ":path", "/", ":path", "/index.html", ":scheme", "http",
+    ":scheme", "https", ":status", "200", ":status", "204", ":status", "206", ":status", "304", ":status", "400",
+    ":status", "404", ":status", "500", "accept-charset", "", "accept-encoding", "gzip, deflate", "accept-language", "",
+    "accept-ranges", "", "accept", "", "access-control-allow-origin", "", "age", "", "allow", "", "authorization", "",
+    "cache-control", "", "content-disposition", "", "content-encoding", "", "content-language", "", "content-length", "",
+    "content-location", "", "content-range", "", "content-type", "", "cookie", "", "date", "", "etag", "", "expect", "",
+    "expires", "", "from", "", "host", "", "if-match", "", "if-modified-since", "", "if-none-match", "", "if-range", "",
+    "if-unmodified-since", "", "last-modified", "", "link", "", "location", "", "max-forwards", "",
+    "proxy-authenticate", "", "proxy-authorization", "", "range", "", "referer", "", "refresh", "", "retry-after", "",
+    "server", "", "set-cookie", "", "strict-transport-security", "", "transfer-encoding", "", "user-agent", "",
+    "vary", "", "via", "", "www-authenticate", ""]
+  internal static val FIXED_COUNT: Int = 61
+
+  /**
+   * How many bits stand for each byte, and for the end (256): 'a' is 5, 'z' is 30. The code
+   * is canonical, so the lengths say it all.
+   */
+  internal static val LENGTHS: String = "isxxxxxxxtzxxzxxxxxxxxzxxxxxxxxxbffhibdgffdgdbbbaaabbbbbbbcdkbhfibccccccccccccccccccccccdcdioijbkabababbbaccbbbabcbaabccccckgjixprpprrrsrssssststtrstssss" +
+    "qrsrsstrqprrssqsrrtqrssqqrqsrssprrrsrrsvvporsruvvvwwvtuoqvwwvwtqqvvxwwwptpqrqqsrruuttvsvwvvwwwwwxwwwwwvz"
+  internal static val LONGEST: Int = 30
+  /** For each length: its first code, how many it has, and where they begin in SYMBOLS. */
+  internal static val FIRST: Int[] = new Int[LONGEST + 1]
+  internal static val COUNT: Int[] = new Int[LONGEST + 1]
+  internal static val START: Int[] = new Int[LONGEST + 1]
+  internal static val SYMBOLS: Int[] = symbols()
+
+  static def symbols(): Int[] {
+    val out = new Int[257]
+    var code = 0
+    var at = 0
+    for var bits = 1; bits <= LONGEST; bits++ {
+      code = code << 1
+      FIRST[bits] = code
+      START[bits] = at
+      for var symbol = 0; symbol <= 256; symbol++ {
+        if (LENGTHS.charAt(symbol) as Int) - 92 == bits {
+          out[at] = symbol
+          at++
+          code++
+        }
+      }
+      COUNT[bits] = at - START[bits]
+    }
+    return out
+  }
+
+public:
+  /** What the client's headers cannot mean. The connection is over: the tables no longer agree. */
+  internal final class Broken extends IOException {
+  public:
+    override def getMessage(): String = "headers that cannot be read"
+  }
+
+  /** The client's side of the table, and what it sent. */
+  internal final class Reader {
+    // The newest is last, so that dropping the oldest and finding by age are both quick.
+    val names: String[] = new String[HttpHpack::TABLE / 32 + 1]
+    val values: String[] = new String[HttpHpack::TABLE / 32 + 1]
+    var next: Int = 0
+    var count: Int = 0
+    var size: Int = 0
+    var most: Int = HttpHpack::TABLE
+
+    var block: Byte[] = new Byte[0]
+    var at: Int = 0
+
+    /**
+     * The headers of a block, name and value by turns; null when they are more than `limit`
+     * bytes. The block is read to its end in any case, to keep the tables equal.
+     */
+    internal def read(block: Byte[], limit: Int): List[String]? throws IOException {
+      this.block = block
+      this.at = 0
+      val out = new ArrayList[String]()
+      var left = limit
+      var begun = false
+      while at < block.length {
+        val first = (block[at] as Int) & 0xFF
+        if (first & 0xE0) == 0x20 {
+          val wanted = number(5)
+          if begun || wanted > HttpHpack::TABLE { throw new Broken() }
+          most = wanted
+          shrink(0)
+          continue
+        }
+        begun = true
+        var name = ""
+        var value = ""
+        if (first & 0x80) != 0 {
+          val index = number(7)
+          name = nameAt(index)
+          value = valueAt(index)
+        } else {
+          val keeps = (first & 0x40) != 0
+          val index = number(if keeps { 6 } else { 4 })
+          name = if index == 0 { text() } else { nameAt(index) }
+          value = text()
+          if keeps { add(name, value) }
+        }
+        left -= name.length() + value.length() + 32
+        if left >= 0 { out.add(name); out.add(value) }
+      }
+      return if left < 0 { null } else { out }
+    }
+
+  private:
+    def place(index: Int): Int throws IOException {
+      val age = index - HttpHpack::FIXED_COUNT - 1
+      if age >= count { throw new Broken() }
+      return Math::floorMod(next - 1 - age, names.length)
+    }
+
+    def nameAt(index: Int): String throws IOException {
+      if index == 0 { throw new Broken() }
+      return if index <= HttpHpack::FIXED_COUNT { HttpHpack::FIXED[(index - 1) * 2] } else { names[place(index)] }
+    }
+
+    def valueAt(index: Int): String throws IOException =
+      if index <= HttpHpack::FIXED_COUNT { HttpHpack::FIXED[(index - 1) * 2 + 1] } else { values[place(index)] }
+
+    def add(name: String, value: String): void {
+      val cost = name.length() + value.length() + 32
+      shrink(cost)
+      if cost > most { return } // it empties the table, and that is all
+      names[next] = name
+      values[next] = value
+      next = (next + 1) % names.length
+      count++
+      size += cost
+    }
+
+    /** Drops the oldest until there is room for more. */
+    def shrink(room: Int): void {
+      while count > 0 && size + room > most {
+        val oldest = Math::floorMod(next - count, names.length)
+        size -= names[oldest].length() + values[oldest].length() + 32
+        count--
+      }
+    }
+
+    def byte(): Int throws IOException {
+      if at >= block.length { throw new Broken() }
+      val one = (block[at] as Int) & 0xFF
+      at++
+      return one
+    }
+
+    /** A number that begins in the low bits of a byte. */
+    def number(bits: Int): Int throws IOException {
+      val full = (1 << bits) - 1
+      var value = byte() & full
+      if value < full { return value }
+      for var shift = 0; shift <= 21; shift += 7 {
+        val more = byte()
+        value += (more & 0x7F) << shift
+        if (more & 0x80) == 0 { return value }
+      }
+      throw new Broken() // far more than any block holds
+    }
+
+    def text(): String throws IOException {
+      val packed = at < block.length && ((block[at] as Int) & 0x80) != 0
+      val length = number(7)
+      if length > block.length - at { throw new Broken() }
+      at += length
+      if !packed { return new String(block, at - length, length, StandardCharsets::ISO_8859_1) }
+      return unpacked(at - length, at)
+    }
+
+    def unpacked(from: Int, end: Int): String throws IOException {
+      val out = new StringBuilder((end - from) * 8 / 5 + 1)
+      var code = 0
+      var bits = 0
+      for var i = from; i < end; i++ {
+        val one = (block[i] as Int) & 0xFF
+        for var bit = 7; bit >= 0; bit-- {
+          code = (code << 1) | ((one >> bit) & 1)
+          bits++
+          val index = code - HttpHpack::FIRST[bits]
+          if index >= 0 && index < HttpHpack::COUNT[bits] {
+            val symbol = HttpHpack::SYMBOLS[HttpHpack::START[bits] + index]
+            if symbol == 256 { throw new Broken() }
+            out.append(symbol as Char)
+            code = 0
+            bits = 0
+          } else if bits == HttpHpack::LONGEST { throw new Broken() }
+        }
+      }
+      // What is left fills the last byte: fewer than 8 bits, all of them ones.
+      if bits > 7 || code != (1 << bits) - 1 { throw new Broken() }
+      return out.toString()
+    }
+  }
+
+  /** Writes headers without a table of its own. */
+  internal final class Writer {
+    val out: ByteArrayOutputStream = new ByteArrayOutputStream(256)
+
+    /** `first`: the first block of the connection, which says that the table stays empty. */
+    internal def this(first: Boolean) { if first { out.write(0x20) } }
+
+    internal def add(name: String, value: String): void {
+      var index = 0
+      for var i = 0; i < HttpHpack::FIXED_COUNT; i++ {
+        if HttpHpack::FIXED[i * 2] != name { continue }
+        if HttpHpack::FIXED[i * 2 + 1] == value && !value.isEmpty() { number(0x80, 7, i + 1); return }
+        if index == 0 { index = i + 1 }
+      }
+      // A cookie must not enter the table of any proxy, where another's guesses could find it.
+      number(if name == "set-cookie" { 0x10 } else { 0 }, 4, index)
+      if index == 0 { text(name) }
+      text(value)
+    }
+
+    internal def toBytes(): Byte[] = out.toByteArray()
+
+  private:
+    def number(kind: Int, bits: Int, value: Int): void {
+      val full = (1 << bits) - 1
+      if value < full { out.write(kind | value); return }
+      out.write(kind | full)
+      var left = value - full
+      while left >= 128 {
+        out.write((left & 0x7F) | 0x80)
+        left = left >> 7
+      }
+      out.write(left)
+    }
+
+    def text(value: String): void {
+      val bytes = value.getBytes(StandardCharsets::ISO_8859_1)
+      number(0, 7, bytes.length)
+      out.write(bytes, 0, bytes.length)
+    }
+  }
+}

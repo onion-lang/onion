@@ -41,7 +41,8 @@
         { "テスト": "ja/guide/testing.md" },
         { "デバッグ": "ja/guide/debugging.md" },
         { "データベース": "ja/guide/database.md" },
-        { "本番運用": "ja/guide/production.md" }
+        { "本番運用": "ja/guide/production.md" },
+        { "コーディング規約": "ja/guide/style.md" }
       ] },
       { "サンプル集": [
         { "概要": "ja/examples/index.md" },
@@ -117,7 +118,8 @@
       { "Testing": "guide/testing.md" },
       { "Debugging": "guide/debugging.md" },
       { "Databases": "guide/database.md" },
-      { "Running in Production": "guide/production.md" }
+      { "Running in Production": "guide/production.md" },
+      { "Style Guide": "guide/style.md" }
     ] },
     { "Examples": [
       { "Overview": "examples/overview.md" },

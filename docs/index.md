@@ -109,6 +109,7 @@ val display: String = name ?: "unknown"  // Elvis operator for default value
 - [Debugging](guide/debugging.md) - Error reports, breakpoints, and a program that hangs
 - [Databases](guide/database.md) - Records from SQL, transactions, pools and tests
 - [Running in Production](guide/production.md) - Docker, settings, logs, metrics, health checks and a clean stop
+- [Style Guide](guide/style.md) - Names, layout, and which form to choose
 
 ## Examples
 

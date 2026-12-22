@@ -37,6 +37,10 @@
         { "Webアプリ": "ja/guide/web-apps.md" },
         { "スクリプティング": "ja/guide/scripting.md" }
       ] },
+      { "実務で使う": [
+        { "テスト": "ja/guide/testing.md" },
+        { "デバッグ": "ja/guide/debugging.md" }
+      ] },
       { "サンプル集": [
         { "概要": "ja/examples/index.md" },
         { "基本例": "ja/examples/basic.md" },
@@ -106,6 +110,10 @@
       { "Web Apps": "guide/web-apps.md" },
       { "Scripting": "guide/scripting.md" },
       { "Java Interoperability": "guide/java-interop.md" }
+    ] },
+    { "Working in Onion": [
+      { "Testing": "guide/testing.md" },
+      { "Debugging": "guide/debugging.md" }
     ] },
     { "Examples": [
       { "Overview": "examples/overview.md" },

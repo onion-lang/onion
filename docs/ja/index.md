@@ -112,6 +112,11 @@ val display: String = name ?: "unknown"  // デフォルト値のためのエル
 - [効果](reference/effects.md) - 効果の語彙・効果表・`--effects`
 - [末尾呼び出し最適化](compiler/tail-call-optimization.md) - TCOの検出と今後の変換
 
+## 実務で使う
+
+- [テスト](guide/testing.md) - テスト、差し替え、サーバー、ビルド時に検査する規則
+- [デバッグ](guide/debugging.md) - エラーの報告、ブレークポイント、止まったままのプログラム
+
 ## サンプル集
 
 - [サンプル集の概要](examples/index.md) - プログラム例の一覧

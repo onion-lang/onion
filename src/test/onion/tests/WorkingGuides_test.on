@@ -1,0 +1,63 @@
+import {
+  java.io.ByteArrayOutputStream
+  java.io.PrintStream
+  java.nio.file.Files
+  onion.tools.readiness.docs.CompileExample
+  onion.tools.readiness.docs.DocumentationExample
+  onion.tools.readiness.docs.MarkdownExampleExtractor
+  onion.tools.readiness.docs.OutputChannel
+  onion.tools.readiness.docs.RejectExample
+  onion.tools.readiness.docs.RunExample
+  regression.ReferenceSuite
+}
+
+/** Every Onion example of these guides does what its page says: it compiles, prints or is refused. */
+class WorkingGuidesSpec extends ReferenceSuite {
+  static val PAGES: List[String] = ["testing", "debugging"]
+
+  def printed(source: String): String {
+    val bytes = new ByteArrayOutputStream()
+    val saved = System::out
+    try (val stream = new PrintStream(bytes, true, "UTF-8")) {
+      try {
+        System::setOut(stream)
+        assert(runScript(source, "example.on").succeeded(), source)
+      } finally { System::setOut(saved) }
+    }
+    return bytes.toString("UTF-8").replace("\r\n", "\n")
+  }
+
+  def check(example: DocumentationExample): void {
+    val code = example.code()
+    example.kind() match {
+      case _: RunExample => {
+        foreach output in example.outputs() {
+          assertEquals(output.channel(), OutputChannel::STDOUT)
+          assertEquals(printed(code), output.text())
+        }
+      }
+      case _: CompileExample => {
+        val problems = errorMessages(code, "example.on", 10)
+        assert(problems.isEmpty(), problems.join("\n"))
+      }
+      case r: RejectExample => { assertEquals(errorCodes(code, "example.on", 10), [r.code()]) }
+      case _ => { }
+    }
+  }
+
+public:
+  def this {
+    foreach page in PAGES {
+      foreach directory in ["docs/guide", "docs/ja/guide"] {
+        val path = "#{directory}/#{page}.md"
+        val found = MarkdownExampleExtractor::extract(java.nio.file.Path::of(path), read(path))
+        test(path + " says what each example is for") { assertEquals(found.issues(), []) }
+        foreach example in found.examples() {
+          test("#{path}:#{example.codeLine()}") { check(example) }
+        }
+      }
+    }
+  }
+}
+
+new WorkingGuidesSpec().run()

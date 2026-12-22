@@ -196,6 +196,28 @@ public:
       assertEquals(statuses(answer.await()), ["200"])
       assertEquals(idle.getInputStream().read(), -1)
     }
+
+    test("stop waits as long as graceSeconds allows, and no longer") {
+      foreach (grace, expected) in [0L: 0, 20L: 1] {
+        val server = Server::start("localhost", 0).graceSeconds(grace)
+        val begun = new java.util.concurrent.CountDownLatch(1)
+        server.get("/slow") { req -> begun.countDown(); Thread::sleep(1500L); Server::text("slow") }
+        val port = server.port()
+        val answer = Future::async {
+          // A connection cut off gives nothing, or an error.
+          try { answers(port, "GET /slow HTTP/1.1\r\nHost: x\r\n\r\n") } catch e: java.io.IOException { "" }
+        }
+        begun.await()
+        val before = System::nanoTime()
+        server.stop()
+        server.stop()
+        assert(System::nanoTime() - before < 15000000000L)
+        val got = answer.await()
+        assertEquals(statuses(got).size, expected)
+        if expected == 1 { assert(got.toLowerCase().contains("connection: close"), got) }
+      }
+      intercept(IllegalArgumentException::class) { Server::start("localhost", 0).graceSeconds(-1L) }
+    }
   }
 }
 

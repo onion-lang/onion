@@ -1,0 +1,86 @@
+import {
+  java.io.ByteArrayOutputStream
+  java.io.PrintStream
+  onion.test.FunSuite
+}
+
+class LogSpec extends FunSuite {
+public:
+  def this {
+    test("a line has its time, its level, the message and the fields") {
+      val out = logged("info", "text") { Log::info("listening", ["port": 8080, "path": "/a b"]) }
+      assert(out.matches("\\d{4}-\\d\\d-\\d\\dT\\d\\d:\\d\\d:\\d\\d\\.\\d{3}[+-]\\d\\d:\\d\\d INFO  listening port=8080 path=\"/a b\"\\R"), out)
+    }
+
+    test("only the chosen level and the ones above it are shown") {
+      val out = logged("warn", "text") {
+        Log::debug("d")
+        Log::info("i")
+        Log::warn("w")
+        Log::error("e")
+      }
+      assertEquals(out.lines().toList().map { l -> l.substring(l.length() - 1) }, ["w", "e"])
+      assertEquals(logged("off", "text") { Log::error("e") }, "")
+    }
+
+    test("isEnabled follows the level") {
+      logged("warn", "text") {
+        assert(!Log::isEnabled("info"))
+        assert(Log::isEnabled("warn"))
+        assert(Log::isEnabled("ERROR"))
+        assert(!Log::isEnabled("off"))
+      }
+    }
+
+    test("a line break in a message cannot start a line of its own") {
+      val out = logged("info", "text") { Log::info("a\nb", ["k": "c\r\nd"]) }
+      assertEquals(out.lines().count(), 1L)
+      assert(out.contains("a\\nb k=c\\r\\nd"), out)
+    }
+
+    test("an exception follows with its stack trace") {
+      val out = logged("info", "text") { Log::error("failed", new IllegalStateException("boom")) }
+      assert(out.contains("ERROR failed"), out)
+      assert(out.contains("java.lang.IllegalStateException: boom"), out)
+      assert(out.contains("\tat "), out)
+    }
+
+    test("json writes one object a line, and a field does not replace the line's own keys") {
+      val out = logged("info", "json") {
+        Log::error("no", ["id": 3, "ok": true, "time": "mine", "gone": null], new RuntimeException("r"))
+      }
+      assertEquals(out.lines().count(), 1L)
+      val line = Json::parse(out) as Map[String, Object]
+      assertEquals(line["level"], "error")
+      assertEquals(line["message"], "no")
+      assertEquals("" + line["id"], "3")
+      assertEquals(line["ok"], true)
+      assertEquals(line["field.time"], "mine")
+      assert(line.containsKey("gone") && line["gone"] == null)
+      assert(("" + line["error"]).startsWith("java.lang.RuntimeException: r"))
+    }
+
+    test("an unknown level or format is refused") {
+      intercept(IllegalArgumentException::class) { Log::setLevel("loud") }
+      intercept(IllegalArgumentException::class) { Log::setFormat("xml") }
+    }
+  }
+
+  def logged(level: String, format: String, body: () -> void): String {
+    val previous = System::err
+    val captured = new ByteArrayOutputStream()
+    try {
+      System::setErr(new PrintStream(captured, true, "UTF-8"))
+      Log::setLevel(level)
+      Log::setFormat(format)
+      body()
+    } finally {
+      System::setErr(previous)
+      Log::setLevel("info")
+      Log::setFormat("text")
+    }
+    return captured.toString("UTF-8")
+  }
+}
+
+new LogSpec().run()

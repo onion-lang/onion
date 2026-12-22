@@ -65,6 +65,24 @@ public:
     return lines
   }
 
+  /**
+   * Runs `action` on each line, holding one line in memory at a time: for a file too large
+   * for `readLines`. An exception from the action stops the reading and closes the file.
+   */
+  static def eachLine(path: String, action: String -> ?): void throws IOException { eachLine(new File(path), action) }
+
+  static def eachLine(file: File, action: String -> ?): void throws IOException {
+    try (val reader = new BufferedReader(new InputStreamReader(new FileInputStream(file), StandardCharsets::UTF_8))) {
+      var first = true
+      var line: String? = reader.readLine()
+      while line != null {
+        action(if first { stripBom(line) } else { line })
+        first = false
+        line = reader.readLine()
+      }
+    }
+  }
+
   static def readBytes(path: String): Byte[] throws IOException = readBytes(new File(path))
 
   static def readBytes(file: File): Byte[] throws IOException {

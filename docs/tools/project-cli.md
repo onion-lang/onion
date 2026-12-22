@@ -723,6 +723,7 @@ output capture, shown once on failure or with `--verbose`.
 - Override `beforeAll()`, `beforeEach()`, `afterEach()` or `afterAll()` for setup and cleanup. Cleanup runs even on failure.
 - `evaluate()` returns individual outcomes without printing. Use `run()` for the CLI.
 - Run a standalone file with `onion tests/math_test.on`. It throws the first failure after all cases have run.
+- A failure shows its message and the line in your source. Pass `--stacktrace` to `onion` for the full JVM trace.
 
 ### File-based tests
 

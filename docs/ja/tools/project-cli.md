@@ -720,6 +720,7 @@ new MathSuite().run()
 - 全体の前後処理は `beforeAll()` と `afterAll()`、各テストの前後処理は `beforeEach()` と `afterEach()` をオーバーライドします。失敗時も後処理を実行します。
 - `evaluate()` は表示せずに各テストの結果を返します。通常の実行には `run()` を使います。
 - `onion tests/math_test.on` で単独実行すると、全件を実行した後に最初の失敗を再送出します。
+- 失敗したテストは、メッセージとソースの行を表示します。JVM のトレース全体を見るには `onion` に `--stacktrace` を渡します。
 
 ### ファイル単位のテスト
 

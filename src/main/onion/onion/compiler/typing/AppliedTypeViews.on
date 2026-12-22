@@ -102,7 +102,7 @@ final class AppliedTypeViews {
     foreach implemented in raw.interfaces() { traverse(implemented, subst, visited, found) }
   }
 
-  static def declaredAbstracts(ct: Object): ArrayList[TypedAST.Method] {
+  internal static def declaredAbstracts(ct: Object): ArrayList[TypedAST.Method] {
     val result = new ArrayList[TypedAST.Method]()
     foreach m in rawOf(ct).methods() {
       if Modifier::isAbstract(m.modifier()) && !isPublicObjectMethod(m) { result.add(m) }

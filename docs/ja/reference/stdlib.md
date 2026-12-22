@@ -21,6 +21,7 @@ Onionの標準ライブラリは、一般的な機能のための組み込みモ
 | **境界** | `Shape`・`Shapes`（テキスト↔型付き値）, `Scalars`, `Lossless`・`Residue`（ロスレスshapeの往復変換レンズ） |
 | **日時・乱数** | `DateTime`, `Rand`（choice/shuffle/sample/uuid） |
 | **テスト・計測** | `Assert`, `Timing` |
+| **ログ** | `Log`（レベル・時刻つき、テキストまたは JSON の行） |
 
 ほとんどのヘルパーは静的な `Module::` 呼び出しだけでなくメソッドチェインでも書けます——
 コレクション（`list.filter { ... }.map { ... }`, `m.mapValues { ... }`）、文字列
@@ -961,6 +962,18 @@ Assert::equals(expected, actual, "expectedとactualが一致していません")
 Assert::notEquals(a, b, "aとbが異なっている必要があります")
 ```
 
+複数行の文字列を `Assert::equals` で比べると、違う行が表示されます。
+
+```text
+The texts differ from line 4 on (- expected, + actual):
+    ...
+    b
+    c
+  - d
+  + D
+    e
+```
+
 ### Nullアサーション
 
 ```onion
@@ -1043,6 +1056,37 @@ Timing::measureVoid("task") { expensiveOperation() }
 // 表示なしで実行時間（ナノ秒）を取得
 val timeNanos: Long = Timing::time { expensiveOperation() }
 ```
+
+## Log モジュール
+
+時刻とレベルのついたログを標準エラーに書きます（`onion.Log`）。
+
+```onion
+Log::info("listening", ["port": 8080])
+Log::warn("slow answer", ["ms": 1240, "path": path])
+Log::error("could not save " + id, e)      // スタックトレースが続く
+Log::debug("cache: " + cache)              // 指定しない限り表示されない
+```
+
+```text
+2026-12-22T09:25:23.120+09:00 INFO  listening port=8080
+```
+
+どのレベルも、メッセージだけ、またはメッセージとフィールドの `Map` を受け取ります。`warn` と
+`error` は例外も受け取ります。`error` にはフィールドと例外を一緒に渡せます。
+
+何を表示するかは環境変数で決まるので、プログラムを変える必要はありません。
+
+| 変数 | 値 | 既定値 |
+|---|---|---|
+| `ONION_LOG` | `debug`、`info`、`warn`、`error`、`off` | `info` |
+| `ONION_LOG_FORMAT` | `text`、`json`（1行に1オブジェクト） | `text` |
+
+- `Log::setLevel("debug")` と `Log::setFormat("json")` は、同じことをプログラムから指定します。環境変数より優先されます。
+- `Log::isEnabled("debug")` は、その行が表示されるかどうかを返します。重い処理を省くときに使います。
+- メッセージやフィールドの改行は `\n` と書かれます。外から来た文字列でログの行を偽造できません。
+- JSON の行自体のキーは `time`、`level`、`message`、`error` です。同じ名前のフィールドは
+  `field.<名前>` と書かれます。
 
 ## Option モジュール
 
@@ -2050,6 +2094,7 @@ val ys = xs.sort((a, b) -> a - b)     // [E0000]: このメソッドは void を
 ```onion
 Files::readText("path.txt")            // ファイル全体を String として
 Files::readLines("path.txt")           // List[String]
+Files::eachLine("big.log") { line -> count(line) }   // メモリに置くのは1行ずつ
 Files::writeText("out.txt", content)
 Files::writeLines("out.txt", lines)    // List[String] を1行ずつ書き込む
 Files::appendText("out.txt", content)  // 追記。ファイルが無ければ新規作成
@@ -2110,6 +2155,7 @@ f.exists()                             // Boolean
 
 f.text()                               // ファイル全体を String として（UTF-8）
 f.lines()                              // List[String]
+f.eachLine { line -> println(line) }   // 全体を読み込まずに1行ずつ
 f.json()                               // パース済みの JSON 値（Json::parse を参照）
 f.csv()                                // List of List of String（Csv::parse を参照）
 f.csvRows()                            // List of Map、ヘッダー -> 値（Csv::parseWithHeader を参照）

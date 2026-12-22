@@ -103,13 +103,13 @@ place where one of them stopped.
 ### 8. Scripts that run other programs and read large files
 
 - [x] A command takes standard input, environment variables and a time limit.
-- [ ] A file is read line by line without loading it.
+- [x] A file is read line by line without loading it.
 - [x] `Regex::replace` takes a function of the match.
 
 ### 9. Knowing what a program did
 
-- [ ] `Log`: levels, times and exceptions, set from the environment.
-- [ ] A failed test says which lines differ, and where, without the JVM's own frames.
+- [x] `Log`: levels, times and exceptions, set from the environment.
+- [x] A failed test says which lines differ, and where, without the JVM's own frames.
 
 ## Not planned
 

@@ -1,0 +1,99 @@
+module onion
+
+import {
+  java.util.ArrayList
+  java.util.Arrays
+  java.util.List
+}
+
+/** How two texts differ, for the message of a failed comparison. */
+internal final class TextDifference {
+  static val CONTEXT: Int = 2
+  static val MOST_LINES: Int = 40
+  static val LONG: Int = 200
+
+public:
+  /** Null when the two are short and on one line, so that showing both is clearer. */
+  static def describe(expected: String, actual: String): String? {
+    if expected.indexOf("\n") >= 0 || actual.indexOf("\n") >= 0 { return byLine(expected, actual) }
+    if expected.length() > LONG || actual.length() > LONG { return byCharacter(expected, actual) }
+    return null
+  }
+
+private:
+  def this { }
+
+  static def byCharacter(expected: String, actual: String): String {
+    val shorter = Math::min(expected.length(), actual.length())
+    var at = 0
+    while at < shorter && expected.charAt(at) == actual.charAt(at) { at++ }
+    return "Expected <" + around(expected, at) + "> but was <" + around(actual, at) + ">: they differ from character " + (at + 1) +
+      " on (lengths " + expected.length() + " and " + actual.length() + ")"
+  }
+
+  static def around(text: String, at: Int): String {
+    val from = Math::max(0, at - 30)
+    val to = Math::min(text.length(), at + 50)
+    return (if from > 0 { "..." } else { "" }) + text.substring(from, to) + (if to < text.length() { "..." } else { "" })
+  }
+
+  static def byLine(expected: String, actual: String): String {
+    val e = expected.split("\n", -1)
+    val a = actual.split("\n", -1)
+    var top = 0
+    while top < e.length && top < a.length && e[top] == a[top] { top++ }
+    var bottom = 0
+    while bottom < e.length - top && bottom < a.length - top && e[e.length - 1 - bottom] == a[a.length - 1 - bottom] { bottom++ }
+    val lines = new ArrayList[String]()
+    if top > CONTEXT { lines.add("    ...") }
+    for var i = Math::max(0, top - CONTEXT); i < top; i++ { lines.add("    " + visible(e[i])) }
+    addChanged(Arrays::copyOfRange(e, top, e.length - bottom), Arrays::copyOfRange(a, top, a.length - bottom), lines)
+    for var i = e.length - bottom; i < Math::min(e.length, e.length - bottom + CONTEXT); i++ { lines.add("    " + visible(e[i])) }
+    if bottom > CONTEXT { lines.add("    ...") }
+
+    val sb = new StringBuilder("The texts differ from line " + (top + 1) + " on (- expected, + actual):")
+    val shown = Math::min(lines.size(), MOST_LINES)
+    for var i = 0; i < shown; i++ { sb.append("\n").append(lines.get(i)) }
+    if shown < lines.size() { sb.append("\n    ... " + (lines.size() - shown) + " more lines") }
+    return sb.toString()
+  }
+
+  /** The shortest edit from `e` to `a`; for very long parts, all of one and then all of the other. */
+  static def addChanged(e: String[], a: String[], lines: List[String]): void {
+    var i = 0
+    var j = 0
+    if (e.length as Long) * (a.length as Long) <= 1000000L {
+      // common[i][j]: the length of the longest common subsequence of e from i and a from j
+      val common = new Int[e.length + 1][a.length + 1]
+      for var x = e.length - 1; x >= 0; x-- {
+        for var y = a.length - 1; y >= 0; y-- {
+          common[x][y] = if e[x] == a[y] { common[x + 1][y + 1] + 1 } else { Math::max(common[x + 1][y], common[x][y + 1]) }
+        }
+      }
+      while i < e.length && j < a.length {
+        if e[i] == a[j] {
+          lines.add("    " + visible(e[i]))
+          i++
+          j++
+        } else if common[i + 1][j] >= common[i][j + 1] {
+          lines.add("  - " + visible(e[i]))
+          i++
+        } else {
+          lines.add("  + " + visible(a[j]))
+          j++
+        }
+      }
+    }
+    while i < e.length { lines.add("  - " + visible(e[i])); i++ }
+    while j < a.length { lines.add("  + " + visible(a[j])); j++ }
+  }
+
+  /** A carriage return and spaces at the end are what one cannot see. */
+  static def visible(line: String): String {
+    val text = if line.length() > LONG { line.substring(0, LONG) + "..." } else { line }
+    if text.isEmpty() { return "(empty line)" }
+    val shown = text.replace("\r", "\\r")
+    val kept = shown.stripTrailing()
+    return if kept.length() < shown.length() { shown + "| (spaces at the end)" } else { shown }
+  }
+}

@@ -145,6 +145,13 @@ Temurin JDK 21、プロセッサ2個、メモリ 4 GiB、最大ヒープ 2 GiB�
 target/standalone/dist/bin/onionc -d /tmp --profile-compile run/Hello.on
 ```
 
+`benchmarks/runtime/Idioms.on` は、生成されたコードの速さを計測します。自然な書き方と手書きの
+ループを比べ、比が1に近いほど、自然な書き方の余分なコストがないことを表します。
+
+```bash
+target/standalone/dist/bin/onion benchmarks/runtime/Idioms.on
+```
+
 ## トラブルシューティング
 
 | メッセージ | 対処 |

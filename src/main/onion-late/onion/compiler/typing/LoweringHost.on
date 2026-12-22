@@ -194,6 +194,9 @@ public:
   }
   def assign(binding: ClosureLocalBinding, value: TypedAST.Term): TypedAST.ActionStatement =
     new TypedAST.ExpressionActionStatement(new TypedAST.SetLocal(binding, value))
+  /** An assignment whose code belongs to the line of `location`. */
+  def assignAt(location: Location, binding: ClosureLocalBinding, value: TypedAST.Term): TypedAST.ActionStatement =
+    new TypedAST.ExpressionActionStatement(new TypedAST.SetLocal(location, binding.frameIndex(), binding.index(), binding.tp(), value))
   def ref(binding: ClosureLocalBinding): TypedAST.Term =
     new TypedAST.RefLocal(binding)
   def refSlot(index: Int, tp: TypedAST.Type): TypedAST.Term =

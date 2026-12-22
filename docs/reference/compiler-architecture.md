@@ -290,8 +290,8 @@ The build script is `build.on`. It needs only a JDK and writes to `target/standa
 
 The seed in `bootstrap/seed/onion-seed.jar` compiles `src/main/onion` first.
 The seed then compiles
-`src/main/onion-late` against the resulting classes. The new compiler recompiles
-`src/main/onion`. Run `./build.on test-bootstrap` to check that the
+`src/main/onion-late` against the resulting classes. The new compiler recompiles both
+trees. Run `./build.on test-bootstrap` to check that the
 compiler reproduces both trees' class files byte for byte.
 
 ### Assembly

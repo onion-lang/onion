@@ -42,7 +42,7 @@ public:
                            args: AsmType[], frame: LocalFrame): OnionLocalVarContext {
     val bindings = new ClosureLocalBinding[captured.size()]
     for var i: Int = 0; i < bindings.length; i++ { bindings[i] = captured.get(i) }
-    return new OnionClosureLocalVarContext(gen, name, bindings).withParameters(false, args).withBoxedVariables(frame)
+    return new OnionClosureLocalVarContext(gen, name, bindings).withNames(frame).withParameters(false, args).withBoxedVariables(frame)
   }
 
   static def slot(locals: OnionLocalVarContext, index: Int, tp: AsmType): Int {

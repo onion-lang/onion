@@ -27,7 +27,8 @@ Measured on 2026-12-22 on a 4-core machine with JDK 21, at `3eb7471`.
       to 214 ms; Java takes 168 ms.
 - [x] A bare call no longer reaches a private helper of the standard library, which compiled and
       then failed with `IllegalAccessError`.
-- [ ] A benchmark in the repository compares these programs with Java, so a slowdown is seen.
+- [x] `benchmarks/runtime/Idioms.on` compares natural code with hand-written loops, so a slowdown
+      can be measured.
 
 ### 2. A service on a database, without surprises
 
@@ -45,7 +46,7 @@ Measured on 2026-12-22 on a 4-core machine with JDK 21, at `3eb7471`.
 - [ ] Diagnostics see the whole project, including files that are not saved.
 - [ ] Go to definition and hover work across files.
 - [ ] Find references, then a rename that follows scopes and files.
-- [ ] A documented way to set a breakpoint and step through a program.
+- [x] A documented way to set a breakpoint and step through a program.
 
 ### 4. Programs that can be shipped and shared
 

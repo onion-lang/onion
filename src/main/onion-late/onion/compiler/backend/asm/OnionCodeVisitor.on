@@ -132,6 +132,13 @@ public:
     else { throw new IllegalArgumentException("Unsupported typed term: " + term) }
   }
 
+  /** A statement the code after it can be reached without: its variables end with it. */
+  def visitScoped(statement: TypedAST.ActionStatement): void {
+    val before = localVars.debugCount()
+    visitStatement(statement)
+    localVars.endDebug(before)
+  }
+
   def visitStatement(statement: TypedAST.ActionStatement): void {
     if statement is TypedAST.StatementBlock { emitStatementBlock(statement as TypedAST.StatementBlock) }
     else if statement is TypedAST.Break { controlFlow.emitBreak(statement as TypedAST.Break) }

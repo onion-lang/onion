@@ -252,7 +252,8 @@ public:
       gen.visitLineNumber(ctor.location().line(), label)
     }
 
-    val localVars = new OnionLocalVarContext(gen).withParameters(false, argTypes).withBoxedVariables(ctor.frame())
+    val localVars = new OnionLocalVarContext(gen).withNames(ctor.frame()).withParameters(false, argTypes).withBoxedVariables(ctor.frame())
+    localVars.withThis(AsmUtil::objectType(className).getDescriptor())
     superCall(gen, ctor, className, localVars)
 
     if ctor.block() != null {
@@ -273,6 +274,7 @@ public:
       }
     }
     gen.returnValue()
+    if host.debugInfo() { MethodEmitter::localVariables(gen, localVars) }
     gen.endMethod()
   }
 
@@ -316,8 +318,6 @@ public:
     val gen = MethodEmitter::newGenerator(cw, access, node.name(), returnType, argTypes, exceptions(node.throwsTypes()), signature)
     describe(gen, node, argTypes.length)
 
-    // The range of every LocalVariableTable entry starts here: before any code.
-    val methodStart = gen.mark()
     // The declaration's line covers the code before the first statement. It is recorded
     // after the body, and only when no statement starts at the same instruction (#2800).
     val declarationLine = gen.mark()
@@ -397,15 +397,7 @@ public:
       gen.visitLineNumber(node.location().line(), declarationLine)
     }
     if host.debugInfo() {
-      // Before endMethod: that closes the method, and a later entry would be dropped.
-      val methodEnd = gen.mark()
-      val locals = localVars.debugLocalArray()
-      for var i: Int = 0; i < locals.length; i++ {
-        // A compiler-made temporary (`symbol#0`) appears nowhere in the source (#3104).
-        if !locals[i].name().startsWith("symbol#") {
-          gen.emitLocalVariableEntry(locals[i].name(), locals[i].descriptor(), methodStart, methodEnd, locals[i].slot())
-        }
-      }
+      MethodEmitter::localVariables(gen, localVars)
     }
     try {
       gen.endMethod()

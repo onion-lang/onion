@@ -44,7 +44,7 @@ final class DebugGeneratorAdapter(access: Int, name: String, desc: String, val t
     extends GeneratorAdapter(Opcodes::ASM9, tracker, access, name, desc) {
   val lines: ArrayList[Label] = new ArrayList[Label]()
 
-  static def offset(label: Label): Int {
+  internal static def offset(label: Label): Int {
     try { return label.getOffset() }
     catch e: IllegalStateException { return -1 }
   }
@@ -83,6 +83,21 @@ public:
     val gen = new DebugGeneratorAdapter(access, name, desc, tracker)
     gen.visitCode()
     return gen
+  }
+
+  /** The LocalVariableTable. Call it before `endMethod`, which closes the method: a later entry would be dropped. */
+  static def localVariables(gen: DebugGeneratorAdapter, localVars: OnionLocalVarContext): void {
+    val methodEnd = gen.mark()
+    val locals = localVars.debugLocalArray()
+    for var i: Int = 0; i < locals.length; i++ {
+      // A compiler-made temporary (`symbol#0`) appears nowhere in the source (#3104).
+      if locals[i].name().startsWith("symbol#") { continue }
+      val start = localVars.debugStart(i)
+      val end = localVars.debugEnd(i) ?: methodEnd
+      if DebugGeneratorAdapter::offset(start) < DebugGeneratorAdapter::offset(end) {
+        gen.emitLocalVariableEntry(locals[i].name(), locals[i].descriptor(), start, end, locals[i].slot())
+      }
+    }
   }
 
   static def ensureReturn(gen: GeneratorAdapter, result: AsmType, hasReturn: Boolean): void {

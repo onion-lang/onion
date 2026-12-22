@@ -124,10 +124,10 @@ public:
     val end = gen.newLabel()
     terms.visit(node.condition())
     gen.visitJumpInsn(Opcodes::IFEQ, otherwise)
-    statements.visit(node.thenStatement())
+    statements.visitScoped(node.thenStatement())
     gen.visitJumpInsn(Opcodes::GOTO, end)
     gen.visitLabel(otherwise)
-    if node.elseStatement() != null { statements.visit(node.elseStatement()) }
+    if node.elseStatement() != null { statements.visitScoped(node.elseStatement()) }
     gen.visitLabel(end)
   }
 
@@ -140,7 +140,7 @@ public:
       loops.push(node.label(), check, end, finallyStack.size(), CodegenGlue::stackDepth(gen))
       try {
         gen.visitLabel(body)
-        statements.visit(node.stmt())
+        statements.visitScoped(node.stmt())
         gen.visitLabel(check)
         terms.visit(node.condition())
         gen.visitJumpInsn(Opcodes::IFNE, body)
@@ -158,9 +158,9 @@ public:
         gen.visitLabel(check)
         terms.visit(node.condition())
         gen.visitJumpInsn(Opcodes::IFEQ, end)
-        statements.visit(node.stmt())
+        statements.visitScoped(node.stmt())
         gen.visitLabel(next)
-        statements.visit(node.update())
+        statements.visitScoped(node.update())
         gen.visitJumpInsn(Opcodes::GOTO, check)
         gen.visitLabel(end)
       } finally {
@@ -174,7 +174,7 @@ public:
         gen.visitLabel(start)
         terms.visit(node.condition())
         gen.visitJumpInsn(Opcodes::IFEQ, end)
-        statements.visit(node.stmt())
+        statements.visitScoped(node.stmt())
         gen.visitJumpInsn(Opcodes::GOTO, start)
         gen.visitLabel(end)
       } finally {
@@ -216,7 +216,9 @@ public:
   }
 
   def emitTry(node: TypedAST.Try): void {
-    new TryCode(this, node).emit()
+    val code = new TryCode(this, node)
+    code.emit()
+    code.endVariables()
   }
 
   // ---- shared with TryCode ----
@@ -324,7 +326,7 @@ private:
     // A `return`/`break`/`continue` inside the body must release the monitor too.
     val holes = enter(new MonitorRelease(gen, lockSlot))
     try {
-      if bodyTerm != null { terms.visit(bodyTerm) } else { statements.visit(bodyStatement as TypedAST.ActionStatement) }
+      if bodyTerm != null { terms.visit(bodyTerm) } else { statements.visitScoped(bodyStatement as TypedAST.ActionStatement) }
     } finally {
       leave()
     }
@@ -399,14 +401,19 @@ public:
   val resourceSlots: Int[]
   // A resource a lambda captures lives in a box (#3031): its box's slot, or -1.
   val resourceBoxSlots: Int[]
+  // The variables declared before this try: those after them end with the part that declares them.
+  val variablesBefore: Int
 
   def this(flow: OnionControlFlow, node: TypedAST.Try) {
     this.flow = flow
     this.node = node
     this.gen = flow.gen
+    this.variablesBefore = flow.localVars.debugCount()
     this.resourceSlots = new Int[node.resources().length]
     this.resourceBoxSlots = new Int[node.resources().length]
   }
+
+  def endVariables(): void { flow.localVars.endDebug(variablesBefore) }
 
   def emit(): void {
     reserveResources()
@@ -502,7 +509,7 @@ public:
    */
   def visitFinally(): void {
     val slotsAtEntry = flow.localVars.assignedSlots()
-    flow.statements.visit(node.finallyStatement())
+    flow.statements.visitScoped(node.finallyStatement())
     flow.localVars.restoreSlots(slotsAtEntry)
   }
 
@@ -526,15 +533,19 @@ private:
         gen.dup()
         gen.visitInsn(Opcodes::ACONST_NULL)
         gen.invokeConstructor(boxType, new AsmMethod("<init>", "(Ljava/lang/Object;)V"))
+        val before = flow.localVars.debugCount()
         val boxSlot = flow.localVars.allocateSlot(binding.index(), boxType)
         gen.storeLocal(boxSlot)
+        flow.localVars.startDebug(before)
         resourceBoxSlots[i] = boxSlot
       } else {
         // Registers the binding's slot, so the try body can refer to the resource.
+        val before = flow.localVars.debugCount()
         val slot = flow.localVars.getOrAllocateSlot(binding.index(), resourceType)
         resourceSlots[i] = slot
         gen.visitInsn(Opcodes::ACONST_NULL)
         gen.storeLocal(slot)
+        flow.localVars.startDebug(before)
       }
     }
   }
@@ -558,7 +569,7 @@ private:
   def tryRegion(): Region {
     val start = gen.mark()
     gen.visitInsn(Opcodes::NOP)
-    flow.statements.visit(node.tryStatement())
+    flow.statements.visitScoped(node.tryStatement())
     return new Region(start, gen.mark())
   }
 
@@ -570,7 +581,7 @@ private:
     val start = gen.mark()
     gen.visitInsn(Opcodes::NOP)
     initResources()
-    flow.statements.visit(node.tryStatement())
+    flow.statements.visitScoped(node.tryStatement())
     gen.push(1)
     gen.storeLocal(closedFlag)
     emitCloseResources(-1)
@@ -586,7 +597,8 @@ private:
     for var i: Int = 0; i < catchTypes.length; i++ {
       gen.catchException(region.start(), region.end(), AsmUtil::asmType(catchTypes[i].tp()))
       flow.storeCaughtException(catchTypes[i])
-      flow.statements.visit(node.catchStatements()[i])
+      flow.statements.visitScoped(node.catchStatements()[i])
+      endVariables()
       gen.goTo(end)
     }
     gen.visitLabel(end)
@@ -714,7 +726,8 @@ private:
     // Never an empty first span (see tryRegion).
     gen.visitInsn(Opcodes::NOP)
     val holes = flow.enter(new WholeFinally(this, true))
-    try { flow.statements.visit(body) } finally { flow.leave() }
+    try { flow.statements.visitScoped(body) } finally { flow.leave() }
+    endVariables()
     val bodyEnd = gen.mark()
     // Normal completion of the catch: the finally.
     emitCatchFinally()

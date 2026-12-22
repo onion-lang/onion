@@ -6,6 +6,7 @@ import {
   org.objectweb.asm.tree.ClassNode
   org.objectweb.asm.tree.LocalVariableNode
   org.objectweb.asm.tree.MethodNode
+  org.objectweb.asm.tree.VarInsnNode
   regression.CompilerSuite
 }
 
@@ -58,6 +59,11 @@ class LocalVariableTableSpec extends CompilerSuite {
     return found
   }
 
+  def entry(m: MethodNode, name: String): LocalVariableNode {
+    foreach candidate in locals(m) { if candidate.name == name { return candidate } }
+    throw new AssertionError("no variable #{name} in #{m.name}: #{names(m)}")
+  }
+
   val sample: String = """class Debug {
 public:
   static def compute(factor: Int): Int {
@@ -80,6 +86,67 @@ public:
     test("names its parameters, so a debugger shows what was passed in") {
       val entries = names(method(classesOf(sample), "Debug", "compute"))
       assert(entries.contains("factor"), "parameters missing from the LocalVariableTable: #{entries}")
+    }
+
+    test("ends a loop's variables with the loop") {
+      val source = """class Debug {
+public:
+  static def sum(xs: List[Int]): Int {
+    var total: Int = 0
+    foreach x in xs {
+      val part: Int = x * 2
+      total = total + part
+    }
+    val after: Int = total + 1
+    return after
+  }
+}
+"""
+      val m = method(classesOf(source), "Debug", "sum")
+      val part = entry(m, "part")
+      val after = entry(m, "after")
+      assert(m.instructions.indexOf(part.end) <= m.instructions.indexOf(after.start),
+        "`part` is still listed after its loop, where its slot may never have been written")
+      assert(m.instructions.indexOf(part.start) < m.instructions.indexOf(part.end), "`part` covers no code")
+    }
+
+    test("names a lambda's parameters and locals") {
+      val source = """class Debug {
+public:
+  static def doubled(xs: List[Int]): List[Int] {
+    return xs.map { p ->
+      val q: Int = p * 2
+      q + 1
+    }
+  }
+}
+"""
+      val found = new ArrayList[String]()
+      foreach node in classesOf(source) {
+        if node.name.contains("$") { foreach m: MethodNode in node.methods { found.addAll(names(m)) } }
+      }
+      assert(found.contains("p") && found.contains("q"), "a lambda's variables are missing: #{found}")
+    }
+
+    test("starts a resource once its slot is written") {
+      val source = """class Debug {
+public:
+  static def read(text: String): Int {
+    try (val reader = new java.io.StringReader(text)) { return reader.read() }
+  }
+}
+"""
+      val m = method(classesOf(source), "Debug", "read")
+      val reader = entry(m, "reader")
+      var stored = false
+      foreach i in 0..<m.instructions.indexOf(reader.start) {
+        val insn = m.instructions.get(i)
+        if insn is VarInsnNode {
+          val store = insn as VarInsnNode
+          if store.getOpcode() == Opcodes::ASTORE && store.`var` == reader.index { stored = true }
+        }
+      }
+      assert(stored, "`reader` is listed before anything is stored in its slot")
     }
 
     test("names its locals, so a debugger can show their values") {

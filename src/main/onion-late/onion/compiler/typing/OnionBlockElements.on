@@ -592,16 +592,16 @@ final class OnionBlockElements {
       return host.nop(node.location())
     }
     if host.isRangeLiteral(collection) && elementVar.tp() == host.intType() {
-      return rangeLoop(collection, elementVar, block, context)
+      return rangeLoop(node.location(), collection, elementVar, block, context)
     }
     val collectionType = collection.`type`()
     val collectionVar = new onion.compiler.ClosureLocalBinding(0, context.add(context.newName(), collectionType), collectionType, true, false)
     if collection.isArrayType() {
       val counter = new onion.compiler.ClosureLocalBinding(0, context.add(context.newName(), host.intType()), host.intType(), true, false)
-      val init = host.block(pair(host.assign(collectionVar, collection), host.assign(counter, host.intValue(0))))
+      val init = host.block(pair(host.assignAt(node.location(), collectionVar, collection), host.assign(counter, host.intValue(0))))
       // The index increment is the loop's update, so `continue` still advances (#2940).
       val element = arrayElementAs(host.indexRef(collectionVar, host.ref(counter)), elementVar.tp())
-      block = host.loop(null, host.lessThanLength(counter, collectionVar),
+      block = host.loop(node.location(), host.lessThanLength(counter, collectionVar),
         host.block(pair(host.assign(elementVar, element), block)), false, nameSlot(null), host.assign(counter, host.plusOne(counter)))
       return host.block(pair(init, block))
     }
@@ -615,10 +615,10 @@ final class OnionBlockElements {
     val mIterator = host.findMethod(node.collection(), collectionType as TypedAST.ObjectType, "iterator")
     val mNext = host.findMethod(node.collection(), iteratorType, "next")
     val mHasNext = host.findMethod(node.collection(), iteratorType, "hasNext")
-    val init = host.block(pair(host.assign(collectionVar, collection), host.assign(iteratorVar, host.call(host.ref(collectionVar), mIterator, noTerms()))))
+    val init = host.block(pair(host.assignAt(node.location(), collectionVar, collection), host.assign(iteratorVar, host.call(host.ref(collectionVar), mIterator, noTerms()))))
     var next = host.call(host.ref(iteratorVar), mNext, noTerms())
     if elementVar.tp() != asType(host.rootClass()) { next = host.asInstanceOf(next, elementVar.tp()) }
-    block = host.loop(null, host.call(host.ref(iteratorVar), mHasNext, noTerms()), host.block(pair(host.assign(elementVar, next), block)),
+    block = host.loop(node.location(), host.call(host.ref(iteratorVar), mHasNext, noTerms()), host.block(pair(host.assign(elementVar, next), block)),
       false, nameSlot(null), statementSlot(null))
     return host.block(pair(init, block))
   }
@@ -628,13 +628,13 @@ final class OnionBlockElements {
    * is boxed. The counter is a Long when an inclusive end may be the largest Int. The body may
    * assign `i`; the hidden counter still advances by one.
    */
-  def rangeLoop(range: TypedAST.Term, elementVar: ClosureLocalBinding, body: TypedAST.ActionStatement, context: LocalContext): TypedAST.ActionStatement {
+  def rangeLoop(location: Location, range: TypedAST.Term, elementVar: ClosureLocalBinding, body: TypedAST.ActionStatement, context: LocalContext): TypedAST.ActionStatement {
     val tp = host.rangeCounterType(range)
     val counter = new onion.compiler.ClosureLocalBinding(0, context.add(context.newName(), tp), tp, true, false)
     val limit = new onion.compiler.ClosureLocalBinding(0, context.add(context.newName(), tp), tp, true, false)
-    val init = host.block(pair(host.assign(counter, host.rangeStart(range)), host.assign(limit, host.rangeLimit(range))))
+    val init = host.block(pair(host.assignAt(location, counter, host.rangeStart(range)), host.assign(limit, host.rangeLimit(range))))
     val step = host.block(pair(host.assign(elementVar, host.rangeElement(counter)), body))
-    return host.block(pair(init, host.loop(null, host.lessThan(counter, limit), step, false, nameSlot(null),
+    return host.block(pair(init, host.loop(location, host.lessThan(counter, limit), step, false, nameSlot(null),
       host.assign(counter, host.nextCounter(counter)))))
   }
 

@@ -4,6 +4,7 @@ import {
   onion.compiler.ClosureLocalBinding
   onion.compiler.LocalBinding
   onion.compiler.LocalFrame
+  org.objectweb.asm.Label
   org.objectweb.asm.Type as AsmType
   org.objectweb.asm.commons.GeneratorAdapter
   java.util.ArrayList
@@ -29,6 +30,9 @@ class OnionLocalVarContext(val gen: GeneratorAdapter) {
   var nameFrame: LocalFrame? = null
   var namesCache: String[]? = null
   var debugLocals: ArrayList[DebugLocal] = new ArrayList[DebugLocal]()
+  // Where each row's variable starts to hold a value, and where it stops (null: at the method's end).
+  val debugStarts: ArrayList[Label] = new ArrayList[Label]()
+  val debugEnds: ArrayList[Label?] = new ArrayList[Label?]()
 
   static def unassigned(size: Int): Int[] {
     val fresh = new Int[size]
@@ -56,7 +60,14 @@ class OnionLocalVarContext(val gen: GeneratorAdapter) {
   def recordDebug(typedIndex: Int, slot: Int, tp: AsmType): void {
     val table = names()
     val name: String? = if typedIndex >= 0 && typedIndex < table.length { table[typedIndex] } else { null }
-    if name != null { debugLocals.add(new DebugLocal(slot, name, tp.getDescriptor())) }
+    if name != null { addDebug(new DebugLocal(slot, name, tp.getDescriptor())) }
+  }
+
+  // A slot is given out just before its first store, so the variable is alive from here.
+  def addDebug(row: DebugLocal): void {
+    debugLocals.add(row)
+    debugStarts.add(gen.mark())
+    debugEnds.add(null)
   }
 public:
   def withNames(frame: LocalFrame?): OnionLocalVarContext {
@@ -72,6 +83,29 @@ public:
     for var i: Int = 0; i < rows.length; i++ { rows[i] = debugLocals.get(i) }
     return rows
   }
+
+  def debugCount(): Int = debugLocals.size()
+
+  /**
+   * Ends the variables added since `debugCount` returned `from`. Code after a loop, a branch or
+   * a `try` can be reached without passing their first store, and a debugger that reads an
+   * unwritten slot fails (`InconsistentDebugInfoException`) or shows garbage.
+   */
+  def endDebug(from: Int): void {
+    if debugLocals.size() == from { return }
+    val here = gen.mark()
+    for var i: Int = from; i < debugEnds.size(); i++ { if debugEnds[i] == null { debugEnds[i] = here } }
+  }
+
+  /** Moves the start of the variables added since `from` here, when their first store came later. */
+  def startDebug(from: Int): void {
+    if debugLocals.size() == from { return }
+    val here = gen.mark()
+    for var i: Int = from; i < debugStarts.size(); i++ { debugStarts[i] = here }
+  }
+
+  def debugStart(row: Int): Label = debugStarts[row]
+  def debugEnd(row: Int): Label? = debugEnds[row]
 
   def slotIndex(typedIndex: Int): Int = if typedIndex >= 0 && typedIndex < slots.length { slots[typedIndex] } else { -1 }
 
@@ -112,7 +146,7 @@ public:
   }
 
   def withThis(ownerDescriptor: String): OnionLocalVarContext {
-    debugLocals.add(new DebugLocal(0, "this", ownerDescriptor))
+    addDebug(new DebugLocal(0, "this", ownerDescriptor))
     return this
   }
 

@@ -1,0 +1,194 @@
+/**
+ * Compares the natural way to write something with a hand-written loop that does the same.
+ *
+ *   onion benchmarks/runtime/Idioms.on
+ *
+ * Both run in the same JVM. A ratio near 1 means the natural way costs nothing.
+ */
+record Point(x: Int, y: Int)
+
+enum Shape {
+  case Circle(r: Double)
+  case Square(side: Double)
+}
+
+/** The best of several runs, in milliseconds, after enough of them for the JIT to settle. */
+def best(work: () -> Object): Double {
+  var least = JDouble::MAX_VALUE
+  foreach i in 1..12 {
+    val start = System::nanoTime()
+    work()
+    least = Math::min(least, (System::nanoTime() - start) / 1000000.0)
+  }
+  return least
+}
+
+def compare(name: String, natural: () -> Object, loop: () -> Object): void {
+  if natural() != loop() { throw new IllegalStateException("#{name}: the two results differ") }
+  val a = best(natural)
+  val b = best(loop)
+  println(String::format(java.util.Locale::ROOT, "%-24s %8.1f ms %8.1f ms %6.2fx", name, a, b, a / b))
+}
+
+def matrixNatural(a: Double[][], n: Int): Double {
+  var total = 0.0
+  foreach i in 0..<n {
+    foreach j in 0..<n {
+      foreach k in 0..<n { total += a[i][k] * a[k][j] }
+    }
+  }
+  return total
+}
+
+def matrixLoop(a: Double[][], n: Int): Double {
+  var total = 0.0
+  for var i = 0; i < n; i++ {
+    for var j = 0; j < n; j++ {
+      for var k = 0; k < n; k++ { total += a[i][k] * a[k][j] }
+    }
+  }
+  return total
+}
+
+def pipelineNatural(xs: List[Int]): Long = xs.map { x -> x * 3 }.filter { x -> x % 2 == 0 }.fold(0L) { a, x -> a + x }
+
+def pipelineLoop(xs: List[Int]): Long {
+  val mapped = new java.util.ArrayList[Int]()
+  for var i = 0; i < xs.size; i++ { mapped.add(xs[i] * 3) }
+  val kept = new java.util.ArrayList[Int]()
+  for var i = 0; i < mapped.size; i++ { if mapped[i] % 2 == 0 { kept.add(mapped[i]) } }
+  var total = 0L
+  for var i = 0; i < kept.size; i++ { total += kept[i] }
+  return total
+}
+
+def eachNatural(xs: List[Int]): Long {
+  var total = 0L
+  foreach x in xs { total += x }
+  return total
+}
+
+def eachLoop(xs: List[Int]): Long {
+  var total = 0L
+  for var i = 0; i < xs.size; i++ { total += xs[i] }
+  return total
+}
+
+def textNatural(n: Int): Int {
+  var size = 0
+  foreach i in 0..<n { size += "item #{i} of #{n}".length() }
+  return size
+}
+
+def textLoop(n: Int): Int {
+  var size = 0
+  for var i = 0; i < n; i++ {
+    val text = new StringBuilder()
+    text.append("item ").append(i).append(" of ").append(n)
+    size += text.toString().length()
+  }
+  return size
+}
+
+def recordsNatural(n: Int): Int {
+  val seen = new java.util.HashSet[Point]()
+  foreach i in 0..<n { seen.add(new Point(i % 1000, i % 7)) }
+  return seen.size
+}
+
+def recordsLoop(n: Int): Int {
+  val seen = new java.util.HashSet[JLong]()
+  for var i = 0; i < n; i++ { seen.add((i % 1000) * 1000L + i % 7) }
+  return seen.size
+}
+
+def area(s: Shape): Double = select s {
+  case Circle(r): r * r * 3.0
+  case Square(side): side * side
+}
+
+def areaByHand(s: Shape): Double {
+  if s is Circle { return (s as Circle).r() * (s as Circle).r() * 3.0 }
+  return (s as Square).side() * (s as Square).side()
+}
+
+def shapesNatural(shapes: List[Shape]): Double {
+  var total = 0.0
+  foreach s in shapes { total += area(s) }
+  return total
+}
+
+def shapesLoop(shapes: List[Shape]): Double {
+  var total = 0.0
+  for var i = 0; i < shapes.size; i++ { total += areaByHand(shapes[i]) }
+  return total
+}
+
+def wordsNatural(n: Int): Int {
+  var hits = 0
+  foreach i in 0..<n {
+    hits += select "k" + i % 8 {
+      case "k1", "k2": 1
+      case "k5": 2
+      else: 0
+    }
+  }
+  return hits
+}
+
+def wordsLoop(n: Int): Int {
+  var hits = 0
+  for var i = 0; i < n; i++ {
+    val k = "k" + i % 8
+    if k.equals("k1") || k.equals("k2") { hits += 1 } else if k.equals("k5") { hits += 2 }
+  }
+  return hits
+}
+
+def applyNatural(f: Int -> Int, n: Int): Int {
+  var x = 0
+  foreach i in 0..<n { x = f(x) ^ i }
+  return x
+}
+
+def applyLoop(n: Int): Int {
+  var x = 0
+  for var i = 0; i < n; i++ { x = (x * 31 + 7) ^ i }
+  return x
+}
+
+def countNatural(words: List[String]): Int {
+  val counts: Map[String, Int] = [:]
+  foreach w in words { counts[w] = (counts[w] ?: 0) + 1 }
+  return counts.size
+}
+
+def countLoop(words: List[String]): Int {
+  val counts = new java.util.LinkedHashMap[String, Int[]]()
+  for var i = 0; i < words.size; i++ {
+    var cell: Int[]? = counts.get(words[i])
+    if cell == null {
+      cell = new Int[1]
+      counts.put(words[i], cell!!)
+    }
+    cell!![0] = cell!![0] + 1
+  }
+  return counts.size
+}
+
+val matrix = new Double[300][300]
+foreach i in 0..<300 { foreach j in 0..<300 { matrix[i][j] = i * 0.5 + j } }
+val ints = (0..<1000000).toList()
+val shapes: List[Shape] = (0..<1000000).map { i -> if i % 3 == 0 { new Circle(i * 1.0) as Shape } else { new Square(i * 1.0) as Shape } }
+val words = (0..<1000000).map { i -> "word" + i % 500 }
+
+println(String::format("%-24s %11s %11s %7s", "", "natural", "loop", "ratio"))
+compare("range loop", () -> matrixNatural(matrix, 300), () -> matrixLoop(matrix, 300))
+compare("foreach over a list", () -> eachNatural(ints), () -> eachLoop(ints))
+compare("map, filter, fold", () -> pipelineNatural(ints), () -> pipelineLoop(ints))
+compare("interpolation", () -> textNatural(1000000), () -> textLoop(1000000))
+compare("record as a key", () -> recordsNatural(1000000), () -> recordsLoop(1000000))
+compare("select on a type", () -> shapesNatural(shapes), () -> shapesLoop(shapes))
+compare("select on a string", () -> wordsNatural(1000000), () -> wordsLoop(1000000))
+compare("function value", () -> applyNatural({ x -> x * 31 + 7 }, 10000000), () -> applyLoop(10000000))
+compare("counting in a map", () -> countNatural(words), () -> countLoop(words))

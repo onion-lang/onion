@@ -144,6 +144,13 @@ To see where one compilation spends its time, use `--profile-compile`:
 target/standalone/dist/bin/onionc -d /tmp --profile-compile run/Hello.on
 ```
 
+`benchmarks/runtime/Idioms.on` measures the generated code instead. It compares the natural way to
+write something with a hand-written loop; a ratio near 1 means the natural way costs nothing:
+
+```bash
+target/standalone/dist/bin/onion benchmarks/runtime/Idioms.on
+```
+
 ## Troubleshooting
 
 | Message | What to do |

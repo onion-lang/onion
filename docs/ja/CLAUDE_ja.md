@@ -43,7 +43,7 @@ Onionは、JVMバイトコードにコンパイルされる静的型付けのオ
 
 **シードはステージ 0（最初に使うコンパイラ）です。** まず `src/main/onion` をコンパイルし、その結果を使って Java をビルドします。
 次にシードがこれらのクラスを参照して `src/main/onion-late` をコンパイルします。
-新しいコンパイラは `src/main/onion` を再コンパイルします。両方のソースはシードで扱える構文で記述してください。
+新しいコンパイラは両方のソースを再コンパイルします。両方のソースはシードで扱える構文で記述してください。
 [ビルドの順序](https://github.com/onion-lang/onion/blob/main/src/main/onion/README.md)も参照してください。
 
 シードは `build.on`、`project/release.on`、`.github/scripts/evolution/`、

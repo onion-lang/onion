@@ -57,6 +57,7 @@ public:
     book.addClosure(new CompiledClass(className, owner.outputDirectory(), bytes))
   }
   def sourceFile(): String = fileName
+  def debugInfo(): Boolean = owner.config().emitDebugInfo()
   def emitRefLocal(gen: GeneratorAdapter, ref: TypedAST.RefLocal, localVars: OnionLocalVarContext): void {
     owner.emitRefLocal(gen, ref, localVars)
   }

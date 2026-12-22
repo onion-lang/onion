@@ -438,6 +438,34 @@ Exception in thread "main" java.lang.ArithmeticException: / by zero
     at RuntimeError.main(runtime_error.on:10)
 ```
 
+## Debugging with Breakpoints
+
+Any JVM debugger can stop a script, step through it and show its variables. Start the script so
+that it waits for a debugger on port 5005:
+
+```bash
+ONION_JAVA_OPTS="-agentlib:jdwp=transport=dt_socket,server=y,suspend=y,address=127.0.0.1:5005" \
+  onion script.on
+```
+
+Then attach from another terminal. `jdb` comes with the JDK:
+
+```text
+$ jdb -attach 127.0.0.1:5005
+main[1] stop at scriptMain:5
+main[1] run
+Breakpoint hit: "thread=main", scriptMain.total(), line=5 bci=56
+main[1] locals
+xs = instance of java.util.ArrayList(id=1438)
+sum = 0.0
+part = 1.5
+main[1] next
+```
+
+- The class is the file name plus `Main`: `script.on` becomes `scriptMain`.
+- The code of a lambda is in its own class, such as `scriptMain$Closure1`.
+- Leave `ONION_DAEMON` unset while debugging.
+
 ## Comparison with onionc
 
 | Feature | onion | onionc |

@@ -6,6 +6,18 @@ Onion は標準ライブラリだけで、シングルページアプリ（SPA�
 HTML テンプレート言語はありません。**record が契約です。** 入力を検証し、出力の形を決め、
 画面側をチェックする TypeScript の型にもなります。
 
+## 始め方
+
+```bash
+onion new --web shop
+cd shop
+onion run                  # http://localhost:8080/
+onion test
+```
+
+API の `src/app.on`、画面の `web/`、テストができます。`onion init --web` は、今のディレクトリに同じものを
+作ります。
+
 ## 完全なアプリ
 
 **`todos.on`**
@@ -105,6 +117,36 @@ public:
 }
 ```
 
+## ログイン
+
+```onion
+record Login(name: String, password: String) { shape doc = json }
+record User(name: String) { shape doc = json }
+
+val logins = new Sessions[String]()          // セッションが持つのはユーザー名
+
+api.post("/login").takes(Login::doc()).returns(User::doc()) { req, login ->
+  if !Hash::checkPassword(login.password(), store.passwordOf(login.name())) {
+    throw Server::failure(401, "wrong name or password")
+  }
+  logins.start(req, login.name())
+  new User(login.name())
+}
+api.get("/me").returns(User::doc()) { req -> new User(logins.require(req)) }
+api.post("/logout").runs { req -> logins.end(req) }
+```
+
+- `require(req)` はセッションの中身を返します。ログインしていなければ 401 です。`find(req)` は代わりに
+  `null` を返します。
+- `Hash::password(text)` は、新しいパスワードについて保存するテキストを作ります。わざと時間をかけます。
+- 知らない名前のときは `checkPassword` に `null` を渡します。誤ったパスワードと同じ時間がかかるので、
+  どの名前が存在するかは分かりません。
+- Cookie が持つのは乱数のトークンだけで、画面のスクリプトからは読めません。HTTPS の後ろでは `Secure` が付きます。
+- セッションは最後に使ってから 2 週間有効です。`lifetimeSeconds(n)` で変えられます。
+- **セッションはメモリにあります。** 再起動すると全員がログアウトします。データベースに置くには
+  `Sessions.Store` を実装して `new Sessions[String](store)` と渡します。
+- パスワードを試せる回数に制限はありません。フィルタかプロキシで制限してください。
+
 ## TypeScript、React、Vue、Vite
 
 `api.typescript()` は、型つきのクライアントモジュールを返します。アプリのソースに書き出してください。
@@ -127,6 +169,8 @@ Onion の record でフィールド名を変えてファイルを書き直すと
 
 - **開発中**は Vite に画面を配信させ、API の呼び出しを転送します。`vite.config.ts` に
   `server: { proxy: { "/api": "http://localhost:8080" } }` と書きます。
+- `npm create vite@latest web -- --template react-ts` の後、Vite に必要な変更はこのプロキシの 1 行だけです。
+  Cookie もサーバから送る変更も通ります。
 - **本番**ではビルド結果を配信します。`server.spa("web/dist")` です。
 - `Long` は画面では `number` です。正確に表せるのは 2^53 までです。
 
@@ -144,6 +188,8 @@ Onion の record でフィールド名を変えてファイルを書き直すと
 val changes = api.events("/changes", Todo::doc())
 changes.send(todo)               // 聞いているすべてのページへ
 ```
+
+誰が聞けるかは検査で決めます。`api.events("/changes", Todo::doc()) { req -> logins.require(req) }`
 
 ```javascript
 const stop = api.subscribe("/changes", (todo) => show(todo), {

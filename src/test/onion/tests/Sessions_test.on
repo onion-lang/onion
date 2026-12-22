@@ -1,0 +1,136 @@
+import {
+  java.util.HashMap
+  onion.Hash
+  onion.Http
+  onion.Server
+  onion.Sessions
+  onion.test.FunSuite
+}
+
+record SsLogin(name: String, password: String) { shape doc = json }
+record SsUser(name: String) { shape doc = json }
+
+/** A store that can be looked into, and whose clock the test holds. */
+class SsStore conforms Sessions.Store[String] {
+  val entries: HashMap[String, Sessions.Entry[String]] = new HashMap[String, Sessions.Entry[String]]()
+public:
+  def this { }
+  synchronized def save(key: String, value: String, expiresAt: Long): void { entries.put(key, new Sessions.Entry[String](value, expiresAt)) }
+  synchronized def find(key: String): Sessions.Entry[String]? = entries.get(key)
+  synchronized def extend(key: String, expiresAt: Long): void {
+    val old = entries.get(key)
+    if old != null { entries.put(key, new Sessions.Entry[String](old.value(), expiresAt)) }
+  }
+  synchronized def remove(key: String): void { entries.remove(key) }
+  synchronized def keys(): List[String] = entries.keySet().toList
+  synchronized def end(key: String): Long = entries.get(key)?.expiresAt() ?: 0L
+  synchronized def age(key: String, expiresAt: Long): void { extend(key, expiresAt) }
+}
+
+/** `onion.Sessions`, `Hash::password` and feeds that ask who is listening. */
+class SessionsSpec extends FunSuite {
+  def serve(logins: Sessions[String], body: (String) -> void): void {
+    val stored = Hash::password("open sesame")
+    val server = Server::start("localhost", 0)
+    try {
+      val api = server.api("/api")
+      api.post("/login").takes(SsLogin::doc()).returns(SsUser::doc()) { req, login ->
+        if !Hash::checkPassword(login.password(), if login.name() == "ali" { stored } else { null }) {
+          throw Server::failure(401, "wrong name or password")
+        }
+        logins.start(req, login.name())
+        new SsUser(login.name())
+      }
+      api.get("/me").returns(SsUser::doc()) { req -> new SsUser(logins.require(req)) }
+      api.post("/logout").runs { req -> logins.end(req) }
+      api.events("/news", SsUser::doc()) { req -> logins.require(req) }
+      body("http://localhost:#{server.port()}/api")
+    } finally { server.stop() }
+  }
+
+  def ask(method: String, url: String, cookie: String, body: String = "", proto: String = "http"): Http.Response {
+    var request = Http::request(method, url).timeoutSeconds(20).header("Content-Type", "application/json").header("X-Forwarded-Proto", proto)
+    if cookie != "" { request = request.header("Cookie", cookie) }
+    return (if body == "" { request } else { request.body(body) }).sendOrThrow()
+  }
+
+  def login(base: String, cookie: String = "", proto: String = "http"): String =
+    ask("POST", base + "/login", cookie, "{\"name\":\"ali\",\"password\":\"open sesame\"}", proto).header("Set-Cookie")
+
+  def pair(setCookie: String): String = setCookie.substring(0, setCookie.indexOf(";"))
+
+public:
+  def this {
+    test("signs in, knows the user, and signs out") {
+      serve(new Sessions[String]()) { base ->
+        assertEquals(ask("GET", base + "/me", "").status(), 401)
+        val given = login(base)
+        assert(given.contains("; HttpOnly") && given.contains("; SameSite=Lax") && !given.contains("Secure"), given)
+        assertEquals(ask("GET", base + "/me", pair(given)).body(), "{\"name\":\"ali\"}")
+        assertEquals(ask("GET", base + "/me", "sid=guess").status(), 401)
+        val out = ask("POST", base + "/logout", pair(given))
+        assert(out.header("Set-Cookie").contains("Max-Age=0"), out.header("Set-Cookie"))
+        assertEquals(ask("GET", base + "/me", pair(given)).status(), 401)
+      }
+    }
+
+    test("turns down a wrong password and an unknown name alike") {
+      serve(new Sessions[String]()) { base ->
+        val wrong = ask("POST", base + "/login", "", "{\"name\":\"ali\",\"password\":\"x\"}")
+        val nobody = ask("POST", base + "/login", "", "{\"name\":\"eve\",\"password\":\"x\"}")
+        assertEquals([wrong.status(), nobody.status()], [401, 401])
+        assertEquals(wrong.body(), nobody.body())
+        assert(wrong.header("Set-Cookie") == null)
+      }
+    }
+
+    test("starts a new session at each sign-in, and marks the cookie Secure behind HTTPS") {
+      serve(new Sessions[String]()) { base ->
+        val first = login(base)
+        val second = login(base, pair(first), "https")
+        assert(pair(first) != pair(second))
+        assert(second.contains("; Secure"), second)
+        assertEquals(ask("GET", base + "/me", pair(first)).status(), 401)
+        assertEquals(ask("GET", base + "/me", pair(second)).status(), 200)
+      }
+    }
+
+    test("keeps only a digest of the token, extends a session in use, and ends an old one") {
+      val store = new SsStore()
+      serve(new Sessions[String](store).lifetimeSeconds(1000L).cookieName("app")) { base ->
+        val cookie = pair(login(base))
+        assert(cookie.startsWith("app="), cookie)
+        val key = store.keys()[0]
+        assertEquals(key, Hash::sha256(cookie.substring(4)))
+        assert(ask("GET", base + "/me", cookie).header("Set-Cookie") == null)
+        store.age(key, System::currentTimeMillis() + 400000L)
+        assert(ask("GET", base + "/me", cookie).header("Set-Cookie").startsWith(cookie + ";"))
+        assert(store.end(key) > System::currentTimeMillis() + 900000L)
+        store.age(key, System::currentTimeMillis() - 1L)
+        assertEquals(ask("GET", base + "/me", cookie).status(), 401)
+        assert(store.keys().isEmpty())
+      }
+    }
+
+    test("a feed turns away a page that is not signed in") {
+      serve(new Sessions[String]()) { base -> assertEquals(ask("GET", base + "/news", "").status(), 401) }
+    }
+
+    test("a password's hash is salted, names its rounds, and checks only that password") {
+      val one = Hash::password("pässword")
+      assert(one != Hash::password("pässword"))
+      assert(one.startsWith("pbkdf2-sha256$600000$"), one)
+      assert(Hash::checkPassword("pässword", one))
+      assert(!Hash::checkPassword("password", one))
+      assert(!Hash::checkPassword("password", null))
+      // RFC 7914's test vector for PBKDF2-HMAC-SHA-256, cut to 32 bytes.
+      assert(Hash::checkPassword("passwd", "pbkdf2-sha256$1$c2FsdA$VawEblbjCJ/sFpHCJUS2BflBhSFt3gRl5oudV8INrLw"))
+      try {
+        Hash::checkPassword("x", "plain text")
+        fail("expected an IllegalArgumentException")
+      } catch e: IllegalArgumentException { }
+    }
+  }
+}
+
+new SessionsSpec().run()

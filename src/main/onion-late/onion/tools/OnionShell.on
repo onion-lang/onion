@@ -182,6 +182,12 @@ public:
     }
     val command = args[0]
     val tail = rest(args)
+    if (command == "new" || command == "init") && java.util.Arrays::asList(tail).contains("--web") {
+      val others = OnionCliArguments::without(tail, "--web")
+      val name: String? = OnionCliArguments::projectName(others)
+      if command == "new" && name != null { return projects.createWeb(name!!, cwd, out, err) }
+      if command == "init" && (name != null || others.length == 0) { return projects.initWeb(name, cwd, out, err) }
+    }
     if command == "new" {
       val name: String? = OnionCliArguments::projectName(tail)
       if name != null { return projects.create(name!!, cwd, out, err) }

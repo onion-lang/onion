@@ -6,6 +6,18 @@ library. The browser renders the page. The server deals in records.
 There is no HTML template language. **The record is the contract:** it validates what comes in,
 shapes what goes out, and becomes the TypeScript type the page is checked against.
 
+## Start one
+
+```bash
+onion new --web shop
+cd shop
+onion run                  # http://localhost:8080/
+onion test
+```
+
+This makes an API in `src/app.on`, a page in `web/` and a test. `onion init --web` does the same in
+the current directory.
+
 ## A complete app
 
 **`todos.on`**
@@ -105,6 +117,35 @@ public:
 }
 ```
 
+## Login
+
+```onion
+record Login(name: String, password: String) { shape doc = json }
+record User(name: String) { shape doc = json }
+
+val logins = new Sessions[String]()          // a session holds the user's name
+
+api.post("/login").takes(Login::doc()).returns(User::doc()) { req, login ->
+  if !Hash::checkPassword(login.password(), store.passwordOf(login.name())) {
+    throw Server::failure(401, "wrong name or password")
+  }
+  logins.start(req, login.name())
+  new User(login.name())
+}
+api.get("/me").returns(User::doc()) { req -> new User(logins.require(req)) }
+api.post("/logout").runs { req -> logins.end(req) }
+```
+
+- `require(req)` gives what the session holds, or answers 401. `find(req)` gives `null` instead.
+- `Hash::password(text)` makes the text to keep for a new password. It is slow on purpose.
+- For an unknown name, pass `null` to `checkPassword`. It takes as long as a wrong password, so
+  nobody can tell which names exist.
+- The cookie holds a random token, hidden from page scripts. Behind HTTPS it is marked `Secure`.
+- A session lasts two weeks from its last use. `lifetimeSeconds(n)` changes that.
+- **Sessions are kept in memory**, so a restart signs everyone out. To keep them in a database,
+  implement `Sessions.Store` and pass it: `new Sessions[String](store)`.
+- Nothing limits how often a password may be tried. Put a limit in a filter or in the proxy.
+
 ## TypeScript, React, Vue, Vite
 
 `api.typescript()` returns the client as a typed module. Write it into the app's sources:
@@ -127,6 +168,8 @@ every place in the page to change.
 
 - **In development**, let Vite serve the page and pass API calls on:
   `server: { proxy: { "/api": "http://localhost:8080" } }` in `vite.config.ts`.
+- After `npm create vite@latest web -- --template react-ts`, that proxy line is the only change
+  Vite needs. Cookies and pushed changes pass through it.
 - **In production**, serve what it built: `server.spa("web/dist")`.
 - A `Long` is a `number` in the page, which is exact up to 2^53.
 
@@ -144,6 +187,8 @@ by itself. Reloading `/todos/7` works.
 val changes = api.events("/changes", Todo::doc())
 changes.send(todo)               // to every page listening
 ```
+
+A check decides who may listen: `api.events("/changes", Todo::doc()) { req -> logins.require(req) }`.
 
 ```javascript
 const stop = api.subscribe("/changes", (todo) => show(todo), {

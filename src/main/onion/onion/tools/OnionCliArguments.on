@@ -27,8 +27,8 @@ final class OnionCliArguments {
 public:
   static def usage(): String =
     "Usage:\n" +
-    "  onion new <name>\n" +
-    "  onion init [<name>]\n" +
+    "  onion new [--web] <name>\n" +
+    "  onion init [--web] [<name>]\n" +
     "  onion build [--verbose]\n" +
     "  onion run [--verbose] [-- <arguments...>]\n" +
     "  onion test [--verbose] [--report-xml <path>] [<name>...]\n" +
@@ -49,6 +49,13 @@ public:
   static def projectName(args: String[]): String? {
     if args.length == 1 && !args[0].startsWith("-") { return args[0] }
     return null
+  }
+
+  /** The arguments less one use of an option; an option given twice stays, and is then refused. */
+  static def without(args: String[], option: String): String[] {
+    val left = new java.util.ArrayList[String](Arrays::asList(args))
+    left.remove(option as Object)
+    return left.toArray(new String[0])
   }
 
   /** No arguments, or `--verbose` alone: whether it was given; null for anything else. */

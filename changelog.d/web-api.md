@@ -9,3 +9,6 @@
 - **`server.use { req, next -> ... }` runs around every request.**
 - **`throw Server::failure(404, "no such todo")` answers with that error.** Before: any exception was a 500.
 - **`Todo::doc().list()` is the shape of a JSON array.**
+- **`new Sessions[T]()` remembers who is signed in.** `start`, `find`, `require` (a 401 for anyone else) and `end`.
+- **`Hash::password(text)` and `Hash::checkPassword(text, stored)` keep and check passwords.**
+- **`onion new --web shop` and `onion init --web` start a web app**, with an API, a page and a test.

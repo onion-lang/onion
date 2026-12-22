@@ -7,7 +7,7 @@ Onionの標準ライブラリは、一般的な機能のための組み込みモ
 | 領域 | モジュール |
 |------|-----------|
 | **I/O・システム** | `IO`（コンソール）, `Files`（ファイル・パス）, `FileResource`（`file"…"`リテラル）, `Resources`（`file"…"`/`http"…"`/`re"…"`リテラルを非修飾関数として支える）, `System`, `Proc`（サブプロセス）, `Args`（CLI）, `Cli`（auto-CLI ランタイム） |
-| **ネットワーク** | `Http`（HTTPクライアント）, `HttpResource`（`http"…"`リテラル）, `Net`（TCPソケット）, `Server`（HTTPサーバ）, `WebApi`（SPA向けの型付きJSON API） |
+| **ネットワーク** | `Http`（HTTPクライアント）, `HttpResource`（`http"…"`リテラル）, `Net`（TCPソケット）, `Server`（HTTPサーバ）, `WebApi`（SPA向けの型付きJSON API）, `Sessions`（ログイン中のユーザー） |
 | **データストア** | `Db`（JDBC経由のSQL） |
 | **アーカイブ** | `Archive`（zip・gzip） |
 | **並行処理** | `Future`, `Concurrent`（プール・カウンタ・ロック・チャネル） |
@@ -1752,7 +1752,14 @@ Hash::sha256Bytes(Files::readBytes("photo.jpg"))   // 64文字 hex
 Hash::md5Bytes(bytes) / Hash::sha1Bytes(bytes) / Hash::sha512Bytes(bytes)
 ```
 
-いずれも `String` の組み込み拡張メソッドとしても使え、静的呼び出しの代わりに
+パスワードには、代わりに次の 2 つを使います。わざと時間をかけ、パスワードごとにソルトを加えます:
+
+```onion
+val stored = Hash::password("open sesame")       // 保存するテキスト
+Hash::checkPassword("open sesame", stored)       // true。stored が null なら false
+```
+
+ダイジェストはいずれも `String` の組み込み拡張メソッドとしても使え、静的呼び出しの代わりに
 メソッドチェーンで書けます:
 
 ```onion
@@ -2848,12 +2855,33 @@ api.delete("/todos/:id").runs { req -> store.remove(req.longParam("id")) }
 | メソッド | 働き |
 |---|---|
 | `get`、`post`、`put`、`patch`、`delete` | ルートを始めます。`takes`・`returns`・`runs` で完成させます |
-| `events(path, shape)` | フィードです。`send(value)` は聞いているすべてのページへ送り、`listeners()` はその数を返します |
+| `events(path, shape)` | フィードです。`send(value)` は聞いているすべてのページへ送り、`listeners()` はその数を返します。末尾の `{ req -> ... }` は、例外を投げて相手を断れます |
 | `typescript()`、`javascript()` | ブラウザ側のクライアント。型ありと型なしです |
 | `allowOrigin(origin)` | 別オリジンから配信するアプリに API を許可します |
 
 クライアントは接頭辞の下の `client.js` としても配信されます。使い方は
 [Webアプリ](../guide/web-apps.md) にあります。
+
+### Sessions
+
+`Sessions[T]` は、誰がログインしているかを Cookie で覚えます。`T` はセッションが持つもので、たとえば
+ユーザーの id です。
+
+```onion
+val logins = new Sessions[String]()
+logins.start(req, "ali")                 // ログインし、Cookie を付ける
+val name: String? = logins.find(req)     // ログインしていなければ null
+val sure: String = logins.require(req)   // いなければ 401 を返す
+logins.end(req)                          // ログアウトする
+```
+
+| メソッド | 設定するもの |
+|---|---|
+| `lifetimeSeconds(n)` | 使われないセッションの寿命。既定は 2 週間です |
+| `cookieName(name)` | Cookie の名前。既定は `sid` です |
+| `secure(true)` | HTTPS の後ろかどうかにかかわらず、Cookie に常に `Secure` を付けます |
+
+セッションはメモリにあります。`new Sessions[T](store)` は、自作の `Sessions.Store` に置きます。
 
 ---
 

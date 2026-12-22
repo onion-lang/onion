@@ -25,14 +25,38 @@ public:
     }
   }
 
+  /** `new --web`: a new directory with a web app in it. */
+  def createWeb(name: String, cwd: Path, out: PrintStream, err: PrintStream): Int {
+    try {
+      out.println("Created " + new OnionProjectFiles().scaffoldWeb(cwd, name))
+      return 0
+    } catch failure: ProjectFailure {
+      return reportError(err, failure)
+    }
+  }
+
+  /** `init --web`: a web app in the current directory. */
+  def initWeb(name: String?, cwd: Path, out: PrintStream, err: PrintStream): Int {
+    try {
+      foreach file in new OnionProjectFiles().adoptWeb(cwd, nameFor(name, cwd)) { out.println("Created " + file) }
+      return 0
+    } catch failure: ProjectFailure {
+      return reportError(err, failure)
+    }
+  }
+
+  static def nameFor(name: String?, cwd: Path): String {
+    val chosen = if name == null { OnionProjectFiles::packageNameOf(cwd) } else { name!! }
+    if chosen.isEmpty() {
+      throw ProjectGlue::failure("The directory's name cannot be a project name. Give one: onion init <name>")
+    }
+    return chosen
+  }
+
   /** Makes the current directory a project, named after itself when `name` is null. */
   def init(name: String?, cwd: Path, out: PrintStream, err: PrintStream): Int {
     try {
-      val chosen = if name == null { OnionProjectFiles::packageNameOf(cwd) } else { name!! }
-      if chosen.isEmpty() {
-        throw ProjectGlue::failure("The directory's name cannot be a project name. Give one: onion init <name>")
-      }
-      foreach file in new OnionProjectFiles().adopt(cwd, chosen) { out.println("Created " + file) }
+      foreach file in new OnionProjectFiles().adopt(cwd, nameFor(name, cwd)) { out.println("Created " + file) }
       val loose = OnionProjectFiles::looseSources(cwd)
       if !loose.isEmpty() {
         out.println("Not part of the project yet: " + String::join(", ", loose) + ". Move programs into src/ and tests (*_test.on) into tests/.")

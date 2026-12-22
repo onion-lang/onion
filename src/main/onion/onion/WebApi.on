@@ -85,11 +85,22 @@ public:
    *
    * In the browser: `const stop = api.subscribe("/changes", todo => ...)`.
    */
-  def events[T](path: String, shape: Shape[T]): Feed[T] {
+  def events[T](path: String, shape: Shape[T]): Feed[T] = events(path, shape, (req: Server.Request) -> { })
+
+  /**
+   * A feed for those a check lets in. The check runs when a page starts to listen, and turns
+   * it away by throwing:
+   *
+   *   val changes = api.events("/changes", Todo::doc()) { req -> logins.require(req) }
+   */
+  def events[T](path: String, shape: Shape[T], check: (Server.Request) -> void): Feed[T] {
     val feed = new Feed[T](checked(shape))
     declare("events", path, null, shape as Object)
     endings.add(() -> feed.close())
-    server.get(prefix + path) { req -> feed.response() }
+    server.get(prefix + path) { req ->
+      check(req)
+      feed.response()
+    }
     return feed
   }
 

@@ -4,6 +4,10 @@ import {
   java.nio.charset.StandardCharsets
   java.security.MessageDigest
   java.security.NoSuchAlgorithmException
+  java.security.SecureRandom
+  java.util.Base64
+  javax.crypto.SecretKeyFactory
+  javax.crypto.spec.PBEKeySpec
 }
 
 /**
@@ -46,8 +50,51 @@ public:
   /** SHA-512 digest of raw bytes, as a 128-char hex string. */
   static def sha512Bytes(bytes: Byte[]): String = hexOf("SHA-512", bytes)
 
+  /**
+   * Hashes a password for keeping: slow on purpose, with a salt of its own, so a stolen table
+   * does not give the passwords away. Keep the text it returns, and check with `checkPassword`.
+   *
+   * PBKDF2 with HMAC-SHA-256 and 600,000 rounds. The text names its rounds, so passwords
+   * hashed today still check after a later version raises them.
+   */
+  static def password(text: String): String {
+    val salt = new Byte[16]
+    new SecureRandom().nextBytes(salt)
+    val encoder = Base64::getEncoder().withoutPadding()
+    return "pbkdf2-sha256$" + ROUNDS + "$" + encoder.encodeToString(salt) + "$" +
+      encoder.encodeToString(derive(text, salt, ROUNDS))
+  }
+
+  /**
+   * Whether a password is the one that `Hash::password` made `stored` from.
+   *
+   * Pass null when there is no such user: the answer is then false after the usual time, so
+   * the time taken does not tell which names exist.
+   */
+  static def checkPassword(text: String, stored: String?): Boolean {
+    if stored == null {
+      derive(text, new Byte[16], ROUNDS)
+      return false
+    }
+    val parts = stored.split("\\$")
+    if parts.length != 4 || parts[0] != "pbkdf2-sha256" {
+      throw new IllegalArgumentException("Hash::checkPassword: the stored text was not made by Hash::password")
+    }
+    val decoder = Base64::getDecoder()
+    return MessageDigest::isEqual(decoder.decode(parts[3]), derive(text, decoder.decode(parts[2]), parts[1].toInt()))
+  }
+
 private:
+  static val ROUNDS: Int = 600000
+
   def this { }
+
+  static def derive(text: String, salt: Byte[], rounds: Int): Byte[] {
+    val spec = new PBEKeySpec(text.toCharArray(), salt, rounds, 256)
+    try {
+      return SecretKeyFactory::getInstance("PBKDF2WithHmacSHA256").generateSecret(spec).getEncoded()
+    } finally { spec.clearPassword() }
+  }
 
   static def hexDigest(algorithm: String, text: String?): String {
     // A Java caller may still pass null; it hashes as "".

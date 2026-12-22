@@ -70,7 +70,7 @@ onion.Cli#parse=console,exec
 
 The table ships with the whole effectful surface of the standard library classified —
 `Files`, `FileResource`, `Proc`, `Http`, `HttpResource`, `Config`, `IO`, `Cli`,
-`DateTime`, `Timing`, `Rand`, `OnionMath`, `Archive`, `Db`, `Net`, `Server`, `WebApi`, `Future`,
+`DateTime`, `Timing`, `Rand`, `OnionMath`, `Archive`, `Db`, `Net`, `Server`, `WebApi`, `Sessions`, `Hash`, `Future`,
 `Concurrent`, `ToolCli` — plus the pure remainder of the stdlib (including the nested
 values its entry points hand back, such as `Proc`'s result, `Http`'s response and
 `Json::value`), a pure baseline for common JDK value and collection types and for

@@ -166,6 +166,14 @@ public:
   /** A local function can refer to its own name in its body. */
   static def M_LOCAL_DEF(): Int = 131072  // A local `val` the parser makes from a `def` in a block; its name is in scope in its own body
   static def ForeachEntryName(): String = "__foreach_entry"
+  /** `foreach (a, b, c) in xs { body }`: `foreach entry in xs { val (a, b, c) = entry; { body } }`. */
+  static def foreachNames(location: Location, names: List[String], collection: Expression, body: BlockExpression): ForeachExpression {
+    val element = new Argument(location, ForeachEntryName(), null, null, false)
+    val elements = new java.util.ArrayList[BlockElement]()
+    elements.add(new DestructuringDeclaration(location, M_FINAL(), names, new Id(location, ForeachEntryName())))
+    elements.add(body)
+    return new ForeachExpression(location, element, collection, new BlockExpression(location, elements, null))
+  }
   record PrimitiveTypeKind(name: String) {
   public:
     override def toString(): String = name

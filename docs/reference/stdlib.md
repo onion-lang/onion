@@ -1444,6 +1444,10 @@ Strings::reverse("abc")                  // "cba"
 Strings::lines("a\nb\r\nc")              // List[String] ["a","b","c"]
 ```
 
+Characters have their own checks: `c.isDigit()`, `c.isLetter()`, `c.isLetterOrDigit()`,
+`c.isWhitespace()`, `c.isUpperCase()`, `c.isLowerCase()`, `c.toUpperCase()`, `c.toLowerCase()`, and
+`c.digit()`, the value of `'7'` as an `Int` (-1 when it is no digit).
+
 Shaping and decomposition:
 
 ```onion
@@ -2243,6 +2247,8 @@ xs.forEachIndexed { i, x -> ... } // forEach with each element's index
 xs.flatMap { x -> [x, x] }        // maps each element to a list, then flattens one level
                                    // (bind is an alias, used by do[List] { x <- xs; ... })
 xs.partition { x -> x > 1 }       // [matching, nonMatching] - two Lists
+xs.zip(ys)                        // pairs, each a two-element List
+xs.zip(ys) { x, y -> x * y }      // the function of each pair
 xs.toSet()                        // Set built from xs's elements
 xs.distinct()                     // duplicates removed, first-seen order preserved
 xs.slice(0, 2)                    // sublist [0, 2), clamped into range
@@ -3075,6 +3081,7 @@ val empty: Map[String, Int] = [:]            // empty, mutable
 | Call | Result |
 |------|--------|
 | `m.getOrElse("x") { compute() }` | the value at the key; the block runs only when the key is absent |
+| `m.getOrPut("x") { make() }` | the value at the key; when there is none, the block runs and its result is stored. The block may use the map itself, as a recursive memo does |
 | `m.keys()` | the keys as a `List`, in order; a snapshot, detached from the map |
 | `m.toList()` | the entries as a `List[Map.Entry[K, V]]`, in order |
 | `m.getOrDefault("x", 0)` | `java.util.Map`'s own method |

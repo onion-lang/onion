@@ -301,6 +301,7 @@ onion.SepByShape#*=pure
 # List's groupBy/countBy replaced onion.Maps; Iterable's replaced onion.Iterables)
 onion.prelude.Extension$Set_T#*=pure
 onion.prelude.Extension$Map_K_V#*=pure
+onion.prelude.Extension$Map_K_V#getOrPut=mutate
 onion.prelude.Extension$List_T#*=pure
 onion.prelude.Extension$List_C#*=pure
 onion.prelude.Extension$Iterable_T#*=pure
@@ -310,6 +311,7 @@ onion.prelude.Extension$long_Array#*=pure
 onion.prelude.Extension$double_Array#*=pure
 onion.prelude.Extension$float_Array#*=pure
 onion.prelude.Extension$boolean_Array#*=pure
+onion.prelude.Extension$char#*=pure
 onion.prelude.Extension$char_Array#*=pure
 onion.prelude.Extension$byte_Array#*=pure
 onion.prelude.Extension$short_Array#*=pure

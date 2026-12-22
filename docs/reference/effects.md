@@ -71,7 +71,8 @@ onion.Cli#parse=console,exec
 The table ships with the whole effectful surface of the standard library classified —
 `Files`, `FileResource`, `Proc`, `Http`, `HttpResource`, `Config`, `IO`, `Cli`,
 `DateTime`, `Timing`, `Rand`, `OnionMath`, `Archive`, `Db`, `Net`, `Server`, `Future`,
-`Concurrent`, `Log`, `ToolCli` — plus the pure remainder of the stdlib (including the nested
+`Concurrent`, `Log`, `ToolCli`, and `getOrPut` among the built-in extension methods
+(`onion.prelude.Extension$Map_K_V`), which is `mutate` — plus the pure remainder of the stdlib (including the nested
 values its entry points hand back, such as `Proc`'s result, `Http`'s response and
 `Json::value`), a pure baseline for common JDK value and collection types and for
 `java.time` (whose `now` methods are `clock`), JDK file I/O (`java.io` file

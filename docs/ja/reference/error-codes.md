@@ -1088,24 +1088,22 @@ extension List[Int] { def bar(): Int = 2 }   // E0102: List[int] 用の extensio
 異なる具体的インスタンス化は衝突しません（`extension List[Int]` と
 `extension List[String]` は共存できます）。
 
-### `E0103` — Map ではないものに対する `foreach (a, b)`
+### `E0103` — 分解できない要素に対する `foreach (a, b)`
 
-`foreach (a, b) in xs` は `Map`（または独自の `entrySet()` を持つクラス）のエントリを
-回す構文です。`xs` の型が `List`・配列・レコードなどのときは、`foreach` の位置で
-この1つのエラーになります。`xs` が変数・フィールド・呼び出し結果・リテラルの
-どれでも同じです。以前は `entrySet()` が見つからない
-というエラーと `K, V` への演算子エラーが出ていました。どちらも書いていない名前です。
+`foreach (a, b) in xs` は `Map`（または自前の `entrySet()` を持つクラス）のエントリを回します。
+それ以外では、`val (a, b) = p` と同じように要素を1つずつ分解します。分解できるのは、レコード、
+`Map.Entry`、`List`、配列です。ほかの型の要素にはこのエラーが出ます。
 
 ```onion
 record P(x: Int, y: Int)
-val ps = [new P(1, 2), new P(3, 4)]
-foreach (x, y) in ps { println(x + y) }   // E0103: List[P] は Map ではない
+foreach (x, y) in [new P(1, 2), new P(3, 4)] { println(x + y) }   // 3, 7
+foreach (a, b) in [1, 2, 3] { println(a) }                        // E0103: List[Int]
 ```
 
-対処: `val (a, b) = p` で要素を分解してください。
+修正: 要素全体に1つの名前をつけます。
 
 ```onion
-foreach p in ps { val (x, y) = p; println(x + y) }
+foreach a in [1, 2, 3] { println(a) }
 ```
 
 ### `E0104` — オーバーライドでプリミティブの戻り値型が変わる
@@ -2220,7 +2218,7 @@ Test.on:2:10: Syntax error. Encountered "{", but expecting ";"
 | `E0100` | this `case` combines more than one type/destructuring/regex/binding pattern with `,` |
 | `E0101` | this lambda takes … parameter(s), but the expected function type … takes … |
 | `E0102` | an extension block for … is already defined (combine the methods for the same type into one block) |
-| `E0103` | `foreach (a, b) in ...` walks the entries of a Map, but this is … (use `foreach p in ... { val (a, b) = p ... }`) |
+| `E0103` | `foreach (a, b) in ...` walks the entries of a Map, or takes apart elements that are records, entries, lists or arrays, but this is … |
 | `E0104` | …(): … cannot override ….…(): … (when either return type is primitive, both must be the same type) |
 | `E0105` | the `…` clause is a contract, and contracts are off (compile with `--contracts check`) |
 | `E0106` | this contract calls …, which … (a contract may not do I/O or write memory) |

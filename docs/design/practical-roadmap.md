@@ -111,6 +111,16 @@ place where one of them stopped.
 - [x] `Log`: levels, times and exceptions, set from the environment.
 - [x] A failed test says which lines differ, and where, without the JVM's own frames.
 
+### 10. Everyday loops and lookups
+
+Found by a second set of programs: an inventory, an expression parser, a game of life, a CSV report.
+
+- [x] `foreach (x, y) in points` takes records, lists and arrays apart, not only Map entries.
+- [x] A recursive memo works: `memo.getOrPut(n) { fib(n - 1) + fib(n - 2) }`.
+- [x] `c.isDigit()`, `c.toUpperCase()` on a `Char`.
+- [x] `xs.zip(ys) { x, y -> ... }` keeps the types of both lists.
+- [x] `synchronized lock { ... }` works at the top level of a script, and with a plain name as the lock.
+
 ## Not planned
 
 - **Incremental compilation.** A full build of 38,000 lines takes seconds. Revisit when a real

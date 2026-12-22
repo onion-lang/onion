@@ -23,6 +23,7 @@ do { ... } while cond
 
 foreach x: Int in 0..10 { ... }          // 範囲: a..b は包含、a..<b は排他
 foreach (k, v) in map { ... }            // Map のエントリ分解
+foreach (x, y, z) in points { ... }      // レコード・リスト・配列の要素も分解できる
 ```
 
 ## パターンマッチング（select）

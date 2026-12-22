@@ -1570,6 +1570,10 @@ Strings::toIntOrNull("42") / Strings::toLongOrNull("100") / Strings::toDoubleOrN
 Strings::toIntOr("nope", 0)              // 0
 ```
 
+文字にも判定用のメソッドがあります。`c.isDigit()`、`c.isLetter()`、`c.isLetterOrDigit()`、
+`c.isWhitespace()`、`c.isUpperCase()`、`c.isLowerCase()`、`c.toUpperCase()`、`c.toLowerCase()` です。
+`c.digit()` は `'7'` の値を `Int` で返します（数字でなければ -1）。
+
 `toDoubleOrNull` が受け付けるのは通常の小数・指数表記(`3.14`、`-2.5e10`)だけです。`1d`、`0x1p3`、`NaN`、`Infinity` のような Java リテラル形式は `null` になります。
 
 `Strings` の大半のメソッド（`upper`、`lower`、`capitalize`、`reverse`
@@ -1682,6 +1686,7 @@ val empty: Map[String, Int] = [:]            // 空で変更可能
 | 呼び出し | 結果 |
 |------|--------|
 | `m.getOrElse("x") { compute() }` | キーの値。ブロックはキーがないときだけ実行されます |
+| `m.getOrPut("x") { make() }` | キーの値。なければブロックを実行し、結果を格納して返します。ブロックの中で同じ Map を使えるので、再帰的なメモ化に使えます |
 | `m.keys()` | キーの `List`（順序どおり）。Map から切り離されたスナップショット |
 | `m.toList()` | エントリの `List[Map.Entry[K, V]]`（順序どおり） |
 | `m.getOrDefault("x", 0)` | `java.util.Map` 自身のメソッド |
@@ -2328,6 +2333,8 @@ xs.forEachIndexed { i, x -> ... } // 添字付きの forEach
 xs.flatMap { x -> [x, x] }        // 各要素をリストに写してから1段階平坦化する
                                    // （bind はその別名で、do[List] { x <- xs; ... } が使う）
 xs.partition { x -> x > 1 }       // [matching, nonMatching] - 2つの List
+xs.zip(ys)                        // 2要素の List の組
+xs.zip(ys) { x, y -> x * y }      // 組ごとに関数を適用した結果
 xs.toSet()                        // xs の要素から作った Set
 xs.distinct()                     // 重複を除去、最初に出現した順を保持
 xs.slice(0, 2)                    // [0, 2) の部分リスト、範囲内にクランプ

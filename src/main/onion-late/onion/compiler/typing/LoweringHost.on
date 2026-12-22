@@ -291,6 +291,15 @@ public:
     val absent: AST.Expression? = null
     return absent as AST.Expression
   }
+  /** `foreach (a, b) in xs` over elements that are no entries: `foreach p in xs { val (a, b) = p ... }`. */
+  def destructuringForeach(node: AST.ForeachExpression, name: String): AST.ForeachExpression {
+    val location = node.location()
+    val names = new java.util.ArrayList[String]()
+    val parts = node.statement().elementsList()
+    names.add((parts.get(0) as AST.LocalVariableDeclaration).name())
+    names.add((parts.get(1) as AST.LocalVariableDeclaration).name())
+    return AST::foreachNames(location, names, new AST.Id(node.collection().location(), name), parts.get(2) as AST.BlockExpression)
+  }
   def entrySetCall(node: AST.ForeachExpression, name: String): AST.Expression {
     val location = node.collection().location()
     return new AST.MethodCall(location, new AST.Id(location, name), "entrySet", java.util.Collections::emptyList(), java.util.Collections::emptyList())

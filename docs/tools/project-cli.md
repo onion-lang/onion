@@ -1,8 +1,8 @@
-# Project CLI (onion new/init/build/run/test/add/package/publish/clean)
+# Project CLI (onion new/init/build/run/test/search/add/package/publish/clean)
 
 The `onion` command also understands a small, convention-over-configuration
 project workflow. It sits alongside the script runner and REPL: `new`, `init`,
-`build`, `run`, `test`, `add`, `package`, `publish`, and `clean` are reserved only when they are the exact
+`build`, `run`, `test`, `search`, `add`, `package`, `publish`, and `clean` are reserved only when they are the exact
 first argument, so every existing `onion [options] file.on [args...]` and
 `onion repl` invocation keeps working unchanged.
 
@@ -70,6 +70,7 @@ onion init [<name>]
 onion build [--verbose]
 onion run [--verbose] [-- <arguments...>]
 onion test [--verbose] [--report-xml <path>] [<name>...]
+onion search [<word>...]
 onion add <group:artifact[:version]>
 onion add --path <dir>
 onion add --git <url> [--tag <tag> | --rev <commit>]
@@ -131,6 +132,25 @@ onion test --report-xml target/test-reports/junit.xml
 The summary line and the exit code are unchanged. A report that cannot be written is an
 error in its own right — it does not silently turn a failing run into a passing one, and it
 does not hide a genuine test failure behind an I/O problem.
+
+### `onion search`
+
+Finds Onion libraries in a public list, and prints the command that adds each one:
+
+```text
+$ onion search claude
+onion-llm - Calls Claude and reads the answer back as a typed record
+  https://github.com/onion-lang/onion
+  onion add org.onion-lang:onion-llm
+```
+
+- **Every word must match** the name, the description or the address. Upper and lower case are the
+  same. Without a word, the whole list is printed.
+- **Only Onion libraries are listed.** For Java ones, search
+  [central.sonatype.com](https://central.sonatype.com).
+- **To add your library**, open a pull request that adds a few lines to
+  [libraries.toml](https://github.com/onion-lang/onion/blob/main/libraries.toml). It must be on
+  Maven Central, or in a git repository with a version tag. Being listed is not a review of the code.
 
 ### `onion add`
 
@@ -769,7 +789,7 @@ that is itself a symbolic link rather than following it.
 
 ## Script and REPL Compatibility
 
-`new`, `init`, `build`, `run`, `test`, `add`, `package`, `publish`, and `clean` are reserved only as the exact
+`new`, `init`, `build`, `run`, `test`, `search`, `add`, `package`, `publish`, and `clean` are reserved only as the exact
 first argument. Anything else — including a file that happens to be named
 `build.on`, or `--` prefixed options — is passed through unchanged to the
 existing script runner, and `onion repl [options...]` still starts the

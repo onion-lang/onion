@@ -1,0 +1,14 @@
+# The libraries `onion search` finds. To add yours, open a pull request with a table like this,
+# in alphabetical order. Its name is the `name` in the library's onion.toml.
+#
+#   [greeter]
+#   description = "Greets people"
+#   repository = "https://github.com/someone/greeter"
+#   maven = "io.github.someone:greeter"     # only when it is on Maven Central
+#
+# Without `maven`, the repository needs its onion.toml at the top and a version tag, such as v1.0.0.
+
+[onion-llm]
+description = "Calls Claude and reads the answer back as a typed record"
+repository = "https://github.com/onion-lang/onion"
+maven = "org.onion-lang:onion-llm"

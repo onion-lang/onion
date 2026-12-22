@@ -1,8 +1,8 @@
-# プロジェクトCLI（onion new/init/build/run/test/add/package/publish/clean）
+# プロジェクトCLI（onion new/init/build/run/test/search/add/package/publish/clean）
 
 `onion` コマンドは、設定より規約（convention over configuration）に基づく
 軽量なプロジェクトワークフローも備えています。これはスクリプトランナーや
-REPLと共存します。`new`・`init`・`build`・`run`・`test`・`add`・`package`・`publish`・`clean` は、それが
+REPLと共存します。`new`・`init`・`build`・`run`・`test`・`search`・`add`・`package`・`publish`・`clean` は、それが
 最初の引数と完全に一致する場合にのみ予約語として扱われるため、既存の
 `onion [オプション] file.on [引数...]` や `onion repl` の挙動はそのまま変わりません。
 
@@ -70,6 +70,7 @@ onion init [<名前>]
 onion build [--verbose]
 onion run [--verbose] [-- <引数...>]
 onion test [--verbose] [--report-xml <パス>] [<名前>...]
+onion search [<単語>...]
 onion add <group:artifact[:version]>
 onion add --path <ディレクトリ>
 onion add --git <URL> [--tag <タグ> | --rev <コミット>]
@@ -133,6 +134,26 @@ onion test --report-xml target/test-reports/junit.xml
 
 サマリ行と終了コードは変わりません。レポートを書けなかった場合はそれ自体をエラーとして扱います。
 失敗した実行を黙って成功に変えることも、本物のテスト失敗を I/O エラーで覆い隠すこともありません。
+
+### `onion search`
+
+公開の一覧から Onion のライブラリを探し、追加するためのコマンドを表示します。
+
+```text
+$ onion search claude
+onion-llm - Calls Claude and reads the answer back as a typed record
+  https://github.com/onion-lang/onion
+  onion add org.onion-lang:onion-llm
+```
+
+- **すべての単語**が、名前・説明・アドレスのどれかに含まれるものを表示します。大文字と小文字は
+  区別しません。単語を省くと一覧をすべて表示します。
+- **載っているのは Onion のライブラリだけ**です。Java のライブラリは
+  [central.sonatype.com](https://central.sonatype.com) で探せます。
+- **自分のライブラリを載せるには**、
+  [libraries.toml](https://github.com/onion-lang/onion/blob/main/libraries.toml) に数行を足す
+  プルリクエストを送ります。Maven Central にあるか、git リポジトリにバージョンのタグが
+  付いていることが条件です。載っていることは、コードを審査したという意味ではありません。
 
 ### `onion add`
 
@@ -765,7 +786,7 @@ Cleaned target
 
 ## スクリプト・REPLとの互換性
 
-`new`・`init`・`build`・`run`・`test`・`add`・`package`・`publish`・`clean` は、最初の引数と完全に一致する
+`new`・`init`・`build`・`run`・`test`・`search`・`add`・`package`・`publish`・`clean` は、最初の引数と完全に一致する
 場合にのみ予約されます。それ以外——たとえば `build.on` という名前の
 ファイルや `--` から始まるオプションなど——は既存のスクリプトランナーに
 そのまま渡され、`onion repl [オプション...]` も従来どおり対話シェルを

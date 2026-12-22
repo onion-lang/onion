@@ -1,0 +1,115 @@
+module onion.tools.project
+
+import {
+  java.io.IOException
+  java.io.PrintStream
+  java.net.URI
+  java.nio.charset.StandardCharsets
+  java.util.ArrayList
+  java.util.Locale
+  org.tomlj.Toml
+  org.tomlj.TomlTable
+}
+
+/** One library of the list. Without `maven`, it is used from its git repository. */
+record ListedLibrary(name: String, description: String, repository: String, maven: String?) {
+public:
+  /** The command that adds it to a project. */
+  def adding(): String = if maven != null { "onion add " + maven } else { "onion add --git " + repository }
+}
+
+/**
+ * The public list of Onion libraries: `libraries.toml` in Onion's own repository, where a library
+ * gets in by a pull request. Each table is one library:
+ *
+ * ```toml
+ * [greeter]
+ * description = "Greets people"
+ * repository = "https://github.com/someone/greeter"
+ * maven = "io.github.someone:greeter"   # only when it is on Maven Central
+ * ```
+ */
+final class OnionLibraryIndex {
+  static val TimeoutMillis: Int = 20000
+
+public:
+  static val ADDRESS: String = "https://raw.githubusercontent.com/onion-lang/onion/main/libraries.toml"
+
+  def this {}
+
+  /** Prints the libraries that have every one of `words` in their name, description or address. */
+  def search(address: String, words: List[String], out: PrintStream): void {
+    var found = 0
+    foreach library in matching(parse(fetch(address)), words) {
+      if found > 0 { out.println() }
+      out.println(library.name() + " - " + library.description())
+      out.println("  " + library.repository())
+      out.println("  " + library.adding())
+      found += 1
+    }
+    if found == 0 {
+      out.println("No library matches " + String::join(" ", words) +
+        ". The list holds only what its authors added. Java libraries are at https://central.sonatype.com")
+    }
+  }
+
+  static def matching(libraries: List[ListedLibrary], words: List[String]): List[ListedLibrary] {
+    val out = new ArrayList[ListedLibrary]()
+    foreach each in libraries {
+      val text = String::join("\n", [each.name(), each.description(), each.repository(), each.maven() ?: ""]).toLowerCase(Locale::ROOT)
+      var all = true
+      foreach word in words { if !text.contains(word.toLowerCase(Locale::ROOT)) { all = false } }
+      if all { out.add(each) }
+    }
+    return out
+  }
+
+  /** The libraries of `text` by name; the first entry that is wrong is a failure. */
+  static def parse(text: String): List[ListedLibrary] {
+    val toml = Toml::parse(text)
+    if toml.hasErrors() {
+      val first = toml.errors().get(0)
+      throw ProjectGlue::failure("libraries.toml:" + first.position().line() + ": " + first.getMessage())
+    }
+    val names = new ArrayList[String](toml.keySet())
+    java.util.Collections::sort(names, String::CASE_INSENSITIVE_ORDER)
+    val out = new ArrayList[ListedLibrary]()
+    foreach name in names {
+      if !new OnionManifest().validName(name) || !toml.isTable(java.util.List::of(name)) { throw wrong(name, "expected a table named after a project") }
+      out.add(library(name, toml.getTable(java.util.List::of(name))))
+    }
+    return out
+  }
+
+private:
+  // What is printed comes from other people, so nothing that could steer a terminal gets through.
+  static def library(name: String, table: TomlTable): ListedLibrary {
+    foreach key in table.keySet() {
+      if !["description", "repository", "maven"].contains(key) { throw wrong(name, "unknown key " + key) }
+      if !table.isString(key) || table.getString(key).isBlank() || table.getString(key).matches("(?s).*\\p{Cntrl}.*") {
+        throw wrong(name, key + " must be a one-line string")
+      }
+    }
+    foreach key in ["description", "repository"] { if !table.contains(key) { throw wrong(name, key + " is missing") } }
+    val repository: String = table.getString("repository")
+    if !repository.startsWith("https://") || OnionGitCheckouts::urlProblem(repository) != null { throw wrong(name, "repository must be an https:// URL") }
+    val maven: String? = table.getString("maven")
+    if maven != null && !maven!!.matches("[A-Za-z0-9_.-]+:[A-Za-z0-9_.-]+") { throw wrong(name, "maven must be \"group:artifact\", without a version") }
+    return new ListedLibrary(name, table.getString("description"), repository, maven)
+  }
+
+  static def wrong(name: String, message: String): ProjectFailure = ProjectGlue::failure("libraries.toml: " + name + ": " + message)
+
+  static def fetch(address: String): String {
+    try {
+      val connection = new URI(address).toURL().openConnection()
+      connection.setConnectTimeout(TimeoutMillis)
+      connection.setReadTimeout(TimeoutMillis)
+      try (val in = connection.getInputStream()) { return new String(in.readAllBytes(), StandardCharsets::UTF_8) }
+    } catch absent: java.io.FileNotFoundException {
+      throw ProjectGlue::failure("Could not read the list of libraries: there is no " + address, absent)
+    } catch error: IOException {
+      throw ProjectGlue::failure("Could not read the list of libraries, " + address + ": " + error.getMessage(), error)
+    }
+  }
+}

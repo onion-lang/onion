@@ -96,7 +96,7 @@ public:
 record LocatedProject(paths: ProjectPaths, manifest: ProjectManifest)
 
 record ProjectManifest(name: String, version: String, path: Path, bytes: Byte[], dependencies: List[Dependency],
-                       repositories: List[String], projects: List[ProjectDependency]) {
+                       repositories: List[String], projects: List[ProjectDependency], publish: PublishInfo?) {
 public:
   static def load(path: Path): ProjectManifest = new OnionManifest().load(path)
 }

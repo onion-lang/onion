@@ -83,7 +83,7 @@ public:
     if !validVersion(version) { throw failureAt(path, packageTable, "version", "Invalid package version: " + version) }
     val dependencies = parseDependencies(path, result)
     val repositories = parseRepositories(path, result)
-    return new ProjectManifest(name, version, path, bytes, dependencies, repositories, parseProjects(path, result))
+    return new ProjectManifest(name, version, path, bytes, dependencies, repositories, parseProjects(path, result), parsePublish(path, result))
   }
 
   def validName(value: String): Boolean = PackageName.matcher(value).matches()
@@ -110,7 +110,7 @@ private:
     }
     if !root.isTable("package") { throw failureAt(path, root, "package", "package must be a table") }
     val unknown = sortedKeys(root)
-    unknown.removeAll(["package", "dependencies", "repositories"])
+    unknown.removeAll(["package", "dependencies", "repositories", "publish"])
     if !unknown.isEmpty() {
       val key = unknown[0]
       if root.isTable(key) { throw failureAt(path, root, key, "Unknown root table: " + key) }
@@ -119,6 +119,7 @@ private:
     if root.contains("dependencies") && !root.isTable("dependencies") {
       throw failureAt(path, root, "dependencies", "dependencies must be a table")
     }
+    if root.contains("publish") && !root.isTable("publish") { throw failureAt(path, root, "publish", "publish must be a table") }
     if root.contains("repositories") && !root.isArray("repositories") {
       throw failureAt(path, root, "repositories", RepositoryShape)
     }
@@ -228,6 +229,32 @@ private:
       out.add(url)
     }
     return out
+  }
+
+  def parsePublish(path: Path, root: TomlTable): PublishInfo? {
+    if !root.contains("publish") { return null }
+    val table: TomlTable = root.getTable("publish")
+    val keys = ["group", "description", "license", "repository", "developer"]
+    foreach key in sortedKeys(table) {
+      if !keys.contains(key) { throw failureAt(path, table, key, "Unknown publish key: " + key + " (expected " + String::join(", ", keys) + ")") }
+    }
+    foreach key in keys {
+      if !table.contains(key) { throw failureAt(path, root, "publish", "Missing required publish key: " + key) }
+      if !table.isString(key) || table.getString(key).isBlank() || table.getString(key).contains("\n") {
+        throw failureAt(path, table, key, "publish." + key + " must be a one-line string")
+      }
+    }
+    val group: String = table.getString("group")
+    if !group.matches("[A-Za-z0-9_-]+(\\.[A-Za-z0-9_-]+)+") {
+      throw failureAt(path, table, "group", "publish.group must be a namespace such as io.github.<user> (found \"" + group + "\")")
+    }
+    val license: String = table.getString("license")
+    if !license.matches("[A-Za-z0-9.+-]+( OR [A-Za-z0-9.+-]+)*") {
+      throw failureAt(path, table, "license", "publish.license must be an SPDX name such as MIT or Apache-2.0 (found \"" + license + "\")")
+    }
+    val repository: String = table.getString("repository")
+    if !repository.matches("https://[^\\s@\"]+") { throw failureAt(path, table, "repository", "publish.repository must be an https:// URL") }
+    return new PublishInfo(group, table.getString("description"), license, repository, table.getString("developer"))
   }
 
   def validateValue(path: Path, table: TomlTable, key: String): String {

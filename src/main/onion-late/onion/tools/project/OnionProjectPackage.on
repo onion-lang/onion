@@ -94,6 +94,7 @@ private:
     return utf8(text + "\r\n")
   }
 
+public:
   /** A manifest line may hold 72 bytes; the rest goes on lines that start with a space. */
   static def line(text: String): String {
     val out = new StringBuilder()
@@ -105,6 +106,7 @@ private:
     return out.append(rest).append("\r\n").toString()
   }
 
+private:
   static def isMultiRelease(jar: Path): Boolean {
     if !Files::isRegularFile(jar) { return false }
     try (val file = new JarFile(jar.toFile())) { return file.isMultiRelease() }
@@ -126,6 +128,7 @@ private:
     return Path::of(source.getLocation().toURI())
   }
 
+public:
   static def copy(from: Path, out: PackageWriter, accepts: (String) -> Boolean): void {
     if Files::isDirectory(from) {
       val files = new TreeMap[String, Path]()

@@ -224,6 +224,12 @@ public:
       if packaging != null { return projects.packageJar(cwd, packaging!!.output(), out, err) }
       return OnionCliArguments::usageError("package accepts only -o <file.jar>", err)
     }
+    if command == "publish" {
+      if tail.length == 0 { return projects.publish(cwd, false, false, out, err) }
+      if tail.length == 1 && tail[0] == "--dry-run" { return projects.publish(cwd, true, false, out, err) }
+      if tail.length == 1 && tail[0] == "--release" { return projects.publish(cwd, false, true, out, err) }
+      return OnionCliArguments::usageError("publish accepts only --dry-run or --release", err)
+    }
     if command == "clean" {
       if args.length == 1 { return projects.clean(cwd, out, err) }
       return OnionCliArguments::usageError("clean does not accept arguments", err)

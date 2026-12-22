@@ -1,8 +1,8 @@
-# Project CLI (onion new/init/build/run/test/add/package/clean)
+# Project CLI (onion new/init/build/run/test/add/package/publish/clean)
 
 The `onion` command also understands a small, convention-over-configuration
 project workflow. It sits alongside the script runner and REPL: `new`, `init`,
-`build`, `run`, `test`, `add`, `package`, and `clean` are reserved only when they are the exact
+`build`, `run`, `test`, `add`, `package`, `publish`, and `clean` are reserved only when they are the exact
 first argument, so every existing `onion [options] file.on [args...]` and
 `onion repl` invocation keeps working unchanged.
 
@@ -74,6 +74,7 @@ onion add <group:artifact[:version]>
 onion add --path <dir>
 onion add --git <url> [--tag <tag> | --rev <commit>]
 onion package [-o <file.jar>]
+onion publish [--dry-run | --release]
 onion clean
 onion doc [-d <dir>] [<source.on>...]
 onion fmt [--check] [<path>...]
@@ -184,6 +185,54 @@ Dependency jars are merged into the one jar:
 | `META-INF/services/*` | The provider lists are joined |
 | Any other file | The first one wins, in classpath order |
 | A jar's signature, manifest or `module-info.class` | Left out |
+
+### `onion publish`
+
+Puts a library on Maven Central, where anyone can add it with `onion add group:name`. To share one
+without an account, [a git repository](#a-project-from-git) is enough.
+
+**Once:**
+
+1. Sign in at [central.sonatype.com](https://central.sonatype.com) and verify a namespace. Signing
+   in with GitHub gives you `io.github.<user>`.
+2. Create a user token at [central.sonatype.com/usertoken](https://central.sonatype.com/usertoken).
+   Set `CENTRAL_USERNAME` and `CENTRAL_PASSWORD` to its two halves.
+3. Make a GPG key with `gpg --gen-key`, and send its public half to a key server:
+   `gpg --keyserver keyserver.ubuntu.com --send-keys <key id>`. `gpg` asks for the passphrase;
+   set `PGP_PASSPHRASE` where it cannot, as in CI.
+4. Say what the library is, in `onion.toml`. Every key is required:
+
+```toml
+[publish]
+group = "io.github.someone"
+description = "Greets people"
+license = "MIT"                      # an SPDX name; "MIT OR Apache-2.0" for a choice
+repository = "https://github.com/someone/greeter"
+developer = "Some One"
+```
+
+**For each version:**
+
+```text
+$ onion publish --dry-run
+Checked io.github.someone:greeter:1.0.0. Nothing was signed or uploaded:
+  target/publish/io/github/someone/greeter/1.0.0/greeter-1.0.0.jar
+  ...
+$ onion publish
+Uploaded io.github.someone:greeter:1.0.0 as deployment 2f6c...
+Maven Central accepted io.github.someone:greeter:1.0.0. Press Publish to release it, for good: https://central.sonatype.com/publishing/deployments
+```
+
+- **A release is permanent.** It can be neither changed nor deleted. So `onion publish` stops
+  before the last step, and you press Publish on the page. `--release` does that too.
+- **`--dry-run`** needs no account and no key. `target/publish` is then a Maven repository: name
+  its `file:` URL in the [`[[repositories]]`](#repositories) of another project to try the library.
+- **What is published:** the classes, a POM with the dependencies, the sources, and the pages
+  `onion doc` makes. Users can call the library's top-level functions by name.
+- **Every file needs a `module`.** Without one, a class could clash with another library's.
+- **The project's own program is left out:** the file `onion run` starts. The library must not
+  use it.
+- **Dependencies must be published too.** `path` and `git` dependencies and snapshots are refused.
 
 ### `onion fmt`
 
@@ -330,7 +379,7 @@ onion doc -d api src/main.on src/util.on
 Doc comments (`/** … */`) on classes, interfaces, records, enums and methods are carried
 across, not just the signatures.
 
-`build`, `run`, `test`, `add`, `package`, `doc`, `fmt`, and `clean` start at the current directory and walk
+`build`, `run`, `test`, `add`, `package`, `publish`, `doc`, `fmt`, and `clean` start at the current directory and walk
 upward until they find `onion.toml`, so any of them also work from `src/`,
 `tests/`, or another nested subdirectory of the project — there is no need to
 `cd` back to the project root first.
@@ -720,7 +769,7 @@ that is itself a symbolic link rather than following it.
 
 ## Script and REPL Compatibility
 
-`new`, `init`, `build`, `run`, `test`, `add`, `package`, and `clean` are reserved only as the exact
+`new`, `init`, `build`, `run`, `test`, `add`, `package`, `publish`, and `clean` are reserved only as the exact
 first argument. Anything else — including a file that happens to be named
 `build.on`, or `--` prefixed options — is passed through unchanged to the
 existing script runner, and `onion repl [options...]` still starts the
@@ -730,7 +779,7 @@ interactive shell.
 
 The following are intentionally out of scope for this first version, to keep
 `onion.toml` from becoming another large build language before real usage
-justifies it: publishing, offline resolution, multiple modules
+justifies it: offline resolution, multiple modules
 or workspaces, configurable source/test/output/entrypoint paths, incremental
 (per-file) or parallel compilation, a project watch mode, test annotations or
 a new test framework, linter integration, lifecycle

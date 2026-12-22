@@ -65,8 +65,9 @@ private:
     return new ResolvedDependencies(coordinates, classpath)
   }
 
-  static def functionClasses(libraries: BuiltLibraries): java.util.List[String] {
-    val names = new ArrayList[String]()
+  static def functionClasses(manifest: ProjectManifest, resolved: ResolvedDependencies, libraries: BuiltLibraries): java.util.List[String] {
+    // Published libraries say it in their jar.
+    val names = new ArrayList[String](OnionPublish::functionClasses(manifest, resolved))
     foreach library in libraries.direct() { names.addAll(OnionPathDependencies::functionClasses(library)) }
     return names
   }
@@ -143,7 +144,7 @@ private:
     }
     val loaded: BuildState = state!!
     if loaded.fingerprint() != fingerprint || !new OnionBuildRecords().validatesOutputs(loaded, paths.classes()) { return null }
-    return new ProjectBuild(paths, manifest, layout, loaded, true, resolved, functionClasses(libraries))
+    return new ProjectBuild(paths, manifest, layout, loaded, true, resolved, functionClasses(manifest, resolved, libraries))
   }
 
   def compile(host: ProjectBuilder, paths: ProjectPaths, manifest: ProjectManifest, layout: ProjectLayout,
@@ -194,7 +195,7 @@ private:
     val names = new ArrayList[String]()
     foreach source in sources { names.add(source.path().toString()) }
     val compiled = ProjectGlue::compileSources(classPath, staging.resolve("classes").toString(), names, contents,
-      functionClasses(libraries), err)
+      functionClasses(manifest, resolved, libraries), err)
     val name = manifest.name()
     if compiled.hasErrors() {
       val parsed = compiled.units()
@@ -222,7 +223,7 @@ private:
       throw ProjectGlue::failure("Could not write build state " + statePath + ": " + error.getMessage(), error)
     }
     new OnionBuildRecords().promote(paths, staging, host.mover())
-    return new ProjectBuild(paths, manifest, layout, state, false, resolved, functionClasses(libraries))
+    return new ProjectBuild(paths, manifest, layout, state, false, resolved, functionClasses(manifest, resolved, libraries))
   }
 
   static def compareEntries(a: EntryPoint, b: EntryPoint): Int {

@@ -58,7 +58,7 @@ Measured on 2026-12-22 on a 4-core machine with JDK 21, at `3eb7471`.
 - [x] `onion package` makes one runnable jar.
 - [x] A project can depend on another project by path.
 - [x] A project can depend on one in a git repository, by tag or commit.
-- [ ] `onion publish` puts a library on Maven Central.
+- [x] `onion publish` puts a library on Maven Central.
 - [ ] `onion search` finds libraries in a public list.
 - [x] `onion add group:artifact:version` edits `onion.toml`.
 - [x] `onion test <name>` runs the matching tests only.

@@ -55,6 +55,14 @@ public:
     events.add(new ProjectCall("test", cwd, verbose, [], report))
     return 0
   }
+  def addMaven(cwd: Path, coordinate: String, _out: PrintStream, _err: PrintStream): Int {
+    events.add(new ProjectCall("add", cwd, false, [coordinate], null))
+    return 0
+  }
+  def addPath(cwd: Path, directory: Path, _out: PrintStream, _err: PrintStream): Int {
+    events.add(new ProjectCall("add", cwd, false, [], directory))
+    return 0
+  }
   def packageJar(cwd: Path, output: Path?, _out: PrintStream, _err: PrintStream): Int {
     events.add(new ProjectCall("package", cwd, false, [], output))
     return 0
@@ -155,6 +163,11 @@ public:
       assertEquals(tests.result().exitCode(), 0)
       assertEquals(tests.calls(), [new ProjectCall("test", scratch(), false, [], null)])
     }
+    test("add accepts a coordinate or a path") {
+      assertEquals(dispatch(["add", "a:b"], scratch()).calls(), [new ProjectCall("add", scratch(), false, ["a:b"], null)])
+      assertEquals(dispatch(["add", "--path", "../x"], scratch()).calls(),
+        [new ProjectCall("add", scratch(), false, [], Paths::get("../x"))])
+    }
     test("package accepts an output file") {
       assertEquals(dispatch(["package"], scratch()).calls(), [new ProjectCall("package", scratch(), false, [], null)])
       assertEquals(dispatch(["package", "-o", "app.jar"], scratch()).calls(),
@@ -178,7 +191,8 @@ public:
     }
     test("other project commands reject unknown options and misplaced arguments") {
       foreach args in [["new", "--verbose"], ["build", "--unknown"], ["build", "--verbose", "--verbose"], ["test", "--"], ["clean", "--verbose"],
-                       ["package", "app.jar"], ["package", "-o"], ["package", "-o", ""]] {
+                       ["package", "app.jar"], ["package", "-o"], ["package", "-o", ""],
+                       ["add"], ["add", "a:b", "c:d"], ["add", "--path"], ["add", "--unknown"]] {
         usage(args, "error:")
       }
     }

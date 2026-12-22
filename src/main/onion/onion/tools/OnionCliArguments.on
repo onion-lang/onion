@@ -16,6 +16,9 @@ record TestArguments(verbose: Boolean, report: Path?)
 /** `onion package`'s arguments: `-o <file.jar>` (null when absent). */
 record PackageArguments(output: Path?)
 
+/** `onion add`'s arguments: a Maven coordinate, or the directory of another project. */
+record AddArguments(coordinate: String?, path: Path?)
+
 /**
  * The argument checks of the `onion` launcher's subcommands, and its usage text. Each parse
  * returns null when the arguments are not accepted; the caller then prints `usageError`.
@@ -28,6 +31,8 @@ public:
     "  onion build [--verbose]\n" +
     "  onion run [--verbose] [-- <arguments...>]\n" +
     "  onion test [--verbose] [--report-xml <path>]\n" +
+    "  onion add <group:artifact[:version]>\n" +
+    "  onion add --path <dir>\n" +
     "  onion package [-o <file.jar>]\n" +
     "  onion clean\n" +
     "  onion doc [-d <dir>] [<source.on>...]\n" +
@@ -85,6 +90,14 @@ public:
     if args.length == 0 { return new PackageArguments(null) }
     if args.length == 2 && args[0] == "-o" && !args[1].isEmpty() {
       return new PackageArguments(Paths::get(args[1], new String[0]))
+    }
+    return null
+  }
+
+  static def add(args: String[]): AddArguments? {
+    if args.length == 1 && !args[0].startsWith("-") { return new AddArguments(args[0], null) }
+    if args.length == 2 && args[0] == "--path" && !args[1].isEmpty() {
+      return new AddArguments(null, Paths::get(args[1], new String[0]))
     }
     return null
   }

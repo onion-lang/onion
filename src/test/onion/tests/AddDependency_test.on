@@ -1,0 +1,113 @@
+import {
+  java.nio.file.Files
+  java.nio.file.Path
+  onion.tools.project.*
+  regression.Invocation
+  regression.RepositorySuite
+}
+
+class AddDependencySpec extends RepositorySuite {
+  def coordinate(version: String): String = group + ":lib" + (if version.isEmpty() { "" } else { ":" + version })
+
+  /** `lib` with these versions listed; only 1.0.0 and 2.0.0 have a jar. */
+  def listed(versions: List[String]): Path {
+    val repo = managed()
+    val items = new StringBuilder()
+    foreach each in versions { items.append("<version>" + each + "</version>") }
+    write(repo, prefix + "/lib/maven-metadata.xml",
+      "<metadata><groupId>" + group + "</groupId><artifactId>lib</artifactId><versioning><versions>" + items + "</versions></versioning></metadata>")
+    return repo
+  }
+
+  def project(manifest: String): Path {
+    val root = createProject().root()
+    write(root, "onion.toml", manifest)
+    return root
+  }
+
+  def text(root: Path): String = Files::readString(root.resolve("onion.toml"))
+
+  def repository(repo: Path): String = "[[repositories]]\nurl = \"" + repo.toUri() + "\"\n"
+
+  val head: String = "[package]\nname = \"demo\"\nversion = \"1.0.0\"\n"
+
+public:
+  def this {
+    test("without a version it takes the newest release, not a pre-release") {
+      val root = project(head + repository(listed(["1.0.0", "3.0.0-rc1", "2.0.0", "2.0.0-SNAPSHOT"])))
+      val before = text(root)
+      val result = invoke(["add", coordinate("")], root)
+      assertEquals(result.stdout(), "Added \"" + group + ":lib\" = \"2.0.0\"\n")
+      assertEquals(result, new Invocation(0, result.stdout(), "Resolving " + newer.render() + "\n"))
+      assertEquals(text(root), before + "\n[dependencies]\n\"" + group + ":lib\" = \"2.0.0\"\n")
+    }
+
+    test("version order is numeric, and a list of pre-releases still answers") {
+      assertEquals(OnionDependencyEdit::newestOf(["1.9.0", "1.10.0", "1.2.0"]), "1.10.0")
+      assertEquals(OnionDependencyEdit::newestOf(["2.0-beta1", "2.0-M2", "1.0"]), "1.0")
+      assertEquals(OnionDependencyEdit::newestOf(["1.0-alpha1", "1.0-alpha2"]), "1.0-alpha2")
+      assertEquals(OnionDependencyEdit::newestOf(["33.0-jre", "32.1-jre"]), "33.0-jre")
+      assertEquals(OnionDependencyEdit::newestOf([]), null)
+    }
+
+    test("an entry joins the table that is there, and comments stay") {
+      val rest = "\n# the end\n" + repository(managed())
+      val start = head + "\n[dependencies] # libraries\n\"" + group + ":mid\" = \"1.0.0\"   # why\n"
+      val root = project(start + rest)
+      assertEquals(invoke(["add", coordinate("1.0.0")], root).exitCode(), 0)
+      assertEquals(text(root), start + "\"" + group + ":lib\" = \"1.0.0\"\n" + rest)
+    }
+
+    test("adding it again changes the version in place, or says it is there") {
+      val root = project(head + "[dependencies]\n\"" + group + ":lib\"  =  \"1.0.0\"  # pinned\n" + repository(managed()))
+      val before = text(root)
+      assertEquals(invoke(["add", coordinate("1.0.0")], root).stdout(), "\"" + group + ":lib\" = \"1.0.0\" is already in onion.toml\n")
+      assertEquals(text(root), before)
+      assertEquals(invoke(["add", coordinate("2.0.0")], root).stdout(), "Changed \"" + group + ":lib\" = \"2.0.0\" (was \"1.0.0\")\n")
+      assertEquals(text(root), before.replace("\"1.0.0\"  # pinned", "\"2.0.0\"  # pinned"))
+    }
+
+    test("Windows line ends are kept") {
+      assertEquals(OnionDependencyEdit::edited("[dependencies]\r\na = 1\r\n", "b", "2", null), "[dependencies]\r\na = 1\r\nb = 2\r\n")
+    }
+
+    test("nothing is written when the dependency cannot be resolved or is misspelled") {
+      val root = project(head + repository(managed()))
+      val before = text(root)
+      foreach (given, message) in [coordinate("9.9.9"): "error: Could not resolve dependencies:", "lib": "error: Invalid dependency: lib",
+          coordinate("[1,2)"): "error: Not an exact version: [1,2)", "a:b:c:d": "error: Invalid dependency: a:b:c:d"] {
+        val result = invoke(["add", given], root)
+        assertEquals(result.exitCode(), 1)
+        assert(result.stderr().contains(message), result.stderr())
+      }
+      assertEquals(text(root), before)
+    }
+
+    test("a manifest it cannot edit is left alone, with the line to add") {
+      val root = project("dependencies = {}\n" + head + repository(managed()))
+      val before = text(root)
+      val result = invoke(["add", coordinate("1.0.0")], root)
+      assertEquals(result.exitCode(), 1)
+      assert(result.stderr().contains("Add this line to it by hand: \"" + group + ":lib\" = \"1.0.0\""), result.stderr())
+      assertEquals(text(root), before)
+    }
+
+    test("--path adds another project under its own name") {
+      val app = scratch().resolve("work/app")
+      val util = scratch().resolve("libs/util")
+      write(app, "onion.toml", head)
+      write(app, "src/main.on", "println(1)\n")
+      write(util, "onion.toml", "[package]\nname = \"util\"\nversion = \"1.0.0\"\n")
+      // Relative to where the command was typed; written relative to the project.
+      assertEquals(invoke(["add", "--path", "../../../libs/util"], app.resolve("src")),
+        new Invocation(0, "Added util = { path = \"../../libs/util\" }\n", ""))
+      assertEquals(text(app), head + "\n[dependencies]\nutil = { path = \"../../libs/util\" }\n")
+      assertEquals(invoke(["add", "--path", "../../libs/util"], app).stdout(), "util is already in onion.toml\n")
+      val back = invoke(["add", "--path", "../../work/app"], util)
+      assert(back.stderr().contains("Projects depend on each other: util -> demo -> util"), back.stderr())
+      assertEquals(invoke(["add", "--path", "nowhere"], app).exitCode(), 1)
+    }
+  }
+}
+
+new AddDependencySpec().run()

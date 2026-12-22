@@ -1,8 +1,8 @@
-# プロジェクトCLI（onion new/build/run/test/package/clean）
+# プロジェクトCLI（onion new/build/run/test/add/package/clean）
 
 `onion` コマンドは、設定より規約（convention over configuration）に基づく
 軽量なプロジェクトワークフローも備えています。これはスクリプトランナーや
-REPLと共存します。`new`・`build`・`run`・`test`・`package`・`clean` は、それが
+REPLと共存します。`new`・`build`・`run`・`test`・`add`・`package`・`clean` は、それが
 最初の引数と完全に一致する場合にのみ予約語として扱われるため、既存の
 `onion [オプション] file.on [引数...]` や `onion repl` の挙動はそのまま変わりません。
 
@@ -69,6 +69,8 @@ onion new <name>
 onion build [--verbose]
 onion run [--verbose] [-- <引数...>]
 onion test [--verbose] [--report-xml <パス>]
+onion add <group:artifact[:version]>
+onion add --path <ディレクトリ>
 onion package [-o <ファイル.jar>]
 onion clean
 onion doc [-d <ディレクトリ>] [<source.on>...]
@@ -87,6 +89,28 @@ onion test --report-xml target/test-reports/junit.xml
 
 サマリ行と終了コードは変わりません。レポートを書けなかった場合はそれ自体をエラーとして扱います。
 失敗した実行を黙って成功に変えることも、本物のテスト失敗を I/O エラーで覆い隠すこともありません。
+
+### `onion add`
+
+`onion.toml` に依存を1つ追加します。
+
+```text
+$ onion add com.google.code.gson:gson
+Resolving com.google.code.gson:gson:2.15.0
+Added "com.google.code.gson:gson" = "2.15.0"
+$ onion add --path ../greeter
+Added greeter = { path = "../greeter" }
+```
+
+- **バージョンを省くと**、プレリリースを除いた最新版を使います。探す順番は、プロジェクトの
+  リポジトリ、Maven Central です。`group:artifact:version` と書けば指定できます。
+- **先に確かめます。** 解決できないライブラリなら、何も変更しません。
+- **すでにあるライブラリ**は、その行のバージョンだけを書き換えます。
+- **`--path <ディレクトリ>`** は[別の Onion プロジェクト](#パスで別のプロジェクトを使う)を、
+  そのプロジェクトの名前で追加します。
+- **ファイルのほかの部分はそのまま**です。コメントも残ります。
+
+`onion.lock` は、次の `build`・`run`・`test` のときに更新されます。
 
 ### `onion package`
 
@@ -245,7 +269,7 @@ onion doc -d api src/main.on src/util.on
 クラス・インターフェース・record・enum・メソッドに付けたドキュメントコメント（`/** … */`）は
 シグネチャだけでなく本文も引き継がれます。
 
-`build`・`run`・`test`・`package`・`doc`・`fmt`・`clean` はカレントディレクトリから開始して
+`build`・`run`・`test`・`add`・`package`・`doc`・`fmt`・`clean` はカレントディレクトリから開始して
 `onion.toml` が見つかるまで親方向に探索するため、`src/` や `tests/` など
 プロジェクト配下のネストしたディレクトリからでも実行できます。
 プロジェクトルートに戻る必要はありません。
@@ -607,7 +631,7 @@ Cleaned target
 
 ## スクリプト・REPLとの互換性
 
-`new`・`build`・`run`・`test`・`package`・`clean` は、最初の引数と完全に一致する
+`new`・`build`・`run`・`test`・`add`・`package`・`clean` は、最初の引数と完全に一致する
 場合にのみ予約されます。それ以外——たとえば `build.on` という名前の
 ファイルや `--` から始まるオプションなど——は既存のスクリプトランナーに
 そのまま渡され、`onion repl [オプション...]` も従来どおり対話シェルを

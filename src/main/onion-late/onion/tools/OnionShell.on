@@ -204,6 +204,13 @@ public:
       }
       return OnionCliArguments::usageError("test accepts only --verbose and --report-xml <path>", err)
     }
+    if command == "add" {
+      val add: AddArguments? = OnionCliArguments::add(tail)
+      if add == null { return OnionCliArguments::usageError("add expects group:artifact[:version] or --path <dir>", err) }
+      val directory: Path? = add!!.path()
+      return if directory != null { projects.addPath(cwd, directory!!, out, err) }
+        else { projects.addMaven(cwd, add!!.coordinate()!!, out, err) }
+    }
     if command == "package" {
       val packaging: PackageArguments? = OnionCliArguments::packaging(tail)
       if packaging != null { return projects.packageJar(cwd, packaging!!.output(), out, err) }

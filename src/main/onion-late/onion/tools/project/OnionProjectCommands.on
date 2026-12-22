@@ -103,6 +103,25 @@ public:
     }
   }
 
+  def addMaven(cwd: Path, coordinate: String, out: PrintStream, err: PrintStream): Int {
+    try {
+      new OnionDependencyEdit().addMaven(ProjectLocator::locate(cwd), coordinate, new OnionProjectRunning(), out, err)
+      return 0
+    } catch failure: ProjectFailure {
+      return reportError(err, failure)
+    }
+  }
+
+  // `directory` is relative to the directory the command was typed in.
+  def addPath(cwd: Path, directory: Path, out: PrintStream, err: PrintStream): Int {
+    try {
+      new OnionDependencyEdit().addPath(ProjectLocator::locate(cwd), cwd.resolve(directory), out)
+      return 0
+    } catch failure: ProjectFailure {
+      return reportError(err, failure)
+    }
+  }
+
   def clean(cwd: Path, out: PrintStream, err: PrintStream): Int {
     try {
       val paths = ProjectLocator::locate(cwd)

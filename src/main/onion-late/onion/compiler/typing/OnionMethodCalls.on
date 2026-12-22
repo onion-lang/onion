@@ -407,7 +407,18 @@ final class OnionStaticImportCalls {
   // The imports are fixed for the unit, so the walk over them is made once per name.
   val memo: HashMap[String, ArrayList[ImportedStatics]]
 
+  /** The imported methods a bare `name(...)` may call here: a private helper of the class is not one. */
   def staticCandidates(name: String): ArrayList[ImportedStatics] {
+    val out = new ArrayList[ImportedStatics]()
+    foreach imported: ImportedStatics in allStatics(name) {
+      val visible = new TreeSet[TypedAST.Method](imported.candidates())
+      visible.removeIf { m -> !host.isAccessible(m, host.definition()) }
+      if !visible.isEmpty() { out.add(new ImportedStatics(imported.owner(), visible)) }
+    }
+    return out
+  }
+
+  def allStatics(name: String): ArrayList[ImportedStatics] {
     val known: ArrayList[ImportedStatics]? = memo.get(name)
     if known != null { return known as ArrayList[ImportedStatics] }
     val out = new ArrayList[ImportedStatics]()

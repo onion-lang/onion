@@ -223,6 +223,42 @@ public:
     new TypedAST.BinaryTerm(TypedAST.BinaryTerm.Kind::valueOf("LESS_THAN"), TypedAST.BasicType::BOOLEAN, new TypedAST.RefLocal(counter), new TypedAST.ArrayLength(new TypedAST.RefLocal(array)))
   def plusOne(counter: ClosureLocalBinding): TypedAST.Term =
     new TypedAST.BinaryTerm(TypedAST.BinaryTerm.Kind::valueOf("ADD"), TypedAST.BasicType::INT, new TypedAST.RefLocal(counter), new TypedAST.IntValue(1))
+  /** `a..b` or `a..<b` written where it is used. */
+  def isRangeLiteral(term: TypedAST.Term): Boolean {
+    if !(term is TypedAST.NewObject) || term.`type`().name() != "onion.Range" { return false }
+    val args = (term as TypedAST.NewObject).parameters()
+    return args.length == 3 && args[0].`type`() == intType() && args[1].`type`() == intType() && args[2] is TypedAST.BoolValue
+  }
+  def rangeArgument(range: TypedAST.Term, index: Int): TypedAST.Term =
+    (range as TypedAST.NewObject).parameters()[index]
+  def isInclusiveRange(range: TypedAST.Term): Boolean =
+    (rangeArgument(range, 2) as TypedAST.BoolValue).value()
+  /** Int, unless the last value may be the largest Int: counting past it needs a Long. */
+  def rangeCounterType(range: TypedAST.Term): TypedAST.Type {
+    val end = rangeArgument(range, 1)
+    val fits = !isInclusiveRange(range) || (end is TypedAST.IntValue && (end as TypedAST.IntValue).value() < JInteger::MAX_VALUE)
+    return if fits { intType() } else { TypedAST.BasicType::LONG as TypedAST.Type }
+  }
+  def rangeStart(range: TypedAST.Term): TypedAST.Term =
+    asCounter(rangeArgument(range, 0), rangeCounterType(range))
+  /** The first value the loop does not reach. */
+  def rangeLimit(range: TypedAST.Term): TypedAST.Term {
+    val tp = rangeCounterType(range)
+    val end = asCounter(rangeArgument(range, 1), tp)
+    return if isInclusiveRange(range) { addOne(end, tp) } else { end }
+  }
+  def rangeElement(counter: ClosureLocalBinding): TypedAST.Term =
+    asCounter(new TypedAST.RefLocal(counter), intType())
+  def nextCounter(counter: ClosureLocalBinding): TypedAST.Term =
+    addOne(new TypedAST.RefLocal(counter), counter.tp())
+  def asCounter(term: TypedAST.Term, tp: TypedAST.Type): TypedAST.Term =
+    if term.`type`() == tp { term } else { new TypedAST.AsInstanceOf(term, tp) as TypedAST.Term }
+  def addOne(term: TypedAST.Term, tp: TypedAST.Type): TypedAST.Term {
+    val one: TypedAST.Term = if tp == intType() { new TypedAST.IntValue(1) as TypedAST.Term } else { new TypedAST.LongValue(1L) as TypedAST.Term }
+    return new TypedAST.BinaryTerm(TypedAST.BinaryTerm.Kind::valueOf("ADD"), tp, term, one)
+  }
+  def lessThan(a: ClosureLocalBinding, b: ClosureLocalBinding): TypedAST.Term =
+    new TypedAST.BinaryTerm(TypedAST.BinaryTerm.Kind::valueOf("LESS_THAN"), TypedAST.BasicType::BOOLEAN, new TypedAST.RefLocal(a), new TypedAST.RefLocal(b))
   def tryStatement(location: Location, bindings: ClosureLocalBinding[], inits: TypedAST.Term[], tryStatement: TypedAST.ActionStatement,
                    catchBindings: ClosureLocalBinding[], catchStatements: TypedAST.ActionStatement[], finallyStatement: TypedAST.ActionStatement): TypedAST.ActionStatement =
     new TypedAST.Try(location, TypedAST::resources(bindings, inits), tryStatement, catchBindings, catchStatements, finallyStatement)

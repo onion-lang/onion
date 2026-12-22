@@ -1,0 +1,18 @@
+import { regression.CompilerSuite }
+
+/** A bare call reaches only the members of a default static import that the caller may use. */
+class StaticImportPrivateHelperSpec extends CompilerSuite {
+public:
+  def this {
+    test("a private helper of a default static import is not found") {
+      // `onion.Regex` has a private static `compile(String, String)`.
+      assertEquals(errorCodes("val x = compile(\"a\", \"b\")", "Test.on", 10), ["E0005"])
+    }
+
+    test("a public method of a default static import still resolves") {
+      assertEquals(errorCodes("println(1)", "Test.on", 10), [])
+    }
+  }
+}
+
+new StaticImportPrivateHelperSpec().run()

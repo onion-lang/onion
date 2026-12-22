@@ -25,6 +25,60 @@ public:
       assertSuccess("truetruefalsetruetrue", result)
     }
 
+    // foreach over a range literal counts in a local: same values, no Range object
+    test("a range loop visits both ends, up to the largest Int") {
+      val result = runScript("""
+def main(args: String[]): String {
+val out = new StringBuilder()
+def bound(name: String, n: Int): Int { out.append(name); return n }
+val max = 2147483647
+foreach i in 2147483646..2147483647 { out.append(i).append(' ') }
+foreach i in (max - 1)..max { out.append(i).append(' ') }
+foreach i in 5..1 { out.append("never") }
+foreach i in bound("s", 1)..bound("t", 2) { out.append(i) }
+return out.toString()
+}
+""", "RangeLoopEnds.on")
+      assertSuccess("2147483646 2147483647 2147483646 2147483647 st12", result)
+    }
+
+    test("a range loop keeps continue, break, reassignment and capture") {
+      val result = runScript("""
+def main(args: String[]): String {
+val out = new StringBuilder()
+val fs: List[() -> Int] = []
+foreach i in 0..<6 {
+  if i == 1 { continue }
+  if i == 4 { break }
+  fs.add(() -> i)
+}
+foreach f in fs { out.append(f()) }
+foreach i in 0..2 { i = i + 5
+  out.append(i) }
+var n = 2
+foreach i in 0..<n { n = 9
+  out.append(i) }
+foreach i: Long in 1..2 { out.append(i + 1L) }
+foreach i: Object in 1..2 { out.append(i) }
+return out.toString()
+}
+""", "RangeLoopBody.on")
+      assertSuccess("023567012312", result)
+    }
+
+    test("a range loop's variable is an Int, not a boxed Integer") {
+      val result = runScript("""
+def kind(n: Int): String = "Int"
+def kind(n: Object): String = "Object"
+def main(args: String[]): String {
+var s = ""
+foreach i in 1..1 { s = kind(i) }
+return s
+}
+""", "RangeLoopType.on")
+      assertSuccess("Int", result)
+    }
+
     // Range literals
     test("iterates an inclusive range") {
       val result = runScript("""

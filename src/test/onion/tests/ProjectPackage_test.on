@@ -1,0 +1,167 @@
+import {
+  java.io.PrintStream
+  java.nio.charset.StandardCharsets
+  java.nio.file.Files
+  java.nio.file.Path
+  java.util.ArrayList
+  java.util.Arrays
+  java.util.jar.JarEntry
+  java.util.jar.JarFile
+  java.util.jar.JarOutputStream
+  onion.tools.project.*
+  regression.Invocation
+  regression.RepositorySuite
+}
+
+class ProjectPackageSpec extends RepositorySuite {
+  def packaged(p: ProjectPaths, output: Path? = null): Invocation =
+    capture((out: PrintStream, err: PrintStream) -> new ProjectCommands().packageJar(p.root(), output, out, err))
+
+  def program(code: String): ProjectPaths {
+    val p = createProject()
+    write(p.root(), "src/main.on", code)
+    return p
+  }
+
+  /** Only a JDK and the jar: the working directory is empty and there is no classpath. */
+  def java(jar: Path, args: List[String]): Invocation {
+    val command = new ArrayList[String]()
+    command.addAll([Path::of(System::getProperty("java.home"), "bin", "java").toString(), "-jar", jar.toString()])
+    command.addAll(args)
+    val empty = Files::createTempDirectory(scratch(), "run-")
+    val builder = new ProcessBuilder(command).directory(empty.toFile())
+    foreach name in ["CLASSPATH", "JAVA_TOOL_OPTIONS", "_JAVA_OPTIONS", "JDK_JAVA_OPTIONS"] { builder.environment().remove(name) }
+    val errors = scratch().resolve("stderr")
+    val process = builder.redirectError(errors.toFile()).start()
+    process.getOutputStream().close()
+    val stdout = new String(process.getInputStream().readAllBytes(), StandardCharsets::UTF_8)
+    return new Invocation(process.waitFor(), stdout.replace("\r\n", "\n"), Files::readString(errors).replace("\r\n", "\n"))
+  }
+
+  def ran(p: ProjectPaths, args: List[String] = []): Invocation {
+    val result = packaged(p)
+    assert(result.exitCode() == 0, result.stderr())
+    return java(p.target().resolve("demo-1.0.0.jar"), args)
+  }
+
+  def jar(name: String, entries: Map[String, String]): Path {
+    val file = scratch().resolve(name)
+    try (val out = new JarOutputStream(Files::newOutputStream(file))) {
+      foreach (entry, contents) in entries {
+        out.putNextEntry(new JarEntry(entry))
+        out.write(contents.getBytes("UTF-8"))
+        out.closeEntry()
+      }
+    }
+    return file
+  }
+
+  def contents(jar: JarFile, name: String): String {
+    val entry = jar.getJarEntry(name)
+    assert(entry != null, name)
+    return new String(jar.getInputStream(entry).readAllBytes(), "UTF-8")
+  }
+
+public:
+  def this {
+    test("the jar is written under target and runs with java alone") {
+      val p = program("def main(args: String[]): void { println(\"hello \" + args[0]) }\n")
+      val file = p.target().resolve("demo-1.0.0.jar")
+      assertEquals(packaged(p), new Invocation(0, "Packaged " + file + "\n", ""))
+      assertEquals(java(file, ["world"]), new Invocation(0, "hello world\n", ""))
+    }
+
+    test("the jar carries the runtime library and dependencies, not the compiler") {
+      val p = fixture(publish(), greeter, """import { com.example.oniontest.* }
+record Note(text: String) derive!(Json)
+println(Note::toJson(new Note(Greeter::greet())))
+println([1, 2, 3].map { x -> x * 2 })
+println(Fraction::of(2, 4))
+""")
+      assertEquals(ran(p), new Invocation(0, "{\"text\":\"" + greeting + "\"}\n[2, 4, 6]\nFraction(num=1, den=2)\n", ""))
+      try (val file = new JarFile(p.target().resolve("demo-1.0.0.jar").toFile())) {
+        val entries = file.entries()
+        while entries.hasMoreElements() {
+          val name = entries.nextElement().getName()
+          assert(!name.startsWith("onion/compiler/") && !name.startsWith("org/objectweb/"), name)
+          assert(!name.startsWith("onion/tools/project/"), name)
+        }
+      }
+    }
+
+    test("a tool's usage names the package and its exit code is kept") {
+      val p = program("tool check(code: Int): Int { return code }\n")
+      assertEquals(ran(p, ["0"]).exitCode(), 0)
+      assertEquals(ran(p, ["3"]).exitCode(), 1)
+      val help = ran(p, ["--help"])
+      assert(help.stdout().contains("usage: demo <code>"), help.stdout())
+    }
+
+    test("a raw main that returns a number, and one that throws, exit with 1") {
+      val p = program("def main(args: String[]): Int {\n  if args.length > 0 { throw new IllegalStateException(\"boom\") }\n  return 2\n}\n")
+      assertEquals(ran(p), new Invocation(1, "", ""))
+      val thrown = ran(p, ["x"])
+      assertEquals(thrown.exitCode(), 1)
+      assert(thrown.stderr().contains("java.lang.IllegalStateException: boom"), thrown.stderr())
+    }
+
+    test("the output option is relative to the working directory and creates folders") {
+      val p = program("println(1)\n")
+      val result = capture((out: PrintStream, err: PrintStream) ->
+        new ProjectCommands().packageJar(p.root().resolve("src"), Path::of("../dist/app.jar"), out, err))
+      assert(result.exitCode() == 0, result.stderr())
+      assertEquals(directoryNames(p.root().resolve("dist")), ["app.jar"])
+      val refused = packaged(p, Path::of("src"))
+      assertEquals(refused, new Invocation(1, "", "error: Package output is a directory: " + p.root().resolve("src") + "\n"))
+    }
+
+    test("a project with no entrypoint is refused and writes nothing") {
+      val p = createProject()
+      write(p.root(), "src/helper.on", "class Helper {}\n")
+      val result = packaged(p)
+      assertEquals(result.exitCode(), 1)
+      assert(result.stderr().startsWith("error: Project has no entrypoint"), result.stderr())
+      assert(!Files::exists(p.target().resolve("demo-1.0.0.jar")))
+    }
+
+    test("the same project gives the same bytes") {
+      val p = program("println(1)\n")
+      assertEquals(packaged(p).exitCode(), 0)
+      val first = Files::readAllBytes(p.target().resolve("demo-1.0.0.jar"))
+      new ProjectCommands().clean(p.root(), new PrintStream(new java.io.ByteArrayOutputStream()), System::err)
+      assertEquals(packaged(p).exitCode(), 0)
+      assert(Arrays::equals(first, Files::readAllBytes(p.target().resolve("demo-1.0.0.jar"))))
+    }
+
+    test("dependency jars merge: providers joined, first file wins, signatures dropped") {
+      val p = program("println(1)\n")
+      val built = loadBuild(p)
+      val one = jar("one.jar", ["META-INF/services/a.Service": "a.One # first\n", "META-INF/KEY.SF": "x", "META-INF/KEY.RSA": "x",
+        "data.txt": "one", "module-info.class": "x"])
+      val two = jar("two.jar", ["META-INF/services/a.Service": "# none\na.Two\na.One\n", "data.txt": "two", "more.txt": "more"])
+      val output = scratch().resolve("merged.jar")
+      new OnionProjectPackage().write(new ProjectBuild(built.paths(), built.manifest(), built.layout(), built.state(),
+        built.cached(), new ResolvedDependencies([], [one, two])), "mainMain", output)
+      try (val merged = new JarFile(output.toFile())) {
+        assertEquals(contents(merged, "META-INF/services/a.Service"), "a.One\na.Two\n")
+        assertEquals(contents(merged, "data.txt"), "one")
+        assertEquals(contents(merged, "more.txt"), "more")
+        foreach name in ["META-INF/KEY.SF", "META-INF/KEY.RSA", "module-info.class"] { assert(merged.getJarEntry(name) == null, name) }
+      }
+      assertEquals(java(output, []), new Invocation(0, "1\n", ""))
+    }
+
+    test("a long package name survives the manifest's line limit") {
+      val name = "n" + "ame".repeat(40)
+      val p = createProject()
+      write(p.root(), "onion.toml", "[package]\nname = \"" + name + "\"\nversion = \"1.0.0\"\n")
+      write(p.root(), "src/main.on", "println(1)\n")
+      assertEquals(packaged(p).exitCode(), 0)
+      try (val file = new JarFile(p.target().resolve(name + "-1.0.0.jar").toFile())) {
+        assertEquals(file.getManifest().getMainAttributes().getValue("Implementation-Title"), name)
+      }
+    }
+  }
+}
+
+new ProjectPackageSpec().run()

@@ -13,6 +13,9 @@ record RunArguments(verbose: Boolean, programArgs: String[])
 /** `onion test`'s arguments: `--verbose` and `--report-xml <path>` (null when absent). */
 record TestArguments(verbose: Boolean, report: Path?)
 
+/** `onion package`'s arguments: `-o <file.jar>` (null when absent). */
+record PackageArguments(output: Path?)
+
 /**
  * The argument checks of the `onion` launcher's subcommands, and its usage text. Each parse
  * returns null when the arguments are not accepted; the caller then prints `usageError`.
@@ -25,6 +28,7 @@ public:
     "  onion build [--verbose]\n" +
     "  onion run [--verbose] [-- <arguments...>]\n" +
     "  onion test [--verbose] [--report-xml <path>]\n" +
+    "  onion package [-o <file.jar>]\n" +
     "  onion clean\n" +
     "  onion doc [-d <dir>] [<source.on>...]\n" +
     "  onion fmt [--check] [<path>...]\n" +
@@ -75,6 +79,14 @@ public:
       }
     }
     return new TestArguments(verbose, report)
+  }
+
+  static def packaging(args: String[]): PackageArguments? {
+    if args.length == 0 { return new PackageArguments(null) }
+    if args.length == 2 && args[0] == "-o" && !args[1].isEmpty() {
+      return new PackageArguments(Paths::get(args[1], new String[0]))
+    }
+    return null
   }
 
   /** Prints `error: <message>`, a blank line and the usage text; the exit code is 2. */

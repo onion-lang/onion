@@ -1,6 +1,7 @@
 module onion.compiler.backend.asm
 
 import {
+  onion.compiler.Absent
   onion.compiler.CompiledClass
   onion.compiler.Modifier
   onion.compiler.TypedAST
@@ -57,11 +58,6 @@ final class OnionClassBook {
     return if i < 0 { "" } else { className.substring(0, i) }
   }
 
-  static def absent(): String {
-    val nothing: String? = null
-    return nothing as String
-  }
-
   /** Whether `target` names the host class itself. */
   def isHost(target: TypedAST.Type?): Boolean =
     target is TypedAST.ClassType && asType(target).name() == hostClass.name()
@@ -82,9 +78,9 @@ public:
   def closures(): List[CompiledClass] = new ArrayList[CompiledClass](made)
 
   def methodAccessor(method: TypedAST.Method, targetType: TypedAST.Type): String {
-    if !Modifier::isProtected(method.modifier()) || Modifier::isStatic(method.modifier()) { return absent() }
-    if !isHost(targetType) || method.affiliation().isInterface() { return absent() }
-    if packageOf(asType(method.affiliation()).name()) == packageOf(hostClass.name()) { return absent() }
+    if !Modifier::isProtected(method.modifier()) || Modifier::isStatic(method.modifier()) { return Absent::noString() }
+    if !isHost(targetType) || method.affiliation().isInterface() { return Absent::noString() }
+    if packageOf(asType(method.affiliation()).name()) == packageOf(hostClass.name()) { return Absent::noString() }
     val known = methodAccessors.get(method)
     if known != null { return known }
     val name = "access$" + method.name() + "$" + methodAccessors.size()
@@ -94,9 +90,9 @@ public:
 
   def fieldAccessor(field: TypedAST.FieldRef, owner: String, write: Boolean, target: TypedAST.Type?): String {
     val isStatic = Modifier::isStatic(field.modifier())
-    if !Modifier::isProtected(field.modifier()) || hostClass.isInterface() { return absent() }
-    if packageOf(asType(field.affiliation()).name()) == packageOf(hostClass.name()) { return absent() }
-    if !isStatic && !isHost(target) { return absent() }
+    if !Modifier::isProtected(field.modifier()) || hostClass.isInterface() { return Absent::noString() }
+    if packageOf(asType(field.affiliation()).name()) == packageOf(hostClass.name()) { return Absent::noString() }
+    if !isStatic && !isHost(target) { return Absent::noString() }
     val key = new FieldAccessKey(field, owner, write)
     val known = fieldAccessors.get(key)
     if known != null { return known }

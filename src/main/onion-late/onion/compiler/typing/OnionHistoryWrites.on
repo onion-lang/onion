@@ -8,6 +8,7 @@ import {
   java.lang.Double as JDouble
   java.lang.Integer as JInteger
   onion.compiler.AST
+  onion.compiler.Absent
   onion.compiler.Location
   onion.compiler.NodeVisitor
   onion.compiler.OnionAstScans
@@ -715,7 +716,7 @@ public:
               val w = other as FieldWrite
               val kind = if viaSuper { "super" } else { "inherited" }
               val detail = if viaSuper { callerText } else { cls.name() }
-              host.addUnchecked(file as String, owner, m, field, history(field, op), lineOf(w.node), noText(), kind, detail,
+              host.addUnchecked(file as String, owner, m, field, history(field, op), lineOf(w.node), Absent::noString(), kind, detail,
                 w.node.location(), reach.via.name())
             }
             var allSettled = !mine.isEmpty()
@@ -725,7 +726,7 @@ public:
             // `n = n + 1` under `>=` can overflow: through `super` nothing proves it, so say so (#2960).
             if viaSuper && allSettled && intFieldNames(chain).contains(field) {
               val w = mine[0]
-              host.addUnchecked(file as String, owner, m, field, history(field, op), lineOf(w.node), noText(), "super", callerText,
+              host.addUnchecked(file as String, owner, m, field, history(field, op), lineOf(w.node), Absent::noString(), "super", callerText,
                 w.node.location(), reach.via.name())
             }
             // Otherwise the solver is given the inherited body too (#2787).
@@ -774,11 +775,11 @@ public:
                     if named.isEmpty() {
                       val kind = if viaSuper { "super" } else { "inherited" }
                       val detail = if viaSuper { callerText } else { cls.name() }
-                      host.addUnchecked(file as String, owner, m, w.field, host.text(c), lineOf(h), noText(), kind, detail,
+                      host.addUnchecked(file as String, owner, m, w.field, host.text(c), lineOf(h), Absent::noString(), kind, detail,
                         w.node.location(), reach.via.name())
                     } else {
-                      host.addUnchecked(file as String, owner, m, w.field, noText(), lineOf(h), noText(), noText(), "",
-                        w.node.location(), noText())
+                      host.addUnchecked(file as String, owner, m, w.field, Absent::noString(), lineOf(h), Absent::noString(), Absent::noString(), "",
+                        w.node.location(), Absent::noString())
                     }
                   }
                 }
@@ -788,11 +789,6 @@ public:
         }
       }
     }
-  }
-
-  static def noText(): String {
-    val none: String? = null
-    return none as String
   }
 
   /** The superclasses' methods a class runs, nearest first, then those reached through `super`. */
@@ -1086,8 +1082,8 @@ public:
                   }
                 }
                 if hit != null {
-                  host.addUnchecked(unitFile as String, cls, m, (hit as FieldWrite).field, noText(), lineOf(h), noText(), noText(), "",
-                    nowhere(), noText())
+                  host.addUnchecked(unitFile as String, cls, m, (hit as FieldWrite).field, Absent::noString(), lineOf(h), Absent::noString(), Absent::noString(), "",
+                    nowhere(), Absent::noString())
                 }
               }
             }
@@ -1147,16 +1143,16 @@ public:
             if hidden != null {
               // A write in a lambda, which the body-only checks cannot follow, is said as such (#2599).
               val w = hidden as FieldWrite
-              host.addUnchecked(unitFile as String, cls, m, field, text, lineOf(w.node), noText(), "lambda", "", w.node.location(), noText())
+              host.addUnchecked(unitFile as String, cls, m, field, text, lineOf(w.node), Absent::noString(), "lambda", "", w.node.location(), Absent::noString())
             } else {
               val answer = host.prove(m, field, op, intFields, invariants, callees)
               if answer.kind() == ProofKind::Counterexample {
-                if host.collecting() { host.repro(unitFile as String, cls, m, field, op, answer.before(), noText()) }
+                if host.collecting() { host.repro(unitFile as String, cls, m, field, op, answer.before(), Absent::noString()) }
               } else if answer.kind() == ProofKind::Proved {
                 // A proof may lean on a class invariant only once something checks it (#2602, #2671).
                 if !invariants.isEmpty() && writes &&
                     host.prove(m, field, op, intFields, none, callees).kind() != ProofKind::Proved {
-                  host.addUnchecked(unitFile as String, cls, m, field, text, 0, noText(), "invariant", "", nowhere(), noText())
+                  host.addUnchecked(unitFile as String, cls, m, field, text, 0, Absent::noString(), "invariant", "", nowhere(), Absent::noString())
                 } else {
                   host.addProved(cls.name() + "." + m.name() + ": " + text)
                   if host.dropsProvedGuards() { host.dropGuard(cls.name(), m.name(), text) }
@@ -1165,8 +1161,8 @@ public:
                 val types = fieldTypes(chain)
                 val spelled: String? = types.get(field)
                 val shown: String? = if spelled != null && spelled != "Int" { spelled } else { null }
-                host.addUnchecked(unitFile as String, cls, m, field, text, 0, if shown == null { noText() } else { shown as String },
-                  noText(), "", nowhere(), noText())
+                host.addUnchecked(unitFile as String, cls, m, field, text, 0, if shown == null { Absent::noString() } else { shown as String },
+                  Absent::noString(), "", nowhere(), Absent::noString())
               }
             }
           }

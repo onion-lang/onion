@@ -5,8 +5,11 @@ import {
   java.util.List
   java.util.function.Function
   onion.compiler.AST
+  onion.compiler.Absent
   onion.compiler.ClosureLocalBinding
+  onion.compiler.Items
   onion.compiler.LocalContext
+  onion.compiler.SemanticError
   onion.compiler.TypedAST
   java.util.Map as Subst
 }
@@ -27,26 +30,6 @@ final class OnionInvocationBuilder {
 
   static def asType(x: Object): TypedAST.Type = x as TypedAST.Type
   static def nameOf(x: Object): String = (x as TypedAST.Type).name()
-
-  static def noTerm(): TypedAST.Term {
-    val t: TypedAST.Term? = null
-    return t as TypedAST.Term
-  }
-  static def noTerms(): TypedAST.Term[] {
-    val t: TypedAST.Term[]? = null
-    return t as TypedAST.Term[]
-  }
-  static def items1(a: Object?): Object[] {
-    val xs = new Object[1]
-    xs[0] = a
-    return xs
-  }
-  static def items2(a: Object?, b: Object?): Object[] {
-    val xs = new Object[2]
-    xs[0] = a
-    xs[1] = b
-    return xs
-  }
 
   static def simpleName(n: String): String {
     val i = n.lastIndexOf(".")
@@ -113,7 +96,7 @@ final class OnionInvocationBuilder {
       if x is TypedAST.AppliedClassType && nameOf((x as TypedAST.AppliedClassType).raw()) == traitName {
         val args = (x as TypedAST.AppliedClassType).typeArguments()
         if args.length == 0 { return true }
-        return host.typeArgumentName(args[0]) == wanted
+        return OnionTypingChecks::typeArgumentName(args[0]) == wanted
       }
       if nameOf(iface) == traitName { return true }
     }
@@ -138,13 +121,13 @@ final class OnionInvocationBuilder {
       if !packages.contains(p) { packages.add(p) }
     }
     val traitRaw = rawOf(traitClass)
-    val wanted = host.typeArgumentName(concrete)
+    val wanted = OnionTypingChecks::typeArgumentName(concrete)
     foreach p in packages {
       foreach m in names {
         val found: TypedAST.ClassType? = host.loadOrNull(p, m)
         if found != null {
           val candidate = found as TypedAST.ClassType
-          if host.isSuperType(asType(traitRaw), asType(candidate)) && declaredFor(candidate, traitRaw, wanted) { return candidate }
+          if TypedAST.TypeRules::isSuperType(asType(traitRaw), asType(candidate)) && declaredFor(candidate, traitRaw, wanted) { return candidate }
         }
       }
     }
@@ -174,7 +157,7 @@ final class OnionInvocationBuilder {
         if binding != null { forwarded = new TypedAST.RefLocal(binding as ClosureLocalBinding) }
       }
       if forwarded == null {
-        host.report(host.CLASS_NOT_FOUND(), node, items1("instance " + simpleName(nameOf(traitClass)) + "[" + tvName + "]"))
+        host.report(SemanticError::CLASS_NOT_FOUND, node, Items::of("instance " + simpleName(nameOf(traitClass)) + "[" + tvName + "]"))
       }
       return forwarded
     }
@@ -184,10 +167,10 @@ final class OnionInvocationBuilder {
     if term == null { term = dictionaryInstanceTerm(node, traitClass, inner) }
     if term == null {
       if nameOf(traitClass) == "onion.typeclass.Numeric" && callName != "" {
-        host.report(host.MISSING_NUMERIC_INSTANCE(), node, items2(callName, host.sourceForm(concrete)))
+        host.report(SemanticError::MISSING_NUMERIC_INSTANCE, node, Items::of(callName, host.sourceForm(concrete)))
       } else {
-        host.report(host.CLASS_NOT_FOUND(), node,
-          items1("instance " + simpleName(nameOf(traitClass)) + "[" + simpleName(concrete.name()) + "]"))
+        host.report(SemanticError::CLASS_NOT_FOUND, node,
+          Items::of("instance " + simpleName(nameOf(traitClass)) + "[" + simpleName(concrete.name()) + "]"))
       }
     }
     return term
@@ -222,12 +205,12 @@ public:
                         prepareParams: Function[TypedAST.Type[], TypedAST.Term[]],
                         buildRawCall: Function[TypedAST.Term[], TypedAST.Term]): TypedAST.Term {
     val methodSubst: Subst[String, TypedAST.Type]? = methodTypeArguments(node, method, params, typeArgs, classSubst, expected)
-    if methodSubst == null { return noTerm() }
+    if methodSubst == null { return Absent::noTerm() }
     val subst = methodSubst as Subst[String, TypedAST.Type]
-    val finalParams: TypedAST.Term[]? = prepareParams.apply(host.paramArgs(method, classSubst, subst))
-    if finalParams == null { return noTerm() }
+    val finalParams: TypedAST.Term[]? = prepareParams.apply(AppliedTypeViews::paramArgs(method, classSubst, subst))
+    if finalParams == null { return Absent::noTerm() }
     val injected: TypedAST.Term[]? = injectDictionaries(node, method, finalParams as TypedAST.Term[], classSubst, subst, context)
-    if injected == null { return noTerm() }
+    if injected == null { return Absent::noTerm() }
     return castCall(buildRawCall.apply(injected as TypedAST.Term[]), method, classSubst, subst)
   }
 
@@ -259,8 +242,8 @@ public:
       var concrete: TypedAST.Type? = host.substGet(methodSubst, tpName)
       if concrete == null { concrete = host.substGet(classSubst, tpName) }
       if concrete == null {
-        host.report(host.CLASS_NOT_FOUND(), node,
-          items1("instance " + simpleName(nameOf(traitClass)) + "[" + tpName + "] (cannot infer " + tpName + ")"))
+        host.report(SemanticError::CLASS_NOT_FOUND, node,
+          Items::of("instance " + simpleName(nameOf(traitClass)) + "[" + tpName + "] (cannot infer " + tpName + ")"))
         ok = false
       } else {
         val t = resolveDictionary(node, traitClass, concrete as TypedAST.Type, contextOrNull, method.name())
@@ -268,7 +251,7 @@ public:
       }
     }
     if ok { return result }
-    return noTerms()
+    return Absent::noTerms()
   }
 
   def castCall(call: TypedAST.Term, method: TypedAST.Method, classSubst: Subst[String, TypedAST.Type],
@@ -285,14 +268,14 @@ public:
         if value is TypedAST.NullableType && numericParameter(method, name) { (value as TypedAST.NullableType).innerType() }
         else { value as TypedAST.Type }
     }
-    val castType = host.resultType(method.returnType(), classSubst, host.substOf(keys, values))
-    if !isSafeNavigation(call) { return host.withCast(call, castType) }
+    val castType = TypeSubst::result(method.returnType(), classSubst, host.substOf(keys, values))
+    if !isSafeNavigation(call) { return TypeSubst::withCast(call, castType) }
     // Safe navigation yields null when the target is null: keep the nullable result type
     // instead of casting back to the raw return type (which unboxes and NPEs on the null path).
     val x: Object = castType
-    if x is TypedAST.NullableType || x is TypedAST.NullType { return host.withCast(call, castType) }
+    if x is TypedAST.NullableType || x is TypedAST.NullType { return TypeSubst::withCast(call, castType) }
     if x is TypedAST.BasicType { return call }
     if castType === method.returnType() { return call }
-    return host.withCast(call, host.nullableOf(castType))
+    return TypeSubst::withCast(call, TypedAST.NullableType::of(castType))
   }
 }

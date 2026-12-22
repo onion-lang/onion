@@ -40,7 +40,7 @@ final class OnionEntryPoints {
     val initMethod = host.newMethod(null, Modifier::PUBLIC, klass, "onion$" + "fieldinit", types1(argsType), TypedAST.BasicType::VOID)
     val initStatements = new ArrayList[TypedAST.ActionStatement](fieldInitStatements)
     initStatements.add(new TypedAST.Return(null))
-    initMethod.setBlock(host.block(initStatements))
+    initMethod.setBlock(new TypedAST.StatementBlock(initStatements))
     // The field initializers reference locals in `start`'s frame; share it.
     initMethod.setFrame(context.getContextFrame())
     klass.add(initMethod)
@@ -56,7 +56,7 @@ final class OnionEntryPoints {
     if body != null {
       foreach statement in (body as TypedAST.StatementBlock).statements() { statements.add(statement) }
     }
-    main.setBlock(host.block(statements))
+    main.setBlock(new TypedAST.StatementBlock(statements))
   }
 
 public:
@@ -74,7 +74,7 @@ public:
     val constructor = top.findConstructor(new TypedAST.Term[0])[0]
     val statements = new ArrayList[TypedAST.ActionStatement]()
     statements.add(new TypedAST.ExpressionActionStatement(new TypedAST.Call(new TypedAST.NewObject(constructor, new TypedAST.Term[0]), ref, params)))
-    method.setBlock(host.withVoidReturn(host.block(statements)))
+    method.setBlock(host.withVoidReturn(new TypedAST.StatementBlock(statements)))
     return method
   }
 
@@ -82,7 +82,7 @@ public:
                          statements: List[TypedAST.ActionStatement], fieldInitStatements: List[TypedAST.ActionStatement],
                          context: LocalContext, argsType: TypedAST.Type): void {
     statements.add(new TypedAST.Return(null))
-    startMethod.setBlock(host.block(statements))
+    startMethod.setBlock(new TypedAST.StatementBlock(statements))
     startMethod.setFrame(context.getContextFrame())
     klass.add(startMethod)
     // A top-level `def main(args: String[])` is already a public static method of this class,

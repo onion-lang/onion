@@ -32,7 +32,6 @@ public:
   def lookupExtensionMethods(name: String): TypedAST.ExtensionMethodDefinition[] =
     typing.lookupExtensionMethods(name).toArray(new TypedAST.ExtensionMethodDefinition[0])
   def arrayExtensionReceiver(): String = "<array>"
-  def wideningReceivers(name: String): String[] = ExtensionContainers::wider(name)
   def isBuiltinContainer(name: String): Boolean {
     if builtin.isEmpty() { foreach entry in ExtensionContainers::builtins() { builtin.add(entry) } }
     return builtin.contains(name)
@@ -41,8 +40,6 @@ public:
     if prelude.isEmpty() { foreach entry in ExtensionContainers::prelude() { prelude.add(entry) } }
     return prelude.contains(name)
   }
-  def isSuperType(left: TypedAST.Type, right: TypedAST.Type): Boolean = TypedAST.TypeRules::isSuperType(left, right)
-  def isAssignable(left: TypedAST.Type, right: TypedAST.Type): Boolean = TypedAST.TypeRules::isAssignable(left, right)
   def isAssignableWithBoxing(left: TypedAST.Type, right: TypedAST.Type): Boolean = calls.isAssignableWithBoxing(left, right)
   def typeArguments(tp: TypedAST.AppliedClassType): TypedAST.Type[] = tp.typeArguments()
   def isStatic(m: TypedAST.Method): Boolean = Modifier::isStatic(m.modifier())

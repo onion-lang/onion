@@ -4,8 +4,11 @@ import {
   java.util.ArrayList
   onion.compiler.AST
   onion.compiler.ClosureLocalBinding
+  onion.compiler.Items
   onion.compiler.LocalContext
   onion.compiler.Location
+  onion.compiler.Modifier
+  onion.compiler.SemanticError
   onion.compiler.TypedAST
 }
 
@@ -34,24 +37,6 @@ final class OnionBlockElements {
   static def nameSlot(x: String?): String = x as String
   static def nodeSlot(x: AST.Node?): AST.Node = x as AST.Node
   static def noTerms(): TypedAST.Term[] = new TypedAST.Term[0]
-  static def one(a: Object): Object[] {
-    val xs = new Object[1]
-    xs[0] = a
-    return xs
-  }
-  static def two(a: Object, b: Object): Object[] {
-    val xs = new Object[2]
-    xs[0] = a
-    xs[1] = b
-    return xs
-  }
-  static def three(a: Object, b: Object, c: Object): Object[] {
-    val xs = new Object[3]
-    xs[0] = a
-    xs[1] = b
-    xs[2] = c
-    return xs
-  }
   static def statements(xs: ArrayList[TypedAST.ActionStatement]): TypedAST.ActionStatement[] = xs.toArray(new TypedAST.ActionStatement[0])
   static def pair(a: TypedAST.ActionStatement, b: TypedAST.ActionStatement): TypedAST.ActionStatement[] {
     val xs = new TypedAST.ActionStatement[2]
@@ -149,8 +134,8 @@ final class OnionBlockElements {
       host.addNarrowings(context, narrowing, true)
     }
 
-    if condition == null { return host.nop(node.location()) }
-    return host.ifStatement(condition as TypedAST.Term, thenBlock, statementSlot(elseBlock))
+    if condition == null { return new TypedAST.NOP(node.location()) }
+    return new TypedAST.IfStatement(condition as TypedAST.Term, thenBlock, statementSlot(elseBlock))
   }
 
   def ensureBooleanCondition(node: AST.Node, term: TypedAST.Term?): TypedAST.Term? {
@@ -162,23 +147,23 @@ final class OnionBlockElements {
 
   def lowerJump(node: AST.Expression, label: String?, isBreak: Boolean, context: LocalContext): TypedAST.ActionStatement {
     if !context.inLoop() {
-      host.reportLoopJumpOutsideLoop(if isBreak { host.BREAK_OUTSIDE_LOOP() } else { host.CONTINUE_OUTSIDE_LOOP() }, node)
-      return host.nop(node.location())
+      host.reportLoopJumpOutsideLoop(if isBreak { SemanticError::BREAK_OUTSIDE_LOOP } else { SemanticError::CONTINUE_OUTSIDE_LOOP }, node)
+      return new TypedAST.NOP(node.location())
     }
     if label != null && !context.hasLabel(label as String) {
-      host.report(host.LABEL_NOT_FOUND(), node, two(label as String, context.labels()))
-      return host.nop(node.location())
+      host.report(SemanticError::LABEL_NOT_FOUND, node, Items::of(label as String, context.labels()))
+      return new TypedAST.NOP(node.location())
     }
     host.acceptLoopJump(node)
     val target = if label == null { context.jumpLabel() } else { label }
-    return if isBreak { host.breakStatement(node.location(), nameSlot(target)) } else { host.continueStatement(node.location(), nameSlot(target)) }
+    return if isBreak { new TypedAST.Break(node.location(), nameSlot(target)) } else { new TypedAST.Continue(node.location(), nameSlot(target)) }
   }
 
   /** The label put on the loop a labeled statement lowers to; for/foreach end in their loop. */
   static def attachLoopLabel(host: LoweringHost, stmt: TypedAST.ActionStatement, name: String): TypedAST.ActionStatement {
     if stmt is TypedAST.ConditionalLoop {
       val loop = stmt as TypedAST.ConditionalLoop
-      return host.loop(loop.location(), loop.condition(), loop.stmt(), loop.isPostTest(), name, loop.update())
+      return new TypedAST.ConditionalLoop(loop.location(), loop.condition(), loop.stmt(), loop.isPostTest(), name, loop.update())
     }
     if stmt is TypedAST.StatementBlock {
       val inner = (stmt as TypedAST.StatementBlock).statements()
@@ -197,8 +182,8 @@ final class OnionBlockElements {
   def lowerLocal(node: AST.LocalVariableDeclaration, context: LocalContext): TypedAST.ActionStatement {
     val existing: Object? = context.lookupOnlyCurrentScope(node.name())
     if existing != null {
-      host.report(host.DUPLICATE_LOCAL_VARIABLE(), node, one(node.name()))
-      return host.nop(node.location())
+      host.report(SemanticError::DUPLICATE_LOCAL_VARIABLE, node, Items::of(node.name()))
+      return new TypedAST.NOP(node.location())
     }
     val typeRef: Object? = node.typeRef()
     if typeRef == null { return lowerInferredLocal(node, context) }
@@ -211,20 +196,20 @@ final class OnionBlockElements {
     if inferred0 == null {
       // No declared type to fall back on: keep later uses silent (#333).
       context.recordFailedDeclaration(node.name())
-      return host.nop(node.location())
+      return new TypedAST.NOP(node.location())
     }
     val inferred = inferred0 as TypedAST.Term
     // A do-block bind's `val` is an `Object`, not the null type (#2537).
     val inferredType = if inferred.`type`().isNullType() && doBinding { asType(host.rootClass()) } else { inferred.`type`() }
-    if inferredType == host.voidType() {
-      host.report(host.INCOMPATIBLE_TYPE(), node.init(), three(host.rootClass(), inferredType, host.voidInitializerHint(node)))
+    if inferredType == TypedAST.BasicType::VOID {
+      host.report(SemanticError::INCOMPATIBLE_TYPE, node.init(), Items::of(host.rootClass(), inferredType, host.voidInitializerHint(node)))
       context.recordFailedDeclaration(node.name())
-      return host.nop(node.location())
+      return new TypedAST.NOP(node.location())
     }
     // A do-block bind's lambda parameter may reuse an outer name without W0005 (#2537).
     if !doBinding { host.checkAndReportShadowing(node.name(), node.location(), context) }
     // A `var` never reassigned is effectively final (#273).
-    val mutable = !host.isFinal(node.modifiers()) && context.isReassigned(node.name())
+    val mutable = !Modifier::isFinal(node.modifiers()) && context.isReassigned(node.name())
     val index = context.add(node.name(), inferredType, mutable)
     // `val n = xs[0]` of a `List[Int]` is never null (#3610), when Onion made the list (RFC #3612).
     if !mutable && isBoxType(inferredType) && host.knownNonNullBoxed(inferred) && host.elementReadFromOnionCollection(inferred) {
@@ -247,14 +232,14 @@ final class OnionBlockElements {
         val t: TypedAST.Term? = host.typed(node.init(), context, null)
         if t != null {
           val tt: TypedAST.Type? = (t as TypedAST.Term).`type`()
-          if tt != null && tt != host.voidType() && !(tt as TypedAST.Type).isBottomType() { recoveryType = tt as TypedAST.Type }
+          if tt != null && tt != TypedAST.BasicType::VOID && !(tt as TypedAST.Type).isBottomType() { recoveryType = tt as TypedAST.Type }
         }
       }
       host.checkAndReportShadowing(node.name(), node.location(), context)
-      val mutable = !host.isFinal(node.modifiers()) && context.isReassigned(node.name())
+      val mutable = !Modifier::isFinal(node.modifiers()) && context.isReassigned(node.name())
       context.add(node.name(), recoveryType, mutable)
       context.recordDeclaration(node.name(), node.location(), false)
-      return host.nop(node.location())
+      return new TypedAST.NOP(node.location())
     }
     val lhsType = declared as TypedAST.Type
     // A local `def`: bound before its closure is typed, so the body may call itself.
@@ -265,19 +250,19 @@ final class OnionBlockElements {
       context.recordDeclaration(node.name(), node.location(), false)
       val declare = host.setLocal(node.location(), index, lhsType, host.defaultValue(lhsType))
       val v: TypedAST.Term? = host.typed(node.init(), context, lhsType)
-      if v == null { return host.nop(node.location()) }
+      if v == null { return new TypedAST.NOP(node.location()) }
       val value: TypedAST.Term? = host.processAssignable(node.init(), lhsType, v as TypedAST.Term)
-      if value == null { return host.nop(node.location()) }
+      if value == null { return new TypedAST.NOP(node.location()) }
       host.markLocalDef(value as TypedAST.Term, index)
-      return host.blockAt(node.location(), pair(declare, host.setLocal(node.location(), index, lhsType, value as TypedAST.Term)))
+      return new TypedAST.StatementBlock(node.location(), pair(declare, host.setLocal(node.location(), index, lhsType, value as TypedAST.Term)))
     }
     // A local `val` with no initializer could never be assigned (#280).
-    if init == null && host.isFinal(node.modifiers()) && !context.allowUninitializedLocal() {
-      host.report(host.VAL_REQUIRES_INITIALIZER(), node, one(node.name()))
+    if init == null && Modifier::isFinal(node.modifiers()) && !context.allowUninitializedLocal() {
+      host.report(SemanticError::VAL_REQUIRES_INITIALIZER, node, Items::of(node.name()))
       host.checkAndReportShadowing(node.name(), node.location(), context)
       context.add(node.name(), lhsType, false)
       context.recordDeclaration(node.name(), node.location(), false)
-      return host.nop(node.location())
+      return new TypedAST.NOP(node.location())
     }
     // The initializer is typed before the name is in scope, so `val x: T = x` is E0002.
     var typedValue: TypedAST.Term = host.defaultValue(lhsType)
@@ -292,12 +277,12 @@ final class OnionBlockElements {
       }
     }
     host.checkAndReportShadowing(node.name(), node.location(), context)
-    val mutable = !host.isFinal(node.modifiers()) && context.isReassigned(node.name())
+    val mutable = !Modifier::isFinal(node.modifiers()) && context.isReassigned(node.name())
     val index = context.add(node.name(), lhsType, mutable)
     // The annotation does not vouch for the elements: `val l: List[Int] = Arrays::asList(..)` (RFC #3612).
     if !mutable && !failed && init != null && host.javaMadeCollection(typedValue) { context.markElementsFromJava(node.name()) }
     context.recordDeclaration(node.name(), node.location(), false)
-    if failed { return host.nop(node.location()) }
+    if failed { return new TypedAST.NOP(node.location()) }
     return host.setLocal(node.location(), index, lhsType, typedValue)
   }
 
@@ -308,30 +293,30 @@ final class OnionBlockElements {
     val result: Object? = node.result()
     if context.collectingReturnTypes() {
       if result == null {
-        context.collectReturnType(host.voidType())
-        return host.returnStatement(node.location(), termSlot(null))
+        context.collectReturnType(TypedAST.BasicType::VOID)
+        return new TypedAST.Return(node.location(), termSlot(null))
       }
       val returned: TypedAST.Term? = host.typed(node.result(), context, null)
-      if returned == null { return host.returnStatement(node.location(), termSlot(null)) }
+      if returned == null { return new TypedAST.Return(node.location(), termSlot(null)) }
       context.collectReturnType((returned as TypedAST.Term).`type`())
-      return host.returnStatement(node.location(), returned as TypedAST.Term)
+      return new TypedAST.Return(node.location(), returned as TypedAST.Term)
     }
     if result == null {
-      if returnType != host.voidType() && context.bareReturnYieldsNull() {
-        return host.returnStatement(node.location(), host.nullValue(node.location()))
+      if returnType != TypedAST.BasicType::VOID && context.bareReturnYieldsNull() {
+        return new TypedAST.Return(node.location(), new TypedAST.NullValue(node.location()))
       }
-      if returnType != host.voidType() { host.report(host.CANNOT_RETURN_VALUE(), node, one(returnType)) }
-      return host.returnStatement(node.location(), termSlot(null))
+      if returnType != TypedAST.BasicType::VOID { host.report(SemanticError::CANNOT_RETURN_VALUE, node, Items::of(returnType)) }
+      return new TypedAST.Return(node.location(), termSlot(null))
     }
     val returned: TypedAST.Term? = host.typed(node.result(), context, returnType)
-    if returned == null { return host.returnStatement(node.location(), termSlot(null)) }
+    if returned == null { return new TypedAST.Return(node.location(), termSlot(null)) }
     val r = returned as TypedAST.Term
-    if r.`type`() == host.voidType() {
-      host.report(host.CANNOT_RETURN_VALUE(), node, one(returnType))
-      return host.returnStatement(node.location(), termSlot(null))
+    if r.`type`() == TypedAST.BasicType::VOID {
+      host.report(SemanticError::CANNOT_RETURN_VALUE, node, Items::of(returnType))
+      return new TypedAST.Return(node.location(), termSlot(null))
     }
     val value: TypedAST.Term? = host.processAssignable(node.result(), returnType, r)
-    return host.returnStatement(node.location(), termSlot(value))
+    return new TypedAST.Return(node.location(), termSlot(value))
   }
 
   def lowerThrow(node: AST.ThrowExpression, context: LocalContext): TypedAST.ActionStatement {
@@ -340,27 +325,27 @@ final class OnionBlockElements {
       val expected = host.load("java.lang.Throwable")
       val detected = (expression as TypedAST.Term).`type`()
       if isNullable(detected) {
-        host.report(host.NULLABLE_MEMBER_ACCESS(), node, two(nullable(detected).displayName(), "throw"))
+        host.report(SemanticError::NULLABLE_MEMBER_ACCESS, node, Items::of(nullable(detected).displayName(), "throw"))
       } else if !TypedAST.TypeRules::isSuperType(asType(expected), detected) {
-        host.report(host.INCOMPATIBLE_TYPE(), node, two(expected, detected))
+        host.report(SemanticError::INCOMPATIBLE_TYPE, node, Items::of(expected, detected))
       }
     }
-    return host.throwStatement(node.location(), termSlot(expression))
+    return new TypedAST.Throw(node.location(), termSlot(expression))
   }
 
   def lowerSynchronized(node: AST.SynchronizedExpression, context: LocalContext): TypedAST.ActionStatement {
     val lock0: TypedAST.Term? = host.typed(node.condition(), context, null)
-    if lock0 == null { return host.nop(node.location()) }
+    if lock0 == null { return new TypedAST.NOP(node.location()) }
     val lock = lock0 as TypedAST.Term
     if isNullable(lock.`type`()) {
-      host.report(host.NULLABLE_MEMBER_ACCESS(), node.condition(), two(nullable(lock.`type`()).displayName(), "synchronized"))
-      return host.nop(node.location())
+      host.report(SemanticError::NULLABLE_MEMBER_ACCESS, node.condition(), Items::of(nullable(lock.`type`()).displayName(), "synchronized"))
+      return new TypedAST.NOP(node.location())
     }
     if lock.isBasicType() {
-      host.report(host.INCOMPATIBLE_TYPE(), node.condition(), two(host.load("java.lang.Object"), lock.`type`()))
-      return host.nop(node.location())
+      host.report(SemanticError::INCOMPATIBLE_TYPE, node.condition(), Items::of(host.load("java.lang.Object"), lock.`type`()))
+      return new TypedAST.NOP(node.location())
     }
-    return host.synchronizedStatement(node.location(), lock, host.translate(node.block(), context))
+    return new TypedAST.Synchronized(node.location(), lock, host.translate(node.block(), context))
   }
 
   // ------------------------------------------------------------------ while, do-while, for
@@ -392,20 +377,20 @@ final class OnionBlockElements {
     assignInConditionNarrowing(node.condition(), context)
     val body = host.inLoop(node, context, () -> host.translate(node.block(), context))
     host.restoreNarrowings(context, saved)
-    if condition == null { return host.nop(node.location()) }
-    return host.loop(node.location(), condition as TypedAST.Term, body, false, nameSlot(context.loopLabel(node)), statementSlot(null))
+    if condition == null { return new TypedAST.NOP(node.location()) }
+    return new TypedAST.ConditionalLoop(node.location(), condition as TypedAST.Term, body, false, nameSlot(context.loopLabel(node)), statementSlot(null))
   }
 
   def lowerDoWhile(node: AST.DoWhileExpression, context: LocalContext): TypedAST.ActionStatement {
     val body = host.inLoop(node, context, () -> host.translate(node.block(), context))
     val condition: TypedAST.Term? = ensureBooleanCondition(node.condition(), host.typed(node.condition(), context, null))
-    if condition == null { return host.nop(node.location()) }
-    return host.loop(node.location(), condition as TypedAST.Term, body, true, nameSlot(context.loopLabel(node)), statementSlot(null))
+    if condition == null { return new TypedAST.NOP(node.location()) }
+    return new TypedAST.ConditionalLoop(node.location(), condition as TypedAST.Term, body, true, nameSlot(context.loopLabel(node)), statementSlot(null))
   }
 
   def lowerFor(node: AST.ForExpression, context: LocalContext): TypedAST.ActionStatement {
     val initNode: Object = node.init()
-    var init: TypedAST.ActionStatement = host.nop(node.location())
+    var init: TypedAST.ActionStatement = new TypedAST.NOP(node.location())
     // A boxed induction variable the body does not reassign is copied into a body-scoped
     // shadow each iteration, so a closure in the body sees that iteration's value (#1971).
     var shadowName: String? = null
@@ -436,8 +421,8 @@ final class OnionBlockElements {
     val outerBinding = shadowOuter
     val loop = host.inLoop(node, context, () -> forBody(node, context, outerName, outerBinding))
     // The update is the continue target, not part of the body (#2940).
-    val updateStmt: TypedAST.ActionStatement? = if update == null { null } else { host.expressionStatement(update as TypedAST.Term) }
-    return host.blockAt(init.location(), pair(init, host.loop(node.location(), condition, loop, false, nameSlot(context.loopLabel(node)), statementSlot(updateStmt))))
+    val updateStmt: TypedAST.ActionStatement? = if update == null { null } else { new TypedAST.ExpressionActionStatement(update as TypedAST.Term) }
+    return new TypedAST.StatementBlock(init.location(), pair(init, new TypedAST.ConditionalLoop(node.location(), condition, loop, false, nameSlot(context.loopLabel(node)), statementSlot(updateStmt))))
   }
 
   def forBody(node: AST.ForExpression, context: LocalContext, shadowName: String?, outer: ClosureLocalBinding?): TypedAST.ActionStatement {
@@ -461,7 +446,7 @@ final class OnionBlockElements {
     val outerBinding = outer as ClosureLocalBinding
     context.add(shadowName as String, outerBinding.tp(), false)
     val shadowBinding = context.lookupOnlyCurrentScope(shadowName as String)
-    return host.block(pair(host.assign(shadowBinding, host.ref(outerBinding)), host.translate(node.block(), context)))
+    return host.block(pair(host.assign(shadowBinding, new TypedAST.RefLocal(outerBinding)), host.translate(node.block(), context)))
   }
 
   // ------------------------------------------------------------------ foreach
@@ -481,7 +466,7 @@ final class OnionBlockElements {
       return if at.dimension() == 1 { at.component() } else { host.loadArray(at.component(), at.dimension() - 1) }
     }
     val element: TypedAST.Type? = iterableElementType(collectionType)
-    return if element == null { asType(host.rootClass()) } else { host.effectiveType(element as TypedAST.Type) }
+    return if element == null { asType(host.rootClass()) } else { TypeCheckingHelpers::effectiveType(element as TypedAST.Type) }
   }
 
   /** A raw-generic annotation refined to the collection's applied element type of the same class. */
@@ -506,7 +491,7 @@ final class OnionBlockElements {
   def addForeachElement(arg: AST.Argument, collection: TypedAST.Term?, context: LocalContext, isMutable: Boolean): void {
     val existing: Object? = context.lookupOnlyCurrentScope(arg.name())
     if existing != null {
-      host.report(host.DUPLICATE_LOCAL_VARIABLE(), arg, one(arg.name()))
+      host.report(SemanticError::DUPLICATE_LOCAL_VARIABLE, arg, Items::of(arg.name()))
       return
     }
     val typeRef: Object? = arg.typeRef()
@@ -517,7 +502,7 @@ final class OnionBlockElements {
         return
       }
       val c = collection as TypedAST.Term
-      context.add(arg.name(), if host.isRangeLiteral(c) { host.intType() } else { inferredElementType(c.`type`()) }, isMutable)
+      context.add(arg.name(), if host.isRangeLiteral(c) { TypedAST.BasicType::INT } else { inferredElementType(c.`type`()) }, isMutable)
       // The element of an Onion-made `List[Int]` (or a range) is never null (#3610, RFC #3612).
       if !isMutable && isBoxType(iterableElementType(c.`type`())) && host.onionMadeCollection(c) {
         context.markKnownNonNull(arg.name())
@@ -542,7 +527,7 @@ final class OnionBlockElements {
       // `foreach (a, b) in xs`: `xs` typed once into a local, `entrySet()` resolved on it.
       // When none resolves and `xs` is no Map, one E0103 at the foreach (#2301).
       val targetTerm0: TypedAST.Term? = host.typed(pairTarget as AST.Expression, context, null)
-      if targetTerm0 == null { return host.nop(node.location()) }
+      if targetTerm0 == null { return new TypedAST.NOP(node.location()) }
       val targetTerm = targetTerm0 as TypedAST.Term
       val name = context.add(targetTerm.`type`())
       val local = context.lookupOnlyCurrentScope(name)
@@ -552,14 +537,14 @@ final class OnionBlockElements {
       if collection == null {
         if isMapType(targetTerm.`type`()) || isNullable(targetTerm.`type`()) {
           collection = host.typed(entrySet, context, null)
-          if collection == null { return host.nop(node.location()) }
+          if collection == null { return new TypedAST.NOP(node.location()) }
         } else if takesApart(inferredElementType(targetTerm.`type`())) {
           val each = host.destructuringForeach(node, name)
           context.nameLoop(each, context.takeLoopName(node))
           return host.block(pair(prelude as TypedAST.ActionStatement, lowerForeach(each, context)))
         } else {
-          host.report(host.FOREACH_PAIR_NOT_MAP(), node, one(targetTerm.`type`()))
-          return host.nop(node.location())
+          host.report(SemanticError::FOREACH_PAIR_NOT_MAP, node, Items::of(targetTerm.`type`()))
+          return new TypedAST.NOP(node.location())
         }
       }
     } else {
@@ -584,7 +569,7 @@ final class OnionBlockElements {
     val term = collection as TypedAST.Term
     if term.`type`().name() != "java.lang.String" || !(term.`type`() is TypedAST.ClassType) { return term }
     val toChars = host.findMethod(node.collection(), term.`type`() as TypedAST.ObjectType, "toCharArray")
-    return host.call(term, toChars, noTerms())
+    return new TypedAST.Call(term, toChars, noTerms())
   }
 
   def isMapType(tp: TypedAST.Type): Boolean = TypedAST.TypeRules::isSuperType(asType(host.load("java.util.Map")), tp)
@@ -595,52 +580,52 @@ final class OnionBlockElements {
     val loopVarReassigned = host.isAssigned(node.statement(), arg.name())
     addForeachElement(arg, collection0, context, loopVarReassigned)
     var block = host.inLoop(node, context, () -> host.translate(node.statement(), context))
-    if collection0 == null { return host.nop(node.location()) }
+    if collection0 == null { return new TypedAST.NOP(node.location()) }
     val collection = collection0 as TypedAST.Term
     if collection.isBasicType() || collection.isNullType() {
-      host.report(host.INCOMPATIBLE_TYPE(), node.collection(), two(host.load("java.util.Collection"), collection.`type`()))
-      return host.nop(node.location())
+      host.report(SemanticError::INCOMPATIBLE_TYPE, node.collection(), Items::of(host.load("java.util.Collection"), collection.`type`()))
+      return new TypedAST.NOP(node.location())
     }
     if isNullable(collection.`type`()) {
       // Iterating dereferences the receiver: E0070, as `b.field` and `b[i]` get.
-      host.report(host.NULLABLE_MEMBER_ACCESS(), node.collection(), one(nullable(collection.`type`()).displayName()))
-      return host.nop(node.location())
+      host.report(SemanticError::NULLABLE_MEMBER_ACCESS, node.collection(), Items::of(nullable(collection.`type`()).displayName()))
+      return new TypedAST.NOP(node.location())
     }
     val elementVar0: ClosureLocalBinding? = context.lookupOnlyCurrentScope(arg.name())
-    if elementVar0 == null { return host.nop(node.location()) } // the element type failed to resolve (reported)
+    if elementVar0 == null { return new TypedAST.NOP(node.location()) } // the element type failed to resolve (reported)
     val elementVar = elementVar0 as ClosureLocalBinding
     if annotationUnrelatedToElements(arg, elementVar.tp(), collection.`type`()) {
-      host.report(host.INCOMPATIBLE_TYPE(), arg, two(elementVar.tp(), inferredElementType(collection.`type`())))
-      return host.nop(node.location())
+      host.report(SemanticError::INCOMPATIBLE_TYPE, arg, Items::of(elementVar.tp(), inferredElementType(collection.`type`())))
+      return new TypedAST.NOP(node.location())
     }
-    if host.isRangeLiteral(collection) && elementVar.tp() == host.intType() {
+    if host.isRangeLiteral(collection) && elementVar.tp() == TypedAST.BasicType::INT {
       return rangeLoop(node.location(), collection, elementVar, block, context)
     }
     val collectionType = collection.`type`()
     val collectionVar = new onion.compiler.ClosureLocalBinding(0, context.add(context.newName(), collectionType), collectionType, true, false)
     if collection.isArrayType() {
-      val counter = new onion.compiler.ClosureLocalBinding(0, context.add(context.newName(), host.intType()), host.intType(), true, false)
-      val init = host.block(pair(host.assignAt(node.location(), collectionVar, collection), host.assign(counter, host.intValue(0))))
+      val counter = new onion.compiler.ClosureLocalBinding(0, context.add(context.newName(), TypedAST.BasicType::INT), TypedAST.BasicType::INT, true, false)
+      val init = host.block(pair(host.assignAt(node.location(), collectionVar, collection), host.assign(counter, new TypedAST.IntValue(0))))
       // The index increment is the loop's update, so `continue` still advances (#2940).
-      val element = arrayElementAs(host.indexRef(collectionVar, host.ref(counter)), elementVar.tp())
-      block = host.loop(node.location(), host.lessThanLength(counter, collectionVar),
+      val element = arrayElementAs(host.indexRef(collectionVar, new TypedAST.RefLocal(counter)), elementVar.tp())
+      block = new TypedAST.ConditionalLoop(node.location(), host.lessThanLength(counter, collectionVar),
         host.block(pair(host.assign(elementVar, element), block)), false, nameSlot(null), host.assign(counter, host.plusOne(counter)))
       return host.block(pair(init, block))
     }
     if isMapType(collectionType) {
       // Only the bare form reaches here: `(k, v)` walks entrySet().
-      host.report(host.MAP_NOT_DIRECTLY_ITERABLE(), node.collection(), one(collectionType))
-      return host.nop(node.location())
+      host.report(SemanticError::MAP_NOT_DIRECTLY_ITERABLE, node.collection(), Items::of(collectionType))
+      return new TypedAST.NOP(node.location())
     }
     val iteratorType = host.load("java.util.Iterator")
     val iteratorVar = new onion.compiler.ClosureLocalBinding(0, context.add(context.newName(), asType(iteratorType)), asType(iteratorType), true, false)
     val mIterator = host.findMethod(node.collection(), collectionType as TypedAST.ObjectType, "iterator")
     val mNext = host.findMethod(node.collection(), iteratorType, "next")
     val mHasNext = host.findMethod(node.collection(), iteratorType, "hasNext")
-    val init = host.block(pair(host.assignAt(node.location(), collectionVar, collection), host.assign(iteratorVar, host.call(host.ref(collectionVar), mIterator, noTerms()))))
-    var next = host.call(host.ref(iteratorVar), mNext, noTerms())
-    if elementVar.tp() != asType(host.rootClass()) { next = host.asInstanceOf(next, elementVar.tp()) }
-    block = host.loop(node.location(), host.call(host.ref(iteratorVar), mHasNext, noTerms()), host.block(pair(host.assign(elementVar, next), block)),
+    val init = host.block(pair(host.assignAt(node.location(), collectionVar, collection), host.assign(iteratorVar, new TypedAST.Call(new TypedAST.RefLocal(collectionVar), mIterator, noTerms()))))
+    var next: TypedAST.Term = new TypedAST.Call(new TypedAST.RefLocal(iteratorVar), mNext, noTerms())
+    if elementVar.tp() != asType(host.rootClass()) { next = new TypedAST.AsInstanceOf(next, elementVar.tp()) }
+    block = new TypedAST.ConditionalLoop(node.location(), new TypedAST.Call(new TypedAST.RefLocal(iteratorVar), mHasNext, noTerms()), host.block(pair(host.assign(elementVar, next), block)),
       false, nameSlot(null), statementSlot(null))
     return host.block(pair(init, block))
   }
@@ -656,7 +641,7 @@ final class OnionBlockElements {
     val limit = new onion.compiler.ClosureLocalBinding(0, context.add(context.newName(), tp), tp, true, false)
     val init = host.block(pair(host.assignAt(location, counter, host.rangeStart(range)), host.assign(limit, host.rangeLimit(range))))
     val step = host.block(pair(host.assign(elementVar, host.rangeElement(counter)), body))
-    return host.block(pair(init, host.loop(location, host.lessThan(counter, limit), step, false, nameSlot(null),
+    return host.block(pair(init, new TypedAST.ConditionalLoop(location, host.lessThan(counter, limit), step, false, nameSlot(null),
       host.assign(counter, host.nextCounter(counter)))))
   }
 
@@ -684,12 +669,12 @@ final class OnionBlockElements {
           val index = context.add(resource.name(), rt, false)
           val binding = new onion.compiler.ClosureLocalBinding(0, index, rt, false, false)
           if isNullable(rt) {
-            host.report(host.NULLABLE_MEMBER_ACCESS(), resource, two(nullable(rt).displayName(), "resource"))
+            host.report(SemanticError::NULLABLE_MEMBER_ACCESS, resource, Items::of(nullable(rt).displayName(), "resource"))
           } else if TypedAST.TypeRules::isSuperType(asType(autoCloseable), rt) {
             bindings.add(binding)
             inits.add(initTerm)
           } else {
-            host.report(host.INCOMPATIBLE_TYPE(), resource, two(autoCloseable, rt))
+            host.report(SemanticError::INCOMPATIBLE_TYPE, resource, Items::of(autoCloseable, rt))
           }
         }
       }
@@ -718,10 +703,10 @@ final class OnionBlockElements {
     catchTypes[i] = argType
     val expected = host.load("java.lang.Throwable")
     if isNullable(argType) {
-      host.report(host.NULLABLE_MEMBER_ACCESS(), argument, two(nullable(argType).displayName(), "catchType"))
+      host.report(SemanticError::NULLABLE_MEMBER_ACCESS, argument, Items::of(nullable(argType).displayName(), "catchType"))
       valid[i] = false
     } else if !TypedAST.TypeRules::isSuperType(asType(expected), argType) {
-      host.report(host.INCOMPATIBLE_TYPE(), argument, two(expected, argType))
+      host.report(SemanticError::INCOMPATIBLE_TYPE, argument, Items::of(expected, argType))
       valid[i] = false
     } else {
       valid[i] = true
@@ -737,7 +722,7 @@ final class OnionBlockElements {
   def zeroArg(ct: TypedAST.ClassType, name: String): TypedAST.Method? {
     val methods = ct.methods(name)
     for var i: Int = 0; i < methods.length; i++ {
-      if methods[i].arguments().length == 0 && !host.isStatic(methods[i].modifier()) { return methods[i] }
+      if methods[i].arguments().length == 0 && !Modifier::isStatic(methods[i].modifier()) { return methods[i] }
     }
     return null
   }
@@ -751,7 +736,7 @@ final class OnionBlockElements {
     val methods = ct.methods("get")
     for var i: Int = 0; i < methods.length; i++ {
       val m = methods[i]
-      if m.arguments().length == 1 && m.arguments()[0] == host.intType() && !host.isStatic(m.modifier()) { return m }
+      if m.arguments().length == 1 && m.arguments()[0] == TypedAST.BasicType::INT && !Modifier::isStatic(m.modifier()) { return m }
     }
     return null
   }
@@ -789,7 +774,7 @@ final class OnionBlockElements {
     foreach name in node.namesList() {
       if context.lookupOnlyCurrentScope(name) == null { context.recordFailedDeclaration(name) }
     }
-    return host.nop(node.location())
+    return new TypedAST.NOP(node.location())
   }
 
   def lowerDestructuring(node: AST.DestructuringDeclaration, context: LocalContext): TypedAST.ActionStatement {
@@ -799,7 +784,7 @@ final class OnionBlockElements {
     val initType = initTerm.`type`()
     if isNullable(initType) {
       // The same null-safety error `p.x` and `b[i]` get, not E0074.
-      host.report(host.NULLABLE_MEMBER_ACCESS(), node.init(), one(nullable(initType).displayName()))
+      host.report(SemanticError::NULLABLE_MEMBER_ACCESS, node.init(), Items::of(nullable(initType).displayName()))
       return failedDestructuring(node, context)
     }
     val names = node.namesList()
@@ -808,12 +793,12 @@ final class OnionBlockElements {
     if initType.isArrayType() { return destructureArray(node, context, initTerm, initType) }
     val found: ArrayList[TypedAST.Method]? = accessors(initType)
     if found == null {
-      host.report(host.NOT_A_RECORD_TYPE(), node.init(), one(initType.displayName()))
+      host.report(SemanticError::NOT_A_RECORD_TYPE, node.init(), Items::of(initType.displayName()))
       return failedDestructuring(node, context)
     }
     val methods = found as ArrayList[TypedAST.Method]
     if methods.size() != names.size() {
-      host.report(host.WRONG_BINDING_COUNT(), node, three(JInteger::valueOf(methods.size()), JInteger::valueOf(names.size()), initType.displayName()))
+      host.report(SemanticError::WRONG_BINDING_COUNT, node, Items::of(JInteger::valueOf(methods.size()), JInteger::valueOf(names.size()), initType.displayName()))
       return failedDestructuring(node, context)
     }
     val lowered = new ArrayList[TypedAST.ActionStatement]()
@@ -822,17 +807,17 @@ final class OnionBlockElements {
     for var i: Int = 0; i < methods.size(); i++ {
       val name: String = names.get(i)
       val method = methods.get(i)
-      val compType = host.withClassOnly(method.returnType(), initType)
+      val compType = TypeSubst::withClassOnly(method.returnType(), initType)
       val existing: Object? = context.lookupOnlyCurrentScope(name)
       if existing != null {
-        host.report(host.DUPLICATE_LOCAL_VARIABLE(), node, one(name))
-        return host.nop(node.location())
+        host.report(SemanticError::DUPLICATE_LOCAL_VARIABLE, node, Items::of(name))
+        return new TypedAST.NOP(node.location())
       }
       host.checkAndReportShadowing(name, node.location(), context)
-      val index = context.add(name, compType, !host.isFinal(node.modifiers()))
+      val index = context.add(name, compType, !Modifier::isFinal(node.modifiers()))
       context.recordDeclaration(name, node.location(), false)
-      val call = host.call(host.refSlot(tmpIndex, initType), method, noTerms())
-      lowered.add(host.setLocal(node.location(), index, compType, host.withCast(call, compType)))
+      val call = new TypedAST.Call(host.refSlot(tmpIndex, initType), method, noTerms())
+      lowered.add(host.setLocal(node.location(), index, compType, TypeSubst::withCast(call, compType)))
     }
     return host.block(statements(lowered))
   }
@@ -841,11 +826,11 @@ final class OnionBlockElements {
   def destructureList(node: AST.DestructuringDeclaration, context: LocalContext, initTerm: TypedAST.Term,
                       initType: TypedAST.Type, get: TypedAST.Method): TypedAST.ActionStatement {
     val element: TypedAST.Type? = iterableElementType(initType)
-    val elementType = if element == null { asType(host.rootClass()) } else { host.effectiveType(element as TypedAST.Type) }
+    val elementType = if element == null { asType(host.rootClass()) } else { TypeCheckingHelpers::effectiveType(element as TypedAST.Type) }
     return destructureByIndex(node, context, initTerm, initType, elementType, (slot: Int, i: Int) -> {
       val args = new TypedAST.Term[1]
-      args[0] = host.intValue(i)
-      return host.withCast(host.call(host.refSlot(slot, initType), get, args), elementType)
+      args[0] = new TypedAST.IntValue(i)
+      return TypeSubst::withCast(new TypedAST.Call(host.refSlot(slot, initType), get, args), elementType)
     })
   }
 
@@ -867,11 +852,11 @@ final class OnionBlockElements {
       val name: String = names.get(i)
       val existing: Object? = context.lookupOnlyCurrentScope(name)
       if existing != null {
-        host.report(host.DUPLICATE_LOCAL_VARIABLE(), node, one(name))
-        return host.nop(node.location())
+        host.report(SemanticError::DUPLICATE_LOCAL_VARIABLE, node, Items::of(name))
+        return new TypedAST.NOP(node.location())
       }
       host.checkAndReportShadowing(name, node.location(), context)
-      val index = context.add(name, elementType, !host.isFinal(node.modifiers()))
+      val index = context.add(name, elementType, !Modifier::isFinal(node.modifiers()))
       context.recordDeclaration(name, node.location(), false)
       lowered.add(host.setLocal(node.location(), index, elementType, elementOf(tmpIndex, i)))
     }
@@ -916,9 +901,9 @@ public:
       // Statement position: branches need not unify (#297); the match keeps its BOTTOM type
       // when every branch terminates, so a definite return is still seen (E0067).
       val e: TypedAST.Term? = host.typeSelectStatement(node as AST.MatchExpression, context)
-      if e == null { return host.nop(node.location()) }
+      if e == null { return new TypedAST.NOP(node.location()) }
       host.put(node, e as TypedAST.Term)
-      return host.expressionStatement(node.location(), e as TypedAST.Term)
+      return new TypedAST.ExpressionActionStatement(node.location(), e as TypedAST.Term)
     }
     if node is AST.SynchronizedExpression {
       return host.inScope(context, () -> lowerSynchronized(node as AST.SynchronizedExpression, context))
@@ -935,7 +920,7 @@ public:
     }
     val expression = node as AST.Expression
     val t: TypedAST.Term? = host.typed(expression, context, null)
-    if t == null { return host.nop(node.location()) }
+    if t == null { return new TypedAST.NOP(node.location()) }
     return host.termToStatement(expression, t as TypedAST.Term)
   }
 }

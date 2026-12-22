@@ -105,7 +105,7 @@ public:
   def supertypeName(t: AST.TypeNode): String = ContractClasses::supertypeName(t)
   def text(e: AST.Expression): String = ExpressionText::of(e)
   def reportBroken(file: String, node: AST.Node, items: Object[]): void =
-    typing!!.reportIn(file, SemanticError::valueOf("HISTORY_BROKEN_BY_WRITE"), node, items)
+    typing!!.reportIn(file, SemanticError::HISTORY_BROKEN_BY_WRITE, node, items)
   def addUnchecked(file: String, cls: AST.ClassDeclaration, method: AST.MethodDeclaration, field: String, history: String,
                    line: Int, fieldType: String, kind: String, detail: String, at: Location, via: String): void {
     pending.add(new Unchecked(file, cls, method, field, history, line, fieldType, kind, detail, at, via))

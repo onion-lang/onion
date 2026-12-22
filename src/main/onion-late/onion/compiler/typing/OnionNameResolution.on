@@ -3,6 +3,9 @@ module onion.compiler.typing
 import {
   java.util.LinkedHashSet
   onion.compiler.AST
+  onion.compiler.Absent
+  onion.compiler.Items
+  onion.compiler.SemanticError
   onion.compiler.TypedAST
 }
 
@@ -22,30 +25,6 @@ final class OnionNameResolution conforms TypeNameResolver {
 
   static def asType(x: Object): TypedAST.Type = x as TypedAST.Type
   static def asClass(x: Object): TypedAST.ClassType = x as TypedAST.ClassType
-  static def noType(): TypedAST.Type {
-    val absent: TypedAST.Type? = null
-    return absent as TypedAST.Type
-  }
-  static def noClass(): TypedAST.ClassType {
-    val absent: TypedAST.ClassType? = null
-    return absent as TypedAST.ClassType
-  }
-  static def noString(): String {
-    val absent: String? = null
-    return absent as String
-  }
-  static def three(a: Object, b: Object, c: Object): Object[] {
-    val xs = new Object[3]
-    xs[0] = a
-    xs[1] = b
-    xs[2] = c
-    return xs
-  }
-  static def one(a: Object): Object[] {
-    val xs = new Object[1]
-    xs[0] = a
-    return xs
-  }
   static def packageOf(name: String): String {
     val end = name.lastIndexOf(".")
     if end < 0 { return "" }
@@ -184,13 +163,13 @@ final class OnionNameResolution conforms TypeNameResolver {
 
   def resolveTypeAlias(entry: TypeAliasEntry, typeArgs: TypedAST.Type[]): TypedAST.Type? {
     if host.isResolvingAlias(entry) {
-      host.report(host.CYCLIC_TYPE_ALIAS(), entry.node(), one(entry.fqcn()))
+      host.report(SemanticError::CYCLIC_TYPE_ALIAS, entry.node(), Items::of(entry.fqcn()))
       return null
     }
     val paramCount = host.aliasParameterCount(entry)
     if paramCount > 0 && typeArgs.length != paramCount {
-      host.report(host.TYPE_ARGUMENT_ARITY_MISMATCH(), entry.node(),
-        three(entry.fqcn(), paramCount, typeArgs.length))
+      host.report(SemanticError::TYPE_ARGUMENT_ARITY_MISMATCH, entry.node(),
+        Items::of(entry.fqcn(), paramCount, typeArgs.length))
       return null
     }
     host.enterAlias(entry)
@@ -225,7 +204,7 @@ public:
   def resolveNode(typeNode: AST.TypeNode): TypedAST.Type = map(typeNode.desc())
   def ownerClass(): TypedAST.ClassType {
     val name = host.owner()
-    return if name == null { noClass() } else { host.compiledClass(name) as TypedAST.ClassType }
+    return if name == null { Absent::noClassType() } else { host.compiledClass(name) as TypedAST.ClassType }
   }
 
   def map(descriptor: AST.TypeDescriptor): TypedAST.Type {
@@ -239,13 +218,13 @@ public:
         return resolved as TypedAST.Type
       }
       val found: TypedAST.ClassType? = forName(ref.name(), ref.qualified())
-      if found == null { return noType() }
+      if found == null { return Absent::noType() }
       return asType(found)
     }
     if descriptor is AST.ParameterizedType {
       val p = descriptor as AST.ParameterizedType
       val mappedArgs: TypedAST.Type[]? = mapArguments(host.descriptors(p.paramsList()))
-      if mappedArgs == null { return noType() }
+      if mappedArgs == null { return Absent::noType() }
       val args = mappedArgs as TypedAST.Type[]
       val base = p.component()
       if base is AST.ReferenceType {
@@ -257,7 +236,7 @@ public:
         }
       }
       val raw: TypedAST.Type? = map(base)
-      if raw == null { return noType() }
+      if raw == null { return Absent::noType() }
       if raw is TypedAST.ClassType { return host.applied(asClass(raw), args) }
       return raw as TypedAST.Type
     }
@@ -271,12 +250,12 @@ public:
         if m == null { failed = true } else { mappedParams[i] = m as TypedAST.Type }
       }
       val mappedResultOrNull: TypedAST.Type? = map(f.result())
-      if failed || mappedResultOrNull == null { return noType() }
+      if failed || mappedResultOrNull == null { return Absent::noType() }
       var mappedResult = mappedResultOrNull as TypedAST.Type
       // `() -> Unit`: void is no type argument, so the result is Object at the interface.
       if host.isVoid(mappedResult) { mappedResult = asType(host.rootClass()) }
       val functionType: TypedAST.ClassType? = host.loadOrNull("onion.Function" + params.length)
-      if functionType == null { return noType() }
+      if functionType == null { return Absent::noType() }
       // FunctionN's parameters are references: `Int -> Int` is `Function1[Integer, Integer]`.
       val args = new TypedAST.Type[params.length + 1]
       for var i: Int = 0; i < params.length; i++ { args[i] = boxTypeArgument(mappedParams[i]) }
@@ -286,7 +265,7 @@ public:
     if descriptor is AST.ArrayType {
       val mappedBase: TypedAST.Type? = map(host.splitBase(descriptor))
       // The component may not resolve (reported): no array around null.
-      if mappedBase == null { return noType() }
+      if mappedBase == null { return Absent::noType() }
       return host.loadArray(mappedBase as TypedAST.Type, host.splitDimension(descriptor))
     }
     if descriptor is AST.WildcardType {
@@ -301,10 +280,10 @@ public:
     }
     if descriptor is AST.NullableType {
       val inner: TypedAST.Type? = map((descriptor as AST.NullableType).inner())
-      if inner == null { return noType() }
-      return host.nullableOf(inner as TypedAST.Type)
+      if inner == null { return Absent::noType() }
+      return TypedAST.NullableType::of(inner as TypedAST.Type)
     }
-    return noType()
+    return Absent::noType()
   }
 
   /**
@@ -324,7 +303,7 @@ public:
         val fromArg: TypedAST.ClassType? = inaccessibleNested(args[i])
         if fromArg != null { return fromArg as TypedAST.ClassType }
       }
-      return noClass()
+      return Absent::noClassType()
     }
     if host.isNestedPrivate(tp) {
       val d = asClass(tp)
@@ -335,7 +314,7 @@ public:
       // An `internal` type is named in its own module only.
       if host.isInternal(c) && packageOf(asType(c).name()) != ownerPackage() { return c }
     }
-    return noClass()
+    return Absent::noClassType()
   }
 
   /**
@@ -344,20 +323,20 @@ public:
    */
   def hostTypeParameterOwner(name: String): String {
     val ownerName: String? = host.owner()
-    if ownerName == null { return noString() }
+    if ownerName == null { return Absent::noString() }
     val ownerClass: TypedAST.ClassType? = host.compiledClass(ownerName as String)
-    if ownerClass == null || !host.isNested(ownerClass as TypedAST.ClassType) { return noString() }
+    if ownerClass == null || !host.isNested(ownerClass as TypedAST.ClassType) { return Absent::noString() }
     var h = ownerName as String
     while true {
       val end = h.lastIndexOf("$")
-      if end <= h.lastIndexOf(".") { return noString() }
+      if end <= h.lastIndexOf(".") { return Absent::noString() }
       h = h.substring(0, end)
       val hc: TypedAST.ClassType? = host.compiledClass(h)
       if hc != null && host.hasTypeParameter(hc as TypedAST.ClassType, name) {
         return h.substring(h.lastIndexOf(".") + 1).replace("$", ".")
       }
     }
-    return noString()
+    return Absent::noString()
   }
 
   def getCandidateClassNames(): String[] {
@@ -473,7 +452,6 @@ public:
   /** `? extends upper`, with `super lower` when `hasLower` (a lower bound that did not resolve stays as null). */
   def wildcard(upper: TypedAST.Type, hasLower: Boolean, lower: TypedAST.Type?): TypedAST.Type =
     new TypedAST.WildcardType(upper, lower, hasLower)
-  def nullableOf(tp: TypedAST.Type): TypedAST.Type = TypedAST.NullableType::of(tp)
   def typeArguments(tp: TypedAST.AppliedClassType): TypedAST.Type[] = tp.typeArguments()
   def isNestedPrivate(tp: TypedAST.Type): Boolean {
     if !((tp as Object) is TypedAST.ClassDefinition) { return false }
@@ -594,7 +572,4 @@ public:
   def report(e: onion.compiler.SemanticError, node: AST.Node, items: Object[]): void {
     typing.report(e, node, items)
   }
-
-  def CYCLIC_TYPE_ALIAS(): onion.compiler.SemanticError = onion.compiler.SemanticError::valueOf("CYCLIC_TYPE_ALIAS")
-  def TYPE_ARGUMENT_ARITY_MISMATCH(): onion.compiler.SemanticError = onion.compiler.SemanticError::valueOf("TYPE_ARGUMENT_ARITY_MISMATCH")
 }

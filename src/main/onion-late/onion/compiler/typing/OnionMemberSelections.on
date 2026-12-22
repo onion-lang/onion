@@ -3,6 +3,8 @@ module onion.compiler.typing
 import {
   java.lang.Boolean as JBoolean
   onion.compiler.AST
+  onion.compiler.Items
+  onion.compiler.SemanticError
   onion.compiler.TypedAST
 }
 
@@ -24,24 +26,6 @@ final class OnionMemberSelections {
   static def isNullable(x: Object): Boolean = x is TypedAST.NullableType
   static def isBasic(x: Object): Boolean = x is TypedAST.BasicType
   static def isObjectType(x: Object): Boolean = x is TypedAST.ObjectType
-  static def one(a: Object): Object[] {
-    val xs = new Object[1]
-    xs[0] = a
-    return xs
-  }
-  static def two(a: Object, b: Object): Object[] {
-    val xs = new Object[2]
-    xs[0] = a
-    xs[1] = b
-    return xs
-  }
-  static def three(a: Object, b: Object, c: Object): Object[] {
-    val xs = new Object[3]
-    xs[0] = a
-    xs[1] = b
-    xs[2] = c
-    return xs
-  }
   static def noTarget(): ResolvedMemberSelectionTarget {
     val absent: ResolvedMemberSelectionTarget? = null
     return absent as ResolvedMemberSelectionTarget
@@ -54,13 +38,13 @@ final class OnionMemberSelections {
   def normalizeTarget(targetNode: AST.Expression, target: TypedAST.Term, targetType: TypedAST.Type,
                       isNullablePrimitive: Boolean): ResolvedMemberSelectionTarget {
     if targetType.isNullType() {
-      host.report(host.INCOMPATIBLE_TYPE(), targetNode, two(host.rootClass(), target.`type`()))
+      host.report(SemanticError::INCOMPATIBLE_TYPE, targetNode, Items::of(host.rootClass(), target.`type`()))
       return noTarget()
     }
     if isBasic(targetType) {
       val basicType = targetType as TypedAST.BasicType
       if host.isVoid(basicType) {
-        host.report(host.INCOMPATIBLE_TYPE(), targetNode, two(host.rootClass(), basicType))
+        host.report(SemanticError::INCOMPATIBLE_TYPE, targetNode, Items::of(host.rootClass(), basicType))
         return noTarget()
       }
       // A nullable primitive (`Int?`) is already a box at run time: retype it to the box
@@ -72,12 +56,12 @@ final class OnionMemberSelections {
         boxed = host.boxing(target)
       }
       val boxedType = asObjectType(boxed.`type`())
-      if host.ensureTypeAccessible(targetNode, boxedType) { return host.target(boxed, boxedType) }
+      if host.ensureTypeAccessible(targetNode, boxedType) { return new ResolvedMemberSelectionTarget(boxed, boxedType) }
       return noTarget()
     }
     if isObjectType(targetType) {
       val objectType = asObjectType(targetType)
-      if host.ensureTypeAccessible(targetNode, objectType) { return host.target(target, objectType) }
+      if host.ensureTypeAccessible(targetNode, objectType) { return new ResolvedMemberSelectionTarget(target, objectType) }
       return noTarget()
     }
     if isNullable(targetType) {
@@ -85,13 +69,13 @@ final class OnionMemberSelections {
       // null check (#2026): its message names the real way out instead.
       val displayName = (targetType as TypedAST.NullableType).displayName()
       if host.readsTopLevelVar(target) {
-        host.report(host.NULLABLE_MEMBER_ACCESS(), targetNode, two(displayName, "topLevelVar"))
+        host.report(SemanticError::NULLABLE_MEMBER_ACCESS, targetNode, Items::of(displayName, "topLevelVar"))
       } else {
-        host.report(host.NULLABLE_MEMBER_ACCESS(), targetNode, one(displayName))
+        host.report(SemanticError::NULLABLE_MEMBER_ACCESS, targetNode, Items::of(displayName))
       }
       return noTarget()
     }
-    host.report(host.INCOMPATIBLE_TYPE(), targetNode, two(host.rootClass(), targetType))
+    host.report(SemanticError::INCOMPATIBLE_TYPE, targetNode, Items::of(host.rootClass(), targetType))
     return noTarget()
   }
 
@@ -104,7 +88,7 @@ public:
     val targetType = target.`type`()
     // A bare [T] ranges over nullable types: plain member access needs a null check first.
     if host.isNullableTypeVariable(targetType) {
-      host.report(host.TYPE_PARAMETER_MAY_BE_NULL(), node, one((targetType as TypedAST.TypeVariableType).displayName()))
+      host.report(SemanticError::TYPE_PARAMETER_MAY_BE_NULL, node, Items::of((targetType as TypedAST.TypeVariableType).displayName()))
       return noTarget()
     }
     return normalizeTarget(node.target(), target, targetType, false)
@@ -123,10 +107,10 @@ public:
     if asType(targetType).isArrayType() {
       if name == "length" || name == "size" { return host.arrayLengthSelection() }
       // An array has no other member: reported here, or the selection miscompiled.
-      if reportErrorIfMissing { host.report(host.FIELD_NOT_FOUND(), node, two(targetType, name)) }
+      if reportErrorIfMissing { host.report(SemanticError::FIELD_NOT_FOUND, node, Items::of(targetType, name)) }
       return noSelection()
     }
-    val field: TypedAST.FieldRef? = host.findField(targetType, name)
+    val field: TypedAST.FieldRef? = MemberAccess::findField(targetType, name)
     if field != null && host.isFieldAccessible(field as TypedAST.FieldRef, targetType) {
       return new ResolvedFieldSelection(field as TypedAST.FieldRef)
     }
@@ -142,9 +126,9 @@ public:
     }
     if reportErrorIfMissing {
       if field == null {
-        host.report(host.FIELD_NOT_FOUND(), node, two(targetType, name))
+        host.report(SemanticError::FIELD_NOT_FOUND, node, Items::of(targetType, name))
       } else {
-        host.report(host.FIELD_NOT_ACCESSIBLE(), node, three(targetType, name, host.definition()))
+        host.report(SemanticError::FIELD_NOT_ACCESSIBLE, node, Items::of(targetType, name, host.definition()))
       }
     }
     return noSelection()

@@ -15,15 +15,8 @@ public:
   def resolveMethodTypeArgs(node: AST.Node, method: TypedAST.Method, params: TypedAST.Term[], typeArgs: Object,
                             classSubst: java.util.Map[String, TypedAST.Type], expected: TypedAST.Type): java.util.Map[String, TypedAST.Type] =
     calls.resolveMethodTypeArgs(node, method, params, typeArgs as java.util.List[AST.TypeNode], classSubst, expected)
-  def paramArgs(method: TypedAST.Method, classSubst: java.util.Map[String, TypedAST.Type],
-                methodSubst: java.util.Map[String, TypedAST.Type]): TypedAST.Type[] =
-    AppliedTypeViews::paramArgs(method, classSubst, methodSubst)
   def report(error: SemanticError, node: AST.Node, items: Object[]): void =
     typing.report(error, node, items)
-  def CLASS_NOT_FOUND(): SemanticError =
-    SemanticError::valueOf("CLASS_NOT_FOUND")
-  def MISSING_NUMERIC_INSTANCE(): SemanticError =
-    SemanticError::valueOf("MISSING_NUMERIC_INSTANCE")
   def moduleName(): String {
     val owner = typing.unit_().`module`()
     if owner == null || owner.name() == null { return "" }
@@ -33,10 +26,6 @@ public:
     typing.load(typing.createFQCN(if pkg.isEmpty() { null } else { pkg }, simpleName))
   def interfacesOf(c: TypedAST.ClassType): java.util.List[TypedAST.ClassType] =
     c.interfaces()
-  def isSuperType(a: TypedAST.Type, b: TypedAST.Type): Boolean =
-    TypedAST.TypeRules::isSuperType(a, b)
-  def typeArgumentName(t: TypedAST.Type): String =
-    OnionTypingChecks::typeArgumentName(t)
   def sourceForm(t: TypedAST.Type): String =
     onion.compiler.toolbox.OnionTypeForms::sourceForm(t)
   def constraintsOf(tp: TypedAST.TypeParameter): java.util.List[TypedAST.ClassType] =
@@ -58,11 +47,4 @@ public:
     for var i: Int = 0; i < keys.length; i++ { result.put(keys[i], values[i]) }
     return result
   }
-  def resultType(t: TypedAST.Type, classSubst: java.util.Map[String, TypedAST.Type],
-                 methodSubst: java.util.Map[String, TypedAST.Type]): TypedAST.Type =
-    TypeSubst::result(t, classSubst, methodSubst)
-  def withCast(term: TypedAST.Term, t: TypedAST.Type): TypedAST.Term =
-    TypeSubst::withCast(term, t)
-  def nullableOf(t: TypedAST.Type): TypedAST.Type =
-    TypedAST.NullableType::of(t)
 }

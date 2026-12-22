@@ -7,7 +7,9 @@ import {
   java.util.regex.Pattern
   java.util.regex.PatternSyntaxException
   onion.compiler.AST
+  onion.compiler.Absent
   onion.compiler.ClosureLocalBinding
+  onion.compiler.Items
   onion.compiler.LocalContext
   onion.compiler.Location
   onion.compiler.Modifier
@@ -84,10 +86,6 @@ final class OnionMatchExpressions {
   static def same(a: Object?, b: Object?): Boolean = java.util.Objects::equals(a, b)
   static def absent(x: Object?): Boolean = x == null
 
-  static def none(): TypedAST.Term {
-    val absentTerm: TypedAST.Term? = null
-    return absentTerm as TypedAST.Term
-  }
   static def typeSlot(x: TypedAST.Type?): TypedAST.Type = x as TypedAST.Type
   static def termSlot(x: TypedAST.Term?): TypedAST.Term = x as TypedAST.Term
   static def statementSlot(x: TypedAST.ActionStatement?): TypedAST.ActionStatement = x as TypedAST.ActionStatement
@@ -108,24 +106,6 @@ final class OnionMatchExpressions {
     return a
   }
   static def items0(): Object[] = new Object[0]
-  static def items1(a: Object): Object[] {
-    val xs = new Object[1]
-    xs[0] = a
-    return xs
-  }
-  static def items2(a: Object, b: Object): Object[] {
-    val xs = new Object[2]
-    xs[0] = a
-    xs[1] = b
-    return xs
-  }
-  static def items3(a: Object, b: Object, c: Object): Object[] {
-    val xs = new Object[3]
-    xs[0] = a
-    xs[1] = b
-    xs[2] = c
-    return xs
-  }
   static def noTerms(): TypedAST.Term[] = new TypedAST.Term[0]
 
   static def noBinding(): Binding =
@@ -183,7 +163,7 @@ final class OnionMatchExpressions {
     }
     val loaded: TypedAST.ClassType? = sel.loadOrNone(name)
     if loaded != null && isClassDefinition(loaded) { return loaded }
-    sel.reportTyping(sel.NOT_A_RECORD_TYPE(), node, items1(name))
+    sel.reportTyping(SemanticError::NOT_A_RECORD_TYPE, node, Items::of(name))
     return null
   }
 
@@ -219,7 +199,7 @@ final class OnionMatchExpressions {
     val fields = componentsOf(recordType)
     val patterns = sel.fieldPatterns(dp)
     if patterns.size() != fields.size() {
-      sel.reportTyping(sel.WRONG_BINDING_COUNT(), dp, items3(fields.size(), patterns.size(), constructor))
+      sel.reportTyping(SemanticError::WRONG_BINDING_COUNT, dp, Items::of(fields.size(), patterns.size(), constructor))
       return null
     }
     val check: TypedAST.Term = new TypedAST.InstanceOf(ref(bind), asType(recordType))
@@ -229,12 +209,12 @@ final class OnionMatchExpressions {
       val field = fields[i]
       val getter = fieldGetter(objectType(recordType), field.name())
       if getter == null {
-        sel.reportTyping(sel.NOT_A_RECORD_TYPE(), dp, items1(constructor))
+        sel.reportTyping(SemanticError::NOT_A_RECORD_TYPE, dp, Items::of(constructor))
         return null
       }
       val path: List[AccessStep] = new ArrayList[AccessStep]()
       path.add(new AccessStep(recordType, getter))
-      val fieldType = sel.withClassOnly(field.`type`(), applied)
+      val fieldType = TypeSubst::withClassOnly(field.`type`(), applied)
       if !nestedFieldPattern(patterns[i], fieldType, path, entries, nested, dp, bind) { return null }
     }
     return new Destructured(check, new Binding(MULTI, null, asType(recordType), entries, nested, null, new ArrayList[String]()))
@@ -257,22 +237,22 @@ final class OnionMatchExpressions {
       val nestedFields = componentsOf(nestedType)
       val fieldPats = sel.fieldPatterns(inner)
       if fieldPats.size() != nestedFields.size() {
-        sel.reportTyping(sel.WRONG_BINDING_COUNT(), inner, items3(nestedFields.size(), fieldPats.size(), ctorName))
+        sel.reportTyping(SemanticError::WRONG_BINDING_COUNT, inner, Items::of(nestedFields.size(), fieldPats.size(), ctorName))
         return false
       }
       // The enclosing field's type is the scrutinee for this record's own type arguments.
-      val nestedApplied = sel.specializeFromScrutineeBare(asType(nestedType), fieldType)
+      val nestedApplied = AppliedTypeViews::specializeFromScrutinee(asType(nestedType), fieldType)
       val fieldAccess = accessor(ref(bind), path)
       nested.add(new TypedAST.InstanceOf(host.asReference(fieldAccess), asType(nestedType)))
       for var i: Int = 0; i < nestedFields.size(); i++ {
         val field = nestedFields[i]
         val getter = fieldGetter(objectType(nestedType), field.name())
         if getter == null {
-          sel.reportTyping(sel.NOT_A_RECORD_TYPE(), inner, items1(ctorName))
+          sel.reportTyping(SemanticError::NOT_A_RECORD_TYPE, inner, Items::of(ctorName))
           return false
         }
         val nestedPath = plusStep(path, new AccessStep(nestedType, getter))
-        val nestedFieldType = sel.withClassOnly(field.`type`(), nestedApplied)
+        val nestedFieldType = TypeSubst::withClassOnly(field.`type`(), nestedApplied)
         if !nestedFieldPattern(fieldPats[i], nestedFieldType, nestedPath, entries, nested, inner, bind) { return false }
       }
       return true
@@ -284,7 +264,7 @@ final class OnionMatchExpressions {
       if mapped == null { return false }
       val m = mapped as TypedAST.Type
       if !m.isObjectType() {
-        sel.reportTyping(host.INCOMPATIBLE_TYPE(), tp, items2(sel.typingRootClass(), m))
+        sel.reportTyping(SemanticError::INCOMPATIBLE_TYPE, tp, Items::of(sel.typingRootClass(), m))
         return false
       }
       nested.add(new TypedAST.InstanceOf(host.asReference(accessor(ref(bind), path)), m))
@@ -292,7 +272,7 @@ final class OnionMatchExpressions {
       if tp.name() != "_" { entries.add(new BindingEntry(tp.name(), m, plusStep(path, new AccessStep(classType(m), null)))) }
       return true
     }
-    sel.reportTyping(sel.NOT_A_RECORD_TYPE(), parent, items1("unsupported pattern type in destructuring: " + sel.patternClassName(pattern)))
+    sel.reportTyping(SemanticError::NOT_A_RECORD_TYPE, parent, Items::of("unsupported pattern type in destructuring: " + sel.patternClassName(pattern)))
     return false
   }
 
@@ -371,25 +351,25 @@ final class OnionMatchExpressions {
     val labelTarget: TypedAST.Type = if unboxedScrutinee != null { asType(unboxedScrutinee) } else { conditionType }
     val labelType = label.`type`()
     // An Int label matches a Byte/Short/Char scrutinee, compared by value as Java's switch does.
-    val narrowableIntLabel = same(labelType, sel.intType()) &&
-      (same(labelTarget, sel.byteType()) || same(labelTarget, sel.shortType()) || same(labelTarget, sel.charType()))
+    val narrowableIntLabel = same(labelType, TypedAST.BasicType::INT) &&
+      (same(labelTarget, TypedAST.BasicType::BYTE) || same(labelTarget, TypedAST.BasicType::SHORT) || same(labelTarget, TypedAST.BasicType::CHAR))
     // A constant label must fit the scrutinee type, as `val b: Byte = 300` must (#2376).
     var labelOutOfRange = false
     if narrowableIntLabel {
       val constant: Integer? = sel.intConstant(label)
       if constant != null {
         val v: Int = constant as Int
-        if same(labelTarget, sel.byteType()) {
+        if same(labelTarget, TypedAST.BasicType::BYTE) {
           labelOutOfRange = v < -128 || v > 127
-        } else if same(labelTarget, sel.shortType()) {
+        } else if same(labelTarget, TypedAST.BasicType::SHORT) {
           labelOutOfRange = v < -32768 || v > 32767
         } else {
           labelOutOfRange = v < 0 || v > 65535
         }
       }
     }
-    if (!sel.isAssignable(labelTarget, labelType) && !narrowableIntLabel) || labelOutOfRange {
-      host.report(host.INCOMPATIBLE_TYPE(), expr, items2(labelTarget, labelType))
+    if (!TypedAST.TypeRules::isAssignable(labelTarget, labelType) && !narrowableIntLabel) || labelOutOfRange {
+      host.report(SemanticError::INCOMPATIBLE_TYPE, expr, Items::of(labelTarget, labelType))
       return null
     }
     var normalized: TypedAST.Term = label
@@ -406,7 +386,7 @@ final class OnionMatchExpressions {
     } else {
       ref(bind)
     }
-    val subject: TypedAST.Term = if narrowableIntLabel { new TypedAST.AsInstanceOf(scrutinee, asType(sel.intType())) } else { scrutinee }
+    val subject: TypedAST.Term = if narrowableIntLabel { new TypedAST.AsInstanceOf(scrutinee, asType(TypedAST.BasicType::INT)) } else { scrutinee }
     return sel.equal(subject, normalized)
   }
 
@@ -420,7 +400,7 @@ final class OnionMatchExpressions {
     if patterns.size() > 1 {
       foreach p in patterns {
         if introducesBinding(p) {
-          host.report(sel.MULTIPLE_BINDING_PATTERNS_IN_CASE(), p, items0())
+          host.report(SemanticError::MULTIPLE_BINDING_PATTERNS_IN_CASE, p, items0())
           return failed()
         }
       }
@@ -443,7 +423,7 @@ final class OnionMatchExpressions {
         val mapped = mappedOrNull as TypedAST.Type
         val primitive = isBasic(mapped) && !host.isVoid(mapped) && conditionType.isObjectType()
         if !primitive && !mapped.isObjectType() {
-          host.report(host.INCOMPATIBLE_TYPE(), typePattern, items2(sel.tableRootClass(), mapped))
+          host.report(SemanticError::INCOMPATIBLE_TYPE, typePattern, Items::of(sel.tableRootClass(), mapped))
           return failed()
         }
         if primitive {
@@ -515,8 +495,8 @@ final class OnionMatchExpressions {
   def regexPattern(rp: AST.RegexPattern, conditionType: TypedAST.Type, bind: ClosureLocalBinding, context: LocalContext): TypedAST.Term? {
     val loc = rp.location()
     val stringType = host.load("java.lang.String")
-    if !sel.isAssignable(asType(stringType), conditionType) {
-      host.report(host.INCOMPATIBLE_TYPE(), rp, items2(stringType, conditionType))
+    if !TypedAST.TypeRules::isAssignable(asType(stringType), conditionType) {
+      host.report(SemanticError::INCOMPATIBLE_TYPE, rp, Items::of(stringType, conditionType))
       return null
     }
     val text = rp.pattern()
@@ -524,12 +504,12 @@ final class OnionMatchExpressions {
     try {
       groupCount = Pattern::compile(text).matcher("").groupCount()
     } catch e: PatternSyntaxException {
-      host.report(sel.REGEX_PATTERN_INVALID(), rp, items1(e.getDescription() + " (at index " + e.getIndex() + ")"))
+      host.report(SemanticError::REGEX_PATTERN_INVALID, rp, Items::of(e.getDescription() + " (at index " + e.getIndex() + ")"))
       return null
     }
     val names = sel.regexNames(rp)
     if !names.isEmpty() && names.size() != groupCount {
-      host.report(sel.REGEX_GROUP_MISMATCH(), rp, items2("" + groupCount, "" + names.size()))
+      host.report(SemanticError::REGEX_GROUP_MISMATCH, rp, Items::of("" + groupCount, "" + names.size()))
       return null
     }
     val regexType = host.load("onion.Regex")
@@ -596,7 +576,7 @@ final class OnionMatchExpressions {
     val guardTerm = typedGuard(guard, context)
     data.add(new CaseData(binding, varBinds, guard, guardTerm, new ArrayList[TypedAST.Type]()))
     // An unguarded type or record pattern over the scrutinee's whole type is a catch-all.
-    if guard == null && binding.kind() != REGEX && sel.isSuperType(binding.bindingType() as TypedAST.Type, conditionType) {
+    if guard == null && binding.kind() != REGEX && TypedAST.TypeRules::isSuperType(binding.bindingType() as TypedAST.Type, conditionType) {
       wildcard[0] = true
     }
     return caseBody(guard, thenBlock, context, expected)
@@ -608,7 +588,7 @@ final class OnionMatchExpressions {
     // A type pattern over a generic hierarchy binds a parameterization; compare on the raw class (#311).
     val matchedRaw = rawOf(matched)
     if !isClassType(matchedRaw) { return false }
-    return asType(matchedRaw).name() == asType(sealedSubtype).name() || sel.isSuperType(matchedRaw, asType(sealedSubtype))
+    return asType(matchedRaw).name() == asType(sealedSubtype).name() || TypedAST.TypeRules::isSuperType(matchedRaw, asType(sealedSubtype))
   }
 
   static def anyMatches(sel: MatchReach, matched: List[TypedAST.Type], subtype: TypedAST.ClassType): Boolean {
@@ -670,8 +650,8 @@ final class OnionMatchExpressions {
   def exhaustiveness(node: AST.MatchExpression, conditionType: TypedAST.Type, cases: List[List[AST.Pattern]], data: List[CaseData]): Int {
     // A nullable scrutinee is never exhaustive: no pattern matches null itself.
     if isNullable(conditionType) {
-      host.report(host.NULLABLE_MEMBER_ACCESS(), node.condition(),
-        items2((conditionType as Object as TypedAST.NullableType).displayName(), "match"))
+      host.report(SemanticError::NULLABLE_MEMBER_ACCESS, node.condition(),
+        Items::of((conditionType as Object as TypedAST.NullableType).displayName(), "match"))
       return 2
     }
     val conditionClass = rawOf(conditionType)
@@ -683,7 +663,7 @@ final class OnionMatchExpressions {
         if !anyMatches(sel, matched, subtype) { missing.add(asType(subtype)) }
       }
       if !missing.isEmpty() {
-        host.report(sel.NON_EXHAUSTIVE_PATTERN_MATCH(), node, items2(conditionType, typeArray(missing)))
+        host.report(SemanticError::NON_EXHAUSTIVE_PATTERN_MATCH, node, Items::of(conditionType, typeArray(missing)))
         return 2
       }
       return 1
@@ -699,7 +679,7 @@ final class OnionMatchExpressions {
       if m.isEmpty() { return 1 }
       val types: List[TypedAST.Type] = new ArrayList[TypedAST.Type]()
       foreach c in m { types.add(asType(c)) }
-      host.report(sel.NON_EXHAUSTIVE_PATTERN_MATCH(), node, items2(conditionType, typeArray(types)))
+      host.report(SemanticError::NON_EXHAUSTIVE_PATTERN_MATCH, node, Items::of(conditionType, typeArray(types)))
       return 2
     }
     if isClassDefinition(conditionClass) && Modifier::isEnum(definition(conditionClass).modifier()) {
@@ -724,7 +704,7 @@ final class OnionMatchExpressions {
       if missing.isEmpty() { return 1 }
       val names = new String[missing.size()]
       for var i: Int = 0; i < missing.size(); i++ { names[i] = missing[i] }
-      host.report(sel.NON_EXHAUSTIVE_PATTERN_MATCH(), node, items2(conditionType, names))
+      host.report(SemanticError::NON_EXHAUSTIVE_PATTERN_MATCH, node, Items::of(conditionType, names))
       return 2
     }
     if sel.isBoolean(conditionClass) {
@@ -770,7 +750,7 @@ final class OnionMatchExpressions {
 
     var taken: ClosureLocalBinding? = null
     if data.guard() != null && data.guardTerm() != null {
-      taken = newBinding(context, asType(sel.booleanType()), true)
+      taken = newBinding(context, asType(TypedAST.BasicType::BOOLEAN), true)
     }
     var innerBody: TypedAST.ActionStatement = baseStatement
     if taken != null {
@@ -800,7 +780,7 @@ final class OnionMatchExpressions {
         val varBind = varBinds[i]
         val access = accessor(ref(b.bind()), entries[i].path())
         // The getter may return an unsubstituted type variable: narrow or unbox to the binding's type.
-        statements.add(new TypedAST.ExpressionActionStatement(new TypedAST.SetLocal(varBind, sel.withCast(access, varBind.tp()))))
+        statements.add(new TypedAST.ExpressionActionStatement(new TypedAST.SetLocal(varBind, TypeSubst::withCast(access, varBind.tp()))))
       }
       statements.add(innerBody)
       body = sel.block(caseNode.location(), statementArray(statements))
@@ -854,13 +834,13 @@ public:
       discarded = host.isVoid(e)
     }
     val typedCondition = typed(node.condition(), context)
-    if typedCondition == null { return none() }
+    if typedCondition == null { return Absent::noTerm() }
     val condition = typedCondition as TypedAST.Term
     val conditionType = condition.`type`()
     if host.isVoid(conditionType) {
       // A void call has no value to match on (#2891).
-      host.report(host.IS_NOT_BOXABLE_TYPE(), node.condition(), items1(conditionType))
-      return none()
+      host.report(SemanticError::IS_NOT_BOXABLE_TYPE, node.condition(), Items::of(conditionType))
+      return Absent::noTerm()
     }
 
     val name = context.newName()
@@ -888,7 +868,7 @@ public:
       val wildcardBefore = wildcard[0]
       val p = processPatterns(cases[i], conditionType, bind, context)
       if p.hasWildcard() { wildcard[0] = true }
-      if p.cond() == null { return none() }
+      if p.cond() == null { return Absent::noTerm() }
       var combined = p.cond() as TypedAST.Term
       val binding = p.binding()
       if binding.kind() == MULTI {
@@ -901,14 +881,14 @@ public:
         val guardTerm = typedGuard(guard, context)
         data.add(new CaseData(binding, new ArrayList[ClosureLocalBinding](), guard, guardTerm, p.matched()))
         if guard == null {
-          foreach m in p.matched() { if sel.isSuperType(m, conditionType) { wildcard[0] = true } }
+          foreach m in p.matched() { if TypedAST.TypeRules::isSuperType(m, conditionType) { wildcard[0] = true } }
         }
         term = caseBody(guard, thenBlock, context, branchExpected)
       } else {
         val expectedHere = branchExpected
         term = host.inScope(context, () -> termSlot(bindingCase(binding, guard, thenBlock, conditionType, context, expectedHere, data, wildcard)))
       }
-      if term == null { return none() }
+      if term == null { return Absent::noTerm() }
       caseTerms.add(term as TypedAST.Term)
       if p.guard() == null && (p.hasWildcard() || (wildcard[0] && !wildcardBefore)) { catchAllSeen = true }
     }
@@ -928,14 +908,14 @@ public:
     if elseBlock != null {
       elseTerm = typeBlock(elseBlock as AST.BlockExpression, context, branchExpected)
     } else {
-      elseTerm = host.statementTerm(new TypedAST.NOP(node.location()), host.voidType(), node.location())
+      elseTerm = host.statementTerm(new TypedAST.NOP(node.location()), TypedAST.BasicType::VOID, node.location())
     }
-    if elseTerm == null { return none() }
+    if elseTerm == null { return Absent::noTerm() }
 
     var resultType: TypedAST.Type? = null
     if elseBlock == null && !isExhaustive {
       // After E0042 an expression match takes the expected type, so no second E0020 follows.
-      resultType = if reportedNonExhaustive && !asStatement && !discarded && branchExpected != null { branchExpected } else { host.voidType() }
+      resultType = if reportedNonExhaustive && !asStatement && !discarded && branchExpected != null { branchExpected } else { TypedAST.BasicType::VOID }
     } else {
       val branchTypes: List[TypedAST.Type] = new ArrayList[TypedAST.Type]()
       foreach t in caseTerms { branchTypes.add(t.`type`()) }
@@ -945,16 +925,16 @@ public:
       // in statement position the branches need not unify (#297).
       val join: TypedAST.Type? = sel.foldLubSilent(types)
       if discarded {
-        resultType = if join != null && (join as TypedAST.Type).isBottomType() { join } else { host.voidType() }
+        resultType = if join != null && (join as TypedAST.Type).isBottomType() { join } else { TypedAST.BasicType::VOID }
       } else if join != null {
         resultType = sel.checkErasedJoinAgainst(typeSlot(branchExpected), join as TypedAST.Type, types)
       } else if asStatement {
-        resultType = host.voidType()
+        resultType = TypedAST.BasicType::VOID
       } else {
         resultType = sel.foldLub(node, types)
       }
     }
-    if resultType == null { return none() }
+    if resultType == null { return Absent::noTerm() }
     val rt = resultType as TypedAST.Type
 
     var resultVar: ClosureLocalBinding? = null
@@ -994,7 +974,7 @@ public:
 
     if resultVar == null { return host.statementTerm(statement, rt, node.location()) }
     val parts = new TypedAST.Term[2]
-    parts[0] = host.statementTerm(statement, host.voidType(), node.location())
+    parts[0] = host.statementTerm(statement, TypedAST.BasicType::VOID, node.location())
     parts[1] = new TypedAST.ResultRefLocal(resultVar as ClosureLocalBinding)
     return new TypedAST.Begin(node.location(), parts)
   }
@@ -1009,8 +989,6 @@ final class MatchReach {
   val bodyContext: BodyTypingContext
   val body: TypingBodyPass
   val control: OnionControlExpressions
-
-  static def error(name: String): SemanticError = SemanticError::valueOf(name)
 
 public:
   def this(typing: Typing, bodyContext: BodyTypingContext, body: TypingBodyPass, control: OnionControlExpressions) {
@@ -1037,15 +1015,8 @@ public:
   def patternClassName(p: AST.Pattern): String = p.getClass().getSimpleName()
 
   // ---- Types ----
-  def isSuperType(a: TypedAST.Type, b: TypedAST.Type): Boolean = TypedAST.TypeRules::isSuperType(a, b)
-  def isAssignable(a: TypedAST.Type, b: TypedAST.Type): Boolean = TypedAST.TypeRules::isAssignable(a, b)
   def specializeFromScrutinee(matched: TypedAST.Type, scrutinee: TypedAST.Type): TypedAST.Type =
     TypeSubst::specializeFromScrutinee(matched, scrutinee, typing.currentDefinition(), typing.typeParams_())
-  /** The same, without the session's view of the type (a nested record's fields). */
-  def specializeFromScrutineeBare(matched: TypedAST.Type, scrutinee: TypedAST.Type): TypedAST.Type =
-    AppliedTypeViews::specializeFromScrutinee(matched, scrutinee)
-  def withClassOnly(tp: TypedAST.Type, target: TypedAST.Type): TypedAST.Type = TypeSubst::withClassOnly(tp, target)
-  def withCast(term: TypedAST.Term, target: TypedAST.Type): TypedAST.Term = TypeSubst::withCast(term, target)
   /** A type written in the source; null when it does not resolve (its error reported). */
   def mapFrom(node: AST.TypeNode): TypedAST.Type? {
     return typing.mapFrom(node)
@@ -1082,7 +1053,7 @@ public:
     if term is TypedAST.IntValue { return (term as TypedAST.IntValue).value() }
     if term is TypedAST.UnaryTerm {
       val u = term as TypedAST.UnaryTerm
-      if u.kind() == TypedAST.UnaryTerm.Kind::valueOf("MINUS") {
+      if u.kind() == TypedAST.UnaryTerm.Kind::MINUS {
         val inner: Integer? = intConstant(u.operand())
         if inner == null { return null }
         return -((inner as Integer).intValue())
@@ -1136,32 +1107,20 @@ public:
 
   // ---- Typed nodes ----
   def both(a: TypedAST.Term, b: TypedAST.Term): TypedAST.Term =
-    new TypedAST.BinaryTerm(TypedAST.BinaryTerm.Kind::valueOf("LOGICAL_AND"), TypedAST.BasicType::BOOLEAN, a, b)
+    new TypedAST.BinaryTerm(TypedAST.BinaryTerm.Kind::LOGICAL_AND, TypedAST.BasicType::BOOLEAN, a, b)
   def either(a: TypedAST.Term, b: TypedAST.Term): TypedAST.Term =
-    new TypedAST.BinaryTerm(TypedAST.BinaryTerm.Kind::valueOf("LOGICAL_OR"), TypedAST.BasicType::BOOLEAN, a, b)
+    new TypedAST.BinaryTerm(TypedAST.BinaryTerm.Kind::LOGICAL_OR, TypedAST.BasicType::BOOLEAN, a, b)
   def equal(a: TypedAST.Term, b: TypedAST.Term): TypedAST.Term =
-    new TypedAST.BinaryTerm(TypedAST.BinaryTerm.Kind::valueOf("EQUAL"), TypedAST.BasicType::BOOLEAN, a, b)
+    new TypedAST.BinaryTerm(TypedAST.BinaryTerm.Kind::EQUAL, TypedAST.BasicType::BOOLEAN, a, b)
   def notEqual(a: TypedAST.Term, b: TypedAST.Term): TypedAST.Term =
-    new TypedAST.BinaryTerm(TypedAST.BinaryTerm.Kind::valueOf("NOT_EQUAL"), TypedAST.BasicType::BOOLEAN, a, b)
+    new TypedAST.BinaryTerm(TypedAST.BinaryTerm.Kind::NOT_EQUAL, TypedAST.BasicType::BOOLEAN, a, b)
   def negate(a: TypedAST.Term): TypedAST.Term =
-    new TypedAST.UnaryTerm(TypedAST.UnaryTerm.Kind::valueOf("NOT"), TypedAST.BasicType::BOOLEAN, a)
+    new TypedAST.UnaryTerm(TypedAST.UnaryTerm.Kind::NOT, TypedAST.BasicType::BOOLEAN, a)
   def block(location: Location, statements: TypedAST.ActionStatement[]): TypedAST.ActionStatement =
     new TypedAST.StatementBlock(location, java.util.Arrays::asList(statements))
   def guardedBody(location: Location, statements: TypedAST.ActionStatement[]): TypedAST.ActionStatement =
     new TypedAST.GuardedBody(location, java.util.Arrays::asList(statements))
   def guardedCaseBlock(location: Location, statements: TypedAST.ActionStatement[]): TypedAST.ActionStatement =
     new TypedAST.GuardedCaseBlock(location, java.util.Arrays::asList(statements))
-  def booleanType(): TypedAST.BasicType = TypedAST.BasicType::BOOLEAN
-  def intType(): TypedAST.BasicType = TypedAST.BasicType::INT
-  def byteType(): TypedAST.BasicType = TypedAST.BasicType::BYTE
-  def shortType(): TypedAST.BasicType = TypedAST.BasicType::SHORT
-  def charType(): TypedAST.BasicType = TypedAST.BasicType::CHAR
   def isBoolean(tp: TypedAST.Type): Boolean = tp === TypedAST.BasicType::BOOLEAN
-
-  def NOT_A_RECORD_TYPE(): SemanticError = error("NOT_A_RECORD_TYPE")
-  def WRONG_BINDING_COUNT(): SemanticError = error("WRONG_BINDING_COUNT")
-  def NON_EXHAUSTIVE_PATTERN_MATCH(): SemanticError = error("NON_EXHAUSTIVE_PATTERN_MATCH")
-  def MULTIPLE_BINDING_PATTERNS_IN_CASE(): SemanticError = error("MULTIPLE_BINDING_PATTERNS_IN_CASE")
-  def REGEX_PATTERN_INVALID(): SemanticError = error("REGEX_PATTERN_INVALID")
-  def REGEX_GROUP_MISMATCH(): SemanticError = error("REGEX_GROUP_MISMATCH")
 }

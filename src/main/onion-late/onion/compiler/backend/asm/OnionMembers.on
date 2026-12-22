@@ -243,7 +243,7 @@ public:
   def emitConstructor(cw: ClassWriter, ctor: TypedAST.ConstructorDefinition, className: String): void {
     val argTypes = asmTypes(ctor.arguments())
     val signature = CodegenGlue::methodSignature(ctor.typeParameters(), ctor.arguments(), TypedAST.BasicType::VOID as TypedAST.Type, ctor.throwsTypes())
-    val access = host.access(ctor.modifier()) | (if ctor.isVararg() { Opcodes::ACC_VARARGS } else { 0 })
+    val access = OnionCodeGeneration::asmAccess(ctor.modifier()) | (if ctor.isVararg() { Opcodes::ACC_VARARGS } else { 0 })
     val gen = MethodEmitter::newGenerator(cw, access, "<init>", AsmType::VOID_TYPE, argTypes, exceptions(ctor.throwsTypes()), signature)
     MemberMetadata::emitMethod(gen, ctor.arguments(), TypedAST.BasicType::VOID as TypedAST.Type)
 
@@ -288,7 +288,7 @@ public:
 
   /** A method with no body. `default_` is an annotation component's default value, a List for an array. */
   def emitAbstractMethod(cw: ClassWriter, node: TypedAST.MethodDefinition, default_: Object?): void {
-    var access: Int = host.access(node.modifier()) | Opcodes::ACC_ABSTRACT
+    var access: Int = OnionCodeGeneration::asmAccess(node.modifier()) | Opcodes::ACC_ABSTRACT
     if node.isVararg() { access = access | Opcodes::ACC_VARARGS }
     val argTypes = asmTypes(node.arguments())
     val descriptor = CodegenGlue::methodDescriptor(AsmUtil::asmType(node.returnType()), argTypes)
@@ -310,7 +310,7 @@ public:
   }
 
   def emitMethod(cw: ClassWriter, node: TypedAST.MethodDefinition, className: String): void {
-    var access: Int = host.access(node.modifier())
+    var access: Int = OnionCodeGeneration::asmAccess(node.modifier())
     if node.isVararg() { access = access | Opcodes::ACC_VARARGS }
     val argTypes = asmTypes(node.arguments())
     val returnType = AsmUtil::asmType(node.returnType())
@@ -388,7 +388,7 @@ public:
     }
 
     if !isAccessor && !isRecordMethod && !isEnumHelper && !isForward {
-      val needsDefault = !hasBody || !host.hasReturn(node.block().statements())
+      val needsDefault = !hasBody || !OnionCodeGeneration::endsInReturn(node.block().statements())
       MethodEmitter::ensureReturn(gen, returnType, !needsDefault)
     } else {
       gen.returnValue()

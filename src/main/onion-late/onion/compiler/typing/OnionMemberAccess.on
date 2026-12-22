@@ -6,8 +6,11 @@ import {
   java.util.Objects
   java.util.Set
   onion.compiler.AST
+  onion.compiler.Items
   onion.compiler.LocalContext
   onion.compiler.Modifier
+  onion.compiler.SemanticError
+  onion.compiler.SemanticErrorReporter
   onion.compiler.TypedAST
 }
 
@@ -84,8 +87,8 @@ final class OnionMethodTargets {
     if targetType is TypedAST.ObjectType {
       val objType = targetType as TypedAST.ObjectType
       if isStepOfAnotherMonad(node, name, objType) {
-        val hint = if isDoStatementBind(node, name) { host.doStatementVoidHint() } else { host.doBindVoidHint() }
-        host.report(host.DO_STEP_NOT_MONAD(), node, CallParts::items2(objType, hint))
+        val hint = if isDoStatementBind(node, name) { SemanticErrorReporter::DoStatementVoidHint } else { SemanticErrorReporter::DoBindVoidHint }
+        host.report(SemanticError::DO_STEP_NOT_MONAD, node, Items::of(objType, hint))
         return none()
       }
       return resolved(target, objType)
@@ -94,11 +97,11 @@ final class OnionMethodTargets {
       val basicType = targetType as TypedAST.BasicType
       if host.isVoid(basicType) {
         if isDoStatementBind(node, name) {
-          host.report(host.DO_STEP_NOT_MONAD(), node, CallParts::items2(basicType, host.doStatementVoidHint()))
+          host.report(SemanticError::DO_STEP_NOT_MONAD, node, Items::of(basicType, SemanticErrorReporter::DoStatementVoidHint))
         } else if isDoBindStep(node, name) {
-          host.report(host.DO_STEP_NOT_MONAD(), node, CallParts::items2(basicType, host.doBindVoidHint()))
+          host.report(SemanticError::DO_STEP_NOT_MONAD, node, Items::of(basicType, SemanticErrorReporter::DoBindVoidHint))
         } else {
-          host.report(host.CANNOT_CALL_METHOD_ON_PRIMITIVE(), node, CallParts::items2(basicType, name))
+          host.report(SemanticError::CANNOT_CALL_METHOD_ON_PRIMITIVE, node, Items::of(basicType, name))
         }
         return none()
       }
@@ -117,7 +120,7 @@ final class OnionMethodTargets {
         return resolved(new TypedAST.AsInstanceOf(target, asType(upper)), upper as TypedAST.ObjectType)
       }
     }
-    host.report(host.INVALID_METHOD_CALL_TARGET(), node, CallParts::items1(target.`type`()))
+    host.report(SemanticError::INVALID_METHOD_CALL_TARGET, node, Items::of(target.`type`()))
     return none()
   }
 
@@ -131,11 +134,11 @@ public:
     // A bare [T] ranges over nullable types, so its values can't be dereferenced until null is
     // excluded (platform variables from Java classes stay permissive).
     if host.isNullableTypeVariable(t) {
-      host.report(host.TYPE_PARAMETER_MAY_BE_NULL(), node, CallParts::items1(t.displayName()))
+      host.report(SemanticError::TYPE_PARAMETER_MAY_BE_NULL, node, Items::of(t.displayName()))
       return none()
     }
     if t is TypedAST.NullableType {
-      host.report(host.NULLABLE_MEMBER_ACCESS(), node, CallParts::items1(t.displayName()))
+      host.report(SemanticError::NULLABLE_MEMBER_ACCESS, node, Items::of(t.displayName()))
       return none()
     }
     return resolve(node, node.name(), target, t, false)

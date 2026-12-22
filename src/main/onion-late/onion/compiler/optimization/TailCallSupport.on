@@ -70,6 +70,6 @@ public:
   }
 
   static def stateIs(index: Int, id: Int): TypedAST.Term =
-    new TypedAST.BinaryTerm(TypedAST.BinaryTerm.Kind::valueOf("EQUAL"), TypedAST.BasicType::BOOLEAN,
+    new TypedAST.BinaryTerm(TypedAST.BinaryTerm.Kind::EQUAL, TypedAST.BasicType::BOOLEAN,
       new TypedAST.RefLocal(null, 0, index, TypedAST.BasicType::INT), new TypedAST.IntValue(id))
 }

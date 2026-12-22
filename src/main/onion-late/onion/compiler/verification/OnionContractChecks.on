@@ -13,6 +13,7 @@ import {
   onion.compiler.CompiledClass
   onion.compiler.CompilerConfig
   onion.compiler.ContractMode
+  onion.compiler.Items
   onion.compiler.Location
   onion.compiler.Modifier
   onion.compiler.OnionClassLoader
@@ -68,46 +69,6 @@ public:
   static def category(name: String): WarningCategory = WarningCategory::valueOf(name)
 
   static def text(key: String, args: Object[]): String = MessageBundle::apply(key, args)
-
-  static def args1(a: Object): Object[] {
-    val out = new Object[1]
-    out[0] = a
-    return out
-  }
-
-  static def args2(a: Object, b: Object): Object[] {
-    val out = new Object[2]
-    out[0] = a
-    out[1] = b
-    return out
-  }
-
-  static def args3(a: Object, b: Object, c: Object): Object[] {
-    val out = new Object[3]
-    out[0] = a
-    out[1] = b
-    out[2] = c
-    return out
-  }
-
-  static def args4(a: Object, b: Object, c: Object, d: Object): Object[] {
-    val out = new Object[4]
-    out[0] = a
-    out[1] = b
-    out[2] = c
-    out[3] = d
-    return out
-  }
-
-  static def args5(a: Object, b: Object, c: Object, d: Object, e: Object): Object[] {
-    val out = new Object[5]
-    out[0] = a
-    out[1] = b
-    out[2] = c
-    out[3] = d
-    out[4] = e
-    return out
-  }
 
   /** A class loader over the classpath and the classes just compiled. */
   static def loaderFor(config: CompilerConfig, classes: List[CompiledClass]): OnionClassLoader =
@@ -445,25 +406,25 @@ final class ClosedPredicates {
   def falseOrThrew(c: PredicateCandidate, why: String): CompileError =
     VerificationGlue::error(c.sourceFile(), c.location(),
       ContractRuns::text(if c.arity() == 0 { "error.semantic.closedPredicateFalse" } else { "error.semantic.sampledPredicateFalse" },
-        ContractRuns::args2(c.name(), why)),
+        Items::of(c.name(), why)),
       onion.compiler.SemanticError::CLOSED_PREDICATE_FALSE.errorCode())
 
   /** The predicate was not run at all: say so, rather than claiming it "did not hold" (#2752). */
   def notSampled(c: PredicateCandidate, typeName: String): CompileError =
     VerificationGlue::error(c.sourceFile(), c.location(),
-      ContractRuns::text("error.semantic.predicateNotSampled", ContractRuns::args2(c.name(), typeName)),
+      ContractRuns::text("error.semantic.predicateNotSampled", Items::of(c.name(), typeName)),
       onion.compiler.SemanticError::CLOSED_PREDICATE_FALSE.errorCode())
 
   def notRunMessage(name: String, source: EffectSource): String {
     val effects = ContractRuns::render(source.effects())
     val from = source.from()
     if from != null && (from as String).startsWith("init:") {
-      return ContractRuns::text("warning.predicateNotRun.initializer", ContractRuns::args3(name, effects, (from as String).substring(5)))
+      return ContractRuns::text("warning.predicateNotRun.initializer", Items::of(name, effects, (from as String).substring(5)))
     }
     if from != null && (from as String).startsWith("call:") {
-      return ContractRuns::text("warning.predicateNotRun.call", ContractRuns::args3(name, effects, (from as String).substring(5)))
+      return ContractRuns::text("warning.predicateNotRun.call", Items::of(name, effects, (from as String).substring(5)))
     }
-    return ContractRuns::text("warning.predicateNotRun.effects", ContractRuns::args2(name, effects))
+    return ContractRuns::text("warning.predicateNotRun.effects", Items::of(name, effects))
   }
 
 public:
@@ -496,7 +457,7 @@ public:
         val global = c.readsGlobal()
         if global != null {
           warnings.add(new CompileWarning(c.sourceFile(), c.location(), notRun,
-            ContractRuns::text("warning.predicateNotRun.global", ContractRuns::args2(c.name(), global))))
+            ContractRuns::text("warning.predicateNotRun.global", Items::of(c.name(), global))))
         } else {
           val source = build.source(c.owner(), c.name(), c.arity(), true)
           val sampled = build.sampleEffects(c.owner(), c.name(), c.arity(), true)
@@ -506,20 +467,20 @@ public:
             val from = sampled.from() ?: "?"
             warnings.add(new CompileWarning(c.sourceFile(), c.location(), notRun,
               ContractRuns::text("warning.predicateNotRun.sample",
-                ContractRuns::args3(c.name(), ContractRuns::render(sampled.effects()), from))))
+                Items::of(c.name(), ContractRuns::render(sampled.effects()), from))))
           } else {
             val outcome = build.timed(loader) { -> running.runPredicate(c, names, loader, config.contractSamples(), config.contractSeed()) }
             if outcome == null {
               warnings.add(new CompileWarning(c.sourceFile(), c.location(), notRun,
                 ContractRuns::text("warning.predicateNotRun.timeout",
-                  ContractRuns::args2(c.name(), JLong::toString(config.contractTimeoutMillis())))))
+                  Items::of(c.name(), JLong::toString(config.contractTimeoutMillis())))))
             } else {
               val done = outcome as Timed
               val threw = done.failure()
               if threw != null {
                 val e = threw as Throwable
                 errors.add(falseOrThrew(c, ContractRuns::text("error.semantic.predicateReason.threw",
-                  ContractRuns::args3(e.getClass().getSimpleName(), String::valueOf(e.getMessage()), ""))))
+                  Items::of(e.getClass().getSimpleName(), String::valueOf(e.getMessage()), ""))))
               } else {
                 val finding = done.result() as Finding
                 if finding.kind() == FindingKind::NotChecked { errors.add(notSampled(c, finding.text())) }
@@ -556,15 +517,15 @@ final class HistoryReplays {
       val via = u.via() ?: u.method().name()
       // A write the checks cannot follow names its line and why (#2599).
       val reason =
-        if kind == "lambda" { ContractRuns::text("warning.historyNotChecked.reason.lambda", ContractRuns::args1(JInteger::toString(u.line()))) }
+        if kind == "lambda" { ContractRuns::text("warning.historyNotChecked.reason.lambda", Items::of(JInteger::toString(u.line()))) }
         else if kind == "invariant" { MessageBundle::apply("warning.historyNotChecked.reason.invariant") }
-        else if kind == "inherited" { ContractRuns::text("warning.historyNotChecked.reason.inherited", ContractRuns::args2(detail, via)) }
-        else if kind == "super" { ContractRuns::text("warning.historyNotChecked.reason.super", ContractRuns::args2(via, detail)) }
-        else if fieldType != null { ContractRuns::text("warning.historyNotChecked.reason.type", ContractRuns::args2(u.field(), fieldType)) }
+        else if kind == "inherited" { ContractRuns::text("warning.historyNotChecked.reason.inherited", Items::of(detail, via)) }
+        else if kind == "super" { ContractRuns::text("warning.historyNotChecked.reason.super", Items::of(via, detail)) }
+        else if fieldType != null { ContractRuns::text("warning.historyNotChecked.reason.type", Items::of(u.field(), fieldType)) }
         else { MessageBundle::apply("warning.historyNotChecked.reason.body") }
-      message = ContractRuns::text("warning.historyNotChecked", ContractRuns::args4(method, u.field(), history as String, reason))
+      message = ContractRuns::text("warning.historyNotChecked", Items::of(method, u.field(), history as String, reason))
     } else {
-      message = ContractRuns::text("warning.historyNotChecked.form", ContractRuns::args3(method, u.field(), JInteger::toString(u.line())))
+      message = ContractRuns::text("warning.historyNotChecked.form", Items::of(method, u.field(), JInteger::toString(u.line())))
     }
     val at: Location? = u.at()
     return new CompileWarning(u.sourceFile(), at ?: u.method().location(), ContractRuns::category("HistoryNotChecked"), message)
@@ -615,7 +576,7 @@ public:
         var replayed = false
         if effects.size() > 0 {
           warnings.add(new CompileWarning(r.sourceFile(), location, ContractRuns::category("PredicateNotRun"),
-            ContractRuns::text("warning.replayNotRun.effects", ContractRuns::args3(methodName, r.history(), ContractRuns::render(effects)))))
+            ContractRuns::text("warning.replayNotRun.effects", Items::of(methodName, r.history(), ContractRuns::render(effects)))))
         } else {
           val outcome = build.timed(loader) { ->
             JBoolean::valueOf(running.reproduce(r.cls().name(), VerificationGlue::before(r), VerificationGlue::argNames(r),
@@ -624,7 +585,7 @@ public:
           if outcome == null {
             warnings.add(new CompileWarning(r.sourceFile(), location, ContractRuns::category("PredicateNotRun"),
               ContractRuns::text("warning.replayNotRun.timeout",
-                ContractRuns::args3(methodName, r.history(), JLong::toString(config.contractTimeoutMillis())))))
+                Items::of(methodName, r.history(), JLong::toString(config.contractTimeoutMillis())))))
           } else {
             val value = (outcome as Timed).result()
             replayed = value != null && (value as JBoolean).booleanValue()
@@ -633,17 +594,17 @@ public:
         if replayed {
           errors.add(VerificationGlue::error(r.sourceFile(), location,
             if inherited {
-              ContractRuns::text("error.semantic.historyReproduced.inherited", ContractRuns::args5(r.cls().name(), methodName, r.owner(), r.history(), r.shown()))
+              ContractRuns::text("error.semantic.historyReproduced.inherited", Items::of(r.cls().name(), methodName, r.owner(), r.history(), r.shown()))
             } else {
-              ContractRuns::text("error.semantic.historyReproduced", ContractRuns::args3(methodName, r.history(), r.shown()))
+              ContractRuns::text("error.semantic.historyReproduced", Items::of(methodName, r.history(), r.shown()))
             },
             onion.compiler.SemanticError::HISTORY_REPRODUCED.errorCode()))
         } else {
           warnings.add(new CompileWarning(r.sourceFile(), location, ContractRuns::category("HistoryNotProved"),
             if inherited {
-              ContractRuns::text("warning.historyNotProved.inherited", ContractRuns::args5(r.cls().name(), methodName, r.owner(), r.history(), r.shown()))
+              ContractRuns::text("warning.historyNotProved.inherited", Items::of(r.cls().name(), methodName, r.owner(), r.history(), r.shown()))
             } else {
-              ContractRuns::text("warning.historyNotProved", ContractRuns::args3(methodName, r.history(), r.shown()))
+              ContractRuns::text("warning.historyNotProved", Items::of(methodName, r.history(), r.shown()))
             }))
         }
       }
@@ -670,7 +631,7 @@ final class ShapeRoundTrips {
     val simple = c.getSimpleName()
     val ctor = build.constructorEffects(cc.className())
     if ctor.size() > 0 {
-      return ContractRuns::text("warning.shapeNotRun.effects", ContractRuns::args3(simple, ContractRuns::render(ctor),
+      return ContractRuns::text("warning.shapeNotRun.effects", Items::of(simple, ContractRuns::render(ctor),
         MessageBundle::apply("warning.shapeNotRun.where.constructor")))
     }
     // The value type first: a `parse` that builds a value inherits its constructor's effect, and the
@@ -682,7 +643,7 @@ final class ShapeRoundTrips {
         val parts = (from as String).split("\\.")
         parts[parts.length - 1]
       }
-      return ContractRuns::text("warning.shapeNotRun.sample", ContractRuns::args3(simple, ContractRuns::render(sample.effects()), cls))
+      return ContractRuns::text("warning.shapeNotRun.sample", Items::of(simple, ContractRuns::render(sample.effects()), cls))
     }
     // Every instance overload counts (`parse` takes the text and an origin); a static method is
     // never run, so it does not. A method declared on a library interface (`onion.Shape`'s own
@@ -699,7 +660,7 @@ final class ShapeRoundTrips {
            (!m.getDeclaringClass().isInterface() || build.isProgramClass(m.getDeclaringClass().getName())) {
           val effects = build.methodEffects(m.getDeclaringClass().getName(), n, m.getParameterCount(), false)
           if effects.size() > 0 {
-            return ContractRuns::text("warning.shapeNotRun.effects", ContractRuns::args3(simple, ContractRuns::render(effects), "`" + n + "`"))
+            return ContractRuns::text("warning.shapeNotRun.effects", Items::of(simple, ContractRuns::render(effects), "`" + n + "`"))
           }
         }
       }
@@ -731,7 +692,7 @@ final class ShapeRoundTrips {
     }
     if outcome == null {
       warnings.add(new CompileWarning(file, null, ContractRuns::category("PredicateNotRun"),
-        ContractRuns::text("warning.shapeNotRun.timeout", ContractRuns::args2(simple, JLong::toString(config.contractTimeoutMillis())))))
+        ContractRuns::text("warning.shapeNotRun.timeout", Items::of(simple, JLong::toString(config.contractTimeoutMillis())))))
       return
     }
     val done = outcome as Timed
@@ -744,7 +705,7 @@ final class ShapeRoundTrips {
       warnings.add(new CompileWarning(file, null, notSampled, "the contract of Shape '" + simple + "' was not checked: " + finding.text()))
     } else if finding.kind() == FindingKind::Broken {
       errors.add(VerificationGlue::error(file, null,
-        ContractRuns::text("error.semantic.shapeContractBroken", ContractRuns::args3(simple, finding.text(),
+        ContractRuns::text("error.semantic.shapeContractBroken", Items::of(simple, finding.text(),
           "--contract-seed " + config.contractSeed() + " --contract-samples " + config.contractSamples())),
         onion.compiler.SemanticError::SHAPE_CONTRACT_BROKEN.errorCode()))
     }

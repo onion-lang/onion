@@ -218,7 +218,6 @@ private:
     }
   }
 
-
   /** Only `ensures result` itself marks a predicate. `ensures result == (x > 0)` describes a function and is left alone. */
   def assertsResult(clauses: java.util.List[AST.Expression]): Boolean {
     foreach c in clauses {

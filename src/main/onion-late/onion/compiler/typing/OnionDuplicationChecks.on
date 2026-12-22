@@ -7,9 +7,13 @@ import {
   java.util.LinkedHashMap
   java.util.LinkedHashSet
   onion.compiler.AST
+  onion.compiler.Items
   onion.compiler.Location
   onion.compiler.Modifier
+  onion.compiler.SemanticError
   onion.compiler.TypedAST
+  onion.compiler.generics.Erasure
+  onion.compiler.toolbox.OnionTypeForms
   java.util.Map as Subst
 }
 
@@ -87,40 +91,6 @@ final class OnionDuplicationChecks {
 
   static def isInstance(m: TypedAST.Method): Boolean = !Modifier::isStatic(m.modifier()) && !Modifier::isPrivate(m.modifier())
 
-  static def items(a: Object, b: Object): Object[] {
-    val result = new Object[2]
-    result[0] = a
-    result[1] = b
-    return result
-  }
-
-  static def items(a: Object, b: Object, c: Object): Object[] {
-    val result = new Object[3]
-    result[0] = a
-    result[1] = b
-    result[2] = c
-    return result
-  }
-
-  static def items(a: Object, b: Object, c: Object, d: Object): Object[] {
-    val result = new Object[4]
-    result[0] = a
-    result[1] = b
-    result[2] = c
-    result[3] = d
-    return result
-  }
-
-  static def items(a: Object, b: Object, c: Object, d: Object, e: Object): Object[] {
-    val result = new Object[5]
-    result[0] = a
-    result[1] = b
-    result[2] = c
-    result[3] = d
-    result[4] = e
-    return result
-  }
-
   static def parameterNames(raw: TypedAST.ClassType): String[] {
     val parameters = raw.typeParameters()
     val names = new String[parameters.length]
@@ -151,7 +121,7 @@ final class OnionDuplicationChecks {
   }
 
   static def signatureKey(m: TypedAST.Method): String =
-    m.name() + "\n" + DuplicationHost::methodDescriptor(m.returnType(), m.arguments())
+    m.name() + "\n" + Erasure::methodDescriptor(m.returnType(), m.arguments())
 
   /** The parameter types' names, joined: `java.lang.String, int`. */
   static def namesOf(args: TypedAST.Type[]): String {
@@ -188,7 +158,7 @@ final class OnionDuplicationChecks {
       val alias = boxedAlias(nameOf(tp))
       if alias != null { return alias as String }
     }
-    return DuplicationHost::sourceForm(tp)
+    return OnionTypeForms::sourceForm(tp)
   }
 
   static def sourceForms(args: TypedAST.Type[]): String {
@@ -355,7 +325,7 @@ public:
     if finals.isEmpty() { return }
     foreach impl in instanceMethodsOf(host, clazz) {
       if finals.contains(signatureKey(impl)) {
-        host.report(host.FINAL_METHOD_OVERRIDE(), host.locationOf(impl, fallback), items(impl.name(), namesOf(impl.arguments()), nameOf(objectClass)))
+        host.report(SemanticError::FINAL_METHOD_OVERRIDE, host.locationOf(impl, fallback), Items::of(impl.name(), namesOf(impl.arguments()), nameOf(objectClass)))
       }
     }
   }
@@ -380,7 +350,7 @@ public:
       foreach impl in own {
         val accessor = impl.arguments().length == 0 && componentNames.contains(impl.name())
         if !accessor && finals.contains(signatureKey(impl)) {
-          host.report(host.FINAL_METHOD_OVERRIDE(), host.locationOf(impl, fallback), items(impl.name(), namesOf(impl.arguments()), nameOf(view.raw())))
+          host.report(SemanticError::FINAL_METHOD_OVERRIDE, host.locationOf(impl, fallback), Items::of(impl.name(), namesOf(impl.arguments()), nameOf(view.raw())))
         }
       }
     }
@@ -396,9 +366,9 @@ public:
               impl.returnType() != contract.returnType() {
             val location = host.locationOf(impl, fallback)
             if impl.returnType().isBasicType() || contract.returnType().isBasicType() {
-              host.report(host.OVERRIDE_RETURN_TYPE_MISMATCH(), location, items(impl.name(), impl.returnType(), view.raw(), contract.returnType()))
+              host.report(SemanticError::OVERRIDE_RETURN_TYPE_MISMATCH, location, Items::of(impl.name(), impl.returnType(), view.raw(), contract.returnType()))
             } else if !assignableAcrossBoxing(contract.returnType(), impl.returnType(), host) {
-              host.report(host.INCOMPATIBLE_TYPE(), location, items(contract.returnType(), impl.returnType()))
+              host.report(SemanticError::INCOMPATIBLE_TYPE, location, Items::of(contract.returnType(), impl.returnType()))
             }
           }
         }
@@ -457,13 +427,13 @@ public:
             val location = host.locationOf(impl, memberLocations, fallback)
 
             if Modifier::isFinal(contract.modifier()) {
-              host.report(host.FINAL_METHOD_OVERRIDE(), location, items(impl.name(), namesOf(impl.arguments()), nameOf(view.raw())))
+              host.report(SemanticError::FINAL_METHOD_OVERRIDE, location, Items::of(impl.name(), namesOf(impl.arguments()), nameOf(view.raw())))
             }
             val implArgs = impl.arguments()
             for var i: Int = 0; i < specializedArgs.length && i < implArgs.length; i++ {
               if !primitiveAwareSuperType(implArgs[i], specializedArgs[i], host) &&
                   !primitiveAwareSuperType(implArgs[i], specializeGeneric(contract.arguments()[i], contract, subst), host) {
-                host.report(host.INCOMPATIBLE_TYPE(), location, items(specializedArgs[i], implArgs[i]))
+                host.report(SemanticError::INCOMPATIBLE_TYPE, location, Items::of(specializedArgs[i], implArgs[i]))
               }
             }
 
@@ -477,10 +447,10 @@ public:
             val descriptorClash = !isTypeVariable(contract.returnType()) && !boxedByBridge &&
               (specializedRet.isBasicType() || impl.returnType().isBasicType()) && specializedRet != impl.returnType()
             if descriptorClash {
-              host.report(host.OVERRIDE_RETURN_TYPE_MISMATCH(), location, items(impl.name(), impl.returnType(), view.raw(), specializedRet))
+              host.report(SemanticError::OVERRIDE_RETURN_TYPE_MISMATCH, location, Items::of(impl.name(), impl.returnType(), view.raw(), specializedRet))
             } else if !boxedByBridge && !assignableAcrossBoxing(specializedRet, impl.returnType(), host) &&
                 !assignableAcrossBoxing(specializeGeneric(contract.returnType(), contract, subst), impl.returnType(), host) {
-              host.report(host.INCOMPATIBLE_TYPE(), location, items(specializedRet, impl.returnType()))
+              host.report(SemanticError::INCOMPATIBLE_TYPE, location, Items::of(specializedRet, impl.returnType()))
             }
           }
         }
@@ -555,8 +525,8 @@ public:
           // Same name and arity in a supertype: show what the override would have to match.
           val shown = new LinkedHashSet[String]()
           foreach c in candidates { shown.add(c.signature) }
-          host.report(host.OVERRIDE_TARGET_NOT_FOUND(), host.locationOf(impl, fallback),
-            items(impl.name(), sourceForms(impl.arguments()), nameOf(clazz),
+          host.report(SemanticError::OVERRIDE_TARGET_NOT_FOUND, host.locationOf(impl, fallback),
+            Items::of(impl.name(), sourceForms(impl.arguments()), nameOf(clazz),
               DuplicationHost::inSetOrder(baseNames.toArray(new String[0])), shown.toArray(new String[0])))
         }
       }
@@ -575,7 +545,7 @@ public:
           }
         }
         if clashes {
-          host.report(host.ERASURE_SIGNATURE_COLLISION(), host.locationOf(impl, fallback), items(clazz, impl.name(), implExact))
+          host.report(SemanticError::ERASURE_SIGNATURE_COLLISION, host.locationOf(impl, fallback), Items::of(clazz, impl.name(), implExact))
         }
       }
     }
@@ -643,8 +613,8 @@ public:
     for var i: Int = 0; i < methods.length; i++ {
       val m = methods[i]
       if !seen.add(signatureKey(m)) {
-        host.report(host.ERASURE_SIGNATURE_COLLISION(), host.locationOf(m, fallback),
-          items(clazz, m.name(), DuplicationHost::methodDescriptor(m.returnType(), m.arguments())))
+        host.report(SemanticError::ERASURE_SIGNATURE_COLLISION, host.locationOf(m, fallback),
+          Items::of(clazz, m.name(), Erasure::methodDescriptor(m.returnType(), m.arguments())))
       }
     }
   }
@@ -723,7 +693,7 @@ public:
             if listed.length() > 0 { listed.append(", ") }
             listed.append(owner)
           }
-          host.report(host.CONFLICTING_INTERFACE_DEFAULTS(), fallback, items(nameOf(clazz), m.name(), namesOf(m.arguments()), listed.toString()))
+          host.report(SemanticError::CONFLICTING_INTERFACE_DEFAULTS, fallback, Items::of(nameOf(clazz), m.name(), namesOf(m.arguments()), listed.toString()))
         }
       }
     }
@@ -791,12 +761,12 @@ public:
           if !implemented {
             if nearMiss != null {
               val near = nearMiss as Implementation
-              host.report(host.UNIMPLEMENTED_ABSTRACT_METHOD(), fallback, items(nameOf(clazz), contract.name(), namesOf(specializedArgs),
+              host.report(SemanticError::UNIMPLEMENTED_ABSTRACT_METHOD, fallback, Items::of(nameOf(clazz), contract.name(), namesOf(specializedArgs),
                 contract.name() + "(" + sourceForms(near.args) + ")", contract.name() + "(" + sourceForms(specializedArgs) + ")"))
               // A call that found both methods is E0006 only because of this mismatch (#3494).
               host.dropAmbiguityExplainedBy(view.raw(), clazz, contract.name(), near.method.arguments())
             } else {
-              host.report(host.UNIMPLEMENTED_ABSTRACT_METHOD(), fallback, items(nameOf(clazz), contract.name(), namesOf(specializedArgs)))
+              host.report(SemanticError::UNIMPLEMENTED_ABSTRACT_METHOD, fallback, Items::of(nameOf(clazz), contract.name(), namesOf(specializedArgs)))
             }
           }
         }

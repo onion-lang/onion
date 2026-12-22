@@ -2,7 +2,7 @@ module onion.compiler.typing
 
 import {
   onion.compiler.AST
-  onion.compiler.CapturedVariableScanner
+  onion.compiler.Absent
   onion.compiler.ClassTable
   onion.compiler.ClosureLocalBinding
   onion.compiler.LocalContext
@@ -34,7 +34,6 @@ record LambdaReturnKey(node: AST.ClosureExpression, arguments: java.util.List[Ty
 
 final class ClosureHost(val typing: Typing, val bodyContext: BodyTypingContext, val body: TypingBodyPass) {
   val mentionedNames: MentionedNames = new MentionedNames()
-
 
   def closureFrame(context: LocalContext, block: java.util.function.Supplier[Object]): Object {
     val wasInClosure = context.isClosure()
@@ -97,8 +96,6 @@ public:
     context.stopReturnTypeCollection()
   def assignedNames(closureBody: AST.Node): java.util.Set[String] =
     bodyContext.assignedNames(closureBody)
-  def sharedParameters(names: java.util.List[String], closureBody: AST.Node, assigned: java.util.Set[String]): java.util.Set[String] =
-    CapturedVariableScanner::sharedParameters(names, closureBody, assigned)
   def markAsBoxed(context: LocalContext, names: java.util.Set[String]): void =
     context.markAsBoxed(names)
   def sharedCopy(arg: AST.Argument, argType: TypedAST.Type, from: ClosureLocalBinding, index: Int): TypedAST.ActionStatement =
@@ -108,8 +105,6 @@ public:
     val rawBind = new ClosureLocalBinding(bind.frameIndex(), bind.index(), erased, bind.isMutable(), false)
     return new TypedAST.ExpressionActionStatement(new TypedAST.SetLocal(bind, new TypedAST.AsInstanceOf(new TypedAST.RefLocal(rawBind), desired)))
   }
-  def closureMethod(method: TypedAST.Method, argTypes: TypedAST.Type[], result: TypedAST.Type): TypedAST.Method =
-    new ClosureMethod(method, argTypes, result)
   def newClosure(tp: TypedAST.ClassType, method: TypedAST.Method, block: TypedAST.ActionStatement, mayContainTry: Boolean,
                  producesOnlyNull: Boolean, context: LocalContext): TypedAST.Term {
     val result = new TypedAST.NewClosure(tp, method, block)
@@ -124,20 +119,10 @@ public:
     tp.methods().toArray(new TypedAST.Method[0])
   def isAbstract(method: TypedAST.Method): Boolean =
     Modifier::isAbstract(method.modifier())
-  def isSealed(tp: TypedAST.ClassType): Boolean =
-    AppliedTypeViews::isSealed(tp)
-  def functionalView(tp: TypedAST.ClassType): TypedAST.ClassType =
-    AppliedTypeViews::functionalView(tp)
-  def classSubstitution(tp: TypedAST.Type): Object =
-    TypeSubstitution::classSubstitution(tp)
   def substitute(tp: TypedAST.Type, classSubst: Object, defaultToBound: Boolean): TypedAST.Type =
     TypeSubstitution::substituteType(tp, classSubst as java.util.Map[String, TypedAST.Type], TypeSubstitution::noSubst(), defaultToBound)
   def noSubstitution(): Object =
     TypeSubstitution::noSubst()
-  def effectiveType(tp: TypedAST.Type): TypedAST.Type =
-    TypeCheckingHelpers::effectiveType(tp)
-  def containsTypeVariable(tp: TypedAST.Type): Boolean =
-    TypeCheckingHelpers::containsTypeVariable(tp)
   def sameOrBoxed(expected: TypedAST.Type, actual: TypedAST.Type): Boolean =
     TypeCheckingHelpers::sameOrBoxed(bodyContext.table(), expected, actual)
   def isAssignableWithBoxing(expected: TypedAST.Type, actual: TypedAST.Type): Boolean =
@@ -148,8 +133,6 @@ public:
     OnionBoxingRules::boxedType(bodyContext.table(), bt)
   def unboxedType(tp: TypedAST.Type): TypedAST.BasicType =
     OnionBoxingRules::unboxedType(bodyContext.table(), tp)
-  def applied(raw: TypedAST.ClassType, args: TypedAST.Type[]): TypedAST.ClassType =
-    AppliedTypeViews::appliedType(raw, args)
   def isApplied(tp: TypedAST.Type): Boolean =
     (tp is TypedAST.AppliedClassType)
   def rawOf(tp: TypedAST.ClassType): TypedAST.ClassType {
@@ -171,14 +154,12 @@ public:
     (tp is TypedAST.TypeVariableType)
   def nullableInner(tp: TypedAST.Type): TypedAST.Type {
     if tp is TypedAST.NullableType { return (tp as TypedAST.NullableType).innerType() }
-    return CallParts::noType()
+    return Absent::noType()
   }
   def nullableUnwrap(tp: TypedAST.Type): TypedAST.Type =
     nullableInner(tp)
   def isVoid(tp: TypedAST.Type): Boolean =
     tp === TypedAST.BasicType::VOID
-  def voidType(): TypedAST.Type =
-    TypedAST.BasicType::VOID
   def terms(term: TypedAST.Term): TypedAST.Term[] {
     if term is TypedAST.Begin { return (term as TypedAST.Begin).terms() }
     val terms = new TypedAST.Term[1]
@@ -190,39 +171,15 @@ public:
     val pos = if term.location() != null { term.location() } else { at }
     return new TypedAST.ExpressionActionStatement(pos, term)
   }
-  def definitelyReturns(statement: TypedAST.ActionStatement): Boolean =
-    OnionTypingChecks::definitelyReturns(statement)
-  def block(statements: java.util.List[TypedAST.ActionStatement]): TypedAST.ActionStatement =
-    new TypedAST.StatementBlock(statements)
   def returnBlock(location: Location, value: TypedAST.Term): TypedAST.ActionStatement {
     val block = new TypedAST.ActionStatement[1]
     block[0] = new TypedAST.Return(value)
     return new TypedAST.StatementBlock(location, block)
   }
-  def returnStatement(location: Location, value: TypedAST.Term): TypedAST.ActionStatement =
-    new TypedAST.Return(location, value)
-  def returnValue(value: TypedAST.Term): TypedAST.ActionStatement =
-    new TypedAST.Return(value)
-  def nullValue(location: Location): TypedAST.Term =
-    new TypedAST.NullValue(location)
   def containsReturn(node: AST.Node): Boolean =
     new OnionAstScans().containsReturn(node)
   def elements(node: AST.BlockExpression): AST.Node[] =
     node.elementsList().toArray(new AST.Node[0])
   def arguments(node: AST.ClosureExpression): AST.Argument[] =
     node.argsList().toArray(new AST.Argument[0])
-  def INTERFACE_REQUIRED(): SemanticError =
-    SemanticError::valueOf("INTERFACE_REQUIRED")
-  def ILLEGAL_INHERITANCE(): SemanticError =
-    SemanticError::valueOf("ILLEGAL_INHERITANCE")
-  def LAMBDA_ARITY_MISMATCH(): SemanticError =
-    SemanticError::valueOf("LAMBDA_ARITY_MISMATCH")
-  def METHOD_NOT_FOUND(): SemanticError =
-    SemanticError::valueOf("METHOD_NOT_FOUND")
-  def INCOMPATIBLE_TYPE(): SemanticError =
-    SemanticError::valueOf("INCOMPATIBLE_TYPE")
-  def LAMBDA_PARAM_TYPE_REQUIRED(): SemanticError =
-    SemanticError::valueOf("LAMBDA_PARAM_TYPE_REQUIRED")
-  def DUPLICATE_LOCAL_VARIABLE(): SemanticError =
-    SemanticError::valueOf("DUPLICATE_LOCAL_VARIABLE")
 }

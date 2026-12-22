@@ -2,6 +2,9 @@ module onion.compiler.typing
 
 import {
   onion.compiler.AST
+  onion.compiler.Absent
+  onion.compiler.SemanticError
+  onion.compiler.SemanticErrorReporter
   onion.compiler.TypedAST
 }
 
@@ -9,10 +12,6 @@ import {
 final class AssignmentConversion(val host: BodyHost) {
 
   static def asType(value: Object): TypedAST.Type = value as TypedAST.Type
-  static def absent(): TypedAST.Term {
-    val missing: TypedAST.Term? = null
-    return missing as TypedAST.Term
-  }
 
   // Empty literals take their element types from the slot. Applied types are interned.
   def targetLiteral(expected: TypedAST.Type, term: TypedAST.Term): TypedAST.Term {
@@ -41,7 +40,7 @@ final class AssignmentConversion(val host: BodyHost) {
 
   def receiverIs(call: TypedAST.Call, name: String): Boolean {
     val found = host.table().loadOrNull(name)
-    return found != null && host.isAssignable(asType(found), call.target().`type`())
+    return found != null && TypedAST.TypeRules::isAssignable(asType(found), call.target().`type`())
   }
 
   // Each operation either returns an existing element or throws (#3071).
@@ -200,7 +199,7 @@ final class AssignmentConversion(val host: BodyHost) {
   def holdsElements(tp: TypedAST.Type): Boolean {
     foreach name in ["java.lang.Iterable", "java.util.Iterator", "java.util.Map", "java.util.Map" + "$" + "Entry"] {
       val holder = host.table().loadOrNull(name)
-      if holder != null && host.isAssignable(asType(holder), tp) { return true }
+      if holder != null && TypedAST.TypeRules::isAssignable(asType(holder), tp) { return true }
     }
     return false
   }
@@ -277,7 +276,7 @@ public:
   }
 
   def processAssignable(node: AST.Node, expected: TypedAST.Type, value: TypedAST.Term?, suppress: Boolean): TypedAST.Term {
-    if value == null { return absent() }
+    if value == null { return Absent::noTerm() }
     val term = targetLiteral(expected, value as TypedAST.Term)
     val actual = term.`type`()
     if actual.isBottomType() {
@@ -307,8 +306,8 @@ public:
       if host.isVoid(actual) {
         val items = new Object[1]
         items[0] = actual
-        host.report(host.IS_NOT_BOXABLE_TYPE(), node, items)
-        return absent()
+        host.report(SemanticError::IS_NOT_BOXABLE_TYPE, node, items)
+        return Absent::noTerm()
       }
       val wrapped = host.boxForSlot(term, expected)
       val tp = wrapped.`type`()
@@ -321,23 +320,23 @@ public:
       }
     }
     if actual.isNullType() && !expected.isBasicType() && !expected.isNullable() && !expected.isNullType() &&
-       !host.isBareNullableTypeVariable(expected) && !suppress {
+       !TypeRelations::isBareNullableTypeVariable(expected) && !suppress {
       host.warnNullToNonNullable(node.location(), expected.displayName())
     }
     if expected.isBasicType() && !actual.isBasicType() {
       if actual.isNullType() || host.isVoid(expected) {
         incompatible(node, expected, actual, null)
-        return absent()
+        return Absent::noTerm()
       }
       val target = expected as TypedAST.BasicType
-      if host.isAssignable(asType(host.boxedType(target)), actual) {
+      if TypedAST.TypeRules::isAssignable(asType(host.boxedType(target)), actual) {
         if !knownNonNullBoxed(term) { host.warnPlatformUnboxing(node.location(), actual.displayName(), target.displayName()) }
         return host.unboxing(term, target)
       }
     }
     if !AssignabilitySupport::fitsWithoutConversion(expected, actual, host.table()) {
       mismatch(node, expected, term)
-      return absent()
+      return Absent::noTerm()
     }
     return new TypedAST.AsInstanceOf(node.location(), term, expected)
   }
@@ -348,10 +347,10 @@ private:
     if target is TypedAST.NullableType { target = (target as TypedAST.NullableType).innerType() }
     val appliedFits = !(target is TypedAST.AppliedClassType) ||
       host.boxSupertypeAccepts(target as TypedAST.ClassType, (boxedType as Object) as TypedAST.ClassType)
-    if host.containsTypeVariable(expected) {
+    if TypeCheckingHelpers::containsTypeVariable(expected) {
       return AssignabilitySupport::structurallyAssignable(expected, boxedType, host.table(), false)
     }
-    return appliedFits && host.isAssignable(expected, boxedType)
+    return appliedFits && TypedAST.TypeRules::isAssignable(expected, boxedType)
   }
 
   def incompatible(node: AST.Node, expected: TypedAST.Type, actual: TypedAST.Type, hint: Object?): void {
@@ -361,7 +360,7 @@ private:
     items[0] = expected
     items[1] = actual
     if hint != null { items[2] = hint }
-    host.report(host.INCOMPATIBLE_TYPE(), node, items)
+    host.report(SemanticError::INCOMPATIBLE_TYPE, node, items)
   }
 
   static def result(tp: Object): TypedAST.Type? {
@@ -382,13 +381,13 @@ private:
     if actual is TypedAST.NullableType && nonNullArgument(expected) {
       val inner = (actual as TypedAST.NullableType).innerType()
       var fits = false
-      if host.containsTypeVariable(expected) { fits = AssignabilitySupport::structurallyAssignable(expected, inner, host.table(), false) }
+      if TypeCheckingHelpers::containsTypeVariable(expected) { fits = AssignabilitySupport::structurallyAssignable(expected, inner, host.table(), false) }
       else { fits = TypeRelations::isAssignableWithBoxing(expected, inner, host.table(), true) }
       if fits {
         val items = new Object[2]
         items[0] = actual.displayName()
         items[1] = "assignment"
-        host.report(host.NULLABLE_MEMBER_ACCESS(), node, items)
+        host.report(SemanticError::NULLABLE_MEMBER_ACCESS, node, items)
         return
       }
     }
@@ -400,14 +399,14 @@ private:
         val got = result(actual)
         if want != null && got != null {
           var hint: Object? = null
-          if isResult(want) && isResult(got) { hint = host.doBindErrorHint() }
+          if isResult(want) && isResult(got) { hint = SemanticErrorReporter::DoBindErrorTypeHint }
           incompatible(closure.body().elementsList().get(closure.body().elementsList().size() - 1) as AST.Node, want as TypedAST.Type, got as TypedAST.Type, hint)
           return
         }
       }
     }
     var hint: Object? = null
-    if expected == host.byteType() && OnionTypingChecks::isHexEndingInB(term) { hint = host.hexDigitBHint() }
+    if expected == TypedAST.BasicType::BYTE && OnionTypingChecks::isHexEndingInB(term) { hint = SemanticErrorReporter::HexDigitBHint }
     incompatible(node, expected, actual, hint)
   }
 }

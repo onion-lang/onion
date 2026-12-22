@@ -157,7 +157,6 @@ public:
     return boxingTiebreak(a1.expectedArgs(), a2.expectedArgs(), argTypes)
   }
 
-
   def mostSpecific(applicable0: ApplicableMethod[], relevant: Int[], argTypes: TypedAST.Type[]?): ApplicableMethod[] {
     // Java-style phasing: varargs only when no fixed-arity method applies.
     var anyFixed = false

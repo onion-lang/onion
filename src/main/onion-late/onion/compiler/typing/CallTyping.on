@@ -2,8 +2,10 @@ module onion.compiler.typing
 
 import {
   onion.compiler.AST
+  onion.compiler.Absent
   onion.compiler.LocalContext
   onion.compiler.Modifier
+  onion.compiler.SemanticError
   onion.compiler.TypedAST
   onion.compiler.Typing
   onion.compiler.typing.session.BodyTypingContext
@@ -90,14 +92,14 @@ public:
   /** A class literal denotes the raw class, even for a parameterized type. */
   def typeClassLiteral(node: AST.ClassLiteral): TypedAST.Term {
     val found: TypedAST.Type? = state.mapFrom(node.typeRef())
-    if found == null { return CallParts::noTerm() }
+    if found == null { return Absent::noTerm() }
     val target: Object = found
     if !(target is TypedAST.ClassType) {
       val items = new Object[2]
       items[0] = state.rootClass()
       items[1] = target
-      host.report(host.INCOMPATIBLE_TYPE(), node.typeRef(), items)
-      return CallParts::noTerm()
+      host.report(SemanticError::INCOMPATIBLE_TYPE, node.typeRef(), items)
+      return Absent::noTerm()
     }
     var raw = target as TypedAST.ClassType
     if target is TypedAST.AppliedClassType { raw = (target as TypedAST.AppliedClassType).raw() }

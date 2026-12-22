@@ -5,9 +5,12 @@ import {
   java.util.HashSet
   java.util.TreeSet
   onion.compiler.AST
+  onion.compiler.Items
   onion.compiler.LocalFrame
   onion.compiler.Modifier
+  onion.compiler.SemanticError
   onion.compiler.TypedAST
+  onion.compiler.generics.Erasure
 }
 
 /**
@@ -39,40 +42,6 @@ final class DuplicationRun {
   static def nameOf(x: Object): String = (x as TypedAST.Type).name()
   static def descriptor(tp: TypedAST.Type): String = DuplicationHost::descriptor(tp)
   static def asType(x: Object): TypedAST.Type = x as TypedAST.Type
-
-  static def items2(a: Object, b: Object): Object[] {
-    val items = new Object[2]
-    items[0] = a
-    items[1] = b
-    return items
-  }
-
-  static def items3(a: Object, b: Object, c: Object): Object[] {
-    val items = new Object[3]
-    items[0] = a
-    items[1] = b
-    items[2] = c
-    return items
-  }
-
-  static def items4(a: Object, b: Object, c: Object, d: Object): Object[] {
-    val items = new Object[4]
-    items[0] = a
-    items[1] = b
-    items[2] = c
-    items[3] = d
-    return items
-  }
-
-  static def items5(a: Object, b: Object, c: Object, d: Object, e: Object): Object[] {
-    val items = new Object[5]
-    items[0] = a
-    items[1] = b
-    items[2] = c
-    items[3] = d
-    items[4] = e
-    return items
-  }
 
   /** The members of a declaration's sections: the default one first, if any. */
   static def membersOf(defaultSection: AST.AccessSection?, sections: java.util.List[AST.AccessSection]): java.util.List[AST.MemberDeclaration] {
@@ -115,7 +84,7 @@ final class DuplicationRun {
 
   def registerField(node: AST.Node, field: TypedAST.FieldDefinition): void {
     if seenFields.contains(field) {
-      host.report(host.DUPLICATE_FIELD(), node, items2(field.affiliation(), field.name()))
+      host.report(SemanticError::DUPLICATE_FIELD, node, Items::of(field.affiliation(), field.name()))
     } else {
       seenFields.add(field)
     }
@@ -139,13 +108,13 @@ final class DuplicationRun {
   def registerMethod(node: AST.Node, method: TypedAST.MethodDefinition): void {
     val componentType: Object = if method.arguments().length == 0 { recordComponents.get(method.name()) } else { null }
     if componentType != null {
-      host.report(host.DUPLICATE_METHOD(), node, items4(method.affiliation(), method.name(), method.arguments(),
+      host.report(SemanticError::DUPLICATE_METHOD, node, Items::of(method.affiliation(), method.name(), method.arguments(),
         host.accessorRedefined(componentType as TypedAST.Type)))
     } else if clashesWithGeneratedObjectMethod(method) {
-      host.report(host.DUPLICATE_METHOD(), node, items4(method.affiliation(), method.name(), method.arguments(),
+      host.report(SemanticError::DUPLICATE_METHOD, node, Items::of(method.affiliation(), method.name(), method.arguments(),
         host.objectMethodClash(Modifier::isStatic(method.modifier()))))
     } else if seenMethods.contains(method) {
-      host.report(host.DUPLICATE_METHOD(), node, items3(method.affiliation(), method.name(), method.arguments()))
+      host.report(SemanticError::DUPLICATE_METHOD, node, Items::of(method.affiliation(), method.name(), method.arguments()))
     } else {
       seenMethods.add(method)
     }
@@ -153,20 +122,20 @@ final class DuplicationRun {
 
   def registerConstructor(node: AST.Node, ctor: TypedAST.ConstructorDefinition): void {
     if seenConstructors.contains(ctor) {
-      host.report(host.DUPLICATE_CONSTRUCTOR(), node, items2(ctor.affiliation(), ctor.getArgs()))
+      host.report(SemanticError::DUPLICATE_CONSTRUCTOR, node, Items::of(ctor.affiliation(), ctor.getArgs()))
       return
     }
     seenConstructors.add(ctor)
     val desc = host.erasedConstructorDescriptor(ctor)
     if !seenConstructorErasures.add(desc) {
-      host.report(host.ERASURE_SIGNATURE_COLLISION(), node, items3(ctor.affiliation(), "this", desc))
+      host.report(SemanticError::ERASURE_SIGNATURE_COLLISION, node, Items::of(ctor.affiliation(), "this", desc))
     }
   }
 
   def registerErasure(seen: HashSet[String], node: AST.Node, method: TypedAST.Method, owner: TypedAST.Type): void {
     val key = host.erasedSignatureKey(method)
     if !seen.add(key[0] + " " + key[1]) {
-      host.report(host.ERASURE_SIGNATURE_COLLISION(), node, items3(owner, key[0], key[1]))
+      host.report(SemanticError::ERASURE_SIGNATURE_COLLISION, node, Items::of(owner, key[0], key[1]))
     }
   }
 
@@ -193,7 +162,7 @@ final class DuplicationRun {
     if seenGlobalVariables.contains(field) {
       val items = new Object[1]
       items[0] = field.name()
-      host.report(host.DUPLICATE_GLOBAL_VARIABLE(), node, items)
+      host.report(SemanticError::DUPLICATE_GLOBAL_VARIABLE, node, items)
     } else {
       seenGlobalVariables.add(field)
     }
@@ -204,7 +173,7 @@ final class DuplicationRun {
     if !(kernel is TypedAST.MethodDefinition) { return }
     val method = kernel as TypedAST.MethodDefinition
     if seenFunctions.contains(method) {
-      host.report(host.DUPLICATE_FUNCTION(), node, items2(method.name(), method.arguments()))
+      host.report(SemanticError::DUPLICATE_FUNCTION, node, Items::of(method.name(), method.arguments()))
     } else {
       seenFunctions.add(method)
       registerErasure(seenFunctionErasures, node, method, asType(method.affiliation()))
@@ -292,7 +261,7 @@ final class DuplicationRun {
       if iface is TypedAST.AppliedClassType && nameOf((iface as TypedAST.AppliedClassType).raw()) == traitName {
         val applied = iface as TypedAST.AppliedClassType
         if typeArg == null || applied.typeArguments().length == 0 { return true }
-        if host.typeArgumentName(applied.typeArguments()[0]) == typeArg { return true }
+        if OnionTypingChecks::typeArgumentName(applied.typeArguments()[0]) == typeArg { return true }
       } else if nameOf(iface) == traitName {
         return true
       }
@@ -315,7 +284,7 @@ final class DuplicationRun {
     if traitType is TypedAST.AppliedClassType {
       val applied = traitType as TypedAST.AppliedClassType
       traitRaw = applied.raw()
-      if applied.typeArguments().length > 0 { typeArg = host.typeArgumentName(applied.typeArguments()[0]) }
+      if applied.typeArguments().length > 0 { typeArg = OnionTypingChecks::typeArgumentName(applied.typeArguments()[0]) }
     }
     // Keyed on the type argument's full name: `Show[a.Foo]` and `Show[b.Foo]` are two
     // instances even though both lower to `Show$$Foo`.
@@ -323,7 +292,7 @@ final class DuplicationRun {
     if host.hasTraitInstance(nameOf(traitRaw), typeKey) || shippedInstanceExists(traitRaw, node.name(), typeArg) {
       val items = new Object[1]
       items[0] = host.displayName(asType(traitType))
-      host.report(host.DUPLICATE_TRAIT_INSTANCE(), node, items)
+      host.report(SemanticError::DUPLICATE_TRAIT_INSTANCE, node, items)
     } else {
       host.putTraitInstance(nameOf(traitRaw), typeKey, nameOf(clazz))
     }
@@ -360,15 +329,15 @@ final class DuplicationRun {
     foreach arg in node.argsList() {
       val name = arg.name()
       if seen.contains(name) {
-        host.report(host.DUPLICATE_RECORD_COMPONENT(), arg, items2(clazz, name))
+        host.report(SemanticError::DUPLICATE_RECORD_COMPONENT, arg, Items::of(clazz, name))
       } else {
         seen.add(name)
         val field: TypedAST.FieldRef? = clazz.field(name)
         if clashesWithGeneratedMethod(name, field) {
-          host.report(host.DUPLICATE_METHOD(), arg, items4(clazz, name, new TypedAST.Type[0],
+          host.report(SemanticError::DUPLICATE_METHOD, arg, Items::of(clazz, name, new TypedAST.Type[0],
             host.componentClash((field as TypedAST.FieldRef).`type`(), name == "getClass", false)))
         } else if field != null && (name == "hashCode" || name == "toString" || name == "getClass") {
-          host.report(host.DUPLICATE_METHOD(), arg, items4(clazz, name, new TypedAST.Type[0],
+          host.report(SemanticError::DUPLICATE_METHOD, arg, Items::of(clazz, name, new TypedAST.Type[0],
             host.componentClash((field as TypedAST.FieldRef).`type`(), false, true)))
         }
       }
@@ -380,7 +349,7 @@ final class DuplicationRun {
     if !(kernel is TypedAST.MethodDefinition) { return }
     val method = kernel as TypedAST.MethodDefinition
     if seenMethods.contains(method) {
-      host.report(host.DUPLICATE_GENERATED_METHOD(), node, items3(method.affiliation(), generatedMethodLabel(method.name()), method.arguments()))
+      host.report(SemanticError::DUPLICATE_GENERATED_METHOD, node, Items::of(method.affiliation(), generatedMethodLabel(method.name()), method.arguments()))
     } else {
       seenMethods.add(method)
     }
@@ -425,7 +394,7 @@ final class DuplicationRun {
       if found is TypedAST.ExtensionMethodDefinition {
         val method = found as TypedAST.ExtensionMethodDefinition
         if seenMethods.contains(method) {
-          host.report(host.DUPLICATE_EXTENSION_METHOD(), methodNode, items3(method.receiverType(), method.name(), method.arguments()))
+          host.report(SemanticError::DUPLICATE_EXTENSION_METHOD, methodNode, Items::of(method.receiverType(), method.name(), method.arguments()))
         } else {
           seenMethods.add(method)
           registerErasure(seenExtensionErasures, methodNode, method, method.receiverType())
@@ -515,7 +484,6 @@ final class DuplicationAccess {
   val checks: OnionDuplicationChecks
   val checkerHost: DuplicationHost
   val unitContext: onion.compiler.typing.session.TypingUnitContext
-  static def error(name: String): onion.compiler.SemanticError = onion.compiler.SemanticError::valueOf(name)
 public:
   def this(typing: onion.compiler.Typing, unitContext: onion.compiler.typing.session.TypingUnitContext) {
     this.typing = typing
@@ -562,7 +530,6 @@ public:
   def displayName(tp: TypedAST.Type): String = tp.displayName()
   def interfaceMethods(tp: TypedAST.ClassType): TypedAST.Method[] =
     onion.compiler.toolbox.Classes::getInterfaceMethods(tp).toArray(new TypedAST.Method[0])
-  def typeArgumentName(tp: TypedAST.Type): String = OnionTypingChecks::typeArgumentName(tp)
   def hasTraitInstance(traitName: String, typeKey: String): Boolean =
     typing.traitInstances().containsKey(new onion.compiler.Typing.InstanceKey(traitName, typeKey))
   def putTraitInstance(traitName: String, typeKey: String, className: String): void {
@@ -572,7 +539,7 @@ public:
     ExtensionShadowCheck::check(typing, node, method)
   }
 
-  def erasedConstructorDescriptor(ctor: TypedAST.ConstructorRef): String = DuplicationHost::methodDescriptor(TypedAST.BasicType::VOID, ctor.getArgs())
+  def erasedConstructorDescriptor(ctor: TypedAST.ConstructorRef): String = Erasure::methodDescriptor(TypedAST.BasicType::VOID, ctor.getArgs())
   /** A method's name and erased descriptor, the key two JVM methods collide on. */
   def erasedSignatureKey(method: TypedAST.Method): String[] {
     val key = DuplicationHost::erasedSignatureKey(method)
@@ -641,15 +608,4 @@ public:
   def objectMethodClash(isStatic: Boolean): Object = new onion.compiler.SemanticErrorReporter.RecordObjectMethodClash(isStatic)
   def componentClash(componentType: TypedAST.Type, overridesFinal: Boolean, otherReturnType: Boolean): Object =
     new onion.compiler.SemanticErrorReporter.RecordComponentClash(componentType, overridesFinal, otherReturnType)
-
-  def DUPLICATE_FIELD(): onion.compiler.SemanticError = error("DUPLICATE_FIELD")
-  def DUPLICATE_METHOD(): onion.compiler.SemanticError = error("DUPLICATE_METHOD")
-  def DUPLICATE_CONSTRUCTOR(): onion.compiler.SemanticError = error("DUPLICATE_CONSTRUCTOR")
-  def ERASURE_SIGNATURE_COLLISION(): onion.compiler.SemanticError = error("ERASURE_SIGNATURE_COLLISION")
-  def DUPLICATE_GLOBAL_VARIABLE(): onion.compiler.SemanticError = error("DUPLICATE_GLOBAL_VARIABLE")
-  def DUPLICATE_FUNCTION(): onion.compiler.SemanticError = error("DUPLICATE_FUNCTION")
-  def DUPLICATE_TRAIT_INSTANCE(): onion.compiler.SemanticError = error("DUPLICATE_TRAIT_INSTANCE")
-  def DUPLICATE_RECORD_COMPONENT(): onion.compiler.SemanticError = error("DUPLICATE_RECORD_COMPONENT")
-  def DUPLICATE_GENERATED_METHOD(): onion.compiler.SemanticError = error("DUPLICATE_GENERATED_METHOD")
-  def DUPLICATE_EXTENSION_METHOD(): onion.compiler.SemanticError = error("DUPLICATE_EXTENSION_METHOD")
 }

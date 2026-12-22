@@ -4,6 +4,7 @@ import {
   java.util.IdentityHashMap
   java.util.TreeSet
   onion.compiler.AST
+  onion.compiler.Absent
   onion.compiler.LocalContext
   onion.compiler.TypedAST
 }
@@ -30,10 +31,6 @@ final class OnionSafeNavigations {
   static def isNullable(x: Object): Boolean = x is TypedAST.NullableType
   static def isBasic(x: Object): Boolean = x is TypedAST.BasicType
   static def isObjectType(x: Object): Boolean = x is TypedAST.ObjectType
-  static def none(): TypedAST.Term {
-    val absent: TypedAST.Term? = null
-    return absent as TypedAST.Term
-  }
   /** `t` without its `?`. */
   static def nonNull(t: TypedAST.Type?): TypedAST.Type? {
     if t != null && isNullable(t) { return (t as TypedAST.NullableType).innerType() }
@@ -43,8 +40,8 @@ final class OnionSafeNavigations {
 
   def buildResolved(node: AST.SafeMemberSelection, receiver: TypedAST.Term, r: ResolvedMemberSelection): TypedAST.Term {
     if host.isArrayLengthSelection(r) { return host.safeArrayLength(node.location(), receiver) }
-    if r is ResolvedFieldSelection { return host.safeFieldAccess(node.location(), receiver, (r as ResolvedFieldSelection).field()) }
-    return host.safeCall(node.location(), receiver, (r as ResolvedGetterSelection).method(), new TypedAST.Term[0])
+    if r is ResolvedFieldSelection { return new TypedAST.SafeFieldAccess(node.location(), receiver, (r as ResolvedFieldSelection).field()) }
+    return new TypedAST.SafeCall(node.location(), receiver, (r as ResolvedGetterSelection).method(), new TypedAST.Term[0])
   }
 
   def plainCall(node: AST.SafeMethodCall): AST.MethodCall {
@@ -74,17 +71,17 @@ final class OnionSafeNavigations {
     if plain is TypedAST.AsInstanceOf {
       val cast = plain as TypedAST.AsInstanceOf
       val safe: TypedAST.Term? = asSafeCall(node, target, cast.target())
-      if safe == null { return none() }
+      if safe == null { return Absent::noTerm() }
       val s = safe as TypedAST.Term
       // As for the eager path: the result stays nullable, and a primitive is not unboxed.
       val destination = cast.destination()
-      if isNullable(destination) || destination.isNullType() { return host.withCast(s, destination) }
+      if isNullable(destination) || destination.isNullType() { return TypeSubst::withCast(s, destination) }
       if isBasic(destination) { return s }
-      return host.withCast(s, host.nullableOf(destination))
+      return TypeSubst::withCast(s, TypedAST.NullableType::of(destination))
     }
     if plain is TypedAST.Call {
       val call = plain as TypedAST.Call
-      return host.safeCall(node.location(), target, call.method(), call.parameters())
+      return new TypedAST.SafeCall(node.location(), target, call.method(), call.parameters())
     }
     if plain is TypedAST.CallStatic && (plain as TypedAST.CallStatic).parameters().length > 0 {
       // An extension method: its static's first parameter is the receiver.
@@ -92,7 +89,7 @@ final class OnionSafeNavigations {
     }
     // No other shape comes back from an instance call: say so rather than miscompile.
     host.reportMethodNotFound(node, target.`type`(), node.name())
-    return none()
+    return Absent::noTerm()
   }
 
   def typeSafeMethodCallOnObject(node: AST.SafeMethodCall, target: TypedAST.Term, targetType: TypedAST.ObjectType,
@@ -117,11 +114,11 @@ final class OnionSafeNavigations {
       return host.tryExtensionMethodCallForSafeNav(node, target, targetType, params, context, typeSlot(expected))
     }
     val found: TypedAST.Method? = host.selectSingleMethod(node, targetType, name, methods, params)
-    if found == null { return none() }
+    if found == null { return Absent::noTerm() }
     val method = found as TypedAST.Method
     if host.isStatic(method) {
       host.reportIllegalMethodCall(node, method, name)
-      return none()
+      return Absent::noTerm()
     }
     return host.buildSafeCall(node, target, targetType, method, params, context, typeSlot(expected))
   }
@@ -139,12 +136,12 @@ final class OnionSafeNavigations {
         host.tryExtensionMethodCallWithNamedArgsForSafeNav(node, target, targetType, context, typeSlot(expected))
       if viaExtension != null { return (viaExtension as TypedAST.Term[])[0] }
       host.reportMethodNotFound(node, targetType, node.name())
-      return none()
+      return Absent::noTerm()
     }
 
     val pretyped = new IdentityHashMap[AST.Expression, TypedAST.Term]()
     val selection: Object? = host.selectNamedArgumentMethod(node, candidates, targetType, context, pretyped)
-    if selection == null { return none() }
+    if selection == null { return Absent::noTerm() }
     val chosen: TypedAST.Method? = host.selectedMethod(selection as Object)
     if chosen == null {
       val pair: TypedAST.Method[]? = host.ambiguousMethods(selection as Object)
@@ -154,13 +151,13 @@ final class OnionSafeNavigations {
       } else {
         host.reportNoNamedMatch(node, candidates, targetType)
       }
-      return none()
+      return Absent::noTerm()
     }
     val method = chosen as TypedAST.Method
     if !host.isAccessibleThrough(method, target.`type`()) {
       // E0013, not IllegalAccessError at run time (#2916).
       host.reportMethodNotAccessible(node, method)
-      return none()
+      return Absent::noTerm()
     }
     return host.buildNamedSafeCall(node, target, targetType, method, context, typeSlot(expected), pretyped)
   }
@@ -173,10 +170,10 @@ public:
 
   def typeSafeMemberSelection(node: AST.SafeMemberSelection, context: LocalContext): TypedAST.Term {
     val typedTarget: TypedAST.Term? = host.typed(node.target(), context)
-    if typedTarget == null { return none() }
+    if typedTarget == null { return Absent::noTerm() }
     val resolvedTarget: ResolvedMemberSelectionTarget? =
       host.normalizeSafeMemberSelectionTarget(node, typedTarget as TypedAST.Term)
-    if resolvedTarget == null { return none() }
+    if resolvedTarget == null { return Absent::noTerm() }
     val resolved = resolvedTarget as ResolvedMemberSelectionTarget
     val receiver = resolved.term()
     val receiverType = resolved.targetType()
@@ -188,20 +185,20 @@ public:
       // A static getter reached through `?.` is the error `c?.greet()` is (#2298).
       if found is ResolvedGetterSelection && host.isStatic((found as ResolvedGetterSelection).method()) {
         host.reportIllegalMethodCall(node, (found as ResolvedGetterSelection).method(), node.name())
-        return none()
+        return Absent::noTerm()
       }
       return buildResolved(node, receiver, found)
     }
     val viaExtension: TypedAST.Term? = host.tryZeroArgExtensionAccessForSafeNav(node, node.name(), receiver, receiverType, context)
     if viaExtension != null { return viaExtension as TypedAST.Term }
     val reported: ResolvedMemberSelection? = host.resolveMemberSelection(node, receiverType, node.name(), true)
-    if reported == null { return none() }
+    if reported == null { return Absent::noTerm() }
     return buildResolved(node, receiver, reported as ResolvedMemberSelection)
   }
 
   def typeSafeMethodCall(node: AST.SafeMethodCall, context: LocalContext, expected: TypedAST.Type): TypedAST.Term {
     val typedTarget: TypedAST.Term? = host.typed(node.target(), context)
-    if typedTarget == null { return none() }
+    if typedTarget == null { return Absent::noTerm() }
     val target = typedTarget as TypedAST.Term
     val wanted: TypedAST.Type? = expected
 
@@ -211,18 +208,18 @@ public:
       val view: TypedAST.ObjectType? = lambdaReceiverView(target)
       if view != null {
         val viewType = view as TypedAST.ObjectType
-        val viewTerm = host.castTerm(node.target().location(), target, asType(viewType))
+        val viewTerm = new TypedAST.AsInstanceOf(node.target().location(), target, asType(viewType))
         val plain: TypedAST.Term? =
           host.typeMethodCallOnObject(plainCall(node), viewTerm, viewType, context, typeSlot(nonNull(wanted)))
-        if plain == null { return none() }
+        if plain == null { return Absent::noTerm() }
         return asSafeCall(node, target, plain as TypedAST.Term)
       }
     }
 
     val params: TypedAST.Term[]? = host.typedArguments(node, context)
-    if params == null { return none() }
+    if params == null { return Absent::noTerm() }
     val resolvedTarget: ResolvedMethodTarget? = host.normalizeSafeMethodCallTarget(node, target)
-    if resolvedTarget == null { return none() }
+    if resolvedTarget == null { return Absent::noTerm() }
     val resolved = resolvedTarget as ResolvedMethodTarget
     return typeSafeMethodCallOnObject(node, resolved.term(), resolved.targetType(), params as TypedAST.Term[], context, wanted)
   }

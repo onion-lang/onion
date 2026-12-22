@@ -3,8 +3,11 @@ module onion.compiler.typing
 import {
   java.util.Objects
   onion.compiler.AST
+  onion.compiler.Absent
   onion.compiler.ClosureLocalBinding
+  onion.compiler.Items
   onion.compiler.LocalContext
+  onion.compiler.SemanticError
   onion.compiler.TypedAST
 }
 
@@ -18,32 +21,20 @@ import {
 final class OnionPatternEquals {
   val host: PatternHost
 
-  static def none(): TypedAST.Term {
-    val absent: TypedAST.Term? = null
-    return absent as TypedAST.Term
-  }
-
-  static def two(a: Object, b: Object): Object[] {
-    val xs = new Object[2]
-    xs[0] = a
-    xs[1] = b
-    return xs
-  }
-
   /** A primitive pattern widened to the scrutinee's type, a reference one seen as Object. */
   def normalize(term: TypedAST.Term, expected: TypedAST.Type): TypedAST.Term {
     var normalized = term
     if normalized.isBasicType() && !Objects::equals(normalized.`type`(), expected) {
-      normalized = host.cast(normalized, expected)
+      normalized = new TypedAST.AsInstanceOf(normalized, expected)
     }
     if normalized.isReferenceType() && !Objects::equals(normalized.`type`(), host.rootClass()) {
-      normalized = host.cast(normalized, host.rootClass() as Object as TypedAST.Type)
+      normalized = new TypedAST.AsInstanceOf(normalized, host.rootClass() as Object as TypedAST.Type)
     }
     return normalized
   }
 
   def equalsChain(expressions: TypedAST.Term[], bind: ClosureLocalBinding): TypedAST.Term {
-    val ref = host.refLocal(bind)
+    val ref = new TypedAST.RefLocal(bind)
     var node: TypedAST.Term =
       if expressions[0].isReferenceType() { host.equalsRef(ref, expressions[0]) }
       else { host.equalTo(ref, expressions[0]) }
@@ -68,14 +59,14 @@ public:
       } else {
         val e = expression as TypedAST.Term
         expressions[i] = e
-        if !host.isAssignable(typeRef, e.`type`()) {
-          host.report(host.INCOMPATIBLE_TYPE(), nodes[i], two(typeRef, e.`type`()))
+        if !TypedAST.TypeRules::isAssignable(typeRef, e.`type`()) {
+          host.report(SemanticError::INCOMPATIBLE_TYPE, nodes[i], Items::of(typeRef, e.`type`()))
           error = true
         } else {
           expressions[i] = normalize(e, typeRef)
         }
       }
     }
-    return if error { none() } else { equalsChain(expressions, bind) }
+    return if error { Absent::noTerm() } else { equalsChain(expressions, bind) }
   }
 }

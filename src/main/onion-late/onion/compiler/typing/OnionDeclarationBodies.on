@@ -11,6 +11,7 @@ import {
   java.util.Set
   onion.compiler.AST
   onion.compiler.Location
+  onion.compiler.SemanticError
   onion.compiler.TypedAST
 }
 
@@ -192,13 +193,13 @@ final class OnionDeclarationBodies {
     val matched = superClass.findConstructor(new TypedAST.Term[0])
     if matched.length == 0 {
       host.reportNoSuperConstructor(node, superClass)
-    } else if matched.length == 1 && !host.isAccessible(matched[0], definition) {
+    } else if matched.length == 1 && !MemberAccess::isMemberAccessible(matched[0], definition) {
       val items = new Object[4]
       items[0] = matched[0].affiliation()
       items[1] = "new"
       items[2] = matched[0].getArgs()
       items[3] = definition
-      host.report(host.METHOD_NOT_ACCESSIBLE(), node, items)
+      host.report(SemanticError::METHOD_NOT_ACCESSIBLE, node, items)
     }
   }
 
@@ -256,7 +257,7 @@ final class OnionDeclarationBodies {
         val items = new Object[2]
         items[0] = definition
         items[1] = onCycle.getArgs()
-        host.report(host.CONSTRUCTOR_DELEGATION_CYCLE(), anchor, items)
+        host.report(SemanticError::CONSTRUCTOR_DELEGATION_CYCLE, anchor, items)
       }
       cleared.addAll(path)
     }
@@ -289,7 +290,7 @@ final class OnionDeclarationBodies {
           val items = new Object[2]
           items[0] = definition
           items[1] = primaryArguments(host, node)
-          host.report(host.SECONDARY_CONSTRUCTOR_MUST_DELEGATE(), ctor, items)
+          host.report(SemanticError::SECONDARY_CONSTRUCTOR_MUST_DELEGATE, ctor, items)
         } else {
           host.processConstructor(ctor)
         }
@@ -577,7 +578,6 @@ public:
 final class DeclarationBodyAccess {
   val typing: onion.compiler.Typing
   val unitContext: onion.compiler.typing.session.TypingUnitContext
-  static def error(name: String): onion.compiler.SemanticError = onion.compiler.SemanticError::valueOf(name)
   static def strings(xs: java.util.List[String]): String[] {
     val out = new String[xs.size()]
     for var i: Int = 0; i < xs.size(); i++ { out[i] = xs.get(i) }
@@ -690,14 +690,13 @@ public:
     definition.setPrimaryParameterNames(new java.util.LinkedHashSet[String](names))
   }
   def constructorsOf(tp: TypedAST.ClassType): TypedAST.ConstructorRef[] = tp.constructors()
-  def isAccessible(ctor: TypedAST.ConstructorRef, from: TypedAST.ClassDefinition): Boolean = MemberAccess::isMemberAccessible(ctor, from)
   /** E0021 for the implicit `super()`, with the parent's constructors as the message lists them. */
   def reportNoSuperConstructor(node: AST.Node, parent: TypedAST.ClassType): void {
     val items = new Object[3]
     items[0] = parent
     items[1] = new TypedAST.Type[0]
     items[2] = parent.constructors()
-    support.bodyContext().report(error("CONSTRUCTOR_NOT_FOUND"), node, items)
+    support.bodyContext().report(SemanticError::CONSTRUCTOR_NOT_FOUND, node, items)
   }
   def report(e: onion.compiler.SemanticError, node: AST.Node, items: Object[]): void {
     support.bodyContext().report(e, node, items)
@@ -755,8 +754,4 @@ public:
     }
     return strings(out)
   }
-
-  def CONSTRUCTOR_DELEGATION_CYCLE(): onion.compiler.SemanticError = error("CONSTRUCTOR_DELEGATION_CYCLE")
-  def METHOD_NOT_ACCESSIBLE(): onion.compiler.SemanticError = error("METHOD_NOT_ACCESSIBLE")
-  def SECONDARY_CONSTRUCTOR_MUST_DELEGATE(): onion.compiler.SemanticError = error("SECONDARY_CONSTRUCTOR_MUST_DELEGATE")
 }

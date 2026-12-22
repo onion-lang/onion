@@ -2,8 +2,12 @@ module onion.compiler.typing
 
 import {
   onion.compiler.AST
+  onion.compiler.Absent
+  onion.compiler.Items
   onion.compiler.LocalContext
   onion.compiler.Modifier
+  onion.compiler.SemanticError
+  onion.compiler.SemanticErrorReporter
   onion.compiler.TypedAST
 }
 
@@ -34,22 +38,6 @@ final class OnionCasts {
   static def isArray(x: Object): Boolean = x is TypedAST.ArrayType
   static def array(x: Object): TypedAST.ArrayType = x as TypedAST.ArrayType
   static def nameOf(x: Object): String = (x as TypedAST.Type).name()
-  static def none(): TypedAST.Term {
-    val absent: TypedAST.Term? = null
-    return absent as TypedAST.Term
-  }
-  static def items(a: Object, b: Object, c: Object): Object[] {
-    val xs = new Object[3]
-    xs[0] = a
-    xs[1] = b
-    xs[2] = c
-    return xs
-  }
-  static def item(a: Object): Object[] {
-    val xs = new Object[1]
-    xs[0] = a
-    return xs
-  }
 
   def boxed(bt: TypedAST.BasicType): TypedAST.ClassType = host.boxedType(bt)
 
@@ -154,14 +142,14 @@ final class OnionCasts {
 
   def castClosure(node: AST.Cast, context: LocalContext): TypedAST.Term {
     val destination0 = typeWithMapper(node.to())
-    if destination0 == null { return none() }
+    if destination0 == null { return Absent::noTerm() }
     val destination = destination0 as TypedAST.Type
     val term0: TypedAST.Term? = host.typed(node.src(), context, destination)
-    if term0 == null { return none() }
+    if term0 == null { return Absent::noTerm() }
     val term = term0 as TypedAST.Term
     if !isValidCast(term.`type`(), destination) {
-      host.report(host.INCOMPATIBLE_TYPE(), node, items(destination, term.`type`(), host.castSource(null, false)))
-      return none()
+      host.report(SemanticError::INCOMPATIBLE_TYPE, node, Items::of(destination, term.`type`(), new SemanticErrorReporter.CastSource(null, false)))
+      return Absent::noTerm()
     }
     return new TypedAST.AsInstanceOf(term, destination)
   }
@@ -256,15 +244,15 @@ public:
     // A lambda takes its type from the cast's destination (SAM conversion).
     if node.src() is AST.ClosureExpression { return castClosure(node, context) }
     val term0: TypedAST.Term? = host.typed(node.src(), context, null)
-    if term0 == null { return none() }
+    if term0 == null { return Absent::noTerm() }
     val term = term0 as TypedAST.Term
     val destination0 = typeWithMapper(node.to())
-    if destination0 == null { return none() }
+    if destination0 == null { return Absent::noTerm() }
     val destination = destination0 as TypedAST.Type
     if host.isVoid(term.`type`()) {
       // A void call has no value to cast (#2891).
-      host.report(host.IS_NOT_BOXABLE_TYPE(), node.src(), item(term.`type`()))
-      return none()
+      host.report(SemanticError::IS_NOT_BOXABLE_TYPE, node.src(), Items::of(term.`type`()))
+      return Absent::noTerm()
     }
     if !isValidCast(term.`type`(), destination) {
       // `!!` cannot fix a rejected nullable cast: report the non-null type (#2309, #2388).
@@ -276,8 +264,8 @@ public:
       }
       val src = node.src()
       val name: String? = if src is AST.Id { (src as AST.Id).name() } else { null }
-      host.report(host.INCOMPATIBLE_TYPE(), node, items(destination, reported, host.castSource(name as String, nullable)))
-      return none()
+      host.report(SemanticError::INCOMPATIBLE_TYPE, node, Items::of(destination, reported, new SemanticErrorReporter.CastSource(name as String, nullable)))
+      return Absent::noTerm()
     }
     // An empty `[]` or `[:]` takes no element type on trust, so it does not warn.
     val src = node.src()
@@ -292,14 +280,14 @@ public:
 
   def typeIsInstance(node: AST.IsInstance, context: LocalContext): TypedAST.Term {
     val target0: TypedAST.Term? = host.typed(node.target(), context, null)
-    if target0 == null { return none() }
+    if target0 == null { return Absent::noTerm() }
     val target = target0 as TypedAST.Term
     val destination0 = typeWithMapper(node.typeRef())
-    if destination0 == null { return none() }
+    if destination0 == null { return Absent::noTerm() }
     if host.isVoid(target.`type`()) {
       // A void call leaves nothing on the stack to test.
-      host.report(host.IS_NOT_BOXABLE_TYPE(), node.target(), item(target.`type`()))
-      return none()
+      host.report(SemanticError::IS_NOT_BOXABLE_TYPE, node.target(), Items::of(target.`type`()))
+      return Absent::noTerm()
     }
     // `instanceof` tests a reference; a primitive operand is tested boxed.
     return new TypedAST.InstanceOf(host.asReference(target), destination0 as TypedAST.Type)
@@ -307,7 +295,7 @@ public:
 
   def typeNotNullAssertion(node: AST.NotNullAssertion, context: LocalContext): TypedAST.Term {
     val target0: TypedAST.Term? = host.typed(node.term(), context, null)
-    if target0 == null { return none() }
+    if target0 == null { return Absent::noTerm() }
     val target = target0 as TypedAST.Term
     val t = target.`type`()
     if isNullable(t) { return new TypedAST.NonNullAssert(target, inner(t)) }

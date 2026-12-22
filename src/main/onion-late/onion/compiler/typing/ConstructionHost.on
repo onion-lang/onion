@@ -4,9 +4,7 @@ import {
   onion.compiler.AST
   onion.compiler.LocalContext
   onion.compiler.Location
-  onion.compiler.Modifier
   onion.compiler.SemanticError
-  onion.compiler.SemanticErrorReporter
   onion.compiler.TypedAST
   onion.compiler.Typing
   onion.compiler.toolbox.OnionBoxingRules
@@ -34,8 +32,6 @@ public:
     bodyContext.definition()
   def typedQuietly(node: AST.Expression, context: LocalContext, expected: TypedAST.Type): TypedAST.Term =
     typing.withSuppressedReporting(() -> body.typed(node, context, expected)) as TypedAST.Term
-  def wildcardsAtBounds(formal: TypedAST.Type): TypedAST.Type =
-    TypeCheckingHelpers::wildcardsAtBounds(formal)
   def substitutedFormals(typeRef: TypedAST.ClassType, c: TypedAST.ConstructorRef): TypedAST.Type[] {
     val subst = TypeSubstitution::classSubstitution(typeRef)
     val args = c.getArgs()
@@ -55,8 +51,6 @@ public:
     (c is TypedAST.ConstructorDefinition)
   def findConstructorWhere(typeRef: TypedAST.ClassType, params: TypedAST.Term[], fits: java.util.function.BiPredicate[TypedAST.ConstructorRef, TypedAST.Term[]]): TypedAST.ConstructorRef[] =
     typeRef.findConstructor(params, (c: TypedAST.ConstructorRef) -> fits.test(c, params))
-  def appliedConstructor(ctor: TypedAST.ConstructorRef, applied: TypedAST.ClassType, vararg: Boolean): TypedAST.ConstructorRef =
-    new AppliedConstructor(ctor, applied, vararg)
   def isConstructorAccessibleByNew(c: TypedAST.ConstructorRef): Boolean =
     MemberAccess::isConstructorAccessibleByNew(c, bodyContext.definition())
   def isAssignableWithBoxing(target: TypedAST.Type, source: TypedAST.Type): Boolean =
@@ -65,21 +59,12 @@ public:
     TypeRelations::isConstructorArgAssignable(target, source, bodyContext.table())
   def typeVariableSlotFits(slot: TypedAST.Type, arg: TypedAST.Term): Boolean =
     AssignabilitySupport::typeVariableSlotFits(slot, arg, bodyContext.table())
-  def isBareNullableTypeVariable(tp: TypedAST.Type): Boolean =
-    TypeRelations::isBareNullableTypeVariable(tp)
-  def constantIntOf(term: TypedAST.Term): Integer = OnionTypingChecks::constantInt(term)
-  def constantFits(bt: TypedAST.BasicType, value: Int): Boolean =
-    OnionTypingChecks::fits(bt, value)
   def unboxing(term: TypedAST.Term, target: TypedAST.BasicType): TypedAST.Term =
     OnionBoxingRules::unboxing(bodyContext.table(), term, target)
   def adaptArgument(term: TypedAST.Term, formal: TypedAST.Type): TypedAST.Term =
     OnionBoxingRules::adaptArgument(bodyContext.table(), term, formal)
   def adaptArguments(terms: TypedAST.Term[], formals: TypedAST.Type[]): TypedAST.Term[] =
     OnionBoxingRules::adaptArguments(bodyContext.table(), terms, formals)
-  def primitiveOfNonNullBox(slot: TypedAST.Type): TypedAST.BasicType =
-    ArgumentHelpers::primitiveOfNonNullBox(slot)
-  def primitiveTypeArgumentNullHint(): Object =
-    SemanticErrorReporter::PrimitiveTypeArgumentNullHint
   def warnNullToNonNullable(location: Location, typeName: String): void {
     bodyContext.warningReporter().setSourceFile(bodyContext.sourceFile())
     bodyContext.warningReporter().nullToNonNullable(location, typeName)
@@ -126,42 +111,18 @@ public:
     OnionBoxingRules::tryUnboxToInteger(bodyContext.table(), term)
   def unboxedType(tp: TypedAST.Type): TypedAST.BasicType =
     OnionBoxingRules::unboxedType(bodyContext.table(), tp)
-  def isAssignable(target: TypedAST.Type, source: TypedAST.Type): Boolean =
-    TypedAST.TypeRules::isAssignable(target, source)
   def isIntegerTerm(term: TypedAST.Term): Boolean =
     term.isBasicType() && (term.`type`() as TypedAST.BasicType).isInteger()
   def isVoidOrBoolean(tp: TypedAST.Type): Boolean =
     (tp === TypedAST.BasicType::VOID) || (tp === TypedAST.BasicType::BOOLEAN)
-  def intType(): TypedAST.Type =
-    TypedAST.BasicType::INT
   def isNullableTypeVariable(tp: TypedAST.Type): Boolean =
     tp is TypedAST.TypeVariableType && (tp as TypedAST.TypeVariableType).nullability() == TypedAST.Nullability::Nullable
-  def withClassOnly(tp: TypedAST.Type, target: TypedAST.Type): TypedAST.Type =
-    TypeSubst::withClassOnly(tp, target)
-  def withCast(term: TypedAST.Term, target: TypedAST.Type): TypedAST.Term =
-    TypeSubst::withCast(term, target)
-  def nullableOf(tp: TypedAST.Type): TypedAST.Type =
-    TypedAST.NullableType::of(tp)
   def mapFromDeclared(node: AST.TypeNode): TypedAST.Type =
     typing.mapFromDeclared(node, bodyContext.mapper())
   def loadArray(base: TypedAST.Type, dimension: Int): TypedAST.ArrayType =
     typing.loadArray(base, dimension)
-  def INCOMPATIBLE_TYPE(): SemanticError =
-    SemanticError::valueOf("INCOMPATIBLE_TYPE")
-  def TYPE_PARAMETER_MAY_BE_NULL(): SemanticError =
-    SemanticError::valueOf("TYPE_PARAMETER_MAY_BE_NULL")
-  def METHOD_NOT_FOUND(): SemanticError =
-    SemanticError::valueOf("METHOD_NOT_FOUND")
-  def NULLABLE_MEMBER_ACCESS(): SemanticError =
-    SemanticError::valueOf("NULLABLE_MEMBER_ACCESS")
-  def INVALID_METHOD_CALL_TARGET(): SemanticError =
-    SemanticError::valueOf("INVALID_METHOD_CALL_TARGET")
   def lambdaSlotFits(slot: TypedAST.Type, term: TypedAST.Term): Boolean =
     AssignabilitySupport::lambdaSlotFits(slot, term, bodyContext.table())
-  def functionalView(target: TypedAST.ClassType): TypedAST.ClassType =
-    AppliedTypeViews::functionalView(target)
-  def isAbstract(modifier: Int): Boolean =
-    Modifier::isAbstract(modifier)
   def evaluateInWrittenOrder(node: AST.NewObject, ctor: TypedAST.ConstructorDefinition, resolved: TypedAST.Term[], context: LocalContext): TypedAST.Term[] {
     val names = new ArrayList[String]()
     foreach arg in ctor.argumentsWithDefaults() { names.add(arg.name()) }
@@ -185,10 +146,6 @@ public:
     ct.interfaces().toArray(new TypedAST.ClassType[0])
   def methodsOf(ct: TypedAST.ClassType): TypedAST.Method[] =
     ct.methods().toArray(new TypedAST.Method[0])
-  def sameClass(left: TypedAST.ClassType, right: TypedAST.ClassType): Boolean =
-    TypeRelations::sameClass(left, right)
-  def applied(raw: TypedAST.ClassType, args: TypedAST.Type[]): TypedAST.ClassType =
-    new TypedAST.AppliedClassType(raw, args)
   def hasUpperBound(tp: TypedAST.TypeParameter): Boolean =
     tp.upperBound().isPresent()
   def hasNamedArguments(node: AST.NewObject): Boolean =
@@ -222,22 +179,4 @@ public:
       })
   def ownViewRejects(expected: TypedAST.Type, actual: TypedAST.Type): Boolean =
     TypeRelations::ownViewRejects(bodyContext.table(), expected, actual)
-  def isSuperTypeByIdentity(left: TypedAST.Type, right: TypedAST.Type): Boolean =
-    TypedAST.TypeRules::isSuperTypeByIdentity(left, right)
-  def CANNOT_INSTANTIATE_PRIMITIVE_TYPE(): SemanticError =
-    SemanticError::valueOf("CANNOT_INSTANTIATE_PRIMITIVE_TYPE")
-  def ABSTRACT_CLASS_INSTANTIATION(): SemanticError =
-    SemanticError::valueOf("ABSTRACT_CLASS_INSTANTIATION")
-  def CONSTRUCTOR_NOT_FOUND(): SemanticError =
-    SemanticError::valueOf("CONSTRUCTOR_NOT_FOUND")
-  def UNKNOWN_PARAMETER_NAME(): SemanticError =
-    SemanticError::valueOf("UNKNOWN_PARAMETER_NAME")
-  def DUPLICATE_ARGUMENT(): SemanticError =
-    SemanticError::valueOf("DUPLICATE_ARGUMENT")
-  def POSITIONAL_AFTER_NAMED(): SemanticError =
-    SemanticError::valueOf("POSITIONAL_AFTER_NAMED")
-  def AMBIGUOUS_CONSTRUCTOR(): SemanticError =
-    SemanticError::valueOf("AMBIGUOUS_CONSTRUCTOR")
-  def METHOD_NOT_ACCESSIBLE(): SemanticError =
-    SemanticError::valueOf("METHOD_NOT_ACCESSIBLE")
 }

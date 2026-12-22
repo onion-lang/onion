@@ -2,7 +2,10 @@ module onion.compiler.typing
 
 import {
   onion.compiler.AST
+  onion.compiler.Absent
+  onion.compiler.Items
   onion.compiler.LocalContext
+  onion.compiler.SemanticError
   onion.compiler.TypedAST
   java.lang.Boolean as JBoolean
 }
@@ -22,45 +25,6 @@ import {
 final class OnionNames {
   val host: BodyHost
 
-  static def none(): TypedAST.Term {
-    val absent: TypedAST.Term? = null
-    return absent as TypedAST.Term
-  }
-  static def items1(a: Object?): Object[] {
-    val xs = new Object[1]
-    xs[0] = a
-    return xs
-  }
-  static def items2(a: Object?, b: Object?): Object[] {
-    val xs = new Object[2]
-    xs[0] = a
-    xs[1] = b
-    return xs
-  }
-  static def items3(a: Object?, b: Object?, c: Object?): Object[] {
-    val xs = new Object[3]
-    xs[0] = a
-    xs[1] = b
-    xs[2] = c
-    return xs
-  }
-  static def items4(a: Object?, b: Object?, c: Object?, d: Object?): Object[] {
-    val xs = new Object[4]
-    xs[0] = a
-    xs[1] = b
-    xs[2] = c
-    xs[3] = d
-    return xs
-  }
-  static def items5(a: Object?, b: Object?, c: Object?, d: Object?, e: Object?): Object[] {
-    val xs = new Object[5]
-    xs[0] = a
-    xs[1] = b
-    xs[2] = c
-    xs[3] = d
-    xs[4] = e
-    return xs
-  }
   static def asType(x: Object): TypedAST.Type = x as TypedAST.Type
 
   /** `term`, cast to `narrowed` when that differs from its type. */
@@ -114,8 +78,8 @@ final class OnionNames {
     if host.isStaticMember(field.modifier()) {
       // An inherited private static is as unreachable bare as through `A::K` (#3155); the
       // term is kept so the caller adds no "not found".
-      if !host.isMemberAccessible(field, definition) {
-        host.report(host.FIELD_NOT_ACCESSIBLE(), node, items3(field.affiliation(), node.name(), definition))
+      if !MemberAccess::isMemberAccessible(field, definition) {
+        host.report(SemanticError::FIELD_NOT_ACCESSIBLE, node, Items::of(field.affiliation(), node.name(), definition))
       }
       return host.staticFieldRef(node.location(), definition, field)
     }
@@ -155,19 +119,19 @@ final class OnionNames {
     val names = host.localNames(context)
     if !context.isStatic() && host.definition().findField(name) == null && host.isPrimaryParameter(name) {
       // A plain primary-constructor parameter is not a field; only `val`/`var` ones are (#2515).
-      host.report(host.VARIABLE_NOT_FOUND(), node, items4(name, names, null, JBoolean::TRUE))
+      host.report(SemanticError::VARIABLE_NOT_FOUND, node, Items::of(name, names, null, JBoolean::TRUE))
       return
     }
     val hint = fieldQualificationHint(name, context)
     if hint != null {
-      host.report(host.VARIABLE_NOT_FOUND(), node, items3(name, names, hint))
+      host.report(SemanticError::VARIABLE_NOT_FOUND, node, Items::of(name, names, hint))
       return
     }
     if host.namesResolvableClass(name) {
-      host.report(host.CLASS_USED_AS_VALUE(), node, items1(name))
+      host.report(SemanticError::CLASS_USED_AS_VALUE, node, Items::of(name))
       return
     }
-    host.report(host.VARIABLE_NOT_FOUND(), node, items2(name, names))
+    host.report(SemanticError::VARIABLE_NOT_FOUND, node, Items::of(name, names))
   }
 
 public:
@@ -187,8 +151,8 @@ public:
     }
     if host.isLaterParameter(context, name) {
       // A default argument naming its own or a later parameter: not bound yet.
-      host.report(host.VARIABLE_NOT_FOUND(), node, items5(name, host.localNames(context), null, null, JBoolean::TRUE))
-      return none()
+      host.report(SemanticError::VARIABLE_NOT_FOUND, node, Items::of(name, host.localNames(context), null, null, JBoolean::TRUE))
+      return Absent::noTerm()
     }
     // A bare name with no local: a field of the current class.
     val implicit = resolveImplicitField(node, context)
@@ -212,7 +176,7 @@ public:
       }
     }
     reportNotFound(node, context)
-    return none()
+    return Absent::noTerm()
   }
 
   def typeCurrentInstance(node: AST.CurrentInstance, context: LocalContext): TypedAST.Term {
@@ -225,8 +189,8 @@ public:
       return narrowedTo(new TypedAST.RefLocal(thisBinding), context.getEffectiveType("this"))
     }
     if context.isStatic() {
-      if !node.spelledSelf() { host.report(host.CURRENT_INSTANCE_NOT_AVAILABLE(), node, new Object[0]) }
-      return none()
+      if !node.spelledSelf() { host.report(SemanticError::CURRENT_INSTANCE_NOT_AVAILABLE, node, new Object[0]) }
+      return Absent::noTerm()
     }
     // In a closure, `this` is the enclosing instance, reached through its this$0 field.
     if context.isClosure() { return host.outerThis() }
@@ -235,8 +199,8 @@ public:
 
   def typeUnqualifiedFieldReference(node: AST.UnqualifiedFieldReference, context: LocalContext): TypedAST.Term {
     if context.isStatic() {
-      host.report(host.VARIABLE_NOT_FOUND(), node, items2(node.name(), host.localNames(context)))
-      return none()
+      host.report(SemanticError::VARIABLE_NOT_FOUND, node, Items::of(node.name(), host.localNames(context)))
+      return Absent::noTerm()
     }
     val loc = node.location()
     return host.typeMemberSelection(new AST.MemberSelection(loc, new AST.CurrentInstance(loc), node.name()), context)

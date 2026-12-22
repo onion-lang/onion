@@ -10,7 +10,6 @@ import {
   onion.compiler.WarningCategory
   onion.compiler.generics.Erasure
   onion.compiler.toolbox.OnionBoxingRules
-  onion.compiler.toolbox.OnionTypeForms
   onion.compiler.typing.session.BodyTypingContext
   java.util.Map as Subst
   java.util.ArrayList
@@ -36,15 +35,12 @@ public:
     foreach arg in args { result.append(descriptor(arg)) }
     return result.append(")").toString()
   }
-  static def methodDescriptor(returnType: TypedAST.Type, args: TypedAST.Type[]): String =
-    Erasure::methodDescriptor(returnType, args)
   static def erasedSignatureKey(method: TypedAST.Method): ErasedMethodKey =
-    new ErasedMethodKey(method.name(), methodDescriptor(method.returnType(), method.arguments()))
+    new ErasedMethodKey(method.name(), Erasure::methodDescriptor(method.returnType(), method.arguments()))
   static def isPrimitiveJvm(tp: TypedAST.Type): Boolean {
     val sort = Erasure::asmType(tp).getSort()
     return sort != org.objectweb.asm.Type::OBJECT && sort != org.objectweb.asm.Type::ARRAY
   }
-  static def sourceForm(tp: TypedAST.Type): String = OnionTypeForms::sourceForm(tp)
   static def isDeclaredInSource(owner: TypedAST.ClassType): Boolean = owner is TypedAST.ClassDefinition
   static def inSetOrder(names: String[]): String[] {
     val unique = new java.util.LinkedHashSet[String]()
@@ -62,7 +58,7 @@ public:
       val args = new Object[2]
       args[0] = argType
       args[1] = shadow
-      bodyContext.report(SemanticError::valueOf("UNREACHABLE_CATCH_CLAUSE"), argument, args)
+      bodyContext.report(SemanticError::UNREACHABLE_CATCH_CLAUSE, argument, args)
     }
   }
 
@@ -106,18 +102,4 @@ public:
   }
   def dropAmbiguityExplainedBy(abstractOwner: TypedAST.ClassType, implOwner: TypedAST.ClassType, name: String, implArgs: TypedAST.Type[]): void =
     typing.reporter_().dropAmbiguityExplainedBy(abstractOwner, implOwner, name, implArgs)
-  def FINAL_METHOD_OVERRIDE(): SemanticError =
-    SemanticError::valueOf("FINAL_METHOD_OVERRIDE")
-  def OVERRIDE_RETURN_TYPE_MISMATCH(): SemanticError =
-    SemanticError::valueOf("OVERRIDE_RETURN_TYPE_MISMATCH")
-  def INCOMPATIBLE_TYPE(): SemanticError =
-    SemanticError::valueOf("INCOMPATIBLE_TYPE")
-  def OVERRIDE_TARGET_NOT_FOUND(): SemanticError =
-    SemanticError::valueOf("OVERRIDE_TARGET_NOT_FOUND")
-  def ERASURE_SIGNATURE_COLLISION(): SemanticError =
-    SemanticError::valueOf("ERASURE_SIGNATURE_COLLISION")
-  def CONFLICTING_INTERFACE_DEFAULTS(): SemanticError =
-    SemanticError::valueOf("CONFLICTING_INTERFACE_DEFAULTS")
-  def UNIMPLEMENTED_ABSTRACT_METHOD(): SemanticError =
-    SemanticError::valueOf("UNIMPLEMENTED_ABSTRACT_METHOD")
 }

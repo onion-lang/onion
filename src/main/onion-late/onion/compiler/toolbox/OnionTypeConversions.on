@@ -1,6 +1,7 @@
 module onion.compiler.toolbox
 
 import {
+  onion.compiler.Absent
   onion.compiler.ClassTable
   onion.compiler.TypedAST
   org.objectweb.asm.Type as AsmType
@@ -16,10 +17,6 @@ import {
  * A class the table cannot load is null.
  */
 final class OnionTypeConversions {
-  static def absent(): TypedAST.Type {
-    val none: TypedAST.Type? = null
-    return none as TypedAST.Type
-  }
 
   static def missing(x: Object?): Boolean = x == null
 
@@ -35,7 +32,7 @@ final class OnionTypeConversions {
       case "double" => return TypedAST.BasicType::DOUBLE
       case "boolean" => return TypedAST.BasicType::BOOLEAN
       case "void" => return TypedAST.BasicType::VOID
-      case _ => return absent()
+      case _ => return Absent::noType()
     }
   }
 
@@ -44,7 +41,7 @@ public:
     if klass.isPrimitive() { return primitive(klass.getName()) }
     if !klass.isArray() {
       val symbol: Object? = table.loadOrNull(klass.getName())
-      return if symbol == null { absent() } else { symbol as TypedAST.Type }
+      return if symbol == null { Absent::noType() } else { symbol as TypedAST.Type }
     }
     var component: Class[?] = klass
     var dimension = 0
@@ -68,13 +65,13 @@ public:
     if sort == AsmType::DOUBLE { return TypedAST.BasicType::DOUBLE }
     if sort == AsmType::OBJECT {
       val symbol: Object? = table.loadOrNull(asmType.getClassName())
-      return if symbol == null { absent() } else { symbol as TypedAST.Type }
+      return if symbol == null { Absent::noType() } else { symbol as TypedAST.Type }
     }
     if sort == AsmType::ARRAY {
       val componentType: Object? = fromAsm(table, asmType.getElementType())
-      if componentType == null { return absent() }
+      if componentType == null { return Absent::noType() }
       return table.loadArray(componentType as TypedAST.Type, asmType.getDimensions())
     }
-    return absent()
+    return Absent::noType()
   }
 }

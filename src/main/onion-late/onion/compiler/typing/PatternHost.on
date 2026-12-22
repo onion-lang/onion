@@ -2,7 +2,6 @@ module onion.compiler.typing
 
 import {
   onion.compiler.AST
-  onion.compiler.ClosureLocalBinding
   onion.compiler.LocalContext
   onion.compiler.SemanticError
   onion.compiler.TypedAST
@@ -15,20 +14,12 @@ public:
     body.typed(node, context, null) as TypedAST.Term
   def report(error: SemanticError, node: AST.Node, items: Object[]): void =
     bodyContext.report(error, node, items)
-  def isAssignable(target: TypedAST.Type, source: TypedAST.Type): Boolean =
-    TypedAST.TypeRules::isAssignable(target, source)
   def rootClass(): TypedAST.ClassType =
     bodyContext.rootClass()
-  def cast(term: TypedAST.Term, to: TypedAST.Type): TypedAST.Term =
-    new TypedAST.AsInstanceOf(term, to)
-  def refLocal(binding: ClosureLocalBinding): TypedAST.Term =
-    new TypedAST.RefLocal(binding)
   def equalsRef(lhs: TypedAST.Term, rhs: TypedAST.Term): TypedAST.Term =
     body.createEqualsForRef(lhs, rhs)
   def equalTo(lhs: TypedAST.Term, rhs: TypedAST.Term): TypedAST.Term =
-    new TypedAST.BinaryTerm(TypedAST.BinaryTerm.Kind::valueOf("EQUAL"), TypedAST.BasicType::BOOLEAN, lhs, rhs)
+    new TypedAST.BinaryTerm(TypedAST.BinaryTerm.Kind::EQUAL, TypedAST.BasicType::BOOLEAN, lhs, rhs)
   def either(lhs: TypedAST.Term, rhs: TypedAST.Term): TypedAST.Term =
-    new TypedAST.BinaryTerm(TypedAST.BinaryTerm.Kind::valueOf("LOGICAL_OR"), TypedAST.BasicType::BOOLEAN, lhs, rhs)
-  def INCOMPATIBLE_TYPE(): SemanticError =
-    SemanticError::valueOf("INCOMPATIBLE_TYPE")
+    new TypedAST.BinaryTerm(TypedAST.BinaryTerm.Kind::LOGICAL_OR, TypedAST.BasicType::BOOLEAN, lhs, rhs)
 }

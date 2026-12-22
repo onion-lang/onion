@@ -4,7 +4,9 @@ import {
   java.util.Objects
   onion.compiler.AST
   onion.compiler.ClosureLocalBinding
+  onion.compiler.Items
   onion.compiler.LocalContext
+  onion.compiler.SemanticError
   onion.compiler.TypedAST
 }
 
@@ -25,12 +27,6 @@ final class OnionCallableValues {
   static def nullable(x: Object): TypedAST.NullableType = x as TypedAST.NullableType
   static def asType(x: Object): TypedAST.Type = x as TypedAST.Type
 
-  static def one(a: Object): Object[] {
-    val xs = new Object[1]
-    xs[0] = a
-    return xs
-  }
-
   static def hasCallMethod(tp: Object?): Boolean =
     isObject(tp) && objectType(tp as Object).methods("call").length > 0
 
@@ -38,7 +34,7 @@ final class OnionCallableValues {
                    params: TypedAST.Term[], context: LocalContext, expected: TypedAST.Type?): Object {
     if targetType.methods("call").length == 0 { return host.notFound() }
     val term: TypedAST.Term? = host.typeCallOn(host.callNode(node), target, targetType, params, context, expected as TypedAST.Type)
-    return if term == null { host.error() } else { host.found(term as TypedAST.Term) }
+    return if term == null { host.error() } else { Items::of(term as TypedAST.Term) }
   }
 
   /**
@@ -46,7 +42,7 @@ final class OnionCallableValues {
    * `f.call(x)`, which reports E0070; not "method not found".
    */
   def reportNullable(node: AST.UnqualifiedMethodCall, n: TypedAST.NullableType): Object {
-    host.report(host.NULLABLE_MEMBER_ACCESS(), node, one(n.displayName()))
+    host.report(SemanticError::NULLABLE_MEMBER_ACCESS, node, Items::of(n.displayName()))
     return host.error()
   }
 
@@ -67,8 +63,8 @@ public:
       if isObject(effective) {
         val targetType = objectType(effective as Object)
         val ref: TypedAST.Term =
-          if !Objects::equals(effective, binding.tp()) { host.cast(host.refLocal(binding), asType(targetType)) }
-          else { host.refLocal(binding) }
+          if !Objects::equals(effective, binding.tp()) { new TypedAST.AsInstanceOf(new TypedAST.RefLocal(binding), asType(targetType)) }
+          else { new TypedAST.RefLocal(binding) }
         return callOnTarget(node, ref, targetType, params, context, expected)
       }
       if isNullable(effective) && hasCallMethod(nullable(effective as Object).innerType()) {
@@ -78,11 +74,11 @@ public:
     }
 
     val owner = host.definition()
-    val found: TypedAST.FieldRef? = host.findField(owner, node.name())
+    val found: TypedAST.FieldRef? = MemberAccess::findField(owner, node.name())
     if found != null {
       val field = found as TypedAST.FieldRef
       val isStatic = host.isStatic(field)
-      if host.isAccessible(field, owner) && (!context.isStatic() || isStatic) {
+      if MemberAccess::isMemberAccessible(field, owner) && (!context.isStatic() || isStatic) {
         val fieldTerm: TypedAST.Term =
           if isStatic { host.staticFieldRef(node, owner, field) } else { host.instanceFieldRef(owner, field, context) }
         // A top-level `var` lives as a static field of the top-level class and is
@@ -95,7 +91,7 @@ public:
         if isObject(tp) {
           val targetType = objectType(tp as Object)
           val ref: TypedAST.Term =
-            if !Objects::equals(tp, field.`type`()) { host.cast(fieldTerm, asType(targetType)) } else { fieldTerm }
+            if !Objects::equals(tp, field.`type`()) { new TypedAST.AsInstanceOf(fieldTerm, asType(targetType)) } else { fieldTerm }
           return callOnTarget(node, ref, targetType, params, context, expected)
         }
         if isNullable(tp) && hasCallMethod(nullable(tp as Object).innerType()) {

@@ -6,6 +6,7 @@ import {
   java.util.HashSet
   java.util.IdentityHashMap
   onion.compiler.AST
+  onion.compiler.Absent
   onion.compiler.LocalContext
   onion.compiler.Location
   onion.compiler.Modifier
@@ -45,10 +46,6 @@ final class OnionExtensionCalls {
   static def isBasic(x: Object): Boolean = x is TypedAST.BasicType
   static def isObjectType(x: Object): Boolean = x is TypedAST.ObjectType
   static def asObjectType(x: Object): TypedAST.ObjectType = x as TypedAST.ObjectType
-  static def none(): TypedAST.Term {
-    val absent: TypedAST.Term? = null
-    return absent as TypedAST.Term
-  }
   static def noBasic(): TypedAST.BasicType {
     val absent: TypedAST.BasicType? = null
     return absent as TypedAST.BasicType
@@ -60,10 +57,6 @@ final class OnionExtensionCalls {
     val out = new TypedAST.Term[1]
     out[0] = t as TypedAST.Term
     return out
-  }
-  static def notHandled(): TypedAST.Term[] {
-    val absent: TypedAST.Term[]? = null
-    return absent as TypedAST.Term[]
   }
   static def prepend(first: TypedAST.Term, rest: TypedAST.Term[]): TypedAST.Term[] {
     val out = new TypedAST.Term[rest.length + 1]
@@ -100,7 +93,7 @@ final class OnionExtensionCalls {
     val t = target.`type`()
     if t is TypedAST.NullableType {
       val inner = (t as TypedAST.NullableType).innerType()
-      if isObjectType(inner) { return host.castTerm(target, inner) }
+      if isObjectType(inner) { return new TypedAST.AsInstanceOf(target, inner) }
     }
     return target
   }
@@ -116,7 +109,7 @@ final class OnionExtensionCalls {
   def wildcardView(node: AST.Node, target: TypedAST.Term, targetType: TypedAST.ObjectType): TypedAST.Term? {
     val read: TypedAST.ObjectType? = host.atWildcardBounds(targetType)
     if read == null { return null }
-    return host.castTerm(node.location(), target, asType(read))
+    return new TypedAST.AsInstanceOf(node.location(), target, asType(read))
   }
 
   /** `arr.distinct()` on an array of references: the array as its `toList()`, when the array
@@ -153,11 +146,11 @@ final class OnionExtensionCalls {
     }
     if staticMethods.length == 0 {
       host.reportMethodNotFound(node, targetType, node.name(), host.types(params))
-      return none()
+      return Absent::noTerm()
     }
     if staticMethods.length > 1 {
       host.reportAmbiguousMethods(node, node.name(), staticMethods)
-      return none()
+      return Absent::noTerm()
     }
     return host.buildStaticCall(node, staticMethods[0], staticArgs, node.typeArgsList(), typeSlot(expected), context, true)
   }
@@ -174,11 +167,11 @@ final class OnionExtensionCalls {
     }
     if staticMethods.length == 0 {
       host.reportMethodNotFound(node, targetType, node.name(), host.types(params))
-      return none()
+      return Absent::noTerm()
     }
     if staticMethods.length > 1 {
       host.reportAmbiguousMethods(node, node.name(), staticMethods)
-      return none()
+      return Absent::noTerm()
     }
     return host.buildSafeStaticCall(node, staticMethods[0], staticArgs, node.typeArgsList(), typeSlot(expected), context, true,
       target, receiverBasicType(ext))
@@ -249,7 +242,7 @@ final class OnionExtensionCalls {
   def attempt(node: AST.MethodCall, target: TypedAST.Term, ext: TypedAST.ExtensionMethodDefinition, args: AST.Expression[],
               preliminaryParams: TypedAST.Term[], untyped: Int[], context: LocalContext, expected: TypedAST.Type?): TypedAST.Term {
     val r: RankedAttempt? = attemptRanked(node, target, ext, args, preliminaryParams, untyped, context, expected)
-    if r == null { return none() }
+    if r == null { return Absent::noTerm() }
     return (r as RankedAttempt).term()
   }
 
@@ -259,7 +252,7 @@ final class OnionExtensionCalls {
       val arg: TypedAST.Term? = preliminaryParams[i]
       if arg != null && i < params.length {
         val argType = (arg as TypedAST.Term).`type`()
-        if argType.isBasicType() && params[i].isBasicType() && !host.isAssignable(params[i], argType) { return true }
+        if argType.isBasicType() && params[i].isBasicType() && !TypedAST.TypeRules::isAssignable(params[i], argType) { return true }
       }
     }
     return false
@@ -276,7 +269,7 @@ final class OnionExtensionCalls {
   def dominates(a: TypedAST.ExtensionMethodDefinition, b: TypedAST.ExtensionMethodDefinition, preliminaryParams: TypedAST.Term[], untyped: Int[]): Boolean =
     a.typeParameters().length == 0 && b.typeParameters().length == 0 && !narrows(preliminaryParams, a.arguments()) &&
       takesEveryLambdaDirectly(a, untyped) &&
-      host.isAllSuperType(b.arguments(), a.arguments()) && !host.isAllSuperType(a.arguments(), b.arguments()) &&
+      TypedAST.TypeRules::isAllSuperType(b.arguments(), a.arguments()) && !TypedAST.TypeRules::isAllSuperType(a.arguments(), b.arguments()) &&
       !candidates.isMoreSpecificReceiver(b.receiverType(), a.receiverType())
 
   /** -1 when the parameters of `a` rank above `b`'s as class overloads do, 1 the reverse, 0 neither. */
@@ -292,7 +285,7 @@ final class OnionExtensionCalls {
       pa[i] = a[positions[i]]
       pb[i] = b[positions[i]]
     }
-    if host.isAllSuperType(pa, pb) && host.isAllSuperType(pb, pa) {
+    if TypedAST.TypeRules::isAllSuperType(pa, pb) && TypedAST.TypeRules::isAllSuperType(pb, pa) {
       // Equal once substituted: the non-generic overload wins.
       val aPlain = ma.typeParameters().length == 0
       val bPlain = mb.typeParameters().length == 0
@@ -334,7 +327,7 @@ public:
     foreach group in byContainer.values() {
       if group.size() > 1 {
         val keys = new HashSet[Object]()
-        foreach m in group { keys.add(host.erasedSignatureKey(m)) }
+        foreach m in group { keys.add(DuplicationHost::erasedSignatureKey(m)) }
         if keys.size() < group.size() { return true }
       }
     }
@@ -345,13 +338,13 @@ public:
                                          context: LocalContext, expected: TypedAST.Type): TypedAST.Term[] {
     val user = new ArrayList[TypedAST.ExtensionMethodDefinition]()
     foreach m in collect(targetType, node.name(), target) { if !candidates.isBuiltinExtension(m) { user.add(m) } }
-    if user.isEmpty() { return notHandled() }
+    if user.isEmpty() { return Absent::noTerms() }
     // One receiver type for all: otherwise left to the ranking of the lambda path.
-    foreach m in user { if !(m.receiverType() === user.get(0).receiverType()) { return notHandled() } }
+    foreach m in user { if !(m.receiverType() === user.get(0).receiverType()) { return Absent::noTerms() } }
     val chosen = selection(targetType, node.name(), params, target)
-    if chosen.length != 1 { return notHandled() }
+    if chosen.length != 1 { return Absent::noTerms() }
     val m = chosen[0]
-    if candidates.isBuiltinExtension(m) || lambdaCouldRetypeToAnother(m, user, node, params) { return notHandled() }
+    if candidates.isBuiltinExtension(m) || lambdaCouldRetypeToAnother(m, user, node, params) { return Absent::noTerms() }
     return handled(buildExtensionCall(node, target, targetType, params, context, expected, m))
   }
 
@@ -374,11 +367,11 @@ public:
       }
       // The caller may have a further fallback and report itself.
       if reportIfNotFound { host.reportMethodNotFound(node, targetType, node.name(), host.types(params)) }
-      return none()
+      return Absent::noTerm()
     }
     if chosen.length == 2 {
       host.reportAmbiguousExtensions(node, node.name(), chosen[0], chosen[1], false)
-      return none()
+      return Absent::noTerm()
     }
     return buildExtensionCall(node, target, targetType, params, context, expected, chosen[0])
   }
@@ -386,7 +379,7 @@ public:
   def namedArgsExtensionCall(node: AST.Node, name: String, nodeArgs: java.util.List[AST.Expression],
                              typeArgs: java.util.List[AST.TypeNode], target: TypedAST.Term, targetType: TypedAST.ObjectType,
                              context: LocalContext, expected: TypedAST.Type, safe: Boolean): TypedAST.Term[] {
-    if !isClass(targetType) && !isArray(targetType) { return notHandled() }
+    if !isClass(targetType) && !isArray(targetType) { return Absent::noTerms() }
     val all = new ArrayList[TypedAST.ExtensionMethodDefinition]()
     foreach m in collect(targetType, name, target) { if m.name() == name { all.add(m) } }
     val userDefined = new ArrayList[TypedAST.ExtensionMethodDefinition]()
@@ -408,7 +401,7 @@ public:
         backingStatic.add(b as TypedAST.Method)
       }
     }
-    if backingExt.isEmpty() { return notHandled() }
+    if backingExt.isEmpty() { return Absent::noTerms() }
 
     val candidateSet = host.candidateSet(backingStatic.toArray(new TypedAST.Method[0]))
     val receiverArg = host.falseLiteral(node.location())
@@ -435,7 +428,7 @@ public:
     }
     if ext != null { pretyped.put(receiverArg, receiverFor(target, ext as TypedAST.ExtensionMethodDefinition, safe)) }
     if !safe {
-      return handled(host.buildNamedCall(node, sm, args, nodeArgs, typeArgs, context, expected, pretyped, none(), noBasic()))
+      return handled(host.buildNamedCall(node, sm, args, nodeArgs, typeArgs, context, expected, pretyped, Absent::noTerm(), noBasic()))
     }
     return handled(host.buildNamedCall(node, sm, args, nodeArgs, typeArgs, context, expected, pretyped, target,
       receiverBasicType(ext as TypedAST.ExtensionMethodDefinition)))
@@ -451,11 +444,11 @@ public:
     val params = new TypedAST.Term[1]
     params[0] = param
     val chosen = selection(targetType, name, params, target)
-    if chosen.length != 1 { return none() }
+    if chosen.length != 1 { return Absent::noTerm() }
     val ext = chosen[0]
     val staticArgs = prepend(staticReceiver(target, ext), params)
     val statics = ext.containerClass().findMethod(name, staticArgs)
-    if statics.length != 1 { return none() }
+    if statics.length != 1 { return Absent::noTerm() }
     return host.operatorCall(node, statics[0], staticArgs, expected)
   }
 
@@ -464,11 +457,11 @@ public:
     val chosen = selection(targetType, node.name(), params, target)
     if chosen.length == 0 {
       host.reportMethodNotFound(node, targetType, node.name(), host.types(params))
-      return none()
+      return Absent::noTerm()
     }
     if chosen.length == 2 {
       host.reportAmbiguousExtensions(node, node.name(), chosen[0], chosen[1], false)
-      return none()
+      return Absent::noTerm()
     }
     return buildSafeExtensionCall(node, target, targetType, params, context, expected, chosen[0])
   }
@@ -476,16 +469,16 @@ public:
   def tryZeroArgExtensionAccessForSafeNav(node: AST.Node, name: String, target: TypedAST.Term, targetType: TypedAST.ObjectType,
                                           context: LocalContext, expected: TypedAST.Type): TypedAST.Term {
     val chosen = selection(targetType, name, new TypedAST.Term[0], target)
-    if chosen.length == 0 { return none() }
+    if chosen.length == 0 { return Absent::noTerm() }
     if chosen.length == 2 {
       host.reportAmbiguousExtensions(node, name, chosen[0], chosen[1], false)
-      return none()
+      return Absent::noTerm()
     }
     val ext = chosen[0]
     val staticArgs = new TypedAST.Term[1]
     staticArgs[0] = staticReceiver(nonNullableReceiverForLookup(target), ext)
     val statics = ext.containerClass().findMethod(name, staticArgs)
-    if statics.length != 1 { return none() }
+    if statics.length != 1 { return Absent::noTerm() }
     return host.buildSafeStaticCall(node, statics[0], staticArgs, host.noTypeArguments(), expected, context, false,
       target, receiverBasicType(ext))
   }
@@ -493,16 +486,16 @@ public:
   def tryZeroArgExtensionAccess(node: AST.Node, name: String, target: TypedAST.Term, targetType: TypedAST.ObjectType,
                                 context: LocalContext, expected: TypedAST.Type): TypedAST.Term {
     val chosen = selection(targetType, name, new TypedAST.Term[0], target)
-    if chosen.length == 0 { return none() }
+    if chosen.length == 0 { return Absent::noTerm() }
     if chosen.length == 2 {
       host.reportAmbiguousExtensions(node, name, chosen[0], chosen[1], false)
-      return none()
+      return Absent::noTerm()
     }
     val ext = chosen[0]
     val staticArgs = new TypedAST.Term[1]
     staticArgs[0] = staticReceiver(target, ext)
     val statics = ext.containerClass().findMethod(name, staticArgs)
-    if statics.length != 1 { return none() }
+    if statics.length != 1 { return Absent::noTerm() }
     return host.buildStaticCall(node, statics[0], staticArgs, host.noTypeArguments(), expected, context, false)
   }
 
@@ -523,7 +516,7 @@ public:
     for var i: Int = 0; i < args.length; i++ {
       if !contains(untyped, i) {
         val term: TypedAST.Term? = host.typed(args[i], context, null)
-        if term == null { return none() }
+        if term == null { return Absent::noTerm() }
         preliminaryParams[i] = term as TypedAST.Term
       }
     }
@@ -564,7 +557,7 @@ public:
         failedAt.put(node, failures as HashSet[Object])
       }
       val failed = failures as HashSet[Object]
-      if !host.reportingEnabled() && failed.contains(decisionKey) { return none() }
+      if !host.reportingEnabled() && failed.contains(decisionKey) { return Absent::noTerm() }
       val decided = decisions as HashMap[Object, TypedAST.ExtensionMethodDefinition]
 
       val lambdaCapable = new ArrayList[TypedAST.ExtensionMethodDefinition]()
@@ -627,7 +620,7 @@ public:
           val t: TypedAST.Term? = attempt(node, target, b, args, preliminaryParams, untyped, context, expected)
           if t != null { return t as TypedAST.Term }
         }
-        return none()
+        return Absent::noTerm()
       }
       // A fit that takes each argument as it is beats one that narrows a primitive.
       val fitsAsIs = new ArrayList[ExtensionFit]()
@@ -653,11 +646,11 @@ public:
       }
       // An untyped lambda's own position does not rank (rule 4 on #2447).
       var rankedCount = 0
-      for var i: Int = 0; i < args.length; i++ { if !host.isClosureWithUntypedParams(args[i]) { rankedCount++ } }
+      for var i: Int = 0; i < args.length; i++ { if !ArgumentHelpers::isClosureWithUntypedParams(args[i]) { rankedCount++ } }
       val ranked = new Int[rankedCount]
       var r = 0
       for var i: Int = 0; i < args.length; i++ {
-        if !host.isClosureWithUntypedParams(args[i]) {
+        if !ArgumentHelpers::isClosureWithUntypedParams(args[i]) {
           ranked[r] = i
           r++
         }
@@ -687,13 +680,13 @@ public:
       // The tries ran with errors suppressed; E0084 hides this E0006, so type the call once
       // against the first overload to let errors inside a lambda body stand (#3011).
       if hasErasureTwinExtension(targetType, name, target) { attempt(node, target, first, args, preliminaryParams, untyped, context, expected) }
-      return none()
+      return Absent::noTerm()
     }
     foreach m in candidates.preludeBySpecificity(toArray(found)) {
       val t: TypedAST.Term? = attempt(node, target, m, args, preliminaryParams, untyped, context, expected)
       if t != null { return t as TypedAST.Term }
     }
-    return none()
+    return Absent::noTerm()
   }
 }
 
@@ -713,7 +706,6 @@ final class ExtensionCallReach {
   val overloadSupport: OnionApplicability
   val mentionedNames: MentionedNames
 
-  static def error(name: String): SemanticError = SemanticError::valueOf(name)
   static def basicOption(bt: TypedAST.BasicType?): java.util.Optional[TypedAST.BasicType] =
     java.util.Optional::ofNullable(bt as TypedAST.BasicType)
   static def objectType(x: Object): TypedAST.ObjectType = x as TypedAST.ObjectType
@@ -743,12 +735,8 @@ public:
   def collect(targetType: TypedAST.ObjectType, name: String, widen: Boolean): TypedAST.ExtensionMethodDefinition[] = base.collect(targetType, name, widen)
   def mostSpecific(chosen: TypedAST.ExtensionMethodDefinition[], targetType: TypedAST.ObjectType, params: TypedAST.Term[]): TypedAST.ExtensionMethodDefinition[] =
     base.mostSpecific(chosen, targetType, params)
-  def isSuperType(left: TypedAST.Type, right: TypedAST.Type): Boolean = TypedAST.TypeRules::isSuperType(left, right)
-  def isAssignable(left: TypedAST.Type, right: TypedAST.Type): Boolean = TypedAST.TypeRules::isAssignable(left, right)
-  def isAllSuperType(a: TypedAST.Type[], b: TypedAST.Type[]): Boolean = TypedAST.TypeRules::isAllSuperType(a, b)
   def isAssignableWithBoxing(left: TypedAST.Type, right: TypedAST.Type): Boolean = calls.isAssignableWithBoxing(left, right)
   def isStatic(m: TypedAST.Method): Boolean = Modifier::isStatic(m.modifier())
-  def erasedSignatureKey(m: TypedAST.Method): Object = DuplicationHost::erasedSignatureKey(m)
 
   // Arguments and terms.
   def typed(node: AST.Expression, context: LocalContext, expected: TypedAST.Type?): TypedAST.Term? =
@@ -760,10 +748,7 @@ public:
     for var i: Int = 0; i < args.size(); i++ { result[i] = args[i] }
     return result
   }
-  def isClosureWithUntypedParams(e: AST.Expression): Boolean = ArgumentHelpers::isClosureWithUntypedParams(e)
   def unboxing(term: TypedAST.Term, bt: TypedAST.BasicType): TypedAST.Term = OnionBoxingRules::unboxing(typing.table_(), term, bt)
-  def castTerm(location: Location, term: TypedAST.Term, tp: TypedAST.Type): TypedAST.Term = new TypedAST.AsInstanceOf(location, term, tp)
-  def castTerm(term: TypedAST.Term, tp: TypedAST.Type): TypedAST.Term = new TypedAST.AsInstanceOf(term, tp)
   /** `List[?, ?]` read at the wildcards' upper bounds (#3255); null unless every argument is a `?` with no lower bound. */
   def atWildcardBounds(targetType: TypedAST.ObjectType): TypedAST.ObjectType? {
     if !(targetType is TypedAST.AppliedClassType) { return null }
@@ -965,7 +950,7 @@ public:
       val items = new ArrayList[Object]()
       items.add(named.name())
       items.add(shown)
-      typing.report(error("UNKNOWN_PARAMETER_NAME"), named, items.toArray())
+      typing.report(SemanticError::UNKNOWN_PARAMETER_NAME, named, items.toArray())
     } else {
       calls.reportMethodNotFound(node, targetType, name, new TypedAST.Type[0], false, null, false, calls.untypedArgumentDisplay(nodeArgs, pretyped))
     }

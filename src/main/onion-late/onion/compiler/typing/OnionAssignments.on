@@ -2,7 +2,12 @@ module onion.compiler.typing
 
 import {
   onion.compiler.AST
+  onion.compiler.Absent
+  onion.compiler.Items
   onion.compiler.LocalContext
+  onion.compiler.Modifier
+  onion.compiler.SemanticError
+  onion.compiler.SemanticErrorReporter
   onion.compiler.TypedAST
   java.lang.Boolean as JBoolean
 }
@@ -23,36 +28,6 @@ final class OnionAssignments {
   val host: BodyHost
 
   static def asType(x: Object): TypedAST.Type = x as TypedAST.Type
-  static def none(): TypedAST.Term {
-    val absent: TypedAST.Term? = null
-    return absent as TypedAST.Term
-  }
-  static def items1(a: Object?): Object[] {
-    val xs = new Object[1]
-    xs[0] = a
-    return xs
-  }
-  static def items2(a: Object?, b: Object?): Object[] {
-    val xs = new Object[2]
-    xs[0] = a
-    xs[1] = b
-    return xs
-  }
-  static def items3(a: Object?, b: Object?, c: Object?): Object[] {
-    val xs = new Object[3]
-    xs[0] = a
-    xs[1] = b
-    xs[2] = c
-    return xs
-  }
-  static def items4(a: Object?, b: Object?, c: Object?, d: Object?): Object[] {
-    val xs = new Object[4]
-    xs[0] = a
-    xs[1] = b
-    xs[2] = c
-    xs[3] = d
-    return xs
-  }
   static def noItems(): Object[] = new Object[0]
   static def terms1(a: TypedAST.Term): TypedAST.Term[] {
     val xs = new TypedAST.Term[1]
@@ -81,8 +56,8 @@ final class OnionAssignments {
   def assignToVariable(name: String, rhs: AST.Node, target: TypedAST.Type, value: TypedAST.Term): TypedAST.Term {
     val wider = host.iterableWidening(target, value.`type`())
     if wider != null {
-      host.report(host.INCOMPATIBLE_TYPE(), rhs, items3(target, value.`type`(), host.widenToIterableHint(name, wider as TypedAST.Type)))
-      return none()
+      host.report(SemanticError::INCOMPATIBLE_TYPE, rhs, Items::of(target, value.`type`(), new SemanticErrorReporter.WidenToIterableHint(name, wider as TypedAST.Type)))
+      return Absent::noTerm()
     }
     return host.processAssignable(rhs, target, value)
   }
@@ -99,17 +74,17 @@ final class OnionAssignments {
     for var i: Int = 0; i < 2; i++ {
       val node: AST.Node = if i == 0 { indexing.rhs() } else { rhs }
       if params[i].`type`().isNullType() && host.isTypeVariable(method.argumentTypeAt(i)) {
-        val primitive = host.primitiveOfNonNullBox(slots[i])
+        val primitive = ArgumentHelpers::primitiveOfNonNullBox(slots[i])
         if primitive != null {
-          host.report(host.INCOMPATIBLE_TYPE(), node, items3(primitive, params[i].`type`(), host.primitiveTypeArgumentNullHint()))
+          host.report(SemanticError::INCOMPATIBLE_TYPE, node, Items::of(primitive, params[i].`type`(), SemanticErrorReporter::PrimitiveTypeArgumentNullHint))
           failed = true
         }
       }
     }
-    if failed { return none() }
+    if failed { return Absent::noTerm() }
     val index = host.processAssignableQuietly(indexing.rhs(), slots[0], params[0])
     val value = host.processAssignableQuietly(rhs, slots[1], params[1])
-    if index == null || value == null { return none() }
+    if index == null || value == null { return Absent::noTerm() }
     return new TypedAST.Call(target, method, terms2(index, value))
   }
 
@@ -121,7 +96,7 @@ final class OnionAssignments {
 
   def staticField(f: TypedAST.FieldRef?): Boolean = f != null && host.isStaticMember((f as TypedAST.FieldRef).modifier())
 
-  static def pairOf(owner: Object, field: TypedAST.FieldRef?): Object[] = items2(owner, field)
+  static def pairOf(owner: Object, field: TypedAST.FieldRef?): Object[] = Items::of(owner, field)
 
   /** The static field a bare name with no local assigns through: one of the current class,
     * else a top-level var on the script's class, else (only when neither has a field of
@@ -168,20 +143,20 @@ final class OnionAssignments {
     val value = typed(node.rhs(), context, field.`type`())
     // A top-level `var` is flow-narrowed by its name; a reassignment ends that.
     context.clearFlowNarrowing(field.name())
-    if value == null { return none() }
-    if !host.isMemberAccessible(field, host.definition()) {
+    if value == null { return Absent::noTerm() }
+    if !MemberAccess::isMemberAccessible(field, host.definition()) {
       // An inherited private static is as unreachable bare as through `A::K` (#3155, #3175).
-      host.report(host.FIELD_NOT_ACCESSIBLE(), node.lhs(), items3(field.affiliation(), field.name(), host.definition()))
-      return none()
+      host.report(SemanticError::FIELD_NOT_ACCESSIBLE, node.lhs(), Items::of(field.affiliation(), field.name(), host.definition()))
+      return Absent::noTerm()
     }
-    if host.isReadOnly(field) {
-      host.report(host.CANNOT_ASSIGN_TO_VAL(), node.lhs(), items1(field.name()))
-      return none()
+    if AssignmentTyping::isReadOnly(field) {
+      host.report(SemanticError::CANNOT_ASSIGN_TO_VAL, node.lhs(), Items::of(field.name()))
+      return Absent::noTerm()
     }
     val v = value as TypedAST.Term
     if bottom(v) { return v }
     val term = assignToVariable(field.name(), node.rhs(), field.`type`(), v)
-    if term == null { return none() }
+    if term == null { return Absent::noTerm() }
     return host.setStaticFieldOf(owner, field, term)
   }
 
@@ -197,23 +172,23 @@ public:
     var expectedType: TypedAST.Type? = null
     if bind != null { expectedType = bind.tp() }
     val raw = typed(node.rhs(), context, expectedType)
-    if raw == null { return none() }
+    if raw == null { return Absent::noTerm() }
     if bind == null {
       // A name whose declaration failed to type: the cause is already reported (#333).
       if !context.isFailedDeclaration(id.name()) {
         // A plain primary-constructor parameter is not a field, so it cannot be assigned
         // in a method either (#2515).
         if !context.isStatic() && host.definition().findField(id.name()) == null && host.isPrimaryParameter(id.name()) {
-          host.report(host.VARIABLE_NOT_FOUND(), id, items4(id.name(), host.localNames(context), null, JBoolean::TRUE))
+          host.report(SemanticError::VARIABLE_NOT_FOUND, id, Items::of(id.name(), host.localNames(context), null, JBoolean::TRUE))
         } else {
-          host.report(host.VARIABLE_NOT_FOUND(), id, items2(id.name(), host.localNames(context)))
+          host.report(SemanticError::VARIABLE_NOT_FOUND, id, Items::of(id.name(), host.localNames(context)))
         }
       }
-      return none()
+      return Absent::noTerm()
     }
     if !bind.isMutable() {
-      host.report(host.CANNOT_ASSIGN_TO_VAL(), id, items1(id.name()))
-      return none()
+      host.report(SemanticError::CANNOT_ASSIGN_TO_VAL, id, Items::of(id.name()))
+      return Absent::noTerm()
     }
     // A reassignment ends any flow-sensitive narrowing of this var (#288, #289).
     context.clearFlowNarrowing(id.name())
@@ -221,7 +196,7 @@ public:
     if bottom(value) { return value }
     val leftType = bind.tp()
     val assigned = assignToVariable(id.name(), node.rhs(), leftType, value)
-    if assigned == null { return none() }
+    if assigned == null { return Absent::noTerm() }
     return new TypedAST.SetLocal(bind.frameIndex(), bind.index(), leftType, assigned)
   }
 
@@ -230,13 +205,13 @@ public:
     val indexing = node.lhs() as AST.Indexing
     val rawTarget = typed(indexing.lhs(), context, null)
     val rawIndex = typed(indexing.rhs(), context, null)
-    if rawValue == null || rawTarget == null || rawIndex == null { return none() }
+    if rawValue == null || rawTarget == null || rawIndex == null { return Absent::noTerm() }
     var value = rawValue as TypedAST.Term
     val target = rawTarget as TypedAST.Term
     var index = rawIndex as TypedAST.Term
     if target.isBasicType() || target.isNullType() {
-      host.report(host.INCOMPATIBLE_TYPE(), indexing.lhs(), items2(host.rootClass(), target.`type`()))
-      return none()
+      host.report(SemanticError::INCOMPATIBLE_TYPE, indexing.lhs(), Items::of(host.rootClass(), target.`type`()))
+      return Absent::noTerm()
     }
     if target.isArrayType() {
       val base = host.arrayBase(target.`type`())
@@ -246,19 +221,19 @@ public:
         if bt != null && bt.isInteger() { index = host.unboxing(index, bt) }
       }
       if !(index.isBasicType() && host.isIntegerType(index.`type`())) {
-        host.report(host.INCOMPATIBLE_TYPE(), indexing.rhs(), items2(host.intType(), index.`type`()))
-        return none()
+        host.report(SemanticError::INCOMPATIBLE_TYPE, indexing.rhs(), Items::of(TypedAST.BasicType::INT, index.`type`()))
+        return Absent::noTerm()
       }
       if bottom(value) { return value }
       val assigned = host.processAssignable(node.rhs(), base, value)
-      if assigned == null { return none() }
+      if assigned == null { return Absent::noTerm() }
       return new TypedAST.SetArray(target, index, assigned)
     }
     val t = target.`type`()
     if host.isNullableTypeVariable(t) {
       // A bare [T] ranges over nullable types: indexing dereferences the receiver.
-      host.report(host.TYPE_PARAMETER_MAY_BE_NULL(), indexing.lhs(), items1(host.displayName(t)))
-      return none()
+      host.report(SemanticError::TYPE_PARAMETER_MAY_BE_NULL, indexing.lhs(), Items::of(host.displayName(t)))
+      return Absent::noTerm()
     }
     if t is TypedAST.ObjectType {
       val objType = t as TypedAST.ObjectType
@@ -276,76 +251,76 @@ public:
         if bottom(value) { return value }
         return indexedCall(indexing, node.rhs(), target, put, params)
       }
-      host.report(host.METHOD_NOT_FOUND(), node, items3(t, "set", host.types(params)))
+      host.report(SemanticError::METHOD_NOT_FOUND, node, Items::of(t, "set", host.types(params)))
       if bottom(value) { return value }
-      return none()
+      return Absent::noTerm()
     }
     if t is TypedAST.NullableType {
-      host.report(host.NULLABLE_MEMBER_ACCESS(), indexing.lhs(), items2((t as TypedAST.NullableType).displayName(), "indexing"))
-      return none()
+      host.report(SemanticError::NULLABLE_MEMBER_ACCESS, indexing.lhs(), Items::of((t as TypedAST.NullableType).displayName(), "indexing"))
+      return Absent::noTerm()
     }
-    host.report(host.INVALID_METHOD_CALL_TARGET(), indexing.lhs(), items1(t))
-    return none()
+    host.report(SemanticError::INVALID_METHOD_CALL_TARGET, indexing.lhs(), Items::of(t))
+    return Absent::noTerm()
   }
 
   def processMemberAssign(node: AST.Assignment, context: LocalContext): TypedAST.Term {
     if !(node.lhs() is AST.MemberSelection) {
-      host.report(host.LVALUE_REQUIRED(), node, noItems())
-      return none()
+      host.report(SemanticError::LVALUE_REQUIRED, node, noItems())
+      return Absent::noTerm()
     }
     val selection = node.lhs() as AST.MemberSelection
     val expression = node.rhs()
     val rawTarget = typed(selection.target(), context, null)
-    if rawTarget == null { return none() }
+    if rawTarget == null { return Absent::noTerm() }
     val target0 = rawTarget as TypedAST.Term
     val t0 = target0.`type`()
     if t0.isNullType() {
-      host.report(host.INCOMPATIBLE_TYPE(), selection.target(), items2(host.rootClass(), t0))
-      return none()
+      host.report(SemanticError::INCOMPATIBLE_TYPE, selection.target(), Items::of(host.rootClass(), t0))
+      return Absent::noTerm()
     }
     // A nullable receiver needs a null check first, as the read and call paths say.
     if host.isNullableTypeVariable(t0) {
-      host.report(host.TYPE_PARAMETER_MAY_BE_NULL(), selection.target(), items1(host.displayName(t0)))
-      return none()
+      host.report(SemanticError::TYPE_PARAMETER_MAY_BE_NULL, selection.target(), Items::of(host.displayName(t0)))
+      return Absent::noTerm()
     }
     if t0 is TypedAST.NullableType {
-      host.report(host.NULLABLE_MEMBER_ACCESS(), selection.target(), items1((t0 as TypedAST.NullableType).displayName()))
-      return none()
+      host.report(SemanticError::NULLABLE_MEMBER_ACCESS, selection.target(), Items::of((t0 as TypedAST.NullableType).displayName()))
+      return Absent::noTerm()
     }
     // A primitive receiver is boxed first, so the lookup below reports the member.
     var target = target0
     if t0.isBasicType() {
       if host.isVoid(t0) {
-        host.report(host.INCOMPATIBLE_TYPE(), selection.target(), items2(host.rootClass(), t0))
-        return none()
+        host.report(SemanticError::INCOMPATIBLE_TYPE, selection.target(), Items::of(host.rootClass(), t0))
+        return Absent::noTerm()
       }
       target = host.boxing(target0)
     }
     val tt = target.`type`()
     if !(tt is TypedAST.ObjectType) {
-      host.report(host.INVALID_METHOD_CALL_TARGET(), selection.target(), items1(tt))
-      return none()
+      host.report(SemanticError::INVALID_METHOD_CALL_TARGET, selection.target(), Items::of(tt))
+      return Absent::noTerm()
     }
     val targetType = tt as TypedAST.ObjectType
-    if !host.ensureTypeAccessible(selection, targetType) { return none() }
+    if !host.ensureTypeAccessible(selection, targetType) { return Absent::noTerm() }
     val name = selection.name()
-    val field = host.findField(targetType, name)
+    val field = MemberAccess::findField(targetType, name)
     val accessible = field != null && host.isMemberAccessibleThrough(field as TypedAST.FieldRef, targetType)
     // The field's substituted type target-types the RHS (`this.items = []`).
     var fieldExpected: TypedAST.Type? = null
     if accessible { fieldExpected = host.fieldTypeThrough(target, field as TypedAST.FieldRef) }
     val rawValue = typed(expression, context, fieldExpected)
-    if rawValue == null { return none() }
+    if rawValue == null { return Absent::noTerm() }
     val value = rawValue as TypedAST.Term
     if accessible {
       val f = field as TypedAST.FieldRef
-      if host.isFinalMember(f.modifier()) && (context.constructor() == null || !(target is TypedAST.This)) {
-        host.report(host.CANNOT_ASSIGN_TO_VAL(), selection, items1(f.name()))
-        return none()
+      if Modifier::isFinal(f.modifier()) && (context.constructor() == null || !(target is TypedAST.This)) {
+        host.report(SemanticError::CANNOT_ASSIGN_TO_VAL, selection, Items::of(f.name()))
+        return Absent::noTerm()
       }
       if bottom(value) { return value }
       val term = host.processAssignable(expression, typeSlot(fieldExpected), value)
-      if term == null { return none() }
+      if term == null { return Absent::noTerm() }
       // The receiver's location, which only diagnostics read (#2599).
       var location = selection.location()
       if selection.target() != null && selection.target().location() != null { location = selection.target().location() }
@@ -353,8 +328,8 @@ public:
     }
     if field != null {
       // The field exists but is not accessible here: an error, not a setter lookup.
-      host.report(host.FIELD_NOT_ACCESSIBLE(), selection, items3(targetType, name, host.definition()))
-      return none()
+      host.report(SemanticError::FIELD_NOT_ACCESSIBLE, selection, Items::of(targetType, name, host.definition()))
+      return Absent::noTerm()
     }
     val method = host.tryFindMethodOn(selection, targetType, setter(name), terms1(value), asType(targetType))
     if method != null {
@@ -363,8 +338,8 @@ public:
     }
     // No field and no setter: the target does not exist.
     if bottom(value) { return value }
-    host.report(host.FIELD_NOT_FOUND(), selection, items2(targetType, name))
-    return none()
+    host.report(SemanticError::FIELD_NOT_FOUND, selection, Items::of(targetType, name))
+    return Absent::noTerm()
   }
 
   def typeAssignment(node: AST.Assignment, context: LocalContext): TypedAST.Term {
@@ -392,50 +367,50 @@ public:
     if lhs is AST.MemberSelection { return processMemberAssign(node, context) }
     if lhs is AST.StaticMemberSelection { return processStaticFieldAssign(node, context) }
     if lhs is AST.SafeMemberSelection {
-      host.report(host.LVALUE_REQUIRED(), node, items1(JBoolean::TRUE))
-      return none()
+      host.report(SemanticError::LVALUE_REQUIRED, node, Items::of(JBoolean::TRUE))
+      return Absent::noTerm()
     }
     if lhs is AST.SafeIndexing {
-      host.report(host.LVALUE_REQUIRED(), node, items1("indexing"))
-      return none()
+      host.report(SemanticError::LVALUE_REQUIRED, node, Items::of("indexing"))
+      return Absent::noTerm()
     }
-    host.report(host.LVALUE_REQUIRED(), node, noItems())
-    return none()
+    host.report(SemanticError::LVALUE_REQUIRED, node, noItems())
+    return Absent::noTerm()
   }
 
   def processStaticFieldAssign(node: AST.Assignment, context: LocalContext): TypedAST.Term {
     if !(node.lhs() is AST.StaticMemberSelection) {
-      host.report(host.LVALUE_REQUIRED(), node, noItems())
-      return none()
+      host.report(SemanticError::LVALUE_REQUIRED, node, noItems())
+      return Absent::noTerm()
     }
     val selection = node.lhs() as AST.StaticMemberSelection
     val mapped = host.mapFrom(selection.typeRef())
-    if mapped == null { return none() }
+    if mapped == null { return Absent::noTerm() }
     if !host.isClassType(mapped) {
-      host.report(host.INCOMPATIBLE_TYPE(), selection, items2(host.rootClass(), mapped))
-      return none()
+      host.report(SemanticError::INCOMPATIBLE_TYPE, selection, Items::of(host.rootClass(), mapped))
+      return Absent::noTerm()
     }
     val typeRef = host.objectType(mapped)
-    val found = host.findField(typeRef, selection.name())
+    val found = MemberAccess::findField(typeRef, selection.name())
     if found == null || !host.isStaticMember((found as TypedAST.FieldRef).modifier()) {
-      host.report(host.FIELD_NOT_FOUND(), selection, items2(mapped, selection.name()))
-      return none()
+      host.report(SemanticError::FIELD_NOT_FOUND, selection, Items::of(mapped, selection.name()))
+      return Absent::noTerm()
     }
     val field = found as TypedAST.FieldRef
-    if !host.isMemberAccessible(field, host.definition()) {
-      host.report(host.FIELD_NOT_ACCESSIBLE(), selection, items3(mapped, selection.name(), host.definition()))
-      return none()
+    if !MemberAccess::isMemberAccessible(field, host.definition()) {
+      host.report(SemanticError::FIELD_NOT_ACCESSIBLE, selection, Items::of(mapped, selection.name(), host.definition()))
+      return Absent::noTerm()
     }
-    if host.isReadOnly(field) {
-      host.report(host.CANNOT_ASSIGN_TO_VAL(), selection, items1(field.name()))
-      return none()
+    if AssignmentTyping::isReadOnly(field) {
+      host.report(SemanticError::CANNOT_ASSIGN_TO_VAL, selection, Items::of(field.name()))
+      return Absent::noTerm()
     }
     val rawValue = typed(node.rhs(), context, field.`type`())
-    if rawValue == null { return none() }
+    if rawValue == null { return Absent::noTerm() }
     val value = rawValue as TypedAST.Term
     if bottom(value) { return value }
     val term = host.processAssignable(node.rhs(), field.`type`(), value)
-    if term == null { return none() }
+    if term == null { return Absent::noTerm() }
     return new TypedAST.SetStaticField(typeRef, field, term)
   }
 
@@ -458,7 +433,7 @@ public:
           val rewritten = new AST.Indexing(indexing.location(), new AST.Id(loc, arrName), new AST.Id(loc, idxName))
           val assign = compoundSimple(node, rewritten, rhs, kind, context)
           // A failed lowering has already reported: never retype the original.
-          if assign == null { return none() }
+          if assign == null { return Absent::noTerm() }
           return new TypedAST.Begin(
             new TypedAST.SetLocal(0, arrVar, target.`type`(), target),
             new TypedAST.SetLocal(0, idxVar, index.`type`(), index),

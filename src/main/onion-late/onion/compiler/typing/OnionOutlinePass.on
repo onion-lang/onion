@@ -8,8 +8,15 @@ import {
   java.util.List
   onion.compiler.AST
   onion.compiler.AnnotationTypes
+  onion.compiler.DeriveMarkers
+  onion.compiler.Items
+  onion.compiler.JsonShapeComponents
   onion.compiler.Location
   onion.compiler.Modifier
+  onion.compiler.ScalarConversions
+  onion.compiler.SemanticError
+  onion.compiler.SemanticErrorReporter
+  onion.compiler.ShapeFormats
   onion.compiler.TypedAST
 }
 
@@ -40,36 +47,6 @@ public:
 final class OnionOutlinePass {
   static def asType(x: Object): TypedAST.Type = x as TypedAST.Type
   static def nameOf(x: Object): String = (x as TypedAST.Type).name()
-
-  static def items1(a: Object): Object[] {
-    val items = new Object[1]
-    items[0] = a
-    return items
-  }
-
-  static def items3(a: Object, b: Object, c: Object): Object[] {
-    val result = new Object[3]
-    result[0] = a
-    result[1] = b
-    result[2] = c
-    return result
-  }
-
-  static def items2(a: Object, b: Object): Object[] {
-    val items = new Object[2]
-    items[0] = a
-    items[1] = b
-    return items
-  }
-
-  static def items4(a: Object, b: Object, c: Object, d: Object): Object[] {
-    val items = new Object[4]
-    items[0] = a
-    items[1] = b
-    items[2] = c
-    items[3] = d
-    return items
-  }
 
   static def classTypes(list: List[TypedAST.ClassType]): TypedAST.ClassType[] {
     val array = new TypedAST.ClassType[list.size]
@@ -120,26 +97,26 @@ final class OnionOutlinePass {
     val mapped: Object = host.mapFrom(written, mapper)
     if mapped == null { return defaultSuper(run, mustBeInterface) }
     if !(mapped is TypedAST.ClassType) {
-      host.report(host.INCOMPATIBLE_TYPE(), written, items2(host.rootClass(), mapped))
+      host.report(SemanticError::INCOMPATIBLE_TYPE, written, Items::of(host.rootClass(), mapped))
       return defaultSuper(run, mustBeInterface)
     }
     val typeRef = mapped as TypedAST.ClassType
     val isInterface = typeRef.isInterface()
     if (!isInterface && mustBeInterface) || (isInterface && !mustBeInterface) {
       if typeRef is TypedAST.ClassDefinition {
-        host.report(host.ILLEGAL_INHERITANCE(), (typeRef as TypedAST.ClassDefinition).location(), items2(nameOf(typeRef), "kindMismatch"))
+        host.report(SemanticError::ILLEGAL_INHERITANCE, (typeRef as TypedAST.ClassDefinition).location(), Items::of(nameOf(typeRef), "kindMismatch"))
       } else {
-        host.reportNowhere(host.ILLEGAL_INHERITANCE(), items2(nameOf(typeRef), "kindMismatch"))
+        host.reportNowhere(SemanticError::ILLEGAL_INHERITANCE, Items::of(nameOf(typeRef), "kindMismatch"))
       }
     }
     // A final superclass escaped typing and failed only when the class was loaded.
     if !mustBeInterface && !isInterface && Modifier::isFinal(typeRef.modifier()) {
-      host.report(host.ILLEGAL_INHERITANCE(), written, items2(nameOf(typeRef), "finalSuper"))
+      host.report(SemanticError::ILLEGAL_INHERITANCE, written, Items::of(nameOf(typeRef), "finalSuper"))
     }
     // The JVM refuses to load a subtype that a sealed class file does not list.
     val permitted = rawOf(typeRef).javaPermittedSubclassNames()
     if !permitted.isEmpty() && !permitted.contains(subtype) {
-      host.report(host.ILLEGAL_INHERITANCE(), written, items2(nameOf(rawOf(typeRef)), "sealedSuper"))
+      host.report(SemanticError::ILLEGAL_INHERITANCE, written, Items::of(nameOf(rawOf(typeRef)), "sealedSuper"))
     }
     return typeRef
   }
@@ -208,7 +185,7 @@ final class OnionOutlinePass {
 
   static def checkCycle(run: OutlineRun, node: AST.Node, definition: TypedAST.ClassDefinition): void {
     if cyclic(run, definition) {
-      run.host.report(run.host.CYCLIC_INHERITANCE(), node, items1(nameOf(definition)))
+      run.host.report(SemanticError::CYCLIC_INHERITANCE, node, Items::of(nameOf(definition)))
       run.host.addCyclic(definition)
     }
   }
@@ -228,7 +205,7 @@ final class OnionOutlinePass {
     val host = run.host
     val typeRef: Object = host.mapFrom(node.typeRef())
     if typeRef == null { return }
-    val field = host.newField(node.location(), withSectionAccess(run, node.modifiers()), host.currentDefinition(), node.name(), typeRef as TypedAST.Type)
+    val field = new TypedAST.FieldDefinition(node.location(), withSectionAccess(run, node.modifiers()), host.currentDefinition(), node.name(), typeRef as TypedAST.Type)
     host.put(node, field)
     host.currentDefinition().add(field)
   }
@@ -237,7 +214,7 @@ final class OnionOutlinePass {
   static def returnTypeOf(run: OutlineRun, node: AST.MethodDeclaration, shownName: String): TypedAST.Type? {
     val written: Object = node.returnType()
     if written == null {
-      run.host.report(run.host.RETURN_TYPE_REQUIRED(), node, items1(shownName))
+      run.host.report(SemanticError::RETURN_TYPE_REQUIRED, node, Items::of(shownName))
       return null
     }
     return run.host.mapFrom(written as AST.TypeNode)
@@ -262,9 +239,9 @@ final class OnionOutlinePass {
           // A static or private method can never be abstract: ACC_STATIC or ACC_PRIVATE with
           // ACC_ABSTRACT is a ClassFormatError at load time.
           if (node.modifiers() & Modifier::STATIC) != 0 {
-            host.report(host.STATIC_METHOD_WITHOUT_BODY(), node, items1(node.name()))
+            host.report(SemanticError::STATIC_METHOD_WITHOUT_BODY, node, Items::of(node.name()))
           } else if (modifier & Modifier::PRIVATE) != 0 {
-            host.report(host.PRIVATE_ABSTRACT_METHOD(), node, items1(node.name()))
+            host.report(SemanticError::PRIVATE_ABSTRACT_METHOD, node, Items::of(node.name()))
           } else {
             modifier = modifier | Modifier::ABSTRACT
           }
@@ -292,7 +269,7 @@ final class OnionOutlinePass {
         // case-enum's factory) stays static, so `Grade::fromScore(x)` finds it.
         val block: Object = node.block()
         val isStatic = (node.modifiers() & Modifier::STATIC) != 0
-        if isStatic && block == null { host.report(host.STATIC_METHOD_WITHOUT_BODY(), node, items1(node.name())) }
+        if isStatic && block == null { host.report(SemanticError::STATIC_METHOD_WITHOUT_BODY, node, Items::of(node.name())) }
         val modifier = if isStatic {
           Modifier::PUBLIC | Modifier::STATIC
         } else if block == null {
@@ -319,7 +296,7 @@ final class OnionOutlinePass {
     val args: Object = host.typesOf(node.argsList())
     if args == null { return }
     val types = args as TypedAST.Type[]
-    val constructor = host.newConstructor(node.location(), withSectionAccess(run, node.modifiers()), host.currentDefinition(), types, null, null)
+    val constructor = new TypedAST.ConstructorDefinition(node.location(), withSectionAccess(run, node.modifiers()), host.currentDefinition(), types, null, null)
     if lastIsVararg(node.argsList()) { host.setVararg(constructor) }
     constructor.setThrowsTypes(host.throwsTypes(node.throwsTypesList()))
     // The parameter names are known now, so a named call or delegation typed before this
@@ -335,11 +312,11 @@ final class OnionOutlinePass {
     if typeRef == null { return }
     if host.isObjectType(typeRef as TypedAST.Type) && (typeRef as TypedAST.ObjectType).isInterface() {
       val modifier = node.modifiers() | host.currentAccess() | Modifier::FORWARDED
-      val field = host.newField(node.location(), modifier, host.currentDefinition(), node.name(), typeRef as TypedAST.Type)
+      val field = new TypedAST.FieldDefinition(node.location(), modifier, host.currentDefinition(), node.name(), typeRef as TypedAST.Type)
       host.put(node, field)
       host.currentDefinition().add(field)
     } else {
-      host.report(host.INTERFACE_REQUIRED(), node, items1(typeRef))
+      host.report(SemanticError::INTERFACE_REQUIRED, node, Items::of(typeRef))
     }
   }
 
@@ -403,21 +380,21 @@ final class OnionOutlinePass {
     val host = run.host
     foreach target in spec.targets() {
       if !AnnotationTypes::isTarget(target) {
-        host.report(host.ILLEGAL_ANNOTATION_DECLARATION(), node, items3(node.name(), "target", target + " (" + AnnotationTypes::targets() + ")"))
+        host.report(SemanticError::ILLEGAL_ANNOTATION_DECLARATION, node, Items::of(node.name(), "target", target + " (" + AnnotationTypes::targets() + ")"))
       }
     }
     if !AnnotationTypes::isRetention(spec.retention()) {
-      host.report(host.ILLEGAL_ANNOTATION_DECLARATION(), node,
-        items3(node.name(), "retention", spec.retention() + " (" + AnnotationTypes::retentions() + ")"))
+      host.report(SemanticError::ILLEGAL_ANNOTATION_DECLARATION, node,
+        Items::of(node.name(), "retention", spec.retention() + " (" + AnnotationTypes::retentions() + ")"))
     }
     foreach component in node.methodsList() {
       val tp: Object = host.mapFrom(component.returnType())
       if tp != null {
         val default_: AST.Expression? = spec.defaults()[component.name()]
         if !AnnotationTypes::isComponentType(tp as TypedAST.Type) {
-          host.report(host.ILLEGAL_ANNOTATION_DECLARATION(), component, items3(node.name(), "component", component.name()))
+          host.report(SemanticError::ILLEGAL_ANNOTATION_DECLARATION, component, Items::of(node.name(), "component", component.name()))
         } else if default_ != null && AnnotationTypes::constant(default_ as AST.Expression, tp as TypedAST.Type) == null {
-          host.report(host.ILLEGAL_ANNOTATION_DECLARATION(), component, items3(node.name(), "default", component.name()))
+          host.report(SemanticError::ILLEGAL_ANNOTATION_DECLARATION, component, Items::of(node.name(), "default", component.name()))
         }
       }
     }
@@ -427,7 +404,7 @@ final class OnionOutlinePass {
 
   static def isJsonClause(run: OutlineRun, sc: AST.ShapeClause): Boolean {
     val source: Object = sc.source()
-    return source is AST.FormatSource && run.host.isJsonFormat((source as AST.FormatSource).format())
+    return source is AST.FormatSource && JsonShapeComponents::isJsonFormat((source as AST.FormatSource).format())
   }
 
   static def isRegexClause(sc: AST.ShapeClause): Boolean {
@@ -489,18 +466,18 @@ final class OnionOutlinePass {
       try {
         val groups = java.util.regex.Pattern::compile((source as AST.RegexSource).pattern()).matcher("").groupCount()
         if groups != componentCount {
-          host.report(host.REGEX_GROUP_MISMATCH(), clause, items2(JInteger::toString(groups), JInteger::toString(componentCount)))
+          host.report(SemanticError::REGEX_GROUP_MISMATCH, clause, Items::of(JInteger::toString(groups), JInteger::toString(componentCount)))
           return false
         }
         return true
       } catch e: java.util.regex.PatternSyntaxException {
-        host.report(host.REGEX_PATTERN_INVALID(), clause, items1(e.getDescription() + " (at index " + e.getIndex() + ")"))
+        host.report(SemanticError::REGEX_PATTERN_INVALID, clause, Items::of(e.getDescription() + " (at index " + e.getIndex() + ")"))
         return false
       }
     }
     val format = (source as AST.FormatSource).format()
-    if host.isSupportedShapeFormat(format) { return true }
-    host.report(host.SHAPE_FORMAT_UNKNOWN(), clause, items2(format, host.shapeFormatNames()))
+    if ShapeFormats::isSupported(format) { return true }
+    host.report(SemanticError::SHAPE_FORMAT_UNKNOWN, clause, Items::of(format, host.shapeFormatNames()))
     return false
   }
 
@@ -518,7 +495,7 @@ final class OnionOutlinePass {
       return resolvedName
     }
     if desc is AST.NullableType || desc is AST.ParameterizedType {
-      val written = host.writtenForm(arg.typeRef().desc())
+      val written = TypeCheckingHelpers::writtenForm(arg.typeRef().desc())
       if bare(written) == bare(resolvedName) { return resolvedName }
       return written + " (= " + resolvedName + ")"
     }
@@ -536,20 +513,20 @@ final class OnionOutlinePass {
     val host = run.host
     val resolved: String? = host.jsonTagOfType(argType, (ct: TypedAST.ClassType) -> isJsonRecord(run, ct))
     val synthesized = host.synthesisArgType(node, i, arg)
-    val writtenDesc = host.writtenForm(arg.typeRef().desc())
+    val writtenDesc = TypeCheckingHelpers::writtenForm(arg.typeRef().desc())
     var aliasStringShadowed = false
     if host.displayName(argType).contains("java.lang.String") && !writtenDesc.contains("String") && !writtenDesc.contains("java.lang") {
       val plain: Object = host.plainString(arg.typeRef())
       aliasStringShadowed = plain != null && host.displayName(plain as TypedAST.Type) != "java.lang.String"
     }
-    val jsonReadable = !aliasStringShadowed && resolved != null && java.util.Objects::equals(resolved, host.jsonTagOfAst(synthesized))
+    val jsonReadable = !aliasStringShadowed && resolved != null && java.util.Objects::equals(resolved, JsonShapeComponents::tagOfAst(synthesized))
     val shapes = node.shapesList()
     var anyJson = false
     foreach sc in shapes { if isJsonClause(run, sc) { anyJson = true } }
-    if host.isDerivable(argType) && (jsonReadable || !anyJson) { return null }
+    if ScalarConversions::isDerivable(argType) && (jsonReadable || !anyJson) { return null }
     // A nullable scalar is readable by a regex shape (an unmatched optional group is null),
     // and by a yaml or config shape (a missing key reads as null) (#1967, #1969).
-    val scalarReadable = host.isDerivableOrNullable(argType)
+    val scalarReadable = ScalarConversions::isDerivableOrNullable(argType)
     foreach sc in shapes {
       val readable = (jsonReadable && isJsonClause(run, sc)) || (scalarReadable && isRegexClause(sc)) ||
         (scalarReadable && isYamlClause(sc)) || (scalarReadable && isConfigClause(sc))
@@ -602,12 +579,12 @@ final class OnionOutlinePass {
     host.setRecordComponents(definition, names, types)
     // Private final fields, then public accessors, then the constructor.
     for var i: Int = 0; i < count; i++ {
-      definition.add(host.newField(node.location(), Modifier::PRIVATE | Modifier::FINAL, definition, names[i], types[i]))
+      definition.add(new TypedAST.FieldDefinition(node.location(), Modifier::PRIVATE | Modifier::FINAL, definition, names[i], types[i]))
     }
     for var i: Int = 0; i < count; i++ {
       definition.add(host.newMethod(node.location(), Modifier::PUBLIC, definition, names[i], new TypedAST.Type[0], types[i]))
     }
-    val ctor = host.newConstructor(node.location(), Modifier::PUBLIC, definition, argTypes, null, null)
+    val ctor = new TypedAST.ConstructorDefinition(node.location(), Modifier::PUBLIC, definition, argTypes, null, null)
     // Argument names for named arguments; component defaults are typed by the body pass (#2829).
     host.nameArguments(ctor, node.argsList(), argTypes)
     definition.add(ctor)
@@ -675,7 +652,7 @@ final class OnionOutlinePass {
     val shapes = node.shapesList()
     val hasFrom = (node.fromPatternOrNull() != null)
     var hasData = false
-    foreach marker in node.derivesList() { if host.isSupportedDerive(marker) { hasData = true } }
+    foreach marker in node.derivesList() { if DeriveMarkers::isSupported(marker) { hasData = true } }
     val hasShapes = !shapes.isEmpty()
     val dollars = "$" + "$"
     val checkMethods = new ArrayList[AST.MethodDeclaration]()
@@ -694,22 +671,22 @@ final class OnionOutlinePass {
       var unsupportedFrom = 0
       if hasFrom {
         for var i: Int = 0; i < count; i++ {
-          if !host.isDerivableOrNullable(argTypes[i]) {
+          if !ScalarConversions::isDerivableOrNullable(argTypes[i]) {
             unsupportedFrom = unsupportedFrom + 1
-            host.report(host.RECORD_FROM_COMPONENT_UNSUPPORTED(), args[i], items4(args[i].name(), host.displayName(argTypes[i]), host.scalarNames(), "from re\"...\""))
+            host.report(SemanticError::RECORD_FROM_COMPONENT_UNSUPPORTED, args[i], Items::of(args[i].name(), host.displayName(argTypes[i]), host.scalarNames(), "from re\"...\""))
           }
         }
       }
       var unsupportedData = 0
       if hasData {
         for var i: Int = 0; i < count; i++ {
-          if !host.isDerivableOrNullable(argTypes[i]) {
+          if !ScalarConversions::isDerivableOrNullable(argTypes[i]) {
             unsupportedData = unsupportedData + 1
             val items = new Object[3]
             items[0] = args[i].name()
             items[1] = host.displayName(argTypes[i])
             items[2] = host.scalarNames()
-            host.report(host.RECORD_DERIVE_COMPONENT_UNSUPPORTED(), args[i], items)
+            host.report(SemanticError::RECORD_DERIVE_COMPONENT_UNSUPPORTED, args[i], items)
           }
         }
       }
@@ -730,8 +707,8 @@ final class OnionOutlinePass {
           val i: Int = unreadableArgs[k]
           val sc = unreadableClauses[k]
           val supported = if isJsonClause(run, sc) { host.jsonSupportedDescription() } else { host.scalarNames() }
-          host.report(host.RECORD_FROM_COMPONENT_UNSUPPORTED(), args[i],
-            items4(args[i].name(), shownComponentType(run, args[i], argTypes[i]), supported, shapeClauseSyntax(sc)))
+          host.report(SemanticError::RECORD_FROM_COMPONENT_UNSUPPORTED, args[i],
+            Items::of(args[i].name(), shownComponentType(run, args[i], argTypes[i]), supported, shapeClauseSyntax(sc)))
         }
       }
       var badShapes = 0
@@ -748,8 +725,8 @@ final class OnionOutlinePass {
       foreach m in derivedMethods {
         if m.argsList().isEmpty() && componentTypes.containsKey(m.name()) && !clashingNames.contains(m.name()) {
           clashingNames.add(m.name())
-          host.report(host.DUPLICATE_GENERATED_METHOD(), m, items4(definition, m.name(), new TypedAST.Type[0],
-            host.generatedClashesComponent(componentTypes.get(m.name()) as TypedAST.Type)))
+          host.report(SemanticError::DUPLICATE_GENERATED_METHOD, m, Items::of(definition, m.name(), new TypedAST.Type[0],
+            new SemanticErrorReporter.GeneratedMethodClashesComponent(componentTypes.get(m.name()) as TypedAST.Type)))
         }
       }
       if unsupportedFrom == 0 && unsupportedData == 0 && unreadableArgs.isEmpty() && badShapes == 0 && clashingNames.isEmpty() {
@@ -773,8 +750,8 @@ final class OnionOutlinePass {
       }
     }
     foreach marker in node.derivesList() {
-      if !host.isSupportedDerive(marker) {
-        host.report(host.RECORD_DERIVE_UNKNOWN_MARKER(), node, items2(marker, host.deriveNames()))
+      if !DeriveMarkers::isSupported(marker) {
+        host.report(SemanticError::RECORD_DERIVE_UNKNOWN_MARKER, node, Items::of(marker, host.deriveNames()))
       }
     }
   }
@@ -829,13 +806,13 @@ final class OnionOutlinePass {
     val paramTypes = if typed != null { typed as TypedAST.Type[] } else { new TypedAST.Type[0] }
     val selfType = asType(definition)
     foreach constant in node.constantsList() {
-      definition.add(host.newField(constant.location(), Modifier::PUBLIC | Modifier::STATIC | Modifier::FINAL | Modifier::ENUM, definition, constant.name(), selfType))
+      definition.add(new TypedAST.FieldDefinition(constant.location(), Modifier::PUBLIC | Modifier::STATIC | Modifier::FINAL | Modifier::ENUM, definition, constant.name(), selfType))
     }
     // Parameters become private final fields with public accessors.
     val params = node.paramsList()
     val count = if params.size < paramTypes.length { params.size } else { paramTypes.length }
     for var i: Int = 0; i < count; i++ {
-      definition.add(host.newField(node.location(), Modifier::PRIVATE | Modifier::FINAL, definition, params[i].name(), paramTypes[i]))
+      definition.add(new TypedAST.FieldDefinition(node.location(), Modifier::PRIVATE | Modifier::FINAL, definition, params[i].name(), paramTypes[i]))
       definition.add(host.newMethod(node.location(), Modifier::PUBLIC, definition, params[i].name(), new TypedAST.Type[0], paramTypes[i]))
     }
     definition.add(host.newMethod(node.location(), Modifier::PUBLIC | Modifier::STATIC, definition, "values", new TypedAST.Type[0], host.arrayOf(selfType)))
@@ -855,7 +832,7 @@ final class OnionOutlinePass {
     val superTerms = new TypedAST.Term[2]
     superTerms[0] = new TypedAST.RefLocal(host.binding(0, stringType))
     superTerms[1] = new TypedAST.RefLocal(host.binding(1, TypedAST.BasicType::INT))
-    val superInit = host.newSuper(definition.superClass(), superArgs, superTerms)
+    val superInit = new TypedAST.Super(definition.superClass(), superArgs, superTerms)
     val stores = new TypedAST.ActionStatement[count]
     for var i: Int = 0; i < count; i++ {
       val field = definition.field(params[i].name())
@@ -863,7 +840,7 @@ final class OnionOutlinePass {
       stores[i] = new TypedAST.ExpressionActionStatement(new TypedAST.SetField(new TypedAST.This(definition), field, paramRef))
     }
     // Always a block: without one, codegen stores the arguments as a record's constructor does.
-    definition.add(host.newConstructor(node.location(), Modifier::PRIVATE, definition, ctorArgs, host.block(stores), superInit))
+    definition.add(new TypedAST.ConstructorDefinition(node.location(), Modifier::PRIVATE, definition, ctorArgs, host.block(stores), superInit))
     // The members after the constant list.
     foreach section in node.sectionsList() { processSection(run, section) }
   }
@@ -912,7 +889,7 @@ final class OnionOutlinePass {
         val receiverName = host.receiverName(receiverType)
         // One type spelled two ways (`List`, `java.util.List`) is one receiver (#2294).
         if !host.claimExtensionReceiver(receiverType.toString(), definition) {
-          host.report(host.DUPLICATE_EXTENSION_BLOCK(), node, items1(host.writtenForm(node.receiverType().desc())))
+          host.report(SemanticError::DUPLICATE_EXTENSION_BLOCK, node, Items::of(TypeCheckingHelpers::writtenForm(node.receiverType().desc())))
         } else {
           foreach m in node.methodsList() { processExtensionMethod(run, m, receiverType, receiverName, blockTypeParams) }
         }
@@ -933,7 +910,7 @@ final class OnionOutlinePass {
     // A top class that is not a source class (a classpath collision) gets nothing.
     if top is TypedAST.ClassDefinition {
       val container = top as TypedAST.ClassDefinition
-      val field = host.newField(node.location(), modifier, container, node.name(), typeRef as TypedAST.Type)
+      val field = new TypedAST.FieldDefinition(node.location(), modifier, container, node.name(), typeRef as TypedAST.Type)
       if (node.modifiers() & Modifier::FINAL) != 0 { host.setReadOnly(field) }
       host.put(node, field)
       container.add(field)
@@ -953,7 +930,7 @@ final class OnionOutlinePass {
         if host.isTool(node) {
           returnType = TypedAST.BasicType::VOID
         } else {
-          host.report(host.RETURN_TYPE_REQUIRED(), node, items1(node.name()))
+          host.report(SemanticError::RETURN_TYPE_REQUIRED, node, Items::of(node.name()))
         }
       } else {
         returnType = host.mapFrom(written as AST.TypeNode)

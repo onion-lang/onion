@@ -5,6 +5,7 @@ import {
   java.util.HashMap
   java.util.HashSet
   java.util.LinkedHashMap
+  onion.compiler.Absent
   onion.compiler.ClassTable
   onion.compiler.backend.asm.MemberMetadata
   onion.compiler.backend.asm.OnionSignatureReader
@@ -489,12 +490,12 @@ public:
   override def visitClassType(name: String): void { internalName = name }
   override def visitInnerClassType(name: String): void { innerNames.add(name) }
 
-  override def visitTypeArgument(): void { typeArgs.add(ReadingGlue::wildcard(Cast::asType(types.root()), Cast::none())) }
+  override def visitTypeArgument(): void { typeArgs.add(ReadingGlue::wildcard(Cast::asType(types.root()), Absent::noType())) }
 
   override def visitTypeArgument(wildcard: Char): SignatureVisitor =
     new TypeRefVisitor(types, (t: Object) -> {
       val bound = if t == null { Cast::asType(types.root()) } else { t as TypedAST.Type }
-      if wildcard == '+' { typeArgs.add(ReadingGlue::wildcard(bound, Cast::none())) }
+      if wildcard == '+' { typeArgs.add(ReadingGlue::wildcard(bound, Absent::noType())) }
       else if wildcard == '-' { typeArgs.add(ReadingGlue::wildcard(Cast::asType(types.root()), bound)) }
       else { typeArgs.add(bound) }
     }, env)
@@ -634,10 +635,6 @@ private:
 final class Cast {
 public:
   static def asType(x: Object): TypedAST.Type = x as TypedAST.Type
-  static def none(): TypedAST.Type {
-    val absent: TypedAST.Type? = null
-    return absent as TypedAST.Type
-  }
 }
 
 /** Convert the reader's type parameters to the existing checker representation. */
@@ -653,7 +650,7 @@ public:
 
   static def upperOf(parameter: TypedAST.TypeParameter): TypedAST.Type {
     val bound = parameter.upperBound()
-    return if bound.isPresent() { bound.get() } else { Cast::none() }
+    return if bound.isPresent() { bound.get() } else { Absent::noType() }
   }
 
   static def applied(raw: TypedAST.ClassType, args: java.util.List[TypedAST.Type]): TypedAST.AppliedClassType =

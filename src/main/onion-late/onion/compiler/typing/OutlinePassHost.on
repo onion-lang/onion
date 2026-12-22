@@ -10,7 +10,6 @@ import {
   onion.compiler.Location
   onion.compiler.ScalarConversions
   onion.compiler.SemanticError
-  onion.compiler.SemanticErrorReporter
   onion.compiler.ShapeFormats
   onion.compiler.TypedAST
   onion.compiler.Typing
@@ -199,8 +198,6 @@ public:
   def registerExtensionMethod(receiver: String, method: TypedAST.ExtensionMethodDefinition): void =
     typing.registerExtensionMethod(receiver, method)
   def addCyclic(definition: TypedAST.ClassDefinition): void { typing.cyclicDefinitions().add(definition) }
-  def writtenForm(desc: AST.TypeDescriptor): String =
-    TypeCheckingHelpers::writtenForm(desc)
   def annotationNames(nodes: List[AST.Annotation]): Set[String] {
     val names = new HashSet[String]()
     foreach annotation in nodes { names.add(annotation.name()) }
@@ -220,12 +217,8 @@ public:
   def newExtensionMethod(location: Location, modifiers: Int, receiverType: TypedAST.Type, container: TypedAST.ClassType, name: String,
     args: TypedAST.Type[], ret: TypedAST.Type, typeParams: TypedAST.TypeParameter[]): TypedAST.ExtensionMethodDefinition =
     new TypedAST.ExtensionMethodDefinition(location, modifiers, receiverType, container, name, args, ret, null, typeParams)
-  def newField(location: Location, modifiers: Int, owner: TypedAST.ClassType, name: String, tp: TypedAST.Type): TypedAST.FieldDefinition =
-    new TypedAST.FieldDefinition(location, modifiers, owner, name, tp)
   def setReadOnly(field: TypedAST.FieldDefinition): void =
     field.setReadOnly(true)
-  def newConstructor(location: Location, modifiers: Int, owner: TypedAST.ClassType, args: TypedAST.Type[], block: TypedAST.StatementBlock, superInit: TypedAST.Super): TypedAST.ConstructorDefinition =
-    new TypedAST.ConstructorDefinition(location, modifiers, owner, args, block, superInit)
   def setVararg(ctor: TypedAST.ConstructorDefinition): void =
     ctor.setVararg(true)
   def nameArguments(ctor: TypedAST.ConstructorDefinition, args: List[AST.Argument], types: TypedAST.Type[]): void {
@@ -237,8 +230,6 @@ public:
   }
   def binding(index: Int, tp: TypedAST.Type): ClosureLocalBinding =
     new ClosureLocalBinding(0, index, tp, false, false)
-  def newSuper(superClass: TypedAST.ClassType, args: TypedAST.Type[], terms: TypedAST.Term[]): TypedAST.Super =
-    new TypedAST.Super(superClass, args, terms)
   def block(statements: TypedAST.ActionStatement[]): TypedAST.StatementBlock =
     new TypedAST.StatementBlock(null, statements)
   def setRecordComponents(definition: TypedAST.ClassDefinition, names: String[], types: TypedAST.Type[]): void {
@@ -248,36 +239,22 @@ public:
   }
   def setClashedGeneratedMethodNames(definition: TypedAST.ClassDefinition, names: java.util.Collection[String]): void =
     definition.setClashedGeneratedMethodNames(new HashSet[String](names))
-  def isDerivable(tp: TypedAST.Type): Boolean =
-    ScalarConversions::isDerivable(tp)
-  def isDerivableOrNullable(tp: TypedAST.Type): Boolean =
-    ScalarConversions::isDerivableOrNullable(tp)
   def scalarNames(): String =
     ScalarConversions::supportedNames()
   def jsonSupportedDescription(): String =
     JsonShapeComponents::supportedDescription()
-  def isSupportedDerive(marker: String): Boolean =
-    DeriveMarkers::isSupported(marker)
   def deriveNames(): String =
     DeriveMarkers::supportedNames()
-  def isSupportedShapeFormat(format: String): Boolean =
-    ShapeFormats::isSupported(format)
   def shapeFormatNames(): String =
     ShapeFormats::supportedNames()
-  def isJsonFormat(format: String): Boolean =
-    JsonShapeComponents::isJsonFormat(format)
   def hiddenShapeMethod(): String =
     JsonShapeComponents::HiddenShapeMethod()
   def hasJsonClause(declaration: AST.RecordDeclaration): Boolean =
     JsonShapeComponents::firstJsonClause(declaration) != null
   def jsonTagOfType(tp: TypedAST.Type, isJsonRecord: java.util.function.Predicate[TypedAST.ClassType]): String? =
     JsonShapeComponents::tagOfType(tp, (ct: TypedAST.ClassType) -> isJsonRecord.test(ct))
-  def jsonTagOfAst(node: AST.TypeNode): String? =
-    JsonShapeComponents::tagOfAst(node)
   def synthesisArgType(node: AST.RecordDeclaration, i: Int, arg: AST.Argument): AST.TypeNode =
     if i < node.synthesisArgTypesList().size() { node.synthesisArgTypesList().get(i) } else { arg.typeRef() }
-  def generatedClashesComponent(componentType: TypedAST.Type): Object =
-    new SemanticErrorReporter.GeneratedMethodClashesComponent(componentType)
   def shapeAccessorSignature(node: AST.RecordDeclaration, sc: AST.ShapeClause): AST.MethodDeclaration {
     val loc = sc.location()
     val raw = new AST.ReferenceType(node.name(), false)
@@ -303,43 +280,11 @@ public:
       val args = new Object[2]
       args[0] = node.targetType().desc().toString()
       args[1] = mapper.getCandidateClassNames()
-      report(SemanticError::valueOf("CLASS_NOT_FOUND"), node.targetType(), args)
+      report(SemanticError::CLASS_NOT_FOUND, node.targetType(), args)
     }
   }
   def report(error: SemanticError, node: AST.Node, items: Object[]): void =
     typing.report(error, node, items)
   def report(error: SemanticError, location: Location, items: Object[]): void =
     typing.report(error, location, items)
-  def CYCLIC_INHERITANCE(): SemanticError =
-    SemanticError::valueOf("CYCLIC_INHERITANCE")
-  def RECORD_FROM_COMPONENT_UNSUPPORTED(): SemanticError =
-    SemanticError::valueOf("RECORD_FROM_COMPONENT_UNSUPPORTED")
-  def RECORD_DERIVE_COMPONENT_UNSUPPORTED(): SemanticError =
-    SemanticError::valueOf("RECORD_DERIVE_COMPONENT_UNSUPPORTED")
-  def RECORD_DERIVE_UNKNOWN_MARKER(): SemanticError =
-    SemanticError::valueOf("RECORD_DERIVE_UNKNOWN_MARKER")
-  def DUPLICATE_GENERATED_METHOD(): SemanticError =
-    SemanticError::valueOf("DUPLICATE_GENERATED_METHOD")
-  def REGEX_GROUP_MISMATCH(): SemanticError =
-    SemanticError::valueOf("REGEX_GROUP_MISMATCH")
-  def REGEX_PATTERN_INVALID(): SemanticError =
-    SemanticError::valueOf("REGEX_PATTERN_INVALID")
-  def SHAPE_FORMAT_UNKNOWN(): SemanticError =
-    SemanticError::valueOf("SHAPE_FORMAT_UNKNOWN")
-  def DUPLICATE_EXTENSION_BLOCK(): SemanticError =
-    SemanticError::valueOf("DUPLICATE_EXTENSION_BLOCK")
-  def RETURN_TYPE_REQUIRED(): SemanticError =
-    SemanticError::valueOf("RETURN_TYPE_REQUIRED")
-  def STATIC_METHOD_WITHOUT_BODY(): SemanticError =
-    SemanticError::valueOf("STATIC_METHOD_WITHOUT_BODY")
-  def PRIVATE_ABSTRACT_METHOD(): SemanticError =
-    SemanticError::valueOf("PRIVATE_ABSTRACT_METHOD")
-  def INTERFACE_REQUIRED(): SemanticError =
-    SemanticError::valueOf("INTERFACE_REQUIRED")
-  def INCOMPATIBLE_TYPE(): SemanticError =
-    SemanticError::valueOf("INCOMPATIBLE_TYPE")
-  def ILLEGAL_ANNOTATION_DECLARATION(): SemanticError =
-    SemanticError::valueOf("ILLEGAL_ANNOTATION_DECLARATION")
-  def ILLEGAL_INHERITANCE(): SemanticError =
-    SemanticError::valueOf("ILLEGAL_INHERITANCE")
 }

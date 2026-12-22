@@ -2,7 +2,9 @@ module onion.compiler.typing
 
 import {
   onion.compiler.AST
+  onion.compiler.Absent
   onion.compiler.LocalContext
+  onion.compiler.SemanticError
   onion.compiler.TypedAST
 }
 
@@ -24,10 +26,6 @@ final class OnionElvis {
   static def variable(x: Object): TypedAST.TypeVariableType = x as TypedAST.TypeVariableType
   static def nullableVariable(t: TypedAST.Type): Boolean =
     isTypeVariable(t) && variable(t).nullability().toString() == "Nullable"
-  static def none(): TypedAST.Term {
-    val absent: TypedAST.Term? = null
-    return absent as TypedAST.Term
-  }
 
   /** A nullable primitive holds a box at run time, so its non-null form is the box. */
   def boxedInner(t: TypedAST.Type): TypedAST.Type {
@@ -59,9 +57,9 @@ public:
     val e: TypedAST.Type? = expected
     if e != null && !(e as TypedAST.Type).isBottomType() && !host.isVoid(e as TypedAST.Type) { rightExpected = e }
     val left0: TypedAST.Term? = host.typed(node.lhs(), context, null)
-    if left0 == null { return none() }
+    if left0 == null { return Absent::noTerm() }
     val right00: TypedAST.Term? = host.typed(node.rhs(), context, rightExpected as TypedAST.Type)
-    if right00 == null { return none() }
+    if right00 == null { return Absent::noTerm() }
     val left = left0 as TypedAST.Term
     val right0 = right00 as TypedAST.Term
     val leftT = left.`type`()
@@ -78,8 +76,8 @@ public:
       val items = new Object[2]
       items[0] = node.symbol()
       items[1] = types
-      host.report(host.INCOMPATIBLE_OPERAND_TYPE(), node, items)
-      return none()
+      host.report(SemanticError::INCOMPATIBLE_OPERAND_TYPE, node, items)
+      return Absent::noTerm()
     }
     var resultType = leftT
     if isNullable(leftT) && definitelyNonNull(right.`type`()) { resultType = boxedInner(inner(leftT)) }

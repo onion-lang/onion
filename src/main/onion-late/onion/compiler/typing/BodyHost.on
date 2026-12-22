@@ -2,13 +2,12 @@ module onion.compiler.typing
 
 import {
   onion.compiler.AST
+  onion.compiler.Absent
   onion.compiler.ClassTable
   onion.compiler.ClosureLocalBinding
   onion.compiler.LocalContext
   onion.compiler.Location
-  onion.compiler.Modifier
   onion.compiler.SemanticError
-  onion.compiler.SemanticErrorReporter
   onion.compiler.TypedAST
   onion.compiler.WarningCategory
   onion.compiler.toolbox.OnionBoxingRules
@@ -30,8 +29,6 @@ public:
     bodyContext.rootClass()
   def definition(): TypedAST.ClassDefinition =
     bodyContext.definition()
-  def isMemberAccessible(member: TypedAST.MemberRef, context: TypedAST.ClassType): Boolean =
-    MemberAccess::isMemberAccessible(member, context)
   def report(error: SemanticError, node: AST.Node, items: Object[]): void =
     bodyContext.report(error, node, items)
   def table(): ClassTable =
@@ -43,7 +40,7 @@ public:
   def reportNullableOperandIfPresent(node: AST.BinaryExpression, left: TypedAST.Term, right: TypedAST.Term): Boolean =
     body.operators().reportNullableOperandIfPresent(node, left, right)
   def numericAddition(node: AST.BinaryExpression, left: TypedAST.Term, right: TypedAST.Term): TypedAST.Term =
-    body.operators().processNumericExpression(TypedAST.BinaryTerm.Kind::valueOf("ADD"), node, left, right)
+    body.operators().processNumericExpression(TypedAST.BinaryTerm.Kind::ADD, node, left, right)
   def boxing(term: TypedAST.Term): TypedAST.Term =
     OnionBoxingRules::boxing(bodyContext.table(), term)
   def unboxing(term: TypedAST.Term, target: TypedAST.BasicType): TypedAST.Term =
@@ -74,13 +71,9 @@ public:
   def foldLubAgainst(node: AST.Node, expected: TypedAST.Type, types: TypedAST.Type[]): TypedAST.Type {
     val control = body.controlExpressionTyping()
     val join: TypedAST.Type? = control.foldLub(node, types)
-    if join == null { return CallParts::noType() }
+    if join == null { return Absent::noType() }
     return control.checkErasedJoinAgainst(expected, join as TypedAST.Type, types)
   }
-  def bottomType(): TypedAST.Type =
-    TypedAST.BottomType::BOTTOM
-  def voidType(): TypedAST.Type =
-    TypedAST.BasicType::VOID
   def catchCount(node: AST.TryExpression): Int =
     node.recClausesList().size()
   def catchArgument(node: AST.TryExpression, i: Int): AST.Argument =
@@ -96,8 +89,6 @@ public:
     val resources = TypedAST::resources(bindings, inits)
     return new TypedAST.Try(location, resources, tryStatement, catchBindings, catchStatements, finallyStatement)
   }
-  def NULLABLE_MEMBER_ACCESS(): SemanticError =
-    SemanticError::valueOf("NULLABLE_MEMBER_ACCESS")
   def boxedType(bt: TypedAST.BasicType): TypedAST.ClassType =
     OnionBoxingRules::boxedType(bodyContext.table(), bt)
   def isChar(bt: TypedAST.BasicType): Boolean =
@@ -118,8 +109,6 @@ public:
     TypeRelations::ownViewRejects(bodyContext.table(), expected, actual)
   def mapFromBody(node: AST.TypeNode): TypedAST.Type =
     body.owner().mapFrom(node, bodyContext.mapper())
-  def castSource(name: String, nullable: Boolean): Object =
-    new SemanticErrorReporter.CastSource(name, nullable)
   def warnUncheckedCast(location: Location, source: String, destination: String): void {
     bodyContext.warningReporter().setSourceFile(bodyContext.sourceFile())
     bodyContext.warningReporter().uncheckedCast(location, source, destination)
@@ -129,7 +118,7 @@ public:
   def boxForSlot(term: TypedAST.Term, slot: TypedAST.Type): TypedAST.Term =
     OnionBoxingRules::boxForSlot(bodyContext.table(), term, slot)
   def elvisTerm(resultType: TypedAST.Type, left: TypedAST.Term, right: TypedAST.Term): TypedAST.Term =
-    new TypedAST.BinaryTerm(TypedAST.BinaryTerm.Kind::valueOf("ELVIS"), resultType, left, right)
+    new TypedAST.BinaryTerm(TypedAST.BinaryTerm.Kind::ELVIS, resultType, left, right)
   def tryUnboxToNumeric(term: TypedAST.Term): TypedAST.Term =
     OnionBoxingRules::tryUnboxToNumeric(bodyContext.table(), term)
   def tryUnboxToBoolean(term: TypedAST.Term): TypedAST.Term =
@@ -137,7 +126,7 @@ public:
   def tryUnboxToInteger(term: TypedAST.Term): TypedAST.Term =
     OnionBoxingRules::tryUnboxToInteger(bodyContext.table(), term)
   def tryFindMethod(node: AST.Node, target: TypedAST.ObjectType, name: String, params: TypedAST.Term[]): TypedAST.Method =
-    tryFindMethodOn(node, target, name, params, CallParts::noType())
+    tryFindMethodOn(node, target, name, params, Absent::noType())
   def findMethods(target: TypedAST.ObjectType, name: String, params: TypedAST.Term[]): TypedAST.Method[] =
     MethodResolution::findMethods(target, name, params, bodyContext.table())
   def types(terms: TypedAST.Term[]): TypedAST.Type[] =
@@ -148,7 +137,7 @@ public:
     return TypeSubst::withCast(new TypedAST.Call(left, method, params), result)
   }
   def tryExtensionOperatorMethod(node: AST.Node, name: String, target: TypedAST.Term, targetType: TypedAST.ObjectType, param: TypedAST.Term): TypedAST.Term =
-    body.tryExtensionOperatorMethod(node, name, target, targetType, param, CallParts::noType()) as TypedAST.Term
+    body.tryExtensionOperatorMethod(node, name, target, targetType, param, Absent::noType()) as TypedAST.Term
   def saveNarrowings(context: LocalContext): Object =
     context.saveNarrowings()
   def restoreNarrowings(context: LocalContext, saved: Object): void =
@@ -165,32 +154,19 @@ public:
   def unaryTerm(kind: Object, tp: TypedAST.Type, operand: TypedAST.Term): TypedAST.Term =
     new TypedAST.UnaryTerm((kind as TypedAST.UnaryTerm.Kind), tp, operand)
   def notTerm(operand: TypedAST.Term): TypedAST.Term =
-    new TypedAST.UnaryTerm(TypedAST.UnaryTerm.Kind::valueOf("NOT"), TypedAST.BasicType::BOOLEAN, operand)
-  def binaryKind(name: String): Object = TypedAST.BinaryTerm.Kind::valueOf(name)
+    new TypedAST.UnaryTerm(TypedAST.UnaryTerm.Kind::NOT, TypedAST.BasicType::BOOLEAN, operand)
   def isNotEqual(kind: Object): Boolean =
-    kind == TypedAST.BinaryTerm.Kind::valueOf("NOT_EQUAL")
+    kind == TypedAST.BinaryTerm.Kind::NOT_EQUAL
   def isUnaryMinus(kind: Object): Boolean =
-    kind == TypedAST.UnaryTerm.Kind::valueOf("MINUS")
+    kind == TypedAST.UnaryTerm.Kind::MINUS
   def isBoolean(tp: TypedAST.Type): Boolean =
     tp === TypedAST.BasicType::BOOLEAN
   def isInt(tp: TypedAST.Type): Boolean =
     tp === TypedAST.BasicType::INT
-  def booleanType(): TypedAST.Type =
-    TypedAST.BasicType::BOOLEAN
-  def intType(): TypedAST.Type =
-    TypedAST.BasicType::INT
-  def longType(): TypedAST.Type =
-    TypedAST.BasicType::LONG
-  def floatType(): TypedAST.Type =
-    TypedAST.BasicType::FLOAT
-  def doubleType(): TypedAST.Type =
-    TypedAST.BasicType::DOUBLE
   def updatedNode(kind: Object, loc: Location, old: AST.Expression, one: AST.Expression): AST.Expression {
-    if kind == TypedAST.BinaryTerm.Kind::valueOf("ADD") { return new AST.Addition(loc, old, one) }
+    if kind == TypedAST.BinaryTerm.Kind::ADD { return new AST.Addition(loc, old, one) }
     return new AST.Subtraction(loc, old, one)
   }
-  def isReadOnly(field: TypedAST.FieldRef): Boolean =
-    AssignmentTyping::isReadOnly(field)
   def setStaticField(ref: TypedAST.RefStaticField, value: TypedAST.Term): TypedAST.Term =
     new TypedAST.SetStaticField(ref.target(), ref.field(), value)
   def processAssignable(node: AST.Node, expected: TypedAST.Type, term: TypedAST.Term): TypedAST.Term =
@@ -199,8 +175,6 @@ public:
     body.processAssignable(node, expected, term, true)
   def iterableWidening(target: TypedAST.Type, actual: TypedAST.Type): TypedAST.Type =
     AssignmentTyping::iterableWideningOf(bodyContext.table(), target, actual)
-  def widenToIterableHint(name: String, wider: TypedAST.Type): Object =
-    new SemanticErrorReporter.WidenToIterableHint(name, wider)
   def isGenericMethod(method: TypedAST.Method): Boolean =
     method.typeParameters().length > 0
   def indexedSlots(target: TypedAST.Term, method: TypedAST.Method): TypedAST.Type[] {
@@ -209,14 +183,8 @@ public:
   }
   def isTypeVariable(tp: TypedAST.Type): Boolean =
     (tp is TypedAST.TypeVariableType)
-  def primitiveOfNonNullBox(tp: TypedAST.Type): TypedAST.Type =
-    ArgumentHelpers::primitiveOfNonNullBox(tp)
-  def primitiveTypeArgumentNullHint(): Object =
-    SemanticErrorReporter::PrimitiveTypeArgumentNullHint
   def isStaticMember(modifier: Int): Boolean =
     (modifier & AST::M_STATIC()) != 0
-  def isFinalMember(modifier: Int): Boolean =
-    Modifier::isFinal(modifier)
   def setStaticFieldOf(owner: Object, field: TypedAST.FieldRef, value: TypedAST.Term): TypedAST.Term =
     new TypedAST.SetStaticField((owner as TypedAST.ClassType), field, value)
   def fieldOf(owner: Object, name: String): TypedAST.FieldRef =
@@ -241,8 +209,6 @@ public:
     (tp as TypedAST.ObjectType)
   def ensureTypeAccessible(node: AST.Node, target: TypedAST.ObjectType): Boolean =
     MemberAccess::ensureTypeAccessible(bodyContext, node, target, bodyContext.definition())
-  def findField(target: TypedAST.ObjectType, name: String): TypedAST.FieldRef =
-    MemberAccess::findField(target, name)
   def isMemberAccessibleThrough(field: TypedAST.FieldRef, receiver: TypedAST.ObjectType): Boolean =
     MemberAccess::isMemberAccessible(field, bodyContext.definition(), asType(receiver))
   def fieldTypeThrough(target: TypedAST.Term, field: TypedAST.FieldRef): TypedAST.Type {
@@ -271,9 +237,9 @@ public:
   }
   def narrowedForCompound(loc: Location, operation: AST.Expression, target: TypedAST.Type): AST.Expression {
     var kind: AST.PrimitiveTypeKind? = null
-    if target === byteType() { kind = AST::K_BYTE() }
-    if target === shortType() { kind = AST::K_SHORT() }
-    if target === charType() { kind = AST::K_CHAR() }
+    if target === TypedAST.BasicType::BYTE { kind = AST::K_BYTE() }
+    if target === TypedAST.BasicType::SHORT { kind = AST::K_SHORT() }
+    if target === TypedAST.BasicType::CHAR { kind = AST::K_CHAR() }
     if kind == null { return operation }
     return new AST.Cast(loc, operation, new AST.TypeNode(loc, new AST.PrimitiveType(kind as AST.PrimitiveTypeKind), false), false)
   }
@@ -308,26 +274,12 @@ public:
     types[1] = value
     return asType(AppliedTypeViews::appliedType(load("java.util.Map"), types))
   }
-  def nullableOf(tp: TypedAST.Type): TypedAST.Type =
-    TypedAST.NullableType::of(tp)
   def joinsStrictly(upper: TypedAST.Type, other: TypedAST.Type): Boolean =
     TypeCheckingHelpers::joinsStrictly(bodyContext.table(), upper, other)
-  def boundOf(tp: TypedAST.Type): TypedAST.Type =
-    TypeCheckingHelpers::boundOf(tp)
-  def containsTypeVariable(tp: TypedAST.Type): Boolean =
-    TypeCheckingHelpers::containsTypeVariable(tp)
   def fitsWithoutConversion(expected: TypedAST.Type, actual: TypedAST.Type): Boolean =
     AssignabilitySupport::fitsWithoutConversion(expected, actual, table())
-  def isAssignable(left: TypedAST.Type, right: TypedAST.Type): Boolean =
-    TypedAST.TypeRules::isAssignable(left, right)
-  def isBareNullableTypeVariable(tp: TypedAST.Type): Boolean =
-    TypeRelations::isBareNullableTypeVariable(tp)
   def primitiveOfBoxName(name: String): TypedAST.Type =
     OnionBoxingRules::primitiveOfBoxName(name) as TypedAST.Type
-  def doBindErrorHint(): Object =
-    SemanticErrorReporter::DoBindErrorTypeHint
-  def hexDigitBHint(): Object =
-    SemanticErrorReporter::HexDigitBHint
   def warnPlatformUnboxing(location: Location, from: String, to: String): void {
     bodyContext.warningReporter().setSourceFile(bodyContext.sourceFile())
     bodyContext.warningReporter().platformUnboxing(location, from, to)
@@ -398,38 +350,4 @@ public:
     new TypedAST.OuterThis(bodyContext.definition().selfType())
   def thisAt(location: Location): TypedAST.Term =
     new TypedAST.This(location, bodyContext.definition().selfType())
-  def CLASS_USED_AS_VALUE(): SemanticError =
-    SemanticError::valueOf("CLASS_USED_AS_VALUE")
-  def CURRENT_INSTANCE_NOT_AVAILABLE(): SemanticError =
-    SemanticError::valueOf("CURRENT_INSTANCE_NOT_AVAILABLE")
-  def VARIABLE_NOT_FOUND(): SemanticError =
-    SemanticError::valueOf("VARIABLE_NOT_FOUND")
-  def TYPE_PARAMETER_MAY_BE_NULL(): SemanticError =
-    SemanticError::valueOf("TYPE_PARAMETER_MAY_BE_NULL")
-  def INVALID_METHOD_CALL_TARGET(): SemanticError =
-    SemanticError::valueOf("INVALID_METHOD_CALL_TARGET")
-  def FIELD_NOT_ACCESSIBLE(): SemanticError =
-    SemanticError::valueOf("FIELD_NOT_ACCESSIBLE")
-  def FIELD_NOT_FOUND(): SemanticError =
-    SemanticError::valueOf("FIELD_NOT_FOUND")
-  def byteType(): TypedAST.Type =
-    TypedAST.BasicType::BYTE
-  def shortType(): TypedAST.Type =
-    TypedAST.BasicType::SHORT
-  def charType(): TypedAST.Type =
-    TypedAST.BasicType::CHAR
-  def INCOMPATIBLE_OPERAND_TYPE(): SemanticError =
-    SemanticError::valueOf("INCOMPATIBLE_OPERAND_TYPE")
-  def IS_NOT_BOXABLE_TYPE(): SemanticError =
-    SemanticError::valueOf("IS_NOT_BOXABLE_TYPE")
-  def LVALUE_REQUIRED(): SemanticError =
-    SemanticError::valueOf("LVALUE_REQUIRED")
-  def CANNOT_ASSIGN_TO_VAL(): SemanticError =
-    SemanticError::valueOf("CANNOT_ASSIGN_TO_VAL")
-  def INCOMPATIBLE_TYPE(): SemanticError =
-    SemanticError::valueOf("INCOMPATIBLE_TYPE")
-  def CONSTRUCTOR_NOT_FOUND(): SemanticError =
-    SemanticError::valueOf("CONSTRUCTOR_NOT_FOUND")
-  def METHOD_NOT_FOUND(): SemanticError =
-    SemanticError::valueOf("METHOD_NOT_FOUND")
 }

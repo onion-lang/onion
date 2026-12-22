@@ -7,9 +7,13 @@ import {
   java.util.LinkedHashSet
   java.util.Objects
   onion.compiler.AST
+  onion.compiler.Absent
+  onion.compiler.CapturedVariableScanner
   onion.compiler.ClosureLocalBinding
+  onion.compiler.Items
   onion.compiler.LocalContext
   onion.compiler.Location
+  onion.compiler.SemanticError
   onion.compiler.TypedAST
 }
 
@@ -41,10 +45,6 @@ final class OnionClosures {
   static def isBasic(x: Object): Boolean = x is TypedAST.BasicType
   static def isNullable(x: Object): Boolean = x is TypedAST.NullableType
   static def nameOf(x: Object): String = (x as TypedAST.Type).name()
-  static def none(): TypedAST.Term {
-    val absentTerm: TypedAST.Term? = null
-    return absentTerm as TypedAST.Term
-  }
   static def nothing(): Object {
     val absentValue: Object? = null
     return absentValue as Object
@@ -52,28 +52,6 @@ final class OnionClosures {
   static def noLocation(): Location {
     val absentLocation: Location? = null
     return absentLocation as Location
-  }
-  static def noNode(): AST.Node {
-    val absentNode: AST.Node? = null
-    return absentNode as AST.Node
-  }
-  static def items1(a: Object): Object[] {
-    val xs = new Object[1]
-    xs[0] = a
-    return xs
-  }
-  static def items2(a: Object, b: Object): Object[] {
-    val xs = new Object[2]
-    xs[0] = a
-    xs[1] = b
-    return xs
-  }
-  static def items3(a: Object, b: Object, c: Object): Object[] {
-    val xs = new Object[3]
-    xs[0] = a
-    xs[1] = b
-    xs[2] = c
-    return xs
   }
 
   def isObjectResult(t: TypedAST.Type): Boolean = Objects::equals(t, host.rootClass()) || host.isUnboundedWildcard(t)
@@ -106,14 +84,14 @@ final class OnionClosures {
         if isClass(mapped) {
           rawTypeRef = asClass(mapped)
         } else {
-          host.report(host.INTERFACE_REQUIRED(), node.typeRef(), items1(mapped))
+          host.report(SemanticError::INTERFACE_REQUIRED, node.typeRef(), Items::of(mapped))
         }
       }
     }
     if rawTypeRef == null { return null }
     val raw = rawTypeRef as TypedAST.ClassType
     if !raw.isInterface() {
-      host.report(host.INTERFACE_REQUIRED(), node.typeRef(), items1(raw))
+      host.report(SemanticError::INTERFACE_REQUIRED, node.typeRef(), Items::of(raw))
       return null
     }
     val resolved: TypedAST.Type[]? = resolveClosureArgTypes(node, inferredTarget)
@@ -130,8 +108,8 @@ final class OnionClosures {
       val last: TypedAST.Type? = lastTypeArgument(inferredTarget)
       if last != null {
         val l = last as TypedAST.Type
-        needsReturnTypeInference = isObjectResult(l) || host.containsTypeVariable(l)
-        samReturnTemplate = host.effectiveType(l)
+        needsReturnTypeInference = isObjectResult(l) || TypeCheckingHelpers::containsTypeVariable(l)
+        samReturnTemplate = TypeCheckingHelpers::effectiveType(l)
       }
     }
 
@@ -149,7 +127,7 @@ final class OnionClosures {
         // `() -> void` is a function to Object: a tail whose branches do not join (`try { f() }
         // catch e: E { println(e) }`) is typed once more as one whose value nothing takes.
         if inferred == null && samReturnTemplate != null && isObjectResult(samReturnTemplate as TypedAST.Type) {
-          inferred = inferReturnType(node, context, argTypes, host.voidType(), useExpressionBody)
+          inferred = inferReturnType(node, context, argTypes, TypedAST.BasicType::VOID, useExpressionBody)
         }
         if inferred == null { returnInferenceMemo.put(key, absent) } else { returnInferenceMemo.put(key, inferred as TypedAST.Type) }
       }
@@ -178,12 +156,12 @@ final class OnionClosures {
     }
     // The interface that declares the method the lambda implements: `typeRef`, or the
     // superinterface an inherited SAM lives on (#2844).
-    val samHolder = host.functionalView(typeRef)
-    if host.isSealed(typeRef) || host.isSealed(samHolder) {
-      host.report(host.ILLEGAL_INHERITANCE(), node, items2(typeRef.name(), "sealedLambda"))
+    val samHolder = AppliedTypeViews::functionalView(typeRef)
+    if AppliedTypeViews::isSealed(typeRef) || AppliedTypeViews::isSealed(samHolder) {
+      host.report(SemanticError::ILLEGAL_INHERITANCE, node, Items::of(typeRef.name(), "sealedLambda"))
       return null
     }
-    val classSubst = host.classSubstitution(asType(samHolder))
+    val classSubst = TypeSubstitution::classSubstitution(asType(samHolder))
 
     val implName = implementedMethodName(samHolder, name, argTypes.length)
     val candidates = new ArrayList[TypedAST.Method]()
@@ -197,9 +175,9 @@ final class OnionClosures {
     if chosen == null {
       val expectedArity = arityMismatch(samHolder, implName, argTypes.length)
       if candidates.isEmpty() && expectedArity >= 0 {
-        host.report(host.LAMBDA_ARITY_MISMATCH(), node, items3(argTypes.length, typeRef, expectedArity))
+        host.report(SemanticError::LAMBDA_ARITY_MISMATCH, node, Items::of(argTypes.length, typeRef, expectedArity))
       } else {
-        host.report(host.METHOD_NOT_FOUND(), node, items3(typeRef, implName, argTypes))
+        host.report(SemanticError::METHOD_NOT_FOUND, node, Items::of(typeRef, implName, argTypes))
       }
       return null
     }
@@ -212,7 +190,7 @@ final class OnionClosures {
     val ret = expectedRet
     // The lambda's own parameter types, so a primitive stays primitive; the bridge method
     // converts at the erased interface signature.
-    val typedMethod = host.closureMethod(method, argTypes, ret)
+    val typedMethod = new ClosureMethod(method, argTypes, ret)
     val result: Object? = host.inClosure(context, () -> closureBody(node, context, argTypes, expectedArgs, ret, method,
       typedMethod, inferredReturnType, useExpressionBody, staticType, producesOnlyNull))
     if result == null { return null }
@@ -253,7 +231,7 @@ final class OnionClosures {
     if inferredReturnType != null { inferredVoid = host.isVoid(inferredReturnType as TypedAST.Type) }
     host.setBareReturnYieldsNull(context, inferredVoid && !expectedRet.isBasicType())
     // A tail inferred to have no value is typed as one: its branches need not join.
-    val tailExpected = if inferredVoid && isObjectResult(expectedRet) { host.voidType() } else { expectedRet }
+    val tailExpected = if inferredVoid && isObjectResult(expectedRet) { TypedAST.BasicType::VOID } else { expectedRet }
     var baseBlock: TypedAST.ActionStatement? = null
     try {
       if useExpressionBody {
@@ -275,7 +253,7 @@ final class OnionClosures {
     var block = baseBlock as TypedAST.ActionStatement
     if !prologue.isEmpty() {
       prologue.add(block)
-      block = host.block(prologue)
+      block = new TypedAST.StatementBlock(prologue)
     }
     if !useExpressionBody { block = host.addReturnNode(block, expectedRet) }
     return host.newClosure(staticType, typedMethod, block, host.tryCount() != triesBefore, producesOnlyNull, context)
@@ -299,19 +277,19 @@ final class OnionClosures {
       // Every parameter type is written: against a known target, a declared type that fits
       // neither way is E0000 here, rather than a later E0005 naming the synthetic method.
       if inferredTarget != null {
-        val holder = host.functionalView(inferredTarget as TypedAST.ClassType)
+        val holder = AppliedTypeViews::functionalView(inferredTarget as TypedAST.ClassType)
         val expectedArgs: TypedAST.Type[]? = expectedMethodArgs(holder, implementedMethodName(holder, node.mname(), args.length), args.length)
         if expectedArgs != null {
           val ea = expectedArgs as TypedAST.Type[]
           if ea.length == argTypes.length {
             var reported = false
             for var j: Int = 0; j < argTypes.length && !reported; j++ {
-              val exp = host.effectiveType(ea[j])
+              val exp = TypeCheckingHelpers::effectiveType(ea[j])
               val declared = argTypes[j]
               // An unbound type variable leaves nothing reliable to compare.
-              if !host.containsTypeVariable(exp) && !host.sameOrBoxed(exp, host.effectiveType(declared)) &&
+              if !TypeCheckingHelpers::containsTypeVariable(exp) && !host.sameOrBoxed(exp, TypeCheckingHelpers::effectiveType(declared)) &&
                  !host.isAssignableWithBoxing(exp, declared) && !host.isAssignableWithBoxing(declared, exp) {
-                host.report(host.INCOMPATIBLE_TYPE(), args[j], items2(exp, declared))
+                host.report(SemanticError::INCOMPATIBLE_TYPE, args[j], Items::of(exp, declared))
                 reported = true
               }
             }
@@ -323,23 +301,23 @@ final class OnionClosures {
     }
     if inferredTarget == null {
       foreach arg in args {
-        if Objects::isNull(arg.typeRef()) { host.report(host.LAMBDA_PARAM_TYPE_REQUIRED(), arg, items1(arg.name())) }
+        if Objects::isNull(arg.typeRef()) { host.report(SemanticError::LAMBDA_PARAM_TYPE_REQUIRED, arg, Items::of(arg.name())) }
       }
       return null
     }
     val target = inferredTarget as TypedAST.ClassType
-    val holder = host.functionalView(target)
+    val holder = AppliedTypeViews::functionalView(target)
     val implName = implementedMethodName(holder, node.mname(), args.length)
     val expectedArgs: TypedAST.Type[]? = expectedMethodArgs(holder, implName, args.length)
     if expectedArgs == null {
       // No method of that arity: the lambda has the wrong parameter count (#2069).
       val expectedArity = arityMismatch(holder, implName, args.length)
       if expectedArity >= 0 {
-        host.report(host.LAMBDA_ARITY_MISMATCH(), node, items3(args.length, target, expectedArity))
+        host.report(SemanticError::LAMBDA_ARITY_MISMATCH, node, Items::of(args.length, target, expectedArity))
       } else {
         val placeholders = new TypedAST.Type[args.length]
         for var k: Int = 0; k < args.length; k++ { placeholders[k] = asType(host.rootClass()) }
-        host.report(host.METHOD_NOT_FOUND(), node, items3(target, implName, placeholders))
+        host.report(SemanticError::METHOD_NOT_FOUND, node, Items::of(target, implName, placeholders))
       }
       return null
     }
@@ -403,7 +381,7 @@ final class OnionClosures {
 
   def matchesSamOrUnknown(node: AST.ClosureExpression, context: LocalContext, target: TypedAST.Type): Int {
     if !isClass(target) { return -1 }
-    val ct = host.functionalView(asClass(target))
+    val ct = AppliedTypeViews::functionalView(asClass(target))
     val raw = host.rawOf(ct)
     val abstracts = new ArrayList[TypedAST.Method]()
     val names = new LinkedHashSet[String]()
@@ -423,7 +401,7 @@ final class OnionClosures {
     // No abstract method of the lambda's arity: it cannot fit, whatever its body (#2823).
     if sam == null { return 0 }
     val s = sam as TypedAST.Method
-    val classSubst = host.classSubstitution(asType(ct))
+    val classSubst = TypeSubstitution::classSubstitution(asType(ct))
     val samReturn = host.substitute(s.returnType(), classSubst, true)
     val formal = s.arguments()
     val samArgs = new TypedAST.Type[formal.length]
@@ -467,7 +445,7 @@ final class OnionClosures {
   def expectedMethodArgs(target: TypedAST.ClassType, name: String, arity: Int): TypedAST.Type[]? {
     foreach m in host.methods(target) {
       if m.name() == name && m.arguments().length == arity {
-        return substitutedArgs(m, host.classSubstitution(asType(target)))
+        return substitutedArgs(m, TypeSubstitution::classSubstitution(asType(target)))
       }
     }
     return null
@@ -476,14 +454,14 @@ final class OnionClosures {
   def substitutedArgs(method: TypedAST.Method, classSubst: Object): TypedAST.Type[] {
     val formal = method.arguments()
     val result = new TypedAST.Type[formal.length]
-    for var i: Int = 0; i < formal.length; i++ { result[i] = host.effectiveType(host.substitute(formal[i], classSubst, true)) }
+    for var i: Int = 0; i < formal.length; i++ { result[i] = TypeCheckingHelpers::effectiveType(host.substitute(formal[i], classSubst, true)) }
     return result
   }
 
   /** The SAM's result as the lambda's expected one; a leftover type variable or bounded
    *  wildcard is collapsed to its bound (#259). */
   def substitutedReturn(method: TypedAST.Method, classSubst: Object): TypedAST.Type =
-    host.effectiveType(host.substitute(method.returnType(), classSubst, false))
+    TypeCheckingHelpers::effectiveType(host.substitute(method.returnType(), classSubst, false))
 
   /**
    * Binds the lambda's parameters in `context`, and returns the statements that copy each shared
@@ -497,13 +475,13 @@ final class OnionClosures {
     // Unassigned lambda parameters behave like vals, so smart casts apply.
     var assigned: java.util.Set[String] = new HashSet[String](names)
     if closureBody != null { assigned = host.assignedNames(closureBody as AST.BlockExpression) }
-    val shared = host.sharedParameters(names, closureBody as AST.Node, assigned)
+    val shared = CapturedVariableScanner::sharedParameters(names, closureBody as AST.Node, assigned)
     host.markAsBoxed(context, shared)
     for var i: Int = 0; i < args.length; i++ {
       val arg = args[i]
       val name = arg.name()
       if context.lookupOnlyCurrentScope(name) != null {
-        host.report(host.DUPLICATE_LOCAL_VARIABLE(), arg, items1(name))
+        host.report(SemanticError::DUPLICATE_LOCAL_VARIABLE, arg, Items::of(name))
         return null
       }
       val argType = argTypes[i]
@@ -538,7 +516,7 @@ final class OnionClosures {
     val typeArgs = new TypedAST.Type[argTypes.length + 1]
     for var i: Int = 0; i < argTypes.length; i++ { typeArgs[i] = boxed(argTypes[i]) }
     typeArgs[argTypes.length] = boxed(ret)
-    return host.applied(base, typeArgs)
+    return AppliedTypeViews::appliedType(base, typeArgs)
   }
 
   /** A primitive as its box, since a type argument is a reference type. */
@@ -614,7 +592,7 @@ final class OnionClosures {
     }
     var candidates = baseTypes
     if !nonVoid.isEmpty() { candidates = nonVoid }
-    if candidates.isEmpty() { return host.voidType() }
+    if candidates.isEmpty() { return TypedAST.BasicType::VOID }
     var current = candidates.get(0)
     for var i: Int = 1; i < candidates.size(); i++ {
       val next: TypedAST.Type? = host.leastUpperBound(node, current, candidates.get(i))
@@ -635,21 +613,21 @@ final class OnionClosures {
     val lastType = last.`type`()
     if host.isVoid(returnType) || returnType.isBottomType() {
       statements.add(host.termToStatement(last, lastAt))
-      statements.add(host.returnValue(host.defaultValue(returnType)))
+      statements.add(new TypedAST.Return(host.defaultValue(returnType)))
     } else if host.isVoid(lastType) && (voidTailOk || neverCompletes(last)) {
       // A side-effect-only body against an open result runs and returns null.
       statements.add(host.termToStatement(last, lastAt))
-      statements.add(host.returnValue(host.nullValue(node.location())))
+      statements.add(new TypedAST.Return(new TypedAST.NullValue(node.location())))
     } else if host.isVoid(lastType) {
       // A concrete result and a tail with no value (#3044).
-      host.report(host.INCOMPATIBLE_TYPE(), tailNode(node), items2(returnType, host.voidType()))
+      host.report(SemanticError::INCOMPATIBLE_TYPE, tailNode(node), Items::of(returnType, TypedAST.BasicType::VOID))
       return null
     } else {
       val assigned: TypedAST.Term? = host.processAssignable(node, returnType, last)
       if assigned == null { return null }
       statements.add(returnAt(lastAt, assigned as TypedAST.Term))
     }
-    return host.block(statements)
+    return new TypedAST.StatementBlock(statements)
   }
 
   /**
@@ -689,7 +667,7 @@ final class OnionClosures {
          (host.isVoid(lastType) && (voidTailOk || neverCompletes(last))) {
         statements.add(host.termToStatement(last, lastAt))
       } else if host.isVoid(lastType) {
-        host.report(host.INCOMPATIBLE_TYPE(), tailNode(node), items2(returnType, host.voidType()))
+        host.report(SemanticError::INCOMPATIBLE_TYPE, tailNode(node), Items::of(returnType, TypedAST.BasicType::VOID))
         return null
       } else {
         val assigned: TypedAST.Term? = host.processAssignable(node, returnType, last)
@@ -697,7 +675,7 @@ final class OnionClosures {
         statements.add(returnAt(lastAt, assigned as TypedAST.Term))
       }
     }
-    return host.block(statements)
+    return new TypedAST.StatementBlock(statements)
   }
 
   /**
@@ -711,7 +689,7 @@ final class OnionClosures {
   }
 
   /** A tail that cannot complete normally (an infinite loop, `return`, `throw`) needs no value. */
-  def neverCompletes(term: TypedAST.Term): Boolean = host.definitelyReturns(host.termToStatement(term, noLocation()))
+  def neverCompletes(term: TypedAST.Term): Boolean = OnionTypingChecks::definitelyReturns(host.termToStatement(term, noLocation()))
 
   /** The block's last element, where a problem with the lambda's result is reported. */
   def tailNode(node: AST.BlockExpression): AST.Node {
@@ -735,16 +713,16 @@ final class OnionClosures {
 
   /** A `return` of the lambda's value, at the line of the expression it returns (#2902). */
   def returnAt(at: Location, value: TypedAST.Term): TypedAST.ActionStatement {
-    if Objects::isNull(value.location()) { return host.returnStatement(at, value) }
-    return host.returnStatement(value.location(), value)
+    if Objects::isNull(value.location()) { return new TypedAST.Return(at, value) }
+    return new TypedAST.Return(value.location(), value)
   }
 
   /** The lambda's parameter types against the target's, a primitive matching its box (#3304). */
   def sameTypesOrBoxed(expected: TypedAST.Type[], actual: TypedAST.Type[]): Boolean {
     if expected.length != actual.length { return false }
     for var i: Int = 0; i < expected.length; i++ {
-      val e = host.effectiveType(expected[i])
-      if !host.sameOrBoxed(e, host.effectiveType(actual[i])) && !nullableOptIn(e, actual[i]) { return false }
+      val e = TypeCheckingHelpers::effectiveType(expected[i])
+      if !host.sameOrBoxed(e, TypeCheckingHelpers::effectiveType(actual[i])) && !nullableOptIn(e, actual[i]) { return false }
     }
     return true
   }
@@ -754,7 +732,7 @@ final class OnionClosures {
     val inner: TypedAST.Type? = host.nullableInner(actual)
     if inner == null { return false }
     val i = inner as TypedAST.Type
-    if isBasic(i) && !isBasic(expected) { return host.sameOrBoxed(expected, host.effectiveType(i)) }
+    if isBasic(i) && !isBasic(expected) { return host.sameOrBoxed(expected, TypeCheckingHelpers::effectiveType(i)) }
     return false
   }
 
@@ -768,13 +746,13 @@ public:
 
   def typeClosure(node: AST.ClosureExpression, context: LocalContext, expected: TypedAST.Type): TypedAST.Term {
     val result: TypedAST.Term? = typeClosureOrNull(node, context, expected)
-    if result == null { return none() }
+    if result == null { return Absent::noTerm() }
     return result as TypedAST.Term
   }
 
   /** Whether the function type `target` has an abstract method of `arity` parameters. */
   def takes(target: TypedAST.ClassType, arity: Int): Boolean {
-    foreach m in host.methods(host.rawOf(host.functionalView(target))) {
+    foreach m in host.methods(host.rawOf(AppliedTypeViews::functionalView(target))) {
       if host.isAbstract(m) && !isPublicObjectMethod(m) && m.arguments().length == arity { return true }
     }
     return false

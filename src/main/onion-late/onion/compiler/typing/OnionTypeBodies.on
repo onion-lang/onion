@@ -2,8 +2,11 @@ module onion.compiler.typing
 
 import {
   onion.compiler.AST
+  onion.compiler.Absent
+  onion.compiler.Items
   onion.compiler.LocalContext
   onion.compiler.ClosureLocalBinding
+  onion.compiler.SemanticError
   onion.compiler.TypedAST
 }
 
@@ -22,33 +25,6 @@ import {
 final class OnionTypeBodies {
   val host: TypeBodyHost
 
-  static def none(): TypedAST.ActionStatement {
-    val absent: TypedAST.ActionStatement? = null
-    return absent as TypedAST.ActionStatement
-  }
-  static def noType(): TypedAST.Type {
-    val absent: TypedAST.Type? = null
-    return absent as TypedAST.Type
-  }
-  static def items1(a: Object?): Object[] {
-    val xs = new Object[1]
-    xs[0] = a
-    return xs
-  }
-  static def items2(a: Object?, b: Object?): Object[] {
-    val xs = new Object[2]
-    xs[0] = a
-    xs[1] = b
-    return xs
-  }
-  static def items3(a: Object?, b: Object?, c: Object?): Object[] {
-    val xs = new Object[3]
-    xs[0] = a
-    xs[1] = b
-    xs[2] = c
-    return xs
-  }
-
   /**
    * The members of a record or enum body: methods and field initializers are typed, a second
    * constructor is E0089. `statics` are the statements the static initializer starts with
@@ -65,7 +41,7 @@ final class OnionTypeBodies {
         host.processConstructor(member as AST.ConstructorDeclaration)
       } else if member is AST.ConstructorDeclaration {
         // The constructor is the component (parameter) list; any other `def this` would be left untyped.
-        host.report(host.CONSTRUCTOR_IN_RECORD_OR_ENUM(), member as AST.ConstructorDeclaration, items2(kind, definition))
+        host.report(SemanticError::CONSTRUCTOR_IN_RECORD_OR_ENUM, member as AST.ConstructorDeclaration, Items::of(kind, definition))
       } else if member is AST.FieldDeclaration {
         val field = member as AST.FieldDeclaration
         host.collectInitializer(field, field.modifiers(), field.init(), definition, instances, statics)
@@ -88,8 +64,8 @@ final class OnionTypeBodies {
       val m = method as TypedAST.MethodDefinition
       host.withTypeParams(node, true, () -> host.bodilessContracts(m, node))
     } else if host.contractsOff() {
-      foreach c: AST.Expression in requires { host.report(host.CONTRACTS_NOT_ENABLED(), c, items1("requires")) }
-      foreach c: AST.Expression in ensures { host.report(host.CONTRACTS_NOT_ENABLED(), c, items1("ensures")) }
+      foreach c: AST.Expression in requires { host.report(SemanticError::CONTRACTS_NOT_ENABLED, c, Items::of("requires")) }
+      foreach c: AST.Expression in ensures { host.report(SemanticError::CONTRACTS_NOT_ENABLED, c, Items::of("ensures")) }
     }
   }
 
@@ -111,16 +87,16 @@ final class OnionTypeBodies {
           if index < 0 && paramNames[i] == named.name() { index = i }
         }
         if index < 0 || index >= slotCount {
-          host.report(host.UNKNOWN_PARAMETER_NAME(), named, items2(named.name(), paramNames))
+          host.report(SemanticError::UNKNOWN_PARAMETER_NAME, named, Items::of(named.name(), paramNames))
           hasError = true
         } else if slots[index] != null {
-          host.report(host.DUPLICATE_ARGUMENT(), named, items1(named.name()))
+          host.report(SemanticError::DUPLICATE_ARGUMENT, named, Items::of(named.name()))
           hasError = true
         } else {
           slots[index] = named.value()
         }
       } else if sawNamed {
-        host.report(host.POSITIONAL_AFTER_NAMED(), arg, new Object[0])
+        host.report(SemanticError::POSITIONAL_AFTER_NAMED, arg, new Object[0])
         hasError = true
       } else {
         if positional < slotCount { slots[positional] = arg }
@@ -155,7 +131,7 @@ final class OnionTypeBodies {
           val argCount = host.constantArgs(constant).length
           val argTypes = new TypedAST.Type[argCount]
           for var i: Int = 0; i < argCount; i++ { argTypes[i] = host.rootClass() }
-          host.report(host.CONSTRUCTOR_NOT_FOUND(), constant, items3(definition, argTypes, host.constructors(definition)))
+          host.report(SemanticError::CONSTRUCTOR_NOT_FOUND, constant, Items::of(definition, argTypes, host.constructors(definition)))
         } else {
           val typedArgs = new TypedAST.Term[slots.length]
           var allTyped = true
@@ -192,7 +168,7 @@ final class OnionTypeBodies {
     if node.block() != null {
       // An explicitly `abstract` method with a body: the body would be dropped at codegen.
       if host.isAbstract(node) {
-        host.report(host.ABSTRACT_METHOD_WITH_BODY(), node, items1(node.name()))
+        host.report(SemanticError::ABSTRACT_METHOD_WITH_BODY, node, Items::of(node.name()))
         return
       }
       if method != null {
@@ -261,7 +237,7 @@ final class OnionTypeBodies {
     if found == null { return }
     val function = found as TypedAST.MethodDefinition
     if node.block() == null {
-      host.report(host.FUNCTION_BODY_REQUIRED(), node, items1(node.name()))
+      host.report(SemanticError::FUNCTION_BODY_REQUIRED, node, Items::of(node.name()))
       return
     }
     host.withTypeParams(node, false, () -> host.functionBody(function, node))
@@ -269,14 +245,14 @@ final class OnionTypeBodies {
 
   def processGlobalVariableDeclaration(node: AST.GlobalVariableDeclaration, context: LocalContext): TypedAST.ActionStatement {
     val init: AST.Expression? = node.init()
-    if init == null { return none() }
+    if init == null { return Absent::noStatement() }
     val found: TypedAST.FieldDefinition? = host.fieldOf(node)
-    if found == null { return none() }
+    if found == null { return Absent::noStatement() }
     val field = found as TypedAST.FieldDefinition
     val value: TypedAST.Term? = host.typed(init as AST.Expression, context, field.`type`())
-    if value == null { return none() }
+    if value == null { return Absent::noStatement() }
     val adapted: TypedAST.Term? = host.processAssignable(init as AST.Expression, field.`type`(), value as TypedAST.Term)
-    if adapted == null { return none() }
+    if adapted == null { return Absent::noStatement() }
     return host.setStatic(node.location(), field.affiliation(), field, adapted as TypedAST.Term)
   }
 
@@ -288,10 +264,10 @@ final class OnionTypeBodies {
   def processTopLevelVarDeclaration(node: AST.LocalVariableDeclaration, klass: TypedAST.ClassDefinition,
                                     context: LocalContext): TypedAST.ActionStatement {
     val init: AST.Expression? = node.init()
-    if init == null { return none() }
+    if init == null { return Absent::noStatement() }
     val name = node.name()
     if host.hasField(klass, name) {
-      host.report(host.DUPLICATE_GLOBAL_VARIABLE(), node, items1(name))
+      host.report(SemanticError::DUPLICATE_GLOBAL_VARIABLE, node, Items::of(name))
       return host.emptyBlock(node.location())
     }
     if !host.isFinal(node.modifiers()) {
@@ -299,15 +275,15 @@ final class OnionTypeBodies {
       val explicitType: TypedAST.Type? = if typeRef == null { null } else { host.mapFrom(typeRef as AST.TypeNode) }
       val value: TypedAST.Term? =
         if explicitType != null { host.typed(init as AST.Expression, context, explicitType as TypedAST.Type) }
-        else { host.typed(init as AST.Expression, context, noType()) }
-      if value == null { return none() }
+        else { host.typed(init as AST.Expression, context, Absent::noType()) }
+      if value == null { return Absent::noStatement() }
       val term = value as TypedAST.Term
       val fieldType: TypedAST.Type = if explicitType != null { explicitType as TypedAST.Type } else { host.termType(term) }
-      if host.isVoid(fieldType) { return none() }
+      if host.isVoid(fieldType) { return Absent::noStatement() }
       val field = host.addStaticField(node.location(), klass, name, fieldType, false)
       host.addField(klass, field)
       val adapted: TypedAST.Term? = host.processAssignable(init as AST.Expression, fieldType, term)
-      if adapted == null { return none() }
+      if adapted == null { return Absent::noStatement() }
       return host.setStatic(node.location(), klass, field, adapted as TypedAST.Term)
     }
     val localStatement = host.translate(node, context)

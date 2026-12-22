@@ -4,7 +4,9 @@ import {
   java.util.ArrayList
   onion.compiler.AST
   onion.compiler.ImportItem
+  onion.compiler.Items
   onion.compiler.Modifier
+  onion.compiler.SemanticError
   onion.compiler.StaticImportItem
   onion.compiler.StaticImportList
   onion.compiler.TypedAST
@@ -25,19 +27,6 @@ import {
  */
 final class OnionHeaderPass {
   static def nameOf(x: Object): String = (x as TypedAST.Type).name()
-
-  static def items1(a: Object): Object[] {
-    val items = new Object[1]
-    items[0] = a
-    return items
-  }
-
-  static def items2(a: Object, b: Object): Object[] {
-    val items = new Object[2]
-    items[0] = a
-    items[1] = b
-    return items
-  }
 
   /** A nested type's name as the source writes it (`Dup.X`), not the JVM's `Dup$X` (#3635). */
   static def shownName(modifiers: Int, name: String): String =
@@ -133,16 +122,16 @@ final class OnionHeaderPass {
       // E0008 (#2777).
       if (declaration.loweredInstanceOrNull() != null) && host.isLoweredInstanceName(name) {
         val traitType = declaration.loweredInstanceOrNull() as AST.TypeNode
-        host.report(host.DUPLICATE_TRAIT_INSTANCE(), declaration, items1(traitType.desc().toString()))
+        host.report(SemanticError::DUPLICATE_TRAIT_INSTANCE, declaration, Items::of(traitType.desc().toString()))
         return
       }
       // The name is a script's container registered from an earlier file (#3060): name that file.
       val owner: Object = host.containerOwner(name)
       if owner != null && !(owner === unit) {
         val text = name + " " + host.message("error.semantic.duplicatedClass.scriptAndClass", (owner as AST.CompilationUnit).sourceFile(), unit.sourceFile())
-        host.report(host.DUPLICATE_CLASS(), declaration, items1(text))
+        host.report(SemanticError::DUPLICATE_CLASS, declaration, Items::of(text))
       } else {
-        host.report(host.DUPLICATE_CLASS(), declaration, items1(shownName(declaration.modifiers(), name)))
+        host.report(SemanticError::DUPLICATE_CLASS, declaration, Items::of(shownName(declaration.modifiers(), name)))
       }
       return
     }
@@ -157,7 +146,7 @@ final class OnionHeaderPass {
     val name = nameOf(node)
     val existing: Object = host.table().clashingClass(name)
     if existing != null {
-      host.report(host.DUPLICATE_CLASS(), declaration, items1(shownName(writtenModifiers, name)))
+      host.report(SemanticError::DUPLICATE_CLASS, declaration, Items::of(shownName(writtenModifiers, name)))
       return
     }
     host.register(declaration, node, imports)
@@ -190,11 +179,11 @@ final class OnionHeaderPass {
     val node = host.newClass(declaration.location(), Modifier::PUBLIC | Modifier::FINAL, containerClassName, host.rootClass(), new TypedAST.ClassType[0])
     node.setSourceFile(Paths::nameOf(host.unit().sourceFile()))
     node.setResolutionComplete(true) // No inheritance to resolve
-    host.setExtensionReceiver(node, host.writtenForm(declaration.receiverType().desc()))
+    host.setExtensionReceiver(node, TypeCheckingHelpers::writtenForm(declaration.receiverType().desc()))
     val name = nameOf(node)
     val existing: Object = host.table().clashingClass(name)
     if existing != null {
-      host.report(host.DUPLICATE_CLASS(), declaration, items1(name))
+      host.report(SemanticError::DUPLICATE_CLASS, declaration, Items::of(name))
       return
     }
     host.register(declaration, node, imports)
@@ -204,12 +193,12 @@ final class OnionHeaderPass {
   static def registerTypeAlias(host: HeaderPassAccess, declaration: AST.TypeAliasDeclaration, imports: java.util.List[ImportItem]): void {
     val fqcn = host.fqcn(declaration.name())
     if host.hasTypeAlias(fqcn) {
-      host.report(host.DUPLICATE_TYPE_ALIAS(), declaration, items1(fqcn))
+      host.report(SemanticError::DUPLICATE_TYPE_ALIAS, declaration, Items::of(fqcn))
       return
     }
     val existing: Object = host.table().clashingClass(fqcn)
     if existing != null {
-      host.report(host.DUPLICATE_CLASS(), declaration, items1(fqcn))
+      host.report(SemanticError::DUPLICATE_CLASS, declaration, Items::of(fqcn))
       return
     }
     host.registerTypeAlias(fqcn, declaration, imports)
@@ -224,12 +213,12 @@ final class OnionHeaderPass {
       val owner: Object = host.containerOwner(topClass)
       if owner != null {
         val text = topClass + " " + host.message("error.semantic.duplicatedClass.sameNameScripts", unit.sourceFile(), (owner as AST.CompilationUnit).sourceFile())
-        host.report(host.DUPLICATE_CLASS(), unit.location(), items1(text))
+        host.report(SemanticError::DUPLICATE_CLASS, unit.location(), Items::of(text))
       } else {
         // A class declared in another file has the container's name (#3060): say which file.
         val declaring = host.declaringFile(topClass, existing as TypedAST.ClassType)
         val text = topClass + " " + host.message("error.semantic.duplicatedClass.scriptAndClass", unit.sourceFile(), declaring)
-        host.report(host.DUPLICATE_CLASS(), unit.location(), items1(text))
+        host.report(SemanticError::DUPLICATE_CLASS, unit.location(), Items::of(text))
         host.addScriptOverClass(topClass)
       }
       host.addDuplicateScriptUnit()
@@ -288,7 +277,7 @@ public:
     val pairs = host.importPairs()
     for var i: Int = 0; i < pairs.length; i = i + 2 {
       if pairs[i] != "*" && missing(host, pairs[i + 1]) {
-        host.report(host.CLASS_NOT_FOUND(), imports, items2(pairs[i + 1], importCandidates(host, pairs[i + 1])))
+        host.report(SemanticError::CLASS_NOT_FOUND, imports, Items::of(pairs[i + 1], importCandidates(host, pairs[i + 1])))
       }
     }
     // A wildcard import of a package that holds no class compiles silently and every use of
@@ -305,7 +294,7 @@ public:
     val statics = host.staticImportPairs()
     for var i: Int = 0; i < statics.length; i = i + 2 {
       if missing(host, statics[i + 1]) {
-        host.report(host.CLASS_NOT_FOUND(), imports, items2(statics[i + 1], importCandidates(host, statics[i + 1])))
+        host.report(SemanticError::CLASS_NOT_FOUND, imports, Items::of(statics[i + 1], importCandidates(host, statics[i + 1])))
       }
     }
   }
@@ -337,7 +326,6 @@ public:
 final class HeaderPassAccess {
   val typing: onion.compiler.Typing
   val unitContext: onion.compiler.typing.session.TypingUnitContext
-  static def error(name: String): onion.compiler.SemanticError = onion.compiler.SemanticError::valueOf(name)
   static def strings(xs: java.util.List[String]): String[] {
     val out = new String[xs.size()]
     for var i: Int = 0; i < xs.size(); i++ { out[i] = xs.get(i) }
@@ -436,7 +424,6 @@ public:
   def setExtensionReceiver(node: TypedAST.ClassDefinition, written: String): void {
     node.setExtensionReceiverName(java.util.Optional::of(written))
   }
-  def writtenForm(desc: AST.TypeDescriptor): String = TypeCheckingHelpers::writtenForm(desc)
   def markTopLevelContainer(node: TypedAST.ClassDefinition): void { node.setTopLevelContainer(true) }
 
   /** Adds a declared type to the class table, binds it to its declaration and gives it its name resolver. */
@@ -488,9 +475,4 @@ public:
     typing.report(e, location, items)
   }
   def message(key: String, a: String, b: String): String = onion.compiler.toolbox.MessageBundle::apply(key, a as Object, b as Object)
-
-  def CLASS_NOT_FOUND(): onion.compiler.SemanticError = error("CLASS_NOT_FOUND")
-  def DUPLICATE_CLASS(): onion.compiler.SemanticError = error("DUPLICATE_CLASS")
-  def DUPLICATE_TRAIT_INSTANCE(): onion.compiler.SemanticError = error("DUPLICATE_TRAIT_INSTANCE")
-  def DUPLICATE_TYPE_ALIAS(): onion.compiler.SemanticError = error("DUPLICATE_TYPE_ALIAS")
 }

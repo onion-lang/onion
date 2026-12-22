@@ -6,6 +6,7 @@ import {
   java.util.function.BiPredicate
   java.util.function.Predicate
   onion.compiler.AST
+  onion.compiler.Absent
   onion.compiler.LocalContext
   onion.compiler.TypedAST
 }
@@ -28,18 +29,6 @@ final class OnionArgumentRetyping {
   val host: RetypingHost
 
   static def asType(x: Object): TypedAST.Type = x as TypedAST.Type
-  static def noTerms(): TypedAST.Term[] {
-    val absentTerms: TypedAST.Term[]? = null
-    return absentTerms as TypedAST.Term[]
-  }
-  static def noTerm(): TypedAST.Term {
-    val absentTerm: TypedAST.Term? = null
-    return absentTerm as TypedAST.Term
-  }
-  static def noType(): TypedAST.Type {
-    val absentType: TypedAST.Type? = null
-    return absentType as TypedAST.Type
-  }
   static def copyOf(terms: TypedAST.Term[]): TypedAST.Term[] {
     val result = new TypedAST.Term[terms.length]
     for var i: Int = 0; i < terms.length; i++ { result[i] = terms[i] }
@@ -47,8 +36,8 @@ final class OnionArgumentRetyping {
   }
 
   def classSubstitutionFor(sourceType: TypedAST.ObjectType, receiverType: TypedAST.Type?): Object {
-    if receiverType != null { return host.classSubstitution(receiverType as TypedAST.Type) }
-    return host.classSubstitution(asType(sourceType))
+    if receiverType != null { return TypeSubstitution::classSubstitution(receiverType as TypedAST.Type) }
+    return TypeSubstitution::classSubstitution(asType(sourceType))
   }
 
   /** The candidate's parameter types with the receiver's type arguments in, its own type
@@ -72,7 +61,7 @@ final class OnionArgumentRetyping {
         if isBranching(args[i]) {
           // A branch that does not fit the only candidate's parameter is the one error: report it
           // there, and pass the call, so no E0005 names the join (#3255).
-          if !host.containsTypeVariable(expectedType) {
+          if !TypeCheckingHelpers::containsTypeVariable(expectedType) {
             val errorsBefore = host.suppressedErrorCount()
             val retyped: TypedAST.Term? = host.typedQuietly(args[i], context, expectedType)
             val muted = host.suppressedErrorCount() != errorsBefore
@@ -178,7 +167,7 @@ final class OnionArgumentRetyping {
     if last.isBasicType() || last.isNullType() { return t }
     val replaced = new TypedAST.Type[args.length]
     for var i: Int = 0; i < args.length - 1; i++ { replaced[i] = args[i] }
-    replaced[args.length - 1] = host.nullableOf(last)
+    replaced[args.length - 1] = TypedAST.NullableType::of(last)
     return host.applied(t, replaced)
   }
 
@@ -189,7 +178,7 @@ final class OnionArgumentRetyping {
     val subst = host.inferWithoutDefaults(callNode, method, params, classSubst, target)
     if host.suppressedErrorCount() != errorsBefore { return false }
     val result: TypedAST.Type? = host.substitute(method.returnType(), classSubst, subst, true)
-    return result != null && host.isAssignable(target, result as TypedAST.Type)
+    return result != null && TypedAST.TypeRules::isAssignable(target, result as TypedAST.Type)
   }
 
   /** A function type whose result is a join of different type arguments, such as `() -> Option[?]`. */
@@ -281,7 +270,7 @@ final class OnionArgumentRetyping {
     val prelim = new TypedAST.Term[args.length]
     for var i: Int = 0; i < args.length; i++ {
       if !malleable[i] {
-        val t: TypedAST.Term? = host.typedQuietly(args[i], context, noType())
+        val t: TypedAST.Term? = host.typedQuietly(args[i], context, Absent::noType())
         if t == null { return null }
         prelim[i] = t as TypedAST.Term
       }
@@ -322,7 +311,7 @@ final class OnionArgumentRetyping {
     val withoutWeak = copyOf(params)
     foreach w in weak {
       val wi: Int = w.intValue()
-      withoutWeak[wi] = noTerm()
+      withoutWeak[wi] = Absent::noTerm()
     }
     val subst = host.inferWithoutDefaults(callNode, method, withoutWeak, classSubst, target)
     val names = host.typeParameterNames(method)
@@ -341,7 +330,7 @@ final class OnionArgumentRetyping {
           var kept = false
           if retyped != null && !muted {
             val term = retyped as TypedAST.Term
-            if differs(term, params[i]) && host.isAssignable(formal, term.`type`()) {
+            if differs(term, params[i]) && TypedAST.TypeRules::isAssignable(formal, term.`type`()) {
               if updated == null { updated = copyOf(params) }
               (updated as TypedAST.Term[])[i] = term
               kept = true
@@ -377,7 +366,7 @@ public:
   def retypeArguments(sourceType: TypedAST.ObjectType, name: String, args: AST.Expression[], params: TypedAST.Term[],
                       context: LocalContext, filter: Predicate[TypedAST.Method], receiverType: TypedAST.Type): TypedAST.Term[] {
     val result: TypedAST.Term[]? = retypeOrNull(sourceType, name, args, params, context, filter, receiverType)
-    if result == null { return noTerms() }
+    if result == null { return Absent::noTerms() }
     return result as TypedAST.Term[]
   }
 
@@ -385,14 +374,14 @@ public:
                                   context: LocalContext, filter: Predicate[TypedAST.Method], receiverType: TypedAST.Type,
                                   resolves: BiPredicate[TypedAST.Term[], TypedAST.Method]): TypedAST.Term[] {
     val result: TypedAST.Term[]? = retypeForOverloadsOrNull(sourceType, name, args, params, context, filter, receiverType, resolves)
-    if result == null { return noTerms() }
+    if result == null { return Absent::noTerms() }
     return result as TypedAST.Term[]
   }
 
   def resolveArgsAfterFailure(sourceType: TypedAST.ObjectType, name: String, args: AST.Expression[], context: LocalContext,
                               filter: Predicate[TypedAST.Method], receiverType: TypedAST.Type): TypedAST.Term[] {
     val result: TypedAST.Term[]? = resolveAfterFailureOrNull(sourceType, name, args, context, filter, receiverType)
-    if result == null { return noTerms() }
+    if result == null { return Absent::noTerms() }
     return result as TypedAST.Term[]
   }
 

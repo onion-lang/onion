@@ -2956,6 +2956,28 @@ server.strictTransport(300L)     // HTTPS だけを使うようブラウザに�
 - `req.isSecure()` は、クライアントが HTTPS を使ったかどうかを返します。そのとき `Sessions` は Cookie に
   `Secure` をつけます。
 - `metrics()` の `tls_certificate_expires_timestamp_seconds` で、期限が切れる前に気づけます。
+- 名前が複数あるときは `Server::certificate(...) + Server::certificate(...)` と書きます。クライアントが求めた名前の
+  証明書を使います。該当するものがなければ、最初の証明書を使います。
+
+### Let's Encrypt の証明書
+
+```onion
+val server = Server::startHttps(443, Server::letsEncrypt("you@example.com", ["example.com"], "certificates"))
+server.redirectHttp(80)          // 必須です。Let's Encrypt がここへ確認に来ます
+```
+
+サーバーが自分で証明書を取得します。残りの期間が 3 分の 1 になると更新します。
+
+- 名前は、あらかじめこのマシンを指している必要があります。80 番ポートもインターネットに開けてください。
+- 最初の証明書が届くまで、HTTPS の接続は拒否されます。ふつうは数秒です。
+- **ディレクトリ（ここでは `certificates`）は、デプロイ後も残してください。** アカウントの鍵と証明書が入っています。
+  Let's Encrypt には、同じ名前に対して 1 週間に発行できる数の上限があります。
+- 失敗すると、理由をログに書きます。15 分後に再試行し、その後は間隔を延ばします。
+- `*.example.com` のような名前は使えません。80 番ポートでは証明できないためです。
+- 呼び出すと、Let's Encrypt の利用規約に同意したことになります。
+- `Server::acme(directoryUrl, email, names, directory)` で、別の認証局を使えます。まず Let's Encrypt の
+  ステージング環境 `https://acme-staging-v02.api.letsencrypt.org/directory` で試してください。
+- 1 つの名前を複数のサーバーで受けるときは、証明書を別の方法で取得し、`Server::certificate` を使ってください。
 
 ### アクセスログ
 

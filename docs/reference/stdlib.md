@@ -2872,6 +2872,28 @@ server.strictTransport(300L)     // tells browsers to use HTTPS only
 - `strictTransport(seconds)` cannot be taken back until the time is over. Start with a short one.
 - `req.isSecure()` tells whether the client used HTTPS, and `Sessions` then marks its cookie `Secure`.
 - `metrics()` has `tls_certificate_expires_timestamp_seconds`, to be warned before it ends.
+- Several names: `Server::certificate(...) + Server::certificate(...)`. Each client gets the certificate
+  for the name it asks for, and the first one if there is none.
+
+### Certificates from Let's Encrypt
+
+```onion
+val server = Server::startHttps(443, Server::letsEncrypt("you@example.com", ["example.com"], "certificates"))
+server.redirectHttp(80)          // needed: Let's Encrypt looks here for the proof
+```
+
+The server gets the certificate by itself, and renews it when a third of its time is left.
+
+- The names must already lead to this machine, and port 80 must be open to the internet.
+- Until the first certificate is there, some seconds as a rule, HTTPS connections are refused.
+- **Keep the directory**, here `certificates`, from one deployment to the next. It holds the account's
+  key and the certificate, and Let's Encrypt limits how many it gives for the same names in a week.
+- When it fails, the log says why. It tries again after 15 minutes, then less and less often.
+- A name with a star (`*.example.com`) is refused: port 80 cannot prove it.
+- Calling this accepts the terms of Let's Encrypt.
+- `Server::acme(directoryUrl, email, names, directory)` uses another authority. Try yours first with
+  Let's Encrypt's staging one, `https://acme-staging-v02.api.letsencrypt.org/directory`.
+- With several servers behind one name, get the certificate elsewhere, and use `Server::certificate`.
 
 ### Access log
 

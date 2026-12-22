@@ -61,8 +61,8 @@ internal final class HttpWire {
   var done: (Exchange, Int, Boolean) -> void = (e, status, whole) -> { }
   /** Hears of what was refused before it was a request. */
   var turnedAway: (Socket, BadRequest) -> void = (client, e) -> { }
-  /** The certificate of now, for HTTPS; null for plain HTTP. */
-  val tls: (() -> HttpTls)?
+  /** Puts TLS on a connection, for HTTPS; null for plain HTTP. */
+  val tls: ((Socket) -> Socket)?
 
   // Not RFC_1123_DATE_TIME, which writes the first days of a month with one digit.
   internal static val DATE: DateTimeFormatter = DateTimeFormatter::ofPattern("EEE, dd MMM yyyy HH:mm:ss 'GMT'", Locale::US)
@@ -81,7 +81,7 @@ internal final class HttpWire {
   internal static val MAX_CHUNK_LINE: Int = 1024
   internal static val MAX_TRAILERS: Int = 8192
 
-  internal def this(address: InetSocketAddress, tls: (() -> HttpTls)?) {
+  internal def this(address: InetSocketAddress, tls: ((Socket) -> Socket)?) {
     this.tls = tls
     this.socket = new ServerSocket()
     // The system cuts this to its own limit. Too short a queue costs a new client a second or more.
@@ -170,11 +170,11 @@ internal final class HttpWire {
    * a client could send it one byte at a time.
    */
   def shaken(client: Socket): Socket throws IOException {
-    val certificate = tls
-    if certificate == null { return client }
+    val wrap = tls
+    if wrap == null { return client }
     writing.put(client, JLong::valueOf(System::nanoTime() + HANDSHAKE_MILLIS * 1000000L))
     try {
-      val secure = certificate.call().over(client)
+      val secure = wrap.call(client) as javax.net.ssl.SSLSocket
       secure.startHandshake()
       return secure
     } catch e: IOException {

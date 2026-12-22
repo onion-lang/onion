@@ -31,7 +31,7 @@ import { onion.Future }
 def fetchA(): Future[List[Int]] = Future::async { [1, 2, 3] }
 
 def main: void {
-  val f: Future[Int] = do[Future] {
+  val f: Future[String] = do[Future] {
     xs <- fetchA();
     yield xs.sumBy { v -> v }
   }

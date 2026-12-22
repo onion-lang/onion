@@ -75,7 +75,7 @@ public:
   }
 }
 """, "None")
-      assertSuccess(12.0, result)
+      assertSuccess(12, result)
     }
 
     test("still fails to compile when no imported function has that name") {

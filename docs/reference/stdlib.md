@@ -2305,7 +2305,7 @@ These chain into a pipeline too:
 ```onion
 xs.chunked(3)                     // [[1,2,3],[4,5,6],[7]] - batches of at most 3, last may be smaller
 xs.windowed(3)                    // [[1,2,3],[2,3,4],[3,4,5]] - sliding windows, one step at a time
-ps.sumBy((p) -> p.age())          // Double - sum of the selector over every element
+ps.sumBy((p) -> p.age())          // Int - sum of the selector, typed by it as sum is (Long, Double, ...)
 ps.averageBy((p) -> p.age())      // Double - average of the selector, 0.0 if empty
 ps.maxBy((p) -> p.age())          // the element with the greatest selector value, null if empty
 ps.minBy((p) -> p.age())          // the element with the smallest selector value, null if empty

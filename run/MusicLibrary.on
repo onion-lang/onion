@@ -125,7 +125,7 @@ public:
 
   def averageDurationSec(): Double =
     if songs.size == 0 { 0.0 }
-    else { songs.sumBy { s -> s.durationSec() } / songs.size }
+    else { songs.averageBy { s -> s.durationSec() } }
 
   // ── Sorts ────────────────────────────────────────────────────────────────
 
@@ -380,7 +380,7 @@ def main(): void {
   val artists: List[Object] = library.allArtists().sortedBy { a -> a as String }
   foreach a: Object in artists {
     val artistSongs: List[Song] = library.byArtist(a as String)
-    val totalMin: Int = artistSongs.sumBy { s -> s.durationSec() } as Int / 60
+    val totalMin: Int = artistSongs.sumBy { s -> s.durationSec() } / 60
     IO::println("  #{a}: #{artistSongs.size} song(s), #{totalMin} min total")
   }
 

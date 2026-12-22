@@ -92,13 +92,14 @@ final class AssignmentConversion(val host: BodyHost) {
     return arg != null && nonNullArgument(arg)
   }
 
-  // sum uses a standard Numeric zero. min/max return an element of the input.
+  // sum and sumBy use a standard Numeric zero. min/max return an element of the input.
   def primitiveAggregate(call: TypedAST.CallStatic): Boolean {
     val owner = asType(call.method().affiliation()).name()
     val name = call.method().name()
     val args = call.parameters()
-    if owner == "onion.Stats" && name == "sum" && args.length == 2 {
-      val tp: Object = args[1].`type`()
+    if owner == "onion.Stats" && name == "sum" && args.length == 2 ||
+       owner == "onion.Colls" && name == "sumBy" && args.length == 3 {
+      val tp: Object = args[args.length - 1].`type`()
       return tp is TypedAST.ClassType && asType(tp).name().startsWith("onion.typeclass.Numeric" + "$" + "$")
     }
     if owner == "onion.Colls" && (name == "min" || name == "max") && args.length == 1 && onionMadeCollection(args[0]) {

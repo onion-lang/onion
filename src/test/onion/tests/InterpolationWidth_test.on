@@ -1,4 +1,4 @@
-import { regression.ShellSuite }
+import { regression.ShellSuite; onion.compiler.toolbox.MessageBundle }
 
 /** `#{x,w}` pads right-aligned to w columns, `#{x,-w}` left-aligned (#3207). */
 class InterpolationWidthSpec extends ShellSuite {
@@ -38,6 +38,13 @@ public:
     test("rejects a width that is not a decimal Int") {
       foreach width in ["3000000000", "-3000000000", "5L", "0x5"] {
         assertFailure(-1, lengthOf("\"#" + "{x," + width + "}\""))
+      }
+    }
+
+    test("the error for a bad width never suggests an L suffix") {
+      foreach width in ["3000000000", "5L", "0x5"] {
+        val found = errorMessages("val x = 5\nIO::println(\"#" + "{x," + width + "}\")\n", "W.on", 10)
+        assertEquals(found, [MessageBundle::apply("error.parsing.interpolation_width")])
       }
     }
   }

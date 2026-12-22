@@ -4060,14 +4060,10 @@ private:
     return new AST.StringInterpolation(loc, parts, expressions)
   }
 
-  /** `#{x,3000000000}` is a number too large for an Int; `#{x,8L}` and `#{x,0x8}` are not a width at all. */
+  /** `#{x,3000000000}`, `#{x,8L}` and `#{x,0x8}`: a width is a plain decimal Int. */
   def badWidth(t: Token): OnionParser.Fail {
-    if !Interpolation::isDecimal(t.image) {
-      recordExpected(K::INTEGER)
-      return fail()
-    }
     val at = p(t)
-    adoptFailure(new Location(at.line(), at.column()), OnionParser::IntLiteralOutOfRangeMarker(), new LinkedHashSet[JInteger]())
+    adoptFailure(new Location(at.line(), at.column()), OnionParser::InterpolationWidthMarker(), new LinkedHashSet[JInteger]())
     return fail()
   }
 

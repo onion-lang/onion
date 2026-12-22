@@ -142,9 +142,41 @@ api.post("/logout").runs { req -> logins.end(req) }
   nobody can tell which names exist.
 - The cookie holds a random token, hidden from page scripts. Behind HTTPS it is marked `Secure`.
 - A session lasts two weeks from its last use. `lifetimeSeconds(n)` changes that.
-- **Sessions are kept in memory**, so a restart signs everyone out. To keep them in a database,
-  implement `Sessions.Store` and pass it: `new Sessions[String](store)`.
-- Nothing limits how often a password may be tried. Put a limit in a filter or in the proxy.
+
+### Limit the attempts
+
+`take` counts an attempt. One too many is a 429 that says how long to wait:
+
+```onion
+val tries = new RateLimit(10, 900L)          // 10 times in 15 minutes
+
+api.post("/login").takes(Login::doc()).returns(User::doc()) { req, login ->
+  val who = req.clientAddress() + " " + login.name()
+  tries.take(who)
+  if !Hash::checkPassword(login.password(), store.passwordOf(login.name())) {
+    throw Server::failure(401, "wrong name or password")
+  }
+  tries.clear(who)
+  logins.start(req, login.name())
+  new User(login.name())
+}
+```
+
+- The address is part of the key, so a stranger cannot lock a user out by guessing.
+- Behind a proxy, call `server.behindProxy(true)`. Without it every client has the proxy's address.
+- The count is kept in memory, by each server on its own.
+
+### Keep sessions over a restart
+
+Sessions are kept in memory, so a restart signs everyone out. A database keeps them:
+
+```onion
+val logins = new Sessions[String](Sessions::database(Db::pool("jdbc:h2:./app")))
+```
+
+- The table `onion_session` is made when it is not there. Expired sessions are deleted.
+- The database's driver is a dependency, as for any use of `Db`.
+- `Sessions::database(db, User::doc())` keeps a record instead of a text.
 
 ## TypeScript, React, Vue, Vite
 

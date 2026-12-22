@@ -1,0 +1,79 @@
+import {
+  onion.Http
+  onion.RateLimit
+  onion.Server
+  onion.test.FunSuite
+}
+
+/** `onion.RateLimit`, and the client's address it is usually keyed by. */
+class RateLimitSpec extends FunSuite {
+  def serve(wire: (Server.Instance) -> void, body: (String) -> void): void {
+    val server = Server::start("127.0.0.1", 0)
+    try {
+      wire(server)
+      body("http://127.0.0.1:#{server.port()}")
+    } finally { server.stop() }
+  }
+
+  def from(url: String, claimed: String): Http.Response =
+    Http::request("GET", url).timeoutSeconds(20).header("X-Forwarded-For", claimed).sendOrThrow()
+
+public:
+  def this {
+    test("counts each key on its own, and starts over when told") {
+      val limit = new RateLimit(2, 60L)
+      assertEquals([limit.tryTake("a"), limit.tryTake("a"), limit.tryTake("a"), limit.tryTake("b")], [true, true, false, true])
+      limit.clear("a")
+      assert(limit.tryTake("a"))
+    }
+
+    test("allows more once the time is up") {
+      val limit = new RateLimit(1, 1L)
+      assert(limit.tryTake("a") && !limit.tryTake("a"))
+      Thread::sleep(1100L)
+      assert(limit.tryTake("a"))
+    }
+
+    test("lets no more through when many try at once") {
+      val limit = new RateLimit(5, 60L)
+      val pool = Concurrent::pool(8)
+      val each = pool.mapAll((1..200).toList, (i) -> limit.tryTake("a"))
+      pool.close()
+      assertEquals(each.filter { ok -> ok }.size, 5)
+    }
+
+    test("answers 429 with the seconds left") {
+      val limit = new RateLimit(1, 60L)
+      serve((srv) -> {
+        srv.get("/") { req ->
+          limit.take(req.clientAddress())
+          Server::text("ok")
+        }
+      }, (base) -> {
+        assertEquals(from(base + "/", "x").status(), 200)
+        val refused = from(base + "/", "y")
+        assertEquals(refused.status(), 429)
+        val left = refused.header("Retry-After").toInt()
+        assert(left > 50 && left <= 60, "" + left)
+      })
+    }
+
+    test("believes a proxy about the client's address only when told to") {
+      val show: (Server.Instance) -> void = (srv) -> { srv.get("/") { req -> Server::text(req.clientAddress()) } }
+      serve(show) { base -> assertEquals(from(base + "/", "203.0.113.7").body(), "127.0.0.1") }
+      serve((srv) -> { show(srv.behindProxy(true)) }) { base ->
+        assertEquals(from(base + "/", "10.0.0.1, 203.0.113.7").body(), "203.0.113.7")
+        assertEquals(Http::get(base + "/"), "127.0.0.1")
+      }
+    }
+
+    test("refuses a limit that means nothing") {
+      try {
+        new RateLimit(0, 60L)
+        fail("expected an IllegalArgumentException")
+      } catch e: IllegalArgumentException { }
+    }
+  }
+}
+
+new RateLimitSpec().run()

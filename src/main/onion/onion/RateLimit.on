@@ -1,0 +1,89 @@
+module onion
+
+import {
+  java.util.LinkedHashMap
+}
+
+/**
+ * Limits how often something may be tried, such as signing in:
+ *
+ *   val tries = new RateLimit(10, 900L)              // 10 times in 15 minutes
+ *
+ *   api.post("/login").takes(Login::doc()).returns(User::doc()) { req, login ->
+ *     val who = req.clientAddress() + " " + login.name()
+ *     tries.take(who)                                // a 429 from the 11th on
+ *     ...                                            // check the password, or throw
+ *     tries.clear(who)                               // it was right: start over
+ *   }
+ *
+ * Each key is counted on its own, from its first try until the time is up. Counted in memory,
+ * so several servers each keep a count of their own, and a restart forgets it.
+ */
+final class RateLimit {
+  static val MOST_KEYS: Int = 100000
+
+  val limit: Int
+  val millis: Long
+  // Oldest first, and every window is as long as the next: the first entry ends first.
+  val windows: LinkedHashMap[String, Window] = new LinkedHashMap[String, Window]()
+
+public:
+  /** At most `times` tries of one key in `seconds`. */
+  def this(times: Int, seconds: Long) {
+    if times < 1 || seconds < 1L {
+      throw new IllegalArgumentException("RateLimit: times and seconds must be at least 1, got " + times + " and " + seconds)
+    }
+    this.limit = times
+    this.millis = seconds * 1000L
+  }
+
+  /** Counts one try, and tells whether it is within the limit. */
+  def tryTake(key: String): Boolean = waitFor(key) == 0L
+
+  /**
+   * Counts one try, and answers 429 when it is one too many: throws a `Server.Failure` whose
+   * `Retry-After` header says how many seconds are left.
+   */
+  def take(key: String): void {
+    val seconds = waitFor(key)
+    if seconds > 0L {
+      throw Server::failure(429, "too many attempts, try again in " + seconds + " seconds")
+        .withHeader("Retry-After", Long::toString(seconds))
+    }
+  }
+
+  /** Forgets the tries of one key. */
+  synchronized def clear(key: String): void { windows.remove(name(key)) }
+
+  internal final class Window {
+    internal val end: Long
+    internal var count: Int = 0
+
+    internal def this(end: Long) { this.end = end }
+  }
+
+private:
+  /** A key of any length takes the same room. */
+  static def name(key: String): String = Hash::sha256(key)
+
+  /** Counts one try; 0 when it is allowed, or else the seconds until the next one is. */
+  synchronized def waitFor(key: String): Long {
+    // Not the wall clock, which can be set back.
+    val now = System::nanoTime() / 1000000L
+    val entries = windows.entrySet().iterator()
+    while entries.hasNext() {
+      // Past the most keys, the oldest goes early: a flood of names must not fill the memory.
+      if entries.next().getValue().end - now > 0L && windows.size() < MOST_KEYS { break }
+      entries.remove()
+    }
+    val id = name(key)
+    val known: Window? = windows.get(id)
+    val window = if known != null { known!! } else { new Window(now + millis) }
+    if known == null { windows.put(id, window) }
+    if window.count < limit {
+      window.count = window.count + 1
+      return 0L
+    }
+    return Math::max(1L, (window.end - now + 999L) / 1000L)
+  }
+}

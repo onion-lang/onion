@@ -7,7 +7,7 @@ Onionの標準ライブラリは、一般的な機能のための組み込みモ
 | 領域 | モジュール |
 |------|-----------|
 | **I/O・システム** | `IO`（コンソール）, `Files`（ファイル・パス）, `FileResource`（`file"…"`リテラル）, `Resources`（`file"…"`/`http"…"`/`re"…"`リテラルを非修飾関数として支える）, `System`, `Proc`（サブプロセス）, `Args`（CLI）, `Cli`（auto-CLI ランタイム） |
-| **ネットワーク** | `Http`（HTTPクライアント）, `HttpResource`（`http"…"`リテラル）, `Net`（TCPソケット）, `Server`（HTTPサーバ）, `WebApi`（SPA向けの型付きJSON API）, `Sessions`（ログイン中のユーザー） |
+| **ネットワーク** | `Http`（HTTPクライアント）, `HttpResource`（`http"…"`リテラル）, `Net`（TCPソケット）, `Server`（HTTPサーバ）, `WebApi`（SPA向けの型付きJSON API）, `Sessions`（ログイン中のユーザー）, `RateLimit`（試行回数の制限） |
 | **データストア** | `Db`（JDBC経由のSQL） |
 | **アーカイブ** | `Archive`（zip・gzip） |
 | **並行処理** | `Future`, `Concurrent`（プール・カウンタ・ロック・チャネル） |
@@ -2881,7 +2881,24 @@ logins.end(req)                          // ログアウトする
 | `cookieName(name)` | Cookie の名前。既定は `sid` です |
 | `secure(true)` | HTTPS の後ろかどうかにかかわらず、Cookie に常に `Secure` を付けます |
 
-セッションはメモリにあります。`new Sessions[T](store)` は、自作の `Sessions.Store` に置きます。
+ストアを渡さなければ、セッションはメモリにあります。
+
+- `new Sessions[String](Sessions::database(db))` はデータベースに置きます。再起動しても残ります。
+- `Sessions::database(db, shape)` は record を保存します。第 3 引数でテーブル名を指定できます。
+- それ以外の場所に置くには、`Sessions.Store` を自作します。
+
+### RateLimit
+
+`new RateLimit(times, seconds)` は、試せる回数をキーごとに制限します。
+
+| メソッド | 働き |
+|---|---|
+| `take(key)` | 試行を 1 回数えます。上限を超えると `Retry-After` つきの 429 です |
+| `tryTake(key)` | 同じですが、例外の代わりに `false` を返します |
+| `clear(key)` | そのキーを数え直します |
+
+キーには `req.clientAddress()` が向いています。`server.behindProxy(true)` の後は、プロキシ自身ではなく、
+プロキシが伝えるアドレスになります。
 
 ---
 

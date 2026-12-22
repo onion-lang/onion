@@ -68,9 +68,10 @@ onion benchmarks/server/Probed.on 8080
 dotnet run --project src/Http11Probe.Cli -- --host 127.0.0.1 --port 8080   # in its checkout
 ```
 
-2026-12-22: 166 of 170 scored tests pass, 21 of them with a warning. These four fail:
+2026-12-22, commit `33cc24e`: 166 of 170 scored tests pass, 21 of them with a warning. The four
+others are answered 400 since #3932, tried by hand; the whole tool has not run again since.
 
-| Request | Answer | Expected |
+| Request | Answer then | Expected |
 |---|---|---|
 | `Host: user@example.com` | 200 | 400 |
 | `Host: example.com/path` | 200 | 400 |
@@ -84,15 +85,14 @@ Start `Subject.on 8080`, then run `wstest -m fuzzingclient -s spec.json` with th
 {"outdir": "reports", "servers": [{"agent": "Onion", "url": "ws://127.0.0.1:8080/socket"}], "cases": ["*"], "exclude-cases": []}
 ```
 
-2026-12-22, 517 cases:
+2026-12-22, commit `75fcc29`, 517 cases:
 
 | Result | Cases |
 |---|--:|
-| Pass | 291 |
+| Pass | 292 |
 | Pass, but bad UTF-8 is noticed at the end of the message, not at once | 4 |
 | For information only | 3 |
 | Not offered: compression (12 and 13) | 216 |
-| Fail | 3 |
+| Fail | 2 |
 
-- 7.5.1 fails: a goodbye whose reason is not UTF-8 is answered with 1000, not 1002 or 1007.
-- 9.1.6 and 9.2.6 send 16 MiB. The server refuses with 1009, since its limit is 10 MiB.
+9.1.6 and 9.2.6 fail because they send 16 MiB: the server refuses with 1009, since its limit is 10 MiB.

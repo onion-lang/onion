@@ -1,0 +1,142 @@
+module onion
+
+import {
+  java.io.PrintWriter
+  java.io.StringWriter
+  java.time.OffsetDateTime
+  java.time.format.DateTimeFormatter
+  java.util.LinkedHashMap
+  java.util.List
+  java.util.Map
+}
+
+/**
+ * Log lines on standard error, each with its time and level.
+ *
+ *   Log::info("listening", ["port": 8080])
+ *   Log::error("could not save " + id, e)
+ *
+ *   2026-12-22T09:25:23.120+09:00 INFO  listening port=8080
+ *
+ * The environment sets it, so a deployment needs no change in the program:
+ *   ONION_LOG=debug|info|warn|error|off     the lowest level shown (default info)
+ *   ONION_LOG_FORMAT=text|json              one JSON object per line for a log collector
+ */
+final class Log {
+  static val LEVELS: List[String] = ["debug", "info", "warn", "error", "off"]
+  static val TIME: DateTimeFormatter = DateTimeFormatter::ofPattern("yyyy-MM-dd'T'HH:mm:ss.SSSxxx")
+  static volatile var threshold: Int = fromEnvironment("ONION_LOG", LEVELS, 1)
+  static volatile var json: Boolean = fromEnvironment("ONION_LOG_FORMAT", ["text", "json"], 0) == 1
+
+public:
+  /** Detail for whoever is looking for a bug; hidden unless asked for. */
+  static def debug(message: Object?): void { write(0, message, null, null) }
+  static def debug(message: Object?, fields: Map[String, ?]): void { write(0, message, fields, null) }
+
+  /** What the program did. */
+  static def info(message: Object?): void { write(1, message, null, null) }
+  static def info(message: Object?, fields: Map[String, ?]): void { write(1, message, fields, null) }
+
+  /** Something odd that the program got over. */
+  static def warn(message: Object?): void { write(2, message, null, null) }
+  static def warn(message: Object?, fields: Map[String, ?]): void { write(2, message, fields, null) }
+  static def warn(message: Object?, cause: Throwable): void { write(2, message, null, cause) }
+
+  /** Something that failed. With an exception, its stack trace follows. */
+  static def error(message: Object?): void { write(3, message, null, null) }
+  static def error(message: Object?, fields: Map[String, ?]): void { write(3, message, fields, null) }
+  static def error(message: Object?, cause: Throwable): void { write(3, message, null, cause) }
+  static def error(message: Object?, fields: Map[String, ?], cause: Throwable): void { write(3, message, fields, cause) }
+
+  /** Shows this level and the ones above it: "debug", "info", "warn", "error" or "off". Wins over ONION_LOG. */
+  static def setLevel(level: String): void {
+    val i = LEVELS.indexOf(level.toLowerCase())
+    if i < 0 { throw new IllegalArgumentException("Log::setLevel: \"" + level + "\" is not one of debug, info, warn, error, off") }
+    threshold = i
+  }
+
+  /** "text" or "json". Wins over ONION_LOG_FORMAT. */
+  static def setFormat(format: String): void {
+    if format != "text" && format != "json" {
+      throw new IllegalArgumentException("Log::setFormat: \"" + format + "\" is not one of text, json")
+    }
+    json = format == "json"
+  }
+
+  /** Whether a line at `level` would be shown: to skip work that only the message needs. */
+  static def isEnabled(level: String): Boolean {
+    val i = LEVELS.indexOf(level.toLowerCase())
+    return i >= threshold && i >= 0 && i < 4
+  }
+
+private:
+  def this { }
+
+  /** The index of an environment variable's value among `names`. A wrong value is reported once, here, and not obeyed. */
+  static def fromEnvironment(variable: String, names: List[String], otherwise: Int): Int {
+    val value = System::getenv(variable)
+    if value == null || value.isEmpty() { return otherwise }
+    val i = names.indexOf(value.trim().toLowerCase())
+    if i >= 0 { return i }
+    System::err.println(variable + "=" + value + " is not one of " + String::join(", ", names) + "; using " + names.get(otherwise))
+    return otherwise
+  }
+
+  static def write(level: Int, message: Object?, fields: Map[String, ?]?, cause: Throwable?): void {
+    if level < threshold { return }
+    val time = OffsetDateTime::now().format(TIME)
+    val line = if json { jsonLine(time, level, message, fields, cause) } else { textLine(time, level, message, fields, cause) }
+    // One call, so that lines from several threads do not mix.
+    System::err.println(line)
+  }
+
+  static def textLine(time: String, level: Int, message: Object?, fields: Map[String, ?]?, cause: Throwable?): String {
+    val sb = new StringBuilder()
+    sb.append(time).append(" ").append(LEVELS.get(level).toUpperCase())
+    if LEVELS.get(level).length() == 4 { sb.append(" ") }
+    sb.append(" ").append(oneLine("" + message))
+    if fields != null {
+      foreach e in fields.entrySet() { sb.append(" ").append(oneLine("" + e.getKey())).append("=").append(fieldText("" + e.getValue())) }
+    }
+    if cause != null { sb.append(System::lineSeparator()).append(trace(cause)) }
+    return sb.toString()
+  }
+
+  static def jsonLine(time: String, level: Int, message: Object?, fields: Map[String, ?]?, cause: Throwable?): String {
+    val all = new LinkedHashMap[String, Object?]()
+    all.put("time", time)
+    all.put("level", LEVELS.get(level))
+    all.put("message", "" + message)
+    if fields != null {
+      foreach e in fields.entrySet() {
+        // A field never replaces the line's own keys.
+        val key = "" + e.getKey()
+        all.put(if all.containsKey(key) { "field." + key } else { key }, plain(e.getValue()))
+      }
+    }
+    if cause != null { all.put("error", trace(cause)) }
+    return Json::stringify(all)
+  }
+
+  /** Numbers and booleans stay what they are in JSON; everything else is its text. */
+  static def plain(value: Object?): Object? {
+    if value == null || value is Boolean || value is JInteger || value is JLong { return value }
+    if value is JDouble { return if (value as JDouble).isNaN() || (value as JDouble).isInfinite() { value.toString() } else { value } }
+    return value.toString()
+  }
+
+  static def trace(cause: Throwable): String {
+    val text = new StringWriter()
+    cause.printStackTrace(new PrintWriter(text, true))
+    return text.toString().stripTrailing()
+  }
+
+  /** A line break inside a message is written `\n`, so text from outside cannot forge a line. */
+  static def oneLine(text: String): String = text.replace("\r", "\\r").replace("\n", "\\n")
+
+  static def fieldText(value: String): String {
+    val text = oneLine(value)
+    if !text.isEmpty() && text.indexOf(" ") < 0 && text.indexOf("\"") < 0 && text.indexOf("=") < 0 { return text }
+    return "\"" + text.replace("\"", "\\\"") + "\""
+  }
+}

@@ -155,6 +155,15 @@ public:
     return outcomes
   }
 
+  // The failing line and the user's own frames; `--stacktrace` keeps the JVM's trace.
+  static def report(error: Throwable): void {
+    if JBoolean::getBoolean("onion.stacktrace") {
+      error.printStackTrace(System::err)
+      return
+    }
+    System::err.print(onion.tools.RuntimeErrorReporter::position(error, System::getProperty("onion.cli.script", "<script>")))
+  }
+
   /** Project mode reports through onion test. Standalone scripts fail after the last case. */
   def run(): void {
     val results = evaluate(TestSession::active())
@@ -167,7 +176,7 @@ public:
       if error != null {
         failures++
         if first == null { first = error }
-        error!!.printStackTrace(System::err)
+        report(error!!)
       }
     }
     System::out.println(results.size() + " tests, " + (results.size() - failures) + " passed, " + failures + " failed")

@@ -1099,24 +1099,22 @@ Fix: combine the methods into the first block. Distinct concrete
 instantiations of the same generic receiver do not collide
 (`extension List[Int]` and `extension List[String]` can coexist).
 
-### `E0103` — `foreach (a, b)` over something that is not a Map
+### `E0103` — `foreach (a, b)` over elements that cannot be taken apart
 
 `foreach (a, b) in xs` walks the entries of a `Map` (or of any class with its own
-`entrySet()`). When `xs` is of another type, such as a `List`, an array or a
-record, it is this one error, at the `foreach`. This holds for any `xs`: a
-variable, a field, a call result or a literal. It used to report `entrySet()`
-not found and an operator error on `K, V`, names you never wrote.
+`entrySet()`). Over anything else it takes each element apart, as `val (a, b) = p` does:
+a record, a `Map.Entry`, a `List` or an array. Elements of another type are this error.
 
 ```onion
 record P(x: Int, y: Int)
-val ps = [new P(1, 2), new P(3, 4)]
-foreach (x, y) in ps { println(x + y) }   // E0103: this is List[P], not a Map
+foreach (x, y) in [new P(1, 2), new P(3, 4)] { println(x + y) }   // 3, 7
+foreach (a, b) in [1, 2, 3] { println(a) }                        // E0103: List[Int]
 ```
 
-Fix: take each element apart with `val (a, b) = p`.
+Fix: name the element as a whole.
 
 ```onion
-foreach p in ps { val (x, y) = p; println(x + y) }
+foreach a in [1, 2, 3] { println(a) }
 ```
 
 ### `E0104` — Override changes a primitive return type
@@ -2248,7 +2246,7 @@ up; see [Warnings](#warnings) above for the `W` codes.
 | `E0100` | this `case` combines more than one type/destructuring/regex/binding pattern with `,` |
 | `E0101` | this lambda takes … parameter(s), but the expected function type … takes … |
 | `E0102` | an extension block for … is already defined (combine the methods for the same type into one block) |
-| `E0103` | `foreach (a, b) in ...` walks the entries of a Map, but this is … (use `foreach p in ... { val (a, b) = p ... }`) |
+| `E0103` | `foreach (a, b) in ...` walks the entries of a Map, or takes apart elements that are records, entries, lists or arrays, but this is … |
 | `E0104` | …(): … cannot override ….…(): … (when either return type is primitive, both must be the same type) |
 | `E0105` | the `…` clause is a contract, and contracts are off (compile with `--contracts check`) |
 | `E0106` | this contract calls …, which … (a contract may not do I/O or write memory) |

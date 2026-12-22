@@ -1,0 +1,51 @@
+import { regression.ShellSuite }
+
+/** Small calls that a program written without the reference at hand reaches for. */
+class EverydayHelpersSpec extends ShellSuite {
+public:
+  def this {
+    test("getOrPut stores what the block makes, and the block may use the map") {
+      val memo: Map[Int, Long] = [:]
+      assertEquals(fib(60, memo), 1548008755920L)
+      assertEquals(memo.size, 61)
+      assertEquals(memo.getOrPut(60) { -1L }, 1548008755920L)
+    }
+
+    test("a Char answers what it is, boxed or not") {
+      assert('7'.isDigit() && !'x'.isDigit())
+      assert('x'.isLetter() && 'x'.isLetterOrDigit() && 'x'.isLowerCase() && 'X'.isUpperCase() && ' '.isWhitespace())
+      assertEquals('x'.toUpperCase(), 'X')
+      assertEquals('X'.toLowerCase(), 'x')
+      assertEquals('7'.digit(), 7)
+      assertEquals('x'.digit(), -1)
+      assertEquals("a1b2".toCharArray().toList.filter { c -> c.isDigit() }, ['1', '2'])
+    }
+
+    test("zip with a function keeps the types and stops at the shorter list") {
+      assertEquals([1, 2, 3].zip([10, 20]) { x, y -> x * y }, [10, 40])
+      assertEquals(["a", "b"].zip([1, 2]) { s, n -> s.repeat(n) }, ["a", "bb"])
+      assertEquals([1, 2].zip([3, 4]).size, 2)
+    }
+
+    test("synchronized takes a plain name as its lock, also at the top level") {
+      assertSuccess(1, runScript("""
+def main(args: String[]): Int {
+  val lock = new Object()
+  var n = 0
+  synchronized lock { n = n + 1 }
+  return n
+}
+""", "None"))
+      assertEquals(errorCodes("""val lock = new Object()
+synchronized lock { println("in") }
+synchronized (lock) { println("in") }
+synchronized def f(): Int = 1
+println(f())""", "Test.on", 10).size, 0)
+    }
+  }
+
+  def fib(n: Int, memo: Map[Int, Long]): Long =
+    memo.getOrPut(n) { if n < 2 { n as Long } else { fib(n - 1, memo) + fib(n - 2, memo) } }
+}
+
+new EverydayHelpersSpec().run()

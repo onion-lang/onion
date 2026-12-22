@@ -552,6 +552,9 @@ final class OnionBlockElements {
         if isMapType(targetTerm.`type`()) || isNullable(targetTerm.`type`()) {
           collection = host.typed(entrySet, context, null)
           if collection == null { return host.nop(node.location()) }
+        } else if takesApart(inferredElementType(targetTerm.`type`())) {
+          val each = host.destructuringForeach(node, name)
+          return host.block(pair(prelude as TypedAST.ActionStatement, lowerForeach(each, context)))
         } else {
           host.report(host.FOREACH_PAIR_NOT_MAP(), node, one(targetTerm.`type`()))
           return host.nop(node.location())
@@ -563,6 +566,12 @@ final class OnionBlockElements {
     val loop = foreachLoop(node, charactersOf(node, collection), context)
     if prelude == null { return loop }
     return host.block(pair(prelude as TypedAST.ActionStatement, loop))
+  }
+
+  /** Whether `val (a, b) = x` works for an `x` of this type: a record, an entry, a list or an array. */
+  def takesApart(tp: TypedAST.Type): Boolean {
+    if isNullable(tp) { return takesApart(nullable(tp).innerType()) } // E0070 at the names, not E0103
+    return tp.isArrayType() || listGet(tp) != null || accessors(tp) != null
   }
 
   /** `foreach c in s` over a String walks its characters. */
@@ -771,15 +780,23 @@ final class OnionBlockElements {
     return found
   }
 
+  /** Nothing to bind the names to, and the reason is reported: their uses stay silent. */
+  def failedDestructuring(node: AST.DestructuringDeclaration, context: LocalContext): TypedAST.ActionStatement {
+    foreach name in node.namesList() {
+      if context.lookupOnlyCurrentScope(name) == null { context.recordFailedDeclaration(name) }
+    }
+    return host.nop(node.location())
+  }
+
   def lowerDestructuring(node: AST.DestructuringDeclaration, context: LocalContext): TypedAST.ActionStatement {
     val init0: TypedAST.Term? = host.typed(node.init(), context, null)
-    if init0 == null { return host.nop(node.location()) }
+    if init0 == null { return failedDestructuring(node, context) }
     val initTerm = init0 as TypedAST.Term
     val initType = initTerm.`type`()
     if isNullable(initType) {
       // The same null-safety error `p.x` and `b[i]` get, not E0074.
       host.report(host.NULLABLE_MEMBER_ACCESS(), node.init(), one(nullable(initType).displayName()))
-      return host.nop(node.location())
+      return failedDestructuring(node, context)
     }
     val names = node.namesList()
     val get: TypedAST.Method? = listGet(initType)
@@ -788,12 +805,12 @@ final class OnionBlockElements {
     val found: ArrayList[TypedAST.Method]? = accessors(initType)
     if found == null {
       host.report(host.NOT_A_RECORD_TYPE(), node.init(), one(initType.displayName()))
-      return host.nop(node.location())
+      return failedDestructuring(node, context)
     }
     val methods = found as ArrayList[TypedAST.Method]
     if methods.size() != names.size() {
       host.report(host.WRONG_BINDING_COUNT(), node, three(JInteger::valueOf(methods.size()), JInteger::valueOf(names.size()), initType.displayName()))
-      return host.nop(node.location())
+      return failedDestructuring(node, context)
     }
     val lowered = new ArrayList[TypedAST.ActionStatement]()
     val tmpIndex = context.add(context.newName(), initType, false)

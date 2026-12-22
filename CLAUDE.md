@@ -200,7 +200,8 @@ Source Files (.on)
 - `Rand` - Random number generation (nextInt, nextLong, nextDouble, nextBoolean, shuffle, uuid)
 - `Assert` - Testing assertions (isTrue, equals, notNull, fail)
 - `Timing` - Time measurement (nanos, millis, measure, time, sleep)
-- `Files` - File operations
+- `Log` - Log lines on stderr with time and level, set by `ONION_LOG` / `ONION_LOG_FORMAT=json`
+- `Files` - File operations (`eachLine` streams a large file)
 - `DateTime` - Date/time utilities
 - `Json` - JSON parsing/serialization
 - `Http` - HTTP client; `Http::request(method, url).header(..).body(..).timeoutSeconds(n).send()` returns `Result[Http.Response, Http.HttpFailure]` (any status, 4xx/5xx included, is `Ok`; no response is `Err` with `kind()` `"timeout"`/`"connect"`/`"io"`); `sendOrThrow()` throws instead
@@ -644,7 +645,7 @@ These are frequently confused with other languages. **Always check these:**
 | `s.substring(1, 4)` / `xs[1:4]` (Python) | `s[1..3]`, `xs[1..<4]` - a range index takes a part of a String or List; outside the bounds it throws |
 | stdlib returning an array? | No - the standard library takes and returns `List`, never arrays (`Strings::split`, `Regex::findAll`, `Files::readLines`, `Rand::shuffle`, `Http` headers/params, `Future::all`). Arrays appear only at the Java boundary: `main(args: String[])`, `byte[]` binary I/O, and varargs. Use `args.toList` to cross over |
 | `foreach (x : list)` | `foreach x: Type in list { }` - different syntax |
-| `for (k, v) in map` | `foreach (k, v) in map { }` - map entry destructuring |
+| `for (k, v) in map` | `foreach (k, v) in map { }` - map entries; also records, lists and arrays, with any number of names: `foreach (x, y, z) in points { }` |
 | `val (a, b) = pair` unsupported? | ✓ correct - destructures records positionally (and Map.Entry, and a List or array by index: `val (yes, no) = xs.partition { ... }`, `val (k, v) = line.split("=", 2)`); `var (x, y) = ...` for mutable |
 
 ### Literals

@@ -48,6 +48,15 @@ extension[K, V] Map[K, V] {
     return supplier()
   }
 
+  // The value at `key`; when there is none, what `make` returns, which is stored. `make` may
+  // itself use the map, so a recursive memo works; `computeIfAbsent` throws there.
+  def getOrPut(key: K, make: () -> V): V {
+    if this.containsKey(key) { return this.get(key) }
+    val made = make()
+    this.put(key, made)
+    return made
+  }
+
   // The keys as a list, in iteration order.
   def keys(): List[K] = new ArrayList[K](this.keySet())
 
@@ -333,6 +342,21 @@ extension[T] Set[T] {
     foreach x in this { if p(x) { return x } }
     return null
   }
+}
+
+// What a character is, and its other case. A text's characters are `Char`: `s[0].isDigit()`.
+extension Char {
+  def isDigit(): Boolean = Character::isDigit(this)
+  def isLetter(): Boolean = Character::isLetter(this)
+  def isLetterOrDigit(): Boolean = Character::isLetterOrDigit(this)
+  def isWhitespace(): Boolean = Character::isWhitespace(this)
+  def isUpperCase(): Boolean = Character::isUpperCase(this)
+  def isLowerCase(): Boolean = Character::isLowerCase(this)
+  def toUpperCase(): Char = Character::toUpperCase(this)
+  def toLowerCase(): Char = Character::toLowerCase(this)
+
+  // `'7'.digit()` is 7; -1 for a character that is no decimal digit.
+  def digit(): Int = Character::digit(this, 10)
 }
 
 extension Int[] {

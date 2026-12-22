@@ -95,7 +95,7 @@ class StdlibDocCoverageSpec extends FunSuite {
 public:
   def this {
     foreach name in ["Archive", "Codec", "Config", "Csv", "DateTime", "Files", "Format",
-                     "Hash", "Http", "OnionMath", "Server", "Text", "Yaml"] {
+                     "Hash", "Http", "Log", "OnionMath", "Server", "Text", "Yaml"] {
       staticModule(name, true)
     }
     staticModule("Rand", false)

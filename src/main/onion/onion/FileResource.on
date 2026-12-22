@@ -38,6 +38,9 @@ public:
   /** File contents split into lines. */
   def lines(): List[String] throws IOException = Files::readLines(location)
 
+  /** Runs `action` on each line without loading the whole file (see `Files::eachLine`). */
+  def eachLine(action: String -> ?): void throws IOException { Files::eachLine(location, action) }
+
   /** File parsed as JSON (see `Json::parse`). */
   def json(): Object throws Exception = Json::parse(text())
 

@@ -1,0 +1,214 @@
+module onion.tools.project
+
+import {
+  java.io.FileNotFoundException
+  java.io.IOException
+  java.io.PrintStream
+  java.net.URI
+  java.nio.charset.StandardCharsets
+  java.nio.file.Files
+  java.nio.file.Path
+  java.util.ArrayList
+  java.util.regex.Pattern
+  javax.xml.parsers.DocumentBuilderFactory
+}
+
+/**
+ * `onion add`: writes one entry into `[dependencies]` and leaves every other byte of `onion.toml`
+ * as it was, comments included.
+ *
+ * The new text is loaded as a manifest before it replaces the file, and must say exactly the old
+ * dependencies plus the new one. A file laid out in a way this does not understand is therefore
+ * reported, never damaged.
+ */
+final class OnionDependencyEdit {
+  static val Header: Pattern = Pattern::compile("[ \\t]*\\[[ \\t]*dependencies[ \\t]*\\][ \\t]*(#.*)?")
+  static val AnyHeader: Pattern = Pattern::compile("[ \\t]*\\[.*")
+  static val PreRelease: Pattern =
+    Pattern::compile("(?i).*[.-](alpha|beta|rc|cr|m|milestone|pre|preview|ea|dev|snapshot)[.-]?\\d*([.-].*)?")
+  static val TimeoutMillis: Int = 20000
+
+public:
+  def this {}
+
+  /** Adds `group:artifact` or `group:artifact:version`; without a version, the newest release. */
+  def addMaven(paths: ProjectPaths, coordinate: String, resolver: DependencyResolver, out: PrintStream, err: PrintStream): void {
+    val manifest = ProjectManifest::load(paths.manifest())
+    val parts = coordinate.split(":", -1)
+    if (parts.length != 2 && parts.length != 3) || !coordinate.matches("[^\\s:\"\\\\]+(:[^\\s:\"\\\\]+)+") {
+      throw ProjectGlue::failure("Invalid dependency: " + coordinate + " (expected group:artifact or group:artifact:version)")
+    }
+    if parts.length == 3 && !new OnionProjectFiles().isExactVersion(parts[2]) {
+      throw ProjectGlue::failure("Not an exact version: " + parts[2])
+    }
+    val version = if parts.length == 3 { parts[2] } else { newest(parts[0], parts[1], manifest.repositories()) }
+    val dependency = new Dependency(parts[0], parts[1], version)
+    // A misspelled coordinate is found here, before the manifest changes.
+    resolver.resolve([dependency], manifest.repositories(), err, [])
+
+    val expected = new ArrayList[Dependency]()
+    var previous: String? = null
+    foreach each in manifest.dependencies() {
+      if each.group() == parts[0] && each.artifact() == parts[1] { previous = each.version() } else { expected.add(each) }
+    }
+    expected.add(dependency)
+    val key = "\"" + parts[0] + ":" + parts[1] + "\""
+    if previous == version {
+      out.println(key + " = \"" + version + "\" is already in onion.toml")
+      return
+    }
+    store(paths, key, "\"" + version + "\"", if previous == null { null } else { "\"" + previous + "\"" }, expected, manifest.projects())
+    out.println((if previous == null { "Added " } else { "Changed " }) + key + " = \"" + version + "\"" +
+      (if previous == null { "" } else { " (was \"" + previous + "\")" }))
+  }
+
+  /** Adds the project in `directory` under its own name, by a path relative to this project. */
+  def addPath(paths: ProjectPaths, directory: Path, out: PrintStream): void {
+    val manifest = ProjectManifest::load(paths.manifest())
+    var target: Path? = null
+    try {
+      target = directory.toRealPath()
+    } catch error: IOException {
+      throw ProjectGlue::failure("No such directory: " + directory, error)
+    }
+    val other = target!!.resolve("onion.toml")
+    if !Files::isRegularFile(other) { throw ProjectGlue::failure("No onion.toml in " + target) }
+    val name = ProjectManifest::load(other).name()
+    var relative = ""
+    try {
+      relative = paths.root().relativize(target!!).toString()
+    } catch differentDrive: IllegalArgumentException {
+      relative = target!!.toString()
+    }
+    val added = new PathDependency(name, relative.replace('\\', '/'))
+    val expected = new ArrayList[PathDependency]()
+    foreach each in manifest.projects() {
+      if each == added {
+        out.println(name + " is already in onion.toml")
+        return
+      }
+      if each.name() == name {
+        throw ProjectGlue::failure("onion.toml already has a dependency " + name + " at " + each.path())
+      }
+      expected.add(each)
+    }
+    expected.add(added)
+    // The checks a build makes: names, cycles.
+    new OnionPathDependencies().collect(paths.root(), new ProjectManifest(manifest.name(), manifest.version(), manifest.path(),
+      manifest.bytes(), manifest.dependencies(), manifest.repositories(), expected))
+    val value = "{ path = \"" + added.path().replace("\"", "\\\"") + "\" }"
+    store(paths, name, value, null, manifest.dependencies(), expected)
+    out.println("Added " + name + " = " + value)
+  }
+
+  /** `text` with `key = value` in `[dependencies]`; `previous` is the value to replace, if there is one. */
+  static def edited(text: String, key: String, value: String, previous: String?): String {
+    val newline = if text.contains("\r\n") { "\r\n" } else { "\n" }
+    val lines = new ArrayList[String](java.util.Arrays::asList(text.split("\\r?\\n", -1)))
+    var header = -1
+    for var i: Int = 0; i < lines.size(); i++ {
+      if Header.matcher(lines[i]).matches() { header = i; break }
+    }
+    if header < 0 {
+      while !lines.isEmpty() && lines[lines.size() - 1].trim().isEmpty() { lines.remove(lines.size() - 1) }
+      lines.addAll(["", "[dependencies]", key + " = " + value, ""])
+      return String::join(newline, lines)
+    }
+    var last = header
+    for var i: Int = header + 1; i < lines.size() && !AnyHeader.matcher(lines[i]).matches(); i++ {
+      val line = lines[i].trim()
+      if line.isEmpty() || line.startsWith("#") { continue }
+      last = i
+      if previous != null {
+        val entry = Pattern::compile("(\\s*" + Pattern::quote(key) + "\\s*=\\s*)" + Pattern::quote(previous) + "(.*)").matcher(lines[i])
+        if entry.matches() {
+          lines.set(i, entry.group(1) + value + entry.group(2))
+          return String::join(newline, lines)
+        }
+      }
+    }
+    lines.add(last + 1, key + " = " + value)
+    return String::join(newline, lines)
+  }
+
+  /** The newest version that is not a pre-release; the newest of all when every one is. */
+  static def newestOf(versions: List[String]): String? {
+    var candidates: List[String] = new ArrayList[String]()
+    foreach each in versions { if !PreRelease.matcher(each).matches() { candidates.add(each) } }
+    if candidates.isEmpty() { candidates = versions }
+    return MavenResolution::newestOf(candidates)
+  }
+
+private:
+  def store(paths: ProjectPaths, key: String, value: String, previous: String?, dependencies: List[Dependency],
+            projects: List[PathDependency]): void {
+    val file = paths.manifest()
+    var temporary: Path? = null
+    try {
+      val text = edited(Files::readString(file, StandardCharsets::UTF_8), key, value, previous)
+      // Named onion.toml, in a directory of its own, so an error position reads as usual.
+      val directory = Files::createTempDirectory("onion-add-")
+      temporary = directory
+      val candidate = Files::writeString(directory.resolve("onion.toml"), text, StandardCharsets::UTF_8)
+      if !says(candidate, dependencies, projects) {
+        throw ProjectGlue::failure("Could not edit [dependencies] in onion.toml. Add this line to it by hand: " + key + " = " + value)
+      }
+      Files::writeString(file, text, StandardCharsets::UTF_8)
+    } catch error: IOException {
+      throw ProjectGlue::failure("Could not change " + file + ": " + error.getMessage(), error)
+    } finally {
+      if temporary != null {
+        Files::deleteIfExists(temporary!!.resolve("onion.toml"))
+        Files::deleteIfExists(temporary!!)
+      }
+    }
+  }
+
+  static def says(file: Path, dependencies: List[Dependency], projects: List[PathDependency]): Boolean {
+    try {
+      val manifest = ProjectManifest::load(file)
+      return new java.util.HashSet[Dependency](manifest.dependencies()) == new java.util.HashSet[Dependency](dependencies) &&
+        new java.util.HashSet[PathDependency](manifest.projects()) == new java.util.HashSet[PathDependency](projects)
+    } catch failure: ProjectFailure {
+      return false
+    }
+  }
+
+  // The first repository that has the library answers, as in resolution.
+  def newest(group: String, artifact: String, repositories: List[String]): String {
+    val urls = new ArrayList[String](repositories)
+    urls.add(MavenResolution::CENTRAL)
+    val problems = new ArrayList[String]()
+    foreach url in urls {
+      val base = if url.endsWith("/") { url } else { url + "/" }
+      try {
+        val found = newestOf(published(base + group.replace('.', '/') + "/" + artifact + "/maven-metadata.xml"))
+        if found != null { return found!! }
+      } catch absent: FileNotFoundException {
+      } catch error: Exception {
+        problems.add(url + ": " + error.getMessage())
+      }
+    }
+    throw ProjectGlue::failure("Could not find a version of " + group + ":" + artifact +
+      (if problems.isEmpty() { "" } else { " (" + String::join("; ", problems) + ")" }) +
+      ". Give one: onion add " + group + ":" + artifact + ":<version>")
+  }
+
+  static def published(url: String): List[String] {
+    val connection = new URI(url).toURL().openConnection()
+    connection.setConnectTimeout(TimeoutMillis)
+    connection.setReadTimeout(TimeoutMillis)
+    val factory = DocumentBuilderFactory::newInstance()
+    factory.setFeature("http://apache.org/xml/features/disallow-doctype-decl", true)
+    val versions = new ArrayList[String]()
+    try (val in = connection.getInputStream()) {
+      val nodes = factory.newDocumentBuilder().parse(in).getElementsByTagName("version")
+      for var i: Int = 0; i < nodes.getLength(); i++ {
+        val version = nodes.item(i).getTextContent().trim()
+        // The library's own <version> at the top is in the list too.
+        if new OnionProjectFiles().isExactVersion(version) { versions.add(version) }
+      }
+    }
+    return versions
+  }
+}

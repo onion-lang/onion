@@ -25,6 +25,26 @@ public:
     }
   }
 
+  /** Makes the current directory a project, named after itself when `name` is null. */
+  def init(name: String?, cwd: Path, out: PrintStream, err: PrintStream): Int {
+    try {
+      val chosen = if name == null { OnionProjectFiles::packageNameOf(cwd) } else { name!! }
+      if chosen.isEmpty() {
+        throw ProjectGlue::failure("The directory's name cannot be a project name. Give one: onion init <name>")
+      }
+      foreach file in new OnionProjectFiles().adopt(cwd, chosen) { out.println("Created " + file) }
+      val loose = OnionProjectFiles::looseSources(cwd)
+      if !loose.isEmpty() {
+        out.println("Not part of the project yet: " + String::join(", ", loose) + ". Move programs into src/ and tests (*_test.on) into tests/.")
+      }
+      return 0
+    } catch failure: ProjectFailure {
+      return reportError(err, failure)
+    } catch error: java.io.IOException {
+      return reportError(err, ProjectGlue::failure("Could not read " + cwd + ": " + error.getMessage(), error))
+    }
+  }
+
   def build(cwd: Path, verbose: Boolean, out: PrintStream, err: PrintStream): Int {
     try {
       val build = buildProject(cwd, err)
@@ -65,9 +85,9 @@ public:
   }
 
   // A report that cannot be written must not pass for a passing run, nor hide a real failure.
-  def test(cwd: Path, verbose: Boolean, out: PrintStream, err: PrintStream): Int = test(cwd, verbose, out, err, null)
+  def test(cwd: Path, verbose: Boolean, out: PrintStream, err: PrintStream): Int = test(cwd, verbose, out, err, null, [])
 
-  def test(cwd: Path, verbose: Boolean, out: PrintStream, err: PrintStream, reportXml: Path?): Int {
+  def test(cwd: Path, verbose: Boolean, out: PrintStream, err: PrintStream, reportXml: Path?, names: List[String]): Int {
     var build: ProjectBuild? = null
     try {
       build = buildProject(cwd, err)
@@ -75,7 +95,7 @@ public:
       return reportError(err, failure)
     }
     val built: ProjectBuild = build!!
-    val result = new OnionProjectTests().run(new OnionTestBackend(), built, out, err, verbose)
+    val result = new OnionProjectTests().run(new OnionTestBackend(), built, out, err, verbose, names)
     if reportXml != null {
       try {
         JUnitXmlReport::write(result, reportXml!!, built.manifest().name())
@@ -83,6 +103,11 @@ public:
         return reportError(err, failure)
       }
       out.println("Wrote " + reportXml)
+    }
+    // A misspelled name must not pass for a passing run.
+    if !names.isEmpty() && result.cases().isEmpty() {
+      err.println("error: No test matches " + String::join(", ", names))
+      return 1
     }
     return if result.failed() == 0 { 0 } else { 1 }
   }
@@ -97,6 +122,25 @@ public:
         else { built.paths().target().resolve(built.manifest().name() + "-" + built.manifest().version() + ".jar") }
       new OnionProjectPackage().write(built, entry!!.className(), file)
       out.println("Packaged " + file)
+      return 0
+    } catch failure: ProjectFailure {
+      return reportError(err, failure)
+    }
+  }
+
+  def addMaven(cwd: Path, coordinate: String, out: PrintStream, err: PrintStream): Int {
+    try {
+      new OnionDependencyEdit().addMaven(ProjectLocator::locate(cwd), coordinate, new OnionProjectRunning(), out, err)
+      return 0
+    } catch failure: ProjectFailure {
+      return reportError(err, failure)
+    }
+  }
+
+  // `directory` is relative to the directory the command was typed in.
+  def addPath(cwd: Path, directory: Path, out: PrintStream, err: PrintStream): Int {
+    try {
+      new OnionDependencyEdit().addPath(ProjectLocator::locate(cwd), cwd.resolve(directory), out)
       return 0
     } catch failure: ProjectFailure {
       return reportError(err, failure)

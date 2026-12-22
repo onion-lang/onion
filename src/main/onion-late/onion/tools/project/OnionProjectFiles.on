@@ -179,6 +179,55 @@ public:
     }
   }
 
+  /**
+   * Makes `directory` a project: `onion.toml`, plus the starting source and test where there are
+   * none yet. Nothing that exists is changed or moved. Returns the files it wrote.
+   */
+  def adopt(directory: Path, name: String): java.util.List[Path] {
+    if !new OnionManifest().validName(name) { throw ProjectGlue::failure("Invalid project name: " + name) }
+    val root = directory.toAbsolutePath().normalize()
+    val manifest = root.resolve(ManifestName)
+    if Files::exists(manifest, LinkOption::NOFOLLOW_LINKS) { throw ProjectGlue::failure("Already a project: " + manifest) }
+    val written = new ArrayList[Path]()
+    try {
+      val missing = new ArrayList[Path]()
+      if !hasSources(root.resolve("src"), root, false) { missing.add(root.resolve("src/main.on")) }
+      if !hasSources(root.resolve("tests"), root, true) { missing.add(root.resolve("tests/main_test.on")) }
+      // The manifest goes last: until it is there, the directory is not a project.
+      missing.add(manifest)
+      foreach file in missing {
+        Files::createDirectories(file.getParent())
+        ProjectGlue::writeNewFile(file, name)
+        written.add(file)
+      }
+      return written
+    } catch error: IOException {
+      foreach file in written { Files::deleteIfExists(file) }
+      throw ProjectGlue::failure("Could not create project " + name + ": " + error.getMessage(), error)
+    }
+  }
+
+  /** A directory's name as a package name, `My notes (2)` as `My-notes-2`; empty when nothing is left. */
+  static def packageNameOf(directory: Path): String {
+    val last: Path? = directory.toAbsolutePath().normalize().getFileName()
+    if last == null { return "" }
+    return last!!.toString().replaceAll("[^A-Za-z0-9_]+", "-").replaceAll("^[^A-Za-z]+", "").replaceAll("-+$", "")
+  }
+
+  /** The `.on` files directly in `directory`, by name. */
+  static def looseSources(directory: Path): java.util.List[String] {
+    val names = new ArrayList[String]()
+    try (val entries = Files::list(directory)) {
+      val each = entries.iterator()
+      while each.hasNext() {
+        val path: Path = each.next()
+        if path.getFileName().toString().endsWith(".on") && Files::isRegularFile(path) { names.add(path.getFileName().toString()) }
+      }
+    }
+    Collections::sort(names)
+    return names
+  }
+
   def scaffoldContents(fileName: String, name: String): String {
     if fileName == "onion.toml" { return String::format(ManifestContents, name) }
     if fileName == "main.on" { return String::format(MainContents, name) }
@@ -220,6 +269,9 @@ public:
   }
 
 private:
+  def hasSources(directory: Path, root: Path, testsOnly: Boolean): Boolean =
+    Files::isDirectory(directory) && !sourceFiles(directory, root, testsOnly).isEmpty()
+
   static def utf8(text: String): Byte[] = text.getBytes(StandardCharsets::UTF_8)
 
   static def update(digest: MessageDigest, bytes: Byte[]): void {

@@ -45,7 +45,7 @@ final class MavenResolution {
     chain.setName("onion")
     chain.setReturnFirst(true)
     val urls = new ArrayList[String](repositories)
-    urls.add("https://repo.maven.apache.org/maven2/")
+    urls.add(CENTRAL)
     var i = 0
     foreach url in urls {
       val repo = new IBiblioResolver()
@@ -128,17 +128,39 @@ final class MavenResolution {
     return root
   }
 
+  static def quietIvy(): Ivy {
+    val ivy = Ivy::newInstance()
+    val quiet = new DefaultMessageLogger(-1)
+    quiet.setShowProgress(false)
+    ivy.getLoggerEngine().setDefaultLogger(quiet)
+    return ivy
+  }
+
 public:
+  static val CENTRAL: String = "https://repo.maven.apache.org/maven2/"
+
   def this {}
+
+  /** The newest of `versions` as resolution orders them; null when there are none. */
+  static def newestOf(versions: List[String]): String? {
+    if versions.isEmpty() { return null }
+    val infos = new ArtifactInfo[versions.size()]
+    for var i: Int = 0; i < versions.size(); i++ { infos[i] = new MavenRevision(versions[i]) }
+    // The strategy reads its settings from the current Ivy, and starts a chatty one without it.
+    val ivy = quietIvy()
+    ivy.pushContext()
+    try {
+      return ivy.getSettings().getLatestStrategy("latest-revision").findLatest(infos, null).getRevision()
+    } finally {
+      ivy.popContext()
+    }
+  }
 
   def resolve(dependencies: List[Dependency], repositories: List[String], progress: PrintStream?,
               forced: List[Dependency]): ResolvedDependencies {
     foreach dep in dependencies { validate(dep) }
     foreach dep in forced { validate(dep) }
-    val ivy = Ivy::newInstance()
-    val quiet = new DefaultMessageLogger(-1)
-    quiet.setShowProgress(false)
-    ivy.getLoggerEngine().setDefaultLogger(quiet)
+    val ivy = quietIvy()
     ivy.pushContext()
     try {
       configure(ivy, repositories)

@@ -186,13 +186,24 @@ final class OnionSelectExpressions {
     return null
   }
 
-  /** A record's components: an Onion record's fields, a compiled record's instance fields, in order. */
+  /**
+   * A record's components, in order. They are its first instance fields; a field written in
+   * the body comes after them and is not one. A compiled Onion record has one constructor,
+   * which takes exactly the components.
+   */
   static def componentsOf(ct: TypedAST.ClassType): List[TypedAST.FieldRef] {
     val out: List[TypedAST.FieldRef] = new ArrayList[TypedAST.FieldRef]()
     val all = ct.fields()
-    val onion = isClassDefinition(ct)
+    var limit: Int = all.length
+    val definition: Object = ct
+    if definition is TypedAST.ClassDefinition {
+      val components = (definition as TypedAST.ClassDefinition).recordComponents()
+      if components.isPresent() { limit = components.get().length }
+    } else if ct.constructors().length == 1 {
+      limit = ct.constructors()[0].getArgs().length
+    }
     foreach f in all {
-      if onion || !Modifier::isStatic(f.modifier()) { out.add(f) }
+      if !Modifier::isStatic(f.modifier()) && out.size() < limit { out.add(f) }
     }
     return out
   }
@@ -317,11 +328,11 @@ final class OnionSelectExpressions {
     return out
   }
 
-  /** An enum's constants: its static final fields of its own type, in field order. */
+  /** An enum's constants, in declaration order; a `static val` of the enum's type is not one. */
   static def enumConstants(cd: TypedAST.ClassDefinition): List[String] {
     val out: List[String] = new ArrayList[String]()
     foreach f in cd.fields() {
-      if Modifier::isStatic(f.modifier()) && Modifier::isFinal(f.modifier()) && f.`type`().name() == cd.name() { out.add(f.name()) }
+      if Modifier::isEnum(f.modifier()) { out.add(f.name()) }
     }
     return out
   }

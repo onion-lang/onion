@@ -131,7 +131,7 @@ final class OnionClasses {
       // `volatile` is a field's flag only, and the JVM refuses it together with final.
       if Modifier::isVolatile(field.modifier()) && !Modifier::isFinal(field.modifier()) { flags = flags | Opcodes::ACC_VOLATILE }
       // An enum's constants carry ACC_ENUM.
-      if inEnum && Modifier::isStatic(field.modifier()) && field.`type`().name() == nameOf(classDef) { flags = flags | Opcodes::ACC_ENUM }
+      if inEnum && Modifier::isEnum(field.modifier()) { flags = flags | Opcodes::ACC_ENUM }
       var constant: Object? = null
       val declared: Object = field
       if (declared is TypedAST.FieldDefinition) && Modifier::isStatic(field.modifier()) {

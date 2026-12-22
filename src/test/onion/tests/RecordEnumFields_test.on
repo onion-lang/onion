@@ -1,0 +1,131 @@
+import { regression.ShellSuite }
+
+/** Fields in the body of a record or an enum: their initializers run, and they are not components or constants. */
+class RecordEnumFieldsSpec extends ShellSuite {
+  def codes(source: String): List[String] = codesOrDefault(source, "Fields.on", 10, "syntax")
+
+  def prints(expected: String, body: String, declarations: String): void {
+    assertSuccess(expected, runScript(declarations + "\ndef main(args: String[]): String = " + body + "\n", "None"))
+  }
+
+public:
+  def this {
+    test("a record's static val and var are initialized") {
+      prints("hey 42", "A::E + \" \" + A::n", """
+record A(x: Int) {
+public:
+  static val E: String = "hey"
+  static var n: Int = 41 + 1
+}
+""")
+    }
+
+    test("a record's static val may be of its own type") {
+      prints("P(x=0, y=0)", "\"\" + P::ORIGIN", """
+record P(x: Int, y: Int) {
+public:
+  static val ORIGIN: P = new P(0, 0)
+}
+""")
+    }
+
+    test("a record's instance field is initialized after its components, on copy too") {
+      prints("10 14", "new A(5).twice + \" \" + new A(5).copy(x = 7).twice", """
+record A(x: Int) {
+public:
+  val twice: Int = x * 2
+}
+""")
+    }
+
+    test("an instance field sees what the record's `def this` stored") {
+      prints("4", "\"\" + new I(1, 4).length()", """
+record I(lo: Int, hi: Int) {
+  val len: Int = hi - lo
+public:
+  def this { hi = hi + 1 }
+  def length(): Int = len
+}
+""")
+    }
+
+    test("members before the first section are private, as in a class") {
+      prints("hey1", "new A(1).f()", """
+record A(x: Int) {
+  static val E: String = "hey"
+  def g(): String = E + x
+public:
+  def f(): String = g()
+}
+""")
+      assertEquals(codes("record A(x: Int) {\n  static val E: String = \"hey\"\n}\nIO::println(A::E)\n"), ["E0014"])
+      assertEquals(codes("enum C { RED, GREEN\n  static val E: String = \"hey\"\n}\nIO::println(C::E)\n"), ["E0014"])
+    }
+
+    test("a member with no section after a `public:` section and a clause is still a syntax error") {
+      assertEquals(codes("record A(x: Int) {\npublic:\n  def f(): Int = 1\n  shape s = json\n  def g(): Int = 2\n}\n"), ["syntax"])
+    }
+
+    test("a body field is not a component: equality, toString and patterns ignore it") {
+      prints("A(x=1) true 1", "\"\" + a() + \" \" + (a() == a()) + \" \" + (select a() { case A(x): x })", """
+record A(x: Int) {
+  var hits: Int = 3
+  static val E: String = "hey"
+}
+def a(): A = new A(1)
+""")
+    }
+
+    test("a record's forward val is initialized and forwards") {
+      prints("7", "\"\" + read(new A(7))", """
+record A(x: Int) conforms java.util.function.IntSupplier {
+  forward val source: java.util.function.IntSupplier = () -> x
+}
+def read(s: java.util.function.IntSupplier): Int = s.getAsInt()
+""")
+    }
+
+    test("an enum's fields are initialized, the static ones after the constants") {
+      prints("hey 4 2", "C::E + \" \" + C::GREEN.twice + \" \" + C::count", """
+enum C(code: Int) { RED(1), GREEN(2)
+public:
+  static val E: String = "hey"
+  static val count: Int = C::values().length
+  val twice: Int = code * 2
+}
+""")
+    }
+
+    test("an enum without parameters may have an instance field") {
+      prints("5", "\"\" + C::GREEN.i", """
+enum C { RED, GREEN
+public:
+  val i: Int = 5
+}
+""")
+    }
+
+    test("a static val of the enum's own type is not a constant") {
+      prints("RED 2 g", "C::first + \" \" + C::values().length + \" \" + (select C::GREEN { case RED: \"r\"; case GREEN: \"g\" })", """
+enum C { RED, GREEN
+public:
+  static val first: C = C::RED
+}
+""")
+    }
+
+    test("E0009: a field named like a component, a constant or an enum parameter") {
+      assertEquals(codes("record A(x: Int) {\n  val x: Int = 3\n}\n"), ["E0009"])
+      assertEquals(codes("enum C { RED, GREEN\n  static val RED: Int = 3\n}\n"), ["E0009"])
+      assertEquals(codes("enum C(code: Int) { RED(1)\n  val code: Int = 3\n}\n"), ["E0009"])
+    }
+
+    test("E0121: a field or a constructor in the body of an enum with `case` cases") {
+      foreach member in ["static val E: Int = 1", "var n: Int", "def this { }"] {
+        assertEquals(codes("enum C { case Red(a: Int); case Green\npublic:\n  " + member + "\n}\n"), ["E0121"])
+      }
+    }
+  }
+}
+
+new RecordEnumFieldsSpec().run()

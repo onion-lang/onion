@@ -141,13 +141,13 @@ final class OnionMembers {
     return null
   }
 
-  /** The names of an enum's constants (its static final fields of its own type), in declaration order. */
+  /** The names of an enum's constants, in declaration order. */
   static def enumConstants(classDef: TypedAST.ClassDefinition): String[] {
     val names = new ArrayList[String]()
     val fields = classDef.fields()
     for var i: Int = 0; i < fields.length; i++ {
       val field = fields[i]
-      if Modifier::isStatic(field.modifier()) && Modifier::isFinal(field.modifier()) && field.`type`().name() == nameOf(classDef) {
+      if Modifier::isEnum(field.modifier()) {
         names.add(field.name())
       }
     }

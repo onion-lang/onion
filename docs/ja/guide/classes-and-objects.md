@@ -394,6 +394,22 @@ val third = Fraction::of(1, 3)
 val one = third + third + third            // ちょうど 1/1
 ```
 
+本体にはフィールドも宣言できます。`static val` は record 型の定数です。インスタンス
+フィールドは、record を作るときにコンポーネントから計算されます：
+
+```onion
+record Circle(radius: Double) {
+  val squared: Double = radius * radius      // 最初のセクションより前: private
+public:
+  static val UNIT: Circle = new Circle(1.0)
+  def area(): Double = squared * 3.14
+}
+
+println(Circle::UNIT.area())   // 3.14
+```
+
+`==`、`toString`、`copy`、パターンの対象になるのはコンポーネントだけです。
+
 本体で成分のアクセサを定義し直すことはできません。`Fraction` に `def num(): Int` を書くと
 E0010 になります。メソッド名を変えてください。`num(scale: Int)` のように引数のある
 オーバーロードは書けます。
@@ -436,7 +452,8 @@ Planet::valueOf("EARTH")     // java.lang.Enum.valueOf と同様に動作しま�
 ```
 
 Enumsは定数リストの後のアクセスセクションでメソッドを宣言できます——
-インスタンスメソッドは各定数のデータを、staticメソッドは `values()` を参照できます：
+インスタンスメソッドは各定数のデータを、staticメソッドは `values()` を参照できます。
+`static val` も宣言でき、定数の後に初期化されます：
 
 ```onion
 enum Planet(mass: Double) {

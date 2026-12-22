@@ -121,6 +121,12 @@ final class DuplicationRun {
     }
   }
 
+  /** A component, an enum constant or an enum parameter has a field already: another of its name is E0009. */
+  def reserveField(clazz: TypedAST.ClassDefinition, name: String): void {
+    val field: TypedAST.FieldRef? = clazz.field(name)
+    if field != null { seenFields.add(field) }
+  }
+
   def clashesWithGeneratedObjectMethod(method: TypedAST.MethodDefinition): Boolean {
     if !inRecordBody { return false }
     if !Modifier::isStatic(method.modifier()) && !Modifier::isPrivate(method.modifier()) { return false }
@@ -391,6 +397,7 @@ final class DuplicationRun {
     val components = new HashMap[String, TypedAST.Type]()
     foreach arg in node.argsList() {
       val field: Object = clazz.field(arg.name())
+      reserveField(clazz, arg.name())
       if field != null { components.put(arg.name(), (field as TypedAST.FieldRef).`type`()) }
     }
     recordComponents = components
@@ -401,6 +408,7 @@ final class DuplicationRun {
       recordComponents = new HashMap[String, TypedAST.Type]()
       inRecordBody = false
     }
+    generateForwardedMethods()
     foreach method in node.synthesizedMethodsList() { processSynthesizedMethod(method) }
     host.checkRecord(clazz, node)
   }
@@ -443,7 +451,10 @@ final class DuplicationRun {
     if !(kernel is TypedAST.ClassDefinition) { return }
     val clazz = kernel as TypedAST.ClassDefinition
     resetFor(clazz)
+    foreach constant in node.constantsList() { reserveField(clazz, constant.name()) }
+    foreach param in node.paramsList() { reserveField(clazz, param.name()) }
     foreach section in node.sectionsList() { processSection(section) }
+    generateForwardedMethods()
     host.checkEnum(clazz, node.location())
   }
 

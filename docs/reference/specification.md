@@ -281,9 +281,10 @@ supports full clones, positional and named partial copies
 (`p.copy(y = 9)`). Records destructure in `val (a, b) = p` and in `select`
 patterns.
 
-A record may also carry a `{ access-section* }` body of methods — instance
+A record may also carry a `{ ... }` body of methods — instance
 methods, static factories, private helpers, and operator methods — just like a
-class or enum. The methods see the generated component accessors:
+class or enum. A member before the first access section is private, as in a class.
+The methods see the generated component accessors:
 
 ```onion
 record Fraction(num: Int, den: Int) {
@@ -293,6 +294,12 @@ public:
     Fraction::of(num() * o.den() + o.num() * den(), den() * o.den())
 }
 ```
+
+The body may declare fields too. A `static val` is a constant of the record
+type (`Fraction::ZERO`). An instance field is initialized after the components
+are stored, on every construction, `copy` included. It is not a component:
+`equals`, `hashCode`, `toString`, `copy` and patterns ignore it, and a field
+named like a component is E0009.
 
 #### Pattern-attached records (`from re"..."`)
 
@@ -512,7 +519,10 @@ public:
 
 Enums compile to JVM enums: `name()`, `ordinal()`, `values()`,
 `valueOf(String)` work. Record-style parameters become final fields with
-accessors; access sections after the constant list declare methods.
+accessors. Members after the constant list declare methods and fields; those before
+the first access section are private. A `static val` is initialized after the
+constants, and one of the enum's own type (`static val first: Color = Color::RED`)
+is not a constant: `values()` and `select` leave it out.
 A parameter may declare a default (`enum Level(code: Int, tag: String = "")`);
 a constant that omits the argument gets it (`LOW(1)`), as a record does.
 Arguments may be named, as in `new R(...)`: `HIGH(9, tag = "!")`.
@@ -544,7 +554,8 @@ A `case`-style enum desugars to a `sealed interface` with one `record` per case
 with accessors; a singleton case (`case Origin`) is a zero-field record used via
 `new Origin()`. Such an enum is a sealed hierarchy, not a `java.lang.Enum`, so it
 has no `values()`/`valueOf()`/`ordinal()`. Mixing enum-level shared parameters
-with `case` cases is a compile error.
+with `case` cases is a compile error (E0098), and so is a field or a `def this`
+in its body (E0121).
 
 ### Extensions
 

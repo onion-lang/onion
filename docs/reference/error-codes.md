@@ -1662,6 +1662,25 @@ enum Mixed(tag: String) {
 Fix: move the shared data into each case's own fields, or drop the `case`
 cases in favor of a homogeneous, data-carrying enum (`enum Mixed(tag: String) { A, B }`).
 
+### `E0121` — Field or constructor in a `case` enum body
+
+The body of an enum with `case` cases declares a `val`, a `var` or a `def this`. Such
+an enum becomes a sealed interface, which holds methods only. The member used to be
+dropped without an error.
+
+```onion
+enum Shape {
+  case Circle(radius: Double)
+  case Origin
+public:
+  static val PI: Double = 3.14
+}
+// E0121: enum Shape has `case` cases, so its body can declare only methods ...
+```
+
+Fix: make a constant a `static def` (`static def pi(): Double = 3.14`), and put per-case
+data in the case itself.
+
 ### `E0099` — Homogeneous enum with type parameters
 
 A homogeneous enum (no `case` cases) declares type parameters. A homogeneous
@@ -2247,6 +2266,7 @@ up; see [Warnings](#warnings) above for the `W` codes.
 | `E0118` | the right side of `<-` (or a statement) in a do block must be a value of the monad, but this one is … |
 | `E0119` | `sum` needs a `Numeric` instance for the element type: Int, Long, Double, Float, BigInteger and BigDecimal work; write `xs.sumBy { x -> x.doubleValue() }` for others |
 | `E0120` | annotation …: unknown target, unknown retention, a component type, or a default that is not allowed |
+| `E0121` | enum … has `case` cases, so its body can declare only methods |
 
 ## See also
 

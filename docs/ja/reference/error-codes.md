@@ -1645,6 +1645,25 @@ enum Mixed(tag: String) {
 対処: 共有データを各ケース自身のフィールドに移すか、`case` ケースをやめて
 データを持つ通常の enum（`enum Mixed(tag: String) { A, B }`）にしてください。
 
+### `E0121` — `case` enum の本体にあるフィールドやコンストラクタ
+
+`case` ケースを持つ enum の本体で `val`、`var`、`def this` を宣言しています。この enum は
+sealed interface になり、interface はメソッドしか持てません。以前はエラーを出さずに
+捨てていました。
+
+```onion
+enum Shape {
+  case Circle(radius: Double)
+  case Origin
+public:
+  static val PI: Double = 3.14
+}
+// E0121: enum Shape has `case` cases, so its body can declare only methods ...
+```
+
+対処: 定数は `static def` にしてください（`static def pi(): Double = 3.14`）。ケースごとの
+値はケース自身のフィールドにしてください。
+
 ### `E0099` — 型パラメータを持つ通常の enum
 
 `case` ケースを持たない通常の enum が型パラメータを宣言しています。通常の
@@ -2219,6 +2238,7 @@ Test.on:2:10: Syntax error. Encountered "{", but expecting ";"
 | `E0118` | the right side of `<-` (or a statement) in a do block must be a value of the monad, but this one is … |
 | `E0119` | `sum` needs a `Numeric` instance for the element type: Int, Long, Double, Float, BigInteger and BigDecimal work; write `xs.sumBy { x -> x.doubleValue() }` for others |
 | `E0120` | annotation …: unknown target, unknown retention, a component type, or a default that is not allowed |
+| `E0121` | enum … has `case` cases, so its body can declare only methods |
 
 ## 関連項目
 

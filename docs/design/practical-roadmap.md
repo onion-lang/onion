@@ -96,9 +96,9 @@ place where one of them stopped.
 
 ### 7. A web service without workarounds
 
-- [ ] Routes by method, with path parameters.
-- [ ] Binary requests and responses, downloads to a file.
-- [ ] Static files, a body size limit, cookies.
+- [x] Routes by method, with path parameters.
+- [x] Binary requests and responses, downloads to a file.
+- [x] Static files, a body size limit, cookies.
 
 ### 8. Scripts that run other programs and read large files
 
@@ -120,6 +120,14 @@ Found by a second set of programs: an inventory, an expression parser, a game of
 - [x] `c.isDigit()`, `c.toUpperCase()` on a `Char`.
 - [x] `xs.zip(ys) { x, y -> ... }` keeps the types of both lists.
 - [x] `synchronized lock { ... }` works at the top level of a script, and with a plain name as the lock.
+
+### 11. Found on the way, still open
+
+- [ ] A standard library call that can return null says so in its type. `req.header("X")` on the
+      server, a response's `header`, `db.queryOne` and `socket.readLine` are declared non-null, so
+      `req.header("X") == "y"` throws when the header is absent. Fixing it is a breaking change.
+- [ ] A record from a compiled library keeps its default values and `copy(name = ...)`. Today both
+      work only when the record's source is compiled with the program.
 
 ## Not planned
 

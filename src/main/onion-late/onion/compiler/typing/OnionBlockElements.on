@@ -170,7 +170,8 @@ final class OnionBlockElements {
       return host.nop(node.location())
     }
     host.acceptLoopJump(node)
-    return if isBreak { host.breakStatement(node.location(), nameSlot(label)) } else { host.continueStatement(node.location(), nameSlot(label)) }
+    val target = if label == null { context.jumpLabel() } else { label }
+    return if isBreak { host.breakStatement(node.location(), nameSlot(target)) } else { host.continueStatement(node.location(), nameSlot(target)) }
   }
 
   /** The label put on the loop a labeled statement lowers to; for/foreach end in their loop. */
@@ -389,17 +390,17 @@ final class OnionBlockElements {
     host.addNarrowings(context, narrowing, true)
     host.addFlowNarrowings(context, narrowing, true, node.condition(), nodeSlot(null))
     assignInConditionNarrowing(node.condition(), context)
-    val body = host.inLoop(context, () -> host.translate(node.block(), context))
+    val body = host.inLoop(node, context, () -> host.translate(node.block(), context))
     host.restoreNarrowings(context, saved)
     if condition == null { return host.nop(node.location()) }
-    return host.loop(node.location(), condition as TypedAST.Term, body, false, nameSlot(null), statementSlot(null))
+    return host.loop(node.location(), condition as TypedAST.Term, body, false, nameSlot(context.loopLabel(node)), statementSlot(null))
   }
 
   def lowerDoWhile(node: AST.DoWhileExpression, context: LocalContext): TypedAST.ActionStatement {
-    val body = host.inLoop(context, () -> host.translate(node.block(), context))
+    val body = host.inLoop(node, context, () -> host.translate(node.block(), context))
     val condition: TypedAST.Term? = ensureBooleanCondition(node.condition(), host.typed(node.condition(), context, null))
     if condition == null { return host.nop(node.location()) }
-    return host.loop(node.location(), condition as TypedAST.Term, body, true, nameSlot(null), statementSlot(null))
+    return host.loop(node.location(), condition as TypedAST.Term, body, true, nameSlot(context.loopLabel(node)), statementSlot(null))
   }
 
   def lowerFor(node: AST.ForExpression, context: LocalContext): TypedAST.ActionStatement {
@@ -433,10 +434,10 @@ final class OnionBlockElements {
     if updateNode != null { update = host.typed(node.update(), context, null) }
     val outerName = shadowName
     val outerBinding = shadowOuter
-    val loop = host.inLoop(context, () -> forBody(node, context, outerName, outerBinding))
+    val loop = host.inLoop(node, context, () -> forBody(node, context, outerName, outerBinding))
     // The update is the continue target, not part of the body (#2940).
     val updateStmt: TypedAST.ActionStatement? = if update == null { null } else { host.expressionStatement(update as TypedAST.Term) }
-    return host.blockAt(init.location(), pair(init, host.loop(node.location(), condition, loop, false, nameSlot(null), statementSlot(updateStmt))))
+    return host.blockAt(init.location(), pair(init, host.loop(node.location(), condition, loop, false, nameSlot(context.loopLabel(node)), statementSlot(updateStmt))))
   }
 
   def forBody(node: AST.ForExpression, context: LocalContext, shadowName: String?, outer: ClosureLocalBinding?): TypedAST.ActionStatement {
@@ -554,6 +555,7 @@ final class OnionBlockElements {
           if collection == null { return host.nop(node.location()) }
         } else if takesApart(inferredElementType(targetTerm.`type`())) {
           val each = host.destructuringForeach(node, name)
+          context.nameLoop(each, context.takeLoopName(node))
           return host.block(pair(prelude as TypedAST.ActionStatement, lowerForeach(each, context)))
         } else {
           host.report(host.FOREACH_PAIR_NOT_MAP(), node, one(targetTerm.`type`()))
@@ -563,7 +565,9 @@ final class OnionBlockElements {
     } else {
       collection = host.typed(node.collection(), context, null)
     }
-    val loop = foreachLoop(node, charactersOf(node, collection), context)
+    val plain = foreachLoop(node, charactersOf(node, collection), context)
+    val label = context.loopLabel(node)
+    val loop = if label == null { plain } else { attachLoopLabel(host, plain, label) }
     if prelude == null { return loop }
     return host.block(pair(prelude as TypedAST.ActionStatement, loop))
   }
@@ -590,7 +594,7 @@ final class OnionBlockElements {
     // A loop variable the body never reassigns is effectively final, so it may be smart-cast.
     val loopVarReassigned = host.isAssigned(node.statement(), arg.name())
     addForeachElement(arg, collection0, context, loopVarReassigned)
-    var block = host.inLoop(context, () -> host.translate(node.statement(), context))
+    var block = host.inLoop(node, context, () -> host.translate(node.statement(), context))
     if collection0 == null { return host.nop(node.location()) }
     val collection = collection0 as TypedAST.Term
     if collection.isBasicType() || collection.isNullType() {
@@ -893,6 +897,7 @@ public:
     }
     if node is AST.LabeledLoop {
       val l = node as AST.LabeledLoop
+      context.nameLoop(l.loop(), l.name())
       return host.inLabeledLoop(context, l.name(), () -> attachLoopLabel(host, host.translate(l.loop(), context), l.name()))
     }
     if node is AST.ForeachExpression {

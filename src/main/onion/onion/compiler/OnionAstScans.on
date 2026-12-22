@@ -138,6 +138,9 @@ public:
         visitor.visit(n.expr())
       case n is AST.DestructuringDeclaration:
         visitor.visit(n.init())
+      case n is AST.SyntaxUse:
+        each(n.arguments, visitor)
+        if n.block != null { visitor.visit(n.block as AST.BlockExpression) }
       else:
         // Literals, identifiers, closures: no children to visit.
         return

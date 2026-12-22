@@ -1101,4 +1101,111 @@ public:
         typeParametersList(), invariantsList(), historiesList(), shapesList())
     def declaredName(): String? = name
   }
+
+  /** `import syntax { timing.seconds; timing.* }`: the names as written, `.*` included. */
+  record SyntaxImport(location: Location, namesList: List[String]) conforms Toplevel {
+  public:
+    def components(): Object[] = AST::values(location(), namesList())
+  }
+
+  /** One piece of a syntax pattern: a quoted word (`name` is null), or `name: kind[type]`. */
+  record SyntaxPart(location: Location, name: String?, word: String?, kind: String, typeRef: TypeNode?) conforms Node {
+  public:
+    def components(): Object[] = AST::values(location(), typeRef())
+    def isWord(): Boolean = word != null
+    /** As an error message names it: `"times"`, `Expr[Int]`, `seconds`. */
+    def shown(): String {
+      if word != null { return "\"" + word + "\"" }
+      return if typeRef == null { kind } else { kind + "[" + written(typeRef.desc()) + "]" }
+    }
+    /** A type as a source spells it: `Int`, not the `int` of the class file. */
+    static def written(desc: TypeDescriptor): String {
+      val m = PRIMITIVE.matcher(desc.toString())
+      val out = new StringBuilder()
+      while m.find() { m.appendReplacement(out, m.group().substring(0, 1).toUpperCase() + m.group().substring(1)) }
+      return m.appendTail(out).toString()
+    }
+    static val PRIMITIVE: java.util.regex.Pattern = java.util.regex.Pattern::compile("(?<![\\w.])(int|long|short|byte|char|boolean|float|double)(?![\\w.])")
+  }
+
+  /** Reads tokens the parser set aside, once the pattern to read them by is known. */
+  interface SyntaxReader {
+    /** The arguments of `name!( ... )`, one node per named part; null when they do not fit. */
+    def arguments(parts: List[SyntaxPart], words: Set[String]): List[Expression]?
+    /** Why the last `arguments` gave null: the part that did not fit, null at the closing parenthesis. */
+    def unfit(): SyntaxPart?
+    def unfitAt(): Location
+    def unfitFound(): String
+    /** The source text of each argument the last `arguments` read. */
+    def texts(): List[String]
+    /** A fresh copy of a template, every node placed at `at` when it is given. */
+    def template(at: Location?): Expression
+  }
+
+  /**
+   * `syntax(name)[T] pattern : result = template`, or `= error("message")`.
+   * `callName` is the `within` of `within!( ... )`; null for the form `n:Expr[Int] "s"`.
+   */
+  final class SyntaxDefinition(val rawlocation: Location, val rawname: String, val rawparams: List[TypeParameter],
+      val rawcall: String?, val rawparts: List[SyntaxPart], val rawtrailing: SyntaxPart?, val rawbinders: List[Argument],
+      val rawresult: TypeNode, val rawmessage: String?, val rawtemplate: Expression?, val rawreader: SyntaxReader?) conforms Toplevel {
+  public:
+    /** What the definition's own check types: the template, or each branch of its choice. */
+    var templates: List[Expression] = if rawtemplate == null { Collections::emptyList[Expression]() } else { Collections::singletonList(rawtemplate) }
+    /** The text of the file up to its last import, and of the definition: what a compiled module carries. */
+    var header: String = ""
+    var text: String = ""
+    var moduleName: String = ""
+    var sourceFile: String = ""
+    /** The definition behind each kind that is a syntax's name; its result type is the variable's. */
+    val kinds: java.util.HashMap[String, SyntaxDefinition] = new java.util.HashMap[String, SyntaxDefinition]()
+    def location(): Location = rawlocation
+    def name(): String = rawname
+    def typeParametersList(): List[TypeParameter] = rawparams
+    def callName(): String? = rawcall
+    def partsList(): List[SyntaxPart] = rawparts
+    def trailing(): SyntaxPart? = rawtrailing
+    def bindersList(): List[Argument] = rawbinders
+    def result(): TypeNode = rawresult
+    /** The text of `error("...")`, when this alternative only rejects. */
+    def message(): String? = rawmessage
+    def reader(): SyntaxReader? = rawreader
+    /** The quoted word of a form without `!`. */
+    def word(): String = rawparts.get(1).word() as String
+    def qualifiedName(): String = if moduleName.isEmpty() { rawname } else { moduleName + "." + rawname }
+    /** How a use is written: `retry!(Expr[Int] "times") Block[T]`. */
+    def shown(): String {
+      val inner = new ArrayList[String]()
+      foreach part in rawparts { inner.add(part.shown()) }
+      val text = String::join(" ", inner)
+      if rawcall == null { return text }
+      return rawcall + "!(" + text + ")" + (if rawtrailing == null { "" } else { " " + rawtrailing.shown() })
+    }
+    def components(): Object[] = AST::values(location(), typeParametersList(), partsList(), bindersList(), result(), templates)
+    def declaredName(): String? = rawname
+  }
+
+  /**
+   * A use of a syntax: `within!(1s) { ... }`, or `1s` with `word` set. The parser cannot know the
+   * pattern, so the arguments of `name!( ... )` stay tokens until rewriting finds the definition.
+   */
+  final class SyntaxUse(val rawlocation: Location, val rawcall: String?, val rawword: String?, val rawblock: BlockExpression?,
+      val rawreader: SyntaxReader?) conforms Expression {
+  public:
+    var definition: SyntaxDefinition? = null
+    /** Where the `s` of `1s` stands. */
+    var wordAt: Location? = null
+    /** One expression for each named part of the definition's pattern, in its order. */
+    var arguments: List[Expression] = Collections::emptyList[Expression]()
+    /** The source text of each argument, for `variable.text` in the template. */
+    var texts: List[String] = Collections::emptyList[String]()
+    var block: BlockExpression? = rawblock
+    var template: Expression? = null
+    def location(): Location = rawlocation
+    def callName(): String? = rawcall
+    def word(): String? = rawword
+    def reader(): SyntaxReader? = rawreader
+    // The template is not a part: its names are not the caller's.
+    def components(): Object[] = AST::values(location(), arguments, block)
+  }
 }

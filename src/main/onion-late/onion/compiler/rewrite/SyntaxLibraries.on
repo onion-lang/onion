@@ -1,0 +1,268 @@
+module onion.compiler.rewrite
+
+import {
+  java.io.ByteArrayInputStream
+  java.io.ByteArrayOutputStream
+  java.io.DataInputStream
+  java.io.DataOutputStream
+  java.io.File
+  java.io.IOException
+  java.nio.charset.Charset
+  java.nio.charset.StandardCharsets
+  java.util.ArrayList
+  java.util.HashSet
+  java.util.LinkedHashMap
+  java.util.List
+  java.util.Map
+  onion.compiler.AST
+  onion.compiler.CompiledClass
+  onion.compiler.CompilerConfig
+  onion.compiler.FileInputSource
+  onion.compiler.InputSource
+  onion.compiler.Parsing
+  onion.compiler.StringInputSource
+  onion.compiler.environment.ClassFileTable
+  onion.compiler.exceptions.CompilationException
+  onion.compiler.toolbox.Paths
+  org.objectweb.asm.Attribute
+  org.objectweb.asm.ByteVector
+  org.objectweb.asm.ClassReader
+  org.objectweb.asm.ClassVisitor
+  org.objectweb.asm.ClassWriter
+  org.objectweb.asm.Label
+  org.objectweb.asm.Opcodes
+}
+
+/** The definitions of a module as its class file carries them. */
+final class SyntaxAttribute(val data: Byte[]) extends Attribute("OnionSyntax") {
+public:
+  def value(): Byte[] = data
+  override def read(reader: ClassReader, offset: Int, length: Int, chars: Char[], codeOffset: Int, labels: Label[]): Attribute {
+    val bytes = new Byte[length]
+    for var i: Int = 0; i < length; i++ { bytes[i] = reader.readByte(offset + i) as Byte }
+    return new SyntaxAttribute(bytes)
+  }
+  override def write(writer: ClassWriter, code: Byte[], codeLength: Int, maxStack: Int, maxLocals: Int): ByteVector =
+    new ByteVector(data.length).putByteArray(data, 0, data.length)
+}
+
+final class SyntaxAttributeVisitor extends ClassVisitor(Opcodes::ASM9) {
+public:
+  var data: Byte[]? = null
+  override def visitAttribute(attribute: Attribute): void {
+    if attribute is SyntaxAttribute { data = (attribute as SyntaxAttribute).value() }
+  }
+}
+
+/** One source file's definitions: its name, its top-level class, and their text with the file's imports. */
+record SyntaxFile(name: String, container: String, text: String)
+
+/**
+ * Finds the modules an `import syntax` names that are not among the files being compiled.
+ *
+ *   timing.on next to the importing file   compiled along with it, as if it had been given
+ *   timing/$Syntax.class on the classpath  the definitions of a compiled module, read back
+ *
+ * A compiled module's templates see its top-level functions through its `<file>Main` class.
+ */
+final class SyntaxLibraries {
+  val config: CompilerConfig
+  var classes: ClassFileTable? = null
+
+  static val VERSION: Int = 1
+  static val SUFFIX: String = "$Syntax"
+
+  static def moduleOf(unit: AST.CompilationUnit): String = OnionSyntaxResolution::moduleOf(unit)
+
+  static def defines(unit: AST.CompilationUnit): Boolean {
+    foreach top in unit.toplevelsList() { if top is AST.SyntaxDefinition { return true } }
+    return false
+  }
+
+  static def importedModules(unit: AST.CompilationUnit): List[String] {
+    val found = new ArrayList[String]()
+    foreach top in unit.toplevelsList() {
+      if top is AST.SyntaxImport {
+        foreach name in (top as AST.SyntaxImport).namesList() {
+          val dot = name.lastIndexOf(".")
+          if dot > 0 { found.add(name.substring(0, dot)) }
+        }
+      }
+    }
+    return found
+  }
+
+  static def canonical(name: String): String {
+    try { return new File(name).getCanonicalPath() } catch e: IOException { return name }
+  }
+
+  /** `a/b.on` or `b.on` beside the file that imports from module `a.b`, when it declares that module. */
+  def sibling(from: AST.CompilationUnit, moduleName: String, given: HashSet[String]): AST.CompilationUnit? {
+    val fromFile: String? = from.sourceFile()
+    if fromFile == null || isLibrary(fromFile) { return null }
+    val directory: File? = new File(fromFile).getParentFile()
+    val simple = moduleName.substring(moduleName.lastIndexOf(".") + 1)
+    foreach path in [moduleName.replace('.', '/') + ".on", simple + ".on"] {
+      val file = if directory == null { new File(path) } else { new File(directory, path) }
+      if file.isFile() && !given.contains(canonical(file.getPath())) && declares(file, moduleName) {
+        val inputs = new ArrayList[InputSource]()
+        inputs.add(new FileInputSource(file.getPath(), charset()))
+        return new Parsing(config).process(inputs).get(0)
+      }
+    }
+    return null
+  }
+
+  def charset(): Charset {
+    try { return Charset::forName(config.encoding()) } catch e: Exception { return StandardCharsets::UTF_8 }
+  }
+
+  /** Reads only the module line, so an unrelated file with that name is left alone. */
+  def declares(file: File, moduleName: String): Boolean {
+    try {
+      val text = java.nio.file.Files::readString(file.toPath(), charset())
+      return java.util.regex.Pattern::compile("(?m)^\\s*module\\s+" + java.util.regex.Pattern::quote(moduleName) + "\\s*(;|//.*|/\\*.*)?$").matcher(text).find()
+    } catch e: IOException { return false }
+  }
+
+  def library(moduleName: String): List[AST.CompilationUnit] {
+    val table = if classes == null { new ClassFileTable(String::join(File::pathSeparator, config.classPath())) } else { classes as ClassFileTable }
+    classes = table
+    val units = new ArrayList[AST.CompilationUnit]()
+    val bytes: Byte[]? = table.loadBytes(moduleName + "." + SUFFIX)
+    if bytes == null { return units }
+    val visitor = new SyntaxAttributeVisitor()
+    val prototypes = new Attribute[1]
+    prototypes[0] = new SyntaxAttribute(new Byte[0])
+    new ClassReader(bytes).accept(visitor, prototypes, ClassReader::SKIP_CODE)
+    val data = visitor.data
+    if data == null { return units }
+    foreach f in decode(data) {
+      val inputs = new ArrayList[InputSource]()
+      inputs.add(new StringInputSource(f.text(), f.name() + SUFFIX + ".on"))
+      units.add(withFunctions(new Parsing(config).process(inputs).get(0), f.container()))
+    }
+    return units
+  }
+
+  /** `unit` with the top-level functions of its file, which are compiled already. */
+  static def withFunctions(unit: AST.CompilationUnit, container: String): AST.CompilationUnit {
+    val written: AST.ImportClause? = unit.imports()
+    val statics = new ArrayList[AST.Pair[String, String]]()
+    if written != null { statics.addAll(written.staticImportsList()) }
+    statics.add(AST::pair("*", container))
+    val classesNamed = if written == null { new ArrayList[AST.Pair[String, String]]() } else { written.mappingList() }
+    return new AST.CompilationUnit(unit.location(), unit.sourceFile(), unit.`module`(), new AST.ImportClause(unit.location(), classesNamed, statics),
+      unit.toplevelsList(), unit.needsBodyRewrite(), unit.topLevelAssignedNamesSet())
+  }
+
+  static def encode(files: List[SyntaxFile]): Byte[] {
+    val bytes = new ByteArrayOutputStream()
+    val out = new DataOutputStream(bytes)
+    out.writeInt(VERSION)
+    out.writeInt(files.size())
+    foreach f in files {
+      foreach text in [f.name(), f.container(), f.text()] {
+        val encoded = text.getBytes(StandardCharsets::UTF_8)
+        out.writeInt(encoded.length)
+        out.write(encoded, 0, encoded.length)
+      }
+    }
+    return bytes.toByteArray()
+  }
+
+  static def decode(data: Byte[]): List[SyntaxFile] {
+    val in = new DataInputStream(new ByteArrayInputStream(data))
+    val files = new ArrayList[SyntaxFile]()
+    if in.readInt() != VERSION { return files }
+    val count = in.readInt()
+    for var i: Int = 0; i < count; i++ { files.add(new SyntaxFile(text(in), text(in), text(in))) }
+    return files
+  }
+
+  static def text(in: DataInputStream): String {
+    val bytes = new Byte[in.readInt()]
+    in.readFully(bytes)
+    return new String(bytes, StandardCharsets::UTF_8)
+  }
+
+  static def fileOf(unit: AST.CompilationUnit): SyntaxFile {
+    val text = new StringBuilder()
+    foreach top in unit.toplevelsList() {
+      if top is AST.SyntaxDefinition {
+        val d = top as AST.SyntaxDefinition
+        if text.length() == 0 { text.append(d.header).append("\n") }
+        text.append(d.text).append("\n")
+      }
+    }
+    val simple = Paths::cutExtension(unit.sourceFile())
+    return new SyntaxFile(simple, moduleOf(unit) + "." + simple + "Main", text.toString())
+  }
+
+public:
+  def this(config: CompilerConfig) { this.config = config }
+
+  /** For an editor: a file beside this one that does not parse is left out. */
+  var tolerant: Boolean = false
+
+  /** Whether a source file name stands for the definitions of a compiled module. */
+  static def isLibrary(sourceFile: String): Boolean = sourceFile.endsWith(SUFFIX + ".on")
+  /** Whether a class is the top-level class of such definitions, which is never written. */
+  static def isLibraryClass(className: String): Boolean = className.endsWith(SUFFIX + "Main")
+
+  /** `units`, and after them the files their `import syntax` clauses need. */
+  def complete(units: List[AST.CompilationUnit]): List[AST.CompilationUnit] {
+    var any = false
+    foreach unit in units { if !importedModules(unit).isEmpty() { any = true } }
+    if !any { return units }
+    val all = new ArrayList[AST.CompilationUnit](units)
+    val known = new HashSet[String]()
+    val given = new HashSet[String]()
+    foreach unit in units {
+      if defines(unit) { known.add(moduleOf(unit)) }
+      if unit.sourceFile() != null { given.add(canonical(unit.sourceFile())) }
+    }
+    var i = 0
+    while i < all.size() {
+      val unit = all.get(i)
+      foreach moduleName in importedModules(unit) {
+        if known.add(moduleName) {
+          val beside: AST.CompilationUnit? = try { sibling(unit, moduleName, given) } catch e: CompilationException {
+            if !tolerant { throw e }
+            null
+          }
+          if beside != null {
+            given.add(canonical(beside.sourceFile()))
+            all.add(beside)
+          } else { all.addAll(library(moduleName)) }
+        }
+      }
+      i += 1
+    }
+    return all
+  }
+
+  /** For each module that defines syntax, the class that carries the definitions to other compilations. */
+  static def compiled(units: List[AST.CompilationUnit], config: CompilerConfig): List[CompiledClass] {
+    val byModule = new LinkedHashMap[String, List[SyntaxFile]]()
+    foreach unit in units {
+      val moduleName = moduleOf(unit)
+      if defines(unit) && !moduleName.isEmpty() && !isLibrary(unit.sourceFile()) {
+        if !byModule.containsKey(moduleName) { byModule.put(moduleName, new ArrayList[SyntaxFile]()) }
+        byModule.get(moduleName).add(fileOf(unit))
+      }
+    }
+    val out = new ArrayList[CompiledClass]()
+    foreach (moduleName, files) in byModule {
+      val name = moduleName + "." + SUFFIX
+      val writer = new ClassWriter(0)
+      val none: String? = null
+      writer.visit(Opcodes::V17, Opcodes::ACC_PUBLIC | Opcodes::ACC_INTERFACE | Opcodes::ACC_ABSTRACT | Opcodes::ACC_SYNTHETIC,
+        name.replace('.', '/'), none as String, "java/lang/Object", new String[0])
+      writer.visitAttribute(new SyntaxAttribute(encode(files)))
+      writer.visitEnd()
+      out.add(new CompiledClass(name, config.outputDirectory(), writer.toByteArray()))
+    }
+    return out
+  }
+}

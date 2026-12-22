@@ -1,0 +1,130 @@
+import {
+  java.nio.file.Files
+  java.nio.file.Path
+  onion.compiler.CompilerConfig
+  regression.ClassFilesSuite
+}
+
+/** Templates that look at what was written, and syntax that comes from another file or a compiled module. */
+class SyntaxLibrarySpec extends ClassFilesSuite {
+  static val LOOK: String = """
+module look
+import { java.time.Duration }
+
+def label(s: String): String = "[" + s + "]"
+
+syntax(seconds) n:Expr[Int] "s" : Duration = select n {
+  case k is Literal[Int] when k.value < 0 || k.value > 1000: error("0 to 1000 seconds")
+  case k is Literal[Int] when k.value == 7: Duration::ofSeconds((k + 1) as Long)
+  else: Duration::ofSeconds(n as Long)
+}
+syntax(expect) expect!(cond:Expr[Boolean]) : String = if cond { "ok" } else { label(cond.text) }
+syntax(make)[T] make!(t:Type[T] "from" s:Expr[Object]) : T = t.cast(s)
+syntax(kind) kind!(x:Expr[Object]) : String = select x {
+  case n is Name: "name " + x.text
+  case s is seconds: "seconds"
+  case t is Literal[String] when t.value.startsWith("q") && !(t.value.length() > 3): "q " + t
+  case a is Literal[Int], b is Literal[Long]: "number"
+  else: "other"
+}
+"""
+  static val USE: String = """import syntax { look.* }
+class Main {
+public:
+  static def run(): String {
+    val xs = [1, 2]
+    return [3s, 7s, expect!(xs.size == 2), expect!( xs.size  ==  3 ), make!(String from "abc").length(), make!(Int from 4) + 1,
+      kind!(xs), kind!(5s), kind!("qa"), kind!("qabc"), kind!(1), kind!(2L), kind!(1 + 2)].toString()
+  }
+}
+"""
+  static val SHOWN: String = "[PT3S, PT8S, ok, [xs.size == 3], 3, 5, name xs, seconds, q qa, other, number, number, other]"
+
+  def config(paths: List[Path]): CompilerConfig =
+    new CompilerConfig(paths.map { p -> p.toString() }, null, "UTF-8", "", 20)
+
+  def codes(source: String): List[String] =
+    presentCodes(compileSources(config([]), ["look.on": LOOK, "main.on": source]).allErrors())
+
+  def defined(source: String): List[String] = presentCodes(errorsIn(["lib.on": "module lib\n" + source]))
+
+  def run(directories: List[Path]): Object = loadFrom(directories, "Main").getMethod("run").invoke(null)
+
+public:
+  def this {
+    looking()
+    finding()
+  }
+
+  def looking(): void {
+    test("a select on a syntactic type, `x.text` and `Type[T]`") {
+      assertEquals(run([compiled([], ["look.on": LOOK, "main.on": USE])]), SHOWN)
+    }
+    test("a branch that is `error(...)` is E0127, at the argument") {
+      val found = compileSources(config([]), ["look.on": LOOK, "main.on": "import syntax { look.seconds }\nprintln(5000s)\n"]).allErrors()
+      assertEquals(presentCodes(found), ["E0127"])
+      assert(joinedMessages(found, "").contains("0 to 1000 seconds"))
+      assertEquals((found[0].location() as onion.compiler.Location).column(), 9)
+    }
+    test("a value where a type belongs is E0123") {
+      assertEquals(codes("import syntax { look.make }\nprintln(make!(3 from \"x\"))\n"), ["E0123"])
+    }
+    test("a select on a syntactic type needs `else` and conditions known while compiling") {
+      assertEquals(defined("syntax(a) a!(x:Expr[Int]) : Int = select x { case k is Literal[Int]: 1 }\n"), ["E0126"])
+      assertEquals(defined("def f(n: Int): Boolean = true\nsyntax(a) a!(x:Expr[Int]) : Int = select x { case k is Literal[Int] when f(k): 1\n else: 2 }\n"), ["E0126"])
+      assertEquals(defined("syntax(a) a!(x:Expr[Int]) : Int = select x { case k is Literal[Int]: 1\n case 3: 2\n else: 2 }\n"), ["E0126"])
+    }
+    test("every branch is type checked where it is defined") {
+      assertEquals(defined("syntax(a) a!(x:Expr[Int]) : Int = select x { case k is Literal[Int]: \"s\"\n else: 2 }\n"), ["E0000"])
+      assertEquals(defined("syntax(a) a!(x:Expr[Int]) : Int = select x { case k is Literal[Int]: 1\n else: x.foo() }\n"), ["E0005"])
+    }
+    test("an ordinary select in a template stays one") {
+      assertEquals(defined("syntax(a) a!(x:Expr[Int]) : Int = select x { case 1, 2: 10\n else: 2 }\n"), [])
+      assertEquals(defined("syntax(a) a!(x:Expr[Object]) : Int = select x { case s is String: s.length()\n else: 2 }\n"), [])
+    }
+    test("a template cannot read its file's top-level variable, and a word form takes no Name") {
+      assertEquals(defined("val g = 3\nsyntax(a) a!(x:Expr[Int]) : Int = x + g\n"), ["E0126"])
+      assertEquals(defined("val g = 3\nsyntax(a) a!(x:Expr[Int]) : Int = { val g = 1\n x + g }\n"), [])
+      assert(defined("syntax(a) n:Name \"rr\" : Int = 1\n").contains("E0126"))
+    }
+  }
+
+  def finding(): void {
+    test("a module's file beside the importing one is compiled along") {
+      val here = newDirectory()
+      Files::writeString(here.resolve("look.on"), LOOK)
+      assertEquals(run([compiled([], [here.resolve("main.on").toString(): USE])]), SHOWN)
+    }
+    test("a file of that name with another module line is left alone") {
+      val here = newDirectory()
+      Files::writeString(here.resolve("look.on"), "module other\nthis does not parse")
+      val found = compileSources(config([]), [here.resolve("main.on").toString(): USE]).allErrors()
+      assert(presentCodes(found).contains("E0125"), joinedMessages(found, "\n"))
+    }
+    test("an error in the file beside is reported in that file") {
+      val here = newDirectory()
+      Files::writeString(here.resolve("look.on"), "module look\nsyntax(a) a!(n:Expr[Int]) : Int = n.foo()\n")
+      val found = compileSources(config([]), [here.resolve("main.on").toString(): "import syntax { look.a }\nprintln(a!(1))\n"]).allErrors()
+      assertEquals(presentCodes(found), ["E0005"])
+      assertEquals(found[0].sourceFile(), here.resolve("look.on").toString())
+    }
+    test("a compiled module carries its syntax") {
+      val library = compiled([], ["look.on": LOOK])
+      assert(Files::exists(library.resolve("look/$Syntax.class")))
+      val program = compiled([library], ["main.on": USE])
+      assertEquals(run([library, program]), SHOWN)
+      try (val files = Files::walk(program)) {
+        assertEquals(files.filter({ f -> Files::isRegularFile(f) }).count(), 1L)
+      }
+    }
+    test("a compiled module's syntax can use another module's") {
+      val library = compiled([], ["look.on": LOOK])
+      val second = compiled([library], ["b.on": "module deep.b\nimport { java.time.Duration }\nimport syntax { look.seconds }\n" +
+        "syntax(both) both!(n:Expr[Int]) : Duration = (n s).plus(1s)\n"])
+      val program = compiled([library, second], ["main.on": "import syntax { deep.b.both }\nclass Main { public: static def run(): String = both!(2).toString() }\n"])
+      assertEquals(run([library, second, program]), "PT3S")
+    }
+  }
+}
+
+new SyntaxLibrarySpec().run()

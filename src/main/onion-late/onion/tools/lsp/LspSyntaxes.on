@@ -1,0 +1,136 @@
+module onion.tools.lsp
+
+import {
+  java.util.ArrayList
+  java.util.HashSet
+  java.util.List
+  onion.compiler.AST
+  onion.compiler.CompilerConfig
+  onion.compiler.exceptions.CompilationException
+  onion.compiler.rewrite.OnionSyntaxResolution
+  onion.compiler.rewrite.SyntaxLibraries
+  org.eclipse.lsp4j.CompletionItem
+  org.eclipse.lsp4j.CompletionItemKind
+}
+
+/** What an editor offers of the syntax a file imports: `within!(`, the `s` of `1s`, the names of a module. */
+final class LspSyntaxes {
+  static val WORD: java.util.regex.Pattern = re"(?:^|.*[\w)\]\"'])\s*?(\d*)([A-Za-z_]\w*)?$"
+  static val IMPORTED: java.util.regex.Pattern = re"import\s+syntax\s*\{[^}]*?([\w.]+)\.(\w*)$"
+
+  static def definitions(units: List[AST.CompilationUnit]): List[AST.SyntaxDefinition] {
+    val out = new ArrayList[AST.SyntaxDefinition]()
+    foreach unit in units {
+      foreach top in unit.toplevelsList() {
+        if top is AST.SyntaxDefinition {
+          val d = top as AST.SyntaxDefinition
+          d.moduleName = OnionSyntaxResolution::moduleOf(unit)
+          out.add(d)
+        }
+      }
+    }
+    return out
+  }
+
+  static def imports(unit: AST.CompilationUnit): HashSet[String] {
+    val out = new HashSet[String]()
+    foreach top in unit.toplevelsList() { if top is AST.SyntaxImport { out.addAll((top as AST.SyntaxImport).namesList()) } }
+    return out
+  }
+
+  static def reachable(config: CompilerConfig, units: List[AST.CompilationUnit]): List[AST.SyntaxDefinition] {
+    try { return definitions(new SyntaxLibraries(config).complete(units)) }
+    catch e: CompilationException { return definitions(units) }
+  }
+
+  static def item(label: String, kind: CompletionItemKind, d: AST.SyntaxDefinition): CompletionItem {
+    val item = new CompletionItem(label)
+    item.setKind(kind)
+    item.setDetail(signature(d))
+    return item
+  }
+
+  /** The parenthesized call the cursor stands in, by the name before its `!`; null outside of one. */
+  static def callAround(before: String): String? {
+    var depth = 0
+    for var i: Int = before.length() - 1; i >= 0; i-- {
+      val c = before.charAt(i)
+      if c == ')' { depth += 1 }
+      if c == '(' {
+        if depth == 0 {
+          if i == 0 || before.charAt(i - 1) != '!' { return null }
+          var start = i - 1
+          while start > 0 && Character::isJavaIdentifierPart(before.charAt(start - 1)) { start -= 1 }
+          return before.substring(start, i - 1)
+        }
+        depth -= 1
+      }
+    }
+    return null
+  }
+
+public:
+  /** `retry!(Expr[Int] "times") Block[T]: T` */
+  static def signature(d: AST.SyntaxDefinition): String = d.shown() + ": " + LspDescriptors::text(d.result().desc())
+
+  /** The names of a module's syntax after `import syntax { timing.`; null anywhere else. */
+  static def imported(config: CompilerConfig, name: String, before: String, others: List[AST.CompilationUnit]): List[CompletionItem]? {
+    val m = IMPORTED.matcher(before)
+    if !m.find() { return null }
+    val probe = LspTypedSources::parse(new LspSource(name, "import syntax { " + m.group(1) + ".* }\n"))
+    if probe == null { return null }
+    val units = new ArrayList[AST.CompilationUnit]()
+    units.add(probe)
+    units.addAll(others)
+    val items = new ArrayList[CompletionItem]()
+    val seen = new HashSet[String]()
+    foreach d in reachable(config, units) {
+      if d.moduleName == m.group(1) && d.name().startsWith(m.group(2)) && seen.add(d.name()) {
+        items.add(item(d.name(), CompletionItemKind::Function, d))
+      }
+    }
+    return items
+  }
+
+  /** The syntax `content` imports that can go on at the cursor, whose line up to there is `before`. */
+  static def completions(config: CompilerConfig, name: String, content: String, before: String, others: List[AST.CompilationUnit]): List[CompletionItem] {
+    val items = new ArrayList[CompletionItem]()
+    if content.indexOf("syntax") < 0 { return items }
+    val source = new LspSource(name, content)
+    val whole = LspTypedSources::parse(source)
+    val unit = if whole == null { LspTypedSources::parsePartially(source) } else { whole }
+    if unit == null { return items }
+    val wanted = imports(unit)
+    if wanted.isEmpty() { return items }
+    val units = new ArrayList[AST.CompilationUnit]()
+    units.add(unit)
+    units.addAll(others)
+    val m = WORD.matcher(before)
+    val afterValue = m.matches()
+    val digits = afterValue && !m.group(1).isEmpty()
+    val typed: String? = if afterValue { m.group(2) } else { null }
+    var start = before.length()
+    while start > 0 && Character::isJavaIdentifierPart(before.charAt(start - 1)) { start -= 1 }
+    val prefix = before.substring(start)
+    val call = callAround(before)
+    val seen = new HashSet[String]()
+    foreach d in reachable(config, units) {
+      if wanted.contains(d.qualifiedName()) || wanted.contains(d.moduleName + ".*") {
+        val form = d.callName()
+        if form != null {
+          if !digits && form.startsWith(prefix) && seen.add(form + "!") { items.add(item(form + "!", CompletionItemKind::Function, d)) }
+          if form == call {
+            foreach part in d.partsList() {
+              if part.isWord() && (part.word() as String).startsWith(typed ?: "") && seen.add(part.word() as String) {
+                items.add(item(part.word() as String, CompletionItemKind::Keyword, d))
+              }
+            }
+          }
+        } else if afterValue && d.word().startsWith(typed ?: "") && seen.add(d.word()) {
+          items.add(item(d.word(), CompletionItemKind::`Unit`, d))
+        }
+      }
+    }
+    return items
+  }
+}

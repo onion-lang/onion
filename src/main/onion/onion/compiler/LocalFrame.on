@@ -11,6 +11,8 @@ import {
 final class LocalFrame(val outer: LocalFrame?) {
   var current: LocalScope = new LocalScope(null)
   var closed: Boolean = false
+  /** Set while a syntax template is typed in this frame: it does not see the frames outside. */
+  var walled: Boolean = false
   val slots: ArrayList[LocalBinding] = new ArrayList[LocalBinding]()
   val names: ArrayList[String] = new ArrayList[String]()
 
@@ -24,6 +26,19 @@ public:
     current = new LocalScope(saved)
     try { return body.get() }
     finally { current = saved }
+  }
+
+  /** Runs `body` with none of the names in scope here visible, in this frame's own slots. */
+  def behindWall[A](body: java.util.function.Supplier[A]): A {
+    val saved = current
+    val savedWall = walled
+    current = new LocalScope(null)
+    walled = true
+    try { return body.get() }
+    finally {
+      current = saved
+      walled = savedWall
+    }
   }
 
   def add(name: String, tp: TypedAST.Type): Int = add(name, tp, true, false)
@@ -44,7 +59,7 @@ public:
     while frame != null {
       val binding = frame.local(name)
       if binding != null { return binding }
-      frame = frame.outer
+      frame = if frame.walled { null } else { frame.outer }
     }
     return null
   }
@@ -56,7 +71,7 @@ public:
       val b = frame.local(name)
       if b != null { return new ClosureLocalBinding(distance, b.index(), b.tp(), b.isMutable(), b.isBoxed()) }
       distance += 1
-      frame = frame.outer
+      frame = if frame.walled { null } else { frame.outer }
     }
     return null
   }
@@ -70,7 +85,7 @@ public:
   def shadows(name: String): Boolean {
     val parentScope = current.parent()
     if parentScope != null && parentScope.lookup(name) != null { return true }
-    return outer != null && outer.lookupBinding(name) != null
+    return !walled && outer != null && outer.lookupBinding(name) != null
   }
 
   def addNames(out: HashSet[String]): void {

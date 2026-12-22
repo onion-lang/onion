@@ -86,6 +86,11 @@ public:
   }
 
   def owner(): Typing = typing
+  def syntaxUse(node: AST.SyntaxUse, context: LocalContext, expected: TypedAST.Type): TypedAST.Term =
+    typing.syntaxTyping().typeUse(this, node, context, expected)
+  def tryCount(): Int = bodyContext.tryCount()
+  /** Notes a `try` that came from a template: the method around it may hold one now. */
+  def countTry(): void { bodyContext.`tryCount_$eq`(bodyContext.tryCount() + 1) }
   def operators(): OnionOperatorTyping = ops
   def controlExpressionTyping(): OnionControlExpressions = control
   def constructionTyping(): OnionConstructionTyping = construction

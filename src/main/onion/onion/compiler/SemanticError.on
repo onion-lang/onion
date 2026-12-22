@@ -11,7 +11,7 @@ module onion.compiler
  * Semantic Error Codes for the Onion Compiler
  *
  * This enum defines all semantic error types that can be reported during
- * type checking. Each error has a unique code (E0000-E0122) for identification
+ * type checking. Each error has a unique code (E0000-E0127) for identification
  * and i18n message lookup.
  *
  * == Error Categories ==
@@ -87,6 +87,9 @@ module onion.compiler
  * '''Enum Errors (E0098-E0099, E0121-E0122)'''
  *   - ADT_ENUM_MIXES_SHARED_PARAMS, HOMOGENEOUS_ENUM_WITH_TYPE_PARAMETERS, ADT_ENUM_MEMBER_NOT_METHOD,
  *     ENUM_SHAPE_UNSUPPORTED
+ *
+ * '''Syntax definitions (E0123-E0127)'''
+ *   - SYNTAX_MISMATCH, SYNTAX_NOT_IMPORTED, SYNTAX_IMPORT, SYNTAX_DEFINITION, SYNTAX_REJECTED
  *
  * '''Contract Errors (E0105-E0114), and E0115'''
  *   - CONTRACTS_NOT_ENABLED, CONTRACT_NOT_PURE, CONTRACT_MISPLACED, HISTORY_NOT_PREORDER, HISTORY_BROKEN_BY_WRITE, CONTRACT_FIELD_NOT_VALUE, CONTRACT_JAVA_SUPERCLASS, HISTORY_REPRODUCED, CLOSED_PREDICATE_FALSE, SHAPE_CONTRACT_BROKEN, SUPER_CALL_ABSTRACT_METHOD
@@ -430,7 +433,17 @@ enum SemanticError(code: Int) {
    * A `shape` clause in an enum that cannot have it: the format is not `json`, the enum is
    * generic or has no `case` cases, or a case has a field named `type`, the key of its name.
    */
-  ENUM_SHAPE_UNSUPPORTED(122)
+  ENUM_SHAPE_UNSUPPORTED(122),
+  /** What is written does not have the syntactic type the pattern asks for there. */
+  SYNTAX_MISMATCH(123),
+  /** `name!( ... )` or `1s` with no such syntax imported, or used in the file that defines it. */
+  SYNTAX_NOT_IMPORTED(124),
+  /** An `import syntax` that names nothing, or two imports that give the same form. */
+  SYNTAX_IMPORT(125),
+  /** A `syntax(name) ...` definition that cannot work. */
+  SYNTAX_DEFINITION(126),
+  /** The `error("...")` of a syntax definition, reported at the use. */
+  SYNTAX_REJECTED(127)
 public:
   def errorCode(): String = String::format("E%04d", this.code())
 }

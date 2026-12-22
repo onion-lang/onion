@@ -52,6 +52,15 @@ final class TypingRun(val typing: Typing) {
     for var i: Int = 0; i < units.length; i++ {
       passes[i] = new TypingBodyPass(typing, session.activate(units[i]))
     }
+    val syntaxes = new ArrayList[AST.SyntaxDefinition]()
+    for var i: Int = 0; i < units.length; i++ {
+      foreach top in units[i].toplevelsList() {
+        if top is AST.SyntaxDefinition {
+          syntaxes.add(top as AST.SyntaxDefinition)
+          typing.syntaxTyping().register(top as AST.SyntaxDefinition, passes[i], session.contextFor(units[i]))
+        }
+      }
+    }
     foreach pass in passes { jobs.addAll(pass.defaultJobs()) }
 
     // Defaults that depend on top-level variables stay in source order. Type the
@@ -74,6 +83,7 @@ final class TypingRun(val typing: Typing) {
       session.activate(job.unit())
       job.body().run()
     }
+    foreach d in syntaxes { typing.syntaxTyping().check(d) }
     for var i: Int = 0; i < units.length; i++ {
       session.activate(units[i])
       passes[i].run()

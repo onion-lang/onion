@@ -159,7 +159,11 @@ public:
   }
 
   /** Rewrites every compilation unit. */
-  def rewriteAll(source: List[AST.CompilationUnit]): List[AST.CompilationUnit] {
+  def rewriteAll(written: List[AST.CompilationUnit]): List[AST.CompilationUnit] =
+    rewriteResolved(new OnionSyntaxResolution().resolve(new SyntaxLibraries(config).complete(written)))
+
+  /** Rewrites units whose uses of a syntax are resolved. */
+  def rewriteResolved(source: List[AST.CompilationUnit]): List[AST.CompilationUnit] {
     val rewritten = new ArrayList[AST.CompilationUnit]()
     // Type aliases are module-scoped (TypingHeaderPass registers `module.Name`), so a
     // unit's CLI checks see every non-generic alias its module declares, in any file.
@@ -462,6 +466,12 @@ private:
       } else if top is AST.BlockElement {
         // Top-level statements need desugaring too (do-notation et al.)
         tops.add(rewriteBlockElement(top as AST.BlockElement))
+      } else if top is AST.SyntaxDefinition {
+        val definition = top as AST.SyntaxDefinition
+        val templates = new ArrayList[AST.Expression]()
+        foreach t in definition.templates { templates.add(rewriteTemplate(t) as AST.Expression) }
+        definition.templates = templates
+        tops.add(definition)
       } else {
         tops.add(top)
       }
@@ -2314,9 +2324,30 @@ private:
       e is AST.FloatLiteral || e is AST.IntegerLiteral || e is AST.LongLiteral || e is AST.ShortLiteral ||
       e is AST.StringLiteral || e is AST.NullLiteral
 
+  /** A syntax's template does not see the type parameters or trait instances around its use. */
+  def rewriteTemplate(template: AST.Expression?): AST.Expression? {
+    if template == null { return null }
+    val names = typeParamsInScope
+    val dicts = dictScope
+    typeParamsInScope = new HashSet[String]()
+    dictScope = new HashMap[String, String]()
+    try { return rewriteExpression(template) }
+    finally {
+      typeParamsInScope = names
+      dictScope = dicts
+    }
+  }
+
 public:
   def rewriteExpression(expr: AST.Expression): AST.Expression {
     if !bodyRewriteNeeded { return expr }
+    if expr is AST.SyntaxUse {
+      val use = expr as AST.SyntaxUse
+      use.arguments = rewriteExpressions(use.arguments)
+      if use.block != null { use.block = rewriteBody(use.block as AST.BlockExpression) }
+      use.template = rewriteTemplate(use.template)
+      return use
+    }
     // Do notation desugaring, the main transformation
     if expr is AST.DoExpression { return desugarDoExpression(expr as AST.DoExpression, null) }
     if expr is AST.YieldStatement {

@@ -14,6 +14,8 @@ interface UnitRewriter {
   def rewriteBlockExpression(block: AST.BlockExpression): AST.BlockExpression
 }
 
+record EditorUnits(units: List[AST.CompilationUnit], problems: Int)
+
 /** Phase 2: lower surface syntax before typing. */
 final class RewritingPhase conforms CompilerPhase[List[AST.CompilationUnit], List[AST.CompilationUnit]] {
   val config: CompilerConfig
@@ -24,4 +26,14 @@ public:
   static def create(config: CompilerConfig): UnitRewriter = new OnionRewriting(config)
   static def rewrite(config: CompilerConfig, input: List[AST.CompilationUnit]): List[AST.CompilationUnit] =
     create(config).rewriteAll(input)
+
+  /** For an editor: a use of a syntax that does not fit is left alone, and counted in `problems`. */
+  static def rewriteForEditor(config: CompilerConfig, input: List[AST.CompilationUnit]): EditorUnits {
+    val libraries = new SyntaxLibraries(config)
+    libraries.tolerant = true
+    val resolution = new OnionSyntaxResolution()
+    resolution.tolerant = true
+    val resolved = resolution.resolve(libraries.complete(input))
+    return new EditorUnits(new OnionRewriting(config).rewriteResolved(resolved), resolution.problems())
+  }
 }

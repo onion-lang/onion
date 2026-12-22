@@ -201,6 +201,8 @@ final class OnionSemanticMessages conforms SemanticMessageText {
       case "BREAK_OUTSIDE_LOOP": return "error.semantic.breakOutsideLoop"
       case "CONTINUE_OUTSIDE_LOOP": return "error.semantic.continueOutsideLoop"
       case "CURRENT_INSTANCE_NOT_AVAILABLE": return "error.semantic.currentInstanceNotAvailable"
+      case "SYNTAX_MISMATCH": return "error.semantic.syntaxMismatch|s0|s1|s2"
+      case "SYNTAX_DEFINITION": return "error.semantic.syntaxProblem|s0"
       case "MISSING_NUMERIC_INSTANCE": return "error.semantic.missingNumericInstance|s0|s1"
       case "ILLEGAL_ANNOTATION_DECLARATION": return "error.semantic.illegalAnnotation|s0|q1|s2"
       case "SELF_RETIRED": return "error.semantic.selfRetired"

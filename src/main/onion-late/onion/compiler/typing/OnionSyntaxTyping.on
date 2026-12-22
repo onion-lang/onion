@@ -1,0 +1,527 @@
+module onion.compiler.typing
+
+import {
+  java.util.ArrayList
+  java.util.HashMap
+  java.util.HashSet
+  java.util.IdentityHashMap
+  java.util.List
+  java.util.Map
+  onion.compiler.AST
+  onion.compiler.AssignedVariableScanner
+  onion.compiler.CapturedVariableScanner
+  onion.compiler.JumpTarget
+  onion.compiler.LocalContext
+  onion.compiler.SemanticError
+  onion.compiler.SyntaxHole
+  onion.compiler.TypedAST
+  onion.compiler.Typing
+  onion.compiler.rewrite.OnionSyntaxResolution
+  onion.compiler.toolbox.MessageBundle
+  onion.compiler.toolbox.OnionBoxingRules
+  onion.compiler.typing.session.TypingUnitContext
+}
+
+/** The types a definition writes, read once with the names of the file it is in. */
+final class SyntaxSignature(val body: TypingBodyPass, val unit: TypingUnitContext, val scope: TypeParamScope, val typeNames: HashSet[String]) {
+public:
+  /** The type of each `Expr`, `Literal`, defined syntax and block variable, by its name. */
+  val variables: HashMap[String, TypedAST.Type] = new HashMap[String, TypedAST.Type]()
+  val binders: HashMap[String, TypedAST.Type] = new HashMap[String, TypedAST.Type]()
+  var result: TypedAST.Type = TypedAST.BasicType::VOID
+  /** Stands for "some class elsewhere", so a template reaches only what every file may. */
+  var owner: TypedAST.ClassDefinition? = null
+  var broken: Boolean = false
+}
+
+/** A block of the caller, typed where it is written. `statement` is set when it gives no value. */
+record TypedBlock(term: TypedAST.Term?, statement: TypedAST.ActionStatement?, target: JumpTarget?, slots: Map[String, Integer])
+
+/**
+ * Types a use of a syntax, and checks each definition once.
+ *
+ * A template is typed the way a generic method's body is: with the names of the file that
+ * defines it, and with its type parameters left open. So the check at the definition covers
+ * every use, and a use can only be wrong in what the caller wrote:
+ *
+ *   - each `Expr[T]` is typed in the caller's scope, stored once, and read by the template;
+ *   - a `Block[T]` is typed in the caller's scope and put, already typed, where the template
+ *     names it. Neither side sees the other's variables, because neither is typed in the
+ *     other's scope; they only share the slots of one frame.
+ */
+final class OnionSyntaxTyping(val typing: Typing) {
+  val bodies: IdentityHashMap[AST.SyntaxDefinition, TypingBodyPass] = new IdentityHashMap[AST.SyntaxDefinition, TypingBodyPass]()
+  val units: IdentityHashMap[AST.SyntaxDefinition, TypingUnitContext] = new IdentityHashMap[AST.SyntaxDefinition, TypingUnitContext]()
+  val signatures: IdentityHashMap[AST.SyntaxDefinition, SyntaxSignature] = new IdentityHashMap[AST.SyntaxDefinition, SyntaxSignature]()
+
+  /** The definitions whose own check found an error. */
+  val faulty: HashSet[AST.SyntaxDefinition] = new HashSet[AST.SyntaxDefinition]()
+
+  static val VOID: TypedAST.Type = TypedAST.BasicType::VOID
+
+  static def none(): TypedAST.Term {
+    val absent: TypedAST.Term? = null
+    return absent as TypedAST.Term
+  }
+  static def isVoid(tp: TypedAST.Type): Boolean = tp === TypedAST.BasicType::VOID
+  static def statement(term: TypedAST.Term): TypedAST.ActionStatement =
+    if term is TypedAST.StatementTerm { (term as TypedAST.StatementTerm).statement() } else { new TypedAST.ExpressionActionStatement(term) }
+  static def isExpr(part: AST.SyntaxPart): Boolean = !part.isWord() && part.kind() != "Name"
+
+  // ------------------------------------------------------------------ signatures
+
+  /** Runs `body` where the definition's own names, and its type parameters, are in scope. */
+  def inside[A](signature: SyntaxSignature, body: java.util.function.Supplier[A]): A =
+    typing.session().within(signature.unit, () -> {
+      enter(signature)
+      return body.get()
+    })
+
+  def enter(signature: SyntaxSignature): void {
+    val mapper: TypeNameResolver? = typing.findTopClassMapper()
+    signature.unit.setCurrentMapper(mapper)
+    signature.unit.setCurrentDefinition(signature.owner)
+    typing.setTypeParams(signature.scope)
+  }
+
+  def signatureOf(d: AST.SyntaxDefinition): SyntaxSignature {
+    val known: SyntaxSignature? = signatures.get(d)
+    if known != null { return known }
+    val body = bodies.get(d)
+    val unit = units.get(d)
+    val made = typing.session().within(unit, () -> readSignature(d, body, unit))
+    signatures.put(d, made)
+    return made
+  }
+
+  def readSignature(d: AST.SyntaxDefinition, body: TypingBodyPass, unit: TypingUnitContext): SyntaxSignature {
+    val mapper: TypeNameResolver? = typing.findTopClassMapper()
+    unit.setCurrentMapper(mapper)
+    typing.setTypeParams(typing.emptyTypeParams())
+    val params = typing.createTypeParams(d.typeParametersList())
+    val names = new HashSet[String]()
+    foreach p in params { names.add(p.name()) }
+    val signature = new SyntaxSignature(body, unit, typing.emptyTypeParams().extended(params), names)
+    val owner = TypedAST.ClassDefinition::newClass(d.location(), 0, TEMPLATE_OWNER, typing.rootClass(), new TypedAST.ClassType[0])
+    owner.setResolutionComplete(true)
+    signature.owner = owner
+    unit.setCurrentDefinition(owner)
+    typing.setTypeParams(signature.scope)
+    foreach part in d.partsList() {
+      if isExpr(part) {
+        val other = d.kinds.get(part.kind())
+        if other != null {
+          signature.variables.put(part.name() as String, signatureOf(other).result)
+        } else {
+          signature.variables.put(part.name() as String, read(signature, valueType(part)))
+        }
+      }
+    }
+    val block = d.trailing()
+    if block != null { signature.variables.put(block.name() as String, read(signature, block.typeRef() as AST.TypeNode)) }
+    foreach b in d.bindersList() { signature.binders.put(b.name(), read(signature, b.typeRef())) }
+    signature.result = read(signature, d.result())
+    return signature
+  }
+
+  /** The type of a variable's value: `Type[T]` gives a `Class[T]`. */
+  static def valueType(part: AST.SyntaxPart): AST.TypeNode {
+    val written = part.typeRef() as AST.TypeNode
+    if part.kind() != "Type" { return written }
+    return new AST.TypeNode(written.location(), new AST.ParameterizedType(new AST.ReferenceType("java.lang.Class", true), [written.desc()]), false)
+  }
+
+  def read(signature: SyntaxSignature, node: AST.TypeNode): TypedAST.Type {
+    val tp: TypedAST.Type? = typing.mapFromDeclared(node)
+    if tp == null {
+      signature.broken = true
+      return typing.rootClass()
+    }
+    return tp
+  }
+
+  // ------------------------------------------------------------------ type parameters
+
+  static def mentions(tp: TypedAST.Type, signature: SyntaxSignature): Boolean =
+    !signature.typeNames.isEmpty() && TypeCheckingHelpers::containsTypeVariable(tp)
+
+  /** Reads `formal` against `actual`; the first answer for a type parameter stays. */
+  static def solve(formal: TypedAST.Type, actual: TypedAST.Type, names: HashSet[String], solved: HashMap[String, TypedAST.Type]): void {
+    if formal is TypedAST.TypeVariableType {
+      val name = (formal as TypedAST.TypeVariableType).name()
+      if names.contains(name) && !solved.containsKey(name) { solved.put(name, actual) }
+      return
+    }
+    if formal is TypedAST.NullableType {
+      val inner = if actual is TypedAST.NullableType { (actual as TypedAST.NullableType).innerType() } else { actual }
+      solve((formal as TypedAST.NullableType).innerType(), inner, names, solved)
+      return
+    }
+    if !(formal is TypedAST.AppliedClassType) || !(actual is TypedAST.ClassType) { return }
+    val wanted = formal as TypedAST.AppliedClassType
+    foreach view in AppliedTypeViews::appliedViews(actual as TypedAST.ClassType) {
+      if view.raw().name() == wanted.raw().name() && view.typeArguments().length == wanted.typeArguments().length {
+        for var i: Int = 0; i < view.typeArguments().length; i++ {
+          solve(wanted.typeArguments()[i], view.typeArguments()[i], names, solved)
+        }
+        return
+      }
+    }
+  }
+
+  def boxed(tp: TypedAST.Type): TypedAST.Type =
+    if tp is TypedAST.BasicType && !isVoid(tp) { typing.boxedClass(tp as TypedAST.BasicType) } else { tp }
+
+  /** `tp` with what is known so far; null while a type parameter it mentions is still open. */
+  def substituted(tp: TypedAST.Type, signature: SyntaxSignature, solved: HashMap[String, TypedAST.Type]): TypedAST.Type? {
+    if !mentions(tp, signature) { return tp }
+    foreach name in signature.typeNames { if !solved.containsKey(name) && namesParameter(tp, name) { return null } }
+    val classes = new HashMap[String, TypedAST.Type]()
+    foreach entry in solved.entrySet() { classes.put(entry.getKey(), boxed(entry.getValue())) }
+    return TypeSubstitution::substituteType(tp, classes, classes, false)
+  }
+
+  static def namesParameter(tp: TypedAST.Type, name: String): Boolean {
+    val names = new HashSet[String]()
+    names.add(name)
+    val found = new HashMap[String, TypedAST.Type]()
+    solve(tp, tp, names, found)
+    return !found.isEmpty()
+  }
+
+  /** `term` as the template sees it: a type parameter holds a reference. */
+  def erasedTo(term: TypedAST.Term, formal: TypedAST.Type): TypedAST.Term {
+    val value = if term.isBasicType() && !isVoid(term.`type`()) { OnionBoxingRules::boxing(typing.table_(), term) } else { term }
+    return new TypedAST.AsInstanceOf(value, formal)
+  }
+
+  /** The template's result as the caller sees it. */
+  def concrete(term: TypedAST.Term, wanted: TypedAST.Type): TypedAST.Term {
+    if wanted is TypedAST.BasicType {
+      val primitive = wanted as TypedAST.BasicType
+      return OnionBoxingRules::unboxing(typing.table_(), new TypedAST.AsInstanceOf(term, typing.boxedClass(primitive)), primitive)
+    }
+    return new TypedAST.AsInstanceOf(term, wanted)
+  }
+
+  // ------------------------------------------------------------------ the caller's side
+
+  static def shownType(tp: TypedAST.Type): String = tp.displayName().replaceAll("\\b(?:[a-z_][A-Za-z0-9_]*\\.)+(?=[A-Z])", "")
+
+  static def described(e: AST.Expression, tp: TypedAST.Type): String {
+    val written = OnionSyntaxResolution::describe(e)
+    return if written.startsWith("Literal") { written } else { "Expr[" + shownType(tp) + "]" }
+  }
+
+  def mismatch(d: AST.SyntaxDefinition, at: AST.Node, expected: AST.SyntaxPart, found: String): void {
+    typing.report(SemanticError::SYNTAX_MISMATCH, at, [expected.shown(), found, d.shown()].toArray())
+  }
+
+  /** `term` where `wanted` is asked for, or null when it does not fit; nothing is reported. */
+  def fitted(body: TypingBodyPass, at: AST.Node, wanted: TypedAST.Type, term: TypedAST.Term): TypedAST.Term? {
+    if isVoid(term.`type`()) { return null }
+    return typing.withSuppressedReporting(() -> body.processAssignable(at, wanted, term, true))
+  }
+
+  /** The caller's expression for `part`, as a value of the template's variable. */
+  def argument(body: TypingBodyPass, d: AST.SyntaxDefinition, signature: SyntaxSignature, part: AST.SyntaxPart, e: AST.Expression,
+               context: LocalContext, solved: HashMap[String, TypedAST.Type]): TypedAST.Term? {
+    val formal = signature.variables.get(part.name() as String)
+    val before = substituted(formal, signature, solved)
+    val term = body.typed(e, context, before as TypedAST.Type)
+    if term == null { return null }
+    if !isVoid(term.`type`()) { solve(formal, term.`type`(), signature.typeNames, solved) }
+    val wanted = substituted(formal, signature, solved)
+    val value = if wanted == null { null } else { fitted(body, e, boxedIfOpen(formal, wanted, signature), term) }
+    if value == null {
+      mismatch(d, e, part, described(e, term.`type`()))
+      return null
+    }
+    return if mentions(formal, signature) { erasedTo(value, formal) } else { value }
+  }
+
+  def boxedIfOpen(formal: TypedAST.Type, wanted: TypedAST.Type, signature: SyntaxSignature): TypedAST.Type =
+    if mentions(formal, signature) { boxed(wanted) } else { wanted }
+
+  /** The caller's block, typed in the caller's scope with the names its `with` gives it. */
+  def block(body: TypingBodyPass, d: AST.SyntaxDefinition, signature: SyntaxSignature, use: AST.SyntaxUse, context: LocalContext,
+            solved: HashMap[String, TypedAST.Type], expected: TypedAST.Type?): TypedBlock? {
+    val part = d.trailing() as AST.SyntaxPart
+    val node = use.block as AST.BlockExpression
+    val formal = signature.variables.get(part.name() as String)
+    val names = new HashMap[String, String]()
+    var i = 0
+    foreach p in d.partsList() {
+      if !p.isWord() {
+        if p.kind() == "Name" { names.put(p.name() as String, (use.arguments.get(i) as AST.Id).name()) }
+        i += 1
+      }
+    }
+    val target: JumpTarget? = if part.kind() == "Loop" { new JumpTarget(true) } else { null }
+    val slots = new HashMap[String, Integer]()
+    var hint = substituted(formal, signature, solved)
+    if hint == null && formal is TypedAST.TypeVariableType && formal === signature.result && expected != null && !isVoid(expected) &&
+        !expected.isBottomType() { hint = expected }
+    val wanted = hint
+    val facts = context.saveNarrowings()
+    val typed: TypedBlock? = context.openScope(() -> {
+      foreach b in d.bindersList() {
+        val tp = substituted(signature.binders.get(b.name()), signature, solved)
+        slots.put(b.name(), context.add(names.get(b.name()), if tp == null { typing.rootClass() } else { boxedIfOpen(signature.binders.get(b.name()), tp, signature) }, false))
+      }
+      val lower: java.util.function.Supplier[TypedBlock?] = () -> {
+        if isVoid(formal) { return new TypedBlock(null, body.translate(node, context), target, slots) }
+        val term = body.controlExpressionTyping().typeBlockExpression(node, context, wanted as TypedAST.Type)
+        return if (term as Object?) == null { null } else { new TypedBlock(term, null, target, slots) }
+      }
+      return if target != null { context.openLoop(target as JumpTarget, lower) } else { context.openSyntaxBlock(lower) }
+    })
+    context.restoreNarrowings(facts)
+    if typed == null || typed.term() == null { return typed }
+    // A value: it has to fit the type the pattern gives the block.
+    val term = typed.term() as TypedAST.Term
+    val tp = term.`type`()
+    if tp.isBottomType() || (isVoid(tp) && formal is TypedAST.TypeVariableType && !solved.containsKey((formal as TypedAST.TypeVariableType).name())) {
+      return new TypedBlock(null, statement(term), target, slots)
+    }
+    if !isVoid(tp) { solve(formal, tp, signature.typeNames, solved) }
+    val settled = substituted(formal, signature, solved)
+    val value = if settled == null { null } else { fitted(body, node, boxedIfOpen(formal, settled, signature), term) }
+    if value == null {
+      mismatch(d, node, part, part.kind() + "[" + shownType(tp) + "]")
+      return null
+    }
+    return new TypedBlock(if mentions(formal, signature) { erasedTo(value, formal) } else { value }, null, target, slots)
+  }
+
+  // ------------------------------------------------------------------ the template's side
+
+  def prepare(template: AST.Expression, own: LocalContext, variables: HashSet[String]): void {
+    val elements = new ArrayList[AST.BlockElement]()
+    elements.add(template)
+    own.markAsBoxed(CapturedVariableScanner::scanElements(elements, variables))
+    own.setReassignedNames(AssignedVariableScanner::scan(template))
+    own.addClosureAssignedNames(CapturedVariableScanner::assignedInClosures(template))
+  }
+
+  /** What the block's name gives in the template: its binders set, then the block itself. */
+  def fill(d: AST.SyntaxDefinition, signature: SyntaxSignature, own: LocalContext, at: AST.Expression, block: TypedBlock?): TypedAST.Term {
+    val part = d.trailing() as AST.SyntaxPart
+    val formal = signature.variables.get(part.name() as String)
+    if part.kind() == "Loop" {
+      val loop = own.innermostLoop()
+      if loop == null {
+        typing.report(SemanticError::SYNTAX_DEFINITION, d, [MessageBundle::apply("error.semantic.syntaxLoopOutsideLoop", part.name())].toArray())
+        return none()
+      }
+      // A jump inside the caller's block that had to name this loop.
+      if block != null && block.target() != null && (block.target() as JumpTarget).label != null {
+        loop.label = (block.target() as JumpTarget).label
+      }
+    }
+    val steps = new ArrayList[TypedAST.ActionStatement]()
+    foreach b in d.bindersList() {
+      val given = signature.body.typed(new AST.Id(at.location(), b.name()), own, signature.binders.get(b.name()))
+      if given == null { return none() }
+      val value: TypedAST.Term? = signature.body.processAssignable(at, signature.binders.get(b.name()), given, false)
+      if value == null { return none() }
+      if block != null { steps.add(new TypedAST.ExpressionActionStatement(binderStore(block, b.name(), value))) }
+    }
+    if block != null && block.statement() != null { steps.add(block.statement() as TypedAST.ActionStatement) }
+    if isVoid(formal) { return new TypedAST.StatementTerm(at.location(), new TypedAST.StatementBlock(at.location(), steps.toArray(new TypedAST.ActionStatement[0])), VOID) }
+    val value = if block != null && block.term() != null { block.term() as TypedAST.Term } else { emptyValue(formal) }
+    if steps.isEmpty() { return value }
+    return new TypedAST.Begin(at.location(), [
+      new TypedAST.StatementTerm(at.location(), new TypedAST.StatementBlock(at.location(), steps.toArray(new TypedAST.ActionStatement[0])), VOID), value].toArray(new TypedAST.Term[0]))
+  }
+
+  def emptyValue(tp: TypedAST.Type): TypedAST.Term =
+    if tp.isBasicType() { TypedAST.Term::defaultValue(tp) } else { new TypedAST.AsInstanceOf(new TypedAST.NullValue(), tp) }
+
+  def binderStore(block: TypedBlock, name: String, value: TypedAST.Term): TypedAST.Term {
+    val binding = userSlots.get(block.slots().get(name))
+    val fit = if value.`type`() === binding.tp() { value } else { concrete(erasedTo(value, typing.rootClass()), binding.tp()) }
+    return new TypedAST.SetLocal(binding, fit)
+  }
+
+  // The caller's slots of the block being placed, by slot number.
+  var userSlots: HashMap[Integer, onion.compiler.ClosureLocalBinding] = new HashMap[Integer, onion.compiler.ClosureLocalBinding]()
+
+  /** The template as one term of the declared result type; null after an error. */
+  def lowered(d: AST.SyntaxDefinition, signature: SyntaxSignature, template: AST.Expression, own: LocalContext): TypedAST.Term? {
+    if isVoid(signature.result) {
+      return new TypedAST.StatementTerm(template.location(), signature.body.translate(template, own), VOID)
+    }
+    val term = signature.body.typed(template, own, signature.result)
+    if term == null || term.`type`().isBottomType() { return term }
+    return signature.body.processAssignable(template, signature.result, term, false)
+  }
+
+public:
+  /** The class a template is typed in: it lives in no module, so only public members are open to it. */
+  static val TEMPLATE_OWNER: String = "onion.syntax.Template"
+  /** The `internal` class a template would reach: the class file of another module runs the template, and the JVM refuses it. */
+  static def hiddenFrom(owner: TypedAST.ClassDefinition?, tp: TypedAST.Type): TypedAST.ClassType? {
+    if owner == null || !isTemplate(owner) { return null }
+    if tp is TypedAST.NullableType { return hiddenFrom(owner, (tp as TypedAST.NullableType).innerType()) }
+    if tp is TypedAST.ArrayType { return hiddenFrom(owner, (tp as TypedAST.ArrayType).component()) }
+    if tp is TypedAST.AppliedClassType { return hiddenFrom(owner, (tp as TypedAST.AppliedClassType).raw()) }
+    if tp is TypedAST.ClassType && !MemberAccess::isTypeAccessible(tp as TypedAST.ClassType, owner) { return tp as TypedAST.ClassType }
+    return null
+  }
+  static def isTemplate(owner: TypedAST.ClassDefinition): Boolean = owner.name() == TEMPLATE_OWNER
+  def register(d: AST.SyntaxDefinition, body: TypingBodyPass, unit: TypingUnitContext): void {
+    bodies.put(d, body)
+    units.put(d, unit)
+  }
+
+  /** The one full check of a template: whatever is wrong in it is reported in its own file. */
+  def check(d: AST.SyntaxDefinition): void {
+    val signature = signatureOf(d)
+    // A compiled module's definitions were checked when it was compiled.
+    if signature.broken || onion.compiler.rewrite.SyntaxLibraries::isLibrary(d.sourceFile) { return }
+    val known = typing.problems().length
+    foreach template in d.templates { checkTemplate(d, signature, template) }
+    if typing.problems().length > known { faulty.add(d) }
+  }
+
+  def checkTemplate(d: AST.SyntaxDefinition, signature: SyntaxSignature, template: AST.Expression): void {
+    inside(signature, () -> {
+      val own = new LocalContext()
+      own.setStatic(true)
+      own.setMethod(templateMethod(signature))
+      val names = new HashSet[String](signature.variables.keySet())
+      prepare(template, own, names)
+      foreach part in d.partsList() {
+        if isExpr(part) { own.addUnboxed(part.name() as String, signature.variables.get(part.name() as String), false) }
+      }
+      own.setSyntaxTexts(textsOf(d, null))
+      val block = d.trailing()
+      if block != null {
+        val at = template
+        own.setSyntaxHoles([(block.name() as String): new SyntaxHole(() -> fill(d, signature, own, at, null))])
+      }
+      lowered(d, signature, template, own)
+      return ""
+    })
+  }
+
+  /** What `variable.text` gives for each variable: the source the use has there. */
+  static def textsOf(d: AST.SyntaxDefinition, use: AST.SyntaxUse?): Map[String, String] {
+    val texts = new HashMap[String, String]()
+    var i = 0
+    foreach part in d.partsList() {
+      if !part.isWord() {
+        texts.put(part.name() as String, if use == null || i >= use.texts.size() { "" } else { use.texts.get(i) })
+        i += 1
+      }
+    }
+    return texts
+  }
+
+  def templateMethod(signature: SyntaxSignature): TypedAST.Method =
+    new TypedAST.MethodDefinition(null, onion.compiler.Modifier::STATIC, signature.owner as TypedAST.ClassDefinition, "template",
+      new TypedAST.Type[0], signature.result, null)
+
+  def typeUse(body: TypingBodyPass, use: AST.SyntaxUse, context: LocalContext, expected: TypedAST.Type?): TypedAST.Term {
+    val d = use.definition
+    val template = use.template
+    if d == null || template == null { return none() }
+    val signature = signatureOf(d)
+    val solved = new HashMap[String, TypedAST.Type]()
+    val values = new ArrayList[TypedAST.Term]()
+    var failed = false
+    var i = 0
+    foreach part in d.partsList() {
+      if !part.isWord() {
+        if isExpr(part) {
+          val value = argument(body, d, signature, part, use.arguments.get(i), context, solved)
+          if value == null { failed = true } else { values.add(value) }
+        }
+        i += 1
+      }
+    }
+    var typedBlock: TypedBlock? = null
+    val placed = new HashMap[Integer, onion.compiler.ClosureLocalBinding]()
+    if d.trailing() != null {
+      typedBlock = block(body, d, signature, use, context, solved, expected)
+      if typedBlock == null { failed = true }
+    }
+    if failed || signature.broken { return none() }
+    val given = typedBlock
+    if given != null {
+      val entries = context.getContextFrame().entries()
+      foreach slot in given.slots().values() {
+        val b = entries.get(slot)
+        placed.put(slot, new onion.compiler.ClosureLocalBinding(0, slot, b.tp(), b.isMutable(), b.isBoxed()))
+      }
+    }
+
+    val tries = signature.body.tryCount()
+    val saved = userSlots
+    userSlots = placed
+    val term: TypedAST.Term? = try {
+      context.withTemplateContext((own: LocalContext) -> inside(signature, () -> typing.withSuppressedReporting(() ->
+        typing.warningReporter_().discarding(() -> expand(d, signature, use, own, values, given)))))
+    } finally { userSlots = saved }
+    if signature.body.tryCount() != tries { body.countTry() }
+    if term == null {
+      // The definition has said what is wrong.
+      if faulty.contains(d) { return none() }
+      typing.report(SemanticError::SYNTAX_DEFINITION, use, [MessageBundle::apply("error.semantic.syntaxTemplateFailed", d.qualifiedName())].toArray())
+      return none()
+    }
+    return resultOf(d, signature, term, solved, given)
+  }
+
+  /** The variables stored, in order, then the template. */
+  def expand(d: AST.SyntaxDefinition, signature: SyntaxSignature, use: AST.SyntaxUse, own: LocalContext, values: List[TypedAST.Term],
+             given: TypedBlock?): TypedAST.Term? {
+    val template = use.template as AST.Expression
+    val at = use.location()
+    own.setMethod(templateMethod(signature))
+    prepare(template, own, new HashSet[String](signature.variables.keySet()))
+    val steps = new ArrayList[TypedAST.ActionStatement]()
+    var i = 0
+    foreach part in d.partsList() {
+      if isExpr(part) {
+        val tp = signature.variables.get(part.name() as String)
+        val slot = own.addUnboxed(part.name() as String, tp, false)
+        steps.add(new TypedAST.ExpressionActionStatement(new TypedAST.SetLocal(at, 0, slot, tp, values.get(i))))
+        i += 1
+      }
+    }
+    own.setSyntaxTexts(textsOf(d, use))
+    val block = d.trailing()
+    if block != null {
+      own.setSyntaxHoles([(block.name() as String): new SyntaxHole(() -> fill(d, signature, own, template, given))])
+    }
+    val term = lowered(d, signature, template, own)
+    if term == null { return null }
+    if isVoid(signature.result) {
+      steps.add(statement(term))
+      return new TypedAST.StatementTerm(at, new TypedAST.StatementBlock(at, steps.toArray(new TypedAST.ActionStatement[0])), VOID)
+    }
+    if steps.isEmpty() { return term }
+    if term.`type`().isBottomType() {
+      steps.add(statement(term))
+      return new TypedAST.StatementTerm(at, new TypedAST.StatementBlock(at, steps.toArray(new TypedAST.ActionStatement[0])), term.`type`())
+    }
+    return new TypedAST.Begin(at, [
+      new TypedAST.StatementTerm(at, new TypedAST.StatementBlock(at, steps.toArray(new TypedAST.ActionStatement[0])), VOID), term].toArray(new TypedAST.Term[0]))
+  }
+
+  def resultOf(d: AST.SyntaxDefinition, signature: SyntaxSignature, term: TypedAST.Term, solved: HashMap[String, TypedAST.Type],
+               given: TypedBlock?): TypedAST.Term {
+    val result = signature.result
+    if term.`type`().isBottomType() || isVoid(result) || !mentions(result, signature) { return term }
+    if result is TypedAST.TypeVariableType {
+      val found = solved.get((result as TypedAST.TypeVariableType).name())
+      // A block that gives no value: neither does the use.
+      if found == null { return new TypedAST.StatementTerm(term.location(), new TypedAST.ExpressionActionStatement(term.location(), term), VOID) }
+      return concrete(term, found)
+    }
+    foreach name in signature.typeNames { if !solved.containsKey(name) { solved.put(name, typing.rootClass()) } }
+    return concrete(term, substituted(result, signature, solved) as TypedAST.Type)
+  }
+}

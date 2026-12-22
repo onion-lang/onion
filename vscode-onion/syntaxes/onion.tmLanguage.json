@@ -199,6 +199,15 @@
           "match": "\\b(tool|annotation)\\b(?=\\s+[a-zA-Z_][a-zA-Z0-9_]*\\s*\\()"
         },
         {
+          "comment": "`syntax(name) ...` defines a syntax, and `import syntax {` brings some in.",
+          "name": "storage.type.syntax.onion",
+          "match": "^\\s*(syntax)\\b(?=\\s*\\([a-zA-Z_][a-zA-Z0-9_]*\\)\\s*[a-zA-Z_\\[])|\\b(?<=import )(syntax)\\b(?=\\s*\\{)"
+        },
+        {
+          "name": "keyword.other.syntax.onion",
+          "match": "(?<=[\\])] )(with)\\b(?=\\s+[a-zA-Z_][a-zA-Z0-9_]*\\s*:)|(?<== )(error)\\b(?=\\(\")"
+        },
+        {
           "name": "keyword.other.annotation.onion",
           "match": "(?:(?<=\\))\\s+\\b(on)|\\b(retention))\\b(?=\\s+[A-Z])"
         },

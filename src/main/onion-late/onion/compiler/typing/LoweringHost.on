@@ -127,8 +127,8 @@ public:
     new SemanticErrorReporter.VoidInitializerHint(node.name(), isCallExpression(node.init()))
   def inScope(context: LocalContext, lower: java.util.function.Supplier[TypedAST.ActionStatement]): TypedAST.ActionStatement =
     context.openScope(lower) as TypedAST.ActionStatement
-  def inLoop(context: LocalContext, lower: java.util.function.Supplier[TypedAST.ActionStatement]): TypedAST.ActionStatement =
-    context.openLoop(lower) as TypedAST.ActionStatement
+  def inLoop(node: AST.Node, context: LocalContext, lower: java.util.function.Supplier[TypedAST.ActionStatement]): TypedAST.ActionStatement =
+    context.openLoopOf(node, lower) as TypedAST.ActionStatement
   def inLabeledLoop(context: LocalContext, name: String, lower: java.util.function.Supplier[TypedAST.ActionStatement]): TypedAST.ActionStatement =
     context.openLabeledLoop(name, lower) as TypedAST.ActionStatement
   def guarded(element: AST.Node, context: LocalContext, lower: java.util.function.Supplier[TypedAST.ActionStatement]): TypedAST.ActionStatement {

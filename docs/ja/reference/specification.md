@@ -563,6 +563,24 @@ extension[T extends Comparable[T]] List[T] {
 }
 ```
 
+### 構文定義
+
+ファイルのトップレベルに `syntax(名前)` と書くと、マクロを定義できます。パターンは各部品に構文の型を
+与えます。使い方は、展開する前にその型と照合されます。規則は[マクロ](../guide/macros.md)にあります。
+
+```onion
+syntax(seconds) n:Expr[Int] "s" : Duration = Duration::ofSeconds(n as Long)
+syntax(retry)[T] retry!(n:Expr[Int] "times") body:Block[T] : T = { ... }
+```
+
+- ほかのファイルは `import { ... }` の後ろに `import syntax { timing.seconds }` か
+  `import syntax { timing.* }` と書いて使います。定義したファイルの中や、import なしで使うと E0124 です。
+- `import syntax` は、一緒にコンパイルするファイル、import するファイルの隣、クラスパスの順にモジュールを探します。
+- 雛形が `select x { case k is Literal[Int] when k.value < 0: ...; else: ... }` のとき、分岐はコンパイル時に決まります。
+  `x.text` は引数の元の文字列です。
+- パターンに合わない使い方は E0123 です。定義が独自のメッセージを持つときは E0127 です。
+- 成り立たない定義は E0126 です。import の誤りや、どちらか決まらない import は E0125 です。
+
 ### 型エイリアス
 
 ```onion

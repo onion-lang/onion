@@ -516,7 +516,7 @@ final class OnionBlockElements {
         return
       }
       val c = collection as TypedAST.Term
-      context.add(arg.name(), inferredElementType(c.`type`()), isMutable)
+      context.add(arg.name(), if host.isRangeLiteral(c) { host.intType() } else { inferredElementType(c.`type`()) }, isMutable)
       // The element of an Onion-made `List[Int]` (or a range) is never null (#3610, RFC #3612).
       if !isMutable && isBoxType(iterableElementType(c.`type`())) && host.onionMadeCollection(c) {
         context.markKnownNonNull(arg.name())
@@ -591,6 +591,9 @@ final class OnionBlockElements {
       host.report(host.INCOMPATIBLE_TYPE(), arg, two(elementVar.tp(), inferredElementType(collection.`type`())))
       return host.nop(node.location())
     }
+    if host.isRangeLiteral(collection) && elementVar.tp() == host.intType() {
+      return rangeLoop(collection, elementVar, block, context)
+    }
     val collectionType = collection.`type`()
     val collectionVar = new onion.compiler.ClosureLocalBinding(0, context.add(context.newName(), collectionType), collectionType, true, false)
     if collection.isArrayType() {
@@ -618,6 +621,21 @@ final class OnionBlockElements {
     block = host.loop(null, host.call(host.ref(iteratorVar), mHasNext, noTerms()), host.block(pair(host.assign(elementVar, next), block)),
       false, nameSlot(null), statementSlot(null))
     return host.block(pair(init, block))
+  }
+
+  /**
+   * `foreach i in a..b` counts in a local instead of walking a `Range`'s iterator, so no element
+   * is boxed. The counter is a Long when an inclusive end may be the largest Int. The body may
+   * assign `i`; the hidden counter still advances by one.
+   */
+  def rangeLoop(range: TypedAST.Term, elementVar: ClosureLocalBinding, body: TypedAST.ActionStatement, context: LocalContext): TypedAST.ActionStatement {
+    val tp = host.rangeCounterType(range)
+    val counter = new onion.compiler.ClosureLocalBinding(0, context.add(context.newName(), tp), tp, true, false)
+    val limit = new onion.compiler.ClosureLocalBinding(0, context.add(context.newName(), tp), tp, true, false)
+    val init = host.block(pair(host.assign(counter, host.rangeStart(range)), host.assign(limit, host.rangeLimit(range))))
+    val step = host.block(pair(host.assign(elementVar, host.rangeElement(counter)), body))
+    return host.block(pair(init, host.loop(null, host.lessThan(counter, limit), step, false, nameSlot(null),
+      host.assign(counter, host.nextCounter(counter)))))
   }
 
   /** `foreach a: Long in ints` reads each element as the annotation says (#2984). */

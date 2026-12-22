@@ -1576,7 +1576,7 @@ File I/O (`onion.Files`). Text is read and written as UTF-8 on every JDK and pla
 ```onion
 Files::readText("path.txt")            // whole file as String
 Files::readLines("path.txt")           // List[String]
-Files::eachLine("big.log") { line -> count(line) }   // one line in memory at a time
+Files::eachLine("big.log") { line -> count(line) }   // for a large file: one line in memory at a time
 Files::writeText("out.txt", content)
 Files::writeLines("out.txt", lines)    // List[String] -> one line per entry
 Files::appendText("out.txt", content)  // appends, creating the file if needed

@@ -103,6 +103,11 @@ val display: String = name ?: "unknown"  // Elvis operator for default value
 - [Shapes](guide/shapes.md) - Named boundaries: parse, print, and every reason a read failed
 - [Scripting](guide/scripting.md) - re""/file"" literals, derive!, build-time checks, pipelines, auto-CLI
 
+## Working in Onion
+
+- [Testing](guide/testing.md) - Tests, fakes, servers and rules checked at build time
+- [Debugging](guide/debugging.md) - Error reports, breakpoints, and a program that hangs
+
 ## Examples
 
 - [Overview](examples/overview.md) - Collection of example programs

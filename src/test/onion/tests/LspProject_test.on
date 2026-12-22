@@ -1,0 +1,149 @@
+import {
+  java.nio.file.Files
+  java.nio.file.Path
+  java.util.ArrayList
+  java.util.concurrent.TimeUnit
+  onion.tools.lsp.*
+  org.eclipse.lsp4j.*
+  regression.LspSuite
+  regression.ProjectSuite
+  regression.RecordingClient
+}
+
+/** An editor working on a project of files on disk. */
+class ProjectEditor(val root: Path, val lsp: LspSuite) {
+public:
+  val client: RecordingClient = new RecordingClient()
+  val server: OnionLanguageServer = lsp.newServer(client)
+  val service: OnionTextDocumentService = server.getTextDocumentService() as OnionTextDocumentService
+
+  def uri(relative: String): String = root.resolve(relative).toUri().toString()
+
+  def open(relative: String): void { edit(relative, Files::readString(root.resolve(relative))) }
+
+  def edit(relative: String, text: String): void { lsp.openDocument(service, uri(relative), text) }
+
+  /** The codes the client shows for the file once the server has reported `expected` for it. */
+  def await(relative: String, expected: List[String]): void {
+    var seen: List[String]? = null
+    val deadline = System::nanoTime() + 60000000000L
+    while System::nanoTime() < deadline {
+      val params = client.published.poll(5L, TimeUnit::SECONDS)
+      if params == null { break }
+      if params.getUri() == uri(relative) {
+        val codes = new ArrayList[String]()
+        foreach d in params.getDiagnostics() { codes.add(if d.getCode() == null { "syntax" } else { d.getCode().getLeft() }) }
+        seen = codes
+        if codes == expected { return }
+      }
+    }
+    throw new AssertionError(relative + ": expected " + expected + ", last saw " + seen)
+  }
+}
+
+class LspProjectSpec extends ProjectSuite {
+  val lsp: LspSuite = new LspSuite()
+
+  static def shape(method: String): String =
+    "class Shape {\npublic:\n  def this {}\n  def " + method + "(): Int = 4\n}\n"
+
+  def project(): ProjectEditor {
+    val root = createProject().root()
+    write(root, "src/Shape.on", shape("sides"))
+    write(root, "src/main.on", "val n: Int = new Shape().sides()\nIO::println(n)\n")
+    return new ProjectEditor(root, lsp)
+  }
+
+public:
+  def this {
+    test("a file sees the types of its project before anything is built") {
+      val editor = project()
+      editor.open("src/main.on")
+      editor.await("src/main.on", [])
+      assert(!Files::exists(editor.root.resolve("target")))
+    }
+
+    test("an unsaved change shows up in the open files that use it, and goes when it is undone") {
+      val editor = project()
+      editor.open("src/main.on")
+      editor.await("src/main.on", [])
+      editor.edit("src/Shape.on", shape("edges"))
+      editor.await("src/main.on", ["E0005"])
+      editor.edit("src/Shape.on", shape("sides"))
+      editor.await("src/main.on", [])
+    }
+
+    test("closing a file without saving brings back what is on disk") {
+      val editor = project()
+      editor.open("src/main.on")
+      editor.edit("src/Shape.on", shape("edges"))
+      editor.await("src/main.on", ["E0005"])
+      editor.service.didClose(new DidCloseTextDocumentParams(new TextDocumentIdentifier(editor.uri("src/Shape.on"))))
+      editor.await("src/main.on", [])
+    }
+
+    test("a closed file that breaks is reported too, and cleared once it is right again") {
+      val editor = project()
+      editor.open("src/Shape.on")
+      editor.await("src/Shape.on", [])
+      editor.edit("src/Shape.on", shape("edges"))
+      editor.await("src/main.on", ["E0005"])
+      editor.edit("src/Shape.on", shape("sides"))
+      editor.await("src/main.on", [])
+    }
+
+    test("a file that does not parse keeps its last good version for the others") {
+      val editor = project()
+      editor.open("src/main.on")
+      editor.edit("src/Shape.on", shape("sides"))
+      editor.await("src/Shape.on", [])
+      editor.edit("src/Shape.on", shape("sides") + "class {")
+      var broken = false
+      while !broken {
+        val each = editor.client.published.poll(60L, TimeUnit::SECONDS)
+        assert(each != null)
+        if each.getUri() == editor.uri("src/main.on") { assertEquals(each.getDiagnostics().size, 0) }
+        if each.getUri() == editor.uri("src/Shape.on") && !each.getDiagnostics().isEmpty() { broken = true }
+      }
+    }
+
+    test("a new file counts before it is saved") {
+      val editor = project()
+      editor.edit("src/user.on", "val c = new Circle()\nIO::println(c)\n")
+      editor.await("src/user.on", ["E0003"])
+      editor.edit("src/Circle.on", "class Circle {\npublic:\n  def this {}\n}\n")
+      editor.await("src/user.on", [])
+    }
+
+    test("a test file is checked against the sources, unsaved changes included") {
+      val editor = project()
+      write(editor.root, "tests/shape_test.on", "val n: Int = new Shape().sides()\nIO::println(n)\n")
+      editor.open("tests/shape_test.on")
+      editor.await("tests/shape_test.on", [])
+      editor.edit("src/Shape.on", shape("edges"))
+      editor.await("tests/shape_test.on", ["E0005"])
+    }
+
+    test("a change on disk is picked up when the client reports it") {
+      val editor = project()
+      editor.open("src/main.on")
+      editor.await("src/main.on", [])
+      write(editor.root, "src/Shape.on", shape("edges"))
+      editor.server.getWorkspaceService().didChangeWatchedFiles(new DidChangeWatchedFilesParams(
+        [new FileEvent(editor.uri("src/Shape.on"), FileChangeType::Changed)]))
+      editor.await("src/main.on", ["E0005"])
+    }
+
+    test("member completion knows an unsaved method of another file") {
+      val editor = project()
+      editor.edit("src/Shape.on", shape("edges"))
+      val text = "val s = new Shape()\ns."
+      editor.edit("src/main.on", text)
+      val labels = lsp.labelsAt(editor.service, editor.uri("src/main.on"), 1, 2)
+      assert(labels.contains("edges"))
+      assert(!labels.contains("sides"))
+    }
+  }
+}
+
+new LspProjectSpec().run()

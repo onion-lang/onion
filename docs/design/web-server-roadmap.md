@@ -42,9 +42,13 @@ no nginx or Caddy in front. This page lists what is missing, in the order it is 
 ### 6. Evidence
 
 - [x] A thousand connections on one core: virtual threads on Java 24 and later.
-- [ ] A comparison of speed with a known server, repeatable by a script in the repository.
-- [ ] A run of several hours under load, watching memory, threads and connections.
-- [ ] Checks against the HTTP/1.1 and WebSocket standards by tools others wrote.
+- [x] A comparison of speed with a known server, repeatable by a script in the repository.
+- [x] A run of several hours under load, watching memory, threads and connections. HTTP/2 and
+  virtual threads have had one hour so far.
+- [x] Checks against the HTTP/1.1 and WebSocket standards by tools others wrote.
+- [ ] A certificate from the real Let's Encrypt. So far only its test server has issued one.
+
+The scripts and results are in [benchmarks/server](https://github.com/onion-lang/onion/blob/main/benchmarks/server/README.md).
 
 ## Left out for now
 

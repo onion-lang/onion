@@ -28,6 +28,7 @@ import {
   java.util.concurrent.RejectedExecutionException
   java.util.concurrent.Semaphore
   java.util.concurrent.atomic.AtomicInteger
+  java.util.regex.Pattern
 }
 
 /**
@@ -76,6 +77,9 @@ internal final class HttpWire {
   // Not RFC_1123_DATE_TIME, which writes the first days of a month with one digit.
   internal static val DATE: DateTimeFormatter = DateTimeFormatter::ofPattern("EEE, dd MMM yyyy HH:mm:ss 'GMT'", Locale::US)
 
+  internal static val VERSION: Pattern = re"HTTP/[0-9]\.[0-9]"
+  internal static val HOST: Pattern = re"([A-Za-z0-9._~%-]*|\[[0-9A-Fa-f:.]+\])(:[0-9]{0,5})?"
+  internal static val TOKEN: Pattern = re"[!#$%&'*+.^_`|~0-9A-Za-z-]+"
   internal static val PERMITS: Int = 64
   internal static val MAX_CONNECTIONS: Int = 10000
   internal static val CLIENT_CONNECTIONS: Int = 2500
@@ -662,7 +666,7 @@ public:
       if line == null { return null }
       val parts = line!!.split(" ", -1)
       if parts.length != 3 || !isToken(parts[0]) { throw new BadRequest(400, "no request line") }
-      if !parts[2].matches("HTTP/[0-9]\\.[0-9]") { throw new BadRequest(400, "no version") }
+      if !HttpWire::VERSION.matcher(parts[2]).matches() { throw new BadRequest(400, "no version") }
       if !parts[2].startsWith("HTTP/1.") { throw new BadRequest(505, "unknown version") }
       val target = targetOf(parts[0], parts[1])
       val asked = new Headers()
@@ -719,9 +723,9 @@ public:
     }
 
     /** A name or an address, with a port or not. It may be empty, for an address without a host. */
-    internal static def isHost(text: String): Boolean = text.matches("([A-Za-z0-9._~%-]*|\\[[0-9A-Fa-f:.]+\\])(:[0-9]{0,5})?")
+    internal static def isHost(text: String): Boolean = HttpWire::HOST.matcher(text).matches()
 
-    internal static def isToken(text: String): Boolean = text.matches("[!#$%&'*+.^_`|~0-9A-Za-z-]+")
+    internal static def isToken(text: String): Boolean = HttpWire::TOKEN.matcher(text).matches()
 
     internal def isAnswered(): Boolean = answered
     internal def status(): Int = code
@@ -750,6 +754,7 @@ public:
       if !answer.isWhole() || stream != null { return false }
       if !persists { HttpWire::linger(client, in); return false }
       // What the handler left unread stands before the next request.
+      if body.read() < 0 { return true }
       val scratch = new Byte[8192]
       var left = 64 * 1024
       while left > 0 {
@@ -882,6 +887,10 @@ public:
       left -= n
       return n
     }
+
+    /** Most requests have no body, and the general way takes a buffer to find that out. */
+    override def readNBytes(count: Int): Byte[] throws IOException =
+      if left == 0L { new Byte[0] } else { super.readNBytes(count) }
   }
 
   /** A body in chunks, each with its length before it. */

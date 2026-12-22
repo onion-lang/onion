@@ -18,6 +18,10 @@ import {
   java.io.InputStream
   java.net.ServerSocket
   java.net.Socket
+  java.net.URI
+  java.net.http.HttpClient
+  java.net.http.HttpRequest
+  java.net.http.HttpResponse
   java.nio.charset.StandardCharsets
   java.nio.file.Path
   java.nio.file.StandardOpenOption
@@ -25,6 +29,7 @@ import {
   java.security.cert.CertificateFactory
   java.util.Arrays
   java.util.Random
+  java.util.concurrent.CompletableFuture
   java.util.concurrent.ConcurrentLinkedQueue
   java.util.concurrent.TimeUnit
   java.util.concurrent.atomic.AtomicLong
@@ -145,6 +150,7 @@ public:
 class Tally {
 public:
   val requests: AtomicLong = new AtomicLong()
+  val two: AtomicLong = new AtomicLong() // of the requests, those over HTTP/2
   val messages: AtomicLong = new AtomicLong()
   val connections: AtomicLong = new AtomicLong()
   val rude: AtomicLong = new AtomicLong()
@@ -256,6 +262,46 @@ class Soak(port: Int, tls: SSLContext?, tally: Tally, file: Byte[]) {
     Thread::sleep(random.nextInt(1000) as Long)
   }
 
+  def ask(path: String): HttpRequest.Builder = HttpRequest::newBuilder(URI::create("https://localhost:" + port + path))
+
+  /** One HTTP/2 connection with many requests at once, some of them given up halfway. */
+  def two(random: Random): void {
+    val client = HttpClient::newBuilder().version(HttpClient.Version::HTTP_2).sslContext(tls!!).build()
+    // The first answer settles the version, so that the rest share the connection.
+    if client.send(ask("/hello").build(), HttpResponse.BodyHandlers::ofByteArray()).version() != HttpClient.Version::HTTP_2 {
+      throw new WrongAnswer("not HTTP/2")
+    }
+    foreach round in 1..20 {
+      if !tally.running { return }
+      val id = random.nextInt(1000000)
+      val body = new Byte[random.nextInt(200000)]
+      random.nextBytes(body)
+      val sum = new java.util.zip.CRC32()
+      sum.update(body)
+      val waiting: List[CompletableFuture[HttpResponse[Byte[]]]] = []
+      foreach i in 0..<10 {
+        waiting.add(client.sendAsync(ask("/users/" + (id + i)).build(), HttpResponse.BodyHandlers::ofByteArray()))
+      }
+      waiting.add(client.sendAsync(ask("/files/100k.bin").build(), HttpResponse.BodyHandlers::ofByteArray()))
+      waiting.add(client.sendAsync(ask("/upload").POST(HttpRequest.BodyPublishers::ofByteArray(body)).build(),
+        HttpResponse.BodyHandlers::ofByteArray()))
+      val dropped = client.sendAsync(ask("/files/100k.bin").build(), HttpResponse.BodyHandlers::ofByteArray())
+      foreach i in 0..<waiting.size {
+        val answer = waiting[i].get(60L, TimeUnit::SECONDS)
+        val wanted = if i < 10 { ("{\"id\":" + (id + i) + ",\"name\":\"onion\"}").getBytes("UTF-8") }
+          else if i == 10 { file }
+          else { (body.length + " " + sum.getValue()).getBytes("UTF-8") }
+        if answer.statusCode() != 200 || !Arrays::equals(answer.body(), wanted) {
+          throw new WrongAnswer("HTTP/2 request " + i + ": " + answer.statusCode() + ", " + answer.body().length + " bytes")
+        }
+        tally.requests.incrementAndGet()
+        tally.two.incrementAndGet()
+      }
+      dropped.cancel(true)
+      Thread::sleep(random.nextInt(200) as Long)
+    }
+  }
+
   /** Opens a connection and says nothing. The server must end it by itself. */
   def silent(): void {
     try (val client = new Client(port, tls)) {
@@ -314,6 +360,7 @@ public:
     play("steady", 24, (random: Random) -> steady(random))
     play("chat", 16, (random: Random) -> chat(random))
     play("upload", 4, (random: Random) -> upload(random))
+    if tls != null { play("two", 6, (random: Random) -> two(random)) }
     play("silent", 100, (random: Random) -> silent())
     play("rude", 6, (random: Random) -> rude(random))
   }
@@ -449,7 +496,7 @@ def main(minutes: Int = 240, every: Int = 10, heap: String = "256m", out: String
     if late > early + early / 10L + 4096L { wrong.add("the heap grew") }
   }
   if tally.failed.get() > 0L { wrong.add("" + tally.failed + " wrong or missing answers") }
-  println("ran #{lasted} minutes: #{tally.requests} requests, #{tally.messages} messages, #{tally.connections} connections, #{tally.rude} rude ones")
+  println("ran #{lasted} minutes: #{tally.requests} requests, #{tally.two} of them over HTTP/2, #{tally.messages} messages, #{tally.connections} connections, #{tally.rude} rude ones")
   println("threads #{before.threads()} before, #{after.threads()} after; open files #{before.files()} before, #{after.files()} after")
   foreach p in tally.problems { println("  " + p) }
 

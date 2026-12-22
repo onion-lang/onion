@@ -57,6 +57,9 @@ Measured on 2026-12-22 on a 4-core machine with JDK 21, at `3eb7471`.
 
 - [x] `onion package` makes one runnable jar.
 - [x] A project can depend on another project by path.
+- [x] A project can depend on one in a git repository, by tag or commit.
+- [ ] `onion publish` puts a library on Maven Central.
+- [ ] `onion search` finds libraries in a public list.
 - [x] `onion add group:artifact:version` edits `onion.toml`.
 - [x] `onion test <name>` runs the matching tests only.
 - [x] `onion init` adopts an existing directory.
@@ -70,7 +73,8 @@ Measured on 2026-12-22 on a 4-core machine with JDK 21, at `3eb7471`.
 
 - **Incremental compilation.** A full build of 38,000 lines takes seconds. Revisit when a real
   project waits longer than ten.
-- **A package registry.** Maven Central already serves Onion libraries.
+- **A package registry of our own.** Git and Maven Central serve Onion libraries, and a list makes
+  them easy to find.
 - **A second backend.** The JVM is the platform.
 
 ## How an item gets done

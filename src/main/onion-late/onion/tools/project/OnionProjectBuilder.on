@@ -8,7 +8,6 @@ import {
   java.nio.file.Path
   java.util.ArrayList
   java.util.Collections
-  java.util.HashMap
   java.util.LinkedHashSet
   java.util.TreeSet
   onion.compiler.CompiledClass
@@ -31,16 +30,16 @@ public:
   def this {}
 
   def build(host: ProjectBuilder, paths: ProjectPaths, manifest: ProjectManifest, layout: ProjectLayout,
-            err: PrintStream, done: HashMap[Path, ProjectBuild]): ProjectBuild {
+            err: PrintStream, local: OnionPathDependencies): ProjectBuild {
     val sources = layout.productionSources()
     if sources.isEmpty() { throw ProjectGlue::failure("Project has no production sources") }
     validatePaths(paths)
     val contents = readSources(sources)
-    val local = new OnionPathDependencies()
     val projects = local.collect(paths.root(), manifest)
-    val libraries = local.build(host, paths.root(), manifest, projects, err, done)
+    local.saveCommits(paths, err)
+    val libraries = local.build(host, paths.root(), manifest, projects, err)
     // Resolution happens before the fingerprint because its result is part of it.
-    val resolved = withLibraries(resolveDependencies(host, paths, local.withMaven(manifest, projects), err), libraries)
+    val resolved = withLibraries(resolveDependencies(host, paths, OnionPathDependencies::withMaven(manifest, projects), err), libraries)
     val relatives = new ArrayList[String]()
     foreach source in sources { relatives.add(source.relative()) }
     val fingerprint = new OnionProjectFiles().fingerprint(manifest.bytes(), relatives, contents, host.compilerIdentity(),
@@ -51,7 +50,7 @@ public:
   }
 
 private:
-  // The classes of the path dependencies go before the jars, and their fingerprints in with the
+  // The classes of the projects depended on go before the jars, and their fingerprints in with the
   // coordinates, so a change in one of them rebuilds this project too.
   static def withLibraries(resolved: ResolvedDependencies, libraries: BuiltLibraries): ResolvedDependencies {
     if libraries.libraries().isEmpty() { return resolved }
@@ -68,7 +67,7 @@ private:
 
   static def functionClasses(libraries: BuiltLibraries): java.util.List[String] {
     val names = new ArrayList[String]()
-    foreach library in libraries.direct() { names.addAll(new OnionPathDependencies().functionClasses(library)) }
+    foreach library in libraries.direct() { names.addAll(OnionPathDependencies::functionClasses(library)) }
     return names
   }
 
@@ -200,7 +199,7 @@ private:
     if compiled.hasErrors() {
       val parsed = compiled.units()
       if parsed != null {
-        new OnionPathDependencies().rejectHiddenFiles(name, new OnionEntryPoints().topLevelClasses(paths.root(), parsed!!),
+        OnionPathDependencies::rejectHiddenFiles(name, new OnionEntryPoints().topLevelClasses(paths.root(), parsed!!),
           libraries.direct())
       } 
       throw ProjectGlue::failure("Project compilation failed")
@@ -211,7 +210,7 @@ private:
     val classNames = new TreeSet[String]()
     foreach c in compiled.classes() { classNames.add((c as CompiledClass).className()) }
     if classNames.isEmpty() { throw ProjectGlue::failure("Internal project error: successful compilation returned no classes") }
-    new OnionPathDependencies().rejectSharedClasses(name, classNames, staging.resolve("classes"), libraries.libraries())
+    OnionPathDependencies::rejectSharedClasses(name, classNames, staging.resolve("classes"), libraries.libraries())
     val distinct = new ArrayList[EntryPoint](new LinkedHashSet[EntryPoint](entryPoints))
     Collections::sort(distinct, (a: EntryPoint, b: EntryPoint) -> compareEntries(a, b))
     val state = new BuildState(BuildState::schema(), fingerprint, new ArrayList[String](classNames), distinct,

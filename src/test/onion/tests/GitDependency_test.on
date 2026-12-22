@@ -1,0 +1,279 @@
+import {
+  java.nio.file.Files
+  java.nio.file.Path
+  onion.tools.lsp.LspProjectClasspath
+  onion.tools.project.*
+  regression.Invocation
+  regression.RepositorySuite
+}
+
+class GitDependencySpec extends RepositorySuite {
+  def git(directory: Path, args: List[String]): String {
+    val command = new ArrayList[String](["git", "-c", "user.name=t", "-c", "user.email=t@example.com", "-c", "commit.gpgsign=false", "-c", "tag.gpgsign=false"])
+    command.addAll(args)
+    val builder = new ProcessBuilder(command).directory(directory.toFile()).redirectErrorStream(true)
+    foreach name in ["GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE"] { builder.environment().remove(name) }
+    val process = builder.start()
+    val output = new String(process.getInputStream().readAllBytes(), "UTF-8").trim()
+    assert(process.waitFor() == 0, output)
+    return output
+  }
+
+  def head(name: String, extra: String = ""): String = "[package]\nname = \"" + name + "\"\nversion = \"1.0.0\"\n" + extra
+
+  def repository(name: String, extra: String = ""): Path {
+    val root = scratch().resolve("remote-" + name)
+    write(root, "onion.toml", head(name, extra))
+    git(root, ["init", "--quiet"])
+    return root
+  }
+
+  def commit(root: Path, tag: String?): String {
+    git(root, ["add", "--all"])
+    git(root, ["commit", "--quiet", "--message", "change"])
+    if tag != null { git(root, ["tag", "--force", "--annotate", "--message", "release", tag!!]) }
+    return git(root, ["rev-parse", "HEAD"])
+  }
+
+  def url(root: Path): String = "file://" + root.toUri().getPath()
+
+  def entry(root: Path, name: String, tag: String): String = name + " = { git = \"" + url(root) + "\", tag = \"" + tag + "\" }\n"
+
+  /** Version 1.0.0 of `greeter`, whose `greet` puts `word` before the name. */
+  def greeterRepository(): Path {
+    val root = repository("greeter")
+    write(root, "src/greet.on", "def greet(name: String): String = \"Hello, \" + name\n")
+    commit(root, "v1.0.0")
+    return root
+  }
+
+  def app(dependencies: String): Path {
+    val root = scratch().resolve("app")
+    write(root, "onion.toml", head("app", "[dependencies]\n" + dependencies))
+    write(root, "src/main.on", "println(greet(\"app\"))\n")
+    return root
+  }
+
+  def printed(root: Path, args: List[String]): Invocation {
+    val previous = System::out
+    return capture { out, err ->
+      System::setOut(out)
+      try { onion.tools.OnionCli::run(args.toArray(new String[0]), root, out, err) } finally { System::setOut(previous) }
+    }
+  }
+
+  def failing(root: Path): String {
+    val result = printed(root, ["build"])
+    assertEquals(result.exitCode(), 1)
+    return result.stderr()
+  }
+
+  def lock(root: Path): String = Files::readString(root.resolve("onion.lock"))
+
+public:
+  def this {
+    test("a project runs with a library from a git tag, and the lock records its commit") {
+      val remote = greeterRepository()
+      val root = app(entry(remote, "greeter", "v1.0.0"))
+      assertEquals(printed(root, ["run"]), new Invocation(0, "Hello, app\n", "Fetching " + url(remote) + " v1.0.0\n"))
+      assert(lock(root).contains("[[git]]\nurl = \"" + url(remote) + "\"\ntag = \"v1.0.0\"\ncommit = \"" + git(remote, ["rev-parse", "HEAD"]) + "\"\n"), lock(root))
+      assertEquals(printed(root, ["build"]), new Invocation(0, "Built app (cached)\n", ""))
+      // Nothing is left in the library's own repository, or in the application's sources.
+      assertEquals(git(remote, ["status", "--porcelain"]), "")
+      assertEquals(directoryNames(root), ["onion.lock", "onion.toml", "src", "target"])
+    }
+
+    test("once fetched, it builds without the repository, even after onion clean") {
+      val remote = greeterRepository()
+      val root = app(entry(remote, "greeter", "v1.0.0"))
+      assertEquals(printed(root, ["run"]).exitCode(), 0)
+      Files::move(remote, scratch().resolve("away"))
+      assertEquals(printed(root, ["clean"]).exitCode(), 0)
+      assertEquals(printed(root, ["run"]), new Invocation(0, "Hello, app\n", ""))
+    }
+
+    test("a tag that moves changes nothing until the lock is deleted") {
+      val remote = greeterRepository()
+      val root = app(entry(remote, "greeter", "v1.0.0"))
+      assertEquals(printed(root, ["run"]).stdout(), "Hello, app\n")
+      write(remote, "src/greet.on", "def greet(name: String): String = \"Moved, \" + name\n")
+      commit(remote, "v1.0.0")
+      assertEquals(printed(root, ["run"]).stdout(), "Hello, app\n")
+      // Also on a machine that has never seen the old commit, while the server still has it.
+      printed(root, ["clean"])
+      System::setProperty("onion.cache.dir", scratch().resolve("other-cache").toString())
+      assertEquals(printed(root, ["run"]).stdout(), "Hello, app\n")
+      Files::delete(root.resolve("onion.lock"))
+      assertEquals(printed(root, ["run"]).stdout(), "Moved, app\n")
+    }
+
+    test("a locked commit that is gone from the server stops the build") {
+      val remote = greeterRepository()
+      val root = app(entry(remote, "greeter", "v1.0.0"))
+      write(root, "onion.lock", "version = 1\n\n[input]\ndependencies = []\nrepositories = []\ncoordinates = []\n\n[[git]]\nurl = \"" +
+        url(remote) + "\"\ntag = \"v1.0.0\"\ncommit = \"" + "0123456789".repeat(4) + "\"\n")
+      val error = failing(root)
+      assert(error.contains("onion.lock says the tag is commit 0123456789"), error)
+      assert(error.contains("Delete onion.lock to accept what the tag is now"), error)
+    }
+
+    test("rev names a commit, on a branch or not") {
+      val remote = greeterRepository()
+      val first = git(remote, ["rev-parse", "HEAD"])
+      write(remote, "src/greet.on", "def greet(name: String): String = \"Later, \" + name\n")
+      commit(remote, null)
+      val root = app("greeter = { git = \"" + url(remote) + "\", rev = \"" + first + "\" }\n")
+      assertEquals(printed(root, ["run"]).stdout(), "Hello, app\n")
+      assert(!Files::exists(root.resolve("onion.lock")))
+    }
+
+    test("Maven versions and git commits stay locked when the other one changes") {
+      val repo = publish()
+      val remote = greeterRepository()
+      val root = app(entry(remote, "greeter", "v1.0.0"))
+      assertEquals(printed(root, ["run"]).exitCode(), 0)
+      val commits = lock(root).substring(lock(root).indexOf("[[git]]"))
+      write(remote, "src/greet.on", "def greet(name: String): String = \"Moved\"\n")
+      commit(remote, "v1.0.0")
+      write(root, "onion.toml", head("app", stanzas(repo, greeter) + entry(remote, "greeter", "v1.0.0")))
+      assertEquals(printed(root, ["run"]).stdout(), "Hello, app\n")
+      assert(lock(root).endsWith(commits), lock(root))
+      val maven = lock(root).substring(0, lock(root).indexOf("[[git]]"))
+      assert(maven.contains(group + ":core:1.0.0"), maven)
+      write(root, "onion.toml", head("app", stanzas(repo, greeter)))
+      write(root, "src/main.on", "println(1)\n")
+      assertEquals(printed(root, ["run"]).stdout(), "1\n")
+      assertEquals(lock(root), maven.stripTrailing() + "\n")
+    }
+
+    test("a library's own git and path dependencies come along") {
+      val base = greeterRepository()
+      val kit = repository("kit", "[dependencies]\n" + entry(base, "greeter", "v1.0.0") + "part = { path = \"part\" }\n")
+      write(kit, "part/onion.toml", head("part"))
+      write(kit, "part/src/part.on", "def mark(s: String): String = s + \"!\"\n")
+      write(kit, "src/kit.on", "def welcome(name: String): String = mark(greet(name))\n")
+      commit(kit, "v2.0.0")
+      val root = app(entry(kit, "kit", "v2.0.0"))
+      write(root, "src/main.on", "println(welcome(\"app\"))\n")
+      assertEquals(printed(root, ["run"]).stdout(), "Hello, app!\n")
+      assertEquals(new OnionBuildRecords().readPins(root.resolve("onion.lock")).map { pin -> pin.tag() }, ["v2.0.0", "v1.0.0"].sort())
+    }
+
+    test("two versions of one library are an error until the project names one") {
+      val base = greeterRepository()
+      write(base, "src/greet.on", "def greet(name: String): String = \"Newer, \" + name\n")
+      commit(base, "v1.1.0")
+      val left = repository("left", "[dependencies]\n" + entry(base, "greeter", "v1.0.0"))
+      write(left, "src/left.on", "def left(): String = greet(\"left\")\n")
+      commit(left, "v1")
+      val right = repository("right", "[dependencies]\n" + entry(base, "greeter", "v1.1.0"))
+      write(right, "src/right.on", "def right(): String = greet(\"right\")\n")
+      commit(right, "v1")
+      val both = entry(left, "left", "v1") + entry(right, "right", "v1")
+      val root = app(both)
+      write(root, "src/main.on", "println(left() + \"; \" + right())\n")
+      val error = failing(root)
+      assert(error.contains("Two versions of greeter are asked for. Add the one to use to [dependencies] in onion.toml"), error)
+      write(root, "onion.toml", head("app", "[dependencies]\n" + entry(base, "greeter", "v1.1.0") + both))
+      assertEquals(printed(root, ["run"]).stdout(), "Newer, left; Newer, right\n")
+      // A local copy, to try a change in a library of a library.
+      write(scratch().resolve("greeter"), "onion.toml", head("greeter"))
+      write(scratch().resolve("greeter"), "src/greet.on", "def greet(name: String): String = \"Local, \" + name\n")
+      write(root, "onion.toml", head("app", "[dependencies]\ngreeter = { path = \"../greeter\" }\n" + both))
+      assertEquals(printed(root, ["run"]).stdout(), "Local, left; Local, right\n")
+    }
+
+    test("a library may not reach outside its repository by path") {
+      write(scratch().resolve("secret"), "onion.toml", head("secret"))
+      foreach path in [scratch().resolve("secret").toString().replace('\\', '/'), "../../../../../secret"] {
+        val remote = scratch().resolve("remote-" + path.length())
+        write(remote, "onion.toml", head("greeter", "[dependencies]\nsecret = { path = \"" + path + "\" }\n"))
+        write(remote, "src/greet.on", "def greet(name: String): String = name\n")
+        git(remote, ["init", "--quiet"])
+        commit(remote, "v1.0.0")
+        val error = failing(app(entry(remote, "greeter", "v1.0.0")))
+        assert(error.contains("the path leads out of the git repository"), error)
+      }
+    }
+
+    test("classes committed with a library are not used") {
+      val remote = greeterRepository()
+      write(remote, "target/classes/Planted.class", "x")
+      commit(remote, "v1.0.0")
+      val root = app(entry(remote, "greeter", "v1.0.0"))
+      assertEquals(printed(root, ["run"]).exitCode(), 0)
+      val files = root.resolve("target/.onion/git").resolve(git(remote, ["rev-parse", "HEAD"]))
+      assert(Files::isDirectory(files.resolve("target/classes")) && !Files::exists(files.resolve("target/classes/Planted.class")))
+    }
+
+    test("a missing tag and a missing repository are explained, without a stack trace") {
+      val remote = greeterRepository()
+      val tag = failing(app(entry(remote, "greeter", "v9.0.0")))
+      assert(tag.contains("error: Could not get dependency greeter (git \"" + url(remote) + "\", tag \"v9.0.0\"): "), tag)
+      val gone = failing(app(entry(scratch().resolve("nowhere"), "greeter", "v1.0.0")))
+      assert(gone.contains("error: Could not get dependency greeter"), gone)
+      val renamed = failing(app(entry(remote, "other", "v1.0.0")))
+      assert(renamed.contains("the project there is named greeter"), renamed)
+    }
+
+    test("the editor uses what the last build fetched and fetches nothing itself") {
+      val remote = greeterRepository()
+      val root = app(entry(remote, "greeter", "v1.0.0"))
+      val main = root.resolve("src/main.on")
+      LspProjectClasspath::invalidate()
+      assertEquals(LspProjectClasspath::forDocument(main), [root.resolve("target/classes").toString()])
+      assert(!Files::exists(root.resolve("target")))
+      assertEquals(printed(root, ["build"]).exitCode(), 0)
+      LspProjectClasspath::invalidate()
+      val library = root.resolve("target/.onion/git").resolve(git(remote, ["rev-parse", "HEAD"])).resolve("target/classes")
+      assertEquals(LspProjectClasspath::forDocument(main), [root.resolve("target/classes").toString(), library.toString()])
+    }
+
+    test("onion add --git takes the newest version tag, or the one it is given") {
+      val remote = greeterRepository()
+      foreach tag in ["v1.10.0", "v1.9.0", "v2.0.0-rc1", "nightly"] { commit0(remote, tag) }
+      val root = app("")
+      assertEquals(printed(root, ["add", "--git", url(remote)]).stdout(), "Added greeter = " + value(remote, "v1.10.0") + "\n")
+      assertEquals(printed(root, ["run"]).stdout(), "Hello, app\n")
+      assertEquals(printed(root, ["add", "--git", url(remote)]).stdout(), "greeter is already in onion.toml\n")
+      assertEquals(printed(root, ["add", "--git", url(remote), "--tag", "v1.9.0"]).stdout(),
+        "Changed greeter = " + value(remote, "v1.9.0") + " (was " + value(remote, "v1.10.0") + ")\n")
+      val before = Files::readString(root.resolve("onion.toml"))
+      assert(before.contains("greeter = " + value(remote, "v1.9.0") + "\n"), before)
+      foreach args in [["--tag", "v7"], ["--rev", "abc"], ["--tag", "--x"]] {
+        assertEquals(printed(root, ["add", "--git", url(remote)] + args).exitCode(), 1)
+      }
+      assertEquals(printed(root, ["add", "--git", url(remote), "--branch", "main"]).exitCode(), 2)
+      assertEquals(Files::readString(root.resolve("onion.toml")), before)
+    }
+
+    test("the manifest entry is checked, with a position") {
+      val sha = "0123456789".repeat(4)
+      foreach (value, message) in ["{ git = \"https://h/x\" }": "onion.toml:5:1: dependencies.greeter must have either tag = \"...\" or rev = \"<full commit>\"",
+          ("{ git = \"https://h/x\", tag = \"v1\", rev = \"" + sha + "\" }"): "must have either tag",
+          "{ git = \"https://h/x\", branch = \"main\" }": "Unknown key in dependencies.greeter: branch (expected git with tag or rev)",
+          "{ git = \"https://h/x\", rev = \"abc123\" }": "rev must be a full commit",
+          "{ git = \"https://h/x\", tag = \"--upload-pack=x\" }": "Invalid git tag",
+          "{ git = \"https://h/x\", tag = \"a..b\" }": "Invalid git tag",
+          "{ git = \"https://h/x\", tag = 1 }": "dependencies.greeter.tag must be a string",
+          "{ git = \"http://h/x\", tag = \"v1\" }": "Invalid git URL: expected https://",
+          "{ git = \"ext::sh -c x\", tag = \"v1\" }": "Invalid git URL",
+          "{ git = \"--upload-pack=x\", tag = \"v1\" }": "Invalid git URL",
+          "{ git = \"../greeter\", tag = \"v1\" }": "Invalid git URL",
+          "{ git = \"https://me:pw@h/x\", tag = \"v1\" }": "leave the user name and password out"] {
+        val reason = error(head("app", "[dependencies]\ngreeter = " + value + "\n"))
+        assert(reason.contains(message), reason)
+      }
+      foreach good in ["https://github.com/a/b.git", "ssh://git@h:22/a/b", "git@github.com:a/b.git"] {
+        assertEquals(load(head("app", "[dependencies]\ngreeter = { git = \"" + good + "\", tag = \"v1.0.0\" }\n")).projects(),
+          [new GitDependency("greeter", good, "v1.0.0", null)])
+      }
+    }
+  }
+
+  def commit0(root: Path, tag: String): void { git(root, ["tag", tag]) }
+
+  def value(root: Path, tag: String): String = "{ git = \"" + url(root) + "\", tag = \"" + tag + "\" }"
+}
+
+new GitDependencySpec().run()

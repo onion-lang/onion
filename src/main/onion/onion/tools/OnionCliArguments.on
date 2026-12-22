@@ -16,8 +16,8 @@ record TestArguments(verbose: Boolean, report: Path?, names: List[String])
 /** `onion package`'s arguments: `-o <file.jar>` (null when absent). */
 record PackageArguments(output: Path?)
 
-/** `onion add`'s arguments: a Maven coordinate, or the directory of another project. */
-record AddArguments(coordinate: String?, path: Path?)
+/** `onion add`'s arguments: a Maven coordinate, the directory of another project, or a git URL with a tag or a commit. */
+record AddArguments(coordinate: String?, path: Path?, git: String?, tag: String?, rev: String?)
 
 /**
  * The argument checks of the `onion` launcher's subcommands, and its usage text. Each parse
@@ -34,6 +34,7 @@ public:
     "  onion test [--verbose] [--report-xml <path>] [<name>...]\n" +
     "  onion add <group:artifact[:version]>\n" +
     "  onion add --path <dir>\n" +
+    "  onion add --git <url> [--tag <tag> | --rev <commit>]\n" +
     "  onion package [-o <file.jar>]\n" +
     "  onion clean\n" +
     "  onion doc [-d <dir>] [<source.on>...]\n" +
@@ -100,9 +101,14 @@ public:
   }
 
   static def add(args: String[]): AddArguments? {
-    if args.length == 1 && !args[0].startsWith("-") { return new AddArguments(args[0], null) }
+    if args.length == 1 && !args[0].startsWith("-") { return new AddArguments(args[0], null, null, null, null) }
     if args.length == 2 && args[0] == "--path" && !args[1].isEmpty() {
-      return new AddArguments(null, Paths::get(args[1], new String[0]))
+      return new AddArguments(null, Paths::get(args[1], new String[0]), null, null, null)
+    }
+    if args.length >= 2 && args[0] == "--git" && !args[1].isEmpty() {
+      if args.length == 2 { return new AddArguments(null, null, args[1], null, null) }
+      if args.length == 4 && args[2] == "--tag" { return new AddArguments(null, null, args[1], args[3], null) }
+      if args.length == 4 && args[2] == "--rev" { return new AddArguments(null, null, args[1], null, args[3]) }
     }
     return null
   }

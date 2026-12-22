@@ -3286,6 +3286,45 @@ db.close()
 - When every connection stays in use for 30 seconds, the call fails.
 - Without a size, `Db::pool(url)` and `Db::pool(url, user, password)` hold at most 10.
 
+### Schema migrations
+
+`migrate` runs the SQL files a database has not had yet, and records them. Call it when the program
+starts:
+
+```text
+migrations/001_users.sql
+migrations/002_add_email.sql
+```
+
+```onion
+foreach name in db.migrate("migrations") { Log::info("applied " + name) }
+```
+
+- **A file's name** is a number, `_` and a description. The number sets the order; `2_` runs before
+  `10_`. A date and time works too: `20261222093000_users.sql`.
+- **Each file runs once.** The table `onion_migrations` has what ran, and when.
+- **An applied file must not change.** A changed one is an error, and so is a new one numbered below
+  one that ran. In both cases nothing runs. Write a new file for a new change.
+- **Each file is one transaction.** When a statement fails, the error names the file and the line,
+  and PostgreSQL and SQLite undo the whole file. MySQL, MariaDB and H2 cannot undo a schema change:
+  keep one change in a file there.
+- **Several servers may start at once** on PostgreSQL, MySQL, MariaDB or SQLite. One runs the files,
+  and the others wait.
+- **A statement that refuses a transaction**, such as PostgreSQL's `CREATE INDEX CONCURRENTLY`, goes
+  into a file of its own with the line `-- onion:no-transaction`.
+- **For a program in one jar**, give the scripts themselves:
+
+```onion
+db.migrate([
+  "001_users": "CREATE TABLE users (id INT PRIMARY KEY, name VARCHAR(64))",
+  "002_add_email": "ALTER TABLE users ADD COLUMN email VARCHAR(255)"
+])
+```
+
+There is no undo. To take a change back, write a migration that reverses it.
+
+### One type for both
+
 `Db.Session` is the interface of both `Conn` and `Pool`: take a `Db.Session` in a class that only
 runs statements, and a test can pass a single connection.
 

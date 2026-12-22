@@ -17,8 +17,8 @@ no nginx or Caddy in front. This page lists what is missing, in the order it is 
 - [x] Load a renewed certificate without a restart.
 - [x] Redirect plain HTTP to HTTPS, and send `Strict-Transport-Security` when asked to.
 - [x] A client that is slow in the handshake holds nothing but its connection.
-- [ ] Several certificates on one port, chosen by the name asked for (SNI).
-- [ ] Get and renew certificates by itself (ACME), as Caddy does.
+- [x] Several certificates on one port, chosen by the name asked for (SNI).
+- [x] Get and renew certificates by itself (ACME), as Caddy does.
 
 ### 2. Limits for each client address
 
@@ -32,15 +32,16 @@ no nginx or Caddy in front. This page lists what is missing, in the order it is 
 
 ### 4. Bodies that do not fit in memory
 
-- [ ] Read a request's body as a stream, and write an answer as one.
-- [ ] Forms and file uploads (`multipart/form-data`).
+- [x] Read a request's body as a stream, and write an answer as one.
+- [x] Forms and file uploads (`multipart/form-data`).
 
 ### 5. HTTP/2
 
-- [ ] Over TLS, chosen by ALPN; checked with h2spec.
+- [x] Over TLS, chosen by ALPN; checked with h2spec.
 
 ### 6. Evidence
 
+- [x] A thousand connections on one core: virtual threads on Java 24 and later.
 - [ ] A comparison of speed with a known server, repeatable by a script in the repository.
 - [ ] A run of several hours under load, watching memory, threads and connections.
 - [ ] Checks against the HTTP/1.1 and WebSocket standards by tools others wrote.

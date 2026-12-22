@@ -2800,7 +2800,51 @@ files, handlers and a `WebApi` alike. Answers under 1 KiB are sent as they are.
 | `cookie(name)`, `cookies()` | one cookie or null; all of them as a `Map` |
 
 The body is read in full before the handler runs. A body over 10 MiB is a 413 and reaches no
-handler. `server.maxBodySize(bytes)` changes the limit.
+handler. `server.maxBodySize(bytes)` changes the limit, and `server.maxBodySize("/videos", bytes)` that
+of one path.
+
+### Forms and uploads
+
+```onion
+server.maxBodySize("/photos", 100L * 1024L * 1024L)
+server.post("/photos") { req ->
+  val form = req.form()
+  val photo = form.file("photo")
+  if photo == null { throw Server::failure(422, "no photo") }
+  photo.saveTo("photos/" + newId() + ".jpg")
+  Server::text("saved " + (form.value("title") ?: "it")).withStatus(201)
+}
+```
+
+| Method | Returns |
+|---|---|
+| `form.value(name)`, `form.values(name)`, `form.names()` | the first text of a field or null; all of them; the fields' names |
+| `form.file(name)`, `form.files(name)` | the first file of a field or null; all of them |
+| `upload.saveTo(path)` | nothing; writes a new file |
+| `upload.open()`, `upload.bytes()`, `upload.size()` | the content as a stream or in memory; its length |
+| `upload.fileName()`, `upload.contentType()` | what the client says. Do not trust either |
+
+- `req.form()` reads `multipart/form-data` and `application/x-www-form-urlencoded`. Anything else is a 415.
+- **A long body does not fill the memory.** Over 1 MiB it waits in a temporary file, which is deleted
+  once the request is answered. The files of all requests take at most half of the free disk space.
+- `req.open()` reads any body as a stream, and `req.size()` is its length.
+- Save an upload under a name you chose. The client's name may be anything.
+
+### Long answers
+
+`Server::stream` writes a body bit by bit, so it never has to fit in memory:
+
+```onion
+server.get("/numbers.csv") { req ->
+  Server::stream("text/csv") { out ->
+    foreach i in 1..1000000 { out.write((i + "\n").getBytes("UTF-8")) }
+  }
+}
+```
+
+- It is written after the handler returned, so a slow client takes no handler's turn.
+- If it throws, the connection is cut. The client can then tell that the body is not whole.
+- `out.flush()` sends what there is so far.
 
 ### Stopping
 
@@ -2824,10 +2868,34 @@ server.strictTransport(300L)     // tells browsers to use HTTPS only
 - **A renewed certificate needs no restart.** The files are looked at every minute. While the new
   ones cannot be read, the old certificate stays, and the log says why.
 - It speaks TLS 1.3, and TLS 1.2 with ciphers that have forward secrecy.
+- **Browsers use HTTP/2 by themselves**, and nothing changes for your handlers. One connection carries up to 100
+  requests at once. `server.http2(false)` turns it off. WebSockets, and plain HTTP, stay on HTTP/1.1.
 - `redirectHttp` returns the listener on the other port, which stops with the server.
 - `strictTransport(seconds)` cannot be taken back until the time is over. Start with a short one.
 - `req.isSecure()` tells whether the client used HTTPS, and `Sessions` then marks its cookie `Secure`.
 - `metrics()` has `tls_certificate_expires_timestamp_seconds`, to be warned before it ends.
+- Several names: `Server::certificate(...) + Server::certificate(...)`. Each client gets the certificate
+  for the name it asks for, and the first one if there is none.
+
+### Certificates from Let's Encrypt
+
+```onion
+val server = Server::startHttps(443, Server::letsEncrypt("you@example.com", ["example.com"], "certificates"))
+server.redirectHttp(80)          // needed: Let's Encrypt looks here for the proof
+```
+
+The server gets the certificate by itself, and renews it when a third of its time is left.
+
+- The names must already lead to this machine, and port 80 must be open to the internet.
+- Until the first certificate is there, some seconds as a rule, HTTPS connections are refused.
+- **Keep the directory**, here `certificates`, from one deployment to the next. It holds the account's
+  key and the certificate, and Let's Encrypt limits how many it gives for the same names in a week.
+- When it fails, the log says why. It tries again after 15 minutes, then less and less often.
+- A name with a star (`*.example.com`) is refused: port 80 cannot prove it.
+- Calling this accepts the terms of Let's Encrypt.
+- `Server::acme(directoryUrl, email, names, directory)` uses another authority. Try yours first with
+  Let's Encrypt's staging one, `https://acme-staging-v02.api.letsencrypt.org/directory`.
+- With several servers behind one name, get the certificate elsewhere, and use `Server::certificate`.
 
 ### Access log
 
@@ -2884,6 +2952,8 @@ Files are `(file)`, the pages of `spa` `(app)`, `handleAll` `(other)`, and every
 
 - Raise `maxConcurrent` when handlers mostly wait for a database or another service.
 - A slow client holds a connection, but never a handler's turn.
+- **On Java 24 or later, thousands of connections at once cost little:** they get virtual threads. Handlers still run on
+  ordinary ones, so a long calculation holds up nobody.
 - A client is an IPv4 address, or an IPv6 /64 network. An office or a phone network may share one
   address, so leave some room.
 - After `server.behindProxy(true)`, connections are not counted by client, and `limitRequests` goes
@@ -3061,7 +3131,7 @@ Threads, and the pieces needed to use them safely. `Future` could already run on
 the current thread, but there was no way to bound how many run at once, to share a counter
 between them, to hold a lock, or to hand work from one to another.
 
-Virtual threads are deliberately absent: they need Java 21, and Onion targets 17.
+`Concurrent` has no virtual threads on purpose: they need Java 21, and Onion targets 17.
 
 ### Pool
 

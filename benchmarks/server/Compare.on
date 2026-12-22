@@ -1,0 +1,172 @@
+/**
+ * Compares the speed of `Server` with nginx and with Go's net/http, on this machine.
+ *
+ *   onion benchmarks/server/Compare.on --seconds 5 --rounds 3
+ *
+ * Run it from the root of the checkout, on Linux, on a machine that does nothing else. It needs
+ * `wrk` and `nginx`; without `go`, that column is left out. All servers get the same half of
+ * the processors, and `wrk` gets the other half. Prints a table in Markdown.
+ */
+import {
+  java.net.ServerSocket
+  java.net.Socket
+  java.nio.file.Path
+  java.util.Locale
+  java.util.concurrent.TimeUnit
+  java.nio.file.Files as JFiles
+}
+
+/** A server to measure. What it cannot do is left out of the table. */
+record Contender(name: String, port: Int, process: Process, echoes: Boolean)
+
+/** One kind of traffic. */
+record Traffic(name: String, connections: Int, path: String, extra: List[String], posts: Boolean)
+
+/** What one run of wrk found: requests a second, the 50th and 99th percentile in ms, failures. */
+record Measured(rate: Double, middle: Double, slow: Double, failures: Long)
+
+def has(command: String): Boolean = Proc::capture("sh", "-c", "command -v " + command).succeeded()
+
+def freePort(): Int { try (val s = new ServerSocket(0)) { return s.getLocalPort() } }
+
+def start(command: List[String], log: Path): Process {
+  val builder = new ProcessBuilder(command)
+  builder.redirectErrorStream(true).redirectOutput(log.toFile())
+  return builder.start()
+}
+
+def awaitPort(name: String, port: Int, process: Process, log: Path): void {
+  foreach i in 1..300 {
+    if !process.isAlive() { break }
+    try { new Socket("127.0.0.1", port).close(); return } catch e: java.io.IOException { Thread::sleep(100L) }
+  }
+  throw new IllegalStateException(name + " did not start:\n" + JFiles::readString(log))
+}
+
+def nginxConfig(port: Int, workers: Int, dir: Path): String = """
+worker_processes #{workers};
+daemon off;
+pid #{dir}/nginx.pid;
+error_log stderr;
+events { worker_connections 4096; }
+http {
+  access_log off;
+  include /etc/nginx/mime.types;
+  sendfile on;
+  tcp_nopush on;
+  keepalive_requests 1000000000;
+  client_body_temp_path #{dir}/body; proxy_temp_path #{dir}/proxy;
+  fastcgi_temp_path #{dir}/fastcgi; uwsgi_temp_path #{dir}/uwsgi; scgi_temp_path #{dir}/scgi;
+  server {
+    listen 127.0.0.1:#{port} backlog=4096;
+    location = /hello { default_type "text/plain; charset=utf-8"; return 200 "Hello, World!"; }
+    location /users/ { default_type "application/json; charset=utf-8"; return 200 '{"id":7,"name":"onion"}'; }
+    location /files/ { alias #{dir}/www/; }
+  }
+}
+"""
+
+/** wrk writes `1.40ms`, `931.00us` or `1.33s`. */
+def millis(text: String): Double =
+  if text.endsWith("us") { text.replace("us", "").toDouble() / 1000.0 }
+  else if text.endsWith("ms") { text.replace("ms", "").toDouble() }
+  else if text.endsWith("m") { text.replace("m", "").toDouble() * 60000.0 }
+  else { text.replace("s", "").toDouble() * 1000.0 }
+
+def found(output: String, pattern: java.util.regex.Pattern): String? {
+  val m = pattern.matcher(output)
+  return if m.find() { m.group(1) } else { null }
+}
+
+def measure(pin: List[String], to: Contender, traffic: Traffic, seconds: Int, posting: Path): Measured {
+  val command = pin + ["wrk", "-t2", "-c" + traffic.connections(), "-d" + seconds + "s", "--latency"] + traffic.extra() +
+    (if traffic.posts() { ["-s", posting.toString()] } else { [] }) + ["http://127.0.0.1:" + to.port() + traffic.path()]
+  val output = Proc::run(command)
+  val rate = found(output, re"Requests/sec:\s+([\d.]+)")
+  val middle = found(output, re"50%\s+(\S+)")
+  val slow = found(output, re"99%\s+(\S+)")
+  if rate == null || middle == null || slow == null { throw new IllegalStateException("wrk said:\n" + output) }
+  var failures = (found(output, re"Non-2xx or 3xx responses: (\d+)") ?: "0").toLong()
+  val errors = re"(?:connect|read|write|timeout) (\d+)".matcher(output)
+  while errors.find() { failures += errors.group(1).toLong() }
+  return new Measured(rate.toDouble(), millis(middle), millis(slow), failures)
+}
+
+def median(xs: List[Double]): Double = xs.sort()[xs.size / 2]
+
+def main(seconds: Int = 5, rounds: Int = 3): void {
+  foreach needed in ["wrk", "nginx", "taskset"] {
+    if !has(needed) { throw new IllegalStateException("Compare: " + needed + " is not installed") }
+  }
+  val processors = Runtime::getRuntime().availableProcessors()
+  if processors < 2 { throw new IllegalStateException("Compare: needs two processors, one side each") }
+  val half = processors / 2
+  val serving = ["taskset", "-c", "0-" + (half - 1)]
+  val asking = ["taskset", "-c", half + "-" + (processors - 1)]
+  val dir = JFiles::createTempDirectory("onion-compare")
+  // nginx answers from a process of another user, which must be able to read the file.
+  JFiles::setPosixFilePermissions(dir, java.nio.file.attribute.PosixFilePermissions::fromString("rwxr-xr-x"))
+  JFiles::createDirectory(dir.resolve("www"))
+  val content = new Byte[100 * 1024]
+  new java.util.Random(1L).nextBytes(content)
+  JFiles::write(dir.resolve("www/100k.bin"), content)
+  val posting = dir.resolve("post.lua")
+  JFiles::writeString(posting, "wrk.method = 'POST'\nwrk.body = string.rep('onion', 200)\nwrk.headers['Content-Type'] = 'text/plain'\n")
+
+  val contenders: List[Contender] = []
+  try {
+    val ours = freePort()
+    contenders.add(new Contender("Onion", ours, start(serving +
+      ["onion", "benchmarks/server/Subject.on", "" + ours, dir.resolve("www").toString()], dir.resolve("onion.log")), true))
+    val theirs = freePort()
+    JFiles::writeString(dir.resolve("nginx.conf"), nginxConfig(theirs, half, dir))
+    contenders.add(new Contender("nginx", theirs, start(serving +
+      ["nginx", "-c", dir.resolve("nginx.conf").toString()], dir.resolve("nginx.log")), false))
+    if has("go") {
+      val go = freePort()
+      Proc::run("go", "build", "-o", dir.resolve("peer").toString(), "benchmarks/server/peer.go")
+      contenders.add(new Contender("Go net/http", go, start(serving +
+        [dir.resolve("peer").toString(), "" + go, dir.resolve("www").toString()], dir.resolve("go.log")), true))
+    }
+    foreach c in contenders {
+      awaitPort(c.name(), c.port(), c.process(), dir.resolve(c.name().split(" ")[0].toLowerCase() + ".log"))
+    }
+
+    val kinds = [
+      new Traffic("13 bytes of text", 64, "/hello", [], false),
+      new Traffic("JSON, id from the path", 64, "/users/7", [], false),
+      new Traffic("POST of 1000 bytes, echoed", 64, "/echo", [], true),
+      new Traffic("file of 100 KiB", 64, "/files/100k.bin", [], false),
+      new Traffic("a new connection each time", 64, "/hello", ["-H", "Connection: close"], false),
+      new Traffic("1000 connections", 1000, "/hello", [], false)
+    ]
+    println("#{half} processors for the server, #{processors - half} for wrk; median of #{rounds} runs of #{seconds} s")
+    println("")
+    println("| Traffic | Server | Requests/s | of nginx | Median ms | 99% ms | Failures |")
+    println("|---|---|--:|--:|--:|--:|--:|")
+    foreach kind in kinds {
+      val able = contenders.filter { c -> c.echoes() || !kind.posts() }
+      // The JIT compiles what is used often, so nobody is measured cold.
+      foreach c in able { measure(asking, c, kind, 3, posting) }
+      val results: Map[String, List[Measured]] = [:]
+      foreach round in 1..rounds { // in turns, so a change in the machine hits everybody
+        foreach c in able {
+          if !results.containsKey(c.name()) { results[c.name()] = [] }
+          results[c.name()].add(measure(asking, c, kind, seconds, posting))
+        }
+      }
+      val best = if kind.posts() { 0.0 } else { median(results["nginx"].map { m -> m.rate() }) }
+      foreach (name, runs) in results {
+        val rate = median(runs.map { m -> m.rate() })
+        println(String::format(Locale::ROOT, "| %s | %s | %,.0f | %s | %.2f | %.2f | %d |", kind.name(), name, rate,
+          if kind.posts() { "" } else { Math::round(100.0 * rate / best) + "%" },
+          median(runs.map { m -> m.middle() }), median(runs.map { m -> m.slow() }), runs.map { m -> m.failures() }.fold(0L) { a, b -> a + b }))
+      }
+    }
+  } finally {
+    foreach c in contenders {
+      c.process().destroy()
+      if !c.process().waitFor(10L, TimeUnit::SECONDS) { c.process().destroyForcibly() }
+    }
+  }
+}

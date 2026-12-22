@@ -9,7 +9,7 @@ import {
   java.nio.file.Path
   java.security.GeneralSecurityException
   java.security.KeyFactory
-  java.security.KeyStore
+  java.security.Principal
   java.security.PrivateKey
   java.security.PublicKey
   java.security.Signature
@@ -20,23 +20,31 @@ import {
   java.util.Base64
   java.util.List
   java.util.regex.Pattern
-  javax.net.ssl.KeyManagerFactory
+  java.util.concurrent.ConcurrentHashMap
+  java.util.concurrent.atomic.AtomicLong
+  javax.net.ssl.ExtendedSSLSession
+  javax.net.ssl.KeyManager
+  javax.net.ssl.SNIHostName
+  javax.net.ssl.SNIServerName
   javax.net.ssl.SSLContext
   javax.net.ssl.SSLSocket
+  javax.net.ssl.X509ExtendedKeyManager
   java.nio.file.Files as JFiles
-  java.security.cert.Certificate as JCertificate
 }
 
 /** What HTTPS needs around a connection: PEM files, and TLS as it should be spoken today. */
 internal final class HttpTls {
   static val PEM: Pattern = re"-----BEGIN ([A-Z0-9 ]+)-----([^-]*)-----END \1-----"
 
-  val chain: List[X509Certificate]
-  val context: SSLContext
+  static val COUNT: AtomicLong = new AtomicLong()
 
-  internal def this(chain: List[X509Certificate], context: SSLContext) {
+  internal val chain: List[X509Certificate]
+  internal val key: PrivateKey
+  internal val alias: String = "" + COUNT.incrementAndGet()
+
+  internal def this(chain: List[X509Certificate], key: PrivateKey) {
     this.chain = chain
-    this.context = context
+    this.key = key
   }
 
 public:
@@ -57,20 +65,147 @@ public:
       throw new IllegalArgumentException("Server::certificate: cannot read " + chainFile + " (" + e.getMessage() + ")", e)
     }
     if chain.isEmpty() { throw new IllegalArgumentException("Server::certificate: no certificate in " + chainFile) }
-    val key = keyOf(keyFile, chain[0].getPublicKey())
-    return new HttpTls(chain, contextOf(key, chain))
+    return new HttpTls(chain, keyOf(keyFile, chain[0].getPublicKey()))
+  }
+
+  /** Whether the certificate is for this host name. */
+  internal def names(host: String): Boolean {
+    val all: java.util.Collection[List[?]]? = leaf().getSubjectAlternativeNames()
+    if all == null { return false }
+    foreach one: List[?] in all {
+      if (one.get(0) as Object) != (2 as Object) { continue } // 2: a DNS name
+      val name = ("" + one.get(1)).toLowerCase(java.util.Locale::ROOT)
+      if name == host { return true }
+      // A star stands for one label: *.example.com is www.example.com, but not a.b.example.com.
+      val dot = host.indexOf(".")
+      if name.startsWith("*.") && dot > 0 && host.substring(dot) == name.substring(1) { return true }
+    }
+    return false
   }
 
   /** The connection with TLS on it, before the handshake. */
-  internal def over(client: Socket): SSLSocket throws IOException {
+  internal static def over(context: SSLContext, client: Socket, two: Boolean): SSLSocket throws IOException {
     val secure = context.getSocketFactory().createSocket(client, null as java.io.InputStream, true) as SSLSocket
     val settings = secure.getSSLParameters()
     settings.setProtocols(toArray(["TLSv1.3", "TLSv1.2"]))
     settings.setCipherSuites(toArray(settings.getCipherSuites().toList.filter { suite -> isModern(suite) }))
     settings.setUseCipherSuitesOrder(true)
-    settings.setApplicationProtocols(toArray(["http/1.1"]))
+    settings.setApplicationProtocols(toArray(if two { ["h2", "http/1.1"] } else { ["http/1.1"] }))
     secure.setSSLParameters(settings)
     return secure
+  }
+
+  /** TLS with whatever certificates `current` gives at the time of each handshake. */
+  internal static def contextOf(current: () -> List[HttpTls]): SSLContext {
+    // Else a client of TLS 1.2 may ask for a new handshake as often as it likes, each costly.
+    val renegotiation = "jdk.tls.rejectClientInitiatedRenegotiation"
+    if System::getProperty(renegotiation) == null { System::setProperty(renegotiation, "true") }
+    val context = SSLContext::getInstance("TLS")
+    val keys = new KeyManager[1]
+    keys[0] = new Keys(current)
+    context.init(keys, null, null)
+    return context
+  }
+
+  /** Chooses the certificate by the name the client asks for (SNI). */
+  internal final class Keys extends X509ExtendedKeyManager {
+    val current: () -> List[HttpTls]
+    // The JDK asks for the chain and the key later, when a renewal may have come between.
+    val chosen: ConcurrentHashMap[String, HttpTls] = new ConcurrentHashMap[String, HttpTls]()
+
+    internal def this(current: () -> List[HttpTls]) { this.current = current }
+
+  public:
+    override def chooseServerAlias(keyType: String, issuers: Principal[], socket: Socket): String {
+      val all = current()
+      if all.isEmpty() { return null }
+      val host = hostOf(socket)
+      var fitting = if host == null { [all[0]] } else { all.filter { one -> one.names(host) } }
+      if fitting.isEmpty() { fitting = [all[0]] }
+      foreach one: HttpTls in fitting {
+        if one.leaf().getPublicKey().getAlgorithm() == keyType {
+          chosen.put(one.alias, one)
+          return one.alias
+        }
+      }
+      return null // the JDK asks again for another type of key
+    }
+
+    override def getCertificateChain(alias: String): X509Certificate[] {
+      val one: HttpTls? = chosen.get(alias)
+      return if one == null { null } else { one.chain.toArray(new X509Certificate[0]) }
+    }
+
+    override def getPrivateKey(alias: String): PrivateKey {
+      val one: HttpTls? = chosen.get(alias)
+      return if one == null { null } else { one.key }
+    }
+
+    override def getServerAliases(keyType: String, issuers: Principal[]): String[] = null
+    override def getClientAliases(keyType: String, issuers: Principal[]): String[] = null
+    override def chooseClientAlias(keyType: String[], issuers: Principal[], socket: Socket): String = null
+
+  private:
+    static def hostOf(socket: Socket): String? {
+      if !(socket is SSLSocket) { return null }
+      val session: Object? = (socket as SSLSocket).getHandshakeSession()
+      if session == null || !(session is ExtendedSSLSession) { return null }
+      foreach name: SNIServerName in (session as ExtendedSSLSession).getRequestedServerNames() {
+        if name is SNIHostName { return (name as SNIHostName).getAsciiName().toLowerCase(java.util.Locale::ROOT) }
+      }
+      return null
+    }
+  }
+
+  /** Where a certificate comes from, now and when it is renewed. */
+  internal interface Source {
+    /** The certificate of now, or null while there is none. */
+    def current(): HttpTls?
+
+    /** Looks for a newer one. */
+    def refresh(): void
+  }
+
+  /** A pair of PEM files, which something else renews. */
+  internal final class Files conforms Source {
+    val chainFile: Path
+    val keyFile: Path
+    volatile var pair: HttpTls
+    var stamp: String // under the lock of this
+    volatile var looked: Long = System::nanoTime()
+
+    internal def this(chainFile: Path, keyFile: Path) {
+      this.chainFile = chainFile
+      this.keyFile = keyFile
+      this.stamp = stampOf()
+      this.pair = HttpTls::load(chainFile, keyFile)
+    }
+
+  public:
+    def current(): HttpTls? {
+      if System::nanoTime() - looked > 60000000000L { refresh() }
+      return pair
+    }
+
+    synchronized def refresh(): void {
+      looked = System::nanoTime()
+      try {
+        val now = stampOf()
+        if now == stamp { return }
+        // Both files change, one after the other: until they fit, the old pair stays.
+        this.pair = HttpTls::load(chainFile, keyFile)
+        this.stamp = now
+        Log::info("certificate renewed", ["file": chainFile.toString(), "until": pair.leaf().getNotAfter().toInstant().toString()])
+      } catch e: Exception {
+        Log::warn("certificate not renewed", ["file": chainFile.toString(), "reason": "" + e.getMessage()])
+      }
+    }
+
+    override def toString(): String = chainFile.toString()
+
+  private:
+    def stampOf(): String throws IOException =
+      JFiles::getLastModifiedTime(chainFile) + " " + JFiles::size(chainFile) + " " + JFiles::getLastModifiedTime(keyFile) + " " + JFiles::size(keyFile)
   }
 
 private:
@@ -80,21 +215,6 @@ private:
       (suite.startsWith("TLS_ECDHE_") && (suite.contains("_GCM_") || suite.contains("_CHACHA20_")))
 
   static def toArray(texts: List[String]): String[] = texts.toArray(new String[0])
-
-  static def contextOf(key: PrivateKey, chain: List[X509Certificate]): SSLContext {
-    // Else a client of TLS 1.2 may ask for a new handshake as often as it likes, each costly.
-    val renegotiation = "jdk.tls.rejectClientInitiatedRenegotiation"
-    if System::getProperty(renegotiation) == null { System::setProperty(renegotiation, "true") }
-    val none = new Char[0]
-    val store = KeyStore::getInstance("PKCS12")
-    store.load(null as java.io.InputStream, none)
-    store.setKeyEntry("server", key, none, chain.toArray(new JCertificate[0]) as JCertificate[])
-    val keys = KeyManagerFactory::getInstance(KeyManagerFactory::getDefaultAlgorithm())
-    keys.init(store, none)
-    val context = SSLContext::getInstance("TLS")
-    context.init(keys.getKeyManagers(), null, null)
-    return context
-  }
 
   /** The parts of a PEM file: what each is, and its bytes. */
   static def blocks(file: Path): List[java.util.Map.Entry[String, Byte[]]] throws IOException {
@@ -143,7 +263,7 @@ private:
     return der(0x30, inner.toByteArray())
   }
 
-  static def der(tag: Int, content: Byte[]): Byte[] {
+  internal static def der(tag: Int, content: Byte[]): Byte[] {
     val out = new ByteArrayOutputStream()
     out.write(tag)
     val n = content.length

@@ -60,7 +60,7 @@ public:
   /** What a handler receives. */
   final class Request {
     internal val exchange: HttpWire.Exchange
-    val content: Byte[]
+    val content: HttpBody
     val captured: Map[String, String]
     /** Cookies a handler asked for while it ran; whatever it answers carries them. */
     internal val pending: List[Cookie]
@@ -68,17 +68,17 @@ public:
     /** Whether a page of another origin that sent this was let in by `WebApi.allowOrigin`. */
     internal var trusted: Boolean = false
 
-    internal def this(exchange: HttpWire.Exchange, content: Byte[], captured: Map[String, String]):
+    internal def this(exchange: HttpWire.Exchange, content: HttpBody, captured: Map[String, String]):
       this(exchange, content, captured, new ArrayList[Cookie]()) { }
 
-    def this(exchange: HttpWire.Exchange, content: Byte[], captured: Map[String, String], pending: List[Cookie]) {
+    def this(exchange: HttpWire.Exchange, content: HttpBody, captured: Map[String, String], pending: List[Cookie]) {
       this.exchange = exchange
       this.content = content
       this.captured = captured
       this.pending = pending
     }
 
-    static def decode(value: String): String = URLDecoder::decode(value, StandardCharsets::UTF_8)
+    internal static def decode(value: String): String = URLDecoder::decode(value, StandardCharsets::UTF_8)
 
   public:
     def method(): String = exchange.getRequestMethod()
@@ -125,10 +125,34 @@ public:
     def setCookie(cookie: Cookie): void { pending.add(cookie) }
 
     /** The body as UTF-8 text, read in full before the handler runs. */
-    def body(): String = new String(content, StandardCharsets::UTF_8)
+    def body(): String = new String(content.bytes(), StandardCharsets::UTF_8)
 
     /** The body as it was sent, for an upload that is not text. */
-    def bytes(): Byte[] = content.clone() as Byte[]
+    def bytes(): Byte[] = content.bytes().clone() as Byte[]
+
+    /** How long the body is, in bytes. */
+    def size(): Long = content.size()
+
+    /**
+     * The body as a stream, which keeps nothing of it in memory. It has arrived in full: a body
+     * over 1 MiB waits in a temporary file, which is gone once the request is answered.
+     */
+    def open(): InputStream throws IOException = content.open()
+
+    /**
+     * The fields and files of an HTML form or a browser's `FormData`:
+     *
+     *   server.post("/photos") { req ->
+     *     val form = req.form()
+     *     val photo = form.file("photo")
+     *     if photo == null { throw Server::failure(422, "no photo") }
+     *     photo.saveTo("photos/" + newId() + ".jpg")
+     *     Server::text("saved " + (form.value("title") ?: "it")).withStatus(201)
+     *   }
+     *
+     * Anything that is no form is answered with 415, and a malformed one with 400.
+     */
+    def form(): Form = Form::of(header("Content-Type"), content)
 
     /** One cookie, or null when the client did not send it. */
     def cookie(name: String): String? = cookies().get(name)
@@ -219,6 +243,107 @@ public:
     internal def isUpgrade(): Boolean = exchange.asks("Upgrade", "websocket")
 
     override def toString(): String = "Server.Request(#{method()} #{path()})"
+  }
+
+  /** What a form sent. Made by `Request.form`. */
+  final class Form {
+    val texts: Map[String, List[String]] = new LinkedHashMap[String, List[String]]()
+    val uploads: Map[String, List[Upload]] = new LinkedHashMap[String, List[Upload]]()
+
+    static val MAX_TEXT: Long = 1024L * 1024L
+
+    def this { }
+
+    internal static def of(header: String?, body: HttpBody): Form {
+      val media = (header ?: "").trim()
+      val kind = media.toLowerCase(java.util.Locale::ROOT)
+      val form = new Form()
+      if kind.startsWith("application/x-www-form-urlencoded") {
+        if body.size() > MAX_TEXT { throw Server::failure(413, "the form is too long") }
+        try {
+          foreach pair in new String(body.bytes(), StandardCharsets::UTF_8).split("&") {
+            if pair.isEmpty() { continue }
+            val equals = pair.indexOf("=")
+            form.add(Request::decode(if equals < 0 { pair } else { pair.substring(0, equals) }),
+              if equals < 0 { "" } else { Request::decode(pair.substring(equals + 1)) })
+          }
+        } catch e: IllegalArgumentException { throw Server::failure(400, "the form is malformed") }
+        return form
+      }
+      if !kind.startsWith("multipart/form-data") { throw Server::failure(415, "expected a form") }
+      val boundary = HttpBody.Parts::attribute(media, "boundary")
+      if boundary == null || !boundary.matches("[0-9A-Za-z'()+_,./:=? -]{1,70}") { throw Server::failure(400, "the form is malformed: no boundary") }
+      var left = MAX_TEXT
+      try (val in = body.open()) {
+        foreach part: HttpBody.Part in new HttpBody.Parts(in, boundary).all() {
+          val upload = new Upload(body, part)
+          if part.fileName == null {
+            left -= part.length
+            if left < 0L { throw Server::failure(413, "the form's texts are too long") }
+            form.add(part.name, new String(upload.bytes(), StandardCharsets::UTF_8))
+          } else if !(part.fileName!!.isEmpty() && part.length == 0L) { // a file field left empty
+            form.uploads.computeIfAbsent(part.name, (k) -> new ArrayList[Upload]()).add(upload)
+          }
+        }
+      }
+      return form
+    }
+
+    def add(name: String, value: String): void { texts.computeIfAbsent(name, (k) -> new ArrayList[String]()).add(value) }
+
+  public:
+    /** The first text of a field, or null when it was not sent. */
+    def value(name: String): String? = if texts.containsKey(name) { texts.get(name)[0] } else { null }
+
+    /** Every text of a field that may be sent several times, such as a group of checkboxes. */
+    def values(name: String): List[String] = if texts.containsKey(name) { texts.get(name) } else { new ArrayList[String]() }
+
+    /** The names of the fields with a text, in the order sent. */
+    def names(): List[String] = new ArrayList[String](texts.keySet())
+
+    /** The first file of a field, or null when none was chosen. */
+    def file(name: String): Upload? = if uploads.containsKey(name) { uploads.get(name)[0] } else { null }
+
+    /** Every file of a field, for `<input type="file" multiple>`. */
+    def files(name: String): List[Upload] = if uploads.containsKey(name) { uploads.get(name) } else { new ArrayList[Upload]() }
+  }
+
+  /** A file a form sent. It is there until the request is answered; `saveTo` keeps it. */
+  final class Upload {
+    val whole: HttpBody
+    val part: HttpBody.Part
+
+    internal def this(whole: HttpBody, part: HttpBody.Part) {
+      this.whole = whole
+      this.part = part
+    }
+
+  public:
+    /**
+     * The name the client gives it, without any directory; "" if it gives none. It may be any
+     * text and may belong to another file of yours, so show it, but save under a name you chose.
+     */
+    def fileName(): String {
+      val name = part.fileName ?: ""
+      val bare = name.substring(Math::max(name.lastIndexOf("/"), name.lastIndexOf("\\")) + 1).replaceAll("\\p{Cntrl}", "")
+      return if bare == "." || bare == ".." { "" } else { bare }
+    }
+
+    /** What the client says it holds, such as `image/png`. Nobody has checked. */
+    def contentType(): String = part.mediaType
+
+    def size(): Long = part.length
+
+    /** The content as a stream. */
+    def open(): InputStream throws IOException = new HttpBody.Slice(whole, part.start, part.length)
+
+    /** The content in memory. */
+    def bytes(): Byte[] throws IOException { try (val in = open()) { return in.readAllBytes() } }
+
+    /** Writes it to a file, which must not exist yet. */
+    def saveTo(path: String): void throws IOException { try (val in = open()) { JFiles::copy(in, Path::of(path)) } }
+
+    override def toString(): String = "Server.Upload(#{fileName()}, #{size()} bytes)"
   }
 
   /**
@@ -342,6 +467,8 @@ public:
     internal val cookies: List[Cookie]
     /** Takes the connection over once the headers are out, instead of a body; null otherwise. */
     internal var stream: ((HttpWire.Exchange) -> void)? = null
+    /** Writes the body bit by bit, if its length is not known before; null otherwise. */
+    internal var writer: ((java.io.OutputStream) -> void)? = null
 
     internal def this(status: Int, content: Byte[], file: Path?, headers: Map[String, String], cookies: List[Cookie]) {
       this.status = status
@@ -414,6 +541,7 @@ public:
     def next(status: Int, headers: Map[String, String], cookies: List[Cookie]): Response {
       val response = new Response(status, content, file, headers, cookies)
       response.stream = stream
+      response.writer = writer
       return response
     }
 
@@ -777,6 +905,25 @@ public:
     return ofFile(target)
   }
 
+  /**
+   * 200 with a body that is written bit by bit, for one too long to keep in memory:
+   *
+   *   server.get("/numbers.csv") { req ->
+   *     Server::stream("text/csv") { out ->
+   *       foreach i in 1..1000000 { out.write((i + "\n").getBytes("UTF-8")) }
+   *     }
+   *   }
+   *
+   * It is written after the handler returned, so it takes no handler's turn, however slow the
+   * client. If it throws, the connection is cut, which tells the client that the body is not
+   * whole. `out.flush()` sends what there is so far.
+   */
+  static def stream(contentType: String, body: (java.io.OutputStream) -> void): Response {
+    val response = Response::of(200, new Byte[0]).withHeader("Content-Type", contentType)
+    response.writer = body
+    return response
+  }
+
   /** A cookie for `Response.withCookie`. The defaults, and how to change them, are on `Cookie`. */
   static def cookie(name: String, value: String): Cookie = Cookie::of(name, value)
 
@@ -829,52 +976,80 @@ public:
    * connection on. If the new one cannot be read, the old one stays.
    */
   static def certificate(chainFile: String, keyFile: String): Certificate throws IOException =
-    new Certificate(Path::of(chainFile), Path::of(keyFile))
+    new Certificate([new HttpTls.Files(Path::of(chainFile), Path::of(keyFile)) as HttpTls.Source])
 
-  /** What a server proves its name with. Made by `Server::certificate`. */
+  /**
+   * A certificate that the server gets by itself from Let's Encrypt, and renews:
+   *
+   *   val server = Server::startHttps(443, Server::letsEncrypt("you@example.com", ["example.com"], "certificates"))
+   *   server.redirectHttp(80)
+   *
+   * - The names must already lead to this machine, and `redirectHttp(80)` is needed: Let's
+   *   Encrypt looks there for a proof that the names are yours.
+   * - Until the first certificate is there, some seconds as a rule, HTTPS is refused.
+   * - Keep the directory from one start to the next. Let's Encrypt gives a name only a few
+   *   certificates a week.
+   * - Calling this accepts the terms of Let's Encrypt.
+   */
+  static def letsEncrypt(email: String, names: List[String], directory: String): Certificate =
+    acme("https://acme-v02.api.letsencrypt.org/directory", email, names, directory)
+
+  /** The same from another authority that speaks ACME (RFC 8555), by its directory's address. */
+  static def acme(authority: String, email: String, names: List[String], directory: String): Certificate =
+    new Certificate([new HttpAcme(authority, email, names, Path::of(directory)) as HttpTls.Source])
+
+  /** What a server proves its name with. Made by `Server::certificate` or `Server::letsEncrypt`. */
   final class Certificate {
-    val chainFile: Path
-    val keyFile: Path
-    volatile var current: HttpTls
-    var stamp: String      // under the lock of this
-    var looked: Long = System::nanoTime()
+    val sources: List[HttpTls.Source]
+    internal val context: javax.net.ssl.SSLContext
 
-    internal def this(chainFile: Path, keyFile: Path) {
-      this.chainFile = chainFile
-      this.keyFile = keyFile
-      this.stamp = stampOf()
-      this.current = HttpTls::load(chainFile, keyFile)
+    internal def this(sources: List[HttpTls.Source]) {
+      this.sources = sources
+      this.context = HttpTls::contextOf(() -> Certificate::now(sources))
+    }
+
+    static def now(sources: List[HttpTls.Source]): List[HttpTls] {
+      val out = new ArrayList[HttpTls]()
+      foreach source: HttpTls.Source in sources {
+        val one = source.current()
+        if one != null { out.add(one) }
+      }
+      return out
     }
 
   public:
-    /** When it ends, in milliseconds since 1970. */
-    def expiresAt(): Long = current.leaf().getNotAfter().getTime()
+    /**
+     * This certificate and another, for a server with several names. Each client gets the one
+     * for the name it asks for, and the first if there is none: `first + second`.
+     */
+    def plus(other: Certificate): Certificate {
+      val all = new ArrayList[HttpTls.Source](sources)
+      all.addAll(other.sources)
+      return new Certificate(all)
+    }
 
-    /** Reads the files again if they changed. A server does so by itself, once a minute. */
-    synchronized def refresh(): void {
-      looked = System::nanoTime()
-      try {
-        val now = stampOf()
-        if now == stamp { return }
-        // Both files change, one after the other: until they fit, the old pair stays.
-        this.current = HttpTls::load(chainFile, keyFile)
-        this.stamp = now
-        Log::info("certificate renewed", ["file": chainFile.toString(), "until": current.leaf().getNotAfter().toInstant().toString()])
-      } catch e: Exception {
-        Log::warn("certificate not renewed", ["file": chainFile.toString(), "reason": "" + e.getMessage()])
+    /** When the first of them ends, in milliseconds since 1970; 0 while there is none. */
+    def expiresAt(): Long {
+      var first = 0L
+      foreach one: HttpTls in now(sources) {
+        val end = one.leaf().getNotAfter().getTime()
+        if first == 0L || end < first { first = end }
       }
+      return first
     }
 
-    override def toString(): String = "Server.Certificate(" + chainFile + ")"
+    /** Reads files again if they changed. A server does so by itself, once a minute. */
+    def refresh(): void { foreach source: HttpTls.Source in sources { source.refresh() } }
 
-    internal def tls(): HttpTls {
-      if System::nanoTime() - looked > 60000000000L { refresh() }
-      return current
+    override def toString(): String = "Server.Certificate(" + String::join(", ", sources.map { one -> one.toString() }) + ")"
+
+    internal def over(client: java.net.Socket, two: Boolean): java.net.Socket = HttpTls::over(context, client, two)
+
+    internal def orders(): List[HttpAcme] {
+      val out = new ArrayList[HttpAcme]()
+      foreach source: HttpTls.Source in sources { if source is HttpAcme { out.add(source as HttpAcme) } }
+      return out
     }
-
-  private:
-    def stampOf(): String throws IOException =
-      JFiles::getLastModifiedTime(chainFile) + " " + JFiles::size(chainFile) + " " + JFiles::getLastModifiedTime(keyFile) + " " + JFiles::size(keyFile)
   }
 
   internal static def bind(host: String?, port: Int, certificate: Certificate?): Instance {
@@ -883,7 +1058,7 @@ public:
     }
     val address = if host == null { new InetSocketAddress(port) } else { new InetSocketAddress(host, port) }
     try {
-      val tls: (() -> HttpTls)? = if certificate == null { null } else { () -> certificate.tls() }
+      val tls: ((java.net.Socket, Boolean) -> java.net.Socket)? = if certificate == null { null } else { (client, two) -> certificate.over(client, two) }
       return new Instance(new HttpWire(address, tls), certificate)
     } catch e: IOException {
       throw new RuntimeException("Server: could not bind " + (host ?: "*") + ":" + port +
@@ -904,6 +1079,17 @@ public:
     volatile var proxied: Boolean = false
     volatile var fallback: Handler?
     volatile var bodyLimit: Long = 10L * 1024L * 1024L
+    val bodyLimits: Map[Route, JLong] = new ConcurrentHashMap[Route, JLong]()
+    // Half of what is free now: the bodies of all clients together must not fill the disk.
+    val disk: HttpWire.Memory = new HttpWire.Memory(freeSpace() / 2L)
+
+    static val IN_MEMORY: Int = 1024 * 1024
+
+    static def freeSpace(): Long {
+      try {
+        return JFiles::getFileStore(Path::of(System::getProperty("java.io.tmpdir"))).getUsableSpace()
+      } catch e: IOException { return 0L } // no such directory: then one long body at a time, which fails with a 503
+    }
     volatile var grace: Long = 5L
     volatile var requests: RateLimit?
     volatile var logs: Boolean = false
@@ -1089,6 +1275,20 @@ public:
     }
 
     /**
+     * The same for one path, as `handle` takes it, such as where files are uploaded:
+     *
+     *   server.maxBodySize("/videos", 2L * 1024L * 1024L * 1024L)
+     *
+     * Read such a body with `Request.open` or `Request.form`, which keep it out of memory.
+     */
+    def maxBodySize(path: String, bytes: Long): Instance {
+      if bytes < 0L { throw new IllegalArgumentException("Server.maxBodySize: must not be negative, got " + bytes) }
+      if !path.startsWith("/") { throw new IllegalArgumentException("Server: a route path must start with '/', got " + path) }
+      bodyLimits.put(new Route(null, path, (req: Request) -> Server::notFound()), JLong::valueOf(bytes))
+      return this
+    }
+
+    /**
      * The most connections one client may hold open; 2500 unless set, and any number from this
      * machine itself or after `behindProxy`. 0 is no limit. One more is closed at once.
      *
@@ -1190,6 +1390,10 @@ public:
      * requests in flight are answered first.
      */
     def await(): void {
+      val proof = certificate
+      if proof != null && !proof.orders().isEmpty() && helpers.isEmpty() {
+        throw new IllegalStateException("Server.await: a certificate from an authority needs server.redirectHttp(80), where it looks for the proof")
+      }
       stopAtExit()
       try {
         Thread::currentThread().join()
@@ -1209,7 +1413,15 @@ public:
       if certificate == null { throw new IllegalStateException("Server.redirectHttp: this server has no HTTPS to send clients to") }
       val plain = Server::bind(host, port, null)
       val target = if this.port() == 443 { "" } else { ":" + this.port() }
+      val orders = certificate.orders()
       plain.handleAll { req ->
+        val asked = req.path()
+        if asked.startsWith(HttpAcme::PROOFS) {
+          foreach order: HttpAcme in orders {
+            val proof = order.proof(asked.substring(HttpAcme::PROOFS.length()))
+            if proof != null { return Server::text(proof) }
+          }
+        }
         val name = ("" + req.header("Host")).replaceFirst(":[0-9]*$", "")
         if !name.matches("[A-Za-z0-9._-]+|\\[[0-9A-Fa-f:.]+\\]") { return Server::status(400, "Bad Request") }
         val uri = req.exchange.getRequestURI()
@@ -1217,7 +1429,17 @@ public:
         Server::status(308, "").withHeader("Location", "https://" + name + target + uri.getRawPath() + (if query == null { "" } else { "?" + query }))
       }
       helpers.add(plain)
+      foreach order: HttpAcme in orders { order.begin() }
       return plain
+    }
+
+    /**
+     * Whether clients may speak HTTP/2 over HTTPS, as browsers like to. They may, unless this
+     * says no; it holds for connections made from then on.
+     */
+    def http2(on: Boolean): Instance {
+      wire.speaksTwo = on
+      return this
     }
 
     /**
@@ -1254,6 +1476,8 @@ public:
       if ended { return }
       ended = true
       foreach helper: Instance in helpers { helper.stop() }
+      val proof = certificate
+      if proof != null { foreach order: HttpAcme in proof.orders() { order.end() } }
       val until = System::nanoTime() + grace * 1000000000L
       wire.refuseMore()
       sayGoodbye()
@@ -1363,7 +1587,7 @@ public:
       var fatal: Error? = null
       val turn = wire.enter()
       try {
-        response = filtered(exchange, body)
+        wire.work(() -> { response = filtered(exchange, body!!) })
       } catch e: Throwable {
         // A handler that throws - including a VirtualMachineError such as
         // StackOverflowError or OutOfMemoryError - must not take the server down
@@ -1373,10 +1597,15 @@ public:
         reportHandlerError(exchange, e)
         if e is VirtualMachineError { fatal = e as VirtualMachineError }
       } finally { turn.release() }
+      try { deliver(exchange, response!!) } finally { body!!.discard() }
+      if fatal != null { throw fatal }
+    }
+
+    def deliver(exchange: HttpWire.Exchange, response: Response): void throws IOException {
       if wire.isStopping() { exchange.last() }
       if strict >= 0L && exchange.secure { exchange.getResponseHeaders().set("Strict-Transport-Security", "max-age=" + strict) }
       try {
-        send(exchange, response!!)
+        send(exchange, response)
       } catch e: Exception {
         // A header with a line break in it, say, or a file that is gone by now.
         if exchange.isAnswered() { throw e }
@@ -1384,7 +1613,6 @@ public:
         exchange.getResponseHeaders().clear()
         send(exchange, Server::status(500, "Internal Server Error"))
       }
-      if fatal != null { throw fatal }
     }
 
     /**
@@ -1423,7 +1651,7 @@ public:
     static def isLibraryFrame(f: StackTraceElement): Boolean = f.getClassName().startsWith("onion.")
 
     /** The filters around the routes, and the cookies asked for on the way. */
-    def filtered(exchange: HttpWire.Exchange, body: Byte[]): Response {
+    def filtered(exchange: HttpWire.Exchange, body: HttpBody): Response {
       val request = new Request(exchange, body, new LinkedHashMap[String, String]())
       request.proxied = proxied
       var chain: Handler = (req: Request) -> guarded(req)
@@ -1531,16 +1759,21 @@ public:
      * The whole body, or null when it is over the limit. Throws a 503 when the bodies that
      * are being received fill their share of the memory.
      */
-    def readBody(exchange: HttpWire.Exchange): Byte[]? throws IOException {
-      val limit = bodyLimit
+    def readBody(exchange: HttpWire.Exchange): HttpBody? throws IOException {
+      val limit = limitFor(exchange)
       val declared: String? = exchange.getRequestHeaders().getFirst("Content-Length")
       val in = exchange.getRequestBody()
       if declared == null || declared!!.trim().toLong() <= limit {
         val body = new HttpWire.Gathered(exchange.share)
         while body.size() as Long <= limit {
           val piece = in.readNBytes(HttpWire::PIECE)
-          if piece.length == 0 { return body.toBytes() }
+          if piece.length == 0 { return new HttpBody(body.toBytes()) }
           if !body.add(piece) { throw new HttpWire.BadRequest(503, "full") }
+          if body.size() >= IN_MEMORY {
+            val spilt = spill(in, body, limit)
+            if spilt != null { return spilt }
+            break
+          }
         }
         body.clear()
       }
@@ -1556,7 +1789,77 @@ public:
       return null
     }
 
+    /** The limit of the path that fits best, or the general one. */
+    def limitFor(exchange: HttpWire.Exchange): Long {
+      if bodyLimits.isEmpty() { return bodyLimit }
+      val path = Route::segments(exchange.getRequestURI().getRawPath())
+      var best: Route? = null
+      foreach route: Route in bodyLimits.keySet() {
+        if route.matches(path) && (best == null || route.beats(best!!, "GET")) { best = route }
+      }
+      return if best == null { bodyLimit } else { bodyLimits.get(best!!).longValue() }
+    }
+
+    /** Goes on receiving a long body into a file; null when it is over the limit. */
+    def spill(in: InputStream, begun: HttpWire.Gathered, limit: Long): HttpBody? throws IOException {
+      val share = new HttpWire.Share(disk)
+      var file: Path? = null
+      var kept = false
+      try {
+        try {
+          file = JFiles::createTempFile("onion-body-", ".tmp")
+        } catch e: IOException { throw noRoom(e) }
+        try (val out = new java.io.FileOutputStream(file!!.toFile())) { // not java.nio: see HttpBody.bytes
+          var piece = begun.toBytes()
+          begun.clear()
+          var size = 0L
+          while piece.length > 0 {
+            size += piece.length
+            if size > limit { return null }
+            if !share.take(piece.length as Long) { throw new HttpWire.BadRequest(503, "no room on the disk") }
+            try { out.write(piece) } catch e: IOException { throw noRoom(e) }
+            piece = in.readNBytes(HttpWire::PIECE)
+          }
+          kept = true
+          return new HttpBody(file!!, size, share)
+        }
+      } finally {
+        if !kept {
+          share.giveAll()
+          if file != null { JFiles::deleteIfExists(file!!) }
+        }
+      }
+    }
+
+    static def noRoom(e: IOException): HttpWire.BadRequest = new HttpWire.BadRequest(503, "cannot keep the body: " + e.getMessage())
+
+    /** Sends a body as it is written, in chunks. */
+    def stream(exchange: HttpWire.Exchange, response: Response, writer: (java.io.OutputStream) -> void): void throws IOException {
+      putHeaders(exchange, response)
+      if "HEAD".equalsIgnoreCase(exchange.getRequestMethod()) || response.status() == 204 || response.status() == 304 {
+        exchange.sendResponseHeaders(response.status(), -1L)
+        return
+      }
+      exchange.sendResponseHeaders(response.status(), 0L)
+      val out = exchange.getResponseBody()
+      try {
+        wire.work(() -> writer(out))
+      } catch e: IOException {
+        throw e // the client went away, as a rule
+      } catch e: Throwable {
+        reportHandlerError(exchange, e)
+        // The end is not sent, so the client can tell that something is missing.
+        throw new IOException("the body could not be written")
+      }
+      out.close()
+    }
+
     def send(exchange: HttpWire.Exchange, response: Response): void throws IOException {
+      val writer = response.writer
+      if writer != null {
+        stream(exchange, response, writer)
+        return
+      }
       val stream = response.stream
       if stream != null && !"HEAD".equalsIgnoreCase(exchange.getRequestMethod()) {
         putHeaders(exchange, response)
@@ -1672,7 +1975,7 @@ public:
 
     /** Never more than was announced, should the file be growing. */
     static def copy(body: InputStream, out: OutputStream, length: Long): void throws IOException {
-      val buffer = new Byte[HttpWire::STRIDE]
+      val buffer = new Byte[Math::min(length, HttpWire::STRIDE as Long) as Int]
       var left = length
       while left > 0L {
         val n = body.read(buffer, 0, Math::min(left, buffer.length as Long) as Int)

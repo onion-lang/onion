@@ -254,6 +254,27 @@ public:
       intercept(IllegalArgumentException::class) { Server::start("localhost", 0).graceSeconds(-1L) }
     }
 
+    test("connections may have virtual threads, but handlers never do") {
+      val before: String? = System::getProperty("onion.server.virtualThreads")
+      System::setProperty("onion.server.virtualThreads", "true") // which Java 17 has none of
+      try {
+        val server = Server::start("localhost", 0)
+        val names = java.util.concurrent.ConcurrentHashMap::newKeySet() as java.util.Set[String]
+        server.post("/echo") { req -> names.add(Thread::currentThread().getName()); Server::text(req.body()) }
+        server.get("/rows") { req -> Server::stream("text/plain") { out -> names.add(Thread::currentThread().getName()); out.write(65) } }
+        server.get("/fails") { req -> throw Server::failure(404, "no such thing") }
+        try {
+          val answer = answers(server.port(), "POST /echo HTTP/1.1\r\nHost: x\r\nContent-Length: 3\r\n\r\nabc" +
+            "GET /rows HTTP/1.1\r\nHost: x\r\n\r\nGET /fails HTTP/1.1\r\nHost: x\r\n\r\n" + LAST)
+          assertEquals(statuses(answer), ["200", "200", "404", "404"])
+          val expected = if Runtime::version().feature() >= 21 { "onion-server-handler" } else { "onion-server" }
+          assertEquals(names.toList, [expected])
+        } finally { server.stop() }
+      } finally {
+        if before == null { System::clearProperty("onion.server.virtualThreads") } else { System::setProperty("onion.server.virtualThreads", before) }
+      }
+    }
+
     test("a stop with no grace cuts a request off without answering it, every time (#3926)") {
       foreach i in 1..30 {
         val server = Server::start("localhost", 0).graceSeconds(0L)

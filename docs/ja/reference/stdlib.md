@@ -2883,7 +2883,51 @@ server.use { req, next ->
 | `cookie(name)`、`cookies()` | Cookie 1 つ（なければ null）。全 Cookie の `Map` |
 
 本文は、ハンドラを実行する前に全部読み込みます。10 MiB を超える本文には 413 を返し、ハンドラには
-渡しません。上限は `server.maxBodySize(bytes)` で変えられます。
+渡しません。上限は `server.maxBodySize(bytes)` で変えられます。1 つのパスだけなら
+`server.maxBodySize("/videos", bytes)` です。
+
+### フォームとアップロード
+
+```onion
+server.maxBodySize("/photos", 100L * 1024L * 1024L)
+server.post("/photos") { req ->
+  val form = req.form()
+  val photo = form.file("photo")
+  if photo == null { throw Server::failure(422, "no photo") }
+  photo.saveTo("photos/" + newId() + ".jpg")
+  Server::text("saved " + (form.value("title") ?: "it")).withStatus(201)
+}
+```
+
+| メソッド | 返すもの |
+|---|---|
+| `form.value(name)`、`form.values(name)`、`form.names()` | 項目の最初のテキストか null。すべてのテキスト。項目名の一覧 |
+| `form.file(name)`、`form.files(name)` | 項目の最初のファイルか null。すべてのファイル |
+| `upload.saveTo(path)` | なし。新しいファイルに書きます |
+| `upload.open()`、`upload.bytes()`、`upload.size()` | 中身のストリーム、メモリ上の中身、長さ |
+| `upload.fileName()`、`upload.contentType()` | クライアントの申告です。どちらも信用しないでください |
+
+- `req.form()` は `multipart/form-data` と `application/x-www-form-urlencoded` を読みます。ほかの形式には 415 を返します。
+- **長い本文がメモリを埋めることはありません。** 1 MiB を超える本文は一時ファイルに置き、答え終わったら
+  消します。全リクエストの合計は、ディスクの空きの半分までです。
+- `req.open()` は、どんな本文もストリームとして読みます。`req.size()` はその長さです。
+- アップロードは、自分で決めた名前で保存してください。クライアントのつけた名前には何が入るかわかりません。
+
+### 長いレスポンス
+
+`Server::stream` は本文を少しずつ書きます。全体がメモリに収まる必要はありません。
+
+```onion
+server.get("/numbers.csv") { req ->
+  Server::stream("text/csv") { out ->
+    foreach i in 1..1000000 { out.write((i + "\n").getBytes("UTF-8")) }
+  }
+}
+```
+
+- ハンドラが戻ったあとに書くので、遅いクライアントがハンドラの順番をふさぐことはありません。
+- 途中で例外が出ると、接続を切ります。クライアントは本文が欠けていると判断できます。
+- `out.flush()` は、そこまでの分をすぐに送ります。
 
 ### 停止
 
@@ -2907,11 +2951,35 @@ server.strictTransport(300L)     // HTTPS だけを使うようブラウザに�
 - **証明書を更新しても再起動は不要です。** ファイルを 1 分ごとに確認します。新しいファイルを読めない間は、
   古い証明書を使い続け、理由をログに書きます。
 - TLS 1.3 と、前方秘匿性のある暗号だけを使う TLS 1.2 に対応します。
+- **ブラウザは自動的に HTTP/2 を使います。** ハンドラの書き方は変わりません。1 本の接続で、同時に 100 件までの
+  リクエストを運べます。`server.http2(false)` で無効にできます。WebSocket と、暗号化しない HTTP は HTTP/1.1 のままです。
 - `redirectHttp` は、もう一方のポートのリスナーを返します。サーバーと一緒に止まります。
 - `strictTransport(seconds)` は、時間が過ぎるまで取り消せません。短い時間から始めてください。
 - `req.isSecure()` は、クライアントが HTTPS を使ったかどうかを返します。そのとき `Sessions` は Cookie に
   `Secure` をつけます。
 - `metrics()` の `tls_certificate_expires_timestamp_seconds` で、期限が切れる前に気づけます。
+- 名前が複数あるときは `Server::certificate(...) + Server::certificate(...)` と書きます。クライアントが求めた名前の
+  証明書を使います。該当するものがなければ、最初の証明書を使います。
+
+### Let's Encrypt の証明書
+
+```onion
+val server = Server::startHttps(443, Server::letsEncrypt("you@example.com", ["example.com"], "certificates"))
+server.redirectHttp(80)          // 必須です。Let's Encrypt がここへ確認に来ます
+```
+
+サーバーが自分で証明書を取得します。残りの期間が 3 分の 1 になると更新します。
+
+- 名前は、あらかじめこのマシンを指している必要があります。80 番ポートもインターネットに開けてください。
+- 最初の証明書が届くまで、HTTPS の接続は拒否されます。ふつうは数秒です。
+- **ディレクトリ（ここでは `certificates`）は、デプロイ後も残してください。** アカウントの鍵と証明書が入っています。
+  Let's Encrypt には、同じ名前に対して 1 週間に発行できる数の上限があります。
+- 失敗すると、理由をログに書きます。15 分後に再試行し、その後は間隔を延ばします。
+- `*.example.com` のような名前は使えません。80 番ポートでは証明できないためです。
+- 呼び出すと、Let's Encrypt の利用規約に同意したことになります。
+- `Server::acme(directoryUrl, email, names, directory)` で、別の認証局を使えます。まず Let's Encrypt の
+  ステージング環境 `https://acme-staging-v02.api.letsencrypt.org/directory` で試してください。
+- 1 つの名前を複数のサーバーで受けるときは、証明書を別の方法で取得し、`Server::certificate` を使ってください。
 
 ### アクセスログ
 
@@ -2968,6 +3036,8 @@ Server::start("localhost", 9100).get("/metrics") { req -> Server::text(server.me
 
 - ハンドラがデータベースやほかのサービスを待つことが多いなら、`maxConcurrent` を増やしてください。
 - 遅いクライアントは接続を 1 本使いますが、ハンドラの順番はふさぎません。
+- **Java 24 以降では、数千の同時接続も軽く扱えます。** 接続に仮想スレッド（JVM が管理する軽いスレッド）を使うためです。
+  ハンドラは通常のスレッドで動くので、長い計算がほかのリクエストを止めることはありません。
 - 1 クライアントとは、IPv4 アドレス 1 つ、または IPv6 の /64 ネットワーク 1 つです。会社や携帯電話の
   ネットワークは 1 つのアドレスを共有することがあるので、余裕を持たせてください。
 - `server.behindProxy(true)` のあとは、クライアントごとの接続を数えません。`limitRequests` は
@@ -3142,7 +3212,7 @@ val bytes = Archive::gunzip(Archive::gzip(text.getBytes()))
 できましたが、同時実行数を制限する手段、スレッド間でカウンタを共有する手段、ロックを取る手段、
 処理を受け渡す手段がありませんでした。
 
-仮想スレッドは意図的に入れていません。Java 21 が必要で、Onion のターゲットは 17 です。
+`Concurrent` には、仮想スレッドを意図的に入れていません。Java 21 が必要で、Onion のターゲットは 17 です。
 
 ### Pool
 

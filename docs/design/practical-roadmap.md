@@ -129,6 +129,22 @@ Found by a second set of programs: an inventory, an expression parser, a game of
 - [ ] A record from a compiled library keeps its default values and `copy(name = ...)`. Today both
       work only when the record's source is compiled with the program.
 
+### 12. An app that many people use at once
+
+Found by [`dogfood/sheet`](https://github.com/onion-lang/onion/tree/main/dogfood/sheet), a spreadsheet edited by many people at the same time.
+
+- [x] A feed serves many rooms, and says who comes and goes.
+- [x] The page learns that its connection broke, and gets it back after an error status.
+- [ ] `m[key] == x` does not throw when the key is absent. Today `==` is null-safe only for a value
+      whose type says `T?`, and `Map` gives a plain `T`.
+- [ ] A JSON shape for "one of these": an enum with `case`s, as a TypeScript union. Today the kinds
+      of a pushed event share one record of optional fields.
+- [ ] A feed that does not use up a connection for each tab: WebSocket, or HTTP/2. A browser allows
+      six over plain HTTP, so the seventh tab of an app hangs.
+- [ ] Query parameters with types, read and checked like a body.
+- [ ] `xs.sort { a, b -> ... }` is Java's method, which returns nothing. The error (E0020) should
+      name `sortedBy`.
+
 ## Not planned
 
 - **Incremental compilation.** A full build of 38,000 lines takes seconds. Revisit when a real

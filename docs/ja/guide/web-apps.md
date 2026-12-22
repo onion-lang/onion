@@ -232,6 +232,28 @@ const stop = api.subscribe("/changes", (todo) => show(todo), {
 - Server-Sent Events を使います。切断されると、ブラウザが自動でつなぎ直します。
 - 切断中に送った値は再送しません。`onOpen` で現在の状態を読み込んでください。
 - 受信が追いつかないページは切断します。ほかのページを待たせることはありません。
+- 接続が切れると `onLost` が呼ばれます。利用者に知らせるために使います。
+- **暗号化なしの HTTP では、ブラウザは 1 つのサーバーに 6 本までしか接続しません。** 全タブの合計で、
+  フィードは 1 つにつき 1 本を使い続けます。HTTP/2 を話すプロキシを置けば、この制限はなくなります。
+
+### 部屋と、そこにいる人
+
+1 つのフィードで多くの部屋を扱えます。パスに部屋の名前を入れ、値を誰に送るかを指定します。
+
+```onion
+val changes = api.events("/rooms/:id/changes", Change::doc())
+changes.onOpen { page -> page.send(stateOf(page.param("id"))) }      // このページだけへ
+changes.onClose { page -> println("left " + page.param("id")) }
+changes.send(change) { page -> page.param("id") == room }
+```
+
+- `onOpen` は切断から戻るたびに動きます。ここで状態を送れば、ページは別のリクエストを出さずに済みます。
+- 変更を取りこぼさないためには、`onOpen` の中と、変更して送る場所とで、同じロックを取ってください。
+- `page.request()` は、ページが接続に使ったリクエストです。Cookie やクエリを読めます。
+- ページが閉じられたことには、10 秒ほどで気づきます。
+
+多人数で同時に編集する表計算
+[`dogfood/sheet`](https://github.com/onion-lang/onion/tree/main/dogfood/sheet) は、この機能で作っています。
 
 ## フィルタ
 

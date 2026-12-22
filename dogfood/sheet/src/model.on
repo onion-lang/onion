@@ -1,0 +1,52 @@
+module sheet.model
+
+import { sheet.grid.* }
+
+/** One line of the list of sheets. */
+record Entry(id: String, title: String) { shape doc = json }
+
+record NewSheet(title: String) {
+  shape doc = json
+public:
+  def this { if title.isBlank() { throw new IllegalArgumentException("a sheet needs a title") } }
+}
+
+/** A text for a cell. */
+record Put(row: Int, column: Int, text: String) {
+  shape doc = json
+public:
+  def this {
+    if !Grid::isInside(new Cell(row, column)) { throw new IllegalArgumentException("no such cell") }
+    if text.length() > 1000 { throw new IllegalArgumentException("a cell holds at most 1000 characters") }
+  }
+}
+
+/** A sheet on disk. */
+record Saved(title: String, revision: Long, cells: List[Put]) { shape doc = json }
+
+// What a page sends. `page` is the page's own secret key, and `revision` the last change it
+// had seen: the server carries the request along to where its cells are by now.
+
+record Edit(page: String, revision: Long, cells: List[Put]) { shape doc = json }
+record Shift(page: String, revision: Long, move: Move) { shape doc = json }
+/** Copies a block, repeated as often as the target is larger. */
+record Fill(page: String, revision: Long, source: Area, target: Area) { shape doc = json }
+record Step(page: String) { shape doc = json }
+record Here(page: String, revision: Long, name: String, selected: Area, typing: String?) { shape doc = json }
+
+// What a page receives.
+
+record CellView(row: Int, column: Int, text: String, shown: String, kind: String) { shape doc = json }
+record Person(number: Int, name: String, selected: Area, typing: String?) { shape doc = json }
+record Welcome(title: String, rows: Int, columns: Int, you: Int, cells: List[CellView], people: List[Person]) {
+  shape doc = json
+}
+
+/**
+ * Everything pushed to a page. Only the parts that matter are there.
+ *
+ * A JSON shape has no "one of these", so the kinds of event share one record of optional parts.
+ */
+record Event(revision: Long, welcome: Welcome?, moved: Move?, cells: List[CellView]?, person: Person?, left: Int?) {
+  shape doc = json
+}

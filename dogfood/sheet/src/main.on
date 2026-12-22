@@ -1,0 +1,21 @@
+import {
+  onion.Server
+  sheet.app.*
+  sheet.store.*
+}
+
+/**
+ * $ onion run -- --port 8080 --data data
+ *
+ * `--host 0.0.0.0` lets others on the network in. There is no login: whoever reaches the
+ * server may read and change every sheet.
+ */
+def main(port: Int = 8080, host: String = "localhost", data: String = "data", web: String = "web"): void {
+  val store = new SheetStore(data).open()
+  if store.all().isEmpty() { store.add("Untitled") }
+  val server = Server::start(host, port)
+  new SheetApi(store).mount(server)
+  server.spa(web)
+  println("sheet on http://#{host}:#{server.port()}/")
+  server.await()
+}

@@ -99,7 +99,7 @@ public:
     endings.add(() -> feed.close())
     server.get(prefix + path) { req ->
       check(req)
-      feed.response()
+      feed.response(req)
     }
     return feed
   }
@@ -196,10 +196,20 @@ public:
     }
   }
 
-  /** Values pushed to every page that listens. Made by `events`; safe to use from any thread. */
+  /**
+   * Values pushed to the pages that listen. Made by `events`; safe to use from any thread.
+   *
+   * One feed serves many rooms: name the room in the path, and choose who gets a value.
+   *
+   *   val changes = api.events("/rooms/:id/changes", Change::doc())
+   *   changes.onOpen { page -> page.send(stateOf(page.param("id"))) }
+   *   changes.send(change) { page -> page.param("id") == "7" }
+   */
   final class Feed[T] {
     val shape: Shape[T]
-    val listeners: List[Listener] = new CopyOnWriteArrayList[Listener]()
+    val listeners: List[Listener[T]] = new CopyOnWriteArrayList[Listener[T]]()
+    val openers: List[(Listener[T]) -> void] = new CopyOnWriteArrayList[(Listener[T]) -> void]()
+    val closers: List[(Listener[T]) -> void] = new CopyOnWriteArrayList[(Listener[T]) -> void]()
     volatile var closed: Boolean = false
 
     internal def this(shape: Shape[T]) { this.shape = shape }
@@ -211,8 +221,39 @@ public:
      * so a page should load the current state whenever its connection opens.
      */
     def send(value: T): void {
-      val event = "data: " + shape.print(value) + "\n\n"
-      foreach listener: Listener in listeners { if !listener.offer(event) { listeners.remove(listener) } }
+      val event = WebApi::event(shape, value)
+      foreach listener: Listener[T] in listeners { deliver(listener, event) }
+    }
+
+    /** The same, only to the pages the condition picks. */
+    def send(value: T, wanted: (Listener[T]) -> Boolean): void {
+      var event: String? = null
+      foreach listener: Listener[T] in listeners {
+        if !wanted(listener) { continue }
+        if event == null { event = WebApi::event(shape, value) }
+        deliver(listener, event!!)
+      }
+    }
+
+    /**
+     * Runs when a page starts to listen, again after each break. What it sends with
+     * `page.send` goes to that page only, which is the place for the current state.
+     *
+     * The page already receives other values by then. Hold the lock that guards the state
+     * both here and where changes are sent, and no change is lost or sent out of order.
+     */
+    def onOpen(action: (Listener[T]) -> void): Feed[T] {
+      openers.add(action)
+      return this
+    }
+
+    /**
+     * Runs once when a page has stopped listening, whatever the reason. A page that was
+     * closed is noticed within some seconds, not at once.
+     */
+    def onClose(action: (Listener[T]) -> void): Feed[T] {
+      closers.add(action)
+      return this
     }
 
     /** How many pages are listening. */
@@ -220,40 +261,67 @@ public:
 
     internal def close(): void {
       closed = true
-      foreach listener: Listener in listeners { listener.end() }
+      foreach listener: Listener[T] in listeners { listener.end() }
       listeners.clear()
     }
 
-    internal def response(): Server.Response =
-      Server.Response::streaming("text/event-stream", (exchange: HttpExchange) -> open(exchange))
+    internal def response(request: Server.Request): Server.Response =
+      Server.Response::streaming("text/event-stream", (exchange: HttpExchange) -> open(exchange, request))
         .withHeader("Cache-Control", "no-cache")
         .withHeader("X-Accel-Buffering", "no") // nginx would hold the events back
 
   private:
-    def open(exchange: HttpExchange): void {
+    def deliver(listener: Listener[T], event: String): void {
+      if !listener.offer(event) { listeners.remove(listener) }
+    }
+
+    def open(exchange: HttpExchange, request: Server.Request): void {
       // A thread of its own: a page listens for hours, and the server's pool is small.
-      val listener = new Listener(exchange)
+      val listener = new Listener[T](exchange, request, shape)
       listeners.add(listener)
       if closed { listener.end() }
       val thread = new Thread(() -> {
-        listener.pump()
-        listeners.remove(listener)
+        try {
+          foreach action in openers { action(listener) }
+          listener.pump()
+        } finally {
+          listeners.remove(listener)
+          exchange.close()
+          foreach action in closers { action(listener) }
+        }
       }, "onion-server-events")
       thread.setDaemon(true)
       thread.start()
     }
   }
 
-  /** One page's connection to a feed. */
-  internal final class Listener {
+  /** One page listening to a feed, from when it connects until it goes. */
+  final class Listener[T] {
     val exchange: HttpExchange
+    val asked: Server.Request
+    val shape: Shape[T]
     val queue: ArrayBlockingQueue[String] = new ArrayBlockingQueue[String](256)
     volatile var ended: Boolean = false
 
-    internal def this(exchange: HttpExchange) { this.exchange = exchange }
+    internal def this(exchange: HttpExchange, asked: Server.Request, shape: Shape[T]) {
+      this.exchange = exchange
+      this.asked = asked
+      this.shape = shape
+    }
+
+  public:
+    /** The request the page listens with. */
+    def request(): Server.Request = asked
+
+    /** What `:name` in the feed's path matched. */
+    def param(name: String): String = asked.param(name)
+
+    /** Sends a value to this page only. */
+    def send(value: T): void { offer(WebApi::event(shape, value)) }
 
     /** Queues an event; false when the page is too far behind, which ends it. */
     internal def offer(event: String): Boolean {
+      if ended { return false }
       if queue.offer(event) { return true }
       end()
       return false
@@ -273,17 +341,17 @@ public:
           out.write((next ?: ":\n\n").getBytes(StandardCharsets::UTF_8))
           out.flush()
           // With nothing to say, a comment now and then finds out that the page has gone.
-          next = queue.poll(15L, TimeUnit::SECONDS)
+          next = queue.poll(5L, TimeUnit::SECONDS)
         }
       } catch e: IOException {
         // The page was closed, which is how every one of these ends.
       } catch e: InterruptedException {
         Thread::currentThread().interrupt()
-      } finally {
-        exchange.close()
       }
     }
   }
+
+  internal static def event[T](shape: Shape[T], value: T): String = "data: " + shape.print(value) + "\n\n"
 
   /** A route as the client sees it. */
   internal final class Operation {

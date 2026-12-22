@@ -1,0 +1,82 @@
+module sheet.grid
+
+/** A cell's place, counted from 0. */
+record Cell(row: Int, column: Int) {
+public:
+  /** `B7`. */
+  def name(): String = Grid::columnName(column) + (row + 1)
+}
+
+/** Rows or columns put in (`count` above 0) or taken out (below 0) before the line `at`. */
+record Move(rows: Boolean, at: Int, count: Int) {
+  shape doc = json
+public:
+  def inverse(): Move = new Move(rows, at, -count)
+
+  /** Where a line is afterwards; null when it was taken out. */
+  def line(index: Int): Int? {
+    if index < at { return index }
+    if count < 0 && index < at - count { return null }
+    return index + count
+  }
+
+  def cell(cell: Cell): Cell? {
+    val moved = line(if rows { cell.row() } else { cell.column() })
+    if moved == null { return null }
+    return if rows { new Cell(moved, cell.column()) } else { new Cell(cell.row(), moved) }
+  }
+
+  /** A block keeps what is left of it, and grows when a line is put inside; null when nothing is left. */
+  def area(area: Area): Area? {
+    val low = line(if rows { area.top() } else { area.left() }) ?: at
+    val high = line(if rows { area.bottom() } else { area.right() }) ?: at - 1
+    if low > high { return null }
+    return if rows { new Area(low, area.left(), high, area.right()) }
+      else { new Area(area.top(), low, area.bottom(), high) }
+  }
+}
+
+/** A block of cells, both corners included. */
+record Area(top: Int, left: Int, bottom: Int, right: Int) {
+  shape doc = json
+public:
+  def contains(cell: Cell): Boolean =
+    top <= cell.row() && cell.row() <= bottom && left <= cell.column() && cell.column() <= right
+
+  def height(): Int = bottom - top + 1
+  def width(): Int = right - left + 1
+  def isValid(): Boolean = 0 <= top && top <= bottom && bottom < Grid::ROWS && 0 <= left && left <= right && right < Grid::COLUMNS
+
+  def cells(): List[Cell] {
+    val out: List[Cell] = []
+    foreach row in top..bottom { foreach column in left..right { out.add(new Cell(row, column)) } }
+    return out
+  }
+}
+
+/** The size of every sheet, and the names of its columns. */
+class Grid {
+public:
+  static val ROWS: Int = 1000
+  static val COLUMNS: Int = 26
+
+  static def isInside(cell: Cell): Boolean =
+    0 <= cell.row() && cell.row() < ROWS && 0 <= cell.column() && cell.column() < COLUMNS
+
+  /** 0 is `A`, 26 is `AA`. */
+  static def columnName(column: Int): String {
+    var rest = column
+    var name = ""
+    while rest >= 0 {
+      name = ((('A' as Int) + rest % 26) as Char) + name
+      rest = rest / 26 - 1
+    }
+    return name
+  }
+
+  static def columnNumber(name: String): Int {
+    var number = 0
+    foreach letter in name.toUpperCase() { number = number * 26 + (letter as Int) - ('A' as Int) + 1 }
+    return number - 1
+  }
+}

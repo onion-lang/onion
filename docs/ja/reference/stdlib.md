@@ -2909,6 +2909,8 @@ api.delete("/todos/:id").runs { req -> store.remove(req.longParam("id")) }
 |---|---|
 | `get`、`post`、`put`、`patch`、`delete` | ルートを始めます。`takes`・`returns`・`runs` で完成させます |
 | `events(path, shape)` | フィードです。`send(value)` は聞いているすべてのページへ送り、`listeners()` はその数を返します。末尾の `{ req -> ... }` は、例外を投げて相手を断れます |
+| `feed.send(value) { page -> ... }` | 条件に合うページだけへ送ります。条件には `page.param("id")` などを使います |
+| `feed.onOpen { page -> ... }`、`feed.onClose { page -> ... }` | ページが聞き始めたときと、いなくなったときに動きます。`page.send(value)` はそのページだけへ送り、`page.request()` はそのページのリクエストです |
 | `typescript()`、`javascript()` | ブラウザ側のクライアント。型ありと型なしです |
 | `allowOrigin(origin)` | 別オリジンから配信するアプリに API を許可します |
 

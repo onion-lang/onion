@@ -1,0 +1,57 @@
+module sheet.app
+
+import {
+  onion.Csv
+  onion.Server
+  onion.WebApi
+  sheet.model.*
+  sheet.room.*
+  sheet.store.*
+}
+
+/** The API the page talks to. */
+class SheetApi(sheets: SheetStore) {
+  val store: SheetStore = sheets
+
+  def room(req: Server.Request): Room = store.find(req.param("id")) ?: throw Server::failure(404, "no such sheet")
+
+  /** Runs a change on the sheet in the path; one it refuses is a 409 with the reason. */
+  def change(req: Server.Request, action: (Room) -> void): void {
+    try { action(room(req)) } catch e: Refused { throw Server::failure(409, e.getMessage()) }
+  }
+
+public:
+  def mount(server: Server.Instance): WebApi {
+    val api = server.api("/api")
+    api.get("/sheets").returns(Entry::doc().list()) { req -> store.all() }
+    api.post("/sheets").takes(NewSheet::doc()).returns(Entry::doc()) { req, made -> store.add(made.title()) }
+
+    // One feed for all sheets. A room knows the pages that have it open, and what each receives.
+    val lines = new java.util.concurrent.ConcurrentHashMap[WebApi.Listener[Event], (Event) -> void]()
+    api.events("/sheets/:id/events", Event::doc()) { req ->
+      room(req)
+      if !req.params().containsKey("page") { throw Server::failure(400, "which page is this?") }
+    }.onOpen { page ->
+      val line: (Event) -> void = (event) -> page.send(event)
+      lines[page] = line
+      val asked = page.request().params()
+      room(page.request()).join(asked["page"], asked.get("name") ?: "", line)
+    }.onClose { page ->
+      val line = lines.remove(page)
+      if line != null { room(page.request()).leave(page.request().params()["page"], line) }
+    }
+
+    api.post("/sheets/:id/edit").takes(Edit::doc()).runs { req, edit -> change(req) { room -> room.edit(edit) } }
+    api.post("/sheets/:id/fill").takes(Fill::doc()).runs { req, fill -> change(req) { room -> room.fill(fill) } }
+    api.post("/sheets/:id/shift").takes(Shift::doc()).runs { req, shift -> change(req) { room -> room.shift(shift) } }
+    api.post("/sheets/:id/undo").takes(Step::doc()).runs { req, step -> change(req) { room -> room.undo(step.page()) } }
+    api.post("/sheets/:id/redo").takes(Step::doc()).runs { req, step -> change(req) { room -> room.redo(step.page()) } }
+    api.post("/sheets/:id/here").takes(Here::doc()).runs { req, here -> change(req) { room -> room.here(here) } }
+
+    server.get("/api/sheets/:id/csv") { req ->
+      Server::bytes(Csv::stringify(room(req).table()).getBytes("UTF-8"), "text/csv; charset=utf-8")
+        .withHeader("Content-Disposition", "attachment; filename=\"sheet.csv\"")
+    }
+    return api
+  }
+}

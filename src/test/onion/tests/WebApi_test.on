@@ -21,6 +21,28 @@ record WaTree(name: String, children: List[WaTree]) { shape doc = json }
 record Client(name: String) { shape doc = json }
 record WaLine(a: String) { shape row = re"(\w+)" }
 
+/** One page's connection to a feed. */
+class WaPage(port: Int, path: String) {
+  val socket: Socket = new Socket("localhost", port)
+  val in: BufferedReader = new BufferedReader(new InputStreamReader(socket.getInputStream()))
+  val path: String = path
+public:
+  def open(): WaPage {
+    socket.setSoTimeout(20000)
+    socket.getOutputStream().write(("GET " + path + " HTTP/1.1\r\nHost: x\r\n\r\n").getBytes())
+    return this
+  }
+
+  /** The next name sent to this page. */
+  def next(): String {
+    var line: String? = in.readLine()
+    while line != null && !line!!.startsWith("data: ") { line = in.readLine() }
+    return if line == null { "" } else { WaTag::doc().parse(line!!.substring(6)).get().name() }
+  }
+
+  def close(): void { socket.close() }
+}
+
 /** `onion.WebApi`, and what `Server` has for single-page apps: `spa`, `use`, `failure`. */
 class WebApiSpec extends FunSuite {
   def serve(wire: (Server.Instance) -> void, body: (String) -> void): void {
@@ -198,6 +220,31 @@ public:
           assert(line != null && typed)
           socket.close()
         }
+      } finally { server.stop() }
+    }
+
+    test("a feed serves many rooms, and says who comes and goes") {
+      val server = Server::start("localhost", 0)
+      try {
+        val gone = new java.util.concurrent.LinkedBlockingQueue[String]()
+        val changes = server.api("/api").events("/rooms/:id/changes", WaTag::doc())
+          .onOpen { page -> page.send(new WaTag("welcome to " + page.param("id"))) }
+          .onClose { page -> gone.add(page.request().params()["name"]) }
+        val ann = new WaPage(server.port(), "/api/rooms/1/changes?name=ann").open()
+        val bob = new WaPage(server.port(), "/api/rooms/2/changes?name=bob").open()
+        assertEquals(ann.next(), "welcome to 1")
+        assertEquals(bob.next(), "welcome to 2")
+        changes.send(new WaTag("only 2")) { page -> page.param("id") == "2" }
+        changes.send(new WaTag("all"))
+        assertEquals(ann.next(), "all")
+        assertEquals(bob.next(), "only 2")
+        assertEquals(bob.next(), "all")
+        bob.close()
+        assertEquals(gone.poll(20L, java.util.concurrent.TimeUnit::SECONDS), "bob")
+        assertEquals(changes.listeners(), 1)
+        server.stop()
+        assertEquals(gone.poll(20L, java.util.concurrent.TimeUnit::SECONDS), "ann")
+        ann.close()
       } finally { server.stop() }
     }
 

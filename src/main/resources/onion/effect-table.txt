@@ -207,6 +207,10 @@ onion.WebApi$Route#*=pure
 onion.WebApi$InputRoute#*=pure
 onion.WebApi$Feed#send=net
 onion.WebApi$Feed#listeners=pure
+onion.WebApi$Feed#onOpen=pure
+onion.WebApi$Feed#onClose=pure
+onion.WebApi$Listener#*=pure
+onion.WebApi$Listener#send=net
 
 onion.HttpResource#<init>=pure
 onion.HttpResource#url=pure

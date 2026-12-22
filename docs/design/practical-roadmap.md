@@ -16,7 +16,7 @@ Measured on 2026-12-22 on a 4-core machine with JDK 21, at `3eb7471`.
 | How long does a 300-file, 38,000-line project take to build? | 6 to 9 s in full, 0.5 s when nothing changed | Good |
 | Is the generated code as fast as Java? | Recursion, arrays and maps: close. A matrix product with `foreach` over ranges: 4 times slower | Item 1 |
 | Can one write a web service on a database? | Yes, after four wrong guesses about the library | Item 2 |
-| Does the editor help? | Diagnostics yes. It does not list a type's members, find references or see other files | Item 3 |
+| Does the editor help? | Diagnostics yes. It did not list a type's members, find references or see other files | Item 3 |
 | Can the result be handed to someone? | No. A project cannot produce a jar, and cannot use another project | Item 4 |
 
 ## The items
@@ -41,10 +41,10 @@ Measured on 2026-12-22 on a 4-core machine with JDK 21, at `3eb7471`.
 
 ### 3. An editor that knows the program
 
-- [ ] Completion after `.` and `::` lists the members of the type.
-- [ ] Diagnostics see the whole project, including files that are not saved.
-- [ ] Go to definition and hover work across files.
-- [ ] Find references, then a rename that follows scopes and files.
+- [x] Completion after `.` and `::` lists the members of the type.
+- [x] Diagnostics see the whole project, including files that are not saved.
+- [x] Go to definition and hover work across files.
+- [x] Find references, then a rename that follows scopes and files.
 - [ ] A documented way to set a breakpoint and step through a program.
 
 ### 4. Programs that can be shipped and shared

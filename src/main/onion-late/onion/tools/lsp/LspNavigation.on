@@ -149,6 +149,34 @@ public:
     return if found == null || found!!.index() == null { null } else { found }
   }
 
+  /** The name of a project file that does not parse, or null. */
+  static def unreadable(snapshot: List[LspProjectFile]): String? {
+    foreach f in snapshot { if f.parsed().unit() == null { return "" + f.path().getFileName() } }
+    return null
+  }
+
+  /** The edits that rename `symbol`; throws LspRenameRefused with the reason when it cannot be done safely. */
+  def rename(document: OpenDocument, snapshot: LspSnapshot, symbol: LspSymbol, name: String): Map[String, List[org.eclipse.lsp4j.TextEdit]] {
+    val all = new ArrayList[LspSnapshot]()
+    all.add(snapshot)
+    var broken: String? = null
+    val root = LspProjectValidator::projectOf(document.path())
+    if root == null {
+      if LspTypedSources::parse(new LspSource("", document.content())) == null { broken = "" + document.path().getFileName() }
+    } else {
+      val open = new LinkedHashMap[Path, OpenDocument]()
+      foreach each in host.openDocuments() { open.put(each.path(), each) }
+      val sources = projects.sourcesOf(root as Path)
+      broken = unreadable(sources.production(open))
+      if broken == null { broken = unreadable(sources.others(open)) }
+      if !symbol.root().id().startsWith("L:") {
+        foreach each in withTests(root as Path) { if each.index() != null { all.add(each) } }
+      }
+    }
+    if broken != null { throw new LspRenameRefused("fix the syntax errors in " + broken + " first") }
+    return new LspRenaming(all, symbol, name).edits()
+  }
+
   /**
    * Every place that names what `symbol` of `snapshot` is, declarations included. An
    * overridden method and the ones that override it count as one.

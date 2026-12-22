@@ -25,6 +25,8 @@ record LspFound(node: AST.Node, host: AST.Node?)
  * when the sources have errors, which is the usual state of a file being edited.
  */
 final class LspTypedSources(val typing: Typing, val typedUnits: List[AST.CompilationUnit]) {
+  var errors: Int = 0
+
   static def search(value: Object?, host: AST.Node?, wanted: java.util.function.Predicate[AST.Node]): LspFound? {
     if value == null { return null }
     var inside: AST.Node? = host
@@ -92,8 +94,10 @@ public:
       new TypingRun(typing).process(result.units())
     } catch e: CompilationException {
       // The errors are published by the validation. What was typed before them is still there.
+      result.errors = Math::max(1, e.problems().size)
     } catch e: RuntimeException {
       // A pass over half-typed code must not take the answer down with it.
+      result.errors = 1
     }
     return result
   }
@@ -101,6 +105,9 @@ public:
   def units(): List[AST.CompilationUnit] = typedUnits
 
   def compiler(): Typing = typing
+
+  /** How many errors typing reported. */
+  def problems(): Int = errors
 
   /** The first node of `unit` that `wanted` accepts. */
   static def find(unit: AST.CompilationUnit, wanted: java.util.function.Predicate[AST.Node]): LspFound? =
@@ -127,6 +134,11 @@ public:
     var resolver: TypeNameResolver? = null
     if owner != null { resolver = typing.find((owner as TypedAST.ClassDefinition).name()) }
     if resolver == null { resolver = typing.find(typing.topClass()) }
+    // A file of interfaces only has neither: any type it declares sees its imports.
+    foreach t in unit.toplevelsList() {
+      val declared = if resolver == null { classOf(unit, t) } else { null }
+      if declared != null { resolver = typing.find((declared as TypedAST.ClassDefinition).name()) }
+    }
     if resolver == null { return null }
     try {
       return (resolver as TypeNameResolver).resolveNode(written)

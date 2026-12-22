@@ -95,6 +95,17 @@ public:
     return -1
   }
 
+  /** Whether the word is part of a dotted path or a module's name, as a package is. */
+  def inPath(index: Int): Boolean {
+    val word = found[index]
+    val end = word.offset() + word.text().length()
+    val dotted = word.offset() > 0 && content.charAt(word.offset() - 1) == '.' && index > 0 &&
+      Character::isLowerCase(found[index - 1].text().charAt(0))
+    val line = lineText(word.line())
+    return line.startsWith("module ") || line.startsWith("import ") ||
+      ((dotted || (end < content.length() && content.charAt(end) == '.')) && line.matches("[A-Za-z0-9_.]+(\\s+as\\s+\\w+)?;?"))
+  }
+
   def lineText(line: Int): String {
     val end = if line + 1 < lines.size { lines[line + 1] } else { content.length() }
     return content.substring(lines[line], end).trim()

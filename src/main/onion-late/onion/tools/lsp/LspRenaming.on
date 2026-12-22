@@ -1,0 +1,190 @@
+module onion.tools.lsp
+
+import {
+  java.util.ArrayList
+  java.util.HashMap
+  java.util.IdentityHashMap
+  java.util.LinkedHashMap
+  java.util.List
+  java.util.Map
+  java.util.Set
+  onion.compiler.AST
+  onion.compiler.CompilerConfig
+  onion.compiler.parser.OnionLexer
+  onion.compiler.parser.TokenKinds
+  org.eclipse.lsp4j.TextEdit
+}
+
+/** Why a rename is not done, in words for the person who asked for it. */
+class LspRenameRefused(message: String) extends RuntimeException(message)
+
+/**
+ * Renames a symbol wherever the sources name it.
+ *
+ * The result is checked before it is offered: the edited sources are compiled again, and
+ * each name in them must still refer to what it did. So a rename that would clash with
+ * another name, or be captured by one, is refused instead of changing what the program does.
+ */
+final class LspRenaming(val snapshots: List[LspSnapshot], val symbol: LspSymbol, val written: String) {
+  val index: LspIndex = snapshots[0].index() as LspIndex
+  val name: String = symbol.root().spelled()
+  val keys: Set[String] = index.keysOf(index.family(symbol))
+
+  static def refuse(message: String): LspRenameRefused = new LspRenameRefused(message)
+
+  /** The name as it is written in a source: a reserved word needs backticks. */
+  static def spelling(name: String): String {
+    if name.isEmpty() || !Character::isJavaIdentifierStart(name.charAt(0)) { throw refuse("'" + name + "' is not a name") }
+    for var i: Int = 1; i < name.length(); i++ {
+      if !Character::isJavaIdentifierPart(name.charAt(i)) { throw refuse("'" + name + "' is not a name") }
+    }
+    return if new OnionLexer(name).getNextToken().kind == TokenKinds::ID { name } else { "`" + name + "`" }
+  }
+
+  static def quoted(place: LspPlace): Boolean {
+    val at = place.named().offset()
+    return at > 0 && place.words().text().charAt(at - 1) == '`'
+  }
+
+  /** `name` for `getName`, when a use is written that way. */
+  static def property(method: String): String? {
+    foreach prefix in ["get", "set", "is"] {
+      if method.startsWith(prefix) && method.length() > prefix.length() && Character::isUpperCase(method.charAt(prefix.length())) {
+        return method.substring(prefix.length(), prefix.length() + 1).toLowerCase() + method.substring(prefix.length() + 1)
+      }
+    }
+    return null
+  }
+
+  /** What to write at a place; null to leave it, as for a use through an import's alias. */
+  def replacement(place: LspPlace): String? {
+    val old = place.named().text()
+    if old == name {
+      return if quoted(place) { written } else { spelling(written) }
+    }
+    if symbol.root().id().startsWith("M:") {
+      val shown = property(written)
+      if property(name) == old && shown != null { return shown }
+      throw refuse("'" + name + "' is used as the property '" + old + "' in " + where(place) + "; '" + written + "' has no such form")
+    }
+    return null
+  }
+
+  static def where(place: LspPlace): String {
+    val path = place.words().source()
+    return path.substring(Math::max(path.lastIndexOf("/"), path.lastIndexOf("\\")) + 1) + ":" + (place.named().line() + 1)
+  }
+
+  static def key(place: LspPlace): String = place.words().source() + ":" + place.word()
+
+  /** Per source, its words to change with what to write there. */
+  def changes(): Map[String, Map[Int, String]] {
+    val out = new LinkedHashMap[String, Map[Int, String]]()
+    foreach snapshot in snapshots {
+      foreach place in (snapshot.index() as LspIndex).places(keys) {
+        val text = replacement(place)
+        if text != null {
+          out.computeIfAbsent(place.words().source(), { _ -> new java.util.TreeMap[Int, String]() }).put(place.word(), text as String)
+        }
+      }
+    }
+    return out
+  }
+
+  static def edited(words: LspWords, changes: Map[Int, String]?): String {
+    if changes == null { return words.text() }
+    val out = new StringBuilder()
+    var from = 0
+    foreach entry in changes!!.entrySet() {
+      val word = words.all()[entry.getKey()]
+      out.append(words.text().substring(from, word.offset())).append(entry.getValue())
+      from = word.offset() + word.text().length()
+    }
+    return out.append(words.text().substring(from)).toString()
+  }
+
+  /** The place of a word whose name resolves otherwise in `after`, or null when every name kept its meaning. */
+  static def changed(before: LspIndex, after: LspIndex): LspPlace? {
+    val onward = new IdentityHashMap[LspSymbol, LspSymbol]()
+    val backward = new IdentityHashMap[LspSymbol, LspSymbol]()
+    foreach words in before.files() {
+      val now = after.words(words.source())
+      if now == null || now!!.count() != words.count() { return new LspPlace(words, 0) }
+      for var i: Int = 0; i < words.count(); i++ {
+        val old = before.symbolOf(words.source(), i)
+        val fresh = after.symbolOf(words.source(), i)
+        if old == null && fresh == null { continue }
+        if old == null || fresh == null { return new LspPlace(words, i) }
+        val expected: LspSymbol? = onward.putIfAbsent(old as LspSymbol, fresh as LspSymbol)
+        val origin: LspSymbol? = backward.putIfAbsent(fresh as LspSymbol, old as LspSymbol)
+        if (expected != null && expected !== fresh) || (origin != null && origin !== old) { return new LspPlace(words, i) }
+      }
+    }
+    return null
+  }
+
+  def check(snapshot: LspSnapshot, changes: Map[String, Map[Int, String]]): void {
+    val before = snapshot.index() as LspIndex
+    val units = new ArrayList[AST.CompilationUnit]()
+    val texts = new HashMap[String, LspWords]()
+    foreach words in before.files() {
+      val text = edited(words, changes.get(words.source()))
+      val unit = LspTypedSources::parse(new LspSource(words.source(), text))
+      if unit == null { throw refuse("'" + written + "' cannot stand where '" + name + "' does") }
+      units.add(unit as AST.CompilationUnit)
+      texts.put(words.source(), new LspWords(words.source(), text))
+    }
+    val after = LspIndex::of(CompilerConfig::forEditor(snapshot.classpath()), units, texts)
+    if after == null { throw refuse("the program does not compile with '" + written + "'") }
+    val place = changed(before, after as LspIndex)
+    if place != null {
+      throw refuse("'" + written + "' already means something else, or would, at " + where(place as LspPlace))
+    }
+    if after!!.problems() > before.problems() { throw refuse("'" + written + "' clashes with another name") }
+  }
+
+  /** Code with errors may name the symbol in a way that was not resolved. */
+  def checkUnknown(snapshot: LspSnapshot): void {
+    val each = snapshot.index() as LspIndex
+    if each.problems() == 0 { return }
+    foreach words in each.files() {
+      for var i: Int = 0; i < words.count(); i++ {
+        if words.all()[i].text() == name && each.symbolOf(words.source(), i) == null && !words.inPath(i) {
+          throw refuse("the code has errors, and it is not known what '" + name + "' is at " + where(new LspPlace(words, i)))
+        }
+      }
+    }
+  }
+
+public:
+  /** Whether the symbol can be renamed at all; throws the reason when not. */
+  static def allowed(index: LspIndex, symbol: LspSymbol): void {
+    foreach each in index.family(symbol) {
+      if each.declarations().isEmpty() { throw refuse("'" + each.spelled() + "' is declared in a library") }
+      if index.overridesLibrary(each) { throw refuse("'" + each.spelled() + "' overrides a method of a library") }
+    }
+  }
+
+  /** The edits by document URI; throws LspRenameRefused when the rename is not safe. */
+  def edits(): Map[String, List[TextEdit]] {
+    spelling(written)
+    allowed(index, symbol)
+    if written == name { return new HashMap[String, List[TextEdit]]() }
+    foreach snapshot in snapshots { checkUnknown(snapshot) }
+    val changes = changes()
+    foreach snapshot in snapshots { check(snapshot, changes) }
+    val out = new LinkedHashMap[String, List[TextEdit]]()
+    foreach snapshot in snapshots {
+      foreach words in (snapshot.index() as LspIndex).files() {
+        val uri = snapshot.uris().get(words.source())
+        val own: Map[Int, String]? = changes.get(words.source())
+        if own != null && !out.containsKey(uri) {
+          val list = new ArrayList[TextEdit]()
+          foreach entry in own!!.entrySet() { list.add(new TextEdit(words.all()[entry.getKey()].range(), entry.getValue())) }
+          out.put(uri, list)
+        }
+      }
+    }
+    return out
+  }
+}

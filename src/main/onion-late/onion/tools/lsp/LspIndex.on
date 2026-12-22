@@ -84,8 +84,12 @@ final class LspIndex {
   val sources: LinkedHashMap[String, LspWords]
   /** The methods of the sources that a method of the sources overrides, and the other way round. */
   val overriding: IdentityHashMap[LspSymbol, List[LspSymbol]]
+  /** The methods of the sources that override one of a library. */
+  val bound: IdentityHashMap[LspSymbol, Boolean]
+  var errors: Int = 0
 public:
   def this {
+    bound = new IdentityHashMap[LspSymbol, Boolean]()
     overriding = new IdentityHashMap[LspSymbol, List[LspSymbol]]()
     symbols = new LinkedHashMap[String, LspSymbol]()
     uses = new LinkedHashMap[String, LspSymbol[]]()
@@ -111,8 +115,15 @@ public:
     foreach each in resolvers { each.declare() }
     foreach each in resolvers { each.resolve() }
     foreach unit in sources.units() { shared.linkOverrides(unit) }
+    index.errors = sources.problems()
     return index
   }
+
+  /** How many errors the sources have. */
+  def problems(): Int = errors
+
+  def overridesLibrary(symbol: LspSymbol): Boolean = bound.containsKey(symbol.root())
+  def bind(symbol: LspSymbol): void { bound.put(symbol, true) }
 
   def link(one: LspSymbol, other: LspSymbol): void {
     overriding.computeIfAbsent(one, { _ -> new ArrayList[LspSymbol]() }).add(other)
@@ -330,9 +341,10 @@ public:
             foreach parent in above {
               if parent !== definition {
                 foreach inherited in parent.methods(method.name()) {
-                  val theirs = index.known(methodKey(inherited))
-                  if theirs != null && !theirs!!.root().declarations().isEmpty() && overrides(method, inherited) {
-                    index.link(mine!!.root(), theirs!!.root())
+                  if overrides(method, inherited) {
+                    val theirs = index.known(methodKey(inherited))
+                    if theirs != null && !theirs!!.root().declarations().isEmpty() { index.link(mine!!.root(), theirs!!.root()) }
+                    else if !(parent is TypedAST.ClassDefinition) { index.bind(mine!!.root()) }
                   }
                 }
               }

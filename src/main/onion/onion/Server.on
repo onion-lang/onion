@@ -1587,7 +1587,7 @@ public:
       var fatal: Error? = null
       val turn = wire.enter()
       try {
-        response = filtered(exchange, body!!)
+        wire.work(() -> { response = filtered(exchange, body!!) })
       } catch e: Throwable {
         // A handler that throws - including a VirtualMachineError such as
         // StackOverflowError or OutOfMemoryError - must not take the server down
@@ -1834,7 +1834,7 @@ public:
     static def noRoom(e: IOException): HttpWire.BadRequest = new HttpWire.BadRequest(503, "cannot keep the body: " + e.getMessage())
 
     /** Sends a body as it is written, in chunks. */
-    static def stream(exchange: HttpWire.Exchange, response: Response, writer: (java.io.OutputStream) -> void): void throws IOException {
+    def stream(exchange: HttpWire.Exchange, response: Response, writer: (java.io.OutputStream) -> void): void throws IOException {
       putHeaders(exchange, response)
       if "HEAD".equalsIgnoreCase(exchange.getRequestMethod()) || response.status() == 204 || response.status() == 304 {
         exchange.sendResponseHeaders(response.status(), -1L)
@@ -1843,7 +1843,7 @@ public:
       exchange.sendResponseHeaders(response.status(), 0L)
       val out = exchange.getResponseBody()
       try {
-        writer(out)
+        wire.work(() -> writer(out))
       } catch e: IOException {
         throw e // the client went away, as a rule
       } catch e: Throwable {
@@ -1975,7 +1975,7 @@ public:
 
     /** Never more than was announced, should the file be growing. */
     static def copy(body: InputStream, out: OutputStream, length: Long): void throws IOException {
-      val buffer = new Byte[HttpWire::STRIDE]
+      val buffer = new Byte[Math::min(length, HttpWire::STRIDE as Long) as Int]
       var left = length
       while left > 0L {
         val n = body.read(buffer, 0, Math::min(left, buffer.length as Long) as Int)

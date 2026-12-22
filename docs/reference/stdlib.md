@@ -2952,6 +2952,8 @@ Files are `(file)`, the pages of `spa` `(app)`, `handleAll` `(other)`, and every
 
 - Raise `maxConcurrent` when handlers mostly wait for a database or another service.
 - A slow client holds a connection, but never a handler's turn.
+- **On Java 24 or later, thousands of connections at once cost little:** they get virtual threads. Handlers still run on
+  ordinary ones, so a long calculation holds up nobody.
 - A client is an IPv4 address, or an IPv6 /64 network. An office or a phone network may share one
   address, so leave some room.
 - After `server.behindProxy(true)`, connections are not counted by client, and `limitRequests` goes
@@ -3129,7 +3131,7 @@ Threads, and the pieces needed to use them safely. `Future` could already run on
 the current thread, but there was no way to bound how many run at once, to share a counter
 between them, to hold a lock, or to hand work from one to another.
 
-Virtual threads are deliberately absent: they need Java 21, and Onion targets 17.
+`Concurrent` has no virtual threads on purpose: they need Java 21, and Onion targets 17.
 
 ### Pool
 

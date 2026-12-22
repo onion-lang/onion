@@ -1,0 +1,35 @@
+/**
+ * The Onion server that Compare.on and Soak.on measure, and that conformance tools can talk to.
+ *
+ *   onion benchmarks/server/Subject.on 8080 some-directory
+ */
+import {
+  java.lang.management.ManagementFactory
+  onion.Server
+}
+
+record User(id: Long, name: String) { shape doc = json }
+
+/** What is still in use after a collection, so that a leak shows and garbage does not. */
+def state(): String {
+  System::gc()
+  val memory = ManagementFactory::getMemoryMXBean()
+  return memory.getHeapMemoryUsage().getUsed() + " " + memory.getNonHeapMemoryUsage().getUsed()
+}
+
+def main(port: Int, files: String): void {
+  val server = Server::start("127.0.0.1", port)
+  server.get("/") { req -> Server::text("OK") }
+    .post("/") { req -> Server::text(req.body()) }
+    .get("/hello") { req -> Server::text("Hello, World!") }
+    .get("/users/:id") { req -> Server::json(User::doc().print(new User(req.longParam("id"), "onion"))) }
+    .post("/echo") { req -> Server::text(req.body()) }
+    .get("/state") { req -> Server::text(state()) }
+    .files("/files", files)
+    .webSocket("/socket") { socket ->
+      socket.onText { text -> socket.send(text) }
+      socket.onBytes { bytes -> socket.send(bytes) }
+    }
+  println("ready on " + server.port() + " pid " + ProcessHandle::current().pid())
+  server.await()
+}

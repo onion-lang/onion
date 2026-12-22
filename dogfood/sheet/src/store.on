@@ -1,0 +1,70 @@
+module sheet.store
+
+import {
+  java.util.concurrent.ConcurrentHashMap
+  onion.Files
+  onion.Log
+  sheet.model.*
+  sheet.room.*
+}
+
+/**
+ * Every sheet, each a JSON file in one directory. Changes are written once a second and when
+ * the program stops. With an empty directory name, nothing is written.
+ */
+class SheetStore(directory: String) {
+  val folder: String = directory
+  val rooms: ConcurrentHashMap[String, Room] = new ConcurrentHashMap[String, Room]()
+
+  def file(id: String): String = Files::joinPath(folder, id + ".json")
+
+public:
+  /** Reads the sheets there are and starts to write changes. */
+  def open(): SheetStore {
+    if folder.isEmpty() { return this }
+    Files::mkdirs(folder)
+    foreach path in Files::glob(folder, "*.json") {
+      val saved = Saved::doc().parse(Files::readText(Files::joinPath(folder, Files::getFileName(path)))).get()
+      rooms[Files::stem(path)] = new Room(saved)
+    }
+    val writer = new Thread(() -> {
+      while true {
+        Thread::sleep(1000L)
+        save()
+      }
+    }, "sheet-writer")
+    writer.setDaemon(true)
+    writer.start()
+    Runtime::getRuntime().addShutdownHook(new Thread(() -> save()))
+    return this
+  }
+
+  def all(): List[Entry] =
+    rooms.toList.map { entry -> new Entry(entry.getKey(), entry.getValue().title()) }.sortedBy { entry -> entry.title() }
+
+  def find(id: String): Room? = rooms.get(id)
+
+  def add(title: String): Entry {
+    val id = Rand::uuid().substring(0, 8)
+    val empty = new Saved(title.trim(), 0L, [])
+    if !folder.isEmpty() { Files::writeText(file(id), Saved::doc().print(empty)) }
+    rooms[id] = new Room(empty)
+    return new Entry(id, title.trim())
+  }
+
+  /** Writes beside the old file and then puts it in its place, so a crash leaves one of the two. */
+  synchronized def save(): void {
+    if folder.isEmpty() { return }
+    foreach (id, room) in rooms {
+      try {
+        val saved = room.toSave()
+        if saved == null { continue }
+        Files::writeText(file(id) + ".new", Saved::doc().print(saved))
+        Files::move(file(id) + ".new", file(id))
+      } catch e: java.io.IOException {
+        room.saveAgain()
+        Log::error("could not save " + id + ": " + e.getMessage())
+      }
+    }
+  }
+}

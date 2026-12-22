@@ -13,6 +13,7 @@ workaround, becomes a `kind:friction` or `kind:bug` issue labelled `source:dogfo
 | `xlsx-report` | A sales spreadsheet to a slide deck of regional totals | Apache POI through plain interop, try-with-resources, `groupBy`/`sumBy`, auto-CLI flags |
 | `notes-service` | A JSON API for notes, kept in a SQL database | `Server` on several threads, `Db::pool`, `queryAs`, `insert`, json shapes, routes with path parameters, modules, HTTP tests |
 | `todo-spa` | A single-page app with live updates, page and API from one server | `WebApi`, `Server.spa`, the generated client, events, a record's own check, HTTP tests |
+| `sheet` | A spreadsheet many people edit at once: formulas, rows put in and taken out, one's own undo, others' cursors | `WebApi` feeds with rooms, enums with `case`, records as map keys, `synchronized`, randomized tests |
 
 ## Run them
 

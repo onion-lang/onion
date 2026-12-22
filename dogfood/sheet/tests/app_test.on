@@ -1,0 +1,110 @@
+import {
+  java.io.BufferedReader
+  java.io.InputStreamReader
+  java.net.Socket
+  onion.Files
+  onion.Http
+  onion.Server
+  onion.test.FunSuite
+  sheet.app.*
+  sheet.model.*
+  sheet.store.*
+}
+
+/** A page's feed, read off the socket. */
+class Page(port: Int, id: String, key: String) {
+  val id: String = id
+  val key: String = key
+  val socket: Socket = new Socket("localhost", port)
+  val in: BufferedReader = new BufferedReader(new InputStreamReader(socket.getInputStream(), "UTF-8"))
+public:
+  def open(): Page {
+    socket.setSoTimeout(20000)
+    socket.getOutputStream().write("GET /api/sheets/#{id}/events?page=#{key}&name=#{key} HTTP/1.1\r\nHost: x\r\n\r\n".getBytes())
+    return this
+  }
+
+  /** The next event that has what is asked for. */
+  def next(wanted: (Event) -> Boolean): Event {
+    while true {
+      val line: String? = in.readLine()
+      if line == null { throw new IllegalStateException("the feed ended") }
+      if !line.startsWith("data: ") { continue }
+      val event = Event::doc().parse(line.substring(6)).get()
+      if wanted(event) { return event }
+    }
+  }
+
+  def close(): void { socket.close() }
+}
+
+class AppSuite extends FunSuite {
+  val data: String = Files::createTempDir("sheets")
+  val store: SheetStore = new SheetStore(data).open()
+  val server: Server.Instance = Server::start("localhost", 0)
+  val base: String = "http://localhost:#{server.port()}/api/sheets"
+
+  def post(path: String, body: String): Http.Response =
+    Http::request("POST", base + path).header("Content-Type", "application/json").body(body).sendOrThrow()
+
+public:
+  override def beforeAll(): void {
+    new SheetApi(store).mount(server)
+    server.spa("web")
+  }
+
+  override def afterAll(): void {
+    server.stop()
+    Files::deleteDir(data)
+  }
+
+  def this {
+    test("pages of a sheet see its changes, and pages of another do not") {
+      val one = store.add("One").id()
+      val two = store.add("Two").id()
+      val ann = new Page(server.port(), one, "ann").open()
+      val far = new Page(server.port(), two, "far").open()
+      assertEquals(ann.next { event -> event.welcome() != null }.welcome()?.title(), "One")
+      far.next { event -> event.welcome() != null }
+      val bob = new Page(server.port(), one, "bob").open()
+      ann.next { event -> event.person()?.name() == "bob" }
+
+      val edit = (text: String) -> "{\"page\":\"ann\",\"revision\":0,\"cells\":[{\"row\":0,\"column\":0,\"text\":\"" + text + "\"}]}"
+      assertEquals(post("/" + one + "/edit", edit("=6*7")).status(), 204)
+      assertEquals(bob.next { event -> event.cells() != null }.cells()!!.first().shown(), "42")
+      assertEquals(Http::get(base + "/" + one + "/csv").trim(), "42")
+
+      // The first change that the other sheet hears of is its own.
+      assertEquals(post("/" + two + "/edit", edit("far").replace("ann", "far")).status(), 204)
+      assertEquals(far.next { event -> event.cells() != null }.cells()!!.first().text(), "far")
+
+      bob.close()
+      assert(ann.next { event -> event.left() != null }.left() != null)
+      ann.close()
+      far.close()
+    }
+
+    test("answers what it cannot do") {
+      val id = store.add("Errors").id()
+      assertEquals(post("/nothing/undo", "{\"page\":\"x\"}").status(), 404)
+      assertEquals(Http::request("GET", base + "/nothing/events?page=x").sendOrThrow().status(), 404)
+      assertEquals(post("/" + id + "/undo", "{\"page\":\"x\"}").status(), 409)
+      assertEquals(post("/" + id + "/edit", "{\"page\":\"x\",\"revision\":0,\"cells\":[{\"row\":-1,\"column\":0,\"text\":\"\"}]}").status(), 422)
+      assertEquals(post("", "{\"title\":\" \"}").status(), 422)
+    }
+
+    test("keeps the sheets on disk") {
+      val id = store.add("Kept").id()
+      val room = store.find(id)!!
+      room.join("ann", "ann", (event) -> {})
+      room.edit(new Edit("ann", 0L, [new Put(1, 1, "=1+1")]))
+      store.save()
+      val again = new SheetStore(data).open().find(id)!!
+      assertEquals(again.title(), "Kept")
+      assertEquals(again.saved().revision(), 1L)
+      assertEquals(again.table()[1][1], "2")
+    }
+  }
+}
+
+new AppSuite().run()

@@ -1,0 +1,464 @@
+module sheet.formula
+
+import {
+  java.math.BigDecimal
+  java.math.MathContext
+  sheet.grid.*
+}
+
+/** What a cell holds once worked out. */
+enum Value {
+  case Blank
+  case Num(number: Double)
+  case Str(text: String)
+  case Bool(on: Boolean)
+  case Fail(code: String)
+public:
+  /** What the page shows. */
+  def shown(): String = select this {
+    case b is Blank: ""
+    case Num(n): Values::format(n)
+    case Str(s): s
+    case Bool(on): if on { "TRUE" } else { "FALSE" }
+    case Fail(code): code
+  }
+
+  /** How the page aligns and colours it. */
+  def kind(): String = select this {
+    case b is Blank: "blank"
+    case n is Num: "number"
+    case s is Str: "text"
+    case b is Bool: "boolean"
+    case f is Fail: "error"
+  }
+}
+
+enum Expr {
+  case Literal(value: Value)
+  case Ref(cell: Cell)
+  case Block(area: Area)
+  case Negate(of: Expr)
+  case Percent(of: Expr)
+  case Binary(op: String, left: Expr, right: Expr)
+  case Call(name: String, args: List[Expr])
+}
+
+/** Stops the work on a formula with an error code such as `#VALUE!`. */
+class Broken(code: String) extends RuntimeException(code) {
+  val reason: String = code
+public:
+  def value(): Value = new Fail(reason)
+}
+
+/** One piece of a formula. The blanks before it are kept, so a formula can be written back. */
+record Token(kind: String, text: String, space: String)
+
+class Values {
+public:
+  static def format(n: Double): String {
+    if n == Math::rint(n) && Math::abs(n) < 1.0e15 { return Long::toString(n as Long) }
+    if Math::abs(n) >= 1.0e15 || Math::abs(n) < 1.0e-6 { return JDouble::toString(n) }
+    // Ten digits hide what binary fractions leave behind: 0.1 + 0.2 is 0.3.
+    return new BigDecimal(n).round(new MathContext(10)).stripTrailingZeros().toPlainString()
+  }
+
+  static def number(text: String): Double? =
+    if Regex::matches(text.trim(), re"[+-]?(\d+(\.\d*)?|\.\d+)([eE][+-]?\d{1,3})?") { JDouble::parseDouble(text.trim()) } else { null }
+
+  /** What a typed text that is not a formula means. A leading `'` keeps it as text. */
+  static def typed(text: String): Value {
+    if text.isEmpty() { return new Blank() }
+    if text.startsWith("'") { return new Str(text.substring(1)) }
+    val n = number(text)
+    if n != null { return new Num(n) }
+    if text.equalsIgnoreCase("true") { return new Bool(true) }
+    if text.equalsIgnoreCase("false") { return new Bool(false) }
+    return new Str(text)
+  }
+}
+
+/** The text of a formula: cutting it up, and moving the cells it names. */
+class Formula {
+  static val CELL: java.util.regex.Pattern = re"(\$?)([A-Za-z]{1,2})(\$?)([1-9]\d{0,3})"
+  static val TOKEN: java.util.regex.Pattern =
+    re"(\s*)(?:(\"(?:[^\"]|\"\")*\")|(#[A-Z0-9/]+[!?]?)|(\$?[A-Za-z]{1,2}\$?[1-9]\d{0,3}(?![\w(.]))|([A-Za-z]\w*)|((?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d{1,3})?)|(<=|>=|<>|[-+*/^&=<>(),:%]))"
+  static val KINDS: List[String] = ["text", "error", "cell", "name", "number", "sign"]
+
+public:
+  static def isFormula(text: String): Boolean = text.length() > 1 && text.startsWith("=")
+
+  /** The pieces after the `=`. Throws Broken for a character no formula has. */
+  static def tokens(text: String): List[Token] {
+    val found = TOKEN.matcher(text)
+    val out: List[Token] = []
+    var at = 1
+    val end = text.stripTrailing().length()
+    while at < end {
+      if !found.region(at, end).lookingAt() { throw new Broken("#ERROR!") }
+      foreach kind in 0..<KINDS.size {
+        val piece: String? = found.group(kind + 2)
+        if piece != null { out.add(new Token(KINDS[kind], piece, found.group(1))) }
+      }
+      at = found.end()
+    }
+    return out
+  }
+
+  /** The cell a name such as `$B7` means, whatever is fixed with `$`. */
+  static def cell(name: String): Cell {
+    val bare = name.replace("$", "")
+    val letters = bare.replaceAll("\\d", "")
+    return new Cell(bare.substring(letters.length()).toInt() - 1, Grid::columnNumber(letters))
+  }
+
+  /** The same formula after rows or columns were put in or taken out. */
+  static def moved(text: String, move: Move): String =
+    rewritten(text, (name) -> {
+      val to = move.cell(cell(name))
+      if to == null { null } else { renamed(name, to) }
+    }, (from, to) -> {
+      val left = move.area(corners(cell(from), cell(to)))
+      if left == null { null } else {
+        renamed(from, new Cell(left.top(), left.left())) + ":" + renamed(to, new Cell(left.bottom(), left.right()))
+      }
+    })
+
+  /** The same formula copied elsewhere: what is not fixed with `$` goes along. */
+  static def copied(text: String, down: Int, across: Int): String {
+    val shift: (String) -> String? = (name) -> {
+      val old = cell(name)
+      val fixed = CELL.matcher(name)
+      fixed.matches()
+      val to = new Cell(old.row() + (if fixed.group(3).isEmpty() { down } else { 0 }),
+        old.column() + (if fixed.group(1).isEmpty() { across } else { 0 }))
+      if Grid::isInside(to) { renamed(name, to) } else { null }
+    }
+    return rewritten(text, shift, (from, to) -> {
+      val first = shift(from)
+      val last = shift(to)
+      if first == null || last == null { null } else { first + ":" + last }
+    })
+  }
+
+  static def corners(a: Cell, b: Cell): Area =
+    new Area(Math::min(a.row(), b.row()), Math::min(a.column(), b.column()),
+      Math::max(a.row(), b.row()), Math::max(a.column(), b.column()))
+
+private:
+  /** Another cell in the style of a name: `$B7` keeps its `$`. */
+  static def renamed(name: String, to: Cell): String {
+    val parts = CELL.matcher(name)
+    parts.matches()
+    return parts.group(1) + Grid::columnName(to.column()) + parts.group(3) + (to.row() + 1)
+  }
+
+  static def rewritten(text: String, one: (String) -> String?, block: (String, String) -> String?): String {
+    if !isFormula(text) { return text }
+    var pieces: List[Token] = []
+    try { pieces = tokens(text) } catch e: Broken { return text }
+    val out = new StringBuilder("=")
+    var i = 0
+    while i < pieces.size {
+      val piece = pieces[i]
+      out.append(piece.space())
+      if piece.kind() != "cell" {
+        out.append(piece.text())
+        i++
+      } else if i + 2 < pieces.size && pieces[i + 1].text() == ":" && pieces[i + 2].kind() == "cell" {
+        out.append(block(piece.text(), pieces[i + 2].text()) ?: "#REF!")
+        i += 3
+      } else {
+        out.append(one(piece.text()) ?: "#REF!")
+        i++
+      }
+    }
+    return out.toString()
+  }
+}
+
+/** Reads a formula into an `Expr`. */
+class Parser(text: String) {
+  val pieces: List[Token] = Formula::tokens(text)
+  var at: Int = 0
+  var depth: Int = 0
+
+  static val LEVELS: List[List[String]] = [["=", "<>", "<", "<=", ">", ">="], ["&"], ["+", "-"], ["*", "/"], ["^"]]
+
+  def sign(): String? = if at < pieces.size && pieces[at].kind() == "sign" { pieces[at].text() } else { null }
+
+  def expect(text: String): void {
+    if sign() != text { throw new Broken("#ERROR!") }
+    at++
+  }
+
+  def binary(level: Int): Expr {
+    if level == LEVELS.size { return prefix() }
+    var left = binary(level + 1)
+    var op = sign()
+    while op != null && LEVELS[level].contains(op) {
+      at++
+      left = new Binary(op!!, left, binary(level + 1))
+      op = sign()
+    }
+    return left
+  }
+
+  /** As in other spreadsheets, `-2^2` is 4. */
+  def prefix(): Expr {
+    var negative = false
+    while sign() == "-" || sign() == "+" {
+      if sign() == "-" { negative = !negative }
+      at++
+    }
+    var inner = primary()
+    while sign() == "%" {
+      at++
+      inner = new Percent(inner)
+    }
+    return if negative { new Negate(inner) } else { inner }
+  }
+
+  def primary(): Expr {
+    if at >= pieces.size { throw new Broken("#ERROR!") }
+    val piece = pieces[at]
+    at++
+    select piece.kind() {
+      case "number": return new Literal(new Num(JDouble::parseDouble(piece.text())))
+      case "text":
+        val inside = piece.text().substring(1, piece.text().length() - 1)
+        return new Literal(new Str(inside.replace("\"\"", "\"")))
+      case "error": return new Literal(new Fail(piece.text()))
+      case "cell":
+        val from = Formula::cell(piece.text())
+        if sign() != ":" { return new Ref(inside(from)) }
+        at++
+        if at >= pieces.size || pieces[at].kind() != "cell" { throw new Broken("#ERROR!") }
+        val to = Formula::cell(pieces[at].text())
+        at++
+        return new Block(Formula::corners(inside(from), inside(to)))
+      case "name":
+        val name = piece.text().toUpperCase()
+        if name == "TRUE" || name == "FALSE" { return new Literal(new Bool(name == "TRUE")) }
+        if sign() != "(" { throw new Broken("#NAME?") }
+        at++
+        return new Call(name, arguments())
+      else:
+        if piece.text() != "(" { throw new Broken("#ERROR!") }
+        val whole = nested()
+        expect(")")
+        return whole
+    }
+  }
+
+  def arguments(): List[Expr] {
+    val args: List[Expr] = []
+    if sign() == ")" {
+      at++
+      return args
+    }
+    args.add(nested())
+    while sign() == "," {
+      at++
+      args.add(nested())
+    }
+    expect(")")
+    return args
+  }
+
+  /** A limit, so that a thousand brackets cannot use up the stack. */
+  def nested(): Expr {
+    depth++
+    if depth > 60 { throw new Broken("#ERROR!") }
+    val made = binary(0)
+    depth--
+    return made
+  }
+
+  static def inside(cell: Cell): Cell {
+    if !Grid::isInside(cell) { throw new Broken("#REF!") }
+    return cell
+  }
+
+public:
+  /** A formula that cannot be read is an error to show, not an exception. */
+  static def parse(text: String): Expr {
+    try {
+      val parser = new Parser(text)
+      val made = parser.nested()
+      if parser.at < parser.pieces.size { throw new Broken("#ERROR!") }
+      return made
+    } catch e: Broken { return new Literal(e.value()) }
+  }
+
+  /** The cells and blocks a formula reads. */
+  static def reads(expr: Expr): List[Area] = select expr {
+    case l is Literal: []
+    case Ref(c): [new Area(c.row(), c.column(), c.row(), c.column())]
+    case Block(area): [area]
+    case Negate(of): reads(of)
+    case Percent(of): reads(of)
+    case Binary(op, left, right): reads(left) + reads(right)
+    case Call(name, args): args.flatMap { arg -> reads(arg) }
+  }
+}
+
+/** Works out a formula, asking for the values of other cells. */
+class Evaluator(lookup: (Cell) -> Value) {
+  val valueOf: (Cell) -> Value = lookup
+
+  def eval(expr: Expr): Value = select expr {
+    case Literal(v): sound(v)
+    case Ref(c): sound(valueOf(c))
+    case b is Block: throw new Broken("#VALUE!")
+    case Negate(of): new Num(-number(eval(of)))
+    case Percent(of): new Num(number(eval(of)) / 100.0)
+    case Binary(op, left, right): binary(op, eval(left), eval(right))
+    case Call(name, args): call(name, args)
+  }
+
+  static def sound(value: Value): Value = select value {
+    case Fail(code): throw new Broken(code)
+    else: value
+  }
+
+  static def number(value: Value): Double = select value {
+    case b is Blank: 0.0
+    case Num(n): n
+    case Bool(on): if on { 1.0 } else { 0.0 }
+    case Str(s): Values::number(s) ?: throw new Broken("#VALUE!")
+    case Fail(code): throw new Broken(code)
+  }
+
+  static def truth(value: Value): Boolean = select value {
+    case Bool(on): on
+    else: number(value) != 0.0
+  }
+
+  static def finite(n: Double): Value {
+    if JDouble::isNaN(n) || JDouble::isInfinite(n) { throw new Broken("#NUM!") }
+    return new Num(n)
+  }
+
+  static def binary(op: String, left: Value, right: Value): Value = select op {
+    case "+": finite(number(left) + number(right))
+    case "-": finite(number(left) - number(right))
+    case "*": finite(number(left) * number(right))
+    case "/": finite(number(left) / divisor(right))
+    case "^": finite(Math::pow(number(left), number(right)))
+    case "&": new Str(left.shown() + right.shown())
+    case "=": new Bool(order(left, right) == 0)
+    case "<>": new Bool(order(left, right) != 0)
+    case "<": new Bool(order(left, right) < 0)
+    case "<=": new Bool(order(left, right) <= 0)
+    case ">": new Bool(order(left, right) > 0)
+    else: new Bool(order(left, right) >= 0)
+  }
+
+  static def divisor(value: Value): Double {
+    val n = number(value)
+    if n == 0.0 { throw new Broken("#DIV/0!") }
+    return n
+  }
+
+  /** Numbers come before text, and text before TRUE and FALSE. An empty cell is like 0 or "". */
+  static def order(left: Value, right: Value): Int {
+    if left is Str || right is Str {
+      if left is Bool { return 1 }
+      if right is Bool { return -1 }
+      if left is Num { return -1 }
+      if right is Num { return 1 }
+      return left.shown().compareToIgnoreCase(right.shown())
+    }
+    if left is Bool && right is Num { return 1 }
+    if left is Num && right is Bool { return -1 }
+    return JDouble::compare(number(left) + 0.0, number(right) + 0.0)
+  }
+
+  /** Every value of the arguments; a block gives each of its cells. */
+  def all(args: List[Expr]): List[Value] {
+    val out: List[Value] = []
+    foreach arg in args {
+      select arg {
+        case Block(area): foreach cell in area.cells() { out.add(sound(valueOf(cell))) }
+        else: out.add(eval(arg))
+      }
+    }
+    return out
+  }
+
+  /** The numbers among the arguments. Text and blanks in a block are passed over. */
+  def numbers(args: List[Expr]): List[Double] {
+    val out: List[Double] = []
+    foreach arg in args {
+      select arg {
+        case Block(area):
+          foreach cell in area.cells() {
+            select sound(valueOf(cell)) {
+              case Num(n): out.add(n)
+              else: {}
+            }
+          }
+        else: out.add(number(eval(arg)))
+      }
+    }
+    return out
+  }
+
+  def call(name: String, args: List[Expr]): Value = select name {
+    case "SUM": finite(total(numbers(args)))
+    case "AVERAGE":
+      val all = numbers(args)
+      if all.isEmpty() { throw new Broken("#DIV/0!") }
+      finite(total(all) / all.size)
+    case "MIN": new Num(numbers(args).minOrNull() ?: 0.0)
+    case "MAX": new Num(numbers(args).maxOrNull() ?: 0.0)
+    case "COUNT": new Num(numbers(args).size as Double)
+    case "COUNTA": new Num(all(args).filter { v -> !(v is Blank) }.size as Double)
+    case "IF":
+      arity(args, 2, 3)
+      if truth(eval(args[0])) { eval(args[1]) } else if args.size == 3 { eval(args[2]) } else { new Bool(false) }
+    case "IFERROR":
+      arity(args, 2, 2)
+      try { eval(args[0]) } catch e: Broken { eval(args[1]) }
+    case "AND": new Bool(all(args).all { v -> truth(v) })
+    case "OR": new Bool(all(args).any { v -> truth(v) })
+    case "NOT": new Bool(!truth(only(args)))
+    case "ABS": new Num(Math::abs(number(only(args))))
+    case "INT": new Num(Math::floor(number(only(args))))
+    case "SQRT": finite(Math::sqrt(number(only(args))))
+    case "MOD":
+      arity(args, 2, 2)
+      val by = divisor(eval(args[1]))
+      val n = number(eval(args[0]))
+      finite(n - by * Math::floor(n / by))
+    case "ROUND":
+      arity(args, 1, 2)
+      val digits = if args.size == 2 { number(eval(args[1])) as Int } else { 0 }
+      new Num(round(number(eval(args[0])), digits))
+    case "LEN": new Num(only(args).shown().length() as Double)
+    case "UPPER": new Str(only(args).shown().toUpperCase())
+    case "LOWER": new Str(only(args).shown().toLowerCase())
+    case "CONCAT": new Str(all(args).map { v -> v.shown() }.join(""))
+    else: throw new Broken("#NAME?")
+  }
+
+  def only(args: List[Expr]): Value {
+    arity(args, 1, 1)
+    return eval(args[0])
+  }
+
+  static def arity(args: List[Expr], least: Int, most: Int): void {
+    if args.size < least || args.size > most { throw new Broken("#N/A") }
+  }
+
+  static def total(all: List[Double]): Double = all.fold(0.0) { sum, n -> sum + n }
+
+  /** Half goes away from zero, and 1.005 counts as the decimal it is written as. */
+  static def round(n: Double, digits: Int): Double =
+    new BigDecimal(JDouble::toString(n)).setScale(Math::max(-300, Math::min(300, digits)), java.math.RoundingMode::HALF_UP).doubleValue()
+
+public:
+  static def value(expr: Expr, lookup: (Cell) -> Value): Value {
+    try { return new Evaluator(lookup).eval(expr) } catch e: Broken { return e.value() }
+  }
+}

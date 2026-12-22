@@ -131,7 +131,7 @@ Found by a second set of programs: an inventory, an expression parser, a game of
 
 ### 12. An app that many people use at once
 
-Found by [`dogfood/sheet`](../../dogfood/sheet), a spreadsheet edited by many people at the same time.
+Found by [`dogfood/sheet`](https://github.com/onion-lang/onion/tree/main/dogfood/sheet), a spreadsheet edited by many people at the same time.
 
 - [x] A feed serves many rooms, and says who comes and goes.
 - [x] The page learns that its connection broke, and gets it back after an error status.

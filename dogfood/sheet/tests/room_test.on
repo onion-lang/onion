@@ -1,0 +1,260 @@
+import {
+  java.util.Random
+  java.util.TreeMap
+  onion.test.FunSuite
+  sheet.formula.*
+  sheet.grid.*
+  sheet.model.*
+  sheet.room.*
+}
+
+/** What a page knows: it applies the events it receives, as web/sheet.js does. */
+class Screen(room: Room, key: String) {
+  val room: Room = room
+  val key: String = key
+public:
+  var revision: Long = 0L
+  var cells: Map[Cell, String] = [:]
+  var shown: Map[Cell, String] = [:]
+  val people: Map[Int, Person] = [:]
+  val line: (Event) -> void = (event) -> receive(event)
+
+  def open(): Screen {
+    room.join(key, key, line)
+    return this
+  }
+
+  def receive(event: Event): void {
+    revision = event.revision()
+    val welcome = event.welcome()
+    if welcome != null {
+      cells = [:]
+      shown = [:]
+      take(welcome.cells())
+      foreach person in welcome.people() { people[person.number()] = person }
+    }
+    val move = event.moved()
+    if move != null {
+      cells = moved(cells, move)
+      shown = moved(shown, move)
+    }
+    val changed = event.cells()
+    if changed != null { take(changed) }
+    val person = event.person()
+    if person != null { people[person.number()] = person }
+    val left = event.left()
+    if left != null { people.remove(left) }
+  }
+
+  static def moved(from: Map[Cell, String], move: Move): Map[Cell, String] {
+    val out: Map[Cell, String] = [:]
+    foreach (cell, text) in from {
+      val to = move.cell(cell)
+      if to != null { out[to] = text }
+    }
+    return out
+  }
+
+  def take(views: List[CellView]): void {
+    foreach view in views {
+      val cell = new Cell(view.row(), view.column())
+      if view.text().isEmpty() { cells.remove(cell) } else { cells[cell] = view.text() }
+      if view.text().isEmpty() { shown.remove(cell) } else { shown[cell] = view.shown() }
+    }
+  }
+
+  def put(name: String, text: String, since: Long = -1L): void {
+    val cell = Formula::cell(name)
+    room.edit(new Edit(key, if since < 0L { revision } else { since }, [new Put(cell.row(), cell.column(), text)]))
+  }
+
+  def shift(rows: Boolean, at: Int, count: Int, since: Long = -1L): void {
+    room.shift(new Shift(key, if since < 0L { revision } else { since }, new Move(rows, at, count)))
+  }
+
+  def undo(): void { room.undo(key) }
+  def redo(): void { room.redo(key) }
+
+  /** `A1=1 B1==A1+1`, in order. */
+  def text(): String {
+    val out = new TreeMap[String, String]()
+    foreach (cell, text) in cells { out[cell.name()] = text }
+    return out.toList.map { entry -> entry.getKey() + "=" + entry.getValue() }.join(" ")
+  }
+}
+
+class RoomSuite extends FunSuite {
+  static def room(): Room = new Room(new Saved("test", 100L, []))
+
+  static def refused(action: () -> void): Boolean {
+    try {
+      action()
+      return false
+    } catch e: Refused { return true }
+  }
+
+public:
+  def this {
+    test("shows every page the same sheet, and who is there") {
+      val room = room()
+      val ann = new Screen(room, "ann").open()
+      ann.put("A1", "2")
+      val bob = new Screen(room, "bob").open()
+      bob.put("B1", "=A1*2")
+      ann.put("A1", "5")
+      assertEquals(ann.text(), "A1=5 B1==A1*2")
+      assertEquals(bob.text(), ann.text())
+      assertEquals(bob.shown[Formula::cell("B1")], "10")
+      assertEquals(ann.people.size, 2)
+      room.leave("bob", bob.line)
+      assertEquals(ann.people.size, 1)
+    }
+
+    test("carries an edit along with a row it had not seen") {
+      val room = room()
+      val ann = new Screen(room, "ann").open()
+      val bob = new Screen(room, "bob").open()
+      ann.put("A5", "1")
+      val before = bob.revision
+      ann.shift(true, 0, 1)
+      bob.put("B5", "=A5+1", before)
+      assertEquals(bob.text(), "A6=1 B6==A6+1")
+      val seen = ann.revision
+      bob.shift(true, 5, -1)
+      ann.put("C6", "gone", seen)
+      assertEquals(ann.text(), "")
+    }
+
+    test("two pages that delete the same row delete it once") {
+      val room = room()
+      val ann = new Screen(room, "ann").open()
+      val bob = new Screen(room, "bob").open()
+      foreach row in 1..5 { ann.put("A" + row, "" + row) }
+      val before = bob.revision
+      ann.shift(true, 1, -2)
+      bob.shift(true, 2, -2, before)
+      assertEquals(bob.text(), "A1=1 A2=5")
+      val seen = bob.revision
+      ann.shift(true, 1, 1)
+      ann.put("A2", "new")
+      bob.shift(true, 0, -2, seen)
+      assertEquals(ann.text(), "A1=new A2=5")
+    }
+
+    test("undo takes back one's own step and leaves the others'") {
+      val room = room()
+      val ann = new Screen(room, "ann").open()
+      val bob = new Screen(room, "bob").open()
+      ann.put("A1", "ann")
+      bob.put("B1", "bob")
+      bob.shift(true, 0, 1)
+      ann.undo()
+      assertEquals(ann.text(), "B2=bob")
+      ann.redo()
+      assertEquals(ann.text(), "A2=ann B2=bob")
+      bob.put("A2", "mine")
+      assert(refused(() -> ann.undo()))
+      assertEquals(ann.text(), "A2=mine B2=bob")
+    }
+
+    test("undo brings a deleted row back with the formulas that read it") {
+      val room = room()
+      val ann = new Screen(room, "ann").open()
+      foreach row in 1..3 { ann.put("A" + row, "" + row) }
+      ann.put("B1", "=SUM(A1:A3)+A2")
+      val whole = ann.text()
+      ann.shift(true, 1, -1)
+      assertEquals(ann.text(), "A1=1 A2=3 B1==SUM(A1:A2)+#REF!")
+      val less = ann.text()
+      ann.undo()
+      assertEquals(ann.text(), whole)
+      ann.redo()
+      assertEquals(ann.text(), less)
+      ann.undo()
+      ann.undo()
+      assertEquals(ann.text(), "A1=1 A2=2 A3=3")
+    }
+
+    test("does not take out a new row someone else has written in") {
+      val room = room()
+      val ann = new Screen(room, "ann").open()
+      val bob = new Screen(room, "bob").open()
+      ann.shift(true, 0, 1)
+      bob.put("A1", "bob")
+      assert(refused(() -> ann.undo()))
+      assertEquals(ann.text(), "A1=bob")
+    }
+
+    test("repeats a copied block over a larger one") {
+      val room = room()
+      val ann = new Screen(room, "ann").open()
+      ann.put("A1", "1")
+      ann.put("A2", "=A1+$A$1")
+      room.fill(new Fill("ann", ann.revision, new Area(1, 0, 1, 0), new Area(2, 0, 3, 0)))
+      assertEquals(ann.text(), "A1=1 A2==A1+$A$1 A3==A2+$A$1 A4==A3+$A$1")
+      assertEquals(ann.shown[Formula::cell("A4")], "4")
+    }
+
+    test("refuses what does not fit") {
+      val room = room()
+      val ann = new Screen(room, "ann").open()
+      ann.put("A1000", "end")
+      assert(refused(() -> ann.shift(true, 0, 1)))
+      assert(refused(() -> ann.shift(true, 999, -2)))
+      assert(refused(() -> ann.put("A1", "x", 99L)))
+      assert(refused(() -> room.undo("stranger")))
+    }
+
+    test("pages stay the same as a sheet loaded afresh, whatever is done") {
+      foreach seed in 1..40 {
+        val random = new Random(seed)
+        val room = room()
+        val pages = ["ann", "bob", "cho"].map { name -> new Screen(room, name).open() }
+        foreach step in 1..60 {
+          val page = pages[random.nextInt(3)]
+          val name = (row: Int) -> "ABCD".charAt(random.nextInt(4)) + "" + row
+          val since = Math::max(100L, page.revision - random.nextInt(3))
+          try {
+            select random.nextInt(8) {
+              case 0: page.shift(random.nextBoolean(), random.nextInt(4), 1 + random.nextInt(2), since)
+              case 1: page.shift(random.nextBoolean(), random.nextInt(4), -1 - random.nextInt(2), since)
+              case 2, 3: page.undo()
+              case 4: page.redo()
+              case 5: page.put(name(1 + random.nextInt(6)), "=SUM(" + name(1 + random.nextInt(3)) + ":" + name(4) + ")+" + name(2), since)
+              else: page.put(name(1 + random.nextInt(6)), "" + random.nextInt(9), since)
+            }
+          } catch e: Refused { }
+          val fresh = new Screen(new Room(room.saved()), "new").open()
+          foreach other in pages {
+            assertEquals("#{seed}/#{step} " + other.text(), "#{seed}/#{step} " + fresh.text())
+            assert(other.shown == fresh.shown, "#{seed}/#{step} #{other.shown} is not #{fresh.shown}")
+          }
+        }
+      }
+    }
+
+    test("undoing everything gives an empty sheet, and redoing it all gives it back") {
+      foreach seed in 1..40 {
+        val random = new Random(seed)
+        val room = room()
+        val ann = new Screen(room, "ann").open()
+        foreach step in 1..40 {
+          val name = (row: Int) -> "ABCD".charAt(random.nextInt(4)) + "" + row
+          select random.nextInt(4) {
+            case 0: ann.shift(random.nextBoolean(), random.nextInt(4), 1 + random.nextInt(2))
+            case 1: ann.shift(random.nextBoolean(), random.nextInt(4), -1 - random.nextInt(2))
+            case 2: ann.put(name(1 + random.nextInt(6)), "=SUM(" + name(1) + ":" + name(4) + ")+" + name(2))
+            else: ann.put(name(1 + random.nextInt(6)), "" + random.nextInt(9))
+          }
+        }
+        val end = ann.text()
+        foreach step in 1..40 { ann.undo() }
+        assertEquals("#{seed} " + ann.text(), "#{seed} ")
+        foreach step in 1..40 { ann.redo() }
+        assertEquals("#{seed} " + ann.text(), "#{seed} " + end)
+      }
+    }
+  }
+}
+
+new RoomSuite().run()

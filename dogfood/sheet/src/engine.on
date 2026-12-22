@@ -1,0 +1,165 @@
+module sheet.engine
+
+import {
+  java.util.ArrayDeque
+  java.util.HashMap
+  java.util.LinkedHashMap
+  java.util.LinkedHashSet
+  java.util.Set
+  sheet.formula.*
+  sheet.grid.*
+}
+
+/** The cells of one sheet and their values. Not safe to share between threads by itself. */
+class Sheet {
+  var texts: Map[Cell, String] = new HashMap[Cell, String]()
+  val formulas: Map[Cell, Expr] = new HashMap[Cell, Expr]()
+  val values: Map[Cell, Value] = new HashMap[Cell, Value]()
+  /** Who reads a cell by its name, and who reads it as part of a block. */
+  val readers: Map[Cell, Set[Cell]] = new HashMap[Cell, Set[Cell]]()
+  val blocks: Map[Cell, List[Area]] = new HashMap[Cell, List[Area]]()
+  /** The formulas in a circle, and those that read them. */
+  val circular: Set[Cell] = new LinkedHashSet[Cell]()
+
+  /** Keeps a text and its formula. The values come later, all at once. */
+  def store(cell: Cell, text: String): void {
+    val old = formulas.remove(cell)
+    if old != null {
+      blocks.remove(cell)
+      foreach area in Parser::reads(old) {
+        if isOne(area) { readers.get(new Cell(area.top(), area.left()))?.remove(cell) }
+      }
+    }
+    values.remove(cell)
+    if text.isEmpty() {
+      texts.remove(cell)
+      return
+    }
+    texts[cell] = text
+    if !Formula::isFormula(text) {
+      values[cell] = Values::typed(text)
+      return
+    }
+    val formula = Parser::parse(text)
+    formulas[cell] = formula
+    val large: List[Area] = []
+    foreach area in Parser::reads(formula) {
+      if isOne(area) { readers.getOrPut(new Cell(area.top(), area.left())) { new LinkedHashSet[Cell]() }.add(cell) }
+      else { large.add(area) }
+    }
+    if !large.isEmpty() { blocks[cell] = large }
+  }
+
+  static def isOne(area: Area): Boolean = area.top() == area.bottom() && area.left() == area.right()
+
+  def readersOf(cell: Cell): Set[Cell] {
+    val out = new LinkedHashSet[Cell]()
+    val direct = readers.get(cell)
+    if direct != null { out.addAll(direct) }
+    foreach (reader, areas) in blocks { if areas.any { area -> area.contains(cell) } { out.add(reader) } }
+    return out
+  }
+
+  /**
+   * Works out every formula that depends on these cells, each after the ones it reads.
+   * No call goes from formula to formula, so a chain of any length is fine.
+   */
+  def recalculate(changed: Iterable[Cell]): Set[Cell] {
+    val next = new HashMap[Cell, Set[Cell]]()
+    val seen = new LinkedHashSet[Cell]()
+    val queue = new ArrayDeque[Cell]()
+    foreach cell in changed { if seen.add(cell) { queue.add(cell) } }
+    while !queue.isEmpty() {
+      val cell = queue.poll()
+      val after = readersOf(cell)
+      next[cell] = after
+      foreach reader in after { if seen.add(reader) { queue.add(reader) } }
+    }
+    val waiting = new HashMap[Cell, Int]()
+    foreach cell in seen { waiting[cell] = 0 }
+    foreach cell in seen { foreach reader in next[cell] { waiting[reader] = waiting[reader] + 1 } }
+    val ready = new ArrayDeque[Cell]()
+    foreach cell in seen { if waiting[cell] == 0 { ready.add(cell) } }
+    val done = new LinkedHashSet[Cell]()
+    while !ready.isEmpty() {
+      val cell = ready.poll()
+      done.add(cell)
+      work(cell)
+      foreach reader in next[cell] {
+        waiting[reader] = waiting[reader] - 1
+        if waiting[reader] == 0 { ready.add(reader) }
+      }
+    }
+    // What is left waits for itself.
+    foreach cell in seen { if !done.contains(cell) { markCircular(cell) } }
+    return seen
+  }
+
+  def work(cell: Cell): void {
+    circular.remove(cell)
+    val formula = formulas.get(cell)
+    if formula == null { return }
+    if !circular.isEmpty() && Parser::reads(formula).any { area -> circular.any { other -> area.contains(other) } } {
+      markCircular(cell)
+      return
+    }
+    val made = Evaluator::value(formula, (other) -> value(other))
+    // A formula that only names an empty cell shows 0, as elsewhere.
+    values[cell] = if made is Blank { new Num(0.0) } else { made }
+  }
+
+  def markCircular(cell: Cell): void {
+    circular.add(cell)
+    values[cell] = new Fail("#CYCLE!")
+  }
+
+public:
+  def text(cell: Cell): String = texts.get(cell) ?: ""
+  def value(cell: Cell): Value = values.get(cell) ?: new Blank()
+  def all(): Map[Cell, String] = new HashMap[Cell, String](texts)
+
+  /** Puts texts in and gives the cells whose text or value is new. */
+  def put(changes: Map[Cell, String]): Set[Cell] {
+    val before = new HashMap[Cell, Value](values)
+    val touched = new LinkedHashSet[Cell]()
+    foreach (cell, text) in changes {
+      if text(cell) != text {
+        touched.add(cell)
+        store(cell, text)
+      }
+    }
+    foreach cell in recalculate(touched.toList) {
+      if value(cell) != (before.get(cell) ?: new Blank()) { touched.add(cell) }
+    }
+    return touched
+  }
+
+  /**
+   * Puts lines in or takes them out, and gives the cells whose text or value differs from
+   * what was only carried along.
+   */
+  def move(move: Move): Set[Cell] {
+    val carriedTexts = new HashMap[Cell, String]()
+    val carriedValues = new HashMap[Cell, Value]()
+    foreach (cell, text) in texts {
+      val to = move.cell(cell)
+      if to != null {
+        carriedTexts[to] = text
+        carriedValues[to] = value(cell)
+      }
+    }
+    texts = new HashMap[Cell, String]()
+    formulas.clear()
+    values.clear()
+    readers.clear()
+    blocks.clear()
+    circular.clear()
+    foreach (cell, text) in carriedTexts { store(cell, Formula::moved(text, move)) }
+    recalculate(formulas.keySet())
+    val touched = new LinkedHashSet[Cell]()
+    foreach (cell, text) in texts {
+      if text != carriedTexts[cell] || value(cell) != carriedValues[cell] { touched.add(cell) }
+    }
+    return touched
+  }
+}

@@ -1,0 +1,371 @@
+module sheet.room
+
+import {
+  java.util.ArrayDeque
+  java.util.LinkedHashMap
+  java.util.LinkedHashSet
+  sheet.engine.*
+  sheet.formula.*
+  sheet.grid.*
+  sheet.model.*
+}
+
+/** A request that cannot be carried out as the sheet is now. */
+class Refused(reason: String) extends RuntimeException(reason) {
+}
+
+/** A text that replaced another. */
+record Change(cell: Cell, before: String, after: String)
+
+/** A formula that lost something to a deletion: where and what it was, and is. */
+record Altered(cell: Cell, text: String, to: Cell, toText: String)
+
+/**
+ * One step of the history: lines moved, then texts put in. `space` names the layout of the
+ * sheet right after it, which is what the places in `puts` refer to.
+ */
+record Done(space: Int, move: Move?, lost: Map[Cell, String], altered: List[Altered], puts: List[Change])
+
+/** A move of lines, and the layout it led to. */
+record Layer(space: Int, move: Move)
+
+/** A move of lines and the revision it made. */
+record Past(revision: Long, move: Move)
+
+/** A page that has the sheet open. Its steps outlive a break in its connection. */
+class Guest(number: Int) {
+public:
+  val number: Int = number
+  var name: String = ""
+  var selected: Area = new Area(0, 0, 0, 0)
+  var typing: String? = null
+  /** The connection in use; null while the page is away. */
+  var line: ((Event) -> void)? = null
+  val undo: ArrayDeque[Done] = new ArrayDeque[Done]()
+  val redo: ArrayDeque[Done] = new ArrayDeque[Done]()
+  def person(): Person = new Person(number, name, selected, typing)
+}
+
+/**
+ * One sheet and the pages that have it open.
+ *
+ * All changes take their turn here, and each gets the next revision. A request made against
+ * an older revision is carried along: when a row was put in above meanwhile, its cells and its
+ * formulas move down first. Two people who write to the same cell: the later one stays.
+ */
+class Room(saved: Saved) {
+  val title: String = saved.title()
+  val sheet: Sheet = loaded(saved.cells())
+  val first: Long = saved.revision()
+  var revision: Long = saved.revision()
+  /** Every move of lines so far, for requests that have not seen it. */
+  val moves: List[Past] = []
+  /** Every move again, with the layout after it; and only those still in effect. */
+  val layers: List[Layer] = []
+  val effective: List[Layer] = []
+  /** The layout that a move leads to from another one: the same move, the same layout. */
+  val layouts: Map[Layer, Int] = new LinkedHashMap[Layer, Int]()
+  val guests: Map[String, Guest] = new LinkedHashMap[String, Guest]()
+  var numbers: Int = 0
+  var unsaved: Boolean = false
+
+  static val STEPS: Int = 200
+
+  static def loaded(cells: List[Put]): Sheet {
+    val sheet = new Sheet()
+    sheet.put(texts(cells))
+    return sheet
+  }
+
+  static def texts(cells: List[Put]): Map[Cell, String] {
+    val out = new LinkedHashMap[Cell, String]()
+    foreach put in cells { out[new Cell(put.row(), put.column())] = put.text() }
+    return out
+  }
+
+  // ---- Pages ----
+
+  def present(): List[Guest] = guests.values().toList.filter { guest -> guest.line != null }
+
+  def tell(event: Event): void { foreach guest in present() { guest.line?.call(event) } }
+
+  def guest(key: String): Guest = guests.get(key) ?: throw new Refused("this page is not connected to the sheet")
+
+  def views(cells: Iterable[Cell]): List[CellView] =
+    cells.map { cell ->
+      val value = sheet.value(cell)
+      new CellView(cell.row(), cell.column(), sheet.text(cell), value.shown(), value.kind())
+    }
+
+  // ---- Changes ----
+
+  def space(): Int = if effective.isEmpty() { 0 } else { effective.last().space() }
+
+  /** The moves a request made against `since` has not seen. */
+  def unseen(since: Long): List[Move] {
+    if since < first || since > revision { throw new Refused("the sheet was loaded again meanwhile") }
+    return moves.filter { past -> past.revision() > since }.map { past -> past.move() }
+  }
+
+  /** Carries texts along with moves; what stood in a line that is gone is dropped. */
+  static def carried(puts: Map[Cell, String], moves: List[Move]): Map[Cell, String] {
+    var now = puts
+    foreach move in moves {
+      val next = new LinkedHashMap[Cell, String]()
+      foreach (cell, text) in now {
+        val to = move.cell(cell)
+        if to != null { next[to] = Formula::moved(text, move) }
+      }
+      now = next
+    }
+    return now
+  }
+
+  /** Where a block is after moves; a block that is gone leaves the cell next to it. */
+  static def carried(area: Area, moves: List[Move]): Area {
+    var now = area
+    foreach move in moves {
+      val last = (if move.rows() { Grid::ROWS } else { Grid::COLUMNS }) - 1
+      val line = Math::min(move.at(), last)
+      now = move.area(now) ?: (if move.rows() { new Area(line, now.left(), line, now.right()) }
+        else { new Area(now.top(), line, now.bottom(), line) })
+      now = new Area(Math::min(now.top(), Grid::ROWS - 1), Math::min(now.left(), Grid::COLUMNS - 1),
+        Math::min(now.bottom(), Grid::ROWS - 1), Math::min(now.right(), Grid::COLUMNS - 1))
+    }
+    return now
+  }
+
+  /** A move that takes back the last one leads to the layout before it, not to a new one. */
+  def arrange(move: Move): void {
+    if !effective.isEmpty() && effective.last().move() == move.inverse() { effective.removeLast() } else {
+      val step = new Layer(space(), move)
+      effective.add(new Layer(layouts.getOrPut(step) { layouts.size + 1 }, move))
+    }
+    layers.add(new Layer(space(), move))
+  }
+
+  /** The one way a sheet changes: tells every page, and gives the step for the history. */
+  def perform(move: Move?, puts: Map[Cell, String]): Done? {
+    val old = sheet.all()
+    val touched = new LinkedHashSet[Cell]()
+    val lost = new LinkedHashMap[Cell, String]()
+    val altered: List[Altered] = []
+    if move != null {
+      checkRoom(move)
+      touched.addAll(sheet.move(move))
+      foreach (cell, text) in old {
+        val to = move.cell(cell)
+        if to == null {
+          lost[cell] = text
+        } else if Formula::moved(sheet.text(to), move.inverse()) != text {
+          altered.add(new Altered(cell, text, to, sheet.text(to)))
+        }
+      }
+      arrange(move)
+      foreach guest in guests.values() { guest.selected = carried(guest.selected, [move]) }
+    }
+    val changes: List[Change] = []
+    foreach (cell, text) in puts {
+      if sheet.text(cell) != text { changes.add(new Change(cell, sheet.text(cell), text)) }
+    }
+    if move == null && changes.isEmpty() { return null }
+    touched.addAll(sheet.put(puts))
+    revision += 1L
+    if move != null { moves.add(new Past(revision, move)) }
+    unsaved = true
+    tell(new Event(revision, null, move, views(touched), null, null))
+    return new Done(space(), move, lost, altered, changes)
+  }
+
+  /** Nothing may be pushed off the end of the sheet. */
+  def checkRoom(move: Move): void {
+    val size = if move.rows() { Grid::ROWS } else { Grid::COLUMNS }
+    val end = if move.count() < 0 { move.at() - move.count() } else { move.at() }
+    if move.count() == 0 || move.at() < 0 || move.at() >= size || end > size || Math::abs(move.count()) >= size {
+      throw new Refused("no such rows or columns")
+    }
+    if move.count() < 0 { return }
+    foreach cell in sheet.all().keySet() {
+      if (if move.rows() { cell.row() } else { cell.column() }) >= size - move.count() {
+        throw new Refused(if move.rows() { "the last rows are in use" } else { "the last columns are in use" })
+      }
+    }
+  }
+
+  /** Does a step of this page's own, which it can then undo. */
+  def act(guest: Guest, move: Move?, puts: Map[Cell, String]): void {
+    val done = perform(move, puts)
+    if done == null { return }
+    guest.redo.clear()
+    remember(guest.undo, done)
+  }
+
+  static def remember(steps: ArrayDeque[Done], done: Done): void {
+    steps.addLast(done)
+    if steps.size() > STEPS { steps.removeFirst() }
+  }
+
+  // ---- Undo ----
+
+  /** Takes back a page's own last step, and nothing that someone else did since. */
+  def back(from: ArrayDeque[Done], to: ArrayDeque[Done]): void {
+    val step = from.pollLast()
+    if step == null { return }
+    val move = step.move()
+    val done = if move == null { perform(null, textsBefore(step)) } else { takeBack(step, move) }
+    if done != null { remember(to, done) }
+  }
+
+  def textsBefore(step: Done): Map[Cell, String] {
+    var since = layers.map { layer -> layer.move() }
+    var known = step.space() == 0
+    foreach i in 0..<layers.size {
+      if layers[i].space() == step.space() {
+        since = layers.drop(i + 1).map { layer -> layer.move() }
+        known = true
+      }
+    }
+    if !known { throw new Refused("the rows or columns were changed since") }
+    val out = new LinkedHashMap[Cell, String]()
+    foreach change in step.puts() {
+      val after = carried([change.cell(): change.after()], since)
+      val before = carried([change.cell(): change.before()], since)
+      foreach (cell, text) in after { if sheet.text(cell) == text { out[cell] = before[cell] } }
+    }
+    if out.isEmpty() { throw new Refused("someone has changed those cells since") }
+    return out
+  }
+
+  def takeBack(step: Done, move: Move): Done? {
+    if step.space() != space() { throw new Refused("the rows or columns were changed since") }
+    val inverse = move.inverse()
+    val mine = new LinkedHashMap[Cell, Change]()
+    foreach change in step.puts() { mine[change.cell()] = change }
+    val puts = new LinkedHashMap[Cell, String](step.lost())
+    foreach (cell, text) in sheet.all() {
+      val change = mine.get(cell)
+      if inverse.cell(cell) == null && (change == null || change.after() != text) {
+        throw new Refused("someone has written there since")
+      }
+    }
+    foreach change in step.puts() {
+      val to = inverse.cell(change.cell())
+      if to != null && sheet.text(change.cell()) == change.after() { puts[to] = Formula::moved(change.before(), inverse) }
+    }
+    foreach old in step.altered() { if sheet.text(old.to()) == old.toText() { puts[old.cell()] = old.text() } }
+    return perform(inverse, puts)
+  }
+
+public:
+  def title(): String = title
+
+  /** A page opens the sheet, or comes back after a break. It receives the whole of it. */
+  synchronized def join(key: String, name: String, line: (Event) -> void): void {
+    if !guests.containsKey(key) {
+      numbers++
+      guests[key] = new Guest(numbers)
+    }
+    val guest = guest(key)
+    guest.line = null
+    guest.name = name
+    val people = present().map { other -> other.person() }
+    line(new Event(revision, new Welcome(title, Grid::ROWS, Grid::COLUMNS, guest.number,
+      views(sheet.all().keySet()), people), null, null, null, null))
+    guest.line = line
+    tell(new Event(revision, null, null, null, guest.person(), null))
+  }
+
+  /** A connection ended. A page that already has a new one stays. */
+  synchronized def leave(key: String, line: (Event) -> void): void {
+    val guest = guests.get(key)
+    if guest == null || guest.line !== line { return }
+    guest.line = null
+    guest.typing = null
+    tell(new Event(revision, null, null, null, null, guest.number))
+    // Someone who was cut off finds the history again; a hundred who left are forgotten.
+    val away = guests.keySet().toList.filter { other -> guests[other].line == null }
+    foreach other in away.take(Math::max(0, away.size - 100)) { guests.remove(other) }
+  }
+
+  synchronized def here(here: Here): void {
+    val guest = guest(here.page())
+    if !here.selected().isValid() { throw new Refused("no such cells") }
+    guest.name = here.name()
+    guest.selected = carried(here.selected(), unseen(here.revision()))
+    guest.typing = here.typing()
+    tell(new Event(revision, null, null, null, guest.person(), null))
+  }
+
+  synchronized def edit(edit: Edit): void {
+    act(guest(edit.page()), null, carried(texts(edit.cells()), unseen(edit.revision())))
+  }
+
+  synchronized def shift(shift: Shift): void {
+    var move = shift.move()
+    foreach other in unseen(shift.revision()) {
+      if other.rows() == move.rows() {
+        val taken = -move.count()
+        val low = other.line(move.at()) ?: other.at()
+        var count = move.count()
+        if taken > 0 {
+          // Lines that someone else has already taken out are not taken out twice, and of a
+          // block that someone put lines into, only the part before those goes.
+          val left = if other.count() < 0 { (0..<taken).filter { i -> other.line(move.at() + i) != null }.size }
+            else if other.at() > move.at() { Math::min(taken, other.at() - move.at()) } else { taken }
+          if left == 0 { return }
+          count = -left
+        }
+        move = new Move(move.rows(), low, count)
+      }
+    }
+    act(guest(shift.page()), move, [:])
+  }
+
+  synchronized def fill(fill: Fill): void {
+    val moves = unseen(fill.revision())
+    if !fill.source().isValid() || !fill.target().isValid() { throw new Refused("no such cells") }
+    val from = carried(fill.source(), moves)
+    val to = carried(fill.target(), moves)
+    val puts = new LinkedHashMap[Cell, String]()
+    foreach cell in to.cells() {
+      val source = new Cell(from.top() + (cell.row() - to.top()) % from.height(),
+        from.left() + (cell.column() - to.left()) % from.width())
+      puts[cell] = Formula::copied(sheet.text(source), cell.row() - source.row(), cell.column() - source.column())
+    }
+    act(guest(fill.page()), null, puts)
+  }
+
+  synchronized def undo(key: String): void {
+    val guest = guest(key)
+    back(guest.undo, guest.redo)
+  }
+
+  synchronized def redo(key: String): void {
+    val guest = guest(key)
+    back(guest.redo, guest.undo)
+  }
+
+  /** What to write to disk, or null when it is there already. */
+  synchronized def toSave(): Saved? {
+    if !unsaved { return null }
+    unsaved = false
+    return saved()
+  }
+
+  /** The last save failed. */
+  synchronized def saveAgain(): void { unsaved = true }
+
+  /** The revision is kept as well, so that a page can go on after a restart of the server. */
+  synchronized def saved(): Saved = new Saved(title, revision, puts())
+
+  synchronized def puts(): List[Put] =
+    sheet.all().toList.map { entry -> new Put(entry.getKey().row(), entry.getKey().column(), entry.getValue()) }
+
+  /** The values as rows, down to the last one in use. */
+  synchronized def table(): List[List[String]] {
+    val used = sheet.all().keySet().toList
+    val height = used.map { cell -> cell.row() + 1 }.maxOrNull() ?: 0
+    val width = used.map { cell -> cell.column() + 1 }.maxOrNull() ?: 0
+    return (0..<height).map { row -> (0..<width).map { column -> sheet.value(new Cell(row, column)).shown() } }
+  }
+}

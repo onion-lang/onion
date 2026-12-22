@@ -66,7 +66,7 @@ onion.Cli#parse=console,exec
 
 表には標準ライブラリの効果を持つ全表面 — `Files`、`FileResource`、`Proc`、`Http`、
 `HttpResource`、`Config`、`IO`、`Cli`、`DateTime`、`Timing`、`Rand`、`OnionMath`、
-`Archive`、`Db`、`Net`、`Server`、`Future`、`Concurrent`、`ToolCli` — の
+`Archive`、`Db`、`Net`、`Server`、`WebApi`、`Sessions`、`Hash`、`Future`、`Concurrent`、`ToolCli` — の
 分類に加えて、純粋な残りの stdlib（`Proc` の結果、`Http` のレスポンス、`Json::value` のように
 入口の関数が返す入れ子の値も含む）、よく使う JDK の値型・コレクション型と `java.time`
 （`now` だけは `clock`）の純粋ベースライン、JDK のファイル I/O（`java.io` のファイルストリームと

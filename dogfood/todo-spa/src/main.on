@@ -1,0 +1,20 @@
+import {
+  onion.Files
+  onion.Server
+  todo.app.*
+  todo.store.*
+}
+
+/**
+ * $ onion run -- --port 8080
+ *
+ * With --types web/src/api.ts, also writes the client for an app written in TypeScript.
+ */
+def main(port: Int = 8080, web: String = "web", types: String = ""): void {
+  val server = Server::start("localhost", port)
+  val api = new TodoApi(new TodoStore()).mount(server)
+  server.spa(web)
+  if types != "" { Files::writeText(types, api.typescript()) }
+  println("todo-spa on http://localhost:#{server.port()}/")
+  server.await()
+}

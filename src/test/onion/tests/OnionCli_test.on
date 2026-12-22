@@ -100,7 +100,7 @@ public:
       assertEquals(result.exitCode(), 2)
       assertEquals(result.stdout(), "")
       assert(result.stderr().contains("Usage:"))
-      assert(result.stderr().contains("onion new <name>"))
+      assert(result.stderr().contains("onion new [--web] <name>"))
       assert(result.stderr().contains("onion run [--verbose] [-- <arguments...>]"))
       assert(d.legacy().scriptCalls().isEmpty())
       assert(d.legacy().replCalls().isEmpty())
@@ -170,8 +170,8 @@ public:
       assertEquals(directoryNames(root), [])
     }
     test("new rejects missing and extra names as usage errors") {
-      usage(["new"], "onion new <name>")
-      usage(["new", "one", "two"], "onion new <name>")
+      usage(["new"], "onion new [--web] <name>")
+      usage(["new", "one", "two"], "onion new [--web] <name>")
     }
     test("new reports scaffold failures as project failures on stderr") {
       Files::createDirectory(scratch().resolve("hello"))

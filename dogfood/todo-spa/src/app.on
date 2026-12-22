@@ -1,0 +1,39 @@
+module todo.app
+
+import {
+  onion.Server
+  onion.WebApi
+  todo.model.*
+  todo.store.*
+}
+
+/** The API the page talks to. */
+class TodoApi(todos: TodoStore) {
+  val store: TodoStore = todos
+
+  /** One at a time, so that an older list never follows a newer one. */
+  synchronized def publish(changes: WebApi.Feed[List[Todo]]): void { changes.send(store.all()) }
+
+public:
+  def mount(server: Server.Instance): WebApi {
+    val api = server.api("/api")
+    // Every page shows the same list, so each change sends the whole of it to all of them.
+    val changes = api.events("/changes", Todo::doc().list())
+    api.get("/todos").returns(Todo::doc().list()) { req -> store.all() }
+    api.post("/todos").takes(Draft::doc()).returns(Todo::doc()) { req, draft ->
+      val added = store.add(draft)
+      publish(changes)
+      added
+    }
+    api.patch("/todos/:id").takes(Change::doc()).returns(Todo::doc()) { req, change ->
+      val changed = store.change(req.longParam("id"), change)
+      publish(changes)
+      changed
+    }
+    api.delete("/todos/:id").runs { req ->
+      if !store.remove(req.longParam("id")) { throw Server::failure(404, "no such todo") }
+      publish(changes)
+    }
+    return api
+  }
+}

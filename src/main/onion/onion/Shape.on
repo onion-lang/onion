@@ -204,6 +204,19 @@ interface Shape[T] {
   def sepBy(separator: String): Shape[List[T]] = new SepByShape[T](this, separator)
 
   /**
+   * A JSON array of these: `Todo::doc().list()` reads and prints `[{...}, {...}]`. Every
+   * element is read, and a defect names its place, such as `[2].title`.
+   *
+   * Throws UnsupportedOperationException when `hasJsonSchema()` is false.
+   */
+  def list(): Shape[List[T]] {
+    if !hasJsonSchema() {
+      throw new UnsupportedOperationException("shape " + describe() + " is not a JSON shape, so it has no list()")
+    }
+    return new JsonListShape[T](this)
+  }
+
+  /**
    * Transports this shape along an isomorphism.
    *
    * Both directions are required: a one-way `map` would silently destroy `print`, which

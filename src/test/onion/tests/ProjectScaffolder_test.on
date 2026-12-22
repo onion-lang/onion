@@ -67,6 +67,24 @@ new MainSuite().run()
       assert(Files::notExists(scratch().resolve("hello")))
     }
 
+    test("makes a web app's project, and names it in the page") {
+      val root = new OnionProjectFiles().scaffoldWeb(scratch(), "shop")
+      foreach file in ["onion.toml", "src/app.on", "src/main.on", "tests/app_test.on", "web/index.html", "web/app.css", "web/app.js"] {
+        val text = Files::readString(root.resolve(file))
+        assert(!text.isEmpty() && !text.contains("{{"), file)
+      }
+      assert(Files::readString(root.resolve("web/index.html")).contains("<title>shop</title>"))
+    }
+
+    test("a web app's project never touches a folder that is there") {
+      val page = write(scratch(), "site/web/index.html", "keep this")
+      val site = scratch().resolve("site")
+      intercept(ProjectFailure::class) { new OnionProjectFiles().adoptWeb(site, "site") }
+      intercept(ProjectFailure::class) { new OnionProjectFiles().scaffoldWeb(scratch(), "site") }
+      assertEquals(Files::readString(page), "keep this")
+      assert(Files::notExists(site.resolve("src")) && Files::notExists(site.resolve("onion.toml")))
+    }
+
     test("does not create a Git repository") {
       assert(Files::notExists(scaffold("hello").root().resolve(".git")))
     }

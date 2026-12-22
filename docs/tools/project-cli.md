@@ -65,8 +65,8 @@ new MainSuite().run()
 ## Commands
 
 ```text
-onion new <name>
-onion init [<name>]
+onion new [--web] <name>
+onion init [--web] [<name>]
 onion build [--verbose]
 onion run [--verbose] [-- <arguments...>]
 onion test [--verbose] [--report-xml <path>] [<name>...]
@@ -99,6 +99,14 @@ Created /home/me/notes/onion.toml
 - **Nothing that exists is changed.** `src/main.on` is written only when `src/` has no `.on`
   file, and `tests/main_test.on` only when `tests/` has no test.
 - **`.on` files outside `src/`** are listed, not moved. Move the ones that belong to the project.
+
+### `onion new --web`
+
+Makes a web app instead: a typed JSON API, a page that uses it, and a test. See
+[Web Apps](../guide/web-apps.md).
+
+- `onion init --web` makes it in the current directory.
+- It refuses, writing nothing, when `src/`, `tests/` or `web/` exists.
 
 ### `onion test <name>...`
 

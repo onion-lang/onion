@@ -1,0 +1,9 @@
+body { font: 16px/1.5 system-ui, sans-serif; margin: 0; background: #f6f5f1; color: #222; }
+main { max-width: 32rem; margin: 3rem auto; padding: 0 1rem; }
+form { display: flex; gap: .5rem; }
+input[name=title] { flex: 1; font: inherit; padding: .4rem .6rem; }
+button { font: inherit; }
+ul { list-style: none; padding: 0; }
+li { padding: .4rem 0; border-bottom: 1px solid #ddd; }
+li label { display: flex; gap: .5rem; }
+[role=alert] { color: #b00020; min-height: 1.5rem; }

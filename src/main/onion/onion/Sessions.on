@@ -1,0 +1,174 @@
+module onion
+
+import {
+  java.security.SecureRandom
+  java.util.Base64
+  java.util.concurrent.ConcurrentHashMap
+}
+
+/**
+ * Who is signed in, remembered by a cookie.
+ *
+ *   val logins = new Sessions[Long]()              // here, a session holds a user's id
+ *
+ *   api.post("/login").takes(Login::doc()).returns(User::doc()) { req, login ->
+ *     val account = accounts.find(login.name())
+ *     if !Hash::checkPassword(login.password(), account?.password()) {
+ *       throw Server::failure(401, "wrong name or password")
+ *     }
+ *     logins.start(req, account!!.id())
+ *     account.user()
+ *   }
+ *   api.get("/me").returns(User::doc()) { req -> accounts.user(logins.require(req)) }
+ *   api.post("/logout").runs { req -> logins.end(req) }
+ *
+ * The cookie holds a random token and nothing else, hidden from page scripts. It is marked
+ * `Secure` when the request came over HTTPS, as a proxy reports in `X-Forwarded-Proto`; call
+ * `secure(true)` where the proxy does not.
+ *
+ * A session lasts two weeks from its last use. Sessions are kept in memory, so a restart signs
+ * everyone out; pass a `Sessions.Store` of your own to keep them in a database.
+ *
+ * `T` is what a session holds: something that says who the user is.
+ */
+final class Sessions[T] {
+  static val RANDOM: SecureRandom = new SecureRandom()
+
+  val store: Store[T]
+  volatile var lifetime: Long = 14L * 24L * 60L * 60L
+  volatile var label: String = "sid"
+  volatile var always: Boolean = false
+
+public:
+  /** Sessions kept in memory. */
+  def this { this.store = new MemoryStore[T]() }
+
+  /** Sessions kept in a store. */
+  def this(store: Store[T]) { this.store = store }
+
+  /**
+   * Where sessions are kept. Safe to call from several threads. The key is a digest of the
+   * token, so reading the store does not let anyone sign in.
+   */
+  interface Store[T] {
+    /** Keeps a new session until `expiresAt`, in milliseconds since 1970. */
+    def save(key: String, value: T, expiresAt: Long): void
+
+    /** The session with this key, or null when there is none. It may be an expired one. */
+    def find(key: String): Entry[T]?
+
+    /** Moves a session's end, and does nothing when it is gone. */
+    def extend(key: String, expiresAt: Long): void
+
+    /** Forgets a session, if there is one. */
+    def remove(key: String): void
+  }
+
+  /** What a store gives back. */
+  record Entry[T](value: T, expiresAt: Long)
+
+  /** How long an unused session lasts, in seconds; two weeks unless set. */
+  def lifetimeSeconds(seconds: Long): Sessions[T] {
+    if seconds <= 0L { throw new IllegalArgumentException("Sessions.lifetimeSeconds: must be positive, got " + seconds) }
+    this.lifetime = seconds
+    return this
+  }
+
+  /** The cookie's name; `sid` unless set. Two apps on one host need two names. */
+  def cookieName(name: String): Sessions[T] {
+    Server::cookie(name, "") // refuses what is no cookie name
+    this.label = name
+    return this
+  }
+
+  /** Marks the cookie `Secure` whatever the request says. */
+  def secure(on: Boolean): Sessions[T] {
+    this.always = on
+    return this
+  }
+
+  /**
+   * Signs in: starts a session and sets its cookie on the answer. A session the browser had
+   * before ends, so a token known from before signing in is worth nothing.
+   */
+  def start(request: Server.Request, value: T): void {
+    val old = keyOf(request)
+    if old != null { store.remove(old) }
+    val bytes = new Byte[32]
+    RANDOM.nextBytes(bytes)
+    val token = Base64::getUrlEncoder().withoutPadding().encodeToString(bytes)
+    store.save(Hash::sha256(token), value, end())
+    request.setCookie(cookie(request, token, lifetime))
+  }
+
+  /** What the request's session holds, or null when nobody is signed in. */
+  def find(request: Server.Request): T? {
+    val key = keyOf(request)
+    if key == null { return null }
+    val entry = store.find(key)
+    if entry == null { return null }
+    val left = entry.expiresAt() - System::currentTimeMillis()
+    if left <= 0L {
+      store.remove(key)
+      return null
+    }
+    // Not on every request: that would be a write for each read.
+    if left < lifetime * 500L {
+      store.extend(key, end())
+      request.setCookie(cookie(request, request.cookie(label)!!, lifetime))
+    }
+    return entry.value()
+  }
+
+  /** The same, for a handler only someone signed in may use: anyone else gets a 401. */
+  def require(request: Server.Request): T {
+    val value = find(request)
+    if value == null { throw Server::failure(401, "not signed in") }
+    return value!!
+  }
+
+  /** Signs out: ends the session, and the browser forgets the cookie. */
+  def end(request: Server.Request): void {
+    val key = keyOf(request)
+    if key != null { store.remove(key) }
+    request.setCookie(cookie(request, "", 0L))
+  }
+
+private:
+  def end(): Long = System::currentTimeMillis() + lifetime * 1000L
+
+  def keyOf(request: Server.Request): String? {
+    val token = request.cookie(label)
+    return if token == null || token.isEmpty() { null } else { Hash::sha256(token) }
+  }
+
+  def cookie(request: Server.Request, token: String, seconds: Long): Server.Cookie {
+    val scheme: String? = request.header("X-Forwarded-Proto")
+    return Server::cookie(label, token).maxAgeSeconds(seconds).secure(always || "https" == scheme)
+  }
+
+  internal final class MemoryStore[T] conforms Store[T] {
+    val entries: ConcurrentHashMap[String, Entry[T]] = new ConcurrentHashMap[String, Entry[T]]()
+    volatile var swept: Long = 0L
+
+    internal def this { }
+
+  public:
+    def save(key: String, value: T, expiresAt: Long): void {
+      val now = System::currentTimeMillis()
+      if now - swept > 60000L {
+        swept = now
+        entries.values().removeIf((e: Entry[T]) -> e.expiresAt() <= now)
+      }
+      entries.put(key, new Entry[T](value, expiresAt))
+    }
+
+    def find(key: String): Entry[T]? = entries.get(key)
+
+    def extend(key: String, expiresAt: Long): void {
+      entries.computeIfPresent(key, (k, e) -> new Entry[T](e.value(), expiresAt))
+    }
+
+    def remove(key: String): void { entries.remove(key) }
+  }
+}

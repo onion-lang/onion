@@ -195,6 +195,8 @@ Onionコンパイラは、古典的なコンパイラアーキテクチャに従
 - `Concurrent` - スレッドプール、カウンタ、ロック、チャネル
 - `Net` - TCPソケット (connect, listen)
 - `Server` - 最小限のHTTPサーバー (ルーティング、リクエスト/レスポンス)
+- `WebApi` - SPA向けの型付きJSON API（recordからTypeScriptクライアントを生成）
+- `Sessions` - Cookieによるログイン状態の管理
 - `Proc` - サブプロセス実行 (run, capture)
 - `Args` - コマンドライン引数のパース
 - `Cli` - auto-CLI を支える低レベルランタイム（spec文字列のパース、型変換、usage テキスト生成）

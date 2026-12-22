@@ -38,6 +38,10 @@ import {
  *   server.files("/assets", "public")
  *   server.await()
  *
+ * A single-page app and its typed JSON API (see `WebApi`):
+ *   server.api("/api").get("/todos").returns(Todo::doc().list()) { req -> store.all() }
+ *   server.spa("web/dist")
+ *
  * Routing by regex, which is what pairs with Onion's `re"…"` select patterns:
  *
  *   server.handleAll { req ->
@@ -55,14 +59,20 @@ final class Server {
 public:
   /** What a handler receives. */
   final class Request {
-    val exchange: HttpExchange
+    internal val exchange: HttpExchange
     val content: Byte[]
     val captured: Map[String, String]
+    /** Cookies a handler asked for while it ran; whatever it answers carries them. */
+    internal val pending: List[Cookie]
 
-    internal def this(exchange: HttpExchange, content: Byte[], captured: Map[String, String]) {
+    internal def this(exchange: HttpExchange, content: Byte[], captured: Map[String, String]):
+      this(exchange, content, captured, new ArrayList[Cookie]()) { }
+
+    def this(exchange: HttpExchange, content: Byte[], captured: Map[String, String], pending: List[Cookie]) {
       this.exchange = exchange
       this.content = content
       this.captured = captured
+      this.pending = pending
     }
 
     static def decode(value: String): String = URLDecoder::decode(value, StandardCharsets::UTF_8)
@@ -88,6 +98,22 @@ public:
       }
       return captured.get(name)
     }
+
+    /**
+     * A path parameter that must be a whole number, as an id is. Anything else names nothing,
+     * so it is answered with 404 rather than reaching the rest of the handler.
+     */
+    def longParam(name: String): Long {
+      val number = param(name).toLongOrNull()
+      if number == null { throw Server::failure(404, "Not Found") }
+      return number
+    }
+
+    /**
+     * Sets a cookie on whatever this request is answered with. For a handler that returns
+     * something other than a `Response`, such as one of a `WebApi`.
+     */
+    def setCookie(cookie: Cookie): void { pending.add(cookie) }
 
     /** The body as UTF-8 text, read in full before the handler runs. */
     def body(): String = new String(content, StandardCharsets::UTF_8)
@@ -137,6 +163,9 @@ public:
       }
       return out
     }
+
+    /** The same request, seen by the route that matched it. */
+    internal def at(captured: Map[String, String]): Request = new Request(exchange, content, captured, pending)
 
     override def toString(): String = "Server.Request(#{method()} #{path()})"
   }
@@ -260,6 +289,8 @@ public:
     internal val file: Path?
     internal val headers: Map[String, String]
     internal val cookies: List[Cookie]
+    /** Takes the connection over once the headers are out, instead of a body; null otherwise. */
+    internal var stream: ((HttpExchange) -> void)? = null
 
     internal def this(status: Int, content: Byte[], file: Path?, headers: Map[String, String], cookies: List[Cookie]) {
       this.status = status
@@ -293,22 +324,24 @@ public:
       return found
     }
 
-    def withStatus(status: Int): Response = new Response(status, content, file, headers, cookies)
+    def withStatus(status: Int): Response = next(status, headers, cookies)
 
     def withHeader(name: String, value: String): Response {
-      val next = new LinkedHashMap[String, String](headers)
-      next.put(name, value)
-      return new Response(status, content, file, next, cookies)
+      val all = new LinkedHashMap[String, String]()
+      // Names differ in case only by accident: the later one replaces the earlier.
+      foreach (key, old) in headers { if !key.equalsIgnoreCase(name) { all.put(key, old) } }
+      all.put(name, value)
+      return next(status, all, cookies)
     }
 
     /** Sets a cookie. One of the same name, path and domain set earlier is replaced. */
     def withCookie(cookie: Cookie): Response {
-      val next = new ArrayList[Cookie]()
+      val all = new ArrayList[Cookie]()
       foreach c: Cookie in cookies {
-        if c.label != cookie.label || c.scope != cookie.scope || c.site != cookie.site { next.add(c) }
+        if c.label != cookie.label || c.scope != cookie.scope || c.site != cookie.site { all.add(c) }
       }
-      next.add(cookie)
-      return new Response(status, content, file, headers, next)
+      all.add(cookie)
+      return next(status, headers, all)
     }
 
     /** Sets a cookie with the defaults of `Server::cookie`, kept until the browser closes. */
@@ -320,7 +353,19 @@ public:
     override def toString(): String =
       if file != null { "Server.Response(#{status}, #{file})" } else { "Server.Response(#{status}, #{content.length} bytes)" }
 
+    internal static def streaming(contentType: String, stream: (HttpExchange) -> void): Response {
+      val response = of(200, new Byte[0]).withHeader("Content-Type", contentType)
+      response.stream = stream
+      return response
+    }
+
   private:
+    def next(status: Int, headers: Map[String, String], cookies: List[Cookie]): Response {
+      val response = new Response(status, content, file, headers, cookies)
+      response.stream = stream
+      return response
+    }
+
     def raw(): Byte[] {
       val path = file
       return if path != null { JFiles::readAllBytes(path) } else { content }
@@ -330,6 +375,50 @@ public:
   /** What a route does. A single method, so an Onion lambda converts to it directly. */
   interface Handler {
     def handle(request: Request): Response
+  }
+
+  /**
+   * Runs around every request: `server.use { req, next -> ... next.handle(req) ... }`. It
+   * may answer by itself, or change what `next` answered.
+   */
+  interface Filter {
+    def handle(request: Request, next: Handler): Response
+  }
+
+  /**
+   * Thrown by a handler to answer with an error, however deep in the code it is. Made by
+   * `Server::failure(status, message)`. The client receives the message, as problem JSON
+   * (RFC 9457): `{"title": "Not Found", "status": 404, "detail": "no such todo"}`.
+   */
+  final class Failure(status: Int, message: String, defects: List[Defect]) extends RuntimeException(message) {
+    val code: Int = status
+    val problems: List[Defect] = defects
+
+  public:
+    def status(): Int = code
+
+    /** What was wrong with the input, when that is the reason. */
+    def defects(): List[Defect] = problems
+
+    /** The answer the client receives. */
+    def response(): Response {
+      val out = new LinkedHashMap[String, Object]()
+      out.put("title", Server::reason(code))
+      out.put("status", code)
+      out.put("detail", getMessage() ?: "")
+      if !problems.isEmpty() {
+        val errors = new ArrayList[Object]()
+        foreach d: Defect in problems {
+          val one = new LinkedHashMap[String, Object]()
+          one.put("path", d.path())
+          one.put("expected", d.expected())
+          one.put("actual", d.actual())
+          errors.add(one)
+        }
+        out.put("errors", errors)
+      }
+      return Response::of(code, Json::stringify(out)).withHeader("Content-Type", "application/problem+json")
+    }
   }
 
   // ========== Responses ==========
@@ -366,6 +455,17 @@ public:
   static def notFound(): Response = typed(404, "Not Found", "text/plain")
 
   static def status(code: Int, body: String?): Response = typed(code, body, "text/plain")
+
+  /** An error to throw from a handler: `throw Server::failure(404, "no such todo")`. */
+  static def failure(status: Int, message: String): Failure = failure(status, message, new ArrayList[Defect]())
+
+  /** The same, naming each thing that was wrong with the input. */
+  static def failure(status: Int, message: String, defects: List[Defect]): Failure {
+    if status < 400 || status > 599 {
+      throw new IllegalArgumentException("Server::failure: status must be between 400 and 599, got " + status)
+    }
+    return new Failure(status, message, defects)
+  }
 
   // ========== Lifecycle ==========
 
@@ -435,6 +535,9 @@ public:
     // Requests are matched while routes are still being added: the server is already running.
     val routes: List[Route] = new CopyOnWriteArrayList[Route]()
     val folders: List[Folder] = new CopyOnWriteArrayList[Folder]()
+    val filters: List[Filter] = new CopyOnWriteArrayList[Filter]()
+    val apis: List[WebApi] = new CopyOnWriteArrayList[WebApi]()
+    volatile var app: Folder?
     volatile var fallback: Handler?
     volatile var bodyLimit: Long = 10L * 1024L * 1024L
 
@@ -492,6 +595,51 @@ public:
     }
 
     /**
+     * Serves a single-page app: the files of its build directory, and `index.html` for every
+     * page address the app routes by itself, so that reloading `/todos/7` works.
+     *
+     *   server.spa("web/dist")
+     *
+     * Only a page load falls back to `index.html`. A missing script or image is still a 404,
+     * and so is an unknown path of a `WebApi`. Routes and `files` come first.
+     */
+    def spa(directory: String): Instance {
+      val root = Path::of(directory)
+      if !JFiles::isRegularFile(root.resolve("index.html")) {
+        throw new IllegalArgumentException("Server.spa: no index.html in " + directory)
+      }
+      this.app = new Folder(Route::segments("/"), root.toRealPath())
+      return this
+    }
+
+    /**
+     * A typed JSON API under a prefix: see `WebApi`.
+     *
+     *   val api = server.api("/api")
+     */
+    def api(prefix: String): WebApi {
+      val made = new WebApi(this, prefix)
+      apis.add(made)
+      return made
+    }
+
+    /**
+     * Runs a filter around every request, whether a route, a file or nothing answers it.
+     * The first one added is the outermost.
+     *
+     *   server.use { req, next ->
+     *     if req.path().startsWith("/admin") && !isAdmin(req) { throw Server::failure(403, "admins only") }
+     *     next.handle(req)
+     *   }
+     *
+     * A request refused for its size never reaches a filter.
+     */
+    def use(filter: Filter): Instance {
+      filters.add(filter)
+      return this
+    }
+
+    /**
      * The largest request body accepted, in bytes; 10 MiB unless set. A larger one is
      * answered with 413 and never reaches a handler.
      */
@@ -544,6 +692,7 @@ public:
      * for the rest of the process.
      */
     def stop(): void {
+      foreach api: WebApi in apis { api.closeFeeds() }
       server.stop(1)
       pool.shutdownNow()
     }
@@ -570,7 +719,7 @@ public:
       var fatal: Error? = null
       try {
         val body = readBody(exchange)
-        response = if body == null { Server::status(413, "Content Too Large") } else { answer(exchange, body) }
+        response = if body == null { Server::status(413, "Content Too Large") } else { filtered(exchange, body) }
       } catch e: Throwable {
         // A handler that throws - including a VirtualMachineError such as
         // StackOverflowError or OutOfMemoryError - must not take the server down
@@ -614,9 +763,36 @@ public:
     /** The standard library is Onion source too, so its frames must not pass for the script's. */
     static def isLibraryFrame(f: StackTraceElement): Boolean = f.getClassName().startsWith("onion.")
 
-    def answer(exchange: HttpExchange, body: Byte[]): Response {
+    /** The filters around the routes, and the cookies asked for on the way. */
+    def filtered(exchange: HttpExchange, body: Byte[]): Response {
+      val request = new Request(exchange, body, new LinkedHashMap[String, String]())
+      var chain: Handler = (req: Request) -> guarded(req)
+      // Copied: a filter added meanwhile must not shift the indices.
+      val all = new ArrayList[Filter](filters)
+      for var i = all.size() - 1; i >= 0; i-- { chain = around(all[i], chain) }
+      var response = run(chain, request)
+      foreach cookie: Cookie in request.pending { response = response.withCookie(cookie) }
+      return response
+    }
+
+    /** What `next` throws or leaves out is an answer by the time the filter sees it. */
+    static def around(filter: Filter, next: Handler): Handler =
+      (req: Request) -> filter.handle(req, (inner: Request) -> run(next, inner))
+
+    /** A request under a `WebApi`'s prefix passes its cross-origin checks first. */
+    def guarded(request: Request): Response {
+      val path = Route::segments(request.exchange.getRequestURI().getRawPath())
+      var owner: WebApi? = null
+      foreach api: WebApi in apis {
+        if api.covers(path) && (owner == null || api.depth() > owner!!.depth()) { owner = api }
+      }
+      if owner == null { return answer(request, path, false) }
+      return owner!!.guard(request, (req: Request) -> answer(req, path, true))
+    }
+
+    def answer(request: Request, path: List[String], inApi: Boolean): Response {
+      val exchange = request.exchange
       val method = exchange.getRequestMethod()
-      val path = Route::segments(exchange.getRequestURI().getRawPath())
       var best: Route? = null
       val allowed = new TreeSet[String]()
       foreach route: Route in routes {
@@ -624,22 +800,44 @@ public:
         if !route.accepts(method) { allowed.add(route.method!!); continue }
         if best == null || route.beats(best!!, method) { best = route }
       }
-      if best != null { return run(best!!.handler, new Request(exchange, body, best!!.capture(path))) }
+      if best != null { return run(best!!.handler, request.at(best!!.capture(path))) }
       val file = staticFile(path)
       if file != null {
         if method == "GET" || method == "HEAD" { return served(exchange, file) }
         allowed.add("GET")
       }
+      val page = if inApi || (method != "GET" && method != "HEAD") { null } else { appPage(exchange, path) }
+      // Even where another method has a route: `POST /login` may well sit beside the page `/login`.
+      if page != null { return page }
       val all = fallback
-      if all != null { return run(all, new Request(exchange, body, new LinkedHashMap[String, String]())) }
+      if all != null { return run(all, request) }
       if allowed.isEmpty() { return Server::notFound() }
       if allowed.contains("GET") { allowed.add("HEAD") }
       return Server::status(405, "Method Not Allowed").withHeader("Allow", String::join(", ", allowed))
     }
 
     static def run(handler: Handler, request: Request): Response {
-      val response: Response? = handler.handle(request)
-      return response ?: Server::notFound()
+      try {
+        val response: Response? = handler.handle(request)
+        return response ?: Server::notFound()
+      } catch e: Failure {
+        return e.response()
+      }
+    }
+
+    /** What `spa` serves for a path: a file of the app, or its page for an address it routes itself. */
+    def appPage(exchange: HttpExchange, path: List[String]): Response? {
+      val folder = app
+      if folder == null { return null }
+      val index = folder.root.resolve("index.html")
+      val file = folder.find(path)
+      if file != null && !JFiles::isDirectory(file) && file != index { return Server::ofFile(file) }
+      val accept: String? = exchange.getRequestHeaders().getFirst("Accept")
+      val root = path.size() == 1 && path[0].isEmpty()
+      if file == null && !root && !(accept != null && accept!!.contains("text/html")) { return null }
+      if file != null && !root && file != index { return served(exchange, file) }
+      // The page names the build's hashed files, so a stale copy would ask for files that are gone.
+      return Server::ofFile(index).withHeader("Cache-Control", "no-cache")
     }
 
     /** The file or directory with an index that a path names; the longest prefix wins. */
@@ -710,6 +908,12 @@ public:
       // passing the length to sendResponseHeaders makes the JDK log a warning per request.
       // An empty body is -1 as well: 0 would mean "length unknown" and send it chunked.
       val empty = status == 204 || status == 304
+      val stream = response.stream
+      if stream != null && !"HEAD".equalsIgnoreCase(exchange.getRequestMethod()) {
+        exchange.sendResponseHeaders(status, 0L)
+        stream.call(exchange)
+        return
+      }
       val head = "HEAD".equalsIgnoreCase(exchange.getRequestMethod())
       if head && !empty && response.header("Content-Length") == null {
         headers.set("Content-Length", Long::toString(length))
@@ -742,6 +946,24 @@ private:
 
   internal static def ofFile(path: Path): Response =
     Response::of(path).withHeader("Content-Type", contentType(path.getFileName().toString()))
+
+  /** The standard name of an error status, or a general one. */
+  internal static def reason(status: Int): String =
+    select status {
+      case 400: "Bad Request"
+      case 401: "Unauthorized"
+      case 403: "Forbidden"
+      case 404: "Not Found"
+      case 405: "Method Not Allowed"
+      case 409: "Conflict"
+      case 413: "Content Too Large"
+      case 415: "Unsupported Media Type"
+      case 422: "Unprocessable Content"
+      case 429: "Too Many Requests"
+      case 500: "Internal Server Error"
+      case 503: "Service Unavailable"
+      else: if status < 500 { "Client Error" } else { "Server Error" }
+    }
 
   /** By extension, from a fixed list: the JDK's own guess depends on the machine. */
   static def contentType(fileName: String): String =

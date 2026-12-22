@@ -151,6 +151,37 @@ public:
     return new MappedShape[T](this, updated)
   }
 
+  // ------------------------------------------------------------- TypeScript
+
+  /** The record this shape reads, by its simple name. The compiler nests `build` in the record's class. */
+  internal def typeName(): String {
+    val owner = build.getClass().getName().replaceFirst("\\$Closure\\d+$", "")
+    val name = owner.substring(Math::max(owner.lastIndexOf("."), owner.lastIndexOf("$")) + 1)
+    return if name.matches("[A-Za-z_][A-Za-z0-9_]*") { name } else { "Value" }
+  }
+
+  /** What tells this record from another of the same simple name. */
+  internal def typeKey(): Object = build.getClass()
+
+  /** The fields as TypeScript, one a line; `named` gives a nested shape's type. */
+  internal def typeFields(named: (Shape[Object]) -> String): List[String] {
+    val out: List[String] = new ArrayList[String]()
+    for var i = 0; i < kinds.size(); i++ {
+      val kind = kinds[i]
+      val scalar = kind.scalar
+      var spelled = if scalar == null { named(nestedShape(i)) } else {
+        select schemaTypeOf(scalar) {
+          case "integer", "number": "number"
+          case "boolean": "boolean"
+          else: "string"
+        }
+      }
+      if kind.list { spelled = spelled + "[]" }
+      out.add(names[i] + (if kind.nullable { "?: " + spelled + " | null" } else { ": " + spelled }))
+    }
+    return out
+  }
+
   // ------------------------------------------------------------- reading
 
   /**

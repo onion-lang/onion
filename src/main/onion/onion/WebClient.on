@@ -1,0 +1,189 @@
+module onion
+
+import {
+  java.util.IdentityHashMap
+  java.util.LinkedHashMap
+  java.util.List
+  java.util.Map
+}
+
+/** Writes the browser's side of a `WebApi`: one text, with or without its types. */
+internal final class WebClient {
+  /**
+   * The client. A type stands in a comment that starts with a colon, so this one text is
+   * both the JavaScript (comments dropped) and the TypeScript (comments opened).
+   */
+  static val RUNTIME: String = """
+/** What a call throws when the server answers with an error. */
+export class ApiError extends Error {
+  status/*: number*/;
+  /** What was wrong with each field of the input, by its path. */
+  errors/*: { path: string; expected: string; actual: string }[]*/;
+
+  constructor(status/*: number*/, message/*: string*/, errors/*: ApiError["errors"]*/ = []) {
+    super(message);
+    this.name = "ApiError";
+    this.status = status;
+    this.errors = errors;
+  }
+}
+
+/**
+ * Makes a client. `baseUrl` is for a server of another origin, which must allow this one, and
+ * `headers` is asked before each call, for a token say.
+ */
+export function createClient(options/*: ClientOptions*/ = {})/*: Client*/ {
+  const base = options.baseUrl ?? "";
+  const address = (path/*: string*/, init/*: AnyInit*/) => {
+    const filled = path.replace(/\/:([^/]+)/g, (_, name) => {
+      const value = init.params?.[name];
+      if (value === undefined || value === "") throw new TypeError(`${path}: no value for :${name}`);
+      return "/" + encodeURIComponent(value);
+    });
+    const query = new URLSearchParams();
+    for (const [name, value] of Object.entries(init.query ?? {})) {
+      if (value !== undefined && value !== null) query.set(name, String(value));
+    }
+    const text = query.toString();
+    return base + PREFIX + filled + (text && "?" + text);
+  };
+  const call = async (method/*: string*/, path/*: string*/, init/*: AnyInit*/ = {})/*: Promise<any>*/ => {
+    const headers/*: Record<string, string>*/ = { Accept: "application/json", ...(await options.headers?.()) };
+    const request/*: RequestInit*/ = { method, headers, credentials: base ? "include" : "same-origin" };
+    if (init.signal) request.signal = init.signal;
+    if (init.body !== undefined) {
+      headers["Content-Type"] = "application/json";
+      request.body = JSON.stringify(init.body);
+    }
+    const response = await fetch(address(path, init), request);
+    const text = await response.text();
+    if (response.ok) return text ? JSON.parse(text) : undefined;
+    let problem/*: any*/ = {};
+    try { problem = JSON.parse(text) ?? {}; } catch { /* not from the API: a proxy, say */ }
+    throw new ApiError(response.status, problem.detail || problem.title || `HTTP ${response.status}`, problem.errors);
+  };
+  return {
+    get: (path/*: string*/, init/*?: AnyInit*/) => call("GET", path, init),
+    post: (path/*: string*/, init/*?: AnyInit*/) => call("POST", path, init),
+    put: (path/*: string*/, init/*?: AnyInit*/) => call("PUT", path, init),
+    patch: (path/*: string*/, init/*?: AnyInit*/) => call("PATCH", path, init),
+    delete: (path/*: string*/, init/*?: AnyInit*/) => call("DELETE", path, init),
+    subscribe: (path/*: string*/, listener/*: (value: any) => void*/, init/*: AnyInit & { onOpen?: () => void }*/ = {}) => {
+      const source = new EventSource(address(path, init), { withCredentials: base !== "" });
+      source.onmessage = (event) => listener(JSON.parse(event.data));
+      if (init.onOpen) source.onopen = init.onOpen;
+      return () => source.close();
+    },
+  };
+}
+
+/** The client for the server this page came from. */
+export const api = createClient();
+"""
+
+  static val TYPES: String = """
+type Names<P extends string> =
+  P extends `${string}/:${infer N}/${infer R}` ? N | Names<`/${R}`> :
+  P extends `${string}/:${infer N}` ? N : never;
+type Query = Record<string, string | number | boolean | null | undefined>;
+type Init<P extends string, R> =
+  { query?: Query; signal?: AbortSignal } &
+  ([Names<P>] extends [never] ? { params?: undefined } : { params: Record<Names<P>, string | number> }) &
+  (R extends { input: infer I } ? { body: I } : { body?: undefined });
+type Args<I> = {} extends I ? [init?: I] : [init: I];
+type Output<R> = R extends { output: infer O } ? O : void;
+type Call<M> = <P extends keyof M & string>(path: P, ...args: Args<Init<P, M[P]>>) => Promise<Output<M[P]>>;
+type AnyInit = { query?: Query; signal?: AbortSignal; params?: Record<string, string | number>; body?: unknown };
+
+export interface ClientOptions {
+  baseUrl?: string;
+  headers?: () => Record<string, string> | Promise<Record<string, string>>;
+}
+
+export interface Client {
+  get: Call<Routes["get"]>;
+  post: Call<Routes["post"]>;
+  put: Call<Routes["put"]>;
+  patch: Call<Routes["patch"]>;
+  delete: Call<Routes["delete"]>;
+  /**
+   * Listens to a feed; the result stops it. The browser reconnects by itself after a break
+   * and calls `onOpen` each time, which is the moment to load the current state.
+   */
+  subscribe<P extends keyof Routes["events"] & string>(
+    path: P,
+    listener: (value: Output<Routes["events"][P]>) => void,
+    ...args: Args<Init<P, {}> & { onOpen?: () => void }>
+  ): () => void;
+}
+"""
+
+  val prefix: String
+  val operations: List[WebApi.Operation]
+  /** Each record's name, by what identifies the record, and each name's declaration. */
+  val names: Map[Object, String] = new IdentityHashMap[Object, String]()
+  val declarations: Map[String, String] = new LinkedHashMap[String, String]()
+
+  internal def this(prefix: String, operations: List[WebApi.Operation]) {
+    this.prefix = prefix
+    this.operations = operations
+  }
+
+  internal def javascript(): String =
+    "// Made by Onion's WebApi.\n\n" + setting() + RUNTIME.replaceAll("/\\*\\??:.*?\\*/", "")
+
+  internal def typescript(): String {
+    val routes = new StringBuilder("export interface Routes {\n")
+    foreach method in ["get", "post", "put", "patch", "delete", "events"] {
+      routes.append("  " + method + ": {\n")
+      foreach op: WebApi.Operation in operations {
+        if op.method != method { continue }
+        val parts = new java.util.ArrayList[String]()
+        val input = op.input
+        val output = op.output
+        if input != null { parts.add("input: " + typeOf(input as Shape[Object])) }
+        if output != null { parts.add("output: " + typeOf(output as Shape[Object])) }
+        routes.append("    \"" + op.path + "\": " + (if parts.isEmpty() { "{}" } else { "{ " + parts.join("; ") + " }" }) + ";\n")
+      }
+      routes.append("  };\n")
+    }
+    routes.append("}\n")
+    val out = new StringBuilder("// Made by Onion's WebApi. Do not edit: change the records on the server instead.\n\n")
+    foreach (name, text) in declarations { out.append(text + "\n") }
+    out.append(routes).append(TYPES).append("\n").append(setting())
+    return out.append(RUNTIME.replaceAll("/\\*(\\??:.*?)\\*/", "$1")).toString()
+  }
+
+private:
+  def setting(): String = "const PREFIX = \"" + prefix + "\";\n"
+
+  /** The name of a record's type, declaring it on the way, or `T[]` for a list. */
+  def typeOf(shape: Shape[Object]): String {
+    if (shape as Object) is JsonListShape { return typeOf(((shape as Object) as JsonListShape[Object]).element) + "[]" }
+    if !((shape as Object) is MappedShape) { return "unknown" }
+    val shown = (shape as Object) as MappedShape[Object]
+    val known: String? = names.get(shown.typeKey())
+    if known != null { return known }
+    val wanted = shown.typeName()
+    var name = wanted
+    // A record must not hide one of the names this module declares or relies on.
+    var n = 2
+    while declarations.containsKey(name) || RESERVED.contains(name) {
+      name = wanted + n
+      n++
+    }
+    // Named before its fields are read, for a record that contains itself.
+    names.put(shown.typeKey(), name)
+    declarations.put(name, "")
+    val out = new StringBuilder("export interface " + name + " {\n")
+    foreach field in shown.typeFields((inner: Shape[Object]) -> typeOf(inner)) { out.append("  " + field + ";\n") }
+    declarations.put(name, out.append("}\n").toString())
+    return name
+  }
+
+  static val RESERVED: List[String] = [
+    "ApiError", "Args", "AnyInit", "Call", "Client", "ClientOptions", "Init", "Names", "Output", "Query", "Routes",
+    "AbortSignal", "Error", "EventSource", "JSON", "Object", "Promise", "Record", "RequestInit", "String", "TypeError",
+    "URLSearchParams"
+  ]
+}

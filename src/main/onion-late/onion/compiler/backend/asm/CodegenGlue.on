@@ -42,7 +42,7 @@ public:
                            args: AsmType[], frame: LocalFrame): OnionLocalVarContext {
     val bindings = new ClosureLocalBinding[captured.size()]
     for var i: Int = 0; i < bindings.length; i++ { bindings[i] = captured.get(i) }
-    return new OnionClosureLocalVarContext(gen, name, bindings).withParameters(false, args).withBoxedVariables(frame)
+    return new OnionClosureLocalVarContext(gen, name, bindings).withNames(frame).withParameters(false, args).withBoxedVariables(frame)
   }
 
   static def slot(locals: OnionLocalVarContext, index: Int, tp: AsmType): Int {
@@ -57,6 +57,16 @@ public:
     val names = new String[pairs.length]
     for var i: Int = 0; i < names.length; i++ { names[i] = pairs[i].name() }
     return names
+  }
+
+  /** The components declared `T?`, in declaration order. */
+  static def recordNullables(owner: TypedAST.ClassDefinition): List[String] {
+    val out = new ArrayList[String]()
+    val components = owner.recordComponents()
+    if components.isPresent() {
+      foreach c: TypedAST.RecordComponent in components.get() { if c.valueType() is TypedAST.NullableType { out.add(c.name()) } }
+    }
+    return out
   }
 
   static def recordTypes(owner: TypedAST.ClassDefinition): TypedAST.Type[] {

@@ -57,7 +57,7 @@ Run these from the root of the checkout. On Windows, write
 
 **The seed is stage 0.** It compiles `src/main/onion` before Java.
 It then compiles `src/main/onion-late` against those Onion and Java classes.
-The new compiler recompiles `src/main/onion`. Both trees must use syntax the seed
+The new compiler recompiles both. Both trees must use syntax the seed
 can compile. See [the build order](src/main/onion/README.md).
 
 The seed also runs `build.on`, `project/release.on`, `.github/scripts/evolution/`,
@@ -485,8 +485,8 @@ val g: (Int, Int) -> Int = (x, y) -> x + y   // untyped params need an expected 
 list.map { x -> x * 2 }
 list.filter { x -> x > 0 }
 
-// Method reference (static)
-Type::methodName
+// There is no method reference: `xs.map(Json::parse)` is an error. Write a lambda.
+xs.map { s -> Json::parse(s) }
 ```
 
 ### Advanced Features

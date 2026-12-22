@@ -1,0 +1,6 @@
+[package]
+name = "notes-service"
+version = "0.1.0"
+
+[dependencies]
+"com.h2database:h2" = "2.3.232"

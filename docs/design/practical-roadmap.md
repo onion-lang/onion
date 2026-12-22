@@ -27,17 +27,23 @@ Measured on 2026-12-22 on a 4-core machine with JDK 21, at `3eb7471`.
       to 214 ms; Java takes 168 ms.
 - [x] A bare call no longer reaches a private helper of the standard library, which compiled and
       then failed with `IllegalAccessError`.
-- [ ] A benchmark in the repository compares these programs with Java, so a slowdown is seen.
+- [x] `benchmarks/runtime/Idioms.on` compares natural code with hand-written loops, so a slowdown
+      can be measured.
+
+- [x] Everyday text and file work needs no Java class: `s[0]`, `foreach c in s`, `println()`,
+      `Proc::run(list)`, `Files::createTempDir`, `Files::deleteDir`.
+- [ ] A method can be passed where a function is expected: `xs.map(Json::parse)`. Today it is an
+      error, and a lambda is needed.
 
 ### 2. A service on a database, without surprises
 
-- [ ] A row is read by column name in any case. H2 and Oracle report `ID` for `id`, so `row["id"]`
+- [x] A row is read by column name in any case. H2 and Oracle report `ID` for `id`, so `row["id"]`
       was `null`.
-- [ ] `insert` returns the generated key.
-- [ ] A row becomes a record without writing the conversion by hand.
-- [ ] Requests handled in parallel can share a database: a connection pool.
-- [ ] `;` after a block (`if c { ... };`) is accepted, as in Java, Kotlin and JavaScript.
-- [ ] The service used for this survey joins `dogfood/`, so CI keeps it working.
+- [x] `insert` returns the generated key.
+- [x] A row becomes a record without writing the conversion by hand.
+- [x] Requests handled in parallel can share a database: a connection pool.
+- [x] `;` after a block (`if c { ... };`) is accepted, as in Java, Kotlin and JavaScript.
+- [x] The service used for this survey is `dogfood/notes-service`, so CI keeps it working.
 
 ### 3. An editor that knows the program
 
@@ -45,15 +51,15 @@ Measured on 2026-12-22 on a 4-core machine with JDK 21, at `3eb7471`.
 - [x] Diagnostics see the whole project, including files that are not saved.
 - [x] Go to definition and hover work across files.
 - [x] Find references, then a rename that follows scopes and files.
-- [ ] A documented way to set a breakpoint and step through a program.
+- [x] A documented way to set a breakpoint and step through a program.
 
 ### 4. Programs that can be shipped and shared
 
-- [ ] `onion package` makes one runnable jar.
-- [ ] A project can depend on another project by path.
-- [ ] `onion add group:artifact:version` edits `onion.toml`.
-- [ ] `onion test <name>` runs the matching tests only.
-- [ ] `onion init` adopts an existing directory.
+- [x] `onion package` makes one runnable jar.
+- [x] A project can depend on another project by path.
+- [x] `onion add group:artifact:version` edits `onion.toml`.
+- [x] `onion test <name>` runs the matching tests only.
+- [x] `onion init` adopts an existing directory.
 
 ### 5. A promise people can build on
 

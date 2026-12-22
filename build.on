@@ -308,19 +308,20 @@ public:
   static val SEED: Path = Path::of("bootstrap/seed/onion-seed.jar")
 
   // Seed -> early Onion sources -> late Onion sources; the compiler that results then
-  // compiles the early sources again. src/main/onion/README.md explains the order.
+  // compiles both trees again. src/main/onion/README.md explains the order.
   def compile(): void {
     val libs = dependencies.jars("compile")
     val early = Disk::sources(MAIN.resolve("onion"), ".on")
     val late = Disk::sources(MAIN.resolve("onion-late"), ".on")
     val resources = MAIN.resolve("resources")
     val initial = directory("initial")
+    val bridge = directory("bridge")
     val classes = directory("classes")
     val seed = ["-Xss16m", "-cp", Jdk::classpath([compiledBy] + libs), FRONTEND]
     Jdk::java(words([seed, "-d", initial, early]))
     Jdk::java(words(["-Donion.bootstrap.classpathFirst=true", seed,
-      "-classpath", Jdk::classpath([resources, initial] + libs), "-d", classes, late]))
-    Jdk::java(words(["-Xss16m", "-cp", Jdk::classpath([classes, resources, initial] + libs), FRONTEND, "-d", classes, early]))
+      "-classpath", Jdk::classpath([resources, initial] + libs), "-d", bridge, late]))
+    Jdk::java(words(["-Xss16m", "-cp", Jdk::classpath([bridge, resources, initial] + libs), FRONTEND, "-d", classes, early + late]))
 
     val dist = directory("dist")
     foreach lib in libs { Disk::copy(lib, dist.resolve("lib").resolve(lib.getFileName().toString())) }

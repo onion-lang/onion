@@ -42,6 +42,7 @@ Onionの標準ライブラリは、一般的な機能のための組み込みモ
 ```onion
 IO::println("Hello, World!")
 IO::println("値: " + value)
+IO::println()                          // 空行
 ```
 
 ### IO::print
@@ -748,6 +749,8 @@ val sub: String = text.substring(0, 5)
 val contains: Boolean = text.contains("World")
 val starts: Boolean = text.startsWith("Hello")
 val ends: Boolean = text.endsWith("!")
+val first: Char = text[0]            // その位置の文字
+foreach c in text { print(c) }       // 1文字ずつ取り出す
 ```
 
 ### StringBuilder
@@ -2057,6 +2060,8 @@ Files::walk("dir")                     // dir 以下の全ファイルを再帰�
 Files::delete(path) / Files::exists(path)
 Files::isFile(path) / Files::isDirectory(path)
 Files::mkdirs(path)                    // ディレクトリと不足する親ディレクトリを作成
+Files::createTempDir("report")         // 空の一時ディレクトリを作り、そのパスを返す
+Files::deleteDir(path)                 // ディレクトリを中身ごと削除
 Files::size(path)                      // Long。バイト数（存在しなければ0）
 Files::copy(src, dst)                  // dst が既にあれば置き換える
 Files::move(src, dst)                  // 移動（リネーム）。dst が既にあれば置き換える
@@ -2159,6 +2164,7 @@ val out2 = Csv::stringifyWithHeader(recs)     // records -> CSV（parseWithHeade
 val r = Proc::capture("git", "status")  // r.status() / r.stdout() / r.stderr() / r.succeeded() / r.failed()
 Proc::run("ls", "-la")                  // stdout を String で取得（失敗時は例外）
 Proc::exec("make", "build")             // 終了コード、出力はそのまま素通し
+Proc::run(["git", "log"] + options)     // どの関数も、コマンドを List でも受け取る
 Proc::captureIn("/tmp", "ls")           // ...In 系は作業ディレクトリを指定
 Proc::runIn("/tmp", "ls")               // run と同様だが、指定した作業ディレクトリで実行
 Proc::execIn("/tmp", "make", "build")   // exec と同様だが、指定した作業ディレクトリで実行
@@ -2839,6 +2845,7 @@ val rows = db.query("SELECT id, name FROM users WHERE age > ?", 18)
 val one  = db.queryOne("SELECT * FROM users WHERE id = ?", 7)   // 該当なしなら null
 val n    = db.queryValue("SELECT COUNT(*) FROM users")          // 先頭行の先頭列
 db.update("INSERT INTO users VALUES (?, ?)", 8, "ada")
+val id   = db.insert("INSERT INTO notes(title) VALUES (?)", "x") // 採番されたキー（Long）
 
 db.transaction((conn) -> {
   conn.update("UPDATE accounts SET balance = balance - ? WHERE id = ?", 100, 1)
@@ -2861,7 +2868,47 @@ db.close()
 
 行は「列ラベル → 値」の `Map` で、選択した順序を保ちます。列名ではなくラベルなので
 `SELECT x AS y` は `y` になります。同じラベルの列が 2 つある場合は、片方を黙って失う代わりに
-拒否します。`AS` で別名を付けてください。
+拒否します。`AS` で別名を付けてください。列名の大文字と小文字は区別しません。H2 は `select id` の列を
+`ID` と報告しますが、`row["id"]` で読めます。
+
+### 行をレコードとして読む
+
+`queryAs` は各行をレコードに変換します。`queryOneAs` は先頭の行を変換し、行がなければ null を返します。
+
+```onion
+record User(id: Long, name: String, age: Int?, createdAt: java.time.LocalDate)
+
+val users: List[User] = db.queryAs(User::class, "SELECT * FROM users")
+val one: User?        = db.queryOneAs(User::class, "SELECT * FROM users WHERE id = ?", 7)
+```
+
+- コンポーネントは同じ名前の列を読みます。大文字と小文字、`_` の有無は区別しません。`createdAt` は
+  `created_at` を読みます。ほかの列は無視します。
+- 次の場合はエラーになり、列とコンポーネントの名前を示します。列がない場合、`T?` でないコンポーネントに
+  NULL が来た場合、値が型に収まらない場合（`Int` に 3000000000 など）です。
+- コンポーネントに使える型は、数値、`String`、`Boolean`（SQLite 向けに 0 と 1 も可）、名前で読む enum、
+  `LocalDate`、`LocalDateTime`、`Instant`、ドライバ自身の型です。
+
+### 接続プール
+
+`Conn` は 1 つのスレッドで使います。サーバーなど複数のスレッドで動くコードではプールを使います。
+
+```onion
+val db = Db::pool("jdbc:postgresql://localhost/app", "user", "secret", 20)   // 接続は最大 20 本
+
+db.query("SELECT * FROM users")                    // この呼び出しの間だけ接続を借りる
+db.transaction { conn -> conn.update("...") }      // 本体全体で 1 本の接続を使う
+val n = db.withConnection { conn -> conn.queryValue("SELECT 1") }
+db.close()
+```
+
+- `transaction` と `withConnection` の本体では、渡された接続を使ってください。そこでプールを呼ぶと、
+  トランザクションの外にある 2 本目の接続を使います。
+- すべての接続が 30 秒間使用中のままなら、呼び出しは失敗します。
+- 本数を省いた `Db::pool(url)` と `Db::pool(url, user, password)` は最大 10 本です。
+
+`Db.Session` は `Conn` と `Pool` に共通のインターフェースです。文を実行するだけのクラスは `Db.Session` を
+受け取るようにすると、テストでは 1 本の接続を渡せます。
 
 ---
 

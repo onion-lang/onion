@@ -12,6 +12,7 @@ import {
   java.nio.charset.Charset
   java.nio.charset.StandardCharsets
   java.nio.file.FileVisitResult
+  java.nio.file.LinkOption
   java.nio.file.Path
   java.nio.file.PathMatcher
   java.nio.file.Paths
@@ -140,6 +141,27 @@ public:
   static def delete(file: File?): Boolean = file != null && file.delete()
 
   static def mkdirs(path: String): Boolean = new File(path).mkdirs()
+
+  /** Creates a new, empty directory for temporary files and returns its path. */
+  static def createTempDir(): String throws IOException = createTempDir("onion")
+
+  /** Like createTempDir(), with the start of the directory's name. */
+  static def createTempDir(prefix: String): String throws IOException =
+    JFiles::createTempDirectory(prefix).toString()
+
+  /**
+   * Deletes a directory and everything in it. A symbolic link inside it is removed, not followed.
+   * Returns false when there is nothing at `path`; throws when it is not a directory.
+   */
+  static def deleteDir(path: String): Boolean throws IOException {
+    val root = Paths::get(path)
+    if !JFiles::exists(root, LinkOption::NOFOLLOW_LINKS) { return false }
+    if !JFiles::isDirectory(root, LinkOption::NOFOLLOW_LINKS) {
+      throw new IllegalArgumentException("not a directory: " + path)
+    }
+    JFiles::walkFileTree(root, new DeletingVisitor())
+    return true
+  }
 
   /** The entries of a directory; empty when it is not a readable directory. */
   static def listFiles(path: String): List[File] {
@@ -346,6 +368,20 @@ private:
 
     override def visitFile(file: Path, attributes: BasicFileAttributes): FileVisitResult {
       JFiles::copy(file, to.resolve(from.relativize(file)), StandardCopyOption::REPLACE_EXISTING)
+      return FileVisitResult::CONTINUE
+    }
+  }
+
+  internal final class DeletingVisitor extends SimpleFileVisitor[Path] {
+  public:
+    override def visitFile(file: Path, attributes: BasicFileAttributes): FileVisitResult {
+      JFiles::delete(file)
+      return FileVisitResult::CONTINUE
+    }
+
+    override def postVisitDirectory(dir: Path, error: IOException?): FileVisitResult {
+      if error != null { throw error }
+      JFiles::delete(dir)
       return FileVisitResult::CONTINUE
     }
   }

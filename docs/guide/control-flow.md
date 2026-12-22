@@ -120,7 +120,7 @@ do {
 
 ### Foreach Loop
 
-Walk a list, an array, or anything with an `iterator()`:
+Walk a list, an array, the characters of a String, or anything with an `iterator()`:
 
 ```onion
 val fruits = ["apple", "banana", "cherry"]

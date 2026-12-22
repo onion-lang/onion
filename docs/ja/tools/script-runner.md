@@ -441,6 +441,34 @@ Exception in thread "main" java.lang.ArithmeticException: / by zero
     at RuntimeError.main(runtime_error.on:10)
 ```
 
+## ブレークポイントを使ったデバッグ
+
+JVM のデバッガで、スクリプトを止め、1行ずつ進め、変数の値を見られます。まず、5005番ポートで
+デバッガの接続を待つようにスクリプトを起動します。
+
+```bash
+ONION_JAVA_OPTS="-agentlib:jdwp=transport=dt_socket,server=y,suspend=y,address=127.0.0.1:5005" \
+  onion script.on
+```
+
+次に、別の端末から接続します。`jdb` は JDK に付属しています。
+
+```text
+$ jdb -attach 127.0.0.1:5005
+main[1] stop at scriptMain:5
+main[1] run
+Breakpoint hit: "thread=main", scriptMain.total(), line=5 bci=56
+main[1] locals
+xs = instance of java.util.ArrayList(id=1438)
+sum = 0.0
+part = 1.5
+main[1] next
+```
+
+- クラス名は、ファイル名に `Main` を付けたものです。`script.on` は `scriptMain` になります。
+- ラムダの中のコードは、`scriptMain$Closure1` のような別のクラスに入ります。
+- デバッグ中は `ONION_DAEMON` を設定しないでください。
+
 ## onionc との比較
 
 | 機能 | onion | onionc |

@@ -43,6 +43,7 @@ Print a line to standard output:
 ```onion
 IO::println("Hello, World!")
 IO::println("Value: " + value)
+IO::println()                          // an empty line
 ```
 
 ### IO::print
@@ -808,6 +809,8 @@ val sub: String = text.substring(0, 5)
 val contains: Boolean = text.contains("World")
 val starts: Boolean = text.startsWith("Hello")
 val ends: Boolean = text.endsWith("!")
+val first: Char = text[0]            // the character at an index
+foreach c in text { print(c) }       // walks the characters
 ```
 
 ### StringBuilder
@@ -1534,6 +1537,8 @@ Files::walk("dir")                     // every file under dir, recursively: rel
 Files::delete(path) / Files::exists(path)
 Files::isFile(path) / Files::isDirectory(path)
 Files::mkdirs(path)                    // creates dir + missing parents
+Files::createTempDir("report")         // a new, empty temporary directory; returns its path
+Files::deleteDir(path)                 // deletes the directory and everything in it
 Files::size(path)                      // Long, size in bytes (0 if missing)
 Files::copy(src, dst)                  // replaces dst if it exists
 Files::move(src, dst)                  // rename; replaces dst if it exists
@@ -2074,6 +2079,7 @@ Process execution for scripting (`onion.Proc`):
 val r = Proc::capture("git", "status")  // r.status() / r.stdout() / r.stderr() / r.succeeded() / r.failed()
 Proc::run("ls", "-la")                  // stdout as String (throws on failure)
 Proc::exec("make", "build")             // exit code, output passes through
+Proc::run(["git", "log"] + options)     // each of them also takes the command as a List
 Proc::captureIn("/tmp", "ls")           // ...In variants set the working directory
 Proc::runIn("/tmp", "ls")               // like run, but in the given working directory
 Proc::execIn("/tmp", "make", "build")   // like exec, but in the given working directory
@@ -2761,6 +2767,7 @@ val rows = db.query("SELECT id, name FROM users WHERE age > ?", 18)
 val one  = db.queryOne("SELECT * FROM users WHERE id = ?", 7)   // null when nothing matches
 val n    = db.queryValue("SELECT COUNT(*) FROM users")          // first column of first row
 db.update("INSERT INTO users VALUES (?, ?)", 8, "ada")
+val id   = db.insert("INSERT INTO notes(title) VALUES (?)", "x") // the generated key, a Long
 
 db.transaction((conn) -> {
   conn.update("UPDATE accounts SET balance = balance - ? WHERE id = ?", 100, 1)
@@ -2784,7 +2791,47 @@ it.
 
 A row is a `Map` from column label to value, in the order selected — the label, so
 `SELECT x AS y` gives `y`. Two columns sharing a label is refused rather than silently
-losing one; alias one with `AS`.
+losing one; alias one with `AS`. A column is found by name in any case: H2 reports `ID` for
+`select id`, and `row["id"]` still reads it.
+
+### Rows as records
+
+`queryAs` reads each row into a record, and `queryOneAs` reads the first one or returns null:
+
+```onion
+record User(id: Long, name: String, age: Int?, createdAt: java.time.LocalDate)
+
+val users: List[User] = db.queryAs(User::class, "SELECT * FROM users")
+val one: User?        = db.queryOneAs(User::class, "SELECT * FROM users WHERE id = ?", 7)
+```
+
+- A component reads the column of the same name, ignoring case and `_`: `createdAt` reads
+  `created_at`. Other columns are ignored.
+- These are errors that name the column and the component: no such column, a NULL for a component
+  that is not `T?`, and a value that does not fit the type (3000000000 for an `Int`).
+- A component may be a number, `String`, `Boolean` (0 and 1 count, for SQLite), an enum read by
+  name, `LocalDate`, `LocalDateTime`, `Instant`, or the driver's own type.
+
+### Connection pools
+
+A `Conn` belongs to one thread. For a server, or any code on several threads, use a pool:
+
+```onion
+val db = Db::pool("jdbc:postgresql://localhost/app", "user", "secret", 20)   // at most 20 connections
+
+db.query("SELECT * FROM users")                    // borrows a connection for this call
+db.transaction { conn -> conn.update("...") }      // one connection for the whole body
+val n = db.withConnection { conn -> conn.queryValue("SELECT 1") }
+db.close()
+```
+
+- Inside a `transaction` or `withConnection` body, use the connection it is given. A call on the
+  pool there takes a second connection, outside the transaction.
+- When every connection stays in use for 30 seconds, the call fails.
+- Without a size, `Db::pool(url)` and `Db::pool(url, user, password)` hold at most 10.
+
+`Db.Session` is the interface of both `Conn` and `Pool`: take a `Db.Session` in a class that only
+runs statements, and a test can pass a single connection.
 
 ---
 

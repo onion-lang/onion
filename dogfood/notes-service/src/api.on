@@ -1,0 +1,40 @@
+module notes.api
+
+import {
+  notes.model.*
+  onion.Server
+}
+
+/** The HTTP side: routes a request to the store, and turns the answer into JSON. */
+class Api(notes: NoteStore) {
+  val store: NoteStore = notes
+
+  static def show(note: Note): String = Note::doc().print(note)
+
+  static def missing(): Server.Response = Server::status(404, "no such note")
+
+  def one(id: Long): Server.Response {
+    val note = store.find(id)
+    if note == null { return missing() }
+    return Server::json(show(note))
+  }
+
+  def create(body: String): Server.Response {
+    select Draft::doc().parse(body) {
+      case ok is Outcome.Ok: return Server::json(show(store.add(ok.value()))).withStatus(201)
+      case bad is Outcome.Bad: return Server::status(400, bad.defects().map { d -> d.toString() }.join("\n"))
+    }
+  }
+
+public:
+  def handle(request: Server.Request): Server.Response {
+    select "#{request.method()} #{request.path()}" {
+      case re"GET /notes": return Server::json("[" + store.all().map { n -> show(n) }.join(",") + "]")
+      case re"POST /notes": return create(request.body())
+      case re"GET /notes/(\d{1,18})" (id): return one(id.toLong())
+      case re"POST /notes/(\d{1,18})/done" (id): return if store.finish(id.toLong()) { one(id.toLong()) } else { missing() }
+      case re"DELETE /notes/(\d{1,18})" (id): return if store.remove(id.toLong()) { Server::status(204, "") } else { missing() }
+      else: return Server::notFound()
+    }
+  }
+}

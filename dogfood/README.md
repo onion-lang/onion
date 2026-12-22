@@ -11,6 +11,7 @@ workaround, becomes a `kind:friction` or `kind:bug` issue labelled `source:dogfo
 | `gh-digest` | A day of a repository's PRs and issues as Markdown, posted to Slack | `Http::request`, json shapes over a real API's response, `Result`, `tool` with `clock`/`env`/`net` |
 | `sdk-probe` | The Anthropic Java SDK called directly | Interop with a large Kotlin-built SDK: builders, overloads, `Optional`, a caught SDK exception |
 | `xlsx-report` | A sales spreadsheet to a slide deck of regional totals | Apache POI through plain interop, try-with-resources, `groupBy`/`sumBy`, auto-CLI flags |
+| `notes-service` | A JSON API for notes, kept in a SQL database | `Server` on several threads, `Db::pool`, `queryAs`, `insert`, json shapes, regex routes, modules, HTTP tests |
 
 ## Run them
 

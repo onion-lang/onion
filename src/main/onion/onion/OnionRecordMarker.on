@@ -5,7 +5,9 @@ module onion
  * each has a public accessor without parameters. `Json::stringify`, which sees only an
  * `Object`, recognizes a record by it and reads the components by name.
  *
+ * `nullable` lists the components declared `T?`: `Db` refuses a NULL for any other one.
+ *
  * It is an annotation and not an interface on purpose: a second supertype shared by every
  * record would be a candidate whenever the compiler looks for two records' common ancestor.
  */
-annotation OnionRecordMarker(value: String[]) on TYPE retention RUNTIME
+annotation OnionRecordMarker(value: String[], nullable: String[] = []) on TYPE retention RUNTIME

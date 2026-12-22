@@ -196,10 +196,12 @@ private:
     val returnType = AsmUtil::asmType(method.returnType())
     val gen = MethodEmitter::newGenerator(cw, Opcodes::ACC_PUBLIC, method.name(), returnType, argTypes)
 
-    host.emitBody(gen, body, className, CodegenGlue::closureLocals(gen, className, captured, argTypes, frame))
+    val localVars = CodegenGlue::closureLocals(gen, className, captured, argTypes, frame)
+    host.emitBody(gen, body, className, localVars)
 
     val needsDefault = method.returnType() !== TypedAST.BasicType::VOID && !host.hasReturn(body)
     MethodEmitter::ensureReturn(gen, returnType, !needsDefault)
+    if host.debugInfo() { MethodEmitter::localVariables(gen, localVars) }
     gen.endMethod()
   }
 

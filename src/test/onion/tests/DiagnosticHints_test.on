@@ -12,7 +12,7 @@ class DiagnosticHintsSpec extends ShellSuite {
     compile("\nclass Test {\npublic:\n  static def main(args: String[]): Int {\n    val xs: #{listType} = #{init}\n    val a = (xs as #{arrayType})\n    return a.length\n  }\n}\n      ")
 
   def callErrors(listType: String, init: String, call: String): List[String] =
-    compile("\nclass Test {\npublic:\n  static def main(args: String[]): Int {\n    val xs: #{listType} = #{init}\n    #{call}\n    return 0\n  }\n}\n      ")
+    compile("\nclass Cmd {\npublic:\n  static def run(command: String...): void { println(command.length) }\n  static def runIn(dir: String, command: String...): void { println(command.length) }\n}\nclass Test {\npublic:\n  static def main(args: String[]): Int {\n    val xs: #{listType} = #{init}\n    #{call}\n    return 0\n  }\n}\n      ")
 
 public:
   def this {
@@ -104,25 +104,25 @@ public:
     }
 
     test("hints at toArray when the List is the whole varargs tail") {
-      val errors = callErrors("List[String]", "[\"echo\", \"a\"]", "Proc::run(xs)")
+      val errors = callErrors("List[String]", "[\"echo\", \"a\"]", "Cmd::run(xs)")
       assert(contains(errors, "E0005") || contains(errors, "run"), errors.toString())
       assert(contains(errors, "toArray(new String[0])"), errors.toString())
     }
 
-    test("hints for a List after fixed arguments (Proc::captureIn)") {
-      val errors = callErrors("List[String]", "[\"a\"]", "Proc::captureIn(\".\", xs)")
+    test("hints for a List after fixed arguments (Cmd::runIn)") {
+      val errors = callErrors("List[String]", "[\"a\"]", "Cmd::runIn(\".\", xs)")
       assert(contains(errors, "toArray(new String[0])"), errors.toString())
     }
 
     test("hints `list!!.toArray` for a nullable List, so the suggested call compiles (#2903)") {
-      val errors = callErrors("List[String]?", "[\"echo\", \"a\"]", "Proc::run(xs)")
+      val errors = callErrors("List[String]?", "[\"echo\", \"a\"]", "Cmd::run(xs)")
       assert(contains(errors, "list!!.toArray(new String[0])"), errors.toString())
-      val followed = callErrors("List[String]?", "[\"echo\", \"a\"]", "Proc::run(xs!!.toArray(new String[0]))")
+      val followed = callErrors("List[String]?", "[\"echo\", \"a\"]", "Cmd::run(xs!!.toArray(new String[0]))")
       assert(followed.isEmpty(), followed.toString())
     }
 
     test("gives no toArray hint for a List[Int], whose elements would not fit") {
-      val errors = callErrors("List[Int]", "[1]", "Proc::run(xs)")
+      val errors = callErrors("List[Int]", "[1]", "Cmd::run(xs)")
       assert(!errors.isEmpty() && !contains(errors, "toArray"), errors.toString())
     }
 

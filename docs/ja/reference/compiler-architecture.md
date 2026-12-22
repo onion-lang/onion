@@ -292,7 +292,7 @@ Error: Type mismatch
 
 シード `bootstrap/seed/onion-seed.jar` が先に `src/main/onion` をコンパイルします。
 Java ランタイムのビルド後、シードはそれらのクラスを参照して `src/main/onion-late` をコンパイルします。
-新しいコンパイラで `src/main/onion` を再コンパイルします。
+新しいコンパイラで両方のツリーを再コンパイルします。
 `./build.on test-bootstrap` で両方のツリーの再コンパイル結果をバイト単位で比較できます。
 
 ### アセンブリ

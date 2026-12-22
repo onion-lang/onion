@@ -7,8 +7,8 @@ compile the second.
    into the stage 0 classes. The runtime and standard library live in this tree.
 2. The seed compiles `src/main/onion-late` against this checkout’s early classes. The
    pipeline, type checker, ASM backend and CLI entry points live in this tree.
-3. The new compiler recompiles `src/main/onion`. The package contains these stage 1
-   classes and the late classes.
+3. The compiler that results recompiles both trees. The package contains only these
+   classes, so a change to the generated code needs no new seed.
 
 Both Onion trees must compile with the seed. When you need a new language feature,
 first build a compiler that supports it, then refresh the seed with `./build.on update-seed`.

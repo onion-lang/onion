@@ -199,6 +199,7 @@ public:
     val tops = new ArrayList[AST.Toplevel]()
     while kind(1) != K::EOF {
       tops.add(topLevel())
+      semicolonAfterBlock()
       takeHoistedTypes(tops)
     }
     if tops.isEmpty() { throw fail() } // at least one top-level element
@@ -943,6 +944,7 @@ private:
       var failed: Boolean = false
       try {
         tops.add(topLevel())
+        semicolonAfterBlock()
         takeHoistedTypes(tops)
       } catch e: OnionParser.Fail {
         failed = true
@@ -1237,6 +1239,11 @@ private:
     return new AST.BlockExpression(p(t), elements, leaveAssignScope())
   }
 
+  /** A `;` right after the `}` that ended a statement or a declaration means nothing: `if c { ... };`. */
+  def semicolonAfterBlock(): void {
+    if pos > 0 && rawAt(pos - 1).kind == K::RBRACE { accept(K::SEMI) }
+  }
+
   def blockElementFollows(): Boolean {
     val k = kind(1)
     return k != K::RBRACE && k != K::EOF && k != K::K_CASE && k != K::K_ELSE
@@ -1253,6 +1260,7 @@ private:
     }
     while blockElementFollows() {
       elements.add(blockElement())
+      semicolonAfterBlock()
       eols()
     }
     return elements
@@ -1902,8 +1910,9 @@ private:
   static val RAW_TYPE_FOLLOW: Int[] = kinds([K::DOT, K::LBRACKET, K::RBRACKET, K::ASSIGN, K::RPAREN, K::LPAREN, K::COMMA, K::SEMI, K::GT,
     K::LBRACE, K::QUESTION, K::ID, K::EOL, K::EOF,
     // What may follow a type here: `case o is Result.Ok:`,
-    // a `when` guard, `&&`/`||`, `->`, `}`, a vararg `...` and `?[`.
-    K::COLON, K::K_WHEN, K::AND, K::OR, K::ARROW, K::RBRACE, K::ELLIPSIS, K::SAFE_INDEX])
+    // a `when` guard, `&&`/`||`, `->`, `}`, a vararg `...`, `?[`, and `|` in
+    // `catch e: java.io.IOException | Other`.
+    K::COLON, K::K_WHEN, K::AND, K::OR, K::ARROW, K::RBRACE, K::ELLIPSIS, K::SAFE_INDEX, K::BAR])
 
   static def contains(ks: Int[], k: Int): Boolean {
     for var i: Int = 0; i < ks.length; i += 1 {
@@ -2599,7 +2608,7 @@ private:
       val t2 = expect(K::K_CASE)
       val patterns = new ArrayList[AST.Pattern]()
       patterns.add(casePattern())
-      while accept(K::COMMA) { patterns.add(casePattern()) }
+      while accept(K::COMMA) { eols(); patterns.add(casePattern()) }
       expect(K::COLON)
       eols()
       enterAssignScope()

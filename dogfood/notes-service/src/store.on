@@ -1,0 +1,35 @@
+module notes.store
+
+import {
+  notes.model.*
+  onion.Db
+}
+
+/** Notes in a SQL database. A server passes a pool, a test a single connection. */
+class DbNoteStore(session: Db.Session) conforms NoteStore {
+  val db: Db.Session = session
+
+public:
+  def createTable(): void {
+    db.update("""
+      create table if not exists note(
+        id identity primary key,
+        title varchar not null,
+        body varchar,
+        done boolean default false not null
+      )""")
+  }
+
+  override def all(): List[Note] = db.queryAs(Note::class, "select * from note order by id")
+
+  override def find(id: Long): Note? = db.queryOneAs(Note::class, "select * from note where id = ?", id)
+
+  override def add(draft: Draft): Note {
+    val id = db.insert("insert into note(title, body) values (?, ?)", draft.title(), draft.body())
+    return new Note(id, draft.title(), draft.body(), false)
+  }
+
+  override def finish(id: Long): Boolean = db.update("update note set done = true where id = ?", id) > 0
+
+  override def remove(id: Long): Boolean = db.update("delete from note where id = ?", id) > 0
+}

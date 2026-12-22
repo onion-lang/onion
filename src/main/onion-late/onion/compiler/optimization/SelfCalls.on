@@ -1,0 +1,152 @@
+module onion.compiler.optimization
+
+import {
+  onion.compiler.TypedAST
+}
+
+/** What tail call optimization turns into a loop: how a body calls itself, and where its parameters live. */
+interface SelfCall {
+  /** The new parameter values when `term` is itself a call of this body; null when it is not. */
+  def argumentsOf(term: TypedAST.Term): TypedAST.Term[]?
+  /** The parameters' types, in slot order from 0. */
+  def parameterTypes(): TypedAST.Type[]
+  /** The first of the slots that hold the new values while they are computed. */
+  def firstTemp(): Int
+}
+
+/** A method that calls itself on `this`, or a static one that calls itself. */
+final class MethodSelfCall(val method: TypedAST.MethodDefinition, val temps: Int) conforms SelfCall {
+public:
+  def parameterTypes(): TypedAST.Type[] = method.arguments()
+  def firstTemp(): Int = temps
+
+  def argumentsOf(term: TypedAST.Term): TypedAST.Term[]? {
+    if term is TypedAST.Call {
+      val call = term as TypedAST.Call
+      // The receiver must be `this`: the same method on another instance
+      // (`next.sumAcc(...)`) is not self-recursion.
+      return if call.target() is TypedAST.This && isSelf(call.method(), null) { call.parameters() } else { null }
+    }
+    if term is TypedAST.CallStatic {
+      val call = term as TypedAST.CallStatic
+      return if isSelf(call.method(), call.target()) { call.parameters() } else { null }
+    }
+    return null
+  }
+
+private:
+  /** `owner` is the class a static call names; an instance call's is its method's. */
+  def isSelf(called: TypedAST.Method, owner: TypedAST.ObjectType?): Boolean {
+    if !(called is TypedAST.MethodDefinition) { return false }
+    val target = called as TypedAST.MethodDefinition
+    val on: TypedAST.ObjectType = if owner == null { target.classType() } else { owner as TypedAST.ObjectType }
+    return namesSelf(target.name(), method.name()) && SelfCalls::nameOf(on) == SelfCalls::nameOf(method.classType()) &&
+      argumentTypesMatch(target.arguments(), method.arguments())
+  }
+
+  /**
+   * A guarded method `m` runs its body as `m$body` (RFC #2557). A call to `m` from inside
+   * `m$body` is a self-call: it becomes the loop, so the guard is entered once, from outside.
+   */
+  static def namesSelf(target: String, own: String): Boolean = target == own || own == target + "$" + "body"
+
+  static def argumentTypesMatch(args1: TypedAST.Type[], args2: TypedAST.Type[]): Boolean {
+    if args1.length != args2.length { return false }
+    for var i: Int = 0; i < args1.length; i++ {
+      if args1[i].name() != args2[i].name() { return false }
+    }
+    return true
+  }
+}
+
+/**
+ * A local `def`: its body calls the closure stored in the enclosing frame's slot, through
+ * the function type's `call`. That passes and returns boxes, so the arguments are unboxed
+ * and the conversions around the result are looked through.
+ */
+final class LocalDefSelfCall(val closure: TypedAST.NewClosure, val temps: Int) conforms SelfCall {
+public:
+  def parameterTypes(): TypedAST.Type[] = closure.arguments()
+  def firstTemp(): Int = temps
+
+  def argumentsOf(term: TypedAST.Term): TypedAST.Term[]? {
+    val called = SelfCalls::withoutConversions(term, closure.returnType())
+    if !(called is TypedAST.Call) { return null }
+    val call = called as TypedAST.Call
+    if !(call.target() is TypedAST.RefLocal) || call.method().name() != closure.name() { return null }
+    val callee = call.target() as TypedAST.RefLocal
+    if callee.frame() != 1 || callee.index() != closure.localDefSlot() { return null }
+    val types = closure.arguments()
+    val passed = call.parameters()
+    if passed.length != types.length { return null }
+    val values = new TypedAST.Term[passed.length]
+    for var i: Int = 0; i < passed.length; i++ { values[i] = SelfCalls::converted(passed[i], types[i]) }
+    return values
+  }
+}
+
+/** Boxing and type questions the self-call kinds and the rewrite share. */
+final class SelfCalls {
+public:
+  // `ClassType` and `ObjectType` are JVM interfaces. Cast to access members of `Type`.
+  static def asType(objectType: TypedAST.ObjectType): TypedAST.Type = objectType as TypedAST.Type
+  static def nameOf(objectType: TypedAST.ObjectType): String = asType(objectType).name()
+
+  /** Whether `owner` is the `java.lang` box class of the primitive `primitive`. */
+  static def isBoxClassOf(owner: TypedAST.Type, primitive: TypedAST.Type): Boolean {
+    val ownerName = owner.name()
+    if !(owner is TypedAST.ClassType) || !(primitive is TypedAST.BasicType) { return false }
+    val boxed: String? = TailCallSupport::boxedClassName(primitive as TypedAST.BasicType)
+    return boxed != null && boxed == ownerName
+  }
+
+  static def isUnboxMethodName(name: String): Boolean =
+    name == "booleanValue" || name == "byteValue" || name == "shortValue" || name == "charValue" ||
+      name == "intValue" || name == "longValue" || name == "floatValue" || name == "doubleValue"
+
+  /** `x.intValue()` (and the other primitive unboxings) on the `java.lang` box of the result. */
+  static def isUnboxCall(call: TypedAST.Call): Boolean =
+    call.parameters().length == 0 && isUnboxMethodName(call.method().name()) &&
+      isBoxClassOf(asType(call.method().affiliation()), call.`type`()) &&
+      isBoxClassOf(call.target().`type`(), call.`type`())
+
+  /** `Integer.valueOf(i)` (and the other boxings), the box of `primitive`; never a user method. */
+  static def isBoxCall(term: TypedAST.Term, primitive: TypedAST.Type): Boolean {
+    if !(term is TypedAST.CallStatic) { return false }
+    val box = term as TypedAST.CallStatic
+    return box.method().name() == "valueOf" && box.parameters().length == 1 &&
+      box.parameters()[0].`type`() == primitive && isBoxClassOf(asType(box.method().affiliation()), primitive)
+  }
+
+  /**
+   * `term` without the casts and (un)boxings that only turn it into `result` or its box. A
+   * cast to any other type stays: it can fail or change the value.
+   */
+  static def withoutConversions(term: TypedAST.Term, result: TypedAST.Type): TypedAST.Term {
+    if term is TypedAST.AsInstanceOf {
+      val cast = term as TypedAST.AsInstanceOf
+      return if sameOrBoxed(cast.destination(), result) { withoutConversions(cast.target(), result) } else { term }
+    }
+    if term is TypedAST.Call && isUnboxCall(term as TypedAST.Call) && sameOrBoxed(term.`type`(), result) {
+      return withoutConversions((term as TypedAST.Call).target(), result)
+    }
+    if term is TypedAST.CallStatic {
+      val box = term as TypedAST.CallStatic
+      if box.parameters().length == 1 && isBoxCall(term, box.parameters()[0].`type`()) && sameOrBoxed(box.parameters()[0].`type`(), result) {
+        return withoutConversions(box.parameters()[0], result)
+      }
+    }
+    return term
+  }
+
+  /** An argument passed as a box or an `Object`, at the parameter's own type. */
+  static def converted(value: TypedAST.Term, to: TypedAST.Type): TypedAST.Term {
+    if isBoxCall(value, to) { return (value as TypedAST.CallStatic).parameters()[0] }
+    if value.`type`() == to { return value }
+    return new TypedAST.AsInstanceOf(value.location(), value, to)
+  }
+
+private:
+  static def sameOrBoxed(a: TypedAST.Type, b: TypedAST.Type): Boolean =
+    a.name() == b.name() || isBoxClassOf(a, b) || isBoxClassOf(b, a)
+}

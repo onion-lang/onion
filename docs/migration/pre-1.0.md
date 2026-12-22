@@ -1098,19 +1098,14 @@ val evens = (1..10).filter { x -> x % 2 == 0 }                 // Now
 | `Iterables::listOf(1, 2, 3)` | `[1, 2, 3]` |
 | `Iterables::newList(n)` | `[]` with a declared type: `val xs: List[Int] = []` |
 
-- **On a `List`, seven calls return something else than the `Iterables::` form did.** The
-  method calls themselves are unchanged: they already returned this.
+- **On a `List`, three calls return something else than the `Iterables::` form did.**
 
 | Before | Now | Difference |
 |--------|-----|------------|
-| `Iterables::map(xs, f)` | `xs.map(f)` | unmodifiable list, was mutable |
-| `Iterables::filter(xs, p)` | `xs.filter(p)` | unmodifiable list, was mutable; a `null` from `p` throws `NullPointerException`, was `false` |
-| `Iterables::reverse(xs)` | `xs.reverse()` | unmodifiable list, was mutable |
-| `Iterables::take(xs, n)`, `Iterables::drop(xs, n)` | `xs.take(n)`, `xs.drop(n)` | `xs` itself when nothing is cut, was always a copy |
+| `Iterables::filter(xs, p)` | `xs.filter(p)` | a `null` from `p` throws `NullPointerException`, was `false` |
 | `Iterables::reduce(xs, init, f)` | `xs.reduce(init, f)` | typed by `init`, was `Object` |
 | `Iterables::sort(xs, comparator)` | `xs.sortedBy { x -> key }` | `xs.sort(comparator)` is `java.util.List`'s: in place, returns nothing |
 
-  Copy the result when you need to change it: `new ArrayList[Int](xs.map(f))`, or `xs.toList()`.
 - **`map`, `filter`, `toList`, `foldl`, `exists`, `forAll`, `mapMap` and `xs.sort()`** return
   what the method calls returned before. One call changed: `filter` on a value declared as
   a Set class (`HashSet`, `TreeSet`) returns a `Set`, as on a `Set`. It returned a `List`.
@@ -1127,3 +1122,17 @@ val evens = (1..10).filter { x -> x % 2 == 0 }                 // Now
 | `xs.sum()` used as a `Double` | `(xs.sum() as Double)` |
 | `sum` of a `List[Short]` or `List[Number]` | E0119: write `xs.sumBy { x -> x.doubleValue() }` |
 
+## A collection method returns a new collection you can change
+
+```onion
+val ys = xs.take(2)
+ys.add(9)            // Before: UnsupportedOperationException. Now: works, and xs is unchanged
+```
+
+- **What changed:** `map`, `filter`, `take`, `drop`, `reverse`, `sorted`, `groupBy`, `keys`,
+  `mapValues`, `union` and the others return a new mutable collection. Some were unmodifiable.
+- **`take` and `drop` always copy.** They returned `xs` itself when nothing was cut.
+- **Unchanged:** the factories `Colls::listOf`, `setOf`, `mapOf`, `emptyList` and `range` stay unmodifiable.
+- **To update:** nothing, unless your code relies on the exception. To keep a read-only
+  view, wrap it: `java.util.Collections::unmodifiableList(xs.take(2))`.
+- **No `onion migrate` rule and no hint:** every program still compiles.

@@ -504,6 +504,23 @@ test tests/main_test.on / MainSuite / addition ... ok
 1 tests, 1 passed, 0 failed
 ```
 
+A test calls the project's classes and top-level functions by name:
+
+```onion
+// src/main.on
+def twice(n: Int): Int = n * 2
+
+// tests/main_test.on
+Assert::equals(42, twice(21))
+```
+
+- A function the test file declares wins over the project's.
+- When two project files declare a function that fits, the call is E0005.
+- The project's top-level statements do not run in a test. A called function that
+  reads a top-level `var` therefore finds `0`, `false` or `null`. So does one that reads a
+  `val`, unless its value is a constant such as `val limit = 10`.
+- A test does not see another test file's functions.
+
 A test's own `stdout`/`stderr` are shown only when it fails, unless
 `--verbose` is given. One test's compile failure, assertion failure, runtime
 exception, or nonzero numeric result is reported against that test alone —

@@ -125,9 +125,10 @@ public:
 }
 
 record EntryPoint(className: String, source: String, line: Int, column: Int)
-record BuildState(schemaVersion: Int, fingerprint: String, classes: List[String], entryPoints: List[EntryPoint]) {
+record BuildState(schemaVersion: Int, fingerprint: String, classes: List[String], entryPoints: List[EntryPoint],
+                  topLevelClasses: List[String]) {
 public:
-  static def schema(): Int = 2
+  static def schema(): Int = 3
 
   static def load(path: Path): BuildState {
     try { return new OnionBuildRecords().decodeState(Files::readString(path, StandardCharsets::UTF_8)) }

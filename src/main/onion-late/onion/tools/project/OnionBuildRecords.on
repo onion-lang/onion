@@ -71,6 +71,9 @@ public:
       entryArray.add(encoded)
     }
     root.put("entryPoints", entryArray)
+    val topLevels = new ArrayList[String](state.topLevelClasses())
+    Collections::sort(topLevels)
+    root.put("topLevelClasses", topLevels)
     return Json::stringifyPretty(root)
   }
 
@@ -83,7 +86,7 @@ public:
     }
     val root: java.util.Map[String, Object]? = Json::asObject(parsed)
     if root == null { throw invalidState("root must be an object") }
-    exactFields(root, ["schemaVersion", "fingerprint", "classes", "entryPoints"], "root")
+    exactFields(root, ["schemaVersion", "fingerprint", "classes", "entryPoints", "topLevelClasses"], "root")
     val schemaVersion = integerField(root, "schemaVersion")
     if schemaVersion != BuildState::schema() { throw invalidState("unsupported schemaVersion: " + schemaVersion) }
     val fingerprint = stringField(root, "fingerprint")
@@ -106,7 +109,13 @@ public:
       entries.add(new EntryPoint(className, source, line, column))
     }
     validateEntryPoints(entries, new HashSet[String](classes))
-    return new BuildState(schemaVersion, fingerprint, classes, entries)
+    val topLevels = new ArrayList[String]()
+    foreach item in arrayField(root, "topLevelClasses") {
+      if !(item is String) { throw ProjectGlue::failure("topLevelClasses entries must be strings") }
+      topLevels.add(item as String)
+    }
+    validateTopLevelClasses(topLevels, new HashSet[String](classes))
+    return new BuildState(schemaVersion, fingerprint, classes, entries, topLevels)
   }
 
   def validatesOutputs(state: BuildState, classesRoot: Path): Boolean {
@@ -415,6 +424,14 @@ private:
     if problem != null { throw invalidState(problem) }
   }
 
+  static def validateTopLevelClasses(names: java.util.List[String], classes: java.util.Set[String]): void {
+    foreach name in names {
+      if !classes.contains(name) { throw invalidState("top-level class is absent from classes: " + name) }
+    }
+    for var i: Int = 1; i < names.size(); i++ {
+      if names[i - 1].compareTo(names[i]) >= 0 { throw invalidState("topLevelClasses must be sorted without duplicates") }
+    }
+  }
   static def validateEntryPoints(entries: java.util.List[EntryPoint], classes: java.util.Set[String]): void {
     foreach e in entries {
       if e.line() < 1 || e.column() < 1 { throw invalidState("entrypoint line and column must be at least 1") }

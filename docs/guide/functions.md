@@ -223,9 +223,8 @@ def total(xs: List[Int]): Int {
 - The parentheses are required, also with no parameters: `def now(): Long = ...`.
 - Parameters take no default value and no varargs. There are no type parameters, but
   the enclosing method's are in scope.
-- Its recursion is not tail-call optimized: a deep self-call in return position still
-  grows the stack and can end in `stack overflow`. For deep recursion (tens of thousands
-  of calls), write the helper as a top-level function or method, or as a loop.
+- A self-call in return position is [a loop](#tail-recursion), as in a
+  method: it does not grow the stack.
 
 ## Lambda Expressions
 
@@ -384,7 +383,7 @@ println(factorial(1000))  // Works without stack overflow!
 **Limitations:**
 - Direct self-recursion is optimized automatically; mutual recursion (two or more methods calling each other in tail position) is *not* detected automatically
 - The recursive call must be in return position (no operations after the call)
-- A [local function](#local-functions) is not optimized; only a method or top-level function is
+- A [local function](#local-functions) is optimized too; a lambda that calls itself through a variable is not
 
 ### Mutual Recursion
 

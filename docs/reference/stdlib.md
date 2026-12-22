@@ -962,17 +962,24 @@ reaches depends on the receiver's declared type:
 
 | Declared type | `map`, `filter` | `toList` |
 |---------------|-----------------|----------|
-| `List` | the List's: an unmodifiable `List` | a new mutable `List` |
-| `ArrayList`, `LinkedList`, another List class | a new mutable `List` | a new mutable `List` |
-| `Set`, `HashSet`, `TreeSet`, another Set class | the Set's: a mutable `Set` | the Set's: an unmodifiable `List` |
-| `Range`, `ArrayDeque`, `Collection`, `Iterable`, ... | a new mutable `List` | a new mutable `List` |
+| `Set`, `HashSet`, `TreeSet`, another Set class | a new `Set` | a new `List` |
+| Everything else: `List`, `ArrayList`, `Range`, `ArrayDeque`, `Iterable`, ... | a new `List` | a new `List` |
+
+### A collection method returns a new collection you can change
+
+This holds for every collection method called on a value: `xs.take(2)`, `m.keys()`,
+`s.union(t)`. The receiver never changes. Nested results (`groupBy`, `partition`, `zip`,
+`chunked`) are new and mutable too.
 
 ```onion
 val xs: List[Int] = [1, 2, 3]
-xs.map { x -> x * 2 }.add(8)        // throws UnsupportedOperationException
-xs.toList().add(8)                  // ok: a mutable copy, xs is unchanged
-(1..3).map { x -> x * 2 }.add(8)    // ok
+val ys = xs.map { x -> x * 2 }
+ys.add(8)                           // ys is [2, 4, 6, 8]; xs is unchanged
 ```
+
+- **Factories are the exception.** `Colls::listOf`, `Colls::setOf`, `Colls::mapOf`,
+  `Colls::emptyList`, `Colls::range` and Java's own immutable factories return an unmodifiable collection.
+- **For a read-only result,** wrap it: `java.util.Collections::unmodifiableList(xs.take(2))`.
 
 `exists`, `forAll` and `foldl` are the same for every receiver. `fold` is a `List` method:
 on any other iterable use `foldl`.
@@ -1740,7 +1747,7 @@ Scalar type inference rules (identical to `Json`, plus two YAML-only cases):
 - `true` / `false` → `Boolean`
 - Bare integer (matches `-?\d+`) → `Long`
 - Floating-point pattern or number containing `.`/`e`/`E` → `Double`
-- Double-quoted `"..."` → `String` (backslash-unescaped, no further coercion)
+- Double-quoted `"..."` → `String` (YAML 1.2 escapes such as `\n`, `\xe9` and `\u00e9` are read, no further coercion)
 - Single-quoted `'...'` → `String` (`''` is a literal `'`, no backslash escapes, no further coercion)
 - Anything else → `String`
 
@@ -2185,8 +2192,7 @@ xs.sortedByDescending { x -> x }  // like sortedBy, but descending
 xs.head()                         // first element, or null if empty (alias for first)
 xs.first() / xs.last()            // first / last element, or null if empty
 xs.tail()                         // all but the first element (throws on an empty list)
-xs.take(2) / xs.drop(1)           // first n elements / all but the first n; n is clamped,
-                                  // and xs itself (no copy) comes back when nothing is cut
+xs.take(2) / xs.drop(1)           // first n elements / all but the first n; n is clamped
 xs.takeWhile { x -> x < 3 }       // longest leading run matching the predicate
 xs.dropWhile { x -> x < 3 }       // xs with that leading run removed
 xs.zip(ys)                        // [[x0, y0], [x1, y1], ...] - pairs, truncated to the shorter list
@@ -2966,7 +2972,7 @@ val empty: Map[String, Int] = [:]            // empty, mutable
 | Call | Result |
 |------|--------|
 | `m.getOrElse("x") { compute() }` | the value at the key; the block runs only when the key is absent |
-| `m.keys()` | the keys as a `List`, in order; an unmodifiable snapshot |
+| `m.keys()` | the keys as a `List`, in order; a snapshot, detached from the map |
 | `m.toList()` | the entries as a `List[Map.Entry[K, V]]`, in order |
 | `m.getOrDefault("x", 0)` | `java.util.Map`'s own method |
 | `m.values()` | `java.util.Map`'s own method: a live view of the map, not a snapshot |
@@ -2976,7 +2982,7 @@ val empty: Map[String, Int] = [:]            // empty, mutable
 A result map keeps the receiver's iteration order.
 
 ```onion
-m.mapValues((v: Int) -> v * 2)                 // same keys, new values; unmodifiable
+m.mapValues((v: Int) -> v * 2)                 // same keys, new values; mutable
 m.mapKeys((k: String) -> k.toUpperCase())      // new keys; mutable. Equal new keys: the later entry wins
 m.filter((k: String, v: Int) -> v > 0)         // the accepted entries; mutable
 m.filterKeys((k: String) -> k.startsWith("a")) // by key; mutable
@@ -3001,7 +3007,7 @@ m.allEntries((k: String, v: Int) -> v >= 0)    // true if every one is accepted 
 ### Building from lists
 
 ```onion
-xs.groupBy((x: Item) -> x.category())   // Map[K, List[Item]]; the map and its lists are unmodifiable
+xs.groupBy((x: Item) -> x.category())   // Map[K, List[Item]]; the map and its lists are mutable
 xs.countBy((x: Item) -> x.category())   // Map[K, Int] of frequencies; mutable
 ```
 
@@ -3033,8 +3039,8 @@ They replaced the `onion.Sets` class: see [Migrating to 1.0](../migration/pre-1.
 ```onion
 val a = Set::of(1, 2, 3)               // unmodifiable (java.util.Set)
 val b = new HashSet[Int]()             // empty, mutable
-val c = [1, 1, 2, 3].toSet()           // distinct, first-seen order, unmodifiable
-a.toList()                             // back to a List: unmodifiable, iteration order
+val c = [1, 1, 2, 3].toSet()           // distinct, first-seen order, mutable
+a.toList()                             // back to a List: mutable, iteration order
 ```
 
 ### Set algebra
@@ -3043,9 +3049,9 @@ A result set keeps the receiver's iteration order.
 
 | Call | Result |
 |------|--------|
-| `a.union(b)` | every element of either set; unmodifiable |
-| `a.intersection(b)` | the elements in both; unmodifiable |
-| `a.difference(b)` | the elements of `a` that are not in `b`; unmodifiable |
+| `a.union(b)` | every element of either set; mutable |
+| `a.intersection(b)` | the elements in both; mutable |
+| `a.difference(b)` | the elements of `a` that are not in `b`; mutable |
 | `a.symmetricDifference(b)` | the elements in exactly one of the two; mutable |
 | `a.isSubsetOf(b)` | `true` if every element of `a` is in `b` |
 | `a.isSupersetOf(b)` | `true` if every element of `b` is in `a` |

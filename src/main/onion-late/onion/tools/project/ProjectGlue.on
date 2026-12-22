@@ -54,9 +54,10 @@ public:
 
   /** Compile a snapshot. The same bytes were used to compute the build fingerprint. */
   static def compileSources(classPath: List[String], outputDirectory: String, names: List[String],
-                            contents: List[Byte[]], diagnostics: PrintStream): CompiledProject {
+                            contents: List[Byte[]], compiledTopLevels: List[String],
+                            diagnostics: PrintStream): CompiledProject {
     val config = CompilerConfig::withWarningLevel(CompilerConfig::basic(classPath, "", "UTF-8", outputDirectory, 10),
-      WarningLevel::valueOf("On"))
+      WarningLevel::valueOf("On")).withCompiledTopLevels(compiledTopLevels)
     val inputs = new ArrayList[InputSource]()
     for var i: Int = 0; i < names.size(); i++ {
       inputs.add(new StringInputSource(new String(contents[i], StandardCharsets::UTF_8), names[i]))

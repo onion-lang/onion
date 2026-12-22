@@ -403,6 +403,7 @@ public:
   def otherTopLevelClasses(): List[TypedAST.ClassType] {
     val result = new ArrayList[TypedAST.ClassType]()
     val names = new ArrayList[String](owners.keySet())
+    foreach name in config.compiledTopLevels() { if !owners.containsKey(name) { names.add(name) } }
     Collections::sort(names)
     val own = topClass()
     foreach name in names {

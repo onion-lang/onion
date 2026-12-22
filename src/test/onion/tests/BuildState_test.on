@@ -12,7 +12,7 @@ class BuildStateSpec extends ProjectSuite {
   val fingerprint: String = "a".repeat(64)
   val main: EntryPoint = new EntryPoint("MainMain", "src/main.on", 1, 1)
   val widget: EntryPoint = new EntryPoint("demo.Widget", "src/widget.on", 3, 5)
-  val canonicalState: BuildState = new BuildState(BuildState::schema(), fingerprint, ["MainMain", "demo.Widget"], [main, widget])
+  val canonicalState: BuildState = new BuildState(BuildState::schema(), fingerprint, ["MainMain", "demo.Widget"], [main, widget], ["MainMain"])
   val canonicalJson: String = """{
   "schemaVersion": #{BuildState::schema()},
   "fingerprint": "#{fingerprint}",
@@ -33,6 +33,9 @@ class BuildStateSpec extends ProjectSuite {
       "line": 3,
       "column": 5
     }
+  ],
+  "topLevelClasses": [
+    "MainMain"
   ]
 }"""
 
@@ -41,8 +44,9 @@ class BuildStateSpec extends ProjectSuite {
     """{"className": #{className}, "source": #{source}, "line": #{line}, "column": #{column}#{extra}}"""
 
   def json(schema: String = Integer::toString(BuildState::schema()), digest: String = "\"" + fingerprint + "\"",
-           classes: String = """["MainMain", "demo.Widget"]""", entries: String = "[" + entry() + "]"): String =
-    """{"schemaVersion": #{schema}, "fingerprint": #{digest}, "classes": #{classes}, "entryPoints": #{entries}}"""
+           classes: String = """["MainMain", "demo.Widget"]""", entries: String = "[" + entry() + "]",
+           topLevels: String = "[\"MainMain\"]"): String =
+    """{"schemaVersion": #{schema}, "fingerprint": #{digest}, "classes": #{classes}, "entryPoints": #{entries}, "topLevelClasses": #{topLevels}}"""
 
   def reject(text: String): void {
     intercept(ProjectFailure::class) { records.decodeState(text) }
@@ -53,7 +57,7 @@ class BuildStateSpec extends ProjectSuite {
 public:
   def this {
     test("encodes deterministic pretty JSON and sorts classes and entry points") {
-      val unordered = new BuildState(BuildState::schema(), fingerprint, ["demo.Widget", "MainMain"], [widget, main])
+      val unordered = new BuildState(BuildState::schema(), fingerprint, ["demo.Widget", "MainMain"], [widget, main], ["MainMain"])
       assertEquals(records.encodeState(unordered), canonicalJson)
     }
 
@@ -69,7 +73,7 @@ public:
     test("rejects unknown and missing root fields") {
       val valid = json()
       reject(valid.substring(0, valid.length() - 1) + ", \"unknown\": true}")
-      reject("""{"schemaVersion": #{BuildState::schema()}, "fingerprint": "#{fingerprint}", "classes": ["MainMain"]}""")
+      reject("""{"schemaVersion": #{BuildState::schema()}, "fingerprint": "#{fingerprint}", "classes": ["MainMain"], "entryPoints": []}""")
     }
 
     test("rejects wrong root field types") {
@@ -122,6 +126,12 @@ public:
 
     test("rejects entry points absent from classes") {
       rejectEntry(entry(className = "\"Other\""))
+    }
+
+    test("rejects top-level classes that are absent from classes, unsorted or not strings") {
+      foreach value in ["[\"Other\"]", "[\"demo.Widget\", \"MainMain\"]", "[\"MainMain\", \"MainMain\"]", "[1]", "{}"] {
+        reject(json(topLevels = value))
+      }
     }
 
     test("rejects duplicate and noncanonically sorted entry points") {

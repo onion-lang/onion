@@ -9,6 +9,7 @@ import {
 class LocalBinding(val slot: Int, val slotType: TypedAST.Type, val mutable: Boolean, val boxed: Boolean) {
   var nonNull: Boolean = false
   var nonNullElements: Boolean = false
+  var javaElements: Boolean = false
   var localDef: Boolean = false
 
 public:
@@ -19,11 +20,14 @@ public:
 
   def markKnownNonNull(): void { if !mutable { nonNull = true } }
   def markElementsNonNull(): void { if !mutable { nonNullElements = true } }
+  /** Holds a collection a Java call made, whose elements may be null (RFC #3612). */
+  def markElementsFromJava(): void { if !mutable { javaElements = true } }
   /** A block `def`: its name hides every outer function or method of that name (#3684). */
   def markLocalDef(): void { localDef = true }
   def isLocalDef(): Boolean = localDef
   def knownNonNull(): Boolean = nonNull
   def elementsNonNull(): Boolean = nonNullElements
+  def elementsFromJava(): Boolean = javaElements
 
   override def equals(other: Object?): Boolean {
     if !(other is LocalBinding) { return false }

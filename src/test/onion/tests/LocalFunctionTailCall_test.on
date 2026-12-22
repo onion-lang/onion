@@ -1,0 +1,115 @@
+import {
+  onion.tools.ShellOutcome
+  regression.ShellSuite
+}
+
+/** A local `def` that calls itself in return position is a loop, as a method is (#3685). */
+class LocalFunctionTailCallSpec extends ShellSuite {
+  def inMain(name: String, body: String): ShellOutcome =
+    runScript("class Test1 {\npublic:\n  static def main(args: String[]): String {\n" + body + "\n  }\n}\n", name + ".on")
+
+public:
+  def this {
+    test("a deep self-call in return position does not grow the stack") {
+      assertSuccess("100000 7 100001", inMain("LocalTailBlock", """
+    def count(k: Int, acc: Int): Int {
+      if k == 0 { return acc }
+      return count(k - 1, acc + 1)
+    }
+    def one(k: Int): Int {
+      if k <= 0 { return 7 }
+      return one(k - 1)
+    }
+    var n = 0
+    def zero(): Int {
+      n = n + 1
+      if n > 100000 { return n }
+      return zero()
+    }
+    return "" + count(100000, 0) + " " + one(100000) + " " + zero()"""))
+    }
+
+    test("so does one at the end of an if or select expression body") {
+      assertSuccess("100000 x 21", inMain("LocalTailExpression", """
+    def sum(k: Int, acc: Long): Long = if k == 0 { acc } else { sum(k - 1, acc + 1L) }
+    def text(k: Int, t: String): String = select k { case 0: t; else: text(k - 1, t) }
+    def swap(a: Int, b: Int, k: Int): Int = if k == 0 { a * 10 + b } else { swap(b, a, k - 1) }
+    return "" + sum(100000, 0L) + " " + text(100000, "x") + " " + swap(1, 2, 100001)"""))
+    }
+
+    test("nested in a local function, a lambda or a constructor too") {
+      val result = runScript("""class Test1 {
+  val total: Int
+public:
+  def this {
+    def add(k: Int, a: Int): Int = if k == 0 { a } else { add(k - 1, a + 2) }
+    this.total = add(100000, 0)
+  }
+  def get(): Int = total
+  static def main(args: String[]): String {
+    def outer(k: Int): Int {
+      def inner(j: Int, r: Int): Int = if j == 0 { r } else { inner(j - 1, r + k) }
+      if k == 0 { return inner(100000, 1) }
+      return outer(k - 1)
+    }
+    val mapped = [1].map { x ->
+      def up(k: Int, a: Int): Int {
+        if k == 0 { return a }
+        return up(k - 1, a + x)
+      }
+      up(100000, 0)
+    }
+    return "" + new Test1().get() + " " + outer(100000) + " " + mapped[0]
+  }
+}
+""", "LocalTailNested.on")
+      assertSuccess("200000 1 100000", result)
+    }
+
+    test("a lambda made in one call keeps that call's parameters and locals") {
+      assertSuccess("[31, 22, 13, 103, 102]", inMain("LocalTailCapture", """
+    val made = new java.util.ArrayList[() -> Int]()
+    def shared(k: Int, m: Int): Int {
+      if k == 0 { return m }
+      made.add(() -> k * 10 + m)
+      return shared(k - 1, m + 1)
+    }
+    def changed(k: Int): Int {
+      if k == 0 { return 0 }
+      var j = k
+      made.add(() -> { j = j + 1; return j })
+      j = j + 100
+      return changed(k - 1)
+    }
+    shared(3, 1)
+    changed(2)
+    return "" + made.map { f -> f() }"""))
+    }
+
+    test("a call whose result is used, or cast to another type, stays a call") {
+      assertSuccess("50 cast", inMain("LocalNotTail", """
+    def depth(k: Int): Int {
+      if k == 0 { return 0 }
+      return 1 + depth(k - 1)
+    }
+    def narrowed(k: Int): Object {
+      if k == 0 { return 5 }
+      return narrowed(k - 1) as String
+    }
+    var outcome = "none"
+    try { narrowed(2) } catch e: ClassCastException { outcome = "cast" }
+    return "" + depth(50) + " " + outcome"""))
+    }
+
+    test("a nullable argument stays null") {
+      assertSuccess("true", inMain("LocalTailNull", """
+    def last(k: Int, x: String?): String? {
+      if k == 0 { return x }
+      return last(k - 1, null)
+    }
+    return "" + (last(100000, "a") == null)"""))
+    }
+  }
+}
+
+new LocalFunctionTailCallSpec().run()

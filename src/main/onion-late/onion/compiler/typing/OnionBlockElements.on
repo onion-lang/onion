@@ -230,6 +230,7 @@ final class OnionBlockElements {
       context.markKnownNonNull(node.name())
     }
     if !mutable && host.onionMadeCollection(inferred) { context.markElementsNonNull(node.name()) }
+    if !mutable && host.javaMadeCollection(inferred) { context.markElementsFromJava(node.name()) }
     if !doBinding { context.recordDeclaration(node.name(), node.location(), false) }
     return host.setLocal(node.location(), index, inferredType, inferred)
   }
@@ -266,6 +267,7 @@ final class OnionBlockElements {
       if v == null { return host.nop(node.location()) }
       val value: TypedAST.Term? = host.processAssignable(node.init(), lhsType, v as TypedAST.Term)
       if value == null { return host.nop(node.location()) }
+      host.markLocalDef(value as TypedAST.Term, index)
       return host.blockAt(node.location(), pair(declare, host.setLocal(node.location(), index, lhsType, value as TypedAST.Term)))
     }
     // A local `val` with no initializer could never be assigned (#280).
@@ -291,6 +293,8 @@ final class OnionBlockElements {
     host.checkAndReportShadowing(node.name(), node.location(), context)
     val mutable = !host.isFinal(node.modifiers()) && context.isReassigned(node.name())
     val index = context.add(node.name(), lhsType, mutable)
+    // The annotation does not vouch for the elements: `val l: List[Int] = Arrays::asList(..)` (RFC #3612).
+    if !mutable && !failed && init != null && host.javaMadeCollection(typedValue) { context.markElementsFromJava(node.name()) }
     context.recordDeclaration(node.name(), node.location(), false)
     if failed { return host.nop(node.location()) }
     return host.setLocal(node.location(), index, lhsType, typedValue)

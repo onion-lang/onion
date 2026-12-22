@@ -341,10 +341,12 @@ public:
     context.getFieldNarrowing(name)
   def isLaterParameter(context: LocalContext, name: String): Boolean =
     context.laterParameterNames().contains(name)
-  def localRef(bind: ClosureLocalBinding, knownNonNull: Boolean, elementsNonNull: Boolean): TypedAST.Term {
+  def localRef(bind: ClosureLocalBinding, knownNonNull: Boolean, elementsNonNull: Boolean,
+               elementsFromJava: Boolean): TypedAST.Term {
     val ref = new TypedAST.RefLocal(bind)
     ref.setKnownNonNull(knownNonNull)
     ref.setElementsNonNull(elementsNonNull)
+    ref.setElementsFromJava(elementsFromJava)
     return ref
   }
   def staticFieldRef(location: Location, owner: Object, field: TypedAST.FieldRef): TypedAST.Term =

@@ -106,20 +106,10 @@ public:
     return "" + r.filter(big) + " " + r.exists(big)"""))
     }
 
-    test("a List: map and filter are the List's own, unmodifiable") {
+    test("a List: map and filter give a mutable ArrayList (#3582)") {
       assertSuccess("[4, 2, 3]", value("xs.map { x -> x + 1 }"))
-      assertSuccess("true", eval("""    try {
-      xs.map((x: Int) -> x * 2).add(8)
-      return "false"
-    } catch e: UnsupportedOperationException {
-      return "true"
-    }"""))
-      assertSuccess("true", eval("""    try {
-      xs.filter { x -> x > 1 }.add(8)
-      return "false"
-    } catch e: UnsupportedOperationException {
-      return "true"
-    }"""))
+      assertSuccess("ArrayList mutable", kind("xs.map((x: Int) -> x * 2)"))
+      assertSuccess("ArrayList mutable", kind("xs.filter { x -> x > 1 }"))
     }
 
     test("a List: toList is a mutable copy, not the list itself") {
@@ -140,12 +130,7 @@ public:
       assertSuccess("LinkedHashSet mutable", kind("set.map { x -> x + 1 }"))
       assertSuccess("LinkedHashSet mutable", kind("set.filter { x -> x > 1 }"))
       assertSuccess("[3, 1, 2]", value("set.toList()"))
-      assertSuccess("true", eval("""    try {
-      set.toList().add(8)
-      return "false"
-    } catch e: UnsupportedOperationException {
-      return "true"
-    }"""))
+      assertSuccess("ArrayList mutable", kind("set.toList()"))
     }
 
     test("a HashSet or a TreeSet: map and filter are the Set's own too") {
@@ -198,18 +183,14 @@ public:
     return "" + xs.first() + " " + xs.last() + " " + (none.first() == null && none.last() == null)"""))
     }
 
-    test("take and drop clamp, and return the list itself when nothing is cut") {
-      assertSuccess("[] [3, 1] [2] true true", value("xs.take(-1) + \" \" + xs.take(2) + \" \" + xs.drop(2) + \" \" + (xs.drop(-1) === xs) + \" \" + (xs.take(xs.size() + 1) === xs)"))
+    test("take and drop clamp, and always copy (#3582)") {
+      assertSuccess("[] [3, 1] [2] false false", value("xs.take(-1) + \" \" + xs.take(2) + \" \" + xs.drop(2) + \" \" + (xs.drop(-1) === xs) + \" \" + (xs.take(xs.size() + 1) === xs)"))
     }
 
-    test("reverse is unmodifiable") {
-      assertSuccess("[2, 1, 3] true", eval("""    val back = xs.reverse()
-    try {
-      back.add(4)
-      return "" + back + " false"
-    } catch e: UnsupportedOperationException {
-      return "" + back + " true"
-    }"""))
+    test("reverse gives a mutable copy") {
+      assertSuccess("[2, 1, 3, 4] [3, 1, 2]", eval("""    val back = xs.reverse()
+    back.add(4)
+    return "" + back + " " + xs"""))
     }
 
     test("reduce(init, f) is typed by its start value") {

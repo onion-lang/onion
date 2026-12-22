@@ -17,9 +17,13 @@ import {
 }
 
 /**
- * Collections module providing immutable collection utilities for Onion programs.
+ * Collection utilities for Onion programs.
  * All methods are static and can be called as `Colls::methodName(...)`; the ones that
  * take a list first are also its methods (`list.map { x -> x * 2 }`).
+ *
+ * An operation on a collection returns a new, mutable collection and leaves its arguments
+ * alone. The factories are the exception: `listOf`, `setOf`, `mapOf`, `emptyList`, `range`
+ * and the like return an unmodifiable one, unless the name says `mutable`.
  *
  * Example usage:
  *   val list = Colls::listOf(1, 2, 3, 4, 5)
@@ -213,14 +217,14 @@ public:
   static def map[T, U](list: List[T], f: T -> U): List[U] {
     val result: List[U] = new ArrayList[U](list.size())
     foreach element: T in list { result.add(f.call(element)) }
-    return Collections::unmodifiableList(result)
+    return result
   }
 
   /** The elements of a list that match the given predicate. */
   static def filter[T](list: List[T], predicate: T -> Boolean): List[T] {
     val result: List[T] = new ArrayList[T]()
     foreach element: T in list { if predicate.call(element) { result.add(element) } }
-    return Collections::unmodifiableList(result)
+    return result
   }
 
   /**
@@ -289,25 +293,25 @@ public:
     return count
   }
 
-  /** The first `n` elements of a list: the list itself when it has no more than that. */
+  /** The first `n` elements of a list; all of them when it has no more than that. */
   static def take[T](list: List[T], n: Int): List[T] {
-    if n <= 0 { return List::of() }
-    if n >= list.size() { return list }
-    return Collections::unmodifiableList(new ArrayList[T](list.subList(0, n)))
+    if n <= 0 { return new ArrayList[T]() }
+    if n >= list.size() { return new ArrayList[T](list) }
+    return new ArrayList[T](list.subList(0, n))
   }
 
-  /** A list without its first `n` elements: the list itself when `n` is not positive. */
+  /** A list without its first `n` elements; all of them when `n` is not positive. */
   static def drop[T](list: List[T], n: Int): List[T] {
-    if n <= 0 { return list }
-    if n >= list.size() { return List::of() }
-    return Collections::unmodifiableList(new ArrayList[T](list.subList(n, list.size())))
+    if n <= 0 { return new ArrayList[T](list) }
+    if n >= list.size() { return new ArrayList[T]() }
+    return new ArrayList[T](list.subList(n, list.size()))
   }
 
   /** A new list with the elements in reverse order. */
   static def reverse[T](list: List[T]): List[T] {
     val result: List[T] = new ArrayList[T](list)
     Collections::reverse(result)
-    return Collections::unmodifiableList(result)
+    return result
   }
 
   /** Returns a new list sorted by the given key: names.sortedBy { s -> s.length() } */
@@ -331,7 +335,7 @@ public:
   static def sorted[T extends Comparable[T]](list: List[T]): List[T] {
     val result: List[T] = new ArrayList[T](list)
     Collections::sort(result)
-    return Collections::unmodifiableList(result)
+    return result
   }
 
   /** The distinct elements of a list, in first-seen order. */
@@ -339,7 +343,7 @@ public:
     val result: List[T] = new ArrayList[T]()
     val seen: Set[T] = new HashSet[T]()
     foreach element: T in list { if seen.add(element) { result.add(element) } }
-    return Collections::unmodifiableList(result)
+    return result
   }
 
   /**
@@ -385,8 +389,7 @@ public:
 
   /**
    * The elements keyed by index, in order: `["a", "b"].withIndex()` is `{0=a, 1=b}`, so
-   * `foreach (i, x) in xs.withIndex() { ... }` walks each index with its element. The
-   * result is unmodifiable.
+   * `foreach (i, x) in xs.withIndex() { ... }` walks each index with its element.
    */
   static def withIndex[T](list: List[T]): Map[Int, T] {
     val result: Map[Int, T] = new LinkedHashMap[Int, T]()
@@ -395,7 +398,7 @@ public:
       result.put(i, element)
       i += 1
     }
-    return Collections::unmodifiableMap(result)
+    return result
   }
 
   /** Like map, with each element's index: `xs.mapIndexed { i, x -> x + i }`. */
@@ -406,7 +409,7 @@ public:
       result.add(mapper.call(i, element))
       i += 1
     }
-    return Collections::unmodifiableList(result)
+    return result
   }
 
   /** Calls `action` with each index and element, in order. */
@@ -421,12 +424,12 @@ public:
   /**
    * Indexes the elements by a key: `["apple", "cat"].associateBy { w -> w.length() }` is
    * `{5=apple, 3=cat}`. A later element replaces an earlier one with the same key; keys
-   * keep first-seen order. The result is unmodifiable.
+   * keep first-seen order.
    */
   static def associateBy[T, K](list: List[T], keySelector: T -> K): Map[K, T] {
     val result: Map[K, T] = new LinkedHashMap[K, T]()
     foreach element: T in list { result.put(keySelector.call(element), element) }
-    return Collections::unmodifiableMap(result)
+    return result
   }
 
   /** The index of the first element matching the predicate, or -1 if none does. */
@@ -455,7 +458,7 @@ public:
       if !accepts(predicate, element) { break }
       result.add(element)
     }
-    return Collections::unmodifiableList(result)
+    return result
   }
 
   /** The list with its longest leading run satisfying `predicate` removed. */
@@ -472,14 +475,14 @@ public:
   static def flatten[T](list: List[List[T]]): List[T] {
     val result: List[T] = new ArrayList[T]()
     foreach inner: List[T] in list { result.addAll(inner) }
-    return Collections::unmodifiableList(result)
+    return result
   }
 
   /** Maps each element to a list and flattens the result. */
   static def flatMap[T, U](list: List[T], f: T -> List[U]): List[U] {
     val result: List[U] = new ArrayList[U]()
     foreach element: T in list { result.addAll(f.call(element)) }
-    return Collections::unmodifiableList(result)
+    return result
   }
 
   /**
@@ -499,9 +502,9 @@ public:
       val pair: List[Object] = new ArrayList[Object](2)
       pair.add(list1.get(i))
       pair.add(list2.get(i))
-      result.add(Collections::unmodifiableList(pair))
+      result.add(pair)
     }
-    return Collections::unmodifiableList(result)
+    return result
   }
 
   /** Groups elements by a key function: a map from each key, in first-seen order, to its elements. */
@@ -510,9 +513,7 @@ public:
     foreach element: T in list {
       groups.computeIfAbsent(keySelector.call(element), (k) -> new ArrayList[T]()).add(element)
     }
-    // Make the inner lists immutable
-    groups.replaceAll((k, group) -> Collections::unmodifiableList(group))
-    return Collections::unmodifiableMap(groups)
+    return groups
   }
 
   /** Splits a list by a predicate into two lists: [matching, non-matching]. */
@@ -522,7 +523,10 @@ public:
     foreach element: T in list {
       if predicate.call(element) { matching.add(element) } else { nonMatching.add(element) }
     }
-    return List::of(Collections::unmodifiableList(matching), Collections::unmodifiableList(nonMatching))
+    val result: List[List[T]] = new ArrayList[List[T]](2)
+    result.add(matching)
+    result.add(nonMatching)
+    return result
   }
 
   /** A new list with the elements of both lists. */
@@ -530,7 +534,7 @@ public:
     val result: List[T] = new ArrayList[T](list1.size() + list2.size())
     result.addAll(list1)
     result.addAll(list2)
-    return Collections::unmodifiableList(result)
+    return result
   }
 
   /**
@@ -560,10 +564,10 @@ public:
   static def getOrDefault[K, V](map: Map[K, V], key: K, defaultValue: V): V = map.getOrDefault(key, defaultValue)
 
   /** The keys of a map as a list. */
-  static def keys[K, V](map: Map[K, V]): List[K] = Collections::unmodifiableList(new ArrayList[K](map.keySet()))
+  static def keys[K, V](map: Map[K, V]): List[K] = new ArrayList[K](map.keySet())
 
   /** The values of a map as a list. */
-  static def values[K, V](map: Map[K, V]): List[V] = Collections::unmodifiableList(new ArrayList[V](map.values()))
+  static def values[K, V](map: Map[K, V]): List[V] = new ArrayList[V](map.values())
 
   /** True if the map contains the given key. */
   static def containsKey[K, V](map: Map[K, V], key: K): Boolean = map.containsKey(key)
@@ -572,7 +576,7 @@ public:
   static def mapValues[K, V, U](map: Map[K, V], f: V -> U): Map[K, U] {
     val result: Map[K, U] = new LinkedHashMap[K, U]()
     foreach e in map.entrySet() { result.put(e.getKey(), f.call(e.getValue())) }
-    return Collections::unmodifiableMap(result)
+    return result
   }
 
   /** A new map with only the entries whose key and value `predicate` accepts. */
@@ -581,7 +585,7 @@ public:
     foreach e in map.entrySet() {
       if predicate.call(e.getKey(), e.getValue()) { result.put(e.getKey(), e.getValue()) }
     }
-    return Collections::unmodifiableMap(result)
+    return result
   }
 
   // ===== Set Operations =====
@@ -590,28 +594,28 @@ public:
   static def union[T](set1: Set[T], set2: Set[T]): Set[T] {
     val result: Set[T] = new LinkedHashSet[T](set1)
     result.addAll(set2)
-    return Collections::unmodifiableSet(result)
+    return result
   }
 
   /** A new set with the elements present in both sets. */
   static def intersection[T](set1: Set[T], set2: Set[T]): Set[T] {
     val result: Set[T] = new LinkedHashSet[T](set1)
     result.retainAll(set2)
-    return Collections::unmodifiableSet(result)
+    return result
   }
 
   /** A new set with the elements of `set1` that are not in `set2`. */
   static def difference[T](set1: Set[T], set2: Set[T]): Set[T] {
     val result: Set[T] = new LinkedHashSet[T](set1)
     result.removeAll(set2)
-    return Collections::unmodifiableSet(result)
+    return result
   }
 
   /** The unique elements of a list as a set, in first-seen order. */
-  static def toSet[T](list: List[T]): Set[T] = Collections::unmodifiableSet(new LinkedHashSet[T](list))
+  static def toSet[T](list: List[T]): Set[T] = new LinkedHashSet[T](list)
 
   /** The elements of a set as a list. */
-  static def toList[T](set: Set[T]): List[T] = Collections::unmodifiableList(new ArrayList[T](set))
+  static def toList[T](set: Set[T]): List[T] = new ArrayList[T](set)
 
   // ===== Slices of a List =====
 

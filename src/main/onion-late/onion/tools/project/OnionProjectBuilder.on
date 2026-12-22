@@ -169,7 +169,7 @@ private:
     foreach jar in resolved.classpath() { classPath.add(jar.toString()) }
     val names = new ArrayList[String]()
     foreach source in sources { names.add(source.path().toString()) }
-    val compiled = ProjectGlue::compileSources(classPath, staging.resolve("classes").toString(), names, contents, err)
+    val compiled = ProjectGlue::compileSources(classPath, staging.resolve("classes").toString(), names, contents, [], err)
     if compiled.hasErrors() { throw ProjectGlue::failure("Project compilation failed") }
     val units = ProjectBuilder::requireParsedUnits(compiled.units())
     val entryPoints = new OnionEntryPoints().discover(paths.root(), units)
@@ -179,7 +179,8 @@ private:
     if classNames.isEmpty() { throw ProjectGlue::failure("Internal project error: successful compilation returned no classes") }
     val distinct = new ArrayList[EntryPoint](new LinkedHashSet[EntryPoint](entryPoints))
     Collections::sort(distinct, (a: EntryPoint, b: EntryPoint) -> compareEntries(a, b))
-    val state = new BuildState(BuildState::schema(), fingerprint, new ArrayList[String](classNames), distinct)
+    val state = new BuildState(BuildState::schema(), fingerprint, new ArrayList[String](classNames), distinct,
+      new OnionEntryPoints().topLevelClasses(paths.root(), units))
     val statePath = staging.resolve("build-state.json")
     try {
       Files::writeString(statePath, new OnionBuildRecords().encodeState(state), java.nio.charset.StandardCharsets::UTF_8)

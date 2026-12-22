@@ -62,10 +62,10 @@ public:
     return "" + h.getOrElse("k") { "fallback" }"""))
     }
 
-    test("keys: an unmodifiable list in iteration order") {
+    test("keys: a mutable list in iteration order, detached from the map (#3582)") {
       assertSuccess("[b, a, c]B", eval("""    val ks: List[String] = m.keys()
     return "" + ks + ks[0].toUpperCase()"""))
-      assertSuccess("unmodifiable", eval(mutability("m.keys().add(\"z\")")))
+      assertSuccess("mutable", eval(mutability("m.keys().add(\"z\")")))
     }
 
     test("keys is a snapshot: a later put does not show") {
@@ -88,9 +88,9 @@ public:
       assertSuccess("mutable", eval(mutability("m.filterValues { v -> v > 1 }.put(\"z\", 0)")))
     }
 
-    test("mapValues: the same keys in the same order, unmodifiable") {
+    test("mapValues: the same keys in the same order, in a mutable map") {
       assertSuccess("{b=4, a=2, c=6}", eval("return \"\" + m.mapValues { v -> v * 2 }"))
-      assertSuccess("unmodifiable", eval(mutability("m.mapValues((v: Int) -> v * 2).put(\"z\", 0)")))
+      assertSuccess("mutable", eval(mutability("m.mapValues((v: Int) -> v * 2).put(\"z\", 0)")))
     }
 
     test("mapValues changes the value type") {
@@ -159,9 +159,9 @@ public:
     return "" + g + g["a"][1].toUpperCase()"""))
     }
 
-    test("groupBy returns an unmodifiable map of unmodifiable lists") {
-      assertSuccess("unmodifiable", eval(mutability("xs.groupBy { w -> w.length() }.put(9, [\"z\"])")))
-      assertSuccess("unmodifiable", eval(mutability("xs.groupBy { w -> w.length() }[3].add(\"z\")")))
+    test("groupBy returns a mutable map of mutable lists (#3582)") {
+      assertSuccess("mutable", eval(mutability("xs.groupBy { w -> w.length() }.put(9, [\"z\"])")))
+      assertSuccess("mutable", eval(mutability("xs.groupBy { w -> w.length() }[3].add(\"z\")")))
     }
 
     test("groupBy is the prelude's method, not onion.Colls's") {

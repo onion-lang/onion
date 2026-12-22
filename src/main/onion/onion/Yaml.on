@@ -554,7 +554,7 @@ private:
 
   /**
    * Removes surrounding double-quotes and unescapes backslash sequences.
-   * Supports: \" \\ \n \r \t
+   * Supports every escape of YAML 1.2, including the hexadecimal x, u and U ones.
    */
   static def unquote(raw: String, lineNumber: Int): String {
     if raw.length() < 2 || !raw.endsWith("\"") {
@@ -574,14 +574,46 @@ private:
       val escape = inner.charAt(i)
       i += 1
       select escape {
-        case '"', '\\': sb.append(escape)
+        case '"', '\\', '/', ' ': sb.append(escape)
         case 'n': sb.append('\n')
         case 'r': sb.append('\r')
-        case 't': sb.append('\t')
+        case 't', '\t': sb.append('\t')
+        case '0': sb.appendCodePoint(0x00)
+        case 'a': sb.appendCodePoint(0x07)
+        case 'b': sb.appendCodePoint(0x08)
+        case 'v': sb.appendCodePoint(0x0B)
+        case 'f': sb.appendCodePoint(0x0C)
+        case 'e': sb.appendCodePoint(0x1B)
+        case 'N': sb.appendCodePoint(0x85)
+        case '_': sb.appendCodePoint(0xA0)
+        case 'L': sb.appendCodePoint(0x2028)
+        case 'P': sb.appendCodePoint(0x2029)
+        case 'x', 'u', 'U':
+          val digits = if escape == 'x' { 2 } else if escape == 'u' { 4 } else { 8 }
+          sb.appendCodePoint(hexEscape(inner, i, digits, escape, raw, lineNumber))
+          i += digits
         else: throw new YamlParseException("Unknown escape \\" + escape + " in: " + raw, lineNumber)
       }
     }
     return sb.toString()
+  }
+
+  /** The code point that the `digits` hex digits at `start` name. */
+  static def hexEscape(
+    inner: String, start: Int, digits: Int, escape: Char, raw: String, lineNumber: Int
+  ): Int {
+    val end = start + digits
+    val hex = if end <= inner.length() { inner.substring(start, end) } else { "" }
+    if !hex.matches("[0-9a-fA-F]+") {
+      throw new YamlParseException(
+        "Escape \\" + escape + " needs " + digits + " hex digits in: " + raw, lineNumber)
+    }
+    val codePoint = JLong::parseLong(hex, 16)
+    if codePoint > 0x10FFFFL {
+      throw new YamlParseException(
+        "Escape \\" + escape + hex + " is not a Unicode character in: " + raw, lineNumber)
+    }
+    return codePoint as Int
   }
 
   /**

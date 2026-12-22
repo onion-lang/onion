@@ -498,6 +498,95 @@ foreach u in new Holder().xs { println(f(u)) }
       assert(w15.size() == 3)
     }
 
+    test("warns for an element read straight out of a Java-made collection, annotated or not (RFC #3612)") {
+      foreach read in ["l[0]", "k[0]", "l.get(0)", "k.iterator().next()", "Arrays::asList(new Integer[1])[0]"] {
+        val result = compileWarnings("""
+import { java.util.Arrays }
+def f(n: Int): Int = n
+val l = Arrays::asList(new Integer[2])
+val k: List[Int] = Arrays::asList(new Integer[2])
+println(l.size + k.size + f(#{read}))
+""")
+        assert(!result.hasErrors(), result.diagnostics().toString())
+        assert(warnings(result, "W0015").size() == 1, read)
+      }
+    }
+
+    test("a map lookup warns, even on a literal (RFC #3612)") {
+      val result = compileWarnings("""
+def f(n: Int): Int = n
+println(f(["a": 1]["b"]))
+""")
+      assert(warnings(result, "W0015").size() == 1)
+    }
+
+    test("does not warn for what Onion code put there, or what Java took from it (RFC #3612)") {
+      val result = compileWarnings("""
+import { java.util.* }
+def f(n: Int): Int = n
+def g(xs: List[Int]): Int = f(xs[0])
+def mine(): List[Int] = [1]
+val made = new ArrayList[Int]()
+made.add(1)
+val h = new HashMap[String, Int]()
+h.put("x", 1)
+f(made[0])
+f(made.iterator().next())
+f(mine()[0])
+f(List::of(1)[0])
+f(h.entrySet().iterator().next().getValue())
+f([3, 1].subList(0, 1)[0])
+foreach x in [1, 2].map { x -> x + 1 } { f(x) }
+val o = Option::some(1)
+f(o.get())
+println(g([1]))
+""")
+      assert(!result.hasErrors(), result.diagnostics().toString())
+      assert(warnings(result, "W0015").isEmpty(), result.diagnostics().toString())
+    }
+
+    test("does not warn where a null check or a default settles it (RFC #3612)") {
+      val result = compileWarnings("""
+import { java.util.* }
+def f(n: Int): Int = n
+val h = new HashMap[String, Int]()
+val a = h.get("a")
+if a != null { f(a) }
+if a == null { println("none") } else { f(a) }
+f(a ?: 0)
+def later(m: Map[String, Int]): Int {
+  var b = m.get("b")
+  if b != null && f(b) > 0 { return f(b) }
+  val c = m.get("c")
+  if c == null { return 0 }
+  return f(c)
+}
+println(later(h))
+""")
+      assert(!result.hasErrors(), result.diagnostics().toString())
+      assert(warnings(result, "W0015").isEmpty(), result.diagnostics().toString())
+    }
+
+    test("warns again once a checked variable is assigned (RFC #3612)") {
+      val result = compileWarnings("""
+import { java.util.* }
+def f(n: Int): Int = n
+val h = new HashMap[String, Int]()
+var b = h.get("b")
+if b != null { b = h.get("c"); println(f(b)) }
+""")
+      assert(!result.hasErrors(), result.diagnostics().toString())
+      assert(warnings(result, "W0015").size() == 1)
+    }
+
+    test("putting null in a literal list of Int does not compile (RFC #3612)") {
+      val result = compileWarnings("""
+val xs = [1, 2]
+xs.add(null)
+""")
+      assert(result.hasErrors(), result.diagnostics().toString())
+    }
+
     test("does not warn for elements of a range, a literal kept in a val, or an onion.* result (RFC #3612)") {
       val result = compileWarnings("""
 def f(n: Int): Int = n

@@ -35,18 +35,18 @@ public:
       assertSuccess("[1, 2, 3, 4, 5, 6]", eval("return \"\" + a.union(b)"))
     }
 
-    test("union returns an unmodifiable set") {
-      assertSuccess("unmodifiable", eval(rejectsAdd("a.union(b)")))
+    test("union returns a mutable set (#3582)") {
+      assertSuccess("mutable", eval(rejectsAdd("a.union(b)")))
     }
 
-    test("intersection: the elements in both, unmodifiable") {
+    test("intersection: the elements in both, in a mutable set") {
       assertSuccess("[3, 4]", eval("return \"\" + a.intersection(b)"))
-      assertSuccess("unmodifiable", eval(rejectsAdd("a.intersection(b)")))
+      assertSuccess("mutable", eval(rejectsAdd("a.intersection(b)")))
     }
 
-    test("difference: the receiver's elements that are not in the argument, unmodifiable") {
+    test("difference: the receiver's elements that are not in the argument, in a mutable set") {
       assertSuccess("[1, 2]", eval("return \"\" + a.difference(b)"))
-      assertSuccess("unmodifiable", eval(rejectsAdd("a.difference(b)")))
+      assertSuccess("mutable", eval(rejectsAdd("a.difference(b)")))
     }
 
     test("symmetricDifference: the elements in exactly one set, in a mutable set") {
@@ -69,10 +69,10 @@ public:
     return "" + a.isDisjoint([9, 10].toSet) + " " + a.isDisjoint(b) + " " + a.isDisjoint(empty)"""))
     }
 
-    test("toList: an unmodifiable list in iteration order, typed by the element type") {
+    test("toList: a mutable list in iteration order, typed by the element type") {
       assertSuccess("[1, 2, 3, 4]5", eval("""    val xs: List[Int] = a.toList
     return "" + xs + (xs[3] + 1)"""))
-      assertSuccess("unmodifiable", eval(rejectsAdd("a.toList()")))
+      assertSuccess("mutable", eval(rejectsAdd("a.toList()")))
     }
 
     test("map: the distinct results in first-seen order, in a mutable LinkedHashSet") {

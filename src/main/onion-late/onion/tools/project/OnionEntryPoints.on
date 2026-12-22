@@ -35,6 +35,24 @@ public:
     return found
   }
 
+  /**
+   * The class of every source with a top-level function or statement, sorted. A test may call
+   * these files' functions by name (#1931).
+   */
+  def topLevelClasses(root: Path, units: java.util.List[AST.CompilationUnit]): java.util.List[String] {
+    val canonicalRoot = canonicalizeRoot(root)
+    val names = new TreeSet[String]()
+    foreach unit in units {
+      foreach top in unit.toplevelsList() {
+        if top is AST.FunctionDeclaration || top is AST.BlockElement || top is AST.GlobalVariableDeclaration {
+          names.add(normalizeUnit(canonicalRoot, unit).className)
+          break
+        }
+      }
+    }
+    return new ArrayList[String](names)
+  }
+
   def testEntry(root: Path, unit: AST.CompilationUnit): EntryPoint {
     val source = normalizeUnit(canonicalizeRoot(root), unit)
     return new EntryPoint(source.className, source.source, unit.location().line(), unit.location().column())

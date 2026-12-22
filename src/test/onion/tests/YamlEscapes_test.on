@@ -1,0 +1,43 @@
+import {
+  onion.Yaml
+  onion.test.FunSuite
+}
+
+/** #3882: a double-quoted scalar takes the escapes of YAML 1.2. */
+class YamlEscapesSpec extends FunSuite {
+  def read(quoted: String): Object = (Yaml::parse("v: \"" + quoted + "\"\n") as Map[String, Object])["v"]
+
+  def failure(quoted: String): String {
+    try { return "read " + read(quoted) } catch e: Yaml.YamlParseException { return e.getMessage() }
+  }
+
+public:
+  def this {
+    test("hexadecimal escapes name a character") {
+      Assert::equals("caf" + (0xE9 as Char), read("caf\\xe9"))
+      Assert::equals("caf" + (0xE9 as Char), read("caf\\u00E9"))
+      Assert::equals(Character::toString(0x1F600), read("\\U0001F600"))
+      Assert::equals(Character::toString(0x1F600) + "!", read("\\uD83D\\uDE00!"))
+    }
+
+    test("short escapes") {
+      Assert::equals("a/b c", read("a\\/b\\ c"))
+      val codes = read("\\0\\a\\b\\t\\n\\v\\f\\r\\e\\N\\_\\L\\P") as String
+      Assert::equals("0 7 8 9 10 11 12 13 27 133 160 8232 8233", codes.chars().boxed().toList().mkString(" "))
+    }
+
+    test("a key takes them too") {
+      Assert::equals("{A=1}", "" + Yaml::parse("\"\\x41\": 1\n"))
+    }
+
+    test("a malformed escape is refused, with its line") {
+      Assert::isTrue(failure("\\u00g9").contains("4 hex digits"))
+      Assert::isTrue(failure("\\x4").contains("2 hex digits"))
+      Assert::isTrue(failure("\\U00110000").contains("not a Unicode character"))
+      Assert::isTrue(failure("\\q").contains("Unknown escape"))
+      Assert::isTrue(failure("\\q").contains("line 1"))
+    }
+  }
+}
+
+new YamlEscapesSpec().run()

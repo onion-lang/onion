@@ -149,6 +149,27 @@ public:
     return out
   }
 
+  /** The test files, and what else is open beside `src/`. */
+  synchronized def others(open: Map[Path, OpenDocument]): List[LspProjectFile] {
+    val directory = root.resolve("src")
+    val out = new ArrayList[LspProjectFile]()
+    foreach document in open.values() {
+      if !document.path().startsWith(directory) && isSource(document.path()) && LspProjectClasspath::projectRoot(document.path()) == root {
+        out.add(other(document))
+      }
+    }
+    try {
+      foreach source in ProjectLayout::discover(ProjectPaths::at(root)).testSources() {
+        val path = source.path()
+        val content = if open.containsKey(path) { null } else { contentOf(path) }
+        if content != null { out.add(new LspProjectFile(path, path.toUri().toString(), false, read(path, content as String))) }
+      }
+    } catch e: ProjectFailure {
+      // An unreadable directory: go on with what is open.
+    }
+    return out
+  }
+
   /** A file of the project that is not one of its production sources: a test, or a script beside them. */
   synchronized def other(document: OpenDocument): LspProjectFile =
     new LspProjectFile(document.path(), document.uri(), true, read(document.path(), document.content()))

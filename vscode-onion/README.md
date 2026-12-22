@@ -55,13 +55,15 @@ resolves) or point `onion.serverPath` at the executable directly.
 |---------|--------|
 | Syntax Highlighting | ✅ Supported |
 | Editor Configuration (brackets, comments, indent) | ✅ Supported |
-| Error Diagnostics | ⏳ Requires `onion-lsp` (in development) |
-| Code Completion | ✅ Supported with `onion-lsp` (keywords, builtins, user-defined symbols) |
-| Hover Documentation | ✅ Supported with `onion-lsp` (keywords, builtins, user-defined symbols) |
+| Error Diagnostics | ✅ Supported with `onion-lsp` (the whole project, unsaved changes included) |
+| Code Completion | ✅ Supported with `onion-lsp` (members by type, keywords, builtins, user-defined symbols) |
+| Hover Documentation | ✅ Supported with `onion-lsp` (declarations, inferred types, doc comments) |
+| Go to Definition | ✅ Supported with `onion-lsp` (across the project) |
+| Find References, Highlights | ✅ Supported with `onion-lsp` (across the project, tests included) |
 | Document Symbols / Outline | ✅ Supported with `onion-lsp` (classes, interfaces, methods, enums) |
-| Workspace Symbols | ✅ Supported with `onion-lsp` (symbols from all open documents) |
+| Workspace Symbols | ✅ Supported with `onion-lsp` (open documents and their projects) |
 | Signature Help | ✅ Supported with `onion-lsp` (method signatures while typing calls) |
-| Rename Symbol | ✅ Supported with `onion-lsp` (text-based rename in the current file) |
+| Rename Symbol | ✅ Supported with `onion-lsp` (by scope, across the project) |
 | Run Script | ✅ Supported |
 
 ## Development

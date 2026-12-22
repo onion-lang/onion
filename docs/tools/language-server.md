@@ -19,11 +19,13 @@ The server communicates over stdin/stdout using LSP.
 | Diagnostics | Compilation errors and warnings as you type, for the whole project |
 | Hover | The declaration, inferred type and doc comment of a name; documentation for keywords and built-in types |
 | Go to definition | Jump to what a name refers to, in any file of the project |
+| Find references | Every use of a name in the project, tests included |
+| Highlights | The other uses, in the file, of the name at the cursor |
 | Code completion | Members after `.`, `?.` and `::`; keywords, built-ins, modules, and user-defined symbols elsewhere |
 | Document symbols | Outline view of classes, interfaces, methods, enums, records, and fields |
 | Workspace symbols | Search symbols across the open documents and their projects |
 | Signature help | Method signatures while typing a call |
-| Rename symbol | Rename occurrences of the symbol at the cursor in the current file |
+| Rename symbol | Rename what the cursor is on, in every file of the project |
 | Formatting | Normalises spacing, sharing its implementation with `onion fmt` |
 | Semantic tokens | Colours each identifier by what the document declares it to be |
 
@@ -72,20 +74,36 @@ Both ask the compiler what a name refers to, instead of looking for the same wor
 
 In code the compiler cannot resolve yet, both fall back to declarations of the same name.
 
-### What rename does, and does not, do
+### References
 
-Rename rewrites every **code** occurrence of the identifier in the open document. It skips
-comments and string literals — renaming `count` no longer rewrites `"count of items"` or
-`// count starts at zero` — while a `#{ … }` interpolation counts as code, so the `count`
-in `"n=#{count}"` is renamed with the rest. Renaming from a position inside a comment or a
-literal is refused: the word there is not a reference to anything.
+Find references lists the places that name the same thing, not the same word.
 
-It is **not scope-aware and not cross-file**. Two unrelated locals that happen to share a
-name are renamed together, a local and a field of the same name are renamed together, and
-references in other files are not touched at all. Scope-aware rename needs the typed AST
-with real source ranges, and the parser currently produces spans only a token wide; that is
-the work this depends on. Until then, review the edits your editor previews before applying
-them.
+- It searches `src/` and `tests/`, open or not. For a script it searches the script.
+- An interface's method, the methods that implement it and their overrides count as one.
+- Comments and strings are left out; the code in a `#{ … }` interpolation counts.
+
+### Rename
+
+Rename changes a name everywhere it refers to the same thing, in every file of the project,
+tests included.
+
+- Another variable, field or method of the same name keeps its name.
+- An interface's method is renamed with its implementations and overrides.
+- Comments and strings stay as they are. The code in a `#{ … }` interpolation is renamed.
+- A reserved word is written in backticks: `` `class` ``.
+
+**The result is compiled before you see it.** Every name must still mean what it did.
+Otherwise the rename is refused, and the message says why:
+
+| Refused when | Example |
+|---|---|
+| the new name clashes, or would be captured | renaming `a` to `b` where `b` is a parameter |
+| a library declares the name, or a method it overrides | `toString` |
+| a file does not parse | fix the syntax error first |
+| code with errors uses the name in an unknown way | fix the error first |
+
+Rename does not see names outside the code. Check these yourself: a JSON or YAML key that
+`derive!` takes from a record component, and a command-line flag taken from a parameter.
 
 ### Semantic tokens
 

@@ -1,0 +1,149 @@
+import {
+  onion.tools.lsp.*
+  org.eclipse.lsp4j.*
+  org.eclipse.lsp4j.jsonrpc.ResponseErrorException
+  regression.LspSuite
+  regression.MarkedSource
+  regression.ProjectSuite
+  regression.RecordingClient
+}
+
+class LspRenameScopeSpec extends ProjectSuite {
+  val lsp: LspSuite = new LspSuite()
+
+  def service(): OnionTextDocumentService =
+    lsp.newServer(new RecordingClient()).getTextDocumentService() as OnionTextDocumentService
+
+  /** The text with the edits made. */
+  static def applied(text: String, edits: List[TextEdit]?): String {
+    if edits == null { return text }
+    val lines = text.split("\n", -1).toList
+    val order = new java.util.ArrayList[TextEdit](edits!!)
+    order.sort { a, b -> b.getRange().getStart().getCharacter() - a.getRange().getStart().getCharacter() }
+    foreach e in order {
+      val n = e.getRange().getStart().getLine()
+      lines[n] = lines[n].substring(0, e.getRange().getStart().getCharacter()) + e.getNewText() + lines[n].substring(e.getRange().getEnd().getCharacter())
+    }
+    return String::join("\n", lines)
+  }
+
+  /** Renaming what is at mark 1 gives `expected`. */
+  def becomes(written: String, name: String, expected: String): void {
+    val source = new MarkedSource(written)
+    val server = service()
+    lsp.openDocument(server, "file:///r.on", source.text)
+    val edit = lsp.rename(server, "file:///r.on", source.at(1).getLine(), source.at(1).getCharacter(), name)
+    assertEquals(applied(source.text, edit!!.getChanges().get("file:///r.on")), expected)
+  }
+
+  static def reason(e: java.util.concurrent.ExecutionException): String =
+    (e.getCause() as ResponseErrorException).getResponseError().getMessage()
+
+  def refused(written: String, name: String, why: String): void {
+    val source = new MarkedSource(written)
+    val server = service()
+    lsp.openDocument(server, "file:///r.on", source.text)
+    val e = intercept(java.util.concurrent.ExecutionException::class) {
+      lsp.rename(server, "file:///r.on", source.at(1).getLine(), source.at(1).getCharacter(), name)
+    }
+    assert(reason(e as java.util.concurrent.ExecutionException).contains(why), reason(e as java.util.concurrent.ExecutionException))
+  }
+
+public:
+  def this {
+    test("only the variable of that scope is renamed") {
+      becomes("def f(): Int { val n = 1; return n }\ndef g(): Int { val <1>n = 2; return n + \"\#{n}\".length() }\n", "size",
+        "def f(): Int { val n = 1; return n }\ndef g(): Int { val size = 2; return size + \"\#{size}\".length() }\n")
+    }
+
+    test("a field is renamed and a local of the same name is not") {
+      becomes("class A { var <1>n: Int = 0\npublic: def this {} def up(): void { this.n = n + 1 } def f(n: Int): Int = n + this.n }\n", "count",
+        "class A { var count: Int = 0\npublic: def this {} def up(): void { this.count = count + 1 } def f(n: Int): Int = n + this.count }\n")
+    }
+
+    test("a method is renamed with its implementations and calls") {
+      becomes("interface S { def speak(): String }\nclass D conforms S { public: def this {} def speak(): String = \"a\" }\n" +
+        "class R { public: def this {} def speak(): String = \"b\" }\nval s: S = new D()\nprintln(s.<1>speak() + new R().speak())\n", "say",
+        "interface S { def say(): String }\nclass D conforms S { public: def this {} def say(): String = \"a\" }\n" +
+        "class R { public: def this {} def speak(): String = \"b\" }\nval s: S = new D()\nprintln(s.say() + new R().speak())\n")
+    }
+
+    test("a record's component is renamed in the accessor, copy and the constructor's named argument") {
+      becomes("record P(<1>x: Int, y: Int)\nval p = new P(x = 1, y = 2)\nprintln(p.x() + p.x + p.copy(x = 3).y())\n", "left",
+        "record P(left: Int, y: Int)\nval p = new P(left = 1, y = 2)\nprintln(p.left() + p.left + p.copy(left = 3).y())\n")
+    }
+
+    test("a use written as a property follows its getter") {
+      becomes("class A { public: def this {} def <1>getName(): String = \"a\" }\nprintln(new A().name)\n", "getTitle",
+        "class A { public: def this {} def getTitle(): String = \"a\" }\nprintln(new A().title)\n")
+      refused("class A { public: def this {} def <1>getName(): String = \"a\" }\nprintln(new A().name)\n", "title", "property")
+    }
+
+    test("a reserved word is written in backticks") {
+      becomes("val <1>n = 1\nprintln(n)\n", "class", "val `class` = 1\nprintln(`class`)\n")
+    }
+
+    test("a name that would clash or be captured is refused") {
+      refused("def f(): Int { val <1>a = 1; val b = 2; return a + b }\n", "b", "b")
+      refused("val <1>a = 1\ndef f(b: Int): Int = a + b\nprintln(f(2))\n", "b", "already means something else")
+      refused("class A { public: def this {} \n  def <1>f(): Int = 1\n  def g(): Int = 2\n}\n", "g", "g")
+    }
+
+    test("what a library declares or calls is refused") {
+      refused("println(\"a\".<1>length())\n", "size", "library")
+      refused("class A { public: def this {} override def <1>toString(): String = \"a\" }\n", "text", "library")
+    }
+
+    test("a name that is none is refused") {
+      refused("val <1>a = 1\n", "a b", "is not a name")
+      refused("val <1>a = 1\n", "1a", "is not a name")
+    }
+
+    test("a file with syntax errors is refused") {
+      refused("val <1>a = 1\nprintln(a)\nval = \n", "b", "syntax errors")
+    }
+
+    test("a project is renamed in every file, tests included") {
+      val root = createProject().root()
+      val shape = "module app\nclass Shape { public: def this {} def sides(): Int = 4 }\n"
+      val main = "module app\nimport { app.Shape as Figure }\nval a = new Shape()\nval b: Figure = a\nprintln(b.sides())\n"
+      val check = "import { app.Shape }\nprintln(new Shape().sides())\n"
+      write(root, "src/Shape.on", shape)
+      write(root, "src/main.on", main)
+      write(root, "tests/a_test.on", check)
+      val server = service()
+      val uri = root.resolve("src/main.on").toUri().toString()
+      lsp.openDocument(server, uri, main)
+      val changes = lsp.rename(server, uri, 2, 13, "Polygon")!!.getChanges()
+      assertEquals(applied(shape, changes.get(root.resolve("src/Shape.on").toUri().toString())), shape.replace("Shape", "Polygon"))
+      assertEquals(applied(main, changes.get(uri)), main.replace("Shape", "Polygon"))
+      assertEquals(applied(check, changes.get(root.resolve("tests/a_test.on").toUri().toString())), check.replace("Shape", "Polygon"))
+    }
+
+    test("a file that only declares an interface has its import renamed") {
+      val root = createProject().root()
+      val shape = "module app.core\nclass Shape { }\n"
+      val holder = "module app.ui\nimport {\n  app.core.Shape\n}\ninterface Holder { def held(): Shape? }\n"
+      write(root, "src/Shape.on", shape)
+      write(root, "src/Holder.on", holder)
+      val server = service()
+      val uri = root.resolve("src/Shape.on").toUri().toString()
+      lsp.openDocument(server, uri, shape)
+      val changes = lsp.rename(server, uri, 1, 7, "Polygon")!!.getChanges()
+      assertEquals(applied(holder, changes.get(root.resolve("src/Holder.on").toUri().toString())), holder.replace("Shape", "Polygon"))
+    }
+
+    test("the editor learns what can be renamed before it asks for a name") {
+      val server = service()
+      lsp.openDocument(server, "file:///r.on", "val abc = 1 // abc\nprintln(abc)\n")
+      val id = new TextDocumentIdentifier("file:///r.on")
+      val range = server.prepareRename(new PrepareRenameParams(id, new Position(1, 9))).get().getFirst()
+      assertEquals(range, new org.eclipse.lsp4j.Range(new Position(1, 8), new Position(1, 11)))
+      assert(server.prepareRename(new PrepareRenameParams(id, new Position(0, 16))).get() == null)
+      val e = intercept(java.util.concurrent.ExecutionException::class) { server.prepareRename(new PrepareRenameParams(id, new Position(1, 2))).get() }
+      assert(reason(e as java.util.concurrent.ExecutionException).contains("library"))
+    }
+  }
+}
+
+new LspRenameScopeSpec().run()

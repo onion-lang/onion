@@ -39,12 +39,14 @@ class OnionLanguageServer conforms LanguageServer, LanguageClientAware {
     capabilities.setCompletionProvider(completion)
     capabilities.setHoverProvider(true)
     capabilities.setDefinitionProvider(true)
+    capabilities.setReferencesProvider(true)
+    capabilities.setDocumentHighlightProvider(true)
     capabilities.setDocumentSymbolProvider(true)
     capabilities.setWorkspaceSymbolProvider(true)
     val signatureHelp = new SignatureHelpOptions()
     signatureHelp.setTriggerCharacters(java.util.Arrays::asList("(", ","))
     capabilities.setSignatureHelpProvider(signatureHelp)
-    capabilities.setRenameProvider(true)
+    capabilities.setRenameProvider(new RenameOptions(true))
     // Formatting, sharing its implementation with `onion fmt`
     capabilities.setDocumentFormattingProvider(true)
     // Semantic tokens: the colouring a TextMate grammar cannot produce, since it sees only the

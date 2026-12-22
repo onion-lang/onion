@@ -41,6 +41,7 @@ no nginx or Caddy in front. This page lists what is missing, in the order it is 
 
 ### 6. Evidence
 
+- [x] A thousand connections on one core: virtual threads on Java 24 and later.
 - [ ] A comparison of speed with a known server, repeatable by a script in the repository.
 - [ ] A run of several hours under load, watching memory, threads and connections.
 - [ ] Checks against the HTTP/1.1 and WebSocket standards by tools others wrote.

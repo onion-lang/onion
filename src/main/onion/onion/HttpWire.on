@@ -44,7 +44,9 @@ import {
 internal final class HttpWire {
   val socket: ServerSocket
   val bound: InetSocketAddress
-  val threads: ExecutorService = Executors::newCachedThreadPool { task -> daemon(task, "onion-server") }
+  /** Where handlers run when the threads of connections are virtual; null when those do it. */
+  val hands: ExecutorService? = if isLight() { Executors::newCachedThreadPool { task -> daemon(task, "onion-server-handler") } } else { null }
+  val threads: ExecutorService = workers(hands != null)
   volatile var permits: Semaphore = new Semaphore(PERMITS, true)
   val open: Set[Socket] = ConcurrentHashMap::newKeySet()
   /** How many of those each client has, by `clientKey`. */
@@ -94,6 +96,31 @@ internal final class HttpWire {
     // The system cuts this to its own limit. Too short a queue costs a new client a second or more.
     socket.bind(address, 4096)
     this.bound = socket.getLocalSocketAddress() as InetSocketAddress
+  }
+
+  /**
+   * Whether connections get virtual threads: from Java 24 on. Java 21 has them too, but there
+   * a thread that waits within `synchronized` holds up others. `-Donion.server.virtualThreads`
+   * decides otherwise.
+   */
+  static def isLight(): Boolean {
+    val java = Runtime::version().feature()
+    val wanted: String? = System::getProperty("onion.server.virtualThreads")
+    return if wanted == null { java >= 24 } else { wanted == "true" && java >= 21 }
+  }
+
+  /** A thread for each connection. */
+  static def workers(light: Boolean): ExecutorService {
+    if light {
+      try {
+        val builder = Thread::class.getMethod("ofVirtual").invoke(null)
+        val kind = Class::forName("java.lang.Thread$Builder")
+        kind.getMethod("name", String::class).invoke(builder, "onion-server")
+        val factory = kind.getMethod("factory").invoke(builder) as java.util.concurrent.ThreadFactory
+        return Executors::class.getMethod("newThreadPerTaskExecutor", java.util.concurrent.ThreadFactory::class).invoke(null, factory) as ExecutorService
+      } catch e: ReflectiveOperationException { }
+    }
+    return Executors::newCachedThreadPool { task -> daemon(task, "onion-server") }
   }
 
   /** Whether a line of a request may not hold this; a tab may be there, and a CR is looked at later. */
@@ -278,7 +305,7 @@ internal final class HttpWire {
       if !told { done(exchange, exchange.status(), false) }
       if exchange.successor == null { throw e }
     } finally { busy.decrementAndGet() }
-    exchange.successor!!.call()
+    work(() -> exchange.successor!!.call())
     return false
   }
 
@@ -328,6 +355,22 @@ public:
     return turn
   }
 
+  /**
+   * Runs what a program gave us, and waits for it. Never on a virtual thread: a long
+   * calculation there lets nobody else have the processor.
+   */
+  internal def work(task: Runnable): void throws IOException, InterruptedException {
+    val pool = hands
+    if pool == null { task.run(); return }
+    val running = pool.submit(task)
+    try {
+      running.get()
+    } catch e: InterruptedException {
+      running.cancel(true)
+      throw e
+    } catch e: java.util.concurrent.ExecutionException { throw e.getCause() }
+  }
+
   internal def isStopping(): Boolean = stopping
 
   internal def run(task: Runnable): void { threads.execute(task) }
@@ -359,6 +402,7 @@ public:
     // Closed first: an interrupted handler must not get to write its 500 before the cut.
     foreach client: Socket in open { forget(client) }
     threads.shutdownNow()
+    if hands != null { hands!!.shutdownNow() }
   }
 
   /** The connection carries no request that can be answered as usual. */

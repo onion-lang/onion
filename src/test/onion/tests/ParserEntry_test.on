@@ -18,10 +18,11 @@ public:
       assertEquals(lexer.getNextToken().image, "val")
     }
 
-    test("interpolation width accepts separators and ignores an overflowing width") {
+    test("interpolation width accepts separators and is null for an overflowing or non-decimal width") {
       assertEquals(Interpolation::interpolationWidth("1_200", false), 1200)
       assertEquals(Interpolation::interpolationWidth("1_200", true), -1200)
-      assertEquals(Interpolation::interpolationWidth("2147483648", false), 0)
+      assertEquals(Interpolation::interpolationWidth("2147483648", false), null)
+      assertEquals(Interpolation::interpolationWidth("8L", false), null)
     }
 
     test("the fast parser uses a stackless failure for fallback") {

@@ -1809,7 +1809,7 @@ public:
         try {
           file = JFiles::createTempFile("onion-body-", ".tmp")
         } catch e: IOException { throw noRoom(e) }
-        try (val out = JFiles::newOutputStream(file!!)) {
+        try (val out = new java.io.FileOutputStream(file!!.toFile())) { // not java.nio: see HttpBody.bytes
           var piece = begun.toBytes()
           begun.clear()
           var size = 0L

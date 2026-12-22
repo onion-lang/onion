@@ -40,12 +40,15 @@ public:
 
   internal def open(): InputStream throws IOException {
     val path = file
-    return if path == null { new ByteArrayInputStream(content) } else { JFiles::newInputStream(path) }
+    return if path == null { new ByteArrayInputStream(content) } else { new java.io.FileInputStream(path.toFile()) }
   }
 
   internal def bytes(): Byte[] throws IOException {
     val path = file
-    return if path == null { content } else { JFiles::readAllBytes(path) }
+    if path == null { return content }
+    // Not by java.nio, whose streams keep as much memory outside the heap as they read at
+    // once, for as long as the thread lives.
+    try (val in = open()) { return in.readAllBytes() }
   }
 
   /** Deletes the file, once the request is answered. */

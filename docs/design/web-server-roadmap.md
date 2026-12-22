@@ -22,7 +22,7 @@ no nginx or Caddy in front. This page lists what is missing, in the order it is 
 
 ### 2. Limits for each client address
 
-- [ ] Connections and requests, with a 429 and `Retry-After`. An IPv6 client counts by its /64.
+- [x] Connections and requests, with a 429 and `Retry-After`. An IPv6 client counts by its /64.
 
 ### 3. Files as a file server sends them
 

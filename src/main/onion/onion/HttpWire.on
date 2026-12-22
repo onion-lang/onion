@@ -47,6 +47,10 @@ internal final class HttpWire {
   val threads: ExecutorService = Executors::newCachedThreadPool { task -> daemon(task, "onion-server") }
   volatile var permits: Semaphore = new Semaphore(PERMITS, true)
   val open: Set[Socket] = ConcurrentHashMap::newKeySet()
+  /** How many of those each client has, by `clientKey`. */
+  val perClient: Map[String, JInteger] = new ConcurrentHashMap[String, JInteger]()
+  /** The most for one client; 0: no limit; -1: the default, which spares this machine itself. */
+  volatile var clientLimit: Int = -1
   /** Until when each blocked write may take, in nanoseconds. */
   val writing: Map[Socket, JLong] = new ConcurrentHashMap[Socket, JLong]()
   /** Requests read and not yet answered in full. */
@@ -65,6 +69,7 @@ internal final class HttpWire {
 
   internal static val PERMITS: Int = 64
   internal static val MAX_CONNECTIONS: Int = 10000
+  internal static val CLIENT_CONNECTIONS: Int = 2500
   internal static val MAX_HEAD: Int = 64 * 1024
   internal static val IDLE_MILLIS: Int = 30000
   internal static val BODY_MILLIS: Int = 60000
@@ -93,8 +98,11 @@ internal final class HttpWire {
     while !stopping {
       try {
         val client = socket.accept()
-        if open.size() >= MAX_CONNECTIONS { client.close(); continue }
-        open.add(client)
+        if !admit(client) {
+          turnedAway(client, new BadRequest(1, "too many connections"))
+          client.close()
+          continue
+        }
         try {
           threads.execute(() -> serve(client, handler))
         } catch e: RejectedExecutionException {
@@ -123,8 +131,33 @@ internal final class HttpWire {
     }
   }
 
+  /** Counts a new connection, unless there are too many: in all, or of this client. */
+  def admit(client: Socket): Boolean {
+    if open.size() >= MAX_CONNECTIONS { return false }
+    val key = clientKey(client.getInetAddress())
+    val most = if clientLimit >= 0 { clientLimit } else if client.getInetAddress().isLoopbackAddress() { 0 } else { CLIENT_CONNECTIONS }
+    val now: JInteger? = perClient.get(key)
+    if most > 0 && now != null && now!!.intValue() >= most { return false }
+    // Only this thread adds, so nobody else can pass the limit meanwhile.
+    perClient.merge(key, JInteger::valueOf(1), (a, b) -> JInteger::valueOf(a.intValue() + b.intValue()))
+    open.add(client)
+    return true
+  }
+
+  /** One client: an IPv4 address, or the /64 network an IPv6 user can pick any address of. */
+  internal static def clientKey(address: java.net.InetAddress): String {
+    val bytes = address.getAddress()
+    if bytes.length != 16 { return address.getHostAddress() }
+    val out = new StringBuilder()
+    for var i = 0; i < 8; i++ { out.append(String::format("%02x", (bytes[i] as Int) & 0xFF)) }
+    return out.toString() + "::/64"
+  }
+
   def forget(client: Socket): void {
-    open.remove(client)
+    if open.remove(client) {
+      perClient.computeIfPresent(clientKey(client.getInetAddress()), (k, n) ->
+        if n.intValue() <= 1 { null } else { JInteger::valueOf(n.intValue() - 1) })
+    }
     try { client.close() } catch e: IOException { }
   }
 
@@ -246,6 +279,9 @@ public:
 
   /** How many handlers may run at once. Those running now count against the old number. */
   internal def limit(handlers: Int): void { permits = new Semaphore(handlers, true) }
+
+  /** The most connections of one client; 0 is no limit. */
+  internal def limitClient(connections: Int): void { clientLimit = connections }
 
   /** Waits for a handler's turn, which the caller gives back with `release`. */
   internal def enter(): Semaphore throws InterruptedException {

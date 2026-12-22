@@ -58,7 +58,7 @@ public:
   }
 
   /** What was no request that could be answered as usual. */
-  internal def turnedAway(status: Int): void { count(refused, "status=\"" + (if status == 0 { "tls" } else { "" + status }) + "\"") }
+  internal def turnedAway(status: Int): void { count(refused, "status=\"" + (if status == 0 { "tls" } else if status == 1 { "connections" } else { "" + status }) + "\"") }
 
   internal def text(gauges: Map[String, Long]): String {
     val out = new StringBuilder()

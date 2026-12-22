@@ -120,6 +120,7 @@ val display: String = name ?: "unknown"  // Elvis operator for default value
 - [Script Runner (onion)](tools/script-runner.md) - Run Onion scripts directly (compile and execute)
 - [Project CLI (onion new/build/run/test/clean)](tools/project-cli.md) - Convention-over-configuration multi-file projects
 - [REPL](tools/repl.md) - Interactive REPL for experimentation
+- [Continuous Integration](tools/github-actions.md) - Install Onion in GitHub Actions and check every push
 
 ## Reference
 

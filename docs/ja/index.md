@@ -129,6 +129,7 @@ val display: String = name ?: "unknown"  // デフォルト値のためのエル
 - [スクリプトランナー（onion）](tools/script-runner.md) - Onionスクリプトを直接実行（コンパイルして実行）
 - [プロジェクトCLI（onion new/build/run/test/clean）](tools/project-cli.md) - 設定より規約に基づく複数ファイルプロジェクト
 - [REPL](tools/repl.md) - 対話型REPL
+- [継続的インテグレーション](tools/github-actions.md) - GitHub Actions に Onion を入れ、push のたびに検査
 
 ## コントリビューション
 

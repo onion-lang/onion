@@ -53,6 +53,7 @@
         { "スクリプトランナー（onion）": "ja/tools/script-runner.md" },
         { "プロジェクトCLI": "ja/tools/project-cli.md" },
         { "REPL": "ja/tools/repl.md" },
+        { "継続的インテグレーション": "ja/tools/github-actions.md" },
         { "言語サーバー": "ja/tools/language-server.md" }
       ] },
       { "バッテリー": [
@@ -122,6 +123,7 @@
       { "Script Runner (onion)": "tools/script-runner.md" },
       { "Project CLI": "tools/project-cli.md" },
       { "REPL": "tools/repl.md" },
+      { "Continuous Integration": "tools/github-actions.md" },
       { "Language Server": "tools/language-server.md" }
     ] },
     { "Batteries": [

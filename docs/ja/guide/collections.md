@@ -82,6 +82,18 @@ r.size()       // 3
 r.contains(3)  // true
 ```
 
+範囲を添字にすると、`String` や `List` の一部を取り出せます：
+
+```onion
+val s = "hello"
+s[1..3]              // "ell"
+s[0..<2]             // "he"
+[10, 20, 30][1..2]   // [20, 30]（新しい List）
+```
+
+範囲外の位置は、`s[9]` と同じく `IndexOutOfBoundsException` になります。はみ出した分を
+切り詰めたいときは `xs.slice(from, to)` か `Strings::substring(s, from, to)` を使います。
+
 ## ソート
 
 `Comparator` が期待される箇所にラムダを渡せます：

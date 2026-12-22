@@ -91,6 +91,18 @@ r.size()        // 3
 r.contains(3)   // true
 ```
 
+A range as an index takes a part of a `String` or a `List`:
+
+```onion
+val s = "hello"
+s[1..3]              // "ell"
+s[0..<2]             // "he"
+[10, 20, 30][1..2]   // [20, 30], a new List
+```
+
+A position outside throws `IndexOutOfBoundsException`, as `s[9]` does. To clamp instead, use
+`xs.slice(from, to)` or `Strings::substring(s, from, to)`.
+
 ## Sorting
 
 Pass a lambda where a `Comparator` is expected:

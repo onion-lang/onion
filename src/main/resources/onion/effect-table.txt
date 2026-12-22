@@ -81,6 +81,12 @@ onion.FileResource#append=write
 
 onion.Proc#*=exec
 onion.Proc$Result#*=pure
+# Describing a command is pure; only starting it is `exec`.
+onion.Proc#command=pure
+onion.Proc$Command#*=pure
+onion.Proc$Command#run=exec
+onion.Proc$Command#capture=exec
+onion.Proc$Command#exec=exec
 
 # ---- network ---------------------------------------------------------------
 

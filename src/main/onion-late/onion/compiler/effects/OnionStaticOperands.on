@@ -47,6 +47,8 @@ final class OnionStaticOperands {
   /** The JVM name of `Http.Request`, as an external call site names its class. */
   static val REQUEST: String = "onion.Http" + "$" + "Request"
 
+  static val COMMAND: String = "onion.Proc" + "$" + "Command"
+
   static def exact(v: String): KnownString = new KnownString("exact", v)
   static def prefix(v: String): KnownString = new KnownString("prefix", v)
   static def env(v: String): KnownString = new KnownString("env", v)
@@ -238,6 +240,29 @@ final class OnionStaticOperands {
     return null
   }
 
+  /** The command name a `Proc.Command` receiver was built from: back through `.input(..)`,
+   *  `.env(..)` and once-assigned `val`s to `Proc::command(name, ...)`. */
+  static def startedCommand(t: Object?, locals: Map[JInteger, TypedAST.Term], depth: Int, fuel: Int): String? {
+    if fuel <= 0 || t == null { return null }
+    if t is TypedAST.AsInstanceOf { return startedCommand((t as TypedAST.AsInstanceOf).target(), locals, depth, fuel - 1) }
+    if t is TypedAST.NonNullAssert { return startedCommand((t as TypedAST.NonNullAssert).target(), locals, depth, fuel - 1) }
+    if t is TypedAST.RefLocal {
+      val r = t as TypedAST.RefLocal
+      if r.frame() != depth { return null }
+      return startedCommand(local(locals, r.index()), locals, 0, fuel - 1)
+    }
+    if t is TypedAST.Call {
+      val c = t as TypedAST.Call
+      val step = oneOf(c.method().name(), "input dir env timeoutSeconds timeoutMillis")
+      return if step && calls(c.method(), COMMAND, c.method().name()) { startedCommand(c.target(), locals, depth, fuel - 1) } else { null }
+    }
+    if t is TypedAST.CallStatic {
+      val c = t as TypedAST.CallStatic
+      if calls(c.method(), "onion.Proc", "command") { return command(c.parameters(), 0, depth, locals) }
+    }
+    return null
+  }
+
   /** The path/URL a `FileResource`/`HttpResource` receiver was built from. */
   static def resource(t: Object?, locals: Map[JInteger, TypedAST.Term], depth: Int, factory: String,
                       cls: String, fuel: Int): KnownString? {
@@ -311,6 +336,7 @@ final class OnionStaticOperands {
     if className == "onion.Proc" && effect == "exec" && commandIndex(methodName) >= 0 {
       return command(args, commandIndex(methodName), depth, locals)
     }
+    if className == COMMAND && effect == "exec" { return startedCommand(target, locals, depth, FUEL) }
     if className == "java.lang.System" && methodName == "getenv" && effect == "env" && args.length == 1 { return envName(arg0) }
     if className == "onion.Config" && methodName == "getEnv" && effect == "env" && stringParam(m, 0) { return envName(arg0) }
     return null

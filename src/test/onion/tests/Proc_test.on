@@ -181,6 +181,61 @@ public:
         assertSuccess("#{gone}|#{gone}|#{gone}|Proc: working directory is not a directory: #{file}", result)
       } finally { Files::deleteIfExists(java.nio.file.Path::of(file)) }
     }
+
+    // Proc::command
+    test("gives a command its input") {
+      val command = if windows { "\"findstr\", \"b\"" } else { "\"grep\", \"b\"" }
+      assertSuccess("abc", runScript("""def main(args: String[]): String =
+  Proc::command(#{command}).input("abc\nxyz\n").run()""", "ProcInput.on"))
+    }
+
+    test("a command that stops reading its input early is not an error") {
+      if !windows {
+        assertSuccess("line", runScript("""def main(args: String[]): String =
+  Proc::command("head", "-1").input("line\n".repeat(200000)).run()""", "ProcHead.on"))
+      }
+    }
+
+    test("large input and output do not block each other") {
+      if !windows {
+        assertSuccess(300000, runScript("""def main(args: String[]): Int =
+  Proc::command("cat").input("x".repeat(300000)).run().length()""", "ProcCat.on"))
+      }
+    }
+
+    test("sets and removes environment variables") {
+      assertSuccess("[v]", runScript("""def main(args: String[]): String =
+  Proc::command(#{script("echo [$ONION_PROC_TEST]", "echo [%ONION_PROC_TEST%]")}).env("ONION_PROC_TEST", "v").run()""", "ProcEnv.on"))
+      if !windows {
+        assertSuccess("[]", runScript("""def main(args: String[]): String =
+  Proc::command("sh", "-c", "echo [$PATH_X]").env("PATH_X", "v").env("PATH_X", null).run()""", "ProcEnvNull.on"))
+      }
+    }
+
+    test("a command past its time limit is stopped with its children") {
+      if !windows {
+        assertSuccess("true true -1 hi true", runScript("""def main(args: String[]): String {
+  val start = System::currentTimeMillis()
+  val r = Proc::command("sh", "-c", "echo hi; sleep 30 & sleep 30").timeoutMillis(300L).capture()
+  val quick = System::currentTimeMillis() - start < 15000L
+  return "" + r.timedOut() + " " + r.failed() + " " + r.status() + " " + r.stdout().trim() + " " + quick
+}""", "ProcTimeout.on"))
+        assertSuccess("Proc: [sleep, 5] did not finish within 100 ms", runScript("""def main(args: String[]): String {
+  try { return Proc::command(["sleep", "5"]).timeoutMillis(100L).run() }
+  catch e: RuntimeException { return e.getMessage() }
+}""", "ProcTimeoutRun.on"))
+      }
+    }
+
+    test("a step leaves the command it was called on unchanged") {
+      if !windows {
+        assertSuccess("ab", runScript("""def main(args: String[]): String {
+  val cat = Proc::command("cat")
+  val b = cat.input("b")
+  return cat.input("a").run() + b.run() + cat.run()
+}""", "ProcReuse.on"))
+      }
+    }
   }
 }
 

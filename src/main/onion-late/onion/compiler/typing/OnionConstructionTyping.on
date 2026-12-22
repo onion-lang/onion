@@ -691,6 +691,8 @@ public:
       return none()
     }
     if targetType is TypedAST.ObjectType {
+      val part = host.slice(target, indexRaw)
+      if part != null { return part }
       val params = one(widenMapIndex(asType(targetType), indexRaw))
       val method: TypedAST.Method? = elementMethod(node, targetType as TypedAST.ObjectType, params)
       if method == null {

@@ -1,0 +1,35 @@
+import { regression.ShellSuite }
+
+/** A lambda with untyped parameters picks the overload that takes a function, not the String one beside it. */
+class LambdaBesideStringOverloadSpec extends ShellSuite {
+public:
+  def this {
+    test("Regex::replace computes each replacement") {
+      assertSuccess("a<1>b<2>", runScript("""def main(args: String[]): String =
+  Regex::replace("a1b22", re"\d+") { g -> "<" + g[0].length() + ">" }""", "None"))
+    }
+
+    test("the function gets the groups, and its result is inserted as it is") {
+      assertSuccess("x $1b y", runScript("""def main(args: String[]): String =
+  Regex::replace("x **b** y", "\\*\\*(.+?)\\*\\*") { g -> "$1" + g[1] }""", "None"))
+    }
+
+    test("the String overload still inserts groups") {
+      assertSuccess("05/2024", runScript("""def main(args: String[]): String =
+  Regex::replace("2024-05", re"(\d+)-(\d+)", "$2/$1")""", "None"))
+    }
+
+    test("a program's own overloads, static and on an instance") {
+      assertSuccess("xsx", runScript("""class T {
+public:
+  static def f(b: String): String = b
+  static def f(b: List[String] -> String): String = b(["x"])
+  def g(n: Int, b: Int): String = "" + n + b
+  def g(n: Int, b: List[String] -> String): String = b(["x"]) + ""
+}
+def main(args: String[]): String = T::f { q -> q[0] } + T::f("s") + new T().g(1) { q -> q[0] }""", "None"))
+    }
+  }
+}
+
+new LambdaBesideStringOverloadSpec().run()

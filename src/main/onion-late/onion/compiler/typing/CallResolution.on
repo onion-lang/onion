@@ -143,11 +143,20 @@ public:
 }
 
 class MethodCallGlue {
+  /** Whether no lambda fits `slot`, whatever its shape: a primitive, an array or a class other than Object. */
+  static def refusesLambda(slot: TypedAST.Type): Boolean {
+    val t = if slot is TypedAST.NullableType { (slot as TypedAST.NullableType).innerType() } else { slot }
+    if t is TypedAST.BasicType || t.isArrayType() { return true }
+    if t is TypedAST.TypeVariableType || !(t is TypedAST.ClassType) { return false }
+    return !(t as TypedAST.ClassType).isInterface() && t.name() != "java.lang.Object"
+  }
+
   static def compatible(calls: CallTyping, candidate: ApplicableMethod, indices: Set[Integer], xs: List[AST.Expression], context: LocalContext): Boolean {
     foreach index in indices {
       val i = index.intValue()
       val slot = candidate.lambdaSlot(i)
       if slot == null || i >= xs.size() { continue }
+      if refusesLambda(slot as TypedAST.Type) { return false }
       val arg = xs.get(i)
       if arg is AST.ClosureExpression && calls.closureMatchesSam(arg as AST.ClosureExpression, context, slot as TypedAST.Type) == 0 { return false }
     }

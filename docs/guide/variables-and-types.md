@@ -262,6 +262,12 @@ var (mx, my) = new Point(7, 8)
 mx = mx + 1
 ```
 
+A `List` and an array are taken apart by index. One that is shorter than the names throws:
+
+```onion
+val (key, value) = "name=Alice".split("=", 2)   // key = "name", value = "Alice"
+```
+
 ## Generic Types (Java Generics)
 
 When using Java generic types, specify type parameters with `[]`:

@@ -95,7 +95,7 @@ public:
       repositories.addAll(project.manifest().repositories())
     }
     return new ProjectManifest(manifest.name(), manifest.version(), manifest.path(), manifest.bytes(),
-      new ArrayList[Dependency](dependencies), new ArrayList[String](repositories), manifest.projects())
+      new ArrayList[Dependency](dependencies), new ArrayList[String](repositories), manifest.projects(), manifest.publish())
   }
 
   /** Builds each of `projects`. */
@@ -180,15 +180,16 @@ private:
       (if className.endsWith("Main") { " (a file's top-level code compiles to <file name>Main)" } else { "" }) +
       ". Rename it, or start one of the files with `module <name>`")
 
-  static def outermost(className: String): String {
-    val dollar = className.indexOf('$')
-    return if dollar <= 0 { className } else { className.substring(0, dollar) }
-  }
-
   static def outermostOf(classes: java.util.Collection[String]): Set[String] {
     val names = new HashSet[String]()
     foreach each in classes { names.add(outermost(each)) }
     return names
+  }
+
+public:
+  static def outermost(className: String): String {
+    val dollar = className.indexOf('$')
+    return if dollar <= 0 { className } else { className.substring(0, dollar) }
   }
 
   // A class file spells every class it uses in its constant pool. Finding the text for another
@@ -209,6 +210,7 @@ private:
     return false
   }
 
+private:
   def locateAll(root: Path, manifest: ProjectManifest): List[LocatedProject] {
     val out = new ArrayList[LocatedProject]()
     foreach dependency in manifest.projects() { out.add(locate(root, dependency)) }

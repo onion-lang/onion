@@ -1,0 +1,108 @@
+module onion.tools.project
+
+import {
+  java.io.IOException
+  java.io.PrintStream
+  java.net.URI
+  java.net.URLEncoder
+  java.net.http.HttpClient
+  java.net.http.HttpRequest
+  java.net.http.HttpResponse
+  java.nio.charset.StandardCharsets
+  java.nio.file.Path
+  java.time.Duration
+  java.util.Base64
+  onion.Json
+}
+
+/**
+ * The Maven Central Portal (https://central.sonatype.org/publish/publish-portal-api/).
+ * `username` and `password` are the two halves of a user token, not of the login.
+ */
+final class OnionCentralPortal(val address: String, val username: String, val password: String, val pollMillis: Long) {
+  static val Patience: Duration = Duration::ofMinutes(30L)
+
+public:
+  static val ADDRESS: String = "https://central.sonatype.com"
+
+  /**
+   * Uploads `bundle` and waits for the verdict. With `release` it is then published, for good;
+   * without, it waits on the portal for its owner to press Publish.
+   */
+  def upload(bundle: Path, name: String, release: Boolean, out: PrintStream): void {
+    val boundary = "onion-" + java.util.UUID::randomUUID()
+    val head = "--" + boundary + "\r\nContent-Disposition: form-data; name=\"bundle\"; filename=\"bundle.zip\"\r\n" +
+      "Content-Type: application/octet-stream\r\n\r\n"
+    val body = HttpRequest.BodyPublishers::concat(HttpRequest.BodyPublishers::ofString(head),
+      HttpRequest.BodyPublishers::ofFile(bundle), HttpRequest.BodyPublishers::ofString("\r\n--" + boundary + "--\r\n"))
+    val mode = if release { "AUTOMATIC" } else { "USER_MANAGED" }
+    val deployment = post("upload?name=" + encoded(name) + "&publishingType=" + mode, body, "multipart/form-data; boundary=" + boundary)
+    out.println("Uploaded " + name + " as deployment " + deployment)
+
+    val deadline = System::nanoTime() + Patience.toNanos()
+    while System::nanoTime() - deadline < 0L {
+      var status: Object? = null
+      try {
+        status = Json::parse(post("status?id=" + encoded(deployment), HttpRequest.BodyPublishers::noBody(), "application/octet-stream"))
+      } catch error: Json.JsonParseException {
+        throw ProjectGlue::failure("Maven Central gave an answer that is not JSON. " + where(deployment), error)
+      }
+      val fields = Json::asObject(status)
+      val state: Object? = if fields == null { null } else { fields!!.get("deploymentState") }
+      if state == "PUBLISHED" {
+        out.println("Published " + name + ". It can take some hours to show up in searches")
+        return
+      }
+      if state == "VALIDATED" && !release {
+        out.println("Maven Central accepted " + name + ". Press Publish to release it, for good: " + deployments())
+        return
+      }
+      if state == "FAILED" {
+        throw ProjectGlue::failure("Maven Central refused " + name + ":" + problems(fields!!.get("errors")))
+      }
+      Thread::sleep(pollMillis)
+    }
+    throw ProjectGlue::failure("Maven Central is still checking " + name + ". " + where(deployment))
+  }
+
+private:
+  def deployments(): String = address + "/publishing/deployments"
+
+  def where(deployment: String): String = "Look at deployment " + deployment + " before trying again: " + deployments()
+
+  static def encoded(text: String): String = URLEncoder::encode(text, StandardCharsets::UTF_8)
+
+  static def problems(errors: Object?): String {
+    val text = new StringBuilder()
+    val fields = Json::asObject(errors)
+    if fields == null { return " " + errors }
+    foreach key in fields!!.keySet() {
+      val value: Object? = fields!!.get(key)
+      if value is List[?] {
+        foreach each in value as List[?] { text.append("\n  " + key + ": " + each) }
+      } else {
+        text.append("\n  " + key + ": " + value)
+      }
+    }
+    return text.toString()
+  }
+
+  def post(endpoint: String, body: HttpRequest.BodyPublisher, contentType: String): String {
+    val token = Base64::getEncoder().encodeToString((username + ":" + password).getBytes(StandardCharsets::UTF_8))
+    try {
+      val client = HttpClient::newBuilder().connectTimeout(Duration::ofSeconds(60L)).build()
+      val request = HttpRequest::newBuilder(URI::create(address + "/api/v1/publisher/" + endpoint)).timeout(Duration::ofMinutes(10L))
+        .header("Authorization", "Bearer " + token).header("Content-Type", contentType).POST(body).build()
+      val response = client.send(request, HttpResponse.BodyHandlers::ofString())
+      val code = response.statusCode()
+      if code == 401 || code == 403 {
+        throw ProjectGlue::failure("Maven Central did not accept CENTRAL_USERNAME and CENTRAL_PASSWORD (HTTP " + code +
+          "). They are a user token from " + address + "/usertoken, not your login")
+      }
+      if code / 100 != 2 { throw ProjectGlue::failure("Maven Central answered HTTP " + code + ": " + response.body().trim()) }
+      return response.body().trim()
+    } catch error: IOException {
+      throw ProjectGlue::failure("Could not reach Maven Central: " + (error.getMessage() ?: error.getClass().getSimpleName()), error)
+    }
+  }
+}

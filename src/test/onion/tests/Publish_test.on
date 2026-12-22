@@ -1,0 +1,248 @@
+import {
+  com.sun.net.httpserver.HttpServer
+  java.net.InetAddress
+  java.net.InetSocketAddress
+  java.nio.file.Files
+  java.nio.file.Path
+  java.util.zip.ZipInputStream
+  onion.tools.project.*
+  regression.Invocation
+  regression.RepositorySuite
+}
+
+/** Stands in for gpg: the "signature" names the file. */
+class NamingSigner conforms FileSigner {
+public:
+  def this {}
+  def sign(file: Path): void { Files::writeString(file.resolveSibling(file.getFileName() + ".asc"), "signed " + file.getFileName()) }
+}
+
+/** Stands in for the portal: keeps the last upload and answers `states` one after another. */
+class FakePortal(val answers: List[String], val refusal: Int) {
+public:
+  val server: HttpServer = HttpServer::create(new InetSocketAddress(InetAddress::getLoopbackAddress(), 0), 0)
+  val requests: List[String] = new ArrayList[String]()
+  var body: Byte[] = new Byte[0]
+
+  def start(): OnionCentralPortal {
+    var asked = 0
+    server.createContext("/", (exchange) -> {
+      requests.add(exchange.getRequestMethod() + " " + exchange.getRequestURI() + " " + exchange.getRequestHeaders().getFirst("Authorization"))
+      val sent = exchange.getRequestBody().readAllBytes()
+      var answer = "deployment-1"
+      if exchange.getRequestURI().getPath().endsWith("/upload") { body = sent } else {
+        answer = answers[Math::min(asked, answers.size - 1)]
+        asked = asked + 1
+      }
+      val bytes = answer.getBytes("UTF-8")
+      exchange.sendResponseHeaders(if refusal > 0 { refusal } else { 200 }, bytes.length as Long)
+      try (val out = exchange.getResponseBody()) { out.write(bytes) }
+    })
+    server.start()
+    return new OnionCentralPortal("http://127.0.0.1:" + server.getAddress().getPort(), "user", "word", 1L)
+  }
+}
+
+class PublishSpec extends RepositorySuite {
+  val publishing: String = "[publish]\ngroup = \"io.github.someone\"\ndescription = \"Greets <people> & pets\"\nlicense = \"MIT OR Apache-2.0\"\n" +
+    "repository = \"https://github.com/someone/greeter\"\ndeveloper = \"Some One\"\n"
+
+  def head(name: String, extra: String): String = "[package]\nname = \"" + name + "\"\nversion = \"1.2.0\"\n\n" + extra
+
+  def library(extra: String = ""): Path {
+    val root = scratch().resolve("greeter")
+    write(root, "onion.toml", head("greeter", publishing + extra))
+    write(root, "src/greet.on", "module greeter\n\n/** Says hello. */\nclass Greeter {\npublic:\n  static def greet(name: String): String = \"Hello, \" + name\n}\n\ndef shout(s: String): String = s.toUpperCase()\n")
+    write(root, "src/main.on", "import { greeter.* }\nprintln(shout(Greeter::greet(\"demo\")))\n")
+    return root
+  }
+
+  def printed(root: Path, args: List[String]): Invocation {
+    val previous = System::out
+    return capture { out, err ->
+      System::setOut(out)
+      try { onion.tools.OnionCli::run(args.toArray(new String[0]), root, out, err) } finally { System::setOut(previous) }
+    }
+  }
+
+  def refused(root: Path): String {
+    val result = printed(root, ["publish", "--dry-run"])
+    assertEquals(result.exitCode(), 1)
+    return result.stderr()
+  }
+
+  def entries(bytes: Byte[]): Map[String, String] {
+    val found = new java.util.TreeMap[String, String]()
+    try (val zip = new ZipInputStream(new java.io.ByteArrayInputStream(bytes))) {
+      var entry = zip.getNextEntry()
+      while entry != null {
+        found.put(entry.getName(), new String(zip.readAllBytes(), "ISO-8859-1"))
+        entry = zip.getNextEntry()
+      }
+    }
+    return found
+  }
+
+  val place: String = "io/github/someone/greeter/1.2.0/greeter-1.2.0"
+
+  /** Uploads through `portal` as `onion publish` does, but for the check that this Onion is a released one. */
+  def upload(root: Path, portal: FakePortal, release: Boolean): Invocation {
+    val client = portal.start()
+    try {
+      val build = loadBuild(ProjectPaths::at(root.toRealPath()))
+      return capture { out, err ->
+        val files = new OnionPublish().prepare(build, err)
+        foreach file in files { new NamingSigner().sign(file) }
+        val bundle = new OnionPublish().pack(build)
+        try {
+          client.upload(bundle, OnionPublish::coordinate(build.manifest()), release, out)
+          0
+        } catch failure: ProjectFailure {
+          err.println("error: " + failure.error().message())
+          1
+        }
+      }
+    } finally { portal.server.stop(0) }
+  }
+
+  def state(name: String): String = "{\"deploymentId\": \"deployment-1\", \"deploymentState\": \"" + name + "\"}"
+
+public:
+  def this {
+    test("a dry run writes the four files Maven Central wants, and says that nothing left") {
+      val root = library()
+      val result = printed(root, ["publish", "--dry-run"])
+      assertEquals(result, new Invocation(0, "Checked io.github.someone:greeter:1.2.0. Nothing was signed or uploaded:\n" +
+        ["", "-sources", "-javadoc"].map { kind -> "  target/publish/" + place + kind + ".jar\n" }.fold("") { a, b -> a + b } +
+        "  target/publish/" + place + ".pom\n", ""))
+      val directory = root.resolve("target/publish")
+      val jar = entries(Files::readAllBytes(directory.resolve(place + ".jar")))
+      assertEquals(jar.keySet().toList, ["META-INF/MANIFEST.MF", "META-INF/onion/library", "greeter/Greeter.class", "greeter/greetMain.class"])
+      assertEquals(jar["META-INF/onion/library"], "coordinate io.github.someone:greeter\nfunctions greeter.greetMain\n")
+      assertEquals(entries(Files::readAllBytes(directory.resolve(place + "-sources.jar"))).keySet().toList, ["greet.on", "main.on"])
+      val pages = entries(Files::readAllBytes(directory.resolve(place + "-javadoc.jar")))
+      assert(pages["Greeter.html"].contains("Says hello."))
+      assert(pages.containsKey("index.html"))
+      val pom = directory.resolve(place + ".pom")
+      val hash = java.security.MessageDigest::getInstance("SHA-1").digest(Files::readAllBytes(pom))
+      assertEquals(Files::readString(directory.resolve(place + ".pom.sha1")), java.util.HexFormat::of().formatHex(hash))
+      assertEquals(Files::readString(directory.resolve(place + ".jar.md5")).length(), 32)
+    }
+
+    test("the POM carries the metadata and the Maven dependencies") {
+      val root = library(stanzas(publish(), greeter))
+      val result = printed(root, ["publish", "--dry-run"])
+      assertEquals(result.exitCode(), 0)
+      assert(result.stderr().contains("warning: whoever uses this library needs file:"), result.stderr())
+      val text = Files::readString(root.resolve("target/publish/" + place + ".pom"))
+      val document = javax.xml.parsers.DocumentBuilderFactory::newInstance().newDocumentBuilder().parse(new java.io.ByteArrayInputStream(text.getBytes("UTF-8")))
+      assertEquals(document.getElementsByTagName("description").item(0).getTextContent(), "Greets <people> & pets")
+      assertEquals(document.getElementsByTagName("license").getLength(), 2)
+      foreach part in ["<artifactId>" + greeter.artifact() + "</artifactId>\n      <version>1.0.0</version>\n    </dependency>",
+          "<artifactId>onion</artifactId>", "<scope>provided</scope>", "<url>https://spdx.org/licenses/Apache-2.0.html</url>",
+          "<connection>scm:git:https://github.com/someone/greeter</connection>", "<name>Some One</name>"] { assert(text.contains(part), text) }
+    }
+
+    test("another project uses the published library's classes and top-level functions") {
+      val root = library(stanzas(publish(), greeter))
+      write(root, "src/more.on", "module greeter.more\nimport { com.example.oniontest.Greeter as Deep }\ndef deep(): String = Deep::greet()\n")
+      assertEquals(printed(root, ["publish", "--dry-run"]).exitCode(), 0)
+      val app = scratch().resolve("app")
+      val fixture = Files::readString(root.resolve("onion.toml")).split("\\[\\[repositories\\]\\]")[1].split("\\n")[1]
+      write(app, "onion.toml", "[package]\nname = \"app\"\nversion = \"1.0.0\"\n[dependencies]\n\"io.github.someone:greeter\" = \"1.2.0\"\n" +
+        "[[repositories]]\nurl = \"" + root.resolve("target/publish").toUri() + "\"\n[[repositories]]\n" + fixture + "\n")
+      write(app, "src/main.on", "import { greeter.Greeter }\nprintln(shout(Greeter::greet(\"app\")) + \", \" + deep())\n")
+      assertEquals(printed(app, ["run"]).stdout(), "HELLO, APP, " + greeting + "\n")
+      assertEquals(printed(app, ["build"]), new Invocation(0, "Built app (cached)\n", ""))
+      write(app, "tests/a_test.on", "Assert::equals(\"HI\", shout(\"hi\"))\n")
+      assertEquals(printed(app, ["test"]).exitCode(), 0)
+    }
+
+    test("an upload waits for the check, and leaves the release to its owner") {
+      val portal = new FakePortal([state("PENDING"), state("VALIDATING"), state("VALIDATED")], 0)
+      val result = upload(library(), portal, false)
+      assertEquals(result.exitCode(), 0)
+      assert(result.stdout().contains("Uploaded io.github.someone:greeter:1.2.0 as deployment deployment-1\n"), result.stdout())
+      assert(result.stdout().contains("Press Publish to release it, for good: http://127.0.0.1:"), result.stdout())
+      assertEquals(portal.requests.size, 4)
+      // base64 of user:word
+      assertEquals(portal.requests[0], "POST /api/v1/publisher/upload?name=io.github.someone%3Agreeter%3A1.2.0&publishingType=USER_MANAGED Bearer dXNlcjp3b3Jk")
+      assertEquals(portal.requests[1], "POST /api/v1/publisher/status?id=deployment-1 Bearer dXNlcjp3b3Jk")
+      val sent = new String(portal.body, "ISO-8859-1")
+      val from = sent.indexOf("\r\n\r\n") + 4
+      val bundle = entries(sent.substring(from, sent.lastIndexOf("\r\n--")).getBytes("ISO-8859-1"))
+      val expected = new java.util.TreeSet[String]()
+      foreach kind in [".jar", "-sources.jar", "-javadoc.jar", ".pom"] {
+        foreach suffix in ["", ".asc", ".md5", ".sha1"] { expected.add(place + kind + suffix) }
+      }
+      assertEquals(bundle.keySet().toList, expected.toList)
+      assertEquals(bundle[place + ".pom.asc"], "signed greeter-1.2.0.pom")
+    }
+
+    test("--release publishes without waiting for the button") {
+      val portal = new FakePortal([state("VALIDATED"), state("PUBLISHING"), state("PUBLISHED")], 0)
+      val result = upload(library(), portal, true)
+      assert(result.stdout().contains("Published io.github.someone:greeter:1.2.0."), result.stdout())
+      assert(portal.requests[0].contains("publishingType=AUTOMATIC"))
+    }
+
+    test("a refusal is passed on, reason by reason, and never the token") {
+      val failed = "{\"deploymentState\": \"FAILED\", \"errors\": {\"pkg:maven/a/b@1\": [\"Namespace is not allowed\", \"Bad signature\"]}}"
+      val result = upload(library(), new FakePortal([failed], 0), false)
+      assertEquals(result.exitCode(), 1)
+      assert(result.stderr().contains("refused io.github.someone:greeter:1.2.0:\n  pkg:maven/a/b@1: Namespace is not allowed\n  pkg:maven/a/b@1: Bad signature"), result.stderr())
+      val denied = upload(library(), new FakePortal([""], 401), false)
+      assert(denied.stderr().contains("They are a user token from "), denied.stderr())
+      assert(!denied.stderr().contains("word)") && !denied.stderr().contains("dXNl"), denied.stderr())
+    }
+
+    test("a library that could not be used from Maven Central is refused") {
+      val root = library()
+      write(root, "src/loose.on", "class Loose {}\ndef f(): Int = 1\n")
+      assert(refused(root).contains("These classes are in no module: Loose, looseMain. Start their files with `module <name>`"))
+      Files::delete(root.resolve("src/loose.on"))
+      write(root, "src/greet.on", "module greeter\ndef hi(): String = helper()\n")
+      write(root, "src/main.on", "def helper(): String = \"x\"\ndef main(): void {}\n")
+      assert(refused(root).contains("The library uses mainMain, which belongs to the program"))
+      Files::delete(root.resolve("src/greet.on"))
+      assert(refused(root).contains("the project has a program and no library"))
+      write(root, "onion.toml", head("greeter", publishing + "[dependencies]\nx = { path = \"../x\" }\n"))
+      write(scratch(), "x/onion.toml", "[package]\nname = \"x\"\nversion = \"1.0.0\"\n")
+      write(scratch(), "x/src/x.on", "class X {}\n")
+      assert(refused(root).contains("A published library can only depend on published ones, and this is not: dependency x (path \"../x\")"))
+      write(root, "onion.toml", head("greeter", publishing).replace("1.2.0", "1.2.0-SNAPSHOT"))
+      assert(refused(root).contains("Version 1.2.0-SNAPSHOT cannot be published"))
+    }
+
+    test("[publish] is checked, and its absence shows what to add") {
+      val root = library()
+      write(root, "onion.toml", head("greeter", ""))
+      assert(refused(root).contains("Fill this in and add it:\n\n[publish]\ngroup = \"io.github.<user>\""))
+      foreach (from, message) in ["license = \"MIT OR Apache-2.0\"\n": "Missing required publish key: license",
+          "io.github.someone": "publish.group must be a namespace", "MIT OR Apache-2.0": "publish.license must be an SPDX name",
+          "https://github.com/someone/greeter": "publish.repository must be an https:// URL",
+          "Some One": "publish.developer must be a one-line string", "developer": "Unknown publish key: "] {
+        val replacement = if message.startsWith("Missing") { "" } else if message.startsWith("Unknown") { "author" } else if from == "Some One" { " " } else { "x y" }
+        val reason = error(head("greeter", publishing.replace(from, replacement)))
+        assert(reason.contains(message), reason)
+      }
+    }
+
+    test("the command needs a token, takes one option, and will not publish with a local build of Onion") {
+      val root = library()
+      assertEquals(printed(root, ["publish", "--dry-run", "--release"]).exitCode(), 2)
+      val none = capture { out, err -> new ProjectCommands().publish(root, false, false, out, err, new NamingSigner(), null) }
+      assert(none.stderr().contains("Set CENTRAL_USERNAME and CENTRAL_PASSWORD to a user token"), none.stderr())
+      if onion.tools.OnionVersion::value().endsWith("-local") {
+        val portal = new FakePortal([state("VALIDATED")], 0)
+        val client = portal.start()
+        val local = capture { out, err -> new ProjectCommands().publish(root, false, false, out, err, new NamingSigner(), client) }
+        portal.server.stop(0)
+        assert(local.stderr().contains("Publish with a released one"), local.stderr())
+        assertEquals(portal.requests.size, 0)
+      }
+    }
+  }
+}
+
+new PublishSpec().run()

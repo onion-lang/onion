@@ -68,7 +68,7 @@ new MainSuite().run()
 onion new <name>
 onion build [--verbose]
 onion run [--verbose] [-- <arguments...>]
-onion test [--verbose] [--report-xml <path>]
+onion test [--verbose] [--report-xml <path>] [<name>...]
 onion add <group:artifact[:version]>
 onion add --path <dir>
 onion package [-o <file.jar>]
@@ -77,6 +77,26 @@ onion doc [-d <dir>] [<source.on>...]
 onion fmt [--check] [<path>...]
 onion migrate [--check] [-classpath <path>] <path>...
 ```
+
+### `onion test <name>...`
+
+Runs only the tests whose name contains one of the given texts:
+
+```text
+$ onion test "adds two"
+test tests/math_test.on / MathSuite / adds two integers ... ok
+
+1 tests, 1 passed, 0 failed
+```
+
+- **What is searched** is the name `onion test` prints: `<file> / <suite> / <test>`. Upper and
+  lower case differ.
+- **A file's path** runs the whole file: `onion test math_test`.
+- **Files without a suite** run only when their path matches.
+- **No match is an error**, with exit code `1`, so a misspelled name does not look like success.
+- Every test file is still compiled. One that fails to compile is only noted, unless its path
+  matches.
+- A file that declares a suite is started to find its tests, so its own top-level code runs.
 
 ### `onion test --report-xml`
 

@@ -65,9 +65,9 @@ public:
   }
 
   // A report that cannot be written must not pass for a passing run, nor hide a real failure.
-  def test(cwd: Path, verbose: Boolean, out: PrintStream, err: PrintStream): Int = test(cwd, verbose, out, err, null)
+  def test(cwd: Path, verbose: Boolean, out: PrintStream, err: PrintStream): Int = test(cwd, verbose, out, err, null, [])
 
-  def test(cwd: Path, verbose: Boolean, out: PrintStream, err: PrintStream, reportXml: Path?): Int {
+  def test(cwd: Path, verbose: Boolean, out: PrintStream, err: PrintStream, reportXml: Path?, names: List[String]): Int {
     var build: ProjectBuild? = null
     try {
       build = buildProject(cwd, err)
@@ -75,7 +75,7 @@ public:
       return reportError(err, failure)
     }
     val built: ProjectBuild = build!!
-    val result = new OnionProjectTests().run(new OnionTestBackend(), built, out, err, verbose)
+    val result = new OnionProjectTests().run(new OnionTestBackend(), built, out, err, verbose, names)
     if reportXml != null {
       try {
         JUnitXmlReport::write(result, reportXml!!, built.manifest().name())
@@ -83,6 +83,11 @@ public:
         return reportError(err, failure)
       }
       out.println("Wrote " + reportXml)
+    }
+    // A misspelled name must not pass for a passing run.
+    if !names.isEmpty() && result.cases().isEmpty() {
+      err.println("error: No test matches " + String::join(", ", names))
+      return 1
     }
     return if result.failed() == 0 { 0 } else { 1 }
   }

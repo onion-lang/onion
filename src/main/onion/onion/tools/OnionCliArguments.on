@@ -10,8 +10,8 @@ import {
 /** `onion run`'s arguments: `--verbose`, and what follows `--` for the program. */
 record RunArguments(verbose: Boolean, programArgs: String[])
 
-/** `onion test`'s arguments: `--verbose` and `--report-xml <path>` (null when absent). */
-record TestArguments(verbose: Boolean, report: Path?)
+/** `onion test`'s arguments: `--verbose`, `--report-xml <path>` (null when absent), and names of tests. */
+record TestArguments(verbose: Boolean, report: Path?, names: List[String])
 
 /** `onion package`'s arguments: `-o <file.jar>` (null when absent). */
 record PackageArguments(output: Path?)
@@ -30,7 +30,7 @@ public:
     "  onion new <name>\n" +
     "  onion build [--verbose]\n" +
     "  onion run [--verbose] [-- <arguments...>]\n" +
-    "  onion test [--verbose] [--report-xml <path>]\n" +
+    "  onion test [--verbose] [--report-xml <path>] [<name>...]\n" +
     "  onion add <group:artifact[:version]>\n" +
     "  onion add --path <dir>\n" +
     "  onion package [-o <file.jar>]\n" +
@@ -70,6 +70,7 @@ public:
   static def test(args: String[]): TestArguments? {
     var verbose = false
     var report: Path? = null
+    val names = new java.util.ArrayList[String]()
     var i = 0
     while i < args.length {
       if args[i] == "--verbose" {
@@ -79,11 +80,14 @@ public:
         if i + 1 >= args.length { return null }
         report = Paths::get(args[i + 1], new String[0])
         i = i + 2
-      } else {
+      } else if args[i].isEmpty() || args[i].startsWith("-") {
         return null
+      } else {
+        names.add(args[i])
+        i = i + 1
       }
     }
-    return new TestArguments(verbose, report)
+    return new TestArguments(verbose, report, names)
   }
 
   static def packaging(args: String[]): PackageArguments? {

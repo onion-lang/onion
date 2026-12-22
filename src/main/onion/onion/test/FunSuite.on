@@ -16,11 +16,30 @@ public:
  * Nested project tests restore the enclosing collector when they finish. */
 final class TestSession conforms AutoCloseable {
   static val current: ThreadLocal[TestSession] = new ThreadLocal[TestSession]()
+  val file: String
+  val names: List[String]
   val previous: TestSession? = TestSession::current.get()
   val results: ArrayList[TestOutcome] = new ArrayList[TestOutcome]()
 
 public:
-  def this { TestSession::current.set(this) }
+  /** Collects every case. */
+  def this: this("", []) {}
+
+  /** Collects the cases of `file` that `names` ask for. */
+  def this(file: String, names: List[String]) {
+    this.file = file
+    this.names = names
+    TestSession::current.set(this)
+  }
+
+  /** Whether a case is asked for: any of `names` is part of `<file> / <suite> / <case>`. */
+  def selects(suite: String, label: String): Boolean {
+    if names.isEmpty() { return true }
+    foreach name in names { if (file + " / " + suite + " / " + label).contains(name) { return true } }
+    return false
+  }
+
+  static def active(): TestSession? = TestSession::current.get()
 
   def close(): void {
     if previous == null { TestSession::current.remove() }
@@ -107,15 +126,21 @@ public:
   }
 
   /** Run all cases and return their outcomes without printing or setting a process exit code. */
-  def evaluate(): List[TestOutcome] {
+  def evaluate(): List[TestOutcome] = evaluate(null)
+
+  /** With a session that asks for some cases only, the others are not run; with none of them, nor is the setup. */
+  def evaluate(session: TestSession?): List[TestOutcome] {
     if running { throw new IllegalStateException("Recursive test run: " + suiteName()) }
     if tests.isEmpty() { throw new IllegalStateException("Empty test suite: " + suiteName()) }
     val outcomes = new ArrayList[TestOutcome]()
+    val chosen = new ArrayList[String]()
+    foreach label in tests.keySet() { if session == null || session!!.selects(suiteName(), label) { chosen.add(label) } }
+    if chosen.isEmpty() { return outcomes }
     running = true
     try {
       try {
         beforeAll()
-        foreach label in tests.keySet() { outcomes.add(evaluateCase(label, tests.get(label))) }
+        foreach label in chosen { outcomes.add(evaluateCase(label, tests.get(label))) }
       } catch problem: Throwable {
         checkFatal(problem)
         outcomes.add(new TestOutcome(suiteName(), "beforeAll", problem))
@@ -132,7 +157,7 @@ public:
 
   /** Project mode reports through onion test. Standalone scripts fail after the last case. */
   def run(): void {
-    val results = evaluate()
+    val results = evaluate(TestSession::active())
     if TestSession::publish(results) { return }
     var failures = 0
     var first: Throwable? = null

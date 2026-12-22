@@ -51,8 +51,8 @@ public:
     events.add(new ProjectCall("run", cwd, verbose, Arrays::asList(args), null))
     return 0
   }
-  def test(cwd: Path, verbose: Boolean, _out: PrintStream, _err: PrintStream, report: Path?): Int {
-    events.add(new ProjectCall("test", cwd, verbose, [], report))
+  def test(cwd: Path, verbose: Boolean, _out: PrintStream, _err: PrintStream, report: Path?, names: List[String]): Int {
+    events.add(new ProjectCall("test", cwd, verbose, names, report))
     return 0
   }
   def addMaven(cwd: Path, coordinate: String, _out: PrintStream, _err: PrintStream): Int {
@@ -162,6 +162,11 @@ public:
       assertEquals(build.calls(), [new ProjectCall("build", buildDir, true, [], null)])
       assertEquals(tests.result().exitCode(), 0)
       assertEquals(tests.calls(), [new ProjectCall("test", scratch(), false, [], null)])
+    }
+    test("test accepts names between its options") {
+      assertEquals(dispatch(["test", "adds two", "--report-xml", "r.xml", "math"], scratch()).calls(),
+        [new ProjectCall("test", scratch(), false, ["adds two", "math"], Paths::get("r.xml"))])
+      usage(["test", ""], "error:")
     }
     test("add accepts a coordinate or a path") {
       assertEquals(dispatch(["add", "a:b"], scratch()).calls(), [new ProjectCall("add", scratch(), false, ["a:b"], null)])

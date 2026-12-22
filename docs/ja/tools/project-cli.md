@@ -68,7 +68,7 @@ new MainSuite().run()
 onion new <name>
 onion build [--verbose]
 onion run [--verbose] [-- <引数...>]
-onion test [--verbose] [--report-xml <パス>]
+onion test [--verbose] [--report-xml <パス>] [<名前>...]
 onion add <group:artifact[:version]>
 onion add --path <ディレクトリ>
 onion package [-o <ファイル.jar>]
@@ -77,6 +77,28 @@ onion doc [-d <ディレクトリ>] [<source.on>...]
 onion fmt [--check] [<パス>...]
 onion migrate [--check] [-classpath <パス>] <パス>...
 ```
+
+### `onion test <名前>...`
+
+名前に指定した文字列を含むテストだけを実行します。
+
+```text
+$ onion test "adds two"
+test tests/math_test.on / MathSuite / adds two integers ... ok
+
+1 tests, 1 passed, 0 failed
+```
+
+- **探す対象**は、`onion test` が表示する名前（`<ファイル> / <スイート> / <テスト>`）です。
+  大文字と小文字は区別します。
+- **ファイルのパス**を指定すると、そのファイル全体を実行します（`onion test math_test`）。
+- **スイートのないファイル**は、パスが一致したときだけ実行します。
+- **1件も一致しないとエラー**になり、終了コードは `1` です。名前の打ち間違いが成功に
+  見えることはありません。
+- テストファイルのコンパイルは全部行います。コンパイルできないファイルは、パスが一致しない
+  限り `note:` で知らせるだけです。
+- スイートを宣言したファイルは、テストを探すために起動します。そのため、そのファイルの
+  トップレベルのコードは動きます。
 
 ### `onion test --report-xml`
 

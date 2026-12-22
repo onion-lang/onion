@@ -196,6 +196,17 @@ onion.Server$Instance#await=net
 onion.Server$Instance#stop=net
 onion.Server$Instance#close=net
 onion.Server$Request#*=pure
+onion.Server$Instance#webSocket=pure
+onion.Server$WebSocket#*=pure
+onion.Server$WebSocket#send=net
+onion.Server$WebSocket#close=net
+# Internal, so no program calls it: what reaches the network is Server#start.
+onion.HttpWire#*=pure
+onion.HttpWire$BadRequest#*=pure
+onion.HttpWire$Exchange#*=pure
+onion.HttpWire$Fixed#*=pure
+onion.HttpWire$Chunked#*=pure
+onion.HttpWire$Body#*=pure
 onion.Server$Response#*=pure
 onion.Server$Cookie#*=pure
 onion.Server#failure=pure
@@ -205,6 +216,7 @@ onion.WebApi#*=pure
 onion.WebClient#*=pure
 onion.WebApi$Route#*=pure
 onion.WebApi$InputRoute#*=pure
+onion.WebApi$QueryRoute#*=pure
 onion.WebApi$Feed#send=net
 onion.WebApi$Feed#listeners=pure
 onion.WebApi$Feed#onOpen=pure
@@ -363,6 +375,7 @@ onion.prelude.Extension$byte_Array#*=pure
 onion.prelude.Extension$short_Array#*=pure
 onion.Shape#*=pure
 onion.Shapes#*=pure
+onion.UnionShape#*=pure
 onion.Stats#*=pure
 # the built-in Numeric type class and its instances (RFC #2760); a call that passes
 # one as a dictionary also constructs it, so the constructors are pure too

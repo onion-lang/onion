@@ -1679,6 +1679,27 @@ public:
 Fix: make a constant a `static def` (`static def pi(): Double = 3.14`), and put per-case
 data in the case itself.
 
+### `E0122` — Shape clause an enum cannot have
+
+An enum with `case` cases can have a `json` shape. The key `type` holds the name of the case.
+These cannot be expressed that way:
+
+- another format, such as `shape doc = yaml` or `shape line = re"..."`
+- an enum without `case` cases
+- an enum with type parameters
+- a case with a field named `type`
+
+```onion
+enum Event {
+  shape doc = yaml
+  case Closed(reason: String)
+}
+// E0122: enum Event can only have a json shape ...
+```
+
+Fix: write `shape doc = json`. For an enum of plain constants, read a `String` and use
+`Color::valueOf(name)`. Rename a field called `type`.
+
 ### `E0099` — Homogeneous enum with type parameters
 
 A homogeneous enum (no `case` cases) declares type parameters. A homogeneous
@@ -2265,6 +2286,7 @@ up; see [Warnings](#warnings) above for the `W` codes.
 | `E0119` | `sum` needs a `Numeric` instance for the element type: Int, Long, Double, Float, BigInteger and BigDecimal work; write `xs.sumBy { x -> x.doubleValue() }` for others |
 | `E0120` | annotation …: unknown target, unknown retention, a component type, or a default that is not allowed |
 | `E0121` | enum … has `case` cases, so its body can declare only methods |
+| `E0122` | enum … can only have a json shape |
 
 ## See also
 

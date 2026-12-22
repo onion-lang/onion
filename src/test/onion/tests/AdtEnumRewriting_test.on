@@ -23,7 +23,7 @@ class AdtEnumRewritingSpec extends AstBuilderSuite {
 
   def choice(params: List[AST.Argument] = [], constants: List[AST.EnumConstant] = cases,
              sections: List[AST.AccessSection] = [], typeParameters: List[AST.TypeParameter] = []): AST.EnumDeclaration =
-    new AST.EnumDeclaration(loc, AST::M_PUBLIC(), "Choice", params, constants, sections, typeParameters, [], [])
+    new AST.EnumDeclaration(loc, AST::M_PUBLIC(), "Choice", params, constants, sections, typeParameters, [], [], [])
 
   def expectedInterface(methods: List[AST.MethodDeclaration] = [], params: List[AST.TypeParameter] = []): AST.InterfaceDeclaration =
     new AST.InterfaceDeclaration(loc, AST::M_PUBLIC() | AST::M_SEALED(), "Choice", [], methods, params, [], [], null)

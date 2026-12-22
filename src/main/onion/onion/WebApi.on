@@ -1,8 +1,8 @@
 module onion
 
 import {
-  com.sun.net.httpserver.HttpExchange
   java.io.IOException
+  java.io.OutputStream
   java.nio.charset.StandardCharsets
   java.util.ArrayList
   java.util.List
@@ -78,7 +78,8 @@ public:
   def delete(path: String): Route = new Route(this, "delete", path)
 
   /**
-   * A feed the server pushes values to, over server-sent events:
+   * A feed the server pushes values to. The browser listens over a WebSocket, or over
+   * server-sent events where a proxy lets no WebSocket through:
    *
    *   val changes = api.events("/changes", Todo::doc())
    *   changes.send(todo)                                 // to every page listening
@@ -93,15 +94,18 @@ public:
    *
    *   val changes = api.events("/changes", Todo::doc()) { req -> logins.require(req) }
    */
-  def events[T](path: String, shape: Shape[T], check: (Server.Request) -> void): Feed[T] {
-    val feed = new Feed[T](checked(shape))
-    declare("events", path, null, shape as Object)
-    endings.add(() -> feed.close())
-    server.get(prefix + path) { req ->
-      check(req)
-      feed.response(req)
-    }
-    return feed
+  def events[T](path: String, shape: Shape[T], check: (Server.Request) -> void): Feed[T] = feed(path, null, shape, check)
+
+  /**
+   * A feed whose pages listen with typed query parameters, which the check receives:
+   *
+   *   api.events("/rooms/:id/changes", Change::doc(), Visitor::doc()) { req, visitor -> ... }
+   *
+   * Later, `page.request().params(Visitor::doc())` reads them again.
+   */
+  def events[T, Q](path: String, shape: Shape[T], query: Shape[Q], check: (Server.Request, Q) -> void): Feed[T] {
+    Server::queryShape(query)
+    return feed(path, query as Object, shape, (req) -> check(req, req.params(query)))
   }
 
   /**
@@ -149,18 +153,65 @@ public:
       return new InputRoute[I](api, method, path, WebApi::checked(input))
     }
 
+    /**
+     * Reads the query parameters as a record and hands it to the handler:
+     *
+     *   record Search(text: String, page: Int?, tags: List[String]) { shape doc = json }
+     *
+     *   api.get("/todos").query(Search::doc()).returns(Todo::doc().list()) { req, search -> ... }
+     *
+     * `Server.Request.params(shape)` says what the record may hold.
+     */
+    def query[Q](query: Shape[Q]): QueryRoute[Q] {
+      Server::queryShape(query)
+      return new QueryRoute[Q](api, method, path, query)
+    }
+
     /** Answers 200 with the value the handler gives, or 404 when that is null. */
     def returns[O](output: Shape[O], handler: (Server.Request) -> O?): WebApi {
       WebApi::checked(output)
-      return api.add(method, path, null, output as Object, (req) -> WebApi::answer(output, handler(req)))
+      return api.add(method, path, null, null, output as Object, (req) -> WebApi::answer(output, handler(req)))
     }
 
     /** Answers 204, with no body, once the handler is done. */
     def runs(handler: (Server.Request) -> void): WebApi =
-      api.add(method, path, null, null, (req) -> {
+      api.add(method, path, null, null, null, (req) -> {
         handler(req)
         return Server::status(204, "")
       })
+  }
+
+  /** A route that reads typed query parameters. */
+  final class QueryRoute[Q] {
+    val api: WebApi
+    val method: String
+    val path: String
+    val query: Shape[Q]
+
+    internal def this(api: WebApi, method: String, path: String, query: Shape[Q]) {
+      this.api = api
+      this.method = method
+      this.path = path
+      this.query = query
+    }
+
+  public:
+    /** Answers 200 with the value the handler gives, or 404 when that is null. */
+    def returns[O](output: Shape[O], handler: (Server.Request, Q) -> O?): WebApi {
+      WebApi::checked(output)
+      val shape = query
+      return api.add(method, path, query as Object, null, output as Object,
+        (req) -> WebApi::answer(output, handler(req, req.params(shape))))
+    }
+
+    /** Answers 204, with no body, once the handler is done. */
+    def runs(handler: (Server.Request, Q) -> void): WebApi {
+      val shape = query
+      return api.add(method, path, query as Object, null, null, (req) -> {
+        handler(req, req.params(shape))
+        return Server::status(204, "")
+      })
+    }
   }
 
   /** A route that reads a body. */
@@ -182,14 +233,14 @@ public:
     def returns[O](output: Shape[O], handler: (Server.Request, I) -> O?): WebApi {
       WebApi::checked(output)
       val shape = input
-      return api.add(method, path, input as Object, output as Object,
+      return api.add(method, path, null, input as Object, output as Object,
         (req) -> WebApi::answer(output, handler(req, WebApi::read(shape, req))))
     }
 
     /** Answers 204, with no body, once the handler is done. */
     def runs(handler: (Server.Request, I) -> void): WebApi {
       val shape = input
-      return api.add(method, path, input as Object, null, (req) -> {
+      return api.add(method, path, null, input as Object, null, (req) -> {
         handler(req, WebApi::read(shape, req))
         return Server::status(204, "")
       })
@@ -221,7 +272,7 @@ public:
      * so a page should load the current state whenever its connection opens.
      */
     def send(value: T): void {
-      val event = WebApi::event(shape, value)
+      val event = shape.print(value)
       foreach listener: Listener[T] in listeners { deliver(listener, event) }
     }
 
@@ -230,7 +281,7 @@ public:
       var event: String? = null
       foreach listener: Listener[T] in listeners {
         if !wanted(listener) { continue }
-        if event == null { event = WebApi::event(shape, value) }
+        if event == null { event = shape.print(value) }
         deliver(listener, event!!)
       }
     }
@@ -265,48 +316,55 @@ public:
       listeners.clear()
     }
 
-    internal def response(request: Server.Request): Server.Response =
-      Server.Response::streaming("text/event-stream", (exchange: HttpExchange) -> open(exchange, request))
+    /** Over a WebSocket when the page asks for one, or else as server-sent events. */
+    internal def response(request: Server.Request, server: Server.Instance): Server.Response {
+      if request.isUpgrade() {
+        return server.upgraded(request) { socket ->
+          val listener = new Listener[T](request, shape, socket)
+          socket.onOpen(() -> begin(listener))
+          socket.onClose { finish(listener) }
+        }
+      }
+      return Server.Response::streaming(200, (exchange: HttpWire.Exchange) -> {
+        val listener = new Listener[T](request, shape, null)
+        try {
+          begin(listener)
+          listener.pump(exchange.getResponseBody())
+        } finally { finish(listener) }
+      }).withHeader("Content-Type", "text/event-stream")
         .withHeader("Cache-Control", "no-cache")
         .withHeader("X-Accel-Buffering", "no") // nginx would hold the events back
+    }
 
   private:
     def deliver(listener: Listener[T], event: String): void {
       if !listener.offer(event) { listeners.remove(listener) }
     }
 
-    def open(exchange: HttpExchange, request: Server.Request): void {
-      // A thread of its own: a page listens for hours, and the server's pool is small.
-      val listener = new Listener[T](exchange, request, shape)
+    def begin(listener: Listener[T]): void {
       listeners.add(listener)
       if closed { listener.end() }
-      val thread = new Thread(() -> {
-        try {
-          foreach action in openers { action(listener) }
-          listener.pump()
-        } finally {
-          listeners.remove(listener)
-          exchange.close()
-          foreach action in closers { action(listener) }
-        }
-      }, "onion-server-events")
-      thread.setDaemon(true)
-      thread.start()
+      foreach action in openers { action(listener) }
+    }
+
+    def finish(listener: Listener[T]): void {
+      listeners.remove(listener)
+      foreach action in closers { action(listener) }
     }
   }
 
   /** One page listening to a feed, from when it connects until it goes. */
   final class Listener[T] {
-    val exchange: HttpExchange
     val asked: Server.Request
     val shape: Shape[T]
+    val socket: Server.WebSocket? // null: server-sent events
     val queue: ArrayBlockingQueue[String] = new ArrayBlockingQueue[String](256)
     volatile var ended: Boolean = false
 
-    internal def this(exchange: HttpExchange, asked: Server.Request, shape: Shape[T]) {
-      this.exchange = exchange
+    internal def this(asked: Server.Request, shape: Shape[T], socket: Server.WebSocket?) {
       this.asked = asked
       this.shape = shape
+      this.socket = socket
     }
 
   public:
@@ -317,10 +375,11 @@ public:
     def param(name: String): String = asked.param(name)
 
     /** Sends a value to this page only. */
-    def send(value: T): void { offer(WebApi::event(shape, value)) }
+    def send(value: T): void { offer(shape.print(value)) }
 
     /** Queues an event; false when the page is too far behind, which ends it. */
     internal def offer(event: String): Boolean {
+      if socket != null { return socket.offer(1, event.getBytes(StandardCharsets::UTF_8)) }
       if ended { return false }
       if queue.offer(event) { return true }
       end()
@@ -328,17 +387,18 @@ public:
     }
 
     internal def end(): void {
+      if socket != null { socket.end(1001) }
       ended = true
       queue.offer("") // wakes a pump that waits for an event
     }
 
     /** Writes events until the page is gone or the feed ends. */
-    internal def pump(): void {
+    internal def pump(out: OutputStream): void {
       try {
-        val out = exchange.getResponseBody()
-        var next: String? = ":\n\n" // a comment, so that the browser sees the connection open
+        var next: String? = null
         while !ended {
-          out.write((next ?: ":\n\n").getBytes(StandardCharsets::UTF_8))
+          // A comment at the start, so that the browser sees the connection open.
+          out.write((if next == null { ":\n\n" } else { "data: " + next + "\n\n" }).getBytes(StandardCharsets::UTF_8))
           out.flush()
           // With nothing to say, a comment now and then finds out that the page has gone.
           next = queue.poll(5L, TimeUnit::SECONDS)
@@ -351,16 +411,16 @@ public:
     }
   }
 
-  internal static def event[T](shape: Shape[T], value: T): String = "data: " + shape.print(value) + "\n\n"
-
   /** A route as the client sees it. */
   internal final class Operation {
     internal val method: String
     internal val path: String
+    internal val query: Object?
     internal val input: Object?
     internal val output: Object?
 
-    internal def this(method: String, path: String, input: Object?, output: Object?) {
+    internal def this(method: String, path: String, query: Object?, input: Object?, output: Object?) {
+      this.query = query
       this.method = method
       this.path = path
       this.input = input
@@ -385,6 +445,7 @@ public:
     val trusted = origin != null && origins.contains(origin)
     val method = request.method()
     val asked: String? = request.header("Access-Control-Request-Method")
+    request.trusted = trusted
     if trusted && method == "OPTIONS" && asked != null {
       val headers: String? = request.header("Access-Control-Request-Headers")
       return shared(Server::status(204, ""), origin!!)
@@ -402,8 +463,8 @@ public:
     return if origins.isEmpty() { response } else { response.withHeader("Vary", "Origin") }
   }
 
-  internal def add(method: String, path: String, input: Object?, output: Object?, handler: Server.Handler): WebApi {
-    declare(method, path, input, output)
+  internal def add(method: String, path: String, query: Object?, input: Object?, output: Object?, handler: Server.Handler): WebApi {
+    declare(method, path, query, input, output)
     server.route(method.toUpperCase(java.util.Locale::ROOT), prefix + path, handler)
     return this
   }
@@ -426,22 +487,23 @@ public:
     if media == null || !media!!.toLowerCase(java.util.Locale::ROOT).startsWith("application/json") {
       throw Server::failure(415, "the body must be application/json")
     }
-    var read: Outcome[I]? = null
-    try {
-      read = shape.parse(request.body(), Origin::atLine("body", 1))
-    } catch e: IllegalArgumentException {
-      // The record's own check (`def this { ... }`) turned the values down.
-      throw Server::failure(422, e.getMessage() ?: "invalid input")
-    }
-    val outcome = read!!
-    if outcome.isOk() { return outcome.get() }
-    val defects = outcome.defects()
-    val whole = defects.size() == 1 && defects[0].path().isEmpty()
-    throw Server::failure(if whole { 400 } else { 422 }, "the body does not fit", defects)
+    return Server::fitting("body", () -> shape.parse(request.body(), Origin::atLine("body", 1)))
   }
 
 private:
-  def declare(method: String, path: String, input: Object?, output: Object?): void {
+  def feed[T](path: String, query: Object?, shape: Shape[T], check: (Server.Request) -> void): Feed[T] {
+    val feed = new Feed[T](checked(shape))
+    declare("events", path, query, null, shape as Object)
+    endings.add(() -> feed.close())
+    val running = server
+    server.get(prefix + path) { req ->
+      check(req)
+      feed.response(req, running)
+    }
+    return feed
+  }
+
+  def declare(method: String, path: String, query: Object?, input: Object?, output: Object?): void {
     if !path.matches("(/(:[A-Za-z_][A-Za-z0-9_]*|[A-Za-z0-9._~-]+))+") {
       throw new IllegalArgumentException("WebApi: a path must look like '/todos/:id', got '" + path + "'")
     }
@@ -450,7 +512,7 @@ private:
         throw new IllegalArgumentException("WebApi: " + method + " " + path + " is already defined")
       }
     }
-    operations.add(new Operation(method, path, input, output))
+    operations.add(new Operation(method, path, query, input, output))
   }
 
   static def shared(response: Server.Response, origin: String): Server.Response =
@@ -458,7 +520,7 @@ private:
       .withHeader("Access-Control-Allow-Credentials", "true")
       .withHeader("Vary", "Origin")
 
-  static def isForeign(request: Server.Request, origin: String?): Boolean {
+  internal static def isForeign(request: Server.Request, origin: String?): Boolean {
     val site: String? = request.header("Sec-Fetch-Site")
     if site != null { return site != "same-origin" && site != "none" }
     if origin == null { return false }

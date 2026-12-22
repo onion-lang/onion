@@ -14,6 +14,7 @@ import {
   onion.compiler.generics.Erasure
   onion.compiler.toolbox.Paths
   onion.compiler.typing.ExtensionContainers
+  onion.compiler.typing.InPlaceSort
   onion.compiler.typing.OnionTypeNodes
   onion.compiler.typing.TypeAliasEntry
   onion.compiler.typing.TypeNameResolver
@@ -383,8 +384,9 @@ public:
   def boundChecksDeferred(): Boolean = current().deferringBoundChecks() > 0
   def deferBoundCheck(check: Runnable): void { current().deferredBoundChecks.add(check) }
 
-  def report(error: SemanticError, node: AST.Node, items: Object[]): void =
-    report(error, node.location(), items)
+  def report(error: SemanticError, node: AST.Node, items: Object[]): void {
+    if !cascadesFromCycle(error, items) { diagnostics.report(error, node.location(), items, InPlaceSort::note(node, items)) }
+  }
   def report(error: SemanticError, location: Location, items: Object[]): void {
     if !cascadesFromCycle(error, items) { diagnostics.report(error, location, items) }
   }

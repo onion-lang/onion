@@ -1095,10 +1095,10 @@ public:
 
   record EnumDeclaration(location: Location, modifiers: Int, name: String, paramsList: List[Argument], constantsList: List[EnumConstant],
       sectionsList: List[AccessSection], typeParametersList: List[TypeParameter], invariantsList: List[Expression],
-      historiesList: List[Expression]) conforms TypeDeclaration {
+      historiesList: List[Expression], shapesList: List[ShapeClause]) conforms TypeDeclaration {
   public:
     def components(): Object[] = AST::values(location(), modifiers(), name(), paramsList(), constantsList(), sectionsList(),
-        typeParametersList(), invariantsList(), historiesList())
+        typeParametersList(), invariantsList(), historiesList(), shapesList())
     def declaredName(): String? = name
   }
 }

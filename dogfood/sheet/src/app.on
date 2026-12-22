@@ -28,17 +28,14 @@ public:
 
     // One feed for all sheets. A room knows the pages that have it open, and what each receives.
     val lines = new java.util.concurrent.ConcurrentHashMap[WebApi.Listener[Event], (Event) -> void]()
-    api.events("/sheets/:id/events", Event::doc()) { req ->
-      room(req)
-      if !req.params().containsKey("page") { throw Server::failure(400, "which page is this?") }
-    }.onOpen { page ->
+    api.events("/sheets/:id/events", Event::doc(), Visitor::doc()) { req, visitor -> room(req) }.onOpen { page ->
       val line: (Event) -> void = (event) -> page.send(event)
       lines[page] = line
-      val asked = page.request().params()
-      room(page.request()).join(asked["page"], asked.get("name") ?: "", line)
+      val visitor = page.request().params(Visitor::doc())
+      room(page.request()).join(visitor.page(), visitor.name() ?: "", line)
     }.onClose { page ->
       val line = lines.remove(page)
-      if line != null { room(page.request()).leave(page.request().params()["page"], line) }
+      if line != null { room(page.request()).leave(page.request().params(Visitor::doc()).page(), line) }
     }
 
     api.post("/sheets/:id/edit").takes(Edit::doc()).runs { req, edit -> change(req) { room -> room.edit(edit) } }

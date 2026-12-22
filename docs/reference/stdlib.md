@@ -2688,7 +2688,7 @@ just saying "connection refused".
 
 ## Server
 
-An HTTP server, on the JDK's own implementation — no dependency.
+An HTTP/1.1 and WebSocket server, written in Onion — no dependency.
 
 ### Server::start
 
@@ -2758,6 +2758,7 @@ server.files("/assets", "public")      // GET /assets/app.css is public/app.css
 | `method()`, `path()` | the path is without the query string |
 | `param(name)` | what `:name` matched; an error if the route has no such name |
 | `longParam(name)` | the same as a `Long`; anything but a whole number is a 404 |
+| `params(shape)` | the query parameters as a record, by its `json` shape; what does not fit is a 422 |
 | `params()`, `query()` | the query parameters as a `Map`; the raw query string, `""` when absent |
 | `body()`, `bytes()` | the body as UTF-8 text, or as it was sent |
 | `header(name)`, `headers()` | one header or null; all of them as a `Map` |
@@ -2804,6 +2805,33 @@ val signedOut = Server::text("bye").withoutCookie("sid")
 - The value may be any text. What a cookie cannot hold is percent-encoded, and `req.cookie`
   decodes it.
 
+### WebSocket
+
+`server.webSocket(path) { socket -> ... }` routes a connection on which both sides send whenever
+they like:
+
+```onion
+server.webSocket("/rooms/:id") { socket ->
+  if !rooms.contains(socket.param("id")) { throw Server::failure(404, "no such room") }
+  socket.send("welcome")
+  socket.onText { text -> socket.send("you said " + text) }
+  socket.onClose { println("gone") }
+}
+```
+
+| Method | Does |
+|---|---|
+| `send(text)`, `send(bytes)` | sends a message and returns at once; a client too slow to keep up is disconnected |
+| `onText { text -> }`, `onBytes { bytes -> }` | runs for each message, one after another |
+| `onClose { }` | runs once, however the connection ended |
+| `close()`, `isOpen()` | ends it; whether it still takes messages |
+| `request()`, `param(name)` | the request that opened it |
+
+- The handler runs before the connection opens, and may refuse it by throwing `Server::failure`.
+- A page of another origin is refused with 403, since its browser would send the user's cookies along.
+- A message is at most as long as `maxBodySize` allows.
+- To push typed values to a page, use `events` of `WebApi`, which does all this for you.
+
 ### Filters
 
 `server.use { req, next -> ... next.handle(req) ... }` runs around every request. The first one
@@ -2823,7 +2851,9 @@ api.delete("/todos/:id").runs { req -> store.remove(req.longParam("id")) }
 | Method | Does |
 |---|---|
 | `get`, `post`, `put`, `patch`, `delete` | starts a route; `takes`, `returns` and `runs` finish it |
+| `query(shape)` | after `get(path)` and the like: hands the query parameters to the handler as a record |
 | `events(path, shape)` | a feed; `send(value)` pushes to every page listening, `listeners()` counts them. A trailing `{ req -> ... }` may refuse a listener by throwing |
+| `events(path, shape, query)` | the same, for pages that send typed query parameters; the check is `{ req, query -> ... }` |
 | `feed.send(value) { page -> ... }` | pushes only to the pages the condition picks, by `page.param("id")` for one |
 | `feed.onOpen { page -> ... }`, `feed.onClose { page -> ... }` | runs when a page starts to listen, and once it is gone; `page.send(value)` sends to that page only, `page.request()` is its request |
 | `typescript()`, `javascript()` | the browser's client, with and without types |

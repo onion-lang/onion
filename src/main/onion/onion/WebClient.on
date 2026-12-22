@@ -42,7 +42,9 @@ export function createClient(options/*: ClientOptions*/ = {})/*: Client*/ {
     });
     const query = new URLSearchParams();
     for (const [name, value] of Object.entries(init.query ?? {})) {
-      if (value !== undefined && value !== null) query.set(name, String(value));
+      for (const one of Array.isArray(value) ? value : [value]) {
+        if (one !== undefined && one !== null) query.append(name, String(one));
+      }
     }
     const text = query.toString();
     return base + PREFIX + filled + (text && "?" + text);
@@ -69,30 +71,57 @@ export function createClient(options/*: ClientOptions*/ = {})/*: Client*/ {
     patch: (path/*: string*/, init/*?: AnyInit*/) => call("PATCH", path, init),
     delete: (path/*: string*/, init/*?: AnyInit*/) => call("DELETE", path, init),
     subscribe: (path/*: string*/, listener/*: (value: any) => void*/, init/*: AnyInit & Watch*/ = {}) => {
-      let source/*: EventSource*/;
+      const url = address(path, init);
+      let close = () => {};
       let again/*: ReturnType<typeof setTimeout> | undefined*/;
       let wait = 1000;
+      let stopped = false;
+      let proven = false;
+      const opened = () => {
+        wait = 1000;
+        init.onOpen?.();
+      };
+      const lost = () => {
+        if (stopped) return;
+        again = setTimeout(connect, wait);
+        wait = Math.min(wait * 2, 30000);
+        init.onLost?.();
+      };
+      // A browser opens only six streams to a server over plain HTTP, all its tabs together, but
+      // far more WebSockets.
       const connect = () => {
-        source = new EventSource(address(path, init), { withCredentials: base !== "" });
+        const socket = new WebSocket(new URL(url, globalThis.location?.href).href.replace(/^http/, "ws"));
+        const late = setTimeout(() => socket.close(), 5000);
+        socket.onopen = () => {
+          clearTimeout(late);
+          proven = true;
+          opened();
+        };
+        socket.onmessage = (event) => { if (!stopped) listener(JSON.parse(event.data)); };
+        socket.onclose = () => {
+          clearTimeout(late);
+          // Some proxies let no WebSocket through.
+          if (proven) lost();
+          else if (!stopped) stream();
+        };
+        close = () => socket.close();
+      };
+      const stream = () => {
+        const source = new EventSource(url, { withCredentials: base !== "" });
         source.onmessage = (event) => listener(JSON.parse(event.data));
-        source.onopen = () => {
-          wait = 1000;
-          init.onOpen?.();
-        };
+        source.onopen = opened;
         source.onerror = () => {
-          // The browser tries again after a break, but gives up on an error status, which a
-          // proxy sends while the server restarts.
-          if (source.readyState === EventSource.CLOSED) {
-            again = setTimeout(connect, wait);
-            wait = Math.min(wait * 2, 30000);
-          }
-          init.onLost?.();
+          // The browser tries again after a break, but gives up on an error status.
+          if (source.readyState === EventSource.CLOSED) lost();
+          else init.onLost?.();
         };
+        close = () => source.close();
       };
       connect();
       return () => {
+        stopped = true;
         clearTimeout(again);
-        source.close();
+        close();
       };
     },
   };
@@ -106,16 +135,18 @@ export const api = createClient();
 type Names<P extends string> =
   P extends `${string}/:${infer N}/${infer R}` ? N | Names<`/${R}`> :
   P extends `${string}/:${infer N}` ? N : never;
-type Query = Record<string, string | number | boolean | null | undefined>;
+type Value = string | number | boolean | null | undefined;
+type Query = Record<string, Value | readonly Value[]>;
 type Init<P extends string, R> =
-  { query?: Query; signal?: AbortSignal } &
+  { signal?: AbortSignal } &
+  (R extends { query: infer Q } ? ({} extends Q ? { query?: Q } : { query: Q }) : { query?: Query }) &
   ([Names<P>] extends [never] ? { params?: undefined } : { params: Record<Names<P>, string | number> }) &
   (R extends { input: infer I } ? { body: I } : { body?: undefined });
 type Args<I> = {} extends I ? [init?: I] : [init: I];
 type Output<R> = R extends { output: infer O } ? O : void;
 type Call<M> = <P extends keyof M & string>(path: P, ...args: Args<Init<P, M[P]>>) => Promise<Output<M[P]>>;
 type Watch = { onOpen?: () => void; onLost?: () => void };
-type AnyInit = { query?: Query; signal?: AbortSignal; params?: Record<string, string | number>; body?: unknown };
+type AnyInit = { query?: unknown; signal?: AbortSignal; params?: Record<string, string | number>; body?: unknown };
 
 export interface ClientOptions {
   baseUrl?: string;
@@ -129,14 +160,14 @@ export interface Client {
   patch: Call<Routes["patch"]>;
   delete: Call<Routes["delete"]>;
   /**
-   * Listens to a feed; the result stops it. The browser reconnects by itself after a break
+   * Listens to a feed; the result stops it. It connects again after a break
    * and calls `onOpen` each time, which is the moment to load the current state. `onLost` is
    * called when the connection breaks, and again for each attempt that fails.
    */
   subscribe<P extends keyof Routes["events"] & string>(
     path: P,
     listener: (value: Output<Routes["events"][P]>) => void,
-    ...args: Args<Init<P, {}> & Watch>
+    ...args: Args<Init<P, Routes["events"][P]> & Watch>
   ): () => void;
 }
 """
@@ -162,6 +193,8 @@ export interface Client {
       foreach op: WebApi.Operation in operations {
         if op.method != method { continue }
         val parts = new java.util.ArrayList[String]()
+        val query = op.query
+        if query != null { parts.add("query: " + typeOf(query as Shape[Object])) }
         val input = op.input
         val output = op.output
         if input != null { parts.add("input: " + typeOf(input as Shape[Object])) }
@@ -183,30 +216,47 @@ private:
   /** The name of a record's type, declaring it on the way, or `T[]` for a list. */
   def typeOf(shape: Shape[Object]): String {
     if (shape as Object) is JsonListShape { return typeOf(((shape as Object) as JsonListShape[Object]).element) + "[]" }
+    if (shape as Object) is UnionShape { return unionOf((shape as Object) as UnionShape[Object]) }
     if !((shape as Object) is MappedShape) { return "unknown" }
     val shown = (shape as Object) as MappedShape[Object]
     val known: String? = names.get(shown.typeKey())
     if known != null { return known }
-    val wanted = shown.typeName()
-    var name = wanted
-    // A record must not hide one of the names this module declares or relies on.
-    var n = 2
-    while declarations.containsKey(name) || RESERVED.contains(name) {
-      name = wanted + n
-      n++
-    }
-    // Named before its fields are read, for a record that contains itself.
-    names.put(shown.typeKey(), name)
-    declarations.put(name, "")
+    val name = declared(shown.typeKey(), shown.typeName())
     val out = new StringBuilder("export interface " + name + " {\n")
     foreach field in shown.typeFields((inner: Shape[Object]) -> typeOf(inner)) { out.append("  " + field + ";\n") }
     declarations.put(name, out.append("}\n").toString())
     return name
   }
 
+  /** The name of an enum's type, a union of its cases. */
+  def unionOf(shown: UnionShape[Object]): String {
+    val known: String? = names.get(shown.typeKey())
+    if known != null { return known }
+    val name = declared(shown.typeKey(), shown.typeName())
+    val cases = shown.typeCases((inner: Shape[Object]) -> typeOf(inner))
+    declarations.put(name, "export type " + name + " =\n  | " + cases.join("\n  | ") + ";\n")
+    return name
+  }
+
+  /**
+   * Picks a type's name: it must not hide one this module declares or relies on. It is taken
+   * before the fields are read, for a type that contains itself.
+   */
+  def declared(key: Object, wanted: String): String {
+    var name = wanted
+    var n = 2
+    while declarations.containsKey(name) || RESERVED.contains(name) {
+      name = wanted + n
+      n++
+    }
+    names.put(key, name)
+    declarations.put(name, "")
+    return name
+  }
+
   static val RESERVED: List[String] = [
-    "ApiError", "Args", "AnyInit", "Call", "Client", "ClientOptions", "Init", "Names", "Output", "Query", "Routes", "Watch",
+    "ApiError", "Args", "AnyInit", "Call", "Client", "ClientOptions", "Init", "Names", "Output", "Query", "Routes", "Value", "Watch",
     "AbortSignal", "Error", "EventSource", "JSON", "Object", "Promise", "Record", "RequestInit", "ReturnType", "String", "TypeError",
-    "URLSearchParams"
+    "URL", "URLSearchParams", "WebSocket"
   ]
 }

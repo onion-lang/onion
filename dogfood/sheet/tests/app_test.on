@@ -64,22 +64,22 @@ public:
       val two = store.add("Two").id()
       val ann = new Page(server.port(), one, "ann").open()
       val far = new Page(server.port(), two, "far").open()
-      assertEquals(ann.next { event -> event.welcome() != null }.welcome()?.title(), "One")
-      far.next { event -> event.welcome() != null }
+      assertEquals((ann.next { event -> event is Welcome } as Welcome).title(), "One")
+      far.next { event -> event is Welcome }
       val bob = new Page(server.port(), one, "bob").open()
-      ann.next { event -> event.person()?.name() == "bob" }
+      ann.next { event -> event is Present && event.person().name() == "bob" }
 
       val edit = (text: String) -> "{\"page\":\"ann\",\"revision\":0,\"cells\":[{\"row\":0,\"column\":0,\"text\":\"" + text + "\"}]}"
       assertEquals(post("/" + one + "/edit", edit("=6*7")).status(), 204)
-      assertEquals(bob.next { event -> event.cells() != null }.cells()!!.first().shown(), "42")
+      assertEquals((bob.next { event -> event is Changed } as Changed).cells().first().shown(), "42")
       assertEquals(Http::get(base + "/" + one + "/csv").trim(), "42")
 
       // The first change that the other sheet hears of is its own.
       assertEquals(post("/" + two + "/edit", edit("far").replace("ann", "far")).status(), 204)
-      assertEquals(far.next { event -> event.cells() != null }.cells()!!.first().text(), "far")
+      assertEquals((far.next { event -> event is Changed } as Changed).cells().first().text(), "far")
 
       bob.close()
-      assert(ann.next { event -> event.left() != null }.left() != null)
+      assert(ann.next { event -> event is Left } is Left)
       ann.close()
       far.close()
     }

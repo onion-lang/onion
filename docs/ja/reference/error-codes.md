@@ -1662,6 +1662,27 @@ public:
 対処: 定数は `static def` にしてください（`static def pi(): Double = 3.14`）。ケースごとの
 値はケース自身のフィールドにしてください。
 
+### `E0122` — enum が持てない shape 句
+
+`case` ケースを持つ enum は `json` の shape を持てます。ケースの名前はキー `type` に入ります。
+次のものは、この形では表せません。
+
+- `shape doc = yaml` や `shape line = re"..."` のような、ほかの形式
+- `case` ケースのない enum
+- 型パラメータを持つ enum
+- `type` という名前のフィールドを持つケース
+
+```onion
+enum Event {
+  shape doc = yaml
+  case Closed(reason: String)
+}
+// E0122: enum Event can only have a json shape ...
+```
+
+対処: `shape doc = json` と書いてください。定数だけの enum は `String` として読み、
+`Color::valueOf(name)` で変換してください。`type` というフィールドは名前を変えてください。
+
 ### `E0099` — 型パラメータを持つ通常の enum
 
 `case` ケースを持たない通常の enum が型パラメータを宣言しています。通常の
@@ -2237,6 +2258,7 @@ Test.on:2:10: Syntax error. Encountered "{", but expecting ";"
 | `E0119` | `sum` needs a `Numeric` instance for the element type: Int, Long, Double, Float, BigInteger and BigDecimal work; write `xs.sumBy { x -> x.doubleValue() }` for others |
 | `E0120` | annotation …: unknown target, unknown retention, a component type, or a default that is not allowed |
 | `E0121` | enum … has `case` cases, so its body can declare only methods |
+| `E0122` | enum … can only have a json shape |
 
 ## 関連項目
 

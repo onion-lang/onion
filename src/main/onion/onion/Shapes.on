@@ -72,6 +72,17 @@ public:
     new MappedShape[T](MappedShape::JSON, names, tags, nested, build, explode)
 
   /**
+   * A shape over a JSON document that is one of several, told apart by its key `type`.
+   *
+   * - `name`: what the whole is called
+   * - `tags`: the value of `type` for each
+   * - `classes`: the class of each one's values
+   * - `shapes`: for each, a `() -> Object` returning its `json` shape, called on first use
+   */
+  static def union[T](name: String, tags: List[String], classes: List[Object], shapes: List[Object]): Shape[T] =
+    new UnionShape[T](name, tags, classes, shapes)
+
+  /**
    * A lossless shape over a commented `key = value` config document. Unlike `json` and
    * `yaml` this one also supports `Shape.parseLossless` and `Shape.printLossless`:
    * comments, blank lines, spacing, key order, unknown keys and unchanged values'

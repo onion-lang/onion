@@ -195,7 +195,7 @@ Onionコンパイラは、古典的なコンパイラアーキテクチャに従
 - `Archive` - Zip/gzipの作成と展開
 - `Concurrent` - スレッドプール、カウンタ、ロック、チャネル
 - `Net` - TCPソケット (connect, listen)
-- `Server` - 最小限のHTTPサーバー (ルーティング、リクエスト/レスポンス)
+- `Server` - HTTPサーバー (ルーティング、リクエスト/レスポンス、`webSocket(path) { socket -> }`、`req.params(shape)`でクエリをrecordとして読む)
 - `WebApi` - SPA向けの型付きJSON API（recordからTypeScriptクライアントを生成）
 - `Sessions` - Cookieによるログイン状態の管理
 - `RateLimit` - キーごとの試行回数の制限
@@ -623,6 +623,7 @@ try {
 | レコードから手でパーサーを書く | `record R(...) from re"..."` - `R::parse(s): R?`（アンカー一致、非マッチ/変換失敗はnull）と `R::parseAll(text): List` を合成する。`from` は `conforms` より前に書く |
 | `null` ではなく失敗理由すべてが欲しい、あるいはレコード1つに複数の境界を名付けたい？ | `record R(...) { shape name = re"..." }` - `R::name(): onion.Shape[R]` を合成する。`.parse(s)` は `Outcome[R]`（値、またはそれが得られなかった全理由を `Defect` として保持する）を返し、可逆な場合は `.print(v)` で書き戻せる。`shape` 節はレコード1つに複数付けられる（正規表現以外に `shape name = json`/`config` という書式指定も可）。`from re"..."` と共存できる |
 | `shape doc = json` のレコードにリストや入れ子のオブジェクトを持たせたい？ / LLM の構造化出力用の JSON Schema が欲しい？ | `record S(tags: List[String], owner: Action, acts: List[Action], note: String?) { shape doc = json }` - json shape （json だけ。正規表現/yaml/config はスカラーのままで、それ以外は句を名指しする E0061）はスカラーの `List[S]`、自身の json shape を宣言したレコード `R`（その最初の json shape で読む）、`List[R]`、`T?`（キーの欠落または null）も読む。欠陥は `acts[2].owner` のようなパスを持つ。`S::doc().jsonSchema()` は JSON Schema のテキストを返し（閉じたオブジェクト、`required` は null 非許容の成分）、`hasJsonSchema()` が true になるのは json shape だけ |
+| いくつかのうちの1つであるJSON（タグ付きunion）？ | `enum Event { shape doc = json; case Renamed(title: String); case Closed }` - `{"type":"Renamed","title":"..."}`。句は最初の`case`の前に書く。`json`だけ（それ以外はE0122）で、ジェネリックなenumや`case`のないenumには書けない。レコードのjson shapeの成分にもなる。`api.typescript()`はunion、`jsonSchema()`は`anyOf`を出す |
 | レコードを手でシリアライズ（JSON/YAML） | `record R(...) derive!(Json, Yaml)` - 共通の `toMap`/`fromMap` を介して `R::fromJson`/`toJson`/`fromYaml`/`toYaml` をマクロ生成する。スカラー型のコンポーネントのみ（それ以外はE0062）、未知のマーカーはE0063。`from re"..."` と共存できる |
 | 別スイートでレコードをテストする | `record R(...) { law name(p: T) { boolExpr } example { boolExpr } }` - `law`/`example`/`shape` 節はレコードの波括弧本体の中にメソッドと並べて書く（節の後の `;` は構文エラー）。コンパイラがビルド時に実行する。偽の `example` はE0065、反証された `law` はE0064（反例付き）になる。`parse∘format==id` のような性質を機械的に検証できる |
 

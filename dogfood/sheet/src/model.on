@@ -34,19 +34,21 @@ record Fill(page: String, revision: Long, source: Area, target: Area) { shape do
 record Step(page: String) { shape doc = json }
 record Here(page: String, revision: Long, name: String, selected: Area, typing: String?) { shape doc = json }
 
+/** How a page opens a sheet: its key, and the name its user goes by. */
+record Visitor(page: String, name: String?) { shape doc = json }
+
 // What a page receives.
 
 record CellView(row: Int, column: Int, text: String, shown: String, kind: String) { shape doc = json }
 record Person(number: Int, name: String, selected: Area, typing: String?) { shape doc = json }
-record Welcome(title: String, rows: Int, columns: Int, you: Int, cells: List[CellView], people: List[Person]) {
-  shape doc = json
-}
 
-/**
- * Everything pushed to a page. Only the parts that matter are there.
- *
- * A JSON shape has no "one of these", so the kinds of event share one record of optional parts.
- */
-record Event(revision: Long, welcome: Welcome?, moved: Move?, cells: List[CellView]?, person: Person?, left: Int?) {
+/** Everything pushed to a page. */
+enum Event {
   shape doc = json
+  /** The whole sheet, for a page that opens it. */
+  case Welcome(revision: Long, title: String, rows: Int, columns: Int, you: Int, cells: List[CellView], people: List[Person])
+  /** Rows or columns moved, or texts changed, or both. */
+  case Changed(revision: Long, moved: Move?, cells: List[CellView])
+  case Present(person: Person)
+  case Left(number: Int)
 }

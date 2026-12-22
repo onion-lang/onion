@@ -86,9 +86,31 @@ server.await()
 | `.runs { ... }` | 本文なしの 204 を返します |
 
 - shape は JSON の shape です。record に `shape doc = json` と書きます。`Todo::doc().list()` はその配列です。
+- `case` つきの enum も shape を持てます。クライアントでは `type` で見分ける union になります（[shape](shapes.md#one-of-several)）。
 - `req.longParam("id")` はパスから id を読みます。数値でなければ 404 です。
 - `req.setCookie(Server::cookie("sid", token))` はレスポンスに Cookie を付けます。
 - `server.get(...)` のようにサーバへ直接追加したルートも、API と並べて使えます。
+
+## クエリパラメータ
+
+本文と同じように、record で読みます。
+
+```onion
+record Search(text: String, page: Int?, tags: List[String]) { shape doc = json }
+
+api.get("/todos").query(Search::doc()).returns(Todo::doc().list()) { req, search ->
+  store.find(search.text(), search.page() ?: 1, search.tags())
+}
+```
+
+```javascript
+await api.get("/todos", { query: { text: "milk", tags: ["home", "today"] } });
+```
+
+- フィールドに使えるのは、スカラーとそのリストです。リストは `?tags=a&tags=b` のように、同じ名前を繰り返したものです。
+- `T?` は省略できます。省略したリストは空になります。
+- 合わないものがあれば 422 です。誤ったパラメータはすべて名前つきで返ります。
+- ほかのルートでは、`req.params(Search::doc())` が同じ record を読みます。
 
 ## エラー
 
@@ -200,7 +222,7 @@ Onion の record でフィールド名を変えてファイルを書き直すと
 コンパイラがすべて挙げます。
 
 - **開発中**は Vite に画面を配信させ、API の呼び出しを転送します。`vite.config.ts` に
-  `server: { proxy: { "/api": "http://localhost:8080" } }` と書きます。
+  `server: { proxy: { "/api": { target: "http://localhost:8080", ws: true } } }` と書きます。
 - `npm create vite@latest web -- --template react-ts` の後、Vite に必要な変更はこのプロキシの 1 行だけです。
   Cookie もサーバから送る変更も通ります。
 - **本番**ではビルド結果を配信します。`server.spa("web/dist")` です。
@@ -223,18 +245,21 @@ changes.send(todo)               // 聞いているすべてのページへ
 
 誰が聞けるかは検査で決めます。`api.events("/changes", Todo::doc()) { req -> logins.require(req) }`
 
+クエリも型つきで受け取れます。`api.events("/changes", Todo::doc(), Search::doc()) { req, search -> ... }`
+
 ```javascript
 const stop = api.subscribe("/changes", (todo) => show(todo), {
   onOpen: async () => showAll(await api.get("/todos")),
 });
 ```
 
-- Server-Sent Events を使います。切断されると、ブラウザが自動でつなぎ直します。
+- WebSocket を使うので、アプリをいくつのタブで開いても動きます。切断されると、クライアントがつなぎ直します。
+- プロキシが WebSocket を通さない環境では、代わりに Server-Sent Events を使います。その場合、暗号化なしの
+  HTTP では、ブラウザは 1 つのサーバーに全タブ合計で 6 本までしか接続しません。プロキシで WebSocket を通すか、
+  HTTP/2 を使ってください。
 - 切断中に送った値は再送しません。`onOpen` で現在の状態を読み込んでください。
 - 受信が追いつかないページは切断します。ほかのページを待たせることはありません。
 - 接続が切れると `onLost` が呼ばれます。利用者に知らせるために使います。
-- **暗号化なしの HTTP では、ブラウザは 1 つのサーバーに 6 本までしか接続しません。** 全タブの合計で、
-  フィードは 1 つにつき 1 本を使い続けます。HTTP/2 を話すプロキシを置けば、この制限はなくなります。
 
 ### 部屋と、そこにいる人
 
@@ -250,10 +275,26 @@ changes.send(change) { page -> page.param("id") == room }
 - `onOpen` は切断から戻るたびに動きます。ここで状態を送れば、ページは別のリクエストを出さずに済みます。
 - 変更を取りこぼさないためには、`onOpen` の中と、変更して送る場所とで、同じロックを取ってください。
 - `page.request()` は、ページが接続に使ったリクエストです。Cookie やクエリを読めます。
-- ページが閉じられたことには、10 秒ほどで気づきます。
+- ページが閉じられたことには、すぐに気づきます。ネットワークが切れた場合は 30 秒以内に気づきます。
 
 多人数で同時に編集する表計算
 [`dogfood/sheet`](https://github.com/onion-lang/onion/tree/main/dogfood/sheet) は、この機能で作っています。
+
+### 画面からのメッセージ
+
+画面から送るときは `api.post` を使います。内容が検査され、返事も届きます。ゲームや既存のクライアントのように
+独自のプロトコルが要るときは、WebSocket をそのまま使えます。
+
+```onion
+server.webSocket("/rooms/:id") { socket ->
+  val room = rooms.find(socket.param("id"))
+  room.add(socket)
+  socket.onText { text -> room.tell(text) }
+  socket.onClose { room.remove(socket) }
+}
+```
+
+詳しくは[標準ライブラリ](../reference/stdlib.md#server)の `Server` にあります。
 
 ## フィルタ
 

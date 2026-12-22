@@ -86,9 +86,31 @@ A route starts with its method and path, then says what it reads and answers:
 | `.runs { ... }` | 204 with no body |
 
 - Shapes are JSON shapes: `shape doc = json` in a record. `Todo::doc().list()` is an array of them.
+- An enum with `case`s can have one too. The client gets a union, told apart by `type` ([shapes](shapes.md#one-of-several)).
 - `req.longParam("id")` reads an id from the path. Text that is not a number is a 404.
 - `req.setCookie(Server::cookie("sid", token))` sets a cookie on the answer.
 - Routes added directly to the server, such as `server.get(...)`, work beside the API.
+
+## Query parameters
+
+A record reads them, as one reads a body:
+
+```onion
+record Search(text: String, page: Int?, tags: List[String]) { shape doc = json }
+
+api.get("/todos").query(Search::doc()).returns(Todo::doc().list()) { req, search ->
+  store.find(search.text(), search.page() ?: 1, search.tags())
+}
+```
+
+```javascript
+await api.get("/todos", { query: { text: "milk", tags: ["home", "today"] } });
+```
+
+- The fields are scalars, or lists of them. A list is a name that stands several times: `?tags=a&tags=b`.
+- `T?` may be left out. A list that is left out is empty.
+- What does not fit is a 422 that names each wrong parameter.
+- In any other route, `req.params(Search::doc())` reads the same record.
 
 ## Errors
 
@@ -199,7 +221,7 @@ Rename a field in the Onion record, write the file again, and the TypeScript com
 every place in the page to change.
 
 - **In development**, let Vite serve the page and pass API calls on:
-  `server: { proxy: { "/api": "http://localhost:8080" } }` in `vite.config.ts`.
+  `server: { proxy: { "/api": { target: "http://localhost:8080", ws: true } } }` in `vite.config.ts`.
 - After `npm create vite@latest web -- --template react-ts`, that proxy line is the only change
   Vite needs. Cookies and pushed changes pass through it.
 - **In production**, serve what it built: `server.spa("web/dist")`.
@@ -221,6 +243,7 @@ changes.send(todo)               // to every page listening
 ```
 
 A check decides who may listen: `api.events("/changes", Todo::doc()) { req -> logins.require(req) }`.
+With a query, the check receives it: `api.events("/changes", Todo::doc(), Search::doc()) { req, search -> ... }`.
 
 ```javascript
 const stop = api.subscribe("/changes", (todo) => show(todo), {
@@ -228,12 +251,13 @@ const stop = api.subscribe("/changes", (todo) => show(todo), {
 });
 ```
 
-- It uses server-sent events. The browser reconnects by itself after a break.
+- It uses a WebSocket, so an app may be open in any number of tabs. The client connects again after a break.
+- Where a proxy lets no WebSocket through, the client uses server-sent events instead. Then a browser
+  opens at most six connections to one server over plain HTTP, all tabs together. Let WebSockets
+  through the proxy, or have it speak HTTP/2.
 - What was sent during a break is not sent again. Load the current state in `onOpen`.
 - A page too slow to keep up is disconnected, and never holds up the others.
 - `onLost` is called when the connection breaks, to tell the user.
-- **A browser opens at most six connections to one server over plain HTTP**, all tabs together, and
-  each feed keeps one. A proxy that speaks HTTP/2 lifts the limit.
 
 ### Rooms, and who is there
 
@@ -249,10 +273,26 @@ changes.send(change) { page -> page.param("id") == room }
 - `onOpen` also runs after each break, so a page that receives its state there needs no other request.
 - To lose no change, hold the same lock in `onOpen` and where changes are made and sent.
 - `page.request()` is the request the page listens with, for its cookies or its query.
-- A page that was closed is noticed within about ten seconds.
+- A page that was closed is noticed at once. One whose network broke is noticed within half a minute.
 
 [`dogfood/sheet`](https://github.com/onion-lang/onion/tree/main/dogfood/sheet), a spreadsheet that
 many people edit at once, is built on this.
+
+### Messages from the page
+
+A page sends with `api.post`, which is checked and answered. For a protocol of your own, such as a
+game's or an existing client's, there is the bare WebSocket:
+
+```onion
+server.webSocket("/rooms/:id") { socket ->
+  val room = rooms.find(socket.param("id"))
+  room.add(socket)
+  socket.onText { text -> room.tell(text) }
+  socket.onClose { room.remove(socket) }
+}
+```
+
+`Server` in the [standard library](../reference/stdlib.md#server) has the details.
 
 ## Filters
 

@@ -1570,17 +1570,8 @@ private:
         } else if !sectioned && (isMemberStart(kind(1)) || nestedTypeStart()) {
           // Before the first `public:` a member is private, as in a class.
           sections.add(defaultSection())
-        } else if kind(1) == K::ID && image(1) == "shape" && kind(2) == K::ID {
-          next()
-          val st = expect(K::ID)
-          expect(K::ASSIGN)
-          if kind(1) == K::RE_STRING {
-            val srt = next()
-            shapes.add(AST::regexShapeClause(p(st), c(st), srt.image.substring(3, srt.image.length() - 1)))
-          } else {
-            val srt = expect(K::ID)
-            shapes.add(AST::formatShapeClause(p(st), c(st), c(srt)))
-          }
+        } else if shapeClauseAhead() {
+          shapes.add(shapeClause())
         } else {
           going = false
         }
@@ -1704,6 +1695,21 @@ private:
       invariantClauses, historyClauses, null)
   }
 
+  def shapeClauseAhead(): Boolean = kind(1) == K::ID && image(1) == "shape" && kind(2) == K::ID
+
+  /** `shape doc = json` or `shape line = re"..."`. */
+  def shapeClause(): AST.ShapeClause {
+    next()
+    val st = expect(K::ID)
+    expect(K::ASSIGN)
+    if kind(1) == K::RE_STRING {
+      val srt = next()
+      return AST::regexShapeClause(p(st), c(st), srt.image.substring(3, srt.image.length() - 1))
+    }
+    val srt = expect(K::ID)
+    return AST::formatShapeClause(p(st), c(st), c(srt))
+  }
+
   def enumDecl(mset: Int): AST.EnumDeclaration {
     val start = expect(K::K_ENUM)
     val name = id()
@@ -1713,7 +1719,12 @@ private:
     expect(K::LBRACE)
     val constants = new ArrayList[AST.EnumConstant]()
     val sections = new ArrayList[AST.AccessSection]()
+    val shapes = new ArrayList[AST.ShapeClause]()
     beginTypeClauses()
+    while shapeClauseAhead() {
+      shapes.add(shapeClause())
+      accept(K::SEMI)
+    }
     if la("case") {
       while la("case") {
         constants.add(enumCaseConstant())
@@ -1735,7 +1746,7 @@ private:
     accept(K::SEMI)
     popTypeHost()
     return new AST.EnumDeclaration(p(start), mset, c(name), params, constants, sections, tparams,
-      invariantClauses, historyClauses)
+      invariantClauses, historyClauses, shapes)
   }
 
   def enumCaseConstant(): AST.EnumConstant {

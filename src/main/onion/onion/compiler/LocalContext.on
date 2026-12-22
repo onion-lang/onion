@@ -332,7 +332,9 @@ public:
     return if fixed != null { fixed } else { binding.tp() }
   }
 
-  def getFieldNarrowing(name: String): TypedAST.Type? = stable.get(name)
+  def getFieldNarrowing(name: String): TypedAST.Type? = stable.get(fieldFact(name))
+  /** What the facts about a field go by, so that a local of the same name has its own. */
+  static def fieldFact(name: String): String = "this." + name
   def getFlowNarrowing(name: String): TypedAST.Type? = flow.get(name)
   def flowNarrowedNames(): Set[String] = flow.keySet()
   def addNarrowing(name: String, tp: TypedAST.Type): void { stable.put(name, tp) }

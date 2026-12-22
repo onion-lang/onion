@@ -453,7 +453,7 @@ final class OnionOutlinePass {
   }
 
   /**
-   * A record a json shape can nest: it declares a json shape of its own (and so gets the
+   * A record or an enum a json shape can nest: it declares a json shape of its own (and so gets the
    * hidden `onion$$jsonShape()`), and has no type parameters. A record of this run is judged
    * by its declaration; a class from the classpath by the hidden method itself.
    */
@@ -461,9 +461,15 @@ final class OnionOutlinePass {
     val host = run.host
     if ct is TypedAST.ClassDefinition {
       val ast: Object = host.astOf(ct as TypedAST.ClassDefinition)
+      if ast is AST.InterfaceDeclaration { // an enum with `case`s, by now
+        foreach m in (ast as AST.InterfaceDeclaration).methodsList() {
+          if m.name() == host.hiddenShapeMethod() { return true }
+        }
+        return false
+      }
       if !(ast is AST.RecordDeclaration) { return false }
       val rd = ast as AST.RecordDeclaration
-      return rd.typeParametersList().isEmpty() && !rd.argsList().isEmpty() && host.hasJsonClause(rd)
+      return rd.typeParametersList().isEmpty() && host.hasJsonClause(rd)
     }
     foreach m in host.methodsOf(ct, host.hiddenShapeMethod()) {
       if Modifier::isStatic(m.modifier()) && m.arguments().length == 0 { return true }
@@ -683,7 +689,8 @@ final class OnionOutlinePass {
     }
     foreach m in checkMethods { processMethod(run, m, false) }
     val count = if args.size < argTypes.length { args.size } else { argTypes.length }
-    if (hasFrom || hasData || hasShapes) && !args.isEmpty() {
+    // A record without components derives nothing, except from a json shape: `{}`.
+    if (hasFrom || hasData || hasShapes) && (!args.isEmpty() || !derivedMethods.isEmpty()) {
       var unsupportedFrom = 0
       if hasFrom {
         for var i: Int = 0; i < count; i++ {

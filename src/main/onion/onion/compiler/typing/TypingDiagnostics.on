@@ -33,10 +33,10 @@ public:
     }
   }
 
-  def report(error: SemanticError, location: Location, items: Object[]): void {
+  def report(error: SemanticError, location: Location, items: Object[], note: String? = null): void {
     if !enabled() { suppressed++; return }
     reporter().setSourceFile(file())
-    reporter().report(error, location, items)
+    reporter().report(error, location, items, note)
   }
 
   /** A later pass may report a problem against a different source file (#2781). */

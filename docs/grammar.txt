@@ -51,7 +51,7 @@ record_decl           ::= modifiers 'record' id type_params? '(' args? ')' ['fro
                          -- 'shape' clauses and contract clauses may stand between the members
 enum_decl             ::= modifiers 'enum' id type_params? ['(' args? ')']
                          '{' (enum_constant (',' enum_constant)* ','? default_section?
-                         | ('case' id ['(' args? ')'] ';'?)+) access_section* '}'
+                         | (shape_clause ';'?)* ('case' id ['(' args? ')'] ';'?)+) access_section* '}'
 enum_constant         ::= id ['(' terms? ')']
 
 default_section       ::= (modifiers? (member_decl | nested_type_decl))*

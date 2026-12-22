@@ -6,6 +6,7 @@ import {
   java.util.HashSet
   java.util.function.Predicate
   onion.compiler.exceptions.CompilationException
+  onion.compiler.toolbox.Systems
 }
 
 interface SemanticMessageText {
@@ -132,13 +133,17 @@ public:
 
   def this(threshold: Int) { this.threshold = threshold }
 
-  def report(error: SemanticError, position: Location?, items: Object[]): void {
+  def report(error: SemanticError, position: Location?, items: Object[]): void { report(error, position, items, null) }
+
+  /** `note` is one more line under the message, for a hint that the items cannot give. */
+  def report(error: SemanticError, position: Location?, items: Object[], note: String?): void {
     // An arity mismatch is independent of which overload was tried.
     if error == SemanticError::LAMBDA_ARITY_MISMATCH && position != null &&
        !arityMismatches.add(new Site(file, position)) { return }
     if error == SemanticError::AMBIGUOUS_METHOD { noteAmbiguity(position, items) }
 
-    val message = messages.render(error, items)
+    val rendered = messages.render(error, items)
+    val message = if note == null { rendered } else { rendered + Systems::lineSeparator() + "  " + note }
     if !duplicate(position, message) {
       val ctx: CompilationContext? = if context == CompilationContext::empty() { null } else { context }
       problems.add(new CompileError(file, position, message, error.errorCode(), ctx))

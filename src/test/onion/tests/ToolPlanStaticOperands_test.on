@@ -151,6 +151,19 @@ tool digest(): Int
       assert(!out.contains(Unknown), out)
     }
 
+    test("reads the command name through Proc::command and its steps") {
+      val captured = helper.captureScript("""tool go(): Int
+  requires { exec, console }
+{
+  val sort = Proc::command("sort", "-r").input("a").timeoutSeconds(5)
+  IO::println(sort.run())
+  return 0
+}
+""", "None", ["--plan"])
+      helper.assertSuccess(0, captured.result())
+      assert(operands(captured.output(), "exec") == ["sort"], captured.output())
+    }
+
     test("leaves an Http::request whose URL is a parameter unresolved") {
       val captured = helper.captureScript("""tool hit(url: String): Int
   requires { net, console }

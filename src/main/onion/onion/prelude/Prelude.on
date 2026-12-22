@@ -398,3 +398,32 @@ extension Short[] {
     return out
   }
 }
+
+// Arithmetic on decimals and big integers: `price * 3 + tax`. `/` on decimals keeps 34
+// significant digits, rounding half to even; `divide(other, 2, RoundingMode::HALF_UP)`
+// chooses. There is no Double overload: a Double has already lost the exact value.
+extension java.math.BigDecimal {
+  def plus(other: java.math.BigDecimal): java.math.BigDecimal = this.add(other)
+  def plus(other: Long): java.math.BigDecimal = this.add(java.math.BigDecimal::valueOf(other))
+  def minus(other: java.math.BigDecimal): java.math.BigDecimal = this.subtract(other)
+  def minus(other: Long): java.math.BigDecimal = this.subtract(java.math.BigDecimal::valueOf(other))
+  def times(other: java.math.BigDecimal): java.math.BigDecimal = this.multiply(other)
+  def times(other: Long): java.math.BigDecimal = this.multiply(java.math.BigDecimal::valueOf(other))
+  def div(other: java.math.BigDecimal): java.math.BigDecimal = this.divide(other, java.math.MathContext::DECIMAL128)
+  def div(other: Long): java.math.BigDecimal = this.divide(java.math.BigDecimal::valueOf(other), java.math.MathContext::DECIMAL128)
+  def rem(other: java.math.BigDecimal): java.math.BigDecimal = this.remainder(other)
+  def rem(other: Long): java.math.BigDecimal = this.remainder(java.math.BigDecimal::valueOf(other))
+}
+
+extension java.math.BigInteger {
+  def plus(other: java.math.BigInteger): java.math.BigInteger = this.add(other)
+  def plus(other: Long): java.math.BigInteger = this.add(java.math.BigInteger::valueOf(other))
+  def minus(other: java.math.BigInteger): java.math.BigInteger = this.subtract(other)
+  def minus(other: Long): java.math.BigInteger = this.subtract(java.math.BigInteger::valueOf(other))
+  def times(other: java.math.BigInteger): java.math.BigInteger = this.multiply(other)
+  def times(other: Long): java.math.BigInteger = this.multiply(java.math.BigInteger::valueOf(other))
+  def div(other: java.math.BigInteger): java.math.BigInteger = this.divide(other)
+  def div(other: Long): java.math.BigInteger = this.divide(java.math.BigInteger::valueOf(other))
+  def rem(other: java.math.BigInteger): java.math.BigInteger = this.remainder(other)
+  def rem(other: Long): java.math.BigInteger = this.remainder(java.math.BigInteger::valueOf(other))
+}

@@ -1517,6 +1517,7 @@ Strings::ifBlank("   ", "default")       // "default"
 Strings::words("  a  b  c ")             // List[String] ["a","b","c"]
 Strings::chars("abc")                    // List ["a","b","c"]
 Strings::substring("hello", 1) / Strings::substring("hello", 1, 3)  // "ello" / "el"
+Strings::slice("hello", 1..3)            // "ell", what "hello"[1..3] calls; throws outside the string
 Strings::indexOf("hello", "l") / Strings::lastIndexOf("hello", "l")   // 2 / 3
 // 不正な入力で NumberFormatException（"not an integer: \"abc\""）を投げるパース。規則は下の null 安全版と同じ。"42".toInt() とも書ける
 Strings::toInt("42") / Strings::toLong("100") / Strings::toDouble("3.14")
@@ -2173,6 +2174,21 @@ Proc::execIn("/tmp", "make", "build")   // exec と同様だが、指定した�
 各コマンドはシェルを介さず直接実行される。パイプ・リダイレクト・`&&` を含む1つの文字列は、
 OS にそのままリテラルな1引数として渡され、シェルには解釈されない。シェル構文を使うには、
 シェルを明示的に起動する: `Proc::capture("sh", "-c", "ls | wc -l")`.
+
+引数以外の指定が必要なコマンドは `Proc::command` で組み立てます：
+
+```onion
+val sorted = Proc::command("sort", "-r")
+  .input("b\na\n")              // 標準入力。指定しなければ空
+  .env("LC_ALL", "C")           // 引き継いだ環境変数に追加する。null なら取り除く
+  .dir("/tmp")                  // 作業ディレクトリ
+  .timeoutSeconds(5)            // timeoutMillis(n) もある
+  .run()                        // 上と同じく capture() と exec() もある
+```
+
+- 各ステップは新しいコマンドを返します。途中のものを取っておいて何度でも実行できます。
+- 制限時間を過ぎたコマンドは、それが起動したプロセスごと止まります。このとき `run()` と
+  `exec()` は例外を投げます。`capture()` は `timedOut()` が true の結果を返します。
 
 ## Args モジュール
 
@@ -3033,6 +3049,14 @@ Regex::replaceFirst(input, pattern, replacement): String
 ```
 Regex::replace("2024-05", "(\\d+)-(\\d+)", "$2/$1")   // "05/2024"
 Regex::replace("a.b", ".", "\\$")                      // "$$$"  -- リテラルの $
+```
+
+関数を渡すと、置換後の文字列を一致ごとに計算できます。関数は一致したグループを受け取ります
+（添字 0 が一致全体）。関数の結果はそのまま挿入されます。
+
+```
+Regex::replace("a1b22", re"\d+") { g -> "<" + g[0].length() + ">" }        // "a<1>b<2>"
+Regex::replace("x **b** y", re"\*\*(.+?)\*\*") { g -> "<b>" + g[1] + "</b>" }   // "x <b>b</b> y"
 ```
 
 ### 分割

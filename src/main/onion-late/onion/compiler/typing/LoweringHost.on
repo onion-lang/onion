@@ -203,6 +203,9 @@ public:
     new TypedAST.RefLocal(0, index, tp)
   def indexRef(binding: ClosureLocalBinding, index: TypedAST.Term): TypedAST.Term =
     new TypedAST.RefArray(new TypedAST.RefLocal(binding), index)
+  /** Element `index` of the array in slot `slot`. */
+  def elementAt(slot: Int, array: TypedAST.Type, index: Int): TypedAST.Term =
+    new TypedAST.RefArray(refSlot(slot, array), intValue(index))
   def returnStatement(location: Location, term: TypedAST.Term): TypedAST.ActionStatement =
     new TypedAST.Return(location, term)
   def throwStatement(location: Location, term: TypedAST.Term): TypedAST.ActionStatement =

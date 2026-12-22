@@ -1,0 +1,77 @@
+import { regression.ShellSuite }
+
+/** `s[1..3]` and `xs[1..<3]` take a part; `val (a, b) = array` takes an array apart. */
+class RangeIndexSpec extends ShellSuite {
+  def eval(body: String): onion.tools.ShellOutcome =
+    runScript("def main(args: String[]): String {\n" + body + "\n}", "None")
+
+public:
+  def this {
+    test("takes the characters of a String") {
+      assertSuccess("ell|el||h", eval("""val s = "hello"
+return s[1..3] + "|" + s[1..<3] + "|" + s[2..<2] + "|" + s[0..0]"""))
+    }
+
+    test("takes the elements of a List, typed as the List") {
+      assertSuccess("5[2, 3][]", eval("""val xs = [1, 2, 3]
+val part: List[Int] = xs[1..2]
+return "" + part.sum() + part + xs[3..<3]"""))
+    }
+
+    test("works on an ArrayList and with a Range value") {
+      assertSuccess("3", eval("""val xs: ArrayList[String] = new ArrayList[String](["a", "bcd", "e"])
+val r = 1..1
+return "" + xs[r][0].length()"""))
+    }
+
+    test("the part is a new List") {
+      assertSuccess("[1, 2, 3][2, 9]", eval("""val xs = [1, 2, 3]
+val part = xs[1..1]
+part << 9
+return "" + xs + part"""))
+    }
+
+    test("a position outside throws, as with one index") {
+      assertSuccess("2", eval("""var n = 0
+try { "abc"[1..3] } catch e: IndexOutOfBoundsException { n++ }
+try { [1, 2][-1..1] } catch e: IndexOutOfBoundsException { n++ }
+return "" + n"""))
+    }
+
+    test("the target is evaluated before the range") {
+      assertSuccess("tr", eval("""val log = new StringBuilder()
+def t(): String { log.append("t"); return "abc" }
+def r(): Range { log.append("r"); return 0..1 }
+t()[r()]
+return log.toString()"""))
+    }
+
+    test("a map with Range keys is still looked up") {
+      assertSuccess("low", eval("""val m: Map[Range, String] = [(1..3): "low"]
+return m[1..3]"""))
+    }
+
+    test("destructures an array by index") {
+      assertSuccess("key=a=b", eval("""val (k, v) = "key=a=b".split("=", 2)
+return k + "=" + v"""))
+    }
+
+    test("destructures a primitive array, and a var can change") {
+      assertSuccess("8", eval("""val ns = new Int[2]
+ns[0] = 3
+ns[1] = 4
+var (a, b) = ns
+b += 1
+return "" + (a + b)"""))
+    }
+
+    test("a shorter array throws") {
+      assertSuccess("short", eval("""try {
+  val (a, b) = "x".split(",")
+  return a + b
+} catch e: IndexOutOfBoundsException { return "short" }"""))
+    }
+  }
+}
+
+new RangeIndexSpec().run()

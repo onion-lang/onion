@@ -499,6 +499,15 @@ public:
     return new ArrayList[T](list.subList(lo, hi))
   }
 
+  /**
+   * A new List of the elements at the positions in `range`: `xs[1..3]`. Like `xs[i]`, a
+   * position outside the list throws; an empty range gives an empty List.
+   */
+  static def slice[T](list: List[T], range: Range): List[T] {
+    if range.isEmpty() { return new ArrayList[T]() }
+    return new ArrayList[T](list.subList(range.start(), range.endExclusive()))
+  }
+
   // ===== Aggregation by a Selector =====
 
   /** Sum of `selector` applied to each element, in double precision; a null value counts as 0. */

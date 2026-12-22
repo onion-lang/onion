@@ -105,6 +105,15 @@ public:
     return str.substring(from, to)
   }
 
+  /**
+   * The characters at the positions in `range`: `s[1..3]`. Like `s[i]`, a position outside
+   * the string throws; an empty range gives "".
+   */
+  static def slice(str: String, range: Range): String {
+    if range.isEmpty() { return "" }
+    return str.substring(range.start(), range.endExclusive())
+  }
+
   static def indexOf(str: String?, substring: String): Int {
     if str == null { return -1 }
     return str.indexOf(substring)

@@ -639,10 +639,11 @@ These are frequently confused with other languages. **Always check these:**
 | `list.set(i, v)` | `list[i] = v` - assignment also uses `[]` |
 | `arr.length()` | `arr.length` - array length is property, not method |
 | `list.size()` | `list.size` - also a property |
+| `s.substring(1, 4)` / `xs[1:4]` (Python) | `s[1..3]`, `xs[1..<4]` - a range index takes a part of a String or List; outside the bounds it throws |
 | stdlib returning an array? | No - the standard library takes and returns `List`, never arrays (`Strings::split`, `Regex::findAll`, `Files::readLines`, `Rand::shuffle`, `Http` headers/params, `Future::all`). Arrays appear only at the Java boundary: `main(args: String[])`, `byte[]` binary I/O, and varargs. Use `args.toList` to cross over |
 | `foreach (x : list)` | `foreach x: Type in list { }` - different syntax |
 | `for (k, v) in map` | `foreach (k, v) in map { }` - map entry destructuring |
-| `val (a, b) = pair` unsupported? | ✓ correct - destructures records positionally (and Map.Entry, and a List by index: `val (yes, no) = xs.partition { ... }`); `var (x, y) = ...` for mutable |
+| `val (a, b) = pair` unsupported? | ✓ correct - destructures records positionally (and Map.Entry, and a List or array by index: `val (yes, no) = xs.partition { ... }`, `val (k, v) = line.split("=", 2)`); `var (x, y) = ...` for mutable |
 
 ### Literals
 
@@ -746,6 +747,7 @@ These are frequently confused with other languages. **Always check these:**
 | `a ? b : c` ternary | Not supported - use `if/else` expression |
 | `a ?? b` nullish coalescing (JS) | `a ?: b` - use the Elvis operator instead |
 | `typeof x` (JS/Python) | `x is Type` - check a value's type with the `is` operator instead |
+| `a.add(b).multiply(c)` on `BigDecimal`/`BigInteger` | `(a + b) * c` - `+ - * / %` and unary `-` work, also with an `Int`/`Long` on the right; a `Double` there is E0001 |
 | `operator fun plus` (Kotlin) | `def plus(o: T): T` - `+ - * / %` map to plus/minus/times/div/rem on the left operand |
 | `a.compareTo(b) < 0` for Strings/dates | `a < b` - `<` `<=` `>` `>=` work on any non-null `Comparable` via `compareTo` |
 | String templates `$var` or `${expr}` | `"text #{expr}"` - use `#{}` syntax |

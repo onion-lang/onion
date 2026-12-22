@@ -1,0 +1,60 @@
+import { regression.ShellSuite }
+
+/** `Result::err(new Missing())` where a `Result[Int, Problem]` is expected: the expected type wins over the argument's. */
+class ExpectedTypeWidensArgumentSpec extends ShellSuite {
+  val problems: String = """enum Problem { case Missing(name: String); case Broken }
+"""
+
+  def eval(source: String): onion.tools.ShellOutcome = runScript(problems + source, "None")
+
+public:
+  def this {
+    test("a returned Result.err takes the declared error type") {
+      assertSuccess("Err(error=Missing(name=x))", eval("""def find(n: Int): Result[Int, Problem] {
+  if n > 0 { return Result::err(new Missing("x")) }
+  return Result::ok(n)
+}
+def main(args: String[]): String = find(1).toString()"""))
+    }
+
+    test("an expression body, an if and a select take it too") {
+      assertSuccess("Err(error=Broken())Err(error=Broken())Some(value=Broken())", eval("""def a(n: Int): Result[Int, Problem] = if n > 0 { Result::err(new Broken()) } else { Result::ok(n) }
+def b(n: Int): Result[Int, Problem] = select n { case 1: Result::err(new Broken()); else: Result::ok(n) }
+def c(): Option[Problem] = Option::some(new Broken())
+def main(args: String[]): String = "" + a(1) + b(1) + c()"""))
+    }
+
+    test("a val, an argument and a list element take it") {
+      assertSuccess("12", eval("""def size(r: Result[Int, Problem]): Int = r.toString().length()
+def main(args: String[]): String {
+  val r: Result[Int, Problem] = Result::err(new Broken())
+  val all: List[Option[Problem]] = [Option::some(new Broken()), Option::none()]
+  return "" + (size(Result::err(new Broken())) - r.toString().length() + 10 + all.size())
+}"""))
+    }
+
+    test("the expected type may be Object or a boxed type's supertype") {
+      assertSuccess("Some(value=s)Some(value=1)", eval("""def main(args: String[]): String {
+  val o: Option[Object] = Option::some("s")
+  val n: Option[Number] = Option::some(1)
+  return "" + o + n
+}"""))
+    }
+
+    test("an unrelated type is still E0000") {
+      assertFailure(-1, eval("""def f(): Result[Int, String] = Result::err(new Broken())
+def main(args: String[]): String = "" + f()"""))
+    }
+
+    test("a type fixed inside the argument's own type does not widen") {
+      assertFailure(-1, eval("""def wrap[T](xs: List[T]): Option[List[T]] = Option::some(xs)
+def main(args: String[]): String {
+  val broken: List[Broken] = [new Broken()]
+  val wide: Option[List[Problem]] = wrap(broken)
+  return "" + wide
+}"""))
+    }
+  }
+}
+
+new ExpectedTypeWidensArgumentSpec().run()

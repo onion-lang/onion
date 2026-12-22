@@ -1411,6 +1411,7 @@ Strings::ifBlank("   ", "default")       // "default"
 Strings::words("  a  b  c ")             // List[String] ["a","b","c"]
 Strings::chars("abc")                    // List ["a","b","c"]
 Strings::substring("hello", 1) / Strings::substring("hello", 1, 3)  // "ello" / "el"
+Strings::slice("hello", 1..3)            // "ell", what "hello"[1..3] calls; throws outside the string
 Strings::indexOf("hello", "l") / Strings::lastIndexOf("hello", "l")   // 2 / 3
 ```
 
@@ -2088,6 +2089,21 @@ Proc::execIn("/tmp", "make", "build")   // like exec, but in the given working d
 Each command runs directly, with no shell: a single string containing pipes, redirection
 or `&&` is passed to the OS literally, not interpreted. For shell syntax, run a shell
 explicitly: `Proc::capture("sh", "-c", "ls | wc -l")`.
+
+`Proc::command` builds a command that needs more than its arguments:
+
+```onion
+val sorted = Proc::command("sort", "-r")
+  .input("b\na\n")              // its standard input; without it, the input is empty
+  .env("LC_ALL", "C")           // on top of the inherited variables; null removes one
+  .dir("/tmp")                  // working directory
+  .timeoutSeconds(5)            // or timeoutMillis(n)
+  .run()                        // or capture() or exec(), as above
+```
+
+- Each step returns a new command, so one can be kept and run again.
+- A command that passes its time limit is stopped, together with the processes it started.
+  `run()` and `exec()` then throw. `capture()` returns a result whose `timedOut()` is true.
 
 ## Args Module
 
@@ -2954,6 +2970,14 @@ text: `$1`, `$2`, ... insert capture groups, and a literal `$` must reach Java a
 ```
 Regex::replace("2024-05", "(\\d+)-(\\d+)", "$2/$1")   // "05/2024"
 Regex::replace("a.b", ".", "\\$")                      // "$$$"  -- literal dollar signs
+```
+
+A function computes each replacement. It gets the groups of the match, index 0 being the
+whole match, and its result is inserted as it is:
+
+```
+Regex::replace("a1b22", re"\d+") { g -> "<" + g[0].length() + ">" }        // "a<1>b<2>"
+Regex::replace("x **b** y", re"\*\*(.+?)\*\*") { g -> "<b>" + g[1] + "</b>" }   // "x <b>b</b> y"
 ```
 
 ### Splitting

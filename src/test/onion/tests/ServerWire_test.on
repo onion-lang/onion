@@ -1,0 +1,117 @@
+import {
+  java.io.InputStream
+  java.net.Socket
+  onion.Server
+  onion.test.FunSuite
+}
+
+/** What `Server` does with the bytes of a connection: several requests on one, and what is no request. */
+class ServerWireSpec extends FunSuite {
+  def serve(body: (Int) -> void): void {
+    val server = Server::start("localhost", 0).maxBodySize(1000L)
+    server.get("/hi") { req -> Server::text("hi") }
+      .post("/echo") { req -> Server::text(req.method() + " " + req.body()) }
+      .post("/deaf") { req -> Server::text("done") }
+      .get("/slow") { req -> Thread::sleep(300L); Server::text("slow") }
+    try { body(server.port()) } finally { server.stop() }
+  }
+
+  /** Everything the server answers to these bytes, until it closes the connection. */
+  def answers(port: Int, text: String): String {
+    val socket = new Socket("localhost", port)
+    socket.setSoTimeout(20000)
+    socket.getOutputStream().write(text.getBytes("ISO-8859-1"))
+    val out = new String(socket.getInputStream().readAllBytes(), "ISO-8859-1")
+    socket.close()
+    return out
+  }
+
+  static def statuses(answer: String): List[String] =
+    answer.split("HTTP/1.1 ", -1).toList.drop(1).map { part -> part.substring(0, 3) }
+
+  static val LAST: String = "GET /hi HTTP/1.1\r\nHost: x\r\nConnection: close\r\n\r\n"
+
+public:
+  def this {
+    test("answers several requests on one connection, sent one after another or at once") {
+      serve { port ->
+        val answer = answers(port, "GET /hi HTTP/1.1\r\nHost: x\r\n\r\nPOST /echo HTTP/1.1\r\nContent-Length: 3\r\n\r\nabc" +
+          "GET /none HTTP/1.1\r\n\r\nHEAD /hi HTTP/1.1\r\n\r\n" + LAST)
+        assertEquals(statuses(answer), ["200", "200", "404", "200", "200"])
+        assert(answer.contains("\r\n\r\nPOST abc"), answer)
+      }
+    }
+
+    test("reads a body in chunks, with extensions and trailers") {
+      serve { port ->
+        val answer = answers(port, "POST /echo HTTP/1.1\r\nTransfer-Encoding: chunked\r\n\r\n3;a=b\r\nabc\r\n0A\r\n0123456789\r\n0\r\nX: y\r\n\r\n" + LAST)
+        assertEquals(statuses(answer), ["200", "200"])
+        assert(answer.contains("POST abc0123456789"), answer)
+      }
+    }
+
+    test("says 100 Continue to a client that waits for it") {
+      serve { port ->
+        assertEquals(statuses(answers(port, "POST /echo HTTP/1.1\r\nExpect: 100-continue\r\nContent-Length: 1\r\nConnection: close\r\n\r\na")), ["100", "200"])
+      }
+    }
+
+    test("an answer over the limit does not confuse the next request") {
+      serve { port ->
+        assertEquals(statuses(answers(port, "POST /echo HTTP/1.1\r\nContent-Length: 2000\r\n\r\n" + "a".repeat(2000) + LAST)), ["413", "200"])
+      }
+    }
+
+    test("closes after a request of HTTP/1.0") {
+      serve { port -> assertEquals(statuses(answers(port, "GET /hi HTTP/1.0\r\n\r\n")), ["200"]) }
+    }
+
+    test("refuses what two readers could understand differently, and closes") {
+      serve { port ->
+        foreach (request, status) in [
+          "POST /echo HTTP/1.1\r\nContent-Length: 3\r\nTransfer-Encoding: chunked\r\n\r\n0\r\n\r\n": "400",
+          "POST /echo HTTP/1.1\r\nContent-Length: 3\r\nContent-Length: 4\r\n\r\nabcd": "400",
+          "POST /echo HTTP/1.1\r\nContent-Length: +3\r\n\r\nabc": "400",
+          "POST /echo HTTP/1.1\r\nTransfer-Encoding: gzip, chunked\r\n\r\n0\r\n\r\n": "501",
+          "POST /echo HTTP/1.1\r\nTransfer-Encoding: chunked\r\n\r\nxyz\r\n": "400",
+          "POST /echo HTTP/1.1\r\nTransfer-Encoding: chunked\r\n\r\n3\r\nabcd\r\n0\r\n\r\n": "400",
+          "GET /hi HTTP/1.1\r\nHost : x\r\n\r\n": "400",
+          "GET /hi HTTP/1.1\r\nHost: x\r\n folded\r\n\r\n": "400",
+          "GET /hi HTTP/1.1\r\nA: b\rc\r\n\r\n": "400",
+          "GET /hi\r\n\r\n": "400",
+          "GET /h|i HTTP/1.1\r\n\r\n": "400",
+          "GET /hi HTTP/2.0\r\n\r\n": "505",
+          "hello\r\n\r\n": "400",
+          "GET /hi HTTP/1.1\r\nA: " + "b".repeat(70000) + "\r\n\r\n": "431"
+        ] {
+          val got = statuses(answers(port, request + LAST))
+          assert(got == [status], request.substring(0, Math::min(80, request.length())) + " gave " + got)
+        }
+      }
+    }
+
+    test("connections that say nothing keep nobody waiting") {
+      serve { port ->
+        val idle = (1..40).toList.map { i -> new Socket("localhost", port) }
+        assertEquals(statuses(answers(port, LAST)), ["200"])
+        foreach socket in idle { socket.close() }
+      }
+    }
+
+    test("stop lets a request in flight finish, and ends the idle connections") {
+      val server = Server::start("localhost", 0)
+      val begun = new java.util.concurrent.CountDownLatch(1)
+      server.get("/slow") { req -> begun.countDown(); Thread::sleep(300L); Server::text("slow") }
+      val idle = new Socket("localhost", server.port())
+      idle.setSoTimeout(10000)
+      val port = server.port()
+      val answer = Future::async { answers(port, "GET /slow HTTP/1.1\r\nConnection: close\r\n\r\n") }
+      begun.await()
+      server.stop()
+      assertEquals(statuses(answer.await()), ["200"])
+      assertEquals(idle.getInputStream().read(), -1)
+    }
+  }
+}
+
+new ServerWireSpec().run()

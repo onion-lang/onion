@@ -116,7 +116,8 @@ final class OnionNarrowings {
     }
     // No local of this name: it may be a `val` field reached implicitly, safe to narrow.
     val narrowed: Object = if binding != null { checkedLocal(context.lookup(name).tp()) } else { ask.fieldNarrowed(name) }
-    if narrowed != null { return holding(positive, name, narrowed as TypedAST.Type) }
+    val fact = if binding != null { name } else { LocalContext::fieldFact(name) }
+    if narrowed != null { return holding(positive, fact, narrowed as TypedAST.Type) }
     // A top-level `var` only the script's own straight-line code writes narrows like a
     // `var` local (RFC #2031).
     if binding != null || fieldOnly { return nothing() }

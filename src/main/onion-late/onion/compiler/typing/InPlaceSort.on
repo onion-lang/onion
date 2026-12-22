@@ -1,0 +1,47 @@
+module onion.compiler.typing
+
+import {
+  onion.compiler.AST
+  onion.compiler.TypedAST
+  onion.compiler.toolbox.MessageBundle
+}
+
+/**
+ * `xs.sort { a, b -> ... }` is Java's `List.sort`: it sorts the list itself and returns
+ * nothing. Whoever uses its result meant a sorted copy, so the error names `sortedBy`.
+ */
+final class InPlaceSort {
+  static def isSort(node: Object?): Boolean {
+    if !(node is AST.MethodCall) { return false }
+    val call = node as AST.MethodCall
+    return call.name() == "sort" && call.argsList().size() == 1
+  }
+
+  static def anySort(nodes: List[AST.Expression]): Boolean {
+    foreach node in nodes { if isSort(node) { return true } }
+    return false
+  }
+
+  /** The call itself, or the call or the receiver its result was handed to. */
+  static def usesSort(node: AST.Node): Boolean {
+    if isSort(node) { return true }
+    if node is AST.MethodCall { return isSort((node as AST.MethodCall).target()) || anySort((node as AST.MethodCall).argsList()) }
+    if node is AST.UnqualifiedMethodCall { return anySort((node as AST.UnqualifiedMethodCall).argsList()) }
+    if node is AST.StaticMethodCall { return anySort((node as AST.StaticMethodCall).argsList()) }
+    return false
+  }
+
+  static def mentionsVoid(items: Object[]): Boolean {
+    foreach item in items {
+      if item === TypedAST.BasicType::VOID { return true }
+      if item is TypedAST.Type[] {
+        foreach one in item as TypedAST.Type[] { if one === TypedAST.BasicType::VOID { return true } }
+      }
+    }
+    return false
+  }
+
+public:
+  static def note(node: AST.Node, items: Object[]): String? =
+    if usesSort(node) && mentionsVoid(items) { MessageBundle::apply("suggestion.sortInPlace") } else { null }
+}

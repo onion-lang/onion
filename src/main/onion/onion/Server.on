@@ -1,9 +1,8 @@
 module onion
 
 import {
-  com.sun.net.httpserver.HttpExchange
-  com.sun.net.httpserver.HttpServer
   java.io.ByteArrayInputStream
+  java.io.ByteArrayOutputStream
   java.io.IOException
   java.io.InputStream
   java.net.InetSocketAddress
@@ -16,20 +15,21 @@ import {
   java.util.LinkedHashMap
   java.util.List
   java.util.Map
+  java.util.Set
   java.util.TreeSet
+  java.util.concurrent.ArrayBlockingQueue
+  java.util.concurrent.ConcurrentHashMap
   java.util.concurrent.CopyOnWriteArrayList
-  java.util.concurrent.ExecutorService
-  java.util.concurrent.Executors
-  java.util.concurrent.atomic.AtomicReference
+  java.util.concurrent.CountDownLatch
+  java.util.concurrent.TimeUnit
   java.nio.file.Files as JFiles
 }
 
 /**
  * A small HTTP server.
  *
- * Built on the JDK's own `com.sun.net.httpserver`, so this adds no dependency —
- * a language that can only make requests and never answer one is missing half of what
- * people write tools for.
+ * It speaks HTTP/1.1 and WebSocket by itself, so this adds no dependency — a language that
+ * can only make requests and never answer one is missing half of what people write tools for.
  *
  * Usage:
  *   val server = Server::start(8080)
@@ -59,17 +59,19 @@ final class Server {
 public:
   /** What a handler receives. */
   final class Request {
-    internal val exchange: HttpExchange
+    internal val exchange: HttpWire.Exchange
     val content: Byte[]
     val captured: Map[String, String]
     /** Cookies a handler asked for while it ran; whatever it answers carries them. */
     internal val pending: List[Cookie]
     internal var proxied: Boolean = false
+    /** Whether a page of another origin that sent this was let in by `WebApi.allowOrigin`. */
+    internal var trusted: Boolean = false
 
-    internal def this(exchange: HttpExchange, content: Byte[], captured: Map[String, String]):
+    internal def this(exchange: HttpWire.Exchange, content: Byte[], captured: Map[String, String]):
       this(exchange, content, captured, new ArrayList[Cookie]()) { }
 
-    def this(exchange: HttpExchange, content: Byte[], captured: Map[String, String], pending: List[Cookie]) {
+    def this(exchange: HttpWire.Exchange, content: Byte[], captured: Map[String, String], pending: List[Cookie]) {
       this.exchange = exchange
       this.content = content
       this.captured = captured
@@ -180,12 +182,36 @@ public:
       return out
     }
 
+    /**
+     * The query parameters as a record, by its JSON shape: `req.params(Search::doc())`.
+     *
+     * The record's fields are scalars, or lists of them for a name that may stand several
+     * times (`?tag=a&tag=b`). A list may be absent, and so may a `T?`. What does not fit is a
+     * 422 that names every wrong parameter.
+     */
+    def params[T](shape: Shape[T]): T {
+      val values = new LinkedHashMap[String, List[String]]()
+      foreach pair: String in query().split("&") {
+        if pair.isEmpty() { continue }
+        val equals = pair.indexOf("=")
+        val name = decode(if equals < 0 { pair } else { pair.substring(0, equals) })
+        if !values.containsKey(name) { values.put(name, new ArrayList[String]()) }
+        values.get(name).add(if equals < 0 { "" } else { decode(pair.substring(equals + 1)) })
+      }
+      val reader = Server::queryShape(shape)
+      return Server::fitting("query", () -> reader.readQuery(values))
+    }
+
     /** The same request, seen by the route that matched it. */
     internal def at(captured: Map[String, String]): Request {
       val request = new Request(exchange, content, captured, pending)
       request.proxied = proxied
+      request.trusted = trusted
       return request
     }
+
+    /** Whether this asks to go on as a WebSocket. */
+    internal def isUpgrade(): Boolean = exchange.asks("Upgrade", "websocket")
 
     override def toString(): String = "Server.Request(#{method()} #{path()})"
   }
@@ -310,7 +336,7 @@ public:
     internal val headers: Map[String, String]
     internal val cookies: List[Cookie]
     /** Takes the connection over once the headers are out, instead of a body; null otherwise. */
-    internal var stream: ((HttpExchange) -> void)? = null
+    internal var stream: ((HttpWire.Exchange) -> void)? = null
 
     internal def this(status: Int, content: Byte[], file: Path?, headers: Map[String, String], cookies: List[Cookie]) {
       this.status = status
@@ -373,8 +399,8 @@ public:
     override def toString(): String =
       if file != null { "Server.Response(#{status}, #{file})" } else { "Server.Response(#{status}, #{content.length} bytes)" }
 
-    internal static def streaming(contentType: String, stream: (HttpExchange) -> void): Response {
-      val response = of(200, new Byte[0]).withHeader("Content-Type", contentType)
+    internal static def streaming(status: Int, stream: (HttpWire.Exchange) -> void): Response {
+      val response = of(status, new Byte[0])
       response.stream = stream
       return response
     }
@@ -389,6 +415,248 @@ public:
     def raw(): Byte[] {
       val path = file
       return if path != null { JFiles::readAllBytes(path) } else { content }
+    }
+  }
+
+  /**
+   * One open connection of `Instance.webSocket`. Messages are handed on one after another, in
+   * the order they came. Safe to use from any thread.
+   *
+   * It notices by itself, within some seconds, a client that went away without a word.
+   */
+  final class WebSocket {
+    val asked: Request
+    val limit: Long
+    val queue: ArrayBlockingQueue[Byte[]] = new ArrayBlockingQueue[Byte[]](256)
+    val openers: List[() -> void] = new CopyOnWriteArrayList[() -> void]()
+    val texts: List[(String) -> void] = new CopyOnWriteArrayList[(String) -> void]()
+    val blobs: List[(Byte[]) -> void] = new CopyOnWriteArrayList[(Byte[]) -> void]()
+    val closers: List[() -> void] = new CopyOnWriteArrayList[() -> void]()
+    val gone: CountDownLatch = new CountDownLatch(1)
+    var closing: Boolean = false // under the lock of this
+
+    static val TEXT: Int = 1
+    static val BLOB: Int = 2
+    static val CLOSE: Int = 8
+    static val PING: Int = 9
+    static val PONG: Int = 10
+
+    internal def this(asked: Request, limit: Long) {
+      this.asked = asked
+      this.limit = limit
+    }
+
+  public:
+    /** The request that opened it, with its cookies and query. */
+    def request(): Request = asked
+
+    /** What `:name` in the route's path matched. */
+    def param(name: String): String = asked.param(name)
+
+    /**
+     * Sends a text. Returns at once: each connection has a queue of its own, and a client too
+     * slow to keep up is disconnected. Does nothing once the connection is closed.
+     */
+    def send(text: String): void { offer(TEXT, text.getBytes(StandardCharsets::UTF_8)) }
+
+    /** Sends bytes, on the same terms. */
+    def send(bytes: Byte[]): void { offer(BLOB, bytes) }
+
+    /** Runs for each text the client sends. */
+    def onText(action: (String) -> void): WebSocket {
+      texts.add(action)
+      return this
+    }
+
+    /** Runs for each message of bytes. */
+    def onBytes(action: (Byte[]) -> void): WebSocket {
+      blobs.add(action)
+      return this
+    }
+
+    /** Runs once, when the connection has ended for whatever reason. */
+    def onClose(action: () -> void): WebSocket {
+      closers.add(action)
+      return this
+    }
+
+    /** Whether it still takes messages. */
+    synchronized def isOpen(): Boolean = !closing
+
+    /** Closes it once what was sent before has gone out. */
+    def close(): void { end(1000) }
+
+    override def toString(): String = "Server.WebSocket(" + asked.path() + ")"
+
+    /** Runs once the connection is open. */
+    internal def onOpen(action: () -> void): void { openers.add(action) }
+
+    /** Queues a message; false when the connection is closing or the client is too far behind. */
+    internal synchronized def offer(kind: Int, content: Byte[]): Boolean {
+      if closing { return false }
+      if queue.offer(frame(kind, content)) { return true }
+      end(1013)
+      return false
+    }
+
+    /** Says goodbye with a status (RFC 6455, 7.4). */
+    internal synchronized def end(status: Int): void {
+      if closing { return }
+      closing = true
+      val reason = new Byte[2]
+      reason[0] = (status >> 8) as Byte
+      reason[1] = status as Byte
+      val last = frame(CLOSE, reason)
+      if !queue.offer(last) {
+        queue.clear()
+        queue.offer(last)
+      }
+    }
+
+    /** Why a request cannot become a WebSocket, or null when it can. */
+    internal static def refusal(request: Request): Response? {
+      if !request.isUpgrade() || !request.exchange.asks("Connection", "upgrade") || request.method() != "GET" {
+        return Server::status(426, "this address is a WebSocket").withHeader("Upgrade", "websocket").withHeader("Connection", "Upgrade")
+      }
+      val version: String? = request.header("Sec-WebSocket-Version")
+      if version == null || version.trim() != "13" {
+        return Server::status(426, "WebSocket version 13 only").withHeader("Sec-WebSocket-Version", "13")
+      }
+      val key: String? = request.header("Sec-WebSocket-Key")
+      if key == null || !key.trim().matches("[A-Za-z0-9+/]{22}==") { return Server::status(400, "no Sec-WebSocket-Key") }
+      if !request.trusted && WebApi::isForeign(request, request.header("Origin")) {
+        return Server::failure(403, "a page of another origin may not open this").response()
+      }
+      return null
+    }
+
+    internal static def acceptance(key: String): String {
+      val digest = java.security.MessageDigest::getInstance("SHA-1")
+      return java.util.Base64::getEncoder().encodeToString(
+        digest.digest((key + "258EAFA5-E914-47DA-95CA-C5AB0DC85B11").getBytes(StandardCharsets::ISO_8859_1)))
+    }
+
+    /** Carries messages both ways until the connection ends. */
+    internal def run(): void {
+      val exchange = asked.exchange
+      val writer = Server::daemon(() -> write(exchange), "onion-server-websocket")
+      try {
+        exchange.client.setSoTimeout(30000) // a living client answers a ping well within this
+        writer.start()
+        foreach action in openers { action() }
+        read(exchange.in)
+      } catch e: IOException {
+        // The client went away.
+      } catch e: Exception {
+        Instance::reportHandlerError(exchange, e)
+        end(1011)
+      } finally {
+        end(1001)
+        gone.countDown()
+        try { writer.join(2000L) } catch e: InterruptedException { }
+        foreach action in closers {
+          try { action() } catch e: Exception { Instance::reportHandlerError(exchange, e) }
+        }
+      }
+    }
+
+  private:
+    def write(exchange: HttpWire.Exchange): void {
+      try {
+        while true {
+          // With nothing to say, a ping now and then finds out whether the client is there.
+          val next: Byte[]? = queue.poll(5L, TimeUnit::SECONDS)
+          val out = next ?: frame(PING, new Byte[0])
+          exchange.out.write(out)
+          exchange.out.flush()
+          if ((out[0] as Int) & 15) == CLOSE { break }
+        }
+        gone.await(2L, TimeUnit::SECONDS) // the client's own goodbye
+      } catch e: IOException {
+      } catch e: InterruptedException {
+      } finally {
+        try { exchange.client.close() } catch e: IOException { }
+      }
+    }
+
+    static def frame(kind: Int, content: Byte[]): Byte[] {
+      val length = content.length
+      val extra = if length < 126 { 0 } else if length < 65536 { 2 } else { 8 }
+      val out = new Byte[2 + extra + length]
+      out[0] = (0x80 | kind) as Byte
+      out[1] = (if extra == 0 { length } else if extra == 2 { 126 } else { 127 }) as Byte
+      for var i = 0; i < extra; i++ { out[2 + i] = ((length as Long) >> (8 * (extra - 1 - i))) as Byte }
+      System::arraycopy(content, 0, out, 2 + extra, length)
+      return out
+    }
+
+    /** Reads frames until the client says goodbye, or says something it may not. */
+    def read(in: InputStream): void throws IOException {
+      var kind = 0
+      val message = new ByteArrayOutputStream()
+      while true {
+        val first = in.read()
+        val second = in.read()
+        if first < 0 || second < 0 { return }
+        val op = first & 15
+        val last = (first & 0x80) != 0
+        var length = (second & 0x7F) as Long
+        // No extension is agreed on, and a client must mask what it sends.
+        if (first & 0x70) != 0 || (second & 0x80) == 0 { end(1002); return }
+        if op >= CLOSE && (!last || length > 125L) { end(1002); return }
+        if length == 126L { length = number(in, 2) } else if length == 127L { length = number(in, 8) }
+        if length < 0L || length + message.size() > limit { end(1009); return }
+        val mask = exactly(in, 4)
+        val content = exactly(in, length as Int)
+        for var i = 0; i < content.length; i++ { content[i] = ((content[i] as Int) ^ (mask[i & 3] as Int)) as Byte }
+        if op == CLOSE { end(farewell(content)); return }
+        if op == PING { offer(PONG, content); continue }
+        if op == PONG { continue }
+        // A message may come in parts: the first names its kind, the others are 0.
+        if op > BLOB || (op == 0) != (kind != 0) { end(1002); return }
+        if op != 0 { kind = op }
+        message.write(content, 0, content.length)
+        if !last { continue }
+        val whole = message.toByteArray()
+        message.reset()
+        val done = kind
+        kind = 0
+        if done == BLOB {
+          foreach action in blobs { action(whole) }
+          continue
+        }
+        val text = decoded(whole)
+        if text == null { end(1007); return }
+        foreach action in texts { action(text) }
+      }
+    }
+
+    static def number(in: InputStream, size: Int): Long throws IOException {
+      var n = 0L
+      foreach b in exactly(in, size) { n = (n << 8) | ((b as Int) & 0xFF) }
+      return n
+    }
+
+    static def exactly(in: InputStream, count: Int): Byte[] throws IOException {
+      val out = in.readNBytes(count)
+      if out.length < count { throw new java.io.EOFException() }
+      return out
+    }
+
+    /** The text, or null when it is not UTF-8. */
+    static def decoded(content: Byte[]): String? {
+      try {
+        return StandardCharsets::UTF_8.newDecoder().decode(java.nio.ByteBuffer::wrap(content)).toString()
+      } catch e: java.nio.charset.CharacterCodingException { return null }
+    }
+
+    /** The status to answer a goodbye with: its own, if that is one a client may send. */
+    static def farewell(content: Byte[]): Int {
+      if content.length == 0 { return 1000 }
+      if content.length == 1 { return 1002 }
+      val status = (((content[0] as Int) & 0xFF) << 8) | ((content[1] as Int) & 0xFF)
+      val known = (status >= 1000 && status <= 1014 && status != 1004 && status != 1005 && status != 1006) || (status >= 3000 && status < 5000)
+      return if known { status } else { 1002 }
     }
   }
 
@@ -512,69 +780,32 @@ public:
       throw new IllegalArgumentException("Server: port must be between 0 and 65535, got " + port)
     }
     val address = if host == null { new InetSocketAddress(port) } else { new InetSocketAddress(host, port) }
-    // A pool rather than the default (which runs handlers on the accept thread and
-    // serialises every request), bounded so a flood cannot exhaust memory.
-    //
-    // Daemon threads, deliberately: a non-daemon pool keeps the JVM alive after
-    // `main` returns, so a script that forgets to call `stop()` never exits. That
-    // is not a hypothetical -- it hung the first sample written against this API.
-    val pool = Executors::newFixedThreadPool(8) { task -> daemon(task, "onion-server") }
-    val started = new AtomicReference[HttpServer]()
-    val failure = new AtomicReference[IOException]()
-    // The daemon pool above only covers handler threads. The JDK's HttpServer also
-    // spawns its own internal dispatcher thread, and that thread's daemon status is
-    // inherited from whichever thread calls HttpServer.start() -- not from the
-    // executor. Calling it here from the caller's (often non-daemon, e.g. `main`)
-    // thread would leave that dispatcher thread non-daemon, defeating the whole
-    // point of the daemon pool above: the JVM would still hang if a script forgot
-    // to call `stop()`. Creating and starting the server from a daemon thread of
-    // our own makes the dispatcher thread daemon too.
-    val launch: Runnable = () -> {
-      try {
-        val server = HttpServer::create(address, 0)
-        server.setExecutor(pool)
-        server.start()
-        started.set(server)
-      } catch e: IOException {
-        failure.set(e)
-      }
-    }
-    val starter = daemon(launch, "onion-server-starter")
-    starter.start()
     try {
-      starter.join()
-    } catch e: InterruptedException {
-      pool.shutdownNow()
-      Thread::currentThread().interrupt()
-      throw new RuntimeException("Server: interrupted while starting", e)
-    }
-    val e = failure.get()
-    if e != null {
-      pool.shutdownNow()
+      return new Instance(new HttpWire(address))
+    } catch e: IOException {
       throw new RuntimeException("Server: could not bind " + (host ?: "*") + ":" + port +
         " (" + e.getMessage() + ")", e)
     }
-    return new Instance(started.get(), pool)
   }
 
   /** A running server. */
   final class Instance conforms AutoCloseable {
-    val server: HttpServer
-    val pool: ExecutorService
+    val wire: HttpWire
     // Requests are matched while routes are still being added: the server is already running.
     val routes: List[Route] = new CopyOnWriteArrayList[Route]()
     val folders: List[Folder] = new CopyOnWriteArrayList[Folder]()
     val filters: List[Filter] = new CopyOnWriteArrayList[Filter]()
     val apis: List[WebApi] = new CopyOnWriteArrayList[WebApi]()
+    val sockets: Set[WebSocket] = ConcurrentHashMap::newKeySet()
     volatile var app: Folder?
     volatile var proxied: Boolean = false
     volatile var fallback: Handler?
     volatile var bodyLimit: Long = 10L * 1024L * 1024L
 
-    internal def this(server: HttpServer, pool: ExecutorService) {
-      this.server = server
-      this.pool = pool
-      server.createContext("/", (exchange: HttpExchange) -> dispatch(exchange))
+    internal def this(wire: HttpWire) {
+      this.wire = wire
+      // Daemon threads, all of them: a script that forgets to call `stop()` still exits.
+      wire.start((exchange: HttpWire.Exchange) -> dispatch(exchange))
     }
 
   public:
@@ -604,6 +835,38 @@ public:
 
     /** Routes any other method, such as `OPTIONS`. Paths are as for `handle`. */
     def route(method: String, path: String?, handler: Handler?): Instance = add(method, path, handler)
+
+    /**
+     * Routes a WebSocket: a connection on which both sides send whenever they like.
+     *
+     *   server.webSocket("/rooms/:id") { socket ->
+     *     val room = rooms.find(socket.param("id"))
+     *     room.add(socket)
+     *     socket.onText { text -> room.tell(text) }
+     *     socket.onClose { room.remove(socket) }
+     *   }
+     *
+     * The handler runs once for each connection, before it opens: it says what to do with
+     * messages, and may turn the client away by throwing `Server::failure`. Paths are as for
+     * `handle`. A page of another origin is refused with 403, since the browser would send
+     * the user's cookies along. To push typed values to pages, see `WebApi.events`.
+     */
+    def webSocket(path: String?, handler: (WebSocket) -> void): Instance =
+      add("GET", path, (req: Request) -> upgraded(req) { socket -> handler(socket) })
+
+    /** The answer that turns a request into a WebSocket, once `wired` agrees. */
+    internal def upgraded(request: Request, wired: (WebSocket) -> void): Response {
+      val refusal = WebSocket::refusal(request)
+      if refusal != null { return refusal }
+      val socket = new WebSocket(request, bodyLimit)
+      wired(socket)
+      val key = request.header("Sec-WebSocket-Key").trim()
+      return Response::streaming(101, (exchange: HttpWire.Exchange) -> {
+        sockets.add(socket)
+        try { socket.run() } finally { sockets.remove(socket) }
+      }).withHeader("Upgrade", "websocket").withHeader("Connection", "Upgrade")
+        .withHeader("Sec-WebSocket-Accept", WebSocket::acceptance(key))
+    }
 
     /**
      * Serves the files under a directory: `files("/assets", "public")` answers
@@ -704,11 +967,11 @@ public:
     }
 
     /** The port actually bound, which is the one to use after starting on 0. */
-    def port(): Int = server.getAddress().getPort()
+    def port(): Int = wire.address().getPort()
 
     /** "Server on 127.0.0.1:8080", or "Server on port 8080" when every address is bound. */
     override def toString(): String {
-      val bound = server.getAddress().getAddress()
+      val bound = wire.address().getAddress()
       if bound.isAnyLocalAddress() { return "Server on port " + port() }
       val host = bound.getHostAddress()
       // An IPv6 address goes in brackets, as in a URL.
@@ -725,16 +988,13 @@ public:
     }
 
     /**
-     * Stops accepting and waits up to a second for handlers in flight.
-     *
-     * The pool is shut down too. `HttpServer.stop` does not touch an executor it was
-     * given, so leaving it running would keep threads (and whatever they hold) alive
-     * for the rest of the process.
+     * Stops accepting and waits up to a second for handlers in flight. Feeds and WebSockets
+     * are closed.
      */
     def stop(): void {
       foreach api: WebApi in apis { api.closeFeeds() }
-      server.stop(1)
-      pool.shutdownNow()
+      foreach socket: WebSocket in sockets { socket.close() }
+      wire.stop()
     }
 
     /** Same as `stop`, so a server works in try-with-resources. */
@@ -754,12 +1014,14 @@ public:
       return handler
     }
 
-    def dispatch(exchange: HttpExchange): void throws IOException {
+    def dispatch(exchange: HttpWire.Exchange): void throws IOException {
       var response: Response? = null
       var fatal: Error? = null
       try {
         val body = readBody(exchange)
         response = if body == null { Server::status(413, "Content Too Large") } else { filtered(exchange, body) }
+      } catch e: HttpWire.BadRequest {
+        throw e // the body cannot be read, which is no handler's fault
       } catch e: Throwable {
         // A handler that throws - including a VirtualMachineError such as
         // StackOverflowError or OutOfMemoryError - must not take the server down
@@ -779,7 +1041,7 @@ public:
      * JDK frames (#3516). `--stacktrace` (system property `onion.stacktrace`) restores
      * the full trace.
      */
-    static def reportHandlerError(exchange: HttpExchange, e: Throwable): void {
+    internal static def reportHandlerError(exchange: HttpWire.Exchange, e: Throwable): void {
       if Boolean::getBoolean("onion.stacktrace") {
         e.printStackTrace()
         return
@@ -804,7 +1066,7 @@ public:
     static def isLibraryFrame(f: StackTraceElement): Boolean = f.getClassName().startsWith("onion.")
 
     /** The filters around the routes, and the cookies asked for on the way. */
-    def filtered(exchange: HttpExchange, body: Byte[]): Response {
+    def filtered(exchange: HttpWire.Exchange, body: Byte[]): Response {
       val request = new Request(exchange, body, new LinkedHashMap[String, String]())
       request.proxied = proxied
       var chain: Handler = (req: Request) -> guarded(req)
@@ -867,7 +1129,7 @@ public:
     }
 
     /** What `spa` serves for a path: a file of the app, or its page for an address it routes itself. */
-    def appPage(exchange: HttpExchange, path: List[String]): Response? {
+    def appPage(exchange: HttpWire.Exchange, path: List[String]): Response? {
       val folder = app
       if folder == null { return null }
       val index = folder.root.resolve("index.html")
@@ -896,7 +1158,7 @@ public:
       return found
     }
 
-    static def served(exchange: HttpExchange, file: Path): Response {
+    static def served(exchange: HttpWire.Exchange, file: Path): Response {
       if !JFiles::isDirectory(file) { return Server::ofFile(file) }
       val path = exchange.getRequestURI().getRawPath()
       if path.endsWith("/") { return Server::ofFile(file.resolve("index.html")) }
@@ -909,7 +1171,7 @@ public:
     }
 
     /** The whole body, or null when it is over the limit. */
-    def readBody(exchange: HttpExchange): Byte[]? throws IOException {
+    def readBody(exchange: HttpWire.Exchange): Byte[]? throws IOException {
       val limit = bodyLimit
       val declared: String? = exchange.getRequestHeaders().getFirst("Content-Length")
       val in = exchange.getRequestBody()
@@ -929,7 +1191,7 @@ public:
       return null
     }
 
-    static def send(exchange: HttpExchange, response: Response): void throws IOException {
+    static def send(exchange: HttpWire.Exchange, response: Response): void throws IOException {
       // Opened before the status goes out, so an unreadable file is not a broken 200.
       val file = response.file
       if file == null {
@@ -939,20 +1201,21 @@ public:
       }
     }
 
-    static def send(exchange: HttpExchange, response: Response, body: InputStream, length: Long): void throws IOException {
+    static def send(exchange: HttpWire.Exchange, response: Response, body: InputStream, length: Long): void throws IOException {
       val status = response.status()
       val headers = exchange.getResponseHeaders()
       foreach (name, value) in response.headers { headers.set(name, value) }
       foreach cookie: Cookie in response.cookies { headers.add("Set-Cookie", cookie.header()) }
       // A 204 or 304 must not carry a body length at all; -1 is how this API says so.
-      // A HEAD answer carries the headers a GET would, including its length, but no body;
-      // passing the length to sendResponseHeaders makes the JDK log a warning per request.
+      // A HEAD answer carries the headers a GET would, including its length, but no body.
       // An empty body is -1 as well: 0 would mean "length unknown" and send it chunked.
       val empty = status == 204 || status == 304
       val stream = response.stream
       if stream != null && !"HEAD".equalsIgnoreCase(exchange.getRequestMethod()) {
-        exchange.sendResponseHeaders(status, 0L)
-        stream.call(exchange)
+        // Handed over first: what the handler set up must hear of the end even if this fails.
+        exchange.handOver(() -> stream.call(exchange))
+        // A 101 has no body: the connection goes on as something else.
+        exchange.sendResponseHeaders(status, if status == 101 { -1L } else { 0L })
         return
       }
       val head = "HEAD".equalsIgnoreCase(exchange.getRequestMethod())
@@ -961,7 +1224,6 @@ public:
       }
       if head || empty || length == 0L {
         exchange.sendResponseHeaders(status, -1L)
-        exchange.close()
       } else {
         exchange.sendResponseHeaders(status, length)
         try (val out = exchange.getResponseBody()) {
@@ -1000,6 +1262,7 @@ private:
       case 413: "Content Too Large"
       case 415: "Unsupported Media Type"
       case 422: "Unprocessable Content"
+      case 426: "Upgrade Required"
       case 429: "Too Many Requests"
       case 500: "Internal Server Error"
       case 503: "Service Unavailable"
@@ -1045,8 +1308,30 @@ private:
   internal static def percentDecode(text: String): String =
     URLDecoder::decode(text.replace("+", "%2B"), StandardCharsets::UTF_8)
 
+  /** What reads a query: a JSON shape whose parts all have a place in one. */
+  internal static def queryShape[T](shape: Shape[T]): MappedShape[T] {
+    if (shape as Object) is MappedShape && ((shape as Object) as MappedShape[T]).isFlat() { return (shape as Object) as MappedShape[T] }
+    throw new IllegalArgumentException(
+      "Server: query parameters need the JSON shape of a record of scalars or lists of them, got " + shape.describe())
+  }
+
+  /** The value read, or the failure that says why a part of the request (`what`) does not fit. */
+  internal static def fitting[T](what: String, read: () -> Outcome[T]): T {
+    var outcome: Outcome[T]? = null
+    try {
+      outcome = read()
+    } catch e: IllegalArgumentException {
+      // The record's own check (`def this { ... }`) turned the values down.
+      throw failure(422, e.getMessage() ?: "invalid input")
+    }
+    if outcome!!.isOk() { return outcome!!.get() }
+    val defects = outcome!!.defects()
+    val whole = defects.size() == 1 && defects[0].path().isEmpty()
+    throw failure(if whole { 400 } else { 422 }, "the " + what + " does not fit", defects)
+  }
+
   /** A thread that does not keep the JVM alive. */
-  static def daemon(task: Runnable, name: String): Thread {
+  internal static def daemon(task: Runnable, name: String): Thread {
     val thread = new Thread(task, name)
     thread.setDaemon(true)
     return thread

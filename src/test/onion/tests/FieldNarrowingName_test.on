@@ -1,0 +1,29 @@
+import { regression.ShellSuite }
+
+/** A field and a local of the same name are told apart by what a null check says of them. */
+class FieldNarrowingNameSpec extends ShellSuite {
+  def prints(expected: String, method: String, fields: String): void {
+    assertSuccess(expected, runScript("class A {\n" + fields + "\npublic:\n  def f(): String {\n" + method +
+      "\n  }\n}\ndef main(args: String[]): String = new A().f()\n", "None"))
+  }
+
+public:
+  def this {
+    test("a check of a local says nothing about the field `this.body`") {
+      prints("ield", "val body = sent\nif body == null { return \"\" }\nreturn this.body.substring(1)",
+        "  val body: String = \"field\"\n  val sent: Int? = 3")
+    }
+
+    test("a check of a field says nothing about a local that hides it") {
+      prints("4", "if body != null {\n  val body = 3\n  return \"\" + (body + 1)\n}\nreturn \"\"", "  val body: String? = \"field\"")
+      prints("4", "val body = 3\nif this.body != null { return \"\" + (body + 1) }\nreturn \"\"", "  val body: String? = \"field\"")
+    }
+
+    test("a checked field is still narrowed, by either spelling") {
+      prints("5", "if body == null { return \"\" }\nreturn \"\" + this.body.length()", "  val body: String? = \"field\"")
+      prints("5", "if this.body == null { return \"\" }\nreturn \"\" + body.length()", "  val body: String? = \"field\"")
+    }
+  }
+}
+
+new FieldNarrowingNameSpec().run()

@@ -210,6 +210,25 @@ public:
     return Outcome::ok(build.call(parts))
   }
 
+  /** Whether every component has a place in a query string: no nested object. */
+  internal def isFlat(): Boolean {
+    foreach kind in kinds { if kind.isNested() { return false } }
+    return codec.name() == "JSON"
+  }
+
+  /** Reads query parameters, each of which may stand several times. */
+  internal def readQuery(values: Map[String, List[String]]): Outcome[T] {
+    val doc: Map[String, Object] = new LinkedHashMap[String, Object]()
+    for var i = 0; i < kinds.size(); i++ {
+      val given = values[names[i]]
+      if kinds[i].list {
+        if given != null || !kinds[i].nullable { doc[names[i]] = given ?: new ArrayList[String]() }
+      } else if given != null { doc[names[i]] = given.last() }
+    }
+    val place = new Where("", Origin::atLine("query", 1), new IdentityHashMap[Object, Map[Object, JInteger]]())
+    return readFields(doc, place, "")
+  }
+
   /** The document a value prints as, before the format renders it to text. */
   def toTree(value: T): Map[String, Object] {
     val split = explode

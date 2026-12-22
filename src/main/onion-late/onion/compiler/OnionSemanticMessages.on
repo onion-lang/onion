@@ -1817,6 +1817,10 @@ public:
       case "INCOMPATIBLE_TYPE":
         return incompatibleType(items)
     }
+    // `xs.sort { x -> key }`: a comparator takes two elements, so the key wants `sortedBy`.
+    if name == "LAMBDA_ARITY_MISMATCH" && intOf(items[0]) == 1 && className(items[1]) == "java.util.Comparator" {
+      return appendSuggestion(fromTable(name, items), message("suggestion.sortByKey"))
+    }
     return fromTable(name, items)
   }
 }

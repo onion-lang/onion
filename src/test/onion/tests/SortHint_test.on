@@ -1,0 +1,28 @@
+import { regression.ShellSuite }
+
+/** `xs.sort { a, b -> ... }` is Java's, which returns nothing: whoever uses its result is told of `sortedBy`. */
+class SortHintSpec extends ShellSuite {
+  def text(source: String): String = messages("val xs = [3, 1, 2]\n" + source + "\n", "SortHint.on", 10, "\n")
+
+public:
+  def this {
+    test("names sortedBy wherever the result of a sort in place is used") {
+      foreach use in ["val ys = xs.sort { a, b -> a - b }", "println(xs.sort { a, b -> a - b })",
+                      "val ys: List[Int] = xs.sort((a, b) -> a - b)", "xs.sort { a, b -> a - b }.first()"] {
+        assert(text(use).contains("xs.sortedBy { x -> key }"), use + ": " + text(use))
+      }
+    }
+
+    test("names sortedBy to a comparator that takes a key") {
+      assert(text("val ys = xs.sort { x -> -x }").contains("xs.sortedBy { x -> key }"), text("val ys = xs.sort { x -> -x }"))
+    }
+
+    test("says nothing of it elsewhere") {
+      assert(!text("val ys = xs.clear()").contains("sortedBy"), "clear")
+      assert(!text("val s: String = xs.sort()").contains("sortedBy"), "sort()")
+      assertSuccess("[1, 2, 3]", runScript("def main(args: String[]): String {\n  val xs = [3, 1, 2]\n  xs.sort { a, b -> a - b }\n  return \"\" + xs\n}\n", "None"))
+    }
+  }
+}
+
+new SortHintSpec().run()

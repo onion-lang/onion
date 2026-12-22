@@ -1,0 +1,516 @@
+module onion
+
+import {
+  com.sun.net.httpserver.Headers
+  java.io.BufferedInputStream
+  java.io.BufferedOutputStream
+  java.io.IOException
+  java.io.InputStream
+  java.io.OutputStream
+  java.net.InetSocketAddress
+  java.net.ServerSocket
+  java.net.Socket
+  java.net.SocketTimeoutException
+  java.net.URI
+  java.net.URISyntaxException
+  java.nio.charset.StandardCharsets
+  java.time.ZoneOffset
+  java.time.ZonedDateTime
+  java.time.format.DateTimeFormatter
+  java.util.List
+  java.util.Set
+  java.util.concurrent.ConcurrentHashMap
+  java.util.concurrent.ExecutorService
+  java.util.concurrent.Executors
+  java.util.concurrent.RejectedExecutionException
+  java.util.concurrent.Semaphore
+  java.util.concurrent.TimeUnit
+}
+
+/**
+ * HTTP/1.1 on a socket, under `Server`. The JDK's own server cannot hand a connection over,
+ * which a WebSocket needs, so `Server` speaks the protocol itself.
+ *
+ * A connection has a thread. Requests share a few permits, so that a flood of them cannot
+ * exhaust memory; a connection that waits for its next request, or that a feed or a
+ * WebSocket took over, holds none.
+ */
+internal final class HttpWire {
+  val socket: ServerSocket
+  val bound: InetSocketAddress
+  val threads: ExecutorService = Executors::newCachedThreadPool { task -> daemon(task, "onion-server") }
+  val permits: Semaphore = new Semaphore(PERMITS, true)
+  val open: Set[Socket] = ConcurrentHashMap::newKeySet()
+  volatile var stopping: Boolean = false
+
+  internal static val PERMITS: Int = 8
+  internal static val MAX_CONNECTIONS: Int = 10000
+  internal static val MAX_HEAD: Int = 64 * 1024
+  internal static val IDLE_MILLIS: Int = 30000
+  internal static val BODY_MILLIS: Int = 60000
+
+  internal def this(address: InetSocketAddress) {
+    this.socket = new ServerSocket()
+    socket.bind(address, 128)
+    this.bound = socket.getLocalSocketAddress() as InetSocketAddress
+  }
+
+  static def daemon(task: Runnable, name: String): Thread {
+    val thread = new Thread(task, name)
+    thread.setDaemon(true)
+    return thread
+  }
+
+  def accept(handler: (Exchange) -> void): void {
+    while !stopping {
+      try {
+        val client = socket.accept()
+        if open.size() >= MAX_CONNECTIONS { client.close(); continue }
+        open.add(client)
+        try {
+          threads.execute(() -> serve(client, handler))
+        } catch e: RejectedExecutionException {
+          forget(client)
+        }
+      } catch e: IOException {
+        if stopping || socket.isClosed() { return }
+        // Out of file descriptors, say: wait for some to be given back.
+        try { Thread::sleep(50L) } catch i: InterruptedException { return }
+      }
+    }
+  }
+
+  def forget(client: Socket): void {
+    open.remove(client)
+    try { client.close() } catch e: IOException { }
+  }
+
+  def serve(client: Socket, handler: (Exchange) -> void): void {
+    try {
+      client.setTcpNoDelay(true)
+      val in = new BufferedInputStream(client.getInputStream(), 8192)
+      val out = new BufferedOutputStream(client.getOutputStream(), 8192)
+      var again = true
+      while again && !stopping {
+        var asked: Exchange? = null
+        try {
+          asked = Exchange::read(client, in, out)
+        } catch e: BadRequest {
+          refuse(client, in, out, e)
+          return
+        }
+        if asked == null { return }
+        again = answer(asked!!, handler)
+      }
+    } catch e: IOException {
+      // The client went away, or stayed silent for too long.
+    } catch e: InterruptedException {
+      // The server stops.
+    } finally { forget(client) }
+  }
+
+  /** One request, start to end; whether the connection can carry another. */
+  def answer(exchange: Exchange, handler: (Exchange) -> void): Boolean throws IOException, InterruptedException {
+    permits.acquire()
+    try {
+      handler(exchange)
+    } catch e: BadRequest {
+      if !exchange.isAnswered() { refuse(exchange.client, exchange.in, exchange.out, e) }
+      return false
+    } catch e: IOException {
+      if exchange.successor == null { throw e }
+    } finally { permits.release() }
+    val next = exchange.successor
+    if next != null {
+      next.call()
+      return false
+    }
+    return exchange.finish()
+  }
+
+  /** Answers what is not a request, and closes. */
+  static def refuse(client: Socket, in: InputStream, out: OutputStream, e: BadRequest): void throws IOException {
+    val text = phrase(e.status())
+    out.write(("HTTP/1.1 " + e.status() + " " + text + "\r\nContent-Type: text/plain; charset=utf-8\r\nContent-Length: " +
+      text.length() + "\r\nConnection: close\r\n\r\n" + text).getBytes(StandardCharsets::ISO_8859_1))
+    out.flush()
+    linger(client, in)
+  }
+
+  /**
+   * Closing while the client still sends makes its system throw the answer away. So this says
+   * that nothing more comes, and reads on for a moment.
+   */
+  internal static def linger(client: Socket, in: InputStream): void {
+    try {
+      client.shutdownOutput()
+      client.setSoTimeout(500)
+      val scratch = new Byte[8192]
+      val until = System::nanoTime() + 1000000000L
+      while System::nanoTime() < until && in.read(scratch) >= 0 { }
+    } catch e: IOException { }
+  }
+
+public:
+  internal def address(): InetSocketAddress = bound
+
+  internal def start(handler: (Exchange) -> void): void { daemon(() -> accept(handler), "onion-server-accept").start() }
+
+  /** Stops accepting, waits up to a second for the requests in flight, then closes everything. */
+  internal def stop(): void {
+    stopping = true
+    try { socket.close() } catch e: IOException { }
+    try {
+      permits.tryAcquire(PERMITS, 1L, TimeUnit::SECONDS)
+    } catch e: InterruptedException { Thread::currentThread().interrupt() }
+    threads.shutdownNow()
+    foreach client: Socket in open { forget(client) }
+  }
+
+  /** The connection carries no request that can be answered as usual. */
+  internal final class BadRequest extends IOException {
+    val answer: Int
+    val reason: String
+
+    internal def this(status: Int, reason: String) {
+      this.answer = status
+      this.reason = reason
+    }
+
+    internal def status(): Int = answer
+
+  public:
+    override def getMessage(): String = reason
+  }
+
+  /** One request and its answer. */
+  internal final class Exchange {
+    internal val client: Socket
+    internal val in: InputStream
+    internal val out: OutputStream
+    val method: String
+    val target: URI
+    val old: Boolean // HTTP/1.0: no chunks, no second request
+    val asked: Headers
+    val given: Headers = new Headers()
+    val body: InputStream
+    var sent: Body? = null
+    var answered: Boolean = false
+    var persists: Boolean
+    /** What takes the connection over once the handler is done. */
+    internal var successor: (() -> void)? = null
+
+    def this(client: Socket, in: InputStream, out: OutputStream, method: String, target: URI, old: Boolean, asked: Headers) {
+      this.client = client
+      this.in = in
+      this.out = out
+      this.method = method
+      this.target = target
+      this.old = old
+      this.asked = asked
+      this.persists = !old && !lists(asked, "Connection", "close")
+      this.body = bodyOf(in, asked, old)
+    }
+
+    static def bodyOf(in: InputStream, asked: Headers, old: Boolean): InputStream throws IOException {
+      val codings: List[String]? = asked.get("Transfer-Encoding")
+      val lengths: List[String]? = asked.get("Content-Length")
+      if codings != null {
+        // With both, a proxy in front may have seen another end of this request than we do.
+        if lengths != null || old { throw new BadRequest(400, "ambiguous length") }
+        if codings.size() != 1 || !codings[0].trim().equalsIgnoreCase("chunked") { throw new BadRequest(501, "unknown coding") }
+        return new Chunked(in)
+      }
+      if lengths == null { return new Fixed(in, 0L) }
+      val length = lengths[0].trim()
+      foreach other: String in lengths { if other.trim() != length { throw new BadRequest(400, "two lengths") } }
+      if !length.matches("[0-9]{1,18}") { throw new BadRequest(400, "no length") }
+      return new Fixed(in, length.toLong())
+    }
+
+    /** The next request, or null when the client is done. */
+    internal static def read(client: Socket, in: InputStream, out: OutputStream): Exchange? throws IOException {
+      client.setSoTimeout(HttpWire::IDLE_MILLIS)
+      val head = new Head(in)
+      var line = head.line()
+      // Some clients end a body with a line end that its length does not count.
+      if line != null && line!!.isEmpty() { line = head.line() }
+      if line == null { return null }
+      val parts = line!!.split(" ", -1)
+      if parts.length != 3 || !isToken(parts[0]) { throw new BadRequest(400, "no request line") }
+      if !parts[2].matches("HTTP/[0-9]\\.[0-9]") { throw new BadRequest(400, "no version") }
+      if !parts[2].startsWith("HTTP/1.") { throw new BadRequest(505, "unknown version") }
+      var target: URI? = null
+      try {
+        target = new URI(parts[1])
+      } catch e: URISyntaxException {
+        throw new BadRequest(400, "no address")
+      }
+      if target!!.getRawPath() == null { throw new BadRequest(400, "no path") }
+      val asked = new Headers()
+      while true {
+        val field = head.line()
+        if field == null { throw new IOException("the request ends in its headers") }
+        if field.isEmpty() { break }
+        val colon = field.indexOf(":")
+        // A name with a space before the colon, or a folded line, is read in two ways.
+        if colon <= 0 || !isToken(field.substring(0, colon)) { throw new BadRequest(400, "no header") }
+        asked.add(field.substring(0, colon), field.substring(colon + 1).trim())
+      }
+      client.setSoTimeout(HttpWire::BODY_MILLIS)
+      val exchange = new Exchange(client, in, out, parts[0], target!!, parts[2] == "HTTP/1.0", asked)
+      if lists(asked, "Expect", "100-continue") && !exchange.old {
+        out.write("HTTP/1.1 100 Continue\r\n\r\n".getBytes(StandardCharsets::ISO_8859_1))
+        out.flush()
+      }
+      return exchange
+    }
+
+    /** Whether a comma-separated header has this word. */
+    static def lists(headers: Headers, name: String, word: String): Boolean {
+      val lines: List[String]? = headers.get(name)
+      if lines == null { return false }
+      foreach line: String in lines {
+        foreach one in line.split(",") { if one.trim().equalsIgnoreCase(word) { return true } }
+      }
+      return false
+    }
+
+    static def isToken(text: String): Boolean = text.matches("[!#$%&'*+.^_`|~0-9A-Za-z-]+")
+
+    internal def isAnswered(): Boolean = answered
+
+    /** Ends the answer; whether the connection can carry another request. */
+    internal def finish(): Boolean throws IOException {
+      val answer = sent
+      if !answered || answer == null { return false }
+      answer.close()
+      if !answer.isWhole() { return false }
+      if !persists { HttpWire::linger(client, in); return false }
+      // What the handler left unread stands before the next request.
+      val scratch = new Byte[8192]
+      var left = 64 * 1024
+      while left > 0 {
+        val n = body.read(scratch)
+        if n < 0 { return true }
+        left -= n
+      }
+      HttpWire::linger(client, in)
+      return false
+    }
+
+  public:
+    def getRequestMethod(): String = method
+    def getRequestURI(): URI = target
+    def getRequestHeaders(): Headers = asked
+    def getResponseHeaders(): Headers = given
+    def getRequestBody(): InputStream = body
+    def getRemoteAddress(): InetSocketAddress = client.getRemoteSocketAddress() as InetSocketAddress
+
+    /** Whether a header of the request lists a word, such as `upgrade` in `Connection`. */
+    def asks(name: String, word: String): Boolean = lists(asked, name, word)
+
+    /** Sends the head. The length is that of the body: -1 is none, 0 one of unknown length. */
+    def sendResponseHeaders(status: Int, length: Long): void throws IOException {
+      if answered { throw new IOException("the answer has begun") }
+      answered = true
+      val head = method.equalsIgnoreCase("HEAD")
+      val switches = status == 101
+      val bare = switches || status == 204 || status == 304
+      if length > 0L { given.set("Content-Length", Long::toString(length)) }
+      else if length < 0L && !bare && !head { given.set("Content-Length", "0") }
+      val chunked = length == 0L && !old && !bare
+      if chunked { given.set("Transfer-Encoding", "chunked") }
+      if length == 0L && old { persists = false }
+      if lists(given, "Connection", "close") { persists = false }
+      if !persists && !switches { given.set("Connection", "close") }
+      given.set("Date", DateTimeFormatter::RFC_1123_DATE_TIME.format(ZonedDateTime::now(ZoneOffset::UTC)))
+      val text = new StringBuilder("HTTP/1.1 " + status + " " + HttpWire::phrase(status) + "\r\n")
+      foreach (name, values) in given {
+        foreach value: String in values { text.append(name + ": " + value + "\r\n") }
+      }
+      out.write(text.append("\r\n").toString().getBytes(StandardCharsets::ISO_8859_1))
+      val none = length < 0L || bare || head
+      sent = new Body(out, if none { 0L } else if length == 0L { -1L } else { length }, chunked)
+      if none { out.flush() }
+    }
+
+    def getResponseBody(): OutputStream = sent!!
+
+    /** Hands the connection over: `next` runs when the handler is done, and the connection ends with it. */
+    def handOver(next: () -> void): void { successor = next }
+  }
+
+  /** The lines before a request's body, bounded in length and in time. */
+  internal final class Head {
+    val in: InputStream
+    var left: Int = HttpWire::MAX_HEAD
+    var until: Long = 0L
+
+    internal def this(in: InputStream) { this.in = in }
+
+    /** A line without its end, or null when there is nothing more. */
+    internal def line(): String? throws IOException {
+      val out = new StringBuilder()
+      while true {
+        var c = -1
+        try {
+          c = in.read()
+        } catch e: SocketTimeoutException {
+          if until != 0L { throw new BadRequest(408, "too slow") }
+          return null // nothing was asked for
+        }
+        if c < 0 {
+          if out.length() == 0 { return null }
+          throw new IOException("the request ends in its head")
+        }
+        // The clock starts at the first byte, so a client cannot hold on by sending one at a time.
+        if until == 0L { until = System::nanoTime() + HttpWire::IDLE_MILLIS * 1000000L }
+        else if System::nanoTime() > until { throw new BadRequest(408, "too slow") }
+        left--
+        if left < 0 { throw new BadRequest(431, "too long") }
+        if c == '\n' as Int {
+          val end = out.length() - 1
+          if end >= 0 && out.charAt(end) == '\r' { out.setLength(end) }
+          if out.indexOf("\r") >= 0 || out.indexOf("\0") >= 0 { throw new BadRequest(400, "a control character") }
+          return out.toString()
+        }
+        out.append(c as Char)
+      }
+    }
+  }
+
+  /** A body of a known length. */
+  internal final class Fixed extends InputStream {
+    val in: InputStream
+    var left: Long
+
+    internal def this(in: InputStream, length: Long) {
+      this.in = in
+      this.left = length
+    }
+
+  public:
+    override def read(): Int throws IOException {
+      val one = new Byte[1]
+      return if read(one, 0, 1) < 0 { -1 } else { (one[0] as Int) & 0xFF }
+    }
+
+    override def read(to: Byte[], from: Int, count: Int): Int throws IOException {
+      if count == 0 { return 0 }
+      if left == 0L { return -1 }
+      val n = in.read(to, from, Math::min(left, count as Long) as Int)
+      if n < 0 { throw new BadRequest(400, "the body is cut short") }
+      left -= n
+      return n
+    }
+  }
+
+  /** A body in chunks, each with its length before it. */
+  internal final class Chunked extends InputStream {
+    val in: InputStream
+    var left: Long = 0L
+    var first: Boolean = true
+    var done: Boolean = false
+
+    internal def this(in: InputStream) { this.in = in }
+
+    def line(): String throws IOException {
+      val line = new Head(in).line()
+      if line == null { throw new BadRequest(400, "the body is cut short") }
+      return line
+    }
+
+    def next(): void throws IOException {
+      if !first && !line().isEmpty() { throw new BadRequest(400, "no end of a chunk") }
+      first = false
+      val size = line().replaceFirst("[ \t]*(;.*)?$", "")
+      if !size.matches("[0-9A-Fa-f]{1,15}") { throw new BadRequest(400, "no length of a chunk") }
+      left = JLong::parseLong(size, 16)
+      if left == 0L {
+        done = true
+        while !line().isEmpty() { } // trailers
+      }
+    }
+
+  public:
+    override def read(): Int throws IOException {
+      val one = new Byte[1]
+      return if read(one, 0, 1) < 0 { -1 } else { (one[0] as Int) & 0xFF }
+    }
+
+    override def read(to: Byte[], from: Int, count: Int): Int throws IOException {
+      if count == 0 { return 0 }
+      if left == 0L && !done { next() }
+      if done { return -1 }
+      val n = in.read(to, from, Math::min(left, count as Long) as Int)
+      if n < 0 { throw new BadRequest(400, "the body is cut short") }
+      left -= n
+      return n
+    }
+  }
+
+  /** The body of an answer: of a known length, or in chunks, or until the connection ends. */
+  internal final class Body extends OutputStream {
+    val out: OutputStream
+    val chunked: Boolean
+    var left: Long // -1: unknown
+    var closed: Boolean = false
+
+    internal def this(out: OutputStream, length: Long, chunked: Boolean) {
+      this.out = out
+      this.left = length
+      this.chunked = chunked
+    }
+
+    internal def isWhole(): Boolean = left <= 0L
+
+  public:
+    override def write(value: Int): void throws IOException {
+      val one = new Byte[1]
+      one[0] = value as Byte
+      write(one, 0, 1)
+    }
+
+    override def write(from: Byte[], start: Int, count: Int): void throws IOException {
+      if count == 0 { return }
+      if closed || (left >= 0L && count > left) { throw new IOException("more than the answer's length") }
+      if left > 0L { left -= count }
+      if chunked { out.write((JInteger::toHexString(count) + "\r\n").getBytes(StandardCharsets::ISO_8859_1)) }
+      out.write(from, start, count)
+      if chunked { out.write("\r\n".getBytes(StandardCharsets::ISO_8859_1)) }
+    }
+
+    override def flush(): void throws IOException { out.flush() }
+
+    override def close(): void throws IOException {
+      if closed { return }
+      closed = true
+      if chunked && left < 0L { out.write("0\r\n\r\n".getBytes(StandardCharsets::ISO_8859_1)) }
+      out.flush()
+    }
+  }
+
+  /** The words after a status, which clients only show. */
+  internal static def phrase(status: Int): String =
+    select status {
+      case 101: "Switching Protocols"
+      case 200: "OK"
+      case 201: "Created"
+      case 202: "Accepted"
+      case 204: "No Content"
+      case 206: "Partial Content"
+      case 301: "Moved Permanently"
+      case 302: "Found"
+      case 303: "See Other"
+      case 304: "Not Modified"
+      case 307: "Temporary Redirect"
+      case 308: "Permanent Redirect"
+      case 408: "Request Timeout"
+      case 426: "Upgrade Required"
+      case 431: "Request Header Fields Too Large"
+      case 501: "Not Implemented"
+      case 505: "HTTP Version Not Supported"
+      else: if status < 200 { "Informational" } else if status < 300 { "Success" } else if status < 400 { "Redirect" } else { Server::reason(status) }
+    }
+}

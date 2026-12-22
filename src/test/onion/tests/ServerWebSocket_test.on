@@ -1,0 +1,205 @@
+import {
+  java.io.InputStream
+  java.net.Socket
+  java.net.URI
+  java.net.http.HttpClient
+  java.net.http.WebSocket
+  java.util.concurrent.CompletionStage
+  java.util.concurrent.LinkedBlockingQueue
+  java.util.concurrent.TimeUnit
+  onion.Http
+  onion.Server
+  onion.test.FunSuite
+}
+
+/** A client that keeps what it hears. */
+class Hearing conforms WebSocket.Listener {
+  val said: StringBuilder = new StringBuilder()
+public:
+  val heard: LinkedBlockingQueue[String] = new LinkedBlockingQueue[String]()
+
+  override def onText(socket: WebSocket, data: CharSequence, last: Boolean): CompletionStage[Object] {
+    said.append(data)
+    if last { heard.add(said.toString()); said.setLength(0) }
+    socket.request(1L)
+    return null
+  }
+
+  override def onBinary(socket: WebSocket, data: java.nio.ByteBuffer, last: Boolean): CompletionStage[Object] {
+    heard.add("bytes " + data.remaining())
+    socket.request(1L)
+    return null
+  }
+
+  override def onClose(socket: WebSocket, status: Int, reason: String): CompletionStage[Object] {
+    heard.add("closed " + status)
+    return null
+  }
+
+  def next(): String? = heard.poll(20L, TimeUnit::SECONDS)
+}
+
+/** `server.webSocket`: messages both ways, how it ends, and what it refuses (RFC 6455). */
+class ServerWebSocketSpec extends FunSuite {
+  val gone: LinkedBlockingQueue[String] = new LinkedBlockingQueue[String]()
+
+  def serve(body: (Int) -> void): void {
+    val server = Server::start("localhost", 0).maxBodySize(200000L)
+    gone.clear()
+    server.webSocket("/rooms/:id") { socket ->
+      if socket.param("id") == "none" { throw Server::failure(404, "no such room") }
+      socket.send("welcome to " + socket.param("id"))
+      socket.onText { text ->
+        if text == "bye" { socket.close() }
+        if text == "boom" { throw new IllegalStateException("boom") }
+        socket.send("you said " + text)
+      }
+      socket.onBytes { bytes -> socket.send(bytes) }
+      socket.onClose { gone.add(socket.param("id")) }
+    }
+    try { body(server.port()) } finally { server.stop() }
+  }
+
+  def connect(port: Int, path: String, hearing: Hearing): WebSocket =
+    HttpClient::newHttpClient().newWebSocketBuilder().buildAsync(URI::create("ws://localhost:" + port + path), hearing).get(20L, TimeUnit::SECONDS)
+
+  static def hello(headers: String): String = "GET /rooms/1 HTTP/1.1\r\nHost: localhost\r\n" + headers + "\r\n"
+  static val UPGRADE: String = "Upgrade: websocket\r\nConnection: keep-alive, Upgrade\r\nSec-WebSocket-Version: 13\r\nSec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\n"
+
+  static def head(in: InputStream): String {
+    val out = new StringBuilder()
+    while !out.toString().endsWith("\r\n\r\n") {
+      val c = in.read()
+      if c < 0 { break }
+      out.append(c as Char)
+    }
+    return out.toString()
+  }
+
+  /** The status of the goodbye the server answers these bytes with. */
+  def farewell(port: Int, frames: List[Int]): Int {
+    val socket = new Socket("localhost", port)
+    socket.setSoTimeout(20000)
+    val out = socket.getOutputStream()
+    out.write(hello(UPGRADE).getBytes())
+    val in = socket.getInputStream()
+    head(in)
+    val bytes = new Byte[frames.size()]
+    for var i = 0; i < bytes.length; i++ { bytes[i] = frames[i] as Byte }
+    out.write(bytes)
+    var status = -1
+    while true {
+      val kind = in.read()
+      if kind < 0 { break }
+      val content = in.readNBytes(in.read())
+      if kind == 0x88 { status = (((content[0] as Int) & 255) << 8) | ((content[1] as Int) & 255); break }
+    }
+    socket.close()
+    return status
+  }
+
+public:
+  def this {
+    test("carries texts and bytes both ways, short, long and in parts") {
+      serve { port ->
+        val hearing = new Hearing()
+        val socket = connect(port, "/rooms/7", hearing)
+        assertEquals(hearing.next(), "welcome to 7")
+        foreach text in ["hi", "日本語🎉", "x".repeat(126), "y".repeat(70000)] {
+          socket.sendText(text, true).get(20L, TimeUnit::SECONDS)
+          assertEquals(hearing.next(), "you said " + text)
+        }
+        socket.sendText("in ", false).get(20L, TimeUnit::SECONDS)
+        socket.sendText("parts", true).get(20L, TimeUnit::SECONDS)
+        assertEquals(hearing.next(), "you said in parts")
+        socket.sendBinary(java.nio.ByteBuffer::wrap(new Byte[300]), true).get(20L, TimeUnit::SECONDS)
+        assertEquals(hearing.next(), "bytes 300")
+        socket.abort()
+      }
+    }
+
+    test("either side can end it, and onClose runs once") {
+      serve { port ->
+        val hearing = new Hearing()
+        val one = connect(port, "/rooms/1", hearing)
+        one.sendText("bye", true)
+        assertEquals([hearing.next(), hearing.next()], ["welcome to 1", "closed 1000"])
+        assertEquals(gone.poll(20L, TimeUnit::SECONDS), "1")
+
+        val two = connect(port, "/rooms/2", new Hearing())
+        two.sendClose(1000, "")
+        assertEquals(gone.poll(20L, TimeUnit::SECONDS), "2")
+
+        connect(port, "/rooms/3", new Hearing()).abort()
+        assertEquals(gone.poll(20L, TimeUnit::SECONDS), "3")
+        assertEquals(gone.poll(200L, TimeUnit::MILLISECONDS), null)
+      }
+    }
+
+    test("a handler that throws ends the connection, and stop() ends them all") {
+      serve { port ->
+        val hearing = new Hearing()
+        connect(port, "/rooms/1", hearing).sendText("boom", true)
+        assertEquals([hearing.next(), hearing.next()], ["welcome to 1", "closed 1011"])
+      }
+      val last = new Hearing()
+      serve { port ->
+        connect(port, "/rooms/9", last)
+        assertEquals(last.next(), "welcome to 9")
+      }
+      assertEquals(last.next(), "closed 1000")
+    }
+
+    test("answers the handshake of the standard's own example") {
+      serve { port ->
+        val socket = new Socket("localhost", port)
+        socket.setSoTimeout(20000)
+        socket.getOutputStream().write(hello(UPGRADE).getBytes())
+        val answer = head(socket.getInputStream()).toLowerCase()
+        assert(answer.startsWith("http/1.1 101 "), answer)
+        assert(answer.contains("sec-websocket-accept: " + "s3pPLMBiTxaQ9kYGzzhZRbK+xOo=".toLowerCase()), answer)
+        assert(!answer.contains("content-length") && !answer.contains("connection: close"), answer)
+        socket.close()
+      }
+    }
+
+    test("turns away what is no WebSocket, another origin, and what the handler refuses") {
+      serve { port ->
+        val base = "http://localhost:" + port
+        assertEquals(Http::request("GET", base + "/rooms/1").sendOrThrow().status(), 426)
+        val refusals = [
+          hello(UPGRADE.replace("13", "8")): "426",
+          hello(UPGRADE.replace("dGhlIHNhbXBsZSBub25jZQ==", "short")): "400",
+          hello(UPGRADE + "Origin: https://evil.example\r\n"): "403",
+          hello(UPGRADE).replace("/rooms/1", "/rooms/none"): "404",
+          hello(UPGRADE + "Origin: http://localhost\r\n"): "101"
+        ]
+        foreach (request, status) in refusals {
+          val socket = new Socket("localhost", port)
+          socket.setSoTimeout(20000)
+          socket.getOutputStream().write(request.getBytes())
+          val answer = head(socket.getInputStream())
+          assert(answer.startsWith("HTTP/1.1 " + status), request + answer)
+          socket.close()
+        }
+      }
+    }
+
+    test("ends a connection whose client breaks the protocol") {
+      serve { port ->
+        val mask = [0, 0, 0, 0]
+        assertEquals(farewell(port, [0x81, 0x01, 65]), 1002)                               // not masked
+        assertEquals(farewell(port, [0xC1, 0x81] + mask + [65]), 1002)                     // an unknown extension
+        assertEquals(farewell(port, [0x83, 0x80] + mask), 1002)                            // an unknown kind
+        assertEquals(farewell(port, [0x80, 0x80] + mask), 1002)                            // the rest of nothing
+        assertEquals(farewell(port, [0x09, 0x80] + mask), 1002)                            // a ping in parts
+        assertEquals(farewell(port, [0x81, 0x81] + mask + [0xFF]), 1007)                   // not UTF-8
+        assertEquals(farewell(port, [0x82, 0xFF, 0, 0, 0, 0, 0, 16, 0, 0] + mask), 1009)   // too long
+        assertEquals(farewell(port, [0x88, 0x82] + mask + [0x03, 0xE8]), 1000)
+        assertEquals(farewell(port, [0x88, 0x82] + mask + [0x03, 0xED]), 1002)             // 1005 is never sent
+      }
+    }
+  }
+}
+
+new ServerWebSocketSpec().run()

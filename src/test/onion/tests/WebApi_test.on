@@ -43,6 +43,23 @@ public:
   def close(): void { socket.close() }
 }
 
+record WaFind(text: String, page: Int?, tags: List[String], exact: Boolean) {
+  shape doc = json
+public:
+  def this { if page != null && page!! < 0 { throw new IllegalArgumentException("no such page") } }
+}
+record WaNested(tag: WaTag) { shape doc = json }
+
+class WaEar(heard: java.util.concurrent.LinkedBlockingQueue[String]) conforms java.net.http.WebSocket.Listener {
+  val heard: java.util.concurrent.LinkedBlockingQueue[String] = heard
+public:
+  override def onText(socket: java.net.http.WebSocket, data: CharSequence, last: Boolean): java.util.concurrent.CompletionStage[Object] {
+    heard.add(data.toString())
+    socket.request(1L)
+    return null
+  }
+}
+
 /** `onion.WebApi`, and what `Server` has for single-page apps: `spa`, `use`, `failure`. */
 class WebApiSpec extends FunSuite {
   def serve(wire: (Server.Instance) -> void, body: (String) -> void): void {
@@ -245,6 +262,58 @@ public:
         server.stop()
         assertEquals(gone.poll(20L, java.util.concurrent.TimeUnit::SECONDS), "ann")
         ann.close()
+      } finally { server.stop() }
+    }
+
+    test("a feed speaks WebSocket to a page that asks for it, with the same values") {
+      val server = Server::start("localhost", 0)
+      try {
+        val gone = new java.util.concurrent.LinkedBlockingQueue[String]()
+        val changes = server.api("/api").allowOrigin("https://app.example.com").events("/rooms/:id/changes", WaTag::doc())
+          .onOpen { page -> page.send(new WaTag("welcome to " + page.param("id"))) }
+          .onClose { page -> gone.add(page.param("id")) }
+        val heard = new java.util.concurrent.LinkedBlockingQueue[String]()
+        val connect = (origin: String) -> java.net.http.HttpClient::newHttpClient().newWebSocketBuilder().header("Origin", origin)
+          .buildAsync(java.net.URI::create("ws://localhost:" + server.port() + "/api/rooms/1/changes"), new WaEar(heard))
+        val page = connect("https://app.example.com").get(20L, java.util.concurrent.TimeUnit::SECONDS)
+        assertEquals(heard.poll(20L, java.util.concurrent.TimeUnit::SECONDS), "{\"name\":\"welcome to 1\"}")
+        changes.send(new WaTag("all"))
+        assertEquals(heard.poll(20L, java.util.concurrent.TimeUnit::SECONDS), "{\"name\":\"all\"}")
+        page.sendClose(1000, "")
+        assertEquals(gone.poll(20L, java.util.concurrent.TimeUnit::SECONDS), "1")
+        assertEquals(changes.listeners(), 0)
+        assert(connect("https://evil.example").handle((ok, e) -> e != null).get(20L, java.util.concurrent.TimeUnit::SECONDS))
+      } finally { server.stop() }
+    }
+
+    test("reads query parameters as a record") {
+      serve((srv) -> {
+        srv.api("/api").get("/find").query(WaFind::doc()).returns(WaTag::doc()) { req, find ->
+          new WaTag(find.text() + "|" + find.page() + "|" + find.tags() + "|" + find.exact())
+        }
+        srv.get("/plain") { req -> Server::text("" + req.params(WaFind::doc()).page()) }
+      }, (base) -> {
+        val get = (query: String) -> Http::request("GET", base + query).sendOrThrow()
+        assertEquals(get("/api/find?text=a%20b%2B&page=2&tags=x&tags=y&exact=true&other=1").body(), "{\"name\":\"a b+|2|[x, y]|true\"}")
+        assertEquals(get("/api/find?text=&exact=false").body(), "{\"name\":\"|null|[]|false\"}")
+        val wrong = get("/api/find?page=two&exact=yes")
+        assertEquals(wrong.status(), 422)
+        assertEquals((Json::get(Json::parse(wrong.body()), "errors") as List[Object]).map { e -> Json::get(e, "path") }, ["text", "page", "exact"])
+        assertEquals(get("/plain?text=a&exact=true&page=7").body(), "7")
+        assertEquals(get("/plain?text=a&exact=true&page=-1").status(), 422) // the record's own check
+      })
+      val server = Server::start("localhost", 0)
+      try {
+        val api = server.api("/api")
+        api.get("/find").query(WaFind::doc()).runs { req, find -> }
+        api.events("/changes", WaTag::doc(), WaFind::doc()) { req, find -> }
+        val ts = api.typescript()
+        assert(ts.contains("\"/find\": { query: WaFind };"), ts)
+        assert(ts.contains("\"/changes\": { query: WaFind; output: WaTag };"), ts)
+        try {
+          api.get("/nested").query(WaNested::doc())
+          fail("a nested record has no place in a query")
+        } catch e: IllegalArgumentException { }
       } finally { server.stop() }
     }
 

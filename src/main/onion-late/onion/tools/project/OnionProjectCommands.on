@@ -128,6 +128,17 @@ public:
     }
   }
 
+  def search(words: List[String], out: PrintStream, err: PrintStream): Int = search(OnionLibraryIndex::ADDRESS, words, out, err)
+
+  def search(address: String, words: List[String], out: PrintStream, err: PrintStream): Int {
+    try {
+      new OnionLibraryIndex().search(address, words, out)
+      return 0
+    } catch failure: ProjectFailure {
+      return reportError(err, failure)
+    }
+  }
+
   /** `dryRun` writes the files and stops there; `release` publishes without waiting for the owner on the portal. */
   def publish(cwd: Path, dryRun: Boolean, release: Boolean, out: PrintStream, err: PrintStream): Int {
     val user = System::getenv("CENTRAL_USERNAME") ?: ""

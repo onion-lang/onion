@@ -224,6 +224,10 @@ public:
       if packaging != null { return projects.packageJar(cwd, packaging!!.output(), out, err) }
       return OnionCliArguments::usageError("package accepts only -o <file.jar>", err)
     }
+    if command == "search" {
+      foreach word in tail { if word.isEmpty() || word.startsWith("-") { return OnionCliArguments::usageError("search expects words, not options", err) } }
+      return projects.search(java.util.Arrays::asList(tail), out, err)
+    }
     if command == "publish" {
       if tail.length == 0 { return projects.publish(cwd, false, false, out, err) }
       if tail.length == 1 && tail[0] == "--dry-run" { return projects.publish(cwd, true, false, out, err) }

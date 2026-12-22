@@ -1,0 +1,65 @@
+import {
+  java.nio.file.Files
+  onion.tools.project.*
+  regression.Invocation
+  regression.ProjectSuite
+}
+
+class LibrarySearchSpec extends ProjectSuite {
+  val list: String = """
+[zip]
+description = "Reads Archives"
+repository = "https://github.com/a/zip"
+maven = "io.github.a:zip"
+[Greeter]
+description = "Greets people"
+repository = "https://github.com/b/greeter"
+"""
+
+  def search(words: List[String]): Invocation {
+    val address = write(scratch(), "libraries.toml", list).toUri().toString()
+    return capture { out, err -> new ProjectCommands().search(address, words, out, err) }
+  }
+
+public:
+  def this {
+    test("each match comes with the command that adds it") {
+      val greeter = "Greeter - Greets people\n  https://github.com/b/greeter\n  onion add --git https://github.com/b/greeter\n"
+      val zip = "zip - Reads Archives\n  https://github.com/a/zip\n  onion add io.github.a:zip\n"
+      assertEquals(search([]), new Invocation(0, greeter + "\n" + zip, ""))
+      assertEquals(search(["archives", "ZIP"]), new Invocation(0, zip, ""))
+      assertEquals(search(["people"]).stdout(), greeter)
+      val none = search(["people", "zip"])
+      assertEquals(none.exitCode(), 0)
+      assert(none.stdout().startsWith("No library matches people zip."), none.stdout())
+    }
+
+    test("a list that cannot be read is an error, and options are not words") {
+      val missing = capture { out, err -> new ProjectCommands().search(scratch().resolve("none.toml").toUri().toString(), [], out, err) }
+      assertEquals(missing.exitCode(), 1)
+      assert(missing.stderr().contains("error: Could not read the list of libraries"), missing.stderr())
+      assertEquals(invoke(["search", "--all"], scratch()).exitCode(), 2)
+    }
+
+    test("a wrong entry is named") {
+      val rest = "description = \"d\"\nrepository = \"https://h/x\"\n"
+      foreach (text, message) in ["[a]\nrepository = \"https://h/x\"\n": "a: description is missing", ("[a]\n" + rest + "stars = \"5\"\n"): "a: unknown key stars",
+          "[a]\ndescription = \"\\u001b[2J\"\nrepository = \"https://h/x\"\n": "a: description must be a one-line string",
+          "[a]\ndescription = \"d\"\nrepository = \"http://h/x\"\n": "a: repository must be an https:// URL",
+          ("[a]\n" + rest + "maven = \"g:a:1\"\n"): "a: maven must be", ("[a]\n" + rest + "[a]\n" + rest): "libraries.toml:4: ",
+          "a = 1\n": "a: expected a table"] {
+        val reason = failureMessage { OnionLibraryIndex::parse(text) }
+        assert(reason.contains(message), reason)
+      }
+    }
+
+    test("the list in this repository is valid and in order") {
+      val text = Files::readString(java.nio.file.Path::of("../../../libraries.toml"))
+      val names = OnionLibraryIndex::parse(text).map { each -> each.name() }
+      val written = text.split("\\R").toList.filter { line -> line.startsWith("[") }.map { line -> line.substring(1, line.indexOf(']')) }
+      assertEquals(written, names)
+    }
+  }
+}
+
+new LibrarySearchSpec().run()

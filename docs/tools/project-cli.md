@@ -160,7 +160,8 @@ Checked 12 file(s): 1 error(s), 0 warning(s)
 - **With paths** it checks those scripts and directories. A file of a project is checked with its
   whole project, a script on its own.
 - **Your code does not run,** and nothing is written into the project. Contract predicates that a
-  build evaluates are not evaluated either: `onion build` can still report `E0113`.
+  build evaluates are not evaluated either: `onion build` can still report `E0113`. Other Onion
+  projects it depends on by path or git are the exception: they are built first, as in a build.
 - **The exit code** is `1` when there is an error. `--deny-warnings` makes it `1` for a warning too.
 
 | `--format` | For |

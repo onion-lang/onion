@@ -19,6 +19,8 @@ The server communicates over stdin/stdout using LSP.
 | Diagnostics | Compilation errors and warnings as you type, for the whole project |
 | Hover | The declaration, inferred type and doc comment of a name; documentation for keywords and built-in types |
 | Go to definition | Jump to what a name refers to, in any file of the project |
+| Find references | Every use of a name in the project, tests included |
+| Highlights | The other uses, in the file, of the name at the cursor |
 | Code completion | Members after `.`, `?.` and `::`; keywords, built-ins, modules, and user-defined symbols elsewhere |
 | Document symbols | Outline view of classes, interfaces, methods, enums, records, and fields |
 | Workspace symbols | Search symbols across the open documents and their projects |
@@ -71,6 +73,14 @@ Both ask the compiler what a name refers to, instead of looking for the same wor
 - Hover shows the `/** … */` comment above a class, method or field.
 
 In code the compiler cannot resolve yet, both fall back to declarations of the same name.
+
+### References
+
+Find references lists the places that name the same thing, not the same word.
+
+- It searches `src/` and `tests/`, open or not. For a script it searches the script.
+- An interface's method, the methods that implement it and their overrides count as one.
+- Comments and strings are left out; the code in a `#{ … }` interpolation counts.
 
 ### What rename does, and does not, do
 

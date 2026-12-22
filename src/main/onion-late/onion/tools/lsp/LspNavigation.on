@@ -7,6 +7,7 @@ import {
   java.util.LinkedHashMap
   java.util.List
   java.util.Map
+  java.util.Set
   java.util.concurrent.ConcurrentHashMap
   onion.compiler.AST
   onion.compiler.CompilerConfig
@@ -22,6 +23,12 @@ public:
     for var i: Int = 0; i < others.size; i++ { if units()[i] !== others[i] { return false } }
     return true
   }
+}
+
+/** A place that names a symbol. */
+record LspReference(uri: String, place: LspPlace, declaration: Boolean) {
+public:
+  def range(): org.eclipse.lsp4j.Range = place().named().range()
 }
 
 /** Answers "what is this name?" for a script, or for a document of a project across its files. */
@@ -72,13 +79,17 @@ final class LspNavigator(val host: LspProjectHost, val projects: LspProjectValid
       files.add(sources.other(document))
       key = document.uri()
     }
+    return together(key, files, document.path(), root)
+  }
+
+  def together(key: String, files: List[LspProjectFile], current: Path?, root: Path): LspSnapshot {
     val units = new ArrayList[AST.CompilationUnit]()
     val texts = new HashMap[String, LspWords]()
     val uris = new HashMap[String, String]()
     foreach f in files {
       var unit = f.parsed().usable()
       var text = f.parsed().usableText()
-      if f.path() == document.path() && f.parsed().unit() == null {
+      if f.path() == current && f.parsed().unit() == null {
         // The file being edited: what parses of the text on screen, not an earlier version.
         unit = f.parsed().partial()
         text = f.parsed().content()
@@ -93,12 +104,77 @@ final class LspNavigator(val host: LspProjectHost, val projects: LspProjectValid
     return snapshot(key, units, if jars == null { new ArrayList[String]() } else { jars as List[String] }, texts, uris)
   }
 
+  /** The names a file adds to its module: two files that add the same one are not compiled together. */
+  static def declaredNames(file: LspProjectFile): List[String] {
+    val out = new ArrayList[String]()
+    out.add("file " + file.path().getFileName())
+    val unit = file.parsed().usable()
+    if unit == null { return out }
+    val moduleName = if unit!!.`module`() == null { "" } else { unit!!.`module`().name() }
+    foreach t in unit!!.toplevelsList() {
+      if t is AST.TypeDeclaration || t is AST.TypeAliasDeclaration { out.add(moduleName + "." + t.declaredName()) }
+    }
+    return out
+  }
+
+  /** The project's sources with its tests: as few sets as the names in the tests allow. */
+  def withTests(root: Path): List[LspSnapshot] {
+    val open = new LinkedHashMap[Path, OpenDocument]()
+    foreach each in host.openDocuments() { open.put(each.path(), each) }
+    val sources = projects.sourcesOf(root)
+    val production = sources.production(open)
+    val sets = new ArrayList[List[LspProjectFile]]()
+    val taken = new ArrayList[Set[String]]()
+    foreach f in sources.others(open) {
+      val names = declaredNames(f)
+      var set = 0
+      while set < sets.size && !java.util.Collections::disjoint(taken[set], names) { set = set + 1 }
+      if set == sets.size {
+        sets.add(new ArrayList[LspProjectFile](production))
+        taken.add(new java.util.HashSet[String]())
+      }
+      sets[set].add(f)
+      taken[set].addAll(names)
+    }
+    val out = new ArrayList[LspSnapshot]()
+    for var i: Int = 0; i < sets.size; i++ { out.add(together(root.toString() + "#" + i, sets[i], null, root)) }
+    return out
+  }
+
 public:
   /** The sources around a document; `jars` is the classpath of a script. Null when nothing of it parses. */
   def around(document: OpenDocument, jars: List[String]): LspSnapshot? {
     val root = LspProjectValidator::projectOf(document.path())
     val found = if root == null { script(document, jars) } else { project(root as Path, document) }
     return if found == null || found!!.index() == null { null } else { found }
+  }
+
+  /**
+   * Every place that names what `symbol` of `snapshot` is, declarations included. An
+   * overridden method and the ones that override it count as one.
+   */
+  def references(document: OpenDocument, snapshot: LspSnapshot, symbol: LspSymbol): List[LspReference] {
+    val index = snapshot.index() as LspIndex
+    val keys = index.keysOf(index.family(symbol))
+    val found = new LinkedHashMap[String, LspReference]()
+    collect(snapshot, keys, found)
+    val root = LspProjectValidator::projectOf(document.path())
+    // A local name has no uses in other files.
+    if root != null && !symbol.root().id().startsWith("L:") {
+      foreach each in withTests(root as Path) { if each.index() != null { collect(each, keys, found) } }
+    }
+    return new ArrayList[LspReference](found.values())
+  }
+
+  static def collect(snapshot: LspSnapshot, keys: java.util.Set[String], found: Map[String, LspReference]): void {
+    val index = snapshot.index() as LspIndex
+    foreach place in index.places(keys) {
+      val at = place.words().source() + ":" + place.word()
+      if !found.containsKey(at) {
+        val symbol = index.symbolOf(place.words().source(), place.word()) as LspSymbol
+        found.put(at, new LspReference(snapshot.uris().get(place.words().source()), place, symbol.declarations().contains(place)))
+      }
+    }
   }
 
   def forget(uri: String): void { snapshots.remove(uri) }

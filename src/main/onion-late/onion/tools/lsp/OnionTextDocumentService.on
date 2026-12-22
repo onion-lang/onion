@@ -422,6 +422,54 @@ public:
       LspEither::forLeft(locations as List[org.eclipse.lsp4j.Location])
     }
 
+  /** The references to what is at a position; none when that is not known. */
+  def referencesAt(uri: String, position: Position): List[LspReference] {
+    val state: DocumentState? = documents.get(uri)
+    val name = nameOf(uri)
+    if state == null || name == null { return new ArrayList[LspReference]() }
+    val content = state!!.content()
+    val snapshot = snapshotOf(uri, content)
+    val symbol = symbolIn(snapshot, uri, position)
+    if symbol == null { return new ArrayList[LspReference]() }
+    return navigator.references(new OpenDocument(uri, Path::of(name as String), content), snapshot as LspSnapshot, symbol as LspSymbol)
+  }
+
+  /** Whether the text on screen still has the name where it was resolved. */
+  def current(reference: LspReference): Boolean {
+    val state: DocumentState? = documents.get(reference.uri())
+    return state == null || state!!.content() == reference.place().words().text()
+  }
+
+  def references(params: ReferenceParams): CompletableFuture[List[org.eclipse.lsp4j.Location]] =
+    CompletableFuture::supplyAsync {
+      val locations = new ArrayList[org.eclipse.lsp4j.Location]()
+      val context: ReferenceContext? = params.getContext()
+      val declarations = context == null || context!!.isIncludeDeclaration()
+      foreach r in referencesAt(params.getTextDocument().getUri(), params.getPosition()) {
+        if current(r) && (declarations || !r.declaration()) { locations.add(new org.eclipse.lsp4j.Location(r.uri(), r.range())) }
+      }
+      locations as List[org.eclipse.lsp4j.Location]
+    }
+
+  /** The other places in the document that name what is at the cursor. */
+  def documentHighlight(params: DocumentHighlightParams): CompletableFuture[List[DocumentHighlight]] =
+    CompletableFuture::supplyAsync {
+      val uri = params.getTextDocument().getUri()
+      val out = new ArrayList[DocumentHighlight]()
+      val state: DocumentState? = documents.get(uri)
+      if state != null {
+        val snapshot = snapshotOf(uri, state!!.content())
+        val symbol = symbolIn(snapshot, uri, params.getPosition())
+        if symbol != null {
+          val index = snapshot!!.index() as LspIndex
+          foreach place in index.places(index.keysOf([symbol as LspSymbol])) {
+            if snapshot!!.uris().get(place.words().source()) == uri { out.add(new DocumentHighlight(place.named().range())) }
+          }
+        }
+      }
+      out as List[DocumentHighlight]
+    }
+
   def signatureHelp(params: SignatureHelpParams): CompletableFuture[SignatureHelp] =
     CompletableFuture::supplyAsync {
       val uri = params.getTextDocument().getUri()

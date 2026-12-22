@@ -39,6 +39,8 @@ class OnionLanguageServer conforms LanguageServer, LanguageClientAware {
     capabilities.setCompletionProvider(completion)
     capabilities.setHoverProvider(true)
     capabilities.setDefinitionProvider(true)
+    capabilities.setReferencesProvider(true)
+    capabilities.setDocumentHighlightProvider(true)
     capabilities.setDocumentSymbolProvider(true)
     capabilities.setWorkspaceSymbolProvider(true)
     val signatureHelp = new SignatureHelpOptions()

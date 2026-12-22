@@ -82,8 +82,11 @@ final class LspIndex {
   /** Per source file, the symbol of each of its words. */
   val uses: LinkedHashMap[String, LspSymbol[]]
   val sources: LinkedHashMap[String, LspWords]
+  /** The methods of the sources that a method of the sources overrides, and the other way round. */
+  val overriding: IdentityHashMap[LspSymbol, List[LspSymbol]]
 public:
   def this {
+    overriding = new IdentityHashMap[LspSymbol, List[LspSymbol]]()
     symbols = new LinkedHashMap[String, LspSymbol]()
     uses = new LinkedHashMap[String, LspSymbol[]]()
     sources = new LinkedHashMap[String, LspWords]()
@@ -107,7 +110,62 @@ public:
     }
     foreach each in resolvers { each.declare() }
     foreach each in resolvers { each.resolve() }
+    foreach unit in sources.units() { shared.linkOverrides(unit) }
     return index
+  }
+
+  def link(one: LspSymbol, other: LspSymbol): void {
+    overriding.computeIfAbsent(one, { _ -> new ArrayList[LspSymbol]() }).add(other)
+    overriding.computeIfAbsent(other, { _ -> new ArrayList[LspSymbol]() }).add(one)
+  }
+
+  /**
+   * The symbols that go by one name together: a method, what it overrides and what overrides
+   * it, as far as the sources declare them.
+   */
+  def family(symbol: LspSymbol): List[LspSymbol] {
+    val out = new ArrayList[LspSymbol]()
+    out.add(symbol.root())
+    var i = 0
+    while i < out.size {
+      val more: List[LspSymbol]? = overriding.get(out[i])
+      if more != null {
+        foreach each in more as List[LspSymbol] {
+          var seen = false
+          foreach known in out { if known === each.root() { seen = true } }
+          if !seen { out.add(each.root()) }
+        }
+      }
+      i = i + 1
+    }
+    return out
+  }
+
+  /** Every key that stands for one of `symbols`, to find them in another index of the same sources. */
+  def keysOf(wanted: List[LspSymbol]): Set[String] {
+    val out = new HashSet[String]()
+    foreach entry in symbols.entrySet() {
+      foreach each in wanted { if entry.getValue().root() === each { out.add(entry.getKey()) } }
+    }
+    return out
+  }
+
+  /** Every word that names one of the keyed symbols, declarations included. */
+  def places(keys: Set[String]): List[LspPlace] {
+    val roots = new IdentityHashMap[LspSymbol, Boolean]()
+    foreach key in keys {
+      val found = known(key)
+      if found != null { roots.put(found!!.root(), true) }
+    }
+    val out = new ArrayList[LspPlace]()
+    foreach source in files() {
+      val row = uses.get(source.source())
+      for var i: Int = 0; i < row.length; i++ {
+        val each: LspSymbol? = row[i]
+        if each != null && roots.containsKey(each!!.root()) { out.add(new LspPlace(source, i)) }
+      }
+    }
+    return out
   }
 
   def add(words: LspWords): void {
@@ -232,6 +290,58 @@ public:
   def methodSymbol(method: TypedAST.Method): LspSymbol =
     index.symbol(methodKey(method), method.name(), SymbolKind::Method,
       "def " + method.name() + "(" + LspMembers::parameterText(method, method.arguments()) + "): " + LspTypeText::of(method.returnType()))
+
+  /** Whether `method` of a class can override `inherited` of one of its supertypes. */
+  static def overrides(method: TypedAST.Method, inherited: TypedAST.Method): Boolean {
+    val mine = method.arguments()
+    val theirs = inherited.arguments()
+    if mine.length != theirs.length { return false }
+    if Modifier::isStatic(method.modifier()) || Modifier::isStatic(inherited.modifier()) { return false }
+    for var i: Int = 0; i < mine.length; i++ {
+      // `T` of a generic supertype may stand for any class here.
+      val open = theirs[i] is TypedAST.TypeVariableType || theirs[i].name() == (mine[i].name() + "?") || mine[i].name() == (theirs[i].name() + "?")
+      val sameClass = mine[i] is TypedAST.AppliedClassType && theirs[i] is TypedAST.AppliedClassType &&
+        (mine[i] as TypedAST.AppliedClassType).raw() === (theirs[i] as TypedAST.AppliedClassType).raw()
+      if !open && !sameClass && mine[i].name() != theirs[i].name() { return false }
+    }
+    return true
+  }
+
+  static def ancestors(tp: TypedAST.ClassType?, out: List[TypedAST.ClassType]): void {
+    if tp == null { return }
+    val definition = raw(tp as TypedAST.ClassType)
+    foreach known in out { if known === definition { return } }
+    out.add(definition)
+    ancestors(definition.superClass(), out)
+    val interfaces: List[TypedAST.ClassType]? = definition.interfaces()
+    if interfaces != null { foreach each in interfaces as List[TypedAST.ClassType] { ancestors(each, out) } }
+  }
+
+  /** Links each method the unit declares to the ones it overrides in the sources. */
+  def linkOverrides(unit: AST.CompilationUnit): void {
+    foreach t in unit.toplevelsList() {
+      val definition = typed.classOf(unit, t)
+      if t is AST.TypeDeclaration && definition != null {
+        val above = new ArrayList[TypedAST.ClassType]()
+        ancestors(definition, above)
+        foreach method in definition!!.methods() {
+          val mine = index.known(methodKey(method))
+          if mine != null && !mine!!.root().declarations().isEmpty() {
+            foreach parent in above {
+              if parent !== definition {
+                foreach inherited in parent.methods(method.name()) {
+                  val theirs = index.known(methodKey(inherited))
+                  if theirs != null && !theirs!!.root().declarations().isEmpty() && overrides(method, inherited) {
+                    index.link(mine!!.root(), theirs!!.root())
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
 
   def keepParameters(key: String, all: Map[String, LspSymbol]): void { parameters.put(key, all) }
 

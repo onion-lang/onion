@@ -1,0 +1,102 @@
+import {
+  java.nio.file.Path
+  onion.tools.lsp.*
+  org.eclipse.lsp4j.*
+  regression.LspSuite
+  regression.MarkedSource
+  regression.ProjectSuite
+  regression.RecordingClient
+}
+
+class LspReferencesSpec extends ProjectSuite {
+  val lsp: LspSuite = new LspSuite()
+
+  def service(): OnionTextDocumentService =
+    lsp.newServer(new RecordingClient()).getTextDocumentService() as OnionTextDocumentService
+
+  static def shown(uri: String, at: Position): String =
+    uri.substring(uri.lastIndexOf("/") + 1) + ":" + at.getLine() + ":" + at.getCharacter()
+
+  static def references(service: OnionTextDocumentService, uri: String, at: Position, declaration: Boolean = true): List[String] {
+    val params = new ReferenceParams(new TextDocumentIdentifier(uri), at, new ReferenceContext(declaration))
+    return service.references(params).get().map { l -> shown(l.getUri(), l.getRange().getStart()) }.sorted()
+  }
+
+  /** Asked at any mark, the references are exactly the marks. */
+  def exactly(written: String): void {
+    val source = new MarkedSource(written)
+    val server = service()
+    lsp.openDocument(server, "file:///refs.on", source.text)
+    val expected = source.places.values().map { p -> shown("/refs.on", p) }.sorted()
+    foreach at in source.places.values() { assertEquals(references(server, "file:///refs.on", at), expected) }
+  }
+
+public:
+  def this {
+    test("advertises references and highlights") {
+      val capabilities = lsp.newServer(new RecordingClient()).initialize(new InitializeParams()).get().getCapabilities()
+      assert(capabilities.getReferencesProvider().getLeft())
+      assert(capabilities.getDocumentHighlightProvider().getLeft())
+    }
+
+    test("a local's references stay in its scope, and leave out comments and strings") {
+      exactly("def f(): Int { val n = 1; return n }\n" +
+        "def g(): Int { val <1>n = 2 // n\n  println(\"n\")\n  return <2>n + <3>n }\n")
+    }
+
+    test("a method's references leave out the same name on another class") {
+      exactly("class A { public: def this {} def <1>run(): Int = 1 }\nclass B { public: def this {} def run(): Int = 2 }\n" +
+        "println(new A().<2>run())\nprintln(new B().run())\n")
+    }
+
+    test("an interface's method and its implementations count as one") {
+      exactly("interface Speaker { def <1>speak(n: Int): String }\n" +
+        "class Dog conforms Speaker { public: def this {} def <2>speak(n: Int): String = \"a\" }\n" +
+        "class Puppy extends Dog { public: def this {} override def <3>speak(n: Int): String = super.<4>speak(n) }\n" +
+        "class Radio { public: def this {} def speak(n: Int): String = \"b\" }\n" +
+        "val s: Speaker = new Puppy()\nprintln(s.<5>speak(1))\nprintln(new Radio().speak(1))\n")
+    }
+
+    test("an implementation of a generic interface counts too") {
+      exactly("interface Sink[T] { def <1>take(x: T): void }\n" +
+        "class Printer conforms Sink[String] { public: def this {} def <2>take(x: String): void { println(x) } }\n" +
+        "new Printer().<3>take(\"a\")\n")
+    }
+
+    test("the declaration can be left out") {
+      val source = new MarkedSource("val <1>n = 1\nprintln(<2>n)\n")
+      val server = service()
+      lsp.openDocument(server, "file:///refs.on", source.text)
+      assertEquals(references(server, "file:///refs.on", source.at(1), false), [shown("/refs.on", source.at(2))])
+    }
+
+    test("a project's references come from every source and test file, open or not") {
+      val root = createProject().root()
+      val shape = new MarkedSource("class Shape { public: def this {} def <1>sides(): Int = 4 }\n")
+      val main = new MarkedSource("println(new Shape().<1>sides())\n")
+      val first = new MarkedSource("class Helper { }\nprintln(new Shape().<1>sides() + 1)\n")
+      // The same helper class again: the two tests cannot be compiled together.
+      val second = new MarkedSource("class Helper { }\n\nprintln(new Shape().<1>sides() + 2)\n")
+      write(root, "src/Shape.on", shape.text)
+      write(root, "src/main.on", "println(1)\n")
+      write(root, "tests/a_test.on", first.text)
+      write(root, "tests/b_test.on", second.text)
+      val server = service()
+      lsp.openDocument(server, root.resolve("src/main.on").toUri().toString(), main.text)
+      val expected = [shown("/Shape.on", shape.at(1)), shown("/a_test.on", first.at(1)), shown("/b_test.on", second.at(1)), shown("/main.on", main.at(1))]
+      assertEquals(references(server, root.resolve("src/main.on").toUri().toString(), main.at(1)), expected)
+      lsp.openDocument(server, root.resolve("tests/a_test.on").toUri().toString(), first.text)
+      assertEquals(references(server, root.resolve("tests/a_test.on").toUri().toString(), first.at(1)), expected)
+    }
+
+    test("highlights mark the uses in the document") {
+      val source = new MarkedSource("val <1>n = 1\ndef f(n: Int): Int = n\nprintln(<2>n)\n")
+      val server = service()
+      lsp.openDocument(server, "file:///refs.on", source.text)
+      val params = new DocumentHighlightParams(new TextDocumentIdentifier("file:///refs.on"), source.at(2))
+      assertEquals(server.documentHighlight(params).get().map { h -> h.getRange().getStart() }, [source.at(1), source.at(2)])
+    }
+  }
+}
+
+new LspReferencesSpec().run()

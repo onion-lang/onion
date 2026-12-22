@@ -605,20 +605,27 @@ public:
     foreach c in STDLIB_CLASSES {
       if startsWithIgnoringCase(c, prefix) { items.add(item(c, CompletionItemKind::Module, "standard library")) }
     }
-    if lineText.contains("IO::") || prefix.startsWith("IO::") {
-      val names = ["println", "print", "readLine"]
-      val docs = ["Prints a line to stdout", "Prints to stdout without newline", "Reads a line from stdin"]
-      for var i: Int = 0; i < names.size(); i++ {
-        val m = item("IO::" + names[i], CompletionItemKind::Method, "IO method")
-        m.setDocumentation(docs[i])
-        items.add(m)
-      }
-    }
     foreach s in symbols {
       if startsWithIgnoringCase(s.name(), prefix) { items.add(item(s.name(), completionKind(s.kind()), kindLabel(s.kind()))) }
     }
     return items
   }
+
+  /** The methods and fields the documents declare, for a member of a value whose type is not known. */
+  def memberSymbols(prefix: String, symbols: List[SymbolDefinition]): List[CompletionItem] {
+    val items = new ArrayList[CompletionItem]()
+    val seen = new HashSet[String]()
+    foreach s in symbols {
+      val member = s.kind() === SymbolKind::Method || s.kind() === SymbolKind::Field
+      if member && startsWithIgnoringCase(s.name(), prefix) && seen.add(s.name()) {
+        items.add(item(s.name(), completionKind(s.kind()), kindLabel(s.kind())))
+      }
+    }
+    return items
+  }
+
+  /** The offset of a 0-based line and character; -1 for a line the text does not have. */
+  def offsetAt(content: String, line: Int, character: Int): Int = offsetOf(lineStarts(content), line, character)
 
   def hoverText(word: String, definition: SymbolDefinition?): String? {
     if KEYWORDS.contains(word) { return "**Keyword**: `" + word + "`\n\n" + keywordDescription(word) }

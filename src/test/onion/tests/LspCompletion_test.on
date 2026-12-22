@@ -32,11 +32,12 @@ val c = new Cust""")
       val server = newServer(client)
       val service = server.getTextDocumentService() as OnionTextDocumentService
       openDocument(service, "file:///test.on", """class Calc {
+public:
   def add(a: Int, b: Int): Int = a + b
 }
 val c = new Calc()
 c.ad""")
-      val labels = labelsAt(service, "file:///test.on", 4, 4)
+      val labels = labelsAt(service, "file:///test.on", 5, 4)
       assert(labels.contains("add"))
     }
 
@@ -63,7 +64,92 @@ val a = new Al""")
       assert(labels.contains("Alpha"))
       assert(!labels.contains("Beta"))
     }
+
+    test("lists a string's methods after a dot, and nothing else") {
+      val labels = at("val s = \"abc\"\ns.|")
+      assert(labels.contains("substring") && labels.contains("trim"))
+      assert(!labels.contains("class") && !labels.contains("val"))
+    }
+
+    test("shows a member's parameters and type") {
+      val item = itemAt("val xs = [1, 2, 3]\nxs.map|", "map")
+      assertEquals(item.getDetail(), "map((Int) -> U): List[U]")
+      assertEquals(itemAt("val xs = [1, 2, 3]\nxs.maxBy|", "maxBy").getDetail(), "maxBy((Int) -> R): Int")
+    }
+
+    test("offers an overloaded method once") {
+      val labels = at("\"abc\".substr|")
+      assertEquals(labels, ["substring"])
+      assert(itemAt("\"abc\".substr|", "substring").getDetail().endsWith("(+1 overload)"))
+    }
+
+    test("knows the type of a lambda's parameter") {
+      assertEquals(at("val xs = [\"a\"]\nxs.map { x -> x.toUpper|"), ["toUpperCase"])
+    }
+
+    test("lists members of a class declared in the document, private ones only inside it") {
+      val account = "class Account(val owner: String) {\n  var cents: Int = 0\npublic:\n  static def open(): Account = new Account(\"a\")\n" +
+        "  def pay(amount: Int): void { ~ }\n}\n"
+      val outside = at(account.replace("~", "") + "val a = Account::open()\na.|")
+      assert(outside.contains("owner") && outside.contains("pay"))
+      assert(!outside.contains("cents") && !outside.contains("open"))
+      assert(at(account.replace("~", "this.|")).contains("cents"))
+    }
+
+    test("lists static members and enum constants after ::") {
+      assert(at("IO::|").contains("println"))
+      val colors = at("enum Color { RED, GREEN }\nval c = Color::|")
+      assert(colors.contains("RED") && colors.contains("GREEN"))
+      assert(!colors.contains("name"))
+    }
+
+    test("lists members after a safe call and through a null check") {
+      assert(at("def f(s: String?): void {\n  s?.|\n}").contains("length"))
+      assert(at("def f(s: String?): void {\n  if s != null { s.| }\n}").contains("length"))
+    }
+
+    test("lists extension methods for the types they extend") {
+      val twice = "extension List[Int] { def total(): Int = 1 }\n"
+      assertEquals(at(twice + "[1].tot|"), ["total"])
+      assertEquals(at(twice + "[\"a\"].tot|"), [])
+    }
+
+    test("works where the line, the block or another declaration is unfinished") {
+      assert(at("def f(s: String): void {\n  println(s.|\n}").contains("length"))
+      assert(at("def f(s: String): void {\n  if s.|\n}").contains("isEmpty"))
+      assert(at("def f(s: String): void {\n  while true {\n    s.|").contains("length"))
+      assert(at("def f(s: String): void {\n  s.|\n}\ndef broken(: Int = 1\n").contains("length"))
+    }
+
+    test("works in the middle of a chain and inside an interpolation") {
+      assert(at("val s = \"a\"\nval t = s\n  .trim()\n  .|\nprintln(t)").contains("length"))
+      assert(at("val s = \"a\"\nval t = \"<\#{s.le|}>\"").contains("length"))
+    }
+
+    test("does not take a dot in a string or a comment for a member access") {
+      assert(!at("val s = \"a.|\"").contains("substring"))
+      assert(!at("// s.|").contains("substring"))
+    }
+
+    test("falls back on the declared names when the type is unknown") {
+      val labels = at("class Calc {\npublic:\n  def add(a: Int): Int = a\n}\nunknown.|")
+      assertEquals(labels, ["add"])
+    }
   }
+
+  /** The completion items at the `|` in `marked`. */
+  def itemsAt(marked: String): List[CompletionItem] {
+    val offset = marked.indexOf("|")
+    val before = marked.substring(0, offset)
+    val service = newServer(new RecordingClient()).getTextDocumentService() as OnionTextDocumentService
+    openDocument(service, "file:///test.on", before + marked.substring(offset + 1))
+    val position = new Position(before.split("\n", -1).length - 1, offset - before.lastIndexOf("\n") - 1)
+    return service.completion(new CompletionParams(new TextDocumentIdentifier("file:///test.on"), position)).get().getLeft()
+  }
+
+  def at(marked: String): List[String] = itemsAt(marked).map { i -> i.getLabel() }
+
+  def itemAt(marked: String, name: String): CompletionItem = itemsAt(marked).filter { i -> i.getLabel() == name }[0]
 }
 
 new LspCompletionSpec().run()

@@ -1,0 +1,137 @@
+module onion.tools.lsp
+
+import {
+  java.util.ArrayList
+  java.util.List
+  onion.compiler.AST
+  onion.compiler.CompilerConfig
+  onion.compiler.TypedAST
+  onion.compiler.Typing
+  onion.compiler.exceptions.CompilationException
+  onion.compiler.parser.OnionParser
+  onion.compiler.rewrite.RewritingPhase
+  onion.compiler.typing.TypeNameResolver
+  onion.compiler.typing.TypingRun
+}
+
+/** A source file as the editor sees it: `name` is what the compiler is told the file is called. */
+record LspSource(name: String, content: String)
+
+/** A node found in a unit, with the innermost type declaration around it (null at the top level). */
+record LspFound(node: AST.Node, host: AST.Node?)
+
+/**
+ * Sources typed together. Unlike a compilation, this keeps what the type checker learned
+ * when the sources have errors, which is the usual state of a file being edited.
+ */
+final class LspTypedSources(val typing: Typing, val typedUnits: List[AST.CompilationUnit]) {
+  static def search(value: Object?, host: AST.Node?, wanted: java.util.function.Predicate[AST.Node]): LspFound? {
+    if value == null { return null }
+    var inside: AST.Node? = host
+    if value is AST.Node {
+      if wanted.test(value as AST.Node) { return new LspFound(value as AST.Node, host) }
+      if value is AST.TypeDeclaration || value is AST.ExtensionDeclaration { inside = value as AST.Node }
+    }
+    val parts = AST::parts(value)
+    if parts == null { return null }
+    foreach part in parts as Object[] {
+      val found = search(part, inside, wanted)
+      if found != null { return found }
+    }
+    return null
+  }
+
+public:
+  /** The unit, or null when the text has a syntax error. */
+  static def parse(source: LspSource): AST.CompilationUnit? {
+    try {
+      return AST::withSourceFile(OnionParser::parse(withoutShebang(source.content())), source.name())
+    } catch e: OnionParser.Fail {
+      return null
+    } catch e: Exception {
+      return null
+    } catch e: Error {
+      // The lexer throws an Error for a malformed unicode escape.
+      if e is VirtualMachineError { throw e }
+      return null
+    }
+  }
+
+  /** The declarations that parse, when the text has a syntax error in another one. */
+  static def parsePartially(source: LspSource): AST.CompilationUnit? {
+    try {
+      val parser = OnionParser::create(withoutShebang(source.content()))
+      parser.enableErrorRecovery(100)
+      return AST::withSourceFile(parser.unit(), source.name())
+    } catch e: Exception {
+      return null
+    } catch e: Error {
+      if e is VirtualMachineError { throw e }
+      return null
+    }
+  }
+
+  /** The `#!` line blanked, so that every line keeps its number. */
+  static def withoutShebang(text: String): String {
+    if !text.startsWith("#!") { return text }
+    val end = text.indexOf("\n")
+    return if end < 0 { "" } else { text.substring(end) }
+  }
+
+  /** Null when the units cannot be typed at all. */
+  static def typed(config: CompilerConfig, units: List[AST.CompilationUnit]): LspTypedSources? {
+    var rewritten: List[AST.CompilationUnit]? = null
+    try {
+      rewritten = RewritingPhase::rewrite(config, units)
+    } catch e: CompilationException {
+      return null
+    }
+    val typing = new Typing(config)
+    val result = new LspTypedSources(typing, rewritten as List[AST.CompilationUnit])
+    try {
+      new TypingRun(typing).process(result.units())
+    } catch e: CompilationException {
+      // The errors are published by the validation. What was typed before them is still there.
+    } catch e: RuntimeException {
+      // A pass over half-typed code must not take the answer down with it.
+    }
+    return result
+  }
+
+  def units(): List[AST.CompilationUnit] = typedUnits
+
+  def compiler(): Typing = typing
+
+  /** The first node of `unit` that `wanted` accepts. */
+  static def find(unit: AST.CompilationUnit, wanted: java.util.function.Predicate[AST.Node]): LspFound? =
+    search(unit.toplevelsList(), null, wanted)
+
+  /** The type of an expression, or null when it could not be typed. */
+  def typeOf(expression: AST.Expression): TypedAST.Type? {
+    val bound: TypedAST.Node? = typing.typedBindings().get(expression)
+    return if bound is TypedAST.Term { (bound as TypedAST.Term).`type`() } else { null }
+  }
+
+  /** The class a declaration became, or the unit's script class at the top level. */
+  def classOf(unit: AST.CompilationUnit, host: AST.Node?): TypedAST.ClassDefinition? {
+    val key: AST.Node = if host == null { unit } else { host as AST.Node }
+    val bound: TypedAST.Node? = typing.typedBindings().get(key)
+    if bound is TypedAST.ClassDefinition { return bound as TypedAST.ClassDefinition }
+    return null
+  }
+
+  /** What `written` names inside `host`, or null when it names no type. */
+  def resolveType(unit: AST.CompilationUnit, host: AST.Node?, written: AST.TypeNode): TypedAST.Type? {
+    typing.session().activate(unit)
+    val owner = classOf(unit, host)
+    var resolver: TypeNameResolver? = null
+    if owner != null { resolver = typing.find((owner as TypedAST.ClassDefinition).name()) }
+    if resolver == null { resolver = typing.find(typing.topClass()) }
+    if resolver == null { return null }
+    try {
+      return (resolver as TypeNameResolver).resolveNode(written)
+    } catch e: RuntimeException {
+      return null
+    }
+  }
+}

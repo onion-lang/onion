@@ -53,6 +53,10 @@ internal final class HttpWire {
   val busy: AtomicInteger = new AtomicInteger()
   val memory: Memory = new Memory(Runtime::getRuntime().maxMemory() / 4L)
   volatile var stopping: Boolean = false
+  /** Hears of each request once it is done: its status (0: none) and whether the answer went out whole. */
+  var done: (Exchange, Int, Boolean) -> void = (e, status, whole) -> { }
+  /** Hears of what was refused before it was a request. */
+  var turnedAway: (Socket, BadRequest) -> void = (client, e) -> { }
 
   // Not RFC_1123_DATE_TIME, which writes the first days of a month with one digit.
   internal static val DATE: DateTimeFormatter = DateTimeFormatter::ofPattern("EEE, dd MMM yyyy HH:mm:ss 'GMT'", Locale::US)
@@ -132,6 +136,7 @@ internal final class HttpWire {
         try {
           asked = Exchange::read(client, in, out, share)
         } catch e: BadRequest {
+          turnedAway(client, e)
           refuse(client, in, out, e)
           return
         }
@@ -152,13 +157,18 @@ internal final class HttpWire {
   /** One request, start to end; whether the connection can carry another. */
   def answer(exchange: Exchange, handler: (Exchange) -> void): Boolean throws IOException, InterruptedException {
     busy.incrementAndGet()
+    var told = false
     try {
       handler(exchange)
+      told = true
+      done(exchange, exchange.status(), true)
       if exchange.successor == null { return exchange.finish() }
     } catch e: BadRequest {
+      if !told { done(exchange, if exchange.isAnswered() { exchange.status() } else { e.status() }, !exchange.isAnswered()) }
       if !exchange.isAnswered() { refuse(exchange.client, exchange.in, exchange.out, e) }
       return false
     } catch e: IOException {
+      if !told { done(exchange, exchange.status(), false) }
       if exchange.successor == null { throw e }
     } finally { busy.decrementAndGet() }
     exchange.successor!!.call()
@@ -191,7 +201,9 @@ internal final class HttpWire {
 public:
   internal def address(): InetSocketAddress = bound
 
-  internal def start(handler: (Exchange) -> void): void {
+  internal def start(handler: (Exchange) -> void, done: (Exchange, Int, Boolean) -> void, turnedAway: (Socket, BadRequest) -> void): void {
+    this.done = done
+    this.turnedAway = turnedAway
     daemon(() -> accept(handler), "onion-server-accept").start()
     daemon(() -> watch(), "onion-server-watch").start()
   }
@@ -207,6 +219,10 @@ public:
   }
 
   internal def isStopping(): Boolean = stopping
+
+  internal def inFlight(): Int = busy.get()
+  internal def waiting(): Int = permits.getQueueLength()
+  internal def connections(): Int = open.size()
 
   /** Accepts no more connections. Those open now end with the answer they wait for. */
   internal def refuseMore(): void {
@@ -406,6 +422,13 @@ public:
     var sent: Body? = null
     var answered: Boolean = false
     var persists: Boolean
+    var code: Int = 0
+    val begun: Long = System::nanoTime()
+    /** The pattern of the route that answers, or a word in parentheses. */
+    internal var route: String = "(none)"
+    internal var id: String = ""
+    /** Whether errors of its handler go to `Log`. */
+    internal var logs: Boolean = false
     /** What takes the connection over once the handler is done. */
     internal var successor: (() -> void)? = null
 
@@ -504,6 +527,14 @@ public:
     static def isToken(text: String): Boolean = text.matches("[!#$%&'*+.^_`|~0-9A-Za-z-]+")
 
     internal def isAnswered(): Boolean = answered
+    internal def status(): Int = code
+    internal def nanos(): Long = System::nanoTime() - begun
+
+    /** How much of the answer's body went out. */
+    internal def bytes(): Long {
+      val body = sent
+      return if body == null { 0L } else { body.count() }
+    }
 
     /** Tells the client that the connection ends with this answer. */
     internal def last(): void { persists = false }
@@ -542,6 +573,7 @@ public:
     def sendResponseHeaders(status: Int, length: Long): void throws IOException {
       if answered { throw new IOException("the answer has begun") }
       answered = true
+      code = status
       val head = method.equalsIgnoreCase("HEAD")
       val switches = status == 101
       val bare = switches || status == 204 || status == 304
@@ -708,6 +740,7 @@ public:
     val chunked: Boolean
     var left: Long // -1: unknown
     var closed: Boolean = false
+    var written: Long = 0L
 
     internal def this(out: OutputStream, length: Long, chunked: Boolean) {
       this.out = out
@@ -716,6 +749,7 @@ public:
     }
 
     internal def isWhole(): Boolean = left <= 0L
+    internal def count(): Long = written
 
   public:
     override def write(value: Int): void throws IOException {
@@ -730,6 +764,7 @@ public:
       if left > 0L { left -= count }
       if chunked { out.write((JInteger::toHexString(count) + "\r\n").getBytes(StandardCharsets::ISO_8859_1)) }
       out.write(from, start, count)
+      written += count
       if chunked { out.write("\r\n".getBytes(StandardCharsets::ISO_8859_1)) }
     }
 

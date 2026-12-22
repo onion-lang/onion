@@ -1,0 +1,121 @@
+import {
+  java.net.Socket
+  onion.Http
+  onion.Log
+  onion.Server
+  onion.test.FunSuite
+}
+
+/** `server.accessLog` and `server.metrics`: what they say, and what a client cannot make them say. */
+class ServerAccessLogSpec extends FunSuite {
+  def serve(body: (Server.Instance, String) -> void): void {
+    val server = Server::start("localhost", 0)
+    server.get("/todos/:id") { req -> Server::text("todo " + req.param("id")) }
+      .get("/id") { req -> Server::text(req.id()) }
+      .get("/boom") { req -> throw new IllegalStateException("boom") }
+    try { body(server, "http://localhost:" + server.port()) } finally { server.stop() }
+  }
+
+  /** The log lines written meanwhile, once `wanted` holds. A line follows its answer, so this waits. */
+  def logged(format: String, wanted: (String) -> Boolean, body: () -> void): String {
+    val err = System::err
+    val log = new java.io.ByteArrayOutputStream()
+    System::setErr(new java.io.PrintStream(log, true, "UTF-8"))
+    Log::setFormat(format)
+    try {
+      body()
+      return soon(() -> log.toString("UTF-8"), wanted)
+    } finally {
+      Log::setFormat("text")
+      System::setErr(err)
+    }
+  }
+
+  def soon(read: () -> String, wanted: (String) -> Boolean): String {
+    val until = System::nanoTime() + 10000000000L
+    while !wanted(read()) && System::nanoTime() < until { Thread::sleep(10L) }
+    return read()
+  }
+
+  /** Sends bytes, and waits until the server closes the connection. */
+  def raw(port: Int, text: String): String {
+    val socket = new Socket("localhost", port)
+    socket.setSoTimeout(20000)
+    socket.getOutputStream().write(text.getBytes("ISO-8859-1"))
+    val out = new String(socket.getInputStream().readAllBytes(), "ISO-8859-1")
+    socket.close()
+    return out
+  }
+
+public:
+  def this {
+    test("logs each request without its query, and nothing unless asked") {
+      serve { server, url ->
+        val silent = logged("text", (text: String) -> true) { Http::get(url + "/todos/7") }
+        assert(!silent.contains("request"), silent)
+        server.accessLog()
+        val log = logged("text", (text: String) -> text.contains("status=404")) {
+          Http::get(url + "/todos/7?token=secret")
+          Http::get(url + "/none")
+        }
+        assert(log.contains(" INFO  request id="), log)
+        assert(log.contains(" method=GET path=/todos/7 status=200 ms="), log)
+        assert(log.contains(" bytes=6 client=127.0.0.1"), log)
+        assert(!log.contains("secret"), log)
+      }
+    }
+
+    test("a handler's error has the id of its request, as JSON on one line") {
+      serve { server, url ->
+        server.accessLog()
+        val log = logged("json", (text: String) -> text.contains("\"status\":500")) { Http::get(url + "/boom") }
+        val lines = log.trim().split("\n").toList.map { line -> Json::parse(line) as java.util.Map[String, Object] }
+        assertEquals(lines.map { line -> line["level"] }, ["error", "warn"])
+        assertEquals(lines[0]["id"], lines[1]["id"])
+        assert(("" + lines[0]["error"]).contains("IllegalStateException: boom"), log)
+      }
+    }
+
+    test("req.id() is the proxy's name for the request only behind a proxy") {
+      serve { server, url ->
+        def ask(id: String): String = Http::request("GET", url + "/id").header("X-Request-Id", id).sendOrThrow().body()
+        assert(ask("abc-1").matches("[0-9a-f]{16}"))
+        server.behindProxy(true)
+        assertEquals(ask("abc-1"), "abc-1")
+        assert(ask("a b=c").matches("[0-9a-f]{16}"))
+      }
+    }
+
+    test("logs what is refused before it is a request") {
+      serve { server, url ->
+        server.accessLog()
+        val log = logged("text", (text: String) -> text.contains("refused")) { raw(server.port(), "hello\r\n\r\n") }
+        assert(log.contains("refused status=400") && log.contains("client=127.0.0.1"), log)
+      }
+    }
+
+    test("counts by route, not by path, and by the methods everybody knows") {
+      serve { server, url ->
+        foreach i in 1..3 { Http::get(url + "/todos/" + i) }
+        Http::get(url + "/none/a")
+        Http::get(url + "/none/b")
+        raw(server.port(), "MADEUP /x HTTP/1.1\r\nHost: x\r\nConnection: close\r\n\r\n")
+        raw(server.port(), "hello\r\n\r\n")
+        val text = soon(() -> server.metrics(), (t) -> t.contains("http_requests_refused_total{") && t.contains("method=\"other\""))
+        foreach line in [
+          "http_requests_total{method=\"GET\",route=\"/todos/:id\",status=\"200\"} 3",
+          "http_requests_total{method=\"GET\",route=\"(none)\",status=\"404\"} 2",
+          "http_requests_total{method=\"other\",route=\"(none)\",status=\"404\"} 1",
+          "http_request_duration_seconds_bucket{method=\"GET\",route=\"/todos/:id\",le=\"+Inf\"} 3",
+          "http_request_duration_seconds_count{method=\"GET\",route=\"/todos/:id\"} 3",
+          "http_requests_refused_total{status=\"400\"} 1",
+          "http_requests_cut_total 0",
+          "http_websockets_open 0"
+        ] { assert(text.contains(line + "\n"), line + " is not in\n" + text) }
+        assert(!text.contains("MADEUP"), text)
+      }
+    }
+  }
+}
+
+new ServerAccessLogSpec().run()

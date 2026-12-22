@@ -1,0 +1,99 @@
+module onion
+
+import {
+  java.util.ArrayList
+  java.util.List
+  java.util.Map
+  java.util.concurrent.ConcurrentSkipListMap
+  java.util.concurrent.atomic.LongAdder
+}
+
+/**
+ * What a `Server` counts, as the text Prometheus reads.
+ *
+ * A client must not be able to make up series: the labels are the route's pattern instead of
+ * the path, and only the methods everybody knows.
+ */
+internal final class HttpMetrics {
+  static val METHODS: List[String] = ["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"]
+  static val MILLIS: List[Int] = [5, 10, 25, 50, 100, 250, 500, 1000, 2500, 5000, 10000]
+  static val BOUNDS: List[String] = ["0.005", "0.01", "0.025", "0.05", "0.1", "0.25", "0.5", "1", "2.5", "5", "10"]
+
+  // By their labels, in the order they are written.
+  val answers: Map[String, LongAdder] = new ConcurrentSkipListMap[String, LongAdder]()
+  val times: Map[String, Times] = new ConcurrentSkipListMap[String, Times]()
+  val refused: Map[String, LongAdder] = new ConcurrentSkipListMap[String, LongAdder]()
+  val cut: LongAdder = new LongAdder()
+
+  /** How long the requests of one route took. */
+  internal final class Times {
+    internal val buckets: List[LongAdder] = new ArrayList[LongAdder]()
+    internal val nanos: LongAdder = new LongAdder()
+
+    internal def this(count: Int) { for var i = 0; i < count; i++ { buckets.add(new LongAdder()) } }
+  }
+
+  internal def this { }
+
+  static def quoted(text: String): String =
+    "\"" + text.replace("\\", "\\\\").replace("\"", "\\\"").replace("\n", "\\n") + "\""
+
+  static def count(counters: Map[String, LongAdder], labels: String): void {
+    counters.computeIfAbsent(labels, (k) -> new LongAdder()).increment()
+  }
+
+public:
+  /** One request that was answered, or cut off before its answer was out. */
+  internal def answered(method: String, route: String, status: Int, nanos: Long, whole: Boolean): void {
+    val known = if METHODS.contains(method) { method } else { "other" }
+    val labels = "method=" + quoted(known) + ",route=" + quoted(route)
+    if !whole { cut.increment() }
+    if status == 0 { return }
+    count(answers, labels + ",status=\"" + status + "\"")
+    val series = times.computeIfAbsent(labels, (k) -> new Times(MILLIS.size() + 1))
+    var i = 0
+    while i < MILLIS.size() && nanos > MILLIS[i] * 1000000L { i++ }
+    series.buckets[i].increment()
+    series.nanos.add(nanos)
+  }
+
+  /** What was no request that could be answered as usual. */
+  internal def turnedAway(status: Int): void { count(refused, "status=\"" + status + "\"") }
+
+  internal def text(gauges: Map[String, Long]): String {
+    val out = new StringBuilder()
+    head(out, "http_requests_total", "counter", "Requests answered.")
+    foreach (labels, n) in answers { line(out, "http_requests_total", labels, "" + n.sum()) }
+    head(out, "http_request_duration_seconds", "histogram", "Time from a request's headers to the end of its answer.")
+    foreach (labels, series) in times {
+      var sum = 0L
+      for var i = 0; i < series.buckets.size(); i++ {
+        sum += series.buckets[i].sum()
+        val bound = if i < BOUNDS.size() { BOUNDS[i] } else { "+Inf" }
+        line(out, "http_request_duration_seconds_bucket", labels + ",le=\"" + bound + "\"", "" + sum)
+      }
+      line(out, "http_request_duration_seconds_sum", labels, "" + series.nanos.sum() / 1000000000.0)
+      line(out, "http_request_duration_seconds_count", labels, "" + sum)
+    }
+    head(out, "http_requests_refused_total", "counter", "Connections closed because of a malformed or slow request.")
+    foreach (labels, n) in refused { line(out, "http_requests_refused_total", labels, "" + n.sum()) }
+    head(out, "http_requests_cut_total", "counter", "Requests whose client was gone before the answer was out.")
+    line(out, "http_requests_cut_total", "", "" + cut.sum())
+    foreach (name, value) in gauges {
+      out.append("# TYPE " + name + " gauge\n")
+      line(out, name, "", "" + value)
+    }
+    return out.toString()
+  }
+
+private:
+  static def head(out: StringBuilder, name: String, kind: String, help: String): void {
+    out.append("# HELP " + name + " " + help + "\n# TYPE " + name + " " + kind + "\n")
+  }
+
+  static def line(out: StringBuilder, name: String, labels: String, value: String): void {
+    out.append(name)
+    if !labels.isEmpty() { out.append("{" + labels + "}") }
+    out.append(" " + value + "\n")
+  }
+}

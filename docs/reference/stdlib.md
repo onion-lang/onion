@@ -2777,6 +2777,44 @@ Feeds and WebSockets are closed first.
 - Keep the time below what the system allows before it kills the process: 10 seconds under
   Docker, 30 under Kubernetes.
 
+### Access log
+
+`server.accessLog()` writes a line through [`Log`](#log-module) for every request, once it is answered:
+
+```text
+2026-12-22T09:25:23.120+09:00 INFO  request id=5f0c2a91b3d4e687 method=GET path=/todos/7 status=200 ms=3 bytes=41 client=127.0.0.1
+```
+
+- `ONION_LOG_FORMAT=json` makes each line a JSON object, for a log collector.
+- A status of 500 or more is a warning, so `ONION_LOG=warn` shows only those.
+- An exception from a handler is an error line with its stack trace and the same `id`.
+- `req.id()` gives the `id`, to put on your own lines: `Log::info("paid", ["id": req.id()])`. After
+  `server.behindProxy(true)` it is the proxy's `X-Request-Id`, if there is one.
+- `cut=true` means that the client was gone before the answer was out. A `refused` line is a
+  connection that sent no valid request.
+- The query, the headers and the cookies are left out, since they may hold secrets.
+
+### Metrics
+
+`server.metrics()` returns counts and timings as the text Prometheus reads. Serve it where only
+your monitoring can reach it, such as a second server on `localhost`:
+
+```onion
+Server::start("localhost", 9100).get("/metrics") { req -> Server::text(server.metrics()) }
+```
+
+| Metric | Says |
+|---|---|
+| `http_requests_total` | answers, by `method`, `route` and `status` |
+| `http_request_duration_seconds` | a histogram of how long they took, by `method` and `route` |
+| `http_requests_refused_total`, `http_requests_cut_total` | malformed or slow requests; clients gone too early |
+| `http_requests_in_flight`, `http_requests_waiting` | requests now; those waiting for `maxConcurrent` |
+| `http_connections_open`, `http_websockets_open` | connections now |
+| `jvm_heap_used_bytes`, `jvm_heap_max_bytes` | memory |
+
+`route` is the route's pattern, such as `/todos/:id`, so there are never more series than routes.
+Files are `(file)`, the pages of `spa` `(app)`, `handleAll` `(other)`, and everything else `(none)`.
+
 ### Limits
 
 | Limit | What happens past it |

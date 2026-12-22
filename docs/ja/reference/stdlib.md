@@ -2861,6 +2861,44 @@ WebSocket は最初に閉じます。
 - この時間は、システムがプロセスを強制終了するまでの時間より短くしてください。Docker では 10 秒、
   Kubernetes では 30 秒です。
 
+### アクセスログ
+
+`server.accessLog()` を呼ぶと、リクエストに答えるたびに [`Log`](#log-モジュール) で 1 行書きます。
+
+```text
+2026-12-22T09:25:23.120+09:00 INFO  request id=5f0c2a91b3d4e687 method=GET path=/todos/7 status=200 ms=3 bytes=41 client=127.0.0.1
+```
+
+- `ONION_LOG_FORMAT=json` なら、各行が JSON オブジェクトになります。ログ収集ツール向けです。
+- ステータスが 500 以上なら警告です。`ONION_LOG=warn` にすると、それだけが出ます。
+- ハンドラの例外は、スタックトレースと同じ `id` のついたエラー行になります。
+- `id` は `req.id()` で取れます。自分のログにもつけられます: `Log::info("paid", ["id": req.id()])`。
+  `server.behindProxy(true)` を呼んであれば、プロキシが送る `X-Request-Id` を使います。
+- `cut=true` は、レスポンスを送り終える前にクライアントがいなくなったことを表します。`refused` の行は、
+  正しいリクエストを送らなかった接続です。
+- クエリ、ヘッダ、Cookie は書きません。秘密の値を含むことがあるためです。
+
+### メトリクス
+
+`server.metrics()` は、件数と所要時間を Prometheus が読むテキストで返します。監視ツールだけが届く
+場所で配信してください。たとえば `localhost` に 2 つ目のサーバーを立てます。
+
+```onion
+Server::start("localhost", 9100).get("/metrics") { req -> Server::text(server.metrics()) }
+```
+
+| メトリクス | 意味 |
+|---|---|
+| `http_requests_total` | レスポンスの数。`method`、`route`、`status` ごと |
+| `http_request_duration_seconds` | 所要時間のヒストグラム。`method`、`route` ごと |
+| `http_requests_refused_total`、`http_requests_cut_total` | 不正または遅すぎるリクエスト、途中でいなくなったクライアント |
+| `http_requests_in_flight`、`http_requests_waiting` | いま処理中のリクエスト、`maxConcurrent` の順番待ち |
+| `http_connections_open`、`http_websockets_open` | いま開いている接続 |
+| `jvm_heap_used_bytes`、`jvm_heap_max_bytes` | メモリ |
+
+`route` は `/todos/:id` のようなルートの形なので、系列の数はルートの数に収まります。ファイルは
+`(file)`、`spa` のページは `(app)`、`handleAll` は `(other)`、それ以外は `(none)` です。
+
 ### 上限
 
 | 上限 | 超えたとき |

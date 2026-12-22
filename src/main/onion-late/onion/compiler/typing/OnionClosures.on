@@ -145,10 +145,11 @@ final class OnionClosures {
       if cached != null {
         if !(cached === absent) { inferred = cached as TypedAST.Type }
       } else {
-        if useExpressionBody {
-          inferred = inferReturnTypeFromExpressionBody(node, context, argTypes, samReturnTemplate)
-        } else {
-          inferred = inferReturnTypeFromReturns(node, context, argTypes, samReturnTemplate)
+        inferred = inferReturnType(node, context, argTypes, samReturnTemplate, useExpressionBody)
+        // `() -> void` is a function to Object: a tail whose branches do not join (`try { f() }
+        // catch e: E { println(e) }`) is typed once more as one whose value nothing takes.
+        if inferred == null && samReturnTemplate != null && isObjectResult(samReturnTemplate as TypedAST.Type) {
+          inferred = inferReturnType(node, context, argTypes, host.voidType(), useExpressionBody)
         }
         if inferred == null { returnInferenceMemo.put(key, absent) } else { returnInferenceMemo.put(key, inferred as TypedAST.Type) }
       }
@@ -251,16 +252,18 @@ final class OnionClosures {
     var inferredVoid = false
     if inferredReturnType != null { inferredVoid = host.isVoid(inferredReturnType as TypedAST.Type) }
     host.setBareReturnYieldsNull(context, inferredVoid && !expectedRet.isBasicType())
+    // A tail inferred to have no value is typed as one: its branches need not join.
+    val tailExpected = if inferredVoid && isObjectResult(expectedRet) { host.voidType() } else { expectedRet }
     var baseBlock: TypedAST.ActionStatement? = null
     try {
       if useExpressionBody {
         // The body's last expression is typed against the expected result, so a generic call
         // there takes its type arguments from it (#230).
-        val bodyTerm: TypedAST.Term? = host.typed(node.body(), context, expectedRet)
+        val bodyTerm: TypedAST.Term? = host.typed(node.body(), context, tailExpected)
         if bodyTerm != null { baseBlock = buildReturnBlock(node.body(), bodyTerm as TypedAST.Term, expectedRet, voidTailOk) }
       } else if hasValueTail(node.body()) {
         // With an early `return`, the last expression is one more `return` (#3025).
-        val bodyTerm: TypedAST.Term? = host.typed(node.body(), context, expectedRet)
+        val bodyTerm: TypedAST.Term? = host.typed(node.body(), context, tailExpected)
         if bodyTerm != null { baseBlock = buildTailReturnBlock(node.body(), bodyTerm as TypedAST.Term, expectedRet, voidTailOk) }
       } else {
         baseBlock = host.translate(node.body(), context)
@@ -542,6 +545,12 @@ final class OnionClosures {
   def boxed(t: TypedAST.Type): TypedAST.Type {
     if isBasic(t) && !host.isVoid(t) { return asType(host.boxedType(basic(t))) }
     return t
+  }
+
+  def inferReturnType(node: AST.ClosureExpression, context: LocalContext, argTypes: TypedAST.Type[],
+                      template: TypedAST.Type?, expressionBody: Boolean): TypedAST.Type? {
+    if expressionBody { return inferReturnTypeFromExpressionBody(node, context, argTypes, template) }
+    return inferReturnTypeFromReturns(node, context, argTypes, template)
   }
 
   def inferReturnTypeFromExpressionBody(node: AST.ClosureExpression, context: LocalContext, argTypes: TypedAST.Type[],

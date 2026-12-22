@@ -33,7 +33,21 @@ interface ResolvedCallBuilder {
 record CopyOutcome(term: TypedAST.Term)
 record CallFound(term: TypedAST.Term)
 record CallPick(kind: Int, first: Object, second: Object)
-record ApplicableMethod(method: TypedAST.Method, expectedArgs: TypedAST.Type[], methodSubst: Map[String, TypedAST.Type])
+record ApplicableMethod(method: TypedAST.Method, expectedArgs: TypedAST.Type[], methodSubst: Map[String, TypedAST.Type]) {
+public:
+  /** The type a lambda written as argument `index` is typed against; null when no parameter takes it. */
+  def lambdaSlot(index: Int): TypedAST.Type? = lambdaSlotOf(method(), expectedArgs(), index)
+
+  /** A lambda is never the array itself, so in a varargs position it takes the array's element type. */
+  static def lambdaSlotOf(method: TypedAST.Method, formals: TypedAST.Type[], index: Int): TypedAST.Type? {
+    val last = formals.length - 1
+    if method.isVararg() && last >= 0 && index >= last && formals[last] is TypedAST.ArrayType {
+      return (formals[last] as TypedAST.ArrayType).base()
+    }
+    if index < formals.length { return formals[index] }
+    return null
+  }
+}
 record BidirectionalChoice(method: TypedAST.Method, first: TypedAST.Method, second: TypedAST.Method)
 
 class ArgumentHelpers {
@@ -61,6 +75,23 @@ public:
     val result = new LinkedHashSet[Integer]()
     foreach index in helpers.untypedClosureIndices(args) { result.add(index) }
     return result
+  }
+  /**
+   * The lambdas that end in a `try`, `if`, `select` or `synchronized`. Its branches may have no
+   * common type, which is an error only when the method called takes the lambda's result.
+   */
+  static def branchingClosures(args: List[AST.Expression]): Set[Integer] {
+    val result = new LinkedHashSet[Integer]()
+    for var i: Int = 0; i < args.size(); i++ {
+      val arg: Object = args.get(i)
+      if arg is AST.ClosureExpression && endsInBranches((arg as AST.ClosureExpression).body()) { result.add(i) }
+    }
+    return result
+  }
+  static def endsInBranches(body: AST.BlockExpression): Boolean {
+    if body == null || body.elementsList().isEmpty() { return false }
+    val last: Object = body.elementsList().get(body.elementsList().size() - 1)
+    return last is AST.TryExpression || last is AST.IfExpression || last is AST.SelectExpression || last is AST.SynchronizedExpression
   }
   static def isClosureWithUntypedParams(expr: AST.Expression): Boolean = helpers.isClosureWithUntypedParams(expr)
   static def evaluateInWrittenOrder(args: List[AST.Expression], names: List[String], params: TypedAST.Term[], context: LocalContext): TypedAST.Term[] =
@@ -115,9 +146,10 @@ class MethodCallGlue {
   static def compatible(calls: CallTyping, candidate: ApplicableMethod, indices: Set[Integer], xs: List[AST.Expression], context: LocalContext): Boolean {
     foreach index in indices {
       val i = index.intValue()
-      if i >= candidate.expectedArgs().length || i >= xs.size() { continue }
+      val slot = candidate.lambdaSlot(i)
+      if slot == null || i >= xs.size() { continue }
       val arg = xs.get(i)
-      if arg is AST.ClosureExpression && calls.closureMatchesSam(arg as AST.ClosureExpression, context, candidate.expectedArgs()[i]) == 0 { return false }
+      if arg is AST.ClosureExpression && calls.closureMatchesSam(arg as AST.ClosureExpression, context, slot as TypedAST.Type) == 0 { return false }
     }
     return true
   }

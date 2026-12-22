@@ -1,5 +1,9 @@
 # Self-hosting: member references
 
+> **Historical.** The Scala classes, stand-ins and `-Donion.standins` switches named below are
+> gone: the compiler is all Onion. The Onion files and the behaviour described are current. See
+> [status and verification](self-hosting-endgame.md).
+
 How `x.name`, `x?.name` and `x?.m(..)` are typed, and how a type name is resolved, written in Onion. A part whose flag
 reads "deleted" exists only in Onion now; the Scala class named only delegates (see
 [self-hosting-bootstrap.md](self-hosting-bootstrap.md), "late sources"). For the others,

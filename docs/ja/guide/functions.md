@@ -91,6 +91,16 @@ join("a", "b", "c")   // "abc"
 join(existingArray)   // 配列をそのまま渡せる
 ```
 
+可変長引数の位置に書いたラムダも、ほかの位置と同じく要素の型に変換されます：
+
+```onion
+def runAll(tasks: Runnable...): void {
+  foreach t: Runnable in tasks { t.run() }
+}
+
+runAll(() -> println("first"), () -> println("second"))
+```
+
 ## 拡張メソッド（Extension Methods）
 
 `extension` ブロックで既存の型（Javaクラスを含む）にメソッドを追加できます：

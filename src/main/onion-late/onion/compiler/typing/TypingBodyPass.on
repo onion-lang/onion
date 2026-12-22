@@ -191,6 +191,8 @@ public:
   def processMethodDeclaration(node: AST.MethodDeclaration): void =
     typeBodies.processMethodDeclaration(node)
 
+  def openConstructorContext(node: AST.ConstructorDeclaration, initializers: java.util.List[AST.Expression]): LocalContext =
+    constructors.openContext(node, initializers)
   def processConstructorDeclaration(node: AST.ConstructorDeclaration): void =
     constructors.processConstructorDeclaration(node)
 
@@ -338,8 +340,8 @@ public:
     new TypedAST.StatementTerm(node.location(), translate(node, context), host.bottomType())
   def selectExpression(node: AST.SelectExpression, context: LocalContext, expected: TypedAST.Type): TypedAST.Term =
     selections.typeSelect(node, context, false, expected)
-  def synchronizedExpression(node: AST.SynchronizedExpression, context: LocalContext): TypedAST.Term =
-    attempts.typeSynchronized(node, context)
+  def synchronizedExpression(node: AST.SynchronizedExpression, context: LocalContext, expected: TypedAST.Type): TypedAST.Term =
+    attempts.typeSynchronized(node, context, expected)
   def throwExpression(node: AST.ThrowExpression, context: LocalContext): TypedAST.Term =
     new TypedAST.StatementTerm(node.location(), translate(node, context), host.bottomType())
   def tryExpression(node: AST.TryExpression, context: LocalContext, expected: TypedAST.Type): TypedAST.Term =

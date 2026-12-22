@@ -1,0 +1,97 @@
+import {
+  regression.ShellSuite
+  regression.CompilerSuite
+}
+
+/** Where a lambda's value goes nowhere, the branches of its last expression need no common type. */
+class VoidLambdaBranchingTailSpec extends ShellSuite {
+  def assertPrints(expected: String, source: String): void {
+    val captured = captureOutput(() -> runScript(source, "None"))
+    Assert::equals(expected, captured.text())
+  }
+  def codes(source: String): List[String?] = new CompilerSuite().allCodes(source, "Test.on", 10)
+
+public:
+  def this {
+    test("a try with a value and a catch without one ends a Runnable") {
+      assertPrints("abcde", """
+val out = new StringBuilder()
+class K {
+public:
+  static def s(r: Runnable): void { r.run() }
+  def i(r: Runnable): void { r.run() }
+}
+def go(r: Runnable): void { r.run() }
+def note(s: String): void { out.append(s) }
+val r: Runnable = () -> { try { Integer::parseInt("x") } catch e: Exception { note("a") } }
+r.run()
+go(() -> { try { Integer::parseInt("x") } catch e: Exception { note("b") } })
+K::s { try { Integer::parseInt("x") } catch e: Exception { note("c") } }
+new K().i { try { Integer::parseInt("x") } catch e: Exception { note("d") } }
+new Thread(() -> { try { Integer::parseInt("x") } catch e: Exception { note("e") } }).run()
+IO::print(out.toString())
+""")
+    }
+
+    test("so does one for `() -> void`, and an if and a select") {
+      assertPrints("abc", """
+val out = new StringBuilder()
+def go(f: () -> void): void { f() }
+def note(s: String): void { out.append(s) }
+go { try { Integer::parseInt("x") } catch e: Exception { note("a") } }
+go { if out.length() > 0 { note("b") } else { 5 } }
+go { select 3 {
+  case 3: note("c")
+  else: 5
+} }
+IO::print(out.toString())
+""")
+    }
+
+    test("so does one for a local function, a superclass method and a superclass constructor") {
+      assertPrints("abc", """
+val out = new StringBuilder()
+def note(s: String): void { out.append(s) }
+class Base(first: Runnable) {
+  val stored: Runnable = first
+public:
+  def start(): void { stored.run() }
+  def take(r: Runnable): void { r.run() }
+}
+class Derived extends Base(() -> { try { Integer::parseInt("x") } catch e: Exception { note("b") } }) {
+public:
+  override def take(r: Runnable): void {
+    super.take(() -> { try { Integer::parseInt("x") } catch e: Exception { note("c") } })
+  }
+}
+def local(): void {
+  def go(r: Runnable): void { r.run() }
+  go(() -> { try { Integer::parseInt("x") } catch e: Exception { note("a") } })
+}
+local()
+val d = new Derived()
+d.start()
+d.take(() -> { })
+IO::print(out.toString())
+""")
+    }
+
+    test("a lambda whose result is used still needs a value in every branch (E0000)") {
+      Assert::equals(["E0000"], codes("""
+val s: java.util.function.Supplier[String] = () -> { try { "a" } catch e: Exception { println("x") } }
+"""))
+      Assert::equals(["E0000"], codes("""
+val f = Future::async { try { 5 } catch e: Exception { println("x") } }
+"""))
+    }
+
+    test("a call no method takes is reported once, whatever the lambda ends in") {
+      Assert::equals(["E0002"], codes("""
+def go(r: Runnable): void { r.run() }
+go { try { missing } catch e: Exception { println("x") } }
+"""))
+    }
+  }
+}
+
+new VoidLambdaBranchingTailSpec().run()

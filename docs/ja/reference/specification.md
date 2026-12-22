@@ -170,8 +170,8 @@ class Name [TypeParams] [(primary params)] [extends Super[(args)]] [conforms I1,
 
 **プライマリコンストラクタ:** `val`/`var` パラメータは public
 （final/mutable）フィールドを自動的に宣言します。プレーンなパラメータは
-コンストラクタ内でのみ存在します（`extends Super(args)` に渡すため）。クラス本体は
-オプションです。
+コンストラクタ内でのみ存在します。`extends Super(args)` とインスタンスフィールドの初期化子
+からは読めますが、メソッドからは読めません（E0002）。クラス本体はオプションです。
 
 ```onion
 class Point(val x: Int, val y: Int)
@@ -188,6 +188,7 @@ class Dog(name: String, val breed: String) extends Animal(name)
 ```onion
 def this(params) : this(args) { body }   // 兄弟コンストラクタへ委譲
 def this(params) { body }                // プライマリを持たないクラスでのみ
+def this(params) throws E1, E2 { body }  // `throws` はメソッドと同じ。`: this(args)` があればその後ろ
 ```
 
 メンバーはデフォルトで private です。`public:` / `protected:` / `private:` セクションで

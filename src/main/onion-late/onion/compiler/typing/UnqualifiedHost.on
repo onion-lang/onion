@@ -74,6 +74,13 @@ public:
     if indices.isEmpty() { return null }
     return indices
   }
+  def branchingClosures(node: AST.UnqualifiedMethodCall): Object? {
+    val indices = ArgumentHelpers::branchingClosures(node.argsList())
+    if indices.isEmpty() { return null }
+    return indices
+  }
+  def problemCount(): Int = calls.problemCount()
+  def dropProblemsSince(start: Int): void { calls.typing().reporter_().dropProblemsSince(start, e -> true) }
   def closureIndices(node: AST.UnqualifiedMethodCall): Object {
     val indices = new java.util.HashSet[Integer]()
     val args = node.argsList()

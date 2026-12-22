@@ -3,6 +3,7 @@ module onion.compiler.typing.session
 import {
   java.util.ArrayList
   java.util.HashMap
+  java.util.HashSet
   java.util.IdentityHashMap
   onion.compiler.AST
   onion.compiler.TypedAST
@@ -13,17 +14,21 @@ import {
  *
  * A receiver type is claimed by the first block that extends it: a second block for the
  * same type is E0102 (#2294). A receiver's methods are the user's, in the order they were
- * registered, then the builtin ones (the prelude, Colls, ...), which are the same for
- * every compilation.
+ * registered, then the builtin ones (the prelude, Colls, ...). A builtin block this
+ * compilation compiles from source, as Onion's own build does the prelude, counts once: the
+ * source stands in for the class file.
  */
 interface BuiltinExtensions {
   def methodsOf(receiverFqcn: String): List[TypedAST.ExtensionMethodDefinition]
 }
 
 final class ExtensionTable(val builtins: BuiltinExtensions) {
+  static def containerOf(method: TypedAST.ExtensionMethodDefinition): String = (method.containerClass() as TypedAST.Type).name()
+
   val declarations: ArrayList[AST.ExtensionDeclaration] = new ArrayList[AST.ExtensionDeclaration]()
   val methods: HashMap[String, ArrayList[TypedAST.ExtensionMethodDefinition]] = new HashMap[String, ArrayList[TypedAST.ExtensionMethodDefinition]]()
   val receivers: HashMap[String, TypedAST.ClassDefinition] = new HashMap[String, TypedAST.ClassDefinition]()
+  val containers: HashSet[String] = new HashSet[String]()
 public:
   def registerDeclaration(declaration: AST.ExtensionDeclaration, container: TypedAST.ClassDefinition): void {
     declarations.add(declaration)
@@ -39,6 +44,7 @@ public:
   }
 
   def registerMethod(receiverFqcn: String, method: TypedAST.ExtensionMethodDefinition): void {
+    containers.add(containerOf(method))
     var list: ArrayList[TypedAST.ExtensionMethodDefinition]? = methods.get(receiverFqcn)
     if list == null {
       list = new ArrayList[TypedAST.ExtensionMethodDefinition]()
@@ -51,7 +57,9 @@ public:
     val all = new ArrayList[TypedAST.ExtensionMethodDefinition]()
     val user: ArrayList[TypedAST.ExtensionMethodDefinition]? = methods.get(receiverFqcn)
     if user != null { all.addAll(user as ArrayList[TypedAST.ExtensionMethodDefinition]) }
-    all.addAll(builtins.methodsOf(receiverFqcn))
+    foreach method in builtins.methodsOf(receiverFqcn) {
+      if !containers.contains(containerOf(method)) { all.add(method) }
+    }
     return all
   }
 }

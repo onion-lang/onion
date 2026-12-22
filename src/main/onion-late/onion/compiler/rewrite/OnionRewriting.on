@@ -1380,7 +1380,7 @@ private:
     }
     val block = new AST.BlockExpression(written.block().location(), elements, null)
     return new AST.ConstructorDeclaration(written.location(), written.modifiers(), host.argsList(), written.superInitsList(),
-      block, false, true, 0)
+      block, false, true, 0, written.throwsTypesList())
   }
 
   /**
@@ -2137,7 +2137,7 @@ private:
     val superInits = rewriteExpressions(constructor.superInitsList())
     val newBlock = rewriteBlockOrNull(constructor.block())
     return new AST.ConstructorDeclaration(constructor.location(), constructor.modifiers(), rewriteDefaults(constructor.argsList()),
-      superInits, slot(newBlock), constructor.selfDelegation(), constructor.primary(), constructor.primaryAssignments())
+      superInits, slot(newBlock), constructor.selfDelegation(), constructor.primary(), constructor.primaryAssignments(), constructor.throwsTypesList())
   }
 
 public:

@@ -760,7 +760,8 @@ public:
     var defaults: MethodArgument[]? = null
     var _vararg: Boolean = false
     var _frame: LocalFrame? = null
-    var _primaryAssignments: Int = 0
+    var _leadingStatements: Int = 0
+    var _throwsTypes: ClassType[] = new ClassType[0]
     var _defaultsHeldBackBy: List[String]? = null
     var _defaultsHeldBackVia: List[String] = TypedAST::emptyList()
     var _defaultsOmittableFrom: Int = 2147483647
@@ -779,8 +780,11 @@ public:
     def setVararg(x: Boolean): void { _vararg = x }
     def frame(): LocalFrame = _frame as LocalFrame
     def setFrame(x: LocalFrame): void { _frame = x }
-    def primaryAssignments(): Int = _primaryAssignments
-    def setPrimaryAssignments(x: Int): void { _primaryAssignments = x }
+    /** How many statements of the body run before the field initializers. */
+    def leadingStatements(): Int = _leadingStatements
+    def setLeadingStatements(x: Int): void { _leadingStatements = x }
+    def throwsTypes(): ClassType[] = _throwsTypes
+    def setThrowsTypes(x: ClassType[]): void { _throwsTypes = x }
     def defaultsHeldBackBy(): List[String] = _defaultsHeldBackBy as List[String]
     def setDefaultsHeldBackBy(x: List[String]): void { _defaultsHeldBackBy = x }
     def defaultsHeldBackVia(): List[String] = _defaultsHeldBackVia

@@ -47,9 +47,8 @@ final class OnionMembers {
     return result
   }
 
-  /** The internal names of a method's `throws` types; null when it declares none. */
-  static def exceptions(node: TypedAST.MethodDefinition): String[] {
-    val thrown = node.throwsTypes()
+  /** The internal names of a method's or constructor's `throws` types; null when it declares none. */
+  static def exceptions(thrown: TypedAST.ClassType[]): String[] {
     val none: String[]? = null
     if thrown.length == 0 { return none as String[] }
     val names = new String[thrown.length]
@@ -243,9 +242,9 @@ public:
 
   def emitConstructor(cw: ClassWriter, ctor: TypedAST.ConstructorDefinition, className: String): void {
     val argTypes = asmTypes(ctor.arguments())
-    val signature = CodegenGlue::methodSignature(ctor.typeParameters(), ctor.arguments(), TypedAST.BasicType::VOID as TypedAST.Type)
+    val signature = CodegenGlue::methodSignature(ctor.typeParameters(), ctor.arguments(), TypedAST.BasicType::VOID as TypedAST.Type, ctor.throwsTypes())
     val access = host.access(ctor.modifier()) | (if ctor.isVararg() { Opcodes::ACC_VARARGS } else { 0 })
-    val gen = MethodEmitter::newGenerator(cw, access, "<init>", AsmType::VOID_TYPE, argTypes, null, signature)
+    val gen = MethodEmitter::newGenerator(cw, access, "<init>", AsmType::VOID_TYPE, argTypes, exceptions(ctor.throwsTypes()), signature)
     MemberMetadata::emitMethod(gen, ctor.arguments(), TypedAST.BasicType::VOID as TypedAST.Type)
 
     if ctor.location() != null {
@@ -292,7 +291,7 @@ public:
     val argTypes = asmTypes(node.arguments())
     val descriptor = CodegenGlue::methodDescriptor(AsmUtil::asmType(node.returnType()), argTypes)
     val signature = CodegenGlue::methodSignature(node)
-    val mv = cw.visitMethod(access, node.name(), descriptor, signature, exceptions(node))
+    val mv = cw.visitMethod(access, node.name(), descriptor, signature, exceptions(node.throwsTypes()))
     describe(mv, node, argTypes.length)
     if default_ != null {
       val av = mv.visitAnnotationDefault()
@@ -314,7 +313,7 @@ public:
     val argTypes = asmTypes(node.arguments())
     val returnType = AsmUtil::asmType(node.returnType())
     val signature = CodegenGlue::methodSignature(node)
-    val gen = MethodEmitter::newGenerator(cw, access, node.name(), returnType, argTypes, exceptions(node), signature)
+    val gen = MethodEmitter::newGenerator(cw, access, node.name(), returnType, argTypes, exceptions(node.throwsTypes()), signature)
     describe(gen, node, argTypes.length)
 
     // The range of every LocalVariableTable entry starts here: before any code.

@@ -137,7 +137,7 @@ public:
       case n is AST.IfExpression: return host.ifExpression(n, context, expected)
       case n is AST.ReturnExpression: return host.returnExpression(n, context)
       case n is AST.SelectExpression: return host.selectExpression(n, context, expected)
-      case n is AST.SynchronizedExpression: return host.synchronizedExpression(n, context)
+      case n is AST.SynchronizedExpression: return host.synchronizedExpression(n, context, expected)
       case n is AST.ThrowExpression: return host.throwExpression(n, context)
       case n is AST.TryExpression: return host.tryExpression(n, context, expected)
       case n is AST.WhileExpression: return host.whileExpression(n, context)

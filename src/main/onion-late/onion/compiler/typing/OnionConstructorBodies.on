@@ -251,12 +251,30 @@ final class OnionConstructorBodies {
     return result
   }
 
+  /**
+   * The parameter types for `: Parent(() -> run())` when one constructor takes that many
+   * arguments, so a lambda converts to its interface as in `new Parent(..)`; null otherwise.
+   */
+  def lambdaSlots(targetClass: TypedAST.ClassType, args: AST.Expression[]): TypedAST.Type[]? {
+    var anyLambda = false
+    foreach arg in args { if arg is AST.ClosureExpression { anyLambda = true } }
+    if !anyLambda { return null }
+    var slots: TypedAST.Type[]? = null
+    foreach c in targetClass.constructors() {
+      if c.getArgs().length == args.length {
+        if slots != null { return null }
+        slots = host.substitutedFormals(targetClass, c)
+      }
+    }
+    return slots
+  }
+
   def delegate(node: AST.ConstructorDeclaration, constructor: TypedAST.ConstructorDefinition, context: LocalContext,
                targetClass: TypedAST.ClassType): void {
     val superInits = host.superInitsOf(node)
     val sources = new AST.Node[superInits.length]
     for var i: Int = 0; i < superInits.length; i++ { sources[i] = superInits[i] }
-    val params0OrNull: TypedAST.Term[]? = host.typedSuperInits(node, context)
+    val params0OrNull: TypedAST.Term[]? = host.typedSuperInits(node, context, lambdaSlots(targetClass, superInits))
     if params0OrNull != null { reportThisBeforeDelegation(params0OrNull as TypedAST.Term[], sources) }
     // The own-view guard `new` has (#2649): no match by erasure against a contradicting view.
     var matched0 = host.findConstructor(targetClass, params0OrNull as TypedAST.Term[])
@@ -336,6 +354,10 @@ public:
   def this(host: MethodBodyHost) {
     this.host = host
   }
+
+  /** The context the constructor is typed in later, opened now for `initializers`. */
+  def openContext(node: AST.ConstructorDeclaration, initializers: java.util.List[AST.Expression]): LocalContext =
+    host.openConstructorContext(node, initializers)
 
   def processConstructorDeclaration(node: AST.ConstructorDeclaration): void {
     val constructorOrNull: TypedAST.ConstructorDefinition? = host.constructorOf(node)

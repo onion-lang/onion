@@ -221,8 +221,14 @@ public:
       return typeStaticCallWithBidirectionalInferenceCore(node, node.name(), args, node.typeArgsList(), typeRef, context, expected, untyped, CallBits::noTerms())
     }
 
+    val problemsBefore = host.problemCount()
     val params0: TypedAST.Term[]? = host.typedTerms(args, context)
-    if params0 == null { return CallBits::none() }
+    if params0 == null {
+      val branching = host.branchingClosures(args)
+      if host.isEmptySet(branching) { return CallBits::none() }
+      host.dropProblemsSince(problemsBefore)
+      return typeStaticCallWithBidirectionalInferenceCore(node, node.name(), args, node.typeArgsList(), typeRef, context, expected, branching, CallBits::noTerms())
+    }
     val p0 = params0 as TypedAST.Term[]
     val candidates = host.candidates(typeRef, node.name(), true)
     if candidates.isEmpty() { return notFound(node, typeRef, node.name(), host.types(p0)) }
@@ -336,8 +342,7 @@ public:
     var hasError = false
     for var i: Int = 0; i < argNodes.length; i++ {
       if host.contains(untyped, i) {
-        var expectedType = CallBits::noType()
-        if i < preliminaryExpected.length { expectedType = preliminaryExpected[i] }
+        val expectedType = ApplicableMethod::lambdaSlotOf(m, preliminaryExpected, i) as TypedAST.Type
         val term: TypedAST.Term? = host.typed(argNodes[i], context, expectedType)
         if term != null { finalParams[i] = term as TypedAST.Term } else { hasError = true }
       } else {
@@ -517,6 +522,12 @@ final class OnionSuperCalls {
     return false
   }
 
+  def superCallWithClosures(node: AST.SuperMethodCall, contextClass: TypedAST.ClassDefinition, context: LocalContext,
+                            expected: TypedAST.Type?, closures: Object): TypedAST.Term =
+    host.bidirectionalBuilt(node, node.name(), node.argsList(), node.typeArgsList(), new TypedAST.This(contextClass), contextClass.superClass(),
+      context, expected, closures,
+      (m: TypedAST.Method, finalParams: TypedAST.Term[]) -> (if abstractOrInaccessible(node, contextClass, m) { CallBits::none() } else { superCall(contextClass, m, finalParams, context) }))
+
   def superCall(contextClass: TypedAST.ClassDefinition, m: TypedAST.Method, params: TypedAST.Term[], context: LocalContext): TypedAST.Term {
     if context.isClosure() { return accessorCall(contextClass, m, params, CallBits::noClass()) }
     return new TypedAST.CallSuper(new TypedAST.This(contextClass), m, params)
@@ -542,13 +553,16 @@ public:
     val contextClass = host.definition()
     // An untyped lambda takes its parameter types from the superclass method (#2674).
     val untyped = host.untypedClosureIndicesOf(args)
-    if !host.isEmptySet(untyped) && host.hasInstanceCandidate(contextClass.superClass(), node.name()) {
-      return host.bidirectionalBuilt(node, node.name(), args, node.typeArgsList(), new TypedAST.This(contextClass), contextClass.superClass(),
-        context, expected, untyped,
-        (m: TypedAST.Method, finalParams: TypedAST.Term[]) -> (if abstractOrInaccessible(node, contextClass, m) { CallBits::none() } else { superCall(contextClass, m, finalParams, context) }))
-    }
+    val declared = host.hasInstanceCandidate(contextClass.superClass(), node.name())
+    if !host.isEmptySet(untyped) && declared { return superCallWithClosures(node, contextClass, context, expected, untyped) }
+    val problemsBefore = host.problemCount()
     val typed: TypedAST.Term[]? = host.typedTerms(args, context)
-    if typed == null { return CallBits::none() }
+    if typed == null {
+      val branching = host.branchingClosures(args)
+      if host.isEmptySet(branching) || !declared { return CallBits::none() }
+      host.dropProblemsSince(problemsBefore)
+      return superCallWithClosures(node, contextClass, context, expected, branching)
+    }
     val parameters = typed as TypedAST.Term[]
     val found = host.tryFindMethod(node, contextClass.superClass(), node.name(), parameters)
     if found is TypedAST.Method {
@@ -756,13 +770,21 @@ public:
     // A named lambda is typed against its parameter by the named-argument path (#2799).
     val deferred = !host.isEmptySet(untyped) || host.hasNamedUntypedClosure(args)
     var params: TypedAST.Term[]? = null
+    var branching: Object? = null
     if !deferred {
+      val problemsBefore = host.problemCount()
       params = host.typedTerms(args, context)
-      if params == null { return CallBits::none() }
+      if params == null {
+        val found = host.branchingClosures(args)
+        if host.isEmptySet(found) || host.hasNamedArguments(args) { return CallBits::none() }
+        host.dropProblemsSince(problemsBefore)
+        branching = found
+      }
     }
     val resolved: ResolvedMethodTarget? = host.normalizeTarget(node, target as TypedAST.Term)
     if resolved == null { return CallBits::none() }
     val r = resolved as ResolvedMethodTarget
+    if branching != null { return host.bidirectional(node, r.term(), r.targetType(), context, expected, branching as Object) }
     return typeMethodCallOnObject(node, r.term(), r.targetType(), params as TypedAST.Term[], context, expected)
   }
 
@@ -1100,6 +1122,8 @@ public:
     }
   }
   def problemCount(): Int = calls.problemCount()
+  def dropProblemsSince(start: Int): void { typing.reporter_().dropProblemsSince(start, e -> true) }
+  def branchingClosures(xs: java.util.List[AST.Expression]): Object = ArgumentHelpers::branchingClosures(expressions(xs))
   def mapFrom(node: AST.TypeNode): TypedAST.Type = typing.mapFrom(node)
   def resolvesQuietly(node: AST.TypeNode): Boolean {
     val resolved: Object = typing.withSuppressedReporting(() -> JBoolean::valueOf(typing.mapFrom(node) != null))

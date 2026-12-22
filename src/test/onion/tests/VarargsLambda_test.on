@@ -1,0 +1,74 @@
+import {
+  regression.ShellSuite
+  regression.CompilerSuite
+}
+
+/** A lambda in a varargs position converts to the element type, as in a fixed position. */
+class VarargsLambdaSpec extends ShellSuite {
+  def assertPrints(expected: String, source: String): void {
+    val captured = captureOutput(() -> runScript(source, "None"))
+    Assert::equals(expected, captured.text())
+  }
+
+public:
+  def this {
+    test("lambdas spread into Runnable... of a static method, an instance method and a function") {
+      assertPrints("a b c d e f ", """
+class Jobs {
+public:
+  static def all(rs: Runnable...): void { foreach r: Runnable in rs { r.run() } }
+  def each(rs: Runnable...): void { foreach r: Runnable in rs { r.run() } }
+}
+def go(rs: Runnable...): void { foreach r: Runnable in rs { r.run() } }
+val out = new StringBuilder()
+Jobs::all(() -> { out.append("a ") }, () -> { out.append("b ") })
+new Jobs().each(() -> { out.append("c ") }, () -> { out.append("d ") })
+val ready: Runnable = () -> { out.append("e ") }
+go(ready, () -> { out.append("f ") })
+IO::print(out.toString())
+""")
+    }
+
+    test("untyped parameters take their types from the element type") {
+      assertPrints("20", """
+import { java.util.function.Function }
+class F {
+public:
+  static def pipe(n: Int, fs: Function[Integer, Integer]...): Int {
+    var x: Integer = n
+    foreach f: Function[Integer, Integer] in fs { x = f.apply(x) }
+    return x
+  }
+}
+IO::print("" + F::pipe(1, x -> x + 1, (x) -> x * 10))
+""")
+    }
+
+    test("a constructor's varargs take lambdas") {
+      assertPrints("2ab", """
+val out = new StringBuilder()
+class Batch {
+  val n: Int
+public:
+  def this(rs: Runnable...) {
+    this.n = rs.length
+    foreach r: Runnable in rs { r.run() }
+  }
+  def count(): Int = n
+}
+val b = new Batch(() -> { out.append("a") }, () -> { out.append("b") })
+IO::print(b.count() + out.toString())
+""")
+    }
+
+    test("a lambda with the wrong parameter count is still an error") {
+      val codes = new CompilerSuite().allCodes("""
+def go(rs: Runnable...): void { }
+go((x: Int) -> { println(x) })
+""", "Test.on", 10)
+      Assert::isTrue(!codes.isEmpty())
+    }
+  }
+}
+
+new VarargsLambdaSpec().run()

@@ -1059,7 +1059,7 @@ public:
     var hasError = false
     for var i: Int = 0; i < args.size(); i++ {
       if host.containsIndex(untyped, i) {
-        val expectedType = if i < preliminaryExpectedArgs.length { preliminaryExpectedArgs[i] } else { CallParts::noType() }
+        val expectedType = ApplicableMethod::lambdaSlotOf(method, preliminaryExpectedArgs, i) as TypedAST.Type
         val term: TypedAST.Term? = host.typed(args[i], context, expectedType)
         if term == null { hasError = true } else { finalParams[i] = term as TypedAST.Term }
       } else {

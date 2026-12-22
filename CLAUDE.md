@@ -598,7 +598,8 @@ These are frequently confused with other languages. **Always check these:**
 | Wrong (Java/Scala style) | Correct (Onion) |
 |--------------------------|-----------------|
 | `public ClassName() { }` | `def this { }` - constructor uses `def this` |
-| `class Point(val x: Int, val y: Int)` | ✓ correct - primary constructor; val/var params become public fields, plain params feed `: Super(args)` |
+| `class Point(val x: Int, val y: Int)` | ✓ correct - primary constructor; val/var params become public fields, plain params feed `extends Super(args)` and field initializers (`var n: Int = start`), but a method cannot read them (E0002) |
+| `ClassName(x: Int) throws IOException { }` | `def this(x: Int) throws IOException { }` - `throws` before the body, as on a method |
 | `public ClassName(x: Int) { }` | `def this(x: Int) { }` - with params |
 | `catch (e: Exception) { }` | `catch e: Exception { }` - no parentheses |
 | `public void method()` | `public: def method(): void` - section-based access |
@@ -696,6 +697,7 @@ These are frequently confused with other languages. **Always check these:**
 | lambda as `Runnable`/`Comparator` | ✓ correct - SAM conversion to Java functional interfaces |
 | `Int -> Int` | ✓ correct - single param function type |
 | `(Int, Int) -> Int` | ✓ correct - multi-param function type |
+| `f as (Int -> Int)` | ✓ correct - a function type may be parenthesized |
 | `list.map { x => x * 2 }` | `list.map { x -> x * 2 }` - the trailing-lambda arrow is `->` too; `=>` is not part of the language (one arrow everywhere: function types, `(x) -> e`, `{ x -> e }`) |
 | `Future::async(() -> { return compute(); })` | `Future::async { compute() }` - a trailing lambda attaches to a static call too, with no empty `()` in between; with no parameters it needs no arrow (`{ -> body }` also works), and the block's last expression is its value. In a condition position (`if c {`, `while c {`, `foreach x in xs {`, `select v {`, the `for` header) a bare `{` is still the statement block; parenthesize the call (`if (f { 1 }) == 1 {`) to pass a lambda there |
 | `stream().map().collect()` | `list.map { ... }.filter { ... }` - List/Iterable/arrays have builtin extension pipelines |

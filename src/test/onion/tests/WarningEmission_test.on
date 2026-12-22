@@ -33,6 +33,48 @@ public:
       assert(warnings(result, "W0003").isEmpty())
     }
 
+    test("W0003: warns on each case after a bare-name or `_` case (#3942)") {
+      val result = compileWarnings("""
+class Test {
+public:
+  static def main(args: String[]): void {
+    val v: Int = args.length
+    val a = v match {
+      case limit => "limit"
+      case 3 => "three"
+      case _ => "other"
+    }
+    val b = v match {
+      case _ => "any"
+      case 3 => "three"
+    }
+    IO::println(a + b)
+  }
+}
+""")
+      assert(!result.hasErrors(), result.diagnostics().toString())
+      assert(warnings(result, "W0003").size() == 3, result.diagnostics().toString())
+    }
+
+    test("W0003: a guarded catch-all leaves later cases reachable (#3942)") {
+      val result = compileWarnings("""
+class Test {
+public:
+  static def main(args: String[]): void {
+    val v: Int = args.length
+    val a = v match {
+      case n if n > 3 => "big"
+      case 3 => "three"
+      case _ => "other"
+    }
+    IO::println(a)
+  }
+}
+""")
+      assert(!result.hasErrors(), result.diagnostics().toString())
+      assert(warnings(result, "W0003").isEmpty(), result.diagnostics().toString())
+    }
+
     test("W0005: warns when a nested block shadows an enclosing local") {
       val result = compileWarnings("""
 class Test {

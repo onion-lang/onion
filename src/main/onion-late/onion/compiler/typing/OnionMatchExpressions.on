@@ -880,8 +880,12 @@ public:
     val wildcard = new Boolean[1]
     wildcard[0] = false
 
+    // After an unguarded catch-all (`_`, a bare name, a type covering the scrutinee), every case is dead (W0003, #3942).
+    var catchAllSeen = false
     for var i: Int = 0; i < cases.size(); i++ {
       val thenBlock = caseNodes[i]
+      if catchAllSeen { host.warnUnreachable(if cases[i].isEmpty() { thenBlock.location() } else { cases[i][0].location() }) }
+      val wildcardBefore = wildcard[0]
       val p = processPatterns(cases[i], conditionType, bind, context)
       if p.hasWildcard() { wildcard[0] = true }
       if p.cond() == null { return none() }
@@ -906,8 +910,11 @@ public:
       }
       if term == null { return none() }
       caseTerms.add(term as TypedAST.Term)
+      if p.guard() == null && (p.hasWildcard() || (wildcard[0] && !wildcardBefore)) { catchAllSeen = true }
     }
 
+    // A final `case _` is the else block.
+    if catchAllSeen && node.elseBlock() != null { host.warnUnreachable((node.elseBlock() as AST.BlockExpression).location()) }
     var isExhaustive = wildcard[0]
     var reportedNonExhaustive = false
     if node.elseBlock() == null && !wildcard[0] {

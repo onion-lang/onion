@@ -332,6 +332,10 @@ public:
     bodyContext.warningReporter().setSourceFile(bodyContext.sourceFile())
     bodyContext.warningReporter().platformUnboxing(location, from, to)
   }
+  def warnUnreachable(location: Location): void {
+    bodyContext.warningReporter().setSourceFile(bodyContext.sourceFile())
+    bodyContext.warningReporter().unreachableCode(location)
+  }
   def warnNullToNonNullable(location: Location, typeName: String): void {
     bodyContext.warningReporter().setSourceFile(bodyContext.sourceFile())
     bodyContext.warningReporter().nullToNonNullable(location, typeName)

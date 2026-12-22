@@ -96,7 +96,7 @@ Onion コードでは、既存のファイルの書式に合わせてくださ�
 
 ```bash
 git add .
-git commit -m "Add feature: description of change"
+git commit -m "fix(server): answer HEAD for a file"
 ```
 
 ### 8. プッシュしてプルリクエストを作成
@@ -263,36 +263,12 @@ def compile(fileNames: String[]): CompilationOutcome = compileDetailed(fileNames
 - 関数は単一の責務に保つ
 - 複雑なロジックにはコメントを追加
 
-### コミットメッセージ
+### コミットとプルリクエスト
 
-明確で説明的なコミットメッセージを使います。
-
-```
-Add feature: Lambda expression support
-
-- Implement lambda syntax in parser
-- Add lambda type checking
-- Generate Function interface calls
-- Add lambda tests
-```
-
-### プルリクエストのプロセス
-
-1. リポジトリをフォーク
-2. 機能ブランチを作成
-3. テスト付きで変更を加える
-4. すべてのテストが通ることを確認
-5. ドキュメントを更新
-6. プルリクエストを作成
-7. レビュー指摘に対応
-
-### イシュー
-
-イシューを作成する際は:
-- 説明的なタイトルを使う
-- 例のコードを提供
-- エラーメッセージを含める
-- Onionのバージョンを明記
+コミットの名前の付け方、プルリクエストに必要なもの、その後の流れは
+[CONTRIBUTING.md](https://github.com/onion-lang/onion/blob/main/CONTRIBUTING.md)（英語）にあります。
+セキュリティの問題はイシューに書かず、
+[SECURITY.md](https://github.com/onion-lang/onion/blob/main/SECURITY.md)（英語）の手順で報告してください。
 
 ## デバッグのヒント
 

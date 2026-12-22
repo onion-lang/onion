@@ -96,7 +96,7 @@ Follow the style of the surrounding Onion code.
 
 ```bash
 git add .
-git commit -m "Add feature: description of change"
+git commit -m "fix(server): answer HEAD for a file"
 ```
 
 ### 8. Push and Create PR
@@ -264,36 +264,11 @@ Update docs in `docs/` directory:
 - Keep functions focused
 - Add comments for complex logic
 
-### Commit Messages
+### Commits and pull requests
 
-Use clear, descriptive commit messages:
-
-```
-Add feature: Lambda expression support
-
-- Implement lambda syntax in parser
-- Add lambda type checking
-- Generate Function interface calls
-- Add lambda tests
-```
-
-### Pull Request Process
-
-1. Fork the repository
-2. Create a feature branch
-3. Make changes with tests
-4. Ensure all tests pass
-5. Update documentation
-6. Create pull request
-7. Respond to review feedback
-
-### Issues
-
-When creating issues:
-- Use descriptive titles
-- Provide example code
-- Include error messages
-- Specify Onion version
+[CONTRIBUTING.md](https://github.com/onion-lang/onion/blob/main/CONTRIBUTING.md) says how to name a
+commit, what a pull request needs and what happens to it. Report a security problem as
+[SECURITY.md](https://github.com/onion-lang/onion/blob/main/SECURITY.md) says, never in an issue.
 
 ## Debugging Tips
 

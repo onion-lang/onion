@@ -159,7 +159,7 @@ Onion は2005年に Java で開発が始まりました。現在はコンパイ�
 
 - [GitHubリポジトリ](https://github.com/onion-lang/onion)
 - [イシュートラッカー](https://github.com/onion-lang/onion/issues)
-- [コントリビューションガイド](../contributing/development.md)
+- [コントリビューションガイド](contributing/development.md)
 
 ## ライセンス
 

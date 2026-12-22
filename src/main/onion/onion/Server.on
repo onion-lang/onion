@@ -686,7 +686,8 @@ public:
       if content.length == 1 { return 1002 }
       val status = (((content[0] as Int) & 0xFF) << 8) | ((content[1] as Int) & 0xFF)
       val known = (status >= 1000 && status <= 1014 && status != 1004 && status != 1005 && status != 1006) || (status >= 3000 && status < 5000)
-      return if known { status } else { 1002 }
+      if !known { return 1002 }
+      return if decoded(java.util.Arrays::copyOfRange(content, 2, content.length)) == null { 1007 } else { status }
     }
   }
 

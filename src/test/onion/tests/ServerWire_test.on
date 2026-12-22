@@ -71,6 +71,13 @@ public:
         foreach (request, status) in [
           "POST /echo HTTP/1.1\r\nHost: x\r\nContent-Length: 3\r\nTransfer-Encoding: chunked\r\n\r\n0\r\n\r\n": "400",
           "POST /echo HTTP/1.1\r\nHost: x\r\nContent-Length: 3\r\nContent-Length: 4\r\n\r\nabcd": "400",
+          "GET /hi HTTP/1.1\r\nHost: user@x\r\n\r\n": "400",
+          "GET /hi HTTP/1.1\r\nHost: x/hi\r\n\r\n": "400",
+          "GET /hi HTTP/1.1\r\nHost: a, b\r\n\r\n": "400",
+          "GET /hi HTTP/1.1\r\nHost: [::1]:80\r\nConnection: close\r\n\r\n": "200",
+          "GET /hi HTTP/1.1\r\nHost: x\r\nX-A: a\u0007b\r\n\r\n": "400",
+          "GET /h\u00E9 HTTP/1.1\r\nHost: x\r\n\r\n": "400",
+          "POST /echo HTTP/1.1\r\nHost: x\r\nTransfer-Encoding: chunked\r\n\r\n3;a=\u0000\r\nabc\r\n0\r\n\r\n": "400",
           "POST /echo HTTP/1.1\r\nHost: x\r\nContent-Length: +3\r\n\r\nabc": "400",
           "POST /echo HTTP/1.1\r\nHost: x\r\nTransfer-Encoding: gzip, chunked\r\n\r\n0\r\n\r\n": "501",
           "POST /echo HTTP/1.1\r\nHost: x\r\nTransfer-Encoding: chunked\r\n\r\nxyz\r\n": "400",

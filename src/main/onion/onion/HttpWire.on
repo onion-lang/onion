@@ -84,9 +84,13 @@ internal final class HttpWire {
   internal def this(address: InetSocketAddress, tls: (() -> HttpTls)?) {
     this.tls = tls
     this.socket = new ServerSocket()
-    socket.bind(address, 128)
+    // The system cuts this to its own limit. Too short a queue costs a new client a second or more.
+    socket.bind(address, 4096)
     this.bound = socket.getLocalSocketAddress() as InetSocketAddress
   }
+
+  /** Whether a line of a request may not hold this; a tab may be there, and a CR is looked at later. */
+  internal static def isControl(c: Int): Boolean = (c < 32 && c != 9 && c != 13) || c == 127
 
   static def daemon(task: Runnable, name: String): Thread {
     val thread = new Thread(task, name)
@@ -565,6 +569,7 @@ public:
       // With two, a proxy in front may have gone by the other one.
       val hosts: List[String]? = asked.get("Host")
       if (if hosts == null { !old } else { hosts.size() != 1 }) { throw new BadRequest(400, "not one Host") }
+      if hosts != null && !isHost(hosts[0]) { throw new BadRequest(400, "no host") }
       val exchange = new Exchange(client, in, out, share, parts[0], target, old, asked)
       if lists(asked, "Expect", "100-continue") && !exchange.old {
         out.write("HTTP/1.1 100 Continue\r\n\r\n".getBytes(StandardCharsets::ISO_8859_1))
@@ -578,6 +583,7 @@ public:
      * for "/admin" would miss what the route for it still answers.
      */
     static def targetOf(method: String, text: String): URI throws BadRequest {
+      foreach c in text.toCharArray() { if c > 126 as Char { throw new BadRequest(400, "no address") } }
       if text.contains("#") { throw new BadRequest(400, "no address") }
       try {
         if text == "*" && method == "OPTIONS" { return new URI(text) }
@@ -600,6 +606,9 @@ public:
       }
       return false
     }
+
+    /** A name or an address, with a port or not. It may be empty, for an address without a host. */
+    static def isHost(text: String): Boolean = text.matches("([A-Za-z0-9._~%-]*|\\[[0-9A-Fa-f:.]+\\])(:[0-9]{0,5})?")
 
     static def isToken(text: String): Boolean = text.matches("[!#$%&'*+.^_`|~0-9A-Za-z-]+")
 
@@ -715,9 +724,10 @@ public:
         if c == '\n' as Int {
           val end = out.length() - 1
           if end >= 0 && out.charAt(end) == '\r' { out.setLength(end) }
-          if out.indexOf("\r") >= 0 || out.indexOf("\0") >= 0 { throw new BadRequest(400, "a control character") }
+          if out.indexOf("\r") >= 0 { throw new BadRequest(400, "a control character") }
           return out.toString()
         }
+        if HttpWire::isControl(c) { throw new BadRequest(400, "a control character") }
         out.append(c as Char)
       }
     }
@@ -766,6 +776,7 @@ public:
         if c < 0 { throw new BadRequest(400, "the body is cut short") }
         if c == '\n' as Int { break }
         if line.length() > HttpWire::MAX_CHUNK_LINE { throw new BadRequest(400, "a long line between chunks") }
+        if HttpWire::isControl(c) { throw new BadRequest(400, "a control character") }
         line.append(c as Char)
       }
       val end = line.length() - 1

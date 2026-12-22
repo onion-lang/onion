@@ -141,7 +141,7 @@ println(Fraction::of(2, 4))
       val two = jar("two.jar", ["META-INF/services/a.Service": "# none\na.Two\na.One\n", "data.txt": "two", "more.txt": "more"])
       val output = scratch().resolve("merged.jar")
       new OnionProjectPackage().write(new ProjectBuild(built.paths(), built.manifest(), built.layout(), built.state(),
-        built.cached(), new ResolvedDependencies([], [one, two])), "mainMain", output)
+        built.cached(), new ResolvedDependencies([], [one, two]), []), "mainMain", output)
       try (val merged = new JarFile(output.toFile())) {
         assertEquals(contents(merged, "META-INF/services/a.Service"), "a.One\na.Two\n")
         assertEquals(contents(merged, "data.txt"), "one")

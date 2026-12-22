@@ -82,7 +82,7 @@ class ProjectTestRunnerSpec extends ProjectSuite {
       sources.add(new ProjectSource(write(paths.root(), relative, ""), relative))
     }
     val build = new ProjectBuild(paths, ProjectManifest::load(paths.manifest()), new ProjectLayout([], sources),
-      new BuildState(BuildState::schema(), "fingerprint", ["mainMain"], [], []), false, ResolvedDependencies::empty())
+      new BuildState(BuildState::schema(), "fingerprint", ["mainMain"], [], []), false, ResolvedDependencies::empty(), [])
     val backend = new TestBackendFixture()
     val stdout = new ByteArrayOutputStream()
     val stderr = new ByteArrayOutputStream()

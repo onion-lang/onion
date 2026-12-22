@@ -68,8 +68,14 @@ public:
   def render(): String = group + ":" + artifact + ":" + version
 }
 
+/** `<name> = { path = "<path>" }`: another Onion project; the path is relative to the manifest. */
+record PathDependency(name: String, path: String)
+
+/** A project found by following a path dependency. */
+record LocatedProject(paths: ProjectPaths, manifest: ProjectManifest)
+
 record ProjectManifest(name: String, version: String, path: Path, bytes: Byte[], dependencies: List[Dependency],
-                       repositories: List[String]) {
+                       repositories: List[String], projects: List[PathDependency]) {
 public:
   static def load(path: Path): ProjectManifest = new OnionManifest().load(path)
 }
@@ -141,8 +147,9 @@ public:
   }
 }
 
+/** `functionClasses`: classes of path dependencies whose top-level functions this project may call. */
 record ProjectBuild(paths: ProjectPaths, manifest: ProjectManifest, layout: ProjectLayout, state: BuildState,
-                    cached: Boolean, dependencies: ResolvedDependencies)
+                    cached: Boolean, dependencies: ResolvedDependencies, functionClasses: List[String])
 
 interface PathMover {
   def move(source: Path, target: Path): void
@@ -178,5 +185,5 @@ public:
     new ProjectBuilder(CompilerIdentity::current(), Runtime::version().feature(), new SystemPathMover(), new OnionProjectRunning())
 
   def build(paths: ProjectPaths, manifest: ProjectManifest, layout: ProjectLayout, err: PrintStream): ProjectBuild =
-    new OnionProjectBuilder().build(this, paths, manifest, layout, err)
+    new OnionProjectBuilder().build(this, paths, manifest, layout, err, new java.util.HashMap[Path, ProjectBuild]())
 }

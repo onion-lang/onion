@@ -321,6 +321,39 @@ lines at its top (see [Script Runner](script-runner.md)). A script
 has no `onion.lock`, so its transitive versions are not pinned; when that matters, make it
 a project.
 
+### Another project by path
+
+`[dependencies]` can also name another Onion project by its directory:
+
+```toml
+[dependencies]
+greeter = { path = "../greeter" }
+```
+
+The key is the `name` in that project's `onion.toml`. The path is relative to this
+project's `onion.toml`.
+
+```onion
+// greeter/src/greet.on
+def shout(s: String): String = s.toUpperCase()
+
+// app/src/main.on
+println(shout("hello"))
+```
+
+- **What you can use:** its classes, and its top-level functions by name. The functions in its
+  own program (the file `onion run` would start) are left out.
+- **When it is built:** `build`, `run`, `test` and `package` build it first, as `onion build`
+  in its directory would. A change there rebuilds this project too.
+- **Its own dependencies come along**, both paths and Maven coordinates. This project's
+  `onion.lock` records the Maven ones. When two projects ask for different versions of a
+  library, the newer one is used.
+- **Class names must differ.** A class in both projects is an error that names it. A file's
+  top-level code counts as a class: `util.on` in both projects clashes as `utilMain`. Rename
+  one, or start it with `module <name>`. Two `src/main.on` programs are fine, as long as
+  nothing else uses the library's one.
+- Projects that depend on each other in a circle are an error.
+
 ### `[[repositories]]`
 
 Extra Maven repositories, searched **before** Maven Central and in the order written:

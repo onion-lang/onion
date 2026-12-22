@@ -357,10 +357,12 @@ public:
     foreach jar in build.dependencies().classpath() { classPath.add(jar.toString()) }
     val diagnosticBytes = new ByteArrayOutputStream()
     val diagnosticStream = new PrintStream(diagnosticBytes, true, StandardCharsets::UTF_8)
+    val callable = new ArrayList[String](build.state().topLevelClasses())
+    callable.addAll(build.functionClasses())
     var compiled: CompiledProject? = null
     try {
       compiled = ProjectGlue::compileSources(classPath, workspace.classes().toString(), [source.path().toString()],
-        [bytes], build.state().topLevelClasses(), diagnosticStream)
+        [bytes], callable, diagnosticStream)
     } finally {
       diagnosticStream.close()
     }

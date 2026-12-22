@@ -412,8 +412,18 @@ final class OnionSemanticMessages conforms SemanticMessageText {
         if m.arguments().length == 0 && !isDefaultArgumentMethod(m.name()) && !candidates.contains(m.name()) { candidates.add(m.name()) }
       }
     }
-    val hint = streamToListHint(targetType, name)
+    val streamHint = streamToListHint(targetType, name)
+    val hint = if streamHint != null { streamHint } else { methodAsValueHint(targetType, name) }
     return appendSuggestion(baseMessage, if hint != null { hint } else { formatSuggestion(name, candidates) })
+  }
+
+  /** `val f = String::trim`: the name is a method, which is a value only where a function type is expected. */
+  static def methodAsValueHint(targetType: Object, name: String): String? {
+    if !isObjectType(targetType) { return null }
+    foreach m in objectType(targetType).methods() {
+      if m.name() == name && !isDefaultArgumentMethod(name) { return format(message("suggestion.methodAsValue"), [name]) }
+    }
+    return null
   }
 
   /** A suggestion among the names in item 1, when there is one. */

@@ -24,6 +24,7 @@ final class TypingBodyPass {
   val casts: OnionCasts
   val elvises: OnionElvis
   val closures: OnionClosures
+  val references: OnionMethodReferences
   val lowering: OnionBlockElements
   val controlHost: ControlHost
   val control: OnionControlExpressions
@@ -59,6 +60,7 @@ public:
     casts = new OnionCasts(host)
     elvises = new OnionElvis(host)
     closures = new OnionClosures(new ClosureHost(typing, bodyContext, this))
+    references = new OnionMethodReferences(typing, calls, closures)
     lowering = new OnionBlockElements(new LoweringHost(typing, bodyContext, this))
     controlHost = new ControlHost(typing, bodyContext, this)
     control = new OnionControlExpressions(controlHost)
@@ -142,7 +144,9 @@ public:
     return calls.tryMemberSelectionQuiet(new AST.MemberSelection(node.location(), target, node.name()), context)
   }
 
-  def staticMemberSelection(node: AST.StaticMemberSelection): TypedAST.Term {
+  def staticMemberSelection(node: AST.StaticMemberSelection, context: LocalContext, expected: TypedAST.Type): TypedAST.Term {
+    val lambda: AST.ClosureExpression? = references.forTarget(node, expected)
+    if lambda != null { return closures.typeClosure(lambda, context, expected) }
     val resolved = calls.typeStaticMemberSelection(node)
     if resolved is TypedAST.RefStaticField {
       val ref = resolved as TypedAST.RefStaticField
@@ -260,14 +264,20 @@ public:
     closures.matchesSam(node, context, target)
 
   // Expression rules used by OnionExpressionDispatch.
-  def methodCall(node: AST.MethodCall, context: LocalContext, expected: TypedAST.Type): TypedAST.Term =
-    calls.typeMethodCall(node, context, expected)
-  def unqualifiedMethodCall(node: AST.UnqualifiedMethodCall, context: LocalContext, expected: TypedAST.Type): TypedAST.Term =
-    calls.typeUnqualifiedMethodCall(node, context, expected)
+  def methodCall(node: AST.MethodCall, context: LocalContext, expected: TypedAST.Type): TypedAST.Term {
+    references.inArguments(node.argsList())
+    return calls.typeMethodCall(node, context, expected)
+  }
+  def unqualifiedMethodCall(node: AST.UnqualifiedMethodCall, context: LocalContext, expected: TypedAST.Type): TypedAST.Term {
+    references.inArguments(node.argsList())
+    return calls.typeUnqualifiedMethodCall(node, context, expected)
+  }
   def memberSelection(node: AST.MemberSelection, context: LocalContext): TypedAST.Term =
     calls.typeMemberSelection(node, context)
-  def staticMethodCall(node: AST.StaticMethodCall, context: LocalContext, expected: TypedAST.Type): TypedAST.Term =
-    calls.typeStaticMethodCall(node, context, expected)
+  def staticMethodCall(node: AST.StaticMethodCall, context: LocalContext, expected: TypedAST.Type): TypedAST.Term {
+    references.inArguments(node.argsList())
+    return calls.typeStaticMethodCall(node, context, expected)
+  }
   def stringInterpolation(node: AST.StringInterpolation, context: LocalContext): TypedAST.Term =
     interpolation.typeInterpolation(node, context)
   def addition(node: AST.Addition, context: LocalContext): TypedAST.Term =
@@ -304,8 +314,10 @@ public:
     casts.typeIsInstance(node, context)
   def safeMemberSelection(node: AST.SafeMemberSelection, context: LocalContext): TypedAST.Term =
     calls.typeSafeMemberSelection(node, context)
-  def safeMethodCall(node: AST.SafeMethodCall, context: LocalContext, expected: TypedAST.Type): TypedAST.Term =
-    calls.typeSafeMethodCall(node, context, expected)
+  def safeMethodCall(node: AST.SafeMethodCall, context: LocalContext, expected: TypedAST.Type): TypedAST.Term {
+    references.inArguments(node.argsList())
+    return calls.typeSafeMethodCall(node, context, expected)
+  }
   def unaryNumeric(node: AST.UnaryExpression, symbol: String, kind: Object, context: LocalContext): TypedAST.Term =
     ops.typeUnaryNumeric(node, symbol, kind, context)
   def unaryBoolean(node: AST.UnaryExpression, symbol: String, kind: Object, context: LocalContext): TypedAST.Term =
@@ -316,14 +328,18 @@ public:
     construction.typeNewArray(node, context)
   def newArrayWithValues(node: AST.NewArrayWithValues, context: LocalContext): TypedAST.Term =
     construction.typeNewArrayWithValues(node, context)
-  def newObject(node: AST.NewObject, context: LocalContext, expected: TypedAST.Type): TypedAST.Term =
-    construction.typeNewObject(node, context, expected)
+  def newObject(node: AST.NewObject, context: LocalContext, expected: TypedAST.Type): TypedAST.Term {
+    references.inArguments(node.argsList())
+    return construction.typeNewObject(node, context, expected)
+  }
   def postUpdate(node: AST.Expression, term: AST.Expression, symbol: String, kind: Object, context: LocalContext): TypedAST.Term =
     ops.typePostUpdate(node, term, symbol, kind, context)
   def classLiteral(node: AST.ClassLiteral): TypedAST.Term =
     calls.typeClassLiteral(node)
-  def superMethodCall(node: AST.SuperMethodCall, context: LocalContext, expected: TypedAST.Type): TypedAST.Term =
-    calls.typeSuperMethodCall(node, context, expected)
+  def superMethodCall(node: AST.SuperMethodCall, context: LocalContext, expected: TypedAST.Type): TypedAST.Term {
+    references.inArguments(node.argsList())
+    return calls.typeSuperMethodCall(node, context, expected)
+  }
   def block(node: AST.BlockExpression, context: LocalContext, expected: TypedAST.Type): TypedAST.Term =
     control.typeBlockExpression(node, context, expected)
   def breakExpression(node: AST.BreakExpression, context: LocalContext): TypedAST.Term =

@@ -1,0 +1,46 @@
+module onion.tools
+
+import {
+  java.lang.reflect.InvocationTargetException
+  java.nio.charset.StandardCharsets
+  java.util.Properties
+}
+
+/**
+ * The main class of a jar that `onion package` writes. It starts the project's entry point the
+ * way `onion run` does: the console encoding is set up, a usage line names the package, and a
+ * nonzero number returned by `main` is the exit code 1. Which class to start is in
+ * `META-INF/onion/package.properties`.
+ *
+ * It ships in every such jar without the compiler, so it uses only the JDK and `ConsoleEncoding`.
+ */
+final class PackagedProgram {
+public:
+  static val DESCRIPTOR: String = "META-INF/onion/package.properties"
+  static val MAIN_KEY: String = "main"
+  static val NAME_KEY: String = "name"
+
+  static def main(args: String[]): void {
+    ConsoleEncoding::install()
+    val loader = PackagedProgram::class.getClassLoader()
+    val descriptor = new Properties()
+    try (val in = loader.getResourceAsStream(DESCRIPTOR)) {
+      descriptor.load(new java.io.InputStreamReader(in, StandardCharsets::UTF_8))
+    }
+    if System::getProperty("onion.cli.script") == null {
+      System::setProperty("onion.cli.script", descriptor.getProperty(NAME_KEY))
+    }
+    val entry = Class::forName(descriptor.getProperty(MAIN_KEY), false, loader).getDeclaredMethod("main", args.getClass())
+    var result: Object? = null
+    try {
+      val nothing: Object? = null
+      result = entry.invoke(nothing, args as Object)
+    } catch error: InvocationTargetException {
+      throw error.getCause()
+    }
+    if result is Number && (result as Number).doubleValue() != 0.0 { System::exit(1) }
+  }
+
+private:
+  def this {}
+}

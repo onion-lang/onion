@@ -381,7 +381,7 @@ For example, if source files which module name is "org.onion_lang" is compiled, 
 
 `onion new <name>` scaffolds a convention-over-configuration project with a
 manifest, `src/`, and `tests/`; `onion build`, `onion run [-- args...]`,
-`onion test`, and `onion clean` then work from the project root or any
+`onion test`, `onion package` (one jar for `java -jar`), and `onion clean` then work from the project root or any
 nested directory. See the
 [Project CLI guide](https://onion-lang.org/tools/project-cli/) for the full
 manifest, layout, cache, and test conventions.

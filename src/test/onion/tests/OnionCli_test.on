@@ -55,6 +55,10 @@ public:
     events.add(new ProjectCall("test", cwd, verbose, [], report))
     return 0
   }
+  def packageJar(cwd: Path, output: Path?, _out: PrintStream, _err: PrintStream): Int {
+    events.add(new ProjectCall("package", cwd, false, [], output))
+    return 0
+  }
   def clean(cwd: Path, _out: PrintStream, _err: PrintStream): Int {
     events.add(new ProjectCall("clean", cwd, false, [], null))
     return 0
@@ -95,7 +99,7 @@ public:
       assert(d.calls().isEmpty())
     }
     test("project command words are reserved when they are the exact first argument") {
-      foreach command in ["new", "build", "run", "test", "clean"] {
+      foreach command in ["new", "build", "run", "test", "package", "clean"] {
         val d = dispatch([command], scratch())
         assertEquals(d.result().exitCode(), if command == "new" { 2 } else { 0 })
         assert(d.legacy().scriptCalls().isEmpty())
@@ -151,6 +155,11 @@ public:
       assertEquals(tests.result().exitCode(), 0)
       assertEquals(tests.calls(), [new ProjectCall("test", scratch(), false, [], null)])
     }
+    test("package accepts an output file") {
+      assertEquals(dispatch(["package"], scratch()).calls(), [new ProjectCall("package", scratch(), false, [], null)])
+      assertEquals(dispatch(["package", "-o", "app.jar"], scratch()).calls(),
+        [new ProjectCall("package", scratch(), false, [], Paths::get("app.jar"))])
+    }
     test("run accepts verbose before the separator and passes later arguments verbatim") {
       val args = ["--verbose", "new", "", "--"]
       val d = dispatch(["run", "--verbose", "--", "--verbose", "new", "", "--"], scratch())
@@ -168,7 +177,8 @@ public:
       }
     }
     test("other project commands reject unknown options and misplaced arguments") {
-      foreach args in [["new", "--verbose"], ["build", "--unknown"], ["build", "--verbose", "--verbose"], ["test", "--"], ["clean", "--verbose"]] {
+      foreach args in [["new", "--verbose"], ["build", "--unknown"], ["build", "--verbose", "--verbose"], ["test", "--"], ["clean", "--verbose"],
+                       ["package", "app.jar"], ["package", "-o"], ["package", "-o", ""]] {
         usage(args, "error:")
       }
     }

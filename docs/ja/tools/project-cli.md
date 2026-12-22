@@ -1,8 +1,8 @@
-# プロジェクトCLI（onion new/build/run/test/clean）
+# プロジェクトCLI（onion new/build/run/test/package/clean）
 
 `onion` コマンドは、設定より規約（convention over configuration）に基づく
 軽量なプロジェクトワークフローも備えています。これはスクリプトランナーや
-REPLと共存します。`new`・`build`・`run`・`test`・`clean` は、それが
+REPLと共存します。`new`・`build`・`run`・`test`・`package`・`clean` は、それが
 最初の引数と完全に一致する場合にのみ予約語として扱われるため、既存の
 `onion [オプション] file.on [引数...]` や `onion repl` の挙動はそのまま変わりません。
 
@@ -69,6 +69,7 @@ onion new <name>
 onion build [--verbose]
 onion run [--verbose] [-- <引数...>]
 onion test [--verbose] [--report-xml <パス>]
+onion package [-o <ファイル.jar>]
 onion clean
 onion doc [-d <ディレクトリ>] [<source.on>...]
 onion fmt [--check] [<パス>...]
@@ -86,6 +87,37 @@ onion test --report-xml target/test-reports/junit.xml
 
 サマリ行と終了コードは変わりません。レポートを書けなかった場合はそれ自体をエラーとして扱います。
 失敗した実行を黙って成功に変えることも、本物のテスト失敗を I/O エラーで覆い隠すこともありません。
+
+### `onion package`
+
+プロジェクトを1つの jar に書き出します。この jar は Java 17 以降だけで動きます。
+動かす側に Onion のインストールは要りません。
+
+```text
+$ onion package
+Packaged /home/me/hello/target/hello-0.1.0.jar
+$ java -jar target/hello-0.1.0.jar
+Hello, hello!
+```
+
+- **出力先**は `target/<name>-<version>.jar` です。`-o <ファイル.jar>` で変更できます。
+  相対パスはカレントディレクトリから数えます。
+- **jar の中身**は、プロジェクトのクラス、解決済みの依存、Onion のランタイムライブラリです。
+  コンパイラは入りません。
+- **起動するものは `onion run` と同じ**です。そのため
+  [エントリーポイント](#エントリーポイントの規約)がちょうど1つ必要です。
+  引数はそのままプログラムに渡ります（`java -jar app.jar --help`）。
+- **終了コード**は、`main` が0以外の数を返すか例外を投げると `1` です。
+  捕捉されなかった例外は Java のスタックトレースで表示します。
+- **同じ入力からは同じバイト列**ができます。エントリの時刻と順序は固定です。
+
+依存の jar は1つの jar にまとめます。
+
+| 複数の jar にあるもの | 扱い |
+|---|---|
+| `META-INF/services/*` | プロバイダの一覧をつなげます |
+| そのほかのファイル | クラスパスの順で最初のものを使います |
+| jar の署名、マニフェスト、`module-info.class` | 入れません |
 
 ### `onion fmt`
 
@@ -213,7 +245,7 @@ onion doc -d api src/main.on src/util.on
 クラス・インターフェース・record・enum・メソッドに付けたドキュメントコメント（`/** … */`）は
 シグネチャだけでなく本文も引き継がれます。
 
-`build`・`run`・`test`・`doc`・`fmt`・`clean` はカレントディレクトリから開始して
+`build`・`run`・`test`・`package`・`doc`・`fmt`・`clean` はカレントディレクトリから開始して
 `onion.toml` が見つかるまで親方向に探索するため、`src/` や `tests/` など
 プロジェクト配下のネストしたディレクトリからでも実行できます。
 プロジェクトルートに戻る必要はありません。
@@ -539,7 +571,7 @@ Cleaned target
 
 ## スクリプト・REPLとの互換性
 
-`new`・`build`・`run`・`test`・`clean` は、最初の引数と完全に一致する
+`new`・`build`・`run`・`test`・`package`・`clean` は、最初の引数と完全に一致する
 場合にのみ予約されます。それ以外——たとえば `build.on` という名前の
 ファイルや `--` から始まるオプションなど——は既存のスクリプトランナーに
 そのまま渡され、`onion repl [オプション...]` も従来どおり対話シェルを
@@ -553,7 +585,7 @@ Cleaned target
 ワークスペース、ソース・テスト・出力・エントリーポイントの
 パス変更、ファイル単位の差分コンパイルや並列コンパイル、
 プロジェクトのウォッチモード、テスト用アノテーションや新しい
-テストフレームワーク、パッケージ／アーカイブコマンド、リンター連携、
+テストフレームワーク、リンター連携、
 ライフサイクルフックやマニフェストスクリプト、
 ターミナルの色付け、既存ディレクトリを取り込むための `onion init`。
 

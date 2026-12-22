@@ -204,6 +204,11 @@ public:
       }
       return OnionCliArguments::usageError("test accepts only --verbose and --report-xml <path>", err)
     }
+    if command == "package" {
+      val packaging: PackageArguments? = OnionCliArguments::packaging(tail)
+      if packaging != null { return projects.packageJar(cwd, packaging!!.output(), out, err) }
+      return OnionCliArguments::usageError("package accepts only -o <file.jar>", err)
+    }
     if command == "clean" {
       if args.length == 1 { return projects.clean(cwd, out, err) }
       return OnionCliArguments::usageError("clean does not accept arguments", err)

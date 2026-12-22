@@ -1,8 +1,8 @@
-# Project CLI (onion new/build/run/test/clean)
+# Project CLI (onion new/build/run/test/package/clean)
 
 The `onion` command also understands a small, convention-over-configuration
 project workflow. It sits alongside the script runner and REPL: `new`,
-`build`, `run`, `test`, and `clean` are reserved only when they are the exact
+`build`, `run`, `test`, `package`, and `clean` are reserved only when they are the exact
 first argument, so every existing `onion [options] file.on [args...]` and
 `onion repl` invocation keeps working unchanged.
 
@@ -69,6 +69,7 @@ onion new <name>
 onion build [--verbose]
 onion run [--verbose] [-- <arguments...>]
 onion test [--verbose] [--report-xml <path>]
+onion package [-o <file.jar>]
 onion clean
 onion doc [-d <dir>] [<source.on>...]
 onion fmt [--check] [<path>...]
@@ -87,6 +88,37 @@ onion test --report-xml target/test-reports/junit.xml
 The summary line and the exit code are unchanged. A report that cannot be written is an
 error in its own right — it does not silently turn a failing run into a passing one, and it
 does not hide a genuine test failure behind an I/O problem.
+
+### `onion package`
+
+Writes the project as one jar that runs with Java alone, version 17 or later. Onion does not
+have to be installed there:
+
+```text
+$ onion package
+Packaged /home/me/hello/target/hello-0.1.0.jar
+$ java -jar target/hello-0.1.0.jar
+Hello, hello!
+```
+
+- **The file** is `target/<name>-<version>.jar`. `-o <file.jar>` writes it somewhere else,
+  relative to the current directory.
+- **The jar holds** the project's classes, its resolved dependencies and Onion's runtime
+  library. The compiler is left out.
+- **It starts what `onion run` starts**, so the project needs exactly one
+  [entrypoint](#entrypoint-convention). Arguments go straight to the program:
+  `java -jar app.jar --help`.
+- **The exit code** is `1` when `main` returns a nonzero number or throws. An uncaught
+  exception prints Java's stack trace.
+- **The same inputs give the same bytes.** Entries have a fixed time and order.
+
+Dependency jars are merged into the one jar:
+
+| In more than one jar | What happens |
+|---|---|
+| `META-INF/services/*` | The provider lists are joined |
+| Any other file | The first one wins, in classpath order |
+| A jar's signature, manifest or `module-info.class` | Left out |
 
 ### `onion fmt`
 
@@ -233,7 +265,7 @@ onion doc -d api src/main.on src/util.on
 Doc comments (`/** … */`) on classes, interfaces, records, enums and methods are carried
 across, not just the signatures.
 
-`build`, `run`, `test`, `doc`, `fmt`, and `clean` start at the current directory and walk
+`build`, `run`, `test`, `package`, `doc`, `fmt`, and `clean` start at the current directory and walk
 upward until they find `onion.toml`, so any of them also work from `src/`,
 `tests/`, or another nested subdirectory of the project — there is no need to
 `cd` back to the project root first.
@@ -557,7 +589,7 @@ that is itself a symbolic link rather than following it.
 
 ## Script and REPL Compatibility
 
-`new`, `build`, `run`, `test`, and `clean` are reserved only as the exact
+`new`, `build`, `run`, `test`, `package`, and `clean` are reserved only as the exact
 first argument. Anything else — including a file that happens to be named
 `build.on`, or `--` prefixed options — is passed through unchanged to the
 existing script runner, and `onion repl [options...]` still starts the
@@ -570,7 +602,7 @@ The following are intentionally out of scope for this first version, to keep
 justifies it: publishing, offline resolution, multiple modules
 or workspaces, configurable source/test/output/entrypoint paths, incremental
 (per-file) or parallel compilation, a project watch mode, test annotations or
-a new test framework, package/archive commands, linter integration, lifecycle
+a new test framework, linter integration, lifecycle
 hooks or manifest scripts, terminal color, and an `onion init` for adopting an
 existing directory.
 

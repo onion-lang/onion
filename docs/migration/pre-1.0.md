@@ -1155,6 +1155,21 @@ val evens = (1..10).filter { x -> x % 2 == 0 }                 // Now
 | `xs.sum()` used as a `Double` | `(xs.sum() as Double)` |
 | `sum` of a `List[Short]` or `List[Number]` | E0119: write `xs.sumBy { x -> x.doubleValue() }` |
 
+## `sumBy` returns the selector's type, as `sum` does (#3914)
+
+| Before | Now |
+|---|---|
+| `[1, 2].sumBy { x -> x }` is `3.0` | `3`, an `Int`; `Int` and `Long` throw `ArithmeticException` on overflow |
+| `xs.sumBy { x -> x } as Int` | `xs.sumBy { x -> x }` |
+| `xs.sumBy { x -> x } / xs.size` (a mean) | `xs.averageBy { x -> x }`, which stays `Double` |
+| `xs.sumBy { x -> x } / n`, other `n` | `(xs.sumBy { x -> x } as Double) / n` |
+| a `Short` or `Number` selector | E0119: write `x.doubleValue()` in the selector |
+
+- **What you see:** a `/` after an `Int` `sumBy` now divides as integers, silently. Search
+  for `sumBy` followed by `/`.
+- **No `onion migrate` rule:** the old and new spellings both compile, and `onion migrate`
+  rewrites only code that no longer does.
+
 ## A collection method returns a new collection you can change
 
 ```onion

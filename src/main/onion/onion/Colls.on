@@ -2,6 +2,7 @@ module onion
 
 import {
   java.util.ArrayList
+  onion.typeclass.Numeric
   java.util.Arrays
   java.util.Collection
   java.util.Collections
@@ -518,21 +519,30 @@ public:
 
   // ===== Aggregation by a Selector =====
 
-  /** Sum of `selector` applied to each element, in double precision; a null value counts as 0. */
-  static def sumBy[T, R extends Number](list: List[T]?, selector: T -> R): Double {
-    var total = 0.0
+  /**
+   * Sum of `selector` applied to each element, exact for the selector's type, as `sum` is:
+   * an `Int` selector gives an `Int`, a `Long` one a `Long` (both throw `ArithmeticException`
+   * on overflow). A null value counts as 0.
+   */
+  static def sumBy[T, R: Numeric](list: List[T]?, selector: T -> R): R {
+    var total: R = Numeric[R]::zero()
     if list == null { return total }
     foreach item: T in list {
       val value: R? = selector.call(item)
-      if value != null { total += value.doubleValue() }
+      if value != null { total = Numeric[R]::plus(total, value) }
     }
     return total
   }
 
-  /** Average of `selector` over the elements, or 0.0 for an empty list. */
+  /** Average of `selector` over the elements, in double precision, or 0.0 for an empty list. */
   static def averageBy[T, R extends Number](list: List[T]?, selector: T -> R): Double {
     if list == null || list.isEmpty() { return 0.0 }
-    return sumBy(list, selector) / list.size()
+    var total = 0.0
+    foreach item: T in list {
+      val value: R? = selector.call(item)
+      if value != null { total += value.doubleValue() }
+    }
+    return total / list.size()
   }
 
   /** The element with the greatest `selector` value, or null if empty. */

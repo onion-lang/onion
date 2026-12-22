@@ -137,7 +137,7 @@ public:
       assert(warnings(result, "W0015").isEmpty())
     }
 
-    test("does not warn for sum/max/min of a list or range Onion made (#3633)") {
+    test("does not warn for sum/sumBy/max/min of a list or range Onion made (#3633)") {
       val result = compileWarnings("""
 val t: Int = [1, 2, 3].sum()
 val xs = [1, 2, 3]
@@ -145,7 +145,8 @@ val m: Int = xs.max()
 val n: Int = xs.min()
 val d: Double = [1.5, 2.5].sum()
 val r: Int = (1..10).sum()
-println(t + m + n + d + r)
+val b: Int = xs.sumBy { x -> x * 2 }
+println(t + m + n + d + r + b)
 """)
       assert(!result.hasErrors(), result.diagnostics().toString())
       val w15 = warnings(result, "W0015")

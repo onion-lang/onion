@@ -18,7 +18,7 @@ public:
   static def filter[T](xs: List[T], f: (T) -> Boolean): List[T] = xs.filter(f)
   static def takeWhile[T](xs: List[T], f: (T) -> Boolean): List[T] = xs.takeWhile(f)
   static def count[T](xs: List[T], f: (T) -> Boolean): Int = xs.count(f)
-  static def sumBy[T](xs: List[T], f: (T) -> Number): Double = xs.sumBy(f)
+  static def sumBy[T](xs: List[T], f: (T) -> Int): Int = xs.sumBy(f)
 }
 """
 

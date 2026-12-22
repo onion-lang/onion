@@ -31,7 +31,14 @@ public:
   def this {
     test("sumBy and averageBy over a numeric selector") {
       runInt(person, """val ps = [new Person("A", 30), new Person("B", 45), new Person("C", 15)]
-""" + "return (ps.sumBy((p) -> p.age()) as Int) + (ps.averageBy((p) -> p.age()) as Int)", 120)
+""" + "return ps.sumBy((p) -> p.age()) + (ps.averageBy((p) -> p.age()) as Int)", 120)
+    }
+
+    test("sumBy is typed by its selector, as sum is (RFC #3914)") {
+      runStr(person, """val ps = [new Person("A", 1), new Person("B", 2)]
+""" + """val n: Int = ps.sumBy { p -> p.age() }
+""" + """val big: List[Long] = [9007199254740993L, 1L]
+""" + "return n + \"|\" + big.sumBy { x -> x } + \"|\" + [1.5, 2.0].sumBy { x -> x } + \"|\" + ps.averageBy { p -> p.age() }", "3|9007199254740994|3.5|1.5")
     }
 
     test("maxBy and minBy return the element, not the key") {
@@ -41,12 +48,12 @@ public:
 
     test("sumBy chains after filter") {
       runInt(person, """val ps = [new Person("A", 30), new Person("B", 45), new Person("C", 15)]
-""" + "return ps.filter { p -> (p as Person).age() > 20 }.sumBy((p) -> p.age()) as Int", 75)
+""" + "return ps.filter { p -> (p as Person).age() > 20 }.sumBy((p) -> p.age())", 75)
     }
 
     test("sumBy/averageBy/maxBy/minBy honor their documented empty-list contract") {
       runStr(person, """val ps: List[Person] = []
-""" + """val sumOk = ps.sumBy((p) -> p.age()) == 0.0
+""" + """val sumOk = ps.sumBy((p) -> p.age()) == 0
 """ + """val avgOk = ps.averageBy((p) -> p.age()) == 0.0
 """ + """val maxNull = ps.maxBy((p) -> p.age()) == null
 """ + """val minNull = ps.minBy((p) -> p.age()) == null

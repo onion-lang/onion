@@ -42,7 +42,9 @@ public:
   def methodNames(container: String): TreeSet[String] {
     val names = new TreeSet[String]()
     foreach method in Class::forName(container).getMethods() {
-      if Modifier::isStatic(method.getModifiers()) && method.getDeclaringClass().getName() == container {
+      // A name with `$` is one the compiler made (a type class dictionary's default), not API.
+      if Modifier::isStatic(method.getModifiers()) && method.getDeclaringClass().getName() == container &&
+         !method.getName().contains("$") {
         names.add(method.getName())
       }
     }

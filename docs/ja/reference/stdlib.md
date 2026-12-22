@@ -2391,7 +2391,7 @@ args.toList                       // Java配列（例: main の String[]）を L
 ```onion
 xs.chunked(3)                     // [[1,2,3],[4,5,6],[7]] - 最大3件のバッチ、最後は少なくなることがある
 xs.windowed(3)                    // [[1,2,3],[2,3,4],[3,4,5]] - 1要素ずつスライドする窓
-ps.sumBy((p) -> p.age())          // Double - 各要素にセレクタを適用した合計
+ps.sumBy((p) -> p.age())          // Int - セレクタの合計。sum と同じく型はセレクタの型（Long, Double, ...）
 ps.averageBy((p) -> p.age())      // Double - セレクタの平均、空なら0.0
 ps.maxBy((p) -> p.age())          // セレクタの値が最大の要素、空ならnull
 ps.minBy((p) -> p.age())          // セレクタの値が最小の要素、空ならnull

@@ -1027,6 +1027,19 @@ val evens = (1..10).filter { x -> x % 2 == 0 }                 // 現在
 | `xs.sum()` を `Double` として使う | `(xs.sum() as Double)` |
 | `List[Short]` や `List[Number]` の `sum` | E0119。`xs.sumBy { x -> x.doubleValue() }` と書きます |
 
+## `sumBy` は `sum` と同じく、セレクタの型で返ります（#3914）
+
+| 以前 | 現在 |
+|---|---|
+| `[1, 2].sumBy { x -> x }` は `3.0` | `3`（`Int`）。`Int` と `Long` はオーバーフローで `ArithmeticException` を投げます |
+| `xs.sumBy { x -> x } as Int` | `xs.sumBy { x -> x }` |
+| `xs.sumBy { x -> x } / xs.size`（平均） | `xs.averageBy { x -> x }`。こちらは `Double` のままです |
+| `xs.sumBy { x -> x } / n`（ほかの `n`） | `(xs.sumBy { x -> x } as Double) / n` |
+| セレクタが `Short` や `Number` | E0119。セレクタで `x.doubleValue()` と書きます |
+
+- **見えるもの:** `Int` の `sumBy` のあとの `/` は、黙って整数の割り算になります。`sumBy` のあとに `/` がある箇所を探してください。
+- **`onion migrate` のルールはありません。** 古い書き方も新しい書き方もコンパイルできます。`onion migrate` が書き換えるのは、コンパイルできなくなったコードだけです。
+
 ## コレクションのメソッドは、変更できる新しいコレクションを返します
 
 ```onion

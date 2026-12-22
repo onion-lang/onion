@@ -1,0 +1,232 @@
+import {
+  onion.Http
+  onion.Net
+  onion.Server
+  onion.test.FunSuite
+}
+
+/** `onion.Server`: routes by method and path, bodies and their limit, cookies. */
+class ServerRoutesSpec extends FunSuite {
+  /** Runs `body` against a server of its own, wired by `wire`. */
+  def serve(wire: (Server.Instance) -> void, body: (String) -> void): void {
+    val server = Server::start("localhost", 0)
+    try {
+      wire(server)
+      body("http://localhost:#{server.port()}")
+    } finally { server.stop() }
+  }
+
+  def send(method: String, url: String): Http.Response = Http::request(method, url).timeoutSeconds(20).sendOrThrow()
+
+  /** The answer to a hand-written request, for what the JDK's client would not send. */
+  def raw(url: String, lines: List[String]): String {
+    val conn = Net::connect("localhost", url.substring(url.lastIndexOf(":") + 1).toInt())
+    foreach line in lines { conn.write(line + "\r\n") }
+    conn.write("\r\n")
+    val answer = conn.readAll()
+    conn.close()
+    return answer
+  }
+
+  def refused(body: () -> void): String {
+    try {
+      body()
+    } catch e: IllegalArgumentException {
+      return e.getMessage()
+    }
+    fail("expected an IllegalArgumentException")
+    return ""
+  }
+
+public:
+  def this {
+    test("routes by method, with parameters from the path") {
+      serve((srv) -> {
+        srv.get("/todos/:id") { req -> Server::text("show " + req.param("id")) }
+          .put("/todos/:id") { req -> Server::text("replace " + req.param("id") + " " + req.body()) }
+          .patch("/todos/:id") { req -> Server::text("change " + req.param("id")) }
+          .delete("/todos/:id") { req -> Server::status(204, "") }
+          .post("/todos") { req -> Server::text("add").withStatus(201) }
+          .get("/users/:user/todos/:id") { req -> Server::text(req.param("user") + "/" + req.param("id")) }
+      }, (base) -> {
+        assertEquals(send("GET", base + "/todos/7").body(), "show 7")
+        assertEquals(Http::put(base + "/todos/7", "x"), "replace 7 x")
+        assertEquals(send("PATCH", base + "/todos/7").body(), "change 7")
+        assertEquals(send("DELETE", base + "/todos/7").status(), 204)
+        assertEquals(send("POST", base + "/todos").status(), 201)
+        assertEquals(send("GET", base + "/users/ann/todos/3").body(), "ann/3")
+        assertEquals(send("GET", base + "/todos/7/more").status(), 404)
+        assertEquals(send("GET", base + "/todos/").status(), 404)
+      })
+    }
+
+    test("decodes a path parameter, keeping an encoded slash and a plus") {
+      serve((srv) -> { srv.get("/tags/:tag") { req -> Server::text(req.param("tag")) } }, (base) -> {
+        assertEquals(send("GET", base + "/tags/a%2Fb+c%20%E3%81%82").body(), "a/b+c あ")
+      })
+    }
+
+    test("keeps path and query parameters apart, and names a parameter the route lacks") {
+      serve((srv) -> {
+        srv.get("/todos/:id") { req ->
+          val missing = refused { req.param("sort") }
+          Server::text("#{req.param("id")} #{req.params()["id"]} #{req.params()["sort"]} #{missing}")
+        }
+      }, (base) -> {
+        assertEquals(send("GET", base + "/todos/7?id=8&sort=a+b").body(),
+          "7 8 a b Server.Request.param: the route has no :sort")
+      })
+    }
+
+    test("prefers literal text to a parameter, in either order of registration") {
+      serve((srv) -> {
+        srv.get("/a/:id") { req -> Server::text("param") }
+        srv.get("/a/new") { req -> Server::text("literal") }
+        srv.get("/b/new") { req -> Server::text("literal") }
+        srv.get("/b/:id") { req -> Server::text("param") }
+        srv.post("/a/:id") { req -> Server::text("posted " + req.param("id")) }
+      }, (base) -> {
+        assertEquals(send("GET", base + "/a/new").body(), "literal")
+        assertEquals(send("GET", base + "/b/new").body(), "literal")
+        assertEquals(send("GET", base + "/a/old").body(), "param")
+        assertEquals(send("POST", base + "/a/new").body(), "posted new")
+      })
+    }
+
+    test("answers 405 with Allow when only the method differs, 404 when nothing matches") {
+      serve((srv) -> {
+        srv.get("/x") { req -> Server::text("x") }
+        srv.delete("/x") { req -> Server::text("gone") }
+      }, (base) -> {
+        val r = send("POST", base + "/x")
+        assertEquals(r.status(), 405)
+        assertEquals(r.header("Allow"), "DELETE, GET, HEAD")
+        assertEquals(send("POST", base + "/y").status(), 404)
+      })
+    }
+
+    test("answers HEAD from the GET route, without the body") {
+      serve((srv) -> { srv.get("/x") { req -> Server::text("hello") } }, (base) -> {
+        val r = send("HEAD", base + "/x")
+        assertEquals("#{r.status()} #{r.header("Content-Length")} [#{r.body()}]", "200 5 []")
+      })
+    }
+
+    test("handle takes every method, and handleAll what no route takes") {
+      serve((srv) -> {
+        srv.handle("/any/:n") { req -> Server::text(req.method() + req.param("n")) }
+        srv.get("/any/:n") { req -> Server::text("get") }
+        srv.handleAll { req -> Server::text("else " + req.method() + " " + req.path()) }
+      }, (base) -> {
+        assertEquals(send("PURGE", base + "/any/1").body(), "PURGE1")
+        assertEquals(send("GET", base + "/any/1").body(), "get")
+        assertEquals(send("GET", base + "/other").body(), "else GET /other")
+      })
+    }
+
+    test("rejects a path without a leading slash") {
+      serve((srv) -> { assert(refused { srv.get("todos", (r) -> Server::text("")) }.contains("todos")) }, (base) -> {})
+    }
+
+    // bodies
+    test("carries bytes both ways unchanged") {
+      val all = new Byte[256]
+      foreach i in 0..255 { all[i] = i as Byte }
+      serve((srv) -> { srv.post("/echo") { req -> Server::bytes(req.bytes(), "image/png") } }, (base) -> {
+        val r = Http::request("POST", base + "/echo").bodyBytes(all).sendOrThrow()
+        assert(java.util.Arrays::equals(r.bytes(), all))
+        assertEquals(r.header("Content-Type"), "image/png")
+        assertEquals(r.toString(), "Http.Response(200, 256 bytes)")
+      })
+    }
+
+    test("answers 413 to a body over the limit, declared or chunked, and keeps serving") {
+      serve((srv) -> {
+        srv.maxBodySize(1000L).post("/up") { req -> Server::text("" + req.bytes().length) }
+      }, (base) -> {
+        def up(size: Int): Http.Response =
+          Http::request("POST", base + "/up").bodyBytes(new Byte[size]).timeoutSeconds(20).sendOrThrow()
+        assertEquals(up(1000).body(), "1000")
+        assertEquals(up(1001).status(), 413)
+        assertEquals(up(3000000).status(), 413)
+        val chunk = "x".repeat(1001)
+        val answer = raw(base, ["POST /up HTTP/1.1", "Host: localhost", "Connection: close",
+          "Transfer-Encoding: chunked", "", "3e9", chunk, "0"])
+        assert(answer.startsWith("HTTP/1.1 413"), answer)
+        assertEquals(up(1).body(), "1")
+      })
+    }
+
+    test("limits a body to 10 MiB unless told otherwise") {
+      serve((srv) -> { srv.post("/up") { req -> Server::text("" + req.bytes().length) } }, (base) -> {
+        val most = 10 * 1024 * 1024
+        assertEquals(Http::request("POST", base + "/up").bodyBytes(new Byte[most]).sendOrThrow().status(), 200)
+        assertEquals(Http::request("POST", base + "/up").bodyBytes(new Byte[most + 1]).sendOrThrow().status(), 413)
+      })
+    }
+
+    test("sends an empty body with its length, not chunked") {
+      serve((srv) -> { srv.get("/none") { req -> Server::text("") } }, (base) -> {
+        val answer = raw(base, ["GET /none HTTP/1.1", "Host: localhost", "Connection: close"]).toLowerCase()
+        assert(answer.contains("content-length: 0"), answer)
+        assert(!answer.contains("chunked"), answer)
+      })
+    }
+
+    // cookies
+    test("reads the cookies a client sent") {
+      serve((srv) -> {
+        srv.get("/") { req -> Server::text("#{req.cookie("a")}|#{req.cookie("b")}|#{req.cookie("c")}|#{req.cookies().size}") }
+      }, (base) -> {
+        val r = Http::request("GET", base + "/").header("Cookie", "a=1; b=\"x+y=\"; a=2; junk").sendOrThrow()
+        assertEquals(r.body(), "1|x+y=|null|2")
+        assertEquals(send("GET", base + "/").body(), "null|null|null|0")
+      })
+    }
+
+    test("sets several cookies, and reads back any text it stored") {
+      val text = "a;b, \"c\" 100% + あ\r\n"
+      serve((srv) -> {
+        srv.get("/in") { req -> Server::text("").withCookie("t", text).withCookie("u", "2") }
+        srv.get("/back") { req -> Server::text("" + (req.cookie("t") == text)) }
+      }, (base) -> {
+        val set = raw(base, ["GET /in HTTP/1.0"]).split("\r\n").toList
+          .filter { l -> l.toLowerCase().startsWith("set-cookie: ") }.map { l -> l.substring(12) }
+        assertEquals(set.size, 2)
+        assertEquals(set[1], "u=2; Path=/; HttpOnly; SameSite=Lax")
+        val back = Http::request("GET", base + "/back").header("Cookie", set[0].split(";")[0]).sendOrThrow()
+        assertEquals(back.body(), "true")
+      })
+    }
+
+    test("spells out a cookie's attributes") {
+      val cookie = Server::cookie("sid", "x").maxAgeSeconds(60).secure(true)
+      assertEquals(cookie.header(), "sid=x; Path=/; HttpOnly; SameSite=Lax; Max-Age=60; Secure")
+      assertEquals(cookie.path("/a").domain("example.com").httpOnly(false).sameSite("Strict").secure(false).header(),
+        "sid=x; Path=/a; Domain=example.com; SameSite=Strict; Max-Age=60")
+    }
+
+    test("refuses a cookie that would forge a header") {
+      assert(refused { Server::cookie("a=b", "") }.contains("a=b"))
+      assert(refused { Server::cookie("a", "").path("/; Secure") }.contains("path"))
+      assert(refused { Server::cookie("a", "").domain("x\r\nY: z") }.contains("domain"))
+      assert(refused { Server::cookie("a", "").sameSite("lax") }.contains("sameSite"))
+    }
+
+    test("a later cookie of the same name replaces the earlier one") {
+      serve((srv) -> { srv.get("/") { req -> Server::text("").withCookie("a", "1").withoutCookie("a") } }, (base) -> {
+        val r = send("GET", base + "/")
+        assertEquals(r.headers().filter { h -> h.equalsIgnoreCase("set-cookie") }.size, 1)
+        assert(r.header("Set-Cookie").startsWith("a=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0"), r.header("Set-Cookie"))
+      })
+    }
+
+    test("a response can be read without a server") {
+      val r = Server::bytes("hi".getBytes(), "text/x").withStatus(201)
+      assertEquals("#{r.status()} #{r.body()} #{r.bytes().length} #{r.header("content-type")} #{r.header("X")}", "201 hi 2 text/x null")
+      assertEquals(r.toString(), "Server.Response(201, 2 bytes)")
+    }
+  }
+}
+
+new ServerRoutesSpec().run()

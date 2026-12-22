@@ -9,8 +9,7 @@ import {
 def main(port: Int = 8080, url: String = "jdbc:h2:mem:notes;DB_CLOSE_DELAY=-1"): void {
   val store = new DbNoteStore(Db::pool(url))
   store.createTable()
-  val api = new Api(store)
-  val server = Server::start(port).handleAll { request -> api.handle(request) }
+  val server = new Api(store).mount(Server::start(port))
   println("notes-service on http://localhost:#{server.port()}/notes")
   server.await()
 }

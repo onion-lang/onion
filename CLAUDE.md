@@ -210,7 +210,7 @@ Source Files (.on)
 - `Archive` - Zip/gzip creation and extraction
 - `Concurrent` - Thread pools, counters, locks, channels
 - `Net` - TCP sockets (connect, listen)
-- `Server` - Minimal HTTP server (routing, request/response)
+- `Server` - HTTP server: `srv.get("/todos/:id") { req -> ... req.param("id") }` (also post/put/delete/patch), `files(prefix, dir)`, bytes, cookies, a 10 MiB body limit
 - `Proc` - Subprocess execution (run, capture)
 - `Args` - Command-line argument parsing
 - `Cli` - Lower-level runtime behind auto-CLI (spec-string parsing, typed conversion, usage text)

@@ -1,0 +1,19 @@
+import {
+  app.*
+  onion.Files
+  onion.Server
+}
+
+/**
+ * $ onion run -- --port 8080
+ *
+ * --types web/src/api.ts also writes the typed client, for a page written in TypeScript.
+ */
+def main(port: Int = 8080, web: String = "web", types: String = ""): void {
+  val server = Server::start("localhost", port)
+  val api = new App().mount(server)
+  if types != "" { Files::writeText(types, api.typescript()) }
+  server.spa(web)
+  println("{{name}} on http://localhost:#{server.port()}/")
+  server.await()
+}

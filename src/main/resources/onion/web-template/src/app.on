@@ -1,0 +1,62 @@
+module app
+
+import {
+  java.util.ArrayList
+  onion.Server
+  onion.WebApi
+}
+
+/** What the page and the server exchange. The page's client is made from these records. */
+record Todo(id: Long, title: String, done: Boolean) {
+  shape doc = json
+}
+
+record Draft(title: String) {
+  shape doc = json
+public:
+  /** Checked for every caller; the message reaches the page. */
+  def this {
+    if title.isBlank() { throw new IllegalArgumentException("a todo needs a title") }
+  }
+}
+
+record Change(done: Boolean) {
+  shape doc = json
+}
+
+/** The JSON API, with its todos in memory. */
+class App {
+  val todos: List[Todo] = new ArrayList[Todo]()
+  var last: Long = 0L
+
+  synchronized def all(): List[Todo] = new ArrayList[Todo](todos)
+
+  synchronized def add(draft: Draft): Todo {
+    last += 1L
+    val todo = new Todo(last, draft.title().trim(), false)
+    todos.add(todo)
+    return todo
+  }
+
+  /** Null when there is no such todo, which the page sees as a 404. */
+  synchronized def change(id: Long, change: Change): Todo? {
+    for var i = 0; i < todos.size; i++ {
+      if todos[i].id() == id {
+        todos[i] = todos[i].copy(done = change.done())
+        return todos[i]
+      }
+    }
+    return null
+  }
+
+public:
+  def this { }
+
+  def mount(server: Server.Instance): WebApi {
+    val api = server.api("/api")
+    api.get("/todos").returns(Todo::doc().list()) { req -> all() }
+    api.post("/todos").takes(Draft::doc()).returns(Todo::doc()) { req, draft -> add(draft) }
+    api.patch("/todos/:id").takes(Change::doc()).returns(Todo::doc()) { req, body -> change(req.longParam("id"), body) }
+    return api
+  }
+}

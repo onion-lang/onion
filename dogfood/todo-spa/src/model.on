@@ -1,0 +1,18 @@
+module todo.model
+
+record Todo(id: Long, title: String, done: Boolean, note: String?) {
+  shape doc = json
+}
+
+/** What the page sends to add one. The check holds for every caller, the page included. */
+record Draft(title: String, note: String?) {
+  shape doc = json
+public:
+  def this {
+    if title.isBlank() { throw new IllegalArgumentException("a todo needs a title") }
+  }
+}
+
+record Change(done: Boolean) {
+  shape doc = json
+}

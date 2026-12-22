@@ -7,7 +7,7 @@ Onionの標準ライブラリは、一般的な機能のための組み込みモ
 | 領域 | モジュール |
 |------|-----------|
 | **I/O・システム** | `IO`（コンソール）, `Files`（ファイル・パス）, `FileResource`（`file"…"`リテラル）, `Resources`（`file"…"`/`http"…"`/`re"…"`リテラルを非修飾関数として支える）, `System`, `Proc`（サブプロセス）, `Args`（CLI）, `Cli`（auto-CLI ランタイム） |
-| **ネットワーク** | `Http`（HTTPクライアント）, `HttpResource`（`http"…"`リテラル）, `Net`（TCPソケット）, `Server`（HTTPサーバ） |
+| **ネットワーク** | `Http`（HTTPクライアント）, `HttpResource`（`http"…"`リテラル）, `Net`（TCPソケット）, `Server`（HTTPサーバ）, `WebApi`（SPA向けの型付きJSON API）, `Sessions`（ログイン中のユーザー） |
 | **データストア** | `Db`（JDBC経由のSQL） |
 | **アーカイブ** | `Archive`（zip・gzip） |
 | **並行処理** | `Future`, `Concurrent`（プール・カウンタ・ロック・チャネル） |
@@ -575,6 +575,7 @@ val schema = Json::parse(summaryShape.jsonSchema())   // リクエスト本文�
 - `lines()` — 1行1値、全部読めるか失敗するかの `Shape[List[T]]` です。
 - `sepBy(separator)` — リテラルな区切り文字で分割する、全部読めるか失敗するかの
   `Shape[List[T]]` です。
+- `list()` — JSON 配列の `Shape[List[T]]` です。JSON の shape だけで使えます。
 - `xmap(forward, backward)` — 同型写像に沿って shape を運びます。`print` が黙って
   壊れないよう、両方向の関数が必要です。
 - `orElse(other)` — この shape、読めなければ `other`。どちらも読めない場合は両方の
@@ -1800,7 +1801,14 @@ Hash::sha256Bytes(Files::readBytes("photo.jpg"))   // 64文字 hex
 Hash::md5Bytes(bytes) / Hash::sha1Bytes(bytes) / Hash::sha512Bytes(bytes)
 ```
 
-いずれも `String` の組み込み拡張メソッドとしても使え、静的呼び出しの代わりに
+パスワードには、代わりに次の 2 つを使います。わざと時間をかけ、パスワードごとにソルトを加えます:
+
+```onion
+val stored = Hash::password("open sesame")       // 保存するテキスト
+Hash::checkPassword("open sesame", stored)       // true。stored が null なら false
+```
+
+ダイジェストはいずれも `String` の組み込み拡張メソッドとしても使え、静的呼び出しの代わりに
 メソッドチェーンで書けます:
 
 ```onion
@@ -2796,6 +2804,7 @@ server
 | `route(method, path, handler)` | `"OPTIONS"` など、その他のメソッド |
 | `handle(path, handler)` | すべてのメソッド |
 | `files(prefix, directory)` | ディレクトリ以下のファイル（後述） |
+| `spa(directory)` | SPA のファイルと、画面が自分でルーティングするアドレスへの `index.html` |
 | `handleAll(handler)` | ほかのどれにも一致しなかったもの |
 
 - **より具体的なルートが優先されます。** 追加した順番に関係なく、`/todos/:id` より `/todos/new` が
@@ -2832,6 +2841,7 @@ server.files("/assets", "public")      // GET /assets/app.css は public/app.css
 |---|---|
 | `method()`、`path()` | パスはクエリ文字列を含みません |
 | `param(name)` | `:name` に一致した値。ルートにその名前がなければエラーです |
+| `longParam(name)` | 同じ値を `Long` で返します。整数でなければ 404 です |
 | `params()`、`query()` | クエリパラメータの `Map`。生のクエリ文字列（なければ `""`） |
 | `body()`、`bytes()` | UTF-8 テキストとしての本文。送られたままの本文 |
 | `header(name)`、`headers()` | ヘッダー 1 つ（なければ null）。全ヘッダーの `Map` |
@@ -2849,6 +2859,7 @@ server.files("/assets", "public")      // GET /assets/app.css は public/app.css
 | `Server::file(path)` | ディスクから送るファイル 1 つの 200 |
 | `Server::notFound()` | 404 |
 | `Server::status(code, body)` | それ以外 |
+| `throw Server::failure(code, message)` | エラー。ハンドラのどこからでも投げられ、problem JSON になります |
 
 `Server::file` は渡されたパスをそのまま配信します。クライアントにファイルを選ばせるときは `files` を
 使ってください。
@@ -2874,8 +2885,56 @@ val signedOut = Server::text("bye").withoutCookie("sid")
   付きます。
 - `Server::cookie` は `Server.Cookie` を返します。`maxAgeSeconds`・`path`・`domain`・`secure`・
   `httpOnly`・`sameSite` で変更できます。
+- `req.setCookie(cookie)` は、`Response` を返さないハンドラから Cookie を付けます。
 - 値はどんなテキストでもかまいません。Cookie に書けない文字はパーセントエンコードされ、`req.cookie` が
   元に戻します。
+
+### フィルタ
+
+`server.use { req, next -> ... next.handle(req) ... }` はすべてのリクエストの前後で動きます。最初に
+追加したものがいちばん外側です。自分で答えることも、`next` の答えを変えることもできます。
+
+### WebApi
+
+`server.api("/api")` は `WebApi` を返します。ハンドラが record だけを扱う JSON API です。
+
+```onion
+val api = server.api("/api")
+api.get("/todos").returns(Todo::doc().list()) { req -> store.all() }
+api.post("/todos").takes(Draft::doc()).returns(Todo::doc()) { req, draft -> store.add(draft) }
+api.delete("/todos/:id").runs { req -> store.remove(req.longParam("id")) }
+```
+
+| メソッド | 働き |
+|---|---|
+| `get`、`post`、`put`、`patch`、`delete` | ルートを始めます。`takes`・`returns`・`runs` で完成させます |
+| `events(path, shape)` | フィードです。`send(value)` は聞いているすべてのページへ送り、`listeners()` はその数を返します。末尾の `{ req -> ... }` は、例外を投げて相手を断れます |
+| `typescript()`、`javascript()` | ブラウザ側のクライアント。型ありと型なしです |
+| `allowOrigin(origin)` | 別オリジンから配信するアプリに API を許可します |
+
+クライアントは接頭辞の下の `client.js` としても配信されます。使い方は
+[Webアプリ](../guide/web-apps.md) にあります。
+
+### Sessions
+
+`Sessions[T]` は、誰がログインしているかを Cookie で覚えます。`T` はセッションが持つもので、たとえば
+ユーザーの id です。
+
+```onion
+val logins = new Sessions[String]()
+logins.start(req, "ali")                 // ログインし、Cookie を付ける
+val name: String? = logins.find(req)     // ログインしていなければ null
+val sure: String = logins.require(req)   // いなければ 401 を返す
+logins.end(req)                          // ログアウトする
+```
+
+| メソッド | 設定するもの |
+|---|---|
+| `lifetimeSeconds(n)` | 使われないセッションの寿命。既定は 2 週間です |
+| `cookieName(name)` | Cookie の名前。既定は `sid` です |
+| `secure(true)` | HTTPS の後ろかどうかにかかわらず、Cookie に常に `Secure` を付けます |
+
+セッションはメモリにあります。`new Sessions[T](store)` は、自作の `Sessions.Store` に置きます。
 
 ---
 

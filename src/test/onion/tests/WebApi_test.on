@@ -1,0 +1,275 @@
+import {
+  java.io.BufferedReader
+  java.io.InputStreamReader
+  java.net.Socket
+  java.nio.file.Files as JFiles
+  java.nio.file.Path
+  onion.Http
+  onion.Server
+  onion.WebApi
+  onion.test.FunSuite
+}
+
+record WaTag(name: String) { shape doc = json }
+record WaTodo(id: Long, title: String, tags: List[WaTag], note: String?) { shape doc = json }
+record WaDraft(title: String, note: String?) {
+  shape doc = json
+public:
+  def this { if title.isBlank() { throw new IllegalArgumentException("a title is needed") } }
+}
+record WaTree(name: String, children: List[WaTree]) { shape doc = json }
+record Client(name: String) { shape doc = json }
+record WaLine(a: String) { shape row = re"(\w+)" }
+
+/** `onion.WebApi`, and what `Server` has for single-page apps: `spa`, `use`, `failure`. */
+class WebApiSpec extends FunSuite {
+  def serve(wire: (Server.Instance) -> void, body: (String) -> void): void {
+    val server = Server::start("localhost", 0)
+    try {
+      wire(server)
+      body("http://localhost:#{server.port()}")
+    } finally { server.stop() }
+  }
+
+  def ask(method: String, url: String, headers: Map[String, String] = [:], body: String = ""): Http.Response {
+    var request = Http::request(method, url).timeoutSeconds(20)
+    foreach (name, value) in headers { request = request.header(name, value) }
+    return (if body == "" { request } else { request.body(body) }).sendOrThrow()
+  }
+
+  def json(): Map[String, String] = ["Content-Type": "application/json"]
+
+  def refused(body: () -> void): String {
+    try {
+      body()
+    } catch e: IllegalArgumentException {
+      return e.getMessage()
+    }
+    fail("expected an IllegalArgumentException")
+    return ""
+  }
+
+  def todo(id: Long, title: String): WaTodo = new WaTodo(id, title, [new WaTag("a")], null)
+
+  def mount(server: Server.Instance): WebApi {
+    val api = server.api("/api")
+    api.get("/todos").returns(WaTodo::doc().list()) { req -> [todo(1L, "one"), todo(2L, "two")] }
+    api.get("/todos/:id").returns(WaTodo::doc()) { req ->
+      val id = req.longParam("id")
+      if id == 1L { todo(id, "one") } else { null }
+    }
+    api.post("/todos").takes(WaDraft::doc()).returns(WaTodo::doc()) { req, draft -> todo(3L, draft.title()) }
+    api.delete("/todos/:id").runs { req ->
+      if req.longParam("id") == 9L { throw Server::failure(409, "still in use") }
+    }
+    api.put("/todos").takes(WaDraft::doc()).runs { req, draft -> req.setCookie(Server::cookie("last", draft.title())) }
+    return api
+  }
+
+  /** Runs `body` with a directory holding a small built app. */
+  def withApp(body: (String) -> void): void {
+    val root = JFiles::createTempDirectory("onion-spa")
+    JFiles::writeString(root.resolve("index.html"), "<p>app</p>")
+    JFiles::writeString(root.resolve("app.js"), "run()")
+    body(root.toString())
+  }
+
+public:
+  def this {
+    test("hands records to handlers and sends records back") {
+      serve((srv) -> { mount(srv) }, (base) -> {
+        assertEquals(ask("GET", base + "/api/todos").body(),
+          "[{\"id\":1,\"title\":\"one\",\"tags\":[{\"name\":\"a\"}],\"note\":null}," +
+          "{\"id\":2,\"title\":\"two\",\"tags\":[{\"name\":\"a\"}],\"note\":null}]")
+        val made = ask("POST", base + "/api/todos", json(), "{\"title\":\"milk\"}")
+        assertEquals(WaTodo::doc().parse(made.body()).get().title(), "milk")
+        val gone = ask("DELETE", base + "/api/todos/1")
+        assertEquals(gone.status(), 204)
+        assertEquals(gone.body(), "")
+        assert(ask("PUT", base + "/api/todos", json(), "{\"title\":\"x\"}").header("Set-Cookie").startsWith("last=x;"))
+      })
+    }
+
+    test("answers what is missing, and what a handler throws, as a problem") {
+      serve((srv) -> { mount(srv) }, (base) -> {
+        assertEquals(ask("GET", base + "/api/todos/2").status(), 404)
+        assertEquals(ask("GET", base + "/api/todos/abc").status(), 404)
+        val conflict = ask("DELETE", base + "/api/todos/9")
+        assertEquals(conflict.status(), 409)
+        assertEquals(conflict.header("Content-Type"), "application/problem+json")
+        assertEquals(conflict.body(), "{\"title\":\"Conflict\",\"status\":409,\"detail\":\"still in use\"}")
+      })
+    }
+
+    test("turns down a body that does not fit, naming each field") {
+      serve((srv) -> { mount(srv) }, (base) -> {
+        val wrong = ask("POST", base + "/api/todos", json(), "{\"title\":[],\"note\":{}}")
+        assertEquals(wrong.status(), 422)
+        assert(wrong.body().contains("\"path\":\"title\"") && wrong.body().contains("\"path\":\"note\""), wrong.body())
+        assertEquals(ask("POST", base + "/api/todos", json(), "{oops").status(), 400)
+        assertEquals(ask("POST", base + "/api/todos", json(), "[1]").status(), 400)
+        val blank = ask("POST", base + "/api/todos", json(), "{\"title\":\" \"}")
+        assertEquals(blank.status(), 422)
+        assert(blank.body().contains("a title is needed"), blank.body())
+        assertEquals(ask("POST", base + "/api/todos", ["Content-Type": "text/plain"], "{\"title\":\"x\"}").status(), 415)
+      })
+    }
+
+    test("refuses a change that a page of another origin asks for") {
+      serve((srv) -> { mount(srv) }, (base) -> {
+        val url = base + "/api/todos/1"
+        assertEquals(ask("DELETE", url, ["Sec-Fetch-Site": "cross-site"]).status(), 403)
+        assertEquals(ask("DELETE", url, ["Sec-Fetch-Site": "same-site"]).status(), 403)
+        assertEquals(ask("DELETE", url, ["Origin": "https://evil.example"]).status(), 403)
+        assertEquals(ask("DELETE", url, ["Origin": "null"]).status(), 403)
+        assertEquals(ask("DELETE", url, ["Origin": base]).status(), 204)
+        // A development proxy changes Host, and the browser's own word counts for more.
+        assertEquals(ask("DELETE", url, ["Origin": "http://localhost:5173", "Sec-Fetch-Site": "same-origin"]).status(), 204)
+      })
+    }
+
+    test("lets an allowed origin in, preflight included") {
+      serve((srv) -> { mount(srv).allowOrigin("https://app.example.com") }, (base) -> {
+        val url = base + "/api/todos/1"
+        val from = ["Origin": "https://app.example.com", "Sec-Fetch-Site": "cross-site"]
+        val asked = ask("OPTIONS", url, ["Origin": "https://app.example.com",
+          "Access-Control-Request-Method": "DELETE", "Access-Control-Request-Headers": "x-token"])
+        assertEquals(asked.status(), 204)
+        assertEquals(asked.header("Access-Control-Allow-Origin"), "https://app.example.com")
+        assertEquals(asked.header("Access-Control-Allow-Headers"), "x-token")
+        val done = ask("DELETE", url, from)
+        assertEquals(done.status(), 204)
+        assertEquals(done.header("Access-Control-Allow-Credentials"), "true")
+        // An error is readable too, or the page would see only a network failure.
+        assertEquals(ask("GET", base + "/api/todos/2", from).header("Access-Control-Allow-Origin"), "https://app.example.com")
+        assertEquals(ask("DELETE", url, ["Origin": "https://evil.example"]).status(), 403)
+        assertEquals(ask("GET", url, ["Origin": "https://evil.example"]).header("Access-Control-Allow-Origin"), null)
+      })
+    }
+
+    test("writes the browser's client from the records") {
+      serve((srv) -> {
+        val api = mount(srv)
+        api.get("/tree").returns(WaTree::doc()) { req -> new WaTree("t", []) }
+        api.get("/client").returns(Client::doc()) { req -> new Client("c") }
+        api.events("/changes", WaTodo::doc())
+        val ts = api.typescript()
+        foreach part in [
+          "export interface WaTodo {\n  id: number;\n  title: string;\n  tags: WaTag[];\n  note?: string | null;\n}",
+          "export interface WaTree {\n  name: string;\n  children: WaTree[];\n}",
+          "\"/todos\": { input: WaDraft; output: WaTodo };",
+          "\"/todos\": { output: WaTodo[] };",
+          "\"/todos/:id\": {};",
+          "\"/changes\": { output: WaTodo };",
+          "export interface Client2 {", // `Client` is the module's own
+          "const PREFIX = \"/api\";",
+          "constructor(status: number, message: string"
+        ] { assert(ts.contains(part), part + "\nis not in\n" + ts) }
+      }, (base) -> {
+        val js = ask("GET", base + "/api/client.js")
+        assertEquals(js.header("Content-Type"), "text/javascript; charset=utf-8")
+        assert(js.body().contains("constructor(status, message, errors = []) {"), js.body())
+        assert(!js.body().contains("/*:") && !js.body().contains("WaTodo"), js.body())
+      })
+    }
+
+    test("pushes values to every page that listens, beyond the size of the server's pool") {
+      val server = Server::start("localhost", 0)
+      try {
+        val changes = server.api("/api").events("/changes", WaTag::doc())
+        val sockets: List[Socket] = []
+        for var i = 0; i < 12; i++ {
+          val socket = new Socket("localhost", server.port())
+          socket.setSoTimeout(20000)
+          socket.getOutputStream().write("GET /api/changes HTTP/1.1\r\nHost: x\r\n\r\n".getBytes())
+          sockets.add(socket)
+        }
+        for var i = 0; i < 400 && changes.listeners() < 12; i++ { Thread::sleep(25L) }
+        assertEquals(changes.listeners(), 12)
+        changes.send(new WaTag("hello"))
+        foreach socket in sockets {
+          val in = new BufferedReader(new InputStreamReader(socket.getInputStream()))
+          var typed = false
+          var line: String? = in.readLine()
+          while line != null && line != "data: {\"name\":\"hello\"}" {
+            if line!!.toLowerCase() == "content-type: text/event-stream" { typed = true }
+            line = in.readLine()
+          }
+          assert(line != null && typed)
+          socket.close()
+        }
+      } finally { server.stop() }
+    }
+
+    test("serves an app's page for the addresses it routes itself") {
+      withApp { dir ->
+        serve((srv) -> {
+          mount(srv)
+          srv.spa(dir)
+          srv.post("/login") { req -> Server::text("in") }
+          srv.get("/health") { req -> Server::text("ok") }
+        }, (base) -> {
+          val page = ["Accept": "text/html,*/*"]
+          foreach path in ["/", "/index.html", "/todos/7", "/login"] {
+            val answer = ask("GET", base + path, page)
+            assert(answer.body() == "<p>app</p>", path)
+            assert(answer.header("Cache-Control") == "no-cache", path)
+          }
+          assertEquals(ask("GET", base + "/app.js").body(), "run()")
+          assertEquals(ask("GET", base + "/health", page).body(), "ok")
+          assertEquals(ask("GET", base + "/old.js").status(), 404)
+          assertEquals(ask("GET", base + "/api/nothing", page).status(), 404)
+          assertEquals(ask("GET", base + "/.env").status(), 404)
+        })
+      }
+      assert(refused { serve((srv) -> { srv.spa("/no/such/dir") }, (base) -> { }) }.contains("no index.html"))
+    }
+
+    test("runs filters around every request, the first one outermost") {
+      serve((srv) -> {
+        srv.use { req, next -> next.handle(req).withHeader("X-Seen", req.path()) }
+        srv.use { req, next ->
+          if req.path() == "/secret" { throw Server::failure(401, "sign in first") }
+          val answer = next.handle(req)
+          answer.withHeader("X-Status", "" + answer.status())
+        }
+        srv.get("/open") { req -> Server::text("ok") }
+      }, (base) -> {
+        val open = ask("GET", base + "/open")
+        assertEquals([open.body(), open.header("X-Seen"), open.header("X-Status")], ["ok", "/open", "200"])
+        val secret = ask("GET", base + "/secret")
+        assertEquals([secret.status() + "", secret.header("X-Seen")], ["401", "/secret"])
+        assertEquals(ask("GET", base + "/none").header("X-Status"), "404")
+      })
+    }
+
+    test("says at the definition what is wrong with a route") {
+      serve((srv) -> {
+        val api = mount(srv)
+        assert(refused { api.get("todos").runs { req -> } }.contains("must look like"))
+        assert(refused { api.get("/todos").runs { req -> } }.contains("already defined"))
+        assert(refused { api.get("/x").takes(WaTag::doc()) }.contains("no body"))
+        assert(refused { api.get("/x").returns(WaLine::row()) { req -> null } }.contains("JSON shape"))
+        assert(refused { api.allowOrigin("*") }.contains("expected an origin"))
+        assert(refused { srv.api("api") }.contains("must look like"))
+        assert(refused { Server::failure(200, "fine") }.contains("between 400 and 599"))
+      }, (base) -> { })
+    }
+
+    test("a JSON shape's list reads, prints and describes an array") {
+      val tags = WaTag::doc().list()
+      assertEquals(tags.parse("[{\"name\":\"a\"},{\"name\":\"b\"}]").get(), [new WaTag("a"), new WaTag("b")])
+      assertEquals(tags.print([new WaTag("a")]), "[{\"name\":\"a\"}]")
+      assertEquals(tags.parse("[{\"name\":\"a\"},{},{\"name\":1}]").defects().map { d -> d.path() }, ["[1].name", "[2].name"])
+      assert(tags.parse("{}").isBad() && tags.parse("[").isBad())
+      assertEquals(Json::parse(tags.jsonSchema()).toString().contains("array"), true)
+      assert(WaTree::doc().list().jsonSchema().endsWith("}}}"), WaTree::doc().list().jsonSchema())
+      try {
+        WaLine::row().list()
+        fail("expected an UnsupportedOperationException")
+      } catch e: UnsupportedOperationException { }
+    }
+  }
+}
+
+new WebApiSpec().run()

@@ -1,0 +1,36 @@
+module todo.store
+
+import {
+  java.util.TreeMap
+  todo.model.*
+}
+
+/** The todos, in memory. */
+class TodoStore {
+  val todos: TreeMap[Long, Todo] = new TreeMap[Long, Todo]()
+  var last: Long = 0L
+
+public:
+  def this { }
+
+  synchronized def all(): List[Todo] = todos.values().toList
+
+  synchronized def add(draft: Draft): Todo {
+    last += 1L
+    val todo = new Todo(last, draft.title().trim(), false, draft.note())
+    todos.put(last, todo)
+    return todo
+  }
+
+  /** Null when there is no such todo. */
+  synchronized def change(id: Long, change: Change): Todo? {
+    val old = todos.get(id)
+    if old == null { return null }
+    val todo = old.copy(done = change.done())
+    todos.put(id, todo)
+    return todo
+  }
+
+  /** Whether there was such a todo. */
+  synchronized def remove(id: Long): Boolean = todos.remove(id) != null
+}

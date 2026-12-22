@@ -33,6 +33,7 @@
         { "Javaとの相互運用": "ja/guide/java-interop.md" },
         { "Shape": "ja/guide/shapes.md" },
         { "tool と capability": "ja/guide/tools.md" },
+        { "Webアプリ": "ja/guide/web-apps.md" },
         { "スクリプティング": "ja/guide/scripting.md" }
       ] },
       { "サンプル集": [
@@ -99,6 +100,7 @@
       { "Type Classes": "guide/type-classes.md" },
       { "Shapes": "guide/shapes.md" },
       { "Tools and Capabilities": "guide/tools.md" },
+      { "Web Apps": "guide/web-apps.md" },
       { "Scripting": "guide/scripting.md" },
       { "Java Interoperability": "guide/java-interop.md" }
     ] },

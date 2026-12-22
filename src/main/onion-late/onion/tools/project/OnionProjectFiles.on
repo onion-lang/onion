@@ -207,6 +207,57 @@ public:
     }
   }
 
+  /**
+   * Makes `directory` a project for a web app: a typed JSON API, a page that uses it, and a
+   * test. Refuses, writing nothing, when one of its files is there already. Returns the files.
+   */
+  def adoptWeb(directory: Path, name: String): java.util.List[Path] {
+    if !new OnionManifest().validName(name) { throw ProjectGlue::failure("Invalid project name: " + name) }
+    val root = directory.toAbsolutePath().normalize()
+    val manifest = root.resolve(ManifestName)
+    if Files::exists(manifest, LinkOption::NOFOLLOW_LINKS) { throw ProjectGlue::failure("Already a project: " + manifest) }
+    foreach folder in ["src", "tests", "web"] {
+      if Files::exists(root.resolve(folder), LinkOption::NOFOLLOW_LINKS) {
+        throw ProjectGlue::failure("--web makes its own " + folder + "/, and there is one already: " + root.resolve(folder))
+      }
+    }
+    val written = new ArrayList[Path]()
+    try {
+      foreach relative in WebFiles {
+        val file = root.resolve(relative)
+        Files::createDirectories(file.getParent())
+        Files::writeString(file, webContents(relative, name), StandardOpenOption::CREATE_NEW, StandardOpenOption::WRITE)
+        written.add(file)
+      }
+      // Last, as in `adopt`: until it is there, the directory is not a project.
+      ProjectGlue::writeNewFile(manifest, name)
+      written.add(manifest)
+      return written
+    } catch error: IOException {
+      foreach file in written { Files::deleteIfExists(file) }
+      foreach folder in ["src", "tests", "web"] { Files::deleteIfExists(root.resolve(folder)) }
+      throw ProjectGlue::failure("Could not create project " + name + ": " + error.getMessage(), error)
+    }
+  }
+
+  /** A new directory with a web app's project in it. */
+  def scaffoldWeb(parent: Path, name: String): Path {
+    if !new OnionManifest().validName(name) { throw ProjectGlue::failure("Invalid project name: " + name) }
+    val root = parent.toAbsolutePath().normalize().resolve(name)
+    try {
+      Files::createDirectory(root)
+    } catch error: IOException {
+      throw ProjectGlue::failure("Could not create project " + name + ": " + error.getMessage(), error)
+    }
+    try {
+      adoptWeb(root, name)
+      return root
+    } catch failure: ProjectFailure {
+      Files::deleteIfExists(root)
+      throw failure
+    }
+  }
+
   /** A directory's name as a package name, `My notes (2)` as `My-notes-2`; empty when nothing is left. */
   static def packageNameOf(directory: Path): String {
     val last: Path? = directory.toAbsolutePath().normalize().getFileName()
@@ -269,6 +320,18 @@ public:
   }
 
 private:
+  static val WebFiles: java.util.List[String] =
+    ["src/app.on", "src/main.on", "tests/app_test.on", "web/index.html", "web/app.css", "web/app.js"]
+
+  static def webContents(relative: String, name: String): String {
+    val resource: java.io.InputStream? =
+      onion.tools.project.OnionProjectFiles::class.getResourceAsStream("/onion/web-template/" + relative)
+    if resource == null { throw new IOException("this onion.jar lacks its template " + relative) }
+    try (val in = resource!!) {
+      return new String(in.readAllBytes(), StandardCharsets::UTF_8).replace("{{name}}", name)
+    }
+  }
+
   def hasSources(directory: Path, root: Path, testsOnly: Boolean): Boolean =
     Files::isDirectory(directory) && !sourceFiles(directory, root, testsOnly).isEmpty()
 

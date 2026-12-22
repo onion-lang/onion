@@ -1,0 +1,64 @@
+module onion
+
+import {
+  java.util.ArrayList
+  java.util.LinkedHashMap
+  java.util.List
+  java.util.Map
+}
+
+/** `Shape.list`: a JSON array whose elements are all of one JSON shape. */
+internal final class JsonListShape[T] conforms Shape[List[T]] {
+  internal val element: Shape[T]
+
+  internal def this(element: Shape[T]) { this.element = element }
+
+public:
+  def parse(text: String, origin: Origin): Outcome[List[T]] {
+    var doc: Object? = null
+    try {
+      doc = Json::parse(text)
+    } catch e: Json.JsonParseException {
+      return Outcome::bad(Defect::at(origin, "", "valid JSON", e.getMessage() ?: "invalid text"))
+    }
+    if !(doc is List) { return Outcome::bad(Defect::at(origin, "", "array", if doc == null { "null" } else { "something else" })) }
+    val each: List[Outcome[T]] = new ArrayList[Outcome[T]]()
+    var i = 0
+    foreach item in doc as List[Object?] {
+      each.add(element.parse(Json::stringify(item), origin).under("[" + i + "]"))
+      i++
+    }
+    return Outcome::all(each)
+  }
+
+  def canPrint(): Boolean = element.canPrint()
+
+  override def printable(values: List[T]): Boolean {
+    foreach v in values { if !element.printable(v) { return false } }
+    return true
+  }
+
+  def print(values: List[T]): String {
+    val out = new StringBuilder("[")
+    foreach v in values {
+      if out.length() > 1 { out.append(",") }
+      out.append(element.print(v))
+    }
+    return out.append("]").toString()
+  }
+
+  def describe(): String = "JSON array"
+
+  override def hasJsonSchema(): Boolean = true
+
+  override def jsonSchema(): String {
+    val items = Json::parseOrNull(element.jsonSchema()) as Map[String, Object]
+    val schema: Map[String, Object] = new LinkedHashMap[String, Object]()
+    schema["type"] = "array"
+    // A `$ref` is read from the top of the document, so the definitions stay there.
+    val defs: Object? = items.remove("$defs")
+    schema["items"] = items
+    if defs != null { schema["$defs"] = defs }
+    return Json::stringify(schema)
+  }
+}

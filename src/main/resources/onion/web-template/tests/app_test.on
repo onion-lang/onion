@@ -1,0 +1,32 @@
+import {
+  app.*
+  onion.Http
+  onion.Server
+  onion.test.FunSuite
+}
+
+class AppSuite extends FunSuite {
+  val server: Server.Instance = Server::start("localhost", 0)
+
+  def call(method: String, path: String, body: String): Http.Response =
+    Http::request(method, "http://localhost:#{server.port()}/api" + path)
+      .header("Content-Type", "application/json").body(body).sendOrThrow()
+
+public:
+  override def beforeAll(): void { new App().mount(server) }
+
+  override def afterAll(): void { server.stop() }
+
+  def this {
+    test("adds a todo and finishes it") {
+      assertEquals(Todo::doc().parse(call("POST", "/todos", "{\"title\":\"milk\"}").body()).get(), new Todo(1L, "milk", false))
+      assertEquals(Todo::doc().parse(call("PATCH", "/todos/1", "{\"done\":true}").body()).get().done(), true)
+    }
+
+    test("turns down a todo without a title") {
+      assertEquals(call("POST", "/todos", "{\"title\":\" \"}").status(), 422)
+    }
+  }
+}
+
+new AppSuite().run()

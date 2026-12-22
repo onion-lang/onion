@@ -65,8 +65,8 @@ new MainSuite().run()
 ## コマンド
 
 ```text
-onion new <name>
-onion init [<名前>]
+onion new [--web] <name>
+onion init [--web] [<名前>]
 onion build [--verbose]
 onion run [--verbose] [-- <引数...>]
 onion test [--verbose] [--report-xml <パス>] [<名前>...]
@@ -100,6 +100,14 @@ Created /home/me/notes/onion.toml
   ないときだけです。`tests/main_test.on` を書くのは `tests/` にテストがないときだけです。
 - **`src/` の外にある `.on` ファイル**は、移動せずに一覧で示します。プロジェクトに入れる
   ものは自分で移してください。
+
+### `onion new --web`
+
+代わりにWebアプリを作ります。型付きの JSON API、それを使う画面、テストが入ります。
+[Webアプリ](../guide/web-apps.md) を参照してください。
+
+- `onion init --web` は、今のディレクトリに作ります。
+- `src/`・`tests/`・`web/` のどれかがあれば、何も書かずに中止します。
 
 ### `onion test <名前>...`
 

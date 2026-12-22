@@ -32,8 +32,8 @@ no nginx or Caddy in front. This page lists what is missing, in the order it is 
 
 ### 4. Bodies that do not fit in memory
 
-- [ ] Read a request's body as a stream, and write an answer as one.
-- [ ] Forms and file uploads (`multipart/form-data`).
+- [x] Read a request's body as a stream, and write an answer as one.
+- [x] Forms and file uploads (`multipart/form-data`).
 
 ### 5. HTTP/2
 

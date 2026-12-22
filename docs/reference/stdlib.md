@@ -2800,7 +2800,51 @@ files, handlers and a `WebApi` alike. Answers under 1 KiB are sent as they are.
 | `cookie(name)`, `cookies()` | one cookie or null; all of them as a `Map` |
 
 The body is read in full before the handler runs. A body over 10 MiB is a 413 and reaches no
-handler. `server.maxBodySize(bytes)` changes the limit.
+handler. `server.maxBodySize(bytes)` changes the limit, and `server.maxBodySize("/videos", bytes)` that
+of one path.
+
+### Forms and uploads
+
+```onion
+server.maxBodySize("/photos", 100L * 1024L * 1024L)
+server.post("/photos") { req ->
+  val form = req.form()
+  val photo = form.file("photo")
+  if photo == null { throw Server::failure(422, "no photo") }
+  photo.saveTo("photos/" + newId() + ".jpg")
+  Server::text("saved " + (form.value("title") ?: "it")).withStatus(201)
+}
+```
+
+| Method | Returns |
+|---|---|
+| `form.value(name)`, `form.values(name)`, `form.names()` | the first text of a field or null; all of them; the fields' names |
+| `form.file(name)`, `form.files(name)` | the first file of a field or null; all of them |
+| `upload.saveTo(path)` | nothing; writes a new file |
+| `upload.open()`, `upload.bytes()`, `upload.size()` | the content as a stream or in memory; its length |
+| `upload.fileName()`, `upload.contentType()` | what the client says. Do not trust either |
+
+- `req.form()` reads `multipart/form-data` and `application/x-www-form-urlencoded`. Anything else is a 415.
+- **A long body does not fill the memory.** Over 1 MiB it waits in a temporary file, which is deleted
+  once the request is answered. The files of all requests take at most half of the free disk space.
+- `req.open()` reads any body as a stream, and `req.size()` is its length.
+- Save an upload under a name you chose. The client's name may be anything.
+
+### Long answers
+
+`Server::stream` writes a body bit by bit, so it never has to fit in memory:
+
+```onion
+server.get("/numbers.csv") { req ->
+  Server::stream("text/csv") { out ->
+    foreach i in 1..1000000 { out.write((i + "\n").getBytes("UTF-8")) }
+  }
+}
+```
+
+- It is written after the handler returned, so a slow client takes no handler's turn.
+- If it throws, the connection is cut. The client can then tell that the body is not whole.
+- `out.flush()` sends what there is so far.
 
 ### Stopping
 

@@ -1,0 +1,228 @@
+module onion
+
+import {
+  java.io.ByteArrayInputStream
+  java.io.IOException
+  java.io.InputStream
+  java.io.OutputStream
+  java.nio.charset.StandardCharsets
+  java.nio.file.Path
+  java.util.ArrayList
+  java.util.LinkedHashMap
+  java.util.List
+  java.util.Map
+  java.nio.file.Files as JFiles
+}
+
+/** A request's body as it was received: in memory, or in a file of its own when it is long. */
+internal final class HttpBody {
+  val content: Byte[]
+  val file: Path?
+  val length: Long
+  val share: HttpWire.Share? // what it takes of the room on the disk
+
+  internal def this(content: Byte[]) {
+    this.content = content
+    this.file = null
+    this.length = content.length as Long
+    this.share = null
+  }
+
+  internal def this(file: Path, length: Long, share: HttpWire.Share) {
+    this.content = new Byte[0]
+    this.file = file
+    this.length = length
+    this.share = share
+  }
+
+public:
+  internal def size(): Long = length
+
+  internal def open(): InputStream throws IOException {
+    val path = file
+    return if path == null { new ByteArrayInputStream(content) } else { new java.io.FileInputStream(path.toFile()) }
+  }
+
+  internal def bytes(): Byte[] throws IOException {
+    val path = file
+    if path == null { return content }
+    // Not by java.nio, whose streams keep as much memory outside the heap as they read at
+    // once, for as long as the thread lives.
+    try (val in = open()) { return in.readAllBytes() }
+  }
+
+  /** Deletes the file, once the request is answered. */
+  internal def discard(): void {
+    val path = file
+    if path != null { try { JFiles::deleteIfExists(path) } catch e: IOException { } }
+    if share != null { share.giveAll() }
+  }
+
+  /** A part of a body, which stays where it is until somebody reads it. */
+  internal final class Slice extends InputStream {
+    val in: InputStream
+    var left: Long
+
+    internal def this(body: HttpBody, start: Long, length: Long) {
+      this.in = body.open()
+      this.left = length
+      in.skipNBytes(start)
+    }
+
+  public:
+    override def read(): Int throws IOException {
+      if left <= 0L { return -1 }
+      val c = in.read()
+      if c >= 0 { left -= 1L }
+      return c
+    }
+
+    override def read(to: Byte[], from: Int, count: Int): Int throws IOException {
+      if count == 0 { return 0 }
+      if left <= 0L { return -1 }
+      val n = in.read(to, from, Math::min(left, count as Long) as Int)
+      if n > 0 { left -= n }
+      return n
+    }
+
+    override def close(): void throws IOException { in.close() }
+  }
+
+  /** One field of a form sent as `multipart/form-data`: its headers, and where its content is. */
+  internal final class Part {
+    internal val name: String
+    internal val fileName: String? // null: no file
+    internal val mediaType: String
+    internal val start: Long
+    internal val length: Long
+
+    internal def this(name: String, fileName: String?, mediaType: String, start: Long, length: Long) {
+      this.name = name
+      this.fileName = fileName
+      this.mediaType = mediaType
+      this.start = start
+      this.length = length
+    }
+  }
+
+  /** Finds the parts of a form (RFC 7578) in one pass, without keeping what they hold. */
+  internal final class Parts {
+    static val MOST: Int = 1000
+    static val MAX_HEAD: Int = 16 * 1024
+
+    val in: InputStream
+    val mark: Byte[] // CR LF -- boundary
+    val buffer: Byte[] = new Byte[64 * 1024]
+    var filled: Int = 0
+    var next: Int = 0
+    var position: Long = 0L
+
+    internal def this(in: InputStream, boundary: String) {
+      this.in = in
+      this.mark = ("\r\n--" + boundary).getBytes(StandardCharsets::ISO_8859_1)
+    }
+
+    static def bad(reason: String): Server.Failure = Server::failure(400, "the form is malformed: " + reason)
+
+    def read(): Int throws IOException {
+      if next == filled {
+        filled = in.read(buffer, 0, buffer.length)
+        next = 0
+        if filled <= 0 { filled = 0; return -1 }
+      }
+      val c = (buffer[next] as Int) & 0xFF
+      next++
+      position += 1L
+      return c
+    }
+
+    /** Goes on until after the next mark, of which so many bytes were seen already. */
+    def pass(seen: Int): void throws IOException {
+      var matched = seen
+      while matched < mark.length {
+        val c = read()
+        if c < 0 { throw bad("no end") }
+        // The mark's first byte, a CR, is nowhere else in it, so nothing is ever read twice.
+        if c == ((mark[matched] as Int) & 0xFF) { matched++ } else { matched = if c == 13 { 1 } else { 0 } }
+      }
+    }
+
+    /** A line without its end. */
+    def line(left: Int): String throws IOException {
+      val out = new java.io.ByteArrayOutputStream()
+      while true {
+        val c = read()
+        if c < 0 { throw bad("no end") }
+        if c == 10 { break }
+        if out.size() >= left { throw bad("long headers") }
+        out.write(c)
+      }
+      val text = out.toString(StandardCharsets::UTF_8)
+      if !text.endsWith("\r") { throw bad("no line end") }
+      return text.substring(0, text.length() - 1)
+    }
+
+  public:
+    internal def all(): List[Part] throws IOException {
+      val out = new ArrayList[Part]()
+      pass(2) // the first mark may open the body, without a line end before it
+      while true {
+        val first = read()
+        // The last mark has two hyphens after it, and what follows is nothing's.
+        if first == 45 && read() == 45 { return out }
+        if first < 0 { throw bad("no end") }
+        val rest = if first == 13 { if read() == 10 { "" } else { "?" } } else { line(MAX_HEAD) }
+        if !rest.isBlank() { throw bad("no line end after the boundary") }
+        if out.size() >= MOST { throw bad("too many fields") }
+        val headers = new LinkedHashMap[String, String]()
+        var left = MAX_HEAD
+        while true {
+          val header = line(left)
+          if header.isEmpty() { break }
+          left -= header.length()
+          val colon = header.indexOf(":")
+          if colon > 0 { headers.put(header.substring(0, colon).trim().toLowerCase(java.util.Locale::ROOT), header.substring(colon + 1).trim()) }
+        }
+        val start = position
+        pass(0)
+        val about = headers.get("content-disposition") as String?
+        if about == null || !about.toLowerCase(java.util.Locale::ROOT).startsWith("form-data") { throw bad("a part that is no field") }
+        val name = attribute(about, "name")
+        if name == null { throw bad("a field without a name") }
+        out.add(new Part(name, attribute(about, "filename"), (headers.get("content-type") as String?) ?: "text/plain",
+          start, position - mark.length - start))
+      }
+      return out
+    }
+
+    /** One attribute of a header, such as `name` of `form-data; name="photo"`. */
+    internal static def attribute(header: String, name: String): String? {
+      var at = header.indexOf(";")
+      while at >= 0 && at < header.length() {
+        at++
+        val equals = header.indexOf("=", at)
+        if equals < 0 { return null }
+        val key = header.substring(at, equals).trim()
+        val value = new StringBuilder()
+        at = equals + 1
+        if at < header.length() && header.charAt(at) == '"' {
+          at++
+          while at < header.length() && header.charAt(at) != '"' {
+            // Only `\"` is an escape: a file name of Windows may hold other backslashes.
+            if header.charAt(at) == '\\' && at + 1 < header.length() && header.charAt(at + 1) == '"' { at++ }
+            value.append(header.charAt(at))
+            at++
+          }
+          at = header.indexOf(";", at)
+        } else {
+          val end = header.indexOf(";", at)
+          value.append((if end < 0 { header.substring(at) } else { header.substring(at, end) }).trim())
+          at = end
+        }
+        // Browsers write these three as %XX, and nothing else.
+        if key.equalsIgnoreCase(name) { return value.toString().replace("%22", "\"").replace("%0D", "\r").replace("%0A", "\n") }
+      }
+      return null
+    }
+  }
+}

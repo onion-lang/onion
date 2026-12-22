@@ -2883,7 +2883,51 @@ server.use { req, next ->
 | `cookie(name)`、`cookies()` | Cookie 1 つ（なければ null）。全 Cookie の `Map` |
 
 本文は、ハンドラを実行する前に全部読み込みます。10 MiB を超える本文には 413 を返し、ハンドラには
-渡しません。上限は `server.maxBodySize(bytes)` で変えられます。
+渡しません。上限は `server.maxBodySize(bytes)` で変えられます。1 つのパスだけなら
+`server.maxBodySize("/videos", bytes)` です。
+
+### フォームとアップロード
+
+```onion
+server.maxBodySize("/photos", 100L * 1024L * 1024L)
+server.post("/photos") { req ->
+  val form = req.form()
+  val photo = form.file("photo")
+  if photo == null { throw Server::failure(422, "no photo") }
+  photo.saveTo("photos/" + newId() + ".jpg")
+  Server::text("saved " + (form.value("title") ?: "it")).withStatus(201)
+}
+```
+
+| メソッド | 返すもの |
+|---|---|
+| `form.value(name)`、`form.values(name)`、`form.names()` | 項目の最初のテキストか null。すべてのテキスト。項目名の一覧 |
+| `form.file(name)`、`form.files(name)` | 項目の最初のファイルか null。すべてのファイル |
+| `upload.saveTo(path)` | なし。新しいファイルに書きます |
+| `upload.open()`、`upload.bytes()`、`upload.size()` | 中身のストリーム、メモリ上の中身、長さ |
+| `upload.fileName()`、`upload.contentType()` | クライアントの申告です。どちらも信用しないでください |
+
+- `req.form()` は `multipart/form-data` と `application/x-www-form-urlencoded` を読みます。ほかの形式には 415 を返します。
+- **長い本文がメモリを埋めることはありません。** 1 MiB を超える本文は一時ファイルに置き、答え終わったら
+  消します。全リクエストの合計は、ディスクの空きの半分までです。
+- `req.open()` は、どんな本文もストリームとして読みます。`req.size()` はその長さです。
+- アップロードは、自分で決めた名前で保存してください。クライアントのつけた名前には何が入るかわかりません。
+
+### 長いレスポンス
+
+`Server::stream` は本文を少しずつ書きます。全体がメモリに収まる必要はありません。
+
+```onion
+server.get("/numbers.csv") { req ->
+  Server::stream("text/csv") { out ->
+    foreach i in 1..1000000 { out.write((i + "\n").getBytes("UTF-8")) }
+  }
+}
+```
+
+- ハンドラが戻ったあとに書くので、遅いクライアントがハンドラの順番をふさぐことはありません。
+- 途中で例外が出ると、接続を切ります。クライアントは本文が欠けていると判断できます。
+- `out.flush()` は、そこまでの分をすぐに送ります。
 
 ### 停止
 

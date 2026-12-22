@@ -2772,7 +2772,7 @@ listener.close()
 
 ## Server
 
-HTTP サーバ。JDK 同梱の実装を使うので依存は増えません。
+HTTP/1.1 と WebSocket のサーバ。Onion で書いてあり、依存は増えません。
 
 ### Server::start
 
@@ -2842,6 +2842,7 @@ server.files("/assets", "public")      // GET /assets/app.css は public/app.css
 | `method()`、`path()` | パスはクエリ文字列を含みません |
 | `param(name)` | `:name` に一致した値。ルートにその名前がなければエラーです |
 | `longParam(name)` | 同じ値を `Long` で返します。整数でなければ 404 です |
+| `params(shape)` | クエリパラメータを record として読みます。record の `json` の shape を渡します。合わなければ 422 です |
 | `params()`、`query()` | クエリパラメータの `Map`。生のクエリ文字列（なければ `""`） |
 | `body()`、`bytes()` | UTF-8 テキストとしての本文。送られたままの本文 |
 | `header(name)`、`headers()` | ヘッダー 1 つ（なければ null）。全ヘッダーの `Map` |
@@ -2889,6 +2890,32 @@ val signedOut = Server::text("bye").withoutCookie("sid")
 - 値はどんなテキストでもかまいません。Cookie に書けない文字はパーセントエンコードされ、`req.cookie` が
   元に戻します。
 
+### WebSocket
+
+`server.webSocket(path) { socket -> ... }` は、双方が好きなときに送れる接続を受け付けます。
+
+```onion
+server.webSocket("/rooms/:id") { socket ->
+  if !rooms.contains(socket.param("id")) { throw Server::failure(404, "no such room") }
+  socket.send("welcome")
+  socket.onText { text -> socket.send("you said " + text) }
+  socket.onClose { println("gone") }
+}
+```
+
+| メソッド | 動作 |
+|---|---|
+| `send(text)`、`send(bytes)` | メッセージを送り、すぐに戻ります。受信が追いつかないクライアントは切断します |
+| `onText { text -> }`、`onBytes { bytes -> }` | メッセージごとに、1 つずつ順に動きます |
+| `onClose { }` | 接続の終わり方にかかわらず、1 回だけ動きます |
+| `close()`、`isOpen()` | 接続を終えます。まだ送れるかどうかを返します |
+| `request()`、`param(name)` | 接続を開いたリクエストです |
+
+- ハンドラは接続が開く前に動きます。`Server::failure` を投げると接続を断れます。
+- 別オリジンのページは 403 で拒否します。ブラウザが利用者の Cookie を付けて送るためです。
+- メッセージの長さの上限は `maxBodySize` です。
+- 型つきの値を画面へ送るには、`WebApi` の `events` を使ってください。これらをすべて引き受けます。
+
 ### フィルタ
 
 `server.use { req, next -> ... next.handle(req) ... }` はすべてのリクエストの前後で動きます。最初に
@@ -2908,7 +2935,9 @@ api.delete("/todos/:id").runs { req -> store.remove(req.longParam("id")) }
 | メソッド | 働き |
 |---|---|
 | `get`、`post`、`put`、`patch`、`delete` | ルートを始めます。`takes`・`returns`・`runs` で完成させます |
+| `query(shape)` | `get(path)` などに続けて書きます。クエリパラメータを record としてハンドラに渡します |
 | `events(path, shape)` | フィードです。`send(value)` は聞いているすべてのページへ送り、`listeners()` はその数を返します。末尾の `{ req -> ... }` は、例外を投げて相手を断れます |
+| `events(path, shape, query)` | 型つきのクエリパラメータを送るページ向けです。検査は `{ req, query -> ... }` になります |
 | `feed.send(value) { page -> ... }` | 条件に合うページだけへ送ります。条件には `page.param("id")` などを使います |
 | `feed.onOpen { page -> ... }`、`feed.onClose { page -> ... }` | ページが聞き始めたときと、いなくなったときに動きます。`page.send(value)` はそのページだけへ送り、`page.request()` はそのページのリクエストです |
 | `typescript()`、`javascript()` | ブラウザ側のクライアント。型ありと型なしです |

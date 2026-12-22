@@ -211,8 +211,8 @@ Source Files (.on)
 - `Archive` - Zip/gzip creation and extraction
 - `Concurrent` - Thread pools, counters, locks, channels
 - `Net` - TCP sockets (connect, listen)
-- `Server` - HTTP server: `srv.get("/todos/:id") { req -> ... req.param("id") }` (also post/put/delete/patch), `files(prefix, dir)`, bytes, cookies, a 10 MiB body limit; `spa(dir)`, `use { req, next -> }`, `throw Server::failure(404, "...")`
-- `WebApi` - Typed JSON API for a single-page app: `server.api("/api").post("/todos").takes(Draft::doc()).returns(Todo::doc()) { req, draft -> ... }`; `typescript()` writes the browser's client, `events(path, shape)` pushes (guide: `docs/guide/web-apps.md`). There is no HTML template language on purpose. `onion new --web` starts one
+- `Server` - HTTP server: `srv.get("/todos/:id") { req -> ... req.param("id") }` (also post/put/delete/patch), `files(prefix, dir)`, bytes, cookies, a 10 MiB body limit; `spa(dir)`, `use { req, next -> }`, `throw Server::failure(404, "...")`; `webSocket("/rooms/:id") { socket -> socket.onText { text -> ... } }`; `req.params(Search::doc())` reads the query as a record. It speaks HTTP/1.1 itself (`HttpWire.on`)
+- `WebApi` - Typed JSON API for a single-page app: `server.api("/api").post("/todos").takes(Draft::doc()).returns(Todo::doc()) { req, draft -> ... }`; `typescript()` writes the browser's client, `.query(Search::doc())` types the query, `events(path, shape)` pushes over WebSocket or SSE (guide: `docs/guide/web-apps.md`). There is no HTML template language on purpose. `onion new --web` starts one
 - `Sessions` - Who is signed in, by a cookie: `new Sessions[T]()`, then `start(req, value)`, `find(req)`, `require(req)` (401), `end(req)`; passwords are `Hash::password` / `Hash::checkPassword`; `Sessions::database(db)` outlives a restart
 - `RateLimit` - `new RateLimit(10, 900L)`: `take(key)` counts a try and is a 429 past the limit, `clear(key)` starts over
 - `Proc` - Subprocess execution (run, capture)

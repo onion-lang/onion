@@ -195,7 +195,7 @@ Onionコンパイラは、古典的なコンパイラアーキテクチャに従
 - `Archive` - Zip/gzipの作成と展開
 - `Concurrent` - スレッドプール、カウンタ、ロック、チャネル
 - `Net` - TCPソケット (connect, listen)
-- `Server` - 最小限のHTTPサーバー (ルーティング、リクエスト/レスポンス)
+- `Server` - HTTPサーバー (ルーティング、リクエスト/レスポンス、`webSocket(path) { socket -> }`、`req.params(shape)`でクエリをrecordとして読む)
 - `WebApi` - SPA向けの型付きJSON API（recordからTypeScriptクライアントを生成）
 - `Sessions` - Cookieによるログイン状態の管理
 - `RateLimit` - キーごとの試行回数の制限

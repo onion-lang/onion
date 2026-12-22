@@ -137,11 +137,11 @@ Found by [`dogfood/sheet`](https://github.com/onion-lang/onion/tree/main/dogfood
 - [x] The page learns that its connection broke, and gets it back after an error status.
 - [x] `m[key] == x` does not throw when the key is absent, nor does `select m[key]`.
 - [x] A JSON shape for "one of these": an enum with `case`s, as a TypeScript union.
-- [ ] A feed that does not use up a connection for each tab: WebSocket, or HTTP/2. A browser allows
-      six over plain HTTP, so the seventh tab of an app hangs.
-- [ ] Query parameters with types, read and checked like a body.
-- [ ] `xs.sort { a, b -> ... }` is Java's method, which returns nothing. The error (E0020) should
-      name `sortedBy`.
+- [x] A feed that does not use up a connection for each tab: it goes over a WebSocket. Before, the
+      seventh tab of an app hung.
+- [x] Query parameters with types, read and checked like a body.
+- [x] The error for `xs.sort { a, b -> ... }`, Java's method that returns nothing, names `sortedBy`.
+- [x] A null check of a local no longer changes the type of a field of the same name.
 
 ## Not planned
 

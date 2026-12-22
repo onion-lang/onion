@@ -35,8 +35,8 @@ public:
   def this {
     test("answers several requests on one connection, sent one after another or at once") {
       serve { port ->
-        val answer = answers(port, "GET /hi HTTP/1.1\r\nHost: x\r\n\r\nPOST /echo HTTP/1.1\r\nContent-Length: 3\r\n\r\nabc" +
-          "GET /none HTTP/1.1\r\n\r\nHEAD /hi HTTP/1.1\r\n\r\n" + LAST)
+        val answer = answers(port, "GET /hi HTTP/1.1\r\nHost: x\r\n\r\nPOST /echo HTTP/1.1\r\nHost: x\r\nContent-Length: 3\r\n\r\nabc" +
+          "GET /none HTTP/1.1\r\nHost: x\r\n\r\nHEAD /hi HTTP/1.1\r\nHost: x\r\n\r\n" + LAST)
         assertEquals(statuses(answer), ["200", "200", "404", "200", "200"])
         assert(answer.contains("\r\n\r\nPOST abc"), answer)
       }
@@ -44,7 +44,7 @@ public:
 
     test("reads a body in chunks, with extensions and trailers") {
       serve { port ->
-        val answer = answers(port, "POST /echo HTTP/1.1\r\nTransfer-Encoding: chunked\r\n\r\n3;a=b\r\nabc\r\n0A\r\n0123456789\r\n0\r\nX: y\r\n\r\n" + LAST)
+        val answer = answers(port, "POST /echo HTTP/1.1\r\nHost: x\r\nTransfer-Encoding: chunked\r\n\r\n3;a=b\r\nabc\r\n0A\r\n0123456789\r\n0\r\nX: y\r\n\r\n" + LAST)
         assertEquals(statuses(answer), ["200", "200"])
         assert(answer.contains("POST abc0123456789"), answer)
       }
@@ -52,13 +52,13 @@ public:
 
     test("says 100 Continue to a client that waits for it") {
       serve { port ->
-        assertEquals(statuses(answers(port, "POST /echo HTTP/1.1\r\nExpect: 100-continue\r\nContent-Length: 1\r\nConnection: close\r\n\r\na")), ["100", "200"])
+        assertEquals(statuses(answers(port, "POST /echo HTTP/1.1\r\nHost: x\r\nExpect: 100-continue\r\nContent-Length: 1\r\nConnection: close\r\n\r\na")), ["100", "200"])
       }
     }
 
     test("an answer over the limit does not confuse the next request") {
       serve { port ->
-        assertEquals(statuses(answers(port, "POST /echo HTTP/1.1\r\nContent-Length: 2000\r\n\r\n" + "a".repeat(2000) + LAST)), ["413", "200"])
+        assertEquals(statuses(answers(port, "POST /echo HTTP/1.1\r\nHost: x\r\nContent-Length: 2000\r\n\r\n" + "a".repeat(2000) + LAST)), ["413", "200"])
       }
     }
 
@@ -69,25 +69,110 @@ public:
     test("refuses what two readers could understand differently, and closes") {
       serve { port ->
         foreach (request, status) in [
-          "POST /echo HTTP/1.1\r\nContent-Length: 3\r\nTransfer-Encoding: chunked\r\n\r\n0\r\n\r\n": "400",
-          "POST /echo HTTP/1.1\r\nContent-Length: 3\r\nContent-Length: 4\r\n\r\nabcd": "400",
-          "POST /echo HTTP/1.1\r\nContent-Length: +3\r\n\r\nabc": "400",
-          "POST /echo HTTP/1.1\r\nTransfer-Encoding: gzip, chunked\r\n\r\n0\r\n\r\n": "501",
-          "POST /echo HTTP/1.1\r\nTransfer-Encoding: chunked\r\n\r\nxyz\r\n": "400",
-          "POST /echo HTTP/1.1\r\nTransfer-Encoding: chunked\r\n\r\n3\r\nabcd\r\n0\r\n\r\n": "400",
-          "GET /hi HTTP/1.1\r\nHost : x\r\n\r\n": "400",
+          "POST /echo HTTP/1.1\r\nHost: x\r\nContent-Length: 3\r\nTransfer-Encoding: chunked\r\n\r\n0\r\n\r\n": "400",
+          "POST /echo HTTP/1.1\r\nHost: x\r\nContent-Length: 3\r\nContent-Length: 4\r\n\r\nabcd": "400",
+          "POST /echo HTTP/1.1\r\nHost: x\r\nContent-Length: +3\r\n\r\nabc": "400",
+          "POST /echo HTTP/1.1\r\nHost: x\r\nTransfer-Encoding: gzip, chunked\r\n\r\n0\r\n\r\n": "501",
+          "POST /echo HTTP/1.1\r\nHost: x\r\nTransfer-Encoding: chunked\r\n\r\nxyz\r\n": "400",
+          "POST /echo HTTP/1.1\r\nHost: x\r\nTransfer-Encoding: chunked\r\n\r\n3\r\nabcd\r\n0\r\n\r\n": "400",
+          "GET /hi HTTP/1.1\r\nHost: x\r\nHost : x\r\n\r\n": "400",
           "GET /hi HTTP/1.1\r\nHost: x\r\n folded\r\n\r\n": "400",
-          "GET /hi HTTP/1.1\r\nA: b\rc\r\n\r\n": "400",
+          "GET /hi HTTP/1.1\r\nHost: x\r\nA: b\rc\r\n\r\n": "400",
+          "POST /echo HTTP/1.1\r\nHost: x\r\nTransfer-Encoding: chunked\r\n\r\n1;a\nb\r\n0\r\n\r\n": "400",
+          "POST /echo HTTP/1.1\r\nHost: x\r\nTransfer-Encoding: chunked\r\n\r\n" + " ".repeat(60000) + "x\r\n": "400",
+          "GET /hi HTTP/1.1\r\n\r\n": "400",
+          "GET /hi HTTP/1.1\r\nHost: x\r\nHost: y\r\n\r\n": "400",
+          "GET hi HTTP/1.1\r\nHost: x\r\n\r\n": "400",
+          "GET /hi#a HTTP/1.1\r\nHost: x\r\n\r\n": "400",
           "GET /hi\r\n\r\n": "400",
-          "GET /h|i HTTP/1.1\r\n\r\n": "400",
+          "GET /h|i HTTP/1.1\r\nHost: x\r\n\r\n": "400",
           "GET /hi HTTP/2.0\r\n\r\n": "505",
           "hello\r\n\r\n": "400",
-          "GET /hi HTTP/1.1\r\nA: " + "b".repeat(70000) + "\r\n\r\n": "431"
+          "GET /hi HTTP/1.1\r\nHost: x\r\nA: " + "b".repeat(70000) + "\r\n\r\n": "431"
         ] {
           val got = statuses(answers(port, request + LAST))
           assert(got == [status], request.substring(0, Math::min(80, request.length())) + " gave " + got)
         }
       }
+    }
+
+    test("a filter and a route see the same path, however the address is written") {
+      serve { port ->
+        foreach (address, status) in ["/hi": "200", "http://x/hi": "200", "//x/hi": "404", "http://x": "404", "http://x?a=b": "404"] {
+          val got = statuses(answers(port, "GET " + address + " HTTP/1.1\r\nHost: x\r\nConnection: close\r\n\r\n"))
+          assert(got == [status], address + " gave " + got)
+        }
+      }
+    }
+
+    test("clients that stop halfway through a body, or never read the answer, take nobody's turn") {
+      val server = Server::start("localhost", 0).maxConcurrent(2)
+      val long = "x".repeat(20000000)
+      server.get("/hi") { req -> Server::text("hi") }
+        .get("/long") { req -> Server::text(long) }
+        .post("/echo") { req -> Server::text(req.body()) }
+      try {
+        val stuck = (1..12).toList.map { i ->
+          val socket = new Socket("localhost", server.port())
+          val request = if i % 2 == 0 { "GET /long HTTP/1.1\r\nHost: x\r\n\r\n" } else { "POST /echo HTTP/1.1\r\nHost: x\r\nContent-Length: 9\r\n\r\na" }
+          socket.getOutputStream().write(request.getBytes("ISO-8859-1"))
+          socket
+        }
+        Thread::sleep(300L)
+        assertEquals(statuses(answers(server.port(), LAST)), ["200"])
+        foreach socket in stuck { socket.close() }
+      } finally { server.stop() }
+    }
+
+    test("maxConcurrent bounds the handlers that run at once") {
+      val server = Server::start("localhost", 0).maxConcurrent(2)
+      val now = new java.util.concurrent.atomic.AtomicInteger()
+      val most = new java.util.concurrent.atomic.AtomicInteger()
+      server.get("/hi") { req ->
+        val running = now.incrementAndGet()
+        most.accumulateAndGet(running, (a, b) -> Math::max(a, b))
+        Thread::sleep(100L)
+        now.decrementAndGet()
+        Server::text("hi")
+      }
+      try {
+        val port = server.port()
+        val all = (1..6).toList.map { i -> Future::async { answers(port, LAST) } }
+        foreach one in all { assertEquals(statuses(one.await()), ["200"]) }
+        assertEquals(most.get(), 2)
+        intercept(IllegalArgumentException::class) { server.maxConcurrent(0) }
+      } finally { server.stop() }
+    }
+
+    test("a header that holds a line break is a 500, not a second header") {
+      val server = Server::start("localhost", 0)
+      server.get("/hi") { req -> Server::text("hi").withHeader("X-A", "a\r\nX-B: b") }
+      val err = System::err
+      val log = new java.io.ByteArrayOutputStream()
+      System::setErr(new java.io.PrintStream(log, true))
+      try {
+        val answer = answers(server.port(), LAST)
+        assertEquals(statuses(answer), ["500"])
+        assert(!answer.contains("X-B"), answer)
+      } finally {
+        System::setErr(err)
+        server.stop()
+      }
+    }
+
+    test("a request cannot write a log line of its own") {
+      val server = Server::start("localhost", 0)
+      server.get("/log/:x") { req -> throw new RuntimeException("no " + req.param("x")) }
+      val err = System::err
+      val log = new java.io.ByteArrayOutputStream()
+      System::setErr(new java.io.PrintStream(log, true))
+      try {
+        answers(server.port(), "GET /log/a%0aFAKE HTTP/1.1\r\nHost: x\r\nConnection: close\r\n\r\n")
+      } finally {
+        System::setErr(err)
+        server.stop()
+      }
+      assert(log.toString().contains("FAKE") && !log.toString().contains("\nFAKE"), log.toString())
     }
 
     test("connections that say nothing keep nobody waiting") {
@@ -105,7 +190,7 @@ public:
       val idle = new Socket("localhost", server.port())
       idle.setSoTimeout(10000)
       val port = server.port()
-      val answer = Future::async { answers(port, "GET /slow HTTP/1.1\r\nConnection: close\r\n\r\n") }
+      val answer = Future::async { answers(port, "GET /slow HTTP/1.1\r\nHost: x\r\nConnection: close\r\n\r\n") }
       begun.await()
       server.stop()
       assertEquals(statuses(answer.await()), ["200"])

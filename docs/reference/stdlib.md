@@ -2767,6 +2767,23 @@ server.files("/assets", "public")      // GET /assets/app.css is public/app.css
 The body is read in full before the handler runs. A body over 10 MiB is a 413 and reaches no
 handler. `server.maxBodySize(bytes)` changes the limit.
 
+### Limits
+
+| Limit | What happens past it |
+|---|---|
+| 64 handlers at once; `server.maxConcurrent(n)` changes it | further requests wait their turn |
+| 10,000 open connections | a new one is closed |
+| 64 KiB of request line and headers | 431 |
+| 30 s for the headers, and between requests on one connection | 408, or the connection is closed |
+| a body that arrives slower than 1000 bytes a second, after a minute's grace | 408 |
+| request bodies being received that fill a quarter of the heap | 503 |
+| a client that takes nothing of its answer for a minute | the connection is closed |
+
+- Raise `maxConcurrent` when handlers mostly wait for a database or another service.
+- A slow client holds a connection, but never a handler's turn.
+- There is no HTTPS, and no limit per client address. On the open internet, put a proxy such as
+  nginx or Caddy in front.
+
 ### Response
 
 | Function | Response |

@@ -199,6 +199,33 @@ public:
         assertEquals(farewell(port, [0x88, 0x82] + mask + [0x03, 0xED]), 1002)             // 1005 is never sent
       }
     }
+
+    test("pings a client also while messages keep going out") {
+      // Its answers are the only sign of life of a client that just listens.
+      val server = Server::start("localhost", 0)
+      server.webSocket("/rooms/:id") { socket ->
+        Future::async {
+          while socket.isOpen() { socket.send("tick"); Thread::sleep(100L) }
+          true
+        }
+      }
+      try {
+        val socket = new Socket("localhost", server.port())
+        socket.setSoTimeout(20000)
+        socket.getOutputStream().write(hello(UPGRADE).getBytes("ISO-8859-1"))
+        val in = socket.getInputStream()
+        head(in)
+        val until = System::nanoTime() + 15000000000L
+        var pinged = false
+        while !pinged && System::nanoTime() < until {
+          val kind = in.read()
+          in.readNBytes(in.read())
+          pinged = kind == 0x89
+        }
+        assert(pinged)
+        socket.close()
+      } finally { server.stop() }
+    }
   }
 }
 

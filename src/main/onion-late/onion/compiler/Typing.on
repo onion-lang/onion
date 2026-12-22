@@ -307,7 +307,11 @@ public:
   def finish(): List[TypedAST.ClassDefinition] {
     reportOutstanding()
     diagnostics.finishOrThrow()
-    return table_().classes().values()
+    val classes = new ArrayList[TypedAST.ClassDefinition]()
+    foreach c in table_().classes().values() {
+      if !onion.compiler.rewrite.SyntaxLibraries::isLibraryClass(c.name()) { classes.add(c) }
+    }
+    return classes
   }
 
   def suppressedErrorCount(): Long = diagnostics.suppressedErrorCount()

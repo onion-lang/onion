@@ -3,8 +3,6 @@
 A macro in Onion is a **syntax definition**. It says what the use looks like, what type each part
 has, and what it means. You can use one without knowing what it expands to.
 
-This is a preview feature. Its notation may still change.
-
 ```onion
 // timing.on
 module timing
@@ -28,7 +26,7 @@ val t = 1s
 within!(t.plus(2s)) { println("working") }
 ```
 
-Compile both files together: `onionc timing.on main.on`.
+Run it with `onion main.on`: the module `timing` is found in `timing.on` beside it.
 
 ## Reading a definition
 
@@ -48,6 +46,7 @@ In a pattern, `name:Kind` is a variable and `"word"` is written as it is.
 |---|---|
 | `Expr[T]` | an expression of type `T`, evaluated once |
 | `Literal[T]` | a literal of type `T` |
+| `Type[T]` | a type, as a `Class[T]`: `make!(User)` |
 | `Name` | a new name, given to the block by `with` |
 | `Block[T]` | a `{ ... }` with a value of type `T` |
 | `Loop[T]` | a `{ ... }` the template runs in a loop: `break` and `continue` act on that loop |
@@ -92,7 +91,7 @@ A wrong use is an error at the place you wrote it, before anything expands:
 
 | Written | Error |
 |---|---|
-| `"3"s` | E0123: expected Expr[int], but this is Literal[String] |
+| `"3"s` | E0123: expected Expr[Int], but this is Literal[String] |
 | `retry!(3 time) { }` | E0123: expected "times", but this is `time` |
 | `println(1s)` without the import | E0124, with the line to add |
 
@@ -105,10 +104,37 @@ syntax(within)[T] within!(limit:Expr[Duration]) body:Block[T] : T = body
 
 `within!(3) { ... }` now says "Write a unit: 3s or 500ms." (E0127).
 
+## Looking at what was written
+
+A template can choose by the syntactic type of an argument. The choice is made while compiling:
+
+```onion
+syntax(seconds) n:Expr[Int] "s" : Duration = select n {
+  case k is Literal[Int] when k.value < 0: error("Write 0 or more seconds.")
+  else: Duration::ofSeconds(n as Long)
+}
+```
+
+- A case names `Literal[T]`, `Name` or a syntax: `case t is seconds:`.
+- `when` compares the literal's value. It cannot call your functions.
+- `else` is required. A branch that is `error("...")` rejects the use (E0127).
+
+`x.text` is the source text of an argument:
+
+```onion
+syntax(expect) expect!(cond:Expr[Boolean]) : void =
+  if !cond { throw new AssertionError("failed: " + cond.text) }
+```
+
+`expect!(xs.size == 3)` fails with "failed: xs.size == 3".
+
 ## Importing
 
 - `import syntax { timing.seconds }` brings in one syntax, and `timing.*` all of them.
 - The line stands after `import { ... }`.
+- The module `a.b` is looked for in the files you compile, then in `a/b.on` or `b.on` beside the
+  importing file, then on the classpath.
+- A compiled module carries its syntax, so a jar or a project dependency works the same way.
 - A syntax cannot be used in the file that defines it.
 - When two modules give the same form, the use is an error (E0125). An import by name wins over `.*`.
 
@@ -121,9 +147,10 @@ The compiler checks a definition even when nobody uses it (E0126, or the usual t
 - A template cannot use `return`, `this`, `super` or a loop label.
 - A template names its block once. Put it in a loop to run it again.
 - A template uses public members only, and no `internal` class: it runs inside other modules.
+- A template cannot read a top-level `val` or `var` of its file. Functions are fine.
+- `Name` and `Type` stand only inside `name!( ... )`.
 
-## Limits of the preview
+## In the editor
 
-- `onion main.on` compiles one file, so it cannot see `timing.on`. Use `onionc` or a project.
-- A jar does not carry its syntax definitions yet.
-- A template cannot inspect the code it is given.
+The language server shows the pattern on hover, leads from a use to its definition, and completes
+imported forms and their words. A syntax itself cannot be renamed there.

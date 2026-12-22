@@ -159,8 +159,11 @@ public:
   }
 
   /** Rewrites every compilation unit. */
-  def rewriteAll(written: List[AST.CompilationUnit]): List[AST.CompilationUnit] {
-    val source = new OnionSyntaxResolution().resolve(written)
+  def rewriteAll(written: List[AST.CompilationUnit]): List[AST.CompilationUnit] =
+    rewriteResolved(new OnionSyntaxResolution().resolve(new SyntaxLibraries(config).complete(written)))
+
+  /** Rewrites units whose uses of a syntax are resolved. */
+  def rewriteResolved(source: List[AST.CompilationUnit]): List[AST.CompilationUnit] {
     val rewritten = new ArrayList[AST.CompilationUnit]()
     // Type aliases are module-scoped (TypingHeaderPass registers `module.Name`), so a
     // unit's CLI checks see every non-generic alias its module declares, in any file.
@@ -465,7 +468,9 @@ private:
         tops.add(rewriteBlockElement(top as AST.BlockElement))
       } else if top is AST.SyntaxDefinition {
         val definition = top as AST.SyntaxDefinition
-        definition.template = rewriteTemplate(definition.template)
+        val templates = new ArrayList[AST.Expression]()
+        foreach t in definition.templates { templates.add(rewriteTemplate(t) as AST.Expression) }
+        definition.templates = templates
         tops.add(definition)
       } else {
         tops.add(top)

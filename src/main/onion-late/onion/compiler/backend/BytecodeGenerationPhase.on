@@ -26,6 +26,9 @@ public:
     val it = input.iterator()
     for var i: Int = 0; i < classes.length; i++ { classes[i] = it.next() }
     val generated = new OnionCodeGeneration(config).generate(classes)
-    return List::copyOf(java.util.Arrays::asList(generated))
+    val written = new java.util.ArrayList[CompiledClass](java.util.Arrays::asList(generated))
+    val units = ctx.rewrittenUnits()
+    if units != null { written.addAll(onion.compiler.rewrite.SyntaxLibraries::compiled(units, config)) }
+    return List::copyOf(written)
   }
 }

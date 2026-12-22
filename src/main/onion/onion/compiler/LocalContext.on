@@ -73,6 +73,7 @@ final class LocalContext {
   var loopsByNode: java.util.IdentityHashMap[AST.Node, JumpTarget] = new java.util.IdentityHashMap[AST.Node, JumpTarget]()
   val loopNames: java.util.IdentityHashMap[AST.Node, String] = new java.util.IdentityHashMap[AST.Node, String]()
   var holes: Map[String, SyntaxHole] = java.util.Collections::emptyMap[String, SyntaxHole]()
+  var texts: Map[String, String] = java.util.Collections::emptyMap[String, String]()
   val hidden: ArrayList[HiddenSlot] = new ArrayList[HiddenSlot]()
   var readingArgumentSlots: Boolean = false
   val collectors: LinkedList[ReturnCollection] = new LinkedList[ReturnCollection]()
@@ -217,6 +218,9 @@ public:
   def innermostLoop(): JumpTarget? = if jumps.isEmpty() || !jumps.peek().isLoop() { null } else { jumps.peek() }
 
   def syntaxHole(name: String): SyntaxHole? = if holes.isEmpty() || lookup(name) != null { null } else { holes.get(name) }
+  /** The source text of a syntax's variable, for `variable.text` in its template. */
+  def syntaxText(name: String): String? = texts.get(name)
+  def setSyntaxTexts(entries: Map[String, String]): void { texts = entries }
   def setSyntaxHoles(entries: Map[String, SyntaxHole]): void { holes = entries }
 
   /**

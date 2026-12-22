@@ -23,7 +23,7 @@ syntax_import         ::= 'import' 'syntax' '{' (fqcn ('.' '*')? eos)* '}'   (* 
 syntax_decl           ::= 'syntax' '(' id ')' type_params? syntax_pattern ':' type '=' (expr | 'error' '(' string ')')
 syntax_pattern        ::= syntax_var string                                  (* 1s: an expression, then the word *)
                         | id '!' '(' (syntax_var | string)* ')' [syntax_block]
-syntax_var            ::= id ':' ('Expr' '[' type ']' | 'Literal' '[' type ']' | 'Name' | id)
+syntax_var            ::= id ':' ('Expr' '[' type ']' | 'Literal' '[' type ']' | 'Type' '[' type ']' | 'Name' | id)
 syntax_block          ::= id ':' ('Block' | 'Loop') '[' type ']' ('with' id ':' type (',' id ':' type)*)?
 syntax_use            ::= expr id                                            (* on one line; binds tighter than '+' *)
                         | id '!' '(' ... ')' block?

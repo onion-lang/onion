@@ -3,8 +3,6 @@
 Onion のマクロは**構文の定義**です。使うときの見た目、各部品の型、意味を書きます。
 使う人は、何に展開されるかを知る必要がありません。
 
-これはプレビュー機能です。書き方は変わることがあります。
-
 ```onion
 // timing.on
 module timing
@@ -28,7 +26,7 @@ val t = 1s
 within!(t.plus(2s)) { println("working") }
 ```
 
-2 つのファイルを一緒にコンパイルします: `onionc timing.on main.on`
+`onion main.on` で動きます。モジュール `timing` は、隣の `timing.on` から見つかります。
 
 ## 定義の読み方
 
@@ -49,6 +47,7 @@ within!(t.plus(2s)) { println("working") }
 |---|---|
 | `Expr[T]` | 型 `T` の式。1 回だけ評価する |
 | `Literal[T]` | 型 `T` のリテラル |
+| `Type[T]` | 型。`Class[T]` として受け取る: `make!(User)` |
 | `Name` | 新しい名前。`with` でブロックに渡す |
 | `Block[T]` | 値の型が `T` の `{ ... }` |
 | `Loop[T]` | 雛形がループの中で実行する `{ ... }`。`break` と `continue` はそのループに効く |
@@ -92,7 +91,7 @@ eachLine!(row in "a\nb") { println(row) }
 
 | 書いたもの | エラー |
 |---|---|
-| `"3"s` | E0123: Expr[int] の場所に Literal[String] がある |
+| `"3"s` | E0123: Expr[Int] の場所に Literal[String] がある |
 | `retry!(3 time) { }` | E0123: "times" の場所に `time` がある |
 | import なしの `println(1s)` | E0124。足す行も表示する |
 
@@ -105,10 +104,36 @@ syntax(within)[T] within!(limit:Expr[Duration]) body:Block[T] : T = body
 
 `within!(3) { ... }` と書くと、このメッセージが出ます（E0127）。
 
+## 書かれたものを調べる
+
+雛形は、引数の構文の型で分岐できます。どの分岐になるかは、コンパイル時に決まります。
+
+```onion
+syntax(seconds) n:Expr[Int] "s" : Duration = select n {
+  case k is Literal[Int] when k.value < 0: error("秒は 0 以上で書きます。")
+  else: Duration::ofSeconds(n as Long)
+}
+```
+
+- case には `Literal[T]`、`Name`、構文の名前を書けます。例: `case t is seconds:`
+- `when` はリテラルの値を比べます。自分の関数は呼べません。
+- `else` は必須です。`error("...")` だけの分岐は、その使い方を拒否します（E0127）。
+
+`x.text` は、引数の元の文字列です。
+
+```onion
+syntax(expect) expect!(cond:Expr[Boolean]) : void =
+  if !cond { throw new AssertionError("failed: " + cond.text) }
+```
+
+`expect!(xs.size == 3)` が失敗すると、"failed: xs.size == 3" と出ます。
+
 ## import
 
 - `import syntax { timing.seconds }` は 1 つだけ、`timing.*` はすべての構文を持ち込みます。
 - この行は `import { ... }` の後ろに書きます。
+- モジュール `a.b` は、次の順に探します。一緒にコンパイルするファイル、import するファイルの隣の `a/b.on` か `b.on`、クラスパス。
+- コンパイル済みのモジュールは構文の定義も持っています。jar やプロジェクトの依存でも同じように使えます。
 - 定義したファイルの中では、その構文を使えません。
 - 2 つのモジュールが同じ形を持つときは、使った場所でエラーです（E0125）。名前を挙げた import は `.*` より優先されます。
 
@@ -121,9 +146,10 @@ syntax(within)[T] within!(limit:Expr[Duration]) body:Block[T] : T = body
 - 雛形では `return`、`this`、`super`、ループのラベルを使えません。
 - 雛形にブロックの名前を書けるのは 1 回です。繰り返すにはループに入れます。
 - 雛形が使えるのは public なメンバーだけです。`internal` なクラスも使えません。雛形はほかのモジュールの中で動くためです。
+- 雛形は、自分のファイルのトップレベルの `val` と `var` を読めません。関数は呼べます。
+- `Name` と `Type` は `名前!( ... )` の中でだけ使えます。
 
-## プレビューの制限
+## エディタ
 
-- `onion main.on` は 1 ファイルだけをコンパイルするので、`timing.on` が見えません。`onionc` かプロジェクトを使ってください。
-- jar はまだ構文の定義を運びません。
-- 雛形は、渡されたコードの中身を調べられません。
+言語サーバーは、ホバーでパターンを表示し、使った場所から定義へ移動できます。
+import した構文の形と、その中の単語も補完します。構文そのものの名前は変更できません。

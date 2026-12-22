@@ -46,9 +46,26 @@ final class LspNavigator(val host: LspProjectHost, val projects: LspProjectValid
                             uris: Map[String, String]): LspSnapshot {
     val before: LspSnapshot? = snapshots.get(key)
     if before != null && before!!.describes(units, jars) { return before }
-    val fresh = new LspSnapshot(units, jars, LspIndex::of(CompilerConfig::forEditor(jars), units, texts), uris)
+    val index = LspIndex::of(CompilerConfig::forEditor(jars), units, texts)
+    if index != null {
+      foreach words in index.files() {
+        if !uris.containsKey(words.source()) { uris.put(words.source(), Path::of(words.source()).toUri().toString()) }
+      }
+    }
+    val fresh = new LspSnapshot(units, jars, index, uris)
     snapshots.put(key, fresh)
     return fresh
+  }
+
+  /** Whether the files that `import syntax` brought in still are what was read. */
+  static def unchangedBeside(index: LspIndex, name: String): Boolean {
+    foreach words in index.files() {
+      if words.source() != name {
+        val now = LspIndex::beside(words.source())
+        if now == null || now.text() != words.text() { return false }
+      }
+    }
+    return true
   }
 
   def script(document: OpenDocument, jars: List[String]): LspSnapshot? {
@@ -56,7 +73,7 @@ final class LspNavigator(val host: LspProjectHost, val projects: LspProjectValid
     val before: LspSnapshot? = snapshots.get(document.uri())
     if before != null && before!!.index() != null {
       val words = before!!.index()!!.words(name)
-      if words != null && words!!.text() == document.content() && before!!.classpath() == jars { return before }
+      if words != null && words!!.text() == document.content() && before!!.classpath() == jars && unchangedBeside(before!!.index() as LspIndex, name) { return before }
     }
     val unit = parsed(name, document.content())
     if unit == null { return null }
@@ -219,6 +236,15 @@ public:
   /** The declaration, the inferred type of a variable, and the documentation comment. */
   static def hover(symbol: LspSymbol): String {
     val out = new StringBuilder()
+    if symbol.id().startsWith("S:") {
+      out.append("**Syntax**: `").append(symbol.spelled()).append("`\n\n```onion\n").append(symbol.about()).append("\n```")
+      if !symbol.declarations().isEmpty() {
+        val place = symbol.declarations()[0]
+        val written = place.words().commentAbove(place.named().line())
+        if written != null { out.append("\n\n").append(written) }
+      }
+      return out.toString()
+    }
     out.append("**").append(kindName(symbol.sort())).append("**: `").append(symbol.spelled()).append("`")
     var shown = symbol.about()
     var comment: String? = null

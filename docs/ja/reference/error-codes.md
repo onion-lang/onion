@@ -1690,7 +1690,7 @@ enum Event {
 ```onion
 import syntax { timing.* }
 
-val a = "3"s                 // E0123: Expr[int] の場所に Literal[String] がある
+val a = "3"s                 // E0123: Expr[Int] の場所に Literal[String] がある
 retry!(3 time) { poll() }    // E0123: "times" の場所に `time` がある
 ```
 

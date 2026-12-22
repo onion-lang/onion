@@ -97,9 +97,6 @@ final class OnionSyntaxResolution {
   val cyclic: HashSet[AST.SyntaxDefinition] = new HashSet[AST.SyntaxDefinition]()
   val cycles: ArrayList[CompileError] = new ArrayList[CompileError]()
 
-  static def moduleOf(unit: AST.CompilationUnit): String =
-    if unit.`module`() == null { "" } else { unit.`module`().name() }
-
   def report(scope: SyntaxScope, at: Location?, kind: SemanticError, key: String, arguments: List[Object]): void {
     val problem = RewriteSupport::error(at, "error.semantic." + key, arguments, kind.errorCode())
     errors.add(if scope.sourceFile() == null { problem } else { problem.withSourceFile(scope.sourceFile()) })
@@ -154,7 +151,11 @@ final class OnionSyntaxResolution {
     val kind = part.kind()
     if kind == "Expr" || kind == "Literal" {
       if part.typeRef() == null { bad(scope, part, "syntaxKindNeedsType", [kind]) }
+    } else if kind == "Type" {
+      if part.typeRef() == null { bad(scope, part, "syntaxKindNeedsType", [kind]) }
+      if d.callName() == null { bad(scope, part, "syntaxKindNeedsCall", [kind]) }
     } else if kind == "Name" {
+      if d.callName() == null { bad(scope, part, "syntaxKindNeedsCall", [kind]) }
       if part.typeRef() != null { bad(scope, part, "syntaxKindTakesNoType", [kind]) }
     } else if kind == "Block" || kind == "Loop" {
       bad(scope, part, "syntaxBlockInside", [part.name() as String])
@@ -207,13 +208,148 @@ final class OnionSyntaxResolution {
       }
       i += 1
     }
-    if d.template != null {
+    val written = d.rawtemplate
+    if written != null {
+      val found = new ArrayList[AST.Expression]()
+      branches(scope, d, written, found)
+      d.templates = found
+    }
+    foreach template in d.templates {
+      val topLevel = topLevelVariable(scope.unit, d, template)
+      if topLevel != null { bad(scope, topLevel, "syntaxTopLevelVariable", [topLevel.name()]) }
       val survey = new TemplateSurvey(if block == null { null } else { block.name() })
-      survey.walk(d.template, false)
+      survey.walk(template, false)
       if survey.escaping != null { bad(scope, survey.escaping as AST.Node, "syntaxTemplateEscapes", []) }
       if survey.fills > 1 { bad(scope, d, "syntaxBlockTwice", [survey.blockName as String]) }
       if survey.inLambda { bad(scope, d, "syntaxBlockInLambda", [survey.blockName as String]) }
     }
+  }
+
+  def choiceOf(d: AST.SyntaxDefinition, template: AST.Expression): SyntaxChoice? {
+    val variables = new HashSet[String]()
+    foreach part in d.partsList() { if !part.isWord() && part.kind() != "Name" && part.kind() != "Type" { variables.add(part.name() as String) } }
+    val defined = new HashSet[String]()
+    foreach g in groups.values() { if groupNamed(d, g.name) != null { defined.add(g.name) } }
+    return SyntaxChoice::of(template, variables, defined)
+  }
+
+  /** The expressions a template can become: each branch of a choice, or the template itself. */
+  def branches(scope: SyntaxScope, d: AST.SyntaxDefinition, template: AST.Expression, found: ArrayList[AST.Expression]): void {
+    val choice = choiceOf(d, template)
+    if choice == null {
+      found.add(template)
+      return
+    }
+    if choice.ordinary != null { bad(scope, choice.ordinary as AST.Node, "syntaxMixedSelect", []) }
+    if choice.otherwise == null { bad(scope, template, "syntaxSelectNeedsElse", []) }
+    foreach b in choice.branches {
+      var name: String? = null
+      foreach c in b.cases() {
+        name = c.name()
+        if c.kind() == "Literal" && c.typeName() == null { bad(scope, c.at(), "syntaxKindNeedsType", ["Literal"]) }
+        val condition = c.condition()
+        if condition != null {
+          try {
+            if c.kind() != "Literal" { throw new NotConstant() }
+            new LiteralCondition(c.name(), LiteralCondition::sample((c.typeName() ?: ""))).holds(condition)
+          } catch e: NotConstant { bad(scope, condition, "syntaxCondition", []) }
+        }
+      }
+      if SyntaxChoice::rejection(b.body()) == null {
+        branches(scope, d, if name == null { b.body() } else { choice.bound(b.body(), name) }, found)
+      }
+    }
+    val last = choice.otherwise
+    if last != null && SyntaxChoice::rejection(last) == null { branches(scope, d, last, found) }
+  }
+
+  /** The branch `use` takes, down to an ordinary expression; null when that is an `error("...")`. */
+  def chosen(use: AST.SyntaxUse, d: AST.SyntaxDefinition, template: AST.Expression, scope: SyntaxScope): AST.Expression? {
+    val choice = choiceOf(d, template)
+    if choice == null { return template }
+    var given: AST.Expression? = null
+    var i = 0
+    foreach part in d.partsList() {
+      if !part.isWord() {
+        if part.name() == choice.variable { given = use.arguments.get(i) }
+        i += 1
+      }
+    }
+    val e = given as AST.Expression
+    var taken: AST.BlockExpression? = choice.otherwise
+    var bound: AST.Expression? = null
+    var open = true
+    foreach b in choice.branches {
+      foreach c in b.cases() {
+        if open && matches(c, d, e, scope) {
+          open = false
+          taken = b.body()
+          bound = choice.bound(b.body(), c.name())
+        }
+      }
+    }
+    val block = taken
+    if block == null { return null }
+    val message = SyntaxChoice::rejection(block)
+    if message != null {
+      report(scope, e.location(), SemanticError::SYNTAX_REJECTED, "syntaxRejected", [message, d.qualifiedName()])
+      return null
+    }
+    return chosen(use, d, bound ?: block, scope)
+  }
+
+  def matches(c: SyntaxCase, d: AST.SyntaxDefinition, e: AST.Expression, scope: SyntaxScope): Boolean {
+    if c.kind() == "Name" { return e is AST.Id }
+    if c.kind() != "Literal" { return isUseOf(d, c.kind(), e, scope) }
+    if literalType(e) != c.typeName() { return false }
+    val condition = c.condition()
+    if condition == null { return true }
+    try {
+      return new LiteralCondition(c.name(), LiteralCondition::literal(e) as Object).holds(condition)
+    } catch x: NotConstant { return false }
+  }
+
+  def isUseOf(d: AST.SyntaxDefinition, kind: String, e: AST.Expression, scope: SyntaxScope): Boolean {
+    if !(e is AST.SyntaxUse) { return false }
+    val use = e as AST.SyntaxUse
+    val wanted = groupNamed(d, kind)
+    foreach g in scope.withForm(use.callName(), use.word()) { if g === wanted { return true } }
+    return false
+  }
+
+  /** A top-level `val` or `var` the template reads: it is only set when its own file's script runs. */
+  def topLevelVariable(unit: AST.CompilationUnit, d: AST.SyntaxDefinition, template: AST.Expression): AST.Id? {
+    val names = new HashSet[String]()
+    foreach top in unit.toplevelsList() {
+      if top is AST.GlobalVariableDeclaration { names.add((top as AST.GlobalVariableDeclaration).name()) }
+      if top is AST.LocalVariableDeclaration { names.add((top as AST.LocalVariableDeclaration).name()) }
+    }
+    foreach part in d.partsList() { if !part.isWord() { names.remove(part.name() as String) } }
+    if d.trailing() != null { names.remove((d.trailing() as AST.SyntaxPart).name() as String) }
+    if names.isEmpty() { return null }
+    withoutLocals(template, names)
+    return firstNamed(template, names)
+  }
+
+  static def withoutLocals(value: Object?, names: HashSet[String]): void {
+    if value == null || value is String { return }
+    if value is AST.LocalVariableDeclaration { names.remove((value as AST.LocalVariableDeclaration).name()) }
+    if value is AST.Argument { names.remove((value as AST.Argument).name()) }
+    val parts = AST::parts(value)
+    if parts != null { foreach part in parts { withoutLocals(part, names) } }
+  }
+
+  static def firstNamed(value: Object?, names: HashSet[String]): AST.Id? {
+    if value == null || value is String { return null }
+    if value is AST.Id && names.contains((value as AST.Id).name()) { return value as AST.Id }
+    val parts = AST::parts(value)
+    if parts != null {
+      foreach part in parts {
+        val found = firstNamed(part, names)
+        if found != null { return found }
+      }
+    }
+    return null
   }
 
   // ------------------------------------------------------------------ imports
@@ -277,24 +413,14 @@ final class OnionSyntaxResolution {
     }
   }
 
-  static def typeName(ty: AST.TypeNode): String {
-    val text = ty.desc().toString()
-    return if ty.desc() is AST.PrimitiveType { text.substring(0, 1).toUpperCase() + text.substring(1) }
-      else if text == "java.lang.String" { "String" } else { text }
-  }
-
   def fits(d: AST.SyntaxDefinition, part: AST.SyntaxPart, e: AST.Expression, scope: SyntaxScope): Boolean {
     select part.kind() {
       case "Expr", "Name": return true
+      case "Type": return e is AST.ClassLiteral
       case "Literal":
         val ty = part.typeRef()
         return ty != null && literalType(e) == typeName(ty)
-      else:
-        if !(e is AST.SyntaxUse) { return false }
-        val use = e as AST.SyntaxUse
-        val wanted = groupNamed(d, part.kind())
-        foreach g in scope.withForm(use.callName(), use.word()) { if g === wanted { return true } }
-        return false
+      else: return isUseOf(d, part.kind(), e, scope)
     }
   }
 
@@ -336,6 +462,7 @@ final class OnionSyntaxResolution {
   /** Reads `use` by `d`; the mismatch, or null when it fits (the arguments are then set). */
   def attempt(use: AST.SyntaxUse, d: AST.SyntaxDefinition, scope: SyntaxScope): SyntaxMismatch? {
     var arguments = use.arguments
+    var texts = use.texts
     val reader = use.reader()
     if reader != null {
       val read = reader.arguments(d.partsList(), scope.words)
@@ -344,6 +471,7 @@ final class OnionSyntaxResolution {
         return new SyntaxMismatch(d, reader.unfitAt(), if part == null { null } else { part.shown() }, reader.unfitFound(), true)
       }
       arguments = read
+      texts = reader.texts()
     }
     var i = 0
     foreach part in d.partsList() {
@@ -359,10 +487,14 @@ final class OnionSyntaxResolution {
       return new SyntaxMismatch(d, (use.block as AST.BlockExpression).location(), null, "{", true)
     }
     use.arguments = arguments
+    use.texts = texts
     return null
   }
 
   def resolveUse(use: AST.SyntaxUse, scope: SyntaxScope): void {
+    // An editor resolves the same tree again after another file changed.
+    use.definition = null
+    use.template = null
     val found = scope.withForm(use.callName(), use.word())
     if found.isEmpty() {
       notFound(use, scope)
@@ -415,7 +547,8 @@ final class OnionSyntaxResolution {
     }
     val reader = d.reader()
     if reader != null {
-      val template = reader.template(use.location())
+      val template = chosen(use, d, reader.template(use.location()), scope)
+      if template == null { return }
       // A mistake in the template's own uses is reported once, where it is defined.
       val known = errors.size()
       expanding.add(d)
@@ -439,6 +572,19 @@ final class OnionSyntaxResolution {
 public:
   def this {}
 
+  /** For an editor: what is wrong is only counted, and the uses that fit are resolved. */
+  var tolerant: Boolean = false
+  def problems(): Int = errors.size()
+
+  static def moduleOf(unit: AST.CompilationUnit): String =
+    if unit.`module`() == null { "" } else { unit.`module`().name() }
+
+  static def typeName(ty: AST.TypeNode): String {
+    val text = ty.desc().toString()
+    return if ty.desc() is AST.PrimitiveType { text.substring(0, 1).toUpperCase() + text.substring(1) }
+      else if text == "java.lang.String" { "String" } else { text }
+  }
+
   static def describe(e: AST.Expression): String {
     val literal = literalType(e)
     if literal != null { return "Literal[" + literal + "]" }
@@ -446,6 +592,7 @@ public:
       val d = (e as AST.SyntaxUse).definition
       return if d == null { "Expr" } else { d.name() }
     }
+    if e is AST.ClassLiteral { return "Type" }
     return if e is AST.Id { "Name" } else { "Expr" }
   }
 
@@ -475,7 +622,7 @@ public:
       resolved.add(if tops.size() == unit.toplevelsList().size() { unit } else { AST::withToplevels(unit, tops) })
     }
     errors.addAll(cycles)
-    if !errors.isEmpty() { throw RewriteSupport::failure(errors) }
+    if !errors.isEmpty() && !tolerant { throw RewriteSupport::failure(errors) }
     return resolved
   }
 }

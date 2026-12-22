@@ -127,6 +127,7 @@ final class OnionFastParser conforms FastParser {
   // Syntax definitions and their uses (docs/guide/macros.md).
   var syntaxImported: Boolean      // the unit has an `import syntax`: `n s` may be a use of one
   var syntaxWords: JSet[String]?   // the words that can end an expression, once they are known
+  var headerEnd: Int               // the token after the last import
   var pinned: Location?            // where every node goes, while a template is read for a use
 
   /** A cursor position `reset` returns to. */
@@ -184,6 +185,7 @@ public:
     this.recImports = null
     this.syntaxImported = false
     this.syntaxWords = null
+    this.headerEnd = 0
     this.pinned = null
   }
 
@@ -207,6 +209,7 @@ public:
     syntaxImports(tops)
     val imports: AST.ImportClause? = if kind(1) == K::K_IMPORT { importDecl() } else { null }
     syntaxImports(tops)
+    headerEnd = pos
     while kind(1) != K::EOF {
       tops.add(topLevel())
       semicolonAfterBlock()
@@ -243,7 +246,33 @@ public:
       val t = id()
       return new AST.Id(p(t), c(t))
     }
+    if part.kind() == "Type" {
+      val t = peek(1)
+      val named = if isBasicKind(kind(1)) { boxedClassType() } else if isId(kind(1)) && kind(2) == K::DOT { dottedClassType() } else { classType() }
+      return new AST.ClassLiteral(p(t), named)
+    }
     return term()
+  }
+
+  internal def at(): Int = pos
+
+  /** The tokens from `from` up to `to` as text: comments left out, and lines joined unless `lines`. */
+  internal def textBetween(from: Int, to: Int, lines: Boolean): String {
+    val sb = new StringBuilder()
+    var before: Token? = null
+    for var i: Int = from; i < to; i++ {
+      val t = rawAt(i)
+      if t.kind != K::EOL && t.kind != K::EOF {
+        val b = before
+        if b != null {
+          if !sameLine(b, t) { sb.append(if lines { "\n" } else { " " }) }
+          else if !adjacent(b, t) { sb.append(" ") }
+        }
+        sb.append(t.image)
+        before = t
+      }
+    }
+    return sb.toString()
   }
 
   internal def syntaxWordFits(word: String): Boolean {
@@ -1155,6 +1184,14 @@ private:
   }
 
   def syntaxDefinition(): AST.SyntaxDefinition {
+    val from = pos
+    val definition = readSyntaxDefinition()
+    definition.header = textBetween(0, headerEnd, true)
+    definition.text = textBetween(from, pos, true)
+    return definition
+  }
+
+  def readSyntaxDefinition(): AST.SyntaxDefinition {
     val start = next()
     expect(K::LPAREN)
     val name = id()
@@ -1264,12 +1301,15 @@ private:
     return syntaxImported && !reservedAfterExpression(t.image)
   }
 
-  def syntaxWordUse(operand: AST.Expression): AST.Expression {
+  def syntaxWordUse(operand: AST.Expression, from: Int): AST.Expression {
+    val text = textBetween(from, pos, false)
     val word = next()
     needsBodyRewrite = true
     val at = if operand.location() == null { p(word) } else { operand.location().spanningTo(p(word)) }
     val use = new AST.SyntaxUse(at, null, word.image, null, null)
     use.arguments = one(operand)
+    use.texts = JList::of(text)
+    use.wordAt = p(word)
     return use
   }
 
@@ -3373,6 +3413,7 @@ private:
   static val SUFFIX_KINDS: Int[] = kinds([K::LBRACKET, K::SAFE_INDEX, K::DOT, K::SAFE_ACCESS, K::K_AS, K::PLUSPLUS, K::NOT_NULL, K::MINUSMINUS])
 
   def primarySuffix(): AST.Expression {
+    val from = pos
     var e: AST.Expression = primary()
     while suffixContinues() {
       eols()
@@ -3408,7 +3449,7 @@ private:
         noteAssigned(e)
         e = new AST.PostDecrement(p(t), e)
       } else if k == K::ID {
-        e = syntaxWordUse(e)
+        e = syntaxWordUse(e, from)
       } else {
         recordExpectedAll(SUFFIX_KINDS)
         throw fail()
@@ -4372,6 +4413,7 @@ final class DeferredSyntax(val parser: OnionFastParser, val from: Int) conforms 
   var wrong: AST.SyntaxPart? = null
   var wrongAt: Location = new Location(1, 1)
   var found: String = ""
+  var written: JList[String] = new ArrayList[String]()
 
   def stopAt(part: AST.SyntaxPart?): JList[AST.Expression]? {
     wrong = part
@@ -4384,13 +4426,16 @@ public:
   def arguments(parts: JList[AST.SyntaxPart], words: JSet[String]): JList[AST.Expression]? {
     parser.rewind(from, words, null)
     val read = new ArrayList[AST.Expression]()
+    written = new ArrayList[String]()
     foreach part in parts {
       if part.isWord() {
         if !parser.syntaxWordFits(part.word() as String) { return stopAt(part) }
       } else {
         if parser.atClose() { return stopAt(part) }
         try {
+          val start = parser.at()
           read.add(parser.syntaxArgument(part))
+          written.add(parser.textBetween(start, parser.at(), false))
         } catch e: OnionParser.Fail {
           return stopAt(part)
         }
@@ -4402,5 +4447,6 @@ public:
   def unfit(): AST.SyntaxPart? = wrong
   def unfitAt(): Location = wrongAt
   def unfitFound(): String = found
+  def texts(): JList[String] = written
   def template(at: Location?): AST.Expression = parser.templateAt(from, at)
 }

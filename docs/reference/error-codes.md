@@ -1707,7 +1707,7 @@ The parts of a use have the wrong syntactic type or the wrong shape.
 ```onion
 import syntax { timing.* }
 
-val a = "3"s                 // E0123: expected Expr[int] here, but this is Literal[String]
+val a = "3"s                 // E0123: expected Expr[Int] here, but this is Literal[String]
 retry!(3 time) { poll() }    // E0123: expected "times" here, but this is `time`
 ```
 

@@ -159,6 +159,7 @@ final class LspRenaming(val snapshots: List[LspSnapshot], val symbol: LspSymbol,
 public:
   /** Whether the symbol can be renamed at all; throws the reason when not. */
   static def allowed(index: LspIndex, symbol: LspSymbol): void {
+    if symbol.root().id().startsWith("S:") { throw refuse("a syntax cannot be renamed: its name also stands in its pattern") }
     foreach each in index.family(symbol) {
       if each.declarations().isEmpty() { throw refuse("'" + each.spelled() + "' is declared in a library") }
       if index.overridesLibrary(each) { throw refuse("'" + each.spelled() + "' overrides a method of a library") }

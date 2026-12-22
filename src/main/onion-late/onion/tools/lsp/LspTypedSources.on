@@ -83,8 +83,11 @@ public:
   /** Null when the units cannot be typed at all. */
   static def typed(config: CompilerConfig, units: List[AST.CompilationUnit]): LspTypedSources? {
     var rewritten: List[AST.CompilationUnit]? = null
+    var misfits = 0
     try {
-      rewritten = RewritingPhase::rewrite(config, units)
+      val editor = RewritingPhase::rewriteForEditor(config, units)
+      rewritten = editor.units()
+      misfits = editor.problems()
     } catch e: CompilationException {
       return null
     }
@@ -99,6 +102,7 @@ public:
       // A pass over half-typed code must not take the answer down with it.
       result.errors = 1
     }
+    result.errors += misfits
     return result
   }
 

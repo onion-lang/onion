@@ -1116,8 +1116,16 @@ public:
     /** As an error message names it: `"times"`, `Expr[Int]`, `seconds`. */
     def shown(): String {
       if word != null { return "\"" + word + "\"" }
-      return if typeRef == null { kind } else { kind + "[" + typeRef.desc() + "]" }
+      return if typeRef == null { kind } else { kind + "[" + written(typeRef.desc()) + "]" }
     }
+    /** A type as a source spells it: `Int`, not the `int` of the class file. */
+    static def written(desc: TypeDescriptor): String {
+      val m = PRIMITIVE.matcher(desc.toString())
+      val out = new StringBuilder()
+      while m.find() { m.appendReplacement(out, m.group().substring(0, 1).toUpperCase() + m.group().substring(1)) }
+      return m.appendTail(out).toString()
+    }
+    static val PRIMITIVE: java.util.regex.Pattern = java.util.regex.Pattern::compile("(?<![\\w.])(int|long|short|byte|char|boolean|float|double)(?![\\w.])")
   }
 
   /** Reads tokens the parser set aside, once the pattern to read them by is known. */
@@ -1128,6 +1136,8 @@ public:
     def unfit(): SyntaxPart?
     def unfitAt(): Location
     def unfitFound(): String
+    /** The source text of each argument the last `arguments` read. */
+    def texts(): List[String]
     /** A fresh copy of a template, every node placed at `at` when it is given. */
     def template(at: Location?): Expression
   }
@@ -1140,8 +1150,11 @@ public:
       val rawcall: String?, val rawparts: List[SyntaxPart], val rawtrailing: SyntaxPart?, val rawbinders: List[Argument],
       val rawresult: TypeNode, val rawmessage: String?, val rawtemplate: Expression?, val rawreader: SyntaxReader?) conforms Toplevel {
   public:
-    /** The template as the definition's own check types it; rewriting replaces it. */
-    var template: Expression? = rawtemplate
+    /** What the definition's own check types: the template, or each branch of its choice. */
+    var templates: List[Expression] = if rawtemplate == null { Collections::emptyList[Expression]() } else { Collections::singletonList(rawtemplate) }
+    /** The text of the file up to its last import, and of the definition: what a compiled module carries. */
+    var header: String = ""
+    var text: String = ""
     var moduleName: String = ""
     var sourceFile: String = ""
     /** The definition behind each kind that is a syntax's name; its result type is the variable's. */
@@ -1168,7 +1181,7 @@ public:
       if rawcall == null { return text }
       return rawcall + "!(" + text + ")" + (if rawtrailing == null { "" } else { " " + rawtrailing.shown() })
     }
-    def components(): Object[] = AST::values(location(), typeParametersList(), partsList(), bindersList(), result(), template)
+    def components(): Object[] = AST::values(location(), typeParametersList(), partsList(), bindersList(), result(), templates)
     def declaredName(): String? = rawname
   }
 
@@ -1180,8 +1193,12 @@ public:
       val rawreader: SyntaxReader?) conforms Expression {
   public:
     var definition: SyntaxDefinition? = null
+    /** Where the `s` of `1s` stands. */
+    var wordAt: Location? = null
     /** One expression for each named part of the definition's pattern, in its order. */
     var arguments: List[Expression] = Collections::emptyList[Expression]()
+    /** The source text of each argument, for `variable.text` in the template. */
+    var texts: List[String] = Collections::emptyList[String]()
     var block: BlockExpression? = rawblock
     var template: Expression? = null
     def location(): Location = rawlocation

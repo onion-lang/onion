@@ -99,6 +99,7 @@ public:
 class Typing {
   val config: CompilerConfig
   val initial: TypeParamScope = new TypeParamScope()
+  val syntaxes: onion.compiler.typing.OnionSyntaxTyping = new onion.compiler.typing.OnionSyntaxTyping(this)
   val global: TypingGlobalState
   val state: TypingSession
   val diagnostics: TypingDiagnostics
@@ -241,6 +242,7 @@ public:
   }
 
   def session(): TypingSession = state
+  def syntaxTyping(): onion.compiler.typing.OnionSyntaxTyping = syntaxes
   def emptyTypeParams(): TypeParamScope = initial
   def traitInstances(): Map[InstanceKey, String] = instances
   def loweredInstanceNames(): Set[String] = lowered

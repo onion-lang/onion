@@ -801,6 +801,13 @@ public:
 
   def typeMethodCallOnObject(node: AST.MethodCall, target: TypedAST.Term, targetType: TypedAST.ObjectType, params0: TypedAST.Term[],
                              context: LocalContext, expected: TypedAST.Type): TypedAST.Term {
+    val hidden = OnionSyntaxTyping::hiddenFrom(host.definition(), targetType)
+    // `new Q()` has said so already.
+    if hidden != null && !(node.target() is AST.NewObject) {
+      host.report(SemanticError::CLASS_NOT_ACCESSIBLE, node, [hidden, host.definition()].toArray())
+      val none: TypedAST.Term? = null
+      return none as TypedAST.Term
+    }
     // Two extension `name`s with one erasure are E0084 already; the call's own resolution errors
     // would repeat it (#2475), but an error inside a lambda argument stays (#2550).
     if host.hasErasureTwinExtension(targetType, node.name(), target) {

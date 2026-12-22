@@ -1700,6 +1700,65 @@ enum Event {
 Fix: write `shape doc = json`. For an enum of plain constants, read a `String` and use
 `Color::valueOf(name)`. Rename a field called `type`.
 
+### `E0123` — Use does not match the syntax
+
+The parts of a use have the wrong syntactic type or the wrong shape.
+
+```onion
+import syntax { timing.* }
+
+val a = "3"s                 // E0123: expected Expr[int] here, but this is Literal[String]
+retry!(3 time) { poll() }    // E0123: expected "times" here, but this is `time`
+```
+
+Fix: write the form the message shows. See [Macros](../guide/macros.md).
+
+### `E0124` — Syntax not imported
+
+A use such as `1s` or `retry!(...)` has no imported syntax, or stands in the file that defines it.
+
+```onion
+println(1s)
+// E0124: `s` is not imported. Add this line after `module`: import syntax { timing.seconds }
+```
+
+Fix: add the `import syntax` line. Define a syntax in another file than its uses.
+
+### `E0125` — Wrong `import syntax`
+
+An `import syntax` names a module or a syntax that does not exist, or two imports give the same form.
+
+```onion
+import syntax { timing.*; other.* }
+
+val t = 1s    // E0125: `s` could be timing.seconds or other.sec
+```
+
+Fix: import one of them by name. An import by name wins over `.*`.
+
+### `E0126` — Syntax definition that cannot work
+
+The pattern cannot be read, or the template would act on the code around a use.
+
+```onion
+module lib
+
+syntax(days) n:Expr[Int] "d" : Int = n                 // E0126: `3d` is already a Double
+syntax(now)[T] now!() body:Block[T] : T = { return body }  // E0126: a template cannot use `return`
+```
+
+Fix: follow the message. [Macros](../guide/macros.md#rules-for-a-definition) lists the rules.
+
+### `E0127` — Use rejected by the syntax
+
+The definition refuses this use with its own message, written as `error("...")`.
+
+```onion
+within!(3) { poll() }    // E0127: write 3s or 500ms (from syntax timing.within)
+```
+
+Fix: do what the message says.
+
 ### `E0099` — Homogeneous enum with type parameters
 
 A homogeneous enum (no `case` cases) declares type parameters. A homogeneous
@@ -2287,6 +2346,11 @@ up; see [Warnings](#warnings) above for the `W` codes.
 | `E0120` | annotation …: unknown target, unknown retention, a component type, or a default that is not allowed |
 | `E0121` | enum … has `case` cases, so its body can declare only methods |
 | `E0122` | enum … can only have a json shape |
+| `E0123` | expected … here, but this is …. The form is: … |
+| `E0124` | … is not imported; add `import syntax { … }` |
+| `E0125` | no such syntax to import, or … could be … or … |
+| `E0126` | syntax definition: the pattern or the template cannot work |
+| `E0127` | the message a syntax definition gives with `error("...")` |
 
 ## See also
 

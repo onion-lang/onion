@@ -1683,6 +1683,66 @@ enum Event {
 対処: `shape doc = json` と書いてください。定数だけの enum は `String` として読み、
 `Color::valueOf(name)` で変換してください。`type` というフィールドは名前を変えてください。
 
+### `E0123` — 使い方が構文の形に合わない
+
+使った部品の「構文の型」か、並べ方が合っていません。
+
+```onion
+import syntax { timing.* }
+
+val a = "3"s                 // E0123: Expr[int] の場所に Literal[String] がある
+retry!(3 time) { poll() }    // E0123: "times" の場所に `time` がある
+```
+
+対処: メッセージに出ている形で書いてください。[マクロ](../guide/macros.md)を参照してください。
+
+### `E0124` — 構文が import されていない
+
+`1s` や `retry!(...)` に当たる構文が import されていません。定義したファイルの中で使った場合も
+このエラーです。
+
+```onion
+println(1s)
+// E0124: `s` is not imported. Add this line after `module`: import syntax { timing.seconds }
+```
+
+対処: `import syntax` の行を足してください。構文は、使うファイルとは別のファイルで定義してください。
+
+### `E0125` — `import syntax` の誤り
+
+存在しないモジュールや構文を挙げています。または、2 つの import が同じ形の構文を持ち込んでいます。
+
+```onion
+import syntax { timing.*; other.* }
+
+val t = 1s    // E0125: timing.seconds と other.sec のどちらか決まらない
+```
+
+対処: どちらかを名前で import してください。名前を挙げた import は `.*` より優先されます。
+
+### `E0126` — 成り立たない構文定義
+
+パターンが読めないか、雛形が使用箇所の周りのコードに影響してしまいます。
+
+```onion
+module lib
+
+syntax(days) n:Expr[Int] "d" : Int = n                 // E0126: `3d` はすでに Double
+syntax(now)[T] now!() body:Block[T] : T = { return body }  // E0126: 雛形で `return` は使えない
+```
+
+対処: メッセージに従ってください。規則は[マクロ](../guide/macros.md#定義の規則)にあります。
+
+### `E0127` — 構文が拒否した使い方
+
+定義が `error("...")` と書いて、この使い方を独自のメッセージで断っています。
+
+```onion
+within!(3) { poll() }    // E0127: 3s や 500ms のように書きます (from syntax timing.within)
+```
+
+対処: メッセージのとおりに直してください。
+
 ### `E0099` — 型パラメータを持つ通常の enum
 
 `case` ケースを持たない通常の enum が型パラメータを宣言しています。通常の
@@ -2259,6 +2319,11 @@ Test.on:2:10: Syntax error. Encountered "{", but expecting ";"
 | `E0120` | annotation …: unknown target, unknown retention, a component type, or a default that is not allowed |
 | `E0121` | enum … has `case` cases, so its body can declare only methods |
 | `E0122` | enum … can only have a json shape |
+| `E0123` | expected … here, but this is …. The form is: … |
+| `E0124` | … is not imported; add `import syntax { … }` |
+| `E0125` | no such syntax to import, or … could be … or … |
+| `E0126` | syntax definition: the pattern or the template cannot work |
+| `E0127` | the message a syntax definition gives with `error("...")` |
 
 ## 関連項目
 

@@ -1,0 +1,484 @@
+module onion.compiler.rewrite
+
+import {
+  java.util.ArrayList
+  java.util.HashMap
+  java.util.HashSet
+  java.util.LinkedHashMap
+  java.util.List
+  java.util.Map
+  java.util.Set
+  onion.compiler.AST
+  onion.compiler.CompileError
+  onion.compiler.Location
+  onion.compiler.SemanticError
+  onion.compiler.parser.OnionScanner
+  onion.compiler.parser.TokenKinds as K
+}
+
+/** The definitions one `syntax(name)` has in one module: its alternatives, tried in order. */
+final class SyntaxGroup(val moduleName: String, val name: String) {
+public:
+  val alternatives: ArrayList[AST.SyntaxDefinition] = new ArrayList[AST.SyntaxDefinition]()
+  def qualified(): String = if moduleName.isEmpty() { name } else { moduleName + "." + name }
+  def hasForm(call: String?, word: String?): Boolean {
+    foreach d in alternatives {
+      if call != null && d.callName() == call { return true }
+      if word != null && d.callName() == null && d.word() == word { return true }
+    }
+    return false
+  }
+}
+
+/** What one file may use: the groups it imports by name, and those a `.*` brings in. */
+final class SyntaxScope(val unit: AST.CompilationUnit) {
+public:
+  val named: LinkedHashMap[String, SyntaxGroup] = new LinkedHashMap[String, SyntaxGroup]()
+  val onDemand: LinkedHashMap[String, SyntaxGroup] = new LinkedHashMap[String, SyntaxGroup]()
+  val words: HashSet[String] = new HashSet[String]()
+
+  def sourceFile(): String = unit.sourceFile()
+  def add(group: SyntaxGroup, byName: Boolean): void {
+    if byName { named.put(group.qualified(), group) } else { onDemand.put(group.qualified(), group) }
+    foreach d in group.alternatives { if d.callName() == null { words.add(d.word()) } }
+  }
+  /** The groups with that form. An import by name wins over a `.*`. */
+  def withForm(call: String?, word: String?): List[SyntaxGroup] {
+    val found = new ArrayList[SyntaxGroup]()
+    foreach g in named.values() { if g.hasForm(call, word) { found.add(g) } }
+    if !found.isEmpty() { return found }
+    foreach g in onDemand.values() { if g.hasForm(call, word) { found.add(g) } }
+    return found
+  }
+}
+
+/** The names a template uses in ways the caller's code could not survive. */
+final class TemplateSurvey(val blockName: String?) {
+public:
+  var fills: Int = 0
+  var inLambda: Boolean = false
+  /** A `return`, a label or a `this`: it would act on the caller's method or object. */
+  var escaping: AST.Node? = null
+
+  def walk(value: Object?, lambda: Boolean): void {
+    if value == null || value is String || value is Location { return }
+    if value is AST.Id && blockName != null && (value as AST.Id).name() == blockName {
+      fills += 1
+      if lambda { inLambda = true }
+    }
+    if escaping == null {
+      if (value is AST.ReturnExpression && !lambda) || value is AST.LabeledLoop || value is AST.CurrentInstance || value is AST.SuperMethodCall {
+        escaping = value as AST.Node
+      }
+    }
+    val inside = lambda || value is AST.ClosureExpression
+    val parts = AST::parts(value)
+    if parts != null { foreach part in parts { walk(part, inside) } }
+  }
+}
+
+/**
+ * Finds the definition behind each use of a syntax, and reads the use by its pattern.
+ *
+ *   1. every `syntax(name) ...` of every file is registered under `module.name` and checked;
+ *   2. each file's `import syntax` clauses give the forms it may write;
+ *   3. each `name!( ... )` and `1s` takes the first alternative that its words and syntactic
+ *      types fit, and gets a copy of that template placed at the use.
+ *
+ * What does not fit is an error here, at what was written, before anything is expanded. Typing
+ * then checks `Expr[T]` and `Block[T]` against the types.
+ */
+final class OnionSyntaxResolution {
+  val groups: LinkedHashMap[String, SyntaxGroup] = new LinkedHashMap[String, SyntaxGroup]()
+  val scopes: java.util.IdentityHashMap[AST.SyntaxDefinition, SyntaxScope] = new java.util.IdentityHashMap[AST.SyntaxDefinition, SyntaxScope]()
+  val errors: ArrayList[CompileError] = new ArrayList[CompileError]()
+  // The definitions whose templates are being read now, and those found to reach themselves.
+  val expanding: ArrayList[AST.SyntaxDefinition] = new ArrayList[AST.SyntaxDefinition]()
+  val cyclic: HashSet[AST.SyntaxDefinition] = new HashSet[AST.SyntaxDefinition]()
+  val cycles: ArrayList[CompileError] = new ArrayList[CompileError]()
+
+  static def moduleOf(unit: AST.CompilationUnit): String =
+    if unit.`module`() == null { "" } else { unit.`module`().name() }
+
+  def report(scope: SyntaxScope, at: Location?, kind: SemanticError, key: String, arguments: List[Object]): void {
+    val problem = RewriteSupport::error(at, "error.semantic." + key, arguments, kind.errorCode())
+    errors.add(if scope.sourceFile() == null { problem } else { problem.withSourceFile(scope.sourceFile()) })
+  }
+
+  // ------------------------------------------------------------------ definitions
+
+  def register(unit: AST.CompilationUnit): void {
+    val moduleName = moduleOf(unit)
+    foreach top in unit.toplevelsList() {
+      if top is AST.SyntaxDefinition {
+        val d = top as AST.SyntaxDefinition
+        d.moduleName = moduleName
+        if unit.sourceFile() != null { d.sourceFile = unit.sourceFile() }
+        val key = d.qualifiedName()
+        if !groups.containsKey(key) { groups.put(key, new SyntaxGroup(moduleName, d.name())) }
+        groups.get(key).alternatives.add(d)
+      }
+    }
+  }
+
+  def bad(scope: SyntaxScope, at: AST.Node, key: String, arguments: List[Object]): void =
+    report(scope, at.location(), SemanticError::SYNTAX_DEFINITION, key, arguments)
+
+  /** `s` is a word: one identifier that a number can be followed by without becoming part of it. */
+  static def endsAnExpression(word: String): Boolean {
+    val scanner = new OnionScanner("1" + word, "")
+    val number = scanner.nextToken(1)
+    val name = scanner.nextToken(1)
+    return number.image == "1" && name.kind == K::ID && name.image == word && scanner.nextToken(1).kind == K::EOF &&
+      !["when", "requires", "ensures", "invariant", "history", "conforms", "from", "law", "example", "shape", "is"].contains(word)
+  }
+
+  static def isOneToken(word: String): Boolean {
+    if word.isEmpty() || word.trim() != word || ["(", ")", "[", "]", "{", "}", ";"].contains(word) { return false }
+    val scanner = new OnionScanner(word, "")
+    val first = scanner.nextToken(1)
+    return first.kind != K::EOF && first.image == word && scanner.nextToken(1).kind == K::EOF
+  }
+
+  /** The syntax a part's kind names, seen from the file that defines the pattern. */
+  def groupNamed(d: AST.SyntaxDefinition, kindName: String): SyntaxGroup? {
+    val own = groups.get(if d.moduleName.isEmpty() { kindName } else { d.moduleName + "." + kindName })
+    if own != null { return own }
+    val scope = scopes.get(d)
+    foreach g in scope.named.values() { if g.name == kindName { return g } }
+    foreach g in scope.onDemand.values() { if g.name == kindName { return g } }
+    return null
+  }
+
+  def checkPart(scope: SyntaxScope, d: AST.SyntaxDefinition, part: AST.SyntaxPart): void {
+    val kind = part.kind()
+    if kind == "Expr" || kind == "Literal" {
+      if part.typeRef() == null { bad(scope, part, "syntaxKindNeedsType", [kind]) }
+    } else if kind == "Name" {
+      if part.typeRef() != null { bad(scope, part, "syntaxKindTakesNoType", [kind]) }
+    } else if kind == "Block" || kind == "Loop" {
+      bad(scope, part, "syntaxBlockInside", [part.name() as String])
+    } else if groupNamed(d, kind) == null {
+      bad(scope, part, "syntaxUnknownKind", [kind])
+    } else if part.typeRef() != null {
+      bad(scope, part, "syntaxKindTakesNoType", [kind])
+    } else {
+      foreach other in (groupNamed(d, kind) as SyntaxGroup).alternatives {
+        if other.message() == null && !d.kinds.containsKey(kind) { d.kinds.put(kind, other) }
+      }
+    }
+  }
+
+  def checkDefinition(scope: SyntaxScope, d: AST.SyntaxDefinition): void {
+    val names = new HashSet[String]()
+    val binderNames = new HashSet[String]()
+    val nameParts = new HashSet[String]()
+    val variables = new ArrayList[AST.SyntaxPart]()
+    foreach part in d.partsList() { if !part.isWord() { variables.add(part) } }
+    foreach part in variables {
+      checkPart(scope, d, part)
+      if part.kind() == "Name" { nameParts.add(part.name() as String) }
+    }
+    val block = d.trailing()
+    if block != null {
+      variables.add(block)
+      if block.kind() != "Block" && block.kind() != "Loop" { bad(scope, block, "syntaxTrailingKind", [block.shown()]) }
+      else if block.typeRef() == null { bad(scope, block, "syntaxKindNeedsType", [block.kind()]) }
+    }
+    foreach part in variables {
+      if !names.add(part.name() as String) { bad(scope, part, "syntaxDuplicateVariable", [part.name() as String]) }
+    }
+    foreach b in d.bindersList() {
+      if !nameParts.contains(b.name()) || !binderNames.add(b.name()) { bad(scope, b, "syntaxBinderNotName", [b.name()]) }
+    }
+    foreach part in variables {
+      if part.kind() == "Name" && !binderNames.contains(part.name() as String) { bad(scope, part, "syntaxNameNotBound", [part.name() as String]) }
+    }
+    var i = 0
+    while i < d.partsList().size() {
+      val part = d.partsList().get(i)
+      if part.isWord() {
+        val word = part.word() as String
+        if d.callName() == null {
+          if !endsAnExpression(word) { bad(scope, part, "syntaxWordTaken", [word]) }
+        } else if !isOneToken(word) { bad(scope, part, "syntaxWordNotToken", [word]) }
+      } else if part.kind() != "Name" && i + 1 < d.partsList().size() && !d.partsList().get(i + 1).isWord() {
+        bad(scope, d.partsList().get(i + 1), "syntaxNeedsWordBetween", [part.name() as String, d.partsList().get(i + 1).name() as String])
+      }
+      i += 1
+    }
+    if d.template != null {
+      val survey = new TemplateSurvey(if block == null { null } else { block.name() })
+      survey.walk(d.template, false)
+      if survey.escaping != null { bad(scope, survey.escaping as AST.Node, "syntaxTemplateEscapes", []) }
+      if survey.fills > 1 { bad(scope, d, "syntaxBlockTwice", [survey.blockName as String]) }
+      if survey.inLambda { bad(scope, d, "syntaxBlockInLambda", [survey.blockName as String]) }
+    }
+  }
+
+  // ------------------------------------------------------------------ imports
+
+  def scopeOf(unit: AST.CompilationUnit): SyntaxScope {
+    val scope = new SyntaxScope(unit)
+    foreach top in unit.toplevelsList() {
+      if top is AST.SyntaxImport {
+        val clause = top as AST.SyntaxImport
+        foreach name in clause.namesList() {
+          if name.endsWith(".*") {
+            val moduleName = name.substring(0, name.length() - 2)
+            var any = false
+            foreach g in groups.values() {
+              if g.moduleName == moduleName {
+                scope.add(g, false)
+                any = true
+              }
+            }
+            if !any { report(scope, clause.location(), SemanticError::SYNTAX_IMPORT, "syntaxImportEmpty", [moduleName]) }
+          } else {
+            val g = groups.get(name)
+            if g != null { scope.add(g, true) } else { report(scope, clause.location(), SemanticError::SYNTAX_IMPORT, "syntaxImportUnknown", [name, knownIn(name)]) }
+          }
+        }
+      }
+    }
+    return scope
+  }
+
+  /** The names to choose from, for an import that misses: those of its module, or all there are. */
+  def knownIn(name: String): String {
+    val dot = name.lastIndexOf(".")
+    val moduleName = if dot < 0 { "" } else { name.substring(0, dot) }
+    val same = new ArrayList[String]()
+    val all = new ArrayList[String]()
+    foreach g in groups.values() {
+      all.add(g.qualified())
+      if g.moduleName == moduleName { same.add(g.qualified()) }
+    }
+    val shown = if same.isEmpty() { all } else { same }
+    return if shown.isEmpty() { "-" } else { String::join(", ", shown) }
+  }
+
+  // ------------------------------------------------------------------ uses
+
+  /** The type of a literal as `Literal[...]` names it; null when `e` is not a literal. */
+  static def literalType(e: AST.Expression): String? {
+    select e {
+      case n is AST.IntegerLiteral: return "Int"
+      case n is AST.LongLiteral: return "Long"
+      case n is AST.ShortLiteral: return "Short"
+      case n is AST.ByteLiteral: return "Byte"
+      case n is AST.DoubleLiteral: return "Double"
+      case n is AST.FloatLiteral: return "Float"
+      case n is AST.BooleanLiteral: return "Boolean"
+      case n is AST.CharacterLiteral: return "Char"
+      case n is AST.StringLiteral: return "String"
+      case n is AST.Negate: return if n.term() is AST.StringLiteral { null } else { literalType(n.term()) }
+      else: return null
+    }
+  }
+
+  static def typeName(ty: AST.TypeNode): String {
+    val text = ty.desc().toString()
+    return if ty.desc() is AST.PrimitiveType { text.substring(0, 1).toUpperCase() + text.substring(1) }
+      else if text == "java.lang.String" { "String" } else { text }
+  }
+
+  def fits(d: AST.SyntaxDefinition, part: AST.SyntaxPart, e: AST.Expression, scope: SyntaxScope): Boolean {
+    select part.kind() {
+      case "Expr", "Name": return true
+      case "Literal":
+        val ty = part.typeRef()
+        return ty != null && literalType(e) == typeName(ty)
+      else:
+        if !(e is AST.SyntaxUse) { return false }
+        val use = e as AST.SyntaxUse
+        val wanted = groupNamed(d, part.kind())
+        foreach g in scope.withForm(use.callName(), use.word()) { if g === wanted { return true } }
+        return false
+    }
+  }
+
+  /** The syntactic type of what was written, for an error message. */
+  def describe(e: AST.Expression, scope: SyntaxScope): String {
+    if e is AST.SyntaxUse {
+      val use = e as AST.SyntaxUse
+      val found = scope.withForm(use.callName(), use.word())
+      if !found.isEmpty() { return found.get(0).name }
+    }
+    return describe(e)
+  }
+
+  def notFound(use: AST.SyntaxUse, scope: SyntaxScope): void {
+    var elsewhere: SyntaxGroup? = null
+    var own = false
+    foreach g in groups.values() {
+      if g.hasForm(use.callName(), use.word()) {
+        elsewhere = g
+        foreach d in g.alternatives { if d.sourceFile == scope.sourceFile() { own = true } }
+      }
+    }
+    val form = if use.callName() == null { use.word() as String } else { use.callName() + "!" }
+    val found = elsewhere
+    if found != null && own {
+      report(scope, use.location(), SemanticError::SYNTAX_NOT_IMPORTED, "syntaxOwnFile", [form])
+    } else if found != null {
+      report(scope, use.location(), SemanticError::SYNTAX_NOT_IMPORTED, "syntaxNotImported", [form, found.qualified()])
+    } else if use.callName() != null {
+      report(scope, use.location(), SemanticError::SYNTAX_NOT_IMPORTED, "syntaxUnknownCall", [form, use.callName() as String])
+    } else {
+      report(scope, use.location(), SemanticError::SYNTAX_NOT_IMPORTED, "syntaxUnknownWord", [form])
+    }
+  }
+
+  static def before(a: Location, b: Location): Boolean =
+    a.line() < b.line() || (a.line() == b.line() && a.column() < b.column())
+
+  /** Reads `use` by `d`; the mismatch, or null when it fits (the arguments are then set). */
+  def attempt(use: AST.SyntaxUse, d: AST.SyntaxDefinition, scope: SyntaxScope): SyntaxMismatch? {
+    var arguments = use.arguments
+    val reader = use.reader()
+    if reader != null {
+      val read = reader.arguments(d.partsList(), scope.words)
+      if read == null {
+        val part = reader.unfit()
+        return new SyntaxMismatch(d, reader.unfitAt(), if part == null { null } else { part.shown() }, reader.unfitFound(), true)
+      }
+      arguments = read
+    }
+    var i = 0
+    foreach part in d.partsList() {
+      if !part.isWord() {
+        val e = arguments.get(i)
+        i += 1
+        if !fits(d, part, e, scope) { return new SyntaxMismatch(d, e.location(), part.shown(), describe(e, scope), false) }
+      }
+    }
+    val wanted = d.trailing()
+    if wanted != null && use.block == null { return new SyntaxMismatch(d, use.location(), wanted.shown(), "", true) }
+    if wanted == null && use.block != null {
+      return new SyntaxMismatch(d, (use.block as AST.BlockExpression).location(), null, "{", true)
+    }
+    use.arguments = arguments
+    return null
+  }
+
+  def resolveUse(use: AST.SyntaxUse, scope: SyntaxScope): void {
+    val found = scope.withForm(use.callName(), use.word())
+    if found.isEmpty() {
+      notFound(use, scope)
+      return
+    }
+    if found.size() > 1 {
+      report(scope, use.location(), SemanticError::SYNTAX_IMPORT, "syntaxAmbiguous",
+        [if use.callName() == null { use.word() as String } else { use.callName() + "!" }, found.get(0).qualified(), found.get(1).qualified()])
+      return
+    }
+    var best: SyntaxMismatch? = null
+    foreach d in found.get(0).alternatives {
+      if d.callName() == use.callName() && (use.callName() != null || d.word() == use.word()) {
+        val wrong = attempt(use, d, scope)
+        if wrong == null {
+          accept(use, d, scope)
+          return
+        }
+        // The alternative that got furthest says best what is missing. One that only rejects says nothing.
+        val old = best
+        if old == null || before(old.at, wrong.at) || (!before(wrong.at, old.at) && old.definition.message() != null) { best = wrong }
+      }
+    }
+    val wrong = best as SyntaxMismatch
+    val expected = wrong.expected
+    if expected == null {
+      report(scope, wrong.at, SemanticError::SYNTAX_MISMATCH, "syntaxTooMuch", [wrong.found, wrong.definition.shown()])
+    } else if wrong.found.isEmpty() {
+      report(scope, wrong.at, SemanticError::SYNTAX_MISMATCH, "syntaxMissing", [expected, wrong.definition.shown()])
+    } else {
+      val shown = if wrong.token { "`" + wrong.found + "`" } else { wrong.found }
+      report(scope, wrong.at, SemanticError::SYNTAX_MISMATCH, "syntaxMismatch", [expected, shown, wrong.definition.shown()])
+    }
+  }
+
+  def accept(use: AST.SyntaxUse, d: AST.SyntaxDefinition, scope: SyntaxScope): void {
+    use.definition = d
+    if d.message() != null {
+      report(scope, use.location(), SemanticError::SYNTAX_REJECTED, "syntaxRejected", [d.message() as String, d.qualifiedName()])
+      return
+    }
+    foreach e in use.arguments { walk(e, scope) }
+    if use.block != null { walk(use.block, scope) }
+    if expanding.contains(d) {
+      if cyclic.add(d) {
+        cycles.add(RewriteSupport::error(d.location(), "error.semantic.syntaxRecursive", [d.qualifiedName()],
+          SemanticError::SYNTAX_DEFINITION.errorCode()).withSourceFile(d.sourceFile))
+      }
+      return
+    }
+    val reader = d.reader()
+    if reader != null {
+      val template = reader.template(use.location())
+      // A mistake in the template's own uses is reported once, where it is defined.
+      val known = errors.size()
+      expanding.add(d)
+      walk(template, scopes.get(d))
+      expanding.remove(expanding.size() - 1)
+      if errors.size() == known { use.template = template }
+      while errors.size() > known { errors.remove(errors.size() - 1) }
+    }
+  }
+
+  def walk(value: Object?, scope: SyntaxScope): void {
+    if value == null || value is String || value is Location { return }
+    if value is AST.SyntaxUse {
+      resolveUse(value as AST.SyntaxUse, scope)
+      return
+    }
+    val parts = AST::parts(value)
+    if parts != null { foreach part in parts { walk(part, scope) } }
+  }
+
+public:
+  def this {}
+
+  static def describe(e: AST.Expression): String {
+    val literal = literalType(e)
+    if literal != null { return "Literal[" + literal + "]" }
+    if e is AST.SyntaxUse {
+      val d = (e as AST.SyntaxUse).definition
+      return if d == null { "Expr" } else { d.name() }
+    }
+    return if e is AST.Id { "Name" } else { "Expr" }
+  }
+
+  def resolve(units: List[AST.CompilationUnit]): List[AST.CompilationUnit] {
+    var any = false
+    foreach unit in units {
+      if unit.needsBodyRewrite() { any = true }
+      foreach top in unit.toplevelsList() { if top is AST.SyntaxDefinition { any = true } }
+    }
+    if !any { return units }
+    foreach unit in units { register(unit) }
+    val byUnit = new ArrayList[SyntaxScope]()
+    foreach unit in units {
+      val scope = scopeOf(unit)
+      byUnit.add(scope)
+      foreach top in unit.toplevelsList() { if top is AST.SyntaxDefinition { scopes.put(top as AST.SyntaxDefinition, scope) } }
+    }
+    val resolved = new ArrayList[AST.CompilationUnit]()
+    foreach scope in byUnit {
+      val unit = scope.unit
+      val tops = new ArrayList[AST.Toplevel]()
+      foreach top in unit.toplevelsList() {
+        if top is AST.SyntaxDefinition { checkDefinition(scope, top as AST.SyntaxDefinition) }
+        if unit.needsBodyRewrite() { walk(top, scope) }
+        if !(top is AST.SyntaxImport) { tops.add(top) }
+      }
+      resolved.add(if tops.size() == unit.toplevelsList().size() { unit } else { AST::withToplevels(unit, tops) })
+    }
+    errors.addAll(cycles)
+    if !errors.isEmpty() { throw RewriteSupport::failure(errors) }
+    return resolved
+  }
+}
+
+/** Where a use stops fitting a pattern; `expected` is null when the pattern had already ended. */
+final class SyntaxMismatch(val definition: AST.SyntaxDefinition, val at: Location, val expected: String?, val found: String, val token: Boolean) {}

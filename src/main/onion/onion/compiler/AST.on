@@ -1101,4 +1101,94 @@ public:
         typeParametersList(), invariantsList(), historiesList(), shapesList())
     def declaredName(): String? = name
   }
+
+  /** `import syntax { timing.seconds; timing.* }`: the names as written, `.*` included. */
+  record SyntaxImport(location: Location, namesList: List[String]) conforms Toplevel {
+  public:
+    def components(): Object[] = AST::values(location(), namesList())
+  }
+
+  /** One piece of a syntax pattern: a quoted word (`name` is null), or `name: kind[type]`. */
+  record SyntaxPart(location: Location, name: String?, word: String?, kind: String, typeRef: TypeNode?) conforms Node {
+  public:
+    def components(): Object[] = AST::values(location(), typeRef())
+    def isWord(): Boolean = word != null
+    /** As an error message names it: `"times"`, `Expr[Int]`, `seconds`. */
+    def shown(): String {
+      if word != null { return "\"" + word + "\"" }
+      return if typeRef == null { kind } else { kind + "[" + typeRef.desc() + "]" }
+    }
+  }
+
+  /** Reads tokens the parser set aside, once the pattern to read them by is known. */
+  interface SyntaxReader {
+    /** The arguments of `name!( ... )`, one node per named part; null when they do not fit. */
+    def arguments(parts: List[SyntaxPart], words: Set[String]): List[Expression]?
+    /** Why the last `arguments` gave null: the part that did not fit, null at the closing parenthesis. */
+    def unfit(): SyntaxPart?
+    def unfitAt(): Location
+    def unfitFound(): String
+    /** A fresh copy of a template, every node placed at `at` when it is given. */
+    def template(at: Location?): Expression
+  }
+
+  /**
+   * `syntax(name)[T] pattern : result = template`, or `= error("message")`.
+   * `callName` is the `within` of `within!( ... )`; null for the form `n:Expr[Int] "s"`.
+   */
+  final class SyntaxDefinition(val rawlocation: Location, val rawname: String, val rawparams: List[TypeParameter],
+      val rawcall: String?, val rawparts: List[SyntaxPart], val rawtrailing: SyntaxPart?, val rawbinders: List[Argument],
+      val rawresult: TypeNode, val rawmessage: String?, val rawtemplate: Expression?, val rawreader: SyntaxReader?) conforms Toplevel {
+  public:
+    /** The template as the definition's own check types it; rewriting replaces it. */
+    var template: Expression? = rawtemplate
+    var moduleName: String = ""
+    var sourceFile: String = ""
+    /** The definition behind each kind that is a syntax's name; its result type is the variable's. */
+    val kinds: java.util.HashMap[String, SyntaxDefinition] = new java.util.HashMap[String, SyntaxDefinition]()
+    def location(): Location = rawlocation
+    def name(): String = rawname
+    def typeParametersList(): List[TypeParameter] = rawparams
+    def callName(): String? = rawcall
+    def partsList(): List[SyntaxPart] = rawparts
+    def trailing(): SyntaxPart? = rawtrailing
+    def bindersList(): List[Argument] = rawbinders
+    def result(): TypeNode = rawresult
+    /** The text of `error("...")`, when this alternative only rejects. */
+    def message(): String? = rawmessage
+    def reader(): SyntaxReader? = rawreader
+    /** The quoted word of a form without `!`. */
+    def word(): String = rawparts.get(1).word() as String
+    def qualifiedName(): String = if moduleName.isEmpty() { rawname } else { moduleName + "." + rawname }
+    /** How a use is written: `retry!(Expr[Int] "times") Block[T]`. */
+    def shown(): String {
+      val inner = new ArrayList[String]()
+      foreach part in rawparts { inner.add(part.shown()) }
+      val text = String::join(" ", inner)
+      if rawcall == null { return text }
+      return rawcall + "!(" + text + ")" + (if rawtrailing == null { "" } else { " " + rawtrailing.shown() })
+    }
+    def components(): Object[] = AST::values(location(), typeParametersList(), partsList(), bindersList(), result(), template)
+    def declaredName(): String? = rawname
+  }
+
+  /**
+   * A use of a syntax: `within!(1s) { ... }`, or `1s` with `word` set. The parser cannot know the
+   * pattern, so the arguments of `name!( ... )` stay tokens until rewriting finds the definition.
+   */
+  final class SyntaxUse(val rawlocation: Location, val rawcall: String?, val rawword: String?, val rawblock: BlockExpression?,
+      val rawreader: SyntaxReader?) conforms Expression {
+  public:
+    var definition: SyntaxDefinition? = null
+    /** One expression for each named part of the definition's pattern, in its order. */
+    var arguments: List[Expression] = Collections::emptyList[Expression]()
+    var block: BlockExpression? = rawblock
+    var template: Expression? = null
+    def location(): Location = rawlocation
+    def callName(): String? = rawcall
+    def word(): String? = rawword
+    def reader(): SyntaxReader? = rawreader
+    // The template is not a part: its names are not the caller's.
+    def components(): Object[] = AST::values(location(), arguments, block)
+  }
 }

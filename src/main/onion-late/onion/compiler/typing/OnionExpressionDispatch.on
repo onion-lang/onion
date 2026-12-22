@@ -78,6 +78,10 @@ public:
     if node is AST.Id || node is AST.StringLiteral || node is AST.IntegerLiteral || node is AST.BooleanLiteral ||
        node is AST.NullLiteral || node is AST.CurrentInstance || node is AST.DoubleLiteral || node is AST.LongLiteral ||
        node is AST.CharacterLiteral {
+      if node is AST.Id {
+        val hole = context.syntaxHole((node as AST.Id).name())
+        if hole != null { return hole.term() }
+      }
       return host.simple(node, context, expected)
     }
     select node {
@@ -144,6 +148,7 @@ public:
       // A loop as a block's last element (a lambda's tail, #3030) is a statement.
       case n is AST.DoWhileExpression: return host.loopStatement(n, context)
       case n is AST.LabeledLoop: return host.loopStatement(n, context)
+      case n is AST.SyntaxUse: return host.syntaxUse(n, context, expected)
       case n is AST.YieldStatement: return none()
       case n is AST.DoExpression: return none()
       else: return host.simple(node, context, expected)

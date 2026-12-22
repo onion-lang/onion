@@ -26,6 +26,26 @@ record LocalTypingView(visible: Map[String, TypedAST.Type], stable: Map[String, 
 
 final class NarrowingSnapshot(val stable: Map[String, TypedAST.Type], val flow: Map[String, TypedAST.Type])
 
+/** Where an unlabelled `break` goes: a loop, or out of a syntax's `Block`, which is no loop of its own. */
+final class JumpTarget(val loop: Boolean) {
+  static val labels: java.util.concurrent.atomic.AtomicLong = new java.util.concurrent.atomic.AtomicLong()
+public:
+  /** Set once a jump has to name this loop, because a loop of a template stands between. */
+  var label: String? = null
+  def isLoop(): Boolean = loop
+  /** The label, made up on first use: no source can spell it, and no two loops share one. */
+  def requireLabel(): String {
+    if label == null { label = "syntax#" + labels.incrementAndGet() }
+    return label as String
+  }
+}
+
+/** What a syntax's `Block` or `Loop` variable stands for while its template is typed. */
+final class SyntaxHole(val fill: java.util.function.Supplier[TypedAST.Term]) {
+public:
+  def term(): TypedAST.Term = fill.get()
+}
+
 /** The local environment for typing a body. Blocks open scopes within a frame.
  *  A lambda opens another frame and can capture slots in the enclosing ones. */
 final class LocalContext {
@@ -49,6 +69,10 @@ final class LocalContext {
   var inMethod: Boolean = false
   var loopDepth: Int = 0
   var labelStack: LinkedList[String] = new LinkedList[String]()
+  var jumps: LinkedList[JumpTarget] = new LinkedList[JumpTarget]()
+  var loopsByNode: java.util.IdentityHashMap[AST.Node, JumpTarget] = new java.util.IdentityHashMap[AST.Node, JumpTarget]()
+  val loopNames: java.util.IdentityHashMap[AST.Node, String] = new java.util.IdentityHashMap[AST.Node, String]()
+  var holes: Map[String, SyntaxHole] = java.util.Collections::emptyMap[String, SyntaxHole]()
   val hidden: ArrayList[HiddenSlot] = new ArrayList[HiddenSlot]()
   var readingArgumentSlots: Boolean = false
   val collectors: LinkedList[ReturnCollection] = new LinkedList[ReturnCollection]()
@@ -143,21 +167,82 @@ public:
   def labels(): String[] = labelStack.toArray(new String[0])
   def inLoop(): Boolean = loopDepth > 0
 
-  def openLoop[A](body: java.util.function.Supplier[A]): A {
+  def openLoop[A](body: java.util.function.Supplier[A]): A = openLoop(new JumpTarget(true), body)
+
+  def openLoop[A](target: JumpTarget, body: java.util.function.Supplier[A]): A {
     loopDepth += 1
+    jumps.push(target)
     try { return body.get() }
-    finally { loopDepth -= 1 }
+    finally {
+      jumps.pop()
+      loopDepth -= 1
+    }
+  }
+
+  /** The body of the loop `node`; `loopLabel(node)` then tells whether a jump has to name it. */
+  def openLoopOf[A](node: AST.Node, body: java.util.function.Supplier[A]): A {
+    val target = new JumpTarget(true)
+    target.label = loopNames.remove(node)
+    loopsByNode.put(node, target)
+    return openLoop(target, body)
+  }
+  /** Says that the source labels the loop `node`, so that a jump which has to name it uses that name. */
+  def nameLoop(node: AST.Node, name: String?): void { if name != null { loopNames.put(node, name) } }
+  def takeLoopName(node: AST.Node): String? = loopNames.remove(node)
+  def loopLabel(node: AST.Node): String? {
+    val target: JumpTarget? = loopsByNode.remove(node)
+    return if target == null { null } else { target.label }
+  }
+
+  /** A syntax's `Block`: an unlabelled jump in it leaves the loop around the use. */
+  def openSyntaxBlock[A](body: java.util.function.Supplier[A]): A {
+    jumps.push(new JumpTarget(false))
+    try { return body.get() }
+    finally { jumps.pop() }
+  }
+
+  /** The label an unlabelled jump needs here; null when the innermost loop is the right one. */
+  def jumpLabel(): String? {
+    var crossed = false
+    foreach target in jumps {
+      if target.isLoop() {
+        if !crossed { return null }
+        return target.requireLabel()
+      }
+      crossed = true
+    }
+    return null
+  }
+  /** The innermost loop, for a `Loop` variable of a template; null outside a loop. */
+  def innermostLoop(): JumpTarget? = if jumps.isEmpty() || !jumps.peek().isLoop() { null } else { jumps.peek() }
+
+  def syntaxHole(name: String): SyntaxHole? = if holes.isEmpty() || lookup(name) != null { null } else { holes.get(name) }
+  def setSyntaxHoles(entries: Map[String, SyntaxHole]): void { holes = entries }
+
+  /**
+   * The scope of a syntax template used here: its locals take slots of this frame, and none of
+   * the names in scope here are visible to it.
+   */
+  def withTemplateContext[A](body: (LocalContext) -> A): A {
+    val fresh = new LocalContext()
+    fresh.setContextFrame(frame)
+    fresh.setStatic(true)
+    fresh.restoreMethodContext(saveMethodContext())
+    return frame.behindWall(() -> body.call(fresh))
   }
 
   def withoutLoopContext[A](body: java.util.function.Supplier[A]): A {
     val savedDepth = loopDepth
     val savedLabels = labelStack
+    val savedJumps = jumps
     loopDepth = 0
+    jumps = new LinkedList[JumpTarget]()
     labelStack = new LinkedList[String]()
     try { return body.get() }
     finally {
       loopDepth = savedDepth
       labelStack = savedLabels
+      jumps = savedJumps
     }
   }
 

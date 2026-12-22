@@ -594,6 +594,21 @@ extension[T extends Comparable[T]] List[T] {
 }
 ```
 
+### Syntax Definitions (preview)
+
+`syntax(name)` at the top level of a file defines a macro. Its pattern gives each part a syntactic
+type, and a use is checked against it before it expands. [Macros](../guide/macros.md) has the rules.
+
+```onion
+syntax(seconds) n:Expr[Int] "s" : Duration = Duration::ofSeconds(n as Long)
+syntax(retry)[T] retry!(n:Expr[Int] "times") body:Block[T] : T = { ... }
+```
+
+- Another file brings it in with `import syntax { timing.seconds }` or `import syntax { timing.* }`,
+  after its `import { ... }`. A use in the defining file, or without the import, is E0124.
+- A use that does not fit the pattern is E0123, or E0127 with the definition's own message.
+- A definition that cannot work is E0126. A wrong or ambiguous import is E0125.
+
 ### Type Aliases
 
 ```onion

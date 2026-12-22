@@ -153,10 +153,27 @@ own process, as always.
 
 ### Visual Studio Code
 
-While there's no official Onion extension yet, you can use:
+The Onion extension colours `.on` files, and shows errors, completion and references through the
+[language server](../tools/language-server.md). It is not in the Marketplace. Build it once,
+which needs [Node.js](https://nodejs.org/) 20 or later:
 
-- Generic syntax highlighting for similar languages
-- Java extensions for dependency management
+```bash
+git clone https://github.com/onion-lang/onion.git
+cd onion/vscode-onion
+npm ci
+npm run package                                     # writes onion-lang-<version>.vsix
+code --install-extension onion-lang-*.vsix
+```
+
+- **The language server** is `bin/onion-lsp` of the ZIP distribution, or of a build from source.
+  The `curl | sh` installer does not include it. Without it, you get colours only.
+- **To let the extension find it**, set `ONION_HOME` to the directory that holds `bin`, or set
+  `onion.serverPath` in VS Code to the path of `onion-lsp`.
+
+### Other editors
+
+Any editor that speaks the Language Server Protocol can start `onion-lsp`. It talks over standard
+input and output. See [Language Server](../tools/language-server.md).
 
 ### IntelliJ IDEA
 
@@ -169,3 +186,4 @@ in the terminal to fetch dependencies, build and run the Onion suites.
 
 - [Hello World Tutorial](hello-world.md) - Write your first Onion program
 - [Quick Start Guide](quick-start.md) - Learn the essential features
+- Coming from [Java](../guide/from-java.md), [Kotlin](../guide/from-kotlin.md) or [Python](../guide/from-python.md)

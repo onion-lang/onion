@@ -85,6 +85,7 @@ val display: String = name ?: "unknown"  // デフォルト値のためのエル
 - [インストールガイド](getting-started/installation.md) - システムにOnionをセットアップ
 - [Hello Worldチュートリアル](getting-started/hello-world.md) - 最初のOnionプログラム
 - [クイックスタート](getting-started/quick-start.md) - 基本的な言語機能
+- [Java](guide/from-java.md)、[Kotlin](guide/from-kotlin.md)、[Python](guide/from-python.md) 経験者のための案内 - 書き方の違い
 
 ## 言語ガイド
 

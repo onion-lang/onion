@@ -2,7 +2,6 @@ module onion
 
 import {
   java.io.ByteArrayInputStream
-  java.io.ByteArrayOutputStream
   java.io.IOException
   java.io.InputStream
   java.net.InetSocketAddress
@@ -571,9 +570,13 @@ public:
   private:
     def write(exchange: HttpWire.Exchange): void {
       try {
+        var pinged = System::nanoTime()
         while true {
-          // With nothing to say, a ping now and then finds out whether the client is there.
-          val next: Byte[]? = queue.poll(5L, TimeUnit::SECONDS)
+          // A ping now and then finds out whether the client is there. Messages do not stand in
+          // for it: a client that only listens answers nothing else.
+          val left = pinged + 5000000000L - System::nanoTime()
+          val next: Byte[]? = if left <= 0L { null } else { queue.poll(left, TimeUnit::NANOSECONDS) }
+          if next == null { pinged = System::nanoTime() }
           val out = next ?: frame(PING, new Byte[0])
           exchange.out.write(out)
           exchange.out.flush()
@@ -602,7 +605,7 @@ public:
     /** Reads frames until the client says goodbye, or says something it may not. */
     def read(in: InputStream): void throws IOException {
       var kind = 0
-      val message = new ByteArrayOutputStream()
+      val message = new HttpWire.Gathered(asked.exchange.share)
       while true {
         val first = in.read()
         val second = in.read()
@@ -614,20 +617,26 @@ public:
         if (first & 0x70) != 0 || (second & 0x80) == 0 { end(1002); return }
         if op >= CLOSE && (!last || length > 125L) { end(1002); return }
         if length == 126L { length = number(in, 2) } else if length == 127L { length = number(in, 8) }
-        if length < 0L || length + message.size() > limit { end(1009); return }
+        if length < 0L || length > limit - message.size() { end(1009); return }
         val mask = exactly(in, 4)
-        val content = exactly(in, length as Int)
-        for var i = 0; i < content.length; i++ { content[i] = ((content[i] as Int) ^ (mask[i & 3] as Int)) as Byte }
+        // Control frames may stand between the parts of a message.
+        val content = if op >= CLOSE { unmasked(exactly(in, length as Int), mask, 0) } else { new Byte[0] }
         if op == CLOSE { end(farewell(content)); return }
         if op == PING { offer(PONG, content); continue }
         if op == PONG { continue }
         // A message may come in parts: the first names its kind, the others are 0.
         if op > BLOB || (op == 0) != (kind != 0) { end(1002); return }
         if op != 0 { kind = op }
-        message.write(content, 0, content.length)
+        // Taken as it arrives, not as announced: a length costs a client nothing.
+        var at = 0
+        while at < length as Int {
+          val piece = unmasked(exactly(in, Math::min(HttpWire::PIECE, length as Int - at)), mask, at)
+          if !message.add(piece) { end(1013); return }
+          at += piece.length
+        }
         if !last { continue }
-        val whole = message.toByteArray()
-        message.reset()
+        val whole = message.toBytes()
+        message.clear()
         val done = kind
         kind = 0
         if done == BLOB {
@@ -638,6 +647,12 @@ public:
         if text == null { end(1007); return }
         foreach action in texts { action(text) }
       }
+    }
+
+    /** Takes the mask off a part of a frame, which begins `at` bytes into it. */
+    static def unmasked(content: Byte[], mask: Byte[], at: Int): Byte[] {
+      for var i = 0; i < content.length; i++ { content[i] = ((content[i] as Int) ^ (mask[(at + i) & 3] as Int)) as Byte }
+      return content
     }
 
     static def number(in: InputStream, size: Int): Long throws IOException {
@@ -965,6 +980,18 @@ public:
     }
 
     /**
+     * How many handlers may run at once; 64 unless set. Further requests wait their turn.
+     *
+     * Raise it when handlers mostly wait, for a database or another service. Reading a
+     * request and sending the answer do not count, so a slow client takes no one's turn.
+     */
+    def maxConcurrent(handlers: Int): Instance {
+      if handlers < 1 { throw new IllegalArgumentException("Server.maxConcurrent: must be at least 1, got " + handlers) }
+      wire.limit(handlers)
+      return this
+    }
+
+    /**
      * Routes everything not matched otherwise. This is the hook for doing the
      * routing in Onion — `select` over `request.path()` with `re"…"` patterns — rather
      * than registering paths one at a time. Without it, a path whose routes are all for
@@ -1026,14 +1053,17 @@ public:
       return handler
     }
 
-    def dispatch(exchange: HttpWire.Exchange): void throws IOException {
+    def dispatch(exchange: HttpWire.Exchange): void throws IOException, InterruptedException {
+      val body = readBody(exchange)
+      if body == null {
+        send(exchange, Server::status(413, "Content Too Large"))
+        return
+      }
       var response: Response? = null
       var fatal: Error? = null
+      val turn = wire.enter()
       try {
-        val body = readBody(exchange)
-        response = if body == null { Server::status(413, "Content Too Large") } else { filtered(exchange, body) }
-      } catch e: HttpWire.BadRequest {
-        throw e // the body cannot be read, which is no handler's fault
+        response = filtered(exchange, body)
       } catch e: Throwable {
         // A handler that throws - including a VirtualMachineError such as
         // StackOverflowError or OutOfMemoryError - must not take the server down
@@ -1042,8 +1072,16 @@ public:
         response = Server::status(500, "Internal Server Error")
         reportHandlerError(exchange, e)
         if e is VirtualMachineError { fatal = e as VirtualMachineError }
+      } finally { turn.release() }
+      try {
+        send(exchange, response!!)
+      } catch e: Exception {
+        // A header with a line break in it, say, or a file that is gone by now.
+        if exchange.isAnswered() { throw e }
+        reportHandlerError(exchange, e)
+        exchange.getResponseHeaders().clear()
+        send(exchange, Server::status(500, "Internal Server Error"))
       }
-      send(exchange, response!!)
       if fatal != null { throw fatal }
     }
 
@@ -1069,8 +1107,9 @@ public:
       var what = e.getClass().getSimpleName()
       val message = e.getMessage()
       if message != null && !message.isEmpty() { what = what + ": " + message }
+      // The path as it was sent, and no line break: a client must not write log lines of its own.
       System::err.println(where + ": error in handler for " + exchange.getRequestMethod() + " " +
-        exchange.getRequestURI().getPath() + ": " + what)
+        exchange.getRequestURI().getRawPath() + ": " + what.replaceAll("\\p{Cntrl}+", " "))
       System::err.println("  (run with --stacktrace, or -Donion.stacktrace=true, for the full trace)")
     }
 
@@ -1182,14 +1221,22 @@ public:
       return Server::status(301, "Moved Permanently").withHeader("Location", target)
     }
 
-    /** The whole body, or null when it is over the limit. */
+    /**
+     * The whole body, or null when it is over the limit. Throws a 503 when the bodies that
+     * are being received fill their share of the memory.
+     */
     def readBody(exchange: HttpWire.Exchange): Byte[]? throws IOException {
       val limit = bodyLimit
       val declared: String? = exchange.getRequestHeaders().getFirst("Content-Length")
       val in = exchange.getRequestBody()
       if declared == null || declared!!.trim().toLong() <= limit {
-        val body = in.readNBytes(limit as Int)
-        if in.read() < 0 { return body }
+        val body = new HttpWire.Gathered(exchange.share)
+        while body.size() as Long <= limit {
+          val piece = in.readNBytes(HttpWire::PIECE)
+          if piece.length == 0 { return body.toBytes() }
+          if !body.add(piece) { throw new HttpWire.BadRequest(503, "full") }
+        }
+        body.clear()
       }
       // A client that is still sending reads the answer only afterwards, and closing on it
       // would lose the answer. Throw away a reasonable amount first.

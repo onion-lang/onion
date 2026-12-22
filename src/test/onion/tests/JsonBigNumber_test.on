@@ -33,6 +33,11 @@ import { onion.Json; }
 """ + "      ", "None")
       assertSuccess("range;range;", result)
     }
+
+    test("refuses an integer too long to be read in reasonable time") {
+      assert(onion.Json::parse("9".repeat(1000)) != null)
+      assert(onion.Json::parseOrNull("9".repeat(1001)) == null)
+    }
   }
 }
 

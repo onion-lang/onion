@@ -293,6 +293,7 @@ public:
   /** Reads one document; `positions`, when given, is filled as `Json::parse` describes. */
   internal final class JsonParser {
     static val MAX_DEPTH: Int = 512
+    static val MAX_DIGITS: Int = 1000
 
     val json: String
     val positions: IdentityHashMap[Object, Map[Object, JInteger]]?
@@ -532,6 +533,9 @@ public:
         return JLong::valueOf(JLong::parseLong(text))
       }
       // An integer beyond Long (a 64-bit unsigned id) keeps its value (#3323).
+      // Reading digits takes time that grows with the square of their number, so a long enough
+      // one from a client would keep a server busy for hours.
+      if text.length() > MAX_DIGITS { throw new JsonParseException("Number too long (limit " + MAX_DIGITS + " digits)", start) }
       val big = new BigInteger(text)
       if big.bitLength() <= 63 { return JLong::valueOf(big.longValue()) }
       return big

@@ -1,0 +1,97 @@
+import { regression.ShellSuite }
+
+/** Indexing and walking a String, and the small everyday calls added with it. */
+class StringCharactersSpec extends ShellSuite {
+  def body(code: String): String = "class T {\npublic:\n  static def main(args: String[]): String {\n" + code + "\n  }\n}\n"
+
+  def errorsOf(code: String): List[String] = errorCodes(body(code), "Test.on", 10)
+
+public:
+  def this {
+    test("indexes a String, with an Int or a boxed index") {
+      assertSuccess("ac", runScript(body("""
+        val s = "abc"
+        val at = [2]
+        return "" + s[0] + s[at[0]]"""), "None"))
+    }
+
+    test("safe-indexes a nullable String") {
+      assertSuccess("null b", runScript(body("""
+        val missing: String? = null
+        val s: String? = "abc"
+        return missing?[1] + " " + s?[1]"""), "None"))
+    }
+
+    test("walks the characters, honouring continue") {
+      assertSuccess("a-c-", runScript(body("""
+        var out = ""
+        foreach c in "abc" {
+          if c == 'b' { continue }
+          out = out + c + "-"
+        }
+        foreach c in "" { out = "never" }
+        return out"""), "None"))
+    }
+
+    test("a nullable String is not walked") {
+      assert(errorsOf("val s: String? = null\nforeach c in s { println(c) }\nreturn \"\"").contains("E0070"))
+    }
+
+    test("an index that is not an Int is E0005, and a String is not assigned into") {
+      assert(errorsOf("return \"\" + \"abc\"[\"x\"]").contains("E0005"))
+      assert(!errorsOf("val s = \"abc\"\ns[0] = 'x'\nreturn s").isEmpty)
+    }
+
+    test("a case list continues after a comma") {
+      assertSuccess("vowel", runScript(body("""
+        return select 'i' {
+          case 'a', 'e',
+               'i': "vowel"
+          else: "other"
+        }"""), "None"))
+    }
+
+    test("println() is an empty line") {
+      val before = System::out
+      val written = new java.io.ByteArrayOutputStream()
+      System::setOut(new java.io.PrintStream(written, true, "UTF-8"))
+      try { IO::println() } finally { System::setOut(before) }
+      assert(written.toString("UTF-8") == System::lineSeparator())
+      assert(errorsOf("println()\nreturn \"\"").isEmpty)
+    }
+
+    test("a numeric conversion method points at `as`") {
+      val messages = errorMessages(body("val n = 7\nreturn \"\" + n.toLong()"), "Test.on", 10).join("; ")
+      assert(messages.contains("(n as Long)"), messages)
+    }
+
+    test("Proc takes the command as a List") {
+      val java = Files::joinPath(System::getProperty("java.home"), "bin", "java")
+      assert(Proc::capture([java, "-version"]).succeeded())
+      assert(Proc::captureIn(System::getProperty("java.io.tmpdir"), [java, "-version"]).succeeded())
+    }
+
+    test("a temporary directory is new, and deleteDir removes it with its contents only") {
+      val outside = Files::createTempDir()
+      val dir = Files::createTempDir("chars")
+      assert(outside != dir && Files::list(dir).isEmpty)
+      Files::writeText(Files::joinPath(outside, "kept.txt"), "x")
+      Files::mkdirs(Files::joinPath(dir, "a", "b"))
+      Files::writeText(Files::joinPath(dir, "a", "b", "c.txt"), "x")
+      try {
+        java.nio.file.Files::createSymbolicLink(java.nio.file.Path::of(dir, "link"), java.nio.file.Path::of(outside))
+      } catch e: java.io.IOException | UnsupportedOperationException {
+        // Windows without the right to make links: the rest still holds.
+      }
+      assert(Files::deleteDir(dir))
+      assert(!Files::exists(dir) && !Files::deleteDir(dir))
+      assert(Files::exists(Files::joinPath(outside, "kept.txt")), "a link was followed")
+      var refused = false
+      try { Files::deleteDir(Files::joinPath(outside, "kept.txt")) } catch e: IllegalArgumentException { refused = true }
+      assert(refused, "deleteDir accepted a file")
+      Files::deleteDir(outside)
+    }
+  }
+}
+
+new StringCharactersSpec().run()

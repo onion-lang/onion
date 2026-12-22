@@ -30,6 +30,11 @@ Measured on 2026-12-22 on a 4-core machine with JDK 21, at `3eb7471`.
 - [x] `benchmarks/runtime/Idioms.on` compares natural code with hand-written loops, so a slowdown
       can be measured.
 
+- [x] Everyday text and file work needs no Java class: `s[0]`, `foreach c in s`, `println()`,
+      `Proc::run(list)`, `Files::createTempDir`, `Files::deleteDir`.
+- [ ] A method can be passed where a function is expected: `xs.map(Json::parse)`. Today it is an
+      error, and a lambda is needed.
+
 ### 2. A service on a database, without surprises
 
 - [x] A row is read by column name in any case. H2 and Oracle report `ID` for `id`, so `row["id"]`
@@ -50,11 +55,11 @@ Measured on 2026-12-22 on a 4-core machine with JDK 21, at `3eb7471`.
 
 ### 4. Programs that can be shipped and shared
 
-- [ ] `onion package` makes one runnable jar.
-- [ ] A project can depend on another project by path.
-- [ ] `onion add group:artifact:version` edits `onion.toml`.
-- [ ] `onion test <name>` runs the matching tests only.
-- [ ] `onion init` adopts an existing directory.
+- [x] `onion package` makes one runnable jar.
+- [x] A project can depend on another project by path.
+- [x] `onion add group:artifact:version` edits `onion.toml`.
+- [x] `onion test <name>` runs the matching tests only.
+- [x] `onion init` adopts an existing directory.
 
 ### 5. A promise people can build on
 

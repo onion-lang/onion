@@ -6,6 +6,7 @@ import {
   java.io.InputStream
   java.nio.charset.StandardCharsets
   java.util.Arrays
+  java.util.List
 }
 
 /**
@@ -54,6 +55,11 @@ public:
    */
   static def capture(command: String...): Result = captureIn(null, command)
 
+  /** The command and its arguments as a List, for a command built in steps. */
+  static def capture(command: List[String]): Result = captureIn(null, command)
+
+  static def captureIn(dir: String?, command: List[String]): Result = captureIn(dir, command.toArray(new String[0]))
+
   /** Like capture, but runs in the given working directory. */
   static def captureIn(dir: String?, command: String...): Result {
     val builder = processBuilder(dir, command)
@@ -86,6 +92,11 @@ public:
    */
   static def run(command: String...): String = runIn(null, command)
 
+  /** The command and its arguments as a List, for a command built in steps. */
+  static def run(command: List[String]): String = runIn(null, command)
+
+  static def runIn(dir: String?, command: List[String]): String = runIn(dir, command.toArray(new String[0]))
+
   /** Like run, but executes in the given working directory. */
   static def runIn(dir: String?, command: String...): String {
     val result = captureIn(dir, command)
@@ -101,6 +112,11 @@ public:
    * (output goes straight to the console) and returns the exit status.
    */
   static def exec(command: String...): Int = execIn(null, command)
+
+  /** The command and its arguments as a List, for a command built in steps. */
+  static def exec(command: List[String]): Int = execIn(null, command)
+
+  static def execIn(dir: String?, command: List[String]): Int = execIn(dir, command.toArray(new String[0]))
 
   /** Like exec, but executes in the given working directory. */
   static def execIn(dir: String?, command: String...): Int {

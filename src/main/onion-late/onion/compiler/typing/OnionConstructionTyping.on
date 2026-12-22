@@ -654,6 +654,13 @@ final class OnionConstructionTyping {
     return false
   }
 
+  /** The method `x[i]` calls: `charAt` on a String, else `get`. */
+  static def elementAccessor(targetType: TypedAST.Type): String =
+    if targetType.name() == "java.lang.String" { "charAt" } else { "get" }
+
+  def elementMethod(node: AST.Node, targetType: TypedAST.ObjectType, params: TypedAST.Term[]): TypedAST.Method? =
+    host.tryFindMethod(node, targetType, elementAccessor(asType(targetType)), params)
+
   static def fromResult(result: Object?): TypedAST.Term {
     if result is TypedAST.Term { return result as TypedAST.Term }
     return none()
@@ -685,9 +692,9 @@ public:
     }
     if targetType is TypedAST.ObjectType {
       val params = one(widenMapIndex(asType(targetType), indexRaw))
-      val method: TypedAST.Method? = host.tryFindMethod(node, targetType as TypedAST.ObjectType, "get", params)
+      val method: TypedAST.Method? = elementMethod(node, targetType as TypedAST.ObjectType, params)
       if method == null {
-        host.report(host.METHOD_NOT_FOUND(), node, items3(targetType, "get", host.types(params)))
+        host.report(host.METHOD_NOT_FOUND(), node, items3(targetType, elementAccessor(targetType), host.types(params)))
         return none()
       }
       val m = method as TypedAST.Method
@@ -719,9 +726,9 @@ public:
     }
     if targetType is TypedAST.ObjectType {
       val params = one(indexRaw)
-      val method: TypedAST.Method? = host.tryFindMethod(node, targetType as TypedAST.ObjectType, "get", params)
+      val method: TypedAST.Method? = elementMethod(node, targetType as TypedAST.ObjectType, params)
       if method == null {
-        host.report(host.METHOD_NOT_FOUND(), node, items3(target.`type`(), "get", host.types(params)))
+        host.report(host.METHOD_NOT_FOUND(), node, items3(target.`type`(), elementAccessor(targetType), host.types(params)))
         return none()
       }
       val m = method as TypedAST.Method

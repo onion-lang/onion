@@ -1322,6 +1322,8 @@ final class OnionSemanticMessages conforms SemanticMessageText {
       // `OnionMath::randomInt(min, max)` included max; it was removed (#3069).
       val migrates = if items.length > 9 { isTrue(items[9]) } else { !isUnqualifiedCall }
       suggestion = message(if migrates { "suggestion.onionMathRandomInt" } else { "suggestion.onionMathRandomIntByHand" })
+    } else if argTypes.length == 0 && conversionTarget(name) != null && isNumber(targetType as TypedAST.Type) {
+      suggestion = format1(message("suggestion.numericConversion"), conversionTarget(name) as String)
     } else if (fieldNamed(targetType, name) && !(items.length > 5 && isTrue(items[5]))) ||
         ((targetType as TypedAST.Type).isArrayType() && (name == "length" || name == "size")) {
       // `p.name()` where `name` is a field: point at the parentheses.
@@ -1383,6 +1385,25 @@ final class OnionSemanticMessages conforms SemanticMessageText {
       }
     }
     return appendSuggestion(baseMessage, withHeldBackDefault(withListHint, name, roots, via))
+  }
+
+  /** `Long` for `toLong` and `longValue`: the type a Kotlin or Java conversion names. */
+  static def conversionTarget(name: String): String? = select name {
+    case "toByte": "Byte"
+    case "toShort": "Short"
+    case "toInt", "toInteger": "Int"
+    case "toLong": "Long"
+    case "toFloat": "Float"
+    case "toDouble": "Double"
+    case "toChar": "Char"
+    else: null
+  }
+
+  static def isNumber(tp: TypedAST.Type): Boolean = select tp.name() {
+    case "byte", "short", "int", "long", "float", "double", "char": true
+    case "java.lang.Byte", "java.lang.Short", "java.lang.Integer", "java.lang.Long": true
+    case "java.lang.Float", "java.lang.Double", "java.lang.Character": true
+    else: false
   }
 
   // ---- CONSTRUCTOR_NOT_FOUND ----

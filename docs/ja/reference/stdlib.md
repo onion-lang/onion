@@ -42,6 +42,7 @@ Onionの標準ライブラリは、一般的な機能のための組み込みモ
 ```onion
 IO::println("Hello, World!")
 IO::println("値: " + value)
+IO::println()                          // 空行
 ```
 
 ### IO::print
@@ -748,6 +749,8 @@ val sub: String = text.substring(0, 5)
 val contains: Boolean = text.contains("World")
 val starts: Boolean = text.startsWith("Hello")
 val ends: Boolean = text.endsWith("!")
+val first: Char = text[0]            // その位置の文字
+foreach c in text { print(c) }       // 1文字ずつ取り出す
 ```
 
 ### StringBuilder
@@ -2057,6 +2060,8 @@ Files::walk("dir")                     // dir 以下の全ファイルを再帰�
 Files::delete(path) / Files::exists(path)
 Files::isFile(path) / Files::isDirectory(path)
 Files::mkdirs(path)                    // ディレクトリと不足する親ディレクトリを作成
+Files::createTempDir("report")         // 空の一時ディレクトリを作り、そのパスを返す
+Files::deleteDir(path)                 // ディレクトリを中身ごと削除
 Files::size(path)                      // Long。バイト数（存在しなければ0）
 Files::copy(src, dst)                  // dst が既にあれば置き換える
 Files::move(src, dst)                  // 移動（リネーム）。dst が既にあれば置き換える
@@ -2159,6 +2164,7 @@ val out2 = Csv::stringifyWithHeader(recs)     // records -> CSV（parseWithHeade
 val r = Proc::capture("git", "status")  // r.status() / r.stdout() / r.stderr() / r.succeeded() / r.failed()
 Proc::run("ls", "-la")                  // stdout を String で取得（失敗時は例外）
 Proc::exec("make", "build")             // 終了コード、出力はそのまま素通し
+Proc::run(["git", "log"] + options)     // どの関数も、コマンドを List でも受け取る
 Proc::captureIn("/tmp", "ls")           // ...In 系は作業ディレクトリを指定
 Proc::runIn("/tmp", "ls")               // run と同様だが、指定した作業ディレクトリで実行
 Proc::execIn("/tmp", "make", "build")   // exec と同様だが、指定した作業ディレクトリで実行

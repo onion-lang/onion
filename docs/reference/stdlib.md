@@ -43,6 +43,7 @@ Print a line to standard output:
 ```onion
 IO::println("Hello, World!")
 IO::println("Value: " + value)
+IO::println()                          // an empty line
 ```
 
 ### IO::print
@@ -808,6 +809,8 @@ val sub: String = text.substring(0, 5)
 val contains: Boolean = text.contains("World")
 val starts: Boolean = text.startsWith("Hello")
 val ends: Boolean = text.endsWith("!")
+val first: Char = text[0]            // the character at an index
+foreach c in text { print(c) }       // walks the characters
 ```
 
 ### StringBuilder
@@ -1534,6 +1537,8 @@ Files::walk("dir")                     // every file under dir, recursively: rel
 Files::delete(path) / Files::exists(path)
 Files::isFile(path) / Files::isDirectory(path)
 Files::mkdirs(path)                    // creates dir + missing parents
+Files::createTempDir("report")         // a new, empty temporary directory; returns its path
+Files::deleteDir(path)                 // deletes the directory and everything in it
 Files::size(path)                      // Long, size in bytes (0 if missing)
 Files::copy(src, dst)                  // replaces dst if it exists
 Files::move(src, dst)                  // rename; replaces dst if it exists
@@ -2074,6 +2079,7 @@ Process execution for scripting (`onion.Proc`):
 val r = Proc::capture("git", "status")  // r.status() / r.stdout() / r.stderr() / r.succeeded() / r.failed()
 Proc::run("ls", "-la")                  // stdout as String (throws on failure)
 Proc::exec("make", "build")             // exit code, output passes through
+Proc::run(["git", "log"] + options)     // each of them also takes the command as a List
 Proc::captureIn("/tmp", "ls")           // ...In variants set the working directory
 Proc::runIn("/tmp", "ls")               // like run, but in the given working directory
 Proc::execIn("/tmp", "make", "build")   // like exec, but in the given working directory

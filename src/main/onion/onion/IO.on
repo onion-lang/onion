@@ -135,6 +135,9 @@ public:
 
   static def print(o: Object?): void { System::out.print(render(o)) }
 
+  /** Ends the line; on its own, an empty line. */
+  static def println(): void { System::out.println() }
+
   static def println(o: Object?): void { System::out.println(render(o)) }
 
   /** The next line of standard input, or null at its end. */

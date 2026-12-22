@@ -560,9 +560,18 @@ final class OnionBlockElements {
     } else {
       collection = host.typed(node.collection(), context, null)
     }
-    val loop = foreachLoop(node, collection, context)
+    val loop = foreachLoop(node, charactersOf(node, collection), context)
     if prelude == null { return loop }
     return host.block(pair(prelude as TypedAST.ActionStatement, loop))
+  }
+
+  /** `foreach c in s` over a String walks its characters. */
+  def charactersOf(node: AST.ForeachExpression, collection: TypedAST.Term?): TypedAST.Term? {
+    if collection == null { return null }
+    val term = collection as TypedAST.Term
+    if term.`type`().name() != "java.lang.String" || !(term.`type`() is TypedAST.ClassType) { return term }
+    val toChars = host.findMethod(node.collection(), term.`type`() as TypedAST.ObjectType, "toCharArray")
+    return host.call(term, toChars, noTerms())
   }
 
   def isMapType(tp: TypedAST.Type): Boolean = TypedAST.TypeRules::isSuperType(asType(host.load("java.util.Map")), tp)

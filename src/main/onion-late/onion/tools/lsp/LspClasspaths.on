@@ -98,11 +98,12 @@ class LspProjectClasspath {
       return own
     }
     var manifest = loaded!!
-    // Projects depended on by path: the classes their last build left, and their Maven dependencies.
+    // Projects depended on: the classes their last build left, and their Maven dependencies.
     try {
-      val projects = new OnionPathDependencies().collect(paths.root(), manifest)
+      // What the last build fetched; asking a git server is not for the editor.
+      val projects = OnionPathDependencies::fetched(paths, manifest).collect(paths.root(), manifest)
       foreach project in projects { own.add(project.paths().classes().toString()) }
-      manifest = new OnionPathDependencies().withMaven(manifest, projects)
+      manifest = OnionPathDependencies::withMaven(manifest, projects)
     } catch failure: ProjectFailure {
       warn("" + paths.manifest() + ": " + failure.getMessage())
     }

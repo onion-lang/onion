@@ -103,7 +103,8 @@ public:
       val app = project("app", on(["left", "right"]))
       write(app, "src/main.on", "println(left() + \", \" + right())\n")
       assertEquals(printed(app, ["run"]), new Invocation(0, "left of base, right of base\n", ""))
-      val located = new OnionPathDependencies().collect(app, ProjectManifest::load(app.resolve("onion.toml")))
+      val loaded = ProjectManifest::load(app.resolve("onion.toml"))
+      val located = OnionPathDependencies::of(ProjectPaths::at(app), loaded, null).collect(app, loaded)
       assertEquals(located.map { each -> each.manifest().name() }, ["left", "right", "base"])
     }
 
@@ -163,10 +164,10 @@ public:
 
     test("the manifest entry is checked, with a position") {
       foreach (entry, message) in ["greeter = { path = \"\" }": "onion.toml:5:1: dependencies.greeter must be { path = \"...\" }",
-          "greeter = { git = \"x\" }": "Unknown key in dependencies.greeter: git (expected path)",
+          "greeter = { url = \"x\" }": "Unknown key in dependencies.greeter: url (expected path or git)",
           "\"a b\" = { path = \"x\" }": "onion.toml:5:1: Invalid dependency name: a b",
           "\"a:b\" = { path = \"x\" }": "onion.toml:5:1: dependencies.\"a:b\" must be a version string",
-          "greeter = \"1.0\"": "or name = { path = \"...\" })"] {
+          "greeter = \"1.0\"": "or name = { path = \"...\" } or { git = \"...\", tag = \"...\" })"] {
         val reason = error("[package]\nname = \"app\"\nversion = \"1.0.0\"\n[dependencies]\n" + entry + "\n")
         assert(reason.contains(message), reason)
       }

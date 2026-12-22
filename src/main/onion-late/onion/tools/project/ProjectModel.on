@@ -68,14 +68,35 @@ public:
   def render(): String = group + ":" + artifact + ":" + version
 }
 
-/** `<name> = { path = "<path>" }`: another Onion project; the path is relative to the manifest. */
-record PathDependency(name: String, path: String)
+/** Another Onion project, named in `[dependencies]`. */
+sealed interface ProjectDependency {
+  def name(): String
+  /** As an error message calls it. */
+  def describe(): String
+  /** The value `onion add` writes. */
+  def toToml(): String
+}
+
+/** `<name> = { path = "<path>" }`; the path is relative to the manifest. */
+record PathDependency(name: String, path: String) conforms ProjectDependency {
+public:
+  def describe(): String = "dependency " + name + " (path \"" + path + "\")"
+  def toToml(): String = "{ path = \"" + path.replace("\"", "\\\"") + "\" }"
+}
+
+/** `<name> = { git = "<url>", tag = "<tag>" }`, or `rev = "<commit>"`: exactly one of the two is set. */
+record GitDependency(name: String, url: String, tag: String?, rev: String?) conforms ProjectDependency {
+public:
+  def describe(): String = "dependency " + name + " (git \"" + url + "\", " + reference() + ")"
+  def toToml(): String = "{ git = \"" + url + "\", " + reference().replace(" \"", " = \"") + " }"
+  def reference(): String = if tag != null { "tag \"" + tag + "\"" } else { "rev \"" + rev + "\"" }
+}
 
 /** A project found by following a path dependency. */
 record LocatedProject(paths: ProjectPaths, manifest: ProjectManifest)
 
 record ProjectManifest(name: String, version: String, path: Path, bytes: Byte[], dependencies: List[Dependency],
-                       repositories: List[String], projects: List[PathDependency]) {
+                       repositories: List[String], projects: List[ProjectDependency]) {
 public:
   static def load(path: Path): ProjectManifest = new OnionManifest().load(path)
 }
@@ -126,7 +147,8 @@ public:
     foreach file in resolved.classpath() {
       artifacts.add(new LockedArtifact(file.getFileName().toString(), records.sha256(file)))
     }
-    records.writeLock(path(paths), new Locked(inputOf(manifest), manifest.repositories(), resolved.coordinates(), artifacts))
+    records.writeLock(path(paths), new Locked(inputOf(manifest), manifest.repositories(), resolved.coordinates(), artifacts),
+      records.readPins(path(paths)))
   }
 }
 
@@ -147,7 +169,7 @@ public:
   }
 }
 
-/** `functionClasses`: classes of path dependencies whose top-level functions this project may call. */
+/** `functionClasses`: classes of the projects depended on whose top-level functions this project may call. */
 record ProjectBuild(paths: ProjectPaths, manifest: ProjectManifest, layout: ProjectLayout, state: BuildState,
                     cached: Boolean, dependencies: ResolvedDependencies, functionClasses: List[String])
 
@@ -185,5 +207,5 @@ public:
     new ProjectBuilder(CompilerIdentity::current(), Runtime::version().feature(), new SystemPathMover(), new OnionProjectRunning())
 
   def build(paths: ProjectPaths, manifest: ProjectManifest, layout: ProjectLayout, err: PrintStream): ProjectBuild =
-    new OnionProjectBuilder().build(this, paths, manifest, layout, err, new java.util.HashMap[Path, ProjectBuild]())
+    new OnionProjectBuilder().build(this, paths, manifest, layout, err, OnionPathDependencies::of(paths, manifest, err))
 }

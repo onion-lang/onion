@@ -1,0 +1,248 @@
+module onion.tools.project
+
+import {
+  java.io.IOException
+  java.io.PrintStream
+  java.net.URI
+  java.net.URISyntaxException
+  java.nio.channels.FileChannel
+  java.nio.charset.StandardCharsets
+  java.nio.file.Files
+  java.nio.file.Path
+  java.nio.file.StandardOpenOption
+  java.util.ArrayList
+  java.util.HashMap
+  java.util.regex.Pattern
+  onion.tools.ScriptClasspathCache
+}
+
+/** The commit a tag stood for when `onion.lock` was written. */
+record GitPin(url: String, tag: String, commit: String)
+
+/**
+ * The files of the git dependencies of one program, whose root project is in `root`.
+ *
+ *   - Commits are kept in Onion's cache directory, one bare repository for each URL.
+ *   - The files go to `target/.onion/git/<commit>` of the root project, where they are built.
+ *   - A tag means the commit that `locked`, from `onion.lock`, gives for it. Git is asked only
+ *     about a tag that is not there, or a commit that is not in the cache.
+ *
+ * Git runs as a command, so a private repository works with the user's own ssh keys and
+ * credential helper. `network` is false for the editor, which must not wait for either.
+ */
+final class OnionGitCheckouts(val root: Path, val locked: List[GitPin], val progress: PrintStream?, val network: Boolean) {
+  static val Commit: Pattern = Pattern::compile("[0-9a-f]{40}|[0-9a-f]{64}")
+  static val Tag: Pattern = Pattern::compile("[A-Za-z0-9_][A-Za-z0-9_./+@-]*")
+  static val SshShorthand: Pattern = Pattern::compile("[A-Za-z0-9_][A-Za-z0-9_.-]*@[A-Za-z0-9][A-Za-z0-9.-]*:[^\\s\"\\\\-][^\\s\"\\\\]*")
+  static val VersionTag: Pattern = Pattern::compile("v?([0-9]+(\\.[0-9]+)+([.+-][0-9A-Za-z.+-]*)?)")
+  /** Set by a git hook, for instance; each would point the commands below at another repository. */
+  static val Inherited: List[String] = ["GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_OBJECT_DIRECTORY",
+    "GIT_ALTERNATE_OBJECT_DIRECTORIES", "GIT_COMMON_DIR", "GIT_NAMESPACE", "GIT_PREFIX"]
+
+  val found: HashMap[GitDependency, Path] = new HashMap[GitDependency, Path]()
+  val asked: ArrayList[GitPin] = new ArrayList[GitPin]()
+
+public:
+  /** Null when `url` is one git may be given; else what is wrong with it. */
+  static def urlProblem(url: String): String? {
+    if SshShorthand.matcher(url).matches() { return null }
+    val expected = "expected https://, ssh://, file:// or git@host:path"
+    if url.contains("\"") { return expected }
+    try {
+      val uri = new URI(url)
+      val scheme: String? = uri.getScheme()
+      val host: String? = uri.getHost()
+      val user: String? = uri.getUserInfo()
+      if scheme == "file" { return if uri.getPath() == null { expected } else { null } }
+      if (scheme != "https" && scheme != "ssh") || host == null { return expected }
+      // onion.toml and onion.lock are committed.
+      if user != null && (scheme == "https" || user!!.contains(":")) {
+        return "leave the user name and password out, and use a git credential helper"
+      }
+      return null
+    } catch error: URISyntaxException {
+      return expected
+    }
+  }
+
+  static def isTag(text: String): Boolean =
+    Tag.matcher(text).matches() && !text.contains("..") && !text.contains("//") && !text.contains("@{") &&
+      !text.endsWith("/") && !text.endsWith(".") && !text.endsWith(".lock")
+
+  static def isCommit(text: String): Boolean = Commit.matcher(text).matches()
+
+  /** The directory of the root project that holds the files of every git dependency. */
+  def directory(): Path = ProjectPaths::at(root).onionState().resolve("git")
+
+  /** The tags met so far, each with its commit: what `onion.lock` should say. */
+  def pinned(): List[GitPin] {
+    val sorted = new ArrayList[GitPin](new java.util.LinkedHashSet[GitPin](asked))
+    java.util.Collections::sort(sorted, (a: GitPin, b: GitPin) -> (a.url() + " " + a.tag()).compareTo(b.url() + " " + b.tag()))
+    return sorted
+  }
+
+  /** Where the files of `dependency` are, fetching them first when they are not here yet. */
+  def locate(dependency: GitDependency): Path {
+    val known: Path? = found.get(dependency)
+    if known != null { return known!! }
+    try {
+      val commit = commitOf(dependency)
+      val files = directory().resolve(commit)
+      if !Files::isDirectory(files) {
+        requireNetwork()
+        withRepository(dependency.url()) { repository ->
+          fetchCommit(repository, dependency, commit)
+          checkOut(repository, commit, files)
+        }
+      }
+      val place = files.toRealPath()
+      found.put(dependency, place)
+      return place
+    } catch error: IOException {
+      throw ProjectGlue::failure("Could not get " + dependency.describe() + ": " + error.getMessage(), error)
+    }
+  }
+
+  /** The newest tag of `url` that is a version and not a pre-release; the newest of all when every one is. */
+  def newestTag(url: String): String {
+    val tags = new HashMap[String, String]()
+    foreach line in git(null, ["ls-remote", "--tags", "--refs", "--", url]).split("\\R") {
+      val at = line.indexOf("\trefs/tags/")
+      if at < 0 { continue }
+      val tag = line.substring(at + "\trefs/tags/".length())
+      val version = VersionTag.matcher(tag)
+      if version.matches() && isTag(tag) { tags.put(version.group(1), tag) }
+    }
+    val newest = OnionDependencyEdit::newestOf(new ArrayList[String](tags.keySet()))
+    if newest == null {
+      throw ProjectGlue::failure(url + " has no version tag, such as v1.0.0. Name a tag or a commit: --tag <tag> or --rev <commit>")
+    }
+    return tags.get(newest!!)
+  }
+
+private:
+  def commitOf(dependency: GitDependency): String {
+    val rev: String? = dependency.rev()
+    if rev != null { return rev!! }
+    val tag: String = dependency.tag()!!
+    foreach pin in locked {
+      if pin.url() == dependency.url() && pin.tag() == tag {
+        asked.add(pin)
+        return pin.commit()
+      }
+    }
+    requireNetwork()
+    var commit = ""
+    withRepository(dependency.url()) { repository -> commit = fetchTag(repository, dependency.url(), tag) }
+    asked.add(new GitPin(dependency.url(), tag, commit))
+    return commit
+  }
+
+  def requireNetwork(): void {
+    if !network { throw new IOException("not fetched yet; run `onion build`") }
+  }
+
+  def fetchTag(repository: Path, url: String, tag: String): String {
+    announce("Fetching " + url + " " + tag)
+    val ref = "refs/tags/" + tag
+    git(repository, ["fetch", "--quiet", "--force", "--no-tags", "--depth", "1", "--", url, "+" + ref + ":" + ref])
+    // An annotated tag is an object of its own; the commit is what it points at.
+    foreach line in git(repository, ["rev-parse", "--verify", ref + "^{commit}"]).split("\\R") {
+      if isCommit(line.trim()) { return line.trim() }
+    }
+    throw new IOException("tag " + tag + " is not a commit")
+  }
+
+  def fetchCommit(repository: Path, dependency: GitDependency, commit: String): void {
+    if holds(repository, commit) { return }
+    announce("Fetching " + dependency.url() + " " + (dependency.tag() ?: commit))
+    try {
+      git(repository, ["fetch", "--quiet", "--no-tags", "--depth", "1", "--", dependency.url(), commit])
+    } catch refused: IOException {
+      // Not every server hands out a commit by its name; it may still be behind a branch or a tag.
+      git(repository, ["fetch", "--quiet", "--force", "--no-tags", "--", dependency.url(), "+refs/heads/*:refs/heads/*", "+refs/tags/*:refs/tags/*"])
+    }
+    if holds(repository, commit) { return }
+    if dependency.tag() == null { throw new IOException("no commit " + commit + " there") }
+    throw new IOException("onion.lock says the tag is commit " + commit +
+      ", which is not there any more. Delete onion.lock to accept what the tag is now")
+  }
+
+  def holds(repository: Path, commit: String): Boolean {
+    try {
+      git(repository, ["cat-file", "-e", commit + "^{commit}"])
+      return true
+    } catch absent: IOException {
+      return false
+    }
+  }
+
+  // Into a directory beside the final one and moved there, so a directory named after a commit is
+  // always complete. Links are written as files: one could lead out of the checkout.
+  def checkOut(repository: Path, commit: String, files: Path): void {
+    val paths = ProjectPaths::at(root)
+    foreach each in [paths.target(), paths.onionState(), directory()] {
+      if Files::isSymbolicLink(each) { throw new IOException(each + " is a symbolic link") }
+      if !Files::isDirectory(each) { Files::createDirectory(each) }
+    }
+    val staging = Files::createTempDirectory(directory(), "fetch-")
+    try {
+      val tree = Files::createDirectory(staging.resolve("files"))
+      val index = staging.resolve("index")
+      val options = new ArrayList[String](["-c", "core.symlinks=false", "-c", "core.autocrlf=false", "-c", "core.longpaths=true", "--work-tree=" + tree])
+      val write = new ArrayList[String](options)
+      options.addAll(["read-tree", commit])
+      write.addAll(["checkout-index", "--all", "--force", "--prefix=" + tree + java.io.File::separator])
+      git(repository, options, index)
+      git(repository, write, index)
+      // Classes committed by accident must not pass for a build of these sources.
+      if Files::exists(tree.resolve("target")) { new OnionProjectFiles().deleteTree(tree.resolve("target"), tree) }
+      Files::move(tree, files)
+    } finally {
+      new OnionProjectFiles().deleteTree(staging, directory())
+    }
+  }
+
+  // One process at a time in a repository of the cache, which every project shares.
+  def withRepository(url: String, body: Path -> void): void {
+    val cache: Path? = ScriptClasspathCache::directory()
+    val home = (if cache != null { cache!! } else { ProjectPaths::at(root).onionState() }).resolve("git-repositories")
+    Files::createDirectories(home)
+    val name = ScriptClasspathCache::key(["git"], [url])
+    val lockFile = home.resolve(name + ".lock")
+    try (val channel = FileChannel::open(lockFile, StandardOpenOption::CREATE, StandardOpenOption::WRITE); val held = channel.lock()) {
+      val repository = home.resolve(name)
+      if !Files::isRegularFile(repository.resolve("HEAD")) { git(null, ["init", "--bare", "--quiet", repository.toString()]) }
+      body(repository)
+    }
+  }
+
+  def announce(message: String): void { if progress != null { progress!!.println(message) } }
+
+  def git(repository: Path?, args: List[String]): String = git(repository, args, null)
+
+  /** What git printed. A failure is an IOException with git's own message. */
+  def git(repository: Path?, args: List[String], index: Path?): String {
+    val command = new ArrayList[String](["git"])
+    if repository != null { command.add("--git-dir=" + repository) }
+    command.addAll(args)
+    val builder = new ProcessBuilder(command).redirectErrorStream(true)
+    val environment = builder.environment()
+    foreach name in Inherited { environment.remove(name) }
+    if index != null { environment.put("GIT_INDEX_FILE", index.toString()) }
+    // A build must not stop to ask for a password, or let a manifest choose another transport.
+    environment.put("GIT_TERMINAL_PROMPT", "0")
+    environment.put("GIT_ALLOW_PROTOCOL", "https:ssh:file")
+    var process: Process? = null
+    try {
+      process = builder.start()
+    } catch error: IOException {
+      throw new IOException("the git command is needed, and could not be started: " + error.getMessage(), error)
+    }
+    val running: Process = process!!
+    running.getOutputStream().close()
+    val output = new String(running.getInputStream().readAllBytes(), StandardCharsets::UTF_8)
+    if running.waitFor() != 0 { throw new IOException(output.trim()) }
+    return output
+  }
+}

@@ -72,6 +72,7 @@ onion run [--verbose] [-- <arguments...>]
 onion test [--verbose] [--report-xml <path>] [<name>...]
 onion add <group:artifact[:version]>
 onion add --path <dir>
+onion add --git <url> [--tag <tag> | --rev <commit>]
 onion package [-o <file.jar>]
 onion clean
 onion doc [-d <dir>] [<source.on>...]
@@ -147,6 +148,8 @@ Added greeter = { path = "../greeter" }
 - **It checks first.** A library that cannot be resolved changes nothing.
 - **A library already there** gets the new version, in place.
 - **`--path <dir>`** adds [another Onion project](#another-project-by-path) under its own name.
+- **`--git <url>`** adds [an Onion project in a git repository](#a-project-from-git) under its own
+  name. It takes the newest version tag, such as `v1.2.0`; `--tag` and `--rev` name one.
 - **The rest of the file stays as it is**, comments included.
 
 `onion.lock` is brought up to date by the next `build`, `run` or `test`.
@@ -416,6 +419,37 @@ println(shout("hello"))
   nothing else uses the library's one.
 - Projects that depend on each other in a circle are an error.
 
+### A project from git
+
+An Onion project in a git repository is a dependency too. Nobody has to publish it anywhere:
+
+```toml
+[dependencies]
+greeter = { git = "https://github.com/someone/greeter", tag = "v1.0.0" }
+```
+
+```text
+$ onion run
+Fetching https://github.com/someone/greeter v1.0.0
+Hello, app
+```
+
+It is used like [a project named by path](#another-project-by-path). To share a library this way,
+push it with its `onion.toml` at the top of the repository, and tag the commit.
+
+- **`tag` or `rev`:** give one. `rev` is a full commit, 40 hexadecimal digits. A branch is not
+  accepted, because it moves.
+- **The URL** is `https://`, `ssh://`, `git@host:path` or `file://`. Private repositories work with
+  your own ssh keys and git credential helper. A password in the URL is refused.
+- **`onion.lock` records the commit** of each tag. A tag that is moved later changes nothing until
+  you delete `onion.lock`.
+- **The `git` command must be installed.** It is asked only for a commit this machine does not have
+  yet. The files are kept in Onion's cache directory, so `onion clean` does not fetch again.
+- **Two libraries that ask for different versions** of a third one are an error. Add the one to use
+  to your own `[dependencies]`; your entry wins. It can also be a `path`, to try a change of your own.
+- A library may name other projects by path only inside its own repository. Git submodules are not
+  fetched, and symbolic links are not followed.
+
 ### `[[repositories]]`
 
 Extra Maven repositories, searched **before** Maven Central and in the order written:
@@ -497,6 +531,8 @@ Change a version in `onion.toml`, or add a repository, and the lock no longer de
 you are asking for -- it is discarded and rewritten rather than enforced against a different
 question. Reordering `[dependencies]` is not a change and does not discard it. `onion clean`
 does not remove it: it is an input to the next build, not an output of this one.
+
+For a [git dependency](#a-project-from-git) the lock holds the commit its tag stood for.
 
 The lock pins versions and checks jar contents. Resolution may still access the
 network when the recorded classpath cannot be reused.

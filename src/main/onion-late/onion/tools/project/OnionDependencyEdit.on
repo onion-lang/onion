@@ -63,7 +63,7 @@ public:
   }
 
   /** Adds the project in `directory` under its own name, by a path relative to this project. */
-  def addPath(paths: ProjectPaths, directory: Path, out: PrintStream): void {
+  def addPath(paths: ProjectPaths, directory: Path, out: PrintStream, err: PrintStream): void {
     val manifest = ProjectManifest::load(paths.manifest())
     var target: Path? = null
     try {
@@ -81,24 +81,25 @@ public:
       relative = target!!.toString()
     }
     val added = new PathDependency(name, relative.replace('\\', '/'))
-    val expected = new ArrayList[PathDependency]()
-    foreach each in manifest.projects() {
-      if each == added {
-        out.println(name + " is already in onion.toml")
-        return
-      }
-      if each.name() == name {
-        throw ProjectGlue::failure("onion.toml already has a dependency " + name + " at " + each.path())
-      }
-      expected.add(each)
+    addProject(paths, manifest, added, out, err)
+  }
+
+  /** Adds the project in a git repository under its own name. Without a tag or a commit, the newest version tag. */
+  def addGit(paths: ProjectPaths, url: String, tag: String?, rev: String?, out: PrintStream, err: PrintStream): void {
+    val manifest = ProjectManifest::load(paths.manifest())
+    val problem = OnionGitCheckouts::urlProblem(url)
+    if problem != null { throw ProjectGlue::failure("Invalid git URL " + url + ": " + problem) }
+    if tag != null && !OnionGitCheckouts::isTag(tag!!) { throw ProjectGlue::failure("Invalid git tag: " + tag) }
+    if rev != null && !OnionGitCheckouts::isCommit(rev!!) { throw ProjectGlue::failure("Not a full commit: " + rev) }
+    val checkouts = new OnionGitCheckouts(paths.root(), new OnionBuildRecords().readPins(DependencyLock::path(paths)), err, true)
+    try {
+      val chosen: String? = if tag == null && rev == null { checkouts.newestTag(url) } else { tag }
+      val file = checkouts.locate(new GitDependency(url, url, chosen, rev)).resolve("onion.toml")
+      if !Files::isRegularFile(file) { throw ProjectGlue::failure("No onion.toml in " + url + " at " + (chosen ?: rev!!)) }
+      addProject(paths, manifest, new GitDependency(ProjectManifest::load(file).name(), url, chosen, rev), out, err)
+    } catch error: IOException {
+      throw ProjectGlue::failure("Could not read the tags of " + url + ": " + error.getMessage(), error)
     }
-    expected.add(added)
-    // The checks a build makes: names, cycles.
-    new OnionPathDependencies().collect(paths.root(), new ProjectManifest(manifest.name(), manifest.version(), manifest.path(),
-      manifest.bytes(), manifest.dependencies(), manifest.repositories(), expected))
-    val value = "{ path = \"" + added.path().replace("\"", "\\\"") + "\" }"
-    store(paths, name, value, null, manifest.dependencies(), expected)
-    out.println("Added " + name + " = " + value)
   }
 
   /** `text` with `key = value` in `[dependencies]`; `previous` is the value to replace, if there is one. */
@@ -140,8 +141,36 @@ public:
   }
 
 private:
+  def addProject(paths: ProjectPaths, manifest: ProjectManifest, added: ProjectDependency, out: PrintStream, err: PrintStream): void {
+    val name = added.name()
+    val expected = new ArrayList[ProjectDependency]()
+    var previous: String? = null
+    foreach each in manifest.projects() {
+      if each == added {
+        out.println(name + " is already in onion.toml")
+        return
+      }
+      if each.name() != name {
+        expected.add(each)
+      } else if each is GitDependency && added is GitDependency && (each as GitDependency).url() == (added as GitDependency).url() {
+        previous = each.toToml()
+      } else {
+        throw ProjectGlue::failure("onion.toml already has a " + each.describe())
+      }
+    }
+    expected.add(added)
+    // The checks a build makes: names, cycles.
+    val changed = new ProjectManifest(manifest.name(), manifest.version(), manifest.path(), manifest.bytes(),
+      manifest.dependencies(), manifest.repositories(), expected)
+    OnionPathDependencies::of(paths, changed, err).collect(paths.root(), changed)
+    val value = added.toToml()
+    store(paths, name, value, previous, manifest.dependencies(), expected)
+    out.println((if previous == null { "Added " } else { "Changed " }) + name + " = " + value +
+      (if previous == null { "" } else { " (was " + previous + ")" }))
+  }
+
   def store(paths: ProjectPaths, key: String, value: String, previous: String?, dependencies: List[Dependency],
-            projects: List[PathDependency]): void {
+            projects: List[ProjectDependency]): void {
     val file = paths.manifest()
     var temporary: Path? = null
     try {
@@ -164,11 +193,11 @@ private:
     }
   }
 
-  static def says(file: Path, dependencies: List[Dependency], projects: List[PathDependency]): Boolean {
+  static def says(file: Path, dependencies: List[Dependency], projects: List[ProjectDependency]): Boolean {
     try {
       val manifest = ProjectManifest::load(file)
       return new java.util.HashSet[Dependency](manifest.dependencies()) == new java.util.HashSet[Dependency](dependencies) &&
-        new java.util.HashSet[PathDependency](manifest.projects()) == new java.util.HashSet[PathDependency](projects)
+        new java.util.HashSet[ProjectDependency](manifest.projects()) == new java.util.HashSet[ProjectDependency](projects)
     } catch failure: ProjectFailure {
       return false
     }

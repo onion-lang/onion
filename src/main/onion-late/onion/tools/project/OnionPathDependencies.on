@@ -20,18 +20,43 @@ record BuiltLibraries(libraries: List[ProjectBuild], direct: List[ProjectBuild])
 
 /**
  * `greeter = { path = "../greeter" }` in `[dependencies]`: another Onion project, used from its
- * directory.
+ * directory. `{ git = "<url>", tag = "<tag>" }` is one too, used from a checkout of that tag.
  *
  *   - Each one is built as its own `onion build` would build it, dependencies first.
  *   - Their classes join the classpath ahead of the jars, nearest project first.
  *   - Their Maven dependencies and repositories join the root project's, so one resolution
  *     and one `onion.lock` cover the whole program.
+ *   - A name in the root project's `[dependencies]` decides for the whole program which project
+ *     a library's git dependency of that name is.
+ *
+ * One instance serves the whole program, whose root project `git` and `top` are of.
  */
-final class OnionPathDependencies {
-public:
-  def this {}
+final class OnionPathDependencies(val git: OnionGitCheckouts, val top: ProjectManifest) {
+  // Keeps a project shared by two others from being built twice.
+  val done: HashMap[Path, ProjectBuild] = new HashMap[Path, ProjectBuild]()
 
-  /** Every project reachable by path from `manifest`, nearest first, without the root itself. */
+public:
+  static def of(paths: ProjectPaths, manifest: ProjectManifest, err: PrintStream?): OnionPathDependencies =
+    new OnionPathDependencies(new OnionGitCheckouts(paths.root(), new OnionBuildRecords().readPins(DependencyLock::path(paths)), err, true), manifest)
+
+  /** For the editor: never fetches, so a git dependency that no build has fetched is a failure. */
+  static def fetched(paths: ProjectPaths, manifest: ProjectManifest): OnionPathDependencies =
+    new OnionPathDependencies(new OnionGitCheckouts(paths.root(), new OnionBuildRecords().readPins(DependencyLock::path(paths)), null, false), manifest)
+
+  /** Writes the commits of the program's tags into the root project's `onion.lock`. */
+  def saveCommits(paths: ProjectPaths, err: PrintStream): void {
+    if paths.root() != git.root { return }
+    val records = new OnionBuildRecords()
+    val file = DependencyLock::path(paths)
+    if records.readPins(file) == git.pinned() { return }
+    try {
+      records.writePins(file, git.pinned())
+    } catch failure: ProjectFailure {
+      err.println("warning: " + failure.error().message())
+    }
+  }
+
+  /** Every project reachable from `manifest`, nearest first, without the root itself. */
   def collect(root: Path, manifest: ProjectManifest): List[LocatedProject] {
     val found = new LinkedHashMap[Path, LocatedProject]()
     val names = new HashMap[String, Path]()
@@ -46,6 +71,9 @@ public:
         val name = project.manifest().name()
         val other: Path? = names.get(name)
         if other != null {
+          if other!!.startsWith(git.directory()) && directory.startsWith(git.directory()) {
+            throw ProjectGlue::failure("Two versions of " + name + " are asked for. Add the one to use to [dependencies] in onion.toml")
+          }
           throw ProjectGlue::failure("Two projects are named " + name + ": " + other + " and " + directory)
         }
         names.put(name, directory)
@@ -58,7 +86,7 @@ public:
   }
 
   /** `manifest` with the Maven dependencies and repositories of `projects` added to its own. */
-  def withMaven(manifest: ProjectManifest, projects: List[LocatedProject]): ProjectManifest {
+  static def withMaven(manifest: ProjectManifest, projects: List[LocatedProject]): ProjectManifest {
     if projects.isEmpty() { return manifest }
     val dependencies = new LinkedHashSet[Dependency](manifest.dependencies())
     val repositories = new LinkedHashSet[String](manifest.repositories())
@@ -70,9 +98,9 @@ public:
       new ArrayList[Dependency](dependencies), new ArrayList[String](repositories), manifest.projects())
   }
 
-  /** Builds each of `projects`; `done` keeps one shared by two others from being built twice. */
-  def build(host: ProjectBuilder, root: Path, manifest: ProjectManifest, projects: List[LocatedProject], err: PrintStream,
-            done: HashMap[Path, ProjectBuild]): BuiltLibraries {
+  /** Builds each of `projects`. */
+  def build(host: ProjectBuilder, root: Path, manifest: ProjectManifest, projects: List[LocatedProject],
+            err: PrintStream): BuiltLibraries {
     val built = new ArrayList[ProjectBuild]()
     foreach project in projects {
       val directory = project.paths().root()
@@ -80,7 +108,7 @@ public:
       if result == null {
         try {
           result = new OnionProjectBuilder().build(host, project.paths(), project.manifest(),
-            ProjectLayout::discover(project.paths()), err, done)
+            ProjectLayout::discover(project.paths()), err, this)
         } catch failure: ProjectFailure {
           throw ProjectGlue::failure("Could not build dependency " + project.manifest().name() + ": " +
             failure.error().message(), failure)
@@ -100,7 +128,7 @@ public:
    * One class name in two projects means one of them runs the other's class. The exception is a
    * library's own program, which nothing calls: `onion new` gives every project a `src/main.on`.
    */
-  def rejectSharedClasses(name: String, classes: Set[String], directory: Path, libraries: List[ProjectBuild]): void {
+  static def rejectSharedClasses(name: String, classes: Set[String], directory: Path, libraries: List[ProjectBuild]): void {
     val owners = new HashMap[String, String]()
     foreach each in classes { owners.put(outermost(each), name) }
     val groups = new ArrayList[Set[String]]()
@@ -131,7 +159,7 @@ public:
   }
 
   /** The same clash, seen when a source of this project hides a library's file of the same name. */
-  def rejectHiddenFiles(name: String, own: List[String], direct: List[ProjectBuild]): void {
+  static def rejectHiddenFiles(name: String, own: List[String], direct: List[ProjectBuild]): void {
     foreach library in direct {
       foreach each in functionClasses(library) {
         if own.contains(each) { throw sharedClass(each, name, library.manifest().name()) }
@@ -140,7 +168,7 @@ public:
   }
 
   /** The classes whose top-level functions a dependent may call by name: not a program's own file. */
-  def functionClasses(library: ProjectBuild): List[String] {
+  static def functionClasses(library: ProjectBuild): List[String] {
     val names = new ArrayList[String](library.state().topLevelClasses())
     foreach entry in library.state().entryPoints() { names.remove(entry.className()) }
     return names
@@ -187,8 +215,17 @@ private:
     return out
   }
 
-  def locate(root: Path, dependency: PathDependency): LocatedProject {
-    val label = "dependency " + dependency.name() + " (path \"" + dependency.path() + "\")"
+  def locate(root: Path, dependency: ProjectDependency): LocatedProject {
+    if dependency is PathDependency { return locatePath(root, dependency as PathDependency) }
+    foreach each in top.projects() {
+      if each.name() == dependency.name() && each is PathDependency { return locatePath(git.root, each as PathDependency) }
+      if each.name() == dependency.name() { return open(git.locate(each as GitDependency), each) }
+    }
+    return open(git.locate(dependency as GitDependency), dependency)
+  }
+
+  def locatePath(root: Path, dependency: PathDependency): LocatedProject {
+    val label = dependency.describe()
     var directory: Path? = null
     try {
       directory = root.resolve(dependency.path()).toRealPath()
@@ -197,7 +234,17 @@ private:
     } catch error: InvalidPathException {
       throw ProjectGlue::failure(label + ": " + error.getMessage(), error)
     }
-    val paths = ProjectPaths::at(directory!!)
+    // A library from elsewhere may use other directories of its own repository, and no others here.
+    val checkouts = git.directory()
+    if root.startsWith(checkouts) && !directory!!.startsWith(checkouts.resolve(checkouts.relativize(root).getName(0))) {
+      throw ProjectGlue::failure(label + ": the path leads out of the git repository")
+    }
+    return open(directory!!, dependency)
+  }
+
+  def open(directory: Path, dependency: ProjectDependency): LocatedProject {
+    val label = dependency.describe()
+    val paths = ProjectPaths::at(directory)
     if !Files::isRegularFile(paths.manifest()) { throw ProjectGlue::failure(label + ": no onion.toml in " + directory) }
     var manifest: ProjectManifest? = null
     try {

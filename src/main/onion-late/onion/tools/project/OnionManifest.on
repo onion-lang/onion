@@ -29,6 +29,7 @@ import {
  * [dependencies]
  * "org.postgresql:postgresql" = "42.7.3"
  * greeter = { path = "../greeter" }
+ * shapes = { git = "https://github.com/someone/shapes", tag = "v1.0.0" }
  *
  * [[repositories]]
  * url = "https://nexus.example.com/repository/maven-public"
@@ -137,10 +138,10 @@ private:
     val table: TomlTable = root.getTable("dependencies")
     foreach key in sortedKeys(table) {
       val at: java.util.List[String] = java.util.List::of(key)
-      if isPathDependency(table, key) { continue }
+      if isProject(table, key) { continue }
       val coordinate = Coordinate.matcher(key)
       if !coordinate.matches() {
-        throw failureAt(path, table, at, "Invalid dependency coordinate: " + key + " (expected \"group:artifact\" = \"version\", or name = { path = \"...\" })")
+        throw failureAt(path, table, at, "Invalid dependency coordinate: " + key + " (expected \"group:artifact\" = \"version\", or name = { path = \"...\" } or { git = \"...\", tag = \"...\" })")
       }
       if !table.isString(at) { throw versionFailure(path, table, at, key) }
       val version: String = table.getString(at)
@@ -155,22 +156,26 @@ private:
   }
 
   // A name with a colon is a Maven coordinate whatever its value is, and is reported as one.
-  static def isPathDependency(table: TomlTable, key: String): Boolean =
+  static def isProject(table: TomlTable, key: String): Boolean =
     key.indexOf(':') < 0 && table.isTable(java.util.List::of(key))
 
-  def parseProjects(path: Path, root: TomlTable): java.util.List[PathDependency] {
-    val out = new ArrayList[PathDependency]()
+  def parseProjects(path: Path, root: TomlTable): java.util.List[ProjectDependency] {
+    val out = new ArrayList[ProjectDependency]()
     if !root.contains("dependencies") { return out }
     val table: TomlTable = root.getTable("dependencies")
     foreach key in sortedKeys(table) {
-      if !isPathDependency(table, key) { continue }
+      if !isProject(table, key) { continue }
       val at: java.util.List[String] = java.util.List::of(key)
       if !validName(key) { throw failureAt(path, table, at, "Invalid dependency name: " + key) }
       val entry: TomlTable = table.getTable(at)
+      if entry.contains("git") {
+        out.add(parseGit(path, table, key, entry))
+        continue
+      }
       val extra = sortedKeys(entry)
       extra.remove("path")
       if !extra.isEmpty() {
-        throw failureAt(path, entry, extra[0], "Unknown key in dependencies." + key + ": " + extra[0] + " (expected path)")
+        throw failureAt(path, entry, extra[0], "Unknown key in dependencies." + key + ": " + extra[0] + " (expected path or git)")
       }
       if !entry.isString("path") || entry.getString("path").isEmpty() {
         throw failureAt(path, table, at, "dependencies." + key + " must be { path = \"...\" }")
@@ -178,6 +183,30 @@ private:
       out.add(new PathDependency(key, entry.getString("path")))
     }
     return out
+  }
+
+  // A branch is refused as a Maven range is: the same manifest must mean the same sources.
+  def parseGit(path: Path, table: TomlTable, key: String, entry: TomlTable): GitDependency {
+    val at: java.util.List[String] = java.util.List::of(key)
+    foreach each in sortedKeys(entry) {
+      if !["git", "tag", "rev"].contains(each) {
+        throw failureAt(path, entry, each, "Unknown key in dependencies." + key + ": " + each + " (expected git with tag or rev)")
+      }
+      if !entry.isString(each) { throw failureAt(path, entry, each, "dependencies." + key + "." + each + " must be a string") }
+    }
+    val url: String = entry.getString("git")
+    val problem = OnionGitCheckouts::urlProblem(url)
+    if problem != null { throw failureAt(path, entry, "git", "Invalid git URL: " + problem) }
+    val tag: String? = entry.getString("tag")
+    val rev: String? = entry.getString("rev")
+    if (tag == null) == (rev == null) {
+      throw failureAt(path, table, at, "dependencies." + key + " must have either tag = \"...\" or rev = \"<full commit>\"")
+    }
+    if tag != null && !OnionGitCheckouts::isTag(tag!!) { throw failureAt(path, entry, "tag", "Invalid git tag: " + tag) }
+    if rev != null && !OnionGitCheckouts::isCommit(rev!!) {
+      throw failureAt(path, entry, "rev", "rev must be a full commit, 40 lowercase hexadecimal digits (found \"" + rev + "\")")
+    }
+    return new GitDependency(key, url, tag, rev)
   }
 
   // An array of tables, so it can be written anywhere in the file and keeps its order, which is

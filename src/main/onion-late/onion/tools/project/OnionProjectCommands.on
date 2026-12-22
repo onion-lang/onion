@@ -140,7 +140,16 @@ public:
   // `directory` is relative to the directory the command was typed in.
   def addPath(cwd: Path, directory: Path, out: PrintStream, err: PrintStream): Int {
     try {
-      new OnionDependencyEdit().addPath(ProjectLocator::locate(cwd), cwd.resolve(directory), out)
+      new OnionDependencyEdit().addPath(ProjectLocator::locate(cwd), cwd.resolve(directory), out, err)
+      return 0
+    } catch failure: ProjectFailure {
+      return reportError(err, failure)
+    }
+  }
+
+  def addGit(cwd: Path, url: String, tag: String?, rev: String?, out: PrintStream, err: PrintStream): Int {
+    try {
+      new OnionDependencyEdit().addGit(ProjectLocator::locate(cwd), url, tag, rev, out, err)
       return 0
     } catch failure: ProjectFailure {
       return reportError(err, failure)

@@ -1,0 +1,263 @@
+import {
+  java.io.ByteArrayInputStream
+  java.nio.charset.StandardCharsets
+  java.nio.file.Files as JFiles
+  java.nio.file.Path
+  java.nio.file.attribute.FileTime
+  java.util.Arrays
+  java.util.zip.GZIPInputStream
+  onion.Files
+  onion.Http
+  onion.Net
+  onion.Server
+  onion.test.FunSuite
+}
+
+record Item(id: Int, title: String) { shape doc = json }
+
+/** What `Server` leaves out: content the client has, parts it did not ask for, and gzip. */
+class ServerContentSpec extends FunSuite {
+  val dir: String = Files::createTempDir("server-content")
+  val server: Server.Instance = Server::start("localhost", 0)
+  val base: String = "http://localhost:#{server.port()}"
+  val noon: String = "Tue, 01 Dec 2026 12:00:00 GMT"
+  val lines: String = "a line of text\n".repeat(1000)
+  /** Over a megabyte, so it is compressed while it is sent. */
+  val long: String = "0123456789 and some words\n".repeat(80000)
+
+  def get(path: String, headers: Map[String, String]): Http.Response {
+    var request = Http::request("GET", base + path)
+    foreach (name, value) in headers { request = request.header(name, value) }
+    return request.sendOrThrow()
+  }
+
+  def get(path: String): Http.Response = get(path, [:])
+
+  /** The status when one header is sent. */
+  def status(path: String, name: String, value: String): Int = get(path, [name: value]).status()
+
+  /** Status, `Content-Range` and body for a `Range`. */
+  def part(range: String): String {
+    val r = get("/files/digits.bin", ["Range": range])
+    return "#{r.status()} #{r.header("Content-Range")} #{r.body()}"
+  }
+
+  def unzipped(r: Http.Response): String =
+    new String(new GZIPInputStream(new ByteArrayInputStream(r.bytes())).readAllBytes(), StandardCharsets::UTF_8)
+
+  def write(name: String, text: String, time: String): void {
+    Files::writeText(dir + "/" + name, text)
+    JFiles::setLastModifiedTime(Path::of(dir + "/" + name), FileTime::from(java.time.Instant::parse(time)))
+  }
+
+public:
+  override def beforeAll(): void {
+    write("digits.bin", "0123456789", "2026-12-01T12:00:00.5Z")
+    write("empty.bin", "", "2026-12-01T12:00:00Z")
+    write("lines.txt", lines, "2026-12-01T12:00:00Z")
+    write("long.txt", long, "2026-12-01T12:00:00Z")
+    write("photo.png", lines, "2026-12-01T12:00:00Z")
+    write("old.html", lines, "1980-01-01T00:00:01Z")
+    write("changing.txt", lines, "2026-12-01T12:00:00Z")
+    server.files("/files", dir)
+    server.get("/text") { req -> Server::text(lines) }
+    server.get("/short") { req -> Server::text("short") }
+    server.get("/as-is") { req -> Server::text(lines).withHeader("Cache-Control", "no-transform") }
+    server.get("/zipped") { req -> Server::text(lines).withHeader("Content-Encoding", "br") }
+    server.get("/tagged") { req -> Server::text(lines).withHeader("ETag", "\"v1\"").withHeader("Vary", "Origin").withCookie("a", "b") }
+    server.get("/failed") { req -> Server::text(lines).withStatus(500).withHeader("ETag", "\"v1\"") }
+    server.get("/kept") { req -> Server::file(dir + "/digits.bin").withHeader("Cache-Control", "max-age=60").withHeader("ETag", "\"mine\"") }
+    server.api("/api").get("/items").returns(Item::doc().list()) { req ->
+      (1..200).map { i -> new Item(i, "item") }.toList
+    }
+  }
+
+  override def afterAll(): void {
+    server.stop()
+    Files::deleteDir(dir)
+  }
+
+  def this {
+    test("a file that the client has is a 304 without the content") {
+      val first = get("/files/digits.bin")
+      val tag = first.header("ETag")
+      assert(tag.startsWith("\"") && tag.endsWith("\""), tag)
+      assertEquals("#{first.header("Last-Modified")} #{first.header("Cache-Control")}", noon + " no-cache")
+      foreach sent in [tag, "W/" + tag, "\"a,b\", " + tag, "*"] {
+        val r = get("/files/digits.bin", ["If-None-Match": sent])
+        assertEquals("#{sent} #{r.status()} [#{r.body()}] #{r.header("ETag")} #{r.header("Content-Length")} #{r.header("Content-Type")}",
+          "#{sent} 304 [] #{tag} null null")
+      }
+      assertEquals(status("/files/digits.bin", "If-None-Match", "\"other\""), 200)
+      assertEquals(status("/files/digits.bin", "If-None-Match", tag.replace("\"", "")), 200)
+    }
+
+    test("a date tells it too, unless there is a tag") {
+      assertEquals(status("/files/digits.bin", "If-Modified-Since", noon), 304)
+      assertEquals(status("/files/digits.bin", "If-Modified-Since", "Wed, 02 Dec 2026 00:00:00 GMT"), 304)
+      assertEquals(status("/files/digits.bin", "If-Modified-Since", "Tue, 01 Dec 2026 11:59:59 GMT"), 200)
+      assertEquals(status("/files/digits.bin", "If-Modified-Since", "yesterday"), 200)
+      assertEquals(get("/files/digits.bin", ["If-Modified-Since": noon, "If-None-Match": "\"other\""]).status(), 200)
+    }
+
+    test("a changed file is sent again, even when its size is the same") {
+      val tag = get("/files/changing.txt").header("ETag")
+      get("/files/changing.txt", ["Accept-Encoding": "gzip"])
+      write("changing.txt", lines.replace("a line", "A LINE"), "2026-12-01T12:00:00.001Z")
+      val r = get("/files/changing.txt", ["If-None-Match": tag, "Accept-Encoding": "gzip"])
+      assertEquals(r.status(), 200)
+      assert(unzipped(r).startsWith("A LINE"))
+    }
+
+    test("a file whose time is a constant of the build has no tag to be mistaken for another by") {
+      val r = get("/files/old.html")
+      assertEquals("#{r.header("ETag")} #{r.header("Last-Modified")}", "null null")
+      assertEquals(unzipped(get("/files/old.html", ["Accept-Encoding": "gzip"])), lines)
+    }
+
+    test("a request for another version is a 412") {
+      val tag = get("/files/digits.bin").header("ETag")
+      assertEquals(status("/files/digits.bin", "If-Match", tag), 200)
+      assertEquals(status("/files/digits.bin", "If-Match", "*"), 200)
+      assertEquals(status("/files/digits.bin", "If-Match", "\"other\""), 412)
+      assertEquals(status("/files/digits.bin", "If-Match", "W/" + tag), 412)
+      assertEquals(status("/files/digits.bin", "If-Unmodified-Since", noon), 200)
+      assertEquals(status("/files/digits.bin", "If-Unmodified-Since", "Tue, 01 Dec 2026 11:59:59 GMT"), 412)
+    }
+
+    test("a part of a file is a 206") {
+      assertEquals(get("/files/digits.bin").header("Accept-Ranges"), "bytes")
+      assertEquals(part("bytes=2-4"), "206 bytes 2-4/10 234")
+      assertEquals(part("bytes=0-0"), "206 bytes 0-0/10 0")
+      assertEquals(part("bytes=7-"), "206 bytes 7-9/10 789")
+      assertEquals(part("bytes=-3"), "206 bytes 7-9/10 789")
+      assertEquals(part("bytes=-99"), "206 bytes 0-9/10 0123456789")
+      assertEquals(part("bytes=8-99999999999999999999999"), "206 bytes 8-9/10 89")
+    }
+
+    test("a part that is not there is a 416, and what is no range is ignored") {
+      foreach range in ["bytes=10-", "bytes=99999999999999999999-", "bytes=-0"] {
+        assertEquals(range + " " + part(range), range + " 416 bytes */10 ")
+      }
+      foreach range in ["bytes=4-2", "bytes=-", "bytes=a-b", "lines=1-2", "bytes=0-1,3-4", "bytes 0-1"] {
+        assertEquals(range + " " + part(range), range + " 200 null 0123456789")
+      }
+      assertEquals(status("/files/empty.bin", "Range", "bytes=0-"), 200)
+    }
+
+    test("a download goes on only with the version it began with") {
+      val tag = get("/files/digits.bin").header("ETag")
+      foreach (sent, wanted) in [tag: 206, noon: 206, "\"other\"": 200, "W/" + tag: 200, "Tue, 01 Dec 2026 11:59:59 GMT": 200, "?": 200] {
+        assertEquals(sent + " " + get("/files/digits.bin", ["Range": "bytes=5-", "If-Range": sent]).status(), sent + " " + wanted)
+      }
+      assertEquals(get("/files/digits.bin", ["Range": "bytes=5-", "If-None-Match": tag]).status(), 304)
+    }
+
+    test("a part of a text is not compressed, and HEAD has no parts") {
+      val r = get("/files/lines.txt", ["Range": "bytes=0-5", "Accept-Encoding": "gzip"])
+      assertEquals("#{r.status()} #{r.body()} #{r.header("Content-Encoding")} #{r.header("Vary")}", "206 a line null Accept-Encoding")
+      val head = Http::request("HEAD", base + "/files/digits.bin").header("Range", "bytes=0-1").sendOrThrow()
+      assertEquals("#{head.status()} #{head.header("Content-Length")}", "200 10")
+    }
+
+    test("text is compressed for a client that takes gzip") {
+      foreach path in ["/files/lines.txt", "/files/lines.txt", "/text"] {
+        val r = get(path, ["Accept-Encoding": "gzip, deflate, br"])
+        assertEquals("#{r.header("Content-Encoding")} #{r.header("Vary")} #{r.header("Content-Length")}",
+          "gzip Accept-Encoding #{r.bytes().length}")
+        assert(r.bytes().length < 1000, "" + r.bytes().length)
+        assertEquals(unzipped(r), lines)
+      }
+      val plain = get("/text")
+      assertEquals("#{plain.header("Content-Encoding")} #{plain.header("Vary")} #{plain.body() == lines}", "null Accept-Encoding true")
+    }
+
+    test("the client's weights are heeded") {
+      foreach (sent, zipped) in ["gzip;q=0": false, "gzip;q=0.5": true, "*": true, "*;q=0": false, "br": false, "identity": false,
+          "GZIP": true, "gzip;q=0.2, identity;q=0.9": false, "br, *;q=0.1": true, "gzip;q=x": false, "": false] {
+        val r = get("/text", ["Accept-Encoding": sent])
+        assertEquals("#{sent}: #{r.header("Content-Encoding") != null}", "#{sent}: #{zipped}")
+      }
+    }
+
+    test("what is short, compressed already or not to be changed stays as it is") {
+      foreach path in ["/short", "/as-is", "/files/photo.png", "/files/digits.bin", "/files/empty.bin"] {
+        val r = get(path, ["Accept-Encoding": "gzip"])
+        assertEquals("#{path} #{r.header("Content-Encoding")} #{r.header("Vary")}", path + " null null")
+      }
+      assertEquals(get("/zipped", ["Accept-Encoding": "gzip"]).header("Content-Encoding"), "br")
+    }
+
+    test("a large text is compressed on the way") {
+      foreach again in 1..3 {
+        val r = get("/files/long.txt", ["Accept-Encoding": "gzip"])
+        assertEquals("#{r.header("Content-Encoding")} #{r.header("Content-Length")}", "gzip null")
+        assert(unzipped(r) == long)
+      }
+      assert(get("/files/long.txt").body() == long)
+      val old = Net::connect("localhost", server.port())
+      old.write("GET /files/long.txt HTTP/1.0\r\nAccept-Encoding: gzip\r\n\r\n")
+      assert(!old.readAll().contains("chunked"))
+      old.close()
+    }
+
+    test("HEAD has the headers of the compressed answer") {
+      val small = Http::request("HEAD", base + "/files/lines.txt").header("Accept-Encoding", "gzip").sendOrThrow()
+      val whole = get("/files/lines.txt", ["Accept-Encoding": "gzip"])
+      assertEquals("#{small.header("Content-Encoding")} #{small.header("Content-Length")}", "gzip #{whole.bytes().length}")
+      val large = Http::request("HEAD", base + "/files/long.txt").header("Accept-Encoding", "gzip").sendOrThrow()
+      assertEquals("#{large.status()} #{large.header("Content-Encoding")} #{large.header("Content-Length")}", "200 gzip null")
+    }
+
+    test("the tag of a compressed answer finds the file unchanged") {
+      val tag = get("/files/lines.txt", ["Accept-Encoding": "gzip"]).header("ETag")
+      assert(tag.startsWith("W/"), tag)
+      val r = get("/files/lines.txt", ["Accept-Encoding": "gzip", "If-None-Match": tag])
+      assertEquals("#{r.status()} #{r.header("Vary")}", "304 Accept-Encoding")
+    }
+
+    test("a handler's own tag gives a 304 as well, and its headers win") {
+      val r = get("/tagged", ["If-None-Match": "\"v1\""])
+      assertEquals("#{r.status()} #{r.header("Vary")} #{r.header("Set-Cookie") != null}", "304 Origin, Accept-Encoding true")
+      assertEquals(get("/tagged", ["Accept-Encoding": "gzip"]).header("ETag"), "W/\"v1\"")
+      assertEquals(status("/failed", "If-None-Match", "\"v1\""), 500)
+      val kept = get("/kept")
+      assertEquals("#{kept.header("ETag")} #{kept.header("Cache-Control")}", "\"mine\" max-age=60")
+      assertEquals(status("/kept", "If-None-Match", "\"mine\""), 304)
+    }
+
+    test("a connection goes on after a 304, a 206 and a compressed answer") {
+      val conn = Net::connect("localhost", server.port())
+      foreach line in ["/files/digits.bin HTTP/1.1\r\nIf-None-Match: *", "/files/digits.bin HTTP/1.1\r\nRange: bytes=1-2",
+          "/files/long.txt HTTP/1.1\r\nAccept-Encoding: gzip", "/files/lines.txt HTTP/1.1\r\nAccept-Encoding: gzip"] {
+        conn.write("GET #{line}\r\nHost: x\r\n\r\n")
+      }
+      conn.write("GET /short HTTP/1.1\r\nHost: x\r\nConnection: close\r\n\r\n")
+      val all = conn.readAll()
+      conn.close()
+      assert(all.endsWith("\r\n\r\nshort"), all.substring(all.length() - 40))
+    }
+
+    test("a WebApi answers compressed") {
+      val r = get("/api/items", ["Accept-Encoding": "gzip"])
+      assertEquals(r.header("Content-Encoding"), "gzip")
+      assertEquals(unzipped(r), get("/api/items").body())
+    }
+
+    test("many clients at once get the same bytes") {
+      val got = (1..40).map { i -> Future::async { get("/files/lines.txt", ["Accept-Encoding": "gzip"]).bytes() } }.toList
+      val first = got[0].await()
+      foreach one in got { assert(Arrays::equals(one.await(), first)) }
+    }
+
+    test("compress(false) turns it off") {
+      server.compress(false)
+      try {
+        val r = get("/text", ["Accept-Encoding": "gzip"])
+        assertEquals("#{r.header("Content-Encoding")} #{r.header("Vary")}", "null null")
+      } finally { server.compress(true) }
+    }
+  }
+}
+
+new ServerContentSpec().run()

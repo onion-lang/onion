@@ -182,7 +182,14 @@ public:
   }
 
   class Begin(origin: Location?, val _terms: Term[]) extends Term(origin) {
+    var _resultLocation: Location? = null
   public:
+    /** Where the last term is written, for a sequence made from a block. */
+    def resultLocation(): Location? = _resultLocation ?: _terms[_terms.length - 1].location()
+    def resultAt(location: Location): Begin {
+      _resultLocation = location
+      return this
+    }
     def this(terms: Term[]): this(null, terms) {}
     def terms(): Term[] = _terms
     def `type`(): Type = _terms[_terms.length - 1].`type`()

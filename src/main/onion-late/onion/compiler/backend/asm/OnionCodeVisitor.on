@@ -21,6 +21,8 @@ final class OnionCodeVisitor {
   var localVars: OnionLocalVarContext
   var host: GenerationVisitorHost
   var lastEmittedLine: Int = -1
+  /** The expression statement being emitted: nothing uses its value. */
+  var discarded: TypedAST.Term? = null
   val values: OnionValues
   val calls: OnionCalls
   val operators: OnionOperators
@@ -29,8 +31,10 @@ final class OnionCodeVisitor {
   static def asType(x: Object): TypedAST.Type = x as TypedAST.Type
 
   def emitLineNumber(location: Location?): void {
-    if location == null { return }
-    val line = (location as Location).line()
+    if location != null { emitLine((location as Location).line()) }
+  }
+
+  def emitLine(line: Int): void {
     if line != lastEmittedLine {
       val label = gen.mark()
       gen.visitLineNumber(line, label)
@@ -62,6 +66,20 @@ public:
   }
 
   def visit(term: TypedAST.Term): void { visitTerm(term) }
+
+  /** The line the code around a sequence is at; -1 when nothing around it uses the value. */
+  def lineAround(sequence: TypedAST.Begin): Int = if sequence === discarded { -1 } else { lastEmittedLine }
+
+  /**
+   * The line of a sequence's last term. The value of a branching expression goes to the code
+   * around it, which is at the line `outer`. Without this, a failure in that code would be
+   * reported on the last branch's line.
+   */
+  def markResult(sequence: TypedAST.Begin, outer: Int): void {
+    val terms = sequence.terms()
+    if !(terms[terms.length - 1] is TypedAST.ResultRefLocal) { emitLineNumber(sequence.resultLocation()) }
+    else if outer > 0 { emitLine(outer) }
+  }
 
   def visit(statement: TypedAST.ActionStatement): void { visitStatement(statement) }
 
@@ -146,6 +164,7 @@ public:
     else if statement is TypedAST.ExpressionActionStatement {
       val node = statement as TypedAST.ExpressionActionStatement
       emitLineNumber(node.location())
+      discarded = node.term()
       controlFlow.emitExpressionActionStatement(node)
     }
     else if statement is TypedAST.IfStatement {

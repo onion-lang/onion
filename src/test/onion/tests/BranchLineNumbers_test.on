@@ -1,0 +1,87 @@
+import {
+  onion.compiler.CompiledClass
+  org.objectweb.asm.ClassReader
+  org.objectweb.asm.tree.ClassNode
+  org.objectweb.asm.tree.LineNumberNode
+  org.objectweb.asm.tree.MethodNode
+  regression.ClassFilesSuite
+}
+
+/** The line table a debugger, a stack trace and a coverage report read. */
+class BranchLineNumbersSpec extends ClassFilesSuite {
+  /** The lines of `f`, in the order of its code. */
+  def lines(source: String): List[Int] {
+    val directory = compiled([], ["Lines.on": source])
+    val node = new ClassNode()
+    new ClassReader(java.nio.file.Files::readAllBytes(directory.resolve("LinesMain.class"))).accept(node, 0)
+    val out: List[Int] = []
+    foreach m in node.methods {
+      val method = m as MethodNode
+      if method.name == "f" {
+        foreach i in method.instructions.toArray().toList { if i is LineNumberNode { out.add((i as LineNumberNode).line) } }
+      }
+    }
+    return out
+  }
+
+public:
+  def this {
+    test("each condition and each branch of an if has its line") {
+      assertEquals(lines("""def f(n: Int): Int {
+  var s = 0
+  if n > 3 {
+    s = 1
+  } else if n > 2 {
+    s = 2
+  }
+  return s
+}
+"""), [2, 3, 4, 5, 6, 8])
+    }
+    test("a value's branches have their lines, and what uses the value has its own again") {
+      assertEquals(lines("""def f(n: Int): Int {
+  val s = if n > 3 {
+    1
+  } else {
+    val m = n * 2
+    m + 1
+  }
+  return s
+}
+"""), [2, 3, 5, 6, 2, 8])
+    }
+    test("each case of a match has its line") {
+      assertEquals(lines("""def f(n: Int): Int {
+  var s = 0
+  n match {
+    case 1 =>
+      s = 1
+    case 2 if s == 0 => s = 2
+    case _ => s = 3
+  }
+  return s
+}
+"""), [2, 3, 5, 3, 6, 3, 7, 9])
+    }
+    test("a failure after a branching argument is reported at the call, not at a branch") {
+      val directory = compiled([], ["Lines.on": """def boom(n: Int): Int { throw new RuntimeException("x") }
+def f(n: Int): Int {
+  val r = boom(
+    if n == 1 {
+      1
+    } else {
+      2
+    })
+  return r
+}
+"""])
+      val main = loadFrom([directory], "LinesMain")
+      val thrown = intercept(java.lang.reflect.InvocationTargetException::class) {
+        main.getMethod("f", [JInteger::TYPE].toArray(new Class[?][0])).invoke(null, [1 as Object].toArray(new Object[0]))
+      }
+      assertEquals(thrown.getCause().getStackTrace()[1].getLineNumber(), 3)
+    }
+  }
+}
+
+new BranchLineNumbersSpec().run()

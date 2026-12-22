@@ -150,7 +150,9 @@ public:
   /** A sequence of terms: every value but the last is dropped. */
   def emitBegin(node: TypedAST.Begin): void {
     val terms = node.terms()
+    val outer = sink.lineAround(node)
     for var i: Int = 0; i < terms.length; i++ {
+      if i > 0 && i == terms.length - 1 { sink.markResult(node, outer) }
       sink.visit(terms[i])
       if i < terms.length - 1 {
         val tp = terms[i].`type`()

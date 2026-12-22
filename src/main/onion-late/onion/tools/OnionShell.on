@@ -17,6 +17,8 @@ import {
   onion.compiler.exceptions.ScriptException
   onion.compiler.pipeline.CompilationResult
   onion.compiler.toolbox.MessageBundle
+  onion.tools.check.CheckCommand
+  onion.tools.check.ExplainCommand
   onion.tools.format.FormatCommand
   onion.tools.migrate.MigrateCommand
   onion.tools.project.ProjectCommands
@@ -245,6 +247,8 @@ public:
       return OnionCliArguments::usageError("clean does not accept arguments", err)
     }
     if command == "doc" { return projects.doc(cwd, tail, out, err) }
+    if command == "check" { return CheckCommand::run(cwd, tail, out, err) }
+    if command == "explain" { return ExplainCommand::run(tail, out, err) }
     if command == "fmt" { return FormatCommand::run(cwd, tail, out, err) }
     if command == "migrate" { return MigrateCommand::run(cwd, tail, out, err) }
     if command == "repl" { return legacy.repl(tail) }

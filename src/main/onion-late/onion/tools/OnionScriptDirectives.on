@@ -221,6 +221,11 @@ public:
       } catch e: Exception {
       }
     }
+    return classpathForTexts(names, texts, progress)
+  }
+
+  /** The same for sources already read: `texts[i]` is the text of `names[i]`. */
+  static def classpathForTexts(names: List[String], texts: List[String], progress: PrintStream): Result[List[String], String] {
     val merged = ScriptDirectives::parseAll(names, texts)
     if merged.isErr() { return Result::err(merged.getError()) }
     val directives = merged.get()

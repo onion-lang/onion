@@ -32,6 +32,8 @@ public:
     "  onion build [--verbose]\n" +
     "  onion run [--verbose] [-- <arguments...>]\n" +
     "  onion test [--verbose] [--report-xml <path>] [<name>...]\n" +
+    "  onion check [--format text|json|github] [--deny-warnings] [<path>...]\n" +
+    "  onion explain <code>\n" +
     "  onion search [<word>...]\n" +
     "  onion add <group:artifact[:version]>\n" +
     "  onion add --path <dir>\n" +

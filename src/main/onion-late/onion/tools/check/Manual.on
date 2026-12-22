@@ -1,0 +1,84 @@
+module onion.tools.check
+
+import {
+  java.io.InputStream
+  java.nio.charset.StandardCharsets
+  java.util.ArrayList
+  java.util.HashMap
+  onion.compiler.toolbox.MessageBundle
+}
+
+/** One heading of a page and the text below it, up to the next heading. */
+record ManualSection(page: String, title: String, level: Int, text: String)
+
+/** The documentation of this version of Onion, which `onion.jar` carries. */
+final class Manual {
+  static val loaded: HashMap[String, List[ManualSection]] = new HashMap[String, List[ManualSection]]()
+
+  static def read(resource: String): String? {
+    val stream: InputStream? = Manual::class.getResourceAsStream(resource)
+    if stream == null { return null }
+    try (val input = stream!!) { return new String(input.readAllBytes(), StandardCharsets::UTF_8) }
+  }
+
+  static def levelOf(line: String): Int {
+    var n = 0
+    while n < line.length() && line[n] == '#' { n += 1 }
+    return if n > 0 && n < line.length() && line[n] == ' ' { n } else { 0 }
+  }
+
+public:
+  /** `ja` for a Japanese locale, otherwise `en`. */
+  static def language(): String = if MessageBundle::language() == "ja" { "ja" } else { "en" }
+
+  /** A page's Markdown, such as `reference/stdlib`; null when there is none. */
+  static def page(language: String, name: String): String? {
+    if !name.matches("[a-z]+/[a-z0-9-]+") { return null }
+    return read("/onion/docs/" + language + "/" + name + ".md")
+  }
+
+  /** The page cut at its headings. A `#` inside a code block is not one. */
+  static synchronized def sections(language: String, name: String): List[ManualSection] {
+    val key = language + "/" + name
+    val known: List[ManualSection]? = loaded.get(key)
+    if known != null { return known!! }
+    val out = new ArrayList[ManualSection]()
+    val text = page(language, name)
+    if text != null {
+      var title = name
+      var level = 1
+      var fenced = false
+      val body = new StringBuilder()
+      foreach line in text!!.split("\r?\n") {
+        if line.startsWith("```") { fenced = !fenced }
+        val depth = if fenced { 0 } else { levelOf(line) }
+        if depth > 0 {
+          if !body.toString().isBlank() { out.add(new ManualSection(name, title, level, body.toString().strip())) }
+          body.setLength(0)
+          title = line.substring(depth).strip()
+          level = depth
+        } else { body.append(line).append("\n") }
+      }
+      if !body.toString().isBlank() { out.add(new ManualSection(name, title, level, body.toString().strip())) }
+    }
+    loaded.put(key, out)
+    return out
+  }
+
+  /** What an error or warning code means, as Markdown; null for a code that does not exist. */
+  static def explain(language: String, given: String): String? {
+    val code = given.strip().toUpperCase(java.util.Locale::ROOT)
+    if !code.matches("[EWI][0-9]{4}") { return null }
+    val quoted = "`" + code + "`"
+    var row: String? = null
+    foreach s in sections(language, "reference/error-codes") {
+      if s.title().startsWith(quoted) { return s.title() + "\n\n" + s.text() }
+      foreach line in s.text().split("\n") {
+        if row == null && line.startsWith("| " + quoted + " |") { row = line }
+      }
+    }
+    if row == null { return null }
+    val cells = row!!.strip()
+    return quoted + " — " + cells.substring(quoted.length() + 5, cells.length() - 1).strip().replace("\\|", "|")
+  }
+}

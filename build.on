@@ -328,7 +328,17 @@ public:
     foreach folder in ["bin", "run"] { Disk::copyTree(Path::of(folder), dist.resolve(folder)) }
     Disk::copy(Path::of("README.md"), dist.resolve("README.md"))
     val manifestFile = manifest(FRONTEND, "Class-Path", String::join(" ", libs.map { lib -> "lib/" + lib.getFileName() }))
-    jar(initial, ["cfm", dist.resolve("onion.jar"), manifestFile, "-C", classes, ".", "-C", resources, "."])
+    // `onion explain` and `onion mcp` answer from the documentation of their own version.
+    val manual = directory("manual")
+    foreach language in ["", "ja"] {
+      foreach folder in ["guide", "reference", "tools"] {
+        val pages = Path::of("docs").resolve(language).resolve(folder)
+        foreach page in Disk::sources(pages, ".md") {
+          Disk::copy(page, manual.resolve("onion/docs").resolve(if language == "" { "en" } else { language }).resolve(folder).resolve(pages.relativize(page).toString()))
+        }
+      }
+    }
+    jar(initial, ["cfm", dist.resolve("onion.jar"), manifestFile, "-C", classes, ".", "-C", resources, ".", "-C", manual, "."])
     // Shaded dependencies can bring Scala back without a scala-library jar.
     foreach archive in Disk::sources(dist, ".jar") { rejectScala(archive) }
     Disk::publish(dist, DIST)
@@ -349,7 +359,7 @@ public:
   // on request, and only by a compiler that reproduces itself.
   def packSeed(target: Path): Path {
     val tree = directory("seed")
-    unpack(COMPILER, tree, (n: String) -> mergeable(n))
+    unpack(COMPILER, tree, (n: String) -> mergeable(n) && !n.startsWith("onion/docs/"))
     foreach lib in dependencies.jars("compile") {
       if lib.getFileName().toString().startsWith("asm-") { unpack(lib, tree, (n: String) -> mergeable(n)) }
     }

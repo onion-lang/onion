@@ -1,0 +1,115 @@
+module onion.tools.check
+
+import {
+  java.io.PrintStream
+  java.nio.file.Path
+  java.util.ArrayList
+  onion.tools.project.ProjectFailure
+}
+
+/** The report formats of `onion check`. */
+final class CheckReport {
+  // https://docs.github.com/actions/reference/workflow-commands-for-github-actions
+  static def escaped(text: String): String = text.replace("%", "%25").replace("\r", "%0D").replace("\n", "%0A")
+
+  static def property(text: String): String = escaped(text).replace(":", "%3A").replace(",", "%2C")
+
+public:
+  static def toMap(result: CheckResult): Map[String, Object?] {
+    val found = new ArrayList[Object?]()
+    foreach f in result.findings() {
+      val each: Map[String, Object?] = ["file": f.file()]
+      if f.line() > 0 {
+        each.put("line", f.line())
+        each.put("column", f.column())
+      }
+      if f.endLine() > 0 {
+        each.put("endLine", f.endLine())
+        each.put("endColumn", f.endColumn())
+      }
+      each.put("severity", if f.isError() { "error" } else { "warning" })
+      each.put("code", f.code())
+      each.put("message", f.message())
+      found.add(each)
+    }
+    return ["files": result.files(), "errors": result.errors(), "warnings": result.warnings(), "diagnostics": found, "notes": result.notes()]
+  }
+
+  static def summary(result: CheckResult): String =
+    "Checked " + result.files() + " file(s): " + result.errors() + " error(s), " + result.warnings() + " warning(s)"
+
+  static def text(result: CheckResult): String {
+    val out = new StringBuilder()
+    foreach f in result.findings() { out.append(f.text()).append("\n") }
+    foreach note in result.notes() { out.append("note: ").append(note).append("\n") }
+    return out.append(summary(result)).append("\n").toString()
+  }
+
+  /** Workflow commands, which GitHub Actions shows on the lines of a pull request. */
+  static def github(result: CheckResult): String {
+    val out = new StringBuilder()
+    foreach f in result.findings() {
+      out.append(if f.isError() { "::error" } else { "::warning" })
+      out.append(" file=").append(property(f.file()))
+      if f.line() > 0 { out.append(",line=").append(f.line()).append(",col=").append(f.column()) }
+      if f.code() != null { out.append(",title=").append(property(f.code()!!)) }
+      out.append("::").append(escaped(f.message())).append("\n")
+    }
+    foreach note in result.notes() { out.append("::notice::").append(escaped(note)).append("\n") }
+    return out.append(summary(result)).append("\n").toString()
+  }
+}
+
+/** onion check [--format text|json|github] [--deny-warnings] [<path>...] */
+final class CheckCommand {
+public:
+  static def run(cwd: Path, args: String[], out: PrintStream, err: PrintStream): Int {
+    val paths = new ArrayList[Path]()
+    var format = "text"
+    var strict = false
+    var i = 0
+    while i < args.length {
+      val arg = args[i]
+      if arg == "--deny-warnings" { strict = true }
+      else if arg == "--format" && i + 1 < args.length && ["text", "json", "github"].contains(args[i + 1]) {
+        format = args[i + 1]
+        i += 1
+      } else if arg == "--format" {
+        err.println("error: check: --format is text, json or github")
+        return 2
+      } else if arg.startsWith("-") {
+        err.println("error: check: unknown option: " + arg)
+        return 2
+      } else { paths.add(Path::of(arg)) }
+      i += 1
+    }
+    try {
+      val result = new SourceCheck(cwd, err).paths(paths)
+      out.print(if format == "json" { Json::stringifyPretty(CheckReport::toMap(result)) + "\n" }
+        else if format == "github" { CheckReport::github(result) }
+        else { CheckReport::text(result) })
+      return if result.errors() > 0 || (strict && result.warnings() > 0) { 1 } else { 0 }
+    } catch failure: ProjectFailure {
+      err.println("error: " + failure.error().message())
+      return 1
+    }
+  }
+}
+
+/** onion explain <code> */
+final class ExplainCommand {
+public:
+  static def run(args: String[], out: PrintStream, err: PrintStream): Int {
+    if args.length != 1 || args[0].startsWith("-") {
+      err.println("error: explain expects one code, such as E0000 or W0015")
+      return 2
+    }
+    val text = Manual::explain(Manual::language(), args[0])
+    if text == null {
+      err.println("error: There is no code " + args[0] + ". Codes look like E0000 or W0015.")
+      return 1
+    }
+    out.println(text!!)
+    return 0
+  }
+}

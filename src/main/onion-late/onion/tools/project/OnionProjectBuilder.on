@@ -13,6 +13,9 @@ import {
   onion.compiler.CompiledClass
 }
 
+/** What a project's sources compile against. */
+record ProjectLibraries(resolved: ResolvedDependencies, functionClasses: List[String])
+
 /**
  * `onion build`, written in Onion (`ProjectBuilder` stays as the entry point for its callers,
  * docs/design/self-hosting-project.md):
@@ -28,6 +31,17 @@ import {
 final class OnionProjectBuilder {
 public:
   def this {}
+
+  /** The project's libraries, resolved as a build would; the project itself is not compiled. */
+  def dependencies(host: ProjectBuilder, paths: ProjectPaths, manifest: ProjectManifest, err: PrintStream): ProjectLibraries {
+    validatePaths(paths)
+    val local = OnionPathDependencies::of(paths, manifest, err)
+    val projects = local.collect(paths.root(), manifest)
+    local.saveCommits(paths, err)
+    val libraries = local.build(host, paths.root(), manifest, projects, err)
+    val resolved = withLibraries(resolveDependencies(host, paths, OnionPathDependencies::withMaven(manifest, projects), err), libraries)
+    return new ProjectLibraries(resolved, functionClasses(manifest, resolved, libraries))
+  }
 
   def build(host: ProjectBuilder, paths: ProjectPaths, manifest: ProjectManifest, layout: ProjectLayout,
             err: PrintStream, local: OnionPathDependencies): ProjectBuild {

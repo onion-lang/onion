@@ -1,8 +1,8 @@
-# プロジェクトCLI（onion new/init/build/run/test/search/add/package/publish/clean）
+# プロジェクトCLI（onion new/init/build/run/test/check/explain/search/add/package/publish/clean）
 
 `onion` コマンドは、設定より規約（convention over configuration）に基づく
 軽量なプロジェクトワークフローも備えています。これはスクリプトランナーや
-REPLと共存します。`new`・`init`・`build`・`run`・`test`・`search`・`add`・`package`・`publish`・`clean` は、それが
+REPLと共存します。`new`・`init`・`build`・`run`・`test`・`check`・`explain`・`search`・`add`・`package`・`publish`・`clean` は、それが
 最初の引数と完全に一致する場合にのみ予約語として扱われるため、既存の
 `onion [オプション] file.on [引数...]` や `onion repl` の挙動はそのまま変わりません。
 
@@ -70,6 +70,8 @@ onion init [--web] [<名前>]
 onion build [--verbose]
 onion run [--verbose] [-- <引数...>]
 onion test [--verbose] [--report-xml <パス>] [<名前>...]
+onion check [--format text|json|github] [--deny-warnings] [<パス>...]
+onion explain <コード>
 onion search [<単語>...]
 onion add <group:artifact[:version]>
 onion add --path <ディレクトリ>
@@ -142,6 +144,45 @@ onion test --report-xml target/test-reports/junit.xml
 
 サマリ行と終了コードは変わりません。レポートを書けなかった場合はそれ自体をエラーとして扱います。
 失敗した実行を黙って成功に変えることも、本物のテスト失敗を I/O エラーで覆い隠すこともありません。
+
+### `onion check`
+
+何も実行せずに、エラーと警告を探します。
+
+```text
+$ onion check
+src/main.on:3:14: [E0000] 型 Int が期待されている箇所に、型 String を使用しました。キャストや戻り型を確認してください。
+  3 | val x: Int = "s"
+    |              ~~~
+Checked 12 file(s): 1 error(s), 0 warning(s)
+```
+
+- **プロジェクトの中では、** `src/` と `tests/` のすべてのファイルを検査します。`onion build` は
+  テストをコンパイルしません。
+- **パスを渡すと、** そのスクリプトやディレクトリを検査します。プロジェクトのファイルは
+  プロジェクト全体と一緒に、スクリプトは単独で検査します。
+- **あなたのコードは動きません。** プロジェクトの中に何も書き込みません。ビルドが評価する契約の
+  述語も評価しないので、`onion build` があとから `E0113` を報告することはあります。
+- **終了コード**は、エラーがあれば `1` です。`--deny-warnings` を付けると、警告でも `1` になります。
+
+| `--format` | 用途 |
+|---|---|
+| `text` | 人が読む形式。既定です |
+| `json` | プログラム向け。`diagnostics` に、ファイル・位置・重大度・コード・メッセージが入ります |
+| `github` | GitHub Actions 向け。プルリクエストの該当行にメッセージが出ます |
+
+### `onion explain`
+
+エラーや警告のコードの意味を、インストール済みのバージョンのドキュメントから表示します。
+
+```text
+$ onion explain E0066
+`E0066` — raw なジェネリック型は使用できない
+
+ジェネリック型が型引数なしで使われました。...
+```
+
+ネットワークは要りません。ロケールが日本語なら日本語で表示します。
 
 ### `onion search`
 

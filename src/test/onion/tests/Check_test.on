@@ -1,0 +1,96 @@
+import {
+  java.nio.file.Files
+  java.nio.file.Path
+  onion.tools.check.Manual
+  regression.Invocation
+  regression.ProjectSuite
+}
+
+class CheckSpec extends ProjectSuite {
+  def found(result: Invocation): List[Object] = Json::asArray(Json::get(Json::parse(result.stdout()), "diagnostics"))
+
+  def summary(files: Int, errors: Int, warnings: Int): String =
+    "Checked " + files + " file(s): " + errors + " error(s), " + warnings + " warning(s)\n"
+
+public:
+  def this {
+    test("a correct project passes and nothing is written into it") {
+      val root = createProject().root()
+      write(root, "src/util.on", "def twice(n: Int): Int = n * 2\n")
+      write(root, "src/main.on", "println(twice(2))\n")
+      write(root, "tests/twice_test.on", "if twice(2) != 4 { throw new Exception(\"no\") }\n")
+      val result = invoke(["check"], root)
+      assertEquals(result.stdout(), summary(3, 0, 0))
+      assertEquals(result.exitCode(), 0)
+      assertEquals(directoryNames(root), ["onion.toml", "src", "tests"])
+    }
+    test("an error names the file relative to the working directory, and the tests are left out") {
+      val root = createProject().root()
+      write(root, "src/main.on", "val x: Int = \"s\"\n")
+      write(root, "tests/some_test.on", "println(1)\n")
+      val result = invoke(["check"], root)
+      assertEquals(result.exitCode(), 1)
+      assert(result.stdout().startsWith(Path::of("src", "main.on") + ":1:14: [E0000]"))
+      assert(result.stdout().contains("note: 1 test file(s) not checked"))
+    }
+    test("a test is checked against the project") {
+      val root = createProject().root()
+      write(root, "src/main.on", "def one(): Int = 1\nprintln(one())\n")
+      write(root, "tests/some_test.on", "val s: String = one()\n")
+      val result = invoke(["check", "--format", "json"], root)
+      assertEquals(result.exitCode(), 1)
+      val only = found(result)
+      assertEquals(only.size, 1)
+      assertEquals(Json::getString(only[0], "code"), "E0000")
+      assertEquals(Json::getString(only[0], "severity"), "error")
+      assertEquals(Json::getInt(only[0], "line"), 1)
+    }
+    test("neither the program nor its contracts run") {
+      val marker = scratch().resolve("ran")
+      val file = write(scratch(), "script.on",
+        "Files::writeText(\"" + marker.toString().replace("\\", "/") + "\", \"x\")\n" +
+        "def never(): Boolean ensures result = false\n")
+      val result = invoke(["check", file.toString()], scratch())
+      assertEquals(result.stdout(), summary(1, 0, 0))
+      assert(!Files::exists(marker))
+    }
+    test("scripts in a directory are checked one by one") {
+      write(scratch(), "a.on", "def same(): Int = 1\nprintln(same())\n")
+      write(scratch(), "b.on", "def same(): Int = 2\nprintln(same())\n")
+      val result = invoke(["check", "."], scratch())
+      assertEquals(result.stdout(), summary(2, 0, 0))
+    }
+    test("--deny-warnings fails on a warning, and github reports it on its line") {
+      write(scratch(), "a.on", "println(\"$name\")\n")
+      assertEquals(invoke(["check", "a.on"], scratch()).exitCode(), 0)
+      val result = invoke(["check", "--deny-warnings", "--format", "github", "a.on"], scratch())
+      assertEquals(result.exitCode(), 1)
+      assert(result.stdout().startsWith("::warning file=a.on,line=1,col="))
+      assert(result.stdout().contains(",title=W0013::"))
+    }
+    test("a wrong command line and a missing file") {
+      assertEquals(invoke(["check", "--fix"], scratch()).exitCode(), 2)
+      assertEquals(invoke(["check", "--format", "xml"], scratch()).exitCode(), 2)
+      assertEquals(invoke(["check", "missing.on"], scratch()).exitCode(), 1)
+      assertEquals(invoke(["check"], scratch()).exitCode(), 1)
+    }
+    test("explain prints a section, or the table's line for a code without one") {
+      val section = invoke(["explain", "e0066"], scratch())
+      assertEquals(section.exitCode(), 0)
+      assert(section.stdout().startsWith("`E0066`"))
+      assert(section.stdout().contains("```onion"))
+      assert(invoke(["explain", "W0015"], scratch()).stdout().startsWith("`W0015` — "))
+      assertEquals(invoke(["explain", "E9999"], scratch()).exitCode(), 1)
+      assertEquals(invoke(["explain"], scratch()).exitCode(), 2)
+    }
+    test("both languages explain every warning") {
+      foreach category in onion.compiler.WarningCategory::values() {
+        foreach language in ["en", "ja"] {
+          assert(Manual::explain(language, category.code()) != null, language + " " + category.code())
+        }
+      }
+    }
+  }
+}
+
+new CheckSpec().run()

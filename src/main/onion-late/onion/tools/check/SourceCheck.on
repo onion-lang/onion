@@ -1,0 +1,218 @@
+module onion.tools.check
+
+import {
+  java.io.IOException
+  java.io.PrintStream
+  java.nio.charset.StandardCharsets
+  java.nio.file.Files
+  java.nio.file.Path
+  java.util.ArrayList
+  java.util.LinkedHashSet
+  onion.compiler.CompileError
+  onion.compiler.CompileWarning
+  onion.compiler.CompiledClass
+  onion.compiler.CompilerConfig
+  onion.compiler.InputSource
+  onion.compiler.Location
+  onion.compiler.OnionCompiler
+  onion.compiler.StringInputSource
+  onion.compiler.diagnostics.Diagnostic
+  onion.compiler.diagnostics.DiagnosticRenderer
+  onion.compiler.pipeline.CompilationResult
+  onion.tools.CompiledClassWriter
+  onion.tools.ScriptDependencies
+  onion.tools.format.FormatCommand
+  onion.tools.project.OnionEntryPoints
+  onion.tools.project.OnionProjectBuilder
+  onion.tools.project.OnionProjectFiles
+  onion.tools.project.ProjectBuilder
+  onion.tools.project.ProjectFailure
+  onion.tools.project.ProjectGlue
+  onion.tools.project.ProjectLayout
+  onion.tools.project.ProjectLocator
+  onion.tools.project.ProjectManifest
+  onion.tools.project.ProjectPaths
+}
+
+/** One error or warning. Positions count from 1; 0 means unknown. `text` is how the console shows it. */
+record Finding(file: String, line: Int, column: Int, endLine: Int, endColumn: Int, isError: Boolean, code: String?,
+               message: String, text: String)
+
+/** What checking some files found. `notes` say what was left out, and why. */
+record CheckResult(files: Int, findings: List[Finding], notes: List[String]) {
+public:
+  def errors(): Int = count(true)
+  def warnings(): Int = count(false)
+
+private:
+  def count(errors: Boolean): Int {
+    var n = 0
+    foreach f in findings { if f.isError() == errors { n += 1 } }
+    return n
+  }
+}
+
+/**
+ * Finds the errors and warnings of sources without running anything: neither the program nor
+ * the predicates that a build evaluates. Nothing is written into the project.
+ */
+final class SourceCheck {
+  val cwd: Path
+  val progress: PrintStream
+  val findings: List[Finding] = new ArrayList[Finding]()
+  val notes: List[String] = new ArrayList[String]()
+  var files: Int = 0
+
+  static def compile(names: List[String], texts: List[String], classpath: List[String], functions: List[String]): CompilationResult {
+    val sources = new ArrayList[InputSource]()
+    for var i: Int = 0; i < names.size(); i++ { sources.add(new StringInputSource(texts[i], names[i])) }
+    val config = CompilerConfig::basic(classpath, null, "UTF-8", "", 1000).withRunContracts(false).withCompiledTopLevels(functions)
+    return new OnionCompiler(config).compileSources(sources)
+  }
+
+  static def read(file: Path): String {
+    try {
+      return Files::readString(file, StandardCharsets::UTF_8)
+    } catch error: IOException {
+      throw ProjectGlue::failure("Could not read " + file + ": " + error, error)
+    }
+  }
+
+  /** The path as the user would type it. */
+  def shown(file: String): String {
+    try {
+      val path = Path::of(file)
+      return if path.startsWith(cwd) { cwd.relativize(path).toString() } else { file }
+    } catch error: java.nio.file.InvalidPathException { return file }
+  }
+
+  def add(diagnostic: Diagnostic, isError: Boolean, rendered: String): void {
+    val source: String? = diagnostic.sourceFile()
+    val name = if source == null { "" } else { shown(source!!) }
+    val text = if source == null || source!!.isEmpty() { rendered } else { rendered.replace(source!!, name) }
+    val at: Location? = diagnostic.location()
+    val start: Location = if at == null { new Location(0, 0) } else { at!! }
+    val end = if start.hasSpan() { start } else { new Location(0, 0, start.line(), start.column()) }
+    findings.add(new Finding(name, start.line(), start.column(), end.endLineOrNone(), end.endColumnOrNone(), isError,
+      diagnostic.codeOrNull(), diagnostic.message(), text))
+  }
+
+  def collect(result: CompilationResult): void {
+    foreach w in result.diagnostics().warnings() { add(w, false, DiagnosticRenderer::formatWarning(w)) }
+    foreach e in result.diagnostics().allErrors() { add(e, true, DiagnosticRenderer::formatError(e)) }
+  }
+
+  static def into(classes: List[CompiledClass], directory: Path): List[CompiledClass] {
+    val out = new ArrayList[CompiledClass]()
+    foreach c in classes { out.add(new CompiledClass(c.className(), directory.toString(), c.content())) }
+    return out
+  }
+
+public:
+  /** `cwd` is what the reported paths are relative to; `progress` gets the download messages. */
+  def this(cwd: Path, progress: PrintStream) {
+    this.cwd = cwd.toAbsolutePath().normalize()
+    this.progress = progress
+  }
+
+  /** Checks a text that is in no file. `name` is what the findings call it. */
+  def text(name: String, source: String): CheckResult {
+    files += 1
+    val jars = ScriptDependencies::classpathForTexts([name], [source], progress)
+    if jars.isErr() { throw ProjectGlue::failure(jars.getError()) }
+    val classpath = new ArrayList[String](jars.get())
+    classpath.add(".")
+    collect(compile([name], [source], classpath, new ArrayList[String]()))
+    return result()
+  }
+
+  /** Checks one script on its own, with the libraries its `//> using` lines name. */
+  def script(file: Path): void { text(file.toAbsolutePath().normalize().toString(), read(file)) }
+
+  /** Checks every file of a project: `src/` together, then each test against it. */
+  def project(paths: ProjectPaths): void {
+    val layout = ProjectLayout::discover(paths)
+    val production = layout.productionSources()
+    if production.isEmpty() { throw ProjectGlue::failure("Project has no production sources") }
+    val names = new ArrayList[String]()
+    val texts = new ArrayList[String]()
+    foreach source in production {
+      names.add(source.path().toString())
+      texts.add(read(source.path()))
+    }
+    val dependencies = new OnionProjectBuilder().dependencies(ProjectBuilder::system(), paths, ProjectManifest::load(paths.manifest()), progress)
+    val jars = new ArrayList[String]()
+    foreach entry in dependencies.resolved().classpath() { jars.add(entry.toString()) }
+    files += names.size()
+    val main = compile(names, texts, jars, dependencies.functionClasses())
+    collect(main)
+    val tests = layout.testSources()
+    if tests.isEmpty() { return }
+    // Every use of a class that did not compile would be one more error.
+    if main.hasErrors() {
+      notes.add("" + tests.size() + " test file(s) not checked: fix the errors in src/ first")
+      return
+    }
+    val classes = Files::createTempDirectory("onion-check-").toRealPath()
+    try {
+      val written = CompiledClassWriter::writeAll(into(main.classes(), classes)).error()
+      if written != null { throw ProjectGlue::failure(written!!.message(), written!!.cause()) }
+      val classpath = new ArrayList[String]()
+      classpath.add(classes.toString())
+      classpath.addAll(jars)
+      val units = ProjectBuilder::requireParsedUnits(main.debugArtifacts().parsedUnitsOrNull())
+      val functions = new ArrayList[String](new OnionEntryPoints().topLevelClasses(paths.root(), units))
+      functions.addAll(dependencies.functionClasses())
+      foreach test in tests {
+        files += 1
+        collect(compile([test.path().toString()], [read(test.path())], classpath, functions))
+      }
+    } finally {
+      new OnionProjectFiles().deleteTree(classes, classes.getParent())
+    }
+  }
+
+  /**
+   * Checks what `given` names, or the project around the working directory when it is empty. A file
+   * that belongs to a project is checked with the whole project, any other one on its own.
+   */
+  def paths(given: List[Path]): CheckResult {
+    if given.isEmpty() {
+      project(ProjectLocator::locate(cwd))
+      return result()
+    }
+    val projects = new LinkedHashSet[ProjectPaths]()
+    val scripts = new LinkedHashSet[Path]()
+    foreach path in given {
+      val absolute = cwd.resolve(path).normalize()
+      if !Files::exists(absolute) { throw ProjectGlue::failure("No such file or directory: " + path) }
+      if Files::isDirectory(absolute) && Files::isRegularFile(absolute.resolve("onion.toml")) {
+        projects.add(ProjectLocator::locate(absolute))
+        continue
+      }
+      foreach file in FormatCommand::expand(absolute) {
+        val owner = projectOf(file)
+        if owner != null { projects.add(owner!!) } else { scripts.add(file) }
+      }
+    }
+    if projects.isEmpty() && scripts.isEmpty() { throw ProjectGlue::failure("No .on files to check") }
+    foreach each in projects { project(each) }
+    foreach each in scripts { script(each) }
+    return result()
+  }
+
+  def result(): CheckResult = new CheckResult(files, findings, notes)
+
+  /** The project whose `src/` or tests hold `file`; null for a script. */
+  static def projectOf(file: Path): ProjectPaths? {
+    try {
+      val paths = ProjectLocator::locate(file.getParent())
+      val real = file.toRealPath()
+      val layout = ProjectLayout::discover(paths)
+      foreach source in layout.productionSources() { if source.path() == real { return paths } }
+      foreach source in layout.testSources() { if source.path() == real { return paths } }
+      return null
+    } catch failure: ProjectFailure { return null }
+    catch error: IOException { return null }
+  }
+}

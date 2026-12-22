@@ -1,8 +1,8 @@
-# Project CLI (onion new/init/build/run/test/search/add/package/publish/clean)
+# Project CLI (onion new/init/build/run/test/check/explain/search/add/package/publish/clean)
 
 The `onion` command also understands a small, convention-over-configuration
 project workflow. It sits alongside the script runner and REPL: `new`, `init`,
-`build`, `run`, `test`, `search`, `add`, `package`, `publish`, and `clean` are reserved only when they are the exact
+`build`, `run`, `test`, `check`, `explain`, `search`, `add`, `package`, `publish`, and `clean` are reserved only when they are the exact
 first argument, so every existing `onion [options] file.on [args...]` and
 `onion repl` invocation keeps working unchanged.
 
@@ -70,6 +70,8 @@ onion init [--web] [<name>]
 onion build [--verbose]
 onion run [--verbose] [-- <arguments...>]
 onion test [--verbose] [--report-xml <path>] [<name>...]
+onion check [--format text|json|github] [--deny-warnings] [<path>...]
+onion explain <code>
 onion search [<word>...]
 onion add <group:artifact[:version]>
 onion add --path <dir>
@@ -140,6 +142,45 @@ onion test --report-xml target/test-reports/junit.xml
 The summary line and the exit code are unchanged. A report that cannot be written is an
 error in its own right — it does not silently turn a failing run into a passing one, and it
 does not hide a genuine test failure behind an I/O problem.
+
+### `onion check`
+
+Finds the errors and warnings without running anything:
+
+```text
+$ onion check
+src/main.on:3:14: [E0000] type Int is expected, but type String is used. Consider a cast or check return type.
+  3 | val x: Int = "s"
+    |              ~~~
+Checked 12 file(s): 1 error(s), 0 warning(s)
+```
+
+- **In a project** it checks every file under `src/` and `tests/`. `onion build` does not compile
+  the tests.
+- **With paths** it checks those scripts and directories. A file of a project is checked with its
+  whole project, a script on its own.
+- **Your code does not run,** and nothing is written into the project. Contract predicates that a
+  build evaluates are not evaluated either: `onion build` can still report `E0113`.
+- **The exit code** is `1` when there is an error. `--deny-warnings` makes it `1` for a warning too.
+
+| `--format` | For |
+|---|---|
+| `text` | People. The default |
+| `json` | Programs: `diagnostics` holds the file, position, severity, code and message of each |
+| `github` | GitHub Actions, which shows each message on its line of the pull request |
+
+### `onion explain`
+
+Says what an error or warning code means, from the documentation of the installed version:
+
+```text
+$ onion explain E0066
+`E0066` — Raw generic type not allowed
+
+A generic type was used without type arguments. ...
+```
+
+It needs no network. In a Japanese locale the text is Japanese.
 
 ### `onion search`
 

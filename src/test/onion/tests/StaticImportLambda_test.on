@@ -1,17 +1,17 @@
-import { regression.ShellSuite }
+import { regression.ListStaticsSuite }
 
 /**
  * Issue #2667: a static-imported function did not give an untyped lambda argument its
  * parameter types. `ListStatics::takeWhile(xs) { v -> v < 3 }` compiled, while the same call
- * after `import { regression.ListStatics::* }`, written `takeWhile(xs) { v -> v < 3 }`, was E0052.
+ * after `import { lists.ListStatics::* }`, written `takeWhile(xs) { v -> v < 3 }`, was E0052.
  * (The issue was reported against `onion.Maps`, which is gone.)
  */
-class StaticImportLambdaSpec extends ShellSuite {
+class StaticImportLambdaSpec extends ListStaticsSuite {
 public:
   def this {
     // An untyped lambda passed to a static-imported function
     test("takes its parameter types from a class-level import, as a trailing lambda") {
-      val result = runScript("""import { regression.ListStatics::* }
+      val result = runScript("""import { lists.ListStatics::* }
 class T {
 public:
   static def main(args: String[]): Object {
@@ -24,7 +24,7 @@ public:
     }
 
     test("takes its parameter types as a positional argument") {
-      val result = runScript("""import { regression.ListStatics::* }
+      val result = runScript("""import { lists.ListStatics::* }
 class T {
 public:
   static def main(args: String[]): Object {
@@ -37,7 +37,7 @@ public:
     }
 
     test("takes its parameter types from a single-method import") {
-      val result = runScript("""import { regression.ListStatics::takeWhile }
+      val result = runScript("""import { lists.ListStatics::takeWhile }
 class T {
 public:
   static def main(args: String[]): Object {
@@ -52,7 +52,7 @@ public:
     test("picks the imported class whose overload fits the other arguments") {
       val result = runScript("""import {
   onion.Strings::*
-  regression.ListStatics::*
+  lists.ListStatics::*
 }
 class T {
 public:
@@ -66,7 +66,7 @@ public:
     }
 
     test("works for ListStatics::sumBy") {
-      val result = runScript("""import { regression.ListStatics::* }
+      val result = runScript("""import { lists.ListStatics::* }
 class T {
 public:
   static def main(args: String[]): Object {
@@ -79,7 +79,7 @@ public:
     }
 
     test("still fails to compile when no imported function has that name") {
-      val result = runScript("""import { regression.ListStatics::* }
+      val codes = scriptCodes("""import { lists.ListStatics::* }
 class T {
 public:
   static def main(args: String[]): Object {
@@ -87,8 +87,8 @@ public:
     return noSuchFunction(m) { v -> v }
   }
 }
-""", "None")
-      assertFailure(-1, result)
+""")
+      assert(!codes.isEmpty() && !codes.contains("E0003"), "#{codes}")
     }
   }
 }

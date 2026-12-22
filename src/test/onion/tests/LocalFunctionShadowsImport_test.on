@@ -1,11 +1,11 @@
 import {
   onion.tools.ShellOutcome
-  regression.ShellSuite
+  regression.ListStaticsSuite
 }
 
-class LocalFunctionShadowsImportSpec extends ShellSuite {
+class LocalFunctionShadowsImportSpec extends ListStaticsSuite {
   def run(body: String): ShellOutcome = runScript("""
-import { regression.ListStatics::* }
+import { lists.ListStatics::* }
 class T {
 public:
   static def main(args: String[]): String {
@@ -13,10 +13,6 @@ public:
   }
 }
 """, "None")
-
-  def errorCodes(src: String): List[String] = {
-    presentCodes(errors(src, "test.on", 10))
-  }
 
   def runClass(src: String): ShellOutcome = runScript(src, "None")
 
@@ -70,8 +66,8 @@ public:
     }
 
     test("reports E0070 for a nullable local called with a lambda, instead of calling the import") {
-      val codes = errorCodes(
-        """import { regression.ListStatics::* }
+      val codes = scriptCodes(
+        """import { lists.ListStatics::* }
 class T {
 public:
   static def main(args: String[]): String {

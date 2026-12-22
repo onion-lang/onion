@@ -34,7 +34,7 @@ record ScriptPlan(compile: Boolean, jars: List[String], notes: List[Diagnostic])
  * What each answer says comes from `OnionLspAnalysis`; this class keeps the open documents,
  * the symbol table and the validation.
  */
-class OnionTextDocumentService conforms TextDocumentService {
+class OnionTextDocumentService conforms TextDocumentService, LspProjectHost {
   val server: OnionLanguageServer?
   val analysis: OnionLspAnalysis
   val documents: ConcurrentHashMap[String, DocumentState]
@@ -48,6 +48,7 @@ class OnionTextDocumentService conforms TextDocumentService {
    */
   val lastScriptJars: ConcurrentHashMap[String, List[String]]
   val scriptClasspath: LspScriptClasspath
+  val projects: LspProjectValidator
   var client: LanguageClient?
   val lock: java.util.concurrent.locks.ReentrantLock
 
@@ -72,11 +73,6 @@ class OnionTextDocumentService conforms TextDocumentService {
 
   static def directiveLines(content: String): List[Integer] = ScriptDirectives::directiveLines(content)
 
-  def publish(uri: String, diagnostics: List[Diagnostic]): void {
-    val c = client
-    if c != null { (c as LanguageClient).publishDiagnostics(new PublishDiagnosticsParams(uri, diagnostics)) }
-  }
-
   def updateSymbolTable(uri: String, content: String): void {
     symbolTable.clear(uri)
     foreach s in analysis.definitions(uri, content) { symbolTable.add(s) }
@@ -92,6 +88,18 @@ class OnionTextDocumentService conforms TextDocumentService {
     }
   }
 
+  /** The root of the project the document belongs to; null for a script. */
+  static def projectOf(uri: String): Path? {
+    val path = extractPath(uri)
+    return if path == null { null } else { LspProjectValidator::projectOf(path as Path) }
+  }
+
+  /** Checks a script at once, and a project's file in the background with the rest of its project. */
+  def validate(uri: String, content: String): void {
+    val root = projectOf(uri)
+    if root == null { validateDocument(uri, content) } else { projects.request(root as Path) }
+  }
+
   /**
    * Validates under a lock, because a background dependency resolution revalidates too:
    * without it, diagnostics for older text could be published after those for newer.
@@ -104,27 +112,22 @@ class OnionTextDocumentService conforms TextDocumentService {
       val plan = scriptDependencies(uri, path, content)
       val diagnostics = new ArrayList[Diagnostic](plan.notes())
       if plan.compile() {
-        val found = LspProjectClasspath::lookup(path) { root -> onProjectSettled(root) }
-        if found is ClasspathReady {
-          val classpath = new ArrayList[String]((found as ClasspathReady).entries())
-          classpath.addAll(plan.jars())
-          try {
-            val sources = new ArrayList[InputSource]()
-            sources.add(new StringInputSource(content, fileName))
-            val result = new OnionCompiler(CompilerConfig::forEditor(classpath))
-              .compileSources(sources)
-            foreach e in result.diagnostics().errors() {
-              diagnostics.add(analysis.errorDiagnostic(e, content))
-            }
-            foreach w in result.diagnostics().warnings() {
-              diagnostics.add(analysis.warningDiagnostic(w, content))
-            }
-          } catch e: Throwable {
-            // A compiler crash must never bring down the language server.
-            diagnostics.add(analysis.internalErrorDiagnostic(e))
+        val classpath = new ArrayList[String](["."])
+        classpath.addAll(plan.jars())
+        try {
+          val sources = new ArrayList[InputSource]()
+          sources.add(new StringInputSource(content, fileName))
+          val result = new OnionCompiler(CompilerConfig::forEditor(classpath))
+            .compileSources(sources)
+          foreach e in result.diagnostics().errors() {
+            diagnostics.add(analysis.errorDiagnostic(e, content))
           }
-        } else {
-          diagnostics.add(analysis.projectPendingDiagnostic())
+          foreach w in result.diagnostics().warnings() {
+            diagnostics.add(analysis.warningDiagnostic(w, content))
+          }
+        } catch e: Throwable {
+          // A compiler crash must never bring down the language server.
+          diagnostics.add(analysis.internalErrorDiagnostic(e))
         }
       }
       publish(uri, diagnostics)
@@ -133,15 +136,9 @@ class OnionTextDocumentService conforms TextDocumentService {
     }
   }
 
-  /** Validates again every open document of the project whose dependencies have just resolved. */
+  /** Checks a project again once its dependencies have resolved. */
   def onProjectSettled(root: Path): void {
-    foreach uri in new ArrayList[String](documents.keySet()) {
-      val path = extractPath(uri)
-      if path != null {
-        val own: Path? = LspProjectClasspath::projectRoot(path as Path)
-        if own != null && (own as Path) == root { revalidate(uri) }
-      }
-    }
+    projects.request(root)
   }
 
   def noDirectives(uri: String): ScriptPlan {
@@ -217,6 +214,7 @@ public:
     lastScriptJars = new ConcurrentHashMap[String, List[String]]()
     lock = new java.util.concurrent.locks.ReentrantLock()
     client = null
+    projects = new LspProjectValidator(this, analysis)
     val keys = scriptKeys
     scriptClasspath = new LspScriptClasspath({ key -> keys.containsValue(key) }, { key -> revalidateScripts(key) })
   }
@@ -230,7 +228,7 @@ public:
     val content = params.getTextDocument().getText()
     documents.put(uri, new DocumentState(content, params.getTextDocument().getVersion()))
     updateSymbolTable(uri, content)
-    validateDocument(uri, content)
+    validate(uri, content)
   }
 
   def didChange(params: DidChangeTextDocumentParams): void {
@@ -240,7 +238,7 @@ public:
       val content = changes[changes.size() - 1].getText()
       documents.put(uri, new DocumentState(content, params.getTextDocument().getVersion()))
       updateSymbolTable(uri, content)
-      validateDocument(uri, content)
+      validate(uri, content)
     }
   }
 
@@ -251,6 +249,9 @@ public:
     scriptKeys.remove(uri)
     lastScriptJars.remove(uri)
     publish(uri, Collections::emptyList())
+    // Closing without saving puts the file's own text back in front of the others.
+    val root = projectOf(uri)
+    if root != null { projects.request(root as Path) }
   }
 
   def didSave(params: DidSaveTextDocumentParams): void {
@@ -261,8 +262,43 @@ public:
       // Saving is the signal to retry a dependency resolution that failed.
       val parsed = ScriptDirectives::parse(content)
       if parsed.isOk() && !parsed.get().isEmpty() { scriptClasspath.retryIfFailed(parsed.get()) }
-      validateDocument(uri, content)
+      validate(uri, content)
     }
+  }
+
+  /** Files changed on disk: checks again every project with an open document. */
+  def filesChanged(): void {
+    val roots = new java.util.LinkedHashSet[Path]()
+    foreach uri in new ArrayList[String](documents.keySet()) {
+      val root = projectOf(uri)
+      if root != null { roots.add(root) }
+    }
+    foreach root in roots { projects.request(root) }
+  }
+
+  def openDocuments(): List[OpenDocument] {
+    val out = new ArrayList[OpenDocument]()
+    foreach entry in documents.entrySet() {
+      val path = extractPath(entry.getKey())
+      if path != null { out.add(new OpenDocument(entry.getKey(), LspProjectValidator::canonical(path as Path), entry.getValue().content())) }
+    }
+    return out
+  }
+
+  /** What `onion build` compiles against: not `target/classes`, whose sources are compiled along. */
+  def dependencies(root: Path): List[String]? {
+    val found = LspProjectClasspath::lookup(root) { settled -> onProjectSettled(settled) }
+    if !(found is ClasspathReady) { return null }
+    val entries = (found as ClasspathReady).entries()
+    return new ArrayList[String](entries.subList(1, entries.size()))
+  }
+
+  def notes(document: OpenDocument): List[Diagnostic] =
+    scriptDependencies(document.uri(), document.path(), document.content()).notes()
+
+  def publish(uri: String, diagnostics: List[Diagnostic]): void {
+    val c = client
+    if c != null { (c as LanguageClient).publishDiagnostics(new PublishDiagnosticsParams(uri, diagnostics)) }
   }
 
   def completion(params: CompletionParams): CompletableFuture[LspEither[List[CompletionItem], CompletionList]] =
@@ -285,8 +321,16 @@ public:
     val prefix = content.substring(at.start(), at.cursor())
     var members: List[LspMember]? = null
     try {
-      members = LspMemberCompletion::members(CompilerConfig::forEditor(completionClasspath(uri, content)),
-        extractFileName(uri), content, at, new ArrayList[onion.compiler.AST.CompilationUnit]())
+      val root = projectOf(uri)
+      if root == null {
+        members = LspMemberCompletion::members(CompilerConfig::forEditor(scriptEntries(uri)), extractFileName(uri), content, at,
+          new ArrayList[onion.compiler.AST.CompilationUnit]())
+      } else {
+        val path = LspProjectValidator::canonical(extractPath(uri) as Path)
+        val jars = dependencies(root as Path)
+        members = LspMemberCompletion::members(CompilerConfig::forEditor(if jars == null { new ArrayList[String]() } else { jars as List[String] }),
+          path.toString(), content, at, projects.around(root as Path, path, openDocuments()))
+      }
     } catch e: Exception {
       System::err.println("[onion-lsp] completion failed: " + e)
     }
@@ -294,11 +338,9 @@ public:
     return analysis.memberSymbols(prefix, symbolTable.allSymbols())
   }
 
-  /** The classpath the document last validated with, as far as it is known without waiting. */
-  def completionClasspath(uri: String, content: String): List[String] {
-    val out = new ArrayList[String]()
-    val found = LspProjectClasspath::lookup(extractPath(uri)) { root -> onProjectSettled(root) }
-    if found is ClasspathReady { out.addAll((found as ClasspathReady).entries()) }
+  /** The classpath a script last validated with, as far as it is known without waiting. */
+  def scriptEntries(uri: String): List[String] {
+    val out = new ArrayList[String](["."])
     val jars: List[String]? = lastScriptJars.get(uri)
     if jars != null { out.addAll(jars as List[String]) }
     return out

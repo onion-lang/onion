@@ -16,7 +16,7 @@ The server communicates over stdin/stdout using LSP.
 
 | Feature | Description |
 |---------|-------------|
-| Syntax diagnostics | Compilation errors reported as you type |
+| Diagnostics | Compilation errors and warnings as you type, for the whole project |
 | Hover | Documentation for keywords, built-in types, and user-defined symbols |
 | Go to definition | Jump to the definition of a user-defined symbol |
 | Code completion | Members after `.`, `?.` and `::`; keywords, built-ins, modules, and user-defined symbols elsewhere |
@@ -26,6 +26,21 @@ The server communicates over stdin/stdout using LSP.
 | Rename symbol | Rename occurrences of the symbol at the cursor in the current file |
 | Formatting | Normalises spacing, sharing its implementation with `onion fmt` |
 | Semantic tokens | Colours each identifier by what the document declares it to be |
+
+### Project diagnostics
+
+A file with an `onion.toml` above it is checked together with every file under `src/`, as
+`onion build` compiles them. Nothing has to be saved or built first.
+
+- A document open in the editor counts with its unsaved text, new files included.
+- When you rename a method in one file, the files that still use the old name show the error.
+  That includes files you have not opened.
+- Closed files show errors only. Open files show warnings too.
+- While a file does not parse, it shows its syntax errors. The other files keep using its last
+  version that parsed.
+- A file under `tests/` is checked against `src/` while it is open.
+
+The check runs in the background, so typing is never held up.
 
 ### Member completion
 
@@ -100,8 +115,8 @@ token for token against the original; if they differ, no edit is offered at all.
 
 ### Classpath and script dependencies (`//> using`)
 
-A file with an `onion.toml` above it is validated as `onion build` compiles it: against the
-project's `target/classes` and the dependencies `onion.toml` declares. A file without one is
+A file with an `onion.toml` above it is validated as `onion build` compiles it: with the
+other sources of the project and the dependencies `onion.toml` declares. A file without one is
 a standalone script, validated against `.` plus the jars its
 [`//> using dep` directives](script-runner.md) resolve to — the same
 parser, resolver and cache as `onion script.on` and `onionc`, so the editor sees the

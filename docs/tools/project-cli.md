@@ -1,8 +1,8 @@
-# Project CLI (onion new/build/run/test/clean)
+# Project CLI (onion new/init/build/run/test/add/package/clean)
 
 The `onion` command also understands a small, convention-over-configuration
-project workflow. It sits alongside the script runner and REPL: `new`,
-`build`, `run`, `test`, and `clean` are reserved only when they are the exact
+project workflow. It sits alongside the script runner and REPL: `new`, `init`,
+`build`, `run`, `test`, `add`, `package`, and `clean` are reserved only when they are the exact
 first argument, so every existing `onion [options] file.on [args...]` and
 `onion repl` invocation keeps working unchanged.
 
@@ -66,14 +66,56 @@ new MainSuite().run()
 
 ```text
 onion new <name>
+onion init [<name>]
 onion build [--verbose]
 onion run [--verbose] [-- <arguments...>]
-onion test [--verbose] [--report-xml <path>]
+onion test [--verbose] [--report-xml <path>] [<name>...]
+onion add <group:artifact[:version]>
+onion add --path <dir>
+onion package [-o <file.jar>]
 onion clean
 onion doc [-d <dir>] [<source.on>...]
 onion fmt [--check] [<path>...]
 onion migrate [--check] [-classpath <path>] <path>...
 ```
+
+### `onion init`
+
+Makes the current directory a project:
+
+```text
+$ cd notes
+$ onion init
+Created /home/me/notes/src/main.on
+Created /home/me/notes/tests/main_test.on
+Created /home/me/notes/onion.toml
+```
+
+- **The name** is the directory's, with other characters turned into `-`. `onion init <name>`
+  sets it.
+- **Nothing that exists is changed.** `src/main.on` is written only when `src/` has no `.on`
+  file, and `tests/main_test.on` only when `tests/` has no test.
+- **`.on` files outside `src/`** are listed, not moved. Move the ones that belong to the project.
+
+### `onion test <name>...`
+
+Runs only the tests whose name contains one of the given texts:
+
+```text
+$ onion test "adds two"
+test tests/math_test.on / MathSuite / adds two integers ... ok
+
+1 tests, 1 passed, 0 failed
+```
+
+- **What is searched** is the name `onion test` prints: `<file> / <suite> / <test>`. Upper and
+  lower case differ.
+- **A file's path** runs the whole file: `onion test math_test`.
+- **Files without a suite** run only when their path matches.
+- **No match is an error**, with exit code `1`, so a misspelled name does not look like success.
+- Every test file is still compiled. One that fails to compile is only noted, unless its path
+  matches.
+- A file that declares a suite is started to find its tests, so its own top-level code runs.
 
 ### `onion test --report-xml`
 
@@ -87,6 +129,58 @@ onion test --report-xml target/test-reports/junit.xml
 The summary line and the exit code are unchanged. A report that cannot be written is an
 error in its own right — it does not silently turn a failing run into a passing one, and it
 does not hide a genuine test failure behind an I/O problem.
+
+### `onion add`
+
+Adds a dependency to `onion.toml`:
+
+```text
+$ onion add com.google.code.gson:gson
+Resolving com.google.code.gson:gson:2.15.0
+Added "com.google.code.gson:gson" = "2.15.0"
+$ onion add --path ../greeter
+Added greeter = { path = "../greeter" }
+```
+
+- **Without a version** it takes the newest one that is not a pre-release, from the project's
+  repositories and then Maven Central. `group:artifact:version` names one.
+- **It checks first.** A library that cannot be resolved changes nothing.
+- **A library already there** gets the new version, in place.
+- **`--path <dir>`** adds [another Onion project](#another-project-by-path) under its own name.
+- **The rest of the file stays as it is**, comments included.
+
+`onion.lock` is brought up to date by the next `build`, `run` or `test`.
+
+### `onion package`
+
+Writes the project as one jar that runs with Java alone, version 17 or later. Onion does not
+have to be installed there:
+
+```text
+$ onion package
+Packaged /home/me/hello/target/hello-0.1.0.jar
+$ java -jar target/hello-0.1.0.jar
+Hello, hello!
+```
+
+- **The file** is `target/<name>-<version>.jar`. `-o <file.jar>` writes it somewhere else,
+  relative to the current directory.
+- **The jar holds** the project's classes, its resolved dependencies and Onion's runtime
+  library. The compiler is left out.
+- **It starts what `onion run` starts**, so the project needs exactly one
+  [entrypoint](#entrypoint-convention). Arguments go straight to the program:
+  `java -jar app.jar --help`.
+- **The exit code** is `1` when `main` returns a nonzero number or throws. An uncaught
+  exception prints Java's stack trace.
+- **The same inputs give the same bytes.** Entries have a fixed time and order.
+
+Dependency jars are merged into the one jar:
+
+| In more than one jar | What happens |
+|---|---|
+| `META-INF/services/*` | The provider lists are joined |
+| Any other file | The first one wins, in classpath order |
+| A jar's signature, manifest or `module-info.class` | Left out |
 
 ### `onion fmt`
 
@@ -233,7 +327,7 @@ onion doc -d api src/main.on src/util.on
 Doc comments (`/** … */`) on classes, interfaces, records, enums and methods are carried
 across, not just the signatures.
 
-`build`, `run`, `test`, `doc`, `fmt`, and `clean` start at the current directory and walk
+`build`, `run`, `test`, `add`, `package`, `doc`, `fmt`, and `clean` start at the current directory and walk
 upward until they find `onion.toml`, so any of them also work from `src/`,
 `tests/`, or another nested subdirectory of the project — there is no need to
 `cd` back to the project root first.
@@ -288,6 +382,39 @@ A single-file script declares the same thing with `//> using dep "group:artifact
 lines at its top (see [Script Runner](script-runner.md)). A script
 has no `onion.lock`, so its transitive versions are not pinned; when that matters, make it
 a project.
+
+### Another project by path
+
+`[dependencies]` can also name another Onion project by its directory:
+
+```toml
+[dependencies]
+greeter = { path = "../greeter" }
+```
+
+The key is the `name` in that project's `onion.toml`. The path is relative to this
+project's `onion.toml`.
+
+```onion
+// greeter/src/greet.on
+def shout(s: String): String = s.toUpperCase()
+
+// app/src/main.on
+println(shout("hello"))
+```
+
+- **What you can use:** its classes, and its top-level functions by name. The functions in its
+  own program (the file `onion run` would start) are left out.
+- **When it is built:** `build`, `run`, `test` and `package` build it first, as `onion build`
+  in its directory would. A change there rebuilds this project too.
+- **Its own dependencies come along**, both paths and Maven coordinates. This project's
+  `onion.lock` records the Maven ones. When two projects ask for different versions of a
+  library, the newer one is used.
+- **Class names must differ.** A class in both projects is an error that names it. A file's
+  top-level code counts as a class: `util.on` in both projects clashes as `utilMain`. Rename
+  one, or start it with `module <name>`. Two `src/main.on` programs are fine, as long as
+  nothing else uses the library's one.
+- Projects that depend on each other in a circle are an error.
 
 ### `[[repositories]]`
 
@@ -557,7 +684,7 @@ that is itself a symbolic link rather than following it.
 
 ## Script and REPL Compatibility
 
-`new`, `build`, `run`, `test`, and `clean` are reserved only as the exact
+`new`, `init`, `build`, `run`, `test`, `add`, `package`, and `clean` are reserved only as the exact
 first argument. Anything else — including a file that happens to be named
 `build.on`, or `--` prefixed options — is passed through unchanged to the
 existing script runner, and `onion repl [options...]` still starts the
@@ -570,9 +697,8 @@ The following are intentionally out of scope for this first version, to keep
 justifies it: publishing, offline resolution, multiple modules
 or workspaces, configurable source/test/output/entrypoint paths, incremental
 (per-file) or parallel compilation, a project watch mode, test annotations or
-a new test framework, package/archive commands, linter integration, lifecycle
-hooks or manifest scripts, terminal color, and an `onion init` for adopting an
-existing directory.
+a new test framework, linter integration, lifecycle
+hooks or manifest scripts, and terminal color.
 
 ## Next Steps
 

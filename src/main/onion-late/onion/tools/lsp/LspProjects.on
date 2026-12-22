@@ -1,0 +1,379 @@
+module onion.tools.lsp
+
+import {
+  java.nio.charset.StandardCharsets
+  java.nio.file.Files
+  java.nio.file.Path
+  java.util.ArrayList
+  java.util.HashMap
+  java.util.HashSet
+  java.util.LinkedHashMap
+  java.util.List
+  java.util.Map
+  java.util.Set
+  java.util.concurrent.ConcurrentHashMap
+  java.util.concurrent.ExecutorService
+  java.util.concurrent.Executors
+  onion.compiler.AST
+  onion.compiler.CompileError
+  onion.compiler.CompiledClass
+  onion.compiler.CompileWarning
+  onion.compiler.CompilerConfig
+  onion.compiler.Parsing
+  onion.compiler.StringInputSource
+  onion.compiler.InputSource
+  onion.compiler.TypedAST
+  onion.compiler.exceptions.CompilationException
+  onion.compiler.pipeline.CompilationPhases
+  onion.compiler.pipeline.CompilationRequest
+  onion.compiler.pipeline.CompilerPhase
+  onion.compiler.pipeline.PhaseContext
+  onion.compiler.pipeline.PipelineRunner
+  onion.compiler.source.SourceHandle
+  onion.tools.project.ProjectFailure
+  onion.tools.project.ProjectLayout
+  onion.tools.project.ProjectPaths
+}
+
+/** A document open in the editor, by the file it edits. */
+record OpenDocument(uri: String, path: Path, content: String)
+
+/**
+ * A source as last read. `unit` is what it parses to now, or null with the `errors` that stop
+ * it; `usable` is the last version that parsed, which stands in for it when other files are
+ * checked, and `usableText` what it was parsed from.
+ */
+final class LspParsed(val text: String, val whole: AST.CompilationUnit?, val last: AST.CompilationUnit?, val lastText: String,
+                      val problems: List[CompileError], val name: String) {
+  var part: AST.CompilationUnit? = null
+public:
+  def content(): String = text
+  def unit(): AST.CompilationUnit? = whole
+  def usable(): AST.CompilationUnit? = last
+  def usableText(): String = lastText
+  def errors(): List[CompileError] = problems
+  /** The declarations that parse, in a text with syntax errors. */
+  synchronized def partial(): AST.CompilationUnit? {
+    if part == null { part = LspTypedSources::parsePartially(new LspSource(name, text)) }
+    return part
+  }
+}
+
+/** A source of a project: the editor's text for an open document, the file's own otherwise. */
+record LspProjectFile(path: Path, uri: String, open: Boolean, parsed: LspParsed) {
+public:
+  def name(): String = path().toString()
+}
+
+/** What checking some sources together found, by source name. */
+record LspFindings(errors: List[CompileError], warnings: List[CompileWarning])
+
+/** Hands the pipeline units that are parsed already. */
+final class ParsedUnitsPhase(val parsed: List[AST.CompilationUnit]) conforms CompilerPhase[List[SourceHandle], List[AST.CompilationUnit]] {
+public:
+  def name(): String = "Parsing"
+  def run(input: List[SourceHandle], ctx: PhaseContext): List[AST.CompilationUnit] = parsed
+}
+
+/** The editor needs no class files. */
+final class NoCodePhase conforms CompilerPhase[List[TypedAST.ClassDefinition], List[CompiledClass]] {
+public:
+  def this {}
+  def name(): String = "BytecodeGeneration"
+  def run(input: List[TypedAST.ClassDefinition], ctx: PhaseContext): List[CompiledClass] = new ArrayList[CompiledClass]()
+}
+
+/** ... and never runs the code it checks (#346). */
+final class NoChecksPhase conforms CompilerPhase[List[CompiledClass], List[CompiledClass]] {
+public:
+  def this {}
+  def name(): String = "ContractChecks"
+  def run(input: List[CompiledClass], ctx: PhaseContext): List[CompiledClass] = input
+}
+
+/** The sources of one project, each parsed again only when its text changes. */
+final class LspProjectSources(val root: Path) {
+  val parsed: HashMap[Path, LspParsed] = new HashMap[Path, LspParsed]()
+
+  static def parse(path: Path, content: String, before: LspParsed?): LspParsed {
+    try {
+      val inputs = new ArrayList[InputSource]()
+      inputs.add(new StringInputSource(content, path.toString()))
+      val units = new Parsing(CompilerConfig::forEditor(new ArrayList[String]())).process(inputs)
+      return new LspParsed(content, units[0], units[0], content, new ArrayList[CompileError](), path.toString())
+    } catch e: CompilationException {
+      val usable: AST.CompilationUnit? = if before == null { null } else { before.usable() }
+      val text = if before == null { content } else { before.usableText() }
+      return new LspParsed(content, null, usable, text, e.problems(), path.toString())
+    }
+  }
+
+  def read(path: Path, content: String): LspParsed {
+    val before: LspParsed? = parsed.get(path)
+    if before != null && before.content() == content { return before }
+    val now = parse(path, content, before)
+    parsed.put(path, now)
+    return now
+  }
+
+  static def contentOf(path: Path): String? {
+    try {
+      return new String(Files::readAllBytes(path), StandardCharsets::UTF_8)
+    } catch e: java.io.IOException {
+      return null
+    }
+  }
+
+public:
+  static def isSource(path: Path): Boolean = path.getFileName().toString().endsWith(".on")
+
+  /** The production sources (`src/`), including new ones the editor has not saved. */
+  synchronized def production(open: Map[Path, OpenDocument]): List[LspProjectFile] {
+    val paths = new java.util.TreeSet[Path]()
+    try {
+      foreach source in ProjectLayout::discover(ProjectPaths::at(root)).productionSources() { paths.add(source.path()) }
+    } catch e: ProjectFailure {
+      // An unreadable directory: go on with what is open.
+    }
+    val directory = root.resolve("src")
+    foreach path in open.keySet() { if path.startsWith(directory) && isSource(path) { paths.add(path) } }
+    val out = new ArrayList[LspProjectFile]()
+    foreach path in paths {
+      val document: OpenDocument? = open.get(path)
+      val content = if document == null { contentOf(path) } else { document.content() }
+      if content != null {
+        val uri = if document == null { path.toUri().toString() } else { document.uri() }
+        out.add(new LspProjectFile(path, uri, document != null, read(path, content as String)))
+      }
+    }
+    return out
+  }
+
+  /** The test files, and what else is open beside `src/`. */
+  synchronized def others(open: Map[Path, OpenDocument]): List[LspProjectFile] {
+    val directory = root.resolve("src")
+    val out = new ArrayList[LspProjectFile]()
+    foreach document in open.values() {
+      if !document.path().startsWith(directory) && isSource(document.path()) && LspProjectClasspath::projectRoot(document.path()) == root {
+        out.add(other(document))
+      }
+    }
+    try {
+      foreach source in ProjectLayout::discover(ProjectPaths::at(root)).testSources() {
+        val path = source.path()
+        val content = if open.containsKey(path) { null } else { contentOf(path) }
+        if content != null { out.add(new LspProjectFile(path, path.toUri().toString(), false, read(path, content as String))) }
+      }
+    } catch e: ProjectFailure {
+      // An unreadable directory: go on with what is open.
+    }
+    return out
+  }
+
+  /** A file of the project that is not one of its production sources: a test, or a script beside them. */
+  synchronized def other(document: OpenDocument): LspProjectFile =
+    new LspProjectFile(document.path(), document.uri(), true, read(document.path(), document.content()))
+}
+
+/** What a project validation needs of the document service. */
+interface LspProjectHost {
+  def openDocuments(): List[OpenDocument]
+  /** The project's dependencies; null while they are being resolved. */
+  def dependencies(root: Path): List[String]?
+  /** Diagnostics that come from the document's text alone, such as unused directives. */
+  def notes(document: OpenDocument): List[org.eclipse.lsp4j.Diagnostic]
+  def publish(uri: String, diagnostics: List[org.eclipse.lsp4j.Diagnostic]): void
+}
+
+/**
+ * Checks projects as `onion build` compiles them, every file of `src/` together, from the
+ * editor's text where a document is open. So a change in one file shows up in the files that
+ * use it before anything is saved or built.
+ *
+ * The work runs on one background thread. Requests that arrive while a check runs are
+ * answered by a single check of the newest text.
+ */
+final class LspProjectValidator(val host: LspProjectHost, val analysis: OnionLspAnalysis) {
+  val projects: ConcurrentHashMap[Path, LspProjectSources] = new ConcurrentHashMap[Path, LspProjectSources]()
+  val requested: Set[Path] = ConcurrentHashMap::newKeySet()
+  /** The closed files the client shows errors for, by URI, so that they can be cleared. */
+  val shown: HashMap[Path, Set[String]] = new HashMap[Path, Set[String]]()
+  val executor: ExecutorService = Executors::newSingleThreadExecutor { task ->
+    val thread = new Thread(null, task, "onion-lsp-projects", 16777216L)
+    thread.setDaemon(true)
+    thread
+  }
+
+  static def check(units: List[AST.CompilationUnit], classpath: List[String]): LspFindings {
+    val config = new CompilerConfig(classpath, null, "UTF-8", "", 1000).withRunContracts(false)
+    val phases = PipelineRunner::defaultPhases(config)
+    val quick = new CompilationPhases(new ParsedUnitsPhase(units), phases.rewriting(), phases.typing(),
+      phases.tailCallOptimization(), phases.mutualRecursionOptimization(), new NoCodePhase(), new NoChecksPhase())
+    val result = new PipelineRunner(quick).run(new CompilationRequest(new ArrayList[SourceHandle](), config))
+    val errors = new ArrayList[CompileError](result.diagnostics().errors())
+    errors.addAll(result.diagnostics().internals())
+    return new LspFindings(errors, result.diagnostics().warnings())
+  }
+
+  def diagnosticsOf(file: LspProjectFile, findings: LspFindings): List[org.eclipse.lsp4j.Diagnostic] {
+    val out = new ArrayList[org.eclipse.lsp4j.Diagnostic]()
+    val content = file.parsed().content()
+    foreach e in file.parsed().errors() { out.add(analysis.errorDiagnostic(e, content)) }
+    // The text no longer is what was typed: its other errors would point at the wrong places.
+    if file.parsed().unit() == null { return out }
+    foreach e in findings.errors() {
+      val source: String? = e.sourceFile()
+      // An internal error belongs to no file; say it where the user is looking.
+      if source == file.name() || (source == null && file.open()) { out.add(analysis.errorDiagnostic(e, content)) }
+    }
+    if file.open() {
+      foreach w in findings.warnings() { if w.sourceFile() == file.name() { out.add(analysis.warningDiagnostic(w, content)) } }
+    }
+    return out
+  }
+
+  static def usable(files: List[LspProjectFile]): List[AST.CompilationUnit] {
+    val out = new ArrayList[AST.CompilationUnit]()
+    foreach f in files {
+      val unit = f.parsed().usable()
+      if unit != null { out.add(unit as AST.CompilationUnit) }
+    }
+    return out
+  }
+
+  def publishOpen(document: OpenDocument, found: List[org.eclipse.lsp4j.Diagnostic]): void {
+    val all = new ArrayList[org.eclipse.lsp4j.Diagnostic](host.notes(document))
+    all.addAll(found)
+    host.publish(document.uri(), all)
+  }
+
+  def validate(root: Path): void {
+    val open = new LinkedHashMap[Path, OpenDocument]()
+    foreach document in host.openDocuments() { if projectOf(document.path()) == root { open.put(document.path(), document) } }
+    val classpath = host.dependencies(root)
+    if classpath == null {
+      foreach document in open.values() {
+        val pending = new ArrayList[org.eclipse.lsp4j.Diagnostic]()
+        pending.add(analysis.projectPendingDiagnostic())
+        publishOpen(document, pending)
+      }
+      return
+    }
+    val jars = classpath as List[String]
+    val sources = sourcesOf(root)
+    val production = sources.production(open)
+    // Without any earlier version of a file that does not parse, every use of it would be
+    // reported as unknown. Only the syntax errors are certain then.
+    var complete = true
+    foreach f in production { if f.parsed().usable() == null { complete = false } }
+    val units = usable(production)
+    val findings = if complete && !units.isEmpty() { check(units, jars) }
+      else { new LspFindings(new ArrayList[CompileError](), new ArrayList[CompileWarning]()) }
+    val productionPaths = new HashSet[Path]()
+    val showing = new HashSet[String]()
+    foreach f in production {
+      productionPaths.add(f.path())
+      val found = diagnosticsOf(f, findings)
+      val document: OpenDocument? = open.get(f.path())
+      if document != null { publishOpen(document, found) }
+      else if !found.isEmpty() {
+        showing.add(f.uri())
+        host.publish(f.uri(), found)
+      }
+    }
+    val before: Set[String]? = shown.put(root, showing)
+    if before != null {
+      foreach uri in before as Set[String] {
+        if !showing.contains(uri) && !isOpen(open, uri) { host.publish(uri, new ArrayList[org.eclipse.lsp4j.Diagnostic]()) }
+      }
+    }
+    foreach document in open.values() {
+      if !productionPaths.contains(document.path()) { validateOther(document, sources, units, complete, jars) }
+    }
+  }
+
+  static def isOpen(open: Map[Path, OpenDocument], uri: String): Boolean {
+    foreach document in open.values() { if document.uri() == uri { return true } }
+    return false
+  }
+
+  /** A test compiles on its own, against the production sources. */
+  def validateOther(document: OpenDocument, sources: LspProjectSources, production: List[AST.CompilationUnit], complete: Boolean,
+                    jars: List[String]): void {
+    val file = sources.other(document)
+    val unit = file.parsed().unit()
+    var findings = new LspFindings(new ArrayList[CompileError](), new ArrayList[CompileWarning]())
+    if unit != null && complete {
+      val units = new ArrayList[AST.CompilationUnit]()
+      units.add(unit as AST.CompilationUnit)
+      units.addAll(production)
+      findings = check(units, jars)
+    }
+    publishOpen(document, diagnosticsOf(file, findings))
+  }
+
+  def run(root: Path): void {
+    // Cleared before the text is read: a change after this point asks for another check.
+    requested.remove(root)
+    try {
+      validate(root)
+    } catch e: Throwable {
+      // A compiler crash must never bring down the language server.
+      if e is VirtualMachineError && !(e is StackOverflowError) { throw e }
+      foreach document in host.openDocuments() {
+        if projectOf(document.path()) == root {
+          val crash = new ArrayList[org.eclipse.lsp4j.Diagnostic]()
+          crash.add(analysis.internalErrorDiagnostic(e))
+          publishOpen(document, crash)
+        }
+      }
+    }
+  }
+
+public:
+  /** The canonical path, for comparing a document with the files of a project. */
+  static def canonical(path: Path): Path {
+    try {
+      return path.toRealPath()
+    } catch e: java.io.IOException {
+      // Not saved yet: the directory may still be reached through a link.
+      val parent: Path? = path.getParent()
+      val name: Path? = path.getFileName()
+      if parent == null || name == null { return path.toAbsolutePath().normalize() }
+      return canonical(parent as Path).resolve(name as Path)
+    }
+  }
+
+  static def projectOf(path: Path): Path? = LspProjectClasspath::projectRoot(path)
+
+  /** Checks the project in the background, once for all the requests made before it starts. */
+  def request(root: Path): void {
+    // Known from here on, not only once the check has run.
+    sourcesOf(root)
+    if requested.add(root) { executor.execute { -> run(root) } }
+  }
+
+  /** The files of the projects seen so far that no editor window shows. */
+  def closedFiles(documents: List[OpenDocument]): List[LspProjectFile] {
+    val open = new LinkedHashMap[Path, OpenDocument]()
+    foreach document in documents { open.put(document.path(), document) }
+    val out = new ArrayList[LspProjectFile]()
+    foreach sources in projects.values() { foreach f in sources.production(open) { if !f.open() { out.add(f) } } }
+    return out
+  }
+
+  def sourcesOf(root: Path): LspProjectSources {
+    val fresh = new LspProjectSources(root)
+    val known: LspProjectSources? = projects.putIfAbsent(root, fresh)
+    return if known == null { fresh } else { known }
+  }
+
+  /** The production sources around `path`, for typing it with them; without `path` itself. */
+  def around(root: Path, path: Path, documents: List[OpenDocument]): List[AST.CompilationUnit] {
+    val open = new LinkedHashMap[Path, OpenDocument]()
+    foreach document in documents { open.put(document.path(), document) }
+    val others = new ArrayList[LspProjectFile]()
+    foreach f in sourcesOf(root).production(open) { if f.path() != path { others.add(f) } }
+    return usable(others)
+  }
+}

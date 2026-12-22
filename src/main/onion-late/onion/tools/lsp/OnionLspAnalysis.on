@@ -529,6 +529,12 @@ final class OnionLspAnalysis {
 public:
   def this { }
 
+  /** Where each line of a text starts. */
+  static def startsOf(content: String): List[Int] = lineStarts(content)
+
+  /** The character a compiler column stands for: the parser counts a tab as up to eight columns. */
+  static def characterOf(lineText: String, column: Int): Int = charColumnFromExpanded(lineText, column)
+
   def codeMask(source: String): Boolean[] = mask(source)
 
   def semanticTokens(content: String, classifier: SemanticClassifier): List[Integer] = encodeTokens(content, classifier)
@@ -573,30 +579,6 @@ public:
     return out
   }
 
-  def renameEdits(content: String, line: Int, character: Int, newName: String): List[TextEdit]? {
-    val text = lineAt(content, line)
-    if character < 0 || character >= text.length() || !isWordChar(text.charAt(character)) { return null }
-    var start = character
-    while start > 0 && isWordChar(text.charAt(start - 1)) { start = start - 1 }
-    var end = character
-    while end < text.length() && isWordChar(text.charAt(end)) { end = end + 1 }
-    val word = text.substring(start, end)
-    val codeMask = mask(content)
-    val starts = lineStarts(content)
-    // Refuse when the cursor is on a comment or a literal rather than on a name.
-    if !isCode(codeMask, offsetOf(starts, line, character)) { return null }
-    val edits = new ArrayList[TextEdit]()
-    val pattern = Pattern::compile("(?<![A-Za-z0-9_])" + Pattern::quote(word) + "(?![A-Za-z0-9_])")
-    val lines = content.split("\n")
-    for var n: Int = 0; n < lines.length; n++ {
-      val m = pattern.matcher(lines[n])
-      while m.find() {
-        if isCode(codeMask, offsetOf(starts, n, m.start())) { edits.add(new TextEdit(range(n, m.start(), m.end()), newName)) }
-      }
-    }
-    return if edits.isEmpty() { null } else { edits }
-  }
-
   def completions(lineText: String, character: Int, symbols: List[SymbolDefinition]): List[CompletionItem] {
     val items = new ArrayList[CompletionItem]()
     val prefix = wordBeforeCursor(lineText, character)
@@ -605,20 +587,27 @@ public:
     foreach c in STDLIB_CLASSES {
       if startsWithIgnoringCase(c, prefix) { items.add(item(c, CompletionItemKind::Module, "standard library")) }
     }
-    if lineText.contains("IO::") || prefix.startsWith("IO::") {
-      val names = ["println", "print", "readLine"]
-      val docs = ["Prints a line to stdout", "Prints to stdout without newline", "Reads a line from stdin"]
-      for var i: Int = 0; i < names.size(); i++ {
-        val m = item("IO::" + names[i], CompletionItemKind::Method, "IO method")
-        m.setDocumentation(docs[i])
-        items.add(m)
-      }
-    }
     foreach s in symbols {
       if startsWithIgnoringCase(s.name(), prefix) { items.add(item(s.name(), completionKind(s.kind()), kindLabel(s.kind()))) }
     }
     return items
   }
+
+  /** The methods and fields the documents declare, for a member of a value whose type is not known. */
+  def memberSymbols(prefix: String, symbols: List[SymbolDefinition]): List[CompletionItem] {
+    val items = new ArrayList[CompletionItem]()
+    val seen = new HashSet[String]()
+    foreach s in symbols {
+      val member = s.kind() === SymbolKind::Method || s.kind() === SymbolKind::Field
+      if member && startsWithIgnoringCase(s.name(), prefix) && seen.add(s.name()) {
+        items.add(item(s.name(), completionKind(s.kind()), kindLabel(s.kind())))
+      }
+    }
+    return items
+  }
+
+  /** The offset of a 0-based line and character; -1 for a line the text does not have. */
+  def offsetAt(content: String, line: Int, character: Int): Int = offsetOf(lineStarts(content), line, character)
 
   def hoverText(word: String, definition: SymbolDefinition?): String? {
     if KEYWORDS.contains(word) { return "**Keyword**: `" + word + "`\n\n" + keywordDescription(word) }

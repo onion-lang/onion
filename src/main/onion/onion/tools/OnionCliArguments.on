@@ -10,8 +10,14 @@ import {
 /** `onion run`'s arguments: `--verbose`, and what follows `--` for the program. */
 record RunArguments(verbose: Boolean, programArgs: String[])
 
-/** `onion test`'s arguments: `--verbose` and `--report-xml <path>` (null when absent). */
-record TestArguments(verbose: Boolean, report: Path?)
+/** `onion test`'s arguments: `--verbose`, `--report-xml <path>` (null when absent), and names of tests. */
+record TestArguments(verbose: Boolean, report: Path?, names: List[String])
+
+/** `onion package`'s arguments: `-o <file.jar>` (null when absent). */
+record PackageArguments(output: Path?)
+
+/** `onion add`'s arguments: a Maven coordinate, or the directory of another project. */
+record AddArguments(coordinate: String?, path: Path?)
 
 /**
  * The argument checks of the `onion` launcher's subcommands, and its usage text. Each parse
@@ -22,9 +28,13 @@ public:
   static def usage(): String =
     "Usage:\n" +
     "  onion new <name>\n" +
+    "  onion init [<name>]\n" +
     "  onion build [--verbose]\n" +
     "  onion run [--verbose] [-- <arguments...>]\n" +
-    "  onion test [--verbose] [--report-xml <path>]\n" +
+    "  onion test [--verbose] [--report-xml <path>] [<name>...]\n" +
+    "  onion add <group:artifact[:version]>\n" +
+    "  onion add --path <dir>\n" +
+    "  onion package [-o <file.jar>]\n" +
     "  onion clean\n" +
     "  onion doc [-d <dir>] [<source.on>...]\n" +
     "  onion fmt [--check] [<path>...]\n" +
@@ -61,6 +71,7 @@ public:
   static def test(args: String[]): TestArguments? {
     var verbose = false
     var report: Path? = null
+    val names = new java.util.ArrayList[String]()
     var i = 0
     while i < args.length {
       if args[i] == "--verbose" {
@@ -70,11 +81,30 @@ public:
         if i + 1 >= args.length { return null }
         report = Paths::get(args[i + 1], new String[0])
         i = i + 2
-      } else {
+      } else if args[i].isEmpty() || args[i].startsWith("-") {
         return null
+      } else {
+        names.add(args[i])
+        i = i + 1
       }
     }
-    return new TestArguments(verbose, report)
+    return new TestArguments(verbose, report, names)
+  }
+
+  static def packaging(args: String[]): PackageArguments? {
+    if args.length == 0 { return new PackageArguments(null) }
+    if args.length == 2 && args[0] == "-o" && !args[1].isEmpty() {
+      return new PackageArguments(Paths::get(args[1], new String[0]))
+    }
+    return null
+  }
+
+  static def add(args: String[]): AddArguments? {
+    if args.length == 1 && !args[0].startsWith("-") { return new AddArguments(args[0], null) }
+    if args.length == 2 && args[0] == "--path" && !args[1].isEmpty() {
+      return new AddArguments(null, Paths::get(args[1], new String[0]))
+    }
+    return null
   }
 
   /** Prints `error: <message>`, a blank line and the usage text; the exit code is 2. */

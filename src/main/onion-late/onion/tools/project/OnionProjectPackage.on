@@ -1,0 +1,196 @@
+module onion.tools.project
+
+import {
+  java.io.IOException
+  java.nio.charset.StandardCharsets
+  java.nio.file.Files
+  java.nio.file.LinkOption
+  java.nio.file.Path
+  java.nio.file.StandardCopyOption
+  java.time.LocalDateTime
+  java.util.HashSet
+  java.util.LinkedHashSet
+  java.util.Locale
+  java.util.TreeMap
+  java.util.jar.JarFile
+  java.util.zip.ZipEntry
+  java.util.zip.ZipFile
+  java.util.zip.ZipOutputStream
+  onion.tools.PackagedProgram
+}
+
+/**
+ * `onion package`: one jar that `java -jar` runs with no Onion installed. It holds, in the
+ * order `onion run` searches them:
+ *
+ *   1. the project's classes;
+ *   2. the contents of its resolved dependencies;
+ *   3. Onion's runtime library, without the compiler and the tools.
+ *
+ * The first of two entries with one name wins, as on a classpath; `META-INF/services` files are
+ * merged instead. The same inputs give the same bytes: entries have a fixed time and order.
+ */
+final class OnionProjectPackage {
+  static val LauncherClasses: List[String] = ["PackagedProgram", "ConsoleEncoding", "ConsoleEncodingMode", "ConsoleDecision"]
+
+public:
+  def this {}
+
+  def write(build: ProjectBuild, mainClass: String, output: Path): void {
+    if Files::isDirectory(output) { throw ProjectGlue::failure("Package output is a directory: " + output) }
+    var temporary: Path? = null
+    try {
+      val parent = output.getParent()
+      Files::createDirectories(parent)
+      // Beside the target and moved over it, so a failure never leaves half a jar there. Not
+      // `createTempFile`, whose files nobody but their owner may read.
+      val created = parent.resolve(".onion-package-" + java.util.UUID::randomUUID() + ".tmp")
+      temporary = created
+      writeTo(build, mainClass, created)
+      Files::move(created, output, StandardCopyOption::REPLACE_EXISTING)
+      temporary = null
+    } catch error: IOException {
+      throw ProjectGlue::failure("Could not write " + output + ": " + error.getMessage(), error)
+    } finally {
+      if temporary != null { Files::deleteIfExists(temporary!!) }
+    }
+  }
+
+  /** Whether an entry of Onion's own jar belongs to the runtime a packaged program needs. */
+  static def isRuntimeEntry(name: String): Boolean {
+    if !name.endsWith(".class") { return false }
+    // `Fraction` and `Vec2` of the standard library are in no package.
+    if name.indexOf('/') < 0 { return name != "module-info.class" }
+    if !name.startsWith("onion/") { return false }
+    if name.startsWith("onion/tools/") {
+      val simple = name.substring("onion/tools/".length(), name.length() - ".class".length())
+      val dollar = simple.indexOf('$')
+      return LauncherClasses.contains(if dollar < 0 { simple } else { simple.substring(0, dollar) })
+    }
+    return !name.startsWith("onion/compiler/")
+  }
+
+private:
+  def writeTo(build: ProjectBuild, mainClass: String, file: Path): void {
+    val dependencies = build.dependencies().classpath()
+    try (val out = new PackageWriter(new ZipOutputStream(Files::newOutputStream(file)))) {
+      out.add(JarFile::MANIFEST_NAME, manifest(build.manifest(), dependencies))
+      out.add(PackagedProgram::DESCRIPTOR, utf8(PackagedProgram::MAIN_KEY + "=" + mainClass + "\n" +
+        PackagedProgram::NAME_KEY + "=" + build.manifest().name() + "\n"))
+      copy(build.paths().classes(), out, (name: String) -> true)
+      foreach dependency in dependencies { copy(dependency, out, (name: String) -> isDependencyEntry(name)) }
+      copy(runtime(), out, (name: String) -> isRuntimeEntry(name))
+      out.addServices()
+    }
+  }
+
+  // Attribute lines are written by hand: `Manifest.write` orders them by hash.
+  static def manifest(project: ProjectManifest, dependencies: List[Path]): Byte[] {
+    val text = "Manifest-Version: 1.0\r\nMain-Class: " + PackagedProgram::class.getName() + "\r\n" +
+      line("Implementation-Title: " + project.name()) + line("Implementation-Version: " + project.version())
+    foreach dependency in dependencies {
+      if isMultiRelease(dependency) { return utf8(text + "Multi-Release: true\r\n\r\n") }
+    }
+    return utf8(text + "\r\n")
+  }
+
+  /** A manifest line may hold 72 bytes; the rest goes on lines that start with a space. */
+  static def line(text: String): String {
+    val out = new StringBuilder()
+    var rest = text
+    while rest.length() > 70 {
+      out.append(rest.substring(0, 70)).append("\r\n ")
+      rest = rest.substring(70)
+    }
+    return out.append(rest).append("\r\n").toString()
+  }
+
+  static def isMultiRelease(jar: Path): Boolean {
+    if !Files::isRegularFile(jar) { return false }
+    try (val file = new JarFile(jar.toFile())) { return file.isMultiRelease() }
+  }
+
+  // Not a dependency's own manifest or index, nor a signature: a signature covers the jar it
+  // came in, and one that does not match stops the JVM from loading anything.
+  static def isDependencyEntry(name: String): Boolean {
+    val upper = name.toUpperCase(Locale::ROOT)
+    if upper == "META-INF/MANIFEST.MF" || upper == "META-INF/INDEX.LIST" { return false }
+    if upper == "MODULE-INFO.CLASS" || (upper.startsWith("META-INF/VERSIONS/") && upper.endsWith("/MODULE-INFO.CLASS")) { return false }
+    return !upper.matches("META-INF/([^/]*\\.(SF|RSA|DSA|EC)|SIG-[^/]*)")
+  }
+
+  /** The jar, or the directory of classes, that Onion's runtime library was loaded from. */
+  static def runtime(): Path {
+    val source = onion.IO::class.getProtectionDomain().getCodeSource()
+    if source == null || source.getLocation() == null { throw new IOException("Onion's runtime library was not found") }
+    return Path::of(source.getLocation().toURI())
+  }
+
+  static def copy(from: Path, out: PackageWriter, accepts: (String) -> Boolean): void {
+    if Files::isDirectory(from) {
+      val files = new TreeMap[String, Path]()
+      try (val walk = Files::walk(from)) {
+        val each = walk.iterator()
+        while each.hasNext() {
+          val file: Path = each.next()
+          if Files::isRegularFile(file, LinkOption::NOFOLLOW_LINKS) {
+            files.put(from.relativize(file).toString().replace('\\', '/'), file)
+          }
+        }
+      }
+      foreach name in files.keySet() {
+        if accepts(name) { out.add(name, Files::readAllBytes(files.get(name))) }
+      }
+      return
+    }
+    try (val zip = new ZipFile(from.toFile())) {
+      val entries = zip.entries()
+      while entries.hasMoreElements() {
+        val entry: ZipEntry = entries.nextElement()
+        if accepts(entry.getName()) {
+          try (val in = zip.getInputStream(entry)) { out.add(entry.getName(), in.readAllBytes()) }
+        }
+      }
+    }
+  }
+
+  static def utf8(text: String): Byte[] = text.getBytes(StandardCharsets::UTF_8)
+}
+
+/** Writes each name once, and gathers the provider lists for the end. */
+final class PackageWriter(val out: ZipOutputStream) conforms AutoCloseable {
+  /** Zip times have no time zone; this is the one other build tools write for "no time". */
+  static val EntryTime: LocalDateTime = LocalDateTime::of(1980, 2, 1, 0, 0, 0)
+  val written: HashSet[String] = new HashSet[String]()
+  val services: TreeMap[String, LinkedHashSet[String]] = new TreeMap[String, LinkedHashSet[String]]()
+
+  def put(name: String, bytes: Byte[]): void {
+    val entry = new ZipEntry(name)
+    entry.setTimeLocal(EntryTime)
+    out.putNextEntry(entry)
+    out.write(bytes)
+    out.closeEntry()
+  }
+
+public:
+  def add(name: String, bytes: Byte[]): void {
+    if name.startsWith("META-INF/services/") && !name.endsWith("/") {
+      val providers = services.computeIfAbsent(name, (key: String) -> new LinkedHashSet[String]())
+      foreach line in new String(bytes, StandardCharsets::UTF_8).split("\\R") {
+        val comment = line.indexOf('#')
+        val provider = (if comment < 0 { line } else { line.substring(0, comment) }).trim()
+        if !provider.isEmpty() { providers.add(provider) }
+      }
+    } else if written.add(name) {
+      put(name, bytes)
+    }
+  }
+
+  def addServices(): void {
+    foreach name in services.keySet() {
+      put(name, (String::join("\n", services.get(name)) + "\n").getBytes(StandardCharsets::UTF_8))
+    }
+  }
+
+  def close(): void { out.close() }
+}

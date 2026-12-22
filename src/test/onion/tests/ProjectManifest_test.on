@@ -99,9 +99,9 @@ public:
     }
 
     test("rejects a coordinate that is not group:artifact, with a position") {
-      assertEquals(error("[package]\nname = \"h\"\nversion = \"1.0.0\"\n[dependencies]\n\"postgresql\" = \"42.7.3\"\n"), "onion.toml:5:1: Invalid dependency coordinate: postgresql (expected \"group:artifact\")")
-      assertEquals(error("[package]\nname = \"h\"\nversion = \"1.0.0\"\n[dependencies]\n\"a:b:c\" = \"1\"\n"), "onion.toml:5:1: Invalid dependency coordinate: a:b:c (expected \"group:artifact\")")
-      assertEquals(error("[package]\nname = \"h\"\nversion = \"1.0.0\"\n[dependencies]\n\":b\" = \"1\"\n"), "onion.toml:5:1: Invalid dependency coordinate: :b (expected \"group:artifact\")")
+      assertEquals(error("[package]\nname = \"h\"\nversion = \"1.0.0\"\n[dependencies]\n\"postgresql\" = \"42.7.3\"\n"), "onion.toml:5:1: Invalid dependency coordinate: postgresql (expected \"group:artifact\" = \"version\", or name = { path = \"...\" })")
+      assertEquals(error("[package]\nname = \"h\"\nversion = \"1.0.0\"\n[dependencies]\n\"a:b:c\" = \"1\"\n"), "onion.toml:5:1: Invalid dependency coordinate: a:b:c (expected \"group:artifact\" = \"version\", or name = { path = \"...\" })")
+      assertEquals(error("[package]\nname = \"h\"\nversion = \"1.0.0\"\n[dependencies]\n\":b\" = \"1\"\n"), "onion.toml:5:1: Invalid dependency coordinate: :b (expected \"group:artifact\" = \"version\", or name = { path = \"...\" })")
     }
 
     test("rejects a non-string or empty dependency version, with a position") {

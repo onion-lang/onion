@@ -1,0 +1,294 @@
+module onion.tools.lsp
+
+import {
+  java.util.ArrayList
+  java.util.Collection
+  java.util.HashSet
+  java.util.LinkedHashMap
+  java.util.List
+  java.util.Map
+  onion.compiler.ClassTable
+  onion.compiler.Modifier
+  onion.compiler.TypedAST
+  onion.compiler.Typing
+  onion.compiler.typing.ExtensionContainers
+  onion.compiler.typing.MemberAccess
+  onion.compiler.typing.TypeSubstitution
+}
+
+/** How near a member is to the type it was asked of; nearer ones are offered first. */
+enum LspMemberRank { Own, Inherited, Extension, Universal }
+
+/** A member the editor can offer: `parameters` is null for a field. */
+record LspMember(name: String, parameters: String?, result: String, rank: LspMemberRank, owner: String, overloads: Int) {
+public:
+  def isField(): Boolean = parameters() == null
+}
+
+/** Types as they are written in a source file: simple names, `Int` for a boxed one, `(A) -> B`. */
+final class LspTypeText {
+  static def simple(name: String): String {
+    val nested = name.replace('$', '.')
+    return nested.substring(nested.lastIndexOf(".") + 1)
+  }
+
+  static def applied(tp: TypedAST.AppliedClassType): String {
+    val arguments = tp.typeArguments()
+    if tp.name().matches("onion\\.Function\\d+") && arguments.length > 0 {
+      val inputs = new ArrayList[String]()
+      for var i: Int = 0; i < arguments.length - 1; i++ { inputs.add(of(arguments[i])) }
+      return "(" + String::join(", ", inputs) + ") -> " + of(arguments[arguments.length - 1])
+    }
+    val shown = new ArrayList[String]()
+    foreach a in arguments { shown.add(of(a)) }
+    return simple(tp.name()) + "[" + String::join(", ", shown) + "]"
+  }
+
+public:
+  static def of(tp: TypedAST.Type?): String {
+    if tp == null { return "?" }
+    if tp is TypedAST.NullableType {
+      val inner = of((tp as TypedAST.NullableType).innerType())
+      return if inner.contains(" -> ") { "(" + inner + ")?" } else { inner + "?" }
+    }
+    if tp is TypedAST.AppliedClassType { return applied(tp as TypedAST.AppliedClassType) }
+    if tp is TypedAST.ArrayType {
+      val array = tp as TypedAST.ArrayType
+      return of(array.component()) + "[]".repeat(array.dimension())
+    }
+    if tp is TypedAST.TypeVariableType { return (tp as TypedAST.Type).name() }
+    if tp is TypedAST.WildcardType {
+      val wildcard = tp as TypedAST.WildcardType
+      if wildcard.hasLowerBound() { return "? super " + of(wildcard.lowerBoundOrNull()) }
+      return if wildcard.upperBound().name() == "java.lang.Object" { "?" } else { "? extends " + of(wildcard.upperBound()) }
+    }
+    if tp is TypedAST.ClassType {
+      val name = (tp as TypedAST.Type).name()
+      if name == "java.lang.Integer" { return "Int" }
+      if name == "java.lang.Character" { return "Char" }
+      return simple(name)
+    }
+    return (tp as TypedAST.Type).displayName()
+  }
+}
+
+/**
+ * The members of a type, as the compiler sees them from one class: its own and inherited
+ * methods and fields, and the extension methods (the prelude's and the program's).
+ */
+final class LspMembers(val typing: Typing, val from: TypedAST.ClassType?) {
+  val found: LinkedHashMap[String, LspMember] = new LinkedHashMap[String, LspMember]()
+  /** The signatures already listed, so that an override does not count as an overload. */
+  val signatures: HashSet[String] = new HashSet[String]()
+
+  static def isObject(tp: TypedAST.ClassType): Boolean = (tp as TypedAST.Type).name() == "java.lang.Object"
+
+  static def nameable(name: String): Boolean =
+    !name.isEmpty() && name.indexOf("$") < 0 && name.indexOf("<") < 0 && Character::isJavaIdentifierStart(name.charAt(0))
+
+  def visible(member: TypedAST.MemberRef, receiver: TypedAST.Type): Boolean {
+    if Modifier::isSynthetic(member.modifier()) { return false }
+    val context = from
+    if context == null { return Modifier::isPublic(member.modifier()) }
+    return MemberAccess::isMemberAccessible(member, context as TypedAST.ClassType, receiver)
+  }
+
+  def add(name: String, parameters: String?, result: String, rank: LspMemberRank, owner: String): void {
+    val key = name + (if parameters == null { "" } else { "(" })
+    val before: LspMember? = found.get(key)
+    if before == null { found.put(key, new LspMember(name, parameters, result, rank, owner, 0)) }
+    else { found.put(key, before.copy(overloads = before.overloads() + 1)) }
+  }
+
+  internal static def parameterText(method: TypedAST.Method, types: TypedAST.Type[]): String {
+    val declared = method.argumentsWithDefaults()
+    val out = new ArrayList[String]()
+    for var i: Int = 0; i < types.length; i++ {
+      var tp = LspTypeText::of(types[i])
+      if method.isVararg() && i == types.length - 1 && tp.endsWith("[]") { tp = tp.substring(0, tp.length() - 2) + "..." }
+      // A class file without parameter names gives arg0, arg1: say only the type then.
+      val name: String? = if i < declared.length { declared[i].name() } else { null }
+      val shown = if name == null || (name as String).matches("arg\\d+") { tp } else { name + ": " + tp }
+      val optional = i < declared.length && declared[i].defaultValue().isPresent()
+      out.add(if optional { shown + " = ..." } else { shown })
+    }
+    return String::join(", ", out)
+  }
+
+  def addMethod(method: TypedAST.Method, receiver: TypedAST.Type, rank: LspMemberRank): void {
+    if !nameable(method.name()) { return }
+    val erased = new StringBuilder(method.name())
+    foreach a in method.arguments() { erased.append(",").append(MemberAccessText::erased(a)) }
+    if !signatures.add(erased.toString()) { return }
+    val subst = TypeSubstitution::hierarchySubstitution(receiver, method.affiliation())
+    val arguments = method.arguments()
+    val types = new TypedAST.Type[arguments.length]
+    for var i: Int = 0; i < arguments.length; i++ {
+      types[i] = TypeSubstitution::substituteType(arguments[i], subst, TypeSubstitution::noSubst(), false)
+    }
+    val result = TypeSubstitution::substituteType(method.returnType(), subst, TypeSubstitution::noSubst(), false)
+    add(method.name(), parameterText(method, types), LspTypeText::of(result), rank, LspTypeText::of(method.affiliation() as TypedAST.Type))
+  }
+
+  def addField(field: TypedAST.FieldRef, receiver: TypedAST.Type, rank: LspMemberRank): void {
+    if !nameable(field.name()) || !signatures.add("." + field.name()) { return }
+    val subst = TypeSubstitution::hierarchySubstitution(receiver, field.affiliation())
+    val tp = TypeSubstitution::substituteType(field.`type`(), subst, TypeSubstitution::noSubst(), false)
+    add(field.name(), null, LspTypeText::of(tp), rank, LspTypeText::of(field.affiliation() as TypedAST.Type))
+  }
+
+  /** `current` and everything above it, nearest first, `Object` last. */
+  static def hierarchy(start: TypedAST.ClassType): List[TypedAST.ClassType] {
+    val out = new ArrayList[TypedAST.ClassType]()
+    val seen = new HashSet[String]()
+    val waiting = new java.util.ArrayDeque[TypedAST.ClassType]()
+    waiting.add(start)
+    var root: TypedAST.ClassType? = null
+    while !waiting.isEmpty() {
+      val current = waiting.removeFirst()
+      if !seen.add((current as TypedAST.Type).name()) { continue }
+      if isObject(current) { root = current }
+      else { out.add(current) }
+      val above: TypedAST.ClassType? = current.superClass()
+      if above != null { waiting.add(above) }
+      val interfaces: Collection[TypedAST.ClassType]? = current.interfaces()
+      if interfaces != null { waiting.addAll(interfaces as Collection[TypedAST.ClassType]) }
+    }
+    if root != null { out.add(root) }
+    return out
+  }
+
+  def addDeclared(start: TypedAST.ClassType, receiver: TypedAST.Type, statics: Boolean): void {
+    foreach owner in hierarchy(start) {
+      val own = (owner as TypedAST.Type).name() == (start as TypedAST.Type).name()
+      // A static method of an interface is not inherited.
+      if statics && !own && owner.isInterface() { continue }
+      val rank = if isObject(owner) && !statics { LspMemberRank::Universal } else if own { LspMemberRank::Own } else { LspMemberRank::Inherited }
+      foreach field in owner.fields() {
+        if Modifier::isStatic(field.modifier()) == statics && visible(field, receiver) { addField(field, receiver, rank) }
+      }
+      foreach method in owner.methods() {
+        if Modifier::isStatic(method.modifier()) == statics && visible(method, receiver) { addMethod(method, receiver, rank) }
+      }
+    }
+  }
+
+  /** Whether an extension of `declared` applies to a receiver of type `actual`, by its type arguments. */
+  static def accepts(declared: TypedAST.Type, actual: TypedAST.Type): Boolean {
+    if declared is TypedAST.ArrayType && actual is TypedAST.ArrayType {
+      val wanted = (declared as TypedAST.ArrayType).component()
+      val given = (actual as TypedAST.ArrayType).component()
+      if wanted is TypedAST.BasicType || given is TypedAST.BasicType { return wanted == given }
+      return true
+    }
+    if !(declared is TypedAST.AppliedClassType) || !(actual is TypedAST.AppliedClassType) { return true }
+    val wanted = (declared as TypedAST.AppliedClassType).typeArguments()
+    val given = (actual as TypedAST.AppliedClassType).typeArguments()
+    if wanted.length != given.length { return true }
+    for var i: Int = 0; i < wanted.length; i++ {
+      if !(wanted[i] is TypedAST.TypeVariableType) && !(wanted[i] is TypedAST.WildcardType) && wanted[i].name() != given[i].name() { return false }
+    }
+    return true
+  }
+
+  /** `T -> Int` for a receiver declared as `List[T]` and given as `List[Int]`. */
+  static def receiverSubstitution(declared: TypedAST.Type, actual: TypedAST.Type): Map[String, TypedAST.Type] {
+    val out = new java.util.HashMap[String, TypedAST.Type]()
+    if declared is TypedAST.AppliedClassType && actual is TypedAST.AppliedClassType {
+      val wanted = (declared as TypedAST.AppliedClassType).typeArguments()
+      val given = (actual as TypedAST.AppliedClassType).typeArguments()
+      for var i: Int = 0; i < wanted.length && i < given.length; i++ {
+        var variable = wanted[i]
+        // `Iterable[? extends T]`, as the library's Java-style signatures are written.
+        if variable is TypedAST.WildcardType { variable = (variable as TypedAST.WildcardType).upperBound() }
+        if variable is TypedAST.TypeVariableType { out.put(variable.name(), given[i]) }
+      }
+    }
+    if declared is TypedAST.ArrayType && actual is TypedAST.ArrayType {
+      val wanted = (declared as TypedAST.ArrayType).component()
+      if wanted is TypedAST.TypeVariableType { out.put(wanted.name(), (actual as TypedAST.ArrayType).component()) }
+    }
+    return out
+  }
+
+  /** The receiver without the `?` of a helper that also takes null. */
+  static def written(method: TypedAST.ExtensionMethodDefinition): TypedAST.Type {
+    val tp = method.receiverType()
+    return if tp is TypedAST.NullableType { (tp as TypedAST.NullableType).innerType() } else { tp }
+  }
+
+  /** `Colls::listOf(items...)` is a factory, not something to call on an array. */
+  static def isFactory(method: TypedAST.ExtensionMethodDefinition): Boolean {
+    foreach m in method.containerClass().methods(method.name()) {
+      if m.isVararg() && m.arguments().length == 1 { return true }
+    }
+    return false
+  }
+
+  def addExtensions(key: String, actual: TypedAST.Type): void {
+    foreach method in typing.lookupExtensionMethods(key) {
+      if !nameable(method.name()) || !accepts(written(method), actual) || isFactory(method) { continue }
+      val subst = receiverSubstitution(written(method), actual)
+      val arguments = method.arguments()
+      val types = new TypedAST.Type[arguments.length]
+      val erased = new StringBuilder(method.name())
+      for var i: Int = 0; i < arguments.length; i++ {
+        types[i] = TypeSubstitution::substituteType(arguments[i], subst, TypeSubstitution::noSubst(), false)
+        erased.append(",").append(MemberAccessText::erased(arguments[i]))
+      }
+      if !signatures.add(erased.toString()) { continue }
+      val result = TypeSubstitution::substituteType(method.returnType(), subst, TypeSubstitution::noSubst(), false)
+      add(method.name(), parameterText(method, types), LspTypeText::of(result), LspMemberRank::Extension, "extension")
+    }
+  }
+
+  def addExtensionsOf(start: TypedAST.ClassType): void {
+    foreach owner in hierarchy(start) { addExtensions((owner as TypedAST.Type).name(), owner as TypedAST.Type) }
+  }
+
+public:
+  /** What can follow `.` after a value of this type. */
+  def ofValue(tp: TypedAST.Type): List[LspMember] {
+    var receiver: TypedAST.Type = tp
+    if receiver is TypedAST.NullableType { receiver = (receiver as TypedAST.NullableType).innerType() }
+    var steps = 0
+    while receiver is TypedAST.TypeVariableType && steps < 20 {
+      receiver = (receiver as TypedAST.TypeVariableType).upperBound() as TypedAST.Type
+      steps += 1
+    }
+    if receiver is TypedAST.ArrayType {
+      val array = receiver as TypedAST.ArrayType
+      add("length", null, "Int", LspMemberRank::Own, "Array")
+      addExtensions(Typing::ArrayExtensionReceiver(), array)
+      addDeclared(typing.rootClass(), typing.rootClass() as TypedAST.Type, false)
+    } else if receiver is TypedAST.BasicType {
+      if receiver !== TypedAST.BasicType::VOID {
+        val boxed = typing.boxedClass(receiver as TypedAST.BasicType)
+        addDeclared(boxed, boxed as TypedAST.Type, false)
+        addExtensionsOf(boxed)
+        foreach wider in ExtensionContainers::wider((boxed as TypedAST.Type).name()) { addExtensions(wider, boxed as TypedAST.Type) }
+      }
+    } else if receiver is TypedAST.ClassType {
+      addDeclared(receiver as TypedAST.ClassType, receiver, false)
+      addExtensionsOf(receiver as TypedAST.ClassType)
+    }
+    return new ArrayList[LspMember](found.values())
+  }
+
+  /** What can follow `Type::`. */
+  def ofType(tp: TypedAST.Type): List[LspMember] {
+    if tp is TypedAST.ClassType { addDeclared(tp as TypedAST.ClassType, tp, true) }
+    return new ArrayList[LspMember](found.values())
+  }
+}
+
+/** Erased type names, for telling an override from an overload. */
+final class MemberAccessText {
+public:
+  static def erased(tp: TypedAST.Type): String {
+    if tp is TypedAST.NullableType { return erased((tp as TypedAST.NullableType).innerType()) }
+    if tp is TypedAST.TypeVariableType { return "*" }
+    if tp.name() == "java.lang.Object" { return "*" }
+    return tp.name()
+  }
+}

@@ -372,6 +372,47 @@ Assert::equals(121, twice(21))
       assertEquals(Files::readString(sentinel), "keep")
       assertEquals(directoryNames(external), ["keep.txt"])
     }
+
+    test("names choose tests by file, suite or case, and nothing else runs") {
+      val project = fixture()
+      val suite = """import { onion.test.FunSuite }
+class NAME extends FunSuite {
+public:
+  def this {
+    test("adds two") { System::setProperty("onion.names", System::getProperty("onion.names") + "NAME+") }
+    test("breaks") { System::setProperty("onion.names", System::getProperty("onion.names") + "NAME-"); fail("no") }
+  }
+}
+new NAME().run()
+"""
+      write(project.root(), "tests/one_test.on", suite.replace("NAME", "One"))
+      write(project.root(), "tests/two_test.on", suite.replace("NAME", "Two"))
+      write(project.root(), "tests/plain_test.on", "System::setProperty(\"onion.names\", \"plain\")\n")
+      write(project.root(), "tests/wrong_test.on", "val x: Int = \"adds\"\n")
+      val named = (names: List[String]) -> {
+        System::setProperty("onion.names", "")
+        capture((out: PrintStream, err: PrintStream) -> new ProjectCommands().test(project.root(), false, out, err, null, names))
+      }
+      try {
+        val cases = named.call(["adds two"])
+        assertEquals(cases.exitCode(), 0)
+        assertEquals(cases.stdout(), "test tests/one_test.on / One / adds two ... ok\n" +
+          "test tests/two_test.on / Two / adds two ... ok\n\n2 tests, 2 passed, 0 failed\n")
+        assertEquals(cases.stderr(), "note: could not look for tests in tests/wrong_test.on: Test compilation failed\n")
+        assertEquals(System::getProperty("onion.names"), "One+Two+")
+        // A suite's name, then a file's path.
+        assertEquals(named.call(["/ Two /"]).exitCode(), 1)
+        assertEquals(System::getProperty("onion.names"), "Two+Two-")
+        assertEquals(named.call(["plain_test"]).stdout(), "test tests/plain_test.on ... ok\n\n1 tests, 1 passed, 0 failed\n")
+        assertEquals(System::getProperty("onion.names"), "plain")
+        assertEquals(named.call(["One / adds", "plain"]).stdout().lines().count(), 4L)
+        val none = named.call(["absent"])
+        assertEquals(none.exitCode(), 1)
+        assert(none.stderr().endsWith("error: No test matches absent\n"), none.stderr())
+        assertEquals(System::getProperty("onion.names"), "")
+        checkCleanup(project)
+      } finally { System::clearProperty("onion.names") }
+    }
   }
 }
 

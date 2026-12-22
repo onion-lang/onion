@@ -1,0 +1,134 @@
+module onion.tools.lsp
+
+import {
+  java.util.ArrayList
+  java.util.List
+  onion.compiler.Location
+}
+
+/** An identifier in the code of a source file. Lines and characters count from 0. */
+record LspWord(text: String, offset: Int, line: Int, character: Int) {
+public:
+  def range(): org.eclipse.lsp4j.Range =
+    new org.eclipse.lsp4j.Range(new org.eclipse.lsp4j.Position(line(), character()),
+      new org.eclipse.lsp4j.Position(line(), character() + text().length()))
+}
+
+/**
+ * The identifiers and keywords of a source file, without those in comments and string
+ * literals. The code of a `#{ … }` interpolation counts. The parser's locations point at
+ * tokens, so this is what turns a syntax node into the exact text of its name.
+ */
+final class LspWords(val name: String, val written: String) {
+  val content: String = blankShebang(written)
+  val lines: List[Int] = OnionLspAnalysis::startsOf(content)
+  val found: ArrayList[LspWord] = scan(content, lines)
+
+  static def blankShebang(text: String): String {
+    if !text.startsWith("#!") { return text }
+    val end = text.indexOf("\n")
+    return if end < 0 { "" } else { " ".repeat(end) + text.substring(end) }
+  }
+
+  static def scan(content: String, lines: List[Int]): ArrayList[LspWord] {
+    val out = new ArrayList[LspWord]()
+    val mask = SourceRegions::codeMask(content)
+    var line = 0
+    var i = 0
+    while i < content.length() {
+      if !Character::isJavaIdentifierPart(content.charAt(i)) || !SourceRegions::isCode(mask, i) {
+        i = i + 1
+        continue
+      }
+      val start = i
+      while i < content.length() && Character::isJavaIdentifierPart(content.charAt(i)) && SourceRegions::isCode(mask, i) { i = i + 1 }
+      while line + 1 < lines.size && lines[line + 1] <= start { line = line + 1 }
+      if Character::isJavaIdentifierStart(content.charAt(start)) {
+        out.add(new LspWord(content.substring(start, i), start, line, start - lines[line]))
+      }
+    }
+    return out
+  }
+
+  /** The index of the first word that starts at or after `offset`. */
+  def from(offset: Int): Int {
+    var low = 0
+    var high = found.size
+    while low < high {
+      val middle = (low + high) / 2
+      if found[middle].offset() < offset { low = middle + 1 } else { high = middle }
+    }
+    return low
+  }
+
+public:
+  def source(): String = name
+  /** The text as written. */
+  def text(): String = written
+  def all(): List[LspWord] = found
+  def count(): Int = found.size
+
+  /** The index of the word at or right before a cursor position, or -1. */
+  def at(line: Int, character: Int): Int {
+    if line < 0 || line >= lines.size { return -1 }
+    val offset = lines[line] + character
+    val next = from(offset + 1)
+    if next == 0 { return -1 }
+    val word = found[next - 1]
+    return if word.line() == line && offset <= word.offset() + word.text().length() { next - 1 } else { -1 }
+  }
+
+  /** The index of the word at a compiler location, or of the first one after it; -1 when there is none. */
+  def near(location: Location?): Int {
+    if location == null || location.line() < 1 || location.line() > lines.size { return -1 }
+    val line = location.line() - 1
+    val end = if line + 1 < lines.size { lines[line + 1] } else { content.length() }
+    val text = content.substring(lines[line], end)
+    val index = from(lines[line] + OnionLspAnalysis::characterOf(text, location.column()))
+    return if index < found.size { index } else { -1 }
+  }
+
+  /** The first word spelled `name` among the `reach` words from `index` on, or -1. */
+  def named(name: String, index: Int, reach: Int): Int {
+    if index < 0 { return -1 }
+    for var i: Int = index; i < found.size && i < index + reach; i++ { if found[i].text() == name { return i } }
+    return -1
+  }
+
+  /** Whether the word is part of a dotted path or a module's name, as a package is. */
+  def inPath(index: Int): Boolean {
+    val word = found[index]
+    val end = word.offset() + word.text().length()
+    val dotted = word.offset() > 0 && content.charAt(word.offset() - 1) == '.' && index > 0 &&
+      Character::isLowerCase(found[index - 1].text().charAt(0))
+    val line = lineText(word.line())
+    return line.startsWith("module ") || line.startsWith("import ") ||
+      ((dotted || (end < content.length() && content.charAt(end) == '.')) && line.matches("[A-Za-z0-9_.]+(\\s+as\\s+\\w+)?;?"))
+  }
+
+  def lineText(line: Int): String {
+    val end = if line + 1 < lines.size { lines[line + 1] } else { content.length() }
+    return content.substring(lines[line], end).trim()
+  }
+
+  /** The text of the documentation comment that ends right above `line`, without its stars; null when there is none. */
+  def commentAbove(line: Int): String? {
+    var last = line - 1
+    // An annotation may stand between the comment and the declaration.
+    while last >= 0 && lineText(last).startsWith("@") { last = last - 1 }
+    if last < 0 || !lineText(last).endsWith("*/") { return null }
+    var first = last
+    while first > 0 && lineText(first).indexOf("/*") < 0 { first = first - 1 }
+    if !lineText(first).startsWith("/**") { return null }
+    val out = new ArrayList[String]()
+    for var n: Int = first; n <= last; n++ {
+      var shown = lineText(n)
+      if n == first { shown = shown.substring(3) }
+      if n == last && shown.endsWith("*/") { shown = shown.substring(0, shown.length() - 2) }
+      shown = shown.trim()
+      if n != first && shown.startsWith("*") { shown = shown.substring(1).trim() }
+      out.add(shown)
+    }
+    return String::join("\n", out).trim()
+  }
+}

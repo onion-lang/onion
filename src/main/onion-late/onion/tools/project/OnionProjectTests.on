@@ -32,14 +32,29 @@ final class OnionProjectTests {
 public:
   def this {}
 
-  def run(backend: ProjectTestBackend, build: ProjectBuild, out: PrintStream, err: PrintStream, verbose: Boolean): TestRunResult {
+  def run(backend: ProjectTestBackend, build: ProjectBuild, out: PrintStream, err: PrintStream, verbose: Boolean): TestRunResult =
+    run(backend, build, out, err, verbose, [])
+
+  /**
+   * Runs the tests that `names` ask for: those whose `<file> / <suite> / <case>` contains one of
+   * them, or all when it is empty. A file asked for by its path runs whole. Any other file is
+   * started only if it declares a suite, since starting it is how its cases are found.
+   */
+  def run(backend: ProjectTestBackend, build: ProjectBuild, out: PrintStream, err: PrintStream, verbose: Boolean,
+          names: List[String]): TestRunResult {
     val sources = new ArrayList[ProjectSource](build.layout().testSources())
     Collections::sort(sources, (a: ProjectSource, b: ProjectSource) -> a.relative().compareTo(b.relative()))
     val results = new ArrayList[TestCaseResult]()
     foreach source in sources {
-      try (val session = new TestSession()) {
-        val completed = runCase(backend, build, source)
-        if session.cases().isEmpty() {
+      var whole = names.isEmpty()
+      foreach name in names { if source.relative().contains(name) { whole = true } }
+      try (val session = new TestSession(source.relative(), if whole { [] } else { names })) {
+        val completed = runCase(backend, build, source, !whole)
+        if !whole && session.cases().isEmpty() {
+          if !completed.result.passed() {
+            err.println("note: could not look for tests in " + source.relative() + ": " + completed.result.failure())
+          }
+        } else if session.cases().isEmpty() {
           results.add(completed.result)
           renderCase(completed, out, err, verbose)
         } else {
@@ -111,7 +126,7 @@ private:
     }
   }
 
-  def runCase(backend: ProjectTestBackend, build: ProjectBuild, source: ProjectSource): CompletedCase {
+  def runCase(backend: ProjectTestBackend, build: ProjectBuild, source: ProjectSource, suitesOnly: Boolean): CompletedCase {
     var workspace: ProjectTestWorkspace? = null
     var completed: CompletedCase? = null
     var escaping: Throwable? = null
@@ -123,6 +138,8 @@ private:
       if compiled.isErr() {
         val failure = compiled.getError()
         completed = new CompletedCase(failed(source, "", "", failure.message()), failure.stderr())
+      } else if suitesOnly && !declaresSuite(build, created) {
+        completed = new CompletedCase(new TestCaseResult(source.relative(), true, "", "", null, null, 0, null), "")
       } else {
         completed = invoke(backend, build, source, created, compiled.get())
       }
@@ -146,6 +163,26 @@ private:
     if cleanupFailure == null { return done }
     val cleanup = "could not clean temporary test output: " + describeMessage(cleanupFailure!!)
     return new CompletedCase(addFailure(done.result, cleanup), done.diagnostics)
+  }
+
+  /** Whether a class of the test file is an `onion.test.FunSuite`; nothing in the file is run. */
+  static def declaresSuite(build: ProjectBuild, workspace: ProjectTestWorkspace): Boolean {
+    val entries = new ArrayList[Path]([workspace.classes(), build.paths().classes()])
+    entries.addAll(build.dependencies().classpath())
+    val urls = new java.net.URL[entries.size()]
+    for var i: Int = 0; i < entries.size(); i++ { urls[i] = entries[i].toUri().toURL() }
+    try (val loader = new onion.compiler.ExplicitClasspathClassLoader(urls, OnionProjectTests::class.getClassLoader())) {
+      try (val walk = Files::walk(workspace.classes())) {
+        val each = walk.iterator()
+        while each.hasNext() {
+          val name = workspace.classes().relativize(each.next()).toString().replace('\\', '/')
+          if !name.endsWith(".class") { continue }
+          val declared = Class::forName(name.substring(0, name.length() - 6).replace('/', '.'), false, loader)
+          if onion.test.FunSuite::class.isAssignableFrom(declared) { return true }
+        }
+      }
+    }
+    return false
   }
 
   def invoke(backend: ProjectTestBackend, build: ProjectBuild, source: ProjectSource, workspace: ProjectTestWorkspace,
@@ -357,10 +394,12 @@ public:
     foreach jar in build.dependencies().classpath() { classPath.add(jar.toString()) }
     val diagnosticBytes = new ByteArrayOutputStream()
     val diagnosticStream = new PrintStream(diagnosticBytes, true, StandardCharsets::UTF_8)
+    val callable = new ArrayList[String](build.state().topLevelClasses())
+    callable.addAll(build.functionClasses())
     var compiled: CompiledProject? = null
     try {
       compiled = ProjectGlue::compileSources(classPath, workspace.classes().toString(), [source.path().toString()],
-        [bytes], build.state().topLevelClasses(), diagnosticStream)
+        [bytes], callable, diagnosticStream)
     } finally {
       diagnosticStream.close()
     }

@@ -1,8 +1,8 @@
-# プロジェクトCLI（onion new/build/run/test/clean）
+# プロジェクトCLI（onion new/init/build/run/test/add/package/clean）
 
 `onion` コマンドは、設定より規約（convention over configuration）に基づく
 軽量なプロジェクトワークフローも備えています。これはスクリプトランナーや
-REPLと共存します。`new`・`build`・`run`・`test`・`clean` は、それが
+REPLと共存します。`new`・`init`・`build`・`run`・`test`・`add`・`package`・`clean` は、それが
 最初の引数と完全に一致する場合にのみ予約語として扱われるため、既存の
 `onion [オプション] file.on [引数...]` や `onion repl` の挙動はそのまま変わりません。
 
@@ -66,14 +66,59 @@ new MainSuite().run()
 
 ```text
 onion new <name>
+onion init [<名前>]
 onion build [--verbose]
 onion run [--verbose] [-- <引数...>]
-onion test [--verbose] [--report-xml <パス>]
+onion test [--verbose] [--report-xml <パス>] [<名前>...]
+onion add <group:artifact[:version]>
+onion add --path <ディレクトリ>
+onion package [-o <ファイル.jar>]
 onion clean
 onion doc [-d <ディレクトリ>] [<source.on>...]
 onion fmt [--check] [<パス>...]
 onion migrate [--check] [-classpath <パス>] <パス>...
 ```
+
+### `onion init`
+
+カレントディレクトリをプロジェクトにします。
+
+```text
+$ cd notes
+$ onion init
+Created /home/me/notes/src/main.on
+Created /home/me/notes/tests/main_test.on
+Created /home/me/notes/onion.toml
+```
+
+- **プロジェクト名**はディレクトリ名です。使えない文字は `-` に変えます。
+  `onion init <名前>` で指定できます。
+- **すでにあるファイルは変更しません。** `src/main.on` を書くのは `src/` に `.on` ファイルが
+  ないときだけです。`tests/main_test.on` を書くのは `tests/` にテストがないときだけです。
+- **`src/` の外にある `.on` ファイル**は、移動せずに一覧で示します。プロジェクトに入れる
+  ものは自分で移してください。
+
+### `onion test <名前>...`
+
+名前に指定した文字列を含むテストだけを実行します。
+
+```text
+$ onion test "adds two"
+test tests/math_test.on / MathSuite / adds two integers ... ok
+
+1 tests, 1 passed, 0 failed
+```
+
+- **探す対象**は、`onion test` が表示する名前（`<ファイル> / <スイート> / <テスト>`）です。
+  大文字と小文字は区別します。
+- **ファイルのパス**を指定すると、そのファイル全体を実行します（`onion test math_test`）。
+- **スイートのないファイル**は、パスが一致したときだけ実行します。
+- **1件も一致しないとエラー**になり、終了コードは `1` です。名前の打ち間違いが成功に
+  見えることはありません。
+- テストファイルのコンパイルは全部行います。コンパイルできないファイルは、パスが一致しない
+  限り `note:` で知らせるだけです。
+- スイートを宣言したファイルは、テストを探すために起動します。そのため、そのファイルの
+  トップレベルのコードは動きます。
 
 ### `onion test --report-xml`
 
@@ -86,6 +131,59 @@ onion test --report-xml target/test-reports/junit.xml
 
 サマリ行と終了コードは変わりません。レポートを書けなかった場合はそれ自体をエラーとして扱います。
 失敗した実行を黙って成功に変えることも、本物のテスト失敗を I/O エラーで覆い隠すこともありません。
+
+### `onion add`
+
+`onion.toml` に依存を1つ追加します。
+
+```text
+$ onion add com.google.code.gson:gson
+Resolving com.google.code.gson:gson:2.15.0
+Added "com.google.code.gson:gson" = "2.15.0"
+$ onion add --path ../greeter
+Added greeter = { path = "../greeter" }
+```
+
+- **バージョンを省くと**、プレリリースを除いた最新版を使います。探す順番は、プロジェクトの
+  リポジトリ、Maven Central です。`group:artifact:version` と書けば指定できます。
+- **先に確かめます。** 解決できないライブラリなら、何も変更しません。
+- **すでにあるライブラリ**は、その行のバージョンだけを書き換えます。
+- **`--path <ディレクトリ>`** は[別の Onion プロジェクト](#パスで別のプロジェクトを使う)を、
+  そのプロジェクトの名前で追加します。
+- **ファイルのほかの部分はそのまま**です。コメントも残ります。
+
+`onion.lock` は、次の `build`・`run`・`test` のときに更新されます。
+
+### `onion package`
+
+プロジェクトを1つの jar に書き出します。この jar は Java 17 以降だけで動きます。
+動かす側に Onion のインストールは要りません。
+
+```text
+$ onion package
+Packaged /home/me/hello/target/hello-0.1.0.jar
+$ java -jar target/hello-0.1.0.jar
+Hello, hello!
+```
+
+- **出力先**は `target/<name>-<version>.jar` です。`-o <ファイル.jar>` で変更できます。
+  相対パスはカレントディレクトリから数えます。
+- **jar の中身**は、プロジェクトのクラス、解決済みの依存、Onion のランタイムライブラリです。
+  コンパイラは入りません。
+- **起動するものは `onion run` と同じ**です。そのため
+  [エントリーポイント](#エントリーポイントの規約)がちょうど1つ必要です。
+  引数はそのままプログラムに渡ります（`java -jar app.jar --help`）。
+- **終了コード**は、`main` が0以外の数を返すか例外を投げると `1` です。
+  捕捉されなかった例外は Java のスタックトレースで表示します。
+- **同じ入力からは同じバイト列**ができます。エントリの時刻と順序は固定です。
+
+依存の jar は1つの jar にまとめます。
+
+| 複数の jar にあるもの | 扱い |
+|---|---|
+| `META-INF/services/*` | プロバイダの一覧をつなげます |
+| そのほかのファイル | クラスパスの順で最初のものを使います |
+| jar の署名、マニフェスト、`module-info.class` | 入れません |
 
 ### `onion fmt`
 
@@ -213,7 +311,7 @@ onion doc -d api src/main.on src/util.on
 クラス・インターフェース・record・enum・メソッドに付けたドキュメントコメント（`/** … */`）は
 シグネチャだけでなく本文も引き継がれます。
 
-`build`・`run`・`test`・`doc`・`fmt`・`clean` はカレントディレクトリから開始して
+`build`・`run`・`test`・`add`・`package`・`doc`・`fmt`・`clean` はカレントディレクトリから開始して
 `onion.toml` が見つかるまで親方向に探索するため、`src/` や `tests/` など
 プロジェクト配下のネストしたディレクトリからでも実行できます。
 プロジェクトルートに戻る必要はありません。
@@ -268,6 +366,42 @@ Maven の座標はコロンを含むため、キーは必ずクォートしま�
 行で宣言します（[スクリプトランナー](script-runner.md) を参照）。スクリプトには
 `onion.lock` がないため推移的依存のバージョンは固定されません。それが問題になるなら
 プロジェクトにしてください。
+
+### パスで別のプロジェクトを使う
+
+`[dependencies]` には、別の Onion プロジェクトをディレクトリで書くこともできます。
+
+```toml
+[dependencies]
+greeter = { path = "../greeter" }
+```
+
+キーは、そのプロジェクトの `onion.toml` にある `name` です。パスは、このプロジェクトの
+`onion.toml` からの相対パスです。
+
+```onion
+// greeter/src/greet.on
+def shout(s: String): String = s.toUpperCase()
+
+// app/src/main.on
+println(shout("hello"))
+```
+
+- **使えるもの:** そのプロジェクトのクラスと、トップレベル関数です。関数は名前だけで
+  呼べます。そのプロジェクト自身のプログラム（`onion run` が起動するファイル）の関数は
+  除きます。
+- **ビルドの順番:** `build`・`run`・`test`・`package` は、先にそちらをビルドします。
+  そのディレクトリで `onion build` をするのと同じです。そちらが変わると、このプロジェクトも
+  ビルドし直します。
+- **依存の依存も付いてきます。** パスと Maven 座標の両方です。Maven の分は、この
+  プロジェクトの `onion.lock` に記録します。2つのプロジェクトが同じライブラリの違う
+  バージョンを求めると、新しいほうを使います。
+- **クラス名は重ねられません。** 両方のプロジェクトにあるクラスは、その名前を示すエラーに
+  なります。ファイルのトップレベルのコードもクラスとして数えます。たとえば両方に `util.on` が
+  あると `utilMain` が重なります。片方の名前を変えるか、先頭に `module <name>` を書いてください。
+  両方に `src/main.on` のプログラムがあるのは問題ありません。ただし、ライブラリ側の
+  `src/main.on` をほかのコードが使っていない場合に限ります。
+- 互いに依存し合うプロジェクトはエラーになります。
 
 ### `[[repositories]]`
 
@@ -539,7 +673,7 @@ Cleaned target
 
 ## スクリプト・REPLとの互換性
 
-`new`・`build`・`run`・`test`・`clean` は、最初の引数と完全に一致する
+`new`・`init`・`build`・`run`・`test`・`add`・`package`・`clean` は、最初の引数と完全に一致する
 場合にのみ予約されます。それ以外——たとえば `build.on` という名前の
 ファイルや `--` から始まるオプションなど——は既存のスクリプトランナーに
 そのまま渡され、`onion repl [オプション...]` も従来どおり対話シェルを
@@ -553,9 +687,9 @@ Cleaned target
 ワークスペース、ソース・テスト・出力・エントリーポイントの
 パス変更、ファイル単位の差分コンパイルや並列コンパイル、
 プロジェクトのウォッチモード、テスト用アノテーションや新しい
-テストフレームワーク、パッケージ／アーカイブコマンド、リンター連携、
+テストフレームワーク、リンター連携、
 ライフサイクルフックやマニフェストスクリプト、
-ターミナルの色付け、既存ディレクトリを取り込むための `onion init`。
+ターミナルの色付け。
 
 ## 次のステップ
 

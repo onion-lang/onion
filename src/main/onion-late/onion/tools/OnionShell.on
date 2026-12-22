@@ -187,6 +187,12 @@ public:
       if name != null { return projects.create(name!!, cwd, out, err) }
       return OnionCliArguments::usageError("new expects exactly one project name", err)
     }
+    if command == "init" {
+      if tail.length == 0 { return projects.init(null, cwd, out, err) }
+      val name: String? = OnionCliArguments::projectName(tail)
+      if name != null { return projects.init(name, cwd, out, err) }
+      return OnionCliArguments::usageError("init expects at most one project name", err)
+    }
     if command == "build" {
       val verbose: Boolean? = OnionCliArguments::optionalVerbose(tail)
       if verbose != null { return projects.build(cwd, verbose!!, out, err) }
@@ -200,9 +206,21 @@ public:
     if command == "test" {
       val test: TestArguments? = OnionCliArguments::test(tail)
       if test != null {
-        return projects.test(cwd, test!!.verbose(), out, err, test!!.report())
+        return projects.test(cwd, test!!.verbose(), out, err, test!!.report(), test!!.names())
       }
-      return OnionCliArguments::usageError("test accepts only --verbose and --report-xml <path>", err)
+      return OnionCliArguments::usageError("test accepts --verbose, --report-xml <path> and names of tests", err)
+    }
+    if command == "add" {
+      val add: AddArguments? = OnionCliArguments::add(tail)
+      if add == null { return OnionCliArguments::usageError("add expects group:artifact[:version] or --path <dir>", err) }
+      val directory: Path? = add!!.path()
+      return if directory != null { projects.addPath(cwd, directory!!, out, err) }
+        else { projects.addMaven(cwd, add!!.coordinate()!!, out, err) }
+    }
+    if command == "package" {
+      val packaging: PackageArguments? = OnionCliArguments::packaging(tail)
+      if packaging != null { return projects.packageJar(cwd, packaging!!.output(), out, err) }
+      return OnionCliArguments::usageError("package accepts only -o <file.jar>", err)
     }
     if command == "clean" {
       if args.length == 1 { return projects.clean(cwd, out, err) }

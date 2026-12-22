@@ -39,7 +39,7 @@ c.count()
       val server = newServer(client)
       val service = server.getTextDocumentService() as OnionTextDocumentService
       openDocument(service, "file:///test.on", "class C { }")
-      val edit = rename(service, "file:///test.on", 0, 7, "X")
+      val edit = rename(service, "file:///test.on", 0, 8, "X")
       assert(edit == null)
     }
 

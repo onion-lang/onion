@@ -16,31 +16,94 @@ The server communicates over stdin/stdout using LSP.
 
 | Feature | Description |
 |---------|-------------|
-| Syntax diagnostics | Compilation errors reported as you type |
-| Hover | Documentation for keywords, built-in types, and user-defined symbols |
-| Go to definition | Jump to the definition of a user-defined symbol |
-| Code completion | Keywords, built-ins, modules, and user-defined symbols |
+| Diagnostics | Compilation errors and warnings as you type, for the whole project |
+| Hover | The declaration, inferred type and doc comment of a name; documentation for keywords and built-in types |
+| Go to definition | Jump to what a name refers to, in any file of the project |
+| Find references | Every use of a name in the project, tests included |
+| Highlights | The other uses, in the file, of the name at the cursor |
+| Code completion | Members after `.`, `?.` and `::`; keywords, built-ins, modules, and user-defined symbols elsewhere |
 | Document symbols | Outline view of classes, interfaces, methods, enums, records, and fields |
-| Workspace symbols | Search symbols across all open documents |
+| Workspace symbols | Search symbols across the open documents and their projects |
 | Signature help | Method signatures while typing a call |
-| Rename symbol | Rename occurrences of the symbol at the cursor in the current file |
+| Rename symbol | Rename what the cursor is on, in every file of the project |
 | Formatting | Normalises spacing, sharing its implementation with `onion fmt` |
 | Semantic tokens | Colours each identifier by what the document declares it to be |
 
-### What rename does, and does not, do
+### Project diagnostics
 
-Rename rewrites every **code** occurrence of the identifier in the open document. It skips
-comments and string literals — renaming `count` no longer rewrites `"count of items"` or
-`// count starts at zero` — while a `#{ … }` interpolation counts as code, so the `count`
-in `"n=#{count}"` is renamed with the rest. Renaming from a position inside a comment or a
-literal is refused: the word there is not a reference to anything.
+A file with an `onion.toml` above it is checked together with every file under `src/`, as
+`onion build` compiles them. Nothing has to be saved or built first.
 
-It is **not scope-aware and not cross-file**. Two unrelated locals that happen to share a
-name are renamed together, a local and a field of the same name are renamed together, and
-references in other files are not touched at all. Scope-aware rename needs the typed AST
-with real source ranges, and the parser currently produces spans only a token wide; that is
-the work this depends on. Until then, review the edits your editor previews before applying
-them.
+- A document open in the editor counts with its unsaved text, new files included.
+- When you rename a method in one file, the files that still use the old name show the error.
+  That includes files you have not opened.
+- Closed files show errors only. Open files show warnings too.
+- While a file does not parse, it shows its syntax errors. The other files keep using its last
+  version that parsed.
+- A file under `tests/` is checked against `src/` while it is open.
+
+The check runs in the background, so typing is never held up.
+
+### Member completion
+
+After `.`, `?.` or `::` the list holds the members of what stands before it, and nothing else.
+
+| You type | You get |
+|---|---|
+| `s.` with a `String` | its methods, the extension methods for `String` |
+| `xs.map { x -> x.` | the members of the element type |
+| `this.` | private members too |
+| `IO::`, `Color::` | static methods, static fields, enum constants |
+
+- Types come from the compiler, so inference and null checks count.
+- Each entry shows its parameters and its type: `map((Int) -> U): List[U]`.
+- An overloaded method is listed once, with the number of other overloads.
+- The line may be unfinished, and so may the blocks around it.
+- When the type is unknown, the list falls back to the methods and fields the open documents declare.
+
+### Definition and hover
+
+Both ask the compiler what a name refers to, instead of looking for the same word.
+
+- `a.run()` leads to the `run` of `a`'s class, and to the overload the arguments pick.
+- A local variable, a parameter or a type parameter leads to its own scope's declaration.
+- In a project, the definition may be in a file you have not opened.
+- A library name has no definition to jump to. Hover shows its signature.
+- Hover on a variable declared without a type shows the type the compiler inferred.
+- Hover shows the `/** … */` comment above a class, method or field.
+
+In code the compiler cannot resolve yet, both fall back to declarations of the same name.
+
+### References
+
+Find references lists the places that name the same thing, not the same word.
+
+- It searches `src/` and `tests/`, open or not. For a script it searches the script.
+- An interface's method, the methods that implement it and their overrides count as one.
+- Comments and strings are left out; the code in a `#{ … }` interpolation counts.
+
+### Rename
+
+Rename changes a name everywhere it refers to the same thing, in every file of the project,
+tests included.
+
+- Another variable, field or method of the same name keeps its name.
+- An interface's method is renamed with its implementations and overrides.
+- Comments and strings stay as they are. The code in a `#{ … }` interpolation is renamed.
+- A reserved word is written in backticks: `` `class` ``.
+
+**The result is compiled before you see it.** Every name must still mean what it did.
+Otherwise the rename is refused, and the message says why:
+
+| Refused when | Example |
+|---|---|
+| the new name clashes, or would be captured | renaming `a` to `b` where `b` is a parameter |
+| a library declares the name, or a method it overrides | `toString` |
+| a file does not parse | fix the syntax error first |
+| code with errors uses the name in an unknown way | fix the error first |
+
+Rename does not see names outside the code. Check these yourself: a JSON or YAML key that
+`derive!` takes from a record component, and a command-line flag taken from a parameter.
 
 ### Semantic tokens
 
@@ -83,8 +146,8 @@ token for token against the original; if they differ, no edit is offered at all.
 
 ### Classpath and script dependencies (`//> using`)
 
-A file with an `onion.toml` above it is validated as `onion build` compiles it: against the
-project's `target/classes` and the dependencies `onion.toml` declares. A file without one is
+A file with an `onion.toml` above it is validated as `onion build` compiles it: with the
+other sources of the project and the dependencies `onion.toml` declares. A file without one is
 a standalone script, validated against `.` plus the jars its
 [`//> using dep` directives](script-runner.md) resolve to — the same
 parser, resolver and cache as `onion script.on` and `onionc`, so the editor sees the
@@ -115,8 +178,8 @@ The language server indexes the following symbols from open documents:
 - Class-level fields (`val` / `var`)
 - Method arguments and local variables
 
-Symbol information is used for completion, hover, go-to-definition, and both
-document and workspace symbol requests.
+They are used for completion, document symbols and workspace symbols. Workspace symbols also
+cover the classes, methods and fields in the other files of an open document's project.
 
 ## VSCode integration
 

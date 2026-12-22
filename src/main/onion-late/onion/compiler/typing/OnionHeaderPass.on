@@ -424,10 +424,14 @@ public:
 
   def newClass(location: onion.compiler.Location, modifiers: Int, name: String, superClass: TypedAST.ClassType?,
                interfaces: TypedAST.ClassType[]): TypedAST.ClassDefinition =
-    TypedAST.ClassDefinition::newClass(location, modifiers, name, superClass as TypedAST.ClassType, interfaces)
+    fromThisUnit(TypedAST.ClassDefinition::newClass(location, modifiers, name, superClass as TypedAST.ClassType, interfaces))
   def newInterface(location: onion.compiler.Location, modifiers: Int, name: String): TypedAST.ClassDefinition {
     val none: TypedAST.ClassType[]? = null
-    return TypedAST.ClassDefinition::newInterface(location, modifiers, name, none as TypedAST.ClassType[])
+    return fromThisUnit(TypedAST.ClassDefinition::newInterface(location, modifiers, name, none as TypedAST.ClassType[]))
+  }
+  def fromThisUnit(node: TypedAST.ClassDefinition): TypedAST.ClassDefinition {
+    typing.recordOrigin(node)
+    return node
   }
   def setExtensionReceiver(node: TypedAST.ClassDefinition, written: String): void {
     node.setExtensionReceiverName(java.util.Optional::of(written))

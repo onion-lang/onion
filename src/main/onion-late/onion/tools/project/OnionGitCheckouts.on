@@ -105,6 +105,26 @@ public:
 
   /** The newest tag of `url` that is a version and not a pre-release; the newest of all when every one is. */
   def newestTag(url: String): String {
+    val tags = versions(url)
+    val newest = OnionDependencyEdit::newestOf(new ArrayList[String](tags.keySet()))
+    if newest == null {
+      throw ProjectGlue::failure(url + " has no version tag, such as v1.0.0. Name a tag or a commit: --tag <tag> or --rev <commit>")
+    }
+    return tags.get(newest!!)
+  }
+
+  /** The tags of `url` that are versions. */
+  def versionTags(url: String): List[String] {
+    try {
+      return new ArrayList[String](versions(url).values())
+    } catch error: IOException {
+      throw ProjectGlue::failure("Could not read the tags of " + url + ": " + error.getMessage(), error)
+    }
+  }
+
+private:
+  /** Each version, with the tag it is written as. */
+  def versions(url: String): HashMap[String, String] {
     val tags = new HashMap[String, String]()
     foreach line in git(null, ["ls-remote", "--tags", "--refs", "--", url]).split("\\R") {
       val at = line.indexOf("\trefs/tags/")
@@ -113,14 +133,9 @@ public:
       val version = VersionTag.matcher(tag)
       if version.matches() && isTag(tag) { tags.put(version.group(1), tag) }
     }
-    val newest = OnionDependencyEdit::newestOf(new ArrayList[String](tags.keySet()))
-    if newest == null {
-      throw ProjectGlue::failure(url + " has no version tag, such as v1.0.0. Name a tag or a commit: --tag <tag> or --rev <commit>")
-    }
-    return tags.get(newest!!)
+    return tags
   }
 
-private:
   def commitOf(dependency: GitDependency): String {
     val rev: String? = dependency.rev()
     if rev != null { return rev!! }

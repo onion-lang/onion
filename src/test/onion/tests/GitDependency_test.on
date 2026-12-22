@@ -247,6 +247,17 @@ public:
       assertEquals(Files::readString(root.resolve("onion.toml")), before)
     }
 
+    test("onion update moves a git tag, and remove takes the project out") {
+      val remote = greeterRepository()
+      foreach tag in ["v1.10.0", "v2.0.0"] { commit0(remote, tag) }
+      val root = app(entry(remote, "greeter", "v1.0.0"))
+      assertEquals(printed(root, ["update"]).stdout(), "Changed greeter from v1.0.0 to v1.10.0\n" +
+        "greeter v2.0.0 may break your code. To take it: onion update --major greeter\n")
+      assertEquals(printed(root, ["update", "--major", "greeter"]).stdout(), "Changed greeter from v1.10.0 to v2.0.0\n")
+      assertEquals(printed(root, ["remove", "greeter"]).stdout(), "Removed greeter = " + value(remote, "v2.0.0") + "\n")
+      assert(!Files::readString(root.resolve("onion.toml")).contains("greeter ="))
+    }
+
     test("the manifest entry is checked, with a position") {
       val sha = "0123456789".repeat(4)
       foreach (value, message) in ["{ git = \"https://h/x\" }": "onion.toml:5:1: dependencies.greeter must have either tag = \"...\" or rev = \"<full commit>\"",

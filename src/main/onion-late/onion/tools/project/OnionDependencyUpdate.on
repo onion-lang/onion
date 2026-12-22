@@ -1,0 +1,208 @@
+module onion.tools.project
+
+import {
+  java.io.PrintStream
+  java.util.ArrayList
+  java.util.regex.Pattern
+}
+
+/** One entry of `[dependencies]` that has versions: `compatible` and `newest` are null when nothing is newer. */
+record VersionedEntry(name: String, key: String, now: String, compatible: String?, newest: String?,
+                      library: Dependency?, project: GitDependency?) {
+public:
+  def target(major: Boolean): String? = if major { newest } else { compatible }
+
+  /** The entry's value in `onion.toml` at `version`. */
+  def value(version: String): String =
+    if project != null { at(version).toToml() } else { "\"" + version + "\"" }
+
+  def at(version: String): GitDependency = new GitDependency(project!!.name(), project!!.url(), version, null)
+}
+
+/** `onion outdated`, `onion update` and `onion remove`. */
+final class OnionDependencyUpdate {
+  static val Numbers: Pattern = Pattern::compile("v?(\\d+(?:\\.\\d+)*)(.*)")
+
+  val edit: OnionDependencyEdit = new OnionDependencyEdit()
+
+public:
+  def this {}
+
+  /** Prints every dependency that has a newer version. */
+  def outdated(paths: ProjectPaths, out: PrintStream, err: PrintStream): Int {
+    val manifest = ProjectManifest::load(paths.manifest())
+    val rows = new ArrayList[List[String]]()
+    rows.add(["Library", "Now", "Compatible", "Newest"])
+    var failed = false
+    foreach entry in wanted(manifest, []) {
+      try {
+        val checked = check(paths, manifest, entry, err)
+        if checked.newest() != null { rows.add([checked.name(), checked.now(), checked.compatible() ?: "-", checked.newest()!!]) }
+      } catch failure: ProjectFailure {
+        err.println("error: " + failure.error().message())
+        failed = true
+      }
+    }
+    if rows.size() > 1 {
+      out.println(onion.Text::table(rows).stripTrailing())
+    } else if !failed {
+      out.println("Every dependency is at its newest version")
+    }
+    return if failed { 1 } else { 0 }
+  }
+
+  /** Moves the named dependencies, or all of them, to a newer version. All of them change or none does. */
+  def update(paths: ProjectPaths, names: List[String], major: Boolean, resolver: DependencyResolver, out: PrintStream, err: PrintStream): void {
+    val manifest = ProjectManifest::load(paths.manifest())
+    val edits = new ArrayList[ManifestEdit]()
+    val lines = new ArrayList[String]()
+    val held = new ArrayList[String]()
+    val libraries = new ArrayList[Dependency](manifest.dependencies())
+    val projects = new ArrayList[ProjectDependency](manifest.projects())
+    foreach chosen in wanted(manifest, names) {
+      val entry = check(paths, manifest, chosen, err)
+      val version = entry.target(major)
+      if !major && entry.newest() != null && entry.newest() != version {
+        held.add(entry.name() + " " + entry.newest() + " may break your code. To take it: onion update --major " + entry.name())
+      }
+      if version == null { continue }
+      val library = entry.library()
+      if library != null {
+        libraries.set(libraries.indexOf(library), new Dependency(library!!.group(), library!!.artifact(), version!!))
+      } else {
+        projects.set(projects.indexOf(entry.project()), entry.at(version!!))
+      }
+      val previous = if library != null { "\"" + entry.now() + "\"" } else { entry.project()!!.toToml() }
+      edits.add(new ManifestEdit(entry.key(), entry.value(version!!), previous))
+      lines.add("Changed " + entry.name() + " from " + entry.now() + " to " + version)
+    }
+    if edits.isEmpty() {
+      out.println("Nothing to update")
+    } else {
+      // The new set is tried before the manifest changes.
+      resolver.resolve(libraries, manifest.repositories(), null, [])
+      edit.checkProjects(paths, manifest, libraries, projects, err)
+      edit.store(paths, edits, libraries, projects)
+      foreach line in lines { out.println(line) }
+    }
+    foreach line in held { out.println(line) }
+  }
+
+  def remove(paths: ProjectPaths, names: List[String], out: PrintStream): void {
+    val manifest = ProjectManifest::load(paths.manifest())
+    val edits = new ArrayList[ManifestEdit]()
+    val libraries = new ArrayList[Dependency](manifest.dependencies())
+    val projects = new ArrayList[ProjectDependency](manifest.projects())
+    foreach name in names {
+      val found = find(manifest, name)
+      if found is Dependency {
+        val library = found as Dependency
+        if !libraries.remove(library as Object) { continue }
+        edits.add(new ManifestEdit(quoted(library), null, "\"" + library.version() + "\""))
+      } else {
+        val project = found as ProjectDependency
+        if !projects.remove(project as Object) { continue }
+        edits.add(new ManifestEdit(project.name(), null, project.toToml()))
+      }
+    }
+    edit.store(paths, edits, libraries, projects)
+    foreach each in edits { out.println("Removed " + each.key() + " = " + each.previous()) }
+  }
+
+  /** The newest of `versions` that is newer than `now` and of the same kind; with `compatible`, the newest that should not break a caller. */
+  static def newer(now: String, versions: List[String], compatible: Boolean): String? {
+    if !Numbers.matcher(now).matches() { return null }
+    val same = new java.util.HashMap[String, String]()
+    foreach each in versions {
+      if kind(each).isEmpty() || kind(each) == kind(now) {
+        if !compatible || line(each) == line(now) { same.put(bare(each), each) }
+      }
+    }
+    val best = OnionDependencyEdit::newestOf(new ArrayList[String](same.keySet()))
+    if best != null && isNewer(best!!, now) { return same.get(best) }
+    // From a pre-release, a later one is news too, even beside an older release.
+    val last = MavenResolution::newestOf(new ArrayList[String](same.keySet()))
+    return if last != null && kind(now) == "pre-release" && isNewer(last!!, now) { same.get(last) } else { null }
+  }
+
+private:
+  static def isNewer(version: String, now: String): Boolean =
+    version != bare(now) && MavenResolution::newestOf([version, bare(now)]) == version
+
+  static def bare(version: String): String = if version.startsWith("v") { version.substring(1) } else { version }
+
+  // `33.4.0-jre` and `33.4.0-android` are different libraries under one name.
+  static def kind(version: String): String {
+    val parts = Numbers.matcher(version)
+    if !parts.matches() { return version }
+    if OnionDependencyEdit::isPreRelease(version) { return "pre-release" }
+    return parts.group(2).replaceAll("\\d+", "")
+  }
+
+  // What stays the same between versions that promise to be compatible: 2.x, or 0.4.x before 1.0.
+  static def line(version: String): String {
+    val parts = Numbers.matcher(version)
+    if !parts.matches() { return version }
+    val numbers = parts.group(1).split("\\.")
+    return if numbers[0] == "0" && numbers.length > 1 { "0." + numbers[1] } else { numbers[0] }
+  }
+
+  static def quoted(library: Dependency): String = "\"" + library.group() + ":" + library.artifact() + "\""
+
+  static def ofLibrary(library: Dependency): VersionedEntry =
+    new VersionedEntry(library.group() + ":" + library.artifact(), quoted(library), library.version(), null, null, library, null)
+
+  static def ofProject(project: GitDependency): VersionedEntry =
+    new VersionedEntry(project.name(), project.name(), project.tag()!!, null, null, null, project)
+
+  /** The entries `names` ask for; with no names, every one that has a version to move. */
+  def wanted(manifest: ProjectManifest, names: List[String]): List[VersionedEntry] {
+    val entries = new ArrayList[VersionedEntry]()
+    if names.isEmpty() {
+      foreach each in manifest.dependencies() { entries.add(ofLibrary(each)) }
+      foreach each in manifest.projects() {
+        if each is GitDependency && (each as GitDependency).tag() != null { entries.add(ofProject(each as GitDependency)) }
+      }
+      return entries
+    }
+    foreach name in new java.util.LinkedHashSet[String](names) {
+      val found = find(manifest, name)
+      if found is Dependency {
+        entries.add(ofLibrary(found as Dependency))
+      } else if found is GitDependency && (found as GitDependency).tag() != null {
+        entries.add(ofProject(found as GitDependency))
+      } else {
+        throw ProjectGlue::failure("Nothing to update: " + (found as ProjectDependency).describe() + " has no version")
+      }
+    }
+    return entries
+  }
+
+  /** The dependency called `name`: `group:artifact`, the artifact alone, or a project's name. */
+  def find(manifest: ProjectManifest, name: String): Object {
+    val found = new ArrayList[Object]()
+    val known = new ArrayList[String]()
+    foreach each in manifest.projects() {
+      known.add(each.name())
+      if each.name() == name { found.add(each) }
+    }
+    foreach each in manifest.dependencies() {
+      val full = each.group() + ":" + each.artifact()
+      known.add(full)
+      if full == name || each.artifact() == name { found.add(each) }
+    }
+    if found.size() == 1 { return found[0] }
+    if found.isEmpty() {
+      throw ProjectGlue::failure("onion.toml has no dependency " + name +
+        (if known.isEmpty() { "" } else { " (it has " + String::join(", ", known) + ")" }))
+    }
+    throw ProjectGlue::failure(name + " names more than one dependency. Write group:artifact")
+  }
+
+  def check(paths: ProjectPaths, manifest: ProjectManifest, entry: VersionedEntry, err: PrintStream): VersionedEntry {
+    val library = entry.library()
+    val versions = if library != null { edit.versions(library!!.group(), library!!.artifact(), manifest.repositories()) }
+      else { new OnionGitCheckouts(paths.root(), [], err, true).versionTags(entry.project()!!.url()) }
+    return entry.copy(compatible = newer(entry.now(), versions, true), newest = newer(entry.now(), versions, false))
+  }
+}

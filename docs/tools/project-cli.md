@@ -1,8 +1,8 @@
-# Project CLI (onion new/init/build/run/test/check/explain/search/add/package/publish/clean)
+# Project CLI (onion new/init/build/run/test/check/explain/search/add/remove/outdated/update/package/publish/clean)
 
 The `onion` command also understands a small, convention-over-configuration
 project workflow. It sits alongside the script runner and REPL: `new`, `init`,
-`build`, `run`, `test`, `check`, `explain`, `mcp`, `search`, `add`, `package`, `publish`, and `clean` are reserved only when they are the exact
+`build`, `run`, `test`, `check`, `explain`, `mcp`, `search`, `add`, `remove`, `outdated`, `update`, `package`, `publish`, and `clean` are reserved only when they are the exact
 first argument, so every existing `onion [options] file.on [args...]` and
 `onion repl` invocation keeps working unchanged.
 
@@ -77,6 +77,9 @@ onion search [<word>...]
 onion add <group:artifact[:version]>
 onion add --path <dir>
 onion add --git <url> [--tag <tag> | --rev <commit>]
+onion remove <name>...
+onion outdated
+onion update [--major] [<name>...]
 onion package [-o <file.jar>]
 onion publish [--dry-run | --release]
 onion clean
@@ -245,6 +248,40 @@ Added greeter = { path = "../greeter" }
 - **The rest of the file stays as it is**, comments included.
 
 `onion.lock` is brought up to date by the next `build`, `run` or `test`.
+
+### `onion outdated`, `onion update`
+
+`outdated` lists the dependencies that have a newer version. `update` takes the ones that should
+not break your code:
+
+```text
+$ onion outdated
+Library                    Now       Compatible  Newest
+com.google.code.gson:gson  2.10.1    2.15.0      2.15.0
+com.google.guava:guava     31.1-jre  -           33.8.0-jre
+$ onion update
+Changed com.google.code.gson:gson from 2.10.1 to 2.15.0
+com.google.guava:guava 33.8.0-jre may break your code. To take it: onion update --major com.google.guava:guava
+```
+
+- **Compatible** means the same first number: 2.10 to 2.15. Before 1.0 it means the same first
+  two: 0.4.1 to 0.4.9. This is a convention; a library may not keep to it, so run your tests.
+- **`--major`** takes the newest version whatever its number.
+- **Names** limit the update: `onion update gson`. Write `group:artifact` when two libraries share
+  the short name.
+- **All or nothing.** If the new versions cannot be resolved together, `onion.toml` stays as it was.
+- **A git dependency** moves to a newer version tag. One with `rev`, and one with `path`, is left alone.
+- **Pre-releases are skipped**, unless you are on one. A variant stays itself: `-jre` never becomes
+  `-android`.
+
+### `onion remove`
+
+Takes dependencies out of `onion.toml`:
+
+```text
+$ onion remove gson
+Removed "com.google.code.gson:gson" = "2.15.0"
+```
 
 ### `onion package`
 
@@ -470,7 +507,7 @@ onion doc -d api src/main.on src/util.on
 Doc comments (`/** … */`) on classes, interfaces, records, enums and methods are carried
 across, not just the signatures.
 
-`build`, `run`, `test`, `add`, `package`, `publish`, `doc`, `fmt`, and `clean` start at the current directory and walk
+`build`, `run`, `test`, `add`, `remove`, `outdated`, `update`, `package`, `publish`, `doc`, `fmt`, and `clean` start at the current directory and walk
 upward until they find `onion.toml`, so any of them also work from `src/`,
 `tests/`, or another nested subdirectory of the project — there is no need to
 `cd` back to the project root first.
@@ -861,7 +898,7 @@ that is itself a symbolic link rather than following it.
 
 ## Script and REPL Compatibility
 
-`new`, `init`, `build`, `run`, `test`, `search`, `add`, `package`, `publish`, and `clean` are reserved only as the exact
+`new`, `init`, `build`, `run`, `test`, `search`, `add`, `remove`, `outdated`, `update`, `package`, `publish`, and `clean` are reserved only as the exact
 first argument. Anything else — including a file that happens to be named
 `build.on`, or `--` prefixed options — is passed through unchanged to the
 existing script runner, and `onion repl [options...]` still starts the

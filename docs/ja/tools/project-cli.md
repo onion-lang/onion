@@ -1,8 +1,8 @@
-# プロジェクトCLI（onion new/init/build/run/test/check/explain/search/add/package/publish/clean）
+# プロジェクトCLI（onion new/init/build/run/test/check/explain/search/add/remove/outdated/update/package/publish/clean）
 
 `onion` コマンドは、設定より規約（convention over configuration）に基づく
 軽量なプロジェクトワークフローも備えています。これはスクリプトランナーや
-REPLと共存します。`new`・`init`・`build`・`run`・`test`・`check`・`explain`・`mcp`・`search`・`add`・`package`・`publish`・`clean` は、それが
+REPLと共存します。`new`・`init`・`build`・`run`・`test`・`check`・`explain`・`mcp`・`search`・`add`・`remove`・`outdated`・`update`・`package`・`publish`・`clean` は、それが
 最初の引数と完全に一致する場合にのみ予約語として扱われるため、既存の
 `onion [オプション] file.on [引数...]` や `onion repl` の挙動はそのまま変わりません。
 
@@ -77,6 +77,9 @@ onion search [<単語>...]
 onion add <group:artifact[:version]>
 onion add --path <ディレクトリ>
 onion add --git <URL> [--tag <タグ> | --rev <コミット>]
+onion remove <名前>...
+onion outdated
+onion update [--major] [<名前>...]
 onion package [-o <ファイル.jar>]
 onion publish [--dry-run | --release]
 onion clean
@@ -250,6 +253,41 @@ Added greeter = { path = "../greeter" }
 - **ファイルのほかの部分はそのまま**です。コメントも残ります。
 
 `onion.lock` は、次の `build`・`run`・`test` のときに更新されます。
+
+### `onion outdated`、`onion update`
+
+`outdated` は、新しいバージョンがある依存を一覧にします。`update` は、そのうち今のコードを
+壊さないはずのものに上げます。
+
+```text
+$ onion outdated
+Library                    Now       Compatible  Newest
+com.google.code.gson:gson  2.10.1    2.15.0      2.15.0
+com.google.guava:guava     31.1-jre  -           33.8.0-jre
+$ onion update
+Changed com.google.code.gson:gson from 2.10.1 to 2.15.0
+com.google.guava:guava 33.8.0-jre may break your code. To take it: onion update --major com.google.guava:guava
+```
+
+- **Compatible（互換）** は、先頭の数字が同じという意味です。2.10 から 2.15 などです。1.0 より前は
+  先頭の2つが同じものです。0.4.1 から 0.4.9 などです。これは慣習で、守らないライブラリもあります。
+  上げたあとはテストを実行してください。
+- **`--major`** を付けると、番号に関係なく最新版にします。
+- **名前**を書くと、その依存だけを上げます。`onion update gson` のように書きます。短い名前が
+  2つのライブラリで重なるときは `group:artifact` と書きます。
+- **全部か、なしか**です。新しいバージョンの組を解決できなければ、`onion.toml` は元のままです。
+- **git の依存**は、新しいバージョンのタグに移ります。`rev` や `path` の依存は変えません。
+- **プレリリースは飛ばします。** 今プレリリースを使っているときは対象にします。`-jre` が
+  `-android` に変わるようなことはありません。
+
+### `onion remove`
+
+`onion.toml` から依存を外します。
+
+```text
+$ onion remove gson
+Removed "com.google.code.gson:gson" = "2.15.0"
+```
 
 ### `onion package`
 
@@ -460,7 +498,7 @@ onion doc -d api src/main.on src/util.on
 クラス・インターフェース・record・enum・メソッドに付けたドキュメントコメント（`/** … */`）は
 シグネチャだけでなく本文も引き継がれます。
 
-`build`・`run`・`test`・`add`・`package`・`publish`・`doc`・`fmt`・`clean` はカレントディレクトリから開始して
+`build`・`run`・`test`・`add`・`remove`・`outdated`・`update`・`package`・`publish`・`doc`・`fmt`・`clean` はカレントディレクトリから開始して
 `onion.toml` が見つかるまで親方向に探索するため、`src/` や `tests/` など
 プロジェクト配下のネストしたディレクトリからでも実行できます。
 プロジェクトルートに戻る必要はありません。
@@ -858,7 +896,7 @@ Cleaned target
 
 ## スクリプト・REPLとの互換性
 
-`new`・`init`・`build`・`run`・`test`・`search`・`add`・`package`・`publish`・`clean` は、最初の引数と完全に一致する
+`new`・`init`・`build`・`run`・`test`・`search`・`add`・`remove`・`outdated`・`update`・`package`・`publish`・`clean` は、最初の引数と完全に一致する
 場合にのみ予約されます。それ以外——たとえば `build.on` という名前の
 ファイルや `--` から始まるオプションなど——は既存のスクリプトランナーに
 そのまま渡され、`onion repl [オプション...]` も従来どおり対話シェルを

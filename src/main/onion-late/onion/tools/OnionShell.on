@@ -228,6 +228,20 @@ public:
       return if directory != null { projects.addPath(cwd, directory!!, out, err) }
         else { projects.addMaven(cwd, add!!.coordinate()!!, out, err) }
     }
+    if command == "outdated" {
+      if tail.length == 0 { return projects.outdated(cwd, out, err) }
+      return OnionCliArguments::usageError("outdated does not accept arguments", err)
+    }
+    if command == "update" {
+      val names: List[String]? = OnionCliArguments::names(OnionCliArguments::without(tail, "--major"))
+      if names != null { return projects.update(cwd, names!!, java.util.Arrays::asList(tail).contains("--major"), out, err) }
+      return OnionCliArguments::usageError("update accepts only --major and names of dependencies", err)
+    }
+    if command == "remove" {
+      val names: List[String]? = OnionCliArguments::names(tail)
+      if names != null && !names!!.isEmpty() { return projects.remove(cwd, names!!, out, err) }
+      return OnionCliArguments::usageError("remove expects the names of dependencies", err)
+    }
     if command == "package" {
       val packaging: PackageArguments? = OnionCliArguments::packaging(tail)
       if packaging != null { return projects.packageJar(cwd, packaging!!.output(), out, err) }

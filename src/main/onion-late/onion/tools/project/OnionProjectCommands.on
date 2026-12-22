@@ -229,6 +229,32 @@ public:
     }
   }
 
+  def outdated(cwd: Path, out: PrintStream, err: PrintStream): Int {
+    try {
+      return new OnionDependencyUpdate().outdated(ProjectLocator::locate(cwd), out, err)
+    } catch failure: ProjectFailure {
+      return reportError(err, failure)
+    }
+  }
+
+  def update(cwd: Path, names: List[String], major: Boolean, out: PrintStream, err: PrintStream): Int {
+    try {
+      new OnionDependencyUpdate().update(ProjectLocator::locate(cwd), names, major, new OnionProjectRunning(), out, err)
+      return 0
+    } catch failure: ProjectFailure {
+      return reportError(err, failure)
+    }
+  }
+
+  def remove(cwd: Path, names: List[String], out: PrintStream, err: PrintStream): Int {
+    try {
+      new OnionDependencyUpdate().remove(ProjectLocator::locate(cwd), names, out)
+      return 0
+    } catch failure: ProjectFailure {
+      return reportError(err, failure)
+    }
+  }
+
   def clean(cwd: Path, out: PrintStream, err: PrintStream): Int {
     try {
       val paths = ProjectLocator::locate(cwd)

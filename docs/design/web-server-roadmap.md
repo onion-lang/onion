@@ -37,7 +37,7 @@ no nginx or Caddy in front. This page lists what is missing, in the order it is 
 
 ### 5. HTTP/2
 
-- [ ] Over TLS, chosen by ALPN; checked with h2spec.
+- [x] Over TLS, chosen by ALPN; checked with h2spec.
 
 ### 6. Evidence
 

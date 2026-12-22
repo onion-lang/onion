@@ -53,6 +53,11 @@ internal final class HttpWire {
   volatile var clientLimit: Int = -1
   /** Until when each blocked write may take, in nanoseconds. */
   val writing: Map[Socket, JLong] = new ConcurrentHashMap[Socket, JLong]()
+  /** The same for connections of HTTP/2 that wait for the client to send. */
+  internal val reading: Map[Socket, JLong] = new ConcurrentHashMap[Socket, JLong]()
+  val twos: Set[HttpTwo] = ConcurrentHashMap::newKeySet()
+  /** Requests under way over HTTP/2, each of which has a thread as a connection has. */
+  val streams: AtomicInteger = new AtomicInteger()
   /** Requests read and not yet answered in full. */
   val busy: AtomicInteger = new AtomicInteger()
   val memory: Memory = new Memory(Runtime::getRuntime().maxMemory() / 4L)
@@ -61,8 +66,10 @@ internal final class HttpWire {
   var done: (Exchange, Int, Boolean) -> void = (e, status, whole) -> { }
   /** Hears of what was refused before it was a request. */
   var turnedAway: (Socket, BadRequest) -> void = (client, e) -> { }
-  /** Puts TLS on a connection, for HTTPS; null for plain HTTP. */
-  val tls: ((Socket) -> Socket)?
+  /** Whether to offer HTTP/2 to clients that come over HTTPS. */
+  internal volatile var speaksTwo: Boolean = true
+  /** Puts TLS on a connection, for HTTPS, with HTTP/2 or not; null for plain HTTP. */
+  val tls: ((Socket, Boolean) -> Socket)?
 
   // Not RFC_1123_DATE_TIME, which writes the first days of a month with one digit.
   internal static val DATE: DateTimeFormatter = DateTimeFormatter::ofPattern("EEE, dd MMM yyyy HH:mm:ss 'GMT'", Locale::US)
@@ -81,7 +88,7 @@ internal final class HttpWire {
   internal static val MAX_CHUNK_LINE: Int = 1024
   internal static val MAX_TRAILERS: Int = 8192
 
-  internal def this(address: InetSocketAddress, tls: ((Socket) -> Socket)?) {
+  internal def this(address: InetSocketAddress, tls: ((Socket, Boolean) -> Socket)?) {
     this.tls = tls
     this.socket = new ServerSocket()
     // The system cuts this to its own limit. Too short a queue costs a new client a second or more.
@@ -129,23 +136,47 @@ internal final class HttpWire {
     while !threads.isShutdown() { // a drain still writes
       try { Thread::sleep(1000L) } catch e: InterruptedException { return }
       val now = System::nanoTime()
-      foreach (client, until) in writing {
-        if now - until.longValue() > 0L { try { client.close() } catch e: IOException { } }
+      foreach waiting in [writing, reading] {
+        foreach (client, until) in waiting {
+          if now - until.longValue() > 0L { try { client.close() } catch e: IOException { } }
+        }
       }
     }
   }
 
   /** Counts a new connection, unless there are too many: in all, or of this client. */
   def admit(client: Socket): Boolean {
-    if open.size() >= MAX_CONNECTIONS { return false }
+    if !takesOne(client) { return false }
+    open.add(client)
+    return true
+  }
+
+  /** Counts a request over HTTP/2 the same way, since it costs as much. */
+  internal def enroll(client: Socket): Boolean {
+    if !takesOne(client) { return false }
+    streams.incrementAndGet()
+    return true
+  }
+
+  internal def discharge(client: Socket): void {
+    streams.decrementAndGet()
+    givesOne(client)
+  }
+
+  /** Several threads may pass the limits together, by as many as they are. */
+  def takesOne(client: Socket): Boolean {
+    if open.size() + streams.get() >= MAX_CONNECTIONS { return false }
     val key = clientKey(client.getInetAddress())
     val most = if clientLimit >= 0 { clientLimit } else if client.getInetAddress().isLoopbackAddress() { 0 } else { CLIENT_CONNECTIONS }
     val now: JInteger? = perClient.get(key)
     if most > 0 && now != null && now!!.intValue() >= most { return false }
-    // Only this thread adds, so nobody else can pass the limit meanwhile.
     perClient.merge(key, JInteger::valueOf(1), (a, b) -> JInteger::valueOf(a.intValue() + b.intValue()))
-    open.add(client)
     return true
+  }
+
+  def givesOne(client: Socket): void {
+    perClient.computeIfPresent(clientKey(client.getInetAddress()), (k, n) ->
+      if n.intValue() <= 1 { null } else { JInteger::valueOf(n.intValue() - 1) })
   }
 
   /** One client: an IPv4 address, or the /64 network an IPv6 user can pick any address of. */
@@ -158,10 +189,7 @@ internal final class HttpWire {
   }
 
   def forget(client: Socket): void {
-    if open.remove(client) {
-      perClient.computeIfPresent(clientKey(client.getInetAddress()), (k, n) ->
-        if n.intValue() <= 1 { null } else { JInteger::valueOf(n.intValue() - 1) })
-    }
+    if open.remove(client) { givesOne(client) }
     try { client.close() } catch e: IOException { }
   }
 
@@ -174,7 +202,7 @@ internal final class HttpWire {
     if wrap == null { return client }
     writing.put(client, JLong::valueOf(System::nanoTime() + HANDSHAKE_MILLIS * 1000000L))
     try {
-      val secure = wrap.call(client) as javax.net.ssl.SSLSocket
+      val secure = wrap.call(client, speaksTwo) as javax.net.ssl.SSLSocket
       secure.startHandshake()
       return secure
     } catch e: IOException {
@@ -201,6 +229,12 @@ internal final class HttpWire {
       val shut = client
       val in = new BufferedInputStream(client.getInputStream(), 8192)
       val out = new BufferedOutputStream(new Timed(raw, client.getOutputStream(), writing), 8192)
+      if client is javax.net.ssl.SSLSocket && (client as javax.net.ssl.SSLSocket).getApplicationProtocol() == "h2" {
+        val two = new HttpTwo(this, raw, client, in, out, handler)
+        twos.add(two)
+        try { two.run() } finally { twos.remove(two) }
+        return
+      }
       var again = true
       while again {
         var asked: Exchange? = null
@@ -228,7 +262,7 @@ internal final class HttpWire {
   }
 
   /** One request, start to end; whether the connection can carry another. */
-  def answer(exchange: Exchange, handler: (Exchange) -> void): Boolean throws IOException, InterruptedException {
+  internal def answer(exchange: Exchange, handler: (Exchange) -> void): Boolean throws IOException, InterruptedException {
     busy.incrementAndGet()
     var told = false
     try {
@@ -238,7 +272,7 @@ internal final class HttpWire {
       if exchange.successor == null { return exchange.finish() }
     } catch e: BadRequest {
       if !told { done(exchange, if exchange.isAnswered() { exchange.status() } else { e.status() }, !exchange.isAnswered()) }
-      if !exchange.isAnswered() { refuse(exchange.client, exchange.in, exchange.out, e) }
+      if !exchange.isAnswered() { exchange.refuse(e) }
       return false
     } catch e: IOException {
       if !told { done(exchange, exchange.status(), false) }
@@ -249,7 +283,7 @@ internal final class HttpWire {
   }
 
   /** Answers what is not a request, and closes. */
-  static def refuse(client: Socket, in: InputStream, out: OutputStream, e: BadRequest): void throws IOException {
+  internal static def refuse(client: Socket, in: InputStream, out: OutputStream, e: BadRequest): void throws IOException {
     val text = phrase(e.status())
     out.write(("HTTP/1.1 " + e.status() + " " + text + "\r\nContent-Type: text/plain; charset=utf-8\r\nContent-Length: " +
       text.length() + "\r\nConnection: close\r\n\r\n" + text).getBytes(StandardCharsets::ISO_8859_1))
@@ -296,6 +330,10 @@ public:
 
   internal def isStopping(): Boolean = stopping
 
+  internal def run(task: Runnable): void { threads.execute(task) }
+  internal def store(): Memory = memory
+  internal def tellTurnedAway(client: Socket, e: BadRequest): void { turnedAway(client, e) }
+
   internal def inFlight(): Int = busy.get()
   internal def waiting(): Int = permits.getQueueLength()
   internal def connections(): Int = open.size()
@@ -304,6 +342,9 @@ public:
   internal def refuseMore(): void {
     stopping = true
     try { socket.close() } catch e: IOException { }
+    foreach two: HttpTwo in twos {
+      try { threads.execute(() -> two.leave()) } catch e: RejectedExecutionException { }
+    }
   }
 
   /** Waits for the requests in flight, until a moment of `System::nanoTime`. */
@@ -412,16 +453,35 @@ public:
   }
 
   /**
-   * What a client sends as a body, which must keep coming: 1000 bytes a second, less what a
-   * minute's grace makes up for. So neither silence nor one byte now and then holds on.
+   * How long a client may keep a thread waiting: 1000 bytes a second, less what a minute's
+   * grace makes up for. So neither silence nor one byte now and then holds on.
    */
-  internal final class Paced extends InputStream {
-    val client: Socket
-    val in: InputStream
+  internal final class Pace {
     var until: Long = 0L
 
-    internal def this(client: Socket, in: InputStream) {
-      this.client = client
+    /** The time left in milliseconds, 0 or less when it is over. */
+    internal def left(): Int {
+      val now = System::nanoTime()
+      if until == 0L { until = now + HttpWire::BODY_MILLIS * 1000000L }
+      return ((until - now) / 1000000L) as Int
+    }
+
+    internal def moved(bytes: Int): void {
+      val most = System::nanoTime() + HttpWire::BODY_MILLIS * 1000000L
+      val earned = until + bytes * 1000000L
+      until = if earned - most > 0L { most } else { earned }
+    }
+  }
+
+  /** What a client sends as a body, which must keep coming. */
+  internal final class Paced extends InputStream {
+    /** Tells `in` how many milliseconds a read may take. */
+    val limit: (Int) -> void
+    val in: InputStream
+    val pace: Pace = new Pace()
+
+    internal def this(limit: (Int) -> void, in: InputStream) {
+      this.limit = limit
       this.in = in
     }
 
@@ -432,19 +492,12 @@ public:
     }
 
     override def read(to: Byte[], from: Int, count: Int): Int throws IOException {
-      val grace = HttpWire::BODY_MILLIS * 1000000L
-      val before = System::nanoTime()
-      if until == 0L { until = before + grace }
-      val left = (until - before) / 1000000L
-      if left <= 0L { throw new BadRequest(408, "too slow") }
-      client.setSoTimeout(left as Int)
+      val left = pace.left()
+      if left <= 0 { throw new BadRequest(408, "too slow") }
+      limit.call(left)
       try {
         val n = in.read(to, from, count)
-        if n > 0 {
-          val most = System::nanoTime() + grace
-          val earned = until + n * 1000000L
-          until = if earned - most > 0L { most } else { earned }
-        }
+        if n > 0 { pace.moved(n) }
         return n
       } catch e: SocketTimeoutException { throw new BadRequest(408, "too slow") }
     }
@@ -512,8 +565,11 @@ public:
     internal var logs: Boolean = false
     /** What takes the connection over once the handler is done. */
     internal var successor: (() -> void)? = null
+    /** What carries it over HTTP/2; null for HTTP/1. */
+    internal var stream: HttpTwo.Stream? = null
 
-    def this(client: Socket, in: InputStream, out: OutputStream, share: Share, method: String, target: URI, old: Boolean, asked: Headers) {
+    def this(client: Socket, in: InputStream, out: OutputStream, share: Share, method: String, target: URI, old: Boolean, asked: Headers,
+        body: InputStream) {
       this.client = client
       this.in = in
       this.out = out
@@ -523,7 +579,17 @@ public:
       this.old = old
       this.asked = asked
       this.persists = !old && !lists(asked, "Connection", "close")
-      this.body = bodyOf(new Paced(client, in), asked, old)
+      this.body = body
+    }
+
+    /** A request over HTTP/2. */
+    internal static def over(stream: HttpTwo.Stream, client: Socket, share: Share, method: String, path: String, asked: Headers): Exchange throws IOException {
+      val out = new Exchange(client, InputStream::nullInputStream(), OutputStream::nullOutputStream(), share, method,
+        targetOf(method, path), false, asked, stream.body())
+      out.secure = true
+      out.stream = stream
+      out.hangUp = () -> stream.cancel()
+      return out
     }
 
     static def bodyOf(in: InputStream, asked: Headers, old: Boolean): InputStream throws IOException {
@@ -570,7 +636,8 @@ public:
       val hosts: List[String]? = asked.get("Host")
       if (if hosts == null { !old } else { hosts.size() != 1 }) { throw new BadRequest(400, "not one Host") }
       if hosts != null && !isHost(hosts[0]) { throw new BadRequest(400, "no host") }
-      val exchange = new Exchange(client, in, out, share, parts[0], target, old, asked)
+      val exchange = new Exchange(client, in, out, share, parts[0], target, old, asked,
+        bodyOf(new Paced((millis: Int) -> client.setSoTimeout(millis), in), asked, old))
       if lists(asked, "Expect", "100-continue") && !exchange.old {
         out.write("HTTP/1.1 100 Continue\r\n\r\n".getBytes(StandardCharsets::ISO_8859_1))
         out.flush()
@@ -608,9 +675,9 @@ public:
     }
 
     /** A name or an address, with a port or not. It may be empty, for an address without a host. */
-    static def isHost(text: String): Boolean = text.matches("([A-Za-z0-9._~%-]*|\\[[0-9A-Fa-f:.]+\\])(:[0-9]{0,5})?")
+    internal static def isHost(text: String): Boolean = text.matches("([A-Za-z0-9._~%-]*|\\[[0-9A-Fa-f:.]+\\])(:[0-9]{0,5})?")
 
-    static def isToken(text: String): Boolean = text.matches("[!#$%&'*+.^_`|~0-9A-Za-z-]+")
+    internal static def isToken(text: String): Boolean = text.matches("[!#$%&'*+.^_`|~0-9A-Za-z-]+")
 
     internal def isAnswered(): Boolean = answered
     internal def status(): Int = code
@@ -622,6 +689,12 @@ public:
       return if body == null { 0L } else { body.count() }
     }
 
+    /** Answers what the handler never got to see whole. */
+    internal def refuse(e: BadRequest): void throws IOException {
+      val over = stream
+      if over == null { HttpWire::refuse(client, in, out, e) } else { over.refuse(e) }
+    }
+
     /** Tells the client that the connection ends with this answer. */
     internal def last(): void { persists = false }
 
@@ -630,7 +703,7 @@ public:
       val answer = sent
       if !answered || answer == null { return false }
       answer.close()
-      if !answer.isWhole() { return false }
+      if !answer.isWhole() || stream != null { return false }
       if !persists { HttpWire::linger(client, in); return false }
       // What the handler left unread stands before the next request.
       val scratch = new Byte[8192]
@@ -665,8 +738,16 @@ public:
       val bare = switches || status == 204 || status == 304
       if length > 0L { given.set("Content-Length", Long::toString(length)) }
       else if length < 0L && !bare && !head { given.set("Content-Length", "0") }
-      val chunked = length == 0L && !old && !bare
+      val chunked = length == 0L && !old && !bare && stream == null
       if chunked { given.set("Transfer-Encoding", "chunked") }
+      val over = stream
+      if over != null {
+        given.set("Date", HttpWire::DATE.format(ZonedDateTime::now(ZoneOffset::UTC)))
+        val none = length < 0L || bare || head
+        sent = new Body(over.answer(status, given, if none { 0L } else if length == 0L { -1L } else { length }),
+          if none { 0L } else if length == 0L { -1L } else { length }, false)
+        return
+      }
       if length == 0L && old { persists = false }
       if lists(given, "Connection", "close") { persists = false }
       if !persists && !switches { given.set("Connection", "close") }
@@ -862,6 +943,7 @@ public:
       if closed { return }
       closed = true
       if chunked && left < 0L { out.write("0\r\n\r\n".getBytes(StandardCharsets::ISO_8859_1)) }
+      if left <= 0L && out is HttpTwo.Sending { out.close() }
       out.flush()
     }
   }

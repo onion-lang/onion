@@ -3,7 +3,7 @@
 //   records (Trade), mutable class state (Order, OrderBook, MatchingEngine),
 //   interface (TradeObserver), generics (List[T], Map[K,V]), collection pipelines
 //   (filter/map/fold/sortedBy/groupBy/distinct/partition/any/count/take/zip),
-//   select/pattern matching, nullable, closures, string interpolation, try/catch,
+//   match/pattern matching, nullable, closures, string interpolation, try/catch,
 //   foreach with ranges + map (k,v) entry destructuring, extension methods.
 
 // ── Plain enums ───────────────────────────────────────────────────────────────
@@ -19,15 +19,15 @@ enum OrderType {
   case Limit(price: Double)
   case StopLoss(trigger: Double, limitPrice: Double)
 public:
-  def label(): String = select this {
-    case m is Market:   "MKT"
-    case l is Limit:    "LMT@$#{l.price().fmt2()}"
-    case s is StopLoss: "STP[trig=$#{s.trigger().fmt2()}/lmt=$#{s.limitPrice().fmt2()}]"
+  def label(): String = this match {
+    case m: Market => "MKT"
+    case l: Limit => "LMT@$#{l.price().fmt2()}"
+    case s: StopLoss => "STP[trig=$#{s.trigger().fmt2()}/lmt=$#{s.limitPrice().fmt2()}]"
   }
-  def limitPriceValue(): Double? = select this {
-    case l is Limit:    l.price()
-    case s is StopLoss: s.limitPrice()
-    else:               null
+  def limitPriceValue(): Double? = this match {
+    case l: Limit => l.price()
+    case s: StopLoss => s.limitPrice()
+    case _ => null
   }
 }
 
@@ -300,11 +300,11 @@ public:
       val newTrades: List[Trade] = bk.submit(order, tradeSeq)
       tradeSeq = tradeSeq + newTrades.size
       foreach t: Trade in newTrades { allTrades.add(t) }
-      val statusStr: String = select order.status {
-        case Status::FILLED:    "FILLED"
-        case Status::PARTIAL:   "partial #{order.filledQty}/#{order.qty}sh"
-        case Status::PENDING:   "resting"
-        case Status::CANCELLED: "cancelled"
+      val statusStr: String = order.status match {
+        case Status::FILLED => "FILLED"
+        case Status::PARTIAL => "partial #{order.filledQty}/#{order.qty}sh"
+        case Status::PENDING => "resting"
+        case Status::CANCELLED => "cancelled"
       }
       println("  Order ##{id} #{side} #{qty}sh #{symbol} #{ot.label()} → #{statusStr}")
     } catch e: Exception {

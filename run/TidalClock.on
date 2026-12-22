@@ -1,7 +1,7 @@
 // TidalClock — tidal prediction via simplified harmonic analysis.
 // Exercises: records with methods, data-carrying enums, ADT enums,
 // collection pipelines (map/filter/fold/sortedBy/groupBy/find/partition),
-// select/pattern matching, closures, string interpolation, recursion,
+// match/pattern matching, closures, string interpolation, recursion,
 // foreach (ranges and map entries), while, try/catch, nullable.
 
 import {
@@ -44,11 +44,11 @@ enum TidalType {
 record Prediction(hour: Int, elevation: Double, state: TidalState) {
 public:
   def show(): String {
-    val stateStr: String = select state() {
-      case TidalState::HIGH_TIDE: "HIGH"
-      case TidalState::FLOOD:     "flood"
-      case TidalState::LOW_TIDE:  "LOW "
-      case TidalState::EBB:       "ebb"
+    val stateStr: String = state() match {
+      case TidalState::HIGH_TIDE => "HIGH"
+      case TidalState::FLOOD => "flood"
+      case TidalState::LOW_TIDE => "LOW "
+      case TidalState::EBB => "ebb"
     }
     val sign: String = if elevation() >= 0.0 { "+" } else { "" }
     return "  h=#{ formatHour(hour()) }  #{ sign }#{ formatElevation(elevation()) }m  [#{ stateStr }]"
@@ -221,10 +221,10 @@ def analyzeStation(station: Station): void {
   IO::println("Station: #{ station.name() }  (lat=#{ station.lat() }, lon=#{ station.lon() })")
 
   val ttype: TidalType = station.tidalType()
-  val ttypeStr: String = select ttype {
-    case TidalType::SEMIDIURNAL:       "Semidiurnal (2 HW + 2 LW per day)"
-    case TidalType::MIXED_SEMIDIURNAL: "Mixed semidiurnal"
-    case TidalType::DIURNAL:           "Diurnal (1 HW + 1 LW per day)"
+  val ttypeStr: String = ttype match {
+    case TidalType::SEMIDIURNAL => "Semidiurnal (2 HW + 2 LW per day)"
+    case TidalType::MIXED_SEMIDIURNAL => "Mixed semidiurnal"
+    case TidalType::DIURNAL => "Diurnal (1 HW + 1 LW per day)"
   }
   IO::println("Tidal type: #{ ttypeStr }")
 

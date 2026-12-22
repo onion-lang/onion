@@ -4,7 +4,7 @@
 //
 // Exercises: ADT enum (CellValue cases); records (Cell, Sheet, EvalResult);
 // generics (Map[String,Cell], List[String]); collection pipelines
-// (map/filter/sortedBy); foreach (k,v) over map entries; select
+// (map/filter/sortedBy); foreach (k,v) over map entries; match
 // pattern matching; nullable and null checks; closures;
 // string interpolation; recursion; while loop.
 
@@ -80,14 +80,14 @@ public:
   }
 
   def evalCell(cell: Cell): Double? {
-    select cell.raw() {
-      case n is Num:
+    cell.raw() match {
+      case n: Num =>
         return n.v()
-      case t is Text:
+      case t: Text =>
         return null
-      case e is Empty:
+      case e: Empty =>
         return null
-      case f is Formula:
+      case f: Formula =>
         return applyFormula(f.fn(), f.refs())
     }
   }
@@ -101,28 +101,28 @@ public:
     }
     if values.size == 0 { return null }
 
-    select fn {
-      case "SUM":
+    fn match {
+      case "SUM" =>
         var acc = 0.0
         foreach v: Double in values { acc = acc + v }
         return acc
-      case "AVG":
+      case "AVG" =>
         var acc = 0.0
         foreach v: Double in values { acc = acc + v }
         return acc / (values.size as Double)
-      case "MAX":
+      case "MAX" =>
         var best: Double = values.get(0) as Double
         foreach v: Double in values {
           if v > best { best = v }
         }
         return best
-      case "MIN":
+      case "MIN" =>
         var best: Double = values.get(0) as Double
         foreach v: Double in values {
           if v < best { best = v }
         }
         return best
-      else:
+      case _ =>
         return null
     }
   }
@@ -132,12 +132,12 @@ public:
     foreach id: String in sheet.ids() {
       val cell: Cell? = sheet.get(id)
       if cell == null { results.add(EvalResult::err(id, "missing")); continue }
-      select cell.raw() {
-        case t is Text:
+      cell.raw() match {
+        case t: Text =>
           results.add(EvalResult::err(id, "text cell"))
-        case e is Empty:
+        case e: Empty =>
           results.add(EvalResult::err(id, "empty"))
-        else:
+        case _ =>
           val v: Double? = resolve(id)
           if v == null {
             results.add(EvalResult::err(id, "cycle or missing ref"))

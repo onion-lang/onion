@@ -5,7 +5,7 @@
 // extension methods on Int/String, collection pipelines
 // (groupBy/map/filter/fold/sortedBy/distinct/count/find/partition/any),
 // foreach (k, v) in map, range foreach, while loop, nullable types and
-// null checks, string interpolation, select/pattern matching, closures.
+// null checks, string interpolation, match/pattern matching, closures.
 
 // ─── Extensions ──────────────────────────────────────────────────────────────
 
@@ -69,15 +69,15 @@ enum Impact {
   case Large(files: Int, insertions: Int)
 
 public:
-  def description(): String = select this {
-    case t is Trivial:  "trivial"
-    case m is Moderate: "#{m.files()} file(s)"
-    case l is Large:    "#{l.files()} file(s), +#{l.insertions()}"
+  def description(): String = this match {
+    case t: Trivial => "trivial"
+    case m: Moderate => "#{m.files()} file(s)"
+    case l: Large => "#{l.files()} file(s), +#{l.insertions()}"
   }
-  def score(): Int = select this {
-    case t is Trivial:  1
-    case m is Moderate: m.files() * 2
-    case l is Large:    l.files() * 2 + l.insertions() / 10
+  def score(): Int = this match {
+    case t: Trivial => 1
+    case m: Moderate => m.files() * 2
+    case l: Large => l.files() * 2 + l.insertions() / 10
   }
 }
 

@@ -13,17 +13,16 @@ import {
 final class ControlFlowHintRules {
 
   static val LeadingSwitchStatement: Pattern = re"^\s*switch\b"
-  static val LeadingWhenStatement: Pattern = re"^\s*when\b"
-  static val LeadingMatchStatement: Pattern = re"^\s*match\b"
-  // Scala/OCaml's actual `match` shape is postfix (`value match { case ... }`),
-  // unlike Rust's prefix `match value { ... }` above -- `match` isn't a reserved
-  // word, so `value` parses as a complete statement on its own and the following
-  // `match` reads as a stray second statement, which also matches the generic
-  // missing-call-parens fallback (suggesting the nonsensical `value match(...)`
-  // reading `match` as a call target); keep this ahead of that case. Requires
-  // at least one token before `match` so a genuine leading `match {` (handled
-  // above) is never double-matched here.
-  static val PostfixMatchExpression: Pattern = re"^\s*\S.*?\bmatch\s*\{\s*$"
+  static val LeadingWhenStatement: Pattern = re"^\s*when\s*[^\s=.:\[),;+\-].*\{\s*$"
+  // Rust's prefix `match value {`. Onion writes `value match {`, and `match` is an ordinary
+  // name anywhere else (`match = 1`, `match.next()`).
+  static val LeadingMatchStatement: Pattern = re"^\s*match\s*[^\s{=.:\[),;+\-].*\{"
+  // `select value {`, the form `match` replaced.
+  static val SelectExpression: Pattern = re"(?:^|[^\w.\"])select\s+[^\s=.:),;].*\{\s*(?:(?:case|else)\b.*)?$"
+  // A case in a shape `match` does not read: `case 1:`, `case 1, 2 =>`, `case s is String =>`,
+  // `case n when n > 0 =>`, `else:`.
+  static val CaseLine: Pattern = re"(?:^\s*|[{;]\s*)case\b"
+  static val ElseCaseLine: Pattern = re"(?:^\s*|[{;]\s*)else\s*(?::|=>)"
   static val DefaultCaseLabel: Pattern = re"^\s*default\s*:"
   // Chained onto the same line as the closing brace (`} elif x == 2 {`) or
   // leading its own line when the brace is on the line above -- anchored the
@@ -59,7 +58,7 @@ final class ControlFlowHintRules {
   // A JavaScript/Python-style generator `yield expr` statement outside a do block --
   // `yield` gives only a `do[M] { ... }` block's final value, and Onion has no
   // generator/coroutine construct.
-  static val LeadingYieldStatement: Pattern = re"^\s*yield\s+(.+?)\s*$"
+  static val LeadingYieldStatement: Pattern = re"^\s*yield\s+(?!match\s*\{)(.+?)\s*$"
   // A Go-style prefix `defer expr` statement -- Onion has no `defer`, so this
   // reads as a bare `defer` identifier followed by another expression with
   // nothing in between, which also matches the generic missing-call-parens
@@ -87,11 +86,15 @@ final class ControlFlowHintRules {
   }
 
 public:
-  static def classify(found: String, sourceLine: String): List[String]? {
+  static def classify(found: String, expected: String, sourceLine: String): List[String]? {
     if LeadingSwitchStatement.matcher(sourceLine).find() { return ["error.parsing.hint.switch_not_supported"] }
-    if found == "when" && LeadingWhenStatement.matcher(sourceLine).find() { return ["error.parsing.hint.when_not_supported"] }
+    if LeadingWhenStatement.matcher(sourceLine).find() { return ["error.parsing.hint.when_not_supported"] }
     if LeadingMatchStatement.matcher(sourceLine).find() { return ["error.parsing.hint.match_not_supported"] }
-    if found == "match" && PostfixMatchExpression.matcher(sourceLine).find() { return ["error.parsing.hint.match_not_supported"] }
+    if SelectExpression.matcher(sourceLine).find() { return ["error.parsing.hint.select_removed"] }
+    if (expected.contains("=>") && CaseLine.matcher(sourceLine).find()) ||
+        (found == "else" && ElseCaseLine.matcher(sourceLine).find()) {
+      return ["error.parsing.hint.match_case"]
+    }
     if DefaultCaseLabel.matcher(sourceLine).find() { return ["error.parsing.hint.default_case_not_supported"] }
     if ElifStatement.matcher(sourceLine).find() { return ["error.parsing.hint.elif_not_supported"] }
     if ElsifStatement.matcher(sourceLine).find() { return ["error.parsing.hint.elsif_not_supported"] }

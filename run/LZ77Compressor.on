@@ -1,6 +1,6 @@
 // LZ77Compressor.on — LZ77 sliding-window text compression and analysis.
 // Exercises: records, data-carrying enums, classes/interfaces, generics,
-// collection pipelines, select/pattern-matching, nullable, closures,
+// collection pipelines, match/pattern-matching, nullable, closures,
 // string interpolation, try/catch, recursion, while/foreach with ranges.
 
 // ---------------------------------------------------------------------------
@@ -17,10 +17,10 @@ enum TokenKind {
 record EncodedToken(kind: TokenKind, data: Token)
 
 def tokenKindLabel(t: EncodedToken): String {
-  select t.kind() {
-    case TokenKind::LITERAL:  return "L"
-    case TokenKind::BACK_REF: return "R"
-    else: return "?"
+  t.kind() match {
+    case TokenKind::LITERAL => return "L"
+    case TokenKind::BACK_REF => return "R"
+    case _ => return "?"
   }
 }
 
@@ -87,10 +87,10 @@ public:
   def decode(tokens: List[EncodedToken]): String {
     var result: String = ""
     foreach t: EncodedToken in tokens {
-      select t.kind() {
-        case TokenKind::LITERAL:
+      t.kind() match {
+        case TokenKind::LITERAL =>
           result = result + t.data().literal()
-        case TokenKind::BACK_REF:
+        case TokenKind::BACK_REF =>
           val off: Int  = t.data().offset()
           val len: Int  = t.data().length()
           val start: Int = result.length() - off
@@ -100,7 +100,7 @@ public:
             j = j + 1
           }
           result = result + t.data().literal()
-        else: {}
+        case _ => {}
       }
     }
     return result

@@ -170,15 +170,15 @@ public:
       assert(msgs.contains(", VENUS("), msgs)
     }
 
-    test("counts for `select` exhaustiveness (E0042)") {
-      val msgs = errorsOf(enumAndRecord + """def f(m: Msg): String = select m { case p is Ping: "i"; case p is Pong: "o" }
+    test("counts for `match` exhaustiveness (E0042)") {
+      val msgs = errorsOf(enumAndRecord + """def f(m: Msg): String = m match { case p: Ping => "i"; case p: Pong => "o" }
 """)
       assert(msgs.contains("E0042"), msgs)
       assert(msgs.contains("Pang"), msgs)
     }
 
-    test("compiles with its clauses when `select` lists it") {
-      val problems = errors(enumAndRecord + """def f(m: Msg): String = select m { case p is Ping: "i"; case p is Pong: "o"; case p is Pang: Pang::toJson(p) }
+    test("compiles with its clauses when `match` lists it") {
+      val problems = errors(enumAndRecord + """def f(m: Msg): String = m match { case p: Ping => "i"; case p: Pong => "o"; case p: Pang => Pang::toJson(p) }
 """, "test.on", 10)
       assert(problems.isEmpty(), problems.toString())
     }

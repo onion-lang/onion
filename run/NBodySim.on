@@ -29,19 +29,19 @@ enum BodyType {
   case Comet
 
   public:
-  def symbol(): String = select this {
-    case s is Star:     "[*]"
-    case p is Planet:   "[O]"
-    case m is Moon:     "[o]"
-    case a is Asteroid: "[.]"
-    case c is Comet:    "[~]"
+  def symbol(): String = this match {
+    case s: Star => "[*]"
+    case p: Planet => "[O]"
+    case m: Moon => "[o]"
+    case a: Asteroid => "[.]"
+    case c: Comet => "[~]"
   }
-  def label(): String = select this {
-    case s is Star:     "Star    "
-    case p is Planet:   "Planet  "
-    case m is Moon:     "Moon    "
-    case a is Asteroid: "Asteroid"
-    case c is Comet:    "Comet   "
+  def label(): String = this match {
+    case s: Star => "Star    "
+    case p: Planet => "Planet  "
+    case m: Moon => "Moon    "
+    case a: Asteroid => "Asteroid"
+    case c: Comet => "Comet   "
   }
 }
 

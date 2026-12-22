@@ -25,22 +25,22 @@ public:
   }
 
   def receive(event: Event): void {
-    select event {
-    case welcome is Welcome:
+    event match {
+    case welcome: Welcome =>
       revision = welcome.revision()
       cells = [:]
       shown = [:]
       take(welcome.cells())
       foreach person in welcome.people() { people[person.number()] = person }
-    case Changed(now, move, changed):
+    case Changed(now, move, changed) =>
       revision = now
       if move != null {
         cells = moved(cells, move)
         shown = moved(shown, move)
       }
       take(changed)
-    case Present(person): people[person.number()] = person
-    case Left(number): people.remove(number)
+    case Present(person) => people[person.number()] = person
+    case Left(number) => people.remove(number)
     }
   }
 
@@ -213,13 +213,13 @@ public:
           val name = (row: Int) -> "ABCD".charAt(random.nextInt(4)) + "" + row
           val since = Math::max(100L, page.revision - random.nextInt(3))
           try {
-            select random.nextInt(8) {
-              case 0: page.shift(random.nextBoolean(), random.nextInt(4), 1 + random.nextInt(2), since)
-              case 1: page.shift(random.nextBoolean(), random.nextInt(4), -1 - random.nextInt(2), since)
-              case 2, 3: page.undo()
-              case 4: page.redo()
-              case 5: page.put(name(1 + random.nextInt(6)), "=SUM(" + name(1 + random.nextInt(3)) + ":" + name(4) + ")+" + name(2), since)
-              else: page.put(name(1 + random.nextInt(6)), "" + random.nextInt(9), since)
+            random.nextInt(8) match {
+              case 0 => page.shift(random.nextBoolean(), random.nextInt(4), 1 + random.nextInt(2), since)
+              case 1 => page.shift(random.nextBoolean(), random.nextInt(4), -1 - random.nextInt(2), since)
+              case 2 | 3 => page.undo()
+              case 4 => page.redo()
+              case 5 => page.put(name(1 + random.nextInt(6)), "=SUM(" + name(1 + random.nextInt(3)) + ":" + name(4) + ")+" + name(2), since)
+              case _ => page.put(name(1 + random.nextInt(6)), "" + random.nextInt(9), since)
             }
           } catch e: Refused { }
           val fresh = new Screen(new Room(room.saved()), "new").open()
@@ -238,11 +238,11 @@ public:
         val ann = new Screen(room, "ann").open()
         foreach step in 1..40 {
           val name = (row: Int) -> "ABCD".charAt(random.nextInt(4)) + "" + row
-          select random.nextInt(4) {
-            case 0: ann.shift(random.nextBoolean(), random.nextInt(4), 1 + random.nextInt(2))
-            case 1: ann.shift(random.nextBoolean(), random.nextInt(4), -1 - random.nextInt(2))
-            case 2: ann.put(name(1 + random.nextInt(6)), "=SUM(" + name(1) + ":" + name(4) + ")+" + name(2))
-            else: ann.put(name(1 + random.nextInt(6)), "" + random.nextInt(9))
+          random.nextInt(4) match {
+            case 0 => ann.shift(random.nextBoolean(), random.nextInt(4), 1 + random.nextInt(2))
+            case 1 => ann.shift(random.nextBoolean(), random.nextInt(4), -1 - random.nextInt(2))
+            case 2 => ann.put(name(1 + random.nextInt(6)), "=SUM(" + name(1) + ":" + name(4) + ")+" + name(2))
+            case _ => ann.put(name(1 + random.nextInt(6)), "" + random.nextInt(9))
           }
         }
         val end = ann.text()

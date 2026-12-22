@@ -25,25 +25,25 @@ enum Verdict {
   case CompileError(line: Int)
 
 public:
-  def label(): String = select this {
-    case v is Accepted:           "AC"
-    case v is WrongAnswer:        "WA"
-    case v is TimeLimitExceeded:  "TLE"
-    case v is RuntimeError:       "RE"
-    case v is CompileError:       "CE"
+  def label(): String = this match {
+    case v: Accepted => "AC"
+    case v: WrongAnswer => "WA"
+    case v: TimeLimitExceeded => "TLE"
+    case v: RuntimeError => "RE"
+    case v: CompileError => "CE"
   }
 
-  def isAccepted(): Boolean = select this {
-    case v is Accepted: true
-    else: false
+  def isAccepted(): Boolean = this match {
+    case v: Accepted => true
+    case _ => false
   }
 
-  def score(): Int = select this {
-    case v is Accepted: 100
-    case v is WrongAnswer: 0
-    case v is TimeLimitExceeded: 0
-    case v is RuntimeError: 0
-    case v is CompileError: 0
+  def score(): Int = this match {
+    case v: Accepted => 100
+    case v: WrongAnswer => 0
+    case v: TimeLimitExceeded => 0
+    case v: RuntimeError => 0
+    case v: CompileError => 0
   }
 }
 
@@ -97,19 +97,19 @@ extension Int {
 }
 
 // ── Helper: difficulty label ──────────────────────────────────────────────
-def diffLabel(d: Difficulty): String = select d {
-  case Difficulty::EASY:   "[E]"
-  case Difficulty::MEDIUM: "[M]"
-  case Difficulty::HARD:   "[H]"
+def diffLabel(d: Difficulty): String = d match {
+  case Difficulty::EASY => "[E]"
+  case Difficulty::MEDIUM => "[M]"
+  case Difficulty::HARD => "[H]"
 }
 
 // ── Helper: category label ────────────────────────────────────────────────
-def catLabel(c: Category): String = select c {
-  case Category::ARRAY:  "Arr"
-  case Category::STRING: "Str"
-  case Category::GRAPH:  "Gph"
-  case Category::DP:     "DP "
-  case Category::MATH:   "Mth"
+def catLabel(c: Category): String = c match {
+  case Category::ARRAY => "Arr"
+  case Category::STRING => "Str"
+  case Category::GRAPH => "Gph"
+  case Category::DP => "DP "
+  case Category::MATH => "Mth"
 }
 
 // ── Problem store ──────────────────────────────────────────────────────────
@@ -235,24 +235,24 @@ foreach (pid, psubs) in byProblem {
   val psubsList: List[Submission] = psubs as List[Submission]
   var best: Submission? = null
   foreach s: Submission in psubsList {
-    val timeMs: Int = select s.verdict() {
-      case v is Accepted: v.time()
-      else: 999999
+    val timeMs: Int = s.verdict() match {
+      case v: Accepted => v.time()
+      case _ => 999999
     }
     if best == null {
       best = s
     } else {
       val bestSub: Submission = best!!
-      val bestTime: Int = select bestSub.verdict() {
-        case v is Accepted: v.time()
-        else: 999999
+      val bestTime: Int = bestSub.verdict() match {
+        case v: Accepted => v.time()
+        case _ => 999999
       }
       if timeMs < bestTime { best = s }
     }
   }
   if best != null {
     val bestFinal: Submission = best!!
-    val t: Int = select bestFinal.verdict() { case v is Accepted: v.time(); else: 0 }
+    val t: Int = bestFinal.verdict() match { case v: Accepted => v.time(); case _ => 0 }
     IO::println("  #{(pid as String).padRight(6)} user=#{bestFinal.userId().padRight(8)} time=#{t.ms()}")
   }
 }

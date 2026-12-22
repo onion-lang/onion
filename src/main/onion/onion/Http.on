@@ -390,7 +390,7 @@ public:
    * status, which is an ordinary `Response`). A plain value: it is returned in
    * an `Err`, never thrown.
    *
-   * `kind` is one of three strings, so it can be matched with `select`:
+   * `kind` is one of three strings, so it can be matched with `match`:
    *   - `"timeout"`: the per-request timeout elapsed before a response arrived
    *   - `"connect"`: no connection was made (refused, unknown host, unreachable,
    *     the 30-second connect timeout, a failed TLS handshake)
@@ -435,10 +435,10 @@ public:
         val message = t.getMessage()
         if message != null && !message.isEmpty() { return message }
       }
-      val what = select kind {
-        case "timeout": "timed out"
-        case "connect": "could not connect"
-        else: "I/O error"
+      val what = kind match {
+        case "timeout" => "timed out"
+        case "connect" => "could not connect"
+        case _ => "I/O error"
       }
       return what + " (" + e.getClass().getSimpleName() + ")"
     }

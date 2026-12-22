@@ -8,7 +8,7 @@
 // data-carrying cases; records with example clauses; extension methods on
 // Double/Int; @TailRecursive self-recursion inside a class; collection
 // pipelines (map/filter/fold/sortedBy/find); closures; foreach (range +
-// List); select / pattern matching; nullable types; string interpolation;
+// List); match / pattern matching; nullable types; string interpolation;
 // while loops.
 //
 //   onion run/XorshiftRng.on
@@ -132,22 +132,22 @@ enum Dist {
   case ExponentialDist(rate: Double)
 
 public:
-  def distName(): String = select this {
-    case d is UniformDist:       "Uniform[0,1)"
-    case d is NormalDist:        "Normal(#{Format::fixed(d.mean(), 1)}, #{Format::fixed(d.std(), 1)})"
-    case d is ExponentialDist:   "Exponential(rate=#{Format::fixed(d.rate(), 2)})"
+  def distName(): String = this match {
+    case d: UniformDist => "Uniform[0,1)"
+    case d: NormalDist => "Normal(#{Format::fixed(d.mean(), 1)}, #{Format::fixed(d.std(), 1)})"
+    case d: ExponentialDist => "Exponential(rate=#{Format::fixed(d.rate(), 2)})"
   }
 }
 
-def sampleDist(dist: Dist, rng: Rng): Double = select dist {
-  case d is UniformDist: rng.nextDouble()
-  case d is NormalDist: {
+def sampleDist(dist: Dist, rng: Rng): Double = dist match {
+  case d: UniformDist => rng.nextDouble()
+  case d: NormalDist => {
     var u1: Double = rng.nextDouble()
     val u2: Double = rng.nextDouble()
     if u1 < 1.0e-15 { u1 = 1.0e-15 }
     JMath::sqrt(0.0 - 2.0 * JMath::log(u1)) * JMath::cos(6.283185307179586 * u2) * d.std() + d.mean()
   }
-  case d is ExponentialDist: {
+  case d: ExponentialDist => {
     var u: Double = rng.nextDouble()
     if u < 1.0e-15 { u = 1.0e-15 }
     (0.0 - JMath::log(u)) / d.rate()

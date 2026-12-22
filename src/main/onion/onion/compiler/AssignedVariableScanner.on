@@ -26,9 +26,9 @@ final class AssignedVariableScanner {
   /** Whether `symbol` assigns: `=`, `+=`, ... but not a comparison that ends in `=`. */
   static def assigns(symbol: String): Boolean {
     if !symbol.endsWith("=") { return false }
-    select symbol {
-      case "==", "!=", "<=", ">=", "===", "!==": return false
-      else: return true
+    symbol match {
+      case "==" | "!=" | "<=" | ">=" | "===" | "!==" => return false
+      case _ => return true
     }
   }
 
@@ -41,7 +41,7 @@ final class AssignedVariableScanner {
   static def memoizable(n: AST.Node): Boolean =
     n is AST.BlockExpression || n is AST.IfExpression || n is AST.WhileExpression ||
       n is AST.DoWhileExpression || n is AST.ForExpression || n is AST.ForeachExpression ||
-      n is AST.SelectExpression || n is AST.TryExpression
+      n is AST.MatchExpression || n is AST.TryExpression
 
   static def visitNode(n: AST.Node, memo: IdentityHashMap[AST.Node, Names[String]]): Names[String] {
     if n is AST.BlockExpression {

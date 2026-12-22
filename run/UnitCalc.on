@@ -25,18 +25,18 @@ enum Dimension {
   case Dimensionless
 
 public:
-  def label(): String = select this {
-    case d is Length:       "length"
-    case d is Mass:         "mass"
-    case d is Time:         "time"
-    case d is Temperature:  "temperature"
-    case d is Area:         "area"
-    case d is Volume:       "volume"
-    case d is Speed:        "speed"
-    case d is Force:        "force"
-    case d is Energy:       "energy"
-    case d is Pressure:     "pressure"
-    else:                   "dimensionless"
+  def label(): String = this match {
+    case d: Length => "length"
+    case d: Mass => "mass"
+    case d: Time => "time"
+    case d: Temperature => "temperature"
+    case d: Area => "area"
+    case d: Volume => "volume"
+    case d: Speed => "speed"
+    case d: Force => "force"
+    case d: Energy => "energy"
+    case d: Pressure => "pressure"
+    case _ => "dimensionless"
   }
 }
 

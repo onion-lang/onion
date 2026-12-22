@@ -15,7 +15,7 @@
 //   multiple tool declarations           each with its own requires clause
 //   extension methods on Int/String      formatting utilities
 //   foreach (k, v) in map               category breakdowns
-//   select / pattern matching            type dispatch
+//   match / pattern matching            type dispatch
 //   string interpolation                 report bodies
 //   try/catch                            resilient line handling
 //   recursive helpers                    tree-style severity aggregation
@@ -85,37 +85,37 @@ enum CommitType {
   case Perf
   case Unknown
 public:
-  def label(): String = select this {
-    case x is Feat:     "feat    "
-    case x is Fix:      "fix     "
-    case x is Docs:     "docs    "
-    case x is Chore:    "chore   "
-    case x is Refactor: "refactor"
-    case x is Test:     "test    "
-    case x is Build:    "build   "
-    case x is Ci:       "ci      "
-    case x is Style:    "style   "
-    case x is Perf:     "perf    "
-    case x is Unknown:  "?       "
+  def label(): String = this match {
+    case x: Feat => "feat    "
+    case x: Fix => "fix     "
+    case x: Docs => "docs    "
+    case x: Chore => "chore   "
+    case x: Refactor => "refactor"
+    case x: Test => "test    "
+    case x: Build => "build   "
+    case x: Ci => "ci      "
+    case x: Style => "style   "
+    case x: Perf => "perf    "
+    case x: Unknown => "?       "
   }
-  def isBump(): Boolean = select this {
-    case x is Feat: true
-    case x is Fix:  true
-    case x is Perf: true
-    else: false
+  def isBump(): Boolean = this match {
+    case x: Feat => true
+    case x: Fix => true
+    case x: Perf => true
+    case _ => false
   }
-  static def of(s: String): CommitType = select s {
-    case "feat":     new Feat()
-    case "fix":      new Fix()
-    case "docs":     new Docs()
-    case "chore":    new Chore()
-    case "refactor": new Refactor()
-    case "test":     new Test()
-    case "build":    new Build()
-    case "ci":       new Ci()
-    case "style":    new Style()
-    case "perf":     new Perf()
-    else:            new Unknown()
+  static def of(s: String): CommitType = s match {
+    case "feat" => new Feat()
+    case "fix" => new Fix()
+    case "docs" => new Docs()
+    case "chore" => new Chore()
+    case "refactor" => new Refactor()
+    case "test" => new Test()
+    case "build" => new Build()
+    case "ci" => new Ci()
+    case "style" => new Style()
+    case "perf" => new Perf()
+    case _ => new Unknown()
   }
 }
 
@@ -126,15 +126,15 @@ enum Severity {
   case Warn
   case Error
 public:
-  def symbol(): String = select this {
-    case x is Info:  "[INFO] "
-    case x is Warn:  "[WARN] "
-    case x is Error: "[ERROR]"
+  def symbol(): String = this match {
+    case x: Info => "[INFO] "
+    case x: Warn => "[WARN] "
+    case x: Error => "[ERROR]"
   }
-  def rank(): Int = select this {
-    case x is Info:  0
-    case x is Warn:  1
-    case x is Error: 2
+  def rank(): Int = this match {
+    case x: Info => 0
+    case x: Warn => 1
+    case x: Error => 2
   }
 }
 

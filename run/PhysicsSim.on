@@ -28,18 +28,18 @@ enum Force {
 record Particle(id: Int, mass: Double, pos: Vec2, vel: Vec2) {
 public:
   def applyForce(f: Force, dt: Double): Particle {
-    val acc: Vec2 = select f {
-      case g is Gravity:
+    val acc: Vec2 = f match {
+      case g: Gravity =>
         new Vec2(0.0, -g.g())
-      case sp is Spring:
+      case sp: Spring =>
         val disp = new Vec2(pos().x() - sp.anchor().x(), pos().y() - sp.anchor().y())
         val dist = disp.magnitude()
         val ext  = dist - sp.restLength()
         val dir  = disp.normalized()
         new Vec2(-sp.k() * ext * dir.x() / mass(), -sp.k() * ext * dir.y() / mass())
-      case dr is Drag:
+      case dr: Drag =>
         new Vec2(-dr.coefficient() * vel().x() / mass(), -dr.coefficient() * vel().y() / mass())
-      case c is Constant:
+      case c: Constant =>
         new Vec2(c.fx() / mass(), c.fy() / mass())
     }
     val newVel = vel().plus(acc.scale(dt))
@@ -211,15 +211,15 @@ def main(): void {
     }
   }
 
-  // Demonstrate select pattern matching on the force types
+  // Demonstrate pattern matching on the force types
   IO::println("")
   IO::println("--- Force descriptions ---")
   foreach f: Force in forces {
-    val desc: String = select f {
-      case g is Gravity:   "Gravity g=#{Format::fixed(g.g(), 2)} m/s^2"
-      case sp is Spring:   "Spring k=#{sp.k()} anchor=#{sp.anchor().str()} rest=#{sp.restLength()}"
-      case dr is Drag:     "Drag coeff=#{dr.coefficient()}"
-      case c is Constant:  "Constant (#{c.fx()}, #{c.fy()})"
+    val desc: String = f match {
+      case g: Gravity => "Gravity g=#{Format::fixed(g.g(), 2)} m/s^2"
+      case sp: Spring => "Spring k=#{sp.k()} anchor=#{sp.anchor().str()} rest=#{sp.restLength()}"
+      case dr: Drag => "Drag coeff=#{dr.coefficient()}"
+      case c: Constant => "Constant (#{c.fx()}, #{c.fy()})"
     }
     IO::println("  #{desc}")
   }

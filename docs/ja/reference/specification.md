@@ -12,9 +12,9 @@ def         do          else        enum        extends     extension
 false       final       finally     for         foreach     forward
 if          import      interface   is          module      new
 null        override    private     protected   public      record
-return      sealed      select      self        static      super
+return      sealed      self          static      super
 synchronized this        throw       true        try         type
-val         var         when        while
+val         var         while
 ```
 
 キーワードはバッククォートでエスケープすれば識別子として使えます: `` `class` ``。
@@ -215,9 +215,9 @@ interface Greeter {
 ```
 
 本体を持つメソッドは JVM デフォルトメソッドにコンパイルされます。`sealed interface` は
-実装をコンパイル単位内に制限し、`select` での網羅性チェックを有効にします。
+実装をコンパイル単位内に制限し、`match` での網羅性チェックを有効にします。
 Java と同じく、クラスファイルにサブタイプの一覧が入ります。そのため、別のモジュールの
-`select` も検査されます。別のモジュールのクラスやラムダは、そのインターフェースを
+`match` も検査されます。別のモジュールのクラスやラムダは、そのインターフェースを
 実装できません（E0018）。
 
 ### アノテーション型
@@ -270,7 +270,7 @@ record Pair[A, B](first: A, second: B) conforms SomeInterface
 コンポーネントは private final フィールドになり、public アクセサ *メソッド* が
 生成されます（`p.x()`）。`equals`/`hashCode`/`toString`/`copy` が生成されます。
 `copy` は完全なクローン、位置引数と名前付き部分コピーをサポートします
-（`p.copy(y = 9)`）。Records は `val (a, b) = p` と `select` パターンで
+（`p.copy(y = 9)`）。Records は `val (a, b) = p` と `match` パターンで
 分解できます。
 
 record はクラスや enum と同じく `{ ... }` のメソッド本体——インスタンス
@@ -495,9 +495,9 @@ Enums は JVM enum にコンパイルされます: `name()`、`ordinal()`、`val
 アクセサが生成されます。定数リストの後にはメソッドとフィールドを宣言できます。最初の
 アクセスセクションより前のメンバーは private です。`static val` は定数の後に初期化されます。
 enum 自身の型の `static val`（`static val first: Color = Color::RED`）は定数ではなく、
-`values()` と `select` の対象になりません。パラメータにはデフォルトを書けます（`enum Level(code: Int, tag: String = "")`）。
+`values()` と `match` の対象になりません。パラメータにはデフォルトを書けます（`enum Level(code: Int, tag: String = "")`）。
 引数を省いた定数（`LOW(1)`）にはデフォルトが入ります。record と同じです。
-引数は `new R(...)` と同じく名前でも渡せます（`HIGH(9, tag = "!")`）。enum に対する `select` は、`else` がない場合に網羅性をチェックします。
+引数は `new R(...)` と同じく名前でも渡せます（`HIGH(9, tag = "!")`）。enum に対する `match` は、`case _` がない場合に網羅性をチェックします。
 
 #### 代数的データ型（`case` case）
 
@@ -510,17 +510,17 @@ enum Shape {
   case Square(side: Double)
   case Origin
 public:
-  def area(): Double = select this {
-    case c is Circle: c.radius() * c.radius() * 3.14
-    case s is Square: s.side() * s.side()
-    case o is Origin: 0.0
+  def area(): Double = this match {
+    case c: Circle => c.radius() * c.radius() * 3.14
+    case s: Square => s.side() * s.side()
+    case o: Origin => 0.0
   }
 }
 ```
 
 `case` 形式の enum は、case ごとに `record` を持つ `sealed interface` に desugar され
 （enum 本体のメソッドは interface のデフォルトメソッドになります）、網羅性（`E0042`）と
-`select` パターンマッチが効きます。product case はアクセサ付きの型付きフィールドを持ち、
+`match` パターンマッチが効きます。product case はアクセサ付きの型付きフィールドを持ち、
 singleton case（`case Origin`）は `new Origin()` で使う 0 フィールド record です。この形式の
 enum は sealed 階層であり `java.lang.Enum` ではないので、`values()`/`valueOf()`/`ordinal()`
 はありません。enum レベルの共有パラメータと `case` case の混在はコンパイルエラーです（E0098）。
@@ -576,7 +576,7 @@ syntax(retry)[T] retry!(n:Expr[Int] "times") body:Block[T] : T = { ... }
 - ほかのファイルは `import { ... }` の後ろに `import syntax { timing.seconds }` か
   `import syntax { timing.* }` と書いて使います。定義したファイルの中や、import なしで使うと E0124 です。
 - `import syntax` は、一緒にコンパイルするファイル、import するファイルの隣、クラスパスの順にモジュールを探します。
-- 雛形が `select x { case k is Literal[Int] when k.value < 0: ...; else: ... }` のとき、分岐はコンパイル時に決まります。
+- 雛形が `x match { case k: Literal[Int] if k.value < 0 => ...; case _ => ... }` のとき、分岐はコンパイル時に決まります。
   `x.text` は引数の元の文字列です。
 - パターンに合わない使い方は E0123 です。定義が独自のメッセージを持つときは E0127 です。
 - 成り立たない定義は E0126 です。import の誤りや、どちらか決まらない import は E0125 です。
@@ -600,7 +600,7 @@ class MyClass conforms Interface {
 
 ## 文と式
 
-制御フロー構造は式です。ブロックは最後の式を評価し、`if`/`select`/`try` は値を生成し、
+制御フロー構造は式です。ブロックは最後の式を評価し、`if`/`match`/`try` は値を生成し、
 ループは `void` を評価し、`return`/`throw`/`break`/`continue` はボトム型です。
 
 ### 条件分岐
@@ -626,21 +626,31 @@ foreach (k, v) in map { ... }
 break / continue
 ```
 
-### Select（パターンマッチング）
+### match（パターンマッチング）
 
 ```onion
-select expr {
-case 1, 2:                ...    // 値ケース（任意の式）
-case Color::RED:          ...    // enum 定数（網羅性チェック）
-case s is String:         ...    // 型パターン、s を狭めて束縛
-case Circle(r) when r > 9: ...   // record 分解 + ガード
-case Rect(w, _):          ...    // _ はコンポーネントを無視
-case re"(\w+)@(\w+)" (u, h): ... // 正規表現パターン: キャプチャグループを束縛
-else:                     ...
+expr match {
+case 1 | 2 => ...                    // 値ケース（任意の式）
+case Color::RED => ...               // enum 定数（網羅性チェック）
+case s: String => ...                // 型パターン、s を狭めて束縛
+case Circle(r) if r > 9 => ...       // record 分解 + ガード
+case Rect(w, _) => ...               // _ はコンポーネントを無視
+case re"(\w+)@(\w+)" (u, h) => ...   // 正規表現パターン: キャプチャグループを束縛
+case other => ...                    // 小文字で始まる名前は値を束縛
+case _ => ...                        // それ以外
 }
 ```
 
-`sealed` インターフェースと enum に対するマッチングは、`else` がない場合に
+- `match` は値の後ろに書きます: `value match { ... }`。どの演算子よりも弱く結合するので、
+  `a + b match { ... }` は `a + b` に対するマッチです。
+- `|` は選択肢を区切ります。選択肢の中では名前を束縛できません（E0100）。ガードは 1 つで、すべての選択肢に
+  かかります。`|` を使う値そのものは括弧で囲みます: `case (A | B) =>`。
+- 小文字で始まる名前は値を束縛します。大文字で始まる名前と、バッククォートで囲んだ名前
+  （`` case `limit` => ``）は、値と比較します。enum に対するマッチでは、定数の名前は常にその定数です。
+- ケースの本体は次の `case` まで続きます。次のケースへ落ちることはありません。
+- `match` がキーワードになるのはこの位置だけです。`match` という名前のメソッドや変数も使えます。
+
+`sealed` インターフェースと enum に対するマッチングは、`case _` がない場合に
 網羅性をチェックします（E0042）。網羅的なマッチは式として使えます。
 
 正規表現パターンは、`String` の対象に対して **アンカー付き** の正規表現リテラルで

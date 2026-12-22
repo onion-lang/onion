@@ -1,7 +1,7 @@
 // LogisticsPlanner.on — delivery route planning and fleet analytics
 // Exercises: records with methods, data-carrying enums, ADT enums, classes,
 // interfaces, generics, collection pipelines (filter/map/fold/groupBy/
-// sortedBy/distinct/find/partition), select/pattern matching, nullable,
+// sortedBy/distinct/find/partition), match/pattern matching, nullable,
 // closures, string interpolation, try/catch, recursion, while, foreach,
 // range literals, extension methods, mutable state.
 
@@ -29,16 +29,16 @@ enum DeliveryStatus {
   case Delivered(arrivedAt: Int, signature: String?)
   case Failed(reason: String, attemptCount: Int)
 public:
-  def label(): String = select this {
-    case s is Pending:    "PENDING"
-    case s is InTransit:  "IN TRANSIT (vehicle: #{s.vehicleId()})"
-    case s is Delivered:  "DELIVERED at t=#{s.arrivedAt()}"
-    case s is Failed:     "FAILED (#{s.reason()}, #{s.attemptCount()} attempts)"
+  def label(): String = this match {
+    case s: Pending => "PENDING"
+    case s: InTransit => "IN TRANSIT (vehicle: #{s.vehicleId()})"
+    case s: Delivered => "DELIVERED at t=#{s.arrivedAt()}"
+    case s: Failed => "FAILED (#{s.reason()}, #{s.attemptCount()} attempts)"
   }
-  def isTerminal(): Boolean = select this {
-    case s is Delivered: true
-    case s is Failed:    true
-    else:                false
+  def isTerminal(): Boolean = this match {
+    case s: Delivered => true
+    case s: Failed => true
+    case _ => false
   }
 }
 
@@ -187,9 +187,9 @@ public:
     while i < deliveries.size {
       val d = deliveries[i] as Delivery
       if d.pkg().id() == pkgId {
-        val attempts = select d.status() {
-          case s is Failed: s.attemptCount() + 1
-          else: 1
+        val attempts = d.status() match {
+          case s: Failed => s.attemptCount() + 1
+          case _ => 1
         }
         val updated = new Delivery(d.pkg(), d.vehicle(), new Failed(reason, attempts))
         deliveries[i] = updated
@@ -207,18 +207,18 @@ public:
   def pending(): List[Delivery] =
     deliveries.filter { d ->
       val st = (d as Delivery).status()
-      select st {
-        case s is Pending: true
-        else: false
+      st match {
+        case s: Pending => true
+        case _ => false
       }
     }
 
   def inTransit(): List[Delivery] =
     deliveries.filter { d ->
       val st = (d as Delivery).status()
-      select st {
-        case s is InTransit: true
-        else: false
+      st match {
+        case s: InTransit => true
+        case _ => false
       }
     }
 
@@ -285,11 +285,11 @@ def section(title: String): void {
   IO::println("── " + title + " " + "─".repeat(40 - title.length()))
 }
 
-def statusIcon(d: Delivery): String = select d.status() {
-  case s is Pending:    "⏳"
-  case s is InTransit:  "🚚"
-  case s is Delivered:  "✅"
-  case s is Failed:     "❌"
+def statusIcon(d: Delivery): String = d.status() match {
+  case s: Pending => "⏳"
+  case s: InTransit => "🚚"
+  case s: Delivered => "✅"
+  case s: Failed => "❌"
 }
 
 // ─── Main ─────────────────────────────────────────────────────────────────────

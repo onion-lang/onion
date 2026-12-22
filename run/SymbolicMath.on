@@ -1,5 +1,5 @@
 // SymbolicMath.on — symbolic expression rewriting and calculus.
-// Exercises: ADT enums, nested select+destructuring, recursion, string interpolation,
+// Exercises: ADT enums, nested match+destructuring, recursion, string interpolation,
 // nullable handling, collection operations.
 
 enum Term {
@@ -13,34 +13,34 @@ enum Term {
   case Pow(base: Term, exp: Int)
 }
 
-def isZero(t: Term): Boolean { select t { case Num(v): return v == 0; else: return false } }
-def isOne(t: Term): Boolean  { select t { case Num(v): return v == 1; else: return false } }
-def isConst(t: Term): Boolean { select t { case Num(v): return true; else: return false } }
-def numVal(t: Term): Int      { select t { case Num(v): return v; else: return 0 } }
+def isZero(t: Term): Boolean { t match { case Num(v) => return v == 0; case _ => return false } }
+def isOne(t: Term): Boolean  { t match { case Num(v) => return v == 1; case _ => return false } }
+def isConst(t: Term): Boolean { t match { case Num(v) => return true; case _ => return false } }
+def numVal(t: Term): Int      { t match { case Num(v) => return v; case _ => return 0 } }
 
 def pretty(t: Term): String {
-  select t {
-    case Num(v):    return "" + v
-    case Var(n):    return n
-    case Neg(e):    return "(-#{pretty(e)})"
-    case Add(l, r): return "(#{pretty(l)} + #{pretty(r)})"
-    case Sub(l, r): return "(#{pretty(l)} - #{pretty(r)})"
-    case Mul(l, r): return "(#{pretty(l)} * #{pretty(r)})"
-    case Div(l, r): return "(#{pretty(l)} / #{pretty(r)})"
-    case Pow(b, e): return "(#{pretty(b)}^#{e})"
+  t match {
+    case Num(v) => return "" + v
+    case Var(n) => return n
+    case Neg(e) => return "(-#{pretty(e)})"
+    case Add(l, r) => return "(#{pretty(l)} + #{pretty(r)})"
+    case Sub(l, r) => return "(#{pretty(l)} - #{pretty(r)})"
+    case Mul(l, r) => return "(#{pretty(l)} * #{pretty(r)})"
+    case Div(l, r) => return "(#{pretty(l)} / #{pretty(r)})"
+    case Pow(b, e) => return "(#{pretty(b)}^#{e})"
   }
 }
 
 def collectVarsHelper(node: Term, result: java.util.ArrayList[String]): void {
-  select node {
-    case Var(n):    result.add(n)
-    case Neg(e):    collectVarsHelper(e, result)
-    case Add(l, r): { collectVarsHelper(l, result); collectVarsHelper(r, result) }
-    case Sub(l, r): { collectVarsHelper(l, result); collectVarsHelper(r, result) }
-    case Mul(l, r): { collectVarsHelper(l, result); collectVarsHelper(r, result) }
-    case Div(l, r): { collectVarsHelper(l, result); collectVarsHelper(r, result) }
-    case Pow(b, e): collectVarsHelper(b, result)
-    else: {}
+  node match {
+    case Var(n) => result.add(n)
+    case Neg(e) => collectVarsHelper(e, result)
+    case Add(l, r) => { collectVarsHelper(l, result); collectVarsHelper(r, result) }
+    case Sub(l, r) => { collectVarsHelper(l, result); collectVarsHelper(r, result) }
+    case Mul(l, r) => { collectVarsHelper(l, result); collectVarsHelper(r, result) }
+    case Div(l, r) => { collectVarsHelper(l, result); collectVarsHelper(r, result) }
+    case Pow(b, e) => collectVarsHelper(b, result)
+    case _ => {}
   }
 }
 
@@ -53,15 +53,15 @@ def collectVars(t: Term): java.util.List[String] {
 }
 
 def subst(t: Term, varName: String, replacement: Term): Term {
-  select t {
-    case Num(v):    return t
-    case Var(n):    return if n == varName { replacement } else { t }
-    case Neg(e):    return new Neg(subst(e, varName, replacement))
-    case Add(l, r): return new Add(subst(l, varName, replacement), subst(r, varName, replacement))
-    case Sub(l, r): return new Sub(subst(l, varName, replacement), subst(r, varName, replacement))
-    case Mul(l, r): return new Mul(subst(l, varName, replacement), subst(r, varName, replacement))
-    case Div(l, r): return new Div(subst(l, varName, replacement), subst(r, varName, replacement))
-    case Pow(b, e): return new Pow(subst(b, varName, replacement), e)
+  t match {
+    case Num(v) => return t
+    case Var(n) => return if n == varName { replacement } else { t }
+    case Neg(e) => return new Neg(subst(e, varName, replacement))
+    case Add(l, r) => return new Add(subst(l, varName, replacement), subst(r, varName, replacement))
+    case Sub(l, r) => return new Sub(subst(l, varName, replacement), subst(r, varName, replacement))
+    case Mul(l, r) => return new Mul(subst(l, varName, replacement), subst(r, varName, replacement))
+    case Div(l, r) => return new Div(subst(l, varName, replacement), subst(r, varName, replacement))
+    case Pow(b, e) => return new Pow(subst(b, varName, replacement), e)
   }
 }
 
@@ -71,15 +71,15 @@ def intPow(base: Int, exp: Int): Int {
 }
 
 def simplifyOnce(t: Term): Term {
-  select t {
-    case Num(v): return t
-    case Var(n): return t
-    case Neg(e): {
+  t match {
+    case Num(v) => return t
+    case Var(n) => return t
+    case Neg(e) => {
       val se: Term = simplifyOnce(e)
-      select se { case Neg(inner): return simplifyOnce(inner); else: {} }
+      se match { case Neg(inner) => return simplifyOnce(inner); case _ => {} }
       return new Neg(se)
     }
-    case Add(l, r): {
+    case Add(l, r) => {
       val sl: Term = simplifyOnce(l)
       val sr: Term = simplifyOnce(r)
       if isConst(sl) && isConst(sr) { return new Num(numVal(sl) + numVal(sr)) }
@@ -87,14 +87,14 @@ def simplifyOnce(t: Term): Term {
       if isZero(sl) { return sr }
       return new Add(sl, sr)
     }
-    case Sub(l, r): {
+    case Sub(l, r) => {
       val sl: Term = simplifyOnce(l)
       val sr: Term = simplifyOnce(r)
       if isConst(sl) && isConst(sr) { return new Num(numVal(sl) - numVal(sr)) }
       if isZero(sr) { return sl }
       return new Sub(sl, sr)
     }
-    case Mul(l, r): {
+    case Mul(l, r) => {
       val sl: Term = simplifyOnce(l)
       val sr: Term = simplifyOnce(r)
       if isConst(sl) && isConst(sr) { return new Num(numVal(sl) * numVal(sr)) }
@@ -103,7 +103,7 @@ def simplifyOnce(t: Term): Term {
       if isOne(sl) { return sr }
       return new Mul(sl, sr)
     }
-    case Div(l, r): {
+    case Div(l, r) => {
       val sl: Term = simplifyOnce(l)
       val sr: Term = simplifyOnce(r)
       if isZero(sl) { return new Num(0) }
@@ -113,7 +113,7 @@ def simplifyOnce(t: Term): Term {
       }
       return new Div(sl, sr)
     }
-    case Pow(b, e): {
+    case Pow(b, e) => {
       val sb: Term = simplifyOnce(b)
       if e == 0 { return new Num(1) }
       if e == 1 { return sb }
@@ -131,20 +131,20 @@ def simplify(t: Term): Term {
 }
 
 def diff(t: Term, varName: String): Term {
-  select t {
-    case Num(v):    return new Num(0)
-    case Var(n):    return if n == varName { new Num(1) } else { new Num(0) }
-    case Neg(e):    return new Neg(diff(e, varName))
-    case Add(l, r): return new Add(diff(l, varName), diff(r, varName))
-    case Sub(l, r): return new Sub(diff(l, varName), diff(r, varName))
-    case Mul(l, r): {
+  t match {
+    case Num(v) => return new Num(0)
+    case Var(n) => return if n == varName { new Num(1) } else { new Num(0) }
+    case Neg(e) => return new Neg(diff(e, varName))
+    case Add(l, r) => return new Add(diff(l, varName), diff(r, varName))
+    case Sub(l, r) => return new Sub(diff(l, varName), diff(r, varName))
+    case Mul(l, r) => {
       return new Add(new Mul(diff(l, varName), r), new Mul(l, diff(r, varName)))
     }
-    case Div(l, r): {
+    case Div(l, r) => {
       val numer: Term = new Sub(new Mul(diff(l, varName), r), new Mul(l, diff(r, varName)))
       return new Div(numer, new Pow(r, 2))
     }
-    case Pow(b, e): {
+    case Pow(b, e) => {
       if e == 0 { return new Num(0) }
       return new Mul(new Mul(new Num(e), new Pow(b, e - 1)), diff(b, varName))
     }
@@ -152,40 +152,40 @@ def diff(t: Term, varName: String): Term {
 }
 
 def evalTerm(t: Term, env: java.util.Map[String, JDouble]): JDouble? {
-  select t {
-    case Num(v): return JDouble::valueOf(v + 0.0d)
-    case Var(n): return env.get(n)
-    case Neg(e): {
+  t match {
+    case Num(v) => return JDouble::valueOf(v + 0.0d)
+    case Var(n) => return env.get(n)
+    case Neg(e) => {
       val inner: JDouble? = evalTerm(e, env)
       if inner == null { return null }
       return JDouble::valueOf(-inner.doubleValue())
     }
-    case Add(l, r): {
+    case Add(l, r) => {
       val lv: JDouble? = evalTerm(l, env)
       val rv: JDouble? = evalTerm(r, env)
       if lv == null || rv == null { return null }
       return JDouble::valueOf(lv.doubleValue() + rv.doubleValue())
     }
-    case Sub(l, r): {
+    case Sub(l, r) => {
       val lv: JDouble? = evalTerm(l, env)
       val rv: JDouble? = evalTerm(r, env)
       if lv == null || rv == null { return null }
       return JDouble::valueOf(lv.doubleValue() - rv.doubleValue())
     }
-    case Mul(l, r): {
+    case Mul(l, r) => {
       val lv: JDouble? = evalTerm(l, env)
       val rv: JDouble? = evalTerm(r, env)
       if lv == null || rv == null { return null }
       return JDouble::valueOf(lv.doubleValue() * rv.doubleValue())
     }
-    case Div(l, r): {
+    case Div(l, r) => {
       val lv: JDouble? = evalTerm(l, env)
       val rv: JDouble? = evalTerm(r, env)
       if lv == null || rv == null { return null }
       if rv.doubleValue() == 0.0d { return null }
       return JDouble::valueOf(lv.doubleValue() / rv.doubleValue())
     }
-    case Pow(b, e): {
+    case Pow(b, e) => {
       val bv: JDouble? = evalTerm(b, env)
       if bv == null { return null }
       var acc: Double = 1.0d

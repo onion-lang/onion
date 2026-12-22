@@ -1,7 +1,7 @@
 // RomanCalc.on — Roman numeral encoder / decoder, safe arithmetic, and calendar.
 // Exercises: records (RomanDigit, RomanMonth), ADT enum (CalcResult), plain enum
 // (Epoch with methods), extension methods on Int/String, while loops, collection
-// pipelines (filter/map/fold/sortedBy/find), select pattern matching, nullable
+// pipelines (filter/map/fold/sortedBy/find), pattern matching, nullable
 // types, string interpolation, foreach over List and ranges.
 
 // ─── Roman digit table ─────────────────────────────────────────────────────────
@@ -106,18 +106,18 @@ enum CalcResult {
   case InvalidInput(msg: String)
   case OutOfRange(computed: Int)
 public:
-  def describe(): String = select this {
-    case v is Value:        "#{v.roman()} (#{v.decimal()})"
-    case e is InvalidInput: "Error: #{e.msg()}"
-    case r is OutOfRange:   "Out of range: #{r.computed()} not in [1, 3999]"
+  def describe(): String = this match {
+    case v: Value => "#{v.roman()} (#{v.decimal()})"
+    case e: InvalidInput => "Error: #{e.msg()}"
+    case r: OutOfRange => "Out of range: #{r.computed()} not in [1, 3999]"
   }
-  def isOk(): Boolean = select this {
-    case v is Value: true
-    else:            false
+  def isOk(): Boolean = this match {
+    case v: Value => true
+    case _ => false
   }
-  def getDecimal(): Int = select this {
-    case v is Value: v.decimal()
-    else:            0
+  def getDecimal(): Int = this match {
+    case v: Value => v.decimal()
+    case _ => 0
   }
 }
 
@@ -156,23 +156,23 @@ def romanMul(a: String, b: Int): CalcResult {
 enum Epoch {
   KINGDOM, REPUBLIC, EMPIRE, LATE
 public:
-  def label(): String = select this {
-    case Epoch::KINGDOM:  "Kingdom"
-    case Epoch::REPUBLIC: "Republic"
-    case Epoch::EMPIRE:   "Empire"
-    case Epoch::LATE:     "Late Antiquity"
+  def label(): String = this match {
+    case Epoch::KINGDOM => "Kingdom"
+    case Epoch::REPUBLIC => "Republic"
+    case Epoch::EMPIRE => "Empire"
+    case Epoch::LATE => "Late Antiquity"
   }
-  def startAUC(): Int = select this {
-    case Epoch::KINGDOM:  1
-    case Epoch::REPUBLIC: 244
-    case Epoch::EMPIRE:   727
-    case Epoch::LATE:     1037
+  def startAUC(): Int = this match {
+    case Epoch::KINGDOM => 1
+    case Epoch::REPUBLIC => 244
+    case Epoch::EMPIRE => 727
+    case Epoch::LATE => 1037
   }
-  def endAUC(): Int = select this {
-    case Epoch::KINGDOM:  244
-    case Epoch::REPUBLIC: 727
-    case Epoch::EMPIRE:   1037
-    case Epoch::LATE:     1229
+  def endAUC(): Int = this match {
+    case Epoch::KINGDOM => 244
+    case Epoch::REPUBLIC => 727
+    case Epoch::EMPIRE => 1037
+    case Epoch::LATE => 1229
   }
   def duration(): Int = endAUC() - startAUC()
 }

@@ -72,7 +72,7 @@ GitHub が色を付けるのは [github-linguist](https://github.com/github-ling
 *.on linguist-language=Scala linguist-detectable=false
 ```
 
-`def`、`val`、`class` など共通の語には正しく色が付きます。`conforms`、`foreach`、`select` など
+`def`、`val`、`class` など共通の語には正しく色が付きます。`conforms`、`foreach` など
 Onion だけの語には付きません。
 
 コードブロックのタグは `onion` のままにしてください。ドキュメントのコード例をコンパイルするテストは、

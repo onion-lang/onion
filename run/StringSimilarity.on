@@ -2,7 +2,7 @@
 //
 // Exercises: ADT case-enum (EditOp), records (AlignResult, SimilarityReport),
 // classes with typed mutable state, 2-D array DP, collection pipelines
-// (map/filter/sortedBy/fold), foreach over ranges, select/pattern matching,
+// (map/filter/sortedBy/fold), foreach over ranges, match/pattern matching,
 // string interpolation, Format, nested if-else expressions, recursion.
 //
 // Run: onion run/StringSimilarity.on
@@ -20,16 +20,16 @@ enum EditOp {
   case Delete(ch: String)
 
 public:
-  def label(): String = select this {
-    case m is Match:     "MATCH(#{m.ch()})"
-    case s is Substitute: "SUBST(#{s.from()}->#{s.to()})"
-    case i is Insert:    "INS(#{i.ch()})"
-    case d is Delete:    "DEL(#{d.ch()})"
+  def label(): String = this match {
+    case m: Match => "MATCH(#{m.ch()})"
+    case s: Substitute => "SUBST(#{s.from()}->#{s.to()})"
+    case i: Insert => "INS(#{i.ch()})"
+    case d: Delete => "DEL(#{d.ch()})"
   }
 
-  def cost(): Int = select this {
-    case m is Match: 0
-    else:            1
+  def cost(): Int = this match {
+    case m: Match => 0
+    case _ => 1
   }
 }
 
@@ -118,20 +118,20 @@ public:
     var k: Int = ops.size - 1
     while k >= 0 {
       val op: EditOp = ops[k] as EditOp
-      select op {
-        case m is Match:
+      op match {
+        case m: Match =>
           topRow    = topRow    + m.ch()
           midRow    = midRow    + "|"
           bottomRow = bottomRow + m.ch()
-        case s is Substitute:
+        case s: Substitute =>
           topRow    = topRow    + s.from()
           midRow    = midRow    + "X"
           bottomRow = bottomRow + s.to()
-        case ins is Insert:
+        case ins: Insert =>
           topRow    = topRow    + "-"
           midRow    = midRow    + " "
           bottomRow = bottomRow + ins.ch()
-        case del is Delete:
+        case del: Delete =>
           topRow    = topRow    + del.ch()
           midRow    = midRow    + " "
           bottomRow = bottomRow + "-"

@@ -12,7 +12,7 @@
 // cache and a "currently visiting" cycle guard (HashSet), records with
 // methods, extension methods on Int/Boolean, foreach over ranges, nested
 // while loops for combinatorial enumeration, string interpolation, nullable
-// handling, and select/case-is pattern matching.
+// handling, and match/case-is pattern matching.
 
 import {
   java.util.HashMap;
@@ -29,21 +29,21 @@ enum Gate {
   case XorGate(name: String, in1: String, in2: String)
   case NandGate(name: String, in1: String, in2: String)
 public:
-  def gateName(): String = select this {
-    case i is InputGate: i.name()
-    case n is NotGate:   n.name()
-    case a is AndGate:   a.name()
-    case o is OrGate:    o.name()
-    case x is XorGate:   x.name()
-    case d is NandGate:  d.name()
+  def gateName(): String = this match {
+    case i: InputGate => i.name()
+    case n: NotGate => n.name()
+    case a: AndGate => a.name()
+    case o: OrGate => o.name()
+    case x: XorGate => x.name()
+    case d: NandGate => d.name()
   }
-  def kind(): String = select this {
-    case _i is InputGate: "IN"
-    case _n is NotGate:   "NOT"
-    case _a is AndGate:   "AND"
-    case _o is OrGate:    "OR"
-    case _x is XorGate:   "XOR"
-    case _d is NandGate:  "NAND"
+  def kind(): String = this match {
+    case _i: InputGate => "IN"
+    case _n: NotGate => "NOT"
+    case _a: AndGate => "AND"
+    case _o: OrGate => "OR"
+    case _x: XorGate => "XOR"
+    case _d: NandGate => "NAND"
   }
 }
 
@@ -102,13 +102,13 @@ public:
       return false
     }
     visiting.add(name)
-    val result: Boolean = select gate {
-      case i is InputGate: i.value()
-      case n is NotGate:   !evalWire(n.in1(), cache, visiting)
-      case a is AndGate:   evalWire(a.in1(), cache, visiting) && evalWire(a.in2(), cache, visiting)
-      case o is OrGate:    evalWire(o.in1(), cache, visiting) || evalWire(o.in2(), cache, visiting)
-      case x is XorGate:   evalWire(x.in1(), cache, visiting) != evalWire(x.in2(), cache, visiting)
-      case d is NandGate:  !(evalWire(d.in1(), cache, visiting) && evalWire(d.in2(), cache, visiting))
+    val result: Boolean = gate match {
+      case i: InputGate => i.value()
+      case n: NotGate => !evalWire(n.in1(), cache, visiting)
+      case a: AndGate => evalWire(a.in1(), cache, visiting) && evalWire(a.in2(), cache, visiting)
+      case o: OrGate => evalWire(o.in1(), cache, visiting) || evalWire(o.in2(), cache, visiting)
+      case x: XorGate => evalWire(x.in1(), cache, visiting) != evalWire(x.in2(), cache, visiting)
+      case d: NandGate => !(evalWire(d.in1(), cache, visiting) && evalWire(d.in2(), cache, visiting))
     }
     visiting.remove(name)
     cache.put(name, result)

@@ -1,6 +1,6 @@
 // Vineyard.on — grape harvest and fermentation batch tracker for a small winery.
 // Exercises: a plain enum with a method (GrapeVariety); an ADT data-carrying
-// enum dispatched via `select this` (FermentationStage); records with methods
+// enum dispatched via `match this` (FermentationStage); records with methods
 // (Block/Batch); a class with public/private sections and mutable List
 // state (Winery); extension methods on String; collection pipelines
 // (filter/map/sortedBy/groupBy/fold/find); `foreach (k, v) in Map`
@@ -13,19 +13,19 @@ enum GrapeVariety {
   CABERNET, MERLOT, CHARDONNAY, PINOT_NOIR, RIESLING
 public:
   def label(): String {
-    select this {
-      case GrapeVariety::CABERNET:   return "Cabernet Sauvignon"
-      case GrapeVariety::MERLOT:     return "Merlot"
-      case GrapeVariety::CHARDONNAY: return "Chardonnay"
-      case GrapeVariety::PINOT_NOIR: return "Pinot Noir"
-      case GrapeVariety::RIESLING:   return "Riesling"
-      else: return "Unknown"
+    this match {
+      case GrapeVariety::CABERNET => return "Cabernet Sauvignon"
+      case GrapeVariety::MERLOT => return "Merlot"
+      case GrapeVariety::CHARDONNAY => return "Chardonnay"
+      case GrapeVariety::PINOT_NOIR => return "Pinot Noir"
+      case GrapeVariety::RIESLING => return "Riesling"
+      case _ => return "Unknown"
     }
   }
   def isRed(): Boolean {
-    select this {
-      case GrapeVariety::CABERNET, GrapeVariety::MERLOT, GrapeVariety::PINOT_NOIR: return true
-      else: return false
+    this match {
+      case GrapeVariety::CABERNET | GrapeVariety::MERLOT | GrapeVariety::PINOT_NOIR => return true
+      case _ => return false
     }
   }
 }
@@ -39,17 +39,17 @@ enum FermentationStage {
   case Bottled
 public:
   def label(): String {
-    select this {
-      case c is Crushing:    return "crushing"
-      case f is Fermenting:  return "fermenting (day #{f.day()})"
-      case a is Aging:       return "aging (#{a.months()}mo)"
-      case b is Bottled:     return "bottled"
+    this match {
+      case c: Crushing => return "crushing"
+      case f: Fermenting => return "fermenting (day #{f.day()})"
+      case a: Aging => return "aging (#{a.months()}mo)"
+      case b: Bottled => return "bottled"
     }
   }
   def isReadyToBottle(): Boolean {
-    select this {
-      case a is Aging: return a.months() >= 12
-      else: return false
+    this match {
+      case a: Aging => return a.months() >= 12
+      case _ => return false
     }
   }
 }

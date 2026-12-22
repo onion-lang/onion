@@ -6,14 +6,13 @@ Language support for the [Onion programming language](https://github.com/onion-l
 
 - **Syntax Highlighting** — TextMate-based highlighting for Onion source files
   (`.on`): keywords, types, strings with `#{}` interpolation, numbers,
-  operators (including `as`, `?.`, `?:`, `!!`, `|>`, ranges), `select`/`case
-  is`/`when`, `do`/`yield` notation, records, enums, traits and instances,
+  operators (including `as`, `?.`, `?:`, `!!`, `|>`, ranges), `match`/`case`, `do`/`yield` notation, records, enums, traits and instances,
   backtick-quoted identifiers, and scheme-prefixed raw literals (`re"…"`,
   `file"…"`, `http"…"`, and any prefix you define) — with `re"…"` bodies
   highlighted as regular expressions.
 
   Soft keywords (`tool`, `requires`, `ensures`, `invariant`, `history`, `shape`, `from`,
-  `derive`) are recognised only where the compiler treats them as keywords, so
+  `derive`, `match`) are recognised only where the compiler treats them as keywords, so
   a variable named `shape` stays a variable. The keyword set is checked against
   the compiler's own grammar on every build, so this list cannot silently fall
   behind the language.

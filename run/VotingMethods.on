@@ -4,7 +4,7 @@
 //
 // Exercises: records, ADT enum for vote events, class with typed generics,
 // Map[String,Int] tallies, List[List[Int]] for ballot rankings, groupBy,
-// filter/map/fold/sortedBy, foreach (k,v) in map, select pattern matching,
+// filter/map/fold/sortedBy, foreach (k,v) in map, pattern matching,
 // string interpolation, try/catch, extension String/Int methods.
 
 // ─── Records ──────────────────────────────────────────────────────────────────
@@ -287,14 +287,14 @@ public:
 // ─── Event description ─────────────────────────────────────────────────────────
 
 def describeEvent(ev: VoteEvent): String {
-  select ev {
-    case vc is VotesCast:
+  ev match {
+    case vc: VotesCast =>
       return "[#{vc.method()}] #{vc.count()} ballots processed"
-    case re is RoundElimination:
+    case re: RoundElimination =>
       return "[IRV Round #{re.round()}] Eliminated: #{re.candidate()}"
-    case td is TieDetected:
+    case td: TieDetected =>
       return "[WARNING] #{td.candidates()}"
-    case wd is WinnerDeclared:
+    case wd: WinnerDeclared =>
       return "[#{wd.method()}] Winner: #{wd.candidate()}"
   }
 }

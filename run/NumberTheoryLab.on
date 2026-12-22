@@ -10,12 +10,12 @@ enum IntClass {
   case IsZero
   case IsNegative
 public:
-  def label(): String = select this {
-    case z is IsPrime:     "prime"
-    case c is IsComposite: "composite (÷" + c.smallestFactor() + ")"
-    case z is IsOne:       "one"
-    case z is IsZero:      "zero"
-    case z is IsNegative:  "negative"
+  def label(): String = this match {
+    case z: IsPrime => "prime"
+    case c: IsComposite => "composite (÷" + c.smallestFactor() + ")"
+    case z: IsOne => "one"
+    case z: IsZero => "zero"
+    case z: IsNegative => "negative"
   }
 }
 

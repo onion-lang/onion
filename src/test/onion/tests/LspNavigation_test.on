@@ -77,9 +77,9 @@ public:
     }
 
     test("enum constants and cases") {
-      leadsTo("enum Color { RED, <0>GREEN }\nval c = Color::<1>GREEN\nselect c {\n  case Color::RED: println(1)\n  case Color::<2>GREEN: println(2)\n}\n", 2)
+      leadsTo("enum Color { RED, <0>GREEN }\nval c = Color::<1>GREEN\nc match {\n  case Color::RED => println(1)\n  case Color::<2>GREEN => println(2)\n}\n", 2)
       leadsTo("enum Shape { case <0>Circle(r: Double); case Dot }\nval s: Shape = new <1>Circle(1.0)\n" +
-        "val a = select s {\n  case <2>Circle(r): r\n  case d is Dot: 0.0\n}\n", 2)
+        "val a = s match {\n  case <2>Circle(r) => r\n  case d: Dot => 0.0\n}\n", 2)
     }
 
     test("extension methods, local functions and lambda parameters") {
@@ -91,7 +91,7 @@ public:
     test("pattern, loop and catch variables") {
       leadsTo("foreach <0>i in 0..3 { println(<1>i) }\nforeach i in 0..3 { println(i) }\n", 1)
       leadsTo("try { println(1) } catch <0>e: Exception { println(<1>e) }\n", 1)
-      leadsTo("select \"a 1\" {\n  case re\"(\\w) (\\d)\" (<0>a, b): println(<1>a + b)\n  else: println(0)\n}\n", 1)
+      leadsTo("\"a 1\" match {\n  case re\"(\\w) (\\d)\" (<0>a, b) => println(<1>a + b)\n  case _ => println(0)\n}\n", 1)
     }
 
     test("a library name leads nowhere rather than to a namesake") {

@@ -5,7 +5,7 @@
 // collections (List[Song], List[Album], Map[Object,List[Song]]), collection
 // pipelines (filter/map/fold/sortedBy/sortedByDescending/groupBy/find/
 // partition/distinct/any/all/count/sumBy/maxBy/minBy/concat/zip),
-// select/pattern matching, nullable types, closures, string interpolation,
+// match/pattern matching, nullable types, closures, string interpolation,
 // recursion, while and foreach loops, try/catch.
 
 import { java.util.ArrayList }
@@ -15,17 +15,17 @@ import { java.util.ArrayList }
 enum Genre {
   ROCK, POP, JAZZ, CLASSICAL, ELECTRONIC, HIP_HOP, FOLK, METAL, AMBIENT
 public:
-  def label(): String = select this {
-    case Genre::ROCK:       "Rock"
-    case Genre::POP:        "Pop"
-    case Genre::JAZZ:       "Jazz"
-    case Genre::CLASSICAL:  "Classical"
-    case Genre::ELECTRONIC: "Electronic"
-    case Genre::HIP_HOP:    "Hip-Hop"
-    case Genre::FOLK:       "Folk"
-    case Genre::METAL:      "Metal"
-    case Genre::AMBIENT:    "Ambient"
-    else: "Unknown"
+  def label(): String = this match {
+    case Genre::ROCK => "Rock"
+    case Genre::POP => "Pop"
+    case Genre::JAZZ => "Jazz"
+    case Genre::CLASSICAL => "Classical"
+    case Genre::ELECTRONIC => "Electronic"
+    case Genre::HIP_HOP => "Hip-Hop"
+    case Genre::FOLK => "Folk"
+    case Genre::METAL => "Metal"
+    case Genre::AMBIENT => "Ambient"
+    case _ => "Unknown"
   }
   def isElectronic(): Boolean = this == Genre::ELECTRONIC || this == Genre::HIP_HOP
   def isAcoustic(): Boolean   = this == Genre::FOLK || this == Genre::CLASSICAL || this == Genre::JAZZ
@@ -71,15 +71,15 @@ enum PlaybackState {
   case Paused(song: Song, positionSec: Int)
   case Stopped
 public:
-  def describe(): String = select this {
-    case s is Playing: "▶ Playing:  \"#{s.song().title()}\" by #{s.song().artist()} @ #{s.positionSec()}s"
-    case s is Paused:  "⏸ Paused:   \"#{s.song().title()}\" by #{s.song().artist()} @ #{s.positionSec()}s"
-    case st is Stopped: "⏹ Stopped"
+  def describe(): String = this match {
+    case s: Playing => "▶ Playing:  \"#{s.song().title()}\" by #{s.song().artist()} @ #{s.positionSec()}s"
+    case s: Paused => "⏸ Paused:   \"#{s.song().title()}\" by #{s.song().artist()} @ #{s.positionSec()}s"
+    case st: Stopped => "⏹ Stopped"
   }
-  def isActive(): Boolean = select this {
-    case p is Playing: true
-    case p is Paused:  true
-    else:              false
+  def isActive(): Boolean = this match {
+    case p: Playing => true
+    case p: Paused => true
+    case _ => false
   }
 }
 
@@ -219,17 +219,17 @@ public:
     return songs.get(cursor)
   }
 
-  def advance(): Boolean = select mode {
-    case PlaybackMode::SEQUENTIAL: {
+  def advance(): Boolean = mode match {
+    case PlaybackMode::SEQUENTIAL => {
       if cursor < songs.size - 1 { cursor = cursor + 1; return true }
       return false
     }
-    case PlaybackMode::REPEAT_ALL: {
+    case PlaybackMode::REPEAT_ALL => {
       cursor = (cursor + 1) % songs.size
       return true
     }
-    case PlaybackMode::REPEAT_ONE: true
-    else: false
+    case PlaybackMode::REPEAT_ONE => true
+    case _ => false
   }
 
   def sortByDuration(): void {

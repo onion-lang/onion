@@ -6,18 +6,18 @@
 // Language features exercised:
 //   records (Feedback, Code), ADT enum (Strategy), interface + two implementing
 //   classes, top-level def, extension Int, closures, List.filter/sortedBy/fold,
-//   foreach-range, foreach(k,v) on Map, select/pattern match, string interpolation,
+//   foreach-range, foreach(k,v) on Map, match/pattern match, string interpolation,
 //   try/catch, static methods, nullable, while loops, nested for loops, break.
 
 // ─── Colour names: extension on Int ──────────────────────────────────────────
 extension Int {
-  def colorName(): String = select this {
-    case 0: "Red"
-    case 1: "Grn"
-    case 2: "Blu"
-    case 3: "Yel"
-    case 4: "Wht"
-    else:   "Blk"
+  def colorName(): String = this match {
+    case 0 => "Red"
+    case 1 => "Grn"
+    case 2 => "Blu"
+    case 3 => "Yel"
+    case 4 => "Wht"
+    case _ => "Blk"
   }
 }
 
@@ -31,11 +31,11 @@ public:
 // ─── Code: a 4-digit guess or secret (digits 0–5) ────────────────────────────
 record Code(d0: Int, d1: Int, d2: Int, d3: Int) {
 public:
-  def at(i: Int): Int = select i {
-    case 0: d0
-    case 1: d1
-    case 2: d2
-    else:   d3
+  def at(i: Int): Int = i match {
+    case 0 => d0
+    case 1 => d1
+    case 2 => d2
+    case _ => d3
   }
   def display(): String =
     "#{d0().colorName()}-#{d1().colorName()}-#{d2().colorName()}-#{d3().colorName()}"
@@ -223,8 +223,8 @@ def colourProfile(codes: List[Code]): void {
 }
 
 // ─── makeGuesser: factory driven by the Strategy enum ─────────────────────────
-def makeGuesser(s: Strategy, label: String): Guesser = select s {
-  case r is Strategy: if s == Strategy::Random { new RandomGuesser(label) } else { new SmartGuesser(label) }
+def makeGuesser(s: Strategy, label: String): Guesser = s match {
+  case r: Strategy => if s == Strategy::Random { new RandomGuesser(label) } else { new SmartGuesser(label) }
 }
 
 // ─── bestOf: return the Code with the fewest average guesses from a sample ────

@@ -1,5 +1,5 @@
 // LogAnalytics — a log analysis pipeline exercising record-from-regex,
-// ADT enums with select, pipe operator, collection pipelines (filter/map/
+// ADT enums with match, pipe operator, collection pipelines (filter/map/
 // groupBy/sortedBy/distinct/fold/reduce/take), nullable types, closures,
 // extension methods, and string interpolation.
 
@@ -9,21 +9,21 @@ enum LogLevel {
   DEBUG, INFO, WARN, ERROR, FATAL
 
 public:
-  static def fromString(s: String): LogLevel = select s {
-    case "DEBUG": return LogLevel::DEBUG
-    case "INFO":  return LogLevel::INFO
-    case "WARN":  return LogLevel::WARN
-    case "ERROR": return LogLevel::ERROR
-    case "FATAL": return LogLevel::FATAL
-    else:         return LogLevel::INFO
+  static def fromString(s: String): LogLevel = s match {
+    case "DEBUG" => return LogLevel::DEBUG
+    case "INFO" => return LogLevel::INFO
+    case "WARN" => return LogLevel::WARN
+    case "ERROR" => return LogLevel::ERROR
+    case "FATAL" => return LogLevel::FATAL
+    case _ => return LogLevel::INFO
   }
 
-  def severity(): Int = select this {
-    case LogLevel::DEBUG: 0
-    case LogLevel::INFO:  1
-    case LogLevel::WARN:  2
-    case LogLevel::ERROR: 3
-    case LogLevel::FATAL: 4
+  def severity(): Int = this match {
+    case LogLevel::DEBUG => 0
+    case LogLevel::INFO => 1
+    case LogLevel::WARN => 2
+    case LogLevel::ERROR => 3
+    case LogLevel::FATAL => 4
   }
 
   def isAtLeast(other: LogLevel): Boolean = this.severity() >= other.severity()
@@ -38,18 +38,18 @@ enum Alert {
   case AuthFailure(user: String)
 
 public:
-  def description(): String = select this {
-    case a is ErrorSpike:      "ERROR SPIKE in #{a.source()}: #{a.count()} errors"
-    case a is SlowQuery:       "SLOW QUERY: #{a.durationMs()}ms"
-    case a is CapacityWarning: "CAPACITY: #{a.resource()} at #{a.pct()}%"
-    case a is AuthFailure:     "AUTH FAILURE for user #{a.user()}"
+  def description(): String = this match {
+    case a: ErrorSpike => "ERROR SPIKE in #{a.source()}: #{a.count()} errors"
+    case a: SlowQuery => "SLOW QUERY: #{a.durationMs()}ms"
+    case a: CapacityWarning => "CAPACITY: #{a.resource()} at #{a.pct()}%"
+    case a: AuthFailure => "AUTH FAILURE for user #{a.user()}"
   }
 
-  def severity(): Int = select this {
-    case a is ErrorSpike:      if a.count() >= 3 { 10 } else { 5 }
-    case a is SlowQuery:       if a.durationMs() > 2000 { 7 } else { 3 }
-    case a is CapacityWarning: if a.pct() > 90 { 8 } else { 4 }
-    case a is AuthFailure:     9
+  def severity(): Int = this match {
+    case a: ErrorSpike => if a.count() >= 3 { 10 } else { 5 }
+    case a: SlowQuery => if a.durationMs() > 2000 { 7 } else { 3 }
+    case a: CapacityWarning => if a.pct() > 90 { 8 } else { 4 }
+    case a: AuthFailure => 9
   }
 }
 

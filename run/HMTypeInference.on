@@ -33,18 +33,18 @@ enum Ty {
   case TFun(from: Ty, to: Ty)
   case TVar(id: Int)
 public:
-  def show(): String = select this {
-    case i is TInt:  "Int"
-    case b is TBool: "Bool"
-    case f is TFun:
-      val fStr: String = select f.from() {
-        case ff is TFun: "(#{f.from().show()})"
-        case a is TInt:  f.from().show()
-        case b is TBool: f.from().show()
-        case v is TVar:  f.from().show()
+  def show(): String = this match {
+    case i: TInt => "Int"
+    case b: TBool => "Bool"
+    case f: TFun =>
+      val fStr: String = f.from() match {
+        case ff: TFun => "(#{f.from().show()})"
+        case a: TInt => f.from().show()
+        case b: TBool => f.from().show()
+        case v: TVar => f.from().show()
       }
       fStr + " -> " + f.to().show()
-    case v is TVar:  "α#{v.id()}"
+    case v: TVar => "α#{v.id()}"
   }
 
   def occurs(id: Int): Boolean {
@@ -84,16 +84,16 @@ enum Expr {
   case EAdd(left: Expr, right: Expr)
   case EEq(left: Expr, right: Expr)
 public:
-  def show(): String = select this {
-    case l is EInt:  "" + l.n()
-    case b is EBool: if b.b() { "true" } else { "false" }
-    case v is EVar:  v.name()
-    case l is ELam:  "λ#{l.param()}.#{l.body().show()}"
-    case a is EApp:  "(#{a.fun().show()} #{a.arg().show()})"
-    case i is EIf:   "if #{i.cond().show()} then #{i.thn().show()} else #{i.els().show()}"
-    case l is ELet:  "let #{l.name()} = #{l.value().show()} in #{l.body().show()}"
-    case a is EAdd:  "(#{a.left().show()} + #{a.right().show()})"
-    case e is EEq:   "(#{e.left().show()} == #{e.right().show()})"
+  def show(): String = this match {
+    case l: EInt => "" + l.n()
+    case b: EBool => if b.b() { "true" } else { "false" }
+    case v: EVar => v.name()
+    case l: ELam => "λ#{l.param()}.#{l.body().show()}"
+    case a: EApp => "(#{a.fun().show()} #{a.arg().show()})"
+    case i: EIf => "if #{i.cond().show()} then #{i.thn().show()} else #{i.els().show()}"
+    case l: ELet => "let #{l.name()} = #{l.value().show()} in #{l.body().show()}"
+    case a: EAdd => "(#{a.left().show()} + #{a.right().show()})"
+    case e: EEq => "(#{e.left().show()} == #{e.right().show()})"
   }
 }
 

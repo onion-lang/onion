@@ -11,26 +11,26 @@ enum PlantFamily {
   case Flower
   case Fern
 public:
-  def label(): String = select this {
-    case f is Succulent: "Succulent"
-    case f is Tropical:  "Tropical"
-    case f is Herb:      "Herb"
-    case f is Flower:    "Flower"
-    case f is Fern:      "Fern"
+  def label(): String = this match {
+    case f: Succulent => "Succulent"
+    case f: Tropical => "Tropical"
+    case f: Herb => "Herb"
+    case f: Flower => "Flower"
+    case f: Fern => "Fern"
   }
-  def waterNote(): String = select this {
-    case f is Succulent: "drought-tolerant, water sparingly"
-    case f is Tropical:  "loves humidity, water regularly"
-    case f is Herb:      "keep moist but not soggy"
-    case f is Flower:    "water when top soil is dry"
-    case f is Fern:      "keep consistently moist"
+  def waterNote(): String = this match {
+    case f: Succulent => "drought-tolerant, water sparingly"
+    case f: Tropical => "loves humidity, water regularly"
+    case f: Herb => "keep moist but not soggy"
+    case f: Flower => "water when top soil is dry"
+    case f: Fern => "keep consistently moist"
   }
-  def weeklyGrowthMm(): Int = select this {
-    case f is Succulent: 1
-    case f is Tropical:  8
-    case f is Herb:      12
-    case f is Flower:    6
-    case f is Fern:      4
+  def weeklyGrowthMm(): Int = this match {
+    case f: Succulent => 1
+    case f: Tropical => 8
+    case f: Herb => 12
+    case f: Flower => 6
+    case f: Fern => 4
   }
 }
 
@@ -43,12 +43,12 @@ enum CareAction {
   case Prune
   case Mist
 public:
-  def label(): String = select this {
-    case a is Water:     "Water"
-    case a is Fertilize: "Fertilize"
-    case a is Repot:     "Repot"
-    case a is Prune:     "Prune"
-    case a is Mist:      "Mist"
+  def label(): String = this match {
+    case a: Water => "Water"
+    case a: Fertilize => "Fertilize"
+    case a: Repot => "Repot"
+    case a: Prune => "Prune"
+    case a: Mist => "Mist"
   }
 }
 

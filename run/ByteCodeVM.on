@@ -2,7 +2,7 @@
 //
 // Exercises: ADT enum (Instr cases); records (Program, Frame);
 // classes (VM); generics (List[Int], Map[String,Int]);
-// select pattern matching; foreach; while; try/catch;
+// pattern matching; foreach; while; try/catch;
 // string interpolation; recursion (factorial demo program).
 
 import {
@@ -71,9 +71,9 @@ public:
     var i: Int = 0
     while i < instrs.size {
       val instr: Instr = instrs[i]
-      select instr {
-        case l is Label: labels[l.name()] = i
-        else: {}
+      instr match {
+        case l: Label => labels[l.name()] = i
+        case _ => {}
       }
       i++
     }
@@ -114,94 +114,94 @@ public:
   }
 
   def step(instr: Instr): void {
-    select instr {
-      case p is Push: {
+    instr match {
+      case p: Push => {
         push(p.value())
         log("PUSH #{p.value()}  stack=#{stackStr()}")
       }
-      case _pop is Pop: {
+      case _pop: Pop => {
         val v: Int = pop()
         log("POP #{v}  stack=#{stackStr()}")
       }
-      case _dup is Dup: {
+      case _dup: Dup => {
         val v: Int = peek()
         push(v)
         log("DUP #{v}")
       }
-      case _add is Add: {
+      case _add: Add => {
         val b: Int = pop()
         val a: Int = pop()
         push(a + b)
         log("ADD #{a}+#{b}=#{a+b}  stack=#{stackStr()}")
       }
-      case _sub is Sub: {
+      case _sub: Sub => {
         val b: Int = pop()
         val a: Int = pop()
         push(a - b)
         log("SUB #{a}-#{b}=#{a-b}  stack=#{stackStr()}")
       }
-      case _mul is Mul: {
+      case _mul: Mul => {
         val b: Int = pop()
         val a: Int = pop()
         push(a * b)
         log("MUL #{a}*#{b}=#{a*b}  stack=#{stackStr()}")
       }
-      case _div is Div: {
+      case _div: Div => {
         val b: Int = pop()
         val a: Int = pop()
         if b == 0 { throw new Exception("div by zero") }
         push(a / b)
         log("DIV #{a}/#{b}=#{a/b}")
       }
-      case _mod is Mod: {
+      case _mod: Mod => {
         val b: Int = pop()
         val a: Int = pop()
         push(a % b)
         log("MOD #{a}%#{b}=#{a%b}")
       }
-      case _neg is Neg: {
+      case _neg: Neg => {
         val a: Int = pop()
         push(-a)
         log("NEG #{a}->#{-a}")
       }
-      case _eq is CmpEq: {
+      case _eq: CmpEq => {
         val b: Int = pop()
         val a: Int = pop()
         push(if a == b { 1 } else { 0 })
         log("CMPEQ #{a}==#{b}? #{a==b}")
       }
-      case _lt is CmpLt: {
+      case _lt: CmpLt => {
         val b: Int = pop()
         val a: Int = pop()
         push(if a < b { 1 } else { 0 })
         log("CMPLT #{a}<#{b}? #{a<b}")
       }
-      case _gt is CmpGt: {
+      case _gt: CmpGt => {
         val b: Int = pop()
         val a: Int = pop()
         push(if a > b { 1 } else { 0 })
         log("CMPGT #{a}>#{b}? #{a>b}")
       }
-      case ld is Load: {
+      case ld: Load => {
         val name: String = ld.name()
         val v: Int? = vars.get(name) as Int?
         val val2: Int = v ?: 0
         push(val2)
         log("LOAD #{name}=#{val2}")
       }
-      case st is Store: {
+      case st: Store => {
         val name: String = st.name()
         val v: Int = pop()
         vars[name] = v
         log("STORE #{name}=#{v}")
       }
-      case j is Jump: {
+      case j: Jump => {
         val lbl: String = j.label()
         if !labels.containsKey(lbl) { throw new Exception("unknown label: #{lbl}") }
         pc = labels.get(lbl) as Int
         log("JUMP #{lbl} -> #{pc}")
       }
-      case jz is JumpZ: {
+      case jz: JumpZ => {
         val lbl: String = jz.label()
         val cond: Int = pop()
         if cond == 0 {
@@ -212,7 +212,7 @@ public:
           log("JUMPZ not taken (#{cond})")
         }
       }
-      case jnz is JumpNZ: {
+      case jnz: JumpNZ => {
         val lbl: String = jnz.label()
         val cond: Int = pop()
         if cond != 0 {
@@ -223,19 +223,19 @@ public:
           log("JUMPNZ not taken (#{cond})")
         }
       }
-      case _lbl is Label: {
+      case _lbl: Label => {
         // labels are no-ops at runtime
       }
-      case _pi is PrintInt: {
+      case _pi: PrintInt => {
         val v: Int = pop()
         IO::println(v)
         log("PRINT #{v}")
       }
-      case ps is PrintStr: {
+      case ps: PrintStr => {
         IO::println(ps.text())
         log("PRINTS #{ps.text()}")
       }
-      case _halt is Halt: {
+      case _halt: Halt => {
         running = false
         log("HALT")
       }

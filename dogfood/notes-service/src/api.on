@@ -25,9 +25,9 @@ class Api(notes: NoteStore) {
   }
 
   def create(body: String): Server.Response {
-    select Draft::doc().parse(body) {
-      case ok is Outcome.Ok: return Server::json(show(store.add(ok.value()))).withStatus(201)
-      case bad is Outcome.Bad: return Server::status(400, bad.defects().map { d -> d.toString() }.join("\n"))
+    Draft::doc().parse(body) match {
+      case ok: Outcome.Ok => return Server::json(show(store.add(ok.value()))).withStatus(201)
+      case bad: Outcome.Bad => return Server::status(400, bad.defects().map { d -> d.toString() }.join("\n"))
     }
   }
 

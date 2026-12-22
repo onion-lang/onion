@@ -2,15 +2,15 @@ module onion.llm
 
 /**
  * Why a `Claude` call produced no value. A plain value: it comes back in an `Err`, never
- * thrown. The interface is sealed, so a `select` over the five cases is checked for
+ * thrown. The interface is sealed, so a `match` over the five cases is checked for
  * exhaustiveness and needs no `else`:
  *
- *     select err.error() {
- *       case e is LlmError.Refusal:   println("declined: " + e.category())
- *       case e is LlmError.Invalid:   foreach d: Defect in e.defects() { println(d.describe()) }
- *       case e is LlmError.Truncated: println("output cut at max_tokens")
- *       case e is LlmError.Api:       println("api " + e.status() + ": " + e.message())
- *       case e is LlmError.Transport: println("network: " + e.message())
+ *     err.error() match {
+ *       case e: LlmError.Refusal =>   println("declined: " + e.category())
+ *       case e: LlmError.Invalid =>   foreach d: Defect in e.defects() { println(d.describe()) }
+ *       case e: LlmError.Truncated => println("output cut at max_tokens")
+ *       case e: LlmError.Api =>       println("api " + e.status() + ": " + e.message())
+ *       case e: LlmError.Transport => println("network: " + e.message())
  *     }
  *
  * The cases split along "what to do next": `Transport` and a retryable `Api` are worth

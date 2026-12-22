@@ -1,7 +1,7 @@
 // PlanningSystem — project planning with dependency resolution and critical path analysis.
 // Exercises: records with body methods; data-carrying enum cases; generic ADT enum;
 // collection pipelines (filter/map/fold/sortedBy/groupBy/find/partition);
-// foreach (k,v) in map; pattern matching with select + type patterns; closures;
+// foreach (k,v) in map; pattern matching with match + type patterns; closures;
 // string interpolation; try/catch; nullable; while; recursion.
 
 // ── Priority levels ─────────────────────────────────────────────────────────
@@ -23,12 +23,12 @@ enum DepKind {
 record Task(id: String, name: String, durationDays: Int, priority: Priority, status: Status) {
 public:
   def isBlocking(): Boolean = priority() == Priority::CRITICAL || priority() == Priority::HIGH
-  def displayPriority(): String = select priority() {
-    case Priority::CRITICAL: "CRIT"
-    case Priority::HIGH:     "HIGH"
-    case Priority::MEDIUM:   "MED "
-    case Priority::LOW:      "LOW "
-    else: "????"
+  def displayPriority(): String = priority() match {
+    case Priority::CRITICAL => "CRIT"
+    case Priority::HIGH => "HIGH"
+    case Priority::MEDIUM => "MED "
+    case Priority::LOW => "LOW "
+    case _ => "????"
   }
   def toString(): String = "[#{id()}] #{name()} (#{durationDays()}d, #{displayPriority()})"
 }
@@ -256,28 +256,28 @@ def main(): void {
   val result: ScheduleResult = planner.schedule()
 
   IO::println("\n── Schedule Result ───────────────────────────────")
-  select result {
-    case s is Success: {
+  result match {
+    case s: Success => {
       IO::println("Project completes in #{s.totalDays()} days")
       IO::println("Assignments:")
       foreach a: Assignment in s.assignments() {
         IO::println("  " + a.toString())
       }
     }
-    case f is Failed: {
+    case f: Failed => {
       IO::println("Scheduling failed: " + f.reason())
     }
-    else: IO::println("Unknown result")
+    case _ => IO::println("Unknown result")
   }
 
   // Tasks per status
   IO::println("\n── Status Breakdown ──────────────────────────────")
-  val byStatus: Map[Object, List[Task]] = tasks.groupBy { t -> select t.status() {
-    case Status::DONE: "done"
-    case Status::IN_PROGRESS: "in-progress"
-    case Status::TODO: "todo"
-    case Status::BLOCKED: "blocked"
-    else: "unknown"
+  val byStatus: Map[Object, List[Task]] = tasks.groupBy { t -> t.status() match {
+    case Status::DONE => "done"
+    case Status::IN_PROGRESS => "in-progress"
+    case Status::TODO => "todo"
+    case Status::BLOCKED => "blocked"
+    case _ => "unknown"
   }}
   foreach (status, group) in byStatus {
     IO::println("  #{status}: #{(group as List[Task]).size}")

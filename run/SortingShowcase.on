@@ -1,7 +1,7 @@
 // SortingShowcase.on — five classic sorting algorithms plus statistics,
 // exercising: recursion, while/foreach, records, enums, extension Int,
 // closures, collection pipelines (map/filter/fold/sortedBy/groupBy/partition),
-// select pattern matching, string interpolation, try/catch, nullable.
+// pattern matching, string interpolation, try/catch, nullable.
 
 // ── Helper records and enum ───────────────────────────────────────────────────
 
@@ -205,22 +205,22 @@ def countingSort(input: List[Int], maxVal: Int): List[Int] {
 
 // ── Dispatch by SortKind ──────────────────────────────────────────────────────
 
-def runSort(kind: SortKind, data: List[Int]): List[Int] = select kind {
-  case SortKind::BUBBLE:    bubbleSort(data)
-  case SortKind::INSERTION: insertionSort(data)
-  case SortKind::SELECTION: selectionSort(data)
-  case SortKind::MERGE:     mergeSort(data)
-  case SortKind::QUICK:     quickSort(data)
-  case SortKind::COUNTING:  countingSort(data, 100)
+def runSort(kind: SortKind, data: List[Int]): List[Int] = kind match {
+  case SortKind::BUBBLE => bubbleSort(data)
+  case SortKind::INSERTION => insertionSort(data)
+  case SortKind::SELECTION => selectionSort(data)
+  case SortKind::MERGE => mergeSort(data)
+  case SortKind::QUICK => quickSort(data)
+  case SortKind::COUNTING => countingSort(data, 100)
 }
 
-def kindName(kind: SortKind): String = select kind {
-  case SortKind::BUBBLE:    "BubbleSort"
-  case SortKind::INSERTION: "InsertionSort"
-  case SortKind::SELECTION: "SelectionSort"
-  case SortKind::MERGE:     "MergeSort"
-  case SortKind::QUICK:     "QuickSort"
-  case SortKind::COUNTING:  "CountingSort"
+def kindName(kind: SortKind): String = kind match {
+  case SortKind::BUBBLE => "BubbleSort"
+  case SortKind::INSERTION => "InsertionSort"
+  case SortKind::SELECTION => "SelectionSort"
+  case SortKind::MERGE => "MergeSort"
+  case SortKind::QUICK => "QuickSort"
+  case SortKind::COUNTING => "CountingSort"
 }
 
 // ── Test datasets ─────────────────────────────────────────────────────────────

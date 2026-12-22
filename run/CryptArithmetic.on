@@ -7,7 +7,7 @@
 // Features exercised:
 //   record, data-carrying enum, plain enum, class, interface, generics,
 //   collection pipelines (map/filter/fold/find/groupBy/sortedBy/
-//   partition/distinct/zip), select/pattern-matching, closures,
+//   partition/distinct/zip), match/pattern-matching, closures,
 //   string interpolation, foreach (ranges + map entries), while, for,
 //   try/catch, recursion, nullable
 
@@ -203,10 +203,10 @@ def substituted(word: String, assign: Map[String, Int]): String {
   return s
 }
 
-def opLabel(op: Op): String = select op {
-  case Op::ADD:         "addition (+)"
-  case Op::UNSUPPORTED: "unsupported"
-  else:                 "unknown"
+def opLabel(op: Op): String = op match {
+  case Op::ADD => "addition (+)"
+  case Op::UNSUPPORTED => "unsupported"
+  case _ => "unknown"
 }
 
 def printResult(r: SolveResult): void {

@@ -58,11 +58,11 @@ public:
         val p = parts[i].trim().toLowerCase(Locale::ROOT)
         if p.startsWith("q=") { weight = p.substring(2).trim().toDoubleOrNull() ?: 0.0 }
       }
-      select parts[0].trim().toLowerCase(Locale::ROOT) {
-        case "gzip", "x-gzip": gzip = weight
-        case "*": other = weight
-        case "identity": plain = weight
-        else: { }
+      parts[0].trim().toLowerCase(Locale::ROOT) match {
+        case "gzip" | "x-gzip" => gzip = weight
+        case "*" => other = weight
+        case "identity" => plain = weight
+        case _ => { }
       }
     }
     val liking = if gzip >= 0.0 { gzip } else { other }

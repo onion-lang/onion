@@ -1,6 +1,6 @@
 // DpShowcase.on — Dynamic Programming algorithms showcased in one file.
 // Exercises: extension methods on Int/Long, records with methods, plain enums,
-// ADT-style enums, collection pipelines, select/pattern-match, nullable,
+// ADT-style enums, collection pipelines, match/pattern-match, nullable,
 // while/foreach with ranges, recursion, string interpolation.
 
 import {
@@ -51,11 +51,11 @@ record DpResult(algo: String, kind: AlgoKind, input: String, answer: Long, steps
 // ---------------------------------------------------------------------------
 
 def formatResult(r: DpResult): String {
-  val kindName: String = select r.kind() {
-    case AlgoKind::SEQUENCE: "sequence"
-    case AlgoKind::OPTIMISATION: "optimisation"
-    case AlgoKind::NUMBER: "number"
-    else: "?"
+  val kindName: String = r.kind() match {
+    case AlgoKind::SEQUENCE => "sequence"
+    case AlgoKind::OPTIMISATION => "optimisation"
+    case AlgoKind::NUMBER => "number"
+    case _ => "?"
   }
   return "  [#{kindName}] #{r.algo()}: input=#{r.input()}, answer=#{r.answer()}, steps=#{r.steps()}"
 }

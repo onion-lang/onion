@@ -1,7 +1,7 @@
 // EspressoShop.on — a coffee-shop order management system.
 // Exercises: records; ADT and data-carrying enums; classes with interfaces;
 // generics; collection pipelines (map/filter/fold/groupBy/sortedBy/distinct/
-// find/partition/zip/any/count); select / type-pattern matching; nullable types
+// find/partition/zip/any/count); match / type-pattern matching; nullable types
 // and null checks; closures; string interpolation; try/catch; recursion;
 // while and foreach (ranges and map (k,v)); extension methods; |> pipeline.
 
@@ -12,15 +12,15 @@ enum DrinkSize {
   case Grande
   case Venti
 public:
-  def label(): String = select this {
-    case s is Tall:   "Tall (8oz)"
-    case s is Grande: "Grande (12oz)"
-    case s is Venti:  "Venti (20oz)"
+  def label(): String = this match {
+    case s: Tall => "Tall (8oz)"
+    case s: Grande => "Grande (12oz)"
+    case s: Venti => "Venti (20oz)"
   }
-  def multiplier(): Double = select this {
-    case s is Tall:   1.0
-    case s is Grande: 1.3
-    case s is Venti:  1.6
+  def multiplier(): Double = this match {
+    case s: Tall => 1.0
+    case s: Grande => 1.3
+    case s: Venti => 1.6
   }
 }
 
@@ -30,11 +30,11 @@ enum DrinkCategory {
   case Tea
   case Cold
 public:
-  def label(): String = select this {
-    case c is Espresso: "Espresso-based"
-    case c is Milk:     "Milk-based"
-    case c is Tea:      "Tea"
-    case c is Cold:     "Cold drink"
+  def label(): String = this match {
+    case c: Espresso => "Espresso-based"
+    case c: Milk => "Milk-based"
+    case c: Tea => "Tea"
+    case c: Cold => "Cold drink"
   }
 }
 
@@ -45,17 +45,17 @@ enum OrderStatus {
   case Collected
   case Cancelled
 public:
-  def label(): String = select this {
-    case s is Pending:    "Pending"
-    case s is InProgress: "In Progress"
-    case s is Ready:      "Ready"
-    case s is Collected:  "Collected"
-    case s is Cancelled:  "Cancelled"
+  def label(): String = this match {
+    case s: Pending => "Pending"
+    case s: InProgress => "In Progress"
+    case s: Ready => "Ready"
+    case s: Collected => "Collected"
+    case s: Cancelled => "Cancelled"
   }
-  def isFinal(): Boolean = select this {
-    case s is Collected: true
-    case s is Cancelled: true
-    else:                false
+  def isFinal(): Boolean = this match {
+    case s: Collected => true
+    case s: Cancelled => true
+    case _ => false
   }
 }
 
@@ -66,11 +66,11 @@ enum Customization {
   case MilkChoice(kind: String)
   case Temperature(hot: Boolean)
 public:
-  def describe(): String = select this {
-    case c is ExtraShot:   "+" + c.shots() + " extra shot(s)"
-    case c is Syrup:       c.flavor() + " syrup"
-    case c is MilkChoice:  c.kind() + " milk"
-    case c is Temperature: if c.hot() { "hot" } else { "iced" }
+  def describe(): String = this match {
+    case c: ExtraShot => "+" + c.shots() + " extra shot(s)"
+    case c: Syrup => c.flavor() + " syrup"
+    case c: MilkChoice => c.kind() + " milk"
+    case c: Temperature => if c.hot() { "hot" } else { "iced" }
   }
 }
 
@@ -158,11 +158,11 @@ public:
 
   def discountPercent(): Int {
     if discountCode == null { return 0 }
-    return select discountCode {
-      case "WELCOME10": 10
-      case "VIP20":     20
-      case "HALF":      50
-      else:             0
+    return discountCode match {
+      case "WELCOME10" => 10
+      case "VIP20" => 20
+      case "HALF" => 50
+      case _ => 0
     }
   }
 
@@ -199,11 +199,11 @@ public:
   }
 
   def advance(): void {
-    status = select status {
-      case s is Pending:    new InProgress()
-      case s is InProgress: new Ready()
-      case s is Ready:      new Collected()
-      else:                 status
+    status = status match {
+      case s: Pending => new InProgress()
+      case s: InProgress => new Ready()
+      case s: Ready => new Collected()
+      case _ => status
     }
   }
 
@@ -389,11 +389,11 @@ public:
     foreach line: OrderLine in order.getLines() {
       val cat: DrinkCategory = line.item().category()
       val qty: Int = line.quantity()
-      select cat {
-        case c is Espresso: consumeBeans(qty * 2)
-        case c is Milk:     consumeBeans(qty); consumeMilk(qty, "Whole milk")
-        case c is Tea:      consumeMatcha(qty)
-        case c is Cold:     consumeBeans(qty * 3)
+      cat match {
+        case c: Espresso => consumeBeans(qty * 2)
+        case c: Milk => consumeBeans(qty); consumeMilk(qty, "Whole milk")
+        case c: Tea => consumeMatcha(qty)
+        case c: Cold => consumeBeans(qty * 3)
       }
     }
   }
@@ -438,9 +438,9 @@ public:
       var rev: Int = 0
       foreach o: Order in orders {
         val s: OrderStatus = o.getStatus()
-        val collected: Boolean = select s {
-          case x is Collected: true
-          else:                false
+        val collected: Boolean = s match {
+          case x: Collected => true
+          case _ => false
         }
         if collected {
           foreach l: OrderLine in o.getLines() {
@@ -481,10 +481,10 @@ public:
     var cancelledCount: Int = 0
     foreach o: Order in orders {
       val s: OrderStatus = o.getStatus()
-      select s {
-        case x is Collected: collectedCount = collectedCount + 1
-        case x is Cancelled: cancelledCount = cancelledCount + 1
-        else: 0
+      s match {
+        case x: Collected => collectedCount = collectedCount + 1
+        case x: Cancelled => cancelledCount = cancelledCount + 1
+        case _ => 0
       }
     }
     println("\n╔═══════════════════════════════════════════╗")

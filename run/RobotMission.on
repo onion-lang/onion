@@ -1,7 +1,7 @@
 // RobotMission.on — robot fleet mission control with BFS path planning (~220 lines)
 // Exercises: records, simple enums, ADT case-enum, 2D Boolean grid, extension
 // methods on Int/String, BFS shortest-path, collection pipelines (map/filter/
-// find/reduce), closures, pattern matching (select/is), string interpolation,
+// find/reduce), closures, pattern matching (match/is), string interpolation,
 // foreach over ranges, mutable class state, multiple interacting classes.
 
 // ── Enums ─────────────────────────────────────────────────────────────────────
@@ -31,10 +31,10 @@ extension Int {
 
 record RobotState(id: String, row: Int, col: Int, status: RobotStatus, pathRemaining: Int) {
 public:
-  def label(): String = select status() {
-    case s when s == RobotStatus::AT_GOAL: id().toLowerCase().charAt(0) + ""
-    case s when s == RobotStatus::BLOCKED: "?"
-    else: id().charAt(0) + ""
+  def label(): String = status() match {
+    case s if s == RobotStatus::AT_GOAL => id().toLowerCase().charAt(0) + ""
+    case s if s == RobotStatus::BLOCKED => "?"
+    case _ => id().charAt(0) + ""
   }
   def toStr(): String = "#{id()} at (#{row()},#{col()}) status=#{status()} steps=#{pathRemaining()}"
 }
@@ -190,8 +190,8 @@ public:
     if rb == null { return false }
     val robot: RobotState = rb as RobotState
     val result = grid.bfs(robot.row(), robot.col(), gr, gc)
-    select result {
-      case r is Found:
+    result match {
+      case r: Found =>
         val m: MissionRecord = new MissionRecord(robotId, gr, gc, r.path(), 0, r.path().length == 0)
         missions.add(m)
         val idx: Int = robots.indexOf(robot)
@@ -199,7 +199,7 @@ public:
                                      if r.path().length == 0 { RobotStatus::AT_GOAL } else { RobotStatus::MOVING },
                                      r.path().length)
         return true
-      case r is Unreachable:
+      case r: Unreachable =>
         val idx: Int = robots.indexOf(robot)
         robots[idx] = new RobotState(robot.id(), robot.row(), robot.col(), RobotStatus::BLOCKED, 0)
         return false
@@ -289,11 +289,11 @@ def main(): void {
   println("Robots at goal: #{atGoal.size()}/#{fleet.getRobots().size()}")
 
   foreach rb: RobotState in fleet.getRobots() {
-    val status: String = select rb.status() {
-      case s when s == RobotStatus::AT_GOAL: "reached goal"
-      case s when s == RobotStatus::BLOCKED: "path blocked"
-      case s when s == RobotStatus::MOVING:  "still moving"
-      else: "idle"
+    val status: String = rb.status() match {
+      case s if s == RobotStatus::AT_GOAL => "reached goal"
+      case s if s == RobotStatus::BLOCKED => "path blocked"
+      case s if s == RobotStatus::MOVING => "still moving"
+      case _ => "idle"
     }
     println("  #{rb.id()}: #{status} at (#{rb.row()},#{rb.col()})")
   }

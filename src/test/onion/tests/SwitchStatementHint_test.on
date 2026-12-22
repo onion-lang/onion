@@ -1,16 +1,16 @@
 import { regression.ShellSuite }
 
 /**
- * Onion has no `switch` statement -- `select` covers the same ground. `switch`
+ * Onion has no `switch` statement -- `match` covers the same ground. `switch`
  * isn't a keyword in Onion, so it parses as a bare identifier reference and the
  * parser actually trips on whatever follows it (the condition, or the `{` of a
- * parenthesized condition), never mentioning `select`.
+ * parenthesized condition), never mentioning `match`.
  */
 class SwitchStatementHintSpec extends ShellSuite {
 public:
   def this {
     // switch statement
-    test("hints at select for an unparenthesized switch") {
+    test("hints at match for an unparenthesized switch") {
       val msgs = messages("""
 class Main {
 public:
@@ -24,11 +24,11 @@ public:
   }
 }
 """, "test.on", 10, "\n")
-      assert(msgs.contains("select"), "expected a hint mentioning select, got: " + msgs)
+      assert(msgs.contains("value match {"), "expected a hint mentioning match, got: " + msgs)
       assert(msgs.contains("switch"), "expected the hint to name switch, got: " + msgs)
     }
 
-    test("hints at select for a parenthesized switch") {
+    test("hints at match for a parenthesized switch") {
       val msgs = messages("""
 class Main {
 public:
@@ -42,7 +42,7 @@ public:
   }
 }
 """, "test.on", 10, "\n")
-      assert(msgs.contains("select"), "expected a hint mentioning select, got: " + msgs)
+      assert(msgs.contains("value match {"), "expected a hint mentioning match, got: " + msgs)
       assert(msgs.contains("switch"), "expected the hint to name switch, got: " + msgs)
     }
 
@@ -56,7 +56,7 @@ public:
   }
 }
 """, "test.on", 10, "\n")
-      assert(!msgs.contains("select"), "hint should not fire without a leading `switch`, got: " + msgs)
+      assert(!msgs.contains("value match {"), "hint should not fire without a leading `switch`, got: " + msgs)
     }
   }
 }

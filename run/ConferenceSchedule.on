@@ -17,14 +17,14 @@ enum Verdict {
   case Pending
 
 public:
-  def label(): String = select this {
-    case a is Approved: "Approved (score=#{a.score()})"
-    case r is Rejected: "Rejected: #{r.reason()}"
-    case p is Pending:  "Pending review"
+  def label(): String = this match {
+    case a: Approved => "Approved (score=#{a.score()})"
+    case r: Rejected => "Rejected: #{r.reason()}"
+    case p: Pending => "Pending review"
   }
-  def isApproved(): Boolean = select this {
-    case a is Approved: true
-    else: false
+  def isApproved(): Boolean = this match {
+    case a: Approved => true
+    case _ => false
   }
 }
 
@@ -143,22 +143,22 @@ public:
 // --- Helper functions ---
 
 def trackBadge(t: Track): String {
-  select t {
-    case Track::KEYNOTE:  return "[KEY]"
-    case Track::TECH:     return "[TEC]"
-    case Track::WORKSHOP: return "[WKS]"
-    case Track::LIGHTNING: return "[LTN]"
-    else: return "[???]"
+  t match {
+    case Track::KEYNOTE => return "[KEY]"
+    case Track::TECH => return "[TEC]"
+    case Track::WORKSHOP => return "[WKS]"
+    case Track::LIGHTNING => return "[LTN]"
+    case _ => return "[???]"
   }
 }
 
 def trackFullName(t: Track): String {
-  select t {
-    case Track::KEYNOTE:  return "Keynote"
-    case Track::TECH:     return "Technical"
-    case Track::WORKSHOP: return "Workshop"
-    case Track::LIGHTNING: return "Lightning Talk"
-    else: return "Unknown"
+  t match {
+    case Track::KEYNOTE => return "Keynote"
+    case Track::TECH => return "Technical"
+    case Track::WORKSHOP => return "Workshop"
+    case Track::LIGHTNING => return "Lightning Talk"
+    case _ => return "Unknown"
   }
 }
 

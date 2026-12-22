@@ -2,7 +2,7 @@
 // Exercises: records, ADT case-enums, extension methods on Int/String,
 //   collection pipelines (map/filter/fold/sortedBy), closures, nested for
 //   loops, while loops, foreach ranges, nullable types, string interpolation,
-//   try/catch, and pattern matching with `select`/`is`.
+//   try/catch, and pattern matching with `match`/`is`.
 
 // ─── Extensions ───────────────────────────────────────────────────────────────
 extension Int {
@@ -64,9 +64,9 @@ enum SelectionStrategy {
   case Tournament
   case Roulette
 public:
-  def label(): String = select this {
-    case x is Tournament: "Tournament(k=3)"
-    case x is Roulette:   "Roulette"
+  def label(): String = this match {
+    case x: Tournament => "Tournament(k=3)"
+    case x: Roulette => "Roulette"
   }
 }
 
@@ -75,9 +75,9 @@ enum CrossoverType {
   case SinglePoint
   case Uniform
 public:
-  def label(): String = select this {
-    case x is SinglePoint: "Single-Point"
-    case x is Uniform:     "Uniform"
+  def label(): String = this match {
+    case x: SinglePoint => "Single-Point"
+    case x: Uniform => "Uniform"
   }
 }
 
@@ -138,9 +138,9 @@ def rouletteSelect(pop: List[Object]): Chromosome {
 }
 
 def selectParent(pop: List[Object], strat: SelectionStrategy): Chromosome {
-  return select strat {
-    case x is Tournament: tournamentSelect(pop)
-    case x is Roulette:   rouletteSelect(pop)
+  return strat match {
+    case x: Tournament => tournamentSelect(pop)
+    case x: Roulette => rouletteSelect(pop)
   }
 }
 
@@ -165,9 +165,9 @@ def uniformCrossover(a: Chromosome, b: Chromosome): Chromosome {
 }
 
 def doCrossover(a: Chromosome, b: Chromosome, ct: CrossoverType): Chromosome {
-  return select ct {
-    case x is SinglePoint: singlePointCrossover(a, b)
-    case x is Uniform:     uniformCrossover(a, b)
+  return ct match {
+    case x: SinglePoint => singlePointCrossover(a, b)
+    case x: Uniform => uniformCrossover(a, b)
   }
 }
 

@@ -6,7 +6,7 @@
 //   do[Option] for safe warehouse lookups,
 //   extension methods on Double and String (kgLabel / padRight / truncate),
 //   collection pipelines: groupBy, sortedBy, filter, fold, map,
-//   foreach (k,v) in Map, select with exhaustive type patterns,
+//   foreach (k,v) in Map, match with exhaustive type patterns,
 //   try/catch for error recovery, and string interpolation.
 
 import {
@@ -89,22 +89,22 @@ public:
 
 // ── Status display ────────────────────────────────────────────────────────────
 def statusLabel(s: ShipmentStatus): String {
-  return select s {
-    case x is Pending:    "PENDING"
-    case x is InTransit:  "IN-TRANSIT (eta #{x.eta()})"
-    case x is Delivered:  "DELIVERED  (#{x.date()})"
-    case x is Returned:   "RETURNED   (#{x.reason()})"
-    case x is Lost:       "LOST"
+  return s match {
+    case x: Pending => "PENDING"
+    case x: InTransit => "IN-TRANSIT (eta #{x.eta()})"
+    case x: Delivered => "DELIVERED  (#{x.date()})"
+    case x: Returned => "RETURNED   (#{x.reason()})"
+    case x: Lost => "LOST"
   }
 }
 
 def statusCode(s: ShipmentStatus): String {
-  return select s {
-    case x is Pending:   "P"
-    case x is InTransit: "T"
-    case x is Delivered: "D"
-    case x is Returned:  "R"
-    case x is Lost:      "L"
+  return s match {
+    case x: Pending => "P"
+    case x: InTransit => "T"
+    case x: Delivered => "D"
+    case x: Returned => "R"
+    case x: Lost => "L"
   }
 }
 
@@ -186,12 +186,12 @@ var lostN: Int      = 0
 foreach s: Shipment in wh.all() {
   val st: ShipmentStatus? = wh.statusOf(s.id())
   if st != null {
-    select st {
-      case x is Pending:   pendingN  = pendingN  + 1
-      case x is InTransit: transitN  = transitN  + 1
-      case x is Delivered: deliverN  = deliverN  + 1
-      case x is Returned:  returnedN = returnedN + 1
-      case x is Lost:      lostN     = lostN     + 1
+    st match {
+      case x: Pending => pendingN  = pendingN  + 1
+      case x: InTransit => transitN  = transitN  + 1
+      case x: Delivered => deliverN  = deliverN  + 1
+      case x: Returned => returnedN = returnedN + 1
+      case x: Lost => lostN     = lostN     + 1
     }
   }
 }
@@ -242,10 +242,10 @@ val inFlight: List[Shipment] = wh.all().filter { s ->
   val sid: String = (s as Shipment).id()
   val st: ShipmentStatus? = wh.statusOf(sid)
   if st == null { return true }
-  select st {
-    case x is InTransit: return true
-    case x is Pending:   return true
-    else: return false
+  st match {
+    case x: InTransit => return true
+    case x: Pending => return true
+    case _ => return false
   }
 } as List[Shipment]
 val heavyFirst: List[Shipment] = inFlight.sortedBy { s -> 0.0 - (s as Shipment).weightKg() } as List[Shipment]
@@ -261,16 +261,16 @@ IO::println("=== Delivery Performance ===")
 val deliveredList: List[Shipment] = wh.all().filter { s ->
   val st: ShipmentStatus? = wh.statusOf((s as Shipment).id())
   if st == null { return false }
-  select st { case x is Delivered: return true; else: return false }
+  st match { case x: Delivered => return true; case _ => return false }
 } as List[Shipment]
 
 val failedList: List[Shipment] = wh.all().filter { s ->
   val st: ShipmentStatus? = wh.statusOf((s as Shipment).id())
   if st == null { return false }
-  select st {
-    case x is Lost:     return true
-    case x is Returned: return true
-    else: return false
+  st match {
+    case x: Lost => return true
+    case x: Returned => return true
+    case _ => return false
   }
 } as List[Shipment]
 

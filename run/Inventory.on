@@ -1,7 +1,7 @@
 // Inventory.on — A shop inventory manager (~230 lines)
 // Features: data-carrying ADT enums, records with example/law,
 //   extension String/Double, collection pipelines (map/filter/fold/groupBy/
-//   sortedBy/find/partition), select+type-pattern exhaustiveness, nullable
+//   sortedBy/find/partition), match+type-pattern exhaustiveness, nullable
 //   types, foreach (k,v) on Map, closures, string interpolation, try/catch.
 
 import {
@@ -45,18 +45,18 @@ enum Category {
   case Books(genre: String)
 }
 
-def categoryLabel(c: Category): String = select c {
-  case f  is Food:        "Food"
-  case e  is Electronics: "Electronics"
-  case cl is Clothing:    "Clothing"
-  case b  is Books:       "Books"
+def categoryLabel(c: Category): String = c match {
+  case f: Food => "Food"
+  case e: Electronics => "Electronics"
+  case cl: Clothing => "Clothing"
+  case b: Books => "Books"
 }
 
-def categoryDetail(c: Category): String = select c {
-  case f  is Food:        "shelf #{f.shelfDays()}d"
-  case e  is Electronics: "warranty #{e.warrantyMonths()}m"
-  case cl is Clothing:    "#{cl.material()}"
-  case b  is Books:       "#{b.genre()}"
+def categoryDetail(c: Category): String = c match {
+  case f: Food => "shelf #{f.shelfDays()}d"
+  case e: Electronics => "warranty #{e.warrantyMonths()}m"
+  case cl: Clothing => "#{cl.material()}"
+  case b: Books => "#{b.genre()}"
 }
 
 // ── ADT enum for transaction kind ────────────────────────────────────────────
@@ -67,10 +67,10 @@ enum TxKind {
   case Adjustment(delta: Int, reason: String)
 }
 
-def txLabel(k: TxKind): String = select k {
-  case r is Restock:    "+#{r.units()} (restock @$#{r.cost().fmt()} each)"
-  case s is Sale:       "-#{s.units()} (sold @$#{s.price().fmt()} each)"
-  case a is Adjustment: "#{a.delta()} (adj: #{a.reason()})"
+def txLabel(k: TxKind): String = k match {
+  case r: Restock => "+#{r.units()} (restock @$#{r.cost().fmt()} each)"
+  case s: Sale => "-#{s.units()} (sold @$#{s.price().fmt()} each)"
+  case a: Adjustment => "#{a.delta()} (adj: #{a.reason()})"
 }
 
 // ── Records ───────────────────────────────────────────────────────────────────
@@ -126,10 +126,10 @@ public:
     }
     if found == null { return false }
     val item: Item   = found as Item
-    val delta: Int   = select tx.kind() {
-      case r is Restock:    r.units()
-      case s is Sale:       -s.units()
-      case a is Adjustment: a.delta()
+    val delta: Int   = tx.kind() match {
+      case r: Restock => r.units()
+      case s: Sale => -s.units()
+      case a: Adjustment => a.delta()
     }
     val newStock: Int = item.stock() + delta
     if newStock < 0 { return false }

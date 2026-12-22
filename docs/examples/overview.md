@@ -57,7 +57,7 @@ java Hello
 | `ReadLine.on` | User input | I/O, strings |
 | `List.on` | Dynamic lists | ArrayList, `<<` operator |
 | `Foreach.on` | Foreach loop | Iteration, collections |
-| `Select.on` | Pattern matching | Select expression |
+| `Match.on` | Pattern matching | `match` expression |
 | `LineFilter.on` | Lambda filtering | Lambdas, closures |
 | `LineCounter.on` | File processing | Recursion, I/O |
 | `Factorial.on` | Recursion | Recursive functions |
@@ -68,7 +68,7 @@ java Hello
 | `OrderReport.on` | Larger data pipeline | Records, enums, collection pipelines |
 | `DeptReport.on` | CSV group-by/aggregate pipeline | Csv, records, `groupBy`, Stats |
 | `ExprEval.on` | Expression evaluator | Interfaces, polymorphism |
-| `AdtExpr.on` | Expression evaluator, as an ADT enum | `enum` `case` cases, `select`, exhaustiveness |
+| `AdtExpr.on` | Expression evaluator, as an ADT enum | `enum` `case` cases, `match`, exhaustiveness |
 | `StatsApp.on` | Statistics processing | Generics, extension methods |
 | `TodoManager.on` | Task manager | Records, enums, extension methods |
 | `ShapeProcessor.on` | Geometry shapes | Inheritance, extension methods |
@@ -106,7 +106,7 @@ java Hello
 | `GuessNumber.on` | Number-guessing game | `BufferedReader`, control flow |
 | `TodoApp.on` | Interactive CLI todo list | `ArrayList`, console I/O |
 | `HttpJsonClient.on` | HTTP + JSON client | `onion.Http` |
-| `RegexLogParser.on` | Log line parsing | `re"..."` regex select patterns |
+| `RegexLogParser.on` | Log line parsing | `re"..."` regex match patterns |
 | `RecordLaws.on` | Record `law`/`example` clauses | `law`, `example`, compile-time checking |
 | `SchemePrefix.on` | User-definable scheme-prefixed literals | `prefix"..."` raw string literals |
 | `ShapeFirst.on` | Shape-first scripting tour | `re"..."`, pipelines, do-notation, auto-CLI |

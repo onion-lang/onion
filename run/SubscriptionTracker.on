@@ -3,7 +3,7 @@
 // Exercises: records with law/example, ADT case-enum with methods, plain enum,
 // extension Int for currency display, class with list state, collection pipelines
 // (sortedBy/filter/map/fold/groupBy/partition/find/any/count), foreach (k,v) on Map,
-// select / type-pattern matching with exhaustiveness, nullable types, string
+// match / type-pattern matching with exhaustiveness, nullable types, string
 // interpolation, try/catch, while, foreach over ranges and typed lists, closures.
 
 import {
@@ -18,20 +18,20 @@ enum BillingCycle {
   case Quarterly
   case Annual
 public:
-  def monthsPerPeriod(): Int = select this {
-    case c is Monthly:   1
-    case c is Quarterly: 3
-    case c is Annual:    12
+  def monthsPerPeriod(): Int = this match {
+    case c: Monthly => 1
+    case c: Quarterly => 3
+    case c: Annual => 12
   }
-  def periodsPerYear(): Int = select this {
-    case c is Monthly:   12
-    case c is Quarterly: 4
-    case c is Annual:    1
+  def periodsPerYear(): Int = this match {
+    case c: Monthly => 12
+    case c: Quarterly => 4
+    case c: Annual => 1
   }
-  def label(): String = select this {
-    case c is Monthly:   "mo"
-    case c is Quarterly: "qtr"
-    case c is Annual:    "yr"
+  def label(): String = this match {
+    case c: Monthly => "mo"
+    case c: Quarterly => "qtr"
+    case c: Annual => "yr"
   }
 }
 
@@ -111,13 +111,13 @@ def descLine(s: Subscription): String {
          cost.padRight(14) + extra
 }
 
-def catLabel(cat: Category): String = select cat {
-  case Category::STREAMING:    "Streaming   "
-  case Category::PRODUCTIVITY: "Productivity"
-  case Category::CLOUD:        "Cloud       "
-  case Category::GAMING:       "Gaming      "
-  case Category::HEALTH:       "Health      "
-  else:                        "Other       "
+def catLabel(cat: Category): String = cat match {
+  case Category::STREAMING => "Streaming   "
+  case Category::PRODUCTIVITY => "Productivity"
+  case Category::CLOUD => "Cloud       "
+  case Category::GAMING => "Gaming      "
+  case Category::HEALTH => "Health      "
+  case _ => "Other       "
 }
 
 def banner(title: String): void {

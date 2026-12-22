@@ -12,21 +12,21 @@ enum BeerStyle {
   case IPA
   case Sour
   public:
-  def label(): String = select this {
-    case s is Lager: "Lager"
-    case s is Ale:   "Ale"
-    case s is Stout: "Stout"
-    case s is Wheat: "Wheat"
-    case s is IPA:   "IPA"
-    case s is Sour:  "Sour"
+  def label(): String = this match {
+    case s: Lager => "Lager"
+    case s: Ale => "Ale"
+    case s: Stout => "Stout"
+    case s: Wheat => "Wheat"
+    case s: IPA => "IPA"
+    case s: Sour => "Sour"
   }
-  def abvRange(): String = select this {
-    case s is Lager: "4–5%"
-    case s is Ale:   "4–6%"
-    case s is Stout: "4–8%"
-    case s is Wheat: "4–5%"
-    case s is IPA:   "5–8%"
-    case s is Sour:  "3–6%"
+  def abvRange(): String = this match {
+    case s: Lager => "4–5%"
+    case s: Ale => "4–6%"
+    case s: Stout => "4–8%"
+    case s: Wheat => "4–5%"
+    case s: IPA => "5–8%"
+    case s: Sour => "3–6%"
   }
 }
 
@@ -39,27 +39,27 @@ enum FermentStage {
   case Packaging
   case Complete
   public:
-  def label(): String = select this {
-    case s is Mashing:     "Mashing"
-    case s is Lautering:   "Lautering"
-    case s is Boiling:     "Boiling"
-    case s is Fermenting:  "Fermenting"
-    case s is Conditioning:"Conditioning"
-    case s is Packaging:   "Packaging"
-    case s is Complete:    "Complete"
+  def label(): String = this match {
+    case s: Mashing => "Mashing"
+    case s: Lautering => "Lautering"
+    case s: Boiling => "Boiling"
+    case s: Fermenting => "Fermenting"
+    case s: Conditioning => "Conditioning"
+    case s: Packaging => "Packaging"
+    case s: Complete => "Complete"
   }
-  def isActive(): Boolean = select this {
-    case s is Complete: false
-    else: true
+  def isActive(): Boolean = this match {
+    case s: Complete => false
+    case _ => true
   }
-  def next(): FermentStage = select this {
-    case s is Mashing:     new Lautering()
-    case s is Lautering:   new Boiling()
-    case s is Boiling:     new Fermenting()
-    case s is Fermenting:  new Conditioning()
-    case s is Conditioning:new Packaging()
-    case s is Packaging:   new Complete()
-    case s is Complete:    new Complete()
+  def next(): FermentStage = this match {
+    case s: Mashing => new Lautering()
+    case s: Lautering => new Boiling()
+    case s: Boiling => new Fermenting()
+    case s: Fermenting => new Conditioning()
+    case s: Conditioning => new Packaging()
+    case s: Packaging => new Complete()
+    case s: Complete => new Complete()
   }
 }
 

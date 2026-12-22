@@ -280,7 +280,7 @@ Shape formation from a regex, for a record `τ` with components `c₁:τ₁ … 
 
 Failing premises map onto the existing codes, which is deliberate — `E0059` (bad pattern)
 and `E0060` (group/component mismatch) already exist and already fire for
-`from re"..."` because the desugaring routes through the regex select-pattern
+`from re"..."` because the desugaring routes through the regex match-pattern
 (`typing/SelectExpressionTyping.scala:467-479`, audit §1). `E0061`'s role (unsupported
 component type) is taken over by "no entry in the registry".
 

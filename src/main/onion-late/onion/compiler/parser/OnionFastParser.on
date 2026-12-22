@@ -310,16 +310,16 @@ private:
       img == "extension" || img == "type" || img == "trait" || img == "instance"
 
   static def boxedName(name: String): String? {
-    select name {
-      case "Int": return "java.lang.Integer"
-      case "Long": return "java.lang.Long"
-      case "Double": return "java.lang.Double"
-      case "Float": return "java.lang.Float"
-      case "Boolean": return "java.lang.Boolean"
-      case "Byte": return "java.lang.Byte"
-      case "Short": return "java.lang.Short"
-      case "Char": return "java.lang.Character"
-      else: return null
+    name match {
+      case "Int" => return "java.lang.Integer"
+      case "Long" => return "java.lang.Long"
+      case "Double" => return "java.lang.Double"
+      case "Float" => return "java.lang.Float"
+      case "Boolean" => return "java.lang.Boolean"
+      case "Byte" => return "java.lang.Byte"
+      case "Short" => return "java.lang.Short"
+      case "Char" => return "java.lang.Character"
+      case _ => return null
     }
   }
 
@@ -357,7 +357,7 @@ private:
 
   /** Whether a token of this kind can begin `term()` (an expression of any form). */
   static def isTermStart(k: Int): Boolean =
-    k == K::K_IF || k == K::K_WHILE || k == K::K_FOR || k == K::K_SELECT || k == K::LBRACE || k == K::K_TRY || k == K::K_THROW ||
+    k == K::K_IF || k == K::K_WHILE || k == K::K_FOR || k == K::LBRACE || k == K::K_TRY || k == K::K_THROW ||
       k == K::K_BREAK || k == K::K_CONTINUE || k == K::K_RETURN || k == K::K_SYNCHRONIZED || k == K::K_FOREACH ||
       k == K::K_SUPER || k == K::ID || k == K::QUOTED_ID || k == K::FQCN || k == K::LBRACKET || k == K::LPAREN || k == K::K_DO ||
       k == K::K_NEW || k == K::K_SELF || k == K::K_THIS ||
@@ -367,13 +367,13 @@ private:
       isBasicKind(k)
 
   static def unescapeChar(c: Char): Char {
-    select c {
-      case 'n': return '\n'
-      case 't': return '\t'
-      case 'b': return '\b'
-      case 'r': return '\r'
-      case 'f': return '\f'
-      else: return c // \\ \' \" \# and anything else map to themselves
+    c match {
+      case 'n' => return '\n'
+      case 't' => return '\t'
+      case 'b' => return '\b'
+      case 'r' => return '\r'
+      case 'f' => return '\f'
+      case _ => return c // \\ \' \" \# and anything else map to themselves
     }
   }
 
@@ -879,7 +879,7 @@ private:
     return false
   }
 
-  /** After the `{` of an arrow-less trailing lambda: `a, b =>`, the old arrow lexed as `=` `>`. */
+  /** After the `{` of an arrow-less trailing lambda: `a, b =>`, the old arrow. */
   def oldArrowLambdaHeadAhead(): Boolean {
     var i: Int = 1
     var k: Int = kind(i)
@@ -891,10 +891,7 @@ private:
       i += 1
       k = kind(i)
     }
-    if k != K::ASSIGN { return false }
-    val eq = peek(i)
-    val gt = peek(i + 1)
-    return gt.kind == K::GT && gt.beginLine == eq.endLine && gt.beginColumn == eq.endColumn + 1
+    return k == K::FATARROW
   }
 
   def addAssigned(i: Int, name: String): void {
@@ -929,9 +926,9 @@ private:
 
   def noteAssigned(target: AST.Expression): void {
     if !assignedScopes.isEmpty() {
-      select target {
-        case id is AST.Id: addAssigned(assignedScopes.size() - 1, id.name())
-        else:
+      target match {
+        case id: AST.Id => addAssigned(assignedScopes.size() - 1, id.name())
+        case _ =>
       }
     }
   }
@@ -976,7 +973,7 @@ private:
     } else if k == K::EOF {
       leaveSection()
       eols()
-    } else if k == K::RBRACE {
+    } else if k == K::RBRACE || k == K::K_CASE {
       leaveSection()
     } else {
       recordExpected4(K::SEMI, K::EOL, K::EOF, K::RBRACE)
@@ -1286,7 +1283,7 @@ private:
 
   // Words other forms read right after an expression.
   static def reservedAfterExpression(word: String): Boolean =
-    word == "when" || word == "requires" || word == "ensures" || word == "invariant" || word == "history" ||
+    word == "match" || word == "requires" || word == "ensures" || word == "invariant" || word == "history" ||
       word == "conforms" || word == "from" || word == "law" || word == "example" || word == "shape" || word == "is"
 
   /** Whether the next token is the word of a use such as `1s`. A word glued to a number is always one. */
@@ -2214,10 +2211,10 @@ private:
 
   static val RAW_TYPE_FOLLOW: Int[] = kinds([K::DOT, K::LBRACKET, K::RBRACKET, K::ASSIGN, K::RPAREN, K::LPAREN, K::COMMA, K::SEMI, K::GT,
     K::LBRACE, K::QUESTION, K::ID, K::EOL, K::EOF,
-    // What may follow a type here: `case o is Result.Ok:`,
-    // a `when` guard, `&&`/`||`, `->`, `}`, a vararg `...`, `?[`, and `|` in
+    // What may follow a type here: `case o: Result.Ok =>`,
+    // an `if` guard, `&&`/`||`, `->`, `}`, a vararg `...`, `?[`, and `|` in
     // `catch e: java.io.IOException | Other`.
-    K::COLON, K::K_WHEN, K::AND, K::OR, K::ARROW, K::RBRACE, K::ELLIPSIS, K::SAFE_INDEX, K::BAR])
+    K::COLON, K::K_IF, K::FATARROW, K::AND, K::OR, K::ARROW, K::RBRACE, K::ELLIPSIS, K::SAFE_INDEX, K::BAR])
 
   static def contains(ks: Int[], k: Int): Boolean {
     for var i: Int = 0; i < ks.length; i += 1 {
@@ -2427,9 +2424,9 @@ private:
    *  distinct, deliberately rejected shape (E0020) that this sugar must not trigger. */
   static def isVoidReturnType(ty: AST.TypeNode?): Boolean {
     if ty == null { return false }
-    select ty.desc() {
-      case pt is AST.PrimitiveType: return pt.kind() === AST::K_VOID()
-      else: return false
+    ty.desc() match {
+      case pt: AST.PrimitiveType => return pt.kind() === AST::K_VOID()
+      case _ => return false
     }
   }
 
@@ -2599,7 +2596,6 @@ private:
     if k == K::K_IF { return ifExpression() }
     if k == K::K_WHILE { return whileExpression() }
     if k == K::K_FOR { return forExpression() }
-    if k == K::K_SELECT { return selectExpression() }
     if k == K::LBRACE { return block() }
     if k == K::K_TRY { return tryExpression() }
     if k == K::K_THROW { return terminatedThrow() }
@@ -2766,7 +2762,13 @@ private:
   def expressionElement(): AST.Expression {
     enterSection()
     val e = assignable()
-    eosOrBlockEnd()
+    // As after any other `}` that ends a statement, nothing need separate a `match` from the next one.
+    if e is AST.MatchExpression && rawAt(pos - 1).kind == K::RBRACE && kind(1) != K::SEMI && kind(1) != K::EOL {
+      leaveSection()
+      eols()
+    } else {
+      eosOrBlockEnd()
+    }
     return e
   }
 
@@ -2810,37 +2812,6 @@ private:
     return new AST.IfExpression(p(t), e, b1, slot(b2))
   }
 
-  def casePattern(): AST.Pattern {
-    val pat = simplePattern()
-    if kind(1) == K::K_WHEN {
-      next()
-      val guard = logicalOr()
-      return new AST.GuardedPattern(pat.location(), pat, guard)
-    }
-    return pat
-  }
-
-  def simplePattern(): AST.Pattern {
-    val k = kind(1)
-    val structured = structuredPatternOpt(k)
-    if structured != null { return structured }
-    if isId(k) && kind(2) == K::K_WHEN {
-      val t = id()
-      return new AST.BindingPattern(p(t), c(t))
-    }
-    if k == K::RE_STRING {
-      val t = next()
-      val names = new ArrayList[String]()
-      if accept(K::LPAREN) {
-        names.add(c(id()))
-        while accept(K::COMMA) { names.add(c(id())) }
-        expect(K::RPAREN)
-      }
-      return new AST.RegexPattern(p(t), t.image.substring(3, t.image.length() - 1), names)
-    }
-    return new AST.ExpressionPattern(term())
-  }
-
   /** `Result.Ok(` : a dotted name ending in a capitalised segment, then `(`; a Java record pattern (#1932). */
   def dottedConstructorAhead(): Boolean {
     if kind(1) != K::ID { return false }
@@ -2851,12 +2822,60 @@ private:
     return segment.length() > 0 && JCharacter::isUpperCase(segment.charAt(0))
   }
 
-  /** The patterns select and destructuring share: `_`, `Name(...)` and `name is Type`; null when the next tokens are something else. */
-  def structuredPatternOpt(k: Int): AST.Pattern? {
-    if k == K::ID && image(1) == "_" {
-      val t = next()
-      return new AST.WildcardPattern(p(t))
+  /** One case's patterns: alternatives between `|`, then an `if` guard for all of them. */
+  def matchPatterns(): JList[AST.Pattern] {
+    val patterns = new ArrayList[AST.Pattern]()
+    patterns.add(matchPattern())
+    while accept(K::BAR) { eols(); patterns.add(matchPattern()) }
+    if accept(K::K_IF) {
+      eols()
+      val guard = logicalOr()
+      val index = patterns.size() - 1
+      val guarded = patterns.get(index)
+      patterns.set(index, new AST.GuardedPattern(guarded.location(), guarded, guard))
     }
+    return patterns
+  }
+
+  /** A name that binds: one that starts with a small letter. `RED` and `` `limit` `` are values to compare with. */
+  static def isBindingName(t: Token): Boolean = t.kind == K::ID && !JCharacter::isUpperCase(t.image.charAt(0))
+
+  def matchPattern(): AST.Pattern {
+    val nameOnly = kind(2) == K::FATARROW || kind(2) == K::K_IF || kind(2) == K::BAR
+    if nameOnly && isBindingName(peek(1)) && image(1) != "_" {
+      val t = id()
+      return new AST.BindingPattern(p(t), c(t))
+    }
+    // `case s is String`, the old type pattern: stop at `is`, where the hint for a case is given.
+    if isId(kind(1)) && kind(2) == K::K_IS {
+      next()
+      expect(K::FATARROW)
+    }
+    if kind(1) == K::RE_STRING {
+      val t = next()
+      val names = new ArrayList[String]()
+      if accept(K::LPAREN) {
+        names.add(c(id()))
+        while accept(K::COMMA) { names.add(c(id())) }
+        expect(K::RPAREN)
+      }
+      return new AST.RegexPattern(p(t), t.image.substring(3, t.image.length() - 1), names)
+    }
+    val structured = matchStructuredPatternOpt()
+    if structured != null { return structured }
+    // `|` separates alternatives here, so a value is an expression without one.
+    return new AST.ExpressionPattern(xor())
+  }
+
+  /** `_`, `Name(...)` and `name: Type`; null when the next tokens are something else. */
+  def matchStructuredPatternOpt(): AST.Pattern? {
+    val k = kind(1)
+    if isId(k) && kind(2) == K::COLON {
+      val t = id()
+      expect(K::COLON)
+      return new AST.TypePattern(p(t), c(t), typ())
+    }
+    if k == K::ID && image(1) == "_" { return new AST.WildcardPattern(p(next())) }
     if dottedConstructorAhead() {
       val t = next()
       val name = new StringBuilder(c(t))
@@ -2864,83 +2883,71 @@ private:
         next()
         name.append('.').append(c(next()))
       }
-      expect(K::LPAREN)
-      val bindings = destructuringBindings()
-      expect(K::RPAREN)
-      return new AST.DestructuringPattern(p(t), name.toString(), bindings)
+      return new AST.DestructuringPattern(p(t), name.toString(), componentPatterns())
     }
     if isId(k) && kind(2) == K::LPAREN {
       val t = id()
-      expect(K::LPAREN)
-      val bindings = destructuringBindings()
-      expect(K::RPAREN)
-      return new AST.DestructuringPattern(p(t), c(t), bindings)
-    }
-    if isId(k) && kind(2) == K::K_IS {
-      val t = id()
-      expect(K::K_IS)
-      return new AST.TypePattern(p(t), c(t), typ())
+      return new AST.DestructuringPattern(p(t), c(t), componentPatterns())
     }
     return null
   }
 
-  def destructuringFieldPattern(): AST.Pattern {
-    val k = kind(1)
-    val structured = structuredPatternOpt(k)
+  /** The `(...)` of a record pattern. */
+  def componentPatterns(): JList[AST.Pattern] {
+    expect(K::LPAREN)
+    val patterns = new ArrayList[AST.Pattern]()
+    if isId(kind(1)) {
+      patterns.add(componentPattern())
+      while accept(K::COMMA) { patterns.add(componentPattern()) }
+    }
+    expect(K::RPAREN)
+    return patterns
+  }
+
+  def componentPattern(): AST.Pattern {
+    val structured = matchStructuredPatternOpt()
     if structured != null { return structured }
     val t = expect(K::ID)
     return new AST.BindingPattern(p(t), c(t))
   }
 
-  static val NO_PATTERNS: JList[AST.Pattern] = Collections::emptyList[AST.Pattern]()
-
-  def destructuringBindings(): JList[AST.Pattern] {
-    if !isId(kind(1)) { return NO_PATTERNS }
-    val bs = new ArrayList[AST.Pattern]()
-    bs.add(destructuringFieldPattern())
-    while accept(K::COMMA) { bs.add(destructuringFieldPattern()) }
-    return bs
-  }
-
-  def selectExpression(): AST.SelectExpression {
-    val t1 = expect(K::K_SELECT)
-    val e1 = conditionTerm()
+  /** `match { case ... => ... }` after `subject`. A last `case _ =>` is what runs when no other case does. */
+  def matchExpression(subject: AST.Expression): AST.MatchExpression {
     eols()
+    val word = expect(K::ID)
     expect(K::LBRACE)
+    enterOperand()
     eols()
     val branches = new ArrayList[AST.Pair[java.util.List[AST.Pattern], AST.BlockExpression]]()
-    while la("case") {
-      val t2 = expect(K::K_CASE)
-      val patterns = new ArrayList[AST.Pattern]()
-      patterns.add(casePattern())
-      while accept(K::COMMA) { eols(); patterns.add(casePattern()) }
-      expect(K::COLON)
-      eols()
-      enterAssignScope()
-      val ss = blockElements()
-      branches.add(AST::pair(patterns, new AST.BlockExpression(p(t2), ss, leaveAssignScope())))
-      eols()
+    var otherwise: AST.BlockExpression? = null
+    if kind(1) != K::K_CASE {
+      recordExpected(K::K_CASE)
+      throw fail()
     }
-    eols()
-    var elseBlock: AST.BlockExpression? = null
-    if la("else") {
-      val t2 = expect(K::K_ELSE)
-      expect(K::COLON)
+    while kind(1) == K::K_CASE && otherwise == null {
+      val start = next()
+      val patterns = matchPatterns()
+      if rawAt(rawIndexSkippingEol(0)).kind == K::FATARROW { eols() }
+      expect(K::FATARROW)
       eols()
+      val any = patterns.size() == 1 && patterns.get(0) is AST.WildcardPattern
       enterAssignScope()
-      val ss = if blockElementFollows() { blockElements() } else { NO_ELEMENTS }
-      elseBlock = new AST.BlockExpression(p(t2), ss, leaveAssignScope())
+      val body = if any && !blockElementFollows() { NO_ELEMENTS } else { blockElements() }
+      eols()
+      val block = new AST.BlockExpression(p(start), body, leaveAssignScope())
+      if any && kind(1) != K::K_CASE { otherwise = block } else { branches.add(AST::pair(patterns, block)) }
     }
-    eols()
     expect(K::RBRACE)
-    return new AST.SelectExpression(p(t1), e1, branches, slot(elseBlock))
+    leaveCondition()
+    val at = if subject.location() == null { p(word) } else { subject.location() }
+    return new AST.MatchExpression(at, subject, branches, slot(otherwise))
   }
 
   def terminatedReturn(): AST.ReturnExpression {
     enterSection()
     val t = expect(K::K_RETURN)
     val k = kind(1)
-    val e: AST.Expression? = if k != K::EOL && k != K::EOF && !la(";") && !la("}") { term() } else { null }
+    val e: AST.Expression? = if k != K::EOL && k != K::EOF && !la(";") && !la("}") && k != K::K_CASE { term() } else { null }
     eosOrBlockEnd()
     return new AST.ReturnExpression(p(t), slot(e))
   }
@@ -3026,9 +3033,9 @@ private:
   def forInitializer(): AST.ForInitializer {
     val k = kind(1)
     if k == K::K_VAL || k == K::K_VAR {
-      select localVarDeclaration() {
-        case d is AST.LocalVariableDeclaration: return new AST.ForInitDeclaration(d)
-        else: throw fail() // a destructuring declaration is not a for initializer
+      localVarDeclaration() match {
+        case d: AST.LocalVariableDeclaration => return new AST.ForInitDeclaration(d)
+        case _ => throw fail() // a destructuring declaration is not a for initializer
       }
     }
     if k == K::SEMI { return new AST.ForInitEmpty(p(next())) }
@@ -3053,7 +3060,6 @@ private:
     if k == K::K_IF { return ifExpression() }
     if k == K::K_WHILE { return whileExpression() }
     if k == K::K_FOR { return forExpression() }
-    if k == K::K_SELECT { return selectExpression() }
     if k == K::LBRACE {
       // `{ [params] -> body }` as a value is a lambda (#3070).
       if looksLike(() -> { trailingLambdaHead() }) { return trailingLambda() }
@@ -3070,10 +3076,9 @@ private:
   }
 
   def assignable(): AST.Expression {
-    val a = pipeline()
+    val a = matchable()
     val k = kind(1)
-    // Two tokens on purpose: `x => y` must fail at the
-    // `=`, not after consuming it, for the old-arrow hint to see the `=>`. An assignment
+    // An assignment
     // commits only when what follows the operator can continue one (a value, or a newline
     // the `eols()` below swallows).
     if isAssignOp(k) && (kind(2) == K::EOL || isTermStart(kind(2))) {
@@ -3096,6 +3101,27 @@ private:
       if k == K::URSHIFTEQ { return new AST.LogicalRightShiftAssignment(loc, a, b) }
       throw fail() // unreachable: exhaustive over isAssignOp's kinds
     }
+    return a
+  }
+
+  /**
+   * `match {` after an expression. `match` is an ordinary name anywhere else. On a line of its
+   * own it continues the expression above only when a `case` follows: `match { x -> x }` there is
+   * a call.
+   */
+  def matchFollows(): Boolean {
+    if kind(1) == K::ID && image(1) == "match" && kind(2) == K::LBRACE { return true }
+    val i = rawIndexSkippingEol(0)
+    if i == pos || rawAt(i).kind != K::ID || rawAt(i).image != "match" || rawAt(i + 1).kind != K::LBRACE { return false }
+    var j: Int = i + 2
+    while rawAt(j).kind == K::EOL { j += 1 }
+    return rawAt(j).kind == K::K_CASE
+  }
+
+  /** An expression with any `match { ... }` after it; `match` binds looser than every operator but assignment. */
+  def matchable(): AST.Expression {
+    var a: AST.Expression = pipeline()
+    while matchFollows() { a = matchExpression(a) }
     return a
   }
 
@@ -3123,20 +3149,20 @@ private:
   static def one(e: AST.Expression): JList[AST.Expression] = Collections::singletonList(e)
 
   def pipeInto(loc: Location, value: AST.Expression, rhs: AST.Expression): AST.Expression {
-    select rhs {
-      case call is AST.UnqualifiedMethodCall:
+    rhs match {
+      case call: AST.UnqualifiedMethodCall =>
         return new AST.UnqualifiedMethodCall(loc, call.name(), prepend(call.argsList(), value), call.typeArgsList())
-      case id is AST.Id:
+      case id: AST.Id =>
         return new AST.UnqualifiedMethodCall(loc, id.name(), one(value), NO_TYPES)
-      case call is AST.MethodCall:
+      case call: AST.MethodCall =>
         return new AST.MethodCall(loc, call.target(), call.name(), prepend(call.argsList(), value), call.typeArgsList())
-      case s is AST.MemberSelection:
+      case s: AST.MemberSelection =>
         return new AST.MethodCall(loc, s.target(), s.name(), one(value), NO_TYPES)
-      case call is AST.StaticMethodCall:
+      case call: AST.StaticMethodCall =>
         return new AST.StaticMethodCall(loc, call.typeRef(), call.name(), prepend(call.argsList(), value), call.typeArgsList())
-      case s is AST.StaticMemberSelection:
+      case s: AST.StaticMemberSelection =>
         return new AST.StaticMethodCall(loc, s.typeRef(), s.name(), one(value), NO_TYPES)
-      else:
+      case _ =>
         throw fail() // a semantic check on the already-parsed rhs shape, not a token expectation
     }
   }

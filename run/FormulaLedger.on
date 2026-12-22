@@ -1,7 +1,7 @@
 // SpreadsheetEngine.on — a reactive spreadsheet with formula evaluation.
 // Exercises: records, ADT case-enum (CellValue/Formula) with sealed
 // exhaustiveness, extension methods on Int/Double/String, collection
-// pipelines (map/filter/fold/sortedBy/find/zip), select/type-pattern
+// pipelines (map/filter/fold/sortedBy/find/zip), match/type-pattern
 // matching, nullable types, closures, string interpolation, try/catch,
 // recursion, while and foreach (ranges and map k,v), generics.
 
@@ -77,23 +77,23 @@ enum CellValue {
   case ErrVal(msg: String)
   case EmptyVal
 public:
-  def display(): String = select this {
-    case n is NumVal:   n.v().fmt()
-    case t is TextVal:  t.text()
-    case e is ErrVal:   "#" + e.msg()
-    case x is EmptyVal: ""
+  def display(): String = this match {
+    case n: NumVal => n.v().fmt()
+    case t: TextVal => t.text()
+    case e: ErrVal => "#" + e.msg()
+    case x: EmptyVal => ""
   }
-  def numValue(): Double = select this {
-    case n is NumVal: n.v()
-    else: 0.0
+  def numValue(): Double = this match {
+    case n: NumVal => n.v()
+    case _ => 0.0
   }
-  def isError(): Boolean = select this {
-    case e is ErrVal: true
-    else: false
+  def isError(): Boolean = this match {
+    case e: ErrVal => true
+    case _ => false
   }
-  def isNum(): Boolean = select this {
-    case n is NumVal: true
-    else: false
+  def isNum(): Boolean = this match {
+    case n: NumVal => true
+    case _ => false
   }
 }
 
@@ -151,18 +151,18 @@ public:
   }
 
   def eval(f: Formula, visiting: List[String]): CellValue {
-    return select f {
-      case l is Lit:  new NumVal(l.value())
-      case t is Txt:  new TextVal(t.text())
-      case r is Ref:  evalRef(r.addr().label(), visiting)
-      case s is Sum: {
+    return f match {
+      case l: Lit => new NumVal(l.value())
+      case t: Txt => new TextVal(t.text())
+      case r: Ref => evalRef(r.addr().label(), visiting)
+      case s: Sum => {
         var total: Double = 0.0
         foreach ref: CellRef in s.refs() {
           total = total + evalRef(ref.label(), visiting).numValue()
         }
         return new NumVal(total)
       }
-      case a is Avg: {
+      case a: Avg => {
         var total: Double = 0.0
         var cnt: Int = 0
         foreach ref: CellRef in a.refs() {
@@ -172,7 +172,7 @@ public:
         if cnt == 0 { return new ErrVal("DIV/0") }
         return new NumVal(total / (cnt as Double))
       }
-      case m is Min2: {
+      case m: Min2 => {
         var best: Double? = null
         foreach ref: CellRef in m.refs() {
           val v: CellValue = evalRef(ref.label(), visiting)
@@ -185,7 +185,7 @@ public:
         if best == null { return new ErrVal("EMPTY") }
         return new NumVal(best as Double)
       }
-      case m is Max2: {
+      case m: Max2 => {
         var best: Double? = null
         foreach ref: CellRef in m.refs() {
           val v: CellValue = evalRef(ref.label(), visiting)
@@ -198,28 +198,28 @@ public:
         if best == null { return new ErrVal("EMPTY") }
         return new NumVal(best as Double)
       }
-      case a is Add: {
+      case a: Add => {
         val lv: CellValue = eval(a.left(), visiting)
         val rv: CellValue = eval(a.right(), visiting)
         if lv.isError() { return lv }
         if rv.isError() { return rv }
         return new NumVal(lv.numValue() + rv.numValue())
       }
-      case s is Sub: {
+      case s: Sub => {
         val lv: CellValue = eval(s.left(), visiting)
         val rv: CellValue = eval(s.right(), visiting)
         if lv.isError() { return lv }
         if rv.isError() { return rv }
         return new NumVal(lv.numValue() - rv.numValue())
       }
-      case m is Mul: {
+      case m: Mul => {
         val lv: CellValue = eval(m.left(), visiting)
         val rv: CellValue = eval(m.right(), visiting)
         if lv.isError() { return lv }
         if rv.isError() { return rv }
         return new NumVal(lv.numValue() * rv.numValue())
       }
-      case d is Div: {
+      case d: Div => {
         val lv: CellValue = eval(d.left(), visiting)
         val rv: CellValue = eval(d.right(), visiting)
         if lv.isError() { return lv }
@@ -227,7 +227,7 @@ public:
         if rv.numValue() == 0.0 { return new ErrVal("DIV/0") }
         return new NumVal(lv.numValue() / rv.numValue())
       }
-      case p is Pct: {
+      case p: Pct => {
         val vv: CellValue = eval(p.value(), visiting)
         val tv: CellValue = eval(p.total(), visiting)
         if vv.isError() { return vv }
@@ -235,7 +235,7 @@ public:
         if tv.numValue() == 0.0 { return new ErrVal("DIV/0") }
         return new NumVal((vv.numValue() / tv.numValue() * 100.0).round1())
       }
-      case i is IfGt: {
+      case i: IfGt => {
         val lv: CellValue = eval(i.left(), visiting)
         val rv: CellValue = eval(i.right(), visiting)
         if lv.isError() { return lv }

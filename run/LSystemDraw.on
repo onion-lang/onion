@@ -6,7 +6,7 @@
 // Exercises: ADT case-enum (Symbol: Forward/Move/TurnLeft/TurnRight/PushState/
 //   PopState/Grow); records (LSystemDef, BBox); classes with public/private
 //   sections and mutable state (Canvas, TurtleRenderer, LSystemExpander);
-//   generics (ArrayList[String], ArrayList[Object], Stack[String]); select /
+//   generics (ArrayList[String], ArrayList[Object], Stack[String]); match /
 //   type-pattern matching (is); extension String (rep, trimR); string
 //   interpolation; while / foreach; closures; nullable; static methods.
 
@@ -47,23 +47,23 @@ enum Symbol {
   case PopState       // ] — pop (x, y, heading) from stack
   case Grow(ch: Char) // any other char — non-terminal, rewritten but not drawn
 public:
-  static def fromChar(c: Char): Symbol = select c {
-    case 'F': new Forward()
-    case 'f': new Move()
-    case '+': new TurnLeft()
-    case '-': new TurnRight()
-    case '[': new PushState()
-    case ']': new PopState()
-    else:     new Grow(c)
+  static def fromChar(c: Char): Symbol = c match {
+    case 'F' => new Forward()
+    case 'f' => new Move()
+    case '+' => new TurnLeft()
+    case '-' => new TurnRight()
+    case '[' => new PushState()
+    case ']' => new PopState()
+    case _ => new Grow(c)
   }
-  def label(): String = select this {
-    case _f is Forward:   "Forward"
-    case _m is Move:      "Move"
-    case _l is TurnLeft:  "TurnLeft"
-    case _r is TurnRight: "TurnRight"
-    case _p is PushState: "Push"
-    case _q is PopState:  "Pop"
-    case g  is Grow:      "Grow(#{g.ch()})"
+  def label(): String = this match {
+    case _f: Forward => "Forward"
+    case _m: Move => "Move"
+    case _l: TurnLeft => "TurnLeft"
+    case _r: TurnRight => "TurnRight"
+    case _p: PushState => "Push"
+    case _q: PopState => "Pop"
+    case g: Grow => "Grow(#{g.ch()})"
   }
 }
 
@@ -188,8 +188,8 @@ public:
     var i: Int = 0
     while i < symbols.length() {
       val sym: Symbol = Symbol::fromChar(symbols.charAt(i))
-      select sym {
-        case _f is Forward: {
+      sym match {
+        case _f: Forward => {
           val rad: Double = _angle * pi() / 180.0
           val nx: Double = _x + _stepLen * JMath::cos(rad)
           val ny: Double = _y + _stepLen * JMath::sin(rad)
@@ -197,24 +197,24 @@ public:
           _x = nx
           _y = ny
         }
-        case _m is Move: {
+        case _m: Move => {
           val rad: Double = _angle * pi() / 180.0
           _x = _x + _stepLen * JMath::cos(rad)
           _y = _y + _stepLen * JMath::sin(rad)
         }
-        case _l is TurnLeft:  { _angle = _angle - _turnAngle }
-        case _r is TurnRight: { _angle = _angle + _turnAngle }
-        case _p is PushState: {
+        case _l: TurnLeft => { _angle = _angle - _turnAngle }
+        case _r: TurnRight => { _angle = _angle + _turnAngle }
+        case _p: PushState => {
           _stack.push("#{_x}|#{_y}|#{_angle}")
         }
-        case _q is PopState: {
+        case _q: PopState => {
           val saved: String = _stack.pop() as String
           val parts: ArrayList[String] = splitOn(saved, '|')
           _x     = JDouble::parseDouble(parts.get(0) as String)
           _y     = JDouble::parseDouble(parts.get(1) as String)
           _angle = JDouble::parseDouble(parts.get(2) as String)
         }
-        else: {}   // Grow — non-terminal, no drawing
+        case _ => {}   // Grow — non-terminal, no drawing
       }
       i++
     }

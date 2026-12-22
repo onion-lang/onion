@@ -2,7 +2,7 @@
 // Exercises: record (AvlNode, with nullable recursive fields and copy()),
 // ADT case-enum (Rotation), classes (AvlTree wrapping a nullable root),
 // extension methods on Int/String, collection pipelines (filter/map/fold),
-// select / type-pattern matching, nullable references (AvlNode?),
+// match / type-pattern matching, nullable references (AvlNode?),
 // recursion, string interpolation, foreach on List, while loop, try/catch.
 
 // ─────────────────────── AvlNode record (immutable) ─────────────────────────
@@ -35,12 +35,12 @@ enum Rotation {
   case RL   // right-left double rotation
   case None
 public:
-  def label(): String = select this {
-    case r is LL:   "LL (right-rotate)"
-    case r is RR:   "RR (left-rotate)"
-    case r is LR:   "LR (left-right)"
-    case r is RL:   "RL (right-left)"
-    case r is None: "none"
+  def label(): String = this match {
+    case r: LL => "LL (right-rotate)"
+    case r: RR => "RR (left-rotate)"
+    case r: LR => "LR (left-right)"
+    case r: RL => "RL (right-left)"
+    case r: None => "none"
   }
 
   static def of(node: AvlNode): Rotation {
@@ -75,18 +75,18 @@ def avlRotateLeft(n: AvlNode): AvlNode {
 
 def avlBalance(n: AvlNode): AvlNode {
   val rot: Rotation = Rotation::of(n)
-  select rot {
-    case r is LL:
+  rot match {
+    case r: LL =>
       return avlRotateRight(n)
-    case r is RR:
+    case r: RR =>
       return avlRotateLeft(n)
-    case r is LR:
+    case r: LR =>
       val newLeft: AvlNode = avlRotateLeft(n.left()!!)
       return avlRotateRight(n.withLeft(newLeft))
-    case r is RL:
+    case r: RL =>
       val newRight: AvlNode = avlRotateRight(n.right()!!)
       return avlRotateLeft(n.withRight(newRight))
-    else:
+    case _ =>
       return n
   }
 }

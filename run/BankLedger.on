@@ -2,7 +2,7 @@
 // Exercises: ADT enums with data, records with example/law, extension Int for
 // currency formatting, class inheritance, Map-backed registry, collection
 // pipelines (sortedBy/filter/map/fold/partition), foreach (k,v) on Map,
-// select type patterns with exhaustiveness, nullable types, string interpolation,
+// match type patterns with exhaustiveness, nullable types, string interpolation,
 // try/catch, closures, and while loop.
 
 import {
@@ -97,10 +97,10 @@ public:
   def printStatement(): void {
     IO::println("┌─ Account: #{id}  Balance: #{balance.currency()} ─┐")
     foreach tx: Tx in history {
-      val desc: String = select tx.kind() {
-        case d is Deposit:    "  CREDIT  +" + d.amount().currency() + "  " + tx.note()
-        case w is Withdrawal: "  DEBIT   -" + w.amount().currency() + "  " + tx.note()
-        case t is Transfer:
+      val desc: String = tx.kind() match {
+        case d: Deposit => "  CREDIT  +" + d.amount().currency() + "  " + tx.note()
+        case w: Withdrawal => "  DEBIT   -" + w.amount().currency() + "  " + tx.note()
+        case t: Transfer =>
           if t.outbound() {
             "  XFER →  " + t.counterparty() + "  " + t.amount().currency() + "  " + tx.note()
           } else {
@@ -203,10 +203,10 @@ def depositTotal(acc: Account): Int {
   val txs: List[Tx] = acc.getHistory()
   var total: Int = 0
   foreach tx: Tx in txs {
-    select tx.kind() {
-      case d is Deposit: total = total + d.amount()
-      case w is Withdrawal: total = total
-      case t is Transfer: total = total
+    tx.kind() match {
+      case d: Deposit => total = total + d.amount()
+      case w: Withdrawal => total = total
+      case t: Transfer => total = total
     }
   }
   return total
@@ -216,10 +216,10 @@ def withdrawalTotal(acc: Account): Int {
   val txs: List[Tx] = acc.getHistory()
   var total: Int = 0
   foreach tx: Tx in txs {
-    select tx.kind() {
-      case d is Deposit: total = total
-      case w is Withdrawal: total = total + w.amount()
-      case t is Transfer: if t.outbound() { total = total + t.amount() }
+    tx.kind() match {
+      case d: Deposit => total = total
+      case w: Withdrawal => total = total + w.amount()
+      case t: Transfer => if t.outbound() { total = total + t.amount() }
     }
   }
   return total

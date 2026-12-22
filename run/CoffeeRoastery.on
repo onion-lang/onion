@@ -16,25 +16,25 @@ enum RoastProfile {
   case Espresso(temp: Int, pressure: Float)
 
 public:
-  def name(): String = select this {
-    case r is Light:    "Light"
-    case r is Medium:   "Medium"
-    case r is Dark:     "Dark"
-    case r is Espresso: "Espresso"
+  def name(): String = this match {
+    case r: Light => "Light"
+    case r: Medium => "Medium"
+    case r: Dark => "Dark"
+    case r: Espresso => "Espresso"
   }
 
-  def tempC(): Int = select this {
-    case r is Light:    r.temp()
-    case r is Medium:   r.temp()
-    case r is Dark:     r.temp()
-    case r is Espresso: r.temp()
+  def tempC(): Int = this match {
+    case r: Light => r.temp()
+    case r: Medium => r.temp()
+    case r: Dark => r.temp()
+    case r: Espresso => r.temp()
   }
 
-  def shortDesc(): String = select this {
-    case r is Light:    "Light #{r.temp()}°C / #{r.minutes()}min"
-    case r is Medium:   "Medium #{r.temp()}°C / #{r.minutes()}min"
-    case r is Dark:     "Dark #{r.temp()}°C / #{r.minutes()}min"
-    case r is Espresso: "Espresso #{r.temp()}°C / #{r.pressure()}bar"
+  def shortDesc(): String = this match {
+    case r: Light => "Light #{r.temp()}°C / #{r.minutes()}min"
+    case r: Medium => "Medium #{r.temp()}°C / #{r.minutes()}min"
+    case r: Dark => "Dark #{r.temp()}°C / #{r.minutes()}min"
+    case r: Espresso => "Espresso #{r.temp()}°C / #{r.pressure()}bar"
   }
 }
 
@@ -55,11 +55,11 @@ public:
     else if defectsPer300g() > 5    { Grade::Standard }
     else                             { Grade::Premium }
 
-  def gradeLabel(): String = select grade() {
-    case Grade::Premium:    "★★★ Premium"
-    case Grade::Standard:   "★★  Standard"
-    case Grade::Commercial: "★   Commercial"
-    case Grade::Reject:     "    Reject"
+  def gradeLabel(): String = grade() match {
+    case Grade::Premium => "★★★ Premium"
+    case Grade::Standard => "★★  Standard"
+    case Grade::Commercial => "★   Commercial"
+    case Grade::Reject => "    Reject"
   }
 }
 
@@ -233,10 +233,10 @@ def main(): void {
   // ── Batch summaries with profile pattern matching ─────────────────────────
   IO::println("=== Batch Summaries ===")
   foreach b: RoastBatch in batches {
-    val extra = select b.profile() {
-      case p is Espresso: " [pressure=#{p.pressure()}bar]"
-      case p is Dark:     " [bold roast]"
-      else:               ""
+    val extra = b.profile() match {
+      case p: Espresso => " [pressure=#{p.pressure()}bar]"
+      case p: Dark => " [bold roast]"
+      case _ => ""
     }
     IO::println("  " + b.summary() + extra)
   }
@@ -251,11 +251,11 @@ def main(): void {
   foreach b: RoastBatch in batches {
     val price = inv.priceFor(b.profile().name())
     val rev   = b.revenueAt(price)
-    select b.profile() {
-      case p is Light:    lightRev = lightRev + rev
-      case p is Medium:   medRev   = medRev   + rev
-      case p is Dark:     darkRev  = darkRev  + rev
-      case p is Espresso: espRev   = espRev   + rev
+    b.profile() match {
+      case p: Light => lightRev = lightRev + rev
+      case p: Medium => medRev   = medRev   + rev
+      case p: Dark => darkRev  = darkRev  + rev
+      case p: Espresso => espRev   = espRev   + rev
     }
   }
   val totalRev = lightRev + medRev + darkRev + espRev

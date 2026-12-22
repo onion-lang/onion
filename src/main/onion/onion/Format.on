@@ -91,11 +91,11 @@ public:
     val lastTwo = abs % 100L
     var suffix = "th"
     if lastTwo < 11L || lastTwo > 13L {
-      select abs % 10L {
-        case 1L: suffix = "st"
-        case 2L: suffix = "nd"
-        case 3L: suffix = "rd"
-        else: suffix = "th"
+      abs % 10L match {
+        case 1L => suffix = "st"
+        case 2L => suffix = "nd"
+        case 3L => suffix = "rd"
+        case _ => suffix = "th"
       }
     }
     return n + suffix

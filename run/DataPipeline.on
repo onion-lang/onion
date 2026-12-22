@@ -8,7 +8,7 @@
 // fan-out, homogeneous enum, ADT case-enum (StageResult), records with
 // example clauses, extension methods (String / Double / Int), collection
 // pipelines (groupBy / filter / map / fold / sortedBy / find / partition),
-// foreach (k,v) in map, closures, nullable, select / is pattern matching,
+// foreach (k,v) in map, closures, nullable, match / is pattern matching,
 // string interpolation.
 //
 //   onion DataPipeline.on
@@ -53,11 +53,11 @@ record RegionStats(
     val s = new RegionStats(Region::APAC, 5, 250.0, 50.0, 120.0, "Widget")
     return s.count() > 0 && s.total() >= s.avg()
   }
-  def label(): String = select region {
-    case Region::APAC:  "APAC"
-    case Region::EMEA:  "EMEA"
-    case Region::AMER:  "AMER"
-    case Region::LATAM: "LATAM"
+  def label(): String = region match {
+    case Region::APAC => "APAC"
+    case Region::EMEA => "EMEA"
+    case Region::AMER => "AMER"
+    case Region::LATAM => "LATAM"
   }
 }
 
@@ -128,8 +128,8 @@ def generateSales(region: Region, n: Int, seed: Long): List[Sale] {
 // ── async extract stage ────────────────────────────────────────────────────────
 
 def extractRegion(region: Region): Future[StageResult] = Future::async {
-  val seed: Long  = select region { case Region::APAC: 42L; case Region::EMEA: 137L; case Region::AMER: 99L; case Region::LATAM: 7L }
-  val count: Int  = select region { case Region::APAC: 45;  case Region::EMEA: 60;  case Region::AMER: 50;  case Region::LATAM: 35 }
+  val seed: Long  = region match { case Region::APAC => 42L; case Region::EMEA => 137L; case Region::AMER => 99L; case Region::LATAM => 7L }
+  val count: Int  = region match { case Region::APAC => 45;  case Region::EMEA => 60;  case Region::AMER => 50;  case Region::LATAM => 35 }
   val t0: Long = Timing::nanos()
   val sales: List[Sale] = generateSales(region, count, seed)
   val took: Long = (Timing::nanos() - t0) / 1000000L
@@ -139,10 +139,10 @@ def extractRegion(region: Region): Future[StageResult] = Future::async {
 
 // ── transform: filter by tier ────────────────────────────────────────────────
 
-def isPremiumOrAbove(t: ProductTier): Boolean = select t {
-  case ProductTier::PREMIUM:    true
-  case ProductTier::ENTERPRISE: true
-  else: false
+def isPremiumOrAbove(t: ProductTier): Boolean = t match {
+  case ProductTier::PREMIUM => true
+  case ProductTier::ENTERPRISE => true
+  case _ => false
 }
 
 def computeStats(region: Region, sales: List[Sale]): RegionStats {
@@ -170,12 +170,12 @@ def computeStats(region: Region, sales: List[Sale]): RegionStats {
 // ── per-region processing (async) ─────────────────────────────────────────────
 
 def processResult(r: StageResult): Future[RegionStats?] = Future::async {
-  select r {
-    case ok is Ok:
+  r match {
+    case ok: Ok =>
       val premSales: List[Sale] = (ok.sales() as List[Sale])
         .filter { s -> isPremiumOrAbove((s as Sale).tier()) } as List[Sale]
       computeStats(ok.region(), premSales) as RegionStats?
-    case e is Err:
+    case e: Err =>
       IO::println("  [WARN] region #{e.region()} extraction failed: #{e.reason()}")
       null
   }
@@ -200,11 +200,11 @@ def buildSummary(stats: List[RegionStats]): BatchSummary {
 
 // ── tier distribution helper ──────────────────────────────────────────────────
 
-def tierLabel(t: ProductTier): String = select t {
-  case ProductTier::BUDGET:     "Budget"
-  case ProductTier::STANDARD:   "Standard"
-  case ProductTier::PREMIUM:    "Premium"
-  case ProductTier::ENTERPRISE: "Enterprise"
+def tierLabel(t: ProductTier): String = t match {
+  case ProductTier::BUDGET => "Budget"
+  case ProductTier::STANDARD => "Standard"
+  case ProductTier::PREMIUM => "Premium"
+  case ProductTier::ENTERPRISE => "Enterprise"
 }
 
 // ── main pipeline ─────────────────────────────────────────────────────────────

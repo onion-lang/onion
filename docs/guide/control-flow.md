@@ -167,40 +167,40 @@ foreach (key, value) in ["a=1", "b=2"].map { s -> s.split("=") } { println(key) 
 
 ## Pattern Matching
 
-### Select Statement
+### Match
 
 Switch-style pattern matching with multiple values per case:
 
 ```onion
 val day: Int = 3
 
-select day {
-  case 1:
+day match {
+  case 1 =>
     println("Monday")
-  case 2:
+  case 2 =>
     println("Tuesday")
-  case 3:
+  case 3 =>
     println("Wednesday")
-  case 4:
+  case 4 =>
     println("Thursday")
-  case 5:
+  case 5 =>
     println("Friday")
-  case 6, 7:
+  case 6 | 7 =>
     println("Weekend")
-  else:
+  case _ =>
     println("Invalid day")
 }
 ```
 
-Select can also produce a value:
+`match` can also produce a value:
 
 ```onion
-val grade: String = select score {
-  case 90, 91, 92, 93, 94, 95, 96, 97, 98, 99, 100:
+val grade: String = score match {
+  case 90 | 91 | 92 | 93 | 94 | 95 | 96 | 97 | 98 | 99 | 100 =>
     "A"
-  case 80, 81, 82, 83, 84, 85, 86, 87, 88, 89:
+  case 80 | 81 | 82 | 83 | 84 | 85 | 86 | 87 | 88 | 89 =>
     "B"
-  else:
+  case _ =>
     "F"
 }
 ```
@@ -212,32 +212,32 @@ Group multiple values in a single case:
 ```onion
 val num: Int = (Math::random() * 10) as Int
 
-select num {
-  case 0, 1, 2, 3:
+num match {
+  case 0 | 1 | 2 | 3 =>
     println("Low")
-  case 4, 5, 6:
+  case 4 | 5 | 6 =>
     println("Medium")
-  case 7, 8, 9:
+  case 7 | 8 | 9 =>
     println("High")
-  else:
+  case _ =>
     println("Other")
 }
 ```
 
-### Select with Expressions
+### Match with Expressions
 
 ```onion
 val score: Int = 85
 var grade: String = null
 
-select score {
-  case 90, 91, 92, 93, 94, 95, 96, 97, 98, 99, 100:
+score match {
+  case 90 | 91 | 92 | 93 | 94 | 95 | 96 | 97 | 98 | 99 | 100 =>
     grade = "A"
-  case 80, 81, 82, 83, 84, 85, 86, 87, 88, 89:
+  case 80 | 81 | 82 | 83 | 84 | 85 | 86 | 87 | 88 | 89 =>
     grade = "B"
-  case 70, 71, 72, 73, 74, 75, 76, 77, 78, 79:
+  case 70 | 71 | 72 | 73 | 74 | 75 | 76 | 77 | 78 | 79 =>
     grade = "C"
-  else:
+  case _ =>
     grade = "F"
 }
 
@@ -246,28 +246,28 @@ println("Grade: " + grade)
 
 ### Type Patterns, Destructuring and Guards
 
-`select` also matches on types and record structure. A type pattern
+`match` also matches on types and record structure. A type pattern
 binds a new name with the narrowed type in its branch:
 
 ```onion
-select o {
-  case s is String:  println("string of length " + s.length())
-  case i is Integer: println("int " + i)
-  else:              println("something else")
+o match {
+  case s: String => println("string of length " + s.length())
+  case i: Integer => println("int " + i)
+  case _ => println("something else")
 }
 ```
 
-Records destructure positionally (`_` ignores a component), and `when`
+Records destructure positionally (`_` ignores a component), and `if`
 adds a guard to any pattern:
 
 ```onion
 record Circle(r: Int) conforms Shape
 record Rect(w: Int, h: Int) conforms Shape
 
-select shape {
-  case Circle(r) when r > 10: println("big circle")
-  case Circle(r):             println("circle " + r)
-  case Rect(w, _):            println("rect of width " + w)
+shape match {
+  case Circle(r) if r > 10 => println("big circle")
+  case Circle(r) => println("circle " + r)
+  case Rect(w, _) => println("rect of width " + w)
 }
 ```
 
@@ -280,23 +280,23 @@ record Num(v: Int) conforms E
 record Add(l: E, r: E) conforms E
 record Wrap(x: Object)
 
-select e {
-  case Add(l, n is Num): println("added " + n.v())  // n is a Num here
-  case Add(l, r):        println("added something else")
-  case n is Num:         println("just " + n.v())
+e match {
+  case Add(l, n: Num) => println("added " + n.v())  // n is a Num here
+  case Add(l, r) => println("added something else")
+  case n: Num => println("just " + n.v())
 }
 
 // Works for a component whose declared type is not a record, which a
 // nested constructor pattern cannot express:
-select w {
-  case Wrap(s is String): println(s.toUpperCase())
-  case Wrap(o):           println("not a string")
+w match {
+  case Wrap(s: String) => println(s.toUpperCase())
+  case Wrap(o) => println("not a string")
 }
 ```
 
 When the matched value's type is a `sealed` interface, the compiler
-checks exhaustiveness (E0042) and lists any uncovered subtypes — an
-`else` branch is unnecessary once every case is handled.
+checks exhaustiveness (E0042) and lists any uncovered subtypes — a
+`case _` is unnecessary once every case is handled.
 
 ### Matching Nested Java Types
 
@@ -306,17 +306,17 @@ library's own sum types are matched by case: `onion.Result` (`Ok`/`Err`),
 `onion.Outcome` (`Ok`/`Bad`) and `onion.Option` (`Some`/`None`):
 
 ```onion
-def describe(r: Result[Int, String]): String = select r {
-  case o is Result.Ok:  "ok " + (o.value() + 1)    // o: Result.Ok[Int, String]
-  case e is Result.Err: "failed: " + e.error()
+def describe(r: Result[Int, String]): String = r match {
+  case o: Result.Ok => "ok " + (o.value() + 1)    // o: Result.Ok[Int, String]
+  case e: Result.Err => "failed: " + e.error()
 }
 ```
 
 The binding recovers the scrutinee's type arguments, just as it does for an
 Onion `enum`, so `o.value()` is an `Int` and `e.error()` a `String`. The three
 interfaces are `sealed` Java interfaces, and the exhaustiveness check reads a
-Java class's `permits` list too: leave out `Result.Err` above and the select is
-E0042, with no `else` needed once both cases are there. The same holds for a
+Java class's `permits` list too: leave out `Result.Err` above and the match is
+E0042, with no `case _` needed once both cases are there. The same holds for a
 sealed hierarchy in a jar of your own.
 
 A nested class can also be imported by its dotted name, with or without an
@@ -346,12 +346,12 @@ and binds its capture groups as `String` locals. Guards can use the bound
 groups:
 
 ```onion
-select request {
-  case re"GET (\S+) HTTP/(\S+)" (path, ver): handleGet(path, ver)
-  case re"POST (\S+)" (path):                handlePost(path)
-  case re"(\d+)-(\d+)" (lo, hi) when Integer::parseInt(lo) < 20: low(lo, hi)
-  case re"PING":                             pong()   // exact-match test
-  else:                                      bad()
+request match {
+  case re"GET (\S+) HTTP/(\S+)" (path, ver) => handleGet(path, ver)
+  case re"POST (\S+)" (path) => handlePost(path)
+  case re"(\d+)-(\d+)" (lo, hi) if Integer::parseInt(lo) < 20 => low(lo, hi)
+  case re"PING" => pong()   // exact-match test
+  case _ => bad()
 }
 ```
 

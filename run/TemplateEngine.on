@@ -87,11 +87,11 @@ def lex(source: String): List[Token] {
 // ── Built-in filters ───────────────────────────────────────────────────
 def applyFilter(value: String, filter: String?): String {
   if filter == null { return value }
-  select filter {
-    case "upper":   return value.toUpperCase()
-    case "lower":   return value.toLowerCase()
-    case "length":  return "" + value.length()
-    case "title": {
+  filter match {
+    case "upper" => return value.toUpperCase()
+    case "lower" => return value.toLowerCase()
+    case "length" => return "" + value.length()
+    case "title" => {
       val words2: List[String] = value.words()
       val out: JBuilder = new JBuilder()
       var first: Boolean = true
@@ -105,13 +105,13 @@ def applyFilter(value: String, filter: String?): String {
       }
       return out.toString()
     }
-    case "trim":    return value.trimmed()
-    case "reverse": {
+    case "trim" => return value.trimmed()
+    case "reverse" => {
       val sb: JBuilder = new JBuilder(value)
       return sb.reverse().toString()
     }
-    case "quote":   return "\"" + value + "\""
-    else: return value
+    case "quote" => return "\"" + value + "\""
+    case _ => return value
   }
 }
 
@@ -132,14 +132,14 @@ public:
     val tokens: List[Token] = lex(source)
     val buf: JBuilder = new JBuilder()
     foreach tok: Token in tokens {
-      select tok {
-        case lit is Literal:
+      tok match {
+        case lit: Literal =>
           buf.append(lit.text())
-        case v is Variable:
+        case v: Variable =>
           val raw: String? = context[v.name()]
           val resolved: String = if raw != null { raw } else { "" }
           buf.append(applyFilter(resolved, v.filter()))
-        case c is Comment: { }
+        case c: Comment => { }
       }
     }
     return buf.toString()

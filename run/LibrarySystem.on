@@ -2,7 +2,7 @@
 // Exercises: extension methods on String/Int/Double, homogeneous enums with
 // methods, records with inline methods, interface + class conformance, classes
 // with mutable typed fields, collection pipelines (filter/map/fold/groupBy/
-// sortedBy/find/partition/zip/any/count/distinct), select, type-pattern select,
+// sortedBy/find/partition/zip/any/count/distinct), match, type-pattern match,
 // nullable types, closures, string interpolation, try/catch, recursion,
 // foreach (item and k,v), while, indexOf/set for in-place mutation.
 
@@ -50,22 +50,22 @@ extension Double {
 enum Genre {
   FICTION, NON_FICTION, SCIENCE, HISTORY, BIOGRAPHY, TECHNOLOGY, MYSTERY, POETRY
 public:
-  def label(): String = select this {
-    case Genre::FICTION:     "Fiction"
-    case Genre::NON_FICTION: "Non-Fiction"
-    case Genre::SCIENCE:     "Science"
-    case Genre::HISTORY:     "History"
-    case Genre::BIOGRAPHY:   "Biography"
-    case Genre::TECHNOLOGY:  "Technology"
-    case Genre::MYSTERY:     "Mystery"
-    case Genre::POETRY:      "Poetry"
-    else:                    "Other"
+  def label(): String = this match {
+    case Genre::FICTION => "Fiction"
+    case Genre::NON_FICTION => "Non-Fiction"
+    case Genre::SCIENCE => "Science"
+    case Genre::HISTORY => "History"
+    case Genre::BIOGRAPHY => "Biography"
+    case Genre::TECHNOLOGY => "Technology"
+    case Genre::MYSTERY => "Mystery"
+    case Genre::POETRY => "Poetry"
+    case _ => "Other"
   }
-  def section(): String = select this {
-    case Genre::FICTION:  "A"
-    case Genre::MYSTERY:  "A"
-    case Genre::POETRY:   "A"
-    else:                 "B"
+  def section(): String = this match {
+    case Genre::FICTION => "A"
+    case Genre::MYSTERY => "A"
+    case Genre::POETRY => "A"
+    case _ => "B"
   }
 }
 
@@ -74,15 +74,15 @@ public:
 enum MemberStatus {
   ACTIVE, SUSPENDED, EXPIRED
 public:
-  def label(): String = select this {
-    case MemberStatus::ACTIVE:    "Active"
-    case MemberStatus::SUSPENDED: "Suspended"
-    case MemberStatus::EXPIRED:   "Expired"
-    else:                         "Unknown"
+  def label(): String = this match {
+    case MemberStatus::ACTIVE => "Active"
+    case MemberStatus::SUSPENDED => "Suspended"
+    case MemberStatus::EXPIRED => "Expired"
+    case _ => "Unknown"
   }
-  def canBorrow(): Boolean = select this {
-    case MemberStatus::ACTIVE: true
-    else:                      false
+  def canBorrow(): Boolean = this match {
+    case MemberStatus::ACTIVE => true
+    case _ => false
   }
 }
 
@@ -91,16 +91,16 @@ public:
 enum LoanStatus {
   ACTIVE, RETURNED, OVERDUE
 public:
-  def label(): String = select this {
-    case LoanStatus::ACTIVE:   "Active"
-    case LoanStatus::RETURNED: "Returned"
-    case LoanStatus::OVERDUE:  "Overdue"
-    else:                      "Unknown"
+  def label(): String = this match {
+    case LoanStatus::ACTIVE => "Active"
+    case LoanStatus::RETURNED => "Returned"
+    case LoanStatus::OVERDUE => "Overdue"
+    case _ => "Unknown"
   }
-  def isClosed(): Boolean = select this {
-    case LoanStatus::RETURNED: true
-    case LoanStatus::OVERDUE:  true
-    else:                      false
+  def isClosed(): Boolean = this match {
+    case LoanStatus::RETURNED => true
+    case LoanStatus::OVERDUE => true
+    case _ => false
   }
 }
 

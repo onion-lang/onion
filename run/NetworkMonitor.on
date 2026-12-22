@@ -2,7 +2,7 @@
 // Exercises: record from re"...", ADT enum (Alert), data-carrying enum (Method),
 // plain enum (AlertLevel), record with body methods (PathStats), extension
 // methods (Int, String), collection pipelines (groupBy/sortedBy/filter/map/
-// count/any/partition/find), do[List] comprehension, regex select patterns,
+// count/any/partition/find), do[List] comprehension, regex match patterns,
 // foreach over map (k, v), closures, string interpolation, try/catch, recursion,
 // nullable, while loop.
 import { java.util.* }
@@ -42,17 +42,17 @@ extension String {
     return s
   }
   def pathCategory(): String {
-    return select this {
-      case re"/(api|v\d+)/(.+)" (_, sub): "api/#{sub.split("/")[0]}"
-      case re"/static/(.+)"     (_):       "static"
-      case re"/health.*":                  "health"
-      case re"/metrics.*":                 "metrics"
-      else:                                "other"
+    return this match {
+      case re"/(api|v\d+)/(.+)" (_, sub) => "api/#{sub.split("/")[0]}"
+      case re"/static/(.+)"     (_) => "static"
+      case re"/health.*" => "health"
+      case re"/metrics.*" => "metrics"
+      case _ => "other"
     }
   }
-  def isApiPath(): Boolean = select this {
-    case re"/(api|v\d+)/.*": true
-    else:                    false
+  def isApiPath(): Boolean = this match {
+    case re"/(api|v\d+)/.*" => true
+    case _ => false
   }
 }
 
@@ -87,17 +87,17 @@ public:
 
 enum AlertLevel { INFO, WARN, CRITICAL
 public:
-  def tag(): String = select this {
-    case AlertLevel::INFO:     "INFO"
-    case AlertLevel::WARN:     "WARN"
-    case AlertLevel::CRITICAL: "CRIT"
-    else:                      "???"
+  def tag(): String = this match {
+    case AlertLevel::INFO => "INFO"
+    case AlertLevel::WARN => "WARN"
+    case AlertLevel::CRITICAL => "CRIT"
+    case _ => "???"
   }
-  def symbol(): String = select this {
-    case AlertLevel::INFO:     "ℹ"
-    case AlertLevel::WARN:     "⚠"
-    case AlertLevel::CRITICAL: "✖"
-    else:                      "?"
+  def symbol(): String = this match {
+    case AlertLevel::INFO => "ℹ"
+    case AlertLevel::WARN => "⚠"
+    case AlertLevel::CRITICAL => "✖"
+    case _ => "?"
   }
 }
 
@@ -109,17 +109,17 @@ enum Alert {
   case SuspiciousIp(ip: String, count: Int, threshold: Int)
   case QuotaExceeded(ip: String, requests: Int, quota: Int)
 public:
-  def level(): AlertLevel = select this {
-    case a is HighErrorRate: if a.errPct() > a.limit() * 2 { AlertLevel::CRITICAL } else { AlertLevel::WARN }
-    case a is SlowEndpoint:  if a.avgMs() > a.limitMs() * 3 { AlertLevel::CRITICAL } else { AlertLevel::WARN }
-    case a is SuspiciousIp:  AlertLevel::WARN
-    case a is QuotaExceeded: AlertLevel::CRITICAL
+  def level(): AlertLevel = this match {
+    case a: HighErrorRate => if a.errPct() > a.limit() * 2 { AlertLevel::CRITICAL } else { AlertLevel::WARN }
+    case a: SlowEndpoint => if a.avgMs() > a.limitMs() * 3 { AlertLevel::CRITICAL } else { AlertLevel::WARN }
+    case a: SuspiciousIp => AlertLevel::WARN
+    case a: QuotaExceeded => AlertLevel::CRITICAL
   }
-  def message(): String = select this {
-    case a is HighErrorRate: "Error rate #{a.errPct()}% on #{a.path()} (limit #{a.limit()}%)"
-    case a is SlowEndpoint:  "Avg latency #{a.avgMs().fmtMs()} on #{a.path()} (limit #{a.limitMs().fmtMs()})"
-    case a is SuspiciousIp:  "Unusual traffic from #{a.ip()}: #{a.count()} reqs (threshold #{a.threshold()})"
-    case a is QuotaExceeded: "Quota exceeded for #{a.ip()}: #{a.requests()} reqs (quota #{a.quota()})"
+  def message(): String = this match {
+    case a: HighErrorRate => "Error rate #{a.errPct()}% on #{a.path()} (limit #{a.limit()}%)"
+    case a: SlowEndpoint => "Avg latency #{a.avgMs().fmtMs()} on #{a.path()} (limit #{a.limitMs().fmtMs()})"
+    case a: SuspiciousIp => "Unusual traffic from #{a.ip()}: #{a.count()} reqs (threshold #{a.threshold()})"
+    case a: QuotaExceeded => "Quota exceeded for #{a.ip()}: #{a.requests()} reqs (quota #{a.quota()})"
   }
 }
 

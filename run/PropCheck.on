@@ -3,7 +3,7 @@
 // Exercises: class with mutable state (LCG RNG), records with methods,
 // ADT case-enums, extension methods (Int, String), closures as properties,
 // collection pipelines (map/filter/sortedBy/fold/any/find/count/groupBy),
-// while/for/foreach, select + type patterns, string interpolation, nullable,
+// while/for/foreach, match + type patterns, string interpolation, nullable,
 // recursion (integer shrinking).
 
 // ─── Extension helpers ────────────────────────────────────────────────────────
@@ -94,14 +94,14 @@ record TestResult(
 public:
   def isPass(): Boolean = status() is Pass
   def summary(): String {
-    return select status() {
-      case p is Pass:
+    return status() match {
+      case p: Pass =>
         "PASS  #{name().pad(40)} #{passed().padLeft(4)} / #{runs().padLeft(4)} ran"
-      case f is Fail:
+      case f: Fail =>
         val ex:  String = f.counterexample()
         val shx: String = f.shrunkEx() ?: ex
         "FAIL  #{name().pad(40)} example=#{ex}  shrunk=#{shx}"
-      case d is Discard:
+      case d: Discard =>
         "SKIP  #{name().pad(40)} (all discarded)"
     }
   }

@@ -3,7 +3,7 @@
 // records (Customer, Transaction), interface (Reportable), class with state
 // (Account, LoyaltyEngine), generics, collection pipelines
 // (map/filter/groupBy/sortedBy/fold/partition/find/distinct/reduce),
-// select/pattern matching on ADT cases, nullable, string interpolation,
+// match/pattern matching on ADT cases, nullable, string interpolation,
 // closures, extension methods on Double/Int, try/catch, recursion,
 // while loop, foreach over ranges and maps (k,v).
 
@@ -12,39 +12,39 @@
 enum Tier {
   BRONZE, SILVER, GOLD, PLATINUM
 public:
-  def label(): String = select this {
-    case Tier::BRONZE:   "Bronze"
-    case Tier::SILVER:   "Silver"
-    case Tier::GOLD:     "Gold"
-    case Tier::PLATINUM: "Platinum"
-    else: "?"
+  def label(): String = this match {
+    case Tier::BRONZE => "Bronze"
+    case Tier::SILVER => "Silver"
+    case Tier::GOLD => "Gold"
+    case Tier::PLATINUM => "Platinum"
+    case _ => "?"
   }
-  def multiplier(): Double = select this {
-    case Tier::BRONZE:   1.0
-    case Tier::SILVER:   1.5
-    case Tier::GOLD:     2.0
-    case Tier::PLATINUM: 3.0
-    else: 1.0
+  def multiplier(): Double = this match {
+    case Tier::BRONZE => 1.0
+    case Tier::SILVER => 1.5
+    case Tier::GOLD => 2.0
+    case Tier::PLATINUM => 3.0
+    case _ => 1.0
   }
-  def minPoints(): Int = select this {
-    case Tier::BRONZE:    0
-    case Tier::SILVER:  500
-    case Tier::GOLD:   2000
-    case Tier::PLATINUM: 5000
-    else: 0
+  def minPoints(): Int = this match {
+    case Tier::BRONZE => 0
+    case Tier::SILVER => 500
+    case Tier::GOLD => 2000
+    case Tier::PLATINUM => 5000
+    case _ => 0
   }
-  def next(): Tier? = select this {
-    case Tier::BRONZE:   Tier::SILVER
-    case Tier::SILVER:   Tier::GOLD
-    case Tier::GOLD:     Tier::PLATINUM
-    else:                null
+  def next(): Tier? = this match {
+    case Tier::BRONZE => Tier::SILVER
+    case Tier::SILVER => Tier::GOLD
+    case Tier::GOLD => Tier::PLATINUM
+    case _ => null
   }
-  def badge(): String = select this {
-    case Tier::BRONZE:   "🥉"
-    case Tier::SILVER:   "🥈"
-    case Tier::GOLD:     "🥇"
-    case Tier::PLATINUM: "💎"
-    else: "?"
+  def badge(): String = this match {
+    case Tier::BRONZE => "🥉"
+    case Tier::SILVER => "🥈"
+    case Tier::GOLD => "🥇"
+    case Tier::PLATINUM => "💎"
+    case _ => "?"
   }
 }
 
@@ -75,10 +75,10 @@ enum LoyaltyEvent {
   case Redeem(points: Int)
   case Bonus(points: Int)
 public:
-  def description(): String = select this {
-    case e is Purchase: "Purchase $#{String::format("%.2f", e.amount())}"
-    case e is Redeem:   "Redeem #{e.points().commaSep()} pts"
-    case e is Bonus:    "Bonus +#{e.points().commaSep()} pts"
+  def description(): String = this match {
+    case e: Purchase => "Purchase $#{String::format("%.2f", e.amount())}"
+    case e: Redeem => "Redeem #{e.points().commaSep()} pts"
+    case e: Bonus => "Bonus +#{e.points().commaSep()} pts"
   }
 }
 
@@ -128,19 +128,19 @@ public:
 
   def process(event: LoyaltyEvent): void {
     var delta: Int = 0
-    select event {
-      case e is Purchase: {
+    event match {
+      case e: Purchase => {
         delta  = (e.amount() * tier.multiplier()).rounded()
         points = points + delta
       }
-      case e is Redeem: {
+      case e: Redeem => {
         if e.points() > points {
           throw new RuntimeException("Insufficient points: have #{points}, need #{e.points()}")
         }
         delta  = 0 - e.points()
         points = points + delta
       }
-      case e is Bonus: {
+      case e: Bonus => {
         delta  = e.points()
         points = points + delta
       }
@@ -159,9 +159,9 @@ public:
   def totalSpend(): Double {
     var total: Double = 0.0
     foreach tx: Transaction in history {
-      select tx.event() {
-        case e is Purchase: { total = total + e.amount() }
-        else: {}
+      tx.event() match {
+        case e: Purchase => { total = total + e.amount() }
+        case _ => {}
       }
     }
     return total

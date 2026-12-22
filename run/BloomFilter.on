@@ -108,16 +108,16 @@ public:
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
 def isPossiblyPresent(r: ProbeResult): Boolean =
-  select r {
-    case x is PossiblyPresent: true
-    else: false
+  r match {
+    case x: PossiblyPresent => true
+    case _ => false
   }
 
 def checkLabel(r: CheckResult): String =
-  select r.result() {
-    case x is PossiblyPresent:
+  r.result() match {
+    case x: PossiblyPresent =>
       if r.inSet() { "  ✓ TP #{r.word()}" } else { "  ! FP #{r.word()}" }
-    case x is DefinitelyAbsent:
+    case x: DefinitelyAbsent =>
       if r.inSet() { "  ✗ FN #{r.word()} (impossible in Bloom)" } else { "  - TN #{r.word()}" }
   }
 

@@ -2,7 +2,7 @@
 // Exercises: ADT case-enum (TransactionKind), homogeneous enum (Month),
 // records with methods (Transaction, Category, MonthSummary), class with
 // ArrayList (Account), collection pipelines (groupBy/sortedBy/filter/map/
-// fold/partition/reverse/take/distinct), select with type patterns,
+// fold/partition/reverse/take/distinct), match with type patterns,
 // string interpolation, foreach on map (k,v), nullable map lookup,
 // tail-recursive compound-interest helper, range-based foreach.
 
@@ -14,35 +14,35 @@ enum Month {
   Jan, Feb, Mar, Apr, May, Jun,
   Jul, Aug, Sep, Oct, Nov, Dec
 public:
-  def label(): String = select this {
-    case Month::Jan: "January"
-    case Month::Feb: "February"
-    case Month::Mar: "March"
-    case Month::Apr: "April"
-    case Month::May: "May"
-    case Month::Jun: "June"
-    case Month::Jul: "July"
-    case Month::Aug: "August"
-    case Month::Sep: "September"
-    case Month::Oct: "October"
-    case Month::Nov: "November"
-    case Month::Dec: "December"
-    else: "Unknown"
+  def label(): String = this match {
+    case Month::Jan => "January"
+    case Month::Feb => "February"
+    case Month::Mar => "March"
+    case Month::Apr => "April"
+    case Month::May => "May"
+    case Month::Jun => "June"
+    case Month::Jul => "July"
+    case Month::Aug => "August"
+    case Month::Sep => "September"
+    case Month::Oct => "October"
+    case Month::Nov => "November"
+    case Month::Dec => "December"
+    case _ => "Unknown"
   }
-  def quarter(): Int = select this {
-    case Month::Jan: 1
-    case Month::Feb: 1
-    case Month::Mar: 1
-    case Month::Apr: 2
-    case Month::May: 2
-    case Month::Jun: 2
-    case Month::Jul: 3
-    case Month::Aug: 3
-    case Month::Sep: 3
-    case Month::Oct: 4
-    case Month::Nov: 4
-    case Month::Dec: 4
-    else: 0
+  def quarter(): Int = this match {
+    case Month::Jan => 1
+    case Month::Feb => 1
+    case Month::Mar => 1
+    case Month::Apr => 2
+    case Month::May => 2
+    case Month::Jun => 2
+    case Month::Jul => 3
+    case Month::Aug => 3
+    case Month::Sep => 3
+    case Month::Oct => 4
+    case Month::Nov => 4
+    case Month::Dec => 4
+    case _ => 0
   }
 }
 
@@ -51,13 +51,13 @@ enum TransactionKind {
   case Income(source: String)
   case Expense(category: String)
 public:
-  def label(): String = select this {
-    case k is Income:  "Income[#{k.source()}]"
-    case k is Expense: "Expense[#{k.category()}]"
+  def label(): String = this match {
+    case k: Income => "Income[#{k.source()}]"
+    case k: Expense => "Expense[#{k.category()}]"
   }
-  def isExpense(): Boolean = select this {
-    case k is Expense: true
-    else: false
+  def isExpense(): Boolean = this match {
+    case k: Expense => true
+    case _ => false
   }
   def isIncome(): Boolean = !this.isExpense()
 }
@@ -124,9 +124,9 @@ public:
 // ─────────────────────────── helper functions ─────────────────────────────
 
 def catName(t: Transaction): String {
-  return select t.kind() {
-    case k is Expense: k.category()
-    else: "Other"
+  return t.kind() match {
+    case k: Expense => k.category()
+    case _ => "Other"
   }
 }
 
@@ -273,9 +273,9 @@ IO::println("")
 // ── Freelance income ──────────────────────────────────────────────────────
 IO::println("─── Freelance Income ───")
 val freelance = all.filter { t ->
-  select t.kind() {
-    case k is Income: k.source() == "Freelance"
-    else: false
+  t.kind() match {
+    case k: Income => k.source() == "Freelance"
+    case _ => false
   }
 }
 IO::println("  Count: #{freelance.size}")

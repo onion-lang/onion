@@ -1,6 +1,6 @@
 // TicTacToe.on — Tic-Tac-Toe with minimax AI.
 // Exercises: ADT enums, records, classes, extension methods on Int and String,
-// collection pipelines (filter/map/find), pattern matching (select/is),
+// collection pipelines (filter/map/find), pattern matching (match/is),
 // recursion (minimax), while/foreach, closures, string interpolation, try/catch.
 
 // ─── Cell and player types ────────────────────────────────────────────────────
@@ -138,9 +138,9 @@ public:
       var col: Int = 0
       while col < 3 {
         val c = this.cellAt(row, col)
-        val ch: String = select c {
-          case e is Empty:  "."
-          case f is Filled: if f.player() == Player::X { "X" } else { "O" }
+        val ch: String = c match {
+          case e: Empty => "."
+          case f: Filled => if f.player() == Player::X { "X" } else { "O" }
         }
         s = s + ch
         if col < 2 { s = s + "|" }
@@ -157,12 +157,12 @@ public:
 
 // Returns +1 if X wins, -1 if O wins, 0 for draw from this board/turn.
 def minimax(board: Board, isMaximizing: Boolean, depth: Int): Int {
-  select board.result() {
-    case w is Winner:
+  board.result() match {
+    case w: Winner =>
       val score = if w.player() == Player::X { 1 } else { -1 }
       return score
-    case d is Draw: return 0
-    case ip is InProgress:
+    case d: Draw => return 0
+    case ip: InProgress =>
       val moves = board.openIndices()
       if isMaximizing {
         var best: Int = -100
@@ -210,10 +210,10 @@ def bestMove(board: Board): Int {
 }
 
 def resultLabel(r: GameResult): String {
-  select r {
-    case w is Winner: return if w.player() == Player::X { "X wins!" } else { "O wins!" }
-    case d is Draw: return "Draw."
-    case ip is InProgress: return "(in progress)"
+  r match {
+    case w: Winner => return if w.player() == Player::X { "X wins!" } else { "O wins!" }
+    case d: Draw => return "Draw."
+    case ip: InProgress => return "(in progress)"
   }
 }
 

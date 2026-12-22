@@ -1,6 +1,6 @@
 // TournamentStandings.on — A football-league standings system.
 // Exercises records, data-carrying enums, classes, collection pipelines,
-// groupBy, sortedBy, select, string interpolation, foreach on map entries,
+// groupBy, sortedBy, match, string interpolation, foreach on map entries,
 // nullable, closures, recursion, while/foreach ranges, try/catch.
 
 record Team(name: String, city: String)
@@ -113,11 +113,11 @@ IO::println("")
 IO::println("--- Match Results ---")
 foreach m: Match in matches {
   val o = outcome(m)
-  val resultStr = select o {
-    case Outcome::HOME_WIN: m.home().name() + " win"
-    case Outcome::AWAY_WIN: m.away().name() + " win"
-    case Outcome::DRAW:     "Draw"
-    else: "Unknown"
+  val resultStr = o match {
+    case Outcome::HOME_WIN => m.home().name() + " win"
+    case Outcome::AWAY_WIN => m.away().name() + " win"
+    case Outcome::DRAW => "Draw"
+    case _ => "Unknown"
   }
   IO::println("#{m.home().name()} #{m.homeGoals()} - #{m.awayGoals()} #{m.away().name()} (#{resultStr})")
 }
@@ -232,17 +232,17 @@ if leader != null {
 IO::println("Total goals scored: #{league.totalGoals()}")
 IO::println("Average goals per match: #{league.avgGoalsPerMatch()}")
 
-// --- foreach over matches with select on outcome ---
+// --- foreach over matches with match on outcome ---
 IO::println("")
 IO::println("--- Season Timeline ---")
 var matchNum: Int = 1
 foreach m: Match in matches {
   val o = outcome(m)
-  val pts = select o {
-    case Outcome::HOME_WIN: "3-0"
-    case Outcome::AWAY_WIN: "0-3"
-    case Outcome::DRAW:     "1-1"
-    else: "?"
+  val pts = o match {
+    case Outcome::HOME_WIN => "3-0"
+    case Outcome::AWAY_WIN => "0-3"
+    case Outcome::DRAW => "1-1"
+    case _ => "?"
   }
   IO::println("Match #{matchNum}: #{m.home().name()} vs #{m.away().name()} → #{pts} pts")
   matchNum = matchNum + 1

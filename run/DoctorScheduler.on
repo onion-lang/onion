@@ -1,7 +1,7 @@
 // DoctorScheduler.on  —  Medical appointment scheduling system
 //
-// Exercises: ADT enum with case-records, multiple conforms interfaces, select
-// with is-patterns and when-guards, foreach (k,v) in map, nullable fields,
+// Exercises: ADT enum with case-records, multiple conforms interfaces, match
+// with type patterns and guards, foreach (k,v) in map, nullable fields,
 // string interpolation, collection pipelines, recursive data processing.
 
 import {
@@ -14,24 +14,24 @@ import {
 enum Specialty {
   GENERAL, CARDIOLOGY, NEUROLOGY, ORTHOPEDICS, PEDIATRICS, DERMATOLOGY
 public:
-  def label(): String = select this {
-    case s when s == Specialty::GENERAL:      "General Medicine"
-    case s when s == Specialty::CARDIOLOGY:   "Cardiology"
-    case s when s == Specialty::NEUROLOGY:    "Neurology"
-    case s when s == Specialty::ORTHOPEDICS:  "Orthopedics"
-    case s when s == Specialty::PEDIATRICS:   "Pediatrics"
-    else: "Dermatology"
+  def label(): String = this match {
+    case s if s == Specialty::GENERAL => "General Medicine"
+    case s if s == Specialty::CARDIOLOGY => "Cardiology"
+    case s if s == Specialty::NEUROLOGY => "Neurology"
+    case s if s == Specialty::ORTHOPEDICS => "Orthopedics"
+    case s if s == Specialty::PEDIATRICS => "Pediatrics"
+    case _ => "Dermatology"
   }
 }
 
 enum AppointmentStatus {
   SCHEDULED, COMPLETED, CANCELLED, NO_SHOW
 public:
-  def label(): String = select this {
-    case s when s == AppointmentStatus::SCHEDULED:  "Scheduled"
-    case s when s == AppointmentStatus::COMPLETED:  "Completed"
-    case s when s == AppointmentStatus::CANCELLED:  "Cancelled"
-    else: "No-Show"
+  def label(): String = this match {
+    case s if s == AppointmentStatus::SCHEDULED => "Scheduled"
+    case s if s == AppointmentStatus::COMPLETED => "Completed"
+    case s if s == AppointmentStatus::CANCELLED => "Cancelled"
+    case _ => "No-Show"
   }
 }
 

@@ -1,7 +1,7 @@
 // ZooManagement.on — A zoo management simulation (~260 lines)
 //
 // Exercises: records; plain enums; ADT case-enums; classes; collection
-// pipelines (map/filter/fold/sortedBy); select / type-pattern matching with
+// pipelines (map/filter/fold/sortedBy); match / type-pattern matching with
 // exhaustiveness; nullable types and null checks; closures; string
 // interpolation; foreach (list + map k,v); while loop.
 
@@ -27,11 +27,11 @@ enum AnimalStatus {
   case Quarantined(illness: String)
   case Recovered(from: String)
 public:
-  def label(): String = select this {
-    case h is Healthy:           "Healthy (#{h.note()})"
-    case o is UnderObservation:  "Obs: #{o.reason()} since day #{o.sinceDay()}"
-    case q is Quarantined:       "Quarantined: #{q.illness()}"
-    case r is Recovered:         "Recovered from #{r.from()}"
+  def label(): String = this match {
+    case h: Healthy => "Healthy (#{h.note()})"
+    case o: UnderObservation => "Obs: #{o.reason()} since day #{o.sinceDay()}"
+    case q: Quarantined => "Quarantined: #{q.illness()}"
+    case r: Recovered => "Recovered from #{r.from()}"
   }
 }
 
@@ -104,18 +104,18 @@ public:
 
   def quarantinedAnimals(): List[Animal] {
     return animals.filter { a: Animal ->
-      select a.status() {
-        case s is Quarantined: true
-        else: false
+      a.status() match {
+        case s: Quarantined => true
+        case _ => false
       }
     }
   }
 
   def countHealthy(): Int {
     return animals.filter { a: Animal ->
-      select a.status() {
-        case h is Healthy: true
-        else: false
+      a.status() match {
+        case h: Healthy => true
+        case _ => false
       }
     }.size
   }

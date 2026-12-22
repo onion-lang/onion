@@ -109,15 +109,15 @@ syntax(within)[T] within!(limit:Expr[Duration]) body:Block[T] : T = body
 雛形は、引数の構文の型で分岐できます。どの分岐になるかは、コンパイル時に決まります。
 
 ```onion
-syntax(seconds) n:Expr[Int] "s" : Duration = select n {
-  case k is Literal[Int] when k.value < 0: error("秒は 0 以上で書きます。")
-  else: Duration::ofSeconds(n as Long)
+syntax(seconds) n:Expr[Int] "s" : Duration = n match {
+  case k: Literal[Int] if k.value < 0 => error("秒は 0 以上で書きます。")
+  case _ => Duration::ofSeconds(n as Long)
 }
 ```
 
-- case には `Literal[T]`、`Name`、構文の名前を書けます。例: `case t is seconds:`
-- `when` はリテラルの値を比べます。自分の関数は呼べません。
-- `else` は必須です。`error("...")` だけの分岐は、その使い方を拒否します（E0127）。
+- case には `Literal[T]`、`Name`、構文の名前を書けます。例: `case t: seconds =>`
+- `if` ガードはリテラルの値を比べます。自分の関数は呼べません。
+- `case _` は必須です。`error("...")` だけの分岐は、その使い方を拒否します（E0127）。
 
 `x.text` は、引数の元の文字列です。
 

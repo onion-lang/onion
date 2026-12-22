@@ -1,0 +1,199 @@
+module onion.tools.migrate
+
+import {
+  java.util.ArrayList
+  onion.compiler.parser.OnionLexer
+  onion.compiler.parser.Token
+  onion.compiler.parser.TokenKinds as K
+}
+
+/**
+ * `select` written as `match`, for `onion migrate`.
+ *
+ *   select v {                          v match {
+ *   case 1, 2: a()                      case 1 | 2 => a()
+ *   case s is String when s != "": b()  case s: String if s != "" => b()
+ *   case limit: c()                     case `limit` => c()
+ *   else: d()                           case _ => d()
+ *   }                                   }
+ *
+ * No other code reads as `select ... { case`, so no compile has to decide whether a place is
+ * the old spelling. A small-letter name is quoted because `case limit =>` would bind it.
+ */
+final class OnionMatchRules {
+  /** An expression that starts with one of these takes parentheses before `match`. */
+  static val OPEN_STARTS: List[String] = ["if", "try", "throw", "return", "synchronized", "{", "while", "for", "foreach"]
+  /** An operator that binds looser than a pattern does. */
+  static val LOOSE: List[String] = ["|", "||", "&&", "?:", "|>"]
+
+  val source: String
+  val tokens: List[Token]
+  val edits: List[OnionMigrationRules.Ed]
+
+  def this(source: String, tokens: List[Token]) {
+    this.source = source
+    this.tokens = tokens
+    this.edits = new ArrayList[OnionMigrationRules.Ed]()
+  }
+
+  def image(i: Int): String = OnionMigrationRules::imageAt(tokens, i)
+  def start(i: Int): Int = OnionMigrationRules::startOf(source, tokens[i])
+  def end(i: Int): Int = start(i) + image(i).length()
+
+  static def opens(image: String): Boolean = image == "(" || image == "[" || image == "{"
+  static def closes(image: String): Boolean = image == ")" || image == "]" || image == "}"
+
+  def replace(from: Int, to: Int, text: String, note: String): void {
+    val p = OnionMigrationRules::lineColumnOf(source, from)
+    edits.add(OnionMigrationRules::ed(from, to - from, text, p.line(), p.column(), note, "`select`"))
+  }
+
+  /** The `{` of the `select` at `i`, or -1 when `select` is an ordinary name there. */
+  def braceOf(i: Int): Int {
+    if OnionMigrationRules::isMember(image(i - 1)) || image(i - 1) == "def" { return -1 }
+    var depth = 0
+    for var j: Int = i + 1; j < tokens.size(); j++ {
+      val here = image(j)
+      if depth == 0 && here == "{" && j > i + 1 && (image(j + 1) == "case" || (image(j + 1) == "else" && image(j + 2) == ":")) { return j }
+      if depth == 0 && (closes(here) || here == ";" || here == "select") { return -1 }
+      if opens(here) { depth = depth + 1 } else if closes(here) { depth = depth - 1 }
+    }
+    return -1
+  }
+
+  def closing(open: Int): Int {
+    var depth = 0
+    for var j: Int = open; j < tokens.size(); j++ {
+      if opens(image(j)) { depth = depth + 1 } else if closes(image(j)) {
+        depth = depth - 1
+        if depth == 0 { return j }
+      }
+    }
+    return -1
+  }
+
+  def spaceBefore(offset: Int): Boolean = offset > 0 && Character::isWhitespace(source.charAt(offset - 1))
+
+  /** `=>` in place of the `:` at `i`, with a space after it. */
+  def arrow(i: Int): String {
+    val after = start(i) + 1
+    return if after < source.length() && !Character::isWhitespace(source.charAt(after)) { "=> " } else { "=>" }
+  }
+
+  /** One pattern, `tokens[from]` up to `until`; `guarded` when `when` follows it. */
+  def pattern(from: Int, until: Int, guarded: Boolean): void {
+    if from >= until { return }
+    val first = tokens[from]
+    if until == from + 1 {
+      if first.kind == K::ID && image(from) != "_" && !guarded && !Character::isUpperCase(image(from).charAt(0)) {
+        replace(start(from), end(from), "`" + image(from) + "`", "")
+      }
+      return
+    }
+    var name = from + 1
+    while image(name) == "." { name = name + 2 }
+    val constructor = first.kind == K::ID && name < until && image(name) == "("
+    var loose = false
+    var depth = 0
+    for var j: Int = from; j < until; j++ {
+      val here = image(j)
+      if here == "is" && (j == from + 1 || (constructor && (image(j - 2) == "(" || image(j - 2) == ","))) {
+        replace(end(j - 1), start(j + 1), ": ", "")
+      }
+      if depth == 0 && LOOSE.contains(here) { loose = true }
+      if opens(here) { depth = depth + 1 } else if closes(here) { depth = depth - 1 }
+    }
+    if loose && image(from + 1) != "is" {
+      replace(start(from), start(from), "(", "")
+      replace(end(until - 1), end(until - 1), ")", "")
+    }
+  }
+
+  /** The patterns, guard and `:` of the `case` at `i`. */
+  def caseAt(i: Int, close: Int): void {
+    var depth = 0
+    var from = i + 1
+    var guard = false
+    for var j: Int = i + 1; j < close; j++ {
+      val here = image(j)
+      if depth == 0 && here == ":" {
+        if !guard { pattern(from, j, false) }
+        replace(start(j), end(j), if spaceBefore(start(j)) { arrow(j) } else { " " + arrow(j) }, "")
+        return
+      }
+      if depth == 0 && !guard && here == "," {
+        pattern(from, j, false)
+        replace(start(j), end(j), " |", "")
+        from = j + 1
+      } else if depth == 0 && !guard && here == "when" && j > from {
+        pattern(from, j, true)
+        replace(start(j), end(j), "if", "")
+        guard = true
+      }
+      if opens(here) { depth = depth + 1 } else if closes(here) { depth = depth - 1 }
+    }
+  }
+
+  def selectAt(i: Int): void {
+    val open = braceOf(i)
+    if open < 0 { return }
+    val close = closing(open)
+    if close < 0 { return }
+    var wrap = OPEN_STARTS.contains(image(i + 1))
+    var depth = 0
+    for var j: Int = i + 1; j < open; j++ {
+      if depth == 0 && (image(j) == "=" || image(j) == "->") { wrap = true }
+      if opens(image(j)) { depth = depth + 1 } else if closes(image(j)) { depth = depth - 1 }
+    }
+    replace(start(i), start(i + 1), if wrap { "(" } else { "" }, "select -> match")
+    if wrap { replace(end(open - 1), end(open - 1), ")", "") }
+    val at = start(open)
+    replace(at, at, if spaceBefore(at) { "match " } else { " match " }, "")
+    depth = 0
+    for var j: Int = open + 1; j < close; j++ {
+      if depth == 0 && image(j) == "case" { caseAt(j, close) }
+      if depth == 0 && image(j) == "else" && image(j + 1) == ":" {
+        replace(start(j), end(j + 1), "case _ " + arrow(j + 1), "")
+      }
+      if opens(image(j)) { depth = depth + 1 } else if closes(image(j)) { depth = depth - 1 }
+    }
+  }
+
+  static def comments(source: String): List[String] {
+    val out: List[String] = new ArrayList[String]()
+    foreach image in OnionMigrationRules::signatureOf(source) {
+      if image.startsWith("//") || image.startsWith("/*") { out.add(image) }
+    }
+    return out
+  }
+
+public:
+  /** Every edit, also in the code of a string's `#{...}`. The one at each `select` carries the note to print. */
+  static def edits(source: String): List[OnionMigrationRules.Ed] {
+    val out: List[OnionMigrationRules.Ed] = new ArrayList[OnionMigrationRules.Ed]()
+    if !source.contains("select") { return out }
+    val rule = new OnionMatchRules(source, OnionMigrationRules::tokensOrNone(source))
+    for var i: Int = 0; i < rule.tokens.size(); i++ {
+      val token = rule.tokens[i]
+      if token.image == "select" { rule.selectAt(i) }
+      foreach body in OnionMigrationRules::interpolationBodies(token) {
+        val base = rule.start(i) + body.start()
+        foreach e in edits(body.text()) {
+          rule.replace(base + e.offset(), base + e.offset() + e.length(), e.replacement(), e.note())
+        }
+      }
+    }
+    out.addAll(rule.edits)
+    return out
+  }
+
+  /** `source` with `edits` applied, or null when that would leave a `select` or touch a comment. */
+  static def apply(source: String, edits: List[OnionMigrationRules.Ed]): String? {
+    try {
+      val text = OnionMigrationRules::applyAll(source, edits)
+      return if OnionMatchRules::edits(text).isEmpty() && comments(source) == comments(text) { text } else { null }
+    } catch e: Exception {
+      return null
+    }
+  }
+}

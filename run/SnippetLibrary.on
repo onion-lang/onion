@@ -3,7 +3,7 @@
 // version fields, Difficulty); plain enums (Category, SortOrder); class with
 // ArrayList-backed store; interfaces (Searchable); generics (List[T], Map[K,V]);
 // collection pipelines (map/filter/fold/sortedBy/groupBy/distinct/find/
-// partition/any/count); select / type-pattern matching; nullable types and null
+// partition/any/count); match / type-pattern matching; nullable types and null
 // checks; closures; string interpolation; try/catch; while and foreach (ranges
 // and map (k,v)); extension methods on String and Int; |> pipeline.
 
@@ -44,42 +44,42 @@ extension Int {
 enum Category {
   Algorithm, DataStructure, Pattern, Utility, Networking, UI, Database, Testing
 public:
-  def label(): String = select this {
-    case Category::Algorithm:     "Algorithm"
-    case Category::DataStructure: "Data Structure"
-    case Category::Pattern:       "Design Pattern"
-    case Category::Utility:       "Utility"
-    case Category::Networking:    "Networking"
-    case Category::UI:            "UI / Frontend"
-    case Category::Database:      "Database"
-    case Category::Testing:       "Testing"
-    else: "Other"
+  def label(): String = this match {
+    case Category::Algorithm => "Algorithm"
+    case Category::DataStructure => "Data Structure"
+    case Category::Pattern => "Design Pattern"
+    case Category::Utility => "Utility"
+    case Category::Networking => "Networking"
+    case Category::UI => "UI / Frontend"
+    case Category::Database => "Database"
+    case Category::Testing => "Testing"
+    case _ => "Other"
   }
 }
 
 enum Difficulty {
   Beginner, Intermediate, Advanced, Expert
 public:
-  def label(): String = select this {
-    case Difficulty::Beginner:     "Beginner"
-    case Difficulty::Intermediate: "Intermediate"
-    case Difficulty::Advanced:     "Advanced"
-    case Difficulty::Expert:       "Expert"
-    else: "Unknown"
+  def label(): String = this match {
+    case Difficulty::Beginner => "Beginner"
+    case Difficulty::Intermediate => "Intermediate"
+    case Difficulty::Advanced => "Advanced"
+    case Difficulty::Expert => "Expert"
+    case _ => "Unknown"
   }
-  def stars(): String = select this {
-    case Difficulty::Beginner:     "[*   ]"
-    case Difficulty::Intermediate: "[**  ]"
-    case Difficulty::Advanced:     "[*** ]"
-    case Difficulty::Expert:       "[****]"
-    else: "[    ]"
+  def stars(): String = this match {
+    case Difficulty::Beginner => "[*   ]"
+    case Difficulty::Intermediate => "[**  ]"
+    case Difficulty::Advanced => "[*** ]"
+    case Difficulty::Expert => "[****]"
+    case _ => "[    ]"
   }
-  def rank(): Int = select this {
-    case Difficulty::Beginner:     1
-    case Difficulty::Intermediate: 2
-    case Difficulty::Advanced:     3
-    case Difficulty::Expert:       4
-    else: 0
+  def rank(): Int = this match {
+    case Difficulty::Beginner => 1
+    case Difficulty::Intermediate => 2
+    case Difficulty::Advanced => 3
+    case Difficulty::Expert => 4
+    case _ => 0
   }
 }
 
@@ -98,32 +98,32 @@ enum Language {
   case Onion
   case Other(name: String)
 public:
-  def displayName(): String = select this {
-    case l is Python:     "Python 3.#{l.minorVer()}"
-    case l is Java:       "Java #{l.jdkVer()}"
-    case l is Scala:      "Scala 3.#{l.minorVer()}"
-    case l is JavaScript: if l.isTypescript() { "TypeScript" } else { "JavaScript" }
-    case l is Rust:       "Rust (#{l.edition()} edition)"
-    case l is Onion:      "Onion"
-    case l is Other:      l.name()
+  def displayName(): String = this match {
+    case l: Python => "Python 3.#{l.minorVer()}"
+    case l: Java => "Java #{l.jdkVer()}"
+    case l: Scala => "Scala 3.#{l.minorVer()}"
+    case l: JavaScript => if l.isTypescript() { "TypeScript" } else { "JavaScript" }
+    case l: Rust => "Rust (#{l.edition()} edition)"
+    case l: Onion => "Onion"
+    case l: Other => l.name()
   }
-  def fileExt(): String = select this {
-    case l is Python:     ".py"
-    case l is Java:       ".java"
-    case l is Scala:      ".scala"
-    case l is JavaScript: if l.isTypescript() { ".ts" } else { ".js" }
-    case l is Rust:       ".rs"
-    case l is Onion:      ".on"
-    case l is Other:      ".txt"
+  def fileExt(): String = this match {
+    case l: Python => ".py"
+    case l: Java => ".java"
+    case l: Scala => ".scala"
+    case l: JavaScript => if l.isTypescript() { ".ts" } else { ".js" }
+    case l: Rust => ".rs"
+    case l: Onion => ".on"
+    case l: Other => ".txt"
   }
-  def isCompiled(): Boolean = select this {
-    case l is Python:     false
-    case l is JavaScript: false
-    case l is Onion:      true
-    case l is Java:       true
-    case l is Scala:      true
-    case l is Rust:       true
-    else:                 false
+  def isCompiled(): Boolean = this match {
+    case l: Python => false
+    case l: JavaScript => false
+    case l: Onion => true
+    case l: Java => true
+    case l: Scala => true
+    case l: Rust => true
+    case _ => false
   }
 }
 
@@ -241,12 +241,12 @@ public:
 
   def sorted(order: SortOrder): List[Object] {
     val all: List[Object] = allSnippets()
-    return select order {
-      case SortOrder::ByUpvotes:    all.sortedBy { x -> 0 - (x as Snippet).upvotes() }
-      case SortOrder::ByViews:      all.sortedBy { x -> 0 - (x as Snippet).views() }
-      case SortOrder::ByTitle:      all.sortedBy { x -> (x as Snippet).title() }
-      case SortOrder::ByDifficulty: all.sortedBy { x -> (x as Snippet).difficulty().rank() }
-      else: all
+    return order match {
+      case SortOrder::ByUpvotes => all.sortedBy { x -> 0 - (x as Snippet).upvotes() }
+      case SortOrder::ByViews => all.sortedBy { x -> 0 - (x as Snippet).views() }
+      case SortOrder::ByTitle => all.sortedBy { x -> (x as Snippet).title() }
+      case SortOrder::ByDifficulty => all.sortedBy { x -> (x as Snippet).difficulty().rank() }
+      case _ => all
     }
   }
 
@@ -605,14 +605,14 @@ def main(): void {
   IO::println(hr("-", 64))
   foreach x: Object in allItems {
     val s: Snippet = x as Snippet
-    val note: String = select s.language() {
-      case l is Python:     "scripted, v3.#{l.minorVer()}"
-      case l is Java:       "JVM, JDK#{l.jdkVer()}"
-      case l is Scala:      "JVM+FP, v3.#{l.minorVer()}"
-      case l is JavaScript: if l.isTypescript() { "typed JS" } else { "dynamic JS" }
-      case l is Rust:       "systems, #{l.edition()} ed"
-      case l is Onion:      "Onion JVM lang"
-      case l is Other:      l.name()
+    val note: String = s.language() match {
+      case l: Python => "scripted, v3.#{l.minorVer()}"
+      case l: Java => "JVM, JDK#{l.jdkVer()}"
+      case l: Scala => "JVM+FP, v3.#{l.minorVer()}"
+      case l: JavaScript => if l.isTypescript() { "typed JS" } else { "dynamic JS" }
+      case l: Rust => "systems, #{l.edition()} ed"
+      case l: Onion => "Onion JVM lang"
+      case l: Other => l.name()
     }
     IO::println("  #{s.title().truncate(30).padRight(33)} #{note}")
   }

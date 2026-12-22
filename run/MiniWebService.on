@@ -5,7 +5,7 @@
 // makes its own requests and stops, so it runs anywhere and exits.
 //
 // Routing lives in Onion rather than in a table of registered paths: `handleAll` hands
-// every request to one handler, and `select` over the path with a `re"..."` pattern does
+// every request to one handler, and `match` over the path with a `re"..."` pattern does
 // the matching, with the captured group bound as a value.
 
 def request(port: Int, path: String): String {
@@ -32,10 +32,10 @@ def bodyOf(response: String): String {
 
 val server = Server::start("localhost", 0)
 
-server.handleAll((req) -> select req.path() {
-  case re"/users/(\d+)" (id): Server::json("{\"id\": " + id + "}")
-  case "/health":             Server::text("ok")
-  else:                       Server::notFound()
+server.handleAll((req) -> req.path() match {
+  case re"/users/(\d+)" (id) => Server::json("{\"id\": " + id + "}")
+  case "/health" => Server::text("ok")
+  case _ => Server::notFound()
 })
 
 val port = server.port()

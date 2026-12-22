@@ -3,7 +3,7 @@
 // homogeneous enum (EnergySource), ADT case-enum (GridEvent), interface
 // (Monitorable), generic class (History[T]), class GridManager with mutable
 // state, collection pipelines (filter/map/fold/sortedBy/groupBy/partition/
-// zip/distinct/find/any/count), select / type-pattern matching, closures,
+// zip/distinct/find/any/count), match / type-pattern matching, closures,
 // string interpolation, nullable types, try/catch, while loop, foreach over
 // list and map entries.
 
@@ -20,27 +20,27 @@ import {
 enum EnergySource {
   SOLAR, WIND, COAL, NATURAL_GAS, NUCLEAR, HYDRO
 public:
-  def isRenewable(): Boolean = select this {
-    case EnergySource::SOLAR:       true
-    case EnergySource::WIND:        true
-    case EnergySource::HYDRO:       true
-    else:                           false
+  def isRenewable(): Boolean = this match {
+    case EnergySource::SOLAR => true
+    case EnergySource::WIND => true
+    case EnergySource::HYDRO => true
+    case _ => false
   }
-  def co2PerMwh(): Double = select this {
-    case EnergySource::COAL:        820.0
-    case EnergySource::NATURAL_GAS: 490.0
-    case EnergySource::NUCLEAR:     12.0
-    case EnergySource::SOLAR:       48.0
-    case EnergySource::WIND:        11.0
-    case EnergySource::HYDRO:       24.0
+  def co2PerMwh(): Double = this match {
+    case EnergySource::COAL => 820.0
+    case EnergySource::NATURAL_GAS => 490.0
+    case EnergySource::NUCLEAR => 12.0
+    case EnergySource::SOLAR => 48.0
+    case EnergySource::WIND => 11.0
+    case EnergySource::HYDRO => 24.0
   }
-  def label(): String = select this {
-    case EnergySource::SOLAR:       "Solar"
-    case EnergySource::WIND:        "Wind"
-    case EnergySource::COAL:        "Coal"
-    case EnergySource::NATURAL_GAS: "Natural Gas"
-    case EnergySource::NUCLEAR:     "Nuclear"
-    case EnergySource::HYDRO:       "Hydro"
+  def label(): String = this match {
+    case EnergySource::SOLAR => "Solar"
+    case EnergySource::WIND => "Wind"
+    case EnergySource::COAL => "Coal"
+    case EnergySource::NATURAL_GAS => "Natural Gas"
+    case EnergySource::NUCLEAR => "Nuclear"
+    case EnergySource::HYDRO => "Hydro"
   }
 }
 
@@ -53,18 +53,18 @@ enum GridEvent {
   case OverloadAlert(lineId: String, loadMw: Double, capMw: Double)
   case MaintenanceStarted(stationId: String, durationHours: Int)
 public:
-  def describe(): String = select this {
-    case e is StationOnline:      "ONLINE  #{e.stationId()}"
-    case e is StationOffline:     "OFFLINE #{e.stationId()} — #{e.reason()}"
-    case e is DemandSpike:        "SPIKE   zone #{e.zoneId()} +#{e.deltaMw()} MW"
-    case e is OverloadAlert:      "OVERLOAD line #{e.lineId()} #{e.loadMw()}/#{e.capMw()} MW"
-    case e is MaintenanceStarted: "MAINT   #{e.stationId()} for #{e.durationHours()}h"
+  def describe(): String = this match {
+    case e: StationOnline => "ONLINE  #{e.stationId()}"
+    case e: StationOffline => "OFFLINE #{e.stationId()} — #{e.reason()}"
+    case e: DemandSpike => "SPIKE   zone #{e.zoneId()} +#{e.deltaMw()} MW"
+    case e: OverloadAlert => "OVERLOAD line #{e.lineId()} #{e.loadMw()}/#{e.capMw()} MW"
+    case e: MaintenanceStarted => "MAINT   #{e.stationId()} for #{e.durationHours()}h"
   }
-  def severity(): Int = select this {
-    case e is OverloadAlert:  3
-    case e is StationOffline: 2
-    case e is DemandSpike:    1
-    else:                     0
+  def severity(): Int = this match {
+    case e: OverloadAlert => 3
+    case e: StationOffline => 2
+    case e: DemandSpike => 1
+    case _ => 0
   }
 }
 

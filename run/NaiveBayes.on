@@ -3,7 +3,7 @@
 // Exercises: records with methods; data-carrying enums; plain enum; class
 // implementing interface; generics (ArrayList[T], LHMap[K,V]); collection
 // pipelines (filter/map/sortedBy/size); foreach on ranges and Map (k,v);
-// nullable; select/pattern matching; closures; string interpolation;
+// nullable; match/pattern matching; closures; string interpolation;
 // extension Double; while; try/catch; recursion (tokenise).
 
 import {
@@ -17,9 +17,9 @@ import {
 enum Label {
   Spam, Ham
 public:
-  def display(): String = select this {
-    case Label::Spam: "SPAM"
-    case Label::Ham:  "HAM "
+  def display(): String = this match {
+    case Label::Spam => "SPAM"
+    case Label::Ham => "HAM "
   }
 }
 

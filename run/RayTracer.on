@@ -1,7 +1,7 @@
 // ASCII Ray Tracer — renders a lit 3-D scene to the terminal using ASCII shading.
 // Exercises: records with methods; ADT enum; collection pipelines (map/filter/fold/
 // find/sortedBy); nullable types; arithmetic on Doubles; while/foreach loops;
-// select / pattern matching; string building; extension methods.
+// match / pattern matching; string building; extension methods.
 //
 // Scene: three coloured spheres on a grey ground plane, two point-lights.
 // Phong shading model: ambient + diffuse (Lambertian) + specular (Blinn-Phong).

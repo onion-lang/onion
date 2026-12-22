@@ -23,12 +23,12 @@ enum Stars(value: Int) {
 
 extension Cuisine {
   def displayName(): String {
-    select this {
-      case Cuisine::ITALIAN:       return "Italian"
-      case Cuisine::MEXICAN:       return "Mexican"
-      case Cuisine::ASIAN:         return "Asian"
-      case Cuisine::AMERICAN:      return "American"
-      case Cuisine::MEDITERRANEAN: return "Mediterranean"
+    this match {
+      case Cuisine::ITALIAN => return "Italian"
+      case Cuisine::MEXICAN => return "Mexican"
+      case Cuisine::ASIAN => return "Asian"
+      case Cuisine::AMERICAN => return "American"
+      case Cuisine::MEDITERRANEAN => return "Mediterranean"
     }
     return "Unknown"
   }
@@ -36,12 +36,12 @@ extension Cuisine {
 
 extension DietaryTag {
   def label(): String {
-    select this {
-      case DietaryTag::VEGAN:       return "Vegan"
-      case DietaryTag::VEGETARIAN:  return "Vegetarian"
-      case DietaryTag::GLUTEN_FREE: return "Gluten-Free"
-      case DietaryTag::DAIRY_FREE:  return "Dairy-Free"
-      case DietaryTag::KETO:        return "Keto"
+    this match {
+      case DietaryTag::VEGAN => return "Vegan"
+      case DietaryTag::VEGETARIAN => return "Vegetarian"
+      case DietaryTag::GLUTEN_FREE => return "Gluten-Free"
+      case DietaryTag::DAIRY_FREE => return "Dairy-Free"
+      case DietaryTag::KETO => return "Keto"
     }
     return "Other"
   }

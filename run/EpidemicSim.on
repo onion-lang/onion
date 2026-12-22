@@ -1,6 +1,6 @@
 // EpidemicSim.on — SEIR compartmental epidemic model with multi-scenario comparison
 // Exercises: records with methods; plain and data-carrying enums; classes; interfaces;
-//            collection pipelines (map/filter/sortedBy/reduce/find); closures; select;
+//            collection pipelines (map/filter/sortedBy/reduce/find); closures; match;
 //            extension methods; nullable; string interpolation; while + foreach.
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
@@ -59,17 +59,17 @@ enum Scenario {
   case MeaslesLike(dp: DiseaseProfile)
   case CustomOutbreak(dp: DiseaseProfile)
 public:
-  def profile(): DiseaseProfile = select this {
-    case s is SeasonalFlu:     s.dp()
-    case c is CovidLike:       c.dp()
-    case m is MeaslesLike:     m.dp()
-    case cu is CustomOutbreak: cu.dp()
+  def profile(): DiseaseProfile = this match {
+    case s: SeasonalFlu => s.dp()
+    case c: CovidLike => c.dp()
+    case m: MeaslesLike => m.dp()
+    case cu: CustomOutbreak => cu.dp()
   }
-  def label(): String = select this {
-    case s is SeasonalFlu:     "Seasonal Flu"
-    case c is CovidLike:       "COVID-19-like"
-    case m is MeaslesLike:     "Measles-like"
-    case cu is CustomOutbreak: cu.dp().name()
+  def label(): String = this match {
+    case s: SeasonalFlu => "Seasonal Flu"
+    case c: CovidLike => "COVID-19-like"
+    case m: MeaslesLike => "Measles-like"
+    case cu: CustomOutbreak => cu.dp().name()
   }
 }
 
@@ -292,11 +292,11 @@ def printSummary(results: List[Object]): void {
 
 // ─── Profile severity display ────────────────────────────────────────────────
 
-def severityLabel(level: SeverityLevel): String = select level {
-  case SeverityLevel::LOW:      "Low"
-  case SeverityLevel::MODERATE: "Moderate"
-  case SeverityLevel::HIGH:     "High"
-  case SeverityLevel::CRITICAL: "Critical"
+def severityLabel(level: SeverityLevel): String = level match {
+  case SeverityLevel::LOW => "Low"
+  case SeverityLevel::MODERATE => "Moderate"
+  case SeverityLevel::HIGH => "High"
+  case SeverityLevel::CRITICAL => "Critical"
 }
 
 // ─── Main ────────────────────────────────────────────────────────────────────

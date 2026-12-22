@@ -33,7 +33,7 @@ groups, nesting, quantified groups and bare metacharacters rather than guessing.
 
 **Derivation reuses the type checker instead of duplicating it.** `synthesizeFromMethods`
 emits an ordinary `AST.RegexPattern` with one generated binding per component
-(`Rewriting.scala:644-645`), so the regex select-pattern's existing checks apply to it
+(`Rewriting.scala:644-645`), so the regex match-pattern's existing checks apply to it
 for free: bad pattern → `E0059`, group-count ≠ component-count → `E0060`
 (`typing/SelectExpressionTyping.scala:467-479`). "Capture groups must match components"
 is enforced with no dedicated code.

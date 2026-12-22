@@ -7,21 +7,21 @@ enum Player {
   case South
   case North
 public:
-  def opponent(): Player = select this {
-    case s is South: new North()
-    case n is North: new South()
+  def opponent(): Player = this match {
+    case s: South => new North()
+    case n: North => new South()
   }
-  def store(): Int = select this {
-    case s is South: 6
-    case n is North: 13
+  def store(): Int = this match {
+    case s: South => 6
+    case n: North => 13
   }
-  def ownsPit(pit: Int): Boolean = select this {
-    case s is South: pit >= 0 && pit <= 5
-    case n is North: pit >= 7 && pit <= 12
+  def ownsPit(pit: Int): Boolean = this match {
+    case s: South => pit >= 0 && pit <= 5
+    case n: North => pit >= 7 && pit <= 12
   }
-  def name(): String = select this {
-    case s is South: "South"
-    case n is North: "North"
+  def name(): String = this match {
+    case s: South => "South"
+    case n: North => "North"
   }
 }
 
@@ -32,9 +32,9 @@ public:
   def set(i: Int, n: Int): void { cells[i] = n }
   def store(p: Player): Int = cells[p.store()]
 
-  def pitsOf(p: Player): List[Int] = select p {
-    case s is South: [0, 1, 2, 3, 4, 5]
-    case n is North: [7, 8, 9, 10, 11, 12]
+  def pitsOf(p: Player): List[Int] = p match {
+    case s: South => [0, 1, 2, 3, 4, 5]
+    case n: North => [7, 8, 9, 10, 11, 12]
   }
 
   def sideEmpty(p: Player): Boolean {
@@ -139,9 +139,9 @@ def chooseMove(board: Board, player: Player): Int {
 }
 
 def pitLabel(player: Player, pit: Int): String {
-  val base: Int = select player {
-    case s is South: 0
-    case n is North: 7
+  val base: Int = player match {
+    case s: South => 0
+    case n: North => 7
   }
   return "" + (pit - base + 1)
 }

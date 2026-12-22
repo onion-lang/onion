@@ -142,28 +142,28 @@ onion
 
 ## パターンマッチング
 
-`select` 文の利用:
+`match` 文の利用:
 
-**ファイル: `Select.on`**
+**ファイル: `Match.on`**
 ```onion
 val value: Int = (Math::random() * 10) as Int
 
-select value {
-  case 0, 1, 2, 3:
+value match {
+  case 0 | 1 | 2 | 3 =>
     println("Low: " + value)
-  case 4, 5, 6:
+  case 4 | 5 | 6 =>
     println("Medium: " + value)
-  case 7, 8, 9:
+  case 7 | 8 | 9 =>
     println("High: " + value)
-  else:
+  case _ =>
     println("Out of range: " + value)
 }
 ```
 
 **トピック:**
-- `select` 文
+- `match` 文
 - 1つのcaseに複数の値
-- `else` デフォルト節
+- それ以外を受ける `case _`
 - `as` による型キャスト
 - `Math::random()` 関数
 

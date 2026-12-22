@@ -408,7 +408,7 @@ p.copy()                    // full clone
 p.copy(5, 6)                // positional copy
 ```
 
-Records work with `select` pattern matching when combined with sealed
+Records work with `match` pattern matching when combined with sealed
 interfaces, and take type parameters:
 
 ```onion
@@ -593,10 +593,10 @@ enum Shape {
   case Square(side: Double)
   case Origin
 public:
-  def area(): Double = select this {
-    case c is Circle: c.radius() * c.radius() * 3.14
-    case s is Square: s.side() * s.side()
-    case o is Origin: 0.0
+  def area(): Double = this match {
+    case c: Circle => c.radius() * c.radius() * 3.14
+    case s: Square => s.side() * s.side()
+    case o: Origin => 0.0
   }
 }
 
@@ -607,7 +607,7 @@ c.area()                      // 12.56
 Each product case (`case Circle(radius: Double)`) has typed fields with
 accessors; a singleton case (`case Origin`) is a zero-field case used as
 `new Origin()`. The enum desugars to a `sealed interface` with one `record` per
-case, so exhaustiveness (`E0042`) and `select` pattern matching come for free.
+case, so exhaustiveness (`E0042`) and `match` pattern matching come for free.
 
 A `case`-style enum is a sealed hierarchy rather than a `java.lang.Enum`, so it
 does not get `values()`/`valueOf()`/`ordinal()` — use the plain constant form
@@ -622,9 +622,9 @@ enum Opt[T] {
   case Nothing
 }
 
-def describe(o: Opt[String]): String = select o {
-  case s is Some:    "some: " + s.value()   // s is a Some[String] here
-  case n is Nothing: "none"
+def describe(o: Opt[String]): String = o match {
+  case s: Some => "some: " + s.value()   // s is a Some[String] here
+  case n: Nothing => "none"
 }
 ```
 
@@ -654,14 +654,14 @@ public:
   def label(): String = "pang " + id()   // methods go under public:
 }
 
-def kind(m: Msg): String = select m {
-  case p is Ping: "ping"
-  case p is Pong: "pong"
-  case p is Pang: Pang::toJson(p)   // leave this out and select reports E0042
+def kind(m: Msg): String = m match {
+  case p: Ping => "ping"
+  case p: Pong => "pong"
+  case p: Pang => Pang::toJson(p)   // leave this out and match reports E0042
 }
 ```
 
-The record joins the enum's sealed set, so `select` must still list it.
+The record joins the enum's sealed set, so `match` must still list it.
 For a generic enum, repeat its type parameters on both sides:
 `record Some[T](value: T) conforms Opt[T]`.
 

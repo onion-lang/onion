@@ -4,7 +4,7 @@
 // Exercises: ADT enum (singleton-case records) • record with body & methods •
 // class with mutable state and explicit constructor • extension Int / Double •
 // collection pipelines (sortedBy / filter / map / fold / groupBy / find) •
-// select exhaustiveness • nullable • foreach (k,v) on Map • closures •
+// match exhaustiveness • nullable • foreach (k,v) on Map • closures •
 // while & foreach loops • string interpolation • LCG pseudo-random numbers.
 
 // ── Extensions ─────────────────────────────────────────────────────────────────
@@ -134,10 +134,10 @@ public:
 
 private:
   def doEvict(): void {
-    val sorted: List[Object] = select _pol {
-      case p is LRU:  entries.sortedBy { e -> (e as CacheEntry).useTime() }
-      case p is LFU:  entries.sortedBy { e -> (e as CacheEntry).freq() }
-      case p is FIFO: entries.sortedBy { e -> (e as CacheEntry).insertTime() }
+    val sorted: List[Object] = _pol match {
+      case p: LRU => entries.sortedBy { e -> (e as CacheEntry).useTime() }
+      case p: LFU => entries.sortedBy { e -> (e as CacheEntry).freq() }
+      case p: FIFO => entries.sortedBy { e -> (e as CacheEntry).insertTime() }
     }
     val victim: CacheEntry = sorted.get(0) as CacheEntry
     val fresh: List[Object] = []

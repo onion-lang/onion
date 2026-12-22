@@ -1,7 +1,7 @@
 // FinanceTracker.on — personal finance report (corpus demo)
 // Exercises: records, data-carrying enum, ADT enum, interface, classes,
 // extension methods, generics, collection pipelines (map/filter/fold/
-// groupBy/sortedBy/find/partition/distinct), select/pattern-matching,
+// groupBy/sortedBy/find/partition/distinct), match/pattern-matching,
 // nullable, closures, string interpolation, try/catch, recursion,
 // while and foreach (ranges and map k/v).
 
@@ -190,10 +190,10 @@ IO::println("--- Advice ---")
 val categories = ["Housing", "Food", "Transport", "Health", "Entertainment"]
 foreach cat: String in categories {
   val advice = ledger.advise(cat)
-  val msg = select advice {
-    case a is OnTrack:  "on track  (margin " + a.margin().toCurrency() + ")"
-    case a is AtRisk:   if a.overrun() == 0 { "near limit (< 20% remaining)" } else { "at risk   (over by " + a.overrun().toCurrency() + ")" }
-    case a is Critical: "CRITICAL  (over by " + a.overrun().toCurrency() + ")"
+  val msg = advice match {
+    case a: OnTrack => "on track  (margin " + a.margin().toCurrency() + ")"
+    case a: AtRisk => if a.overrun() == 0 { "near limit (< 20% remaining)" } else { "at risk   (over by " + a.overrun().toCurrency() + ")" }
+    case a: Critical => "CRITICAL  (over by " + a.overrun().toCurrency() + ")"
   }
   IO::println("  " + cat.padRight(16) + msg)
 }

@@ -363,8 +363,8 @@ public:
       }
     }
 
-    test("runs Select.on") {
-      assertSuccess(null, runSample("run/Select.on"))
+    test("runs Match.on") {
+      assertSuccess(null, runSample("run/Match.on"))
     }
 
     test("runs LineCounter.on") {

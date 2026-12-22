@@ -38,7 +38,7 @@ Timing::measure("step") { expensiveOperation() }
 ```
 
 In a condition position -- the condition of `if`, `while` and `do ... while`,
-the collection of `foreach ... in`, the scrutinee of `select`, the `for`
+the collection of `foreach ... in`, the scrutinee of `match`, the `for`
 header -- a bare `{` is the statement block, so `if flag { ... }` and
 `foreach x in xs { ... }` mean what they always did. Only the arrow form is a
 lambda there; to pass an arrow-less lambda inside a condition, parenthesize
@@ -135,7 +135,7 @@ def repeat(n: Int, block: () -> Unit): void {
 repeat(3, () -> { println("tick") })
 ```
 
-Nothing takes the value of such a lambda, so the branches of a last `try`, `if` or `select`
+Nothing takes the value of such a lambda, so the branches of a last `try`, `if` or `match`
 need no common type. The same holds for a Java interface whose method returns `void`:
 
 ```onion

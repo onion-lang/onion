@@ -1,6 +1,6 @@
 // TimelineAnalyzer.on — historical-timeline analysis system (~250 lines)
 //
-// Exercises: ADT case-enum with select dispatch and shared methods,
+// Exercises: ADT case-enum with match dispatch and shared methods,
 // data-carrying enum, records with methods, extension methods on Int/String,
 // collection pipelines (groupBy/map/filter/fold/sortedBy/take/count/find),
 // foreach over ranges and map(k,v), nullable types and null-checks,
@@ -16,19 +16,19 @@ enum Category {
   case Cultural
   case Military
 public:
-  def label(): String = select this {
-    case c is Scientific:    "Science"
-    case c is Technological: "Technology"
-    case c is Political:     "Politics"
-    case c is Cultural:      "Culture"
-    case c is Military:      "Military"
+  def label(): String = this match {
+    case c: Scientific => "Science"
+    case c: Technological => "Technology"
+    case c: Political => "Politics"
+    case c: Cultural => "Culture"
+    case c: Military => "Military"
   }
-  def symbol(): String = select this {
-    case c is Scientific:    "[S]"
-    case c is Technological: "[T]"
-    case c is Political:     "[P]"
-    case c is Cultural:      "[C]"
-    case c is Military:      "[M]"
+  def symbol(): String = this match {
+    case c: Scientific => "[S]"
+    case c: Technological => "[T]"
+    case c: Political => "[P]"
+    case c: Cultural => "[C]"
+    case c: Military => "[M]"
   }
 }
 

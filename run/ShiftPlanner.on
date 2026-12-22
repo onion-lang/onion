@@ -1,6 +1,6 @@
 // ShiftPlanner.on — employee shift scheduling with overtime detection and reporting.
 // Exercises: records, data-carrying ADT enums, homogeneous enums, classes,
-// extension methods on Int/String, collection pipelines, select pattern-matching
+// extension methods on Int/String, collection pipelines, pattern matching
 // on both enum values and ADT cases, foreach over ranges and maps, string
 // interpolation, nullable types, explicit returns, closures, and try/catch.
 
@@ -32,36 +32,36 @@ extension String {
 enum DayOfWeek {
   MON, TUE, WED, THU, FRI, SAT, SUN
 public:
-  def label(): String = select this {
-    case DayOfWeek::MON: "Mon"
-    case DayOfWeek::TUE: "Tue"
-    case DayOfWeek::WED: "Wed"
-    case DayOfWeek::THU: "Thu"
-    case DayOfWeek::FRI: "Fri"
-    case DayOfWeek::SAT: "Sat"
-    case DayOfWeek::SUN: "Sun"
+  def label(): String = this match {
+    case DayOfWeek::MON => "Mon"
+    case DayOfWeek::TUE => "Tue"
+    case DayOfWeek::WED => "Wed"
+    case DayOfWeek::THU => "Thu"
+    case DayOfWeek::FRI => "Fri"
+    case DayOfWeek::SAT => "Sat"
+    case DayOfWeek::SUN => "Sun"
   }
-  def isWeekend(): Boolean = select this {
-    case DayOfWeek::SAT: true
-    case DayOfWeek::SUN: true
-    else:                false
+  def isWeekend(): Boolean = this match {
+    case DayOfWeek::SAT => true
+    case DayOfWeek::SUN => true
+    case _ => false
   }
 }
 
 enum ShiftKind {
   MORNING, AFTERNOON, NIGHT, ONCALL
 public:
-  def label(): String = select this {
-    case ShiftKind::MORNING:   "Morning  "
-    case ShiftKind::AFTERNOON: "Afternoon"
-    case ShiftKind::NIGHT:     "Night    "
-    case ShiftKind::ONCALL:    "OnCall   "
+  def label(): String = this match {
+    case ShiftKind::MORNING => "Morning  "
+    case ShiftKind::AFTERNOON => "Afternoon"
+    case ShiftKind::NIGHT => "Night    "
+    case ShiftKind::ONCALL => "OnCall   "
   }
-  def baseHours(): Int = select this {
-    case ShiftKind::MORNING:   8
-    case ShiftKind::AFTERNOON: 8
-    case ShiftKind::NIGHT:     8
-    case ShiftKind::ONCALL:    0
+  def baseHours(): Int = this match {
+    case ShiftKind::MORNING => 8
+    case ShiftKind::AFTERNOON => 8
+    case ShiftKind::NIGHT => 8
+    case ShiftKind::ONCALL => 0
   }
 }
 
@@ -138,10 +138,10 @@ public:
     if emp == null { return 0 }
     val rate: Int = emp.hourlyRate()
     val ot: OvertimeStatus = overtime(empId)
-    select ot {
-      case s is NoOvertime: return 0
-      case s is Standard:   return s.extraHours() * rate * 3 / 2
-      case s is Weekend:    return s.extraHours() * rate * 2
+    ot match {
+      case s: NoOvertime => return 0
+      case s: Standard => return s.extraHours() * rate * 3 / 2
+      case s: Weekend => return s.extraHours() * rate * 2
     }
   }
 
@@ -150,10 +150,10 @@ public:
       val id:    Int = e.id()
       val hrs:   Int = totalHours(id)
       val ot:    OvertimeStatus = overtime(id)
-      val extra: Int = select ot {
-        case s is NoOvertime: 0
-        case s is Standard:   s.extraHours()
-        case s is Weekend:    s.extraHours()
+      val extra: Int = ot match {
+        case s: NoOvertime => 0
+        case s: Standard => s.extraHours()
+        case s: Weekend => s.extraHours()
       }
       new WeekSummary(id, e.name(), e.dept(), hrs, extra, overtimePay(id))
     }
@@ -191,11 +191,11 @@ public:
     IO::println("  │  ──────────────────────────────────────────────────────")
     IO::println("  │  Total hours : #{hrs.hoursLabel()}")
 
-    val otDesc: String = select ot {
-      case s is NoOvertime: "(no overtime)"
-      case s is Standard:
+    val otDesc: String = ot match {
+      case s: NoOvertime => "(no overtime)"
+      case s: Standard =>
         "#{s.extraHours().hoursLabel()} over 40 (standard ×1.5) → ¥#{pay}"
-      case s is Weekend:
+      case s: Weekend =>
         "#{s.extraHours().hoursLabel()} over 40 (#{s.day().label()} weekend ×2.0) → ¥#{pay}"
     }
     IO::println("  │  Overtime    : #{otDesc}")
@@ -284,19 +284,19 @@ def pipelineStats(schedule: Schedule): void {
 
   // Employees WITH overtime
   val withOt: List[Employee] = schedule.employees.filter { e ->
-    select schedule.overtime(e.id()) {
-      case s is NoOvertime: false
-      else: true
+    schedule.overtime(e.id()) match {
+      case s: NoOvertime => false
+      case _ => true
     }
   }
   IO::println("  Employees w/ overtime : #{withOt.size}")
   foreach e: Employee in withOt {
     val pay: Int = schedule.overtimePay(e.id())
     val ot: OvertimeStatus = schedule.overtime(e.id())
-    val extra: Int = select ot {
-      case s is NoOvertime: 0
-      case s is Standard:   s.extraHours()
-      case s is Weekend:    s.extraHours()
+    val extra: Int = ot match {
+      case s: NoOvertime => 0
+      case s: Standard => s.extraHours()
+      case s: Weekend => s.extraHours()
     }
     IO::println("    #{e.name()} : +#{extra} hrs → ¥#{pay}")
   }

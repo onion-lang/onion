@@ -1,7 +1,7 @@
 // CarRentalFleet.on — Car rental agency fleet & billing report.
 // Exercises: ADT enum (VehicleCategory), records with example, extension methods
 // on Int and Double, collection pipelines (map/filter/fold/groupBy/sortedBy/find/
-// partition/distinct), foreach on range and Map(k,v), select with type patterns,
+// partition/distinct), foreach on range and Map(k,v), match with type patterns,
 // string interpolation, closures, while, try/catch, and |> pipeline.
 
 // ── Vehicle category (ADT enum) ────────────────────────────────────────────────
@@ -49,17 +49,17 @@ def padRight(s: String, w: Int): String {
 
 def fmtYen(n: Int): String = n + " yen"
 
-// ── Category helpers (select on ADT enum) ─────────────────────────────────────
-def categoryName(c: VehicleCategory): String = select c {
-  case e is Economy: "Economy"
-  case s is SUV:     "SUV"
-  case l is Luxury:  "Luxury"
+// ── Category helpers (match on ADT enum) ─────────────────────────────────────
+def categoryName(c: VehicleCategory): String = c match {
+  case e: Economy => "Economy"
+  case s: SUV => "SUV"
+  case l: Luxury => "Luxury"
 }
 
-def categoryMultiplier(c: VehicleCategory): Double = select c {
-  case e is Economy: 1.0
-  case s is SUV:     1.4
-  case l is Luxury:  2.2
+def categoryMultiplier(c: VehicleCategory): Double = c match {
+  case e: Economy => 1.0
+  case s: SUV => 1.4
+  case l: Luxury => 2.2
 }
 
 def rentalRevenue(r: Rental): Int =

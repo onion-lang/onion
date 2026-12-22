@@ -1,7 +1,7 @@
 // FixedAssetRegister.on — corporate fixed-asset tracking with three depreciation methods
 // Exercises: ADT case-enum (DepreciationMethod), data-carrying enum (AssetCategory),
 //   records with methods (Disposal.gainLoss), class AssetRegister, extension methods
-//   on Double/String, collection pipelines, select-pattern dispatch, nullable types,
+//   on Double/String, collection pipelines, match-pattern dispatch, nullable types,
 //   foreach over ranges, string interpolation, closures, try/catch
 
 import { java.lang.Math as JMath }
@@ -13,10 +13,10 @@ enum DepreciationMethod {
   case DecliningBalance(rate: Double)     // e.g. 0.40 = 40 % per year
   case SumOfYearsDigits
 public:
-  def label(): String = select this {
-    case sl  is StraightLine:      "Straight-Line"
-    case db  is DecliningBalance:  "Declining Balance (#{(db.rate() * 100.0) as Int}%)"
-    case syd is SumOfYearsDigits:  "Sum-of-Years-Digits"
+  def label(): String = this match {
+    case sl: StraightLine => "Straight-Line"
+    case db: DecliningBalance => "Declining Balance (#{(db.rate() * 100.0) as Int}%)"
+    case syd: SumOfYearsDigits => "Sum-of-Years-Digits"
   }
 }
 
@@ -29,12 +29,12 @@ enum AssetCategory(defaultLife: Int, tag: String) {
   FURNITURE(7,  "FN"),
   BUILDING (40, "BL")
 public:
-  def label(): String = select this {
-    case AssetCategory::EQUIPMENT: "Equipment"
-    case AssetCategory::VEHICLE:   "Vehicle"
-    case AssetCategory::IT_HW:     "IT Hardware"
-    case AssetCategory::FURNITURE: "Furniture"
-    else:                          "Building"
+  def label(): String = this match {
+    case AssetCategory::EQUIPMENT => "Equipment"
+    case AssetCategory::VEHICLE => "Vehicle"
+    case AssetCategory::IT_HW => "IT Hardware"
+    case AssetCategory::FURNITURE => "Furniture"
+    case _ => "Building"
   }
 }
 
@@ -43,9 +43,9 @@ public:
 enum AssetStatus {
   ACTIVE, DISPOSED
 public:
-  def label(): String = select this {
-    case AssetStatus::ACTIVE:   "Active"
-    else:                       "Disposed"
+  def label(): String = this match {
+    case AssetStatus::ACTIVE => "Active"
+    case _ => "Disposed"
   }
 }
 
@@ -109,14 +109,14 @@ def calcSchedule(a: Asset): List[Object] {
   var cumulative: Double  = 0.0
 
   foreach yr: Int in 1..n {
-    val charge: Double = select a.method() {
-      case sl  is StraightLine:
+    val charge: Double = a.method() match {
+      case sl: StraightLine =>
         slAnnual
-      case db  is DecliningBalance:
+      case db: DecliningBalance =>
         val raw: Double   = nbv * db.rate()
         val floor: Double = nbv - a.salvage()
         if raw > floor { floor } else { raw }
-      case syd2 is SumOfYearsDigits:
+      case syd2: SumOfYearsDigits =>
         ((n - yr + 1) as Double) / (syd as Double) * depreciable
     }
     val safeCharge: Double = if charge < 0.0 { 0.0 } else { charge }

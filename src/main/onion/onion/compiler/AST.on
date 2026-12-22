@@ -19,7 +19,7 @@ public:
 
   static def values(items: Object...): Object[] = items
 
-  /** A pair in an import, map literal, catch clause or select branch. */
+  /** A pair in an import, map literal, catch clause or match branch. */
   record Pair[A, B](first: A, second: B) conforms Tree {
   public:
     def components(): Object[] = AST::values(first, second)
@@ -915,7 +915,7 @@ public:
     def components(): Object[] = AST::values(location(), result())
   }
 
-  record SelectExpression(location: Location, condition: Expression, casesList: List[Pair[List[Pattern], BlockExpression]],
+  record MatchExpression(location: Location, condition: Expression, casesList: List[Pair[List[Pattern], BlockExpression]],
       elseBlock: BlockExpression) conforms Expression {
   public:
     def components(): Object[] = AST::values(location(), condition(), casesList(), elseBlock())

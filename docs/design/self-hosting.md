@@ -34,7 +34,7 @@ and Java implementations, temporary stand-ins and parity tests describe those sn
 - `static def sum[T: Numeric](nums: Iterable[T]): T` compiles to the same
   `sum(Iterable, Numeric)` the Java class declared by hand with `@Dictionary`.
 - Java varargs (`String::format`), `StringBuilder` overloads, `Char` comparisons, unsigned
-  `Long` arithmetic and `select` on a `Long` all behave as in Java.
+  `Long` arithmetic and `match` on a `Long` all behave as in Java.
 - Every existing test passes unchanged, apart from the two source scans below.
 
 **Gaps found**
@@ -127,7 +127,7 @@ for each token.
 **What worked without a compiler change**
 
 - `Char[]` scanning with `chars[i]`, char comparisons and `c - '0'` arithmetic.
-- `select c { case '+': ... }` over a `Char`, with `return` in each arm.
+- `c match { case '+' => ... }` over a `Char`, with `return` in each arm.
 - `static val` tables filled by private static methods, in declaration order.
 - Reading and writing the public fields of a Java object (`t.beginLine = ...`).
 
@@ -161,13 +161,13 @@ The handwritten parser is now `src/main/onion-late/onion/compiler/parser/OnionFa
 **What worked without a compiler change**
 
 - `new AST.IfExpression(...)` for a Scala case class, `AST::M_FINAL()` for an object's value.
-- A Java token's public fields, and `K::ID` constants in `select` cases.
+- A Java token's public fields, and `K::ID` constants in `match` cases.
 - A nested class in the parser's body, lambdas passed as `() -> void`, `try`/`finally`.
 - `catch e: OnionParser.Fail` for backtracking.
 
 ## The syntax-error hints
 
-The rules that turn a syntax error into advice ("use `select`, not `switch`") are now
+The rules that turn a syntax error into advice ("use `match`, not `switch`") are now
 `SyntaxHintRules.on` and `ControlFlowHintRules.on`, in `src/main/onion`. They read text
 only, so stage 0 compiles them. The Scala objects of the same job are four-line wrappers.
 
@@ -305,7 +305,7 @@ pairs. They can inspect all identifiers, even in nested scopes.
 | Same answers as the Scala walks | `AstScansParitySpec` compares children, closures and captured names at every node of every Onion source in the repository (670 files): no difference |
 | Fixpoint | stage 1 and stage 2 give identical class files |
 
-No new gap: the port compiled on the first try. A `select` with one type pattern per
+No new gap: the port compiled on the first try. A `match` with one type pattern per
 node kind reads like the Scala `match` it replaces.
 
 The same file also holds the check for a `return` in a closure body
@@ -379,7 +379,7 @@ emitters can move one at a time. `-Donion.operators=scala` forces the Scala stan
 
 | # | Gap | Effect | Workaround used |
 |---|---|---|---|
-| 38 | A case of a Scala 3 `enum` cannot be named: `Kind::ADD` is not found. | The operator kind cannot be compared with a case. | `select node.kind().toString() { case "ADD": ... }`. |
+| 38 | A case of a Scala 3 `enum` cannot be named: `Kind::ADD` is not found. | The operator kind cannot be compared with a case. | `node.kind().toString() match { case "ADD" => ... }`. |
 
 ## Control flow
 
@@ -620,7 +620,7 @@ Which method a call means is decided by Onion code:
 |---|---|
 | Same class files and error codes as the stand-in | the whole suite with `-Donion.standins=check`: no difference |
 
-One more reserved name met as a method name: `select`.
+One more reserved name met as a method name: `match`.
 
 ## Typing: what a condition tells
 

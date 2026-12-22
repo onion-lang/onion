@@ -7,7 +7,7 @@
 //
 // Exercises: ADT enums, records with methods, classes, generic Lists
 // (List[GearMesh]), fold/map/reduce pipelines, extension methods on Double,
-// foreach, while, string interpolation, select/pattern matching.
+// foreach, while, string interpolation, match/pattern matching.
 
 import { java.lang.Math; }
 
@@ -20,11 +20,11 @@ enum GearType {
   case Worm      // 90° skew shafts, high reduction ratio in one stage
 }
 
-def gearTypeLabel(g: GearType): String = select g {
-  case x is Spur:    "spur"
-  case x is Helical: "helical"
-  case x is Bevel:   "bevel"
-  case x is Worm:    "worm"
+def gearTypeLabel(g: GearType): String = g match {
+  case x: Spur => "spur"
+  case x: Helical => "helical"
+  case x: Bevel => "bevel"
+  case x: Worm => "worm"
 }
 
 // ─── Gear and mesh records ────────────────────────────────────────────────────

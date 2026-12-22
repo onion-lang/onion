@@ -2,7 +2,7 @@
 //
 // Exercises: ADT case-enum with methods, records, class with mutable state,
 // extension String helpers, collection pipelines (map/filter/fold/groupBy/
-// partition/find/sortedBy), select + type-pattern matching, nullable types,
+// partition/find/sortedBy), match + type-pattern matching, nullable types,
 // while/foreach, string interpolation, try/catch, closures,
 // Regex::replace for inline transforms.
 //
@@ -38,17 +38,17 @@ enum Block {
   case HRule
 
 public:
-  def typeName(): String = select this {
-    case h is Heading:     "heading"
-    case p is Paragraph:   "paragraph"
-    case b is BulletItem:  "bullet"
-    case o is OrderedItem: "ordered"
-    case c is CodeBlock:   "code"
-    case q is Blockquote:  "quote"
-    case hr is HRule:      "rule"
+  def typeName(): String = this match {
+    case h: Heading => "heading"
+    case p: Paragraph => "paragraph"
+    case b: BulletItem => "bullet"
+    case o: OrderedItem => "ordered"
+    case c: CodeBlock => "code"
+    case q: Blockquote => "quote"
+    case hr: HRule => "rule"
   }
-  def isBullet(): Boolean  = select this { case b is BulletItem:  true; else: false }
-  def isOrdered(): Boolean = select this { case o is OrderedItem: true; else: false }
+  def isBullet(): Boolean  = this match { case b: BulletItem =>  true; case _ => false }
+  def isOrdered(): Boolean = this match { case o: OrderedItem => true; case _ => false }
 }
 
 // ── Inline-formatting helpers ─────────────────────────────────────────────────
@@ -227,21 +227,21 @@ public:
     return sb.toString()
   }
 
-  def renderOne(block: Block): String = select block {
-    case h is Heading: {
+  def renderOne(block: Block): String = block match {
+    case h: Heading => {
       val tag: String = "h#{h.level()}"
       "<#{tag}>#{applyInline(h.text())}</#{tag}>"
     }
-    case p is Paragraph: "<p>#{applyInline(p.text())}</p>"
-    case c is CodeBlock: {
+    case p: Paragraph => "<p>#{applyInline(p.text())}</p>"
+    case c: CodeBlock => {
       val langAttr: String = if c.lang().length() > 0 {
         " class=\"language-#{c.lang()}\""
       } else { "" }
       "<pre><code#{langAttr}>#{escapeHtml(c.code())}</code></pre>"
     }
-    case q is Blockquote: "<blockquote><p>#{applyInline(q.text())}</p></blockquote>"
-    case hr is HRule: "<hr/>"
-    else: ""
+    case q: Blockquote => "<blockquote><p>#{applyInline(q.text())}</p></blockquote>"
+    case hr: HRule => "<hr/>"
+    case _ => ""
   }
 }
 

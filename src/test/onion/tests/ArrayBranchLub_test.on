@@ -41,17 +41,17 @@ public:
       assertSuccess("2:woof", result)
     }
 
-    test("b) a select expression merging array branches keeps array-ness") {
+    test("b) a match expression merging array branches keeps array-ness") {
       val result = runScript("""
  class Animal { public: def this {} }
  class Dog extends Animal { public: def this {} }
  class Cat extends Animal { public: def this {} }
  static def main(args: String[]): Int {
    val n = 1
-   val xs = select n {
-     case 1: new Dog[3]
-     case 2: new Cat[3]
-     else: new Dog[1]
+   val xs = n match {
+     case 1 => new Dog[3]
+     case 2 => new Cat[3]
+     case _ => new Dog[1]
    }
    return xs.length
  }

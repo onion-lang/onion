@@ -14,15 +14,15 @@ record Summary(title: String, actions: List[Action], risk: Int?) { shape doc = j
 
 val claude = Llm::claude().effort("low").system("You summarize meetings.")
 val r: Result[Summary, LlmError] = claude.ask(Summary::doc(), "Summarize: " + notes)
-select r {
-  case ok is Result.Ok:   println(ok.value().title())
-  case err is Result.Err:
-    select err.error() {
-      case e is LlmError.Refusal:   println("declined: " + e.category())
-      case e is LlmError.Invalid:   foreach d: Defect in e.defects() { println(d.describe()) }
-      case e is LlmError.Truncated: println("output cut at max_tokens")
-      case e is LlmError.Api:       println("api " + e.status() + ": " + e.message())
-      case e is LlmError.Transport: println("network: " + e.message())
+r match {
+  case ok: Result.Ok => println(ok.value().title())
+  case err: Result.Err =>
+    err.error() match {
+      case e: LlmError.Refusal => println("declined: " + e.category())
+      case e: LlmError.Invalid => foreach d: Defect in e.defects() { println(d.describe()) }
+      case e: LlmError.Truncated => println("output cut at max_tokens")
+      case e: LlmError.Api => println("api " + e.status() + ": " + e.message())
+      case e: LlmError.Transport => println("network: " + e.message())
     }
 }
 
@@ -171,7 +171,7 @@ effort です。effort を下げれば思考も減ります。リクエストは
 
 `LlmError` は、5つのレコードを入れ子に持つ sealed な Java インターフェースです。
 Onion はパターンの中で入れ子の Java 型をドットで書けて、sealed な対象には網羅性を
-検査するので、このページ冒頭の `select` に `else` は要りません。ケースを書き漏らすと
+検査するので、このページ冒頭の `match` に `case _` は要りません。ケースを書き漏らすと
 コンパイルエラー（E0042）になります。
 
 | ケース | 要素 | いつ |

@@ -26,28 +26,28 @@ public:
   }
 
   def emitBinaryTerm(node: TypedAST.BinaryTerm): void {
-    select node.kind().toString() {
-      case "ADD": arithmetic(node, GeneratorAdapter::ADD, node.`type`())
-      case "SUBTRACT": arithmetic(node, GeneratorAdapter::SUB, node.`type`())
-      case "MULTIPLY": arithmetic(node, GeneratorAdapter::MUL, node.`type`())
-      case "DIVIDE": arithmetic(node, GeneratorAdapter::DIV, node.`type`())
-      case "MOD": arithmetic(node, GeneratorAdapter::REM, node.`type`())
-      case "BIT_AND": arithmetic(node, GeneratorAdapter::AND, node.`type`())
-      case "BIT_OR": arithmetic(node, GeneratorAdapter::OR, node.`type`())
-      case "XOR": arithmetic(node, GeneratorAdapter::XOR, node.`type`())
+    node.kind().toString() match {
+      case "ADD" => arithmetic(node, GeneratorAdapter::ADD, node.`type`())
+      case "SUBTRACT" => arithmetic(node, GeneratorAdapter::SUB, node.`type`())
+      case "MULTIPLY" => arithmetic(node, GeneratorAdapter::MUL, node.`type`())
+      case "DIVIDE" => arithmetic(node, GeneratorAdapter::DIV, node.`type`())
+      case "MOD" => arithmetic(node, GeneratorAdapter::REM, node.`type`())
+      case "BIT_AND" => arithmetic(node, GeneratorAdapter::AND, node.`type`())
+      case "BIT_OR" => arithmetic(node, GeneratorAdapter::OR, node.`type`())
+      case "XOR" => arithmetic(node, GeneratorAdapter::XOR, node.`type`())
       // A shift's result has the type of its left operand.
-      case "BIT_SHIFT_L2": arithmetic(node, GeneratorAdapter::SHL, node.lhs().`type`())
-      case "BIT_SHIFT_R2": arithmetic(node, GeneratorAdapter::SHR, node.lhs().`type`())
-      case "BIT_SHIFT_R3": arithmetic(node, GeneratorAdapter::USHR, node.lhs().`type`())
-      case "LESS_THAN": comparison(node, GeneratorAdapter::LT)
-      case "GREATER_THAN": comparison(node, GeneratorAdapter::GT)
-      case "LESS_OR_EQUAL": comparison(node, GeneratorAdapter::LE)
-      case "GREATER_OR_EQUAL": comparison(node, GeneratorAdapter::GE)
-      case "EQUAL": comparison(node, GeneratorAdapter::EQ)
-      case "NOT_EQUAL": comparison(node, GeneratorAdapter::NE)
-      case "LOGICAL_AND": shortCircuit(node, Opcodes::IFEQ, false)
-      case "LOGICAL_OR": shortCircuit(node, Opcodes::IFNE, true)
-      case "ELVIS":
+      case "BIT_SHIFT_L2" => arithmetic(node, GeneratorAdapter::SHL, node.lhs().`type`())
+      case "BIT_SHIFT_R2" => arithmetic(node, GeneratorAdapter::SHR, node.lhs().`type`())
+      case "BIT_SHIFT_R3" => arithmetic(node, GeneratorAdapter::USHR, node.lhs().`type`())
+      case "LESS_THAN" => comparison(node, GeneratorAdapter::LT)
+      case "GREATER_THAN" => comparison(node, GeneratorAdapter::GT)
+      case "LESS_OR_EQUAL" => comparison(node, GeneratorAdapter::LE)
+      case "GREATER_OR_EQUAL" => comparison(node, GeneratorAdapter::GE)
+      case "EQUAL" => comparison(node, GeneratorAdapter::EQ)
+      case "NOT_EQUAL" => comparison(node, GeneratorAdapter::NE)
+      case "LOGICAL_AND" => shortCircuit(node, Opcodes::IFEQ, false)
+      case "LOGICAL_OR" => shortCircuit(node, Opcodes::IFNE, true)
+      case "ELVIS" =>
         val end = gen.newLabel()
         sink.visit(node.lhs())
         gen.dup()
@@ -55,16 +55,16 @@ public:
         gen.pop()
         sink.visit(node.rhs())
         gen.visitLabel(end)
-      else:
+      case _ =>
         throw new UnsupportedOperationException("binary operator " + node.kind())
     }
   }
 
   def emitUnaryTerm(node: TypedAST.UnaryTerm): void {
-    select node.kind().toString() {
-      case "PLUS":
+    node.kind().toString() match {
+      case "PLUS" =>
         sink.visit(node.operand())
-      case "MINUS":
+      case "MINUS" =>
         sink.visit(node.operand())
         gen.math(GeneratorAdapter::NEG, AsmUtil::asmType(node.`type`()))
         // `-x` keeps a Byte/Short operand's type, but `ineg` works on the whole int:
@@ -75,7 +75,7 @@ public:
         } else if node.`type`() === TypedAST.BasicType::SHORT {
           gen.visitInsn(Opcodes::I2S)
         }
-      case "NOT":
+      case "NOT" =>
         sink.visit(node.operand())
         val isFalse = gen.newLabel()
         val end = gen.newLabel()
@@ -85,7 +85,7 @@ public:
         gen.visitLabel(isFalse)
         gen.push(true)
         gen.visitLabel(end)
-      case "BIT_NOT":
+      case "BIT_NOT" =>
         sink.visit(node.operand())
         if node.`type`() === TypedAST.BasicType::INT {
           gen.push(-1)
@@ -96,7 +96,7 @@ public:
         } else {
           throw new UnsupportedOperationException("Bitwise NOT not supported for type: " + node.`type`())
         }
-      else:
+      case _ =>
         throw new UnsupportedOperationException("unary operator " + node.kind())
     }
   }

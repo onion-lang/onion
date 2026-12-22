@@ -213,10 +213,10 @@ foreach s: ComponentStats in allStats {
     s.warns().toString().padStart(5) +
     s.fatals().toString().padStart(5) +
     formatPct(s.errorRate()).padStart(10) +
-    (select s.toAlert() {
-       case h is Healthy:  "OK"
-       case w is Warning:  "WARN"
-       case c is Critical: "CRIT"
+    (s.toAlert() match {
+       case h: Healthy => "OK"
+       case w: Warning => "WARN"
+       case c: Critical => "CRIT"
      }).padStart(11)
   println(row)
 }
@@ -230,12 +230,12 @@ if alerts.size == 0 {
   println("  No active alerts.")
 } else {
   foreach a: Alert in alerts {
-    select a {
-      case w is Warning:
+    a match {
+      case w: Warning =>
         println("  [WARN]  #{w.component()}: #{w.reason()}")
-      case c is Critical:
+      case c: Critical =>
         println("  [CRIT]  #{c.component()}: #{c.reason()}")
-      else:
+      case _ =>
     }
   }
 }

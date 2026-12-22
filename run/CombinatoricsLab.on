@@ -77,9 +77,9 @@ enum FactorResult {
   case Composite(n: Int, factors: List[Int])
 
 public:
-  def show(): String = select this {
-    case p is PrimeNum:   "#{p.n()} (prime)"
-    case c is Composite: {
+  def show(): String = this match {
+    case p: PrimeNum => "#{p.n()} (prime)"
+    case c: Composite => {
       var s: String = "#{c.n()} = "
       var first: Boolean = true
       foreach f: Int in c.factors() {

@@ -138,8 +138,8 @@ public:
   }
 
   def emitRefLocal(gen: GeneratorAdapter, ref: TypedAST.RefLocal, localVars: OnionLocalVarContext): void {
-    select localVars {
-      case closure is OnionClosureLocalVarContext:
+    localVars match {
+      case closure: OnionClosureLocalVarContext =>
         val binding = closure.capturedAt(ref.frame(), ref.index())
         if binding != null {
           if binding.isBoxed() {
@@ -154,14 +154,14 @@ public:
         } else {
           throw new IllegalStateException("Non-captured variable with frame=" + ref.frame() + ", index=" + ref.index() + " in closure context")
         }
-      else:
+      case _ =>
         refOwn(gen, ref, localVars)
     }
   }
 
   def emitSetLocal(gen: GeneratorAdapter, set: TypedAST.SetLocal, className: String, localVars: OnionLocalVarContext): void {
-    select localVars {
-      case closure is OnionClosureLocalVarContext:
+    localVars match {
+      case closure: OnionClosureLocalVarContext =>
         val binding = closure.capturedAt(set.frame(), set.index())
         if binding != null && binding.isBoxed() {
           val boxType = AsmUtil::boxAsmType(binding.tp())
@@ -190,7 +190,7 @@ public:
         } else {
           setOwn(gen, set, className, localVars)
         }
-      else:
+      case _ =>
         setOwn(gen, set, className, localVars)
     }
   }

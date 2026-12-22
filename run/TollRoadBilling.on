@@ -6,7 +6,7 @@
 // Exercises: data-carrying enum with methods (VehicleClass), a record `shape`
 // clause with Outcome::values/Outcome::defects error handling, records with
 // methods, extension methods on Int/Double, collection pipelines
-// (groupBy/sortedBy/fold), select pattern matching, foreach over maps,
+// (groupBy/sortedBy/fold), pattern matching, foreach over maps,
 // try/catch, string interpolation.
 //
 //   onion TollRoadBilling.on
@@ -16,11 +16,11 @@ enum VehicleClass(perKm: Double, baseFee: Double) {
   CAR(12.0, 150.0),
   TRUCK(35.0, 400.0)
 public:
-  def label(): String = select this {
-    case VehicleClass::MOTORCYCLE: "Motorcycle"
-    case VehicleClass::CAR:        "Car"
-    case VehicleClass::TRUCK:      "Truck"
-    else: "?"
+  def label(): String = this match {
+    case VehicleClass::MOTORCYCLE => "Motorcycle"
+    case VehicleClass::CAR => "Car"
+    case VehicleClass::TRUCK => "Truck"
+    case _ => "?"
   }
 }
 
@@ -46,11 +46,11 @@ extension Double {
 }
 
 def classify(name: String): VehicleClass? =
-  select name {
-    case "CAR":        VehicleClass::CAR
-    case "MOTORCYCLE": VehicleClass::MOTORCYCLE
-    case "TRUCK":       VehicleClass::TRUCK
-    else: null
+  name match {
+    case "CAR" => VehicleClass::CAR
+    case "MOTORCYCLE" => VehicleClass::MOTORCYCLE
+    case "TRUCK" => VehicleClass::TRUCK
+    case _ => null
   }
 
 // null means either an unrecognized vehicle class or a non-positive distance.

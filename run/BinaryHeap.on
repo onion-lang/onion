@@ -2,7 +2,7 @@
 // Dijkstra's single-source shortest-path algorithm.
 // Exercises: records, ADT enum, classes, private: sections, extension
 // methods, foreach/while/for, break/continue, string interpolation,
-// select/is patterns, collection pipelines (filter/map/fold/sortedBy/
+// match/is patterns, collection pipelines (filter/map/fold/sortedBy/
 // groupBy/distinct/find/zip/partition), nullable types, Java interop
 // (LinkedHashMap, ArrayList).
 
@@ -21,25 +21,25 @@ enum PathResult {
   case Reached(node: String, dist: Int, via: String)
   case Unreachable(node: String)
 public:
-  def summary(): String = select this {
-    case r is Reached:     "#{r.node()} dist=#{r.dist()} via=#{r.via()}"
-    case u is Unreachable: "#{u.node()} [unreachable]"
+  def summary(): String = this match {
+    case r: Reached => "#{r.node()} dist=#{r.dist()} via=#{r.via()}"
+    case u: Unreachable => "#{u.node()} [unreachable]"
   }
-  def distance(): Int = select this {
-    case r is Reached:     r.dist()
-    case u is Unreachable: JInt::MAX_VALUE
+  def distance(): Int = this match {
+    case r: Reached => r.dist()
+    case u: Unreachable => JInt::MAX_VALUE
   }
-  def node(): String = select this {
-    case r is Reached:     r.node()
-    case u is Unreachable: u.node()
+  def node(): String = this match {
+    case r: Reached => r.node()
+    case u: Unreachable => u.node()
   }
-  def via(): String = select this {
-    case r is Reached:     r.via()
-    case u is Unreachable: ""
+  def via(): String = this match {
+    case r: Reached => r.via()
+    case u: Unreachable => ""
   }
-  def isReachable(): Boolean = select this {
-    case r is Reached:     true
-    case u is Unreachable: false
+  def isReachable(): Boolean = this match {
+    case r: Reached => true
+    case u: Unreachable => false
   }
 }
 

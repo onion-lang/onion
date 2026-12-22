@@ -1,7 +1,7 @@
 // GradeBook.on — a student grade-book with per-subject statistics.
 // Exercises: ADT enums, records with example/law, extension methods on Int and
 // Double, collection pipelines (groupBy/sortedBy/fold/filter/partition/find),
-// foreach (k,v) on Map, select type patterns with exhaustiveness, |> pipeline,
+// foreach (k,v) on Map, match type patterns with exhaustiveness, |> pipeline,
 // string interpolation, do[Option], and closures.
 
 // ── Grade category ADT ────────────────────────────────────────────────────────
@@ -37,28 +37,28 @@ record SubjectSummary(
 
 // ── Extension methods on Int (exercises the previously-broken primitive-extension feature) ───
 extension Int {
-  def toCategory(): GradeCategory = select this {
-    case s when s >= 90: new Excellent()
-    case s when s >= 80: new Good()
-    case s when s >= 70: new Average()
-    case s when s >= 60: new NeedsWork()
-    else: new Failing()
+  def toCategory(): GradeCategory = this match {
+    case s if s >= 90 => new Excellent()
+    case s if s >= 80 => new Good()
+    case s if s >= 70 => new Average()
+    case s if s >= 60 => new NeedsWork()
+    case _ => new Failing()
   }
 
-  def toLetter(): String = select this.toCategory() {
-    case g is Excellent: "A"
-    case g is Good:      "B"
-    case g is Average:   "C"
-    case g is NeedsWork: "D"
-    case g is Failing:   "F"
+  def toLetter(): String = this.toCategory() match {
+    case g: Excellent => "A"
+    case g: Good => "B"
+    case g: Average => "C"
+    case g: NeedsWork => "D"
+    case g: Failing => "F"
   }
 
-  def toGPA(): Double = select this.toCategory() {
-    case g is Excellent: 4.0
-    case g is Good:      3.0
-    case g is Average:   2.0
-    case g is NeedsWork: 1.0
-    case g is Failing:   0.0
+  def toGPA(): Double = this.toCategory() match {
+    case g: Excellent => 4.0
+    case g: Good => 3.0
+    case g: Average => 2.0
+    case g: NeedsWork => 1.0
+    case g: Failing => 0.0
   }
 }
 

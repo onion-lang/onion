@@ -11,13 +11,13 @@ enum DietaryTag {
   case LowCarb
   case HighProtein
 public:
-  def label(): String = select this {
-    case x is Vegan:       "Vegan"
-    case x is Vegetarian:  "Vegetarian"
-    case x is GlutenFree:  "GF"
-    case x is DairyFree:   "DF"
-    case x is LowCarb:     "LC"
-    case x is HighProtein: "HP"
+  def label(): String = this match {
+    case x: Vegan => "Vegan"
+    case x: Vegetarian => "Vegetarian"
+    case x: GlutenFree => "GF"
+    case x: DairyFree => "DF"
+    case x: LowCarb => "LC"
+    case x: HighProtein => "HP"
   }
 }
 

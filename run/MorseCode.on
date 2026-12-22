@@ -1,7 +1,7 @@
 // MorseCode.on — International Morse code encoder, decoder, and signal visualizer
-// Exercises: ADT enum with instance methods (select this), records with examples,
+// Exercises: ADT enum with instance methods (match this), records with examples,
 // extension methods on Int and String, Map[String,String]-backed codec class,
-// select/type patterns on zero-field enum cases, nullable from Map.get,
+// match/type patterns on zero-field enum cases, nullable from Map.get,
 // string interpolation, foreach over ranges and typed lists, while loops,
 // try/catch, and collection pipelines.
 
@@ -18,28 +18,28 @@ enum Signal {
   case WordGap      // pause between words:  7 units
 
 public:
-  def units(): Int = select this {
-    case d is Dot:        1
-    case da is Dash:      3
-    case e is ElementGap: 1
-    case l is LetterGap:  3
-    case w is WordGap:    7
+  def units(): Int = this match {
+    case d: Dot => 1
+    case da: Dash => 3
+    case e: ElementGap => 1
+    case l: LetterGap => 3
+    case w: WordGap => 7
   }
 
-  def isMark(): Boolean = select this {
-    case d is Dot:  true
-    case da is Dash: true
-    else:           false
+  def isMark(): Boolean = this match {
+    case d: Dot => true
+    case da: Dash => true
+    case _ => false
   }
 
   // Visual symbol: marks are shown; inter-element gaps are empty; letter/word
   // gaps use separator characters so the display stays readable.
-  def symbol(): String = select this {
-    case d is Dot:        "."
-    case da is Dash:      "-"
-    case e is ElementGap: ""
-    case l is LetterGap:  "|"
-    case w is WordGap:    "/"
+  def symbol(): String = this match {
+    case d: Dot => "."
+    case da: Dash => "-"
+    case e: ElementGap => ""
+    case l: LetterGap => "|"
+    case w: WordGap => "/"
   }
 }
 
@@ -353,8 +353,8 @@ foreach n: Int in 0..9 {
   IO::println("  " + n + "  " + enc.padRight(8) + " (dots: " + st.dots() + ", dashes: " + st.dashes() + ")")
 }
 
-// ── Select on signal kinds ────────────────────────────────────────────────────
-// Demonstrate select with type patterns on the zero-field ADT cases directly.
+// ── Match on signal kinds ────────────────────────────────────────────────────
+// Demonstrate match with type patterns on the zero-field ADT cases directly.
 
 IO::println("")
 IO::println("=== Signal breakdown for 'SOS' ===")
@@ -362,12 +362,12 @@ val sosSigs = codec.toSignals(codec.encode("SOS"))
 var markTotal = 0
 var gapTotal  = 0
 foreach s: Signal in sosSigs {
-  select s {
-    case d is Dot:        markTotal = markTotal + 1
-    case da is Dash:      markTotal = markTotal + 3
-    case e is ElementGap: gapTotal  = gapTotal  + 1
-    case l is LetterGap:  gapTotal  = gapTotal  + 3
-    case w is WordGap:    gapTotal  = gapTotal  + 7
+  s match {
+    case d: Dot => markTotal = markTotal + 1
+    case da: Dash => markTotal = markTotal + 3
+    case e: ElementGap => gapTotal  = gapTotal  + 1
+    case l: LetterGap => gapTotal  = gapTotal  + 3
+    case w: WordGap => gapTotal  = gapTotal  + 7
   }
 }
 IO::println("  Mark time: " + markTotal + " units")

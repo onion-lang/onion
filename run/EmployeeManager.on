@@ -1,7 +1,7 @@
 // EmployeeManager.on — Employee management system exercising many Onion features:
 // ADT case enums, data-carrying enums, records with laws, interfaces, class
 // inheritance, generics, collection pipelines, closures, nullable, try/catch,
-// string interpolation, select/pattern-matching, foreach (list + map + range),
+// string interpolation, match/pattern-matching, foreach (list + map + range),
 // while, and tail-recursive salary projection.
 
 import { java.util.ArrayList }
@@ -25,18 +25,18 @@ enum EmployeeStatus {
 
 public:
   def isActive(): Boolean =
-    select this {
-      case s is Active:    true
-      case s is Probation: true
-      else:                false
+    this match {
+      case s: Active => true
+      case s: Probation => true
+      case _ => false
     }
 
   def label(): String =
-    select this {
-      case s is Active:     "Active"
-      case s is OnLeave:    "On leave: " + s.reason()
-      case s is Terminated: "Terminated " + s.exitDate()
-      case s is Probation:  "Probation until " + s.endsOn()
+    this match {
+      case s: Active => "Active"
+      case s: OnLeave => "On leave: " + s.reason()
+      case s: Terminated => "Terminated " + s.exitDate()
+      case s: Probation => "Probation until " + s.endsOn()
     }
 }
 
@@ -192,13 +192,13 @@ def buildSummaries(all: List[Employee]): List[DeptSummary] {
 // ─── Grade from score ─────────────────────────────────────────────────────────
 
 def scoreGrade(score: Int): String =
-  select score {
-    case 5: "Outstanding"
-    case 4: "Exceeds Expectations"
-    case 3: "Meets Expectations"
-    case 2: "Needs Improvement"
-    case 1: "Unsatisfactory"
-    else:   "Unknown"
+  score match {
+    case 5 => "Outstanding"
+    case 4 => "Exceeds Expectations"
+    case 3 => "Meets Expectations"
+    case 2 => "Needs Improvement"
+    case 1 => "Unsatisfactory"
+    case _ => "Unknown"
   }
 
 // ─── Salary-raise with validation ────────────────────────────────────────────

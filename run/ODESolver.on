@@ -139,14 +139,14 @@ public:
 // ── Reporting helpers ─────────────────────────────────────────────────────────
 
 def reportStatus(methodName: String, status: SolveStatus): void {
-  select status {
-    case d is Done:
+  status match {
+    case d: Done =>
       val pts = d.points()
       val last = pts.get(pts.size - 1) as Point
       IO::println("#{methodName}: Done, #{pts.size} steps, y(end)=#{fmt4(last.y())}")
-    case m is MaxStepsExceeded:
+    case m: MaxStepsExceeded =>
       IO::println("#{methodName}: MaxStepsExceeded at step #{m.atStep()}")
-    case dv is Diverged:
+    case dv: Diverged =>
       IO::println("#{methodName}: Diverged at t=#{fmt4(dv.atT())}")
   }
 }
@@ -154,13 +154,13 @@ def reportStatus(methodName: String, status: SolveStatus): void {
 // ── Evaluate absolute error against known solution ────────────────────────────
 
 def absError(status: SolveStatus, exact: (Double) -> Double): Double? {
-  select status {
-    case d is Done:
+  status match {
+    case d: Done =>
       val pts = d.points()
       val last = pts.get(pts.size - 1) as Point
       val err = (last.y() - exact(last.t())).abs()
       return err
-    else:
+    case _ =>
       return null
   }
 }
@@ -169,8 +169,8 @@ def absError(status: SolveStatus, exact: (Double) -> Double): Double? {
 
 def samplePoints(status: SolveStatus, n: Int): List[Point] {
   val result: List[Point] = []
-  select status {
-    case d is Done:
+  status match {
+    case d: Done =>
       val pts = d.points()
       val total = pts.size
       if total == 0 { return result }
@@ -183,7 +183,7 @@ def samplePoints(status: SolveStatus, n: Int): List[Point] {
       if (pts.get(total - 1) as Point) !== (result.get(result.size - 1) as Point) {
         result.add(pts.get(total - 1) as Point)
       }
-    else: {}
+    case _ => {}
   }
   return result
 }
@@ -192,14 +192,14 @@ def samplePoints(status: SolveStatus, n: Int): List[Point] {
 
 def maxError(status: SolveStatus, exact: (Double) -> Double): Double {
   var maxErr: Double = 0.0
-  select status {
-    case d is Done:
+  status match {
+    case d: Done =>
       foreach p: Object in d.points() {
         val pt = p as Point
         val err = (pt.y() - exact(pt.t())).abs()
         if err > maxErr { maxErr = err }
       }
-    else: {}
+    case _ => {}
   }
   return maxErr
 }
@@ -312,9 +312,9 @@ def findDivergence(probs: List[IVProblem], solver: ODESolver, cfg: SolveConfig):
   foreach p: Object in probs {
     val prob = p as IVProblem
     val st = solver.solve(prob, cfg)
-    select st {
-      case dv is Diverged: return st
-      else: {}
+    st match {
+      case dv: Diverged => return st
+      case _ => {}
     }
   }
   return null
@@ -329,10 +329,10 @@ val bigStep = new SolveConfig(0.01, 200, 1.0e-12)
 IO::println("\n--- Divergence detection (stiff ODE) ---")
 val div = findDivergence(probList, euler, bigStep)
 if div != null {
-  select div as SolveStatus {
-    case d is Diverged:
+  div as SolveStatus match {
+    case d: Diverged =>
       IO::println("Found divergence at step=#{d.step()}, t=#{fmt4(d.atT())}")
-    else:
+    case _ =>
       IO::println("Unexpected status")
   }
 } else {
@@ -340,13 +340,13 @@ if div != null {
 }
 // Show RK4 is also not suitable for this stiff ODE at h=0.01
 val rk4Stiff = rk4.solve(stiffProb, bigStep)
-select rk4Stiff {
-  case d is Diverged:
+rk4Stiff match {
+  case d: Diverged =>
     IO::println("RK4 also diverged at step=#{d.step()}")
-  case d is Done:
+  case d: Done =>
     val last = d.points().get(d.points().size - 1) as Point
     IO::println("RK4 done, y(end)=#{fmt4(last.y())}")
-  else:
+  case _ =>
     IO::println("RK4: other status")
 }
 

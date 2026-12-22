@@ -1,6 +1,6 @@
 // AirTrafficControl.on — a small airport tower control simulation.
 //
-// Exercises: ADT case-enum with data-carrying case and select dispatch, a
+// Exercises: ADT case-enum with data-carrying case and match dispatch, a
 // data-carrying enum, a record deriving a parser from a regex literal (with
 // a compile-time `example` clause), records with methods, an interface
 // implemented by a class with public/private sections and mutable state,
@@ -20,16 +20,16 @@ enum FlightPhase {
   case Airborne(altitudeFt: Int)
   case Landed
 public:
-  def label(): String = select this {
-    case p is Boarding:  "boarding"
-    case p is Taxiing:   "taxiing"
-    case p is Airborne:  "airborne @#{p.altitudeFt()}ft"
-    case p is Landed:    "landed"
+  def label(): String = this match {
+    case p: Boarding => "boarding"
+    case p: Taxiing => "taxiing"
+    case p: Airborne => "airborne @#{p.altitudeFt()}ft"
+    case p: Landed => "landed"
   }
 
-  def isActive(): Boolean = select this {
-    case p is Landed: false
-    else: true
+  def isActive(): Boolean = this match {
+    case p: Landed => false
+    case _ => true
   }
 }
 

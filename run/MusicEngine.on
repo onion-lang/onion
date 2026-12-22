@@ -2,7 +2,7 @@
 // Exercises: ADT enums with shared methods, data-carrying enum cases, records with
 // body methods, classes with interfaces, typed generics (List[Note] / Map[String,List[String]]),
 // collection pipelines (map/filter/groupBy/sortedBy/distinct/find/partition/zip),
-// select / type-pattern matching with exhaustiveness, nullable types and null checks,
+// match / type-pattern matching with exhaustiveness, nullable types and null checks,
 // closures, string interpolation, try/catch, recursion, while/foreach (ranges and
 // map (k,v) destructuring), |> pipeline, extension Int.
 
@@ -13,33 +13,33 @@ enum PitchName {
   case C; case Cs; case D; case Ds; case E
   case F; case Fs; case G; case Gs; case A; case As; case B
 public:
-  def semitone(): Int = select this {
-    case n is C:  0
-    case n is Cs: 1
-    case n is D:  2
-    case n is Ds: 3
-    case n is E:  4
-    case n is F:  5
-    case n is Fs: 6
-    case n is G:  7
-    case n is Gs: 8
-    case n is A:  9
-    case n is As: 10
-    case n is B:  11
+  def semitone(): Int = this match {
+    case n: C => 0
+    case n: Cs => 1
+    case n: D => 2
+    case n: Ds => 3
+    case n: E => 4
+    case n: F => 5
+    case n: Fs => 6
+    case n: G => 7
+    case n: Gs => 8
+    case n: A => 9
+    case n: As => 10
+    case n: B => 11
   }
-  def label(): String = select this {
-    case n is C:  "C"
-    case n is Cs: "C#"
-    case n is D:  "D"
-    case n is Ds: "D#"
-    case n is E:  "E"
-    case n is F:  "F"
-    case n is Fs: "F#"
-    case n is G:  "G"
-    case n is Gs: "G#"
-    case n is A:  "A"
-    case n is As: "A#"
-    case n is B:  "B"
+  def label(): String = this match {
+    case n: C => "C"
+    case n: Cs => "C#"
+    case n: D => "D"
+    case n: Ds => "D#"
+    case n: E => "E"
+    case n: F => "F"
+    case n: Fs => "F#"
+    case n: G => "G"
+    case n: Gs => "G#"
+    case n: A => "A"
+    case n: As => "A#"
+    case n: B => "B"
   }
 }
 
@@ -52,20 +52,20 @@ enum ScaleType {
   case Pentatonic
   case Blues
 public:
-  def label(): String = select this {
-    case s is Major:         "Major"
-    case s is NaturalMinor:  "Natural Minor"
-    case s is HarmonicMinor: "Harmonic Minor"
-    case s is Pentatonic:    "Pentatonic"
-    case s is Blues:         "Blues"
+  def label(): String = this match {
+    case s: Major => "Major"
+    case s: NaturalMinor => "Natural Minor"
+    case s: HarmonicMinor => "Harmonic Minor"
+    case s: Pentatonic => "Pentatonic"
+    case s: Blues => "Blues"
   }
   // Whole-step / half-step intervals between consecutive scale degrees
-  def intervals(): List[Int] = select this {
-    case s is Major:         [2, 2, 1, 2, 2, 2, 1]
-    case s is NaturalMinor:  [2, 1, 2, 2, 1, 2, 2]
-    case s is HarmonicMinor: [2, 1, 2, 2, 1, 3, 1]
-    case s is Pentatonic:    [2, 2, 3, 2, 3]
-    case s is Blues:         [3, 2, 1, 1, 3, 2]
+  def intervals(): List[Int] = this match {
+    case s: Major => [2, 2, 1, 2, 2, 2, 1]
+    case s: NaturalMinor => [2, 1, 2, 2, 1, 2, 2]
+    case s: HarmonicMinor => [2, 1, 2, 2, 1, 3, 1]
+    case s: Pentatonic => [2, 2, 3, 2, 3]
+    case s: Blues => [3, 2, 1, 1, 3, 2]
   }
 }
 
@@ -75,24 +75,24 @@ enum ChordQuality {
   case Maj; case Min; case Dim; case Aug
   case Dom7; case Maj7; case Min7
 public:
-  def symbol(): String = select this {
-    case q is Maj:  ""
-    case q is Min:  "m"
-    case q is Dim:  "dim"
-    case q is Aug:  "aug"
-    case q is Dom7: "7"
-    case q is Maj7: "maj7"
-    case q is Min7: "m7"
+  def symbol(): String = this match {
+    case q: Maj => ""
+    case q: Min => "m"
+    case q: Dim => "dim"
+    case q: Aug => "aug"
+    case q: Dom7 => "7"
+    case q: Maj7 => "maj7"
+    case q: Min7 => "m7"
   }
   // Stacked interval sizes (in semitones) that form the chord above the root
-  def intervals(): List[Int] = select this {
-    case q is Maj:  [4, 3]
-    case q is Min:  [3, 4]
-    case q is Dim:  [3, 3]
-    case q is Aug:  [4, 4]
-    case q is Dom7: [4, 3, 3]
-    case q is Maj7: [4, 3, 4]
-    case q is Min7: [3, 4, 3]
+  def intervals(): List[Int] = this match {
+    case q: Maj => [4, 3]
+    case q: Min => [3, 4]
+    case q: Dim => [3, 3]
+    case q: Aug => [4, 4]
+    case q: Dom7 => [4, 3, 3]
+    case q: Maj7 => [4, 3, 4]
+    case q: Min7 => [3, 4, 3]
   }
 }
 
@@ -106,21 +106,21 @@ public:
 
 record Interval(semitones: Int) {
 public:
-  def name(): String = select this.semitones() {
-    case 0:  "Unison"
-    case 1:  "Minor 2nd"
-    case 2:  "Major 2nd"
-    case 3:  "Minor 3rd"
-    case 4:  "Major 3rd"
-    case 5:  "Perfect 4th"
-    case 6:  "Tritone"
-    case 7:  "Perfect 5th"
-    case 8:  "Minor 6th"
-    case 9:  "Major 6th"
-    case 10: "Minor 7th"
-    case 11: "Major 7th"
-    case 12: "Octave"
-    else:    "#{this.semitones()} semitones"
+  def name(): String = this.semitones() match {
+    case 0 => "Unison"
+    case 1 => "Minor 2nd"
+    case 2 => "Major 2nd"
+    case 3 => "Minor 3rd"
+    case 4 => "Major 3rd"
+    case 5 => "Perfect 4th"
+    case 6 => "Tritone"
+    case 7 => "Perfect 5th"
+    case 8 => "Minor 6th"
+    case 9 => "Major 6th"
+    case 10 => "Minor 7th"
+    case 11 => "Major 7th"
+    case 12 => "Octave"
+    case _ => "#{this.semitones()} semitones"
   }
   def isConsonant(): Boolean {
     val s: Int = this.semitones()
@@ -170,19 +170,19 @@ extension Int {
 
 // ─── Helper: map semitone index to PitchName ──────────────────────────────────
 
-def pitchByIndex(i: Int): PitchName = select i {
-  case 0:  new C()
-  case 1:  new Cs()
-  case 2:  new D()
-  case 3:  new Ds()
-  case 4:  new E()
-  case 5:  new F()
-  case 6:  new Fs()
-  case 7:  new G()
-  case 8:  new Gs()
-  case 9:  new A()
-  case 10: new As()
-  else:    new B()
+def pitchByIndex(i: Int): PitchName = i match {
+  case 0 => new C()
+  case 1 => new Cs()
+  case 2 => new D()
+  case 3 => new Ds()
+  case 4 => new E()
+  case 5 => new F()
+  case 6 => new Fs()
+  case 7 => new G()
+  case 8 => new Gs()
+  case 9 => new A()
+  case 10 => new As()
+  case _ => new B()
 }
 
 // ─── Music theory engine class ────────────────────────────────────────────────

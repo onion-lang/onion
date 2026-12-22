@@ -2,7 +2,7 @@
 // Exercises: enums, records, classes, extension methods on Int,
 // collection pipelines (filter/fold/sortedBy/map), 2D list mutation,
 // recursive backtracking, string interpolation, foreach/while loops,
-// select/pattern matching, Timing utilities.
+// match/pattern matching, Timing utilities.
 
 // ── Difficulty classification ────────────────────────────────────────────────
 
@@ -306,11 +306,11 @@ IO::println("╚═════════════════════�
 IO::println("\nDifficulty breakdown:")
 foreach r: Object in results {
   val sr = r as SolveResult
-  val bar = select sr.difficulty() {
-    case "Easy":   "▓▓▓░░░░░░░"
-    case "Medium": "▓▓▓▓▓▓░░░░"
-    case "Hard":   "▓▓▓▓▓▓▓▓▓░"
-    else:          "▓▓▓▓▓▓▓▓▓▓"
+  val bar = sr.difficulty() match {
+    case "Easy" => "▓▓▓░░░░░░░"
+    case "Medium" => "▓▓▓▓▓▓░░░░"
+    case "Hard" => "▓▓▓▓▓▓▓▓▓░"
+    case _ => "▓▓▓▓▓▓▓▓▓▓"
   }
   val status = if sr.solved() { "✓" } else { "✗" }
   IO::println("  #{status} #{sr.name()} [#{sr.difficulty()}]  #{bar}  #{sr.backtracks()} bt")

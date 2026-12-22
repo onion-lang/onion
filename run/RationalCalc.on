@@ -1,7 +1,7 @@
 // RationalCalc.on – Rational number arithmetic.
 // Features: record with method body + statics, plain enum, interface,
 // class conforms interface, collection pipelines (filter map sortedBy
-// groupBy fold reduce distinct zip partition), select on enum, closures,
+// groupBy fold reduce distinct zip partition), match on enum, closures,
 // string interpolation, try/catch, recursion (GCD/Egyptian fractions),
 // while, foreach over range and over map (k,v).
 
@@ -53,19 +53,19 @@ enum Op { ADD, SUB, MUL, DIV }
 
 record Calculation(left: Rational, op: Op, right: Rational) {
 public:
-  def result(): Rational = select op() {
-    case Op::ADD: left().plus(right())
-    case Op::SUB: left().minus(right())
-    case Op::MUL: left().times(right())
-    case Op::DIV: left().div(right())
-    else:         left()
+  def result(): Rational = op() match {
+    case Op::ADD => left().plus(right())
+    case Op::SUB => left().minus(right())
+    case Op::MUL => left().times(right())
+    case Op::DIV => left().div(right())
+    case _ => left()
   }
-  def symbol(): String = select op() {
-    case Op::ADD: "+"
-    case Op::SUB: "-"
-    case Op::MUL: "*"
-    case Op::DIV: "/"
-    else:         "?"
+  def symbol(): String = op() match {
+    case Op::ADD => "+"
+    case Op::SUB => "-"
+    case Op::MUL => "*"
+    case Op::DIV => "/"
+    case _ => "?"
   }
   def show(): String =
     left().show() + " " + symbol() + " " + right().show() + " = " + result().show()

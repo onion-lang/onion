@@ -130,11 +130,11 @@ public:
   def encode(line: AsmLine): Word? {
     val m: String = line.mnemonic()
     val args: List[String] = line.args()
-    return select m {
-      case "NOP":  new Word(0x00, 0, 0, 1)
-      case "HALT": new Word(0x01, 0, 0, 1)
-      case "RET":  new Word(0x02, 0, 0, 1)
-      case "LOAD":
+    return m match {
+      case "NOP" => new Word(0x00, 0, 0, 1)
+      case "HALT" => new Word(0x01, 0, 0, 1)
+      case "RET" => new Word(0x02, 0, 0, 1)
+      case "LOAD" =>
         if args.size < 2 { this.errWord(line, "LOAD Rd, imm8") }
         else {
           val rd: Int = Assembler::parseReg(args[0] as String)
@@ -142,7 +142,7 @@ public:
           if rd < 0 || imm < 0 { this.errWord(line, "bad LOAD args") }
           else { new Word(0x10 | rd, imm, 0, 2) }
         }
-      case "MOVE":
+      case "MOVE" =>
         if args.size < 2 { this.errWord(line, "MOVE Rd, Rs") }
         else {
           val rd: Int = Assembler::parseReg(args[0] as String)
@@ -150,23 +150,23 @@ public:
           if rd < 0 || rs < 0 { this.errWord(line, "bad MOVE args") }
           else { new Word(0x18, (rd << 4) | rs, 0, 2) }
         }
-      case "ADD":  this.encodeRR(line, 0x20)
-      case "SUB":  this.encodeRR(line, 0x28)
-      case "AND":  this.encodeRR(line, 0x30)
-      case "OR":   this.encodeRR(line, 0x38)
-      case "XOR":  this.encodeRR(line, 0x40)
-      case "CMP":  this.encodeRR(line, 0x48)
-      case "NOT":  this.encodeR1(line, 0x50)
-      case "INC":  this.encodeR1(line, 0x58)
-      case "DEC":  this.encodeR1(line, 0x60)
-      case "PUSH": this.encodeR1(line, 0x68)
-      case "POP":  this.encodeR1(line, 0x70)
-      case "JMP":  this.encodeJmp(line, 0xE0)
-      case "JEQ":  this.encodeJmp(line, 0xE1)
-      case "JNE":  this.encodeJmp(line, 0xE2)
-      case "JLT":  this.encodeJmp(line, 0xE3)
-      case "CALL": this.encodeJmp(line, 0xE8)
-      else: {
+      case "ADD" => this.encodeRR(line, 0x20)
+      case "SUB" => this.encodeRR(line, 0x28)
+      case "AND" => this.encodeRR(line, 0x30)
+      case "OR" => this.encodeRR(line, 0x38)
+      case "XOR" => this.encodeRR(line, 0x40)
+      case "CMP" => this.encodeRR(line, 0x48)
+      case "NOT" => this.encodeR1(line, 0x50)
+      case "INC" => this.encodeR1(line, 0x58)
+      case "DEC" => this.encodeR1(line, 0x60)
+      case "PUSH" => this.encodeR1(line, 0x68)
+      case "POP" => this.encodeR1(line, 0x70)
+      case "JMP" => this.encodeJmp(line, 0xE0)
+      case "JEQ" => this.encodeJmp(line, 0xE1)
+      case "JNE" => this.encodeJmp(line, 0xE2)
+      case "JLT" => this.encodeJmp(line, 0xE3)
+      case "CALL" => this.encodeJmp(line, 0xE8)
+      case _ => {
         this.errors.add("unknown mnemonic: " + m + " at address " + line.address())
         null
       }
@@ -221,12 +221,12 @@ public:
   }
 
   static def instrSize(m: String): Int {
-    return select m {
-      case "NOP", "HALT", "RET":                   1
-      case "NOT", "INC", "DEC", "PUSH", "POP":     1
-      case "LOAD", "MOVE", "ADD", "SUB", "AND", "OR", "XOR", "CMP": 2
-      case "JMP", "JEQ", "JNE", "JLT", "CALL":    2
-      else:                                         0
+    return m match {
+      case "NOP" | "HALT" | "RET" => 1
+      case "NOT" | "INC" | "DEC" | "PUSH" | "POP" => 1
+      case "LOAD" | "MOVE" | "ADD" | "SUB" | "AND" | "OR" | "XOR" | "CMP" => 2
+      case "JMP" | "JEQ" | "JNE" | "JLT" | "CALL" => 2
+      case _ => 0
     }
   }
 
@@ -294,44 +294,44 @@ public:
     val hi: Int = op & 0xF8
     val lo: Int = op & 0x07
     val b1: Int = if pc + 1 < this.mem.size { this.mem[pc + 1] as Int } else { 0 }
-    return select hi {
-      case 0x00: select op {
-        case 0x00: "NOP"
-        case 0x01: "HALT"
-        case 0x02: "RET"
-        else:      "DB " + Word::hexByte(op)
+    return hi match {
+      case 0x00 => op match {
+        case 0x00 => "NOP"
+        case 0x01 => "HALT"
+        case 0x02 => "RET"
+        case _ => "DB " + Word::hexByte(op)
       }
-      case 0x10: "LOAD  R" + lo + ", " + Word::hexByte(b1)
-      case 0x18: "MOVE  R" + ((b1 >> 4) & 0x7) + ", R" + (b1 & 0x7)
-      case 0x20: "ADD   R" + ((b1 >> 4) & 0x7) + ", R" + (b1 & 0x7)
-      case 0x28: "SUB   R" + ((b1 >> 4) & 0x7) + ", R" + (b1 & 0x7)
-      case 0x30: "AND   R" + ((b1 >> 4) & 0x7) + ", R" + (b1 & 0x7)
-      case 0x38: "OR    R" + ((b1 >> 4) & 0x7) + ", R" + (b1 & 0x7)
-      case 0x40: "XOR   R" + ((b1 >> 4) & 0x7) + ", R" + (b1 & 0x7)
-      case 0x48: "CMP   R" + ((b1 >> 4) & 0x7) + ", R" + (b1 & 0x7)
-      case 0x50: "NOT   R" + lo
-      case 0x58: "INC   R" + lo
-      case 0x60: "DEC   R" + lo
-      case 0x68: "PUSH  R" + lo
-      case 0x70: "POP   R" + lo
-      case 0xE0: select op {
-        case 0xE0: "JMP   " + Word::hexByte(b1)
-        case 0xE1: "JEQ   " + Word::hexByte(b1)
-        case 0xE2: "JNE   " + Word::hexByte(b1)
-        case 0xE3: "JLT   " + Word::hexByte(b1)
-        case 0xE8: "CALL  " + Word::hexByte(b1)
-        else:      "DB " + Word::hexByte(op)
+      case 0x10 => "LOAD  R" + lo + ", " + Word::hexByte(b1)
+      case 0x18 => "MOVE  R" + ((b1 >> 4) & 0x7) + ", R" + (b1 & 0x7)
+      case 0x20 => "ADD   R" + ((b1 >> 4) & 0x7) + ", R" + (b1 & 0x7)
+      case 0x28 => "SUB   R" + ((b1 >> 4) & 0x7) + ", R" + (b1 & 0x7)
+      case 0x30 => "AND   R" + ((b1 >> 4) & 0x7) + ", R" + (b1 & 0x7)
+      case 0x38 => "OR    R" + ((b1 >> 4) & 0x7) + ", R" + (b1 & 0x7)
+      case 0x40 => "XOR   R" + ((b1 >> 4) & 0x7) + ", R" + (b1 & 0x7)
+      case 0x48 => "CMP   R" + ((b1 >> 4) & 0x7) + ", R" + (b1 & 0x7)
+      case 0x50 => "NOT   R" + lo
+      case 0x58 => "INC   R" + lo
+      case 0x60 => "DEC   R" + lo
+      case 0x68 => "PUSH  R" + lo
+      case 0x70 => "POP   R" + lo
+      case 0xE0 => op match {
+        case 0xE0 => "JMP   " + Word::hexByte(b1)
+        case 0xE1 => "JEQ   " + Word::hexByte(b1)
+        case 0xE2 => "JNE   " + Word::hexByte(b1)
+        case 0xE3 => "JLT   " + Word::hexByte(b1)
+        case 0xE8 => "CALL  " + Word::hexByte(b1)
+        case _ => "DB " + Word::hexByte(op)
       }
-      else: "DB " + Word::hexByte(op)
+      case _ => "DB " + Word::hexByte(op)
     }
   }
 
   static def opSize(op: Int): Int {
     val hi: Int = op & 0xF8
-    return select hi {
-      case 0x50, 0x58, 0x60, 0x68, 0x70: 1
-      case 0x00: 1
-      else: 2
+    return hi match {
+      case 0x50 | 0x58 | 0x60 | 0x68 | 0x70 => 1
+      case 0x00 => 1
+      case _ => 2
     }
   }
 }

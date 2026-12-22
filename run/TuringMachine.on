@@ -1,6 +1,6 @@
 // TuringMachine.on — A Turing Machine simulator (~200 lines)
 // Exercises: ADT enums, records with extension methods, classes,
-// collection pipelines (map/filter/fold/sortedBy/groupBy), select/type-pattern
+// collection pipelines (map/filter/fold/sortedBy/groupBy), match/type-pattern
 // matching, string interpolation, nullable types, while loops, foreach over
 // ranges and map entries, extension methods on String and Int.
 
@@ -24,10 +24,10 @@ enum Direction {
   case MoveRight
   case Stay
 public:
-  def symbol(): String = select this {
-    case d is MoveLeft:  "L"
-    case d is MoveRight: "R"
-    case d is Stay:      "-"
+  def symbol(): String = this match {
+    case d: MoveLeft => "L"
+    case d: MoveRight => "R"
+    case d: Stay => "-"
   }
 }
 
@@ -72,10 +72,10 @@ extension Tape {
     return new Tape(this.cells(), newPos)
   }
 
-  def applyDir(dir: Direction): Tape = select dir {
-    case d is MoveLeft:  this.moveLeft()
-    case d is MoveRight: this.moveRight()
-    case d is Stay:      this
+  def applyDir(dir: Direction): Tape = dir match {
+    case d: MoveLeft => this.moveLeft()
+    case d: MoveRight => this.moveRight()
+    case d: Stay => this
   }
 }
 

@@ -60,7 +60,7 @@ println(tags.items() + " " + tags.size())
     test("a record from a class file destructures by its dotted name") {
       prints("1", """
 val r: Outcome[Int] = Outcome::bad(Defect::of("p", "a number", "x"))
-println(select r { case Outcome.Ok(v): 0; case Outcome.Bad(ds): ds.size })
+println(r match { case Outcome.Ok(v) => 0; case Outcome.Bad(ds) => ds.size })
 """)
     }
     test("throws of a type parameter names its bound, and keeps the parameter in the signature") {

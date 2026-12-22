@@ -3,7 +3,7 @@
 // Exercises: records with methods; data-carrying enum; ADT case-enum;
 // classes with mutable state; interfaces; collection pipelines
 // (map/filter/fold/reduce/groupBy/sortedBy/distinct/find/partition/zip);
-// select / pattern matching; nullable; closures; string interpolation;
+// match / pattern matching; nullable; closures; string interpolation;
 // try/catch; recursion; while/foreach (ranges and map (k,v)).
 
 import {
@@ -15,15 +15,15 @@ import {
 enum Genre {
   Pop, Rock, RnB, Country, Jazz, Anime, Classic
 public:
-  def label(): String = select this {
-    case Genre::Pop:     "Pop"
-    case Genre::Rock:    "Rock"
-    case Genre::RnB:     "R&B"
-    case Genre::Country: "Country"
-    case Genre::Jazz:    "Jazz"
-    case Genre::Anime:   "Anime"
-    case Genre::Classic: "Classic"
-    else: "Other"
+  def label(): String = this match {
+    case Genre::Pop => "Pop"
+    case Genre::Rock => "Rock"
+    case Genre::RnB => "R&B"
+    case Genre::Country => "Country"
+    case Genre::Jazz => "Jazz"
+    case Genre::Anime => "Anime"
+    case Genre::Classic => "Classic"
+    case _ => "Other"
   }
 }
 
@@ -44,23 +44,23 @@ enum ScoreGrade {
   case Okay(score: Int)
   case NeedsWork(score: Int)
 public:
-  def label(): String = select this {
-    case g is Perfect:   "S (#{g.score()})"
-    case g is Good:      "A (#{g.score()})"
-    case g is Okay:      "B (#{g.score()})"
-    case g is NeedsWork: "C (#{g.score()})"
+  def label(): String = this match {
+    case g: Perfect => "S (#{g.score()})"
+    case g: Good => "A (#{g.score()})"
+    case g: Okay => "B (#{g.score()})"
+    case g: NeedsWork => "C (#{g.score()})"
   }
-  def stars(): Int = select this {
-    case g is Perfect:   5
-    case g is Good:      4
-    case g is Okay:      3
-    case g is NeedsWork: 2
+  def stars(): Int = this match {
+    case g: Perfect => 5
+    case g: Good => 4
+    case g: Okay => 3
+    case g: NeedsWork => 2
   }
-  def baseScore(): Int = select this {
-    case g is Perfect:   g.score()
-    case g is Good:      g.score()
-    case g is Okay:      g.score()
-    case g is NeedsWork: g.score()
+  def baseScore(): Int = this match {
+    case g: Perfect => g.score()
+    case g: Good => g.score()
+    case g: Okay => g.score()
+    case g: NeedsWork => g.score()
   }
 }
 

@@ -1,7 +1,7 @@
 // VirtualMachine.on — a simple stack-based bytecode interpreter
 // Exercises: ADT case-enum with methods, Int[] array registers, class with
 // mutable state, foreach typed-element iteration, extension Int (rjust),
-// records, select exhaustiveness, collection pipelines (sortedBy/fold/map),
+// records, match exhaustiveness, collection pipelines (sortedBy/fold/map),
 // string interpolation, nullable types, while loop.
 
 import { java.lang.Integer as JInteger; }
@@ -24,22 +24,22 @@ enum Opcode {
   case PrintStr(msg: String)  // println literal string
   case Halt                   // stop execution
 public:
-  def mnemonic(): String = select this {
-    case o is Push:        "PUSH   " + o.value()
-    case o is Pop:         "POP"
-    case o is Add:         "ADD"
-    case o is Sub:         "SUB"
-    case o is Mul:         "MUL"
-    case o is Div:         "DIV"
-    case o is Dup:         "DUP"
-    case o is Swap:        "SWAP"
-    case o is Store:       "STORE  r" + o.slot()
-    case o is Load:        "LOAD   r" + o.slot()
-    case o is JumpIfZero:  "JZ     " + o.target()
-    case o is Jump:        "JUMP   " + o.target()
-    case o is Print:       "PRINT"
-    case o is PrintStr:    "PRINTS " + o.msg()
-    case o is Halt:        "HALT"
+  def mnemonic(): String = this match {
+    case o: Push => "PUSH   " + o.value()
+    case o: Pop => "POP"
+    case o: Add => "ADD"
+    case o: Sub => "SUB"
+    case o: Mul => "MUL"
+    case o: Div => "DIV"
+    case o: Dup => "DUP"
+    case o: Swap => "SWAP"
+    case o: Store => "STORE  r" + o.slot()
+    case o: Load => "LOAD   r" + o.slot()
+    case o: JumpIfZero => "JZ     " + o.target()
+    case o: Jump => "JUMP   " + o.target()
+    case o: Print => "PRINT"
+    case o: PrintStr => "PRINTS " + o.msg()
+    case o: Halt => "HALT"
   }
 }
 
@@ -133,49 +133,49 @@ public:
   }
 
   def execute(op: Opcode): void {
-    select op {
-      case o is Push:
+    op match {
+      case o: Push =>
         push(o.value())
-      case o is Pop:
+      case o: Pop =>
         pop()
-      case o is Add:
+      case o: Add =>
         val b: Int = pop()
         val a: Int = pop()
         push(a + b)
-      case o is Sub:
+      case o: Sub =>
         val b: Int = pop()
         val a: Int = pop()
         push(a - b)
-      case o is Mul:
+      case o: Mul =>
         val b: Int = pop()
         val a: Int = pop()
         push(a * b)
-      case o is Div:
+      case o: Div =>
         val b: Int = pop()
         val a: Int = pop()
         if b != 0 { push(a / b) }
-      case o is Dup:
+      case o: Dup =>
         val t: Int? = peek()
         if t != null { push(t) }
-      case o is Swap:
+      case o: Swap =>
         val b: Int = pop()
         val a: Int = pop()
         push(b)
         push(a)
-      case o is Store:
+      case o: Store =>
         this.registers[o.slot()] = pop()
-      case o is Load:
+      case o: Load =>
         push(this.registers[o.slot()])
-      case o is JumpIfZero:
+      case o: JumpIfZero =>
         val v: Int = pop()
         if v == 0 { this.pc = o.target() }
-      case o is Jump:
+      case o: Jump =>
         this.pc = o.target()
-      case o is Print:
+      case o: Print =>
         IO::println("" + pop())
-      case o is PrintStr:
+      case o: PrintStr =>
         IO::println(o.msg())
-      case o is Halt:
+      case o: Halt =>
         this.halted = true
     }
   }

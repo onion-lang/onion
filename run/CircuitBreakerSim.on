@@ -1,7 +1,7 @@
 // CircuitBreakerSim.on — micro-service resilience demo
 // Models circuit breakers (Closed/Open/HalfOpen) across three simulated services.
 // Exercises: ADT enums, data-carrying cases, records, classes, generics,
-//   sealed-exhaustive select, closures, string interpolation, while/foreach,
+//   sealed-exhaustive match, closures, string interpolation, while/foreach,
 //   collection pipelines (map/filter/fold/groupBy/sortedBy/partition), try/catch.
 
 // --- Circuit-breaker state machine (sealed ADT) ---
@@ -42,8 +42,8 @@ public:
 
   def call(callId: Int, clock: Int): CallResult {
     cntTotal++
-    select state {
-      case o is Open:
+    state match {
+      case o: Open =>
         if clock - o.since() >= 5 {
           state = new HalfOpen()
           halfSucc = 0
@@ -52,9 +52,9 @@ public:
           cntFastFail++
           return new CallResult(spec.name(), callId, false, 0, "fast-fail")
         }
-      case h is HalfOpen:
+      case h: HalfOpen =>
         return probe(callId, clock)
-      case c is Closed:
+      case c: Closed =>
         return execute(callId, clock)
     }
   }
@@ -85,10 +85,10 @@ public:
     if failed {
       windowFails++
       if windowFails >= 3 {
-        select state {
-          case c is Closed: state = new Open(clock); windowFails = 0
-          case h is HalfOpen: state = new Open(clock)
-          else:
+        state match {
+          case c: Closed => state = new Open(clock); windowFails = 0
+          case h: HalfOpen => state = new Open(clock)
+          case _ =>
         }
       }
       return new CallResult(spec.name(), callId, false, latency, "error")
@@ -98,10 +98,10 @@ public:
     }
   }
 
-  def stateLabel(): String = select state {
-    case c is Closed: "CLOSED"
-    case o is Open: "OPEN(t=#{o.since()})"
-    case h is HalfOpen: "HALF-OPEN"
+  def stateLabel(): String = state match {
+    case c: Closed => "CLOSED"
+    case o: Open => "OPEN(t=#{o.since()})"
+    case h: HalfOpen => "HALF-OPEN"
   }
 
   def name(): String = spec.name()

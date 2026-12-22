@@ -13,20 +13,20 @@ enum LetterGrade {
   case F(minScore: Double)
 
   public:
-  def label(): String = select this {
-    case g is A: "A"
-    case g is B: "B"
-    case g is C: "C"
-    case g is D: "D"
-    case g is F: "F"
+  def label(): String = this match {
+    case g: A => "A"
+    case g: B => "B"
+    case g: C => "C"
+    case g: D => "D"
+    case g: F => "F"
   }
 
-  def gpaPoints(): Double = select this {
-    case g is A: 4.0
-    case g is B: 3.0
-    case g is C: 2.0
-    case g is D: 1.0
-    case g is F: 0.0
+  def gpaPoints(): Double = this match {
+    case g: A => 4.0
+    case g: B => 3.0
+    case g: C => 2.0
+    case g: D => 1.0
+    case g: F => 0.0
   }
 
   static def fromScore(score: Double): LetterGrade =

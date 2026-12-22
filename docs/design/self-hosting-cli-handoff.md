@@ -43,7 +43,7 @@ and [other tools](self-hosting-tools.md) for the current implementation.
 - Then: `ClassTable.scala`, `AbstractTable.scala`, `OrderedTable.scala`, `MultiTable.scala` (assigned, not started).
 
 ## Tips
-- Late sources: block bodies need explicit `return`; `module`, `select`, `self`, `internal`, `record`,
+- Late sources: block bodies need explicit `return`; `module`, `match`, `self`, `internal`, `record`,
   `instance` are reserved; Scala default args are not visible (use the `CompilerConfig` factories);
   a Scala `copy` works when every argument is passed; constructor delegation is `def this(a) : this(a, b) { }`.
 - sbt: Google Maven mirror (Maven Central rate-limits shared IPs); testFull with -Xmx10G, ~25 min/locale.

@@ -7,63 +7,63 @@ import {
 enum Band {
   BAND_160M, BAND_80M, BAND_40M, BAND_20M, BAND_15M, BAND_10M, BAND_6M, BAND_2M
   public:
-    def displayName(): String = select this {
-      case Band::BAND_160M: "160m"
-      case Band::BAND_80M:  "80m"
-      case Band::BAND_40M:  "40m"
-      case Band::BAND_20M:  "20m"
-      case Band::BAND_15M:  "15m"
-      case Band::BAND_10M:  "10m"
-      case Band::BAND_6M:   "6m"
-      case Band::BAND_2M:   "2m"
-      else:                  "?"
+    def displayName(): String = this match {
+      case Band::BAND_160M => "160m"
+      case Band::BAND_80M => "80m"
+      case Band::BAND_40M => "40m"
+      case Band::BAND_20M => "20m"
+      case Band::BAND_15M => "15m"
+      case Band::BAND_10M => "10m"
+      case Band::BAND_6M => "6m"
+      case Band::BAND_2M => "2m"
+      case _ => "?"
     }
-    def frequencyMHz(): Double = select this {
-      case Band::BAND_160M: 1.8
-      case Band::BAND_80M:  3.5
-      case Band::BAND_40M:  7.0
-      case Band::BAND_20M:  14.0
-      case Band::BAND_15M:  21.0
-      case Band::BAND_10M:  28.0
-      case Band::BAND_6M:   50.0
-      case Band::BAND_2M:   144.0
-      else:                  0.0
+    def frequencyMHz(): Double = this match {
+      case Band::BAND_160M => 1.8
+      case Band::BAND_80M => 3.5
+      case Band::BAND_40M => 7.0
+      case Band::BAND_20M => 14.0
+      case Band::BAND_15M => 21.0
+      case Band::BAND_10M => 28.0
+      case Band::BAND_6M => 50.0
+      case Band::BAND_2M => 144.0
+      case _ => 0.0
     }
-    def isHF(): Boolean = select this {
-      case Band::BAND_6M:  false
-      case Band::BAND_2M:  false
-      else:                true
+    def isHF(): Boolean = this match {
+      case Band::BAND_6M => false
+      case Band::BAND_2M => false
+      case _ => true
     }
 }
 
 enum Mode {
   CW, SSB, FT8, RTTY, PSK31, AM, FM
   public:
-    def isDigital(): Boolean = select this {
-      case Mode::FT8:   true
-      case Mode::RTTY:  true
-      case Mode::PSK31: true
-      else:             false
+    def isDigital(): Boolean = this match {
+      case Mode::FT8 => true
+      case Mode::RTTY => true
+      case Mode::PSK31 => true
+      case _ => false
     }
-    def typicalRST(): Int = select this {
-      case Mode::CW:  599
-      case Mode::FT8: 599
-      else:           59
+    def typicalRST(): Int = this match {
+      case Mode::CW => 599
+      case Mode::FT8 => 599
+      case _ => 59
     }
 }
 
 enum Continent {
   NA, SA, EU, AF, AS, OC, AN
   public:
-    def fullName(): String = select this {
-      case Continent::NA: "North America"
-      case Continent::SA: "South America"
-      case Continent::EU: "Europe"
-      case Continent::AF: "Africa"
-      case Continent::AS: "Asia"
-      case Continent::OC: "Oceania"
-      case Continent::AN: "Antarctica"
-      else:               "Unknown"
+    def fullName(): String = this match {
+      case Continent::NA => "North America"
+      case Continent::SA => "South America"
+      case Continent::EU => "Europe"
+      case Continent::AF => "Africa"
+      case Continent::AS => "Asia"
+      case Continent::OC => "Oceania"
+      case Continent::AN => "Antarctica"
+      case _ => "Unknown"
     }
 }
 

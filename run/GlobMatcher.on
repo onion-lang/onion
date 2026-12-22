@@ -1,7 +1,7 @@
-// GlobMatcher.on — Unix-style glob / fnmatch pattern matching engine.
+// GlobMatcher.on — Unix-style glob / fnpattern matching engine.
 // Exercises: ADT enums with data, records with example, recursive
 // backtracking, extension methods on String, collection pipelines
-// (map/filter/fold/partition), select/case pattern matching, closures,
+// (map/filter/fold/partition), match/case pattern matching, closures,
 // string interpolation, nullable types, foreach over ranges and lists,
 // while loops, try/catch.
 
@@ -82,18 +82,18 @@ def matchAt(segs: List[Seg], si: Int, text: String, pos: Int): Boolean {
     return pos == text.length()
   }
   val seg: Seg = segs[si] as Seg
-  select seg {
-    case s is Lit: {
+  seg match {
+    case s: Lit => {
       val t: String = s.text()
       if pos + t.length() > text.length() { return false }
       if text.substring(pos, pos + t.length()) != t { return false }
       return matchAt(segs, si + 1, text, pos + t.length())
     }
-    case s is Question: {
+    case s: Question => {
       if pos >= text.length() { return false }
       return matchAt(segs, si + 1, text, pos + 1)
     }
-    case s is Star: {
+    case s: Star => {
       var j: Int = pos
       while j <= text.length() {
         if matchAt(segs, si + 1, text, j) { return true }
@@ -101,7 +101,7 @@ def matchAt(segs: List[Seg], si: Int, text: String, pos: Int): Boolean {
       }
       return false
     }
-    case s is CharClass: {
+    case s: CharClass => {
       if pos >= text.length() { return false }
       val ch: String = text.substring(pos, pos + 1)
       val inClass: Boolean = s.chars().contains(ch)
@@ -145,11 +145,11 @@ def runTests(cases: List[TestCase]): Int {
 
 // ── Segment description ───────────────────────────────────────────────────────
 
-def segDesc(seg: Seg): String = select seg {
-  case s is Lit:       "Lit(\"#{s.text()}\")"
-  case s is Star:      "Star"
-  case s is Question:  "Question"
-  case s is CharClass: "Class(\"#{s.chars()}\",neg=#{s.neg()})"
+def segDesc(seg: Seg): String = seg match {
+  case s: Lit => "Lit(\"#{s.text()}\")"
+  case s: Star => "Star"
+  case s: Question => "Question"
+  case s: CharClass => "Class(\"#{s.chars()}\",neg=#{s.neg()})"
 }
 
 def describePattern(pattern: String): void {
@@ -188,11 +188,11 @@ def patternStats(pattern: String): String {
   val segs: List[Seg] = p.segs()
   var stars: Int = 0; var qs: Int = 0; var lits: Int = 0; var cls: Int = 0
   foreach s: Seg in segs {
-    select s {
-      case ss is Star:      stars = stars + 1
-      case ss is Question:  qs    = qs    + 1
-      case ss is Lit:       lits  = lits  + 1
-      case ss is CharClass: cls   = cls   + 1
+    s match {
+      case ss: Star => stars = stars + 1
+      case ss: Question => qs    = qs    + 1
+      case ss: Lit => lits  = lits  + 1
+      case ss: CharClass => cls   = cls   + 1
     }
   }
   return "n=#{segs.size} lit=#{lits} *=#{stars} ?=#{qs} []=#{cls}"

@@ -48,11 +48,11 @@ class ContractSyntaxParitySpec extends CompilerSuite {
   def clausesOf(code: String): List[Clauses] {
     val found = new ArrayList[Clauses]()
     walk(parse(code), (item: Object) -> {
-      select item {
-      case c is AST.ClassDeclaration: found.add(new Clauses(c.name(), c.invariantsList().size(), c.historiesList().size()))
-      case r is AST.RecordDeclaration: found.add(new Clauses(r.name(), r.invariantsList().size(), r.historiesList().size()))
-      case i is AST.InterfaceDeclaration: found.add(new Clauses(i.name(), i.invariantsList().size(), i.historiesList().size()))
-      else: return false
+      item match {
+      case c: AST.ClassDeclaration => found.add(new Clauses(c.name(), c.invariantsList().size(), c.historiesList().size()))
+      case r: AST.RecordDeclaration => found.add(new Clauses(r.name(), r.invariantsList().size(), r.historiesList().size()))
+      case i: AST.InterfaceDeclaration => found.add(new Clauses(i.name(), i.invariantsList().size(), i.historiesList().size()))
+      case _ => return false
       }
       return true
     })

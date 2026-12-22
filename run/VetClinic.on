@@ -12,23 +12,23 @@ import {
 enum Species {
   DOG, CAT, RABBIT, BIRD, REPTILE
 public:
-  def label(): String = select this {
-    case Species::DOG:    "Dog"
-    case Species::CAT:    "Cat"
-    case Species::RABBIT: "Rabbit"
-    case Species::BIRD:   "Bird"
-    else:                 "Reptile"
+  def label(): String = this match {
+    case Species::DOG => "Dog"
+    case Species::CAT => "Cat"
+    case Species::RABBIT => "Rabbit"
+    case Species::BIRD => "Bird"
+    case _ => "Reptile"
   }
 }
 
 enum ApptStatus {
   SCHEDULED, IN_PROGRESS, COMPLETED, CANCELLED
 public:
-  def label(): String = select this {
-    case ApptStatus::SCHEDULED:   "Scheduled"
-    case ApptStatus::IN_PROGRESS: "In Progress"
-    case ApptStatus::COMPLETED:   "Completed"
-    else:                         "Cancelled"
+  def label(): String = this match {
+    case ApptStatus::SCHEDULED => "Scheduled"
+    case ApptStatus::IN_PROGRESS => "In Progress"
+    case ApptStatus::COMPLETED => "Completed"
+    case _ => "Cancelled"
   }
   def isFinal(): Boolean = this == ApptStatus::COMPLETED || this == ApptStatus::CANCELLED
 }
@@ -36,13 +36,13 @@ public:
 enum TreatKind {
   VACCINATION, SURGERY, CHECKUP, DENTAL, GROOMING, EMERGENCY
 public:
-  def label(): String = select this {
-    case TreatKind::VACCINATION: "Vaccination"
-    case TreatKind::SURGERY:     "Surgery"
-    case TreatKind::CHECKUP:     "Checkup"
-    case TreatKind::DENTAL:      "Dental"
-    case TreatKind::GROOMING:    "Grooming"
-    else:                        "Emergency"
+  def label(): String = this match {
+    case TreatKind::VACCINATION => "Vaccination"
+    case TreatKind::SURGERY => "Surgery"
+    case TreatKind::CHECKUP => "Checkup"
+    case TreatKind::DENTAL => "Dental"
+    case TreatKind::GROOMING => "Grooming"
+    case _ => "Emergency"
   }
 }
 

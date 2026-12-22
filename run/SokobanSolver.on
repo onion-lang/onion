@@ -1,6 +1,6 @@
 // SokobanSolver.on — classic Sokoban box-pushing puzzle with BFS optimal-path solver
 //
-// Exercises: ADT case-enum (Cell) with exhaustive select/is patterns and shared
+// Exercises: ADT case-enum (Cell) with exhaustive match/is patterns and shared
 // methods, immutable Board where every move returns a new instance (flat-string
 // representation, O(1) copy), nullable return type from tryMove (Board?), BFS
 // over a java.util.HashSet[String] visited set keyed by board data, record types
@@ -22,39 +22,39 @@ enum Cell {
   case BoxOnTarget
   case PlayerOnTarget
 public:
-  def ch(): String = select this {
-    case w is Wall:             "#"
-    case f is Floor:            " "
-    case b is Box:              "$"
-    case p is Player:           "@"
-    case t is Target:           "."
-    case bt is BoxOnTarget:     "*"
-    case pt is PlayerOnTarget:  "+"
+  def ch(): String = this match {
+    case w: Wall => "#"
+    case f: Floor => " "
+    case b: Box => "$"
+    case p: Player => "@"
+    case t: Target => "."
+    case bt: BoxOnTarget => "*"
+    case pt: PlayerOnTarget => "+"
   }
-  def isBox(): Boolean = select this {
-    case b is Box:          true
-    case bt is BoxOnTarget: true
-    else:                   false
+  def isBox(): Boolean = this match {
+    case b: Box => true
+    case bt: BoxOnTarget => true
+    case _ => false
   }
-  def isTarget(): Boolean = select this {
-    case t is Target:           true
-    case bt is BoxOnTarget:     true
-    case pt is PlayerOnTarget:  true
-    else:                       false
+  def isTarget(): Boolean = this match {
+    case t: Target => true
+    case bt: BoxOnTarget => true
+    case pt: PlayerOnTarget => true
+    case _ => false
   }
-  def isPushable(): Boolean = select this {
-    case f is Floor:  true
-    case t is Target: true
-    else:             false
+  def isPushable(): Boolean = this match {
+    case f: Floor => true
+    case t: Target => true
+    case _ => false
   }
-  static def from(ch: String): Cell = select ch {
-    case "#": new Wall()
-    case "$": new Box()
-    case "@": new Player()
-    case ".": new Target()
-    case "*": new BoxOnTarget()
-    case "+": new PlayerOnTarget()
-    else:     new Floor()
+  static def from(ch: String): Cell = ch match {
+    case "#" => new Wall()
+    case "$" => new Box()
+    case "@" => new Player()
+    case "." => new Target()
+    case "*" => new BoxOnTarget()
+    case "+" => new PlayerOnTarget()
+    case _ => new Floor()
   }
 }
 

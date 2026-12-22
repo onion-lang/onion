@@ -8,7 +8,7 @@ import {
  * A trailing lambda with no parameters needs no arrow: `Future::async { compute() }` is
  * the zero-parameter closure `{ -> compute() }`. The `{` is read as a lambda only where a
  * block could not follow the call anyway; in a condition position (the condition of `if`,
- * `while` and `do ... while`, the collection of `foreach ... in`, the scrutinee of `select`,
+ * `while` and `do ... while`, the collection of `foreach ... in`, the scrutinee of `match`,
  * the `for` header) a bare `{` still opens the statement block, so `if flag { ... }` and
  * `foreach x in xs { ... }` keep their meaning. The arrow form `{ x -> ... }` is
  * recognised everywhere, as before.
@@ -77,9 +77,9 @@ public:
     do { n += 1000 } while flag() == false
     val xs = [1, 2]
     foreach x: Int in xs { n += 10000 * x }
-    select xs.size {
-      case 2: n += 100000
-      else: n += 0
+    xs.size match {
+      case 2 => n += 100000
+      case _ => n += 0
     }
     for var j = 0; j < xs.size; j++ { n += 1000000 }
     if xs.any { x -> x > 1 } { n += 10000000 }

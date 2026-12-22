@@ -15,23 +15,23 @@ enum Category {
   case Supplies
   case Other
 public:
-  def label(): String = select this {
-    case c is Travel:   "Travel  "
-    case c is Meals:    "Meals   "
-    case c is Supplies: "Supplies"
-    case c is Other:    "Other   "
+  def label(): String = this match {
+    case c: Travel => "Travel  "
+    case c: Meals => "Meals   "
+    case c: Supplies => "Supplies"
+    case c: Other => "Other   "
   }
-  def dailyLimit(): Double = select this {
-    case c is Travel:   250.0
-    case c is Meals:    75.0
-    case c is Supplies: 150.0
-    case c is Other:    50.0
+  def dailyLimit(): Double = this match {
+    case c: Travel => 250.0
+    case c: Meals => 75.0
+    case c: Supplies => 150.0
+    case c: Other => 50.0
   }
-  static def of(name: String): Category = select name {
-    case "Travel":   new Travel()
-    case "Meals":    new Meals()
-    case "Supplies": new Supplies()
-    else:            new Other()
+  static def of(name: String): Category = name match {
+    case "Travel" => new Travel()
+    case "Meals" => new Meals()
+    case "Supplies" => new Supplies()
+    case _ => new Other()
   }
 }
 

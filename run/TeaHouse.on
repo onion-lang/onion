@@ -1,7 +1,7 @@
 // TeaHouse.on — specialty tea shop management
 // Exercises: records with methods, data-carrying enums, ADT enums, generic ADT
 // enum, classes, interfaces, generics, collection pipelines (map/filter/fold/
-// groupBy/sortedBy/distinct/find/partition/zip), select/pattern matching,
+// groupBy/sortedBy/distinct/find/partition/zip), match/pattern matching,
 // nullable, do[Option], closures, string interpolation, try/catch, recursion,
 // while, foreach.
 
@@ -33,17 +33,17 @@ enum OrderStatus {
   case Delivered
   case Cancelled(reason: String)
 public:
-  def label(): String = select this {
-    case s is Pending:   "Pending"
-    case s is Brewing:   "Brewing"
-    case s is Ready:     "Ready"
-    case s is Delivered: "Delivered"
-    case s is Cancelled: "Cancelled: #{s.reason()}"
+  def label(): String = this match {
+    case s: Pending => "Pending"
+    case s: Brewing => "Brewing"
+    case s: Ready => "Ready"
+    case s: Delivered => "Delivered"
+    case s: Cancelled => "Cancelled: #{s.reason()}"
   }
-  def isActive(): Boolean = select this {
-    case s is Pending: true
-    case s is Brewing: true
-    else:              false
+  def isActive(): Boolean = this match {
+    case s: Pending => true
+    case s: Brewing => true
+    case _ => false
   }
 }
 
@@ -52,13 +52,13 @@ enum Outcome[T] {
   case Ok(value: T)
   case Fail(message: String)
 public:
-  def isOk(): Boolean = select this {
-    case r is Ok:   true
-    case r is Fail: false
+  def isOk(): Boolean = this match {
+    case r: Ok => true
+    case r: Fail => false
   }
-  def label(): String = select this {
-    case r is Ok:   "OK: #{r.value()}"
-    case r is Fail: "FAIL: #{r.message()}"
+  def label(): String = this match {
+    case r: Ok => "OK: #{r.value()}"
+    case r: Fail => "FAIL: #{r.message()}"
   }
 }
 
@@ -180,11 +180,11 @@ public:
     while i < orders.size {
       val o: Order = orders[i]
       if o.id() == orderId {
-        val newStatus: OrderStatus = select o.status() {
-          case s is Pending: new Brewing(System::currentTimeMillis())
-          case s is Brewing: new Ready()
-          case s is Ready:   new Delivered()
-          else:              o.status()
+        val newStatus: OrderStatus = o.status() match {
+          case s: Pending => new Brewing(System::currentTimeMillis())
+          case s: Brewing => new Ready()
+          case s: Ready => new Delivered()
+          case _ => o.status()
         }
         orders.set(i, new Order(o.id(), o.customer(), o.lines(), newStatus))
         return
@@ -207,9 +207,9 @@ public:
   }
 
   def deliveredOrders(): List[Order] =
-    orders.filter { o -> select o.status() {
-      case s is Delivered: true
-      else:                false
+    orders.filter { o -> o.status() match {
+      case s: Delivered => true
+      case _ => false
     }}
 
   def activeOrders(): List[Order] =

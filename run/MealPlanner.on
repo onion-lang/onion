@@ -13,14 +13,14 @@ enum DietaryFlag {
   case LowCarb
   case LowFat
 public:
-  def label(): String = select this {
-    case f is Vegan:       "Vegan"
-    case f is Vegetarian:  "Vegetarian"
-    case f is GlutenFree:  "Gluten-Free"
-    case f is DairyFree:   "Dairy-Free"
-    case f is NutFree:     "Nut-Free"
-    case f is LowCarb:     "Low-Carb"
-    case f is LowFat:      "Low-Fat"
+  def label(): String = this match {
+    case f: Vegan => "Vegan"
+    case f: Vegetarian => "Vegetarian"
+    case f: GlutenFree => "Gluten-Free"
+    case f: DairyFree => "Dairy-Free"
+    case f: NutFree => "Nut-Free"
+    case f: LowCarb => "Low-Carb"
+    case f: LowFat => "Low-Fat"
   }
 }
 
@@ -32,11 +32,11 @@ enum MealTime {
   case Dinner
   case Snack
 public:
-  def label(): String = select this {
-    case t is Breakfast: "Breakfast"
-    case t is Lunch:     "Lunch"
-    case t is Dinner:    "Dinner"
-    case t is Snack:     "Snack"
+  def label(): String = this match {
+    case t: Breakfast => "Breakfast"
+    case t: Lunch => "Lunch"
+    case t: Dinner => "Dinner"
+    case t: Snack => "Snack"
   }
 }
 

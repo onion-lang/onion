@@ -13,20 +13,20 @@ enum BankEvent {
   case AccountClosed(accountId: String, reason: String)
 
   public:
-  def accountId(): String = select this {
-    case e is AccountOpened:  e.accountId()
-    case e is MoneyDeposited: e.accountId()
-    case e is MoneyWithdrawn: e.accountId()
-    case e is TransferSent:   e.fromId()
-    case e is AccountClosed:  e.accountId()
+  def accountId(): String = this match {
+    case e: AccountOpened => e.accountId()
+    case e: MoneyDeposited => e.accountId()
+    case e: MoneyWithdrawn => e.accountId()
+    case e: TransferSent => e.fromId()
+    case e: AccountClosed => e.accountId()
   }
 
-  def eventName(): String = select this {
-    case e is AccountOpened:  "AccountOpened"
-    case e is MoneyDeposited: "MoneyDeposited"
-    case e is MoneyWithdrawn: "MoneyWithdrawn"
-    case e is TransferSent:   "TransferSent"
-    case e is AccountClosed:  "AccountClosed"
+  def eventName(): String = this match {
+    case e: AccountOpened => "AccountOpened"
+    case e: MoneyDeposited => "MoneyDeposited"
+    case e: MoneyWithdrawn => "MoneyWithdrawn"
+    case e: TransferSent => "TransferSent"
+    case e: AccountClosed => "AccountClosed"
   }
 }
 
@@ -78,32 +78,32 @@ class AccountProjection {
     if events.size == 0 { return null }
     var snap: AccountSnapshot? = null
     foreach ev: BankEvent in events {
-      select ev {
-        case e is AccountOpened: {
+      ev match {
+        case e: AccountOpened => {
           snap = new AccountSnapshot(e.accountId(), e.owner(), e.initialBalance(), true, 1)
         }
-        case e is MoneyDeposited: {
+        case e: MoneyDeposited => {
           if snap != null {
             val s: AccountSnapshot = snap!!
             snap = new AccountSnapshot(s.accountId(), s.owner(),
               s.balance() + e.amount(), s.isOpen(), s.txCount() + 1)
           }
         }
-        case e is MoneyWithdrawn: {
+        case e: MoneyWithdrawn => {
           if snap != null {
             val s: AccountSnapshot = snap!!
             snap = new AccountSnapshot(s.accountId(), s.owner(),
               s.balance() - e.amount(), s.isOpen(), s.txCount() + 1)
           }
         }
-        case e is TransferSent: {
+        case e: TransferSent => {
           if snap != null {
             val s: AccountSnapshot = snap!!
             snap = new AccountSnapshot(s.accountId(), s.owner(),
               s.balance() - e.amount(), s.isOpen(), s.txCount() + 1)
           }
         }
-        case e is AccountClosed: {
+        case e: AccountClosed => {
           if snap != null {
             val s: AccountSnapshot = snap!!
             snap = new AccountSnapshot(s.accountId(), s.owner(),
@@ -183,12 +183,12 @@ def printEventLog(store: EventStore, id: String): void {
   var seq: Int = 0
   foreach ev: BankEvent in events {
     seq = seq + 1
-    val detail: String = select ev {
-      case e is AccountOpened:  "opened, initial=#{e.initialBalance().fmtMoney()}"
-      case e is MoneyDeposited: "+#{e.amount().fmtMoney()} (#{e.description()})"
-      case e is MoneyWithdrawn: "-#{e.amount().fmtMoney()} (#{e.description()})"
-      case e is TransferSent:   "transfer -#{e.amount().fmtMoney()} to #{e.toId()}"
-      case e is AccountClosed:  "closed: #{e.reason()}"
+    val detail: String = ev match {
+      case e: AccountOpened => "opened, initial=#{e.initialBalance().fmtMoney()}"
+      case e: MoneyDeposited => "+#{e.amount().fmtMoney()} (#{e.description()})"
+      case e: MoneyWithdrawn => "-#{e.amount().fmtMoney()} (#{e.description()})"
+      case e: TransferSent => "transfer -#{e.amount().fmtMoney()} to #{e.toId()}"
+      case e: AccountClosed => "closed: #{e.reason()}"
     }
     IO::println("    [#{seq}] #{ev.eventName()}: #{detail}")
   }
@@ -239,11 +239,11 @@ def computeFlow(store: EventStore, id: String): FlowStats {
   var withdrawn: Double  = 0.0d
   var transferred: Double = 0.0d
   foreach ev: BankEvent in events {
-    select ev {
-      case e is MoneyDeposited: { deposited  = deposited  + e.amount() }
-      case e is MoneyWithdrawn: { withdrawn  = withdrawn  + e.amount() }
-      case e is TransferSent:   { transferred = transferred + e.amount() }
-      else: { }
+    ev match {
+      case e: MoneyDeposited => { deposited  = deposited  + e.amount() }
+      case e: MoneyWithdrawn => { withdrawn  = withdrawn  + e.amount() }
+      case e: TransferSent => { transferred = transferred + e.amount() }
+      case _ => { }
     }
   }
   return new FlowStats(deposited, withdrawn, transferred)

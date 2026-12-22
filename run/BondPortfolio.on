@@ -2,7 +2,7 @@
 //   and portfolio risk management.
 // Exercises: data-carrying enums, ADT case-enum, records with methods
 //   and example clauses, extension Double/String, collection pipelines
-//   (map/filter/fold/sortedBy/groupBy/find), select/pattern matching,
+//   (map/filter/fold/sortedBy/groupBy/find), match/pattern matching,
 //   nullable, closures, string interpolation, while loop, foreach over
 //   ranges, and Newton-Raphson iteration.
 
@@ -25,15 +25,15 @@ enum Rating {
   case Distressed
 
 public:
-  def label(): String = select this {
-    case v is Investment:  "Investment Grade"
-    case s is Speculative: "Speculative (#{s.grade()})"
-    case v is Distressed:  "Distressed"
+  def label(): String = this match {
+    case v: Investment => "Investment Grade"
+    case s: Speculative => "Speculative (#{s.grade()})"
+    case v: Distressed => "Distressed"
   }
-  def spreadBps(): Int = select this {
-    case v is Investment:  50
-    case v is Speculative: 250
-    case v is Distressed:  600
+  def spreadBps(): Int = this match {
+    case v: Investment => 50
+    case v: Speculative => 250
+    case v: Distressed => 600
   }
 }
 
@@ -192,9 +192,9 @@ public:
   def igMarketValue(): Double {
     var sum: Double = 0.0
     foreach h: Holding in holdings {
-      val isIg: Boolean = select h.bond().rating() {
-        case v is Investment: true
-        else:                 false
+      val isIg: Boolean = h.bond().rating() match {
+        case v: Investment => true
+        case _ => false
       }
       if isIg { sum = sum + h.marketValue() }
     }
@@ -204,9 +204,9 @@ public:
   def specMarketValue(): Double {
     var sum: Double = 0.0
     foreach h: Holding in holdings {
-      val isSpec: Boolean = select h.bond().rating() {
-        case v is Speculative: true
-        else:                  false
+      val isSpec: Boolean = h.bond().rating() match {
+        case v: Speculative => true
+        case _ => false
       }
       if isSpec { sum = sum + h.marketValue() }
     }

@@ -4,7 +4,7 @@
 //
 // Exercises: records (City, AntTour); plain enum (Phase); extension methods on
 // Int/Double; collection pipelines (map/filter/fold/sortedBy/find); foreach (k,v)
-// over map entries; select pattern matching; closures; Rand for probabilistic
+// over map entries; pattern matching; closures; Rand for probabilistic
 // choice; string interpolation; nested while/for loops; nullable handling.
 
 // ─── Records ─────────────────────────────────────────────────────────────────

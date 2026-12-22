@@ -13,9 +13,9 @@ class Test {
 public:
   static def main(args: String[]): String {
     val t: Tree = new Node(new Leaf(1), new Leaf(2));
-    return select t {
-      case Node(Leaf(x), Leaf(y)): "" + x + "," + y
-      case _: "other"
+    return t match {
+      case Node(Leaf(x), Leaf(y)) => "" + x + "," + y
+      case _ => "other"
     };
   }
 }
@@ -32,9 +32,9 @@ class Test {
 public:
   static def main(args: String[]): String {
     val t: Tree = new Node(new Leaf(5), new Node(new Leaf(3), new Leaf(4)));
-    return select t {
-      case Node(Leaf(x), _): "left leaf: " + x
-      case _: "other"
+    return t match {
+      case Node(Leaf(x), _) => "left leaf: " + x
+      case _ => "other"
     };
   }
 }
@@ -51,10 +51,10 @@ class Test {
 public:
   static def main(args: String[]): String {
     val t: Tree = new Node(new Node(new Leaf(1), new Leaf(2)), new Leaf(3));
-    return select t {
-      case Node(Leaf(x), _): "left is leaf: " + x
-      case Node(_, Leaf(y)): "right is leaf: " + y
-      case _: "other"
+    return t match {
+      case Node(Leaf(x), _) => "left is leaf: " + x
+      case Node(_, Leaf(y)) => "right is leaf: " + y
+      case _ => "other"
     };
   }
 }
@@ -70,9 +70,9 @@ class Test {
 public:
   static def main(args: String[]): String {
     val b = new Box(new Pair(10, 20));
-    return select b {
-      case Box(Pair(a, b)): "" + a + "+" + b
-      else: "none"
+    return b match {
+      case Box(Pair(a, b)) => "" + a + "+" + b
+      case _ => "none"
     };
   }
 }
@@ -89,9 +89,9 @@ class Test {
 public:
   static def main(args: String[]): String {
     val o = new Outer(new Middle(new Inner(42)));
-    return select o {
-      case Outer(Middle(Inner(v))): "value=" + v
-      else: "none"
+    return o match {
+      case Outer(Middle(Inner(v))) => "value=" + v
+      case _ => "none"
     };
   }
 }
@@ -109,9 +109,9 @@ class Test {
 public:
   static def main(args: String[]): String {
     val obj = new Level1(new Level2(new Level3(new Level4(99))));
-    return select obj {
-      case Level1(Level2(Level3(Level4(v)))): "deep=" + v
-      else: "none"
+    return obj match {
+      case Level1(Level2(Level3(Level4(v)))) => "deep=" + v
+      case _ => "none"
     };
   }
 }
@@ -128,10 +128,10 @@ class Test {
 public:
   static def main(args: String[]): String {
     val p = new Path(new Segment(new Point(1, 2), new Point(3, 4)));
-    return select p {
-      case Path(Segment(Point(x1, y1), Point(x2, y2))):
+    return p match {
+      case Path(Segment(Point(x1, y1), Point(x2, y2))) =>
         "(" + x1 + "," + y1 + ")->(" + x2 + "," + y2 + ")"
-      else: "none"
+      case _ => "none"
     };
   }
 }
@@ -148,9 +148,9 @@ class Test {
 public:
   static def main(args: String[]): String {
     val o = new Outer(new Middle(new Inner(10, 20)));
-    return select o {
-      case Outer(Middle(Inner(x, _))): "x=" + x
-      else: "none"
+    return o match {
+      case Outer(Middle(Inner(x, _))) => "x=" + x
+      case _ => "none"
     };
   }
 }
@@ -168,10 +168,10 @@ class Test {
 public:
   static def main(args: String[]): String {
     val c = new Container(new Pair(new Value(1), new Pair(new Value(2), new Value(3))));
-    return select c {
-      case Container(Pair(Value(x), Value(y))): "two values: " + x + "," + y
-      case Container(Pair(Value(x), _)): "left value: " + x
-      else: "complex"
+    return c match {
+      case Container(Pair(Value(x), Value(y))) => "two values: " + x + "," + y
+      case Container(Pair(Value(x), _)) => "left value: " + x
+      case _ => "complex"
     };
   }
 }

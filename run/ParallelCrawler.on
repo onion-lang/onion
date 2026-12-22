@@ -2,7 +2,7 @@
 // Exercises: Concurrent pool / counter / channel; Timing; ADT enum;
 // records with example clauses; extension String / Int; collection
 // pipelines (filter/count/sortedBy/sortedByDescending/groupBy/take);
-// foreach (k,v) on Map; select type-pattern; try/catch; while.
+// foreach (k,v) on Map; match type-pattern; try/catch; while.
 
 import { java.lang.Thread; java.lang.Exception; }
 
@@ -15,19 +15,19 @@ enum FetchStatus {
   case Error(url: String, reason: String)
 
 public:
-  def isSuccess(): Boolean = select this {
-    case s is Ok: true
-    else: false
+  def isSuccess(): Boolean = this match {
+    case s: Ok => true
+    case _ => false
   }
-  def label(): String = select this {
-    case s is Ok:       "200 OK  (#{s.bytes()} bytes, #{s.contentType()})"
-    case s is NotFound: "404 Not Found"
-    case s is Timeout:  "TIMEOUT (limit #{s.limitMs()}ms)"
-    case s is Error:    "ERROR — #{s.reason()}"
+  def label(): String = this match {
+    case s: Ok => "200 OK  (#{s.bytes()} bytes, #{s.contentType()})"
+    case s: NotFound => "404 Not Found"
+    case s: Timeout => "TIMEOUT (limit #{s.limitMs()}ms)"
+    case s: Error => "ERROR — #{s.reason()}"
   }
-  def bytes(): Int = select this {
-    case s is Ok: s.bytes()
-    else:         0
+  def bytes(): Int = this match {
+    case s: Ok => s.bytes()
+    case _ => 0
   }
 }
 
@@ -120,11 +120,11 @@ def fetchResource(res: Resource, hits: Object, misses: Object, bytesTotal: Objec
   }
   val elapsed = Timing::elapsedMillis(start)
 
-  select status {
-    case s is Ok:
+  status match {
+    case s: Ok =>
       (hits as onion.Concurrent.Counter).increment()
       (bytesTotal as onion.Concurrent.Counter).add(s.bytes() as Long)
-    else:
+    case _ =>
       (misses as onion.Concurrent.Counter).increment()
   }
 

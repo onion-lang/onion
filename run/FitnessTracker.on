@@ -1,7 +1,7 @@
 // FitnessTracker.on -- a fitness tracking system
 // Exercises: data-carrying enums, records, classes, interfaces, inheritance,
 // generics, collection pipelines (map/filter/fold/reduce/groupBy/sortedBy/
-// distinct/find/partition/zip), select/pattern matching, nullable types,
+// distinct/find/partition/zip), match/pattern matching, nullable types,
 // closures, string interpolation, try/catch, recursion, foreach on ranges/maps.
 
 // ── Exercise category (plain enum) ───────────────────────────────────────────
@@ -26,25 +26,25 @@ record DailyLog(date: String, entries: List[WorkoutEntry])
 
 // ── Helper: compute calories burned (MET formula) ────────────────────────────
 def caloriesBurned(entry: WorkoutEntry, weightKg: Double): Double {
-  val mets = select entry.intensity() {
-    case l is Light:    entry.exercise().baseMets() * l.metsMultiplier()
-    case m is Moderate: entry.exercise().baseMets() * m.metsMultiplier()
-    case v is Vigorous: entry.exercise().baseMets() * v.metsMultiplier()
+  val mets = entry.intensity() match {
+    case l: Light => entry.exercise().baseMets() * l.metsMultiplier()
+    case m: Moderate => entry.exercise().baseMets() * m.metsMultiplier()
+    case v: Vigorous => entry.exercise().baseMets() * v.metsMultiplier()
   }
   return mets * weightKg * (entry.durationMin() / 60.0)
 }
 
-def intensityLabel(i: Intensity): String = select i {
-  case x is Light:    "light"
-  case x is Moderate: "moderate"
-  case x is Vigorous: "vigorous"
+def intensityLabel(i: Intensity): String = i match {
+  case x: Light => "light"
+  case x: Moderate => "moderate"
+  case x: Vigorous => "vigorous"
 }
 
-def kindLabel(k: ExerciseKind): String = select k {
-  case x is Cardio:      "Cardio"
-  case x is Strength:    "Strength"
-  case x is Flexibility: "Flexibility"
-  case x is Balance:     "Balance"
+def kindLabel(k: ExerciseKind): String = k match {
+  case x: Cardio => "Cardio"
+  case x: Strength => "Strength"
+  case x: Flexibility => "Flexibility"
+  case x: Balance => "Balance"
 }
 
 // ── Interfaces ───────────────────────────────────────────────────────────────
@@ -182,9 +182,9 @@ foreach (kind, entries) in byKind {
 IO::println("")
 IO::println("── Hardest entries (vigorous) ───────────────────────────────────────")
 val vigorous = alice.allEntries().filter { e ->
-  select e.intensity() {
-    case x is Vigorous: true
-    else: false
+  e.intensity() match {
+    case x: Vigorous => true
+    case _ => false
   }
 }
 val sorted = vigorous.sortedBy { e -> -(e as WorkoutEntry).durationMin() }

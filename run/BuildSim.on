@@ -2,7 +2,7 @@
 // Exercises: records; data-carrying enums (BuildRule, BuildEvent); plain enum
 // (TargetKind, BuildStatus); classes with interfaces; generics; collection
 // pipelines (map/filter/fold/groupBy/sortedBy/find/any/all/partition/count);
-// select / pattern matching; nullable; closures; string interpolation;
+// match / pattern matching; nullable; closures; string interpolation;
 // foreach over map (k, v); while / ranges; try/catch; recursion.
 //
 // Entry: sbt 'runScript run/BuildSim.on'
@@ -194,23 +194,23 @@ public:
 
 // ─── Label helpers ───────────────────────────────────────────────────────────
 
-def kindLabel(k: TargetKind): String = select k {
-  case TargetKind::SOURCE:     "src"
-  case TargetKind::OBJECT:     "obj"
-  case TargetKind::LIBRARY:    "lib"
-  case TargetKind::EXECUTABLE: "exe"
-  case TargetKind::RESOURCE:   "res"
-  case TargetKind::TEST:       "test"
+def kindLabel(k: TargetKind): String = k match {
+  case TargetKind::SOURCE => "src"
+  case TargetKind::OBJECT => "obj"
+  case TargetKind::LIBRARY => "lib"
+  case TargetKind::EXECUTABLE => "exe"
+  case TargetKind::RESOURCE => "res"
+  case TargetKind::TEST => "test"
 }
 
-def statusLabel(s: BuildStatus): String = select s {
-  case BuildStatus::PENDING:    "PENDING"
-  case BuildStatus::UP_TO_DATE: "HIT"
-  case BuildStatus::STALE:      "STALE"
-  case BuildStatus::BUILDING:   "BUILD"
-  case BuildStatus::SUCCESS:    "OK"
-  case BuildStatus::FAILED:     "FAIL"
-  case BuildStatus::SKIPPED:    "SKIP"
+def statusLabel(s: BuildStatus): String = s match {
+  case BuildStatus::PENDING => "PENDING"
+  case BuildStatus::UP_TO_DATE => "HIT"
+  case BuildStatus::STALE => "STALE"
+  case BuildStatus::BUILDING => "BUILD"
+  case BuildStatus::SUCCESS => "OK"
+  case BuildStatus::FAILED => "FAIL"
+  case BuildStatus::SKIPPED => "SKIP"
 }
 
 // ─── Report Printer ──────────────────────────────────────────────────────────
@@ -248,17 +248,17 @@ def printEvents(events: List[Object]): void {
   IO::println("")
   IO::println("── Build Log ────────────────────────────────────────────────")
   foreach e: Object in events {
-    select e {
-      case ev is Started:
+    e match {
+      case ev: Started =>
         IO::println("  [START ] #{ev.target()} (#{ev.ruleKind()})")
-      case ev is Finished:
+      case ev: Finished =>
         val ok = if ev.success() { "✓" } else { "✗" }
         IO::println("  [DONE  ] #{ok} #{ev.target()} in #{ev.durationMs()}ms")
-      case ev is CacheHit:
+      case ev: CacheHit =>
         IO::println("  [CACHE ] #{ev.target()} — up to date")
-      case ev is BuildError:
+      case ev: BuildError =>
         IO::println("  [ERROR ] #{ev.target()}: #{ev.message()}")
-      case ev is BuildWarn:
+      case ev: BuildWarn =>
         IO::println("  [WARN  ] #{ev.target()}: #{ev.message()}")
     }
   }

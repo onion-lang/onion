@@ -237,17 +237,17 @@ val obj: Object = "string"
 val str: String = (obj as String)  // Cast to String
 ```
 
-### Pattern Matching with `select`
+### Pattern Matching with `match`
 
 Switch-style pattern matching:
 
 ```onion
-select value {
-  case 1, 2, 3:
+value match {
+  case 1 | 2 | 3 =>
     println("Small")
-  case 4, 5, 6:
+  case 4 | 5 | 6 =>
     println("Medium")
-  else:
+  case _ =>
     println("Large")
 }
 ```
@@ -261,7 +261,7 @@ select value {
 | Static access | `Class.method()` | `Class::method()` |
 | Type casting | `(Type) value` | `value as Type` |
 | Lambda syntax | `(x) -> x + 1` | `(x :Int) -> { return x + 1; }` |
-| Pattern matching | `switch` (Java 14+) | `select` |
+| Pattern matching | `switch` (Java 14+) | `match` |
 | List append | `list.add(x)` | `list << x` |
 
 ## Current Limitations

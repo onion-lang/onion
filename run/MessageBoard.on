@@ -2,7 +2,7 @@
 // Exercises: ADT enums (PostStatus), data-carrying enums (Category/UserRole),
 // records with examples, classes with typed generics, collection pipelines
 // (map/filter/fold/groupBy/sortedBy/distinct/find/partition/count/any/take),
-// select/type-pattern matching with exhaustiveness, nullable types, closures,
+// match/type-pattern matching with exhaustiveness, nullable types, closures,
 // string interpolation, extension methods, while/foreach (ranges + map k,v),
 // try/catch, recursion, |> pipeline.
 
@@ -19,15 +19,15 @@ enum PostStatus {
   case Edited(editedBy: String)
   case Hidden(reason: String)
 public:
-  def label(): String = select this {
-    case s is Visible: "visible"
-    case s is Edited:  "edited by #{s.editedBy()}"
-    case s is Hidden:  "hidden: #{s.reason()}"
+  def label(): String = this match {
+    case s: Visible => "visible"
+    case s: Edited => "edited by #{s.editedBy()}"
+    case s: Hidden => "hidden: #{s.reason()}"
   }
-  def isVisible(): Boolean = select this {
-    case s is Visible: true
-    case s is Edited:  true
-    else:              false
+  def isVisible(): Boolean = this match {
+    case s: Visible => true
+    case s: Edited => true
+    case _ => false
   }
 }
 
@@ -281,9 +281,9 @@ val p4:  Post = board.addPost(t2.id(), dave.id(),  "I want to iterate a Map — 
 val p5:  Post = board.addPost(t2.id(), carol.id(), "Use: foreach (k, v) in myMap { ... } — key and value destructure automatically.")
 val p6:  Post = board.addPost(t2.id(), dave.id(),  "Perfect, worked on first try. Thank you!")
 val p7:  Post = board.addPost(t3.id(), carol.id(), "Welcome everyone! Please read the community guidelines.")
-val p8:  Post = board.addPost(t4.id(), bob.id(),   "In Onion, pattern matching uses select/case. ADT enums give exhaustiveness checking.")
+val p8:  Post = board.addPost(t4.id(), bob.id(),   "In Onion, pattern matching uses match/case. ADT enums give exhaustiveness checking.")
 val p9:  Post = board.addPost(t4.id(), eve.id(),   "Can you pattern match on strings too?")
-val p10: Post = board.addPost(t4.id(), bob.id(),   "Yes — string values work in select cases, and so do regex patterns.")
+val p10: Post = board.addPost(t4.id(), bob.id(),   "Yes — string values work in match cases, and so do regex patterns.")
 val p11: Post = board.addPost(t5.id(), eve.id(),   "I use Neovim with the Onion LSP plugin. Auto-completion works great!")
 val p12: Post = board.addPost(t6.id(), alice.id(), "extension Int { def double(): Int = self * 2 } — (5).double() returns 10.")
 val p13: Post = board.addPost(t7.id(), bob.id(),   "Compiler panics on record.copy(field = expr) when field is an ADT type.")
@@ -357,7 +357,7 @@ foreach th: Thread in pinnedList {
 }
 IO::println("  #{normalList.size} non-pinned thread(s)")
 
-// Post status breakdown (select on ADT enum)
+// Post status breakdown (match on ADT enum)
 IO::println("\n── Post Status ───────────────────────────────────────────")
 val visiblePosts: Int = board.posts.count { p -> p.status() is Visible }
 val editedPosts:  Int = board.posts.count { p -> p.status() is Edited }

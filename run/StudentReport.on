@@ -1,7 +1,7 @@
 // StudentReport.on — academic performance tracker and report generator
 // Exercises: extension methods (Int/Double/String), data-carrying enums,
 // ADT (case) enum, records with list fields and methods, collection
-// pipelines (map/filter/fold/sortedBy/find/partition), select/pattern
+// pipelines (map/filter/fold/sortedBy/find/partition), match/pattern
 // matching, nullable, closures, string interpolation, foreach (ranges).
 
 import {
@@ -70,28 +70,28 @@ enum LetterGrade {
   case F(gpa: Double)
 
   public:
-  def letter(): String = select this {
-    case x is A: "A"
-    case x is B: "B"
-    case x is C: "C"
-    case x is D: "D"
-    case x is F: "F"
+  def letter(): String = this match {
+    case x: A => "A"
+    case x: B => "B"
+    case x: C => "C"
+    case x: D => "D"
+    case x: F => "F"
   }
 
-  def gpaPoints(): Double = select this {
-    case x is A: x.gpa()
-    case x is B: x.gpa()
-    case x is C: x.gpa()
-    case x is D: x.gpa()
-    case x is F: x.gpa()
+  def gpaPoints(): Double = this match {
+    case x: A => x.gpa()
+    case x: B => x.gpa()
+    case x: C => x.gpa()
+    case x: D => x.gpa()
+    case x: F => x.gpa()
   }
 
-  def stars(): Int = select this {
-    case x is A: 5
-    case x is B: 4
-    case x is C: 3
-    case x is D: 2
-    case x is F: 1
+  def stars(): Int = this match {
+    case x: A => 5
+    case x: B => 4
+    case x: C => 3
+    case x: D => 2
+    case x: F => 1
   }
 }
 

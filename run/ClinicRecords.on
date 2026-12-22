@@ -2,7 +2,7 @@
 // diagnoses, and prescriptions, with full reporting and statistics.
 // Exercises: homogeneous/ADT enums with methods, records with methods,
 // class with typed list fields and <<, collection pipelines (filter/map/fold/
-// sortedBy/groupBy/find/partition), select + type patterns, nullable types,
+// sortedBy/groupBy/find/partition), match + type patterns, nullable types,
 // string interpolation, extension methods on String/Int/Double, try/catch,
 // foreach + while, foreach (k,v) on map, Map[Object,Object] lookups.
 
@@ -52,24 +52,24 @@ extension Double {
 enum BloodType {
   A_POS, A_NEG, B_POS, B_NEG, AB_POS, AB_NEG, O_POS, O_NEG
 public:
-  def label(): String = select this {
-    case BloodType::A_POS:  "A+"
-    case BloodType::A_NEG:  "A-"
-    case BloodType::B_POS:  "B+"
-    case BloodType::B_NEG:  "B-"
-    case BloodType::AB_POS: "AB+"
-    case BloodType::AB_NEG: "AB-"
-    case BloodType::O_POS:  "O+"
-    case BloodType::O_NEG:  "O-"
-    else:                   "??"
+  def label(): String = this match {
+    case BloodType::A_POS => "A+"
+    case BloodType::A_NEG => "A-"
+    case BloodType::B_POS => "B+"
+    case BloodType::B_NEG => "B-"
+    case BloodType::AB_POS => "AB+"
+    case BloodType::AB_NEG => "AB-"
+    case BloodType::O_POS => "O+"
+    case BloodType::O_NEG => "O-"
+    case _ => "??"
   }
-  def isUniversalDonor(): Boolean = select this {
-    case BloodType::O_NEG: true
-    else: false
+  def isUniversalDonor(): Boolean = this match {
+    case BloodType::O_NEG => true
+    case _ => false
   }
-  def isUniversalRecipient(): Boolean = select this {
-    case BloodType::AB_POS: true
-    else: false
+  def isUniversalRecipient(): Boolean = this match {
+    case BloodType::AB_POS => true
+    case _ => false
   }
 }
 
@@ -78,26 +78,26 @@ public:
 enum Severity {
   Low, Medium, High, Critical
 public:
-  def label(): String = select this {
-    case Severity::Low:      "Low"
-    case Severity::Medium:   "Medium"
-    case Severity::High:     "High"
-    case Severity::Critical: "Critical"
-    else:                    "Unknown"
+  def label(): String = this match {
+    case Severity::Low => "Low"
+    case Severity::Medium => "Medium"
+    case Severity::High => "High"
+    case Severity::Critical => "Critical"
+    case _ => "Unknown"
   }
-  def icon(): String = select this {
-    case Severity::Low:      "[L]"
-    case Severity::Medium:   "[M]"
-    case Severity::High:     "[H]"
-    case Severity::Critical: "[!]"
-    else:                    "[?]"
+  def icon(): String = this match {
+    case Severity::Low => "[L]"
+    case Severity::Medium => "[M]"
+    case Severity::High => "[H]"
+    case Severity::Critical => "[!]"
+    case _ => "[?]"
   }
-  def score(): Int = select this {
-    case Severity::Low:      1
-    case Severity::Medium:   2
-    case Severity::High:     3
-    case Severity::Critical: 4
-    else:                    0
+  def score(): Int = this match {
+    case Severity::Low => 1
+    case Severity::Medium => 2
+    case Severity::High => 3
+    case Severity::Critical => 4
+    case _ => 0
   }
 }
 
@@ -106,19 +106,19 @@ public:
 enum ApptStatus {
   Scheduled, CheckedIn, InProgress, Completed, Cancelled
 public:
-  def label(): String = select this {
-    case ApptStatus::Scheduled:  "Scheduled "
-    case ApptStatus::CheckedIn:  "Checked-In"
-    case ApptStatus::InProgress: "In-Progress"
-    case ApptStatus::Completed:  "Completed "
-    case ApptStatus::Cancelled:  "Cancelled "
-    else:                        "Unknown   "
+  def label(): String = this match {
+    case ApptStatus::Scheduled => "Scheduled "
+    case ApptStatus::CheckedIn => "Checked-In"
+    case ApptStatus::InProgress => "In-Progress"
+    case ApptStatus::Completed => "Completed "
+    case ApptStatus::Cancelled => "Cancelled "
+    case _ => "Unknown   "
   }
-  def isActive(): Boolean = select this {
-    case ApptStatus::Scheduled:  true
-    case ApptStatus::CheckedIn:  true
-    case ApptStatus::InProgress: true
-    else: false
+  def isActive(): Boolean = this match {
+    case ApptStatus::Scheduled => true
+    case ApptStatus::CheckedIn => true
+    case ApptStatus::InProgress => true
+    case _ => false
   }
 }
 
@@ -129,23 +129,23 @@ enum DiagnosisResult {
   case Condition(name: String, severity: Severity)
   case Referral(name: String, specialist: String)
 public:
-  def describe(): String = select this {
-    case d is Clear:
+  def describe(): String = this match {
+    case d: Clear =>
       "No issues found"
-    case d is Condition:
+    case d: Condition =>
       "#{d.name()} [#{d.severity().icon()} #{d.severity().label()}]"
-    case d is Referral:
+    case d: Referral =>
       "#{d.name()} → refer to #{d.specialist()}"
-    else:
+    case _ =>
       "Unknown result"
   }
-  def severityScore(): Int = select this {
-    case d is Condition: d.severity().score()
-    else: 0
+  def severityScore(): Int = this match {
+    case d: Condition => d.severity().score()
+    case _ => 0
   }
-  def isCondition(): Boolean = select this {
-    case c is Condition: true
-    else: false
+  def isCondition(): Boolean = this match {
+    case c: Condition => true
+    case _ => false
   }
 }
 
@@ -423,11 +423,11 @@ public:
     var clears: Int = 0; var conditions: Int = 0; var referrals: Int = 0
     foreach r: Object in medRecords {
       val rec = r as MedicalRecord
-      select rec.diagnosis() {
-        case c is Clear:     clears = clears + 1
-        case c is Condition: conditions = conditions + 1
-        case c is Referral:  referrals = referrals + 1
-        else: {}
+      rec.diagnosis() match {
+        case c: Clear => clears = clears + 1
+        case c: Condition => conditions = conditions + 1
+        case c: Referral => referrals = referrals + 1
+        case _ => {}
       }
     }
     IO::println("    Clear:      " + clears)

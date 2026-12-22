@@ -2,7 +2,7 @@
 // Exercises: classes + inheritance + interfaces; records with example;
 // ADT and data-carrying enums; collection pipelines (map/filter/fold/groupBy/
 // sortedBy/partition/find/distinct); foreach on Map (k,v); extension methods
-// on Int/Double/String; nullable types; string interpolation; try/catch; select
+// on Int/Double/String; nullable types; string interpolation; try/catch; match
 // pattern matching with type patterns; closures; range foreach; |> pipeline.
 
 // ─── Extensions ───────────────────────────────────────────────────────────────
@@ -45,11 +45,11 @@ enum VehicleStatus {
 enum FuelType {
   Gasoline, Diesel, Electric, Hybrid
 public:
-  def label(): String = select this {
-    case FuelType::Gasoline: "Gasoline"
-    case FuelType::Diesel:   "Diesel  "
-    case FuelType::Electric: "Electric"
-    case FuelType::Hybrid:   "Hybrid  "
+  def label(): String = this match {
+    case FuelType::Gasoline => "Gasoline"
+    case FuelType::Diesel => "Diesel  "
+    case FuelType::Electric => "Electric"
+    case FuelType::Hybrid => "Hybrid  "
   }
 }
 
@@ -165,9 +165,9 @@ public:
 
   def activeVehicles(): List[Object] {
     return _vehicles.filter { v ->
-      select (v as Vehicle).status() {
-        case s is Active: true
-        else: false
+      (v as Vehicle).status() match {
+        case s: Active => true
+        case _ => false
       }
     }
   }
@@ -240,10 +240,10 @@ def printVehicleReport(fm: FleetManager): void {
   IO::println("VEHICLE ROSTER")
   hr(74)
   foreach v: Vehicle in fm.allVehicles() {
-    val statusStr: String = select v.status() {
-      case a is Active:        "Active"
-      case m is InMaintenance: "Maint(#{m.reason()})"
-      case r is Retired:       "Retired @#{r.odometer()} km"
+    val statusStr: String = v.status() match {
+      case a: Active => "Active"
+      case m: InMaintenance => "Maint(#{m.reason()})"
+      case r: Retired => "Retired @#{r.odometer()} km"
     }
     val dist: Double = fm.totalDistanceFor(v.id())
     val eff: Double  = fm.fuelEfficiencyFor(v.id())
@@ -359,7 +359,7 @@ try {
 
 // Partition vehicles by active / not active
 val parts = fm.allVehicles().partition { v ->
-  select (v as Vehicle).status() { case a is Active: true; else: false }
+  (v as Vehicle).status() match { case a: Active => true; case _ => false }
 }
 val operational: List[Object] = parts[0] as List[Object]
 val offline: List[Object]     = parts[1] as List[Object]

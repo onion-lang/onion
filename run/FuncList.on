@@ -1,7 +1,7 @@
 // FuncList.on — persistent, immutable singly-linked list with a rich API.
 //
 // Exercises: generic ADT enum (FList[T]); generic class with type parameters;
-// select/type-pattern matching with ADT cases; closures; generic methods;
+// match/type-pattern matching with ADT cases; closures; generic methods;
 // collection pipelines via explicit recursion (map/filter/fold/find/zip);
 // recursion; foreach over ranges; string interpolation; nullable types;
 // while loops; do[List] list comprehension; structural equality.
@@ -56,28 +56,28 @@ public:
 
 class FListOps {
 public:
-  static def isEmpty[T](xs: FList[T]): Boolean = select xs {
-    case n is FNil: true
-    else: false
+  static def isEmpty[T](xs: FList[T]): Boolean = xs match {
+    case n: FNil => true
+    case _ => false
   }
 
-  static def head[T](xs: FList[T]): T? = select xs {
-    case c is FCons: c.head()
-    else: null
+  static def head[T](xs: FList[T]): T? = xs match {
+    case c: FCons => c.head()
+    case _ => null
   }
 
-  static def tail[T](xs: FList[T]): FList[T]? = select xs {
-    case c is FCons: c.tail()
-    else: null
+  static def tail[T](xs: FList[T]): FList[T]? = xs match {
+    case c: FCons => c.tail()
+    case _ => null
   }
 
   static def length[T](xs: FList[T]): Int {
     var n: Int = 0
     var cur: FList[T] = xs
     while true {
-      select cur {
-        case c is FCons: { cur = c.tail(); n++ }
-        else: return n
+      cur match {
+        case c: FCons => { cur = c.tail(); n++ }
+        case _ => return n
       }
     }
     return 0
@@ -89,9 +89,9 @@ public:
     reverse[T](prepend[T](x, reverse[T](xs)))
 
   static def concat[T](a: FList[T], b: FList[T]): FList[T] {
-    select a {
-      case cn is FCons: return new FCons[T](cn.head(), concat[T](cn.tail(), b))
-      else: return b
+    a match {
+      case cn: FCons => return new FCons[T](cn.head(), concat[T](cn.tail(), b))
+      case _ => return b
     }
   }
 
@@ -99,9 +99,9 @@ public:
     var acc: FList[T] = new FNil[T]()
     var cur: FList[T] = xs
     while true {
-      select cur {
-        case c is FCons: { acc = new FCons[T](c.head(), acc); cur = c.tail() }
-        else: return acc
+      cur match {
+        case c: FCons => { acc = new FCons[T](c.head(), acc); cur = c.tail() }
+        case _ => return acc
       }
     }
     return acc
@@ -111,9 +111,9 @@ public:
     var acc: FList[B] = new FNil[B]()
     var cur: FList[A] = xs
     while true {
-      select cur {
-        case c is FCons: { acc = new FCons[B](f(c.head()), acc); cur = c.tail() }
-        else: return reverse[B](acc)
+      cur match {
+        case c: FCons => { acc = new FCons[B](f(c.head()), acc); cur = c.tail() }
+        case _ => return reverse[B](acc)
       }
     }
     return new FNil[B]()
@@ -123,12 +123,12 @@ public:
     var acc: FList[T] = new FNil[T]()
     var cur: FList[T] = xs
     while true {
-      select cur {
-        case c is FCons: {
+      cur match {
+        case c: FCons => {
           if pred(c.head()) { acc = new FCons[T](c.head(), acc) }
           cur = c.tail()
         }
-        else: return reverse[T](acc)
+        case _ => return reverse[T](acc)
       }
     }
     return new FNil[T]()
@@ -138,29 +138,29 @@ public:
     var acc: B = init
     var cur: FList[A] = xs
     while true {
-      select cur {
-        case c is FCons: { acc = f(acc, c.head()); cur = c.tail() }
-        else: return acc
+      cur match {
+        case c: FCons => { acc = f(acc, c.head()); cur = c.tail() }
+        case _ => return acc
       }
     }
     return acc
   }
 
   static def foldRight[A, B](xs: FList[A], init: B, f: (A, B) -> B): B =
-    select xs {
-      case c is FCons: f(c.head(), foldRight[A, B](c.tail(), init, f))
-      else: init
+    xs match {
+      case c: FCons => f(c.head(), foldRight[A, B](c.tail(), init, f))
+      case _ => init
     }
 
   static def find[T](xs: FList[T], pred: (T) -> Boolean): T? {
     var cur: FList[T] = xs
     while true {
-      select cur {
-        case c is FCons: {
+      cur match {
+        case c: FCons => {
           if pred(c.head()) { return c.head() }
           cur = c.tail()
         }
-        else: return null
+        case _ => return null
       }
     }
     return null
@@ -169,12 +169,12 @@ public:
   static def contains[T](xs: FList[T], x: T): Boolean {
     var cur: FList[T] = xs
     while true {
-      select cur {
-        case c is FCons: {
+      cur match {
+        case c: FCons => {
           if c.head() == x { return true }
           cur = c.tail()
         }
-        else: return false
+        case _ => return false
       }
     }
     return false
@@ -184,9 +184,9 @@ public:
     val result: List[T] = []
     var cur: FList[T] = xs
     while true {
-      select cur {
-        case c is FCons: { result.add(c.head()); cur = c.tail() }
-        else: break
+      cur match {
+        case c: FCons => { result.add(c.head()); cur = c.tail() }
+        case _ => break
       }
     }
     return result
@@ -197,9 +197,9 @@ public:
     var cur: FList[T] = xs
     var count: Int = 0
     while count < n {
-      select cur {
-        case c is FCons: { acc = new FCons[T](c.head(), acc); cur = c.tail(); count++ }
-        else: count = n
+      cur match {
+        case c: FCons => { acc = new FCons[T](c.head(), acc); cur = c.tail(); count++ }
+        case _ => count = n
       }
     }
     return reverse[T](acc)
@@ -209,9 +209,9 @@ public:
     var cur: FList[T] = xs
     var i: Int = 0
     while i < n {
-      select cur {
-        case c is FCons: { cur = c.tail(); i++ }
-        else: return new FNil[T]()
+      cur match {
+        case c: FCons => { cur = c.tail(); i++ }
+        case _ => return new FNil[T]()
       }
     }
     return cur
@@ -222,17 +222,17 @@ public:
     var rb: FList[B] = lb
     var result: FList[C] = new FNil[C]()
     while true {
-      select ra {
-        case ca is FCons:
-          select rb {
-            case cb is FCons: {
+      ra match {
+        case ca: FCons =>
+          rb match {
+            case cb: FCons => {
               result = new FCons[C](f(ca.head(), cb.head()), result)
               ra = ca.tail()
               rb = cb.tail()
             }
-            else: return reverse[C](result)
+            case _ => return reverse[C](result)
           }
-        else: return reverse[C](result)
+        case _ => return reverse[C](result)
       }
     }
     return new FNil[C]()
@@ -242,14 +242,14 @@ public:
 
   static def product(xs: FList[Int]): Int = foldLeft[Int, Int](xs, 1, (a, b) -> a * b)
 
-  static def maximum(xs: FList[Int]): Int? = select xs {
-    case c is FCons: foldLeft[Int, Int](c.tail(), c.head(), (m, x) -> if x > m { x } else { m })
-    else: null
+  static def maximum(xs: FList[Int]): Int? = xs match {
+    case c: FCons => foldLeft[Int, Int](c.tail(), c.head(), (m, x) -> if x > m { x } else { m })
+    case _ => null
   }
 
-  static def minimum(xs: FList[Int]): Int? = select xs {
-    case c is FCons: foldLeft[Int, Int](c.tail(), c.head(), (m, x) -> if x < m { x } else { m })
-    else: null
+  static def minimum(xs: FList[Int]): Int? = xs match {
+    case c: FCons => foldLeft[Int, Int](c.tail(), c.head(), (m, x) -> if x < m { x } else { m })
+    case _ => null
   }
 
   static def mkString[T](xs: FList[T], sep: String): String {
@@ -257,14 +257,14 @@ public:
     var cur: FList[T] = xs
     var first: Boolean = true
     while true {
-      select cur {
-        case c is FCons: {
+      cur match {
+        case c: FCons => {
           if !first { sb.append(sep) }
           sb.append(c.head())
           first = false
           cur = c.tail()
         }
-        else: break
+        case _ => break
       }
     }
     return sb.toString()
@@ -274,20 +274,20 @@ public:
     var ca: FList[T] = a
     var cb: FList[T] = b
     while true {
-      select ca {
-        case consA is FCons:
-          select cb {
-            case consB is FCons: {
+      ca match {
+        case consA: FCons =>
+          cb match {
+            case consB: FCons => {
               if consA.head() != consB.head() { return false }
               ca = consA.tail()
               cb = consB.tail()
             }
-            else: return false
+            case _ => return false
           }
-        else:
-          select cb {
-            case n is FNil: return true
-            else: return false
+        case _ =>
+          cb match {
+            case n: FNil => return true
+            case _ => return false
           }
       }
     }

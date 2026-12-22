@@ -1,7 +1,7 @@
 // HomeEnergy.on — smart home energy management and reporting system
 // Exercises: records with methods, data-carrying enums, ADT enums, classes,
 // interfaces, generics, collection pipelines (map/filter/fold/groupBy/
-// sortedBy/distinct/find/partition/zip), select/pattern matching, nullable,
+// sortedBy/distinct/find/partition/zip), match/pattern matching, nullable,
 // closures, string interpolation, try/catch, recursion, while, foreach,
 // extension methods on Int/Double.
 
@@ -24,17 +24,17 @@ enum EnergyAlert {
   case DeviceFault(deviceId: String, reason: String)
   case EfficiencyWarning(deviceId: String, score: Double)
 public:
-  def severity(): Int = select this {
-    case a is PeakUsage:          3
-    case a is BudgetExceeded:     2
-    case a is DeviceFault:        4
-    case a is EfficiencyWarning:  1
+  def severity(): Int = this match {
+    case a: PeakUsage => 3
+    case a: BudgetExceeded => 2
+    case a: DeviceFault => 4
+    case a: EfficiencyWarning => 1
   }
-  def describe(): String = select this {
-    case a is PeakUsage:         "PEAK    #{a.deviceId()}: #{a.watts()}W spike"
-    case a is BudgetExceeded:    "BUDGET  Room '#{a.roomName()}': #{a.dailyKwh()} kWh/day"
-    case a is DeviceFault:       "FAULT   #{a.deviceId()}: #{a.reason()}"
-    case a is EfficiencyWarning: "EFFIC   #{a.deviceId()}: score #{a.score()}"
+  def describe(): String = this match {
+    case a: PeakUsage => "PEAK    #{a.deviceId()}: #{a.watts()}W spike"
+    case a: BudgetExceeded => "BUDGET  Room '#{a.roomName()}': #{a.dailyKwh()} kWh/day"
+    case a: DeviceFault => "FAULT   #{a.deviceId()}: #{a.reason()}"
+    case a: EfficiencyWarning => "EFFIC   #{a.deviceId()}: score #{a.score()}"
   }
 }
 
@@ -306,12 +306,12 @@ val allDevices = monitor.allDevices()
 val hoursPerDay: List[Int] = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23]
 
 // Helper: is hour active for this device category?
-def isActive(cat: DeviceCategory, hour: Int): Boolean = select cat {
-  case DeviceCategory::Light:         hour >= 7 && hour <= 23
-  case DeviceCategory::Appliance:     hour >= 6 && hour <= 22
-  case DeviceCategory::HVAC:          hour >= 8 && hour <= 22
-  case DeviceCategory::Security:      true
-  case DeviceCategory::Entertainment: hour >= 18 && hour <= 23
+def isActive(cat: DeviceCategory, hour: Int): Boolean = cat match {
+  case DeviceCategory::Light => hour >= 7 && hour <= 23
+  case DeviceCategory::Appliance => hour >= 6 && hour <= 22
+  case DeviceCategory::HVAC => hour >= 8 && hour <= 22
+  case DeviceCategory::Security => true
+  case DeviceCategory::Entertainment => hour >= 18 && hour <= 23
 }
 
 def wattageAt(d: Device, hour: Int): Int {

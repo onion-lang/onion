@@ -9,9 +9,9 @@ import {
 /**
  * Error handling without exceptions: `Ok(value)` or `Err(error)`.
  *
- *   select parsePort(text) {
- *     case o is Result.Ok:  println(o.value())
- *     case e is Result.Err: println("bad port: " + e.error())
+ *   parsePort(text) match {
+ *     case o: Result.Ok =>  println(o.value())
+ *     case e: Result.Err => println("bad port: " + e.error())
  *   }
  */
 sealed interface Result[T, E] {

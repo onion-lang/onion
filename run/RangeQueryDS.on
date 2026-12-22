@@ -5,7 +5,7 @@
 //
 //  Exercises: Int[][] 2-D arrays, Int[] 1-D arrays, bitwise & and <<,
 //  records, extension methods on Int, collection pipelines, while loops,
-//  foreach over ranges, select, string interpolation.
+//  foreach over ranges, match, string interpolation.
 
 // ── Fenwick Tree (Binary Indexed Tree) ───────────────────────────────────────
 

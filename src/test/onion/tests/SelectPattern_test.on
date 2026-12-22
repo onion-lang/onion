@@ -15,9 +15,9 @@ public:
   static def main(args: String[]): String {
     val animal: Animal = new Dog("Rex");
     var result: String = "";
-    select animal {
-      case d is Dog: result = "dog: " + d.name();
-      case c is Cat: result = "cat: " + c.name();
+    animal match {
+      case d: Dog => result = "dog: " + d.name();
+      case c: Cat => result = "cat: " + c.name();
     }
     return result;
   }
@@ -38,10 +38,10 @@ public:
   static def main(args: String[]): Int {
     val shape: Shape = new Triangle(10, 5);
     var area: Int = 0;
-    select shape {
-      case c is Circle: area = c.radius() * c.radius();
-      case s is Square: area = s.side() * s.side();
-      case t is Triangle: area = t.base() * t.height() / 2;
+    shape match {
+      case c: Circle => area = c.radius() * c.radius();
+      case s: Square => area = s.side() * s.side();
+      case t: Triangle => area = t.base() * t.height() / 2;
     }
     return area;
   }
@@ -60,8 +60,8 @@ public:
   static def main(args: String[]): Int {
     val p: Point = new Point(3, 4);
     var sum: Int = 0;
-    select p {
-      case Point(x, y): sum = x + y;
+    p match {
+      case Point(x, y) => sum = x + y;
     }
     return sum;
   }
@@ -81,9 +81,9 @@ public:
   static def main(args: String[]): Int {
     val r: Result = new Success(42);
     var output: Int = 0;
-    select r {
-      case Success(v): output = v;
-      case Error(m): output = -1;
+    r match {
+      case Success(v) => output = v;
+      case Error(m) => output = -1;
     }
     return output;
   }
@@ -100,11 +100,11 @@ public:
   static def main(args: String[]): String {
     val n: Int = 15;
     var category: String = "";
-    select n {
-      case x when x < 0: category = "negative";
-      case x when x < 10: category = "small";
-      case x when x < 100: category = "medium";
-      else: category = "large";
+    n match {
+      case x if x < 0 => category = "negative";
+      case x if x < 10 => category = "small";
+      case x if x < 100 => category = "medium";
+      case _ => category = "large";
     }
     return category;
   }
@@ -124,11 +124,11 @@ public:
   static def main(args: String[]): String {
     val box: Box = new IntBox(50);
     var result: String = "";
-    select box {
-      case b is IntBox when b.value() > 100: result = "large int";
-      case b is IntBox when b.value() > 10: result = "medium int";
-      case b is IntBox: result = "small int";
-      case s is StringBox: result = "string";
+    box match {
+      case b: IntBox if b.value() > 100 => result = "large int";
+      case b: IntBox if b.value() > 10 => result = "medium int";
+      case b: IntBox => result = "small int";
+      case s: StringBox => result = "string";
     }
     return result;
   }
@@ -145,10 +145,10 @@ public:
   static def main(args: String[]): String {
     val x: Int = 99;
     var result: String = "";
-    select x {
-      case 1: result = "one";
-      case 2: result = "two";
-      case _: result = "other";
+    x match {
+      case 1 => result = "one";
+      case 2 => result = "two";
+      case _ => result = "other";
     }
     return result;
   }
@@ -169,9 +169,9 @@ public:
   static def main(args: String[]): String {
     val v: Value = new StrVal("hello");
     var result: String = "";
-    select v {
-      case i is IntVal: result = "int: " + i.n();
-      case s is StrVal: result = "str: " + s.s();
+    v match {
+      case i: IntVal => result = "int: " + i.n();
+      case s: StrVal => result = "str: " + s.s();
     }
     return result;
   }

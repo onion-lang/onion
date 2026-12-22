@@ -6,7 +6,7 @@
 //
 // Exercises: ADT case-enum with expression-body method, records, class with
 // mutable state (database + counter), generics (ArrayList[Object] /
-// LinkedHashMap[String,Object]), select/type-pattern matching, nullable types,
+// LinkedHashMap[String,Object]), match/type-pattern matching, nullable types,
 // recursive methods, string interpolation, foreach with map destructuring,
 // multi-goal queries.
 
@@ -23,11 +23,11 @@ enum Term {
   case TNum(n: Int)
   case TCompound(functor: String, args: ArrayList[Object])
 public:
-  def toStr(): String = select this {
-    case a is TAtom: a.name()
-    case vt is TVar: "?" + vt.name()
-    case n is TNum:  "#{n.n()}"
-    case c is TCompound: termCompStr(c)
+  def toStr(): String = this match {
+    case a: TAtom => a.name()
+    case vt: TVar => "?" + vt.name()
+    case n: TNum => "#{n.n()}"
+    case c: TCompound => termCompStr(c)
   }
 }
 
@@ -111,34 +111,34 @@ public:
     val s2 = walk(t2, s)
     if s1 is TVar { return bind(s, (s1 as TVar).name(), s2) }
     if s2 is TVar { return bind(s, (s2 as TVar).name(), s1) }
-    return select s1 {
-      case a1 is TAtom:
+    return s1 match {
+      case a1: TAtom =>
         if s2 is TAtom && (s2 as TAtom).name() == a1.name() { s } else { null }
-      case n1 is TNum:
+      case n1: TNum =>
         if s2 is TNum && (s2 as TNum).n() == n1.n() { s } else { null }
-      case c1 is TCompound:
+      case c1: TCompound =>
         if s2 is TCompound {
           val c2_ = s2 as TCompound
           if c1.functor() != c2_.functor() { null }
           else { unifyArgs(c1.args(), c2_.args(), s) }
         } else { null }
-      else: null
+      case _ => null
     }
   }
 
   // Rename every variable in t with a fresh activation id (avoids clash)
   def renameTerm(t: Term, id: Int, m: LinkedHashMap[String, String]): Term {
-    return select t {
-      case vt is TVar: {
+    return t match {
+      case vt: TVar => {
         if !m.containsKey(vt.name()) { m.put(vt.name(), vt.name() + "_" + id) }
         new TVar(m.get(vt.name()) as String)
       }
-      case c is TCompound: {
+      case c: TCompound => {
         val newArgs = new ArrayList[Object]()
         foreach arg: Object in c.args() { newArgs.add(renameTerm(arg as Term, id, m)) }
         new TCompound(c.functor(), newArgs)
       }
-      else: t
+      case _ => t
     }
   }
 
@@ -187,10 +187,10 @@ public:
   }
 
   def collectVars(t: Term, found: ArrayList[String]): void {
-    select t {
-      case vt is TVar: if !found.contains(vt.name()) { found.add(vt.name()) }
-      case c is TCompound: foreach arg: Object in c.args() { collectVars(arg as Term, found) }
-      else: {}
+    t match {
+      case vt: TVar => if !found.contains(vt.name()) { found.add(vt.name()) }
+      case c: TCompound => foreach arg: Object in c.args() { collectVars(arg as Term, found) }
+      case _ => {}
     }
   }
 

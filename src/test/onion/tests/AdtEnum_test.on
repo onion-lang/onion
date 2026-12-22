@@ -4,7 +4,7 @@ import { regression.ShellSuite }
  * Scala-3-style HETEROGENEOUS (ADT) enum cases. An `enum` whose cases use the
  * `case` keyword gives each case its OWN fields; it is desugared (Rewriting
  * phase) to a `sealed interface` + one `record` per case + singleton statics.
- * A `select` over `case x is X:` is then exhaustiveness-checked (E0042) for free.
+ * A `match` over `case x: X =>` is then exhaustiveness-checked (E0042) for free.
  */
 class AdtEnumSpec extends ShellSuite {
 public:
@@ -17,10 +17,10 @@ enum Shape {
   case Square(side: Double)
   case Origin
 public:
-  def area(): Double = select this {
-    case c is Circle: c.radius() * c.radius() * 3.14
-    case s is Square: s.side() * s.side()
-    case o is Origin: 0.0
+  def area(): Double = this match {
+    case c: Circle => c.radius() * c.radius() * 3.14
+    case s: Square => s.side() * s.side()
+    case o: Origin => 0.0
   }
 }
 class Test {
@@ -60,9 +60,9 @@ enum Color {
   case Red
   case Custom(rgb: Int)
 public:
-  def name(): String = select this {
-    case r is Red: "red"
-    case c is Custom: "custom"
+  def name(): String = this match {
+    case r: Red => "red"
+    case c: Custom => "custom"
   }
 }
 class Test {
@@ -79,7 +79,7 @@ public:
 
     test("accepts semicolon-separated case clauses on a single line (CLAUDE.md-documented form)") {
       val r = runScript("""
-enum Shape { case Circle(radius: Double); case Square(side: Double); case Origin; public: def area(): Double = select this { case c is Circle: c.radius() * c.radius() * 3.14; case s is Square: s.side() * s.side(); case o is Origin: 0.0 } }
+enum Shape { case Circle(radius: Double); case Square(side: Double); case Origin; public: def area(): Double = this match { case c: Circle => c.radius() * c.radius() * 3.14; case s: Square => s.side() * s.side(); case o: Origin => 0.0 } }
 class Test {
 public:
   static def main(args: String[]): String {
@@ -93,16 +93,16 @@ public:
       assertSuccess("12.56|9.0|0.0", r)
     }
 
-    test("reports E0042 when a select over the ADT enum omits a case") {
+    test("reports E0042 when a match over the ADT enum omits a case") {
       val r = runScript("""
 enum Shape {
   case Circle(radius: Double)
   case Square(side: Double)
   case Origin
 public:
-  def area(): Double = select this {
-    case c is Circle: c.radius() * c.radius()
-    case s is Square: s.side() * s.side()
+  def area(): Double = this match {
+    case c: Circle => c.radius() * c.radius()
+    case s: Square => s.side() * s.side()
   }
 }
 class Test {
@@ -125,10 +125,10 @@ enum Grade {
   case B()
   case F()
 public:
-  def label(): String = select this {
-    case g is A: "A"
-    case g is B: "B"
-    case g is F: "F"
+  def label(): String = this match {
+    case g: A => "A"
+    case g: B => "B"
+    case g: F => "F"
   }
   static def fromScore(s: Double): Grade {
     if s >= 80.0 { return new A() }
@@ -159,9 +159,9 @@ enum R {
   case Found(n: Int)
   case None
 public:
-  def describe(): String = select this {
-    case f is Found: return "found " + f.n()
-    case r is None: return "none"
+  def describe(): String = this match {
+    case f: Found => return "found " + f.n()
+    case r: None => return "none"
   }
 }
 class Test {
@@ -190,9 +190,9 @@ enum Shape {
   case Circle(radius: Double)
   case Square(side: Double)
 public:
-  override def toString(): String = select this {
-    case c is Circle: "Circle(" + c.radius() + ")"
-    case s is Square: "Square(" + s.side() + ")"
+  override def toString(): String = this match {
+    case c: Circle => "Circle(" + c.radius() + ")"
+    case s: Square => "Square(" + s.side() + ")"
   }
 }
 class Test {
@@ -237,9 +237,9 @@ enum R {
   case Found(n: Int)
   case None
 public:
-  def isFound(): Boolean = select this {
-    case f is Found: return true
-    case u is None: return false
+  def isFound(): Boolean = this match {
+    case f: Found => return true
+    case u: None => return false
   }
 }
 class Test {

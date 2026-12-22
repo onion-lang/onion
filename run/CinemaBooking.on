@@ -1,7 +1,7 @@
 // CinemaBooking.on — Cinema seat-booking system with daily revenue report.
 // Exercises: ADT enum (SeatType), records with example, extension methods on Int
 // and Double, collection pipelines (map/filter/fold/groupBy/sortedBy/find/
-// partition/distinct), foreach on range and Map(k,v), select with type patterns,
+// partition/distinct), foreach on range and Map(k,v), match with type patterns,
 // string interpolation, closures, while, try/catch, and |> pipeline.
 
 // ── Seat category (ADT enum) ──────────────────────────────────────────────────
@@ -49,17 +49,17 @@ def padRight(s: String, w: Int): String {
 
 def fmtYen(n: Int): String = n + " yen"
 
-// ── Seat type helpers (select on ADT enum) ────────────────────────────────────
-def seatName(st: SeatType): String = select st {
-  case s is Standard: "Standard"
-  case s is Premium:  "Premium"
-  case s is VIP:      "VIP"
+// ── Seat type helpers (match on ADT enum) ────────────────────────────────────
+def seatName(st: SeatType): String = st match {
+  case s: Standard => "Standard"
+  case s: Premium => "Premium"
+  case s: VIP => "VIP"
 }
 
-def seatMultiplier(st: SeatType): Double = select st {
-  case s is Standard: 1.0
-  case s is Premium:  1.5
-  case s is VIP:      2.5
+def seatMultiplier(st: SeatType): Double = st match {
+  case s: Standard => 1.0
+  case s: Premium => 1.5
+  case s: VIP => 2.5
 }
 
 def bookingRevenue(b: Booking): Int =
@@ -170,9 +170,9 @@ IO::println("")
 // ── VIP customers (filter by ADT pattern + foreach) ───────────────────────────
 IO::println("── VIP Customers ───────────────────────────────────")
 val vipBookings = bookings.filter { b ->
-  select (b as Booking).seat() {
-    case s is VIP: true
-    else:          false
+  (b as Booking).seat() match {
+    case s: VIP => true
+    case _ => false
   }
 }
 foreach vb: Booking in vipBookings {

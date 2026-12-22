@@ -6,7 +6,7 @@
 //
 // Exercises: ADT case-enum (Cell), records with law/example/methods, classes with
 //   private: sections, extension methods on Int, collection pipelines
-//   (filter/map/fold/find/any/all/count), pattern matching (select/is),
+//   (filter/map/fold/find/any/all/count), pattern matching (match/is),
 //   recursion, nullable return, string interpolation, foreach + while loops,
 //   try/catch.
 
@@ -128,10 +128,10 @@ public:
       var idx: Int = 0
       while idx < sz && ok {
         val implied: Boolean = PlacementCheck::isFilled(starts, groups, idx)
-        select line.get(idx) {
-          case f is Filled: if !implied { ok = false }
-          case e is Empty:  if implied  { ok = false }
-          else:
+        line.get(idx) match {
+          case f: Filled => if !implied { ok = false }
+          case e: Empty => if implied  { ok = false }
+          case _ =>
         }
         idx = idx + 1
       }
@@ -198,7 +198,7 @@ public:
     while r < rows {
       var c: Int = 0
       while c < cols {
-        select get(r, c) { case u is Unknown: return false; else: }
+        get(r, c) match { case u: Unknown => return false; case _ => }
         c = c + 1
       }
       r = r + 1
@@ -211,7 +211,7 @@ public:
     while r < rows {
       var c: Int = 0
       while c < cols {
-        select get(r, c) { case u is Unknown: return r * cols + c; else: }
+        get(r, c) match { case u: Unknown => return r * cols + c; case _ => }
         c = c + 1
       }
       r = r + 1
@@ -260,10 +260,10 @@ public:
       var line: String = hint.padRight(maxHint) + " | "
       var c: Int = 0
       while c < cols {
-        select get(r, c) {
-          case f is Filled:  line = line + "█"
-          case e is Empty:   line = line + "·"
-          case u is Unknown: line = line + "?"
+        get(r, c) match {
+          case f: Filled => line = line + "█"
+          case e: Empty => line = line + "·"
+          case u: Unknown => line = line + "?"
         }
         c = c + 1
       }
@@ -348,7 +348,7 @@ while i < boards.size {
     while r < nb.rows {
       var c: Int = 0
       while c < nb.cols {
-        select nb.get(r, c) { case f is Filled: filled = filled + 1; else: }
+        nb.get(r, c) match { case f: Filled => filled = filled + 1; case _ => }
         c = c + 1
       }
       r = r + 1

@@ -2,7 +2,7 @@
 // Exercises: data-carrying enum, ADT enum, plain enum with methods,
 // records (with methods), class with interface, extension methods (Int, String),
 // collection pipelines (map/filter/fold/groupBy/sortedBy/distinct/find/
-// partition/zip/any/count), select + type-pattern matching, nullable checks,
+// partition/zip/any/count), match + type-pattern matching, nullable checks,
 // closures, string interpolation, try/catch, recursion, foreach over ranges
 // and map (k,v) entries, while loop.
 
@@ -49,12 +49,12 @@ enum Category(label: String) {
   ELECTRONICS("Electronics"), RAW_MATERIAL("Raw Material"),
   PACKAGING("Packaging"), CONSUMABLE("Consumable"), EQUIPMENT("Equipment")
 public:
-  def abbrev(): String = select this {
-    case Category::ELECTRONICS:  "ELEC"
-    case Category::RAW_MATERIAL: "RAW "
-    case Category::PACKAGING:    "PKG "
-    case Category::CONSUMABLE:   "CONS"
-    else:                        "EQUP"
+  def abbrev(): String = this match {
+    case Category::ELECTRONICS => "ELEC"
+    case Category::RAW_MATERIAL => "RAW "
+    case Category::PACKAGING => "PKG "
+    case Category::CONSUMABLE => "CONS"
+    case _ => "EQUP"
   }
 }
 
@@ -63,17 +63,17 @@ public:
 enum OrderStatus {
   PENDING, PROCESSING, SHIPPED, DELIVERED, CANCELLED
 public:
-  def label(): String = select this {
-    case OrderStatus::PENDING:    "PENDING   "
-    case OrderStatus::PROCESSING: "PROCESSING"
-    case OrderStatus::SHIPPED:    "SHIPPED   "
-    case OrderStatus::DELIVERED:  "DELIVERED "
-    else:                         "CANCELLED "
+  def label(): String = this match {
+    case OrderStatus::PENDING => "PENDING   "
+    case OrderStatus::PROCESSING => "PROCESSING"
+    case OrderStatus::SHIPPED => "SHIPPED   "
+    case OrderStatus::DELIVERED => "DELIVERED "
+    case _ => "CANCELLED "
   }
-  def isActive(): Boolean = select this {
-    case OrderStatus::CANCELLED: false
-    case OrderStatus::DELIVERED: false
-    else: true
+  def isActive(): Boolean = this match {
+    case OrderStatus::CANCELLED => false
+    case OrderStatus::DELIVERED => false
+    case _ => true
   }
 }
 
@@ -84,14 +84,14 @@ enum StockAlert {
   case LowStock(sku: String, remaining: Int, reorder: Int)
   case OutOfStock(sku: String)
 public:
-  def isCritical(): Boolean = select this {
-    case a is OutOfStock: true
-    else: false
+  def isCritical(): Boolean = this match {
+    case a: OutOfStock => true
+    case _ => false
   }
-  def describe(): String = select this {
-    case a is OK:         "OK"
-    case a is LowStock:   "LOW  #{a.sku()} (#{a.remaining()} left, reorder ≥#{a.reorder()})"
-    case a is OutOfStock: "OUT  #{a.sku()} — reorder immediately"
+  def describe(): String = this match {
+    case a: OK => "OK"
+    case a: LowStock => "LOW  #{a.sku()} (#{a.remaining()} left, reorder ≥#{a.reorder()})"
+    case a: OutOfStock => "OUT  #{a.sku()} — reorder immediately"
   }
 }
 

@@ -3,7 +3,7 @@
 // Exercises: ADT enums (Expr, Ty) with recursive types; records (Scheme, Constraint);
 // interface (ISubst); classes with mutable state (Inferencer, TypeEnv); generics
 // (LinkedHashMap[String, Object]); collection pipelines (map/filter/fold/any);
-// select / type-pattern matching; nullable; string interpolation; recursion;
+// match / type-pattern matching; nullable; string interpolation; recursion;
 // while / foreach; try/catch; closures; |> pipeline.
 
 import {
@@ -31,19 +31,19 @@ enum Expr {
   case ELt(l: Expr, r: Expr)
 
 public:
-  def show(): String = select this {
-    case e is EVar:  e.name()
-    case e is EInt:  "" + e.value()
-    case e is EBool: if e.value() { "true" } else { "false" }
-    case e is ELam:  "(\\#{e.param()} -> #{e.body().show()})"
-    case e is EApp:  "(#{e.func().show()} #{e.arg().show()})"
-    case e is ELet:  "(let #{e.name()} = #{e.value().show()} in #{e.body().show()})"
-    case e is EIf:   "(if #{e.cond().show()} then #{e.thenE().show()} else #{e.elseE().show()})"
-    case e is EAdd:  "(#{e.l().show()} + #{e.r().show()})"
-    case e is ESub:  "(#{e.l().show()} - #{e.r().show()})"
-    case e is EMul:  "(#{e.l().show()} * #{e.r().show()})"
-    case e is EEq:   "(#{e.l().show()} == #{e.r().show()})"
-    case e is ELt:   "(#{e.l().show()} < #{e.r().show()})"
+  def show(): String = this match {
+    case e: EVar => e.name()
+    case e: EInt => "" + e.value()
+    case e: EBool => if e.value() { "true" } else { "false" }
+    case e: ELam => "(\\#{e.param()} -> #{e.body().show()})"
+    case e: EApp => "(#{e.func().show()} #{e.arg().show()})"
+    case e: ELet => "(let #{e.name()} = #{e.value().show()} in #{e.body().show()})"
+    case e: EIf => "(if #{e.cond().show()} then #{e.thenE().show()} else #{e.elseE().show()})"
+    case e: EAdd => "(#{e.l().show()} + #{e.r().show()})"
+    case e: ESub => "(#{e.l().show()} - #{e.r().show()})"
+    case e: EMul => "(#{e.l().show()} * #{e.r().show()})"
+    case e: EEq => "(#{e.l().show()} == #{e.r().show()})"
+    case e: ELt => "(#{e.l().show()} < #{e.r().show()})"
   }
 }
 
@@ -58,30 +58,30 @@ enum Ty {
   case TFun(from: Ty, to: Ty)
 
 public:
-  def show(): String = select this {
-    case t is TVar:  "t#{t.id()}"
-    case t is TInt:  "Int"
-    case t is TBool: "Bool"
-    case t is TFun:
+  def show(): String = this match {
+    case t: TVar => "t#{t.id()}"
+    case t: TInt => "Int"
+    case t: TBool => "Bool"
+    case t: TFun =>
       val from: Ty = t.from()
       val fromStr: String = if from is TFun { "(#{from.show()})" } else { from.show() }
       "#{fromStr} -> #{t.to().show()}"
   }
 
-  def occurs(varId: Int): Boolean = select this {
-    case t is TVar:  t.id() == varId
-    case t is TInt:  false
-    case t is TBool: false
-    case t is TFun:  t.from().occurs(varId) || t.to().occurs(varId)
+  def occurs(varId: Int): Boolean = this match {
+    case t: TVar => t.id() == varId
+    case t: TInt => false
+    case t: TBool => false
+    case t: TFun => t.from().occurs(varId) || t.to().occurs(varId)
   }
 
-  def apply(subst: LinkedHashMap[Int, Object]): Ty = select this {
-    case t is TVar:
+  def apply(subst: LinkedHashMap[Int, Object]): Ty = this match {
+    case t: TVar =>
       val mapped: Object? = subst.get(t.id())
       if mapped != null { (mapped as Ty).apply(subst) } else { t }
-    case t is TInt:  t
-    case t is TBool: t
-    case t is TFun:  new TFun(t.from().apply(subst), t.to().apply(subst))
+    case t: TInt => t
+    case t: TBool => t
+    case t: TFun => new TFun(t.from().apply(subst), t.to().apply(subst))
   }
 }
 
@@ -144,13 +144,13 @@ public:
   }
 
   static def addFreeVars(ty: Ty, bound: ArrayList[Int], into: HSet[Int]): void {
-    select ty {
-      case t is TVar:
+    ty match {
+      case t: TVar =>
         if !bound.contains(t.id()) { into.add(t.id()) }
-      case t is TFun:
+      case t: TFun =>
         addFreeVars(t.from(), bound, into)
         addFreeVars(t.to(), bound, into)
-      else: {} // TInt, TBool — no free vars
+      case _ => {} // TInt, TBool — no free vars
     }
   }
 }
@@ -256,39 +256,39 @@ public:
   }
 
   // Algorithm W: infer the type of expr in environment env
-  def infer(env: TypeEnv, expr: Expr): Ty = select expr {
-    case e is EVar:
+  def infer(env: TypeEnv, expr: Expr): Ty = expr match {
+    case e: EVar =>
       val scheme: Scheme? = env.get(e.name())
       if scheme == null {
         throw new RuntimeException("Unbound variable: #{e.name()}")
       }
       scheme.instantiate(this)
 
-    case e is EInt:  new TInt()
-    case e is EBool: new TBool()
+    case e: EInt => new TInt()
+    case e: EBool => new TBool()
 
-    case e is ELam:
+    case e: ELam =>
       val paramTy: TVar = newVar()
       val bodyEnv = new TypeEnv(env)
       bodyEnv.put(e.param(), new Scheme(new ArrayList[Int](), paramTy))
       val bodyTy: Ty = infer(bodyEnv, e.body())
       new TFun(apply(paramTy), apply(bodyTy))
 
-    case e is EApp:
+    case e: EApp =>
       val funcTy: Ty = infer(env, e.func())
       val argTy: Ty  = infer(env, e.arg())
       val retTy: TVar = newVar()
       unify(apply(funcTy), new TFun(apply(argTy), retTy))
       apply(retTy)
 
-    case e is ELet:
+    case e: ELet =>
       val valTy: Ty = infer(env, e.value())
       val scheme: Scheme = generalize(env, valTy)
       val bodyEnv = new TypeEnv(env)
       bodyEnv.put(e.name(), scheme)
       infer(bodyEnv, e.body())
 
-    case e is EIf:
+    case e: EIf =>
       val condTy: Ty = infer(env, e.cond())
       unify(apply(condTy), new TBool())
       val thenTy: Ty = infer(env, e.thenE())
@@ -296,28 +296,28 @@ public:
       unify(apply(thenTy), apply(elseTy))
       apply(thenTy)
 
-    case e is EAdd:
+    case e: EAdd =>
       val lt: Ty = infer(env, e.l()); unify(apply(lt), new TInt())
       val rt: Ty = infer(env, e.r()); unify(apply(rt), new TInt())
       new TInt()
 
-    case e is ESub:
+    case e: ESub =>
       val lt: Ty = infer(env, e.l()); unify(apply(lt), new TInt())
       val rt: Ty = infer(env, e.r()); unify(apply(rt), new TInt())
       new TInt()
 
-    case e is EMul:
+    case e: EMul =>
       val lt: Ty = infer(env, e.l()); unify(apply(lt), new TInt())
       val rt: Ty = infer(env, e.r()); unify(apply(rt), new TInt())
       new TInt()
 
-    case e is EEq:
+    case e: EEq =>
       val lt: Ty = infer(env, e.l())
       val rt: Ty = infer(env, e.r())
       unify(apply(lt), apply(rt))
       new TBool()
 
-    case e is ELt:
+    case e: ELt =>
       val lt: Ty = infer(env, e.l()); unify(apply(lt), new TInt())
       val rt: Ty = infer(env, e.r()); unify(apply(rt), new TInt())
       new TBool()

@@ -13,7 +13,7 @@ public:
     }
 
     test("parses a bare sealed interface with record subtypes") {
-      assertSuccess(9, runScript("sealed interface Shape\nrecord Circle(r: Int) conforms Shape\nrecord Square(s: Int) conforms Shape\ndef area(sh: Shape): Int { return select sh { case Circle(r): r * r\n case Square(s): s * s } }\ndef main(args: String[]): Int { return area(new Circle(3)) }", "None"))
+      assertSuccess(9, runScript("sealed interface Shape\nrecord Circle(r: Int) conforms Shape\nrecord Square(s: Int) conforms Shape\ndef area(sh: Shape): Int { return sh match { case Circle(r) => r * r\n case Square(s) => s * s } }\ndef main(args: String[]): Int { return area(new Circle(3)) }", "None"))
     }
 
     test("parses a bare interface terminated with a semicolon") {

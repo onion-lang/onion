@@ -1,7 +1,7 @@
 // JobScheduler.on — a priority-based CI/build job scheduler demonstrating an
 // ADT enum with per-case data (JobState), records with example clauses,
 // extension methods on Int/String, a class-based priority queue, exhaustive
-// select matching, try/catch around job validation, and the full
+// pattern matching, try/catch around job validation, and the full
 // collection-pipeline set (map/filter/fold/sortedBy/groupBy/partition/find/
 // any/distinct/take/zip) alongside foreach, string interpolation, and the
 // |> pipeline.
@@ -15,20 +15,20 @@ enum JobState {
   case Succeeded(durationMs: Int)
   case Failed(reason: String)
 public:
-  def label(): String = select this {
-    case s is Pending:           "PENDING  "
-    case r is Running:           "RUNNING  "
-    case c is Succeeded:         "SUCCEEDED"
-    case f is Failed:            "FAILED   "
+  def label(): String = this match {
+    case s: Pending => "PENDING  "
+    case r: Running => "RUNNING  "
+    case c: Succeeded => "SUCCEEDED"
+    case f: Failed => "FAILED   "
   }
-  def isTerminal(): Boolean = select this {
-    case c is Succeeded: true
-    case f is Failed:    true
-    else:                false
+  def isTerminal(): Boolean = this match {
+    case c: Succeeded => true
+    case f: Failed => true
+    case _ => false
   }
-  def isFailure(): Boolean = select this {
-    case f is Failed: true
-    else:             false
+  def isFailure(): Boolean = this match {
+    case f: Failed => true
+    case _ => false
   }
 }
 
@@ -251,9 +251,9 @@ IO::println("")
 printHeader("Failures — root cause")
 val failures = results.filter { r -> (r as RunResult).state().isFailure() }
 foreach r: RunResult in failures {
-  select r.state() {
-    case f is Failed: IO::println("  ##{r.job().id()} #{r.job().name()}: #{f.reason()}")
-    else: {}
+  r.state() match {
+    case f: Failed => IO::println("  ##{r.job().id()} #{r.job().name()}: #{f.reason()}")
+    case _ => {}
   }
 }
 IO::println("")

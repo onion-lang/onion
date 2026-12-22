@@ -1,7 +1,7 @@
 // FlightPlanner.on — airline flight planning and operations analytics
 // Exercises: case-enum with method, records with methods, classes (public:),
 // extension methods on Int, typed generics (List[T], Map[K,V]), collection
-// pipelines (filter/sortedBy), select/type patterns, nullable + Elvis (?:),
+// pipelines (filter/sortedBy), match/type patterns, nullable + Elvis (?:),
 // closures, string interpolation, foreach/while loops, Format library.
 
 import {
@@ -13,11 +13,11 @@ import {
 enum AircraftClass {
   case NarrowBody; case WideBody; case RegionalJet; case TurboProp
 public:
-  def label(): String = select this {
-    case c is NarrowBody:  "Narrow-body"
-    case c is WideBody:    "Wide-body"
-    case c is RegionalJet: "Regional jet"
-    case c is TurboProp:   "Turboprop"
+  def label(): String = this match {
+    case c: NarrowBody => "Narrow-body"
+    case c: WideBody => "Wide-body"
+    case c: RegionalJet => "Regional jet"
+    case c: TurboProp => "Turboprop"
   }
 }
 
@@ -278,11 +278,11 @@ def printAircraftClassBreakdown(results: List[FlightResult]): void {
   var rjRev: Double = 0.0
   var tpRev: Double = 0.0
   foreach fr: FlightResult in results {
-    select fr.aircraft().acClass() {
-      case c is NarrowBody:  nbRev = nbRev + fr.revenueUsd()
-      case c is WideBody:    wbRev = wbRev + fr.revenueUsd()
-      case c is RegionalJet: rjRev = rjRev + fr.revenueUsd()
-      case c is TurboProp:   tpRev = tpRev + fr.revenueUsd()
+    fr.aircraft().acClass() match {
+      case c: NarrowBody => nbRev = nbRev + fr.revenueUsd()
+      case c: WideBody => wbRev = wbRev + fr.revenueUsd()
+      case c: RegionalJet => rjRev = rjRev + fr.revenueUsd()
+      case c: TurboProp => tpRev = tpRev + fr.revenueUsd()
     }
   }
   println("  Narrow-body   : #{usd(nbRev)}")

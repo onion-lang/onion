@@ -8,7 +8,7 @@
 // method, a record `shape` clause with Outcome::values/Outcome::defects error
 // handling, records with methods, a top-level `example` clause, extension
 // methods on Double, collection pipelines (groupBy/sortedBy/fold/filter),
-// select pattern matching, foreach over maps, try/catch, string
+// pattern matching, foreach over maps, try/catch, string
 // interpolation.
 //
 //   onion ObservatoryLog.on
@@ -18,10 +18,10 @@ enum ObjectKind {
   case Planet(hasRing: Boolean)
   case Comet(tailLengthKm: Double)
 public:
-  def label(): String = select this {
-    case s is Star: "Star (" + s.spectralClass() + ")"
-    case p is Planet: if p.hasRing() { "Planet (ringed)" } else { "Planet" }
-    case c is Comet: "Comet (tail " + Format::integer(Math::round(c.tailLengthKm())) + " km)"
+  def label(): String = this match {
+    case s: Star => "Star (" + s.spectralClass() + ")"
+    case p: Planet => if p.hasRing() { "Planet (ringed)" } else { "Planet" }
+    case c: Comet => "Comet (tail " + Format::integer(Math::round(c.tailLengthKm())) + " km)"
   }
 }
 
@@ -46,11 +46,11 @@ extension Double {
 }
 
 def toKind(code: String, detail: String): ObjectKind? =
-  select code {
-    case "S": new Star(detail)
-    case "P": new Planet(detail == "ring")
-    case "C": new Comet(Double::parseDouble(detail))
-    else: null
+  code match {
+    case "S" => new Star(detail)
+    case "P" => new Planet(detail == "ring")
+    case "C" => new Comet(Double::parseDouble(detail))
+    case _ => null
   }
 
 // A quick sanity check that magnitude really does order brightness the

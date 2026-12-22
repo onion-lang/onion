@@ -25,12 +25,12 @@ public:
     return sb.toString()
   }
 
-  static def explain(e: LlmError): String = select e {
-    case r is LlmError.Refusal:   "declined (" + r.category() + ")"
-    case i is LlmError.Invalid:   "unreadable answer: " + i.defects().map { d -> d.describe() }.join("; ")
-    case t is LlmError.Truncated: "answer cut off at max_tokens"
-    case a is LlmError.Api:       "API error " + a.status() + " " + a.errorType() + ": " + a.message()
-    case n is LlmError.Transport: "no response: " + n.message()
+  static def explain(e: LlmError): String = e match {
+    case r: LlmError.Refusal => "declined (" + r.category() + ")"
+    case i: LlmError.Invalid => "unreadable answer: " + i.defects().map { d -> d.describe() }.join("; ")
+    case t: LlmError.Truncated => "answer cut off at max_tokens"
+    case a: LlmError.Api => "API error " + a.status() + " " + a.errorType() + ": " + a.message()
+    case n: LlmError.Transport => "no response: " + n.message()
   }
 }
 
@@ -38,12 +38,12 @@ tool summarize(notes: String, out: String): Int
   requires { read(notes), write(out), net, env, console }
 {
   val r = Meeting::summarize(Llm::claude().effort("low"), Files::readText(notes))
-  select r {
-    case ok is Result.Ok:
+  r match {
+    case ok: Result.Ok =>
       Files::writeText(out, Meeting::markdown(ok.value()))
       println("wrote " + out)
       return 0
-    case err is Result.Err:
+    case err: Result.Err =>
       println(Meeting::explain(err.error()))
       return 1
   }

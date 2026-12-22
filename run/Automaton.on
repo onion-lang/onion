@@ -1,7 +1,7 @@
 // Automaton.on — 1-D Wolfram Elementary Cellular Automaton simulator.
 // Exercises: records with examples, ADT case-enum, extension methods on String
 // and Int, Boolean[] arrays, collection pipelines (map/filter/fold/sortedBy),
-// foreach over ranges and lists, select/type-pattern matching, string
+// foreach over ranges and lists, match/type-pattern matching, string
 // interpolation, closures, recursion, and nullable types.
 
 // ─── Extension: string repetition ─────────────────────────────────────────────
@@ -125,23 +125,23 @@ enum AutomatonClass {
   case Complex    // complex global structure (e.g. Rule 110)
   case Simple     // quickly reaches a fixed point or dies
 public:
-  def label(): String = select this {
-    case x is Chaotic:  "Chaotic (Class III)"
-    case x is Periodic: "Periodic / Self-Similar (Class II)"
-    case x is Complex:  "Complex / Universal (Class IV)"
-    case x is Simple:   "Simple (Class I)"
+  def label(): String = this match {
+    case x: Chaotic => "Chaotic (Class III)"
+    case x: Periodic => "Periodic / Self-Similar (Class II)"
+    case x: Complex => "Complex / Universal (Class IV)"
+    case x: Simple => "Simple (Class I)"
   }
 }
 
 def classify(ruleNum: Int): AutomatonClass {
-  select ruleNum {
-    case 30, 45, 73, 86, 89, 101, 105, 106, 109:
+  ruleNum match {
+    case 30 | 45 | 73 | 86 | 89 | 101 | 105 | 106 | 109 =>
       return new Chaotic()
-    case 90, 18, 22, 60:
+    case 90 | 18 | 22 | 60 =>
       return new Periodic()
-    case 110:
+    case 110 =>
       return new Complex()
-    else:
+    case _ =>
       return new Simple()
   }
 }

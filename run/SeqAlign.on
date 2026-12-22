@@ -1,7 +1,7 @@
 // SeqAlign.on — Pairwise DNA/protein sequence alignment (~170 lines)
 // Implements Needleman-Wunsch (global) and Smith-Waterman (local) algorithms.
 // Exercises: 2D arrays, records, closures, foreach (ranges), string
-// interpolation, collection pipelines (map/filter/fold), while loops, select.
+// interpolation, collection pipelines (map/filter/fold), while loops, match.
 
 // ─── Scoring scheme ──────────────────────────────────────────────────────────
 
@@ -83,17 +83,17 @@ def needlemanWunsch(a: String, b: String, scheme: ScoringScheme): AlignResult {
   var i: Int = m
   var j: Int = n
   while i > 0 || j > 0 {
-    select tr[i][j] {
-      case "D":
+    tr[i][j] match {
+      case "D" =>
         alnA = "" + a.charAt(i - 1) + alnA
         alnB = "" + b.charAt(j - 1) + alnB
         i--
         j--
-      case "U":
+      case "U" =>
         alnA = "" + a.charAt(i - 1) + alnA
         alnB = "-" + alnB
         i--
-      else:
+      case _ =>
         alnA = "-" + alnA
         alnB = "" + b.charAt(j - 1) + alnB
         j--
@@ -153,17 +153,17 @@ def smithWaterman(a: String, b: String, scheme: ScoringScheme): AlignResult {
   var i: Int = bestI
   var j: Int = bestJ
   while dp[i][j] != 0 {
-    select tr[i][j] {
-      case "D":
+    tr[i][j] match {
+      case "D" =>
         alnA = "" + a.charAt(i - 1) + alnA
         alnB = "" + b.charAt(j - 1) + alnB
         i--
         j--
-      case "U":
+      case "U" =>
         alnA = "" + a.charAt(i - 1) + alnA
         alnB = "-" + alnB
         i--
-      else:
+      case _ =>
         alnA = "-" + alnA
         alnB = "" + b.charAt(j - 1) + alnB
         j--

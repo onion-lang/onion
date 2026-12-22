@@ -13,7 +13,7 @@
 // Exercises: 2D Int[][] arrays, ADT case-enum with instance methods,
 // data-carrying enum, records with body methods, interface + conforms,
 // extension methods on Int/String, collection pipelines (map/filter/fold/
-// reduce/all/any/count/find/partition), recursive enumeration, select
+// reduce/all/any/count/find/partition), recursive enumeration, match
 // type-pattern matching, nullable, string interpolation, try/catch, foreach
 // on ranges and on List, while loop, closures, static fields.
 
@@ -46,10 +46,10 @@ extension String {
 // ─── Extension: cell display ───────────────────────────────────────────────
 
 extension Int {
-  def cellChar(): String = select this {
-    case  1: "█"
-    case  0: "."
-    else:    "?"
+  def cellChar(): String = this match {
+    case  1 => "█"
+    case  0 => "."
+    case _ => "?"
   }
   def maxWith(other: Int): Int = if this >= other { this } else { other }
 }
@@ -74,10 +74,10 @@ enum SolveResult {
   case Impossible(reason: String)
   case Timeout(passes: Int)
 public:
-  def label(): String = select this {
-    case r is Solved:     "Solved — #{r.stats().summary()}"
-    case r is Impossible: "No solution: #{r.reason()}"
-    case r is Timeout:    "Stalled after #{r.passes()} passes"
+  def label(): String = this match {
+    case r: Solved => "Solved — #{r.stats().summary()}"
+    case r: Impossible => "No solution: #{r.reason()}"
+    case r: Timeout => "Stalled after #{r.passes()} passes"
   }
   def ok(): Boolean = this is Solved
 }
@@ -407,12 +407,12 @@ public:
       IO::println("Result : #{result.label()}")
       IO::println("")
       val board: Board = NonogramSolver::buildBoard(puzzle)
-      select result {
-        case r is Solved:
+      result match {
+        case r: Solved =>
           IO::println(board.render())
-        case r is Timeout:
+        case r: Timeout =>
           IO::println("Partial solution (#{board.unknownCount()} cells undetermined):\n#{board.render()}")
-        case r is Impossible:
+        case r: Impossible =>
           IO::println("(no grid to show)")
       }
     } catch e: Exception {
@@ -520,10 +520,10 @@ def main(): void {
   var stalled: Int = 0
   var impossible: Int = 0
   foreach r: SolveResult in results {
-    select r {
-      case x is Solved:     solved     = solved + 1
-      case x is Timeout:    stalled    = stalled + 1
-      case x is Impossible: impossible = impossible + 1
+    r match {
+      case x: Solved => solved     = solved + 1
+      case x: Timeout => stalled    = stalled + 1
+      case x: Impossible => impossible = impossible + 1
     }
   }
   IO::println("  Solved:       #{solved}")

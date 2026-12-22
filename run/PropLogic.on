@@ -93,68 +93,68 @@ enum Formula {
 
 public:
   // Sorted list of distinct variable names appearing in this formula.
-  def vars(): List[String] = select this {
-    case v is Var:   mergeVars([v.name()], emptyStrs())
-    case _tp is Top: emptyStrs()
-    case _bp is Bot: emptyStrs()
-    case n is Not:   n.f().vars()
-    case a is And:   mergeVars(a.l().vars(), a.r().vars())
-    case o is Or:    mergeVars(o.l().vars(), o.r().vars())
-    case i is Impl:  mergeVars(i.l().vars(), i.r().vars())
-    case e is Equiv: mergeVars(e.l().vars(), e.r().vars())
+  def vars(): List[String] = this match {
+    case v: Var => mergeVars([v.name()], emptyStrs())
+    case _tp: Top => emptyStrs()
+    case _bp: Bot => emptyStrs()
+    case n: Not => n.f().vars()
+    case a: And => mergeVars(a.l().vars(), a.r().vars())
+    case o: Or => mergeVars(o.l().vars(), o.r().vars())
+    case i: Impl => mergeVars(i.l().vars(), i.r().vars())
+    case e: Equiv => mergeVars(e.l().vars(), e.r().vars())
   }
 
   // Evaluate this formula under the given variable assignment.
   // `variables` lists variable names; `vals` gives their truth values (parallel).
-  def eval(variables: List[String], vals: List[Boolean]): Boolean = select this {
-    case v is Var:
+  def eval(variables: List[String], vals: List[Boolean]): Boolean = this match {
+    case v: Var =>
       val idx: Int = strIndexOf(variables, v.name())
       if idx < 0 { false } else { boolAt(vals, idx) }
-    case _tp is Top: true
-    case _bp is Bot: false
-    case n is Not:   !n.f().eval(variables, vals)
-    case a is And:   a.l().eval(variables, vals) && a.r().eval(variables, vals)
-    case o is Or:    o.l().eval(variables, vals) || o.r().eval(variables, vals)
-    case i is Impl:  !i.l().eval(variables, vals) || i.r().eval(variables, vals)
-    case e is Equiv:
+    case _tp: Top => true
+    case _bp: Bot => false
+    case n: Not => !n.f().eval(variables, vals)
+    case a: And => a.l().eval(variables, vals) && a.r().eval(variables, vals)
+    case o: Or => o.l().eval(variables, vals) || o.r().eval(variables, vals)
+    case i: Impl => !i.l().eval(variables, vals) || i.r().eval(variables, vals)
+    case e: Equiv =>
       e.l().eval(variables, vals) == e.r().eval(variables, vals)
   }
 
   // Parenthesised infix string representation.
-  def show(): String = select this {
-    case v is Var:   v.name()
-    case _tp is Top: "T"
-    case _bp is Bot: "F"
-    case n is Not:   "(~" + n.f().show() + ")"
-    case a is And:   "(" + a.l().show() + " & " + a.r().show() + ")"
-    case o is Or:    "(" + o.l().show() + " | " + o.r().show() + ")"
-    case i is Impl:  "(" + i.l().show() + " -> " + i.r().show() + ")"
-    case e is Equiv: "(" + e.l().show() + " <-> " + e.r().show() + ")"
+  def show(): String = this match {
+    case v: Var => v.name()
+    case _tp: Top => "T"
+    case _bp: Bot => "F"
+    case n: Not => "(~" + n.f().show() + ")"
+    case a: And => "(" + a.l().show() + " & " + a.r().show() + ")"
+    case o: Or => "(" + o.l().show() + " | " + o.r().show() + ")"
+    case i: Impl => "(" + i.l().show() + " -> " + i.r().show() + ")"
+    case e: Equiv => "(" + e.l().show() + " <-> " + e.r().show() + ")"
   }
 
   // Negation Normal Form: push all negations inward to literals.
-  def nnf(): Formula = select this {
-    case _v is Var:  this
-    case _t is Top:  this
-    case _b is Bot:  this
-    case n is Not: select n.f() {
-      case _it is Top:     new Bot()
-      case _ib is Bot:     new Top()
-      case inner is Not:   inner.f().nnf()
-      case a is And:       new Or(new Not(a.l()).nnf(), new Not(a.r()).nnf())
-      case o is Or:        new And(new Not(o.l()).nnf(), new Not(o.r()).nnf())
-      case i is Impl:      new And(i.l().nnf(), new Not(i.r()).nnf())
-      case e is Equiv:
+  def nnf(): Formula = this match {
+    case _v: Var => this
+    case _t: Top => this
+    case _b: Bot => this
+    case n: Not => n.f() match {
+      case _it: Top => new Bot()
+      case _ib: Bot => new Top()
+      case inner: Not => inner.f().nnf()
+      case a: And => new Or(new Not(a.l()).nnf(), new Not(a.r()).nnf())
+      case o: Or => new And(new Not(o.l()).nnf(), new Not(o.r()).nnf())
+      case i: Impl => new And(i.l().nnf(), new Not(i.r()).nnf())
+      case e: Equiv =>
         new Or(
           new And(e.l().nnf(), new Not(e.r()).nnf()),
           new And(new Not(e.l()).nnf(), e.r().nnf())
         )
-      else: new Not(n.f().nnf())
+      case _ => new Not(n.f().nnf())
     }
-    case a is And:   new And(a.l().nnf(), a.r().nnf())
-    case o is Or:    new Or(o.l().nnf(), o.r().nnf())
-    case i is Impl:  new Or(new Not(i.l()).nnf(), i.r().nnf())
-    case e is Equiv:
+    case a: And => new And(a.l().nnf(), a.r().nnf())
+    case o: Or => new Or(o.l().nnf(), o.r().nnf())
+    case i: Impl => new Or(new Not(i.l()).nnf(), i.r().nnf())
+    case e: Equiv =>
       new Or(
         new And(e.l().nnf(), e.r().nnf()),
         new And(new Not(e.l()).nnf(), new Not(e.r()).nnf())
@@ -162,53 +162,53 @@ public:
   }
 
   // Simple constant folding (Top/Bot propagation).
-  def simplify(): Formula = select this {
-    case _v is Var:  this
-    case _t is Top:  this
-    case _b is Bot:  this
-    case n is Not:
+  def simplify(): Formula = this match {
+    case _v: Var => this
+    case _t: Top => this
+    case _b: Bot => this
+    case n: Not =>
       val sf: Formula = n.f().simplify()
-      select sf {
-        case _st is Top: new Bot()
-        case _sb is Bot: new Top()
-        else:            new Not(sf)
+      sf match {
+        case _st: Top => new Bot()
+        case _sb: Bot => new Top()
+        case _ => new Not(sf)
       }
-    case a is And:
+    case a: And =>
       val sl: Formula = a.l().simplify()
       val sr: Formula = a.r().simplify()
-      select sl {
-        case _slb is Bot: new Bot()
-        case _slt is Top: sr
-        else: select sr {
-          case _srb is Bot: new Bot()
-          case _srt is Top: sl
-          else:             new And(sl, sr)
+      sl match {
+        case _slb: Bot => new Bot()
+        case _slt: Top => sr
+        case _ => sr match {
+          case _srb: Bot => new Bot()
+          case _srt: Top => sl
+          case _ => new And(sl, sr)
         }
       }
-    case o is Or:
+    case o: Or =>
       val sl: Formula = o.l().simplify()
       val sr: Formula = o.r().simplify()
-      select sl {
-        case _slt is Top: new Top()
-        case _slb is Bot: sr
-        else: select sr {
-          case _srt is Top: new Top()
-          case _srb is Bot: sl
-          else:             new Or(sl, sr)
+      sl match {
+        case _slt: Top => new Top()
+        case _slb: Bot => sr
+        case _ => sr match {
+          case _srt: Top => new Top()
+          case _srb: Bot => sl
+          case _ => new Or(sl, sr)
         }
       }
-    case i is Impl:
+    case i: Impl =>
       val sl: Formula = i.l().simplify()
       val sr: Formula = i.r().simplify()
-      select sl {
-        case _slb is Bot: new Top()
-        case _slt is Top: sr
-        else: select sr {
-          case _srt is Top: new Top()
-          else:             new Impl(sl, sr)
+      sl match {
+        case _slb: Bot => new Top()
+        case _slt: Top => sr
+        case _ => sr match {
+          case _srt: Top => new Top()
+          case _ => new Impl(sl, sr)
         }
       }
-    case e is Equiv: new Equiv(e.l().simplify(), e.r().simplify())
+    case e: Equiv => new Equiv(e.l().simplify(), e.r().simplify())
   }
 }
 

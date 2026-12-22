@@ -9,15 +9,15 @@
 enum VehicleType {
   CAR, MOTORCYCLE, TRUCK
 public:
-  def hourlyRate(): Double = select this {
-    case VehicleType::CAR:        3.0d
-    case VehicleType::MOTORCYCLE: 1.5d
-    case VehicleType::TRUCK:      6.0d
+  def hourlyRate(): Double = this match {
+    case VehicleType::CAR => 3.0d
+    case VehicleType::MOTORCYCLE => 1.5d
+    case VehicleType::TRUCK => 6.0d
   }
-  def label(): String = select this {
-    case VehicleType::CAR:        "Car"
-    case VehicleType::MOTORCYCLE: "Motorcycle"
-    case VehicleType::TRUCK:      "Truck"
+  def label(): String = this match {
+    case VehicleType::CAR => "Car"
+    case VehicleType::MOTORCYCLE => "Motorcycle"
+    case VehicleType::TRUCK => "Truck"
   }
 }
 
@@ -32,16 +32,16 @@ enum ParkResult {
   case Denied(reason: String)
 public:
   def isOk(): Boolean {
-    select this {
-      case r is Parked: return true
-      case r is Denied: return false
+    this match {
+      case r: Parked => return true
+      case r: Denied => return false
     }
   }
   def describe(): String {
-    select this {
-      case r is Parked:
+    this match {
+      case r: Parked =>
         return "Parked — ticket #{r.ticketId()} at spot #{r.spotId()}"
-      case r is Denied:
+      case r: Denied =>
         return "Denied: #{r.reason()}"
     }
   }
@@ -52,10 +52,10 @@ enum ExitResult {
   case Rejected(reason: String)
 public:
   def describe(): String {
-    select this {
-      case r is Charged:
+    this match {
+      case r: Charged =>
         return "Ticket #{r.ticketId()}: #{r.hours()}h, fee $#{r.fee()}"
-      case r is Rejected:
+      case r: Rejected =>
         return "Rejected: #{r.reason()}"
     }
   }

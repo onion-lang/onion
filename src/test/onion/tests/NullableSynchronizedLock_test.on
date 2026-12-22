@@ -9,7 +9,7 @@ import {
  * (E0070, NULLABLE_MEMBER_ACCESS) that every other dereference-like use of a
  * nullable value (member access, indexing, operators, conditions, array
  * size, foreach, destructuring, throw, try-with-resources, range bounds,
- * select scrutinee, assignment, catch type) already reports -- letting the
+ * match scrutinee, assignment, catch type) already reports -- letting the
  * lock silently reach `monitorenter` at run time and fail only with an NPE,
  * instead of being caught at compile time like every sibling nullable use.
  *

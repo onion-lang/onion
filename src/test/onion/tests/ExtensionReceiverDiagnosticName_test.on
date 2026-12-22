@@ -15,10 +15,10 @@ class ExtensionReceiverDiagnosticNameSpec extends CompilerSuite {
     val compiler = new OnionCompiler(new CompilerConfig(["."], null, "UTF-8", "", 10))
     val inputs: List[InputSource] = [new StreamInputSource(() -> new StringReader(src), "main.on")]
     val outcome = compiler.compile(inputs)
-    select outcome {
-    case failed is CompilationOutcome.Failure:
+    outcome match {
+    case failed: CompilationOutcome.Failure =>
       return failed.errors().filter { it -> it.errorCodeOrNull() == "E0077" }.map { it -> it.message() }.join("\n")
-    else:
+    case _ =>
       throw new AssertionError("expected a compile failure, got #{outcome}")
     }
   }

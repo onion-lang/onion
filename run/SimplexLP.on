@@ -9,12 +9,12 @@
 // rather than implementing a full two-phase/Big-M method.
 //
 // Exercises: a data-carrying ADT case-enum (`Outcome`) dispatched via
-// `select`, a top-level `example` clause checked at build time (any
+// `match`, a top-level `example` clause checked at build time (any
 // returned optimum must satisfy every original constraint), a class with
 // mutable 2-D array state (`Tableau` over
 // `Double[][]`), extension methods on `Double` (`fmt2`/`approxEq`) and `Int`
 // (`padLeft`), collection pipelines (`map`/`filter`/`fold`/`indices`-style
-// `foreach` over ranges), `select`/type-pattern matching, nullable `Int?`,
+// `foreach` over ranges), `match`/type-pattern matching, nullable `Int?`,
 // `try`/`catch` for input validation, and string interpolation.
 
 import {
@@ -58,12 +58,12 @@ enum Outcome {
 record LpResult(problem: LpProblem, outcome: Outcome) {
 public:
   def describe(): String =
-    select outcome {
-      case o is Optimal: {
+    outcome match {
+      case o: Optimal => {
         val parts: List[String] = o.x().map { v -> v.fmt2() }
         "optimal=" + o.value().fmt2() + " x=[" + Strings::join(parts, ", ") + "] iters=" + o.iterations()
       }
-      case u is Unbounded: "unbounded"
+      case u: Unbounded => "unbounded"
     }
 
 }
@@ -77,8 +77,8 @@ def feasibleAtOptimum(): Boolean
 {
   val p: LpProblem = new LpProblem([3.0, 2.0], [[1.0, 1.0], [1.0, 3.0]], [4.0, 6.0])
   val r: LpResult = Simplex::solve(p)
-  return select r.outcome() {
-    case o is Optimal: {
+  return r.outcome() match {
+    case o: Optimal => {
       var ok: Boolean = true
       foreach row: Int in 0..<p.a().size {
         var lhs: Double = 0.0
@@ -87,7 +87,7 @@ def feasibleAtOptimum(): Boolean
       }
       ok
     }
-    case u is Unbounded: true
+    case u: Unbounded => true
   }
 }
 
@@ -268,8 +268,8 @@ def main: void {
   IO::println("")
   IO::println("=== Pivot count sanity check ===")
   val r1: LpResult = Simplex::solve(p1)
-  select r1.outcome() {
-    case o is Optimal: IO::println("factory took " + o.iterations() + " pivot(s)")
-    case u is Unbounded: IO::println("(unexpected: unbounded)")
+  r1.outcome() match {
+    case o: Optimal => IO::println("factory took " + o.iterations() + " pivot(s)")
+    case u: Unbounded => IO::println("(unexpected: unbounded)")
   }
 }

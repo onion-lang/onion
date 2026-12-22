@@ -1,6 +1,6 @@
 // TuringMachine.on — a Turing machine simulator exercising many Onion features.
 // Exercises: records, plain enums, classes, collection pipelines (map/filter/
-// fold/sortedBy/groupBy/find/distinct/partition/zip), select/enum-value pattern
+// fold/sortedBy/groupBy/find/distinct/partition/zip), match/enum-value pattern
 // matching, nullable types, string interpolation, while and foreach (ranges,
 // map k,v entries), closures.
 
@@ -9,20 +9,20 @@ enum Symbol { BLANK, ZERO, ONE }
 
 def symToChar(s: Symbol): String {
   var r: String = "_"
-  select s {
-    case Symbol::ZERO: r = "0"
-    case Symbol::ONE:  r = "1"
-    else: r = "_"
+  s match {
+    case Symbol::ZERO => r = "0"
+    case Symbol::ONE => r = "1"
+    case _ => r = "_"
   }
   return r
 }
 
 def charToSym(c: String): Symbol {
   var r: Symbol = Symbol::BLANK
-  select c {
-    case "0": r = Symbol::ZERO
-    case "1": r = Symbol::ONE
-    else: r = Symbol::BLANK
+  c match {
+    case "0" => r = Symbol::ZERO
+    case "1" => r = Symbol::ONE
+    case _ => r = Symbol::BLANK
   }
   return r
 }
@@ -124,10 +124,10 @@ def runMachine(spec: MachineSpec, input: String): RunResult {
     if next == null { break }
     val t = next as Transition
     tape.write(t.write())
-    select t.move() {
-      case Direction::LEFT:  tape.moveLeft()
-      case Direction::RIGHT: tape.moveRight()
-      else: {}
+    t.move() match {
+      case Direction::LEFT => tape.moveLeft()
+      case Direction::RIGHT => tape.moveRight()
+      case _ => {}
     }
     state = t.toState()
     steps = steps + 1

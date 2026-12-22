@@ -64,111 +64,110 @@ public:
   static val K_PUBLIC: Int = 58
   static val K_CATCH: Int = 59
   static val K_RETURN: Int = 60
-  static val K_SELECT: Int = 61
-  static val K_SELF: Int = 62
-  static val K_SHORT: Int = 63
-  static val K_STATIC: Int = 64
-  static val K_SUPER: Int = 65
-  static val K_SEALED: Int = 66
-  static val K_SYNCHRONIZED: Int = 67
-  static val K_THROW: Int = 68
-  static val K_THROWS: Int = 69
-  static val K_TRUE: Int = 70
-  static val K_TRY: Int = 71
-  static val K_TYPE: Int = 72
-  static val K_VAL: Int = 73
-  static val K_VAR: Int = 74
-  static val K_VOID: Int = 75
-  static val K_VOLATILE: Int = 76
-  static val K_WHEN: Int = 77
-  static val K_WHILE: Int = 78
-  static val PLUS: Int = 79
-  static val MINUS: Int = 80
-  static val STAR: Int = 81
-  static val SLASH: Int = 82
-  static val PERC: Int = 83
-  static val LTEQ: Int = 84
-  static val GTEQ: Int = 85
-  static val LT: Int = 86
-  static val GT: Int = 87
-  static val ARROW: Int = 88
-  static val DOTDOT_LT: Int = 89
-  static val DOTDOT: Int = 90
-  static val LARROW: Int = 91
-  static val SUBTYPE: Int = 92
-  static val NOT: Int = 93
-  static val AMP: Int = 94
-  static val AND: Int = 95
-  static val BAR: Int = 96
-  static val OR: Int = 97
-  static val PIPELINE: Int = 98
-  static val EOR: Int = 99
-  static val BN: Int = 100
-  static val L2S: Int = 101
-  static val R2S: Int = 102
-  static val R3S: Int = 103
-  static val ASSIGN: Int = 104
-  static val EQ: Int = 105
-  static val NOTEQ: Int = 106
-  static val NOT_NULL: Int = 107
-  static val REFEQ: Int = 108
-  static val REFNOTEQ: Int = 109
-  static val ADDEQ: Int = 110
-  static val SUBEQ: Int = 111
-  static val MULEQ: Int = 112
-  static val DIVEQ: Int = 113
-  static val MODEQ: Int = 114
-  static val ANDEQ: Int = 115
-  static val OREQ: Int = 116
-  static val XOREQ: Int = 117
-  static val LSHIFTEQ: Int = 118
-  static val RSHIFTEQ: Int = 119
-  static val URSHIFTEQ: Int = 120
-  static val PLUSPLUS: Int = 121
-  static val MINUSMINUS: Int = 122
-  static val COLON: Int = 123
-  static val SEMI: Int = 124
-  static val COLON2: Int = 125
-  static val SHARP: Int = 126
-  static val DOT: Int = 127
-  static val ELLIPSIS: Int = 128
-  static val LBRACE: Int = 129
-  static val RBRACE: Int = 130
-  static val BACK_QUOTE: Int = 131
-  static val LPAREN: Int = 132
-  static val RPAREN: Int = 133
-  static val COMMA: Int = 134
-  static val LBRACKET: Int = 135
-  static val RBRACKET: Int = 136
-  static val QUESTION: Int = 137
-  static val ELVIS: Int = 138
-  static val SAFE_ACCESS: Int = 139
-  static val SAFE_INDEX: Int = 140
-  static val INTEGER: Int = 141
-  static val DECIMAL_LITERAL: Int = 142
-  static val HEX_LITERAL: Int = 143
-  static val BINARY_LITERAL: Int = 144
-  static val OCTAL_LITERAL: Int = 145
-  static val FLOAT: Int = 146
-  static val EXPONENT: Int = 147
-  static val CHARACTER: Int = 148
-  static val STRING: Int = 149
-  static val INTERP_STRING: Int = 150
-  static val INTERP_BODY: Int = 151
-  static val INTERP_ATOM0: Int = 152
-  static val INTERP_ATOM1: Int = 153
-  static val INTERP_ATOM2: Int = 154
-  static val INTERP_ATOM3: Int = 155
-  static val MULTI_LINE_STRING: Int = 156
-  static val RE_STRING: Int = 157
-  static val FILE_STRING: Int = 158
-  static val HTTP_STRING: Int = 159
-  static val SCHEME_STRING: Int = 160
-  static val ID: Int = 161
-  static val QUOTED_ID: Int = 162
-  static val FQCN: Int = 163
-  static val ANNOTATION: Int = 164
-  static val ERROR: Int = 165
+  static val K_SELF: Int = 61
+  static val K_SHORT: Int = 62
+  static val K_STATIC: Int = 63
+  static val K_SUPER: Int = 64
+  static val K_SEALED: Int = 65
+  static val K_SYNCHRONIZED: Int = 66
+  static val K_THROW: Int = 67
+  static val K_THROWS: Int = 68
+  static val K_TRUE: Int = 69
+  static val K_TRY: Int = 70
+  static val K_TYPE: Int = 71
+  static val K_VAL: Int = 72
+  static val K_VAR: Int = 73
+  static val K_VOID: Int = 74
+  static val K_VOLATILE: Int = 75
+  static val K_WHILE: Int = 76
+  static val PLUS: Int = 77
+  static val MINUS: Int = 78
+  static val STAR: Int = 79
+  static val SLASH: Int = 80
+  static val PERC: Int = 81
+  static val LTEQ: Int = 82
+  static val GTEQ: Int = 83
+  static val LT: Int = 84
+  static val GT: Int = 85
+  static val ARROW: Int = 86
+  static val FATARROW: Int = 87
+  static val DOTDOT_LT: Int = 88
+  static val DOTDOT: Int = 89
+  static val LARROW: Int = 90
+  static val SUBTYPE: Int = 91
+  static val NOT: Int = 92
+  static val AMP: Int = 93
+  static val AND: Int = 94
+  static val BAR: Int = 95
+  static val OR: Int = 96
+  static val PIPELINE: Int = 97
+  static val EOR: Int = 98
+  static val BN: Int = 99
+  static val L2S: Int = 100
+  static val R2S: Int = 101
+  static val R3S: Int = 102
+  static val ASSIGN: Int = 103
+  static val EQ: Int = 104
+  static val NOTEQ: Int = 105
+  static val NOT_NULL: Int = 106
+  static val REFEQ: Int = 107
+  static val REFNOTEQ: Int = 108
+  static val ADDEQ: Int = 109
+  static val SUBEQ: Int = 110
+  static val MULEQ: Int = 111
+  static val DIVEQ: Int = 112
+  static val MODEQ: Int = 113
+  static val ANDEQ: Int = 114
+  static val OREQ: Int = 115
+  static val XOREQ: Int = 116
+  static val LSHIFTEQ: Int = 117
+  static val RSHIFTEQ: Int = 118
+  static val URSHIFTEQ: Int = 119
+  static val PLUSPLUS: Int = 120
+  static val MINUSMINUS: Int = 121
+  static val COLON: Int = 122
+  static val SEMI: Int = 123
+  static val COLON2: Int = 124
+  static val SHARP: Int = 125
+  static val DOT: Int = 126
+  static val ELLIPSIS: Int = 127
+  static val LBRACE: Int = 128
+  static val RBRACE: Int = 129
+  static val BACK_QUOTE: Int = 130
+  static val LPAREN: Int = 131
+  static val RPAREN: Int = 132
+  static val COMMA: Int = 133
+  static val LBRACKET: Int = 134
+  static val RBRACKET: Int = 135
+  static val QUESTION: Int = 136
+  static val ELVIS: Int = 137
+  static val SAFE_ACCESS: Int = 138
+  static val SAFE_INDEX: Int = 139
+  static val INTEGER: Int = 140
+  static val DECIMAL_LITERAL: Int = 141
+  static val HEX_LITERAL: Int = 142
+  static val BINARY_LITERAL: Int = 143
+  static val OCTAL_LITERAL: Int = 144
+  static val FLOAT: Int = 145
+  static val EXPONENT: Int = 146
+  static val CHARACTER: Int = 147
+  static val STRING: Int = 148
+  static val INTERP_STRING: Int = 149
+  static val INTERP_BODY: Int = 150
+  static val INTERP_ATOM0: Int = 151
+  static val INTERP_ATOM1: Int = 152
+  static val INTERP_ATOM2: Int = 153
+  static val INTERP_ATOM3: Int = 154
+  static val MULTI_LINE_STRING: Int = 155
+  static val RE_STRING: Int = 156
+  static val FILE_STRING: Int = 157
+  static val HTTP_STRING: Int = 158
+  static val SCHEME_STRING: Int = 159
+  static val ID: Int = 160
+  static val QUOTED_ID: Int = 161
+  static val FQCN: Int = 162
+  static val ANNOTATION: Int = 163
+  static val ERROR: Int = 164
 
   /** The lexical state in which a newline is skipped. */
   static val DEFAULT: Int = 0
@@ -237,7 +236,6 @@ public:
     "\"public\"",
     "\"catch\"",
     "\"return\"",
-    "\"select\"",
     "\"self\"",
     "\"Short\"",
     "\"static\"",
@@ -253,7 +251,6 @@ public:
     "\"var\"",
     "<K_VOID>",
     "\"volatile\"",
-    "\"when\"",
     "\"while\"",
     "\"+\"",
     "\"-\"",
@@ -265,6 +262,7 @@ public:
     "\"<\"",
     "\">\"",
     "\"->\"",
+    "\"=>\"",
     "\"..<\"",
     "\"..\"",
     "\"<-\"",

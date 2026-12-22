@@ -3,7 +3,7 @@
 // Exercises: records with methods and example clauses; plain enums with methods;
 // ADT case enums (GameResult, Multiplier); primary constructors; classes with
 // public/private sections; interfaces (Printable); collection pipelines
-// (map/filter/fold/find/sortedBy/groupBy/count/any); select / ADT type-pattern
+// (map/filter/fold/find/sortedBy/groupBy/count/any); match / ADT type-pattern
 // matching; guard conditions; nullable types and null checks; extension methods
 // on Int (padLeft) and String (padRight2); closures; string interpolation;
 // while / foreach (ranges and map k,v); try/catch; recursion (checkout finder).
@@ -41,20 +41,20 @@ enum Multiplier {
   case Doubles
   case Trebles
 public:
-  def factor(): Int = select this {
-    case s is Singles: 1
-    case d is Doubles: 2
-    case t is Trebles: 3
+  def factor(): Int = this match {
+    case s: Singles => 1
+    case d: Doubles => 2
+    case t: Trebles => 3
   }
-  def label(): String = select this {
-    case s is Singles: "S"
-    case d is Doubles: "D"
-    case t is Trebles: "T"
+  def label(): String = this match {
+    case s: Singles => "S"
+    case d: Doubles => "D"
+    case t: Trebles => "T"
   }
-  def fullLabel(): String = select this {
-    case s is Singles: "single"
-    case d is Doubles: "double"
-    case t is Trebles: "treble"
+  def fullLabel(): String = this match {
+    case s: Singles => "single"
+    case d: Doubles => "double"
+    case t: Trebles => "treble"
   }
 }
 
@@ -65,10 +65,10 @@ enum GameResult {
   case Won(playerName: String, dartsThrown: Int)
   case Bust
 public:
-  def describe(): String = select this {
-    case ip is InProgress: "#{ip.throwerName()}: #{ip.remaining()} remaining"
-    case w  is Won:        "#{w.playerName()} wins in #{w.dartsThrown()} darts!"
-    case b  is Bust:       "BUST - score unchanged"
+  def describe(): String = this match {
+    case ip: InProgress => "#{ip.throwerName()}: #{ip.remaining()} remaining"
+    case w: Won => "#{w.playerName()} wins in #{w.dartsThrown()} darts!"
+    case b: Bust => "BUST - score unchanged"
   }
 }
 
@@ -365,13 +365,13 @@ def main(): void {
       val result: GameResult = game.throwDart(spec.sector(), spec.mult())
       val dart: DartThrow    = spec.toDart()
       IO::print("  Alice  #{dart.label().padRight2(4)} (#{dart.score().padLeft(3)})  ")
-      select result {
-        case ip is InProgress:
+      result match {
+        case ip: InProgress =>
           IO::println("#{ip.throwerName()}: #{ip.remaining()} remaining")
-        case w is Won:
+        case w: Won =>
           IO::println(w.describe())
           done = true
-        case b is Bust:
+        case b: Bust =>
           IO::println("BUST!")
       }
       aIdx++
@@ -385,13 +385,13 @@ def main(): void {
       val result2: GameResult = game.throwDart(spec2.sector(), spec2.mult())
       val dart2: DartThrow    = spec2.toDart()
       IO::print("  Bob    #{dart2.label().padRight2(4)} (#{dart2.score().padLeft(3)})  ")
-      select result2 {
-        case ip is InProgress:
+      result2 match {
+        case ip: InProgress =>
           IO::println("#{ip.throwerName()}: #{ip.remaining()} remaining")
-        case w is Won:
+        case w: Won =>
           IO::println(w.describe())
           done = true
-        case b is Bust:
+        case b: Bust =>
           IO::println("BUST!")
       }
       bIdx++

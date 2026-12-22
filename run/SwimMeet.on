@@ -1,7 +1,7 @@
 // SwimMeet.on — Swimming meet results tracker and ranking system
 // Exercises: records with methods/bodies, data-carrying enums, ADT enums,
 // classes, interfaces, generics, collection pipelines (map/filter/fold/
-// groupBy/sortedBy/distinct/find/partition/zip), select/pattern matching,
+// groupBy/sortedBy/distinct/find/partition/zip), match/pattern matching,
 // nullable, closures, string interpolation, try/catch, recursion,
 // while, foreach (ranges and map k,v), extension methods.
 
@@ -30,18 +30,18 @@ enum SwimResult {
   case DQ(reason: String)
   case DNS
 public:
-  def label(): String = select this {
-    case r is Finished: formatTime(r.timeSeconds())
-    case d is DQ:       "DQ: #{d.reason()}"
-    case n is DNS:      "DNS"
+  def label(): String = this match {
+    case r: Finished => formatTime(r.timeSeconds())
+    case d: DQ => "DQ: #{d.reason()}"
+    case n: DNS => "DNS"
   }
-  def isFinished(): Boolean = select this {
-    case r is Finished: true
-    else: false
+  def isFinished(): Boolean = this match {
+    case r: Finished => true
+    case _ => false
   }
-  def timeOrNull(): Double? = select this {
-    case r is Finished: r.timeSeconds()
-    else: null
+  def timeOrNull(): Double? = this match {
+    case r: Finished => r.timeSeconds()
+    case _ => null
   }
 }
 
@@ -409,10 +409,10 @@ foreach s: Swimmer in swimmers {
   foreach ev: EventSpec in eventList {
     val pb: Double? = meet.getPb().get(s.id(), ev.code())
     val cell: String = if pb != null { formatTime(pb as Double) } else { "—" }
-    val w: Int = select ev.code() {
-      case "200IM": 12
-      case "50FR":  8
-      else: 10
+    val w: Int = ev.code() match {
+      case "200IM" => 12
+      case "50FR" => 8
+      case _ => 10
     }
     row = row + cell.lpad(w)
   }

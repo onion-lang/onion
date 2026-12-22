@@ -1,7 +1,7 @@
 // CitationManager.on — academic citation management system
 // Exercises: records with methods, data-carrying enums, ADT enum, classes,
 // interfaces, generics, collection pipelines (map/filter/fold/groupBy/
-// sortedBy/distinct/find/partition/zip), select/pattern matching, nullable,
+// sortedBy/distinct/find/partition/zip), match/pattern matching, nullable,
 // closures, string interpolation, try/catch, recursion, while, foreach ranges.
 
 // ─── Enums ────────────────────────────────────────────────────────────────────
@@ -23,10 +23,10 @@ enum SearchResult {
   case Ambiguous(candidates: Int)
   case NotFound
 public:
-  def describe(): String = select this {
-    case r is Found:     "found paper ##{r.paperId()}"
-    case r is Ambiguous: "#{r.candidates()} matches — please narrow"
-    case n is NotFound:  "no results"
+  def describe(): String = this match {
+    case r: Found => "found paper ##{r.paperId()}"
+    case r: Ambiguous => "#{r.candidates()} matches — please narrow"
+    case n: NotFound => "no results"
   }
 }
 
@@ -141,10 +141,10 @@ def searchByKeyword(kw: String): SearchResult {
   val matches = papers.filter { p ->
     (p as Paper).keywords().find { k -> (k as String).toLowerCase() == kw.toLowerCase() } != null
   }
-  select matches.size {
-    case 0: return new NotFound()
-    case 1: return new Found((matches[0] as Paper).id())
-    else:   return new Ambiguous(matches.size)
+  matches.size match {
+    case 0 => return new NotFound()
+    case 1 => return new Found((matches[0] as Paper).id())
+    case _ => return new Ambiguous(matches.size)
   }
 }
 
@@ -161,11 +161,11 @@ def formatAPA(p: Paper): String {
 
 def formatBibTeX(p: Paper): String {
   val key = p.firstAuthor().lastName().toLowerCase() + p.year()
-  val type_ = select p.venueType() {
-    case VenueType::Journal:    "@article"
-    case VenueType::Conference: "@inproceedings"
-    case VenueType::Book:       "@book"
-    else:                       "@misc"
+  val type_ = p.venueType() match {
+    case VenueType::Journal => "@article"
+    case VenueType::Conference => "@inproceedings"
+    case VenueType::Book => "@book"
+    case _ => "@misc"
   }
   return "#{type_}{#{key},\n  title={#{p.title()}},\n  author={#{(p.authors()[0] as Author).fullName()}},\n  year={#{p.year()}},\n  doi={#{p.doi()}}\n}"
 }

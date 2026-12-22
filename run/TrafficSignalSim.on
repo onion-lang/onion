@@ -1,12 +1,12 @@
 // TrafficSignalSim — an intersection traffic-signal controller simulator.
 // A Red/Yellow/Green signal cycle is driven by an iterative phase-state machine
-// (while loop + select on a phase integer) that runs for a large number of ticks
+// (while loop + match on a phase integer) that runs for a large number of ticks
 // without growing the call stack.
 //
-// Exercises: ADT case-enum with select/is dispatch; a record with an example
+// Exercises: ADT case-enum with match/is dispatch; a record with an example
 // clause and a { public: ... } body; extension methods on Int/String; try/catch
 // around config validation; collection pipelines (map/filter/fold); foreach over
-// typed lists and ranges; while loop; select on Int; and string interpolation.
+// typed lists and ranges; while loop; match on Int; and string interpolation.
 
 // ─── ADT: signal phase ────────────────────────────────────────────────────────
 
@@ -15,15 +15,15 @@ enum Signal {
   case Yellow
   case Green
 public:
-  def label(): String = select this {
-    case s is Red:    "RED"
-    case s is Yellow: "YELLOW"
-    case s is Green:  "GREEN"
+  def label(): String = this match {
+    case s: Red => "RED"
+    case s: Yellow => "YELLOW"
+    case s: Green => "GREEN"
   }
-  def next(): Signal = select this {
-    case s is Red:    new Green()
-    case s is Yellow: new Red()
-    case s is Green:  new Yellow()
+  def next(): Signal = this match {
+    case s: Red => new Green()
+    case s: Yellow => new Red()
+    case s: Green => new Yellow()
   }
 }
 
@@ -112,21 +112,21 @@ public:
 
     while remaining > 0 {
       remaining = remaining - 1
-      select currentPhase {
-        case 0: redTicks    = redTicks    + 1
-        case 1: greenTicks  = greenTicks  + 1
-        case 2: yellowTicks = yellowTicks + 1
+      currentPhase match {
+        case 0 => redTicks    = redTicks    + 1
+        case 1 => greenTicks  = greenTicks  + 1
+        case 2 => yellowTicks = yellowTicks + 1
       }
       phaseTicksLeft = phaseTicksLeft - 1
       if phaseTicksLeft <= 0 {
-        select currentPhase {
-          case 0:  // Red → Green
+        currentPhase match {
+          case 0 =>  // Red → Green
             currentPhase   = 1
             phaseTicksLeft = if pedCall { (greenDur - 2).clampMin(1) } else { greenDur }
-          case 1:  // Green → Yellow
+          case 1 =>  // Green → Yellow
             currentPhase   = 2
             phaseTicksLeft = yellowDur
-          case 2:  // Yellow → Red
+          case 2 =>  // Yellow → Red
             currentPhase   = 0
             phaseTicksLeft = redDur
             cycles         = cycles + 1

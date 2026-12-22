@@ -4,7 +4,7 @@
 // Exercises: records with static factories and instance methods; extension
 // methods on Double/Int; Format::fixed; collection pipelines (map/filter/
 // fold/sortedBy/reduce/find/zip); foreach over ranges and map (k,v); while
-// loops; string interpolation; nullable; select patterns; closures; recursion;
+// loops; string interpolation; nullable; match patterns; closures; recursion;
 // try/catch; ADT enum.
 
 // ─── Extensions ───────────────────────────────────────────────────────────────

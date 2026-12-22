@@ -2,7 +2,7 @@
 // Exercises: records with methods, data-carrying enums, ADT enums,
 // classes with mutable state, interfaces, generics, collection pipelines
 // (map/filter/fold/groupBy/sortedBy/distinct/find/partition/zip),
-// select/pattern matching, nullable and null checks, closures,
+// match/pattern matching, nullable and null checks, closures,
 // string interpolation, do[Option] monadic chaining, |> pipeline,
 // foreach (ranges and map k,v), try/catch, recursion, while.
 
@@ -37,18 +37,18 @@ enum ReadingResult {
   case AnomalousReading(value: Double, reason: String)
   case MissingReading(sensor: String)
 public:
-  def display(): String = select this {
-    case r is ValidReading:    "#{r.value()} #{r.unit()}"
-    case r is AnomalousReading:"[ANOMALY #{r.value()}: #{r.reason()}]"
-    case r is MissingReading:  "[NO DATA: #{r.sensor()}]"
+  def display(): String = this match {
+    case r: ValidReading => "#{r.value()} #{r.unit()}"
+    case r: AnomalousReading => "[ANOMALY #{r.value()}: #{r.reason()}]"
+    case r: MissingReading => "[NO DATA: #{r.sensor()}]"
   }
-  def isValid(): Boolean = select this {
-    case r is ValidReading: true
-    else: false
+  def isValid(): Boolean = this match {
+    case r: ValidReading => true
+    case _ => false
   }
-  def valueOrDefault(dflt: Double): Double = select this {
-    case r is ValidReading: r.value()
-    else: dflt
+  def valueOrDefault(dflt: Double): Double = this match {
+    case r: ValidReading => r.value()
+    case _ => dflt
   }
 }
 

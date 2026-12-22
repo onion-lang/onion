@@ -2,7 +2,7 @@
 // Exercises: ADT enum (FsNode), records (FileEntry, DirEntry, Stat),
 // data-carrying enum (Permission), plain enum (SortOrder), generic record,
 // class implementing interface, collection pipelines (map/filter/fold/
-// groupBy/sortedBy/find/distinct/partition/reduce), select + type-pattern
+// groupBy/sortedBy/find/distinct/partition/reduce), match + type-pattern
 // matching, nullable types, closures, string interpolation, recursion,
 // foreach over ranges and map (k,v) entries, while loop, try/catch.
 
@@ -15,11 +15,11 @@ import {
 enum Permission(bits: Int) {
   READ_ONLY(4), READ_WRITE(6), EXECUTABLE(7), NO_ACCESS(0)
 public:
-  def symbol(): String = select this {
-    case Permission::READ_ONLY:   "r--"
-    case Permission::READ_WRITE:  "rw-"
-    case Permission::EXECUTABLE:  "rwx"
-    else:                         "---"
+  def symbol(): String = this match {
+    case Permission::READ_ONLY => "r--"
+    case Permission::READ_WRITE => "rw-"
+    case Permission::EXECUTABLE => "rwx"
+    case _ => "---"
   }
 }
 
@@ -36,37 +36,37 @@ enum FsNode {
   case DirNode(name: String, children: List[FsNode], perm: Permission)
   case SymlinkNode(name: String, target: String)
 public:
-  def name(): String = select this {
-    case f is FileNode:    f.name()
-    case d is DirNode:     d.name()
-    case s is SymlinkNode: s.name()
+  def name(): String = this match {
+    case f: FileNode => f.name()
+    case d: DirNode => d.name()
+    case s: SymlinkNode => s.name()
   }
-  def isDir(): Boolean = select this {
-    case d is DirNode: true
-    else:              false
+  def isDir(): Boolean = this match {
+    case d: DirNode => true
+    case _ => false
   }
-  def isFile(): Boolean = select this {
-    case f is FileNode: true
-    else:               false
+  def isFile(): Boolean = this match {
+    case f: FileNode => true
+    case _ => false
   }
-  def size(): Int = select this {
-    case f is FileNode: f.content().length()
-    case d is DirNode: {
+  def size(): Int = this match {
+    case f: FileNode => f.content().length()
+    case d: DirNode => {
       var sum: Int = 0
       foreach c: FsNode in d.children() { sum = sum + c.size() }
       sum
     }
-    case s is SymlinkNode: s.target().length()
+    case s: SymlinkNode => s.target().length()
   }
-  def perm(): Permission = select this {
-    case f is FileNode:    f.perm()
-    case d is DirNode:     d.perm()
-    case s is SymlinkNode: Permission::READ_ONLY
+  def perm(): Permission = this match {
+    case f: FileNode => f.perm()
+    case d: DirNode => d.perm()
+    case s: SymlinkNode => Permission::READ_ONLY
   }
-  def typeChar(): String = select this {
-    case d is DirNode:     "d"
-    case s is SymlinkNode: "l"
-    else:                  "-"
+  def typeChar(): String = this match {
+    case d: DirNode => "d"
+    case s: SymlinkNode => "l"
+    case _ => "-"
   }
 }
 
@@ -121,13 +121,13 @@ public:
     val parentPath: String = joinPath(parts, parts.size - 1)
     val parent: FsNode? = if parentPath == "" { rootNode } else { find(parentPath) }
     if parent == null { return false }
-    select parent {
-      case d is DirNode: {
+    parent match {
+      case d: DirNode => {
         if findChild(d, newName) != null { return false }
         d.children().add(new DirNode(newName, new ArrayList[FsNode](), Permission::READ_WRITE))
         return true
       }
-      else: return false
+      case _ => return false
     }
   }
 
@@ -138,8 +138,8 @@ public:
     val parentPath: String = joinPath(parts, parts.size - 1)
     val parent: FsNode? = if parentPath == "" { rootNode } else { find(parentPath) }
     if parent == null { return false }
-    select parent {
-      case d is DirNode: {
+    parent match {
+      case d: DirNode => {
         val existing: FsNode? = findChild(d, fileName)
         if existing != null {
           d.children().remove(existing)
@@ -147,19 +147,19 @@ public:
         d.children().add(new FileNode(fileName, content, Permission::READ_WRITE))
         return true
       }
-      else: return false
+      case _ => return false
     }
   }
 
   def symlink(name: String, parentPath: String, target: String): Boolean {
     val parent: FsNode? = find(parentPath)
     if parent == null { return false }
-    select parent {
-      case d is DirNode: {
+    parent match {
+      case d: DirNode => {
         d.children().add(new SymlinkNode(name, target))
         return true
       }
-      else: return false
+      case _ => return false
     }
   }
 
@@ -170,27 +170,27 @@ public:
     val parentPath: String = joinPath(parts, parts.size - 1)
     val parent: FsNode? = if parentPath == "" { rootNode } else { find(parentPath) }
     if parent == null { return false }
-    select parent {
-      case d is DirNode: {
+    parent match {
+      case d: DirNode => {
         val node: FsNode? = findChild(d, targetName)
         if node == null { return false }
         d.children().remove(node)
         return true
       }
-      else: return false
+      case _ => return false
     }
   }
 
   def ls(path: String, order: SortOrder): List[FsNode] {
     val node: FsNode? = find(path)
     if node == null { return new ArrayList[FsNode]() }
-    select node {
-      case d is DirNode: {
+    node match {
+      case d: DirNode => {
         val kids: List[FsNode] = d.children()
-        select order {
-          case SortOrder::BY_NAME: return kids.sortedBy((c: FsNode) -> c.name())
-          case SortOrder::BY_SIZE: return kids.sortedBy((c: FsNode) -> c.size())
-          else: {
+        order match {
+          case SortOrder::BY_NAME => return kids.sortedBy((c: FsNode) -> c.name())
+          case SortOrder::BY_SIZE => return kids.sortedBy((c: FsNode) -> c.size())
+          case _ => {
             val dirs: List[FsNode] = kids.filter((c: FsNode) -> c.isDir())
             val files: List[FsNode] = kids.filter((c: FsNode) -> !c.isDir())
             val result: List[FsNode] = new ArrayList[FsNode]()
@@ -200,7 +200,7 @@ public:
           }
         }
       }
-      else: {
+      case _ => {
         val result: List[FsNode] = new ArrayList[FsNode]()
         result.add(node)
         return result
@@ -261,35 +261,35 @@ public:
     val child: FsNode? = findChild(dir, name)
     if child == null { return null }
     if idx == parts.size - 1 { return child }
-    select child {
-      case d is DirNode: return findIn(d, parts, idx + 1)
-      else:              return null
+    child match {
+      case d: DirNode => return findIn(d, parts, idx + 1)
+      case _ => return null
     }
   }
 
-  def statNode(node: FsNode, depth: Int): Stat = select node {
-    case f is FileNode: new Stat(1, 0, f.content().length(), depth)
-    case d is DirNode: {
+  def statNode(node: FsNode, depth: Int): Stat = node match {
+    case f: FileNode => new Stat(1, 0, f.content().length(), depth)
+    case d: DirNode => {
       val childStats: Stat = d.children().fold(
         new Stat(0, 1, 0, depth),
         (acc: Stat, c: FsNode) -> acc.plus(statNode(c, depth + 1))
       )
       childStats
     }
-    case s is SymlinkNode: new Stat(1, 0, 0, depth)
+    case s: SymlinkNode => new Stat(1, 0, 0, depth)
   }
 
   def collectFiles(node: FsNode?): List[FsNode] {
     val result: List[FsNode] = new ArrayList[FsNode]()
     if node == null { return result }
-    select node {
-      case f is FileNode: result.add(f)
-      case d is DirNode: {
+    node match {
+      case f: FileNode => result.add(f)
+      case d: DirNode => {
         foreach child: FsNode in d.children() {
           result.addAll(collectFiles(child))
         }
       }
-      case s is SymlinkNode: result.add(s)
+      case s: SymlinkNode => result.add(s)
     }
     return result
   }
@@ -304,8 +304,8 @@ public:
     val connector: String = if isLast { "└── " } else { "├── " }
     val label: String = node.typeChar() + node.perm().symbol() + " " + node.name()
     var out: String = prefix + connector + label + "\n"
-    select node {
-      case d is DirNode: {
+    node match {
+      case d: DirNode => {
         val kids: List[FsNode] = d.children().sortedBy((c: FsNode) -> c.name())
         val indent: String = if isLast { "    " } else { "│   " }
         val newPrefix: String = prefix + indent
@@ -313,7 +313,7 @@ public:
           out = out + treeNode(kids.get(i), newPrefix, i == kids.size - 1)
         }
       }
-      else: {}
+      case _ => {}
     }
     return out
   }
@@ -410,9 +410,9 @@ def main(): void {
   println("\n=== find /etc/passwd ===")
   val passwdNode: FsNode? = fs.find("etc/passwd")
   if passwdNode != null {
-    select passwdNode {
-      case f is FileNode: println("Found: #{f.name()} (#{f.content().length()} bytes, #{f.perm().symbol()})")
-      else:               println("Found: #{passwdNode.name()}")
+    passwdNode match {
+      case f: FileNode => println("Found: #{f.name()} (#{f.content().length()} bytes, #{f.perm().symbol()})")
+      case _ => println("Found: #{passwdNode.name()}")
     }
   } else {
     println("Not found")
@@ -428,14 +428,14 @@ def main(): void {
   // ── total bytes by user ──────────────────────────────────────────────────────
   println("\n=== Disk usage by user ===")
   val homeDir: FsNode? = fs.find("home")
-  select homeDir {
-    case d is DirNode: {
+  homeDir match {
+    case d: DirNode => {
       val userUsage: List[FsNode] = d.children().sortedBy((u: FsNode) -> u.name())
       foreach user: FsNode in userUsage {
         println("  #{user.name()}: #{user.size()} bytes")
       }
     }
-    else: println("(home not found)")
+    case _ => println("(home not found)")
   }
 
   println("\nDone.")

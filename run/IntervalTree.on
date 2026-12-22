@@ -47,9 +47,9 @@ enum QueryResult {
   case Found(interval: Interval)
   case NotFound
 public:
-  def describe(): String = select this {
-    case f is Found:    "found " + f.interval().toStr()
-    case n is NotFound: "not found"
+  def describe(): String = this match {
+    case f: Found => "found " + f.interval().toStr()
+    case n: NotFound => "not found"
   }
 }
 
@@ -334,13 +334,13 @@ def main(): void {
   // Point queries
   foreach probe: String in ["10.0.0.42", "10.0.3.1", "172.16.100.200", "8.8.8.8"] {
     val r: QueryResult = tree.containsPoint(ipToInt(probe))
-    select r {
-      case f is Found: {
+    r match {
+      case f: Found => {
         val iv: Interval = f.interval()
         val ipRange: String = intToIp(iv.lo()) + " – " + intToIp(iv.hi())
         IO::println("#{probe} → #{ipRange} (#{iv.length()} addrs)")
       }
-      case n is NotFound: IO::println("#{probe} → not allocated")
+      case n: NotFound => IO::println("#{probe} → not allocated")
     }
   }
   IO::println("")

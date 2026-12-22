@@ -2,7 +2,7 @@
 // Exercises: data-carrying enum (RiskClass), ADT case-enum (PolicyType with 4 cases),
 //   records with methods (PremiumResult.grossPremium), extension Double/String,
 //   collection pipelines (map/fold/filter/groupBy/sortedBy), foreach over lists
-//   and ranges, select-pattern dispatch, nullable types, try/catch,
+//   and ranges, match-pattern dispatch, nullable types, try/catch,
 //   and string interpolation throughout.
 
 import { java.lang.Math as JMath }
@@ -23,21 +23,21 @@ enum PolicyType {
   case Endowment(years: Int)      // death benefit OR maturity payout at x+n
   case LifeAnnuity                // level annuity paid while alive
 public:
-  def label(): String = select this {
-    case t is TermLife:    "Term #{t.years()}yr"
-    case w is WholeLife:   "Whole Life"
-    case e is Endowment:   "Endow-#{e.years()}yr"
-    case a is LifeAnnuity: "Life Annuity"
+  def label(): String = this match {
+    case t: TermLife => "Term #{t.years()}yr"
+    case w: WholeLife => "Whole Life"
+    case e: Endowment => "Endow-#{e.years()}yr"
+    case a: LifeAnnuity => "Life Annuity"
   }
-  def horizon(): Int = select this {
-    case t is TermLife:    t.years()
-    case w is WholeLife:   80
-    case e is Endowment:   e.years()
-    case a is LifeAnnuity: 80
+  def horizon(): Int = this match {
+    case t: TermLife => t.years()
+    case w: WholeLife => 80
+    case e: Endowment => e.years()
+    case a: LifeAnnuity => 80
   }
-  def isInsurance(): Boolean = select this {
-    case a is LifeAnnuity: false
-    else: true
+  def isInsurance(): Boolean = this match {
+    case a: LifeAnnuity => false
+    case _ => true
   }
 }
 
@@ -141,17 +141,17 @@ def computePremium(policy: Policy, table: LifeTable): PremiumResult = {
   val age: Int     = policy.issueAge()
   val face: Double = policy.face()
 
-  val nspPerDollar: Double = select policy.ptype() {
-    case t is TermLife:
+  val nspPerDollar: Double = policy.ptype() match {
+    case t: TermLife =>
       nspTerm(table, age, t.years(), v, mult)
-    case w is WholeLife:
+    case w: WholeLife =>
       nspTerm(table, age, 80, v, mult)
-    case e is Endowment: {
+    case e: Endowment => {
       val termPart: Double = nspTerm(table, age, e.years(), v, mult)
       val lxn: Double = survivorsAfter(table, age, e.years(), mult)
       termPart + JMath::pow(v, e.years()) * lxn / 100000.0
     }
-    case a is LifeAnnuity:
+    case a: LifeAnnuity =>
       annuityDue(table, age, 80, v, mult)
   }
 

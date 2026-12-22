@@ -6,7 +6,7 @@
 // Exercises: ADT enums (zero-field + data-carrying cases), records with
 // methods, extension methods on Int/Double/String, collection pipelines
 // (groupBy/sortedBy/filter/map/fold), closures, string interpolation #{},
-// foreach (ranges + maps), select/pattern-matching, do[Option] notation,
+// foreach (ranges + maps), match/pattern-matching, do[Option] notation,
 // |> pipeline, try/catch, while loops, nullable.
 
 import { java.lang.Math }
@@ -56,23 +56,23 @@ enum DieType {
   case D20
   case Custom(numFaces: Int)
 public:
-  def faces(): Int = select this {
-    case _d is D4:    4
-    case _d is D6:    6
-    case _d is D8:    8
-    case _d is D10:   10
-    case _d is D12:   12
-    case _d is D20:   20
-    case c is Custom: c.numFaces()
+  def faces(): Int = this match {
+    case _d: D4 => 4
+    case _d: D6 => 6
+    case _d: D8 => 8
+    case _d: D10 => 10
+    case _d: D12 => 12
+    case _d: D20 => 20
+    case c: Custom => c.numFaces()
   }
-  def label(): String = select this {
-    case _d is D4:    "d4"
-    case _d is D6:    "d6"
-    case _d is D8:    "d8"
-    case _d is D10:   "d10"
-    case _d is D12:   "d12"
-    case _d is D20:   "d20"
-    case c is Custom: "d#{c.numFaces()}"
+  def label(): String = this match {
+    case _d: D4 => "d4"
+    case _d: D6 => "d6"
+    case _d: D8 => "d8"
+    case _d: D10 => "d10"
+    case _d: D12 => "d12"
+    case _d: D20 => "d20"
+    case c: Custom => "d#{c.numFaces()}"
   }
   def expected(): Double = (faces() + 1) as Double / 2.0
 }
@@ -85,11 +85,11 @@ enum Mechanic {
   case Disadvantage
   case Exploding
 public:
-  def label(): String = select this {
-    case _n is Normal:       "Normal"
-    case _a is Advantage:    "Advantage"
-    case _d is Disadvantage: "Disadvantage"
-    case _e is Exploding:    "Exploding"
+  def label(): String = this match {
+    case _n: Normal => "Normal"
+    case _a: Advantage => "Advantage"
+    case _d: Disadvantage => "Disadvantage"
+    case _e: Exploding => "Exploding"
   }
 }
 
@@ -129,20 +129,20 @@ public:
 
   def rollOnce(): Int {
     val f = die.faces()
-    return select this.mechanic {
-      case _n is Normal:
+    return this.mechanic match {
+      case _n: Normal =>
         Rand::nextInt(f) + 1
-      case _a is Advantage: {
+      case _a: Advantage => {
         val r1 = Rand::nextInt(f) + 1
         val r2 = Rand::nextInt(f) + 1
         if r1 > r2 { r1 } else { r2 }
       }
-      case _d is Disadvantage: {
+      case _d: Disadvantage => {
         val r1 = Rand::nextInt(f) + 1
         val r2 = Rand::nextInt(f) + 1
         if r1 < r2 { r1 } else { r2 }
       }
-      case _e is Exploding: {
+      case _e: Exploding => {
         var total: Int = 0
         var cont: Boolean = true
         while cont {

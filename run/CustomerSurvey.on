@@ -1,7 +1,7 @@
 // CustomerSurvey.on — customer satisfaction survey system
 // Exercises: records with methods, plain enum, data-carrying enum, ADT enum,
 // interface, classes, extension methods, collection pipelines (filter/map/fold/
-// groupBy/sortedBy/find/distinct/partition/sumBy), select/pattern matching,
+// groupBy/sortedBy/find/distinct/partition/sumBy), match/pattern matching,
 // nullable, closures, string interpolation, try/catch, recursion, while, foreach.
 
 // ─── Enums ────────────────────────────────────────────────────────────────────
@@ -22,17 +22,17 @@ enum FeedbackStatus {
   case Resolved(resolution: String)
   case Dismissed(reason: String)
 public:
-  def label(): String = select this {
-    case s is Open:        "Open"
-    case s is InProgress:  "In Progress (#{s.assignee()})"
-    case s is Resolved:    "Resolved: #{s.resolution()}"
-    case s is Dismissed:   "Dismissed: #{s.reason()}"
-    else:                  "?"
+  def label(): String = this match {
+    case s: Open => "Open"
+    case s: InProgress => "In Progress (#{s.assignee()})"
+    case s: Resolved => "Resolved: #{s.resolution()}"
+    case s: Dismissed => "Dismissed: #{s.reason()}"
+    case _ => "?"
   }
-  def isOpen(): Boolean = select this {
-    case s is Open:       true
-    case s is InProgress: true
-    else:                 false
+  def isOpen(): Boolean = this match {
+    case s: Open => true
+    case s: InProgress => true
+    case _ => false
   }
 }
 
@@ -46,12 +46,12 @@ record FeedbackEntry(
   comment:    String
 ) {
 public:
-  def categoryLabel(): String = select category() {
-    case SurveyCategory::Service:  "Service"
-    case SurveyCategory::Product:  "Product"
-    case SurveyCategory::Delivery: "Delivery"
-    case SurveyCategory::Overall:  "Overall"
-    else:                          "Other"
+  def categoryLabel(): String = category() match {
+    case SurveyCategory::Service => "Service"
+    case SurveyCategory::Product => "Product"
+    case SurveyCategory::Delivery => "Delivery"
+    case SurveyCategory::Overall => "Overall"
+    case _ => "Other"
   }
   def label(): String = "[#{id()}] #{categoryLabel()} #{sentiment().stars()} - #{comment()}"
   def isPositive(): Boolean = sentiment().score() >= 4
@@ -306,12 +306,12 @@ var inProgressCount: Int = 0
 foreach r: SurveyRound in repo.allRounds() {
   foreach idx: Int in 0..<r.size() {
     val st = r.getStatus(idx)
-    select st {
-      case x is Open:        openCount++
-      case x is InProgress:  inProgressCount++
-      case x is Resolved:    resolvedCount++
-      case x is Dismissed:   dismissedCount++
-      else: {}
+    st match {
+      case x: Open => openCount++
+      case x: InProgress => inProgressCount++
+      case x: Resolved => resolvedCount++
+      case x: Dismissed => dismissedCount++
+      case _ => {}
     }
   }
 }

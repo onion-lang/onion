@@ -1,7 +1,7 @@
 // ScrabbleScorer.on — Scrabble scoring engine with board analysis (~300 lines).
 // Exercises: plain enums (with methods); data-carrying ADT enum; records with
 // extension blocks; interface (Describable); collection pipelines
-// (map/filter/fold/sortedBy/groupBy); select / type-pattern matching;
+// (map/filter/fold/sortedBy/groupBy); match / type-pattern matching;
 // nullable and null-safe calls; closures; string interpolation; try/catch;
 // while and foreach (ranges and map (k,v) destructuring).
 
@@ -38,22 +38,22 @@ def tileScore(letter: String): Int {
 enum SquareType {
   Normal, DoubleLetter, TripleLetter, DoubleWord, TripleWord
 public:
-  def label(): String = select this {
-    case SquareType::Normal:       "  "
-    case SquareType::DoubleLetter: "DL"
-    case SquareType::TripleLetter: "TL"
-    case SquareType::DoubleWord:   "DW"
-    case SquareType::TripleWord:   "TW"
+  def label(): String = this match {
+    case SquareType::Normal => "  "
+    case SquareType::DoubleLetter => "DL"
+    case SquareType::TripleLetter => "TL"
+    case SquareType::DoubleWord => "DW"
+    case SquareType::TripleWord => "TW"
   }
-  def wordMultiplier(): Int = select this {
-    case SquareType::DoubleWord: 2
-    case SquareType::TripleWord: 3
-    else: 1
+  def wordMultiplier(): Int = this match {
+    case SquareType::DoubleWord => 2
+    case SquareType::TripleWord => 3
+    case _ => 1
   }
-  def letterMultiplier(): Int = select this {
-    case SquareType::DoubleLetter: 2
-    case SquareType::TripleLetter: 3
-    else: 1
+  def letterMultiplier(): Int = this match {
+    case SquareType::DoubleLetter => 2
+    case SquareType::TripleLetter => 3
+    case _ => 1
   }
 }
 
@@ -62,9 +62,9 @@ public:
 enum Direction {
   Across, Down
 public:
-  def symbol(): String = select this {
-    case Direction::Across: "→"
-    case Direction::Down:   "↓"
+  def symbol(): String = this match {
+    case Direction::Across => "→"
+    case Direction::Down => "↓"
   }
 }
 

@@ -24,124 +24,124 @@ public:
   def this {}
 
   def visitChildren(node: AST.Node, visitor: NodeVisitor): void {
-    select node {
-      case n is AST.BlockExpression:
+    node match {
+      case n: AST.BlockExpression =>
         each(n.elementsList(), visitor)
-      case n is AST.IfExpression:
+      case n: AST.IfExpression =>
         visitor.visit(n.condition())
         visitor.visit(n.thenBlock())
         if n.elseBlock() != null { visitor.visit(n.elseBlock()) }
-      case n is AST.WhileExpression:
+      case n: AST.WhileExpression =>
         visitor.visit(n.condition())
         visitor.visit(n.block())
-      case n is AST.ForeachExpression:
+      case n: AST.ForeachExpression =>
         visitor.visit(n.collection())
         visitor.visit(n.statement())
-      case n is AST.ForExpression:
+      case n: AST.ForExpression =>
         if n.init() != null { visitor.visit(n.init()) }
         if n.condition() != null { visitor.visit(n.condition()) }
         if n.update() != null { visitor.visit(n.update()) }
         visitor.visit(n.block())
-      case n is AST.Assignment:
+      case n: AST.Assignment =>
         visitor.visit(n.lhs())
         visitor.visit(n.rhs())
-      case n is AST.LocalVariableDeclaration:
+      case n: AST.LocalVariableDeclaration =>
         if n.init() != null { visitor.visit(n.init()) }
-      case n is AST.BinaryExpression:
+      case n: AST.BinaryExpression =>
         visitor.visit(n.lhs())
         visitor.visit(n.rhs())
-      case n is AST.UnaryExpression:
+      case n: AST.UnaryExpression =>
         visitor.visit(n.term())
-      case n is AST.MethodCall:
+      case n: AST.MethodCall =>
         if n.target() != null { visitor.visit(n.target()) }
         each(n.argsList(), visitor)
-      case n is AST.UnqualifiedMethodCall:
+      case n: AST.UnqualifiedMethodCall =>
         each(n.argsList(), visitor)
-      case n is AST.StaticMethodCall:
+      case n: AST.StaticMethodCall =>
         each(n.argsList(), visitor)
-      case n is AST.SuperMethodCall:
+      case n: AST.SuperMethodCall =>
         each(n.argsList(), visitor)
-      case n is AST.NewObject:
+      case n: AST.NewObject =>
         each(n.argsList(), visitor)
-      case n is AST.NewArray:
+      case n: AST.NewArray =>
         each(n.argsList(), visitor)
-      case n is AST.NewArrayWithValues:
+      case n: AST.NewArrayWithValues =>
         each(n.valuesList(), visitor)
-      case n is AST.ListLiteral:
+      case n: AST.ListLiteral =>
         each(n.elementsList(), visitor)
-      case n is AST.MapLiteral:
+      case n: AST.MapLiteral =>
         foreach entry in n.entriesList() {
           visitor.visit(entry.first())
           visitor.visit(entry.second())
         }
-      case n is AST.Cast:
+      case n: AST.Cast =>
         visitor.visit(n.src())
-      case n is AST.IsInstance:
+      case n: AST.IsInstance =>
         visitor.visit(n.target())
-      case n is AST.MemberSelection:
+      case n: AST.MemberSelection =>
         if n.target() != null { visitor.visit(n.target()) }
-      case n is AST.ReturnExpression:
+      case n: AST.ReturnExpression =>
         if n.result() != null { visitor.visit(n.result()) }
-      case n is AST.ThrowExpression:
+      case n: AST.ThrowExpression =>
         visitor.visit(n.target())
-      case n is AST.TryExpression:
+      case n: AST.TryExpression =>
         each(n.resourcesList(), visitor)
         visitor.visit(n.tryBlock())
         foreach clause in n.recClausesList() { visitor.visit(clause.second()) }
         if n.finBlock() != null { visitor.visit(n.finBlock()) }
-      case n is AST.SynchronizedExpression:
+      case n: AST.SynchronizedExpression =>
         visitor.visit(n.condition())
         visitor.visit(n.block())
-      case n is AST.SelectExpression:
+      case n: AST.MatchExpression =>
         visitor.visit(n.condition())
         foreach branch in n.casesList() {
           each(branch.first(), visitor)
           visitor.visit(branch.second())
         }
         if n.elseBlock() != null { visitor.visit(n.elseBlock()) }
-      case n is AST.StringInterpolation:
+      case n: AST.StringInterpolation =>
         each(n.expressionsList(), visitor)
       // `f = value` in a call's argument list: a lambda in `value` captures like a positional one (#3021).
-      case n is AST.NamedArgument:
+      case n: AST.NamedArgument =>
         visitor.visit(n.value())
       // Every node below has children too; a missing case hid a lambda from the capture scan (#3024).
-      case n is AST.SafeMethodCall:
+      case n: AST.SafeMethodCall =>
         visitor.visit(n.target())
         each(n.argsList(), visitor)
-      case n is AST.SafeMemberSelection:
+      case n: AST.SafeMemberSelection =>
         visitor.visit(n.target())
-      case n is AST.TraitMethodCall:
+      case n: AST.TraitMethodCall =>
         each(n.argsList(), visitor)
-      case n is AST.DoWhileExpression:
+      case n: AST.DoWhileExpression =>
         visitor.visit(n.block())
         visitor.visit(n.condition())
-      case n is AST.LabeledLoop:
+      case n: AST.LabeledLoop =>
         visitor.visit(n.loop())
-      case n is AST.ForInitDeclaration:
+      case n: AST.ForInitDeclaration =>
         visitor.visit(n.declaration())
-      case n is AST.ForInitExpression:
+      case n: AST.ForInitExpression =>
         visitor.visit(n.expression())
-      case n is AST.ExpressionPattern:
+      case n: AST.ExpressionPattern =>
         visitor.visit(n.expr())
-      case n is AST.GuardedPattern:
+      case n: AST.GuardedPattern =>
         visitor.visit(n.pattern())
         visitor.visit(n.guard())
-      case n is AST.DestructuringPattern:
+      case n: AST.DestructuringPattern =>
         each(n.bindingsList(), visitor)
-      case n is AST.YieldStatement:
+      case n: AST.YieldStatement =>
         visitor.visit(n.expr())
-      case n is AST.DoExpression:
+      case n: AST.DoExpression =>
         foreach statement in n.statementsList() {
           if statement is AST.Node { visitor.visit(statement as AST.Node) }
         }
-      case n is AST.DoBinding:
+      case n: AST.DoBinding =>
         visitor.visit(n.expr())
-      case n is AST.DestructuringDeclaration:
+      case n: AST.DestructuringDeclaration =>
         visitor.visit(n.init())
-      case n is AST.SyntaxUse:
+      case n: AST.SyntaxUse =>
         each(n.arguments, visitor)
         if n.block != null { visitor.visit(n.block as AST.BlockExpression) }
-      else:
+      case _ =>
         // Literals, identifiers, closures: no children to visit.
         return
     }

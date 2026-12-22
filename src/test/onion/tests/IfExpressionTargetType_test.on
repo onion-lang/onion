@@ -12,7 +12,7 @@ class IfExpressionTargetTypeSpec extends ShellSuite {
 public:
   def this {
     test("adopts the expected supertype for mixed-subtype branches") {
-      assertSuccess("click1", runScript(decls + "def main(args: String[]): String { val e: Event = if true { new Click(1) } else { new Key(2) }\n return select e { case Click(x): \"click\" + x\n case Key(c): \"key\" + c } }", "None"))
+      assertSuccess("click1", runScript(decls + "def main(args: String[]): String { val e: Event = if true { new Click(1) } else { new Key(2) }\n return e match { case Click(x) => \"click\" + x\n case Key(c) => \"key\" + c } }", "None"))
     }
 
     test("adopts a nullable expected type for a value/null pair") {

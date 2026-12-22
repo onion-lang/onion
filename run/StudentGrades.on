@@ -13,41 +13,41 @@ enum LetterGrade { A_PLUS, A, A_MINUS, B_PLUS, B, B_MINUS, C_PLUS, C, C_MINUS, D
 
 record Course(code: String, title: String, credits: Int, semester: Semester) {
 public:
-  def semLabel(): String = select semester {
-    case Semester::FALL:   "Fall"
-    case Semester::SPRING: "Spring"
-    case Semester::SUMMER: "Summer"
+  def semLabel(): String = semester match {
+    case Semester::FALL => "Fall"
+    case Semester::SPRING => "Spring"
+    case Semester::SUMMER => "Summer"
   }
   def label(): String = "#{code}: #{title} (#{credits}cr, #{semLabel()})"
 }
 
 record Grade(course: Course, score: Double, letter: LetterGrade) {
 public:
-  def gradePoints(): Double = select letter {
-    case LetterGrade::A_PLUS:  4.0
-    case LetterGrade::A:       4.0
-    case LetterGrade::A_MINUS: 3.7
-    case LetterGrade::B_PLUS:  3.3
-    case LetterGrade::B:       3.0
-    case LetterGrade::B_MINUS: 2.7
-    case LetterGrade::C_PLUS:  2.3
-    case LetterGrade::C:       2.0
-    case LetterGrade::C_MINUS: 1.7
-    case LetterGrade::D:       1.0
-    case LetterGrade::F:       0.0
+  def gradePoints(): Double = letter match {
+    case LetterGrade::A_PLUS => 4.0
+    case LetterGrade::A => 4.0
+    case LetterGrade::A_MINUS => 3.7
+    case LetterGrade::B_PLUS => 3.3
+    case LetterGrade::B => 3.0
+    case LetterGrade::B_MINUS => 2.7
+    case LetterGrade::C_PLUS => 2.3
+    case LetterGrade::C => 2.0
+    case LetterGrade::C_MINUS => 1.7
+    case LetterGrade::D => 1.0
+    case LetterGrade::F => 0.0
   }
-  def letterStr(): String = select letter {
-    case LetterGrade::A_PLUS:  "A+"
-    case LetterGrade::A:       "A"
-    case LetterGrade::A_MINUS: "A-"
-    case LetterGrade::B_PLUS:  "B+"
-    case LetterGrade::B:       "B"
-    case LetterGrade::B_MINUS: "B-"
-    case LetterGrade::C_PLUS:  "C+"
-    case LetterGrade::C:       "C"
-    case LetterGrade::C_MINUS: "C-"
-    case LetterGrade::D:       "D"
-    case LetterGrade::F:       "F"
+  def letterStr(): String = letter match {
+    case LetterGrade::A_PLUS => "A+"
+    case LetterGrade::A => "A"
+    case LetterGrade::A_MINUS => "A-"
+    case LetterGrade::B_PLUS => "B+"
+    case LetterGrade::B => "B"
+    case LetterGrade::B_MINUS => "B-"
+    case LetterGrade::C_PLUS => "C+"
+    case LetterGrade::C => "C"
+    case LetterGrade::C_MINUS => "C-"
+    case LetterGrade::D => "D"
+    case LetterGrade::F => "F"
   }
   def qualityPoints(): Double = gradePoints() * course.credits
   def passed(): Boolean = letter != LetterGrade::F

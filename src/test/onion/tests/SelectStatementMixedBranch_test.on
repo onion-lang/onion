@@ -1,15 +1,15 @@
 import { regression.ShellSuite }
 
 /**
- * Issue #297: a `select` used as a STATEMENT (its value unused) must behave
+ * Issue #297: a `match` used as a STATEMENT (its value unused) must behave
  * like an if/else statement — a mix of value-returning and void case branches
- * is allowed and the whole select is a void statement. In EXPRESSION position a
+ * is allowed and the whole match is a void statement. In EXPRESSION position a
  * void branch where a value is required must STILL be rejected.
  */
 class SelectStatementMixedBranchSpec extends ShellSuite {
 public:
   def this {
-    // select in statement position (issue #297)
+    // match in statement position (issue #297)
     test("(a) allows a mix of value-returning and void case branches") {
       val result = runScript("""
 class Test {
@@ -17,9 +17,9 @@ class Test {
 public:
   def this { this.env = new java.util.HashMap[String, Integer]() }
   def exec(n: Int): void {
-    select n {
-      case 1: env.put("a", 1)
-      else:   IO::println("x")
+    n match {
+      case 1 => env.put("a", 1)
+      case _ => IO::println("x")
     }
   }
   static def main(args: String[]): Int {
@@ -33,14 +33,14 @@ public:
       assertSuccess(42, result)
     }
 
-    test("(b) still rejects a void branch where a value is required (val x = select ...)") {
+    test("(b) still rejects a void branch where a value is required (val x = match ...)") {
       val result = runScript("""
 class Test {
 public:
   static def main(args: String[]): Int {
-    val x = select 1 {
-      case 1: 5
-      else:   IO::println("")
+    val x = 1 match {
+      case 1 => 5
+      case _ => IO::println("")
     };
     return 0;
   }
@@ -49,14 +49,14 @@ public:
       assertFailure(-1, result)
     }
 
-    test("(b2) still rejects a void branch in a returned select where a value is required") {
+    test("(b2) still rejects a void branch in a returned match where a value is required") {
       val result = runScript("""
 class Test {
 public:
   static def f(n: Int): Int {
-    return select n {
-      case 1: 5
-      else:   IO::println("")
+    return n match {
+      case 1 => 5
+      case _ => IO::println("")
     };
   }
   static def main(args: String[]): Int {
@@ -67,15 +67,15 @@ public:
       assertFailure(-1, result)
     }
 
-    test("(c) an exhaustive value-select-as-expression still returns its value") {
+    test("(c) an exhaustive value-match-as-expression still returns its value") {
       val result = runScript("""
 class Test {
 public:
   static def classify(n: Int): String {
-    return select n {
-      case 1: "one"
-      case 2: "two"
-      else:   "many"
+    return n match {
+      case 1 => "one"
+      case 2 => "two"
+      case _ => "many"
     };
   }
   static def main(args: String[]): String {
@@ -86,15 +86,15 @@ public:
       assertSuccess("one,two,many", result)
     }
 
-    test("(d) an all-void statement select still works") {
+    test("(d) an all-void statement match still works") {
       val result = runScript("""
 class Test {
 public:
   def exec(n: Int): void {
-    select n {
-      case 1: IO::println("one")
-      case 2: IO::println("two")
-      else:   IO::println("many")
+    n match {
+      case 1 => IO::println("one")
+      case 2 => IO::println("two")
+      case _ => IO::println("many")
     }
   }
   static def main(args: String[]): Int {
@@ -109,7 +109,7 @@ public:
       assertSuccess(7, result)
     }
 
-    test("(e) a non-exhaustive sealed select in statement position still errors (E0042)") {
+    test("(e) a non-exhaustive sealed match in statement position still errors (E0042)") {
       val result = runScript("""
 sealed interface Shape {}
 record Circle(r: Int) conforms Shape
@@ -117,8 +117,8 @@ record Square(s: Int) conforms Shape
 class Test {
 public:
   static def area(sh: Shape): void {
-    select sh {
-      case c is Circle: IO::println("circle")
+    sh match {
+      case c: Circle => IO::println("circle")
     }
   }
   static def main(args: String[]): Int {

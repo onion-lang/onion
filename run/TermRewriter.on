@@ -2,7 +2,7 @@
 // Exercises: ADT case-enum (Expr sealed hierarchy + exhaustiveness), records,
 // top-level functions, generics (Map[String,Double]), collection pipelines
 // (map / filter / fold / find / sortedBy), extension methods on String/Int,
-// select / type-pattern matching, string interpolation, recursion,
+// match / type-pattern matching, string interpolation, recursion,
 // nullable, try/catch, while / foreach, Map (k,v) entry iteration.
 
 import {
@@ -30,7 +30,7 @@ extension String {
 }
 
 // ─── ADT enum: symbolic expression tree ───────────────────────────────────────
-// Sealed hierarchy; `select this` exhaustiveness is compile-time checked.
+// Sealed hierarchy; `match this` exhaustiveness is compile-time checked.
 enum Expr {
   case Num(value: Double)            // numeric literal
   case Var(name: String)             // symbolic variable
@@ -41,87 +41,87 @@ enum Expr {
   case Div(numer: Expr, denom: Expr) // e / f
 public:
   // ── pretty-print ──────────────────────────────────────────────────────────
-  def show(): String = select this {
-    case n is Num:
+  def show(): String = this match {
+    case n: Num =>
       val d = n.value()
       val i = d as Int
       if (i as Double) == d { "" + i } else { "" + d }
-    case v is Var: v.name()
-    case a is Add: "(" + a.left().show() + " + " + a.right().show() + ")"
-    case m is Mul: "(" + m.left().show() + " * " + m.right().show() + ")"
-    case p is Pow: "(" + p.base().show() + " ^ " + p.exp().show() + ")"
-    case g is Neg: "-" + g.operand().show()
-    case d is Div: "(" + d.numer().show() + " / " + d.denom().show() + ")"
+    case v: Var => v.name()
+    case a: Add => "(" + a.left().show() + " + " + a.right().show() + ")"
+    case m: Mul => "(" + m.left().show() + " * " + m.right().show() + ")"
+    case p: Pow => "(" + p.base().show() + " ^ " + p.exp().show() + ")"
+    case g: Neg => "-" + g.operand().show()
+    case d: Div => "(" + d.numer().show() + " / " + d.denom().show() + ")"
   }
 
   // ── structural equality ────────────────────────────────────────────────────
-  def eqExpr(other: Expr): Boolean = select this {
-    case n is Num: select other {
-      case o is Num: n.value() == o.value()
-      else: false
+  def eqExpr(other: Expr): Boolean = this match {
+    case n: Num => other match {
+      case o: Num => n.value() == o.value()
+      case _ => false
     }
-    case v is Var: select other {
-      case o is Var: v.name() == o.name()
-      else: false
+    case v: Var => other match {
+      case o: Var => v.name() == o.name()
+      case _ => false
     }
-    case a is Add: select other {
-      case o is Add: a.left().eqExpr(o.left()) && a.right().eqExpr(o.right())
-      else: false
+    case a: Add => other match {
+      case o: Add => a.left().eqExpr(o.left()) && a.right().eqExpr(o.right())
+      case _ => false
     }
-    case m is Mul: select other {
-      case o is Mul: m.left().eqExpr(o.left()) && m.right().eqExpr(o.right())
-      else: false
+    case m: Mul => other match {
+      case o: Mul => m.left().eqExpr(o.left()) && m.right().eqExpr(o.right())
+      case _ => false
     }
-    case p is Pow: select other {
-      case o is Pow: p.base().eqExpr(o.base()) && p.exp().eqExpr(o.exp())
-      else: false
+    case p: Pow => other match {
+      case o: Pow => p.base().eqExpr(o.base()) && p.exp().eqExpr(o.exp())
+      case _ => false
     }
-    case g is Neg: select other {
-      case o is Neg: g.operand().eqExpr(o.operand())
-      else: false
+    case g: Neg => other match {
+      case o: Neg => g.operand().eqExpr(o.operand())
+      case _ => false
     }
-    case d is Div: select other {
-      case o is Div: d.numer().eqExpr(o.numer()) && d.denom().eqExpr(o.denom())
-      else: false
+    case d: Div => other match {
+      case o: Div => d.numer().eqExpr(o.numer()) && d.denom().eqExpr(o.denom())
+      case _ => false
     }
   }
 
   // ── check if this is a numeric literal with a specific value ───────────────
-  def isNum(v: Double): Boolean = select this {
-    case n is Num: n.value() == v
-    else: false
+  def isNum(v: Double): Boolean = this match {
+    case n: Num => n.value() == v
+    case _ => false
   }
 
   // ── check if this is a non-zero number ──────────────────────────────────
-  def isNonZeroNum(): Boolean = select this {
-    case n is Num: n.value() != 0.0
-    else: false
+  def isNonZeroNum(): Boolean = this match {
+    case n: Num => n.value() != 0.0
+    case _ => false
   }
 
   // ── evaluate with variable bindings; returns null on missing variable ──────
-  def eval(env: java.util.Map[String, Double]): Double? = select this {
-    case n is Num: n.value()
-    case v is Var:
+  def eval(env: java.util.Map[String, Double]): Double? = this match {
+    case n: Num => n.value()
+    case v: Var =>
       val r = env.get(v.name())
       if r == null { null } else { r as Double }
-    case a is Add:
+    case a: Add =>
       val l = a.left().eval(env)
       val r = a.right().eval(env)
       if l == null || r == null { null } else { (l as Double) + (r as Double) }
-    case m is Mul:
+    case m: Mul =>
       val l = m.left().eval(env)
       val r = m.right().eval(env)
       if l == null || r == null { null } else { (l as Double) * (r as Double) }
-    case p is Pow:
+    case p: Pow =>
       val b = p.base().eval(env)
       val e = p.exp().eval(env)
       if b == null || e == null { null } else {
         java.lang.Math::pow(b as Double, e as Double)
       }
-    case g is Neg:
+    case g: Neg =>
       val o = g.operand().eval(env)
       if o == null { null } else { 0.0 - (o as Double) }
-    case d is Div:
+    case d: Div =>
       val n2 = d.numer().eval(env)
       val d2 = d.denom().eval(env)
       if n2 == null || d2 == null || (d2 as Double) == 0.0 { null } else {
@@ -138,30 +138,30 @@ public:
 
 // ─── Simplification: one pass of algebraic simplification ─────────────────────
 // Applies constant-folding and algebraic identities recursively bottom-up.
-def simplify1(e: Expr): Expr = select e {
+def simplify1(e: Expr): Expr = e match {
   // ── recurse into sub-expressions first (bottom-up) ──────────────────────────
-  case a is Add:
+  case a: Add =>
     val l = simplify1(a.left())
     val r = simplify1(a.right())
     // 0 + x => x,   x + 0 => x
     if l.isNum(0.0) { return r }
     if r.isNum(0.0) { return l }
     // const + const => const
-    select l {
-      case ln is Num: select r {
-        case rn is Num: return new Num(ln.value() + rn.value())
-        else: {}
+    l match {
+      case ln: Num => r match {
+        case rn: Num => return new Num(ln.value() + rn.value())
+        case _ => {}
       }
-      else: {}
+      case _ => {}
     }
     // x + (-x) => 0  (simple case: same variable)
-    select r {
-      case rg is Neg: if l.eqExpr(rg.operand()) { return new Num(0.0) }
-      else: {}
+    r match {
+      case rg: Neg => if l.eqExpr(rg.operand()) { return new Num(0.0) }
+      case _ => {}
     }
     new Add(l, r)
 
-  case m is Mul:
+  case m: Mul =>
     val l = simplify1(m.left())
     val r = simplify1(m.right())
     // 0 * x => 0,   x * 0 => 0
@@ -170,22 +170,22 @@ def simplify1(e: Expr): Expr = select e {
     if l.isNum(1.0) { return r }
     if r.isNum(1.0) { return l }
     // const * const => const
-    select l {
-      case ln is Num: select r {
-        case rn is Num: return new Num(ln.value() * rn.value())
-        else: {}
+    l match {
+      case ln: Num => r match {
+        case rn: Num => return new Num(ln.value() * rn.value())
+        case _ => {}
       }
-      else: {}
+      case _ => {}
     }
     // (-1) * x => -x
-    select l {
-      case ln is Num:
+    l match {
+      case ln: Num =>
         if ln.value() == (0.0 - 1.0) { return new Neg(r) }
-      else: {}
+      case _ => {}
     }
     new Mul(l, r)
 
-  case p is Pow:
+  case p: Pow =>
     val b = simplify1(p.base())
     val ex = simplify1(p.exp())
     // x^0 => 1,   x^1 => x,   0^x => 0,   1^x => 1
@@ -194,30 +194,30 @@ def simplify1(e: Expr): Expr = select e {
     if b.isNum(0.0) { return new Num(0.0) }
     if b.isNum(1.0) { return new Num(1.0) }
     // const^const => const
-    select b {
-      case bn is Num: select ex {
-        case en is Num: return new Num(java.lang.Math::pow(bn.value(), en.value()))
-        else: {}
+    b match {
+      case bn: Num => ex match {
+        case en: Num => return new Num(java.lang.Math::pow(bn.value(), en.value()))
+        case _ => {}
       }
-      else: {}
+      case _ => {}
     }
     new Pow(b, ex)
 
-  case g is Neg:
+  case g: Neg =>
     val o = simplify1(g.operand())
     // -(-x) => x
-    select o {
-      case og is Neg: return og.operand()
-      else: {}
+    o match {
+      case og: Neg => return og.operand()
+      case _ => {}
     }
     // -(const) => const
-    select o {
-      case on is Num: return new Num(0.0 - on.value())
-      else: {}
+    o match {
+      case on: Num => return new Num(0.0 - on.value())
+      case _ => {}
     }
     new Neg(o)
 
-  case d is Div:
+  case d: Div =>
     val n = simplify1(d.numer())
     val dn = simplify1(d.denom())
     // x/1 => x
@@ -225,18 +225,18 @@ def simplify1(e: Expr): Expr = select e {
     // 0/x => 0  (x != 0)
     if n.isNum(0.0) && dn.isNonZeroNum() { return new Num(0.0) }
     // const/const => const
-    select n {
-      case nn is Num: select dn {
-        case dn2 is Num:
+    n match {
+      case nn: Num => dn match {
+        case dn2: Num =>
           if dn2.value() != 0.0 { return new Num(nn.value() / dn2.value()) }
-        else: {}
+        case _ => {}
       }
-      else: {}
+      case _ => {}
     }
     new Div(n, dn)
 
-  case _n is Num: e
-  case _v is Var: e
+  case _n: Num => e
+  case _v: Var => e
 }
 
 // ─── Iterate simplification until a fixed point ────────────────────────────────
@@ -254,34 +254,34 @@ def simplify(e: Expr): Expr {
 }
 
 // ─── Symbolic differentiation (d/dx) ──────────────────────────────────────────
-def differentiate(e: Expr, varName: String): Expr = select e {
-  case _n is Num:  new Num(0.0)
-  case v  is Var:  if v.name() == varName { new Num(1.0) } else { new Num(0.0) }
+def differentiate(e: Expr, varName: String): Expr = e match {
+  case _n: Num => new Num(0.0)
+  case v: Var => if v.name() == varName { new Num(1.0) } else { new Num(0.0) }
   // (f+g)' = f' + g'
-  case a  is Add:
+  case a: Add =>
     new Add(differentiate(a.left(), varName), differentiate(a.right(), varName))
   // (f*g)' = f'*g + f*g'
-  case m  is Mul:
+  case m: Mul =>
     new Add(
       new Mul(differentiate(m.left(), varName), m.right()),
       new Mul(m.left(), differentiate(m.right(), varName))
     )
   // (f^n)' = n*f^(n-1)*f'  [simplified: only handles Num exponent]
-  case p  is Pow:
-    select p.exp() {
-      case en is Num:
+  case p: Pow =>
+    p.exp() match {
+      case en: Num =>
         val n = en.value()
         new Mul(
           new Mul(new Num(n), new Pow(p.base(), new Num(n - 1.0))),
           differentiate(p.base(), varName)
         )
-      else:
+      case _ =>
         new Num(0.0)  // general case not handled here
     }
   // (-f)' = -f'
-  case g  is Neg: new Neg(differentiate(g.operand(), varName))
+  case g: Neg => new Neg(differentiate(g.operand(), varName))
   // (f/g)' = (f'g - fg') / g^2
-  case d  is Div:
+  case d: Div =>
     new Div(
       new Add(
         new Mul(differentiate(d.numer(), varName), d.denom()),
@@ -469,14 +469,14 @@ foreach e: Expr in evalExprs { allExprs.add(e) }
 allExprs.add(f)
 allExprs.add(df)
 
-def exprType(e: Expr): String = select e {
-  case _n is Num: "Num"
-  case _v is Var: "Var"
-  case _a is Add: "Add"
-  case _m is Mul: "Mul"
-  case _p is Pow: "Pow"
-  case _g is Neg: "Neg"
-  case _d is Div: "Div"
+def exprType(e: Expr): String = e match {
+  case _n: Num => "Num"
+  case _v: Var => "Var"
+  case _a: Add => "Add"
+  case _m: Mul => "Mul"
+  case _p: Pow => "Pow"
+  case _g: Neg => "Neg"
+  case _d: Div => "Div"
 }
 
 val byType = allExprs.groupBy { e -> exprType(e as Expr) }

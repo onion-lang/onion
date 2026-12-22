@@ -3,7 +3,7 @@
 // Exercises: plain enum with methods, data-carrying records with body methods,
 // SM-2 scheduling algorithm (adaptive interval/ease-factor updates), collection
 // pipelines (filter/map/sortedBy/groupBy/reduce/count/any/maxBy/minBy/find),
-// closures and trailing lambdas, string interpolation, select/pattern matching,
+// closures and trailing lambdas, string interpolation, match/pattern matching,
 // while/foreach (ranges and map (k,v)), extension methods on Int and Double,
 // nullable and Elvis operator, block expressions, generics (List[T]).
 
@@ -48,26 +48,26 @@ extension Double {
 enum Grade {
   AGAIN, HARD, GOOD, EASY
 public:
-  def quality(): Int = select this {
-    case Grade::AGAIN: 0
-    case Grade::HARD:  3
-    case Grade::GOOD:  4
-    case Grade::EASY:  5
-    else:              4
+  def quality(): Int = this match {
+    case Grade::AGAIN => 0
+    case Grade::HARD => 3
+    case Grade::GOOD => 4
+    case Grade::EASY => 5
+    case _ => 4
   }
-  def label(): String = select this {
-    case Grade::AGAIN: "Again "
-    case Grade::HARD:  "Hard  "
-    case Grade::GOOD:  "Good  "
-    case Grade::EASY:  "Easy  "
-    else:              "?     "
+  def label(): String = this match {
+    case Grade::AGAIN => "Again "
+    case Grade::HARD => "Hard  "
+    case Grade::GOOD => "Good  "
+    case Grade::EASY => "Easy  "
+    case _ => "?     "
   }
-  def symbol(): String = select this {
-    case Grade::AGAIN: "✗"
-    case Grade::HARD:  "~"
-    case Grade::GOOD:  "✓"
-    case Grade::EASY:  "★"
-    else:              "?"
+  def symbol(): String = this match {
+    case Grade::AGAIN => "✗"
+    case Grade::HARD => "~"
+    case Grade::GOOD => "✓"
+    case Grade::EASY => "★"
+    case _ => "?"
   }
 }
 
@@ -121,12 +121,12 @@ public:
 
 // ─── Simulation helper ───────────────────────────────────────────────────────
 
-def gradeFor(reps: Int): Grade = select reps % 4 {
-  case 0: Grade::HARD
-  case 1: Grade::GOOD
-  case 2: Grade::GOOD
-  case 3: Grade::EASY
-  else:   Grade::GOOD
+def gradeFor(reps: Int): Grade = reps % 4 match {
+  case 0 => Grade::HARD
+  case 1 => Grade::GOOD
+  case 2 => Grade::GOOD
+  case 3 => Grade::EASY
+  case _ => Grade::GOOD
 }
 
 // ─── Report helpers ──────────────────────────────────────────────────────────

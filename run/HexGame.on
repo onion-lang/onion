@@ -12,7 +12,7 @@
 // Exercises: homogeneous enum, class with mutable List fields, BFS win
 // detection, top-level vars (LCG state), extension methods on enums,
 // foreach on ranges and typed lists, while loops, Fisher-Yates shuffle,
-// select expressions, string interpolation.
+// match expressions, string interpolation.
 
 // ── Pseudo-random number generator (LCG) ─────────────────────────────────────
 
@@ -29,15 +29,15 @@ def nextRng(bound: Int): Int {
 enum Stone { Empty, Red, Blue }
 
 extension Stone {
-  def sym(): String = select this {
-    case Stone::Empty: "·"
-    case Stone::Red:   "R"
-    case Stone::Blue:  "B"
+  def sym(): String = this match {
+    case Stone::Empty => "·"
+    case Stone::Red => "R"
+    case Stone::Blue => "B"
   }
-  def name(): String = select this {
-    case Stone::Empty: "Empty"
-    case Stone::Red:   "Red"
-    case Stone::Blue:  "Blue"
+  def name(): String = this match {
+    case Stone::Empty => "Empty"
+    case Stone::Red => "Red"
+    case Stone::Blue => "Blue"
   }
 }
 
@@ -284,11 +284,11 @@ enum GamePhase(label: String, lo: Int, hi: Int) {
   Endgame  ("Endgame   (≥45)",       45, 999)
 }
 
-def classifyPhase(moves: Int): GamePhase = select true {
-  case moves < 25: GamePhase::Lightning
-  case moves < 35: GamePhase::Quick
-  case moves < 45: GamePhase::Standard
-  else:            GamePhase::Endgame
+def classifyPhase(moves: Int): GamePhase = true match {
+  case moves < 25 => GamePhase::Lightning
+  case moves < 35 => GamePhase::Quick
+  case moves < 45 => GamePhase::Standard
+  case _ => GamePhase::Endgame
 }
 
 IO::println("── Game phase breakdown (data-carrying enum + groupBy) ────────────")

@@ -1,6 +1,6 @@
 // QueryEngine.on — in-memory tabular query engine
 // Exercises: ADT enums, classes, generics, collection pipelines, closures,
-//   nullable handling, string interpolation, pattern matching, select expressions.
+//   nullable handling, string interpolation, pattern matching, match expressions.
 
 // ---- Value ADT (VNum / VStr / VNil) ----
 
@@ -11,50 +11,50 @@ enum Value {
 
 public:
   def display(): String =
-    select this {
-    case v is VNum:
+    this match {
+    case v: VNum =>
       Format::number(v.n(), 2)
-    case v is VStr:
+    case v: VStr =>
       v.s()
-    else:
+    case _ =>
       "NULL"
     }
 
   def numVal(): Double =
-    select this {
-    case v is VNum:
+    this match {
+    case v: VNum =>
       v.n()
-    else:
+    case _ =>
       0.0
     }
 
   def strVal(): String =
-    select this {
-    case v is VStr:
+    this match {
+    case v: VStr =>
       v.s()
-    case v is VNum:
+    case v: VNum =>
       Format::number(v.n(), 2)
-    else:
+    case _ =>
       ""
     }
 
   def eqVal(other: Value): Boolean =
-    select this {
-    case a is VNum:
-      select other {
-      case b is VNum:
+    this match {
+    case a: VNum =>
+      other match {
+      case b: VNum =>
         a.n() == b.n()
-      else:
+      case _ =>
         false
       }
-    case a is VStr:
-      select other {
-      case b is VStr:
+    case a: VStr =>
+      other match {
+      case b: VStr =>
         a.s() == b.s()
-      else:
+      case _ =>
         false
       }
-    else:
+    case _ =>
       other is VNil
     }
 }

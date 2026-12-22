@@ -4,7 +4,7 @@
 // Exercises: sealed ADT case-enum (NgramOrder) with methods, records with
 // methods (TokenPair, FreqEntry, ModelStats), extension methods on String and
 // Int, collection pipelines (map / filter / fold / groupBy / sortedBy /
-// distinct / find / zip / partition), select / pattern-match on types,
+// distinct / find / zip / partition), match / pattern-match on types,
 // nullable types, do[Option] monadic chaining, closures, string interpolation,
 // foreach over ranges and (k,v) maps, try/catch, while/for loops, recursion.
 
@@ -65,15 +65,15 @@ enum NgramOrder {
   case Bigram
   case Trigram
 public:
-  def label(): String = select this {
-    case x is Unigram: "unigram"
-    case x is Bigram:  "bigram"
-    case x is Trigram: "trigram"
+  def label(): String = this match {
+    case x: Unigram => "unigram"
+    case x: Bigram => "bigram"
+    case x: Trigram => "trigram"
   }
-  def n(): Int = select this {
-    case x is Unigram: 1
-    case x is Bigram:  2
-    case x is Trigram: 3
+  def n(): Int = this match {
+    case x: Unigram => 1
+    case x: Bigram => 2
+    case x: Trigram => 3
   }
 }
 

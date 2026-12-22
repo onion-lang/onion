@@ -125,13 +125,13 @@ final class OnionArgumentRetyping {
   }
 
   /**
-   * An `if`/`else`, `select` or `try` whose branches may join to a raw type (#3243): with
+   * An `if`/`else`, `match` or `try` whose branches may join to a raw type (#3243): with
    * `Option[String]` and `Option[Int]` branches the join is `Option`, which fits the target, so
    * only the re-type checks each branch.
    */
   def isBranching(e: AST.Node): Boolean {
     if e is AST.IfExpression { return !Objects::isNull((e as AST.IfExpression).elseBlock()) }
-    return e is AST.SelectExpression || e is AST.TryExpression
+    return e is AST.MatchExpression || e is AST.TryExpression
   }
 
   /**

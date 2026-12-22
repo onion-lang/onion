@@ -37,7 +37,7 @@ final class OnionMigrationRules {
   static val DEFAULT_SUBJECT: String = "`ret`"
   static val DEFAULT_REWRITTEN_AS: String = "rewritten as a contract predicate"
 
-  static def ed(offset: Int, length: Int, replacement: String, line: Int, column: Int, note: String, subject: String): Ed =
+  internal static def ed(offset: Int, length: Int, replacement: String, line: Int, column: Int, note: String, subject: String): Ed =
     new Ed(offset, length, replacement, line, column, note, subject, false, null, DEFAULT_REWRITTEN_AS, new ArrayList[Int]())
 
   static def withOffset(e: Ed, offset: Int): Ed =
@@ -103,7 +103,7 @@ final class OnionMigrationRules {
   }
 
   /** [[codeTokens]], or none when the lexer throws an exception. */
-  static def tokensOrNone(source: String): List[Token] {
+  internal static def tokensOrNone(source: String): List[Token] {
     try {
       return codeTokens(source)
     } catch e: Exception {
@@ -112,7 +112,7 @@ final class OnionMigrationRules {
   }
 
   /** The image of `tokens[i]`, or "" outside the list. */
-  static def imageAt(tokens: List[Token], i: Int): String {
+  internal static def imageAt(tokens: List[Token], i: Int): String {
     if i >= 0 && i < tokens.size() { return tokens[i].image }
     return ""
   }
@@ -122,7 +122,7 @@ final class OnionMigrationRules {
     return null
   }
 
-  static def isMember(image: String): Boolean = image == "." || image == "::" || image == "?."
+  internal static def isMember(image: String): Boolean = image == "." || image == "::" || image == "?."
 
   /**
    * The character offset of a lexer position; -1 when no character sits there. The lexer
@@ -152,7 +152,7 @@ final class OnionMigrationRules {
   }
 
   /** The lexer's line and column of the character at `offset`: the inverse of [[offsetOf]]. */
-  static def lineColumnOf(source: String, offset: Int): Pos {
+  internal static def lineColumnOf(source: String, offset: Int): Pos {
     val lineStart = source.lastIndexOf('\n' as Int, offset - 1) + 1
     var line = 1
     for var i: Int = 0; i < lineStart; i++ {
@@ -170,7 +170,7 @@ final class OnionMigrationRules {
   }
 
   /** Where `token` starts in `source`, if its image is there; -1 when not. */
-  static def startOf(source: String, token: Token): Int {
+  internal static def startOf(source: String, token: Token): Int {
     val at = offsetOf(source, token.beginLine, token.beginColumn)
     if at >= 0 && source.startsWith(token.image, at) { return at }
     return -1
@@ -193,7 +193,7 @@ final class OnionMigrationRules {
    * The code inside each `#{...}` of a string literal token. A single-quoted string skips a
    * `#{` behind an odd number of backslashes; braces are matched skipping string literals.
    */
-  static def interpolationBodies(token: Token): List[Body] {
+  internal static def interpolationBodies(token: Token): List[Body] {
     val bodies: List[Body] = new ArrayList[Body]()
     val single = token.kind == K::STRING
     if !single && token.kind != K::MULTI_LINE_STRING { return bodies }

@@ -2,7 +2,7 @@
 //
 // Exercises: records, ADT case-enum with methods, plain enum, generics
 // (List[T]/Map[K,V]), collection pipelines (filter/map/groupBy/sortedBy/
-// fold/count/find/distinct), select/type-pattern exhaustiveness,
+// fold/count/find/distinct), match/type-pattern exhaustiveness,
 // nullable types, closures, string interpolation, foreach (list + map k,v),
 // while, extension Int/String.
 
@@ -14,23 +14,23 @@ enum Period {
   case Paleolithic; case Neolithic; case BronzeAge; case IronAge
   case Classical; case Medieval; case Modern
 public:
-  def label(): String = select this {
-    case p is Paleolithic: "Paleolithic"
-    case p is Neolithic:   "Neolithic"
-    case p is BronzeAge:   "Bronze Age"
-    case p is IronAge:     "Iron Age"
-    case p is Classical:   "Classical"
-    case p is Medieval:    "Medieval"
-    case p is Modern:      "Modern"
+  def label(): String = this match {
+    case p: Paleolithic => "Paleolithic"
+    case p: Neolithic => "Neolithic"
+    case p: BronzeAge => "Bronze Age"
+    case p: IronAge => "Iron Age"
+    case p: Classical => "Classical"
+    case p: Medieval => "Medieval"
+    case p: Modern => "Modern"
   }
-  def approxDate(): String = select this {
-    case p is Paleolithic: "pre-10000 BC"
-    case p is Neolithic:   "10000-3000 BC"
-    case p is BronzeAge:   "3000-1200 BC"
-    case p is IronAge:     "1200-550 BC"
-    case p is Classical:   "550 BC-500 AD"
-    case p is Medieval:    "500-1500 AD"
-    case p is Modern:      "post-1500 AD"
+  def approxDate(): String = this match {
+    case p: Paleolithic => "pre-10000 BC"
+    case p: Neolithic => "10000-3000 BC"
+    case p: BronzeAge => "3000-1200 BC"
+    case p: IronAge => "1200-550 BC"
+    case p: Classical => "550 BC-500 AD"
+    case p: Medieval => "500-1500 AD"
+    case p: Modern => "post-1500 AD"
   }
 }
 
@@ -46,27 +46,27 @@ enum ArtifactType {
   case BoneRemains(species: String, humanRemains: Boolean)
   case Architectural(buildMat: String, featureType: String)
 public:
-  def label(): String = select this {
-    case t is LithicTool:    "Tool: #{t.material()} (#{t.toolFunction()})"
-    case t is Ceramic:       "Ceramic: #{t.material()}, #{t.decoration()}"
-    case t is Jewelry: {
+  def label(): String = this match {
+    case t: LithicTool => "Tool: #{t.material()} (#{t.toolFunction()})"
+    case t: Ceramic => "Ceramic: #{t.material()}, #{t.decoration()}"
+    case t: Jewelry => {
       val gem: String = if t.gemstone() == "" { "" } else { " + #{t.gemstone()}" }
       "Jewelry: #{t.material()}#{gem}"
     }
-    case t is Coin:          "Coin: #{t.metal()} #{t.denomination()}"
-    case t is BoneRemains: {
+    case t: Coin => "Coin: #{t.metal()} #{t.denomination()}"
+    case t: BoneRemains => {
       val who: String = if t.humanRemains() { "human" } else { t.species() }
       "Bone: #{who}"
     }
-    case t is Architectural: "Feature: #{t.buildMat()} #{t.featureType()}"
+    case t: Architectural => "Feature: #{t.buildMat()} #{t.featureType()}"
   }
-  def category(): String = select this {
-    case t is LithicTool:    "Material Culture"
-    case t is Ceramic:       "Material Culture"
-    case t is Jewelry:       "Adornment"
-    case t is Coin:          "Economy"
-    case t is BoneRemains:   "Biological"
-    case t is Architectural: "Architecture"
+  def category(): String = this match {
+    case t: LithicTool => "Material Culture"
+    case t: Ceramic => "Material Culture"
+    case t: Jewelry => "Adornment"
+    case t: Coin => "Economy"
+    case t: BoneRemains => "Biological"
+    case t: Architectural => "Architecture"
   }
 }
 

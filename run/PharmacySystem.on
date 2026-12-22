@@ -1,6 +1,6 @@
 // PharmacySystem.on — pharmacy prescription management system
 // Exercises: records, ADT enums, classes, collection pipelines,
-//            nullable, select/pattern matching, string interpolation,
+//            nullable, match/pattern matching, string interpolation,
 //            foreach over maps and ranges
 
 import {
@@ -15,13 +15,13 @@ enum DrugCategory {
   case Antihistamine
   case Supplement
 public:
-  def label(): String = select this {
-    case c is Antibiotic:       "Antibiotic"
-    case c is Analgesic:        "Analgesic"
-    case c is Antidepressant:   "Antidepressant"
-    case c is Antihypertensive: "Antihypertensive"
-    case c is Antihistamine:    "Antihistamine"
-    case c is Supplement:       "Supplement"
+  def label(): String = this match {
+    case c: Antibiotic => "Antibiotic"
+    case c: Analgesic => "Analgesic"
+    case c: Antidepressant => "Antidepressant"
+    case c: Antihypertensive => "Antihypertensive"
+    case c: Antihistamine => "Antihistamine"
+    case c: Supplement => "Supplement"
   }
 }
 
@@ -31,15 +31,15 @@ enum PrescriptionStatus {
   case Expired
   case Cancelled
 public:
-  def label(): String = select this {
-    case s is Active:    "ACTIVE"
-    case s is Filled:    "FILLED"
-    case s is Expired:   "EXPIRED"
-    case s is Cancelled: "CANCELLED"
+  def label(): String = this match {
+    case s: Active => "ACTIVE"
+    case s: Filled => "FILLED"
+    case s: Expired => "EXPIRED"
+    case s: Cancelled => "CANCELLED"
   }
-  def isOpen(): Boolean = select this {
-    case s is Active: true
-    else: false
+  def isOpen(): Boolean = this match {
+    case s: Active => true
+    case _ => false
   }
 }
 
@@ -302,13 +302,13 @@ IO::println("── Summary ─────────────────�
 val totalRx: Int = prescriptions.size
 val activeCount: Int = prescriptions.filter { rx -> rx.status().isOpen() }.size
 val filledCount: Int = prescriptions.filter { rx ->
-  select rx.status() { case s is Filled: true; else: false }
+  rx.status() match { case s: Filled => true; case _ => false }
 }.size
 val expiredCount: Int = prescriptions.filter { rx ->
-  select rx.status() { case s is Expired: true; else: false }
+  rx.status() match { case s: Expired => true; case _ => false }
 }.size
 val cancelledCount: Int = prescriptions.filter { rx ->
-  select rx.status() { case s is Cancelled: true; else: false }
+  rx.status() match { case s: Cancelled => true; case _ => false }
 }.size
 val avgAge: Int = patients.fold(0) { acc, p -> acc + p.age() } / patients.size
 IO::println("  Patients         : #{patients.size}  (avg age: #{avgAge})")

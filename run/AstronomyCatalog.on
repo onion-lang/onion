@@ -68,12 +68,12 @@ if faint != null {
   IO::println("faint: none")
 }
 
-// select on enum values
+// match on enum values
 def isDeepSky(c: SkyClass): Boolean {
   var r: Boolean = false
-  select c {
-    case SkyClass::GALAXY, SkyClass::NEBULA, SkyClass::CLUSTER: r = true
-    else: r = false
+  c match {
+    case SkyClass::GALAXY | SkyClass::NEBULA | SkyClass::CLUSTER => r = true
+    case _ => r = false
   }
   return r
 }
@@ -135,21 +135,21 @@ enum Weather {
 
 def weatherLabel(w: Weather): String {
   var s: String = ""
-  select w {
-    case c is Clear:   s = "clear seeing=" + c.seeing()
-    case c is Cloudy:  s = "cloudy " + c.coverage() + "%"
-    case r is Rain:    s = "rain " + r.mmPerHour() + "mm/h"
-    case f is Fog:     s = "fog"
+  w match {
+    case c: Clear => s = "clear seeing=" + c.seeing()
+    case c: Cloudy => s = "cloudy " + c.coverage() + "%"
+    case r: Rain => s = "rain " + r.mmPerHour() + "mm/h"
+    case f: Fog => s = "fog"
   }
   return s
 }
 
 def usableNight(w: Weather): Boolean {
   var ok: Boolean = false
-  select w {
-    case c is Clear:  ok = c.seeing() > 1.0
-    case c is Cloudy: ok = c.coverage() < 40
-    else: ok = false
+  w match {
+    case c: Clear => ok = c.seeing() > 1.0
+    case c: Cloudy => ok = c.coverage() < 40
+    case _ => ok = false
   }
   return ok
 }
@@ -286,11 +286,11 @@ var seeingSamples: Int = 0
 var i2: Int = 0
 while i2 < log.size {
   val w = log[i2].weather()
-  select w {
-    case c is Clear:
+  w match {
+    case c: Clear =>
       totalSeeing = totalSeeing + c.seeing()
       seeingSamples = seeingSamples + 1
-    else:
+    case _ =>
   }
   i2 = i2 + 1
 }

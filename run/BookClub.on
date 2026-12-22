@@ -2,7 +2,7 @@
 // Exercises: homogeneous enum, ADT case-enum, records with methods,
 // classes with ArrayList, extension methods on Int, collection pipelines
 // (map/filter/fold/groupBy/sortedBy/distinct/find/partition/reduce),
-// select / type patterns, string interpolation, foreach ranges and map-entry
+// match / type patterns, string interpolation, foreach ranges and map-entry
 // destructuring, nullable, try/catch, recursion, and while loops.
 
 import { java.util.ArrayList }
@@ -27,21 +27,21 @@ extension Int {
 enum Genre {
   Fiction, NonFiction, Mystery, SciFi, Fantasy, Biography, History
 public:
-  def label(): String = select this {
-    case Genre::Fiction:    "Fiction"
-    case Genre::NonFiction: "Non-Fiction"
-    case Genre::Mystery:    "Mystery"
-    case Genre::SciFi:      "Sci-Fi"
-    case Genre::Fantasy:    "Fantasy"
-    case Genre::Biography:  "Biography"
-    case Genre::History:    "History"
-    else: "Other"
+  def label(): String = this match {
+    case Genre::Fiction => "Fiction"
+    case Genre::NonFiction => "Non-Fiction"
+    case Genre::Mystery => "Mystery"
+    case Genre::SciFi => "Sci-Fi"
+    case Genre::Fantasy => "Fantasy"
+    case Genre::Biography => "Biography"
+    case Genre::History => "History"
+    case _ => "Other"
   }
-  def recommendedLength(): Int = select this {
-    case Genre::NonFiction: 300
-    case Genre::Biography:  350
-    case Genre::History:    400
-    else: 250
+  def recommendedLength(): Int = this match {
+    case Genre::NonFiction => 300
+    case Genre::Biography => 350
+    case Genre::History => 400
+    case _ => 250
   }
 }
 
@@ -53,19 +53,19 @@ enum ReadStatus {
   case Finished(rating: Int)
   case Abandoned(reason: String)
 public:
-  def label(): String = select this {
-    case s is Unread:     "Not started"
-    case s is InProgress: "Reading (p.#{s.page()})"
-    case s is Finished:   "Done – #{s.rating().stars()}"
-    case s is Abandoned:  "Abandoned: #{s.reason()}"
+  def label(): String = this match {
+    case s: Unread => "Not started"
+    case s: InProgress => "Reading (p.#{s.page()})"
+    case s: Finished => "Done – #{s.rating().stars()}"
+    case s: Abandoned => "Abandoned: #{s.reason()}"
   }
-  def isDone(): Boolean = select this {
-    case s is Finished: true
-    else: false
+  def isDone(): Boolean = this match {
+    case s: Finished => true
+    case _ => false
   }
-  def rating(): Int = select this {
-    case s is Finished: s.rating()
-    else: 0
+  def rating(): Int = this match {
+    case s: Finished => s.rating()
+    case _ => 0
   }
 }
 
@@ -187,10 +187,10 @@ public:
 def pagesRead(m: Member): Int {
   return m.shelf.fold(0) { acc, mb ->
     val s = (mb as MemberBook).status()
-    val extra = select s {
-      case st is Finished:   (mb as MemberBook).book().pages()
-      case st is InProgress: st.page()
-      else: 0
+    val extra = s match {
+      case st: Finished => (mb as MemberBook).book().pages()
+      case st: InProgress => st.page()
+      case _ => 0
     }
     (acc as Int) + extra
   }

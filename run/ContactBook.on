@@ -2,7 +2,7 @@
 // Exercises: records, data-carrying enums, classes, collection pipelines
 // (filter/map/sortedBy/groupBy/fold/find/distinct), foreach(k,v)-in-map,
 // nullable fields, closures, string interpolation, extension methods,
-// and select/pattern matching.
+// and match/pattern matching.
 
 enum Priority {
   LOW, NORMAL, HIGH, VIP
@@ -141,12 +141,12 @@ public:
 
   // Top N contacts sorted by priority (VIP first) then name
   def topN(n: Int): List[Contact] {
-    val priorityScore = (p: Priority) -> select p {
-      case Priority::VIP: 4
-      case Priority::HIGH: 3
-      case Priority::NORMAL: 2
-      case Priority::LOW: 1
-      else: 0
+    val priorityScore = (p: Priority) -> p match {
+      case Priority::VIP => 4
+      case Priority::HIGH => 3
+      case Priority::NORMAL => 2
+      case Priority::LOW => 1
+      case _ => 0
     }
     val ranked = contacts.sortedBy { c ->
       val c2 = c as Contact
@@ -251,16 +251,16 @@ IO::println("Longest name: #{longestName}")
 val totalTags = book.fold(0) { acc, c -> (acc as Int) + (c as Contact).tags().size }
 IO::println("Total tags: #{totalTags}, avg tags/contact: #{totalTags / book.size}")
 
-// ── Section 5: Select pattern matching ───────────────────────────────────
+// ── Section 5: Pattern matching ───────────────────────────────────
 
 IO::println("\n--- Priority descriptions ---")
 foreach c: Contact in book.sortedBy { c -> (c as Contact).name() } {
-  val desc = select (c as Contact).group() {
-    case Priority::VIP:    "gold-tier"
-    case Priority::HIGH:   "silver-tier"
-    case Priority::NORMAL: "standard"
-    case Priority::LOW:    "basic"
-    else: "unknown"
+  val desc = (c as Contact).group() match {
+    case Priority::VIP => "gold-tier"
+    case Priority::HIGH => "silver-tier"
+    case Priority::NORMAL => "standard"
+    case Priority::LOW => "basic"
+    case _ => "unknown"
   }
   IO::println("  #{(c as Contact).name()}: #{desc}")
 }

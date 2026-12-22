@@ -9,7 +9,7 @@
 //   foreach over maps and ranges
 //   string interpolation #{}
 //   null safety / Elvis / !! assertion
-//   select / type-pattern matching with guards
+//   match / type-pattern matching with guards
 //   try/catch
 //   recursion (optimal green-time finder)
 
@@ -38,22 +38,22 @@ enum CongestionTier {
   case Heavy
   case Gridlock
 public:
-  def label(): String = select this {
-    case f is Free:     "FREE    "
-    case m is Moderate: "MODERATE"
-    case h is Heavy:    "HEAVY   "
-    case g is Gridlock: "GRIDLOCK"
+  def label(): String = this match {
+    case f: Free => "FREE    "
+    case m: Moderate => "MODERATE"
+    case h: Heavy => "HEAVY   "
+    case g: Gridlock => "GRIDLOCK"
   }
-  def multiplier(): Double = select this {
-    case f is Free:     1.0
-    case m is Moderate: 1.3
-    case h is Heavy:    1.7
-    case g is Gridlock: 2.2
+  def multiplier(): Double = this match {
+    case f: Free => 1.0
+    case m: Moderate => 1.3
+    case h: Heavy => 1.7
+    case g: Gridlock => 2.2
   }
-  def urgent(): Boolean = select this {
-    case h is Heavy:    true
-    case g is Gridlock: true
-    else: false
+  def urgent(): Boolean = this match {
+    case h: Heavy => true
+    case g: Gridlock => true
+    case _ => false
   }
 }
 
@@ -63,11 +63,11 @@ enum SignalPhase {
   case AllRed
   case FlashingYellow
 public:
-  def axes(): String = select this {
-    case ns is NorthSouth:     "N/S"
-    case ew is EastWest:       "E/W"
-    case ar is AllRed:         "ALL"
-    case fy is FlashingYellow: "FLY"
+  def axes(): String = this match {
+    case ns: NorthSouth => "N/S"
+    case ew: EastWest => "E/W"
+    case ar: AllRed => "ALL"
+    case fy: FlashingYellow => "FLY"
   }
 }
 

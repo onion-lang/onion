@@ -3,7 +3,7 @@
 //   records with from re"..." parser; data-carrying enum; ADT case-enum
 //   extension methods; collection pipelines (groupBy/sortedBy/fold/filter/map/partition)
 //   foreach over maps and ranges; string interpolation; nullable / null checks
-//   select / type-pattern matching with guards; closures; try/catch; recursion
+//   match / type-pattern matching with guards; closures; try/catch; recursion
 //   while loops; do[Option] notation
 
 import { java.util.* }
@@ -24,20 +24,20 @@ record RaceResult(driver: String, position: Int, totalMs: Int, fastestLap: Int, 
 enum TyreCompound {
   SOFT, MEDIUM, HARD
 public:
-  def degradation(): Int = select this {
-    case TyreCompound::SOFT:   15
-    case TyreCompound::MEDIUM: 8
-    case TyreCompound::HARD:   4
+  def degradation(): Int = this match {
+    case TyreCompound::SOFT => 15
+    case TyreCompound::MEDIUM => 8
+    case TyreCompound::HARD => 4
   }
-  def gripBonus(): Int = select this {
-    case TyreCompound::SOFT:   12
-    case TyreCompound::MEDIUM: 6
-    case TyreCompound::HARD:   0
+  def gripBonus(): Int = this match {
+    case TyreCompound::SOFT => 12
+    case TyreCompound::MEDIUM => 6
+    case TyreCompound::HARD => 0
   }
-  def label(): String = select this {
-    case TyreCompound::SOFT:   "S"
-    case TyreCompound::MEDIUM: "M"
-    case TyreCompound::HARD:   "H"
+  def label(): String = this match {
+    case TyreCompound::SOFT => "S"
+    case TyreCompound::MEDIUM => "M"
+    case TyreCompound::HARD => "H"
   }
 }
 
@@ -47,15 +47,15 @@ enum RaceEvent {
   case Retirement(driver: String, lap: Int, cause: String)
   case PenaltyTime(driver: String, seconds: Int, reason: String)
 public:
-  def describe(): String = select this {
-    case sc is SafetyCar:    "Safety car lap #{sc.lap()}: #{sc.reason()}"
-    case fl is FastestLap:   "Fastest lap: #{fl.driver()} lap #{fl.lap()} #{fl.timeMs()}ms"
-    case dnf is Retirement:  "DNF: #{dnf.driver()} lap #{dnf.lap()} - #{dnf.cause()}"
-    case pen is PenaltyTime: "Penalty: #{pen.driver()} +#{pen.seconds()}s (#{pen.reason()})"
+  def describe(): String = this match {
+    case sc: SafetyCar => "Safety car lap #{sc.lap()}: #{sc.reason()}"
+    case fl: FastestLap => "Fastest lap: #{fl.driver()} lap #{fl.lap()} #{fl.timeMs()}ms"
+    case dnf: Retirement => "DNF: #{dnf.driver()} lap #{dnf.lap()} - #{dnf.cause()}"
+    case pen: PenaltyTime => "Penalty: #{pen.driver()} +#{pen.seconds()}s (#{pen.reason()})"
   }
-  def isIncident(): Boolean = select this {
-    case dnf2 is Retirement: true
-    else: false
+  def isIncident(): Boolean = this match {
+    case dnf2: Retirement => true
+    case _ => false
   }
 }
 
@@ -172,10 +172,10 @@ def pitTimeFor(name: String): Int {
 def penaltyMsFor(name: String): Int {
   var total: Int = 0
   foreach e: RaceEvent in events {
-    select e {
-      case pen is PenaltyTime:
+    e match {
+      case pen: PenaltyTime =>
         if pen.driver() == name { total = total + pen.seconds() * 1000 }
-      else:
+      case _ =>
     }
   }
   return total
@@ -192,9 +192,9 @@ def pointsFor(pos: Int): Int {
 
 val retiredDrivers: List[String] = []
 foreach ev: RaceEvent in events {
-  select ev {
-    case r is Retirement: retiredDrivers.add(r.driver())
-    else:
+  ev match {
+    case r: Retirement => retiredDrivers.add(r.driver())
+    case _ =>
   }
 }
 
@@ -296,10 +296,10 @@ IO::println("\n── Pit Stop Summary ─────────────�
 val sortedPits = pitStops.sortedBy { p -> (p as PitStop).duration() }
 foreach p: PitStop in sortedPits {
   val tyre: String = p.tyre()
-  val compound: TyreCompound = select tyre {
-    case "SOFT":   TyreCompound::SOFT
-    case "MEDIUM": TyreCompound::MEDIUM
-    else:          TyreCompound::HARD
+  val compound: TyreCompound = tyre match {
+    case "SOFT" => TyreCompound::SOFT
+    case "MEDIUM" => TyreCompound::MEDIUM
+    case _ => TyreCompound::HARD
   }
   IO::println("  #{p.driver().padRight(12)} lap #{p.lap()} | #{p.duration()}ms | #{tyre} (degradation=#{compound.degradation()}/lap)")
 }

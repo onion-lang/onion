@@ -1,7 +1,7 @@
 // RunLengthCoder.on — Run-length encoding and decoding with statistics
 // Exercises: ADT case-enum (RleToken: Literal/Run), records with methods,
 // class with typed-Map state, collection pipelines (map / filter / fold /
-// sortedBy), select type-pattern matching, ranges (0..<n), nullable types,
+// sortedBy), match type-pattern matching, ranges (0..<n), nullable types,
 // foreach (k,v) over Map[String,Int], string interpolation, while / foreach.
 
 // ─── Token ADT ───────────────────────────────────────────────────────────────
@@ -10,17 +10,17 @@ enum RleToken {
   case Literal(char: String)
   case Run(char: String, count: Int)
 public:
-  def charVal(): String = select this {
-    case l is Literal: l.char()
-    case r is Run:     r.char()
+  def charVal(): String = this match {
+    case l: Literal => l.char()
+    case r: Run => r.char()
   }
-  def length(): Int = select this {
-    case l is Literal: 1
-    case r is Run:     r.count()
+  def length(): Int = this match {
+    case l: Literal => 1
+    case r: Run => r.count()
   }
-  def describe(): String = select this {
-    case l is Literal: "'#{l.char()}'"
-    case r is Run:     "#{r.count()}x'#{r.char()}'"
+  def describe(): String = this match {
+    case l: Literal => "'#{l.char()}'"
+    case r: Run => "#{r.count()}x'#{r.char()}'"
   }
 }
 
@@ -79,9 +79,9 @@ public:
     val tokens: List[RleToken] = tokenise(text)
     var result: String = ""
     foreach t: RleToken in tokens {
-      select t {
-        case l is Literal: result = result + l.char()
-        case r is Run:     result = result + "#{r.count()}:#{r.char()}"
+      t match {
+        case l: Literal => result = result + l.char()
+        case r: Run => result = result + "#{r.count()}:#{r.char()}"
       }
     }
     return result
@@ -288,9 +288,9 @@ def main(): void {
   var runCount: Int = 0
   var litCount: Int = 0
   foreach t: RleToken in tokens3 {
-    select t {
-      case r is Run:     runCount++
-      case l is Literal: litCount++
+    t match {
+      case r: Run => runCount++
+      case l: Literal => litCount++
     }
   }
   IO::println("  Text    : \"#{dna}\"")

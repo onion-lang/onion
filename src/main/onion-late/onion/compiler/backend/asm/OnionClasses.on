@@ -222,7 +222,7 @@ public:
     cw.visitSource(sourceFile(classDef), null)
     innerClasses(cw, classDef)
 
-    // A sealed type lists its subtypes in the class file, as javac does, so `select` in a
+    // A sealed type lists its subtypes in the class file, as javac does, so `match` in a
     // module compiled against it is checked for exhaustiveness.
     if classDef.isSealed() {
       val permitted = new HashSet[String]()

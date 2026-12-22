@@ -20,9 +20,9 @@ def against(fixture: String, status: Int): Result[Summary, LlmError] {
   }
 }
 
-def errorOf(r: Result[Summary, LlmError]): LlmError = select r {
-  case ok is Result.Ok:   throw new IllegalStateException("expected an error, got " + ok.value())
-  case err is Result.Err: err.error()
+def errorOf(r: Result[Summary, LlmError]): LlmError = r match {
+  case ok: Result.Ok => throw new IllegalStateException("expected an error, got " + ok.value())
+  case err: Result.Err => err.error()
 }
 
 // A good answer reads into the record, lists and nested records included.

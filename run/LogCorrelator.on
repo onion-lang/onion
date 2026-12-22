@@ -2,7 +2,7 @@
 // Exercises: ADT enum (LogLevel/Source), records (LogEntry, TraceGroup,
 // SourceStats), collection pipelines (groupBy/filter/map/sortedBy/find/
 // partition), extension methods (String/Int/Double), string interpolation,
-// foreach on map (k,v) and ranges, nullable types, select/case dispatch,
+// foreach on map (k,v) and ranges, nullable types, match/case dispatch,
 // while loops.
 
 import {
@@ -46,19 +46,19 @@ enum LogLevel {
   Debug, Info, Warn, Error, Fatal
 
 public:
-  def label(): String = select this {
-    case LogLevel::Debug: "DEBUG"
-    case LogLevel::Info:  "INFO "
-    case LogLevel::Warn:  "WARN "
-    case LogLevel::Error: "ERROR"
-    case LogLevel::Fatal: "FATAL"
+  def label(): String = this match {
+    case LogLevel::Debug => "DEBUG"
+    case LogLevel::Info => "INFO "
+    case LogLevel::Warn => "WARN "
+    case LogLevel::Error => "ERROR"
+    case LogLevel::Fatal => "FATAL"
   }
-  def severity(): Int = select this {
-    case LogLevel::Debug: 0
-    case LogLevel::Info:  1
-    case LogLevel::Warn:  2
-    case LogLevel::Error: 3
-    case LogLevel::Fatal: 4
+  def severity(): Int = this match {
+    case LogLevel::Debug => 0
+    case LogLevel::Info => 1
+    case LogLevel::Warn => 2
+    case LogLevel::Error => 3
+    case LogLevel::Fatal => 4
   }
   def isAlert(): Boolean = this.severity() >= 2
 }
@@ -69,12 +69,12 @@ enum Source {
   Web, Auth, Database, Background, Gateway
 
 public:
-  def tag(): String = select this {
-    case Source::Web:        "WEB "
-    case Source::Auth:       "AUTH"
-    case Source::Database:   "DB  "
-    case Source::Background: "BKG "
-    case Source::Gateway:    "GW  "
+  def tag(): String = this match {
+    case Source::Web => "WEB "
+    case Source::Auth => "AUTH"
+    case Source::Database => "DB  "
+    case Source::Background => "BKG "
+    case Source::Gateway => "GW  "
   }
 }
 
@@ -328,11 +328,11 @@ def printProblemTraces(groups: List[Object]): void {
     val sorted = tg.entries().sortedBy { e -> (e as LogEntry).ts() }
     foreach e: Object in sorted {
       val le  = e as LogEntry
-      val pfx = select le.level() {
-        case LogLevel::Fatal: "!!! "
-        case LogLevel::Error: "!!  "
-        case LogLevel::Warn:  "~   "
-        else:                 "    "
+      val pfx = le.level() match {
+        case LogLevel::Fatal => "!!! "
+        case LogLevel::Error => "!!  "
+        case LogLevel::Warn => "~   "
+        case _ => "    "
       }
       IO::println("    #{pfx}#{le.formatted()}")
     }

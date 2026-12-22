@@ -2,7 +2,7 @@
 //
 // Exercises: ADT case-enum (DataType, Constraint), records with methods,
 // sealed interfaces, generic record ValidationResult[T], collection pipelines
-// (map/filter/groupBy/sortedBy/find/flatMap/distinct/count), select/pattern
+// (map/filter/groupBy/sortedBy/find/flatMap/distinct/count), match/pattern
 // matching, nullable types, closures, string interpolation, try/catch,
 // recursion (topological sort), while/foreach loops, map (k,v) iteration.
 
@@ -31,22 +31,22 @@ enum DataType {
   case DateType
   case BlobType
 public:
-  def sqlName(): String = select this {
-    case d is VarChar:    "VARCHAR(#{d.maxLen()})"
-    case d is FixedChar:  "CHAR(#{d.len()})"
-    case d is IntType:    "INT"
-    case d is BigIntType: "BIGINT"
-    case d is Decimal:    "DECIMAL(#{d.precision()},#{d.scale()})"
-    case d is BooleanType:"BOOLEAN"
-    case d is TimestampType:"TIMESTAMP"
-    case d is DateType:   "DATE"
-    case d is BlobType:   "BLOB"
+  def sqlName(): String = this match {
+    case d: VarChar => "VARCHAR(#{d.maxLen()})"
+    case d: FixedChar => "CHAR(#{d.len()})"
+    case d: IntType => "INT"
+    case d: BigIntType => "BIGINT"
+    case d: Decimal => "DECIMAL(#{d.precision()},#{d.scale()})"
+    case d: BooleanType => "BOOLEAN"
+    case d: TimestampType => "TIMESTAMP"
+    case d: DateType => "DATE"
+    case d: BlobType => "BLOB"
   }
-  def isNumeric(): Boolean = select this {
-    case d is IntType: true
-    case d is BigIntType: true
-    case d is Decimal: true
-    else: false
+  def isNumeric(): Boolean = this match {
+    case d: IntType => true
+    case d: BigIntType => true
+    case d: Decimal => true
+    case _ => false
   }
 }
 
@@ -60,21 +60,21 @@ enum Constraint {
   case Check(expression: String)
   case ForeignKey(refTable: String, refColumn: String)
 public:
-  def sqlFragment(): String = select this {
-    case c is NotNull:     "NOT NULL"
-    case c is Unique:      "UNIQUE"
-    case c is PrimaryKey:  "PRIMARY KEY"
-    case c is Default:     "DEFAULT #{c.value()}"
-    case c is Check:       "CHECK (#{c.expression()})"
-    case c is ForeignKey:  "REFERENCES #{c.refTable()}(#{c.refColumn()})"
+  def sqlFragment(): String = this match {
+    case c: NotNull => "NOT NULL"
+    case c: Unique => "UNIQUE"
+    case c: PrimaryKey => "PRIMARY KEY"
+    case c: Default => "DEFAULT #{c.value()}"
+    case c: Check => "CHECK (#{c.expression()})"
+    case c: ForeignKey => "REFERENCES #{c.refTable()}(#{c.refColumn()})"
   }
-  def isPrimaryKey(): Boolean = select this {
-    case c is PrimaryKey: true
-    else: false
+  def isPrimaryKey(): Boolean = this match {
+    case c: PrimaryKey => true
+    case _ => false
   }
-  def isForeignKey(): Boolean = select this {
-    case c is ForeignKey: true
-    else: false
+  def isForeignKey(): Boolean = this match {
+    case c: ForeignKey => true
+    case _ => false
   }
 }
 
@@ -83,8 +83,8 @@ public:
 record Column(name: String, dataType: DataType, constraints: List[Constraint]) {
 public:
   def isNullable(): Boolean =
-    constraints.find { c: Constraint -> select c {
-      case n is NotNull: true; case p is PrimaryKey: true; else: false } } == null
+    constraints.find { c: Constraint -> c match {
+      case n: NotNull => true; case p: PrimaryKey => true; case _ => false } } == null
 
   def isPrimaryKey(): Boolean =
     constraints.find { c: Constraint -> c.isPrimaryKey() } != null
@@ -126,9 +126,9 @@ public:
     foreignKeys().map { c: Column ->
       val fk: Constraint? = c.foreignKey()
       if fk == null { "" }
-      else { select fk {
-        case f is ForeignKey: f.refTable()
-        else: ""
+      else { fk match {
+        case f: ForeignKey => f.refTable()
+        case _ => ""
       }}
     }.filter { s: String -> s.length() > 0 }.distinct()
 
@@ -179,13 +179,13 @@ public:
       foreach fkCol: Column in t.foreignKeys() {
         val fk: Constraint? = fkCol.foreignKey()
         if fk != null {
-          select fk {
-            case f is ForeignKey:
+          fk match {
+            case f: ForeignKey =>
               if tableNames.find { n: String -> n == f.refTable() } == null {
                 errors.add(new ValidationError(t.name(),
                   "column '#{fkCol.name()}' references unknown table '#{f.refTable()}'"))
               }
-            else: {}
+            case _ => {}
           }
         }
       }
@@ -360,10 +360,10 @@ def main(args: String[]): void {
     foreach fkCol: Column in t.foreignKeys() {
       val fk2: Constraint? = fkCol.foreignKey()
       if fk2 != null {
-        select fk2 {
-          case f is ForeignKey:
+        fk2 match {
+          case f: ForeignKey =>
             println("  #{t.name()}.#{fkCol.name()} → #{f.refTable()}.#{f.refColumn()}")
-          else: {}
+          case _ => {}
         }
       }
     }

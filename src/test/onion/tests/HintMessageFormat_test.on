@@ -57,7 +57,7 @@ public:
 }
 """))
       assert(!msgs.contains("'{'") && !msgs.contains("'}'"), msgs.toString())
-      assert(msgs.contains("select value { case 1: ...; else: ... }"), msgs.toString())
+      assert(msgs.contains("value match { case 1 => ...; case _ => ... }"), msgs.toString())
     }
 
     test("renders a literal brace for the dangling-else hint, not a quoted placeholder") {

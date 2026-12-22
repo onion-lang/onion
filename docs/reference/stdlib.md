@@ -1045,7 +1045,7 @@ Provided via `onion.Result`.
 - `res.fold(e -> ifErr, v -> ifOk)` — collapse to a single value
 - `res.recover(e -> value)` / `res.recoverWith(e -> otherResult)` — rescue an `Err`
 - `res.exists(predicate)` / `res.toList()`
-- Match by case: `case o is Result.Ok` / `case e is Result.Err`, then `o.value()` / `e.error()` at the scrutinee's type arguments; a `select` with both cases is exhaustive (see [Matching Nested Java Types](../guide/control-flow.md#matching-nested-java-types)). `Option.Some`/`Option.None` and `Outcome.Ok`/`Outcome.Bad` match the same way.
+- Match by case: `case o: Result.Ok` / `case e: Result.Err`, then `o.value()` / `e.error()` at the scrutinee's type arguments; a `match` with both cases is exhaustive (see [Matching Nested Java Types](../guide/control-flow.md#matching-nested-java-types)). `Option.Some`/`Option.None` and `Outcome.Ok`/`Outcome.Bad` match the same way.
 
 ## Future Module
 
@@ -2374,22 +2374,22 @@ if r.isOk() {
   }
 } else {
   val f = r.getError()
-  select f.kind() {
-    case "timeout": IO::println("gave up after 120 s")
-    case "connect": IO::println("could not reach #{f.url()}: #{f.message()}")
-    else:           IO::println("connection broke: #{f.message()}")
+  f.kind() match {
+    case "timeout" => IO::println("gave up after 120 s")
+    case "connect" => IO::println("could not reach #{f.url()}: #{f.message()}")
+    case _ => IO::println("connection broke: #{f.message()}")
   }
 }
 ```
 
 The two outcomes can also be matched by case. The bindings are typed from the `Result`'s type
 arguments, so `ok.value()` is an `Http.Response` and `no.error()` an `Http.HttpFailure`, and the
-`select` needs no `else`:
+`match` needs no `case _`:
 
 ```
-select Http::request("GET", url).send() {
-  case ok is Result.Ok:  IO::println("HTTP #{ok.value().status}")
-  case no is Result.Err: IO::println("no response (#{no.error().kind()})")
+Http::request("GET", url).send() match {
+  case ok: Result.Ok => IO::println("HTTP #{ok.value().status}")
+  case no: Result.Err => IO::println("no response (#{no.error().kind()})")
 }
 ```
 
@@ -2729,13 +2729,13 @@ server
   an unknown path is a 404.
 - **A handler that throws** is a 500. The server keeps running.
 
-`handleAll` is also the place to route with `select`, when paths need a pattern:
+`handleAll` is also the place to route with `match`, when paths need a pattern:
 
 ```onion
-server.handleAll((req) -> select req.path() {
-  case re"/users/(\d+)" (id): Server::json("{\"id\":" + id + "}")
-  case "/health":             Server::text("ok")
-  else:                       Server::notFound()
+server.handleAll((req) -> req.path() match {
+  case re"/users/(\d+)" (id) => Server::json("{\"id\":" + id + "}")
+  case "/health" => Server::text("ok")
+  case _ => Server::notFound()
 })
 ```
 
@@ -3390,8 +3390,8 @@ Regex::matchGroups(input, pattern): List[String]
 Matches only if the **whole** `input` matches `pattern` (anchored, unlike `find`/
 `findAll`, which match anywhere); returns `null` otherwise. On a match, returns the
 capture groups (index 0 is group 1); a group that did not participate in the match
-yields `""` rather than `null`. This is the primitive behind the `case re"..." (a, b):`
-select pattern (see "Regex literals" in CLAUDE.md) — the compiler desugars an anchored
+yields `""` rather than `null`. This is the primitive behind the `case re"..." (a, b) =>`
+match pattern (see "Regex literals" in CLAUDE.md) — the compiler desugars an anchored
 regex pattern into a `matchGroups` call plus a null check.
 
 ```

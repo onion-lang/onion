@@ -2,7 +2,7 @@
 // TTL-based cache eviction, upstream stub resolver, and query statistics.
 // Exercises: records with methods, ADT case-enum, data-carrying enum, interface,
 // classes, typed generics, collection pipelines (map/filter/sortedBy/find/
-// groupBy/fold), select/is pattern matching, nullable, foreach (k,v) in map,
+// groupBy/fold), match/is pattern matching, nullable, foreach (k,v) in map,
 // extension methods on String, string interpolation, while loops, try/catch.
 
 import { java.util.ArrayList }
@@ -67,23 +67,23 @@ enum RecordType {
   case NS
   case Unknown(raw: String)
 public:
-  def label(): String = select this {
-    case t is A:       "A"
-    case t is AAAA:    "AAAA"
-    case t is CNAME:   "CNAME"
-    case t is MX:      "MX"
-    case t is TXT:     "TXT"
-    case t is NS:      "NS"
-    case u is Unknown: u.raw()
+  def label(): String = this match {
+    case t: A => "A"
+    case t: AAAA => "AAAA"
+    case t: CNAME => "CNAME"
+    case t: MX => "MX"
+    case t: TXT => "TXT"
+    case t: NS => "NS"
+    case u: Unknown => u.raw()
   }
-  static def of(s: String): RecordType = select s {
-    case "A":     new A()
-    case "AAAA":  new AAAA()
-    case "CNAME": new CNAME()
-    case "MX":    new MX()
-    case "TXT":   new TXT()
-    case "NS":    new NS()
-    else:         new Unknown(s)
+  static def of(s: String): RecordType = s match {
+    case "A" => new A()
+    case "AAAA" => new AAAA()
+    case "CNAME" => new CNAME()
+    case "MX" => new MX()
+    case "TXT" => new TXT()
+    case "NS" => new NS()
+    case _ => new Unknown(s)
   }
 }
 

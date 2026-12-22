@@ -2,7 +2,7 @@
 //
 // Features exercised: records (TextStats, ReadabilityReport); data-carrying
 // enum ReadabilityBand; class TextAnalyzer; collection pipelines (map/filter/
-// fold/sortedBy); closures; string interpolation; foreach; select/pattern
+// fold/sortedBy); closures; string interpolation; foreach; match/pattern
 // matching; static methods; recursion; nullable; while loops.
 
 record TextStats(
@@ -30,14 +30,14 @@ enum ReadabilityBand {
   case VeryDifficult(minScore: Double)
 
   public:
-    def label(): String = select this {
-      case v is VeryEasy:        "Very Easy (5th grade)"
-      case v is Easy:            "Easy (6th grade)"
-      case v is FairlyEasy:      "Fairly Easy (7th grade)"
-      case v is Standard:        "Standard (8th-9th grade)"
-      case v is FairlyDifficult: "Fairly Difficult (10th-12th grade)"
-      case v is Difficult:       "Difficult (College)"
-      case v is VeryDifficult:   "Very Difficult (Professional)"
+    def label(): String = this match {
+      case v: VeryEasy => "Very Easy (5th grade)"
+      case v: Easy => "Easy (6th grade)"
+      case v: FairlyEasy => "Fairly Easy (7th grade)"
+      case v: Standard => "Standard (8th-9th grade)"
+      case v: FairlyDifficult => "Fairly Difficult (10th-12th grade)"
+      case v: Difficult => "Difficult (College)"
+      case v: VeryDifficult => "Very Difficult (Professional)"
     }
 }
 

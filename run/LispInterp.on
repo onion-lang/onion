@@ -57,14 +57,14 @@ enum LispVal {
   case LNil
 
   public:
-  def display(): String = select this {
-    case v is LNum:  LispVal::formatNum(v.n())
-    case v is LStr:  "\"#{v.s()}\""
-    case v is LSym:  v.name()
-    case v is LBool: if v.b() { "#t" } else { "#f" }
-    case v is LList: "(#{LispVal::listDisplay(v.items())})"
-    case v is LFun:  "#<lambda>"
-    case v is LNil:  "nil"
+  def display(): String = this match {
+    case v: LNum => LispVal::formatNum(v.n())
+    case v: LStr => "\"#{v.s()}\""
+    case v: LSym => v.name()
+    case v: LBool => if v.b() { "#t" } else { "#f" }
+    case v: LList => "(#{LispVal::listDisplay(v.items())})"
+    case v: LFun => "#<lambda>"
+    case v: LNil => "nil"
   }
 
   static def formatNum(n: Double): String {
@@ -187,23 +187,23 @@ public:
 
   def parseVal(): LispVal {
     val tok = consume()
-    select tok.kind() {
-      case k is TNum:
+    tok.kind() match {
+      case k: TNum =>
         return new LNum(Double::parseDouble(tok.text()))
-      case k is TStr:
+      case k: TStr =>
         return new LStr(tok.text())
-      case k is TBool:
+      case k: TBool =>
         return new LBool(tok.text() == "#t")
-      case k is TSym:
+      case k: TSym =>
         return new LSym(tok.text())
-      case k is TLParen:
+      case k: TLParen =>
         val items = new ArrayList[Object]()
         while !(peek().kind() is TRParen) && !(peek().kind() is TEof) {
           items.add(parseVal())
         }
         consume()  // consume ')'
         return new LList(items)
-      else:
+      case _ =>
         return new LNil()
     }
   }
@@ -255,20 +255,20 @@ public:
     globalEnv.set("string-append",  new LSym("__str_append"))
   }
 
-  def numVal(v: LispVal): Double = select v {
-    case n is LNum: n.n()
-    else: throw new RuntimeException("Expected number, got: #{v.display()}")
+  def numVal(v: LispVal): Double = v match {
+    case n: LNum => n.n()
+    case _ => throw new RuntimeException("Expected number, got: #{v.display()}")
   }
 
-  def isTruthy(v: LispVal): Boolean = select v {
-    case b is LBool: b.b()
-    case n is LNil:  false
-    else:            true
+  def isTruthy(v: LispVal): Boolean = v match {
+    case b: LBool => b.b()
+    case n: LNil => false
+    case _ => true
   }
 
-  def getList(v: LispVal, who: String): ArrayList[Object] = select v {
-    case lst is LList: lst.items()
-    else: throw new RuntimeException("#{who}: not a list: #{v.display()}")
+  def getList(v: LispVal, who: String): ArrayList[Object] = v match {
+    case lst: LList => lst.items()
+    case _ => throw new RuntimeException("#{who}: not a list: #{v.display()}")
   }
 
   def applyBuiltin(name: String, args: ArrayList[Object]): LispVal {
@@ -370,14 +370,14 @@ public:
   }
 
   def applyFn(fn: LispVal, args: ArrayList[Object]): LispVal {
-    select fn {
-      case sym is LSym:
+    fn match {
+      case sym: LSym =>
         val n = sym.name()
         if n.startsWith("__") { return applyBuiltin(n, args) }
         val resolved = globalEnv.get(n)
         if resolved != null { return applyFn(resolved as LispVal, args) }
         throw new RuntimeException("Undefined function: #{n}")
-      case f is LFun:
+      case f: LFun =>
         val callEnv = new LispEnv(f.env())
         val params = f.params()
         var i = 0
@@ -386,23 +386,23 @@ public:
           i++
         }
         return eval(f.body(), callEnv)
-      else:
+      case _ =>
         throw new RuntimeException("Not a function: #{fn.display()}")
     }
   }
 
   def eval(form: LispVal, env: LispEnv): LispVal {
-    select form {
-      case n is LNum:  return n
-      case s is LStr:  return s
-      case b is LBool: return b
-      case n is LNil:  return n
-      case sym is LSym:
+    form match {
+      case n: LNum => return n
+      case s: LStr => return s
+      case b: LBool => return b
+      case n: LNil => return n
+      case sym: LSym =>
         val name = sym.name()
         val v = env.get(name)
         if v != null { return (v as LispVal) }
         throw new RuntimeException("Undefined symbol: #{name}")
-      case lst is LList:
+      case lst: LList =>
         val items = lst.items()
         if items.size == 0 { return new LNil() }
         val head = items[0] as LispVal
@@ -482,7 +482,7 @@ public:
         while i2 < items.size { restItems.add(items[i2]); i2++ }
         val args = evalArgs(restItems, env)
         return applyFn(fn, args)
-      else: return form
+      case _ => return form
     }
   }
 

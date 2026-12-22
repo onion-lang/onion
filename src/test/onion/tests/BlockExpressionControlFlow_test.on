@@ -2,7 +2,7 @@ import { regression.ShellSuite }
 
 /**
  * Regression tests for issue #296: a block used as an EXPRESSION value
- * (a `val x = { ... }` block-expression, or a `select` `case P: { ... }` body)
+ * (a `val x = { ... }` block-expression, or a `match` `case P: { ... }` body)
  * failed to parse when a control-flow statement (if/while/foreach) appeared
  * before the trailing value expression.
  */
@@ -61,19 +61,19 @@ public:
       assertSuccess(60, result)
     }
 
-    test("accepts a control-flow statement before the trailing value in a select case body") {
+    test("accepts a control-flow statement before the trailing value in a match case body") {
       val result = runScript("""
 class SelectCaseBlock {
 public:
   static def main(args: String[]): Int {
     val n = 2
-    val r = select n {
-      case 2: {
+    val r = n match {
+      case 2 => {
         var x = 0
         if true { x = 10 }
         x + 5
       }
-      else: 0
+      case _ => 0
     }
     return r
   }

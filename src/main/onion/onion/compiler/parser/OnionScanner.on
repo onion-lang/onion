@@ -62,6 +62,7 @@ final class OnionScanner {
   static val ARROW: Int = kindOf("\"->\"")
   static val DOTDOT_LT: Int = kindOf("\"..<\"")
   static val DOTDOT: Int = kindOf("\"..\"")
+  static val FATARROW: Int = kindOf("\"=>\"")
   static val LARROW: Int = kindOf("\"<-\"")
   static val SUBTYPE: Int = kindOf("\"<:\"")
   static val NOT: Int = kindOf("\"!\"")
@@ -963,26 +964,26 @@ private:
     val c1 = if start + 1 < n { chars[start + 1] } else { '\0' }
     val c2 = if start + 2 < n { chars[start + 2] } else { '\0' }
     val c3 = if start + 3 < n { chars[start + 3] } else { '\0' }
-    select c {
-      case '+':
+    c match {
+      case '+' =>
         if c1 == '+' { return tok(PLUSPLUS, start, 2) }
         if c1 == '=' { return tok(ADDEQ, start, 2) }
         return tok(PLUS, start, 1)
-      case '-':
+      case '-' =>
         if c1 == '-' { return tok(MINUSMINUS, start, 2) }
         if c1 == '=' { return tok(SUBEQ, start, 2) }
         if c1 == '>' { return tok(ARROW, start, 2) }
         return tok(MINUS, start, 1)
-      case '*':
+      case '*' =>
         if c1 == '=' { return tok(MULEQ, start, 2) }
         return tok(STAR, start, 1)
-      case '/':
+      case '/' =>
         if c1 == '=' { return tok(DIVEQ, start, 2) }
         return tok(SLASH, start, 1)
-      case '%':
+      case '%' =>
         if c1 == '=' { return tok(MODEQ, start, 2) }
         return tok(PERC, start, 1)
-      case '<':
+      case '<' =>
         if c1 == '<' {
           if c2 == '=' { return tok(LSHIFTEQ, start, 3) }
           return tok(L2S, start, 2)
@@ -991,7 +992,7 @@ private:
         if c1 == '-' { return tok(LARROW, start, 2) }
         if c1 == ':' { return tok(SUBTYPE, start, 2) }
         return tok(LT, start, 1)
-      case '>':
+      case '>' =>
         if c1 == '>' {
           if c2 == '>' {
             if c3 == '=' { return tok(URSHIFTEQ, start, 4) }
@@ -1002,56 +1003,57 @@ private:
         }
         if c1 == '=' { return tok(GTEQ, start, 2) }
         return tok(GT, start, 1)
-      case '=':
+      case '=' =>
         if c1 == '=' {
           if c2 == '=' { return tok(REFEQ, start, 3) }
           return tok(EQ, start, 2)
         }
+        if c1 == '>' { return tok(FATARROW, start, 2) }
         return tok(ASSIGN, start, 1)
-      case '!':
+      case '!' =>
         if c1 == '=' {
           if c2 == '=' { return tok(REFNOTEQ, start, 3) }
           return tok(NOTEQ, start, 2)
         }
         if c1 == '!' { return tok(NOT_NULL, start, 2) }
         return tok(NOT, start, 1)
-      case '&':
+      case '&' =>
         if c1 == '&' { return tok(AND, start, 2) }
         if c1 == '=' { return tok(ANDEQ, start, 2) }
         return tok(AMP, start, 1)
-      case '|':
+      case '|' =>
         if c1 == '|' { return tok(OR, start, 2) }
         if c1 == '=' { return tok(OREQ, start, 2) }
         if c1 == '>' { return tok(PIPELINE, start, 2) }
         return tok(BAR, start, 1)
-      case '^':
+      case '^' =>
         if c1 == '=' { return tok(XOREQ, start, 2) }
         return tok(EOR, start, 1)
-      case '~': return tok(BN, start, 1)
-      case ':':
+      case '~' => return tok(BN, start, 1)
+      case ':' =>
         if c1 == ':' { return tok(COLON2, start, 2) }
         return tok(COLON, start, 1)
-      case ';': return tok(SEMI, start, 1)
-      case '.':
+      case ';' => return tok(SEMI, start, 1)
+      case '.' =>
         if c1 == '.' {
           if c2 == '.' { return tok(ELLIPSIS, start, 3) }
           if c2 == '<' { return tok(DOTDOT_LT, start, 3) }
           return tok(DOTDOT, start, 2)
         }
         return tok(DOT, start, 1)
-      case '{': return tok(LBRACE, start, 1)
-      case '}': return tok(RBRACE, start, 1)
-      case '(': return tok(LPAREN, start, 1)
-      case ')': return tok(RPAREN, start, 1)
-      case ',': return tok(COMMA, start, 1)
-      case '[': return tok(LBRACKET, start, 1)
-      case ']': return tok(RBRACKET, start, 1)
-      case '?':
+      case '{' => return tok(LBRACE, start, 1)
+      case '}' => return tok(RBRACE, start, 1)
+      case '(' => return tok(LPAREN, start, 1)
+      case ')' => return tok(RPAREN, start, 1)
+      case ',' => return tok(COMMA, start, 1)
+      case '[' => return tok(LBRACKET, start, 1)
+      case ']' => return tok(RBRACKET, start, 1)
+      case '?' =>
         if c1 == ':' { return tok(ELVIS, start, 2) }
         if c1 == '.' { return tok(SAFE_ACCESS, start, 2) }
         if c1 == '[' { return tok(SAFE_INDEX, start, 2) }
         return tok(QUESTION, start, 1)
-      else:
+      case _ =>
         return tok(ERROR, start, 1)
     }
   }

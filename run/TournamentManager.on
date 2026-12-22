@@ -1,6 +1,6 @@
 // TournamentManager.on — round-robin football tournament tracker
 // Exercises: records, data-carrying enums, interfaces, generics,
-// collection pipelines (sortedBy/filter/map/fold/find/count), select with
+// collection pipelines (sortedBy/filter/map/fold/find/count), match with
 // type patterns, nullable, closures, string interpolation, foreach on Map,
 // while loops, recursion, try/catch.
 
@@ -38,10 +38,10 @@ public:
   }
 
   def awayResult(): MatchResult {
-    select result() {
-      case r is Win:  return new Loss()
-      case r is Draw: return new Draw()
-      case r is Loss: return new Win()
+    result() match {
+      case r: Win => return new Loss()
+      case r: Draw => return new Draw()
+      case r: Loss => return new Win()
     }
   }
 
@@ -50,10 +50,10 @@ public:
   def summary(): String = "#{home.name} #{homeGoals}-#{awayGoals} #{away.name}"
 
   def resultLabel(): String {
-    select result() {
-      case r is Win:  return home.name + " WIN"
-      case r is Draw: return "DRAW"
-      case r is Loss: return away.name + " WIN"
+    result() match {
+      case r: Win => return home.name + " WIN"
+      case r: Draw => return "DRAW"
+      case r: Loss => return away.name + " WIN"
     }
   }
 }
@@ -78,12 +78,12 @@ public:
     val gf: Int = if isHome { report.homeGoals() } else { report.awayGoals() }
     val ga: Int = if isHome { report.awayGoals() } else { report.homeGoals() }
     val res: MatchResult = if isHome { report.result() } else { report.awayResult() }
-    select res {
-      case r is Win:
+    res match {
+      case r: Win =>
         return new Standing(team, played+1, won+1, drawn,   lost,   goalsFor+gf, goalsAgainst+ga)
-      case r is Draw:
+      case r: Draw =>
         return new Standing(team, played+1, won,   drawn+1, lost,   goalsFor+gf, goalsAgainst+ga)
-      case r is Loss:
+      case r: Loss =>
         return new Standing(team, played+1, won,   drawn,   lost+1, goalsFor+gf, goalsAgainst+ga)
     }
   }
@@ -218,17 +218,17 @@ def headToHeadPoints(a: Team, b: Team, results: List[MatchReport]): Int {
   var pts: Int = 0
   foreach m: MatchReport in results {
     if m.home().name() == a.name() && m.away().name() == b.name() {
-      select m.result() {
-        case r is Win:  pts = pts + 3
-        case r is Draw: pts = pts + 1
-        case r is Loss: pts = pts
+      m.result() match {
+        case r: Win => pts = pts + 3
+        case r: Draw => pts = pts + 1
+        case r: Loss => pts = pts
       }
     }
     if m.home().name() == b.name() && m.away().name() == a.name() {
-      select m.awayResult() {
-        case r is Win:  pts = pts + 3
-        case r is Draw: pts = pts + 1
-        case r is Loss: pts = pts
+      m.awayResult() match {
+        case r: Win => pts = pts + 3
+        case r: Draw => pts = pts + 1
+        case r: Loss => pts = pts
       }
     }
   }

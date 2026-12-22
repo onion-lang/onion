@@ -58,7 +58,7 @@ public:
   def isCallExpression(e: AST.Expression): Boolean =
     e is AST.MethodCall || e is AST.SafeMethodCall || e is AST.UnqualifiedMethodCall ||
       e is AST.StaticMethodCall || e is AST.TraitMethodCall || e is AST.SuperMethodCall
-  def typeSelectStatement(node: AST.SelectExpression, context: LocalContext): TypedAST.Term =
+  def typeSelectStatement(node: AST.MatchExpression, context: LocalContext): TypedAST.Term =
     body.typeSelectStatement(node, context)
   def put(node: AST.Node, term: TypedAST.Term): void =
     typing.put(node, term)

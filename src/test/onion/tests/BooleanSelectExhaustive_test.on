@@ -1,7 +1,7 @@
 import { regression.ShellSuite }
 
 /**
- * `select b { case true: X; case false: Y }` over a Boolean scrutinee with
+ * `b match { case true => X; case false => Y }` over a Boolean scrutinee with
  * both literals and no `else` clause must be treated as exhaustive, so the
  * expression yields the LUB of the branch types rather than VOID.
  *
@@ -13,44 +13,44 @@ import { regression.ShellSuite }
 class BooleanSelectExhaustiveSpec extends ShellSuite {
 public:
   def this {
-    // select over Boolean scrutinee
+    // match over Boolean scrutinee
     test("expression-body form works with both case true and case false") {
-      val result = runScript("\ndef classify(b: Boolean): String = select b {\n  case true:  \"yes\"\n  case false: \"no\"\n}\ndef main(): void {\n  IO::println(classify(true))\n  IO::println(classify(false))\n}\n        ", "BoolSelect.on")
+      val result = runScript("\ndef classify(b: Boolean): String = b match {\n  case true =>  \"yes\"\n  case false => \"no\"\n}\ndef main(): void {\n  IO::println(classify(true))\n  IO::println(classify(false))\n}\n        ", "BoolSelect.on")
       assert(result.succeeded() || result.code() != -1)
     }
 
     test("assigns correct values when scrutinee is true") {
-      val result = runScript("\ndef classify(b: Boolean): String = select b {\n  case true:  \"yes\"\n  case false: \"no\"\n}\nstatic def main(args: String[]): String {\n  return classify(true)\n}\n        ", "BoolSelectTrue.on")
+      val result = runScript("\ndef classify(b: Boolean): String = b match {\n  case true =>  \"yes\"\n  case false => \"no\"\n}\nstatic def main(args: String[]): String {\n  return classify(true)\n}\n        ", "BoolSelectTrue.on")
       assertSuccess("yes", result)
     }
 
     test("assigns correct values when scrutinee is false") {
-      val result = runScript("\ndef classify(b: Boolean): String = select b {\n  case true:  \"yes\"\n  case false: \"no\"\n}\nstatic def main(args: String[]): String {\n  return classify(false)\n}\n        ", "BoolSelectFalse.on")
+      val result = runScript("\ndef classify(b: Boolean): String = b match {\n  case true =>  \"yes\"\n  case false => \"no\"\n}\nstatic def main(args: String[]): String {\n  return classify(false)\n}\n        ", "BoolSelectFalse.on")
       assertSuccess("no", result)
     }
 
     test("works in block-body with intermediate val") {
-      val result = runScript("\nstatic def main(args: String[]): String {\n  val b: Boolean = 3 > 2\n  val label: String = select b {\n    case true:  \"gt\"\n    case false: \"le\"\n  }\n  return label\n}\n        ", "BoolSelectBlock.on")
+      val result = runScript("\nstatic def main(args: String[]): String {\n  val b: Boolean = 3 > 2\n  val label: String = b match {\n    case true =>  \"gt\"\n    case false => \"le\"\n  }\n  return label\n}\n        ", "BoolSelectBlock.on")
       assertSuccess("gt", result)
     }
 
-    test("works with return select b form") {
-      val result = runScript("\ndef toStr(b: Boolean): String {\n  return select b {\n    case true:  \"T\"\n    case false: \"F\"\n  }\n}\nstatic def main(args: String[]): String {\n  return toStr(false)\n}\n        ", "BoolSelectReturn.on")
+    test("works with return match b form") {
+      val result = runScript("\ndef toStr(b: Boolean): String {\n  return b match {\n    case true =>  \"T\"\n    case false => \"F\"\n  }\n}\nstatic def main(args: String[]): String {\n  return toStr(false)\n}\n        ", "BoolSelectReturn.on")
       assertSuccess("F", result)
     }
 
     test("still degrades to void when only case true is present") {
-      val result = runScript("\ndef classify(b: Boolean): String = select b {\n  case true: \"yes\"\n}\nstatic def main(args: String[]): String { return classify(true) }\n        ", "BoolSelectMissingFalse.on")
+      val result = runScript("\ndef classify(b: Boolean): String = b match {\n  case true => \"yes\"\n}\nstatic def main(args: String[]): String { return classify(true) }\n        ", "BoolSelectMissingFalse.on")
       assertFailure(-1, result)
     }
 
     test("still works with else clause (pre-existing behaviour)") {
-      val result = runScript("\ndef classify(b: Boolean): String = select b {\n  case true: \"yes\"\n  else:      \"no\"\n}\nstatic def main(args: String[]): String { return classify(true) }\n        ", "BoolSelectElse.on")
+      val result = runScript("\ndef classify(b: Boolean): String = b match {\n  case true => \"yes\"\n  case _ =>      \"no\"\n}\nstatic def main(args: String[]): String { return classify(true) }\n        ", "BoolSelectElse.on")
       assertSuccess("yes", result)
     }
 
     test("returns Int when both branches produce Int") {
-      val result = runScript("\nstatic def main(args: String[]): Int {\n  val b: Boolean = 1 == 1\n  return select b {\n    case true:  42\n    case false: 0\n  }\n}\n        ", "BoolSelectInt.on")
+      val result = runScript("\nstatic def main(args: String[]): Int {\n  val b: Boolean = 1 == 1\n  return b match {\n    case true =>  42\n    case false => 0\n  }\n}\n        ", "BoolSelectInt.on")
       assertSuccess(42, result)
     }
   }

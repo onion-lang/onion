@@ -120,9 +120,9 @@ public:
 }
 class Test1 {
 public:
-  static def score(r: Res.R): Int = select r {
-    case o is Res.Ok: o.v()
-    case e is Res.Err: e.m().length()
+  static def score(r: Res.R): Int = r match {
+    case o: Res.Ok => o.v()
+    case e: Res.Err => e.m().length()
   }
   static def main(args: String[]): Int = score(Res::of(40)) + score(Res::of(-1))
 }
@@ -136,8 +136,8 @@ public:
   record Ok(v: Int) conforms R
   record Err(m: String) conforms R
 }
-def score(r: Res.R): Int = select r {
-  case o is Res.Ok: o.v()
+def score(r: Res.R): Int = r match {
+  case o: Res.Ok => o.v()
 }
         """, "NestedSealedMissing.on")
       assertFailure(-1, missing)
@@ -149,9 +149,9 @@ def score(r: Res.R): Int = select r {
 class Draw {
 public:
   enum Shape { case Circle(r: Int); case Dot }
-  static def area(s: Shape): Int = select s {
-    case c is Circle: c.r() * c.r() * 3
-    case d is Dot: 0
+  static def area(s: Shape): Int = s match {
+    case c: Circle => c.r() * c.r() * 3
+    case d: Dot => 0
   }
 }
 class Test1 {
@@ -284,9 +284,9 @@ sealed interface Res[T, E] {
 }
 class Test1 {
 public:
-  static def score(r: Res[Int, String]): Int = select r {
-    case o is Res.Ok: o.value()
-    case e is Res.Err: e.error().length()
+  static def score(r: Res[Int, String]): Int = r match {
+    case o: Res.Ok => o.value()
+    case e: Res.Err => e.error().length()
   }
   static def main(args: String[]): Int {
     val a: Res[Int, String] = new Res.Ok[Int, String](30)

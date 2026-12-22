@@ -1,7 +1,7 @@
 // PackageDelivery.on — package delivery tracking simulation
 // Exercises: ADT enum (PackageStatus), plain enum (Priority/Category),
 // records with example laws, classes, collection pipelines
-// (filter/map/sortedBy/groupBy/fold/find), select/type patterns,
+// (filter/map/sortedBy/groupBy/fold/find), match/type patterns,
 // nullable types, extension Int, closures, string interpolation,
 // try/catch, recursion, foreach with ranges, while.
 
@@ -129,23 +129,23 @@ public:
   }
 
   def isDelivered(): Boolean {
-    select status {
-      case s is Delivered:      return true
-      case s is Registered:     return false
-      case s is InTransit:      return false
-      case s is OutForDelivery: return false
-      case s is Failed:         return false
+    status match {
+      case s: Delivered => return true
+      case s: Registered => return false
+      case s: InTransit => return false
+      case s: OutForDelivery => return false
+      case s: Failed => return false
     }
     return false
   }
 
   def isFailed(): Boolean {
-    select status {
-      case s is Failed:         return true
-      case s is Registered:     return false
-      case s is InTransit:      return false
-      case s is OutForDelivery: return false
-      case s is Delivered:      return false
+    status match {
+      case s: Failed => return true
+      case s: Registered => return false
+      case s: InTransit => return false
+      case s: OutForDelivery => return false
+      case s: Delivered => return false
     }
     return false
   }
@@ -159,16 +159,16 @@ public:
   }
 
   def statusLine(): String {
-    select status {
-      case s is Registered:
+    status match {
+      case s: Registered =>
         return "REGISTERED  at " + s.registeredAt().asTime()
-      case s is InTransit:
+      case s: InTransit =>
         return "IN TRANSIT  " + s.origin() + " → " + s.dest() + " since " + s.since().asTime()
-      case s is OutForDelivery:
+      case s: OutForDelivery =>
         return "OUT DELIVERY  hub=" + s.hub() + " attempt=" + s.attempt()
-      case s is Delivered:
+      case s: Delivered =>
         return "DELIVERED  at " + s.deliveredAt().asTime() + " to " + s.recipient()
-      case s is Failed:
+      case s: Failed =>
         return "FAILED  after " + s.attempts() + " attempt(s): " + s.reason()
     }
     return "UNKNOWN"

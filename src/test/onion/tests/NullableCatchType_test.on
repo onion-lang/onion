@@ -6,7 +6,7 @@ import { regression.ShellSuite }
  * expected, but type E? is used" (E0000) instead of the null-safety error
  * (E0070, NULLABLE_MEMBER_ACCESS) that every other nullable-type misuse
  * (member access, indexing, operators, conditions, array size, foreach,
- * destructuring, throw, try-with-resources, range bounds, select scrutinee,
+ * destructuring, throw, try-with-resources, range bounds, match scrutinee,
  * assignment) already reports.
  *
  * Unlike those other forms, there is no runtime value to null-check here:

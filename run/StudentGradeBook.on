@@ -1,6 +1,6 @@
 // StudentGradeBook — manages students, courses, and grades.
 // Exercises: records, data-carrying enum, collection pipelines (filter/
-// map/fold/groupBy/sortedBy/sortedByDescending/find), select/pattern
+// map/fold/groupBy/sortedBy/sortedByDescending/find), match/pattern
 // matching, closures, string interpolation, nullable, recursion,
 // foreach (list + map entry + range), while loop, try/catch.
 
@@ -27,12 +27,12 @@ def letterGrade(score: Int): String {
 }
 
 def gradePoints(score: Int): Double {
-  select letterGrade(score) {
-    case "A": return 4.0
-    case "B": return 3.0
-    case "C": return 2.0
-    case "D": return 1.0
-    else:     return 0.0
+  letterGrade(score) match {
+    case "A" => return 4.0
+    case "B" => return 3.0
+    case "C" => return 2.0
+    case "D" => return 1.0
+    case _ => return 0.0
   }
 }
 

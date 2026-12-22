@@ -2,7 +2,7 @@
 // Exercises: records with law/example, ADT enums with methods, data-carrying
 // enums, classes, interfaces, generics, extension methods (Long/String/List),
 // collection pipelines (map/filter/fold/groupBy/sortedBy/find/partition/zip),
-// select/pattern matching with exhaustiveness, nullable, do notation (Option),
+// match/pattern matching with exhaustiveness, nullable, do notation (Option),
 // |> pipelines, foreach (range and map k,v), while, try/catch,
 // string interpolation, closures, recursion.
 
@@ -17,12 +17,12 @@ enum SpanStatus {
   case Error(message: String)
   case Timeout(limitMs: Long)
 public:
-  def label(): String = select this {
-    case s is Ok:      "OK"
-    case e is Error:   "ERR:" + e.message()
-    case t is Timeout: "TIMEOUT(#{t.limitMs()}ms)"
+  def label(): String = this match {
+    case s: Ok => "OK"
+    case e: Error => "ERR:" + e.message()
+    case t: Timeout => "TIMEOUT(#{t.limitMs()}ms)"
   }
-  def isOk(): Boolean = select this { case s is Ok: true; else: false }
+  def isOk(): Boolean = this match { case s: Ok => true; case _ => false }
 }
 
 enum SpanKind { Server, Client, Internal, Producer, Consumer }

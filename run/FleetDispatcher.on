@@ -1,7 +1,7 @@
 // Fleet Dispatcher - a vehicle-dispatch and trip-analytics system.
 // Exercises: sealed case-enums; records with methods; classes; generics;
 // collection pipelines (map/filter/fold/groupBy/sortedBy/partition/find);
-// select / pattern-matching with `is` type patterns; do[Option] monad;
+// match / pattern-matching with `is` type patterns; do[Option] monad;
 // try/catch; extension methods on Double; string interpolation; recursion;
 // foreach over ranges and Map entries; nullable types; while loops.
 
@@ -13,23 +13,23 @@ enum VehicleKind {
   case Van(cargoM3: Double, mpg: Double)
   case Motorcycle(mpg: Double)
 public:
-  def mpg(): Double = select this {
-    case c is Car:        c.mpg()
-    case t is Truck:      t.mpg()
-    case v is Van:        v.mpg()
-    case m is Motorcycle: m.mpg()
+  def mpg(): Double = this match {
+    case c: Car => c.mpg()
+    case t: Truck => t.mpg()
+    case v: Van => v.mpg()
+    case m: Motorcycle => m.mpg()
   }
-  def label(): String = select this {
-    case c is Car:        "Car(#{c.seats()}pax)"
-    case t is Truck:      "Truck(#{t.payloadTons()}t)"
-    case v is Van:        "Van(#{v.cargoM3()}m³)"
-    case m is Motorcycle: "Moto"
+  def label(): String = this match {
+    case c: Car => "Car(#{c.seats()}pax)"
+    case t: Truck => "Truck(#{t.payloadTons()}t)"
+    case v: Van => "Van(#{v.cargoM3()}m³)"
+    case m: Motorcycle => "Moto"
   }
-  def maxCargoTons(): Double = select this {
-    case c is Car:        0.1 * c.seats().doubleValue()
-    case t is Truck:      t.payloadTons()
-    case v is Van:        v.cargoM3() * 0.5
-    case m is Motorcycle: 0.05
+  def maxCargoTons(): Double = this match {
+    case c: Car => 0.1 * c.seats().doubleValue()
+    case t: Truck => t.payloadTons()
+    case v: Van => v.cargoM3() * 0.5
+    case m: Motorcycle => 0.05
   }
 }
 
@@ -130,9 +130,9 @@ public:
     val d = findDriver(driverId)
     if v == null || d == null { return false }
     val vk = (v as Vehicle).kind()
-    val canDrive = select vk {
-      case t is Truck: (d as Driver).canDriveTruck()
-      else: true
+    val canDrive = vk match {
+      case t: Truck => (d as Driver).canDriveTruck()
+      case _ => true
     }
     if !canDrive { return false }
     assignments[vehicleId] = driverId
@@ -363,11 +363,11 @@ println("")
 println("── Fleet Composition ───────────────────────────────────")
 var cars: Int = 0; var trucks: Int = 0; var vans: Int = 0; var motos: Int = 0
 foreach v: Vehicle in fd.allVehicles() {
-  select v.kind() {
-    case c is Car:        cars++
-    case t is Truck:      trucks++
-    case va is Van:       vans++
-    case m is Motorcycle: motos++
+  v.kind() match {
+    case c: Car => cars++
+    case t: Truck => trucks++
+    case va: Van => vans++
+    case m: Motorcycle => motos++
   }
 }
 println("  Cars: #{cars}  Trucks: #{trucks}  Vans: #{vans}  Motorcycles: #{motos}")

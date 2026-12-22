@@ -5,14 +5,14 @@ import {
 
 /**
  * A nullable `Boolean?` condition (`if b { }`, `while b { }`, `do { } while b`,
- * a `for` condition, or a `select` guard's `when b`) reported the generic
+ * a `for` condition, or a `match` guard's `when b`) reported the generic
  * "type Boolean is expected, but type Boolean? is used" (E0000) instead of
  * the null-safety error (E0070) that every other nullable-operand form
  * (unary/binary operators, indexing, member access, foreach collections,
  * destructuring) already reports.
  *
  * `ControlExpressionTyping.ensureBoolean` (used by `if`-as-expression and by
- * `select` guards via `SelectExpressionTyping.ensureBoolean`) and
+ * `match` guards via `SelectExpressionTyping.ensureBoolean`) and
  * `BlockElementLowering.ensureBooleanCondition` (used by `if`-as-statement,
  * `while`, `do-while`, and `for`) both delegate to the shared
  * `TypeCheckingHelpers.ensureBoolean`, but their `reportError` callback
@@ -47,12 +47,12 @@ public:
       }
     }
 
-    test("reports E0070, not the generic E0000 fallback, for a nullable `Boolean?` select guard") {
+    test("reports E0070, not the generic E0000 fallback, for a nullable `Boolean?` match guard") {
       val src = program(
         "val n: Int = 1\n    val b: Boolean? = null",
-        """select n {
-      case v when b: IO::println("x")
-      else: IO::println("y")
+        """n match {
+      case v if b => IO::println("x")
+      case _ => IO::println("y")
     }"""
       )
       val codes = errorCodes(src)

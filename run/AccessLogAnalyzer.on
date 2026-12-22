@@ -62,21 +62,21 @@ enum HttpStatus {
   case ServerError(code: Int)
 
 public:
-  def label(): String = select this {
-    case i is Info:        "1xx"
-    case s is Success:     "2xx"
-    case r is Redirect:    "3xx"
-    case c is ClientError: "4xx"
-    case e is ServerError: "5xx"
+  def label(): String = this match {
+    case i: Info => "1xx"
+    case s: Success => "2xx"
+    case r: Redirect => "3xx"
+    case c: ClientError => "4xx"
+    case e: ServerError => "5xx"
   }
-  def isError(): Boolean = select this {
-    case c is ClientError: true
-    case e is ServerError: true
-    else:                  false
+  def isError(): Boolean = this match {
+    case c: ClientError => true
+    case e: ServerError => true
+    case _ => false
   }
-  def isSuccess(): Boolean = select this {
-    case s is Success: true
-    else:              false
+  def isSuccess(): Boolean = this match {
+    case s: Success => true
+    case _ => false
   }
   static def of(code: Int): HttpStatus = {
     if code >= 500 { return new ServerError(code) }

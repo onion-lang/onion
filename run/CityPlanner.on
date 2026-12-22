@@ -3,7 +3,7 @@
 // (BuildingType), data-carrying enum (ZoneClass), plain enum (Direction),
 // extension methods on Int and Double, classes with interface conformance,
 // collection pipelines (map/filter/fold/groupBy/sortedBy/find/count/partition),
-// select / type-pattern matching with sealed exhaustiveness, string
+// match / type-pattern matching with sealed exhaustiveness, string
 // interpolation, nullable types, closures, try/catch, recursion, while and
 // foreach over ranges and map (k,v) entries.
 
@@ -52,27 +52,27 @@ enum BuildingType {
   case Industrial(workers: Int)
   case Park
 public:
-  def label(): String = select this {
-    case r is Residential: "Res(#{r.units()}u)"
-    case c is Commercial:  "Com(#{c.sqFt()}sqft)"
-    case i is Industrial:  "Ind(#{i.workers()}w)"
-    case p is Park:        "Park"
+  def label(): String = this match {
+    case r: Residential => "Res(#{r.units()}u)"
+    case c: Commercial => "Com(#{c.sqFt()}sqft)"
+    case i: Industrial => "Ind(#{i.workers()}w)"
+    case p: Park => "Park"
   }
-  def daytimeOccupancy(): Int = select this {
-    case r is Residential: r.units() * 2
-    case c is Commercial:  c.sqFt() / 50
-    case i is Industrial:  i.workers()
-    case p is Park:        0
+  def daytimeOccupancy(): Int = this match {
+    case r: Residential => r.units() * 2
+    case c: Commercial => c.sqFt() / 50
+    case i: Industrial => i.workers()
+    case p: Park => 0
   }
-  def taxBase(): Int = select this {
-    case r is Residential: r.units() * 500
-    case c is Commercial:  c.sqFt() * 2
-    case i is Industrial:  i.workers() * 800
-    case p is Park:        0
+  def taxBase(): Int = this match {
+    case r: Residential => r.units() * 500
+    case c: Commercial => c.sqFt() * 2
+    case i: Industrial => i.workers() * 800
+    case p: Park => 0
   }
-  def isGreenSpace(): Boolean = select this {
-    case p is Park: true
-    else: false
+  def isGreenSpace(): Boolean = this match {
+    case p: Park => true
+    case _ => false
   }
 }
 

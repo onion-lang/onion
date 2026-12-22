@@ -1,6 +1,6 @@
 // DoubleEntry.on — double-entry bookkeeping ledger simulation.
 // Exercises: ADT enum, records with methods, classes, Map/List pipelines,
-// groupBy, filter, fold, sortedBy, select/is patterns, string interpolation,
+// groupBy, filter, fold, sortedBy, match/is patterns, string interpolation,
 // nullable, foreach over map entries, closures, while loop.
 
 // ── Account type ADT ──────────────────────────────────────────────────────────
@@ -12,19 +12,19 @@ enum AccountType {
   case Revenue
   case Expense
 public:
-  def isDebitNormal(): Boolean = select this {
-    case x is Asset:   true
-    case x is Liability: false
-    case x is Equity:  false
-    case x is Revenue: false
-    case x is Expense: true
+  def isDebitNormal(): Boolean = this match {
+    case x: Asset => true
+    case x: Liability => false
+    case x: Equity => false
+    case x: Revenue => false
+    case x: Expense => true
   }
-  def label(): String = select this {
-    case x is Asset:   "Asset"
-    case x is Liability: "Liability"
-    case x is Equity:  "Equity"
-    case x is Revenue: "Revenue"
-    case x is Expense: "Expense"
+  def label(): String = this match {
+    case x: Asset => "Asset"
+    case x: Liability => "Liability"
+    case x: Equity => "Equity"
+    case x: Revenue => "Revenue"
+    case x: Expense => "Expense"
   }
 }
 
@@ -179,16 +179,16 @@ IO::println("  Balanced: " + (totalDebit == totalCredit))
 IO::println("\n=== Income Statement (Jan 2024) ===")
 val revenues = tb.filter { ab ->
   val a = ab as AccountBalance
-  select a.acct().acctType() {
-    case x is Revenue: true
-    else: false
+  a.acct().acctType() match {
+    case x: Revenue => true
+    case _ => false
   }
 }
 val expenses = tb.filter { ab ->
   val a = ab as AccountBalance
-  select a.acct().acctType() {
-    case x is Expense: true
-    else: false
+  a.acct().acctType() match {
+    case x: Expense => true
+    case _ => false
   }
 }
 
@@ -218,27 +218,27 @@ IO::println("Net Income: #{netIncome}")
 IO::println("\n=== Balance Sheet Summary ===")
 val assetTotal = tb
   .filter { ab ->
-    select (ab as AccountBalance).acct().acctType() {
-      case x is Asset: true
-      else: false
+    (ab as AccountBalance).acct().acctType() match {
+      case x: Asset => true
+      case _ => false
     }
   }
   .fold(0) { acc, ab -> (acc as Int) + (ab as AccountBalance).balance() }
 
 val liabTotal = tb
   .filter { ab ->
-    select (ab as AccountBalance).acct().acctType() {
-      case x is Liability: true
-      else: false
+    (ab as AccountBalance).acct().acctType() match {
+      case x: Liability => true
+      case _ => false
     }
   }
   .fold(0) { acc, ab -> (acc as Int) + (0 - (ab as AccountBalance).balance()) }
 
 val equityTotal = tb
   .filter { ab ->
-    select (ab as AccountBalance).acct().acctType() {
-      case x is Equity: true
-      else: false
+    (ab as AccountBalance).acct().acctType() match {
+      case x: Equity => true
+      case _ => false
     }
   }
   .fold(0) { acc, ab -> (acc as Int) + (0 - (ab as AccountBalance).balance()) }

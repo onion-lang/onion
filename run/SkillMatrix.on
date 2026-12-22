@@ -1,7 +1,7 @@
 // SkillMatrix.on — team competency matrix and project staffing advisor
 // Exercises: records with methods, data-carrying enums, ADT enums, classes,
 // collection pipelines (map/filter/fold/groupBy/sortedBy/sortedByDescending/
-// find/take/distinct), select/pattern matching, nullable, closures,
+// find/take/distinct), match/pattern matching, nullable, closures,
 // string interpolation, extension methods, while/foreach/ranges.
 
 // ─── Enums ────────────────────────────────────────────────────────────────────
@@ -24,15 +24,15 @@ enum Recommendation {
   case FormalTraining(topic: String, course: String)
   case AlreadyProficient
 public:
-  def describe(): String = select this {
-    case r is SelfStudy:       "Self-study '#{r.topic()}' (~#{r.hours()}h)"
-    case r is Mentorship:      "Mentorship on '#{r.topic()}' by #{r.mentor()}"
-    case r is FormalTraining:  "Formal training: #{r.course()} (#{r.topic()})"
-    case a is AlreadyProficient: "No training needed"
+  def describe(): String = this match {
+    case r: SelfStudy => "Self-study '#{r.topic()}' (~#{r.hours()}h)"
+    case r: Mentorship => "Mentorship on '#{r.topic()}' by #{r.mentor()}"
+    case r: FormalTraining => "Formal training: #{r.course()} (#{r.topic()})"
+    case a: AlreadyProficient => "No training needed"
   }
-  def isNeeded(): Boolean = select this {
-    case a is AlreadyProficient: false
-    else: true
+  def isNeeded(): Boolean = this match {
+    case a: AlreadyProficient => false
+    case _ => true
   }
 }
 
@@ -62,10 +62,10 @@ public:
 record Project(id: Int, name: String, status: ProjectStatus,
                requirements: List[ProjectRequirement]) {
 public:
-  def isActive(): Boolean = select status() {
-    case ProjectStatus::Active:   true
-    case ProjectStatus::Planning: true
-    else:                         false
+  def isActive(): Boolean = status() match {
+    case ProjectStatus::Active => true
+    case ProjectStatus::Planning => true
+    case _ => false
   }
 }
 
@@ -123,11 +123,11 @@ def recommend(eng: Engineer, skill: String, expertName: String): Recommendation 
   if lv == null {
     return new FormalTraining(skill, "Intro to " + skill)
   }
-  return select (lv as ProficiencyLevel) {
-    case ProficiencyLevel::Novice:       new Mentorship(skill, expertName)
-    case ProficiencyLevel::Beginner:     new SelfStudy(skill, 20)
-    case ProficiencyLevel::Intermediate: new SelfStudy(skill, 10)
-    else:                                new AlreadyProficient()
+  return (lv as ProficiencyLevel) match {
+    case ProficiencyLevel::Novice => new Mentorship(skill, expertName)
+    case ProficiencyLevel::Beginner => new SelfStudy(skill, 20)
+    case ProficiencyLevel::Intermediate => new SelfStudy(skill, 10)
+    case _ => new AlreadyProficient()
   }
 }
 
@@ -267,10 +267,10 @@ def main(): void {
   foreach proj: Project in projects {
     if proj.isActive() {
       val result = staffProject(proj, engineers)
-      val statusStr = select proj.status() {
-        case ProjectStatus::Active:   "[ACTIVE]"
-        case ProjectStatus::Planning: "[PLANNING]"
-        else:                         "[OTHER]"
+      val statusStr = proj.status() match {
+        case ProjectStatus::Active => "[ACTIVE]"
+        case ProjectStatus::Planning => "[PLANNING]"
+        case _ => "[OTHER]"
       }
       IO::println("Project: #{proj.name()} #{statusStr}")
 

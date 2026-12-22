@@ -144,10 +144,10 @@ class SAStats {
 public:
   def this { this.improve = 0; this.worsenAccept = 0; this.reject = 0 }
   def tally(mr: MoveResult): void {
-    select mr {
-      case MoveResult::IMPROVE:       improve = improve + 1
-      case MoveResult::WORSEN_ACCEPT: worsenAccept = worsenAccept + 1
-      case MoveResult::REJECT:        reject = reject + 1
+    mr match {
+      case MoveResult::IMPROVE => improve = improve + 1
+      case MoveResult::WORSEN_ACCEPT => worsenAccept = worsenAccept + 1
+      case MoveResult::REJECT => reject = reject + 1
     }
   }
   def total(): Int = improve + worsenAccept + reject

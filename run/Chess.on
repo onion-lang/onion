@@ -13,7 +13,7 @@
 // Features exercised: records with methods, a class wrapping a mutable
 // array, nullable fields (Piece?), nested while/foreach loops, closures over
 // captured locals, List pipelines (map/filter/size), string interpolation,
-// select/case-is-style branching via if/else chains on record accessors,
+// match/case-is-style branching via if/else chains on record accessors,
 // and a hand-rolled clone-and-simulate approach to "does this move leave my
 // king in check" (no framework, no shortcuts).
 

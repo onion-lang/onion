@@ -4,7 +4,7 @@
 //            PlantingSlot), interfaces (Plantable, Describable), classes,
 //            collection pipelines (map/filter/groupBy/sortedBy/partition/zip/
 //            fold/reduce/distinct/find), foreach (ranges, List, Map k/v),
-//            select/is pattern matching, closures, string interpolation #{},
+//            match/is pattern matching, closures, string interpolation #{},
 //            nullable types, try/catch, extension methods, generics.
 
 import { java.util.List; java.util.Map }
@@ -48,34 +48,34 @@ enum Season { SPRING, SUMMER, AUTUMN, WINTER }
 enum SunExposure {
   FULL_SUN, PARTIAL_SHADE, FULL_SHADE
 public:
-  def label(): String = select this {
-    case SunExposure::FULL_SUN:      "Full Sun"
-    case SunExposure::PARTIAL_SHADE: "Partial Shade"
-    case SunExposure::FULL_SHADE:    "Full Shade"
-    else: "Unknown"
+  def label(): String = this match {
+    case SunExposure::FULL_SUN => "Full Sun"
+    case SunExposure::PARTIAL_SHADE => "Partial Shade"
+    case SunExposure::FULL_SHADE => "Full Shade"
+    case _ => "Unknown"
   }
-  def hoursPerDay(): Int = select this {
-    case SunExposure::FULL_SUN:      8
-    case SunExposure::PARTIAL_SHADE: 4
-    case SunExposure::FULL_SHADE:    2
-    else: 0
+  def hoursPerDay(): Int = this match {
+    case SunExposure::FULL_SUN => 8
+    case SunExposure::PARTIAL_SHADE => 4
+    case SunExposure::FULL_SHADE => 2
+    case _ => 0
   }
 }
 
 enum WaterNeeds {
   LOW, MODERATE, HIGH
 public:
-  def litersPerWeek(): Double = select this {
-    case WaterNeeds::LOW:      1.5
-    case WaterNeeds::MODERATE: 3.0
-    case WaterNeeds::HIGH:     6.0
-    else: 0.0
+  def litersPerWeek(): Double = this match {
+    case WaterNeeds::LOW => 1.5
+    case WaterNeeds::MODERATE => 3.0
+    case WaterNeeds::HIGH => 6.0
+    case _ => 0.0
   }
-  def label(): String = select this {
-    case WaterNeeds::LOW:      "Low"
-    case WaterNeeds::MODERATE: "Moderate"
-    case WaterNeeds::HIGH:     "High"
-    else: "?"
+  def label(): String = this match {
+    case WaterNeeds::LOW => "Low"
+    case WaterNeeds::MODERATE => "Moderate"
+    case WaterNeeds::HIGH => "High"
+    case _ => "?"
   }
 }
 
@@ -84,17 +84,17 @@ enum CompanionEffect {
   case Neutral
   case Harmful(reason: String)
 public:
-  def symbol(): String = select this {
-    case c is Beneficial: "✓"
-    case n is Neutral:    "~"
-    case h is Harmful:    "✗"
-    else: "?"
+  def symbol(): String = this match {
+    case c: Beneficial => "✓"
+    case n: Neutral => "~"
+    case h: Harmful => "✗"
+    case _ => "?"
   }
-  def description(): String = select this {
-    case c is Beneficial: "Beneficial: #{c.reason()}"
-    case n is Neutral:    "Neutral companions"
-    case h is Harmful:    "Harmful: #{h.reason()}"
-    else: "Unknown"
+  def description(): String = this match {
+    case c: Beneficial => "Beneficial: #{c.reason()}"
+    case n: Neutral => "Neutral companions"
+    case h: Harmful => "Harmful: #{h.reason()}"
+    case _ => "Unknown"
   }
 }
 
@@ -177,9 +177,9 @@ public:
 
   def partitionByWater(): List[List[Plant]] =
     plants_.partition { p ->
-      select (p as Plant).water() {
-        case WaterNeeds::HIGH: true
-        else: false
+      (p as Plant).water() match {
+        case WaterNeeds::HIGH => true
+        case _ => false
       }
     }
 

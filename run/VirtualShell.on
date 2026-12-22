@@ -1,7 +1,7 @@
 // VirtualShell.on — an in-memory virtual filesystem shell interpreter.
 // Exercises: ADT case-enums, records with methods, typed Map[String,X],
 // foreach (k,v) on Map, extension methods on String, nullable types,
-// select/type-pattern matching, collection pipelines (filter/map/sortedBy/fold),
+// match/type-pattern matching, collection pipelines (filter/map/sortedBy/fold),
 // string interpolation, while loops, try/catch, recursion.
 
 import { java.util.ArrayList }
@@ -120,21 +120,21 @@ public:
 
   def exec(cmd: Command): void {
     cmdCount = cmdCount + 1
-    val label: String = select cmd {
-      case c is Ls:       "ls #{c.dir()}"
-      case c is Pwd:      "pwd"
-      case c is Cd:       "cd #{c.target()}"
-      case c is Mkdir:    "mkdir #{c.path()}"
-      case c is Touch:    "touch #{c.path()}"
-      case c is Append:   "append #{c.path()}"
-      case c is Cat:      "cat #{c.path()}"
-      case c is Rm:       "rm #{c.path()}"
-      case c is Cp:       "cp #{c.src()} #{c.dst()}"
-      case c is Mv:       "mv #{c.src()} #{c.dst()}"
-      case c is Find:     "find #{c.name()}"
-      case c is GrepFile: "grep #{c.path()} #{c.pattern()}"
-      case c is Tree:     "tree #{c.root()}"
-      case c is Stats:    "stats"
+    val label: String = cmd match {
+      case c: Ls => "ls #{c.dir()}"
+      case c: Pwd => "pwd"
+      case c: Cd => "cd #{c.target()}"
+      case c: Mkdir => "mkdir #{c.path()}"
+      case c: Touch => "touch #{c.path()}"
+      case c: Append => "append #{c.path()}"
+      case c: Cat => "cat #{c.path()}"
+      case c: Rm => "rm #{c.path()}"
+      case c: Cp => "cp #{c.src()} #{c.dst()}"
+      case c: Mv => "mv #{c.src()} #{c.dst()}"
+      case c: Find => "find #{c.name()}"
+      case c: GrepFile => "grep #{c.path()} #{c.pattern()}"
+      case c: Tree => "tree #{c.root()}"
+      case c: Stats => "stats"
     }
     IO::println("[#{cmdCount}] $ #{label}")
     val output: String = run(cmd)
@@ -143,8 +143,8 @@ public:
   }
 
   def run(cmd: Command): String {
-    select cmd {
-      case c is Ls: {
+    cmd match {
+      case c: Ls => {
         val dir: String = resolve(c.dir())
         if !exists(dir) { return "ls: #{dir}: no such directory" }
         val raw: FsNode = fs.get(dir) as FsNode
@@ -154,8 +154,8 @@ public:
         return items.map { n -> "  #{n.icon()} #{n.name()}" }
                     .fold("") { acc, s -> if acc == "" { s } else { acc + "\n" + s } }
       }
-      case c is Pwd:   return cwd
-      case c is Cd: {
+      case c: Pwd => return cwd
+      case c: Cd => {
         val t: String = resolve(c.target())
         if !exists(t) { return "cd: #{t}: no such directory" }
         val node: FsNode = fs.get(t) as FsNode
@@ -163,18 +163,18 @@ public:
         cwd = t
         return "→ #{cwd}"
       }
-      case c is Mkdir: {
+      case c: Mkdir => {
         val p: String = resolve(c.path())
         if exists(p) { return "mkdir: #{p}: already exists" }
         fs.put(p, new FsNode(p, NodeType::Dir, ""))
         return "created directory #{p}"
       }
-      case c is Touch: {
+      case c: Touch => {
         val p: String = resolve(c.path())
         fs.put(p, new FsNode(p, NodeType::File, c.text()))
         return "#{p} (#{c.text().length()} chars)"
       }
-      case c is Append: {
+      case c: Append => {
         val p: String = resolve(c.path())
         if !exists(p) { return "append: #{p}: no such file" }
         val node: FsNode = fs.get(p) as FsNode
@@ -183,7 +183,7 @@ public:
         fs.put(p, new FsNode(p, NodeType::File, newContent))
         return "#{p} now #{newContent.length()} chars"
       }
-      case c is Cat: {
+      case c: Cat => {
         val p: String = resolve(c.path())
         if !exists(p) { return "cat: #{p}: no such file" }
         val node: FsNode = fs.get(p) as FsNode
@@ -192,13 +192,13 @@ public:
         if content == "" { return "(empty file)" }
         return content
       }
-      case c is Rm: {
+      case c: Rm => {
         val p: String = resolve(c.path())
         if !exists(p) { return "rm: #{p}: no such entry" }
         fs.remove(p)
         return "removed #{p}"
       }
-      case c is Cp: {
+      case c: Cp => {
         val src: String = resolve(c.src())
         val dst: String = resolve(c.dst())
         if !exists(src) { return "cp: #{src}: no such file" }
@@ -207,7 +207,7 @@ public:
         fs.put(dst, new FsNode(dst, NodeType::File, srcNode.content()))
         return "#{src} → #{dst} (#{srcNode.content().length()} chars)"
       }
-      case c is Mv: {
+      case c: Mv => {
         val src: String = resolve(c.src())
         val dst: String = resolve(c.dst())
         if !exists(src) { return "mv: #{src}: no such entry" }
@@ -216,7 +216,7 @@ public:
         fs.put(dst, new FsNode(dst, srcNode.kind(), srcNode.content()))
         return "#{src} → #{dst}"
       }
-      case c is GrepFile: {
+      case c: GrepFile => {
         val p: String = resolve(c.path())
         if !exists(p) { return "grep: #{p}: no such file" }
         val node: FsNode = fs.get(p) as FsNode
@@ -226,13 +226,13 @@ public:
         if matches.size == 0 { return "no matches for '#{c.pattern()}' in #{p}" }
         return matches.fold("") { acc, l -> if acc == "" { l } else { acc + "\n" + l } }
       }
-      case c is Find: {
+      case c: Find => {
         val results = findByName(c.name())
         if results.size == 0 { return "no entry named '#{c.name()}'" }
         return results.map { n -> "  #{n.icon()} #{n.path()}" }
                       .fold("") { acc, s -> if acc == "" { s } else { acc + "\n" + s } }
       }
-      case c is Tree: {
+      case c: Tree => {
         val root: String = resolve(c.root())
         if !exists(root) { return "tree: #{root}: no such directory" }
         val header: String = if root == "/" { "/" } else { root + "/" }
@@ -241,7 +241,7 @@ public:
         foreach l: Object in sub { lines.add(l as String) }
         return lines.fold("") { acc, s -> if acc == "" { s } else { acc + "\n" + s } }
       }
-      case c is Stats: {
+      case c: Stats => {
         var dirs: Int = 0
         var files: Int = 0
         var totalBytes: Int = 0

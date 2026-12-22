@@ -6,17 +6,17 @@ enum AlertLevel {
   case Orange
   case Red
   public:
-  def label(): String = select this {
-    case g is Green:  "GREEN"
-    case y is Yellow: "YELLOW"
-    case o is Orange: "ORANGE"
-    case r is Red:    "RED"
+  def label(): String = this match {
+    case g: Green => "GREEN"
+    case y: Yellow => "YELLOW"
+    case o: Orange => "ORANGE"
+    case r: Red => "RED"
   }
-  def threshold(): Double = select this {
-    case g is Green:  0.0
-    case y is Yellow: 3.0
-    case o is Orange: 5.0
-    case r is Red:    7.0
+  def threshold(): Double = this match {
+    case g: Green => 0.0
+    case y: Yellow => 3.0
+    case o: Orange => 5.0
+    case r: Red => 7.0
   }
 }
 
@@ -26,11 +26,11 @@ enum EventType {
   case Collapse
   case Induced
   public:
-  def label(): String = select this {
-    case t is Tectonic: "Tectonic"
-    case v is Volcanic: "Volcanic"
-    case c is Collapse: "Collapse"
-    case i is Induced:  "Induced"
+  def label(): String = this match {
+    case t: Tectonic => "Tectonic"
+    case v: Volcanic => "Volcanic"
+    case c: Collapse => "Collapse"
+    case i: Induced => "Induced"
   }
 }
 
@@ -61,10 +61,10 @@ enum StationStatus {
   case Offline
   case Maintenance
   public:
-  def label(): String = select this {
-    case o is Online:      "ONLINE"
-    case f is Offline:     "OFFLINE"
-    case m is Maintenance: "MAINTENANCE"
+  def label(): String = this match {
+    case o: Online => "ONLINE"
+    case f: Offline => "OFFLINE"
+    case m: Maintenance => "MAINTENANCE"
   }
 }
 
@@ -164,10 +164,10 @@ def main(): void {
 
   // Alerts summary
   val redEvents: List[SeismicEvent] = events.filter { e ->
-    select e.alertLevel() { case r is Red: true; else: false }
+    e.alertLevel() match { case r: Red => true; case _ => false }
   }
   val orangeEvents: List[SeismicEvent] = events.filter { e ->
-    select e.alertLevel() { case o is Orange: true; else: false }
+    e.alertLevel() match { case o: Orange => true; case _ => false }
   }
   IO::println("--- Alert Summary ---")
   IO::println("RED alerts (M >= 7.0):    #{redEvents.size}")
@@ -208,18 +208,18 @@ def main(): void {
   }
   IO::println("")
 
-  val onlineCount: Int = stations.filter { s -> select s.status() { case o is Online: true; else: false } }.size
-  val offlineCount: Int = stations.filter { s -> select s.status() { case o is Offline: true; else: false } }.size
-  val maintCount: Int = stations.filter { s -> select s.status() { case m is Maintenance: true; else: false } }.size
+  val onlineCount: Int = stations.filter { s -> s.status() match { case o: Online => true; case _ => false } }.size
+  val offlineCount: Int = stations.filter { s -> s.status() match { case o: Offline => true; case _ => false } }.size
+  val maintCount: Int = stations.filter { s -> s.status() match { case m: Maintenance => true; case _ => false } }.size
   IO::println("Online: #{onlineCount}  Offline: #{offlineCount}  Maintenance: #{maintCount}")
   IO::println("")
 
   // Find closest station for each RED/ORANGE event
   val alertEvents: List[SeismicEvent] = events.filter { e ->
-    select e.alertLevel() { case r is Red: true; case o is Orange: true; else: false }
+    e.alertLevel() match { case r: Red => true; case o: Orange => true; case _ => false }
   }
   val onlineStations: List[MonitoringStation] = stations.filter { s ->
-    select s.status() { case o is Online: true; else: false }
+    s.status() match { case o: Online => true; case _ => false }
   }
 
   IO::println("--- Closest Online Station per Alert Event ---")

@@ -397,20 +397,20 @@ private:
     sb.append(System::getProperty("onion.cli.script", "<script>"))
     if sub { sb.append(" ").append(nameOf(tool)) }
     foreach p in paramsOf(tool) {
-      sb.append(select str(p, "role") {
-        case "positional": " <" + str(p, "name") + ">"
-        case "switch": " [--" + flagName(p) + "]"
-        else: " [--" + flagName(p) + " <" + str(p, "type") + ">]"
+      sb.append(str(p, "role") match {
+        case "positional" => " <" + str(p, "name") + ">"
+        case "switch" => " [--" + flagName(p) + "]"
+        case _ => " [--" + flagName(p) + " <" + str(p, "type") + ">]"
       })
     }
     sb.append("\n")
     return sb.toString()
   }
 
-  static def paramLabel(p: Map[String, Object]): String = select str(p, "role") {
-    case "positional": "<" + str(p, "name") + ">"
-    case "switch": "--" + flagName(p)
-    else: "--" + flagName(p) + " <" + str(p, "type").toLowerCase() + ">"
+  static def paramLabel(p: Map[String, Object]): String = str(p, "role") match {
+    case "positional" => "<" + str(p, "name") + ">"
+    case "switch" => "--" + flagName(p)
+    case _ => "--" + flagName(p) + " <" + str(p, "type").toLowerCase() + ">"
   }
 
   /** The spelling `--help` and usage show for a flag: kebab-case (FRICTION F13). */
@@ -437,16 +437,16 @@ private:
 
   static def convert(raw: String, typeName: String): Object {
     try {
-      select typeName {
-      case "String": return raw
-      case "Int": return JInteger::valueOf(raw.trim())
-      case "Long": return JLong::valueOf(raw.trim())
-      case "Double": return JDouble::valueOf(raw.trim())
-      case "Float": return JFloat::valueOf(raw.trim())
-      case "Char": if raw.length() == 1 { return Character::valueOf(raw.charAt(0)) }
-      case "Short": return JShort::valueOf(raw.trim())
-      case "Byte": return JByte::valueOf(raw.trim())
-      case "Boolean":
+      typeName match {
+      case "String" => return raw
+      case "Int" => return JInteger::valueOf(raw.trim())
+      case "Long" => return JLong::valueOf(raw.trim())
+      case "Double" => return JDouble::valueOf(raw.trim())
+      case "Float" => return JFloat::valueOf(raw.trim())
+      case "Char" => if raw.length() == 1 { return Character::valueOf(raw.charAt(0)) }
+      case "Short" => return JShort::valueOf(raw.trim())
+      case "Byte" => return JByte::valueOf(raw.trim())
+      case "Boolean" =>
         val word = raw.trim().toLowerCase()
         if word == "true" { return JBoolean::TRUE }
         if word == "false" { return JBoolean::FALSE }

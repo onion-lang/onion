@@ -7,13 +7,13 @@ import {
 enum Department {
   ENGINEERING, SALES, MARKETING, OPERATIONS, HR, FINANCE
 public:
-  def label(): String = select this {
-    case Department::ENGINEERING: "Engineering"
-    case Department::SALES:       "Sales"
-    case Department::MARKETING:   "Marketing"
-    case Department::OPERATIONS:  "Operations"
-    case Department::HR:          "HR"
-    case Department::FINANCE:     "Finance"
+  def label(): String = this match {
+    case Department::ENGINEERING => "Engineering"
+    case Department::SALES => "Sales"
+    case Department::MARKETING => "Marketing"
+    case Department::OPERATIONS => "Operations"
+    case Department::HR => "HR"
+    case Department::FINANCE => "Finance"
   }
 }
 
@@ -111,19 +111,19 @@ public:
     MEDICARE_RATE  = 0.0145
   }
 
-  def seniorityBonus(years: Int): Double = select years {
-    case 0, 1, 2: 0.0
-    case 3, 4:    0.02
-    case 5, 6, 7: 0.04
-    case 8, 9:    0.06
-    else:         0.08
+  def seniorityBonus(years: Int): Double = years match {
+    case 0 | 1 | 2 => 0.0
+    case 3 | 4 => 0.02
+    case 5 | 6 | 7 => 0.04
+    case 8 | 9 => 0.06
+    case _ => 0.08
   }
 
-  def departmentBonus(dept: Department): Double = select dept {
-    case Department::SALES:       0.05
-    case Department::ENGINEERING: 0.03
-    case Department::FINANCE:     0.025
-    else: 0.01
+  def departmentBonus(dept: Department): Double = dept match {
+    case Department::SALES => 0.05
+    case Department::ENGINEERING => 0.03
+    case Department::FINANCE => 0.025
+    case _ => 0.01
   }
 
   def computeGross(emp: Employee): Double {

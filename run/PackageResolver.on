@@ -2,7 +2,7 @@
 // Exercises: ADT case-enum (Resolution), data-carrying enum (Constraint),
 // plain enum (PackageStatus), records with methods (Package, Dep), classes
 // (Registry, Resolver), collection pipelines (filter/map/fold/groupBy/sortedBy/
-// find/count/partition), select/type-pattern matching, nullable, closures,
+// find/count/partition), match/type-pattern matching, nullable, closures,
 // string interpolation, try/catch, recursion, while and foreach (ranges, map k/v).
 
 // ─── Extensions ───────────────────────────────────────────────────────────────
@@ -50,12 +50,12 @@ enum Resolution {
   case MissingPackage(pkgName: String)
   case VersionConflict(pkgA: String, pkgB: String)
 public:
-  def ok(): Boolean = select this { case r is Solved: true; else: false }
-  def summary(): String = select this {
-    case r is Solved:         "OK  [#{r.count()} packages] #{r.order()}"
-    case r is CycleDetected:  "ERR cycle: #{r.chain()}"
-    case r is MissingPackage: "ERR missing: #{r.pkgName()}"
-    case r is VersionConflict: "ERR conflict: #{r.pkgA()} vs #{r.pkgB()}"
+  def ok(): Boolean = this match { case r: Solved => true; case _ => false }
+  def summary(): String = this match {
+    case r: Solved => "OK  [#{r.count()} packages] #{r.order()}"
+    case r: CycleDetected => "ERR cycle: #{r.chain()}"
+    case r: MissingPackage => "ERR missing: #{r.pkgName()}"
+    case r: VersionConflict => "ERR conflict: #{r.pkgA()} vs #{r.pkgB()}"
   }
 }
 
@@ -66,23 +66,23 @@ public:
   def id(): String = "#{name()}@#{version().fmtVer()}"
   def available(): Boolean = status() == PackageStatus::Available ||
                              status() == PackageStatus::Installed
-  def statusLabel(): String = select status() {
-    case PackageStatus::Available: "avail"
-    case PackageStatus::Installed: "inst "
-    case PackageStatus::Broken:    "broke"
-    else: "?"
+  def statusLabel(): String = status() match {
+    case PackageStatus::Available => "avail"
+    case PackageStatus::Installed => "inst "
+    case PackageStatus::Broken => "broke"
+    case _ => "?"
   }
   def summary(): String = "[#{statusLabel()}] #{id()}"
 }
 
 record Dep(from: String, to: String, constraint: Constraint, targetVer: Int) {
 public:
-  def satisfied(v: Int): Boolean = select constraint() {
-    case Constraint::AnyVersion:   true
-    case Constraint::ExactVersion: v == targetVer()
-    case Constraint::MinVersion:   v >= targetVer()
-    case Constraint::MaxVersion:   v <= targetVer()
-    else: false
+  def satisfied(v: Int): Boolean = constraint() match {
+    case Constraint::AnyVersion => true
+    case Constraint::ExactVersion => v == targetVer()
+    case Constraint::MinVersion => v >= targetVer()
+    case Constraint::MaxVersion => v <= targetVer()
+    case _ => false
   }
   def label(): String =
     "#{from()} -> #{to()} #{constraint().symbol()}#{targetVer().fmtVer()}"
@@ -277,9 +277,9 @@ def analyzeRegistry(r: Registry, resolver: DependencyResolver): void {
   val plans: List[InstallPlan] = []
   foreach p: Package in allPkgs {
     val res = resolver.resolve(p.name())
-    val depCount = select res {
-      case s is Solved: s.count() - 1
-      else: 0
+    val depCount = res match {
+      case s: Solved => s.count() - 1
+      case _ => 0
     }
     plans.add(new InstallPlan(p.name(), res, depCount))
   }

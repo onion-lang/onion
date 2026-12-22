@@ -2,7 +2,7 @@
 // Exercises: records with methods, plain/data-carrying/ADT enums, interface +
 // conforms, extension methods on Int/Double/String, collection pipelines
 // (filter/map/fold/reduce/sortedBy/groupBy/distinct/partition/find),
-// select/pattern matching, nullable types, string interpolation, try/catch,
+// match/pattern matching, nullable types, string interpolation, try/catch,
 // recursion, foreach on map (k,v), range foreach.
 
 import { java.util.ArrayList }
@@ -62,31 +62,31 @@ extension Int {
 enum Sector {
   Tech, Finance, Healthcare, Energy, Consumer
 public:
-  def label(): String = select this {
-    case Sector::Tech:       "Technology"
-    case Sector::Finance:    "Finance"
-    case Sector::Healthcare: "Healthcare"
-    case Sector::Energy:     "Energy"
-    case Sector::Consumer:   "Consumer"
-    else:                    "Other"
+  def label(): String = this match {
+    case Sector::Tech => "Technology"
+    case Sector::Finance => "Finance"
+    case Sector::Healthcare => "Healthcare"
+    case Sector::Energy => "Energy"
+    case Sector::Consumer => "Consumer"
+    case _ => "Other"
   }
-  def icon(): String = select this {
-    case Sector::Tech:       "[T]"
-    case Sector::Finance:    "[F]"
-    case Sector::Healthcare: "[H]"
-    case Sector::Energy:     "[E]"
-    case Sector::Consumer:   "[C]"
-    else:                    "[?]"
+  def icon(): String = this match {
+    case Sector::Tech => "[T]"
+    case Sector::Finance => "[F]"
+    case Sector::Healthcare => "[H]"
+    case Sector::Energy => "[E]"
+    case Sector::Consumer => "[C]"
+    case _ => "[?]"
   }
 }
 
 enum TradeKind {
   BUY, SELL
 public:
-  def label(): String = select this {
-    case TradeKind::BUY:  "BUY "
-    case TradeKind::SELL: "SELL"
-    else: "???"
+  def label(): String = this match {
+    case TradeKind::BUY => "BUY "
+    case TradeKind::SELL => "SELL"
+    case _ => "???"
   }
 }
 
@@ -96,18 +96,18 @@ enum CorpEvent {
   case StockSplit(ticker: String, ratio: Int)
   case Delisted(ticker: String, reason: String)
 public:
-  def describe(): String = select this {
-    case e is Dividend:
+  def describe(): String = this match {
+    case e: Dividend =>
       "Dividend: " + e.ticker() + " pays " + e.amountPerShare().usd() + "/share"
-    case e is StockSplit:
+    case e: StockSplit =>
       "Split: " + e.ticker() + " " + e.ratio() + "-for-1"
-    case e is Delisted:
+    case e: Delisted =>
       "Delisted: " + e.ticker() + " (" + e.reason() + ")"
   }
-  def affectedTicker(): String = select this {
-    case e is Dividend:   e.ticker()
-    case e is StockSplit: e.ticker()
-    case e is Delisted:   e.ticker()
+  def affectedTicker(): String = this match {
+    case e: Dividend => e.ticker()
+    case e: StockSplit => e.ticker()
+    case e: Delisted => e.ticker()
   }
 }
 

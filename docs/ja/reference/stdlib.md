@@ -1117,7 +1117,7 @@ Log::debug("cache: " + cache)              // 指定しない限り表示され�
 - `res.fold(e -> ifErr, v -> ifOk)` — 単一の値へ畳み込む
 - `res.recover(e -> value)` / `res.recoverWith(e -> otherResult)` — `Err` を回復
 - `res.exists(predicate)` / `res.toList()`
-- ケースでマッチ: `case o is Result.Ok` / `case e is Result.Err` とし、`o.value()` / `e.error()` は検査対象の型引数の型になる。両方のケースがそろった `select` は網羅的（[Java のネストした型にマッチする](../guide/control-flow.md#java-のネストした型にマッチする)を参照）。`Option.Some`/`Option.None`、`Outcome.Ok`/`Outcome.Bad` も同様にマッチできる。
+- ケースでマッチ: `case o: Result.Ok` / `case e: Result.Err` とし、`o.value()` / `e.error()` は検査対象の型引数の型になる。両方のケースがそろった `match` は網羅的（[Java のネストした型にマッチする](../guide/control-flow.md#java-のネストした型にマッチする)を参照）。`Option.Some`/`Option.None`、`Outcome.Ok`/`Outcome.Bad` も同様にマッチできる。
 
 ## Future モジュール
 
@@ -2460,22 +2460,22 @@ if r.isOk() {
   }
 } else {
   val f = r.getError()
-  select f.kind() {
-    case "timeout": IO::println("gave up after 120 s")
-    case "connect": IO::println("could not reach #{f.url()}: #{f.message()}")
-    else:           IO::println("connection broke: #{f.message()}")
+  f.kind() match {
+    case "timeout" => IO::println("gave up after 120 s")
+    case "connect" => IO::println("could not reach #{f.url()}: #{f.message()}")
+    case _ => IO::println("connection broke: #{f.message()}")
   }
 }
 ```
 
 二つの結果はケースでマッチすることもできる。束縛は `Result` の型引数から型が決まるので、
-`ok.value()` は `Http.Response`、`no.error()` は `Http.HttpFailure` になり、`select` に `else` は
+`ok.value()` は `Http.Response`、`no.error()` は `Http.HttpFailure` になり、`match` に `case _` は
 要らない:
 
 ```
-select Http::request("GET", url).send() {
-  case ok is Result.Ok:  IO::println("HTTP #{ok.value().status}")
-  case no is Result.Err: IO::println("no response (#{no.error().kind()})")
+Http::request("GET", url).send() match {
+  case ok: Result.Ok => IO::println("HTTP #{ok.value().status}")
+  case no: Result.Err => IO::println("no response (#{no.error().kind()})")
 }
 ```
 
@@ -2813,13 +2813,13 @@ server
   知らないパスは 404 になります。
 - **ハンドラが例外を投げた場合**は 500 を返します。サーバは動き続けます。
 
-パスにパターンが必要なら、`handleAll` の中で `select` を使ってルーティングできます。
+パスにパターンが必要なら、`handleAll` の中で `match` を使ってルーティングできます。
 
 ```onion
-server.handleAll((req) -> select req.path() {
-  case re"/users/(\d+)" (id): Server::json("{\"id\":" + id + "}")
-  case "/health":             Server::text("ok")
-  else:                       Server::notFound()
+server.handleAll((req) -> req.path() match {
+  case re"/users/(\d+)" (id) => Server::json("{\"id\":" + id + "}")
+  case "/health" => Server::text("ok")
+  case _ => Server::notFound()
 })
 ```
 
@@ -3469,8 +3469,8 @@ Regex::matchGroups(input, pattern): List[String]
 `input` **全体**が `pattern` にマッチしたときだけマッチしたとみなし（`find`/`findAll`
 のようにどこかにマッチすれば良いのではなくアンカー付き）、マッチしなければ `null` を
 返す。マッチした場合はキャプチャグループを返す(インデックス0がグループ1)。マッチに
-参加しなかったグループは `null` ではなく `""` になる。これは `case re"..." (a, b):`
-という select パターン（CLAUDE.md の「Regex literals」を参照）を支える基本操作で、
+参加しなかったグループは `null` ではなく `""` になる。これは `case re"..." (a, b) =>`
+という match パターン（CLAUDE.md の「Regex literals」を参照）を支える基本操作で、
 コンパイラはアンカー付き正規表現パターンを `matchGroups` 呼び出しと null チェックに
 脱糖する。
 

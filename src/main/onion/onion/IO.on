@@ -70,17 +70,17 @@ class IO {
   /** An array prints the way a List does (`[a, b, c]`), not as `[Ljava.lang.String;@1b6d3586`. */
   static def render(o: Object?): Object? {
     if o == null || !o.getClass().isArray() { return o }
-    return select o {
-      case a is Object[]: Arrays::deepToString(a)
-      case a is Int[]: Arrays::toString(a)
-      case a is Long[]: Arrays::toString(a)
-      case a is Double[]: Arrays::toString(a)
-      case a is Boolean[]: Arrays::toString(a)
-      case a is Char[]: Arrays::toString(a)
-      case a is Byte[]: Arrays::toString(a)
-      case a is Short[]: Arrays::toString(a)
-      case a is Float[]: Arrays::toString(a)
-      else: o
+    return o match {
+      case a: Object[] => Arrays::deepToString(a)
+      case a: Int[] => Arrays::toString(a)
+      case a: Long[] => Arrays::toString(a)
+      case a: Double[] => Arrays::toString(a)
+      case a: Boolean[] => Arrays::toString(a)
+      case a: Char[] => Arrays::toString(a)
+      case a: Byte[] => Arrays::toString(a)
+      case a: Short[] => Arrays::toString(a)
+      case a: Float[] => Arrays::toString(a)
+      case _ => o
     }
   }
 
@@ -213,10 +213,10 @@ public:
   /** Reads `true`/`yes`/`1` or `false`/`no`/`0`, in any case. */
   static def readBoolean(): Boolean {
     val line = requiredLine()
-    select line.trim().toLowerCase() {
-      case "true", "yes", "1": return true
-      case "false", "no", "0": return false
-      else: throw new IllegalArgumentException("Invalid boolean value: " + line)
+    line.trim().toLowerCase() match {
+      case "true" | "yes" | "1" => return true
+      case "false" | "no" | "0" => return false
+      case _ => throw new IllegalArgumentException("Invalid boolean value: " + line)
     }
   }
 

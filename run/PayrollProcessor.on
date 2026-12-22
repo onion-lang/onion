@@ -12,21 +12,21 @@ enum PayType {
 
   public:
   def grossPay(): Double =
-    select this {
-      case h is Hourly:
+    this match {
+      case h: Hourly =>
         val overtime: Double = if h.hoursWorked() > 40.0 { (h.hoursWorked() - 40.0) * h.ratePerHour() * 1.5 } else { 0.0 }
         40.0 * h.ratePerHour() + overtime
-      case s is Salaried:
+      case s: Salaried =>
         s.annualSalary() / 26.0
-      case c is Commission:
+      case c: Commission =>
         c.baseSalary() + c.salesAmount() * c.commissionRate()
     }
 
   def label(): String =
-    select this {
-      case h is Hourly:   "Hourly (#{h.hoursWorked()}h @ $#{h.ratePerHour()}/h)"
-      case s is Salaried: "Salaried ($#{s.annualSalary()}/yr)"
-      case c is Commission:
+    this match {
+      case h: Hourly => "Hourly (#{h.hoursWorked()}h @ $#{h.ratePerHour()}/h)"
+      case s: Salaried => "Salaried ($#{s.annualSalary()}/yr)"
+      case c: Commission =>
         val pctX10: Long = (c.commissionRate() * 1000.0 + 0.5) as Long
         val whole: Long = pctX10 / 10L
         val frac: Long = pctX10 % 10L

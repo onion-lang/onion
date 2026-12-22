@@ -2,7 +2,7 @@
 // Exercises: Int[][] 2D arrays, records, extension methods on Int/String,
 // nested while loops, collection pipelines (map/filter/fold/sortedBy/zip),
 // foreach over ranges, string interpolation, nullable types,
-// select/pattern matching, recursion (determinant via cofactor expansion),
+// match/pattern matching, recursion (determinant via cofactor expansion),
 // static factory methods, private helper methods, mutable class state.
 
 import { java.lang.Integer as JInteger; }
@@ -207,10 +207,10 @@ public:
 
   def determinant(): Int {
     if rows != cols { return 0 }
-    select rows {
-      case 1: return get(0, 0)
-      case 2: return get(0, 0) * get(1, 1) - get(0, 1) * get(1, 0)
-      else: {
+    rows match {
+      case 1 => return get(0, 0)
+      case 2 => return get(0, 0) * get(1, 1) - get(0, 1) * get(1, 0)
+      case _ => {
         var det: Int = 0
         var c: Int = 0
         while c < cols {

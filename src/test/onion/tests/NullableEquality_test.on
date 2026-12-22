@@ -111,13 +111,13 @@ public:
       assertSuccess("[false, true, true, false, true, false, true, true, true, true, false, false, true]2002", result)
     }
 
-    test("a select on a null value goes to else") {
+    test("a match on a null value goes to else") {
       val result = runScript("""
 class Test {
 public:
   static def main(args: String[]): String {
     val s: Map[String, String] = [:]
-    return select s["x"] { case "a": "A"; else: "none" }
+    return s["x"] match { case "a" => "A"; case _ => "none" }
   }
 }
 """, "None")

@@ -55,25 +55,25 @@ extension Double {
 
 // ─── Postage calculation ──────────────────────────────────────────────────────
 
-def zoneSurcharge(zone: Zone): Double = select zone {
-  case Zone::Local:         0.0
-  case Zone::Regional:      2.50
-  case Zone::National:      5.00
-  case Zone::International: 15.00
+def zoneSurcharge(zone: Zone): Double = zone match {
+  case Zone::Local => 0.0
+  case Zone::Regional => 2.50
+  case Zone::National => 5.00
+  case Zone::International => 15.00
 }
 
-def serviceSurcharge(svc: ServiceLevel): Double = select svc {
-  case ServiceLevel::Standard:  0.0
-  case ServiceLevel::Express:   8.00
-  case ServiceLevel::Overnight: 18.00
-  case ServiceLevel::SameDay:   35.00
+def serviceSurcharge(svc: ServiceLevel): Double = svc match {
+  case ServiceLevel::Standard => 0.0
+  case ServiceLevel::Express => 8.00
+  case ServiceLevel::Overnight => 18.00
+  case ServiceLevel::SameDay => 35.00
 }
 
-def sizeMultiplier(sz: ParcelSize): Double = select sz {
-  case ParcelSize::Small:     1.0
-  case ParcelSize::Medium:    1.4
-  case ParcelSize::Large:     2.0
-  case ParcelSize::Oversized: 3.5
+def sizeMultiplier(sz: ParcelSize): Double = sz match {
+  case ParcelSize::Small => 1.0
+  case ParcelSize::Medium => 1.4
+  case ParcelSize::Large => 2.0
+  case ParcelSize::Oversized => 3.5
 }
 
 def calcPostage(p: Parcel): Double =
@@ -81,34 +81,34 @@ def calcPostage(p: Parcel): Double =
 
 // ─── Label helpers ────────────────────────────────────────────────────────────
 
-def statusLabel(s: SortStatus): String = select s {
-  case p is Pending:   "PENDING"
-  case s is Sorted:    "SORTED -> #{s.stationId()}"
-  case t is InTransit: "IN_TRANSIT[#{t.segmentId()}] #{t.progress()}%"
-  case d is Delivered: "DELIVERED to #{d.recipient()}"
-  case f is Failed:    "FAILED: #{f.reason()}"
-  case r is Returned:  "RETURNED: #{r.returnReason()}"
+def statusLabel(s: SortStatus): String = s match {
+  case p: Pending => "PENDING"
+  case s: Sorted => "SORTED -> #{s.stationId()}"
+  case t: InTransit => "IN_TRANSIT[#{t.segmentId()}] #{t.progress()}%"
+  case d: Delivered => "DELIVERED to #{d.recipient()}"
+  case f: Failed => "FAILED: #{f.reason()}"
+  case r: Returned => "RETURNED: #{r.returnReason()}"
 }
 
-def zoneName(z: Zone): String = select z {
-  case Zone::Local:         "Local"
-  case Zone::Regional:      "Regional"
-  case Zone::National:      "National"
-  case Zone::International: "International"
+def zoneName(z: Zone): String = z match {
+  case Zone::Local => "Local"
+  case Zone::Regional => "Regional"
+  case Zone::National => "National"
+  case Zone::International => "International"
 }
 
-def serviceName(s: ServiceLevel): String = select s {
-  case ServiceLevel::Standard:  "Standard"
-  case ServiceLevel::Express:   "Express"
-  case ServiceLevel::Overnight: "Overnight"
-  case ServiceLevel::SameDay:   "Same-Day"
+def serviceName(s: ServiceLevel): String = s match {
+  case ServiceLevel::Standard => "Standard"
+  case ServiceLevel::Express => "Express"
+  case ServiceLevel::Overnight => "Overnight"
+  case ServiceLevel::SameDay => "Same-Day"
 }
 
-def sizeName(sz: ParcelSize): String = select sz {
-  case ParcelSize::Small:     "Small"
-  case ParcelSize::Medium:    "Medium"
-  case ParcelSize::Large:     "Large"
-  case ParcelSize::Oversized: "Oversized"
+def sizeName(sz: ParcelSize): String = sz match {
+  case ParcelSize::Small => "Small"
+  case ParcelSize::Medium => "Medium"
+  case ParcelSize::Large => "Large"
+  case ParcelSize::Oversized => "Oversized"
 }
 
 // ─── DistributionCenter class ─────────────────────────────────────────────────
@@ -183,9 +183,9 @@ public:
     foreach p: Parcel in parcels {
       val st: SortStatus? = statuses.get(p.id())
       if st != null {
-        select st {
-          case d is Delivered: n++
-          else: {}
+        st match {
+          case d: Delivered => n++
+          case _ => {}
         }
       }
     }
@@ -197,9 +197,9 @@ public:
     foreach p: Parcel in parcels {
       val st: SortStatus? = statuses.get(p.id())
       if st != null {
-        select st {
-          case f is Failed: n++
-          else: {}
+        st match {
+          case f: Failed => n++
+          case _ => {}
         }
       }
     }
@@ -211,9 +211,9 @@ public:
     foreach p: Parcel in parcels {
       val st: SortStatus? = statuses.get(p.id())
       if st != null {
-        select st {
-          case t is InTransit: n++
-          else: {}
+        st match {
+          case t: InTransit => n++
+          case _ => {}
         }
       }
     }

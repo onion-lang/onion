@@ -1,7 +1,7 @@
 // RecipeBook.on — a realistic recipe management system.
 // Exercises: records, data-carrying enums (Measurement), classes with interface,
 // collection pipelines (map/filter/fold/groupBy/sortedBy/distinct/find/partition),
-// select/type-pattern matching with exhaustiveness, nullable, closures,
+// match/type-pattern matching with exhaustiveness, nullable, closures,
 // string interpolation, while/foreach (ranges and map (k,v)), |> pipeline,
 // extension methods on Int and Double.
 
@@ -16,14 +16,14 @@ enum Cuisine {
   case Mediterranean
   case Indian
 public:
-  def label(): String = select this {
-    case c is Italian:      "Italian"
-    case c is Japanese:     "Japanese"
-    case c is Mexican:      "Mexican"
-    case c is American:     "American"
-    case c is Thai:         "Thai"
-    case c is Mediterranean:"Mediterranean"
-    case c is Indian:       "Indian"
+  def label(): String = this match {
+    case c: Italian => "Italian"
+    case c: Japanese => "Japanese"
+    case c: Mexican => "Mexican"
+    case c: American => "American"
+    case c: Thai => "Thai"
+    case c: Mediterranean => "Mediterranean"
+    case c: Indian => "Indian"
   }
 }
 
@@ -34,12 +34,12 @@ enum MealType {
   case Snack
   case Dessert
 public:
-  def label(): String = select this {
-    case m is Breakfast: "Breakfast"
-    case m is Lunch:     "Lunch"
-    case m is Dinner:    "Dinner"
-    case m is Snack:     "Snack"
-    case m is Dessert:   "Dessert"
+  def label(): String = this match {
+    case m: Breakfast => "Breakfast"
+    case m: Lunch => "Lunch"
+    case m: Dinner => "Dinner"
+    case m: Snack => "Snack"
+    case m: Dessert => "Dessert"
   }
 }
 
@@ -48,15 +48,15 @@ enum Difficulty {
   case Medium
   case Hard
 public:
-  def label(): String = select this {
-    case d is Easy:   "Easy"
-    case d is Medium: "Medium"
-    case d is Hard:   "Hard"
+  def label(): String = this match {
+    case d: Easy => "Easy"
+    case d: Medium => "Medium"
+    case d: Hard => "Hard"
   }
-  def stars(): Int = select this {
-    case d is Easy:   1
-    case d is Medium: 2
-    case d is Hard:   3
+  def stars(): Int = this match {
+    case d: Easy => 1
+    case d: Medium => 2
+    case d: Hard => 3
   }
 }
 
@@ -68,21 +68,21 @@ enum Measurement {
   case Teaspoons(t: Int)
   case Cups(c: Double)
 public:
-  def display(): String = select this {
-    case m is Grams:       "#{m.g()}g"
-    case m is Milliliters: "#{m.ml()}ml"
-    case m is Pieces:      "#{m.n()} pc"
-    case m is Tablespoons: "#{m.t()} tbsp"
-    case m is Teaspoons:   "#{m.t()} tsp"
-    case m is Cups:        "#{m.c()} cups"
+  def display(): String = this match {
+    case m: Grams => "#{m.g()}g"
+    case m: Milliliters => "#{m.ml()}ml"
+    case m: Pieces => "#{m.n()} pc"
+    case m: Tablespoons => "#{m.t()} tbsp"
+    case m: Teaspoons => "#{m.t()} tsp"
+    case m: Cups => "#{m.c()} cups"
   }
-  def scaleTo(factor: Double): Measurement = select this {
-    case m is Grams:       new Grams((m.g() * factor).intValue())
-    case m is Milliliters: new Milliliters((m.ml() * factor).intValue())
-    case m is Pieces:      new Pieces((m.n() * factor).intValue())
-    case m is Tablespoons: new Tablespoons((m.t() * factor).intValue())
-    case m is Teaspoons:   new Teaspoons((m.t() * factor).intValue())
-    case m is Cups:        new Cups(m.c() * factor)
+  def scaleTo(factor: Double): Measurement = this match {
+    case m: Grams => new Grams((m.g() * factor).intValue())
+    case m: Milliliters => new Milliliters((m.ml() * factor).intValue())
+    case m: Pieces => new Pieces((m.n() * factor).intValue())
+    case m: Tablespoons => new Tablespoons((m.t() * factor).intValue())
+    case m: Teaspoons => new Teaspoons((m.t() * factor).intValue())
+    case m: Cups => new Cups(m.c() * factor)
   }
 }
 

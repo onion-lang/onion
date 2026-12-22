@@ -36,7 +36,7 @@ Timing::measure("step") { expensiveOperation() }
 ```
 
 条件位置 ── `if`・`while`・`do ... while` の条件、`foreach ... in` の反復対象、
-`select` の被検査式、`for` ヘッダ ── では裸の `{` は従来どおり文ブロックです。
+`match` の被検査式、`for` ヘッダ ── では裸の `{` は従来どおり文ブロックです。
 `if flag { ... }` や `foreach x in xs { ... }` の意味は変わりません。そこでラムダに
 なるのは矢印付きの形だけで、矢印なしのラムダを条件の中で渡したいときは呼び出しを
 括弧で囲みます：
@@ -121,7 +121,7 @@ def repeat(n: Int, block: () -> Unit): void {
 repeat(3, () -> { println("tick") })
 ```
 
-このようなラムダの値は誰も使いません。そのため、末尾の `try`、`if`、`select` の各分岐に
+このようなラムダの値は誰も使いません。そのため、末尾の `try`、`if`、`match` の各分岐に
 共通の型は要りません。`void` を返すメソッドを持つ Java インターフェースでも同じです：
 
 ```onion

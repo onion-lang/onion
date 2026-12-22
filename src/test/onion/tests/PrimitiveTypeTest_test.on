@@ -27,35 +27,35 @@ public:
     // a type pattern on a primitive scrutinee
     test("matches the boxed value and binds it") {
       assertSuccess("boxed 5", run("""val x: Long = 5L
- return select x { case n is JLong: "boxed " + n; else: "other" }"""))
+ return x match { case n: JLong => "boxed " + n; case _ => "other" }"""))
     }
 
     test("does not match an unrelated reference type") {
       assertSuccess("other", run("""val i: Int = 5
- return select i { case s is String: "str"; else: "other" }"""))
+ return i match { case s: String => "str"; case _ => "other" }"""))
     }
 
     // a type pattern nested in a record pattern, on a primitive component
     test("matches the boxed component and binds it") {
       assertSuccess("obj 5", run("""val w = new Wrap(5)
- return select w { case Wrap(n is Object): "obj " + n; else: "other" }"""))
+ return w match { case Wrap(n: Object) => "obj " + n; case _ => "other" }"""))
     }
 
     test("a type pattern nested in a record pattern, on a primitive component / does not match an unrelated reference type") {
       assertSuccess("other", run("""val w = new Wrap(5)
- return select w { case Wrap(s is String): "str " + s; else: "other" }"""))
+ return w match { case Wrap(s: String) => "str " + s; case _ => "other" }"""))
     }
 
     test("binds the wrapper type next to another component") {
       assertSuccess("8x", run("""val p = new P(7L, "x")
- return select p { case P(n is JLong, s): "" + (n.longValue() + 1L) + s; else: "other" }"""))
+ return p match { case P(n: JLong, s) => "" + (n.longValue() + 1L) + s; case _ => "other" }"""))
     }
 
     test("works two levels deep, and a record pattern on a primitive is a plain non-match") {
       assertSuccess("num 3", run("""val b = new Box(new Wrap(3))
- return select b { case Box(Wrap(n is Number)): "num " + n; else: "other" }"""))
+ return b match { case Box(Wrap(n: Number)) => "num " + n; case _ => "other" }"""))
       assertSuccess("other", run("""val w = new Wrap(5)
- return select w { case Wrap(Wrap(n)): "wrap"; else: "other" }"""))
+ return w match { case Wrap(Wrap(n)) => "wrap"; case _ => "other" }"""))
     }
   }
 }

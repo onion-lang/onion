@@ -1,5 +1,5 @@
 // ElectoralSystem.on — instant-runoff voting (IRV) simulator
-// Exercises: static val/var, boolean-exhaustive select, do-notation in record
+// Exercises: static val/var, boolean-exhaustive match, do-notation in record
 //            methods, explicit generic type args (including primitive), ADT enum,
 //            data-carrying enum, records, extension methods, generic functions
 
@@ -24,15 +24,15 @@ enum Outcome {
   case Eliminated(atRound: Int)
   case Undecided
 public:
-  def label(): String = select this {
-    case o is Won:        "WON in round #{o.atRound()} with #{o.withVotes()} votes"
-    case o is Eliminated: "eliminated after round #{o.atRound()}"
-    case u is Undecided:  "undecided"
+  def label(): String = this match {
+    case o: Won => "WON in round #{o.atRound()} with #{o.withVotes()} votes"
+    case o: Eliminated => "eliminated after round #{o.atRound()}"
+    case u: Undecided => "undecided"
   }
-  def isWon(): Boolean = select this {
-    case o is Won:   true
-    case o is Eliminated: false
-    case u is Undecided:  false
+  def isWon(): Boolean = this match {
+    case o: Won => true
+    case o: Eliminated => false
+    case u: Undecided => false
   }
 }
 
@@ -196,10 +196,10 @@ public:
   def wasActiveAt(id: String, roundNum: Int): Boolean {
     val outcomeObj: Object? = outcomes[id]
     if outcomeObj == null { return true }
-    select outcomeObj as Outcome {
-      case o is Won:        return o.atRound() >= roundNum
-      case o is Eliminated: return o.atRound() >= roundNum
-      case u is Undecided:  return true
+    outcomeObj as Outcome match {
+      case o: Won => return o.atRound() >= roundNum
+      case o: Eliminated => return o.atRound() >= roundNum
+      case u: Undecided => return true
     }
     return false
   }
@@ -214,9 +214,9 @@ public:
       foreach c: Candidate in candidates {
         val id: String = c.id()
         val isActive: Boolean = wasActiveAt(id, tally.round())
-        val prefix: String = select isActive {
-          case true:  "  [active] "
-          case false: "  [out]    "
+        val prefix: String = isActive match {
+          case true => "  [active] "
+          case false => "  [out]    "
         }
         IO::println("#{prefix}#{c.cname()}: #{tally.percentLabel(id)}")
       }
@@ -290,12 +290,12 @@ def main(): void {
 
   election.printSummary(tallies)
 
-  // Boolean exhaustive select: does anyone have a majority in round 1?
+  // Boolean exhaustive match: does anyone have a majority in round 1?
   val firstTally: RoundTally = tallies[0]
   val hasMajority: Boolean = firstTally.majorityId(["A","B","C","D","E"]) != null
-  val firstRoundMsg: String = select hasMajority {
-    case true:  "A candidate won outright in the first round."
-    case false: "No first-round majority; runoff rounds required."
+  val firstRoundMsg: String = hasMajority match {
+    case true => "A candidate won outright in the first round."
+    case false => "No first-round majority; runoff rounds required."
   }
   IO::println("")
   IO::println(firstRoundMsg)

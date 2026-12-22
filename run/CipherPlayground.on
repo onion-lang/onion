@@ -5,7 +5,7 @@
 // generic record (Ranked[T]), extension methods on String/Int, collection
 // pipelines (filter/map/fold/groupBy/sortedBy/distinct()/find/count/any/zip),
 // foreach over Map (k,v) and ranges, nullable types, closures, string
-// interpolation, try/catch, recursion, while, select/pattern matching.
+// interpolation, try/catch, recursion, while, match/pattern matching.
 
 import { java.util.ArrayList; java.util.LinkedHashMap as JLinkedHashMap }
 
@@ -55,13 +55,13 @@ enum CipherOp {
   case Encrypt
   case Decrypt
 public:
-  def label(): String = select this {
-    case _k is Encrypt: "Encrypt"
-    case _k is Decrypt: "Decrypt"
+  def label(): String = this match {
+    case _k: Encrypt => "Encrypt"
+    case _k: Decrypt => "Decrypt"
   }
-  def flip(): CipherOp = select this {
-    case _k is Encrypt: new Decrypt()
-    case _k is Decrypt: new Encrypt()
+  def flip(): CipherOp = this match {
+    case _k: Encrypt => new Decrypt()
+    case _k: Decrypt => new Encrypt()
   }
 }
 
@@ -163,9 +163,9 @@ public:
   override def name(): String = "Caesar(#{shift})"
 
   override def encipher(text: String, op: CipherOp): String {
-    val actualShift: Int = select op {
-      case _k is Encrypt: shift.mod(26)
-      case _k is Decrypt: (26 - shift.mod(26)).mod(26)
+    val actualShift: Int = op match {
+      case _k: Encrypt => shift.mod(26)
+      case _k: Decrypt => (26 - shift.mod(26)).mod(26)
     }
     var result: String = ""
     var i: Int = 0
@@ -210,9 +210,9 @@ public:
         val pos: Int = alpha.indexOf(c)
         val keyChar: String = keyword.substring(keyIdx.mod(klen), keyIdx.mod(klen) + 1)
         val keyShift: Int = Alphabet::UPPER.indexOf(keyChar)
-        val newPos: Int = select op {
-          case _k is Encrypt: (pos + keyShift).mod(26)
-          case _k is Decrypt: (pos - keyShift).mod(26)
+        val newPos: Int = op match {
+          case _k: Encrypt => (pos + keyShift).mod(26)
+          case _k: Decrypt => (pos - keyShift).mod(26)
         }
         result = result + alpha.charAt(newPos)
         keyIdx = keyIdx + 1

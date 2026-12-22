@@ -1,6 +1,6 @@
 // VehicleInspection.on — vehicle inspection and maintenance tracking.
 // Exercises: records, ADT enums, plain enums, interfaces, classes,
-// collection pipelines (filter/map/sortedBy/partition), select with
+// collection pipelines (filter/map/sortedBy/partition), match with
 // type-pattern exhaustiveness, nullable, string interpolation, foreach,
 // closures, and Format for aligned output.
 
@@ -44,33 +44,33 @@ record Inspection(
 // ── label helpers ──────────────────────────────────────────────────────────
 
 def typeLabel(t: VehicleType): String =
-  select t {
-    case VehicleType::CAR:        "Car"
-    case VehicleType::TRUCK:      "Truck"
-    case VehicleType::MOTORCYCLE: "Moto"
-    case VehicleType::BUS:        "Bus"
+  t match {
+    case VehicleType::CAR => "Car"
+    case VehicleType::TRUCK => "Truck"
+    case VehicleType::MOTORCYCLE => "Moto"
+    case VehicleType::BUS => "Bus"
   }
 
 def severityLabel(s: Severity): String =
-  select s {
-    case Severity::LOW:      "LOW"
-    case Severity::MEDIUM:   "MED"
-    case Severity::HIGH:     "HIGH"
-    case Severity::CRITICAL: "CRIT"
+  s match {
+    case Severity::LOW => "LOW"
+    case Severity::MEDIUM => "MED"
+    case Severity::HIGH => "HIGH"
+    case Severity::CRITICAL => "CRIT"
   }
 
 def statusLabel(s: InspectionStatus): String =
-  select s {
-    case p is Pass:     "PASS"
-    case a is Advisory: "ADVS"
-    case f is Fail:     "FAIL"
+  s match {
+    case p: Pass => "PASS"
+    case a: Advisory => "ADVS"
+    case f: Fail => "FAIL"
   }
 
 def statusDetail(s: InspectionStatus): String =
-  select s {
-    case p is Pass:     "(no issues)"
-    case a is Advisory: a.message()
-    case f is Fail:     f.reason()
+  s match {
+    case p: Pass => "(no issues)"
+    case a: Advisory => a.message()
+    case f: Fail => f.reason()
   }
 
 def pad(s: String, w: Int): String {
@@ -120,13 +120,13 @@ public:
     this.inspections = inspections
   }
   def passCount(): Int = inspections.filter { i ->
-    select i.status() { case p is Pass: true; else: false }
+    i.status() match { case p: Pass => true; case _ => false }
   }.size
   def failCount(): Int = inspections.filter { i ->
-    select i.status() { case f is Fail: true; else: false }
+    i.status() match { case f: Fail => true; case _ => false }
   }.size
   def advisoryCount(): Int = inspections.filter { i ->
-    select i.status() { case a is Advisory: true; else: false }
+    i.status() match { case a: Advisory => true; case _ => false }
   }.size
   def passRate(): Double {
     if inspections.isEmpty { return 0.0d }

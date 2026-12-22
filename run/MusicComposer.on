@@ -2,7 +2,7 @@
 // Exercises: homogeneous enums with methods (Pitch, Duration, ChordQuality,
 // ScaleMode); records with methods (Note, Chord, Scale, Measure, Melody);
 // collection pipelines (map/filter/fold/find); foreach (k,v) over Map;
-// |> pipeline; select/pattern match on enums and ints; closures; string
+// |> pipeline; match/pattern match on enums and ints; closures; string
 // interpolation; nullable; while/foreach; static methods.
 
 import {
@@ -13,50 +13,50 @@ import {
 
 enum Pitch { C, CS, D, DS, E, F, FS, G, GS, A, AS, B
 public:
-  def semitone(): Int = select this {
-    case Pitch::C:  0
-    case Pitch::CS: 1
-    case Pitch::D:  2
-    case Pitch::DS: 3
-    case Pitch::E:  4
-    case Pitch::F:  5
-    case Pitch::FS: 6
-    case Pitch::G:  7
-    case Pitch::GS: 8
-    case Pitch::A:  9
-    case Pitch::AS: 10
-    case Pitch::B:  11
+  def semitone(): Int = this match {
+    case Pitch::C => 0
+    case Pitch::CS => 1
+    case Pitch::D => 2
+    case Pitch::DS => 3
+    case Pitch::E => 4
+    case Pitch::F => 5
+    case Pitch::FS => 6
+    case Pitch::G => 7
+    case Pitch::GS => 8
+    case Pitch::A => 9
+    case Pitch::AS => 10
+    case Pitch::B => 11
   }
-  def label(): String = select this {
-    case Pitch::C:  "C"
-    case Pitch::CS: "C#"
-    case Pitch::D:  "D"
-    case Pitch::DS: "D#"
-    case Pitch::E:  "E"
-    case Pitch::F:  "F"
-    case Pitch::FS: "F#"
-    case Pitch::G:  "G"
-    case Pitch::GS: "G#"
-    case Pitch::A:  "A"
-    case Pitch::AS: "A#"
-    case Pitch::B:  "B"
+  def label(): String = this match {
+    case Pitch::C => "C"
+    case Pitch::CS => "C#"
+    case Pitch::D => "D"
+    case Pitch::DS => "D#"
+    case Pitch::E => "E"
+    case Pitch::F => "F"
+    case Pitch::FS => "F#"
+    case Pitch::G => "G"
+    case Pitch::GS => "G#"
+    case Pitch::A => "A"
+    case Pitch::AS => "A#"
+    case Pitch::B => "B"
   }
   static def fromSemitone(n: Int): Pitch = {
     val m: Int = ((n % 12) + 12) % 12
-    select m {
-      case 0:  Pitch::C
-      case 1:  Pitch::CS
-      case 2:  Pitch::D
-      case 3:  Pitch::DS
-      case 4:  Pitch::E
-      case 5:  Pitch::F
-      case 6:  Pitch::FS
-      case 7:  Pitch::G
-      case 8:  Pitch::GS
-      case 9:  Pitch::A
-      case 10: Pitch::AS
-      case 11: Pitch::B
-      else:    Pitch::C
+    m match {
+      case 0 => Pitch::C
+      case 1 => Pitch::CS
+      case 2 => Pitch::D
+      case 3 => Pitch::DS
+      case 4 => Pitch::E
+      case 5 => Pitch::F
+      case 6 => Pitch::FS
+      case 7 => Pitch::G
+      case 8 => Pitch::GS
+      case 9 => Pitch::A
+      case 10 => Pitch::AS
+      case 11 => Pitch::B
+      case _ => Pitch::C
     }
   }
 }
@@ -65,19 +65,19 @@ public:
 
 enum Duration { WHOLE, HALF, QUARTER, EIGHTH, SIXTEENTH
 public:
-  def beats(): Double = select this {
-    case Duration::WHOLE:     4.0
-    case Duration::HALF:      2.0
-    case Duration::QUARTER:   1.0
-    case Duration::EIGHTH:    0.5
-    case Duration::SIXTEENTH: 0.25
+  def beats(): Double = this match {
+    case Duration::WHOLE => 4.0
+    case Duration::HALF => 2.0
+    case Duration::QUARTER => 1.0
+    case Duration::EIGHTH => 0.5
+    case Duration::SIXTEENTH => 0.25
   }
-  def label(): String = select this {
-    case Duration::WHOLE:     "whole"
-    case Duration::HALF:      "half"
-    case Duration::QUARTER:   "quarter"
-    case Duration::EIGHTH:    "eighth"
-    case Duration::SIXTEENTH: "sixteenth"
+  def label(): String = this match {
+    case Duration::WHOLE => "whole"
+    case Duration::HALF => "half"
+    case Duration::QUARTER => "quarter"
+    case Duration::EIGHTH => "eighth"
+    case Duration::SIXTEENTH => "sixteenth"
   }
 }
 
@@ -85,19 +85,19 @@ public:
 
 enum ChordQuality { MAJ, MIN, DIM, AUG, DOM7
 public:
-  def intervals(): List[Int] = select this {
-    case ChordQuality::MAJ:  [0, 4, 7]
-    case ChordQuality::MIN:  [0, 3, 7]
-    case ChordQuality::DIM:  [0, 3, 6]
-    case ChordQuality::AUG:  [0, 4, 8]
-    case ChordQuality::DOM7: [0, 4, 7, 10]
+  def intervals(): List[Int] = this match {
+    case ChordQuality::MAJ => [0, 4, 7]
+    case ChordQuality::MIN => [0, 3, 7]
+    case ChordQuality::DIM => [0, 3, 6]
+    case ChordQuality::AUG => [0, 4, 8]
+    case ChordQuality::DOM7 => [0, 4, 7, 10]
   }
-  def symbol(): String = select this {
-    case ChordQuality::MAJ:  ""
-    case ChordQuality::MIN:  "m"
-    case ChordQuality::DIM:  "dim"
-    case ChordQuality::AUG:  "aug"
-    case ChordQuality::DOM7: "7"
+  def symbol(): String = this match {
+    case ChordQuality::MAJ => ""
+    case ChordQuality::MIN => "m"
+    case ChordQuality::DIM => "dim"
+    case ChordQuality::AUG => "aug"
+    case ChordQuality::DOM7 => "7"
   }
 }
 
@@ -105,23 +105,23 @@ public:
 
 enum ScaleMode { IONIAN, DORIAN, PHRYGIAN, LYDIAN, MIXOLYDIAN, AEOLIAN, LOCRIAN
 public:
-  def steps(): List[Int] = select this {
-    case ScaleMode::IONIAN:     [2, 2, 1, 2, 2, 2, 1]
-    case ScaleMode::DORIAN:     [2, 1, 2, 2, 2, 1, 2]
-    case ScaleMode::PHRYGIAN:   [1, 2, 2, 2, 1, 2, 2]
-    case ScaleMode::LYDIAN:     [2, 2, 2, 1, 2, 2, 1]
-    case ScaleMode::MIXOLYDIAN: [2, 2, 1, 2, 2, 1, 2]
-    case ScaleMode::AEOLIAN:    [2, 1, 2, 2, 1, 2, 2]
-    case ScaleMode::LOCRIAN:    [1, 2, 2, 1, 2, 2, 2]
+  def steps(): List[Int] = this match {
+    case ScaleMode::IONIAN => [2, 2, 1, 2, 2, 2, 1]
+    case ScaleMode::DORIAN => [2, 1, 2, 2, 2, 1, 2]
+    case ScaleMode::PHRYGIAN => [1, 2, 2, 2, 1, 2, 2]
+    case ScaleMode::LYDIAN => [2, 2, 2, 1, 2, 2, 1]
+    case ScaleMode::MIXOLYDIAN => [2, 2, 1, 2, 2, 1, 2]
+    case ScaleMode::AEOLIAN => [2, 1, 2, 2, 1, 2, 2]
+    case ScaleMode::LOCRIAN => [1, 2, 2, 1, 2, 2, 2]
   }
-  def label(): String = select this {
-    case ScaleMode::IONIAN:     "Ionian (major)"
-    case ScaleMode::DORIAN:     "Dorian"
-    case ScaleMode::PHRYGIAN:   "Phrygian"
-    case ScaleMode::LYDIAN:     "Lydian"
-    case ScaleMode::MIXOLYDIAN: "Mixolydian"
-    case ScaleMode::AEOLIAN:    "Aeolian (minor)"
-    case ScaleMode::LOCRIAN:    "Locrian"
+  def label(): String = this match {
+    case ScaleMode::IONIAN => "Ionian (major)"
+    case ScaleMode::DORIAN => "Dorian"
+    case ScaleMode::PHRYGIAN => "Phrygian"
+    case ScaleMode::LYDIAN => "Lydian"
+    case ScaleMode::MIXOLYDIAN => "Mixolydian"
+    case ScaleMode::AEOLIAN => "Aeolian (minor)"
+    case ScaleMode::LOCRIAN => "Locrian"
   }
 }
 
@@ -173,14 +173,14 @@ public:
   def label(): String = tonic().label() + " " + mode().label()
   def degreeChords(): List[Chord] = {
     val ps: List[Pitch] = pitches()
-    val qualities: List[ChordQuality] = select mode() {
-      case ScaleMode::IONIAN:  [ChordQuality::MAJ, ChordQuality::MIN, ChordQuality::MIN,
+    val qualities: List[ChordQuality] = mode() match {
+      case ScaleMode::IONIAN => [ChordQuality::MAJ, ChordQuality::MIN, ChordQuality::MIN,
                                 ChordQuality::MAJ, ChordQuality::MAJ, ChordQuality::MIN,
                                 ChordQuality::DIM]
-      case ScaleMode::AEOLIAN: [ChordQuality::MIN, ChordQuality::DIM, ChordQuality::MAJ,
+      case ScaleMode::AEOLIAN => [ChordQuality::MIN, ChordQuality::DIM, ChordQuality::MAJ,
                                 ChordQuality::MIN, ChordQuality::MIN, ChordQuality::MAJ,
                                 ChordQuality::MAJ]
-      else:                    [ChordQuality::MAJ, ChordQuality::MIN, ChordQuality::MIN,
+      case _ => [ChordQuality::MAJ, ChordQuality::MIN, ChordQuality::MIN,
                                 ChordQuality::MAJ, ChordQuality::MAJ, ChordQuality::MIN,
                                 ChordQuality::DIM]
     }
@@ -303,21 +303,21 @@ def melodyReport(melody: Melody): void {
 
 // ── Interval name ─────────────────────────────────────────────────────
 
-def intervalName(semitones: Int): String = select semitones {
-  case 0:  "unison"
-  case 1:  "m2"
-  case 2:  "M2"
-  case 3:  "m3"
-  case 4:  "M3"
-  case 5:  "P4"
-  case 6:  "tritone"
-  case 7:  "P5"
-  case 8:  "m6"
-  case 9:  "M6"
-  case 10: "m7"
-  case 11: "M7"
-  case 12: "octave"
-  else:    "compound"
+def intervalName(semitones: Int): String = semitones match {
+  case 0 => "unison"
+  case 1 => "m2"
+  case 2 => "M2"
+  case 3 => "m3"
+  case 4 => "M3"
+  case 5 => "P4"
+  case 6 => "tritone"
+  case 7 => "P5"
+  case 8 => "m6"
+  case 9 => "M6"
+  case 10 => "m7"
+  case 11 => "M7"
+  case 12 => "octave"
+  case _ => "compound"
 }
 
 def melodicIntervals(melody: Melody): void {

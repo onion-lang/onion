@@ -1,6 +1,6 @@
 // MovieReviewAnalyzer.on — movie collection with reviews, ratings, and analytics.
 // Exercises: records; Java-style enum; collection pipelines (filter/map/fold/
-// sortedBy/distinct/any/count/find); select/pattern matching; nullable types;
+// sortedBy/distinct/any/count/find); match/pattern matching; nullable types;
 // closures; string interpolation; foreach (list + ranges); while loop;
 // recursion; try/catch; extension methods.
 
@@ -41,26 +41,26 @@ extension Double {
 // ─── Helpers ─────────────────────────────────────────────────────────────────
 
 def genreName(g: Genre): String =
-  select g {
-    case Genre::ACTION:      "Action"
-    case Genre::COMEDY:      "Comedy"
-    case Genre::DRAMA:       "Drama"
-    case Genre::SCIFI:       "Sci-Fi"
-    case Genre::HORROR:      "Horror"
-    case Genre::DOCUMENTARY: "Documentary"
-    case Genre::ANIMATION:   "Animation"
+  g match {
+    case Genre::ACTION => "Action"
+    case Genre::COMEDY => "Comedy"
+    case Genre::DRAMA => "Drama"
+    case Genre::SCIFI => "Sci-Fi"
+    case Genre::HORROR => "Horror"
+    case Genre::DOCUMENTARY => "Documentary"
+    case Genre::ANIMATION => "Animation"
   }
 
 def scoreLabel(avg: Double): String {
   val r: Int = (avg + 0.5) as Int
-  return select r {
-    case 10: "Masterpiece"
-    case 9:  "Excellent"
-    case 8:  "Great"
-    case 7:  "Good"
-    case 6:  "Fine"
-    case 5:  "Average"
-    else:    if r < 5 { "Below average" } else { "Poor" }
+  return r match {
+    case 10 => "Masterpiece"
+    case 9 => "Excellent"
+    case 8 => "Great"
+    case 7 => "Good"
+    case 6 => "Fine"
+    case 5 => "Average"
+    case _ => if r < 5 { "Below average" } else { "Poor" }
   }
 }
 

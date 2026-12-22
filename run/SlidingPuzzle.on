@@ -1,7 +1,7 @@
 // SlidingPuzzle.on — 8-puzzle solver via A* search with Manhattan-distance heuristic
 //
 // Exercises: classes with Comparable interface, ADT enum (Move direction), records,
-// generics (PriorityQueue/HashMap/ArrayList), select/pattern matching, while/foreach
+// generics (PriorityQueue/HashMap/ArrayList), match/pattern matching, while/foreach
 // (ranges and list), nullable types, closures, string interpolation, try/catch,
 // extension methods on Int/String, collection pipelines, |> pipeline, recursion.
 
@@ -43,17 +43,17 @@ extension String {
 enum Move {
   case Up; case Down; case Left; case Right
 public:
-  def label(): String = select this {
-    case m is Up:    "Up"
-    case m is Down:  "Down"
-    case m is Left:  "Left"
-    case m is Right: "Right"
+  def label(): String = this match {
+    case m: Up => "Up"
+    case m: Down => "Down"
+    case m: Left => "Left"
+    case m: Right => "Right"
   }
-  def offset(): Int = select this {
-    case m is Up:    -3
-    case m is Down:   3
-    case m is Left:  -1
-    case m is Right:  1
+  def offset(): Int = this match {
+    case m: Up => -3
+    case m: Down => 3
+    case m: Left => -1
+    case m: Right => 1
   }
 }
 
@@ -109,11 +109,11 @@ class PuzzleState {
     val blank: Int = blankPos()
     val row: Int   = blank / 3
     val col: Int   = blank % 3
-    val valid: Boolean = select m {
-      case mv is Up:    row > 0
-      case mv is Down:  row < 2
-      case mv is Left:  col > 0
-      case mv is Right: col < 2
+    val valid: Boolean = m match {
+      case mv: Up => row > 0
+      case mv: Down => row < 2
+      case mv: Left => col > 0
+      case mv: Right => col < 2
     }
     if !valid { return null }
     val newPos: Int = blank + m.offset()

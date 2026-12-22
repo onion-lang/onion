@@ -4,7 +4,7 @@
 // ADT case-enum (CoinType — 4 cases with typed fields), records with example clauses
 // and methods (Coin, CollectionEntry), interface (Summarizable), class (CoinCollection),
 // extension methods on Double/String/Int, collection pipelines (filter/map/fold/
-// sortedBy/groupBy/find/partition/zip), select/pattern matching on ADT and plain
+// sortedBy/groupBy/find/partition/zip), match/pattern matching on ADT and plain
 // enum cases, nullable handling, closures, string interpolation, recursion, while,
 // foreach over ranges/maps/typed lists.
 
@@ -67,23 +67,23 @@ enum CoinType {
   case Bullion(metalName: String, fineOz: Double)
   case ProofIssue(country: String, series: String, mintage: Int)
 public:
-  def typeTag(): String = select this {
-    case c  is Circulation:   "CIRC"
-    case co is Commemorative: "COMM"
-    case b  is Bullion:       "BULL"
-    case p  is ProofIssue:    "PRUF"
+  def typeTag(): String = this match {
+    case c: Circulation => "CIRC"
+    case co: Commemorative => "COMM"
+    case b: Bullion => "BULL"
+    case p: ProofIssue => "PRUF"
   }
-  def coinCountry(): String = select this {
-    case c  is Circulation:   c.country()
-    case co is Commemorative: co.country()
-    case b  is Bullion:       "Intl"
-    case p  is ProofIssue:    p.country()
+  def coinCountry(): String = this match {
+    case c: Circulation => c.country()
+    case co: Commemorative => co.country()
+    case b: Bullion => "Intl"
+    case p: ProofIssue => p.country()
   }
-  def detail(): String = select this {
-    case c  is Circulation:   c.denomination()
-    case co is Commemorative: co.theme()
-    case b  is Bullion:       b.fineOz().fmt2() + " ozt " + b.metalName()
-    case p  is ProofIssue:    p.series() + " (" + p.mintage() + " minted)"
+  def detail(): String = this match {
+    case c: Circulation => c.denomination()
+    case co: Commemorative => co.theme()
+    case b: Bullion => b.fineOz().fmt2() + " ozt " + b.metalName()
+    case p: ProofIssue => p.series() + " (" + p.mintage() + " minted)"
   }
 }
 
@@ -115,17 +115,17 @@ public:
     val d: Int = (year() / 10) * 10
     return d + "s"
   }
-  def conditionCode(): String = select condition() {
-    case Condition::Poor:      "PO"
-    case Condition::Fair:      "FR"
-    case Condition::Good:      "G"
-    case Condition::VeryGood:  "VG"
-    case Condition::Fine:      "F"
-    case Condition::VeryFine:  "VF"
-    case Condition::ExtrFine:  "EF"
-    case Condition::AboutUnc:  "AU"
-    case Condition::MintState: "MS"
-    else: "?"
+  def conditionCode(): String = condition() match {
+    case Condition::Poor => "PO"
+    case Condition::Fair => "FR"
+    case Condition::Good => "G"
+    case Condition::VeryGood => "VG"
+    case Condition::Fine => "F"
+    case Condition::VeryFine => "VF"
+    case Condition::ExtrFine => "EF"
+    case Condition::AboutUnc => "AU"
+    case Condition::MintState => "MS"
+    case _ => "?"
   }
   def isCollectorsGrade(): Boolean =
     condition().ordinal() >= Condition::Fine.ordinal()
@@ -318,11 +318,11 @@ var bullCount: Int = 0; var prufCount: Int = 0
 var circVal: Double = 0.0; var commVal: Double = 0.0
 var bullVal: Double = 0.0; var prufVal: Double = 0.0
 foreach e: CollectionEntry in entries {
-  select e.coin().coinType() {
-  case c  is Circulation:   circCount = circCount + 1; circVal = circVal + e.currentValue()
-  case co is Commemorative: commCount = commCount + 1; commVal = commVal + e.currentValue()
-  case b  is Bullion:       bullCount = bullCount + 1; bullVal = bullVal + e.currentValue()
-  case p  is ProofIssue:    prufCount = prufCount + 1; prufVal = prufVal + e.currentValue()
+  e.coin().coinType() match {
+  case c: Circulation => circCount = circCount + 1; circVal = circVal + e.currentValue()
+  case co: Commemorative => commCount = commCount + 1; commVal = commVal + e.currentValue()
+  case b: Bullion => bullCount = bullCount + 1; bullVal = bullVal + e.currentValue()
+  case p: ProofIssue => prufCount = prufCount + 1; prufVal = prufVal + e.currentValue()
   }
 }
 IO::println("  Circulation  : " + circCount + " coins   $" + circVal.fmt2())

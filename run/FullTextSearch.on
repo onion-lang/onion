@@ -3,7 +3,7 @@
 //
 // Exercises: records, ADT case-enum, class with mutable HashMap/ArrayList state,
 // generics, collection pipelines (map/filter/fold/sortedBy/groupBy/distinct/find),
-// select + type-pattern matching, nullable types, closures, string interpolation,
+// match + type-pattern matching, nullable types, closures, string interpolation,
 // recursion, while/foreach, extension String helpers.
 
 import {
@@ -172,11 +172,11 @@ enum Query {
   case OrQuery(left: Query, right: Query)
   case NotQuery(operand: Query)
 public:
-  def describe(): String = select this {
-    case t is Term:    "\"#{t.word()}\""
-    case a is AndQuery: "(#{a.left().describe()} AND #{a.right().describe()})"
-    case o is OrQuery:  "(#{o.left().describe()} OR #{o.right().describe()})"
-    case n is NotQuery: "NOT #{n.operand().describe()}"
+  def describe(): String = this match {
+    case t: Term => "\"#{t.word()}\""
+    case a: AndQuery => "(#{a.left().describe()} AND #{a.right().describe()})"
+    case o: OrQuery => "(#{o.left().describe()} OR #{o.right().describe()})"
+    case n: NotQuery => "NOT #{n.operand().describe()}"
   }
 }
 
@@ -191,18 +191,18 @@ public:
   }
 
   // Returns HashMap[docId -> score] for all matching documents
-  def evaluate(query: Query): HashMap[Int, Double] = select query {
-    case t is Term:
+  def evaluate(query: Query): HashMap[Int, Double] = query match {
+    case t: Term =>
       scoreTerm(t.word())
-    case a is AndQuery:
+    case a: AndQuery =>
       val left: HashMap[Int, Double] = evaluate(a.left())
       val right: HashMap[Int, Double] = evaluate(a.right())
       intersect(left, right)
-    case o is OrQuery:
+    case o: OrQuery =>
       val left: HashMap[Int, Double] = evaluate(o.left())
       val right: HashMap[Int, Double] = evaluate(o.right())
       union(left, right)
-    case n is NotQuery:
+    case n: NotQuery =>
       val matched: HashMap[Int, Double] = evaluate(n.operand())
       complement(matched)
   }
@@ -392,17 +392,17 @@ public:
   }
 
   static def collectTerms(query: Query, out: ArrayList[String]): void {
-    select query {
-      case t is Term:     { out.add(t.word()) }
-      case a is AndQuery: {
+    query match {
+      case t: Term => { out.add(t.word()) }
+      case a: AndQuery => {
         SnippetExtractor::collectTerms(a.left(), out)
         SnippetExtractor::collectTerms(a.right(), out)
       }
-      case o is OrQuery: {
+      case o: OrQuery => {
         SnippetExtractor::collectTerms(o.left(), out)
         SnippetExtractor::collectTerms(o.right(), out)
       }
-      case n is NotQuery: {}
+      case n: NotQuery => {}
     }
   }
 

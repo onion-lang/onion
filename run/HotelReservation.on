@@ -1,7 +1,7 @@
 // HotelReservation.on — Hotel reservation management system.
 // Exercises: records, data-carrying & ADT enums, classes, generics, extension
 // methods on Int/String/Double, collection pipelines (filter/map/fold/sortedBy/
-// groupBy/find/partition), select / type-pattern matching, closures, string
+// groupBy/find/partition), match / type-pattern matching, closures, string
 // interpolation, foreach (item & k,v), while, try/catch, recursion, nullable.
 
 // ── Extensions ────────────────────────────────────────────────────────────────
@@ -46,26 +46,26 @@ extension String {
 enum RoomType {
   SINGLE, DOUBLE, SUITE, PENTHOUSE
 public:
-  def baseRate(): Int = select this {
-    case RoomType::SINGLE:    100
-    case RoomType::DOUBLE:    150
-    case RoomType::SUITE:     300
-    case RoomType::PENTHOUSE: 600
-    else: 100
+  def baseRate(): Int = this match {
+    case RoomType::SINGLE => 100
+    case RoomType::DOUBLE => 150
+    case RoomType::SUITE => 300
+    case RoomType::PENTHOUSE => 600
+    case _ => 100
   }
-  def capacity(): Int = select this {
-    case RoomType::SINGLE:    1
-    case RoomType::DOUBLE:    2
-    case RoomType::SUITE:     4
-    case RoomType::PENTHOUSE: 6
-    else: 1
+  def capacity(): Int = this match {
+    case RoomType::SINGLE => 1
+    case RoomType::DOUBLE => 2
+    case RoomType::SUITE => 4
+    case RoomType::PENTHOUSE => 6
+    case _ => 1
   }
-  def label(): String = select this {
-    case RoomType::SINGLE:    "Single"
-    case RoomType::DOUBLE:    "Double"
-    case RoomType::SUITE:     "Suite"
-    case RoomType::PENTHOUSE: "Penthouse"
-    else: "Unknown"
+  def label(): String = this match {
+    case RoomType::SINGLE => "Single"
+    case RoomType::DOUBLE => "Double"
+    case RoomType::SUITE => "Suite"
+    case RoomType::PENTHOUSE => "Penthouse"
+    case _ => "Unknown"
   }
 }
 
@@ -85,11 +85,11 @@ public:
                         (if view() { ", view" } else { "" }) + ")"
   def rateFor(nights: Int, season: Season): Double {
     val base: Double = type_().baseRate() as Double
-    val multiplier: Double = select season {
-      case Season::LOW:  0.8
-      case Season::MID:  1.0
-      case Season::HIGH: 1.4
-      else:              1.0
+    val multiplier: Double = season match {
+      case Season::LOW => 0.8
+      case Season::MID => 1.0
+      case Season::HIGH => 1.4
+      case _ => 1.0
     }
     val viewPremium: Double = if view() { 1.15 } else { 1.0 }
     return (base * multiplier * viewPremium * (nights as Double)).roundCents()
@@ -111,11 +111,11 @@ enum BookingEvent {
   case Cancelled(resId: Int, reason: String)
 }
 
-def eventSummary(ev: BookingEvent): String = select ev {
-  case e is Reserved:   "RESERVED  Res##{e.resId()} → Room #{e.roomNumber()} for #{e.guestName()}"
-  case e is CheckedIn:  "CHECKED-IN  Res##{e.resId()} — #{e.guestName()}"
-  case e is CheckedOut: "CHECKED-OUT Res##{e.resId()} — $#{e.total()} (+#{e.pointsEarned()}pts)"
-  case e is Cancelled:  "CANCELLED  Res##{e.resId()} — #{e.reason()}"
+def eventSummary(ev: BookingEvent): String = ev match {
+  case e: Reserved => "RESERVED  Res##{e.resId()} → Room #{e.roomNumber()} for #{e.guestName()}"
+  case e: CheckedIn => "CHECKED-IN  Res##{e.resId()} — #{e.guestName()}"
+  case e: CheckedOut => "CHECKED-OUT Res##{e.resId()} — $#{e.total()} (+#{e.pointsEarned()}pts)"
+  case e: Cancelled => "CANCELLED  Res##{e.resId()} — #{e.reason()}"
 }
 
 // ── Generic result type ───────────────────────────────────────────────────────
@@ -244,11 +244,11 @@ public:
     println("")
     println("Revenue by season:")
     val bySeason = reservations.groupBy { r ->
-      select (r as Reservation).season() {
-        case Season::LOW:  "Low"
-        case Season::MID:  "Mid"
-        case Season::HIGH: "High"
-        else:              "?"
+      (r as Reservation).season() match {
+        case Season::LOW => "Low"
+        case Season::MID => "Mid"
+        case Season::HIGH => "High"
+        case _ => "?"
       }
     }
     foreach (season, resList) in bySeason {

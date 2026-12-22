@@ -50,23 +50,23 @@ enum Difficulty {
   case Hard
   case Expert
 public:
-  def label(): String = select this {
-    case d is Easy:     "Easy"
-    case d is Moderate: "Moderate"
-    case d is Hard:     "Hard"
-    case d is Expert:   "Expert"
+  def label(): String = this match {
+    case d: Easy => "Easy"
+    case d: Moderate => "Moderate"
+    case d: Hard => "Hard"
+    case d: Expert => "Expert"
   }
-  def symbol(): String = select this {
-    case d is Easy:     "[*   ]"
-    case d is Moderate: "[**  ]"
-    case d is Hard:     "[*** ]"
-    case d is Expert:   "[****]"
+  def symbol(): String = this match {
+    case d: Easy => "[*   ]"
+    case d: Moderate => "[**  ]"
+    case d: Hard => "[*** ]"
+    case d: Expert => "[****]"
   }
-  def minFitness(): Int = select this {
-    case d is Easy:     1
-    case d is Moderate: 3
-    case d is Hard:     6
-    case d is Expert:   9
+  def minFitness(): Int = this match {
+    case d: Easy => 1
+    case d: Moderate => 3
+    case d: Hard => 6
+    case d: Expert => 9
   }
 }
 
@@ -79,19 +79,19 @@ enum Terrain {
   case Coastal
   case Mixed
 public:
-  def label(): String = select this {
-    case t is Forest:  "Forest"
-    case t is Alpine:  "Alpine"
-    case t is Desert:  "Desert"
-    case t is Coastal: "Coastal"
-    case t is Mixed:   "Mixed"
+  def label(): String = this match {
+    case t: Forest => "Forest"
+    case t: Alpine => "Alpine"
+    case t: Desert => "Desert"
+    case t: Coastal => "Coastal"
+    case t: Mixed => "Mixed"
   }
-  def emoji(): String = select this {
-    case t is Forest:  "[F]"
-    case t is Alpine:  "[A]"
-    case t is Desert:  "[D]"
-    case t is Coastal: "[C]"
-    case t is Mixed:   "[M]"
+  def emoji(): String = this match {
+    case t: Forest => "[F]"
+    case t: Alpine => "[A]"
+    case t: Desert => "[D]"
+    case t: Coastal => "[C]"
+    case t: Mixed => "[M]"
   }
 }
 

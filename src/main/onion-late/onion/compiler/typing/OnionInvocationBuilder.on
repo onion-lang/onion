@@ -53,16 +53,16 @@ final class OnionInvocationBuilder {
     return if i >= 0 { n.substring(i + 1) } else { n }
   }
 
-  static def boxedSimpleName(n: String): String = select n {
-    case "int": "Integer"
-    case "long": "Long"
-    case "double": "Double"
-    case "float": "Float"
-    case "boolean": "Boolean"
-    case "byte": "Byte"
-    case "short": "Short"
-    case "char": "Character"
-    else: simpleName(n)
+  static def boxedSimpleName(n: String): String = n match {
+    case "int" => "Integer"
+    case "long" => "Long"
+    case "double" => "Double"
+    case "float" => "Float"
+    case "boolean" => "Boolean"
+    case "byte" => "Byte"
+    case "short" => "Short"
+    case "char" => "Character"
+    case _ => simpleName(n)
   }
 
   /** The package of a qualified name; "" for none. */

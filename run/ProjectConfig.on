@@ -15,7 +15,7 @@
 //   multiple tool declarations    5 tools, distinct requires clauses
 //   do[Option]                    chained nullable lookup in diff + inspect
 //   extension methods on String/Int  padding, port/positive validators
-//   select / pattern matching     key dispatch in editDb / editSrv / toggle
+//   match / pattern matching     key dispatch in editDb / editSrv / toggle
 //   collection pipelines          filter / map / any in diff
 //   string interpolation          all report lines
 //   try/catch                     resilient file-not-found handling
@@ -256,22 +256,22 @@ tool editDb(db: String, key: String, value: String): Int
   val r = doc.get()
   val c = r.value()
 
-  val updated: DbConfig? = select key {
-    case "host":
+  val updated: DbConfig? = key match {
+    case "host" =>
       if !value.isValidHost2() { IO::println("bad host: #{value}"); return 1 }
       c.copy(host = value)
-    case "port":
+    case "port" =>
       val p = validPort2(value)
       if p == null { IO::println("bad port: #{value}  (1-65535)"); return 1 }
       c.copy(port = p as Int)
-    case "database":
+    case "database" =>
       if value.length() == 0 { IO::println("database cannot be empty"); return 1 }
       c.copy(database = value)
-    case "maxPool":
+    case "maxPool" =>
       val n = validPositive2(value)
       if n == null { IO::println("bad maxPool: #{value}  (> 0)"); return 1 }
       c.copy(maxPool = n as Int)
-    else:
+    case _ =>
       IO::println("unknown db key: #{key}  (host | port | database | maxPool)")
       return 1
   }
@@ -297,23 +297,23 @@ tool editSrv(server: String, key: String, value: String): Int
   val r = doc.get()
   val c = r.value()
 
-  val updated: ServerConfig? = select key {
-    case "host":
+  val updated: ServerConfig? = key match {
+    case "host" =>
       if !value.isValidHost2() { IO::println("bad host: #{value}"); return 1 }
       c.copy(host = value)
-    case "port":
+    case "port" =>
       val p = validPort2(value)
       if p == null { IO::println("bad port: #{value}  (1-65535)"); return 1 }
       c.copy(port = p as Int)
-    case "workers":
+    case "workers" =>
       val n = validPositive2(value)
       if n == null { IO::println("bad workers: #{value}  (> 0)"); return 1 }
       c.copy(workers = n as Int)
-    case "timeout":
+    case "timeout" =>
       val t = validPositive2(value)
       if t == null { IO::println("bad timeout: #{value}  (> 0)"); return 1 }
       c.copy(timeout = t as Int)
-    else:
+    case _ =>
       IO::println("unknown server key: #{key}  (host | port | workers | timeout)")
       return 1
   }
@@ -339,23 +339,23 @@ tool toggle(flags: String, flag: String): Int
   val r = doc.get()
   val f = r.value()
 
-  val toggled: FeatureFlags? = select flag {
-    case "darkMode":   f.copy(darkMode   = !f.darkMode())
-    case "betaSearch": f.copy(betaSearch = !f.betaSearch())
-    case "analytics":  f.copy(analytics  = !f.analytics())
-    case "debugLog":   f.copy(debugLog   = !f.debugLog())
-    else:
+  val toggled: FeatureFlags? = flag match {
+    case "darkMode" => f.copy(darkMode   = !f.darkMode())
+    case "betaSearch" => f.copy(betaSearch = !f.betaSearch())
+    case "analytics" => f.copy(analytics  = !f.analytics())
+    case "debugLog" => f.copy(debugLog   = !f.debugLog())
+    case _ =>
       IO::println("unknown flag: #{flag}  (darkMode | betaSearch | analytics | debugLog)")
       return 1
   }
 
   if toggled != null {
-    val wasBool: Boolean = select flag {
-      case "darkMode":   f.darkMode()
-      case "betaSearch": f.betaSearch()
-      case "analytics":  f.analytics()
-      case "debugLog":   f.debugLog()
-      else: false
+    val wasBool: Boolean = flag match {
+      case "darkMode" => f.darkMode()
+      case "betaSearch" => f.betaSearch()
+      case "analytics" => f.analytics()
+      case "debugLog" => f.debugLog()
+      case _ => false
     }
     val nowStr = if wasBool { "false" } else { "true" }
     val rendered = r.edit { _ -> toggled as FeatureFlags }.render()

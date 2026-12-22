@@ -1,7 +1,7 @@
 // WorkflowDag.on — task-dependency DAG workflow engine with topological execution
 // Exercises: ADT enums with methods, data-carrying enums, records with methods,
 // classes, interfaces, generics, collection pipelines (map/filter/fold/
-// groupBy/sortedBy/find/partition), select/pattern matching, nullable, closures,
+// groupBy/sortedBy/find/partition), match/pattern matching, nullable, closures,
 // string interpolation, recursion, foreach, extension methods.
 
 // ─── Task Status ADT ─────────────────────────────────────────────────────────
@@ -12,24 +12,24 @@ enum TaskStatus {
   case Done(durationMs: Long, output: String)
   case Failed(durationMs: Long, message: String)
 public:
-  def label(): String = select this {
-    case s is Pending:  "PENDING"
-    case s is Skipped:  "SKIPPED(#{s.reason()})"
-    case s is Done:     "DONE(#{s.durationMs()}ms)"
-    case s is Failed:   "FAILED: #{s.message()}"
+  def label(): String = this match {
+    case s: Pending => "PENDING"
+    case s: Skipped => "SKIPPED(#{s.reason()})"
+    case s: Done => "DONE(#{s.durationMs()}ms)"
+    case s: Failed => "FAILED: #{s.message()}"
   }
-  def isTerminal(): Boolean = select this {
-    case s is Pending: false
-    else: true
+  def isTerminal(): Boolean = this match {
+    case s: Pending => false
+    case _ => true
   }
-  def isSuccess(): Boolean = select this {
-    case s is Done: true
-    else: false
+  def isSuccess(): Boolean = this match {
+    case s: Done => true
+    case _ => false
   }
-  def durationMs(): Long = select this {
-    case s is Done:   s.durationMs()
-    case s is Failed: s.durationMs()
-    else: 0L
+  def durationMs(): Long = this match {
+    case s: Done => s.durationMs()
+    case s: Failed => s.durationMs()
+    case _ => 0L
   }
 }
 

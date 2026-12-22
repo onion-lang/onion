@@ -1,7 +1,7 @@
 // LighthouseNetwork.on — coastal lighthouse network monitoring and shipping
 // lane advisory system (~290 lines)
 //
-// Exercises: ADT case-enums with data fields dispatched via select/is,
+// Exercises: ADT case-enums with data fields dispatched via match/is,
 // homogeneous data-carrying enum, records with methods, extension methods on
 // Int/Double/String, a class with mutable List[T] state, collection pipelines
 // (map/filter/fold/groupBy/sortedBy/find/distinct), foreach over ranges/lists/
@@ -46,17 +46,17 @@ enum LightSignal {
   case Occulting(periodSec: Double)
   case Group(flashes: Int, periodSec: Double)
 public:
-  def characterCode(): String = select this {
-    case f is Fixed:     "F"
-    case fl is Flashing: "Fl"
-    case o is Occulting: "Oc"
-    case g is Group:     "Fl(#{g.flashes()})"
+  def characterCode(): String = this match {
+    case f: Fixed => "F"
+    case fl: Flashing => "Fl"
+    case o: Occulting => "Oc"
+    case g: Group => "Fl(#{g.flashes()})"
   }
-  def cycleDescription(): String = select this {
-    case f is Fixed:     "steady, no eclipse"
-    case fl is Flashing: "light #{fl.periodSec()}s cycle, mostly dark"
-    case o is Occulting: "light #{o.periodSec()}s cycle, mostly lit"
-    case g is Group:     "#{g.flashes()} flashes every #{g.periodSec()}s"
+  def cycleDescription(): String = this match {
+    case f: Fixed => "steady, no eclipse"
+    case fl: Flashing => "light #{fl.periodSec()}s cycle, mostly dark"
+    case o: Occulting => "light #{o.periodSec()}s cycle, mostly lit"
+    case g: Group => "#{g.flashes()} flashes every #{g.periodSec()}s"
   }
 }
 
@@ -77,16 +77,16 @@ enum AdvisoryLevel {
   case GaleWarning(reason: String)
   case StormWarning(reason: String)
 public:
-  def label(): String = select this {
-    case n is Normal:              "NORMAL"
-    case s is SmallCraftAdvisory:  "SMALL CRAFT ADVISORY (#{s.reason()})"
-    case g is GaleWarning:         "GALE WARNING (#{g.reason()})"
-    case st is StormWarning:       "STORM WARNING (#{st.reason()})"
+  def label(): String = this match {
+    case n: Normal => "NORMAL"
+    case s: SmallCraftAdvisory => "SMALL CRAFT ADVISORY (#{s.reason()})"
+    case g: GaleWarning => "GALE WARNING (#{g.reason()})"
+    case st: StormWarning => "STORM WARNING (#{st.reason()})"
   }
-  def isOperational(): Boolean = select this {
-    case n is Normal:             true
-    case s is SmallCraftAdvisory: true
-    case _:                       false
+  def isOperational(): Boolean = this match {
+    case n: Normal => true
+    case s: SmallCraftAdvisory => true
+    case _ => false
   }
 }
 
@@ -200,13 +200,13 @@ def main(): void {
   foreach st: LighthouseStation in stations {
     foreach h: Int in hours {
       val bump: Int = (stIdx * 5 + h + stIdx * h) % 6
-      val sea: SeaState = select bump {
-        case 0: SeaState::Calm
-        case 1: SeaState::Slight
-        case 2: SeaState::Moderate
-        case 3: SeaState::Rough
-        case 4: SeaState::VeryRough
-        else:   SeaState::High
+      val sea: SeaState = bump match {
+        case 0 => SeaState::Calm
+        case 1 => SeaState::Slight
+        case 2 => SeaState::Moderate
+        case 3 => SeaState::Rough
+        case 4 => SeaState::VeryRough
+        case _ => SeaState::High
       }
       val wind: Double = 8.0 + (bump * 8) + (h % 5) + (stIdx * 2)
       val vis:  Double = 12.0 - (bump * 1.8) - (stIdx % 3)

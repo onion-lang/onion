@@ -3,7 +3,7 @@
 // enums (GoalType with cases, ProgressEvent); plain enums (MuscleGroup,
 // Intensity with methods); classes (WorkoutLog with public/private sections);
 // interfaces (Printable, Trackable); generics (ArrayList[T], TreeMap[K,V]);
-// collection pipelines via foreach/while; select / type-pattern matching with
+// collection pipelines via foreach/while; match / type-pattern matching with
 // ADT cases; nullable types and null checks; closures; string interpolation;
 // try/catch; while and foreach (ranges and map (k,v)); extension methods on
 // Int (clamp, toDouble, heartRateZone, plural), Double (toInt, round1,
@@ -69,31 +69,31 @@ extension String {
 enum MuscleGroup {
   Chest, Back, Shoulders, Arms, Core, Legs, Glutes, Cardio
 public:
-  def label(): String = select this {
-    case MuscleGroup::Chest:     "Chest"
-    case MuscleGroup::Back:      "Back"
-    case MuscleGroup::Shoulders: "Shoulders"
-    case MuscleGroup::Arms:      "Arms"
-    case MuscleGroup::Core:      "Core"
-    case MuscleGroup::Legs:      "Legs"
-    case MuscleGroup::Glutes:    "Glutes"
-    case MuscleGroup::Cardio:    "Cardio"
+  def label(): String = this match {
+    case MuscleGroup::Chest => "Chest"
+    case MuscleGroup::Back => "Back"
+    case MuscleGroup::Shoulders => "Shoulders"
+    case MuscleGroup::Arms => "Arms"
+    case MuscleGroup::Core => "Core"
+    case MuscleGroup::Legs => "Legs"
+    case MuscleGroup::Glutes => "Glutes"
+    case MuscleGroup::Cardio => "Cardio"
   }
 }
 
 enum Intensity { Easy, Moderate, Hard, Max
 public:
-  def rpe(): Int = select this {
-    case Intensity::Easy:     4
-    case Intensity::Moderate: 6
-    case Intensity::Hard:     8
-    case Intensity::Max:      10
+  def rpe(): Int = this match {
+    case Intensity::Easy => 4
+    case Intensity::Moderate => 6
+    case Intensity::Hard => 8
+    case Intensity::Max => 10
   }
-  def label(): String = select this {
-    case Intensity::Easy:     "Easy"
-    case Intensity::Moderate: "Moderate"
-    case Intensity::Hard:     "Hard"
-    case Intensity::Max:      "Max"
+  def label(): String = this match {
+    case Intensity::Easy => "Easy"
+    case Intensity::Moderate => "Moderate"
+    case Intensity::Hard => "Hard"
+    case Intensity::Max => "Max"
   }
 }
 
@@ -104,11 +104,11 @@ enum GoalType {
   case FrequencyGoal(sessionsPerWeek: Int)
   case WeightGoal(targetKg: Double, direction: String)
 public:
-  def describe(): String = select this {
-    case g is StrengthGoal:   "Lift #{g.targetWeightKg()}kg on #{g.exercise()}"
-    case g is EnduranceGoal:  "#{g.targetMinutes()} min of #{g.activity()}"
-    case g is FrequencyGoal:  "#{g.sessionsPerWeek()} sessions/week"
-    case g is WeightGoal:     "Body weight #{g.direction()} to #{g.targetKg()}kg"
+  def describe(): String = this match {
+    case g: StrengthGoal => "Lift #{g.targetWeightKg()}kg on #{g.exercise()}"
+    case g: EnduranceGoal => "#{g.targetMinutes()} min of #{g.activity()}"
+    case g: FrequencyGoal => "#{g.sessionsPerWeek()} sessions/week"
+    case g: WeightGoal => "Body weight #{g.direction()} to #{g.targetKg()}kg"
   }
 }
 
@@ -118,15 +118,15 @@ enum ProgressEvent {
   case GoalAchieved(goalDesc: String, day: Int)
   case Milestone(description: String, day: Int)
 public:
-  def day(): Int = select this {
-    case e is PersonalBest:  e.day()
-    case e is GoalAchieved: e.day()
-    case e is Milestone:    e.day()
+  def day(): Int = this match {
+    case e: PersonalBest => e.day()
+    case e: GoalAchieved => e.day()
+    case e: Milestone => e.day()
   }
-  def summary(): String = select this {
-    case e is PersonalBest:  "NEW PR: #{e.exercise()} #{e.weightKg()}kg x#{e.reps()}"
-    case e is GoalAchieved: "GOAL MET: #{e.goalDesc()}"
-    case e is Milestone:    "MILESTONE: #{e.description()}"
+  def summary(): String = this match {
+    case e: PersonalBest => "NEW PR: #{e.exercise()} #{e.weightKg()}kg x#{e.reps()}"
+    case e: GoalAchieved => "GOAL MET: #{e.goalDesc()}"
+    case e: Milestone => "MILESTONE: #{e.description()}"
   }
 }
 

@@ -227,10 +227,10 @@ public:
   static def location(place: LspPlace, uris: Map[String, String]): org.eclipse.lsp4j.Location =
     new org.eclipse.lsp4j.Location(uris.get(place.words().source()), place.named().range())
 
-  static def kindName(kind: SymbolKind): String = select kind {
-    case SymbolKind::Struct: "Record"
-    case SymbolKind::TypeParameter: "Type parameter"
-    else: kind.toString()
+  static def kindName(kind: SymbolKind): String = kind match {
+    case SymbolKind::Struct => "Record"
+    case SymbolKind::TypeParameter => "Type parameter"
+    case _ => kind.toString()
   }
 
   /** The declaration, the inferred type of a variable, and the documentation comment. */

@@ -1,7 +1,7 @@
 // TaskPlanner.on — a sprint task planner demonstrating ADT enums, records with
 // example/law clauses, extension methods on Int/Double/String, collection
 // pipelines (map/filter/fold/sortedBy/groupBy/partition/find/distinct/any/
-// count/take/zip), select/type-pattern matching with exhaustiveness, nullable,
+// count/take/zip), match/type-pattern matching with exhaustiveness, nullable,
 // closures, string interpolation, do[Option], foreach on Map (k,v), and
 // while loops.
 
@@ -14,22 +14,22 @@ enum Priority {
   case Medium
   case Low
 public:
-  def order(): Int = select this {
-    case p is Critical: 0
-    case p is High:     1
-    case p is Medium:   2
-    case p is Low:      3
+  def order(): Int = this match {
+    case p: Critical => 0
+    case p: High => 1
+    case p: Medium => 2
+    case p: Low => 3
   }
-  def label(): String = select this {
-    case p is Critical: "CRITICAL"
-    case p is High:     "HIGH    "
-    case p is Medium:   "MEDIUM  "
-    case p is Low:      "LOW     "
+  def label(): String = this match {
+    case p: Critical => "CRITICAL"
+    case p: High => "HIGH    "
+    case p: Medium => "MEDIUM  "
+    case p: Low => "LOW     "
   }
-  def isCriticalOrHigh(): Boolean = select this {
-    case p is Critical: true
-    case p is High:     true
-    else:               false
+  def isCriticalOrHigh(): Boolean = this match {
+    case p: Critical => true
+    case p: High => true
+    case _ => false
   }
 }
 
@@ -40,27 +40,27 @@ enum TaskStatus {
   case Done
   case Blocked
 public:
-  def label(): String = select this {
-    case s is Todo:       "TODO      "
-    case s is InProgress: "IN PROGRESS"
-    case s is Done:       "DONE      "
-    case s is Blocked:    "BLOCKED   "
+  def label(): String = this match {
+    case s: Todo => "TODO      "
+    case s: InProgress => "IN PROGRESS"
+    case s: Done => "DONE      "
+    case s: Blocked => "BLOCKED   "
   }
-  def isComplete(): Boolean = select this {
-    case s is Done: true
-    else:           false
+  def isComplete(): Boolean = this match {
+    case s: Done => true
+    case _ => false
   }
-  def isBlocked(): Boolean = select this {
-    case s is Blocked: true
-    else:              false
+  def isBlocked(): Boolean = this match {
+    case s: Blocked => true
+    case _ => false
   }
-  def isInProgress(): Boolean = select this {
-    case s is InProgress: true
-    else:                 false
+  def isInProgress(): Boolean = this match {
+    case s: InProgress => true
+    case _ => false
   }
-  def isTodo(): Boolean = select this {
-    case s is Todo: true
-    else:           false
+  def isTodo(): Boolean = this match {
+    case s: Todo => true
+    case _ => false
   }
 }
 
@@ -68,13 +68,13 @@ public:
 enum Tag {
   Feature, Bug, Fix, Docs, Test
 public:
-  def label(): String = select this {
-    case Tag::Feature: "feature"
-    case Tag::Bug:     "bug"
-    case Tag::Fix:     "fix"
-    case Tag::Docs:    "docs"
-    case Tag::Test:    "test"
-    else:              "?"
+  def label(): String = this match {
+    case Tag::Feature => "feature"
+    case Tag::Bug => "bug"
+    case Tag::Fix => "fix"
+    case Tag::Docs => "docs"
+    case Tag::Test => "test"
+    case _ => "?"
   }
 }
 

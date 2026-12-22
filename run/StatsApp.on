@@ -149,12 +149,12 @@ foreach r: Object in readings {
 }
 println("totalReading: " + totalReading)
 
-// Enum and select.
+// Enum and match.
 def gradeOf(v: Double): Grade {
-  select v {
-    case _ when v < 15.0: return Grade::LOW
-    case _ when v < 25.0: return Grade::MID
-    else: return Grade::HIGH
+  v match {
+    case _ if v < 15.0 => return Grade::LOW
+    case _ if v < 25.0 => return Grade::MID
+    case _ => return Grade::HIGH
   }
 }
 

@@ -127,8 +127,8 @@ public:
 
     test("is E0110 through a foreach variable or a type-pattern binding that shares a field's name") {
       rejected(withPeer("foreach peer: Clock in cs { peer.t = peer.t - 1 }"))
-      rejected(withPeer("""select x { case peer is Clock: peer.t = 0
- else: }"""))
+      rejected(withPeer("""x match { case peer: Clock => peer.t = 0
+ case _ => }"""))
     }
 
     test("is E0110 through a superclass or a sibling subclass of the class") {

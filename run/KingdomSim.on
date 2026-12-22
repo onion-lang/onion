@@ -3,7 +3,7 @@
 //   multiple interface conformance (Reportable + Auditable), foreach (k,v)
 //   on Map, extension methods on Int/Double/String, |> pipeline, ADT
 //   case-enum (KingdomEvent), records with example + law clauses, try/catch,
-//   nullable, closures, select exhaustiveness, and collection pipelines:
+//   nullable, closures, match exhaustiveness, and collection pipelines:
 //   groupBy/sortedBy/filter/map/fold/partition/zip/distinct/find/any/take.
 
 import { java.util.ArrayList; java.util.LinkedHashMap as JLinkedHashMap; }
@@ -61,21 +61,21 @@ extension String {
 enum ResourceType {
   Gold, Grain, Wood, Stone, Iron
 public:
-  def label(): String = select this {
-    case ResourceType::Gold:  "Gold"
-    case ResourceType::Grain: "Grain"
-    case ResourceType::Wood:  "Wood"
-    case ResourceType::Stone: "Stone"
-    case ResourceType::Iron:  "Iron"
-    else: "?"
+  def label(): String = this match {
+    case ResourceType::Gold => "Gold"
+    case ResourceType::Grain => "Grain"
+    case ResourceType::Wood => "Wood"
+    case ResourceType::Stone => "Stone"
+    case ResourceType::Iron => "Iron"
+    case _ => "?"
   }
-  def symbol(): String = select this {
-    case ResourceType::Gold:  "⚜"
-    case ResourceType::Grain: "🌾"
-    case ResourceType::Wood:  "🪵"
-    case ResourceType::Stone: "🪨"
-    case ResourceType::Iron:  "⚙"
-    else: "•"
+  def symbol(): String = this match {
+    case ResourceType::Gold => "⚜"
+    case ResourceType::Grain => "🌾"
+    case ResourceType::Wood => "🪵"
+    case ResourceType::Stone => "🪨"
+    case ResourceType::Iron => "⚙"
+    case _ => "•"
   }
 }
 
@@ -84,26 +84,26 @@ public:
 enum Season {
   Spring, Summer, Autumn, Winter
 public:
-  def label(): String = select this {
-    case Season::Spring: "Spring"
-    case Season::Summer: "Summer"
-    case Season::Autumn: "Autumn"
-    case Season::Winter: "Winter"
-    else: "?"
+  def label(): String = this match {
+    case Season::Spring => "Spring"
+    case Season::Summer => "Summer"
+    case Season::Autumn => "Autumn"
+    case Season::Winter => "Winter"
+    case _ => "?"
   }
-  def harvestMod(): Double = select this {
-    case Season::Spring: 1.1
-    case Season::Summer: 1.2
-    case Season::Autumn: 1.3
-    case Season::Winter: 0.6
-    else: 1.0
+  def harvestMod(): Double = this match {
+    case Season::Spring => 1.1
+    case Season::Summer => 1.2
+    case Season::Autumn => 1.3
+    case Season::Winter => 0.6
+    case _ => 1.0
   }
-  def next(): Season = select this {
-    case Season::Spring: Season::Summer
-    case Season::Summer: Season::Autumn
-    case Season::Autumn: Season::Winter
-    case Season::Winter: Season::Spring
-    else: Season::Spring
+  def next(): Season = this match {
+    case Season::Spring => Season::Summer
+    case Season::Summer => Season::Autumn
+    case Season::Autumn => Season::Winter
+    case Season::Winter => Season::Spring
+    case _ => Season::Spring
   }
 }
 
@@ -116,19 +116,19 @@ enum KingdomEvent {
   case Construction(provinceId: Int, building: String, cost: Int)
   case Population(provinceId: Int, change: Int)
 public:
-  def label(): String = select this {
-    case e is Harvest:      "Harvest: province ##{e.provinceId()} +#{e.amount()} grain"
-    case e is Trade:        "Trade: ##{e.fromId()} -> ##{e.toId()} #{e.amount()} #{e.resource().label()}"
-    case e is Disaster:     "Disaster: ##{e.provinceId()} #{e.kind()} -#{e.loss()}"
-    case e is Construction: "Build: ##{e.provinceId()} #{e.building()} (#{e.cost().coins()})"
-    case e is Population:   "Pop: ##{e.provinceId()} " + (if e.change() >= 0 { "+" + e.change() } else { "" + e.change() })
+  def label(): String = this match {
+    case e: Harvest => "Harvest: province ##{e.provinceId()} +#{e.amount()} grain"
+    case e: Trade => "Trade: ##{e.fromId()} -> ##{e.toId()} #{e.amount()} #{e.resource().label()}"
+    case e: Disaster => "Disaster: ##{e.provinceId()} #{e.kind()} -#{e.loss()}"
+    case e: Construction => "Build: ##{e.provinceId()} #{e.building()} (#{e.cost().coins()})"
+    case e: Population => "Pop: ##{e.provinceId()} " + (if e.change() >= 0 { "+" + e.change() } else { "" + e.change() })
   }
-  def provinceId(): Int = select this {
-    case e is Harvest:      e.provinceId()
-    case e is Trade:        e.fromId()
-    case e is Disaster:     e.provinceId()
-    case e is Construction: e.provinceId()
-    case e is Population:   e.provinceId()
+  def provinceId(): Int = this match {
+    case e: Harvest => e.provinceId()
+    case e: Trade => e.fromId()
+    case e: Disaster => e.provinceId()
+    case e: Construction => e.provinceId()
+    case e: Population => e.provinceId()
   }
 }
 
@@ -211,10 +211,10 @@ public:
   def logEvent(event: KingdomEvent): void {
     log.add(event)
     val ev: KingdomEvent = event
-    select ev {
-      case e is Trade:
+    ev match {
+      case e: Trade =>
         if e.resource() == ResourceType::Gold { totalGoldFlow = totalGoldFlow + e.amount() }
-      else: {}
+      case _ => {}
     }
   }
 
@@ -426,9 +426,9 @@ def tradePairs(provinces: List[Object]): List[Object] {
   }
   return all.filter { ev ->
     val e: KingdomEvent = ev as KingdomEvent
-    select e {
-      case t is Trade: t.fromId() != t.toId()
-      else: true
+    e match {
+      case t: Trade => t.fromId() != t.toId()
+      case _ => true
     }
   }
 }
@@ -450,19 +450,19 @@ def runSimulation(manager: ProvinceManager, season: Season): void {
   manager.applyTrade(3, 1, ResourceType::Iron,   8)
 
   // Random event per season
-  select season {
-    case Season::Winter:
+  season match {
+    case Season::Winter =>
       manager.applyDisaster(2, "Blizzard", 30)
       manager.applyPopChange(2, -5)
-    case Season::Summer:
+    case Season::Summer =>
       manager.applyConstruction(1, "Granary",  200)
       manager.applyConstruction(3, "Barracks", 350)
-    case Season::Spring:
+    case Season::Spring =>
       manager.applyPopChange(1, 8)
       manager.applyPopChange(3, 5)
-    case Season::Autumn:
+    case Season::Autumn =>
       manager.applyTrade(1, 4, ResourceType::Stone, 25)
-    else: {}
+    case _ => {}
   }
 }
 

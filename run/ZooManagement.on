@@ -1,7 +1,7 @@
 // ZooManagement.on — zoo management system: animals, enclosures, health, feeding
 // Exercises: ADT case-enums with methods, records with methods, classes with
 // typed List fields and explicit constructors, collection pipelines (filter/fold/
-// map/sortedBy/groupBy/find/distinct/any), foreach (k,v) over Map, select pattern
+// map/sortedBy/groupBy/find/distinct/any), foreach (k,v) over Map, match pattern
 // matching with exhaustiveness, nullable types and null checks, closures,
 // string interpolation, while/foreach loops, recursion.
 
@@ -40,16 +40,16 @@ record Animal(
   status: HealthStatus
 ) {
 public:
-  def dietLabel(): String = select diet {
-    case d is Herbivore: "Herbivore"
-    case d is Carnivore: "Carnivore"
-    case d is Omnivore:  "Omnivore"
+  def dietLabel(): String = diet match {
+    case d: Herbivore => "Herbivore"
+    case d: Carnivore => "Carnivore"
+    case d: Omnivore => "Omnivore"
   }
-  def statusLabel(): String = select status {
-    case s is Healthy:          "Healthy"
-    case s is UnderObservation: "Observation"
-    case s is Ill:              "ILL"
-    case s is Quarantined:      "QUARANTINED"
+  def statusLabel(): String = status match {
+    case s: Healthy => "Healthy"
+    case s: UnderObservation => "Observation"
+    case s: Ill => "ILL"
+    case s: Quarantined => "QUARANTINED"
   }
   def isCritical(): Boolean = status is Ill || status is Quarantined
   def isHerbivore(): Boolean = diet is Herbivore
@@ -66,11 +66,11 @@ record Enclosure(
   capacity: Int
 ) {
 public:
-  def kindLabel(): String = select kind {
-    case k is Indoor:  "Indoor"
-    case k is Outdoor: "Outdoor"
-    case k is Aquatic: "Aquatic"
-    case k is Aviary:  "Aviary"
+  def kindLabel(): String = kind match {
+    case k: Indoor => "Indoor"
+    case k: Outdoor => "Outdoor"
+    case k: Aquatic => "Aquatic"
+    case k: Aviary => "Aviary"
   }
 }
 

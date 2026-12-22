@@ -112,4 +112,4 @@ val same: Box[Dog] = bd        // OK: 同一のパラメータ化
 ## 次のステップ
 
 - [Null安全](null-safety.md) - nullable型とスマートキャスト
-- [制御フロー](control-flow.md) - if、ループ、select
+- [制御フロー](control-flow.md) - if、ループ、match

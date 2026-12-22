@@ -69,21 +69,21 @@ enum Award {
   case SixthMan
   case MostImproved
 public:
-  def label(): String = select this {
-    case a is MVP:          "Most Valuable Player"
-    case a is DPOY:         "Defensive Player of Year"
-    case a is AllStar:      "All-Star Selection"
-    case a is RookieOfYear: "Rookie of the Year"
-    case a is SixthMan:     "Sixth Man of the Year"
-    case a is MostImproved: "Most Improved Player"
+  def label(): String = this match {
+    case a: MVP => "Most Valuable Player"
+    case a: DPOY => "Defensive Player of Year"
+    case a: AllStar => "All-Star Selection"
+    case a: RookieOfYear => "Rookie of the Year"
+    case a: SixthMan => "Sixth Man of the Year"
+    case a: MostImproved => "Most Improved Player"
   }
-  def short(): String = select this {
-    case a is MVP:          "MVP"
-    case a is DPOY:         "DPOY"
-    case a is AllStar:      "AS"
-    case a is RookieOfYear: "ROY"
-    case a is SixthMan:     "6MAN"
-    case a is MostImproved: "MIP"
+  def short(): String = this match {
+    case a: MVP => "MVP"
+    case a: DPOY => "DPOY"
+    case a: AllStar => "AS"
+    case a: RookieOfYear => "ROY"
+    case a: SixthMan => "6MAN"
+    case a: MostImproved => "MIP"
   }
 }
 
@@ -159,19 +159,19 @@ enum StatCat {
   case Defense
   case Efficiency
 public:
-  def extract(p: Player): Double = select this {
-    case s is Scoring:    p.ppg()
-    case r is Rebounding: p.rpg()
-    case m is Playmaking: p.apg()
-    case d is Defense:    p.spg() + p.bpg()
-    case e is Efficiency: p.eff()
+  def extract(p: Player): Double = this match {
+    case s: Scoring => p.ppg()
+    case r: Rebounding => p.rpg()
+    case m: Playmaking => p.apg()
+    case d: Defense => p.spg() + p.bpg()
+    case e: Efficiency => p.eff()
   }
-  def label(): String = select this {
-    case s is Scoring:    "Points"
-    case r is Rebounding: "Rebounds"
-    case m is Playmaking: "Assists"
-    case d is Defense:    "Stl+Blk"
-    case e is Efficiency: "EFF"
+  def label(): String = this match {
+    case s: Scoring => "Points"
+    case r: Rebounding => "Rebounds"
+    case m: Playmaking => "Assists"
+    case d: Defense => "Stl+Blk"
+    case e: Efficiency => "EFF"
   }
 }
 

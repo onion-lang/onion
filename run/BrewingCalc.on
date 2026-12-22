@@ -27,17 +27,17 @@ enum HopUse {
   case Aroma        //  5-min / flameout
   case DryHop       // cold-side, contributes no IBU
 public:
-  def boilMinutes(): Int = select this {
-    case b is Bittering: 60
-    case f is Flavor:    15
-    case a is Aroma:      5
-    case d is DryHop:     0
+  def boilMinutes(): Int = this match {
+    case b: Bittering => 60
+    case f: Flavor => 15
+    case a: Aroma => 5
+    case d: DryHop => 0
   }
-  def label(): String = select this {
-    case b is Bittering: "Bittering"
-    case f is Flavor:    "Flavor"
-    case a is Aroma:     "Aroma"
-    case d is DryHop:    "Dry Hop"
+  def label(): String = this match {
+    case b: Bittering => "Bittering"
+    case f: Flavor => "Flavor"
+    case a: Aroma => "Aroma"
+    case d: DryHop => "Dry Hop"
   }
 }
 

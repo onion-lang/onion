@@ -13,7 +13,7 @@
 //
 // Exercises: ADT case-enum with a method; interface + five classes conforms
 // it; records with methods; mutable class for score tracking; foreach over
-// a range and a typed collection; select / type-pattern matching; extension
+// a range and a typed collection; match / type-pattern matching; extension
 // methods on Double and String; closures; string interpolation #{}.
 
 // ── Action ─────────────────────────────────────────────────────────────────
@@ -22,21 +22,21 @@ enum Action {
   case Cooperate
   case Defect
 public:
-  def label(): String = select this {
-    case _c is Cooperate: "C"
-    case _d is Defect:    "D"
+  def label(): String = this match {
+    case _c: Cooperate => "C"
+    case _d: Defect => "D"
   }
 }
 
 def payoff(mine: Action, theirs: Action): Int =
-  select mine {
-    case _c is Cooperate: select theirs {
-      case _c2 is Cooperate: 3
-      case _d  is Defect:    0
+  mine match {
+    case _c: Cooperate => theirs match {
+      case _c2: Cooperate => 3
+      case _d: Defect => 0
     }
-    case _d is Defect: select theirs {
-      case _c  is Cooperate: 5
-      case _d2 is Defect:    1
+    case _d: Defect => theirs match {
+      case _c: Cooperate => 5
+      case _d2: Defect => 1
     }
   }
 
@@ -105,9 +105,9 @@ public:
     val myLast:    Action = myHistory.get(n - 1) as Action
     val theirLast: Action = theirHistory.get(n - 1) as Action
     if payoff(myLast, theirLast) >= 3 { return myLast }
-    return select myLast {
-      case _c is Cooperate: new Defect()
-      case _d is Defect:    new Cooperate()
+    return myLast match {
+      case _c: Cooperate => new Defect()
+      case _d: Defect => new Cooperate()
     }
   }
   def reset(): Strategy = new Pavlov()

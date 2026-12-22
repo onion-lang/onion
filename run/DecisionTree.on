@@ -5,7 +5,7 @@
 // (log2/pct) and extension Int (toDouble), HashMap[String, Int] iteration
 // with foreach (k,v), ArrayList[String] parallel-array lookup, nullable
 // handling, string interpolation, closures, foreach over lists and ranges,
-// mutable accumulators, select/case-is pattern matching, recursion.
+// mutable accumulators, match/case-is pattern matching, recursion.
 
 import {
   java.util.HashMap;
@@ -51,9 +51,9 @@ enum Node {
   case Leaf(label: String, count: Int)
   case Branch(attr: Attribute, keys: ArrayList[String], nodes: ArrayList[Object])
 public:
-  def classify(ex: Example): String? = select this {
-    case leaf is Leaf: leaf.label()
-    case branch is Branch:
+  def classify(ex: Example): String? = this match {
+    case leaf: Leaf => leaf.label()
+    case branch: Branch =>
       val idx: Int = branch.attr().index()
       if idx >= ex.features().size() {
         null
@@ -65,9 +65,9 @@ public:
       }
   }
 
-  def depth(): Int = select this {
-    case leaf is Leaf: 0
-    case branch is Branch:
+  def depth(): Int = this match {
+    case leaf: Leaf => 0
+    case branch: Branch =>
       var maxD: Int = 0
       var i: Int = 0
       while i < branch.nodes().size() {
@@ -78,9 +78,9 @@ public:
       maxD + 1
   }
 
-  def nodeCount(): Int = select this {
-    case leaf is Leaf: 1
-    case branch is Branch:
+  def nodeCount(): Int = this match {
+    case leaf: Leaf => 1
+    case branch: Branch =>
       var total: Int = 1
       var i: Int = 0
       while i < branch.nodes().size() {
@@ -91,10 +91,10 @@ public:
   }
 
   def printTree(indent: String): void {
-    select this {
-      case leaf is Leaf:
+    this match {
+      case leaf: Leaf =>
         IO::println("#{indent}=> #{leaf.label()} (#{leaf.count()})")
-      case branch is Branch:
+      case branch: Branch =>
         IO::println("#{indent}[#{branch.attr().name()}]")
         var i: Int = 0
         while i < branch.keys().size() {

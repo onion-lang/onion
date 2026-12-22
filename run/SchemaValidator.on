@@ -1,6 +1,6 @@
 // SchemaValidator.on — a runtime data-schema validator.
 // Exercises: ADT case-enum; records with expression-body methods; sealed
-// hierarchy + exhaustive select; generics; collection pipelines
+// hierarchy + exhaustive match; generics; collection pipelines
 // (map/filter/fold/find/partition); closures; nullable types and null checks;
 // string interpolation; try/catch; foreach; while; recursion; map (k,v) iteration.
 
@@ -16,26 +16,26 @@ enum Value {
   case Bool(flag: Boolean)
   case Nil
 public:
-  def asString(): String? = select this {
-    case v is Str: v.text()
-    else: null
+  def asString(): String? = this match {
+    case v: Str => v.text()
+    case _ => null
   }
-  def asNumber(): Double? = select this {
-    case v is Num: v.n()
-    else: null
+  def asNumber(): Double? = this match {
+    case v: Num => v.n()
+    case _ => null
   }
-  def isNil(): Boolean = select this { case v is Nil: true; else: false }
-  def typeName(): String = select this {
-    case v is Str:  "string"
-    case v is Num:  "number"
-    case v is Bool: "boolean"
-    case v is Nil:  "null"
+  def isNil(): Boolean = this match { case v: Nil => true; case _ => false }
+  def typeName(): String = this match {
+    case v: Str => "string"
+    case v: Num => "number"
+    case v: Bool => "boolean"
+    case v: Nil => "null"
   }
-  def display(): String = select this {
-    case v is Str:  "\"#{v.text()}\""
-    case v is Num:  "#{v.n()}"
-    case v is Bool: "#{v.flag()}"
-    case v is Nil:  "null"
+  def display(): String = this match {
+    case v: Str => "\"#{v.text()}\""
+    case v: Num => "#{v.n()}"
+    case v: Bool => "#{v.flag()}"
+    case v: Nil => "null"
   }
 }
 
@@ -46,13 +46,13 @@ enum Severity {
   case SevWarning
   case SevInfo
 public:
-  def label(): String = select this {
-    case s is SevError:   "[ERROR]"
-    case s is SevWarning: "[WARN] "
-    case s is SevInfo:    "[INFO] "
+  def label(): String = this match {
+    case s: SevError => "[ERROR]"
+    case s: SevWarning => "[WARN] "
+    case s: SevInfo => "[INFO] "
   }
-  def isError(): Boolean = select this { case s is SevError: true; else: false }
-  def isWarning(): Boolean = select this { case s is SevWarning: true; else: false }
+  def isError(): Boolean = this match { case s: SevError => true; case _ => false }
+  def isWarning(): Boolean = this match { case s: SevWarning => true; case _ => false }
 }
 
 // ─── Violation record ────────────────────────────────────────────────────────
@@ -103,16 +103,16 @@ enum Rule {
   case OneOf(choices: List[String])
   case Custom(name: String, predicate: Value -> Boolean)
 public:
-  def describe(): String = select this {
-    case r is Required:  "required"
-    case r is TypeCheck: "type=#{r.expected()}"
-    case r is MinLength: "minLength=#{r.min()}"
-    case r is MaxLength: "maxLength=#{r.max()}"
-    case r is MinValue:  "minValue=#{r.min()}"
-    case r is MaxValue:  "maxValue=#{r.max()}"
-    case r is Regex:     "pattern=#{r.pattern()}"
-    case r is OneOf:     "oneOf=#{r.choices().size} values"
-    case r is Custom:    "custom:#{r.name()}"
+  def describe(): String = this match {
+    case r: Required => "required"
+    case r: TypeCheck => "type=#{r.expected()}"
+    case r: MinLength => "minLength=#{r.min()}"
+    case r: MaxLength => "maxLength=#{r.max()}"
+    case r: MinValue => "minValue=#{r.min()}"
+    case r: MaxValue => "maxValue=#{r.max()}"
+    case r: Regex => "pattern=#{r.pattern()}"
+    case r: OneOf => "oneOf=#{r.choices().size} values"
+    case r: Custom => "custom:#{r.name()}"
   }
 }
 
@@ -183,16 +183,16 @@ def checkCustom(r: Custom, value: Value): String? {
   return null
 }
 
-def checkRule(rule: Rule, value: Value): String? = select rule {
-  case r is Required:  checkRequired(value)
-  case r is TypeCheck: checkTypeCheck(r, value)
-  case r is MinLength: checkMinLength(r, value)
-  case r is MaxLength: checkMaxLength(r, value)
-  case r is MinValue:  checkMinValue(r, value)
-  case r is MaxValue:  checkMaxValue(r, value)
-  case r is Regex:     checkRegex(r, value)
-  case r is OneOf:     checkOneOf(r, value)
-  case r is Custom:    checkCustom(r, value)
+def checkRule(rule: Rule, value: Value): String? = rule match {
+  case r: Required => checkRequired(value)
+  case r: TypeCheck => checkTypeCheck(r, value)
+  case r: MinLength => checkMinLength(r, value)
+  case r: MaxLength => checkMaxLength(r, value)
+  case r: MinValue => checkMinValue(r, value)
+  case r: MaxValue => checkMaxValue(r, value)
+  case r: Regex => checkRegex(r, value)
+  case r: OneOf => checkOneOf(r, value)
+  case r: Custom => checkCustom(r, value)
 }
 
 // ─── Field schema ────────────────────────────────────────────────────────────

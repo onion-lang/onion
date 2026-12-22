@@ -2,7 +2,7 @@
 // Exercises: records + methods, data-carrying enums, ADT enum (GridState),
 // class hierarchy (Grid / RegionalGrid), interface (Reportable),
 // generics (RingBuffer[T]), collection pipelines (map/filter/fold/groupBy/
-// sortedBy/distinct/find/partition), select/pattern-matching, nullable,
+// sortedBy/distinct/find/partition), match/pattern-matching, nullable,
 // closures, string interpolation, try/catch, recursion, while, foreach,
 // range iteration.
 
@@ -27,16 +27,16 @@ enum GridState {
   case Deficit(shortfallMwh: Double)
   case Blackout(region: String)
 public:
-  def label(): String = select this {
-    case b is Balanced: "BALANCED"
-    case s is Surplus:  "SURPLUS  +#{s.excessMwh()} MWh"
-    case d is Deficit:  "DEFICIT  -#{d.shortfallMwh()} MWh"
-    case b is Blackout: "BLACKOUT in #{b.region()}"
+  def label(): String = this match {
+    case b: Balanced => "BALANCED"
+    case s: Surplus => "SURPLUS  +#{s.excessMwh()} MWh"
+    case d: Deficit => "DEFICIT  -#{d.shortfallMwh()} MWh"
+    case b: Blackout => "BLACKOUT in #{b.region()}"
   }
-  def isCritical(): Boolean = select this {
-    case d is Deficit:  d.shortfallMwh() > 100.0
-    case b is Blackout: true
-    else: false
+  def isCritical(): Boolean = this match {
+    case d: Deficit => d.shortfallMwh() > 100.0
+    case b: Blackout => true
+    case _ => false
   }
 }
 
@@ -70,11 +70,11 @@ record Consumer(
   demandMwh: Double
 ) {
 public:
-  def priority(): Int = select tier() {
-    case ConsumerTier::Critical:    4
-    case ConsumerTier::Industrial:  3
-    case ConsumerTier::Commercial:  2
-    case ConsumerTier::Residential: 1
+  def priority(): Int = tier() match {
+    case ConsumerTier::Critical => 4
+    case ConsumerTier::Industrial => 3
+    case ConsumerTier::Commercial => 2
+    case ConsumerTier::Residential => 1
   }
 
   override def toString(): String =

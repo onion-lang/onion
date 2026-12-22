@@ -99,11 +99,11 @@ def classify(n: Int): NumberClass {
 }
 
 def classLabel(nc: NumberClass): String =
-  select nc {
-    case nc is Prime: "prime"
-    case c is Composite: "composite(#{c.smallestFactor()})"
-    case nc is One: "one"
-    case nc is NonPositive: "non-positive"
+  nc match {
+    case nc: Prime => "prime"
+    case c: Composite => "composite(#{c.smallestFactor()})"
+    case nc: One => "one"
+    case nc: NonPositive => "non-positive"
   }
 
 // ── Record: prime factorization summary ──────────────────────────────────

@@ -2,7 +2,7 @@
 //
 // Exercises: records, ADT case-enum with methods, plain enum, generics
 // (List[T]/Map[K,V]), collection pipelines (filter/map/groupBy/sortedBy/fold/
-// count/any/find/distinct), select/type-pattern exhaustiveness, nullable types,
+// count/any/find/distinct), match/type-pattern exhaustiveness, nullable types,
 // closures, string interpolation, foreach (list + map k,v), while, extension Int/String.
 
 import { java.util.ArrayList }
@@ -16,12 +16,12 @@ enum Category {
 enum OrderStatus {
   case Pending; case Picking; case Packed; case Shipped; case Cancelled
 public:
-  def label(): String = select this {
-    case s is Pending:   "PENDING"
-    case s is Picking:   "PICKING"
-    case s is Packed:    "PACKED"
-    case s is Shipped:   "SHIPPED"
-    case s is Cancelled: "CANCELLED"
+  def label(): String = this match {
+    case s: Pending => "PENDING"
+    case s: Picking => "PICKING"
+    case s: Packed => "PACKED"
+    case s: Shipped => "SHIPPED"
+    case s: Cancelled => "CANCELLED"
   }
 }
 
@@ -31,11 +31,11 @@ enum MovementKind {
   case Transfer(fromBin: String, toBin: String)
   case Adjustment(reason: String)
 public:
-  def label(): String = select this {
-    case m is Receipt:    "RCPT from #{m.supplier()}"
-    case m is Dispatch:   "DISP for order #{m.orderId()}"
-    case m is Transfer:   "XFER #{m.fromBin()} -> #{m.toBin()}"
-    case m is Adjustment: "ADJ (#{m.reason()})"
+  def label(): String = this match {
+    case m: Receipt => "RCPT from #{m.supplier()}"
+    case m: Dispatch => "DISP for order #{m.orderId()}"
+    case m: Transfer => "XFER #{m.fromBin()} -> #{m.toBin()}"
+    case m: Adjustment => "ADJ (#{m.reason()})"
   }
 }
 
@@ -115,14 +115,14 @@ public:
     val idx: Int? = findOrderIdx(orderId)
     if idx == null { return false }
     val order: Order = orders[idx]
-    val next: OrderStatus? = select order.status() {
-      case s is Pending: new Picking()
-      case s is Picking: {
+    val next: OrderStatus? = order.status() match {
+      case s: Pending => new Picking()
+      case s: Picking => {
         dispatchLines(order)
         new Packed()
       }
-      case s is Packed: new Shipped()
-      else: null
+      case s: Packed => new Shipped()
+      case _ => null
     }
     if next == null { return false }
     orders[idx] = new Order(orderId, order.customer(), order.lines(), next)
@@ -277,11 +277,11 @@ def main(): void {
   println("STOCK MOVEMENTS (last #{wh.allMoves().size})")
   sep(58)
   foreach m: StockMove in wh.allMoves() {
-    val sign: String = select m.kind() {
-      case k is Receipt:    "+"
-      case k is Dispatch:   "-"
-      case k is Transfer:   " "
-      case k is Adjustment: if m.qty() >= 0 { "+" } else { "" }
+    val sign: String = m.kind() match {
+      case k: Receipt => "+"
+      case k: Dispatch => "-"
+      case k: Transfer => " "
+      case k: Adjustment => if m.qty() >= 0 { "+" } else { "" }
     }
     println("  #{m.sku().padRight(10)} #{sign}#{m.qty()} units   #{m.kind().label()}")
   }

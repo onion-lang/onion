@@ -1,7 +1,7 @@
 // NewsAggregator.on -- news article categorization, filtering, and digest
 // Exercises: ADT enums with data-carrying cases and singleton case, records,
 // interfaces, extension methods on String and Double, closures, collection
-// pipelines (filter/map/fold/sortedBy/find/reduce), select/pattern matching on
+// pipelines (filter/map/fold/sortedBy/find/reduce), match/pattern matching on
 // ADTs with exhaustiveness, nullable handling, string interpolation, foreach on
 // ranges and maps, typed Map[K,V] and List[T], recursive helpers.
 
@@ -87,21 +87,21 @@ extension Double {
 
 // ── Helpers: category name and tag string ─────────────────────────────────────
 def categoryLabel(cat: Category): String {
-  return select cat {
-    case t is Technology:   "Tech/#{t.sector()}"
-    case s is Sports:       "Sports/#{s.sport()}"
-    case p is Politics:     "Politics/#{p.region()}"
-    case sc is Science:     "Science/#{sc.field()}"
-    case e is Entertainment: "Ent/#{e.medium()}"
-    case b is Breaking:     "Breaking"
+  return cat match {
+    case t: Technology => "Tech/#{t.sector()}"
+    case s: Sports => "Sports/#{s.sport()}"
+    case p: Politics => "Politics/#{p.region()}"
+    case sc: Science => "Science/#{sc.field()}"
+    case e: Entertainment => "Ent/#{e.medium()}"
+    case b: Breaking => "Breaking"
   }
 }
 
 def sentimentLabel(s: Sentiment): String {
-  return select s {
-    case Sentiment::POSITIVE: "+"
-    case Sentiment::NEUTRAL:  "~"
-    case Sentiment::NEGATIVE: "-"
+  return s match {
+    case Sentiment::POSITIVE => "+"
+    case Sentiment::NEUTRAL => "~"
+    case Sentiment::NEGATIVE => "-"
   }
 }
 
@@ -259,9 +259,9 @@ foreach a: Article in digest.articles() {
 // Breaking news
 printSection("Breaking News")
 val breaking = articles.filter { a ->
-  select a.category() {
-    case b is Breaking: true
-    else: false
+  a.category() match {
+    case b: Breaking => true
+    case _ => false
   }
 }
 if breaking.size() == 0 {

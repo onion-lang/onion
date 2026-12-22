@@ -3,7 +3,7 @@
 // Exercises: ADT enums (EventResult); records with methods (WorkflowState,
 // WorkflowEvent); classes with state (Workflow, Transition); inheritance-based
 // specialization (OrderWorkflow, TicketWorkflow); collection pipelines
-// (filter/map/fold/find/count); select/type-pattern matching with ADT cases;
+// (filter/map/fold/find/count); match/type-pattern matching with ADT cases;
 // closures as guards and actions; nullable types; foreach over lists and ranges;
 // string interpolation; extension methods; mutable state management.
 
@@ -27,16 +27,16 @@ enum EventResult {
 class EventResultHelper {
 public:
   static def display(r: EventResult): String {
-    select r {
-      case t is Transitioned: return "OK  #{t.from().toString()} --[#{t.event()}]--> #{t.to().toString()}"
-      case j is Rejected:     return "REJ #{j.state().name()} refused '#{j.event()}': #{j.reason()}"
-      case n is NoTransition: return "--- no transition for '#{n.event()}' in #{n.state().name()}"
+    r match {
+      case t: Transitioned => return "OK  #{t.from().toString()} --[#{t.event()}]--> #{t.to().toString()}"
+      case j: Rejected => return "REJ #{j.state().name()} refused '#{j.event()}': #{j.reason()}"
+      case n: NoTransition => return "--- no transition for '#{n.event()}' in #{n.state().name()}"
     }
   }
   static def succeeded(r: EventResult): Boolean {
-    select r {
-      case t is Transitioned: return true
-      else: return false
+    r match {
+      case t: Transitioned => return true
+      case _ => return false
     }
   }
 }
@@ -214,10 +214,10 @@ public:
     foreach wf: Workflow in workflows {
       foreach e: WorkflowEvent in wf.history() {
         total = total + 1
-        select e.result() {
-          case t is Transitioned: ok  = ok  + 1
-          case r is Rejected:     rej = rej + 1
-          else: {}
+        e.result() match {
+          case t: Transitioned => ok  = ok  + 1
+          case r: Rejected => rej = rej + 1
+          case _ => {}
         }
       }
     }

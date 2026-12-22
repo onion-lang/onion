@@ -1,17 +1,14 @@
 import { regression.ShellSuite }
 
 /**
- * Onion has no Kotlin-style `when` expression -- `select` covers the same ground.
- * `when` IS reserved in Onion, but only as the case-guard keyword (`case p when
- * guard:`); using it to open a block at statement position trips the parser right
- * on the `when` token itself, with an expected-token dump that names whatever
- * would legally close the enclosing block instead, never mentioning `select`.
+ * Onion has no Kotlin-style `when` expression -- `match` covers the same ground.
+ * `when` is an ordinary name, so the parser trips on whatever follows it.
  */
 class WhenStatementHintSpec extends ShellSuite {
 public:
   def this {
     // when statement
-    test("hints at select for an unparenthesized when") {
+    test("hints at match for an unparenthesized when") {
       val msgs = messages("""
 class Main {
 public:
@@ -25,11 +22,11 @@ public:
   }
 }
 """, "test.on", 10, "\n")
-      assert(msgs.contains("select"), "expected a hint mentioning select, got: " + msgs)
+      assert(msgs.contains("value match {"), "expected a hint mentioning match, got: " + msgs)
       assert(msgs.contains("when"), "expected the hint to name when, got: " + msgs)
     }
 
-    test("hints at select for a parenthesized when") {
+    test("hints at match for a parenthesized when") {
       val msgs = messages("""
 class Main {
 public:
@@ -43,23 +40,23 @@ public:
   }
 }
 """, "test.on", 10, "\n")
-      assert(msgs.contains("select"), "expected a hint mentioning select, got: " + msgs)
+      assert(msgs.contains("value match {"), "expected a hint mentioning match, got: " + msgs)
       assert(msgs.contains("when"), "expected the hint to name when, got: " + msgs)
     }
 
-    test("does not fire for a legitimate case-guard `when`") {
+    test("does not fire for a case with a guard") {
       val msgs = messages("""
 class Sample {
 public:
   def describe(x: Int): String = {
-    select x {
-    case n when n > 0: return "positive"
-    else: return "other"
+    x match {
+    case n if n > 0 => return "positive"
+    case _ => return "other"
     }
   }
 }
 """, "test.on", 10, "\n")
-      assert(!msgs.contains("select"), "hint should not fire for a valid case-guard when, got: " + msgs)
+      assert(!msgs.contains("value match {"), "hint should not fire for a valid guard, got: " + msgs)
     }
   }
 }

@@ -28,17 +28,17 @@ public:
     requests.add(new SeenRequest(method, path, body, headers))
     var status = 200
     var reply = method + ":" + body
-    select path {
-      case "/missing":
+    path match {
+      case "/missing" =>
         status = 404
         reply = "no such thing"
-      case "/boom":
+      case "/boom" =>
         status = 500
         reply = "server broke"
-      case "/slow":
+      case "/slow" =>
         Thread::sleep(5000L)
         reply = "too late"
-      else:
+      case _ =>
     }
     exchange.getResponseHeaders().add("X-Reply", "yes")
     val bytes = reply.getBytes(StandardCharsets::UTF_8)

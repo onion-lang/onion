@@ -5,7 +5,7 @@
 // Exercises: interface + 3 implementing classes, records with method bodies,
 //   extension String, typed List[Int], while / foreach / for, Char arithmetic,
 //   collection pipelines (map / sortedBy / fold / filter / distinct),
-//   string interpolation, nullable types, select.
+//   string interpolation, nullable types, match.
 
 // ── String extensions ─────────────────────────────────────────────────────────
 

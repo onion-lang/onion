@@ -71,8 +71,8 @@ class Changelog(val root: String) {
     foreach i in 0..<lines.size {
       val line = lines[i]
       val at = where + ":" + (i + 1) + ": "
-      select line {
-        case re"### (.+?)\s*" (name):
+      line match {
+        case re"### (.+?)\s*" (name) =>
           if strict && !SECTIONS.contains(name) {
             throw new ChangelogError(at + "unknown section '### " + name + "'; use one of: " + String::join(", ", SECTIONS))
           }
@@ -80,7 +80,7 @@ class Changelog(val root: String) {
           current = sections.getOrDefault(name, [])
           if !current.isEmpty() { current.add("") }
           sections.put(name, current)
-        else:
+        case _ =>
           if strict && line.startsWith("#") {
             throw new ChangelogError(at + "only '### Section' headings belong in a fragment")
           }
@@ -103,9 +103,9 @@ class Changelog(val root: String) {
   }
 
   static def issueOf(name: String): Long =
-    select name {
-      case re"(\d+).*" (digits): Long::parseLong(digits)
-      else: 0L
+    name match {
+      case re"(\d+).*" (digits) => Long::parseLong(digits)
+      case _ => 0L
     }
 
   /** Newest issue first, as in CHANGELOG.md; unnumbered fragments go last. */
@@ -227,10 +227,10 @@ class ChangelogCommand(val out: PrintStream, val err: PrintStream) {
   }
 
   def execute(changelog: Changelog, command: String, version: String, date: String): void {
-    select command {
-      case "check": out.println(changelog.fragments().size() + " fragment(s) OK")
-      case "preview": out.println(changelog.preview())
-      else:
+    command match {
+      case "check" => out.println(changelog.fragments().size() + " fragment(s) OK")
+      case "preview" => out.println(changelog.preview())
+      case _ =>
         foreach name in changelog.cut(version, date) { out.println("consumed changelog.d/" + name) }
     }
   }

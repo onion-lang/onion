@@ -296,14 +296,14 @@ def banner(title: String): void {
 }
 
 def reportStatus(status: SimStatus): void {
-  select status {
-    case d is Deadlock:
+  status match {
+    case d: Deadlock =>
       IO::println("► DEADLOCK — no transition is enabled.")
-    case g is GoalReached:
+    case g: GoalReached =>
       IO::println("► GOAL REACHED — '#{g.goalPlace()}' is now marked.")
-    case m is MaxStepsReached:
+    case m: MaxStepsReached =>
       IO::println("► MAX STEPS (#{m.steps()}) reached.")
-    case r is Running:
+    case r: Running =>
       IO::println("► Still running.")
   }
 }

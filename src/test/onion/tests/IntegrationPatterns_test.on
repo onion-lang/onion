@@ -9,7 +9,7 @@ class IntegrationPatternsSpec extends ShellSuite {
 public:
   def this {
     test("evaluates a recursive sealed-record expression tree") {
-      val src = "sealed interface Expr\nrecord Num(v: Int) conforms Expr\nrecord Add(l: Expr, r: Expr) conforms Expr\nrecord Mul(l: Expr, r: Expr) conforms Expr\n" + "def eval(e: Expr): Int { return select e { case Num(v): v\n case Add(l, r): eval(l) + eval(r)\n case Mul(l, r): eval(l) * eval(r) } }\n" + "def main(args: String[]): Int { val e: Expr = new Add(new Num(3), new Mul(new Num(4), new Num(5)))\n return eval(e) }"
+      val src = "sealed interface Expr\nrecord Num(v: Int) conforms Expr\nrecord Add(l: Expr, r: Expr) conforms Expr\nrecord Mul(l: Expr, r: Expr) conforms Expr\n" + "def eval(e: Expr): Int { return e match { case Num(v) => v\n case Add(l, r) => eval(l) + eval(r)\n case Mul(l, r) => eval(l) * eval(r) } }\n" + "def main(args: String[]): Int { val e: Expr = new Add(new Num(3), new Mul(new Num(4), new Num(5)))\n return eval(e) }"
       assertSuccess(23, runScript(src, "None"))
     }
 
@@ -23,8 +23,8 @@ public:
       assertSuccess("42,-1", runScript(src, "None"))
     }
 
-    test("drives an enum state machine through select") {
-      val src = "enum State { IDLE, RUNNING, PAUSED, STOPPED }\n" + "def step(s: State, e: String): State { return select s { case State::IDLE: if e == \"start\" { State::RUNNING } else { s }\n case State::RUNNING: if e == \"stop\" { State::STOPPED } else { s }\n else: s } }\n" + "def main(args: String[]): String { var s = State::IDLE\n s = step(s, \"start\")\n s = step(s, \"stop\")\n return s.name() }"
+    test("drives an enum state machine through match") {
+      val src = "enum State { IDLE, RUNNING, PAUSED, STOPPED }\n" + "def step(s: State, e: String): State { return s match { case State::IDLE => if e == \"start\" { State::RUNNING } else { s }\n case State::RUNNING => if e == \"stop\" { State::STOPPED } else { s }\n case _ => s } }\n" + "def main(args: String[]): String { var s = State::IDLE\n s = step(s, \"start\")\n s = step(s, \"stop\")\n return s.name() }"
       assertSuccess("STOPPED", runScript(src, "None"))
     }
   }

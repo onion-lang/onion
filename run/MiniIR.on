@@ -4,7 +4,7 @@
 //
 // Exercises: ADT case-enums (Value, Instr); records; classes with mutable state;
 // generic collection pipelines (map/filter/groupBy/sortedBy/fold/find/distinct);
-// select + exhaustive type-pattern matching; closures; string interpolation;
+// match + exhaustive type-pattern matching; closures; string interpolation;
 // nullable types; foreach over ranges and map (k,v); while loops; extension
 // methods on String and Int; recursion; try/catch.
 
@@ -22,48 +22,48 @@ enum Value {
   case BinOp(op: String, left: Value, right: Value)
 public:
   def eval(env: HashMap[String, Int]): Int? {
-    return select this {
-      case c is Const: c.n()
-      case v is Var: {
+    return this match {
+      case c: Const => c.n()
+      case v: Var => {
         val boxed = env.get(v.name())
         if boxed == null { return null }
         (boxed as JInt).intValue()
       }
-      case b is BinOp: {
+      case b: BinOp => {
         val l = b.left().eval(env)
         val r = b.right().eval(env)
         if l == null || r == null { return null }
-        select b.op() {
-          case "+": l + r
-          case "-": l - r
-          case "*": l * r
-          case "/": if r == 0 { return null } else { l / r }
-          else: null
+        b.op() match {
+          case "+" => l + r
+          case "-" => l - r
+          case "*" => l * r
+          case "/" => if r == 0 { return null } else { l / r }
+          case _ => null
         }
       }
     }
   }
 
-  def show(): String = select this {
-    case c is Const: "" + c.n()
-    case v is Var:   v.name()
-    case b is BinOp: "(" + b.left().show() + " " + b.op() + " " + b.right().show() + ")"
+  def show(): String = this match {
+    case c: Const => "" + c.n()
+    case v: Var => v.name()
+    case b: BinOp => "(" + b.left().show() + " " + b.op() + " " + b.right().show() + ")"
   }
 
-  def vars(): List[String] = select this {
-    case c is Const: []
-    case v is Var:   [v.name()]
-    case b is BinOp: (b.left().vars() + b.right().vars()).distinct()
+  def vars(): List[String] = this match {
+    case c: Const => []
+    case v: Var => [v.name()]
+    case b: BinOp => (b.left().vars() + b.right().vars()).distinct()
   }
 
-  def isConst(): Boolean = select this {
-    case c is Const: true
-    else: false
+  def isConst(): Boolean = this match {
+    case c: Const => true
+    case _ => false
   }
 
-  def constVal(): Int? = select this {
-    case c is Const: c.n()
-    else: null
+  def constVal(): Int? = this match {
+    case c: Const => c.n()
+    case _ => null
   }
 }
 
@@ -77,30 +77,30 @@ enum Instr {
   case Label(name: String)
   case Nop
 public:
-  def show(): String = select this {
-    case a is Assign: "  " + a.dest() + " = " + a.src().show()
-    case b is Branch: "  branch " + b.cond().show() + " ? " + b.thenLabel() + " : " + b.elseLabel()
-    case j is Jump:   "  jump " + j.label()
-    case r is Return: "  return " + r.value().show()
-    case l is Label:  l.name() + ":"
-    case n is Nop:    "  nop"
+  def show(): String = this match {
+    case a: Assign => "  " + a.dest() + " = " + a.src().show()
+    case b: Branch => "  branch " + b.cond().show() + " ? " + b.thenLabel() + " : " + b.elseLabel()
+    case j: Jump => "  jump " + j.label()
+    case r: Return => "  return " + r.value().show()
+    case l: Label => l.name() + ":"
+    case n: Nop => "  nop"
   }
 
-  def defs(): String? = select this {
-    case a is Assign: a.dest()
-    else: null
+  def defs(): String? = this match {
+    case a: Assign => a.dest()
+    case _ => null
   }
 
-  def uses(): List[String] = select this {
-    case a is Assign: a.src().vars()
-    case b is Branch: b.cond().vars()
-    case r is Return: r.value().vars()
-    else: []
+  def uses(): List[String] = this match {
+    case a: Assign => a.src().vars()
+    case b: Branch => b.cond().vars()
+    case r: Return => r.value().vars()
+    case _ => []
   }
 
-  def isDead(): Boolean = select this {
-    case n is Nop: true
-    else: false
+  def isDead(): Boolean = this match {
+    case n: Nop => true
+    case _ => false
   }
 }
 
@@ -140,32 +140,32 @@ public:
 // 1. Constant Folding: replace BinOp(Const, Const) with Const
 class ConstantFolder {
 public:
-  def foldValue(v: Value): Value = select v {
-    case b is BinOp: {
+  def foldValue(v: Value): Value = v match {
+    case b: BinOp => {
       val fl: Value = foldValue(b.left())
       val fr: Value = foldValue(b.right())
       val lc: Int? = fl.constVal()
       val rc: Int? = fr.constVal()
       if lc != null && rc != null {
-        val result: Int? = select b.op() {
-          case "+": lc + rc
-          case "-": lc - rc
-          case "*": lc * rc
-          case "/": if rc == 0 { null } else { lc / rc }
-          else: null
+        val result: Int? = b.op() match {
+          case "+" => lc + rc
+          case "-" => lc - rc
+          case "*" => lc * rc
+          case "/" => if rc == 0 { null } else { lc / rc }
+          case _ => null
         }
         if result != null { return new Const(result) }
       }
       new BinOp(b.op(), fl, fr)
     }
-    else: v
+    case _ => v
   }
 
-  def foldInstr(i: Instr): Instr = select i {
-    case a is Assign: new Assign(a.dest(), foldValue(a.src()))
-    case b is Branch: new Branch(foldValue(b.cond()), b.thenLabel(), b.elseLabel())
-    case r is Return: new Return(foldValue(r.value()))
-    else: i
+  def foldInstr(i: Instr): Instr = i match {
+    case a: Assign => new Assign(a.dest(), foldValue(a.src()))
+    case b: Branch => new Branch(foldValue(b.cond()), b.thenLabel(), b.elseLabel())
+    case r: Return => new Return(foldValue(r.value()))
+    case _ => i
   }
 
   def fold(block: BasicBlock): BasicBlock =
@@ -179,33 +179,33 @@ class CopyPropagator {
 public:
   def this() { copies = new HashMap[String, String]() }
 
-  def propagateValue(v: Value): Value = select v {
-    case vr is Var: {
+  def propagateValue(v: Value): Value = v match {
+    case vr: Var => {
       val mapped = copies.get(vr.name())
       if mapped != null { new Var(mapped as String) } else { v }
     }
-    case b is BinOp:
+    case b: BinOp =>
       new BinOp(b.op(), propagateValue(b.left()), propagateValue(b.right()))
-    else: v
+    case _ => v
   }
 
-  def propagateInstr(i: Instr): Instr = select i {
-    case a is Assign: {
+  def propagateInstr(i: Instr): Instr = i match {
+    case a: Assign => {
       val newSrc = propagateValue(a.src())
-      select newSrc {
-        case vr is Var: {
+      newSrc match {
+        case vr: Var => {
           copies.put(a.dest(), vr.name())
           new Assign(a.dest(), newSrc)
         }
-        else: {
+        case _ => {
           copies.remove(a.dest())
           new Assign(a.dest(), newSrc)
         }
       }
     }
-    case b is Branch: new Branch(propagateValue(b.cond()), b.thenLabel(), b.elseLabel())
-    case r is Return: new Return(propagateValue(r.value()))
-    else: i
+    case b: Branch => new Branch(propagateValue(b.cond()), b.thenLabel(), b.elseLabel())
+    case r: Return => new Return(propagateValue(r.value()))
+    case _ => i
   }
 
   def propagate(block: BasicBlock): BasicBlock {

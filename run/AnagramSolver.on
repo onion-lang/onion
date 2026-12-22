@@ -5,7 +5,7 @@
 // do[Option] monadic chaining, |> pipeline, ADT case-enum (SearchResult),
 // collection pipelines (groupBy/sortedBy/filter/map/distinct/find/any/count/
 // fold/take/partition), foreach (list + range + map k,v), while loop,
-// select/pattern-matching, string interpolation, nullable, try/catch, recursion.
+// match/pattern-matching, string interpolation, nullable, try/catch, recursion.
 
 import { java.util.* }
 
@@ -100,13 +100,13 @@ enum SearchResult {
   case Found(words: List[String])
   case NotFound(query: String)
 public:
-  def describe(): String = select this {
-    case f is Found:    "Found #{(f.words() as List).size} word(s): " + f.words().toString()
-    case n is NotFound: "No anagrams found for \"#{n.query()}\""
+  def describe(): String = this match {
+    case f: Found => "Found #{(f.words() as List).size} word(s): " + f.words().toString()
+    case n: NotFound => "No anagrams found for \"#{n.query()}\""
   }
-  def isEmpty(): Boolean = select this {
-    case n is NotFound: true
-    else:               false
+  def isEmpty(): Boolean = this match {
+    case n: NotFound => true
+    case _ => false
   }
 }
 
@@ -314,9 +314,9 @@ IO::println("")
 IO::println("do[Option] chain (anagram lookup -> score -> render):")
 val firstAnagram: String? = {
   val sr: SearchResult = bank.anagramsOf("listen")
-  select sr {
-    case f is Found: f.words().find { w -> true } as String?
-    else: null
+  sr match {
+    case f: Found => f.words().find { w -> true } as String?
+    case _ => null
   }
 }
 val optResult: Option[String] = do[Option] {

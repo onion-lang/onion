@@ -1,7 +1,7 @@
 // BugTracker.on — A software issue tracker demonstrating ADT enums (Priority,
 // Status, Resolution), data-carrying enum (IssueType), records with example,
 // extension methods, classes + interface, collection pipelines (filter/map/fold/
-// sortedBy/groupBy/partition/distinct/find/zip/any/count/take), select / type-
+// sortedBy/groupBy/partition/distinct/find/zip/any/count/take), match / type-
 // pattern matching with exhaustiveness, nullable assignee, string interpolation,
 // try/catch, recursion, while/foreach (ranges and map k,v), closures, |> pipeline.
 
@@ -13,22 +13,22 @@ enum Priority {
   case Medium
   case Low
 public:
-  def order(): Int = select this {
-    case p is Critical: 0
-    case p is High:     1
-    case p is Medium:   2
-    case p is Low:      3
+  def order(): Int = this match {
+    case p: Critical => 0
+    case p: High => 1
+    case p: Medium => 2
+    case p: Low => 3
   }
-  def label(): String = select this {
-    case p is Critical: "CRITICAL"
-    case p is High:     "HIGH    "
-    case p is Medium:   "MEDIUM  "
-    case p is Low:      "LOW     "
+  def label(): String = this match {
+    case p: Critical => "CRITICAL"
+    case p: High => "HIGH    "
+    case p: Medium => "MEDIUM  "
+    case p: Low => "LOW     "
   }
-  def isUrgent(): Boolean = select this {
-    case p is Critical: true
-    case p is High:     true
-    else:               false
+  def isUrgent(): Boolean = this match {
+    case p: Critical => true
+    case p: High => true
+    case _ => false
   }
 }
 
@@ -41,27 +41,27 @@ enum Status {
   case Done
   case Cancelled
 public:
-  def label(): String = select this {
-    case s is Open:      "Open      "
-    case s is Working:   "Working   "
-    case s is Reviewing: "Reviewing "
-    case s is Done:      "Done      "
-    case s is Cancelled: "Cancelled "
+  def label(): String = this match {
+    case s: Open => "Open      "
+    case s: Working => "Working   "
+    case s: Reviewing => "Reviewing "
+    case s: Done => "Done      "
+    case s: Cancelled => "Cancelled "
   }
-  def isActive(): Boolean = select this {
-    case s is Open:      true
-    case s is Working:   true
-    case s is Reviewing: true
-    else:                false
+  def isActive(): Boolean = this match {
+    case s: Open => true
+    case s: Working => true
+    case s: Reviewing => true
+    case _ => false
   }
-  def isDone(): Boolean = select this {
-    case s is Done: true
-    else:           false
+  def isDone(): Boolean = this match {
+    case s: Done => true
+    case _ => false
   }
-  def isFinal(): Boolean = select this {
-    case s is Done:      true
-    case s is Cancelled: true
-    else:                false
+  def isFinal(): Boolean = this match {
+    case s: Done => true
+    case s: Cancelled => true
+    case _ => false
   }
 }
 
@@ -79,29 +79,29 @@ enum Resolution {
   case WontFix(reason: String)
   case Duplicate(ofId: Int)
 public:
-  def label(): String = select this {
-    case r is Unresolved: "Unresolved"
-    case r is Fixed:      "Fixed in #{r.inVersion()}"
-    case r is WontFix:    "Won't fix: #{r.reason()}"
-    case r is Duplicate:  "Duplicate of ##{r.ofId()}"
+  def label(): String = this match {
+    case r: Unresolved => "Unresolved"
+    case r: Fixed => "Fixed in #{r.inVersion()}"
+    case r: WontFix => "Won't fix: #{r.reason()}"
+    case r: Duplicate => "Duplicate of ##{r.ofId()}"
   }
-  def isResolved(): Boolean = select this {
-    case r is Fixed:     true
-    case r is WontFix:   true
-    case r is Duplicate: true
-    else:                false
+  def isResolved(): Boolean = this match {
+    case r: Fixed => true
+    case r: WontFix => true
+    case r: Duplicate => true
+    case _ => false
   }
 }
 
 // ── Extension methods on Int ──────────────────────────────────────────────────
 
 extension Int {
-  def storyLabel(): String = select this {
-    case n when n <= 1: "XS"
-    case n when n <= 3: "S "
-    case n when n <= 5: "M "
-    case n when n <= 8: "L "
-    else:               "XL"
+  def storyLabel(): String = this match {
+    case n if n <= 1 => "XS"
+    case n if n <= 3 => "S "
+    case n if n <= 5 => "M "
+    case n if n <= 8 => "L "
+    case _ => "XL"
   }
   def priorityBar(): String {
     var s: String = ""
@@ -373,12 +373,12 @@ foreach k: Int in 0..<top5.size {
 
 def parsePriority(s: String): Priority? {
   try {
-    select s {
-      case "CRITICAL": return new Critical()
-      case "HIGH":     return new High()
-      case "MEDIUM":   return new Medium()
-      case "LOW":      return new Low()
-      else:            throw new Exception("Unknown priority: " + s)
+    s match {
+      case "CRITICAL" => return new Critical()
+      case "HIGH" => return new High()
+      case "MEDIUM" => return new Medium()
+      case "LOW" => return new Low()
+      case _ => throw new Exception("Unknown priority: " + s)
     }
   } catch e: Exception {
     return null

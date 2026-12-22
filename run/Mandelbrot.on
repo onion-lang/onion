@@ -10,14 +10,14 @@
 enum Density {
   Empty, VeryLow, Low, Mid, High, VeryHigh, Solid
 public:
-  def glyph(): String = select this {
-    case Density::Empty:   " "
-    case Density::VeryLow: "."
-    case Density::Low:     ":"
-    case Density::Mid:     "-"
-    case Density::High:    "="
-    case Density::VeryHigh: "+"
-    case Density::Solid:   "@"
+  def glyph(): String = this match {
+    case Density::Empty => " "
+    case Density::VeryLow => "."
+    case Density::Low => ":"
+    case Density::Mid => "-"
+    case Density::High => "="
+    case Density::VeryHigh => "+"
+    case Density::Solid => "@"
   }
   static def fromIter(iter: Int, maxIter: Int): Density {
     if iter >= maxIter { return Density::Solid }

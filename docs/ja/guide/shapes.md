@@ -223,10 +223,10 @@ enum Event {
   case Closed
 }
 
-select Event::doc().parse(text) {
-  case Outcome.Ok(Renamed(title)): println("now " + title)
-  case Outcome.Ok(event): println("something else: " + event)
-  case Outcome.Bad(defects): foreach d in defects { println(d) }
+Event::doc().parse(text) match {
+  case Outcome.Ok(Renamed(title)) => println("now " + title)
+  case Outcome.Ok(event) => println("something else: " + event)
+  case Outcome.Bad(defects) => foreach d in defects { println(d) }
 }
 ```
 

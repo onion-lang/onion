@@ -1,6 +1,6 @@
 // AirQualityMonitor.on — air pollution tracker with AQI calculation and trend analysis
 // Exercises: records with methods, enums with methods, classes, collection pipelines,
-// select/pattern-matching, string interpolation, closures, Map iteration,
+// match/pattern-matching, string interpolation, closures, Map iteration,
 // statistics (min/max/avg), nullable types, while/foreach loops.
 
 // ─── Enums ───────────────────────────────────────────────────────────────────
@@ -8,32 +8,32 @@
 enum Pollutant {
   PM25, PM10, NO2, CO, O3, SO2
 public:
-  def unit(): String = select this {
-    case Pollutant::PM25: "μg/m³"
-    case Pollutant::PM10: "μg/m³"
-    case Pollutant::NO2:  "ppb"
-    case Pollutant::CO:   "ppm"
-    case Pollutant::O3:   "ppb"
-    case Pollutant::SO2:  "ppb"
+  def unit(): String = this match {
+    case Pollutant::PM25 => "μg/m³"
+    case Pollutant::PM10 => "μg/m³"
+    case Pollutant::NO2 => "ppb"
+    case Pollutant::CO => "ppm"
+    case Pollutant::O3 => "ppb"
+    case Pollutant::SO2 => "ppb"
   }
-  def displayName(): String = select this {
-    case Pollutant::PM25: "PM2.5"
-    case Pollutant::PM10: "PM10"
-    case Pollutant::NO2:  "NO2"
-    case Pollutant::CO:   "CO"
-    case Pollutant::O3:   "O3"
-    case Pollutant::SO2:  "SO2"
+  def displayName(): String = this match {
+    case Pollutant::PM25 => "PM2.5"
+    case Pollutant::PM10 => "PM10"
+    case Pollutant::NO2 => "NO2"
+    case Pollutant::CO => "CO"
+    case Pollutant::O3 => "O3"
+    case Pollutant::SO2 => "SO2"
   }
   // Simplified AQI for this pollutant from its concentration.
   // Uses simplified breakpoint-based linear interpolation (US EPA 2023 scale).
   def toAQI(conc: Double): Int {
-    val aqi = select this {
-      case Pollutant::PM25: pm25AQI(conc)
-      case Pollutant::PM10: pm10AQI(conc)
-      case Pollutant::NO2:  no2AQI(conc)
-      case Pollutant::CO:   coAQI(conc)
-      case Pollutant::O3:   o3AQI(conc)
-      case Pollutant::SO2:  so2AQI(conc)
+    val aqi = this match {
+      case Pollutant::PM25 => pm25AQI(conc)
+      case Pollutant::PM10 => pm10AQI(conc)
+      case Pollutant::NO2 => no2AQI(conc)
+      case Pollutant::CO => coAQI(conc)
+      case Pollutant::O3 => o3AQI(conc)
+      case Pollutant::SO2 => so2AQI(conc)
     }
     return aqi
   }
@@ -42,21 +42,21 @@ public:
 enum AQILevel {
   Good, Moderate, UnhealthySensitive, Unhealthy, VeryUnhealthy, Hazardous
 public:
-  def label(): String = select this {
-    case AQILevel::Good:               "Good"
-    case AQILevel::Moderate:           "Moderate"
-    case AQILevel::UnhealthySensitive: "Unhealthy (Sensitive)"
-    case AQILevel::Unhealthy:          "Unhealthy"
-    case AQILevel::VeryUnhealthy:      "Very Unhealthy"
-    case AQILevel::Hazardous:          "Hazardous"
+  def label(): String = this match {
+    case AQILevel::Good => "Good"
+    case AQILevel::Moderate => "Moderate"
+    case AQILevel::UnhealthySensitive => "Unhealthy (Sensitive)"
+    case AQILevel::Unhealthy => "Unhealthy"
+    case AQILevel::VeryUnhealthy => "Very Unhealthy"
+    case AQILevel::Hazardous => "Hazardous"
   }
-  def color(): String = select this {
-    case AQILevel::Good:               "Green"
-    case AQILevel::Moderate:           "Yellow"
-    case AQILevel::UnhealthySensitive: "Orange"
-    case AQILevel::Unhealthy:          "Red"
-    case AQILevel::VeryUnhealthy:      "Purple"
-    case AQILevel::Hazardous:          "Maroon"
+  def color(): String = this match {
+    case AQILevel::Good => "Green"
+    case AQILevel::Moderate => "Yellow"
+    case AQILevel::UnhealthySensitive => "Orange"
+    case AQILevel::Unhealthy => "Red"
+    case AQILevel::VeryUnhealthy => "Purple"
+    case AQILevel::Hazardous => "Maroon"
   }
 }
 
@@ -201,14 +201,14 @@ class AirQualityMonitor {
       var maxAQI: Int = 0
       foreach (key, v) in byPollutant {
         // Determine which pollutant this key maps to
-        val aqi = select key {
-          case "PM25": pm25AQI(v)
-          case "PM10": pm10AQI(v)
-          case "NO2":  no2AQI(v)
-          case "CO":   coAQI(v)
-          case "O3":   o3AQI(v)
-          case "SO2":  so2AQI(v)
-          else: 0
+        val aqi = key match {
+          case "PM25" => pm25AQI(v)
+          case "PM10" => pm10AQI(v)
+          case "NO2" => no2AQI(v)
+          case "CO" => coAQI(v)
+          case "O3" => o3AQI(v)
+          case "SO2" => so2AQI(v)
+          case _ => 0
         }
         if aqi > maxAQI { maxAQI = aqi }
       }

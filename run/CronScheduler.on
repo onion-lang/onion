@@ -2,7 +2,7 @@
 // Exercises: ADT (case) enums, data-carrying enum, records with example clauses,
 //            extension methods, class inheritance, interfaces, generics,
 //            collection pipelines (map/filter/fold/groupBy/sortedBy/find/partition),
-//            select/type patterns, nullable, closures, string interpolation,
+//            match/type patterns, nullable, closures, string interpolation,
 //            try/catch, recursion, while, foreach ranges and map (k,v).
 
 import {
@@ -46,20 +46,20 @@ public:
     matchField(month(), ts.month())
 
   static def matchField(field: CronField, value: Int): Boolean {
-    select field {
-      case w is Wildcard: return true
-      case f is Fixed:    return f.value() == value
-      case r is Range:    return value >= r.from() && value <= r.to()
-      case s is Step:     return (value - s.start()) % s.step() == 0 && value >= s.start()
+    field match {
+      case w: Wildcard => return true
+      case f: Fixed => return f.value() == value
+      case r: Range => return value >= r.from() && value <= r.to()
+      case s: Step => return (value - s.start()) % s.step() == 0 && value >= s.start()
     }
   }
 
   static def fieldStr(f: CronField): String {
-    select f {
-      case w is Wildcard: return "*"
-      case fi is Fixed:   return "" + fi.value()
-      case r is Range:    return "#{r.from()}-#{r.to()}"
-      case s is Step:     return "#{s.start()}/#{s.step()}"
+    f match {
+      case w: Wildcard => return "*"
+      case fi: Fixed => return "" + fi.value()
+      case r: Range => return "#{r.from()}-#{r.to()}"
+      case s: Step => return "#{s.start()}/#{s.step()}"
     }
   }
 

@@ -4,7 +4,7 @@
 //
 // Features: records, data-carrying enum, classes + interface,
 // collection pipelines (map/filter/fold/sortedBy/groupBy/partition/zip),
-// select/pattern matching, nullable, closures, string interpolation,
+// match/pattern matching, nullable, closures, string interpolation,
 // try/catch, while, foreach over list and map (k,v).
 
 import {
@@ -24,15 +24,15 @@ public:
   def turnaround(): Int = finishTime - arrivalTime
 }
 
-// Algorithm tag — name() dispatches here to keep select inside the enum
+// Algorithm tag — name() dispatches here to keep match inside the enum
 enum AlgoKind {
   case FCFS; case SJF; case RR; case PRIO
 public:
-  def name(): String = select this {
-    case c is FCFS: "FCFS"
-    case c is SJF:  "SJF"
-    case c is RR:   "RR(q=2)"
-    case c is PRIO: "Priority"
+  def name(): String = this match {
+    case c: FCFS => "FCFS"
+    case c: SJF => "SJF"
+    case c: RR => "RR(q=2)"
+    case c: PRIO => "Priority"
   }
 }
 

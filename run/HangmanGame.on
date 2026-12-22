@@ -3,7 +3,7 @@
 // classes with interfaces, generics, collection pipelines (map/filter/
 // fold/sortedBy/groupBy/distinct/find), extension methods on Int and
 // String, nullable, foreach on ranges and map (k,v) entries, while loops,
-// select / pattern matching, closures, string interpolation, statistics.
+// match / pattern matching, closures, string interpolation, statistics.
 
 import { java.util.ArrayList }
 
@@ -16,32 +16,32 @@ enum GameOutcome {
   case Lost(wordStr: String)
   case InProgress
 public:
-  def isTerminal(): Boolean = select this {
-    case o is InProgress: false
-    else: true
+  def isTerminal(): Boolean = this match {
+    case o: InProgress => false
+    case _ => true
   }
-  def label(): String = select this {
-    case w is Won:        "WON  (#{w.guesses()} guesses)"
-    case l is Lost:       "LOST (word: #{l.wordStr()})"
-    case o is InProgress: "in progress"
+  def label(): String = this match {
+    case w: Won => "WON  (#{w.guesses()} guesses)"
+    case l: Lost => "LOST (word: #{l.wordStr()})"
+    case o: InProgress => "in progress"
   }
-  def wonGuesses(): Int = select this {
-    case w is Won: w.guesses()
-    else: 0
+  def wonGuesses(): Int = this match {
+    case w: Won => w.guesses()
+    case _ => 0
   }
-  def isWon(): Boolean = select this {
-    case w is Won: true
-    else: false
+  def isWon(): Boolean = this match {
+    case w: Won => true
+    case _ => false
   }
 }
 
 // ── Word entry ────────────────────────────────────────────────────────────────
 record WordEntry(word: String, category: String, difficulty: Difficulty) {
 public:
-  def diffLabel(): String = select difficulty() {
-    case Difficulty::Easy:   "Easy  "
-    case Difficulty::Medium: "Medium"
-    case Difficulty::Hard:   "Hard  "
+  def diffLabel(): String = difficulty() match {
+    case Difficulty::Easy => "Easy  "
+    case Difficulty::Medium => "Medium"
+    case Difficulty::Hard => "Hard  "
   }
 }
 

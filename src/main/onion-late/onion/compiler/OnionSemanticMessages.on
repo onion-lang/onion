@@ -145,102 +145,102 @@ final class OnionSemanticMessages conforms SemanticMessageText {
    * composite arguments. Null for an error with no entry.
    */
   static def spec(name: String): String? {
-    select name {
-      case "ILLEGAL_METHOD_CALL": return "error.semantic.illegalMethodCall|c0|s1"
-      case "INCOMPATIBLE_TYPE": return "error.semantic.incompatibleType|t0|t1"
-      case "INCOMPATIBLE_OPERAND_TYPE": return "error.semantic.incompatibleOperandType|s0|T1"
-      case "CANNOT_ASSIGN_TO_VAL": return "error.semantic.cannotAssignToVal|s0"
-      case "VAL_REQUIRES_INITIALIZER": return "error.semantic.valRequiresInitializer|s0"
-      case "CANNOT_RETURN_VALUE": return "error.semantic.cannotReturnValue"
-      case "IS_NOT_BOXABLE_TYPE": return "error.semantic.isNotBoxableType|t0"
-      case "FIELD_NOT_FOUND": return "error.semantic.fieldNotFound|t0|s1"
-      case "METHOD_NOT_FOUND": return "error.semantic.methodNotFound|t0|s1|T2"
-      case "CANNOT_CALL_METHOD_ON_PRIMITIVE": return "error.semantic.cannotCallMethodOnPrimitive|t0|s1"
-      case "INVALID_METHOD_CALL_TARGET": return "error.semantic.invalidMethodCallTarget|t0"
-      case "DUPLICATE_LOCAL_VARIABLE": return "error.semantic.duplicatedVariable|s0"
-      case "DUPLICATE_CLASS": return "error.semantic.duplicatedClass|s0"
-      case "DUPLICATE_FIELD": return "error.semantic.duplicatedField|t0|s1"
-      case "DUPLICATE_METHOD": return "error.semantic.duplicatedMethod|t0|s1|T2"
-      case "DUPLICATE_GLOBAL_VARIABLE": return "error.semantic.duplicatedGlobalVariable|s0"
-      case "DUPLICATE_FUNCTION": return "error.semantic.duplicatedFunction|s0|T1"
-      case "DUPLICATE_CONSTRUCTOR": return "error.semantic.duplicatedConstructor|t0|T1"
-      case "DUPLICATE_TYPE_PARAMETER": return "error.semantic.duplicatedTypeParameter|s0"
-      case "DUPLICATE_GENERATED_METHOD": return "error.semantic.duplicateGeneratedMethod|t0|s1|T2"
-      case "DUPLICATE_EXTENSION_METHOD": return "error.semantic.duplicateExtensionMethod|t0|s1|T2"
-      case "DUPLICATE_EXTENSION_BLOCK": return "error.semantic.duplicateExtensionBlock|s0"
-      case "METHOD_NOT_ACCESSIBLE": return "error.semantic.methodNotAccessible|o0|s1|T2|c3"
-      case "FIELD_NOT_ACCESSIBLE": return "error.semantic.fieldNotAccessible|c0|s1|c2"
-      case "CLASS_NOT_ACCESSIBLE": return "error.semantic.classNotAccessible|c0|c1"
-      case "CYCLIC_INHERITANCE": return "error.semantic.cyclicInheritance|s0"
-      case "ILLEGAL_INHERITANCE": return "error.semantic.illegalInheritance|s0|r1"
-      case "INTERFACE_REQUIRED": return "error.semantic.interfaceRequired|t0"
-      case "UNIMPLEMENTED_ABSTRACT_METHOD": return "error.semantic.unimplementedAbstractMethod|s0|s1|s2"
-      case "CONFLICTING_INTERFACE_DEFAULTS": return "error.semantic.conflictingInterfaceDefaults|s0|s1|s2|s3"
-      case "ABSTRACT_CLASS_INSTANTIATION": return "error.semantic.abstractClassInstantiation|t0"
-      case "OVERRIDE_RETURN_TYPE_MISMATCH": return "error.semantic.overrideReturnTypeMismatch|s0|w1|t2|w3"
-      case "CONTRACTS_NOT_ENABLED": return "error.semantic.contractsNotEnabled|s0"
-      case "CONTRACT_NOT_PURE": return "error.semantic.contractNotPure|s0|pure"
-      case "CONTRACT_MISPLACED": return "error.semantic.contractMisplaced|m0"
-      case "HISTORY_NOT_PREORDER": return "error.semantic.historyNotPreorder|s0"
-      case "HISTORY_BROKEN_BY_WRITE": return "error.semantic.historyBrokenByWrite|s0|s1|history"
-      case "CONTRACT_FIELD_NOT_VALUE": return "error.semantic.contractFieldNotValue|s0|s1"
-      case "CONTRACT_JAVA_SUPERCLASS": return "error.semantic.contractJavaSuperclass|s0|s1"
-      case "FINAL_METHOD_OVERRIDE": return "error.semantic.finalMethodOverride|s0|s1|s2"
-      case "TYPE_NOT_GENERIC": return "error.semantic.typeNotGeneric|s0"
-      case "RAW_TYPE_NOT_ALLOWED": return "error.semantic.rawTypeNotAllowed|s0"
-      case "MISSING_RETURN": return "error.semantic.missingReturn|s0|t1|A1"
-      case "TYPE_ARGUMENT_ARITY_MISMATCH": return "error.semantic.typeArgumentArityMismatch|s0|x1|x2|n1=type argument|v2=is supplied/are supplied"
-      case "TYPE_ARGUMENT_MUST_BE_REFERENCE": return "error.semantic.typeArgumentMustBeReference|s0"
-      case "METHOD_NOT_GENERIC": return "error.semantic.methodNotGeneric|s0|s1"
-      case "METHOD_TYPE_ARGUMENT_ARITY_MISMATCH": return "error.semantic.methodTypeArgumentArityMismatch|s0|s1|x2|x3|n2=type argument|v3=is supplied/are supplied"
-      case "ERASURE_SIGNATURE_COLLISION": return "error.semantic.erasureSignatureCollision|t0|s1|s2"
-      case "DUPLICATE_ARGUMENT": return "error.semantic.duplicateArgument|s0"
-      case "POSITIONAL_AFTER_NAMED": return "error.semantic.positionalAfterNamed"
-      case "WRONG_BINDING_COUNT": return "error.semantic.wrongBindingCount|s2|i0|i1|n0=field|b1=binding/was specified/were specified"
-      case "NOT_A_RECORD_TYPE": return "error.semantic.notARecordType|s0"
-      case "BREAK_OUTSIDE_LOOP": return "error.semantic.breakOutsideLoop"
-      case "CONTINUE_OUTSIDE_LOOP": return "error.semantic.continueOutsideLoop"
-      case "CURRENT_INSTANCE_NOT_AVAILABLE": return "error.semantic.currentInstanceNotAvailable"
-      case "SYNTAX_MISMATCH": return "error.semantic.syntaxMismatch|s0|s1|s2"
-      case "SYNTAX_DEFINITION": return "error.semantic.syntaxProblem|s0"
-      case "MISSING_NUMERIC_INSTANCE": return "error.semantic.missingNumericInstance|s0|s1"
-      case "ILLEGAL_ANNOTATION_DECLARATION": return "error.semantic.illegalAnnotation|s0|q1|s2"
-      case "SELF_RETIRED": return "error.semantic.selfRetired"
-      case "RETURN_TYPE_REQUIRED": return "error.semantic.returnTypeRequired|s0"
-      case "LAMBDA_PARAM_TYPE_REQUIRED": return "error.semantic.lambdaParamTypeRequired|s0"
-      case "FUNCTION_BODY_REQUIRED": return "error.semantic.functionBodyRequired|s0"
-      case "TYPE_PARAMETER_MAY_BE_NULL": return "error.semantic.typeParameterMayBeNull|s0"
-      case "STATIC_CALL_ON_INSTANCE": return "error.semantic.staticCallOnInstance|s0"
-      case "CANNOT_INSTANTIATE_PRIMITIVE_TYPE": return "error.semantic.cannotInstantiatePrimitiveType|t0"
-      case "CLASS_USED_AS_VALUE": return "error.semantic.classUsedAsValue|s0"
-      case "ABSTRACT_METHOD_WITH_BODY": return "error.semantic.abstractMethodWithBody|s0"
-      case "MAP_NOT_DIRECTLY_ITERABLE": return "error.semantic.mapNotDirectlyIterable|t0"
-      case "FOREACH_PAIR_NOT_MAP": return "error.semantic.foreachPairNotMap|t0"
-      case "REGEX_PATTERN_INVALID": return "error.semantic.regexPatternInvalid|s0"
-      case "REGEX_GROUP_MISMATCH": return "error.semantic.regexGroupMismatch|s0|s1|N0=capture group|B1=binding/was given/were given"
-      case "RECORD_FROM_COMPONENT_UNSUPPORTED": return "error.semantic.recordFromComponentUnsupported|s0|s1|s2|s3"
-      case "RECORD_DERIVE_COMPONENT_UNSUPPORTED": return "error.semantic.recordDeriveComponentUnsupported|s0|s1|s2"
-      case "RECORD_DERIVE_UNKNOWN_MARKER": return "error.semantic.recordDeriveUnknownMarker|s0|s1"
-      case "SHAPE_FORMAT_UNKNOWN": return "error.semantic.shapeFormatUnknown|s0|s1"
-      case "TOOL_UNDECLARED_EFFECT": return "error.semantic.toolUndeclaredEffect|s0|s1|s2"
-      case "TOOL_UNUSED_CAPABILITY": return "error.semantic.toolUnusedCapability|s0|s1"
-      case "TOOL_BAD_CAPABILITY": return "error.semantic.toolBadCapability|s0|s1|s2"
-      case "DUPLICATE_TOOL_NAME": return "error.semantic.duplicateToolName|s0"
-      case "UNREACHABLE_CATCH_CLAUSE": return "error.semantic.unreachableCatchClause|t0|t1"
-      case "STATIC_METHOD_WITHOUT_BODY": return "error.semantic.staticMethodWithoutBody|s0"
-      case "SUPER_CALL_ABSTRACT_METHOD": return "error.semantic.superCallAbstractMethod|s0|t1"
-      case "PRIVATE_ABSTRACT_METHOD": return "error.semantic.privateAbstractMethod|s0"
-      case "DUPLICATE_RECORD_COMPONENT": return "error.semantic.duplicateRecordComponent|t0|s1"
-      case "SECONDARY_CONSTRUCTOR_MUST_DELEGATE": return "error.semantic.secondaryConstructorMustDelegate|t0|T1"
-      case "CONSTRUCTOR_DELEGATION_CYCLE": return "error.semantic.constructorDelegationCycle|t0|T1"
-      case "CONSTRUCTOR_IN_RECORD_OR_ENUM": return "error.semantic.constructorInRecordOrEnum|s0|t1|a0"
-      case "THIS_BEFORE_CONSTRUCTOR_DELEGATION": return "error.semantic.thisBeforeConstructorDelegation|t0"
-      case "CYCLIC_TYPE_ALIAS": return "error.semantic.cyclicTypeAlias|s0"
-      case "DUPLICATE_TYPE_ALIAS": return "error.semantic.duplicateTypeAlias|s0"
-      case "DUPLICATE_TRAIT_INSTANCE": return "error.semantic.duplicateTraitInstance|s0"
-      case "MULTIPLE_BINDING_PATTERNS_IN_CASE": return "error.semantic.multipleBindingPatternsInCase"
-      case "LAMBDA_ARITY_MISMATCH": return "error.semantic.lambdaArityMismatch|x0|t1|x2"
-      else: return null
+    name match {
+      case "ILLEGAL_METHOD_CALL" => return "error.semantic.illegalMethodCall|c0|s1"
+      case "INCOMPATIBLE_TYPE" => return "error.semantic.incompatibleType|t0|t1"
+      case "INCOMPATIBLE_OPERAND_TYPE" => return "error.semantic.incompatibleOperandType|s0|T1"
+      case "CANNOT_ASSIGN_TO_VAL" => return "error.semantic.cannotAssignToVal|s0"
+      case "VAL_REQUIRES_INITIALIZER" => return "error.semantic.valRequiresInitializer|s0"
+      case "CANNOT_RETURN_VALUE" => return "error.semantic.cannotReturnValue"
+      case "IS_NOT_BOXABLE_TYPE" => return "error.semantic.isNotBoxableType|t0"
+      case "FIELD_NOT_FOUND" => return "error.semantic.fieldNotFound|t0|s1"
+      case "METHOD_NOT_FOUND" => return "error.semantic.methodNotFound|t0|s1|T2"
+      case "CANNOT_CALL_METHOD_ON_PRIMITIVE" => return "error.semantic.cannotCallMethodOnPrimitive|t0|s1"
+      case "INVALID_METHOD_CALL_TARGET" => return "error.semantic.invalidMethodCallTarget|t0"
+      case "DUPLICATE_LOCAL_VARIABLE" => return "error.semantic.duplicatedVariable|s0"
+      case "DUPLICATE_CLASS" => return "error.semantic.duplicatedClass|s0"
+      case "DUPLICATE_FIELD" => return "error.semantic.duplicatedField|t0|s1"
+      case "DUPLICATE_METHOD" => return "error.semantic.duplicatedMethod|t0|s1|T2"
+      case "DUPLICATE_GLOBAL_VARIABLE" => return "error.semantic.duplicatedGlobalVariable|s0"
+      case "DUPLICATE_FUNCTION" => return "error.semantic.duplicatedFunction|s0|T1"
+      case "DUPLICATE_CONSTRUCTOR" => return "error.semantic.duplicatedConstructor|t0|T1"
+      case "DUPLICATE_TYPE_PARAMETER" => return "error.semantic.duplicatedTypeParameter|s0"
+      case "DUPLICATE_GENERATED_METHOD" => return "error.semantic.duplicateGeneratedMethod|t0|s1|T2"
+      case "DUPLICATE_EXTENSION_METHOD" => return "error.semantic.duplicateExtensionMethod|t0|s1|T2"
+      case "DUPLICATE_EXTENSION_BLOCK" => return "error.semantic.duplicateExtensionBlock|s0"
+      case "METHOD_NOT_ACCESSIBLE" => return "error.semantic.methodNotAccessible|o0|s1|T2|c3"
+      case "FIELD_NOT_ACCESSIBLE" => return "error.semantic.fieldNotAccessible|c0|s1|c2"
+      case "CLASS_NOT_ACCESSIBLE" => return "error.semantic.classNotAccessible|c0|c1"
+      case "CYCLIC_INHERITANCE" => return "error.semantic.cyclicInheritance|s0"
+      case "ILLEGAL_INHERITANCE" => return "error.semantic.illegalInheritance|s0|r1"
+      case "INTERFACE_REQUIRED" => return "error.semantic.interfaceRequired|t0"
+      case "UNIMPLEMENTED_ABSTRACT_METHOD" => return "error.semantic.unimplementedAbstractMethod|s0|s1|s2"
+      case "CONFLICTING_INTERFACE_DEFAULTS" => return "error.semantic.conflictingInterfaceDefaults|s0|s1|s2|s3"
+      case "ABSTRACT_CLASS_INSTANTIATION" => return "error.semantic.abstractClassInstantiation|t0"
+      case "OVERRIDE_RETURN_TYPE_MISMATCH" => return "error.semantic.overrideReturnTypeMismatch|s0|w1|t2|w3"
+      case "CONTRACTS_NOT_ENABLED" => return "error.semantic.contractsNotEnabled|s0"
+      case "CONTRACT_NOT_PURE" => return "error.semantic.contractNotPure|s0|pure"
+      case "CONTRACT_MISPLACED" => return "error.semantic.contractMisplaced|m0"
+      case "HISTORY_NOT_PREORDER" => return "error.semantic.historyNotPreorder|s0"
+      case "HISTORY_BROKEN_BY_WRITE" => return "error.semantic.historyBrokenByWrite|s0|s1|history"
+      case "CONTRACT_FIELD_NOT_VALUE" => return "error.semantic.contractFieldNotValue|s0|s1"
+      case "CONTRACT_JAVA_SUPERCLASS" => return "error.semantic.contractJavaSuperclass|s0|s1"
+      case "FINAL_METHOD_OVERRIDE" => return "error.semantic.finalMethodOverride|s0|s1|s2"
+      case "TYPE_NOT_GENERIC" => return "error.semantic.typeNotGeneric|s0"
+      case "RAW_TYPE_NOT_ALLOWED" => return "error.semantic.rawTypeNotAllowed|s0"
+      case "MISSING_RETURN" => return "error.semantic.missingReturn|s0|t1|A1"
+      case "TYPE_ARGUMENT_ARITY_MISMATCH" => return "error.semantic.typeArgumentArityMismatch|s0|x1|x2|n1=type argument|v2=is supplied/are supplied"
+      case "TYPE_ARGUMENT_MUST_BE_REFERENCE" => return "error.semantic.typeArgumentMustBeReference|s0"
+      case "METHOD_NOT_GENERIC" => return "error.semantic.methodNotGeneric|s0|s1"
+      case "METHOD_TYPE_ARGUMENT_ARITY_MISMATCH" => return "error.semantic.methodTypeArgumentArityMismatch|s0|s1|x2|x3|n2=type argument|v3=is supplied/are supplied"
+      case "ERASURE_SIGNATURE_COLLISION" => return "error.semantic.erasureSignatureCollision|t0|s1|s2"
+      case "DUPLICATE_ARGUMENT" => return "error.semantic.duplicateArgument|s0"
+      case "POSITIONAL_AFTER_NAMED" => return "error.semantic.positionalAfterNamed"
+      case "WRONG_BINDING_COUNT" => return "error.semantic.wrongBindingCount|s2|i0|i1|n0=field|b1=binding/was specified/were specified"
+      case "NOT_A_RECORD_TYPE" => return "error.semantic.notARecordType|s0"
+      case "BREAK_OUTSIDE_LOOP" => return "error.semantic.breakOutsideLoop"
+      case "CONTINUE_OUTSIDE_LOOP" => return "error.semantic.continueOutsideLoop"
+      case "CURRENT_INSTANCE_NOT_AVAILABLE" => return "error.semantic.currentInstanceNotAvailable"
+      case "SYNTAX_MISMATCH" => return "error.semantic.syntaxMismatch|s0|s1|s2"
+      case "SYNTAX_DEFINITION" => return "error.semantic.syntaxProblem|s0"
+      case "MISSING_NUMERIC_INSTANCE" => return "error.semantic.missingNumericInstance|s0|s1"
+      case "ILLEGAL_ANNOTATION_DECLARATION" => return "error.semantic.illegalAnnotation|s0|q1|s2"
+      case "SELF_RETIRED" => return "error.semantic.selfRetired"
+      case "RETURN_TYPE_REQUIRED" => return "error.semantic.returnTypeRequired|s0"
+      case "LAMBDA_PARAM_TYPE_REQUIRED" => return "error.semantic.lambdaParamTypeRequired|s0"
+      case "FUNCTION_BODY_REQUIRED" => return "error.semantic.functionBodyRequired|s0"
+      case "TYPE_PARAMETER_MAY_BE_NULL" => return "error.semantic.typeParameterMayBeNull|s0"
+      case "STATIC_CALL_ON_INSTANCE" => return "error.semantic.staticCallOnInstance|s0"
+      case "CANNOT_INSTANTIATE_PRIMITIVE_TYPE" => return "error.semantic.cannotInstantiatePrimitiveType|t0"
+      case "CLASS_USED_AS_VALUE" => return "error.semantic.classUsedAsValue|s0"
+      case "ABSTRACT_METHOD_WITH_BODY" => return "error.semantic.abstractMethodWithBody|s0"
+      case "MAP_NOT_DIRECTLY_ITERABLE" => return "error.semantic.mapNotDirectlyIterable|t0"
+      case "FOREACH_PAIR_NOT_MAP" => return "error.semantic.foreachPairNotMap|t0"
+      case "REGEX_PATTERN_INVALID" => return "error.semantic.regexPatternInvalid|s0"
+      case "REGEX_GROUP_MISMATCH" => return "error.semantic.regexGroupMismatch|s0|s1|N0=capture group|B1=binding/was given/were given"
+      case "RECORD_FROM_COMPONENT_UNSUPPORTED" => return "error.semantic.recordFromComponentUnsupported|s0|s1|s2|s3"
+      case "RECORD_DERIVE_COMPONENT_UNSUPPORTED" => return "error.semantic.recordDeriveComponentUnsupported|s0|s1|s2"
+      case "RECORD_DERIVE_UNKNOWN_MARKER" => return "error.semantic.recordDeriveUnknownMarker|s0|s1"
+      case "SHAPE_FORMAT_UNKNOWN" => return "error.semantic.shapeFormatUnknown|s0|s1"
+      case "TOOL_UNDECLARED_EFFECT" => return "error.semantic.toolUndeclaredEffect|s0|s1|s2"
+      case "TOOL_UNUSED_CAPABILITY" => return "error.semantic.toolUnusedCapability|s0|s1"
+      case "TOOL_BAD_CAPABILITY" => return "error.semantic.toolBadCapability|s0|s1|s2"
+      case "DUPLICATE_TOOL_NAME" => return "error.semantic.duplicateToolName|s0"
+      case "UNREACHABLE_CATCH_CLAUSE" => return "error.semantic.unreachableCatchClause|t0|t1"
+      case "STATIC_METHOD_WITHOUT_BODY" => return "error.semantic.staticMethodWithoutBody|s0"
+      case "SUPER_CALL_ABSTRACT_METHOD" => return "error.semantic.superCallAbstractMethod|s0|t1"
+      case "PRIVATE_ABSTRACT_METHOD" => return "error.semantic.privateAbstractMethod|s0"
+      case "DUPLICATE_RECORD_COMPONENT" => return "error.semantic.duplicateRecordComponent|t0|s1"
+      case "SECONDARY_CONSTRUCTOR_MUST_DELEGATE" => return "error.semantic.secondaryConstructorMustDelegate|t0|T1"
+      case "CONSTRUCTOR_DELEGATION_CYCLE" => return "error.semantic.constructorDelegationCycle|t0|T1"
+      case "CONSTRUCTOR_IN_RECORD_OR_ENUM" => return "error.semantic.constructorInRecordOrEnum|s0|t1|a0"
+      case "THIS_BEFORE_CONSTRUCTOR_DELEGATION" => return "error.semantic.thisBeforeConstructorDelegation|t0"
+      case "CYCLIC_TYPE_ALIAS" => return "error.semantic.cyclicTypeAlias|s0"
+      case "DUPLICATE_TYPE_ALIAS" => return "error.semantic.duplicateTypeAlias|s0"
+      case "DUPLICATE_TRAIT_INSTANCE" => return "error.semantic.duplicateTraitInstance|s0"
+      case "MULTIPLE_BINDING_PATTERNS_IN_CASE" => return "error.semantic.multipleBindingPatternsInCase"
+      case "LAMBDA_ARITY_MISMATCH" => return "error.semantic.lambdaArityMismatch|x0|t1|x2"
+      case _ => return null
     }
   }
 
@@ -266,26 +266,26 @@ final class OnionSemanticMessages conforms SemanticMessageText {
     val index = JInteger::parseInt(if equals < 0 { token.substring(1) } else { token.substring(1, equals) })
     val item = items[index]
     val words: String[] = if equals < 0 { new String[0] } else { token.substring(equals + 1).split("/") }
-    select kind {
-      case "s": return str(item)
-      case "t": return typeName(item)
-      case "T": return typeNames(typeArray(item))
-      case "c": return classTypeName(item)
-      case "o": return objectTypeName(item)
-      case "w": return writtenTypeName(item)
-      case "i": return String::valueOf(intOf(item))
-      case "x": return item.toString()
-      case "a": return indefiniteArticled(str(item))
-      case "A": return indefiniteArticled(typeName(item))
-      case "n": return pluralizeCount(intOf(item), words[0])
-      case "N": return pluralizeCount(JInteger::parseInt(str(item)), words[0])
-      case "v": return pluralizeVerbOnly(intOf(item), words[0], words[1])
-      case "b": return pluralizeCountVerb(intOf(item), words[0], words[1], words[2])
-      case "B": return pluralizeCountVerb(JInteger::parseInt(str(item)), words[0], words[1], words[2])
-      case "r": return message("error.semantic.illegalInheritanceReason." + str(item))
-      case "q": return message("error.semantic.illegalAnnotationReason." + str(item))
-      case "m": return message("error.semantic.contractMisplaced.in" + str(item))
-      else: throw new IllegalStateException("unknown argument " + token)
+    kind match {
+      case "s" => return str(item)
+      case "t" => return typeName(item)
+      case "T" => return typeNames(typeArray(item))
+      case "c" => return classTypeName(item)
+      case "o" => return objectTypeName(item)
+      case "w" => return writtenTypeName(item)
+      case "i" => return String::valueOf(intOf(item))
+      case "x" => return item.toString()
+      case "a" => return indefiniteArticled(str(item))
+      case "A" => return indefiniteArticled(typeName(item))
+      case "n" => return pluralizeCount(intOf(item), words[0])
+      case "N" => return pluralizeCount(JInteger::parseInt(str(item)), words[0])
+      case "v" => return pluralizeVerbOnly(intOf(item), words[0], words[1])
+      case "b" => return pluralizeCountVerb(intOf(item), words[0], words[1], words[2])
+      case "B" => return pluralizeCountVerb(JInteger::parseInt(str(item)), words[0], words[1], words[2])
+      case "r" => return message("error.semantic.illegalInheritanceReason." + str(item))
+      case "q" => return message("error.semantic.illegalAnnotationReason." + str(item))
+      case "m" => return message("error.semantic.contractMisplaced.in" + str(item))
+      case _ => throw new IllegalStateException("unknown argument " + token)
     }
   }
 
@@ -335,12 +335,12 @@ final class OnionSemanticMessages conforms SemanticMessageText {
   }
 
   static def isListOnlyName(name: String): Boolean {
-    select name {
-      case "size", "first", "last", "join", "get", "isEmpty", "contains", "indexOf", "sortedBy",
-           "sortedByDescending", "groupBy", "partition", "sumBy", "maxBy", "minBy", "take", "drop",
-           "chunked", "windowed", "reversed", "withIndex", "mapIndexed", "associateBy", "fold":
+    name match {
+      case "size" | "first" | "last" | "join" | "get" | "isEmpty" | "contains" | "indexOf" | "sortedBy" |
+           "sortedByDescending" | "groupBy" | "partition" | "sumBy" | "maxBy" | "minBy" | "take" | "drop" |
+           "chunked" | "windowed" | "reversed" | "withIndex" | "mapIndexed" | "associateBy" | "fold" =>
         return true
-      else:
+      case _ =>
         return false
     }
   }
@@ -437,9 +437,9 @@ final class OnionSemanticMessages conforms SemanticMessageText {
   }
 
   static def isRemovedHelperClass(name: String): Boolean {
-    select name {
-      case "Iterables", "Sets", "Maps", "onion.Iterables", "onion.Sets", "onion.Maps": return true
-      else: return false
+    name match {
+      case "Iterables" | "Sets" | "Maps" | "onion.Iterables" | "onion.Sets" | "onion.Maps" => return true
+      case _ => return false
     }
   }
 
@@ -571,19 +571,19 @@ final class OnionSemanticMessages conforms SemanticMessageText {
   /** How the nullable receiver was used: `?.` advice for a dot, `?[` for indexing, and so on. */
   static def nullableKey(how: String?): String {
     if how == null { return "error.semantic.nullableMemberAccess" }
-    select how as String {
-      case "indexing": return "error.semantic.nullableIndexingAccess"
-      case "operator": return "error.semantic.nullableOperatorOperand"
-      case "condition": return "error.semantic.nullableCondition"
-      case "arraySize": return "error.semantic.nullableArraySize"
-      case "resource": return "error.semantic.nullableTryResource"
-      case "throw": return "error.semantic.nullableThrow"
-      case "select": return "error.semantic.nullableSelectScrutinee"
-      case "rangeBound": return "error.semantic.nullableRangeBound"
-      case "assignment": return "error.semantic.nullableAssignment"
-      case "catchType": return "error.semantic.nullableCatchType"
-      case "synchronized": return "error.semantic.nullableSynchronizedLock"
-      else: return "error.semantic.nullableMemberAccess"
+    how as String match {
+      case "indexing" => return "error.semantic.nullableIndexingAccess"
+      case "operator" => return "error.semantic.nullableOperatorOperand"
+      case "condition" => return "error.semantic.nullableCondition"
+      case "arraySize" => return "error.semantic.nullableArraySize"
+      case "resource" => return "error.semantic.nullableTryResource"
+      case "throw" => return "error.semantic.nullableThrow"
+      case "match" => return "error.semantic.nullableMatchSubject"
+      case "rangeBound" => return "error.semantic.nullableRangeBound"
+      case "assignment" => return "error.semantic.nullableAssignment"
+      case "catchType" => return "error.semantic.nullableCatchType"
+      case "synchronized" => return "error.semantic.nullableSynchronizedLock"
+      case _ => return "error.semantic.nullableMemberAccess"
     }
   }
 
@@ -667,9 +667,9 @@ final class OnionSemanticMessages conforms SemanticMessageText {
 
   static def isBoxingSupertype(name: String?): Boolean {
     if name == null { return false }
-    select name as String {
-      case "java.lang.Object", "java.lang.Number", "java.lang.Comparable", "java.io.Serializable", "java.lang.constant.Constable": return true
-      else: return false
+    name as String match {
+      case "java.lang.Object" | "java.lang.Number" | "java.lang.Comparable" | "java.io.Serializable" | "java.lang.constant.Constable" => return true
+      case _ => return false
     }
   }
 
@@ -752,51 +752,51 @@ final class OnionSemanticMessages conforms SemanticMessageText {
 
   /** Other languages' names for a `List` pipeline method, mapped to Onion's; null for any other name. */
   static def foreignCollectionName(name: String): String? {
-    select name {
-      case "sortBy": return "sortedBy"
-      case "sortByDescending": return "sortedByDescending"
-      case "forall": return "all"
-      case "joinToString": return "join"
-      case "foldLeft": return "fold"
-      case "inject": return "fold"
-      case "sumOf": return "sumBy"
-      case "unique": return "distinct"
-      case "nonEmpty": return "isNotEmpty"
-      case "each": return "forEach"
-      case "collect": return "map"
-      case "firstOrNull": return "first"
-      case "lastOrNull": return "last"
-      case "zipWithIndex": return "withIndex"
-      case "indexed": return "withIndex"
-      else: return null
+    name match {
+      case "sortBy" => return "sortedBy"
+      case "sortByDescending" => return "sortedByDescending"
+      case "forall" => return "all"
+      case "joinToString" => return "join"
+      case "foldLeft" => return "fold"
+      case "inject" => return "fold"
+      case "sumOf" => return "sumBy"
+      case "unique" => return "distinct"
+      case "nonEmpty" => return "isNotEmpty"
+      case "each" => return "forEach"
+      case "collect" => return "map"
+      case "firstOrNull" => return "first"
+      case "lastOrNull" => return "last"
+      case "zipWithIndex" => return "withIndex"
+      case "indexed" => return "withIndex"
+      case _ => return null
     }
   }
 
   /** Other languages' names for a String operation, mapped to Onion's; null for any other name. */
   static def foreignStringName(name: String): String? {
-    select name {
-      case "reversed": return "reverse"
-      case "format": return "formatted"
-      case "padStart": return "padLeft"
-      case "padEnd": return "padRight"
-      case "toUpper": return "upper"
-      case "splitWhitespace": return "words"
-      case "trimStart": return "stripLeading"
-      case "trimEnd": return "stripTrailing"
-      case "splitlines": return "lines"
-      case "len": return "length"
-      case "find": return "indexOf"
-      case "includes": return "contains"
-      case "title": return "capitalizeWords"
-      else: return null
+    name match {
+      case "reversed" => return "reverse"
+      case "format" => return "formatted"
+      case "padStart" => return "padLeft"
+      case "padEnd" => return "padRight"
+      case "toUpper" => return "upper"
+      case "splitWhitespace" => return "words"
+      case "trimStart" => return "stripLeading"
+      case "trimEnd" => return "stripTrailing"
+      case "splitlines" => return "lines"
+      case "len" => return "length"
+      case "find" => return "indexOf"
+      case "includes" => return "contains"
+      case "title" => return "capitalizeWords"
+      case _ => return null
     }
   }
 
   /** Other languages' names for a finished process's exit code; `Proc.Result` calls it `status`. */
   static def isForeignExitCodeName(name: String): Boolean {
-    select name {
-      case "exitCode", "exitValue", "returncode", "returnCode", "exitStatus", "exitstatus": return true
-      else: return false
+    name match {
+      case "exitCode" | "exitValue" | "returncode" | "returnCode" | "exitStatus" | "exitstatus" => return true
+      case _ => return false
     }
   }
 
@@ -807,20 +807,20 @@ final class OnionSemanticMessages conforms SemanticMessageText {
     if !isClassType(t) { return null }
     val owner = rawName(classType(t as Object))
     if owner == "onion.Concurrent" + DOLLAR + "Channel" {
-      select name {
-        case "take": return "receive"
-        case "poll": return "receiveTimeout"
-        case "put": return "send"
-        case "offer": return "trySend"
-        else: return null
+      name match {
+        case "take" => return "receive"
+        case "poll" => return "receiveTimeout"
+        case "put" => return "send"
+        case "offer" => return "trySend"
+        case _ => return null
       }
     }
     if owner == "onion.Concurrent" + DOLLAR + "Pool" {
-      select name {
-        case "shutdown": return "close"
-        case "shutdownNow": return "close"
-        case "execute": return "submit"
-        else: return null
+      name match {
+        case "shutdown" => return "close"
+        case "shutdownNow" => return "close"
+        case "execute" => return "submit"
+        case _ => return null
       }
     }
     return null
@@ -1057,10 +1057,10 @@ final class OnionSemanticMessages conforms SemanticMessageText {
   }
 
   static def isNumericElement(name: String): Boolean {
-    select name {
-      case "int", "long", "double", "float", "java.lang.Integer", "java.lang.Long", "java.lang.Double", "java.lang.Float",
-           "java.math.BigInteger", "java.math.BigDecimal": return true
-      else: return false
+    name match {
+      case "int" | "long" | "double" | "float" | "java.lang.Integer" | "java.lang.Long" | "java.lang.Double" | "java.lang.Float" |
+           "java.math.BigInteger" | "java.math.BigDecimal" => return true
+      case _ => return false
     }
   }
 
@@ -1113,14 +1113,14 @@ final class OnionSemanticMessages conforms SemanticMessageText {
   }
 
   static def primitiveRank(name: String): Int {
-    select name {
-      case "byte": return 0
-      case "short": return 1
-      case "int": return 2
-      case "long": return 3
-      case "float": return 4
-      case "double": return 5
-      else: return -1
+    name match {
+      case "byte" => return 0
+      case "short" => return 1
+      case "int" => return 2
+      case "long" => return 3
+      case "float" => return 4
+      case "double" => return 5
+      case _ => return -1
     }
   }
 
@@ -1400,22 +1400,22 @@ final class OnionSemanticMessages conforms SemanticMessageText {
   }
 
   /** `Long` for `toLong` and `longValue`: the type a Kotlin or Java conversion names. */
-  static def conversionTarget(name: String): String? = select name {
-    case "toByte": "Byte"
-    case "toShort": "Short"
-    case "toInt", "toInteger": "Int"
-    case "toLong": "Long"
-    case "toFloat": "Float"
-    case "toDouble": "Double"
-    case "toChar": "Char"
-    else: null
+  static def conversionTarget(name: String): String? = name match {
+    case "toByte" => "Byte"
+    case "toShort" => "Short"
+    case "toInt" | "toInteger" => "Int"
+    case "toLong" => "Long"
+    case "toFloat" => "Float"
+    case "toDouble" => "Double"
+    case "toChar" => "Char"
+    case _ => null
   }
 
-  static def isNumber(tp: TypedAST.Type): Boolean = select tp.name() {
-    case "byte", "short", "int", "long", "float", "double", "char": true
-    case "java.lang.Byte", "java.lang.Short", "java.lang.Integer", "java.lang.Long": true
-    case "java.lang.Float", "java.lang.Double", "java.lang.Character": true
-    else: false
+  static def isNumber(tp: TypedAST.Type): Boolean = tp.name() match {
+    case "byte" | "short" | "int" | "long" | "float" | "double" | "char" => true
+    case "java.lang.Byte" | "java.lang.Short" | "java.lang.Integer" | "java.lang.Long" => true
+    case "java.lang.Float" | "java.lang.Double" | "java.lang.Character" => true
+    case _ => false
   }
 
   // ---- CONSTRUCTOR_NOT_FOUND ----
@@ -1704,7 +1704,7 @@ final class OnionSemanticMessages conforms SemanticMessageText {
     } else if doBindErrorType {
       hint = message("suggestion.doBindErrorType")
     } else if voidInitializer != null {
-      // An `if`/`select` is not a call, so the hint must not send the reader looking for one (#3544).
+      // An `if`/`match` is not a call, so the hint must not send the reader looking for one (#3544).
       hint = format1(message(if voidInitializer.isCall() { "suggestion.voidInitializer" } else { "suggestion.voidInitializerExpression" }), voidInitializer.name())
     } else if primitiveTypeArgumentNull {
       hint = format1(message("suggestion.primitiveTypeArgumentNull"), typeName(expected))
@@ -1745,78 +1745,78 @@ public:
 
   def render(error: SemanticError, items: Object[]): String {
     val name = error.name()
-    select name {
-      case "VARIABLE_NOT_FOUND":
+    name match {
+      case "VARIABLE_NOT_FOUND" =>
         return variableNotFound(items)
-      case "CURRENT_INSTANCE_NOT_AVAILABLE":
+      case "CURRENT_INSTANCE_NOT_AVAILABLE" =>
         // `super` inside an `extension` method: name the real reason (#2688).
         if items.length > 0 && isTrue(items[0]) { return message("error.semantic.superInExtension") }
-      case "DO_STEP_NOT_MONAD":
+      case "DO_STEP_NOT_MONAD" =>
         if items.length > 1 && (items[1] === SemanticErrorReporter::DoStatementVoidHint) {
           return appendSuggestion(format1(message("error.semantic.doStatementVoid"), typeName(items[0])), message("suggestion.doStatementVoid"))
         }
         return format1(message("error.semantic.doBindValue"), typeName(items[0]))
-      case "FIELD_NOT_FOUND":
+      case "FIELD_NOT_FOUND" =>
         return fieldNotFound(items)
-      case "LABEL_NOT_FOUND":
+      case "LABEL_NOT_FOUND" =>
         return withCandidates("error.semantic.labelNotFound", items)
-      case "CLASS_NOT_FOUND":
+      case "CLASS_NOT_FOUND" =>
         return classNotFound(items)
-      case "UNKNOWN_PARAMETER_NAME":
+      case "UNKNOWN_PARAMETER_NAME" =>
         return withCandidates("error.semantic.unknownParameterName", items)
-      case "OVERRIDE_TARGET_NOT_FOUND":
+      case "OVERRIDE_TARGET_NOT_FOUND" =>
         return overrideTargetNotFound(items)
-      case "UNIMPLEMENTED_ABSTRACT_METHOD":
+      case "UNIMPLEMENTED_ABSTRACT_METHOD" =>
         // The class has the method with a primitive where the contract has its boxed class,
         // or the reverse: name both spellings (#2922).
         if items.length > 4 {
           val base = format(message("error.semantic.unimplementedAbstractMethod"), [str(items[0]), str(items[1]), str(items[2])])
           return appendSuggestion(base, format(message("error.suggestion.boxedParameterNotBridged"), [str(items[3]), str(items[4])]))
         }
-      case "AMBIGUOUS_CONSTRUCTOR":
+      case "AMBIGUOUS_CONSTRUCTOR" =>
         return ambiguousConstructor(items)
-      case "NON_EXHAUSTIVE_PATTERN_MATCH":
+      case "NON_EXHAUSTIVE_PATTERN_MATCH" =>
         return nonExhaustivePatternMatch(items)
-      case "MISSING_RETURN":
+      case "MISSING_RETURN" =>
         return missingReturn(items)
-      case "CANNOT_RETURN_VALUE":
+      case "CANNOT_RETURN_VALUE" =>
         val hint: String? = if items.length > 0 && isJavaLangVoidClass(items[0]) { message("suggestion.voidClassReturnType") } else { null }
         return appendSuggestion(message("error.semantic.cannotReturnValue"), hint)
-      case "LVALUE_REQUIRED":
+      case "LVALUE_REQUIRED" =>
         return lvalueRequired(items)
-      case "NULLABLE_MEMBER_ACCESS":
+      case "NULLABLE_MEMBER_ACCESS" =>
         return nullableMemberAccess(items)
-      case "METHOD_NOT_ACCESSIBLE":
+      case "METHOD_NOT_ACCESSIBLE" =>
         val baseMessage = format(message("error.semantic.methodNotAccessible"),
           [objectTypeName(items[0]), str(items[1]), typeNames(typeArray(items[2])), classTypeName(items[3])])
         return appendSuggestion(baseMessage, message(privateAccessHintKey(items[0])))
-      case "FIELD_NOT_ACCESSIBLE":
+      case "FIELD_NOT_ACCESSIBLE" =>
         val baseMessage = format(message("error.semantic.fieldNotAccessible"), [classTypeName(items[0]), str(items[1]), classTypeName(items[2])])
         return appendSuggestion(baseMessage, message(privateAccessHintKey(items[0])))
-      case "DUPLICATE_METHOD":
+      case "DUPLICATE_METHOD" =>
         val text = duplicateRecordMethod(items)
         if text != null { return text as String }
-      case "DUPLICATE_GENERATED_METHOD":
+      case "DUPLICATE_GENERATED_METHOD" =>
         if items.length > 3 {
           val clash = if items[3] is SemanticErrorReporter.GeneratedMethodClashesComponent { items[3] as SemanticErrorReporter.GeneratedMethodClashesComponent } else { null }
           if clash != null {
             return format(message("error.semantic.generatedMethodClashesComponent"), [typeName(items[0]), str(items[1]), typeName(clash.componentType())])
           }
         }
-      case "CONTRACT_MISPLACED":
+      case "CONTRACT_MISPLACED" =>
         if items.length > 0 && same(items[0], "Lambda") { return oldInLambda(items) }
-      case "CONTRACT_FIELD_NOT_VALUE":
+      case "CONTRACT_FIELD_NOT_VALUE" =>
         // E0110's second form (#2599): a contract field written through another object.
         if items.length > 2 && same(items[2], "write") {
           return format(message("error.semantic.contractFieldWrittenOutside"), [str(items[0]), str(items[1])])
         }
-      case "METHOD_NOT_FOUND":
+      case "METHOD_NOT_FOUND" =>
         return methodNotFound(items)
-      case "CONSTRUCTOR_NOT_FOUND":
+      case "CONSTRUCTOR_NOT_FOUND" =>
         return constructorNotFound(items)
-      case "AMBIGUOUS_METHOD":
+      case "AMBIGUOUS_METHOD" =>
         return ambiguousMethod(items)
-      case "INCOMPATIBLE_TYPE":
+      case "INCOMPATIBLE_TYPE" =>
         return incompatibleType(items)
     }
     // `xs.sort { x -> key }`: a comparator takes two elements, so the key wants `sortedBy`.

@@ -97,7 +97,7 @@ argument              ::= id ':' type
 return_type           ::= 'Void' | type
 
 block_element         ::= block
-                       | if_expr | select_expr | while_expr | for_expr | foreach_expr
+                       | if_expr | while_expr | for_expr | foreach_expr
                        | try_expr | synchronized_expr
                        | break_expr | continue_expr | return_expr | throw_expr
                        | local_var_decl
@@ -105,7 +105,13 @@ block_element         ::= block
                        | expr_element
 
 if_expr               ::= 'if' term block ['else' block]
-select_expr           ::= 'select' term '{' ('case' term (',' term)* ':' block_elements)* ['else' ':' block_elements] '}'
+match_expr            ::= logical_or ('match' '{' match_case+ '}')+                 (* the value first; 'match' is an ordinary name elsewhere *)
+match_case            ::= 'case' pattern ('|' pattern)* ['if' term] '=>' block_elements
+pattern               ::= '_' [':' type]
+                       | id [':' type]                                              (* a small-letter id binds; `quoted` or capitalised compares *)
+                       | fqcn_or_id '(' [pattern (',' pattern)*] ')'                (* a record's components *)
+                       | regex_literal ['(' id (',' id)* ')']
+                       | term                                                       (* compared with ==; parenthesize a '|' *)
 while_expr            ::= 'while' term block
 for_expr              ::= 'for' (local_var_decl | expr_element | ';') [term] ';' [term] block
 foreach_expr          ::= 'foreach' (argument | '(' id (',' id)+ ')') 'in' term block
@@ -119,7 +125,7 @@ expr_element          ::= term eos
 block_elements        ::= (block_element [';'])+   (* the ';' only right after a '}' *)
 
 term                  ::= assignable
-assignable            ::= logical_or [assign_op assignable]
+assignable            ::= (logical_or | match_expr) [assign_op assignable]
 assign_op             ::= '=' | '+=' | '-=' | '*=' | '/=' | '%='
 
 expression            ::= ... (see parser for full precedence table)
@@ -143,7 +149,7 @@ primary               ::= id
    (write such a lambda in the parenthesized form). With no parameters the
    arrow may be omitted (`f { body }`), except in a condition position -- the
    condition of if/while/do-while, the collection of foreach, the scrutinee of
-   select, the for header -- where a bare '{' is the statement block; there
+   match, the for header -- where a bare '{' is the statement block; there
    only the arrow form is a lambda (`if xs.any { x -> x > 0 } { ... }`), and a
    parenthesized call restores the arrow-less form. */
 lambda                ::= '(' [lambda_param (',' lambda_param)*] ')' '->' (block | term)

@@ -154,8 +154,8 @@ val o = do[Option] { a <- Option::some(1); ret(a); yield a }
 """, """val f: ((Int) -> Option[Int]) -> Option[Int] =
   (ret) -> do[Option] { a <- Option::some(1); ret(a); yield a + 1 }
 """, """record Box(v: (Int) -> Option[Int])
-def g(b: Box): Option[Int] = select b {
-  case Box(ret): do[Option] { a <- Option::some(1); ret(a); yield a }
+def g(b: Box): Option[Int] = b match {
+  case Box(ret) => do[Option] { a <- Option::some(1); ret(a); yield a }
 }
 """]
       foreach source in sources {
@@ -906,6 +906,54 @@ public:
       assert(text.contains("val h: (() -> String)? = null"))
       assert(text.contains("List[Int -> Int -> Int]"))
       assert(!text.contains("Function1["))
+    }
+    test("`select` becomes `match`: patterns, guards, `else` and the code in a string") {
+      val file = script("""// select x { case 1: y } stays as it is in a comment
+val limit = 3
+def f(o: Object): String = select o {
+  case s is String when s.length > 1: s
+  case 1, limit: "small"
+  else:
+    select (if true { 1 } else { 2 }) { case (1 | 2), 4 | 1: "a"; else: "#""" + """{select 1 { case 1: "b"; else: "c" }}" }
+}
+println(f("ab") + f(3) + f(9))
+""")
+      val result = migrate(file.getParent(), [file.toString()])
+      assert(result.exitCode() == 0, result.stdout() + result.stderr())
+      assert(result.stdout().contains("old.on:3:28: select -> match"), result.stdout())
+      assertEquals(read(file), """// select x { case 1: y } stays as it is in a comment
+val limit = 3
+def f(o: Object): String = o match {
+  case s: String if s.length > 1 => s
+  case 1 | `limit` => "small"
+  case _ =>
+    (if true { 1 } else { 2 }) match { case (1 | 2) | (4 | 1) => "a"; case _ => "#""" + """{1 match { case 1 => "b"; case _ => "c" }}" }
+}
+println(f("ab") + f(3) + f(9))
+""")
+      assertEquals(migrate(file.getParent(), [file.toString()]).stdout().trim(), "1 file(s) already up to date")
+    }
+    test("`--check` reports a `select` without writing, and the other rules still see the file") {
+      val source = """class A {
+  var n: Int
+public:
+  def this { n = 1 }
+  def f(): Int = select self.n { case 1: 2; else: 3 }
+}
+"""
+      val file = script(source)
+      val checked = migrate(file.getParent(), ["--check", file.toString()])
+      assert(checked.exitCode() == 1, checked.stdout() + checked.stderr())
+      assertEquals(read(file), source)
+      assert(checked.stdout().contains("1 file(s) would be migrated"), checked.stdout())
+      assertEquals(migrate(file.getParent(), [file.toString()]).exitCode(), 0)
+      assert(read(file).contains("def f(): Int = this.n match { case 1 => 2; case _ => 3 }"), read(file))
+    }
+    test("a method or variable named `select` is left alone") {
+      val source = "def select(n: Int): Int = n\nval xs = [1].map { x -> select(x) }\nprintln(xs)\n"
+      val file = script(source)
+      assertEquals(migrate(file.getParent(), [file.toString()]).exitCode(), 0)
+      assertEquals(read(file), source)
     }
     test("a string that mentions FunctionN[...] is left alone (#3319)") {
       val file = script("""println("Function1[Int, Int]")

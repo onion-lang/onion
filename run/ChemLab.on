@@ -1,7 +1,7 @@
 // ChemLab.on — Periodic table explorer, compound analyzer, and reaction calculator
 // Exercises: homogeneous enums with methods, records with methods, class hierarchy,
 // collection pipelines (map/filter/groupBy/sortedBy/reduce/find/partition),
-// select/pattern matching, string interpolation, closures, foreach (map k,v),
+// match/pattern matching, string interpolation, closures, foreach (map k,v),
 // nullable checks, statistics, while loops, extension methods.
 
 import {
@@ -14,26 +14,26 @@ enum ElemCategory {
   ALKALI_METAL, ALKALINE_EARTH, TRANSITION_METAL, POST_TRANSITION,
   METALLOID, NONMETAL, NOBLE_GAS, HALOGEN, LANTHANIDE, ACTINIDE
 public:
-  def label(): String = select this {
-    case ElemCategory::ALKALI_METAL:     "Alkali Metal"
-    case ElemCategory::ALKALINE_EARTH:   "Alkaline Earth"
-    case ElemCategory::TRANSITION_METAL: "Transition Metal"
-    case ElemCategory::POST_TRANSITION:  "Post-transition Metal"
-    case ElemCategory::METALLOID:        "Metalloid"
-    case ElemCategory::NONMETAL:         "Nonmetal"
-    case ElemCategory::NOBLE_GAS:        "Noble Gas"
-    case ElemCategory::HALOGEN:          "Halogen"
-    case ElemCategory::LANTHANIDE:       "Lanthanide"
-    case ElemCategory::ACTINIDE:         "Actinide"
+  def label(): String = this match {
+    case ElemCategory::ALKALI_METAL => "Alkali Metal"
+    case ElemCategory::ALKALINE_EARTH => "Alkaline Earth"
+    case ElemCategory::TRANSITION_METAL => "Transition Metal"
+    case ElemCategory::POST_TRANSITION => "Post-transition Metal"
+    case ElemCategory::METALLOID => "Metalloid"
+    case ElemCategory::NONMETAL => "Nonmetal"
+    case ElemCategory::NOBLE_GAS => "Noble Gas"
+    case ElemCategory::HALOGEN => "Halogen"
+    case ElemCategory::LANTHANIDE => "Lanthanide"
+    case ElemCategory::ACTINIDE => "Actinide"
   }
-  def isMetal(): Boolean = select this {
-    case ElemCategory::ALKALI_METAL:     true
-    case ElemCategory::ALKALINE_EARTH:   true
-    case ElemCategory::TRANSITION_METAL: true
-    case ElemCategory::POST_TRANSITION:  true
-    case ElemCategory::LANTHANIDE:       true
-    case ElemCategory::ACTINIDE:         true
-    else:                                false
+  def isMetal(): Boolean = this match {
+    case ElemCategory::ALKALI_METAL => true
+    case ElemCategory::ALKALINE_EARTH => true
+    case ElemCategory::TRANSITION_METAL => true
+    case ElemCategory::POST_TRANSITION => true
+    case ElemCategory::LANTHANIDE => true
+    case ElemCategory::ACTINIDE => true
+    case _ => false
   }
 }
 

@@ -2,7 +2,7 @@
 // Exercises: from re"..." record parsing, do[List] comprehensions,
 // |> pipeline, extension methods on Int/Double, ADT enums, records with methods,
 // collection pipelines (sortedBy/filter/map/fold/partition/find/any),
-// nullable types, select/type-pattern matching, string interpolation,
+// nullable types, match/type-pattern matching, string interpolation,
 // foreach (k,v) on Map, closures.
 
 // ─── primitive helpers ───────────────────────────────────────────────────────
@@ -30,12 +30,12 @@ extension Double {
 enum IncomeBracket {
   Low, Middle, High, VeryHigh
 public:
-  def label(): String = select this {
-    case IncomeBracket::Low:      "Low (<30k)"
-    case IncomeBracket::Middle:   "Middle (30k-80k)"
-    case IncomeBracket::High:     "High (80k-150k)"
-    case IncomeBracket::VeryHigh: "Very High (>150k)"
-    else: "Unknown"
+  def label(): String = this match {
+    case IncomeBracket::Low => "Low (<30k)"
+    case IncomeBracket::Middle => "Middle (30k-80k)"
+    case IncomeBracket::High => "High (80k-150k)"
+    case IncomeBracket::VeryHigh => "Very High (>150k)"
+    case _ => "Unknown"
   }
 }
 
@@ -47,17 +47,17 @@ enum AgeGroup {
   case MiddleAged(age: Int)
   case Senior(age: Int)
 public:
-  def label(): String = select this {
-    case c is Child:      "Child (#{c.age()})"
-    case y is YoungAdult: "Young Adult (#{y.age()})"
-    case m is MiddleAged: "Middle-Aged (#{m.age()})"
-    case s is Senior:     "Senior (#{s.age()})"
+  def label(): String = this match {
+    case c: Child => "Child (#{c.age()})"
+    case y: YoungAdult => "Young Adult (#{y.age()})"
+    case m: MiddleAged => "Middle-Aged (#{m.age()})"
+    case s: Senior => "Senior (#{s.age()})"
   }
-  static def of(age: Int): AgeGroup = select 0 {
-    case 0 when age < 18:  new Child(age)
-    case 0 when age < 35:  new YoungAdult(age)
-    case 0 when age < 60:  new MiddleAged(age)
-    else:                  new Senior(age)
+  static def of(age: Int): AgeGroup = 0 match {
+    case 0 if age < 18 => new Child(age)
+    case 0 if age < 35 => new YoungAdult(age)
+    case 0 if age < 60 => new MiddleAged(age)
+    case _ => new Senior(age)
   }
 }
 
@@ -81,11 +81,11 @@ def example_3(): Boolean
 record PersonExt(p: Person) {
 public:
   def ageGroup(): AgeGroup = AgeGroup::of(p.age())
-  def bracket(): IncomeBracket = select 0 {
-    case 0 when p.income() < 30000:  IncomeBracket::Low
-    case 0 when p.income() < 80000:  IncomeBracket::Middle
-    case 0 when p.income() < 150000: IncomeBracket::High
-    else:                            IncomeBracket::VeryHigh
+  def bracket(): IncomeBracket = 0 match {
+    case 0 if p.income() < 30000 => IncomeBracket::Low
+    case 0 if p.income() < 80000 => IncomeBracket::Middle
+    case 0 if p.income() < 150000 => IncomeBracket::High
+    case _ => IncomeBracket::VeryHigh
   }
   def summary(): String =
     "#{p.name()} age=#{p.age()} city=#{p.city()} occ=#{p.occupation()} income=#{p.income()}"
@@ -216,12 +216,12 @@ public:
     counts.put("VeryHigh", 0)
     foreach r: Object in records {
       val ext = new PersonExt(r as Person)
-      val label = select ext.bracket() {
-        case IncomeBracket::Low:      "Low"
-        case IncomeBracket::Middle:   "Middle"
-        case IncomeBracket::High:     "High"
-        case IncomeBracket::VeryHigh: "VeryHigh"
-        else: "Low"
+      val label = ext.bracket() match {
+        case IncomeBracket::Low => "Low"
+        case IncomeBracket::Middle => "Middle"
+        case IncomeBracket::High => "High"
+        case IncomeBracket::VeryHigh => "VeryHigh"
+        case _ => "Low"
       }
       counts.put(label, (counts.get(label) as Int) + 1)
     }
@@ -232,11 +232,11 @@ public:
     val counts: Map[String, Int] = [:]
     foreach r: Object in records {
       val p = r as Person
-      val key = select AgeGroup::of(p.age()) {
-        case g is Child:      "Child"
-        case g is YoungAdult: "YoungAdult"
-        case g is MiddleAged: "MiddleAged"
-        case g is Senior:     "Senior"
+      val key = AgeGroup::of(p.age()) match {
+        case g: Child => "Child"
+        case g: YoungAdult => "YoungAdult"
+        case g: MiddleAged => "MiddleAged"
+        case g: Senior => "Senior"
       }
       val prev: Int? = counts.get(key) as Int?
       counts.put(key, if prev != null { prev + 1 } else { 1 })
@@ -354,12 +354,12 @@ val bracketOrder: List[Object] = ["Low", "Middle", "High", "VeryHigh"]
 foreach key: Object in bracketOrder {
   val k = key as String
   val cnt: Int? = brackets.get(k) as Int?
-  val label = select k {
-    case "Low":      IncomeBracket::Low.label()
-    case "Middle":   IncomeBracket::Middle.label()
-    case "High":     IncomeBracket::High.label()
-    case "VeryHigh": IncomeBracket::VeryHigh.label()
-    else: k
+  val label = k match {
+    case "Low" => IncomeBracket::Low.label()
+    case "Middle" => IncomeBracket::Middle.label()
+    case "High" => IncomeBracket::High.label()
+    case "VeryHigh" => IncomeBracket::VeryHigh.label()
+    case _ => k
   }
   println("  #{label}: #{if cnt != null { cnt } else { 0 }}")
 }

@@ -2,7 +2,7 @@
 // Features: ADT enum (Transform), data-carrying enum (Category), records with methods,
 //   interface (Reportable), extension methods (String/Int), collection pipelines
 //   (filter/map/fold/sortedBy/groupBy/distinct/find/partition/any/count/zip),
-//   select + ADT type-pattern matching, nullable, closures, string interpolation,
+//   match + ADT type-pattern matching, nullable, closures, string interpolation,
 //   try/catch, recursion, foreach over ranges and map (k,v) entries, while loop.
 
 import {
@@ -53,37 +53,37 @@ enum Transform {
   case AddSuffix(suffix: String)
   case CollapseSpaces
 public:
-  def apply(s: String): String = select this {
-    case u is Upper:           s.toUpperCase()
-    case l is Lower:           s.toLowerCase()
-    case tr is TrimSpaces:     s.trim()
-    case t is Truncate:        if s.length() <= t.limit() { s } else { s.substring(0, t.limit()) + "…" }
-    case r is Repeat:          s.repeat(r.n())
-    case rv is Reverse:        new StringBuilder(s).reverse().toString()
-    case r is Replace:         s.replace(r.from(), r.to())
-    case p is AddPrefix:       p.prefix() + s
-    case sf is AddSuffix:      s + sf.suffix()
-    case cs is CollapseSpaces: Strings::splitRegex(s.trim(), "\\s+").fold("") { acc, w -> if (acc as String) == "" { w as String } else { (acc as String) + " " + (w as String) } } as String
+  def apply(s: String): String = this match {
+    case u: Upper => s.toUpperCase()
+    case l: Lower => s.toLowerCase()
+    case tr: TrimSpaces => s.trim()
+    case t: Truncate => if s.length() <= t.limit() { s } else { s.substring(0, t.limit()) + "…" }
+    case r: Repeat => s.repeat(r.n())
+    case rv: Reverse => new StringBuilder(s).reverse().toString()
+    case r: Replace => s.replace(r.from(), r.to())
+    case p: AddPrefix => p.prefix() + s
+    case sf: AddSuffix => s + sf.suffix()
+    case cs: CollapseSpaces => Strings::splitRegex(s.trim(), "\\s+").fold("") { acc, w -> if (acc as String) == "" { w as String } else { (acc as String) + " " + (w as String) } } as String
   }
-  def category(): Category = select this {
-    case u is Upper:           Category::CASE_OPS
-    case l is Lower:           Category::CASE_OPS
-    case tr is TrimSpaces:     Category::STRUCTURAL
-    case t is Truncate:        Category::STRUCTURAL
-    case cs is CollapseSpaces: Category::STRUCTURAL
-    else:                      Category::CONTENT
+  def category(): Category = this match {
+    case u: Upper => Category::CASE_OPS
+    case l: Lower => Category::CASE_OPS
+    case tr: TrimSpaces => Category::STRUCTURAL
+    case t: Truncate => Category::STRUCTURAL
+    case cs: CollapseSpaces => Category::STRUCTURAL
+    case _ => Category::CONTENT
   }
-  def label(): String = select this {
-    case u is Upper:           "Upper"
-    case l is Lower:           "Lower"
-    case tr is TrimSpaces:     "Trim"
-    case t is Truncate:        "Truncate(#{t.limit()})"
-    case r is Repeat:          "Repeat(#{r.n()})"
-    case rv is Reverse:        "Reverse"
-    case r is Replace:         "Replace('#{r.from()}','#{r.to()}')"
-    case p is AddPrefix:       "AddPrefix('#{p.prefix()}')"
-    case sf is AddSuffix:      "AddSuffix('#{sf.suffix()}')"
-    case cs is CollapseSpaces: "CollapseSpaces"
+  def label(): String = this match {
+    case u: Upper => "Upper"
+    case l: Lower => "Lower"
+    case tr: TrimSpaces => "Trim"
+    case t: Truncate => "Truncate(#{t.limit()})"
+    case r: Repeat => "Repeat(#{r.n()})"
+    case rv: Reverse => "Reverse"
+    case r: Replace => "Replace('#{r.from()}','#{r.to()}')"
+    case p: AddPrefix => "AddPrefix('#{p.prefix()}')"
+    case sf: AddSuffix => "AddSuffix('#{sf.suffix()}')"
+    case cs: CollapseSpaces => "CollapseSpaces"
   }
 }
 

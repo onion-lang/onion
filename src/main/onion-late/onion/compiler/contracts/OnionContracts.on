@@ -124,30 +124,30 @@ private:
 final class ExpressionText {
 public:
   static def of(e: AST.Expression): String {
-    select e {
-      case n is AST.Id: return n.name()
-      case n is AST.UnqualifiedFieldReference: return n.name()
-      case n is AST.IntegerLiteral: return "" + n.value()
-      case n is AST.CurrentInstance: return "this"
-      case n is AST.BooleanLiteral: return if n.value() { "true" } else { "false" }
-      case n is AST.StringLiteral: return "\"" + n.value() + "\""
-      case n is AST.Not: return "!" + wrap(n.term())
-      case n is AST.Negate: return "-" + wrap(n.term())
-      case n is AST.Indexing: return wrap(n.lhs()) + "[" + of(n.rhs()) + "]"
-      case n is AST.BinaryExpression: return wrap(n.lhs()) + " " + n.symbol() + " " + wrap(n.rhs())
-      case n is AST.UnqualifiedMethodCall: return n.name() + arguments(n.argsList())
-      case n is AST.NullLiteral: return "null"
-      case n is AST.MethodCall:
+    e match {
+      case n: AST.Id => return n.name()
+      case n: AST.UnqualifiedFieldReference => return n.name()
+      case n: AST.IntegerLiteral => return "" + n.value()
+      case n: AST.CurrentInstance => return "this"
+      case n: AST.BooleanLiteral => return if n.value() { "true" } else { "false" }
+      case n: AST.StringLiteral => return "\"" + n.value() + "\""
+      case n: AST.Not => return "!" + wrap(n.term())
+      case n: AST.Negate => return "-" + wrap(n.term())
+      case n: AST.Indexing => return wrap(n.lhs()) + "[" + of(n.rhs()) + "]"
+      case n: AST.BinaryExpression => return wrap(n.lhs()) + " " + n.symbol() + " " + wrap(n.rhs())
+      case n: AST.UnqualifiedMethodCall => return n.name() + arguments(n.argsList())
+      case n: AST.NullLiteral => return "null"
+      case n: AST.MethodCall =>
         if !n.typeArgsList().isEmpty() { return "..." }
         return (if n.target() == null { "" } else { wrap(n.target()) + "." }) + n.name() + arguments(n.argsList())
-      case n is AST.StaticMethodCall:
+      case n: AST.StaticMethodCall =>
         if !n.typeArgsList().isEmpty() || n.typeRef() == null { return "..." }
         val desc: Object = n.typeRef().desc()
         if !(desc is AST.ReferenceType) { return "..." }
         return (desc as AST.ReferenceType).name() + "::" + n.name() + arguments(n.argsList())
-      case n is AST.MemberSelection:
+      case n: AST.MemberSelection =>
         return (if n.target() == null { "" } else { of(n.target()) + "." }) + n.name()
-      else:
+      case _ =>
         return "..."
     }
   }
@@ -575,31 +575,31 @@ private:
 
   /** A post-state condition: `old(e)` reads `pre`, everything else reads `post`; 0 when not understood. */
   def condPost(e: AST.Expression, pre: ProverEnv, post: ProverEnv): Int {
-    select e {
-      case n is AST.LogicalAnd:
+    e match {
+      case n: AST.LogicalAnd =>
         val a = condPost(n.lhs(), pre, post)
         if a == 0 { return 0 }
         val b = condPost(n.rhs(), pre, post)
         return if b == 0 { 0 } else { bb.conj(a, b) }
-      case n is AST.LogicalOr:
+      case n: AST.LogicalOr =>
         val a = condPost(n.lhs(), pre, post)
         if a == 0 { return 0 }
         val b = condPost(n.rhs(), pre, post)
         return if b == 0 { 0 } else { bb.disj(a, b) }
-      case n is AST.Not:
+      case n: AST.Not =>
         return -condPost(n.term(), pre, post)
-      case n is AST.UnqualifiedMethodCall:
+      case n: AST.UnqualifiedMethodCall =>
         // `old(c)` of a whole condition: c read entirely at entry
         if n.name() == "old" && n.argsList().size() == 1 { return cond(n.argsList().get(0), pre) }
         return 0
-      case n is AST.BinaryExpression:
+      case n: AST.BinaryExpression =>
         if !isCmp(n) { return 0 }
         val a = exprPost(n.lhs(), pre, post)
         if a == null { return 0 }
         val b = exprPost(n.rhs(), pre, post)
         if b == null { return 0 }
         return compare(n, a as Int[], b as Int[])
-      else:
+      case _ =>
         return 0
     }
   }
@@ -692,38 +692,38 @@ private:
   }
 
   def step(el: AST.BlockElement, env: ProverEnv, last: Boolean): ProverEnv? {
-    select el {
+    el match {
       // A local of Int type: a fresh name bound to the symbolic value. A name that is already a
       // field or parameter would shadow it, which the encoding does not track, so it is refused.
-      case n is AST.LocalVariableDeclaration:
+      case n: AST.LocalVariableDeclaration =>
         if n.init() == null || !(n.typeRef() == null || isInt(n.typeRef())) { return null }
         if env.has(n.name()) { return null }
         val w = expr(n.init(), env)
         return if w == null { null } else { env.bind(n.name(), w as Int[]) }
       // A `return` as the last statement ends the body; the value must be one the encoder models.
-      case n is AST.ReturnExpression:
+      case n: AST.ReturnExpression =>
         if !last { return null }
         if n.result() == null { return env }
         val w = expr(n.result(), env)
         if w == null { return null }
         returned = w
         return env
-      case n is AST.Assignment:
+      case n: AST.Assignment =>
         val target = name(n.lhs())
         if target == null || !env.has(target as String) { return null }
         val w = expr(n.rhs(), env)
         return if w == null { null } else { env.bind(target as String, w as Int[]) }
-      case n is AST.AdditionAssignment:
+      case n: AST.AdditionAssignment =>
         return update(n.lhs(), env, 0, n.rhs())
-      case n is AST.SubtractionAssignment:
+      case n: AST.SubtractionAssignment =>
         return update(n.lhs(), env, 1, n.rhs())
-      case n is AST.MultiplicationAssignment:
+      case n: AST.MultiplicationAssignment =>
         return update(n.lhs(), env, 2, n.rhs())
-      case n is AST.PostIncrement:
+      case n: AST.PostIncrement =>
         return update(n.term(), env, 0, new AST.IntegerLiteral(null, 1, false))
-      case n is AST.PostDecrement:
+      case n: AST.PostDecrement =>
         return update(n.term(), env, 1, new AST.IntegerLiteral(null, 1, false))
-      case n is AST.IfExpression:
+      case n: AST.IfExpression =>
         val cl = cond(n.condition(), env)
         if cl == 0 { return null }
         val t = exec(n.thenBlock().elementsList(), env, false)
@@ -736,7 +736,7 @@ private:
         var merged = ProverEnv::empty()
         foreach k in env.names() { merged = merged.bind(k, bb.mux(cl, thenEnv.get(k), elseEnv.get(k))) }
         return merged
-      else:
+      case _ =>
         return null
     }
   }
@@ -884,29 +884,29 @@ private:
   }
 
   def cond(e: AST.Expression, env: ProverEnv): Int {
-    select e {
-      case n is AST.BooleanLiteral:
+    e match {
+      case n: AST.BooleanLiteral =>
         return if n.value() { bb.tru } else { bb.fls }
-      case n is AST.LogicalAnd:
+      case n: AST.LogicalAnd =>
         val a = cond(n.lhs(), env)
         if a == 0 { return 0 }
         val b = cond(n.rhs(), env)
         return if b == 0 { 0 } else { bb.conj(a, b) }
-      case n is AST.LogicalOr:
+      case n: AST.LogicalOr =>
         val a = cond(n.lhs(), env)
         if a == 0 { return 0 }
         val b = cond(n.rhs(), env)
         return if b == 0 { 0 } else { bb.disj(a, b) }
-      case n is AST.Not:
+      case n: AST.Not =>
         return -cond(n.term(), env)
-      case n is AST.BinaryExpression:
+      case n: AST.BinaryExpression =>
         if !isCmp(n) { return 0 }
         val a = expr(n.lhs(), env)
         if a == null { return 0 }
         val b = expr(n.rhs(), env)
         if b == null { return 0 }
         return compare(n, a as Int[], b as Int[])
-      else:
+      case _ =>
         return 0
     }
   }

@@ -143,8 +143,8 @@ final class OnionCalls {
     val argSlots = new Int[params.length]
     for var i: Int = 0; i < params.length; i++ {
       val param = params[i]
-      select param {
-        case d is TypedAST.DefaultArgument:
+      param match {
+        case d: TypedAST.DefaultArgument =>
           val method = d.method()
           val owner = method.affiliation()
           val called = shape(method, nameOf(owner))
@@ -166,7 +166,7 @@ final class OnionCalls {
             gen.invokeVirtual(called.owner(), called.asmMethod())
           }
           host.adapt(d.`type`(), expected[i])
-        else:
+        case _ =>
           push(param, expected[i])
       }
       argSlots[i] = keep(expected[i])

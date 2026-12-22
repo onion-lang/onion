@@ -1,6 +1,6 @@
 // PayrollReport.on — employee payroll report exercising ADT enums, interfaces,
 // class-method bodies, partition, zip, any/all/count, distinct, flatMap, recursive
-// projections, extension methods, map iteration, and exhaustive select patterns.
+// projections, extension methods, map iteration, and exhaustive match patterns.
 
 // --- Homogeneous enums (Java-backed) ---
 enum Department { ENG, SALES, HR, OPS }
@@ -30,10 +30,10 @@ public:
   def this(e: Employee) { this._emp = e }
   def emp(): Employee = _emp
 
-  def monthlyCost(): Int = select _emp.contract() {
-    case c is Permanent: c.monthlyBase()
-    case c is Hourly:   c.ratePerHour() * c.hoursPerMonth()
-    case c is Freelance: c.projectFee()
+  def monthlyCost(): Int = _emp.contract() match {
+    case c: Permanent => c.monthlyBase()
+    case c: Hourly => c.ratePerHour() * c.hoursPerMonth()
+    case c: Freelance => c.projectFee()
   }
 
   def annualCost(): Int = monthlyCost() * 12
@@ -72,10 +72,10 @@ def withRaises(base: Int, pct: Int, years: Int): Int {
 }
 
 // --- Helper: build a label for a contract type ---
-def contractLabel(ct: ContractType): String = select ct {
-  case p is Permanent: "permanent"
-  case h is Hourly:    "hourly"
-  case f is Freelance: "freelance"
+def contractLabel(ct: ContractType): String = ct match {
+  case p: Permanent => "permanent"
+  case h: Hourly => "hourly"
+  case f: Freelance => "freelance"
 }
 
 // ======================================================================
@@ -194,10 +194,10 @@ foreach label: Object in projections {
 IO::println("\n--- Contract Types ---")
 var permCount = 0; var hourlyCount = 0; var freelanceCount = 0
 foreach e: Object in employees {
-  select (e as Employee).contract() {
-    case perm is Permanent: permCount      = permCount + 1
-    case hour is Hourly:    hourlyCount    = hourlyCount + 1
-    case free is Freelance: freelanceCount = freelanceCount + 1
+  (e as Employee).contract() match {
+    case perm: Permanent => permCount      = permCount + 1
+    case hour: Hourly => hourlyCount    = hourlyCount + 1
+    case free: Freelance => freelanceCount = freelanceCount + 1
   }
 }
 IO::println("Permanent : " + permCount)

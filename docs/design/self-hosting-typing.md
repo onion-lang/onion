@@ -68,14 +68,14 @@ stands beside, so its caches (`append` by type, `String.concat`) last as long.
 |---|---|
 | Same class files, errors and warnings as the stand-in | the whole suite with `-Donion.standins=check`: no difference |
 
-## Typing: `select`
+## Typing: `match`
 
-- `select` with every kind of `case` (values, type patterns, record destructuring with nested
-  patterns, regex patterns, `when` guards), the exhaustiveness check (E0042) and bare enum
-  constants: `OnionSelectExpressions.on`. `ControlExpressionTyping` creates it through the
+- `match` with every kind of `case` (values, type patterns, record destructuring with nested
+  patterns, regex patterns, `if` guards), the exhaustiveness check (E0042) and bare enum
+  constants: `OnionMatchExpressions.on`. `ControlExpressionTyping` creates it through the
   Scala trait `SelectExpressions`; the Scala stand-in and the Scala facade are deleted.
 
-It has no Scala host of its own. Its second class, `SelectReach`, reaches the typing state
+It has no Scala host of its own. Its second class, `MatchReach`, reaches the typing state
 directly: the pattern nodes of the AST, scrutinee specialization, the guard's narrowing, the
 term builders a case becomes, and the error codes. It still shares `BodyHost` with the other
 expression parts.

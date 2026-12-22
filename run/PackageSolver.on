@@ -1,6 +1,6 @@
 // Package Version Solver: npm-style semantic version constraint resolution.
 // Exercises: records, sealed enum ADTs, generics, collection pipelines,
-// select/pattern matching, nullable types, recursion, string interpolation.
+// match/pattern matching, nullable types, recursion, string interpolation.
 
 record Version(major: Int, minor: Int, patch: Int) {
 public:
@@ -32,17 +32,17 @@ enum Constraint {
   case Compatible(baseline: Version)
   case Any
 public:
-  def isSatisfiedBy(v: Version): Boolean = select this {
-    case e is Exact: e.required().compareTo(v) == 0
-    case a is AtLeast: v.compareTo(a.minimum()) >= 0
-    case c is Compatible: v.isCompatibleWith(c.baseline())
-    case x is Any: true
+  def isSatisfiedBy(v: Version): Boolean = this match {
+    case e: Exact => e.required().compareTo(v) == 0
+    case a: AtLeast => v.compareTo(a.minimum()) >= 0
+    case c: Compatible => v.isCompatibleWith(c.baseline())
+    case x: Any => true
   }
-  def description(): String = select this {
-    case e is Exact: "=#{e.required().display()}"
-    case a is AtLeast: ">=#{a.minimum().display()}"
-    case c is Compatible: "^#{c.baseline().display()}"
-    case x is Any: "*"
+  def description(): String = this match {
+    case e: Exact => "=#{e.required().display()}"
+    case a: AtLeast => ">=#{a.minimum().display()}"
+    case c: Compatible => "^#{c.baseline().display()}"
+    case x: Any => "*"
   }
   static def parse(s: String): Constraint? {
     if s == "*" { return new Any() }
@@ -159,13 +159,13 @@ def makeConstraint(s: String): Constraint = (Constraint::parse(s) as Constraint)
 def makeDep(name: String, c: String): Dependency = new Dependency(name, makeConstraint(c))
 
 def printResult(r: SolveResult): void {
-  select r {
-    case ok is Resolved:
+  r match {
+    case ok: Resolved =>
       IO::println("Resolved #{ok.selected().size} packages:")
       foreach pv: PackageVersion in ok.selected() {
         IO::println("  #{pv.display()}")
       }
-    case err is Conflict:
+    case err: Conflict =>
       IO::println("Conflict: #{err.reason()}")
   }
 }

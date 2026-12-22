@@ -92,47 +92,47 @@ enum Shape {
   case Triangle(a: Point, b: Point, c: Point)
   case Polygon(vertices: List[Point])
 public:
-  def area(): Double = select this {
-    case c is Circle:   Math::PI * c.radius().sq()
-    case r is Rect:     r.width() * r.height()
-    case t is Triangle: {
+  def area(): Double = this match {
+    case c: Circle => Math::PI * c.radius().sq()
+    case r: Rect => r.width() * r.height()
+    case t: Triangle => {
       val ab = t.b().minus(t.a())
       val ac = t.c().minus(t.a())
       Math::abs(ab.cross(ac)) / 2.0
     }
-    case p is Polygon:  shoelaceArea(p.vertices())
+    case p: Polygon => shoelaceArea(p.vertices())
   }
 
-  def perimeter(): Double = select this {
-    case c is Circle:   2.0 * Math::PI * c.radius()
-    case r is Rect:     2.0 * (r.width() + r.height())
-    case t is Triangle: t.a().distTo(t.b()) + t.b().distTo(t.c()) + t.c().distTo(t.a())
-    case p is Polygon:  polygonPerimeter(p.vertices())
+  def perimeter(): Double = this match {
+    case c: Circle => 2.0 * Math::PI * c.radius()
+    case r: Rect => 2.0 * (r.width() + r.height())
+    case t: Triangle => t.a().distTo(t.b()) + t.b().distTo(t.c()) + t.c().distTo(t.a())
+    case p: Polygon => polygonPerimeter(p.vertices())
   }
 
-  def containsPoint(p: Point): Boolean = select this {
-    case c is Circle:   p.distTo(c.center()) <= c.radius() + EPS
-    case r is Rect: {
+  def containsPoint(p: Point): Boolean = this match {
+    case c: Circle => p.distTo(c.center()) <= c.radius() + EPS
+    case r: Rect => {
       val tl = r.topLeft()
       p.x() >= tl.x() - EPS && p.x() <= tl.x() + r.width() + EPS &&
       p.y() >= tl.y() - EPS && p.y() <= tl.y() + r.height() + EPS
     }
-    case t is Triangle: triangleContains(t.a(), t.b(), t.c(), p)
-    case p2 is Polygon: polygonContains(p2.vertices(), p)
+    case t: Triangle => triangleContains(t.a(), t.b(), t.c(), p)
+    case p2: Polygon => polygonContains(p2.vertices(), p)
   }
 
-  def name(): String = select this {
-    case _c is Circle:  "Circle"
-    case _r is Rect:    "Rect"
-    case _t is Triangle:"Triangle"
-    case _p is Polygon: "Polygon"
+  def name(): String = this match {
+    case _c: Circle => "Circle"
+    case _r: Rect => "Rect"
+    case _t: Triangle => "Triangle"
+    case _p: Polygon => "Polygon"
   }
 
-  def toStr(): String = select this {
-    case c is Circle:   "Circle(center=#{c.center().toStr()}, r=#{c.radius().fmt2()})"
-    case r is Rect:     "Rect(#{r.topLeft().toStr()}, #{r.width().fmt2()}x#{r.height().fmt2()})"
-    case t is Triangle: "Triangle(#{t.a().toStr()}, #{t.b().toStr()}, #{t.c().toStr()})"
-    case p is Polygon:  "Polygon(#{p.vertices().size} vertices)"
+  def toStr(): String = this match {
+    case c: Circle => "Circle(center=#{c.center().toStr()}, r=#{c.radius().fmt2()})"
+    case r: Rect => "Rect(#{r.topLeft().toStr()}, #{r.width().fmt2()}x#{r.height().fmt2()})"
+    case t: Triangle => "Triangle(#{t.a().toStr()}, #{t.b().toStr()}, #{t.c().toStr()})"
+    case p: Polygon => "Polygon(#{p.vertices().size} vertices)"
   }
 }
 

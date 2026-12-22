@@ -5,7 +5,7 @@
 // (Aquarium, MaintenanceLog) with encapsulated state; interface (Reportable);
 // generics; collection pipelines (filter/map/fold/groupBy/sortedBy/distinct/
 // find/count/any/partition); foreach over typed lists and map (k,v) entries;
-// nullable types; select/is exhaustive patterns; extension methods on Int and
+// nullable types; match/is exhaustive patterns; extension methods on Int and
 // Double; string interpolation; while; try/catch; closures.
 
 // ── Water type ADT ────────────────────────────────────────────────────────────
@@ -15,15 +15,15 @@ enum WaterType {
   case Saltwater
   case Brackish
 public:
-  def label(): String = select this {
-    case f is Freshwater: "Freshwater"
-    case s is Saltwater:  "Saltwater"
-    case b is Brackish:   "Brackish"
+  def label(): String = this match {
+    case f: Freshwater => "Freshwater"
+    case s: Saltwater => "Saltwater"
+    case b: Brackish => "Brackish"
   }
-  def salinityRange(): String = select this {
-    case f is Freshwater: "0 ppt"
-    case s is Saltwater:  "32–35 ppt"
-    case b is Brackish:   "0.5–30 ppt"
+  def salinityRange(): String = this match {
+    case f: Freshwater => "0 ppt"
+    case s: Saltwater => "32–35 ppt"
+    case b: Brackish => "0.5–30 ppt"
   }
   def compatibleWith(other: WaterType): Boolean =
     label() == other.label() || (this is Brackish) || (other is Brackish)
@@ -34,17 +34,17 @@ public:
 enum FeedingFreq {
   Once, TwiceDaily, AlternateDay, TwiceWeekly
 public:
-  def label(): String = select this {
-    case FeedingFreq::Once:         "Once / day"
-    case FeedingFreq::TwiceDaily:   "Twice / day"
-    case FeedingFreq::AlternateDay: "Alternate days"
-    case FeedingFreq::TwiceWeekly:  "Twice / week"
+  def label(): String = this match {
+    case FeedingFreq::Once => "Once / day"
+    case FeedingFreq::TwiceDaily => "Twice / day"
+    case FeedingFreq::AlternateDay => "Alternate days"
+    case FeedingFreq::TwiceWeekly => "Twice / week"
   }
-  def timesPerWeek(): Int = select this {
-    case FeedingFreq::Once:         7
-    case FeedingFreq::TwiceDaily:   14
-    case FeedingFreq::AlternateDay: 4
-    case FeedingFreq::TwiceWeekly:  2
+  def timesPerWeek(): Int = this match {
+    case FeedingFreq::Once => 7
+    case FeedingFreq::TwiceDaily => 14
+    case FeedingFreq::AlternateDay => 4
+    case FeedingFreq::TwiceWeekly => 2
   }
 }
 

@@ -7,7 +7,7 @@
 // Features exercised: records, ADT enum, HashMap/HashSet/ArrayList,
 // collection pipelines (map/filter/groupBy/sortedBy/find),
 // extension methods on List[String], closures, string interpolation,
-// pattern matching (select/case is), nullable, recursion, foreach over sets.
+// pattern matching (match/case is), nullable, recursion, foreach over sets.
 
 import {
   java.util.ArrayList;
@@ -29,13 +29,13 @@ enum Outcome {
   case Resolved(order: List[String])
   case Cyclic(cycle: List[String])
 public:
-  def ok(): Boolean = select this {
-    case r is Resolved: true
-    case c is Cyclic:   false
+  def ok(): Boolean = this match {
+    case r: Resolved => true
+    case c: Cyclic => false
   }
-  def summary(): String = select this {
-    case r is Resolved: "OK  #{r.order().size()} packages resolved"
-    case c is Cyclic:   "ERR cycle: #{c.cycle().toString()}"
+  def summary(): String = this match {
+    case r: Resolved => "OK  #{r.order().size()} packages resolved"
+    case c: Cyclic => "ERR cycle: #{c.cycle().toString()}"
   }
 }
 
@@ -203,8 +203,8 @@ printSection("Resolving #{resolver.size()} packages")
 val outcome: Outcome = resolver.resolve()
 IO::println(outcome.summary())
 
-select outcome {
-  case r is Resolved: {
+outcome match {
+  case r: Resolved => {
     printSection("Install order (topological post-order)")
     var idx: Int = 1
     foreach name: String in r.order() {
@@ -260,7 +260,7 @@ select outcome {
       }
     }
   }
-  case c is Cyclic: {
+  case c: Cyclic => {
     IO::println("Cycle path: #{c.cycle().joinWith(" -> ")}")
   }
 }
@@ -276,9 +276,9 @@ cycleTest
 
 val outcome2: Outcome = cycleTest.resolve()
 IO::println(outcome2.summary())
-select outcome2 {
-  case r is Resolved: IO::println("  Unexpectedly resolved!")
-  case c is Cyclic:   IO::println("  Correctly detected cycle in: #{c.cycle().joinWith(" -> ")}")
+outcome2 match {
+  case r: Resolved => IO::println("  Unexpectedly resolved!")
+  case c: Cyclic => IO::println("  Correctly detected cycle in: #{c.cycle().joinWith(" -> ")}")
 }
 
 IO::println("")

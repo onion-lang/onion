@@ -4,7 +4,7 @@
 //   records with methods; static val; collection pipelines
 //   (sortedBy/filter/map/fold/find/partition); extension methods on Int/String;
 //   while/foreach over List and ranges; string interpolation; nullable types;
-//   recursion; select pattern matching.
+//   recursion; pattern matching.
 
 // ─── Extension methods ──────────────────────────────────────────────────────
 
@@ -277,17 +277,17 @@ def main(): void {
   }
   IO::println("")
 
-  // 10. select: classify components by size
+  // 10. match: classify components by size
   IO::println("=== Component Size Classification ===")
   foreach root: Object in [0, 6] {
     val r: Int = root as Int
     val members: List[Int] = social.membersOf(r)
     val sz: Int = members.size
-    val sizeClass: String = select sz {
-      case 1:     "singleton"
-      case 2, 3:  "small"
-      case 4, 5:  "medium"
-      else:       "large"
+    val sizeClass: String = sz match {
+      case 1 => "singleton"
+      case 2 | 3 => "small"
+      case 4 | 5 => "medium"
+      case _ => "large"
     }
     val rootName: String = people.get(social.find(r)) as String
     IO::println("  Component rooted near #{rootName}: #{sz} member(s) [#{sizeClass}]")

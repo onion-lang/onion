@@ -2,7 +2,7 @@
 //
 // Exercises: records, ADT case-enum with methods, plain enum, generics
 // (List[T]/Map[K,V]), collection pipelines (filter/map/groupBy/sortedBy/
-// fold/count/find/any/distinct), select/type-pattern exhaustiveness,
+// fold/count/find/any/distinct), match/type-pattern exhaustiveness,
 // nullable types, closures, string interpolation, foreach (list + map k,v),
 // while, extension Double/Int/String.
 
@@ -21,22 +21,22 @@ enum HiveStatus {
   case Overwintering
   case Collapsed
 public:
-  def label(): String = select this {
-    case h is Healthy: {
+  def label(): String = this match {
+    case h: Healthy => {
       val q: String = if h.queenPresent() { "queen OK" } else { "queen uncertain" }
       "Healthy (#{q})"
     }
-    case h is Queenless:     "Queenless"
-    case h is Swarmed:       "Swarmed (#{h.remainingBees()} bees left)"
-    case h is Overwintering: "Overwintering"
-    case h is Collapsed:     "Collapsed"
+    case h: Queenless => "Queenless"
+    case h: Swarmed => "Swarmed (#{h.remainingBees()} bees left)"
+    case h: Overwintering => "Overwintering"
+    case h: Collapsed => "Collapsed"
   }
-  def isActive(): Boolean = select this {
-    case h is Healthy:       true
-    case h is Queenless:     true
-    case h is Swarmed:       h.remainingBees() > 5000
-    case h is Overwintering: true
-    case h is Collapsed:     false
+  def isActive(): Boolean = this match {
+    case h: Healthy => true
+    case h: Queenless => true
+    case h: Swarmed => h.remainingBees() > 5000
+    case h: Overwintering => true
+    case h: Collapsed => false
   }
 }
 
@@ -47,19 +47,19 @@ enum InspectionNote {
   case HarvestReady(estimatedKg: Double)
   case Requeen(source: String)
 public:
-  def label(): String = select this {
-    case n is Routine:      "Routine: #{n.broodFrames()} brood frames"
-    case n is QueenSighted: "Queen sighted, pattern: #{n.layingPattern()}"
-    case n is DiseaseAlert: "ALERT: #{n.disease()}, severity #{n.severity()}/5"
-    case n is HarvestReady: "Harvest ready (~#{n.estimatedKg()} kg est.)"
-    case n is Requeen:      "Requeen from #{n.source()}"
+  def label(): String = this match {
+    case n: Routine => "Routine: #{n.broodFrames()} brood frames"
+    case n: QueenSighted => "Queen sighted, pattern: #{n.layingPattern()}"
+    case n: DiseaseAlert => "ALERT: #{n.disease()}, severity #{n.severity()}/5"
+    case n: HarvestReady => "Harvest ready (~#{n.estimatedKg()} kg est.)"
+    case n: Requeen => "Requeen from #{n.source()}"
   }
-  def isAlert(): Boolean = select this {
-    case n is Routine:      false
-    case n is QueenSighted: false
-    case n is DiseaseAlert: true
-    case n is HarvestReady: false
-    case n is Requeen:      false
+  def isAlert(): Boolean = this match {
+    case n: Routine => false
+    case n: QueenSighted => false
+    case n: DiseaseAlert => true
+    case n: HarvestReady => false
+    case n: Requeen => false
   }
 }
 

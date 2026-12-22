@@ -40,19 +40,19 @@ enum ItemCategory {
   case Consumable
   case Finished
 public:
-  def label(): String = select this {
-    case r is RawMaterial:  "Raw "
-    case i is Intermediate: "Mid "
-    case t is Tool:         "Tool"
-    case c is Consumable:   "Cons"
-    case f is Finished:     "Done"
+  def label(): String = this match {
+    case r: RawMaterial => "Raw "
+    case i: Intermediate => "Mid "
+    case t: Tool => "Tool"
+    case c: Consumable => "Cons"
+    case f: Finished => "Done"
   }
-  def sortKey(): Int = select this {
-    case r is RawMaterial:  0
-    case i is Intermediate: 1
-    case t is Tool:         2
-    case c is Consumable:   3
-    case f is Finished:     4
+  def sortKey(): Int = this match {
+    case r: RawMaterial => 0
+    case i: Intermediate => 1
+    case t: Tool => 2
+    case c: Consumable => 3
+    case f: Finished => 4
   }
 }
 

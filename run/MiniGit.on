@@ -2,7 +2,7 @@
 // Exercises: homogeneous enums with methods, ADT case-enum, records with methods,
 // classes with ArrayList/Map mutable state, extension methods on String/Int,
 // collection pipelines (filter/map/fold/sortedBy/groupBy/find/count/any/distinct),
-// select with type patterns, string interpolation, closures, foreach on list and
+// match with type patterns, string interpolation, closures, foreach on list and
 // map (k,v), nullable types and null checks, recursion.
 
 import { java.util.ArrayList }
@@ -35,35 +35,35 @@ extension Int {
 enum ChangeType {
   ADDED, MODIFIED, DELETED
 public:
-  def symbol(): String = select this {
-    case ChangeType::ADDED:    "+"
-    case ChangeType::MODIFIED: "~"
-    case ChangeType::DELETED:  "-"
-    else: "?"
+  def symbol(): String = this match {
+    case ChangeType::ADDED => "+"
+    case ChangeType::MODIFIED => "~"
+    case ChangeType::DELETED => "-"
+    case _ => "?"
   }
-  def label(): String = select this {
-    case ChangeType::ADDED:    "added"
-    case ChangeType::MODIFIED: "modified"
-    case ChangeType::DELETED:  "deleted"
-    else: "unknown"
+  def label(): String = this match {
+    case ChangeType::ADDED => "added"
+    case ChangeType::MODIFIED => "modified"
+    case ChangeType::DELETED => "deleted"
+    case _ => "unknown"
   }
 }
 
 enum Priority { LOW, NORMAL, HIGH, CRITICAL
 public:
-  def label(): String = select this {
-    case Priority::LOW:      "low"
-    case Priority::NORMAL:   "normal"
-    case Priority::HIGH:     "high"
-    case Priority::CRITICAL: "critical"
-    else: "?"
+  def label(): String = this match {
+    case Priority::LOW => "low"
+    case Priority::NORMAL => "normal"
+    case Priority::HIGH => "high"
+    case Priority::CRITICAL => "critical"
+    case _ => "?"
   }
-  def weight(): Int = select this {
-    case Priority::LOW:      1
-    case Priority::NORMAL:   2
-    case Priority::HIGH:     3
-    case Priority::CRITICAL: 4
-    else: 0
+  def weight(): Int = this match {
+    case Priority::LOW => 1
+    case Priority::NORMAL => 2
+    case Priority::HIGH => 3
+    case Priority::CRITICAL => 4
+    case _ => 0
   }
 }
 
@@ -73,14 +73,14 @@ enum MergeOutcome {
   case ThreeWay(targetBranch: String, conflictCount: Int)
   case UpToDate(targetBranch: String)
 public:
-  def summary(): String = select this {
-    case r is FastForward: "Fast-forward into #{r.targetBranch()}"
-    case r is ThreeWay:    "3-way merge into #{r.targetBranch()} (#{r.conflictCount()} conflicts)"
-    case r is UpToDate:    "Already up-to-date with #{r.targetBranch()}"
+  def summary(): String = this match {
+    case r: FastForward => "Fast-forward into #{r.targetBranch()}"
+    case r: ThreeWay => "3-way merge into #{r.targetBranch()} (#{r.conflictCount()} conflicts)"
+    case r: UpToDate => "Already up-to-date with #{r.targetBranch()}"
   }
-  def isConflict(): Boolean = select this {
-    case r is ThreeWay: r.conflictCount() > 0
-    else: false
+  def isConflict(): Boolean = this match {
+    case r: ThreeWay => r.conflictCount() > 0
+    case _ => false
   }
 }
 

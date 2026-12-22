@@ -1,7 +1,7 @@
 // PlaylistManager.on — A music playlist manager demonstrating records,
 // plain and ADT enums, classes with public fields, interfaces, generics,
 // collection pipelines (map/filter/fold/sortedBy/groupBy/partition/find/zip),
-// select/pattern matching with exhaustiveness, nullable, closures,
+// match/pattern matching with exhaustiveness, nullable, closures,
 // string interpolation, try/catch, foreach (range and map k,v), extension
 // methods on Int and String, and while loops.
 
@@ -51,20 +51,20 @@ enum Genre {
   case Country
   case Unknown
 public:
-  def label(): String = select this {
-    case g is Pop:        "Pop"
-    case g is Rock:       "Rock"
-    case g is Jazz:       "Jazz"
-    case g is Classical:  "Classical"
-    case g is Electronic: "Electronic"
-    case g is HipHop:     "Hip-Hop"
-    case g is Country:    "Country"
-    case g is Unknown:    "Unknown"
+  def label(): String = this match {
+    case g: Pop => "Pop"
+    case g: Rock => "Rock"
+    case g: Jazz => "Jazz"
+    case g: Classical => "Classical"
+    case g: Electronic => "Electronic"
+    case g: HipHop => "Hip-Hop"
+    case g: Country => "Country"
+    case g: Unknown => "Unknown"
   }
-  def isPrimarilyInstrumental(): Boolean = select this {
-    case g is Jazz:       true
-    case g is Classical:  true
-    else:                 false
+  def isPrimarilyInstrumental(): Boolean = this match {
+    case g: Jazz => true
+    case g: Classical => true
+    case _ => false
   }
 }
 
@@ -73,12 +73,12 @@ public:
 enum PlaybackMode {
   Sequential, Shuffle, RepeatOne, RepeatAll
 public:
-  def label(): String = select this {
-    case PlaybackMode::Sequential: "Sequential"
-    case PlaybackMode::Shuffle:    "Shuffle"
-    case PlaybackMode::RepeatOne:  "Repeat One"
-    case PlaybackMode::RepeatAll:  "Repeat All"
-    else: "Unknown"
+  def label(): String = this match {
+    case PlaybackMode::Sequential => "Sequential"
+    case PlaybackMode::Shuffle => "Shuffle"
+    case PlaybackMode::RepeatOne => "Repeat One"
+    case PlaybackMode::RepeatAll => "Repeat All"
+    case _ => "Unknown"
   }
 }
 

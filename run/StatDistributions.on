@@ -5,7 +5,7 @@
 //   record with methods (DistStats)
 //   collection pipelines: fold, sortedBy, groupBy, partition, find, filter, zip, map
 //   closures / lambdas
-//   select / type-pattern matching on Distribution cases
+//   match / type-pattern matching on Distribution cases
 //   recursion (factorial for Poisson PMF display)
 //   string interpolation #{}
 //   foreach over ranges, typed lists, and maps (k, v)
@@ -67,12 +67,12 @@ def factorial(n: Int): Long {
 
 def sample(dist: Distribution): Double {
   var result: Double = 0.0
-  select dist {
-    case n is Normal:
+  dist match {
+    case n: Normal =>
       val u1: Double = Math::max(1.0e-15, Rand::nextDouble())
       val u2: Double = Rand::nextDouble()
       result = n.mu() + n.sigma() * Math::sqrt(-2.0 * Math::log(u1)) * Math::cos(2.0 * PI * u2)
-    case p is Poisson:
+    case p: Poisson =>
       val L: Double = Math::exp(-(p.lambda()))
       var k: Int = 0
       var pr: Double = 1.0
@@ -81,15 +81,15 @@ def sample(dist: Distribution): Double {
         pr = pr * Rand::nextDouble()
       }
       result = (k - 1) as Double
-    case b is Binomial:
+    case b: Binomial =>
       var hits: Int = 0
       foreach _: Int in 0..<b.trials() {
         if Rand::nextDouble() < b.prob() { hits = hits + 1 }
       }
       result = hits as Double
-    case e is Exponential:
+    case e: Exponential =>
       result = -Math::log(Math::max(1.0e-15, Rand::nextDouble())) / e.rate()
-    case u is Uniform:
+    case u: Uniform =>
       result = u.lo() + (u.hi() - u.lo()) * Rand::nextDouble()
   }
   return result
@@ -152,36 +152,36 @@ def histogram(samples: List[Double], bins: Int, barWidth: Int): void {
 
 def distName(dist: Distribution): String {
   var s: String = ""
-  select dist {
-    case n is Normal:      s = "Normal(mu=#{fmt(n.mu())}, sigma=#{fmt(n.sigma())})"
-    case p is Poisson:     s = "Poisson(lambda=#{fmt(p.lambda())})"
-    case b is Binomial:    s = "Binomial(n=#{b.trials()}, p=#{fmt(b.prob())})"
-    case e is Exponential: s = "Exponential(rate=#{fmt(e.rate())})"
-    case u is Uniform:     s = "Uniform(#{fmt(u.lo())}, #{fmt(u.hi())})"
+  dist match {
+    case n: Normal => s = "Normal(mu=#{fmt(n.mu())}, sigma=#{fmt(n.sigma())})"
+    case p: Poisson => s = "Poisson(lambda=#{fmt(p.lambda())})"
+    case b: Binomial => s = "Binomial(n=#{b.trials()}, p=#{fmt(b.prob())})"
+    case e: Exponential => s = "Exponential(rate=#{fmt(e.rate())})"
+    case u: Uniform => s = "Uniform(#{fmt(u.lo())}, #{fmt(u.hi())})"
   }
   return s
 }
 
 def theoreticalMean(dist: Distribution): Double {
   var m: Double = 0.0
-  select dist {
-    case n is Normal:      m = n.mu()
-    case p is Poisson:     m = p.lambda()
-    case b is Binomial:    m = (b.trials() as Double) * b.prob()
-    case e is Exponential: m = 1.0 / e.rate()
-    case u is Uniform:     m = (u.lo() + u.hi()) / 2.0
+  dist match {
+    case n: Normal => m = n.mu()
+    case p: Poisson => m = p.lambda()
+    case b: Binomial => m = (b.trials() as Double) * b.prob()
+    case e: Exponential => m = 1.0 / e.rate()
+    case u: Uniform => m = (u.lo() + u.hi()) / 2.0
   }
   return m
 }
 
 def theoreticalVariance(dist: Distribution): Double {
   var v: Double = 0.0
-  select dist {
-    case n is Normal:      v = n.sigma() * n.sigma()
-    case p is Poisson:     v = p.lambda()
-    case b is Binomial:    v = (b.trials() as Double) * b.prob() * (1.0 - b.prob())
-    case e is Exponential: v = 1.0 / (e.rate() * e.rate())
-    case u is Uniform:
+  dist match {
+    case n: Normal => v = n.sigma() * n.sigma()
+    case p: Poisson => v = p.lambda()
+    case b: Binomial => v = (b.trials() as Double) * b.prob() * (1.0 - b.prob())
+    case e: Exponential => v = 1.0 / (e.rate() * e.rate())
+    case u: Uniform =>
       val r: Double = u.hi() - u.lo()
       v = r * r / 12.0
   }

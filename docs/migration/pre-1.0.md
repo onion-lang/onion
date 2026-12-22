@@ -6,6 +6,39 @@ cheap. Each breaking change is listed here with how to update your code.
 After 1.0, Onion keeps a compatibility promise: a program that compiles on 1.x keeps
 compiling and means the same thing on later 1.x releases.
 
+## `select` is now `match`
+
+Pattern matching is written as in Scala: the value, `match`, and cases with `=>`.
+
+```onion
+// Before
+select shape {
+  case c is Circle when c.r() > 10: println("big")
+  case 1, 2: println("small")
+  else: println("other")
+}
+
+// Now
+shape match {
+  case c: Circle if c.r() > 10 => println("big")
+  case 1 | 2 => println("small")
+  case _ => println("other")
+}
+```
+
+| Before | Now |
+|---|---|
+| `select x { ... }` | `x match { ... }` |
+| `case 1, 2:` | `case 1 \| 2 =>` |
+| `case s is String:` | `case s: String =>` |
+| `case n when n > 0:` | `case n if n > 0 =>` |
+| `else:` | `case _ =>` |
+
+- **Update a whole project:** `onion migrate src/ tests/` rewrites every `select`, also inside `#{...}`.
+- **What you see:** an old `select` is a syntax error that shows the new form.
+- **A name in a `case`:** a small-letter name binds the value. To compare with a variable, quote it: `` case `limit` => ``. `onion migrate` adds the quotes.
+- **Freed words:** `select` and `when` are ordinary names again. `match` is a keyword only between a value and `{`.
+
 ## `ret` is now `yield`
 
 A `do` block's final value is written with `yield`.
@@ -942,7 +975,7 @@ def raise(k: Int): void ensures ((o: Int) -> n >= o).call(old(n)) { n = n + k }
 ## Branches with other type arguments are checked against the target (#3241)
 
 Two branches of one generic class with different type arguments join as the raw class,
-and a raw value used to fit any target. Now, when the `if`, `select` or `try` has an
+and a raw value used to fit any target. Now, when the `if`, `match` or `try` has an
 applied target type, each branch is checked against it.
 
 ```onion

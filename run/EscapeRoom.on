@@ -2,7 +2,7 @@
 // Exercises: records with regex parsing, record laws, ADT enums,
 // data-carrying enums, classes with inheritance, interfaces, generics,
 // collection pipelines (map/filter/fold/groupBy/sortedBy/distinct/find/
-// partition/zip), select/pattern matching, nullable, closures, string
+// partition/zip), match/pattern matching, nullable, closures, string
 // interpolation, try/catch, recursion, while, foreach over ranges and maps.
 
 import {
@@ -36,23 +36,23 @@ enum PuzzleEvent {
   case Failed(puzzleId: String, teamId: String, attempts: Int)
   case Skipped(puzzleId: String, teamId: String)
 public:
-  def teamId(): String = select this {
-    case s is Solved:  s.teamId()
-    case h is Hinted:  h.teamId()
-    case f is Failed:  f.teamId()
-    case k is Skipped: k.teamId()
+  def teamId(): String = this match {
+    case s: Solved => s.teamId()
+    case h: Hinted => h.teamId()
+    case f: Failed => f.teamId()
+    case k: Skipped => k.teamId()
   }
-  def puzzleId(): String = select this {
-    case s is Solved:  s.puzzleId()
-    case h is Hinted:  h.puzzleId()
-    case f is Failed:  f.puzzleId()
-    case k is Skipped: k.puzzleId()
+  def puzzleId(): String = this match {
+    case s: Solved => s.puzzleId()
+    case h: Hinted => h.puzzleId()
+    case f: Failed => f.puzzleId()
+    case k: Skipped => k.puzzleId()
   }
-  def label(): String = select this {
-    case s is Solved:  "SOLVED in #{s.elapsedSec()}s"
-    case h is Hinted:  "HINT   (-#{h.penalty().seconds()}s penalty)"
-    case f is Failed:  "FAILED (#{f.attempts()} attempts)"
-    case k is Skipped: "SKIP"
+  def label(): String = this match {
+    case s: Solved => "SOLVED in #{s.elapsedSec()}s"
+    case h: Hinted => "HINT   (-#{h.penalty().seconds()}s penalty)"
+    case f: Failed => "FAILED (#{f.attempts()} attempts)"
+    case k: Skipped => "SKIP"
   }
 }
 
@@ -205,22 +205,22 @@ public:
     var hints: Int = 0
     var skipped: Int = 0
     foreach ev: PuzzleEvent in teamEvents {
-      select ev {
-        case s is Solved: {
+      ev match {
+        case s: Solved => {
           val puzzle: Puzzle? = puzzles.find { p -> p.id() == s.puzzleId() }
           if puzzle != null {
             totalPoints = totalPoints + (puzzle as Puzzle).scaledPoints(theme.difficultyMod())
           }
           solved = solved + 1
         }
-        case h is Hinted: {
+        case h: Hinted => {
           penalty = penalty + h.penalty().seconds()
           hints = hints + 1
         }
-        case f is Failed: {
+        case f: Failed => {
           penalty = penalty + f.attempts() * 15
         }
-        case k is Skipped: {
+        case k: Skipped => {
           skipped = skipped + 1
         }
       }

@@ -2,7 +2,7 @@
 // Exercises: homogeneous enum, ADT case-enum, records with methods,
 // classes with ArrayList inventory, extension methods on Int,
 // collection pipelines (map/filter/fold/sortedBy/groupBy/find),
-// select with type patterns, string interpolation, while/foreach,
+// match with type patterns, string interpolation, while/foreach,
 // nullable types, try/catch, recursion, map entry iteration.
 
 import { java.util.ArrayList }
@@ -22,35 +22,35 @@ extension Int {
 enum CharClass {
   Warrior, Mage, Rogue
 public:
-  def label(): String = select this {
-    case CharClass::Warrior: "Warrior"
-    case CharClass::Mage:    "Mage"
-    case CharClass::Rogue:   "Rogue"
-    else: "Unknown"
+  def label(): String = this match {
+    case CharClass::Warrior => "Warrior"
+    case CharClass::Mage => "Mage"
+    case CharClass::Rogue => "Rogue"
+    case _ => "Unknown"
   }
-  def baseHp(): Int = select this {
-    case CharClass::Warrior: 120
-    case CharClass::Mage:    70
-    case CharClass::Rogue:   90
-    else: 80
+  def baseHp(): Int = this match {
+    case CharClass::Warrior => 120
+    case CharClass::Mage => 70
+    case CharClass::Rogue => 90
+    case _ => 80
   }
-  def baseAtk(): Int = select this {
-    case CharClass::Warrior: 18
-    case CharClass::Mage:    12
-    case CharClass::Rogue:   15
-    else: 10
+  def baseAtk(): Int = this match {
+    case CharClass::Warrior => 18
+    case CharClass::Mage => 12
+    case CharClass::Rogue => 15
+    case _ => 10
   }
-  def baseDef(): Int = select this {
-    case CharClass::Warrior: 10
-    case CharClass::Mage:    4
-    case CharClass::Rogue:   7
-    else: 5
+  def baseDef(): Int = this match {
+    case CharClass::Warrior => 10
+    case CharClass::Mage => 4
+    case CharClass::Rogue => 7
+    case _ => 5
   }
-  def baseSpd(): Int = select this {
-    case CharClass::Warrior: 8
-    case CharClass::Mage:    10
-    case CharClass::Rogue:   14
-    else: 8
+  def baseSpd(): Int = this match {
+    case CharClass::Warrior => 8
+    case CharClass::Mage => 10
+    case CharClass::Rogue => 14
+    case _ => 8
   }
 }
 
@@ -63,34 +63,34 @@ enum GearKind {
   case Helm(gname: String, guard: Int)
   case Ring(gname: String, attr: String, bonus: Int)
 public:
-  def label(): String = select this {
-    case s is Sword:  "#{s.gname()} [Sword ATK+#{s.power()}]"
-    case b is Bow:    "#{b.gname()} [Bow ATK+#{b.power()} RNG#{b.range()}]"
-    case sh is Shield: "#{sh.gname()} [Shield DEF+#{sh.guard()}]"
-    case h is Helm:   "#{h.gname()} [Helm DEF+#{h.guard()}]"
-    case r is Ring:   "#{r.gname()} [Ring #{r.attr()}+#{r.bonus()}]"
+  def label(): String = this match {
+    case s: Sword => "#{s.gname()} [Sword ATK+#{s.power()}]"
+    case b: Bow => "#{b.gname()} [Bow ATK+#{b.power()} RNG#{b.range()}]"
+    case sh: Shield => "#{sh.gname()} [Shield DEF+#{sh.guard()}]"
+    case h: Helm => "#{h.gname()} [Helm DEF+#{h.guard()}]"
+    case r: Ring => "#{r.gname()} [Ring #{r.attr()}+#{r.bonus()}]"
   }
-  def atkBonus(): Int = select this {
-    case s is Sword: s.power()
-    case b is Bow:   b.power()
-    else: 0
+  def atkBonus(): Int = this match {
+    case s: Sword => s.power()
+    case b: Bow => b.power()
+    case _ => 0
   }
-  def defBonus(): Int = select this {
-    case sh is Shield: sh.guard()
-    case h is Helm:    h.guard()
-    else: 0
+  def defBonus(): Int = this match {
+    case sh: Shield => sh.guard()
+    case h: Helm => h.guard()
+    case _ => 0
   }
-  def spdBonus(): Int = select this {
-    case r is Ring: if r.attr() == "SPD" { r.bonus() } else { 0 }
-    case b is Bow:  b.range() / 4
-    else: 0
+  def spdBonus(): Int = this match {
+    case r: Ring => if r.attr() == "SPD" { r.bonus() } else { 0 }
+    case b: Bow => b.range() / 4
+    case _ => 0
   }
-  def slot(): String = select this {
-    case s is Sword:   "weapon"
-    case b is Bow:     "weapon"
-    case sh is Shield: "offhand"
-    case h is Helm:    "head"
-    case r is Ring:    "ring"
+  def slot(): String = this match {
+    case s: Sword => "weapon"
+    case b: Bow => "weapon"
+    case sh: Shield => "offhand"
+    case h: Helm => "head"
+    case r: Ring => "ring"
   }
 }
 

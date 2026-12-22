@@ -499,10 +499,10 @@ enum Shape {
   case Square(side: Double)
   case Origin
 public:
-  def area(): Double = select this {
-    case c is Circle: c.radius() * c.radius() * 3.14
-    case s is Square: s.side() * s.side()
-    case o is Origin: 0.0
+  def area(): Double = this match {
+    case c: Circle => c.radius() * c.radius() * 3.14
+    case s: Square => s.side() * s.side()
+    case o: Origin => 0.0
   }
 }
 
@@ -513,7 +513,7 @@ c.area()                      // 12.56
 product case（`case Circle(radius: Double)`）はアクセサ付きの型付きフィールドを
 持ち、singleton case（`case Origin`）は `new Origin()` で使う 0 フィールド case です。
 enum は case ごとに `record` を持つ `sealed interface` に desugar されるので、
-網羅性チェック（`E0042`）と `select` パターンマッチが自動で効きます。
+網羅性チェック（`E0042`）と `match` パターンマッチが自動で効きます。
 
 `case` 形式の enum は `java.lang.Enum` ではなく sealed 階層なので、
 `values()`/`valueOf()`/`ordinal()` は付きません。それらが必要なときは上の定数形式を
@@ -528,9 +528,9 @@ enum Opt[T] {
   case Nothing
 }
 
-def describe(o: Opt[String]): String = select o {
-  case s is Some:    "some: " + s.value()   // ここでの s は Some[String]
-  case n is Nothing: "none"
+def describe(o: Opt[String]): String = o match {
+  case s: Some => "some: " + s.value()   // ここでの s は Some[String]
+  case n: Nothing => "none"
 }
 ```
 
@@ -560,14 +560,14 @@ public:
   def label(): String = "pang " + id()   // メソッドは public: の下に書きます
 }
 
-def kind(m: Msg): String = select m {
-  case p is Ping: "ping"
-  case p is Pong: "pong"
-  case p is Pang: Pang::toJson(p)   // この行を省くと select は E0042 になります
+def kind(m: Msg): String = m match {
+  case p: Ping => "ping"
+  case p: Pong => "pong"
+  case p: Pang => Pang::toJson(p)   // この行を省くと match は E0042 になります
 }
 ```
 
-この record も enum の sealed 集合に加わります。そのため `select` には引き続き列挙が必要です。
+この record も enum の sealed 集合に加わります。そのため `match` には引き続き列挙が必要です。
 ジェネリックな enum では、型パラメータを両側に書きます:
 `record Some[T](value: T) conforms Opt[T]`。
 

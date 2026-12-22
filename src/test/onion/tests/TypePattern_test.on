@@ -13,10 +13,10 @@ class Test {
 public:
   static def main(args: String[]): String {
     val ok: Result = new Success("Hello");
-    return select ok {
-      case s is Success: s.value()
-      case e is Error: e.message()
-      else: "unknown"
+    return ok match {
+      case s: Success => s.value()
+      case e: Error => e.message()
+      case _ => "unknown"
     };
   }
 }
@@ -32,10 +32,10 @@ record Node(left: Tree, right: Tree) conforms Tree;
 class Test {
 public:
   static def sum(t: Tree): Int {
-    return select t {
-      case leaf is Leaf: leaf.value()
-      case node is Node: sum(node.left()) + sum(node.right())
-      else: 0
+    return t match {
+      case leaf: Leaf => leaf.value()
+      case node: Node => sum(node.left()) + sum(node.right())
+      case _ => 0
     };
   }
   static def main(args: String[]): String {
@@ -57,10 +57,10 @@ class Test {
 public:
   static def main(args: String[]): String {
     val s: Shape = new Triangle(3, 4);
-    return select s {
-      case c is Circle: "circle"
-      case sq is Square: "square"
-      else: "other"
+    return s match {
+      case c: Circle => "circle"
+      case sq: Square => "square"
+      case _ => "other"
     };
   }
 }
@@ -77,9 +77,9 @@ class Test {
 public:
   static def main(args: String[]): String {
     val opt: Option = new Some("Hello");
-    return select opt {
-      case s is Some: s.value()
-      case n is None: "none"
+    return opt match {
+      case s: Some => s.value()
+      case n: None => "none"
     };
   }
 }
@@ -97,9 +97,9 @@ class Test {
 public:
   static def main(args: String[]): String {
     val s: Status = new Active();
-    return select s {
-      case a is Active: "active"
-      case i is Inactive: "inactive"
+    return s match {
+      case a: Active => "active"
+      case i: Inactive => "inactive"
     };
   }
 }
@@ -116,9 +116,9 @@ class Test {
 public:
   static def main(args: String[]): String {
     val s: Status = new Active();
-    return select s {
-      case a is Active when true: "active"
-      case i is Inactive when true: "inactive"
+    return s match {
+      case a: Active if true => "active"
+      case i: Inactive if true => "inactive"
     };
   }
 }
@@ -136,10 +136,10 @@ class Test {
 public:
   static def main(args: String[]): String {
     val o: Option = new Some(42);
-    return select o {
-      case s is Some when s.value() > 0: "positive"
-      case s is Some: "non-positive"
-      case n is None: "none"
+    return o match {
+      case s: Some if s.value() > 0 => "positive"
+      case s: Some => "non-positive"
+      case n: None => "none"
     };
   }
 }
@@ -156,9 +156,9 @@ class Test {
 public:
   static def main(args: String[]): String {
     val t: Tree = new Leaf(1);
-    return select t {
-      case Leaf(v) when v > 0: "positive leaf"
-      case Node(_, _): "node"
+    return t match {
+      case Leaf(v) if v > 0 => "positive leaf"
+      case Node(_, _) => "node"
     };
   }
 }

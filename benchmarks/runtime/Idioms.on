@@ -102,9 +102,9 @@ def recordsLoop(n: Int): Int {
   return seen.size
 }
 
-def area(s: Shape): Double = select s {
-  case Circle(r): r * r * 3.0
-  case Square(side): side * side
+def area(s: Shape): Double = s match {
+  case Circle(r) => r * r * 3.0
+  case Square(side) => side * side
 }
 
 def areaByHand(s: Shape): Double {
@@ -127,10 +127,10 @@ def shapesLoop(shapes: List[Shape]): Double {
 def wordsNatural(n: Int): Int {
   var hits = 0
   foreach i in 0..<n {
-    hits += select "k" + i % 8 {
-      case "k1", "k2": 1
-      case "k5": 2
-      else: 0
+    hits += "k" + i % 8 match {
+      case "k1" | "k2" => 1
+      case "k5" => 2
+      case _ => 0
     }
   }
   return hits
@@ -188,7 +188,7 @@ compare("foreach over a list", () -> eachNatural(ints), () -> eachLoop(ints))
 compare("map, filter, fold", () -> pipelineNatural(ints), () -> pipelineLoop(ints))
 compare("interpolation", () -> textNatural(1000000), () -> textLoop(1000000))
 compare("record as a key", () -> recordsNatural(1000000), () -> recordsLoop(1000000))
-compare("select on a type", () -> shapesNatural(shapes), () -> shapesLoop(shapes))
-compare("select on a string", () -> wordsNatural(1000000), () -> wordsLoop(1000000))
+compare("match on a type", () -> shapesNatural(shapes), () -> shapesLoop(shapes))
+compare("match on a string", () -> wordsNatural(1000000), () -> wordsLoop(1000000))
 compare("function value", () -> applyNatural({ x -> x * 31 + 7 }, 10000000), () -> applyLoop(10000000))
 compare("counting in a map", () -> countNatural(words), () -> countLoop(words))

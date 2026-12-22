@@ -2,7 +2,7 @@
 //
 // Exercises: records, ADT enum, data-carrying enum, interface, classes,
 // generics, collection pipelines (map/filter/fold/find/partition),
-// closures as record fields, select/pattern matching, nullable/!!,
+// closures as record fields, match/pattern matching, nullable/!!,
 // string interpolation, foreach (ranges, List[T]), try/catch, recursion.
 
 import { java.lang.StringBuilder }
@@ -20,9 +20,9 @@ enum SolveStatus { Satisfied, Infeasible }
 record SolveResult(status: SolveStatus, assignment: Int[]?, nodes: Int) {
 public:
   def isSatisfied(): Boolean = status() == SolveStatus::Satisfied
-  def summary(): String = select status() {
-    case SolveStatus::Satisfied:  "satisfied (#{nodes()} nodes)"
-    case SolveStatus::Infeasible: "infeasible after #{nodes()} nodes"
+  def summary(): String = status() match {
+    case SolveStatus::Satisfied => "satisfied (#{nodes()} nodes)"
+    case SolveStatus::Infeasible => "infeasible after #{nodes()} nodes"
   }
 }
 
@@ -239,13 +239,13 @@ public:
     return new Solver(nodeNames_.size, numColors_, cs)
   }
 
-  static def colorName(idx: Int): String = select idx {
-    case 0: "Red"
-    case 1: "Green"
-    case 2: "Blue"
-    case 3: "Yellow"
-    case 4: "Purple"
-    else:   "Color" + idx
+  static def colorName(idx: Int): String = idx match {
+    case 0 => "Red"
+    case 1 => "Green"
+    case 2 => "Blue"
+    case 3 => "Yellow"
+    case 4 => "Purple"
+    case _ => "Color" + idx
   }
 
   def run(): void {

@@ -7,13 +7,13 @@
 // Features exercised:
 //   T -> void function types           List[Event -> void], Event -> void params
 //   (T, U) -> void                     two-arg void callbacks in ErrorTracker
-//   ADT case-enums with methods        Severity, Category (exhaustive select)
+//   ADT case-enums with methods        Severity, Category (exhaustive match)
 //   records with example clauses       Event layout + positive-timestamp example
 //   classes with public: fields        EventBus, FilteredBus, BusStats
 //   extension Int/String               pad/plural, padRight/cap formatting
 //   collection pipelines               filter/map/fold/sortedBy/count
 //   foreach over List and Map (k, v)   history replay, per-topic counts
-//   select / type-pattern matching     severity dispatch in FilteredBus
+//   match / type-pattern matching     severity dispatch in FilteredBus
 //   try/catch                          isolated handler errors
 //   string interpolation               event display, stats table
 //   nullable                           subscriber map lookup (List? result)
@@ -51,19 +51,19 @@ enum Severity {
   case Err
   case Fat
 public:
-  def label(): String = select this {
-    case d is Dbg: "DEBUG"
-    case i is Inf: "INFO "
-    case w is Wrn: "WARN "
-    case e is Err: "ERROR"
-    case f is Fat: "FATAL"
+  def label(): String = this match {
+    case d: Dbg => "DEBUG"
+    case i: Inf => "INFO "
+    case w: Wrn => "WARN "
+    case e: Err => "ERROR"
+    case f: Fat => "FATAL"
   }
-  def level(): Int = select this {
-    case d is Dbg: 0
-    case i is Inf: 1
-    case w is Wrn: 2
-    case e is Err: 3
-    case f is Fat: 4
+  def level(): Int = this match {
+    case d: Dbg => 0
+    case i: Inf => 1
+    case w: Wrn => 2
+    case e: Err => 3
+    case f: Fat => 4
   }
 }
 
@@ -76,12 +76,12 @@ enum Category {
   case Sec
   case Biz
 public:
-  def tag(): String = select this {
-    case s is Sys: "SYS"
-    case u is Usr: "USR"
-    case n is Net: "NET"
-    case s is Sec: "SEC"
-    case b is Biz: "BIZ"
+  def tag(): String = this match {
+    case s: Sys => "SYS"
+    case u: Usr => "USR"
+    case n: Net => "NET"
+    case s: Sec => "SEC"
+    case b: Biz => "BIZ"
   }
 }
 

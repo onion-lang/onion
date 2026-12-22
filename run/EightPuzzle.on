@@ -3,7 +3,7 @@
 // Exercises: ADT enums (Dir); records (Solution, PuzzleCase); extension
 //            methods on Int; BFS with HashMap[String,Int]; nullable returns;
 //            string interpolation; Int[] arrays; foreach over List; while
-//            loops; collection pipelines (map → sumBy); select exhaustiveness.
+//            loops; collection pipelines (map → sumBy); match exhaustiveness.
 
 import {
   java.util.HashMap
@@ -19,25 +19,25 @@ enum Dir {
   case East
 }
 
-def dirDRow(d: Dir): Int = select d {
-  case n is North: -1
-  case s is South:  1
-  case w is West:   0
-  case e is East:   0
+def dirDRow(d: Dir): Int = d match {
+  case n: North => -1
+  case s: South => 1
+  case w: West => 0
+  case e: East => 0
 }
 
-def dirDCol(d: Dir): Int = select d {
-  case n is North:  0
-  case s is South:  0
-  case w is West:  -1
-  case e is East:   1
+def dirDCol(d: Dir): Int = d match {
+  case n: North => 0
+  case s: South => 0
+  case w: West => -1
+  case e: East => 1
 }
 
-def dirLabel(d: Dir): String = select d {
-  case n is North: "N"
-  case s is South: "S"
-  case w is West:  "W"
-  case e is East:  "E"
+def dirLabel(d: Dir): String = d match {
+  case n: North => "N"
+  case s: South => "S"
+  case w: West => "W"
+  case e: East => "E"
 }
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────

@@ -1,7 +1,7 @@
 // RestaurantOrders.on — A restaurant order management system (~260 lines)
 // Exercises: records with methods, plain/data-carrying/ADT enums, interface+conforms,
 // extension Double/String, collection pipelines (filter/map/fold/groupBy/sortedBy/
-// partition/find/distinct/zip), select + type patterns, nullable, string interpolation,
+// partition/find/distinct/zip), match + type patterns, nullable, string interpolation,
 // try/catch, closures, foreach (ranges and map k,v), while loop.
 
 import { java.util.ArrayList }
@@ -37,32 +37,32 @@ extension String {
 enum ItemCategory {
   Starter, Main, Dessert, Drink
 public:
-  def label(): String = select this {
-    case ItemCategory::Starter: "Starter"
-    case ItemCategory::Main:    "Main Course"
-    case ItemCategory::Dessert: "Dessert"
-    case ItemCategory::Drink:   "Drink"
-    else:                       "Unknown"
+  def label(): String = this match {
+    case ItemCategory::Starter => "Starter"
+    case ItemCategory::Main => "Main Course"
+    case ItemCategory::Dessert => "Dessert"
+    case ItemCategory::Drink => "Drink"
+    case _ => "Unknown"
   }
-  def abbr(): String = select this {
-    case ItemCategory::Starter: "[S]"
-    case ItemCategory::Main:    "[M]"
-    case ItemCategory::Dessert: "[D]"
-    case ItemCategory::Drink:   "[K]"
-    else:                       "[?]"
+  def abbr(): String = this match {
+    case ItemCategory::Starter => "[S]"
+    case ItemCategory::Main => "[M]"
+    case ItemCategory::Dessert => "[D]"
+    case ItemCategory::Drink => "[K]"
+    case _ => "[?]"
   }
 }
 
 enum OrderStatus {
   Open, Preparing, Ready, Served, Cancelled
 public:
-  def label(): String = select this {
-    case OrderStatus::Open:      "OPEN"
-    case OrderStatus::Preparing: "PREPARING"
-    case OrderStatus::Ready:     "READY"
-    case OrderStatus::Served:    "SERVED"
-    case OrderStatus::Cancelled: "CANCELLED"
-    else:                        "UNKNOWN"
+  def label(): String = this match {
+    case OrderStatus::Open => "OPEN"
+    case OrderStatus::Preparing => "PREPARING"
+    case OrderStatus::Ready => "READY"
+    case OrderStatus::Served => "SERVED"
+    case OrderStatus::Cancelled => "CANCELLED"
+    case _ => "UNKNOWN"
   }
 }
 
@@ -122,11 +122,11 @@ public:
   }
 
   def advance(): void {
-    status = select status {
-      case OrderStatus::Open:      OrderStatus::Preparing
-      case OrderStatus::Preparing: OrderStatus::Ready
-      case OrderStatus::Ready:     OrderStatus::Served
-      else:                        status
+    status = status match {
+      case OrderStatus::Open => OrderStatus::Preparing
+      case OrderStatus::Preparing => OrderStatus::Ready
+      case OrderStatus::Ready => OrderStatus::Served
+      case _ => status
     }
   }
 
@@ -150,11 +150,11 @@ public:
     r = r + "TOTAL  $#{total().fmt()}\n"
     val pm: Payment? = payment
     if pm != null {
-      val payStr: String = select pm {
-        case c is Cash:    "Cash $#{(c as Cash).amount().fmt()}"
-        case d is Card:    "Card *" + (d as Card).last4()
-        case v is Voucher: "Voucher " + (v as Voucher).code()
-        else:              "Unknown"
+      val payStr: String = pm match {
+        case c: Cash => "Cash $#{(c as Cash).amount().fmt()}"
+        case d: Card => "Card *" + (d as Card).last4()
+        case v: Voucher => "Voucher " + (v as Voucher).code()
+        case _ => "Unknown"
       }
       r = r + "PAID   " + payStr + "\n"
     }

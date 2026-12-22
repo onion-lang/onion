@@ -1,5 +1,5 @@
 // HotelManagement.on — hotel reservation and operations system
-// Exercises: records, enums, classes, collection pipelines, select, closures,
+// Exercises: records, enums, classes, collection pipelines, match, closures,
 // nullable, string interpolation, foreach/ranges, recursion, try/catch.
 
 enum RoomType { SINGLE, DOUBLE, SUITE, PENTHOUSE }

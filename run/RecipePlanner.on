@@ -3,7 +3,7 @@
 // Exercises: extension methods (Int/Double/String), data-carrying enums,
 // ADT case enums with methods, records with methods and operator overloading,
 // class with mutable state, collection pipelines (groupBy/map/filter/fold/
-// sortedBy/find/take/count/any), foreach (list + map + range), select/
+// sortedBy/find/take/count/any), foreach (list + map + range), match/
 // pattern matching, nullable types, string interpolation, try/catch, closures.
 
 // ─── Extension methods ────────────────────────────────────────────────────────
@@ -56,14 +56,14 @@ enum DietaryTag {
   case LowCarb
   case Keto
 public:
-  def label(): String = select this {
-    case t is Vegan:       "Vegan"
-    case t is Vegetarian:  "Vegetarian"
-    case t is GlutenFree:  "Gluten-free"
-    case t is DairyFree:   "Dairy-free"
-    case t is HighProtein: "High-protein"
-    case t is LowCarb:     "Low-carb"
-    case t is Keto:        "Keto"
+  def label(): String = this match {
+    case t: Vegan => "Vegan"
+    case t: Vegetarian => "Vegetarian"
+    case t: GlutenFree => "Gluten-free"
+    case t: DairyFree => "Dairy-free"
+    case t: HighProtein => "High-protein"
+    case t: LowCarb => "Low-carb"
+    case t: Keto => "Keto"
   }
 }
 

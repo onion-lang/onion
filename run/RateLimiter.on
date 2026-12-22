@@ -2,7 +2,7 @@
 // Exercises: interface, class hierarchy (3 implementations), data-carrying
 // enum (Decision ADT), plain enum (Algorithm), records (Request, LimiterStats,
 // SimReport), collection pipelines (map/filter/fold/groupBy/sortedBy/count/
-// partition), select / pattern matching, foreach (ranges + map k,v),
+// partition), match / pattern matching, foreach (ranges + map k,v),
 // closures, string interpolation, try/catch, nullable, while loop, extension.
 
 import {
@@ -37,13 +37,13 @@ enum Decision {
   case Allowed(requestId: Int, remaining: Int)
   case Throttled(requestId: Int, retryAfter: Int)
 public:
-  def isAllowed(): Boolean = select this {
-    case a is Allowed:   true
-    case t is Throttled: false
+  def isAllowed(): Boolean = this match {
+    case a: Allowed => true
+    case t: Throttled => false
   }
-  def label(): String = select this {
-    case a is Allowed:   "OK   (left=#{a.remaining()})"
-    case t is Throttled: "DENY (retry+#{t.retryAfter()})"
+  def label(): String = this match {
+    case a: Allowed => "OK   (left=#{a.remaining()})"
+    case t: Throttled => "DENY (retry+#{t.retryAfter()})"
   }
 }
 

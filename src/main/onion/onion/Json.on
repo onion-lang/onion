@@ -362,27 +362,27 @@ public:
     def parseValue(): Object? {
       skipWhitespace()
       val c = peek()
-      select c {
-        case '{':
+      c match {
+        case '{' =>
           enter()
           try { return parseObject() } finally { depth -= 1 }
-        case '[':
+        case '[' =>
           enter()
           try { return parseArray() } finally { depth -= 1 }
-        case '"':
+        case '"' =>
           return parseString()
-        case 't':
+        case 't' =>
           expectLiteral("true")
           return JBoolean::TRUE
-        case 'f':
+        case 'f' =>
           expectLiteral("false")
           return JBoolean::FALSE
-        case 'n':
+        case 'n' =>
           expectLiteral("null")
           return null
-        case '-', '0', '1', '2', '3', '4', '5', '6', '7', '8', '9':
+        case '-' | '0' | '1' | '2' | '3' | '4' | '5' | '6' | '7' | '8' | '9' =>
           return parseNumber()
-        else:
+        case _ =>
           throw failure("Unexpected character: " + c)
       }
     }
@@ -469,15 +469,15 @@ public:
     def parseEscape(): Char {
       if isEOF() { throw failure("Unterminated string escape") }
       val escape = consume()
-      select escape {
-        case '"', '\\', '/': return escape
-        case 'b': return '\b'
-        case 'f': return '\f'
-        case 'n': return '\n'
-        case 'r': return '\r'
-        case 't': return '\t'
-        case 'u': return parseUnicodeEscape()
-        else: throw failure("Invalid escape sequence: \\" + escape)
+      escape match {
+        case '"' | '\\' | '/' => return escape
+        case 'b' => return '\b'
+        case 'f' => return '\f'
+        case 'n' => return '\n'
+        case 'r' => return '\r'
+        case 't' => return '\t'
+        case 'u' => return parseUnicodeEscape()
+        case _ => throw failure("Invalid escape sequence: \\" + escape)
       }
     }
 
@@ -672,15 +672,15 @@ private:
     sb.append('"')
     for var i = 0; i < text.length(); i += 1 {
       val c = text.charAt(i)
-      select c {
-        case '"':  sb.append("\\\"")
-        case '\\': sb.append("\\\\")
-        case '\b': sb.append("\\b")
-        case '\f': sb.append("\\f")
-        case '\n': sb.append("\\n")
-        case '\r': sb.append("\\r")
-        case '\t': sb.append("\\t")
-        else:
+      c match {
+        case '"' => sb.append("\\\"")
+        case '\\' => sb.append("\\\\")
+        case '\b' => sb.append("\\b")
+        case '\f' => sb.append("\\f")
+        case '\n' => sb.append("\\n")
+        case '\r' => sb.append("\\r")
+        case '\t' => sb.append("\\t")
+        case _ =>
           if c < ' ' {
             // Any other control character is written as a unicode escape
             sb.append(String::format("\\u%04x", c as Int))

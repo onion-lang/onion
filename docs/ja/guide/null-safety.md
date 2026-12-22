@@ -202,7 +202,7 @@ if x != null && x.length() > 0 { ... }   // && の右オペランド（そこで
 val ok = x == null || x.length() == 0    // || の右オペランド（左が false のとき x は非null）
 while x != null { x.length() }           // while 本体（x != null のときだけ実行される）
 for var i: Int = 0; x != null; i = i + 1 { x.length() }   // for 本体、同じ理由
-select v { case s when s != null: s.length() ... }        // `when` でガードされた case 本体
+v match { case s if s != null => s.length() ... }        // `if` でガードされた case 本体
 ```
 
 `while`/`for` の絞り込みはフロー依存なので、定番のポインタ前進ループが動きます。前進の**前**の使用は絞り込まれ、再代入でその先の絞り込みが解除されます:

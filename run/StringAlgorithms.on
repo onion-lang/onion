@@ -5,7 +5,7 @@
 // (SearchAlgo); plain enum (AhoState); abstract class / interface
 // (Searcher); generic class parameters; collection pipelines
 // (map / filter / fold / sortedBy / groupBy / find / distinct / count /
-// flatMap-style / zip); select / pattern matching; nullable; closures;
+// flatMap-style / zip); match / pattern matching; nullable; closures;
 // string interpolation; extension methods (String / Int); foreach (ranges and
 // map k,v); while loops; recursion; try / catch.
 //
@@ -395,26 +395,26 @@ def runSinglePattern(text: String, pattern: String): void {
   val algos: ArrayList[Object] = new ArrayList[Object]()
   algos.add(bf); algos.add(kmp); algos.add(za); algos.add(rk)
   foreach algo: Object in algos {
-    val matches: List[Object] = select algo {
-      case b is BruteForce: b.search(text, pattern)
-      case k is KMP:        k.search(text, pattern)
-      case z is ZAlgo:      z.search(text, pattern)
-      case r is RabinKarp:  r.search(text, pattern)
-      else: new ArrayList()
+    val matches: List[Object] = algo match {
+      case b: BruteForce => b.search(text, pattern)
+      case k: KMP => k.search(text, pattern)
+      case z: ZAlgo => z.search(text, pattern)
+      case r: RabinKarp => r.search(text, pattern)
+      case _ => new ArrayList()
     }
-    val c: Int = select algo {
-      case b is BruteForce: b.lastComps()
-      case k is KMP:        k.lastComps()
-      case z is ZAlgo:      z.lastComps()
-      case r is RabinKarp:  r.lastComps()
-      else: 0
+    val c: Int = algo match {
+      case b: BruteForce => b.lastComps()
+      case k: KMP => k.lastComps()
+      case z: ZAlgo => z.lastComps()
+      case r: RabinKarp => r.lastComps()
+      case _ => 0
     }
-    val name: String = select algo {
-      case b is BruteForce: b.name()
-      case k is KMP:        k.name()
-      case z is ZAlgo:      z.name()
-      case r is RabinKarp:  r.name()
-      else: "?"
+    val name: String = algo match {
+      case b: BruteForce => b.name()
+      case k: KMP => k.name()
+      case z: ZAlgo => z.name()
+      case r: RabinKarp => r.name()
+      case _ => "?"
     }
     val stat: SearchStats = new SearchStats(name, pattern, text.length(), matches.size(), c)
     IO::println("  " + stat.summary())

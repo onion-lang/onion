@@ -1,49 +1,31 @@
 import { regression.ShellSuite }
 
 /**
- * A Java/Scala-style type-pattern case, `case s: String:`. Onion's `select` uses `is`
- * for a type test (`case s is String:`); a colon after the binding name is never valid
- * there, so the parser consumes `s` as an ordinary value pattern and trips several
- * characters later, on the *second* colon that introduces the branch body -- never
- * mentioning `is`.
+ * The spellings of a case `match` does not read: those of the removed `select`
+ * (`case s is String:`, `case 1, 2:`, `when`, `else:`), each with the hint that shows a case.
  */
 class CaseTypeColonHintSpec extends ShellSuite {
+  def of(theCase: String, last: String = "case _ => return \"other\""): String =
+    messages("class Sample {\npublic:\n  def describe(x: Object): String = {\n    x match {\n    " + theCase +
+      "\n      return \"s\"\n    " + last + "\n    }\n  }\n}\n", "test.on", 10, "\n")
+
 public:
   def this {
-    // Java/Scala-style type-pattern case
-    test("hints at `is` for `case s: String:`") {
-      val msgs = messages("""
-class Sample {
-public:
-  def describe(x: Object): String = {
-    select x {
-    case s: String:
-      return s
-    else:
-      return "other"
-    }
-  }
-}
-""", "test.on", 10, "\n")
-      assert(msgs.contains("is"), "expected a hint mentioning `is`, got: " + msgs)
-      assert(msgs.contains("case s is String"), "expected the hint's example, got: " + msgs)
+    foreach theCase in ["case s: String:", "case s is String:", "case s is String =>", "case 1, 2 =>", "case 1:",
+        "case s: String when s != \"\" =>"] {
+      test("hints at the form of a case for `" + theCase + "`") {
+        val msgs = of(theCase)
+        assert(msgs.contains("case 1 | 2 =>"), "expected the hint's example, got: " + msgs)
+      }
     }
 
-    test("does not fire for the correct `case s is String:` form") {
-      val msgs = messages("""
-class Sample {
-public:
-  def describe(x: Object): String = {
-    select x {
-    case s is String:
-      return s
-    else:
-      return "other"
+    test("hints at `case _ =>` for `else:`") {
+      assert(of("case s: String =>", "else: return \"other\"").contains("case _ =>"))
     }
-  }
-}
-""", "test.on", 10, "\n")
-      assert(msgs.isEmpty(), "expected no errors for the correct `case s is String:` form, got: " + msgs)
+
+    test("does not fire for `case s: String =>`") {
+      val msgs = of("case s: String =>")
+      assert(msgs.isEmpty(), "expected no errors, got: " + msgs)
     }
   }
 }

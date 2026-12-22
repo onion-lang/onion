@@ -10,7 +10,7 @@
 //
 // Exercises: case-enum with zero-field cases, records with method bodies,
 // extension Double (logAdd), 2-D array arithmetic, foreach over ranges and
-// Map entries, select pattern matching, collection pipelines, string
+// Map entries, pattern matching, collection pipelines, string
 // interpolation, do[Option], nullable types, and operator overloading.
 
 import {
@@ -202,19 +202,19 @@ def makeModel(): HMM {
 }
 
 def stateLabel(i: Int): String =
-  select i {
-    case 0: "Sunny "
-    case 1: "Rainy "
-    case 2: "Cloudy"
-    else:   "???"
+  i match {
+    case 0 => "Sunny "
+    case 1 => "Rainy "
+    case 2 => "Cloudy"
+    case _ => "???"
   }
 
 def obsLabel(k: Int): String =
-  select k {
-    case 0: "Walk "
-    case 1: "Shop "
-    case 2: "Clean"
-    else:   "???"
+  k match {
+    case 0 => "Walk "
+    case 1 => "Shop "
+    case 2 => "Clean"
+    case _ => "???"
   }
 
 def printSequence(label: String, seq: Int[], labelFn: (Int) -> String): void {

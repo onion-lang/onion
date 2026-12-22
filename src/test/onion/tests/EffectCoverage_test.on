@@ -125,7 +125,7 @@ public:
     }
 
     test("the Onion walker implements every listed arm") {
-      val arms = matches("src/main/onion-late/onion/compiler/effects/OnionEffectWalk.on", "is TypedAST\\.([A-Za-z0-9_]+):")
+      val arms = matches("src/main/onion-late/onion/compiler/effects/OnionEffectWalk.on", "case \\w+: TypedAST\\.([A-Za-z0-9_]+)")
       covered(EffectInference::handledNodes, arms)
     }
   }

@@ -115,16 +115,16 @@ public:
       }
     }
 
-    test("""returns Err(kind "connect") when the connection is refused, and select can branch on kind""") {
+    test("""returns Err(kind "connect") when the connection is refused, and match can branch on kind""") {
       val port = refusedPort()
       val result = call(
         """    val r = Http::request("GET", "http://127.0.0.1:#{port}/x").timeoutSeconds(5).send()
     if r.isOk() { return "connected" }
     val f = r.getError()
-    val word: String = select f.kind() {
-      case "timeout": "slow"
-      case "connect": "unreachable"
-      else: "broken"
+    val word: String = f.kind() match {
+      case "timeout" => "slow"
+      case "connect" => "unreachable"
+      case _ => "broken"
     }
     return word + "|" + f.isConnect() + "|" + f.toString().startsWith("connect: GET http://127.0.0.1:#{port}/x: ")""")
       assertSuccess("unreachable|true|true", result)

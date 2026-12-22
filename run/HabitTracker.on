@@ -1,7 +1,7 @@
 // HabitTracker.on — daily habit tracking with streaks, analytics, and reporting.
 // Exercises: records with example clauses; data-carrying enum; plain enum; ADT enum;
 // class with mutable List fields; typed collection pipelines (filter/map/fold/
-// groupBy/sortedBy/sortedByDescending/find/any/count/distinct/zip); select/
+// groupBy/sortedBy/sortedByDescending/find/any/count/distinct/zip); match/
 // pattern matching (including type patterns on ADT); nullable fields and null
 // guards; extension methods on Int and String; closures; string interpolation;
 // try/catch; recursion (longest-streak); while + foreach (list, range, map).
@@ -23,21 +23,21 @@ enum CheckResult {
   case Missed(day: Int)
 
 public:
-  def day(): Int = select this {
-    case s is Success: s.day()
-    case s is Skipped: s.day()
-    case m is Missed:  m.day()
+  def day(): Int = this match {
+    case s: Success => s.day()
+    case s: Skipped => s.day()
+    case m: Missed => m.day()
   }
 
-  def isSuccess(): Boolean = select this {
-    case s is Success: true
-    else:              false
+  def isSuccess(): Boolean = this match {
+    case s: Success => true
+    case _ => false
   }
 
-  def label(): String = select this {
-    case s is Success: "✓ Done (#{s.note()})"
-    case s is Skipped: "~ Skip (#{s.reason()})"
-    case m is Missed:  "✗ Missed"
+  def label(): String = this match {
+    case s: Success => "✓ Done (#{s.note()})"
+    case s: Skipped => "~ Skip (#{s.reason()})"
+    case m: Missed => "✗ Missed"
   }
 }
 
@@ -101,11 +101,11 @@ extension String {
 }
 
 extension Frequency {
-  def label(): String = select this {
-    case Frequency::DAILY:    "Daily"
-    case Frequency::WEEKDAYS: "Weekdays"
-    case Frequency::WEEKENDS: "Weekends"
-    case Frequency::WEEKLY:   "Weekly"
+  def label(): String = this match {
+    case Frequency::DAILY => "Daily"
+    case Frequency::WEEKDAYS => "Weekdays"
+    case Frequency::WEEKENDS => "Weekends"
+    case Frequency::WEEKLY => "Weekly"
   }
 }
 
@@ -113,14 +113,14 @@ extension Frequency {
 
 def dayOfWeek(day: Int): DayOfWeek {
   val n = ((day - 1) % 7 + 7) % 7
-  select n {
-    case 0: return DayOfWeek::MON
-    case 1: return DayOfWeek::TUE
-    case 2: return DayOfWeek::WED
-    case 3: return DayOfWeek::THU
-    case 4: return DayOfWeek::FRI
-    case 5: return DayOfWeek::SAT
-    else:   return DayOfWeek::SUN
+  n match {
+    case 0 => return DayOfWeek::MON
+    case 1 => return DayOfWeek::TUE
+    case 2 => return DayOfWeek::WED
+    case 3 => return DayOfWeek::THU
+    case 4 => return DayOfWeek::FRI
+    case 5 => return DayOfWeek::SAT
+    case _ => return DayOfWeek::SUN
   }
 }
 
@@ -130,11 +130,11 @@ def isWeekend(day: Int): Boolean {
 }
 
 def habitAppliesOnDay(habit: Habit, day: Int): Boolean {
-  select habit.frequency() {
-    case Frequency::DAILY:    return true
-    case Frequency::WEEKDAYS: return !isWeekend(day)
-    case Frequency::WEEKENDS: return isWeekend(day)
-    case Frequency::WEEKLY:   return dayOfWeek(day) == DayOfWeek::MON
+  habit.frequency() match {
+    case Frequency::DAILY => return true
+    case Frequency::WEEKDAYS => return !isWeekend(day)
+    case Frequency::WEEKENDS => return isWeekend(day)
+    case Frequency::WEEKLY => return dayOfWeek(day) == DayOfWeek::MON
   }
   return false
 }

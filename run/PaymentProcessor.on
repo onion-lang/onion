@@ -51,20 +51,20 @@ enum CardType {
   Visa, Mastercard, Amex, Discover, Unknown
 
 public:
-  def label(): String = select this {
-    case CardType::Visa:       "Visa"
-    case CardType::Mastercard: "Mastercard"
-    case CardType::Amex:       "Amex"
-    case CardType::Discover:   "Discover"
-    case CardType::Unknown:    "Unknown"
+  def label(): String = this match {
+    case CardType::Visa => "Visa"
+    case CardType::Mastercard => "Mastercard"
+    case CardType::Amex => "Amex"
+    case CardType::Discover => "Discover"
+    case CardType::Unknown => "Unknown"
   }
 
-  def feeRate(): Double = select this {
-    case CardType::Visa:       0.019
-    case CardType::Mastercard: 0.020
-    case CardType::Amex:       0.030
-    case CardType::Discover:   0.021
-    case CardType::Unknown:    0.025
+  def feeRate(): Double = this match {
+    case CardType::Visa => 0.019
+    case CardType::Mastercard => 0.020
+    case CardType::Amex => 0.030
+    case CardType::Discover => 0.021
+    case CardType::Unknown => 0.025
   }
 
   static def detect(num: String): CardType {
@@ -95,24 +95,24 @@ enum TxResult {
   case Declined(reason: String)
 
 public:
-  def isApproved(): Boolean = select this {
-    case a is Approved: true
-    case d is Declined: false
+  def isApproved(): Boolean = this match {
+    case a: Approved => true
+    case d: Declined => false
   }
 
-  def netAmount(gross: Double): Double = select this {
-    case a is Approved: (gross - a.fee()).round2()
-    case d is Declined: 0.0
+  def netAmount(gross: Double): Double = this match {
+    case a: Approved => (gross - a.fee()).round2()
+    case d: Declined => 0.0
   }
 
-  def tag(): String = select this {
-    case a is Approved: "APPROVED"
-    case d is Declined: "DECLINED"
+  def tag(): String = this match {
+    case a: Approved => "APPROVED"
+    case d: Declined => "DECLINED"
   }
 
-  def detail(): String = select this {
-    case a is Approved: "fee=#{a.fee().usd()}"
-    case d is Declined: d.reason()
+  def detail(): String = this match {
+    case a: Approved => "fee=#{a.fee().usd()}"
+    case d: Declined => d.reason()
   }
 }
 

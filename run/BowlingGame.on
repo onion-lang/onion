@@ -5,7 +5,7 @@
 //
 // Features exercised: records, data-carrying enum, extension Int/String,
 // classes with interfaces, collection pipelines (map / sortedByDescending /
-// fold / filter / groupBy / partition / find / zip), select, foreach over
+// fold / filter / groupBy / partition / find / zip), match, foreach over
 // ranges and lists, while loops, string interpolation, closures, nullable
 // types and null checks, try/catch, recursion.
 
@@ -139,10 +139,10 @@ def frameMarker(rolls: List[Int], rollIdx: Int, frameNum: Int): String {
               else { "" + r2 }
     return r1s + r2s
   }
-  select frameKind(rolls, rollIdx) {
-    case FrameKind::STRIKE: return " X"
-    case FrameKind::SPARE:  return getR(rolls, rollIdx) + "/"
-    else:                   return getR(rolls, rollIdx) + " " + getR(rolls, rollIdx + 1)
+  frameKind(rolls, rollIdx) match {
+    case FrameKind::STRIKE => return " X"
+    case FrameKind::SPARE => return getR(rolls, rollIdx) + "/"
+    case _ => return getR(rolls, rollIdx) + " " + getR(rolls, rollIdx + 1)
   }
 }
 

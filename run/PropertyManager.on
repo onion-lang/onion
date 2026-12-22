@@ -1,7 +1,7 @@
 // Property Management System
 // Exercises: ADT enums, records with example clauses, classes, interfaces,
 // generics, collection pipelines (filter/map/fold/groupBy/sortedBy/distinct/
-// find/partition/zip), select/pattern-matching, nullable, closures,
+// find/partition/zip), match/pattern-matching, nullable, closures,
 // string interpolation, foreach (ranges and maps), try/catch, recursion,
 // extension methods on Int/String/Double.
 
@@ -14,48 +14,48 @@ import {
 enum PropertyType {
   APARTMENT, HOUSE, STUDIO, COMMERCIAL
 public:
-  def label(): String = select this {
-    case PropertyType::APARTMENT:  "Apartment"
-    case PropertyType::HOUSE:      "House"
-    case PropertyType::STUDIO:     "Studio"
-    case PropertyType::COMMERCIAL: "Commercial"
-    else: "Unknown"
+  def label(): String = this match {
+    case PropertyType::APARTMENT => "Apartment"
+    case PropertyType::HOUSE => "House"
+    case PropertyType::STUDIO => "Studio"
+    case PropertyType::COMMERCIAL => "Commercial"
+    case _ => "Unknown"
   }
 }
 
 enum LeaseStatus {
   ACTIVE, EXPIRED, TERMINATED, PENDING
 public:
-  def label(): String = select this {
-    case LeaseStatus::ACTIVE:     "Active"
-    case LeaseStatus::EXPIRED:    "Expired"
-    case LeaseStatus::TERMINATED: "Terminated"
-    case LeaseStatus::PENDING:    "Pending"
-    else: "Unknown"
+  def label(): String = this match {
+    case LeaseStatus::ACTIVE => "Active"
+    case LeaseStatus::EXPIRED => "Expired"
+    case LeaseStatus::TERMINATED => "Terminated"
+    case LeaseStatus::PENDING => "Pending"
+    case _ => "Unknown"
   }
-  def isLive(): Boolean = select this {
-    case LeaseStatus::ACTIVE:  true
-    case LeaseStatus::PENDING: true
-    else: false
+  def isLive(): Boolean = this match {
+    case LeaseStatus::ACTIVE => true
+    case LeaseStatus::PENDING => true
+    case _ => false
   }
 }
 
 enum MaintenancePriority {
   LOW, NORMAL, HIGH, EMERGENCY
 public:
-  def label(): String = select this {
-    case MaintenancePriority::LOW:       "Low"
-    case MaintenancePriority::NORMAL:    "Normal"
-    case MaintenancePriority::HIGH:      "High"
-    case MaintenancePriority::EMERGENCY: "EMERGENCY"
-    else: "?"
+  def label(): String = this match {
+    case MaintenancePriority::LOW => "Low"
+    case MaintenancePriority::NORMAL => "Normal"
+    case MaintenancePriority::HIGH => "High"
+    case MaintenancePriority::EMERGENCY => "EMERGENCY"
+    case _ => "?"
   }
-  def score(): Int = select this {
-    case MaintenancePriority::LOW:       1
-    case MaintenancePriority::NORMAL:    2
-    case MaintenancePriority::HIGH:      3
-    case MaintenancePriority::EMERGENCY: 4
-    else: 0
+  def score(): Int = this match {
+    case MaintenancePriority::LOW => 1
+    case MaintenancePriority::NORMAL => 2
+    case MaintenancePriority::HIGH => 3
+    case MaintenancePriority::EMERGENCY => 4
+    case _ => 0
   }
 }
 
@@ -115,16 +115,16 @@ public:
 // ── Extension methods ─────────────────────────────────────────────────────────
 
 extension Int {
-  def bedroomLabel(): String = select this {
-    case 0: "Studio"
-    case 1: "1 bed"
-    else:   "#{this} beds"
+  def bedroomLabel(): String = this match {
+    case 0 => "Studio"
+    case 1 => "1 bed"
+    case _ => "#{this} beds"
   }
-  def monthName(): String = select this {
-    case 1:  "Jan"; case 2:  "Feb"; case 3:  "Mar"; case 4:  "Apr"
-    case 5:  "May"; case 6:  "Jun"; case 7:  "Jul"; case 8:  "Aug"
-    case 9:  "Sep"; case 10: "Oct"; case 11: "Nov"; case 12: "Dec"
-    else: "???"
+  def monthName(): String = this match {
+    case 1 => "Jan"; case 2 =>  "Feb"; case 3 =>  "Mar"; case 4 =>  "Apr"
+    case 5 => "May"; case 6 =>  "Jun"; case 7 =>  "Jul"; case 8 =>  "Aug"
+    case 9 => "Sep"; case 10 => "Oct"; case 11 => "Nov"; case 12 => "Dec"
+    case _ => "???"
   }
   def toDouble(): Double = this * 1.0
 }

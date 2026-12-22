@@ -3,7 +3,7 @@
 //
 // Exercises: record...from re"..." (parseAll); ADT case-enum with dispatch methods;
 // extension methods on String; collection pipelines (fold/map/filter/sortedBy/
-// partition/windowed/groupBy/find/any/count/take/distinct/zip); select/is patterns;
+// partition/windowed/groupBy/find/any/count/take/distinct/zip); match/is patterns;
 // closures; string interpolation; foreach/while; nullable; Java interop (Math, StringBuilder).
 
 import {
@@ -33,10 +33,10 @@ enum ChartStyle {
   case Sparkline
   case Table
 public:
-  def label(): String = select this {
-    case s  is HBar:      "HBar(#{s.barWidth()})"
-    case sp is Sparkline: "Sparkline"
-    case tb is Table:     "Table"
+  def label(): String = this match {
+    case s: HBar => "HBar(#{s.barWidth()})"
+    case sp: Sparkline => "Sparkline"
+    case tb: Table => "Table"
   }
 }
 
@@ -178,10 +178,10 @@ def renderTable(pts: List[DataPoint], title: String): String {
 // ─── Dispatch by chart style ──────────────────────────────────────────────────
 
 def render(pts: List[DataPoint], style: ChartStyle, title: String): String =
-  select style {
-    case s  is HBar:      renderHBar(pts, s.barWidth(), title)
-    case sp is Sparkline: renderSparkline(pts, title)
-    case tb is Table:     renderTable(pts, title)
+  style match {
+    case s: HBar => renderHBar(pts, s.barWidth(), title)
+    case sp: Sparkline => renderSparkline(pts, title)
+    case tb: Table => renderTable(pts, title)
   }
 
 // ─── Pipeline showcase ────────────────────────────────────────────────────────

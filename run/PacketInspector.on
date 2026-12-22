@@ -2,7 +2,7 @@
 //   ADT enum (Protocol, ThreatLevel), records (Packet, FlowKey, AlertRecord,
 //   FlowStat, TrafficStats), class + interface (Inspector conforms Reportable),
 //   generics, collection pipelines (groupBy/sortedBy/filter/map/fold/partition/
-//   find/take/any/size), select exhaustiveness, nullable, closures, string
+//   find/take/any/size), match exhaustiveness, nullable, closures, string
 //   interpolation, foreach (ranges and map k,v), try/catch, extension methods.
 
 import { java.util.ArrayList; java.util.LinkedHashMap as JLinkedHashMap; }
@@ -56,15 +56,15 @@ enum ThreatLevel {
   case Suspicious(reason: String)
   case Dangerous(reason: String, score: Int)
 public:
-  def label(): String = select this {
-    case s is Safe:       "SAFE"
-    case s is Suspicious: "WARN"
-    case d is Dangerous:  "CRIT"
+  def label(): String = this match {
+    case s: Safe => "SAFE"
+    case s: Suspicious => "WARN"
+    case d: Dangerous => "CRIT"
   }
-  def riskScore(): Int = select this {
-    case s is Safe:       0
-    case s is Suspicious: 5
-    case d is Dangerous:  d.score()
+  def riskScore(): Int = this match {
+    case s: Safe => 0
+    case s: Suspicious => 5
+    case d: Dangerous => d.score()
   }
 }
 

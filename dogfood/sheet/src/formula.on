@@ -15,21 +15,21 @@ enum Value {
   case Fail(code: String)
 public:
   /** What the page shows. */
-  def shown(): String = select this {
-    case b is Blank: ""
-    case Num(n): Values::format(n)
-    case Str(s): s
-    case Bool(on): if on { "TRUE" } else { "FALSE" }
-    case Fail(code): code
+  def shown(): String = this match {
+    case b: Blank => ""
+    case Num(n) => Values::format(n)
+    case Str(s) => s
+    case Bool(on) => if on { "TRUE" } else { "FALSE" }
+    case Fail(code) => code
   }
 
   /** How the page aligns and colours it. */
-  def kind(): String = select this {
-    case b is Blank: "blank"
-    case n is Num: "number"
-    case s is Str: "text"
-    case b is Bool: "boolean"
-    case f is Fail: "error"
+  def kind(): String = this match {
+    case b: Blank => "blank"
+    case n: Num => "number"
+    case s: Str => "text"
+    case b: Bool => "boolean"
+    case f: Fail => "error"
   }
 }
 
@@ -222,13 +222,13 @@ class Parser(text: String) {
     if at >= pieces.size { throw new Broken("#ERROR!") }
     val piece = pieces[at]
     at++
-    select piece.kind() {
-      case "number": return new Literal(new Num(JDouble::parseDouble(piece.text())))
-      case "text":
+    piece.kind() match {
+      case "number" => return new Literal(new Num(JDouble::parseDouble(piece.text())))
+      case "text" =>
         val inside = piece.text().substring(1, piece.text().length() - 1)
         return new Literal(new Str(inside.replace("\"\"", "\"")))
-      case "error": return new Literal(new Fail(piece.text()))
-      case "cell":
+      case "error" => return new Literal(new Fail(piece.text()))
+      case "cell" =>
         val from = Formula::cell(piece.text())
         if sign() != ":" { return new Ref(inside(from)) }
         at++
@@ -236,13 +236,13 @@ class Parser(text: String) {
         val to = Formula::cell(pieces[at].text())
         at++
         return new Block(Formula::corners(inside(from), inside(to)))
-      case "name":
+      case "name" =>
         val name = piece.text().toUpperCase()
         if name == "TRUE" || name == "FALSE" { return new Literal(new Bool(name == "TRUE")) }
         if sign() != "(" { throw new Broken("#NAME?") }
         at++
         return new Call(name, arguments())
-      else:
+      case _ =>
         if piece.text() != "(" { throw new Broken("#ERROR!") }
         val whole = nested()
         expect(")")
@@ -291,14 +291,14 @@ public:
   }
 
   /** The cells and blocks a formula reads. */
-  static def reads(expr: Expr): List[Area] = select expr {
-    case l is Literal: []
-    case Ref(c): [new Area(c.row(), c.column(), c.row(), c.column())]
-    case Block(area): [area]
-    case Negate(of): reads(of)
-    case Percent(of): reads(of)
-    case Binary(op, left, right): reads(left) + reads(right)
-    case Call(name, args): args.flatMap { arg -> reads(arg) }
+  static def reads(expr: Expr): List[Area] = expr match {
+    case l: Literal => []
+    case Ref(c) => [new Area(c.row(), c.column(), c.row(), c.column())]
+    case Block(area) => [area]
+    case Negate(of) => reads(of)
+    case Percent(of) => reads(of)
+    case Binary(op, left, right) => reads(left) + reads(right)
+    case Call(name, args) => args.flatMap { arg -> reads(arg) }
   }
 }
 
@@ -306,32 +306,32 @@ public:
 class Evaluator(lookup: (Cell) -> Value) {
   val valueOf: (Cell) -> Value = lookup
 
-  def eval(expr: Expr): Value = select expr {
-    case Literal(v): sound(v)
-    case Ref(c): sound(valueOf(c))
-    case b is Block: throw new Broken("#VALUE!")
-    case Negate(of): new Num(-number(eval(of)))
-    case Percent(of): new Num(number(eval(of)) / 100.0)
-    case Binary(op, left, right): binary(op, eval(left), eval(right))
-    case Call(name, args): call(name, args)
+  def eval(expr: Expr): Value = expr match {
+    case Literal(v) => sound(v)
+    case Ref(c) => sound(valueOf(c))
+    case b: Block => throw new Broken("#VALUE!")
+    case Negate(of) => new Num(-number(eval(of)))
+    case Percent(of) => new Num(number(eval(of)) / 100.0)
+    case Binary(op, left, right) => binary(op, eval(left), eval(right))
+    case Call(name, args) => call(name, args)
   }
 
-  static def sound(value: Value): Value = select value {
-    case Fail(code): throw new Broken(code)
-    else: value
+  static def sound(value: Value): Value = value match {
+    case Fail(code) => throw new Broken(code)
+    case _ => value
   }
 
-  static def number(value: Value): Double = select value {
-    case b is Blank: 0.0
-    case Num(n): n
-    case Bool(on): if on { 1.0 } else { 0.0 }
-    case Str(s): Values::number(s) ?: throw new Broken("#VALUE!")
-    case Fail(code): throw new Broken(code)
+  static def number(value: Value): Double = value match {
+    case b: Blank => 0.0
+    case Num(n) => n
+    case Bool(on) => if on { 1.0 } else { 0.0 }
+    case Str(s) => Values::number(s) ?: throw new Broken("#VALUE!")
+    case Fail(code) => throw new Broken(code)
   }
 
-  static def truth(value: Value): Boolean = select value {
-    case Bool(on): on
-    else: number(value) != 0.0
+  static def truth(value: Value): Boolean = value match {
+    case Bool(on) => on
+    case _ => number(value) != 0.0
   }
 
   static def finite(n: Double): Value {
@@ -339,19 +339,19 @@ class Evaluator(lookup: (Cell) -> Value) {
     return new Num(n)
   }
 
-  static def binary(op: String, left: Value, right: Value): Value = select op {
-    case "+": finite(number(left) + number(right))
-    case "-": finite(number(left) - number(right))
-    case "*": finite(number(left) * number(right))
-    case "/": finite(number(left) / divisor(right))
-    case "^": finite(Math::pow(number(left), number(right)))
-    case "&": new Str(left.shown() + right.shown())
-    case "=": new Bool(order(left, right) == 0)
-    case "<>": new Bool(order(left, right) != 0)
-    case "<": new Bool(order(left, right) < 0)
-    case "<=": new Bool(order(left, right) <= 0)
-    case ">": new Bool(order(left, right) > 0)
-    else: new Bool(order(left, right) >= 0)
+  static def binary(op: String, left: Value, right: Value): Value = op match {
+    case "+" => finite(number(left) + number(right))
+    case "-" => finite(number(left) - number(right))
+    case "*" => finite(number(left) * number(right))
+    case "/" => finite(number(left) / divisor(right))
+    case "^" => finite(Math::pow(number(left), number(right)))
+    case "&" => new Str(left.shown() + right.shown())
+    case "=" => new Bool(order(left, right) == 0)
+    case "<>" => new Bool(order(left, right) != 0)
+    case "<" => new Bool(order(left, right) < 0)
+    case "<=" => new Bool(order(left, right) <= 0)
+    case ">" => new Bool(order(left, right) > 0)
+    case _ => new Bool(order(left, right) >= 0)
   }
 
   static def divisor(value: Value): Double {
@@ -378,9 +378,9 @@ class Evaluator(lookup: (Cell) -> Value) {
   def all(args: List[Expr]): List[Value] {
     val out: List[Value] = []
     foreach arg in args {
-      select arg {
-        case Block(area): foreach cell in area.cells() { out.add(sound(valueOf(cell))) }
-        else: out.add(eval(arg))
+      arg match {
+        case Block(area) => foreach cell in area.cells() { out.add(sound(valueOf(cell))) }
+        case _ => out.add(eval(arg))
       }
     }
     return out
@@ -390,56 +390,56 @@ class Evaluator(lookup: (Cell) -> Value) {
   def numbers(args: List[Expr]): List[Double] {
     val out: List[Double] = []
     foreach arg in args {
-      select arg {
-        case Block(area):
+      arg match {
+        case Block(area) =>
           foreach cell in area.cells() {
-            select sound(valueOf(cell)) {
-              case Num(n): out.add(n)
-              else: {}
+            sound(valueOf(cell)) match {
+              case Num(n) => out.add(n)
+              case _ => {}
             }
           }
-        else: out.add(number(eval(arg)))
+        case _ => out.add(number(eval(arg)))
       }
     }
     return out
   }
 
-  def call(name: String, args: List[Expr]): Value = select name {
-    case "SUM": finite(total(numbers(args)))
-    case "AVERAGE":
+  def call(name: String, args: List[Expr]): Value = name match {
+    case "SUM" => finite(total(numbers(args)))
+    case "AVERAGE" =>
       val all = numbers(args)
       if all.isEmpty() { throw new Broken("#DIV/0!") }
       finite(total(all) / all.size)
-    case "MIN": new Num(numbers(args).minOrNull() ?: 0.0)
-    case "MAX": new Num(numbers(args).maxOrNull() ?: 0.0)
-    case "COUNT": new Num(numbers(args).size as Double)
-    case "COUNTA": new Num(all(args).filter { v -> !(v is Blank) }.size as Double)
-    case "IF":
+    case "MIN" => new Num(numbers(args).minOrNull() ?: 0.0)
+    case "MAX" => new Num(numbers(args).maxOrNull() ?: 0.0)
+    case "COUNT" => new Num(numbers(args).size as Double)
+    case "COUNTA" => new Num(all(args).filter { v -> !(v is Blank) }.size as Double)
+    case "IF" =>
       arity(args, 2, 3)
       if truth(eval(args[0])) { eval(args[1]) } else if args.size == 3 { eval(args[2]) } else { new Bool(false) }
-    case "IFERROR":
+    case "IFERROR" =>
       arity(args, 2, 2)
       try { eval(args[0]) } catch e: Broken { eval(args[1]) }
-    case "AND": new Bool(all(args).all { v -> truth(v) })
-    case "OR": new Bool(all(args).any { v -> truth(v) })
-    case "NOT": new Bool(!truth(only(args)))
-    case "ABS": new Num(Math::abs(number(only(args))))
-    case "INT": new Num(Math::floor(number(only(args))))
-    case "SQRT": finite(Math::sqrt(number(only(args))))
-    case "MOD":
+    case "AND" => new Bool(all(args).all { v -> truth(v) })
+    case "OR" => new Bool(all(args).any { v -> truth(v) })
+    case "NOT" => new Bool(!truth(only(args)))
+    case "ABS" => new Num(Math::abs(number(only(args))))
+    case "INT" => new Num(Math::floor(number(only(args))))
+    case "SQRT" => finite(Math::sqrt(number(only(args))))
+    case "MOD" =>
       arity(args, 2, 2)
       val by = divisor(eval(args[1]))
       val n = number(eval(args[0]))
       finite(n - by * Math::floor(n / by))
-    case "ROUND":
+    case "ROUND" =>
       arity(args, 1, 2)
       val digits = if args.size == 2 { number(eval(args[1])) as Int } else { 0 }
       new Num(round(number(eval(args[0])), digits))
-    case "LEN": new Num(only(args).shown().length() as Double)
-    case "UPPER": new Str(only(args).shown().toUpperCase())
-    case "LOWER": new Str(only(args).shown().toLowerCase())
-    case "CONCAT": new Str(all(args).map { v -> v.shown() }.join(""))
-    else: throw new Broken("#NAME?")
+    case "LEN" => new Num(only(args).shown().length() as Double)
+    case "UPPER" => new Str(only(args).shown().toUpperCase())
+    case "LOWER" => new Str(only(args).shown().toLowerCase())
+    case "CONCAT" => new Str(all(args).map { v -> v.shown() }.join(""))
+    case _ => throw new Broken("#NAME?")
   }
 
   def only(args: List[Expr]): Value {

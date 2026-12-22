@@ -6,7 +6,7 @@
 // Exercises: ADT case-enum with methods; records with methods; classes
 //   implementing an interface (public: section); extension methods on
 //   Double/Int/String; collection pipelines (map/filter/fold/reduce/
-//   sortedBy/find/groupBy/partition/any/count); select + type-pattern
+//   sortedBy/find/groupBy/partition/any/count); match + type-pattern
 //   matching; nullable types; closures; string interpolation;
 //   foreach (ranges and List); while loop; try/catch.
 
@@ -90,19 +90,19 @@ enum SimKind {
   case GeomMean
   case DrunkardWalk(steps: Int)
 public:
-  def label(): String = select this {
-    case k is PiEstimation:    "π via unit-circle dart throw"
-    case k is BirthdayParadox: "P(collision) in group of #{k.grp()}"
-    case k is MontyHall:       "Monty Hall win-by-switching"
-    case k is GeomMean:        "E[flips to first head] (fair coin)"
-    case k is DrunkardWalk:    "1D walk mean |x| after #{k.steps()} steps"
+  def label(): String = this match {
+    case k: PiEstimation => "π via unit-circle dart throw"
+    case k: BirthdayParadox => "P(collision) in group of #{k.grp()}"
+    case k: MontyHall => "Monty Hall win-by-switching"
+    case k: GeomMean => "E[flips to first head] (fair coin)"
+    case k: DrunkardWalk => "1D walk mean |x| after #{k.steps()} steps"
   }
-  def refValue(): Double = select this {
-    case k is PiEstimation:    Math::PI
-    case k is BirthdayParadox: 1.0 - birthdayNone(k.grp())
-    case k is MontyHall:       2.0 / 3.0
-    case k is GeomMean:        2.0
-    case k is DrunkardWalk:    Math::sqrt(2.0 * k.steps().toD() / Math::PI)
+  def refValue(): Double = this match {
+    case k: PiEstimation => Math::PI
+    case k: BirthdayParadox => 1.0 - birthdayNone(k.grp())
+    case k: MontyHall => 2.0 / 3.0
+    case k: GeomMean => 2.0
+    case k: DrunkardWalk => Math::sqrt(2.0 * k.steps().toD() / Math::PI)
   }
 }
 

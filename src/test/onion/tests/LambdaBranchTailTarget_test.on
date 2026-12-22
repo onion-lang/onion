@@ -8,7 +8,7 @@ import {
 
 /**
  * Issue #3243: a lambda passed to a generic method whose last expression is an
- * `if`/`else` (or `select`, `try`) with `Option[String]` and `Option[Int]` branches
+ * `if`/`else` (or `match`, `try`) with `Option[String]` and `Option[Int]` branches
  * joined to the raw `Option`, which fit the call's target `Option[Int]`, so a
  * `String` sat in an `Option[Int]` and the program threw ClassCastException later.
  */
@@ -46,12 +46,12 @@ public:
       assertEquals(errors("val c: Option[Int] = ch2(() -> if b { tail } else { other })\n"), ["E0000@6"])
     }
 
-    test("select and try") {
+    test("match and try") {
       assertEquals(errors(
         """val c: Option[Int] = ch2(() -> {
-  select 1 {
-  case 1: tail
-  else: other
+  1 match {
+  case 1 => tail
+  case _ => other
   }
 })
 """), ["E0000@9"])

@@ -4,7 +4,7 @@
 // and exports a JSON report.
 //
 // Features exercised: ADT case-enums (Question) with a shared accessor via
-// select/type-pattern matching; records with example clauses; derive!(Json)
+// match/type-pattern matching; records with example clauses; derive!(Json)
 // for JSON export; do[Result] for validation chains; extension Double/Int for
 // formatting helpers; collection pipelines (filter/count/fold/forEach/any);
 // closures; string interpolation; foreach over map (k,v) and list; nullable
@@ -55,23 +55,23 @@ enum Question {
   case Open(key: String, label: String)
 
 public:
-  def key(): String = select this {
-    case q is Rating: q.key()
-    case q is YesNo:  q.key()
-    case q is Choice: q.key()
-    case q is Open:   q.key()
+  def key(): String = this match {
+    case q: Rating => q.key()
+    case q: YesNo => q.key()
+    case q: Choice => q.key()
+    case q: Open => q.key()
   }
-  def label(): String = select this {
-    case q is Rating: q.label()
-    case q is YesNo:  q.label()
-    case q is Choice: q.label()
-    case q is Open:   q.label()
+  def label(): String = this match {
+    case q: Rating => q.label()
+    case q: YesNo => q.label()
+    case q: Choice => q.label()
+    case q: Open => q.label()
   }
-  def kindTag(): String = select this {
-    case r  is Rating: "rating"
-    case yn is YesNo:  "yesno"
-    case ch is Choice: "choice"
-    case op is Open:   "open"
+  def kindTag(): String = this match {
+    case r: Rating => "rating"
+    case yn: YesNo => "yesno"
+    case ch: Choice => "choice"
+    case op: Open => "open"
   }
 }
 
@@ -147,10 +147,10 @@ def validateRating(key: String, raw: String, lo: Int, hi: Int): Result[Int, Stri
 
 def validateYesNo(key: String, raw: String): Result[Boolean, String] {
   val s: String = raw.trim().toLowerCase()
-  select s {
-  case "yes", "y", "true", "1": return Result::ok(true)
-  case "no",  "n", "false", "0": return Result::ok(false)
-  else: return Result::err("#{key}: expected yes/no, got '#{raw}'")
+  s match {
+  case "yes" | "y" | "true" | "1" => return Result::ok(true)
+  case "no" |  "n" | "false" | "0" => return Result::ok(false)
+  case _ => return Result::err("#{key}: expected yes/no, got '#{raw}'")
   }
 }
 
@@ -320,20 +320,20 @@ IO::println("── Results by Question ─────────────�
 foreach q: Question in questions {
   IO::println("")
   IO::println("[#{q.kindTag().toUpperCase()}] #{q.key()}")
-  select q {
-  case r is Rating:
+  q match {
+  case r: Rating =>
     val s: RatingSummary = computeRatingSummary(r, responses)
     ratingResults.add(s)
     printRatingSummary(s)
-  case yn is YesNo:
+  case yn: YesNo =>
     val s: YesNoSummary = computeYesNoSummary(yn, responses)
     yesnoResults.add(s)
     printYesNoSummary(s)
-  case ch is Choice:
+  case ch: Choice =>
     val s: ChoiceSummary = computeChoiceSummary(ch, responses)
     choiceResults.add(s)
     printChoiceSummary(s)
-  case op is Open:
+  case op: Open =>
     val s: OpenSummary = computeOpenSummary(op, responses)
     openResults.add(s)
     printOpenSummary(s)

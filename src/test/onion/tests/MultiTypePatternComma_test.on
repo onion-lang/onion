@@ -21,10 +21,10 @@ enum Shape { case Circle(radius: Double); case Square(side: Double); case Triang
 class Test {
 public:
   static def isRound(sh: Shape): Boolean {
-    return select sh {
-      case c is Circle: true
-      case s is Square, t is Triangle: false
-      else: false
+    return sh match {
+      case c: Circle => true
+      case s: Square | t: Triangle => false
+      case _ => false
     };
   }
   static def main(args: String[]): Int { return 0 }
@@ -39,9 +39,9 @@ enum DataType { case IntType; case BigIntType; case BooleanType }
 class Test {
 public:
   static def isNumeric(d: DataType): Boolean {
-    return select d {
-      case x is IntType, x is BigIntType: true
-      else: false
+    return d match {
+      case x: IntType | x: BigIntType => true
+      case _ => false
     };
   }
   static def main(args: String[]): Int { return 0 }
@@ -55,9 +55,9 @@ public:
 class Test {
 public:
   static def describe(n: Int): String {
-    return select n {
-      case 1, 2, 3: "small"
-      else: "other"
+    return n match {
+      case 1 | 2 | 3 => "small"
+      case _ => "other"
     };
   }
   static def main(args: String[]): String {
@@ -73,8 +73,8 @@ public:
 class Test {
 public:
   static def describe(x: Object): String {
-    return select x {
-      case s is String, _: "str-or-anything:" + x
+    return x match {
+      case s: String | _ => "str-or-anything:" + x
     };
   }
   static def main(args: String[]): String {
@@ -91,10 +91,10 @@ enum Shape { case Circle(radius: Double); case Square(side: Double); case Triang
 class Test {
 public:
   static def isRound(sh: Shape): Boolean {
-    return select sh {
-      case c is Circle: true
-      case s is Square: false
-      case t is Triangle: false
+    return sh match {
+      case c: Circle => true
+      case s: Square => false
+      case t: Triangle => false
     };
   }
   static def main(args: String[]): String {

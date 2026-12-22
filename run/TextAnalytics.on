@@ -1,7 +1,7 @@
 // TextAnalytics.on — multi-document analysis: sentence stats, readability,
 // top-word comparison, and a Jaccard similarity score between documents.
 // Exercises records, data-carrying enums, classes, Map/List pipelines, closures,
-// nullable types, select / pattern matching, foreach, and sorting.
+// nullable types, match / pattern matching, foreach, and sorting.
 
 // ── Records ──────────────────────────────────────────────────────────────────
 
@@ -15,11 +15,11 @@ public:
 record SentenceInfo(text: String, wordCount: Int) {
 public:
   def label(): String =
-    select wordCount {
-      case 0, 1, 2, 3, 4, 5: "very short"
-      case 6, 7, 8, 9, 10:    "short"
-      case 11, 12, 13, 14, 15, 16, 17, 18, 19, 20: "medium"
-      else:                    "long"
+    wordCount match {
+      case 0 | 1 | 2 | 3 | 4 | 5 => "very short"
+      case 6 | 7 | 8 | 9 | 10 => "short"
+      case 11 | 12 | 13 | 14 | 15 | 16 | 17 | 18 | 19 | 20 => "medium"
+      case _ => "long"
     }
 }
 
@@ -43,12 +43,12 @@ enum ReadabilityLevel {
   case VeryHard
 
 public:
-  def label(): String = select this {
-    case v is VeryEasy: "Very Easy"
-    case e is Easy:     "Easy"
-    case m is Medium:   "Standard"
-    case h is Hard:     "Hard"
-    case v is VeryHard: "Very Hard"
+  def label(): String = this match {
+    case v: VeryEasy => "Very Easy"
+    case e: Easy => "Easy"
+    case m: Medium => "Standard"
+    case h: Hard => "Hard"
+    case v: VeryHard => "Very Hard"
   }
 }
 

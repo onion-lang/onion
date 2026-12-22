@@ -3,7 +3,7 @@
 // extension Int and String methods; class with mutable collection state;
 // nullable returnedDay (Int?); collection pipelines (any/count/find/filter/map/
 // fold/groupBy/sortedBy/sortedByDescending/take/distinct); foreach (k,v) on Map;
-// select type-pattern exhaustiveness (ADT enum); string interpolation;
+// match type-pattern exhaustiveness (ADT enum); string interpolation;
 // try/catch; while; multiple explicit return paths.
 
 // ─── Genre (plain enum) ──────────────────────────────────────────────────────
@@ -20,18 +20,18 @@ enum LoanStatus {
   case Overdue(dueDay: Int, daysLate: Int)
 
 public:
-  def label(): String = select this {
-    case s is Active:   "Active (due day #{s.dueDay()})"
-    case s is Returned: if s.onTime() { "Returned on time (day #{s.returnedDay()})" } else { "Returned LATE (day #{s.returnedDay()})" }
-    case s is Overdue:  "OVERDUE — #{s.daysLate()} day(s) late (was due day #{s.dueDay()})"
+  def label(): String = this match {
+    case s: Active => "Active (due day #{s.dueDay()})"
+    case s: Returned => if s.onTime() { "Returned on time (day #{s.returnedDay()})" } else { "Returned LATE (day #{s.returnedDay()})" }
+    case s: Overdue => "OVERDUE — #{s.daysLate()} day(s) late (was due day #{s.dueDay()})"
   }
-  def isActive(): Boolean = select this {
-    case s is Active: true
-    else:             false
+  def isActive(): Boolean = this match {
+    case s: Active => true
+    case _ => false
   }
-  def isOverdue(): Boolean = select this {
-    case s is Overdue: true
-    else:              false
+  def isOverdue(): Boolean = this match {
+    case s: Overdue => true
+    case _ => false
   }
 }
 

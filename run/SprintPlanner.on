@@ -2,7 +2,7 @@
 // Exercises: data-carrying enum, ADT enum, plain enum with methods,
 // records (incl. generic), class implementing interface, extension methods
 // (Int, String), collection pipelines (map/filter/fold/groupBy/sortedBy/
-// distinct/partition/zip/reduce/find), select + type-pattern matching,
+// distinct/partition/zip/reduce/find), match + type-pattern matching,
 // nullable assignees, closures, string interpolation, try/catch, recursion,
 // foreach over ranges and map (k,v) entries, while loop.
 
@@ -30,10 +30,10 @@ extension String {
 enum Priority(weight: Int) {
   HIGH(3), MEDIUM(2), LOW(1)
 public:
-  def label(): String = select this {
-    case Priority::HIGH:   "HIGH"
-    case Priority::MEDIUM: "MED"
-    else:                  "LOW"
+  def label(): String = this match {
+    case Priority::HIGH => "HIGH"
+    case Priority::MEDIUM => "MED"
+    case _ => "LOW"
   }
 }
 
@@ -42,11 +42,11 @@ public:
 enum Status {
   TODO, IN_PROGRESS, DONE, BLOCKED
 public:
-  def symbol(): String = select this {
-    case Status::DONE:        "[x]"
-    case Status::IN_PROGRESS: "[>]"
-    case Status::BLOCKED:     "[!]"
-    else:                     "[ ]"
+  def symbol(): String = this match {
+    case Status::DONE => "[x]"
+    case Status::IN_PROGRESS => "[>]"
+    case Status::BLOCKED => "[!]"
+    case _ => "[ ]"
   }
   def isOpen(): Boolean = this != Status::DONE
 }
@@ -58,10 +58,10 @@ enum CapacityStatus {
   case CapWarn(pct: Int)
   case CapOver(pct: Int, excess: Int)
 public:
-  def banner(): String = select this {
-    case c is CapOk:   "[OK]   #{c.pct()}% capacity used"
-    case w is CapWarn: "[WARN] #{w.pct()}% capacity used"
-    case o is CapOver: "[OVER] #{o.pct()}% capacity (#{o.excess()} pts over)"
+  def banner(): String = this match {
+    case c: CapOk => "[OK]   #{c.pct()}% capacity used"
+    case w: CapWarn => "[WARN] #{w.pct()}% capacity used"
+    case o: CapOver => "[OVER] #{o.pct()}% capacity (#{o.excess()} pts over)"
   }
 }
 

@@ -10,7 +10,7 @@
 //
 // Exercises: records with methods, classes, extension methods on Double,
 //   foreach ranges, ArrayList, Format::fixed, Math::sqrt, string interpolation,
-//   if-expressions, select, nullable, collection pipeline (map/fold).
+//   if-expressions, match, nullable, collection pipeline (map/fold).
 //
 // Run: java -cp onion.jar onion.tools.ScriptRunner run/KalmanFilter.on
 

@@ -77,7 +77,7 @@ public:
     return result
   }
   /**
-   * The lambdas that end in a `try`, `if`, `select` or `synchronized`. Its branches may have no
+   * The lambdas that end in a `try`, `if`, `match` or `synchronized`. Its branches may have no
    * common type, which is an error only when the method called takes the lambda's result.
    */
   static def branchingClosures(args: List[AST.Expression]): Set[Integer] {
@@ -91,7 +91,7 @@ public:
   static def endsInBranches(body: AST.BlockExpression): Boolean {
     if body == null || body.elementsList().isEmpty() { return false }
     val last: Object = body.elementsList().get(body.elementsList().size() - 1)
-    return last is AST.TryExpression || last is AST.IfExpression || last is AST.SelectExpression || last is AST.SynchronizedExpression
+    return last is AST.TryExpression || last is AST.IfExpression || last is AST.MatchExpression || last is AST.SynchronizedExpression
   }
   static def isClosureWithUntypedParams(expr: AST.Expression): Boolean = helpers.isClosureWithUntypedParams(expr)
   static def evaluateInWrittenOrder(args: List[AST.Expression], names: List[String], params: TypedAST.Term[], context: LocalContext): TypedAST.Term[] =

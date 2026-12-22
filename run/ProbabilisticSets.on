@@ -353,15 +353,15 @@ enum SketchConfig {
   case CmsConfig(depth: Int, width: Int)
 
 public:
-  def label(): String = select this {
-    case c is HllConfig:    "HyperLogLog b=#{c.bits()} m=#{1 << c.bits()}"
-    case c is MinHashConfig:"MinHash k=#{c.k()}"
-    case c is CmsConfig:    "CountMin depth=#{c.depth()} width=#{c.width()}"
+  def label(): String = this match {
+    case c: HllConfig => "HyperLogLog b=#{c.bits()} m=#{1 << c.bits()}"
+    case c: MinHashConfig => "MinHash k=#{c.k()}"
+    case c: CmsConfig => "CountMin depth=#{c.depth()} width=#{c.width()}"
   }
-  def memoryBytes(): Int = select this {
-    case c is HllConfig:    (1 << c.bits()) * 1
-    case c is MinHashConfig: c.k() * 4
-    case c is CmsConfig:    c.depth() * c.width() * 4
+  def memoryBytes(): Int = this match {
+    case c: HllConfig => (1 << c.bits()) * 1
+    case c: MinHashConfig => c.k() * 4
+    case c: CmsConfig => c.depth() * c.width() * 4
   }
 }
 
@@ -401,15 +401,15 @@ def runScaleBenchmark(): void {
   ]
 
   foreach cfg: SketchConfig in configs {
-    select cfg {
-      case c is HllConfig:
+    cfg match {
+      case c: HllConfig =>
         val hll = new HyperLogLog(c.bits())
         foreach w: String in words { hll.add(w) }
         val est   = hll.cardinality()
         val errPct = (Math::abs(est - VOCAB) + 0.0) / (VOCAB + 0.0) * 100.0
         val errRnd = Math::round(errPct * 10.0) / 10.0
         IO::println("  #{cfg.label()}  mem=#{cfg.memoryBytes()}B  est=#{est}  err=#{errRnd}%")
-      else:
+      case _ =>
     }
   }
   IO::println("")

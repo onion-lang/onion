@@ -2,7 +2,7 @@
 // Exercises: data-carrying enum, ADT enum, records (with methods + examples),
 // class implementing interface, extension methods (Int, String, Double),
 // collection pipelines (map/filter/fold/groupBy/sortedBy/find/partition/distinct),
-// select + type-pattern matching (ADT exhaustiveness), nullable fields + null checks,
+// match + type-pattern matching (ADT exhaustiveness), nullable fields + null checks,
 // closures, string interpolation, try/catch, recursion, foreach (ranges + map k,v),
 // while loop, do[List] list comprehension.
 
@@ -41,12 +41,12 @@ extension String {
 enum MealType(startH: Int, endH: Int) {
   BREAKFAST(6, 10), LUNCH(11, 14), DINNER(17, 21), SNACK(0, 23), DESSERT(12, 23)
 public:
-  def label(): String = select this {
-    case MealType::BREAKFAST: "Breakfast"
-    case MealType::LUNCH:     "Lunch"
-    case MealType::DINNER:    "Dinner"
-    case MealType::SNACK:     "Snack"
-    else:                     "Dessert"
+  def label(): String = this match {
+    case MealType::BREAKFAST => "Breakfast"
+    case MealType::LUNCH => "Lunch"
+    case MealType::DINNER => "Dinner"
+    case MealType::SNACK => "Snack"
+    case _ => "Dessert"
   }
   def window(): String = "#{this.startH()}:00-#{this.endH()}:00"
 }
@@ -59,11 +59,11 @@ enum DietaryFlag {
   case HighProtein(minGrams: Int)
   case LowCarb(maxGrams: Int)
 public:
-  def badge(): String = select this {
-    case v is Vegan:       "VEGAN"
-    case g is GlutenFree:  if g.certified() { "GF✓" } else { "GF?" }
-    case h is HighProtein: "PROTEIN(#{h.minGrams()}g+)"
-    case l is LowCarb:     "LOW-CARB(<#{l.maxGrams()}g)"
+  def badge(): String = this match {
+    case v: Vegan => "VEGAN"
+    case g: GlutenFree => if g.certified() { "GF✓" } else { "GF?" }
+    case h: HighProtein => "PROTEIN(#{h.minGrams()}g+)"
+    case l: LowCarb => "LOW-CARB(<#{l.maxGrams()}g)"
   }
 }
 
@@ -146,9 +146,9 @@ public:
     foreach r: Recipe in recipes {
       var found: Boolean = false
       foreach f: DietaryFlag in r.flags() {
-        val isLc: Boolean = select f {
-          case l is LowCarb: true
-          else: false
+        val isLc: Boolean = f match {
+          case l: LowCarb => true
+          case _ => false
         }
         if isLc { found = true }
       }

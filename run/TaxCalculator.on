@@ -1,6 +1,6 @@
 // TaxCalculator.on — progressive income-tax engine exercising records,
 // sealed-case enums, collection pipelines, nullable types, pattern matching
-// (select + `is`), foreach/ranges, and string interpolation.
+// (match + `is`), foreach/ranges, and string interpolation.
 
 // ── Income categorisation ────────────────────────────────────────────────────
 enum IncomeKind {
@@ -10,17 +10,17 @@ enum IncomeKind {
   case LongTermGain
   case ShortTermGain
 public:
-  def label(): String = select this {
-    case x is Wage:          "Wages"
-    case x is Interest:      "Interest"
-    case x is Dividend:      "Dividends"
-    case x is LongTermGain:  "Long-term capital gain"
-    case x is ShortTermGain: "Short-term capital gain"
+  def label(): String = this match {
+    case x: Wage => "Wages"
+    case x: Interest => "Interest"
+    case x: Dividend => "Dividends"
+    case x: LongTermGain => "Long-term capital gain"
+    case x: ShortTermGain => "Short-term capital gain"
   }
-  def isPreferential(): Boolean = select this {
-    case x is LongTermGain: true
-    case x is Dividend:     true
-    else:                   false
+  def isPreferential(): Boolean = this match {
+    case x: LongTermGain => true
+    case x: Dividend => true
+    case _ => false
   }
 }
 
@@ -37,17 +37,17 @@ enum FilingStatus {
   case MarriedSeparate
   case HeadOfHousehold
 public:
-  def label(): String = select this {
-    case x is Single:          "Single"
-    case x is MarriedJoint:    "Married Filing Jointly"
-    case x is MarriedSeparate: "Married Filing Separately"
-    case x is HeadOfHousehold: "Head of Household"
+  def label(): String = this match {
+    case x: Single => "Single"
+    case x: MarriedJoint => "Married Filing Jointly"
+    case x: MarriedSeparate => "Married Filing Separately"
+    case x: HeadOfHousehold => "Head of Household"
   }
-  def standardDeduction(): Int = select this {
-    case x is Single:          14600
-    case x is MarriedJoint:    29200
-    case x is MarriedSeparate: 14600
-    case x is HeadOfHousehold: 21900
+  def standardDeduction(): Int = this match {
+    case x: Single => 14600
+    case x: MarriedJoint => 29200
+    case x: MarriedSeparate => 14600
+    case x: HeadOfHousehold => 21900
   }
 }
 
@@ -91,17 +91,17 @@ def bracketTax(income: Int, brackets: List[TaxBracket]): Int {
 
 // ── LTCG preferential rates ──────────────────────────────────────────────────
 def ltcgTax(gainAmt: Int, totalTaxable: Int, status: FilingStatus): Int {
-  val t0: Int = select status {
-    case x is Single:          47025
-    case x is MarriedJoint:    94050
-    case x is MarriedSeparate: 47025
-    case x is HeadOfHousehold: 63000
+  val t0: Int = status match {
+    case x: Single => 47025
+    case x: MarriedJoint => 94050
+    case x: MarriedSeparate => 47025
+    case x: HeadOfHousehold => 63000
   }
-  val t15: Int = select status {
-    case x is Single:          518900
-    case x is MarriedJoint:    583750
-    case x is MarriedSeparate: 291875
-    case x is HeadOfHousehold: 551350
+  val t15: Int = status match {
+    case x: Single => 518900
+    case x: MarriedJoint => 583750
+    case x: MarriedSeparate => 291875
+    case x: HeadOfHousehold => 551350
   }
   if gainAmt <= 0          { return 0 }
   if totalTaxable <= t0    { return 0 }
@@ -168,11 +168,11 @@ public:
     return ordinary
   }
 
-  def brackets(): List[TaxBracket] = select _status {
-    case x is Single:          SINGLE_BRACKETS
-    case x is MarriedSeparate: SINGLE_BRACKETS
-    case x is MarriedJoint:    JOINT_BRACKETS
-    case x is HeadOfHousehold: SINGLE_BRACKETS
+  def brackets(): List[TaxBracket] = _status match {
+    case x: Single => SINGLE_BRACKETS
+    case x: MarriedSeparate => SINGLE_BRACKETS
+    case x: MarriedJoint => JOINT_BRACKETS
+    case x: HeadOfHousehold => SINGLE_BRACKETS
   }
 
   def totalTax(): Int {

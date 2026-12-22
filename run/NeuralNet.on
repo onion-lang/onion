@@ -1,7 +1,7 @@
 // NeuralNet.on — A simple multi-layer perceptron with stochastic gradient descent.
 // Demonstrates: records with methods; classes; extension Double/Int; List pipelines
 // (map/filter/fold/zip/reduce); .add() mutable lists; foreach ranges; while loops;
-// string interpolation; nullable types; select/pattern matching; closures.
+// string interpolation; nullable types; match/pattern matching; closures.
 //
 // Trains a 2-layer network (2->4->1) to learn XOR, then a 3-input parity function.
 

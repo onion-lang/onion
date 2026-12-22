@@ -62,16 +62,16 @@ public:
    */
   static def read(tag: String, text: String?, origin: Origin?, path: String?): Outcome[Object] {
     try {
-      select tag {
-        case "String":  return Outcome::ok(text as Object)
-        case "Int":     return Outcome::ok(JInteger::valueOf(text as String) as Object)
-        case "Long":    return Outcome::ok(JLong::valueOf(text as String) as Object)
-        case "Double":  return Outcome::ok(JDouble::valueOf(toStrictDecimal(text)) as Object)
-        case "Float":   return Outcome::ok(JFloat::valueOf(toStrictDecimal(text)) as Object)
-        case "Boolean": return Outcome::ok(JBoolean::valueOf(toBoolean(text)) as Object)
-        case "Short":   return Outcome::ok(JShort::valueOf(text as String) as Object)
-        case "Byte":    return Outcome::ok(JByte::valueOf(text as String) as Object)
-        else:
+      tag match {
+        case "String" => return Outcome::ok(text as Object)
+        case "Int" => return Outcome::ok(JInteger::valueOf(text as String) as Object)
+        case "Long" => return Outcome::ok(JLong::valueOf(text as String) as Object)
+        case "Double" => return Outcome::ok(JDouble::valueOf(toStrictDecimal(text)) as Object)
+        case "Float" => return Outcome::ok(JFloat::valueOf(toStrictDecimal(text)) as Object)
+        case "Boolean" => return Outcome::ok(JBoolean::valueOf(toBoolean(text)) as Object)
+        case "Short" => return Outcome::ok(JShort::valueOf(text as String) as Object)
+        case "Byte" => return Outcome::ok(JByte::valueOf(text as String) as Object)
+        case _ =>
           return Outcome::bad(Defect::at(origin as Origin, path as String, "a supported scalar type", tag))
       }
     } catch e: IllegalArgumentException {
@@ -91,18 +91,18 @@ public:
   static def coerce(tag: String, value: Object?, origin: Origin?, path: String?): Outcome[Object] {
     if value == null { return Outcome::bad(Defect::at(origin as Origin, path as String, tag, "absent")) }
     try {
-      select tag {
-        case "String":
+      tag match {
+        case "String" =>
           if value is String { return Outcome::ok(value as Object) }
-        case "Boolean":
+        case "Boolean" =>
           if value is JBoolean { return Outcome::ok(value as Object) }
           if value is String && isBoolean(value as String) {
             return Outcome::ok(JBoolean::valueOf(toBoolean(value as String)) as Object)
           }
-        case "Int", "Long", "Double", "Float", "Short", "Byte":
+        case "Int" | "Long" | "Double" | "Float" | "Short" | "Byte" =>
           if value is Number { return Outcome::ok(narrow(tag, value as Number)) }
           if value is String { return read(tag, value as String, origin, path) }
-        else:
+        case _ =>
           return Outcome::bad(Defect::at(origin as Origin, path as String, "a supported scalar type", tag))
       }
     } catch e: IllegalArgumentException {
@@ -156,19 +156,19 @@ private:
   def this { }
 
   static def narrow(tag: String, n: Number): Object {
-    select tag {
-      case "Int":
+    tag match {
+      case "Int" =>
         if integral(n, JInteger::MIN_VALUE as Long, JInteger::MAX_VALUE as Long) == null { return bad(tag, n) }
         return JInteger::valueOf(n.intValue())
-      case "Long":
+      case "Long" =>
         if integral(n, JLong::MIN_VALUE, JLong::MAX_VALUE) == null { return bad(tag, n) }
         return JLong::valueOf(n.longValue())
-      case "Double": return JDouble::valueOf(n.doubleValue())
-      case "Float":  return JFloat::valueOf(n.floatValue())
-      case "Short":
+      case "Double" => return JDouble::valueOf(n.doubleValue())
+      case "Float" => return JFloat::valueOf(n.floatValue())
+      case "Short" =>
         if integral(n, JShort::MIN_VALUE as Long, JShort::MAX_VALUE as Long) == null { return bad(tag, n) }
         return JShort::valueOf(n.shortValue())
-      else:
+      case _ =>
         if integral(n, JByte::MIN_VALUE as Long, JByte::MAX_VALUE as Long) == null { return bad(tag, n) }
         return JByte::valueOf(n.byteValue())
     }

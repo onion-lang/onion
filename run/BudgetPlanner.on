@@ -1,7 +1,7 @@
 // BudgetPlanner.on — personal budget and expense tracking system
 // Exercises: records with methods, data-carrying enums, ADT enums, classes,
 // interfaces, generics, collection pipelines (map/filter/fold/groupBy/
-// sortedBy/distinct/find/partition/zip), select/pattern matching, nullable,
+// sortedBy/distinct/find/partition/zip), match/pattern matching, nullable,
 // closures, string interpolation, try/catch, recursion, while, foreach.
 
 // ─── Enums ────────────────────────────────────────────────────────────────────
@@ -31,18 +31,18 @@ enum TransactionKind {
   case Expense(category: Category)
   case Transfer(toAccount: String)
 public:
-  def label(): String = select this {
-    case i is Income:   "Income from #{i.source()}"
-    case e is Expense:  "Expense: #{e.category().label()}"
-    case t is Transfer: "Transfer to #{t.toAccount()}"
+  def label(): String = this match {
+    case i: Income => "Income from #{i.source()}"
+    case e: Expense => "Expense: #{e.category().label()}"
+    case t: Transfer => "Transfer to #{t.toAccount()}"
   }
-  def isExpense(): Boolean = select this {
-    case e is Expense: true
-    else:              false
+  def isExpense(): Boolean = this match {
+    case e: Expense => true
+    case _ => false
   }
-  def isIncome(): Boolean = select this {
-    case i is Income: true
-    else:             false
+  def isIncome(): Boolean = this match {
+    case i: Income => true
+    case _ => false
   }
 }
 
@@ -97,9 +97,9 @@ public:
   def isIncome(): Boolean  = kind().isIncome()
   def isExpense(): Boolean = kind().isExpense()
 
-  def expenseCategory(): Category? = select kind() {
-    case e is Expense: e.category()
-    else:              null
+  def expenseCategory(): Category? = kind() match {
+    case e: Expense => e.category()
+    case _ => null
   }
 
   def dateLabel(): String = "#{month()}/#{day()}"

@@ -2,7 +2,7 @@
 // Exercises: ADT case-enums with methods (LetterResult), records (Slot, Round),
 // typed collection pipelines (filter/map/fold/sortedBy), extension Int,
 // closures, string interpolation, foreach (ranges + lists),
-// select/type-pattern matching, while loops, if-else expressions,
+// match/type-pattern matching, while loops, if-else expressions,
 // nullable types, Int[] arrays for mutable state.
 
 import {
@@ -16,15 +16,15 @@ enum LetterResult {
   case Misplaced  // right letter, wrong position
   case Absent     // letter not in word
 public:
-  def symbol(): String = select this {
-    case c is Correct:   "G"
-    case m is Misplaced: "Y"
-    case a is Absent:    "."
+  def symbol(): String = this match {
+    case c: Correct => "G"
+    case m: Misplaced => "Y"
+    case a: Absent => "."
   }
-  def color(): String = select this {
-    case c is Correct:   "green "
-    case m is Misplaced: "yellow"
-    case a is Absent:    "grey  "
+  def color(): String = this match {
+    case c: Correct => "green "
+    case m: Misplaced => "yellow"
+    case a: Absent => "grey  "
   }
 }
 
@@ -197,10 +197,10 @@ def resultStats(histories: List[List[Round]]): String {
   foreach h: List[Round] in histories {
     foreach r: Round in h {
       foreach s: Slot in r.slots() {
-        select s.result() {
-          case c is Correct:   correct   = correct   + 1
-          case m is Misplaced: misplaced = misplaced + 1
-          case a is Absent:    absent    = absent    + 1
+        s.result() match {
+          case c: Correct => correct   = correct   + 1
+          case m: Misplaced => misplaced = misplaced + 1
+          case a: Absent => absent    = absent    + 1
         }
       }
     }

@@ -777,18 +777,18 @@ public:
       assertSuccess(30, result)
     }
 
-    test("boxes in select expression") {
+    test("boxes in match expression") {
       val result = runScript("""
 class Test {
 public:
   static def main(args: String[]): String {
     val x: Int = 2
-    select x {
-    case 1:
+    x match {
+    case 1 =>
       return "one"
-    case 2:
+    case 2 =>
       return "two"
-    else:
+    case _ =>
       return "other"
     }
   }

@@ -217,17 +217,17 @@ val obj: Object = "string"
 val str: String = (obj as String)  // String にキャスト
 ```
 
-### `select` によるパターンマッチング
+### `match` によるパターンマッチング
 
 switch 風のパターンマッチングです：
 
 ```onion
-select value {
-  case 1, 2, 3:
+value match {
+  case 1 | 2 | 3 =>
     println("Small")
-  case 4, 5, 6:
+  case 4 | 5 | 6 =>
     println("Medium")
-  else:
+  case _ =>
     println("Large")
 }
 ```
@@ -240,7 +240,7 @@ select value {
 | 変数宣言 | `Type variable` | `val/var variable[: Type] = value` |
 | 静的アクセス | `Class.method()` | `Class::method()` |
 | 型キャスト | `(Type) value` | `value as Type` |
-| パターンマッチング | `switch` | `select` |
+| パターンマッチング | `switch` | `match` |
 | リスト追加 | `list.add(x)` | `list << x` |
 
 ## 現在の制限

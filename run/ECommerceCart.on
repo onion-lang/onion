@@ -1,7 +1,7 @@
 // ECommerceCart.on — E-commerce shopping cart and order management system.
 // Exercises: records; ADT and plain enums; classes with public section;
 // generics (typed List[T], Map[K,V]); collection pipelines (map/filter/fold/
-// groupBy/sortedBy/find/partition/distinct); select/pattern-matching with
+// groupBy/sortedBy/find/partition/distinct); match/pattern-matching with
 // exhaustiveness; nullable/Elvis; closures; string interpolation; try/catch;
 // foreach (range, list, map k,v); extension methods on Double/Int/String;
 // while loops.
@@ -46,17 +46,17 @@ enum Category {
   case HomeGoods
   case Food
 public:
-  def label(): String = select this {
-    case e is Electronics: "Electronics"
-    case c is Clothing:    "Clothing"
-    case b is Books:       "Books"
-    case h is HomeGoods:   "Home Goods"
-    case f is Food:        "Food & Grocery"
+  def label(): String = this match {
+    case e: Electronics => "Electronics"
+    case c: Clothing => "Clothing"
+    case b: Books => "Books"
+    case h: HomeGoods => "Home Goods"
+    case f: Food => "Food & Grocery"
   }
-  def taxRate(): Double = select this {
-    case f is Food:  0.0
-    case b is Books: 0.0
-    else:            0.08
+  def taxRate(): Double = this match {
+    case f: Food => 0.0
+    case b: Books => 0.0
+    case _ => 0.08
   }
 }
 
@@ -69,24 +69,24 @@ enum OrderStatus {
   case Delivered
   case Cancelled(reason: String)
 public:
-  def label(): String = select this {
-    case p is Pending:    "Pending"
-    case p is Processing: "Processing"
-    case s is Shipped:    "Shipped [#{ s.trackingId() }]"
-    case d is Delivered:  "Delivered"
-    case c is Cancelled:  "Cancelled: #{ c.reason() }"
+  def label(): String = this match {
+    case p: Pending => "Pending"
+    case p: Processing => "Processing"
+    case s: Shipped => "Shipped [#{ s.trackingId() }]"
+    case d: Delivered => "Delivered"
+    case c: Cancelled => "Cancelled: #{ c.reason() }"
   }
-  def isActive(): Boolean = select this {
-    case x is Delivered: false
-    case x is Cancelled: false
-    else:                true
+  def isActive(): Boolean = this match {
+    case x: Delivered => false
+    case x: Cancelled => false
+    case _ => true
   }
-  def statusKey(): String = select this {
-    case x is Pending:    "Pending"
-    case x is Processing: "Processing"
-    case x is Shipped:    "Shipped"
-    case x is Delivered:  "Delivered"
-    case x is Cancelled:  "Cancelled"
+  def statusKey(): String = this match {
+    case x: Pending => "Pending"
+    case x: Processing => "Processing"
+    case x: Shipped => "Shipped"
+    case x: Delivered => "Delivered"
+    case x: Cancelled => "Cancelled"
   }
 }
 
@@ -449,10 +449,10 @@ def main(): void {
   var activeCount: Int = 0
   foreach o: Order in shop.orders {
     if o.status().isActive() { activeCount = activeCount + 1 }
-    select o.status() {
-    case d is Delivered:
+    o.status() match {
+    case d: Delivered =>
       revenue = revenue + o.grandTotal()
-    else:
+    case _ =>
     }
   }
   IO::println("  Orders placed      : #{ shop.orders.size() }")

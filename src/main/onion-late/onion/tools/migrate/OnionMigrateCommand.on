@@ -40,6 +40,8 @@ import {
  *    compile stopped before type checking, a named file that could not be read or migrated): its places are printed to stderr with that
  *    error, the file is left as it was, the summary counts it as needing a manual change, and
  *    the exit code is 1.
+ * `select` -> `match` comes first and needs no compile: nothing else reads as `select x { case`.
+ *
  * An error that is not at a place proves nothing: it may come from another file named
  * alongside (a duplicate class), and change which names are found.
  *
@@ -187,6 +189,8 @@ final class MigrateRun {
   // written they mean nothing, so the joint compile reads them with `yield` from the start.
   val unparsed: Set[Path]
   var declared: Set[String]
+  // Files whose `select` was written as `match`, with that text; `--check` does not write it.
+  val matched: LinkedHashMap[Path, String]
 
   def display(path: Path): String {
     try {
@@ -225,7 +229,7 @@ final class MigrateRun {
     }
     try {
       if !check { Files::writeString(file, result.text(), StandardCharsets::UTF_8) }
-      if !arrowFiles.contains(file) { changed = changed + 1 }
+      if !arrowFiles.contains(file) && !matched.containsKey(file) { changed = changed + 1 }
       texts.put(file, result.text())
       foreach e in result.edits() { out.println(display(file) + ":" + e.line() + ":" + e.column() + ": " + e.note()) }
     } catch error: IOException {
@@ -326,7 +330,29 @@ final class MigrateRun {
     return compile(names, sources)
   }
 
-  def readUtf8(file: Path): String = Files::readString(file, StandardCharsets::UTF_8)
+  /** The file's text, with `select` already written as `match`. */
+  def readUtf8(file: Path): String = matched.get(file) ?: Files::readString(file, StandardCharsets::UTF_8)
+
+  /**
+   * `select` -> `match`. Nothing else reads as `select ... { case`, so no compile decides it,
+   * and the other rules read the text with it applied: a file with a `select` left does not parse.
+   */
+  def selects(file: Path): void {
+    val source = readUtf8(file)
+    val edits = OnionMatchRules::edits(source)
+    if edits.isEmpty() { return }
+    val text = OnionMatchRules::apply(source, edits)
+    if text == null {
+      err.println("error: Migrating " + display(file) + " would change more than its `select`s; left untouched")
+      failed = true
+      return
+    }
+    if !check { Files::writeString(file, text!!, StandardCharsets::UTF_8) }
+    matched.put(file, text!!)
+    foreach e in edits {
+      if !e.note().isEmpty() { out.println(display(file) + ":" + e.line() + ":" + e.column() + ": " + e.note()) }
+    }
+  }
 
   /** The text of every readable file: rewritten for the files in `rewritten`, and for those read rewritten from the start. */
   def unitReport(rewritten: Set[Path], readRewritten: Set[Path]): Report {
@@ -513,9 +539,16 @@ public:
     this.pending = new LinkedHashMap[Path, Pending]()
     this.unparsed = new HashSet[Path]()
     this.declared = new HashSet[String]()
+    this.matched = new LinkedHashMap[Path, String]()
   }
 
   def migrate(): Int {
+    foreach file in files {
+      try {
+        selects(file)
+      } catch e: Exception { }
+    }
+
     // The type names the named files declare: a rewrite must not write a bare name another
     // file gives a meaning of its own (a class `Rand` beside a script that used OnionMath).
     foreach file in files {
@@ -545,7 +578,9 @@ public:
         }
       } catch e: Exception { }
     }
-    changed = changed + arrowFiles.size()
+    val respelled: Set[Path] = new HashSet[Path](arrowFiles)
+    respelled.addAll(matched.keySet())
+    changed = changed + respelled.size()
 
     foreach file in files {
       try {

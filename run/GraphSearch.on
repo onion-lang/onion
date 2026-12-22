@@ -3,7 +3,7 @@ import {
 }
 
 // Weighted directed graph with BFS, DFS, and Dijkstra's shortest path.
-// Demonstrates: ADT enums, explicit return in select branches, Map/List
+// Demonstrates: ADT enums, explicit return in match branches, Map/List
 // operations, and formatted output.
 
 // A search result: either a found path with total cost, or unreachable.
@@ -11,13 +11,13 @@ enum SearchResult {
   case Found(path: List[String], cost: Int)
   case Unreachable
 public:
-  def describe(): String = select this {
-    case f is Found: return "cost=" + f.cost() + " path=" + f.path()
-    case u is Unreachable: return "unreachable"
+  def describe(): String = this match {
+    case f: Found => return "cost=" + f.cost() + " path=" + f.path()
+    case u: Unreachable => return "unreachable"
   }
-  def isFound(): Boolean = select this {
-    case f is Found: return true
-    case u is Unreachable: return false
+  def isFound(): Boolean = this match {
+    case f: Found => return true
+    case u: Unreachable => return false
   }
 }
 

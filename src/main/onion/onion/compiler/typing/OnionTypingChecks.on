@@ -18,16 +18,16 @@ final class OnionTypingChecks {
   static def isMinus(term: TypedAST.UnaryTerm): Boolean = term.kind().toString() == "MINUS"
 
   static def boxedName(primitive: String): String {
-    select primitive {
-      case "int": return "java.lang.Integer"
-      case "long": return "java.lang.Long"
-      case "double": return "java.lang.Double"
-      case "float": return "java.lang.Float"
-      case "boolean": return "java.lang.Boolean"
-      case "byte": return "java.lang.Byte"
-      case "short": return "java.lang.Short"
-      case "char": return "java.lang.Character"
-      else: return primitive
+    primitive match {
+      case "int" => return "java.lang.Integer"
+      case "long" => return "java.lang.Long"
+      case "double" => return "java.lang.Double"
+      case "float" => return "java.lang.Float"
+      case "boolean" => return "java.lang.Boolean"
+      case "byte" => return "java.lang.Byte"
+      case "short" => return "java.lang.Short"
+      case "char" => return "java.lang.Character"
+      case _ => return primitive
     }
   }
 
@@ -71,24 +71,24 @@ public:
    * statement that in fact never completes rejects no program, a wrong `true` would.
    */
   static def definitelyReturns(statement: TypedAST.ActionStatement): Boolean {
-    select statement {
-      case r is TypedAST.Return: return true
-      case t is TypedAST.Throw: return true
-      case block is TypedAST.StatementBlock:
+    statement match {
+      case r: TypedAST.Return => return true
+      case t: TypedAST.Throw => return true
+      case block: TypedAST.StatementBlock =>
         val statements = block.statements()
         return statements.length > 0 && definitelyReturns(statements[statements.length - 1])
-      case branch is TypedAST.IfStatement:
+      case branch: TypedAST.IfStatement =>
         return branch.elseStatement() != null && definitelyReturns(branch.thenStatement()) && definitelyReturns(branch.elseStatement())
-      case loop is TypedAST.ConditionalLoop:
+      case loop: TypedAST.ConditionalLoop =>
         // A loop with no condition, or the constant `true`, never ends by itself. A `break`
         // in it makes this answer wrong on the safe side, so none is looked for.
         val condition = loop.condition()
         if condition == null { return true }
-        select condition {
-          case constant is TypedAST.BoolValue: return constant.value()
-          else: return false
+        condition match {
+          case constant: TypedAST.BoolValue => return constant.value()
+          case _ => return false
         }
-      case attempt is TypedAST.Try:
+      case attempt: TypedAST.Try =>
         if attempt.finallyStatement() != null && definitelyReturns(attempt.finallyStatement()) { return true }
         if !definitelyReturns(attempt.tryStatement()) { return false }
         val handlers = attempt.catchStatements()
@@ -96,11 +96,11 @@ public:
           if !definitelyReturns(handlers[i]) { return false }
         }
         return true
-      case locked is TypedAST.Synchronized:
+      case locked: TypedAST.Synchronized =>
         return definitelyReturns(locked.statement())
-      case expression is TypedAST.ExpressionActionStatement:
+      case expression: TypedAST.ExpressionActionStatement =>
         return expression.term().`type`().isBottomType()
-      else:
+      case _ =>
         return false
     }
   }
@@ -112,34 +112,34 @@ public:
   }
 
   static def constantInt(term: TypedAST.Term): JInteger {
-    select term {
-      case literal is TypedAST.IntValue:
+    term match {
+      case literal: TypedAST.IntValue =>
         return JInteger::valueOf(literal.value())
-      case negation is TypedAST.UnaryTerm:
+      case negation: TypedAST.UnaryTerm =>
         if !isMinus(negation) { return absent() }
         val operand = negation.operand()
-        select operand {
-          case literal is TypedAST.IntValue: return JInteger::valueOf(-literal.value())
-          else: return absent()
+        operand match {
+          case literal: TypedAST.IntValue => return JInteger::valueOf(-literal.value())
+          case _ => return absent()
         }
-      else:
+      case _ =>
         return absent()
     }
   }
 
   /** Whether `term` is a literal such as `0xFFB`: a Byte before #2324, an Int now. */
   static def isHexEndingInB(term: TypedAST.Term): Boolean {
-    select term {
-      case literal is TypedAST.IntValue:
+    term match {
+      case literal: TypedAST.IntValue =>
         return literal.hexEndsInB()
-      case negation is TypedAST.UnaryTerm:
+      case negation: TypedAST.UnaryTerm =>
         if !isMinus(negation) { return false }
         val operand = negation.operand()
-        select operand {
-          case literal is TypedAST.IntValue: return literal.hexEndsInB()
-          else: return false
+        operand match {
+          case literal: TypedAST.IntValue => return literal.hexEndsInB()
+          case _ => return false
         }
-      else:
+      case _ =>
         return false
     }
   }
@@ -157,10 +157,10 @@ public:
    * name never share an instance (#2770), and an applied type keeps its arguments (#2778).
    */
   static def typeArgumentName(tp: TypedAST.Type): String {
-    select tp {
-      case primitive is TypedAST.BasicType:
+    tp match {
+      case primitive: TypedAST.BasicType =>
         return boxedName(primitive.name())
-      case applied is TypedAST.AppliedClassType:
+      case applied: TypedAST.AppliedClassType =>
         val rawName = (applied.raw() as Object as TypedAST.Type).name()
         val arguments = applied.typeArguments()
         if arguments.length == 0 { return rawName }
@@ -171,9 +171,9 @@ public:
           text.append(typeArgumentName(arguments[i]))
         }
         return text.append("]").toString()
-      case nullable is TypedAST.NullableType:
+      case nullable: TypedAST.NullableType =>
         return typeArgumentName(nullable.innerType())
-      else:
+      case _ =>
         return tp.name()
     }
   }

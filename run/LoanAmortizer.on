@@ -3,7 +3,7 @@
 // methods (LoanParams, PaymentEntry, LoanSchedule), top-level functions,
 // extension methods on Double and String, collection pipelines
 // (map/filter/fold/sortedBy), typed List[T], foreach on ranges and lists,
-// select on enum values, if/else expressions, string interpolation,
+// match on enum values, if/else expressions, string interpolation,
 // nullable types, while loops.
 
 import { java.lang.Math as JMath }
@@ -57,10 +57,10 @@ enum PayClass {
   case BalloonPayment
   case FinalPrincipal
 public:
-  def tag(): String = select this {
-    case r is Regular:        ""
-    case b is BalloonPayment: " [BALLOON]"
-    case f is FinalPrincipal: " [FINAL]"
+  def tag(): String = this match {
+    case r: Regular => ""
+    case b: BalloonPayment => " [BALLOON]"
+    case f: FinalPrincipal => " [FINAL]"
   }
 }
 
@@ -226,11 +226,11 @@ def buildIo(p: LoanParams): LoanSchedule {
   return new LoanSchedule(p, entries)
 }
 
-def buildSchedule(p: LoanParams): LoanSchedule = select p.loanType() {
-  case LoanType::FIXED:   buildFixed(p)
-  case LoanType::ARM:     buildArm(p)
-  case LoanType::BALLOON: buildBalloon(p)
-  else:                   buildIo(p)
+def buildSchedule(p: LoanParams): LoanSchedule = p.loanType() match {
+  case LoanType::FIXED => buildFixed(p)
+  case LoanType::ARM => buildArm(p)
+  case LoanType::BALLOON => buildBalloon(p)
+  case _ => buildIo(p)
 }
 
 // ── Milestone analysis ────────────────────────────────────────────────────────

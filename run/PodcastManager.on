@@ -1,7 +1,7 @@
 // PodcastManager.on — podcast library tracker and listening analytics
 // Exercises: data-carrying enums, ADT enums, records with methods, classes,
 // interfaces, generics, collection pipelines (map/filter/fold/groupBy/
-// sortedBy/distinct/find/partition/zip), select/pattern matching, nullable,
+// sortedBy/distinct/find/partition/zip), match/pattern matching, nullable,
 // closures, string interpolation, foreach over maps, extension methods.
 
 // ─── Enums ────────────────────────────────────────────────────────────────────
@@ -11,13 +11,13 @@ enum Genre { Technology, Science, History, Comedy, News, Education, TrueCrime }
 enum Rating(stars: Int) {
   Unrated(0), Poor(1), Fair(2), Good(3), VeryGood(4), Excellent(5)
 public:
-  def label(): String = select this {
-    case Rating::Unrated:   "—"
-    case Rating::Poor:      "★☆☆☆☆"
-    case Rating::Fair:      "★★☆☆☆"
-    case Rating::Good:      "★★★☆☆"
-    case Rating::VeryGood:  "★★★★☆"
-    case Rating::Excellent: "★★★★★"
+  def label(): String = this match {
+    case Rating::Unrated => "—"
+    case Rating::Poor => "★☆☆☆☆"
+    case Rating::Fair => "★★☆☆☆"
+    case Rating::Good => "★★★☆☆"
+    case Rating::VeryGood => "★★★★☆"
+    case Rating::Excellent => "★★★★★"
   }
 }
 
@@ -29,25 +29,25 @@ enum EpisodeStatus {
   case Played(rating: Rating)
   case Skipped(reason: String)
 public:
-  def shortLabel(): String = select this {
-    case e is Unplayed:    "⬜ unplayed"
-    case e is InProgress:  "▶ #{e.positionSec()}s / #{e.totalSec()}s"
-    case e is Played:      "✅ #{e.rating().label()}"
-    case e is Skipped:     "⏭ skipped: #{e.reason()}"
+  def shortLabel(): String = this match {
+    case e: Unplayed => "⬜ unplayed"
+    case e: InProgress => "▶ #{e.positionSec()}s / #{e.totalSec()}s"
+    case e: Played => "✅ #{e.rating().label()}"
+    case e: Skipped => "⏭ skipped: #{e.reason()}"
   }
-  def isFinished(): Boolean = select this {
-    case e is Played:  true
-    case e is Skipped: true
-    else:              false
+  def isFinished(): Boolean = this match {
+    case e: Played => true
+    case e: Skipped => true
+    case _ => false
   }
-  def progressPct(): Int = select this {
-    case e is InProgress: (e.positionSec() * 100) / e.totalSec()
-    case e is Played:     100
-    else:                 0
+  def progressPct(): Int = this match {
+    case e: InProgress => (e.positionSec() * 100) / e.totalSec()
+    case e: Played => 100
+    case _ => 0
   }
-  def starCount(): Int = select this {
-    case e is Played: e.rating().stars()
-    else:             0
+  def starCount(): Int = this match {
+    case e: Played => e.rating().stars()
+    case _ => 0
   }
 }
 
@@ -145,7 +145,7 @@ public:
 
   def inProgressEpisodes(): List[Episode] =
     episodes.filter { e: Episode ->
-      select e.status() { case s is InProgress: true; else: false }
+      e.status() match { case s: InProgress => true; case _ => false }
     }
 
   def totalListenedSec(): Int =
@@ -192,9 +192,9 @@ public:
 
     IO::println("── Top Rated Episodes ──────────────────────────────")
     foreach e: Episode in topRatedEpisodes() {
-      val rLabel: String = select e.status() {
-        case s is Played: s.rating().label()
-        else: "—"
+      val rLabel: String = e.status() match {
+        case s: Played => s.rating().label()
+        case _ => "—"
       }
       IO::println("  #{e.title().truncate(38)} #{rLabel}")
     }
@@ -322,10 +322,10 @@ def main(): void {
   // Build a "binge" playlist from unplayed + in-progress episodes
   val binge: Playlist = new Playlist("Binge Queue")
   foreach e: Episode in lib.getEpisodes().sortedBy { e: Episode -> e.pubDate() } {
-    select e.status() {
-      case s is Unplayed:    binge.add(e)
-      case s is InProgress:  binge.add(e)
-      else:
+    e.status() match {
+      case s: Unplayed => binge.add(e)
+      case s: InProgress => binge.add(e)
+      case _ =>
     }
   }
   binge.print()

@@ -1,7 +1,7 @@
 // GeneticSequencer.on — DNA sequence analysis toolkit (~400 lines).
 // Exercises: records with methods, data-carrying enums, classes + interface,
 // extension methods on String/Int, collection pipelines (map/filter/fold/
-// groupBy/sortedBy/find/distinct/flatMap), select + regex patterns,
+// groupBy/sortedBy/find/distinct/flatMap), match + regex patterns,
 // closures, string interpolation, recursion, foreach over list/range/map (k,v),
 // while, try/catch, nullable types, inheritance.
 
@@ -42,22 +42,22 @@ enum Nucleotide {
 }
 
 def charToNuc(c: String): Nucleotide {
-  return select c {
-    case "A": Nucleotide::A
-    case "T": Nucleotide::T
-    case "G": Nucleotide::G
-    case "C": Nucleotide::C
-    else:     Nucleotide::N
+  return c match {
+    case "A" => Nucleotide::A
+    case "T" => Nucleotide::T
+    case "G" => Nucleotide::G
+    case "C" => Nucleotide::C
+    case _ => Nucleotide::N
   }
 }
 
 def complement(c: String): String {
-  return select c {
-    case "A": "T"
-    case "T": "A"
-    case "G": "C"
-    case "C": "G"
-    else:     "N"
+  return c match {
+    case "A" => "T"
+    case "T" => "A"
+    case "G" => "C"
+    case "C" => "G"
+    case _ => "N"
   }
 }
 

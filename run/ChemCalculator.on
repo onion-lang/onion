@@ -32,15 +32,15 @@ val Pb = new Element("Pb", "Lead",       82, 207.2,    ElementGroup::METAL)
 val allElements: List[Element] = [H, C, N, O, Na, Mg, Al, Si, S, Cl, K, Ca, Fe, Cu, Zn, Pb]
 
 def groupLabel(g: ElementGroup): String {
-  select g {
-    case ElementGroup::NONMETAL:       return "Nonmetal"
-    case ElementGroup::METAL:          return "Metal"
-    case ElementGroup::NOBLE_GAS:      return "Noble Gas"
-    case ElementGroup::METALLOID:      return "Metalloid"
-    case ElementGroup::HALOGEN:        return "Halogen"
-    case ElementGroup::ALKALI_METAL:   return "Alkali Metal"
-    case ElementGroup::ALKALINE_EARTH: return "Alkaline Earth"
-    else:                              return "Unknown"
+  g match {
+    case ElementGroup::NONMETAL => return "Nonmetal"
+    case ElementGroup::METAL => return "Metal"
+    case ElementGroup::NOBLE_GAS => return "Noble Gas"
+    case ElementGroup::METALLOID => return "Metalloid"
+    case ElementGroup::HALOGEN => return "Halogen"
+    case ElementGroup::ALKALI_METAL => return "Alkali Metal"
+    case ElementGroup::ALKALINE_EARTH => return "Alkaline Earth"
+    case _ => return "Unknown"
   }
 }
 
@@ -88,11 +88,11 @@ public:
     return (found as FormulaComponent).contribution() / mw * 100.0
   }
   def bondLabel(): String {
-    select bondType {
-      case BondType::IONIC:    return "ionic"
-      case BondType::COVALENT: return "covalent"
-      case BondType::METALLIC: return "metallic"
-      else:                    return "?"
+    bondType match {
+      case BondType::IONIC => return "ionic"
+      case BondType::COVALENT => return "covalent"
+      case BondType::METALLIC => return "metallic"
+      case _ => return "?"
     }
   }
   def summary(): String {

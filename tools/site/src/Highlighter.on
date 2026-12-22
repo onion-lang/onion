@@ -209,7 +209,7 @@ final class Highlighter {
 
 public:
   /** The names a fence may carry. Any other name fails the build, which catches a typo. */
-  static val LANGUAGES: List[String] = ["onion", "bash", "sh", "console", "powershell", "toml", "yaml", "makefile",
+  static val LANGUAGES: List[String] = ["onion", "bash", "sh", "console", "powershell", "toml", "yaml", "ini", "makefile", "dockerfile",
     "properties", "java", "scala", "kotlin", "json", "xml", "html", "css", "javascript", "markdown", "text", ""]
 
   /** The compiler's reading of `code`, as HTML. Throws `LexFailure` where it cannot read it. */
@@ -226,7 +226,7 @@ public:
   static def highlight(language: String, code: String): String = language match {
     case "onion" => onion(code)
     case "bash" | "sh" | "console" => generic(code, SHELL)
-    case "toml" | "yaml" | "makefile" | "properties" | "powershell" => generic(code, HASH)
+    case "toml" | "yaml" | "ini" | "makefile" | "dockerfile" | "properties" | "powershell" => generic(code, HASH)
     case "java" | "scala" | "kotlin" | "javascript" => generic(code, JVM)
     case "json" => generic(code, DATA)
     case _ => Html::escape(code)

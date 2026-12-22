@@ -40,7 +40,8 @@
       { "実務で使う": [
         { "テスト": "ja/guide/testing.md" },
         { "デバッグ": "ja/guide/debugging.md" },
-        { "データベース": "ja/guide/database.md" }
+        { "データベース": "ja/guide/database.md" },
+        { "本番運用": "ja/guide/production.md" }
       ] },
       { "サンプル集": [
         { "概要": "ja/examples/index.md" },
@@ -115,7 +116,8 @@
     { "Working in Onion": [
       { "Testing": "guide/testing.md" },
       { "Debugging": "guide/debugging.md" },
-      { "Databases": "guide/database.md" }
+      { "Databases": "guide/database.md" },
+      { "Running in Production": "guide/production.md" }
     ] },
     { "Examples": [
       { "Overview": "examples/overview.md" },

@@ -117,6 +117,7 @@ val display: String = name ?: "unknown"  // デフォルト値のためのエル
 - [テスト](guide/testing.md) - テスト、差し替え、サーバー、ビルド時に検査する規則
 - [デバッグ](guide/debugging.md) - エラーの報告、ブレークポイント、止まったままのプログラム
 - [データベース](guide/database.md) - SQL からレコードへ、トランザクション、プール、テスト
+- [本番運用](guide/production.md) - Docker、設定、ログ、メトリクス、死活監視、安全な停止
 
 ## サンプル集
 

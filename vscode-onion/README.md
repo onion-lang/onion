@@ -62,6 +62,7 @@ resolves) or point `onion.serverPath` at the executable directly.
 | Document Symbols / Outline | ✅ Supported with `onion-lsp` (classes, interfaces, methods, enums) |
 | Workspace Symbols | ✅ Supported with `onion-lsp` (open documents and their projects) |
 | Signature Help | ✅ Supported with `onion-lsp` (method signatures while typing calls) |
+| Quick Fixes | ✅ Supported with `onion-lsp` (imports, misspelled names, null checks, missing cases and methods) |
 | Rename Symbol | ✅ Supported with `onion-lsp` (by scope, across the project) |
 | Run Script | ✅ Supported |
 

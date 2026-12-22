@@ -386,6 +386,35 @@ public:
     return out
   }
 
+  /** The corrections for the diagnostics the editor shows at the cursor. */
+  def codeAction(params: CodeActionParams): CompletableFuture[List[LspEither[Command, CodeAction]]] =
+    CompletableFuture::supplyAsync {
+      val uri = params.getTextDocument().getUri()
+      val state: DocumentState? = documents.get(uri)
+      val only: List[String]? = params.getContext().getOnly()
+      var wanted = only == null || only!!.isEmpty()
+      if only != null { foreach kind in only as List[String] { if kind.isEmpty() || kind == CodeActionKind::QuickFix { wanted = true } } }
+      var fixes: List[LspEither[Command, CodeAction]] = new ArrayList[LspEither[Command, CodeAction]]()
+      if state != null && wanted && !params.getContext().getDiagnostics().isEmpty() {
+        try {
+          fixes = quickFixes(uri, state!!.content(), params.getContext().getDiagnostics())
+        } catch e: RuntimeException {
+          System::err.println("[onion-lsp] quick fix failed: " + e)
+        }
+      }
+      fixes
+    }
+
+  def quickFixes(uri: String, content: String, diagnostics: List[Diagnostic]): List[LspEither[Command, CodeAction]] {
+    val path = extractPath(uri)
+    val root = projectOf(uri)
+    val name = if path == null { extractFileName(uri) } else { LspProjectValidator::canonical(path as Path).toString() }
+    val unit = LspNavigator::parsed(name, content)
+    if root == null { return new LspQuickFixes(uri, content, unit, new ArrayList[onion.compiler.AST.CompilationUnit](), scriptEntries(uri)).fixes(diagnostics) }
+    val jars = dependencies(root as Path) ?: new ArrayList[String]()
+    return new LspQuickFixes(uri, content, unit, projects.around(root as Path, Path::of(name), openDocuments()), jars).fixes(diagnostics)
+  }
+
   static def nameOf(uri: String): String? {
     val path = extractPath(uri)
     return if path == null { null } else { LspProjectValidator::canonical(path as Path).toString() }

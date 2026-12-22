@@ -138,7 +138,7 @@ final class LspMembers(val typing: Typing, val from: TypedAST.ClassType?) {
   }
 
   /** `current` and everything above it, nearest first, `Object` last. */
-  static def hierarchy(start: TypedAST.ClassType): List[TypedAST.ClassType] {
+  internal static def hierarchy(start: TypedAST.ClassType): List[TypedAST.ClassType] {
     val out = new ArrayList[TypedAST.ClassType]()
     val seen = new HashSet[String]()
     val waiting = new java.util.ArrayDeque[TypedAST.ClassType]()

@@ -1,0 +1,284 @@
+module onion.tools.lsp
+
+import {
+  java.util.ArrayList
+  java.util.Arrays
+  java.util.List
+  java.util.regex.Pattern
+  onion.compiler.AST
+  onion.compiler.CompilerConfig
+  onion.compiler.toolbox.MessageBundle
+  onion.compiler.toolbox.Similarity
+  org.eclipse.lsp4j.CodeAction
+  org.eclipse.lsp4j.CodeActionKind
+  org.eclipse.lsp4j.Command
+  org.eclipse.lsp4j.Diagnostic
+  org.eclipse.lsp4j.TextEdit
+  org.eclipse.lsp4j.WorkspaceEdit
+  org.eclipse.lsp4j.jsonrpc.messages.Either as LspEither
+}
+
+/**
+ * The corrections a diagnostic calls for. They come from its code and its message, which
+ * already says what the compiler found: the similar name, the missing cases, the line.
+ *
+ * @param unit the document, parsed, or null while it does not parse
+ * @param others the other sources of its project
+ */
+final class LspQuickFixes(val uri: String, val content: String, val unit: AST.CompilationUnit?, val others: List[AST.CompilationUnit],
+                          val classpath: List[String]) {
+  val edits: LspSourceEdits = new LspSourceEdits(uri, content)
+  val actions: ArrayList[LspEither[Command, CodeAction]] = new ArrayList[LspEither[Command, CodeAction]]()
+
+  /**
+   * What stands for `{0}`, `{1}` in a message the bundle made from `key`, or null when the
+   * message is another one. The bundle decides the words, so this works in every locale.
+   */
+  static def arguments(key: String, count: Int, message: String): List[String]? {
+    val marks = new Object[count]
+    for var i: Int = 0; i < count; i++ { marks[i] = "\u0001" + i + "\u0002" }
+    val template = MessageBundle::apply(key, marks)
+    val pattern = new StringBuilder()
+    val order = new ArrayList[Int]()
+    var from = 0
+    val mark = re"\x01(\d)\x02".matcher(template)
+    while mark.find() {
+      pattern.append(Pattern::quote(template.substring(from, mark.start())))
+      val index = Integer::parseInt(mark.group(1))
+      if order.contains(index) { pattern.append("\\").append(order.indexOf(index) + 1) }
+      else {
+        order.add(index)
+        pattern.append("([^\\n]*?)")
+      }
+      from = mark.end()
+    }
+    pattern.append(Pattern::quote(template.substring(from))).append("(?=\\s*(?:\\n|$))")
+    val found = Pattern::compile(pattern.toString()).matcher(message)
+    if !found.find() { return null }
+    val out = new ArrayList[String]()
+    for var i: Int = 0; i < count; i++ { out.add(if order.contains(i) { found.group(order.indexOf(i) + 1) } else { "" }) }
+    return out
+  }
+
+  static def codeOf(diagnostic: Diagnostic): String {
+    val code: LspEither[String, Integer]? = diagnostic.getCode()
+    return if code == null || !code!!.isLeft() { "" } else { code!!.getLeft() }
+  }
+
+  def offer(title: String, diagnostics: List[Diagnostic], changes: List[TextEdit], preferred: Boolean): void {
+    val action = new CodeAction(title)
+    action.setKind(CodeActionKind::QuickFix)
+    action.setDiagnostics(diagnostics)
+    if preferred { action.setIsPreferred(true) }
+    val all = new java.util.HashMap[String, List[TextEdit]]()
+    all.put(uri, changes)
+    action.setEdit(new WorkspaceEdit(all))
+    actions.add(LspEither::forRight(action))
+  }
+
+  def offer(title: String, diagnostic: Diagnostic, change: TextEdit, preferred: Boolean): void {
+    offer(title, Arrays::asList(diagnostic), Arrays::asList(change), preferred)
+  }
+
+  /** The word of the diagnostic's range that is spelled most like `name`. */
+  def misspelled(diagnostic: Diagnostic, name: String): LspWord? {
+    val start = edits.offset(diagnostic.getRange().getStart())
+    val end = Math::max(start + 1, edits.offset(diagnostic.getRange().getEnd()))
+    val spellings = new ArrayList[String]()
+    foreach word in edits.words().all() { if word.offset() >= start && word.offset() < end { spellings.add(word.text()) } }
+    val nearest = if spellings.size == 1 { spellings[0] } else { Similarity::nearest(name, spellings, name.length()) }
+    foreach word in edits.words().all() {
+      if word.offset() >= start && word.offset() < end && word.text() == nearest { return word }
+    }
+    return null
+  }
+
+  def didYouMean(diagnostic: Diagnostic): void {
+    val found = arguments("suggestion.didYouMean", 1, diagnostic.getMessage())
+    if found == null || !found!![0].matches("\\w+(::\\w+)?") { return }
+    val name = found!![0]
+    val word = misspelled(diagnostic, name.substring(name.lastIndexOf(":") + 1))
+    if word == null || word!!.text() == name { return }
+    offer("Change to '" + name + "'", diagnostic, edits.replace(word!!.offset(), word!!.offset() + word!!.text().length(), name), true)
+  }
+
+  /** `readText(p)` -> `Files::readText(p)`. */
+  def qualify(diagnostic: Diagnostic): void {
+    val found = arguments("suggestion.stdlibNoLongerDefaultImported", 2, diagnostic.getMessage()) ?:
+      arguments("suggestion.stdlibNotDefaultImported", 2, diagnostic.getMessage())
+    if found == null { return }
+    val start = edits.offset(diagnostic.getRange().getStart())
+    if !content.startsWith(found!![1], start) { return }
+    offer("Change to '" + found!![0] + "::" + found!![1] + "'", diagnostic, edits.insert(start, found!![0] + "::"), true)
+  }
+
+  def addImport(diagnostic: Diagnostic): void {
+    val found = arguments("error.semantic.classNotFound", 1, diagnostic.getMessage())
+    if found == null { return }
+    val simple = re"[\[?].*".matcher(found!![0]).replaceAll("")
+    if !simple.matches("\\w+") { return }
+    val names = LspTypeNames::candidates(simple, others, classpath)
+    foreach name in names { offer("Import " + name, Arrays::asList(diagnostic), edits.imports(Arrays::asList(name)), names.size == 1) }
+  }
+
+  def nullable(diagnostic: Diagnostic): void {
+    val message = diagnostic.getMessage()
+    val start = edits.offset(diagnostic.getRange().getStart())
+    val end = edits.offset(diagnostic.getRange().getEnd())
+    if arguments("error.semantic.nullableMemberAccess", 1, message) != null {
+      if start == 0 || content.charAt(start - 1) != '.' { return }
+      offer("Use '?.', which gives null for null", diagnostic, edits.insert(start - 1, "?"), true)
+      offer("Assert that it is not null with '!!'", diagnostic, edits.insert(start - 1, "!!"), false)
+      return
+    }
+    if arguments("error.semantic.nullableIndexingAccess", 1, message) != null {
+      if end >= content.length() || content.charAt(end) != '[' { return }
+      offer("Use '?[', which gives null for null", diagnostic, edits.insert(end, "?"), true)
+      offer("Assert that it is not null with '!!'", diagnostic, edits.insert(end, "!!"), false)
+      return
+    }
+    if arguments("error.semantic.nullableCatchType", 1, message) != null || !endsValue(start, end) { return }
+    offer("Assert that it is not null with '!!'", diagnostic, edits.insert(end, "!!"), false)
+  }
+
+  /** Whether the range is a whole value, so that `!!` after it applies to all of it. */
+  def endsValue(start: Int, end: Int): Boolean {
+    if end <= start { return false }
+    val value = content.substring(start, end)
+    val last = value.charAt(value.length() - 1)
+    if !Character::isJavaIdentifierPart(last) && last != ')' && last != ']' { return false }
+    if ["if", "match", "try", "do", "new", "throw", "this"].contains(value) { return false }
+    val next = edits.nextCode(end)
+    if next < 0 { return true }
+    if next == end && Character::isJavaIdentifierPart(content.charAt(next)) { return false }
+    if "([.?:!".indexOf("" + content.charAt(next)) >= 0 && (next == end || content.charAt(next) == '.' || content.startsWith("?", next)) { return false }
+    return !re"(as|is|match)\b.*".matcher(content.substring(next, edits.endOfLine(next))).matches()
+  }
+
+  /** The enum constants of the type called `name` in the sources; a `case` of an enum is a type. */
+  def constantsOf(name: String): List[String] {
+    val out = new ArrayList[String]()
+    val all = new ArrayList[AST.CompilationUnit](others)
+    if unit != null { all.add(unit as AST.CompilationUnit) }
+    foreach each in all {
+      val found = LspTypedSources::find(each, { n -> n is AST.EnumDeclaration && name.endsWith((n as AST.EnumDeclaration).name()) })
+      if found != null {
+        foreach constant in (found.node() as AST.EnumDeclaration).constantsList() { if !constant.isCase() { out.add(constant.name()) } }
+      }
+    }
+    return out
+  }
+
+  def missingCases(diagnostic: Diagnostic): void {
+    val found = arguments("error.semantic.nonExhaustivePatternMatch", 2, diagnostic.getMessage())
+    if found == null { return }
+    val words = edits.words().all()
+    var open = -1
+    foreach word in words {
+      if word.offset() < edits.offset(diagnostic.getRange().getStart()) || word.text() != "match" { continue }
+      val next = edits.nextCode(word.offset() + 5)
+      if next >= 0 && content.charAt(next) == '{' {
+        open = next
+        break
+      }
+    }
+    val close = if open < 0 { -1 } else { edits.closing(open) }
+    if close < 0 { return }
+    var indent = edits.indentAt(open) + "  "
+    foreach word in words {
+      if word.offset() > open && word.offset() < close && word.text() == "case" {
+        if edits.startOfLine(word.offset()) > open { indent = edits.indentAt(word.offset()) }
+        break
+      }
+    }
+    val constants = constantsOf(found!![0])
+    val added = new StringBuilder()
+    foreach name in found!![1].split(", ") {
+      val pattern = if constants.contains(name) || name.matches("[A-Z][A-Z0-9_]*") { name } else { "_: " + name }
+      added.append(indent).append("case ").append(pattern).append(" => throw new UnsupportedOperationException(\"").append(name).append("\")\n")
+    }
+    val lineStart = edits.startOfLine(close)
+    val change = if content.substring(lineStart, close).trim().isEmpty() { edits.insert(lineStart, added.toString()) }
+      else {
+        var end = close
+        while Character::isWhitespace(content.charAt(end - 1)) { end = end - 1 }
+        edits.replace(end, close, "\n" + added + edits.indentAt(open))
+      }
+    offer("Add the missing cases", diagnostic, change, true)
+  }
+
+  def returnLast(diagnostic: Diagnostic): void {
+    val found = arguments("suggestion.returnLastExpression", 1, diagnostic.getMessage())
+    if found == null { return }
+    val line = Integer::parseInt(found!![0].replaceAll("\\D", "")) - 1
+    val brace = edits.offset(diagnostic.getRange().getStart())
+    var from = edits.offset(new org.eclipse.lsp4j.Position(line, 0))
+    if from <= brace { from = brace + 1 }
+    val start = edits.nextCode(from)
+    if start < 0 || edits.position(start).getLine() != line { return }
+    offer("Add 'return'", diagnostic, edits.insert(start, "return "), true)
+  }
+
+  /** How many parameters `a, Map[b, c]` lists. */
+  static def countOf(parameters: String): Int {
+    if parameters.trim().isEmpty() { return 0 }
+    var depth = 0
+    var count = 1
+    for var i: Int = 0; i < parameters.length(); i++ {
+      val c = parameters.charAt(i)
+      if c == '[' || c == '(' { depth = depth + 1 }
+      if c == ']' || c == ')' { depth = depth - 1 }
+      if c == ',' && depth == 0 { count = count + 1 }
+    }
+    return count
+  }
+
+  /** One action for everything a class still has to implement. */
+  def implementMethods(diagnostics: List[Diagnostic]): void {
+    val lines = new java.util.LinkedHashMap[Integer, ArrayList[Diagnostic]]()
+    foreach d in diagnostics {
+      if codeOf(d) == "E0037" {
+        val line = d.getRange().getStart().getLine() + 1
+        lines.computeIfAbsent(line) { key -> new ArrayList[Diagnostic]() }
+        lines.get(line).add(d)
+      }
+    }
+    if lines.isEmpty() || unit == null { return }
+    val all = new ArrayList[AST.CompilationUnit]()
+    all.add(unit as AST.CompilationUnit)
+    all.addAll(others)
+    val sources = LspTypedSources::typed(CompilerConfig::forEditor(classpath), all)
+    if sources == null { return }
+    foreach entry in lines.entrySet() {
+      val missing = new ArrayList[LspMissing]()
+      foreach d in entry.getValue() {
+        val found = arguments("error.semantic.unimplementedAbstractMethod", 3, d.getMessage())
+        // More after the first line is a near miss: the method is there, with another type.
+        if found != null && d.getMessage().trim().indexOf("\n") < 0 { missing.add(new LspMissing(found!![1], countOf(found!![2]))) }
+      }
+      val host = LspMissingMethods::declaredAt(sources as LspTypedSources, entry.getKey().intValue())
+      if missing.isEmpty() || host == null { continue }
+      val changes = new LspMissingMethods(sources as LspTypedSources, edits, host as AST.TypeDeclaration).implement(missing)
+      if changes != null {
+        offer(if missing.size == 1 { "Implement '" + missing[0].name() + "'" } else { "Implement " + missing.size + " methods" },
+          entry.getValue(), changes as List[TextEdit], true)
+      }
+    }
+  }
+
+public:
+  def fixes(diagnostics: List[Diagnostic]): List[LspEither[Command, CodeAction]] {
+    foreach d in diagnostics {
+      if d.getMessage() == null { continue }
+      didYouMean(d)
+      qualify(d)
+      val code = codeOf(d)
+      if code == "E0003" { addImport(d) }
+      if code == "E0070" { nullable(d) }
+      if code == "E0042" { missingCases(d) }
+      if code == "E0067" { returnLast(d) }
+    }
+    implementMethods(diagnostics)
+    return actions
+  }
+}

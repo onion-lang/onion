@@ -26,7 +26,7 @@ final class LspWords(val name: String, val written: String) {
 
   static val UNIT: java.util.regex.Pattern = re"\d[\d_]*(?![lLfFdDSB]$|[eExXbBoO]\d)([A-Za-z]\w*)"
 
-  static def blankShebang(text: String): String {
+  internal static def blankShebang(text: String): String {
     if !text.startsWith("#!") { return text }
     val end = text.indexOf("\n")
     return if end < 0 { "" } else { " ".repeat(end) + text.substring(end) }

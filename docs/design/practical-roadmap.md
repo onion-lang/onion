@@ -69,6 +69,48 @@ Measured on 2026-12-22 on a 4-core machine with JDK 21, at `3eb7471`.
 - [ ] 1.0, when the evolution loop's exit criteria hold (RUNBOOK §5.4). The date is the loop's
       decision, and the release needs the owner's veto window.
 
+## Second round
+
+Planned 2026-12-22, from about twenty programs written the way a newcomer would write them: a log
+report, a REST service, a ledger, a site generator, a crawler, a deployment script. Each item is a
+place where one of them stopped.
+
+| The program | Where it stopped |
+|---|---|
+| A ledger with typed errors | `return Result::err(new Insufficient(n))` was refused where the method returns `Result[Int, TxError]` |
+| The same ledger, with money | `+` and `*` did not work on `BigDecimal` |
+| A REST service | No `GET /todos/:id`, no image or file response, no download |
+| A deployment script | A command could not be given its input, its environment or a time limit |
+| A report over a large log | The whole file had to fit in memory |
+| A site generator | A regex replacement could not be computed by a function; `s[1..3]` did not exist |
+| Any service | No log with levels and times |
+| Its tests | A failed multi-line comparison printed two blobs and a JVM trace |
+
+### 6. Typed errors and money
+
+- [x] `Result::err(new Insufficient(n))` fits a `Result[Int, TxError]`, and so does any generic
+      call whose expected type names a supertype.
+- [x] `+ - * / %` and unary `-` work on `BigDecimal` and `BigInteger`.
+- [x] `s[1..3]` and `xs[1..<3]` take a part of a `String` or a `List`.
+- [x] `val (key, value) = line.split("=", 2)` takes an array apart.
+
+### 7. A web service without workarounds
+
+- [ ] Routes by method, with path parameters.
+- [ ] Binary requests and responses, downloads to a file.
+- [ ] Static files, a body size limit, cookies.
+
+### 8. Scripts that run other programs and read large files
+
+- [x] A command takes standard input, environment variables and a time limit.
+- [ ] A file is read line by line without loading it.
+- [x] `Regex::replace` takes a function of the match.
+
+### 9. Knowing what a program did
+
+- [ ] `Log`: levels, times and exceptions, set from the environment.
+- [ ] A failed test says which lines differ, and where, without the JVM's own frames.
+
 ## Not planned
 
 - **Incremental compilation.** A full build of 38,000 lines takes seconds. Revisit when a real

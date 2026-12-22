@@ -117,6 +117,17 @@ public:
     }
   }
 
+  /**
+   * Replaces each match with what `replacement` returns for it. The function gets the
+   * groups, as `groups` lists them: index 0 is the whole match. Its result is inserted as
+   * it is; `$1` means nothing in it.
+   */
+  static def replace(input: String?, pattern: String?, replacement: List[String] -> String): String {
+    if input == null { return "" }
+    if pattern == null { return input }
+    return replaceEach(compile("replace", pattern), input, replacement)
+  }
+
   /** Replaces the first match of the pattern with the replacement. */
   static def replaceFirst(input: String?, pattern: String?, replacement: String?): String {
     if input == null { return "" }
@@ -195,6 +206,12 @@ public:
     if input == null { return "" }
     if pattern == null || replacement == null { return input }
     return replaceEvery("replace", pattern, input, replacement)
+  }
+
+  static def replace(input: String?, pattern: Pattern?, replacement: List[String] -> String): String {
+    if input == null { return "" }
+    if pattern == null { return input }
+    return replaceEach(pattern, input, replacement)
   }
 
   static def replaceFirst(input: String?, pattern: Pattern?, replacement: String?): String {
@@ -299,6 +316,18 @@ private:
     } catch e: IndexOutOfBoundsException {
       throw invalidReplacement(caller, replacement, e)
     }
+  }
+
+  static def replaceEach(pattern: Pattern, input: String, replacement: List[String] -> String): String {
+    val matcher = pattern.matcher(input)
+    val out = new StringBuilder()
+    var copied = 0
+    while matcher.find() {
+      out.append(input.substring(copied, matcher.start()))
+      out.append(replacement(groupsOf(matcher)))
+      copied = matcher.end()
+    }
+    return out.append(input.substring(copied)).toString()
   }
 
   static def replaceOnce(caller: String, pattern: Pattern, input: String, replacement: String): String {

@@ -784,6 +784,7 @@ final class OnionBlockElements {
     val names = node.namesList()
     val get: TypedAST.Method? = listGet(initType)
     if get != null { return destructureList(node, context, initTerm, initType, get as TypedAST.Method) }
+    if initType.isArrayType() { return destructureArray(node, context, initTerm, initType) }
     val found: ArrayList[TypedAST.Method]? = accessors(initType)
     if found == null {
       host.report(host.NOT_A_RECORD_TYPE(), node.init(), one(initType.displayName()))
@@ -820,6 +821,23 @@ final class OnionBlockElements {
                       initType: TypedAST.Type, get: TypedAST.Method): TypedAST.ActionStatement {
     val element: TypedAST.Type? = iterableElementType(initType)
     val elementType = if element == null { asType(host.rootClass()) } else { host.effectiveType(element as TypedAST.Type) }
+    return destructureByIndex(node, context, initTerm, initType, elementType, (slot: Int, i: Int) -> {
+      val args = new TypedAST.Term[1]
+      args[0] = host.intValue(i)
+      return host.withCast(host.call(host.refSlot(slot, initType), get, args), elementType)
+    })
+  }
+
+  /** The same for an array: `val (key, value) = line.split("=")`. */
+  def destructureArray(node: AST.DestructuringDeclaration, context: LocalContext, initTerm: TypedAST.Term,
+                       initType: TypedAST.Type): TypedAST.ActionStatement =
+    destructureByIndex(node, context, initTerm, initType, (initType as TypedAST.ArrayType).base(),
+      (slot: Int, i: Int) -> host.elementAt(slot, initType, i))
+
+  /** Binds the i-th name to what `elementOf` reads from the slot that holds the value. */
+  def destructureByIndex(node: AST.DestructuringDeclaration, context: LocalContext, initTerm: TypedAST.Term,
+                         initType: TypedAST.Type, elementType: TypedAST.Type,
+                         elementOf: (Int, Int) -> TypedAST.Term): TypedAST.ActionStatement {
     val lowered = new ArrayList[TypedAST.ActionStatement]()
     val tmpIndex = context.add(context.newName(), initType, false)
     lowered.add(host.setLocal(node.location(), tmpIndex, initType, initTerm))
@@ -834,10 +852,7 @@ final class OnionBlockElements {
       host.checkAndReportShadowing(name, node.location(), context)
       val index = context.add(name, elementType, !host.isFinal(node.modifiers()))
       context.recordDeclaration(name, node.location(), false)
-      val args = new TypedAST.Term[1]
-      args[0] = host.intValue(i)
-      val call = host.call(host.refSlot(tmpIndex, initType), get, args)
-      lowered.add(host.setLocal(node.location(), index, elementType, host.withCast(call, elementType)))
+      lowered.add(host.setLocal(node.location(), index, elementType, elementOf(tmpIndex, i)))
     }
     return host.block(statements(lowered))
   }

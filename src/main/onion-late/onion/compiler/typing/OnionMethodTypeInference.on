@@ -34,6 +34,11 @@ final class OnionConstraints {
   val boundByView: HashSet[String]
   // The bindings the arguments fixed, before the expected return type is unified in.
   var inferredFromArgs: HashMap[String, TypedAST.Type]
+  // Variables an argument fixed inside another type (`xs: List[T]`, `f: T -> R`). Such a binding
+  // is exact; one that only bare `a: T` arguments gave may widen to the expected type.
+  val fixedInside: HashSet[String]
+  // How many type constructors enclose the formal being unified.
+  var nesting: Int
   // Set once the constraints are collected and `withDefaults()` checks the bounds: a bound
   // error is then kept with the call's term (#2538).
   var finalInference: Boolean
@@ -226,6 +231,7 @@ final class OnionConstraints {
 
   def unifyVariable(name: String, actual: TypedAST.Type, position: AST.Node, returnContext: Boolean, viaView: Boolean): void {
     val bound = bindingFor(name, actual, returnContext)
+    if !returnContext && nesting > 0 { fixedInside.add(name) }
     val prev0: TypedAST.Type? = inferred.get(name)
     if prev0 == null {
       inferred.put(name, bound)
@@ -244,6 +250,9 @@ final class OnionConstraints {
       // The view comes after a bare `b: T` argument it accepts: the view decides.
       inferred.put(name, bound)
       boundByView.add(name)
+    } else if returnContext && mayWiden(name, prev, bound) {
+      // `Result::err(new Missing())` where a `Result[Int, Problem]` is expected.
+      inferred.put(name, bound)
     } else if returnContext && bound === asType(rootClass) {
       // An expected return that collapsed to Object constrains nothing (#1972).
     } else if returnContext && inferredFromArgs.containsKey(name) {
@@ -254,13 +263,23 @@ final class OnionConstraints {
     }
   }
 
+  /**
+   * Whether the expected type may replace what bare `a: T` arguments gave: each of them still
+   * fits it. A type variable of the function being called is not known yet, so it decides nothing.
+   */
+  def mayWiden(name: String, given: TypedAST.Type, wanted: TypedAST.Type): Boolean =
+    inferredFromArgs.containsKey(name) && !fixedInside.contains(name) && !boundByView.contains(name) &&
+      !mentionsTypeVariable(wanted) && isAssignableForBounds(wanted, given)
+
   static def sameRawClass(c1: TypedAST.ClassType, c2: TypedAST.ClassType): Boolean =
     c1 === c2 || nameOf(c1) == nameOf(c2)
 
   def unifyArguments(formals: TypedAST.Type[], actuals: TypedAST.Type[], position: AST.Node, returnContext: Boolean, viewOfPlain: Boolean): void {
+    nesting++
     for var i: Int = 0; i < formals.length; i++ {
       unify(formals[i], actuals[i], position, returnContext, viewOfPlain && isTypeVariable(formals[i]))
     }
+    nesting--
   }
 
   def unifyWithApplied(apf: TypedAST.AppliedClassType, apa: TypedAST.AppliedClassType, position: AST.Node, returnContext: Boolean, viewOfPlain: Boolean): void {
@@ -340,7 +359,11 @@ final class OnionConstraints {
       return
     }
     if isArray(formal) {
-      if isArray(actual) { unify(array(formal).base(), array(actual).base(), position, returnContext, false) }
+      if isArray(actual) {
+        nesting++
+        unify(array(formal).base(), array(actual).base(), position, returnContext, false)
+        nesting--
+      }
       return
     }
     if isApplied(formal) { unifyApplied(applied(formal), actual, position, returnContext) }
@@ -471,6 +494,8 @@ public:
     this.lowerConstraints = new HashMap[String, TypedAST.Type]()
     this.boundByView = new HashSet[String]()
     this.inferredFromArgs = new HashMap[String, TypedAST.Type]()
+    this.fixedInside = new HashSet[String]()
+    this.nesting = 0
     this.finalInference = false
     this.conflict = false
     foreach tp in typeParams {

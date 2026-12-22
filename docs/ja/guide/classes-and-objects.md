@@ -432,6 +432,27 @@ val v = new Vec(1, 2) + new Vec(3, 4)   // Vec(4, 6)
 val w = new Vec(1, 2) * 3               // Vec(3, 6)
 ```
 
+単項の `-a` は `a.negate()` を呼び出します。
+
+### 金額と大きな数
+
+`BigDecimal` と `BigInteger` では、これらの演算子をそのまま使えます：
+
+```onion
+import { java.math.BigDecimal }
+
+val price = new BigDecimal("19.99")
+var total = price * 3 + new BigDecimal("4.50")   // ちょうど 64.47
+total -= new BigDecimal("0.47")
+println(-total / 7)                              // -9.142857142857142857142857142857143
+```
+
+- 相手は同じ型か、`Int`、`Long` です。`Double` は正確な値ではないため E0001 になります。
+- `BigDecimal` の `/` は有効数字34桁を残し、端数は偶数丸めにします。丸め方を選ぶときは
+  `a.divide(b, 2, RoundingMode::HALF_UP)` を呼びます。
+- `==` は `equals` と同じく小数点以下の桁数も比べます。`1.0` と `1.00` は等しくありません。
+  値だけを比べるときは `a.compareTo(b) == 0` を使います。
+
 ## Enums
 
 Enumsは標準JVM enumにコンパイルされます。データを持つenumも定義できます：

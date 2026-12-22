@@ -1,12 +1,16 @@
 module onion
 
 import {
+  java.io.ByteArrayOutputStream
   java.io.File
   java.io.IOException
   java.io.InputStream
   java.nio.charset.StandardCharsets
   java.util.Arrays
+  java.util.LinkedHashMap
   java.util.List
+  java.util.Map
+  java.util.concurrent.TimeUnit
 }
 
 /**
@@ -31,7 +35,10 @@ public:
     val output: String
     val errors: String
 
-    internal def this(status: Int, stdout: String, stderr: String) {
+    val expired: Boolean
+
+    internal def this(status: Int, stdout: String, stderr: String, timedOut: Boolean) {
+      this.expired = timedOut
       this.exitStatus = status
       this.output = stdout
       this.errors = stderr
@@ -43,6 +50,8 @@ public:
     def stderr(): String = errors
     def succeeded(): Boolean = exitStatus == 0
     def failed(): Boolean = exitStatus != 0
+    /** Whether the command was stopped because its time limit passed; `status()` is then -1. */
+    def timedOut(): Boolean = expired
 
     override def toString(): String = "Proc.Result(status=" + exitStatus + ")"
   }
@@ -61,28 +70,7 @@ public:
   static def captureIn(dir: String?, command: List[String]): Result = captureIn(dir, command.toArray(new String[0]))
 
   /** Like capture, but runs in the given working directory. */
-  static def captureIn(dir: String?, command: String...): Result {
-    val builder = processBuilder(dir, command)
-    try {
-      val process = builder.start()
-      // The child gets an empty stdin; left open, a command that reads it (cat, sort)
-      // would wait forever
-      process.getOutputStream().close()
-      // Drain stderr on a separate thread so a full pipe buffer on either
-      // stream cannot deadlock the child process
-      val errStream = process.getErrorStream()
-      var err = ""
-      val errReader = new Thread(() -> { err = readAllOrEmpty(errStream) })
-      errReader.start()
-      val out = readAll(process.getInputStream())
-      errReader.join()
-      return new Result(process.waitFor(), out, err)
-    } catch e: IOException {
-      throw failedToRun(command, e)
-    } catch e: InterruptedException {
-      throw interrupted(command, e)
-    }
-  }
+  static def captureIn(dir: String?, command: String...): Result = started(dir, command).capture()
 
   // ========== Convenience ==========
 
@@ -98,14 +86,7 @@ public:
   static def runIn(dir: String?, command: List[String]): String = runIn(dir, command.toArray(new String[0]))
 
   /** Like run, but executes in the given working directory. */
-  static def runIn(dir: String?, command: String...): String {
-    val result = captureIn(dir, command)
-    if result.failed() {
-      val reason = if result.stderr().isEmpty() { "" } else { ": " + result.stderr().strip() }
-      throw new RuntimeException("Proc: " + Arrays::toString(command) + " exited with " + result.status() + reason)
-    }
-    return stripTrailingNewline(result.stdout())
-  }
+  static def runIn(dir: String?, command: String...): String = started(dir, command).run()
 
   /**
    * Runs a command with stdin/stdout/stderr inherited from this process
@@ -119,19 +100,187 @@ public:
   static def execIn(dir: String?, command: List[String]): Int = execIn(dir, command.toArray(new String[0]))
 
   /** Like exec, but executes in the given working directory. */
-  static def execIn(dir: String?, command: String...): Int {
-    val builder = processBuilder(dir, command).inheritIO()
-    try {
-      // The child writes to the same handles directly, bypassing System.out/err; flush
-      // what this script printed first (e.g. a prompt without a newline) so the two
-      // outputs appear in the order they were produced.
-      System::out.flush()
-      System::err.flush()
-      return builder.start().waitFor()
-    } catch e: IOException {
-      throw failedToRun(command, e)
-    } catch e: InterruptedException {
-      throw interrupted(command, e)
+  static def execIn(dir: String?, command: String...): Int = started(dir, command).exec()
+
+  // ========== A command built in steps ==========
+
+  /**
+   * A command that also gets standard input, environment variables, a directory or a time
+   * limit. Nothing starts until `run()`, `capture()` or `exec()`:
+   *
+   *   Proc::command("sort", "-r").input(names).env("LC_ALL", "C").timeoutSeconds(5).run()
+   */
+  static def command(command: String...): Command = started(null, command)
+
+  static def command(command: List[String]): Command = started(null, command.toArray(new String[0]))
+
+  /** Immutable: each step hands back a new Command, so one can be kept and reused. */
+  final class Command {
+    val words: String[]
+    val dir: String?
+    val stdin: String?
+    val variables: Map[String, String?]
+    val timeout: Long
+
+    internal def this(words: String[], dir: String?, stdin: String?, variables: Map[String, String?], timeout: Long) {
+      this.words = words
+      this.dir = dir
+      this.stdin = stdin
+      this.variables = variables
+      this.timeout = timeout
+    }
+
+  public:
+    /** What the command reads from its standard input (UTF-8). Without it, the input is empty. */
+    def input(text: String): Command = new Command(words, dir, text, variables, timeout)
+
+    /** Runs in this directory. */
+    def dir(path: String): Command = new Command(words, path, stdin, variables, timeout)
+
+    /** Sets an environment variable, besides the ones inherited from this process; null removes it. */
+    def env(name: String, value: String?): Command {
+      val all = new LinkedHashMap[String, String?](variables)
+      all.put(name, value)
+      return new Command(words, dir, stdin, all, timeout)
+    }
+
+    /** Stops the command, and the processes it started, after this long. */
+    def timeoutSeconds(seconds: Int): Command = timeoutMillis((seconds as Long) * 1000L)
+
+    def timeoutMillis(millis: Long): Command {
+      if millis <= 0L { throw new IllegalArgumentException("Proc: the timeout must be positive, but was " + millis + " ms") }
+      return new Command(words, dir, stdin, variables, millis)
+    }
+
+    /** Exit status, stdout and stderr. A non-zero exit or a timeout is in the Result, not thrown. */
+    def capture(): Result {
+      try {
+        val process = builder().start()
+        val out = new Drain(process.getInputStream())
+        val err = new Drain(process.getErrorStream())
+        // The input has its own thread too: a command that fills its output pipe before
+        // it has read everything would otherwise wait for us, and we for it.
+        val feeder = new Thread(() -> { feed(process) })
+        feeder.setDaemon(true)
+        feeder.start()
+        val inTime = finish(process)
+        // A child that outlived a killed command may hold the pipes open; do not wait for it.
+        val patience = if inTime { 0L } else { 1000L }
+        return new Result(if inTime { process.exitValue() } else { -1 }, out.text(patience), err.text(patience), !inTime)
+      } catch e: IOException {
+        throw Proc::failedToRun(words, e)
+      } catch e: InterruptedException {
+        throw Proc::interrupted(words, e)
+      }
+    }
+
+    /** Stdout without its trailing newline; throws, with stderr, on a non-zero exit or a timeout. */
+    def run(): String {
+      val result = capture()
+      if result.failed() {
+        val reason = if result.stderr().isEmpty() { "" } else { ": " + result.stderr().strip() }
+        val how = if result.timedOut() { timeoutText() } else { "exited with " + result.status() }
+        throw new RuntimeException("Proc: " + Arrays::toString(words) + " " + how + reason)
+      }
+      return Proc::stripTrailingNewline(result.stdout())
+    }
+
+    /**
+     * The exit status, with the output going straight to the console. The input is this
+     * process's own unless `input` gave one. A timeout throws.
+     */
+    def exec(): Int {
+      val b = builder().inheritIO()
+      if stdin != null { b.redirectInput(ProcessBuilder.Redirect::PIPE) }
+      try {
+        // The child writes to the same handles directly, bypassing System.out/err; flush
+        // what this script printed first (e.g. a prompt without a newline) so the two
+        // outputs appear in the order they were produced.
+        System::out.flush()
+        System::err.flush()
+        val process = b.start()
+        if stdin != null {
+          val feeder = new Thread(() -> { feed(process) })
+          feeder.setDaemon(true)
+          feeder.start()
+        }
+        if !finish(process) { throw new RuntimeException("Proc: " + Arrays::toString(words) + " " + timeoutText()) }
+        return process.exitValue()
+      } catch e: IOException {
+        throw Proc::failedToRun(words, e)
+      } catch e: InterruptedException {
+        throw Proc::interrupted(words, e)
+      }
+    }
+
+    override def toString(): String = "Proc.Command(" + Arrays::toString(words) + ")"
+
+  private:
+    def timeoutText(): String = "did not finish within " + timeout + " ms"
+
+    def builder(): ProcessBuilder {
+      val b = Proc::processBuilder(dir, words)
+      val environment = b.environment()
+      foreach e in variables.entrySet() {
+        val value = e.getValue()
+        if value == null { environment.remove(e.getKey()) } else { environment.put(e.getKey(), value) }
+      }
+      return b
+    }
+
+    /** Writes the input and closes the pipe; left open, a command that reads it (cat, sort) would wait forever. */
+    def feed(process: Process): void {
+      try {
+        val pipe = process.getOutputStream()
+        val text = stdin
+        if text != null { pipe.write(text.getBytes(StandardCharsets::UTF_8)) }
+        pipe.close()
+      } catch e: IOException {
+        // The command ended, or closed its input, without reading all of it (`head -1`).
+      }
+    }
+
+    /** Whether the command ended in time; one that did not is stopped, with its descendants. */
+    def finish(process: Process): Boolean {
+      if timeout <= 0L {
+        process.waitFor()
+        return true
+      }
+      if process.waitFor(timeout, TimeUnit::MILLISECONDS) { return true }
+      val children = process.descendants().iterator()
+      while children.hasNext() { children.next().destroyForcibly() }
+      process.destroyForcibly()
+      process.waitFor()
+      return false
+    }
+  }
+
+  /** Reads a stream on its own thread, so that a full pipe on one stream cannot block the other. */
+  internal final class Drain {
+    val collected: ByteArrayOutputStream
+    val reader: Thread
+
+  public:
+    def this(input: InputStream) {
+      val sink = new ByteArrayOutputStream()
+      this.collected = sink
+      this.reader = new Thread(() -> { Drain::copy(input, sink) })
+      reader.setDaemon(true)
+      reader.start()
+    }
+
+    static def copy(input: InputStream, sink: ByteArrayOutputStream): void {
+      try {
+        input.transferTo(sink)
+      } catch e: IOException {
+        // The stream closed under us: keep what arrived.
+      }
+    }
+
+    /** What was read, after waiting for the end of the stream; `patience` ms at most when it is not 0. */
+    def text(patience: Long): String {
+      reader.join(patience)
+      return new String(collected.toByteArray(), StandardCharsets::UTF_8)
     }
   }
 
@@ -140,7 +289,10 @@ private:
 
   // ========== Helpers ==========
 
-  static def processBuilder(dir: String?, command: String[]?): ProcessBuilder {
+  static def started(dir: String?, command: String[]): Command =
+    new Command(command, dir, null, new LinkedHashMap[String, String?](), 0L)
+
+  internal static def processBuilder(dir: String?, command: String[]?): ProcessBuilder {
     if command == null || command.length == 0 {
       throw new IllegalArgumentException("Proc: command must not be empty")
     }
@@ -164,26 +316,15 @@ private:
     return file
   }
 
-  static def failedToRun(command: String[], e: IOException): RuntimeException =
+  internal static def failedToRun(command: String[], e: IOException): RuntimeException =
     new RuntimeException("Proc: failed to run " + Arrays::toString(command) + ": " + e.getMessage(), e)
 
-  static def interrupted(command: String[], e: InterruptedException): RuntimeException {
+  internal static def interrupted(command: String[], e: InterruptedException): RuntimeException {
     Thread::currentThread().interrupt()
     return new RuntimeException("Proc: interrupted while running " + Arrays::toString(command), e)
   }
 
-  static def readAll(input: InputStream): String = new String(input.readAllBytes(), StandardCharsets::UTF_8)
-
-  /** Like `readAll`, but a stream that cannot be read is empty. */
-  static def readAllOrEmpty(input: InputStream): String {
-    try {
-      return readAll(input)
-    } catch e: IOException {
-      return ""
-    }
-  }
-
-  static def stripTrailingNewline(s: String): String {
+  internal static def stripTrailingNewline(s: String): String {
     if s.endsWith("\r\n") { return s.substring(0, s.length() - 2) }
     if s.endsWith("\n") { return s.substring(0, s.length() - 1) }
     return s

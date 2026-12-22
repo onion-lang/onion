@@ -558,6 +558,12 @@ public:
     if raw == null { return none() }
     val term = host.tryUnboxToNumeric(raw as TypedAST.Term)
     if !hasNumericType(term) {
+      // `-x` on an object is `x.negate()`, as BigDecimal and BigInteger spell it.
+      if host.isUnaryMinus(kind) && isObjectType(term.`type`()) {
+        val target = objectType(term.`type`())
+        val negate = host.tryFindMethod(node, target, "negate", new TypedAST.Term[0])
+        if negate != null { return host.operatorCall(term, negate as TypedAST.Method, new TypedAST.Term[0], target) }
+      }
       if !reportNullableUnaryOperandIfPresent(node, term) {
         host.report(host.INCOMPATIBLE_OPERAND_TYPE(), node, items2(symbol, types1(term.`type`())))
       }

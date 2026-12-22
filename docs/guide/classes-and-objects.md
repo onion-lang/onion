@@ -524,6 +524,26 @@ val v = new Vec(1, 2) + new Vec(3, 4)   // Vec(4, 6)
 val w = new Vec(1, 2) * 3               // Vec(3, 6)
 ```
 
+Unary `-a` calls `a.negate()`.
+
+### Money and big numbers
+
+`BigDecimal` and `BigInteger` have these operators without an import of their own:
+
+```onion
+import { java.math.BigDecimal }
+
+val price = new BigDecimal("19.99")
+var total = price * 3 + new BigDecimal("4.50")   // 64.47, exactly
+total -= new BigDecimal("0.47")
+println(-total / 7)                              // -9.142857142857142857142857142857143
+```
+
+- The other operand is the same type, an `Int` or a `Long`. A `Double` is E0001: it is not exact.
+- `/` on a `BigDecimal` keeps 34 significant digits, rounding half to even. To choose, call
+  `a.divide(b, 2, RoundingMode::HALF_UP)`.
+- `==` compares the scale too, as `equals` does: `1.0` is not `1.00`. Use `a.compareTo(b) == 0`.
+
 ## Enums
 
 Enums compile to standard JVM enums. Constants get `name()` / `ordinal()`;

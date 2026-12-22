@@ -710,7 +710,7 @@ These are frequently confused with other languages. **Always check these:**
 | `Int -> Int` | ✓ correct - single param function type |
 | `(Int, Int) -> Int` | ✓ correct - multi-param function type |
 | `f as (Int -> Int)` | ✓ correct - a function type may be parenthesized |
-| `list.map { x => x * 2 }` | `list.map { x -> x * 2 }` - the trailing-lambda arrow is `->` too; `=>` is not part of the language (one arrow everywhere: function types, `(x) -> e`, `{ x -> e }`) |
+| `list.map { x => x * 2 }` | `list.map { x -> x * 2 }` - the trailing-lambda arrow is `->` too; `=>` only ends a `match` case (`case 1 => ...`); lambdas and function types always use `->` (`(x) -> e`, `{ x -> e }`, `Int -> Int`) |
 | `Future::async(() -> { return compute(); })` | `Future::async { compute() }` - a trailing lambda attaches to a static call too, with no empty `()` in between; with no parameters it needs no arrow (`{ -> body }` also works), and the block's last expression is its value. In a condition position (`if c {`, `while c {`, `foreach x in xs {`, `match v {`, the `for` header) a bare `{` is still the statement block; parenthesize the call (`if (f { 1 }) == 1 {`) to pass a lambda there |
 | `stream().map().collect()` | `list.map { ... }.filter { ... }` - List/Iterable/arrays have builtin extension pipelines |
 

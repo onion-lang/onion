@@ -239,8 +239,9 @@ public:
 
   /** Closes everything, finished or not. */
   internal def end(): void {
-    threads.shutdownNow()
+    // Closed first: a handler that is interrupted would still answer, with a 500.
     foreach client: Socket in open { forget(client) }
+    threads.shutdownNow()
   }
 
   /** The connection carries no request that can be answered as usual. */

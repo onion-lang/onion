@@ -2873,6 +2873,8 @@ Files are `(file)`, the pages of `spa` `(app)`, `handleAll` `(other)`, and every
 |---|---|
 | 64 handlers at once; `server.maxConcurrent(n)` changes it | further requests wait their turn |
 | 10,000 open connections | a new one is closed |
+| 2500 of them for one client; `server.maxConnectionsPerClient(n)` changes it | a new one is closed |
+| no limit on requests; `server.limitRequests(600, 60L)` allows a client 600 a minute | 429 with `Retry-After` |
 | 64 KiB of request line and headers | 431 |
 | 10 s for the TLS handshake | the connection is closed |
 | 30 s for the headers, and between requests on one connection | 408, or the connection is closed |
@@ -2882,8 +2884,11 @@ Files are `(file)`, the pages of `spa` `(app)`, `handleAll` `(other)`, and every
 
 - Raise `maxConcurrent` when handlers mostly wait for a database or another service.
 - A slow client holds a connection, but never a handler's turn.
-- There is no limit per client address yet. On the open internet, put a proxy such as nginx or
-  Caddy in front.
+- A client is an IPv4 address, or an IPv6 /64 network. An office or a phone network may share one
+  address, so leave some room.
+- After `server.behindProxy(true)`, connections are not counted by client, and `limitRequests` goes
+  by `X-Forwarded-For`.
+- The limit on connections spares this machine itself, unless you set it.
 
 ### Response
 

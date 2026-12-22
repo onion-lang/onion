@@ -686,7 +686,8 @@ public:
       if content.length == 1 { return 1002 }
       val status = (((content[0] as Int) & 0xFF) << 8) | ((content[1] as Int) & 0xFF)
       val known = (status >= 1000 && status <= 1014 && status != 1004 && status != 1005 && status != 1006) || (status >= 3000 && status < 5000)
-      return if known { status } else { 1002 }
+      if !known { return 1002 }
+      return if decoded(java.util.Arrays::copyOfRange(content, 2, content.length)) == null { 1007 } else { status }
     }
   }
 
@@ -904,6 +905,7 @@ public:
     volatile var fallback: Handler?
     volatile var bodyLimit: Long = 10L * 1024L * 1024L
     volatile var grace: Long = 5L
+    volatile var requests: RateLimit?
     volatile var logs: Boolean = false
     val certificate: Certificate?
     volatile var strict: Long = -1L
@@ -1056,6 +1058,7 @@ public:
      */
     def behindProxy(on: Boolean): Instance {
       this.proxied = on
+      if on { wire.limitClient(0) } // the proxy is the only client there is
       return this
     }
 
@@ -1082,6 +1085,32 @@ public:
         throw new IllegalArgumentException("Server.maxBodySize: must be between 0 and 2147483639, got " + bytes)
       }
       this.bodyLimit = bytes
+      return this
+    }
+
+    /**
+     * The most connections one client may hold open; 2500 unless set, and any number from this
+     * machine itself or after `behindProxy`. 0 is no limit. One more is closed at once.
+     *
+     * A client is an IPv4 address, or an IPv6 network of the size one household gets (/64).
+     * People behind one office or phone network can share an address, so leave some room.
+     */
+    def maxConnectionsPerClient(connections: Int): Instance {
+      if connections < 0 { throw new IllegalArgumentException("Server.maxConnectionsPerClient: must not be negative, got " + connections) }
+      wire.limitClient(connections)
+      return this
+    }
+
+    /**
+     * Lets one client make so many requests in so many seconds, and answers 429 with
+     * `Retry-After` past that, before the body is read or a handler runs:
+     *
+     *   server.limitRequests(600, 60L)     // ten a second, on average
+     *
+     * Files count too. For one costly route, such as a login, use a `RateLimit` in its handler.
+     */
+    def limitRequests(times: Int, seconds: Long): Instance {
+      this.requests = new RateLimit(times, seconds)
       return this
     }
 
@@ -1266,6 +1295,15 @@ public:
       return handler
     }
 
+    /** The client as limits count it. Behind a proxy, what that wrote as the address. */
+    def clientName(exchange: HttpWire.Exchange): String {
+      if !proxied { return HttpWire::clientKey(exchange.getRemoteAddress().getAddress()) }
+      val text = Server::clientOf(exchange, true)
+      // Nothing but the digits of an address, so this never asks a name server.
+      if !text.matches("[0-9.]{7,15}|[0-9A-Fa-f:.]*:[0-9A-Fa-f:.]*") { return text }
+      try { return HttpWire::clientKey(java.net.InetAddress::getByName(text)) } catch e: java.net.UnknownHostException { return text }
+    }
+
     /** The proxy's name for the request, or one of our own. */
     def idOf(exchange: HttpWire.Exchange): String {
       val given: String? = if proxied { exchange.getRequestHeaders().getFirst("X-Request-Id") } else { null }
@@ -1293,7 +1331,7 @@ public:
     def turnedAway(client: java.net.Socket, e: HttpWire.BadRequest): void {
       counted.turnedAway(e.status())
       if !logs { return }
-      if e.status() == 0 { Log::debug("refused", ["reason": e.getMessage()]); return } // scanners, all day long
+      if e.status() < 100 { Log::debug("refused", ["reason": e.getMessage()]); return } // scanners, all day long
       val address = (client.getRemoteSocketAddress() as InetSocketAddress).getAddress().getHostAddress()
       Log::info("refused", ["status": e.status(), "reason": e.getMessage(), "client": address])
     }
@@ -1307,6 +1345,15 @@ public:
     def dispatch(exchange: HttpWire.Exchange): void throws IOException, InterruptedException {
       exchange.id = idOf(exchange)
       exchange.logs = logs
+      val limit = requests
+      if limit != null {
+        try {
+          limit!!.take(clientName(exchange))
+        } catch e: Failure {
+          send(exchange, e.response())
+          return
+        }
+      }
       val body = readBody(exchange)
       if body == null {
         send(exchange, Server::status(413, "Content Too Large"))

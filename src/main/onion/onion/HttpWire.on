@@ -47,6 +47,10 @@ internal final class HttpWire {
   val threads: ExecutorService = Executors::newCachedThreadPool { task -> daemon(task, "onion-server") }
   volatile var permits: Semaphore = new Semaphore(PERMITS, true)
   val open: Set[Socket] = ConcurrentHashMap::newKeySet()
+  /** How many of those each client has, by `clientKey`. */
+  val perClient: Map[String, JInteger] = new ConcurrentHashMap[String, JInteger]()
+  /** The most for one client; 0: no limit; -1: the default, which spares this machine itself. */
+  volatile var clientLimit: Int = -1
   /** Until when each blocked write may take, in nanoseconds. */
   val writing: Map[Socket, JLong] = new ConcurrentHashMap[Socket, JLong]()
   /** Requests read and not yet answered in full. */
@@ -65,6 +69,7 @@ internal final class HttpWire {
 
   internal static val PERMITS: Int = 64
   internal static val MAX_CONNECTIONS: Int = 10000
+  internal static val CLIENT_CONNECTIONS: Int = 2500
   internal static val MAX_HEAD: Int = 64 * 1024
   internal static val IDLE_MILLIS: Int = 30000
   internal static val BODY_MILLIS: Int = 60000
@@ -79,9 +84,13 @@ internal final class HttpWire {
   internal def this(address: InetSocketAddress, tls: (() -> HttpTls)?) {
     this.tls = tls
     this.socket = new ServerSocket()
-    socket.bind(address, 128)
+    // The system cuts this to its own limit. Too short a queue costs a new client a second or more.
+    socket.bind(address, 4096)
     this.bound = socket.getLocalSocketAddress() as InetSocketAddress
   }
+
+  /** Whether a line of a request may not hold this; a tab may be there, and a CR is looked at later. */
+  internal static def isControl(c: Int): Boolean = (c < 32 && c != 9 && c != 13) || c == 127
 
   static def daemon(task: Runnable, name: String): Thread {
     val thread = new Thread(task, name)
@@ -93,8 +102,11 @@ internal final class HttpWire {
     while !stopping {
       try {
         val client = socket.accept()
-        if open.size() >= MAX_CONNECTIONS { client.close(); continue }
-        open.add(client)
+        if !admit(client) {
+          turnedAway(client, new BadRequest(1, "too many connections"))
+          client.close()
+          continue
+        }
         try {
           threads.execute(() -> serve(client, handler))
         } catch e: RejectedExecutionException {
@@ -123,8 +135,33 @@ internal final class HttpWire {
     }
   }
 
+  /** Counts a new connection, unless there are too many: in all, or of this client. */
+  def admit(client: Socket): Boolean {
+    if open.size() >= MAX_CONNECTIONS { return false }
+    val key = clientKey(client.getInetAddress())
+    val most = if clientLimit >= 0 { clientLimit } else if client.getInetAddress().isLoopbackAddress() { 0 } else { CLIENT_CONNECTIONS }
+    val now: JInteger? = perClient.get(key)
+    if most > 0 && now != null && now!!.intValue() >= most { return false }
+    // Only this thread adds, so nobody else can pass the limit meanwhile.
+    perClient.merge(key, JInteger::valueOf(1), (a, b) -> JInteger::valueOf(a.intValue() + b.intValue()))
+    open.add(client)
+    return true
+  }
+
+  /** One client: an IPv4 address, or the /64 network an IPv6 user can pick any address of. */
+  internal static def clientKey(address: java.net.InetAddress): String {
+    val bytes = address.getAddress()
+    if bytes.length != 16 { return address.getHostAddress() }
+    val out = new StringBuilder()
+    for var i = 0; i < 8; i++ { out.append(String::format("%02x", (bytes[i] as Int) & 0xFF)) }
+    return out.toString() + "::/64"
+  }
+
   def forget(client: Socket): void {
-    open.remove(client)
+    if open.remove(client) {
+      perClient.computeIfPresent(clientKey(client.getInetAddress()), (k, n) ->
+        if n.intValue() <= 1 { null } else { JInteger::valueOf(n.intValue() - 1) })
+    }
     try { client.close() } catch e: IOException { }
   }
 
@@ -246,6 +283,9 @@ public:
 
   /** How many handlers may run at once. Those running now count against the old number. */
   internal def limit(handlers: Int): void { permits = new Semaphore(handlers, true) }
+
+  /** The most connections of one client; 0 is no limit. */
+  internal def limitClient(connections: Int): void { clientLimit = connections }
 
   /** Waits for a handler's turn, which the caller gives back with `release`. */
   internal def enter(): Semaphore throws InterruptedException {
@@ -529,6 +569,7 @@ public:
       // With two, a proxy in front may have gone by the other one.
       val hosts: List[String]? = asked.get("Host")
       if (if hosts == null { !old } else { hosts.size() != 1 }) { throw new BadRequest(400, "not one Host") }
+      if hosts != null && !isHost(hosts[0]) { throw new BadRequest(400, "no host") }
       val exchange = new Exchange(client, in, out, share, parts[0], target, old, asked)
       if lists(asked, "Expect", "100-continue") && !exchange.old {
         out.write("HTTP/1.1 100 Continue\r\n\r\n".getBytes(StandardCharsets::ISO_8859_1))
@@ -542,6 +583,7 @@ public:
      * for "/admin" would miss what the route for it still answers.
      */
     static def targetOf(method: String, text: String): URI throws BadRequest {
+      foreach c in text.toCharArray() { if c > 126 as Char { throw new BadRequest(400, "no address") } }
       if text.contains("#") { throw new BadRequest(400, "no address") }
       try {
         if text == "*" && method == "OPTIONS" { return new URI(text) }
@@ -564,6 +606,9 @@ public:
       }
       return false
     }
+
+    /** A name or an address, with a port or not. It may be empty, for an address without a host. */
+    static def isHost(text: String): Boolean = text.matches("([A-Za-z0-9._~%-]*|\\[[0-9A-Fa-f:.]+\\])(:[0-9]{0,5})?")
 
     static def isToken(text: String): Boolean = text.matches("[!#$%&'*+.^_`|~0-9A-Za-z-]+")
 
@@ -679,9 +724,10 @@ public:
         if c == '\n' as Int {
           val end = out.length() - 1
           if end >= 0 && out.charAt(end) == '\r' { out.setLength(end) }
-          if out.indexOf("\r") >= 0 || out.indexOf("\0") >= 0 { throw new BadRequest(400, "a control character") }
+          if out.indexOf("\r") >= 0 { throw new BadRequest(400, "a control character") }
           return out.toString()
         }
+        if HttpWire::isControl(c) { throw new BadRequest(400, "a control character") }
         out.append(c as Char)
       }
     }
@@ -730,6 +776,7 @@ public:
         if c < 0 { throw new BadRequest(400, "the body is cut short") }
         if c == '\n' as Int { break }
         if line.length() > HttpWire::MAX_CHUNK_LINE { throw new BadRequest(400, "a long line between chunks") }
+        if HttpWire::isControl(c) { throw new BadRequest(400, "a control character") }
         line.append(c as Char)
       }
       val end = line.length() - 1

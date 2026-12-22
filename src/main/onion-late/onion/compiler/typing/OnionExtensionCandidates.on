@@ -4,6 +4,7 @@ import {
   java.util.ArrayList
   java.util.LinkedHashSet
   onion.compiler.AST
+  onion.compiler.Absent
   onion.compiler.TypedAST
 }
 
@@ -27,10 +28,6 @@ final class OnionExtensionCandidates {
   static def asArray(x: Object): TypedAST.ArrayType = x as TypedAST.ArrayType
   static def isTypeVariable(x: Object): Boolean = x is TypedAST.TypeVariableType
   static def nameOf(x: Object): String = (x as TypedAST.Type).name()
-  static def noMethod(): TypedAST.Method {
-    val absent: TypedAST.Method? = null
-    return absent as TypedAST.Method
-  }
   static def toArray(xs: ArrayList[TypedAST.ExtensionMethodDefinition]): TypedAST.ExtensionMethodDefinition[] {
     val out = new TypedAST.ExtensionMethodDefinition[xs.size()]
     for var i: Int = 0; i < out.length; i++ { out[i] = xs.get(i) }
@@ -168,7 +165,7 @@ public:
       }
     }
     if count == 1 { return found as TypedAST.Method }
-    return noMethod()
+    return Absent::noMethod()
   }
 
   def isApplicable(extMethod: TypedAST.ExtensionMethodDefinition, params: TypedAST.Term[]): Boolean {

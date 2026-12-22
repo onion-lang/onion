@@ -2,6 +2,8 @@ module onion.compiler.typing
 
 import {
   onion.compiler.AST
+  onion.compiler.Absent
+  onion.compiler.SemanticError
   onion.compiler.TypedAST
   java.util.ArrayList
   java.util.HashMap
@@ -32,10 +34,6 @@ final class OnionTypeNodes conforms TypeNodeResolution {
 
   static def asType(x: Object): TypedAST.Type = x as TypedAST.Type
   static def asClass(x: Object): TypedAST.ClassType = x as TypedAST.ClassType
-  static def none(): TypedAST.Type {
-    val absent: TypedAST.Type? = null
-    return absent as TypedAST.Type
-  }
   static def items(xs: java.util.List[Object]): Object[] = xs.toArray()
   /** The `n` of `FunctionN[...]` written with its `n + 1` type arguments; -1 for anything else. */
   static def functionArity(d: AST.TypeDescriptor): Int {
@@ -133,7 +131,7 @@ final class OnionTypeNodes conforms TypeNodeResolution {
       val mapped: Object? = mapper.map(ref)
       if mapped is TypedAST.ClassType && !(mapped is TypedAST.TypeVariableType) && !(mapped is TypedAST.AppliedClassType) &&
          asClass(mapped).typeParameters().length > 0 {
-        host.report(host.RAW_TYPE_NOT_ALLOWED(), node, items([ref.name()]))
+        host.report(SemanticError::RAW_TYPE_NOT_ALLOWED, node, items([ref.name()]))
       }
     } else if desc is AST.ParameterizedType {
       foreach x in (desc as AST.ParameterizedType).paramsList() { reportRawTypes(node, x, mapper) }
@@ -162,11 +160,11 @@ final class OnionTypeNodes conforms TypeNodeResolution {
     val raw = asClass(applied.raw())
     val rawParams = raw.typeParameters()
     if rawParams.length == 0 {
-      host.report(host.TYPE_NOT_GENERIC(), typeNode, items([asType(raw).name()]))
+      host.report(SemanticError::TYPE_NOT_GENERIC, typeNode, items([asType(raw).name()]))
       return
     }
     if rawParams.length != applied.typeArguments().length {
-      host.report(host.TYPE_ARGUMENT_ARITY_MISMATCH(), typeNode, items([asType(raw).name(), rawParams.length, applied.typeArguments().length]))
+      host.report(SemanticError::TYPE_ARGUMENT_ARITY_MISMATCH, typeNode, items([asType(raw).name(), rawParams.length, applied.typeArguments().length]))
       return
     }
     // A self or forward reference (`class Sub : Base[Sub]`) has no supertype chain yet while its
@@ -202,18 +200,18 @@ final class OnionTypeNodes conforms TypeNodeResolution {
       val upper: TypedAST.Type = if selfUpper != null { asType(selfUpper) } else { declaredUpper }
       val arg = typeArguments[i]
       if host.isVoid(arg) {
-        host.report(host.TYPE_ARGUMENT_MUST_BE_REFERENCE(), typeNode, items([arg.name()]))
+        host.report(SemanticError::TYPE_ARGUMENT_MUST_BE_REFERENCE, typeNode, items([arg.name()]))
       } else if arg is TypedAST.WildcardType {
         val wildcardUpper = (arg as TypedAST.WildcardType).upperBound()
         if !host.isAssignable(upper, wildcardUpper) {
-          host.report(host.INCOMPATIBLE_TYPE(), typeNode, items([upper, wildcardUpper]))
+          host.report(SemanticError::INCOMPATIBLE_TYPE, typeNode, items([upper, wildcardUpper]))
         }
       } else if arg is TypedAST.NullableType {
         // Nullability apart from assignability: the Object top-type rule accepts `T?`.
         if host.isNonNull(param) {
-          host.report(host.INCOMPATIBLE_TYPE(), typeNode, items([upper, arg]))
+          host.report(SemanticError::INCOMPATIBLE_TYPE, typeNode, items([upper, arg]))
         } else if !host.isAssignable(upper, host.boxedTypeArgument((arg as TypedAST.NullableType).innerType())) {
-          host.report(host.INCOMPATIBLE_TYPE(), typeNode, items([upper, arg]))
+          host.report(SemanticError::INCOMPATIBLE_TYPE, typeNode, items([upper, arg]))
         }
       } else {
         val checkedArg = host.boxedTypeArgument(arg)
@@ -241,7 +239,7 @@ final class OnionTypeNodes conforms TypeNodeResolution {
             (host.isAssignable(upper, checkedArg) && !host.ownViewRejects(appliedUpper, checkedArg) && !appliedMismatch)
         }
         if !satisfied {
-          host.report(host.INCOMPATIBLE_TYPE(), typeNode, items([upper, arg]))
+          host.report(SemanticError::INCOMPATIBLE_TYPE, typeNode, items([upper, arg]))
         }
       }
     }
@@ -298,10 +296,10 @@ final class OnionTypeNodes conforms TypeNodeResolution {
             if (inner as Object) is TypedAST.ClassType {
               upper = asClass(inner)
             } else {
-              host.report(host.INCOMPATIBLE_TYPE(), boundNode, items([root, inner]))
+              host.report(SemanticError::INCOMPATIBLE_TYPE, boundNode, items([root, inner]))
             }
           } else {
-            host.report(host.INCOMPATIBLE_TYPE(), boundNode, items([root, mapped]))
+            host.report(SemanticError::INCOMPATIBLE_TYPE, boundNode, items([root, mapped]))
           }
         }
         val variableType = host.newTypeVariable(tp.name(), upper, nullability)
@@ -345,17 +343,17 @@ public:
       foreach n in names {
         val owner = host.hostTypeParameterOwner(mapper, n)
         if owner != null {
-          host.report(host.CLASS_NOT_FOUND(), typeNode,
+          host.report(SemanticError::CLASS_NOT_FOUND, typeNode,
             items([typeNode.desc().toString(), new String[0], "hostTypeParam", n, owner, nestedSimpleName(mapper)]))
-          return none()
+          return Absent::noType()
         }
       }
-      host.report(host.CLASS_NOT_FOUND(), typeNode, items([typeNode.desc().toString(), mapper.getCandidateClassNames(typeNode.desc())]))
-      return none()
+      host.report(SemanticError::CLASS_NOT_FOUND, typeNode, items([typeNode.desc().toString(), mapper.getCandidateClassNames(typeNode.desc())]))
+      return Absent::noType()
     }
     val found = mappedType as TypedAST.Type
     val hidden = host.inaccessibleNested(mapper, found)
-    if hidden != null { host.report(host.CLASS_NOT_ACCESSIBLE(), typeNode, items([hidden, host.namingClass(mapper)])) }
+    if hidden != null { host.report(SemanticError::CLASS_NOT_ACCESSIBLE, typeNode, items([hidden, host.namingClass(mapper)])) }
     validateTypeApplication(typeNode, found)
     warnFunctionTypeSpelling(typeNode)
     if banRaw { reportRawTypes(typeNode, typeNode.desc(), mapper) }
@@ -388,9 +386,9 @@ public:
     if mapped != null { return mapped as TypedAST.Type }
     val p = desc as AST.ParameterizedType
     val baseSimpleName = if p.component() is AST.ReferenceType { (p.component() as AST.ReferenceType).name() } else { desc.toString() }
-    host.report(host.CLASS_NOT_FOUND(), typeNode,
+    host.report(SemanticError::CLASS_NOT_FOUND, typeNode,
       items([desc.toString(), mapper.getCandidateClassNames(desc), "extensionTypeParam", baseSimpleName]))
-    return none()
+    return Absent::noType()
   }
 
   def typesOf(arguments: java.util.List[AST.Argument]): TypedAST.Type[] {
@@ -415,7 +413,7 @@ public:
     val distinct = new ArrayList[AST.TypeParameter]()
     foreach tp in nodes {
       if seen.contains(tp.name()) {
-        host.report(host.DUPLICATE_TYPE_PARAMETER(), tp, items([tp.name()]))
+        host.report(SemanticError::DUPLICATE_TYPE_PARAMETER, tp, items([tp.name()]))
       } else {
         seen.add(tp.name())
         distinct.add(tp)
@@ -450,7 +448,6 @@ public:
  */
 final class TypeNodeAccess {
   val typing: onion.compiler.Typing
-  static def error(name: String): onion.compiler.SemanticError = onion.compiler.SemanticError::valueOf(name)
 public:
   def this(typing: onion.compiler.Typing) {
     this.typing = typing
@@ -463,14 +460,6 @@ public:
   def report(e: onion.compiler.SemanticError, node: AST.Node, items: Object[]): void {
     typing.report(e, node, items)
   }
-  def CLASS_NOT_FOUND(): onion.compiler.SemanticError = error("CLASS_NOT_FOUND")
-  def CLASS_NOT_ACCESSIBLE(): onion.compiler.SemanticError = error("CLASS_NOT_ACCESSIBLE")
-  def RAW_TYPE_NOT_ALLOWED(): onion.compiler.SemanticError = error("RAW_TYPE_NOT_ALLOWED")
-  def DUPLICATE_TYPE_PARAMETER(): onion.compiler.SemanticError = error("DUPLICATE_TYPE_PARAMETER")
-  def INCOMPATIBLE_TYPE(): onion.compiler.SemanticError = error("INCOMPATIBLE_TYPE")
-  def TYPE_NOT_GENERIC(): onion.compiler.SemanticError = error("TYPE_NOT_GENERIC")
-  def TYPE_ARGUMENT_ARITY_MISMATCH(): onion.compiler.SemanticError = error("TYPE_ARGUMENT_ARITY_MISMATCH")
-  def TYPE_ARGUMENT_MUST_BE_REFERENCE(): onion.compiler.SemanticError = error("TYPE_ARGUMENT_MUST_BE_REFERENCE")
 
   /** W0033: `Function1[A, B]` written where `A -> B` says the same (#3319). */
   def warnFunctionTypeSpelling(location: onion.compiler.Location, written: String, arrow: String): void {

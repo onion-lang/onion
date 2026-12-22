@@ -8,8 +8,10 @@ import {
   java.util.TreeSet
   java.lang.Integer as JInteger
   onion.compiler.AST
+  onion.compiler.Absent
   onion.compiler.Location
   onion.compiler.Modifier
+  onion.compiler.SemanticError
   onion.compiler.TypedAST
   onion.compiler.contracts.ProofKind
 }
@@ -450,7 +452,7 @@ public:
     items[0] = callee
     items[1] = reasonKind(blamed)
     items[2] = worldEffects(blamed)
-    host.report(owner, host.CONTRACT_NOT_PURE(), where as Location, items)
+    host.report(owner, SemanticError::CONTRACT_NOT_PURE, where as Location, items)
   }
 
   /** The method a call site names: `add` for `java.util.List.add` or `K::add`, `f` for a top-level `f`. */
@@ -604,7 +606,7 @@ public:
     items[0] = tool.name()
     items[1] = cap
     items[2] = host.message(key, args)
-    host.report(host.ownerClass(tool), host.TOOL_BAD_CAPABILITY(), tool.location(), items)
+    host.report(host.ownerClass(tool), SemanticError::TOOL_BAD_CAPABILITY, tool.location(), items)
   }
 
   /** The requires clause, checked; a bad entry is E0079 and is left out, so one mistake does not cascade. */
@@ -654,7 +656,7 @@ public:
         items[0] = tool.name()
         items[1] = e
         items[2] = site.callee()
-        host.report(host.ownerClass(tool), host.TOOL_UNDECLARED_EFFECT(), where as Location, items)
+        host.report(host.ownerClass(tool), SemanticError::TOOL_UNDECLARED_EFFECT, where as Location, items)
       }
     }
   }
@@ -671,7 +673,7 @@ public:
       val items = new Object[2]
       items[0] = tool.name()
       items[1] = cap
-      host.report(host.ownerClass(tool), host.TOOL_UNUSED_CAPABILITY(), tool.location(), items)
+      host.report(host.ownerClass(tool), SemanticError::TOOL_UNUSED_CAPABILITY, tool.location(), items)
     }
   }
 
@@ -869,11 +871,6 @@ final class OnionContractPasses {
     return none as AST.Expression
   }
 
-  static def noText(): String {
-    val none: String? = null
-    return none as String
-  }
-
   // Framing
 
   static def valueClasses(): HashSet[String] {
@@ -948,7 +945,7 @@ final class OnionContractPasses {
         items[0] = f.name()
         items[1] = nameOf(owner)
         items[2] = "write"
-        host.reportError(cd, host.CONTRACT_FIELD_NOT_VALUE(), w.location(), items)
+        host.reportError(cd, SemanticError::CONTRACT_FIELD_NOT_VALUE, w.location(), items)
       }
     }
   }
@@ -972,7 +969,7 @@ public:
 
   def classifyHistory(e: AST.Expression): String {
     val verdict = HistoryShapes::classify(e)
-    if verdict == null { return noText() }
+    if verdict == null { return Absent::noString() }
     return verdict as String
   }
 
@@ -1107,7 +1104,7 @@ public:
           val items = new Object[2]
           items[0] = nameOf(cd)
           items[1] = nameOf(sup)
-          host.reportError(cd, host.CONTRACT_JAVA_SUPERCLASS(), cd.location(), items)
+          host.reportError(cd, SemanticError::CONTRACT_JAVA_SUPERCLASS, cd.location(), items)
         }
       }
     }
@@ -1161,7 +1158,7 @@ public:
             val items = new Object[2]
             items[0] = f.name()
             items[1] = nameOf(fieldType)
-            host.reportError(cd, host.CONTRACT_FIELD_NOT_VALUE(), location as Location, items)
+            host.reportError(cd, SemanticError::CONTRACT_FIELD_NOT_VALUE, location as Location, items)
           }
         }
       }

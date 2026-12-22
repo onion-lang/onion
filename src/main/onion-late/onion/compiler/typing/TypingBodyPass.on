@@ -2,8 +2,11 @@ module onion.compiler.typing
 
 import {
   onion.compiler.AST
+  onion.compiler.Absent
   onion.compiler.ClosureLocalBinding
+  onion.compiler.Items
   onion.compiler.LocalContext
+  onion.compiler.SemanticError
   onion.compiler.TypedAST
   onion.compiler.Typing
   onion.compiler.typing.session.BodyTypingContext
@@ -126,10 +129,10 @@ public:
     var failed = false
     // Type every argument even after an error, to collect the rest of the diagnostics.
     for var i: Int = 0; i < nodes.length; i++ {
-      val result = typed(nodes[i], context, CallParts::noType())
+      val result = typed(nodes[i], context, Absent::noType())
       if result != null { terms[i] = result } else { failed = true }
     }
-    if failed { return CallParts::noTerms() }
+    if failed { return Absent::noTerms() }
     return terms
   }
 
@@ -141,7 +144,7 @@ public:
         val m = siblings[i]
         if host.isStaticMember(m.modifier()) && m.arguments().length == 0 {
           val call = new AST.UnqualifiedMethodCall(node.location(), node.name(), java.util.Collections::emptyList(), java.util.Collections::emptyList())
-          return calls.typeUnqualifiedMethodCall(call, context, CallParts::noType())
+          return calls.typeUnqualifiedMethodCall(call, context, Absent::noType())
         }
       }
       return null
@@ -157,8 +160,8 @@ public:
     if resolved is TypedAST.RefStaticField {
       val ref = resolved as TypedAST.RefStaticField
       if !host.isMemberAccessible(ref.field(), bodyContext.definition()) {
-        host.report(host.FIELD_NOT_ACCESSIBLE(), node, CallParts::items3(ref.target(), node.name(), bodyContext.definition()))
-        return CallParts::noTerm()
+        host.report(SemanticError::FIELD_NOT_ACCESSIBLE, node, Items::of(ref.target(), node.name(), bodyContext.definition()))
+        return Absent::noTerm()
       }
     }
     return resolved
@@ -402,7 +405,7 @@ public:
       case n: AST.LeftShiftAssignment => return compound(n, "BIT_SHIFT_L2", context)
       case n: AST.MathRightShiftAssignment => return compound(n, "BIT_SHIFT_R2", context)
       case n: AST.LogicalRightShiftAssignment => return compound(n, "BIT_SHIFT_R3", context)
-      case _ => return CallParts::noTerm()
+      case _ => return Absent::noTerm()
     }
   }
 

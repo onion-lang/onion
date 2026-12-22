@@ -4,6 +4,7 @@ import {
   java.util.ArrayList
   java.util.LinkedHashMap
   java.lang.ThreadLocal
+  onion.compiler.Absent
   onion.compiler.CompiledClass
   onion.compiler.CompilerConfig
   onion.compiler.Modifier
@@ -84,11 +85,11 @@ public:
   }
   def adapt(actual: TypedAST.Type, expected: AsmType): void { OnionCodeGeneration::adaptValue(gen, actual, expected) }
   def methodAccessor(method: TypedAST.Method, targetType: TypedAST.Type): String {
-    if !inClosure { return OnionCodeGeneration::absent() }
+    if !inClosure { return Absent::noString() }
     return owner.methodAccessorFor(method, targetType)
   }
   def fieldAccessor(field: TypedAST.FieldRef, owner: String, write: Boolean, targetType: TypedAST.Type): String {
-    if !inClosure { return OnionCodeGeneration::absent() }
+    if !inClosure { return Absent::noString() }
     return this.owner.fieldAccessorFor(field, owner, write, targetType)
   }
   def fieldAccessorDescriptor(field: TypedAST.FieldRef, write: Boolean): String = owner.accessorDescriptor(field, write)
@@ -294,14 +295,14 @@ public:
   /** The host-class accessor a closure calls for `method`, or null for a direct call. */
   def methodAccessorFor(method: TypedAST.Method, targetType: TypedAST.Type): String {
     val st: ClassGenState? = genState.get()
-    if st == null { return absent() }
+    if st == null { return Absent::noString() }
     return (st as ClassGenState).book().methodAccessor(method, targetType)
   }
 
   /** The static host-class accessor a closure calls to read or write a protected field, or null. */
   def fieldAccessorFor(field: TypedAST.FieldRef, owner: String, write: Boolean, target: TypedAST.Type): String {
     val st: ClassGenState? = genState.get()
-    if st == null { return absent() }
+    if st == null { return Absent::noString() }
     return (st as ClassGenState).book().fieldAccessor(field, owner, write, target)
   }
 
@@ -341,11 +342,6 @@ public:
 
   def emitNewClosure(gen: GeneratorAdapter, closure: TypedAST.NewClosure, className: String, localVars: OnionLocalVarContext): void {
     state().closures().emitNewClosure(gen, closure, className, localVars)
-  }
-
-  static def absent(): String {
-    val nothing: String? = null
-    return nothing as String
   }
 
   /** The JVM access flags of an Onion modifier. */

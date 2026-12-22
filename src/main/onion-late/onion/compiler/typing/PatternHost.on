@@ -29,6 +29,4 @@ public:
     new TypedAST.BinaryTerm(TypedAST.BinaryTerm.Kind::valueOf("EQUAL"), TypedAST.BasicType::BOOLEAN, lhs, rhs)
   def either(lhs: TypedAST.Term, rhs: TypedAST.Term): TypedAST.Term =
     new TypedAST.BinaryTerm(TypedAST.BinaryTerm.Kind::valueOf("LOGICAL_OR"), TypedAST.BasicType::BOOLEAN, lhs, rhs)
-  def INCOMPATIBLE_TYPE(): SemanticError =
-    SemanticError::valueOf("INCOMPATIBLE_TYPE")
 }

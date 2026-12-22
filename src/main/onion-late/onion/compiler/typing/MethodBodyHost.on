@@ -2,6 +2,7 @@ module onion.compiler.typing
 
 import {
   onion.compiler.AST
+  onion.compiler.Absent
   onion.compiler.CapturedVariableScanner
   onion.compiler.ClosureLocalBinding
   onion.compiler.ContractMode
@@ -77,7 +78,6 @@ final class MethodBodyHost(
   }
 
 public:
-
   // Constructor delegation and argument binding
   def constructorOf(node: AST.ConstructorDeclaration): TypedAST.ConstructorDefinition {
     val result: Object? = typing.lookupKernelNode(node)
@@ -121,11 +121,11 @@ public:
     val terms = new TypedAST.Term[args.length]
     var failed = false
     for var i: Int = 0; i < args.length; i++ {
-      val slot = if args[i] is AST.ClosureExpression { wildcardsAtBounds(formals[i]) } else { CallParts::noType() }
+      val slot = if args[i] is AST.ClosureExpression { wildcardsAtBounds(formals[i]) } else { Absent::noType() }
       val term: TypedAST.Term? = pass.typed(args[i], context, slot)
       if term == null { failed = true } else { terms[i] = term as TypedAST.Term }
     }
-    if failed { return CallParts::noTerms() }
+    if failed { return Absent::noTerms() }
     return terms
   }
   def resolveWithNamedArgs(node: AST.ConstructorDeclaration, targetClass: TypedAST.ClassType, context: LocalContext, positional: TypedAST.Term[]): Object[] =
@@ -197,14 +197,6 @@ public:
   }
   def report(error: SemanticError, node: AST.Node, items: Object[]): void =
     bodyContext.report(error, node, items)
-  def THIS_BEFORE_CONSTRUCTOR_DELEGATION(): SemanticError =
-    SemanticError::valueOf("THIS_BEFORE_CONSTRUCTOR_DELEGATION")
-  def METHOD_NOT_ACCESSIBLE(): SemanticError =
-    SemanticError::valueOf("METHOD_NOT_ACCESSIBLE")
-  def AMBIGUOUS_CONSTRUCTOR(): SemanticError =
-    SemanticError::valueOf("AMBIGUOUS_CONSTRUCTOR")
-  def CONSTRUCTOR_NOT_FOUND(): SemanticError =
-    SemanticError::valueOf("CONSTRUCTOR_NOT_FOUND")
   def definition(): TypedAST.ClassDefinition =
     bodyContext.definition()
 
@@ -263,7 +255,7 @@ public:
   }
   def typedAssignable(expr: AST.Expression, context: LocalContext, tp: TypedAST.Type): TypedAST.Term {
     val term = pass.typed(expr, context, tp)
-    if term == null { return CallParts::noTerm() }
+    if term == null { return Absent::noTerm() }
     return pass.processAssignable(expr, tp, term, false)
   }
   def recordUsedNames(context: LocalContext, recordUsage: java.util.function.Consumer[String]): void {
@@ -311,7 +303,7 @@ public:
     args[0] = name
     args[1] = returnType
     args[2] = line
-    report(SemanticError::valueOf("MISSING_RETURN"), at, args)
+    report(SemanticError::MISSING_RETURN, at, args)
   }
   def reportUnused(context: LocalContext): void =
     typing.reportUnusedVariables(context)
@@ -466,7 +458,7 @@ public:
   def reportContractsNotEnabled(clause: AST.Expression, word: String): void {
     val args = new Object[1]
     args[0] = word
-    report(SemanticError::valueOf("CONTRACTS_NOT_ENABLED"), clause, args)
+    report(SemanticError::CONTRACTS_NOT_ENABLED, clause, args)
   }
   def isNullLiteral(clause: AST.Expression): Boolean =
     (clause is AST.NullLiteral)
@@ -475,7 +467,7 @@ public:
     args[0] = TypedAST.BasicType::BOOLEAN
     args[1] = if actual == null { TypedAST.NullType::NULL } else { actual }
     args[2] = new SemanticErrorReporter.ContractClauseHint(word)
-    report(SemanticError::valueOf("INCOMPATIBLE_TYPE"), clause, args)
+    report(SemanticError::INCOMPATIBLE_TYPE, clause, args)
   }
   def booleanType(): TypedAST.Type =
     TypedAST.BasicType::BOOLEAN
@@ -530,7 +522,7 @@ public:
   def reportHistoryNotPreorder(h: AST.Expression, reason: String): void {
     val args = new Object[1]
     args[0] = reason
-    report(SemanticError::valueOf("HISTORY_NOT_PREORDER"), h, args)
+    report(SemanticError::HISTORY_NOT_PREORDER, h, args)
   }
   def interfacesOfClass(d: TypedAST.ClassDefinition): TypedAST.ClassType[] =
     d.interfaces().toArray(new TypedAST.ClassType[0])

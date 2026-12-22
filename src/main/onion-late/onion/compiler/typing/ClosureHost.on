@@ -2,6 +2,7 @@ module onion.compiler.typing
 
 import {
   onion.compiler.AST
+  onion.compiler.Absent
   onion.compiler.CapturedVariableScanner
   onion.compiler.ClassTable
   onion.compiler.ClosureLocalBinding
@@ -34,7 +35,6 @@ record LambdaReturnKey(node: AST.ClosureExpression, arguments: java.util.List[Ty
 
 final class ClosureHost(val typing: Typing, val bodyContext: BodyTypingContext, val body: TypingBodyPass) {
   val mentionedNames: MentionedNames = new MentionedNames()
-
 
   def closureFrame(context: LocalContext, block: java.util.function.Supplier[Object]): Object {
     val wasInClosure = context.isClosure()
@@ -171,7 +171,7 @@ public:
     (tp is TypedAST.TypeVariableType)
   def nullableInner(tp: TypedAST.Type): TypedAST.Type {
     if tp is TypedAST.NullableType { return (tp as TypedAST.NullableType).innerType() }
-    return CallParts::noType()
+    return Absent::noType()
   }
   def nullableUnwrap(tp: TypedAST.Type): TypedAST.Type =
     nullableInner(tp)
@@ -211,18 +211,4 @@ public:
     node.elementsList().toArray(new AST.Node[0])
   def arguments(node: AST.ClosureExpression): AST.Argument[] =
     node.argsList().toArray(new AST.Argument[0])
-  def INTERFACE_REQUIRED(): SemanticError =
-    SemanticError::valueOf("INTERFACE_REQUIRED")
-  def ILLEGAL_INHERITANCE(): SemanticError =
-    SemanticError::valueOf("ILLEGAL_INHERITANCE")
-  def LAMBDA_ARITY_MISMATCH(): SemanticError =
-    SemanticError::valueOf("LAMBDA_ARITY_MISMATCH")
-  def METHOD_NOT_FOUND(): SemanticError =
-    SemanticError::valueOf("METHOD_NOT_FOUND")
-  def INCOMPATIBLE_TYPE(): SemanticError =
-    SemanticError::valueOf("INCOMPATIBLE_TYPE")
-  def LAMBDA_PARAM_TYPE_REQUIRED(): SemanticError =
-    SemanticError::valueOf("LAMBDA_PARAM_TYPE_REQUIRED")
-  def DUPLICATE_LOCAL_VARIABLE(): SemanticError =
-    SemanticError::valueOf("DUPLICATE_LOCAL_VARIABLE")
 }

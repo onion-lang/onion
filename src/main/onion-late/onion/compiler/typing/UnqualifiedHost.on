@@ -3,6 +3,7 @@ module onion.compiler.typing
 import {
   onion.compiler.AST
   onion.compiler.ClosureLocalBinding
+  onion.compiler.Items
   onion.compiler.LocalContext
   onion.compiler.Modifier
   onion.compiler.SemanticError
@@ -37,18 +38,6 @@ public:
     Modifier::isStatic(method.modifier())
   def report(error: SemanticError, node: AST.Node, items: Object[]): void =
     bodyContext.report(error, node, items)
-  def METHOD_NOT_ACCESSIBLE(): SemanticError =
-    SemanticError::valueOf("METHOD_NOT_ACCESSIBLE")
-  def CURRENT_INSTANCE_NOT_AVAILABLE(): SemanticError =
-    SemanticError::valueOf("CURRENT_INSTANCE_NOT_AVAILABLE")
-  def REGEX_PATTERN_INVALID(): SemanticError =
-    SemanticError::valueOf("REGEX_PATTERN_INVALID")
-  def NULLABLE_MEMBER_ACCESS(): SemanticError =
-    SemanticError::valueOf("NULLABLE_MEMBER_ACCESS")
-  def CONTRACT_MISPLACED(): SemanticError =
-    SemanticError::valueOf("CONTRACT_MISPLACED")
-  def UNKNOWN_PARAMETER_NAME(): SemanticError =
-    SemanticError::valueOf("UNKNOWN_PARAMETER_NAME")
   def reportMethodNotFound(node: AST.Node, target: TypedAST.ClassType, name: String, params: TypedAST.Term[], hint: TypedAST.ObjectType): void =
     calls.reportMethodNotFound(node, target, name, calls.types(params), true, hint, false, null)
   def reportNoMethod(node: AST.Node, target: TypedAST.ClassType, name: String): void =
@@ -152,7 +141,7 @@ public:
     val answer = calls.tryRecordCopy(node, node.name(), node.argsList(), node.typeArgsList(),
       context, receiver, target, (ignoredReceiver: TypedAST.Term, method: TypedAST.Method, params: TypedAST.Term[]) -> make.apply(method, params))
     if answer == null { return null }
-    return CallBits::items1(answer.term())
+    return Items::of(answer.term())
   }
   def resolveStaticImport(node: AST.UnqualifiedMethodCall, params: TypedAST.Term[], expected: TypedAST.Type, context: LocalContext): Object[] =
     staticImports.resolveStaticImportMethodCall(node, params, expected, context) as Object[]
@@ -211,7 +200,7 @@ public:
       (method: TypedAST.Method) -> selfClassSubstitution(method), pretyped)
     if pick == null { return null }
     val kind = if pick.kind() == 0 { "none" } else if pick.kind() == 1 { "selected" } else { "ambiguous" }
-    return CallBits::items4Short(kind, pick.first(), pick.second())
+    return Items::of(kind, pick.first(), pick.second())
   }
   def unknownNamedArgument(candidates: java.util.TreeSet[TypedAST.Method], node: AST.UnqualifiedMethodCall): AST.NamedArgument =
     ArgumentHelpers::findUnknownNamedArg(candidates, node.argsList())

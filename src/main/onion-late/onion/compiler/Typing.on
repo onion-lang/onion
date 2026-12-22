@@ -133,7 +133,7 @@ class Typing {
     foreach entry in mutedSelf.entrySet() {
       val key = entry.getKey()
       if retired.add(key) {
-        diagnostics.reportIn(key.file(), SemanticError::valueOf("SELF_RETIRED"), entry.getValue(), new Object[0])
+        diagnostics.reportIn(key.file(), SemanticError::SELF_RETIRED, entry.getValue(), new Object[0])
       }
     }
     foreach entry in mutedJumps.entrySet() {
@@ -172,10 +172,10 @@ class Typing {
    *  arguments must still be reported on a class with a cyclic parent. */
   def cascadesFromCycle(error: SemanticError, items: Object[]): Boolean {
     if cycles.isEmpty() { return false }
-    if error == SemanticError::valueOf("INCOMPATIBLE_TYPE") {
+    if error == SemanticError::INCOMPATIBLE_TYPE {
       return items.length == 2 && touches(items[0]) && touches(items[1])
     }
-    if error != SemanticError::valueOf("METHOD_NOT_FOUND") || items.length < 2 || !(items[1] is String) { return false }
+    if error != SemanticError::METHOD_NOT_FOUND || items.length < 2 || !(items[1] is String) { return false }
     val receiver = items[0]
     val name = items[1] as String
     if touches(receiver) {
@@ -320,7 +320,7 @@ public:
   def reportRetiredSelf(node: AST.Node): void {
     val key = site(node)
     if reportingEnabled() {
-      if retired.add(key) { report(SemanticError::valueOf("SELF_RETIRED"), node, new Object[0]) }
+      if retired.add(key) { report(SemanticError::SELF_RETIRED, node, new Object[0]) }
     } else if !retired.contains(key) { mutedSelf.putIfAbsent(key, node.location()) }
   }
 

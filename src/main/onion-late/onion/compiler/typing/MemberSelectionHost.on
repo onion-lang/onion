@@ -166,7 +166,7 @@ public:
       val args = new Object[2]
       args[0] = named.name()
       args[1] = ArgumentHelpers::parameterNameCandidates(candidates)
-      report(SemanticError::valueOf("UNKNOWN_PARAMETER_NAME"), named, args)
+      report(SemanticError::UNKNOWN_PARAMETER_NAME, named, args)
     } else { reportMethodNotFound(node, targetType, node.name()) }
   }
   def reportAmbiguousMethod(node: AST.Node, first: TypedAST.Method, second: TypedAST.Method, name: String): void =
@@ -177,7 +177,7 @@ public:
     args[1] = node.name()
     args[2] = method.arguments()
     args[3] = bodyContext.definition()
-    report(SemanticError::valueOf("METHOD_NOT_ACCESSIBLE"), node, args)
+    report(SemanticError::METHOD_NOT_ACCESSIBLE, node, args)
   }
   def buildNamedSafeCall(node: AST.SafeMethodCall, target: TypedAST.Term, targetType: TypedAST.ObjectType, method: TypedAST.Method, context: LocalContext,
                          expected: TypedAST.Type, pretyped: java.util.IdentityHashMap[AST.Expression, TypedAST.Term]): TypedAST.Term {
@@ -196,14 +196,4 @@ public:
     return calls.buildResolvedCall(node, method, params, node.typeArgsList(), subst, expected,
       context, prepare, (args: TypedAST.Term[]) -> new TypedAST.SafeCall(node.location(), target, method, args))
   }
-  def TYPE_PARAMETER_MAY_BE_NULL(): SemanticError =
-    SemanticError::valueOf("TYPE_PARAMETER_MAY_BE_NULL")
-  def INCOMPATIBLE_TYPE(): SemanticError =
-    SemanticError::valueOf("INCOMPATIBLE_TYPE")
-  def FIELD_NOT_FOUND(): SemanticError =
-    SemanticError::valueOf("FIELD_NOT_FOUND")
-  def FIELD_NOT_ACCESSIBLE(): SemanticError =
-    SemanticError::valueOf("FIELD_NOT_ACCESSIBLE")
-  def NULLABLE_MEMBER_ACCESS(): SemanticError =
-    SemanticError::valueOf("NULLABLE_MEMBER_ACCESS")
 }

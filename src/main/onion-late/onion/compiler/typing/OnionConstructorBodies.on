@@ -2,7 +2,9 @@ module onion.compiler.typing
 
 import {
   onion.compiler.AST
+  onion.compiler.Items
   onion.compiler.LocalContext
+  onion.compiler.SemanticError
   onion.compiler.TypedAST
   java.util.ArrayList
 }
@@ -34,32 +36,6 @@ public:
 final class OnionConstructorBodies {
   val host: MethodBodyHost
 
-  static def items1(a: Object): Object[] {
-    val xs = new Object[1]
-    xs[0] = a
-    return xs
-  }
-  static def items2(a: Object, b: Object): Object[] {
-    val xs = new Object[2]
-    xs[0] = a
-    xs[1] = b
-    return xs
-  }
-  static def items3(a: Object, b: Object, c: Object): Object[] {
-    val xs = new Object[3]
-    xs[0] = a
-    xs[1] = b
-    xs[2] = c
-    return xs
-  }
-  static def items4(a: Object, b: Object, c: Object, d: Object): Object[] {
-    val xs = new Object[4]
-    xs[0] = a
-    xs[1] = b
-    xs[2] = c
-    xs[3] = d
-    return xs
-  }
   static def refs(list: java.util.List[TypedAST.ConstructorRef]): TypedAST.ConstructorRef[] {
     val result = new TypedAST.ConstructorRef[list.size()]
     for var i: Int = 0; i < result.length; i++ { result[i] = list[i] }
@@ -89,7 +65,7 @@ final class OnionConstructorBodies {
       val term: TypedAST.Term? = terms[i]
       val source: AST.Node? = sources[i]
       if term != null && source != null && host.containsThis(term as TypedAST.Term) {
-        host.report(host.THIS_BEFORE_CONSTRUCTOR_DELEGATION(), source as AST.Node, items1(host.definition()))
+        host.report(SemanticError::THIS_BEFORE_CONSTRUCTOR_DELEGATION, source as AST.Node, Items::of(host.definition()))
         return
       }
     }
@@ -99,7 +75,7 @@ final class OnionConstructorBodies {
     node.selfDelegation() || host.isMemberAccessible(ctor)
 
   def reportInaccessibleSuperConstructor(node: AST.ConstructorDeclaration, ctor: TypedAST.ConstructorRef): void {
-    host.report(host.METHOD_NOT_ACCESSIBLE(), node, items4(ctor.affiliation(), "new", ctor.getArgs(), host.definition()))
+    host.report(SemanticError::METHOD_NOT_ACCESSIBLE, node, Items::of(ctor.affiliation(), "new", ctor.getArgs(), host.definition()))
   }
 
   /** `: A(b = 7)`, and `: A(7)` with `b` omitted: bound by name, defaults filled, as `new A(..)` does. */
@@ -329,16 +305,16 @@ final class OnionConstructorBodies {
       if varargMatch.size() > 1 {
         val c1 = varargMatch[0].ctors[0]
         val c2 = varargMatch[1].ctors[0]
-        host.report(host.AMBIGUOUS_CONSTRUCTOR(), node, items2(items2(c1.affiliation(), c1.getArgs()), items2(c2.affiliation(), c2.getArgs())))
+        host.report(SemanticError::AMBIGUOUS_CONSTRUCTOR, node, Items::of(Items::of(c1.affiliation(), c1.getArgs()), Items::of(c2.affiliation(), c2.getArgs())))
         return
       }
-      host.report(host.CONSTRUCTOR_NOT_FOUND(), node, items3(targetClass, host.termTypes(params as TypedAST.Term[]), targetClass.constructors()))
+      host.report(SemanticError::CONSTRUCTOR_NOT_FOUND, node, Items::of(targetClass, host.termTypes(params as TypedAST.Term[]), targetClass.constructors()))
       return
     }
     val ps = params as TypedAST.Term[]
     if matched.length > 1 {
       val types = host.termTypes(ps)
-      host.report(host.AMBIGUOUS_CONSTRUCTOR(), node, items2(items2(targetClass, types), items2(targetClass, types)))
+      host.report(SemanticError::AMBIGUOUS_CONSTRUCTOR, node, Items::of(Items::of(targetClass, types), Items::of(targetClass, types)))
       return
     }
     if !superConstructorAccessible(node, matched[0]) {

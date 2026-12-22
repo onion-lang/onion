@@ -2,8 +2,11 @@ module onion.compiler.typing
 
 import {
   onion.compiler.AST
+  onion.compiler.Absent
+  onion.compiler.Items
   onion.compiler.LocalContext
   onion.compiler.ClosureLocalBinding
+  onion.compiler.SemanticError
   onion.compiler.TypedAST
   java.util.IdentityHashMap
   java.util.TreeSet
@@ -27,38 +30,8 @@ import {
 final class OnionUnqualifiedCalls {
   val host: UnqualifiedHost
 
-  static def none(): TypedAST.Term {
-    val absent: TypedAST.Term? = null
-    return absent as TypedAST.Term
-  }
   static def termSlot(x: TypedAST.Term?): TypedAST.Term = x as TypedAST.Term
   static def typeSlot(x: TypedAST.Type?): TypedAST.Type = x as TypedAST.Type
-  static def items1(a: Object?): Object[] {
-    val xs = new Object[1]
-    xs[0] = a
-    return xs
-  }
-  static def items2(a: Object?, b: Object?): Object[] {
-    val xs = new Object[2]
-    xs[0] = a
-    xs[1] = b
-    return xs
-  }
-  static def items3(a: Object?, b: Object?, c: Object?): Object[] {
-    val xs = new Object[3]
-    xs[0] = a
-    xs[1] = b
-    xs[2] = c
-    return xs
-  }
-  static def items4(a: Object?, b: Object?, c: Object?, d: Object?): Object[] {
-    val xs = new Object[4]
-    xs[0] = a
-    xs[1] = b
-    xs[2] = c
-    xs[3] = d
-    return xs
-  }
   static def noTypes(): TypedAST.Type[] = new TypedAST.Type[0]
   static def noTerms(): TypedAST.Term[] = new TypedAST.Term[0]
 
@@ -93,7 +66,7 @@ final class OnionUnqualifiedCalls {
     try {
       Pattern::compile((first as TypedAST.StringValue).value())
     } catch e: PatternSyntaxException {
-      host.report(host.REGEX_PATTERN_INVALID(), node, items1(e.getDescription() + " (at index " + e.getIndex() + ")"))
+      host.report(SemanticError::REGEX_PATTERN_INVALID, node, Items::of(e.getDescription() + " (at index " + e.getIndex() + ")"))
     }
   }
 
@@ -107,14 +80,14 @@ final class OnionUnqualifiedCalls {
   /** An unqualified call to an instance method needs `this`: in a static context it is E0062. */
   def ensureInstanceAvailable(node: AST.Node, method: TypedAST.Method, context: LocalContext): Boolean {
     if !host.isStaticMember(method) && context.isStatic() {
-      host.report(host.CURRENT_INSTANCE_NOT_AVAILABLE(), node, new Object[0])
+      host.report(SemanticError::CURRENT_INSTANCE_NOT_AVAILABLE, node, new Object[0])
       return false
     }
     return true
   }
 
   def reportNotAccessible(node: AST.Node, method: TypedAST.Method, name: String, target: TypedAST.ClassType): void =
-    host.report(host.METHOD_NOT_ACCESSIBLE(), node, items4(method.affiliation(), name, method.arguments(), target))
+    host.report(SemanticError::METHOD_NOT_ACCESSIBLE, node, Items::of(method.affiliation(), name, method.arguments(), target))
 
   /**
    * Inside an `extension` block, a bare call resolves against the synthetic container,
@@ -128,7 +101,7 @@ final class OnionUnqualifiedCalls {
   def notFound(node: AST.UnqualifiedMethodCall, params: TypedAST.Term[], context: LocalContext): TypedAST.Term {
     val hint: TypedAST.ObjectType? = extensionReceiverHintType(context)
     host.reportMethodNotFound(node, host.definition(), node.name(), params, hint as TypedAST.ObjectType)
-    return none()
+    return Absent::noTerm()
   }
 
   def declaresCallee(name: String): Boolean {
@@ -158,13 +131,13 @@ final class OnionUnqualifiedCalls {
       val target = host.asObjectType(effective) as TypedAST.ObjectType
       val ref = host.localRef(local as ClosureLocalBinding, effective)
       val result: TypedAST.Term? = host.instanceCallWithClosures(node, "call", false, ref, target, context, expected, indices)
-      return items1(result)
+      return Items::of(result)
     }
     val inner: TypedAST.Type? = host.nullableInner(effective)
     if inner != null && host.hasCallMethod(inner as TypedAST.Type) {
       context.recordUsage(name)
-      host.report(host.NULLABLE_MEMBER_ACCESS(), node, items1(host.displayName(effective)))
-      return items1(null)
+      host.report(SemanticError::NULLABLE_MEMBER_ACCESS, node, Items::of(host.displayName(effective)))
+      return Items::of(null)
     }
     return null
   }
@@ -180,7 +153,7 @@ final class OnionUnqualifiedCalls {
       val owner = top as TypedAST.ClassType
       val methods = staticMethodsOf(owner, node.name(), params)
       if methods.size == 1 {
-        return items1(topLevelCall(node, owner, methods[0], params, context, expected))
+        return Items::of(topLevelCall(node, owner, methods[0], params, context, expected))
       }
     }
     var foundTop: TypedAST.ClassType? = null
@@ -200,7 +173,7 @@ final class OnionUnqualifiedCalls {
       }
     }
     if count == 1 {
-      return items1(topLevelCall(node, foundTop as TypedAST.ClassType, foundMethod as TypedAST.Method, params, context, expected))
+      return Items::of(topLevelCall(node, foundTop as TypedAST.ClassType, foundMethod as TypedAST.Method, params, context, expected))
     }
     return null
   }
@@ -226,15 +199,15 @@ final class OnionUnqualifiedCalls {
       if context.isClosure() {
         val inner: TypedAST.Term? = host.typed(arg, context)
         val argType: Object? = if inner != null { (inner as TypedAST.Term).`type`() } else { null }
-        host.report(host.CONTRACT_MISPLACED(), node, items3("Lambda", onion.compiler.contracts.ExpressionText::of(arg), argType))
-        return none()
+        host.report(SemanticError::CONTRACT_MISPLACED, node, Items::of("Lambda", onion.compiler.contracts.ExpressionText::of(arg), argType))
+        return Absent::noTerm()
       }
       val inner: TypedAST.Term? = host.typed(arg, context)
-      if inner == null { return none() }
+      if inner == null { return Absent::noTerm() }
       return host.savedOnEntry(inner as TypedAST.Term, context)
     }
-    host.report(host.CONTRACT_MISPLACED(), node, items1(if scope == null { "" } else { scope as String }))
-    return none()
+    host.report(SemanticError::CONTRACT_MISPLACED, node, Items::of(if scope == null { "" } else { scope as String }))
+    return Absent::noTerm()
   }
 
   def lookupResult(found: Object[]): TypedAST.Term = termSlot(found[0] as TypedAST.Term?)
@@ -267,11 +240,11 @@ final class OnionUnqualifiedCalls {
           retyped = host.retypeForExpected(top as TypedAST.ClassType, node, params0, context, true)
         }
       }
-      if retyped == null { return items2(params0, methods0) }
+      if retyped == null { return Items::of(params0, methods0) }
       val newParams = retyped as TypedAST.Term[]
       val remethods = host.findMethods(target, name, newParams)
-      if remethods.length > 0 { return items2(newParams, remethods) }
-      return items2(newParams, methods0)
+      if remethods.length > 0 { return Items::of(newParams, remethods) }
+      return Items::of(newParams, methods0)
     }
     if methods0.length == 1 && hasMalleable {
       // `f(List[T])` / `f(Object)` with `Collections::emptyList()`, as `c.f(..)` does (#3307, #2841).
@@ -285,11 +258,11 @@ final class OnionUnqualifiedCalls {
             r.length == 1 && r[0] === c
           }
         })
-      if retyped == null { return items2(params0, methods0) }
+      if retyped == null { return Items::of(params0, methods0) }
       val newParams = retyped as TypedAST.Term[]
-      return items2(newParams, host.findMethods(target, name, newParams))
+      return Items::of(newParams, host.findMethods(target, name, newParams))
     }
-    return items2(params0, methods0)
+    return Items::of(params0, methods0)
   }
 
   /** The eager arguments: null when they cannot be typed. `muted` gets whether errors were muted. */
@@ -358,7 +331,7 @@ final class OnionUnqualifiedCalls {
         return typeWithClosures(node, context, expected, branching as Object)
       }
       if hasMalleable { host.typedTerms(node, context) } // re-type unsuppressed to report the real error
-      return none()
+      return Absent::noTerm()
     }
     val resolved = resolveOnCurrent(node, params0 as TypedAST.Term[], hasMalleable, context)
     val params = resolved[0] as TypedAST.Term[]
@@ -378,7 +351,7 @@ final class OnionUnqualifiedCalls {
       val imported: Object[]? = host.resolveStaticImport(node, params, expected, context)
       if imported != null {
         val term: TypedAST.Term? = (imported as Object[])[0] as TypedAST.Term?
-        if term == null { return none() }
+        if term == null { return Absent::noTerm() }
         val found = term as TypedAST.Term
         checkRegexLiteral(node, found)
         if eagerMutedErrors {
@@ -400,7 +373,7 @@ final class OnionUnqualifiedCalls {
     }
     if methods.length > 1 {
       host.reportAmbiguousMethods(node, node.name(), methods, params)
-      return none()
+      return Absent::noTerm()
     }
     val method = methods[0]
     // An inherited private method cannot be called from here (#3012), unless a top-level
@@ -412,9 +385,9 @@ final class OnionUnqualifiedCalls {
         if term != null { return term as TypedAST.Term }
       }
       reportNotAccessible(node, method, method.name(), target)
-      return none()
+      return Absent::noTerm()
     }
-    if !ensureInstanceAvailable(node, method, context) { return none() }
+    if !ensureInstanceAvailable(node, method, context) { return Absent::noTerm() }
     val built: TypedAST.Term? = host.buildCall(node, method, params, host.selfClassSubstitution(method), expected, context,
       eagerMutedErrors, (finalParams: TypedAST.Term[]) -> rawUnqualifiedCall(target, method, finalParams, context))
     return termSlot(built)
@@ -445,20 +418,20 @@ final class OnionUnqualifiedCalls {
     val sole: Object[]? = host.soleImportedTypeFor(node, context, expected, indices)
     if sole != null {
       val found = sole as Object[]
-      if found.length == 1 { return none() }
+      if found.length == 1 { return Absent::noTerm() }
       return termSlot(host.staticCallWithClosures(node, found[0] as TypedAST.ClassType, context, expected, indices,
         found[1] as TypedAST.Term[]))
     }
     // No target class holds a method of this name: the eager path's fallbacks.
     val params0: TypedAST.Term[]? = host.typedTerms(node, context)
-    if params0 == null { return none() }
+    if params0 == null { return Absent::noTerm() }
     val params = params0 as TypedAST.Term[]
     val localValue: Object[]? = localCallable(node, params, context, expected)
     if localValue != null { return lookupResult(localValue as Object[]) }
     val imported: Object[]? = host.resolveStaticImport(node, params, expected, context)
     if imported != null {
       val term: TypedAST.Term? = (imported as Object[])[0] as TypedAST.Term?
-      if term == null { return none() }
+      if term == null { return Absent::noTerm() }
       checkRegexLiteral(node, term as TypedAST.Term)
       return term as TypedAST.Term
     }
@@ -485,12 +458,12 @@ final class OnionUnqualifiedCalls {
     val params0: TypedAST.Term[]? = host.typedTerms(node, context)
     if params0 == null {
       val branching: Object? = host.branchingClosures(node)
-      if branching == null { return none() }
+      if branching == null { return Absent::noTerm() }
       host.dropProblemsSince(problemsBefore)
       val withClosures: Object[]? = localCallableWithClosures(node, context, expected, branching as Object)
       if withClosures != null { return lookupResult(withClosures as Object[]) }
       host.typedTerms(node, context) // re-type to report the real error
-      return none()
+      return Absent::noTerm()
     }
     val local: Object[]? = localCallable(node, params0 as TypedAST.Term[], context, expected)
     if local != null { return lookupResult(local as Object[]) }
@@ -508,7 +481,7 @@ final class OnionUnqualifiedCalls {
     val allCandidates = host.methodsNamed(target, name)
     if allCandidates.isEmpty() {
       host.reportNoMethod(node, target, name)
-      return none()
+      return Absent::noTerm()
     }
     val reachable = host.newMethodSet()
     foreach m: TypedAST.Method in allCandidates {
@@ -517,31 +490,31 @@ final class OnionUnqualifiedCalls {
     val candidates = if reachable.isEmpty() { allCandidates } else { reachable }
     val pretyped = new IdentityHashMap[AST.Expression, TypedAST.Term]()
     val selection: Object[]? = host.selectNamedArgumentMethod(candidates, node, context, pretyped)
-    if selection == null { return none() }
+    if selection == null { return Absent::noTerm() }
     val chosen = selection as Object[]
     val kind = chosen[0] as String
     if kind == "none" {
       val named: AST.NamedArgument? = host.unknownNamedArgument(candidates, node)
       if named != null {
         val arg = named as AST.NamedArgument
-        host.report(host.UNKNOWN_PARAMETER_NAME(), arg, items2(arg.name(), host.parameterNameCandidates(candidates)))
+        host.report(SemanticError::UNKNOWN_PARAMETER_NAME, arg, Items::of(arg.name(), host.parameterNameCandidates(candidates)))
       } else {
         host.reportNoMethod(node, target, name)
       }
-      return none()
+      return Absent::noTerm()
     }
     if kind == "ambiguous" {
       host.reportAmbiguousMethod(node, chosen[1] as TypedAST.Method, chosen[2] as TypedAST.Method, name)
-      return none()
+      return Absent::noTerm()
     }
     val method = chosen[1] as TypedAST.Method
     if !host.isMemberAccessible(method, target) {
       reportNotAccessible(node, method, method.name(), target)
-      return none()
+      return Absent::noTerm()
     }
-    if !ensureInstanceAvailable(node, method, context) { return none() }
+    if !ensureInstanceAvailable(node, method, context) { return Absent::noTerm() }
     val params: TypedAST.Term[]? = host.processNamedArguments(node, method, context, pretyped)
-    if params == null { return none() }
+    if params == null { return Absent::noTerm() }
     val built: TypedAST.Term? = host.buildNamedCall(node, method, params as TypedAST.Term[], host.selfClassSubstitution(method),
       expected, context, (finalParams: TypedAST.Term[]) -> rawUnqualifiedCall(target, method, finalParams, context))
     return termSlot(built)

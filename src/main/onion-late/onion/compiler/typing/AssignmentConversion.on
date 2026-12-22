@@ -2,6 +2,8 @@ module onion.compiler.typing
 
 import {
   onion.compiler.AST
+  onion.compiler.Absent
+  onion.compiler.SemanticError
   onion.compiler.TypedAST
 }
 
@@ -9,10 +11,6 @@ import {
 final class AssignmentConversion(val host: BodyHost) {
 
   static def asType(value: Object): TypedAST.Type = value as TypedAST.Type
-  static def absent(): TypedAST.Term {
-    val missing: TypedAST.Term? = null
-    return missing as TypedAST.Term
-  }
 
   // Empty literals take their element types from the slot. Applied types are interned.
   def targetLiteral(expected: TypedAST.Type, term: TypedAST.Term): TypedAST.Term {
@@ -277,7 +275,7 @@ public:
   }
 
   def processAssignable(node: AST.Node, expected: TypedAST.Type, value: TypedAST.Term?, suppress: Boolean): TypedAST.Term {
-    if value == null { return absent() }
+    if value == null { return Absent::noTerm() }
     val term = targetLiteral(expected, value as TypedAST.Term)
     val actual = term.`type`()
     if actual.isBottomType() {
@@ -307,8 +305,8 @@ public:
       if host.isVoid(actual) {
         val items = new Object[1]
         items[0] = actual
-        host.report(host.IS_NOT_BOXABLE_TYPE(), node, items)
-        return absent()
+        host.report(SemanticError::IS_NOT_BOXABLE_TYPE, node, items)
+        return Absent::noTerm()
       }
       val wrapped = host.boxForSlot(term, expected)
       val tp = wrapped.`type`()
@@ -327,7 +325,7 @@ public:
     if expected.isBasicType() && !actual.isBasicType() {
       if actual.isNullType() || host.isVoid(expected) {
         incompatible(node, expected, actual, null)
-        return absent()
+        return Absent::noTerm()
       }
       val target = expected as TypedAST.BasicType
       if host.isAssignable(asType(host.boxedType(target)), actual) {
@@ -337,7 +335,7 @@ public:
     }
     if !AssignabilitySupport::fitsWithoutConversion(expected, actual, host.table()) {
       mismatch(node, expected, term)
-      return absent()
+      return Absent::noTerm()
     }
     return new TypedAST.AsInstanceOf(node.location(), term, expected)
   }
@@ -361,7 +359,7 @@ private:
     items[0] = expected
     items[1] = actual
     if hint != null { items[2] = hint }
-    host.report(host.INCOMPATIBLE_TYPE(), node, items)
+    host.report(SemanticError::INCOMPATIBLE_TYPE, node, items)
   }
 
   static def result(tp: Object): TypedAST.Type? {
@@ -388,7 +386,7 @@ private:
         val items = new Object[2]
         items[0] = actual.displayName()
         items[1] = "assignment"
-        host.report(host.NULLABLE_MEMBER_ACCESS(), node, items)
+        host.report(SemanticError::NULLABLE_MEMBER_ACCESS, node, items)
         return
       }
     }

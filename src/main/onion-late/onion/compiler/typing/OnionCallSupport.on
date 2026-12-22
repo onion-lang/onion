@@ -11,7 +11,9 @@ import {
   java.util.Set
   java.lang.Boolean as JBoolean
   onion.compiler.AST
+  onion.compiler.Absent
   onion.compiler.ClosureLocalBinding
+  onion.compiler.Items
   onion.compiler.LocalContext
   onion.compiler.Modifier
   onion.compiler.SemanticError
@@ -42,37 +44,7 @@ public:
   static def typeOf(term: TypedAST.Term): TypedAST.Type = term.`type`()
   static def absent(x: Object?): Boolean = x == null
 
-  static def noTerm(): TypedAST.Term {
-    val t: TypedAST.Term? = null
-    return t as TypedAST.Term
-  }
-  static def noTerms(): TypedAST.Term[] {
-    val t: TypedAST.Term[]? = null
-    return t as TypedAST.Term[]
-  }
-  static def noType(): TypedAST.Type {
-    val t: TypedAST.Type? = null
-    return t as TypedAST.Type
-  }
   static def items0(): Object[] = new Object[0]
-  static def items1(a: Object?): Object[] {
-    val xs = new Object[1]
-    xs[0] = a
-    return xs
-  }
-  static def items2(a: Object?, b: Object?): Object[] {
-    val xs = new Object[2]
-    xs[0] = a
-    xs[1] = b
-    return xs
-  }
-  static def items3(a: Object?, b: Object?, c: Object?): Object[] {
-    val xs = new Object[3]
-    xs[0] = a
-    xs[1] = b
-    xs[2] = c
-    return xs
-  }
   static def termArray(list: List[TypedAST.Term]): TypedAST.Term[] {
     val a = new TypedAST.Term[list.size()]
     for var i: Int = 0; i < list.size(); i++ { a[i] = list[i] }
@@ -247,7 +219,7 @@ public:
     System::arraycopy(params, 0, result, 0, params.length)
     for var i: Int = params.length; i < withDefaults.length; i++ {
       val d = withDefaults[i].defaultValue()
-      if d.isEmpty() { return CallParts::noTerms() }
+      if d.isEmpty() { return Absent::noTerms() }
       result[i] = d.get() as TypedAST.Term
     }
     return result
@@ -380,7 +352,7 @@ final class OnionCallArguments {
     if actual.isNullType() && method != null && isClassTypeVariable(method as TypedAST.Method, index, element) {
       val primitive: TypedAST.BasicType? = helpers.primitiveOfNonNullBox(expected)
       if primitive != null {
-        host.report(host.INCOMPATIBLE_TYPE(), node, CallParts::items3(primitive, CallParts::typeOf(actual), host.primitiveTypeArgumentNullHint()))
+        host.report(SemanticError::INCOMPATIBLE_TYPE, node, Items::of(primitive, CallParts::typeOf(actual), host.primitiveTypeArgumentNullHint()))
         return null
       }
     }
@@ -397,7 +369,7 @@ final class OnionCallArguments {
       val r = assign(node, expectedArgs[i], params[i], method, i, false)
       if r == null { failed = true } else { results[i] = r as TypedAST.Term }
     }
-    if failed { return CallParts::noTerms() }
+    if failed { return Absent::noTerms() }
     return results
   }
 
@@ -418,14 +390,14 @@ final class OnionCallArguments {
         failed = true
       }
     }
-    if failed { return CallParts::noTerms() }
+    if failed { return Absent::noTerms() }
 
     if params.length == expectedArgs.length {
       val lastParam = params[params.length - 1]
       val lastType = CallParts::typeOf(lastParam)
       if lastType.isArrayType() && host.isSuperType(varargType, lastType) {
         val processedLast = assign(node, varargType, lastParam, method, fixedArgCount, false)
-        if processedLast == null { return CallParts::noTerms() }
+        if processedLast == null { return Absent::noTerms() }
         return CallParts::appended(fixedResults, processedLast as TypedAST.Term)
       }
     }
@@ -436,7 +408,7 @@ final class OnionCallArguments {
       val r = assign(node, componentType, params[fixedArgCount + i], method, fixedArgCount, true)
       if r == null { failed = true } else { elements[i] = r as TypedAST.Term }
     }
-    if failed { return CallParts::noTerms() }
+    if failed { return Absent::noTerms() }
     return CallParts::appended(fixedResults, host.newArray(varargType, elements))
   }
 
@@ -467,7 +439,7 @@ public:
       val r = assign(args[i], expectedArgs[i], params[i], method, i, false)
       if r == null { failed = true } else { results[i] = r as TypedAST.Term }
     }
-    if failed { return CallParts::noTerms() }
+    if failed { return Absent::noTerms() }
     return results
   }
 
@@ -493,7 +465,7 @@ public:
     val processed: TypedAST.Term[]? =
       if method.isVararg() { varargs(node, method, params, expectedArgs) }
       else { processParamsWithArgs(args, params, expectedArgs, method) }
-    if processed == null { return CallParts::noTerms() }
+    if processed == null { return Absent::noTerms() }
     if method.isVararg() { return processed as TypedAST.Term[] }
     return helpers.fillDefaultArguments(processed as TypedAST.Term[], method)
   }
@@ -515,10 +487,10 @@ public:
         sawNamed = true
         val paramIndex = CallParts::indexOfName(paramNames, namedArg.name())
         if paramIndex < 0 {
-          host.report(host.UNKNOWN_PARAMETER_NAME(), namedArg, CallParts::items2(namedArg.name(), paramNames))
+          host.report(SemanticError::UNKNOWN_PARAMETER_NAME, namedArg, Items::of(namedArg.name(), paramNames))
           hasError = true
         } else if filled[paramIndex] {
-          host.report(host.DUPLICATE_ARGUMENT(), namedArg, CallParts::items1(namedArg.name()))
+          host.report(SemanticError::DUPLICATE_ARGUMENT, namedArg, Items::of(namedArg.name()))
           hasError = true
         } else {
           // A closure takes its parameter types from the named parameter, as a positional one
@@ -535,7 +507,7 @@ public:
           }
         }
       } else if sawNamed {
-        host.report(host.POSITIONAL_AFTER_NAMED(), arg, CallParts::items0())
+        host.report(SemanticError::POSITIONAL_AFTER_NAMED, arg, CallParts::items0())
         hasError = true
       } else if positionalIndex >= withDefaults.length {
         typedArgument(arg, context, null, pretypedOrNull)
@@ -551,7 +523,7 @@ public:
         positionalIndex++
       }
     }
-    if hasError { return CallParts::noTerms() }
+    if hasError { return Absent::noTerms() }
 
     var missingRequired = false
     for var i: Int = 0; i < withDefaults.length; i++ {
@@ -567,8 +539,8 @@ public:
       }
       val reported = new TypedAST.Type[count]
       for var i: Int = 0; i < count; i++ { reported[i] = withDefaults[i].argType() }
-      host.report(host.METHOD_NOT_FOUND(), node, CallParts::items3(method.affiliation(), method.name(), reported))
-      return CallParts::noTerms()
+      host.report(SemanticError::METHOD_NOT_FOUND, node, Items::of(method.affiliation(), method.name(), reported))
+      return Absent::noTerms()
     }
     for var i: Int = 0; i < withDefaults.length; i++ {
       if !filled[i] {
@@ -692,7 +664,7 @@ public:
       else if isDoStatementBind(node, name) { host.doStatementVoidHint() }
       else { null }
     if doBindValueHint != null {
-      host.report(host.DO_STEP_NOT_MONAD(), node, CallParts::items2(targetType, doBindValueHint))
+      host.report(SemanticError::DO_STEP_NOT_MONAD, node, Items::of(targetType, doBindValueHint))
       return
     }
     val displayOrNull: String? = argDisplay
@@ -709,7 +681,7 @@ public:
     items[9] = JBoolean::valueOf(randomIntMigrates)
     items[10] = displayOrNull
     items[11] = inaccessibleSameName
-    host.report(host.METHOD_NOT_FOUND(), node, items)
+    host.report(SemanticError::METHOD_NOT_FOUND, node, items)
   }
 
   /** A lambda shows as `<lambda>`, a named argument as `name = ...`, a typed one by its type, else `?` (#3538). */
@@ -763,15 +735,15 @@ public:
   def reportAmbiguousSignature(node: AST.Node, firstAffiliation: Object, firstName: String, firstArguments: TypedAST.Type[],
                                secondAffiliation: Object, secondName: String, secondArguments: TypedAST.Type[],
                                hint: Object): void {
-    val first = CallParts::items3(firstAffiliation, firstName, firstArguments)
-    val second = CallParts::items3(secondAffiliation, secondName, secondArguments)
+    val first = Items::of(firstAffiliation, firstName, firstArguments)
+    val second = Items::of(secondAffiliation, secondName, secondArguments)
     val hintOrNull: Object? = hint
-    if hintOrNull == null { host.report(host.AMBIGUOUS_METHOD(), node, CallParts::items2(first, second)) }
-    else { host.report(host.AMBIGUOUS_METHOD(), node, CallParts::items3(first, second, hintOrNull)) }
+    if hintOrNull == null { host.report(SemanticError::AMBIGUOUS_METHOD, node, Items::of(first, second)) }
+    else { host.report(SemanticError::AMBIGUOUS_METHOD, node, Items::of(first, second, hintOrNull)) }
   }
 
   def reportIllegalMethodCall(node: AST.Node, method: TypedAST.Method, name: String): void {
-    host.report(host.ILLEGAL_METHOD_CALL(), node, CallParts::items3(method.affiliation(), name, method.arguments()))
+    host.report(SemanticError::ILLEGAL_METHOD_CALL, node, Items::of(method.affiliation(), name, method.arguments()))
   }
 }
 
@@ -794,7 +766,7 @@ final class OnionRecordCopy {
     return true
   }
 
-  def reported(): CopyOutcome = new CopyOutcome(CallParts::noTerm())
+  def reported(): CopyOutcome = new CopyOutcome(Absent::noTerm())
 
   /** A component's argument as the copy passes it: a non-null value viewed as `T?` for a nullable component (#1993). */
   def nullableView(term: TypedAST.Term, expectedType: TypedAST.Type): TypedAST.Term {
@@ -971,7 +943,7 @@ public:
     // The error count before any lambda body is typed (#316).
     val problemsBefore = host.problemCount()
     val preOrNull: TypedAST.Term[]? = host.typePreliminaryParams(argList, context, untyped)
-    if preOrNull == null { return CallParts::noTerm() }
+    if preOrNull == null { return Absent::noTerm() }
     val pre = preOrNull as TypedAST.Term[]
 
     // The candidate set is memoized per compilation; only the instance methods are kept.
@@ -1003,7 +975,7 @@ public:
         if viaExtension != null { return viaExtension as TypedAST.Term }
       }
       reportNotFound(node, name, args, argList, targetType, new TypedAST.Type[0], pre, problemsBefore)
-      return CallParts::noTerm()
+      return Absent::noTerm()
     }
 
     val choiceOrNull: BidirectionalChoice? =
@@ -1014,7 +986,7 @@ public:
         if viaExtension != null { return viaExtension as TypedAST.Term }
       }
       reportNotFound(node, name, args, argList, targetType, host.knownArgumentTypes(pre), pre, problemsBefore)
-      return CallParts::noTerm()
+      return Absent::noTerm()
     }
     val choice = choiceOrNull as BidirectionalChoice
     val chosen: TypedAST.Method? = choice.method()
@@ -1024,13 +996,13 @@ public:
         val argTypes = new TypedAST.Type[pre.length]
         for var i: Int = 0; i < pre.length; i++ {
           val p: TypedAST.Term? = pre[i]
-          argTypes[i] = if p == null { CallParts::noType() } else { CallParts::typeOf(p as TypedAST.Term) }
+          argTypes[i] = if p == null { Absent::noType() } else { CallParts::typeOf(p as TypedAST.Term) }
         }
         host.reportAmbiguousMethod(node, first as TypedAST.Method, choice.second(), name, argTypes)
-        return CallParts::noTerm()
+        return Absent::noTerm()
       }
       reportNotFound(node, name, args, argList, targetType, host.knownArgumentTypes(pre), pre, problemsBefore)
-      return CallParts::noTerm()
+      return Absent::noTerm()
     }
     val method = chosen as TypedAST.Method
     // The eager path reports E0013 for a method the caller may not name (#2916). A
@@ -1041,8 +1013,8 @@ public:
       items[1] = name
       items[2] = method.arguments()
       items[3] = host.currentDefinition()
-      host.report(host.METHOD_NOT_ACCESSIBLE(), node, items)
-      return CallParts::noTerm()
+      host.report(SemanticError::METHOD_NOT_ACCESSIBLE, node, items)
+      return Absent::noTerm()
     }
     val classSubst = host.hierarchySubstitution(target, method)
     // Resolved arguments keep their positions, so each unifies against its own formal (#256); a
@@ -1066,24 +1038,24 @@ public:
         finalParams[i] = positionalKnownParams[i]
       }
     }
-    if hasError { return CallParts::noTerm() }
+    if hasError { return Absent::noTerm() }
 
     if host.isStatic(method) {
       host.reportIllegalMethodCall(node, method, name)
-      return CallParts::noTerm()
+      return Absent::noTerm()
     }
 
     val finalMethodSubst = host.infer(node, method, finalParams, classSubst, expected)
     val finalExpectedArgs = host.paramArgs(method, classSubst, finalMethodSubst)
     val prepared: TypedAST.Term[]? = host.prepareCallParams(node, argList, method, finalParams, finalExpectedArgs)
-    if prepared == null { return CallParts::noTerm() }
+    if prepared == null { return Absent::noTerm() }
     // A `[T: Trait]` method's dictionaries, as the eager path injects them (#3228).
     val processed: TypedAST.Term[]? = host.injectDictionaries(node, method, prepared as TypedAST.Term[], classSubst, finalMethodSubst, context)
-    if processed == null { return CallParts::noTerm() }
+    if processed == null { return Absent::noTerm() }
     val call: TypedAST.Term? =
       if buildCallOrNull == null { host.call(target, method, processed as TypedAST.Term[]) }
       else { (buildCallOrNull as ResolvedCallBuilder).build(method, processed as TypedAST.Term[]) }
-    if call == null { return CallParts::noTerm() }
+    if call == null { return Absent::noTerm() }
     return host.withCast(call as TypedAST.Term, host.resultType(method, classSubst, finalMethodSubst))
   }
 }
@@ -1092,7 +1064,6 @@ public:
 final class CallReachParts {
 public:
   def this { }
-  static def error(name: String): SemanticError = SemanticError::valueOf(name)
   static def subst(s: Object): java.util.Map[String, TypedAST.Type] = s as java.util.Map[String, TypedAST.Type]
   static def expressions(args: Object): java.util.List[AST.Expression] = args as java.util.List[AST.Expression]
   static def indices(untyped: Object): java.util.Set[Integer] = untyped as java.util.Set[Integer]
@@ -1134,11 +1105,6 @@ public:
     method is TypedAST.MethodDefinition && (method as TypedAST.MethodDefinition).defaultsPending()
   def newArray(arrayType: TypedAST.ArrayType, values: TypedAST.Term[]): TypedAST.Term = new TypedAST.NewArrayWithValues(arrayType, values)
   def primitiveTypeArgumentNullHint(): Object = SemanticErrorReporter::PrimitiveTypeArgumentNullHint
-  def INCOMPATIBLE_TYPE(): SemanticError = CallReachParts::error("INCOMPATIBLE_TYPE")
-  def UNKNOWN_PARAMETER_NAME(): SemanticError = CallReachParts::error("UNKNOWN_PARAMETER_NAME")
-  def DUPLICATE_ARGUMENT(): SemanticError = CallReachParts::error("DUPLICATE_ARGUMENT")
-  def POSITIONAL_AFTER_NAMED(): SemanticError = CallReachParts::error("POSITIONAL_AFTER_NAMED")
-  def METHOD_NOT_FOUND(): SemanticError = CallReachParts::error("METHOD_NOT_FOUND")
 }
 
 /** What call errors reach of the typing in progress. */
@@ -1176,10 +1142,6 @@ public:
   def doBindVoidHint(): Object = SemanticErrorReporter::DoBindVoidHint
   def doStatementVoidHint(): Object = SemanticErrorReporter::DoStatementVoidHint
   def doStatementParameter(): String = AST::DoStatementParameter()
-  def DO_STEP_NOT_MONAD(): SemanticError = CallReachParts::error("DO_STEP_NOT_MONAD")
-  def METHOD_NOT_FOUND(): SemanticError = CallReachParts::error("METHOD_NOT_FOUND")
-  def AMBIGUOUS_METHOD(): SemanticError = CallReachParts::error("AMBIGUOUS_METHOD")
-  def ILLEGAL_METHOD_CALL(): SemanticError = CallReachParts::error("ILLEGAL_METHOD_CALL")
 }
 
 /**
@@ -1218,7 +1180,6 @@ public:
   def currentDefinition(): TypedAST.ClassDefinition = typing.currentDefinition()
   def isAccessible(member: TypedAST.MemberRef, receiver: TypedAST.Type): Boolean =
     MemberAccess::isMemberAccessible(member, typing.currentDefinition(), receiver)
-  def METHOD_NOT_ACCESSIBLE(): SemanticError = CallReachParts::error("METHOD_NOT_ACCESSIBLE")
 
   // ---- record copy ----
   def recordDefinition(targetType: TypedAST.ObjectType): TypedAST.ClassDefinition {

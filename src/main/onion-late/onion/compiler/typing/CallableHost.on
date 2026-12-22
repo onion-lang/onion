@@ -3,6 +3,7 @@ module onion.compiler.typing
 import {
   onion.compiler.AST
   onion.compiler.ClosureLocalBinding
+  onion.compiler.Items
   onion.compiler.LocalContext
   onion.compiler.Modifier
   onion.compiler.SemanticError
@@ -13,9 +14,9 @@ import {
 final class CallableHost(val bodyContext: BodyTypingContext, val calls: CallTyping) {
 public:
   def found(term: TypedAST.Term): Object =
-    CallBits::items1(term)
+    Items::of(term)
   def error(): Object =
-    CallBits::items1(null)
+    Items::of(null)
   def notFound(): Object =
     null
   def report(error: SemanticError, node: AST.Node, items: Object[]): void =
@@ -48,6 +49,4 @@ public:
     new TypedAST.RefLocal(binding)
   def cast(term: TypedAST.Term, to: TypedAST.Type): TypedAST.Term =
     new TypedAST.AsInstanceOf(term, to)
-  def NULLABLE_MEMBER_ACCESS(): SemanticError =
-    SemanticError::valueOf("NULLABLE_MEMBER_ACCESS")
 }

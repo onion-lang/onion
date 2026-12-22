@@ -30,11 +30,6 @@ final class OnionSemanticMessages conforms SemanticMessageText {
 
   // ---- Reading items ----
 
-  static def absent(): String {
-    val none: String? = null
-    return none as String
-  }
-
   static def str(item: Object): String {
     val text: String? = item as String?
     return text as String
@@ -1738,7 +1733,6 @@ final class OnionSemanticMessages conforms SemanticMessageText {
     }
     return appendSuggestion(baseMessage, hint)
   }
-
 
 public:
   def this { }

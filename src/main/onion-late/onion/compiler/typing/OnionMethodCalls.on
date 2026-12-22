@@ -2,6 +2,8 @@ module onion.compiler.typing
 
 import {
   onion.compiler.AST
+  onion.compiler.Absent
+  onion.compiler.Items
   onion.compiler.LocalContext
   onion.compiler.Modifier
   onion.compiler.TypedAST
@@ -31,80 +33,12 @@ import {
  */
 class CallBits {
 public:
-  static def none(): TypedAST.Term {
-    val absent: TypedAST.Term? = null
-    return absent as TypedAST.Term
-  }
-  static def noTerms(): TypedAST.Term[] {
-    val absent: TypedAST.Term[]? = null
-    return absent as TypedAST.Term[]
-  }
   static def noTypes(): TypedAST.Type[] = new TypedAST.Type[0]
-  /** No argument types at all: the error then lists none. */
-  static def noTypes2(): TypedAST.Type[] {
-    val absent: TypedAST.Type[]? = null
-    return absent as TypedAST.Type[]
-  }
   static def noPretyped(): IdentityHashMap[AST.Expression, TypedAST.Term] {
     val absent: IdentityHashMap[AST.Expression, TypedAST.Term]? = null
     return absent as IdentityHashMap[AST.Expression, TypedAST.Term]
   }
-  static def items4Short(a: Object, b: Object, c: Object): Object[] {
-    val xs = new Object[3]
-    xs[0] = a
-    xs[1] = b
-    xs[2] = c
-    return xs
-  }
-  static def noNode(): AST.Node {
-    val absent: AST.Node? = null
-    return absent as AST.Node
-  }
-  static def noType(): TypedAST.Type {
-    val absent: TypedAST.Type? = null
-    return absent as TypedAST.Type
-  }
-  static def noString(): String {
-    val absent: String? = null
-    return absent as String
-  }
-  static def noClass(): TypedAST.ClassType {
-    val absent: TypedAST.ClassType? = null
-    return absent as TypedAST.ClassType
-  }
-  static def items1(a: Object): Object[] {
-    val xs = new Object[1]
-    xs[0] = a
-    return xs
-  }
-  static def items2(a: Object, b: Object): Object[] {
-    val xs = new Object[2]
-    xs[0] = a
-    xs[1] = b
-    return xs
-  }
-  static def items4(a: Object, b: Object, c: Object, d: Object): Object[] {
-    val xs = new Object[4]
-    xs[0] = a
-    xs[1] = b
-    xs[2] = c
-    xs[3] = d
-    return xs
-  }
-  static def items5(a: Object, b: Object, c: Object, d: Object, e: Object): Object[] {
-    val xs = new Object[5]
-    xs[0] = a
-    xs[1] = b
-    xs[2] = c
-    xs[3] = d
-    xs[4] = e
-    return xs
-  }
   static def method(x: Object): TypedAST.Method = x as TypedAST.Method
-  static def noMethod(): TypedAST.Method {
-    val absent: TypedAST.Method? = null
-    return absent as TypedAST.Method
-  }
   static def applicable(x: Object): ApplicableMethod = x as ApplicableMethod
   static def isStatic(m: TypedAST.Method): Boolean = (m.modifier() & AST::M_STATIC) != 0
   /** The applicable overloads the call may name; all of them when it may name none (#2981). */
@@ -145,7 +79,7 @@ public:
     val named: AST.NamedArgument? = host.unknownNamedArg(candidates, args)
     if named != null {
       val n = named as AST.NamedArgument
-      host.report(host.UNKNOWN_PARAMETER_NAME(), n, items2(n.name(), host.parameterNameCandidates(candidates)))
+      host.report(SemanticError::UNKNOWN_PARAMETER_NAME, n, Items::of(n.name(), host.parameterNameCandidates(candidates)))
     } else {
       host.methodNotFound(node, target, name, noTypes(), calledStatically, display)
     }
@@ -159,23 +93,23 @@ final class OnionStaticCalls {
     val t: TypedAST.Type? = host.mapFrom(typeNode)
     if t == null { return null }
     if t is TypedAST.ClassType { return t as TypedAST.ClassType }
-    host.report(host.INCOMPATIBLE_TYPE(), typeNode, CallBits::items2(host.rootClass(), t))
+    host.report(SemanticError::INCOMPATIBLE_TYPE, typeNode, Items::of(host.rootClass(), t))
     return null
   }
 
   def ensureAccessible(node: AST.Node, m: TypedAST.Method): Boolean {
     if host.isAccessible(m, host.definition()) { return true }
-    host.report(host.METHOD_NOT_ACCESSIBLE(), node, CallBits::items4(m.affiliation(), m.name(), m.arguments(), host.definition()))
+    host.report(SemanticError::METHOD_NOT_ACCESSIBLE, node, Items::of(m.affiliation(), m.name(), m.arguments(), host.definition()))
     return false
   }
 
   def notFound(node: AST.Node, typeRef: TypedAST.ClassType, name: String, argTypes: TypedAST.Type[]): TypedAST.Term {
-    host.methodNotFound(node, typeRef, name, argTypes, true, CallBits::noString())
-    return CallBits::none()
+    host.methodNotFound(node, typeRef, name, argTypes, true, Absent::noString())
+    return Absent::noTerm()
   }
 
   def applicables(typeRef: TypedAST.ClassType, candidates: TreeSet[TypedAST.Method], node: AST.Node, params: TypedAST.Term[], expected: TypedAST.Type?): JList[ApplicableMethod] =
-    host.staticApplicables(typeRef, candidates, node, params, expected as TypedAST.Type, CallBits::noTypes2())
+    host.staticApplicables(typeRef, candidates, node, params, expected as TypedAST.Type, Absent::noTypes())
 
 public:
   def this(calls: CallTyping, bodyContext: BodyTypingContext?, fallback: OnionCallFallback?) {
@@ -184,7 +118,7 @@ public:
 
   def typeStaticMemberSelection(node: AST.StaticMemberSelection): TypedAST.Term {
     val found = classTypeOf(node.typeRef())
-    if found == null { return CallBits::none() }
+    if found == null { return Absent::noTerm() }
     val typeRef = found as TypedAST.ClassType
     val field: TypedAST.FieldRef? = host.findField(typeRef, node.name())
     if field != null { return new TypedAST.RefStaticField(typeRef, field as TypedAST.FieldRef) }
@@ -196,21 +130,21 @@ public:
     if zeroArg != null {
       val m = zeroArg as TypedAST.Method
       if ensureAccessible(node, m) { return new TypedAST.CallStatic(typeRef, m, new TypedAST.Term[0]) }
-      return CallBits::none()
+      return Absent::noTerm()
     }
-    host.report(host.FIELD_NOT_FOUND(), node, CallBits::items2(typeRef, node.name()))
-    return CallBits::none()
+    host.report(SemanticError::FIELD_NOT_FOUND, node, Items::of(typeRef, node.name()))
+    return Absent::noTerm()
   }
 
   def typeStaticMethodCall(node: AST.StaticMethodCall, context: LocalContext, expected: TypedAST.Type): TypedAST.Term {
     // `s::m()` with `s` a local and no type of that name: an instance call with the wrong operator (E0071).
     val localName: String? = host.localNamedLikeType(node.typeRef(), context)
     if localName != null && !host.resolvesQuietly(node.typeRef()) {
-      host.report(host.STATIC_CALL_ON_INSTANCE(), node.typeRef(), CallBits::items1(localName))
-      return CallBits::none()
+      host.report(SemanticError::STATIC_CALL_ON_INSTANCE, node.typeRef(), Items::of(localName))
+      return Absent::noTerm()
     }
     val found = classTypeOf(node.typeRef())
-    if found == null { return CallBits::none() }
+    if found == null { return Absent::noTerm() }
     val typeRef = found as TypedAST.ClassType
     val args = node.argsList()
     if host.hasNamedArguments(args) { return withNamedArgs(node, typeRef, context, expected) }
@@ -218,16 +152,16 @@ public:
     // An untyped lambda waits for the parameter type of the method the other arguments choose.
     val untyped = host.closureIndices(args, true)
     if !host.isEmptySet(untyped) {
-      return typeStaticCallWithBidirectionalInferenceCore(node, node.name(), args, node.typeArgsList(), typeRef, context, expected, untyped, CallBits::noTerms())
+      return typeStaticCallWithBidirectionalInferenceCore(node, node.name(), args, node.typeArgsList(), typeRef, context, expected, untyped, Absent::noTerms())
     }
 
     val problemsBefore = host.problemCount()
     val params0: TypedAST.Term[]? = host.typedTerms(args, context)
     if params0 == null {
       val branching = host.branchingClosures(args)
-      if host.isEmptySet(branching) { return CallBits::none() }
+      if host.isEmptySet(branching) { return Absent::noTerm() }
       host.dropProblemsSince(problemsBefore)
-      return typeStaticCallWithBidirectionalInferenceCore(node, node.name(), args, node.typeArgsList(), typeRef, context, expected, branching, CallBits::noTerms())
+      return typeStaticCallWithBidirectionalInferenceCore(node, node.name(), args, node.typeArgsList(), typeRef, context, expected, branching, Absent::noTerms())
     }
     val p0 = params0 as TypedAST.Term[]
     val candidates = host.candidates(typeRef, node.name(), true)
@@ -258,13 +192,13 @@ public:
     }
     // A nested generic factory into a typed slot: resolve without the target, then pin it (#3307).
     if applicable.isEmpty() && expected != null && host.anyNestedGenericCall(args) {
-      applicable = applicables(typeRef, candidates, node, params, CallBits::noType())
+      applicable = applicables(typeRef, candidates, node, params, Absent::noType())
     }
 
     if applicable.isEmpty() {
       val closures = host.closureIndices(args, false)
       if !host.isEmptySet(closures) {
-        return typeStaticCallWithBidirectionalInferenceCore(node, node.name(), args, node.typeArgsList(), typeRef, context, expected, closures, CallBits::noTerms())
+        return typeStaticCallWithBidirectionalInferenceCore(node, node.name(), args, node.typeArgsList(), typeRef, context, expected, closures, Absent::noTerms())
       }
       return notFound(node, typeRef, node.name(), host.types(params))
     }
@@ -272,14 +206,14 @@ public:
     if pick.kind() == 1 {
       val selected = CallBits::applicable(pick.first())
       val m = selected.method()
-      if !ensureAccessible(node, m) { return CallBits::none() }
+      if !ensureAccessible(node, m) { return Absent::noTerm() }
       val classSubst = host.classSubstitution(typeRef)
       return host.buildCall(node, m, params, node.typeArgsList(), classSubst, expected, context, args,
         (finalParams: TypedAST.Term[]) -> (new TypedAST.CallStatic(typeRef, m, finalParams) as TypedAST.Term))
     }
     if pick.kind() == 2 {
       host.ambiguousMethod(node, CallBits::applicable(pick.first()).method(), CallBits::applicable(pick.second()).method(), node.name(), host.types(params))
-      return CallBits::none()
+      return Absent::noTerm()
     }
     return notFound(node, typeRef, node.name(), host.types(params))
   }
@@ -298,7 +232,7 @@ public:
     var prelim: TypedAST.Term[]? = typedArgs
     if prelim == null {
       prelim = host.preliminaryParams(args, context, untyped)
-      if prelim == null { return CallBits::none() }
+      if prelim == null { return Absent::noTerm() }
     }
     val preliminary = prelim as TypedAST.Term[]
     val candidates = host.candidates(typeRef, name, true)
@@ -309,17 +243,17 @@ public:
     val disambiguated = host.disambiguateClosures(applicable, untyped, args, context)
     // Only when the parameters leave a tie: a function type then beats a SAM interface.
     val relevant = CallBits::knownIndices(preliminary)
-    var pick = host.mostSpecific(disambiguated, relevant, CallBits::noTypes2())
+    var pick = host.mostSpecific(disambiguated, relevant, Absent::noTypes())
     if pick.kind() == 2 {
-      pick = host.mostSpecific(host.preferDirectLambdaSlots(disambiguated, untyped, args), relevant, CallBits::noTypes2())
+      pick = host.mostSpecific(host.preferDirectLambdaSlots(disambiguated, untyped, args), relevant, Absent::noTypes())
     }
     if pick.kind() == 2 {
       host.ambiguousMethod(node, CallBits::applicable(pick.first()).method(), CallBits::applicable(pick.second()).method(), name, CallBits::typesOrNull(preliminary))
-      return CallBits::none()
+      return Absent::noTerm()
     }
     if pick.kind() == 0 { return notFound(node, typeRef, name, host.knownArgumentTypes(preliminary)) }
     val m = CallBits::applicable(pick.first()).method()
-    if !ensureAccessible(node, m) { return CallBits::none() }
+    if !ensureAccessible(node, m) { return Absent::noTerm() }
 
     val classSubst = host.classSubstitution(typeRef)
     // The typed arguments keep their positions (#256); a lambda takes its result type from the target (#3067).
@@ -331,7 +265,7 @@ public:
     var explicit: Object? = null
     if !host.isEmptyTypeArgs(typeArgs) {
       explicit = host.explicitSubst(node, m, typeArgs, classSubst)
-      if explicit == null { return CallBits::none() }
+      if explicit == null { return Absent::noTerm() }
     }
     var preliminarySubst: Object? = explicit
     if preliminarySubst == null { preliminarySubst = host.inferWithoutDefaults(node, m, known, classSubst, expected) }
@@ -349,17 +283,17 @@ public:
         finalParams[i] = known[i]
       }
     }
-    if hasError { return CallBits::none() }
+    if hasError { return Absent::noTerm() }
 
     var finalSubst: Object? = explicit
     if finalSubst == null { finalSubst = host.infer(node, m, finalParams, classSubst, expected) }
     val methodSubst = finalSubst as Object
     val finalExpected = host.paramArgs(m, classSubst, methodSubst)
     val prepared: TypedAST.Term[]? = host.prepareCallParams(node, args, m, finalParams, finalExpected)
-    if prepared == null { return CallBits::none() }
+    if prepared == null { return Absent::noTerm() }
     // An untyped lambda skipped the `[T: Trait]` dictionaries on this path (#3228).
     val processed: TypedAST.Term[]? = host.injectDictionaries(node, m, prepared as TypedAST.Term[], classSubst, methodSubst, context)
-    if processed == null { return CallBits::none() }
+    if processed == null { return Absent::noTerm() }
     return host.castResult(new TypedAST.CallStatic(typeRef, m, processed as TypedAST.Term[]), m, classSubst, methodSubst)
   }
 
@@ -370,20 +304,20 @@ public:
     val pretyped = new IdentityHashMap[AST.Expression, TypedAST.Term]()
     val classSubst = host.classSubstitution(typeRef)
     val pick: CallPick? = host.pickNamed(candidates, args, context, (m: TypedAST.Method) -> classSubst, pretyped)
-    if pick == null { return CallBits::none() }
+    if pick == null { return Absent::noTerm() }
     val p = pick as CallPick
     if p.kind() == 0 {
-      CallBits::reportNoNamedMatch(host, candidates, node, args, typeRef, node.name(), true, CallBits::noString())
-      return CallBits::none()
+      CallBits::reportNoNamedMatch(host, candidates, node, args, typeRef, node.name(), true, Absent::noString())
+      return Absent::noTerm()
     }
     if p.kind() == 2 {
-      host.ambiguousMethod(node, CallBits::method(p.first()), CallBits::method(p.second()), node.name(), CallBits::noTypes2())
-      return CallBits::none()
+      host.ambiguousMethod(node, CallBits::method(p.first()), CallBits::method(p.second()), node.name(), Absent::noTypes())
+      return Absent::noTerm()
     }
     val m = CallBits::method(p.first())
-    if !ensureAccessible(node, m) { return CallBits::none() }
+    if !ensureAccessible(node, m) { return Absent::noTerm() }
     val params: TypedAST.Term[]? = host.processNamedArguments(node, args, m, context, pretyped)
-    if params == null { return CallBits::none() }
+    if params == null { return Absent::noTerm() }
     return host.buildNamedCall(node, m, params as TypedAST.Term[], node.typeArgsList(), host.classSubstitution(typeRef), expected, context, args,
       (finalParams: TypedAST.Term[]) -> (new TypedAST.CallStatic(typeRef, m, finalParams) as TypedAST.Term))
   }
@@ -488,11 +422,11 @@ public:
     if failed && resolvedMethods.isEmpty() { return host.lookupError() }
     if resolvedMethods.size() == 1 { return host.lookupFound(resolvedTerms.get(0)) }
     if resolvedMethods.size() > 1 {
-      host.ambiguousMethod(node, resolvedMethods.get(0), resolvedMethods.get(1), CallBits::noString(), CallBits::noTypes2())
+      host.ambiguousMethod(node, resolvedMethods.get(0), resolvedMethods.get(1), Absent::noString(), Absent::noTypes())
       return host.lookupError()
     }
     if ambiguousFirst != null {
-      host.ambiguousMethod(node, ambiguousFirst as TypedAST.Method, ambiguousSecond as TypedAST.Method, CallBits::noString(), CallBits::noTypes2())
+      host.ambiguousMethod(node, ambiguousFirst as TypedAST.Method, ambiguousSecond as TypedAST.Method, Absent::noString(), Absent::noTypes())
       return host.lookupError()
     }
     return host.lookupNotFound()
@@ -523,11 +457,11 @@ final class OnionSuperCalls {
   def abstractOrInaccessible(node: AST.SuperMethodCall, contextClass: TypedAST.ClassDefinition, m: TypedAST.Method): Boolean {
     if !host.isAccessible(m, contextClass) {
       // A private superclass method would compile and throw IllegalAccessError at run time.
-      host.report(host.METHOD_NOT_ACCESSIBLE(), node, CallBits::items4(m.affiliation(), node.name(), m.arguments(), contextClass))
+      host.report(SemanticError::METHOD_NOT_ACCESSIBLE, node, Items::of(m.affiliation(), node.name(), m.arguments(), contextClass))
       return true
     }
     if Modifier::isAbstract(m.modifier()) {
-      host.report(host.SUPER_CALL_ABSTRACT_METHOD(), node, CallBits::items2(node.name(), m.affiliation()))
+      host.report(SemanticError::SUPER_CALL_ABSTRACT_METHOD, node, Items::of(node.name(), m.affiliation()))
       return true
     }
     return false
@@ -537,10 +471,10 @@ final class OnionSuperCalls {
                             expected: TypedAST.Type?, closures: Object): TypedAST.Term =
     host.bidirectionalBuilt(node, node.name(), node.argsList(), node.typeArgsList(), new TypedAST.This(contextClass), contextClass.superClass(),
       context, expected, closures,
-      (m: TypedAST.Method, finalParams: TypedAST.Term[]) -> (if abstractOrInaccessible(node, contextClass, m) { CallBits::none() } else { superCall(contextClass, m, finalParams, context) }))
+      (m: TypedAST.Method, finalParams: TypedAST.Term[]) -> (if abstractOrInaccessible(node, contextClass, m) { Absent::noTerm() } else { superCall(contextClass, m, finalParams, context) }))
 
   def superCall(contextClass: TypedAST.ClassDefinition, m: TypedAST.Method, params: TypedAST.Term[], context: LocalContext): TypedAST.Term {
-    if context.isClosure() { return accessorCall(contextClass, m, params, CallBits::noClass()) }
+    if context.isClosure() { return accessorCall(contextClass, m, params, Absent::noClassType()) }
     return new TypedAST.CallSuper(new TypedAST.This(contextClass), m, params)
   }
 
@@ -553,11 +487,11 @@ public:
     if context.isStatic() {
       // An extension method is static but has a receiver (`this`) (#2688).
       if context.lookup("this") != null {
-        host.report(host.CURRENT_INSTANCE_NOT_AVAILABLE(), node, CallBits::items1(JBoolean::TRUE))
+        host.report(SemanticError::CURRENT_INSTANCE_NOT_AVAILABLE, node, Items::of(JBoolean::TRUE))
       } else {
-        host.report(host.CURRENT_INSTANCE_NOT_AVAILABLE(), node, new Object[0])
+        host.report(SemanticError::CURRENT_INSTANCE_NOT_AVAILABLE, node, new Object[0])
       }
-      return CallBits::none()
+      return Absent::noTerm()
     }
     val args = node.argsList()
     if host.hasNamedArguments(args) { return withNamedArgs(node, context, expected) }
@@ -570,7 +504,7 @@ public:
     val typed: TypedAST.Term[]? = host.typedTerms(args, context)
     if typed == null {
       val branching = host.branchingClosures(args)
-      if host.isEmptySet(branching) || !declared { return CallBits::none() }
+      if host.isEmptySet(branching) || !declared { return Absent::noTerm() }
       host.dropProblemsSince(problemsBefore)
       return superCallWithClosures(node, contextClass, context, expected, branching)
     }
@@ -580,8 +514,8 @@ public:
       val m = found as TypedAST.Method
       if Modifier::isAbstract(m.modifier()) {
         // No body to call: the JVM would throw AbstractMethodError (#2656).
-        host.report(host.SUPER_CALL_ABSTRACT_METHOD(), node, CallBits::items2(node.name(), m.affiliation()))
-        return CallBits::none()
+        host.report(SemanticError::SUPER_CALL_ABSTRACT_METHOD, node, Items::of(node.name(), m.affiliation()))
+        return Absent::noTerm()
       }
       // The method may be declared further up, so substitute along the whole chain (#2308).
       val classSubst = host.hierarchySubstitution(contextClass.superClass(), m.affiliation(), true)
@@ -599,12 +533,12 @@ public:
           (finalParams: TypedAST.Term[]) -> interfaceCall(contextClass, m, finalParams, iface, context))
       }
       if (viaInterface as JBoolean).booleanValue() {
-        host.methodNotFound(node, contextClass, node.name(), host.types(parameters), false, CallBits::noString())
+        host.methodNotFound(node, contextClass, node.name(), host.types(parameters), false, Absent::noString())
       }
-      return CallBits::none()
+      return Absent::noTerm()
     }
-    host.methodNotFound(node, contextClass, node.name(), host.types(parameters), false, CallBits::noString())
-    return CallBits::none()
+    host.methodNotFound(node, contextClass, node.name(), host.types(parameters), false, Absent::noString())
+    return Absent::noTerm()
   }
 
   def interfaceCall(contextClass: TypedAST.ClassDefinition, m: TypedAST.Method, params: TypedAST.Term[], iface: TypedAST.ClassType, context: LocalContext): TypedAST.Term {
@@ -653,7 +587,7 @@ public:
     if kept.size() == 1 {
       val m = kept.get(0)
       if !host.isAccessible(m, contextClass) {
-        host.report(host.METHOD_NOT_ACCESSIBLE(), node, CallBits::items4(m.affiliation(), node.name(), m.arguments(), contextClass))
+        host.report(SemanticError::METHOD_NOT_ACCESSIBLE, node, Items::of(m.affiliation(), node.name(), m.arguments(), contextClass))
         return JBoolean::FALSE
       }
       defaultOwner = keptOwners.get(0)
@@ -661,8 +595,8 @@ public:
     }
     val a = kept.get(0)
     val b = kept.get(1)
-    host.report(host.AMBIGUOUS_METHOD(), node,
-      CallBits::items2(CallBits::items4Short(a.affiliation(), node.name(), a.arguments()), CallBits::items4Short(b.affiliation(), node.name(), b.arguments())))
+    host.report(SemanticError::AMBIGUOUS_METHOD, node,
+      Items::of(Items::of(a.affiliation(), node.name(), a.arguments()), Items::of(b.affiliation(), node.name(), b.arguments())))
     return JBoolean::FALSE
   }
 
@@ -737,27 +671,27 @@ public:
     val contextClass = host.definition()
     val candidates = host.candidates(contextClass.superClass(), node.name(), false)
     if candidates.isEmpty() {
-      host.methodNotFound(node, contextClass, node.name(), CallBits::noTypes(), false, CallBits::noString())
-      return CallBits::none()
+      host.methodNotFound(node, contextClass, node.name(), CallBits::noTypes(), false, Absent::noString())
+      return Absent::noTerm()
     }
     val args = node.argsList()
     val pretyped = new IdentityHashMap[AST.Expression, TypedAST.Term]()
     val pick: CallPick? = host.pickNamed(candidates, args, context,
       (m: TypedAST.Method) -> host.hierarchySubstitution(contextClass.superClass(), m.affiliation(), true), pretyped)
-    if pick == null { return CallBits::none() }
+    if pick == null { return Absent::noTerm() }
     val p = pick as CallPick
     if p.kind() == 0 {
-      CallBits::reportNoNamedMatch(host, candidates, node, args, contextClass, node.name(), false, CallBits::noString())
-      return CallBits::none()
+      CallBits::reportNoNamedMatch(host, candidates, node, args, contextClass, node.name(), false, Absent::noString())
+      return Absent::noTerm()
     }
     if p.kind() == 2 {
-      host.ambiguousMethod(node, CallBits::method(p.first()), CallBits::method(p.second()), node.name(), CallBits::noTypes2())
-      return CallBits::none()
+      host.ambiguousMethod(node, CallBits::method(p.first()), CallBits::method(p.second()), node.name(), Absent::noTypes())
+      return Absent::noTerm()
     }
     val m = CallBits::method(p.first())
     val classSubst = host.hierarchySubstitution(contextClass.superClass(), m.affiliation(), true)
     val params: TypedAST.Term[]? = host.processNamedArguments(node, args, m, context, pretyped)
-    if params == null { return CallBits::none() }
+    if params == null { return Absent::noTerm() }
     return host.buildNamedCall(node, m, params as TypedAST.Term[], node.typeArgsList(), classSubst, expected, context, args,
       (finalParams: TypedAST.Term[]) -> superCall(contextClass, m, finalParams, context))
   }
@@ -774,8 +708,8 @@ public:
   }
 
   def typeMethodCall(node: AST.MethodCall, context: LocalContext, expected: TypedAST.Type): TypedAST.Term {
-    val target: TypedAST.Term? = host.typed(node.target(), context, CallBits::noType())
-    if target == null { return CallBits::none() }
+    val target: TypedAST.Term? = host.typed(node.target(), context, Absent::noType())
+    if target == null { return Absent::noTerm() }
     val args = node.argsList()
     val untyped = host.untypedClosureIndicesOf(args)
     // A named lambda is typed against its parameter by the named-argument path (#2799).
@@ -787,13 +721,13 @@ public:
       params = host.typedTerms(args, context)
       if params == null {
         val found = host.branchingClosures(args)
-        if host.isEmptySet(found) || host.hasNamedArguments(args) { return CallBits::none() }
+        if host.isEmptySet(found) || host.hasNamedArguments(args) { return Absent::noTerm() }
         host.dropProblemsSince(problemsBefore)
         branching = found
       }
     }
     val resolved: ResolvedMethodTarget? = host.normalizeTarget(node, target as TypedAST.Term)
-    if resolved == null { return CallBits::none() }
+    if resolved == null { return Absent::noTerm() }
     val r = resolved as ResolvedMethodTarget
     if branching != null { return host.bidirectional(node, r.term(), r.targetType(), context, expected, branching as Object) }
     return typeMethodCallOnObject(node, r.term(), r.targetType(), params as TypedAST.Term[], context, expected)
@@ -886,7 +820,7 @@ public:
       // An unmatched call: an extension first, then a bean getter (`e.message()` as getMessage()).
       val ext: TypedAST.Term? = host.extensionCall(node, target, targetType, params, context, expected)
       if ext != null { return ext as TypedAST.Term }
-      if host.isAmbiguousExtensionCall(targetType, name, params, target) { return CallBits::none() }
+      if host.isAmbiguousExtensionCall(targetType, name, params, target) { return Absent::noTerm() }
       if params.length == 0 {
         var getters = host.findMethods(targetType, host.getter(name), params, false)
         if getters.length == 0 { getters = host.findMethods(targetType, host.getterBoolean(name), params, false) }
@@ -900,16 +834,16 @@ public:
           }
         }
       }
-      host.methodNotFound(node, targetType, name, host.types(params), false, CallBits::noString())
-      return CallBits::none()
+      host.methodNotFound(node, targetType, name, host.types(params), false, Absent::noString())
+      return Absent::noTerm()
     }
 
     val selected: TypedAST.Method? = host.selectSingleMethod(node, targetType, name, methods, host.types(params))
-    if selected == null { return CallBits::none() }
+    if selected == null { return Absent::noTerm() }
     val m = selected as TypedAST.Method
     if CallBits::isStatic(m) {
       host.illegalMethodCall(node, m, name)
-      return CallBits::none()
+      return Absent::noTerm()
     }
     val classSubst = host.hierarchySubstitution(target.`type`(), m.affiliation(), host.isSelfReceiver(target))
     // `() -> Option::none()` takes its result type from the target type (#3067).
@@ -935,31 +869,31 @@ public:
       val ext: CallFound? = host.extensionCallWithNamedArgs(node, target, targetType, context, expected)
       if ext != null { return (ext as CallFound).term() }
       host.methodNotFound(node, targetType, node.name(), CallBits::noTypes(), false, host.untypedArgumentDisplay(args, CallBits::noPretyped()))
-      return CallBits::none()
+      return Absent::noTerm()
     }
     val pretyped = new IdentityHashMap[AST.Expression, TypedAST.Term]()
     val selfRecv = host.isSelfReceiver(target)
     val pick: CallPick? = host.pickNamed(candidates, args, context,
       (m: TypedAST.Method) -> host.hierarchySubstitution(target.`type`(), m.affiliation(), selfRecv), pretyped)
-    if pick == null { return CallBits::none() }
+    if pick == null { return Absent::noTerm() }
     val p = pick as CallPick
     if p.kind() == 0 {
       CallBits::reportNoNamedMatch(host, candidates, node, args, targetType, node.name(), false, host.untypedArgumentDisplay(args, pretyped))
-      return CallBits::none()
+      return Absent::noTerm()
     }
     if p.kind() == 2 {
-      host.ambiguousMethod(node, CallBits::method(p.first()), CallBits::method(p.second()), node.name(), CallBits::noTypes2())
-      return CallBits::none()
+      host.ambiguousMethod(node, CallBits::method(p.first()), CallBits::method(p.second()), node.name(), Absent::noTypes())
+      return Absent::noTerm()
     }
     val m = CallBits::method(p.first())
     if !host.isAccessibleVia(m, host.definition(), target.`type`()) {
       // The positional path reports E0013 here; this one compiled a call that failed at run time (#2916).
-      host.report(host.METHOD_NOT_ACCESSIBLE(), node, CallBits::items4(m.affiliation(), node.name(), m.arguments(), host.definition()))
-      return CallBits::none()
+      host.report(SemanticError::METHOD_NOT_ACCESSIBLE, node, Items::of(m.affiliation(), node.name(), m.arguments(), host.definition()))
+      return Absent::noTerm()
     }
     val classSubst = host.hierarchySubstitution(target.`type`(), m.affiliation(), selfRecv)
     val params: TypedAST.Term[]? = host.processNamedArguments(node, args, m, context, pretyped)
-    if params == null { return CallBits::none() }
+    if params == null { return Absent::noTerm() }
     return host.buildNamedCall(node, m, params as TypedAST.Term[], node.typeArgsList(), classSubst, expected, context, args,
       (finalParams: TypedAST.Term[]) -> newCall(target, m, finalParams))
   }
@@ -996,24 +930,24 @@ public:
   }
 
   def reportDuplicateArgument(node: AST.Node, name: String): void {
-    host.report(host.DUPLICATE_ARGUMENT(), node, CallBits::items1(name))
+    host.report(SemanticError::DUPLICATE_ARGUMENT, node, Items::of(name))
   }
 
   def selectSingleMethod(node: AST.Node, targetType: TypedAST.ObjectType, name: String, methods: TypedAST.Method[], argTypes: TypedAST.Type[]): TypedAST.Method {
     if methods.length == 0 {
       host.reportMethodNotFoundPlain(node, targetType, name, argTypes)
-      return CallBits::noMethod()
+      return Absent::noMethod()
     }
     if methods.length == 1 {
       val m = methods[0]
       if !host.isAccessibleVia(m, host.definition(), targetType) {
-        host.report(host.METHOD_NOT_ACCESSIBLE(), node, CallBits::items4(targetType, name, argTypes, host.definition()))
-        return CallBits::noMethod()
+        host.report(SemanticError::METHOD_NOT_ACCESSIBLE, node, Items::of(targetType, name, argTypes, host.definition()))
+        return Absent::noMethod()
       }
       return m
     }
     host.ambiguousMethods(node, name, methods, argTypes)
-    return CallBits::noMethod()
+    return Absent::noMethod()
   }
 
   def resolveMethodTypeArgs(node: AST.Node, method: TypedAST.Method, params: TypedAST.Term[], typeArgs: java.util.List[AST.TypeNode], classSubst: Object, expected: TypedAST.Type): Object {
@@ -1050,11 +984,11 @@ public:
     val out = new TypedAST.Type[nodes.length]
     for var i: Int = 0; i < nodes.length; i++ {
       val mapped: TypedAST.Type? = host.mapFrom(nodes[i])
-      if mapped == null { return CallBits::noTypes2() }
+      if mapped == null { return Absent::noTypes() }
       val m = mapped as TypedAST.Type
       if host.isVoid(m) {
-        host.reportTyping(host.TYPE_ARGUMENT_MUST_BE_REFERENCE(), nodes[i], CallBits::items1(host.nameOf(m)))
-        return CallBits::noTypes2()
+        host.reportTyping(SemanticError::TYPE_ARGUMENT_MUST_BE_REFERENCE, nodes[i], Items::of(host.nameOf(m)))
+        return Absent::noTypes()
       }
       out[i] = m
     }
@@ -1079,11 +1013,11 @@ public:
     var failed = false
     for var i: Int = 0; i < nodes.length; i++ {
       if !host.contains(untyped, i) {
-        val term: TypedAST.Term? = host.typed(nodes[i], context, CallBits::noType())
+        val term: TypedAST.Term? = host.typed(nodes[i], context, Absent::noType())
         if term != null { params[i] = term as TypedAST.Term } else { failed = true }
       }
     }
-    if failed { return CallBits::noTerms() }
+    if failed { return Absent::noTerms() }
     return params
   }
 }
@@ -1099,7 +1033,6 @@ final class MethodCallReach {
   val typing: Typing
   val overloads: OnionApplicability
 
-  static def error(name: String): SemanticError = CallReachParts::error(name)
   static def nothing[T](): T {
     val absent: T? = null
     return absent as T
@@ -1302,13 +1235,13 @@ public:
 
   // ---- static members and imports
   def findField(typeRef: TypedAST.ClassType, name: String): TypedAST.FieldRef = MemberAccess::findField(typeRef as TypedAST.ObjectType, name)
-  def lookupFound(term: TypedAST.Term): Object = CallBits::items1(term)
+  def lookupFound(term: TypedAST.Term): Object = Items::of(term)
   def lookupNotFound(): Object = null
-  def lookupError(): Object = CallBits::items1(null)
+  def lookupError(): Object = Items::of(null)
   def noSoleType(): Object = null
-  def soleTypeFailed(): Object = CallBits::items1(null)
+  def soleTypeFailed(): Object = Items::of(null)
   def soleType(typeRef: TypedAST.ClassType, params: TypedAST.Term[]): Object =
-    CallBits::items2(typeRef, params)
+    Items::of(typeRef, params)
 
   // ---- instance calls and their fallbacks
   def normalizeTarget(node: AST.MethodCall, target: TypedAST.Term): ResolvedMethodTarget = calls.normalizeMethodCallTarget(node, target)
@@ -1397,14 +1330,4 @@ public:
   def reportTyping(error: SemanticError, node: AST.Node, items: Object[]): void { typing.report(error, node, items) }
   def getPrefix(): String = "get"
   def isPrefix(): String = "is"
-  def DUPLICATE_ARGUMENT(): SemanticError = error("DUPLICATE_ARGUMENT")
-  def TYPE_ARGUMENT_MUST_BE_REFERENCE(): SemanticError = error("TYPE_ARGUMENT_MUST_BE_REFERENCE")
-  def INCOMPATIBLE_TYPE(): SemanticError = error("INCOMPATIBLE_TYPE")
-  def FIELD_NOT_FOUND(): SemanticError = error("FIELD_NOT_FOUND")
-  def STATIC_CALL_ON_INSTANCE(): SemanticError = error("STATIC_CALL_ON_INSTANCE")
-  def UNKNOWN_PARAMETER_NAME(): SemanticError = error("UNKNOWN_PARAMETER_NAME")
-  def METHOD_NOT_ACCESSIBLE(): SemanticError = error("METHOD_NOT_ACCESSIBLE")
-  def CURRENT_INSTANCE_NOT_AVAILABLE(): SemanticError = error("CURRENT_INSTANCE_NOT_AVAILABLE")
-  def SUPER_CALL_ABSTRACT_METHOD(): SemanticError = error("SUPER_CALL_ABSTRACT_METHOD")
-  def AMBIGUOUS_METHOD(): SemanticError = error("AMBIGUOUS_METHOD")
 }

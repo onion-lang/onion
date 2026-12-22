@@ -5,8 +5,11 @@ import {
   java.util.List
   java.util.function.Function
   onion.compiler.AST
+  onion.compiler.Absent
   onion.compiler.ClosureLocalBinding
+  onion.compiler.Items
   onion.compiler.LocalContext
+  onion.compiler.SemanticError
   onion.compiler.TypedAST
   java.util.Map as Subst
 }
@@ -27,26 +30,6 @@ final class OnionInvocationBuilder {
 
   static def asType(x: Object): TypedAST.Type = x as TypedAST.Type
   static def nameOf(x: Object): String = (x as TypedAST.Type).name()
-
-  static def noTerm(): TypedAST.Term {
-    val t: TypedAST.Term? = null
-    return t as TypedAST.Term
-  }
-  static def noTerms(): TypedAST.Term[] {
-    val t: TypedAST.Term[]? = null
-    return t as TypedAST.Term[]
-  }
-  static def items1(a: Object?): Object[] {
-    val xs = new Object[1]
-    xs[0] = a
-    return xs
-  }
-  static def items2(a: Object?, b: Object?): Object[] {
-    val xs = new Object[2]
-    xs[0] = a
-    xs[1] = b
-    return xs
-  }
 
   static def simpleName(n: String): String {
     val i = n.lastIndexOf(".")
@@ -174,7 +157,7 @@ final class OnionInvocationBuilder {
         if binding != null { forwarded = new TypedAST.RefLocal(binding as ClosureLocalBinding) }
       }
       if forwarded == null {
-        host.report(host.CLASS_NOT_FOUND(), node, items1("instance " + simpleName(nameOf(traitClass)) + "[" + tvName + "]"))
+        host.report(SemanticError::CLASS_NOT_FOUND, node, Items::of("instance " + simpleName(nameOf(traitClass)) + "[" + tvName + "]"))
       }
       return forwarded
     }
@@ -184,10 +167,10 @@ final class OnionInvocationBuilder {
     if term == null { term = dictionaryInstanceTerm(node, traitClass, inner) }
     if term == null {
       if nameOf(traitClass) == "onion.typeclass.Numeric" && callName != "" {
-        host.report(host.MISSING_NUMERIC_INSTANCE(), node, items2(callName, host.sourceForm(concrete)))
+        host.report(SemanticError::MISSING_NUMERIC_INSTANCE, node, Items::of(callName, host.sourceForm(concrete)))
       } else {
-        host.report(host.CLASS_NOT_FOUND(), node,
-          items1("instance " + simpleName(nameOf(traitClass)) + "[" + simpleName(concrete.name()) + "]"))
+        host.report(SemanticError::CLASS_NOT_FOUND, node,
+          Items::of("instance " + simpleName(nameOf(traitClass)) + "[" + simpleName(concrete.name()) + "]"))
       }
     }
     return term
@@ -222,12 +205,12 @@ public:
                         prepareParams: Function[TypedAST.Type[], TypedAST.Term[]],
                         buildRawCall: Function[TypedAST.Term[], TypedAST.Term]): TypedAST.Term {
     val methodSubst: Subst[String, TypedAST.Type]? = methodTypeArguments(node, method, params, typeArgs, classSubst, expected)
-    if methodSubst == null { return noTerm() }
+    if methodSubst == null { return Absent::noTerm() }
     val subst = methodSubst as Subst[String, TypedAST.Type]
     val finalParams: TypedAST.Term[]? = prepareParams.apply(host.paramArgs(method, classSubst, subst))
-    if finalParams == null { return noTerm() }
+    if finalParams == null { return Absent::noTerm() }
     val injected: TypedAST.Term[]? = injectDictionaries(node, method, finalParams as TypedAST.Term[], classSubst, subst, context)
-    if injected == null { return noTerm() }
+    if injected == null { return Absent::noTerm() }
     return castCall(buildRawCall.apply(injected as TypedAST.Term[]), method, classSubst, subst)
   }
 
@@ -259,8 +242,8 @@ public:
       var concrete: TypedAST.Type? = host.substGet(methodSubst, tpName)
       if concrete == null { concrete = host.substGet(classSubst, tpName) }
       if concrete == null {
-        host.report(host.CLASS_NOT_FOUND(), node,
-          items1("instance " + simpleName(nameOf(traitClass)) + "[" + tpName + "] (cannot infer " + tpName + ")"))
+        host.report(SemanticError::CLASS_NOT_FOUND, node,
+          Items::of("instance " + simpleName(nameOf(traitClass)) + "[" + tpName + "] (cannot infer " + tpName + ")"))
         ok = false
       } else {
         val t = resolveDictionary(node, traitClass, concrete as TypedAST.Type, contextOrNull, method.name())
@@ -268,7 +251,7 @@ public:
       }
     }
     if ok { return result }
-    return noTerms()
+    return Absent::noTerms()
   }
 
   def castCall(call: TypedAST.Term, method: TypedAST.Method, classSubst: Subst[String, TypedAST.Type],

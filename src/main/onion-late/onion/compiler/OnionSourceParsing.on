@@ -49,12 +49,6 @@ final class OnionSourceParsing {
 
   static def message(key: String, arguments: Object[]): String = MessageBundle::apply(key, arguments)
 
-  static def items1(a: Object): Object[] {
-    val xs = new Object[1]
-    xs[0] = a
-    return xs
-  }
-
   /** The first line's content dropped when it is a `#!` line, its newline kept (#262). */
   def stripShebang(text: String): String {
     if !text.startsWith("#!") { return text }
@@ -110,7 +104,7 @@ final class OnionSourceParsing {
     } else if f == OnionParser::EmptyMultiLineInterpolationMarker() {
       base = message("error.parsing.empty_interpolation")
     } else if f == OnionParser::TooDeepInterpolationMarker() {
-      base = message("error.parsing.interpolation_too_deep", items1(OnionParser::MaxInterpBraceDepth()))
+      base = message("error.parsing.interpolation_too_deep", Items::of(OnionParser::MaxInterpBraceDepth()))
     } else if f == OnionParser::InterpolationWidthMarker() {
       base = message("error.parsing.interpolation_width")
     } else if f == OnionParser::InvalidStringEscapeMarker() {
@@ -163,7 +157,7 @@ public:
     try {
       parseText(source, stripShebang(source.readText()), units, problems)
     } catch e: IOException {
-      problems.add(error(null, null, message("error.parsing.read_error", items1(source.name()))))
+      problems.add(error(null, null, message("error.parsing.read_error", Items::of(source.name()))))
     } catch e: Error {
       if e is VirtualMachineError { throw e }
       // The lexer throws an Error for invalid source (a truncated unicode escape): a parse

@@ -3,7 +3,10 @@ module onion.compiler.typing
 import {
   java.util.HashMap
   onion.compiler.AST
+  onion.compiler.Absent
+  onion.compiler.Items
   onion.compiler.LocalContext
+  onion.compiler.SemanticError
   onion.compiler.TypedAST
 }
 
@@ -28,28 +31,11 @@ final class OnionStringInterpolations {
   static def asType(x: Object): TypedAST.Type = x as TypedAST.Type
   static def isObjectType(x: Object): Boolean = x is TypedAST.ObjectType
   static def objectType(x: Object): TypedAST.ObjectType = x as TypedAST.ObjectType
-  static def none(): TypedAST.Term {
-    val absent: TypedAST.Term? = null
-    return absent as TypedAST.Term
-  }
   static def noTerms(): TypedAST.Term[] = new TypedAST.Term[0]
   static def one(t: TypedAST.Term): TypedAST.Term[] {
     val a = new TypedAST.Term[1]
     a[0] = t
     return a
-  }
-  static def two(a: Object, b: Object): Object[] {
-    val xs = new Object[2]
-    xs[0] = a
-    xs[1] = b
-    return xs
-  }
-  static def three(a: Object, b: Object, c: Object): Object[] {
-    val xs = new Object[3]
-    xs[0] = a
-    xs[1] = b
-    xs[2] = c
-    return xs
   }
 
   def appendFor(sb: TypedAST.ClassType, part: TypedAST.Term): TypedAST.Method[] {
@@ -104,14 +90,14 @@ public:
       val t: TypedAST.Term? = host.typed(expressions.get(i), context, null)
       if t == null { failed = true } else { typedExprs[i] = t as TypedAST.Term }
     }
-    if failed { return none() }
+    if failed { return Absent::noTerm() }
 
     val stringType = strings()
     val sbType = builders()
     val ctor = constructor()
     if ctor == null {
-      host.report(host.CONSTRUCTOR_NOT_FOUND(), node, three(sbType, new TypedAST.Type[0], sbType.constructors()))
-      return none()
+      host.report(SemanticError::CONSTRUCTOR_NOT_FOUND, node, Items::of(sbType, new TypedAST.Type[0], sbType.constructors()))
+      return Absent::noTerm()
     }
 
     var result: TypedAST.Term = new TypedAST.NewObject(ctor as TypedAST.ConstructorRef, noTerms())
@@ -147,8 +133,8 @@ public:
               if appendString.length > 0 { result = new TypedAST.Call(result, appendString[0], one(stringExpr)) }
             }
           } else {
-            host.report(host.INCOMPATIBLE_TYPE(), node, two(host.rootClass(), t))
-            return none()
+            host.report(SemanticError::INCOMPATIBLE_TYPE, node, Items::of(host.rootClass(), t))
+            return Absent::noTerm()
           }
         }
       }
@@ -156,8 +142,8 @@ public:
 
     val toStringMethods = sbToString(sbType)
     if toStringMethods.length == 0 {
-      host.report(host.METHOD_NOT_FOUND(), node, three(sbType, "toString", new TypedAST.Type[0]))
-      return none()
+      host.report(SemanticError::METHOD_NOT_FOUND, node, Items::of(sbType, "toString", new TypedAST.Type[0]))
+      return Absent::noTerm()
     }
     return new TypedAST.Call(result, toStringMethods[0], noTerms())
   }

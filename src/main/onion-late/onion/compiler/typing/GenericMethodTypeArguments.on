@@ -77,7 +77,7 @@ public:
       if tp === TypedAST.BasicType::VOID {
         val items = new Object[1]
         items[0] = tp.name()
-        typing.report(SemanticError::valueOf("TYPE_ARGUMENT_MUST_BE_REFERENCE"), written, items)
+        typing.report(SemanticError::TYPE_ARGUMENT_MUST_BE_REFERENCE, written, items)
         return null
       }
       mapped[i] = tp

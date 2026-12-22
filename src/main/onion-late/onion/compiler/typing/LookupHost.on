@@ -27,12 +27,4 @@ public:
   }
   def mapFrom(typeRef: AST.TypeNode): TypedAST.Type =
     typing.mapFrom(typeRef, bodyContext.mapper())
-  def METHOD_NOT_FOUND(): SemanticError =
-    SemanticError::valueOf("METHOD_NOT_FOUND")
-  def AMBIGUOUS_METHOD(): SemanticError =
-    SemanticError::valueOf("AMBIGUOUS_METHOD")
-  def METHOD_NOT_ACCESSIBLE(): SemanticError =
-    SemanticError::valueOf("METHOD_NOT_ACCESSIBLE")
-  def DUPLICATE_LOCAL_VARIABLE(): SemanticError =
-    SemanticError::valueOf("DUPLICATE_LOCAL_VARIABLE")
 }

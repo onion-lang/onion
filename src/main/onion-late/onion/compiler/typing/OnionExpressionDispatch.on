@@ -2,6 +2,7 @@ module onion.compiler.typing
 
 import {
   onion.compiler.AST
+  onion.compiler.Absent
   onion.compiler.LocalContext
   onion.compiler.TypedAST
 }
@@ -16,10 +17,6 @@ import {
  * program, and each case is an instance test the node falls through.
  */
 final class OnionExpressionDispatch {
-  static def none(): TypedAST.Term {
-    val absent: TypedAST.Term? = null
-    return absent as TypedAST.Term
-  }
 
 public:
   val host: TypingBodyPass
@@ -155,8 +152,8 @@ public:
       case n: AST.DoWhileExpression => return host.loopStatement(n, context)
       case n: AST.LabeledLoop => return host.loopStatement(n, context)
       case n: AST.SyntaxUse => return host.syntaxUse(n, context, expected)
-      case n: AST.YieldStatement => return none()
-      case n: AST.DoExpression => return none()
+      case n: AST.YieldStatement => return Absent::noTerm()
+      case n: AST.DoExpression => return Absent::noTerm()
       case _ => return host.simple(node, context, expected)
     }
   }

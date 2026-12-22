@@ -3,8 +3,11 @@ module onion.compiler.typing
 import {
   java.lang.Boolean as JBoolean
   onion.compiler.AST
+  onion.compiler.Absent
   onion.compiler.ClosureLocalBinding
+  onion.compiler.Items
   onion.compiler.LocalContext
+  onion.compiler.SemanticError
   onion.compiler.TypedAST
 }
 
@@ -18,33 +21,6 @@ import {
 final class OnionMethodLookups {
   val host: LookupHost
 
-  static def noMethod(): TypedAST.Method {
-    val absent: TypedAST.Method? = null
-    return absent as TypedAST.Method
-  }
-
-  static def noType(): TypedAST.Type {
-    val absent: TypedAST.Type? = null
-    return absent as TypedAST.Type
-  }
-
-  static def items(a: Object, b: Object, c: Object): Object[] {
-    val xs = new Object[3]
-    xs[0] = a
-    xs[1] = b
-    xs[2] = c
-    return xs
-  }
-
-  static def items4(a: Object, b: Object, c: Object, d: Object): Object[] {
-    val xs = new Object[4]
-    xs[0] = a
-    xs[1] = b
-    xs[2] = c
-    xs[3] = d
-    return xs
-  }
-
 public:
   def this(host: LookupHost) {
     this.host = host
@@ -53,8 +29,8 @@ public:
   def findMethod(node: AST.Node, target: TypedAST.ObjectType, name: String, params: TypedAST.Term[]): TypedAST.Method {
     val methods = host.findMethods(target, name, params)
     if methods.length == 0 {
-      host.report(host.METHOD_NOT_FOUND(), node, items(target, name, types(params)))
-      return noMethod()
+      host.report(SemanticError::METHOD_NOT_FOUND, node, Items::of(target, name, types(params)))
+      return Absent::noMethod()
     }
     return methods[0]
   }
@@ -65,14 +41,14 @@ public:
     val first = methods[0]
     if methods.length > 1 {
       val second = methods[1]
-      host.report(host.AMBIGUOUS_METHOD(), node, items(
-        items(first.affiliation(), name, first.arguments()),
-        items(second.affiliation(), name, second.arguments()),
+      host.report(SemanticError::AMBIGUOUS_METHOD, node, Items::of(
+        Items::of(first.affiliation(), name, first.arguments()),
+        Items::of(second.affiliation(), name, second.arguments()),
         host.ambiguousArguments(params, first, second)))
       return JBoolean::FALSE
     }
     if !host.isAccessible(first, receiver) {
-      host.report(host.METHOD_NOT_ACCESSIBLE(), node, items4(first.affiliation(), name, first.arguments(), host.definition()))
+      host.report(SemanticError::METHOD_NOT_ACCESSIBLE, node, Items::of(first.affiliation(), name, first.arguments(), host.definition()))
       return JBoolean::FALSE
     }
     return first
@@ -100,11 +76,11 @@ public:
     if binding != null {
       val one = new Object[1]
       one[0] = name
-      host.report(host.DUPLICATE_LOCAL_VARIABLE(), arg, one)
-      return noType()
+      host.report(SemanticError::DUPLICATE_LOCAL_VARIABLE, arg, one)
+      return Absent::noType()
     }
     val argType: TypedAST.Type? = host.mapFrom(arg.typeRef())
-    if argType == null { return noType() }
+    if argType == null { return Absent::noType() }
     context.add(name, argType as TypedAST.Type)
     return argType as TypedAST.Type
   }

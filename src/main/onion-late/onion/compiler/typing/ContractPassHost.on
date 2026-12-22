@@ -113,6 +113,4 @@ public:
     })
     return found.toArray(new TypedAST.SetField[0])
   }
-  def CONTRACT_JAVA_SUPERCLASS(): SemanticError = SemanticError::valueOf("CONTRACT_JAVA_SUPERCLASS")
-  def CONTRACT_FIELD_NOT_VALUE(): SemanticError = SemanticError::valueOf("CONTRACT_FIELD_NOT_VALUE")
 }

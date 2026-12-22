@@ -2,7 +2,9 @@ module onion.compiler.typing
 
 import {
   onion.compiler.AST
+  onion.compiler.Absent
   onion.compiler.LocalContext
+  onion.compiler.SemanticError
   onion.compiler.TypedAST
 }
 
@@ -26,10 +28,6 @@ final class OnionAdditions {
   static def isNullable(x: Object): Boolean = x is TypedAST.NullableType
   static def inner(x: Object): TypedAST.Type = (x as TypedAST.NullableType).innerType()
   static def basic(x: Object): TypedAST.BasicType = x as TypedAST.BasicType
-  static def none(): TypedAST.Term {
-    val absent: TypedAST.Term? = null
-    return absent as TypedAST.Term
-  }
   static def one(t: TypedAST.Term): TypedAST.Term[] {
     val a = new TypedAST.Term[1]
     a[0] = t
@@ -81,7 +79,7 @@ final class OnionAdditions {
     if host.isVoid(term.`type`()) {
       val items = new Object[1]
       items[0] = term.`type`()
-      host.report(host.IS_NOT_BOXABLE_TYPE(), node, items)
+      host.report(SemanticError::IS_NOT_BOXABLE_TYPE, node, items)
       return null
     }
     return host.boxing(term)
@@ -123,7 +121,7 @@ final class OnionAdditions {
       val items = new Object[2]
       items[0] = node.symbol()
       items[1] = types
-      host.report(host.INCOMPATIBLE_OPERAND_TYPE(), node, items)
+      host.report(SemanticError::INCOMPATIBLE_OPERAND_TYPE, node, items)
     }
     return null
   }
@@ -139,13 +137,13 @@ public:
   def typeAddition(node: AST.Addition, context: LocalContext): TypedAST.Term {
     val left: TypedAST.Term? = host.typed(node.lhs(), context, null)
     val right: TypedAST.Term? = host.typed(node.rhs(), context, null)
-    if left == null || right == null { return none() }
+    if left == null || right == null { return Absent::noTerm() }
     val l = left as TypedAST.Term
     val r = right as TypedAST.Term
     var result: TypedAST.Term? = numericAddition(node, l, r)
     if result == null { result = plusOperator(node, l, r) }
     if result == null { result = concatenationOrReport(node, l, r) }
-    if result == null { return none() }
+    if result == null { return Absent::noTerm() }
     return result as TypedAST.Term
   }
 }

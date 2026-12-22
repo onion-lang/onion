@@ -23,7 +23,7 @@ public:
   /** A final bound error stays with the call until the term survives overload resolution. */
   def incompatible(finalInference: Boolean, node: AST.Node, left: TypedAST.Type, right: TypedAST.Type): void {
     if !reportErrors { return }
-    val error = SemanticError::valueOf("INCOMPATIBLE_TYPE")
+    val error = SemanticError::INCOMPATIBLE_TYPE
     val items = new Object[2]
     items[0] = left
     items[1] = right

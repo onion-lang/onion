@@ -146,16 +146,6 @@ public:
     typing.mapFromDeclared(node, bodyContext.mapper())
   def loadArray(base: TypedAST.Type, dimension: Int): TypedAST.ArrayType =
     typing.loadArray(base, dimension)
-  def INCOMPATIBLE_TYPE(): SemanticError =
-    SemanticError::valueOf("INCOMPATIBLE_TYPE")
-  def TYPE_PARAMETER_MAY_BE_NULL(): SemanticError =
-    SemanticError::valueOf("TYPE_PARAMETER_MAY_BE_NULL")
-  def METHOD_NOT_FOUND(): SemanticError =
-    SemanticError::valueOf("METHOD_NOT_FOUND")
-  def NULLABLE_MEMBER_ACCESS(): SemanticError =
-    SemanticError::valueOf("NULLABLE_MEMBER_ACCESS")
-  def INVALID_METHOD_CALL_TARGET(): SemanticError =
-    SemanticError::valueOf("INVALID_METHOD_CALL_TARGET")
   def lambdaSlotFits(slot: TypedAST.Type, term: TypedAST.Term): Boolean =
     AssignabilitySupport::lambdaSlotFits(slot, term, bodyContext.table())
   def functionalView(target: TypedAST.ClassType): TypedAST.ClassType =
@@ -224,20 +214,4 @@ public:
     TypeRelations::ownViewRejects(bodyContext.table(), expected, actual)
   def isSuperTypeByIdentity(left: TypedAST.Type, right: TypedAST.Type): Boolean =
     TypedAST.TypeRules::isSuperTypeByIdentity(left, right)
-  def CANNOT_INSTANTIATE_PRIMITIVE_TYPE(): SemanticError =
-    SemanticError::valueOf("CANNOT_INSTANTIATE_PRIMITIVE_TYPE")
-  def ABSTRACT_CLASS_INSTANTIATION(): SemanticError =
-    SemanticError::valueOf("ABSTRACT_CLASS_INSTANTIATION")
-  def CONSTRUCTOR_NOT_FOUND(): SemanticError =
-    SemanticError::valueOf("CONSTRUCTOR_NOT_FOUND")
-  def UNKNOWN_PARAMETER_NAME(): SemanticError =
-    SemanticError::valueOf("UNKNOWN_PARAMETER_NAME")
-  def DUPLICATE_ARGUMENT(): SemanticError =
-    SemanticError::valueOf("DUPLICATE_ARGUMENT")
-  def POSITIONAL_AFTER_NAMED(): SemanticError =
-    SemanticError::valueOf("POSITIONAL_AFTER_NAMED")
-  def AMBIGUOUS_CONSTRUCTOR(): SemanticError =
-    SemanticError::valueOf("AMBIGUOUS_CONSTRUCTOR")
-  def METHOD_NOT_ACCESSIBLE(): SemanticError =
-    SemanticError::valueOf("METHOD_NOT_ACCESSIBLE")
 }

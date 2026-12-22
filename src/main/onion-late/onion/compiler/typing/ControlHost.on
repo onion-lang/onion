@@ -2,6 +2,7 @@ module onion.compiler.typing
 
 import {
   onion.compiler.AST
+  onion.compiler.Absent
   onion.compiler.AssignedVariableScanner
   onion.compiler.ClassTable
   onion.compiler.ClosureLocalBinding
@@ -22,13 +23,12 @@ public:
     val items = new Object[2]
     items[0] = left
     items[1] = right
-    context.report(SemanticError::valueOf("INCOMPATIBLE_TYPE"), node, items)
+    context.report(SemanticError::INCOMPATIBLE_TYPE, node, items)
   }
 }
 
 final class ControlHost(val typing: Typing, val bodyContext: BodyTypingContext, val body: TypingBodyPass) conforms NarrowingQuestions {
   val analyzer: OnionNarrowings = new OnionNarrowings()
-
 
 public:
   def guarded[A](element: AST.Node, context: LocalContext, typeIt: java.util.function.Supplier[A]): A {
@@ -43,19 +43,19 @@ public:
       val tp = field.`type`()
       if tp is TypedAST.NullableType { return (tp as TypedAST.NullableType).innerType() }
     }
-    return CallParts::noType()
+    return Absent::noType()
   }
 
   // Allow flow narrowing only for script variables that deferred code cannot reassign.
   def fieldFlowNarrowed(name: String): TypedAST.Type {
     val top = bodyContext.topLevelClass()
-    if top == null { return CallParts::noType() }
+    if top == null { return Absent::noType() }
     val field: TypedAST.FieldRef? = top.field(name)
     if field == null || Modifier::isFinal(field.modifier()) || !Modifier::isStatic(field.modifier()) ||
-        bodyContext.deferredAssignedNames().contains(name) { return CallParts::noType() }
+        bodyContext.deferredAssignedNames().contains(name) { return Absent::noType() }
     val tp = field.`type`()
     if tp is TypedAST.NullableType { return (tp as TypedAST.NullableType).innerType() }
-    return CallParts::noType()
+    return Absent::noType()
   }
   def typed(node: AST.Expression, context: LocalContext, expected: TypedAST.Type): TypedAST.Term =
     body.typed(node, context, expected) as TypedAST.Term
@@ -138,8 +138,4 @@ public:
     TypedAST.BasicType::VOID
   def booleanType(): TypedAST.Type =
     TypedAST.BasicType::BOOLEAN
-  def NULLABLE_MEMBER_ACCESS(): SemanticError =
-    SemanticError::valueOf("NULLABLE_MEMBER_ACCESS")
-  def INCOMPATIBLE_TYPE(): SemanticError =
-    SemanticError::valueOf("INCOMPATIBLE_TYPE")
 }

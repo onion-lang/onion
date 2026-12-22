@@ -3,8 +3,11 @@ module onion.compiler.typing
 import {
   java.util.Objects
   onion.compiler.AST
+  onion.compiler.Absent
   onion.compiler.ClosureLocalBinding
+  onion.compiler.Items
   onion.compiler.LocalContext
+  onion.compiler.SemanticError
   onion.compiler.TypedAST
 }
 
@@ -17,18 +20,6 @@ import {
  */
 final class OnionPatternEquals {
   val host: PatternHost
-
-  static def none(): TypedAST.Term {
-    val absent: TypedAST.Term? = null
-    return absent as TypedAST.Term
-  }
-
-  static def two(a: Object, b: Object): Object[] {
-    val xs = new Object[2]
-    xs[0] = a
-    xs[1] = b
-    return xs
-  }
 
   /** A primitive pattern widened to the scrutinee's type, a reference one seen as Object. */
   def normalize(term: TypedAST.Term, expected: TypedAST.Type): TypedAST.Term {
@@ -69,13 +60,13 @@ public:
         val e = expression as TypedAST.Term
         expressions[i] = e
         if !host.isAssignable(typeRef, e.`type`()) {
-          host.report(host.INCOMPATIBLE_TYPE(), nodes[i], two(typeRef, e.`type`()))
+          host.report(SemanticError::INCOMPATIBLE_TYPE, nodes[i], Items::of(typeRef, e.`type`()))
           error = true
         } else {
           expressions[i] = normalize(e, typeRef)
         }
       }
     }
-    return if error { none() } else { equalsChain(expressions, bind) }
+    return if error { Absent::noTerm() } else { equalsChain(expressions, bind) }
   }
 }

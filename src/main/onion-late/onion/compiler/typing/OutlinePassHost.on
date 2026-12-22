@@ -303,43 +303,11 @@ public:
       val args = new Object[2]
       args[0] = node.targetType().desc().toString()
       args[1] = mapper.getCandidateClassNames()
-      report(SemanticError::valueOf("CLASS_NOT_FOUND"), node.targetType(), args)
+      report(SemanticError::CLASS_NOT_FOUND, node.targetType(), args)
     }
   }
   def report(error: SemanticError, node: AST.Node, items: Object[]): void =
     typing.report(error, node, items)
   def report(error: SemanticError, location: Location, items: Object[]): void =
     typing.report(error, location, items)
-  def CYCLIC_INHERITANCE(): SemanticError =
-    SemanticError::valueOf("CYCLIC_INHERITANCE")
-  def RECORD_FROM_COMPONENT_UNSUPPORTED(): SemanticError =
-    SemanticError::valueOf("RECORD_FROM_COMPONENT_UNSUPPORTED")
-  def RECORD_DERIVE_COMPONENT_UNSUPPORTED(): SemanticError =
-    SemanticError::valueOf("RECORD_DERIVE_COMPONENT_UNSUPPORTED")
-  def RECORD_DERIVE_UNKNOWN_MARKER(): SemanticError =
-    SemanticError::valueOf("RECORD_DERIVE_UNKNOWN_MARKER")
-  def DUPLICATE_GENERATED_METHOD(): SemanticError =
-    SemanticError::valueOf("DUPLICATE_GENERATED_METHOD")
-  def REGEX_GROUP_MISMATCH(): SemanticError =
-    SemanticError::valueOf("REGEX_GROUP_MISMATCH")
-  def REGEX_PATTERN_INVALID(): SemanticError =
-    SemanticError::valueOf("REGEX_PATTERN_INVALID")
-  def SHAPE_FORMAT_UNKNOWN(): SemanticError =
-    SemanticError::valueOf("SHAPE_FORMAT_UNKNOWN")
-  def DUPLICATE_EXTENSION_BLOCK(): SemanticError =
-    SemanticError::valueOf("DUPLICATE_EXTENSION_BLOCK")
-  def RETURN_TYPE_REQUIRED(): SemanticError =
-    SemanticError::valueOf("RETURN_TYPE_REQUIRED")
-  def STATIC_METHOD_WITHOUT_BODY(): SemanticError =
-    SemanticError::valueOf("STATIC_METHOD_WITHOUT_BODY")
-  def PRIVATE_ABSTRACT_METHOD(): SemanticError =
-    SemanticError::valueOf("PRIVATE_ABSTRACT_METHOD")
-  def INTERFACE_REQUIRED(): SemanticError =
-    SemanticError::valueOf("INTERFACE_REQUIRED")
-  def INCOMPATIBLE_TYPE(): SemanticError =
-    SemanticError::valueOf("INCOMPATIBLE_TYPE")
-  def ILLEGAL_ANNOTATION_DECLARATION(): SemanticError =
-    SemanticError::valueOf("ILLEGAL_ANNOTATION_DECLARATION")
-  def ILLEGAL_INHERITANCE(): SemanticError =
-    SemanticError::valueOf("ILLEGAL_INHERITANCE")
 }

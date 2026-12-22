@@ -5,6 +5,7 @@ import {
   java.util.HashMap
   java.util.LinkedHashMap
   onion.compiler.AST
+  onion.compiler.Absent
   onion.compiler.Location
   onion.compiler.NodeVisitor
   onion.compiler.OnionAstScans
@@ -31,10 +32,6 @@ final class OnionContracts {
     val none: AST.Expression? = null
     return none as AST.Expression
   }
-  static def absentText(): String {
-    val none: String? = null
-    return none as String
-  }
 
 public:
   def this {}
@@ -48,9 +45,9 @@ public:
 
   def write(e: AST.Expression): String {
     val text = ExpressionText::of(e)
-    if text.contains("...") { return absentText() }
+    if text.contains("...") { return Absent::noString() }
     val back = ExpressionText::read(text)
-    if back == null || ExpressionText::of(back as AST.Expression) != text { return absentText() }
+    if back == null || ExpressionText::of(back as AST.Expression) != text { return Absent::noString() }
     return text
   }
 

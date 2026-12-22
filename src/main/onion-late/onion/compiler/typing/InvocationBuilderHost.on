@@ -20,10 +20,6 @@ public:
     AppliedTypeViews::paramArgs(method, classSubst, methodSubst)
   def report(error: SemanticError, node: AST.Node, items: Object[]): void =
     typing.report(error, node, items)
-  def CLASS_NOT_FOUND(): SemanticError =
-    SemanticError::valueOf("CLASS_NOT_FOUND")
-  def MISSING_NUMERIC_INSTANCE(): SemanticError =
-    SemanticError::valueOf("MISSING_NUMERIC_INSTANCE")
   def moduleName(): String {
     val owner = typing.unit_().`module`()
     if owner == null || owner.name() == null { return "" }

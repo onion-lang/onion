@@ -8,6 +8,7 @@ import {
   java.util.List
   java.util.Map
   onion.compiler.AST
+  onion.compiler.Absent
   onion.compiler.AssignedVariableScanner
   onion.compiler.CapturedVariableScanner
   onion.compiler.JumpTarget
@@ -59,10 +60,6 @@ final class OnionSyntaxTyping(val typing: Typing) {
 
   static val VOID: TypedAST.Type = TypedAST.BasicType::VOID
 
-  static def none(): TypedAST.Term {
-    val absent: TypedAST.Term? = null
-    return absent as TypedAST.Term
-  }
   static def isVoid(tp: TypedAST.Type): Boolean = tp === TypedAST.BasicType::VOID
   static def statement(term: TypedAST.Term): TypedAST.ActionStatement =
     if term is TypedAST.StatementTerm { (term as TypedAST.StatementTerm).statement() } else { new TypedAST.ExpressionActionStatement(term) }
@@ -312,7 +309,7 @@ final class OnionSyntaxTyping(val typing: Typing) {
       val loop = own.innermostLoop()
       if loop == null {
         typing.report(SemanticError::SYNTAX_DEFINITION, d, [MessageBundle::apply("error.semantic.syntaxLoopOutsideLoop", part.name())].toArray())
-        return none()
+        return Absent::noTerm()
       }
       // A jump inside the caller's block that had to name this loop.
       if block != null && block.target() != null && (block.target() as JumpTarget).label != null {
@@ -322,9 +319,9 @@ final class OnionSyntaxTyping(val typing: Typing) {
     val steps = new ArrayList[TypedAST.ActionStatement]()
     foreach b in d.bindersList() {
       val given = signature.body.typed(new AST.Id(at.location(), b.name()), own, signature.binders.get(b.name()))
-      if given == null { return none() }
+      if given == null { return Absent::noTerm() }
       val value: TypedAST.Term? = signature.body.processAssignable(at, signature.binders.get(b.name()), given, false)
-      if value == null { return none() }
+      if value == null { return Absent::noTerm() }
       if block != null { steps.add(new TypedAST.ExpressionActionStatement(binderStore(block, b.name(), value))) }
     }
     if block != null && block.statement() != null { steps.add(block.statement() as TypedAST.ActionStatement) }
@@ -426,7 +423,7 @@ public:
   def typeUse(body: TypingBodyPass, use: AST.SyntaxUse, context: LocalContext, expected: TypedAST.Type?): TypedAST.Term {
     val d = use.definition
     val template = use.template
-    if d == null || template == null { return none() }
+    if d == null || template == null { return Absent::noTerm() }
     val signature = signatureOf(d)
     val solved = new HashMap[String, TypedAST.Type]()
     val values = new ArrayList[TypedAST.Term]()
@@ -447,7 +444,7 @@ public:
       typedBlock = block(body, d, signature, use, context, solved, expected)
       if typedBlock == null { failed = true }
     }
-    if failed || signature.broken { return none() }
+    if failed || signature.broken { return Absent::noTerm() }
     val given = typedBlock
     if given != null {
       val entries = context.getContextFrame().entries()
@@ -467,9 +464,9 @@ public:
     if signature.body.tryCount() != tries { body.countTry() }
     if term == null {
       // The definition has said what is wrong.
-      if faulty.contains(d) { return none() }
+      if faulty.contains(d) { return Absent::noTerm() }
       typing.report(SemanticError::SYNTAX_DEFINITION, use, [MessageBundle::apply("error.semantic.syntaxTemplateFailed", d.qualifiedName())].toArray())
-      return none()
+      return Absent::noTerm()
     }
     return resultOf(d, signature, term, solved, given)
   }

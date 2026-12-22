@@ -69,8 +69,4 @@ public:
   def report(owner: TypedAST.ClassDefinition, error: SemanticError, location: Location, items: Object[]): void =
     typing.reportFrom(owner, error, location, items)
   def message(key: String, items: Object[]): String = MessageBundle::apply(key, items)
-  def CONTRACT_NOT_PURE(): SemanticError = SemanticError::valueOf("CONTRACT_NOT_PURE")
-  def TOOL_BAD_CAPABILITY(): SemanticError = SemanticError::valueOf("TOOL_BAD_CAPABILITY")
-  def TOOL_UNDECLARED_EFFECT(): SemanticError = SemanticError::valueOf("TOOL_UNDECLARED_EFFECT")
-  def TOOL_UNUSED_CAPABILITY(): SemanticError = SemanticError::valueOf("TOOL_UNUSED_CAPABILITY")
 }

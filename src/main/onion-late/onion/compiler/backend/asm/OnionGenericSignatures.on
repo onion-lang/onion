@@ -1,6 +1,7 @@
 module onion.compiler.backend.asm
 
 import {
+  onion.compiler.Absent
   onion.compiler.TypedAST
 }
 
@@ -64,7 +65,7 @@ public:
     if interfaces != null {
       foreach face in interfaces { if isApplied(face) { generic = true } }
     }
-    if !generic { return absent() }
+    if !generic { return Absent::noString() }
     val text = new StringBuilder(formalTypeParameters(typeParameters))
     text.append(if superClass == null { OBJECT } else { typeSignature(asType(superClass)) })
     if interfaces != null {
@@ -79,7 +80,7 @@ public:
     if argumentTypes != null {
       foreach argument in argumentTypes { if isGeneric(argument) { generic = true } }
     }
-    if !generic { return absent() }
+    if !generic { return Absent::noString() }
     val text = new StringBuilder(formalTypeParameters(typeParameters)).append('(')
     if argumentTypes != null {
       foreach argument in argumentTypes { text.append(typeSignature(argument)) }
@@ -90,7 +91,7 @@ public:
   }
 
   def fieldSignature(fieldType: TypedAST.Type): String {
-    if fieldType == null || !isGeneric(fieldType) { return absent() }
+    if fieldType == null || !isGeneric(fieldType) { return Absent::noString() }
     return typeSignature(fieldType)
   }
 
@@ -100,20 +101,20 @@ public:
     if arguments != null {
       foreach argument in arguments { if needsAttribute(argument) { needed = true } }
     }
-    if !needed { return absent() }
+    if !needed { return Absent::noString() }
     val text = new StringBuilder().append(VERSION).append(":(")
     if arguments != null {
-      foreach argument in arguments { if !encode(argument, text) { return absent() } }
+      foreach argument in arguments { if !encode(argument, text) { return Absent::noString() } }
     }
     text.append(')')
-    if !encode(result, text) { return absent() }
+    if !encode(result, text) { return Absent::noString() }
     return text.toString()
   }
 
   def onionFieldText(fieldType: TypedAST.Type): String {
-    if fieldType == null || !needsAttribute(fieldType) { return absent() }
+    if fieldType == null || !needsAttribute(fieldType) { return Absent::noString() }
     val text = new StringBuilder().append(VERSION).append(':')
-    if !encode(fieldType, text) { return absent() }
+    if !encode(fieldType, text) { return Absent::noString() }
     return text.toString()
   }
 
@@ -216,12 +217,6 @@ private:
       if c == ';' || c == '<' || c == '>' || c == '[' || c == ':' { return false }
     }
     return true
-  }
-
-  /** "No signature": the JVM accepts a null signature. */
-  static def absent(): String {
-    val nothing: String? = null
-    return nothing as String
   }
 
   static def slashed(name: String): String = name.replace('.', '/')

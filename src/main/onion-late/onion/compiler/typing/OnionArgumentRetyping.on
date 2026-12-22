@@ -6,6 +6,7 @@ import {
   java.util.function.BiPredicate
   java.util.function.Predicate
   onion.compiler.AST
+  onion.compiler.Absent
   onion.compiler.LocalContext
   onion.compiler.TypedAST
 }
@@ -28,18 +29,6 @@ final class OnionArgumentRetyping {
   val host: RetypingHost
 
   static def asType(x: Object): TypedAST.Type = x as TypedAST.Type
-  static def noTerms(): TypedAST.Term[] {
-    val absentTerms: TypedAST.Term[]? = null
-    return absentTerms as TypedAST.Term[]
-  }
-  static def noTerm(): TypedAST.Term {
-    val absentTerm: TypedAST.Term? = null
-    return absentTerm as TypedAST.Term
-  }
-  static def noType(): TypedAST.Type {
-    val absentType: TypedAST.Type? = null
-    return absentType as TypedAST.Type
-  }
   static def copyOf(terms: TypedAST.Term[]): TypedAST.Term[] {
     val result = new TypedAST.Term[terms.length]
     for var i: Int = 0; i < terms.length; i++ { result[i] = terms[i] }
@@ -281,7 +270,7 @@ final class OnionArgumentRetyping {
     val prelim = new TypedAST.Term[args.length]
     for var i: Int = 0; i < args.length; i++ {
       if !malleable[i] {
-        val t: TypedAST.Term? = host.typedQuietly(args[i], context, noType())
+        val t: TypedAST.Term? = host.typedQuietly(args[i], context, Absent::noType())
         if t == null { return null }
         prelim[i] = t as TypedAST.Term
       }
@@ -322,7 +311,7 @@ final class OnionArgumentRetyping {
     val withoutWeak = copyOf(params)
     foreach w in weak {
       val wi: Int = w.intValue()
-      withoutWeak[wi] = noTerm()
+      withoutWeak[wi] = Absent::noTerm()
     }
     val subst = host.inferWithoutDefaults(callNode, method, withoutWeak, classSubst, target)
     val names = host.typeParameterNames(method)
@@ -377,7 +366,7 @@ public:
   def retypeArguments(sourceType: TypedAST.ObjectType, name: String, args: AST.Expression[], params: TypedAST.Term[],
                       context: LocalContext, filter: Predicate[TypedAST.Method], receiverType: TypedAST.Type): TypedAST.Term[] {
     val result: TypedAST.Term[]? = retypeOrNull(sourceType, name, args, params, context, filter, receiverType)
-    if result == null { return noTerms() }
+    if result == null { return Absent::noTerms() }
     return result as TypedAST.Term[]
   }
 
@@ -385,14 +374,14 @@ public:
                                   context: LocalContext, filter: Predicate[TypedAST.Method], receiverType: TypedAST.Type,
                                   resolves: BiPredicate[TypedAST.Term[], TypedAST.Method]): TypedAST.Term[] {
     val result: TypedAST.Term[]? = retypeForOverloadsOrNull(sourceType, name, args, params, context, filter, receiverType, resolves)
-    if result == null { return noTerms() }
+    if result == null { return Absent::noTerms() }
     return result as TypedAST.Term[]
   }
 
   def resolveArgsAfterFailure(sourceType: TypedAST.ObjectType, name: String, args: AST.Expression[], context: LocalContext,
                               filter: Predicate[TypedAST.Method], receiverType: TypedAST.Type): TypedAST.Term[] {
     val result: TypedAST.Term[]? = resolveAfterFailureOrNull(sourceType, name, args, context, filter, receiverType)
-    if result == null { return noTerms() }
+    if result == null { return Absent::noTerms() }
     return result as TypedAST.Term[]
   }
 

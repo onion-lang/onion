@@ -1,0 +1,41 @@
+module onion.compiler
+
+/** Argument lists for diagnostics, and other small fixed tuples. An item may be null. */
+final class Items {
+public:
+  static def of(a: Object?): Object[] {
+    val items = new Object[1]
+    items[0] = a
+    return items
+  }
+  static def of(a: Object?, b: Object?): Object[] {
+    val items = new Object[2]
+    items[0] = a
+    items[1] = b
+    return items
+  }
+  static def of(a: Object?, b: Object?, c: Object?): Object[] {
+    val items = new Object[3]
+    items[0] = a
+    items[1] = b
+    items[2] = c
+    return items
+  }
+  static def of(a: Object?, b: Object?, c: Object?, d: Object?): Object[] {
+    val items = new Object[4]
+    items[0] = a
+    items[1] = b
+    items[2] = c
+    items[3] = d
+    return items
+  }
+  static def of(a: Object?, b: Object?, c: Object?, d: Object?, e: Object?): Object[] {
+    val items = new Object[5]
+    items[0] = a
+    items[1] = b
+    items[2] = c
+    items[3] = d
+    items[4] = e
+    return items
+  }
+}

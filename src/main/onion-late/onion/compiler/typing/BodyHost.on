@@ -2,6 +2,7 @@ module onion.compiler.typing
 
 import {
   onion.compiler.AST
+  onion.compiler.Absent
   onion.compiler.ClassTable
   onion.compiler.ClosureLocalBinding
   onion.compiler.LocalContext
@@ -74,7 +75,7 @@ public:
   def foldLubAgainst(node: AST.Node, expected: TypedAST.Type, types: TypedAST.Type[]): TypedAST.Type {
     val control = body.controlExpressionTyping()
     val join: TypedAST.Type? = control.foldLub(node, types)
-    if join == null { return CallParts::noType() }
+    if join == null { return Absent::noType() }
     return control.checkErasedJoinAgainst(expected, join as TypedAST.Type, types)
   }
   def bottomType(): TypedAST.Type =
@@ -96,8 +97,6 @@ public:
     val resources = TypedAST::resources(bindings, inits)
     return new TypedAST.Try(location, resources, tryStatement, catchBindings, catchStatements, finallyStatement)
   }
-  def NULLABLE_MEMBER_ACCESS(): SemanticError =
-    SemanticError::valueOf("NULLABLE_MEMBER_ACCESS")
   def boxedType(bt: TypedAST.BasicType): TypedAST.ClassType =
     OnionBoxingRules::boxedType(bodyContext.table(), bt)
   def isChar(bt: TypedAST.BasicType): Boolean =
@@ -137,7 +136,7 @@ public:
   def tryUnboxToInteger(term: TypedAST.Term): TypedAST.Term =
     OnionBoxingRules::tryUnboxToInteger(bodyContext.table(), term)
   def tryFindMethod(node: AST.Node, target: TypedAST.ObjectType, name: String, params: TypedAST.Term[]): TypedAST.Method =
-    tryFindMethodOn(node, target, name, params, CallParts::noType())
+    tryFindMethodOn(node, target, name, params, Absent::noType())
   def findMethods(target: TypedAST.ObjectType, name: String, params: TypedAST.Term[]): TypedAST.Method[] =
     MethodResolution::findMethods(target, name, params, bodyContext.table())
   def types(terms: TypedAST.Term[]): TypedAST.Type[] =
@@ -148,7 +147,7 @@ public:
     return TypeSubst::withCast(new TypedAST.Call(left, method, params), result)
   }
   def tryExtensionOperatorMethod(node: AST.Node, name: String, target: TypedAST.Term, targetType: TypedAST.ObjectType, param: TypedAST.Term): TypedAST.Term =
-    body.tryExtensionOperatorMethod(node, name, target, targetType, param, CallParts::noType()) as TypedAST.Term
+    body.tryExtensionOperatorMethod(node, name, target, targetType, param, Absent::noType()) as TypedAST.Term
   def saveNarrowings(context: LocalContext): Object =
     context.saveNarrowings()
   def restoreNarrowings(context: LocalContext, saved: Object): void =
@@ -398,38 +397,10 @@ public:
     new TypedAST.OuterThis(bodyContext.definition().selfType())
   def thisAt(location: Location): TypedAST.Term =
     new TypedAST.This(location, bodyContext.definition().selfType())
-  def CLASS_USED_AS_VALUE(): SemanticError =
-    SemanticError::valueOf("CLASS_USED_AS_VALUE")
-  def CURRENT_INSTANCE_NOT_AVAILABLE(): SemanticError =
-    SemanticError::valueOf("CURRENT_INSTANCE_NOT_AVAILABLE")
-  def VARIABLE_NOT_FOUND(): SemanticError =
-    SemanticError::valueOf("VARIABLE_NOT_FOUND")
-  def TYPE_PARAMETER_MAY_BE_NULL(): SemanticError =
-    SemanticError::valueOf("TYPE_PARAMETER_MAY_BE_NULL")
-  def INVALID_METHOD_CALL_TARGET(): SemanticError =
-    SemanticError::valueOf("INVALID_METHOD_CALL_TARGET")
-  def FIELD_NOT_ACCESSIBLE(): SemanticError =
-    SemanticError::valueOf("FIELD_NOT_ACCESSIBLE")
-  def FIELD_NOT_FOUND(): SemanticError =
-    SemanticError::valueOf("FIELD_NOT_FOUND")
   def byteType(): TypedAST.Type =
     TypedAST.BasicType::BYTE
   def shortType(): TypedAST.Type =
     TypedAST.BasicType::SHORT
   def charType(): TypedAST.Type =
     TypedAST.BasicType::CHAR
-  def INCOMPATIBLE_OPERAND_TYPE(): SemanticError =
-    SemanticError::valueOf("INCOMPATIBLE_OPERAND_TYPE")
-  def IS_NOT_BOXABLE_TYPE(): SemanticError =
-    SemanticError::valueOf("IS_NOT_BOXABLE_TYPE")
-  def LVALUE_REQUIRED(): SemanticError =
-    SemanticError::valueOf("LVALUE_REQUIRED")
-  def CANNOT_ASSIGN_TO_VAL(): SemanticError =
-    SemanticError::valueOf("CANNOT_ASSIGN_TO_VAL")
-  def INCOMPATIBLE_TYPE(): SemanticError =
-    SemanticError::valueOf("INCOMPATIBLE_TYPE")
-  def CONSTRUCTOR_NOT_FOUND(): SemanticError =
-    SemanticError::valueOf("CONSTRUCTOR_NOT_FOUND")
-  def METHOD_NOT_FOUND(): SemanticError =
-    SemanticError::valueOf("METHOD_NOT_FOUND")
 }

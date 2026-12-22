@@ -69,24 +69,6 @@ public:
   }
   def report(error: SemanticError, node: AST.Node, items: Object[]): void =
     bodyContext.report(error, node, items)
-  def ABSTRACT_METHOD_WITH_BODY(): SemanticError =
-    SemanticError::valueOf("ABSTRACT_METHOD_WITH_BODY")
-  def CONTRACTS_NOT_ENABLED(): SemanticError =
-    SemanticError::valueOf("CONTRACTS_NOT_ENABLED")
-  def CONSTRUCTOR_IN_RECORD_OR_ENUM(): SemanticError =
-    SemanticError::valueOf("CONSTRUCTOR_IN_RECORD_OR_ENUM")
-  def FUNCTION_BODY_REQUIRED(): SemanticError =
-    SemanticError::valueOf("FUNCTION_BODY_REQUIRED")
-  def UNKNOWN_PARAMETER_NAME(): SemanticError =
-    SemanticError::valueOf("UNKNOWN_PARAMETER_NAME")
-  def DUPLICATE_ARGUMENT(): SemanticError =
-    SemanticError::valueOf("DUPLICATE_ARGUMENT")
-  def POSITIONAL_AFTER_NAMED(): SemanticError =
-    SemanticError::valueOf("POSITIONAL_AFTER_NAMED")
-  def CONSTRUCTOR_NOT_FOUND(): SemanticError =
-    SemanticError::valueOf("CONSTRUCTOR_NOT_FOUND")
-  def DUPLICATE_GLOBAL_VARIABLE(): SemanticError =
-    SemanticError::valueOf("DUPLICATE_GLOBAL_VARIABLE")
   def contractsOff(): Boolean =
     bodyContext.contractMode() == ContractMode::valueOf("Off")
   def contractsAtRuntime(): Boolean =

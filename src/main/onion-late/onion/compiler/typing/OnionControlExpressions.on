@@ -3,9 +3,12 @@ module onion.compiler.typing
 import {
   java.util.ArrayList
   onion.compiler.AST
+  onion.compiler.Absent
   onion.compiler.ClosureLocalBinding
+  onion.compiler.Items
   onion.compiler.LocalContext
   onion.compiler.Location
+  onion.compiler.SemanticError
   onion.compiler.TypedAST
 }
 
@@ -27,34 +30,16 @@ final class OnionControlExpressions {
   static def applied(x: Object): TypedAST.AppliedClassType = x as TypedAST.AppliedClassType
   static def isNullable(x: Object?): Boolean = x is TypedAST.NullableType
   static def nullable(x: Object): TypedAST.NullableType = x as TypedAST.NullableType
-  static def none(): TypedAST.Term {
-    val absent: TypedAST.Term? = null
-    return absent as TypedAST.Term
-  }
-  static def noType(): TypedAST.Type {
-    val absent: TypedAST.Type? = null
-    return absent as TypedAST.Type
-  }
-  static def noStatement(): TypedAST.ActionStatement {
-    val absent: TypedAST.ActionStatement? = null
-    return absent as TypedAST.ActionStatement
-  }
   static def missing(x: Object?): Boolean = x == null
-  static def two(a: Object, b: Object): Object[] {
-    val xs = new Object[2]
-    xs[0] = a
-    xs[1] = b
-    return xs
-  }
 
   /** A nullable type with its `?` removed; anything else as it is. */
   static def strip(t: TypedAST.Type?): TypedAST.Type? = if isNullable(t) { nullable(t as Object).innerType() } else { t }
 
   def reportNonBooleanCondition(node: AST.Node, actual: TypedAST.Type): void {
     if isNullable(actual) {
-      host.report(host.NULLABLE_MEMBER_ACCESS(), node, two(nullable(actual).displayName(), "condition"))
+      host.report(SemanticError::NULLABLE_MEMBER_ACCESS, node, Items::of(nullable(actual).displayName(), "condition"))
     } else {
-      host.report(host.INCOMPATIBLE_TYPE(), node, two(host.booleanType(), actual))
+      host.report(SemanticError::INCOMPATIBLE_TYPE, node, Items::of(host.booleanType(), actual))
     }
   }
 
@@ -82,7 +67,7 @@ final class OnionControlExpressions {
         if term == null { failed = true } else { terms.add(term as TypedAST.Term) }
       }
     }
-    return if failed { none() } else { sequenceTerms(node.location(), terms) }
+    return if failed { Absent::noTerm() } else { sequenceTerms(node.location(), terms) }
   }
 
   static def typeSlot(x: TypedAST.Type?): TypedAST.Type = x as TypedAST.Type
@@ -94,40 +79,40 @@ final class OnionControlExpressions {
    */
   def pinUnpinnedBranch(block: AST.BlockExpression, term: TypedAST.Term, other: TypedAST.Type, context: LocalContext): TypedAST.Term {
     val elements = block.elementsList()
-    if elements.size() != 1 || !host.isSinglePinnable(elements.get(0)) { return none() }
+    if elements.size() != 1 || !host.isSinglePinnable(elements.get(0)) { return Absent::noTerm() }
     val single = elements.get(0) as AST.Expression
     val mineType: Object = term.`type`()
-    if !isApplied(mineType) || !isApplied(other) { return none() }
+    if !isApplied(mineType) || !isApplied(other) { return Absent::noTerm() }
     val mine = applied(mineType)
     val target = applied(other)
-    if !host.sameClass(mine.raw(), target.raw()) || mine === target { return none() }
+    if !host.sameClass(mine.raw(), target.raw()) || mine === target { return Absent::noTerm() }
     val arguments = mine.typeArguments()
-    if arguments.length == 0 { return none() }
+    if arguments.length == 0 { return Absent::noTerm() }
     for var i: Int = 0; i < arguments.length; i++ {
-      if !(arguments[i] === host.rootClass()) { return none() }
+      if !(arguments[i] === host.rootClass()) { return Absent::noTerm() }
     }
-    if TypeCheckingHelpers::containsTypeVariable(asType(target)) { return none() }
+    if TypeCheckingHelpers::containsTypeVariable(asType(target)) { return Absent::noTerm() }
     val targetArguments = target.typeArguments()
     for var i: Int = 0; i < targetArguments.length; i++ {
-      if targetArguments[i] is TypedAST.WildcardType { return none() }
+      if targetArguments[i] is TypedAST.WildcardType { return Absent::noTerm() }
     }
     val errorsBefore = host.suppressedErrorCount()
     val retyped: TypedAST.Term? = host.typedQuietly(single, context, asType(target))
-    if retyped == null { return none() }
+    if retyped == null { return Absent::noTerm() }
     val t = retyped as TypedAST.Term
     val tType: Object? = t.`type`()
     if host.suppressedErrorCount() == errorsBefore && tType != null &&
         TypedAST.TypeRules::isAssignable(asType(target), t.`type`()) && TypedAST.TypeRules::isAssignable(t.`type`(), asType(target)) {
       return t
     }
-    return none()
+    return Absent::noTerm()
   }
 
   def ifInScope(node: AST.IfExpression, context: LocalContext, expected: TypedAST.Type?): TypedAST.Term {
     val conditionRaw: TypedAST.Term? = host.typed(node.condition(), context, null)
-    if conditionRaw == null { return none() }
+    if conditionRaw == null { return Absent::noTerm() }
     val condition: TypedAST.Term? = ensureBoolean(node.condition(), conditionRaw as TypedAST.Term)
-    if condition == null { return none() }
+    if condition == null { return Absent::noTerm() }
     val cond = condition as TypedAST.Term
 
     val narrowing = host.narrowing(node.condition(), context)
@@ -136,17 +121,17 @@ final class OnionControlExpressions {
     host.addBranchNarrowings(context, narrowing, true, node.condition())
     val thenTerm0: TypedAST.Term? = typeBlockExpression(node.thenBlock(), context, typeSlot(expected))
     host.restoreNarrowings(context, savedNarrowings)
-    if thenTerm0 == null { return none() }
+    if thenTerm0 == null { return Absent::noTerm() }
 
     if missing(node.elseBlock()) {
       val thenStmt = termToStatement(node.thenBlock(), thenTerm0 as TypedAST.Term)
-      return host.statementTerm(host.ifStatement(cond, thenStmt, noStatement()), host.voidType(), node.location())
+      return host.statementTerm(host.ifStatement(cond, thenStmt, Absent::noStatement()), host.voidType(), node.location())
     }
 
     host.addBranchNarrowings(context, narrowing, false, node.condition())
     val elseTerm0: TypedAST.Term? = typeBlockExpression(node.elseBlock(), context, typeSlot(expected))
     host.restoreNarrowings(context, savedNarrowings)
-    if elseTerm0 == null { return none() }
+    if elseTerm0 == null { return Absent::noTerm() }
 
     // With no target, an empty `Option::none()`, `[]` or `[:]` branch takes the other
     // branch's type, so the join stays `Option[Int]` rather than `Option[?]` (#3255).
@@ -166,7 +151,7 @@ final class OnionControlExpressions {
     } else {
       host.leastUpperBound(node, thenTerm.`type`(), elseTerm.`type`())
     }
-    if joined == null && !discarded { return none() }
+    if joined == null && !discarded { return Absent::noTerm() }
     var resultType = if joined == null { host.voidType() } else { joined as TypedAST.Type }
 
     // Target-type the branches: when their join is wider than the expected type but each
@@ -215,7 +200,7 @@ public:
 
   /** The term, unboxed to a boolean when it is a box; a non-boolean is reported. */
   def ensureBoolean(node: AST.Node, term: TypedAST.Term): TypedAST.Term {
-    if missing(term) { return none() }
+    if missing(term) { return Absent::noTerm() }
     val result = host.tryUnboxToBoolean(term)
     if result.`type`() != host.booleanType() { reportNonBooleanCondition(node, result.`type`()) }
     return result
@@ -268,11 +253,11 @@ public:
   }
 
   def foldLub(node: AST.Node, types: TypedAST.Type[]): TypedAST.Type {
-    if types.length == 0 { return noType() }
+    if types.length == 0 { return Absent::noType() }
     var acc = types[0]
     for var i: Int = 1; i < types.length; i++ {
       val result: TypedAST.Type? = host.leastUpperBound(node, acc, types[i])
-      if result == null { return noType() }
+      if result == null { return Absent::noType() }
       acc = result as TypedAST.Type
     }
     return acc

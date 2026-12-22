@@ -40,9 +40,24 @@ record OpenDocument(uri: String, path: Path, content: String)
 
 /**
  * A source as last read. `unit` is what it parses to now, or null with the `errors` that stop
- * it; `usable` is the last version that parsed, which stands in for it when other files are checked.
+ * it; `usable` is the last version that parsed, which stands in for it when other files are
+ * checked, and `usableText` what it was parsed from.
  */
-record LspParsed(content: String, unit: AST.CompilationUnit?, usable: AST.CompilationUnit?, errors: List[CompileError])
+final class LspParsed(val text: String, val whole: AST.CompilationUnit?, val last: AST.CompilationUnit?, val lastText: String,
+                      val problems: List[CompileError], val name: String) {
+  var part: AST.CompilationUnit? = null
+public:
+  def content(): String = text
+  def unit(): AST.CompilationUnit? = whole
+  def usable(): AST.CompilationUnit? = last
+  def usableText(): String = lastText
+  def errors(): List[CompileError] = problems
+  /** The declarations that parse, in a text with syntax errors. */
+  synchronized def partial(): AST.CompilationUnit? {
+    if part == null { part = LspTypedSources::parsePartially(new LspSource(name, text)) }
+    return part
+  }
+}
 
 /** A source of a project: the editor's text for an open document, the file's own otherwise. */
 record LspProjectFile(path: Path, uri: String, open: Boolean, parsed: LspParsed) {
@@ -85,10 +100,11 @@ final class LspProjectSources(val root: Path) {
       val inputs = new ArrayList[InputSource]()
       inputs.add(new StringInputSource(content, path.toString()))
       val units = new Parsing(CompilerConfig::forEditor(new ArrayList[String]())).process(inputs)
-      return new LspParsed(content, units[0], units[0], new ArrayList[CompileError]())
+      return new LspParsed(content, units[0], units[0], content, new ArrayList[CompileError](), path.toString())
     } catch e: CompilationException {
       val usable: AST.CompilationUnit? = if before == null { null } else { before.usable() }
-      return new LspParsed(content, null, usable, e.problems())
+      val text = if before == null { content } else { before.usableText() }
+      return new LspParsed(content, null, usable, text, e.problems(), path.toString())
     }
   }
 
@@ -311,7 +327,18 @@ public:
 
   /** Checks the project in the background, once for all the requests made before it starts. */
   def request(root: Path): void {
+    // Known from here on, not only once the check has run.
+    sourcesOf(root)
     if requested.add(root) { executor.execute { -> run(root) } }
+  }
+
+  /** The files of the projects seen so far that no editor window shows. */
+  def closedFiles(documents: List[OpenDocument]): List[LspProjectFile] {
+    val open = new LinkedHashMap[Path, OpenDocument]()
+    foreach document in documents { open.put(document.path(), document) }
+    val out = new ArrayList[LspProjectFile]()
+    foreach sources in projects.values() { foreach f in sources.production(open) { if !f.open() { out.add(f) } } }
+    return out
   }
 
   def sourcesOf(root: Path): LspProjectSources {

@@ -17,11 +17,11 @@ The server communicates over stdin/stdout using LSP.
 | Feature | Description |
 |---------|-------------|
 | Diagnostics | Compilation errors and warnings as you type, for the whole project |
-| Hover | Documentation for keywords, built-in types, and user-defined symbols |
-| Go to definition | Jump to the definition of a user-defined symbol |
+| Hover | The declaration, inferred type and doc comment of a name; documentation for keywords and built-in types |
+| Go to definition | Jump to what a name refers to, in any file of the project |
 | Code completion | Members after `.`, `?.` and `::`; keywords, built-ins, modules, and user-defined symbols elsewhere |
 | Document symbols | Outline view of classes, interfaces, methods, enums, records, and fields |
-| Workspace symbols | Search symbols across all open documents |
+| Workspace symbols | Search symbols across the open documents and their projects |
 | Signature help | Method signatures while typing a call |
 | Rename symbol | Rename occurrences of the symbol at the cursor in the current file |
 | Formatting | Normalises spacing, sharing its implementation with `onion fmt` |
@@ -58,6 +58,19 @@ After `.`, `?.` or `::` the list holds the members of what stands before it, and
 - An overloaded method is listed once, with the number of other overloads.
 - The line may be unfinished, and so may the blocks around it.
 - When the type is unknown, the list falls back to the methods and fields the open documents declare.
+
+### Definition and hover
+
+Both ask the compiler what a name refers to, instead of looking for the same word.
+
+- `a.run()` leads to the `run` of `a`'s class, and to the overload the arguments pick.
+- A local variable, a parameter or a type parameter leads to its own scope's declaration.
+- In a project, the definition may be in a file you have not opened.
+- A library name has no definition to jump to. Hover shows its signature.
+- Hover on a variable declared without a type shows the type the compiler inferred.
+- Hover shows the `/** … */` comment above a class, method or field.
+
+In code the compiler cannot resolve yet, both fall back to declarations of the same name.
 
 ### What rename does, and does not, do
 
@@ -147,8 +160,8 @@ The language server indexes the following symbols from open documents:
 - Class-level fields (`val` / `var`)
 - Method arguments and local variables
 
-Symbol information is used for completion, hover, go-to-definition, and both
-document and workspace symbol requests.
+They are used for completion, document symbols and workspace symbols. Workspace symbols also
+cover the classes, methods and fields in the other files of an open document's project.
 
 ## VSCode integration
 

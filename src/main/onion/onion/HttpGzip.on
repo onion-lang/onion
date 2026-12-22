@@ -1,0 +1,155 @@
+module onion
+
+import {
+  com.sun.net.httpserver.Headers
+  java.io.ByteArrayOutputStream
+  java.io.OutputStream
+  java.util.LinkedHashMap
+  java.util.List
+  java.util.Locale
+  java.util.Map
+  java.util.concurrent.Semaphore
+  java.util.zip.GZIPOutputStream
+}
+
+/**
+ * Compresses what `Server` sends. Up to `WHOLE` bytes are compressed at once, and those of a
+ * file kept for the next client; anything larger is compressed while it is sent.
+ */
+internal final class HttpGzip {
+  val most: Long = Math::min(32L * 1024L * 1024L, Runtime::getRuntime().maxMemory() / 16L)
+  var held: Long = 0L // under the lock of this, as is `kept`
+  /** The files used last stand last. */
+  val kept: Map[String, Slot] = new LinkedHashMap[String, Slot](16, 0.75f, true)
+  val working: Semaphore = new Semaphore(2 * Runtime::getRuntime().availableProcessors())
+  /** A compressor takes 256 KiB, and a slow client keeps it for long. */
+  val flowing: Semaphore = new Semaphore(64)
+
+  internal static val LEAST: Long = 1024L
+  internal static val WHOLE: Long = 1024L * 1024L
+
+  internal def this { }
+
+public:
+  /** Whether an answer gets smaller by it, and may be changed at all. */
+  internal static def suits(headers: Headers, length: Long): Boolean {
+    if length < LEAST || headers.containsKey("Content-Encoding") || headers.containsKey("Content-Length") ||
+        headers.containsKey("Content-Range") { return false }
+    val cache: String? = headers.getFirst("Cache-Control")
+    if cache != null && cache.contains("no-transform") { return false }
+    val given: String? = headers.getFirst("Content-Type")
+    if given == null { return false }
+    val kind = given.split(";")[0].trim().toLowerCase(Locale::ROOT)
+    return kind.startsWith("text/") || kind.endsWith("+json") || kind.endsWith("+xml") ||
+      ["application/json", "application/javascript", "application/xml", "application/wasm"].contains(kind)
+  }
+
+  /** Whether the client takes gzip, and does not like the plain content better. */
+  internal static def isTaken(asked: Headers): Boolean {
+    val lines: List[String]? = asked.get("Accept-Encoding")
+    if lines == null { return false }
+    var gzip = -1.0
+    var other = 0.0
+    var plain = 0.0
+    foreach one: String in String::join(",", lines).split(",") {
+      val parts = one.split(";")
+      var weight = 1.0
+      for var i = 1; i < parts.length; i++ {
+        val p = parts[i].trim().toLowerCase(Locale::ROOT)
+        if p.startsWith("q=") { weight = p.substring(2).trim().toDoubleOrNull() ?: 0.0 }
+      }
+      select parts[0].trim().toLowerCase(Locale::ROOT) {
+        case "gzip", "x-gzip": gzip = weight
+        case "*": other = weight
+        case "identity": plain = weight
+        else: { }
+      }
+    }
+    val liking = if gzip >= 0.0 { gzip } else { other }
+    return liking > 0.0 && liking >= plain
+  }
+
+  /** Tells caches that the answer depends on what the client takes. */
+  internal static def vary(headers: Headers): void {
+    val lines: List[String]? = headers.get("Vary")
+    val old = if lines == null { "" } else { String::join(", ", lines) }
+    if old.contains("*") || old.toLowerCase(Locale::ROOT).contains("accept-encoding") { return }
+    headers.set("Vary", if old.isEmpty() { "Accept-Encoding" } else { old + ", Accept-Encoding" })
+  }
+
+  /** Marks an answer as compressed. Its bytes are others, so its tag is only a weak one. */
+  internal static def mark(headers: Headers): void {
+    headers.set("Content-Encoding", "gzip")
+    headers.remove("Accept-Ranges")
+    val tag: String? = headers.getFirst("ETag")
+    if tag != null && !tag.startsWith("W/") { headers.set("ETag", "W/" + tag) }
+  }
+
+  internal def whole(content: Byte[]): Byte[] {
+    working.acquire()
+    try {
+      val out = new ByteArrayOutputStream(content.length / 3 + 64)
+      val gzip = new Flow(out)
+      try {
+        gzip.write(content, 0, content.length)
+        gzip.finish()
+      } finally { gzip.free() }
+      return out.toByteArray()
+    } finally { working.release() }
+  }
+
+  /** The compressed content of a file. Clients that ask at the same time wait for one of them. */
+  internal def whole(path: String, tag: String, read: () -> Byte[]): Byte[] {
+    val key = path + "\n" + tag
+    val slot = slotOf(key)
+    return slot.fill(() -> whole(read())) { bytes -> keep(key, slot, bytes) }
+  }
+
+  internal static def flow(out: OutputStream): Flow = new Flow(out)
+
+  /** Whether one more answer may be compressed while it is sent; `release` gives that back. */
+  internal def enter(): Boolean = flowing.tryAcquire()
+  internal def release(): void { flowing.release() }
+
+private:
+  synchronized def slotOf(key: String): Slot {
+    val old: Slot? = kept.get(key)
+    if old != null { return old }
+    val made = new Slot()
+    kept.put(key, made)
+    return made
+  }
+
+  synchronized def keep(key: String, slot: Slot, bytes: Byte[]): void {
+    if kept.get(key) !== slot { return }
+    slot.weight = bytes.length as Long + 2L * key.length() + 256L
+    held += slot.weight
+    val each = kept.values().iterator()
+    while held > most && each.hasNext() {
+      held -= each.next().weight
+      each.remove()
+    }
+  }
+
+  /** One file's compressed content, once it is there. */
+  internal final class Slot {
+    var bytes: Byte[]? = null
+    internal var weight: Long = 0L
+
+    internal def this { }
+
+    internal synchronized def fill(make: () -> Byte[], made: (Byte[]) -> void): Byte[] {
+      val old = bytes
+      if old != null { return old }
+      val fresh = make()
+      bytes = fresh
+      made(fresh)
+      return fresh
+    }
+  }
+
+  /** A compressor whose memory can be given back without ending the answer. */
+  internal final class Flow(out: OutputStream) extends GZIPOutputStream(out, 8192) {
+    internal def free(): void { this.`def`.end() }
+  }
+}

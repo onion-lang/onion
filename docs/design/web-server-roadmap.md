@@ -25,9 +25,9 @@ no nginx or Caddy in front. This page lists what is missing, in the order it is 
 
 ### 3. Files as a file server sends them
 
-- [ ] `ETag`, `Last-Modified` and 304.
-- [ ] `Range` and 206, for video and for downloads that go on after a break.
-- [ ] gzip for text, also for what handlers answer.
+- [x] `ETag`, `Last-Modified` and 304.
+- [x] `Range` and 206, for video and for downloads that go on after a break.
+- [x] gzip for text, also for what handlers answer.
 
 ### 4. Bodies that do not fit in memory
 

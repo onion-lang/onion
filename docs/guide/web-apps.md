@@ -234,6 +234,7 @@ by itself. Reloading `/todos/7` works.
 
 - Only a page load gets `index.html`. A missing script and an unknown API path are still 404.
 - `index.html` is sent with `Cache-Control: no-cache`, so a new release is seen at once.
+- Scripts and styles go out compressed, and a browser that has them already gets a 304.
 
 ## Pushing changes to the page
 

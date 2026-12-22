@@ -2835,6 +2835,40 @@ server.files("/assets", "public")      // GET /assets/app.css は public/app.css
 - ディレクトリの外は配信しません。`..` でも、シンボリックリンクでも外には出られません。
 - `.env` のようにドットで始まる名前は 404 です。例外は `.well-known` です。
 
+`files`、`spa`、`Server::file` は、クライアントに必要な分だけを送ります。
+
+| クライアント | 返すもの |
+|---|---|
+| すでにファイルを持っている（`If-None-Match`、`If-Modified-Since`） | 中身のない 304 |
+| 一部だけを求める（`Range`）。動画の再生や `curl -C -` など | その部分の 206。該当する部分がなければ 416 |
+| 複数の部分を一度に求める | ファイル全体 |
+
+- ファイルには `ETag` と `Last-Modified` が付きます。更新時刻とサイズから作ります。
+- `Cache-Control: no-cache` も付きます。ブラウザーはファイルを保存しますが、変わったかどうかを毎回たずねます。
+- 更新時刻が 1981 年より前のファイルには、どれも付きません。再現可能なビルドは全ファイルをそうした日付にするので、
+  版を見分ける役に立たないためです。
+
+Vite のビルドのように、中身が変わると名前も変わるファイルなら、たずねる手間も省けます。
+
+```onion
+server.use { req, next ->
+  val answer = next.handle(req)
+  if req.path().startsWith("/assets/") && answer.status() == 200 {
+    answer.withHeader("Cache-Control", "public, max-age=31536000, immutable")
+  } else { answer }
+}
+```
+
+### 圧縮
+
+テキスト、JSON、スクリプト、SVG、WebAssembly は、gzip を受け取れるクライアントには圧縮して送ります。
+ファイルでも、ハンドラーの応答でも、`WebApi` でも同じです。1 KiB 未満の応答はそのまま送ります。
+
+- `server.compress(false)` で無効にできます。
+- `withHeader("Cache-Control", "no-transform")` を付けた応答は圧縮しません。1 つの応答に、秘密の値と、
+  他人が選べる文字列の両方が入る場合に使ってください。圧縮後の長さから秘密の値が推測されるおそれがあります。
+- ハンドラーが 200 に `ETag` や `Last-Modified` を付けた場合も、304 を返します。
+
 ### Request
 
 | メソッド | 返すもの |

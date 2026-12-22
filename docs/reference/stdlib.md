@@ -2751,6 +2751,41 @@ server.files("/assets", "public")      // GET /assets/app.css is public/app.css
 - Nothing outside the directory is served: not through `..`, and not through a symbolic link.
 - A name that starts with a dot, such as `.env`, is a 404. `.well-known` is the exception.
 
+`files`, `spa` and `Server::file` send no more than the client needs:
+
+| The client | Gets |
+|---|---|
+| has the file already (`If-None-Match`, `If-Modified-Since`) | a 304 without the content |
+| asks for a part (`Range`), as a video player or `curl -C -` does | a 206 with that part, or a 416 if there is none |
+| asks for several parts at once | the whole file |
+
+- A file carries an `ETag` and `Last-Modified`, made from its time and size.
+- It is sent with `Cache-Control: no-cache`: a browser keeps it, but asks each time whether it changed.
+- A file dated before 1981 gets none of these. Repeatable builds give every file such a date, so it
+  says nothing about the version.
+
+For files whose name changes with their content, as in a Vite build, save even the question:
+
+```onion
+server.use { req, next ->
+  val answer = next.handle(req)
+  if req.path().startsWith("/assets/") && answer.status() == 200 {
+    answer.withHeader("Cache-Control", "public, max-age=31536000, immutable")
+  } else { answer }
+}
+```
+
+### Compression
+
+Text, JSON, scripts, SVG and WebAssembly go out as gzip to clients that take it. That holds for
+files, handlers and a `WebApi` alike. Answers under 1 KiB are sent as they are.
+
+- `server.compress(false)` turns it off.
+- `withHeader("Cache-Control", "no-transform")` leaves one answer as it is. Do that where one answer
+  holds both a secret and text that a stranger can choose: its compressed length tells something
+  about the secret.
+- A handler that sets `ETag` or `Last-Modified` on a 200 gets the 304 as well.
+
 ### Request
 
 | Method | Returns |

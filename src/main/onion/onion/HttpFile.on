@@ -1,0 +1,146 @@
+module onion
+
+import {
+  com.sun.net.httpserver.Headers
+  java.nio.file.Path
+  java.nio.file.attribute.BasicFileAttributes
+  java.time.Instant
+  java.time.LocalDateTime
+  java.time.ZoneOffset
+  java.time.format.DateTimeParseException
+  java.util.List
+  java.util.regex.Matcher
+  java.util.regex.Pattern
+  java.nio.file.Files as JFiles
+}
+
+/**
+ * What HTTP says about a file besides its bytes (RFC 9110): which version it is, whether the
+ * client has that one already, and which part of it is asked for. For `Server`.
+ */
+internal final class HttpFile {
+  val length: Long
+  val modified: Instant
+
+  static val TAG: Pattern = re"(?:W/)?\x22[^\x22]*\x22"
+  static val RANGE: Pattern = re"(?i:bytes)=\s*(\d*)-(\d*)\s*"
+  /** Before this, a time says nothing: builds that must be repeatable set it to 0 or to 1980. */
+  static val REAL: Instant = Instant::parse("1981-01-01T00:00:00Z")
+
+  def this(length: Long, modified: Instant) {
+    this.length = length
+    this.modified = modified
+  }
+
+public:
+  internal static def about(path: Path): HttpFile {
+    val seen = JFiles::readAttributes(path, BasicFileAttributes::class)
+    return new HttpFile(seen.size(), seen.lastModifiedTime().toInstant())
+  }
+
+  internal def size(): Long = length
+
+  internal def isSame(other: HttpFile): Boolean = length == other.length && modified == other.modified
+
+  /** Names this version of the file, or null when its time does not tell versions apart. */
+  internal def tag(): String? {
+    if modified.isBefore(REAL) { return null }
+    return "\"" + JLong::toHexString(modified.getEpochSecond()) + "." + JInteger::toHexString(modified.getNano()) +
+      "-" + JLong::toHexString(length) + "\""
+  }
+
+  /** Adds what lets a client ask again cheaply, except where the handler said otherwise. */
+  internal def describe(headers: Headers): void {
+    val tag = tag()
+    if tag == null { return }
+    if !headers.containsKey("ETag") { headers.set("ETag", tag) }
+    if !headers.containsKey("Last-Modified") && !modified.isAfter(Instant::now()) {
+      headers.set("Last-Modified", HttpWire::DATE.format(modified.atZone(ZoneOffset::UTC)))
+    }
+    // Without this, a browser guesses from Last-Modified how long it need not ask at all.
+    if !headers.containsKey("Cache-Control") { headers.set("Cache-Control", "no-cache") }
+  }
+
+  /**
+   * The status that answers a GET or HEAD instead of the content: 304 when the client has it
+   * already, 412 when it wants another version only, or 0 when the content is to be sent.
+   */
+  internal static def refusal(asked: Headers, given: Headers): Int {
+    val tag: String? = given.getFirst("ETag")
+    val modified = seconds(given.getFirst("Last-Modified"))
+    val wanted = all(asked, "If-Match")
+    if wanted != null {
+      if tag != null && !lists(wanted, tag, false) { return 412 }
+    } else {
+      val until = seconds(asked.getFirst("If-Unmodified-Since"))
+      if modified >= 0L && until >= 0L && modified > until { return 412 }
+    }
+    val had = all(asked, "If-None-Match")
+    if had != null { return if tag != null && lists(had, tag, true) { 304 } else { 0 } }
+    val since = seconds(asked.getFirst("If-Modified-Since"))
+    return if modified >= 0L && since >= 0L && modified <= since { 304 } else { 0 }
+  }
+
+  /**
+   * The part asked for, as its first byte and its length; `[-1, 0]` when there is no such part,
+   * and null when the whole is to be sent. That is also the answer to several parts at once.
+   */
+  internal static def part(asked: Headers, given: Headers, size: Long): List[Long]? {
+    val lines: List[String]? = asked.get("Range")
+    if lines == null || lines.size() != 1 || size == 0L { return null }
+    val m = RANGE.matcher(lines[0])
+    if !m.matches() || !isCurrent(asked, given) { return null }
+    val first: String = m.group(1)
+    val last: String = m.group(2)
+    if first.isEmpty() {
+      if last.isEmpty() { return null }
+      val count = Math::min(number(last), size)
+      return if count == 0L { [-1L, 0L] } else { [size - count, count] }
+    }
+    val from = number(first)
+    val to = if last.isEmpty() { size - 1L } else { Math::min(number(last), size - 1L) }
+    if !last.isEmpty() && number(last) < from { return null }
+    return if from >= size { [-1L, 0L] } else { [from, to - from + 1L] }
+  }
+
+private:
+  /** Whether the client's earlier part, if it names one, is of the version that is here now. */
+  static def isCurrent(asked: Headers, given: Headers): Boolean {
+    val condition: String? = asked.getFirst("If-Range")
+    if condition == null { return true }
+    if condition.contains("\"") {
+      val tag: String? = given.getFirst("ETag")
+      return tag != null && !tag.startsWith("W/") && tag == condition.trim()
+    }
+    val date = seconds(condition)
+    return date >= 0L && date == seconds(given.getFirst("Last-Modified"))
+  }
+
+  /** A weak comparison lets a compressed answer stand for the plain one. */
+  static def lists(header: String, tag: String, weakly: Boolean): Boolean {
+    if header.trim() == "*" { return true }
+    val m: Matcher = TAG.matcher(header)
+    while m.find() {
+      val one: String = m.group()
+      if if weakly { strong(one) == strong(tag) } else { one == tag && !tag.startsWith("W/") } { return true }
+    }
+    return false
+  }
+
+  static def strong(tag: String): String = if tag.startsWith("W/") { tag.substring(2) } else { tag }
+
+  static def all(headers: Headers, name: String): String? {
+    val lines: List[String]? = headers.get(name)
+    return if lines == null { null } else { String::join(",", lines) }
+  }
+
+  /** A date as seconds, or -1 when there is none that can be read. */
+  static def seconds(date: String?): Long {
+    if date == null { return -1L }
+    try {
+      return LocalDateTime::parse(date.trim(), HttpWire::DATE).toEpochSecond(ZoneOffset::UTC)
+    } catch e: DateTimeParseException { return -1L }
+  }
+
+  static def number(digits: String): Long = if digits.length() > 18 { JLong::MAX_VALUE } else { digits.toLong() }
+}

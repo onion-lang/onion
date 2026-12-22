@@ -4,6 +4,7 @@ import {
   java.io.ByteArrayInputStream
   java.io.IOException
   java.io.InputStream
+  java.io.OutputStream
   java.net.InetSocketAddress
   java.net.URLDecoder
   java.nio.charset.StandardCharsets
@@ -827,6 +828,8 @@ public:
     volatile var grace: Long = 5L
     volatile var logs: Boolean = false
     val counted: HttpMetrics = new HttpMetrics()
+    val gzip: HttpGzip = new HttpGzip()
+    volatile var compresses: Boolean = true
     var ended: Boolean = false    // under the lock of this
     var hooked: Boolean = false   // under the lock of this
 
@@ -903,6 +906,9 @@ public:
      *
      * Routes come first. Nothing outside the directory is served, not even through a
      * symbolic link, and neither is a name starting with a dot, except `.well-known`.
+     *
+     * A browser that has a file already gets a 304 without the content, and part of a file can
+     * be asked for, which lets a video be wound forward and a broken download go on.
      */
     def files(prefix: String?, directory: String): Instance {
       if prefix == null || !prefix.startsWith("/") {
@@ -968,6 +974,19 @@ public:
      */
     def behindProxy(on: Boolean): Instance {
       this.proxied = on
+      return this
+    }
+
+    /**
+     * Whether text, JSON, scripts and the like are sent compressed to clients that take gzip;
+     * on unless turned off. Answers under 1 KiB never are.
+     *
+     * Leave a single answer as it is with `withHeader("Cache-Control", "no-transform")`. Do that
+     * where one answer holds both a secret and text that a stranger can choose, since its
+     * compressed length tells something about the secret.
+     */
+    def compress(on: Boolean): Instance {
+      this.compresses = on
       return this
     }
 
@@ -1370,53 +1389,140 @@ public:
       return null
     }
 
-    static def send(exchange: HttpWire.Exchange, response: Response): void throws IOException {
-      // Opened before the status goes out, so an unreadable file is not a broken 200.
-      val file = response.file
-      if file == null {
-        send(exchange, response, new ByteArrayInputStream(response.content), response.content.length as Long)
-      } else {
-        try (val in = JFiles::newInputStream(file)) { send(exchange, response, in, JFiles::size(file)) }
-      }
-    }
-
-    static def send(exchange: HttpWire.Exchange, response: Response, body: InputStream, length: Long): void throws IOException {
-      val status = response.status()
-      val headers = exchange.getResponseHeaders()
-      foreach (name, value) in response.headers { headers.set(name, value) }
-      foreach cookie: Cookie in response.cookies { headers.add("Set-Cookie", cookie.header()) }
-      // A 204 or 304 must not carry a body length at all; -1 is how this API says so.
-      // A HEAD answer carries the headers a GET would, including its length, but no body.
-      // An empty body is -1 as well: 0 would mean "length unknown" and send it chunked.
-      val empty = status == 204 || status == 304
+    def send(exchange: HttpWire.Exchange, response: Response): void throws IOException {
       val stream = response.stream
       if stream != null && !"HEAD".equalsIgnoreCase(exchange.getRequestMethod()) {
+        putHeaders(exchange, response)
         // Handed over first: what the handler set up must hear of the end even if this fails.
         exchange.handOver(() -> stream.call(exchange))
         // A 101 has no body: the connection goes on as something else.
-        exchange.sendResponseHeaders(status, if status == 101 { -1L } else { 0L })
+        exchange.sendResponseHeaders(response.status, if response.status == 101 { -1L } else { 0L })
         return
       }
-      val head = "HEAD".equalsIgnoreCase(exchange.getRequestMethod())
-      if head && !empty && response.header("Content-Length") == null {
-        headers.set("Content-Length", Long::toString(length))
+      val file = response.file
+      if file == null {
+        send(exchange, response, new ByteArrayInputStream(response.content), response.content.length as Long, null)
+        return
       }
-      if head || empty || length == 0L {
-        exchange.sendResponseHeaders(status, -1L)
-      } else {
-        exchange.sendResponseHeaders(status, length)
-        try (val out = exchange.getResponseBody()) {
-          // Never more than was announced, should the file be growing.
-          val buffer = new Byte[8192]
-          var left = length
-          while left > 0L {
-            val n = body.read(buffer, 0, Math::min(left, buffer.length as Long) as Int)
-            if n < 0 { break }
-            out.write(buffer, 0, n)
-            left -= n
+      val before = HttpFile::about(file)
+      // Opened before the status goes out, so an unreadable file is not a broken 200.
+      try (val in = JFiles::newInputStream(file)) {
+        val about = HttpFile::about(file)
+        // Replaced while it was opened: these bytes must not go out under the name of others.
+        send(exchange, response, in, about.size(), if about.isSame(before) { about } else { null })
+      }
+    }
+
+    static def putHeaders(exchange: HttpWire.Exchange, response: Response): void {
+      val headers = exchange.getResponseHeaders()
+      foreach (name, value) in response.headers { headers.set(name, value) }
+      foreach cookie: Cookie in response.cookies { headers.add("Set-Cookie", cookie.header()) }
+    }
+
+    /** Sends a body, or the part of it that the client asked for and does not have yet. */
+    def send(exchange: HttpWire.Exchange, response: Response, body: InputStream, size: Long, about: HttpFile?): void throws IOException {
+      putHeaders(exchange, response)
+      val asked = exchange.getRequestHeaders()
+      val headers = exchange.getResponseHeaders()
+      val head = "HEAD".equalsIgnoreCase(exchange.getRequestMethod())
+      var status = response.status
+      // A 204 or 304 must not carry a body length at all; -1 is how this API says so.
+      if status == 204 || status == 304 { exchange.sendResponseHeaders(status, -1L); return }
+      if about != null { about.describe(headers) }
+      val suits = compresses && status != 206 && HttpGzip::suits(headers, size)
+      if suits { HttpGzip::vary(headers) }
+      var length = size
+      if status == 200 && (head || exchange.getRequestMethod() == "GET") {
+        val refusal = HttpFile::refusal(asked, headers)
+        if refusal != 0 { sendBare(exchange, refusal); return }
+        if about != null {
+          headers.set("Accept-Ranges", "bytes")
+          val part = if head { null } else { HttpFile::part(asked, headers, size) }
+          if part != null {
+            if part[0] < 0L {
+              headers.set("Content-Range", "bytes */" + size)
+              sendBare(exchange, 416)
+              return
+            }
+            body.skipNBytes(part[0])
+            length = part[1]
+            headers.set("Content-Range", "bytes " + part[0] + "-" + (part[0] + length - 1L) + "/" + size)
+            status = 206
           }
         }
       }
+      if suits && status != 206 && HttpGzip::isTaken(asked) {
+        if size <= HttpGzip::WHOLE {
+          val small = compressed(response, body, size as Int, about)
+          HttpGzip::mark(headers)
+          sendBody(exchange, status, new ByteArrayInputStream(small), small.length as Long, head)
+          return
+        }
+        if gzip.enter() {
+          try { sendFlowing(exchange, status, body, size, head) } finally { gzip.release() }
+          return
+        }
+      }
+      sendBody(exchange, status, body, length, head)
+    }
+
+    /** An answer that says all in its head. */
+    static def sendBare(exchange: HttpWire.Exchange, status: Int): void throws IOException {
+      val headers = exchange.getResponseHeaders()
+      headers.remove("Content-Type")
+      headers.remove("Content-Length")
+      exchange.sendResponseHeaders(status, -1L)
+    }
+
+    static def sendBody(exchange: HttpWire.Exchange, status: Int, body: InputStream, length: Long, head: Boolean): void throws IOException {
+      // A HEAD answer carries the headers a GET would, including its length, but no body.
+      // An empty body is -1 as well: 0 would mean "length unknown" and send it chunked.
+      if head || length == 0L {
+        val headers = exchange.getResponseHeaders()
+        if head && !headers.containsKey("Content-Length") { headers.set("Content-Length", Long::toString(length)) }
+        exchange.sendResponseHeaders(status, -1L)
+        return
+      }
+      exchange.sendResponseHeaders(status, length)
+      val out = exchange.getResponseBody()
+      copy(body, out, length)
+      out.close()
+    }
+
+    /** Compresses the body while sending it, so its length is known to nobody beforehand. */
+    static def sendFlowing(exchange: HttpWire.Exchange, status: Int, body: InputStream, size: Long, head: Boolean): void throws IOException {
+      HttpGzip::mark(exchange.getResponseHeaders())
+      exchange.sendResponseHeaders(status, if head { -1L } else { 0L })
+      if head { return }
+      val out = exchange.getResponseBody()
+      val flow = HttpGzip::flow(out)
+      try {
+        copy(body, flow, size)
+        flow.finish()
+      } finally { flow.free() }
+      out.close() // only now: this tells the client that it has everything
+    }
+
+    /** Never more than was announced, should the file be growing. */
+    static def copy(body: InputStream, out: OutputStream, length: Long): void throws IOException {
+      val buffer = new Byte[HttpWire::STRIDE]
+      var left = length
+      while left > 0L {
+        val n = body.read(buffer, 0, Math::min(left, buffer.length as Long) as Int)
+        if n < 0 { throw new IOException("the file became shorter while it was sent") }
+        out.write(buffer, 0, n)
+        left -= n
+      }
+    }
+
+    def compressed(response: Response, body: InputStream, size: Int, about: HttpFile?): Byte[] {
+      val read = () -> {
+        val content = body.readNBytes(size)
+        if content.length < size { throw new IOException("the file became shorter while it was read") }
+        return content
+      }
+      val tag = if about == null { null } else { about.tag() }
+      return if tag == null { gzip.whole(read()) } else { gzip.whole("" + response.file, tag, read) }
     }
   }
 
@@ -1438,8 +1544,10 @@ private:
       case 404: "Not Found"
       case 405: "Method Not Allowed"
       case 409: "Conflict"
+      case 412: "Precondition Failed"
       case 413: "Content Too Large"
       case 415: "Unsupported Media Type"
+      case 416: "Range Not Satisfiable"
       case 422: "Unprocessable Content"
       case 426: "Upgrade Required"
       case 429: "Too Many Requests"

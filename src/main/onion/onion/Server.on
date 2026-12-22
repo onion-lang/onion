@@ -64,6 +64,7 @@ public:
     val captured: Map[String, String]
     /** Cookies a handler asked for while it ran; whatever it answers carries them. */
     internal val pending: List[Cookie]
+    internal var proxied: Boolean = false
 
     internal def this(exchange: HttpExchange, content: Byte[], captured: Map[String, String]):
       this(exchange, content, captured, new ArrayList[Cookie]()) { }
@@ -139,6 +140,21 @@ public:
       return out
     }
 
+    /**
+     * The address the request came from, such as `203.0.113.7`. Behind a proxy that is the
+     * proxy's own, unless `Server.Instance.behindProxy` says to believe it about the client.
+     */
+    def clientAddress(): String {
+      val direct = exchange.getRemoteAddress().getAddress().getHostAddress()
+      if !proxied { return direct }
+      val lines: List[String]? = exchange.getRequestHeaders().get("X-Forwarded-For")
+      if lines == null { return direct }
+      // The last address is the one the proxy saw; those before it are what the client claims.
+      val seen = lines!![lines!!.size() - 1]
+      val last = seen.substring(seen.lastIndexOf(",") + 1).trim()
+      return if last.isEmpty() { direct } else { last }
+    }
+
     /** One header, case-insensitively, or null when absent. */
     def header(name: String): String = exchange.getRequestHeaders().getFirst(name)
 
@@ -165,7 +181,11 @@ public:
     }
 
     /** The same request, seen by the route that matched it. */
-    internal def at(captured: Map[String, String]): Request = new Request(exchange, content, captured, pending)
+    internal def at(captured: Map[String, String]): Request {
+      val request = new Request(exchange, content, captured, pending)
+      request.proxied = proxied
+      return request
+    }
 
     override def toString(): String = "Server.Request(#{method()} #{path()})"
   }
@@ -393,12 +413,19 @@ public:
   final class Failure(status: Int, message: String, defects: List[Defect]) extends RuntimeException(message) {
     val code: Int = status
     val problems: List[Defect] = defects
+    val headers: Map[String, String] = new LinkedHashMap[String, String]()
 
   public:
     def status(): Int = code
 
     /** What was wrong with the input, when that is the reason. */
     def defects(): List[Defect] = problems
+
+    /** Adds a header to the answer, such as `Retry-After`. Returns this, to be thrown. */
+    def withHeader(name: String, value: String): Failure {
+      headers.put(name, value)
+      return this
+    }
 
     /** The answer the client receives. */
     def response(): Response {
@@ -417,7 +444,9 @@ public:
         }
         out.put("errors", errors)
       }
-      return Response::of(code, Json::stringify(out)).withHeader("Content-Type", "application/problem+json")
+      var response = Response::of(code, Json::stringify(out)).withHeader("Content-Type", "application/problem+json")
+      foreach (name, value) in headers { response = response.withHeader(name, value) }
+      return response
     }
   }
 
@@ -538,6 +567,7 @@ public:
     val filters: List[Filter] = new CopyOnWriteArrayList[Filter]()
     val apis: List[WebApi] = new CopyOnWriteArrayList[WebApi]()
     volatile var app: Folder?
+    volatile var proxied: Boolean = false
     volatile var fallback: Handler?
     volatile var bodyLimit: Long = 10L * 1024L * 1024L
 
@@ -636,6 +666,16 @@ public:
      */
     def use(filter: Filter): Instance {
       filters.add(filter)
+      return this
+    }
+
+    /**
+     * Says that every request comes through one proxy, which adds the client's address to
+     * `X-Forwarded-For`; `Request.clientAddress` then returns that. Leave it off when clients
+     * can reach this server directly, since they could then claim any address.
+     */
+    def behindProxy(on: Boolean): Instance {
+      this.proxied = on
       return this
     }
 
@@ -766,6 +806,7 @@ public:
     /** The filters around the routes, and the cookies asked for on the way. */
     def filtered(exchange: HttpExchange, body: Byte[]): Response {
       val request = new Request(exchange, body, new LinkedHashMap[String, String]())
+      request.proxied = proxied
       var chain: Handler = (req: Request) -> guarded(req)
       // Copied: a filter added meanwhile must not shift the indices.
       val all = new ArrayList[Filter](filters)

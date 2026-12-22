@@ -7,7 +7,7 @@ Onion's standard library consists of built-in modules and interfaces for common 
 | Area | Modules |
 |------|---------|
 | **I/O & system** | `IO` (console), `Files` (files + paths), `FileResource` (the `file"…"` literal), `Resources` (backs the `file"…"`/`http"…"`/`re"…"` literals as bare functions), `System`, `Proc` (subprocesses), `Args` (CLI), `Cli` (auto-CLI runtime) |
-| **Network** | `Http` (HTTP client), `HttpResource` (the `http"…"` literal), `Net` (TCP sockets), `Server` (HTTP server), `WebApi` (typed JSON API for a single-page app), `Sessions` (who is signed in) |
+| **Network** | `Http` (HTTP client), `HttpResource` (the `http"…"` literal), `Net` (TCP sockets), `Server` (HTTP server), `WebApi` (typed JSON API for a single-page app), `Sessions` (who is signed in), `RateLimit` (how often something may be tried) |
 | **Data stores** | `Db` (SQL over JDBC) |
 | **Archives** | `Archive` (zip, gzip) |
 | **Concurrency** | `Future`, `Concurrent` (pools, counters, locks, channels) |
@@ -2849,7 +2849,24 @@ logins.end(req)                          // signs out
 | `cookieName(name)` | the cookie's name; `sid` unless set |
 | `secure(true)` | `Secure` on the cookie always, not only behind HTTPS |
 
-Sessions are kept in memory. `new Sessions[T](store)` keeps them in a `Sessions.Store` of your own.
+Sessions are kept in memory unless a store is given:
+
+- `new Sessions[String](Sessions::database(db))` keeps them in a database, so they outlive a restart.
+- `Sessions::database(db, shape)` keeps a record; a third argument names the table.
+- A `Sessions.Store` of your own keeps them anywhere else.
+
+### RateLimit
+
+`new RateLimit(times, seconds)` limits how often something may be tried, counted for each key:
+
+| Method | Does |
+|---|---|
+| `take(key)` | counts a try; one too many is a 429 with `Retry-After` |
+| `tryTake(key)` | the same, returning `false` instead |
+| `clear(key)` | starts the key over |
+
+`req.clientAddress()` makes a good key. After `server.behindProxy(true)` it is the address the proxy
+reports, not the proxy's own.
 
 ---
 

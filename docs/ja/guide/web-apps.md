@@ -143,9 +143,41 @@ api.post("/logout").runs { req -> logins.end(req) }
   どの名前が存在するかは分かりません。
 - Cookie が持つのは乱数のトークンだけで、画面のスクリプトからは読めません。HTTPS の後ろでは `Secure` が付きます。
 - セッションは最後に使ってから 2 週間有効です。`lifetimeSeconds(n)` で変えられます。
-- **セッションはメモリにあります。** 再起動すると全員がログアウトします。データベースに置くには
-  `Sessions.Store` を実装して `new Sessions[String](store)` と渡します。
-- パスワードを試せる回数に制限はありません。フィルタかプロキシで制限してください。
+
+### 試行回数を制限する
+
+`take` は試行を 1 回数えます。上限を超えると、待ち時間を示す 429 を返します。
+
+```onion
+val tries = new RateLimit(10, 900L)          // 15 分に 10 回まで
+
+api.post("/login").takes(Login::doc()).returns(User::doc()) { req, login ->
+  val who = req.clientAddress() + " " + login.name()
+  tries.take(who)
+  if !Hash::checkPassword(login.password(), store.passwordOf(login.name())) {
+    throw Server::failure(401, "wrong name or password")
+  }
+  tries.clear(who)
+  logins.start(req, login.name())
+  new User(login.name())
+}
+```
+
+- キーにアドレスを含めるので、他人が当てずっぽうを繰り返しても、本人は締め出されません。
+- プロキシの後ろでは `server.behindProxy(true)` を呼びます。呼ばないと、全員がプロキシのアドレスになります。
+- 回数はサーバごとにメモリで数えます。
+
+### 再起動後もセッションを残す
+
+セッションはメモリにあるので、再起動すると全員がログアウトします。データベースに置けば残ります。
+
+```onion
+val logins = new Sessions[String](Sessions::database(Db::pool("jdbc:h2:./app")))
+```
+
+- テーブル `onion_session` は、なければ作ります。期限切れのセッションは削除します。
+- ほかの `Db` の使い方と同じく、データベースのドライバを依存関係に加えてください。
+- `Sessions::database(db, User::doc())` は、テキストの代わりに record を保存します。
 
 ## TypeScript、React、Vue、Vite
 

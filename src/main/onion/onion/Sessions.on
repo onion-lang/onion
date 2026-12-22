@@ -1,6 +1,7 @@
 module onion
 
 import {
+  java.util.Map
   java.security.SecureRandom
   java.util.Base64
   java.util.concurrent.ConcurrentHashMap
@@ -27,7 +28,8 @@ import {
  * `secure(true)` where the proxy does not.
  *
  * A session lasts two weeks from its last use. Sessions are kept in memory, so a restart signs
- * everyone out; pass a `Sessions.Store` of your own to keep them in a database.
+ * everyone out. `new Sessions[String](Sessions::database(db))` keeps them in a database, and a
+ * `Sessions.Store` of your own anywhere else.
  *
  * `T` is what a session holds: something that says who the user is.
  */
@@ -66,6 +68,24 @@ public:
 
   /** What a store gives back. */
   record Entry[T](value: T, expiresAt: Long)
+
+  /**
+   * Keeps sessions in a database, in the table `onion_session`, which is made when it is not
+   * there. A session holds a text of up to 4000 characters, such as a user's name or id.
+   *
+   *   val logins = new Sessions[String](Sessions::database(Db::pool("jdbc:h2:./app")))
+   *
+   * Give it a pool: requests are answered on several threads. Two apps in one database need
+   * two tables, which `database(db, shape, table)` names.
+   */
+  static def database(db: Db.Session): Store[String] = new TextStore(db, "onion_session")
+
+  /** The same for a record, kept as JSON. A session its shape cannot read any more has ended. */
+  static def database[V](db: Db.Session, shape: Shape[V]): Store[V] = database(db, shape, "onion_session")
+
+  /** The same in a table of another name. */
+  static def database[V](db: Db.Session, shape: Shape[V], table: String): Store[V] =
+    new ShapeStore[V](new TextStore(db, table), shape)
 
   /** How long an unused session lasts, in seconds; two weeks unless set. */
   def lifetimeSeconds(seconds: Long): Sessions[T] {
@@ -145,6 +165,71 @@ private:
   def cookie(request: Server.Request, token: String, seconds: Long): Server.Cookie {
     val scheme: String? = request.header("X-Forwarded-Proto")
     return Server::cookie(label, token).maxAgeSeconds(seconds).secure(always || "https" == scheme)
+  }
+
+  internal final class TextStore conforms Store[String] {
+    val db: Db.Session
+    val table: String
+    volatile var swept: Long = 0L
+
+    internal def this(db: Db.Session, table: String) {
+      if !table.matches("[A-Za-z_][A-Za-z0-9_]*") {
+        throw new IllegalArgumentException("Sessions::database: not a table name: '" + table + "'")
+      }
+      this.db = db
+      this.table = table
+      db.update("create table if not exists " + table +
+        " (id varchar(64) primary key, held varchar(4000) not null, expires_at bigint not null)")
+    }
+
+  public:
+    def save(key: String, value: String, expiresAt: Long): void {
+      if value.length() > 4000 {
+        throw new IllegalArgumentException("Sessions::database: a session holds up to 4000 characters, got " + value.length())
+      }
+      val now = System::currentTimeMillis()
+      if now - swept > 600000L {
+        swept = now
+        db.update("delete from " + table + " where expires_at <= ?", now)
+      }
+      db.update("insert into " + table + " (id, held, expires_at) values (?, ?, ?)", key, value, expiresAt)
+    }
+
+    def find(key: String): Entry[String]? {
+      val row: Map[String, Object]? = db.queryOne("select held, expires_at from " + table + " where id = ?", key)
+      if row == null { return null }
+      return new Entry[String](row!!.get("held").toString(), (row!!.get("expires_at") as Number).longValue())
+    }
+
+    def extend(key: String, expiresAt: Long): void {
+      db.update("update " + table + " set expires_at = ? where id = ?", expiresAt, key)
+    }
+
+    def remove(key: String): void { db.update("delete from " + table + " where id = ?", key) }
+  }
+
+  internal final class ShapeStore[V] conforms Store[V] {
+    val texts: TextStore
+    val shape: Shape[V]
+
+    internal def this(texts: TextStore, shape: Shape[V]) {
+      this.texts = texts
+      this.shape = shape
+    }
+
+  public:
+    def save(key: String, value: V, expiresAt: Long): void { texts.save(key, shape.print(value), expiresAt) }
+
+    def find(key: String): Entry[V]? {
+      val entry = texts.find(key)
+      if entry == null { return null }
+      val read = shape.parse(entry.value())
+      return if read.isOk() { new Entry[V](read.get(), entry.expiresAt()) } else { null }
+    }
+
+    def extend(key: String, expiresAt: Long): void { texts.extend(key, expiresAt) }
+
+    def remove(key: String): void { texts.remove(key) }
   }
 
   internal final class MemoryStore[T] conforms Store[T] {

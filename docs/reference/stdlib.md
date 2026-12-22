@@ -978,7 +978,7 @@ ys.add(8)                           // ys is [2, 4, 6, 8]; xs is unchanged
 ```
 
 - **Factories are the exception.** `Colls::listOf`, `Colls::setOf`, `Colls::mapOf`,
-  `Colls::emptyList`, `Colls::range` and Java's `List::of` or `Set::of` return an unmodifiable collection.
+  `Colls::emptyList`, `Colls::range` and Java's own immutable factories return an unmodifiable collection.
 - **For a read-only result,** wrap it: `java.util.Collections::unmodifiableList(xs.take(2))`.
 
 `exists`, `forAll` and `foldl` are the same for every receiver. `fold` is a `List` method:

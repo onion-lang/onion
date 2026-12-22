@@ -242,9 +242,13 @@ public:
 
   def isKnownNonNull(name: String): Boolean {
     val b = frame.lookupBinding(name)
-    if b == null { return false }
-    // A branch that a null check or a type test guards (RFC #3612).
-    return b.knownNonNull() || flow.containsKey(name) || !b.isMutable() && stable.containsKey(name)
+    return b != null && b.knownNonNull()
+  }
+
+  /** Whether a null check or a type test guards this place, so the local is not null here (RFC #3612). */
+  def isCheckedNonNull(name: String): Boolean {
+    val b = frame.lookupBinding(name)
+    return b != null && (flow.containsKey(name) || !b.isMutable() && stable.containsKey(name))
   }
 
   def markElementsNonNull(name: String): void {

@@ -2001,7 +2001,7 @@ ys.add(8)                           // ys は [2, 4, 6, 8]。xs は変わりま�
 ```
 
 - **ファクトリは例外です。** `Colls::listOf`、`Colls::setOf`、`Colls::mapOf`、`Colls::emptyList`、
-  `Colls::range` と、Java の `List::of` や `Set::of` は、変更不可のコレクションを返します。
+  `Colls::range` と、Java の不変コレクションのファクトリは、変更不可のコレクションを返します。
 - **読み取り専用の結果がほしいとき**は包みます: `java.util.Collections::unmodifiableList(xs.take(2))`。
 
 `exists`、`forAll`、`foldl` はどのレシーバでも同じです。`fold` は `List` のメソッドです。

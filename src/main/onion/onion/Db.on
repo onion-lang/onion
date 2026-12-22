@@ -1,12 +1,15 @@
 module onion
 
 import {
+  java.sql.Clob
   java.sql.Connection
   java.sql.Driver
   java.sql.DriverManager
   java.sql.PreparedStatement
   java.sql.ResultSet
   java.sql.SQLException
+  java.sql.Statement
+  java.util.ArrayDeque
   java.util.ArrayList
   java.util.Collection
   java.util.LinkedHashMap
@@ -14,6 +17,8 @@ import {
   java.util.Map
   java.util.Properties
   java.util.ServiceLoader
+  java.util.concurrent.Semaphore
+  java.util.concurrent.TimeUnit
 }
 
 /**
@@ -41,6 +46,21 @@ public:
     def run(conn: Conn): void
   }
 
+  /**
+   * What code that only runs statements needs. A `Conn` and a `Pool` both conform to it, so
+   * a class that takes a `Db.Session` works with either.
+   */
+  interface Session {
+    def query(sql: String, params: Object? ...): List[Map[String, Object]]
+    def queryAs[T](into: Class[T], sql: String, params: Object? ...): List[T]
+    def queryOne(sql: String, params: Object? ...): Map[String, Object]
+    def queryOneAs[T](into: Class[T], sql: String, params: Object? ...): T?
+    def queryValue(sql: String, params: Object? ...): Object
+    def update(sql: String, params: Object? ...): Int
+    def insert(sql: String, params: Object? ...): Long
+    def transaction(work: Work?): void
+  }
+
   // ========== Connecting ==========
 
   static def connect(url: String?): Conn = connect(url, null, null)
@@ -59,13 +79,30 @@ public:
     }
   }
 
+  /** A pool of at most ten connections, for code that runs on several threads. */
+  static def pool(url: String?): Pool = pool(url, null, null, 10)
+
+  static def pool(url: String?, user: String?, password: String?): Pool = pool(url, user, password, 10)
+
+  /**
+   * A pool of at most `size` connections. One is opened now, so a wrong URL or password
+   * fails here and not on the first request; the others are opened when they are needed.
+   */
+  static def pool(url: String?, user: String?, password: String?, size: Int): Pool {
+    if size < 1 { throw new IllegalArgumentException("Db: a pool needs at least 1 connection, got " + size) }
+    val first = connect(url, user, password)
+    return new Pool(first, () -> connect(url, user, password), size)
+  }
+
   // ========== Connection ==========
 
   /** One open database connection. Not safe to share between threads. */
-  final class Conn conforms AutoCloseable {
+  final class Conn conforms Session, AutoCloseable {
     val connection: Connection
     val url: String
     var transactionDepth: Int = 0
+    /** When a pool last got this connection back. */
+    internal var returnedAt: Long = 0L
 
     internal def this(connection: Connection, url: String) {
       this.connection = connection
@@ -75,7 +112,8 @@ public:
   public:
     /**
      * Runs a query and returns every row as a Map from column label to value, in the
-     * order the columns were selected.
+     * order the columns were selected. A column is found by name in any case: a database
+     * that reports `ID` for `select id` still answers `row["id"]`.
      *
      * @param params bound in order to the `?` placeholders.
      */
@@ -85,6 +123,29 @@ public:
       } catch e: SQLException {
         throw failure("query", sql, e)
       }
+    }
+
+    /**
+     * Runs a query and returns every row as a record: each component is read from the column
+     * of the same name, ignoring case and `_` (`createdAt` reads `created_at`).
+     *
+     * A component without a column, a NULL for a component that is not `T?`, and a value that
+     * does not fit the component's type are errors. Columns no component names are ignored.
+     */
+    def queryAs[T](into: Class[T], sql: String, params: Object? ...): List[T] {
+      val rows = query(sql, params)
+      if rows.isEmpty() { return new ArrayList[T]() }
+      val reader = new RowReader(into as Class[Object], rows[0], sql)
+      val out = new ArrayList[T]()
+      foreach row in rows { out.add(reader.read(row) as T) }
+      return out
+    }
+
+    /** The first row as a record, or null when there are none. */
+    def queryOneAs[T](into: Class[T], sql: String, params: Object? ...): T? {
+      val rows = query(sql, params)
+      if rows.isEmpty() { return null }
+      return new RowReader(into as Class[Object], rows[0], sql).read(rows[0]) as T
     }
 
     /** The first row, or null when there are none. */
@@ -110,6 +171,27 @@ public:
         return statement.executeUpdate()
       } catch e: SQLException {
         throw failure("update", sql, e)
+      }
+    }
+
+    /**
+     * Runs an INSERT of one row and returns the key the database generated for it.
+     *
+     * Fails when the database generated no key, or one that is not a number: use `update`
+     * for a table whose key the program supplies.
+     */
+    def insert(sql: String, params: Object? ...): Long {
+      try (val statement = prepare(sql, params, Statement::RETURN_GENERATED_KEYS)) {
+        statement.executeUpdate()
+        try (val keys = statement.getGeneratedKeys()) {
+          val key: Object? = if keys.next() { keys.getObject(keyColumn(keys)) } else { null }
+          if key is Number { return (key as Number).longValue() }
+          throw new IllegalStateException("Db: insert generated " +
+            (if key == null { "no key" } else { "the key " + key + ", which is not a number" }) +
+            "; use update when the program supplies the key: " + sql)
+        }
+      } catch e: SQLException {
+        throw failure("insert", sql, e)
       }
     }
 
@@ -169,6 +251,16 @@ public:
       }
     }
 
+    /** Whether a pool may lend this connection again. Asks the database only after a second unused. */
+    internal def isUsable(): Boolean {
+      try {
+        if System::currentTimeMillis() - returnedAt < 1000L { return !connection.isClosed() }
+        return connection.isValid(5)
+      } catch e: SQLException {
+        return false
+      }
+    }
+
     def isClosed(): Boolean {
       try {
         return connection.isClosed()
@@ -187,7 +279,17 @@ public:
     }
 
   private:
-    def prepare(sql: String, params: Object?[]?): PreparedStatement throws SQLException {
+    /** PostgreSQL returns the whole inserted row: the generated key is its auto-increment column. */
+    static def keyColumn(keys: ResultSet): Int throws SQLException {
+      val meta = keys.getMetaData()
+      for var i = 1; i <= meta.getColumnCount(); i++ { if meta.isAutoIncrement(i) { return i } }
+      return 1
+    }
+
+    def prepare(sql: String, params: Object?[]?): PreparedStatement throws SQLException =
+      prepare(sql, params, Statement::NO_GENERATED_KEYS)
+
+    def prepare(sql: String, params: Object?[]?, keys: Int): PreparedStatement throws SQLException {
       if params != null {
         for var i = 0; i < params.length; i++ {
           // A JDBC driver binds a whole collection to one `?`: `IN (?)` with
@@ -200,7 +302,7 @@ public:
           }
         }
       }
-      val statement = connection.prepareStatement(sql)
+      val statement = connection.prepareStatement(sql, keys)
       if params != null {
         for var i = 0; i < params.length; i++ { statement.setObject(i + 1, params[i]) }
       }
@@ -227,11 +329,259 @@ public:
       }
       val rows = new ArrayList[Map[String, Object]]()
       while results.next() {
-        val row = new LinkedHashMap[String, Object]()
+        val row = new Row()
         for var i = 0; i < labels.size(); i++ { row.put(labels[i], results.getObject(i + 1)) }
         rows.add(row)
       }
       return rows
+    }
+  }
+
+  // ========== Pool ==========
+
+  /**
+   * Several connections behind one object that any thread may use. Each call borrows a
+   * connection and gives it back; `transaction` keeps the same one for its whole body.
+   *
+   * With every connection in use, a call waits up to 30 seconds and then fails.
+   */
+  final class Pool conforms Session, AutoCloseable {
+    val opener: () -> Conn
+    val permits: Semaphore
+    val idle: ArrayDeque[Conn] = new ArrayDeque[Conn]()
+    val size: Int
+    volatile var closed: Boolean = false
+
+    internal def this(first: Conn, opener: () -> Conn, size: Int) {
+      this.opener = opener
+      this.size = size
+      this.permits = new Semaphore(size, true)
+      idle.push(first)
+    }
+
+    /** Null when nothing idle is left. */
+    def takeIdle(): Conn? {
+      synchronized (idle) { return idle.poll() }
+    }
+
+    def borrow(): Conn {
+      if closed { throw new IllegalStateException("Db: the pool is closed") }
+      try {
+        if !permits.tryAcquire(30L, TimeUnit::SECONDS) {
+          throw new IllegalStateException("Db: all " + size + " connections of the pool stayed in use for 30 seconds." +
+            " A body that calls the pool again needs a second connection: use the one it was given")
+        }
+      } catch e: InterruptedException {
+        Thread::currentThread().interrupt()
+        throw new RuntimeException("Db: interrupted while waiting for a connection", e)
+      }
+      try {
+        var conn = takeIdle()
+        while conn != null {
+          if conn.isUsable() { return conn }
+          conn.close()
+          conn = takeIdle()
+        }
+        return opener()
+      } catch e: Throwable {
+        permits.release()
+        throw e
+      }
+    }
+
+    def giveBack(conn: Conn): void {
+      conn.returnedAt = System::currentTimeMillis()
+      synchronized (idle) { if !closed { idle.push(conn) } }
+      if closed { conn.close() }
+      permits.release()
+    }
+
+  public:
+    /** Lends one connection to `body` and returns what it returns. */
+    def withConnection[T](body: Conn -> T): T {
+      val conn = borrow()
+      try {
+        return body(conn)
+      } finally {
+        giveBack(conn)
+      }
+    }
+
+    def query(sql: String, params: Object? ...): List[Map[String, Object]] = withConnection { c -> c.query(sql, params) }
+    def queryAs[T](into: Class[T], sql: String, params: Object? ...): List[T] = withConnection { c -> c.queryAs(into, sql, params) }
+    def queryOne(sql: String, params: Object? ...): Map[String, Object] = withConnection { c -> c.queryOne(sql, params) }
+    def queryOneAs[T](into: Class[T], sql: String, params: Object? ...): T? = withConnection { c -> c.queryOneAs(into, sql, params) }
+    def queryValue(sql: String, params: Object? ...): Object = withConnection { c -> c.queryValue(sql, params) }
+    def update(sql: String, params: Object? ...): Int = withConnection { c -> c.update(sql, params) }
+    def insert(sql: String, params: Object? ...): Long = withConnection { c -> c.insert(sql, params) }
+
+    /** Runs the body in a transaction on one connection. Use the connection it is given, not the pool. */
+    def transaction(work: Work?): void {
+      val conn = borrow()
+      try {
+        conn.transaction(work)
+      } finally {
+        giveBack(conn)
+      }
+    }
+
+    def isClosed(): Boolean = closed
+
+    /** Closes the idle connections now, and each borrowed one when it comes back. Idempotent. */
+    def close(): void {
+      closed = true
+      var conn = takeIdle()
+      while conn != null {
+        conn.close()
+        conn = takeIdle()
+      }
+    }
+  }
+
+  // ========== Rows ==========
+
+  /** A row: its keys are the column labels as the database spells them, found in any case. */
+  internal final class Row extends LinkedHashMap[String, Object] {
+    val labels: Map[String, String] = new java.util.HashMap[String, String]()
+
+    /** The label `key` stands for: itself when a column is spelled so, else one that differs in case. */
+    def labelOf(key: Object?): Object? {
+      if key is String && !super.containsKey(key) {
+        val label = labels.get((key as String).toLowerCase(java.util.Locale::ROOT))
+        if label != null { return label }
+      }
+      return key
+    }
+
+  public:
+    def this { }
+
+    override def put(key: String, value: Object): Object {
+      labels.putIfAbsent(key.toLowerCase(java.util.Locale::ROOT), key)
+      return super.put(key, value)
+    }
+
+    override def get(key: Object): Object = super.get(labelOf(key) as Object)
+
+    override def getOrDefault(key: Object, other: Object): Object =
+      if containsKey(key) { get(key) } else { other }
+
+    override def containsKey(key: Object): Boolean = super.containsKey(labelOf(key) as Object)
+  }
+
+  /** Builds records of one class from the rows of one query. */
+  internal final class RowReader {
+    val into: Class[Object]
+    val names: String[]
+    val nullable: java.util.Set[String]
+    val columns: String[]
+    val constructor: java.lang.reflect.Constructor[Object]
+    val sql: String
+
+    static def plain(name: String): String = name.replace("_", "").toLowerCase(java.util.Locale::ROOT)
+
+  public:
+    def this(into: Class[Object], sample: Map[String, Object], sql: String) {
+      val marker: OnionRecordMarker? = into.getAnnotation(OnionRecordMarker::class)
+      if marker == null { throw new IllegalArgumentException("Db: queryAs needs a record, and " + into.getSimpleName() + " is not one") }
+      this.into = into
+      this.sql = sql
+      names = marker.`value`()
+      nullable = new java.util.HashSet[String](java.util.Arrays::asList(marker.nullable()))
+      columns = new String[names.length]
+      for var i = 0; i < names.length; i++ {
+        var found: String? = null
+        foreach label in sample.keySet() {
+          if plain(label) == plain(names[i]) {
+            if found != null {
+              throw new IllegalStateException("Db: the columns \"" + found + "\" and \"" + label + "\" both match " +
+                into.getSimpleName() + "." + names[i] + "; select one of them: " + sql)
+            }
+            found = label
+          }
+        }
+        if found == null {
+          throw new IllegalStateException("Db: no column for " + into.getSimpleName() + "." + names[i] +
+            "; the query returned " + sample.keySet() + ": " + sql)
+        }
+        columns[i] = found!!
+      }
+      var made: java.lang.reflect.Constructor[Object]? = null
+      foreach c in into.getDeclaredConstructors() {
+        if c.getParameterCount() == names.length { made = c as java.lang.reflect.Constructor[Object] }
+      }
+      constructor = made as java.lang.reflect.Constructor[Object]
+      constructor.setAccessible(true)
+    }
+
+    def read(row: Map[String, Object]): Object {
+      val types = constructor.getParameterTypes()
+      val args = new Object[names.length]
+      for var i = 0; i < names.length; i++ {
+        val value: Object? = row.get(columns[i])
+        if value == null {
+          if !nullable.contains(names[i]) {
+            throw new IllegalStateException("Db: column \"" + columns[i] + "\" is NULL, but " + into.getSimpleName() + "." +
+              names[i] + " is not nullable; declare it with ?: " + sql)
+          }
+        } else {
+          val converted = convert(value as Object, types[i])
+          if converted == null {
+            throw new IllegalStateException("Db: column \"" + columns[i] + "\" holds " + value + " (" +
+              (value as Object).getClass().getSimpleName() + "), which does not fit " + into.getSimpleName() + "." + names[i] +
+              ": " + typeName(types[i]) + ": " + sql)
+          }
+          args[i] = converted as Object
+        }
+      }
+      try {
+        return constructor.newInstance(args)
+      } catch e: java.lang.reflect.InvocationTargetException {
+        throw e.getCause()
+      }
+    }
+
+    /** A type as Onion spells it: `Int` for both `int` and `Integer`. */
+    static def typeName(t: Class[?]): String {
+      val name = t.getSimpleName()
+      if name == "Integer" { return "Int" }
+      return name.substring(0, 1).toUpperCase(java.util.Locale::ROOT) + name.substring(1)
+    }
+
+    /** `value` as `target`, or null when that would lose something. */
+    static def convert(value: Object, target: Class[?]): Object? {
+      if target.isInstance(value) { return value }
+      val name = target.getName()
+      if value is Number { return number(new java.math.BigDecimal(value.toString()), name) }
+      if value is Boolean && name == "boolean" { return value }
+      if value is Clob && target == String::class { return (value as Clob).getSubString(1L, (value as Clob).length() as Int) }
+      if value is java.sql.Timestamp && name == "java.time.LocalDateTime" { return (value as java.sql.Timestamp).toLocalDateTime() }
+      if value is java.sql.Timestamp && name == "java.time.Instant" { return (value as java.sql.Timestamp).toInstant() }
+      if value is java.sql.Date && name == "java.time.LocalDate" { return (value as java.sql.Date).toLocalDate() }
+      if value is String && target.isEnum() {
+        foreach c in target.getEnumConstants() { if (c as java.lang.Enum).name() == value { return c } }
+      }
+      return null
+    }
+
+    static def number(n: java.math.BigDecimal, target: String): Object? {
+      try {
+        if target == "int" || target == "java.lang.Integer" { return n.intValueExact() }
+        if target == "long" || target == "java.lang.Long" { return n.longValueExact() }
+        if target == "short" || target == "java.lang.Short" { return n.shortValueExact() }
+        if target == "byte" || target == "java.lang.Byte" { return n.byteValueExact() }
+        if target == "java.math.BigDecimal" { return n }
+        if target == "double" || target == "java.lang.Double" { return n.doubleValue() }
+        if target == "float" || target == "java.lang.Float" { return n.floatValue() }
+        // SQLite has no Boolean: it stores 0 and 1.
+        if target == "boolean" || target == "java.lang.Boolean" {
+          if n.signum() == 0 { return false }
+          if n.compareTo(java.math.BigDecimal::ONE) == 0 { return true }
+        }
+      } catch e: ArithmeticException {
+        return null
+      }
+      return null
     }
   }
 
@@ -245,24 +595,40 @@ private:
    * a project's `[dependencies]` is loaded by Onion's own classpath loader, not the one
    * that loaded this class, so DriverManager reports "No suitable driver" for a driver
    * that is demonstrably present — the exact case this class exists to serve. The
-   * fallback asks the context classloader directly.
+   * fallback asks the context classloader, then the loader of each class that is calling: a
+   * `Future` or a server handler runs on a thread whose context loader knows no dependency.
+   *
+   * A driver that accepts the URL and then refuses (a wrong password) gives the reason.
    */
   static def open(url: String, properties: Properties): Connection throws SQLException {
     try {
       return DriverManager::getConnection(url, properties)
     } catch first: SQLException {
-      val loader = Thread::currentThread().getContextClassLoader()
-      if loader == null { throw first }
-      foreach driver: Driver in ServiceLoader::load(Driver::class, loader) {
-        try {
-          if !driver.acceptsURL(url) { continue }
-          val connection = driver.connect(url, properties)
-          if connection != null { return connection }
-        } catch e: SQLException {
-          // Try the next driver; report the original failure if none work.
+      var reason = first
+      foreach loader: ClassLoader in callerLoaders() {
+        foreach driver: Driver in ServiceLoader::load(Driver::class, loader) {
+          try {
+            if !driver.acceptsURL(url) { continue }
+            val connection = driver.connect(url, properties)
+            if connection != null { return connection }
+          } catch e: SQLException {
+            reason = e
+          }
         }
+        if reason !== first { throw reason }
       }
-      throw first
+      throw reason
     }
+  }
+
+  static def callerLoaders(): java.util.Set[ClassLoader] {
+    val loaders = new java.util.LinkedHashSet[ClassLoader]()
+    val context: ClassLoader? = Thread::currentThread().getContextClassLoader()
+    if context != null { loaders.add(context as ClassLoader) }
+    StackWalker::getInstance(StackWalker.Option::RETAIN_CLASS_REFERENCE).forEach { frame ->
+      val loader: ClassLoader? = frame.getDeclaringClass().getClassLoader()
+      if loader != null { loaders.add(loader as ClassLoader) }
+    }
+    return loaders
   }
 }

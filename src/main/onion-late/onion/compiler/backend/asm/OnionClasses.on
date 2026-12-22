@@ -240,6 +240,12 @@ public:
       val components = CodegenGlue::recordNames(classDef)
       for var i: Int = 0; i < components.length; i++ { names.visit(null, components[i]) }
       names.visitEnd()
+      val nullables = CodegenGlue::recordNullables(classDef)
+      if !nullables.isEmpty() {
+        val nullable = annotation.visitArray("nullable")
+        foreach name: String in nullables { nullable.visit(null, name) }
+        nullable.visitEnd()
+      }
       annotation.visitEnd()
     }
 

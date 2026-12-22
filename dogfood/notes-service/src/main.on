@@ -1,0 +1,16 @@
+import {
+  notes.api.*
+  notes.store.*
+  onion.Db
+  onion.Server
+}
+
+/** $ onion run -- --port 8080 --url jdbc:h2:./notes */
+def main(port: Int = 8080, url: String = "jdbc:h2:mem:notes;DB_CLOSE_DELAY=-1"): void {
+  val store = new DbNoteStore(Db::pool(url))
+  store.createTable()
+  val api = new Api(store)
+  val server = Server::start(port).handleAll { request -> api.handle(request) }
+  println("notes-service on http://localhost:#{server.port()}/notes")
+  server.await()
+}

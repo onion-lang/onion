@@ -109,10 +109,19 @@ onion.Http$HttpFailure#*=pure
 # embedded file database would really be read/write, but the table's granularity is
 # per-type, and over-reporting a boundary is safer than under-reporting one.
 onion.Db#connect=net
+onion.Db#pool=net
 onion.Db$Work#*=pure
+onion.Db$Row#*=pure
+onion.Db$RowReader#*=pure
+onion.Db$Session#*=net
+onion.Db$Pool#*=net
+onion.Db$Pool#isClosed=pure
 onion.Db$Conn#query=net
 onion.Db$Conn#queryOne=net
 onion.Db$Conn#queryValue=net
+onion.Db$Conn#queryAs=net
+onion.Db$Conn#queryOneAs=net
+onion.Db$Conn#insert=net
 onion.Db$Conn#update=net
 onion.Db$Conn#transaction=net
 onion.Db$Conn#close=net

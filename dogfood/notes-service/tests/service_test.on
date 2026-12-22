@@ -1,0 +1,64 @@
+import {
+  onion.test.FunSuite
+  notes.api.*
+  notes.store.*
+  notes.model.*
+  onion.Db
+  onion.Server
+}
+
+class ServiceSuite extends FunSuite {
+  val db: Db.Pool = Db::pool("jdbc:h2:mem:service;DB_CLOSE_DELAY=-1")
+  val store: DbNoteStore = new DbNoteStore(db)
+  val server: Server.Instance = Server::start("localhost", 0)
+  val base: String = "http://localhost:#{server.port()}/notes"
+
+  def call(method: String, path: String, body: String = ""): Http.Response =
+    Http::request(method, base + path).body(body).sendOrThrow()
+
+public:
+  override def beforeAll(): void {
+    store.createTable()
+    val api = new Api(store)
+    server.handleAll { request -> api.handle(request) }
+  }
+
+  override def beforeEach(): void { db.update("truncate table note restart identity") }
+
+  override def afterAll(): void {
+    server.stop()
+    db.close()
+  }
+
+  def this {
+    test("creates, finishes and deletes a note") {
+      val made = call("POST", "", "{\"title\":\"buy milk\"}")
+      assertEquals(made.status(), 201)
+      assertEquals(Note::doc().parse(made.body()).get(), new Note(1L, "buy milk", null, false))
+      assertEquals(Note::doc().parse(call("POST", "/1/done").body()).get().done(), true)
+      assertEquals(call("DELETE", "/1").status(), 204)
+      assertEquals(call("GET", "/1").status(), 404)
+      assertEquals(call("GET", "").body(), "[]")
+    }
+
+    test("says what is wrong with a bad draft") {
+      val refused = call("POST", "", "{\"body\":\"no title\"}")
+      assertEquals(refused.status(), 400)
+      assert(refused.body().contains("title"), refused.body())
+      assertEquals(call("GET", "").body(), "[]")
+    }
+
+    test("serves many clients at once") {
+      val calls = (1..60).map { i -> Future::async { call("POST", "", "{\"title\":\"note #{i}\"}").status() } }
+      foreach c in calls { assertEquals(c.await(), 201) }
+      assertEquals(store.all().map { n -> n.id() }.distinct().size, 60)
+    }
+
+    test("keeps what a client wrote as data") {
+      store.add(new Draft("'); drop table note; --", "\"quoted\""))
+      assertEquals(store.all()[0].title(), "'); drop table note; --")
+    }
+  }
+}
+
+new ServiceSuite().run()

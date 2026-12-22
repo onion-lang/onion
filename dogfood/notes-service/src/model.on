@@ -1,0 +1,19 @@
+module notes.model
+
+record Note(id: Long, title: String, body: String?, done: Boolean) {
+  shape doc = json
+}
+
+/** What a client sends to create a note. */
+record Draft(title: String, body: String?) {
+  shape doc = json
+}
+
+interface NoteStore {
+  def all(): List[Note]
+  def find(id: Long): Note?
+  def add(draft: Draft): Note
+  /** Whether there was such a note. */
+  def finish(id: Long): Boolean
+  def remove(id: Long): Boolean
+}

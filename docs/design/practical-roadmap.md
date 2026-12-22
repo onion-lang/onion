@@ -31,13 +31,13 @@ Measured on 2026-12-22 on a 4-core machine with JDK 21, at `3eb7471`.
 
 ### 2. A service on a database, without surprises
 
-- [ ] A row is read by column name in any case. H2 and Oracle report `ID` for `id`, so `row["id"]`
+- [x] A row is read by column name in any case. H2 and Oracle report `ID` for `id`, so `row["id"]`
       was `null`.
-- [ ] `insert` returns the generated key.
-- [ ] A row becomes a record without writing the conversion by hand.
-- [ ] Requests handled in parallel can share a database: a connection pool.
-- [ ] `;` after a block (`if c { ... };`) is accepted, as in Java, Kotlin and JavaScript.
-- [ ] The service used for this survey joins `dogfood/`, so CI keeps it working.
+- [x] `insert` returns the generated key.
+- [x] A row becomes a record without writing the conversion by hand.
+- [x] Requests handled in parallel can share a database: a connection pool.
+- [x] `;` after a block (`if c { ... };`) is accepted, as in Java, Kotlin and JavaScript.
+- [x] The service used for this survey is `dogfood/notes-service`, so CI keeps it working.
 
 ### 3. An editor that knows the program
 

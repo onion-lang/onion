@@ -59,6 +59,16 @@ public:
     return names
   }
 
+  /** The components declared `T?`, in declaration order. */
+  static def recordNullables(owner: TypedAST.ClassDefinition): List[String] {
+    val out = new ArrayList[String]()
+    val components = owner.recordComponents()
+    if components.isPresent() {
+      foreach c: TypedAST.RecordComponent in components.get() { if c.valueType() is TypedAST.NullableType { out.add(c.name()) } }
+    }
+    return out
+  }
+
   static def recordTypes(owner: TypedAST.ClassDefinition): TypedAST.Type[] {
     val components = owner.recordComponents()
     if !components.isPresent() { return new TypedAST.Type[0] }

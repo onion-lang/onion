@@ -240,6 +240,136 @@ public:
 """, "DbBadUrl.on")
       assertSuccess("rejected", result)
     }
+
+    test("reads a column by name in any case") {
+      val result = runScript("""
+class Test {
+public:
+  static def main(args: String[]): String {
+    val db = Db::connect("jdbc:h2:mem:anycase;DB_CLOSE_DELAY=-1")
+    db.update("CREATE TABLE users (id IDENTITY PRIMARY KEY, name VARCHAR(20), age INT, created_at DATE)")
+    db.update("INSERT INTO users(name) VALUES ('ada')")
+    val r = db.query("SELECT id, name FROM users")[0]
+    return "" + r["name"] + r["NAME"] + r["Name"] + r.containsKey("name") + r["zip"] + r
+  }
+}
+""", "Db_anycase.on")
+      assertSuccess("adaadaadatruenull{ID=1, NAME=ada}", result)
+    }
+
+    test("insert returns the generated key") {
+      val result = runScript("""
+class Test {
+public:
+  static def main(args: String[]): String {
+    val db = Db::connect("jdbc:h2:mem:genkey;DB_CLOSE_DELAY=-1")
+    db.update("CREATE TABLE users (id IDENTITY PRIMARY KEY, name VARCHAR(20), age INT, created_at DATE)")
+    val a = db.insert("INSERT INTO users(name) VALUES (?)", "ada")
+    val b = db.insert("INSERT INTO users(name) VALUES (?)", "grace")
+    try {
+      db.insert("UPDATE users SET name = 'x' WHERE id = 99")
+      return "no error"
+    } catch e: IllegalStateException {
+      return a + "," + b + "," + e.getMessage().contains("no key")
+    }
+  }
+}
+""", "Db_genkey.on")
+      assertSuccess("1,2,true", result)
+    }
+
+    test("reads rows as records, matching created_at to createdAt") {
+      val result = runScript("""
+record User(id: Long, name: String, age: Int?, createdAt: java.time.LocalDate?)
+class Test {
+public:
+  static def main(args: String[]): String {
+    val db = Db::connect("jdbc:h2:mem:asrecord;DB_CLOSE_DELAY=-1")
+    db.update("CREATE TABLE users (id IDENTITY PRIMARY KEY, name VARCHAR(20), age INT, created_at DATE)")
+    db.update("INSERT INTO users(name, age, created_at) VALUES ('ada', 36, '2020-01-02')")
+    db.update("INSERT INTO users(name) VALUES ('grace')")
+    val all = db.queryAs(User::class, "SELECT * FROM users ORDER BY id")
+    val none = db.queryOneAs(User::class, "SELECT * FROM users WHERE id = ?", 9)
+    return "" + all + none
+  }
+}
+""", "Db_asrecord.on")
+      assertSuccess("[User(id=1, name=ada, age=36, createdAt=2020-01-02), User(id=2, name=grace, age=null, createdAt=null)]null", result)
+    }
+
+    test("refuses a row that does not fit the record") {
+      val result = runScript("""
+record User(id: Long, name: String, age: Int?, createdAt: java.time.LocalDate?)
+def refused(db: Db.Conn, sql: String, why: String): String {
+  try {
+    return db.queryAs(User::class, sql).toString()
+  } catch e: IllegalStateException {
+    return if e.getMessage().contains(why) { "ok" } else { e.getMessage() }
+  }
+}
+class Test {
+public:
+  static def main(args: String[]): String {
+    val db = Db::connect("jdbc:h2:mem:misfit;DB_CLOSE_DELAY=-1")
+    db.update("CREATE TABLE users (id IDENTITY PRIMARY KEY, name VARCHAR(20), age INT, created_at DATE)")
+    db.update("INSERT INTO users(name) VALUES (NULL)")
+    return refused(db, "SELECT * FROM users", ".name is not nullable") +
+      refused(db, "SELECT id, name, age FROM users", "no column for User.createdAt") +
+      refused(db, "SELECT 'x' AS id, 'n' AS name, 1 AS age, NULL AS created_at", "does not fit User.id: Long") +
+      refused(db, "SELECT 1 AS id, 'n' AS name, 3000000000 AS age, NULL AS created_at", "does not fit User.age: Int")
+  }
+}
+""", "Db_misfit.on")
+      assertSuccess("okokokok", result)
+    }
+
+    test("a pool serves many threads and keeps a transaction on one connection") {
+      val result = runScript("""
+class Test {
+public:
+  static def main(args: String[]): String {
+    val db = Db::connect("jdbc:h2:mem:pool;DB_CLOSE_DELAY=-1")
+    db.update("CREATE TABLE users (id IDENTITY PRIMARY KEY, name VARCHAR(20), age INT, created_at DATE)")
+    val pool = Db::pool("jdbc:h2:mem:pool;DB_CLOSE_DELAY=-1", null, null, 3)
+    val jobs = (1..40).map { i -> Future::async { pool.insert("INSERT INTO users(name) VALUES (?)", "n" + i) } }
+    foreach job in jobs { job.await() }
+    try {
+      pool.transaction { c -> c.update("DELETE FROM users")
+        throw new RuntimeException("boom") }
+    } catch e: RuntimeException { }
+    val session: Db.Session = pool
+    val count = session.queryValue("SELECT COUNT(*) FROM users")
+    val name = pool.withConnection { c -> c.queryOne("SELECT name FROM users WHERE name = 'n7'")["name"] }
+    pool.close()
+    try {
+      pool.query("SELECT 1")
+      return "still open"
+    } catch e: IllegalStateException {
+      return count + "," + name + ",closed"
+    }
+  }
+}
+""", "Db_pool.on")
+      assertSuccess("40,n7,closed", result)
+    }
+
+    test("says why a database refused the connection") {
+      val result = runScript("""
+class Test {
+public:
+  static def main(args: String[]): String {
+    Db::connect("jdbc:h2:mem:locked;DB_CLOSE_DELAY=-1", "ada", "secret")
+    try {
+      Db::connect("jdbc:h2:mem:locked;DB_CLOSE_DELAY=-1", "ada", "wrong")
+      return "accepted"
+    } catch e: RuntimeException {
+      return if e.getMessage().contains("No suitable driver") { e.getMessage() } else { "refused" }
+    }
+  }
+}
+""", "DbWrongPassword.on")
+      assertSuccess("refused", result)
+    }
   }
 }
 

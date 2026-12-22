@@ -199,6 +199,7 @@ public:
     val tops = new ArrayList[AST.Toplevel]()
     while kind(1) != K::EOF {
       tops.add(topLevel())
+      semicolonAfterBlock()
       takeHoistedTypes(tops)
     }
     if tops.isEmpty() { throw fail() } // at least one top-level element
@@ -943,6 +944,7 @@ private:
       var failed: Boolean = false
       try {
         tops.add(topLevel())
+        semicolonAfterBlock()
         takeHoistedTypes(tops)
       } catch e: OnionParser.Fail {
         failed = true
@@ -1237,6 +1239,11 @@ private:
     return new AST.BlockExpression(p(t), elements, leaveAssignScope())
   }
 
+  /** A `;` right after the `}` that ended a statement or a declaration means nothing: `if c { ... };`. */
+  def semicolonAfterBlock(): void {
+    if pos > 0 && rawAt(pos - 1).kind == K::RBRACE { accept(K::SEMI) }
+  }
+
   def blockElementFollows(): Boolean {
     val k = kind(1)
     return k != K::RBRACE && k != K::EOF && k != K::K_CASE && k != K::K_ELSE
@@ -1253,6 +1260,7 @@ private:
     }
     while blockElementFollows() {
       elements.add(blockElement())
+      semicolonAfterBlock()
       eols()
     }
     return elements

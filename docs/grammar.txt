@@ -6,7 +6,7 @@ block_comment        ::= '/*' ... '*/'
 line_comment         ::= '//' ... EOL
 shell_comment        ::= '#!' ... EOL
 
-compile_unit         ::= module_decl? import_decl? top_level+ EOF
+compile_unit         ::= module_decl? import_decl? (top_level [';'])+ EOF   (* the ';' only right after a '}' *)
 top_level            ::= block_element
                        | modifiers? (class_decl | interface_decl | record_decl | annotation_decl | function_decl | global_var_decl)
 
@@ -98,7 +98,7 @@ throw_expr            ::= 'throw' term eos
 break_expr            ::= 'break' eos
 continue_expr         ::= 'continue' eos
 expr_element          ::= term eos
-block_elements        ::= block_element+
+block_elements        ::= (block_element [';'])+   (* the ';' only right after a '}' *)
 
 term                  ::= assignable
 assignable            ::= logical_or [assign_op assignable]

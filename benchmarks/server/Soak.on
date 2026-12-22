@@ -2,6 +2,7 @@
  * Keeps a server busy for hours and watches what it holds: memory, threads and connections.
  *
  *   onion benchmarks/server/Soak.on --minutes 240 --out soak.csv
+ *   onion benchmarks/server/Soak.on --minutes 240 --out soak-tls.csv --tls    (needs openssl)
  *
  * Run it from the root of the checkout, on Linux. It starts Subject.on with a small heap and
  * plays well-behaved clients, WebSockets, silent ones and rude ones against it. Every answer
@@ -20,11 +21,15 @@ import {
   java.nio.charset.StandardCharsets
   java.nio.file.Path
   java.nio.file.StandardOpenOption
+  java.security.KeyStore
+  java.security.cert.CertificateFactory
   java.util.Arrays
   java.util.Random
   java.util.concurrent.ConcurrentLinkedQueue
   java.util.concurrent.TimeUnit
   java.util.concurrent.atomic.AtomicLong
+  javax.net.ssl.SSLContext
+  javax.net.ssl.TrustManagerFactory
   java.nio.file.Files as JFiles
 }
 
@@ -40,8 +45,8 @@ class Client conforms AutoCloseable {
   static def unexpected(what: String): WrongAnswer = new WrongAnswer(what)
 
 public:
-  def this(port: Int) {
-    this.socket = new Socket("127.0.0.1", port)
+  def this(port: Int, tls: SSLContext?) {
+    this.socket = if tls == null { new Socket("127.0.0.1", port) } else { tls.getSocketFactory().createSocket("127.0.0.1", port) }
     socket.setSoTimeout(60000)
     socket.setTcpNoDelay(true)
     this.in = new BufferedInputStream(socket.getInputStream(), 16384)
@@ -156,8 +161,9 @@ public:
   }
 }
 
-class Soak(port: Int, tally: Tally, file: Byte[]) {
+class Soak(port: Int, tls: SSLContext?, tally: Tally, file: Byte[]) {
   val port: Int = port
+  val tls: SSLContext? = tls
   val tally: Tally = tally
   val file: Byte[] = file
   val threads: List[Thread] = new java.util.ArrayList[Thread]()
@@ -203,7 +209,7 @@ class Soak(port: Int, tally: Tally, file: Byte[]) {
 
   /** Many requests on a connection, then a new one. */
   def steady(random: Random): void {
-    try (val client = new Client(port)) {
+    try (val client = new Client(port, tls)) {
       foreach i in 0..random.nextInt(300) {
         if !tally.running { return }
         ask(client, random)
@@ -214,7 +220,7 @@ class Soak(port: Int, tally: Tally, file: Byte[]) {
 
   /** Messages there and back, then a polite goodbye or none. */
   def chat(random: Random): void {
-    try (val client = new Client(port)) {
+    try (val client = new Client(port, tls)) {
       client.upgrade()
       foreach i in 0..random.nextInt(200) {
         if !tally.running { return }
@@ -235,16 +241,31 @@ class Soak(port: Int, tally: Tally, file: Byte[]) {
     }
   }
 
+  /** A few megabytes at a time, which the server must not keep. */
+  def upload(random: Random): void {
+    try (val client = new Client(port, tls)) {
+      val body = new Byte[1000000 + random.nextInt(2000000)]
+      random.nextBytes(body)
+      val sum = new java.util.zip.CRC32()
+      sum.update(body)
+      client.send("POST /upload HTTP/1.1\r\nHost: localhost\r\nContent-Length: " + body.length + "\r\n\r\n")
+      client.send(body)
+      expect("upload", client.reply(), 200, (body.length + " " + sum.getValue()).getBytes("UTF-8"))
+      tally.requests.incrementAndGet()
+    }
+    Thread::sleep(random.nextInt(1000) as Long)
+  }
+
   /** Opens a connection and says nothing. The server must end it by itself. */
   def silent(): void {
-    try (val client = new Client(port)) {
+    try (val client = new Client(port, tls)) {
       if client.raw().getInputStream().read() >= 0 { throw new WrongAnswer("an answer to nothing") }
     }
   }
 
   /** What clients do that are broken, hostile or gone. */
   def rude(random: Random): void {
-    try (val client = new Client(port)) {
+    try (val client = new Client(port, tls)) {
       val kind = random.nextInt(6)
       if kind == 0 { client.send("GET /hello HTTP/1.1\r\nHo") } // gone in the middle of the head
       else if kind == 1 { client.send("POST /echo HTTP/1.1\r\nHost: x\r\nContent-Length: 50000\r\n\r\nabc") }
@@ -292,6 +313,7 @@ public:
   def begin(): void {
     play("steady", 24, (random: Random) -> steady(random))
     play("chat", 16, (random: Random) -> chat(random))
+    play("upload", 4, (random: Random) -> upload(random))
     play("silent", 100, (random: Random) -> silent())
     play("rude", 6, (random: Random) -> rude(random))
   }
@@ -317,22 +339,45 @@ def held(pid: Long): Held {
 }
 
 /** Heap and other memory in use after a collection, in KiB. */
-def used(port: Int): List[Long] {
-  try (val client = new Client(port)) {
+def used(port: Int, tls: SSLContext?): List[Long] {
+  try (val client = new Client(port, tls)) {
     return new String(client.get("/state").body(), "UTF-8").split(" ").toList.map { n -> n.toLong() / 1024L }
   }
 }
 
+/** A certificate for this run only, and a context that trusts nothing else. */
+def certify(dir: Path): SSLContext {
+  Proc::run("openssl", "req", "-x509", "-newkey", "rsa:2048", "-nodes", "-days", "30", "-subj", "/CN=localhost",
+    "-keyout", dir.resolve("key.pem").toString(), "-out", dir.resolve("chain.pem").toString())
+  val trusted = KeyStore::getInstance(KeyStore::getDefaultType())
+  trusted.load(null, null)
+  try (val in = JFiles::newInputStream(dir.resolve("chain.pem"))) {
+    trusted.setCertificateEntry("server", CertificateFactory::getInstance("X.509").generateCertificate(in))
+  }
+  val trust = TrustManagerFactory::getInstance(TrustManagerFactory::getDefaultAlgorithm())
+  trust.init(trusted)
+  val context = SSLContext::getInstance("TLS")
+  context.init(null, trust.getTrustManagers(), null)
+  return context
+}
+
 def median(xs: List[Long]): Long = xs.sort()[xs.size / 2]
 
-def main(minutes: Int = 240, every: Int = 10, heap: String = "256m", out: String = "target/soak.csv"): void {
+def main(minutes: Int = 240, every: Int = 10, heap: String = "256m", out: String = "target/soak.csv", tls: Boolean = false): void {
   val dir = JFiles::createTempDirectory("onion-soak")
+  JFiles::createDirectory(dir.resolve("www"))
   val content = new Byte[100 * 1024]
   new Random(1L).nextBytes(content)
-  JFiles::write(dir.resolve("100k.bin"), content)
+  JFiles::write(dir.resolve("www/100k.bin"), content)
   val port = { val s = new ServerSocket(0); val free = s.getLocalPort(); s.close(); free }
   val log = dir.resolve("server.log")
-  val builder = new ProcessBuilder("onion", "benchmarks/server/Subject.on", "" + port, dir.toString())
+  val command = ["onion", "benchmarks/server/Subject.on", "" + port, dir.resolve("www").toString()]
+  var context: SSLContext? = null
+  if tls {
+    context = certify(dir)
+    command.addAll(["--chain", dir.resolve("chain.pem").toString(), "--key", dir.resolve("key.pem").toString()])
+  }
+  val builder = new ProcessBuilder(command)
   builder.environment().put("ONION_JAVA_OPTS", "-Xss16m -Xmx" + heap)
   builder.redirectErrorStream(true).redirectOutput(log.toFile())
   val process = builder.start()
@@ -348,11 +393,11 @@ def main(minutes: Int = 240, every: Int = 10, heap: String = "256m", out: String
   val csv = Path::of(out)
   if csv.toAbsolutePath().getParent() != null { JFiles::createDirectories(csv.toAbsolutePath().getParent()) }
   JFiles::writeString(csv, "time,seconds,rss_kib,heap_kib,nonheap_kib,threads,files,connections,requests,messages,rude,slowest_ms,failed\n")
-  used(port)
+  used(port, context)
   Thread::sleep(1000L)
   val before = held(pid)
   val tally = new Tally()
-  val soak = new Soak(port, tally, content)
+  val soak = new Soak(port, context, tally, content)
   val start = System::nanoTime()
   val heaps: List[Long] = []
   val residents: List[Long] = []
@@ -371,7 +416,7 @@ def main(minutes: Int = 240, every: Int = 10, heap: String = "256m", out: String
     while System::nanoTime() < until {
       Thread::sleep(every * 1000L)
       if !process.isAlive() { wrong.add("the server died"); break }
-      val memory = used(port)
+      val memory = used(port, context)
       val now = held(pid)
       note(now, memory)
       heaps.add(memory[0])
@@ -385,7 +430,7 @@ def main(minutes: Int = 240, every: Int = 10, heap: String = "256m", out: String
   if process.isAlive() {
     // Threads that idle live for a minute, and a silent client is cut off after half of one.
     Thread::sleep(100000L)
-    val memory = used(port)
+    val memory = used(port, context)
     after = held(pid)
     note(after, memory)
     if after.threads() > before.threads() + 5L { wrong.add("threads left over") }
@@ -396,7 +441,11 @@ def main(minutes: Int = 240, every: Int = 10, heap: String = "256m", out: String
     val early = median(heaps[quarter..<(2 * quarter)])
     val late = median(heaps[(3 * quarter)..<heaps.size])
     println("heap after a collection: #{early / 1024L} MiB in the second quarter, #{late / 1024L} MiB in the last")
-    println("resident: #{median(residents[quarter..<(2 * quarter)]) / 1024L} MiB, then #{median(residents[(3 * quarter)..<residents.size]) / 1024L} MiB")
+    val residentEarly = median(residents[quarter..<(2 * quarter)])
+    val residentLate = median(residents[(3 * quarter)..<residents.size])
+    println("resident: #{residentEarly / 1024L} MiB, then #{residentLate / 1024L} MiB")
+    // Memory outside the heap. The JVM gives it back late, so this is a wide margin.
+    if residentLate > residentEarly + residentEarly / 4L + 65536L { wrong.add("resident memory grew") }
     if late > early + early / 10L + 4096L { wrong.add("the heap grew") }
   }
   if tally.failed.get() > 0L { wrong.add("" + tally.failed + " wrong or missing answers") }

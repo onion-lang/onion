@@ -2,6 +2,7 @@
  * The Onion server that Compare.on and Soak.on measure, and that conformance tools can talk to.
  *
  *   onion benchmarks/server/Subject.on 8080 some-directory
+ *   onion benchmarks/server/Subject.on 8443 some-directory --chain chain.pem --key key.pem
  */
 import {
   java.lang.management.ManagementFactory
@@ -17,13 +18,22 @@ def state(): String {
   return memory.getHeapMemoryUsage().getUsed() + " " + memory.getNonHeapMemoryUsage().getUsed()
 }
 
-def main(port: Int, files: String): void {
-  val server = Server::start("127.0.0.1", port)
+/** The length and a checksum, so that the client can tell whether all of it arrived. */
+def summary(bytes: Byte[]): String {
+  val sum = new java.util.zip.CRC32()
+  sum.update(bytes)
+  return bytes.length + " " + sum.getValue()
+}
+
+def main(port: Int, files: String, chain: String = "", key: String = ""): void {
+  val server = if chain.isEmpty() { Server::start("127.0.0.1", port) }
+    else { Server::startHttps("127.0.0.1", port, Server::certificate(chain, key)) }
   server.get("/") { req -> Server::text("OK") }
     .post("/") { req -> Server::text(req.body()) }
     .get("/hello") { req -> Server::text("Hello, World!") }
     .get("/users/:id") { req -> Server::json(User::doc().print(new User(req.longParam("id"), "onion"))) }
     .post("/echo") { req -> Server::text(req.body()) }
+    .post("/upload") { req -> Server::text(summary(req.bytes())) }
     .get("/state") { req -> Server::text(state()) }
     .files("/files", files)
     .webSocket("/socket") { socket ->

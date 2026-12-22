@@ -53,11 +53,12 @@ onion benchmarks/server/Compare.on --seconds 5 --rounds 3
 
 ```bash
 onion benchmarks/server/Soak.on --minutes 240 --out soak.csv
+onion benchmarks/server/Soak.on --minutes 240 --out soak-tls.csv --tls   # over HTTPS; needs openssl
 ```
 
-- 46 clients send requests, WebSocket messages and nonsense, or hang up halfway. 100 more connect and stay silent.
+- 50 clients send requests, uploads of 1 to 3 MB, WebSocket messages and nonsense, or hang up halfway. 100 more connect and stay silent.
 - Every answer is checked.
-- It fails when an answer is wrong, the heap grows, or threads or connections are left over.
+- It fails when an answer is wrong, memory grows, or threads or connections are left over.
 
 ## Standards
 

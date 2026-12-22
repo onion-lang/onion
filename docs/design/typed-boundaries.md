@@ -13,6 +13,9 @@ so nothing here is compile-checked.
 
 ## 1. Positioning
 
+> **Superseded tagline.** Since 2026-12-22 Onion's tagline is "Scripts that grow into programs."
+> The text below keeps the earlier wording as a record.
+
 > **Onion — typed tools for a messy world.**
 > A statically typed language for turning messy external data and operations into
 > checked, reversible tools.

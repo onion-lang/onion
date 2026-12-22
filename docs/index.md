@@ -2,9 +2,11 @@
 
 ![Build Status](https://github.com/onion-lang/onion/actions/workflows/build.yml/badge.svg?branch=main)
 
-**Onion** is a statically typed language for turning messy external data into checked, reversible tools. It runs on the JVM and calls Java directly.
+**Scripts that grow into programs.** Onion is a statically typed language that runs on the JVM and calls Java directly.
 
-Describe a boundary once — a log format, a JSON document, a command line — and the reading, the writing, the failure reporting and the CLI all come from that one description. A thousand-line log with five corrupted lines gives you 995 rows *and* the five you could not read.
+- **Start with one file.** `onion hello.on` type-checks and runs it. A typed `main` is already a command line with `--help`.
+- **Grow it into a project.** `onion init` adds a manifest and tests, and `onion add` brings in Maven libraries. The language stays the same.
+- **Hand it over.** [`onion package`](tools/project-cli.md#onion-package) writes one jar that runs with Java alone.
 
 ## Key Features
 
@@ -12,7 +14,7 @@ Describe a boundary once — a log format, a JSON document, a command line — a
 - **Null Safety** - Nullable types (`T?`), safe calls (`?.`) and indexing (`?[]`), Elvis (`?:`), non-null assertion (`!!`), smart casts, and nullable-aware generics
 - **Data Types** - Records (generic, destructurable), data-carrying enums, and exhaustiveness-checked pattern matching over sealed hierarchies
 - **Bidirectional Records** - One `record ... from re"..." derive!(Json, Yaml)` declaration derives parse/format and JSON/YAML serde in *both* directions
-- **Compile-Time Specs** - `law` / `example` clauses on a record are executed by the compiler at build time, so invariants like `parse∘format == id` are machine-checked
+- **Compile-Time Specs** - The compiler runs an `ensures result` predicate at build time, so invariants like `parse∘format == id` are machine-checked
 - **Concise Classes** - Primary constructors: `class Point(val x: Int, val y: Int)`
 - **Type Classes** - `trait` / `instance` with dictionary passing for constrained generics (`sum[T: Numeric]`)
 - **Object-Oriented** - Classes, inheritance, interfaces, and method overloading
@@ -99,7 +101,7 @@ val display: String = name ?: "unknown"  // Elvis operator for default value
 - [Type Classes](guide/type-classes.md) - `trait`, `instance`, and constrained generics
 - [Java Interoperability](guide/java-interop.md) - Using Java libraries
 - [Shapes](guide/shapes.md) - Named boundaries: parse, print, and every reason a read failed
-- [Scripting](guide/scripting.md) - re""/file"" literals, derive!, law/example, pipelines, auto-CLI
+- [Scripting](guide/scripting.md) - re""/file"" literals, derive!, build-time checks, pipelines, auto-CLI
 
 ## Examples
 

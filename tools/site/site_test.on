@@ -119,6 +119,8 @@ public:
       write("docs/private/x.md", "```onion\n\"\n```\n")
       expects("README.md:4: the compiler cannot read")
       expects("docs/private/x.md:2: the compiler cannot read")
+      write("README.md", "# R\n\n```scala onion\nval s = \"open\n```\n")
+      expects("README.md:4: the compiler cannot read")
     }
     test("the output directory is not emptied unless it is a site") {
       write("site/precious.txt", "x")

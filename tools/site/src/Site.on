@@ -304,8 +304,9 @@ private:
   }
 
 public:
+  /** GitHub colours no Onion, so the README opens its fences with "scala onion". */
   static def fences(file: String, text: String, problems: List[Problem]): void {
-    val matcher = Pattern::compile("^```onion[^\\n]*\\n(.*?)^```", Pattern::DOTALL | Pattern::MULTILINE).matcher(text)
+    val matcher = Pattern::compile("^```(?:scala )?onion[^\\n]*\\n(.*?)^```", Pattern::DOTALL | Pattern::MULTILINE).matcher(text)
     while matcher.find() {
       try { Highlighter::onion(matcher.group(1)) }
       catch e: LexFailure {

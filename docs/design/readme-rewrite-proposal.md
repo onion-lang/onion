@@ -41,6 +41,9 @@ Three further inconsistencies, from [audit §8](onion-v0.5-audit.md):
 
 ## Proposed opening
 
+> **Superseded tagline.** Since 2026-12-22 Onion's tagline is "Scripts that grow into programs."
+> The text below keeps the earlier wording as a record.
+
 Replacing lines 1–7:
 
 ````markdown

@@ -745,7 +745,7 @@ These are frequently confused with other languages. **Always check these:**
 | Wrong | Correct (Onion) |
 |-------|-----------------|
 | `null` check with `== null` | ✓ correct - works as expected |
-| `a == b` where `a` is nullable (`T?`) | ✓ correct - null-safe value equality (java.util.Objects.equals): both-null is equal, one-null is not, else `equals()`; no null-check needed first |
+| `a == b` where `a` may be null (`T?`, `m[key]`, a Java result) | ✓ correct - null-safe value equality (java.util.Objects.equals): both-null is equal, one-null is not, else `equals()`; no null-check needed first |
 | `&&`, `\|\|` operators | ✓ correct - same as Java |
 | `!condition` | ✓ correct - same as Java |
 | `a ? b : c` ternary | Not supported - use `if/else` expression |

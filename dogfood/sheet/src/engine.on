@@ -129,7 +129,7 @@ public:
       }
     }
     foreach cell in recalculate(touched.toList) {
-      if value(cell) != (before.get(cell) ?: new Blank()) { touched.add(cell) }
+      if values.get(cell) != before.get(cell) { touched.add(cell) }
     }
     return touched
   }

@@ -226,6 +226,14 @@ val a: String? = compute()
 if a == "expected" { println("match") }    // a が null でも安全
 ```
 
+型に `?` がない場合も同じです。`Map` はキーがないと `null` を返します。Java のメソッドも `null` を返すことがあります。
+
+```onion
+val ages: Map[String, Int] = ["ann": 30]
+println(ages["bob"] == 30)        // false
+println(ages["bob"] != 30)        // true
+```
+
 参照同値が必要なときは `===` を使います。
 
 ## 非null表明 `!!` とセーフインデックス `?[]`

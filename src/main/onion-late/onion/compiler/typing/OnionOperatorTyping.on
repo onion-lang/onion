@@ -11,7 +11,7 @@ import {
 /**
  * The binary and unary operators, typed in Onion.
  *
- *   ==, !=       value equality: equals(), or Objects.equals for a nullable side
+ *   ==, !=       value equality: Objects.equals, so null is equal to null only
  *   ===, !==     reference equality; two primitives compare as numbers
  *   + - * / %    numeric, else the operand's plus/minus/times/div/rem, else an extension
  *   < <= > >=    numeric, else `a.compareTo(b) < 0` on a Comparable
@@ -122,7 +122,7 @@ final class OnionOperatorTyping {
   def negated(kind: Object, term: TypedAST.Term): TypedAST.Term =
     if host.isNotEqual(kind) { host.notTerm(term) } else { term }
 
-  /** Null-safe value equality for a nullable operand: java.util.Objects.equals. */
+  /** Null-safe value equality: java.util.Objects.equals. */
   def nullSafeEquals(kind: Object, lhs: TypedAST.Term, rhs: TypedAST.Term): TypedAST.Term {
     val objectsType = host.load("java.util.Objects")
     val root = asType(host.rootClass())
@@ -324,56 +324,67 @@ public:
     this.host = host
   }
 
+  /**
+   * A type without `?` is no proof that the value is there: a Map gives null for an absent
+   * key, and so do many Java methods. So every object compares null-safely.
+   */
   def createEquals(kind: Object, lhs: TypedAST.Term, rhs: TypedAST.Term): TypedAST.Term {
     val t = lhs.`type`()
-    if isObjectType(t) {
-      val params = one(new TypedAST.AsInstanceOf(rhs, asType(host.rootClass())))
-      val methods = objectType(t).findMethod("equals", params)
-      if methods.length == 0 { return referenceEquals(kind, lhs, rhs) }
-      return negated(kind, new TypedAST.Call(lhs, methods[0], params))
-    }
-    // A nullable receiver cannot call equals directly.
-    if isNullable(t) { return nullSafeEquals(kind, lhs, rhs) }
-    // No equals to call (a null literal on the left): reference comparison.
+    if (isObjectType(t) || isNullable(t)) && !rhs.`type`().isNullType() { return nullSafeEquals(kind, lhs, rhs) }
+    // An array, or a null literal on either side: reference comparison.
     return referenceEquals(kind, lhs, rhs)
+  }
+
+  /**
+   * A box against a primitive compares numbers or booleans, and a null box equals neither:
+   * `{ l = left; r = right; box != null && l == r }`, each side worked out once and in order.
+   */
+  def boxEquals(kind: Object, node: AST.BinaryExpression, left: TypedAST.Term, right: TypedAST.Term, context: LocalContext): TypedAST.Term {
+    val l = context.add(context.newName(), left.`type`())
+    val r = context.add(context.newName(), right.`type`())
+    val leftRef = new TypedAST.RefLocal(0, l, left.`type`())
+    val rightRef = new TypedAST.RefLocal(0, r, right.`type`())
+    val same = primitiveEquals(host.binaryKind("EQUAL"), node, tryUnboxAny(leftRef), tryUnboxAny(rightRef))
+    if same == null { return none() }
+    val box = if left.isBasicType() { rightRef } else { leftRef }
+    val there = host.binaryTerm(host.binaryKind("NOT_EQUAL"), host.booleanType(), box, new TypedAST.NullValue())
+    return new TypedAST.Begin(
+      new TypedAST.SetLocal(0, l, left.`type`(), left),
+      new TypedAST.SetLocal(0, r, right.`type`(), right),
+      negated(kind, host.binaryTerm(host.binaryKind("LOGICAL_AND"), host.booleanType(), there, same!!))
+    )
+  }
+
+  /** `==` on two primitives; null when they do not compare (reported). */
+  def primitiveEquals(kind: Object, node: AST.BinaryExpression, left: TypedAST.Term, right: TypedAST.Term): TypedAST.Term? {
+    val lt = left.`type`()
+    val rt = right.`type`()
+    if left.isBasicType() && right.isBasicType() {
+      if hasNumericType(left) && hasNumericType(right) {
+        val resultType = promote(lt, rt) as TypedAST.Type
+        return host.binaryTerm(kind, host.booleanType(), castTo(left, resultType), castTo(right, resultType))
+      }
+      if host.isBoolean(lt) && host.isBoolean(rt) { return host.binaryTerm(kind, host.booleanType(), left, right) }
+    }
+    operandError(node, lt, rt)
+    return null
   }
 
   def processEquals(kind: Object, node: AST.BinaryExpression, context: LocalContext): TypedAST.Term {
     val l0 = typed(node.lhs(), context)
     val r0 = typed(node.rhs(), context)
     if l0 == null || r0 == null { return none() }
-    var left = l0 as TypedAST.Term
-    var right = r0 as TypedAST.Term
+    val left = l0 as TypedAST.Term
+    val right = r0 as TypedAST.Term
     // A nullable side uses null-safe value equality; a primitive side is boxed to compare by value.
     if isNullable(left.`type`()) || isNullable(right.`type`()) {
       val l = if left.isBasicType() { host.boxing(left) } else { left }
       val r = if right.isBasicType() { host.boxing(right) } else { right }
       return nullSafeEquals(kind, l, r)
     }
-    // A box against a primitive compares values: unbox the box.
-    if left.isBasicType() != right.isBasicType() {
-      left = tryUnboxAny(left)
-      right = tryUnboxAny(right)
-    }
-    val lt = left.`type`()
-    val rt = right.`type`()
-    if left.isBasicType() != right.isBasicType() {
-      operandError(node, lt, rt)
-      return none()
-    }
-    if left.isBasicType() && right.isBasicType() {
-      if hasNumericType(left) && hasNumericType(right) {
-        val resultType = promote(lt, rt) as TypedAST.Type
-        left = castTo(left, resultType)
-        right = castTo(right, resultType)
-      } else if !host.isBoolean(lt) || !host.isBoolean(rt) {
-        operandError(node, lt, rt)
-        return none()
-      }
-    } else if left.isReferenceType() && right.isReferenceType() {
-      return createEquals(kind, left, right)
-    }
-    return host.binaryTerm(kind, host.booleanType(), left, right)
+    if left.isBasicType() != right.isBasicType() { return boxEquals(kind, node, left, right, context) }
+    if !left.isBasicType() { return createEquals(kind, left, right) }
+    return primitiveEquals(kind, node, left, right) ?: none()
   }
 
   def processShiftExpression(kind: Object, node: AST.BinaryExpression, context: LocalContext): TypedAST.Term {

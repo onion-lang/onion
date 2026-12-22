@@ -433,6 +433,7 @@ public:
     val blobs: List[(Byte[]) -> void] = new CopyOnWriteArrayList[(Byte[]) -> void]()
     val closers: List[() -> void] = new CopyOnWriteArrayList[() -> void]()
     val gone: CountDownLatch = new CountDownLatch(1)
+    val written: CountDownLatch = new CountDownLatch(1)
     var closing: Boolean = false // under the lock of this
 
     static val TEXT: Int = 1
@@ -497,6 +498,13 @@ public:
       if queue.offer(frame(kind, content)) { return true }
       end(1013)
       return false
+    }
+
+    /** Waits until the goodbye went out and was answered, or the moment has passed. */
+    internal def awaitEnd(until: Long): void {
+      try {
+        written.await(until - System::nanoTime(), TimeUnit::NANOSECONDS)
+      } catch e: InterruptedException { Thread::currentThread().interrupt() }
     }
 
     /** Says goodbye with a status (RFC 6455, 7.4). */
@@ -576,6 +584,7 @@ public:
       } catch e: InterruptedException {
       } finally {
         try { exchange.client.close() } catch e: IOException { }
+        written.countDown()
       }
     }
 
@@ -994,6 +1003,9 @@ public:
     def stop(): void {
       foreach api: WebApi in apis { api.closeFeeds() }
       foreach socket: WebSocket in sockets { socket.close() }
+      // The goodbyes go out on threads of their own, so closing at once would cut them off.
+      val until = System::nanoTime() + 1000000000L
+      foreach socket: WebSocket in sockets { socket.awaitEnd(until) }
       wire.stop()
     }
 

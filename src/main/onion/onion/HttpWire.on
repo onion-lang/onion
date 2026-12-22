@@ -239,7 +239,7 @@ public:
 
   /** Closes everything, finished or not. */
   internal def end(): void {
-    // Closed first: a handler that is interrupted would still answer, with a 500.
+    // Closed first: an interrupted handler must not get to write its 500 before the cut.
     foreach client: Socket in open { forget(client) }
     threads.shutdownNow()
   }

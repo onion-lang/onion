@@ -218,6 +218,22 @@ public:
       }
       intercept(IllegalArgumentException::class) { Server::start("localhost", 0).graceSeconds(-1L) }
     }
+
+    test("a stop with no grace cuts a request off without answering it, every time (#3926)") {
+      foreach i in 1..30 {
+        val server = Server::start("localhost", 0).graceSeconds(0L)
+        val begun = new java.util.concurrent.CountDownLatch(1)
+        server.get("/slow") { req -> begun.countDown(); Thread::sleep(1500L); Server::text("slow") }
+        val port = server.port()
+        val answer = Future::async {
+          try { answers(port, "GET /slow HTTP/1.1\r\nHost: x\r\n\r\n") } catch e: java.io.IOException { "" }
+        }
+        begun.await()
+        server.stop()
+        // Before, the interrupted handler sometimes wrote a 500 before its connection was closed.
+        assertEquals(statuses(answer.await()).size, 0)
+      }
+    }
   }
 }
 

@@ -231,6 +231,28 @@ const stop = api.subscribe("/changes", (todo) => show(todo), {
 - It uses server-sent events. The browser reconnects by itself after a break.
 - What was sent during a break is not sent again. Load the current state in `onOpen`.
 - A page too slow to keep up is disconnected, and never holds up the others.
+- `onLost` is called when the connection breaks, to tell the user.
+- **A browser opens at most six connections to one server over plain HTTP**, all tabs together, and
+  each feed keeps one. A proxy that speaks HTTP/2 lifts the limit.
+
+### Rooms, and who is there
+
+One feed serves many rooms. Name the room in the path, and say who gets a value:
+
+```onion
+val changes = api.events("/rooms/:id/changes", Change::doc())
+changes.onOpen { page -> page.send(stateOf(page.param("id"))) }      // to this page only
+changes.onClose { page -> println("left " + page.param("id")) }
+changes.send(change) { page -> page.param("id") == room }
+```
+
+- `onOpen` also runs after each break, so a page that receives its state there needs no other request.
+- To lose no change, hold the same lock in `onOpen` and where changes are made and sent.
+- `page.request()` is the request the page listens with, for its cookies or its query.
+- A page that was closed is noticed within about ten seconds.
+
+[`dogfood/sheet`](https://github.com/onion-lang/onion/tree/main/dogfood/sheet), a spreadsheet that
+many people edit at once, is built on this.
 
 ## Filters
 

@@ -2824,6 +2824,8 @@ api.delete("/todos/:id").runs { req -> store.remove(req.longParam("id")) }
 |---|---|
 | `get`, `post`, `put`, `patch`, `delete` | starts a route; `takes`, `returns` and `runs` finish it |
 | `events(path, shape)` | a feed; `send(value)` pushes to every page listening, `listeners()` counts them. A trailing `{ req -> ... }` may refuse a listener by throwing |
+| `feed.send(value) { page -> ... }` | pushes only to the pages the condition picks, by `page.param("id")` for one |
+| `feed.onOpen { page -> ... }`, `feed.onClose { page -> ... }` | runs when a page starts to listen, and once it is gone; `page.send(value)` sends to that page only, `page.request()` is its request |
 | `typescript()`, `javascript()` | the browser's client, with and without types |
 | `allowOrigin(origin)` | lets an app served from another origin call the API |
 

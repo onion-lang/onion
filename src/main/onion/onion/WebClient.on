@@ -68,11 +68,32 @@ export function createClient(options/*: ClientOptions*/ = {})/*: Client*/ {
     put: (path/*: string*/, init/*?: AnyInit*/) => call("PUT", path, init),
     patch: (path/*: string*/, init/*?: AnyInit*/) => call("PATCH", path, init),
     delete: (path/*: string*/, init/*?: AnyInit*/) => call("DELETE", path, init),
-    subscribe: (path/*: string*/, listener/*: (value: any) => void*/, init/*: AnyInit & { onOpen?: () => void }*/ = {}) => {
-      const source = new EventSource(address(path, init), { withCredentials: base !== "" });
-      source.onmessage = (event) => listener(JSON.parse(event.data));
-      if (init.onOpen) source.onopen = init.onOpen;
-      return () => source.close();
+    subscribe: (path/*: string*/, listener/*: (value: any) => void*/, init/*: AnyInit & Watch*/ = {}) => {
+      let source/*: EventSource*/;
+      let again/*: ReturnType<typeof setTimeout> | undefined*/;
+      let wait = 1000;
+      const connect = () => {
+        source = new EventSource(address(path, init), { withCredentials: base !== "" });
+        source.onmessage = (event) => listener(JSON.parse(event.data));
+        source.onopen = () => {
+          wait = 1000;
+          init.onOpen?.();
+        };
+        source.onerror = () => {
+          // The browser tries again after a break, but gives up on an error status, which a
+          // proxy sends while the server restarts.
+          if (source.readyState === EventSource.CLOSED) {
+            again = setTimeout(connect, wait);
+            wait = Math.min(wait * 2, 30000);
+          }
+          init.onLost?.();
+        };
+      };
+      connect();
+      return () => {
+        clearTimeout(again);
+        source.close();
+      };
     },
   };
 }
@@ -93,6 +114,7 @@ type Init<P extends string, R> =
 type Args<I> = {} extends I ? [init?: I] : [init: I];
 type Output<R> = R extends { output: infer O } ? O : void;
 type Call<M> = <P extends keyof M & string>(path: P, ...args: Args<Init<P, M[P]>>) => Promise<Output<M[P]>>;
+type Watch = { onOpen?: () => void; onLost?: () => void };
 type AnyInit = { query?: Query; signal?: AbortSignal; params?: Record<string, string | number>; body?: unknown };
 
 export interface ClientOptions {
@@ -108,12 +130,13 @@ export interface Client {
   delete: Call<Routes["delete"]>;
   /**
    * Listens to a feed; the result stops it. The browser reconnects by itself after a break
-   * and calls `onOpen` each time, which is the moment to load the current state.
+   * and calls `onOpen` each time, which is the moment to load the current state. `onLost` is
+   * called when the connection breaks, and again for each attempt that fails.
    */
   subscribe<P extends keyof Routes["events"] & string>(
     path: P,
     listener: (value: Output<Routes["events"][P]>) => void,
-    ...args: Args<Init<P, {}> & { onOpen?: () => void }>
+    ...args: Args<Init<P, {}> & Watch>
   ): () => void;
 }
 """
@@ -182,8 +205,8 @@ private:
   }
 
   static val RESERVED: List[String] = [
-    "ApiError", "Args", "AnyInit", "Call", "Client", "ClientOptions", "Init", "Names", "Output", "Query", "Routes",
-    "AbortSignal", "Error", "EventSource", "JSON", "Object", "Promise", "Record", "RequestInit", "String", "TypeError",
+    "ApiError", "Args", "AnyInit", "Call", "Client", "ClientOptions", "Init", "Names", "Output", "Query", "Routes", "Watch",
+    "AbortSignal", "Error", "EventSource", "JSON", "Object", "Promise", "Record", "RequestInit", "ReturnType", "String", "TypeError",
     "URLSearchParams"
   ]
 }

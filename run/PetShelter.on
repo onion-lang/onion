@@ -27,19 +27,19 @@ enum AdoptionStatus {
   case Adopted(owner: String, adoptedOn: String)
   case Quarantine(reason: String)
 public:
-  def label(): String = select this {
-    case a is Available:   "Available"
-    case f is Foster:      "Foster → " + f.fosterName()
-    case ad is Adopted:    "Adopted by " + ad.owner() + " on " + ad.adoptedOn()
-    case q is Quarantine:  "Quarantine: " + q.reason()
+  def label(): String = this match {
+    case a: Available => "Available"
+    case f: Foster => "Foster → " + f.fosterName()
+    case ad: Adopted => "Adopted by " + ad.owner() + " on " + ad.adoptedOn()
+    case q: Quarantine => "Quarantine: " + q.reason()
   }
-  def isAvailable(): Boolean = select this {
-    case a is Available: true
-    else: false
+  def isAvailable(): Boolean = this match {
+    case a: Available => true
+    case _ => false
   }
-  def isAdopted(): Boolean = select this {
-    case ad is Adopted: true
-    else: false
+  def isAdopted(): Boolean = this match {
+    case ad: Adopted => true
+    case _ => false
   }
 }
 
@@ -168,12 +168,12 @@ public:
     val sorted: List[Object] = this.pets.sortedBy { p -> (p as Pet).name() }
     foreach p: Object in sorted {
       val pet: Pet = p as Pet
-      val typeTag: String = select pet.petType() {
-        case PetType::Dog:    "Dog"
-        case PetType::Cat:    "Cat"
-        case PetType::Rabbit: "Rabbit"
-        case PetType::Bird:   "Bird"
-        case PetType::Guinea: "Guinea"
+      val typeTag: String = pet.petType() match {
+        case PetType::Dog => "Dog"
+        case PetType::Cat => "Cat"
+        case PetType::Rabbit => "Rabbit"
+        case PetType::Bird => "Bird"
+        case PetType::Guinea => "Guinea"
       }
       IO::println("  [#" + pet.id() + "] " + pet.name().padEnd(12) + " " + typeTag.padEnd(8) + " " + pet.ageMonths().ageLabel().padEnd(10) + " | " + pet.status().label())
     }

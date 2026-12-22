@@ -137,23 +137,23 @@ def queryNode(db: GraphDB, id: Int): QueryResult {
 }
 
 def labelOf(label: NodeLabel): String {
-  select label {
-    case NodeLabel::PERSON:  return "Person"
-    case NodeLabel::PRODUCT: return "Product"
-    case NodeLabel::COMPANY: return "Company"
-    case NodeLabel::CITY:    return "City"
-    else:                    return "Unknown"
+  label match {
+    case NodeLabel::PERSON => return "Person"
+    case NodeLabel::PRODUCT => return "Product"
+    case NodeLabel::COMPANY => return "Company"
+    case NodeLabel::CITY => return "City"
+    case _ => return "Unknown"
   }
 }
 
 def edgeTypeName(et: EdgeType): String {
-  select et {
-    case EdgeType::KNOWS:     return "KNOWS"
-    case EdgeType::WORKS_AT:  return "WORKS_AT"
-    case EdgeType::BASED_IN:  return "BASED_IN"
-    case EdgeType::PURCHASED: return "PURCHASED"
-    case EdgeType::REVIEWS:   return "REVIEWS"
-    else:                     return "UNKNOWN"
+  et match {
+    case EdgeType::KNOWS => return "KNOWS"
+    case EdgeType::WORKS_AT => return "WORKS_AT"
+    case EdgeType::BASED_IN => return "BASED_IN"
+    case EdgeType::PURCHASED => return "PURCHASED"
+    case EdgeType::REVIEWS => return "REVIEWS"
+    case _ => return "UNKNOWN"
   }
 }
 
@@ -293,13 +293,13 @@ def main(): void {
   // ── query 2: pattern match on QueryResult ADT ──
   println("\n-- Node lookup:")
   foreach targetId: Int in [alice, 999] {
-    select queryNode(db, targetId) {
-      case r is OneNode:
+    queryNode(db, targetId) match {
+      case r: OneNode =>
         val found = r as OneNode
         println("  found: " + found.node().fullLabel())
-      case r is NoMatch:
+      case r: NoMatch =>
         println("  not found id=" + targetId)
-      else: {}
+      case _ => {}
     }
   }
 
@@ -334,13 +334,13 @@ def main(): void {
     val dstNodeOrNull: Node? = db.getNode(dst)
     val srcName = if srcNode != null { (srcNode as Node).name() } else { "id=" + src }
     val dstName = if dstNodeOrNull != null { (dstNodeOrNull as Node).name() } else { "id=" + dst }
-    select findPath(db, src, dst) {
-      case r is PathFound:
+    findPath(db, src, dst) match {
+      case r: PathFound =>
         val pf = r as PathFound
         println("  #{srcName} -> #{dstName}: #{pf.path()} (#{pf.totalWeight()} hops)")
-      case r is NoMatch:
+      case r: NoMatch =>
         println("  #{srcName} -> #{dstName}: no path")
-      else: {}
+      case _ => {}
     }
   }
 

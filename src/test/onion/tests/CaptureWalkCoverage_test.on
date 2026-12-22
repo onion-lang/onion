@@ -2,7 +2,7 @@ import { regression.ShellSuite }
 
 /**
  * A lambda writes through to the `var`s it captures wherever it appears: inside a `?.`
- * call, a `do ... while` loop, a labelled loop, a `select` guard, a `for` initializer, a
+ * call, a `do ... while` loop, a labelled loop, a `match` guard, a `for` initializer, a
  * try-with-resources declaration or a destructuring `val`. Before #3024 the capture scan
  * never looked inside these nodes, so the variable was copied instead of shared and every
  * write was lost.
@@ -57,11 +57,11 @@ public:
       assertSuccess("n=2 len=3 u=1", result)
     }
 
-    test("keeps its writes inside a select guard") {
+    test("keeps its writes inside a match guard") {
       val result = runMain("""    var g = 0
-    val r = select 3 {
-      case x when bump(() -> { g += x; return g }) > 0: "hit"
-      else: "miss"
+    val r = 3 match {
+      case x if bump(() -> { g += x; return g }) > 0 => "hit"
+      case _ => "miss"
     }
     return r + " g=" + g""", "CaptureSelectGuard.on")
       assertSuccess("hit g=3", result)

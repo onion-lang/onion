@@ -14,14 +14,14 @@ enum RuleType { AlwaysOn, AlwaysOff, UserAllowlist, PercentRollout, EnvironmentF
 
 record Rule(ruleType: RuleType, value: String) {
 public:
-  def description(): String = select ruleType() {
-    case RuleType::AlwaysOn:          "always enabled"
-    case RuleType::AlwaysOff:         "always disabled"
-    case RuleType::UserAllowlist:     "users: #{value()}"
-    case RuleType::PercentRollout:    "#{value()}% rollout"
-    case RuleType::EnvironmentFilter: "env: #{value()}"
-    case RuleType::DateRange:         "dates: #{value()}"
-    else: "unknown rule"
+  def description(): String = ruleType() match {
+    case RuleType::AlwaysOn => "always enabled"
+    case RuleType::AlwaysOff => "always disabled"
+    case RuleType::UserAllowlist => "users: #{value()}"
+    case RuleType::PercentRollout => "#{value()}% rollout"
+    case RuleType::EnvironmentFilter => "env: #{value()}"
+    case RuleType::DateRange => "dates: #{value()}"
+    case _ => "unknown rule"
   }
 }
 
@@ -34,12 +34,12 @@ public:
 
 // Evaluate a single rule against a context; returns null if the rule doesn't match
 def evalRule(flagName: String, rule: Rule, ctx: EvaluationContext): EvaluationResult? {
-  select rule.ruleType() {
-    case RuleType::AlwaysOn:
+  rule.ruleType() match {
+    case RuleType::AlwaysOn =>
       return new EvaluationResult(flagName, true, "always-on rule")
-    case RuleType::AlwaysOff:
+    case RuleType::AlwaysOff =>
       return new EvaluationResult(flagName, false, "always-off rule")
-    case RuleType::UserAllowlist: {
+    case RuleType::UserAllowlist => {
       val allowed: List[String] = Strings::split(rule.value(), ",")
       if allowed.contains(ctx.userId()) {
         return new EvaluationResult(flagName, true, "user #{ctx.userId()} allowlisted")
@@ -47,7 +47,7 @@ def evalRule(flagName: String, rule: Rule, ctx: EvaluationContext): EvaluationRe
         return null
       }
     }
-    case RuleType::PercentRollout: {
+    case RuleType::PercentRollout => {
       val pct: Int = Integer::parseInt(rule.value())
       val raw: Int = ctx.userId().hashCode() % 100
       val hash: Int = if raw < 0 { raw + 100 } else { raw }
@@ -57,7 +57,7 @@ def evalRule(flagName: String, rule: Rule, ctx: EvaluationContext): EvaluationRe
         return new EvaluationResult(flagName, false, "outside #{pct}% rollout (hash=#{hash})")
       }
     }
-    case RuleType::EnvironmentFilter: {
+    case RuleType::EnvironmentFilter => {
       val targetEnv: String = rule.value()
       val ctxEnv: String = ctx.env().name()
       if ctxEnv == targetEnv {
@@ -66,7 +66,7 @@ def evalRule(flagName: String, rule: Rule, ctx: EvaluationContext): EvaluationRe
         return null
       }
     }
-    case RuleType::DateRange: {
+    case RuleType::DateRange => {
       val parts: List[String] = Strings::split(rule.value(), ":")
       val from: String = parts[0]
       val to: String = parts[1]
@@ -77,7 +77,7 @@ def evalRule(flagName: String, rule: Rule, ctx: EvaluationContext): EvaluationRe
         return new EvaluationResult(flagName, false, "outside date range #{from}..#{to}")
       }
     }
-    else:
+    case _ =>
       return null
   }
 }

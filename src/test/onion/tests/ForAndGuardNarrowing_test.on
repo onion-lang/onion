@@ -6,11 +6,11 @@ import { regression.ShellSuite }
  *
  *  (A) a for-loop body is narrowed by the loop condition, exactly like a while
  *      body: `for ...; x != null && i < n; ... { x.length() }` narrows `x`.
- *  (B) a select case body is narrowed by its `when` guard, exactly like an
- *      `if`-then branch: `case s when s != null: s.length()` narrows `s`.
+ *  (B) a match case body is narrowed by its `when` guard, exactly like an
+ *      `if`-then branch: `case s if s != null => s.length()` narrows `s`.
  *
  * Both are FLOW-SENSITIVE for a reassignable `var` and never leak past the
- * loop/select (soundness). Assertions are on Shell.Success/Failure (compile
+ * loop/match (soundness). Assertions are on Shell.Success/Failure (compile
  * outcome + return value), which are locale-independent — no localized text.
  */
 class ForAndGuardNarrowingSpec extends ShellSuite {
@@ -22,19 +22,19 @@ public:
       assertSuccess(6, runScript("def f(x: String?, n: Int): Int {\n" + "  var total: Int = 0\n" + "  for var i: Int = 0; x != null && i < n; i = i + 1 { total = total + x.length() }\n" + "  return total }\n" + "def main(args: String[]): Int { return f(\"ab\", 3) }", "None"))
     }
 
-    // ---- (B) select guard: MUST WORK ----
+    // ---- (B) match guard: MUST WORK ----
     test("#304: a `when` guard narrows the case body (single binding)") {
-      assertSuccess(2, runScript("def f(x: String?): Int {\n" + "  return select x {\n" + "    case s when s != null: s.length()\n" + "    else: -1\n" + "  } }\n" + "def main(args: String[]): Int { return f(\"hi\") }", "None"))
+      assertSuccess(2, runScript("def f(x: String?): Int {\n" + "  return x match {\n" + "    case s if s != null => s.length()\n" + "    case _ => -1\n" + "  } }\n" + "def main(args: String[]): Int { return f(\"hi\") }", "None"))
     }
 
     test("#304: a `when` guard narrowing the scrutinee var itself (no binding used)") {
       // Guard tests the outer nullable var x directly; the body uses x, which is
       // narrowed to non-null by the guard. The false path returns -1.
-      assertSuccess(3, runScript("def f(x: String?): Int {\n" + "  return select x {\n" + "    case s when x != null: x.length()\n" + "    else: -1\n" + "  } }\n" + "def main(args: String[]): Int { return f(\"abc\") }", "None"))
+      assertSuccess(3, runScript("def f(x: String?): Int {\n" + "  return x match {\n" + "    case s if x != null => x.length()\n" + "    case _ => -1\n" + "  } }\n" + "def main(args: String[]): Int { return f(\"abc\") }", "None"))
     }
 
     test("#304: the guard's false path is NOT narrowed (runtime picks else)") {
-      assertSuccess(-1, runScript("def f(x: String?): Int {\n" + "  return select x {\n" + "    case s when s != null: s.length()\n" + "    else: -1\n" + "  } }\n" + "def main(args: String[]): Int { return f(null) }", "None"))
+      assertSuccess(-1, runScript("def f(x: String?): Int {\n" + "  return x match {\n" + "    case s if s != null => s.length()\n" + "    case _ => -1\n" + "  } }\n" + "def main(args: String[]): Int { return f(null) }", "None"))
     }
 
     // ---- (A)/(B) soundness: MUST FAIL ----
@@ -54,10 +54,10 @@ public:
       assertFailure(-1, runScript("def f(x: String?): Int {\n" + "  var y: String? = x\n" + "  for var i: Int = 0; y != null && i < 1; y = null { return y.length() }\n" + "  return -1 }\n" + "def main(args: String[]): Int { return f(\"hi\") }", "None"))
     }
 
-    test("#304: the select guard narrowing does not leak to the else body") {
+    test("#304: the match guard narrowing does not leak to the else body") {
       // The else body has no guard, so it must NOT see the first case's guard
       // narrowing: x may still be null there.
-      assertFailure(-1, runScript("def f(x: String?): Int {\n" + "  return select x {\n" + "    case s when s != null: s.length()\n" + "    else: x.length()\n" + "  } }\n" + "def main(args: String[]): Int { return f(null) }", "None"))
+      assertFailure(-1, runScript("def f(x: String?): Int {\n" + "  return x match {\n" + "    case s if s != null => s.length()\n" + "    case _ => x.length()\n" + "  } }\n" + "def main(args: String[]): Int { return f(null) }", "None"))
     }
   }
 }

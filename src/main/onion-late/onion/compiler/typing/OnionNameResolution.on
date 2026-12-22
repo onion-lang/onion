@@ -433,17 +433,17 @@ public:
   /** The primitive a descriptor names; null for any other descriptor. */
   def primitive(desc: AST.TypeDescriptor): TypedAST.Type? {
     if !(desc is AST.PrimitiveType) { return null }
-    select (desc as AST.PrimitiveType).kind().name() {
-      case "char": return TypedAST.BasicType::CHAR
-      case "byte": return TypedAST.BasicType::BYTE
-      case "short": return TypedAST.BasicType::SHORT
-      case "int": return TypedAST.BasicType::INT
-      case "long": return TypedAST.BasicType::LONG
-      case "float": return TypedAST.BasicType::FLOAT
-      case "double": return TypedAST.BasicType::DOUBLE
-      case "boolean": return TypedAST.BasicType::BOOLEAN
-      case "void": return TypedAST.BasicType::VOID
-      else: return null
+    (desc as AST.PrimitiveType).kind().name() match {
+      case "char" => return TypedAST.BasicType::CHAR
+      case "byte" => return TypedAST.BasicType::BYTE
+      case "short" => return TypedAST.BasicType::SHORT
+      case "int" => return TypedAST.BasicType::INT
+      case "long" => return TypedAST.BasicType::LONG
+      case "float" => return TypedAST.BasicType::FLOAT
+      case "double" => return TypedAST.BasicType::DOUBLE
+      case "boolean" => return TypedAST.BasicType::BOOLEAN
+      case "void" => return TypedAST.BasicType::VOID
+      case _ => return null
     }
   }
   def descriptors(xs: java.util.List[AST.TypeDescriptor]): AST.TypeDescriptor[] =

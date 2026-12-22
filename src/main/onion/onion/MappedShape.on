@@ -179,10 +179,10 @@ public:
       val kind = kinds[i]
       val scalar = kind.scalar
       var spelled = if scalar == null { named(nestedShape(i)) } else {
-        select schemaTypeOf(scalar) {
-          case "integer", "number": "number"
-          case "boolean": "boolean"
-          else: "string"
+        schemaTypeOf(scalar) match {
+          case "integer" | "number" => "number"
+          case "boolean" => "boolean"
+          case _ => "string"
         }
       }
       if kind.list { spelled = spelled + "[]" }
@@ -411,11 +411,11 @@ private:
   }
 
   static def schemaTypeOf(scalar: String): String {
-    select scalar {
-    case "Int", "Long", "Short", "Byte": return "integer"
-    case "Double", "Float": return "number"
-    case "Boolean": return "boolean"
-    else: return "string"
+    scalar match {
+    case "Int" | "Long" | "Short" | "Byte" => return "integer"
+    case "Double" | "Float" => return "number"
+    case "Boolean" => return "boolean"
+    case _ => return "string"
     }
   }
 

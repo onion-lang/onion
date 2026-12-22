@@ -895,13 +895,13 @@ nullable な型（`T?`）の値が、間に null チェックを挟まないま�
 - **メンバアクセス** — フィールド（メソッドではない）を nullable な受け手に直接アクセス（`x: String?` に対する `x.length`）。
 - **添字アクセス** — nullable な配列・`List`・`Map`（`b: List[Int]?`）に対する `b[i]` / `b[i] = v` / `b[i] += v`。
 - **演算子** — 単項（`-n`、`+n`、`~n`、`!b`）、二項（`+ - * / % < > <= >= & | ^`）、シフト（`<< >> >>>`）、後置インクリメント/デクリメント（`n++` / `n--`）、複合代入（`n += 1`、`n <<= 1` など）の各演算子に対する nullable なオペランド。
-- **条件式** — `if` / `while` / `do-while` / `for` の条件や `select` ガードの `when` に nullable な `Boolean?` を直接使用。
+- **条件式** — `if` / `while` / `do-while` / `for` の条件や `match` のガード（`case x if ...`）に nullable な `Boolean?` を直接使用。
 - **`foreach` のコレクション** — `foreach x: T in expr` で `expr` が nullable な型を持つ場合。
 - **分解代入** — `val (a, b) = expr` で `expr` が nullable なレコードの場合。
 - **配列サイズ** — `new T[n]` で次元 `n` が nullable な型（`n: Int?`）を持つ場合。
 - **`try`-with-resources の初期化子** — `try (val r = res) { }` で `res` が nullable な型の場合。
 - **`throw` のオペランド** — `throw expr` で `expr` が nullable な型の場合。
-- **`select` のスクルーティニー** — `select s { ... }` で `s` が nullable な型の場合（`else` 節や無条件のワイルドカードパターンがない場合に限る。どちらかがあれば `null` は正しく処理される）。
+- **`match` のスクルーティニー** — `match s { ... }` で `s` が nullable な型の場合（`case _` のような無条件のパターンがない場合に限る。どちらかがあれば `null` は正しく処理される）。
 - **範囲の境界値** — `a..b` / `a..<b` で `a` または `b` が nullable な型の場合（この構文は `Range` のコンストラクタ呼び出しに脱糖されるため、nullable な境界値は他の直接参照と同様に拒否される）。
 - **代入・宣言** — 非 null 型が期待される箇所に nullable な値を代入した場合: `val`/`var` 宣言の初期化子、`return` の値、単純な再代入、フィールドの初期化子（代入先自体が null を許容する場合 -- nullable 型で宣言されている、または bare/platform な型パラメータである場合 -- は対象外）。
 - **`catch` 節の型** — `catch e: E?` のように、宣言された例外の型が nullable な場合。上記の各形式と異なり、ここには null チェックすべき値そのものが存在しない -- catch される値が null になることはないため、対処は catch 節の宣言型から `?` を取り除くこと。
@@ -1758,9 +1758,9 @@ enum Color[T] { RED, GREEN }
 対処: 型パラメータを外すか、各ケースが本当に自分の型引数を必要とするなら
 ADT（`case`）enum として再構成してください。
 
-### `E0100` — 1つの `case` に複数の束縛パターンを `,` で結合している
+### `E0100` — 1つの `case` に名前を束縛する選択肢を並べている
 
-`select` の1つの `case` の `,` 区切りパターンリストに、型パターン・分解パ
+`match` の1つの `case` の `|` 区切りの選択肢に、型パターン・分解パ
 ターン・正規表現パターン・無条件束縛パターンのうち2つ以上が含まれていま
 す。生成されるコードはそのうち1つのバインディング/キャストしか使えないた
 め、実際に実行時に一致した側の別の代替パターン ── もう一つの型パターン、
@@ -1771,10 +1771,10 @@ ADT（`case`）enum として再構成してください。
 ```onion
 enum Shape { case Circle(radius: Double); case Square(side: Double); case Triangle(base: Double, height: Double) }
 def isRound(sh: Shape): Boolean {
-  return select sh {
-    case c is Circle: true
-    case s is Square, t is Triangle: false   // E0100: Triangle側のバインディングしか残らない
-    else: false
+  return sh match {
+    case c: Circle => true
+    case s: Square | t: Triangle => false   // E0100: Triangle側のバインディングしか残らない
+    case _ => false
   }
 }
 isRound(new Square(2.0))   // 本来: class Square cannot be cast to class Triangle で例外になる
@@ -1784,15 +1784,15 @@ isRound(new Square(2.0))   // 本来: class Square cannot be cast to class Trian
 
 ```onion
 def isRound(sh: Shape): Boolean {
-  return select sh {
-    case c is Circle: true
-    case s is Square: false
-    case t is Triangle: false
+  return sh match {
+    case c: Circle => true
+    case s: Square => false
+    case t: Triangle => false
   }
 }
 ```
 
-通常の値パターンだけの `,` リスト（`case 1, 2, 3:`）は対象外です。型・分
+値だけを `|` で並べたケース（`case 1 | 2 | 3 =>`）は対象外です。型・分
 解・正規表現・無条件束縛パターンのいずれかが含まれる場合のみ検出されます。
 
 ### `E0101` — ラムダの引数の数が合わない
@@ -2022,15 +2022,15 @@ public:
 
 ### `E0042` — 網羅性のないパターンマッチング
 
-sealed 型に対する `select` がすべてのケースを網羅していません。
+sealed 型に対する `match` がすべてのケースを網羅していません。
 
 ```onion
 sealed interface Shape {}
 record Circle(r: Int) conforms Shape
 record Rect(w: Int, h: Int) conforms Shape
 
-select shape {
-  case Circle(r): println("circle")
+shape match {
+  case Circle(r) => println("circle")
   // Rect ケースが欠けている → E0042
 }
 ```
@@ -2118,7 +2118,7 @@ public:
 
 ### `E0059` — 不正な正規表現リテラル
 
-`re"..."` リテラル（裸の式、`select case`、`from re"..."` 句のいずれでも）が
+`re"..."` リテラル（裸の式、`match case`、`from re"..."` 句のいずれでも）が
 正しい正規表現になっていません。コンパイル時に検証されるため、不正なパターンは
 実行時に `PatternSyntaxException` をスローする代わりにここで捕捉されます。
 
@@ -2134,9 +2134,9 @@ val p = re"(unclosed"   // E0059: 不正な正規表現リテラル
 パターンのキャプチャグループ数とは異なる数のバインディング／成分を指定しています。
 
 ```onion
-select "x" {
-  case re"(\d+)-(\d+)" (a): a   // E0060: パターンは2グループだが、バインディングは1個
-  else: "no"
+"x" match {
+  case re"(\d+)-(\d+)" (a) => a   // E0060: パターンは2グループだが、バインディングは1個
+  case _ => "no"
 }
 ```
 

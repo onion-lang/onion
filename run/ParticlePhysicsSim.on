@@ -64,11 +64,11 @@ enum ForceKind {
   case Drag(coeff: Double)
   case PointGravity(cx: Double, cy: Double, strength: Double)
 public:
-  def label(): String = select this {
-    case g is ConstGravity:    "gravity(#{g.gx()}, #{g.gy()})"
-    case s is Spring:          "spring[#{s.aId()}-#{s.bId()}] k=#{s.stiffness()}"
-    case d is Drag:            "drag coeff=#{d.coeff()}"
-    case pg is PointGravity:   "point-gravity at (#{pg.cx()},#{pg.cy()})"
+  def label(): String = this match {
+    case g: ConstGravity => "gravity(#{g.gx()}, #{g.gy()})"
+    case s: Spring => "spring[#{s.aId()}-#{s.bId()}] k=#{s.stiffness()}"
+    case d: Drag => "drag coeff=#{d.coeff()}"
+    case pg: PointGravity => "point-gravity at (#{pg.cx()},#{pg.cy()})"
   }
 }
 
@@ -101,18 +101,18 @@ public:
 
   // Compute total force on particle p from a given ForceKind.
   def forceOn(p: Particle, fk: ForceKind): Vec2 {
-    return select fk {
-      case g is ConstGravity:
+    return fk match {
+      case g: ConstGravity =>
         new Vec2(g.gx(), g.gy()).scale(p.mass())
-      case d is Drag:
+      case d: Drag =>
         p.vel().scale(-d.coeff())
-      case pg is PointGravity:
+      case pg: PointGravity =>
         val center = new Vec2(pg.cx(), pg.cy())
         val dir    = center.sub(p.pos()).normalize()
         val dist   = p.pos().distTo(center)
         if dist < 0.01 { new Vec2(0.0, 0.0) }
         else           { dir.scale(pg.strength() * p.mass() / (dist * dist)) }
-      case s is Spring:
+      case s: Spring =>
         if s.aId() == p.id() || s.bId() == p.id() {
           val otherId = if s.aId() == p.id() { s.bId() } else { s.aId() }
           val other   = findById(otherId)

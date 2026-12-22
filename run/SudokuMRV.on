@@ -1,24 +1,24 @@
 // SudokuSolver.on — Sudoku solver with MRV heuristic, difficulty classification,
 // and a library of classic puzzles.
 // Exercises: records, case-enum (ADT), plain enum, extension methods on Int/String,
-// closures, collection pipelines, select/pattern-matching, foreach over ranges,
+// closures, collection pipelines, match/pattern-matching, foreach over ranges,
 // recursion, nullable, and string interpolation.
 
 // ── Difficulty ───────────────────────────────────────────────────────────────
 enum Difficulty {
   Easy, Medium, Hard, Expert
 public:
-  def label(): String = select this {
-    case Difficulty::Easy:   "Easy"
-    case Difficulty::Medium: "Medium"
-    case Difficulty::Hard:   "Hard"
-    case Difficulty::Expert: "Expert"
+  def label(): String = this match {
+    case Difficulty::Easy => "Easy"
+    case Difficulty::Medium => "Medium"
+    case Difficulty::Hard => "Hard"
+    case Difficulty::Expert => "Expert"
   }
-  def stars(): String = select this {
-    case Difficulty::Easy:   "★☆☆☆"
-    case Difficulty::Medium: "★★☆☆"
-    case Difficulty::Hard:   "★★★☆"
-    case Difficulty::Expert: "★★★★"
+  def stars(): String = this match {
+    case Difficulty::Easy => "★☆☆☆"
+    case Difficulty::Medium => "★★☆☆"
+    case Difficulty::Hard => "★★★☆"
+    case Difficulty::Expert => "★★★★"
   }
 }
 
@@ -275,13 +275,13 @@ def main(): void {
   IO::println("  Name".padLeft(22) + " | Diff   | Given | Backtracks | Status")
   IO::println("  " + "─".repeated(22) + "+────────+───────+────────────+─────────")
   foreach res: SolveResult in results {
-    val ok: Boolean = select res.outcome() {
-      case s is Solved: true
-      case n is NoSolution: false
+    val ok: Boolean = res.outcome() match {
+      case s: Solved => true
+      case n: NoSolution => false
     }
-    val bt: Int = select res.outcome() {
-      case s is Solved: s.backtracks()
-      case n is NoSolution: 0
+    val bt: Int = res.outcome() match {
+      case s: Solved => s.backtracks()
+      case n: NoSolution => 0
     }
     val status: String = if ok { "✓" } else { "✗" }
     val name: String = res.puzzle().name()
@@ -295,24 +295,24 @@ def main(): void {
   val first: SolveResult = results[0]
   IO::println("── Solution: #{first.puzzle().name()} [#{first.puzzle().difficulty().stars()}] ──")
   IO::println("")
-  select first.outcome() {
-    case s is Solved:
+  first.outcome() match {
+    case s: Solved =>
       printBoard(s.cells())
       IO::println("Valid solution: #{isValidSolution(s.cells())}")
-    case n is NoSolution:
+    case n: NoSolution =>
       IO::println("(no solution)")
   }
   IO::println("")
 
   // Aggregate stats
   val solvedList: List[SolveResult] = results.filter { r ->
-    select r.outcome() { case s is Solved: true; case n is NoSolution: false }
+    r.outcome() match { case s: Solved => true; case n: NoSolution => false }
   }
   var totalBt: Int = 0
   foreach res: SolveResult in results {
-    select res.outcome() {
-      case s is Solved: totalBt = totalBt + s.backtracks()
-      case n is NoSolution: totalBt = totalBt + 0
+    res.outcome() match {
+      case s: Solved => totalBt = totalBt + s.backtracks()
+      case n: NoSolution => totalBt = totalBt + 0
     }
   }
 

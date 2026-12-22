@@ -29,14 +29,14 @@ public:
       assertSuccess("true,false", result)
     }
 
-    test("reports E0042 for non-exhaustive enum select without else") {
+    test("reports E0042 for non-exhaustive enum match without else") {
       val result = runScript("""
 enum Color { RED, GREEN, BLUE }
 class Test {
 public:
   static def label(c: Color): String {
-    select c {
-    case Color::RED: return "warm"
+    c match {
+    case Color::RED => return "warm"
     }
   }
   static def main(args: String[]): String { return "no" }
@@ -45,15 +45,15 @@ public:
       assertFailure(-1, result)
     }
 
-    test("accepts an exhaustive enum select without else") {
+    test("accepts an exhaustive enum match without else") {
       val result = runScript("""
 enum Color { RED, GREEN, BLUE }
 class Test {
 public:
   static def label(c: Color): String {
-    select c {
-    case Color::RED: return "warm"
-    case Color::GREEN, Color::BLUE: return "cool"
+    c match {
+    case Color::RED => return "warm"
+    case Color::GREEN | Color::BLUE => return "cool"
     }
   }
   static def main(args: String[]): String {

@@ -10,21 +10,21 @@ enum Stage {
   case Chlorination
   case Distribution
   public:
-  def label(): String = select this {
-    case i is Intake:        "Intake"
-    case c is Coagulation:   "Coagulation"
-    case s is Sedimentation: "Sedimentation"
-    case f is Filtration:    "Filtration"
-    case h is Chlorination:  "Chlorination"
-    case d is Distribution:  "Distribution"
+  def label(): String = this match {
+    case i: Intake => "Intake"
+    case c: Coagulation => "Coagulation"
+    case s: Sedimentation => "Sedimentation"
+    case f: Filtration => "Filtration"
+    case h: Chlorination => "Chlorination"
+    case d: Distribution => "Distribution"
   }
-  def order(): Int = select this {
-    case i is Intake:        1
-    case c is Coagulation:   2
-    case s is Sedimentation: 3
-    case f is Filtration:    4
-    case h is Chlorination:  5
-    case d is Distribution:  6
+  def order(): Int = this match {
+    case i: Intake => 1
+    case c: Coagulation => 2
+    case s: Sedimentation => 3
+    case f: Filtration => 4
+    case h: Chlorination => 5
+    case d: Distribution => 6
   }
 }
 
@@ -33,10 +33,10 @@ enum Severity {
   case Watch
   case Violation
   public:
-  def label(): String = select this {
-    case o is Ok:        "OK"
-    case w is Watch:      "WATCH"
-    case v is Violation:  "VIOLATION"
+  def label(): String = this match {
+    case o: Ok => "OK"
+    case w: Watch => "WATCH"
+    case v: Violation => "VIOLATION"
   }
 }
 
@@ -147,7 +147,7 @@ def main(): void {
   IO::println("--- Readings by Batch ---")
   foreach (batchId, batchReadings) in byBatch {
     val ordered: List[Reading] = batchReadings.sortedBy { r -> r.stage().order() }
-    val violations: Int = ordered.filter { r -> select r.severity() { case v is Violation: true; else: false } }.size
+    val violations: Int = ordered.filter { r -> r.severity() match { case v: Violation => true; case _ => false } }.size
     IO::println("Batch ##{batchId}: #{ordered.size} stages, #{violations} violation(s)")
     foreach r: Reading in ordered {
       IO::println("  #{r.stage().order()}. #{r.stage().label()}: turb=#{r.turbidityNtu()}NTU pH=#{r.phLevel()} Cl=#{r.chlorinePpm()}ppm")
@@ -161,10 +161,10 @@ def main(): void {
     var intakeNtu: Double = 0.0
     var distNtu: Double = 0.0
     foreach r: Reading in batchReadings {
-      select r.stage() {
-        case i is Intake: intakeNtu = r.turbidityNtu()
-        case d is Distribution: distNtu = r.turbidityNtu()
-        else: {}
+      r.stage() match {
+        case i: Intake => intakeNtu = r.turbidityNtu()
+        case d: Distribution => distNtu = r.turbidityNtu()
+        case _ => {}
       }
     }
     val reductionPct: Double = if intakeNtu > 0.0 { (intakeNtu - distNtu) / intakeNtu * 100.0 } else { 0.0 }
@@ -178,13 +178,13 @@ def main(): void {
   if chlorineSpec != null {
     val spec: ChemicalSpec = chlorineSpec!!
     foreach r: Reading in readings {
-      select r.stage() {
-        case c is Chlorination: {
+      r.stage() match {
+        case c: Chlorination => {
           val adjustment: Double = spec.doseAdjustment(r.chlorinePpm())
           val pounds: Double = calcDosePounds(adjustment, r.flowRateMgd())
           IO::println("Batch ##{r.batchId()}: current=#{r.chlorinePpm()}ppm target=#{spec.targetPpm()}ppm adjust=#{String::format("%.2f", adjustment)}ppm dose=#{String::format("%.2f", pounds)}lb/day")
         }
-        else: {}
+        case _ => {}
       }
     }
   }
@@ -198,9 +198,9 @@ def main(): void {
   IO::println("")
 
   // Overall severity summary
-  val okCount: Int = readings.filter { r -> select r.severity() { case o is Ok: true; else: false } }.size
-  val watchCount: Int = readings.filter { r -> select r.severity() { case w is Watch: true; else: false } }.size
-  val violationCount: Int = readings.filter { r -> select r.severity() { case v is Violation: true; else: false } }.size
+  val okCount: Int = readings.filter { r -> r.severity() match { case o: Ok => true; case _ => false } }.size
+  val watchCount: Int = readings.filter { r -> r.severity() match { case w: Watch => true; case _ => false } }.size
+  val violationCount: Int = readings.filter { r -> r.severity() match { case v: Violation => true; case _ => false } }.size
   IO::println("--- Severity Summary ---")
   IO::println("OK: #{okCount}  WATCH: #{watchCount}  VIOLATION: #{violationCount}")
   IO::println("")

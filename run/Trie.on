@@ -121,12 +121,12 @@ enum LookupResult {
   case NotFound(query: String)
   case Ambiguous(query: String, cnt: Int, sample: List[Object])
 public:
-  def describe(): String = select this {
-    case f is Found:
+  def describe(): String = this match {
+    case f: Found =>
       "exact match  -> \"#{f.word()}\""
-    case n is NotFound:
+    case n: NotFound =>
       "not found    -> \"#{n.query()}\""
-    case a is Ambiguous:
+    case a: Ambiguous =>
       "#{a.cnt()} matches   -> #{a.sample()}#{if a.cnt() > 3 { " ..." } else { "" }}"
   }
 }

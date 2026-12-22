@@ -28,10 +28,10 @@ public:
       .timeoutSeconds(30)
     // The builder is immutable: a bare `req.header(...)` would be silently dropped (#1941).
     if token != null { req = req.header("Authorization", "Bearer " + token) }
-    select req.send() {
-      case failed is Result.Err:
+    req.send() match {
+      case failed: Result.Err =>
         return Result::err("no response: " + failed.error().message())
-      case got is Result.Ok:
+      case got: Result.Ok =>
         val res = got.value()
         if !res.isOk() { return Result::err("GitHub answered " + res.status + ": " + res.body) }
         val parsed = Search::doc().parse(res.body)
@@ -75,11 +75,11 @@ tool digest(out: String, repo: String = "onion-lang/onion", days: Int = 1): Int
 {
   val since = Gh::since(days)
   val base = System::getenv("GITHUB_API_URL") ?: "https://api.github.com"
-  select Gh::search(base, repo, since, System::getenv("GITHUB_TOKEN")) {
-    case failed is Result.Err:
+  Gh::search(base, repo, since, System::getenv("GITHUB_TOKEN")) match {
+    case failed: Result.Err =>
       println(failed.error())
       return 1
-    case got is Result.Ok:
+    case got: Result.Ok =>
       val md = Gh::markdown(repo, since, got.value())
       Files::writeText(out, md)
       println("wrote " + out + ": " + got.value().size + " items")

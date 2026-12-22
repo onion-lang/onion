@@ -42,11 +42,11 @@ public:
     val command = if args.length == 1 { args[0] } else { "" }
     // Fixed here on purpose: no variable can point the gates at another server.
     val api = "https://api.github.com"
-    select command {
-      case "risk-gate": System::exit(new RiskGate(GitHub::fromEnvironment(api)).run(prNumber()))
-      case "veto-window": System::exit(new VetoWindow(GitHub::fromEnvironment(api), window()).run(prNumber()))
-      case "fingerprint": printFingerprint()
-      else:
+    command match {
+      case "risk-gate" => System::exit(new RiskGate(GitHub::fromEnvironment(api)).run(prNumber()))
+      case "veto-window" => System::exit(new VetoWindow(GitHub::fromEnvironment(api), window()).run(prNumber()))
+      case "fingerprint" => printFingerprint()
+      case _ =>
         System::err.println("usage: gate.on risk-gate | veto-window | fingerprint")
         System::exit(1)
     }

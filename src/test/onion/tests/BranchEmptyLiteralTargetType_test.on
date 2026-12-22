@@ -1,7 +1,7 @@
 import { regression.ShellSuite }
 
 /**
- * An empty collection literal (`[]` / `[:]`) in an `if`/`else` or `select`
+ * An empty collection literal (`[]` / `[:]`) in an `if`/`else` or `match`
  * BRANCH is target-typed from the expected result type (issue #300). Previously
  * the empty literal there erased to `Object`, so the branch join (`Object` vs
  * `List[Int]`) failed with E0000. The expected type is now threaded into each
@@ -12,15 +12,15 @@ import { regression.ShellSuite }
 class BranchEmptyLiteralTargetTypeSpec extends ShellSuite {
 public:
   def this {
-    // empty literal in if/else and select branches
+    // empty literal in if/else and match branches
     test("if/else method-body: empty list branch target-types") {
       assertSuccess(0, runScript("def f(b: Boolean): List[Int] = if b { [] } else { [1] }\n" + "def main(args: String[]): Int { return f(true).size() }", "None"))
       assertSuccess(1, runScript("def f(b: Boolean): List[Int] = if b { [] } else { [1] }\n" + "def main(args: String[]): Int { return f(false).size() }", "None"))
     }
 
-    test("select method-body: empty list branch target-types") {
-      assertSuccess(0, runScript("def g(n: Int): List[Int] = select n {\n  case 0: []\n  else: [1]\n}\n" + "def main(args: String[]): Int { return g(0).size() }", "None"))
-      assertSuccess(1, runScript("def g(n: Int): List[Int] = select n {\n  case 0: []\n  else: [1]\n}\n" + "def main(args: String[]): Int { return g(9).size() }", "None"))
+    test("match method-body: empty list branch target-types") {
+      assertSuccess(0, runScript("def g(n: Int): List[Int] = n match {\n  case 0 => []\n  case _ => [1]\n}\n" + "def main(args: String[]): Int { return g(0).size() }", "None"))
+      assertSuccess(1, runScript("def g(n: Int): List[Int] = n match {\n  case 0 => []\n  case _ => [1]\n}\n" + "def main(args: String[]): Int { return g(9).size() }", "None"))
     }
 
     test("if/else: empty map branch target-types") {
@@ -49,16 +49,16 @@ public:
       assertFailure(-1, runScript("def f(b: Boolean): List[Int] = if b { \"hello\" } else { [1] }\n" + "def main(args: String[]): Int { return f(true).size() }", "None"))
     }
 
-    test("statement-position select with mixed value/void branches still works (#297)") {
-      assertSuccess(0, runScript("def f(n: Int): void {\n" + "  select n {\n" + "    case 0: IO::println(\"zero\")\n" + "    case 1: 42\n" + "    else: IO::println(\"other\")\n" + "  }\n}\n" + "def main(args: String[]): Int { f(0)\n f(1)\n f(2)\n return 0 }", "None"))
+    test("statement-position match with mixed value/void branches still works (#297)") {
+      assertSuccess(0, runScript("def f(n: Int): void {\n" + "  n match {\n" + "    case 0 => IO::println(\"zero\")\n" + "    case 1 => 42\n" + "    case _ => IO::println(\"other\")\n" + "  }\n}\n" + "def main(args: String[]): Int { f(0)\n f(1)\n f(2)\n return 0 }", "None"))
     }
 
-    test("exhaustive sealed select still type-checks") {
-      assertSuccess(13, runScript("sealed interface Shape\nrecord Circle(r: Int) conforms Shape\nrecord Square(s: Int) conforms Shape\n" + "def area(sh: Shape): Int = select sh {\n" + "  case c is Circle: c.r() * c.r()\n" + "  case s is Square: s.s() * s.s()\n}\n" + "def main(args: String[]): Int { return area(new Circle(2)) + area(new Square(3)) }", "None"))
+    test("exhaustive sealed match still type-checks") {
+      assertSuccess(13, runScript("sealed interface Shape\nrecord Circle(r: Int) conforms Shape\nrecord Square(s: Int) conforms Shape\n" + "def area(sh: Shape): Int = sh match {\n" + "  case c: Circle => c.r() * c.r()\n" + "  case s: Square => s.s() * s.s()\n}\n" + "def main(args: String[]): Int { return area(new Circle(2)) + area(new Square(3)) }", "None"))
     }
 
-    test("non-exhaustive sealed select is still rejected (E0042)") {
-      assertFailure(-1, runScript("sealed interface Shape\nrecord Circle(r: Int) conforms Shape\nrecord Square(s: Int) conforms Shape\n" + "def area(sh: Shape): Int = select sh {\n  case c is Circle: c.r()\n}\n" + "def main(args: String[]): Int { return area(new Circle(2)) }", "None"))
+    test("non-exhaustive sealed match is still rejected (E0042)") {
+      assertFailure(-1, runScript("sealed interface Shape\nrecord Circle(r: Int) conforms Shape\nrecord Square(s: Int) conforms Shape\n" + "def area(sh: Shape): Int = sh match {\n  case c: Circle => c.r()\n}\n" + "def main(args: String[]): Int { return area(new Circle(2)) }", "None"))
     }
   }
 }

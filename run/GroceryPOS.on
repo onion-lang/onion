@@ -1,7 +1,7 @@
 // GroceryPOS.on — point-of-sale system for a grocery store.
 // Exercises: ADT enums, records with methods, classes, interfaces,
 // collection pipelines (groupBy, sortedBy, filter, map, fold, find, partition),
-// select / pattern matching, nullable, closures, string interpolation,
+// match / pattern matching, nullable, closures, string interpolation,
 // foreach over ranges and map entries, try/catch, recursion.
 
 enum Category {
@@ -21,19 +21,19 @@ record LineItem(product: Product, qty: Int, promo: Promo) {
 public:
   def subtotal(): Int {
     val base: Int = product().unitPrice() * qty()
-    return select promo() {
-      case p is PctOff:  base - base * p.pct() / 100
-      case f is FlatOff: if base > f.cents() { base - f.cents() } else { 0 }
-      case b is Bogo:    (qty() + 1) / 2 * product().unitPrice()
-      case n is NoPromo: base
+    return promo() match {
+      case p: PctOff => base - base * p.pct() / 100
+      case f: FlatOff => if base > f.cents() { base - f.cents() } else { 0 }
+      case b: Bogo => (qty() + 1) / 2 * product().unitPrice()
+      case n: NoPromo => base
     }
   }
 
-  def promoLabel(): String = select promo() {
-    case p is PctOff:  "(-#{p.pct()}%)"
-    case f is FlatOff: "(-#{f.cents()}c off)"
-    case b is Bogo:    "(BOGO)"
-    case n is NoPromo: ""
+  def promoLabel(): String = promo() match {
+    case p: PctOff => "(-#{p.pct()}%)"
+    case f: FlatOff => "(-#{f.cents()}c off)"
+    case b: Bogo => "(BOGO)"
+    case n: NoPromo => ""
   }
 }
 
@@ -140,9 +140,9 @@ foreach (cat, items) in byCat {
 
 val discountedLines: List[LineItem] = allLines.filter { li ->
   val pr: Promo = (li as LineItem).promo()
-  val isDisc: Boolean = select pr {
-    case p is NoPromo: false
-    else: true
+  val isDisc: Boolean = pr match {
+    case p: NoPromo => false
+    case _ => true
   }
   isDisc
 }

@@ -5,10 +5,10 @@
 //   onion ShapeFirst.on --top 2    (auto-CLI flag from the main signature)
 
 def classify(line: String): String {
-  return select line {
-    case re"GET (\S+) .*" (path):  "GET " + path
-    case re"POST (\S+) .*" (path): "POST " + path
-    else: "OTHER"
+  return line match {
+    case re"GET (\S+) .*" (path) => "GET " + path
+    case re"POST (\S+) .*" (path) => "POST " + path
+    case _ => "OTHER"
   }
 }
 

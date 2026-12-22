@@ -1,7 +1,7 @@
 // AirlineReservation.on — a realistic airline reservation system.
 // Exercises: records, plain and data-carrying enums, classes with interfaces,
 // collection pipelines (map/filter/fold/groupBy/sortedBy/distinct/find/
-// partition/zip/any/count), select/type-pattern matching with exhaustiveness,
+// partition/zip/any/count), match/type-pattern matching with exhaustiveness,
 // nullable types, closures, string interpolation, try/catch, recursion,
 // while/foreach (ranges and map (k,v)), |> pipeline, extension methods.
 
@@ -15,20 +15,20 @@ enum CabinClass {
   case Business
   case FirstClass
 public:
-  def label(): String = select this {
-    case c is Economy:    "Economy"
-    case c is Business:   "Business"
-    case c is FirstClass: "First Class"
+  def label(): String = this match {
+    case c: Economy => "Economy"
+    case c: Business => "Business"
+    case c: FirstClass => "First Class"
   }
-  def multiplier(): Double = select this {
-    case c is Economy:    1.0
-    case c is Business:   2.5
-    case c is FirstClass: 4.0
+  def multiplier(): Double = this match {
+    case c: Economy => 1.0
+    case c: Business => 2.5
+    case c: FirstClass => 4.0
   }
-  def bagAllowance(): Int = select this {
-    case c is Economy:    1
-    case c is Business:   2
-    case c is FirstClass: 3
+  def bagAllowance(): Int = this match {
+    case c: Economy => 1
+    case c: Business => 2
+    case c: FirstClass => 3
   }
 }
 
@@ -38,21 +38,21 @@ enum BookingStatus {
   case Voided
   case CheckedIn
 public:
-  def label(): String = select this {
-    case s is Confirmed:  "CONFIRMED"
-    case s is Pending:    "PENDING"
-    case s is Voided:     "VOIDED"
-    case s is CheckedIn:  "CHECKED-IN"
+  def label(): String = this match {
+    case s: Confirmed => "CONFIRMED"
+    case s: Pending => "PENDING"
+    case s: Voided => "VOIDED"
+    case s: CheckedIn => "CHECKED-IN"
   }
-  def isActive(): Boolean = select this {
-    case s is Confirmed: true
-    case s is CheckedIn: true
-    else: false
+  def isActive(): Boolean = this match {
+    case s: Confirmed => true
+    case s: CheckedIn => true
+    case _ => false
   }
-  def canCancel(): Boolean = select this {
-    case s is Confirmed: true
-    case s is Pending:   true
-    else: false
+  def canCancel(): Boolean = this match {
+    case s: Confirmed => true
+    case s: Pending => true
+    case _ => false
   }
 }
 
@@ -63,16 +63,16 @@ enum FlightStatus {
   case Boarding
   case Departed
 public:
-  def label(): String = select this {
-    case s is OnTime:    "ON TIME"
-    case s is Delayed:   "DELAYED #{s.minutes()} min"
-    case s is Grounded:  "GROUNDED"
-    case s is Boarding:  "BOARDING"
-    case s is Departed:  "DEPARTED"
+  def label(): String = this match {
+    case s: OnTime => "ON TIME"
+    case s: Delayed => "DELAYED #{s.minutes()} min"
+    case s: Grounded => "GROUNDED"
+    case s: Boarding => "BOARDING"
+    case s: Departed => "DEPARTED"
   }
-  def delayMinutes(): Int = select this {
-    case s is Delayed: s.minutes()
-    else: 0
+  def delayMinutes(): Int = this match {
+    case s: Delayed => s.minutes()
+    case _ => 0
   }
 }
 

@@ -1,4 +1,4 @@
-// A `select` used as a plain statement whose branches yield unrelated concrete
+// A `match` used as a plain statement whose branches yield unrelated concrete
 // reference types (here: the primitive Boolean returned by List.add, and a
 // record type). The value is discarded either way, but ASM's default
 // ClassWriter.getCommonSuperClass -- used to compute the stack-map frame at
@@ -14,10 +14,10 @@ class Foo {
 public:
   def run(): List[R] {
     val results: List[R] = []
-    select 1 {
-      case 1:
+    1 match {
+      case 1 =>
         (new R(2))
-      else:
+      case _ =>
         results.add(new R(9))
     }
     return results

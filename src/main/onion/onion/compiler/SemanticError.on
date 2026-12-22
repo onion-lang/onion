@@ -297,7 +297,7 @@ enum SemanticError(code: Int) {
    */
   HOMOGENEOUS_ENUM_WITH_TYPE_PARAMETERS(99),
   /**
-   * A `select` case's comma-joined pattern list has 2+ alternatives where at
+   * A `match` case's comma-joined pattern list has 2+ alternatives where at
    * least one is a type pattern, destructuring pattern, regex pattern, or bare
    * binding pattern. Each of those introduces its own binding/cast; the generated
    * code can only use one, so whichever alternative wasn't recorded could match

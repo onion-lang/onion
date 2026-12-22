@@ -4,7 +4,7 @@
 // dispatch methods, data-carrying enum (Tier) with classify helper, class with
 // mutable state and private sections (QuadNode / QuadTree), recursive insert /
 // query / depth methods, extension methods on Double/Int, collection pipelines
-// (filter/sortedBy/fold/map), nullable child-node pattern, select pattern
+// (filter/sortedBy/fold/map), nullable child-node pattern, match pattern
 // matching, try/catch, while/foreach loops, and string interpolation.
 
 import {
@@ -66,17 +66,17 @@ enum QueryResult {
   case Hits(found: List[Point], queryMs: Int)
   case Miss(region: String)
 public:
-  def describe(): String = select this {
-    case r is Hits: "#{r.found().size} point(s) [#{r.queryMs()}ms]"
-    case r is Miss: "no points in #{r.region()}"
+  def describe(): String = this match {
+    case r: Hits => "#{r.found().size} point(s) [#{r.queryMs()}ms]"
+    case r: Miss => "no points in #{r.region()}"
   }
-  def isEmpty(): Boolean = select this {
-    case r is Hits: r.found().size == 0
-    case r is Miss: true
+  def isEmpty(): Boolean = this match {
+    case r: Hits => r.found().size == 0
+    case r: Miss => true
   }
-  def hitList(): List[Point] = select this {
-    case r is Hits: r.found()
-    case r is Miss: new ArrayList[Point]()
+  def hitList(): List[Point] = this match {
+    case r: Hits => r.found()
+    case r: Miss => new ArrayList[Point]()
   }
 }
 

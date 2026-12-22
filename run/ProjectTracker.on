@@ -1,7 +1,7 @@
 // ProjectTracker.on — Software project milestone and task tracking system.
 // Exercises: homogeneous enum with methods, ADT enum with cases, records with
 // example clause, classes with mutable List[Object] fields, collection pipelines
-// (filter/map/fold/groupBy/sortedBy/find/distinct), select with type patterns,
+// (filter/map/fold/groupBy/sortedBy/find/distinct), match with type patterns,
 // nullable handling, string interpolation, extension methods (String/Int/Double),
 // foreach on ranges, list, and map entries, while loops, closures, try/catch.
 
@@ -54,17 +54,17 @@ extension Double {
 enum Priority {
   Critical, High, Medium, Low
 public:
-  def label(): String = select this {
-    case Priority::Critical: "CRIT"
-    case Priority::High:     "HIGH"
-    case Priority::Medium:   " MED"
-    case Priority::Low:      " LOW"
+  def label(): String = this match {
+    case Priority::Critical => "CRIT"
+    case Priority::High => "HIGH"
+    case Priority::Medium => " MED"
+    case Priority::Low => " LOW"
   }
-  def weight(): Int = select this {
-    case Priority::Critical: 4
-    case Priority::High:     3
-    case Priority::Medium:   2
-    case Priority::Low:      1
+  def weight(): Int = this match {
+    case Priority::Critical => 4
+    case Priority::High => 3
+    case Priority::Medium => 2
+    case Priority::Low => 1
   }
 }
 
@@ -76,23 +76,23 @@ enum Status {
   case Done(actualHrs: Int)
   case Blocked(reason: String)
 public:
-  def shortLabel(): String = select this {
-    case s is InProgress: "WIP"
-    case s is Done:       "DONE"
-    case s is Blocked:    "BLKD"
-    else:                 "TODO"
+  def shortLabel(): String = this match {
+    case s: InProgress => "WIP"
+    case s: Done => "DONE"
+    case s: Blocked => "BLKD"
+    case _ => "TODO"
   }
-  def longLabel(): String = select this {
-    case s is InProgress: "In Progress (#{s.pct()}%)"
-    case s is Done:       "Done (#{s.actualHrs()} hrs actual)"
-    case s is Blocked:    "Blocked — #{s.reason()}"
-    else:                 "To Do"
+  def longLabel(): String = this match {
+    case s: InProgress => "In Progress (#{s.pct()}%)"
+    case s: Done => "Done (#{s.actualHrs()} hrs actual)"
+    case s: Blocked => "Blocked — #{s.reason()}"
+    case _ => "To Do"
   }
-  def isDone(): Boolean = select this { case s is Done: true; else: false }
-  def isBlocked(): Boolean = select this { case s is Blocked: true; else: false }
-  def isActive(): Boolean = select this { case s is InProgress: true; else: false }
-  def actualHrs(): Int = select this { case s is Done: s.actualHrs(); else: 0 }
-  def blockReason(): String = select this { case s is Blocked: s.reason(); else: "" }
+  def isDone(): Boolean = this match { case s: Done => true; case _ => false }
+  def isBlocked(): Boolean = this match { case s: Blocked => true; case _ => false }
+  def isActive(): Boolean = this match { case s: InProgress => true; case _ => false }
+  def actualHrs(): Int = this match { case s: Done => s.actualHrs(); case _ => 0 }
+  def blockReason(): String = this match { case s: Blocked => s.reason(); case _ => "" }
 }
 
 // ─── Task record ──────────────────────────────────────────────────────────────

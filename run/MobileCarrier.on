@@ -3,7 +3,7 @@
 // records with methods (Plan, Customer, Usage, BillLine), class with
 // ArrayList, collection pipelines (filter/fold/sortedBy/take/groupBy),
 // foreach on ArrayList, foreach (k,v) on Map, nullable fields, string
-// interpolation, select/pattern matching on enum, recursive helpers.
+// interpolation, match/pattern matching on enum, recursive helpers.
 
 import { java.util.ArrayList }
 
@@ -17,11 +17,11 @@ extension Int {
 enum CustomerStatus {
   ACTIVE, SUSPENDED, CANCELLED
 public:
-  def label(): String = select this {
-    case CustomerStatus::ACTIVE:    "Active"
-    case CustomerStatus::SUSPENDED: "Suspended"
-    case CustomerStatus::CANCELLED: "Cancelled"
-    else: "Unknown"
+  def label(): String = this match {
+    case CustomerStatus::ACTIVE => "Active"
+    case CustomerStatus::SUSPENDED => "Suspended"
+    case CustomerStatus::CANCELLED => "Cancelled"
+    case _ => "Unknown"
   }
 }
 

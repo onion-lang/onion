@@ -1,5 +1,5 @@
 // Othello (Reversi) — two AIs compete using a positional-weight heuristic
-// Features: records, foreach/range, select/pattern-match, string interpolation,
+// Features: records, foreach/range, match/pattern-match, string interpolation,
 //           mutable arrays, nested loops, collection methods
 
 record Position(row: Int, col: Int)
@@ -13,16 +13,16 @@ def opponent(p: Int): Int = if p == BLACK { WHITE } else { BLACK }
 def playerName(p: Int): String = if p == BLACK { "Black" } else { "White" }
 
 // 8 directions: NW N NE W E SW S SE
-def dr(d: Int): Int = select d {
-  case 0, 1, 2: -1
-  case 3, 4: 0
-  else: 1
+def dr(d: Int): Int = d match {
+  case 0 | 1 | 2 => -1
+  case 3 | 4 => 0
+  case _ => 1
 }
 
-def dc(d: Int): Int = select d {
-  case 0, 3, 5: -1
-  case 1, 6: 0
-  else: 1
+def dc(d: Int): Int = d match {
+  case 0 | 3 | 5 => -1
+  case 1 | 6 => 0
+  case _ => 1
 }
 
 def initBoard(): Int[] {
@@ -116,9 +116,9 @@ def countPieces(board: Int[], player: Int): Int {
   return count
 }
 
-def colLetter(c: Int): String = select c {
-  case 0: "a"; case 1: "b"; case 2: "c"; case 3: "d"
-  case 4: "e"; case 5: "f"; case 6: "g"; else: "h"
+def colLetter(c: Int): String = c match {
+  case 0 => "a"; case 1 => "b"; case 2 => "c"; case 3 => "d"
+  case 4 => "e"; case 5 => "f"; case 6 => "g"; case _ => "h"
 }
 
 def printBoard(board: Int[], label: String): void {
@@ -129,8 +129,8 @@ def printBoard(board: Int[], label: String): void {
   foreach r: Int in 0..<8 {
     var line: String = "#{r + 1} "
     foreach c: Int in 0..<8 {
-      val sym: String = select board[r * 8 + c] {
-        case 1: "B"; case 2: "W"; else: "."
+      val sym: String = board[r * 8 + c] match {
+        case 1 => "B"; case 2 => "W"; case _ => "."
       }
       line = line + sym + " "
     }

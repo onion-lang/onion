@@ -24,7 +24,7 @@ What the Onion code decides:
 - An `if` narrows each branch by the facts of its condition, joins the branch types, adopts
   the expected type when both branches fit it, and pins an unpinned `Option::none()` / `[]`
   branch to the other branch's type (#3255).
-- The checks `select` and `try` share: a boolean condition (E0000, E0070 for `Boolean?`), a
+- The checks `match` and `try` share: a boolean condition (E0000, E0070 for `Boolean?`), a
   branch that becomes a statement, a raw join checked against an applied target (#3241), and
   the join of several branches.
 
@@ -48,7 +48,7 @@ What the Onion code decides, for every statement form a block can hold:
   (with the induction variable), `foreach` over an array, an `Iterable`, or a map's
   `(k, v)` pairs, labeled loops, and `break`/`continue` outside a loop.
 - `if` as a statement, including a guard clause that narrows the rest of the block.
-- `return`, `throw`, `synchronized`, `select` as a statement, and `try` with resources and
+- `return`, `throw`, `synchronized`, `match` as a statement, and `try` with resources and
   catch clauses (an unreachable catch is reported).
 - A statement after one that cannot complete gets the unreachable-code warning.
 
@@ -67,7 +67,7 @@ The interfaces and their hosts are in `typing/CallHelpersHost.scala`.
 
 - `f(x)` on a local or field holding a function value is typed as `f.call(x)`. A null check
   narrows it (#3493). A still-nullable `f` gets E0070.
-- `case 1, 2, 3:` in a value `select` becomes `x == 1 || x == 2 || x == 3`. A pattern that
+- `case 1, 2, 3 =>` in a value `match` becomes `x == 1 || x == 2 || x == 3`. A pattern that
   does not fit the scrutinee gets E0000.
 - A method lookup reports E0005 (none), E0006 (two equally good) or E0013 (not accessible).
   Declaring a parameter twice in one scope reports E0007.

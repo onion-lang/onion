@@ -17,8 +17,8 @@ public:
   if true { println(1) }  ; println(2)
   for var i = 0; i < 2; i++ { println(i) };
   try { println(3) } catch e: Exception { println(e) };
-  select 1 { case 1: println(4)
-    else: println(5) };
+  1 match { case 1 => println(4)
+    case _ => println(5) };
   def twice(n: Int): Int { return n * 2 }; println(twice(3))
   do { println(6) } while false;
 }

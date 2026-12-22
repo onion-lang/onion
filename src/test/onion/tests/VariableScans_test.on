@@ -42,7 +42,7 @@ public:
     test("visit both the patterns and bodies in a list of case pairs") {
       val patterns: List[AST.Pattern] = [new AST.ExpressionPattern(write("pattern"))]
       val branch = block([write("branch")])
-      val choice = new AST.SelectExpression(loc, id("subject"), [AST::pair(patterns, branch)], null)
+      val choice = new AST.MatchExpression(loc, id("subject"), [AST::pair(patterns, branch)], null)
       val memo = new IdentityHashMap[AST.Node, JSet[String]]()
       assertEquals(AssignedVariableScanner::scan(choice, memo), JSet::of("pattern", "branch"))
       assertEquals(memo.get(branch), JSet::of("branch"))

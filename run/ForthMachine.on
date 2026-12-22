@@ -2,7 +2,7 @@
 // Exercises: ADT case-enum (ForthError), mutable class state (List-as-stack,
 // LinkedHashMap-as-dictionary), ArrayList ops (<<, .size, .remove), while/for
 // loops, try/catch (integer parsing), extension String (isInt/toInt/padLeft/
-// repeatStr), select/pattern-matching, nullable types, closures, collection
+// repeatStr), match/pattern-matching, nullable types, closures, collection
 // pipelines (foreach/reduce), generics (List[Object], List[String]),
 // StringBuilder, recursive method calls, deeply nested IF/ELSE/THEN.
 //
@@ -32,11 +32,11 @@ enum ForthError {
   case DivByZero
   case Syntax(msg: String)
 public:
-  def text(): String = select this {
-    case e  is Underflow: "stack underflow in '" + e.word() + "'"
-    case e  is Unknown:   "unknown word '" + e.name() + "'"
-    case _d is DivByZero: "division by zero"
-    case e  is Syntax:    "syntax: " + e.msg()
+  def text(): String = this match {
+    case e: Underflow => "stack underflow in '" + e.word() + "'"
+    case e: Unknown => "unknown word '" + e.name() + "'"
+    case _d: DivByZero => "division by zero"
+    case e: Syntax => "syntax: " + e.msg()
   }
 }
 

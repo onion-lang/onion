@@ -1,7 +1,7 @@
 // HospitalWard.on — Hospital patient management system (~220 lines).
 // Exercises: case-enum (ADT), records with body methods, class with mutable
 // state, generics, collection pipelines (filter/map/sortedBy/groupBy/find/
-// partition/fold), foreach map-destructuring, select pattern matching,
+// partition/fold), foreach map-destructuring, pattern matching,
 // nullable, closures, string interpolation, try/catch, recursion.
 
 // ── Enums ────────────────────────────────────────────────────────────────
@@ -13,18 +13,18 @@ enum Severity {
   case Critical
 
   public:
-  def label(): String = select this {
-    case s is Low:      "LOW"
-    case s is Moderate: "MOD"
-    case s is High:     "HIGH"
-    case s is Critical: "CRIT"
+  def label(): String = this match {
+    case s: Low => "LOW"
+    case s: Moderate => "MOD"
+    case s: High => "HIGH"
+    case s: Critical => "CRIT"
   }
 
-  def priority(): Int = select this {
-    case s is Low:      1
-    case s is Moderate: 2
-    case s is High:     3
-    case s is Critical: 4
+  def priority(): Int = this match {
+    case s: Low => 1
+    case s: Moderate => 2
+    case s: High => 3
+    case s: Critical => 4
   }
 }
 
@@ -161,11 +161,11 @@ val patients: List[Patient] = [
 
 // Admit patients to their wards
 foreach p: Patient in patients {
-  select p.ward() {
-    case "ICU":          icuWard.admit(p)
-    case "Cardiology":   cardioWard.admit(p)
-    case "Orthopaedics": orthoWard.admit(p)
-    else: IO::println("Unknown ward: #{p.ward()}")
+  p.ward() match {
+    case "ICU" => icuWard.admit(p)
+    case "Cardiology" => cardioWard.admit(p)
+    case "Orthopaedics" => orthoWard.admit(p)
+    case _ => IO::println("Unknown ward: #{p.ward()}")
   }
 }
 

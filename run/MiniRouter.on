@@ -14,16 +14,16 @@ enum HttpMethod {
   case DELETE
   case PATCH
 public:
-  def label(): String = select this {
-    case m is GET:    "GET"
-    case m is POST:   "POST"
-    case m is PUT:    "PUT"
-    case m is DELETE: "DELETE"
-    case m is PATCH:  "PATCH"
+  def label(): String = this match {
+    case m: GET => "GET"
+    case m: POST => "POST"
+    case m: PUT => "PUT"
+    case m: DELETE => "DELETE"
+    case m: PATCH => "PATCH"
   }
-  def isMutating(): Boolean = select this {
-    case m is GET: false
-    else:          true
+  def isMutating(): Boolean = this match {
+    case m: GET => false
+    case _ => true
   }
   def sameAs(other: HttpMethod): Boolean = this.label() == other.label()
 }
@@ -35,19 +35,19 @@ enum Segment {
   case Param(name: String)
   case Wild
 public:
-  def matches(part: String): Boolean = select this {
-    case s is Static: s.value() == part
-    case p is Param:  true
-    case w is Wild:   true
+  def matches(part: String): Boolean = this match {
+    case s: Static => s.value() == part
+    case p: Param => true
+    case w: Wild => true
   }
-  def paramName(): String? = select this {
-    case p is Param: p.name()
-    else:            null
+  def paramName(): String? = this match {
+    case p: Param => p.name()
+    case _ => null
   }
-  def label(): String = select this {
-    case s is Static: s.value()
-    case p is Param:  ":#{p.name()}"
-    case w is Wild:   "*"
+  def label(): String = this match {
+    case s: Static => s.value()
+    case p: Param => ":#{p.name()}"
+    case w: Wild => "*"
   }
 }
 
@@ -79,12 +79,12 @@ public:
   static def serverError(msg: String): Response = new Response(500, msg, "text/plain")
   static def created(body: String): Response = new Response(201, body, "application/json")
   def isSuccess(): Boolean = status() >= 200 && status() < 300
-  def statusClass(): String = select status() / 100 {
-    case 2: "2xx"
-    case 3: "3xx"
-    case 4: "4xx"
-    case 5: "5xx"
-    else:   "???"
+  def statusClass(): String = status() / 100 match {
+    case 2 => "2xx"
+    case 3 => "3xx"
+    case 4 => "4xx"
+    case 5 => "5xx"
+    case _ => "???"
   }
   def summary(): String = "[#{status()} #{statusClass()}] #{body()}"
 }

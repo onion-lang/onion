@@ -2,7 +2,7 @@
 // Exercises: ADT case-enums, data-carrying enums, records with body methods,
 // classes, interfaces, inheritance, generics, collection pipelines
 // (map/filter/fold/groupBy/sortedBy/distinct/find/partition/zip/reduce),
-// select/pattern matching, nullable, closures, string interpolation,
+// match/pattern matching, nullable, closures, string interpolation,
 // try/catch, recursion, while, foreach (ranges and map k,v), extension methods.
 
 import { java.util.ArrayList }
@@ -58,17 +58,17 @@ enum QuestionType {
   case Likert(labels: List[String])
   case FreeText
 public:
-  def label(): String = select this {
-    case q is YesNo:       "Yes/No"
-    case q is RatingScale: "Rating #{q.lo()}--#{q.hi()}"
-    case q is MultiChoice: "Multiple choice (#{q.options().size} options)"
-    case q is Likert:      "Likert (#{q.labels().size} levels)"
-    case q is FreeText:    "Free text"
+  def label(): String = this match {
+    case q: YesNo => "Yes/No"
+    case q: RatingScale => "Rating #{q.lo()}--#{q.hi()}"
+    case q: MultiChoice => "Multiple choice (#{q.options().size} options)"
+    case q: Likert => "Likert (#{q.labels().size} levels)"
+    case q: FreeText => "Free text"
   }
-  def isNumeric(): Boolean = select this {
-    case q is RatingScale: true
-    case q is Likert:      true
-    else:                  false
+  def isNumeric(): Boolean = this match {
+    case q: RatingScale => true
+    case q: Likert => true
+    case _ => false
   }
 }
 
@@ -272,8 +272,8 @@ public:
       IO::println("  Type    : #{q.kind().label()}")
       IO::println("  Answered: #{answers.size} / #{total}")
       val kind: QuestionType = q.kind()
-      select kind {
-        case k is YesNo: {
+      kind match {
+        case k: YesNo => {
           val counts: List[Int] = survey.yesNoCounts(q.id())
           val yes: Int = counts.get(0) as Int
           val no: Int  = counts.get(1) as Int
@@ -283,7 +283,7 @@ public:
           IO::println("  Yes: #{yes} (#{yesPct})")
           IO::println("  No : #{no} (#{noPct})")
         }
-        case k is RatingScale: {
+        case k: RatingScale => {
           val mean: Double = survey.meanRating(q.id()).round2()
           val range: Int = k.hi() - k.lo() + 1
           val bar: Int = if mean == 0.0 { 0 } else {
@@ -292,7 +292,7 @@ public:
           IO::println("  Mean: #{mean}  [#{bar.stars(10)}]")
           IO::println("  Range: #{k.lo()} -- #{k.hi()}")
         }
-        case k is MultiChoice: {
+        case k: MultiChoice => {
           val counts: Map[Object, Object] = survey.choiceCounts(q.id())
           val n: Int = answers.size
           foreach (opt, cnt) in counts {
@@ -302,7 +302,7 @@ public:
             IO::println("  #{label} #{c.lpad(3)} (#{pct}%)")
           }
         }
-        case k is Likert: {
+        case k: Likert => {
           val counts: Map[Object, Object] = survey.choiceCounts(q.id())
           val n: Int = answers.size
           foreach (lvl, cnt) in counts {
@@ -314,7 +314,7 @@ public:
           val mean: Double = survey.meanRating(q.id()).round2()
           IO::println("  Mean level index: #{mean}")
         }
-        case k is FreeText: {
+        case k: FreeText => {
           IO::println("  Sample responses:")
           var i: Int = 0
           while i < answers.size && i < 3 {
@@ -323,7 +323,7 @@ public:
             i = i + 1
           }
         }
-        else: IO::println("  (unknown question type)")
+        case _ => IO::println("  (unknown question type)")
       }
     }
     IO::println("")
@@ -341,11 +341,11 @@ public:
       else if nps >= 0.0  { Sentiment::Neutral }
       else if nps >= -30.0 { Sentiment::Mixed }
       else                 { Sentiment::Negative }
-    val label: String = select sentiment {
-      case Sentiment::Positive: "Excellent"
-      case Sentiment::Neutral:  "Needs work"
-      case Sentiment::Mixed:    "Concerning"
-      case Sentiment::Negative: "Critical"
+    val label: String = sentiment match {
+      case Sentiment::Positive => "Excellent"
+      case Sentiment::Neutral => "Needs work"
+      case Sentiment::Mixed => "Concerning"
+      case Sentiment::Negative => "Critical"
     }
     IO::println("  Interpretation: #{label}")
     IO::println("")

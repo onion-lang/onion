@@ -6,7 +6,7 @@
 //
 // Exercises: ADT case-enum (TurtleCmd: Forward / TurnLeft / TurnRight /
 //   PushState / PopState / Noop), records (LSystem / ExpandStats / RankEntry),
-//   Map[String,String] with `[:]` literal, foreach (k,v) over Map, select/is
+//   Map[String,String] with `[:]` literal, foreach (k,v) over Map, match/is
 //   pattern matching, extension String (charAt loop), collection pipelines
 //   (sortedBy / map / filter / fold / find / groupBy), while / foreach over
 //   ranges, string interpolation, nullable checks, try/catch.
@@ -22,13 +22,13 @@ enum TurtleCmd {
   case PopState    // restore turtle state (symbol: ])
   case Noop        // any other symbol — ignored by turtle
 public:
-  def symbol(): String = select this {
-    case x is Forward:   "F"
-    case x is TurnLeft:  "+"
-    case x is TurnRight: "-"
-    case x is PushState: "["
-    case x is PopState:  "]"
-    case x is Noop:      "?"
+  def symbol(): String = this match {
+    case x: Forward => "F"
+    case x: TurnLeft => "+"
+    case x: TurnRight => "-"
+    case x: PushState => "["
+    case x: PopState => "]"
+    case x: Noop => "?"
   }
 }
 
@@ -94,13 +94,13 @@ def countCmds(s: String, iter: Int): ExpandStats {
   var i: Int = 0
   while i < s.length() {
     val cmd: TurtleCmd = cmdFor("" + s.charAt(i))
-    select cmd {
-      case x is Forward:   fwd++
-      case x is TurnLeft:  turns++
-      case x is TurnRight: turns++
-      case x is PushState: branches++
-      case x is PopState:  {}
-      case x is Noop:      {}
+    cmd match {
+      case x: Forward => fwd++
+      case x: TurnLeft => turns++
+      case x: TurnRight => turns++
+      case x: PushState => branches++
+      case x: PopState => {}
+      case x: Noop => {}
     }
     i++
   }

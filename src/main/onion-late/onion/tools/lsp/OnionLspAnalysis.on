@@ -38,7 +38,7 @@ final class OnionLspAnalysis {
     "def", "var", "val", "if", "else", "while", "for", "return", "break", "continue",
     "new", "this", "super", "null", "true", "false", "import", "package",
     "try", "catch", "finally", "throw", "throws", "enum", "record", "sealed",
-    "select", "case", "otherwise", "extends", "implements"
+    "match", "case", "otherwise", "extends", "implements"
   ]
 
   static val BUILTIN_TYPES: List[String] = [
@@ -416,54 +416,54 @@ final class OnionLspAnalysis {
     return if m.find() { m.group() } else { "" }
   }
 
-  static def keywordDescription(keyword: String): String = select keyword {
-    case "class": "Declares a class type."
-    case "interface": "Declares an interface type."
-    case "abstract": "Marks a class or method as abstract."
-    case "final": "Prevents inheritance or overriding."
-    case "static": "Declares a static member."
-    case "def": "Declares a method or function."
-    case "var": "Declares a mutable variable."
-    case "val": "Declares an immutable variable."
-    case "if": "Conditional branching."
-    case "else": "Alternative branch in conditional."
-    case "while": "Loop construct."
-    case "for": "For loop construct."
-    case "return": "Returns a value from a method."
-    case "new": "Creates a new instance."
-    case "enum": "Declares an enumeration type."
-    case "record": "Declares a record type."
-    case "sealed": "Restricts subclassing."
-    case "select": "Pattern matching expression."
-    else: "Onion language keyword."
+  static def keywordDescription(keyword: String): String = keyword match {
+    case "class" => "Declares a class type."
+    case "interface" => "Declares an interface type."
+    case "abstract" => "Marks a class or method as abstract."
+    case "final" => "Prevents inheritance or overriding."
+    case "static" => "Declares a static member."
+    case "def" => "Declares a method or function."
+    case "var" => "Declares a mutable variable."
+    case "val" => "Declares an immutable variable."
+    case "if" => "Conditional branching."
+    case "else" => "Alternative branch in conditional."
+    case "while" => "Loop construct."
+    case "for" => "For loop construct."
+    case "return" => "Returns a value from a method."
+    case "new" => "Creates a new instance."
+    case "enum" => "Declares an enumeration type."
+    case "record" => "Declares a record type."
+    case "sealed" => "Restricts subclassing."
+    case "match" => "Pattern matching expression."
+    case _ => "Onion language keyword."
   }
 
-  static def typeDescription(name: String): String = select name {
-    case "Int": "32-bit signed integer."
-    case "Long": "64-bit signed integer."
-    case "Short": "16-bit signed integer."
-    case "Byte": "8-bit signed integer."
-    case "Float": "32-bit floating point."
-    case "Double": "64-bit floating point."
-    case "Boolean": "True or false value."
-    case "Char": "16-bit Unicode character."
-    case "String": "Immutable sequence of characters."
-    case "Unit": "No meaningful value (like void)."
-    case "Option": "Optional value: Some(value) or None."
-    case "Result": "Success or error: Ok(value) or Err(error)."
-    else: "Built-in type."
+  static def typeDescription(name: String): String = name match {
+    case "Int" => "32-bit signed integer."
+    case "Long" => "64-bit signed integer."
+    case "Short" => "16-bit signed integer."
+    case "Byte" => "8-bit signed integer."
+    case "Float" => "32-bit floating point."
+    case "Double" => "64-bit floating point."
+    case "Boolean" => "True or false value."
+    case "Char" => "16-bit Unicode character."
+    case "String" => "Immutable sequence of characters."
+    case "Unit" => "No meaningful value (like void)."
+    case "Option" => "Optional value: Some(value) or None."
+    case "Result" => "Success or error: Ok(value) or Err(error)."
+    case _ => "Built-in type."
   }
 
-  static def moduleDescription(name: String): String = select name {
-    case "IO": "Input/output operations.\n- `IO::println(msg)` - Print with newline\n- `IO::print(msg)` - Print without newline\n- `IO::readLine()` - Read line from stdin"
-    case "Strings": "String manipulation utilities."
-    case "Files": "File system operations."
-    case "DateTime": "Date and time utilities."
-    case "Http": "HTTP client operations."
-    case "Json": "JSON parsing and serialization."
-    case "Regex": "Regular expression operations."
-    case "Math": "Mathematical functions."
-    else: "Standard library module."
+  static def moduleDescription(name: String): String = name match {
+    case "IO" => "Input/output operations.\n- `IO::println(msg)` - Print with newline\n- `IO::print(msg)` - Print without newline\n- `IO::readLine()` - Read line from stdin"
+    case "Strings" => "String manipulation utilities."
+    case "Files" => "File system operations."
+    case "DateTime" => "Date and time utilities."
+    case "Http" => "HTTP client operations."
+    case "Json" => "JSON parsing and serialization."
+    case "Regex" => "Regular expression operations."
+    case "Math" => "Mathematical functions."
+    case _ => "Standard library module."
   }
 
   static def parametersOf(signature: String): List[String] {

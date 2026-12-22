@@ -17,18 +17,18 @@ enum ClimateZone {
   case Polar(maxTempC: Double)
 
   public:
-    def name(): String = select this {
-      case a is Arid:      "Arid"
-      case t is Temperate: "Temperate"
-      case tr is Tropical: "Tropical"
-      case p is Polar:     "Polar"
+    def name(): String = this match {
+      case a: Arid => "Arid"
+      case t: Temperate => "Temperate"
+      case tr: Tropical => "Tropical"
+      case p: Polar => "Polar"
     }
 
-    def describe(): String = select this {
-      case a is Arid:      "Annual rainfall " + a.annualRainMm() + "mm"
-      case t is Temperate: "Average temp " + t.avgTempC() + "C"
-      case tr is Tropical: "Min temp " + tr.minTempC() + "C"
-      case p is Polar:     "Max temp " + p.maxTempC() + "C"
+    def describe(): String = this match {
+      case a: Arid => "Annual rainfall " + a.annualRainMm() + "mm"
+      case t: Temperate => "Average temp " + t.avgTempC() + "C"
+      case tr: Tropical => "Min temp " + tr.minTempC() + "C"
+      case p: Polar => "Max temp " + p.maxTempC() + "C"
     }
 }
 
@@ -41,25 +41,25 @@ record StationReport(
   zone: ClimateZone
 )
 
-def toSeason(month: Int): Season = select month {
-  case 3, 4, 5: Season::SPRING
-  case 6, 7, 8: Season::SUMMER
-  case 9, 10, 11: Season::AUTUMN
-  else: Season::WINTER
+def toSeason(month: Int): Season = month match {
+  case 3 | 4 | 5 => Season::SPRING
+  case 6 | 7 | 8 => Season::SUMMER
+  case 9 | 10 | 11 => Season::AUTUMN
+  case _ => Season::WINTER
 }
 
-def seasonName(s: Season): String = select s {
-  case Season::SPRING: "Spring"
-  case Season::SUMMER: "Summer"
-  case Season::AUTUMN: "Autumn"
-  case Season::WINTER: "Winter"
+def seasonName(s: Season): String = s match {
+  case Season::SPRING => "Spring"
+  case Season::SUMMER => "Summer"
+  case Season::AUTUMN => "Autumn"
+  case Season::WINTER => "Winter"
 }
 
-def qualityName(q: AirQuality): String = select q {
-  case AirQuality::GOOD:      "Good"
-  case AirQuality::MODERATE:  "Moderate"
-  case AirQuality::POOR:      "Poor"
-  case AirQuality::HAZARDOUS: "Hazardous"
+def qualityName(q: AirQuality): String = q match {
+  case AirQuality::GOOD => "Good"
+  case AirQuality::MODERATE => "Moderate"
+  case AirQuality::POOR => "Poor"
+  case AirQuality::HAZARDOUS => "Hazardous"
 }
 
 def humidityQuality(pct: Int): AirQuality {

@@ -1,7 +1,7 @@
 // SimAnneal.on — Simulated Annealing for the Travelling Salesman Problem
 // Exercises: records, data-carrying enum, extension methods on Double/Int,
 // collection pipelines (map/filter/sortedBy/find), closures, foreach (ranges
-// and map k,v), while, select/pattern matching, string interpolation #{}
+// and map k,v), while, match/pattern matching, string interpolation #{}
 
 import { java.lang.Math }
 
@@ -24,10 +24,10 @@ record EdgeStat(from: String, to: String, dist: Double)
 
 enum CoolingSchedule { Exponential, Linear, Logarithmic }
 extension CoolingSchedule {
-  def label(): String = select this {
-    case CoolingSchedule::Exponential:  "Exponential"
-    case CoolingSchedule::Linear:       "Linear"
-    case CoolingSchedule::Logarithmic:  "Logarithmic"
+  def label(): String = this match {
+    case CoolingSchedule::Exponential => "Exponential"
+    case CoolingSchedule::Linear => "Linear"
+    case CoolingSchedule::Logarithmic => "Logarithmic"
   }
 }
 
@@ -111,12 +111,12 @@ def buildGreedyTour(cities: List[City]): List[Int] {
 // ── Temperature cooling ───────────────────────────────────────────────────────
 
 def coolTemp(t: Double, t0: Double, step: Int, maxSteps: Int, schedule: CoolingSchedule): Double {
-  select schedule {
-    case CoolingSchedule::Exponential:
+  schedule match {
+    case CoolingSchedule::Exponential =>
       return t * 0.9995
-    case CoolingSchedule::Linear:
+    case CoolingSchedule::Linear =>
       return t0 * (1.0 - (step as Double) / (maxSteps as Double))
-    case CoolingSchedule::Logarithmic:
+    case CoolingSchedule::Logarithmic =>
       return t0 / Math::log((step + 2) as Double)
   }
 }

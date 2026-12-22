@@ -1,6 +1,6 @@
 // PetClinic.on — Veterinary clinic management system
 // Exercises: data-carrying ADT enums, records with methods, classes,
-// generics, collection pipelines (map/filter/fold), select/pattern matching,
+// generics, collection pipelines (map/filter/fold), match/pattern matching,
 // nullable types, string interpolation, closures, foreach (ranges + map k,v).
 
 // ─── Species enum ─────────────────────────────────────────────────────────────
@@ -12,19 +12,19 @@ enum Species {
   case Bird(commonName: String, avgLifespanYears: Int)
   case Reptile(commonName: String, avgLifespanYears: Int)
 public:
-  def lifespan(): Int = select this {
-    case d is Dog:     d.avgLifespanYears()
-    case c is Cat:     c.avgLifespanYears()
-    case r is Rabbit:  r.avgLifespanYears()
-    case b is Bird:    b.avgLifespanYears()
-    case r is Reptile: r.avgLifespanYears()
+  def lifespan(): Int = this match {
+    case d: Dog => d.avgLifespanYears()
+    case c: Cat => c.avgLifespanYears()
+    case r: Rabbit => r.avgLifespanYears()
+    case b: Bird => b.avgLifespanYears()
+    case r: Reptile => r.avgLifespanYears()
   }
-  def label(): String = select this {
-    case d is Dog:     d.commonName()
-    case c is Cat:     c.commonName()
-    case r is Rabbit:  r.commonName()
-    case b is Bird:    b.commonName()
-    case r is Reptile: r.commonName()
+  def label(): String = this match {
+    case d: Dog => d.commonName()
+    case c: Cat => c.commonName()
+    case r: Rabbit => r.commonName()
+    case b: Bird => b.commonName()
+    case r: Reptile => r.commonName()
   }
 }
 
@@ -37,19 +37,19 @@ enum VisitType {
   case Dental
   case Emergency
 public:
-  def label(): String = select this {
-    case v is Checkup:     "Annual Checkup"
-    case v is Vaccination: "Vaccination"
-    case v is Surgery:     "Surgery"
-    case v is Dental:      "Dental Cleaning"
-    case v is Emergency:   "Emergency Visit"
+  def label(): String = this match {
+    case v: Checkup => "Annual Checkup"
+    case v: Vaccination => "Vaccination"
+    case v: Surgery => "Surgery"
+    case v: Dental => "Dental Cleaning"
+    case v: Emergency => "Emergency Visit"
   }
-  def baseCost(): Double = select this {
-    case v is Checkup:     75.0
-    case v is Vaccination: 45.0
-    case v is Surgery:     450.0
-    case v is Dental:      180.0
-    case v is Emergency:   200.0
+  def baseCost(): Double = this match {
+    case v: Checkup => 75.0
+    case v: Vaccination => 45.0
+    case v: Surgery => 450.0
+    case v: Dental => 180.0
+    case v: Emergency => 200.0
   }
 }
 

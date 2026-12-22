@@ -66,16 +66,16 @@ public:
     this.plan = p
   }
 
-  def periodsPerYear(): Int = select plan.frequency {
-    case m is Monthly:  m.periods()
-    case b is BiWeekly: b.periods()
-    case w is Weekly:   w.periods()
+  def periodsPerYear(): Int = plan.frequency match {
+    case m: Monthly => m.periods()
+    case b: BiWeekly => b.periods()
+    case w: Weekly => w.periods()
   }
 
-  def frequencyLabel(): String = select plan.frequency {
-    case m is Monthly:  m.label()
-    case b is BiWeekly: b.label()
-    case w is Weekly:   w.label()
+  def frequencyLabel(): String = plan.frequency match {
+    case m: Monthly => m.label()
+    case b: BiWeekly => b.label()
+    case w: Weekly => w.label()
   }
 
   def periodicRate(): Double = plan.annualRate / 100.0 / periodsPerYear().toDouble()

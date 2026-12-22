@@ -6,7 +6,7 @@
 //   - a self-checking demo: a table of (pattern, input, expected) cases, run and
 //     tallied against their expected results
 // Exercises: recursive-descent parsing with a mutable-field class, ADT case-enum
-// with a recursive select-based method, function-typed parameters used as
+// with a recursive match-based method, function-typed parameters used as
 // backtracking continuations (`Int -> Boolean`), closures capturing outer
 // locals, records, collection pipelines, string interpolation, nested control
 // flow, and a self-checking pass/fail summary.
@@ -30,15 +30,15 @@ public:
   // whatever `k` returns for the first position that makes it succeed.
   // Backtracking falls out naturally: alternatives and repetitions retry with
   // a different split point whenever the continuation rejects one.
-  def go(s: String, i: Int, k: Int -> Boolean): Boolean = select this {
-    case _e is Eps: k(i)
-    case l is Lit: if i < s.length && s.charAt(i) == l.c() { k(i + 1) } else { false }
-    case _a is AnyChar: if i < s.length { k(i + 1) } else { false }
-    case c is Concat: c.a().go(s, i, (j) -> c.b().go(s, j, k))
-    case a is Alt: a.a().go(s, i, k) || a.b().go(s, i, k)
-    case st is Star: st.a().go(s, i, (j) -> j > i && st.go(s, j, k)) || k(i)
-    case p is Plus: p.a().go(s, i, (j) -> new Star(p.a()).go(s, j, k))
-    case o is Opt: o.a().go(s, i, k) || k(i)
+  def go(s: String, i: Int, k: Int -> Boolean): Boolean = this match {
+    case _e: Eps => k(i)
+    case l: Lit => if i < s.length && s.charAt(i) == l.c() { k(i + 1) } else { false }
+    case _a: AnyChar => if i < s.length { k(i + 1) } else { false }
+    case c: Concat => c.a().go(s, i, (j) -> c.b().go(s, j, k))
+    case a: Alt => a.a().go(s, i, k) || a.b().go(s, i, k)
+    case st: Star => st.a().go(s, i, (j) -> j > i && st.go(s, j, k)) || k(i)
+    case p: Plus => p.a().go(s, i, (j) -> new Star(p.a()).go(s, j, k))
+    case o: Opt => o.a().go(s, i, k) || k(i)
   }
 }
 

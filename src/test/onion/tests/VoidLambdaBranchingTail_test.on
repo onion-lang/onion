@@ -33,16 +33,16 @@ IO::print(out.toString())
 """)
     }
 
-    test("so does one for `() -> void`, and an if and a select") {
+    test("so does one for `() -> void`, and an if and a match") {
       assertPrints("abc", """
 val out = new StringBuilder()
 def go(f: () -> void): void { f() }
 def note(s: String): void { out.append(s) }
 go { try { Integer::parseInt("x") } catch e: Exception { note("a") } }
 go { if out.length() > 0 { note("b") } else { 5 } }
-go { select 3 {
-  case 3: note("c")
-  else: 5
+go { 3 match {
+  case 3 => note("c")
+  case _ => 5
 } }
 IO::print(out.toString())
 """)

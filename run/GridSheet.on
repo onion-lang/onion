@@ -1,7 +1,7 @@
 // SpreadsheetEngine.on — a mini spreadsheet engine with formula evaluation
 // Exercises: records, ADT enums, data-carrying enums, classes, interfaces,
 // collection pipelines (map/filter/fold/groupBy/sortedBy/find/partition),
-// select/pattern matching, nullable, closures, string interpolation,
+// match/pattern matching, nullable, closures, string interpolation,
 // try/catch, recursion, while, foreach (ranges and map entries).
 
 import {
@@ -18,19 +18,19 @@ enum CellVal {
   case Err(msg: String)
   case Empty
 public:
-  def asDouble(): Double? = select this {
-    case v is Num: v.n()
-    else: null
+  def asDouble(): Double? = this match {
+    case v: Num => v.n()
+    case _ => null
   }
-  def asString(): String = select this {
-    case v is Num: formatNum(v.n())
-    case v is Str: v.s()
-    case v is Err: "#ERR:" + v.msg()
-    case e is Empty: ""
+  def asString(): String = this match {
+    case v: Num => formatNum(v.n())
+    case v: Str => v.s()
+    case v: Err => "#ERR:" + v.msg()
+    case e: Empty => ""
   }
-  def isError(): Boolean = select this {
-    case e is Err: true
-    else: false
+  def isError(): Boolean = this match {
+    case e: Err => true
+    case _ => false
   }
 }
 
@@ -595,7 +595,7 @@ foreach v: CellVal in sorted {
   if pd != null { IO::println("  Profit: " + formatNum(pd)) }
 }
 
-// Select-based categorization of each quarter
+// Match-based categorization of each quarter
 IO::println("")
 IO::println("--- Quarter Summaries ---")
 foreach q: Int in 0..<4 {
@@ -603,14 +603,14 @@ foreach q: Int in 0..<4 {
   val cost: CellVal = sheet.eval(new CellAddr(q, 2))
   val profit: CellVal = sheet.eval(new CellAddr(q, 3))
   val qLabel: String = quarters[q]
-  select profit {
-    case p is Num:
+  profit match {
+    case p: Num =>
       val pv: Double = p.n()
       val verdict: String = if pv >= 8000.0 { "excellent" } else if pv >= 4000.0 { "good" } else { "poor" }
       IO::println("#{qLabel}: rev=#{rev.asString()} cost=#{cost.asString()} profit=#{formatNum(pv)} [#{verdict}]")
-    case e is Err:
+    case e: Err =>
       IO::println("#{qLabel}: ERROR - #{e.msg()}")
-    else:
+    case _ =>
       IO::println("#{qLabel}: no data")
   }
 }

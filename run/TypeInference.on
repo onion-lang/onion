@@ -17,7 +17,7 @@
 //   4. Generalise free variables at let-bindings → ∀ quantified schemes.
 //   5. Instantiate a fresh copy of the scheme at every use of a let-bound name.
 //
-// Features exercised: ADT (case) enums; records; select / type-pattern matching;
+// Features exercised: ADT (case) enums; records; match / type-pattern matching;
 // Map[K,V] literals and foreach destructuring; List generics; closures;
 // class with mutable fields; string interpolation; recursion; extension methods.
 
@@ -71,8 +71,8 @@ public:
 
   // Walk the table until we find a non-variable or an unbound variable.
   def find(t: Ty): Ty = {
-    select t {
-      case v is TVar:
+    t match {
+      case v: TVar =>
         if table[v.id()] != null {
           val resolved: Ty = find(table[v.id()])
           table[v.id()] = resolved   // path compression
@@ -80,25 +80,25 @@ public:
         } else {
           t
         }
-      else: t
+      case _ => t
     }
   }
 
   // Full apply: recurse into constructor types.
   def apply(t: Ty): Ty = {
     val r: Ty = find(t)
-    select r {
-      case f is TFun: new TFun(apply(f.from()), apply(f.to()))
-      else: r
+    r match {
+      case f: TFun => new TFun(apply(f.from()), apply(f.to()))
+      case _ => r
     }
   }
 
   def occursIn(id: Int, t: Ty): Boolean = {
     val r: Ty = find(t)
-    select r {
-      case v is TVar: v.id() == id
-      case f is TFun: occursIn(id, f.from()) || occursIn(id, f.to())
-      else: false
+    r match {
+      case v: TVar => v.id() == id
+      case f: TFun => occursIn(id, f.from()) || occursIn(id, f.to())
+      case _ => false
     }
   }
 
@@ -116,43 +116,43 @@ public:
   }
 
   def unifyFound(ra: Ty, rb: Ty): void {
-    select ra {
-      case va is TVar: unifyLeftVar(va.id(), rb)
-      case fa is TFun: unifyLeftFun(fa, rb)
-      else:            unifyLeftConcrete(ra, rb)
+    ra match {
+      case va: TVar => unifyLeftVar(va.id(), rb)
+      case fa: TFun => unifyLeftFun(fa, rb)
+      case _ => unifyLeftConcrete(ra, rb)
     }
   }
 
   def unifyLeftVar(id: Int, rb: Ty): void {
-    select rb {
-      case vb is TVar: { if id != vb.id() { bind(id, rb) } }
-      else:            bindVar(id, rb)
+    rb match {
+      case vb: TVar => { if id != vb.id() { bind(id, rb) } }
+      case _ => bindVar(id, rb)
     }
   }
 
   def unifyLeftFun(fa: TFun, rb: Ty): void {
-    select rb {
-      case vb is TVar: bindVar(vb.id(), fa)
-      case fb is TFun: {
+    rb match {
+      case vb: TVar => bindVar(vb.id(), fa)
+      case fb: TFun => {
         unify(fa.from(), fb.from())
         unify(fa.to(),   fb.to())
       }
-      else: throw new RuntimeException("Cannot unify #{showTy(fa)} with #{showTy(rb)}")
+      case _ => throw new RuntimeException("Cannot unify #{showTy(fa)} with #{showTy(rb)}")
     }
   }
 
   def unifyLeftConcrete(ra: Ty, rb: Ty): void {
-    select rb {
-      case vb is TVar: bindVar(vb.id(), ra)
-      else:            unifyBothConcrete(ra, rb)
+    rb match {
+      case vb: TVar => bindVar(vb.id(), ra)
+      case _ => unifyBothConcrete(ra, rb)
     }
   }
 
   def sameConcrete(ra: Ty, rb: Ty): Boolean = {
-    select ra {
-      case _i is TInt:  select rb { case _j is TInt:  true; else: false }
-      case _b is TBool: select rb { case _j is TBool: true; else: false }
-      else: false
+    ra match {
+      case _i: TInt => rb match { case _j: TInt =>  true; case _ => false }
+      case _b: TBool => rb match { case _j: TBool => true; case _ => false }
+      case _ => false
     }
   }
 
@@ -167,16 +167,16 @@ public:
 
 def freeVarsTy(t: Ty, s: Subst): List[Int] = {
   val r: Ty = s.apply(t)
-  select r {
-    case v is TVar: [v.id()]
-    case f is TFun:
+  r match {
+    case v: TVar => [v.id()]
+    case f: TFun =>
       val acc: List[Int] = []
       foreach id: Int in freeVarsTy(f.from(), s) { acc.add(id) }
       foreach id: Int in freeVarsTy(f.to(), s) {
         if !acc.contains(id) { acc.add(id) }
       }
       acc
-    else: []
+    case _ => []
   }
 }
 
@@ -208,12 +208,12 @@ def instantiate(sc: Scheme, s: Subst): Ty = {
 }
 
 def substTy(t: Ty, mapping: Map[Int, Ty]): Ty = {
-  select t {
-    case v is TVar:
+  t match {
+    case v: TVar =>
       if mapping[v.id()] != null { mapping[v.id()] } else { t }
-    case f is TFun:
+    case f: TFun =>
       new TFun(substTy(f.from(), mapping), substTy(f.to(), mapping))
-    else: t
+    case _ => t
   }
 }
 
@@ -226,39 +226,39 @@ def copyEnv(env: Map[String, Scheme]): Map[String, Scheme] = {
 }
 
 def infer(e: Expr, env: Map[String, Scheme], s: Subst): Ty = {
-  select e {
-    case _n is EInt:  new TInt
-    case _b is EBool: new TBool
+  e match {
+    case _n: EInt => new TInt
+    case _b: EBool => new TBool
 
-    case v is EVar:
+    case v: EVar =>
       val sc: Scheme? = env[v.name()]
       if sc == null {
         throw new RuntimeException("Unbound variable: #{v.name()}")
       }
       instantiate(sc, s)
 
-    case lam is ELam:
+    case lam: ELam =>
       val argTy: Ty = s.fresh()
       val env2: Map[String, Scheme] = copyEnv(env)
       env2[lam.param()] = new Scheme([], argTy)
       val retTy: Ty = infer(lam.body(), env2, s)
       new TFun(argTy, retTy)
 
-    case app is EApp:
+    case app: EApp =>
       val fTy: Ty  = infer(app.func(), env, s)
       val aTy: Ty  = infer(app.arg(),  env, s)
       val resTy: Ty = s.fresh()
       s.unify(fTy, new TFun(aTy, resTy))
       s.apply(resTy)
 
-    case lt is ELet:
+    case lt: ELet =>
       val valTy: Ty = infer(lt.value(), env, s)
       val sc: Scheme = generalise(valTy, env, s)
       val env2: Map[String, Scheme] = copyEnv(env)
       env2[lt.name()] = sc
       infer(lt.body(), env2, s)
 
-    case fi is EIf:
+    case fi: EIf =>
       val condTy: Ty  = infer(fi.cond(),  env, s)
       val thenTy: Ty  = infer(fi.thenE(), env, s)
       val elseTy: Ty  = infer(fi.elseE(), env, s)
@@ -266,15 +266,15 @@ def infer(e: Expr, env: Map[String, Scheme], s: Subst): Ty = {
       s.unify(thenTy, elseTy)
       s.apply(thenTy)
 
-    case op is EAdd: inferArith(op.l(), op.r(), env, s)
-    case op is ESub: inferArith(op.l(), op.r(), env, s)
-    case op is EMul: inferArith(op.l(), op.r(), env, s)
-    case op is EDiv: inferArith(op.l(), op.r(), env, s)
-    case op is EEq:  inferCmp(op.l(), op.r(), env, s)
-    case op is ENeq: inferCmp(op.l(), op.r(), env, s)
-    case op is ELt:  inferCmp(op.l(), op.r(), env, s)
-    case op is ELe:  inferCmp(op.l(), op.r(), env, s)
-    else: throw new RuntimeException("infer: unhandled expression")
+    case op: EAdd => inferArith(op.l(), op.r(), env, s)
+    case op: ESub => inferArith(op.l(), op.r(), env, s)
+    case op: EMul => inferArith(op.l(), op.r(), env, s)
+    case op: EDiv => inferArith(op.l(), op.r(), env, s)
+    case op: EEq => inferCmp(op.l(), op.r(), env, s)
+    case op: ENeq => inferCmp(op.l(), op.r(), env, s)
+    case op: ELt => inferCmp(op.l(), op.r(), env, s)
+    case op: ELe => inferCmp(op.l(), op.r(), env, s)
+    case _ => throw new RuntimeException("infer: unhandled expression")
   }
 }
 
@@ -293,17 +293,17 @@ def inferCmp(l: Expr, r: Expr, env: Map[String, Scheme], s: Subst): Ty = {
 // ── Pretty-printer ─────────────────────────────────────────────────────────────
 
 def showTy(t: Ty): String = {
-  select t {
-    case _i is TInt:  "Int"
-    case _b is TBool: "Bool"
-    case v is TVar:   "t#{v.id()}"
-    case f is TFun:
-      val fromStr: String = select f.from() {
-        case _f is TFun: "(#{showTy(f.from())})"
-        else: showTy(f.from())
+  t match {
+    case _i: TInt => "Int"
+    case _b: TBool => "Bool"
+    case v: TVar => "t#{v.id()}"
+    case f: TFun =>
+      val fromStr: String = f.from() match {
+        case _f: TFun => "(#{showTy(f.from())})"
+        case _ => showTy(f.from())
       }
       "#{fromStr} -> #{showTy(f.to())}"
-    else: "?"
+    case _ => "?"
   }
 }
 

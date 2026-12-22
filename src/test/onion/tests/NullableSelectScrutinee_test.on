@@ -1,18 +1,18 @@
 import { regression.ShellSuite }
 
 /**
- * `select scrutinee { ... }` where `scrutinee: T?` (a nullable value, never
+ * `match scrutinee { ... }` where `scrutinee: T?` (a nullable value, never
  * null-checked) either reported the misleading `E0020` ("this method cannot
  * return a value") in expression position, or compiled with **no diagnostic
  * at all** in statement position -- a genuine silent miscompile: every case's
  * `instanceof`-style check fails against a null scrutinee, so the whole
- * select body silently does nothing at runtime, instead of the null-safety
+ * match body silently does nothing at runtime, instead of the null-safety
  * error (`E0070`, `NULLABLE_MEMBER_ACCESS`) that every other dereference-like
  * use of a nullable value (member access, indexing, operators, conditions,
  * `foreach`, destructuring, array size, `throw`, try-with-resources) already
  * reports.
  *
- * `SelectExpressionTyping.typeSelectExpression` never checked the typed
+ * `SelectExpressionTyping.typeMatchExpression` never checked the typed
  * scrutinee for `NullableType` up front: `conditionClass` (used to look up
  * a sealed/enum hierarchy for the exhaustiveness check) unwrapped
  * `AppliedClassType` but not `NullableType`, so a nullable scrutinee's raw
@@ -36,9 +36,9 @@ public:
       val codes = errorCodes(shapeEnum + """
 class Test {
 public:
-  static def describe(s: Shape?): String = select s {
-    case c is Circle: "circle"
-    case sq is Square: "square"
+  static def describe(s: Shape?): String = s match {
+    case c: Circle => "circle"
+    case sq: Square => "square"
   }
   static def main(args: String[]): Int {
     IO::println(describe(new Circle(1.0)))
@@ -56,11 +56,11 @@ class Test {
 public:
   static def main(args: String[]): Int {
     val s: Shape? = null
-    select s {
-      case c is Circle: IO::println("circle")
-      case sq is Square: IO::println("square")
+    s match {
+      case c: Circle => IO::println("circle")
+      case sq: Square => IO::println("square")
     }
-    IO::println("after select")
+    IO::println("after match")
     return 0
   }
 }
@@ -68,13 +68,13 @@ public:
       assert(codes.contains("E0070"), codes.toString())
     }
 
-    test("still compiles a genuinely non-nullable, exhaustive select with no errors") {
+    test("still compiles a genuinely non-nullable, exhaustive match with no errors") {
       val codes = errorCodes(shapeEnum + """
 class Test {
 public:
-  static def describe(s: Shape): String = select s {
-    case c is Circle: "circle"
-    case sq is Square: "square"
+  static def describe(s: Shape): String = s match {
+    case c: Circle => "circle"
+    case sq: Square => "square"
   }
   static def main(args: String[]): Int {
     IO::println(describe(new Circle(1.0)))
@@ -89,9 +89,9 @@ public:
       val codes = errorCodes(shapeEnum + """
 class Test {
 public:
-  static def describe(s: Shape?): String = select s!! {
-    case c is Circle: "circle"
-    case sq is Square: "square"
+  static def describe(s: Shape?): String = s!! match {
+    case c: Circle => "circle"
+    case sq: Square => "square"
   }
   static def main(args: String[]): Int {
     IO::println(describe(new Circle(1.0)))

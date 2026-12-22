@@ -4,7 +4,7 @@
 // Exercises: classes, records, ADT case-enum, HashMap/ArrayList Java interop,
 // generic List, while/foreach/for, extension Int, closures, collection
 // pipelines (map/filter/fold/sortedBy), string interpolation, nullable types,
-// pattern matching (select / type patterns), try/catch.
+// pattern matching (match / type patterns), try/catch.
 
 import {
   java.lang.Integer as JInt;
@@ -28,18 +28,18 @@ enum FlowOutcome {
   case Solved(result: FlowResult)
   case NoPath(source: String, sink: String)
 public:
-  def describe(): String = select this {
-    case s is Solved:
+  def describe(): String = this match {
+    case s: Solved =>
       val r = s.result()
       val cuts = joinList(r.cutEdges())
       val side = joinList(r.sideS())
       "Max flow = #{r.maxFlow()}\nMin-cut edges: #{cuts}\nSource side: #{side}"
-    case np is NoPath:
+    case np: NoPath =>
       "No path from #{np.source()} to #{np.sink()}"
   }
-  def maxFlow(): Int = select this {
-    case s is Solved: s.result().maxFlow()
-    case np is NoPath: 0
+  def maxFlow(): Int = this match {
+    case s: Solved => s.result().maxFlow()
+    case np: NoPath => 0
   }
 }
 
@@ -297,12 +297,12 @@ def bipartiteMatchingExample(): void {
   ]
   val g: FlowGraph = buildGraph(nodes, edges)
   val outcome: FlowOutcome = g.computeMaxFlow("src", "snk")
-  select outcome {
-    case s is Solved:
+  outcome match {
+    case s: Solved =>
       println("Max matching size = #{s.result().maxFlow()}  (expected 3)")
       println("Min-cut (unmatched job boundary):")
       foreach edge: String in s.result().cutEdges() { println("  #{edge}") }
-    case np is NoPath:
+    case np: NoPath =>
       println("No path from #{np.source()} to #{np.sink()}")
   }
 }

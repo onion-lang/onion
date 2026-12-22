@@ -19,17 +19,17 @@ enum ParseResult {
   case Ok(value: Int)
   case Err(msg: String)
 public:
-  def isOk(): Boolean = select this {
-    case ok is Ok: true
-    case err is Err: false
+  def isOk(): Boolean = this match {
+    case ok: Ok => true
+    case err: Err => false
   }
-  def get(): Int = select this {
-    case ok is Ok: ok.value()
-    case err is Err: -1
+  def get(): Int = this match {
+    case ok: Ok => ok.value()
+    case err: Err => -1
   }
-  def message(): String = select this {
-    case ok is Ok: "ok"
-    case err is Err: err.msg()
+  def message(): String = this match {
+    case ok: Ok => "ok"
+    case err: Err => err.msg()
   }
 }
 
@@ -154,11 +154,11 @@ def eraOf(year: Int): Era {
   return Era::Modern
 }
 
-def eraLabel(era: Era): String = select era {
-  case Era::Ancient:     "Ancient"
-  case Era::Medieval:    "Medieval"
-  case Era::EarlyModern: "Early Modern"
-  case Era::Modern:      "Modern"
+def eraLabel(era: Era): String = era match {
+  case Era::Ancient => "Ancient"
+  case Era::Medieval => "Medieval"
+  case Era::EarlyModern => "Early Modern"
+  case Era::Modern => "Modern"
 }
 
 // ── Main ──────────────────────────────────────────────────────────────────────
@@ -235,11 +235,11 @@ def main(): void {
   var modernCount: Int     = 0
   foreach d: HistoricalDate in dates {
     val era: Era = eraOf(d.year())
-    select era {
-      case Era::Ancient:     ancientCount     = ancientCount     + 1
-      case Era::Medieval:    medievalCount    = medievalCount    + 1
-      case Era::EarlyModern: earlyModernCount = earlyModernCount + 1
-      case Era::Modern:      modernCount      = modernCount      + 1
+    era match {
+      case Era::Ancient => ancientCount     = ancientCount     + 1
+      case Era::Medieval => medievalCount    = medievalCount    + 1
+      case Era::EarlyModern => earlyModernCount = earlyModernCount + 1
+      case Era::Modern => modernCount      = modernCount      + 1
     }
   }
   IO::println("Ancient:      #{ancientCount}")

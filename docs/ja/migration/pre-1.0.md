@@ -6,6 +6,39 @@ Onion は、まだ影響が小さいうちに、1.0 の前に構文と API を�
 1.0 以降は互換性を約束します。1.x でコンパイルできるプログラムは、
 その後の 1.x でもコンパイルでき、意味も変わりません。
 
+## `select` は `match` になりました
+
+パターンマッチは Scala と同じ形で書きます。値、`match`、`=>` を使うケースの順です。
+
+```onion
+// 以前
+select shape {
+  case c is Circle when c.r() > 10: println("big")
+  case 1, 2: println("small")
+  else: println("other")
+}
+
+// 現在
+shape match {
+  case c: Circle if c.r() > 10 => println("big")
+  case 1 | 2 => println("small")
+  case _ => println("other")
+}
+```
+
+| 以前 | 現在 |
+|---|---|
+| `select x { ... }` | `x match { ... }` |
+| `case 1, 2:` | `case 1 \| 2 =>` |
+| `case s is String:` | `case s: String =>` |
+| `case n when n > 0:` | `case n if n > 0 =>` |
+| `else:` | `case _ =>` |
+
+- **プロジェクト全体を書き換える:** `onion migrate src/ tests/` がすべての `select` を書き換えます。`#{...}` の中も対象です。
+- **表示されるもの:** 古い `select` は構文エラーになり、新しい書き方が示されます。
+- **`case` に書く名前:** 小文字で始まる名前は値を束縛します。変数と比べるときはバッククォートで囲みます: `` case `limit` => ``。`onion migrate` が自動で囲みます。
+- **使えるようになった名前:** `select` と `when` は普通の名前に戻りました。`match` がキーワードになるのは、値と `{` の間だけです。
+
 ## `ret` は `yield` になりました
 
 `do` ブロックの最後の値は `yield` で書きます。
@@ -829,7 +862,7 @@ def raise(k: Int): void ensures ((o: Int) -> n >= o).call(old(n)) { n = n + k }
 
 同じ総称クラスで型引数だけが違う二つの分岐は、原型（raw: 型引数のないクラス）に合流します。
 以前は、原型の値がどの期待される型にも合っていました。
-現在は、`if`・`select`・`try` に型引数つきの期待される型があれば、各分岐をその型で検査します。
+現在は、`if`・`match`・`try` に型引数つきの期待される型があれば、各分岐をその型で検査します。
 
 ```onion
 val other: Option[String] = Option::some("str")

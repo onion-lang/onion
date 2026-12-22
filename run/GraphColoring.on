@@ -2,7 +2,7 @@
 // Exercises: records with methods, ADT enums, data-carrying enums, classes,
 //            interfaces, extension methods, generics, collection pipelines
 //            (map/filter/fold/sortedBy/groupBy/distinct/find/partition/any),
-//            select/pattern matching, nullable types, closures,
+//            match/pattern matching, nullable types, closures,
 //            string interpolation, try/catch, recursion, while/foreach,
 //            foreach (k,v) in map.
 
@@ -27,15 +27,15 @@ enum Algorithm {
   case WelshPowell
   case Backtrack
 public:
-  def shortName(): String = select this {
-    case a is Greedy:      "Greedy"
-    case a is WelshPowell: "Welsh-Powell"
-    case a is Backtrack:   "Backtrack"
+  def shortName(): String = this match {
+    case a: Greedy => "Greedy"
+    case a: WelshPowell => "Welsh-Powell"
+    case a: Backtrack => "Backtrack"
   }
-  def complexity(): String = select this {
-    case a is Greedy:      "O(V+E)"
-    case a is WelshPowell: "O(V log V + E)"
-    case a is Backtrack:   "O(kᵛ)"
+  def complexity(): String = this match {
+    case a: Greedy => "O(V+E)"
+    case a: WelshPowell => "O(V log V + E)"
+    case a: Backtrack => "O(kᵛ)"
   }
 }
 
@@ -298,10 +298,10 @@ def isValid(g: Graph, assignments: List[ColorAssignment]): Boolean {
 }
 
 def runAlgorithm(g: Graph, algo: Algorithm): ColoringResult {
-  val strategy: ColoringStrategy = select algo {
-    case a is Greedy:      new GreedyStrategy() as ColoringStrategy
-    case a is WelshPowell: new WelshPowellStrategy() as ColoringStrategy
-    case a is Backtrack:   new BacktrackStrategy() as ColoringStrategy
+  val strategy: ColoringStrategy = algo match {
+    case a: Greedy => new GreedyStrategy() as ColoringStrategy
+    case a: WelshPowell => new WelshPowellStrategy() as ColoringStrategy
+    case a: Backtrack => new BacktrackStrategy() as ColoringStrategy
   }
   val assignments: List[ColorAssignment] = strategy.color(g)
   val chi: Int = chromaticNumber(assignments)

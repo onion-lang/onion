@@ -1,6 +1,6 @@
 // TextDiff.on  –  Edit-distance + word-diff analysis demo
 // Exercises: records, ADT enum, plain enum, generics, collection pipelines,
-//            foreach, select/pattern-matching, string interpolation,
+//            foreach, match/pattern-matching, string interpolation,
 //            nested classes, 2D arrays (Int[][]), extension methods on String.
 
 import {
@@ -27,15 +27,15 @@ enum WordOp {
   case Add(w: String)
   case Del(w: String)
 public:
-  def symbol(): String = select this {
-    case k is Keep: "="
-    case a is Add:  "+"
-    case d is Del:  "-"
+  def symbol(): String = this match {
+    case k: Keep => "="
+    case a: Add => "+"
+    case d: Del => "-"
   }
-  def text(): String = select this {
-    case k is Keep: k.w()
-    case a is Add:  a.w()
-    case d is Del:  d.w()
+  def text(): String = this match {
+    case k: Keep => k.w()
+    case a: Add => a.w()
+    case d: Del => d.w()
   }
 }
 

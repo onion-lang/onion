@@ -1,7 +1,7 @@
 // GemCollection.on — mineral and gemstone collection management system
 // Exercises: records with methods, data-carrying enums, ADT enums, classes,
 //   interfaces, generics, collection pipelines (map/filter/fold/groupBy/
-//   sortedBy/distinct/find/partition/zip), select/pattern matching, nullable,
+//   sortedBy/distinct/find/partition/zip), match/pattern matching, nullable,
 //   closures, string interpolation, try/catch, recursion, while, foreach.
 
 // ─── Plain enums ──────────────────────────────────────────────────────────────
@@ -44,14 +44,14 @@ enum LusterType {
   case Waxy
   case Earthy
 public:
-  def description(): String = select this {
-    case m is Metallic:  "metallic"
-    case v is Vitreous:  "vitreous (#{v.transparency()})"
-    case a is Adamantine: "adamantine"
-    case r is Resinous:  "resinous"
-    case s is Silky:     if s.fibrous() { "silky/fibrous" } else { "silky" }
-    case w is Waxy:      "waxy"
-    case e is Earthy:    "earthy"
+  def description(): String = this match {
+    case m: Metallic => "metallic"
+    case v: Vitreous => "vitreous (#{v.transparency()})"
+    case a: Adamantine => "adamantine"
+    case r: Resinous => "resinous"
+    case s: Silky => if s.fibrous() { "silky/fibrous" } else { "silky" }
+    case w: Waxy => "waxy"
+    case e: Earthy => "earthy"
   }
 }
 
@@ -124,12 +124,12 @@ record CollectionEntry(
   notes:        String
 ) {
 public:
-  def statusLabel(): String = select status() {
-    case CollectionStatus::Owned:    "Owned"
-    case CollectionStatus::Wishlist: "Wishlist"
-    case CollectionStatus::Loaned:   "Loaned"
-    case CollectionStatus::ForSale:  "For Sale"
-    else:                            "Unknown"
+  def statusLabel(): String = status() match {
+    case CollectionStatus::Owned => "Owned"
+    case CollectionStatus::Wishlist => "Wishlist"
+    case CollectionStatus::Loaned => "Loaned"
+    case CollectionStatus::ForSale => "For Sale"
+    case _ => "Unknown"
   }
   def age(currentYear: Int): Int = currentYear - acquisitionYear()
   def label(): String =
@@ -204,13 +204,13 @@ public:
 
 // ─── Analysis helpers ─────────────────────────────────────────────────────────
 
-def rarityStars(r: Rarity): String = select r {
-  case Rarity::Common:      "*"
-  case Rarity::Uncommon:    "**"
-  case Rarity::Rare:        "***"
-  case Rarity::VeryRare:    "****"
-  case Rarity::Exceptional: "*****"
-  else:                     "?"
+def rarityStars(r: Rarity): String = r match {
+  case Rarity::Common => "*"
+  case Rarity::Uncommon => "**"
+  case Rarity::Rare => "***"
+  case Rarity::VeryRare => "****"
+  case Rarity::Exceptional => "*****"
+  case _ => "?"
 }
 
 def hr(n: Int): void {
@@ -428,13 +428,13 @@ foreach rr: String in rarityOrder {
   val cnt: Int? = rarityCounts[rr]
   if cnt != null {
     IO::println("  " + rr.rpad(12) + " " + cnt.lpadN(3) + "  " + rarityStars(
-      select rr {
-        case "Common":      Rarity::Common
-        case "Uncommon":    Rarity::Uncommon
-        case "Rare":        Rarity::Rare
-        case "VeryRare":    Rarity::VeryRare
-        case "Exceptional": Rarity::Exceptional
-        else:               Rarity::Common
+      rr match {
+        case "Common" => Rarity::Common
+        case "Uncommon" => Rarity::Uncommon
+        case "Rare" => Rarity::Rare
+        case "VeryRare" => Rarity::VeryRare
+        case "Exceptional" => Rarity::Exceptional
+        case _ => Rarity::Common
       }
     ))
   }

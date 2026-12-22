@@ -2,7 +2,7 @@
 // A daily nutrition log: food database, meals, macros, goals, and a report.
 // Exercises: records, enums (both homogeneous and ADT), classes, extension
 // methods, collection pipelines (fold/sortedBy/filter), nullable types,
-// closures, select / pattern matching, string interpolation, while loop.
+// closures, match / pattern matching, string interpolation, while loop.
 
 // ── Double formatting helpers ─────────────────────────────────────────────────
 extension Double {
@@ -34,18 +34,18 @@ enum MacroKind {
   PROTEIN, CARBS, FAT, FIBER
 }
 
-def macroLabel(k: MacroKind): String = select k {
-  case MacroKind::PROTEIN: "Protein"
-  case MacroKind::CARBS:   "Carbs"
-  case MacroKind::FAT:     "Fat"
-  case MacroKind::FIBER:   "Fiber"
+def macroLabel(k: MacroKind): String = k match {
+  case MacroKind::PROTEIN => "Protein"
+  case MacroKind::CARBS => "Carbs"
+  case MacroKind::FAT => "Fat"
+  case MacroKind::FIBER => "Fiber"
 }
 
-def kcalPerGram(k: MacroKind): Double = select k {
-  case MacroKind::PROTEIN: 4.0
-  case MacroKind::CARBS:   4.0
-  case MacroKind::FAT:     9.0
-  case MacroKind::FIBER:   2.0
+def kcalPerGram(k: MacroKind): Double = k match {
+  case MacroKind::PROTEIN => 4.0
+  case MacroKind::CARBS => 4.0
+  case MacroKind::FAT => 9.0
+  case MacroKind::FIBER => 2.0
 }
 
 // ── Meal type: ADT enum (case-style, sealed) ──────────────────────────────────
@@ -57,32 +57,32 @@ enum MealType {
   case PreWorkout
   case PostWorkout
 public:
-  def label(): String = select this {
-    case mt is Breakfast:   "Breakfast"
-    case mt is Lunch:       "Lunch"
-    case mt is Dinner:      "Dinner"
-    case mt is Snack:       "Snack"
-    case mt is PreWorkout:  "Pre-Workout"
-    case mt is PostWorkout: "Post-Workout"
+  def label(): String = this match {
+    case mt: Breakfast => "Breakfast"
+    case mt: Lunch => "Lunch"
+    case mt: Dinner => "Dinner"
+    case mt: Snack => "Snack"
+    case mt: PreWorkout => "Pre-Workout"
+    case mt: PostWorkout => "Post-Workout"
   }
-  def isMainMeal(): Boolean = select this {
-    case mt is Breakfast: true
-    case mt is Lunch:     true
-    case mt is Dinner:    true
-    case mt is Snack:     false
-    case mt is PreWorkout: false
-    case mt is PostWorkout: false
+  def isMainMeal(): Boolean = this match {
+    case mt: Breakfast => true
+    case mt: Lunch => true
+    case mt: Dinner => true
+    case mt: Snack => false
+    case mt: PreWorkout => false
+    case mt: PostWorkout => false
   }
 }
 
 // ── Food item: nutrition facts per 100 g ─────────────────────────────────────
 record FoodItem(name: String, calories: Int, protein: Double, carbs: Double, fat: Double, fiber: Double) {
 public:
-  def macroOf(k: MacroKind): Double = select k {
-    case MacroKind::PROTEIN: protein()
-    case MacroKind::CARBS:   carbs()
-    case MacroKind::FAT:     fat()
-    case MacroKind::FIBER:   fiber()
+  def macroOf(k: MacroKind): Double = k match {
+    case MacroKind::PROTEIN => protein()
+    case MacroKind::CARBS => carbs()
+    case MacroKind::FAT => fat()
+    case MacroKind::FIBER => fiber()
   }
   def summary(): String = "#{name()} | #{calories()} kcal/100g | P:#{protein()}g C:#{carbs()}g F:#{fat()}g Fb:#{fiber()}g"
 }
@@ -124,11 +124,11 @@ public:
 // ── Daily nutrition goal ──────────────────────────────────────────────────────
 record DailyGoal(targetCalories: Int, targetProtein: Double, targetCarbs: Double, targetFat: Double, targetFiber: Double) {
 public:
-  def macroTarget(k: MacroKind): Double = select k {
-    case MacroKind::PROTEIN: targetProtein()
-    case MacroKind::CARBS:   targetCarbs()
-    case MacroKind::FAT:     targetFat()
-    case MacroKind::FIBER:   targetFiber()
+  def macroTarget(k: MacroKind): Double = k match {
+    case MacroKind::PROTEIN => targetProtein()
+    case MacroKind::CARBS => targetCarbs()
+    case MacroKind::FAT => targetFat()
+    case MacroKind::FIBER => targetFiber()
   }
   def summary(): String = "Goal: #{targetCalories()} kcal | P:#{targetProtein()}g C:#{targetCarbs()}g F:#{targetFat()}g Fb:#{targetFiber()}g"
 }

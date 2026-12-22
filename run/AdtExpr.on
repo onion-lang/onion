@@ -1,6 +1,6 @@
 // AdtExpr — the same expression-tree evaluator as ExprEval.on, written as a
 // Scala 3-style ALGEBRAIC DATA TYPE enum. Each `case` carries its own fields
-// (heterogeneous), the shared eval()/show() methods dispatch with `select this`,
+// (heterogeneous), the shared eval()/show() methods dispatch with `match this`,
 // and exhaustiveness (E0042) is enforced automatically because the enum desugars
 // to a sealed interface + one record per case. Compare with ExprEval.on, where
 // every case is a full class with its own fields, constructor, and method bodies.
@@ -11,19 +11,19 @@ enum Expr {
   case Mul(left: Expr, right: Expr)
   case Neg(operand: Expr)
 public:
-  def eval(): Int = select this {
-    case n is Num: n.value()
-    case a is Add: a.left().eval() + a.right().eval()
-    case s is Sub: s.left().eval() - s.right().eval()
-    case m is Mul: m.left().eval() * m.right().eval()
-    case g is Neg: 0 - g.operand().eval()
+  def eval(): Int = this match {
+    case n: Num => n.value()
+    case a: Add => a.left().eval() + a.right().eval()
+    case s: Sub => s.left().eval() - s.right().eval()
+    case m: Mul => m.left().eval() * m.right().eval()
+    case g: Neg => 0 - g.operand().eval()
   }
-  def show(): String = select this {
-    case n is Num: "" + n.value()
-    case a is Add: "(" + a.left().show() + " + " + a.right().show() + ")"
-    case s is Sub: "(" + s.left().show() + " - " + s.right().show() + ")"
-    case m is Mul: "(" + m.left().show() + " * " + m.right().show() + ")"
-    case g is Neg: "-" + g.operand().show()
+  def show(): String = this match {
+    case n: Num => "" + n.value()
+    case a: Add => "(" + a.left().show() + " + " + a.right().show() + ")"
+    case s: Sub => "(" + s.left().show() + " - " + s.right().show() + ")"
+    case m: Mul => "(" + m.left().show() + " * " + m.right().show() + ")"
+    case g: Neg => "-" + g.operand().show()
   }
 }
 

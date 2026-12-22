@@ -242,10 +242,10 @@ def runMatch(redAI: AI, yellowAI: AI, games: Int): MatchStats {
   var dr = 0
   for var i = 0; i < games; i++ {
     val result = playGame(redAI, yellowAI, false)
-    select result {
-      case r is RedWins:    rw = rw + 1
-      case y is YellowWins: yw = yw + 1
-      else:                 dr = dr + 1
+    result match {
+      case r: RedWins => rw = rw + 1
+      case y: YellowWins => yw = yw + 1
+      case _ => dr = dr + 1
     }
   }
   return new MatchStats(rw, yw, dr, games)

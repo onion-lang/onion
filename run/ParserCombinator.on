@@ -2,7 +2,7 @@
 //
 // Exercises: generic ADT enum (ParseResult[T]), generic class (Parser[T]) with
 // closures, extension methods on Int/String, collection pipelines (map/filter/fold),
-// while/foreach, pattern matching via select, nullable types, string interpolation,
+// while/foreach, pattern matching via match, nullable types, string interpolation,
 // recursion.
 //
 // Architecture:
@@ -20,13 +20,13 @@ enum ParseResult[T] {
   case Ok(value: T, rest: String)
   case Err(msg: String, at: String)
 public:
-  def isOk(): Boolean = select this {
-    case x is Ok:  true
-    case e is Err: false
+  def isOk(): Boolean = this match {
+    case x: Ok => true
+    case e: Err => false
   }
-  def show(): String = select this {
-    case o is Ok:  "Ok(rest=" + o.rest().length() + ")"
-    case e is Err: "Err(" + e.msg() + ")"
+  def show(): String = this match {
+    case o: Ok => "Ok(rest=" + o.rest().length() + ")"
+    case e: Err => "Err(" + e.msg() + ")"
   }
 }
 
@@ -99,9 +99,9 @@ static def manyStrRun(p: Parser[String], input: String): ParseResult[String] {
   var rest: String = input
   var go: Boolean = true
   while go {
-    select p.parse(rest) {
-      case o is Ok: acc = acc + o.value(); rest = o.rest()
-      case e is Err: go = false
+    p.parse(rest) match {
+      case o: Ok => acc = acc + o.value(); rest = o.rest()
+      case e: Err => go = false
     }
   }
   return new Ok[String](acc, rest)
@@ -109,13 +109,13 @@ static def manyStrRun(p: Parser[String], input: String): ParseResult[String] {
 
 // Run p one or more times
 static def manyStr1Run(p: Parser[String], input: String): ParseResult[String] {
-  select p.parse(input) {
-    case first is Ok:
-      select manyStrRun(p, first.rest()) {
-        case more is Ok: return new Ok[String](first.value() + more.value(), more.rest())
-        case e is Err:   return new Ok[String](first.value(), first.rest())
+  p.parse(input) match {
+    case first: Ok =>
+      manyStrRun(p, first.rest()) match {
+        case more: Ok => return new Ok[String](first.value() + more.value(), more.rest())
+        case e: Err => return new Ok[String](first.value(), first.rest())
       }
-    case e is Err:
+    case e: Err =>
       return (e as ParseResult[String])
   }
   return new Err[String]("manyStr1: no match", input)
@@ -129,16 +129,16 @@ static def manyStr(p: Parser[String]): Parser[String] =
 static def manyStr1(p: Parser[String]): Parser[String] =
   new Parser[String]((input: String) -> manyStr1Run(p, input))
 
-// ── Compound parsers (use helper methods to allow var/select statements) ───────
+// ── Compound parsers (use helper methods to allow var/match statements) ───────
 
 static def integerRun(input: String): ParseResult[String] {
   val trimmed: String = skipSpaces(input)
   var start: String = trimmed
   var prefix: String = ""
   if start.startsWith("-") { prefix = "-"; start = start.substring(1) }
-  select manyStr1Run(digit(), start) {
-    case d is Ok:  return new Ok[String](prefix + d.value(), d.rest())
-    case e is Err: return new Err[String]("expected integer", trimmed)
+  manyStr1Run(digit(), start) match {
+    case d: Ok => return new Ok[String](prefix + d.value(), d.rest())
+    case e: Err => return new Err[String]("expected integer", trimmed)
   }
   return new Err[String]("expected integer", trimmed)
 }
@@ -148,13 +148,13 @@ static def integer(): Parser[String] =
 
 static def identifierRun(input: String): ParseResult[String] {
   val trimmed: String = skipSpaces(input)
-  select letter().parse(trimmed) {
-    case f is Ok:
-      select manyStrRun(alphaNum(), f.rest()) {
-        case r is Ok:  return new Ok[String](f.value() + r.value(), r.rest())
-        case e is Err: return new Ok[String](f.value(), f.rest())
+  letter().parse(trimmed) match {
+    case f: Ok =>
+      manyStrRun(alphaNum(), f.rest()) match {
+        case r: Ok => return new Ok[String](f.value() + r.value(), r.rest())
+        case e: Err => return new Ok[String](f.value(), f.rest())
       }
-    case e is Err: return new Err[String]("expected identifier", trimmed)
+    case e: Err => return new Err[String]("expected identifier", trimmed)
   }
   return new Err[String]("expected identifier", trimmed)
 }
@@ -164,17 +164,17 @@ static def identifier(): Parser[String] =
 
 static def quotedStringRun(input: String): ParseResult[String] {
   val trimmed: String = skipSpaces(input)
-  select literal("\"").parse(trimmed) {
-    case o is Ok:
-      select manyStrRun(nonQuote(), o.rest()) {
-        case body is Ok:
-          select literal("\"").parse(body.rest()) {
-            case c is Ok:  return new Ok[String](body.value(), c.rest())
-            case e is Err: return new Err[String]("unterminated string", body.rest())
+  literal("\"").parse(trimmed) match {
+    case o: Ok =>
+      manyStrRun(nonQuote(), o.rest()) match {
+        case body: Ok =>
+          literal("\"").parse(body.rest()) match {
+            case c: Ok => return new Ok[String](body.value(), c.rest())
+            case e: Err => return new Err[String]("unterminated string", body.rest())
           }
-        case e is Err: return new Err[String]("bad string body", o.rest())
+        case e: Err => return new Err[String]("bad string body", o.rest())
       }
-    case e is Err: return new Err[String]("expected '\"'", trimmed)
+    case e: Err => return new Err[String]("expected '\"'", trimmed)
   }
   return new Err[String]("expected '\"'", trimmed)
 }
@@ -191,23 +191,23 @@ enum JValue {
   case JStr(s: String)
   case JArr(items: List[JValue])
 public:
-  def typeName(): String = select this {
-    case j is JNull: "null"
-    case b is JBool: "bool"
-    case n is JNum:  "num"
-    case s is JStr:  "string"
-    case a is JArr:  "array"
+  def typeName(): String = this match {
+    case j: JNull => "null"
+    case b: JBool => "bool"
+    case n: JNum => "num"
+    case s: JStr => "string"
+    case a: JArr => "array"
   }
 }
 
 // ── Render helpers (avoid circular inline calls inside ADT enum) ──────────────
 
-static def renderJValue(v: JValue): String = select v {
-  case j is JNull: "null"
-  case b is JBool: if b.flag() { "true" } else { "false" }
-  case n is JNum:  "" + n.n()
-  case s is JStr:  "\"" + s.s() + "\""
-  case a is JArr:  "[" + joinJValues(a.items()) + "]"
+static def renderJValue(v: JValue): String = v match {
+  case j: JNull => "null"
+  case b: JBool => if b.flag() { "true" } else { "false" }
+  case n: JNum => "" + n.n()
+  case s: JStr => "\"" + s.s() + "\""
+  case a: JArr => "[" + joinJValues(a.items()) + "]"
 }
 
 static def joinJValues(items: List[JValue]): String {
@@ -224,37 +224,37 @@ static def joinJValues(items: List[JValue]): String {
 // ── JSON-like value parser ────────────────────────────────────────────────────
 
 static def parseJNull(r: String): ParseResult[JValue] {
-  select literal("null").parse(r) {
-    case o is Ok:  return new Ok[JValue](new JNull(), o.rest())
-    case e is Err: return new Err[JValue]("expected null", r)
+  literal("null").parse(r) match {
+    case o: Ok => return new Ok[JValue](new JNull(), o.rest())
+    case e: Err => return new Err[JValue]("expected null", r)
   }
   return new Err[JValue]("expected null", r)
 }
 
 static def parseJBool(r: String): ParseResult[JValue] {
-  select literal("true").parse(r) {
-    case o is Ok: return new Ok[JValue](new JBool(true), o.rest())
-    case e is Err: {}
+  literal("true").parse(r) match {
+    case o: Ok => return new Ok[JValue](new JBool(true), o.rest())
+    case e: Err => {}
   }
-  select literal("false").parse(r) {
-    case o is Ok: return new Ok[JValue](new JBool(false), o.rest())
-    case e is Err: {}
+  literal("false").parse(r) match {
+    case o: Ok => return new Ok[JValue](new JBool(false), o.rest())
+    case e: Err => {}
   }
   return new Err[JValue]("expected bool", r)
 }
 
 static def parseJNum(r: String): ParseResult[JValue] {
-  select integerRun(r) {
-    case o is Ok:  return new Ok[JValue](new JNum(Integer::parseInt(o.value())), o.rest())
-    case e is Err: return new Err[JValue](e.msg(), e.at())
+  integerRun(r) match {
+    case o: Ok => return new Ok[JValue](new JNum(Integer::parseInt(o.value())), o.rest())
+    case e: Err => return new Err[JValue](e.msg(), e.at())
   }
   return new Err[JValue]("expected number", r)
 }
 
 static def parseJStr(r: String): ParseResult[JValue] {
-  select quotedStringRun(r) {
-    case o is Ok:  return new Ok[JValue](new JStr(o.value()), o.rest())
-    case e is Err: return new Err[JValue](e.msg(), e.at())
+  quotedStringRun(r) match {
+    case o: Ok => return new Ok[JValue](new JStr(o.value()), o.rest())
+    case e: Err => return new Err[JValue](e.msg(), e.at())
   }
   return new Err[JValue]("expected string", r)
 }
@@ -275,24 +275,24 @@ static def parseJValue(input: String): ParseResult[JValue] {
 
 static def parseJArr(input: String): ParseResult[JValue] {
   val r0: String = skipSpaces(input)
-  select literal("[").parse(r0) {
-    case open is Ok: {
+  literal("[").parse(r0) match {
+    case open: Ok => {
       var rest: String = skipSpaces(open.rest())
       val items: List[JValue] = []
       while !rest.startsWith("]") {
         if rest.length() == 0 { return new Err[JValue]("unterminated array", rest) }
-        select parseJValue(rest) {
-          case v is Ok:
+        parseJValue(rest) match {
+          case v: Ok =>
             items.add(v.value())
             rest = skipSpaces(v.rest())
             if rest.startsWith(",") { rest = skipSpaces(rest.substring(1)) }
-          case e is Err:
+          case e: Err =>
             return new Err[JValue](e.msg(), e.at())
         }
       }
       return new Ok[JValue](new JArr(items), rest.substring(1))
     }
-    case e is Err: return new Err[JValue]("expected '['", r0)
+    case e: Err => return new Err[JValue]("expected '['", r0)
   }
   return new Err[JValue]("expected '['", r0)
 }
@@ -371,12 +371,12 @@ def main(args: String[]): void {
   ]
   foreach src: String in jsonInputs {
     val label: String = src.truncate(22).padRight(24)
-    select parseJValue(src) {
-      case ok is Ok: {
+    parseJValue(src) match {
+      case ok: Ok => {
         val v: JValue = ok.value() as JValue
         IO::println("  " + label + " -> " + v.typeName().padRight(8) + " " + renderJValue(v))
       }
-      case err is Err:
+      case err: Err =>
         IO::println("  " + label + " -> ERROR: " + err.msg())
     }
   }
@@ -386,9 +386,9 @@ def main(args: String[]): void {
 
   val rawNums: List[String] = ["-5", "3", "12", "-1", "7", "0", "42", "8", "-3", "15"]
   val parsed: List[JValue] = rawNums.map { s: String ->
-    select parseJNum(s) {
-      case ok is Ok: ok.value() as JValue
-      case e is Err: new JNull()
+    parseJNum(s) match {
+      case ok: Ok => ok.value() as JValue
+      case e: Err => new JNull()
     }
   }
 
@@ -426,16 +426,16 @@ def main(args: String[]): void {
         tokens.add(src.substring(0, 1))
         src = skipSpaces(src.substring(1))
       } else {
-        select integerRun(src) {
-          case ok is Ok:
+        integerRun(src) match {
+          case ok: Ok =>
             tokens.add("INT(" + ok.value() + ")")
             src = skipSpaces(ok.rest())
-          case e is Err:
-            select identifierRun(src) {
-              case ok is Ok:
+          case e: Err =>
+            identifierRun(src) match {
+              case ok: Ok =>
                 tokens.add("ID(" + ok.value() + ")")
                 src = skipSpaces(ok.rest())
-              case e2 is Err:
+              case e2: Err =>
                 tokens.add("?")
                 src = skipSpaces(src.substring(1))
             }

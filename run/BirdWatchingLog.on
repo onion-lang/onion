@@ -2,7 +2,7 @@
 //
 // Exercises: records, ADT case-enum with methods, plain enum, generics
 // (List[T]/Map[K,V]), collection pipelines (filter/map/groupBy/sortedBy/
-// distinct/count/any), select/type-pattern exhaustiveness, nullable types,
+// distinct/count/any), match/type-pattern exhaustiveness, nullable types,
 // closures, string interpolation, foreach (list + map k,v),
 // while, extension Int/String.
 
@@ -26,29 +26,29 @@ enum Behaviour {
   case Roosting(groupSize: Int)
   case Singing(durationMin: Int)
 public:
-  def label(): String = select this {
-    case b is Foraging:   "Foraging (#{b.food()})"
-    case b is Displaying: "Displaying to #{b.target()}"
-    case b is Nesting:    "Nesting: #{b.nestType()}"
-    case b is Migrating:  "Migrating #{b.direction()}"
-    case b is Roosting:   "Roosting (group: #{b.groupSize()})"
-    case b is Singing:    "Singing (#{b.durationMin()} min)"
+  def label(): String = this match {
+    case b: Foraging => "Foraging (#{b.food()})"
+    case b: Displaying => "Displaying to #{b.target()}"
+    case b: Nesting => "Nesting: #{b.nestType()}"
+    case b: Migrating => "Migrating #{b.direction()}"
+    case b: Roosting => "Roosting (group: #{b.groupSize()})"
+    case b: Singing => "Singing (#{b.durationMin()} min)"
   }
-  def isBreeding(): Boolean = select this {
-    case b is Foraging:   false
-    case b is Displaying: true
-    case b is Nesting:    true
-    case b is Migrating:  false
-    case b is Roosting:   false
-    case b is Singing:    false
+  def isBreeding(): Boolean = this match {
+    case b: Foraging => false
+    case b: Displaying => true
+    case b: Nesting => true
+    case b: Migrating => false
+    case b: Roosting => false
+    case b: Singing => false
   }
-  def category(): String = select this {
-    case b is Foraging:   "Feeding"
-    case b is Displaying: "Breeding"
-    case b is Nesting:    "Breeding"
-    case b is Migrating:  "Movement"
-    case b is Roosting:   "Movement"
-    case b is Singing:    "Vocal"
+  def category(): String = this match {
+    case b: Foraging => "Feeding"
+    case b: Displaying => "Breeding"
+    case b: Nesting => "Breeding"
+    case b: Migrating => "Movement"
+    case b: Roosting => "Movement"
+    case b: Singing => "Vocal"
   }
 }
 
@@ -63,20 +63,20 @@ record Sighting(sightingId: String, speciesName: String, habitat: Habitat, count
 extension Int {
   def plural(word: String): String =
     if this == 1 { "1 " + word } else { "#{this} " + word + "s" }
-  def monthName(): String = select this {
-    case 1:  "January"
-    case 2:  "February"
-    case 3:  "March"
-    case 4:  "April"
-    case 5:  "May"
-    case 6:  "June"
-    case 7:  "July"
-    case 8:  "August"
-    case 9:  "September"
-    case 10: "October"
-    case 11: "November"
-    case 12: "December"
-    else:    "Unknown"
+  def monthName(): String = this match {
+    case 1 => "January"
+    case 2 => "February"
+    case 3 => "March"
+    case 4 => "April"
+    case 5 => "May"
+    case 6 => "June"
+    case 7 => "July"
+    case 8 => "August"
+    case 9 => "September"
+    case 10 => "October"
+    case 11 => "November"
+    case 12 => "December"
+    case _ => "Unknown"
   }
 }
 

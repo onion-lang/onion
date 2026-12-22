@@ -57,7 +57,7 @@ java Hello
 | `ReadLine.on` | ユーザー入力 | 入出力、文字列 |
 | `List.on` | 動的リスト | ArrayList、`<<` 演算子 |
 | `Foreach.on` | Foreachループ | イテレーション、コレクション |
-| `Select.on` | パターンマッチング | select式 |
+| `Match.on` | パターンマッチング | match式 |
 | `LineFilter.on` | ラムダによるフィルタリング | ラムダ、クロージャ |
 | `LineCounter.on` | ファイル処理 | 再帰、入出力 |
 | `Factorial.on` | 再帰 | 再帰関数 |
@@ -68,7 +68,7 @@ java Hello
 | `OrderReport.on` | より大きなデータパイプライン | レコード、enum、コレクションパイプライン |
 | `DeptReport.on` | CSVのグループ集計パイプライン | Csv、レコード、`groupBy`、Stats |
 | `ExprEval.on` | 式評価器 | インターフェース、多態性 |
-| `AdtExpr.on` | 式評価器（ADT enumとして実装） | `enum` の `case`、select、網羅性検査 |
+| `AdtExpr.on` | 式評価器（ADT enumとして実装） | `enum` の `case`、match、網羅性検査 |
 | `StatsApp.on` | 統計処理 | ジェネリクス、拡張メソッド |
 | `TodoManager.on` | タスク管理 | レコード、enum、拡張メソッド |
 | `ShapeProcessor.on` | 図形ジオメトリ | 継承、拡張メソッド |

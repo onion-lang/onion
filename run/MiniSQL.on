@@ -6,7 +6,7 @@
 //
 // Exercises: ADT enum (ColVal), records (ColDef), classes with mutable state
 // (Row, Table, QueryResult, Query, Database), generics (List[T] pipelines),
-// collection pipelines (map/filter/sortedBy), select/pattern matching,
+// collection pipelines (map/filter/sortedBy), match/pattern matching,
 // nullable (String?/ColVal?), closures, string interpolation,
 // foreach over List and Map entries, while loops.
 
@@ -27,13 +27,13 @@ enum ColVal {
 // ── Helpers on ColVal ──────────────────────────────────────────────────────
 class ColValOps {
 public:
-  static def asString(cv: ColVal): String = select cv {
-    case c is CInt:    c.v().toString()
-    case c is CLong:   c.v().toString() + "L"
-    case c is CDouble: fmtDouble(c.v())
-    case c is CStr:    c.s()
-    case c is CBool:   if c.b() { "true" } else { "false" }
-    else:              "NULL"
+  static def asString(cv: ColVal): String = cv match {
+    case c: CInt => c.v().toString()
+    case c: CLong => c.v().toString() + "L"
+    case c: CDouble => fmtDouble(c.v())
+    case c: CStr => c.s()
+    case c: CBool => if c.b() { "true" } else { "false" }
+    case _ => "NULL"
   }
 
   static def fmtDouble(d: Double): String {
@@ -42,11 +42,11 @@ public:
     return d.toString()
   }
 
-  static def asDouble(cv: ColVal): Double? = select cv {
-    case c is CInt:    (c.v() as Double)
-    case c is CLong:   (c.v() as Double)
-    case c is CDouble: c.v()
-    else:              null
+  static def asDouble(cv: ColVal): Double? = cv match {
+    case c: CInt => (c.v() as Double)
+    case c: CLong => (c.v() as Double)
+    case c: CDouble => c.v()
+    case _ => null
   }
 
   static def cmp(a: ColVal, b: ColVal): Int {
@@ -383,7 +383,7 @@ IO::println("")
 IO::println("-- Active employees (sorted by salary desc) --")
 new Query(emp)
   .project(["id", "name", "salary"])
-  .where { r -> select r.get("active") { case b is CBool: b.b(); else: false } }
+  .where { r -> r.get("active") match { case b: CBool => b.b(); case _ => false } }
   .orderBy("salary", false)
   .execute()
   .print()

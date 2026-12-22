@@ -136,14 +136,14 @@ public:
    */
   static def substituteType(tp: TypedAST.Type, classSubst: Subst[String, TypedAST.Type], methodSubst: Subst[String, TypedAST.Type],
                      defaultToBound: Boolean): TypedAST.Type {
-    select tp {
-      case tv is TypedAST.TypeVariableType:
+    tp match {
+      case tv: TypedAST.TypeVariableType =>
         val fromMethod = methodSubst.get(tv.name())
         if fromMethod != null { return fromMethod }
         val fromClass = classSubst.get(tv.name())
         if fromClass != null { return fromClass }
         return if defaultToBound { collapsedBound(tv) } else { tp }
-      case generic is TypedAST.AppliedClassType:
+      case generic: TypedAST.AppliedClassType =>
         val arguments = generic.typeArguments()
         val replaced = new TypedAST.Type[arguments.length]
         var same: Boolean = true
@@ -152,20 +152,20 @@ public:
           if !replaced[i].equals(arguments[i]) { same = false }
         }
         return if same { tp } else { asType(AppliedTypeViews::appliedType(generic.raw(), replaced)) }
-      case array is TypedAST.ArrayType:
+      case array: TypedAST.ArrayType =>
         val component = substituteType(array.component(), classSubst, methodSubst, defaultToBound)
         return if component === array.component() { tp } else { asType(array.table().loadArray(component, array.dimension())) }
-      case wildcard is TypedAST.WildcardType:
+      case wildcard: TypedAST.WildcardType =>
         val upper = substituteType(wildcard.upperBound(), classSubst, methodSubst, defaultToBound)
         val lower = wildcard.lowerBoundOrNull()
         var newLower: TypedAST.Type? = null
         if lower != null { newLower = substituteType(lower, classSubst, methodSubst, defaultToBound) }
         val lowerSame = if lower == null { true } else { (newLower as TypedAST.Type).equals(lower) }
         return if upper === wildcard.upperBound() && lowerSame { tp } else { asType(new TypedAST.WildcardType(upper, newLower as TypedAST.Type)) }
-      case nullable is TypedAST.NullableType:
+      case nullable: TypedAST.NullableType =>
         val inner = substituteType(nullable.innerType(), classSubst, methodSubst, defaultToBound)
         return if inner === nullable.innerType() { tp } else { TypedAST.NullableType::of(inner) }
-      else:
+      case _ =>
         return tp
     }
   }

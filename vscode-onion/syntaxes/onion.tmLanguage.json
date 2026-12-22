@@ -167,7 +167,11 @@
       "patterns": [
         {
           "name": "keyword.control.onion",
-          "match": "\\b(if|else|while|for|foreach|in|return|break|continue|try|catch|finally|throw|throws|select|case|when|is|do|goto)\\b"
+          "match": "\\b(if|else|while|for|foreach|in|return|break|continue|try|catch|finally|throw|throws|case|is|do|goto)\\b"
+        },
+        {
+          "name": "keyword.control.match.onion",
+          "match": "\\b(match)\\b(?=\\s*\\{)"
         },
         {
           "name": "keyword.control.monad.onion",

@@ -1,7 +1,7 @@
 // MovieRecommender.on — a movie recommendation engine
 // Exercises: ADT enums, records (with method bodies), generic class, classes,
 // collection pipelines (map/filter/sortedBy/groupBy/partition/find/fold),
-// closures, nullable, string interpolation, select/pattern matching,
+// closures, nullable, string interpolation, match/pattern matching,
 // foreach over Map (k,v), try/catch, recursion.
 
 import {
@@ -19,13 +19,13 @@ enum Era {
   case Classic(decade: Int)
   case Modern(year: Int)
 public:
-  def label(): String = select this {
-    case c is Classic: "Classic (#{c.decade()}s)"
-    case m is Modern:  "#{m.year()}"
+  def label(): String = this match {
+    case c: Classic => "Classic (#{c.decade()}s)"
+    case m: Modern => "#{m.year()}"
   }
-  def isRecent(): Boolean = select this {
-    case m is Modern: m.year() >= 2010
-    else:             false
+  def isRecent(): Boolean = this match {
+    case m: Modern => m.year() >= 2010
+    case _ => false
   }
 }
 
@@ -133,10 +133,10 @@ public:
     var score: Double = movie.rating() * 10.0
     if profile.likesGenre(movie.genre()) { score = score + 25.0 }
     score = score + JMath::log((movie.votes() as Double) + 1.0) * 2.0
-    select movie.era() {
-      case m is Modern:
+    movie.era() match {
+      case m: Modern =>
         if m.year() >= 2015 { score = score + 5.0 }
-      case c is Classic:
+      case c: Classic =>
         if profile.likesGenre(Genre::DRAMA) || profile.likesGenre(Genre::THRILLER) {
           score = score + 10.0
         }

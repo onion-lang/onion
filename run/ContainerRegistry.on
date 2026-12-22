@@ -2,7 +2,7 @@
 // Exercises: plain and data-carrying ADT enums, records with example/law,
 // classes, inheritance, interfaces, generics, collection pipelines
 // (filter/map/fold/groupBy/sortedBy/distinct/find/partition/zip/reduce),
-// select/type-pattern matching, nullable, closures, string interpolation,
+// match/type-pattern matching, nullable, closures, string interpolation,
 // try/catch, recursion, while/foreach (ranges and map (k,v)),
 // extension methods on Long and Int, |> pipeline.
 
@@ -386,7 +386,7 @@ foreach pair: List[String] in scanTargets {
   }
 }
 
-// Push-result analysis using select/pattern matching
+// Push-result analysis using match/pattern matching
 IO::println("")
 IO::println("── Push result analysis ──────────────────────────────")
 val repo = registry.getOrCreate("library/nginx")
@@ -394,10 +394,10 @@ val newDigest = makeDigest("new-patch-layer")
 val r1 = repo.pushLayer(newDigest, 4096L)
 val r2 = repo.pushLayer(newDigest, 4096L)
 foreach result: PushResult in [r1, r2] {
-  select result {
-    case c   is Created:       IO::println("  CREATED  #{c.digest()} (#{c.size().humanSize()})")
-    case a   is AlreadyExists: IO::println("  EXISTS   #{a.digest()}")
-    case rej is Rejected:      IO::println("  REJECTED #{rej.reason()}")
+  result match {
+    case c: Created => IO::println("  CREATED  #{c.digest()} (#{c.size().humanSize()})")
+    case a: AlreadyExists => IO::println("  EXISTS   #{a.digest()}")
+    case rej: Rejected => IO::println("  REJECTED #{rej.reason()}")
   }
 }
 

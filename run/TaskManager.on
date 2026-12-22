@@ -1,6 +1,6 @@
 // TaskManager.on — A project task management system
 // Exercises: enums with methods, records, extension methods, collection pipelines
-// (map/filter/groupBy/sortedBy/reduce/find/partition), select/pattern matching,
+// (map/filter/groupBy/sortedBy/reduce/find/partition), match/pattern matching,
 // string interpolation, closures, statistics, null handling, while/foreach loops.
 
 import {
@@ -12,17 +12,17 @@ import {
 enum Priority {
   LOW, MEDIUM, HIGH, CRITICAL
 public:
-  def label(): String = select this {
-    case Priority::LOW:      "[low]     "
-    case Priority::MEDIUM:   "[medium]  "
-    case Priority::HIGH:     "[HIGH]    "
-    case Priority::CRITICAL: "[CRITICAL]"
+  def label(): String = this match {
+    case Priority::LOW => "[low]     "
+    case Priority::MEDIUM => "[medium]  "
+    case Priority::HIGH => "[HIGH]    "
+    case Priority::CRITICAL => "[CRITICAL]"
   }
-  def weight(): Int = select this {
-    case Priority::LOW:      1
-    case Priority::MEDIUM:   2
-    case Priority::HIGH:     3
-    case Priority::CRITICAL: 4
+  def weight(): Int = this match {
+    case Priority::LOW => 1
+    case Priority::MEDIUM => 2
+    case Priority::HIGH => 3
+    case Priority::CRITICAL => 4
   }
 }
 
@@ -31,12 +31,12 @@ enum Status {
 public:
   def isDone(): Boolean   = this == Status::DONE || this == Status::CANCELLED
   def isActive(): Boolean = this == Status::IN_PROGRESS
-  def label(): String = select this {
-    case Status::TODO:        "todo       "
-    case Status::IN_PROGRESS: "in-progress"
-    case Status::BLOCKED:     "BLOCKED    "
-    case Status::DONE:        "done       "
-    case Status::CANCELLED:   "cancelled  "
+  def label(): String = this match {
+    case Status::TODO => "todo       "
+    case Status::IN_PROGRESS => "in-progress"
+    case Status::BLOCKED => "BLOCKED    "
+    case Status::DONE => "done       "
+    case Status::CANCELLED => "cancelled  "
   }
 }
 
@@ -160,12 +160,12 @@ if blocked.size == 0 {
 printSection("TASKS BY STATUS")
 val grouped: Map[String, List[Task]] = ["todo": [], "in-progress": [], "blocked": [], "done": [], "cancelled": []]
 foreach t: Task in tasks {
-  val key: String = select t.status() {
-    case Status::TODO:        "todo"
-    case Status::IN_PROGRESS: "in-progress"
-    case Status::BLOCKED:     "blocked"
-    case Status::DONE:        "done"
-    case Status::CANCELLED:   "cancelled"
+  val key: String = t.status() match {
+    case Status::TODO => "todo"
+    case Status::IN_PROGRESS => "in-progress"
+    case Status::BLOCKED => "blocked"
+    case Status::DONE => "done"
+    case Status::CANCELLED => "cancelled"
   }
   val bucket: List[Task]? = grouped[key]
   if bucket != null { bucket.add(t) }

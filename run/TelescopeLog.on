@@ -2,7 +2,7 @@
 // Exercises: from re"..." records with Int/String groups, data-carrying enums,
 // ADT enums, records with methods, extension methods (Int/Double), collection
 // pipelines (filter/map/fold/groupBy/sortedBy/distinct/partition/find/any),
-// select/exhaustive pattern matching, nullable + null-narrowing, closures,
+// match/exhaustive pattern matching, nullable + null-narrowing, closures,
 // string interpolation, try/catch, foreach (list & map k,v), recursion.
 
 // ─── extensions ──────────────────────────────────────────────────────────────
@@ -51,12 +51,12 @@ enum Seeing(code: Int, summary: String) {
   Terrible(5, "barely usable")
 public:
   def stars(): String = (6 - code()).repeatStr("★")
-  static def fromCode(c: Int): Seeing = select c {
-    case 1: Seeing::Perfect
-    case 2: Seeing::Good
-    case 3: Seeing::Average
-    case 4: Seeing::Poor
-    else:   Seeing::Terrible
+  static def fromCode(c: Int): Seeing = c match {
+    case 1 => Seeing::Perfect
+    case 2 => Seeing::Good
+    case 3 => Seeing::Average
+    case 4 => Seeing::Poor
+    case _ => Seeing::Terrible
   }
 }
 
@@ -67,25 +67,25 @@ enum ObsOutcome {
   case Miss(reason: String)
   case Partial(pct: Int, notes: String)
 public:
-  def tag(): String = select this {
-    case h is Hit:     "HIT"
-    case m is Miss:    "MISS"
-    case p is Partial: "PART"
+  def tag(): String = this match {
+    case h: Hit => "HIT"
+    case m: Miss => "MISS"
+    case p: Partial => "PART"
   }
-  def shortNote(): String = select this {
-    case h is Hit:     h.notes()
-    case m is Miss:    "failed: " + m.reason()
-    case p is Partial: p.pct() + "% — " + p.notes()
+  def shortNote(): String = this match {
+    case h: Hit => h.notes()
+    case m: Miss => "failed: " + m.reason()
+    case p: Partial => p.pct() + "% — " + p.notes()
   }
-  def isSuccess(): Boolean = select this {
-    case h is Hit:     true
-    case m is Miss:    false
-    case p is Partial: p.pct() >= 50
+  def isSuccess(): Boolean = this match {
+    case h: Hit => true
+    case m: Miss => false
+    case p: Partial => p.pct() >= 50
   }
-  static def of(tag: String, notes: String): ObsOutcome = select tag {
-    case "HIT":  new Hit(notes)
-    case "MISS": new Miss(notes)
-    else:        new Partial(70, notes)
+  static def of(tag: String, notes: String): ObsOutcome = tag match {
+    case "HIT" => new Hit(notes)
+    case "MISS" => new Miss(notes)
+    case _ => new Partial(70, notes)
   }
 }
 
@@ -101,11 +101,11 @@ record CatalogEntry(
 public:
   def label(): String = "#{id()} #{name()} [#{objType().symbol()}] mag=#{magnitude()} (#{constell()})"
   def isTelescopic(): Boolean = magnitude() > 5.5
-  def isDeepSky(): Boolean = select objType() {
-    case ObjectType::Galaxy:  true
-    case ObjectType::Nebula:  true
-    case ObjectType::Cluster: true
-    else: false
+  def isDeepSky(): Boolean = objType() match {
+    case ObjectType::Galaxy => true
+    case ObjectType::Nebula => true
+    case ObjectType::Cluster => true
+    case _ => false
   }
 }
 
@@ -139,10 +139,10 @@ record Observation(
 public:
   def month(): String = date().substring(0, 7)
   def year():  String = date().substring(0, 4)
-  def hitScore(): Int = select outcome() {
-    case h is Hit:     if seeing().code() <= 2 { 5 } else { 3 }
-    case p is Partial: 2
-    case m is Miss:    0
+  def hitScore(): Int = outcome() match {
+    case h: Hit => if seeing().code() <= 2 { 5 } else { 3 }
+    case p: Partial => 2
+    case m: Miss => 0
   }
   def label(): String =
     "#{date()} #{entry().id()} (#{entry().objType().symbol()}) " +

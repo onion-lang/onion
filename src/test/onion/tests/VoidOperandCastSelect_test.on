@@ -1,6 +1,6 @@
 import { regression.ShellSuite }
 
-/** A void call as the operand of `as` or the subject of `select` is E0027, not an internal error (#2891). */
+/** A void call as the operand of `as` or the subject of `match` is E0027, not an internal error (#2891). */
 class VoidOperandCastSelectSpec extends ShellSuite {
 public:
   def this {
@@ -9,8 +9,8 @@ public:
       assertEquals(errorCodes("def u(): void { }\nval x: Object = u() as Object\nprintln(x)\n", "test.on", 10), ["E0027"])
     }
 
-    test("`select u() { ... }` reports E0027") {
-      assertEquals(errorCodes("def u(): void { }\nselect u() { case x is String: println(\"s\")\nelse: println(\"e\") }\n", "test.on", 10), ["E0027"])
+    test("`match u() { ... }` reports E0027") {
+      assertEquals(errorCodes("def u(): void { }\nu() match { case x: String => println(\"s\")\ncase _ => println(\"e\") }\n", "test.on", 10), ["E0027"])
     }
   }
 }

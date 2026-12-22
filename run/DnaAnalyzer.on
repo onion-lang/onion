@@ -1,6 +1,6 @@
 // DnaAnalyzer.on — DNA sequence analysis toolkit
 // Exercises: records with from re"..." and example/law, ADT case-enum with
-// shared methods and exhaustive select, extension methods on String and Int,
+// shared methods and exhaustive match, extension methods on String and Int,
 // do[Option] with Option[T], collection pipelines (map/filter/fold/sortedBy/
 // partition/find/groupBy/flatMap), foreach on Map (k,v) and ranges,
 // string interpolation, while loop, recursion, closures, nullable types.
@@ -16,29 +16,29 @@ enum Nucleotide {
   case Cytosine
   case Unknown
 public:
-  def symbol(): String = select this {
-    case a is Adenine:  "A"
-    case t is Thymine:  "T"
-    case g is Guanine:  "G"
-    case c is Cytosine: "C"
-    case u is Unknown:  "N"
+  def symbol(): String = this match {
+    case a: Adenine => "A"
+    case t: Thymine => "T"
+    case g: Guanine => "G"
+    case c: Cytosine => "C"
+    case u: Unknown => "N"
   }
-  def complement(): Nucleotide = select this {
-    case a is Adenine:  new Thymine()
-    case t is Thymine:  new Adenine()
-    case g is Guanine:  new Cytosine()
-    case c is Cytosine: new Guanine()
-    case u is Unknown:  new Unknown()
+  def complement(): Nucleotide = this match {
+    case a: Adenine => new Thymine()
+    case t: Thymine => new Adenine()
+    case g: Guanine => new Cytosine()
+    case c: Cytosine => new Guanine()
+    case u: Unknown => new Unknown()
   }
-  def isPurine(): Boolean = select this {
-    case a is Adenine: true
-    case g is Guanine: true
-    else: false
+  def isPurine(): Boolean = this match {
+    case a: Adenine => true
+    case g: Guanine => true
+    case _ => false
   }
-  def isPyrimidine(): Boolean = select this {
-    case t is Thymine: true
-    case c is Cytosine: true
-    else: false
+  def isPyrimidine(): Boolean = this match {
+    case t: Thymine => true
+    case c: Cytosine => true
+    case _ => false
   }
 }
 
@@ -103,20 +103,20 @@ enum GCCategory {
   case GCLow(seqId: String, gc: Double)
   case GCMedium(seqId: String, gc: Double)
 public:
-  def seqId(): String = select this {
-    case h is GCHigh:   h.seqId()
-    case l is GCLow:    l.seqId()
-    case m is GCMedium: m.seqId()
+  def seqId(): String = this match {
+    case h: GCHigh => h.seqId()
+    case l: GCLow => l.seqId()
+    case m: GCMedium => m.seqId()
   }
-  def gcValue(): Double = select this {
-    case h is GCHigh:   h.gc()
-    case l is GCLow:    l.gc()
-    case m is GCMedium: m.gc()
+  def gcValue(): Double = this match {
+    case h: GCHigh => h.gc()
+    case l: GCLow => l.gc()
+    case m: GCMedium => m.gc()
   }
-  def tag(): String = select this {
-    case h is GCHigh:   "HIGH  "
-    case l is GCLow:    "LOW   "
-    case m is GCMedium: "MEDIUM"
+  def tag(): String = this match {
+    case h: GCHigh => "HIGH  "
+    case l: GCLow => "LOW   "
+    case m: GCMedium => "MEDIUM"
   }
   def display(): String = "#{seqId()} GC=#{gcValue()}%  [#{tag()}]"
 }
@@ -182,12 +182,12 @@ public:
     var i: Int = 0
     while i < seq.length() {
       val ch: String = seq.substring(i, i + 1)
-      val n: Nucleotide = select ch {
-        case "A": new Adenine()
-        case "T": new Thymine()
-        case "G": new Guanine()
-        case "C": new Cytosine()
-        else: new Unknown()
+      val n: Nucleotide = ch match {
+        case "A" => new Adenine()
+        case "T" => new Thymine()
+        case "G" => new Guanine()
+        case "C" => new Cytosine()
+        case _ => new Unknown()
       }
       result.add(n)
       i++

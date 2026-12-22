@@ -14,15 +14,15 @@ record Summary(title: String, actions: List[Action], risk: Int?) { shape doc = j
 
 val claude = Llm::claude().effort("low").system("You summarize meetings.")
 val r: Result[Summary, LlmError] = claude.ask(Summary::doc(), "Summarize: " + notes)
-select r {
-  case ok is Result.Ok:   println(ok.value().title())
-  case err is Result.Err:
-    select err.error() {
-      case e is LlmError.Refusal:   println("declined: " + e.category())
-      case e is LlmError.Invalid:   foreach d: Defect in e.defects() { println(d.describe()) }
-      case e is LlmError.Truncated: println("output cut at max_tokens")
-      case e is LlmError.Api:       println("api " + e.status() + ": " + e.message())
-      case e is LlmError.Transport: println("network: " + e.message())
+r match {
+  case ok: Result.Ok => println(ok.value().title())
+  case err: Result.Err =>
+    err.error() match {
+      case e: LlmError.Refusal => println("declined: " + e.category())
+      case e: LlmError.Invalid => foreach d: Defect in e.defects() { println(d.describe()) }
+      case e: LlmError.Truncated => println("output cut at max_tokens")
+      case e: LlmError.Api => println("api " + e.status() + ": " + e.message())
+      case e: LlmError.Transport => println("network: " + e.message())
     }
 }
 
@@ -168,7 +168,7 @@ Each call checks the response in a fixed order:
 
 `LlmError` is a sealed Java interface with five records nested in it. Onion names
 nested Java types with dots in patterns and checks a sealed scrutinee for
-exhaustiveness, so the `select` at the top of this page needs no `else`, and leaving a
+exhaustiveness, so the `match` at the top of this page needs no `case _`, and leaving a
 case out is a compile error (E0042).
 
 | Case | Components | When |

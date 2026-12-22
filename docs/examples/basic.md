@@ -142,28 +142,28 @@ onion
 
 ## Pattern Matching
 
-Using the `select` statement:
+Using the `match` statement:
 
-**File: `Select.on`**
+**File: `Match.on`**
 ```onion
 val value: Int = (Math::random() * 10) as Int
 
-select value {
-  case 0, 1, 2, 3:
+value match {
+  case 0 | 1 | 2 | 3 =>
     println("Low: " + value)
-  case 4, 5, 6:
+  case 4 | 5 | 6 =>
     println("Medium: " + value)
-  case 7, 8, 9:
+  case 7 | 8 | 9 =>
     println("High: " + value)
-  else:
+  case _ =>
     println("Out of range: " + value)
 }
 ```
 
 **Topics:**
-- `select` statement
+- `match` statement
 - Multiple values per case
-- `else` default clause
+- `case _` for everything else
 - Type casting with `$`
 - `Math::random()` function
 

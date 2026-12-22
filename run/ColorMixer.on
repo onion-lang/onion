@@ -2,7 +2,7 @@
 // Domain: digital colour toolkit with named palettes and blend operations.
 // Exercises: records with methods; plain enum; generics (ArrayList);
 // extension Int / Double; collection pipelines (filter/sort/foreach);
-// foreach on ranges; select / pattern matching; closures; string interpolation;
+// foreach on ranges; match / pattern matching; closures; string interpolation;
 // nullable; while loops; helper functions.
 
 import {
@@ -127,11 +127,11 @@ public:
   }
 
   def blend(other: Color, mode: BlendMode): Color =
-    select mode {
-      case BlendMode::Normal:   blendNormal(other)
-      case BlendMode::Multiply: blendMultiply(other)
-      case BlendMode::Screen:   blendScreen(other)
-      case BlendMode::Overlay:  blendOverlay(other)
+    mode match {
+      case BlendMode::Normal => blendNormal(other)
+      case BlendMode::Multiply => blendMultiply(other)
+      case BlendMode::Screen => blendScreen(other)
+      case BlendMode::Overlay => blendOverlay(other)
     }
 
   def distanceTo(other: Color): Double {
@@ -142,10 +142,10 @@ public:
   }
 
   def warmthLabel(): String =
-    select warmth() {
-      case Warmth::Warm:    "warm"
-      case Warmth::Cool:    "cool"
-      case Warmth::Neutral: "neutral"
+    warmth() match {
+      case Warmth::Warm => "warm"
+      case Warmth::Cool => "cool"
+      case Warmth::Neutral => "neutral"
     }
 
   def summary(): String =
@@ -261,10 +261,10 @@ def computeStats(colors: ArrayList[Color]): ColorStats {
   var neutral: Int = 0
   foreach c: Color in colors {
     lumSum = lumSum + c.luminance()
-    select c.warmth() {
-      case Warmth::Warm:    warm = warm + 1
-      case Warmth::Cool:    cool = cool + 1
-      case Warmth::Neutral: neutral = neutral + 1
+    c.warmth() match {
+      case Warmth::Warm => warm = warm + 1
+      case Warmth::Cool => cool = cool + 1
+      case Warmth::Neutral => neutral = neutral + 1
     }
   }
   val n = colors.size
@@ -327,11 +327,11 @@ def main(): void {
   IO::println("=== Blend Modes (red x blue) ===")
   foreach mode: BlendMode in [BlendMode::Normal, BlendMode::Multiply, BlendMode::Screen, BlendMode::Overlay] {
     val result = red.blend(blue, mode)
-    val label: String = select mode {
-      case BlendMode::Normal:   "Normal  "
-      case BlendMode::Multiply: "Multiply"
-      case BlendMode::Screen:   "Screen  "
-      case BlendMode::Overlay:  "Overlay "
+    val label: String = mode match {
+      case BlendMode::Normal => "Normal  "
+      case BlendMode::Multiply => "Multiply"
+      case BlendMode::Screen => "Screen  "
+      case BlendMode::Overlay => "Overlay "
     }
     IO::println("  #{label}: #{result.hex()}")
   }

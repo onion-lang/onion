@@ -3,7 +3,7 @@
 // Exercises: generic ADT enum (Validation[T]), data-carrying ADT enum (Discount),
 // plain enum (Category), records with methods and example clauses, extension methods
 // on Int/Double/String, collection pipelines (map/filter/fold/groupBy/sortedBy/
-// partition/find), select type patterns with exhaustiveness, foreach (k,v)
+// partition/find), match type patterns with exhaustiveness, foreach (k,v)
 // on Map, string interpolation, closures, try/catch, while loops, nullable types.
 
 import { java.util.ArrayList }
@@ -54,17 +54,17 @@ extension String {
 enum Category {
   ELECTRONICS, CLOTHING, FOOD, BOOKS, TOYS
 public:
-  def label(): String = select this {
-    case e when e == Category::ELECTRONICS: "Electronics"
-    case c when c == Category::CLOTHING:    "Clothing"
-    case f when f == Category::FOOD:        "Food & Grocery"
-    case b when b == Category::BOOKS:       "Books"
-    else: "Toys & Games"
+  def label(): String = this match {
+    case e if e == Category::ELECTRONICS => "Electronics"
+    case c if c == Category::CLOTHING => "Clothing"
+    case f if f == Category::FOOD => "Food & Grocery"
+    case b if b == Category::BOOKS => "Books"
+    case _ => "Toys & Games"
   }
-  def taxRate(): Double = select this {
-    case f when f == Category::FOOD:  0.0
-    case b when b == Category::BOOKS: 0.05
-    else: 0.10
+  def taxRate(): Double = this match {
+    case f if f == Category::FOOD => 0.0
+    case b if b == Category::BOOKS => 0.05
+    case _ => 0.10
   }
 }
 
@@ -114,20 +114,20 @@ enum Discount {
   case FixedAmount(cents: Int)
   case CategoryDiscount(cat: Category, pct: Double)
 public:
-  def apply(subtotalCents: Int, items: List[CartItem]): Int = select this {
-    case p is Percentage:
+  def apply(subtotalCents: Int, items: List[CartItem]): Int = this match {
+    case p: Percentage =>
       (subtotalCents as Double * p.pct()).roundCents()
-    case f is FixedAmount:
+    case f: FixedAmount =>
       if f.cents() <= subtotalCents { f.cents() } else { subtotalCents }
-    case c is CategoryDiscount:
+    case c: CategoryDiscount =>
       var catTotal: Int = 0
       foreach it: CartItem in items { if it.product().category() == c.cat() { catTotal = catTotal + it.subtotalCents() } }
       (catTotal as Double * c.pct()).roundCents()
   }
-  def describe(): String = select this {
-    case p is Percentage:       p.pct().fmtPct() + " off entire order"
-    case f is FixedAmount:      f.cents().formatCents() + " off order"
-    case c is CategoryDiscount: c.pct().fmtPct() + " off " + c.cat().label()
+  def describe(): String = this match {
+    case p: Percentage => p.pct().fmtPct() + " off entire order"
+    case f: FixedAmount => f.cents().formatCents() + " off order"
+    case c: CategoryDiscount => c.pct().fmtPct() + " off " + c.cat().label()
   }
 }
 
@@ -137,11 +137,11 @@ enum Validation[T] {
   case Ok(value: T)
   case Fail(errors: List[String])
 public:
-  def isOk(): Boolean = select this { case ok is Ok: true; else: false }
-  def isFail(): Boolean = select this { case err is Fail: true; else: false }
-  def toStr(): String = select this {
-    case ok is Ok:    "Ok(" + ok.value() + ")"
-    case err is Fail: "Fail: " + err.errors()
+  def isOk(): Boolean = this match { case ok: Ok => true; case _ => false }
+  def isFail(): Boolean = this match { case err: Fail => true; case _ => false }
+  def toStr(): String = this match {
+    case ok: Ok => "Ok(" + ok.value() + ")"
+    case err: Fail => "Fail: " + err.errors()
   }
 }
 
@@ -203,11 +203,11 @@ foreach req: Object in itemRequests {
   val sku: String = pair[0] as String
   val qty: Int = pair[1] as Int
   val result: Validation[CartItem] = validateAddToCart(sku, qty)
-  select result {
-    case ok is Ok:
+  result match {
+    case ok: Ok =>
       cart.add(ok.value())
       IO::println("  [OK]   #{qty}x #{ok.value().product().name()} @ #{ok.value().product().priceStr()}")
-    case err is Fail:
+    case err: Fail =>
       rejected.add(sku)
       IO::println("  [FAIL] #{sku}: " + (err.errors() as List[String])[0])
   }

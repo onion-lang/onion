@@ -1,20 +1,20 @@
 import { regression.ShellSuite }
 
 /**
- * Regression test: `select` with a type-pattern case followed by an empty `else:`
+ * Regression test: `match` with a type-pattern case followed by an empty `else:`
  * branch incorrectly executed the matched-case body for ALL inputs, not just the
  * matching ones.
  *
  * Repro:
- *   select flag {
- *     case l is LowCarb: found = true
- *     else:                            // empty body — previously caused found=true always
+ *   flag match {
+ *     case l: LowCarb => found = true
+ *     case _ =>                            // empty body — previously caused found=true always
  *   }
  */
 class SelectEmptyElseSpec extends ShellSuite {
 public:
   def this {
-    // select with empty else: body
+    // match with empty else: body
     test("does NOT execute the matched-case body when the else branch is taken (type pattern + empty else)") {
       val r = runScript("""
 enum Flag {
@@ -28,9 +28,9 @@ public:
     var trueCount: Int = 0
     foreach f: Flag in flags {
       var found: Boolean = false
-      select f {
-        case l is LowCarb: found = true
-        else:
+      f match {
+        case l: LowCarb => found = true
+        case _ =>
       }
       if found { trueCount++ }
     }
@@ -49,9 +49,9 @@ public:
   static def main(args: String[]): String {
     var count: Int = 0
     foreach x: Int in [1, 2, 3, 2, 1] {
-      select x {
-        case 2: count++
-        else:
+      x match {
+        case 2 => count++
+        case _ =>
       }
     }
     return "" + count
@@ -62,7 +62,7 @@ public:
       assertSuccess("2", r)
     }
 
-    test("empty else does not interfere with preceding case body in a 3-arm select") {
+    test("empty else does not interfere with preceding case body in a 3-arm match") {
       val r = runScript("""
 enum Color { case Red; case Green; case Blue }
 class Test {
@@ -72,10 +72,10 @@ public:
     var greens: Int = 0
     val colors: List[Color] = [new Red() as Color, new Green() as Color, new Red() as Color, new Blue() as Color]
     foreach c: Color in colors {
-      select c {
-        case r is Red:   reds++
-        case g is Green: greens++
-        else:
+      c match {
+        case r: Red => reds++
+        case g: Green => greens++
+        case _ =>
       }
     }
     return "" + reds + "|" + greens

@@ -2,7 +2,7 @@
 // Exercises: homogeneous enum with methods; ADT case-enum with data and methods;
 // records with examples; classes; collection pipelines (filter/map/fold/groupBy/
 // sortedBy/find/partition); foreach on ranges and Map (k,v); nullable types;
-// closures; string interpolation; select with type patterns and data cases;
+// closures; string interpolation; match with type patterns and data cases;
 // extension methods; try/catch; while loop.
 
 import {
@@ -14,17 +14,17 @@ import {
 enum Priority {
   LOW, NORMAL, HIGH, CRITICAL
 public:
-  def level(): Int = select this {
-    case Priority::LOW:      0
-    case Priority::NORMAL:   1
-    case Priority::HIGH:     2
-    case Priority::CRITICAL: 3
+  def level(): Int = this match {
+    case Priority::LOW => 0
+    case Priority::NORMAL => 1
+    case Priority::HIGH => 2
+    case Priority::CRITICAL => 3
   }
-  def label(): String = select this {
-    case Priority::LOW:      "low "
-    case Priority::NORMAL:   "norm"
-    case Priority::HIGH:     "HIGH"
-    case Priority::CRITICAL: "CRIT"
+  def label(): String = this match {
+    case Priority::LOW => "low "
+    case Priority::NORMAL => "norm"
+    case Priority::HIGH => "HIGH"
+    case Priority::CRITICAL => "CRIT"
   }
 }
 
@@ -49,31 +49,31 @@ enum Message {
   case BinaryMessage(topic: String, sizeBytes: Int, sender: String)
   case ControlMessage(command: String, target: String)
 public:
-  def topic(): String = select this {
-    case m is TextMessage:    m.topic()
-    case m is BinaryMessage:  m.topic()
-    case m is ControlMessage: m.target()
+  def topic(): String = this match {
+    case m: TextMessage => m.topic()
+    case m: BinaryMessage => m.topic()
+    case m: ControlMessage => m.target()
   }
-  def sender(): String = select this {
-    case m is TextMessage:    m.sender()
-    case m is BinaryMessage:  m.sender()
-    case m is ControlMessage: "system"
+  def sender(): String = this match {
+    case m: TextMessage => m.sender()
+    case m: BinaryMessage => m.sender()
+    case m: ControlMessage => "system"
   }
-  def priority(): Priority = select this {
-    case m is TextMessage:    m.priority()
-    case m is BinaryMessage:  Priority::NORMAL
-    case m is ControlMessage: Priority::HIGH
+  def priority(): Priority = this match {
+    case m: TextMessage => m.priority()
+    case m: BinaryMessage => Priority::NORMAL
+    case m: ControlMessage => Priority::HIGH
   }
-  def isControl(): Boolean = select this {
-    case m is ControlMessage: true
-    else:                     false
+  def isControl(): Boolean = this match {
+    case m: ControlMessage => true
+    case _ => false
   }
-  def summary(): String = select this {
-    case m is TextMessage:
+  def summary(): String = this match {
+    case m: TextMessage =>
       "[#{m.topic()}] #{m.priority().label()} #{m.payload()} (#{m.sender()})"
-    case m is BinaryMessage:
+    case m: BinaryMessage =>
       "[#{m.topic()}] BIN #{m.sizeBytes()}b (#{m.sender()})"
-    case m is ControlMessage:
+    case m: ControlMessage =>
       "CTRL #{m.command()} -> #{m.target()}"
   }
 }
@@ -120,14 +120,14 @@ extension Int {
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
 
-def binSizeOf(ev: Object): Int = select (ev as MatchEvent).msg() {
-  case b is BinaryMessage: b.sizeBytes()
-  else: 0
+def binSizeOf(ev: Object): Int = (ev as MatchEvent).msg() match {
+  case b: BinaryMessage => b.sizeBytes()
+  case _ => 0
 }
 
-def isBinMsg(ev: Object): Boolean = select (ev as MatchEvent).msg() {
-  case b is BinaryMessage: true
-  else: false
+def isBinMsg(ev: Object): Boolean = (ev as MatchEvent).msg() match {
+  case b: BinaryMessage => true
+  case _ => false
 }
 
 // ─── Broker ──────────────────────────────────────────────────────────────────

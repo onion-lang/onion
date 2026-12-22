@@ -8,20 +8,20 @@ import {
 
 // Exhaustive: Result is a sealed Java interface that permits Ok and Err.
 // `o` is a Result.Ok[Int, String], so o.value() is an Int.
-def describe(r: Result[Int, String]): String = select r {
-  case o is Result.Ok:  "ok " + (o.value() + 1)
-  case e is Result.Err: "err " + e.error().length()
+def describe(r: Result[Int, String]): String = r match {
+  case o: Result.Ok => "ok " + (o.value() + 1)
+  case e: Result.Err => "err " + e.error().length()
 }
 
-def outcome(x: Outcome[Int]): String = select x {
-  case ok is onion.Outcome.Ok:   "parsed " + ok.value()
-  case bad is onion.Outcome.Bad: bad.defects().size + " defect(s)"
+def outcome(x: Outcome[Int]): String = x match {
+  case ok: onion.Outcome.Ok => "parsed " + ok.value()
+  case bad: onion.Outcome.Bad => bad.defects().size + " defect(s)"
 }
 
-def option(x: Option[String]): String = select x {
-  case s is Some when s.value().isEmpty(): "empty"
-  case s is Some:                          "some " + s.value().toUpperCase()
-  case n is Nothing:                       "none"
+def option(x: Option[String]): String = x match {
+  case s: Some if s.value().isEmpty() => "empty"
+  case s: Some => "some " + s.value().toUpperCase()
+  case n: Nothing => "none"
 }
 
 def firstKey(m: Map[String, Int]): String {

@@ -11,7 +11,7 @@
 //   interface: ConfigQuery,
 //   collection pipelines: groupBy, sortedBy, filter, map, fold, find,
 //     partition, distinct, any, count, concat,
-//   select / case-is pattern matching,
+//   match / case-is pattern matching,
 //   nullable types and null checks,
 //   closures with inferred types,
 //   string interpolation,
@@ -66,18 +66,18 @@ enum TokenKind {
 record Token(kind: TokenKind, line: Int, col: Int) {
   public:
   def display(): String {
-    return select kind() {
-      case k is TSection: "[" + k.name() + "]"
-      case k is TIdent:   k.text()
-      case t is TEquals:  "="
-      case k is TStr:     "\"" + k.value() + "\""
-      case k is TInt:     "" + k.value()
-      case k is TFloat:   "" + k.value()
-      case k is TBool:    "" + k.value()
-      case k is TComment: "#" + k.text()
-      case t2 is TNewline: "<newline>"
-      case t3 is TEof:     "<eof>"
-      case k is TError:   "<error:" + k.msg() + ">"
+    return kind() match {
+      case k: TSection => "[" + k.name() + "]"
+      case k: TIdent => k.text()
+      case t: TEquals => "="
+      case k: TStr => "\"" + k.value() + "\""
+      case k: TInt => "" + k.value()
+      case k: TFloat => "" + k.value()
+      case k: TBool => "" + k.value()
+      case k: TComment => "#" + k.text()
+      case t2: TNewline => "<newline>"
+      case t3: TEof => "<eof>"
+      case k: TError => "<error:" + k.msg() + ">"
     }
   }
 }
@@ -94,11 +94,11 @@ enum ConfigValue {
 record ConfigEntry(section: String, key: String, value: ConfigValue, line: Int) {
   public:
   def displayValue(): String {
-    return select value() {
-      case s is CStr:   s.v()
-      case n is CInt:   "" + n.v()
-      case f is CFloat: "" + f.v()
-      case b is CBool:  "" + b.v()
+    return value() match {
+      case s: CStr => s.v()
+      case n: CInt => "" + n.v()
+      case f: CFloat => "" + f.v()
+      case b: CBool => "" + b.v()
     }
   }
   def qualifiedKey(): String = section() + "." + key()
@@ -111,10 +111,10 @@ enum Severity { INFO, WARN, ERROR }
 record ParseError(severity: Severity, line: Int, col: Int, message: String) {
   public:
   def label(): String {
-    return select severity() {
-      case INFO:  "INFO"
-      case WARN:  "WARN"
-      case ERROR: "ERROR"
+    return severity() match {
+      case INFO => "INFO"
+      case WARN => "WARN"
+      case ERROR => "ERROR"
     }
   }
   def display(): String = "[" + label() + " L" + line() + ":C" + col() + "] " + message()
@@ -314,13 +314,13 @@ public:
 
 private:
   def tokToValue(tok: Token): ConfigValue? {
-    return select tok.kind() {
-      case s is TStr:   new CStr(s.value())
-      case n is TInt:   new CInt(n.value())
-      case f is TFloat: new CFloat(f.value())
-      case b is TBool:  new CBool(b.value())
-      case s is TIdent: new CStr(s.text())
-      else:             null
+    return tok.kind() match {
+      case s: TStr => new CStr(s.value())
+      case n: TInt => new CInt(n.value())
+      case f: TFloat => new CFloat(f.value())
+      case b: TBool => new CBool(b.value())
+      case s: TIdent => new CStr(s.text())
+      case _ => null
     }
   }
 }
@@ -343,37 +343,37 @@ public:
   def getString(section: String, key: String): String? {
     val e: ConfigEntry? = findEntry(section, key)
     if e == null { return null }
-    return select e.value() {
-      case s is CStr: { s.v() }
-      else: { e.displayValue() }
+    return e.value() match {
+      case s: CStr => { s.v() }
+      case _ => { e.displayValue() }
     }
   }
 
   def getInt(section: String, key: String): Int? {
     val e: ConfigEntry? = findEntry(section, key)
     if e == null { return null }
-    return select e.value() {
-      case n is CInt: { n.v() }
-      else: { null }
+    return e.value() match {
+      case n: CInt => { n.v() }
+      case _ => { null }
     }
   }
 
   def getFloat(section: String, key: String): Double? {
     val e: ConfigEntry? = findEntry(section, key)
     if e == null { return null }
-    return select e.value() {
-      case f is CFloat: { f.v() }
-      case n is CInt:   { n.v() * 1.0 }
-      else: { null }
+    return e.value() match {
+      case f: CFloat => { f.v() }
+      case n: CInt => { n.v() * 1.0 }
+      case _ => { null }
     }
   }
 
   def getBool(section: String, key: String): Boolean? {
     val e: ConfigEntry? = findEntry(section, key)
     if e == null { return null }
-    return select e.value() {
-      case b is CBool: { b.v() }
-      else: { null }
+    return e.value() match {
+      case b: CBool => { b.v() }
+      case _ => { null }
     }
   }
 
@@ -450,11 +450,11 @@ public:
     IO::println("Value type distribution:")
     val byType: Map[Object, List[Object]] = store.entries.groupBy { e ->
       val ce: ConfigEntry = e as ConfigEntry
-      select ce.value() {
-        case s is CStr:   { "string" }
-        case n is CInt:   { "int"    }
-        case f is CFloat: { "float"  }
-        case b is CBool:  { "bool"   }
+      ce.value() match {
+        case s: CStr => { "string" }
+        case n: CInt => { "int"    }
+        case f: CFloat => { "float"  }
+        case b: CBool => { "bool"   }
       }
     }
     foreach (kind, group) in byType {

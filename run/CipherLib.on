@@ -45,25 +45,25 @@ enum Cipher {
   case Atbash
 
 public:
-  def label(): String = select this {
-    case c is Caesar:   "Caesar(shift=#{c.shift()})"
-    case rot is Rot13:  "ROT13"
-    case v  is Vigenere: "Vigenere(key=#{v.key()})"
-    case ab is Atbash:  "Atbash"
+  def label(): String = this match {
+    case c: Caesar => "Caesar(shift=#{c.shift()})"
+    case rot: Rot13 => "ROT13"
+    case v: Vigenere => "Vigenere(key=#{v.key()})"
+    case ab: Atbash => "Atbash"
   }
 
-  def encrypt(text: String): String = select this {
-    case c   is Caesar:   text.shiftChars(c.shift())
-    case rot is Rot13:    text.shiftChars(13)
-    case v   is Vigenere: applyVigenere(text, v.key(), true)
-    case ab  is Atbash:   applyAtbash(text)
+  def encrypt(text: String): String = this match {
+    case c: Caesar => text.shiftChars(c.shift())
+    case rot: Rot13 => text.shiftChars(13)
+    case v: Vigenere => applyVigenere(text, v.key(), true)
+    case ab: Atbash => applyAtbash(text)
   }
 
-  def decrypt(text: String): String = select this {
-    case c   is Caesar:   text.shiftChars(26 - ((c.shift() % 26 + 26) % 26))
-    case rot is Rot13:    text.shiftChars(13)
-    case v   is Vigenere: applyVigenere(text, v.key(), false)
-    case ab  is Atbash:   applyAtbash(text)
+  def decrypt(text: String): String = this match {
+    case c: Caesar => text.shiftChars(26 - ((c.shift() % 26 + 26) % 26))
+    case rot: Rot13 => text.shiftChars(13)
+    case v: Vigenere => applyVigenere(text, v.key(), false)
+    case ab: Atbash => applyAtbash(text)
   }
 }
 

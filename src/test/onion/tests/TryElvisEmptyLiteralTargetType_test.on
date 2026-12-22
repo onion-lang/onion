@@ -4,7 +4,7 @@ import { regression.ShellSuite }
  * An empty collection literal (`[]` / `[:]`) in a `try`/`catch`/`finally` branch
  * or as the right (fallback) operand of the elvis operator `?:` is target-typed
  * from the expected result type (issue #301, the same class of gap as #300 which
- * covered if/else and select branches). Previously the empty literal there erased
+ * covered if/else and match branches). Previously the empty literal there erased
  * to `Object`, so the try-branch join failed with E0000 and the elvis failed with
  * E0001. The expected type is now threaded into the try body, each catch body, and
  * the elvis right operand, mirroring argument and block-trailing positions. When no

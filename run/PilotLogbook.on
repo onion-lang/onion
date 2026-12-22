@@ -2,7 +2,7 @@
 // Exercises: records with body methods, plain enum, data-carrying enum,
 //   classes with mutable state, collection pipelines (groupBy/sortedBy/fold/
 //   filter/map/find/distinct/partition), foreach (range + map entry),
-//   nullable, pattern matching (select), string interpolation, try/catch,
+//   nullable, pattern matching (match), string interpolation, try/catch,
 //   while loop, closures, extension methods.
 
 // ─── Extensions ──────────────────────────────────────────────────────────────
@@ -21,11 +21,11 @@ extension Int {
 enum AircraftCategory {
   SEL, MEL, SES, MES   // Single/Multi Engine Land/Sea
 public:
-  def label(): String = select this {
-    case AircraftCategory::SEL: "SE-Land"
-    case AircraftCategory::MEL: "ME-Land"
-    case AircraftCategory::SES: "SE-Sea"
-    case AircraftCategory::MES: "ME-Sea"
+  def label(): String = this match {
+    case AircraftCategory::SEL => "SE-Land"
+    case AircraftCategory::MEL => "ME-Land"
+    case AircraftCategory::SES => "SE-Sea"
+    case AircraftCategory::MES => "ME-Sea"
   }
   def isMultiEngine(): Boolean =
     this == AircraftCategory::MEL || this == AircraftCategory::MES

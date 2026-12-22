@@ -1,7 +1,7 @@
 import { regression.ShellSuite }
 
 /**
- * A `select` over a byte/short/char scrutinee accepts int case labels (compared by
+ * A `match` over a byte/short/char scrutinee accepts int case labels (compared by
  * value, like Java's switch), narrowing the label to the scrutinee type. Char
  * scrutinees still accept char literals; incompatible label types are rejected.
  */
@@ -9,53 +9,53 @@ class SelectNarrowLabelSpec extends ShellSuite {
 public:
   def this {
     test("matches int labels against a Char scrutinee") {
-      assertSuccess("B", runScript("def main(args: String[]): String { val c: Char = 66\n return select c { case 65: \"A\"\n case 66: \"B\"\n else: \"?\" } }", "None"))
+      assertSuccess("B", runScript("def main(args: String[]): String { val c: Char = 66\n return c match { case 65 => \"A\"\n case 66 => \"B\"\n case _ => \"?\" } }", "None"))
     }
 
     test("matches int labels against a Byte scrutinee") {
-      assertSuccess("two", runScript("def main(args: String[]): String { val b: Byte = 2\n return select b { case 1: \"one\"\n case 2: \"two\"\n else: \"?\" } }", "None"))
+      assertSuccess("two", runScript("def main(args: String[]): String { val b: Byte = 2\n return b match { case 1 => \"one\"\n case 2 => \"two\"\n case _ => \"?\" } }", "None"))
     }
 
     test("matches int labels against a Short scrutinee") {
-      assertSuccess("hundred", runScript("def main(args: String[]): String { val s: Short = 100\n return select s { case 100: \"hundred\"\n else: \"?\" } }", "None"))
+      assertSuccess("hundred", runScript("def main(args: String[]): String { val s: Short = 100\n return s match { case 100 => \"hundred\"\n case _ => \"?\" } }", "None"))
     }
 
     test("still accepts char literals for a Char scrutinee") {
-      assertSuccess("b", runScript("def main(args: String[]): String { val c: Char = 66\n return select c { case 'A': \"a\"\n case 'B': \"b\"\n else: \"?\" } }", "None"))
+      assertSuccess("b", runScript("def main(args: String[]): String { val c: Char = 66\n return c match { case 'A' => \"a\"\n case 'B' => \"b\"\n case _ => \"?\" } }", "None"))
     }
 
     test("still rejects an incompatible label type") {
-      assertFailure(-1, runScript("def main(args: String[]): void { val b: Byte = 2\n val r = select b { case \"x\": \"bad\" } }", "None"))
+      assertFailure(-1, runScript("def main(args: String[]): void { val b: Byte = 2\n val r = b match { case \"x\" => \"bad\" } }", "None"))
     }
 
     test("rejects an int label that does not fit a Byte scrutinee") {
-      assertFailure(-1, runScript("def main(args: String[]): void { val b: Byte = 44B\n val r = select b { case 300: \"bad\"\n else: \"ok\" } }", "None"))
+      assertFailure(-1, runScript("def main(args: String[]): void { val b: Byte = 44B\n val r = b match { case 300 => \"bad\"\n case _ => \"ok\" } }", "None"))
     }
 
     test("rejects an int label that does not fit a Short scrutinee") {
-      assertFailure(-1, runScript("def main(args: String[]): void { val s: Short = 4464S\n val r = select s { case 70000: \"bad\"\n else: \"ok\" } }", "None"))
+      assertFailure(-1, runScript("def main(args: String[]): void { val s: Short = 4464S\n val r = s match { case 70000 => \"bad\"\n case _ => \"ok\" } }", "None"))
     }
 
     test("rejects a negative int label for a Char scrutinee") {
-      assertFailure(-1, runScript("def main(args: String[]): void { val c: Char = 65\n val r = select c { case -1: \"bad\"\n else: \"ok\" } }", "None"))
+      assertFailure(-1, runScript("def main(args: String[]): void { val c: Char = 65\n val r = c match { case -1 => \"bad\"\n case _ => \"ok\" } }", "None"))
     }
 
     test("still accepts labels at the edges of the type") {
-      assertSuccess("edge", runScript("def main(args: String[]): String { val b: Byte = -128B\n return select b { case 127: \"hi\"\n case -128: \"edge\"\n else: \"?\" } }", "None"))
+      assertSuccess("edge", runScript("def main(args: String[]): String { val b: Byte = -128B\n return b match { case 127 => \"hi\"\n case -128 => \"edge\"\n case _ => \"?\" } }", "None"))
     }
 
     test("never matches a computed label that does not fit a Byte scrutinee") {
-      assertSuccess("other", runScript("def main(args: String[]): String { val c: Byte = 44B\n return select c { case 0x12C - 0: \"BAD\"\n else: \"other\" } }", "None"))
-      assertSuccess("other", runScript("def main(args: String[]): String { val c: Byte = 44B\n return select c { case 150 + 150: \"BAD\"\n else: \"other\" } }", "None"))
+      assertSuccess("other", runScript("def main(args: String[]): String { val c: Byte = 44B\n return c match { case 0x12C - 0 => \"BAD\"\n case _ => \"other\" } }", "None"))
+      assertSuccess("other", runScript("def main(args: String[]): String { val c: Byte = 44B\n return c match { case 150 + 150 => \"BAD\"\n case _ => \"other\" } }", "None"))
     }
 
     test("never matches a variable label that does not fit a Short or Char scrutinee") {
-      assertSuccess("other", runScript("def main(args: String[]): String { val s: Short = 4464S\n val k = 70000\n return select s { case k: \"BAD\"\n else: \"other\" } }", "None"))
-      assertSuccess("other", runScript("def main(args: String[]): String { val c: Char = 65535\n val k = -1\n return select c { case k: \"BAD\"\n else: \"other\" } }", "None"))
+      assertSuccess("other", runScript("def main(args: String[]): String { val s: Short = 4464S\n val k = 70000\n return s match { case `k` => \"BAD\"\n case _ => \"other\" } }", "None"))
+      assertSuccess("other", runScript("def main(args: String[]): String { val c: Char = 65535\n val k = -1\n return c match { case `k` => \"BAD\"\n case _ => \"other\" } }", "None"))
     }
 
     test("still matches a computed label that fits") {
-      assertSuccess("hit", runScript("def main(args: String[]): String { val c: Byte = -2B\n val k = 2\n return select c { case 0 - k: \"hit\"\n else: \"other\" } }", "None"))
+      assertSuccess("hit", runScript("def main(args: String[]): String { val c: Byte = -2B\n val k = 2\n return c match { case 0 - k => \"hit\"\n case _ => \"other\" } }", "None"))
     }
   }
 }

@@ -74,7 +74,7 @@ is close, and keeps them out of the language statistics:
 ```
 
 Shared words such as `def`, `val` and `class` come out right. Onion-only words such as
-`conforms`, `foreach` and `select` stay plain.
+`conforms` and `foreach` stay plain.
 
 Keep code blocks tagged `onion`. The tests that compile the documentation's examples find
 them by that tag.

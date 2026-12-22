@@ -1,7 +1,7 @@
 // KeyboardLayout.on — keyboard-layout efficiency analyser
 // Compares QWERTY, Dvorak, and Colemak across sample texts.
 // Exercises: records (with do[Option] methods), data-carrying enums,
-//   ADT case-enums, static val/var, select { case true: / case false: },
+//   ADT case-enums, static val/var, match { case true: / case false: },
 //   collection pipelines (groupBy/sortedBy/filter/map/fold/reduce),
 //   extension methods on String/Int/Double, nullable types,
 //   foreach (ranges + map entries), while, try/catch, recursion,
@@ -23,13 +23,13 @@ enum Finger(label: String, homeRow: Char, strength: Double) {
   RRing   ("RR", 'l', 0.75),
   RPinky  ("RP", ';', 0.60)
 public:
-  def isLeft(): Boolean = select this {
-    case Finger::LPinky:  true
-    case Finger::LRing:   true
-    case Finger::LMiddle: true
-    case Finger::LIndex:  true
-    case Finger::LThumb:  true
-    else:                 false
+  def isLeft(): Boolean = this match {
+    case Finger::LPinky => true
+    case Finger::LRing => true
+    case Finger::LMiddle => true
+    case Finger::LIndex => true
+    case Finger::LThumb => true
+    case _ => false
   }
 }
 
@@ -48,20 +48,20 @@ enum EffortClass {
   case Moderate(finger: Finger, row: Row)
   case Hard(finger: Finger, reason: String)
 public:
-  def finger(): Finger = select this {
-    case e is Easy:     e.finger()
-    case m is Moderate: m.finger()
-    case h is Hard:     h.finger()
+  def finger(): Finger = this match {
+    case e: Easy => e.finger()
+    case m: Moderate => m.finger()
+    case h: Hard => h.finger()
   }
-  def cost(): Double = select this {
-    case e is Easy:     1.0 / e.finger().strength()
-    case m is Moderate: m.row().effort() / m.finger().strength()
-    case h is Hard:     2.5 / h.finger().strength()
+  def cost(): Double = this match {
+    case e: Easy => 1.0 / e.finger().strength()
+    case m: Moderate => m.row().effort() / m.finger().strength()
+    case h: Hard => 2.5 / h.finger().strength()
   }
-  def label(): String = select this {
-    case e is Easy:     "easy/#{e.finger().label()}"
-    case m is Moderate: "#{m.row().effort()}x/#{m.finger().label()}"
-    case h is Hard:     "hard(#{h.reason()})/#{h.finger().label()}"
+  def label(): String = this match {
+    case e: Easy => "easy/#{e.finger().label()}"
+    case m: Moderate => "#{m.row().effort()}x/#{m.finger().label()}"
+    case h: Hard => "hard(#{h.reason()})/#{h.finger().label()}"
   }
 }
 
@@ -352,7 +352,7 @@ def main(): void {
     IO::println(line)
   }
 
-  // Demonstrate select { case true: / case false: }
+  // Demonstrate match { case true: / case false: }
   IO::println("")
   IO::println("=== Finger-side classification ===")
   val qwerty: Layout = buildQwerty()
@@ -361,9 +361,9 @@ def main(): void {
     val k: Key? = qwerty.findKeyByInt(chInt)
     if k != null {
       val isL: Boolean = (k as Key).finger().isLeft()
-      val side: String = select isL {
-        case true:  "left"
-        case false: "right"
+      val side: String = isL match {
+        case true => "left"
+        case false => "right"
       }
       IO::println("  '#{ch}' -> #{side} hand (#{(k as Key).effortClass().label()})")
     }

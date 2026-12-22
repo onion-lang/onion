@@ -2,7 +2,7 @@
 // impact reporting system.
 // Exercises: records with methods, data-carrying enums, ADT case enums,
 // interfaces, collection pipelines (map/filter/fold/groupBy/sortedBy/
-// distinct/find), select/pattern matching, nullable and null checks,
+// distinct/find), match/pattern matching, nullable and null checks,
 // closures, string interpolation, try/catch, recursion, while, foreach
 // (list, range, map (k,v)), extension methods on Int and Double.
 
@@ -30,17 +30,17 @@ enum BinStatus {
   case Full
 
 public:
-  def label(): String = select this {
-    case s is Available:  "available"
-    case s is Collecting: "collecting (#{s.fillPercent()}%)"
-    case s is Processing: "processing (#{s.remainingMins()} min left)"
-    case s is Full:       "full — awaiting pickup"
+  def label(): String = this match {
+    case s: Available => "available"
+    case s: Collecting => "collecting (#{s.fillPercent()}%)"
+    case s: Processing => "processing (#{s.remainingMins()} min left)"
+    case s: Full => "full — awaiting pickup"
   }
 
-  def isAccepting(): Boolean = select this {
-    case s is Available:  true
-    case s is Collecting: s.fillPercent() < 90
-    else:                 false
+  def isAccepting(): Boolean = this match {
+    case s: Available => true
+    case s: Collecting => s.fillPercent() < 90
+    case _ => false
   }
 }
 
@@ -310,13 +310,13 @@ foreach testId: Int in [2, 3, 99] {
   }
 }
 
-IO::println("\n── Select on BinStatus ──────────────────────────────────")
+IO::println("\n── Match on BinStatus ──────────────────────────────────")
 foreach b: Bin in centre.getBins() {
-  val note: String = select b.status() {
-    case s is Available:  "ready for intake"
-    case s is Collecting: if s.fillPercent() >= 80 { "almost full!" } else { "collecting" }
-    case s is Processing: "busy for " + s.remainingMins() + " min"
-    case s is Full:       "schedule pickup"
+  val note: String = b.status() match {
+    case s: Available => "ready for intake"
+    case s: Collecting => if s.fillPercent() >= 80 { "almost full!" } else { "collecting" }
+    case s: Processing => "busy for " + s.remainingMins() + " min"
+    case s: Full => "schedule pickup"
   }
   IO::println("  Bin-#{b.id().lpad(3)}: #{note}")
 }

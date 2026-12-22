@@ -139,14 +139,14 @@ public:
   def getEntries(): List[Object] = entries
 
   def tryAddWord(word: String, clue: String, row: Int, col: Int, dir: Direction): Boolean {
-    select grid.tryPlace(word, row, col, dir) {
-      case p is Placed:
+    grid.tryPlace(word, row, col, dir) match {
+      case p: Placed =>
         grid.placeWord(word, row, col, dir)
         entries.add(new WordEntry(word, clue, row, col, dir))
         return true
-      case c is Conflict:
+      case c: Conflict =>
         return false
-      case o is OutOfBounds:
+      case o: OutOfBounds =>
         return false
     }
   }

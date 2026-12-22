@@ -791,7 +791,7 @@ final class LspUnitNames(val shared: LspSharedNames, val unit: AST.CompilationUn
       visit((p as AST.GuardedPattern).guard(), scope)
     } else if p is AST.ExpressionPattern {
       val e = (p as AST.ExpressionPattern).expr()
-      // `case RED:` names a constant of the enum that is matched.
+      // `case RED =>` names a constant of the enum that is matched.
       if e is AST.Id && subject is TypedAST.ClassType && !(bound(e) is TypedAST.Term) {
         val name = (e as AST.Id).name()
         val field: TypedAST.FieldRef? = (subject as TypedAST.ClassType).field(name)
@@ -801,7 +801,7 @@ final class LspUnitNames(val shared: LspSharedNames, val unit: AST.CompilationUn
     }
   }
 
-  def choose(s: AST.SelectExpression, scope: LspNames): void {
+  def choose(s: AST.MatchExpression, scope: LspNames): void {
     visit(s.condition(), scope)
     var subject = typed.typeOf(s.condition())
     if subject is TypedAST.NullableType { subject = (subject as TypedAST.NullableType).innerType() }
@@ -956,7 +956,7 @@ final class LspUnitNames(val shared: LspSharedNames, val unit: AST.CompilationUn
       argument(f.arg(), inner, null)
       visit(f.statement(), inner)
     }
-    else if node is AST.SelectExpression { choose(node as AST.SelectExpression, scope) }
+    else if node is AST.MatchExpression { choose(node as AST.MatchExpression, scope) }
     else if node is AST.TryExpression {
       val t = node as AST.TryExpression
       val inner = new LspNames(scope)

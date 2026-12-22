@@ -260,7 +260,7 @@ if x != null && x.length() > 0 { ... }   // right operand of && (x is non-null t
 val ok = x == null || x.length() == 0    // right operand of || (x is non-null when the left is false)
 while x != null { x.length() }           // while body (runs only when x != null)
 for var i: Int = 0; x != null; i = i + 1 { x.length() }   // for body, same reason
-select v { case s when s != null: s.length() ... }        // a case body, guarded by its `when`
+v match { case s if s != null => s.length() ... }        // a case body, guarded by its `if`
 ```
 
 The `while`/`for` narrowing is flow-sensitive, so the idiomatic pointer-advance
@@ -582,6 +582,6 @@ if n != null { f(n) }
 
 ## Next Steps
 
-- [Control Flow](control-flow.md) - if, while, for, select
+- [Control Flow](control-flow.md) - if, while, for, match
 - [Functions](functions.md) - Function definitions and lambdas
 - [Variables and Types](variables-and-types.md) - Type system overview

@@ -1,6 +1,6 @@
 // Rope.on — persistent rope data structure for efficient large-text editing
 // Exercises: recursive ADT enum (Leaf/Cat), records, classes, extension methods
-//            on Int/String, select/type-pattern matching (exhaustive), recursive
+//            on Int/String, match/type-pattern matching (exhaustive), recursive
 //            algorithms, collection pipelines (map/filter/fold/groupBy/sortedBy),
 //            foreach (ranges and map k,v), while loops, string interpolation,
 //            nullable, closures.
@@ -20,16 +20,16 @@ enum Rope {
   case Leaf(text: String)
   case Cat(left: Rope, right: Rope, len: Int)
 public:
-  def length(): Int = select this {
-    case l is Leaf: l.text().length()
-    case c is Cat:  c.len()
+  def length(): Int = this match {
+    case l: Leaf => l.text().length()
+    case c: Cat => c.len()
   }
   def isEmpty(): Boolean = length() == 0
 
   def appendTo(sb: SB): void {
-    select this {
-      case l is Leaf: sb.append(l.text())
-      case c is Cat:  { c.left().appendTo(sb); c.right().appendTo(sb) }
+    this match {
+      case l: Leaf => sb.append(l.text())
+      case c: Cat => { c.left().appendTo(sb); c.right().appendTo(sb) }
     }
   }
 
@@ -39,16 +39,16 @@ public:
     return sb.toString()
   }
 
-  def charAt(i: Int): String = select this {
-    case l is Leaf: l.text().substring(i, i + 1)
-    case c is Cat:
+  def charAt(i: Int): String = this match {
+    case l: Leaf => l.text().substring(i, i + 1)
+    case c: Cat =>
       if i < c.left().length() { c.left().charAt(i) }
       else { c.right().charAt(i - c.left().length()) }
   }
 
-  def depth(): Int = select this {
-    case l is Leaf: 1
-    case c is Cat:  1 + JMath::max(c.left().depth(), c.right().depth())
+  def depth(): Int = this match {
+    case l: Leaf => 1
+    case c: Cat => 1 + JMath::max(c.left().depth(), c.right().depth())
   }
 }
 
@@ -71,13 +71,13 @@ def ropeConcat(a: Rope, b: Rope): Rope {
 record RopeSplit(left: Rope, right: Rope)
 
 def ropeSplit(r: Rope, pos: Int): RopeSplit {
-  select r {
-    case l is Leaf: {
+  r match {
+    case l: Leaf => {
       val t: String = l.text()
       return new RopeSplit(new Leaf(t.substring(0, pos)),
                            new Leaf(t.substring(pos)))
     }
-    case c is Cat: {
+    case c: Cat => {
       val ll: Int = c.left().length()
       if pos == ll {
         return new RopeSplit(c.left(), c.right())
@@ -117,10 +117,10 @@ enum EditOp {
   case Delete(from: Int, to: Int)
   case Replace(from: Int, to: Int, newText: String)
 public:
-  def describe(): String = select this {
-    case e is Insert:  "insert(#{e.pos()}, '#{e.text()}')"
-    case e is Delete:  "delete(#{e.from()}..#{e.to()})"
-    case e is Replace: "replace(#{e.from()}..#{e.to()}, '#{e.newText()}')"
+  def describe(): String = this match {
+    case e: Insert => "insert(#{e.pos()}, '#{e.text()}')"
+    case e: Delete => "delete(#{e.from()}..#{e.to()})"
+    case e: Replace => "replace(#{e.from()}..#{e.to()}, '#{e.newText()}')"
   }
 }
 

@@ -127,7 +127,7 @@ final class OnionSyntaxResolution {
     val number = scanner.nextToken(1)
     val name = scanner.nextToken(1)
     return number.image == "1" && name.kind == K::ID && name.image == word && scanner.nextToken(1).kind == K::EOF &&
-      !["when", "requires", "ensures", "invariant", "history", "conforms", "from", "law", "example", "shape", "is"].contains(word)
+      !["match", "requires", "ensures", "invariant", "history", "conforms", "from", "law", "example", "shape", "is"].contains(word)
   }
 
   static def isOneToken(word: String): Boolean {
@@ -240,8 +240,8 @@ final class OnionSyntaxResolution {
       found.add(template)
       return
     }
-    if choice.ordinary != null { bad(scope, choice.ordinary as AST.Node, "syntaxMixedSelect", []) }
-    if choice.otherwise == null { bad(scope, template, "syntaxSelectNeedsElse", []) }
+    if choice.ordinary != null { bad(scope, choice.ordinary as AST.Node, "syntaxMixedMatch", []) }
+    if choice.otherwise == null { bad(scope, template, "syntaxMatchNeedsWildcard", []) }
     foreach b in choice.branches {
       var name: String? = null
       foreach c in b.cases() {
@@ -398,29 +398,29 @@ final class OnionSyntaxResolution {
 
   /** The type of a literal as `Literal[...]` names it; null when `e` is not a literal. */
   static def literalType(e: AST.Expression): String? {
-    select e {
-      case n is AST.IntegerLiteral: return "Int"
-      case n is AST.LongLiteral: return "Long"
-      case n is AST.ShortLiteral: return "Short"
-      case n is AST.ByteLiteral: return "Byte"
-      case n is AST.DoubleLiteral: return "Double"
-      case n is AST.FloatLiteral: return "Float"
-      case n is AST.BooleanLiteral: return "Boolean"
-      case n is AST.CharacterLiteral: return "Char"
-      case n is AST.StringLiteral: return "String"
-      case n is AST.Negate: return if n.term() is AST.StringLiteral { null } else { literalType(n.term()) }
-      else: return null
+    e match {
+      case n: AST.IntegerLiteral => return "Int"
+      case n: AST.LongLiteral => return "Long"
+      case n: AST.ShortLiteral => return "Short"
+      case n: AST.ByteLiteral => return "Byte"
+      case n: AST.DoubleLiteral => return "Double"
+      case n: AST.FloatLiteral => return "Float"
+      case n: AST.BooleanLiteral => return "Boolean"
+      case n: AST.CharacterLiteral => return "Char"
+      case n: AST.StringLiteral => return "String"
+      case n: AST.Negate => return if n.term() is AST.StringLiteral { null } else { literalType(n.term()) }
+      case _ => return null
     }
   }
 
   def fits(d: AST.SyntaxDefinition, part: AST.SyntaxPart, e: AST.Expression, scope: SyntaxScope): Boolean {
-    select part.kind() {
-      case "Expr", "Name": return true
-      case "Type": return e is AST.ClassLiteral
-      case "Literal":
+    part.kind() match {
+      case "Expr" | "Name" => return true
+      case "Type" => return e is AST.ClassLiteral
+      case "Literal" =>
         val ty = part.typeRef()
         return ty != null && literalType(e) == typeName(ty)
-      else: return isUseOf(d, part.kind(), e, scope)
+      case _ => return isUseOf(d, part.kind(), e, scope)
     }
   }
 

@@ -104,7 +104,7 @@ public:
   class GuardedCaseBlock(origin: Location?, body: List[ActionStatement]) extends StatementBlock(origin, body)
   class GuardedBody(origin: Location?, body: List[ActionStatement]) extends StatementBlock(origin, body)
   class VerifierResultInit(term: Term) extends ExpressionActionStatement(null, term)
-  /** Compiler-owned result of an if, select or try expression. */
+  /** Compiler-owned result of an if, match or try expression. */
   class ResultRefLocal(bind: ClosureLocalBinding) extends RefLocal(bind)
 
   class Super(val owner: ClassType, val types: Type[], val actuals: Term[], val delegates: Boolean) conforms Node {
@@ -1175,9 +1175,9 @@ public:
     }
 
     def substitute(tp: Type): Type {
-      select tp {
-        case v is TypeVariableType: return replacements().getOrDefault(v.name(), v)
-        case applied is AppliedClassType:
+      tp match {
+        case v: TypeVariableType => return replacements().getOrDefault(v.name(), v)
+        case applied: AppliedClassType =>
           var changed = false
           val out = new ArrayList[Type]()
           foreach arg in applied.typeArguments() {
@@ -1186,17 +1186,17 @@ public:
             out.add(next)
           }
           if changed { return AppliedClassType::apply(applied.raw(), Collections::unmodifiableList(out)) }
-        case array is ArrayType:
+        case array: ArrayType =>
           val updated = substitute(array.component())
           if updated !== array.component() { return array.table().loadArray(updated, array.dimension()) }
-        case wild is WildcardType:
+        case wild: WildcardType =>
           val upper = substitute(wild.upperBound())
           var lower: Type? = wild.lowerBoundOrNull()
           if lower != null { lower = substitute(lower) }
           if upper !== wild.upperBound() || lower != wild.lowerBoundOrNull() {
             return new WildcardType(upper, lower, wild.hasLowerBound())
           }
-        case nullable is NullableType:
+        case nullable: NullableType =>
           val inner = substitute(nullable.innerType())
           if inner !== nullable.innerType() { return NullableType::of(inner) }
       }

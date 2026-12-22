@@ -1,7 +1,7 @@
 // LazySegTree.on — lazy-propagation segment tree: range sum/max/min + range-add
 // Exercises: Int[] arrays, classes with mutable state, records, data-carrying
 // enum, ADT enum, extension methods (Int/Double/String), foreach over ranges and
-// List, select/pattern matching, recursive methods, while loops, nullable,
+// List, match/pattern matching, recursive methods, while loops, nullable,
 // collection pipelines (map/filter/fold), string interpolation, try/catch.
 
 import {
@@ -183,10 +183,10 @@ enum AnalysisResult {
   case ColdSnap(start: Int, end: Int, valley: Int)
   case Stable(low: Int, high: Int)
 public:
-  def label(): String = select this {
-    case h is HeatWave: "HeatWave  days #{h.start()}-#{h.end()} peak=#{h.peak()}"
-    case c is ColdSnap: "ColdSnap  days #{c.start()}-#{c.end()} valley=#{c.valley()}"
-    case s is Stable:   "Stable    range #{s.low()}-#{s.high()}"
+  def label(): String = this match {
+    case h: HeatWave => "HeatWave  days #{h.start()}-#{h.end()} peak=#{h.peak()}"
+    case c: ColdSnap => "ColdSnap  days #{c.start()}-#{c.end()} valley=#{c.valley()}"
+    case s: Stable => "Stable    range #{s.low()}-#{s.high()}"
   }
 }
 

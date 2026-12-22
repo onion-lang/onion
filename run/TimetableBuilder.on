@@ -1,7 +1,7 @@
 // TimetableBuilder.on — school timetable design and constraint analysis
 // Exercises: records with methods, data-carrying + ADT enums, class+interface,
 // generic Pair record, extension methods (Int/Double), collection pipelines
-// (map/filter/fold/groupBy/sortedBy/distinct/find/partition/zip), select/
+// (map/filter/fold/groupBy/sortedBy/distinct/find/partition/zip), match/
 // pattern matching, nullable, string interpolation, try/catch, recursion,
 // while + foreach (ranges + map entries).
 
@@ -28,20 +28,20 @@ enum SubjectPolicy {
   case Elective(sessions: Int)
   case Activity(outdoor: Boolean)
 public:
-  def maxAllowed(): Int = select this {
-    case c is Core:     c.maxSessions()
-    case e is Elective: e.sessions()
-    case a is Activity: 2
+  def maxAllowed(): Int = this match {
+    case c: Core => c.maxSessions()
+    case e: Elective => e.sessions()
+    case a: Activity => 2
   }
-  def minRequired(): Int = select this {
-    case c is Core:     c.minSessions()
-    case e is Elective: e.sessions()
-    case a is Activity: 1
+  def minRequired(): Int = this match {
+    case c: Core => c.minSessions()
+    case e: Elective => e.sessions()
+    case a: Activity => 1
   }
-  def typeName(): String = select this {
-    case c is Core:     "Core"
-    case e is Elective: "Elective"
-    case a is Activity: if a.outdoor() { "Outdoor" } else { "Indoor Activity" }
+  def typeName(): String = this match {
+    case c: Core => "Core"
+    case e: Elective => "Elective"
+    case a: Activity => if a.outdoor() { "Outdoor" } else { "Indoor Activity" }
   }
 }
 
@@ -372,10 +372,10 @@ IO::println("")
 // 10. ADT pattern match on SubjectPolicy
 IO::println("── Subject Policies ──")
 foreach s: Subject in subjects {
-  val note = select s.policy() {
-    case c is Core:     "#{c.minSessions()}-#{c.maxSessions()} sessions required"
-    case e is Elective: "exactly #{e.sessions()} sessions"
-    case a is Activity: if a.outdoor() { "outdoor sport" } else { "indoor activity" }
+  val note = s.policy() match {
+    case c: Core => "#{c.minSessions()}-#{c.maxSessions()} sessions required"
+    case e: Elective => "exactly #{e.sessions()} sessions"
+    case a: Activity => if a.outdoor() { "outdoor sport" } else { "indoor activity" }
   }
   IO::println("  #{s.name()}: #{note}")
 }

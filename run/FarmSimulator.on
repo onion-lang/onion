@@ -1,6 +1,6 @@
 // FarmSimulator.on — farm management and crop planning across growing seasons
 // Exercises: records with methods, data-carrying enums, classes, List pipelines,
-// select/pattern matching, extension methods, closures, try/catch, recursion,
+// match/pattern matching, extension methods, closures, try/catch, recursion,
 // foreach with ranges, map iteration, string interpolation, nullable.
 
 // --- Records ---
@@ -74,16 +74,16 @@ def harvest(planting: Planting, season: Season): HarvestResult {
   return new HarvestResult(planting, roundTo2(actualYield), roundTo2(revenue), roundTo2(cost))
 }
 
-// Select-based crop recommendation by soil quality tier.
+// Match-based crop recommendation by soil quality tier.
 def recommendCrop(soilQuality: Double, corn: Crop, soybeans: Crop, barley: Crop,
                   wheat: Crop, canola: Crop): Crop {
   val tier: Int = if soilQuality >= 0.8 { 3 }
                   else if soilQuality >= 0.6 { 2 }
                   else { 1 }
-  select tier {
-    case 3: return if soilQuality > 0.9 { canola } else { corn }  // premium soil
-    case 2: return if soilQuality > 0.65 { soybeans } else { wheat } // good soil
-    else:   return barley     // low-water, tolerates poor soil
+  tier match {
+    case 3 => return if soilQuality > 0.9 { canola } else { corn }  // premium soil
+    case 2 => return if soilQuality > 0.65 { soybeans } else { wheat } // good soil
+    case _ => return barley     // low-water, tolerates poor soil
   }
 }
 

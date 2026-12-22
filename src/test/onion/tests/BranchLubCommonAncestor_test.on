@@ -78,7 +78,7 @@ public:
       assertSuccess("woof", result)
     }
 
-    test("d) a select with sibling branches also gets the common ancestor") {
+    test("d) a match with sibling branches also gets the common ancestor") {
       val result = runScript("""
  class Animal {
  public:
@@ -97,9 +97,9 @@ public:
  }
  static def main(args: String[]): String {
    val n = 1
-   val a = select n {
-     case 1: new Dog()
-     else: new Cat()
+   val a = n match {
+     case 1 => new Dog()
+     case _ => new Cat()
    }
    return a.sound()
  }

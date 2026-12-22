@@ -15,11 +15,11 @@ def main(port: Int): void {
   server.get("/") { req -> Server::text("OK") }
     .post("/") { req -> Server::text(req.body()) }
     .handleAll { req ->
-      select req.path() {
-        case "/": if req.method() == "OPTIONS" { Server::text("OK") } else { Server::status(405, "Method Not Allowed").withHeader("Allow", "GET, HEAD, POST, OPTIONS") }
-        case "/echo": lines(req.headers(), ": ")
-        case "/cookie": lines(req.cookies(), "=")
-        else: Server::notFound()
+      req.path() match {
+        case "/" => if req.method() == "OPTIONS" { Server::text("OK") } else { Server::status(405, "Method Not Allowed").withHeader("Allow", "GET, HEAD, POST, OPTIONS") }
+        case "/echo" => lines(req.headers(), ": ")
+        case "/cookie" => lines(req.cookies(), "=")
+        case _ => Server::notFound()
       }
     }
   println("ready on " + server.port())

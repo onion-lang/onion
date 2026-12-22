@@ -13,12 +13,12 @@ enum LetterGrade(pts: Int) {
 public:
   def label(): String {
     var r: String = "?"
-    select this {
-      case LetterGrade::GRADE_A: r = "A"
-      case LetterGrade::GRADE_B: r = "B"
-      case LetterGrade::GRADE_C: r = "C"
-      case LetterGrade::GRADE_D: r = "D"
-      case LetterGrade::GRADE_F: r = "F"
+    this match {
+      case LetterGrade::GRADE_A => r = "A"
+      case LetterGrade::GRADE_B => r = "B"
+      case LetterGrade::GRADE_C => r = "C"
+      case LetterGrade::GRADE_D => r = "D"
+      case LetterGrade::GRADE_F => r = "F"
     }
     return r
   }

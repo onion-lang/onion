@@ -2,7 +2,7 @@
 // Exercises: records, data-carrying ADT enum, classes with interface,
 // collection pipelines (groupBy/sortedBy/filter/map/fold/find/distinct),
 // extension Int/Double, foreach (k,v) on maps, nullable, string
-// interpolation, select/is patterns on ADT (including singleton cases).
+// interpolation, match/is patterns on ADT (including singleton cases).
 
 // ── Records ───────────────────────────────────────────────────────────────────
 
@@ -35,17 +35,17 @@ enum DelayCategory {
   case Major(minutes: Int)
   case Cancelled
 public:
-  def label(): String = select this {
-    case o is OnTime:    "ON TIME   "
-    case d is Minor:     "MINOR #{d.minutes()} min"
-    case d is Major:     "MAJOR #{d.minutes()} min"
-    case c is Cancelled: "CANCELLED "
+  def label(): String = this match {
+    case o: OnTime => "ON TIME   "
+    case d: Minor => "MINOR #{d.minutes()} min"
+    case d: Major => "MAJOR #{d.minutes()} min"
+    case c: Cancelled => "CANCELLED "
   }
-  def minutesLate(): Int = select this {
-    case o is OnTime:    0
-    case d is Minor:     d.minutes()
-    case d is Major:     d.minutes()
-    case c is Cancelled: 9999
+  def minutesLate(): Int = this match {
+    case o: OnTime => 0
+    case d: Minor => d.minutes()
+    case d: Major => d.minutes()
+    case c: Cancelled => 9999
   }
 }
 
@@ -224,11 +224,11 @@ public:
     var majorCnt: Int  = 0; var cancelCnt: Int = 0
     val total: Int = this.flights.size
     foreach f: Flight in this.flights {
-      select f.delayMin().classify() {
-        case o is OnTime:    onTimeCnt = onTimeCnt + 1
-        case d is Minor:     minorCnt  = minorCnt  + 1
-        case d is Major:     majorCnt  = majorCnt  + 1
-        case c is Cancelled: cancelCnt = cancelCnt + 1
+      f.delayMin().classify() match {
+        case o: OnTime => onTimeCnt = onTimeCnt + 1
+        case d: Minor => minorCnt  = minorCnt  + 1
+        case d: Major => majorCnt  = majorCnt  + 1
+        case c: Cancelled => cancelCnt = cancelCnt + 1
       }
     }
     println("  ON TIME:   #{padLeft(""+onTimeCnt, 2)} of #{total}  (#{pct(onTimeCnt, total)}%)")

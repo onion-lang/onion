@@ -1,7 +1,7 @@
 // InventoryReport — a large end-to-end sample exercising generic ADT enums,
 // multiple interfaces, extension methods on primitives, collection pipelines
 // (groupBy/sortedBy/filter/map/fold/zip/distinct/take/drop), do-notation list
-// comprehensions, the |> pipeline operator, select pattern matching, nullable
+// comprehensions, the |> pipeline operator, pattern matching, nullable
 // checks, try/catch, recursion, string interpolation, and data-carrying enums.
 
 // ---------- Data types ----------
@@ -65,17 +65,17 @@ enum Lookup[T] {
   case Found(value: T)
   case Missing(key: String)
 public:
-  def getOrElse(default: T): T = select this {
-    case f is Found: f.value()
-    case m is Missing: default
+  def getOrElse(default: T): T = this match {
+    case f: Found => f.value()
+    case m: Missing => default
   }
-  def isFound(): Boolean = select this {
-    case f is Found: true
-    case m is Missing: false
+  def isFound(): Boolean = this match {
+    case f: Found => true
+    case m: Missing => false
   }
-  def describe(): String = select this {
-    case f is Found: "Found"
-    case m is Missing: "Missing(" + m.key() + ")"
+  def describe(): String = this match {
+    case f: Found => "Found"
+    case m: Missing => "Missing(" + m.key() + ")"
   }
 }
 
@@ -206,9 +206,9 @@ println("")
 val queries = ["E001", "C001", "XXXX"]
 foreach q: String in queries {
   val result: Lookup[Item] = inv.findBySku(q)
-  val msg: String = select result {
-    case f is Found: "found: " + f.value().name() + " @ $" + f.value().unitPrice().fmt2()
-    case m is Missing: "not found: " + m.key()
+  val msg: String = result match {
+    case f: Found => "found: " + f.value().name() + " @ $" + f.value().unitPrice().fmt2()
+    case m: Missing => "not found: " + m.key()
   }
   println("lookup #{q} -> #{msg}")
 }

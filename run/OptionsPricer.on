@@ -1,7 +1,7 @@
 // OptionsPricer.on — Black-Scholes Options Pricing Engine (~250 lines)
 // Exercises: records, plain enums with methods, classes with static methods,
 //            collection pipelines (map/filter/sortedBy/groupBy/find),
-//            foreach loops, select/pattern matching, closures,
+//            foreach loops, match/pattern matching, closures,
 //            string interpolation, Math functions, nullable types,
 //            extension Double, try/catch, while loop.
 
@@ -9,26 +9,26 @@
 
 enum OptionType { CALL, PUT
 public:
-  def label(): String = select this {
-    case OptionType::CALL: "CALL"
-    case OptionType::PUT:  "PUT"
+  def label(): String = this match {
+    case OptionType::CALL => "CALL"
+    case OptionType::PUT => "PUT"
   }
 }
 
 enum RiskLevel {
   LOW, MEDIUM, HIGH, EXTREME
 public:
-  def label(): String = select this {
-    case RiskLevel::LOW:     "Low"
-    case RiskLevel::MEDIUM:  "Medium"
-    case RiskLevel::HIGH:    "High"
-    case RiskLevel::EXTREME: "Extreme"
+  def label(): String = this match {
+    case RiskLevel::LOW => "Low"
+    case RiskLevel::MEDIUM => "Medium"
+    case RiskLevel::HIGH => "High"
+    case RiskLevel::EXTREME => "Extreme"
   }
-  def badge(): String = select this {
-    case RiskLevel::LOW:     "[  LOW  ]"
-    case RiskLevel::MEDIUM:  "[ MED   ]"
-    case RiskLevel::HIGH:    "[ HIGH  ]"
-    case RiskLevel::EXTREME: "[EXTREME]"
+  def badge(): String = this match {
+    case RiskLevel::LOW => "[  LOW  ]"
+    case RiskLevel::MEDIUM => "[ MED   ]"
+    case RiskLevel::HIGH => "[ HIGH  ]"
+    case RiskLevel::EXTREME => "[EXTREME]"
   }
 }
 
@@ -61,9 +61,9 @@ public:
   def label(): String =
     "#{underlying().ticker()} #{optType().label()}#{(strike() as Int)}" +
     "@T=#{expiry().fmt2()}"
-  def isCall(): Boolean = select optType() {
-    case OptionType::CALL: true
-    case OptionType::PUT:  false
+  def isCall(): Boolean = optType() match {
+    case OptionType::CALL => true
+    case OptionType::PUT => false
   }
 }
 
@@ -126,20 +126,20 @@ public:
     val eqT   = Math::exp(-q * T)
     val erT   = Math::exp(-r * T)
 
-    val thePrice: Double = select contract.optType() {
-      case OptionType::CALL: S * eqT * ncdf(d1) - K * erT * ncdf(d2)
-      case OptionType::PUT:  K * erT * ncdf(-d2) - S * eqT * ncdf(-d1)
+    val thePrice: Double = contract.optType() match {
+      case OptionType::CALL => S * eqT * ncdf(d1) - K * erT * ncdf(d2)
+      case OptionType::PUT => K * erT * ncdf(-d2) - S * eqT * ncdf(-d1)
     }
-    val delta: Double = select contract.optType() {
-      case OptionType::CALL: eqT * ncdf(d1)
-      case OptionType::PUT:  eqT * (ncdf(d1) - 1.0)
+    val delta: Double = contract.optType() match {
+      case OptionType::CALL => eqT * ncdf(d1)
+      case OptionType::PUT => eqT * (ncdf(d1) - 1.0)
     }
     val gamma       = eqT * npdf(d1) / (S * vT)
     val vega        = S * eqT * npdf(d1) * sqrtT / 100.0
     val thetaBase   = -S * eqT * npdf(d1) * v / (2.0 * sqrtT)
-    val theta: Double = select contract.optType() {
-      case OptionType::CALL: (thetaBase - r * K * erT * ncdf(d2)  + q * S * eqT * ncdf(d1))  / 365.0
-      case OptionType::PUT:  (thetaBase + r * K * erT * ncdf(-d2) - q * S * eqT * ncdf(-d1)) / 365.0
+    val theta: Double = contract.optType() match {
+      case OptionType::CALL => (thetaBase - r * K * erT * ncdf(d2)  + q * S * eqT * ncdf(d1))  / 365.0
+      case OptionType::PUT => (thetaBase + r * K * erT * ncdf(-d2) - q * S * eqT * ncdf(-d1)) / 365.0
     }
     return new PricedOption(contract, thePrice, new Greeks(delta, gamma, theta, vega))
   }

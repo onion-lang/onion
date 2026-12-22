@@ -1,7 +1,7 @@
 // HouseHunt.on — real-estate listing search and mortgage analysis
 // Exercises: records, enum, class, collection pipelines
 //            (filter/map/fold/sortedBy/find/partition/groupBy/maxBy/minBy),
-//            select/pattern, nullable, closures, string interpolation,
+//            match/pattern, nullable, closures, string interpolation,
 //            foreach (ranges + map k,v), while loop.
 
 import { java.lang.Math::pow }

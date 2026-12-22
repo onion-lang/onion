@@ -3,7 +3,7 @@
 //
 // Exercises: records with methods, data-carrying enum, ADT enum, classes,
 // interfaces, collection pipelines (map/filter/fold/sortedBy/distinct/
-// find/partition/zip), select/pattern matching, nullable, closures, string
+// find/partition/zip), match/pattern matching, nullable, closures, string
 // interpolation, recursion, while, foreach (ranges and over collections).
 
 // ─── Enums ────────────────────────────────────────────────────────────────────
@@ -23,9 +23,9 @@ enum SolveResult {
   case Solved(queens: List[Int])
   case NoSolution(n: Int)
 public:
-  def isSolved(): Boolean = select this {
-    case r is Solved: true
-    case r is NoSolution: false
+  def isSolved(): Boolean = this match {
+    case r: Solved => true
+    case r: NoSolution => false
   }
 }
 

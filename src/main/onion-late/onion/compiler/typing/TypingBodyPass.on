@@ -28,7 +28,7 @@ final class TypingBodyPass {
   val lowering: OnionBlockElements
   val controlHost: ControlHost
   val control: OnionControlExpressions
-  val selections: OnionSelectExpressions
+  val selections: OnionMatchExpressions
   val attempts: OnionTryExpressions
   val additions: OnionAdditions
   val lookups: OnionMethodLookups
@@ -64,7 +64,7 @@ public:
     lowering = new OnionBlockElements(new LoweringHost(typing, bodyContext, this))
     controlHost = new ControlHost(typing, bodyContext, this)
     control = new OnionControlExpressions(controlHost)
-    selections = new OnionSelectExpressions(typing, bodyContext, this, control)
+    selections = new OnionMatchExpressions(typing, bodyContext, this, control)
     attempts = new OnionTryExpressions(host)
     additions = new OnionAdditions(host)
     lookups = new OnionMethodLookups(new LookupHost(typing, bodyContext))
@@ -94,8 +94,8 @@ public:
   def operators(): OnionOperatorTyping = ops
   def controlExpressionTyping(): OnionControlExpressions = control
   def constructionTyping(): OnionConstructionTyping = construction
-  def typeSelectStatement(node: AST.SelectExpression, context: LocalContext): TypedAST.Term =
-    selections.typeSelect(node, context, true, null)
+  def typeSelectStatement(node: AST.MatchExpression, context: LocalContext): TypedAST.Term =
+    selections.typeMatch(node, context, true, null)
   def methodBodies(): OnionMethodBodies = methods
   def contractClauses(): OnionContractClauses = clauses
   def parameterDefaults(): OnionParameterDefaults = defaults
@@ -360,8 +360,8 @@ public:
     control.typeIfExpression(node, context, expected)
   def returnExpression(node: AST.ReturnExpression, context: LocalContext): TypedAST.Term =
     new TypedAST.StatementTerm(node.location(), translate(node, context), host.bottomType())
-  def selectExpression(node: AST.SelectExpression, context: LocalContext, expected: TypedAST.Type): TypedAST.Term =
-    selections.typeSelect(node, context, false, expected)
+  def matchExpression(node: AST.MatchExpression, context: LocalContext, expected: TypedAST.Type): TypedAST.Term =
+    selections.typeMatch(node, context, false, expected)
   def synchronizedExpression(node: AST.SynchronizedExpression, context: LocalContext, expected: TypedAST.Type): TypedAST.Term =
     attempts.typeSynchronized(node, context, expected)
   def throwExpression(node: AST.ThrowExpression, context: LocalContext): TypedAST.Term =
@@ -374,35 +374,35 @@ public:
     new TypedAST.StatementTerm(node.location(), translate(node, context), host.voidType())
 
   def simple(node: AST.Expression, context: LocalContext, expected: TypedAST.Type): TypedAST.Term {
-    select node {
-      case n is AST.CharacterLiteral: return new TypedAST.CharacterValue(n.location(), n.value())
-      case n is AST.ByteLiteral: return new TypedAST.ByteValue(n.location(), n.value())
-      case n is AST.ShortLiteral: return new TypedAST.ShortValue(n.location(), n.value())
-      case n is AST.IntegerLiteral: return new TypedAST.IntValue(n.location(), n.value(), n.hexEndsInB())
-      case n is AST.LongLiteral: return new TypedAST.LongValue(n.location(), n.value())
-      case n is AST.FloatLiteral: return new TypedAST.FloatValue(n.location(), n.value())
-      case n is AST.DoubleLiteral: return new TypedAST.DoubleValue(n.location(), n.value())
-      case n is AST.BooleanLiteral: return new TypedAST.BoolValue(n.location(), n.value())
-      case n is AST.NullLiteral: return new TypedAST.NullValue(n.location())
-      case n is AST.ListLiteral: return literals.typeListLiteral(n, context, expected)
-      case n is AST.MapLiteral: return literals.typeMapLiteral(n, context, expected)
-      case n is AST.CurrentInstance: return names.typeCurrentInstance(n, context)
-      case n is AST.Id: return names.typeIdentifier(n, context)
-      case n is AST.UnqualifiedFieldReference: return names.typeUnqualifiedFieldReference(n, context)
-      case n is AST.StringLiteral: return names.typeStringLiteral(n)
-      case n is AST.NamedArgument: return typed(n.value(), context, expected) as TypedAST.Term
-      case n is AST.AdditionAssignment: return compound(n, "ADD", context)
-      case n is AST.SubtractionAssignment: return compound(n, "SUBTRACT", context)
-      case n is AST.MultiplicationAssignment: return compound(n, "MULTIPLY", context)
-      case n is AST.DivisionAssignment: return compound(n, "DIVIDE", context)
-      case n is AST.ModuloAssignment: return compound(n, "MOD", context)
-      case n is AST.BitAndAssignment: return compound(n, "BIT_AND", context)
-      case n is AST.BitOrAssignment: return compound(n, "BIT_OR", context)
-      case n is AST.XorAssignment: return compound(n, "XOR", context)
-      case n is AST.LeftShiftAssignment: return compound(n, "BIT_SHIFT_L2", context)
-      case n is AST.MathRightShiftAssignment: return compound(n, "BIT_SHIFT_R2", context)
-      case n is AST.LogicalRightShiftAssignment: return compound(n, "BIT_SHIFT_R3", context)
-      else: return CallParts::noTerm()
+    node match {
+      case n: AST.CharacterLiteral => return new TypedAST.CharacterValue(n.location(), n.value())
+      case n: AST.ByteLiteral => return new TypedAST.ByteValue(n.location(), n.value())
+      case n: AST.ShortLiteral => return new TypedAST.ShortValue(n.location(), n.value())
+      case n: AST.IntegerLiteral => return new TypedAST.IntValue(n.location(), n.value(), n.hexEndsInB())
+      case n: AST.LongLiteral => return new TypedAST.LongValue(n.location(), n.value())
+      case n: AST.FloatLiteral => return new TypedAST.FloatValue(n.location(), n.value())
+      case n: AST.DoubleLiteral => return new TypedAST.DoubleValue(n.location(), n.value())
+      case n: AST.BooleanLiteral => return new TypedAST.BoolValue(n.location(), n.value())
+      case n: AST.NullLiteral => return new TypedAST.NullValue(n.location())
+      case n: AST.ListLiteral => return literals.typeListLiteral(n, context, expected)
+      case n: AST.MapLiteral => return literals.typeMapLiteral(n, context, expected)
+      case n: AST.CurrentInstance => return names.typeCurrentInstance(n, context)
+      case n: AST.Id => return names.typeIdentifier(n, context)
+      case n: AST.UnqualifiedFieldReference => return names.typeUnqualifiedFieldReference(n, context)
+      case n: AST.StringLiteral => return names.typeStringLiteral(n)
+      case n: AST.NamedArgument => return typed(n.value(), context, expected) as TypedAST.Term
+      case n: AST.AdditionAssignment => return compound(n, "ADD", context)
+      case n: AST.SubtractionAssignment => return compound(n, "SUBTRACT", context)
+      case n: AST.MultiplicationAssignment => return compound(n, "MULTIPLY", context)
+      case n: AST.DivisionAssignment => return compound(n, "DIVIDE", context)
+      case n: AST.ModuloAssignment => return compound(n, "MOD", context)
+      case n: AST.BitAndAssignment => return compound(n, "BIT_AND", context)
+      case n: AST.BitOrAssignment => return compound(n, "BIT_OR", context)
+      case n: AST.XorAssignment => return compound(n, "XOR", context)
+      case n: AST.LeftShiftAssignment => return compound(n, "BIT_SHIFT_L2", context)
+      case n: AST.MathRightShiftAssignment => return compound(n, "BIT_SHIFT_R2", context)
+      case n: AST.LogicalRightShiftAssignment => return compound(n, "BIT_SHIFT_R3", context)
+      case _ => return CallParts::noTerm()
     }
   }
 

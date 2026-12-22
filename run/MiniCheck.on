@@ -1,9 +1,9 @@
 // MiniCheck.on — miniature property-based testing engine (~270 lines)
 //
-// Demonstrates: ADT case-enums (TestOutcome) with select dispatch; record with
+// Demonstrates: ADT case-enums (TestOutcome) with match dispatch; record with
 // example clauses; closures stored as Function1/Function2 class fields;
 // extension methods on Int and String; collection pipelines (map/filter/fold/
-// sortedBy/count/any); typed foreach over lists; string interpolation; select/is
+// sortedBy/count/any); typed foreach over lists; string interpolation; match/is
 // patterns; while loops; Java interop (Random, Math, StringBuilder).
 
 import {
@@ -24,13 +24,13 @@ enum TestOutcome {
   case Fail(witness: String, after: Int)
 public:
   def ok(): Boolean = this is Pass
-  def verdict(): String = select this {
-    case p is Pass: "PASS (#{p.runs()} runs)"
-    case f is Fail: "FAIL after #{f.after()} — witness: #{f.witness()}"
+  def verdict(): String = this match {
+    case p: Pass => "PASS (#{p.runs()} runs)"
+    case f: Fail => "FAIL after #{f.after()} — witness: #{f.witness()}"
   }
-  def badge(): String = select this {
-    case p is Pass: "  ok"
-    case f is Fail: "FAIL"
+  def badge(): String = this match {
+    case p: Pass => "  ok"
+    case f: Fail => "FAIL"
   }
 }
 

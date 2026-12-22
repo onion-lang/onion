@@ -4,7 +4,7 @@
 //   with derive!(Json) (Standing, MatchResult), extension methods on Double
 //   and String, classes with primary constructors and typed mutable lists,
 //   collection pipelines (filter/map/fold/flatMap/groupBy/sortedBy/find/
-//   partition/forEach/any/count), select+type-pattern matching, nullable,
+//   partition/forEach/any/count), match+type-pattern matching, nullable,
 //   string interpolation, do[Option], |> pipeline, while/foreach loops
 //   (ranges, typed lists, map k,v entries), closures.
 //
@@ -45,23 +45,23 @@ extension String {
 enum Position {
   QB, RB, WR, TE, K, DEF
 public:
-  def abbr(): String = select this {
-    case Position::QB:  "QB"
-    case Position::RB:  "RB"
-    case Position::WR:  "WR"
-    case Position::TE:  "TE"
-    case Position::K:   "K"
-    case Position::DEF: "DST"
-    else:               "?"
+  def abbr(): String = this match {
+    case Position::QB => "QB"
+    case Position::RB => "RB"
+    case Position::WR => "WR"
+    case Position::TE => "TE"
+    case Position::K => "K"
+    case Position::DEF => "DST"
+    case _ => "?"
   }
-  def slots(): Int = select this {
-    case Position::QB:  1
-    case Position::RB:  2
-    case Position::WR:  3
-    case Position::TE:  1
-    case Position::K:   1
-    case Position::DEF: 1
-    else:               0
+  def slots(): Int = this match {
+    case Position::QB => 1
+    case Position::RB => 2
+    case Position::WR => 3
+    case Position::TE => 1
+    case Position::K => 1
+    case Position::DEF => 1
+    case _ => 0
   }
 }
 
@@ -73,25 +73,25 @@ enum PlayerStatus {
   case OnBye
   case Suspended(weeks: Int)
 public:
-  def badge(): String = select this {
-    case a is Active:    "  "
-    case i is Injured:   "IR"
-    case b is OnBye:     "BY"
-    case s is Suspended: "SU"
+  def badge(): String = this match {
+    case a: Active => "  "
+    case i: Injured => "IR"
+    case b: OnBye => "BY"
+    case s: Suspended => "SU"
   }
-  def note(): String = select this {
-    case a is Active:    ""
-    case i is Injured:   " [#{i.detail()}]"
-    case b is OnBye:     " [bye]"
-    case s is Suspended: " [susp #{s.weeks()}w]"
+  def note(): String = this match {
+    case a: Active => ""
+    case i: Injured => " [#{i.detail()}]"
+    case b: OnBye => " [bye]"
+    case s: Suspended => " [susp #{s.weeks()}w]"
   }
-  def isActive(): Boolean = select this {
-    case a is Active: true
-    else:             false
+  def isActive(): Boolean = this match {
+    case a: Active => true
+    case _ => false
   }
-  def isInjured(): Boolean = select this {
-    case i is Injured: true
-    else:              false
+  def isInjured(): Boolean = this match {
+    case i: Injured => true
+    case _ => false
   }
 }
 

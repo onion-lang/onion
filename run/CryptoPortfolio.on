@@ -1,6 +1,6 @@
 // CryptoPortfolio.on — cryptocurrency portfolio tracker
 // Exercises records, data-carrying enums, classes, generics,
-// collection pipelines, select, nullable, closures,
+// collection pipelines, match, nullable, closures,
 // string interpolation, try/catch, recursion, foreach/while.
 
 // ── Enums ──────────────────────────────────────────────────────────────────
@@ -72,12 +72,12 @@ foreach (sym, txsObj) in bySymbol {
   var buyQty: Double    = 0.0
   foreach txObj: Object in txs {
     val tx = txObj as Transaction
-    select tx.txType() {
-      case TxType::BUY, TxType::RECEIVE:
+    tx.txType() match {
+      case TxType::BUY | TxType::RECEIVE =>
         totalAmt  = totalAmt + tx.amount()
         totalCost = totalCost + tx.amount() * tx.priceAtTx()
         buyQty    = buyQty + tx.amount()
-      case TxType::SELL, TxType::SEND:
+      case TxType::SELL | TxType::SEND =>
         totalAmt  = totalAmt - tx.amount()
     }
   }
@@ -254,11 +254,11 @@ class TrendAnalyzer conforms Analyzer {
 public:
   def analyze(h: Holding): String {
     val pct = h.pnlPct()
-    return select pct {
-      case p when (p as Double) > 20.0: "STRONG BUY - excellent gain"
-      case p when (p as Double) > 5.0:  "BUY - positive momentum"
-      case p when (p as Double) > 0.0:  "HOLD - slight gain"
-      else:                              "WATCH - underperforming"
+    return pct match {
+      case p if (p as Double) > 20.0 => "STRONG BUY - excellent gain"
+      case p if (p as Double) > 5.0 => "BUY - positive momentum"
+      case p if (p as Double) > 0.0 => "HOLD - slight gain"
+      case _ => "WATCH - underperforming"
     }
   }
 }

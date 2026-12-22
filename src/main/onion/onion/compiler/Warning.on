@@ -48,11 +48,11 @@ public:
   static def fromStringOrNull(value: String): WarningCategory? {
     val key = value.trim().toLowerCase()
     // W0029 was retired in #3291. Both former spellings now name W0030.
-    val name = select key {
-      case "w0029", "unmarked-nullable-override": "unmarked-nullable-overload"
-      case "deprecated": "deprecated-feature"
-      case "possible-null-deref": "null-deref"
-      else: key
+    val name = key match {
+      case "w0029" | "unmarked-nullable-override" => "unmarked-nullable-overload"
+      case "deprecated" => "deprecated-feature"
+      case "possible-null-deref" => "null-deref"
+      case _ => key
     }
     foreach category in WarningCategory::values() {
       if category.code().equalsIgnoreCase(name) || category.toString().toLowerCase() == name || category.alias() == name {

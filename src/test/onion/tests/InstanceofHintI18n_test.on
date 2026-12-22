@@ -6,7 +6,7 @@ import { regression.HintSuite }
  * the bilingual `error.parsing.hint.*` bundle in both locales, like every
  * other hint in that family -- see PythonStyleRaiseHintI18nSpec for the same
  * pattern. Onion's type check is the `is` operator (`expr is Type`, also
- * usable as `case x is Type:` in `select`), so `instanceof` previously fell
+ * usable as `case x: Type =>` in `match`), so `instanceof` previously fell
  * through to the generic "a block is expected here" fallback, which pointed
  * nowhere near the actual mistake.
  */

@@ -1,6 +1,6 @@
 // ConcordanceIndex.on — full-text concordance builder with frequency analysis.
 // Exercises: records, ADT enums, extension methods, collection pipelines,
-//            select/is pattern matching, generics, foreach (ranges, maps),
+//            match/is pattern matching, generics, foreach (ranges, maps),
 //            string interpolation #{}, nullable types, try/catch.
 
 // ---------- ADT enum for word classification ---------------------------------
@@ -194,11 +194,11 @@ public:
 
 // ---------- report helpers ---------------------------------------------------
 
-def classLabel(wc: WordClass): String = select wc {
-  case h is HapaxLegomenon: "[hapax] "
-  case r is RareWord:       "[rare]  "
-  case c is CommonWord:     "[common]"
-  case f is FrequentWord:   "[freq]  "
+def classLabel(wc: WordClass): String = wc match {
+  case h: HapaxLegomenon => "[hapax] "
+  case r: RareWord => "[rare]  "
+  case c: CommonWord => "[common]"
+  case f: FrequentWord => "[freq]  "
 }
 
 def printHRule(width: Int): void {
@@ -304,7 +304,7 @@ def main(): void {
   if col > 2 { IO::println(lineBuf) }
   IO::println("")
 
-  // word class distribution — using select/is on each word's classification
+  // word class distribution — using match/is on each word's classification
   printSection("  WORD CLASS DISTRIBUTION  ", WIDTH)
   var hapaxCnt: Int = 0
   var rareCnt:  Int = 0
@@ -313,11 +313,11 @@ def main(): void {
   foreach key: String in alpha {
     val e = concordance.lookup(key)
     if e != null {
-      select e.classify() {
-        case h is HapaxLegomenon: hapaxCnt++
-        case r is RareWord:       rareCnt++
-        case c is CommonWord:     commCnt++
-        case f is FrequentWord:   freqCnt++
+      e.classify() match {
+        case h: HapaxLegomenon => hapaxCnt++
+        case r: RareWord => rareCnt++
+        case c: CommonWord => commCnt++
+        case f: FrequentWord => freqCnt++
       }
     }
   }

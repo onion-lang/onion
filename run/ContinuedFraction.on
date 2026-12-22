@@ -7,7 +7,7 @@
 //
 // Exercises: records with methods, classes, generics, recursion,
 // while/foreach/ranges, nullable, collection pipelines (map/filter/fold),
-// string interpolation, select, closures, try/catch.
+// string interpolation, match, closures, try/catch.
 
 // ---- Fraction arithmetic (reduced form) --------------------------------
 

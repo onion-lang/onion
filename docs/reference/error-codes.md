@@ -901,13 +901,13 @@ several forms, sharing the same fix:
 - **Member access** — a field (not method) accessed directly on a nullable receiver (`x.length` where `x: String?`).
 - **Indexing** — `b[i]` / `b[i] = v` / `b[i] += v` on a nullable array, `List`, or `Map` (`b: List[Int]?`).
 - **Operators** — a nullable operand of a unary (`-n`, `+n`, `~n`, `!b`), binary (`+ - * / % < > <= >= & | ^`), shift (`<< >> >>>`), post-increment/decrement (`n++` / `n--`), or compound-assignment (`n += 1`, `n <<= 1`, ...) operator.
-- **Condition** — a nullable `Boolean?` used directly as an `if` / `while` / `do-while` / `for` condition, or a `select` guard's `when`.
+- **Condition** — a nullable `Boolean?` used directly as an `if` / `while` / `do-while` / `for` condition, or a `match` guard (`case x if ...`).
 - **`foreach` collection** — `foreach x: T in expr` where `expr` has nullable type.
 - **Destructuring** — `val (a, b) = expr` where `expr` is a nullable record.
 - **Array size** — `new T[n]` where a dimension `n` has nullable type (`n: Int?`).
 - **`try`-with-resources initializer** — `try (val r = res) { }` where `res` has nullable type.
 - **`throw` operand** — `throw expr` where `expr` has nullable type.
-- **`select` scrutinee** — `select s { ... }` where `s` has nullable type (only when there's neither an `else` clause nor an unconditional wildcard pattern -- either one already handles a `null` scrutinee correctly).
+- **`match` scrutinee** — `match s { ... }` where `s` has nullable type (only when there's no unconditional pattern such as `case _` -- either one already handles a `null` scrutinee correctly).
 - **Range bound** — `a..b` / `a..<b` where `a` or `b` has nullable type (these desugar to a `Range` constructor call, so a nullable bound is rejected the same way as any other dereference-like use).
 - **Assignment / declaration** — a nullable value assigned where a non-null type is expected: a `val`/`var` declaration's initializer, a `return` value, a plain reassignment, or a field initializer (a target that itself accepts null -- a nullable-typed declaration, or a bare/platform type parameter -- is unaffected).
 - **`catch` clause type** — `catch e: E?` where the declared exception type is nullable. Unlike the forms above, there is no value to null-check here -- a caught exception is never null, so the fix is to drop the `?` from the catch clause's declared type.
@@ -1774,9 +1774,9 @@ enum Color[T] { RED, GREEN }
 Fix: drop the type parameters, or restructure as an ADT (`case`) enum if each
 case genuinely needs its own type argument.
 
-### `E0100` — Multiple binding patterns comma-joined in one `case`
+### `E0100` — Alternatives that bind a name in one `case`
 
-A `select` case's comma-joined pattern list has 2+ alternatives where at least
+A `match` case's `|` list has 2+ alternatives where at least
 one is a type pattern, destructuring pattern, regex pattern, or bare binding
 pattern. The generated code can only use one alternative's binding/cast, so a
 sibling alternative that actually matches at runtime — another type pattern,
@@ -1786,10 +1786,10 @@ binding's type — gets miscast to that one alternative's type.
 ```onion
 enum Shape { case Circle(radius: Double); case Square(side: Double); case Triangle(base: Double, height: Double) }
 def isRound(sh: Shape): Boolean {
-  return select sh {
-    case c is Circle: true
-    case s is Square, t is Triangle: false   // E0100: only Triangle's binding survives
-    else: false
+  return sh match {
+    case c: Circle => true
+    case s: Square | t: Triangle => false   // E0100: only Triangle's binding survives
+    case _ => false
   }
 }
 isRound(new Square(2.0))   // would throw: class Square cannot be cast to class Triangle
@@ -1799,15 +1799,15 @@ Fix: write each such alternative as its own `case` clause instead:
 
 ```onion
 def isRound(sh: Shape): Boolean {
-  return select sh {
-    case c is Circle: true
-    case s is Square: false
-    case t is Triangle: false
+  return sh match {
+    case c: Circle => true
+    case s: Square => false
+    case t: Triangle => false
   }
 }
 ```
 
-A comma-joined list of plain value patterns (`case 1, 2, 3:`) is unaffected —
+A `|` list of plain value patterns (`case 1 | 2 | 3 =>`) is unaffected —
 only a type, destructuring, regex, or bare binding pattern triggers this.
 
 ### `E0101` — Lambda has the wrong number of parameters
@@ -2045,15 +2045,15 @@ correct the spelling of the label.
 
 ### `E0042` — Non-exhaustive pattern match
 
-A `select` on a sealed type does not cover all cases.
+A `match` on a sealed type does not cover all cases.
 
 ```onion
 sealed interface Shape {}
 record Circle(r: Int) conforms Shape
 record Rect(w: Int, h: Int) conforms Shape
 
-select shape {
-  case Circle(r): println("circle")
+shape match {
+  case Circle(r) => println("circle")
   // missing Rect case → E0042
 }
 ```
@@ -2143,7 +2143,7 @@ Fix: destructure a record value, or bind the whole value with a plain
 
 ### `E0059` — Invalid regex literal
 
-A `re"..."` literal (bare, in a `select case`, or in a `from re"..."`
+A `re"..."` literal (bare, in a `match case`, or in a `from re"..."`
 clause) is not a well-formed regular expression. It is validated at compile
 time so a bad pattern is caught there instead of throwing
 `PatternSyntaxException` at run time.
@@ -2161,9 +2161,9 @@ clause) named a different number of bindings/components than the pattern
 has capture groups.
 
 ```onion
-select "x" {
-  case re"(\d+)-(\d+)" (a): a   // E0060: pattern has 2 groups, 1 binding given
-  else: "no"
+"x" match {
+  case re"(\d+)-(\d+)" (a) => a   // E0060: pattern has 2 groups, 1 binding given
+  case _ => "no"
 }
 ```
 

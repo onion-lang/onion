@@ -20,17 +20,17 @@ enum CipherKind(family: CipherFamily) {
   Vigenere(CipherFamily::Polyalphabetic),
   RailFence(CipherFamily::Transposition)
 public:
-  def describe(): String = select this {
-    case CipherKind::Caesar:    "Caesar shift cipher (key = shift amount)"
-    case CipherKind::ROT13:     "ROT-13 (fixed shift of 13, self-inverse)"
-    case CipherKind::Atbash:    "Atbash (A<->Z mirror, self-inverse)"
-    case CipherKind::Vigenere:  "Vigenère polyalphabetic cipher (key = keyword)"
-    case CipherKind::RailFence: "Rail-fence transposition (key = rail count)"
+  def describe(): String = this match {
+    case CipherKind::Caesar => "Caesar shift cipher (key = shift amount)"
+    case CipherKind::ROT13 => "ROT-13 (fixed shift of 13, self-inverse)"
+    case CipherKind::Atbash => "Atbash (A<->Z mirror, self-inverse)"
+    case CipherKind::Vigenere => "Vigenère polyalphabetic cipher (key = keyword)"
+    case CipherKind::RailFence => "Rail-fence transposition (key = rail count)"
   }
-  def isSelfInverse(): Boolean = select this {
-    case CipherKind::ROT13:  true
-    case CipherKind::Atbash: true
-    else: false
+  def isSelfInverse(): Boolean = this match {
+    case CipherKind::ROT13 => true
+    case CipherKind::Atbash => true
+    case _ => false
   }
 }
 
@@ -256,24 +256,24 @@ public:
   def this() { results = [] }
 
   def apply(kind: CipherKind, text: String, key: String): CipherResult {
-    val ct: String = select kind {
-      case CipherKind::Caesar:    caesarEncrypt(text, safeParseKey(key, 3))
-      case CipherKind::ROT13:     rot13(text)
-      case CipherKind::Atbash:    atbash(text)
-      case CipherKind::Vigenere:  vigenereEncrypt(text, key)
-      case CipherKind::RailFence: railFenceEncrypt(text, safeParseKey(key, 3))
+    val ct: String = kind match {
+      case CipherKind::Caesar => caesarEncrypt(text, safeParseKey(key, 3))
+      case CipherKind::ROT13 => rot13(text)
+      case CipherKind::Atbash => atbash(text)
+      case CipherKind::Vigenere => vigenereEncrypt(text, key)
+      case CipherKind::RailFence => railFenceEncrypt(text, safeParseKey(key, 3))
     }
     val r: CipherResult = new CipherResult(kind, text, ct, key)
     results.add(r)
     return r
   }
 
-  def decrypt(kind: CipherKind, text: String, key: String): String = select kind {
-    case CipherKind::Caesar:    caesarDecrypt(text, safeParseKey(key, 3))
-    case CipherKind::ROT13:     rot13(text)
-    case CipherKind::Atbash:    atbash(text)
-    case CipherKind::Vigenere:  vigenereDecrypt(text, key)
-    case CipherKind::RailFence: railFenceDecrypt(text, safeParseKey(key, 3))
+  def decrypt(kind: CipherKind, text: String, key: String): String = kind match {
+    case CipherKind::Caesar => caesarDecrypt(text, safeParseKey(key, 3))
+    case CipherKind::ROT13 => rot13(text)
+    case CipherKind::Atbash => atbash(text)
+    case CipherKind::Vigenere => vigenereDecrypt(text, key)
+    case CipherKind::RailFence => railFenceDecrypt(text, safeParseKey(key, 3))
   }
 
   def getResultCount(): Int = results.size

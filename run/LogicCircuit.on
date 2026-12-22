@@ -8,13 +8,13 @@
 enum Signal {
   Low, High
 public:
-  def label(): String = select this {
-    case Signal::Low:  "0"
-    case Signal::High: "1"
+  def label(): String = this match {
+    case Signal::Low => "0"
+    case Signal::High => "1"
   }
-  def not(): Signal = select this {
-    case Signal::Low:  Signal::High
-    case Signal::High: Signal::Low
+  def not(): Signal = this match {
+    case Signal::Low => Signal::High
+    case Signal::High => Signal::Low
   }
   static def and_(a: Signal, b: Signal): Signal =
     if a == Signal::High && b == Signal::High { Signal::High } else { Signal::Low }
@@ -57,25 +57,25 @@ enum Gate {
   case XorG(a: Gate, b: Gate)
   case XnorG(a: Gate, b: Gate)
 public:
-  def eval(env: WireEnv): Signal = select this {
-    case g is In:    env.get(g.name())
-    case g is AndG:  Signal::and_(g.a().eval(env), g.b().eval(env))
-    case g is OrG:   Signal::or_(g.a().eval(env), g.b().eval(env))
-    case g is NotG:  g.a().eval(env).not()
-    case g is NandG: Signal::and_(g.a().eval(env), g.b().eval(env)).not()
-    case g is NorG:  Signal::or_(g.a().eval(env), g.b().eval(env)).not()
-    case g is XorG:  Signal::xor_(g.a().eval(env), g.b().eval(env))
-    case g is XnorG: Signal::xor_(g.a().eval(env), g.b().eval(env)).not()
+  def eval(env: WireEnv): Signal = this match {
+    case g: In => env.get(g.name())
+    case g: AndG => Signal::and_(g.a().eval(env), g.b().eval(env))
+    case g: OrG => Signal::or_(g.a().eval(env), g.b().eval(env))
+    case g: NotG => g.a().eval(env).not()
+    case g: NandG => Signal::and_(g.a().eval(env), g.b().eval(env)).not()
+    case g: NorG => Signal::or_(g.a().eval(env), g.b().eval(env)).not()
+    case g: XorG => Signal::xor_(g.a().eval(env), g.b().eval(env))
+    case g: XnorG => Signal::xor_(g.a().eval(env), g.b().eval(env)).not()
   }
-  def label(): String = select this {
-    case g is In:    g.name()
-    case g is AndG:  "(#{g.a().label()} AND #{g.b().label()})"
-    case g is OrG:   "(#{g.a().label()} OR #{g.b().label()})"
-    case g is NotG:  "(NOT #{g.a().label()})"
-    case g is NandG: "(#{g.a().label()} NAND #{g.b().label()})"
-    case g is NorG:  "(#{g.a().label()} NOR #{g.b().label()})"
-    case g is XorG:  "(#{g.a().label()} XOR #{g.b().label()})"
-    case g is XnorG: "(#{g.a().label()} XNOR #{g.b().label()})"
+  def label(): String = this match {
+    case g: In => g.name()
+    case g: AndG => "(#{g.a().label()} AND #{g.b().label()})"
+    case g: OrG => "(#{g.a().label()} OR #{g.b().label()})"
+    case g: NotG => "(NOT #{g.a().label()})"
+    case g: NandG => "(#{g.a().label()} NAND #{g.b().label()})"
+    case g: NorG => "(#{g.a().label()} NOR #{g.b().label()})"
+    case g: XorG => "(#{g.a().label()} XOR #{g.b().label()})"
+    case g: XnorG => "(#{g.a().label()} XNOR #{g.b().label()})"
   }
 }
 

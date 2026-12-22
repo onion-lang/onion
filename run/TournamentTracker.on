@@ -2,7 +2,7 @@
 // Exercises: records (with methods), plain enums, ADT case-enum with
 // singleton and data-carrying cases, class with ArrayList, interface +
 // conforms, generics, collection pipelines (filter/map/fold/reduce/
-// sortedBy/groupBy/partition/distinct/zip), select/type-pattern matching,
+// sortedBy/groupBy/partition/distinct/zip), match/type-pattern matching,
 // nullable types, closures, string interpolation, try/catch,
 // foreach on map (k,v), extension methods on String and Int, range foreach.
 
@@ -38,25 +38,25 @@ extension Int {
 enum Division {
   GroupA, GroupB
 public:
-  def label(): String = select this {
-    case Division::GroupA: "Group A"
-    case Division::GroupB: "Group B"
-    else: "Unknown"
+  def label(): String = this match {
+    case Division::GroupA => "Group A"
+    case Division::GroupB => "Group B"
+    case _ => "Unknown"
   }
 }
 
 enum SportType {
   Football, Basketball
 public:
-  def label(): String = select this {
-    case SportType::Football:   "Football"
-    case SportType::Basketball: "Basketball"
-    else: "Sport"
+  def label(): String = this match {
+    case SportType::Football => "Football"
+    case SportType::Basketball => "Basketball"
+    case _ => "Sport"
   }
-  def maxScore(): Int = select this {
-    case SportType::Football:   20
-    case SportType::Basketball: 120
-    else: 99
+  def maxScore(): Int = this match {
+    case SportType::Football => 20
+    case SportType::Basketball => 120
+    case _ => 99
   }
 }
 
@@ -68,19 +68,19 @@ enum TournamentPhase {
   case Semifinal
   case Final
 public:
-  def label(): String = select this {
-    case p is GroupStage:  "Group Stage R#{p.round()}"
-    case p is Quarterfinal: "Quarterfinal"
-    case p is Semifinal:    "Semifinal"
-    case p is Final:        "Final"
+  def label(): String = this match {
+    case p: GroupStage => "Group Stage R#{p.round()}"
+    case p: Quarterfinal => "Quarterfinal"
+    case p: Semifinal => "Semifinal"
+    case p: Final => "Final"
   }
-  def isKnockout(): Boolean = select this {
-    case p is GroupStage: false
-    else: true
+  def isKnockout(): Boolean = this match {
+    case p: GroupStage => false
+    case _ => true
   }
-  def groupRound(): Int = select this {
-    case p is GroupStage: p.round()
-    else: 0
+  def groupRound(): Int = this match {
+    case p: GroupStage => p.round()
+    case _ => 0
   }
 }
 

@@ -1,7 +1,7 @@
 // SmartFarm.on — IoT crop-monitoring simulation
 // Exercises: records (with from-regex, example), data-carrying enums, ADT enums,
 // classes, interfaces, collection pipelines (map/filter/fold/groupBy/sortedBy/
-// distinct/find/partition/zip), select/pattern matching, nullable, closures,
+// distinct/find/partition/zip), match/pattern matching, nullable, closures,
 // string interpolation, try/catch, recursion, while, foreach (ranges and map
 // entries), |> pipeline.
 
@@ -30,17 +30,17 @@ enum SensorAlert {
   case UnderRange(sensorId: String, value: Double, limit: Double)
   case Nominal
 public:
-  def level(): AlertLevel = select this {
-    case a is OverRange:  AlertLevel::Critical
-    case a is UnderRange: AlertLevel::Warning
-    case a is Nominal:    AlertLevel::Normal
+  def level(): AlertLevel = this match {
+    case a: OverRange => AlertLevel::Critical
+    case a: UnderRange => AlertLevel::Warning
+    case a: Nominal => AlertLevel::Normal
   }
-  def describe(): String = select this {
-    case a is OverRange:
+  def describe(): String = this match {
+    case a: OverRange =>
       "#{a.sensorId()} OVER #{a.value()} (limit #{a.limit()})"
-    case a is UnderRange:
+    case a: UnderRange =>
       "#{a.sensorId()} UNDER #{a.value()} (min #{a.limit()})"
-    case a is Nominal:
+    case a: Nominal =>
       "nominal"
   }
 }
@@ -313,14 +313,14 @@ val critCount = alerts.filter { a -> (a as SensorAlert).level() == AlertLevel::C
 val warnCount = alerts.filter { a -> (a as SensorAlert).level() == AlertLevel::Warning  }.size
 println("  Critical: #{critCount}  Warning: #{warnCount}  Total: #{alerts.size}")
 
-// ─── Select on alert level ────────────────────────────────────────────────────
+// ─── Match on alert level ────────────────────────────────────────────────────
 separator()
 println("ALERT CLASSIFICATION")
 foreach a: SensorAlert in alerts {
-  val msg = select a.level() {
-    case AlertLevel::Critical: "!! IMMEDIATE ACTION REQUIRED"
-    case AlertLevel::Warning:  "!  Check soon"
-    case AlertLevel::Normal:   "   All clear"
+  val msg = a.level() match {
+    case AlertLevel::Critical => "!! IMMEDIATE ACTION REQUIRED"
+    case AlertLevel::Warning => "!  Check soon"
+    case AlertLevel::Normal => "   All clear"
   }
   println("  #{msg}: #{a.describe()}")
 }

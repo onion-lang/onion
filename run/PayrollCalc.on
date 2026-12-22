@@ -50,11 +50,11 @@ public:
 // ── Tax-rate lookup via pattern matching ─────────────────────────────────────
 
 def gradeRate(g: PayGrade): Double {
-  select g {
-    case j is Junior:   return j.rate()
-    case s is Senior:   return s.rate()
-    case m is Manager:  return m.rate()
-    case e is Executive: return e.rate()
+  g match {
+    case j: Junior => return j.rate()
+    case s: Senior => return s.rate()
+    case m: Manager => return m.rate()
+    case e: Executive => return e.rate()
   }
 }
 

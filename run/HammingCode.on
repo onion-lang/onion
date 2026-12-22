@@ -21,14 +21,14 @@ enum DecodeStatus {
 
 record DecodeResult(data: Int, errorBit: Int, status: DecodeStatus) {
 public:
-  def describe(): String = select status() {
-    case s is Clean:         "OK  data=#{data()}"
-    case s is Corrected:     "FIX data=#{data()} (corrected bit #{errorBit()})"
-    case s is Uncorrectable: "ERR uncorrectable (2+ bit errors)"
+  def describe(): String = status() match {
+    case s: Clean => "OK  data=#{data()}"
+    case s: Corrected => "FIX data=#{data()} (corrected bit #{errorBit()})"
+    case s: Uncorrectable => "ERR uncorrectable (2+ bit errors)"
   }
-  def isOk(): Boolean = select status() {
-    case s is Uncorrectable: false
-    else:                    true
+  def isOk(): Boolean = status() match {
+    case s: Uncorrectable => false
+    case _ => true
   }
 }
 
@@ -231,10 +231,10 @@ def batchTest74(n: Int): BatchStats {
     val pos: Int  = (Math::random() * 7) as Int + 1    // flip one of positions 1..7
     val err: Int  = Hamming74::flipBit(cw, pos)
     val res: DecodeResult = Hamming74::decode(err)
-    select res.status() {
-      case s is Clean:         clean++
-      case s is Corrected:     corrected++
-      case s is Uncorrectable: uncorrectable++
+    res.status() match {
+      case s: Clean => clean++
+      case s: Corrected => corrected++
+      case s: Uncorrectable => uncorrectable++
     }
   }
   return new BatchStats(n, clean, corrected, uncorrectable)
@@ -263,10 +263,10 @@ def batchTestSECDED(n: Int): BatchStats {
       err = cw ^ (1 << b1) ^ (1 << b2)
     }
     val res: DecodeResult = SECDED84::decode(err)
-    select res.status() {
-      case s is Clean:         clean++
-      case s is Corrected:     corrected++
-      case s is Uncorrectable: uncorrectable++
+    res.status() match {
+      case s: Clean => clean++
+      case s: Corrected => corrected++
+      case s: Uncorrectable => uncorrectable++
     }
   }
   return new BatchStats(n, clean, corrected, uncorrectable)
@@ -323,9 +323,9 @@ def main(): void {
       foreach b2: Int in (b1 + 1)..<8 {
         val e2: Int = cw8 ^ (1 << b1) ^ (1 << b2)
         val r2: DecodeResult = SECDED84::decode(e2)
-        select r2.status() {
-          case s is Uncorrectable: secdOk++
-          else:                    secdFail++
+        r2.status() match {
+          case s: Uncorrectable => secdOk++
+          case _ => secdFail++
         }
       }
     }

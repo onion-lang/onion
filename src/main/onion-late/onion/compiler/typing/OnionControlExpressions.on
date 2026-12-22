@@ -10,7 +10,7 @@ import {
 }
 
 /**
- * Blocks and `if`, and the branch helpers `select` and `try` share, typed in Onion.
+ * Blocks and `if`, and the branch helpers `match` and `try` share, typed in Onion.
  *
  *   { a; b; c }          the value of `c`; only `c` sees the expected type
  *   if c { x } else { y } the join of `x` and `y`, or the expected type when both fit it

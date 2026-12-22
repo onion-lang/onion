@@ -11,11 +11,11 @@ enum TransactionType {
   case Refund(originalTxId: String)
 
   public:
-  def describe(): String = select this {
-    case p is Purchase:   "Purchase at #{p.merchant()} [#{p.category()}]"
-    case w is Withdrawal: "ATM Withdrawal at #{w.location()}"
-    case t is Transfer:   "Transfer to #{t.toAccount()}"
-    case r is Refund:     "Refund for #{r.originalTxId()}"
+  def describe(): String = this match {
+    case p: Purchase => "Purchase at #{p.merchant()} [#{p.category()}]"
+    case w: Withdrawal => "ATM Withdrawal at #{w.location()}"
+    case t: Transfer => "Transfer to #{t.toAccount()}"
+    case r: Refund => "Refund for #{r.originalTxId()}"
   }
 }
 
@@ -101,8 +101,8 @@ class LargeCashRule conforms FraudRule {
     def this(threshold: Double) { this.threshold = threshold }
     def name(): String = "LargeCash"
     def check(tx: Transaction, profile: CardProfile): FraudAlert? {
-      select tx.txType() {
-        case w is Withdrawal:
+      tx.txType() match {
+        case w: Withdrawal =>
           if tx.amount() > threshold {
             val overProfile: Boolean = tx.amount() > profile.maxSingleTx()
             val risk: RiskLevel =
@@ -112,7 +112,7 @@ class LargeCashRule conforms FraudRule {
             return new FraudAlert(tx.id(), this.name(), risk,
               "Cash withdrawal #{tx.amount()} #{tx.currency()} at #{w.location()}")
           }
-        else: {}
+        case _ => {}
       }
       return null
     }
@@ -124,13 +124,13 @@ class RapidTransferRule conforms FraudRule {
   public:
     def name(): String = "RapidTransfer"
     def check(tx: Transaction, profile: CardProfile): FraudAlert? {
-      select tx.txType() {
-        case t is Transfer:
+      tx.txType() match {
+        case t: Transfer =>
           if tx.amount() > profile.avgMonthlySpend() * 0.5 {
             return new FraudAlert(tx.id(), this.name(), RiskLevel::HIGH,
               "Large transfer #{tx.amount()} to #{t.toAccount()} (avg monthly=#{profile.avgMonthlySpend()})")
           }
-        else: {}
+        case _ => {}
       }
       return null
     }

@@ -11,7 +11,7 @@
 // records with inline methods (Pos, MoveRecord, GameReport), mutable class
 // state (HexBoard with List[List[Cell]] grid), DFS connectivity via typed
 // List stack + visited, extension methods on Int, collection pipelines
-// (filter/map/count/groupBy/fold/sortedBy), select + type patterns, while
+// (filter/map/count/groupBy/fold/sortedBy), match + type patterns, while
 // loops, foreach over typed lists and ranges, nullable types (Player?),
 // string interpolation, try/catch.
 
@@ -35,16 +35,16 @@ enum Cell {
   case Stone(owner: Player)
 
 public:
-  def glyph(): String = select this {
-    case e is Empty: "."
-    case s is Stone: s.owner().sym()
+  def glyph(): String = this match {
+    case e: Empty => "."
+    case s: Stone => s.owner().sym()
   }
 
   def isEmpty(): Boolean = this is Empty
 
-  def ownedBy(p: Player): Boolean = select this {
-    case s is Stone: s.owner() == p
-    else:            false
+  def ownedBy(p: Player): Boolean = this match {
+    case s: Stone => s.owner() == p
+    case _ => false
   }
 }
 

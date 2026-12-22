@@ -7,68 +7,68 @@ import {
 enum BowType {
   RECURVE, COMPOUND, BAREBOW, LONGBOW
   public:
-    def displayName(): String = select this {
-      case BowType::RECURVE:  "Recurve"
-      case BowType::COMPOUND: "Compound"
-      case BowType::BAREBOW:  "Barebow"
-      case BowType::LONGBOW:  "Longbow"
-      else:                    "Unknown"
+    def displayName(): String = this match {
+      case BowType::RECURVE => "Recurve"
+      case BowType::COMPOUND => "Compound"
+      case BowType::BAREBOW => "Barebow"
+      case BowType::LONGBOW => "Longbow"
+      case _ => "Unknown"
     }
-    def isOlympic(): Boolean = select this {
-      case BowType::RECURVE:  true
-      case BowType::COMPOUND: true
-      else:                    false
+    def isOlympic(): Boolean = this match {
+      case BowType::RECURVE => true
+      case BowType::COMPOUND => true
+      case _ => false
     }
 }
 
 enum Discipline {
   INDOOR_18M, INDOOR_25M, OUTDOOR_70M, OUTDOOR_90M, FIELD_3D
   public:
-    def displayName(): String = select this {
-      case Discipline::INDOOR_18M:  "Indoor 18m"
-      case Discipline::INDOOR_25M:  "Indoor 25m"
-      case Discipline::OUTDOOR_70M: "Outdoor 70m"
-      case Discipline::OUTDOOR_90M: "Outdoor 90m"
-      case Discipline::FIELD_3D:    "Field 3D"
-      else:                          "Unknown"
+    def displayName(): String = this match {
+      case Discipline::INDOOR_18M => "Indoor 18m"
+      case Discipline::INDOOR_25M => "Indoor 25m"
+      case Discipline::OUTDOOR_70M => "Outdoor 70m"
+      case Discipline::OUTDOOR_90M => "Outdoor 90m"
+      case Discipline::FIELD_3D => "Field 3D"
+      case _ => "Unknown"
     }
-    def arrowsPerEnd(): Int = select this {
-      case Discipline::FIELD_3D: 1
-      else:                       3
+    def arrowsPerEnd(): Int = this match {
+      case Discipline::FIELD_3D => 1
+      case _ => 3
     }
-    def isIndoor(): Boolean = select this {
-      case Discipline::INDOOR_18M: true
-      case Discipline::INDOOR_25M: true
-      else:                         false
+    def isIndoor(): Boolean = this match {
+      case Discipline::INDOOR_18M => true
+      case Discipline::INDOOR_25M => true
+      case _ => false
     }
 }
 
 enum ArrowZone {
   MISS, TWO, THREE, FOUR, FIVE, SIX, SEVEN, EIGHT, NINE, TEN, X
   public:
-    def points(): Int = select this {
-      case ArrowZone::MISS:  0
-      case ArrowZone::TWO:   2
-      case ArrowZone::THREE: 3
-      case ArrowZone::FOUR:  4
-      case ArrowZone::FIVE:  5
-      case ArrowZone::SIX:   6
-      case ArrowZone::SEVEN: 7
-      case ArrowZone::EIGHT: 8
-      case ArrowZone::NINE:  9
-      case ArrowZone::TEN:   10
-      case ArrowZone::X:     10
-      else:                   0
+    def points(): Int = this match {
+      case ArrowZone::MISS => 0
+      case ArrowZone::TWO => 2
+      case ArrowZone::THREE => 3
+      case ArrowZone::FOUR => 4
+      case ArrowZone::FIVE => 5
+      case ArrowZone::SIX => 6
+      case ArrowZone::SEVEN => 7
+      case ArrowZone::EIGHT => 8
+      case ArrowZone::NINE => 9
+      case ArrowZone::TEN => 10
+      case ArrowZone::X => 10
+      case _ => 0
     }
-    def label(): String = select this {
-      case ArrowZone::MISS: "M"
-      case ArrowZone::X:    "X"
-      else:                  "" + points()
+    def label(): String = this match {
+      case ArrowZone::MISS => "M"
+      case ArrowZone::X => "X"
+      case _ => "" + points()
     }
-    def isGold(): Boolean = select this {
-      case ArrowZone::TEN: true
-      case ArrowZone::X:   true
-      else:                false
+    def isGold(): Boolean = this match {
+      case ArrowZone::TEN => true
+      case ArrowZone::X => true
+      case _ => false
     }
 }
 

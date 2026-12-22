@@ -3,7 +3,7 @@
 // Exercises: ADT enum (ItemKind, MonsterKind, CombatResult), plain enum
 // (RoomKind), records (Item, Room), interface (Entity), class with mutable
 // state (Player, Dungeon), static-method class (CombatEngine), collection
-// pipelines (filter/find/any), select/type-pattern matching, nullable,
+// pipelines (filter/find/any), match/type-pattern matching, nullable,
 // string interpolation, while/foreach loops.
 //
 // The run is scripted (no stdin) so it always produces deterministic output.
@@ -25,11 +25,11 @@ enum ItemKind {
   case Potion(heal: Int)
   case Key
 public:
-  def describe(): String = select this {
-    case k is Sword:   "Sword (+#{k.damage()} dmg)"
-    case k is Shield:  "Shield (+#{k.defense()} def)"
-    case k is Potion:  "Potion (heals #{k.heal()} hp)"
-    case k is Key:     "Dungeon Key"
+  def describe(): String = this match {
+    case k: Sword => "Sword (+#{k.damage()} dmg)"
+    case k: Shield => "Shield (+#{k.defense()} def)"
+    case k: Potion => "Potion (heals #{k.heal()} hp)"
+    case k: Key => "Dungeon Key"
   }
 }
 
@@ -42,20 +42,20 @@ enum MonsterKind {
   case Orc(hp: Int, atk: Int)
   case Dragon(hp: Int, atk: Int)
 public:
-  def displayName(): String = select this {
-    case m is Goblin: "Goblin"
-    case m is Orc:    "Orc"
-    case m is Dragon: "Dragon"
+  def displayName(): String = this match {
+    case m: Goblin => "Goblin"
+    case m: Orc => "Orc"
+    case m: Dragon => "Dragon"
   }
-  def baseHp(): Int = select this {
-    case m is Goblin: m.hp()
-    case m is Orc:    m.hp()
-    case m is Dragon: m.hp()
+  def baseHp(): Int = this match {
+    case m: Goblin => m.hp()
+    case m: Orc => m.hp()
+    case m: Dragon => m.hp()
   }
-  def baseAtk(): Int = select this {
-    case m is Goblin: m.atk()
-    case m is Orc:    m.atk()
-    case m is Dragon: m.atk()
+  def baseAtk(): Int = this match {
+    case m: Goblin => m.atk()
+    case m: Orc => m.atk()
+    case m: Dragon => m.atk()
   }
 }
 
@@ -158,17 +158,17 @@ public:
   }
 
   def pickUp(item: Item): void {
-    select item.kind() {
-      case k is Sword:
+    item.kind() match {
+      case k: Sword =>
         atkStat += k.damage()
         IO::println("  Equipped #{item.label()}: ATK now #{atkStat}")
-      case k is Shield:
+      case k: Shield =>
         defStat += k.defense()
         IO::println("  Equipped #{item.label()}: DEF now #{defStat}")
-      case k is Potion:
+      case k: Potion =>
         bag << item
         IO::println("  Picked up #{item.label()} (added to bag)")
-      case k is Key:
+      case k: Key =>
         keys++
         IO::println("  Picked up a key (have #{keys})")
     }
@@ -177,22 +177,22 @@ public:
   def usePotion(): Boolean {
     var found: Item? = null
     foreach item: Item in bag {
-      select item.kind() {
-        case k is Potion:
+      item.kind() match {
+        case k: Potion =>
           found = item
           break
-        else:
+        case _ =>
       }
     }
     if found != null {
       val p = (found as Item)
-      select p.kind() {
-        case k is Potion:
+      p.kind() match {
+        case k: Potion =>
           bag = bag.filter { i: Item -> !(i === p) }
           heal(k.heal())
           IO::println("  Used #{p.label()}: HP now #{curHp}/#{maxHp_}")
           return true
-        else:
+        case _ =>
       }
     }
     return false
@@ -262,35 +262,35 @@ public:
     foreach room: Room in rooms {
       IO::println("--- Room #{room.id()}: #{room.description()} ---")
 
-      select room.kind() {
-        case RoomKind::ENTRANCE:
+      room.kind() match {
+        case RoomKind::ENTRANCE =>
           val sword = new Item(new Sword(2), "Iron Sword")
           player.pickUp(sword)
 
-        case RoomKind::CHAMBER:
+        case RoomKind::CHAMBER =>
           if room.id() == 3 {
             val goblin = new Monster(new Goblin(12, 4))
             val loot: Item? = new Item(new Key(), "Rusty Key")
             val result = CombatEngine::fight(player, goblin, loot)
-            select result {
-              case v is Victory:
+            result match {
+              case v: Victory =>
                 player.gainXp(v.xp())
                 if v.loot() != null { player.pickUp((v.loot() as Item)) }
-              case d is Defeat: return
+              case d: Defeat => return
             }
           } else if room.id() == 5 {
             val orc = new Monster(new Orc(22, 7))
             val loot: Item? = new Item(new Potion(12), "Greater Potion")
             val result = CombatEngine::fight(player, orc, loot)
-            select result {
-              case v is Victory:
+            result match {
+              case v: Victory =>
                 player.gainXp(v.xp())
                 if v.loot() != null { player.pickUp((v.loot() as Item)) }
-              case d is Defeat: return
+              case d: Defeat => return
             }
           }
 
-        case RoomKind::CORRIDOR:
+        case RoomKind::CORRIDOR =>
           if room.id() == 4 {
             if player.hasKey() {
               player.useKey()
@@ -301,23 +301,23 @@ public:
             }
           }
 
-        case RoomKind::BOSS_LAIR:
+        case RoomKind::BOSS_LAIR =>
           val dragon = new Monster(new Dragon(40, 10))
           val loot: Item? = new Item(new Shield(3), "Dragon Scale Shield")
           val result = CombatEngine::fight(player, dragon, loot)
-          select result {
-            case v is Victory:
+          result match {
+            case v: Victory =>
               player.gainXp(v.xp())
               if v.loot() != null { player.pickUp((v.loot() as Item)) }
-            case d is Defeat: return
+            case d: Defeat => return
           }
 
-        case RoomKind::EXIT:
+        case RoomKind::EXIT =>
           IO::println("")
           IO::println("=== ESCAPED THE DUNGEON! ===")
           IO::println(player.status())
 
-        else:
+        case _ =>
       }
     }
   }

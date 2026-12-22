@@ -2,7 +2,7 @@
 // production, sales, and margin analysis.
 // Exercises: records, plain and data-carrying enums, classes, interfaces,
 // generics, collection pipelines, nullable, string interpolation, try/catch,
-// closures, extension methods, while/foreach/range, select/pattern-match.
+// closures, extension methods, while/foreach/range, match/pattern-match.
 
 enum Category { BREAD, PASTRY, CAKE, COOKIE, SAVORY }
 
@@ -31,13 +31,13 @@ def marginPct(p: Product): Int {
 }
 
 def categoryLabel(c: Category): String {
-  select c {
-    case Category::BREAD:  return "Bread"
-    case Category::PASTRY: return "Pastry"
-    case Category::CAKE:   return "Cake"
-    case Category::COOKIE: return "Cookie"
-    case Category::SAVORY: return "Savory"
-    else: return "Other"
+  c match {
+    case Category::BREAD => return "Bread"
+    case Category::PASTRY => return "Pastry"
+    case Category::CAKE => return "Cake"
+    case Category::COOKIE => return "Cookie"
+    case Category::SAVORY => return "Savory"
+    case _ => return "Other"
   }
 }
 

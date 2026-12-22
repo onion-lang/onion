@@ -92,15 +92,15 @@ enum PipelineState {
   case Done(stats: List[ServiceStats], skipped: Int)
   case Failed(reason: String)
 public:
-  def label(): String = select this {
-    case x is Idle:    "idle"
-    case x is Running: "running (#{x.sources()} source(s))"
-    case x is Done:    "done — #{x.stats().size} service(s), #{x.skipped()} skipped"
-    case x is Failed:  "failed: #{x.reason()}"
+  def label(): String = this match {
+    case x: Idle => "idle"
+    case x: Running => "running (#{x.sources()} source(s))"
+    case x: Done => "done — #{x.stats().size} service(s), #{x.skipped()} skipped"
+    case x: Failed => "failed: #{x.reason()}"
   }
-  def ok(): Boolean = select this {
-    case x is Done: x.stats().size > 0
-    else:           false
+  def ok(): Boolean = this match {
+    case x: Done => x.stats().size > 0
+    case _ => false
   }
 }
 
@@ -192,12 +192,12 @@ def toOpt(m: MetricSample?): Option[MetricSample] =
 def printState(title: String, state: PipelineState): void {
   IO::println("── " + title)
   IO::println("   " + state.label())
-  select state {
-    case d is Done: {
+  state match {
+    case d: Done => {
       foreach s: ServiceStats in d.stats() { IO::println(s.report()) }
       if d.skipped() > 0 { IO::println("   (#{d.skipped()} line(s) not matched)") }
     }
-    else: {}
+    case _ => {}
   }
 }
 

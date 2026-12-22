@@ -1,7 +1,7 @@
 // WildlifeCensus.on — wildlife observation and population census system
 // Exercises: records with methods, data-carrying enums, ADT enums, classes,
 // interfaces, generics, collection pipelines (map/filter/fold/groupBy/
-// sortedBy/distinct/find/partition/zip), select/pattern matching, nullable,
+// sortedBy/distinct/find/partition/zip), match/pattern matching, nullable,
 // closures, string interpolation, try/catch, recursion, while, foreach.
 
 // ─── Enums ────────────────────────────────────────────────────────────────────
@@ -23,10 +23,10 @@ enum TrendResult {
   case Decreasing(pct: Double)
   case Stable
 public:
-  def label(): String = select this {
-    case r is Increasing: "▲ +" + r.pct() + "%"
-    case r is Decreasing: "▼ -" + r.pct() + "%"
-    case s is Stable:     "→ stable"
+  def label(): String = this match {
+    case r: Increasing => "▲ +" + r.pct() + "%"
+    case r: Decreasing => "▼ -" + r.pct() + "%"
+    case s: Stable => "→ stable"
   }
 }
 
@@ -53,12 +53,12 @@ record Sighting(
 ) {
 public:
   def key(): String = "#{year()}/#{seasonCode()}/#{speciesName()}"
-  def seasonCode(): String = select season() {
-    case Season::Spring: "SPR"
-    case Season::Summer: "SUM"
-    case Season::Autumn: "AUT"
-    case Season::Winter: "WIN"
-    else: "UNK"
+  def seasonCode(): String = season() match {
+    case Season::Spring => "SPR"
+    case Season::Summer => "SUM"
+    case Season::Autumn => "AUT"
+    case Season::Winter => "WIN"
+    case _ => "UNK"
   }
 }
 

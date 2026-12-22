@@ -2,7 +2,7 @@
 // Features: ADT enum with shared method; records with example clauses; classes
 // with public/private fields and getters; extension Double/Int; typed List[T];
 // collection pipelines (map/filter/fold/sortedBy/groupBy/partition/reduce/zip/distinct);
-// select / type-pattern matching; closures; string interpolation; nullable types;
+// match / type-pattern matching; closures; string interpolation; nullable types;
 // foreach over ranges and Map entries; while loop; try/catch; recursion.
 
 // ── Records ──────────────────────────────────────────────────────────────────
@@ -37,13 +37,13 @@ enum SimEvent {
   case Arrival(custId: Int, evtTime: Double, vip: Boolean)
   case ServiceEnd(tellerId: Int, custId: Int, evtTime: Double)
 public:
-  def time(): Double = select this {
-    case a is Arrival:    a.evtTime()
-    case e is ServiceEnd: e.evtTime()
+  def time(): Double = this match {
+    case a: Arrival => a.evtTime()
+    case e: ServiceEnd => e.evtTime()
   }
-  def label(): String = select this {
-    case a is Arrival:    "ARR  cust-#{a.custId()}#{if a.vip() { " [VIP]" } else { "" }}"
-    case e is ServiceEnd: "DONE cust-#{e.custId()} on teller-#{e.tellerId()}"
+  def label(): String = this match {
+    case a: Arrival => "ARR  cust-#{a.custId()}#{if a.vip() { " [VIP]" } else { "" }}"
+    case e: ServiceEnd => "DONE cust-#{e.custId()} on teller-#{e.tellerId()}"
   }
 }
 
@@ -222,8 +222,8 @@ public:
     while ev != null {
       clock = ev.time()
       if verbose { IO::println("t=#{clock.fmt2()}  #{ev.label()}") }
-      select ev {
-        case a is Arrival:
+      ev match {
+        case a: Arrival =>
           val teller = findFreeTeller()
           if teller != null {
             scheduleService(teller as TellerState, a.custId(), clock)
@@ -234,7 +234,7 @@ public:
               IO::println("    → queue (VIP=#{vipQueue.size} reg=#{regQueue.size})")
             }
           }
-        case e is ServiceEnd:
+        case e: ServiceEnd =>
           val teller = tellers[e.tellerId()]
           teller.release(clock)
           if hasWaiting() { scheduleService(teller, nextWaitingCust(), clock) }

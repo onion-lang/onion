@@ -4,7 +4,7 @@
 // Exercises: records, ADT enum (PostContent / Notification), homogeneous enum
 // (ReactionKind), classes (Network), collection pipelines
 // (map/filter/fold/sortedBy/groupBy/partition/distinct), foreach (k,v) on Map,
-// select / type patterns, closures, string interpolation, nullable, while and
+// match / type patterns, closures, string interpolation, nullable, while and
 // foreach (list iteration, map iteration).
 
 import {
@@ -18,14 +18,14 @@ import {
 enum ReactionKind {
   LIKE, LOVE, LAUGH, WOW, SAD, ANGRY
 public:
-  def label(): String = select this {
-    case ReactionKind::LIKE:  "Like"
-    case ReactionKind::LOVE:  "Love"
-    case ReactionKind::LAUGH: "Laugh"
-    case ReactionKind::WOW:   "Wow"
-    case ReactionKind::SAD:   "Sad"
-    case ReactionKind::ANGRY: "Angry"
-    else: "?"
+  def label(): String = this match {
+    case ReactionKind::LIKE => "Like"
+    case ReactionKind::LOVE => "Love"
+    case ReactionKind::LAUGH => "Laugh"
+    case ReactionKind::WOW => "Wow"
+    case ReactionKind::SAD => "Sad"
+    case ReactionKind::ANGRY => "Angry"
+    case _ => "?"
   }
 }
 
@@ -36,15 +36,15 @@ enum PostContent {
   case PhotoPost(caption: String, url: String)
   case LinkPost(title: String, url: String, snippet: String)
 public:
-  def summary(): String = select this {
-    case t is TextPost:  t.text()
-    case p is PhotoPost: "[Photo] #{p.caption()}"
-    case l is LinkPost:  "[Link] #{l.title()} — #{l.snippet()}"
+  def summary(): String = this match {
+    case t: TextPost => t.text()
+    case p: PhotoPost => "[Photo] #{p.caption()}"
+    case l: LinkPost => "[Link] #{l.title()} — #{l.snippet()}"
   }
-  def kind(): String = select this {
-    case t is TextPost:  "text"
-    case p is PhotoPost: "photo"
-    case l is LinkPost:  "link"
+  def kind(): String = this match {
+    case t: TextPost => "text"
+    case p: PhotoPost => "photo"
+    case l: LinkPost => "link"
   }
 }
 
@@ -56,11 +56,11 @@ enum Notification {
   case NewComment(postId: Int, commenterId: Int)
   case FriendSuggestion(suggestedId: Int, mutualCount: Int)
 public:
-  def message(): String = select this {
-    case r is FriendRequest:    "Friend request from user ##{r.fromId()}"
-    case rx is PostReaction:    "#{rx.kind().label()} on your post ##{rx.postId()}"
-    case c is NewComment:       "User ##{c.commenterId()} commented on post ##{c.postId()}"
-    case s is FriendSuggestion: "You may know user ##{s.suggestedId()} (#{s.mutualCount()} mutual)"
+  def message(): String = this match {
+    case r: FriendRequest => "Friend request from user ##{r.fromId()}"
+    case rx: PostReaction => "#{rx.kind().label()} on your post ##{rx.postId()}"
+    case c: NewComment => "User ##{c.commenterId()} commented on post ##{c.postId()}"
+    case s: FriendSuggestion => "You may know user ##{s.suggestedId()} (#{s.mutualCount()} mutual)"
   }
 }
 

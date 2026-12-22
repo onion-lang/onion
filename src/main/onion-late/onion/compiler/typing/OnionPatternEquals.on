@@ -9,9 +9,9 @@ import {
 }
 
 /**
- * The value patterns of one `select` case, typed in Onion.
+ * The value patterns of one `match` case, typed in Onion.
  *
- *   select x { case 1, 2, 3: ... }    x == 1 || x == 2 || x == 3
+ *   x match { case 1 | 2 | 3 => ... }    x == 1 || x == 2 || x == 3
  *   case "a":                          an equals() call for a reference value
  *   case "a": on an Int scrutinee      E0000, the pattern does not fit the scrutinee
  */

@@ -34,27 +34,27 @@ class BackendBookkeepingSpec extends CompilerSuite {
     val out = new StringBuilder()
     mv.visitCode()
     foreach step in 0..<40 {
-      select rnd.nextInt(16) {
-      case 0: mv.visitInsn(Opcodes::ICONST_1)
-      case 1: mv.visitInsn(Opcodes::LCONST_1)
-      case 2: mv.visitInsn(Opcodes::DCONST_0)
-      case 3: mv.visitInsn(Opcodes::POP)
-      case 4: mv.visitInsn(Opcodes::POP2)
-      case 5: mv.visitJumpInsn(Opcodes::GOTO, labels[rnd.nextInt(6)])
-      case 6: mv.visitJumpInsn(Opcodes::IFEQ, labels[rnd.nextInt(6)])
-      case 7, 8:
+      rnd.nextInt(16) match {
+      case 0 => mv.visitInsn(Opcodes::ICONST_1)
+      case 1 => mv.visitInsn(Opcodes::LCONST_1)
+      case 2 => mv.visitInsn(Opcodes::DCONST_0)
+      case 3 => mv.visitInsn(Opcodes::POP)
+      case 4 => mv.visitInsn(Opcodes::POP2)
+      case 5 => mv.visitJumpInsn(Opcodes::GOTO, labels[rnd.nextInt(6)])
+      case 6 => mv.visitJumpInsn(Opcodes::IFEQ, labels[rnd.nextInt(6)])
+      case 7 | 8 =>
         val i = rnd.nextInt(6)
         if visited.add(i) { mv.visitLabel(labels[i]) }
-      case 9: mv.visitTableSwitchInsn(0, 1, labels[rnd.nextInt(6)], [labels[rnd.nextInt(6)], labels[rnd.nextInt(6)]].toArray(new Label[0]))
-      case 10:
+      case 9 => mv.visitTableSwitchInsn(0, 1, labels[rnd.nextInt(6)], [labels[rnd.nextInt(6)], labels[rnd.nextInt(6)]].toArray(new Label[0]))
+      case 10 =>
         val keys = new Int[1]
         keys[0] = 3
         mv.visitLookupSwitchInsn(labels[rnd.nextInt(6)], keys, [labels[rnd.nextInt(6)]].toArray(new Label[0]))
-      case 11: mv.visitTryCatchBlock(labels[rnd.nextInt(6)], labels[rnd.nextInt(6)], labels[rnd.nextInt(6)], if rnd.nextBoolean() { null } else { "java/io/IOException" })
-      case 12: mv.visitVarInsn(Opcodes::LLOAD, 1)
-      case 13: mv.visitLdcInsn("s")
-      case 14: mv.visitMethodInsn(Opcodes::INVOKESTATIC, "java/lang/Math", "abs", "(J)J", false)
-      else: mv.visitInsn(Opcodes::ATHROW)
+      case 11 => mv.visitTryCatchBlock(labels[rnd.nextInt(6)], labels[rnd.nextInt(6)], labels[rnd.nextInt(6)], if rnd.nextBoolean() { null } else { "java/io/IOException" })
+      case 12 => mv.visitVarInsn(Opcodes::LLOAD, 1)
+      case 13 => mv.visitLdcInsn("s")
+      case 14 => mv.visitMethodInsn(Opcodes::INVOKESTATIC, "java/lang/Math", "abs", "(J)J", false)
+      case _ => mv.visitInsn(Opcodes::ATHROW)
       }
       val pops = (0..4).toList.map { t -> popsText(mv.popsDownTo(t)) }.join("/")
       out.append("#{mv.depth()}:#{pops} ")
@@ -94,16 +94,16 @@ class BackendBookkeepingSpec extends CompilerSuite {
 
   def slotAnswer(rnd: Random, locals: OnionLocalVarContext, i: Int, tp: AsmType): String {
     try {
-      select rnd.nextInt(6) {
-      case 0: return if i >= 0 { "" + locals.getOrAllocateSlot(i, tp) } else { "-" }
-      case 1: return if i >= 0 { "" + locals.allocateSlot(i, tp) } else { "-" }
-      case 2:
+      rnd.nextInt(6) match {
+      case 0 => return if i >= 0 { "" + locals.getOrAllocateSlot(i, tp) } else { "-" }
+      case 1 => return if i >= 0 { "" + locals.allocateSlot(i, tp) } else { "-" }
+      case 2 =>
         if i < 0 { return "-" }
         locals.markAsBoxed(i)
         return "boxed"
-      case 3: return "#{locals.isBoxed(i)}#{locals.isParameter(i)}"
-      case 4: return "" + locals.slotIndex(i)
-      else:
+      case 3 => return "#{locals.isBoxed(i)}#{locals.isParameter(i)}"
+      case 4 => return "" + locals.slotIndex(i)
+      case _ =>
         if !(locals is OnionClosureLocalVarContext) { return "plain" }
         val c = locals as OnionClosureLocalVarContext
         val b: ClosureLocalBinding? = c.capturedAt(rnd.nextInt(2), i)

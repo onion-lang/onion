@@ -11,9 +11,9 @@ class Test {
 public:
   static def main(args: String[]): String {
     val b = new Box(10);
-    return select b {
-      case Box(v) when v > 5: "big: " + v
-      case Box(v): "small: " + v
+    return b match {
+      case Box(v) if v > 5 => "big: " + v
+      case Box(v) => "small: " + v
     };
   }
 }
@@ -28,9 +28,9 @@ class Test {
 public:
   static def main(args: String[]): String {
     val b = new Box(3);
-    return select b {
-      case Box(v) when v > 5: "big: " + v
-      case Box(v): "small: " + v
+    return b match {
+      case Box(v) if v > 5 => "big: " + v
+      case Box(v) => "small: " + v
     };
   }
 }
@@ -48,11 +48,11 @@ class Test {
 public:
   static def main(args: String[]): String {
     val n: Number = new Positive(5);
-    return select n {
-      case p is Positive when p.value() > 10: "big positive"
-      case p is Positive: "positive"
-      case n is Negative: "negative"
-      case z is Zero: "zero"
+    return n match {
+      case p: Positive if p.value() > 10 => "big positive"
+      case p: Positive => "positive"
+      case n: Negative => "negative"
+      case z: Zero => "zero"
     };
   }
 }
@@ -70,11 +70,11 @@ class Test {
 public:
   static def main(args: String[]): String {
     val n: Number = new Positive(15);
-    return select n {
-      case p is Positive when p.value() > 10: "big positive"
-      case p is Positive: "positive"
-      case n is Negative: "negative"
-      case z is Zero: "zero"
+    return n match {
+      case p: Positive if p.value() > 10 => "big positive"
+      case p: Positive => "positive"
+      case n: Negative => "negative"
+      case z: Zero => "zero"
     };
   }
 }
@@ -88,9 +88,9 @@ class Test {
 public:
   static def main(args: String[]): String {
     val s = "hello";
-    return select s {
-      case _ when s.length() > 3: "long"
-      case _: "short"
+    return s match {
+      case _ if s.length() > 3 => "long"
+      case _ => "short"
     };
   }
 }
@@ -106,9 +106,9 @@ public:
   static def main(args: String[]): String {
     val threshold = 5;
     val b = new Box(3);
-    return select b {
-      case Box(v) when v > threshold: "above"
-      case _: "below"
+    return b match {
+      case Box(v) if v > threshold => "above"
+      case _ => "below"
     };
   }
 }

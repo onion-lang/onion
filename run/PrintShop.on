@@ -2,7 +2,7 @@
 // Exercises: records with methods, ADT data-carrying enums with methods,
 // classes with interface (conforms), extension methods on Int/String,
 // collection pipelines (map/filter/fold/groupBy/sortedBy/find/partition/
-// distinct/any/count/zip), select/type-pattern matching, nullable, closures,
+// distinct/any/count/zip), match/type-pattern matching, nullable, closures,
 // string interpolation, try/catch, recursion (bulk discount), while and
 // foreach (ranges + map (k,v)).
 
@@ -40,17 +40,17 @@ enum PaperType {
   case Recycled
   case Card
 public:
-  def label(): String = select this {
-    case p is Glossy:   "Glossy"
-    case p is Matte:    "Matte"
-    case p is Recycled: "Recycled"
-    case p is Card:     "Card-stock"
+  def label(): String = this match {
+    case p: Glossy => "Glossy"
+    case p: Matte => "Matte"
+    case p: Recycled => "Recycled"
+    case p: Card => "Card-stock"
   }
-  def surcharge(): Int = select this {
-    case p is Glossy:   30
-    case p is Matte:    0
-    case p is Recycled: 10
-    case p is Card:     50
+  def surcharge(): Int = this match {
+    case p: Glossy => 30
+    case p: Matte => 0
+    case p: Recycled => 10
+    case p: Card => 50
   }
 }
 
@@ -61,19 +61,19 @@ enum ColorMode {
   case Duotone
   case BlackAndWhite
 public:
-  def label(): String = select this {
-    case c is FullColor:     "Full Color"
-    case c is Duotone:       "Duotone"
-    case c is BlackAndWhite: "B&W"
+  def label(): String = this match {
+    case c: FullColor => "Full Color"
+    case c: Duotone => "Duotone"
+    case c: BlackAndWhite => "B&W"
   }
-  def costPerSheet(): Int = select this {
-    case c is FullColor:     25
-    case c is Duotone:       15
-    case c is BlackAndWhite: 5
+  def costPerSheet(): Int = this match {
+    case c: FullColor => 25
+    case c: Duotone => 15
+    case c: BlackAndWhite => 5
   }
-  def isFullColor(): Boolean = select this { case c is FullColor: true; else: false }
-  def isDuotone(): Boolean   = select this { case c is Duotone:   true; else: false }
-  def isBW(): Boolean        = select this { case c is BlackAndWhite: true; else: false }
+  def isFullColor(): Boolean = this match { case c: FullColor => true; case _ => false }
+  def isDuotone(): Boolean   = this match { case c: Duotone =>   true; case _ => false }
+  def isBW(): Boolean        = this match { case c: BlackAndWhite => true; case _ => false }
 }
 
 // ─── Job status (ADT, data-carrying) ─────────────────────────────────────────
@@ -85,22 +85,22 @@ enum JobStatus {
   case Completed(totalSheets: Int)
   case Failed(reason: String)
 public:
-  def label(): String = select this {
-    case s is Queued:     "Queued"
-    case s is Assigned:   "Assigned → printer ##{s.printerId()}"
-    case s is InProgress: "Running #{s.pct()}% on ##{s.printerId()}"
-    case s is Completed:  "Done (#{s.totalSheets()} sheets)"
-    case s is Failed:     "Failed: #{s.reason()}"
+  def label(): String = this match {
+    case s: Queued => "Queued"
+    case s: Assigned => "Assigned → printer ##{s.printerId()}"
+    case s: InProgress => "Running #{s.pct()}% on ##{s.printerId()}"
+    case s: Completed => "Done (#{s.totalSheets()} sheets)"
+    case s: Failed => "Failed: #{s.reason()}"
   }
-  def isFinal(): Boolean = select this {
-    case s is Completed: true
-    case s is Failed:    true
-    else:                false
+  def isFinal(): Boolean = this match {
+    case s: Completed => true
+    case s: Failed => true
+    case _ => false
   }
-  def isActive(): Boolean = select this {
-    case s is Assigned:   true
-    case s is InProgress: true
-    else:                 false
+  def isActive(): Boolean = this match {
+    case s: Assigned => true
+    case s: InProgress => true
+    case _ => false
   }
 }
 

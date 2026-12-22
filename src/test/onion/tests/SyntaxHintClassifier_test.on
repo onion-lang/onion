@@ -148,18 +148,18 @@ public:
     }
 
     test("recognizes an old arrow in a standalone (non-trailing) lambda") {
-      val hint = classify(found = "=", expected = "<EOF>, <EOL>, \";\"", context = "=> x * 2", sourceLine = "val f = (x) => x * 2")
+      val hint = classify(found = "=>", expected = "<EOF>, <EOL>, \";\"", context = "=> x * 2", sourceLine = "val f = (x) => x * 2")
       assertEquals(hint.key(), "error.parsing.hint.old_lambda_arrow")
       assertEquals(hint.arguments(), [])
     }
 
     test("recognizes an old arrow in a bare-parameter standalone lambda") {
-      val hint = classify(found = "=", expected = "<EOF>, <EOL>, \";\"", context = "=> x * 2", sourceLine = "val f = x => x * 2")
+      val hint = classify(found = "=>", expected = "<EOF>, <EOL>, \";\"", context = "=> x * 2", sourceLine = "val f = x => x * 2")
       assertEquals(hint.key(), "error.parsing.hint.old_lambda_arrow")
     }
 
     test("prefers the Ruby-style map-arrow reading when a `:` is expected next") {
-      assertNotEquals(classify(found = "=", expected = "<EOL>, \":\", \",\", \"]\"", context = "=> 1]", sourceLine = "val m = [\"a\" => 1]").key(), "error.parsing.hint.old_lambda_arrow")
+      assertNotEquals(classify(found = "=>", expected = "<EOL>, \":\", \",\", \"]\"", context = "=> 1]", sourceLine = "val m = [\"a\" => 1]").key(), "error.parsing.hint.old_lambda_arrow")
     }
 
     test("keeps the reserved-word and missing-block fallbacks") {
@@ -457,12 +457,11 @@ public:
       assertEquals(classify(found = "(", expected = "\")\"", context = "(1,", sourceLine = "println(mk()(1,").arguments().subList(0, 2), ["mk()", "..."])
     }
 
-    test("keeps the `switch`/`unless`/`until`/`match` hints for `keyword (x)(...)`") {
+    test("keeps the `switch`/`unless`/`until` hints for `keyword (x)(...)`") {
       val statementEnd = "\";\", <EOL>, <EOF>, \"}\""
       assertEquals(classify("(", statementEnd, "(1)", "switch (x)(1)").key(), "error.parsing.hint.switch_not_supported")
       assertEquals(classify("(", statementEnd, "(println(1))", "unless (x)(println(1))").key(), "error.parsing.hint.unless_not_supported")
       assertEquals(classify("(", statementEnd, "(println(1))", "until (x)(println(1))").key(), "error.parsing.hint.until_not_supported")
-      assertEquals(classify("(", statementEnd, "(y)", "match (x)(y)").key(), "error.parsing.hint.match_not_supported")
     }
 
     test("keeps the block hint for `if (c) (` rather than the call-result hint") {
@@ -501,7 +500,7 @@ public:
       val hint2 = classify(found = "(", expected = statementEnd, context = "(2) }", sourceLine = "def g(a: Int = 1): Int { return adder(a)(2) }")
       assertEquals(hint2.key(), "error.parsing.hint.call_result_call")
       assertEquals(hint2.arguments().subList(0, 2), ["adder(a)", "2"])
-      val hint3 = classify(found = "(", expected = statementEnd, context = "(3) }", sourceLine = "select v { case 1: mk()(3) }")
+      val hint3 = classify(found = "(", expected = statementEnd, context = "(3) }", sourceLine = "v match { case 1 => mk()(3) }")
       assertEquals(hint3.key(), "error.parsing.hint.call_result_call")
       assertEquals(hint3.arguments().subList(0, 2), ["mk()", "3"])
       val hint4 = classify(found = "(", expected = statementEnd, context = "(x) }", sourceLine = "val h = xs.map { x -> mk()(x) }")

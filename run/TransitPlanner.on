@@ -2,7 +2,7 @@
 // Exercises: data-carrying enum, plain enum with methods, records with body
 // methods, class with mutable state, collection pipelines (map/filter/fold/
 // groupBy/sortedBy/find/partition/flatMap/distinct), foreach map-entry
-// destructuring, select pattern matching, nullable, closures, extension
+// destructuring, pattern matching, nullable, closures, extension
 // methods (Int, String), string interpolation, try/catch, while loop.
 
 // ── Extensions ──────────────────────────────────────────────────────────────
@@ -38,15 +38,15 @@ enum TransportMode(baseFareCents: Int) {
   BUS(250), SUBWAY(300), TRAM(200)
 
 public:
-  def label(): String = select this {
-    case TransportMode::BUS:    "Bus"
-    case TransportMode::SUBWAY: "Subway"
-    else:                       "Tram"
+  def label(): String = this match {
+    case TransportMode::BUS => "Bus"
+    case TransportMode::SUBWAY => "Subway"
+    case _ => "Tram"
   }
-  def icon(): String = select this {
-    case TransportMode::BUS:    "[B]"
-    case TransportMode::SUBWAY: "[S]"
-    else:                       "[T]"
+  def icon(): String = this match {
+    case TransportMode::BUS => "[B]"
+    case TransportMode::SUBWAY => "[S]"
+    case _ => "[T]"
   }
 }
 
@@ -56,14 +56,14 @@ enum LineStatus {
   NORMAL, DELAYED, SUSPENDED
 
 public:
-  def isOperating(): Boolean = select this {
-    case LineStatus::SUSPENDED: false
-    else:                       true
+  def isOperating(): Boolean = this match {
+    case LineStatus::SUSPENDED => false
+    case _ => true
   }
-  def tag(): String = select this {
-    case LineStatus::NORMAL:    "OK "
-    case LineStatus::DELAYED:   "DLY"
-    else:                       "SUS"
+  def tag(): String = this match {
+    case LineStatus::NORMAL => "OK "
+    case LineStatus::DELAYED => "DLY"
+    case _ => "SUS"
   }
 }
 

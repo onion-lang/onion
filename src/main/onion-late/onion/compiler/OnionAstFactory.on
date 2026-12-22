@@ -73,41 +73,41 @@ public:
 
   def createBinaryExpression(location: Location, operator: String, lhs: AST.Expression, rhs: AST.Expression): AST.Expression {
     if Objects::isNull(operator) { throw new IllegalArgumentException("Unknown binary operator: null") }
-    select operator {
-      case "+": return new AST.Addition(location, lhs, rhs)
-      case "-": return new AST.Subtraction(location, lhs, rhs)
-      case "*": return new AST.Multiplication(location, lhs, rhs)
-      case "/": return new AST.Division(location, lhs, rhs)
-      case "%": return new AST.Modulo(location, lhs, rhs)
-      case "==": return new AST.Equal(location, lhs, rhs)
-      case "!=": return new AST.NotEqual(location, lhs, rhs)
-      case "<": return new AST.LessThan(location, lhs, rhs)
-      case "<=": return new AST.LessOrEqual(location, lhs, rhs)
-      case ">": return new AST.GreaterThan(location, lhs, rhs)
-      case ">=": return new AST.GreaterOrEqual(location, lhs, rhs)
-      case "&&": return new AST.LogicalAnd(location, lhs, rhs)
-      case "||": return new AST.LogicalOr(location, lhs, rhs)
-      case "=": return new AST.Assignment(location, lhs, rhs)
-      case "+=": return new AST.AdditionAssignment(location, lhs, rhs)
-      case "-=": return new AST.SubtractionAssignment(location, lhs, rhs)
-      case "*=": return new AST.MultiplicationAssignment(location, lhs, rhs)
-      case "/=": return new AST.DivisionAssignment(location, lhs, rhs)
-      case "%=": return new AST.ModuloAssignment(location, lhs, rhs)
-      case ":?": return new AST.Elvis(location, lhs, rhs)
-      else: throw new IllegalArgumentException("Unknown binary operator: " + operator)
+    operator match {
+      case "+" => return new AST.Addition(location, lhs, rhs)
+      case "-" => return new AST.Subtraction(location, lhs, rhs)
+      case "*" => return new AST.Multiplication(location, lhs, rhs)
+      case "/" => return new AST.Division(location, lhs, rhs)
+      case "%" => return new AST.Modulo(location, lhs, rhs)
+      case "==" => return new AST.Equal(location, lhs, rhs)
+      case "!=" => return new AST.NotEqual(location, lhs, rhs)
+      case "<" => return new AST.LessThan(location, lhs, rhs)
+      case "<=" => return new AST.LessOrEqual(location, lhs, rhs)
+      case ">" => return new AST.GreaterThan(location, lhs, rhs)
+      case ">=" => return new AST.GreaterOrEqual(location, lhs, rhs)
+      case "&&" => return new AST.LogicalAnd(location, lhs, rhs)
+      case "||" => return new AST.LogicalOr(location, lhs, rhs)
+      case "=" => return new AST.Assignment(location, lhs, rhs)
+      case "+=" => return new AST.AdditionAssignment(location, lhs, rhs)
+      case "-=" => return new AST.SubtractionAssignment(location, lhs, rhs)
+      case "*=" => return new AST.MultiplicationAssignment(location, lhs, rhs)
+      case "/=" => return new AST.DivisionAssignment(location, lhs, rhs)
+      case "%=" => return new AST.ModuloAssignment(location, lhs, rhs)
+      case ":?" => return new AST.Elvis(location, lhs, rhs)
+      case _ => throw new IllegalArgumentException("Unknown binary operator: " + operator)
     }
   }
 
   def createUnaryExpression(location: Location, operator: String, operand: AST.Expression): AST.Expression {
     if Objects::isNull(operator) { throw new IllegalArgumentException("Unknown unary operator: null") }
-    select operator {
-      case "+": return new AST.Posit(location, operand)
-      case "-": return new AST.Negate(location, operand)
-      case "!": return new AST.Not(location, operand)
+    operator match {
+      case "+" => return new AST.Posit(location, operand)
+      case "-" => return new AST.Negate(location, operand)
+      case "!" => return new AST.Not(location, operand)
       // The parser tells prefix from postfix.
-      case "++": return new AST.PostIncrement(location, operand)
-      case "--": return new AST.PostDecrement(location, operand)
-      else: throw new IllegalArgumentException("Unknown unary operator: " + operator)
+      case "++" => return new AST.PostIncrement(location, operand)
+      case "--" => return new AST.PostDecrement(location, operand)
+      case _ => throw new IllegalArgumentException("Unknown unary operator: " + operator)
     }
   }
 

@@ -33,7 +33,7 @@ PRs on `evo/*` branches come from the evolution loop, not from this work.
 
 ## Gotchas met while porting
 
-- In Onion, `select`, `self`, `record`, `internal`, `protected`, `instance`, `and`, `or` and
+- In Onion, `match`, `self`, `record`, `internal`, `protected`, `instance`, `and`, `or` and
   `const` are reserved. Do not use them as method or variable names.
 - A new type in `onion.compiler.typing` must not share its name with an import alias in
   another late source. That breaks the bootstrap check ("preferring the classpath").

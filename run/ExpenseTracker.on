@@ -55,10 +55,10 @@ foreach (cat, items) in byCategory {
 IO::println("Priority breakdown:")
 foreach e: Expense in expenses {
   val p = priorityOf(e.amount())
-  select p {
-    case Priority::HIGH:   IO::println("  [HIGH]   " + e.description() + " #" + e.id())
-    case Priority::MEDIUM: IO::println("  [MEDIUM] " + e.description() + " #" + e.id())
-    else:                  IO::println("  [LOW]    " + e.description() + " #" + e.id())
+  p match {
+    case Priority::HIGH => IO::println("  [HIGH]   " + e.description() + " #" + e.id())
+    case Priority::MEDIUM => IO::println("  [MEDIUM] " + e.description() + " #" + e.id())
+    case _ => IO::println("  [LOW]    " + e.description() + " #" + e.id())
   }
 }
 

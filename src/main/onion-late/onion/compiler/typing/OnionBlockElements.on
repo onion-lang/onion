@@ -912,10 +912,10 @@ public:
     if node is AST.LocalVariableDeclaration { return lowerLocal(node as AST.LocalVariableDeclaration, context) }
     if node is AST.DestructuringDeclaration { return lowerDestructuring(node as AST.DestructuringDeclaration, context) }
     if node is AST.ReturnExpression { return lowerReturn(node as AST.ReturnExpression, context) }
-    if node is AST.SelectExpression {
-      // Statement position: branches need not unify (#297); the select keeps its BOTTOM type
+    if node is AST.MatchExpression {
+      // Statement position: branches need not unify (#297); the match keeps its BOTTOM type
       // when every branch terminates, so a definite return is still seen (E0067).
-      val e: TypedAST.Term? = host.typeSelectStatement(node as AST.SelectExpression, context)
+      val e: TypedAST.Term? = host.typeSelectStatement(node as AST.MatchExpression, context)
       if e == null { return host.nop(node.location()) }
       host.put(node, e as TypedAST.Term)
       return host.expressionStatement(node.location(), e as TypedAST.Term)

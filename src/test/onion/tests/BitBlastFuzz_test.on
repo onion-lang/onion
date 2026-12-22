@@ -15,24 +15,24 @@ class BitBlastFuzzSpec extends CompilerSuite {
   val W: Int = 4
   val M: Int = (1 << W) - 1
 
-  def binary(op: String, a: Int, b: Int): Int = select op {
-    case "+": a + b
-    case "-": a - b
-    case "*": a * b
-    case "&": a & b
-    case "|": a | b
-    else: a ^ b
+  def binary(op: String, a: Int, b: Int): Int = op match {
+    case "+" => a + b
+    case "-" => a - b
+    case "*" => a * b
+    case "&" => a & b
+    case "|" => a | b
+    case _ => a ^ b
   }
 
   def sgn(v: Int): Int = if v >= (1 << (W - 1)) { v - (1 << W) } else { v }
 
-  def eval(e: E, x: Int, y: Int): Int = select e {
-    case v is X: x
-    case v is Y: y
-    case K(v): v & M
-    case Bin(op, l, r): binary(op, eval(l, x, y), eval(r, x, y)) & M
-    case Un(op, s): (if op == "neg" { -eval(s, x, y) } else { ~eval(s, x, y) }) & M
-    case If(c, a, b, t, f): evalIf(c, eval(a, x, y), eval(b, x, y), eval(t, x, y), eval(f, x, y))
+  def eval(e: E, x: Int, y: Int): Int = e match {
+    case v: X => x
+    case v: Y => y
+    case K(v) => v & M
+    case Bin(op, l, r) => binary(op, eval(l, x, y), eval(r, x, y)) & M
+    case Un(op, s) => (if op == "neg" { -eval(s, x, y) } else { ~eval(s, x, y) }) & M
+    case If(c, a, b, t, f) => evalIf(c, eval(a, x, y), eval(b, x, y), eval(t, x, y), eval(f, x, y))
   }
 
   def evalIf(c: String, av: Int, bv: Int, t: Int, f: Int): Int {
@@ -40,22 +40,22 @@ class BitBlastFuzzSpec extends CompilerSuite {
     return if cond { t } else { f }
   }
 
-  def blast(bb: Circuit, e: E, x: Int[], y: Int[]): Int[] = select e {
-    case v is X: x
-    case v is Y: y
-    case K(v): bb.constant(W, v as Long)
-    case Bin(op, l, r): blastBinary(bb, op, blast(bb, l, x, y), blast(bb, r, x, y))
-    case Un(op, s): if op == "neg" { bb.neg(blast(bb, s, x, y)) } else { bb.bitNot(blast(bb, s, x, y)) }
-    case If(c, a, b, t, f): blastIf(bb, c, blast(bb, a, x, y), blast(bb, b, x, y), blast(bb, t, x, y), blast(bb, f, x, y))
+  def blast(bb: Circuit, e: E, x: Int[], y: Int[]): Int[] = e match {
+    case v: X => x
+    case v: Y => y
+    case K(v) => bb.constant(W, v as Long)
+    case Bin(op, l, r) => blastBinary(bb, op, blast(bb, l, x, y), blast(bb, r, x, y))
+    case Un(op, s) => if op == "neg" { bb.neg(blast(bb, s, x, y)) } else { bb.bitNot(blast(bb, s, x, y)) }
+    case If(c, a, b, t, f) => blastIf(bb, c, blast(bb, a, x, y), blast(bb, b, x, y), blast(bb, t, x, y), blast(bb, f, x, y))
   }
 
-  def blastBinary(bb: Circuit, op: String, a: Int[], b: Int[]): Int[] = select op {
-    case "+": bb.add(a, b)
-    case "-": bb.sub(a, b)
-    case "*": bb.mul(a, b)
-    case "&": bb.bitAnd(a, b)
-    case "|": bb.bitOr(a, b)
-    else: bb.bitXor(a, b)
+  def blastBinary(bb: Circuit, op: String, a: Int[], b: Int[]): Int[] = op match {
+    case "+" => bb.add(a, b)
+    case "-" => bb.sub(a, b)
+    case "*" => bb.mul(a, b)
+    case "&" => bb.bitAnd(a, b)
+    case "|" => bb.bitOr(a, b)
+    case _ => bb.bitXor(a, b)
   }
 
   def blastIf(bb: Circuit, c: String, av: Int[], bv: Int[], t: Int[], f: Int[]): Int[] {
@@ -65,18 +65,18 @@ class BitBlastFuzzSpec extends CompilerSuite {
 
   def gen(rnd: Random, depth: Int): E {
     if depth == 0 {
-      return select rnd.nextInt(3) {
-        case 0: new X()
-        case 1: new Y()
-        else: new K(rnd.nextInt(16))
+      return rnd.nextInt(3) match {
+        case 0 => new X()
+        case 1 => new Y()
+        case _ => new K(rnd.nextInt(16))
       }
     }
-    return select rnd.nextInt(8) {
-      case 0, 1, 2, 3:
+    return rnd.nextInt(8) match {
+      case 0 | 1 | 2 | 3 =>
         new Bin(["+", "-", "*", "&", "|", "^"][rnd.nextInt(6)], gen(rnd, depth - 1), gen(rnd, depth - 1))
-      case 4: new Un("neg", gen(rnd, depth - 1))
-      case 5: new Un("not", gen(rnd, depth - 1))
-      else: new If(["ult", "slt"][rnd.nextInt(2)], gen(rnd, depth - 1), gen(rnd, depth - 1), gen(rnd, depth - 1), gen(rnd, depth - 1))
+      case 4 => new Un("neg", gen(rnd, depth - 1))
+      case 5 => new Un("not", gen(rnd, depth - 1))
+      case _ => new If(["ult", "slt"][rnd.nextInt(2)], gen(rnd, depth - 1), gen(rnd, depth - 1), gen(rnd, depth - 1), gen(rnd, depth - 1))
     }
   }
 
@@ -102,15 +102,15 @@ public:
         val expected = reachable(e, target)
         val solver = bb.solve()
         val verdict = solver.run()
-        select verdict {
-          case SatSolver::SATISFIABLE:
+        verdict match {
+          case SatSolver::SATISFIABLE =>
             val model = solver.model()
             assert(expected, "claimed Sat: #{e} == #{target}")
             assert(eval(e, bb.valueOf(model, x) as Int, bb.valueOf(model, y) as Int) == target, "bad model for #{e} == #{target}")
-          case SatSolver::UNSATISFIABLE:
+          case SatSolver::UNSATISFIABLE =>
             assert(!expected, "claimed Unsat: #{e} == #{target}")
             assert(RupCheck::check(bb.numVars(), bb.allClauses(), solver.proof()), "proof does not replay: #{e} == #{target}")
-          else: fail("unexpected solver result #{verdict} for #{e} == #{target}")
+          case _ => fail("unexpected solver result #{verdict} for #{e} == #{target}")
         }
       }
     }
@@ -122,9 +122,9 @@ public:
       bb.assertTrue(-bb.eq(bb.add(x, y), bb.add(y, x)))
       val solver = bb.solve()
       val verdict = solver.run()
-      select verdict {
-        case SatSolver::UNSATISFIABLE: assert(RupCheck::check(bb.numVars(), bb.allClauses(), solver.proof()))
-        else: fail("expected Unsat, got #{verdict}")
+      verdict match {
+        case SatSolver::UNSATISFIABLE => assert(RupCheck::check(bb.numVars(), bb.allClauses(), solver.proof()))
+        case _ => fail("expected Unsat, got #{verdict}")
       }
     }
 
@@ -135,9 +135,9 @@ public:
       bb.assertTrue(bb.slt(n, bb.sub(n, bb.constant(32, 1L))))
       val solver = bb.solve()
       val verdict = solver.run()
-      select verdict {
-        case SatSolver::SATISFIABLE: assertEquals(bb.valueOf(solver.model(), n), 0x80000000L)
-        else: fail("expected Sat, got #{verdict}")
+      verdict match {
+        case SatSolver::SATISFIABLE => assertEquals(bb.valueOf(solver.model(), n), 0x80000000L)
+        case _ => fail("expected Sat, got #{verdict}")
       }
     }
   }

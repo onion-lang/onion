@@ -3,7 +3,7 @@
 //
 // Exercises: records, data-carrying and plain enums, classes with interfaces,
 // collection pipelines (map/filter/fold/reduce/groupBy/sortedBy/distinct/
-// partition/zip), select/pattern matching, nullable types, closures, string
+// partition/zip), match/pattern matching, nullable types, closures, string
 // interpolation, try/catch, while, foreach over ranges and maps, extensions.
 
 import { java.util.ArrayList }
@@ -40,10 +40,10 @@ public:
 record AlertDef(name: String, condition: Condition, threshold: Double) {
 public:
   def check(current: Double, previous: Double): Boolean =
-    select condition() {
-      case ABOVE: current > threshold()
-      case BELOW: current < threshold()
-      case SPIKE: Math::abs(current - previous) > threshold()
+    condition() match {
+      case ABOVE => current > threshold()
+      case BELOW => current < threshold()
+      case SPIKE => Math::abs(current - previous) > threshold()
     }
 }
 
@@ -106,13 +106,13 @@ public:
     }
     val n = pts.size
     val avg = if n > 0 { total / n } else { 0.0 }
-    val chosen = select agg {
-      case MIN:   mn
-      case MAX:   mx
-      case AVG:   avg
-      case SUM:   total
-      case COUNT: n as Double
-      case P95: {
+    val chosen = agg match {
+      case MIN => mn
+      case MAX => mx
+      case AVG => avg
+      case SUM => total
+      case COUNT => n as Double
+      case P95 => {
         val sorted = pts.sortedBy { p -> p.value() }
         val idx = n * 95 / 100
         val safeIdx = if idx >= n { n - 1 } else { idx }

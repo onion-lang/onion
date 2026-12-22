@@ -2,7 +2,7 @@
 //
 // Exercises: ADT enums (sealed hierarchy), records with shape doc=json,
 // records with law clauses, closures / collection pipelines (map/filter/fold),
-// extension methods on Int/Double/String, select / type-pattern matching,
+// extension methods on Int/Double/String, match / type-pattern matching,
 // |> pipeline operator, foreach (range + map), mutable state, try/catch,
 // nullable types, records with methods.
 //
@@ -154,18 +154,18 @@ def checkSeverity(series: MetricSeries, alert: Alert): Severity {
 }
 
 def severityLabel(sev: Severity): String {
-  return select sev {
-    case x is SevOk:   " OK   "
-    case x is SevWarn: " WARN "
-    case x is SevCrit: " CRIT "
+  return sev match {
+    case x: SevOk => " OK   "
+    case x: SevWarn => " WARN "
+    case x: SevCrit => " CRIT "
   }
 }
 
 def worstOf(a: Severity, b: Severity): Severity {
-  return select a {
-    case x is SevCrit: a
-    case x is SevWarn: select b { case y is SevCrit: b; else: a }
-    else: b
+  return a match {
+    case x: SevCrit => a
+    case x: SevWarn => b match { case y: SevCrit => b; case _ => a }
+    case _ => b
   }
 }
 

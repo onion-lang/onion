@@ -24,18 +24,18 @@ enum VersionReq {
   case Range(lo: Version, hi: Version)
 
   public:
-  def accepts(ver: Version): Boolean = select this {
-    case a is Any: true
-    case e is Exact: ver.compareTo(e.v()) == 0
-    case m is MinInclusive: ver.compareTo(m.v()) >= 0
-    case r is Range: ver.compareTo(r.lo()) >= 0 && ver.compareTo(r.hi()) < 0
+  def accepts(ver: Version): Boolean = this match {
+    case a: Any => true
+    case e: Exact => ver.compareTo(e.v()) == 0
+    case m: MinInclusive => ver.compareTo(m.v()) >= 0
+    case r: Range => ver.compareTo(r.lo()) >= 0 && ver.compareTo(r.hi()) < 0
   }
 
-  def show(): String = select this {
-    case a is Any: "*"
-    case e is Exact: "=" + e.v().show()
-    case m is MinInclusive: ">=" + m.v().show()
-    case r is Range: "#{r.lo().show()}..#{r.hi().show()}"
+  def show(): String = this match {
+    case a: Any => "*"
+    case e: Exact => "=" + e.v().show()
+    case m: MinInclusive => ">=" + m.v().show()
+    case r: Range => "#{r.lo().show()}..#{r.hi().show()}"
   }
 }
 
@@ -140,20 +140,20 @@ public:
 
 def printResult(label: String, result: ResolveResult): void {
   IO::println("\n=== " + label + " ===")
-  select result {
-    case r is Resolved: {
+  result match {
+    case r: Resolved => {
       IO::println("OK - install order:")
       foreach pkg: Package in r.order() {
         IO::println("  " + pkg.id())
       }
     }
-    case c is CycleDetected: {
+    case c: CycleDetected => {
       IO::println("CYCLE DETECTED: " + c.cycle())
     }
-    case m is Missing: {
+    case m: Missing => {
       IO::println("MISSING: " + m.name() + " " + m.req().show())
     }
-    case con is Conflict: {
+    case con: Conflict => {
       IO::println("CONFLICT: " + con.name() + " (" + con.a().show() + " vs " + con.b().show() + ")")
     }
   }

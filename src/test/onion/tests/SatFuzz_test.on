@@ -65,15 +65,15 @@ public:
         val expected = brute(n, cs)
         val solver = new SatSolver(n, cs, SatSolver::DefaultMaxConflicts)
         val verdict = solver.run()
-        select verdict {
-          case SatSolver::SATISFIABLE:
+        verdict match {
+          case SatSolver::SATISFIABLE =>
             val model = solver.model()
             assert(expected, "claimed Sat on an Unsat formula: #{shown(cs)}")
             assert(satisfies(cs, (lit) -> model[Math::abs(lit)] == (lit > 0)), "model does not satisfy: #{shown(cs)}")
-          case SatSolver::UNSATISFIABLE:
+          case SatSolver::UNSATISFIABLE =>
             assert(!expected, "claimed Unsat on a Sat formula: #{shown(cs)}")
             assert(RupCheck::check(n, cs, solver.proof()), "proof does not replay: #{shown(cs)}")
-          else: fail("unexpected solver result #{verdict} for #{shown(cs)}")
+          case _ => fail("unexpected solver result #{verdict} for #{shown(cs)}")
         }
       }
     }
@@ -93,9 +93,9 @@ public:
       }
       val solver = new SatSolver(12, cs, SatSolver::DefaultMaxConflicts)
       val verdict = solver.run()
-      select verdict {
-        case SatSolver::UNSATISFIABLE: assert(RupCheck::check(12, cs, solver.proof()))
-        else: fail("expected Unsat, got #{verdict}")
+      verdict match {
+        case SatSolver::UNSATISFIABLE => assert(RupCheck::check(12, cs, solver.proof()))
+        case _ => fail("expected Unsat, got #{verdict}")
       }
     }
   }

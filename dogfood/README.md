@@ -7,7 +7,7 @@ workaround, becomes a `kind:friction` or `kind:bug` issue labelled `source:dogfo
 
 | Project | Task | Exercises |
 |---|---|---|
-| `meeting-summary` | Meeting notes to a typed summary through Claude | `onion-llm`, json shapes with lists and nested records, `LlmError` select, `tool` + `requires` |
+| `meeting-summary` | Meeting notes to a typed summary through Claude | `onion-llm`, json shapes with lists and nested records, `LlmError` match, `tool` + `requires` |
 | `gh-digest` | A day of a repository's PRs and issues as Markdown, posted to Slack | `Http::request`, json shapes over a real API's response, `Result`, `tool` with `clock`/`env`/`net` |
 | `sdk-probe` | The Anthropic Java SDK called directly | Interop with a large Kotlin-built SDK: builders, overloads, `Optional`, a caught SDK exception |
 | `xlsx-report` | A sales spreadsheet to a slide deck of regional totals | Apache POI through plain interop, try-with-resources, `groupBy`/`sumBy`, auto-CLI flags |

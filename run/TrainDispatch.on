@@ -1,6 +1,6 @@
 // TrainDispatch.on — Railway dispatch simulation exercising records,
 // data-carrying enums, ADT enums, classes, interfaces, collection
-// pipelines, select/pattern-match, nullable, closures, string interpolation,
+// pipelines, match/pattern-match, nullable, closures, string interpolation,
 // try/catch, recursion, while, and foreach.
 
 // ── Records ──────────────────────────────────────────────────────────────────
@@ -69,10 +69,10 @@ public:
   def book(passenger: String, cls: TicketClass): Booking {
     val seat = nextSeat
     nextSeat = nextSeat + 1
-    val clsName = select cls {
-      case TicketClass::ECONOMY:  "ECO"
-      case TicketClass::BUSINESS: "BIZ"
-      case TicketClass::FIRST:    "FST"
+    val clsName = cls match {
+      case TicketClass::ECONOMY => "ECO"
+      case TicketClass::BUSINESS => "BIZ"
+      case TicketClass::FIRST => "FST"
     }
     val b = new Booking(bookings.size + 1, passenger, seat, clsName)
     bookings.add(b)
@@ -89,10 +89,10 @@ public:
 
   def eta(): String {
     val base = route.baseMin()
-    val total = select status {
-      case s is OnTime:    base
-      case s is Delayed:   base + s.minutes()
-      case s is Cancelled: 0 - 1
+    val total = status match {
+      case s: OnTime => base
+      case s: Delayed => base + s.minutes()
+      case s: Cancelled => 0 - 1
     }
     if total < 0 { return "N/A" }
     val h = total / 60
@@ -100,21 +100,21 @@ public:
     return "#{h}h #{m}m"
   }
 
-  def statusText(): String = select status {
-    case s is OnTime:    "ON TIME"
-    case s is Delayed:   "DELAYED +#{s.minutes()}min"
-    case s is Cancelled: "CANCELLED (#{s.reason()})"
+  def statusText(): String = status match {
+    case s: OnTime => "ON TIME"
+    case s: Delayed => "DELAYED +#{s.minutes()}min"
+    case s: Cancelled => "CANCELLED (#{s.reason()})"
   }
 
   def revenue(): Int {
     return bookings.fold(0) { acc, b ->
       val bk = b as Booking
       val base = route.distKm() * 10
-      val mult = select bk.cls() {
-        case "ECO": 1
-        case "BIZ": 2
-        case "FST": 3
-        else: 1
+      val mult = bk.cls() match {
+        case "ECO" => 1
+        case "BIZ" => 2
+        case "FST" => 3
+        case _ => 1
       }
       (acc as Int) + base * mult
     }
@@ -153,10 +153,10 @@ public:
   def delayedTrains(): List[Object] {
     return trains.filter { t ->
       val train = t as Train
-      select train.status {
-        case s is Delayed:   true
-        case s is OnTime:    false
-        case s is Cancelled: false
+      train.status match {
+        case s: Delayed => true
+        case s: OnTime => false
+        case s: Cancelled => false
       }
     }
   }
@@ -164,9 +164,9 @@ public:
   def cancelledTrains(): List[Object] {
     return trains.filter { t ->
       val train = t as Train
-      select train.status {
-        case s is Cancelled: true
-        else: false
+      train.status match {
+        case s: Cancelled => true
+        case _ => false
       }
     }
   }
@@ -177,17 +177,17 @@ public:
 
   def onTimeCount(): Int {
     return trains.filter { t ->
-      select (t as Train).status { case s is OnTime: true; else: false }
+      (t as Train).status match { case s: OnTime => true; case _ => false }
     }.size
   }
 
   def reportByStatus(): void {
     val groups = trains.groupBy { t ->
       val train = t as Train
-      select train.status {
-        case s is OnTime:    "On Time"
-        case s is Delayed:   "Delayed"
-        case s is Cancelled: "Cancelled"
+      train.status match {
+        case s: OnTime => "On Time"
+        case s: Delayed => "Delayed"
+        case s: Cancelled => "Cancelled"
       }
     }
     println("-- Status Groups ------------------------------------------")
@@ -340,7 +340,7 @@ println("  Departure cities: #{allOrigins.toString()}")
 
 // ── Partition: on-time vs not ─────────────────────────────────────────────────
 val parts = trainList.partition { t ->
-  select (t as Train).status { case s is OnTime: true; else: false }
+  (t as Train).status match { case s: OnTime => true; case _ => false }
 }
 val onTimePart = parts[0] as List[Object]
 val othersPart = parts[1] as List[Object]

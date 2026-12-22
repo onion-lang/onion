@@ -153,7 +153,7 @@ private:
      *
      * A nullable component (`Int?`, ...) cannot read its value off `groups`: that list
      * comes from `Regex::matchGroups`, which substitutes the non-null "" for an unmatched
-     * group. That is right for the non-nullable `case re"..." (a, b):` bindings it was
+     * group. That is right for the non-nullable `case re"..." (a, b) =>` bindings it was
      * built for, and wrong for a component that should read "absent" as null.
      * `Regex::captureGroup` re-runs the same (cached) anchored match without it.
      */

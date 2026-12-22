@@ -1,6 +1,6 @@
 // SmartHome.on — smart home controller simulation
 // Exercises: ADT enum, records with methods, extension methods,
-// collection pipelines, select pattern matching, maps, string interpolation.
+// collection pipelines, pattern matching, maps, string interpolation.
 
 import {
   java.util.*
@@ -18,23 +18,23 @@ enum DeviceKind {
 
 record Device(id: String, name: String, room: String, kind: DeviceKind, powerWatts: Double) {
 public:
-  def isOn(): Boolean = select kind() {
-    case l is Light: l.brightness() > 0
-    case t is Thermostat: true
-    case c is SecurityCamera: true
-    case lk is SmartLock: true
-    else: false
+  def isOn(): Boolean = kind() match {
+    case l: Light => l.brightness() > 0
+    case t: Thermostat => true
+    case c: SecurityCamera => true
+    case lk: SmartLock => true
+    case _ => false
   }
-  def statusLine(): String = select kind() {
-    case l is Light:
+  def statusLine(): String = kind() match {
+    case l: Light =>
       "#{name()} [#{room()}] brightness=#{l.brightness()} colorTemp=#{l.colorTemp()}K"
-    case t is Thermostat:
+    case t: Thermostat =>
       "#{name()} [#{room()}] target=#{t.targetTemp()}C mode=#{t.mode()}"
-    case c is SecurityCamera:
+    case c: SecurityCamera =>
       "#{name()} [#{room()}] recording=#{c.recording()} sens=#{c.sensitivity()}"
-    case lk is SmartLock:
+    case lk: SmartLock =>
       "#{name()} [#{room()}] locked=#{lk.locked()}"
-    else: "#{name()} [#{room()}] unknown"
+    case _ => "#{name()} [#{room()}] unknown"
   }
 }
 

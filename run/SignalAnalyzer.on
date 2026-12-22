@@ -4,7 +4,7 @@
 // plain enum (WindowFunction) with methods; ADT case-enum (SignalShape);
 // extension methods on Double; class SignalAnalyzer with typed mutable state;
 // collection pipelines (map/filter/sortedBy/find/fold/reduce/zip/distinct);
-// select pattern matching; foreach with ranges; string interpolation;
+// pattern matching; foreach with ranges; string interpolation;
 // try/catch; nullable types; recursion (DFT); while/foreach loops.
 //
 // Run: onion run/SignalAnalyzer.on
@@ -33,22 +33,22 @@ extension Int {
 enum WindowFunction {
   Rectangular, Hann, Hamming, Blackman
 public:
-  def label(): String = select this {
-    case WindowFunction::Rectangular: "Rectangular"
-    case WindowFunction::Hann:        "Hann"
-    case WindowFunction::Hamming:     "Hamming"
-    case WindowFunction::Blackman:    "Blackman"
-    else: "?"
+  def label(): String = this match {
+    case WindowFunction::Rectangular => "Rectangular"
+    case WindowFunction::Hann => "Hann"
+    case WindowFunction::Hamming => "Hamming"
+    case WindowFunction::Blackman => "Blackman"
+    case _ => "?"
   }
   def coeff(n: Int, N: Int): Double {
     val pi: Double = Math::PI
     val t: Double = 2.0 * pi * n.asDouble() / N.asDouble()
-    select this {
-      case WindowFunction::Rectangular: return 1.0
-      case WindowFunction::Hann:        return 0.5 * (1.0 - Math::cos(t))
-      case WindowFunction::Hamming:     return 0.54 - 0.46 * Math::cos(t)
-      case WindowFunction::Blackman:    return 0.42 - 0.5 * Math::cos(t) + 0.08 * Math::cos(2.0 * t)
-      else: return 1.0
+    this match {
+      case WindowFunction::Rectangular => return 1.0
+      case WindowFunction::Hann => return 0.5 * (1.0 - Math::cos(t))
+      case WindowFunction::Hamming => return 0.54 - 0.46 * Math::cos(t)
+      case WindowFunction::Blackman => return 0.42 - 0.5 * Math::cos(t) + 0.08 * Math::cos(2.0 * t)
+      case _ => return 1.0
     }
   }
 }
@@ -101,17 +101,17 @@ public:
     foreach n: Int in 0..<numSamples {
       var v: Double = 0.0
       foreach shape: SignalShape in shapes {
-        select shape {
-          case s is SineWave:
+        shape match {
+          case s: SineWave =>
             val phase: Double = 2.0 * Math::PI * s.freq() * n.asDouble() / sampleRate
             v = v + s.amplitude() * Math::sin(phase)
-          case s is SquareWave:
+          case s: SquareWave =>
             val phase: Double = 2.0 * Math::PI * s.freq() * n.asDouble() / sampleRate
             v = v + s.amplitude() * (if Math::sin(phase) >= 0.0 { 1.0 } else { -1.0 })
-          case s is SawtoothWave:
+          case s: SawtoothWave =>
             val norm: Double = (s.freq() * n.asDouble() / sampleRate) % 1.0
             v = v + s.amplitude() * (2.0 * norm - 1.0)
-          case s is DCOffset:
+          case s: DCOffset =>
             v = v + s.level()
         }
       }

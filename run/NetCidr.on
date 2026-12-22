@@ -96,14 +96,14 @@ enum AddressClass {
   case Multicast
   case Public
   public:
-    def label(): String = select this {
-      case x is Loopback:   "Loopback"
-      case x is LinkLocal:  "Link-local"
-      case x is Private10:  "Private (10.x)"
-      case x is Private172: "Private (172.16-31.x)"
-      case x is Private192: "Private (192.168.x)"
-      case x is Multicast:  "Multicast"
-      case x is Public:     "Public"
+    def label(): String = this match {
+      case x: Loopback => "Loopback"
+      case x: LinkLocal => "Link-local"
+      case x: Private10 => "Private (10.x)"
+      case x: Private172 => "Private (172.16-31.x)"
+      case x: Private192 => "Private (192.168.x)"
+      case x: Multicast => "Multicast"
+      case x: Public => "Public"
     }
 }
 

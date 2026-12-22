@@ -96,11 +96,11 @@ public:
       val local: TemporalQuery[LocalDateTime] = t -> LocalDateTime::from(t)
       val date: TemporalQuery[LocalDate] = t -> LocalDate::from(t)
       val parsed = formatter.parseBest(dateTime, zoned, offset, local, date)
-      select parsed {
-      case z is ZonedDateTime: return z.toInstant().toEpochMilli()
-      case o is OffsetDateTime: return o.toInstant().toEpochMilli()
-      case l is LocalDateTime: return toMillis(l)
-      else:
+      parsed match {
+      case z: ZonedDateTime => return z.toInstant().toEpochMilli()
+      case o: OffsetDateTime => return o.toInstant().toEpochMilli()
+      case l: LocalDateTime => return toMillis(l)
+      case _ =>
       }
       // Date only: midnight at the offset or zone written in the text, else local.
       val fields = formatter.parse(dateTime)

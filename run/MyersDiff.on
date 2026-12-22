@@ -2,7 +2,7 @@
 // Exercises: ADT enums (DiffOp), records (Hunk, DiffStats), classes
 //            (DiffEngine), flat-2D Int[] DP table, collection pipelines
 //            (filter/map/fold/sortedBy), foreach ranges, closures,
-//            select type patterns, nullable types, string interpolation.
+//            match type patterns, nullable types, string interpolation.
 
 // ── DiffOp ────────────────────────────────────────────────────────────────────
 
@@ -11,17 +11,17 @@ enum DiffOp {
   case Ins(line: String)
   case Del(line: String)
 public:
-  def sign(): String = select this {
-    case k is Keep: " "
-    case i is Ins:  "+"
-    case d is Del:  "-"
+  def sign(): String = this match {
+    case k: Keep => " "
+    case i: Ins => "+"
+    case d: Del => "-"
   }
-  def content(): String = select this {
-    case k is Keep: k.line()
-    case i is Ins:  i.line()
-    case d is Del:  d.line()
+  def content(): String = this match {
+    case k: Keep => k.line()
+    case i: Ins => i.line()
+    case d: Del => d.line()
   }
-  def isChange(): Boolean = select this { case k is Keep: false; else: true }
+  def isChange(): Boolean = this match { case k: Keep => false; case _ => true }
 }
 
 // ── Hunk ──────────────────────────────────────────────────────────────────────
@@ -97,10 +97,10 @@ public:
   static def stats(ops: List[DiffOp]): DiffStats {
     var added: Int = 0; var removed: Int = 0; var unchanged: Int = 0
     foreach op: DiffOp in ops {
-      select op {
-        case k is Keep: unchanged = unchanged + 1
-        case i is Ins:  added = added + 1
-        case d is Del:  removed = removed + 1
+      op match {
+        case k: Keep => unchanged = unchanged + 1
+        case i: Ins => added = added + 1
+        case d: Del => removed = removed + 1
       }
     }
     return new DiffStats(added, removed, unchanged)
@@ -154,10 +154,10 @@ public:
       // Advance line counters to spanStart.
       while opPos < spanStart {
         val op: DiffOp = ops[opPos]
-        select op {
-          case k is Keep: oldLine = oldLine + 1; newLine = newLine + 1
-          case d is Del:  oldLine = oldLine + 1
-          case i is Ins:  newLine = newLine + 1
+        op match {
+          case k: Keep => oldLine = oldLine + 1; newLine = newLine + 1
+          case d: Del => oldLine = oldLine + 1
+          case i: Ins => newLine = newLine + 1
         }
         opPos = opPos + 1
       }
@@ -168,10 +168,10 @@ public:
       foreach hi: Int in spanStart..spanEnd {
         val op: DiffOp = ops[hi]
         hops.add(op)
-        select op {
-          case k is Keep: oldLen = oldLen + 1; newLen = newLen + 1
-          case d is Del:  oldLen = oldLen + 1
-          case i is Ins:  newLen = newLen + 1
+        op match {
+          case k: Keep => oldLen = oldLen + 1; newLen = newLen + 1
+          case d: Del => oldLen = oldLen + 1
+          case i: Ins => newLen = newLen + 1
         }
       }
       opPos = spanEnd + 1
@@ -288,10 +288,10 @@ def wordDiff(a: String, b: String): String {
   val ops: List[DiffOp] = DiffEngine::diff(aw, bw)
   var result: String = ""
   foreach op: DiffOp in ops {
-    select op {
-      case k is Keep: result = result + k.line() + " "
-      case i is Ins:  result = result + "[+#{i.line()}] "
-      case d is Del:  result = result + "[-#{d.line()}] "
+    op match {
+      case k: Keep => result = result + k.line() + " "
+      case i: Ins => result = result + "[+#{i.line()}] "
+      case d: Del => result = result + "[-#{d.line()}] "
     }
   }
   return result.trim()

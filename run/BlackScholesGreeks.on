@@ -10,7 +10,7 @@
 // two implementations (BlackScholes + MonteCarlo); generics in collection
 // pipelines (map/fold/sortedBy on List[Double] and List[Greeks]); closures;
 // foreach over a List[Double]; string interpolation; while loops;
-// select / pattern matching on a sealed hierarchy.
+// match / pattern matching on a sealed hierarchy.
 //
 //   onion run/BlackScholesGreeks.on
 
@@ -71,7 +71,7 @@ enum OptionKind {
   case CallOpt
   case PutOpt
 public:
-  def label(): String = select this { case c is CallOpt: "Call"; case p is PutOpt: "Put" }
+  def label(): String = this match { case c: CallOpt => "Call"; case p: PutOpt => "Put" }
 }
 
 // ─── Option contract ──────────────────────────────────────────────────────────
@@ -151,9 +151,9 @@ public:
     val d1v:  Double = d1(c)
     val d2v:  Double = d2(c)
     val disc: Double = Math::exp(0.0 - c.rate() * c.tenor())
-    return select c.kind() {
-      case k is CallOpt: c.spot() * normCdf(d1v) - c.strike() * disc * normCdf(d2v)
-      case k is PutOpt:  c.strike() * disc * normCdf(0.0 - d2v) - c.spot() * normCdf(0.0 - d1v)
+    return c.kind() match {
+      case k: CallOpt => c.spot() * normCdf(d1v) - c.strike() * disc * normCdf(d2v)
+      case k: PutOpt => c.strike() * disc * normCdf(0.0 - d2v) - c.spot() * normCdf(0.0 - d1v)
     }
   }
 
@@ -167,7 +167,7 @@ public:
     val vega:  Double = c.spot() * normPdf(d1v) * sqrtT
     val p:     Double = price(c)
 
-    val isCall: Boolean = select c.kind() { case k is CallOpt: true; case k is PutOpt: false }
+    val isCall: Boolean = c.kind() match { case k: CallOpt => true; case k: PutOpt => false }
     val signN:  Double  = if isCall { 1.0 } else { 0.0 - 1.0 }
     val nd2:    Double  = normCdf(if isCall { d2v } else { 0.0 - d2v })
 
@@ -216,9 +216,9 @@ public:
     while i < paths {
       val z:      Double = nextNormal()
       val st:     Double = c.spot() * Math::exp(logFwd + volSqrtT * z)
-      val payoff: Double = select c.kind() {
-        case k is CallOpt: (st - c.strike()).maxWith(0.0)
-        case k is PutOpt:  (c.strike() - st).maxWith(0.0)
+      val payoff: Double = c.kind() match {
+        case k: CallOpt => (st - c.strike()).maxWith(0.0)
+        case k: PutOpt => (c.strike() - st).maxWith(0.0)
       }
       total = total + payoff
       i++

@@ -20,7 +20,7 @@ final class Regex {
 
 public:
   /**
-   * Anchored pattern match used by the `case re"..."` select pattern:
+   * Anchored pattern match used by the `case re"..."` match pattern:
    * if the WHOLE input matches, returns the capture groups (index 0 is
    * group 1); otherwise returns null. A group that did not participate in
    * the match yields "".
@@ -42,7 +42,7 @@ public:
    * match fails and when the group did not participate in it. Used by
    * `record ... from re"..."` synthesis to give a nullable (`T?`) component a
    * real null for an unmatched optional group, rather than the non-null sentinel
-   * `matchGroups` uses for the (non-nullable) `case re"..." (a, b):` bindings.
+   * `matchGroups` uses for the (non-nullable) `case re"..." (a, b) =>` bindings.
    */
   static def captureGroup(input: String?, pattern: String?, group: Int): String? {
     if input == null || pattern == null { return null }

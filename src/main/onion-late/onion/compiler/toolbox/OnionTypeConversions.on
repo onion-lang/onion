@@ -25,17 +25,17 @@ final class OnionTypeConversions {
 
   /** A primitive class (`int`, `void`, ...) as its basic type. */
   static def primitive(name: String): TypedAST.Type {
-    select name {
-      case "byte": return TypedAST.BasicType::BYTE
-      case "short": return TypedAST.BasicType::SHORT
-      case "char": return TypedAST.BasicType::CHAR
-      case "int": return TypedAST.BasicType::INT
-      case "long": return TypedAST.BasicType::LONG
-      case "float": return TypedAST.BasicType::FLOAT
-      case "double": return TypedAST.BasicType::DOUBLE
-      case "boolean": return TypedAST.BasicType::BOOLEAN
-      case "void": return TypedAST.BasicType::VOID
-      else: return absent()
+    name match {
+      case "byte" => return TypedAST.BasicType::BYTE
+      case "short" => return TypedAST.BasicType::SHORT
+      case "char" => return TypedAST.BasicType::CHAR
+      case "int" => return TypedAST.BasicType::INT
+      case "long" => return TypedAST.BasicType::LONG
+      case "float" => return TypedAST.BasicType::FLOAT
+      case "double" => return TypedAST.BasicType::DOUBLE
+      case "boolean" => return TypedAST.BasicType::BOOLEAN
+      case "void" => return TypedAST.BasicType::VOID
+      case _ => return absent()
     }
   }
 

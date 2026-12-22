@@ -1,5 +1,5 @@
 // Regression coverage for `try`/`catch` used in less-common expression
-// positions: a `select` scrutinee, a `select` case guard, a `while`
+// positions: a `match` scrutinee, a `match` case guard, a `while`
 // condition, a `foreach` iterable, a record constructor argument, an
 // `is`/`as` target, a compound-assignment right-hand side, a string
 // interpolation segment, and a closure that reassigns a loop-scoped
@@ -16,18 +16,18 @@ public:
   static def main(args: String[]): Int {
     var total: Int = 0
 
-    // try/catch as a select expression's scrutinee
-    val sel: Int = select try { 1 } catch e: Exception { 2 } {
-      case 1: 10
-      else: 20
+    // try/catch as a match expression's scrutinee
+    val sel: Int = (try { 1 } catch e: Exception { 2 }) match {
+      case 1 => 10
+      case _ => 20
     }
     total = total + sel
 
-    // try/catch inside a select case guard
+    // try/catch inside a match case guard
     val n: Int = 1
-    select n {
-      case x when (try { x } catch e: Exception { 0 }) > 0: total = total + 100
-      else: total = total - 1
+    n match {
+      case x if (try { x } catch e: Exception { 0 }) > 0 => total = total + 100
+      case _ => total = total - 1
     }
 
     // try/catch as the foreach iterable expression

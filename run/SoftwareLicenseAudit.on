@@ -1,7 +1,7 @@
 // SoftwareLicenseAudit.on — dependency license compliance checker
 // Exercises: records with methods, data-carrying enums, ADT enum, classes,
 // collection pipelines (map/filter/fold/groupBy/sortedBy/distinct/find/
-// partition), select/pattern matching, nullable, closures, string
+// partition), match/pattern matching, nullable, closures, string
 // interpolation, foreach (ranges and maps), extension methods, while loops.
 
 // ─── Enums ────────────────────────────────────────────────────────────────────
@@ -78,14 +78,14 @@ enum AuditResult {
   case Clean(count: Int)
   case HasIssues(warnings: List[Issue], errors: List[Issue])
 public:
-  def ok(): Boolean = select this {
-    case c is Clean:     true
-    case i is HasIssues: i.errors().size == 0
+  def ok(): Boolean = this match {
+    case c: Clean => true
+    case i: HasIssues => i.errors().size == 0
   }
-  def summary(): String = select this {
-    case c is Clean:
+  def summary(): String = this match {
+    case c: Clean =>
       "✓ Clean — #{c.count()} dependencies audited, no issues"
-    case i is HasIssues:
+    case i: HasIssues =>
       "⚠ Issues — #{i.warnings().size} warning(s), #{i.errors().size} error(s)"
   }
 }
@@ -227,8 +227,8 @@ def printReport(checker: LicenseChecker, projectName: String): void {
   IO::println("Overall: " + result.summary())
   IO::println(sep())
 
-  select result {
-    case i is HasIssues: {
+  result match {
+    case i: HasIssues => {
       if i.errors().size > 0 {
         IO::println("Errors:")
         foreach issue: Issue in i.errors() { IO::println("  " + issue.format()) }
@@ -239,7 +239,7 @@ def printReport(checker: LicenseChecker, projectName: String): void {
       }
       IO::println(sep())
     }
-    case c is Clean: {}
+    case c: Clean => {}
   }
 
   IO::println("License Family Distribution (#{checker.totalCount()} total):")

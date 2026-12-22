@@ -2,7 +2,7 @@
 // Exercises: ADT enums (InterventionType with data), records (Compartment,
 // Scenario, DayResult, Summary), extension Double (clamp/pct/fmt), collection
 // pipelines (map/filter/fold/sortedBy/groupBy/find/partition/any/count),
-// foreach over Int ranges and Map (k,v) entries, select/type-pattern
+// foreach over Int ranges and Map (k,v) entries, match/type-pattern
 // exhaustiveness, nullable (peak day), closures, string interpolation,
 // try/catch, while loops, |> pipeline, extension Int.
 
@@ -44,30 +44,30 @@ enum InterventionType {
   case MassVaccination(dailyRate: Double, efficacy: Double)
   case Combined(distancing: Double, vaccinationRate: Double)
 public:
-  def label(): String = select this {
-    case i is NoIntervention:   "No Intervention"
-    case i is SocialDistancing: "Social Distancing (#{(i.reduction() * 100.0) as Int}% contact↓)"
-    case i is Lockdown:         "Lockdown (#{(i.reduction() * 100.0) as Int}% contact↓, #{(i.complianceRate() * 100.0) as Int}% compliance)"
-    case i is MassVaccination:  "Mass Vaccination (#{(i.dailyRate() * 100000.0) as Int}/100k/day, #{(i.efficacy() * 100.0) as Int}% eff.)"
-    case i is Combined:         "Combined (distancing #{(i.distancing() * 100.0) as Int}%, vax #{(i.vaccinationRate() * 100000.0) as Int}/100k)"
+  def label(): String = this match {
+    case i: NoIntervention => "No Intervention"
+    case i: SocialDistancing => "Social Distancing (#{(i.reduction() * 100.0) as Int}% contact↓)"
+    case i: Lockdown => "Lockdown (#{(i.reduction() * 100.0) as Int}% contact↓, #{(i.complianceRate() * 100.0) as Int}% compliance)"
+    case i: MassVaccination => "Mass Vaccination (#{(i.dailyRate() * 100000.0) as Int}/100k/day, #{(i.efficacy() * 100.0) as Int}% eff.)"
+    case i: Combined => "Combined (distancing #{(i.distancing() * 100.0) as Int}%, vax #{(i.vaccinationRate() * 100000.0) as Int}/100k)"
   }
 
   // Effective contact reduction factor (0 = no transmission, 1 = unchanged)
-  def transmissionFactor(): Double = select this {
-    case i is NoIntervention:   1.0
-    case i is SocialDistancing: 1.0 - i.reduction()
-    case i is Lockdown:         1.0 - i.reduction() * i.complianceRate()
-    case i is MassVaccination:  1.0
-    case i is Combined:         1.0 - i.distancing()
+  def transmissionFactor(): Double = this match {
+    case i: NoIntervention => 1.0
+    case i: SocialDistancing => 1.0 - i.reduction()
+    case i: Lockdown => 1.0 - i.reduction() * i.complianceRate()
+    case i: MassVaccination => 1.0
+    case i: Combined => 1.0 - i.distancing()
   }
 
   // Daily proportion of susceptibles vaccinated (0 if no vaccination)
-  def dailyVaxRate(): Double = select this {
-    case i is NoIntervention:   0.0
-    case i is SocialDistancing: 0.0
-    case i is Lockdown:         0.0
-    case i is MassVaccination:  i.dailyRate() * i.efficacy()
-    case i is Combined:         i.vaccinationRate() * 0.85
+  def dailyVaxRate(): Double = this match {
+    case i: NoIntervention => 0.0
+    case i: SocialDistancing => 0.0
+    case i: Lockdown => 0.0
+    case i: MassVaccination => i.dailyRate() * i.efficacy()
+    case i: Combined => i.vaccinationRate() * 0.85
   }
 }
 

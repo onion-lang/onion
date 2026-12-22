@@ -1,6 +1,6 @@
 // MiniTypeChecker.on — A bidirectional type checker for a tiny lambda calculus.
 // Exercises: recursive ADT enums; records; classes with HashMap; collection
-// pipelines (map/filter/fold/reduce/find/groupBy/partition); select + type-
+// pipelines (map/filter/fold/reduce/find/groupBy/partition); match + type-
 // pattern matching; nullable types and null checks; closures; string
 // interpolation; try/catch; recursion; foreach over ranges and map (k,v);
 // while loops; extension methods on Int and String.
@@ -38,22 +38,22 @@ enum Ty {
   case TStr
   case TFun(fromTy: Ty, toTy: Ty)
 public:
-  def show(): String = select this {
-    case x is TInt:  "Int"
-    case x is TBool: "Bool"
-    case x is TStr:  "Str"
-    case f is TFun:  "(#{f.fromTy().show()} -> #{f.toTy().show()})"
+  def show(): String = this match {
+    case x: TInt => "Int"
+    case x: TBool => "Bool"
+    case x: TStr => "Str"
+    case f: TFun => "(#{f.fromTy().show()} -> #{f.toTy().show()})"
   }
-  def tyEq(other: Ty): Boolean = select this {
-    case x is TInt:  other is TInt
-    case x is TBool: other is TBool
-    case x is TStr:  other is TStr
-    case f is TFun:
-      select other {
-        case g is TFun: f.fromTy().tyEq(g.fromTy()) && f.toTy().tyEq(g.toTy())
-        else:           false
+  def tyEq(other: Ty): Boolean = this match {
+    case x: TInt => other is TInt
+    case x: TBool => other is TBool
+    case x: TStr => other is TStr
+    case f: TFun =>
+      other match {
+        case g: TFun => f.fromTy().tyEq(g.fromTy()) && f.toTy().tyEq(g.toTy())
+        case _ => false
       }
-    else: false
+    case _ => false
   }
 }
 
@@ -73,19 +73,19 @@ enum Expr {
   case LetE(bindName: String, value: Expr, body: Expr)
   case Concat(left: Expr, right: Expr)
 public:
-  def show(): String = select this {
-    case n is Lit:    "" + n.value()
-    case b is BoolLit: if b.flag() { "true" } else { "false" }
-    case s is StrLit:  "\"#{s.text()}\""
-    case v is Var:     v.varName()
-    case l is Lam:     "(fun #{l.param()}: #{l.paramTy().show()} => #{l.body().show()})"
-    case a is App:     "(#{a.func().show()} #{a.arg().show()})"
-    case a is AddE:    "(#{a.left().show()} + #{a.right().show()})"
-    case m is MulE:    "(#{m.left().show()} * #{m.right().show()})"
-    case e is EqE:     "(#{e.left().show()} == #{e.right().show()})"
-    case i is IfE:     "(if #{i.cond().show()} then #{i.thenE().show()} else #{i.elseE().show()})"
-    case l is LetE:    "(let #{l.bindName()} = #{l.value().show()} in #{l.body().show()})"
-    case c is Concat:  "(#{c.left().show()} ++ #{c.right().show()})"
+  def show(): String = this match {
+    case n: Lit => "" + n.value()
+    case b: BoolLit => if b.flag() { "true" } else { "false" }
+    case s: StrLit => "\"#{s.text()}\""
+    case v: Var => v.varName()
+    case l: Lam => "(fun #{l.param()}: #{l.paramTy().show()} => #{l.body().show()})"
+    case a: App => "(#{a.func().show()} #{a.arg().show()})"
+    case a: AddE => "(#{a.left().show()} + #{a.right().show()})"
+    case m: MulE => "(#{m.left().show()} * #{m.right().show()})"
+    case e: EqE => "(#{e.left().show()} == #{e.right().show()})"
+    case i: IfE => "(if #{i.cond().show()} then #{i.thenE().show()} else #{i.elseE().show()})"
+    case l: LetE => "(let #{l.bindName()} = #{l.value().show()} in #{l.body().show()})"
+    case c: Concat => "(#{c.left().show()} ++ #{c.right().show()})"
   }
 }
 
@@ -130,42 +130,42 @@ public:
   }
 
   def check(expr: Expr, env: TypeEnv): Ty? {
-    select expr {
-      case n is Lit:     { return new TInt() }
-      case b is BoolLit: { return new TBool() }
-      case s is StrLit:  { return new TStr() }
+    expr match {
+      case n: Lit => { return new TInt() }
+      case b: BoolLit => { return new TBool() }
+      case s: StrLit => { return new TStr() }
 
-      case v is Var: {
+      case v: Var => {
         val ty: Ty? = env.lookup(v.varName())
         if ty == null { addError(expr, "Unbound variable: " + v.varName()) }
         return ty
       }
 
-      case l is Lam: {
+      case l: Lam => {
         val env2: TypeEnv = env.extend(l.param(), l.paramTy())
         val bodyTy: Ty? = check(l.body(), env2)
         if bodyTy == null { return null }
         return new TFun(l.paramTy(), bodyTy)
       }
 
-      case a is App: {
+      case a: App => {
         val funcTy: Ty? = check(a.func(), env)
         val argTy: Ty? = check(a.arg(), env)
         if funcTy == null || argTy == null { return null }
-        select funcTy {
-          case f is TFun: {
+        funcTy match {
+          case f: TFun => {
             if f.fromTy().tyEq(argTy) { return f.toTy() }
             addError(expr, "Argument type mismatch: expected " + f.fromTy().show() + ", got " + argTy.show())
             return null
           }
-          else: {
+          case _ => {
             addError(expr, "Applied a non-function: " + funcTy.show())
             return null
           }
         }
       }
 
-      case a is AddE: {
+      case a: AddE => {
         val lt: Ty? = check(a.left(), env)
         val rt: Ty? = check(a.right(), env)
         if lt == null || rt == null { return null }
@@ -174,7 +174,7 @@ public:
         return null
       }
 
-      case m is MulE: {
+      case m: MulE => {
         val lt: Ty? = check(m.left(), env)
         val rt: Ty? = check(m.right(), env)
         if lt == null || rt == null { return null }
@@ -183,7 +183,7 @@ public:
         return null
       }
 
-      case e is EqE: {
+      case e: EqE => {
         val lt: Ty? = check(e.left(), env)
         val rt: Ty? = check(e.right(), env)
         if lt == null || rt == null { return null }
@@ -192,7 +192,7 @@ public:
         return null
       }
 
-      case i is IfE: {
+      case i: IfE => {
         val condTy: Ty? = check(i.cond(), env)
         val thenTy: Ty? = check(i.thenE(), env)
         val elseTy: Ty? = check(i.elseE(), env)
@@ -208,14 +208,14 @@ public:
         return thenTy
       }
 
-      case l is LetE: {
+      case l: LetE => {
         val valTy: Ty? = check(l.value(), env)
         if valTy == null { return null }
         val env2: TypeEnv = env.extend(l.bindName(), valTy)
         return check(l.body(), env2)
       }
 
-      case c is Concat: {
+      case c: Concat => {
         val lt: Ty? = check(c.left(), env)
         val rt: Ty? = check(c.right(), env)
         if lt == null || rt == null { return null }

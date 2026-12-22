@@ -2,7 +2,7 @@
 // Exercises: homogeneous enums with methods, data-carrying case-enums, records
 // with methods, interfaces, classes with inheritance, generic class, extension
 // methods on primitives, closures, collection pipelines (map/filter/sortedBy/
-// fold/groupBy), select pattern matching with type patterns, string interpolation,
+// fold/groupBy), pattern matching with type patterns, string interpolation,
 // nullable types, while/foreach/for loops, and statistics accumulation.
 
 import { java.util.ArrayList }
@@ -12,17 +12,17 @@ import { java.util.ArrayList }
 enum Suit {
   HEARTS, DIAMONDS, CLUBS, SPADES
 public:
-  def symbol(): String = select this {
-    case Suit::HEARTS:   "♥"
-    case Suit::DIAMONDS: "♦"
-    case Suit::CLUBS:    "♣"
-    case Suit::SPADES:   "♠"
-    else: "?"
+  def symbol(): String = this match {
+    case Suit::HEARTS => "♥"
+    case Suit::DIAMONDS => "♦"
+    case Suit::CLUBS => "♣"
+    case Suit::SPADES => "♠"
+    case _ => "?"
   }
   def isRed(): Boolean {
-    select this {
-      case Suit::HEARTS, Suit::DIAMONDS: return true
-      else: return false
+    this match {
+      case Suit::HEARTS | Suit::DIAMONDS => return true
+      case _ => return false
     }
   }
 }
@@ -56,22 +56,22 @@ enum GameResult {
   case DealerWin(playerTotal: Int, dealerTotal: Int)
   case Push(total: Int)
 public:
-  def describe(): String = select this {
-    case r is PlayerWin: "Player wins " + r.playerTotal() + " vs " + r.dealerTotal()
-    case r is DealerWin: "Dealer wins " + r.dealerTotal() + " vs " + r.playerTotal()
-    case r is Push:      "Push at " + r.total()
+  def describe(): String = this match {
+    case r: PlayerWin => "Player wins " + r.playerTotal() + " vs " + r.dealerTotal()
+    case r: DealerWin => "Dealer wins " + r.dealerTotal() + " vs " + r.playerTotal()
+    case r: Push => "Push at " + r.total()
   }
-  def isPlayerWin(): Boolean = select this {
-    case pw is PlayerWin: true
-    else: false
+  def isPlayerWin(): Boolean = this match {
+    case pw: PlayerWin => true
+    case _ => false
   }
-  def isDealerWin(): Boolean = select this {
-    case dw is DealerWin: true
-    else: false
+  def isDealerWin(): Boolean = this match {
+    case dw: DealerWin => true
+    case _ => false
   }
-  def isPush(): Boolean = select this {
-    case p is Push: true
-    else: false
+  def isPush(): Boolean = this match {
+    case p: Push => true
+    case _ => false
   }
 }
 

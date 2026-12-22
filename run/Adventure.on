@@ -1,6 +1,6 @@
 // Adventure.on — a small text-adventure game engine
 // Features: records, data-carrying enums, classes, interfaces,
-// generics, collection pipelines, select/pattern matching,
+// generics, collection pipelines, match/pattern matching,
 // nullable checks, closures, string interpolation, try/catch,
 // recursion, while + foreach + ranges, map (k,v) iteration.
 
@@ -13,15 +13,15 @@ import {
 enum Direction {
   case North; case South; case East; case West; case Up; case Down
 public:
-  def abbrev(): String = select this {
-    case d is North: "n"; case d is South: "s"
-    case d is East:  "e"; case d is West:  "w"
-    case d is Up:    "u"; case d is Down:  "d"
+  def abbrev(): String = this match {
+    case d: North => "n"; case d: South => "s"
+    case d: East => "e"; case d: West =>  "w"
+    case d: Up => "u"; case d: Down =>  "d"
   }
-  def opposite(): Direction = select this {
-    case d is North: new South(); case d is South: new North()
-    case d is East:  new West();  case d is West:  new East()
-    case d is Up:    new Down();  case d is Down:  new Up()
+  def opposite(): Direction = this match {
+    case d: North => new South(); case d: South => new North()
+    case d: East => new West();  case d: West =>  new East()
+    case d: Up => new Down();  case d: Down =>  new Up()
   }
 }
 
@@ -221,28 +221,28 @@ def handleCommand(cmd: String, player: Player): String? {
   val verb: String = parts[0]
   val arg: String? = if parts.size > 1 { parts[1] } else { null }
 
-  return select verb {
-  case "look", "l":
+  return verb match {
+  case "look" | "l" =>
     player.currentRoom().look()
-  case "go": {
+  case "go" => {
     if arg == null { "Go where?" }
     else { player.go(arg) }
   }
-  case "n", "s", "e", "w", "u", "d":
+  case "n" | "s" | "e" | "w" | "u" | "d" =>
     player.go(verb)
-  case "take", "get": {
+  case "take" | "get" => {
     if arg == null { "Take what?" }
     else { player.take(arg) }
   }
-  case "drop": {
+  case "drop" => {
     if arg == null { "Drop what?" }
     else { player.drop(arg) }
   }
-  case "inventory", "inv", "i":
+  case "inventory" | "inv" | "i" =>
     player.inventoryStr()
-  case "status":
+  case "status" =>
     player.status()
-  case "examine", "x": {
+  case "examine" | "x" => {
     if arg == null { "Examine what?" }
     else {
       try {
@@ -253,18 +253,18 @@ def handleCommand(cmd: String, player: Player): String? {
       }
     }
   }
-  case "achievements", "ach":
+  case "achievements" | "ach" =>
     player.achievementsStr()
-  case "describe": {
+  case "describe" => {
     val roomItems: java.util.List[Item] = player.currentRoom().items()
     describeAll("Room items", roomItems)
   }
-  case "help":
+  case "help" =>
     "Commands: look, go <dir>, n/s/e/w/u/d, take <item>, drop <item>,\n" +
     "          examine <item>, inventory, achievements, status, quit"
-  case "quit", "exit":
+  case "quit" | "exit" =>
     null
-  else:
+  case _ =>
     "Unknown command '#{verb}'. Type 'help' for a list."
   }
 }

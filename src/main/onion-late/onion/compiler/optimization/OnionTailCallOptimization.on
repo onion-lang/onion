@@ -149,7 +149,7 @@ private:
 
   /**
    * A tail call in statement position, counted exactly as transformStatement rewrites it:
-   * a `return f(..)` reached through blocks, `if`s and select statements. A bare `f(..)`
+   * a `return f(..)` reached through blocks, `if`s and match statements. A bare `f(..)`
    * whose value is discarded is not one; counting it wrapped the method in a loop that
    * never rewrote the call, so the method never returned (#2405).
    */
@@ -176,7 +176,7 @@ private:
   }
 
   /**
-   * A `select` in statement position is typed as an expression statement around its
+   * A `match` in statement position is typed as an expression statement around its
    * lowered statement, or, when a case yields a value, around `{ <that statement>; result }`
    * whose value is discarded. Its cases' `return f(..)` are tail calls like an `if`
    * statement's (#2405). Null for any other statement.
@@ -205,7 +205,7 @@ private:
 
   /**
    * A block has a tail call when a nested statement does, or when it ends in `result = f(..)`:
-   * the body of a `select` case with bindings is such a block (#2350).
+   * the body of a `match` case with bindings is such a block (#2350).
    */
   def blockHasTailCall(block: TypedAST.StatementBlock, recur: SelfCall): Boolean {
     val statements = block.statements()
@@ -391,7 +391,7 @@ private:
   }
 
   /**
-   * An expression body that is an `if` or `select` is typed as `<branches assign tmp>; return tmp`.
+   * An expression body that is an `if` or `match` is typed as `<branches assign tmp>; return tmp`.
    * Here the return is sunk into each branch, as `sinkReturnIntoBegin` does for a method.
    */
   def withSunkResult(stmt: TypedAST.ActionStatement): TypedAST.ActionStatement {
@@ -470,7 +470,7 @@ private:
     if t is TypedAST.StatementTerm { (t as TypedAST.StatementTerm).statement() } else { new TypedAST.ExpressionActionStatement(t.location(), t) }
 
   /**
-   * `return { t1; ...; tn }` as `t1; ...; return tn`. An if/select expression's value is
+   * `return { t1; ...; tn }` as `t1; ...; return tn`. An if/match expression's value is
    * typed as `{ <branches assign tmp>; tmp }`; there the return is sunk into each branch
    * instead, so a self call at a branch's end becomes a tail call (#2330).
    */
@@ -492,7 +492,7 @@ private:
   }
 
   /**
-   * `return unbox({ <branches assign tmp>; tmp })`, the shape of an if/select expression
+   * `return unbox({ <branches assign tmp>; tmp })`, the shape of an if/match expression
    * whose boxed join is unboxed to the method's primitive result, as `return`s sunk into
    * the branches: `tmp = v` becomes `return unbox(v)`, and `tmp = box(f(..))` becomes
    * `return f(..)`, a tail call (#2406). Null for any other shape.

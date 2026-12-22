@@ -24,56 +24,56 @@ enum Expr {
 
 public:
   // Evaluate the expression given a variable-to-value map.
-  def eval(env: HMap[String, Double]): Double = select this {
-    case c is Const: c.value()
-    case v is Var:
+  def eval(env: HMap[String, Double]): Double = this match {
+    case c: Const => c.value()
+    case v: Var =>
       val val_: Double? = env.get(v.name())
       if val_ != null { val_ } else { 0.0 }
-    case a is Add:  a.left().eval(env) + a.right().eval(env)
-    case s is Sub:  s.left().eval(env) - s.right().eval(env)
-    case m is Mul:  m.left().eval(env) * m.right().eval(env)
-    case d is Div:  d.num().eval(env) / d.den().eval(env)
-    case p is Pow:
+    case a: Add => a.left().eval(env) + a.right().eval(env)
+    case s: Sub => s.left().eval(env) - s.right().eval(env)
+    case m: Mul => m.left().eval(env) * m.right().eval(env)
+    case d: Div => d.num().eval(env) / d.den().eval(env)
+    case p: Pow =>
       Math::pow(p.base().eval(env), p.exp().eval(env))
-    case n is Neg:  0.0 - n.operand().eval(env)
-    case si is Sin: Math::sin(si.arg().eval(env))
-    case co is Cos: Math::cos(co.arg().eval(env))
-    case l is Ln:   Math::log(l.arg().eval(env))
-    case e is Exp:  Math::exp(e.arg().eval(env))
+    case n: Neg => 0.0 - n.operand().eval(env)
+    case si: Sin => Math::sin(si.arg().eval(env))
+    case co: Cos => Math::cos(co.arg().eval(env))
+    case l: Ln => Math::log(l.arg().eval(env))
+    case e: Exp => Math::exp(e.arg().eval(env))
   }
 
   // Pretty-print the expression with minimal parentheses.
-  def show(): String = select this {
-    case c is Const:
+  def show(): String = this match {
+    case c: Const =>
       val dv: Double = c.value()
       if dv == Math::floor(dv) { "" + dv.intValue() } else { "" + dv }
-    case v is Var:   v.name()
-    case a is Add:   "(" + a.left().show() + " + " + a.right().show() + ")"
-    case s is Sub:   "(" + s.left().show() + " - " + s.right().show() + ")"
-    case m is Mul:   m.left().show() + "*" + m.right().show()
-    case d is Div:   "(" + d.num().show() + "/" + d.den().show() + ")"
-    case p is Pow:   p.base().show() + "^" + p.exp().show()
-    case n is Neg:   "-" + n.operand().show()
-    case si is Sin:  "sin(" + si.arg().show() + ")"
-    case co is Cos:  "cos(" + co.arg().show() + ")"
-    case l is Ln:    "ln(" + l.arg().show() + ")"
-    case e is Exp:   "exp(" + e.arg().show() + ")"
+    case v: Var => v.name()
+    case a: Add => "(" + a.left().show() + " + " + a.right().show() + ")"
+    case s: Sub => "(" + s.left().show() + " - " + s.right().show() + ")"
+    case m: Mul => m.left().show() + "*" + m.right().show()
+    case d: Div => "(" + d.num().show() + "/" + d.den().show() + ")"
+    case p: Pow => p.base().show() + "^" + p.exp().show()
+    case n: Neg => "-" + n.operand().show()
+    case si: Sin => "sin(" + si.arg().show() + ")"
+    case co: Cos => "cos(" + co.arg().show() + ")"
+    case l: Ln => "ln(" + l.arg().show() + ")"
+    case e: Exp => "exp(" + e.arg().show() + ")"
   }
 
   // Differentiate with respect to variable `wrt`.
-  def diff(wrt: String): Expr = select this {
-    case anyc is Const: new Const(0.0)
-    case vr is Var:   if vr.name() == wrt { new Const(1.0) } else { new Const(0.0) }
-    case a is Add:   new Add(a.left().diff(wrt), a.right().diff(wrt))
-    case s is Sub:   new Sub(s.left().diff(wrt), s.right().diff(wrt))
+  def diff(wrt: String): Expr = this match {
+    case anyc: Const => new Const(0.0)
+    case vr: Var => if vr.name() == wrt { new Const(1.0) } else { new Const(0.0) }
+    case a: Add => new Add(a.left().diff(wrt), a.right().diff(wrt))
+    case s: Sub => new Sub(s.left().diff(wrt), s.right().diff(wrt))
     // product rule: (f*g)' = f'*g + f*g'
-    case m is Mul:
+    case m: Mul =>
       new Add(
         new Mul(m.left().diff(wrt), m.right()),
         new Mul(m.left(), m.right().diff(wrt))
       )
     // quotient rule: (f/g)' = (f'g - fg') / g^2
-    case d is Div:
+    case d: Div =>
       new Div(
         new Sub(
           new Mul(d.num().diff(wrt), d.den()),
@@ -82,7 +82,7 @@ public:
         new Pow(d.den(), new Const(2.0))
       )
     // power rule (general): (f^g)' = f^g * (g'*ln(f) + g*f'/f)
-    case p is Pow:
+    case p: Pow =>
       new Mul(
         new Pow(p.base(), p.exp()),
         new Add(
@@ -90,96 +90,96 @@ public:
           new Mul(p.exp(), new Div(p.base().diff(wrt), p.base()))
         )
       )
-    case n is Neg:   new Neg(n.operand().diff(wrt))
-    case si is Sin:  new Mul(new Cos(si.arg()), si.arg().diff(wrt))
-    case co is Cos:  new Mul(new Neg(new Sin(co.arg())), co.arg().diff(wrt))
-    case l is Ln:    new Div(l.arg().diff(wrt), l.arg())
-    case e is Exp:   new Mul(new Exp(e.arg()), e.arg().diff(wrt))
+    case n: Neg => new Neg(n.operand().diff(wrt))
+    case si: Sin => new Mul(new Cos(si.arg()), si.arg().diff(wrt))
+    case co: Cos => new Mul(new Neg(new Sin(co.arg())), co.arg().diff(wrt))
+    case l: Ln => new Div(l.arg().diff(wrt), l.arg())
+    case e: Exp => new Mul(new Exp(e.arg()), e.arg().diff(wrt))
   }
 
   // Algebraic simplification: collapse constant sub-trees and apply
   // obvious identities (x+0, 0+x, x*1, 1*x, x*0, 0*x, x-0, x^1, x^0).
-  def simplify(): Expr = select this {
-    case c is Const: c
-    case v is Var:   v
-    case a is Add:
+  def simplify(): Expr = this match {
+    case c: Const => c
+    case v: Var => v
+    case a: Add =>
       val l: Expr = a.left().simplify()
       val r: Expr = a.right().simplify()
-      select l {
-        case lc is Const: select r {
-          case rc is Const: new Const(lc.value() + rc.value())
-          else: if lc.value() == 0.0 { r } else { new Add(l, r) }
+      l match {
+        case lc: Const => r match {
+          case rc: Const => new Const(lc.value() + rc.value())
+          case _ => if lc.value() == 0.0 { r } else { new Add(l, r) }
         }
-        else: select r {
-          case rc is Const: if rc.value() == 0.0 { l } else { new Add(l, r) }
-          else: new Add(l, r)
+        case _ => r match {
+          case rc: Const => if rc.value() == 0.0 { l } else { new Add(l, r) }
+          case _ => new Add(l, r)
         }
       }
-    case s is Sub:
+    case s: Sub =>
       val l: Expr = s.left().simplify()
       val r: Expr = s.right().simplify()
-      select l {
-        case lc is Const: select r {
-          case rc is Const: new Const(lc.value() - rc.value())
-          else: new Sub(l, r)
+      l match {
+        case lc: Const => r match {
+          case rc: Const => new Const(lc.value() - rc.value())
+          case _ => new Sub(l, r)
         }
-        else: select r {
-          case rc is Const: if rc.value() == 0.0 { l } else { new Sub(l, r) }
-          else: new Sub(l, r)
+        case _ => r match {
+          case rc: Const => if rc.value() == 0.0 { l } else { new Sub(l, r) }
+          case _ => new Sub(l, r)
         }
       }
-    case m is Mul:
+    case m: Mul =>
       val l: Expr = m.left().simplify()
       val r: Expr = m.right().simplify()
-      select l {
-        case lc is Const: select r {
-          case rc is Const: new Const(lc.value() * rc.value())
-          else:
+      l match {
+        case lc: Const => r match {
+          case rc: Const => new Const(lc.value() * rc.value())
+          case _ =>
             if lc.value() == 0.0 { new Const(0.0) }
             else if lc.value() == 1.0 { r }
             else { new Mul(l, r) }
         }
-        else: select r {
-          case rc is Const:
+        case _ => r match {
+          case rc: Const =>
             if rc.value() == 0.0 { new Const(0.0) }
             else if rc.value() == 1.0 { l }
             else { new Mul(l, r) }
-          else: new Mul(l, r)
+          case _ => new Mul(l, r)
         }
       }
-    case d is Div:
+    case d: Div =>
       val l: Expr = d.num().simplify()
       val r: Expr = d.den().simplify()
-      select l {
-        case lc is Const: select r {
-          case rc is Const: new Const(lc.value() / rc.value())
-          else: if lc.value() == 0.0 { new Const(0.0) } else { new Div(l, r) }
+      l match {
+        case lc: Const => r match {
+          case rc: Const => new Const(lc.value() / rc.value())
+          case _ => if lc.value() == 0.0 { new Const(0.0) } else { new Div(l, r) }
         }
-        else: select r {
-          case rc is Const: if rc.value() == 1.0 { l } else { new Div(l, r) }
-          else: new Div(l, r)
+        case _ => r match {
+          case rc: Const => if rc.value() == 1.0 { l } else { new Div(l, r) }
+          case _ => new Div(l, r)
         }
       }
-    case p is Pow:
+    case p: Pow =>
       val b: Expr = p.base().simplify()
       val e: Expr = p.exp().simplify()
-      select e {
-        case ec is Const:
+      e match {
+        case ec: Const =>
           if ec.value() == 0.0 { new Const(1.0) }
           else if ec.value() == 1.0 { b }
           else { new Pow(b, e) }
-        else: new Pow(b, e)
+        case _ => new Pow(b, e)
       }
-    case n is Neg:
+    case n: Neg =>
       val inner: Expr = n.operand().simplify()
-      select inner {
-        case ic is Const: new Const(0.0 - ic.value())
-        else: new Neg(inner)
+      inner match {
+        case ic: Const => new Const(0.0 - ic.value())
+        case _ => new Neg(inner)
       }
-    case si is Sin:  new Sin(si.arg().simplify())
-    case co is Cos:  new Cos(co.arg().simplify())
-    case l is Ln:    new Ln(l.arg().simplify())
-    case e is Exp:   new Exp(e.arg().simplify())
+    case si: Sin => new Sin(si.arg().simplify())
+    case co: Cos => new Cos(co.arg().simplify())
+    case l: Ln => new Ln(l.arg().simplify())
+    case e: Exp => new Exp(e.arg().simplify())
   }
 }
 

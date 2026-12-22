@@ -14,19 +14,19 @@ record Employee(
   yearsService: Int
 ) {
 public:
-  def annualBonus(): Double = select status {
-    case EmployeeStatus::ACTIVE:
+  def annualBonus(): Double = status match {
+    case EmployeeStatus::ACTIVE =>
       if yearsService >= 10 { salary * 0.15 }
       else if yearsService >= 5 { salary * 0.10 }
       else { salary * 0.05 }
-    case EmployeeStatus::ONLEAVE: salary * 0.02
-    case EmployeeStatus::TERMINATED: 0.0
+    case EmployeeStatus::ONLEAVE => salary * 0.02
+    case EmployeeStatus::TERMINATED => 0.0
   }
 
-  def label(): String = select status {
-    case EmployeeStatus::ACTIVE: "Active"
-    case EmployeeStatus::ONLEAVE: "On Leave"
-    case EmployeeStatus::TERMINATED: "Terminated"
+  def label(): String = status match {
+    case EmployeeStatus::ACTIVE => "Active"
+    case EmployeeStatus::ONLEAVE => "On Leave"
+    case EmployeeStatus::TERMINATED => "Terminated"
   }
 
   def summary(): String =

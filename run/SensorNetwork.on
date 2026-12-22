@@ -3,7 +3,7 @@
 // Exercises: records; data-carrying and ADT enums; classes, inheritance,
 //   interfaces; generics (RollingBuffer[T]); collection pipelines
 //   (map/filter/fold/groupBy/sortedBy/find/partition/zip/reduce);
-//   select/pattern matching; nullable; closures; string interpolation;
+//   match/pattern matching; nullable; closures; string interpolation;
 //   try/catch; recursion; while; foreach (ranges + map entries).
 
 import {
@@ -238,10 +238,10 @@ public:
         topAlert = cur
       } else {
         val top: Alert = topAlert!!
-        val curIsBetter: Boolean = select cur.level() {
-          case AlertLevel::Critical: true
-          case AlertLevel::Warning:  top.level() == AlertLevel::Info
-          else: false
+        val curIsBetter: Boolean = cur.level() match {
+          case AlertLevel::Critical => true
+          case AlertLevel::Warning => top.level() == AlertLevel::Info
+          case _ => false
         }
         if curIsBetter { topAlert = cur }
       }
@@ -306,10 +306,10 @@ val pid: PidController = new PidController(0.6, 0.1, 0.05)
 var temp: Double = 15.0
 foreach step: Int in 1..20 {
   val action: ControlAction = pid.step(23.0, temp)
-  select action {
-    case inc is Increase: temp = temp + inc.delta() * 0.3
-    case dec is Decrease: temp = temp - dec.delta() * 0.3
-    case m is Maintain:   temp = temp
+  action match {
+    case inc: Increase => temp = temp + inc.delta() * 0.3
+    case dec: Decrease => temp = temp - dec.delta() * 0.3
+    case m: Maintain => temp = temp
   }
   val marker: String = if JMath::abs(temp - 23.0) < 0.5 { " [converged]" } else { "" }
   IO::println("  step #{step}: temp=#{formatDouble(temp)} C#{marker}")

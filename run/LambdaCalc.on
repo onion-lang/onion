@@ -1,6 +1,6 @@
 // LambdaCalc.on — untyped lambda calculus interpreter with Church numerals
 // Demonstrates: ADT enum (Expr), records, recursion, nullable types,
-//               closures, select/pattern matching, extension methods,
+//               closures, match/pattern matching, extension methods,
 //               collection pipelines (map, filter, fold, find),
 //               foreach over lists, string interpolation, while loops.
 
@@ -13,10 +13,10 @@ enum Expr {
 }
 
 // Pretty-print an expression
-def prettyExpr(e: Expr): String = select e {
-  case v is Var: v.name()
-  case a is Abs: "(λ#{a.param()}.#{prettyExpr(a.body())})"
-  case ap is App: {
+def prettyExpr(e: Expr): String = e match {
+  case v: Var => v.name()
+  case a: Abs => "(λ#{a.param()}.#{prettyExpr(a.body())})"
+  case ap: App => {
     val fn  = prettyExpr(ap.fn())
     val arg = prettyExpr(ap.arg())
     "(#{fn} #{arg})"
@@ -26,13 +26,13 @@ def prettyExpr(e: Expr): String = select e {
 // ── Variable freshening ────────────────────────────────────────────────────────
 
 def freeVars(e: Expr): List[String] {
-  select e {
-    case v is Var: return [v.name()]
-    case a is Abs: {
+  e match {
+    case v: Var => return [v.name()]
+    case a: Abs => {
       val bodyFree = freeVars(a.body())
       return bodyFree.filter { n -> n != a.param() }
     }
-    case ap is App: {
+    case ap: App => {
       val left  = freeVars(ap.fn())
       val right = freeVars(ap.arg())
       val combined: List[String] = []
@@ -55,11 +55,11 @@ def freshVar(base: String, avoid: List[String]): String {
 
 // ── Substitution: replace free occurrences of `name` with `replacement` ───────
 
-def substitute(e: Expr, name: String, replacement: Expr): Expr = select e {
-  case v is Var: {
+def substitute(e: Expr, name: String, replacement: Expr): Expr = e match {
+  case v: Var => {
     if v.name() == name { replacement } else { e }
   }
-  case a is Abs: {
+  case a: Abs => {
     if a.param() == name {
       // Parameter shadows the substitution variable — stop here
       e
@@ -79,7 +79,7 @@ def substitute(e: Expr, name: String, replacement: Expr): Expr = select e {
       }
     }
   }
-  case ap is App: new App(substitute(ap.fn(), name, replacement),
+  case ap: App => new App(substitute(ap.fn(), name, replacement),
                           substitute(ap.arg(), name, replacement))
 }
 
@@ -87,20 +87,20 @@ def substitute(e: Expr, name: String, replacement: Expr): Expr = select e {
 
 record StepResult(expr: Expr, reduced: Boolean)
 
-def step(e: Expr): StepResult = select e {
-  case v is Var: new StepResult(v, false)
-  case a is Abs: {
+def step(e: Expr): StepResult = e match {
+  case v: Var => new StepResult(v, false)
+  case a: Abs => {
     val inner = step(a.body())
     new StepResult(new Abs(a.param(), inner.expr()), inner.reduced())
   }
-  case ap is App: {
-    select ap.fn() {
-      case lam is Abs: {
+  case ap: App => {
+    ap.fn() match {
+      case lam: Abs => {
         // Redex: (λx.body) arg -> body[x := arg]
         val result = substitute(lam.body(), lam.param(), ap.arg())
         new StepResult(result, true)
       }
-      else: {
+      case _ => {
         // Try reducing the function first (normal order)
         val fnStep = step(ap.fn())
         if fnStep.reduced() {
@@ -151,14 +151,14 @@ def decodeChurch(e: Expr): Int? {
 }
 
 def countApps(e: Expr): Int? {
-  select e {
-    case v is Var: {
+  e match {
+    case v: Var => {
       if v.name() == "zero_" { return 0 }
       return null
     }
-    case a is App: {
-      select a.fn() {
-        case f is Var: {
+    case a: App => {
+      a.fn() match {
+        case f: Var => {
           if f.name() == "succ_" {
             val inner = countApps(a.arg())
             if inner == null { return null }
@@ -166,11 +166,11 @@ def countApps(e: Expr): Int? {
           }
           return null
         }
-        else: return null
+        case _ => return null
       }
     }
-    case a is Abs: return null
-    else: return null
+    case a: Abs => return null
+    case _ => return null
   }
 }
 

@@ -12,39 +12,39 @@ enum RBTree {
   case Node(color: Color, left: RBTree, value: Int, right: RBTree)
 
   public:
-  def size: Int = select this {
-    case e is Empty: 0
-    case n is Node: 1 + n.left().size + n.right().size
+  def size: Int = this match {
+    case e: Empty => 0
+    case n: Node => 1 + n.left().size + n.right().size
   }
 
-  def height: Int = select this {
-    case e is Empty: 0
-    case n is Node: {
+  def height: Int = this match {
+    case e: Empty => 0
+    case n: Node => {
       val lh: Int = n.left().height
       val rh: Int = n.right().height
       1 + (if lh > rh { lh } else { rh })
     }
   }
 
-  def contains(v: Int): Boolean = select this {
-    case e is Empty: false
-    case n is Node:
+  def contains(v: Int): Boolean = this match {
+    case e: Empty => false
+    case n: Node =>
       if v < n.value() { n.left().contains(v) }
       else if v > n.value() { n.right().contains(v) }
       else { true }
   }
 
-  def min: Int? = select this {
-    case e is Empty: null
-    case n is Node: {
+  def min: Int? = this match {
+    case e: Empty => null
+    case n: Node => {
       val lmin: Int? = n.left().min
       if lmin != null { lmin } else { n.value() as Int? }
     }
   }
 
-  def max: Int? = select this {
-    case e is Empty: null
-    case n is Node: {
+  def max: Int? = this match {
+    case e: Empty => null
+    case n: Node => {
       val rmax: Int? = n.right().max
       if rmax != null { rmax } else { n.value() as Int? }
     }
@@ -59,9 +59,9 @@ def toSortedList(tree: RBTree): List[Int] {
 }
 
 def collectInOrder(tree: RBTree, acc: List[Int]): void {
-  select tree {
-    case e is Empty: {}
-    case n is Node: {
+  tree match {
+    case e: Empty => {}
+    case n: Node => {
       collectInOrder(n.left(), acc)
       acc.add(n.value())
       collectInOrder(n.right(), acc)
@@ -71,28 +71,28 @@ def collectInOrder(tree: RBTree, acc: List[Int]): void {
 
 // Verify red-black invariants; returns black-height, or -1 on violation
 def checkInvariant(tree: RBTree): Int {
-  select tree {
-    case e is Empty: return 0
-    case n is Node: {
+  tree match {
+    case e: Empty => return 0
+    case n: Node => {
       val lbh: Int = checkInvariant(n.left())
       val rbh: Int = checkInvariant(n.right())
       if lbh < 0 || rbh < 0 { return -1 }
       if lbh != rbh { return -1 }
-      select n.color() {
-        case Color::RED: {
-          val leftRed: Boolean = select n.left() {
-            case ln is Node: ln.color() == Color::RED
-            else: false
+      n.color() match {
+        case Color::RED => {
+          val leftRed: Boolean = n.left() match {
+            case ln: Node => ln.color() == Color::RED
+            case _ => false
           }
-          val rightRed: Boolean = select n.right() {
-            case rn is Node: rn.color() == Color::RED
-            else: false
+          val rightRed: Boolean = n.right() match {
+            case rn: Node => rn.color() == Color::RED
+            case _ => false
           }
           if leftRed || rightRed { return -1 }
           return lbh
         }
-        case Color::BLACK: return lbh + 1
-        else: return -1
+        case Color::BLACK => return lbh + 1
+        case _ => return -1
       }
     }
   }
@@ -102,14 +102,14 @@ def checkInvariant(tree: RBTree): Int {
 // Okasaki balance: fix a red-red violation inside a black node
 // Four symmetric cases; returns a (possibly red) balanced node.
 def balance(color: Color, left: RBTree, value: Int, right: RBTree): RBTree {
-  select color {
-    case Color::BLACK: {
+  color match {
+    case Color::BLACK => {
       // Case 1: left is red, left.left is red
-      select left {
-        case n1 is Node: {
+      left match {
+        case n1: Node => {
           if n1.color() == Color::RED {
-            select n1.left() {
-              case n2 is Node: {
+            n1.left() match {
+              case n2: Node => {
                 if n2.color() == Color::RED {
                   return new Node(Color::RED,
                     new Node(Color::BLACK, n2.left(), n2.value(), n2.right()) as RBTree,
@@ -117,11 +117,11 @@ def balance(color: Color, left: RBTree, value: Int, right: RBTree): RBTree {
                     new Node(Color::BLACK, n1.right(), value, right) as RBTree) as RBTree
                 }
               }
-              else: {}
+              case _ => {}
             }
             // Case 2: left is red, left.right is red
-            select n1.right() {
-              case n2 is Node: {
+            n1.right() match {
+              case n2: Node => {
                 if n2.color() == Color::RED {
                   return new Node(Color::RED,
                     new Node(Color::BLACK, n1.left(), n1.value(), n2.left()) as RBTree,
@@ -129,18 +129,18 @@ def balance(color: Color, left: RBTree, value: Int, right: RBTree): RBTree {
                     new Node(Color::BLACK, n2.right(), value, right) as RBTree) as RBTree
                 }
               }
-              else: {}
+              case _ => {}
             }
           }
         }
-        else: {}
+        case _ => {}
       }
       // Case 3: right is red, right.left is red
-      select right {
-        case n1 is Node: {
+      right match {
+        case n1: Node => {
           if n1.color() == Color::RED {
-            select n1.left() {
-              case n2 is Node: {
+            n1.left() match {
+              case n2: Node => {
                 if n2.color() == Color::RED {
                   return new Node(Color::RED,
                     new Node(Color::BLACK, left, value, n2.left()) as RBTree,
@@ -148,11 +148,11 @@ def balance(color: Color, left: RBTree, value: Int, right: RBTree): RBTree {
                     new Node(Color::BLACK, n2.right(), n1.value(), n1.right()) as RBTree) as RBTree
                 }
               }
-              else: {}
+              case _ => {}
             }
             // Case 4: right is red, right.right is red
-            select n1.right() {
-              case n2 is Node: {
+            n1.right() match {
+              case n2: Node => {
                 if n2.color() == Color::RED {
                   return new Node(Color::RED,
                     new Node(Color::BLACK, left, value, n1.left()) as RBTree,
@@ -160,25 +160,25 @@ def balance(color: Color, left: RBTree, value: Int, right: RBTree): RBTree {
                     new Node(Color::BLACK, n2.left(), n2.value(), n2.right()) as RBTree) as RBTree
                 }
               }
-              else: {}
+              case _ => {}
             }
           }
         }
-        else: {}
+        case _ => {}
       }
       return new Node(Color::BLACK, left, value, right) as RBTree
     }
-    else: return new Node(color, left, value, right) as RBTree
+    case _ => return new Node(color, left, value, right) as RBTree
   }
   return new Node(color, left, value, right) as RBTree
 }
 
 // Internal recursive insert (resulting root may be red)
 def insertRec(tree: RBTree, v: Int): RBTree {
-  return select tree {
-    case e is Empty: new Node(Color::RED,
+  return tree match {
+    case e: Empty => new Node(Color::RED,
       new Empty() as RBTree, v, new Empty() as RBTree) as RBTree
-    case n is Node:
+    case n: Node =>
       if v < n.value() {
         balance(n.color(), insertRec(n.left(), v), n.value(), n.right())
       } else if v > n.value() {
@@ -192,9 +192,9 @@ def insertRec(tree: RBTree, v: Int): RBTree {
 // Public insert: always blackens the root (rule 2 of RB trees)
 def insert(tree: RBTree, v: Int): RBTree {
   val r: RBTree = insertRec(tree, v)
-  return select r {
-    case n is Node: new Node(Color::BLACK, n.left(), n.value(), n.right()) as RBTree
-    else: r
+  return r match {
+    case n: Node => new Node(Color::BLACK, n.left(), n.value(), n.right()) as RBTree
+    case _ => r
   }
 }
 

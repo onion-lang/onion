@@ -1,6 +1,6 @@
 // MinesweeperSim.on - Minesweeper board simulator
 // Exercises: records (with body), ADT enums, Boolean/Int 2D arrays,
-//            recursion, foreach with ranges, select with guards,
+//            recursion, foreach with ranges, match with guards,
 //            string interpolation, while loops, nested classes
 
 enum CellState {
@@ -17,9 +17,9 @@ enum GameState {
 
 record Cell(mine: Boolean, adjacentMines: Int, state: CellState) {
 public:
-  def display(): String = select this.state() {
-    case s is Flagged:  "F"
-    case s is Revealed:
+  def display(): String = this.state() match {
+    case s: Flagged => "F"
+    case s: Revealed =>
       if this.mine() {
         "*"
       } else if this.adjacentMines() == 0 {
@@ -27,7 +27,7 @@ public:
       } else {
         "#{this.adjacentMines()}"
       }
-    else: "#"
+    case _ => "#"
   }
   def withState(s: CellState): Cell = this.copy(state = s)
   def withAdjacentMines(n: Int): Cell = this.copy(adjacentMines = n)
@@ -176,10 +176,10 @@ public:
     }
   }
 
-  def status(): String = select this.gameState {
-    case s is Won:  "WON"
-    case s is Lost: "LOST"
-    else:           "PLAYING"
+  def status(): String = this.gameState match {
+    case s: Won => "WON"
+    case s: Lost => "LOST"
+    case _ => "PLAYING"
   }
 
   def flagCount(): Int {

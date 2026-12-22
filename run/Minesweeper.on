@@ -1,7 +1,7 @@
 // Minesweeper.on — non-interactive Minesweeper demo
 // Exercises: records, ADT enum, recursive flood-fill, closures, collection
 // pipelines (map/filter/partition/groupBy/find/sortedBy/reduce), foreach with
-// ranges, while, select/pattern matching, nullable, string interpolation.
+// ranges, while, match/pattern matching, nullable, string interpolation.
 
 record Pos(row: Int, col: Int)
 
@@ -151,10 +151,10 @@ private:
     else { "#{cell.adj()}" }
 
   def stateStr(): String =
-    select state {
-      case s is Playing: "Playing — #{revealedCount}/#{rows * cols - mineCount} safe cells revealed"
-      case s is Won: "WON! All safe cells revealed."
-      case s is Lost: "LOST! Hit a mine."
+    state match {
+      case s: Playing => "Playing — #{revealedCount}/#{rows * cols - mineCount} safe cells revealed"
+      case s: Won => "WON! All safe cells revealed."
+      case s: Lost => "LOST! Hit a mine."
     }
 }
 
@@ -250,10 +250,10 @@ IO::println("\n=== Summary ===")
 val boards = [board, b2]
 foreach i: Int in 0..<boards.size {
   val b = boards[i] as Board
-  val outcome = select b.getState() {
-    case s is Playing: "in progress"
-    case s is Won:     "WIN"
-    case s is Lost:    "LOSS"
+  val outcome = b.getState() match {
+    case s: Playing => "in progress"
+    case s: Won => "WIN"
+    case s: Lost => "LOSS"
   }
   IO::println("Board #{i + 1}: #{outcome}")
 }

@@ -1,5 +1,5 @@
 // RuleEngine — a business-rule evaluator exercising:
-// plain & data-carrying enums, records with methods, sealed ADT select,
+// plain & data-carrying enums, records with methods, sealed ADT match,
 // collection pipelines (filter/map/sortedBy/fold/find), closures,
 // string interpolation, nullable types, try/catch, classes with fields.
 
@@ -8,11 +8,11 @@
 enum FactType {
   INTEGER, DECIMAL, TEXT, FLAG
 public:
-  def label(): String = select this {
-    case FactType::INTEGER: "int"
-    case FactType::DECIMAL: "float"
-    case FactType::TEXT:    "text"
-    case FactType::FLAG:    "bool"
+  def label(): String = this match {
+    case FactType::INTEGER => "int"
+    case FactType::DECIMAL => "float"
+    case FactType::TEXT => "text"
+    case FactType::FLAG => "bool"
   }
 }
 
@@ -35,15 +35,15 @@ public:
 enum Operator {
   EQ, NEQ, LT, GT, LEQ, GEQ, CONTAINS, STARTS_WITH
 public:
-  def symbol(): String = select this {
-    case Operator::EQ:          "=="
-    case Operator::NEQ:         "!="
-    case Operator::LT:          "<"
-    case Operator::GT:          ">"
-    case Operator::LEQ:         "<="
-    case Operator::GEQ:         ">="
-    case Operator::CONTAINS:    "contains"
-    case Operator::STARTS_WITH: "startsWith"
+  def symbol(): String = this match {
+    case Operator::EQ => "=="
+    case Operator::NEQ => "!="
+    case Operator::LT => "<"
+    case Operator::GT => ">"
+    case Operator::LEQ => "<="
+    case Operator::GEQ => ">="
+    case Operator::CONTAINS => "contains"
+    case Operator::STARTS_WITH => "startsWith"
   }
 }
 
@@ -55,12 +55,12 @@ public:
     val found: Fact? = facts.find { f -> (f as Fact).name() == factName } as Fact?
     if found == null { return false }
     val f: Fact = found!!
-    val textOk: Boolean = select op {
-      case Operator::EQ:          f.raw() == value
-      case Operator::NEQ:         f.raw() != value
-      case Operator::CONTAINS:    f.raw().contains(value)
-      case Operator::STARTS_WITH: f.raw().startsWith(value)
-      else: false
+    val textOk: Boolean = op match {
+      case Operator::EQ => f.raw() == value
+      case Operator::NEQ => f.raw() != value
+      case Operator::CONTAINS => f.raw().contains(value)
+      case Operator::STARTS_WITH => f.raw().startsWith(value)
+      case _ => false
     }
     if op == Operator::EQ || op == Operator::NEQ ||
        op == Operator::CONTAINS || op == Operator::STARTS_WITH {
@@ -69,12 +69,12 @@ public:
     if f.tryInt() != "ok" { return false }
     val a: Int = f.rawInt()
     val b: Int = JInteger::parseInt(value)
-    select op {
-      case Operator::LT:  return a < b
-      case Operator::GT:  return a > b
-      case Operator::LEQ: return a <= b
-      case Operator::GEQ: return a >= b
-      else: return false
+    op match {
+      case Operator::LT => return a < b
+      case Operator::GT => return a > b
+      case Operator::LEQ => return a <= b
+      case Operator::GEQ => return a >= b
+      case _ => return false
     }
   }
   def show(): String = "#{factName} #{op.symbol()} #{value}"
@@ -151,16 +151,16 @@ public:
     var failed: Boolean = false
     var failReason: String? = null
     foreach a: Action in r.actions() {
-      select a {
-        case s is SetFact:
+      a match {
+        case s: SetFact =>
           setFact(s.target(), FactType::TEXT, s.newValue())
           logs.add("set #{s.target()}=#{s.newValue()}")
-        case l is LogMsg:
+        case l: LogMsg =>
           logs.add(l.message())
-        case sc is AddScore:
+        case sc: AddScore =>
           score = score + sc.points()
           logs.add("+#{sc.points()} pts")
-        case f is FailWith:
+        case f: FailWith =>
           failed = true
           failReason = f.reason()
           logs.add("FAIL: #{f.reason()}")

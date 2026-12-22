@@ -1,7 +1,7 @@
 // KnapsackAdvisor.on — 0/1 knapsack equipment-loadout advisor.
 // Exercises: interface, multiple class implementations, records, plain enum,
 // arrays (Int[] DP table), collection pipelines (map/filter/sortedBy/fold),
-// select pattern matching, foreach (ranges + list), recursion (brute-force
+// pattern matching, foreach (ranges + list), recursion (brute-force
 // cross-check), closures, string interpolation, try/catch, nullable, extension.
 
 import {
@@ -29,10 +29,10 @@ public:
 
 enum Strategy { GREEDY_VALUE, GREEDY_RATIO, DYNAMIC }
 
-def strategyLabel(s: Strategy): String = select s {
-  case GREEDY_VALUE: "greedy-by-value"
-  case GREEDY_RATIO: "greedy-by-ratio"
-  case DYNAMIC:       "dynamic-programming"
+def strategyLabel(s: Strategy): String = s match {
+  case GREEDY_VALUE => "greedy-by-value"
+  case GREEDY_RATIO => "greedy-by-ratio"
+  case DYNAMIC => "dynamic-programming"
 }
 
 record Loadout(strategy: Strategy, chosen: List[Item], totalWeight: Int, totalValue: Int) {

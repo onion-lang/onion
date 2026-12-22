@@ -11,7 +11,7 @@ import {
 /** A condition that cannot be answered while compiling. */
 final class NotConstant extends RuntimeException("not a constant condition") {}
 
-/** Answers a `when` over the literal a use was given: `k.value < 0`, `k.value.length() == 3 && ...`. */
+/** Answers an `if` guard over the literal a use was given: `k.value < 0`, `k.value.length() == 3 && ...`. */
 final class LiteralCondition(val name: String, val value: Object) {
   static def unknown(): NotConstant = new NotConstant()
 
@@ -39,22 +39,22 @@ final class LiteralCondition(val name: String, val value: Object) {
       val x = (a as JLong).longValue()
       val y = (b as JLong).longValue()
       if y == 0L && (symbol == "/" || symbol == "%") { throw unknown() }
-      return select symbol {
-        case "+": x + y
-        case "-": x - y
-        case "*": x * y
-        case "/": x / y
-        else: x % y
+      return symbol match {
+        case "+" => x + y
+        case "-" => x - y
+        case "*" => x * y
+        case "/" => x / y
+        case _ => x % y
       }
     }
     val x = number(a).doubleValue()
     val y = number(b).doubleValue()
-    return select symbol {
-      case "+": x + y
-      case "-": x - y
-      case "*": x * y
-      case "/": x / y
-      else: x % y
+    return symbol match {
+      case "+" => x + y
+      case "-" => x - y
+      case "*" => x * y
+      case "/" => x / y
+      case _ => x % y
     }
   }
 
@@ -82,42 +82,42 @@ final class LiteralCondition(val name: String, val value: Object) {
 public:
   /** The value of a literal; null when `e` is none. */
   static def literal(e: AST.Expression): Object? {
-    select e {
-      case n is AST.IntegerLiteral: return n.value() as Long
-      case n is AST.LongLiteral: return n.value()
-      case n is AST.ShortLiteral: return n.value() as Long
-      case n is AST.ByteLiteral: return n.value() as Long
-      case n is AST.DoubleLiteral: return n.value()
-      case n is AST.FloatLiteral: return n.value() as Double
-      case n is AST.BooleanLiteral: return n.value()
-      case n is AST.CharacterLiteral: return "" + n.value()
-      case n is AST.StringLiteral: return n.value()
-      case n is AST.Negate:
+    e match {
+      case n: AST.IntegerLiteral => return n.value() as Long
+      case n: AST.LongLiteral => return n.value()
+      case n: AST.ShortLiteral => return n.value() as Long
+      case n: AST.ByteLiteral => return n.value() as Long
+      case n: AST.DoubleLiteral => return n.value()
+      case n: AST.FloatLiteral => return n.value() as Double
+      case n: AST.BooleanLiteral => return n.value()
+      case n: AST.CharacterLiteral => return "" + n.value()
+      case n: AST.StringLiteral => return n.value()
+      case n: AST.Negate =>
         val inner = literal(n.term())
         if inner is JLong { return 0L - (inner as JLong).longValue() }
         if inner is JDouble { return 0.0 - (inner as JDouble).doubleValue() }
         return null
-      else: return null
+      case _ => return null
     }
   }
 
   /** A literal of the type a `Literal[...]` names, to try a condition on where it is defined. */
   static def sample(typeName: String): Object =
-    select typeName {
-      case "String", "Char": "a"
-      case "Boolean": true
-      case "Double", "Float": 1.0
-      else: 1L
+    typeName match {
+      case "String" | "Char" => "a"
+      case "Boolean" => true
+      case "Double" | "Float" => 1.0
+      case _ => 1L
     }
 
   def eval(e: AST.Expression): Object {
     val constant = literal(e)
     if constant != null { return constant }
-    select e {
-      case n is AST.Id:
+    e match {
+      case n: AST.Id =>
         if n.name() == name { return value }
         throw unknown()
-      case n is AST.MemberSelection:
+      case n: AST.MemberSelection =>
         val on: AST.Expression? = n.target()
         if n.name() == "value" && on is AST.Id && (on as AST.Id).name() == name { return value }
         if on != null && n.name() == "length" {
@@ -125,37 +125,37 @@ public:
           if s is String { return (s as String).length() as Long }
         }
         throw unknown()
-      case n is AST.MethodCall: return text(n)
-      case n is AST.Not: return !truth(eval(n.term()))
-      case n is AST.Negate: return arithmetic("-", 0L, eval(n.term()))
-      case n is AST.LogicalAnd: return truth(eval(n.lhs())) && truth(eval(n.rhs()))
-      case n is AST.LogicalOr: return truth(eval(n.lhs())) || truth(eval(n.rhs()))
-      case n is AST.Equal: return same(eval(n.lhs()), eval(n.rhs()))
-      case n is AST.NotEqual: return !same(eval(n.lhs()), eval(n.rhs()))
-      case n is AST.LessThan: return compared(eval(n.lhs()), eval(n.rhs())) < 0
-      case n is AST.LessOrEqual: return compared(eval(n.lhs()), eval(n.rhs())) <= 0
-      case n is AST.GreaterThan: return compared(eval(n.lhs()), eval(n.rhs())) > 0
-      case n is AST.GreaterOrEqual: return compared(eval(n.lhs()), eval(n.rhs())) >= 0
-      case n is AST.Addition: return arithmetic("+", eval(n.lhs()), eval(n.rhs()))
-      case n is AST.Subtraction: return arithmetic("-", eval(n.lhs()), eval(n.rhs()))
-      case n is AST.Multiplication: return arithmetic("*", eval(n.lhs()), eval(n.rhs()))
-      case n is AST.Division: return arithmetic("/", eval(n.lhs()), eval(n.rhs()))
-      case n is AST.Modulo: return arithmetic("%", eval(n.lhs()), eval(n.rhs()))
-      else: throw unknown()
+      case n: AST.MethodCall => return text(n)
+      case n: AST.Not => return !truth(eval(n.term()))
+      case n: AST.Negate => return arithmetic("-", 0L, eval(n.term()))
+      case n: AST.LogicalAnd => return truth(eval(n.lhs())) && truth(eval(n.rhs()))
+      case n: AST.LogicalOr => return truth(eval(n.lhs())) || truth(eval(n.rhs()))
+      case n: AST.Equal => return same(eval(n.lhs()), eval(n.rhs()))
+      case n: AST.NotEqual => return !same(eval(n.lhs()), eval(n.rhs()))
+      case n: AST.LessThan => return compared(eval(n.lhs()), eval(n.rhs())) < 0
+      case n: AST.LessOrEqual => return compared(eval(n.lhs()), eval(n.rhs())) <= 0
+      case n: AST.GreaterThan => return compared(eval(n.lhs()), eval(n.rhs())) > 0
+      case n: AST.GreaterOrEqual => return compared(eval(n.lhs()), eval(n.rhs())) >= 0
+      case n: AST.Addition => return arithmetic("+", eval(n.lhs()), eval(n.rhs()))
+      case n: AST.Subtraction => return arithmetic("-", eval(n.lhs()), eval(n.rhs()))
+      case n: AST.Multiplication => return arithmetic("*", eval(n.lhs()), eval(n.rhs()))
+      case n: AST.Division => return arithmetic("/", eval(n.lhs()), eval(n.rhs()))
+      case n: AST.Modulo => return arithmetic("%", eval(n.lhs()), eval(n.rhs()))
+      case _ => throw unknown()
     }
   }
 
   def holds(e: AST.Expression): Boolean = truth(eval(e))
 }
 
-/** One `case name is Kind[Type] when condition` of a choice. */
+/** One `case name: Kind[Type] if condition` of a choice. */
 record SyntaxCase(at: AST.Node, name: String, kind: String, typeName: String?, condition: AST.Expression?)
 
 /** The cases that lead to one block. */
 record SyntaxBranch(cases: List[SyntaxCase], body: AST.BlockExpression)
 
 /**
- * A template that starts with `select n { case k is Literal[Int]: ...; else: ... }`, where `n` is a
+ * A template that starts with `n match { case k: Literal[Int] => ...; case _ => ... }`, where `n` is a
  * variable of the pattern. The branch is chosen while compiling, from what the use has written.
  */
 final class SyntaxChoice(val variable: String, val branches: List[SyntaxBranch], val otherwise: AST.BlockExpression?, val ordinary: AST.Node?) {
@@ -178,16 +178,25 @@ final class SyntaxChoice(val variable: String, val branches: List[SyntaxBranch],
     return null
   }
 
+  /** `case a: A | b: B if c`: the guard, written once at the end, holds for each alternative. */
+  static def guarded(cases: List[SyntaxCase]): List[SyntaxCase] {
+    if cases.size() < 2 { return cases }
+    val condition = cases[cases.size() - 1].condition()
+    val out = new ArrayList[SyntaxCase]()
+    foreach c in cases { out.add(new SyntaxCase(c.at(), c.name(), c.kind(), c.typeName(), condition)) }
+    return out
+  }
+
 public:
   /** The choice `template` makes, or null when it is an ordinary expression. */
   static def of(template: AST.Expression, variables: Set[String], defined: Set[String]): SyntaxChoice? {
     var body = template
     if body is AST.BlockExpression && (body as AST.BlockExpression).elementsList().size() == 1 {
       val only: Object = (body as AST.BlockExpression).elementsList().get(0)
-      if only is AST.SelectExpression { body = only as AST.SelectExpression }
+      if only is AST.MatchExpression { body = only as AST.MatchExpression }
     }
-    if !(body is AST.SelectExpression) { return null }
-    val s = body as AST.SelectExpression
+    if !(body is AST.MatchExpression) { return null }
+    val s = body as AST.MatchExpression
     if !(s.condition() is AST.Id) || !variables.contains((s.condition() as AST.Id).name()) { return null }
     val branches = new ArrayList[SyntaxBranch]()
     var ordinary: AST.Node? = null
@@ -201,7 +210,7 @@ public:
           any = true
         }
       }
-      branches.add(new SyntaxBranch(cases, each.second()))
+      branches.add(new SyntaxBranch(guarded(cases), each.second()))
     }
     if !any { return null }
     return new SyntaxChoice((s.condition() as AST.Id).name(), branches, s.elseBlock(), ordinary)

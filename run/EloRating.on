@@ -80,25 +80,25 @@ public:
 
     var scoreW = 0.0
     var scoreB = 0.0
-    select m.result() {
-      case r is WhiteWins: { scoreW = 1.0; scoreB = 0.0 }
-      case r is BlackWins: { scoreW = 0.0; scoreB = 1.0 }
-      case r is Draw:      { scoreW = 0.5; scoreB = 0.5 }
+    m.result() match {
+      case r: WhiteWins => { scoreW = 1.0; scoreB = 0.0 }
+      case r: BlackWins => { scoreW = 0.0; scoreB = 1.0 }
+      case r: Draw => { scoreW = 0.5; scoreB = 0.5 }
     }
 
     this.ratings[m.white()] = rW + kFactor * (scoreW - eW)
     this.ratings[m.black()] = rB + kFactor * (scoreB - eB)
 
-    select m.result() {
-      case r is WhiteWins: {
+    m.result() match {
+      case r: WhiteWins => {
         this.winCounts[m.white()]  = (winCounts[m.white()]  as Int) + 1
         this.lossCounts[m.black()] = (lossCounts[m.black()] as Int) + 1
       }
-      case r is BlackWins: {
+      case r: BlackWins => {
         this.winCounts[m.black()]  = (winCounts[m.black()]  as Int) + 1
         this.lossCounts[m.white()] = (lossCounts[m.white()] as Int) + 1
       }
-      case r is Draw: {
+      case r: Draw => {
         this.drawCounts[m.white()] = (drawCounts[m.white()] as Int) + 1
         this.drawCounts[m.black()] = (drawCounts[m.black()] as Int) + 1
       }

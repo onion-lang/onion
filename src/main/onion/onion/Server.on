@@ -42,13 +42,13 @@ import {
  *   server.api("/api").get("/todos").returns(Todo::doc().list()) { req -> store.all() }
  *   server.spa("web/dist")
  *
- * Routing by regex, which is what pairs with Onion's `re"…"` select patterns:
+ * Routing by regex, which is what pairs with Onion's `re"…"` match patterns:
  *
  *   server.handleAll { req ->
- *     select req.path() {
- *       case re"/users/(\d+)" (id): Server::json("{\"id\":" + id + "}")
- *       case "/health":             Server::text("ok")
- *       else:                       Server::notFound()
+ *     req.path() match {
+ *       case re"/users/(\d+)" (id) => Server::json("{\"id\":" + id + "}")
+ *       case "/health" =>             Server::text("ok")
+ *       case _ =>                       Server::notFound()
  *     }
  *   }
  *
@@ -1328,7 +1328,7 @@ public:
 
     /**
      * Routes everything not matched otherwise. This is the hook for doing the
-     * routing in Onion — `select` over `request.path()` with `re"…"` patterns — rather
+     * routing in Onion — `match` over `request.path()` with `re"…"` patterns — rather
      * than registering paths one at a time. Without it, a path whose routes are all for
      * other methods answers 405, and an unknown path 404.
      */
@@ -2007,58 +2007,58 @@ private:
 
   /** The standard name of an error status, or a general one. */
   internal static def reason(status: Int): String =
-    select status {
-      case 400: "Bad Request"
-      case 401: "Unauthorized"
-      case 403: "Forbidden"
-      case 404: "Not Found"
-      case 405: "Method Not Allowed"
-      case 409: "Conflict"
-      case 412: "Precondition Failed"
-      case 413: "Content Too Large"
-      case 415: "Unsupported Media Type"
-      case 416: "Range Not Satisfiable"
-      case 422: "Unprocessable Content"
-      case 426: "Upgrade Required"
-      case 429: "Too Many Requests"
-      case 500: "Internal Server Error"
-      case 503: "Service Unavailable"
-      else: if status < 500 { "Client Error" } else { "Server Error" }
+    status match {
+      case 400 => "Bad Request"
+      case 401 => "Unauthorized"
+      case 403 => "Forbidden"
+      case 404 => "Not Found"
+      case 405 => "Method Not Allowed"
+      case 409 => "Conflict"
+      case 412 => "Precondition Failed"
+      case 413 => "Content Too Large"
+      case 415 => "Unsupported Media Type"
+      case 416 => "Range Not Satisfiable"
+      case 422 => "Unprocessable Content"
+      case 426 => "Upgrade Required"
+      case 429 => "Too Many Requests"
+      case 500 => "Internal Server Error"
+      case 503 => "Service Unavailable"
+      case _ => if status < 500 { "Client Error" } else { "Server Error" }
     }
 
   /** By extension, from a fixed list: the JDK's own guess depends on the machine. */
   static def contentType(fileName: String): String =
-    select fileName.substring(fileName.lastIndexOf(".") + 1).toLowerCase(java.util.Locale::ROOT) {
-      case "html", "htm": "text/html; charset=utf-8"
-      case "css": "text/css; charset=utf-8"
-      case "js", "mjs": "text/javascript; charset=utf-8"
-      case "json", "map": "application/json; charset=utf-8"
-      case "txt", "log": "text/plain; charset=utf-8"
-      case "md": "text/markdown; charset=utf-8"
-      case "csv": "text/csv; charset=utf-8"
-      case "xml": "application/xml; charset=utf-8"
-      case "svg": "image/svg+xml"
-      case "png": "image/png"
-      case "jpg", "jpeg": "image/jpeg"
-      case "gif": "image/gif"
-      case "webp": "image/webp"
-      case "avif": "image/avif"
-      case "ico": "image/x-icon"
-      case "woff": "font/woff"
-      case "woff2": "font/woff2"
-      case "ttf": "font/ttf"
-      case "otf": "font/otf"
-      case "mp3": "audio/mpeg"
-      case "ogg": "audio/ogg"
-      case "wav": "audio/wav"
-      case "mp4": "video/mp4"
-      case "webm": "video/webm"
-      case "pdf": "application/pdf"
-      case "zip": "application/zip"
-      case "gz": "application/gzip"
-      case "wasm": "application/wasm"
-      case "webmanifest": "application/manifest+json"
-      else: "application/octet-stream"
+    fileName.substring(fileName.lastIndexOf(".") + 1).toLowerCase(java.util.Locale::ROOT) match {
+      case "html" | "htm" => "text/html; charset=utf-8"
+      case "css" => "text/css; charset=utf-8"
+      case "js" | "mjs" => "text/javascript; charset=utf-8"
+      case "json" | "map" => "application/json; charset=utf-8"
+      case "txt" | "log" => "text/plain; charset=utf-8"
+      case "md" => "text/markdown; charset=utf-8"
+      case "csv" => "text/csv; charset=utf-8"
+      case "xml" => "application/xml; charset=utf-8"
+      case "svg" => "image/svg+xml"
+      case "png" => "image/png"
+      case "jpg" | "jpeg" => "image/jpeg"
+      case "gif" => "image/gif"
+      case "webp" => "image/webp"
+      case "avif" => "image/avif"
+      case "ico" => "image/x-icon"
+      case "woff" => "font/woff"
+      case "woff2" => "font/woff2"
+      case "ttf" => "font/ttf"
+      case "otf" => "font/otf"
+      case "mp3" => "audio/mpeg"
+      case "ogg" => "audio/ogg"
+      case "wav" => "audio/wav"
+      case "mp4" => "video/mp4"
+      case "webm" => "video/webm"
+      case "pdf" => "application/pdf"
+      case "zip" => "application/zip"
+      case "gz" => "application/gzip"
+      case "wasm" => "application/wasm"
+      case "webmanifest" => "application/manifest+json"
+      case _ => "application/octet-stream"
     }
 
   /** `%41` to `A`. Unlike a form or a query, a path or a cookie keeps its `+`. */

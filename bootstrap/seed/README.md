@@ -30,6 +30,6 @@ adds about 3.5 MB to the history.
 3. Update the checksum below (`sha256sum bootstrap/seed/onion-seed.jar`).
 4. Run `./build.on test`, which builds with the new seed.
 
-SHA-256: `4629ede18e5ecf93ef5c3649e9ba976de02098250599d07b2b471dcfb1bcd20a`
+SHA-256: `51e5272fc4d307412b7ad7011b3d0fb37c4e30395732d895a982d4d8861b313b`
 
 See [the bootstrap](../../docs/design/self-hosting-bootstrap.md) for the design.

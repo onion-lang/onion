@@ -34,18 +34,18 @@ foreach (x, y, z) in [new Point(1, 2, 3)] { println(x + y + z) }   // 6
 foreach (key, value) in ["a=1", "b=2"].map { s -> s.split("=") } { println(key) }
 ```
 
-## パターンマッチング（select）
+## パターンマッチング（match）
 
-`switch` ではなく `select` を使います。
+`switch` ではなく `match` を使います。
 
 ```onion
-select value {
-case 1, 2, 3: handleSmall()
-case s is String: handleString(s)        // 型パターン（: ではなく is）
-case Point(x, y): handlePoint(x, y)      // レコード分解
-case n when n > 0: handlePositive(n)     // ガード
-case re"(\d+)" (num): handleNumber(num)  // 正規表現パターン（コンパイル時に検査）
-else: handleOther()
+value match {
+case 1 | 2 | 3 => handleSmall()
+case s: String => handleString(s)        // 型パターン（名前: 型）
+case Point(x, y) => handlePoint(x, y)      // レコード分解
+case n if n > 0 => handlePositive(n)     // ガード
+case re"(\d+)" (num) => handleNumber(num)  // 正規表現パターン（コンパイル時に検査）
+case _ => handleOther()
 }
 ```
 
@@ -58,17 +58,17 @@ record Num(v: Int) conforms E
 record Add(l: E, r: E) conforms E
 record Wrap(x: Object)
 
-select e {
-  case Add(l, n is Num): println("added " + n.v())  // ここでの n は Num
-  case Add(l, r):        println("added something else")
-  case n is Num:         println("just " + n.v())
+e match {
+  case Add(l, n: Num) => println("added " + n.v())  // ここでの n は Num
+  case Add(l, r) => println("added something else")
+  case n: Num => println("just " + n.v())
 }
 
 // 成分の宣言型がレコードでない場合にも使えます
 // （入れ子のコンストラクタパターンでは表現できないケース）
-select w {
-  case Wrap(s is String): println(s.toUpperCase())
-  case Wrap(o):           println("not a string")
+w match {
+  case Wrap(s: String) => println(s.toUpperCase())
+  case Wrap(o) => println("not a string")
 }
 ```
 
@@ -82,16 +82,16 @@ sealed な階層に対しては網羅性が検査されます（漏れは E0042�
 も、これでケースごとにマッチできます。
 
 ```onion
-def describe(r: Result[Int, String]): String = select r {
-  case o is Result.Ok:  "ok " + (o.value() + 1)    // o は Result.Ok[Int, String]
-  case e is Result.Err: "failed: " + e.error()
+def describe(r: Result[Int, String]): String = r match {
+  case o: Result.Ok => "ok " + (o.value() + 1)    // o は Result.Ok[Int, String]
+  case e: Result.Err => "failed: " + e.error()
 }
 ```
 
 Onion の `enum` と同じく、束縛は検査対象の型引数を引き継ぐので、`o.value()` は `Int`、
 `e.error()` は `String` になります。この 3 つは `sealed` な Java インターフェースで、網羅性検査は
 Java クラスの `permits` も読みます。上の例から `Result.Err` を外すと E0042 になり、両方そろって
-いれば `else` は要りません。自作の jar にある sealed な階層でも同じです。
+いれば `case _` は要りません。自作の jar にある sealed な階層でも同じです。
 
 ネストしたクラスはドット区切りの名前でインポートでき（別名も可）、以後は単純名で使えます。
 
@@ -108,7 +108,7 @@ import {
 （`Result.Okk`）は E0003 で、外側クラスのメンバーから候補を示します（`did you mean: Result.Ok`）。
 
 分解パターンはどのレコードにも使えます。コンパイル済みライブラリのレコードは、ドット区切りの
-名前で書きます（`case Result.Ok(v): v`）。
+名前で書きます（`case Result.Ok(v) => v`）。
 
 ## break / continue
 

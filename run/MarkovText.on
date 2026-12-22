@@ -3,7 +3,7 @@
 // extension methods (String, Int), foreach (k,v) on Map, collection pipelines
 // (filter/map/fold/sortedBy/distinct/groupBy/count), nullable types, string
 // interpolation, Rand::nextInt, Strings::splitRegex/repeat, closures, and
-// select / type-pattern matching.
+// match / type-pattern matching.
 
 // ─── Extensions ───────────────────────────────────────────────────────────────
 
@@ -40,10 +40,10 @@ enum TextCategory {
   case Technical
 
 public:
-  def label(): String = select this {
-    case s is Scientific: "Scientific"
-    case l is Literary:   "Literary"
-    case t is Technical:  "Technical"
+  def label(): String = this match {
+    case s: Scientific => "Scientific"
+    case l: Literary => "Literary"
+    case t: Technical => "Technical"
   }
 }
 

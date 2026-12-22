@@ -6,7 +6,7 @@
 //   extension methods on String/Int, collection pipelines
 //   (sortedBy/fold/filter/count/find), while/foreach/break,
 //   string interpolation, static val, try/catch,
-//   select with value patterns, |> pipeline.
+//   match with value patterns, |> pipeline.
 
 // ─── Extensions ──────────────────────────────────────────────────────────────
 
@@ -320,9 +320,9 @@ def main(): void {
     val bwtRes: BwtResult = bwtEncode(text)
     val bwtRunList: List[BwtRun] = bwtRuns(bwtRes.transform())
     val saved: Int = rawRuns.size - bwtRunList.size
-    val direction: String = select saved {
-      case 0:  "same"
-      else:    if saved > 0 { "#{saved} fewer runs" } else { "#{0 - saved} more" }
+    val direction: String = saved match {
+      case 0 => "same"
+      case _ => if saved > 0 { "#{saved} fewer runs" } else { "#{0 - saved} more" }
     }
     IO::println("  #{label.rpad(14)} #{rawRuns.size.lpad(5)}  #{bwtRunList.size.lpad(8)}  #{direction}")
     ci++

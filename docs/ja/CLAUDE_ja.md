@@ -404,11 +404,11 @@ for var i: Int = 0; i < 10; i++ { ... }
 // foreach
 foreach item: Type in collection { ... }
 
-// select（値に対するパターンマッチング）
-select value {
-case 1, 2, 3: ...
-case 4: ...
-else: ...
+// match（値に対するパターンマッチング）
+value match {
+case 1 | 2 | 3 => ...
+case 4 => ...
+case _ => ...
 }
 
 // breakとcontinue
@@ -457,12 +457,12 @@ val body = http"https://api.example.com/x".get()
 def sql(q: String): String = "[SQL] " + q.trim()
 val query = sql"SELECT * FROM t"             // -> sql("SELECT * FROM t")
 
-// 正規表現リテラルは select のパターンとしても第一級（ANCHORED マッチ。コンパイル時に
+// 正規表現リテラルは match のパターンとしても第一級（ANCHORED マッチ。コンパイル時に
 // チェックされる: 不正なパターンは E0059、グループ数と束縛数の不一致は E0060）:
-select request {
-  case re"GET (\S+) HTTP/(\S+)" (path, ver): handleGet(path, ver)
-  case re"PING": pong()
-  else: bad()
+request match {
+  case re"GET (\S+) HTTP/(\S+)" (path, ver) => handleGet(path, ver)
+  case re"PING" => pong()
+  case _ => bad()
 }
 
 // パターン付きレコード: `from re"..."` はシェイプから型付きパーサーを導出する。
@@ -525,11 +525,15 @@ try {
 | `if (condition) { }` | `if condition { }` - 条件を括弧で囲まない |
 | `while (condition) { }` | `while condition { }` - 括弧なし |
 | `else if condition { }` | ✓ 正しい - `else if`チェーンはサポートされている（式としても使える） |
-| `switch value { case 1: }` | `select value { case 1: }` - `switch`ではなく`select` |
-| `case s: String:`（Java/Scala流パターン） | `case s is String:` - 型パターンは`is`を使う。sealedの網羅性チェック（E0042）が適用される |
-| `case o is Result.Ok:`（ネストしたJava型）は未対応？ | ✓ 正しい - 型パターンにはネストしたJavaクラスをドット区切りで書ける（`Result.Ok`、`onion.Outcome.Bad`、`Map.Entry`、さらに深い`a.B.C.D`）。束縛はスクルーティニーの型引数を復元し、Javaの`sealed ... permits`なスクルーティニーにもE0042の網羅性チェックが効く。クラスファイルのレコードも、ドット区切りの名前で分解できる（`case Result.Ok(v)`） |
-| `case Add(l, n is Num):` のようなネストした型パターン？ | ✓ 正しい - 型パターンはデストラクチャリングの中にネストでき、束縛された値は絞り込まれた型として使える。レコードでない要素にも使える（`case Wrap(s is String)`） |
-| `case Circle(r):` は非サポート？ | ✓ 正しい - レコードのデストラクチャリングパターンは動作する。`case x when guard:` も使える |
+| `switch value { case 1: }` | `value match { case 1 => }` - `switch`ではなく`match` |
+| `select value { case 1, 2: ... else: ... }`（廃止されたOnionの構文） | `value match { case 1 \| 2 => ... case _ => ... }` - 値が先、`match`が後。`onion migrate`が書き換える |
+| `match value { ... }` | `value match { ... }` - Scalaと同じく`match`は中置。キーワードになるのはこの位置だけ |
+| `case s is String =>` / `case String s ->`（Java） | `case s: String =>` - Scalaと同じ。`_: String`は何も束縛しない。sealedの網羅性チェック（E0042）が適用される |
+| `case x when x > 0` | `case x if x > 0 =>` - ガードは`if` |
+| 変数と比べるつもりの `case limit =>` | `` case `limit` => `` - 小文字で始まる名前は束縛になる。大文字で始まる名前とバッククォート付きの名前は比較になる（enum定数の名前は常にその定数） |
+| `case o: Result.Ok =>`（ネストしたJava型）は未対応？ | ✓ 正しい - 型パターンにはネストしたJavaクラスをドット区切りで書ける（`Result.Ok`、`onion.Outcome.Bad`、`Map.Entry`、さらに深い`a.B.C.D`）。束縛はスクルーティニーの型引数を復元し、Javaの`sealed ... permits`なスクルーティニーにもE0042の網羅性チェックが効く。クラスファイルのレコードも、ドット区切りの名前で分解できる（`case Result.Ok(v)`） |
+| `case Add(l, n: Num) =>` のようなネストした型パターン？ | ✓ 正しい - 型パターンはデストラクチャリングの中にネストでき、束縛された値は絞り込まれた型として使える。レコードでない要素にも使える（`case Wrap(s: String)`） |
+| `case Circle(r) =>` は非サポート？ | ✓ 正しい - レコードのデストラクチャリングパターンは動作する。`case x if guard =>` も使える |
 | `for (int i = 0; ...)` | `for var i: Int = 0; ...` - 括弧なし |
 | `for i in 0..10`（他言語） | `foreach i: Int in 0..10` - 範囲: `a..b`は両端含む、`a..<b`は上端を含まない |
 | `i += 1`, `i -= 1`, `i++` | ✓ 正しい - 複合代入と`++`/`--`は文として使える |
@@ -615,11 +619,11 @@ try {
 | 補助的な型を別のトップレベルクラスにする（または Java の `static class Inner`） | `class Parser { public: record Result(n: Int); enum Mode { STRICT, LOOSE } }` - クラス・レコード・enum・インターフェースの本体の中で `class`/`record`/`interface`/`enum` を宣言できます（インターフェースの中では public です: `sealed interface Res { record Ok(v: Int) conforms Res }`）。ホストの中では `Result`、外では `Parser.Result`（JVM 上は `Parser$Result`）。常に static で、外側のインスタンスもホストの型パラメータも持ちません。`private:` セクション（または最初のセクションより前）の型は、最も外側の型の中でだけ名前を書けます（E0015） |
 | メソッドを持つレコード？ | `record Fraction(num: Int, den: Int) { public: def plus(o: Fraction): Fraction = ...; static def of(...) ... }` - レコードは `{ access-section* }` 本体（インスタンス/静的/演算子メソッド、privateヘルパー）を持てる。メソッドからは生成されたアクセサが見える。ジェネリックなインターフェースを実装するジェネリックレコードでも動作する（`record Foo[T](v: T) conforms Bar[T]`） |
 | `enum Planet(mass: Double) { MERCURY(3.3) }` | ✓ 正しい - データを持つenum。`mass()` アクセサ、`values()`/`valueOf()` が使える |
-| ADT（直和型）のenum？ | `enum Shape { case Circle(radius: Double); case Square(side: Double); case Origin; public: def area(): Double = select this { case c is Circle: ...; case o is Origin: 0.0 } }` - `case` キーワードで宣言する各ケースがそれぞれのフィールドを持つ。sealedインターフェース＋ケースごとのrecordに脱糖され、`select` の網羅性チェック（E0042）が適用される。フィールドが無いケース（シングルトン）は `new Origin()` で作るゼロフィールドrecordになる。`case`-enumは `java.lang.Enum` ではなくsealed階層（`values()`/`ordinal()` は無い）。共有パラメータと `case` ケースの混在はエラー |
+| ADT（直和型）のenum？ | `enum Shape { case Circle(radius: Double); case Square(side: Double); case Origin; public: def area(): Double = this match { case c: Circle => ...; case o: Origin => 0.0 } }` - `case` キーワードで宣言する各ケースがそれぞれのフィールドを持つ。sealedインターフェース＋ケースごとのrecordに脱糖され、`match` の網羅性チェック（E0042）が適用される。フィールドが無いケース（シングルトン）は `new Origin()` で作るゼロフィールドrecordになる。`case`-enumは `java.lang.Enum` ではなくsealed階層（`values()`/`ordinal()` は無い）。共有パラメータと `case` ケースの混在はエラー |
 | ジェネリックなADT enum？ | `enum Opt[T] { case Some(value: T); case Nothing }` - 型パラメータは生成されるsealedインターフェースと各ケースのrecordに伝播する。型パターンはスクルーティニーの型引数を復元するので、`Opt[String]` から `Some` をマッチさせると `Some[String]` が束縛され、`s.value()` は `String` になる。*homogeneous*（データを持たない）enumは型パラメータを取れない（`java.lang.Enum`になるため） |
-| `case Ping(id: Int) derive!(Json)` / `case Leaf { def f() ... }` / `case X(...) from re"..."` | `case` には本体も節も付けられない（ヒント付きの構文エラー）。そのケースは enum の外で record として宣言する: `record Ping(id: Int) [from re"..."] [derive!(Json)] conforms Msg { public: def ... }`（`from`/`derive!` は `conforms` の前。メソッドは `public:` の下）。ジェネリックな enum では型パラメータを両側に書く: `record Some[T](value: T) conforms Opt[T]`。sealed集合に加わるので `select` には引き続き列挙が必要（E0042） |
+| `case Ping(id: Int) derive!(Json)` / `case Leaf { def f() ... }` / `case X(...) from re"..."` | `case` には本体も節も付けられない（ヒント付きの構文エラー）。そのケースは enum の外で record として宣言する: `record Ping(id: Int) [from re"..."] [derive!(Json)] conforms Msg { public: def ... }`（`from`/`derive!` は `conforms` の前。メソッドは `public:` の下）。ジェネリックな enum では型パラメータを両側に書く: `record Some[T](value: T) conforms Opt[T]`。sealed集合に加わるので `match` には引き続き列挙が必要（E0042） |
 | レコードの成分を検査する（Javaのコンパクトコンストラクタ） | `record Interval(lo: Int, hi: Int) { public: def this { if lo > hi { throw ... } } }` - パラメータも`return`もない`def this`を1つ書ける。成分が格納される前に実行され、成分に代入すると格納される値が変わる。それ以外の`def this`はE0089 |
-| `onion.Result`/`Option`/`Outcome`をケースでマッチ？ | `select r { case o is Result.Ok: o.value(); case e is Result.Err: e.error() }`（`Option.Some`/`Option.None`、`Outcome.Ok`/`Outcome.Bad`も同様） - sealedなインターフェースにネストしたレコード。型でマッチするか分解でき（`case Result.Ok(v): v`）、スクルーティニーの型引数で束縛され、全ケースをそろえれば網羅的 |
+| `onion.Result`/`Option`/`Outcome`をケースでマッチ？ | `r match { case o: Result.Ok => o.value(); case e: Result.Err => e.error() }`（`Option.Some`/`Option.None`、`Outcome.Ok`/`Outcome.Bad`も同様） - sealedなインターフェースにネストしたレコード。型でマッチするか分解でき（`case Result.Ok(v) => v`）、スクルーティニーの型引数で束縛され、全ケースをそろえれば網羅的 |
 | レコードから手でパーサーを書く | `record R(...) from re"..."` - `R::parse(s): R?`（アンカー一致、非マッチ/変換失敗はnull）と `R::parseAll(text): List` を合成する。`from` は `conforms` より前に書く |
 | `null` ではなく失敗理由すべてが欲しい、あるいはレコード1つに複数の境界を名付けたい？ | `record R(...) { shape name = re"..." }` - `R::name(): onion.Shape[R]` を合成する。`.parse(s)` は `Outcome[R]`（値、またはそれが得られなかった全理由を `Defect` として保持する）を返し、可逆な場合は `.print(v)` で書き戻せる。`shape` 節はレコード1つに複数付けられる（正規表現以外に `shape name = json`/`config` という書式指定も可）。`from re"..."` と共存できる |
 | `shape doc = json` のレコードにリストや入れ子のオブジェクトを持たせたい？ / LLM の構造化出力用の JSON Schema が欲しい？ | `record S(tags: List[String], owner: Action, acts: List[Action], note: String?) { shape doc = json }` - json shape （json だけ。正規表現/yaml/config はスカラーのままで、それ以外は句を名指しする E0061）はスカラーの `List[S]`、自身の json shape を宣言したレコード `R`（その最初の json shape で読む）、`List[R]`、`T?`（キーの欠落または null）も読む。欠陥は `acts[2].owner` のようなパスを持つ。`S::doc().jsonSchema()` は JSON Schema のテキストを返し（閉じたオブジェクト、`required` は null 非許容の成分）、`hasJsonSchema()` が true になるのは json shape だけ |
@@ -640,7 +644,7 @@ try {
 | `(Int, Int) -> Int` | ✓ 正しい - 複数引数の関数型 |
 | `f as (Int -> Int)` | ✓ 正しい - 関数型は括弧で囲める |
 | `list.map { x => x * 2 }` | `list.map { x -> x * 2 }` - トレイリングラムダの矢印も`->`。`=>`は言語には存在しない（関数型、`(x) -> e`、`{ x -> e }`のすべてで矢印は`->`の一種類だけ） |
-| `Future::async(() -> { return compute(); })` | `Future::async { compute() }` - トレイリングラムダは static 呼び出しにも直接付けられる（間に空の`()`は不要）。引数なしなら矢印も不要（`{ -> 本体 }`も可）で、ブロック最後の式が値になる。条件位置（`if c {`・`while c {`・`foreach x in xs {`・`select v {`・`for`ヘッダ）では裸の`{`は従来どおり文ブロックなので、そこでラムダを渡すなら呼び出しを括弧で囲む（`if (f { 1 }) == 1 {`） |
+| `Future::async(() -> { return compute(); })` | `Future::async { compute() }` - トレイリングラムダは static 呼び出しにも直接付けられる（間に空の`()`は不要）。引数なしなら矢印も不要（`{ -> 本体 }`も可）で、ブロック最後の式が値になる。条件位置（`if c {`・`while c {`・`foreach x in xs {`・`match v {`・`for`ヘッダ）では裸の`{`は従来どおり文ブロックなので、そこでラムダを渡すなら呼び出しを括弧で囲む（`if (f { 1 }) == 1 {`） |
 | `stream().map().collect()` | `list.map { ... }.filter { ... }` - List/Iterable/配列に組み込みのextensionパイプラインがある |
 
 ### メソッド呼び出し
@@ -693,7 +697,7 @@ try {
 | `Pattern.compile("\\d+")` | `re"\d+"` - 生の正規表現リテラル（二重エスケープ不要） |
 | `new File(p).read...` | `file"path".text()` / `.lines()` / `.csv()` / `.json()` - リソースリテラル（動的には`file(p)`） |
 | `x.let { f(it) }`（Kotlin風） | `x \|> f` - パイプラインが`x`を`f`の第一引数として渡す |
-| `when (s) { matches(...) }` | `case re"(\d+)" (n):` - 正規表現のselectパターン。コンパイル時にチェックされる |
+| `when (s) { matches(...) }` | `case re"(\d+)" (n) =>` - 正規表現のmatchパターン。コンパイル時にチェックされる |
 | main内での手動`args`解析 | `def main(name: String, n: Int = 1)` - シグネチャからauto-CLIがフラグ/usageを導出する |
 
 ## 既知の制限

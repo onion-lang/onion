@@ -39,10 +39,10 @@ public:
 
 def dayName(n: Int): String {
   var r: String = "?"
-  select n {
-    case 1: r = "Mon"
-    case 2: r = "Tue"
-    else: r = "other"
+  n match {
+    case 1 => r = "Mon"
+    case 2 => r = "Tue"
+    case _ => r = "other"
   }
   return r
 }

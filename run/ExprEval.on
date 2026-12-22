@@ -22,38 +22,38 @@ enum Expr {
   case Pow(base: Expr, exp: Expr)
   case Neg(operand: Expr)
 public:
-  def eval(env: Map[String, Double]): Double = select this {
-    case n is Num: n.value()
-    case v is Var: {
+  def eval(env: Map[String, Double]): Double = this match {
+    case n: Num => n.value()
+    case v: Var => {
       val r: Double? = env[v.name()]
       if r == null { 0.0 } else { r }
     }
-    case a is Add: a.left().eval(env) + a.right().eval(env)
-    case s is Sub: s.left().eval(env) - s.right().eval(env)
-    case m is Mul: m.left().eval(env) * m.right().eval(env)
-    case d is Div: d.left().eval(env) / d.right().eval(env)
-    case p is Pow: Math::pow(p.base().eval(env), p.exp().eval(env))
-    case n is Neg: -(n.operand().eval(env))
+    case a: Add => a.left().eval(env) + a.right().eval(env)
+    case s: Sub => s.left().eval(env) - s.right().eval(env)
+    case m: Mul => m.left().eval(env) * m.right().eval(env)
+    case d: Div => d.left().eval(env) / d.right().eval(env)
+    case p: Pow => Math::pow(p.base().eval(env), p.exp().eval(env))
+    case n: Neg => -(n.operand().eval(env))
   }
 
   // Symbolic derivative with respect to variable `wrt`
-  def diff(wrt: String): Expr = select this {
-    case n is Num:  new Num(0.0)
-    case v is Var:  if v.name() == wrt { new Num(1.0) } else { new Num(0.0) }
-    case a is Add:  simplify(new Add(a.left().diff(wrt), a.right().diff(wrt)))
-    case s is Sub:  simplify(new Sub(s.left().diff(wrt), s.right().diff(wrt)))
-    case m is Mul:  simplify(new Add(
+  def diff(wrt: String): Expr = this match {
+    case n: Num => new Num(0.0)
+    case v: Var => if v.name() == wrt { new Num(1.0) } else { new Num(0.0) }
+    case a: Add => simplify(new Add(a.left().diff(wrt), a.right().diff(wrt)))
+    case s: Sub => simplify(new Sub(s.left().diff(wrt), s.right().diff(wrt)))
+    case m: Mul => simplify(new Add(
                       new Mul(m.left().diff(wrt), m.right()),
                       new Mul(m.left(), m.right().diff(wrt))
                     ))
-    case d is Div:  simplify(new Div(
+    case d: Div => simplify(new Div(
                       new Sub(
                         new Mul(d.left().diff(wrt), d.right()),
                         new Mul(d.left(), d.right().diff(wrt))
                       ),
                       new Mul(d.right(), d.right())
                     ))
-    case p is Pow:  {
+    case p: Pow => {
       // d/dx x^n = n * x^(n-1), for constant exponent
       val expVal: Expr = p.exp()
       simplify(new Mul(
@@ -61,65 +61,65 @@ public:
         new Mul(new Pow(p.base(), new Sub(expVal, new Num(1.0))), p.base().diff(wrt))
       ))
     }
-    case n is Neg: simplify(new Neg(n.operand().diff(wrt)))
+    case n: Neg => simplify(new Neg(n.operand().diff(wrt)))
   }
 
-  def toStr(): String = select this {
-    case n is Num: {
+  def toStr(): String = this match {
+    case n: Num => {
       val v = n.value()
       if v == (v as Int as Double) { "#{v as Int}" } else { "#{v}" }
     }
-    case v is Var:  v.name()
-    case a is Add:  "(#{a.left().toStr()} + #{a.right().toStr()})"
-    case s is Sub:  "(#{s.left().toStr()} - #{s.right().toStr()})"
-    case m is Mul:  "(#{m.left().toStr()} * #{m.right().toStr()})"
-    case d is Div:  "(#{d.left().toStr()} / #{d.right().toStr()})"
-    case p is Pow:  "#{p.base().toStr()}^#{p.exp().toStr()}"
-    case n is Neg:  "(-#{n.operand().toStr()})"
+    case v: Var => v.name()
+    case a: Add => "(#{a.left().toStr()} + #{a.right().toStr()})"
+    case s: Sub => "(#{s.left().toStr()} - #{s.right().toStr()})"
+    case m: Mul => "(#{m.left().toStr()} * #{m.right().toStr()})"
+    case d: Div => "(#{d.left().toStr()} / #{d.right().toStr()})"
+    case p: Pow => "#{p.base().toStr()}^#{p.exp().toStr()}"
+    case n: Neg => "(-#{n.operand().toStr()})"
   }
 }
 
 // Algebraic simplification pass (single-step; repeated until stable for deeper reduction)
-def simplify(e: Expr): Expr = select e {
-  case a is Add: select a.left() {
-    case ln is Num: select a.right() {
-      case rn is Num: new Num(ln.value() + rn.value())
-      else: if ln.value() == 0.0 { a.right() } else { e }
+def simplify(e: Expr): Expr = e match {
+  case a: Add => a.left() match {
+    case ln: Num => a.right() match {
+      case rn: Num => new Num(ln.value() + rn.value())
+      case _ => if ln.value() == 0.0 { a.right() } else { e }
     }
-    else: select a.right() {
-      case rn is Num: if rn.value() == 0.0 { a.left() } else { e }
-      else: e
-    }
-  }
-  case s is Sub: select s.left() {
-    case ln is Num: select s.right() {
-      case rn is Num: new Num(ln.value() - rn.value())
-      else: e
-    }
-    else: select s.right() {
-      case rn is Num: if rn.value() == 0.0 { s.left() } else { e }
-      else: e
+    case _ => a.right() match {
+      case rn: Num => if rn.value() == 0.0 { a.left() } else { e }
+      case _ => e
     }
   }
-  case m is Mul: select m.left() {
-    case ln is Num: select m.right() {
-      case rn is Num: new Num(ln.value() * rn.value())
-      else: if ln.value() == 0.0 { new Num(0.0) } else if ln.value() == 1.0 { m.right() } else { e }
+  case s: Sub => s.left() match {
+    case ln: Num => s.right() match {
+      case rn: Num => new Num(ln.value() - rn.value())
+      case _ => e
     }
-    else: select m.right() {
-      case rn is Num: if rn.value() == 0.0 { new Num(0.0) } else if rn.value() == 1.0 { m.left() } else { e }
-      else: e
+    case _ => s.right() match {
+      case rn: Num => if rn.value() == 0.0 { s.left() } else { e }
+      case _ => e
     }
   }
-  case d is Div: select d.right() {
-    case rn is Num: if rn.value() == 1.0 { d.left() } else { e }
-    else: e
+  case m: Mul => m.left() match {
+    case ln: Num => m.right() match {
+      case rn: Num => new Num(ln.value() * rn.value())
+      case _ => if ln.value() == 0.0 { new Num(0.0) } else if ln.value() == 1.0 { m.right() } else { e }
+    }
+    case _ => m.right() match {
+      case rn: Num => if rn.value() == 0.0 { new Num(0.0) } else if rn.value() == 1.0 { m.left() } else { e }
+      case _ => e
+    }
   }
-  case p is Pow: select p.exp() {
-    case en is Num: if en.value() == 0.0 { new Num(1.0) } else if en.value() == 1.0 { p.base() } else { e }
-    else: e
+  case d: Div => d.right() match {
+    case rn: Num => if rn.value() == 1.0 { d.left() } else { e }
+    case _ => e
   }
-  else: e
+  case p: Pow => p.exp() match {
+    case en: Num => if en.value() == 0.0 { new Num(1.0) } else if en.value() == 1.0 { p.base() } else { e }
+    case _ => e
+  }
+  case _ => e
 }
 
 // ── Parser ────────────────────────────────────────────────────────────────────

@@ -1,6 +1,6 @@
 // CipherWorkbench.on - Classical cipher implementations
 // Exercises: records, extension methods, Map ops, closures, enum,
-// select/match, foreach, string interpolation, while loops, for loop.
+// match, foreach, string interpolation, while loops, for loop.
 
 extension Int {
   def isLetter(): Boolean = (this >= 65 && this <= 90) || (this >= 97 && this <= 122)

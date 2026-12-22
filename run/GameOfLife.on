@@ -3,7 +3,7 @@
 // record with methods (Generation, Cell), class with map-based sparse grid
 // (GameOfLife), Statistics class, extension methods on Int (wrap, abs),
 // collection pipelines (map/filter/sortedBy/groupBy/fold/find/distinct),
-// select with type/value patterns, string interpolation, foreach on map
+// match with type/value patterns, string interpolation, foreach on map
 // (k,v), nullable map lookup, for-loop nesting, while loop, tail-recursive
 // generation runner, closures stored in vals.
 
@@ -18,12 +18,12 @@ enum CellState { Dead, Alive }
 enum PatternKind {
   Glider, Blinker, Beacon, RPentomino, Pulsar
 public:
-  def label(): String = select this {
-    case PatternKind::Glider:     "Glider (spaceship)"
-    case PatternKind::Blinker:    "Blinker (period-2 oscillator)"
-    case PatternKind::Beacon:     "Beacon (period-2 oscillator)"
-    case PatternKind::RPentomino: "R-Pentomino (chaotic)"
-    case PatternKind::Pulsar:     "Pulsar (period-3 oscillator)"
+  def label(): String = this match {
+    case PatternKind::Glider => "Glider (spaceship)"
+    case PatternKind::Blinker => "Blinker (period-2 oscillator)"
+    case PatternKind::Beacon => "Beacon (period-2 oscillator)"
+    case PatternKind::RPentomino => "R-Pentomino (chaotic)"
+    case PatternKind::Pulsar => "Pulsar (period-3 oscillator)"
   }
 }
 
@@ -158,27 +158,27 @@ public:
 
   // ── seed patterns ──────────────────────────────────────────────────────
 
-  def seedPattern(kind: PatternKind, ox: Int, oy: Int): void { select kind {
-    case PatternKind::Glider:
+  def seedPattern(kind: PatternKind, ox: Int, oy: Int): void { kind match {
+    case PatternKind::Glider =>
       setAlive(ox+1, oy)
       setAlive(ox+2, oy+1)
       setAlive(ox,   oy+2)
       setAlive(ox+1, oy+2)
       setAlive(ox+2, oy+2)
-    case PatternKind::Blinker:
+    case PatternKind::Blinker =>
       setAlive(ox,   oy)
       setAlive(ox+1, oy)
       setAlive(ox+2, oy)
-    case PatternKind::Beacon:
+    case PatternKind::Beacon =>
       setAlive(ox,   oy);   setAlive(ox+1, oy)
       setAlive(ox,   oy+1)
       setAlive(ox+3, oy+2)
       setAlive(ox+2, oy+3); setAlive(ox+3, oy+3)
-    case PatternKind::RPentomino:
+    case PatternKind::RPentomino =>
       setAlive(ox+1, oy);   setAlive(ox+2, oy)
       setAlive(ox,   oy+1); setAlive(ox+1, oy+1)
       setAlive(ox+1, oy+2)
-    case PatternKind::Pulsar:
+    case PatternKind::Pulsar =>
       // Standard 48-cell period-3 Pulsar (15x15 bounding box, 1-cell border)
       // Horizontal segments at rows 1,6,8,13; cols 3..5 and 9..11
       foreach col: Int in [3, 4, 5, 9, 10, 11] {

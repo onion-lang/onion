@@ -313,12 +313,12 @@ IO::println("── Number classification (ADT enum) ──")
 val testNums: List[Int] = [-5, 0, 3, 42, 1500, 7, 250, -100]
 foreach n: Int in testNums {
   val kind: NumberKind = classify(n)
-  val desc: String = select kind {
-    case k is Negative: "negative"
-    case k is Zero: "zero"
-    case k is SmallPositive: "small (#{k.value()})"
-    case k is MediumPositive: "medium (#{k.value()})"
-    case k is LargePositive: "large (#{k.value()})"
+  val desc: String = kind match {
+    case k: Negative => "negative"
+    case k: Zero => "zero"
+    case k: SmallPositive => "small (#{k.value()})"
+    case k: MediumPositive => "medium (#{k.value()})"
+    case k: LargePositive => "large (#{k.value()})"
   }
   IO::println("  #{n} → #{desc}")
 }

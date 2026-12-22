@@ -201,8 +201,8 @@ def printPath(g: Graph, path: List[Int], label: String): void {
 // Print Dijkstra result using ADT pattern matching
 def printDijkstra(g: Graph, result: PathResult, label: String): void {
   IO::print(label + ": ")
-  select result {
-  case r is Found:
+  result match {
+  case r: Found =>
     var i: Int = 0
     while i < r.path().size {
       if i > 0 { IO::print(" -> ") }
@@ -210,7 +210,7 @@ def printDijkstra(g: Graph, result: PathResult, label: String): void {
       i++
     }
     IO::println(" (cost: " + r.totalCost() + ")")
-  case nr is NotReachable:
+  case nr: NotReachable =>
     IO::println("no path from " + g.vertexLabel(nr.fromId()) + " to " + g.vertexLabel(nr.toId()))
   }
 }
@@ -262,10 +262,10 @@ val sources: List[Int] = [1, 2, 3, 4, 5, 6]
 val results: List[String] = sources.map { target: Int ->
   val label: String = g.vertexLabel(target)
   val r: PathResult = g.dijkstra(0, target)
-  select r {
-  case f is Found:
+  r match {
+  case f: Found =>
     "  " + label + ": " + f.totalCost() + " (hops: " + (f.path().size - 1) + ")"
-  case nr is NotReachable:
+  case nr: NotReachable =>
     "  " + label + ": unreachable"
   }
 }
@@ -285,9 +285,9 @@ val centrality: List[CentralityEntry] = ids.map { src: Int ->
   foreach t: Int in ids {
     if t != src {
       val r: PathResult = g.dijkstra(src, t)
-      select r {
-      case f is Found: total = total + f.totalCost()
-      case nr is NotReachable: total = total + 999
+      r match {
+      case f: Found => total = total + f.totalCost()
+      case nr: NotReachable => total = total + 999
       }
     }
   }

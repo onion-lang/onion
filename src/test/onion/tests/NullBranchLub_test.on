@@ -6,15 +6,15 @@ import {
 class NullBranchLubSpec extends WarningSuite {
 public:
   def this {
-    test("does not warn for a select with a null branch returned as String?") {
+    test("does not warn for a match with a null branch returned as String?") {
       val result = compileWarnings("""
 class Test {
 public:
   static def lookup(k: Int): String? {
-    return select k {
-      case 1: "one"
-      case 2: "two"
-      else: null
+    return k match {
+      case 1 => "one"
+      case 2 => "two"
+      case _ => null
     }
   }
   static def main(args: String[]): String {

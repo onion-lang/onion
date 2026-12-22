@@ -2,7 +2,7 @@
 // per-week summaries. Exercises records with methods, data-carrying enum,
 // interface, classes, extension methods on Double and String, collection
 // pipelines (filter/map/fold/sortedBy/distinct/partition/reduce/take/drop/
-// zip/flatten), string interpolation, select pattern matching, and recursion.
+// zip/flatten), string interpolation, pattern matching, and recursion.
 
 // ── Alert level (data-carrying enum) ─────────────────────────────────────────
 
@@ -243,13 +243,13 @@ foreach i: Int in 12..16 {
 }
 IO::println("")
 
-// ── 12. Select on alert level ────────────────────────────────────────────────
+// ── 12. Match on alert level ────────────────────────────────────────────────
 def alertDesc(al: AlertLevel): String {
-  select al {
-    case AlertLevel::NONE:      return "no action required"
-    case AlertLevel::ADVISORY:  return "be aware of conditions"
-    case AlertLevel::WARNING:   return "take precautions"
-    case AlertLevel::EMERGENCY: return "seek shelter immediately"
+  al match {
+    case AlertLevel::NONE => return "no action required"
+    case AlertLevel::ADVISORY => return "be aware of conditions"
+    case AlertLevel::WARNING => return "take precautions"
+    case AlertLevel::EMERGENCY => return "seek shelter immediately"
   }
   return "unknown"
 }

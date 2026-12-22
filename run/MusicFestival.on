@@ -1,6 +1,6 @@
 // MusicFestival.on — Summer music-festival schedule and ticket analytics.
 // Exercises: records (with nullable String? field), data-carrying enum,
-// homogeneous enum with select, extension methods on Int and String,
+// homogeneous enum with match, extension methods on Int and String,
 // collection pipelines (filter, map, sortedBy, groupBy, find, fold, distinct,
 // partition), foreach over List[Object] and Map (k,v), nullable null checks,
 // string interpolation, while loop, try/catch, break in loop.
@@ -32,25 +32,25 @@ extension String {
 
 enum Genre { Rock, Jazz, Electronic, HipHop, Folk, Indie
 public:
-  def label(): String = select this {
-    case Genre::Rock:       "Rock"
-    case Genre::Jazz:       "Jazz"
-    case Genre::Electronic: "Electronic"
-    case Genre::HipHop:    "Hip-Hop"
-    case Genre::Folk:      "Folk"
-    case Genre::Indie:     "Indie"
-    else: "Unknown"
+  def label(): String = this match {
+    case Genre::Rock => "Rock"
+    case Genre::Jazz => "Jazz"
+    case Genre::Electronic => "Electronic"
+    case Genre::HipHop => "Hip-Hop"
+    case Genre::Folk => "Folk"
+    case Genre::Indie => "Indie"
+    case _ => "Unknown"
   }
 }
 
 enum TicketTier(price: Double) {
   GA(85.0), VIP(250.0), Backstage(500.0)
 public:
-  def label(): String = select this {
-    case TicketTier::GA:        "General Admission"
-    case TicketTier::VIP:       "VIP"
-    case TicketTier::Backstage: "Backstage Pass"
-    else: "Other"
+  def label(): String = this match {
+    case TicketTier::GA => "General Admission"
+    case TicketTier::VIP => "VIP"
+    case TicketTier::Backstage => "Backstage Pass"
+    case _ => "Other"
   }
 }
 

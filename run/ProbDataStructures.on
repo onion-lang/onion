@@ -2,7 +2,7 @@
 // Count-Min Sketch. Space-efficient, approximate; fast insert + query.
 // Exercises: classes, private: sections, Int[] arrays, extension methods,
 // for loops, while loops, foreach, collection pipelines (map/filter/find),
-// string interpolation, nullable types, records, select/is, closures,
+// string interpolation, nullable types, records, match/is, closures,
 // ADT enum (QueryResult), recursion-free hashing.
 
 // ─── Extensions ──────────────────────────────────────────────────────────────
@@ -183,10 +183,10 @@ enum QueryResult {
   case ProbablyAbsent(key: String)
   case DefinitelyAbsent(key: String)
 public:
-  def describe(): String = select this {
-    case f  is Found:            "#{f.key()} → present, count≈#{f.count()}"
-    case pa is ProbablyAbsent:   "#{pa.key()} → might be absent (bloom says present)"
-    case da is DefinitelyAbsent: "#{da.key()} → definitely absent"
+  def describe(): String = this match {
+    case f: Found => "#{f.key()} → present, count≈#{f.count()}"
+    case pa: ProbablyAbsent => "#{pa.key()} → might be absent (bloom says present)"
+    case da: DefinitelyAbsent => "#{da.key()} → definitely absent"
   }
 }
 

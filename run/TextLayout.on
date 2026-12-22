@@ -2,7 +2,7 @@
 //
 // Exercises: records; data-carrying ADT case-enum with dispatch methods;
 // interface; classes; closures; string interpolation; collection pipelines
-// (map/filter/fold/find/any/size); select / is exhaustive patterns; nullable;
+// (map/filter/fold/find/any/size); match / is exhaustive patterns; nullable;
 // extension method on Int; foreach over ranges and typed lists; while; try/catch;
 // StringBuilder interop.
 
@@ -17,12 +17,12 @@ enum SpanKind {
   case Code
   case Link(href: String)
 public:
-  def markers(): String = select this {
-    case p is Plain: ""
-    case b is Bold:  "*"
-    case e is Emph:  "/"
-    case c is Code:  "`"
-    case lk is Link: "<" + lk.href() + ">"
+  def markers(): String = this match {
+    case p: Plain => ""
+    case b: Bold => "*"
+    case e: Emph => "/"
+    case c: Code => "`"
+    case lk: Link => "<" + lk.href() + ">"
   }
 }
 
@@ -30,12 +30,12 @@ record Span(text: String, kind: SpanKind) {
 public:
   def render(): String = {
     val m = kind().markers()
-    select kind() {
-    case p is Plain: text()
-    case b is Bold:  m + text() + m
-    case e is Emph:  m + text() + m
-    case c is Code:  m + text() + m
-    case lk is Link: text() + m
+    kind() match {
+    case p: Plain => text()
+    case b: Bold => m + text() + m
+    case e: Emph => m + text() + m
+    case c: Code => m + text() + m
+    case lk: Link => text() + m
     }
   }
   def plainText(): String = text()
@@ -106,11 +106,11 @@ public:
   def this() { h1 = 0; h2 = 0; h3 = 0 }
 
   def bump(level: Int): String = {
-    select level {
-    case 1: { h1 = h1 + 1; h2 = 0; h3 = 0; "" + h1 }
-    case 2: { h2 = h2 + 1; h3 = 0; "" + h1 + "." + h2 }
-    case 3: { h3 = h3 + 1; "" + h1 + "." + h2 + "." + h3 }
-    else:   { "" }
+    level match {
+    case 1 => { h1 = h1 + 1; h2 = 0; h3 = 0; "" + h1 }
+    case 2 => { h2 = h2 + 1; h3 = 0; "" + h1 + "." + h2 }
+    case 3 => { h3 = h3 + 1; "" + h1 + "." + h2 + "." + h3 }
+    case _ => { "" }
     }
   }
 }
@@ -127,24 +127,24 @@ public:
   }
 
   def renderBlock(b: Block): List[String] = {
-    select b.kind() {
-    case h is Heading: {
+    b.kind() match {
+    case h: Heading => {
       val numPart = if cfg.numberHeadings() { counter.bump(h.level()) + " " } else { "" }
       val marks = h.level().tile("#")
       val title = marks + " " + numPart + b.plainText()
       val rule  = cfg.width().tile("─")
       [title, rule]
     }
-    case pa is Para: {
+    case pa: Para => {
       wordWrap(b.renderedSpans(), cfg.width(), "", "")
     }
-    case bu is Bullet: {
+    case bu: Bullet => {
       wordWrap(b.renderedSpans(), cfg.width(), "  • ", "    ")
     }
-    case ru is Rule: {
+    case ru: Rule => {
       [cfg.width().tile("═")]
     }
-    case bl is Blank: {
+    case bl: Blank => {
       [""]
     }
     }
@@ -213,7 +213,7 @@ val doc: List[Block] = [
   ]),
   new Block(new Blank(), []),
   new Block(new Heading(2), [new Span("Key Features", new Plain())]),
-  new Block(new Bullet(), [new Span("Pattern matching via ", new Plain()), new Span("select", new Code()), new Span(" with exhaustive type patterns", new Plain())]),
+  new Block(new Bullet(), [new Span("Pattern matching via ", new Plain()), new Span("match", new Code()), new Span(" with exhaustive type patterns", new Plain())]),
   new Block(new Bullet(), [new Span("Collection pipelines: map, filter, fold, groupBy, sortedBy", new Plain())]),
   new Block(new Bullet(), [new Span("Sealed ADT enums with per-case fields and dispatch methods", new Plain())]),
   new Block(new Bullet(), [new Span("Extension methods on any type including primitive Int and Long", new Plain())]),

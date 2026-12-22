@@ -21,26 +21,26 @@ enum HardwareCategory {
   case Mouse(warrantyMonths: Int)
 
 public:
-  def label(): String = select this {
-    case lp is Laptop:        "Laptop"
-    case dt is Desktop:       "Desktop"
-    case mn is Monitor:       "Monitor"
-    case pr is Printer:       "Printer"
-    case ns is NetworkSwitch: "Network Switch"
-    case sv is Server:        "Server"
-    case kb is Keyboard:      "Keyboard"
-    case mo is Mouse:         "Mouse"
+  def label(): String = this match {
+    case lp: Laptop => "Laptop"
+    case dt: Desktop => "Desktop"
+    case mn: Monitor => "Monitor"
+    case pr: Printer => "Printer"
+    case ns: NetworkSwitch => "Network Switch"
+    case sv: Server => "Server"
+    case kb: Keyboard => "Keyboard"
+    case mo: Mouse => "Mouse"
   }
 
-  def months(): Int = select this {
-    case lp is Laptop:        lp.warrantyMonths()
-    case dt is Desktop:       dt.warrantyMonths()
-    case mn is Monitor:       mn.warrantyMonths()
-    case pr is Printer:       pr.warrantyMonths()
-    case ns is NetworkSwitch: ns.warrantyMonths()
-    case sv is Server:        sv.warrantyMonths()
-    case kb is Keyboard:      kb.warrantyMonths()
-    case mo is Mouse:         mo.warrantyMonths()
+  def months(): Int = this match {
+    case lp: Laptop => lp.warrantyMonths()
+    case dt: Desktop => dt.warrantyMonths()
+    case mn: Monitor => mn.warrantyMonths()
+    case pr: Printer => pr.warrantyMonths()
+    case ns: NetworkSwitch => ns.warrantyMonths()
+    case sv: Server => sv.warrantyMonths()
+    case kb: Keyboard => kb.warrantyMonths()
+    case mo: Mouse => mo.warrantyMonths()
   }
 }
 
@@ -49,20 +49,20 @@ enum AssetStatus {
   InStock, Deployed, UnderMaintenance, Retired, Disposed
 
 public:
-  def label(): String = select this {
-    case AssetStatus::InStock:          "In Stock"
-    case AssetStatus::Deployed:         "Deployed"
-    case AssetStatus::UnderMaintenance: "Under Maintenance"
-    case AssetStatus::Retired:          "Retired"
-    case AssetStatus::Disposed:         "Disposed"
+  def label(): String = this match {
+    case AssetStatus::InStock => "In Stock"
+    case AssetStatus::Deployed => "Deployed"
+    case AssetStatus::UnderMaintenance => "Under Maintenance"
+    case AssetStatus::Retired => "Retired"
+    case AssetStatus::Disposed => "Disposed"
   }
 
-  def isActive(): Boolean = select this {
-    case AssetStatus::InStock:          true
-    case AssetStatus::Deployed:         true
-    case AssetStatus::UnderMaintenance: true
-    case AssetStatus::Retired:          false
-    case AssetStatus::Disposed:         false
+  def isActive(): Boolean = this match {
+    case AssetStatus::InStock => true
+    case AssetStatus::Deployed => true
+    case AssetStatus::UnderMaintenance => true
+    case AssetStatus::Retired => false
+    case AssetStatus::Disposed => false
   }
 }
 

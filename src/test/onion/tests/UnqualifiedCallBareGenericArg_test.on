@@ -40,9 +40,9 @@ def main(args: String[]): String { return describe(new Empty()) }
     test("infers a generic ADT enum's zero-field case the same way (CLAUDE.md's Opt[T] example)") {
       val result = runScript("""
 enum Opt[T] { case Some(value: T); case Nothing }
-def describe(o: Opt[String]): String = select o {
-  case s is Some: s.value()
-  case n is Nothing: "none"
+def describe(o: Opt[String]): String = o match {
+  case s: Some => s.value()
+  case n: Nothing => "none"
 }
 def main(args: String[]): String { return describe(new Nothing()) }
 """, "BareEnumCaseUnqualifiedArg.on")

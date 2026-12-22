@@ -4,7 +4,7 @@
 // data-carrying enum (DoorState), ADT case-enum with shared methods
 // (DispatchEvent), record with body methods (RiderRequest), an interface
 // (Dispatchable) implemented by a class with mutable state (ElevatorCar),
-// extension methods on Int/String, do[Option] chaining, regex select
+// extension methods on Int/String, do[Option] chaining, regex match
 // patterns, collection pipelines (filter/map/fold/sortedBy/groupBy/find/
 // partition/zip/distinct), foreach (k, v) in map, nullable types, try/catch,
 // tail recursion, while/foreach loops, and string interpolation.
@@ -54,16 +54,16 @@ record CallLogEntry(time: String, floor: Int, dir: String)
 
 enum Direction { UP, DOWN, IDLE
 public:
-  def label(): String = select this {
-    case Direction::UP:   "UP"
-    case Direction::DOWN: "DOWN"
-    case Direction::IDLE: "IDLE"
-    else:                 "?"
+  def label(): String = this match {
+    case Direction::UP => "UP"
+    case Direction::DOWN => "DOWN"
+    case Direction::IDLE => "IDLE"
+    case _ => "?"
   }
-  def opposite(): Direction = select this {
-    case Direction::UP:   Direction::DOWN
-    case Direction::DOWN: Direction::UP
-    else:                 Direction::IDLE
+  def opposite(): Direction = this match {
+    case Direction::UP => Direction::DOWN
+    case Direction::DOWN => Direction::UP
+    case _ => Direction::IDLE
   }
 }
 
@@ -71,10 +71,10 @@ public:
 
 enum DoorState(cycleSeconds: Int) { OPEN(3), CLOSED(0), OPENING(1), CLOSING(1)
 public:
-  def isTransitioning(): Boolean = select this {
-    case DoorState::OPENING: true
-    case DoorState::CLOSING: true
-    else:                    false
+  def isTransitioning(): Boolean = this match {
+    case DoorState::OPENING => true
+    case DoorState::CLOSING => true
+    case _ => false
   }
 }
 
@@ -86,11 +86,11 @@ enum DispatchEvent {
   case Overloaded(car: Int, weightKg: Int, capacityKg: Int)
   case WentIdle(car: Int, floor: Int)
 public:
-  def describe(): String = select this {
-    case a is Arrived:     "Car #{a.car()} passing floor #{a.floor().floorLabel()}"
-    case d is DoorsOpened: "Car #{d.car()} opened doors at #{d.floor().floorLabel()}"
-    case o is Overloaded:  "Car #{o.car()} overloaded: #{o.weightKg()}kg > #{o.capacityKg()}kg"
-    case w is WentIdle:    "Car #{w.car()} went idle at #{w.floor().floorLabel()}"
+  def describe(): String = this match {
+    case a: Arrived => "Car #{a.car()} passing floor #{a.floor().floorLabel()}"
+    case d: DoorsOpened => "Car #{d.car()} opened doors at #{d.floor().floorLabel()}"
+    case o: Overloaded => "Car #{o.car()} overloaded: #{o.weightKg()}kg > #{o.capacityKg()}kg"
+    case w: WentIdle => "Car #{w.car()} went idle at #{w.floor().floorLabel()}"
   }
 }
 
@@ -238,11 +238,11 @@ def validateFloor(f: Int): Int {
   return f
 }
 
-// dispatcher-console command parser via regex select patterns
-def classifyCommand(cmd: String): String = select cmd {
-  case re"CALL floor=(\d+) dir=(UP|DOWN)" (floor, dir): "hall call at F#{floor} going #{dir}"
-  case re"CANCEL (\d+)" (id):                            "cancel request ##{id}"
-  else:                                                  "unknown command"
+// dispatcher-console command parser via regex match patterns
+def classifyCommand(cmd: String): String = cmd match {
+  case re"CALL floor=(\d+) dir=(UP|DOWN)" (floor, dir) => "hall call at F#{floor} going #{dir}"
+  case re"CANCEL (\d+)" (id) => "cancel request ##{id}"
+  case _ => "unknown command"
 }
 
 // ─── Main ─────────────────────────────────────────────────────────────────

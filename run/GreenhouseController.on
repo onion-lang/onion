@@ -8,7 +8,7 @@
 //   foreach over maps, ranges
 //   string interpolation #{}
 //   null safety / Elvis / !! assertion
-//   select / type-pattern matching, guards
+//   match / type-pattern matching, guards
 //   try/catch
 //   recursion
 
@@ -31,18 +31,18 @@ enum ClimateAction {
   case Irrigate
   case Idle
 public:
-  def label(): String = select this {
-    case h is Heat:     "HEAT    "
-    case c is Cool:     "COOL    "
-    case v is Vent:     "VENT    "
-    case m is Mist:     "MIST    "
-    case i is Irrigate: "IRRIGATE"
-    case d is Idle:     "idle    "
+  def label(): String = this match {
+    case h: Heat => "HEAT    "
+    case c: Cool => "COOL    "
+    case v: Vent => "VENT    "
+    case m: Mist => "MIST    "
+    case i: Irrigate => "IRRIGATE"
+    case d: Idle => "idle    "
   }
-  def urgent(): Boolean = select this {
-    case h is Heat: true
-    case c is Cool: true
-    else: false
+  def urgent(): Boolean = this match {
+    case h: Heat => true
+    case c: Cool => true
+    case _ => false
   }
 }
 

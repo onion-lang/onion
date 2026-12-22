@@ -1,7 +1,7 @@
 // Employee Performance Review System
 // Exercises: ADT enums, homogeneous enums, records with example clauses,
 // collection pipelines (filter/map/fold/groupBy/sortedBy/partition/zip),
-// closures, string interpolation, nullable, foreach, extensions, select
+// closures, string interpolation, nullable, foreach, extensions, match
 
 import {
   java.util.*
@@ -16,26 +16,26 @@ enum PerformanceBand {
   case Critical
 
 public:
-  def label(): String = select this {
-    case e is Exceptional: "Exceptional     "
-    case s is Strong:      "Strong          "
-    case m is Meets:       "Meets Expects.  "
-    case b is BelowTarget: "Below Target    "
-    case c is Critical:    "Critical        "
+  def label(): String = this match {
+    case e: Exceptional => "Exceptional     "
+    case s: Strong => "Strong          "
+    case m: Meets => "Meets Expects.  "
+    case b: BelowTarget => "Below Target    "
+    case c: Critical => "Critical        "
   }
 
-  def numeric(): Int = select this {
-    case e is Exceptional: 5
-    case s is Strong:      4
-    case m is Meets:       3
-    case b is BelowTarget: 2
-    case c is Critical:    1
+  def numeric(): Int = this match {
+    case e: Exceptional => 5
+    case s: Strong => 4
+    case m: Meets => 3
+    case b: BelowTarget => 2
+    case c: Critical => 1
   }
 
-  def isStrong(): Boolean = select this {
-    case e is Exceptional: true
-    case s is Strong:      true
-    else:                  false
+  def isStrong(): Boolean = this match {
+    case e: Exceptional => true
+    case s: Strong => true
+    case _ => false
   }
 }
 
@@ -43,12 +43,12 @@ public:
 enum ReviewStatus {
   DRAFT, SUBMITTED, APPROVED, APPEALED
 public:
-  def label(): String = select this {
-    case ReviewStatus::DRAFT:     "Draft"
-    case ReviewStatus::SUBMITTED: "Submitted"
-    case ReviewStatus::APPROVED:  "Approved"
-    case ReviewStatus::APPEALED:  "Appealed"
-    else: "Unknown"
+  def label(): String = this match {
+    case ReviewStatus::DRAFT => "Draft"
+    case ReviewStatus::SUBMITTED => "Submitted"
+    case ReviewStatus::APPROVED => "Approved"
+    case ReviewStatus::APPEALED => "Appealed"
+    case _ => "Unknown"
   }
 }
 

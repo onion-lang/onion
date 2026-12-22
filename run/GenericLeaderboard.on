@@ -3,7 +3,7 @@
 // Trait[T]::method() dictionary dispatch, records with methods, data-carrying
 // ADT enums, collection pipelines (map/filter/sortedBy/fold/partition/reduce),
 // extension methods (Int, String), string interpolation, foreach over map (k,v),
-// select + type patterns, while loops, nullable, groupBy.
+// match + type patterns, while loops, nullable, groupBy.
 
 // ─── Type class: Scoreable ────────────────────────────────────────────────────
 // Extracts a comparable score (higher = better) and metadata from a value.
@@ -28,11 +28,11 @@ extension Int {
     for var i: Int = s.length(); i < w; i++ { pad = pad + " " }
     return pad + s
   }
-  def medal(): String = select this {
-    case 1: " GOLD"
-    case 2: "  SLV"
-    case 3: "  BRZ"
-    else:   "     "
+  def medal(): String = this match {
+    case 1 => " GOLD"
+    case 2 => "  SLV"
+    case 3 => "  BRZ"
+    case _ => "     "
   }
 }
 
@@ -69,23 +69,23 @@ public:
     if total == 0 { return 0 }
     return wins() * 100 / total
   }
-  def titleStr(): String = select title() {
-    case Title::GM: "GM"
-    case Title::IM: "IM"
-    case Title::FM: "FM"
-    case Title::CM: "CM"
-    else:           "--"
+  def titleStr(): String = title() match {
+    case Title::GM => "GM"
+    case Title::IM => "IM"
+    case Title::FM => "FM"
+    case Title::CM => "CM"
+    case _ => "--"
   }
 }
 
 instance Scoreable[ChessPlayer] {
   def score(v: ChessPlayer): Int = v.rating()
   def name(v: ChessPlayer): String = v.playerName()
-  def category(v: ChessPlayer): String = select v.title() {
-    case Title::GM: "Grand Master"
-    case Title::IM: "Int'l Master"
-    case Title::FM: "FIDE Master"
-    else:           "Club Player"
+  def category(v: ChessPlayer): String = v.title() match {
+    case Title::GM => "Grand Master"
+    case Title::IM => "Int'l Master"
+    case Title::FM => "FIDE Master"
+    case _ => "Club Player"
   }
 }
 

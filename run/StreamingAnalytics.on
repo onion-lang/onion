@@ -1,7 +1,7 @@
 // StreamingAnalytics.on — music streaming service analytics and playlist manager
 // Exercises: records with methods, data-carrying enums, ADT enums, classes,
 // interfaces, generics (Queue[T]), collection pipelines (map/filter/fold/
-// sortedBy/distinct/find/partition), select / type-pattern matching, nullable,
+// sortedBy/distinct/find/partition), match / type-pattern matching, nullable,
 // closures, string interpolation, HashMap counting, while, foreach.
 
 import {
@@ -27,14 +27,14 @@ enum PlayResult {
   case Skipped(atMs: Long)
   case Error(message: String)
 public:
-  def isSuccess(): Boolean = select this {
-    case p is Played:  true
-    case _:            false
+  def isSuccess(): Boolean = this match {
+    case p: Played => true
+    case _ => false
   }
-  def label(): String = select this {
-    case p is Played:  "played #{p.durationMs()}ms"
-    case s is Skipped: "skipped at #{s.atMs()}ms"
-    case e is Error:   "error: #{e.message()}"
+  def label(): String = this match {
+    case p: Played => "played #{p.durationMs()}ms"
+    case s: Skipped => "skipped at #{s.atMs()}ms"
+    case e: Error => "error: #{e.message()}"
   }
 }
 
@@ -316,10 +316,10 @@ if hits.size == 0 {
 // 3. Playlist of Pop + Electronic
 val pl = new Playlist("Vibes")
 foreach s: Song in store.catalog {
-  select s.genre() {
-    case Genre::Pop:        pl.add(s)
-    case Genre::Electronic: pl.add(s)
-    else:
+  s.genre() match {
+    case Genre::Pop => pl.add(s)
+    case Genre::Electronic => pl.add(s)
+    case _ =>
   }
 }
 println("\n=== #{pl.summary()} ===")
@@ -377,7 +377,7 @@ while !q.isEmpty() {
   if next != null { println("  > " + next.label()) }
 }
 
-// 10. select on PlayResult for last few events
+// 10. match on PlayResult for last few events
 println("\n=== Recent Play Events ===")
 val lastFive = (store.history as List[Object]).filter { e ->
   (store.history as List[Object]).indexOf(e) >= store.history.size - 5
@@ -385,10 +385,10 @@ val lastFive = (store.history as List[Object]).filter { e ->
 foreach e: Object in lastFive {
   val ev = e as PlayEvent
   val res = ev.result()
-  val tag = select res {
-    case r is Played:  "[PLAY]"
-    case r is Skipped: "[SKIP]"
-    case r is Error:   "[ERR]"
+  val tag = res match {
+    case r: Played => "[PLAY]"
+    case r: Skipped => "[SKIP]"
+    case r: Error => "[ERR]"
   }
   println("  #{tag} #{ev.userId()} — #{ev.song().title()} — #{res.label()}")
 }

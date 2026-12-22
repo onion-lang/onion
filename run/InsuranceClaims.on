@@ -2,7 +2,7 @@
 // Exercises: data-carrying enum, ADT case-enum, records with methods,
 // class with interface, extension methods (Int, Double, String), collection
 // pipelines (map/filter/fold/groupBy/sortedBy/distinct/find/partition/zip),
-// select + type-pattern matching, nullable, closures, string interpolation,
+// match + type-pattern matching, nullable, closures, string interpolation,
 // try/catch, recursion, while and foreach (ranges and map k/v entries).
 
 // ─── Extensions ──────────────────────────────────────────────────────────────
@@ -79,20 +79,20 @@ enum AdjustmentDecision {
   case PartialApproval(amount: Int, reason: String)
   case Denial(reason: String)
 public:
-  def isApproved(): Boolean = select this {
-    case f is FullApproval:    true
-    case p is PartialApproval: true
-    else:                      false
+  def isApproved(): Boolean = this match {
+    case f: FullApproval => true
+    case p: PartialApproval => true
+    case _ => false
   }
-  def payoutAmount(): Int = select this {
-    case f is FullApproval:    f.amount()
-    case p is PartialApproval: p.amount()
-    else:                      0
+  def payoutAmount(): Int = this match {
+    case f: FullApproval => f.amount()
+    case p: PartialApproval => p.amount()
+    case _ => 0
   }
-  def describe(): String = select this {
-    case f is FullApproval:    "Full approval: " + f.amount().usd()
-    case p is PartialApproval: "Partial " + p.amount().usd() + " — " + p.reason()
-    case d is Denial:          "Denied: " + d.reason()
+  def describe(): String = this match {
+    case f: FullApproval => "Full approval: " + f.amount().usd()
+    case p: PartialApproval => "Partial " + p.amount().usd() + " — " + p.reason()
+    case d: Denial => "Denied: " + d.reason()
   }
 }
 
@@ -205,9 +205,9 @@ public:
         adjustments.add(new AdjustmentRecord(claim.id(), new Denial("Policy not found"), null))
       } else {
         val decision: AdjustmentDecision = adjust(claim, policy)
-        val note: String? = select decision {
-          case p is PartialApproval: "Coverage type: " + policy.coverage().label()
-          else:                      null
+        val note: String? = decision match {
+          case p: PartialApproval => "Coverage type: " + policy.coverage().label()
+          case _ => null
         }
         adjustments.add(new AdjustmentRecord(claim.id(), decision, note))
       }

@@ -214,10 +214,10 @@ foreach op: String in ops {
 IO::println("")
 IO::println("── System Logs " + separator(36))
 foreach (lvl, cnt) in sysCount {
-  val marker: String = select lvl {
-    case "ERROR": "[!]"
-    case "WARN":  "[~]"
-    else:         "[ ]"
+  val marker: String = lvl match {
+    case "ERROR" => "[!]"
+    case "WARN" => "[~]"
+    case _ => "[ ]"
   }
   IO::println("  " + marker + " " + lvl.padRight(6) + "  n=" + cnt)
 }

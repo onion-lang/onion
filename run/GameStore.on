@@ -1,7 +1,7 @@
 // GameStore.on — Game store inventory and sales reporting system
 // Exercises: homogeneous enum, records with methods, typed generics,
 //   collection pipelines (sortedBy/groupBy/fold/find/filter), pattern
-//   matching with select, nullable, string interpolation, extension
+//   matching with match, nullable, string interpolation, extension
 //   methods on Int/Double/String, foreach (k,v) on Map, closures,
 //   mutable class state, access-section visibility.
 

@@ -3,7 +3,7 @@
 //
 // Exercises: ADT enum (Instr, Value, BinOp), classes with mutable state,
 // generic collection pipelines (map/filter/fold), records, interfaces,
-// select/pattern matching, closures, string interpolation, foreach over
+// match/pattern matching, closures, string interpolation, foreach over
 // List and Map, while loops, recursion, nullable fields.
 
 import {
@@ -17,13 +17,13 @@ enum Value {
   case Var(name: String)
 
 public:
-  def show(): String = select this {
-    case c is Const: "" + c.n()
-    case v is Var:   v.name()
+  def show(): String = this match {
+    case c: Const => "" + c.n()
+    case v: Var => v.name()
   }
 }
 
-// ── Binary operators (case-enum so select works as expression body) ───────────
+// ── Binary operators (case-enum so match works as expression body) ───────────
 enum BinOp {
   case BAdd
   case BSub
@@ -31,18 +31,18 @@ enum BinOp {
   case BDiv
 
 public:
-  def show(): String = select this {
-    case x is BAdd: "+"
-    case x is BSub: "-"
-    case x is BMul: "*"
-    case x is BDiv: "/"
+  def show(): String = this match {
+    case x: BAdd => "+"
+    case x: BSub => "-"
+    case x: BMul => "*"
+    case x: BDiv => "/"
   }
 
-  def apply(a: Int, b: Int): Int = select this {
-    case x is BAdd: a + b
-    case x is BSub: a - b
-    case x is BMul: a * b
-    case x is BDiv: if b != 0 { a / b } else { 0 }
+  def apply(a: Int, b: Int): Int = this match {
+    case x: BAdd => a + b
+    case x: BSub => a - b
+    case x: BMul => a * b
+    case x: BDiv => if b != 0 { a / b } else { 0 }
   }
 }
 
@@ -60,34 +60,34 @@ enum Instr {
   case Nop
 
 public:
-  def writesTo(): String? = select this {
-    case a is Assign: a.dst()
-    case b is Binary: b.dst()
-    case n is Negate: n.dst()
-    case p is Phi:    p.dst()
-    else:             null
+  def writesTo(): String? = this match {
+    case a: Assign => a.dst()
+    case b: Binary => b.dst()
+    case n: Negate => n.dst()
+    case p: Phi => p.dst()
+    case _ => null
   }
 
-  def show(): String = select this {
-    case a is Assign:
+  def show(): String = this match {
+    case a: Assign =>
       "  #{a.dst()} = #{a.src().show()}"
-    case b is Binary:
+    case b: Binary =>
       "  #{b.dst()} = #{b.lhs().show()} #{b.op().show()} #{b.rhs().show()}"
-    case n is Negate:
+    case n: Negate =>
       "  #{n.dst()} = -#{n.src().show()}"
-    case p is Print:
+    case p: Print =>
       "  print #{p.src().show()}"
-    case l is Label:
+    case l: Label =>
       "#{l.name()}:"
-    case j is Jump:
+    case j: Jump =>
       "  jump #{j.target()}"
-    case cj is CondJump:
+    case cj: CondJump =>
       "  if #{cj.cond().show()} goto #{cj.thenL()} else #{cj.elseL()}"
-    case r is Return:
+    case r: Return =>
       "  return #{r.src().show()}"
-    case ph is Phi:
+    case ph: Phi =>
       "  #{ph.dst()} = phi(#{ph.left().show()}, #{ph.right().show()})"
-    case i is Nop:
+    case i: Nop =>
       "  nop"
   }
 }
@@ -136,9 +136,9 @@ public:
 
 // ── Helper: resolve a Value through the const + copy environments ─────────────
 def resolveValue(v: Value, consts: ConstEnv, copies: CopyEnv): Value {
-  select v {
-    case c is Const: return c
-    case r is Var:
+  v match {
+    case c: Const => return c
+    case r: Var =>
       var name: String = r.name()
       var limit: Int = 20
       while copies.contains(name) && limit > 0 {
@@ -159,72 +159,72 @@ def foldAndPropagate(block: BasicBlock): BasicBlock {
   val out    = new BasicBlock(block.label)
 
   foreach raw: Instr in block.getInstrs() {
-    val folded: Instr = select raw {
-      case a is Assign: {
+    val folded: Instr = raw match {
+      case a: Assign => {
         val src2: Value = resolveValue(a.src(), consts, copies)
-        select src2 {
-          case c is Const: {
+        src2 match {
+          case c: Const => {
             consts.bind(a.dst(), c.n())
             copies.remove(a.dst())
             new Assign(a.dst(), src2)
           }
-          case vr is Var: {
+          case vr: Var => {
             copies.bind(a.dst(), vr.name())
             consts.remove(a.dst())
             new Assign(a.dst(), src2)
           }
         }
       }
-      case b is Binary: {
+      case b: Binary => {
         val l2: Value = resolveValue(b.lhs(), consts, copies)
         val r2: Value = resolveValue(b.rhs(), consts, copies)
-        select l2 {
-          case lc is Const:
-            select r2 {
-              case rc is Const: {
+        l2 match {
+          case lc: Const =>
+            r2 match {
+              case rc: Const => {
                 val res: Int = b.op().apply(lc.n(), rc.n())
                 consts.bind(b.dst(), res)
                 copies.remove(b.dst())
                 new Assign(b.dst(), new Const(res))
               }
-              else: {
+              case _ => {
                 consts.remove(b.dst())
                 copies.remove(b.dst())
                 new Binary(b.dst(), b.op(), l2, r2)
               }
             }
-          else: {
+          case _ => {
             consts.remove(b.dst())
             copies.remove(b.dst())
             new Binary(b.dst(), b.op(), l2, r2)
           }
         }
       }
-      case n is Negate: {
+      case n: Negate => {
         val s2: Value = resolveValue(n.src(), consts, copies)
-        select s2 {
-          case c is Const: {
+        s2 match {
+          case c: Const => {
             val neg: Int = 0 - c.n()
             consts.bind(n.dst(), neg)
             copies.remove(n.dst())
             new Assign(n.dst(), new Const(neg))
           }
-          else: {
+          case _ => {
             consts.remove(n.dst())
             copies.remove(n.dst())
             new Negate(n.dst(), s2)
           }
         }
       }
-      case p is Print:    new Print(resolveValue(p.src(), consts, copies))
-      case cj is CondJump: new CondJump(resolveValue(cj.cond(), consts, copies), cj.thenL(), cj.elseL())
-      case r is Return:   new Return(resolveValue(r.src(), consts, copies))
-      case ph is Phi: {
+      case p: Print => new Print(resolveValue(p.src(), consts, copies))
+      case cj: CondJump => new CondJump(resolveValue(cj.cond(), consts, copies), cj.thenL(), cj.elseL())
+      case r: Return => new Return(resolveValue(r.src(), consts, copies))
+      case ph: Phi => {
         val l2: Value = resolveValue(ph.left(),  consts, copies)
         val r2: Value = resolveValue(ph.right(), consts, copies)
         new Phi(ph.dst(), l2, r2)
       }
-      else: raw
+      case _ => raw
     }
     out.add(folded)
   }
@@ -233,24 +233,24 @@ def foldAndPropagate(block: BasicBlock): BasicBlock {
 
 // ── Pass 2: dead-code elimination ─────────────────────────────────────────────
 def addVarToSet(v: Value, used: LHSet[String]): void {
-  select v {
-    case r is Var: used.add(r.name())
-    else:
+  v match {
+    case r: Var => used.add(r.name())
+    case _ =>
   }
 }
 
 def collectUses(block: BasicBlock): LHSet[String] {
   val used: LHSet[String] = new LHSet[String]()
   foreach i: Instr in block.getInstrs() {
-    select i {
-      case a is Assign:    addVarToSet(a.src(), used)
-      case b is Binary:    addVarToSet(b.lhs(), used) ; addVarToSet(b.rhs(), used)
-      case n is Negate:    addVarToSet(n.src(), used)
-      case p is Print:     addVarToSet(p.src(), used)
-      case cj is CondJump: addVarToSet(cj.cond(), used)
-      case r is Return:    addVarToSet(r.src(), used)
-      case ph is Phi:      addVarToSet(ph.left(), used) ; addVarToSet(ph.right(), used)
-      else:
+    i match {
+      case a: Assign => addVarToSet(a.src(), used)
+      case b: Binary => addVarToSet(b.lhs(), used) ; addVarToSet(b.rhs(), used)
+      case n: Negate => addVarToSet(n.src(), used)
+      case p: Print => addVarToSet(p.src(), used)
+      case cj: CondJump => addVarToSet(cj.cond(), used)
+      case r: Return => addVarToSet(r.src(), used)
+      case ph: Phi => addVarToSet(ph.left(), used) ; addVarToSet(ph.right(), used)
+      case _ =>
     }
   }
   return used

@@ -3,7 +3,7 @@
 //   extension Int/String methods, recursive ancestor/descendant search,
 //   collection pipelines (groupBy/sortedBy/filter/fold/map/distinct/find),
 //   foreach over ranges and map (k,v), nullable Int (death year),
-//   select pattern matching, closures, string interpolation, try/catch.
+//   pattern matching, closures, string interpolation, try/catch.
 
 import {
   java.lang.Math
@@ -210,10 +210,10 @@ public:
       "age #{p.birthYear().ageIn(year)}"
     }
     val span = if dy != null { "#{p.birthYear()}–#{dy as Int}" } else { "#{p.birthYear()}–present" }
-    val g = select p.gender() {
-      case Gender::Male:    "M"
-      case Gender::Female:  "F"
-      case Gender::Unknown: "?"
+    val g = p.gender() match {
+      case Gender::Male => "M"
+      case Gender::Female => "F"
+      case Gender::Unknown => "?"
     }
     return "[#{"#{p.id()}".padStart(2)}] #{(p.firstName() + " " + p.lastName()).padEnd(22)} #{g}  #{span}  #{ageDesc}"
   }

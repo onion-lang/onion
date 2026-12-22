@@ -37,19 +37,19 @@ extension Int {
 enum Season(startMonth: Int) {
   SPRING(3), SUMMER(6), AUTUMN(9), WINTER(12)
 public:
-  def growthMult(): Double = select this {
-    case Season::SPRING: 1.3
-    case Season::SUMMER: 1.1
-    case Season::AUTUMN: 0.9
-    case Season::WINTER: 0.7
-    else: 1.0
+  def growthMult(): Double = this match {
+    case Season::SPRING => 1.3
+    case Season::SUMMER => 1.1
+    case Season::AUTUMN => 0.9
+    case Season::WINTER => 0.7
+    case _ => 1.0
   }
-  def label(): String = select this {
-    case Season::SPRING: "Spring"
-    case Season::SUMMER: "Summer"
-    case Season::AUTUMN: "Autumn"
-    case Season::WINTER: "Winter"
-    else: "???"
+  def label(): String = this match {
+    case Season::SPRING => "Spring"
+    case Season::SUMMER => "Summer"
+    case Season::AUTUMN => "Autumn"
+    case Season::WINTER => "Winter"
+    case _ => "???"
   }
 }
 
@@ -60,18 +60,18 @@ enum InteractionType {
   case Competition(overlap: Double)
   case Mutualism(benefit: Double)
 public:
-  def label(): String = select this {
-    case i is Predation:   "Predation(catch=#{i.catchRate().fmt(3)} eff=#{i.efficiency().fmt(3)})"
-    case i is Competition: "Competition(overlap=#{i.overlap().fmt(2)})"
-    case i is Mutualism:   "Mutualism(benefit=#{i.benefit().fmt(2)})"
+  def label(): String = this match {
+    case i: Predation => "Predation(catch=#{i.catchRate().fmt(3)} eff=#{i.efficiency().fmt(3)})"
+    case i: Competition => "Competition(overlap=#{i.overlap().fmt(2)})"
+    case i: Mutualism => "Mutualism(benefit=#{i.benefit().fmt(2)})"
   }
-  def catchRateOrDefault(): Double = select this {
-    case i is Predation: i.catchRate()
-    else: 0.05
+  def catchRateOrDefault(): Double = this match {
+    case i: Predation => i.catchRate()
+    case _ => 0.05
   }
-  def efficiencyOrDefault(): Double = select this {
-    case i is Predation: i.efficiency()
-    else: 0.02
+  def efficiencyOrDefault(): Double = this match {
+    case i: Predation => i.efficiency()
+    case _ => 0.02
   }
 }
 

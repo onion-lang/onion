@@ -2,7 +2,7 @@
 // Exercises: ADT case-enums, records with law/example, extension methods
 //   on Int/String, class with mutable List state (.add(), public: fields),
 //   collection pipelines (map/filter/fold/find/groupBy/sortedBy),
-//   foreach over ranges and (k,v) map entries, select/pattern-matching,
+//   foreach over ranges and (k,v) map entries, match/pattern-matching,
 //   nullable types, string interpolation, while loop, closures.
 //   ~250 lines.
 
@@ -91,10 +91,10 @@ def blockHash(s: String): String {
 }
 
 def txSummary(tx: Transaction): String {
-  val body: String = select tx.kind() {
-    case c is Coinbase:  "COINBASE+" + c.reward()
-    case t is Transfer:  t.from() + ">" + t.to() + ":" + t.amount()
-    case f is Freeze:    "FREEZE:" + f.holder()
+  val body: String = tx.kind() match {
+    case c: Coinbase => "COINBASE+" + c.reward()
+    case t: Transfer => t.from() + ">" + t.to() + ":" + t.amount()
+    case f: Freeze => "FREEZE:" + f.holder()
   }
   return "#" + tx.id() + "[" + body + "]"
 }
@@ -202,13 +202,13 @@ def analyzeChain(bc: Blockchain): void {
   val byRecipient: Map[Object, Object] = [:]
   foreach t: Object in allTxs {
     val tx: Transaction = t as Transaction
-    select tx.kind() {
-      case tr is Transfer:
+    tx.kind() match {
+      case tr: Transfer =>
         val prev: Int = if byRecipient.containsKey(tr.to()) {
           byRecipient.get(tr.to()) as Int
         } else { 0 }
         byRecipient.put(tr.to(), prev + tr.amount())
-      else: {}
+      case _ => {}
     }
   }
   if byRecipient.size > 0 {
@@ -219,8 +219,8 @@ def analyzeChain(bc: Blockchain): void {
   }
 
   val coinbaseTotal: Int = allTxs
-    .filter { t -> select (t as Transaction).kind() { case c is Coinbase: true; else: false } }
-    .map    { t -> select (t as Transaction).kind() { case c is Coinbase: c.reward(); else: 0 } }
+    .filter { t -> (t as Transaction).kind() match { case c: Coinbase => true; case _ => false } }
+    .map    { t -> (t as Transaction).kind() match { case c: Coinbase => c.reward(); case _ => 0 } }
     .fold(0) { acc, n -> acc + (n as Int) }
   println("  total coinbase issued : " + coinbaseTotal)
 
@@ -246,10 +246,10 @@ def tamperDemo(bc: Blockchain): void {
     if errs.size > 0 {
       println("  Tamper detected! errors: " + errs.size)
       foreach e: Object in errs {
-        select e {
-          case bp is BadPrevHash: println("    badPrevHash at " + bp.at())
-          case bh is BadHash:     println("    badHash at " + bh.at())
-          case et is EmptyTxs:    println("    emptyTxs at " + et.at())
+        e match {
+          case bp: BadPrevHash => println("    badPrevHash at " + bp.at())
+          case bh: BadHash => println("    badHash at " + bh.at())
+          case et: EmptyTxs => println("    emptyTxs at " + et.at())
         }
       }
     } else {
@@ -276,9 +276,9 @@ def main(): void {
   bc.addTx(new Transaction(2, new Transfer("alice", "bob", 10), "coffee"))
   bc.addTx(new Transaction(3, new Transfer("alice", "carol", 25), "rent share"))
   val r1: MineResult = bc.mine()
-  select r1 {
-    case m is Mined:      println("Block 1 mined  nonce=" + m.block().nonce() + "  hash=" + m.block().hash())
-    case rej is Rejected: println("ERROR: " + rej.reason())
+  r1 match {
+    case m: Mined => println("Block 1 mined  nonce=" + m.block().nonce() + "  hash=" + m.block().hash())
+    case rej: Rejected => println("ERROR: " + rej.reason())
   }
 
   // ── Block 2 ──────────────────────────────────────────────────────────────────
@@ -287,25 +287,25 @@ def main(): void {
   bc.addTx(new Transaction(6, new Freeze("eve"), "suspicious activity"))
   bc.addTx(new Transaction(7, new Transfer("carol", "alice", 8), "payback"))
   val r2: MineResult = bc.mine()
-  select r2 {
-    case m is Mined:      println("Block 2 mined  nonce=" + m.block().nonce() + "  hash=" + m.block().hash())
-    case rej is Rejected: println("ERROR: " + rej.reason())
+  r2 match {
+    case m: Mined => println("Block 2 mined  nonce=" + m.block().nonce() + "  hash=" + m.block().hash())
+    case rej: Rejected => println("ERROR: " + rej.reason())
   }
 
   // ── Block 3 ──────────────────────────────────────────────────────────────────
   bc.addTx(new Transaction(8, new Coinbase(50), "miner reward"))
   bc.addTx(new Transaction(9, new Transfer("dave", "alice", 2), "tip"))
   val r3: MineResult = bc.mine()
-  select r3 {
-    case m is Mined:      println("Block 3 mined  nonce=" + m.block().nonce() + "  hash=" + m.block().hash())
-    case rej is Rejected: println("ERROR: " + rej.reason())
+  r3 match {
+    case m: Mined => println("Block 3 mined  nonce=" + m.block().nonce() + "  hash=" + m.block().hash())
+    case rej: Rejected => println("ERROR: " + rej.reason())
   }
 
   // ── Mine with empty pending ───────────────────────────────────────────────────
   val rEmpty: MineResult = bc.mine()
-  select rEmpty {
-    case rej is Rejected: println("\nEmpty mine → rejected: " + rej.reason())
-    case m is Mined:      println("Unexpected mine success!")
+  rEmpty match {
+    case rej: Rejected => println("\nEmpty mine → rejected: " + rej.reason())
+    case m: Mined => println("Unexpected mine success!")
   }
 
   // ── Print all blocks ─────────────────────────────────────────────────────────

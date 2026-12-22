@@ -1,46 +1,46 @@
 // BankSystem.on
 // A banking management system exercising: homogeneous enums with methods,
 // records, classes with mutable fields, collection loops, string interpolation,
-// nullable types, closures, pattern matching via select, and arithmetic.
+// nullable types, closures, pattern matching via match, and arithmetic.
 
 // ─────────────────────────── enums ────────────────────────────────────────────
 
 enum TxType {
   DEPOSIT, WITHDRAWAL, TRANSFER_OUT, TRANSFER_IN, INTEREST, FEE
 public:
-  def label(): String = select this {
-    case TxType::DEPOSIT:      "Deposit      "
-    case TxType::WITHDRAWAL:   "Withdrawal   "
-    case TxType::TRANSFER_OUT: "Transfer Out "
-    case TxType::TRANSFER_IN:  "Transfer In  "
-    case TxType::INTEREST:     "Interest     "
-    case TxType::FEE:          "Fee          "
+  def label(): String = this match {
+    case TxType::DEPOSIT => "Deposit      "
+    case TxType::WITHDRAWAL => "Withdrawal   "
+    case TxType::TRANSFER_OUT => "Transfer Out "
+    case TxType::TRANSFER_IN => "Transfer In  "
+    case TxType::INTEREST => "Interest     "
+    case TxType::FEE => "Fee          "
   }
-  def isCredit(): Boolean = select this {
-    case TxType::DEPOSIT:     true
-    case TxType::TRANSFER_IN: true
-    case TxType::INTEREST:    true
-    else:                     false
+  def isCredit(): Boolean = this match {
+    case TxType::DEPOSIT => true
+    case TxType::TRANSFER_IN => true
+    case TxType::INTEREST => true
+    case _ => false
   }
 }
 
 enum AccType {
   CHECKING, SAVINGS, INVESTMENT
 public:
-  def label(): String = select this {
-    case AccType::CHECKING:   "Checking"
-    case AccType::SAVINGS:    "Savings"
-    case AccType::INVESTMENT: "Investment"
+  def label(): String = this match {
+    case AccType::CHECKING => "Checking"
+    case AccType::SAVINGS => "Savings"
+    case AccType::INVESTMENT => "Investment"
   }
-  def annualRate(): Double = select this {
-    case AccType::CHECKING:   0.01d
-    case AccType::SAVINGS:    0.03d
-    case AccType::INVESTMENT: 0.07d
+  def annualRate(): Double = this match {
+    case AccType::CHECKING => 0.01d
+    case AccType::SAVINGS => 0.03d
+    case AccType::INVESTMENT => 0.07d
   }
-  def monthlyFee(): Double = select this {
-    case AccType::CHECKING:   5.0d
-    case AccType::SAVINGS:    2.0d
-    case AccType::INVESTMENT: 0.0d
+  def monthlyFee(): Double = this match {
+    case AccType::CHECKING => 5.0d
+    case AccType::SAVINGS => 2.0d
+    case AccType::INVESTMENT => 0.0d
   }
 }
 

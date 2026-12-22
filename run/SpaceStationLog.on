@@ -1,7 +1,7 @@
 // SpaceStationLog.on — life-support monitoring for an orbital station.
 // Exercises: records; ADT and plain enums; classes; interfaces; collection
 // pipelines (map/filter/fold/groupBy/sortedBy/find/any/count/partition);
-// select/type-pattern matching; nullable; closures; string interpolation;
+// match/type-pattern matching; nullable; closures; string interpolation;
 // try/catch; recursion; while; foreach (ranges and map (k,v)).
 
 // ─── Enums ────────────────────────────────────────────────────────────────────
@@ -12,22 +12,22 @@ enum AlertLevel {
   case Info
   case Normal
 public:
-  def label(): String = select this {
-    case x is Critical: "[CRITICAL]"
-    case x is Warning:  "[WARNING ]"
-    case x is Info:     "[INFO    ]"
-    case x is Normal:   "[OK      ]"
+  def label(): String = this match {
+    case x: Critical => "[CRITICAL]"
+    case x: Warning => "[WARNING ]"
+    case x: Info => "[INFO    ]"
+    case x: Normal => "[OK      ]"
   }
-  def priority(): Int = select this {
-    case x is Critical: 4
-    case x is Warning:  3
-    case x is Info:     2
-    case x is Normal:   1
+  def priority(): Int = this match {
+    case x: Critical => 4
+    case x: Warning => 3
+    case x: Info => 2
+    case x: Normal => 1
   }
-  def isUrgent(): Boolean = select this {
-    case x is Critical: true
-    case x is Warning:  true
-    else:               false
+  def isUrgent(): Boolean = this match {
+    case x: Critical => true
+    case x: Warning => true
+    case _ => false
   }
 }
 
@@ -138,30 +138,30 @@ public:
   def checkThresholds(r: SensorReading): void {
     val sensor = r.sensor()
     val v = r.value()
-    select sensor {
-      case "O2%":
+    sensor match {
+      case "O2%" =>
         if v < 19.0 {
           manager.raise(new Alert(new Critical(), r.zone(), "OXYGEN LOW #{v}%", clock))
         } else if v < 20.5 {
           manager.raise(new Alert(new Warning(), r.zone(), "Oxygen slightly low #{v}%", clock))
         }
-      case "CO2ppm":
+      case "CO2ppm" =>
         if v > 8000.0 {
           manager.raise(new Alert(new Critical(), r.zone(), "CO2 CRITICAL #{v} ppm", clock))
         } else if v > 5000.0 {
           manager.raise(new Alert(new Warning(), r.zone(), "CO2 elevated #{v} ppm", clock))
         }
-      case "TempC":
+      case "TempC" =>
         if v < 18.0 || v > 30.0 {
           manager.raise(new Alert(new Warning(), r.zone(), "Temperature out of range #{v}C", clock))
         }
-      case "PressureKPa":
+      case "PressureKPa" =>
         if v < 90.0 {
           manager.raise(new Alert(new Critical(), r.zone(), "PRESSURE CRITICAL #{v} kPa", clock))
         } else if v < 95.0 {
           manager.raise(new Alert(new Warning(), r.zone(), "Pressure low #{v} kPa", clock))
         }
-      else:
+      case _ =>
         manager.raise(new Alert(new Info(), r.zone(), "Sensor '#{sensor}' reading #{v}", clock))
     }
   }
@@ -373,11 +373,11 @@ IO::println("  ENGINE:  #{engineStatus}")
 IO::println("  Total alerts: #{manager.totalCount()}, of which #{urgents.size} urgent")
 
 // Closure stored and applied
-val priorityLabel = (p: Int) -> select p {
-  case 4: "CRITICAL"
-  case 3: "WARNING"
-  case 2: "INFO"
-  else:   "OK"
+val priorityLabel = (p: Int) -> p match {
+  case 4 => "CRITICAL"
+  case 3 => "WARNING"
+  case 2 => "INFO"
+  case _ => "OK"
 }
 IO::println("")
 IO::println("--- Priority labels (closure) ---")

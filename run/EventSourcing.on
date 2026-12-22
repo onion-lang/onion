@@ -1,7 +1,7 @@
 // EventSourcing.on — a minimal event-sourcing engine with aggregates, projections,
 // and time-travel queries. Exercises: generic records/classes, ADT enums,
 // closures as first-class values, do[Option] notation, collection pipelines
-// (fold/filter/map/sortedBy/groupBy/find), select/pattern matching, string
+// (fold/filter/map/sortedBy/groupBy/find), match/pattern matching, string
 // interpolation, nullable types, foreach over maps.
 
 import {
@@ -16,11 +16,11 @@ enum AccountEvent {
   case Withdrawn(amount: Double, note: String)
   case Closed(reason: String)
 public:
-  def label(): String = select this {
-    case e is Opened:    "Opened(#{e.owner()}, #{e.initialBalance()})"
-    case e is Deposited: "Deposited(#{e.amount()}, \"#{e.note()}\")"
-    case e is Withdrawn: "Withdrawn(#{e.amount()}, \"#{e.note()}\")"
-    case e is Closed:    "Closed(\"#{e.reason()}\")"
+  def label(): String = this match {
+    case e: Opened => "Opened(#{e.owner()}, #{e.initialBalance()})"
+    case e: Deposited => "Deposited(#{e.amount()}, \"#{e.note()}\")"
+    case e: Withdrawn => "Withdrawn(#{e.amount()}, \"#{e.note()}\")"
+    case e: Closed => "Closed(\"#{e.reason()}\")"
   }
 }
 
@@ -99,22 +99,22 @@ public:
 // ── Account aggregate: replay events into state ───────────────────────────────
 
 def applyEvent(state: AccountState, event: AccountEvent): AccountState? {
-  select event {
-    case e is Opened: {
+  event match {
+    case e: Opened => {
       if state.isOpen() { return null }  // already open
       return state.withOwner(e.owner()).withOpen(true).withBalance(e.initialBalance())
     }
-    case e is Deposited: {
+    case e: Deposited => {
       if !state.isOpen() { return null }
       if e.amount() <= 0.0 { return null }
       return state.withBalance(state.balance() + e.amount())
     }
-    case e is Withdrawn: {
+    case e: Withdrawn => {
       if !state.isOpen() { return null }
       if e.amount() <= 0.0 || e.amount() > state.balance() { return null }
       return state.withBalance(state.balance() - e.amount())
     }
-    case e is Closed: {
+    case e: Closed => {
       if !state.isOpen() { return null }
       return state.withOpen(false)
     }
@@ -139,12 +139,12 @@ record TxRecord(seq: Int, kind: String, amount: Double, note: String)
 def buildTransactionLedger(events: List[StampedEvent]): List[TxRecord] {
   val ledger: ArrayList[TxRecord] = new ArrayList[TxRecord]()
   foreach se: StampedEvent in events {
-    select se.event() {
-      case e is Deposited:
+    se.event() match {
+      case e: Deposited =>
         ledger.add(new TxRecord(se.seqNum(), "DEPOSIT",  e.amount(), e.note()))
-      case e is Withdrawn:
+      case e: Withdrawn =>
         ledger.add(new TxRecord(se.seqNum(), "WITHDRAW", e.amount(), e.note()))
-      else: {}
+      case _ => {}
     }
   }
   return ledger
@@ -153,9 +153,9 @@ def buildTransactionLedger(events: List[StampedEvent]): List[TxRecord] {
 def totalDeposited(events: List[StampedEvent]): Double {
   return events.fold(0.0) { acc, e ->
     val se: StampedEvent = e as StampedEvent
-    select se.event() {
-      case ev is Deposited: (acc as Double) + ev.amount()
-      else: acc as Double
+    se.event() match {
+      case ev: Deposited => (acc as Double) + ev.amount()
+      case _ => acc as Double
     }
   } as Double
 }
@@ -163,9 +163,9 @@ def totalDeposited(events: List[StampedEvent]): Double {
 def totalWithdrawn(events: List[StampedEvent]): Double {
   return events.fold(0.0) { acc, e ->
     val se: StampedEvent = e as StampedEvent
-    select se.event() {
-      case ev is Withdrawn: (acc as Double) + ev.amount()
-      else: acc as Double
+    se.event() match {
+      case ev: Withdrawn => (acc as Double) + ev.amount()
+      case _ => acc as Double
     }
   } as Double
 }
@@ -176,10 +176,10 @@ enum CommandResult {
   case Ok(seqNum: Int)
   case Rejected(reason: String)
 public:
-  def isOk(): Boolean = select this { case r is Ok: true; else: false }
-  def show(): String = select this {
-    case r is Ok:       "OK (seq=#{r.seqNum()})"
-    case r is Rejected: "REJECTED: #{r.reason()}"
+  def isOk(): Boolean = this match { case r: Ok => true; case _ => false }
+  def show(): String = this match {
+    case r: Ok => "OK (seq=#{r.seqNum()})"
+    case r: Rejected => "REJECTED: #{r.reason()}"
   }
 }
 
@@ -370,11 +370,11 @@ def scenarioEventStats(log: EventLog): void {
 
   foreach accountId: String in log.allAccountIds() {
     foreach se: StampedEvent in log.eventsFor(accountId) {
-      select se.event() {
-        case e is Opened:    openCount++
-        case e is Deposited: depositCount++
-        case e is Withdrawn: withdrawCount++
-        case e is Closed:    closeCount++
+      se.event() match {
+        case e: Opened => openCount++
+        case e: Deposited => depositCount++
+        case e: Withdrawn => withdrawCount++
+        case e: Closed => closeCount++
       }
     }
   }

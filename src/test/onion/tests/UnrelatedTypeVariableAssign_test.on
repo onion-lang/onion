@@ -189,10 +189,10 @@ public:
   def set(v: T): void { value = v }
 }
 class Mid[U](v: U) extends Box[U](v) { }
-def touch(o: Object): String = select o {
-  case m is Mid: { m.set("new"); m.get().toString() }
-  case b is Box: { b.set("new"); "" + b.get() }
-  else: "?"
+def touch(o: Object): String = o match {
+  case m: Mid => { m.set("new"); m.get().toString() }
+  case b: Box => { b.set("new"); "" + b.get() }
+  case _ => "?"
 }
 def main(args: String[]): Int {
   val o: Object = new Mid[String]("old")
@@ -204,18 +204,18 @@ def main(args: String[]): Int {
       assertSuccess(334, r)
     }
 
-    test("is what a case of select this binds, in a generic ADT enum") {
+    test("is what a case of match this binds, in a generic ADT enum") {
       val r = runScript("""enum Lookup[T] {
   case Found(value: T)
   case Missing(key: String)
 public:
-  def getOrElse(default: T): T = select this {
-    case f is Found: f.value()
-    case m is Missing: default
+  def getOrElse(default: T): T = this match {
+    case f: Found => f.value()
+    case m: Missing => default
   }
-  def orElse(default: T): T = select this {
-    case Found(v): v
-    case Missing(k): default
+  def orElse(default: T): T = this match {
+    case Found(v) => v
+    case Missing(k) => default
   }
 }
 def main(args: String[]): Int {
@@ -319,10 +319,10 @@ def main(args: String[]): Int { val c = new Cache[String, String](); return ("" 
       assertSuccess(4, r)
     }
 
-    test("joins the cases of select this in a generic enum to Object") {
+    test("joins the cases of match this in a generic enum to Object") {
       val r = runScript("""enum Opt[T] { case Some(value: T); case Nothing
 public:
-  def orElse(d: Object): Object = select this { case s is Some: s.value(); case n is Nothing: d }
+  def orElse(d: Object): Object = this match { case s: Some => s.value(); case n: Nothing => d }
 }
 def main(args: String[]): Int { return ("" + new Nothing[String]().orElse("dflt")).length() * 10 + ("" + new Some[String]("v").orElse("d")).length() }
 """, "None")
@@ -449,11 +449,11 @@ def main(args: String[]): Int {
       assertSuccess(1, r)
     }
 
-    test("calls toString on the join and joins in a select") {
+    test("calls toString on the join and joins in a match") {
       val r = runScript("""class K[T extends Comparable[T]] {
 public:
   def s(c: Boolean, t: T): String = (if c { t } else { "none" }).toString()
-  def sel(c: Boolean, t: T): Object = select c { case true: t; case false: 42 }
+  def sel(c: Boolean, t: T): Object = c match { case true => t; case false => 42 }
 }
 def main(args: String[]): Int {
   val k = new K[String]()
@@ -463,7 +463,7 @@ def main(args: String[]): Int {
       assertSuccess(1, r)
     }
 
-    test("joins A extends B with B, in either branch order and in a select") {
+    test("joins A extends B with B, in either branch order and in a match") {
       val r = runScript("""class K[A extends B, B] {
   var a: A
   var b: B
@@ -471,9 +471,9 @@ public:
   def this(x: A, y: B) { a = x; b = y }
   def pick(c: Boolean): B = if c { a } else { b }
   def pick2(c: Boolean): B = if c { b } else { a }
-  def sel(n: Int): B = select n {
-    case 1: a
-    else: b
+  def sel(n: Int): B = n match {
+    case 1 => a
+    case _ => b
   }
 }
 def main(args: String[]): Int {
@@ -670,9 +670,9 @@ public:
     }
 
     test("keeps a join through a bare T nullable, so dereferencing it is still rejected") {
-      foreach body in ["(if c { t } else { \"s\" }).toString()", "(if c { \"s\" } else { t }).toString()", """(select c {
-  case true: t
-  else: "s"
+      foreach body in ["(if c { t } else { \"s\" }).toString()", "(if c { \"s\" } else { t }).toString()", """(c match {
+  case true => t
+  case _ => "s"
   }).toString()"""] {
         val src = """class J[T](val t: T) {
 public:
@@ -850,9 +850,9 @@ public:
   def pick(b: Boolean): Object = if b { [t] } else { [u] }
   def lit(b: Boolean): Object = if b { [t] } else { ["s"] }
   def fn(b: Boolean): Object = if b { () -> t } else { () -> u }
-  def sel(n: Int): Object = select n {
-    case 0: [t]
-    else: [u]
+  def sel(n: Int): Object = n match {
+    case 0 => [t]
+    case _ => [u]
   }
   def sz(b: Boolean): Int = (if b { [t] } else { [u, u] }).size
 }
@@ -897,9 +897,9 @@ public:
   def this(a: T, b: U) { t = a; u = b }
   def bad(n: Int): List[T] {
     val ys: List[U] = [u]
-    return select n {
-      case 0: [t]
-      else: ys
+    return n match {
+      case 0 => [t]
+      case _ => ys
     }
   }
 }

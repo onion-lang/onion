@@ -249,9 +249,9 @@ class Build(val dependencies: Dependencies, val work: Path, val locale: List[Str
     // Flatten nested lists, so a command reads as one line.
     val result = new ArrayList[Object]()
     foreach part in parts {
-      select part {
-        case list is List: foreach item: Object in list { result.add(item) }
-        else: if part != null { result.add(part) }
+      part match {
+        case list: List => foreach item: Object in list { result.add(item) }
+        case _ => if part != null { result.add(part) }
       }
     }
     return result

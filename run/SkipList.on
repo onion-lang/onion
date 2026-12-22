@@ -210,11 +210,11 @@ def priorityOf(score: Int): Priority =
   else if score >= 50 { Priority::MEDIUM }
   else                { Priority::LOW }
 
-def priorityLabel(p: Priority): String = select p {
-  case Priority::CRITICAL: "CRIT"
-  case Priority::HIGH:     "HIGH"
-  case Priority::MEDIUM:   "MED "
-  case Priority::LOW:      "LOW "
+def priorityLabel(p: Priority): String = p match {
+  case Priority::CRITICAL => "CRIT"
+  case Priority::HIGH => "HIGH"
+  case Priority::MEDIUM => "MED "
+  case Priority::LOW => "LOW "
 }
 
 // ── Demo ───────────────────────────────────────────────────────────────────────

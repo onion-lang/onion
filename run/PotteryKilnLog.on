@@ -2,7 +2,7 @@
 //
 // Exercises: records, ADT case-enum with methods (Double/Int fields),
 // plain enum, generics (List[T]/Map[K,V]), collection pipelines
-// (filter/map/groupBy/sortedBy/distinct/count/any), select/type-pattern
+// (filter/map/groupBy/sortedBy/distinct/count/any), match/type-pattern
 // exhaustiveness, nullable types, closures, string interpolation,
 // foreach (list + map k,v), while, extension Int/String.
 
@@ -21,33 +21,33 @@ enum FiringType {
   case SaltGlaze(tempC: Int, saltKg: Double)
   case Woodfire(tempC: Int, durationHours: Int)
 public:
-  def label(): String = select this {
-    case f is Bisque:    "Bisque #{f.tempC()}°C"
-    case f is Glaze:     "Glaze #{f.tempC()}°C / #{f.atmosphere().name()}"
-    case f is Raku:      "Raku #{f.tempC()}°C"
-    case f is SaltGlaze: "Salt Glaze #{f.tempC()}°C (#{f.saltKg()} kg salt)"
-    case f is Woodfire:  "Wood Fire #{f.tempC()}°C / #{f.durationHours()} hrs"
+  def label(): String = this match {
+    case f: Bisque => "Bisque #{f.tempC()}°C"
+    case f: Glaze => "Glaze #{f.tempC()}°C / #{f.atmosphere().name()}"
+    case f: Raku => "Raku #{f.tempC()}°C"
+    case f: SaltGlaze => "Salt Glaze #{f.tempC()}°C (#{f.saltKg()} kg salt)"
+    case f: Woodfire => "Wood Fire #{f.tempC()}°C / #{f.durationHours()} hrs"
   }
-  def peakTempC(): Int = select this {
-    case f is Bisque:    f.tempC()
-    case f is Glaze:     f.tempC()
-    case f is Raku:      f.tempC()
-    case f is SaltGlaze: f.tempC()
-    case f is Woodfire:  f.tempC()
+  def peakTempC(): Int = this match {
+    case f: Bisque => f.tempC()
+    case f: Glaze => f.tempC()
+    case f: Raku => f.tempC()
+    case f: SaltGlaze => f.tempC()
+    case f: Woodfire => f.tempC()
   }
-  def isSpecialty(): Boolean = select this {
-    case f is Bisque:    false
-    case f is Glaze:     false
-    case f is Raku:      true
-    case f is SaltGlaze: true
-    case f is Woodfire:  true
+  def isSpecialty(): Boolean = this match {
+    case f: Bisque => false
+    case f: Glaze => false
+    case f: Raku => true
+    case f: SaltGlaze => true
+    case f: Woodfire => true
   }
-  def category(): String = select this {
-    case f is Bisque:    "Preparatory"
-    case f is Glaze:     "Finishing"
-    case f is Raku:      "Specialty"
-    case f is SaltGlaze: "Specialty"
-    case f is Woodfire:  "Specialty"
+  def category(): String = this match {
+    case f: Bisque => "Preparatory"
+    case f: Glaze => "Finishing"
+    case f: Raku => "Specialty"
+    case f: SaltGlaze => "Specialty"
+    case f: Woodfire => "Specialty"
   }
 }
 
@@ -57,23 +57,23 @@ enum ClayBody {
   case Earthenware(colour: String)
   case Terracotta(region: String)
 public:
-  def label(): String = select this {
-    case c is Stoneware:   "Stoneware (#{c.grogPct()}% grog)"
-    case c is Porcelain:   "Porcelain (#{c.translucency()})"
-    case c is Earthenware: "Earthenware (#{c.colour()})"
-    case c is Terracotta:  "Terracotta (#{c.region()})"
+  def label(): String = this match {
+    case c: Stoneware => "Stoneware (#{c.grogPct()}% grog)"
+    case c: Porcelain => "Porcelain (#{c.translucency()})"
+    case c: Earthenware => "Earthenware (#{c.colour()})"
+    case c: Terracotta => "Terracotta (#{c.region()})"
   }
-  def familyName(): String = select this {
-    case c is Stoneware:   "Stoneware"
-    case c is Porcelain:   "Porcelain"
-    case c is Earthenware: "Earthenware"
-    case c is Terracotta:  "Terracotta"
+  def familyName(): String = this match {
+    case c: Stoneware => "Stoneware"
+    case c: Porcelain => "Porcelain"
+    case c: Earthenware => "Earthenware"
+    case c: Terracotta => "Terracotta"
   }
-  def maxFiringTempC(): Int = select this {
-    case c is Stoneware:   1280
-    case c is Porcelain:   1400
-    case c is Earthenware: 1120
-    case c is Terracotta:  1060
+  def maxFiringTempC(): Int = this match {
+    case c: Stoneware => 1280
+    case c: Porcelain => 1400
+    case c: Earthenware => 1120
+    case c: Terracotta => 1060
   }
 }
 

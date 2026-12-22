@@ -2,7 +2,7 @@
 // Exercises: records (with methods), plain & data-carrying enums, ADT enum,
 // classes + inheritance + interface, extension methods on Int/Double/String,
 // collection pipelines (filter/map/fold/groupBy/sortedBy/find/partition/reduce),
-// select / type patterns, nullable, string interpolation, try/catch, recursion,
+// match / type patterns, nullable, string interpolation, try/catch, recursion,
 // while & foreach (range + map (k,v)).
 
 import { java.util.ArrayList }
@@ -43,15 +43,15 @@ extension Double {
 enum BillingCycle {
   Monthly, Annual
 public:
-  def multiplier(): Int = select this {
-    case BillingCycle::Monthly: 1
-    case BillingCycle::Annual:  12
-    else:                       1
+  def multiplier(): Int = this match {
+    case BillingCycle::Monthly => 1
+    case BillingCycle::Annual => 12
+    case _ => 1
   }
-  def label(): String = select this {
-    case BillingCycle::Monthly: "monthly"
-    case BillingCycle::Annual:  "annual"
-    else:                       "unknown"
+  def label(): String = this match {
+    case BillingCycle::Monthly => "monthly"
+    case BillingCycle::Annual => "annual"
+    case _ => "unknown"
   }
 }
 
@@ -63,12 +63,12 @@ enum Tier(monthlyCents: Int, maxUsers: Int) {
   Pro(2999, 20),
   Enterprise(9999, 200)
 public:
-  def tierName(): String = select this {
-    case Tier::Free:       "Free"
-    case Tier::Starter:    "Starter"
-    case Tier::Pro:        "Pro"
-    case Tier::Enterprise: "Enterprise"
-    else:                  "?"
+  def tierName(): String = this match {
+    case Tier::Free => "Free"
+    case Tier::Starter => "Starter"
+    case Tier::Pro => "Pro"
+    case Tier::Enterprise => "Enterprise"
+    case _ => "?"
   }
   def annualCents(): Int = monthlyCents() * 10  // 2-month discount
   def effectiveCents(cycle: BillingCycle): Int =
@@ -109,11 +109,11 @@ record Subscription(
 public:
   def discountPct(): Int =
     if promoCode() != null {
-      select promoCode() {
-        case "SAVE10": 10
-        case "SAVE20": 20
-        case "HALF50": 50
-        else:          0
+      promoCode() match {
+        case "SAVE10" => 10
+        case "SAVE20" => 20
+        case "HALF50" => 50
+        case _ => 0
       }
     } else { 0 }
 
@@ -311,14 +311,14 @@ var decCount: Int  = 0
 var pendCount: Int = 0
 foreach pr: BillingPair in billingResults {
   val result: PaymentResult = pr.result()
-  select result {
-    case ok is TxOk:
+  result match {
+    case ok: TxOk =>
       IO::println("  OK      " + ok.transactionId() + " <- " + pr.sub().customer().custName())
       okCount = okCount + 1
-    case dec is TxDeclined:
+    case dec: TxDeclined =>
       IO::println("  DECLINE " + dec.reason() + " <- " + pr.sub().customer().custName())
       decCount = decCount + 1
-    case pend is TxPending:
+    case pend: TxPending =>
       IO::println("  PENDING " + pend.estimateDays().daysLabel() + " <- " + pr.sub().customer().custName())
       pendCount = pendCount + 1
   }
@@ -392,14 +392,14 @@ IO::println("Active: #{activeSubs.size}  Inactive: #{inactiveSubs.size}")
 IO::println("")
 IO::println("=== Monthly Billing Timeline (months 1-6) ===")
 foreach month: Int in 1..6 {
-  val label: String = select month {
-    case 1: "Jan"
-    case 2: "Feb"
-    case 3: "Mar"
-    case 4: "Apr"
-    case 5: "May"
-    case 6: "Jun"
-    else:   "???"
+  val label: String = month match {
+    case 1 => "Jan"
+    case 2 => "Feb"
+    case 3 => "Mar"
+    case 4 => "Apr"
+    case 5 => "May"
+    case 6 => "Jun"
+    case _ => "???"
   }
   val revenue: Int = mrrCents + month * 150
   IO::println("  #{label}: " + revenue.centsToUsd())

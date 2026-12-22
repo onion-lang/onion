@@ -2,7 +2,7 @@
 // Exercises: extension methods on Int/Long/Double, records with methods,
 // data-carrying enum, ADT (case) enum, class/interface, generics, collection
 // pipelines (map/filter/fold/sortedBy/distinct/find/partition/zip),
-// select/pattern matching, nullable, closures, string interpolation,
+// match/pattern matching, nullable, closures, string interpolation,
 // try/catch, recursion, while, foreach (ranges and map (k,v)).
 
 import {
@@ -78,10 +78,10 @@ enum AlertState {
   case Resolved(at: Long)
   case Watching
 public:
-  def summary(): String = select this {
-    case f is Firing:   "[FIRE] #{f.msg()} (#{f.since().toHms()} ago)"
-    case r is Resolved: "[OK]   resolved at #{r.at().toHms()}"
-    case w is Watching: "[~]    watching"
+  def summary(): String = this match {
+    case f: Firing => "[FIRE] #{f.msg()} (#{f.since().toHms()} ago)"
+    case r: Resolved => "[OK]   resolved at #{r.at().toHms()}"
+    case w: Watching => "[~]    watching"
   }
   def isFiring(): Boolean = this is Firing
 }
@@ -99,10 +99,10 @@ public:
   def key(): String = "#{name()}[#{kind().name()}]"
   def check(v: Double): Boolean = v >= level()
   def describe(): String {
-    val suf = select sev() {
-      case Severity::Critical: " !! CRITICAL"
-      case Severity::Warning:  " !  WARNING"
-      case Severity::Info:     " i  INFO"
+    val suf = sev() match {
+      case Severity::Critical => " !! CRITICAL"
+      case Severity::Warning => " !  WARNING"
+      case Severity::Info => " i  INFO"
     }
     return "#{key()} > #{level()}#{kind().unit()}" + suf
   }

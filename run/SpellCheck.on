@@ -6,7 +6,7 @@
 //   records with method bodies (Suggestion, SearchResult),
 //   interface + class implementation (Dictionary / SimpleDictionary),
 //   collection pipelines: filter, map, sortedBy, groupBy, take, find, join,
-//   select / value-pattern on Int for distance bands,
+//   match / value-pattern on Int for distance bands,
 //   fold with cast accumulator,
 //   nullable String? in bestMatch,
 //   foreach on List[Object] and foreach (k, v) in Map,
@@ -37,11 +37,11 @@ extension String {
 // A candidate correction with its edit distance from the query.
 record Suggestion(word: String, distance: Int) {
 public:
-  def label(): String = select distance() {
-    case 0: "exact"
-    case 1: "close"
-    case 2: "near"
-    else:   "distant"
+  def label(): String = distance() match {
+    case 0 => "exact"
+    case 1 => "close"
+    case 2 => "near"
+    case _ => "distant"
   }
   def display(): String = "#{word()} (#{label()})"
 }
@@ -234,7 +234,7 @@ def main(): void {
   ]
   val dict = new SimpleDictionary(wordList)
 
-  // ── Distance band demo (select on Int value) ────────────────────────────
+  // ── Distance band demo (match on Int value) ────────────────────────────
   println("=== Edit Distance Demo ===\n")
   val pairs: List[Object] = [
     ["writng",  "writing"],
@@ -249,11 +249,11 @@ def main(): void {
     val a = pair[0] as String
     val b = pair[1] as String
     val d = editDistance(a, b)
-    val band = select d {
-      case 0: "identical"
-      case 1: "one edit"
-      case 2: "two edits"
-      else:   "distant (#{d})"
+    val band = d match {
+      case 0 => "identical"
+      case 1 => "one edit"
+      case 2 => "two edits"
+      case _ => "distant (#{d})"
     }
     println("  #{a.padRight(10)}  #{b.padRight(10)}  #{d.toString().padLeft(4)}  #{band}")
   }

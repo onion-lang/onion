@@ -1,8 +1,8 @@
 // HuffmanCode.on — Huffman encoding and decoding (~240 lines)
 //
-// Exercises: ADT enum (sealed hierarchy with multi-case select bodies),
+// Exercises: ADT enum (sealed hierarchy with multi-case match bodies),
 // records with example/law, extension String and Int, generics (Map[K,V] /
-// List[T]), while/foreach loops, select / type patterns, nullable handling,
+// List[T]), while/foreach loops, match / type patterns, nullable handling,
 // string interpolation, recursion (tree build, code-gen, decode),
 // collection pipelines (sortedBy/map/filter/fold).
 
@@ -11,33 +11,33 @@ import { java.util.* }
 // ── ADT: Huffman tree node ────────────────────────────────────────────────────
 // A HuffNode is either a Leaf (one symbol + its frequency) or an Internal
 // node (combined frequency + two children).  Methods on the enum body
-// dispatch uniformly over both cases via select.
+// dispatch uniformly over both cases via match.
 
 enum HuffNode {
   case Leaf(symbol: String, freq: Int)
   case Internal(freq: Int, left: HuffNode, right: HuffNode)
 public:
-  def nodeFreq(): Int = select this {
-    case l is Leaf:     l.freq()
-    case i is Internal: i.freq()
+  def nodeFreq(): Int = this match {
+    case l: Leaf => l.freq()
+    case i: Internal => i.freq()
   }
-  def isLeaf(): Boolean = select this {
-    case _l is Leaf: true
-    else:            false
+  def isLeaf(): Boolean = this match {
+    case _l: Leaf => true
+    case _ => false
   }
-  def leafSymbol(): String = select this {
-    case l is Leaf: l.symbol()
-    else:           "?"
+  def leafSymbol(): String = this match {
+    case l: Leaf => l.symbol()
+    case _ => "?"
   }
-  def treeDepth(): Int = select this {
-    case _l is Leaf:    0
-    case i is Internal: 1 + intMax(i.left().treeDepth(), i.right().treeDepth())
+  def treeDepth(): Int = this match {
+    case _l: Leaf => 0
+    case i: Internal => 1 + intMax(i.left().treeDepth(), i.right().treeDepth())
   }
   // Navigate to the correct child by bit ("0" = left, "1" = right).
   // Returns self if already at a Leaf (shouldn't happen during valid decode).
-  def navigate(bit: String): HuffNode = select this {
-    case i is Internal: if bit == "0" { i.left() } else { i.right() }
-    case _l is Leaf:    this
+  def navigate(bit: String): HuffNode = this match {
+    case i: Internal => if bit == "0" { i.left() } else { i.right() }
+    case _l: Leaf => this
   }
 }
 
@@ -148,11 +148,11 @@ def collectCodes(node: HuffNode, prefix: String, codes: Map[String, String]): vo
     val code: String = if prefix.isEmpty() { "0" } else { prefix }
     codes.put(node.leafSymbol(), code)
   } else {
-    select node {
-      case i is Internal:
+    node match {
+      case i: Internal =>
         collectCodes(i.left(),  prefix + "0", codes)
         collectCodes(i.right(), prefix + "1", codes)
-      else:
+      case _ =>
     }
   }
 }

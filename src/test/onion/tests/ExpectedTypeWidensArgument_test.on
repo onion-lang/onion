@@ -17,9 +17,9 @@ public:
 def main(args: String[]): String = find(1).toString()"""))
     }
 
-    test("an expression body, an if and a select take it too") {
+    test("an expression body, an if and a match take it too") {
       assertSuccess("Err(error=Broken())Err(error=Broken())Some(value=Broken())", eval("""def a(n: Int): Result[Int, Problem] = if n > 0 { Result::err(new Broken()) } else { Result::ok(n) }
-def b(n: Int): Result[Int, Problem] = select n { case 1: Result::err(new Broken()); else: Result::ok(n) }
+def b(n: Int): Result[Int, Problem] = n match { case 1 => Result::err(new Broken()); case _ => Result::ok(n) }
 def c(): Option[Problem] = Option::some(new Broken())
 def main(args: String[]): String = "" + a(1) + b(1) + c()"""))
     }

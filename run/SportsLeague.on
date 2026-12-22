@@ -2,7 +2,7 @@
 // Exercises: data-carrying enum (MatchResult), records with methods (Match,
 // TeamStats, Award), extension methods on Int/String, class (League), generics,
 // collection pipelines (map/filter/fold/sortedBy/groupBy/partition/zip/distinct),
-// select/pattern matching, nullable and null checks, closures with captures,
+// match/pattern matching, nullable and null checks, closures with captures,
 // string interpolation, try/catch, recursion, foreach over ranges and map entries.
 
 import {
@@ -41,20 +41,20 @@ enum MatchOutcome {
   case AwayWin
   case Draw
 public:
-  def label(): String = select this {
-    case o is HomeWin: "H"
-    case o is AwayWin: "A"
-    case o is Draw:    "D"
+  def label(): String = this match {
+    case o: HomeWin => "H"
+    case o: AwayWin => "A"
+    case o: Draw => "D"
   }
-  def homePoints(): Int = select this {
-    case o is HomeWin: 3
-    case o is AwayWin: 0
-    case o is Draw:    1
+  def homePoints(): Int = this match {
+    case o: HomeWin => 3
+    case o: AwayWin => 0
+    case o: Draw => 1
   }
-  def awayPoints(): Int = select this {
-    case o is HomeWin: 0
-    case o is AwayWin: 3
-    case o is Draw:    1
+  def awayPoints(): Int = this match {
+    case o: HomeWin => 0
+    case o: AwayWin => 3
+    case o: Draw => 1
   }
 }
 

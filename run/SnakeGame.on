@@ -6,7 +6,7 @@
 // Exercises: ADT enum (Direction, Cell), homogeneous enum (GameEvent),
 // records with inline methods (Pos, Snapshot), interface (Renderer) + class
 // conformance, class with mutable state (SnakeGame), collection pipelines
-// (map/filter/fold/any/find/distinct/sortedBy/groupBy/count), select/type-
+// (map/filter/fold/any/find/distinct/sortedBy/groupBy/count), match/type-
 // pattern, nullable, closures, extension String/Int, string interpolation,
 // recursion, while/foreach, try/catch, << append.
 
@@ -38,27 +38,27 @@ enum Direction {
   case Left
   case Right
 public:
-  def dr(): Int = select this {
-    case u is Up:   -1
-    case d is Down:  1
-    else:            0
+  def dr(): Int = this match {
+    case u: Up => -1
+    case d: Down => 1
+    case _ => 0
   }
-  def dc(): Int = select this {
-    case l is Left:  -1
-    case r is Right:  1
-    else:             0
+  def dc(): Int = this match {
+    case l: Left => -1
+    case r: Right => 1
+    case _ => 0
   }
-  def label(): String = select this {
-    case u is Up:    "UP   "
-    case d is Down:  "DOWN "
-    case l is Left:  "LEFT "
-    case r is Right: "RIGHT"
+  def label(): String = this match {
+    case u: Up => "UP   "
+    case d: Down => "DOWN "
+    case l: Left => "LEFT "
+    case r: Right => "RIGHT"
   }
-  def isOpposite(other: Direction): Boolean = select this {
-    case u is Up:    other.dr() == 1
-    case d is Down:  other.dr() == -1
-    case l is Left:  other.dc() == 1
-    case r is Right: other.dc() == -1
+  def isOpposite(other: Direction): Boolean = this match {
+    case u: Up => other.dr() == 1
+    case d: Down => other.dr() == -1
+    case l: Left => other.dc() == 1
+    case r: Right => other.dc() == -1
   }
 }
 
@@ -70,11 +70,11 @@ enum Cell {
   case SnakeBody
   case Food
 public:
-  def glyph(): String = select this {
-    case e is Empty:     "."
-    case h is SnakeHead: "@"
-    case b is SnakeBody: "o"
-    case f is Food:      "*"
+  def glyph(): String = this match {
+    case e: Empty => "."
+    case h: SnakeHead => "@"
+    case b: SnakeBody => "o"
+    case f: Food => "*"
   }
 }
 
@@ -83,17 +83,17 @@ public:
 enum GameEvent {
   ATE_FOOD, HIT_WALL, HIT_SELF, MOVED
 public:
-  def label(): String = select this {
-    case GameEvent::ATE_FOOD: "ate food"
-    case GameEvent::HIT_WALL: "hit wall"
-    case GameEvent::HIT_SELF: "hit self"
-    case GameEvent::MOVED:    "moved   "
-    else:                     "?       "
+  def label(): String = this match {
+    case GameEvent::ATE_FOOD => "ate food"
+    case GameEvent::HIT_WALL => "hit wall"
+    case GameEvent::HIT_SELF => "hit self"
+    case GameEvent::MOVED => "moved   "
+    case _ => "?       "
   }
-  def isTerminal(): Boolean = select this {
-    case GameEvent::HIT_WALL: true
-    case GameEvent::HIT_SELF: true
-    else:                     false
+  def isTerminal(): Boolean = this match {
+    case GameEvent::HIT_WALL => true
+    case GameEvent::HIT_SELF => true
+    case _ => false
   }
 }
 
@@ -169,11 +169,11 @@ public:
   }
   def spawnFood(): void {
     // deterministic food positions cycle through four spots
-    val fp: Pos = select foodEaten % 4 {
-      case 0: new Pos(rows / 2, cols / 2)
-      case 1: new Pos(2, cols - 3)
-      case 2: new Pos(rows - 2, 3)
-      else:   new Pos(rows / 3, cols / 3)
+    val fp: Pos = foodEaten % 4 match {
+      case 0 => new Pos(rows / 2, cols / 2)
+      case 1 => new Pos(2, cols - 3)
+      case 2 => new Pos(rows - 2, 3)
+      case _ => new Pos(rows / 3, cols / 3)
     }
     food = if bodyContains(fp) { new Pos((fp.row() + 2) % rows, (fp.col() + 3) % cols) } else { fp }
   }

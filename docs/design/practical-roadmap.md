@@ -135,7 +135,7 @@ Found by [`dogfood/sheet`](https://github.com/onion-lang/onion/tree/main/dogfood
 
 - [x] A feed serves many rooms, and says who comes and goes.
 - [x] The page learns that its connection broke, and gets it back after an error status.
-- [x] `m[key] == x` does not throw when the key is absent, nor does `select m[key]`.
+- [x] `m[key] == x` does not throw when the key is absent, nor does `match m[key]`.
 - [x] A JSON shape for "one of these": an enum with `case`s, as a TypeScript union.
 - [x] A feed that does not use up a connection for each tab: it goes over a WebSocket. Before, the
       seventh tab of an app hung.

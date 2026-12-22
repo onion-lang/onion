@@ -2,7 +2,7 @@
 // Exercises: ADT case-enums with methods, records with example clauses,
 // classes with public accessors, collection pipelines (map/filter/fold/
 // sortedBy/groupBy/find/distinct/any/count/take), extension methods on
-// Double/Int/String, select / type-pattern matching with exhaustiveness,
+// Double/Int/String, match / type-pattern matching with exhaustiveness,
 // nullable types and null checks, closures, string interpolation,
 // try/catch, recursion, while / foreach loops, do[Option] monadic chaining.
 
@@ -44,26 +44,26 @@ enum CoverageLevel {
   case Poor
   case Missing
 public:
-  def label(): String = select this {
-    case v is Excellent: "EXCELLENT"
-    case v is Good:      "GOOD     "
-    case v is Fair:      "FAIR     "
-    case v is Poor:      "POOR     "
-    case v is Missing:   "MISSING  "
+  def label(): String = this match {
+    case v: Excellent => "EXCELLENT"
+    case v: Good => "GOOD     "
+    case v: Fair => "FAIR     "
+    case v: Poor => "POOR     "
+    case v: Missing => "MISSING  "
   }
-  def barFilled(): Int = select this {
-    case v is Excellent: 18
-    case v is Good:      15
-    case v is Fair:      10
-    case v is Poor:       5
-    case v is Missing:    0
+  def barFilled(): Int = this match {
+    case v: Excellent => 18
+    case v: Good => 15
+    case v: Fair => 10
+    case v: Poor => 5
+    case v: Missing => 0
   }
-  def isAcceptable(): Boolean = select this {
-    case v is Excellent: true
-    case v is Good:      true
-    case v is Fair:      false
-    case v is Poor:      false
-    case v is Missing:   false
+  def isAcceptable(): Boolean = this match {
+    case v: Excellent => true
+    case v: Good => true
+    case v: Fair => false
+    case v: Poor => false
+    case v: Missing => false
   }
   static def fromPct(pct: Double): CoverageLevel =
     if pct >= 90.0 { new Excellent() }

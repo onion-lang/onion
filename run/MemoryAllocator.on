@@ -6,7 +6,7 @@
 // Features: records with body methods, data-carrying enum, ADT case-enum,
 // classes + interface + inheritance, extension Int/Double/String, collection
 // pipelines (map/filter/fold/sortedBy/sortedByDescending/find/partition/
-// groupBy/zip), select/pattern matching, nullable, closures, string
+// groupBy/zip), match/pattern matching, nullable, closures, string
 // interpolation, while/foreach/ranges (0..<n), foreach (k,v) on Map.
 
 import {
@@ -439,19 +439,19 @@ public:
       }
       foreach a: Object in allocs {
         val al: MemAllocator = a as MemAllocator
-        select wop.opType() {
-        case "alloc":
+        wop.opType() match {
+        case "alloc" =>
           val r: AllocResult = al.alloc(wop.tag(), wop.size())
           if verbose {
-            select r {
-            case ok is Allocated:
+            r match {
+            case ok: Allocated =>
               IO::println("    [#{al.allocName().ljust(10)}] OK  addr=#{("" + ok.start()).rjust(3)} " +
                           "req=#{ok.reqSize()} actual=#{ok.actualSize()}")
-            case f is Failed:
+            case f: Failed =>
               IO::println("    [#{al.allocName().ljust(10)}] FAIL #{f.reason()}")
             }
           }
-        case "free":
+        case "free" =>
           val freed: Boolean = al.free(wop.tag())
           if verbose && !freed {
             IO::println("    [#{al.allocName().ljust(10)}] WARN '#{wop.tag()}' not found")

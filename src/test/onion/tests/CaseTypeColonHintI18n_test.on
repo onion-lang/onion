@@ -1,33 +1,30 @@
 import { regression.HintSuite }
 
 /**
- * The case-type-colon hint (`SyntaxHintClassifier`'s `JavaStyleTypeCase` case) must resolve
- * through the bilingual `error.parsing.hint.*` bundle in both locales, like every other
- * hint in that match -- see OldForInHintI18nSpec for the motivating regression.
+ * The hint for a case `match` cannot read (`case s: String:`, `case 1, 2 =>`) must resolve
+ * through the bilingual `error.parsing.hint.*` bundle in both locales.
  */
 class CaseTypeColonHintI18nSpec extends HintSuite {
 public:
   def this {
-    checkTranslation("error.parsing.hint.case_type_colon", "Hint:")
+    checkTranslation("error.parsing.hint.match_case", "Hint:")
 
-    test("fires for a Java/Scala-style `case s: String:` type pattern") {
-      val src = """
+    test("fires for a case that ends with `:`") {
+      val msgs = messages("""
 class Sample {
 public:
   def describe(x: Object): String = {
-    select x {
+    x match {
     case s: String:
-      return s
-    else:
+      return "s"
+    case _ =>
       return "other"
     }
   }
 }
-"""
-      val msgs = messages(src, "test.on", 10, "\n")
-      // The example code shown in the hint is literal, identical in both bundles,
-      // so this assertion holds regardless of the JVM's default locale.
-      assert(msgs.contains("case s is String"), "expected the hint's `case s is String` example, got: " + msgs)
+""", "test.on", 10, "\n")
+      // The example code in the hint is the same in both bundles.
+      assert(msgs.contains("case s: String =>"), "expected the hint's example, got: " + msgs)
     }
   }
 }

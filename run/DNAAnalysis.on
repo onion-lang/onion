@@ -2,7 +2,7 @@
 // Exercises: extension methods; records with methods; ADT enum with instance
 // methods; collection pipelines (map/filter/fold/groupBy/sortedByDescending/
 // find/partition/zip/distinct/take); foreach (ranges + (k,v) map
-// destructuring); select / pattern matching; closures; string interpolation;
+// destructuring); match / pattern matching; closures; string interpolation;
 // nullable types; while loops.
 
 import {
@@ -17,12 +17,12 @@ extension String {
     val sb: JBuilder = new JBuilder()
     foreach i: Int in 0..<this.length {
       val b: String = this.substring(i, i + 1)
-      val c: String = select b {
-        case "A": "T"
-        case "T": "A"
-        case "G": "C"
-        case "C": "G"
-        else:      "N"
+      val c: String = b match {
+        case "A" => "T"
+        case "T" => "A"
+        case "G" => "C"
+        case "C" => "G"
+        case _ => "N"
       }
       sb.append(c)
     }
@@ -77,19 +77,19 @@ enum VariantKind {
   case Insertion(inserted: String)
   case Deletion(deleted: String)
 public:
-  def label(): String = select this {
-    case s is SNP:       "SNP #{s.ref()}->#{s.alt()}"
-    case i is Insertion: "INS +#{i.inserted()}"
-    case d is Deletion:  "DEL -#{d.deleted()}"
+  def label(): String = this match {
+    case s: SNP => "SNP #{s.ref()}->#{s.alt()}"
+    case i: Insertion => "INS +#{i.inserted()}"
+    case d: Deletion => "DEL -#{d.deleted()}"
   }
-  def isSNP(): Boolean = select this {
-    case x is SNP: true
-    else: false
+  def isSNP(): Boolean = this match {
+    case x: SNP => true
+    case _ => false
   }
-  def isIndel(): Boolean = select this {
-    case x is Insertion: true
-    case x is Deletion:  true
-    else: false
+  def isIndel(): Boolean = this match {
+    case x: Insertion => true
+    case x: Deletion => true
+    case _ => false
   }
 }
 

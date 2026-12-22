@@ -2,7 +2,7 @@
 // Exercises: data-carrying enums, ADT enum, records with methods, interface,
 // class inheritance, extension methods (Int + String), collection pipelines
 // (map / filter / fold / groupBy / sortedBy / distinct / find / partition /
-// zip / reduce), select / pattern matching, nullable, closures, string
+// zip / reduce), match / pattern matching, nullable, closures, string
 // interpolation, try/catch, recursion, while, foreach (ranges + maps).
 
 // ─── Enums ─────────────────────────────────────────────────────────────────
@@ -49,9 +49,9 @@ record Booking(passengerId: String, routeId: String, fare: Int, seat: String)
 record TrainRun(trainId: String, routeId: String, status: ServiceStatus, occupancy: Int, disruption: Disruption) {
 public:
   def isOperational(): Boolean {
-    select disruption {
-      case d is Clear: return true
-      else: return false
+    disruption match {
+      case d: Clear => return true
+      case _ => return false
     }
   }
 }
@@ -117,25 +117,25 @@ public:
 // ─── Helper functions ───────────────────────────────────────────────────────
 
 def disruptionSummary(d: Disruption): String {
-  select d {
-    case f is TrackFault:
+  d match {
+    case f: TrackFault =>
       val sev = f.severity()
       return "Track fault on #{f.section()} (severity #{sev})"
-    case w is WeatherAlert:
+    case w: WeatherAlert =>
       return "Weather alert: #{w.condition()}"
-    case s is StaffShortage:
+    case s: StaffShortage =>
       return "Staff shortage at #{s.depot()}"
-    case n is Clear:
+    case n: Clear =>
       return "No disruption"
   }
 }
 
 def statusBadge(s: ServiceStatus): String {
-  select s {
-    case ServiceStatus::OnTime:    return "[OK]    "
-    case ServiceStatus::Delayed:   return "[LATE]  "
-    case ServiceStatus::Cancelled: return "[CANCEL]"
-    case ServiceStatus::Diverted:  return "[DIVERT]"
+  s match {
+    case ServiceStatus::OnTime => return "[OK]    "
+    case ServiceStatus::Delayed => return "[LATE]  "
+    case ServiceStatus::Cancelled => return "[CANCEL]"
+    case ServiceStatus::Diverted => return "[DIVERT]"
   }
 }
 

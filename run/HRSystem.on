@@ -1,7 +1,7 @@
 // HRSystem.on — a human-resources management system demonstrating ADT enums,
 // plain enums, records with example clauses, extension methods on Int/Double/String,
 // collection pipelines (map/filter/fold/sortedBy/groupBy/find/partition/count/any/
-// all/distinct/take), select/type-pattern matching with exhaustiveness, nullable
+// all/distinct/take), match/type-pattern matching with exhaustiveness, nullable
 // types, closures, string interpolation, foreach over List and Map (k,v), while.
 
 import { java.util.ArrayList }
@@ -12,28 +12,28 @@ enum EmploymentType {
   case PartTime(hoursPerWeek: Int)
   case Contractor(hourlyRate: Double)
 public:
-  def label(): String = select this {
-    case e is FullTime:   "Full-Time"
-    case e is PartTime:   "Part-Time"
-    case e is Contractor: "Contractor"
+  def label(): String = this match {
+    case e: FullTime => "Full-Time"
+    case e: PartTime => "Part-Time"
+    case e: Contractor => "Contractor"
   }
-  def weeklyHours(): Double = select this {
-    case e is FullTime:   e.hoursPerWeek() as Double
-    case e is PartTime:   e.hoursPerWeek() as Double
-    case e is Contractor: 40.0
+  def weeklyHours(): Double = this match {
+    case e: FullTime => e.hoursPerWeek() as Double
+    case e: PartTime => e.hoursPerWeek() as Double
+    case e: Contractor => 40.0
   }
-  def isFullTime(): Boolean = select this {
-    case e is FullTime: true
-    else:               false
+  def isFullTime(): Boolean = this match {
+    case e: FullTime => true
+    case _ => false
   }
-  def isContractor(): Boolean = select this {
-    case e is Contractor: true
-    else:                 false
+  def isContractor(): Boolean = this match {
+    case e: Contractor => true
+    case _ => false
   }
-  def monthlyPayFrom(annualSalary: Double): Double = select this {
-    case e is FullTime:   annualSalary / 12.0
-    case e is PartTime:   annualSalary / 12.0 * (e.hoursPerWeek() as Double) / 40.0
-    case e is Contractor: e.hourlyRate() * 40.0 * 4.33
+  def monthlyPayFrom(annualSalary: Double): Double = this match {
+    case e: FullTime => annualSalary / 12.0
+    case e: PartTime => annualSalary / 12.0 * (e.hoursPerWeek() as Double) / 40.0
+    case e: Contractor => e.hourlyRate() * 40.0 * 4.33
   }
 }
 
@@ -41,33 +41,33 @@ public:
 enum Rating {
   Excellent, Good, Satisfactory, Poor
 public:
-  def label(): String = select this {
-    case Rating::Excellent:    "Excellent"
-    case Rating::Good:         "Good"
-    case Rating::Satisfactory: "Satisfactory"
-    case Rating::Poor:         "Poor"
-    else:                      "?"
+  def label(): String = this match {
+    case Rating::Excellent => "Excellent"
+    case Rating::Good => "Good"
+    case Rating::Satisfactory => "Satisfactory"
+    case Rating::Poor => "Poor"
+    case _ => "?"
   }
-  def raisePercent(): Double = select this {
-    case Rating::Excellent:    0.10
-    case Rating::Good:         0.05
-    case Rating::Satisfactory: 0.025
-    case Rating::Poor:         0.0
-    else:                      0.0
+  def raisePercent(): Double = this match {
+    case Rating::Excellent => 0.10
+    case Rating::Good => 0.05
+    case Rating::Satisfactory => 0.025
+    case Rating::Poor => 0.0
+    case _ => 0.0
   }
-  def stars(): String = select this {
-    case Rating::Excellent:    "****"
-    case Rating::Good:         "*** "
-    case Rating::Satisfactory: "**  "
-    case Rating::Poor:         "*   "
-    else:                      "    "
+  def stars(): String = this match {
+    case Rating::Excellent => "****"
+    case Rating::Good => "*** "
+    case Rating::Satisfactory => "**  "
+    case Rating::Poor => "*   "
+    case _ => "    "
   }
-  def order(): Int = select this {
-    case Rating::Excellent:    0
-    case Rating::Good:         1
-    case Rating::Satisfactory: 2
-    case Rating::Poor:         3
-    else:                      4
+  def order(): Int = this match {
+    case Rating::Excellent => 0
+    case Rating::Good => 1
+    case Rating::Satisfactory => 2
+    case Rating::Poor => 3
+    case _ => 4
   }
 }
 
@@ -239,10 +239,10 @@ public:
 
   def highPerformers(): List[Employee] =
     all().filter { e ->
-      select e.rating() {
-        case Rating::Excellent: true
-        case Rating::Good:      true
-        else:                   false
+      e.rating() match {
+        case Rating::Excellent => true
+        case Rating::Good => true
+        case _ => false
       }
     }.sortedBy { e -> -e.annualSalary() }
 

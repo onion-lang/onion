@@ -76,7 +76,7 @@ public:
     "def", "var", "val", "if", "else", "while", "for", "return", "break", "continue",
     "new", "this", "super", "null", "true", "false", "import", "package",
     "try", "catch", "finally", "throw", "throws", "enum", "record", "sealed",
-    "select", "case", "otherwise", "extends", "implements"
+    "match", "case", "otherwise", "extends", "implements"
   ]
 
   // Built-in types

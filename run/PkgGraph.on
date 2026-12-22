@@ -1,7 +1,7 @@
 // PkgGraph.on — package dependency graph and resolver
 // Exercises: records (from re"..."), ADT case-enums, classes,
 //   collection pipelines (map/filter/fold/sortedBy/find/groupBy/forEach),
-//   select/type-pattern matching, closures, string interpolation,
+//   match/type-pattern matching, closures, string interpolation,
 //   recursion, nullable handling, foreach over map (k,v),
 //   extension methods on String/Int.
 
@@ -44,14 +44,14 @@ enum ResolveResult {
   case Conflict(pkg: String, reason: String)
   case Missing(pkgName: String)
 public:
-  def isOk(): Boolean = select this {
-    case r is Resolved: true
-    else: false
+  def isOk(): Boolean = this match {
+    case r: Resolved => true
+    case _ => false
   }
-  def summary(): String = select this {
-    case r is Resolved:  "OK — #{r.packages().size} package(s)"
-    case c is Conflict:  "CONFLICT: #{c.pkg()} — #{c.reason()}"
-    case m is Missing:   "MISSING: #{m.pkgName()}"
+  def summary(): String = this match {
+    case r: Resolved => "OK — #{r.packages().size} package(s)"
+    case c: Conflict => "CONFLICT: #{c.pkg()} — #{c.reason()}"
+    case m: Missing => "MISSING: #{m.pkgName()}"
   }
 }
 
@@ -233,17 +233,17 @@ reg.allPackages()
 hr("Resolve myapp@1.0.0")
 val r1: ResolveResult = new Resolver(reg).resolve("myapp", ver("1.0.0"))
 IO::println("  " + r1.summary())
-select r1 {
-  case r is Resolved:
+r1 match {
+  case r: Resolved =>
     r.packages()
      .sortedBy { raw -> (raw as Package).name() }
      .forEach { raw ->
        val p: Package = raw as Package
        IO::println("  ✓ #{p.id()}")
      }
-  case c is Conflict:
+  case c: Conflict =>
     IO::println("  ✗ conflict: #{c.reason()}")
-  case m is Missing:
+  case m: Missing =>
     IO::println("  ✗ missing: #{m.pkgName()}")
 }
 
@@ -252,14 +252,14 @@ select r1 {
 hr("Resolve http@1.0.0")
 val r2: ResolveResult = new Resolver(reg).resolve("http", ver("1.0.0"))
 IO::println("  " + r2.summary())
-select r2 {
-  case r is Resolved:
+r2 match {
+  case r: Resolved =>
     r.packages()
      .sortedBy { raw -> (raw as Package).name() }
      .forEach { raw -> IO::println("  ✓ " + (raw as Package).id()) }
-  case m is Missing:
+  case m: Missing =>
     IO::println("  ✗ missing: #{m.pkgName()}")
-  case c is Conflict:
+  case c: Conflict =>
     IO::println("  ✗ conflict")
 }
 

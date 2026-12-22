@@ -44,10 +44,10 @@ public:
 
     test("a case list continues after a comma") {
       assertSuccess("vowel", runScript(body("""
-        return select 'i' {
-          case 'a', 'e',
-               'i': "vowel"
-          else: "other"
+        return 'i' match {
+          case 'a' | 'e' |
+               'i' => "vowel"
+          case _ => "other"
         }"""), "None"))
     }
 

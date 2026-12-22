@@ -2,7 +2,7 @@
 //
 // Exercises: plain enum with methods (TeeColor); ADT case-enum mixing
 // zero-field cases and a data-carrying case (ScoreType: Eagle/Birdie/Par/
-// Bogey/DoubleBogey/Other(over)) dispatched via select/is type patterns;
+// Bogey/DoubleBogey/Other(over)) dispatched via match/is type patterns;
 // records with methods (Hole/Course/HoleScore/PlayerRound); a class with a
 // primary-style constructor and private helper (Tournament); extension
 // methods on Int and String; collection pipelines (filter/sortedBy/
@@ -39,12 +39,12 @@ extension String {
 enum TeeColor {
   BLACK, BLUE, WHITE, RED
 public:
-  def label(): String = select this {
-    case TeeColor::BLACK: "Championship"
-    case TeeColor::BLUE:  "Men's"
-    case TeeColor::WHITE: "Forward"
-    case TeeColor::RED:   "Senior/Ladies"
-    else:                 "?"
+  def label(): String = this match {
+    case TeeColor::BLACK => "Championship"
+    case TeeColor::BLUE => "Men's"
+    case TeeColor::WHITE => "Forward"
+    case TeeColor::RED => "Senior/Ladies"
+    case _ => "?"
   }
 }
 
@@ -58,13 +58,13 @@ enum ScoreType {
   case DoubleBogey
   case Other(over: Int)
 public:
-  def label(): String = select this {
-    case s is Eagle:       "Eagle"
-    case s is Birdie:      "Birdie"
-    case s is Par:         "Par"
-    case s is Bogey:       "Bogey"
-    case s is DoubleBogey: "Dbl Bogey"
-    case o is Other:       "+#{o.over()}"
+  def label(): String = this match {
+    case s: Eagle => "Eagle"
+    case s: Birdie => "Birdie"
+    case s: Par => "Par"
+    case s: Bogey => "Bogey"
+    case s: DoubleBogey => "Dbl Bogey"
+    case o: Other => "+#{o.over()}"
   }
 }
 

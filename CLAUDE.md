@@ -464,11 +464,11 @@ for var i: Int = 0; i < 10; i++ { ... }
 // foreach
 foreach item in collection { ... }   // or `foreach item: Type in ...`; the type is inferred when omitted
 
-// select (pattern matching on values)
-select value {
-case 1, 2, 3: ...
-case 4: ...
-else: ...
+// match (pattern matching on values)
+value match {
+case 1 | 2 | 3 => ...
+case 4 => ...
+case _ => ...
 }
 
 // break and continue
@@ -518,12 +518,12 @@ val body = http"https://api.example.com/x".get()
 def sql(q: String): String = "[SQL] " + q.trim()
 val query = sql"SELECT * FROM t"             // -> sql("SELECT * FROM t")
 
-// Regex literals are first-class select patterns (ANCHORED match, compile-time
+// Regex literals are first-class match patterns (ANCHORED match, compile-time
 // checked: bad pattern = E0059, group/binding count mismatch = E0060):
-select request {
-  case re"GET (\S+) HTTP/(\S+)" (path, ver): handleGet(path, ver)
-  case re"PING": pong()
-  else: bad()
+request match {
+  case re"GET (\S+) HTTP/(\S+)" (path, ver) => handleGet(path, ver)
+  case re"PING" => pong()
+  case _ => bad()
 }
 
 // Pattern-attached records: `from re"..."` derives a typed parser from the shape.
@@ -587,11 +587,15 @@ These are frequently confused with other languages. **Always check these:**
 | `while (condition) { }` | `while condition { }` - no parentheses |
 | `else if condition { }` | ✓ correct - `else if` chains are supported (also as expressions) |
 | `elif condition { }` (Python) | `else if condition { }` - no `elif` keyword, chain with `else if` |
-| `switch value { case 1: }` | `select value { case 1: }` - use `select` not `switch` |
-| `case s: String:` (Java/Scala pattern) | `case s is String:` - type patterns use `is`; sealed exhaustiveness (E0042) applies |
-| `case o is Result.Ok:` (nested Java type) unsupported? | ✓ correct - a type pattern names a nested Java class with dots (`Result.Ok`, `onion.Outcome.Bad`, `Map.Entry`, deeper `a.B.C.D`); the binding recovers the scrutinee's type arguments, and a Java `sealed ... permits` scrutinee gets E0042 exhaustiveness too. A record from a class file destructures too, by its dotted name: `case Result.Ok(v)` |
-| `case Add(l, n is Num):` nested type pattern? | ✓ correct - type patterns nest inside destructuring, and the binding is usable at the narrowed type; also works for a non-record component (`case Wrap(s is String)`) |
-| `case Circle(r):` unsupported? | ✓ correct - record destructuring patterns work, also `case x when guard:` |
+| `switch value { case 1: }` | `value match { case 1 => }` - use `match` not `switch` |
+| `select value { case 1, 2: ... else: ... }` (retired Onion syntax) | `value match { case 1 \| 2 => ... case _ => ... }` - the value first, then `match`; `onion migrate` rewrites it |
+| `match value { ... }` | `value match { ... }` - `match` is infix, as in Scala; it is a keyword only there |
+| `case s is String =>` / `case String s ->` (Java) | `case s: String =>` - as in Scala; `_: String` binds nothing; sealed exhaustiveness (E0042) applies |
+| `case x when x > 0` | `case x if x > 0 =>` - a guard is `if` |
+| `case limit =>` to compare with a variable | `` case `limit` => `` - a small-letter name binds; a capitalised or quoted one is compared (an enum constant's name is always the constant) |
+| `case o: Result.Ok =>` (nested Java type) unsupported? | ✓ correct - a type pattern names a nested Java class with dots (`Result.Ok`, `onion.Outcome.Bad`, `Map.Entry`, deeper `a.B.C.D`); the binding recovers the scrutinee's type arguments, and a Java `sealed ... permits` scrutinee gets E0042 exhaustiveness too. A record from a class file destructures too, by its dotted name: `case Result.Ok(v)` |
+| `case Add(l, n: Num) =>` nested type pattern? | ✓ correct - type patterns nest inside destructuring, and the binding is usable at the narrowed type; also works for a non-record component (`case Wrap(s: String)`) |
+| `case Circle(r) =>` unsupported? | ✓ correct - record destructuring patterns work, also `case x if guard =>` |
 | `for (int i = 0; ...)` | `for var i: Int = 0; ...` - no parentheses |
 | `for i in 0..10` (other langs) | `foreach i in 0..10` - ranges: `a..b` inclusive, `a..<b` exclusive; the element type is inferred (`foreach i: Int in ...` also works) |
 | `for (const x of arr) { }` (JS/TS) | `foreach x: Type in arr { }` - no `for (... of ...)` |
@@ -681,11 +685,11 @@ These are frequently confused with other languages. **Always check these:**
 | a helper type as a separate top-level class (or Java's `static class Inner`) | `class Parser { public: record Result(n: Int); enum Mode { STRICT, LOOSE } }` - a class, record, enum or interface body may declare `class`/`record`/`interface`/`enum` types (in an interface they are public: `sealed interface Res { record Ok(v: Int) conforms Res }`). `Result` inside the host, `Parser.Result` outside (JVM `Parser$Result`). Always static: no outer instance, no host type parameters. A type in a `private:` section (or before the first section) is nameable only inside the outermost enclosing type (E0015) |
 | record with methods? | `record Fraction(num: Int, den: Int) { public: def plus(o: Fraction): Fraction = ...; static def of(...) ... }` - a record may carry a `{ access-section* }` body (instance/static/operator methods, private helpers); methods see the generated accessors. Also works on a generic record implementing a generic interface (`record Foo[T](v: T) conforms Bar[T]`) |
 | `enum Planet(mass: Double) { MERCURY(3.3) }` | ✓ correct - data-carrying enums; `mass()` accessor, `values()`/`valueOf()` work |
-| ADT / sum-of-products enum? | `enum Shape { case Circle(radius: Double); case Square(side: Double); case Origin; public: def area(): Double = select this { case c is Circle: ...; case o is Origin: 0.0 } }` - `case`-keyword cases each carry their own fields; desugars to a sealed interface + one record per case, so `select` exhaustiveness (E0042) applies. Singleton case = zero-field record via `new Origin()`. A `case`-enum is a sealed hierarchy, not a `java.lang.Enum` (no `values()`/`ordinal()`); mixing shared params with `case` cases is an error |
+| ADT / sum-of-products enum? | `enum Shape { case Circle(radius: Double); case Square(side: Double); case Origin; public: def area(): Double = this match { case c: Circle => ...; case o: Origin => 0.0 } }` - `case`-keyword cases each carry their own fields; desugars to a sealed interface + one record per case, so `match` exhaustiveness (E0042) applies. Singleton case = zero-field record via `new Origin()`. A `case`-enum is a sealed hierarchy, not a `java.lang.Enum` (no `values()`/`ordinal()`); mixing shared params with `case` cases is an error |
 | generic ADT enum? | `enum Opt[T] { case Some(value: T); case Nothing }` - type parameters flow onto the generated sealed interface and each case record. A type pattern recovers the scrutinee's type argument, so matching `Some` out of an `Opt[String]` binds `Some[String]` and `s.value()` is a `String`. A *homogeneous* enum cannot take type parameters (it becomes a `java.lang.Enum`) |
-| `case Ping(id: Int) derive!(Json)` / `case Leaf { def f() ... }` / `case X(...) from re"..."` | a `case` takes no body or clauses (syntax error with a hint). Declare that case as a record beside the enum instead: `record Ping(id: Int) [from re"..."] [derive!(Json)] conforms Msg { public: def ... }` (`from`/`derive!` before `conforms`; methods under `public:`). For a generic enum, repeat its type parameters: `record Some[T](value: T) conforms Opt[T]`. It joins the sealed set, so `select` must still list it (E0042) |
+| `case Ping(id: Int) derive!(Json)` / `case Leaf { def f() ... }` / `case X(...) from re"..."` | a `case` takes no body or clauses (syntax error with a hint). Declare that case as a record beside the enum instead: `record Ping(id: Int) [from re"..."] [derive!(Json)] conforms Msg { public: def ... }` (`from`/`derive!` before `conforms`; methods under `public:`). For a generic enum, repeat its type parameters: `record Some[T](value: T) conforms Opt[T]`. It joins the sealed set, so `match` must still list it (E0042) |
 | validate a record's components (Java's compact constructor) | `record Interval(lo: Int, hi: Int) { public: def this { if lo > hi { throw ... } } }` - one `def this` with no parameters and no `return`; it runs before the components are stored, and assigning to one changes what is stored. Any other `def this` in a record is E0089 |
-| match `onion.Result`/`Option`/`Outcome` by case? | `select r { case o is Result.Ok: o.value(); case e is Result.Err: e.error() }` (likewise `Option.Some`/`Option.None`, `Outcome.Ok`/`Outcome.Bad`) - records nested in sealed interfaces: matched by type or destructured (`case Result.Ok(v): v`), bound at the scrutinee's type arguments, exhaustive with every case |
+| match `onion.Result`/`Option`/`Outcome` by case? | `r match { case o: Result.Ok => o.value(); case e: Result.Err => e.error() }` (likewise `Option.Some`/`Option.None`, `Outcome.Ok`/`Outcome.Bad`) - records nested in sealed interfaces: matched by type or destructured (`case Result.Ok(v) => v`), bound at the scrutinee's type arguments, exhaustive with every case |
 | derive a parser from a record by hand | `record R(...) from re"..."` - synthesizes `R::parse(s): R?` (anchored, null on no-match/convert-fail) and `R::parseAll(text): List`; `from` goes before `conforms` |
 | need every parse failure, not just `null`, or more than one named boundary per record? | `record R(...) { shape name = re"..." }` - synthesizes `R::name(): onion.Shape[R]`; `.parse(s)` returns an `Outcome[R]` (a value, or every reason there is not one, via `Defect`) and `.print(v)` renders back when invertible. A record may carry several `shape` clauses (also `shape name = json`/`config` for a non-regex format); coexists with `from re"..."` |
 | a list or nested object in a `shape doc = json` record? / a JSON Schema for LLM structured output? | `record S(tags: List[String], owner: Action, acts: List[Action], note: String?) { shape doc = json }` - a json shape (only json; regex/yaml/config stay scalar, else E0061 naming the clause) also reads `List[S]` of a scalar, a record `R` that declares its own json shape (read through its first one), `List[R]`, and `T?` (key absent or null); defects carry paths like `acts[2].owner`. `S::doc().jsonSchema()` returns the JSON Schema text (closed objects, `required` = non-nullable components); `hasJsonSchema()` is true only for json shapes |
@@ -707,7 +711,7 @@ These are frequently confused with other languages. **Always check these:**
 | `(Int, Int) -> Int` | ✓ correct - multi-param function type |
 | `f as (Int -> Int)` | ✓ correct - a function type may be parenthesized |
 | `list.map { x => x * 2 }` | `list.map { x -> x * 2 }` - the trailing-lambda arrow is `->` too; `=>` is not part of the language (one arrow everywhere: function types, `(x) -> e`, `{ x -> e }`) |
-| `Future::async(() -> { return compute(); })` | `Future::async { compute() }` - a trailing lambda attaches to a static call too, with no empty `()` in between; with no parameters it needs no arrow (`{ -> body }` also works), and the block's last expression is its value. In a condition position (`if c {`, `while c {`, `foreach x in xs {`, `select v {`, the `for` header) a bare `{` is still the statement block; parenthesize the call (`if (f { 1 }) == 1 {`) to pass a lambda there |
+| `Future::async(() -> { return compute(); })` | `Future::async { compute() }` - a trailing lambda attaches to a static call too, with no empty `()` in between; with no parameters it needs no arrow (`{ -> body }` also works), and the block's last expression is its value. In a condition position (`if c {`, `while c {`, `foreach x in xs {`, `match v {`, the `for` header) a bare `{` is still the statement block; parenthesize the call (`if (f { 1 }) == 1 {`) to pass a lambda there |
 | `stream().map().collect()` | `list.map { ... }.filter { ... }` - List/Iterable/arrays have builtin extension pipelines |
 
 ### Method Calls
@@ -762,7 +766,7 @@ These are frequently confused with other languages. **Always check these:**
 | `Pattern.compile("\\d+")` | `re"\d+"` - raw regex literal (no double escaping) |
 | `new File(p).read...` | `file"path".text()` / `.lines()` / `.csv()` / `.json()` - resource literal (dynamic: `file(p)`) |
 | `x.let { f(it) }` (Kotlin) | `x \|> f` - pipeline injects x as f's first argument |
-| `when (s) { matches(...) }` | `case re"(\d+)" (n):` - regex select pattern, compile-time checked |
+| `when (s) { matches(...) }` | `case re"(\d+)" (n) =>` - regex match pattern, compile-time checked |
 | manual `args` parsing in main | `def main(name: String, n: Int = 1)` - auto-CLI derives flags/usage from the signature |
 
 ## Known Limitations

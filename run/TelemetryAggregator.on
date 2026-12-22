@@ -6,7 +6,7 @@
 // sections, extension methods on Double/String/Int, collection pipelines
 // (groupBy/map/filter/fold/sortedBy/find/partition/zip/count), foreach (k,v)
 // in map, |> pipeline, nullable types and null checks, string interpolation,
-// select pattern matching, try/catch, while and foreach loops with ranges,
+// pattern matching, try/catch, while and foreach loops with ranges,
 // and recursive aggregation helpers.
 
 import {
@@ -72,19 +72,19 @@ enum Alert {
   case Warn(msg: String)
   case Critical(msg: String)
 public:
-  def label(): String = select this {
-    case a is OK:       "ok  "
-    case a is Warn:     "WARN"
-    case a is Critical: "CRIT"
+  def label(): String = this match {
+    case a: OK => "ok  "
+    case a: Warn => "WARN"
+    case a: Critical => "CRIT"
   }
-  def message(): String = select this {
-    case a is OK:       ""
-    case a is Warn:     a.msg()
-    case a is Critical: a.msg()
+  def message(): String = this match {
+    case a: OK => ""
+    case a: Warn => a.msg()
+    case a: Critical => a.msg()
   }
-  def isOk(): Boolean = select this { case a is OK: true; else: false }
-  def isCritical(): Boolean = select this { case a is Critical: true; else: false }
-  def isWarn(): Boolean = select this { case a is Warn: true; else: false }
+  def isOk(): Boolean = this match { case a: OK => true; case _ => false }
+  def isCritical(): Boolean = this match { case a: Critical => true; case _ => false }
+  def isWarn(): Boolean = this match { case a: Warn => true; case _ => false }
 }
 
 // ── Sensor kinds and thresholds ───────────────────────────────────────────────
@@ -105,12 +105,12 @@ public:
     }
     return new OK()
   }
-  static def fromKind(s: String): SensorKind = select s {
-    case "temp":     SensorKind::TEMP
-    case "humidity": SensorKind::HUMIDITY
-    case "pressure": SensorKind::PRESSURE
-    case "voltage":  SensorKind::VOLTAGE
-    else:            SensorKind::UNKNOWN
+  static def fromKind(s: String): SensorKind = s match {
+    case "temp" => SensorKind::TEMP
+    case "humidity" => SensorKind::HUMIDITY
+    case "pressure" => SensorKind::PRESSURE
+    case "voltage" => SensorKind::VOLTAGE
+    case _ => SensorKind::UNKNOWN
   }
 }
 
@@ -127,10 +127,10 @@ class SensorStats {
   var critCount: Int = 0
 private:
   def recordAlert(a: Alert): void {
-    select a {
-      case x is Warn:     warnCount = warnCount + 1
-      case x is Critical: critCount = critCount + 1
-      else:
+    a match {
+      case x: Warn => warnCount = warnCount + 1
+      case x: Critical => critCount = critCount + 1
+      case _ =>
     }
   }
 public:

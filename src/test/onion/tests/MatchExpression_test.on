@@ -1,0 +1,67 @@
+import { regression.ShellSuite }
+
+/** `value match { case pattern if guard => body }`: the parts `select` did not have, and where `match` binds. */
+class MatchExpressionSpec extends ShellSuite {
+  def gives(expected: String, body: String): void =
+    assertSuccess(expected, runScript(SHAPES + "def main(args: String[]): String {\n" + body + "\n}\n", "None"))
+
+  static val SHAPES: String = """
+sealed interface Shape {}
+record Circle(r: Double) conforms Shape
+record Square(s: Double) conforms Shape
+record Pair(a: Shape, b: Shape) conforms Shape
+enum Color { RED, green }
+"""
+
+public:
+  def this {
+    test("fits on one line") {
+      gives("two", "return 2 match { case 1 => \"one\" case 2 => \"two\" case _ => \"many\" }")
+    }
+    test("alternatives are written with `|`, and one guard holds for all of them") {
+      gives("a-c", "def f(n: Int, on: Boolean): String = n match { case 1 | 2 if on => \"a\" case 3 | 4 => \"b\" case _ => \"c\" }\n" +
+        "return f(1, true) + \"-\" + f(2, false)")
+    }
+    test("a value with `|` needs parentheses") {
+      gives("three", "return 3 match { case (1 | 2) => \"three\" case _ => \"no\" }")
+    }
+    test("a small-letter name binds, a quoted or capitalised one compares") {
+      gives("7,limit,LIMIT", "val limit = 5\nval LIMIT = 6\n" +
+        "def f(n: Int): String = n match { case `limit` => \"limit\" case LIMIT => \"LIMIT\" case other => \"\" + other }\n" +
+        "return f(7) + \",\" + f(5) + \",\" + f(6)")
+    }
+    test("an enum constant in small letters is the constant") {
+      gives("g", "return Color::green match { case RED => \"r\" case green => \"g\" }")
+    }
+    test("`_: Type` and patterns that bind nothing can be alternatives, and count for exhaustiveness") {
+      gives("simple half pair", "def f(s: Shape): String = s match {\n" +
+        "  case _: Circle | _: Square => \"simple\"\n" +
+        "  case Pair(_: Circle, _) | Pair(_, _: Circle) => \"half\"\n" +
+        "  case Pair(a, b) => \"pair\"\n}\n" +
+        "val sq = new Square(1.0)\n" +
+        "return f(sq) + \" \" + f(new Pair(sq, new Circle(1.0))) + \" \" + f(new Pair(sq, sq))")
+    }
+    test("alternatives that bind are still an error (E0100)") {
+      assert(!runScript("val x: Object = 1\nx match { case a: String | b: JInteger => println(1) case _ => }", "None").succeeded())
+    }
+    test("binds looser than operators and tighter than assignment") {
+      gives("three yes", "var s = \"\"\ns = 1 + 2 match { case 3 => \"three\" case _ => \"?\" }\n" +
+        "val t = 1 < 2 && true match { case true => \" yes\" case false => \" no\" }\nreturn s + t")
+    }
+    test("chains, and may start the next line") {
+      gives("even", "return 4 % 2 match { case 0 => true case _ => false }\n  match {\n    case true => \"even\"\n    case false => \"odd\"\n  }")
+    }
+    test("works in a condition, a lambda and an interpolation") {
+      gives("[a, b] x", "var out = \"\"\nval xs = [1, 2].map { x -> x match { case 1 => \"a\" case _ => \"b\" } }\n" +
+        "if xs.size match { case 2 => true case _ => false } { out = \"\#{xs} \#{1 match { case 1 => \"x\" case _ => \"y\" }}\" }\nreturn out")
+    }
+    test("a trailing lambda is allowed in the value, a guard and a body") {
+      gives("4", "return [1, 2].map { x -> x * 2 } match { case ys if ys.any { y -> y > 3 } => \"\" + ys.map { y -> y }.last case _ => \"\" }")
+    }
+    test("`match`, `select` and `when` are ordinary names elsewhere") {
+      gives("6", "val match = 1\nval select = 2\nval when = 3\nreturn \"\" + (match + select + when)")
+    }
+  }
+}
+
+new MatchExpressionSpec().run()

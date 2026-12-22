@@ -1,7 +1,7 @@
 // DepResolver.on — Semantic-versioning package dependency resolver.
 // Exercises: ADT case-enum, records with methods, classes, extension methods on
 // Int and String, collection pipelines (map/filter/fold/sortedBy/find/any/
-// groupBy), select / type-pattern matching, sealed exhaustiveness, nullable
+// groupBy), match / type-pattern matching, sealed exhaustiveness, nullable
 // types, closures, string interpolation, try/catch, while/foreach over ranges
 // and map (k,v), recursion, explicit return discipline.
 
@@ -50,19 +50,19 @@ enum VersionConstraint {
   case InRange(lo: SemVer, hi: SemVer)
   case Any
 public:
-  def isSatisfiedBy(v: SemVer): Boolean = select this {
-    case e is Exact:      e.version().compareTo(v) == 0
-    case a is AtLeast:    v.isAtLeast(a.min())
-    case c is Compatible: v.isSameMajor(c.base()) && v.isAtLeast(c.base())
-    case r is InRange:    v.isAtLeast(r.lo()) && v.compareTo(r.hi()) < 0
-    case x is Any:        true
+  def isSatisfiedBy(v: SemVer): Boolean = this match {
+    case e: Exact => e.version().compareTo(v) == 0
+    case a: AtLeast => v.isAtLeast(a.min())
+    case c: Compatible => v.isSameMajor(c.base()) && v.isAtLeast(c.base())
+    case r: InRange => v.isAtLeast(r.lo()) && v.compareTo(r.hi()) < 0
+    case x: Any => true
   }
-  def render(): String = select this {
-    case e is Exact:      "=#{e.version().render()}"
-    case a is AtLeast:    ">=#{a.min().render()}"
-    case c is Compatible: "~=#{c.base().render()}"
-    case r is InRange:    ">=#{r.lo().render()} <#{r.hi().render()}"
-    case x is Any:        "*"
+  def render(): String = this match {
+    case e: Exact => "=#{e.version().render()}"
+    case a: AtLeast => ">=#{a.min().render()}"
+    case c: Compatible => "~=#{c.base().render()}"
+    case r: InRange => ">=#{r.lo().render()} <#{r.hi().render()}"
+    case x: Any => "*"
   }
 }
 
@@ -86,25 +86,25 @@ enum Resolution {
   case NotFound(pkgName: String, constraint: VersionConstraint)
   case Conflict(pkgName: String, wanted: Pkg, have: Pkg)
 public:
-  def isOk(): Boolean = select this {
-    case s is Success: true
-    else: false
+  def isOk(): Boolean = this match {
+    case s: Success => true
+    case _ => false
   }
-  def resolved(): List[Pkg] = select this {
-    case s is Success: s.pkgs()
-    else: []
+  def resolved(): List[Pkg] = this match {
+    case s: Success => s.pkgs()
+    case _ => []
   }
-  def summary(): String = select this {
-    case s is Success: {
+  def summary(): String = this match {
+    case s: Success => {
       val ids: String = s.pkgs()
         .sortedBy { p -> (p as Pkg).name() }
         .map { p -> "  " + (p as Pkg).id() }
         .fold("") { acc, line -> if (acc as String).length() == 0 { line } else { acc + "\n" + line } }
       "Resolved:\n#{ids}"
     }
-    case n is NotFound:
+    case n: NotFound =>
       "Not found: #{n.pkgName()} #{n.constraint().render()}"
-    case c is Conflict:
+    case c: Conflict =>
       "Conflict: #{c.pkgName()} needs #{c.wanted().id()} but #{c.have().id()} is pinned"
   }
 }

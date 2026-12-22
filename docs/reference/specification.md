@@ -13,9 +13,9 @@ def         do          else        enum        extends     extension
 false       final       finally     for         foreach     forward
 if          import      interface   is          module      new
 null        override    private     protected   public      record
-return      sealed      select      self        static      super
+return      sealed      self          static      super
 synchronized this        throw       true        try         type
-val         var         when        while
+val         var         while
 ```
 
 Keywords can be used as identifiers by escaping with backticks: `` `class` ``.
@@ -223,8 +223,8 @@ interface Greeter {
 
 Methods with bodies compile to JVM default methods. `sealed interface`
 restricts implementations to the compilation unit and enables
-exhaustiveness checking in `select`. The class file lists the subtypes, as
-Java's does. So a `select` in another module is checked too, and a class or
+exhaustiveness checking in `match`. The class file lists the subtypes, as
+Java's does. So a `match` in another module is checked too, and a class or
 lambda there cannot implement the interface (E0018).
 
 ### Annotation Types
@@ -278,7 +278,7 @@ record Pair[A, B](first: A, second: B) conforms SomeInterface
 Components become private final fields with public accessor *methods*
 (`p.x()`); `equals`/`hashCode`/`toString`/`copy` are generated. `copy`
 supports full clones, positional and named partial copies
-(`p.copy(y = 9)`). Records destructure in `val (a, b) = p` and in `select`
+(`p.copy(y = 9)`). Records destructure in `val (a, b) = p` and in `match`
 patterns.
 
 A record may also carry a `{ ... }` body of methods — instance
@@ -522,11 +522,11 @@ Enums compile to JVM enums: `name()`, `ordinal()`, `values()`,
 accessors. Members after the constant list declare methods and fields; those before
 the first access section are private. A `static val` is initialized after the
 constants, and one of the enum's own type (`static val first: Color = Color::RED`)
-is not a constant: `values()` and `select` leave it out.
+is not a constant: `values()` and `match` leave it out.
 A parameter may declare a default (`enum Level(code: Int, tag: String = "")`);
 a constant that omits the argument gets it (`LOW(1)`), as a record does.
 Arguments may be named, as in `new R(...)`: `HIGH(9, tag = "!")`.
-`select` over an enum checks exhaustiveness when no `else` is present.
+`match` over an enum checks exhaustiveness when there is no `case _`.
 
 #### Algebraic data types (`case` cases)
 
@@ -540,17 +540,17 @@ enum Shape {
   case Square(side: Double)
   case Origin
 public:
-  def area(): Double = select this {
-    case c is Circle: c.radius() * c.radius() * 3.14
-    case s is Square: s.side() * s.side()
-    case o is Origin: 0.0
+  def area(): Double = this match {
+    case c: Circle => c.radius() * c.radius() * 3.14
+    case s: Square => s.side() * s.side()
+    case o: Origin => 0.0
   }
 }
 ```
 
 A `case`-style enum desugars to a `sealed interface` with one `record` per case
 (the enum body methods become interface default methods), so exhaustiveness
-(`E0042`) and `select` pattern matching apply. Product cases carry typed fields
+(`E0042`) and `match` pattern matching apply. Product cases carry typed fields
 with accessors; a singleton case (`case Origin`) is a zero-field record used via
 `new Origin()`. Such an enum is a sealed hierarchy, not a `java.lang.Enum`, so it
 has no `values()`/`valueOf()`/`ordinal()`. Mixing enum-level shared parameters
@@ -608,7 +608,7 @@ syntax(retry)[T] retry!(n:Expr[Int] "times") body:Block[T] : T = { ... }
   after its `import { ... }`. A use in the defining file, or without the import, is E0124.
 - A use that does not fit the pattern is E0123, or E0127 with the definition's own message.
 - `import syntax` finds a module among the compiled files, beside the importing file, or on the classpath.
-- A template that is `select x { case k is Literal[Int] when k.value < 0: ...; else: ... }` takes its
+- A template that is `x match { case k: Literal[Int] if k.value < 0 => ...; case _ => ... }` takes its
   branch while compiling. `x.text` is an argument's source text.
 - A definition that cannot work is E0126. A wrong or ambiguous import is E0125.
 
@@ -632,7 +632,7 @@ class MyClass conforms Interface {
 ## Statements and Expressions
 
 Control-flow forms are expressions: blocks evaluate to their last
-expression, `if`/`select`/`try` produce values, loops evaluate to `void`,
+expression, `if`/`match`/`try` produce values, loops evaluate to `void`,
 and `return`/`throw`/`break`/`continue` are bottom-typed.
 
 ### Conditionals
@@ -658,22 +658,33 @@ foreach (k, v) in map { ... }
 break / continue
 ```
 
-### Select (Pattern Matching)
+### Match (Pattern Matching)
 
 ```onion
-select expr {
-case 1, 2:                ...    // value cases (any expressions)
-case Color::RED:          ...    // enum constants (exhaustiveness-checked)
-case s is String:         ...    // type pattern, binds s narrowed
-case Circle(r) when r > 9: ...   // record destructuring + guard
-case Rect(w, _):          ...    // _ ignores a component
-case re"(\w+)@(\w+)" (u, h): ... // regex pattern: binds capture groups
-else:                     ...
+expr match {
+case 1 | 2 => ...                    // value cases (any expressions)
+case Color::RED => ...               // enum constants (exhaustiveness-checked)
+case s: String => ...                // type pattern, binds s narrowed
+case Circle(r) if r > 9 => ...       // record destructuring + guard
+case Rect(w, _) => ...               // _ ignores a component
+case re"(\w+)@(\w+)" (u, h) => ...   // regex pattern: binds capture groups
+case other => ...                    // a small-letter name binds the value
+case _ => ...                        // anything else
 }
 ```
 
+- `match` follows the value: `value match { ... }`. It binds looser than every operator, so
+  `a + b match { ... }` matches on `a + b`.
+- `|` separates alternatives. An alternative cannot bind a name (E0100). One guard applies
+  to all of them. Put a value that itself uses `|` in parentheses: `case (A | B) =>`.
+- A name that starts with a small letter binds the value. A capitalised name, or one in
+  backticks (`` case `limit` => ``), is compared with it. Inside a match over an enum, a constant's
+  name is always the constant.
+- A case's body runs to the next `case`; there is no fall-through.
+- `match` is a keyword only in this position, so a method or variable may be called `match`.
+
 Matches over `sealed` interfaces and enums are exhaustiveness-checked
-(E0042) when no `else` is present; exhaustive matches can be used as
+(E0042) when there is no `case _`; exhaustive matches can be used as
 expressions.
 
 Regex patterns match a `String` subject against an **anchored** regex

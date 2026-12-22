@@ -2,7 +2,7 @@
 // Exercises: 2D Int arrays, plain enum (ShipKind), data-carrying ADT enum
 //   (ShotResult), records with methods, classes with public/private sections,
 //   collection pipelines (map/filter/fold/sortedBy), extension methods
-//   (Int/String), closures, foreach/while loops, select/case pattern matching,
+//   (Int/String), closures, foreach/while loops, match/case pattern matching,
 //   string interpolation, nullable (String?), if-as-expression, try/catch.
 
 import {
@@ -49,26 +49,26 @@ enum ShipKind {
   Carrier, Battleship, Cruiser, Submarine, Destroyer
 
 public:
-  def label(): String = select this {
-    case ShipKind::Carrier:    "Carrier"
-    case ShipKind::Battleship: "Battleship"
-    case ShipKind::Cruiser:    "Cruiser"
-    case ShipKind::Submarine:  "Submarine"
-    case ShipKind::Destroyer:  "Destroyer"
+  def label(): String = this match {
+    case ShipKind::Carrier => "Carrier"
+    case ShipKind::Battleship => "Battleship"
+    case ShipKind::Cruiser => "Cruiser"
+    case ShipKind::Submarine => "Submarine"
+    case ShipKind::Destroyer => "Destroyer"
   }
-  def shipSize(): Int = select this {
-    case ShipKind::Carrier:    5
-    case ShipKind::Battleship: 4
-    case ShipKind::Cruiser:    3
-    case ShipKind::Submarine:  3
-    case ShipKind::Destroyer:  2
+  def shipSize(): Int = this match {
+    case ShipKind::Carrier => 5
+    case ShipKind::Battleship => 4
+    case ShipKind::Cruiser => 3
+    case ShipKind::Submarine => 3
+    case ShipKind::Destroyer => 2
   }
-  def shortName(): String = select this {
-    case ShipKind::Carrier:    "CA"
-    case ShipKind::Battleship: "BB"
-    case ShipKind::Cruiser:    "CR"
-    case ShipKind::Submarine:  "SS"
-    case ShipKind::Destroyer:  "DD"
+  def shortName(): String = this match {
+    case ShipKind::Carrier => "CA"
+    case ShipKind::Battleship => "BB"
+    case ShipKind::Cruiser => "CR"
+    case ShipKind::Submarine => "SS"
+    case ShipKind::Destroyer => "DD"
   }
 }
 
@@ -80,18 +80,18 @@ enum ShotResult {
   case Sunk(shipName: String)
 
 public:
-  def describe(): String = select this {
-    case m is Miss: "Miss"
-    case h is Hit:  "Hit  (#{h.shipName()})"
-    case s is Sunk: "SUNK (#{s.shipName()})"
+  def describe(): String = this match {
+    case m: Miss => "Miss"
+    case h: Hit => "Hit  (#{h.shipName()})"
+    case s: Sunk => "SUNK (#{s.shipName()})"
   }
-  def isHit(): Boolean = select this {
-    case m is Miss: false
-    else:           true
+  def isHit(): Boolean = this match {
+    case m: Miss => false
+    case _ => true
   }
-  def isSunk(): Boolean = select this {
-    case s is Sunk: true
-    else:           false
+  def isSunk(): Boolean = this match {
+    case s: Sunk => true
+    case _ => false
   }
 }
 
@@ -231,11 +231,11 @@ public:
       var line: String = (r + 1).pad(2) + " "
       var c: Int = 0
       while c < 10 {
-        val ch: String = select shotGrid[r][c] {
-          case 0: " · "
-          case 1: " ○ "
-          case 2: " × "
-          else:   " ? "
+        val ch: String = shotGrid[r][c] match {
+          case 0 => " · "
+          case 1 => " ○ "
+          case 2 => " × "
+          case _ => " ? "
         }
         line = line + ch
         c = c + 1

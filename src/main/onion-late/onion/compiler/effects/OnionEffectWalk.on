@@ -572,20 +572,20 @@ public:
     val node: Object? = s
     if node == null { return }
     noteLoc(s.location())
-    select s {
-      case b is TypedAST.StatementBlock:
+    s match {
+      case b: TypedAST.StatementBlock =>
         foreach inner in b.statements() { statementOrNull(inner) }
-      case e is TypedAST.ExpressionActionStatement: termOrNull(e.term())
-      case i is TypedAST.IfStatement:
+      case e: TypedAST.ExpressionActionStatement => termOrNull(e.term())
+      case i: TypedAST.IfStatement =>
         termOrNull(i.condition()); statementOrNull(i.thenStatement()); statementOrNull(i.elseStatement())
-      case l is TypedAST.ConditionalLoop:
+      case l: TypedAST.ConditionalLoop =>
         termOrNull(l.condition()); statementOrNull(l.stmt()); statementOrNull(l.update())
-      case r is TypedAST.Return: termOrNull(r.term())
-      case t is TypedAST.Throw:
+      case r: TypedAST.Return => termOrNull(r.term())
+      case t: TypedAST.Throw =>
         termOrNull(t.term())
         toLibrary(termList(t.term(), noTerms()), here(t.location()), null)
-      case y is TypedAST.Synchronized: termOrNull(y.term()); statementOrNull(y.statement())
-      case t is TypedAST.Try:
+      case y: TypedAST.Synchronized => termOrNull(y.term()); statementOrNull(y.statement())
+      case t: TypedAST.Try =>
         val resources = t.resources()
         foreach r in resources { termOrNull(r.value()) }
         statementOrNull(t.tryStatement())
@@ -593,10 +593,10 @@ public:
         foreach r in resources { closes(r.value(), here(t.location())) }
         foreach handler in t.catchStatements() { statementOrNull(handler) }
         statementOrNull(t.finallyStatement())
-      case b is TypedAST.Break: return
-      case c is TypedAST.Continue: return
-      case n is TypedAST.NOP: return
-      else:
+      case b: TypedAST.Break => return
+      case c: TypedAST.Continue => return
+      case n: TypedAST.NOP => return
+      case _ =>
         // A statement this walk does not know cannot be vouched for. Never crash over it
         // (no-crash bar); EffectWalkerCompletenessSpec keeps this arm dead.
         state.unknownNode()
@@ -620,101 +620,101 @@ public:
       toLibrary(objectOperands(termList(null, c.parameters())), entry, operatorCallbacks())
       return
     }
-    select t {
-      case c is TypedAST.Call:
+    t match {
+      case c: TypedAST.Call =>
         termOrNull(c.target()); foreach p in c.parameters() { termOrNull(p) }
         method(c.method(), entry, c.target(), c.parameters())
-      case c is TypedAST.SafeCall:
+      case c: TypedAST.SafeCall =>
         termOrNull(c.target()); foreach p in c.parameters() { termOrNull(p) }
         method(c.method(), entry, c.target(), c.parameters())
-      case c is TypedAST.SafeStaticExtensionCall:
+      case c: TypedAST.SafeStaticExtensionCall =>
         termOrNull(c.target()); foreach p in c.parameters() { termOrNull(p) }
         method(c.method(), entry, null, noTerms())
-      case c is TypedAST.CallStatic:
+      case c: TypedAST.CallStatic =>
         foreach p in c.parameters() { termOrNull(p) }
         method(c.method(), entry, null, c.parameters())
         if c.method().name() == "equals" && nameOf(c.method().affiliation()) == "java.util.Objects" {
           objectsEquals(c.parameters(), entry)
         }
-      case c is TypedAST.CallSuper:
+      case c: TypedAST.CallSuper =>
         termOrNull(c.target()); foreach p in c.params() { termOrNull(p) }
         method(c.method(), entry, null, noTerms())
         // `super.m()` into library code hands it `this`, which it can call back (#2601).
         if !(c.method() is TypedAST.MethodDefinition && isUnit(c.method())) {
           toLibrary(termList(c.target(), c.params()), entry, null)
         }
-      case n is TypedAST.NewObject:
+      case n: TypedAST.NewObject =>
         foreach p in n.parameters() { termOrNull(p) }
         constructor(n.constructor(), entry, n.parameters())
-      case n is TypedAST.NewClosure:
+      case n: TypedAST.NewClosure =>
         // Absorbed at the creation site. The closure body is one frame deeper, which is
         // what `depth` tracks for the local-write bookkeeping.
         depth = depth + 1
         try { statementOrNull(n.block()) } finally { depth = depth - 1 }
-      case b is TypedAST.Begin: foreach inner in b.terms() { termOrNull(inner) }
-      case b is TypedAST.BinaryTerm:
+      case b: TypedAST.Begin => foreach inner in b.terms() { termOrNull(inner) }
+      case b: TypedAST.BinaryTerm =>
         termOrNull(b.lhs()); termOrNull(b.rhs())
         // `+` on a string, `==` and `<` on objects compile to library calls on the operands.
         val operands = new ArrayList[TypedAST.Term]()
         operands.add(b.lhs())
         operands.add(b.rhs())
         toLibrary(objectOperands(operands), entry, operatorCallbacks())
-      case u is TypedAST.UnaryTerm: termOrNull(u.operand())
-      case a is TypedAST.ArrayLength: termOrNull(a.target())
-      case r is TypedAST.RefArray: termOrNull(r.target()); termOrNull(r.index())
-      case r is TypedAST.SafeRefArray: termOrNull(r.target()); termOrNull(r.index())
-      case s is TypedAST.SetArray:
+      case u: TypedAST.UnaryTerm => termOrNull(u.operand())
+      case a: TypedAST.ArrayLength => termOrNull(a.target())
+      case r: TypedAST.RefArray => termOrNull(r.target()); termOrNull(r.index())
+      case r: TypedAST.SafeRefArray => termOrNull(r.target()); termOrNull(r.index())
+      case s: TypedAST.SetArray =>
         termOrNull(s.target()); termOrNull(s.index()); termOrNull(s.value())
         state.mutate()
-      case n is TypedAST.NonNullAssert: termOrNull(n.target())
-      case a is TypedAST.AsInstanceOf: termOrNull(a.target())
-      case i is TypedAST.InstanceOf: termOrNull(i.target())
-      case s is TypedAST.StatementTerm: statementOrNull(s.statement())
-      case s is TypedAST.SynchronizedTerm: termOrNull(s.lock()); termOrNull(s.body())
-      case r is TypedAST.RefField: termOrNull(r.target())
-      case r is TypedAST.SafeFieldAccess: termOrNull(r.target())
-      case s is TypedAST.SetField:
+      case n: TypedAST.NonNullAssert => termOrNull(n.target())
+      case a: TypedAST.AsInstanceOf => termOrNull(a.target())
+      case i: TypedAST.InstanceOf => termOrNull(i.target())
+      case s: TypedAST.StatementTerm => statementOrNull(s.statement())
+      case s: TypedAST.SynchronizedTerm => termOrNull(s.lock()); termOrNull(s.body())
+      case r: TypedAST.RefField => termOrNull(r.target())
+      case r: TypedAST.SafeFieldAccess => termOrNull(r.target())
+      case s: TypedAST.SetField =>
         termOrNull(s.target()); termOrNull(s.value())
         // A constructor filling in its own `this` is initialisation: nobody else holds the
         // object yet, so `new C(..)` stays pure. Writing any other object is a mutation.
         if !(inConstructor && s.target() is TypedAST.This) { state.mutate() }
-      case s is TypedAST.SetStaticField:
+      case s: TypedAST.SetStaticField =>
         initializes(s.target(), here(s.location()))
         termOrNull(s.value())
         // A static initializer filling in its own class's fields is initialisation.
         val target: Object? = s.target()
         val o = owner
         if !(inClassInit && o != null && target != null && nameOf(target) == nameOf(o)) { state.mutate() }
-      case s is TypedAST.SetLocal:
+      case s: TypedAST.SetLocal =>
         // A write whose relative frame equals the closure depth targets the body's own
         // frame (frame 0 from the body itself, 1 from a closure directly inside it, ...).
         if s.frame() == depth { state.localWrite(s.index(), s.value(), depth) }
         termOrNull(s.value())
-      case l is TypedAST.ListLiteral: foreach e in l.elements() { termOrNull(e) }
-      case m is TypedAST.MapLiteral:
+      case l: TypedAST.ListLiteral => foreach e in l.elements() { termOrNull(e) }
+      case m: TypedAST.MapLiteral =>
         foreach k in m.keys() { termOrNull(k) }
         foreach v in m.values() { termOrNull(v) }
         toLibrary(termList(null, m.keys()), entry, operatorCallbacks())
-      case n is TypedAST.NewArray: foreach p in n.parameters() { termOrNull(p) }
-      case n is TypedAST.NewArrayWithValues: foreach v in n.values() { termOrNull(v) }
-      case r is TypedAST.RefStaticField: initializes(r.target(), here(r.location()))
-      case r is TypedAST.RefLocal: return
-      case r is TypedAST.This: return
-      case r is TypedAST.OuterThis: return
+      case n: TypedAST.NewArray => foreach p in n.parameters() { termOrNull(p) }
+      case n: TypedAST.NewArrayWithValues => foreach v in n.values() { termOrNull(v) }
+      case r: TypedAST.RefStaticField => initializes(r.target(), here(r.location()))
+      case r: TypedAST.RefLocal => return
+      case r: TypedAST.This => return
+      case r: TypedAST.OuterThis => return
       // An omitted argument runs its default method: the call has that method's effects.
-      case d is TypedAST.DefaultArgument: method(d.method(), entry, null, noTerms())
-      case v is TypedAST.BoolValue: return
-      case v is TypedAST.ByteValue: return
-      case v is TypedAST.ShortValue: return
-      case v is TypedAST.IntValue: return
-      case v is TypedAST.LongValue: return
-      case v is TypedAST.FloatValue: return
-      case v is TypedAST.DoubleValue: return
-      case v is TypedAST.CharacterValue: return
-      case v is TypedAST.StringValue: return
-      case v is TypedAST.NullValue: return
-      case v is TypedAST.ClassLiteral: return
-      else:
+      case d: TypedAST.DefaultArgument => method(d.method(), entry, null, noTerms())
+      case v: TypedAST.BoolValue => return
+      case v: TypedAST.ByteValue => return
+      case v: TypedAST.ShortValue => return
+      case v: TypedAST.IntValue => return
+      case v: TypedAST.LongValue => return
+      case v: TypedAST.FloatValue => return
+      case v: TypedAST.DoubleValue => return
+      case v: TypedAST.CharacterValue => return
+      case v: TypedAST.StringValue => return
+      case v: TypedAST.NullValue => return
+      case v: TypedAST.ClassLiteral => return
+      case _ =>
         // Same contract as the statement fallback: unknown, never a crash.
         state.unknownNode()
     }

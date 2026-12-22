@@ -5,7 +5,7 @@
 // stored in a content-addressed Map keyed by a 7-char hex hash.
 //
 // Exercises: ADT case-enum with fields, records with methods and examples,
-// classes with mutable state and Map[K,V]/List[T] fields, select type-pattern
+// classes with mutable state and Map[K,V]/List[T] fields, match type-pattern
 // matching, closures, extension methods on String/Int, string interpolation,
 // collection pipelines (map/filter/sortedBy/fold), foreach (k,v) on maps,
 // nullable types, while loops, try/catch.
@@ -17,10 +17,10 @@ enum VcsKind {
   case TreeKind
   case CommitKind
 public:
-  def label(): String = select this {
-    case b is BlobKind:   "blob"
-    case t is TreeKind:   "tree"
-    case c is CommitKind: "commit"
+  def label(): String = this match {
+    case b: BlobKind => "blob"
+    case t: TreeKind => "tree"
+    case c: CommitKind => "commit"
   }
 }
 
@@ -92,10 +92,10 @@ enum DiffStatus {
   case Removed
   case Modified
 public:
-  def symbol(): String = select this {
-    case d is Added:    "+"
-    case d is Removed:  "-"
-    case d is Modified: "~"
+  def symbol(): String = this match {
+    case d: Added => "+"
+    case d: Removed => "-"
+    case d: Modified => "~"
   }
 }
 
@@ -358,11 +358,11 @@ public:
   def objectBreakdown(): void {
     val counts: Map[String, Int] = [:]
     foreach (hash, obj) in this.store {
-      val kind: String = select obj {
-        case b is Blob:      "blob"
-        case t is Tree:      "tree:" + hash.shorten(4)
-        case c is CommitObj: "commit"
-        else:                "unknown"
+      val kind: String = obj match {
+        case b: Blob => "blob"
+        case t: Tree => "tree:" + hash.shorten(4)
+        case c: CommitObj => "commit"
+        case _ => "unknown"
       }
       val baseKind: String = if kind.startsWith("tree") { "tree" } else { kind }
       val prev: Int? = counts.get(baseKind)

@@ -1,7 +1,7 @@
 // LibraryLoanManager.on — public library management: books, patrons, loans, fines,
 // and analytical reports.  Exercises records, data-carrying and plain enums,
 // classes with public/private sections, interfaces, generics, collection
-// pipelines, extension methods on Int/String, select/pattern matching,
+// pipelines, extension methods on Int/String, match/pattern matching,
 // nullable types, string interpolation, try/catch, and foreach with ranges.
 
 import { java.util.ArrayList }
@@ -41,14 +41,14 @@ enum Genre {
   FICTION, NON_FICTION, SCI_FI, MYSTERY, BIOGRAPHY, REFERENCE
 public:
   def label(): String {
-    select this {
-      case Genre::FICTION:     return "Fiction"
-      case Genre::NON_FICTION: return "Non-Fiction"
-      case Genre::SCI_FI:      return "Sci-Fi"
-      case Genre::MYSTERY:     return "Mystery"
-      case Genre::BIOGRAPHY:   return "Biography"
-      case Genre::REFERENCE:   return "Reference"
-      else:                    return "Unknown"
+    this match {
+      case Genre::FICTION => return "Fiction"
+      case Genre::NON_FICTION => return "Non-Fiction"
+      case Genre::SCI_FI => return "Sci-Fi"
+      case Genre::MYSTERY => return "Mystery"
+      case Genre::BIOGRAPHY => return "Biography"
+      case Genre::REFERENCE => return "Reference"
+      case _ => return "Unknown"
     }
   }
 }
@@ -57,27 +57,27 @@ enum MemberTier {
   BASIC, STANDARD, PREMIUM
 public:
   def loanLimit(): Int {
-    select this {
-      case MemberTier::BASIC:    return 3
-      case MemberTier::STANDARD: return 7
-      case MemberTier::PREMIUM:  return 15
-      else:                      return 3
+    this match {
+      case MemberTier::BASIC => return 3
+      case MemberTier::STANDARD => return 7
+      case MemberTier::PREMIUM => return 15
+      case _ => return 3
     }
   }
   def loanDays(): Int {
-    select this {
-      case MemberTier::BASIC:    return 14
-      case MemberTier::STANDARD: return 21
-      case MemberTier::PREMIUM:  return 30
-      else:                      return 14
+    this match {
+      case MemberTier::BASIC => return 14
+      case MemberTier::STANDARD => return 21
+      case MemberTier::PREMIUM => return 30
+      case _ => return 14
     }
   }
   def label(): String {
-    select this {
-      case MemberTier::BASIC:    return "BASIC"
-      case MemberTier::STANDARD: return "STANDARD"
-      case MemberTier::PREMIUM:  return "PREMIUM"
-      else:                      return "?"
+    this match {
+      case MemberTier::BASIC => return "BASIC"
+      case MemberTier::STANDARD => return "STANDARD"
+      case MemberTier::PREMIUM => return "PREMIUM"
+      case _ => return "?"
     }
   }
 }

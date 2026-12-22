@@ -10,7 +10,7 @@
 //   (ValidationIssue, five cases), data-carrying plain enum (MachineKind),
 //   class with mutable state (DFA), generics on List and Map, collection
 //   pipelines (filter/map/fold/find/groupBy/sortedBy/distinct/any/all/
-//   partition/zip), select/type-pattern matching, nullable and null checks,
+//   partition/zip), match/type-pattern matching, nullable and null checks,
 //   extension methods on String and Int, string interpolation, try/catch,
 //   recursion (reachability BFS), while, foreach over lists and map entries.
 
@@ -73,17 +73,17 @@ enum ValidationIssue {
   case NondeterministicOn(stateId: String, symbol: String)
   case IncompleteOn(stateId: String, symbol: String)
 public:
-  def isWarning(): Boolean = select this {
-    case u is UnreachableState: true
-    else: false
+  def isWarning(): Boolean = this match {
+    case u: UnreachableState => true
+    case _ => false
   }
   def severity(): String = if isWarning() { "WARN" } else { "ERROR" }
-  def describe(): String = select this {
-    case v is NoInitialState:     "no initial state defined"
-    case v is NoAcceptingStates:  "no accepting states"
-    case v is UnreachableState:   "unreachable state: " + v.stateId()
-    case v is NondeterministicOn: "nondeterministic: " + v.stateId() + " on '" + v.symbol() + "'"
-    case v is IncompleteOn:       "incomplete: " + v.stateId() + " on '" + v.symbol() + "' (no transition)"
+  def describe(): String = this match {
+    case v: NoInitialState => "no initial state defined"
+    case v: NoAcceptingStates => "no accepting states"
+    case v: UnreachableState => "unreachable state: " + v.stateId()
+    case v: NondeterministicOn => "nondeterministic: " + v.stateId() + " on '" + v.symbol() + "'"
+    case v: IncompleteOn => "incomplete: " + v.stateId() + " on '" + v.symbol() + "' (no transition)"
   }
 }
 

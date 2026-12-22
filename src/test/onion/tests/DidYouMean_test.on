@@ -9,12 +9,12 @@ class DidYouMeanSpec extends CorpusSuite {
 
 public:
   def this {
-    test("points at select/case-is when `as` leaves the type variable unresolved") {
+    test("points at match/case-is when `as` leaves the type variable unresolved") {
       failsWithSuggestion("""
 import { onion.Outcome; }
 val r: Outcome[String] = Outcome::ok("a")
 val v: String = (r as Outcome.Ok).value()
-""", ["E0000", "case o is Generic.Case"])
+""", ["E0000", "case o: Generic.Case"])
     }
 
     test("reports error for typo in method name") {

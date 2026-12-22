@@ -1,6 +1,6 @@
 // University Course Registration System
 // Demonstrates: records, plain enums, classes with methods and inheritance,
-// Map [k,v] iteration inside methods, foreach over ranges/lists, select with
+// Map [k,v] iteration inside methods, foreach over ranges/lists, match with
 // enum cases, nullable checks, string interpolation, while loops, try/catch,
 // collection sorting, closures and extension methods.
 
@@ -35,12 +35,12 @@ record Student(
   year: Int
 ) {
 public:
-  def yearLabel(): String = select year {
-    case 1: "Freshman"
-    case 2: "Sophomore"
-    case 3: "Junior"
-    case 4: "Senior"
-    else:   "Graduate"
+  def yearLabel(): String = year match {
+    case 1 => "Freshman"
+    case 2 => "Sophomore"
+    case 3 => "Junior"
+    case 4 => "Senior"
+    case _ => "Graduate"
   }
   def label(): String = "#{name} (#{id}, #{yearLabel()})"
 }
@@ -51,30 +51,30 @@ record RankedStudent(student: Student, gpa: Double)
 
 // ── Grade utilities ─────────────────────────────────────────────────────────
 
-def gradePoints(g: Grade): Double = select g {
-  case Grade::A:          4.0
-  case Grade::B:          3.0
-  case Grade::C:          2.0
-  case Grade::D:          1.0
-  case Grade::F:          0.0
-  case Grade::INCOMPLETE: 0.0
+def gradePoints(g: Grade): Double = g match {
+  case Grade::A => 4.0
+  case Grade::B => 3.0
+  case Grade::C => 2.0
+  case Grade::D => 1.0
+  case Grade::F => 0.0
+  case Grade::INCOMPLETE => 0.0
 }
 
-def gradeLabel(g: Grade): String = select g {
-  case Grade::A:          "A"
-  case Grade::B:          "B"
-  case Grade::C:          "C"
-  case Grade::D:          "D"
-  case Grade::F:          "F"
-  case Grade::INCOMPLETE: "I"
+def gradeLabel(g: Grade): String = g match {
+  case Grade::A => "A"
+  case Grade::B => "B"
+  case Grade::C => "C"
+  case Grade::D => "D"
+  case Grade::F => "F"
+  case Grade::INCOMPLETE => "I"
 }
 
-def deptName(d: Department): String = select d {
-  case Department::CS:      "Computer Science"
-  case Department::MATH:    "Mathematics"
-  case Department::PHYSICS: "Physics"
-  case Department::ENGLISH: "English"
-  case Department::HISTORY: "History"
+def deptName(d: Department): String = d match {
+  case Department::CS => "Computer Science"
+  case Department::MATH => "Mathematics"
+  case Department::PHYSICS => "Physics"
+  case Department::ENGLISH => "English"
+  case Department::HISTORY => "History"
 }
 
 // ── Registrar ──────────────────────────────────────────────────────────────

@@ -331,12 +331,12 @@ enum AlgoKind {
 record AlgoSummary(name: String, kind: AlgoKind, orderStr: String, note: String) {
 public:
   def print(): void {
-    val tag: String = select kind() {
-      case k is RootFinding: "[root]"
-      case k is Integration: "[integ]"
-      case k is OdeSolver:   "[ode]  "
-      case k is Optimization:"[optim]"
-      case k is FixedPoint:  "[fixed]"
+    val tag: String = kind() match {
+      case k: RootFinding => "[root]"
+      case k: Integration => "[integ]"
+      case k: OdeSolver => "[ode]  "
+      case k: Optimization => "[optim]"
+      case k: FixedPoint => "[fixed]"
     }
     println("  #{tag} #{name} — O(#{orderStr}) — #{note}")
   }

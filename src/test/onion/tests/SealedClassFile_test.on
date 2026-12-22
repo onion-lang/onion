@@ -61,17 +61,17 @@ public:
       foreach c in load("lib.Answer").getPermittedSubclasses().toList { names.add(c.getName()) }
       assertEquals(names, ["lib.Answer$Yes", "lib.Answer$No"])
     }
-    test("a select in another module is exhaustive when it covers every case") {
+    test("a match in another module is exhaustive when it covers every case") {
       val captured = against("""import { lib.Answer }
 val a: Answer[Int] = new Answer.Yes[Int](3)
-println(select a { case y is Answer.Yes: y.value() + 1; case n is Answer.No: 0 })
+println(a match { case y: Answer.Yes => y.value() + 1; case n: Answer.No => 0 })
 """)
       assertEquals(captured.output().trim(), "4")
     }
-    test("E0042 a select in another module that leaves a case out") {
+    test("E0042 a match in another module that leaves a case out") {
       failsWith("E0042", """import { lib.Answer }
 val a: Answer[Int] = new Answer.Yes[Int](3)
-val n: Int = select a { case y is Answer.Yes: y.value() }
+val n: Int = a match { case y: Answer.Yes => y.value() }
 """)
     }
     test("E0018 a class in another module cannot implement a sealed interface") {

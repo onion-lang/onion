@@ -1,7 +1,7 @@
 // ChessClub.on — chess club management: players, tournaments, Elo ratings
 // Exercises: records, data-carrying enums, ADT enums, classes, interfaces,
 // generics, collection pipelines (map/filter/fold/groupBy/sortedBy/find/
-// partition/zip), select/pattern matching, nullable, closures,
+// partition/zip), match/pattern matching, nullable, closures,
 // string interpolation, try/catch, recursion, while, foreach (ranges + maps).
 
 // ─── Enums ────────────────────────────────────────────────────────────────────
@@ -26,10 +26,10 @@ enum MatchOutcome {
   case Decisive(winnerId: String, loserId: String, ratingSwing: Int)
   case DrawnGame(player1Id: String, player2Id: String)
 public:
-  def describe(): String = select this {
-    case d is Decisive:
+  def describe(): String = this match {
+    case d: Decisive =>
       "#{d.winnerId()} beat #{d.loserId()} (+/-#{d.ratingSwing()} pts)"
-    case g is DrawnGame:
+    case g: DrawnGame =>
       "#{g.player1Id()} drew #{g.player2Id()}"
   }
 }
@@ -98,17 +98,17 @@ record GameRecord(
   blackDiff: Int
 ) {
 public:
-  def resultSymbol(): String = select result() {
-    case RoundResult::WhiteWins: "1-0"
-    case RoundResult::BlackWins: "0-1"
-    case RoundResult::Draw:      "1/2-1/2"
-    else:                        "?"
+  def resultSymbol(): String = result() match {
+    case RoundResult::WhiteWins => "1-0"
+    case RoundResult::BlackWins => "0-1"
+    case RoundResult::Draw => "1/2-1/2"
+    case _ => "?"
   }
-  def scoreFor(pid: String): Double = select result() {
-    case RoundResult::WhiteWins: if pid == whiteId() { 1.0 } else { 0.0 }
-    case RoundResult::BlackWins: if pid == blackId() { 1.0 } else { 0.0 }
-    case RoundResult::Draw:      0.5
-    else:                        0.0
+  def scoreFor(pid: String): Double = result() match {
+    case RoundResult::WhiteWins => if pid == whiteId() { 1.0 } else { 0.0 }
+    case RoundResult::BlackWins => if pid == blackId() { 1.0 } else { 0.0 }
+    case RoundResult::Draw => 0.5
+    case _ => 0.0
   }
 }
 
@@ -228,12 +228,12 @@ public:
 
   def outcomes(): java.util.List[MatchOutcome] {
     return games.map { g: GameRecord ->
-      select g.result() {
-        case RoundResult::WhiteWins:
+      g.result() match {
+        case RoundResult::WhiteWins =>
           new Decisive(g.whiteId(), g.blackId(), g.whiteDiff()) as MatchOutcome
-        case RoundResult::BlackWins:
+        case RoundResult::BlackWins =>
           new Decisive(g.blackId(), g.whiteId(), g.blackDiff()) as MatchOutcome
-        else:
+        case _ =>
           new DrawnGame(g.whiteId(), g.blackId()) as MatchOutcome
       }
     }
@@ -287,10 +287,10 @@ def simulateRound(
     val bPlayer: Player? = club.playerById(pair.blackId())
     if wPlayer == null || bPlayer == null { i++; continue }
     val result: RoundResult = if i < results.size { results[i] } else { RoundResult::Draw }
-    val wScore: Double = select result {
-      case RoundResult::WhiteWins: 1.0
-      case RoundResult::BlackWins: 0.0
-      else: 0.5
+    val wScore: Double = result match {
+      case RoundResult::WhiteWins => 1.0
+      case RoundResult::BlackWins => 0.0
+      case _ => 0.5
     }
     val bScore: Double = 1.0 - wScore
     val k: Int = 20

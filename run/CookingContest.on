@@ -2,7 +2,7 @@
 //
 // Exercises: records, homogeneous enum, data-carrying ADT enum, extension
 // methods (Double.fmt2, String.rpad/lpad), collection pipelines (groupBy,
-// sortedByDescending, filter, fold, map), select/pattern matching, string
+// sortedByDescending, filter, fold, map), match/pattern matching, string
 // interpolation, nullable, while / foreach / ranges, try/catch.
 
 // ─── Data Model ──────────────────────────────────────────────────────────────
@@ -41,10 +41,10 @@ enum Tier {
   case Participant(bonus: Double)
 
   public:
-    def label(): String = select this {
-      case e is Elite:       "Elite"
-      case q is Qualified:   "Qualified"
-      case p is Participant: "Participant"
+    def label(): String = this match {
+      case e: Elite => "Elite"
+      case q: Qualified => "Qualified"
+      case p: Participant => "Participant"
     }
 }
 
@@ -85,18 +85,18 @@ def weightedTotal(sc: ScoreCard): Double =
   (sc.creativity() as Double) * 0.25 +
   (sc.difficulty() as Double) * 0.15
 
-def medalFor(rank: Int): Medal = select rank {
-  case 1: Medal::GOLD
-  case 2: Medal::SILVER
-  case 3: Medal::BRONZE
-  else:   Medal::NONE
+def medalFor(rank: Int): Medal = rank match {
+  case 1 => Medal::GOLD
+  case 2 => Medal::SILVER
+  case 3 => Medal::BRONZE
+  case _ => Medal::NONE
 }
 
-def medalLabel(m: Medal): String = select m {
-  case Medal::GOLD:   "Gold  "
-  case Medal::SILVER: "Silver"
-  case Medal::BRONZE: "Bronze"
-  case Medal::NONE:   "      "
+def medalLabel(m: Medal): String = m match {
+  case Medal::GOLD => "Gold  "
+  case Medal::SILVER => "Silver"
+  case Medal::BRONZE => "Bronze"
+  case Medal::NONE => "      "
 }
 
 def tierFor(avg: Double): Tier =
@@ -104,12 +104,12 @@ def tierFor(avg: Double): Tier =
   else if avg >= 7.5 { new Qualified(0.25) }
   else { new Participant(0.0) }
 
-def categoryLabel(cat: String): String = select cat {
-  case "MAIN":      "Main Course"
-  case "DESSERT":   "Dessert"
-  case "APPETIZER": "Appetizer"
-  case "BEVERAGE":  "Beverage"
-  else:             "Other"
+def categoryLabel(cat: String): String = cat match {
+  case "MAIN" => "Main Course"
+  case "DESSERT" => "Dessert"
+  case "APPETIZER" => "Appetizer"
+  case "BEVERAGE" => "Beverage"
+  case _ => "Other"
 }
 
 def factorial(n: Int): Int = if n <= 1 { 1 } else { n * factorial(n - 1) }

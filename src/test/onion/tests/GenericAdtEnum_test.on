@@ -21,18 +21,18 @@ public:
   def this {
     test("declares a generic ADT enum and narrows a case to the scrutinee's type argument") {
       // "some:hi" requires value() to be a String, not the bare T.
-      assertSuccess("some:hi", runScript(optEnum + """def describe(o: Opt[String]): String = select o {
-  case s is Some: "some:" + s.value()
-  case n is Nothing: "none"
+      assertSuccess("some:hi", runScript(optEnum + """def describe(o: Opt[String]): String = o match {
+  case s: Some => "some:" + s.value()
+  case n: Nothing => "none"
 }
 def main(args: String[]): String { return describe(new Some[String]("hi")) }
 """, "None"))
     }
 
     test("matches the singleton case of a generic ADT enum") {
-      assertSuccess("none", runScript(optEnum + """def describe(o: Opt[String]): String = select o {
-  case s is Some: "some:" + s.value()
-  case n is Nothing: "none"
+      assertSuccess("none", runScript(optEnum + """def describe(o: Opt[String]): String = o match {
+  case s: Some => "some:" + s.value()
+  case n: Nothing => "none"
 }
 def main(args: String[]): String { return describe(new Nothing[String]()) }
 """, "None"))
@@ -44,9 +44,9 @@ def main(args: String[]): String { return describe(new Nothing[String]()) }
       // `val b: Box[String] = new Box(...)` already does for a same-class
       // constructor (ConstructorDiamondSpec) -- just via a supertype instead of
       // an exact class match.
-      assertSuccess("none", runScript(optEnum + """def describe(o: Opt[String]): String = select o {
-  case s is Some: "some:" + s.value()
-  case n is Nothing: "none"
+      assertSuccess("none", runScript(optEnum + """def describe(o: Opt[String]): String = o match {
+  case s: Some => "some:" + s.value()
+  case n: Nothing => "none"
 }
 def main(args: String[]): String { val o: Opt[String] = new Nothing()
   return describe(o) }
@@ -57,9 +57,9 @@ def main(args: String[]): String { val o: Opt[String] = new Nothing()
       assertSuccess("none", runScript("""sealed interface Box[T] {}
 record Full[T](value: T) conforms Box[T]
 record Empty[T]() conforms Box[T]
-def get(b: Box[String]): String = select b {
-  case f is Full: f.value()
-  case e is Empty: "none"
+def get(b: Box[String]): String = b match {
+  case f: Full => f.value()
+  case e: Empty => "none"
 }
 def main(args: String[]): String { val b: Box[String] = new Empty()
   return get(b) }
@@ -69,8 +69,8 @@ def main(args: String[]): String { val b: Box[String] = new Empty()
     test("checks exhaustiveness over a generic sealed hierarchy") {
       // Before, the parameterized scrutinee skipped the sealed check entirely and
       // a missing case compiled, then returned null at runtime.
-      assertFailure(-1, runScript(optEnum + """def describe(o: Opt[String]): String = select o {
-  case s is Some: "some"
+      assertFailure(-1, runScript(optEnum + """def describe(o: Opt[String]): String = o match {
+  case s: Some => "some"
 }
 def main(args: String[]): String { return describe(new Nothing[String]()) }
 """, "None"))
@@ -80,9 +80,9 @@ def main(args: String[]): String { return describe(new Nothing[String]()) }
       assertSuccess("hi", runScript("""sealed interface Box[T] {}
 record Full[T](value: T) conforms Box[T]
 record Empty[T]() conforms Box[T]
-def get(b: Box[String]): String = select b {
-  case f is Full: f.value()
-  case e is Empty: "none"
+def get(b: Box[String]): String = b match {
+  case f: Full => f.value()
+  case e: Empty => "none"
 }
 def main(args: String[]): String { return get(new Full[String]("hi")) }
 """, "None"))
@@ -98,9 +98,9 @@ def main(args: String[]): String { return get(new Full[String]("hi")) }
   case Circle(r: Double)
   case Square(s: Double)
 }
-def name(x: Shape): String = select x {
-  case c is Circle: "circle"
-  case s is Square: "square"
+def name(x: Shape): String = x match {
+  case c: Circle => "circle"
+  case s: Square => "square"
 }
 def main(args: String[]): String { return name(new Circle(1.0)) }
 """, "None"))

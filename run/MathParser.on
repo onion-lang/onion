@@ -48,65 +48,65 @@ enum Expr {
   case Let(name: String, value: Expr, body: Expr)
 
 public:
-  def eval(env: HashMap[String, Object]): Int = select this {
-    case lit is Lit: lit.n()
-    case v is Var: {
+  def eval(env: HashMap[String, Object]): Int = this match {
+    case lit: Lit => lit.n()
+    case v: Var => {
       val found = env.get(v.name())
       if found == null { throw new Exception("Unbound variable: " + v.name()) }
       found as Int
     }
-    case b is BinOp: {
+    case b: BinOp => {
       val l = b.left().eval(env)
       val r = b.right().eval(env)
-      select b.op() {
-        case "+": l + r
-        case "-": l - r
-        case "*": l * r
-        case "/": {
+      b.op() match {
+        case "+" => l + r
+        case "-" => l - r
+        case "*" => l * r
+        case "/" => {
           if r == 0 { throw new Exception("Division by zero") }
           l / r
         }
-        case "%": {
+        case "%" => {
           if r == 0 { throw new Exception("Modulo by zero") }
           l % r
         }
-        else: throw new Exception("Unknown binary op: " + b.op())
+        case _ => throw new Exception("Unknown binary op: " + b.op())
       }
     }
-    case u is Neg: 0 - u.arg().eval(env)
-    case c is Cmp: {
+    case u: Neg => 0 - u.arg().eval(env)
+    case c: Cmp => {
       val l = c.left().eval(env)
       val r = c.right().eval(env)
-      val res = select c.op() {
-        case "<":  l < r
-        case ">":  l > r
-        case "<=": l <= r
-        case ">=": l >= r
-        case "==": l == r
-        case "!=": l != r
-        else: throw new Exception("Unknown comparison: " + c.op())
+      val res = c.op() match {
+        case "<" => l < r
+        case ">" => l > r
+        case "<=" => l <= r
+        case ">=" => l >= r
+        case "==" => l == r
+        case "!=" => l != r
+        case _ => throw new Exception("Unknown comparison: " + c.op())
       }
       if res { 1 } else { 0 }
     }
-    case i is IfExpr: {
+    case i: IfExpr => {
       if i.cond().eval(env) != 0 { i.thenBranch().eval(env) } else { i.elseBranch().eval(env) }
     }
-    case l is Let: {
+    case l: Let => {
       val inner: HashMap[String, Object] = new HashMap[String, Object](env)
       inner.put(l.name(), l.value().eval(env))
       l.body().eval(inner)
     }
   }
 
-  def show(): String = select this {
-    case lit is Lit: "" + lit.n()
-    case v is Var: v.name()
-    case b is BinOp: "(" + b.left().show() + " " + b.op() + " " + b.right().show() + ")"
-    case u is Neg: "(-" + u.arg().show() + ")"
-    case c is Cmp: "(" + c.left().show() + " " + c.op() + " " + c.right().show() + ")"
-    case i is IfExpr:
+  def show(): String = this match {
+    case lit: Lit => "" + lit.n()
+    case v: Var => v.name()
+    case b: BinOp => "(" + b.left().show() + " " + b.op() + " " + b.right().show() + ")"
+    case u: Neg => "(-" + u.arg().show() + ")"
+    case c: Cmp => "(" + c.left().show() + " " + c.op() + " " + c.right().show() + ")"
+    case i: IfExpr =>
       "if " + i.cond().show() + " then " + i.thenBranch().show() + " else " + i.elseBranch().show()
-    case l is Let:
+    case l: Let =>
       "let " + l.name() + " = " + l.value().show() + " in " + l.body().show()
   }
 }

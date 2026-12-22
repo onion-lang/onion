@@ -2,7 +2,7 @@
 // Generates a perfect maze using recursive-backtracking DFS, then finds the
 // shortest path from S (top-left room) to E (bottom-right room) using BFS.
 // Exercises: ADT enums, records, classes, recursive DFS, iterative BFS,
-// flat-array grid (row-major), select/is pattern matching, for/while loops,
+// flat-array grid (row-major), match/is pattern matching, for/while loops,
 // extension methods on String, string interpolation, nullable types.
 
 // ─── Cell: what each grid square contains ────────────────────────────────────
@@ -39,17 +39,17 @@ extension String {
 
 // ─── Cell helpers ─────────────────────────────────────────────────────────────
 
-def cellChar(c: Cell): String = select c {
-  case x is Wall:  "#"
-  case x is Open:  " "
-  case x is Start: "S"
-  case x is End:   "E"
-  case x is Path:  "."
+def cellChar(c: Cell): String = c match {
+  case x: Wall => "#"
+  case x: Open => " "
+  case x: Start => "S"
+  case x: End => "E"
+  case x: Path => "."
 }
 
-def passable(c: Cell): Boolean = select c {
-  case x is Wall: false
-  else: true
+def passable(c: Cell): Boolean = c match {
+  case x: Wall => false
+  case _ => true
 }
 
 // ─── Maze ─────────────────────────────────────────────────────────────────────

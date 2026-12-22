@@ -1716,14 +1716,14 @@ private:
   /**
    * Pattern-attached records: `record Name(c1: T1, ...) from re"..."` derives a typed
    * parser from the record shape. Two static methods are synthesized as ordinary AST, so
-   * they go through normal typing (which also reuses the regex select pattern's
+   * they go through normal typing (which also reuses the regex match pattern's
    * compile-time E0059/E0060 checks):
    *
    *   static def parse(s: String): Name? {
    *     try {
-   *       return select s {
-   *         case re"<pattern>" (g0, g1, ...): new Name(convert(g0), convert(g1), ...)
-   *         else: null
+   *       return s match {
+   *         case re"<pattern>" (g0, g1, ...) => new Name(convert(g0), convert(g1), ...)
+   *         case _ => null
    *       }
    *     } catch __e: IllegalArgumentException { return null }
    *   }
@@ -1779,9 +1779,9 @@ private:
         ctorArgs.add(if kind != null { convertCapturedValue(loc, kind, raw) } else { raw })
       }
     }
-    // Build to Name? so the select unifies cleanly with the `else: null` branch.
+    // Build to Name? so the match unifies cleanly with the `else: null` branch.
     matched.add(syntheticCast(loc, new AST.NewObject(loc, recordType, ctorArgs), nullableRecordType))
-    val selectExpr = new AST.SelectExpression(loc, id(loc, "__s"), Collections::singletonList(AST::pair(Collections::singletonList[AST.Pattern](regexPattern), block(loc, matched))),
+    val selectExpr = new AST.MatchExpression(loc, id(loc, "__s"), Collections::singletonList(AST::pair(Collections::singletonList[AST.Pattern](regexPattern), block(loc, matched))),
       block1(loc, new AST.NullLiteral(loc)))
     val tryBody = block1(loc, new AST.ReturnExpression(loc, selectExpr))
     // IllegalArgumentException rather than NumberFormatException: the latter is a subtype,
@@ -2373,11 +2373,11 @@ public:
       val r = expr as AST.ReturnExpression
       return new AST.ReturnExpression(r.location(), rewriteNullable(r.result()))
     }
-    if expr is AST.SelectExpression {
-      val s = expr as AST.SelectExpression
+    if expr is AST.MatchExpression {
+      val s = expr as AST.MatchExpression
       val cases = new ArrayList[AST.Pair[java.util.List[AST.Pattern], AST.BlockExpression]]()
       foreach c in s.casesList() { cases.add(AST::pair(c.first(), rewriteBody(c.second()))) }
-      return new AST.SelectExpression(s.location(), rewriteExpression(s.condition()), cases, rewriteBody(s.elseBlock()))
+      return new AST.MatchExpression(s.location(), rewriteExpression(s.condition()), cases, rewriteBody(s.elseBlock()))
     }
     if expr is AST.SynchronizedExpression {
       val s = expr as AST.SynchronizedExpression

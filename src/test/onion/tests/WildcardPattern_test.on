@@ -10,10 +10,10 @@ class Test {
 public:
   static def main(args: String[]): String {
     val x = 42;
-    return select x {
-      case 1: "one"
-      case 2: "two"
-      case _: "other"
+    return x match {
+      case 1 => "one"
+      case 2 => "two"
+      case _ => "other"
     };
   }
 }
@@ -27,10 +27,10 @@ class Test {
 public:
   static def main(args: String[]): String {
     val s = "hello";
-    return select s {
-      case "foo": "matched foo"
-      case "bar": "matched bar"
-      case _: "default"
+    return s match {
+      case "foo" => "matched foo"
+      case "bar" => "matched bar"
+      case _ => "default"
     };
   }
 }
@@ -44,8 +44,8 @@ class Test {
 public:
   static def main(args: String[]): String {
     val x = 100;
-    return select x {
-      case _: "always matches"
+    return x match {
+      case _ => "always matches"
     };
   }
 }
@@ -62,9 +62,9 @@ class Test {
 public:
   static def main(args: String[]): String {
     val r: Result = new Error("oops");
-    return select r {
-      case s is Success: s.value()
-      case _: "not success"
+    return r match {
+      case s: Success => s.value()
+      case _ => "not success"
     };
   }
 }
@@ -78,9 +78,9 @@ class Test {
 public:
   static def main(args: String[]): String {
     val x = 5;
-    return select x {
-      case 1, 2, 3: "small"
-      case 4, _: "four or more"
+    return x match {
+      case 1 | 2 | 3 => "small"
+      case 4 | _ => "four or more"
     };
   }
 }

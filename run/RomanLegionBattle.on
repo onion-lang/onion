@@ -1,7 +1,7 @@
 // RomanLegionBattle.on
 // Roman legion formation-and-combat simulator
 // Features: ADT case-enums, records, mutable classes, foreach,
-//           select-based dispatch, string interpolation, ArrayList
+//           match-based dispatch, string interpolation, ArrayList
 
 import {
   java.util.ArrayList
@@ -16,25 +16,25 @@ enum FormationTactic {
   case Orbis      // circle — desperate last-stand defence
 
 public:
-  def attackBonus(): Int = select this {
-    case t is Testudo: -3
-    case w is Wedge:    5
-    case l is Line:     1
-    case o is Orbis:    0
+  def attackBonus(): Int = this match {
+    case t: Testudo => -3
+    case w: Wedge => 5
+    case l: Line => 1
+    case o: Orbis => 0
   }
 
-  def defenseBonus(): Int = select this {
-    case t is Testudo:  7
-    case w is Wedge:   -2
-    case l is Line:     2
-    case o is Orbis:    5
+  def defenseBonus(): Int = this match {
+    case t: Testudo => 7
+    case w: Wedge => -2
+    case l: Line => 2
+    case o: Orbis => 5
   }
 
-  def label(): String = select this {
-    case t is Testudo: "Testudo"
-    case w is Wedge:   "Wedge"
-    case l is Line:    "Line"
-    case o is Orbis:   "Orbis"
+  def label(): String = this match {
+    case t: Testudo => "Testudo"
+    case w: Wedge => "Wedge"
+    case l: Line => "Line"
+    case o: Orbis => "Orbis"
   }
 }
 
@@ -47,25 +47,25 @@ enum SoldierClass {
   case Triarii    // elite spearmen — last reserve
 
 public:
-  def baseAttack(): Int = select this {
-    case v is Velites:    4
-    case h is Hastati:    7
-    case p is Principes:  9
-    case t is Triarii:   12
+  def baseAttack(): Int = this match {
+    case v: Velites => 4
+    case h: Hastati => 7
+    case p: Principes => 9
+    case t: Triarii => 12
   }
 
-  def baseDefense(): Int = select this {
-    case v is Velites:    3
-    case h is Hastati:    6
-    case p is Principes:  8
-    case t is Triarii:   11
+  def baseDefense(): Int = this match {
+    case v: Velites => 3
+    case h: Hastati => 6
+    case p: Principes => 8
+    case t: Triarii => 11
   }
 
-  def label(): String = select this {
-    case v is Velites:   "Velites"
-    case h is Hastati:   "Hastati"
-    case p is Principes: "Principes"
-    case t is Triarii:   "Triarii"
+  def label(): String = this match {
+    case v: Velites => "Velites"
+    case h: Hastati => "Hastati"
+    case p: Principes => "Principes"
+    case t: Triarii => "Triarii"
   }
 }
 

@@ -17,7 +17,7 @@ class TryAsCallArgumentSpec extends ShellSuite {
 public:
   def this {
     // try/catch expression as a call argument
-    test("does not corrupt sibling arguments inside a select-on-enum case arm (issue #669)") {
+    test("does not corrupt sibling arguments inside a match-on-enum case arm (issue #669)") {
       val result = runScript("""
 enum Fam { Sub, Trans }
 enum Kind(fam: Fam) {
@@ -31,10 +31,10 @@ def echo(text: String): String = text
 
 class Reg {
 public:
-  def apply(k: Kind, text: String, key: String): String = select k {
-    case Kind::A: shiftUp(text, try { Integer::parseInt(key) } catch _: Exception { -1 })
-    case Kind::B: echo(text)
-    case Kind::C: shiftUp(text, try { Integer::parseInt(key) } catch _: Exception { -2 })
+  def apply(k: Kind, text: String, key: String): String = k match {
+    case Kind::A => shiftUp(text, try { Integer::parseInt(key) } catch _: Exception { -1 })
+    case Kind::B => echo(text)
+    case Kind::C => shiftUp(text, try { Integer::parseInt(key) } catch _: Exception { -2 })
   }
 }
 

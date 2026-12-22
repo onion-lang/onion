@@ -8,15 +8,15 @@
 enum TicketTier {
   VIP, REGULAR, STUDENT
 public:
-  def price(): Double = select this {
-    case TicketTier::VIP:     120.0d
-    case TicketTier::REGULAR:  45.0d
-    case TicketTier::STUDENT:  20.0d
+  def price(): Double = this match {
+    case TicketTier::VIP => 120.0d
+    case TicketTier::REGULAR => 45.0d
+    case TicketTier::STUDENT => 20.0d
   }
-  def label(): String = select this {
-    case TicketTier::VIP:     "VIP"
-    case TicketTier::REGULAR: "Regular"
-    case TicketTier::STUDENT: "Student"
+  def label(): String = this match {
+    case TicketTier::VIP => "VIP"
+    case TicketTier::REGULAR => "Regular"
+    case TicketTier::STUDENT => "Student"
   }
 }
 
@@ -31,16 +31,16 @@ enum BookingResult {
   case Refused(reason: String)
 public:
   def isOk(): Boolean {
-    select this {
-      case r is Ok:      return true
-      case r is Refused: return false
+    this match {
+      case r: Ok => return true
+      case r: Refused => return false
     }
   }
   def describe(): String {
-    select this {
-      case r is Ok:
+    this match {
+      case r: Ok =>
         return "Order #{r.orderId()} — #{r.quantity()} ticket(s), total $#{r.total()}"
-      case r is Refused:
+      case r: Refused =>
         return "Refused: #{r.reason()}"
     }
   }
@@ -190,10 +190,10 @@ public:
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
 def printResult(result: BookingResult): void {
-  select result {
-    case r is Ok:
+  result match {
+    case r: Ok =>
       IO::println("  OK   #{r.orderId()}: #{r.quantity()}x  total=$#{r.total()}")
-    case r is Refused:
+    case r: Refused =>
       IO::println("  FAIL #{r.reason()}")
   }
 }

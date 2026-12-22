@@ -1,6 +1,6 @@
 // VendingMachine.on — Vending machine simulator (~230 lines)
 // Exercises: plain enums, data-carrying enum, records, class/inheritance,
-// interface, collection pipelines, select/pattern-matching, closures,
+// interface, collection pipelines, match/pattern-matching, closures,
 // string interpolation, try/catch, recursion, foreach (range + map k,v), while.
 
 // ── Enums ─────────────────────────────────────────────────────────────────
@@ -16,11 +16,11 @@ enum MachineEvent {
   case Refunded(amount: Int)
   case ErrorEvent(message: String)
 public:
-  def describe(): String = select this {
-    case e is CoinAccepted:  "Coin accepted: " + e.amount() + "¢"
-    case e is ItemDispensed: "Dispensed: " + e.name() + " | Change: " + e.change() + "¢"
-    case e is Refunded:      "Refunded: " + e.amount() + "¢"
-    case e is ErrorEvent:    "Error: " + e.message()
+  def describe(): String = this match {
+    case e: CoinAccepted => "Coin accepted: " + e.amount() + "¢"
+    case e: ItemDispensed => "Dispensed: " + e.name() + " | Change: " + e.change() + "¢"
+    case e: Refunded => "Refunded: " + e.amount() + "¢"
+    case e: ErrorEvent => "Error: " + e.message()
   }
 }
 
@@ -34,27 +34,27 @@ record DailySummary(totalSales: Int, totalRevenue: Int, topCategory: String)
 
 // ── Helpers ───────────────────────────────────────────────────────────────
 
-def coinValue(c: Coin): Int = select c {
-  case Coin::NICKEL:  5
-  case Coin::DIME:    10
-  case Coin::QUARTER: 25
-  case Coin::DOLLAR:  100
-  else: 0
+def coinValue(c: Coin): Int = c match {
+  case Coin::NICKEL => 5
+  case Coin::DIME => 10
+  case Coin::QUARTER => 25
+  case Coin::DOLLAR => 100
+  case _ => 0
 }
 
-def coinName(c: Coin): String = select c {
-  case Coin::NICKEL:  "nickel"
-  case Coin::DIME:    "dime"
-  case Coin::QUARTER: "quarter"
-  case Coin::DOLLAR:  "dollar"
-  else: "unknown"
+def coinName(c: Coin): String = c match {
+  case Coin::NICKEL => "nickel"
+  case Coin::DIME => "dime"
+  case Coin::QUARTER => "quarter"
+  case Coin::DOLLAR => "dollar"
+  case _ => "unknown"
 }
 
-def categoryLabel(cat: Category): String = select cat {
-  case Category::DRINK: "Drink"
-  case Category::SNACK: "Snack"
-  case Category::CANDY: "Candy"
-  else: "Other"
+def categoryLabel(cat: Category): String = cat match {
+  case Category::DRINK => "Drink"
+  case Category::SNACK => "Snack"
+  case Category::CANDY => "Candy"
+  case _ => "Other"
 }
 
 def formatCents(cents: Int): String {
@@ -157,9 +157,9 @@ class PremiumMachine(products: List[Product]) extends VendingMachine(products) {
 public:
   override def pick(productId: Int): MachineEvent {
     val ev = super.pick(productId)
-    select ev {
-      case e is ItemDispensed: this.loyaltyPoints = this.loyaltyPoints + 1
-      else: {}
+    ev match {
+      case e: ItemDispensed => this.loyaltyPoints = this.loyaltyPoints + 1
+      case _ => {}
     }
     return ev
   }

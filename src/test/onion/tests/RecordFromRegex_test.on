@@ -10,7 +10,7 @@ import { regression.ShellSuite }
  *   Name::parseAll(text: String): List   - splits text into lines, parses each, drops
  *                                          the nulls, returns the matches.
  *
- * Compile-time checks reuse the regex select-pattern machinery: a malformed regex is
+ * Compile-time checks reuse the regex match-pattern machinery: a malformed regex is
  * E0059 and a capture-group / component-count mismatch is E0060. An unsupported
  * component type is E0061.
  */

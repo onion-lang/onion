@@ -2,32 +2,32 @@
 // Exercises: ADT case-enum (HTree), records (CodeStats), extension methods
 // on Int/String, collection pipelines (filter/map/fold/sortedBy/groupBy),
 // recursive tree traversal, mutable Map updates, nullable handling,
-// foreach over map entries, string interpolation, nested select dispatch.
+// foreach over map entries, string interpolation, nested match dispatch.
 
 // ── Huffman tree ADT ──────────────────────────────────────────────────────────
 enum HTree {
   case HLeaf(symbol: String, freq: Int)
   case HNode(left: HTree, right: HTree, freq: Int)
 public:
-  def freq(): Int = select this {
-    case l is HLeaf: l.freq()
-    case n is HNode: n.freq()
+  def freq(): Int = this match {
+    case l: HLeaf => l.freq()
+    case n: HNode => n.freq()
   }
-  def isLeaf(): Boolean = select this {
-    case x is HLeaf: true
-    case x is HNode: false
+  def isLeaf(): Boolean = this match {
+    case x: HLeaf => true
+    case x: HNode => false
   }
-  def depth(): Int = select this {
-    case x is HLeaf: 0
-    case n is HNode: {
+  def depth(): Int = this match {
+    case x: HLeaf => 0
+    case n: HNode => {
       val ld = n.left().depth()
       val rd = n.right().depth()
       1 + (if ld > rd { ld } else { rd })
     }
   }
-  def leafCount(): Int = select this {
-    case x is HLeaf: 1
-    case n is HNode: n.left().leafCount() + n.right().leafCount()
+  def leafCount(): Int = this match {
+    case x: HLeaf => 1
+    case n: HNode => n.left().leafCount() + n.right().leafCount()
   }
 }
 
@@ -135,9 +135,9 @@ def buildTree(freqs: Map[String, Int]): HTree {
 
 // ── Generate code table ───────────────────────────────────────────────────────
 def genCodes(node: HTree, prefix: String, table: Map[String, String]): void {
-  select node {
-    case l is HLeaf: table.put(l.symbol(), if prefix == "" { "0" } else { prefix })
-    case n is HNode: {
+  node match {
+    case l: HLeaf => table.put(l.symbol(), if prefix == "" { "0" } else { prefix })
+    case n: HNode => {
       genCodes(n.left(),  prefix + "0", table)
       genCodes(n.right(), prefix + "1", table)
     }
@@ -169,9 +169,9 @@ def decode(bits: String, root: HTree): String {
     val bit = bits.charAt(i)
     val node = cur as HNode
     cur = if bit == '0' { node.left() } else { node.right() }
-    select cur {
-      case l is HLeaf: { result = result + l.symbol(); cur = root }
-      case x is HNode: { }
+    cur match {
+      case l: HLeaf => { result = result + l.symbol(); cur = root }
+      case x: HNode => { }
     }
   }
   return result

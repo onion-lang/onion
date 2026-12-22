@@ -1,7 +1,7 @@
 // CrdtStore — CRDT (Conflict-free Replicated Data Type) simulation.
 // Four CRDTs: G-Counter, PN-Counter, LWW-Register, and OR-Set.
 // Exercises: classes, interfaces, records, ADT enums, generics via Java
-// collections, collection pipelines, nullable, select, foreach over maps,
+// collections, collection pipelines, nullable, match, foreach over maps,
 // string interpolation, Long arithmetic, closures, try/catch.
 
 import {
@@ -302,12 +302,12 @@ enum CrdtOp {
 record OpLogEntry(seq: Int, op: CrdtOp)
 
 def applyOp(op: CrdtOp, pn: PNCounter, reg: LWWRegister, orset: ORSet): void {
-  select op {
-    case ci is CounterInc: pn.increment(ci.nodeId())
-    case cd is CounterDec: pn.decrement(cd.nodeId())
-    case rs is RegSet:     reg.set(rs.nodeId(), rs.value(), rs.ts())
-    case sa is SetAdd:     orset.add(sa.nodeId(), sa.element(), sa.seq())
-    case sr is SetRemove:  orset.remove(sr.element())
+  op match {
+    case ci: CounterInc => pn.increment(ci.nodeId())
+    case cd: CounterDec => pn.decrement(cd.nodeId())
+    case rs: RegSet => reg.set(rs.nodeId(), rs.value(), rs.ts())
+    case sa: SetAdd => orset.add(sa.nodeId(), sa.element(), sa.seq())
+    case sr: SetRemove => orset.remove(sr.element())
   }
 }
 
@@ -341,10 +341,10 @@ def demoOpLog(): void {
     .filter { e -> (e as OpLogEntry).op() is SetAdd || (e as OpLogEntry).op() is SetRemove }
     .map { e ->
       val entry: OpLogEntry = e as OpLogEntry
-      val opStr: String = select entry.op() {
-        case sa is SetAdd:    "add(" + sa.element() + ")"
-        case sr is SetRemove: "remove(" + sr.element() + ")"
-        else:                 "?"
+      val opStr: String = entry.op() match {
+        case sa: SetAdd => "add(" + sa.element() + ")"
+        case sr: SetRemove => "remove(" + sr.element() + ")"
+        case _ => "?"
       }
       "#" + entry.seq() + ": " + opStr
     }

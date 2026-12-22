@@ -1,7 +1,7 @@
 // EventBus.on — A generic typed event bus demonstrating: ADT case-enums with
 // methods, extension methods on Int and String, closures as handlers, collection
 // pipelines (filter/map/fold/groupBy/sortedBy/partition/distinct/find/zip/take),
-// interface conformance, select/is pattern matching, nullable types,
+// interface conformance, match/is pattern matching, nullable types,
 // string interpolation, while/foreach loops, try/catch, recursion.
 
 // ─── Domain: User event ADT ───────────────────────────────────────────────────
@@ -13,23 +13,23 @@ enum UserEvent {
   case Click(userId: Int, elementId: String)
   case AppError(userId: Int, code: Int, message: String)
 public:
-  def userId(): Int = select this {
-    case e is Login:    e.userId()
-    case e is Logout:   e.userId()
-    case e is Purchase: e.userId()
-    case e is Click:    e.userId()
-    case e is AppError: e.userId()
+  def userId(): Int = this match {
+    case e: Login => e.userId()
+    case e: Logout => e.userId()
+    case e: Purchase => e.userId()
+    case e: Click => e.userId()
+    case e: AppError => e.userId()
   }
-  def label(): String = select this {
-    case e is Login:    "LOGIN"
-    case e is Logout:   "LOGOUT"
-    case e is Purchase: "PURCHASE"
-    case e is Click:    "CLICK"
-    case e is AppError: "ERROR"
+  def label(): String = this match {
+    case e: Login => "LOGIN"
+    case e: Logout => "LOGOUT"
+    case e: Purchase => "PURCHASE"
+    case e: Click => "CLICK"
+    case e: AppError => "ERROR"
   }
-  def isMonetary(): Boolean = select this {
-    case p is Purchase: true
-    else: false
+  def isMonetary(): Boolean = this match {
+    case p: Purchase => true
+    case _ => false
   }
 }
 
@@ -125,11 +125,11 @@ public:
 
   def publish(event: UserEvent): Int {
     seqNum = seqNum + 1
-    val detail: String = select event {
-      case p is Purchase: "#{p.productId()} #{p.amount().cents()}"
-      case l is Login:    l.deviceType()
-      case e is AppError: "E#{e.code()}"
-      else: ""
+    val detail: String = event match {
+      case p: Purchase => "#{p.productId()} #{p.amount().cents()}"
+      case l: Login => l.deviceType()
+      case e: AppError => "E#{e.code()}"
+      case _ => ""
     }
     log.add(new EventLogEntry(seqNum, event.label(), event.userId(), detail))
 
@@ -168,23 +168,23 @@ class AuthHandler conforms EventHandler {
 public:
   def this { loginCount = 0; logoutCount = 0 }
 
-  def matches(event: UserEvent): Boolean = select event {
-    case e is Login:  true
-    case e is Logout: true
-    else: false
+  def matches(event: UserEvent): Boolean = event match {
+    case e: Login => true
+    case e: Logout => true
+    case _ => false
   }
 
   def handle(event: UserEvent): void {
-    select event {
-      case l is Login: {
+    event match {
+      case l: Login => {
         loginCount = loginCount + 1
         IO::println("  [AUTH] user #{l.userId()} logged in via #{l.deviceType()}")
       }
-      case l is Logout: {
+      case l: Logout => {
         logoutCount = logoutCount + 1
         IO::println("  [AUTH] user #{l.userId()} logged out")
       }
-      else: {}
+      case _ => {}
     }
   }
 
@@ -199,19 +199,19 @@ class CommerceHandler conforms EventHandler {
 public:
   def this { revenue = 0; txCount = 0 }
 
-  def matches(event: UserEvent): Boolean = select event {
-    case p is Purchase: p.amount() > 0
-    else: false
+  def matches(event: UserEvent): Boolean = event match {
+    case p: Purchase => p.amount() > 0
+    case _ => false
   }
 
   def handle(event: UserEvent): void {
-    select event {
-      case p is Purchase: {
+    event match {
+      case p: Purchase => {
         revenue = revenue + p.amount()
         txCount = txCount + 1
         IO::println("  [COMMERCE] user #{p.userId()} bought #{p.productId()} for #{p.amount().cents()}")
       }
-      else: {}
+      case _ => {}
     }
   }
 
@@ -227,19 +227,19 @@ class ErrorMonitor conforms EventHandler {
 public:
   def this { errorCount = 0; lastCode = 0 }
 
-  def matches(event: UserEvent): Boolean = select event {
-    case e is AppError: true
-    else: false
+  def matches(event: UserEvent): Boolean = event match {
+    case e: AppError => true
+    case _ => false
   }
 
   def handle(event: UserEvent): void {
-    select event {
-      case e is AppError: {
+    event match {
+      case e: AppError => {
         errorCount = errorCount + 1
         lastCode = e.code()
         IO::println("  [MONITOR] user #{e.userId()} error #{e.code()}: #{e.message().truncate(40)}")
       }
-      else: {}
+      case _ => {}
     }
   }
 
@@ -276,9 +276,9 @@ def analyzeEvents(events: List[UserEvent]): void {
     .filter { e -> (e as UserEvent).isMonetary() }
     .fold(0) { acc, e ->
       val ev = e as UserEvent
-      select ev {
-        case p is Purchase: (acc as Int) + p.amount()
-        else: acc as Int
+      ev match {
+        case p: Purchase => (acc as Int) + p.amount()
+        case _ => acc as Int
       }
     }
   IO::println("Total revenue: #{(totalRev as Int).cents()}")
@@ -305,16 +305,16 @@ def analyzeEvents(events: List[UserEvent]): void {
 
   // 6. Find first high-value purchase (> $100.00)
   val highValueEvent = events.find { e ->
-    select (e as UserEvent) {
-      case p is Purchase: p.amount() > 10000
-      else: false
+    (e as UserEvent) match {
+      case p: Purchase => p.amount() > 10000
+      case _ => false
     }
   }
   if highValueEvent != null {
     val ev = highValueEvent as UserEvent
-    select ev {
-      case p is Purchase: IO::println("First big purchase: #{p.productId()} #{p.amount().cents()}")
-      else: {}
+    ev match {
+      case p: Purchase => IO::println("First big purchase: #{p.productId()} #{p.amount().cents()}")
+      case _ => {}
     }
   } else {
     IO::println("No high-value purchase found")
@@ -342,9 +342,9 @@ def analyzeEvents(events: List[UserEvent]): void {
 def sumRevenue(events: List[UserEvent], idx: Int): Int {
   if idx >= events.size { return 0 }
   val e = events.get(idx) as UserEvent
-  val here: Int = select e {
-    case p is Purchase: p.amount()
-    else: 0
+  val here: Int = e match {
+    case p: Purchase => p.amount()
+    case _ => 0
   }
   return here + sumRevenue(events, idx + 1)
 }
@@ -418,10 +418,10 @@ def main(): void {
   val withDiscount = (price: Int) -> price - price / 10
   IO::println("\nDiscounted prices:")
   foreach event: UserEvent in events {
-    select event {
-      case p is Purchase:
+    event match {
+      case p: Purchase =>
         IO::println("  #{p.productId()} #{p.amount().cents()} -> #{withDiscount(p.amount()).cents()}")
-      else: {}
+      case _ => {}
     }
   }
 

@@ -55,7 +55,7 @@ A feature counts as covered once it runs inside at least one large sample
 - [x] top-level `def` with block and expression bodies
 - [x] recursion (incl. tail position)
 - [x] collection pipelines: map / filter / fold / reduce / sortedBy / groupBy / find / distinct / partition / zip / flatten
-- [x] `select` / pattern matching
+- [x] `match` / pattern matching
 - [x] `if` / `else if` expressions
 - [x] `while`, `foreach` over ranges and over `Map` (k, v)
 - [x] nullable types with null checks

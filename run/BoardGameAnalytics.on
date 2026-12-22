@@ -11,33 +11,33 @@ enum Outcome {
   case Loss(points: Int)
   case Draw
 public:
-  def isWin(): Boolean = select this {
-    case o is Win: true
-    else: false
+  def isWin(): Boolean = this match {
+    case o: Win => true
+    case _ => false
   }
-  def isLoss(): Boolean = select this {
-    case o is Loss: true
-    else: false
+  def isLoss(): Boolean = this match {
+    case o: Loss => true
+    case _ => false
   }
-  def pointValue(): Int = select this {
-    case w is Win:  w.points()
-    case l is Loss: 0
-    case d is Draw: 1
+  def pointValue(): Int = this match {
+    case w: Win => w.points()
+    case l: Loss => 0
+    case d: Draw => 1
   }
-  def label(): String = select this {
-    case w is Win:  "W"
-    case l is Loss: "L"
-    case d is Draw: "D"
+  def label(): String = this match {
+    case w: Win => "W"
+    case l: Loss => "L"
+    case d: Draw => "D"
   }
-  def winScore(): Double = select this {
-    case o is Win:  1.0
-    case o is Loss: 0.0
-    case o is Draw: 0.5
+  def winScore(): Double = this match {
+    case o: Win => 1.0
+    case o: Loss => 0.0
+    case o: Draw => 0.5
   }
-  def inverseScore(): Double = select this {
-    case o is Win:  0.0
-    case o is Loss: 1.0
-    case o is Draw: 0.5
+  def inverseScore(): Double = this match {
+    case o: Win => 0.0
+    case o: Loss => 1.0
+    case o: Draw => 0.5
   }
 }
 
@@ -115,10 +115,10 @@ public:
     val act1 = out.winScore()
     val act2 = out.inverseScore()
     val pts1 = s1.totalPoints() + out.pointValue()
-    val pts2Bonus = select out {
-      case o is Loss: 2
-      case o is Win:  0
-      case o is Draw: 1
+    val pts2Bonus = out match {
+      case o: Loss => 2
+      case o: Win => 0
+      case o: Draw => 1
     }
     val pts2 = s2.totalPoints() + pts2Bonus
     statsMap[p1.id()] = new PlayerStats(p1,

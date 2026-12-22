@@ -1,7 +1,7 @@
 import { regression.ShellSuite }
 
 /**
- * `case x is Outer.Inner:` in a select expression should parse the dotted type
+ * `case x: Outer.Inner =>` in a match expression should parse the dotted type
  * name as a single reference type. The bug was that `raw_type()` in both the
  * parser stopped consuming dots
  * when the next token after `.ID` was `:` (the case-arm separator), so
@@ -13,9 +13,9 @@ public:
     test("parses a dotted type name in a case-is pattern (Result.Ok)") {
       assertSuccess("ok:42", runScript("""def main(args: String[]): String {
   val r: Result[Int, String] = Result::ok(42)
-  return select r {
-    case ok is Result.Ok: "ok:" + ok.value()
-    else: "other"
+  return r match {
+    case ok: Result.Ok => "ok:" + ok.value()
+    case _ => "other"
   }
 }
 """, "DottedTypePattern.on"))
@@ -24,9 +24,9 @@ public:
     test("parses a dotted type name in a case-is pattern (Result.Err)") {
       assertSuccess("err:oops", runScript("""def main(args: String[]): String {
   val r: Result[Int, String] = Result::err("oops")
-  return select r {
-    case err is Result.Err: "err:" + err.error()
-    else: "other"
+  return r match {
+    case err: Result.Err => "err:" + err.error()
+    case _ => "other"
   }
 }
 """, "DottedTypePatternErr.on"))
@@ -35,9 +35,9 @@ public:
     test("parses Option.Some in case-is pattern") {
       assertSuccess("some:hello", runScript("""def main(args: String[]): String {
   val o: Option[String] = Option::some("hello")
-  return select o {
-    case s is Option.Some: "some:" + s.value()
-    else: "none"
+  return o match {
+    case s: Option.Some => "some:" + s.value()
+    case _ => "none"
   }
 }
 """, "DottedOptionPattern.on"))
@@ -46,9 +46,9 @@ public:
     test("parses Option.None in case-is pattern") {
       assertSuccess("none", runScript("""def main(args: String[]): String {
   val o: Option[String] = Option::none()
-  return select o {
-    case n is Option.None: "none"
-    else: "some"
+  return o match {
+    case n: Option.None => "none"
+    case _ => "some"
   }
 }
 """, "DottedOptionNonePattern.on"))
@@ -57,9 +57,9 @@ public:
     test("parses a three-segment dotted type in case-is (onion.Result.Ok)") {
       assertSuccess("ok:7", runScript("""def main(args: String[]): String {
   val r: Result[Int, String] = Result::ok(7)
-  return select r {
-    case ok is onion.Result.Ok: "ok:" + ok.value()
-    else: "other"
+  return r match {
+    case ok: onion.Result.Ok => "ok:" + ok.value()
+    case _ => "other"
   }
 }
 """, "ThreeSegmentDottedType.on"))
@@ -81,13 +81,13 @@ public:
 """, "IsExprDottedTypeFalse.on"))
     }
 
-    test("parses both dotted type patterns as arms (select as expression via else)") {
+    test("parses both dotted type patterns as arms (match as expression via else)") {
       assertSuccess("ok:99", runScript("""def main(args: String[]): String {
   val r: Result[Int, String] = Result::ok(99)
-  return select r {
-    case ok is Result.Ok: "ok:" + ok.value()
-    case err is Result.Err: "err:" + err.error()
-    else: "other"
+  return r match {
+    case ok: Result.Ok => "ok:" + ok.value()
+    case err: Result.Err => "err:" + err.error()
+    case _ => "other"
   }
 }
 """, "DottedTwoPatternExpr.on"))

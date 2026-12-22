@@ -3,7 +3,7 @@
 // records (with examples), generic record (Ranked[T]), class + interface (Scorable),
 // extension methods (Int, String), collection pipelines (map/filter/fold/groupBy/
 // sortedBy/distinct/partition/zip/any/count/reduce/find), do[Option] / do[List],
-// select + type-pattern matching, nullable, closures, string interpolation,
+// match + type-pattern matching, nullable, closures, string interpolation,
 // try/catch, recursion, foreach (ranges + k,v on map), while loop, |> pipeline.
 
 // ─── Extensions ──────────────────────────────────────────────────────────────
@@ -50,12 +50,12 @@ public:
 enum Verdict {
   ACCEPTED, WRONG_ANSWER, TIME_LIMIT, RUNTIME_ERROR, COMPILE_ERROR
 public:
-  def symbol(): String = select this {
-    case Verdict::ACCEPTED:      "AC"
-    case Verdict::WRONG_ANSWER:  "WA"
-    case Verdict::TIME_LIMIT:    "TL"
-    case Verdict::RUNTIME_ERROR: "RE"
-    else:                        "CE"
+  def symbol(): String = this match {
+    case Verdict::ACCEPTED => "AC"
+    case Verdict::WRONG_ANSWER => "WA"
+    case Verdict::TIME_LIMIT => "TL"
+    case Verdict::RUNTIME_ERROR => "RE"
+    case _ => "CE"
   }
   def isAccepted(): Boolean = this == Verdict::ACCEPTED
 }
@@ -68,16 +68,16 @@ enum ContestPhase {
   case Frozen(elapsedMin: Int)
   case Ended(durationMin: Int)
 public:
-  def label(): String = select this {
-    case p is Registration: "REGISTRATION"
-    case p is Running:      "RUNNING (#{p.elapsedMin()} min elapsed)"
-    case p is Frozen:       "FROZEN  (#{p.elapsedMin()} min elapsed)"
-    case p is Ended:        "ENDED   (#{p.durationMin()} min total)"
+  def label(): String = this match {
+    case p: Registration => "REGISTRATION"
+    case p: Running => "RUNNING (#{p.elapsedMin()} min elapsed)"
+    case p: Frozen => "FROZEN  (#{p.elapsedMin()} min elapsed)"
+    case p: Ended => "ENDED   (#{p.durationMin()} min total)"
   }
-  def isActive(): Boolean = select this {
-    case p is Running: true
-    case p is Frozen:  true
-    else:              false
+  def isActive(): Boolean = this match {
+    case p: Running => true
+    case p: Frozen => true
+    case _ => false
   }
 }
 
@@ -545,11 +545,11 @@ banner("Phase State Machine")
 IO::println("  Final phase: #{contest.phase().label()}")
 IO::println("  Is active:   #{contest.phase().isActive()}")
 try {
-  val remaining: Int = select contest.phase() {
-    case p is Ended: 0
-    case p is Frozen: 120 - p.elapsedMin()
-    case p is Running: 120 - p.elapsedMin()
-    case p is Registration: 120
+  val remaining: Int = contest.phase() match {
+    case p: Ended => 0
+    case p: Frozen => 120 - p.elapsedMin()
+    case p: Running => 120 - p.elapsedMin()
+    case p: Registration => 120
   }
   IO::println("  Time left:   #{remaining} min")
 } catch e: Exception {

@@ -2,7 +2,7 @@
 // the Chinese Remainder Theorem.
 // Exercises: records with static factory methods and operator overloading
 // (Fraction), sealed ADT enum (NumberClass: IsZero/IsUnit/IsPrime/IsComposite
-// with select/type-pattern matching), plain class with val field (ModRing),
+// with match/type-pattern matching), plain class with val field (ModRing),
 // top-level recursive functions, collection pipelines (map/filter/fold/
 // sortedBy/any/count), foreach over ranges and collections, while loops,
 // nullable return types (Int?), and string interpolation.
@@ -80,15 +80,15 @@ enum NumberClass {
   case IsPrime
   case IsComposite(factors: List[Int])
 public:
-  def label(): String = select this {
-    case z is IsZero:      "zero"
-    case u is IsUnit:      "unit (1)"
-    case p is IsPrime:     "prime"
-    case c is IsComposite: "composite #{c.factors()}"
+  def label(): String = this match {
+    case z: IsZero => "zero"
+    case u: IsUnit => "unit (1)"
+    case p: IsPrime => "prime"
+    case c: IsComposite => "composite #{c.factors()}"
   }
-  def isPrime(): Boolean = select this {
-    case p is IsPrime: true
-    else:              false
+  def isPrime(): Boolean = this match {
+    case p: IsPrime => true
+    case _ => false
   }
 }
 

@@ -6,7 +6,7 @@
 //
 // Exercises: ADT (case) enum, data-carrying enum, plain enum, records,
 // class hierarchy, collection pipelines (map/filter/fold/groupBy/sortedBy/
-// distinct/find/partition/zip), select/type-pattern matching, nullable,
+// distinct/find/partition/zip), match/type-pattern matching, nullable,
 // closures, extension methods, string interpolation, try/catch, recursion,
 // while + foreach (ranges and map (k,v) entries).
 
@@ -60,17 +60,17 @@ enum Arcana {
   case Major(num: Int, title: String, meaning: String)
   case Minor(suit: Suit, rank: Int, name: String)
 public:
-  def displayName(): String = select this {
-    case m is Major: "#{m.num().pad2()} #{m.title()}"
-    case n is Minor: "#{n.suit().label()} #{n.rank().pad2()} – #{n.name()}"
+  def displayName(): String = this match {
+    case m: Major => "#{m.num().pad2()} #{m.title()}"
+    case n: Minor => "#{n.suit().label()} #{n.rank().pad2()} – #{n.name()}"
   }
-  def shortMeaning(): String = select this {
-    case m is Major: m.meaning()
-    case n is Minor: "#{n.suit().keyword()}: #{n.name()}"
+  def shortMeaning(): String = this match {
+    case m: Major => m.meaning()
+    case n: Minor => "#{n.suit().keyword()}: #{n.name()}"
   }
-  def isMajor(): Boolean = select this {
-    case m is Major: true
-    else: false
+  def isMajor(): Boolean = this match {
+    case m: Major => true
+    case _ => false
   }
 }
 
@@ -175,10 +175,10 @@ class ReadingSession {
 public:
   def this(d: TarotDeck) { deck = d }
 
-  def spreadPositions(spread: Spread): List[Object] = select spread {
-    case Spread::OneCard:   ["The Answer"]
-    case Spread::ThreeCard: ["Past", "Present", "Future"]
-    case Spread::Celtic:    [
+  def spreadPositions(spread: Spread): List[Object] = spread match {
+    case Spread::OneCard => ["The Answer"]
+    case Spread::ThreeCard => ["Past", "Present", "Future"]
+    case Spread::Celtic => [
       "Significator", "Crossing", "Foundation", "Recent Past",
       "Possible Outcome", "Near Future", "Querent", "Environment",
       "Hopes & Fears", "Final Outcome"

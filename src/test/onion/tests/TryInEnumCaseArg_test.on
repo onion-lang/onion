@@ -14,7 +14,7 @@ import { regression.ShellSuite }
  * `TryInConstructorArgAndCollectionLiteralSpec`), which is already
  * hardened, so this already passes; this closes a coverage gap rather than
  * a live bug. (`TryAsCallArgumentSpec` covers a *homogeneous* enum's
- * `select` arms and a plain instance-method receiver, but not a
+ * `match` arms and a plain instance-method receiver, but not a
  * `case`-enum's own constructor call.)
  */
 class TryInEnumCaseArgSpec extends ShellSuite {
@@ -27,9 +27,9 @@ enum Shape {
   case Circle(radius: Double)
   case Square(side: Double)
 public:
-  def area(): Double = select this {
-    case c is Circle: c.radius() * c.radius()
-    case s is Square: s.side() * s.side()
+  def area(): Double = this match {
+    case c: Circle => c.radius() * c.radius()
+    case s: Square => s.side() * s.side()
   }
 }
 class Test {

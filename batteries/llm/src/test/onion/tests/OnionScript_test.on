@@ -20,15 +20,15 @@ record Action(owner: String, task: String) { shape doc = json }
 record Summary(title: String, actions: List[Action], risk: Int?) { shape doc = json }
 
 def show(r: Result[Summary, LlmError]): void {
-  select r {
-    case ok is Result.Ok:   println("ok: " + ok.value().title() + " / " + ok.value().actions()[1].owner() + " / " + ok.value().risk())
-    case err is Result.Err:
-      select err.error() {
-        case e is LlmError.Refusal:   println("declined: " + e.category())
-        case e is LlmError.Invalid:   foreach d: Defect in e.defects() { println("defect: " + d.path()) }
-        case e is LlmError.Truncated: println("output cut at max_tokens")
-        case e is LlmError.Api:       println("api " + e.status() + ": " + e.message())
-        case e is LlmError.Transport: println("network")
+  r match {
+    case ok: Result.Ok => println("ok: " + ok.value().title() + " / " + ok.value().actions()[1].owner() + " / " + ok.value().risk())
+    case err: Result.Err =>
+      err.error() match {
+        case e: LlmError.Refusal => println("declined: " + e.category())
+        case e: LlmError.Invalid => foreach d: Defect in e.defects() { println("defect: " + d.path()) }
+        case e: LlmError.Truncated => println("output cut at max_tokens")
+        case e: LlmError.Api => println("api " + e.status() + ": " + e.message())
+        case e: LlmError.Transport => println("network")
       }
   }
 }
@@ -45,15 +45,15 @@ println("schema-sent: " + Summary::doc().jsonSchema())
 """
 
   def respond(request: Request): Reply {
-    select request.prompt() {
-      case "case:ok":
+    request.prompt() match {
+      case "case:ok" =>
         return message("""{"title":"Weekly sync","actions":[{"owner":"Sato","task":"design"},{"owner":"Suzuki","task":"estimate"}],"risk":2}""")
-      case "case:invalid":
+      case "case:invalid" =>
         return message("""{"title":"x","actions":[{"owner":"Sato","task":"a"},{"owner":7,"task":"b"}]}""")
-      case "case:refusal": return refusal("cyber", "declined")
-      case "case:truncated": return message("{\"title\":", "max_tokens")
-      case "case:api": return error(400, "invalid_request_error", "bad request", false)
-      else: return message("こんにちは")
+      case "case:refusal" => return refusal("cyber", "declined")
+      case "case:truncated" => return message("{\"title\":", "max_tokens")
+      case "case:api" => return error(400, "invalid_request_error", "bad request", false)
+      case _ => return message("こんにちは")
     }
   }
 
@@ -91,7 +91,7 @@ println("schema-sent: " + Summary::doc().jsonSchema())
 
 public:
   def this {
-    test("exhaustive select handles every outcome") {
+    test("exhaustive match handles every outcome") {
       val oldFake = System::getProperty("onion.llm.fake")
       val oldDead = System::getProperty("onion.llm.dead")
       try (val fake = new FakeAnthropic((r: Request) -> respond(r))) {

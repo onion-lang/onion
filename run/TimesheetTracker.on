@@ -30,16 +30,16 @@ extension String {
 enum Category {
   DEVELOPMENT, DESIGN, TESTING, MANAGEMENT, SUPPORT
 public:
-  def label(): String = select this {
-    case Category::DEVELOPMENT: "Development"
-    case Category::DESIGN:      "Design"
-    case Category::TESTING:     "Testing"
-    case Category::MANAGEMENT:  "Management"
-    case Category::SUPPORT:     "Support"
+  def label(): String = this match {
+    case Category::DEVELOPMENT => "Development"
+    case Category::DESIGN => "Design"
+    case Category::TESTING => "Testing"
+    case Category::MANAGEMENT => "Management"
+    case Category::SUPPORT => "Support"
   }
-  def isBillable(): Boolean = select this {
-    case Category::MANAGEMENT: false
-    else:                      true
+  def isBillable(): Boolean = this match {
+    case Category::MANAGEMENT => false
+    case _ => true
   }
 }
 

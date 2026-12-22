@@ -20,19 +20,19 @@ enum AaPolarity {
   case NegativeCharge
   case Special
 public:
-  def label(): String = select this {
-    case p is Nonpolar:        "Nonpolar"
-    case p is Polar:           "Polar"
-    case p is PositiveCharge:  "Positive (+)"
-    case p is NegativeCharge:  "Negative (-)"
-    case p is Special:         "Special"
+  def label(): String = this match {
+    case p: Nonpolar => "Nonpolar"
+    case p: Polar => "Polar"
+    case p: PositiveCharge => "Positive (+)"
+    case p: NegativeCharge => "Negative (-)"
+    case p: Special => "Special"
   }
-  def symbol(): String = select this {
-    case p is Nonpolar:        "o"
-    case p is Polar:           "*"
-    case p is PositiveCharge:  "+"
-    case p is NegativeCharge:  "-"
-    case p is Special:         "!"
+  def symbol(): String = this match {
+    case p: Nonpolar => "o"
+    case p: Polar => "*"
+    case p: PositiveCharge => "+"
+    case p: NegativeCharge => "-"
+    case p: Special => "!"
   }
 }
 

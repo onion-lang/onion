@@ -1,6 +1,6 @@
 // PersonalFinance.on — personal finance tracker
 // Covers: records, enums, ADT enums, classes, generics, collection pipelines,
-//         select/pattern-matching, nullable, string interpolation, try/catch,
+//         match/pattern-matching, nullable, string interpolation, try/catch,
 //         foreach (ranges + map entries), closures, recursion, static members
 
 import {
@@ -59,9 +59,9 @@ record Transaction(
   txType: TransactionType
 ) {
 public:
-  def isCredit(): Boolean = select txType() {
-    case t is Credit: true
-    else: false
+  def isCredit(): Boolean = txType() match {
+    case t: Credit => true
+    case _ => false
   }
 
   def isDebit(): Boolean = !isCredit()
@@ -111,10 +111,10 @@ public:
     val tx: Transaction = new Transaction(nextId, date, desc, amount, cat, txType)
     nextId = nextId + 1
     transactions.add(tx)
-    select txType {
-      case t is Credit: balance = balance.plus(amount)
-      case t is Debit:  balance = balance.minus(amount)
-      case t is Transfer: balance = balance.minus(amount)
+    txType match {
+      case t: Credit => balance = balance.plus(amount)
+      case t: Debit => balance = balance.minus(amount)
+      case t: Transfer => balance = balance.minus(amount)
     }
     return tx
   }

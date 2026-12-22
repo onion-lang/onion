@@ -1,7 +1,7 @@
 // CardGame.on — Blackjack simulator
 // Exercises: plain enum (Suit/Rank) with methods and values(), records (Card),
 // class with ArrayList, collection pipelines (map/filter/fold/find/partition),
-// extension methods (Int/String), select/pattern-matching, nullable checks,
+// extension methods (Int/String), match/pattern-matching, nullable checks,
 // String interpolation, recursion, while/foreach, closures.
 
 import {
@@ -13,17 +13,17 @@ import {
 enum Suit {
   Hearts, Diamonds, Clubs, Spades
 public:
-  def symbol(): String = select this {
-    case Suit::Hearts:   "♥"
-    case Suit::Diamonds: "♦"
-    case Suit::Clubs:    "♣"
-    case Suit::Spades:   "♠"
-    else: "?"
+  def symbol(): String = this match {
+    case Suit::Hearts => "♥"
+    case Suit::Diamonds => "♦"
+    case Suit::Clubs => "♣"
+    case Suit::Spades => "♠"
+    case _ => "?"
   }
-  def color(): String = select this {
-    case Suit::Hearts:   "red"
-    case Suit::Diamonds: "red"
-    else:                "black"
+  def color(): String = this match {
+    case Suit::Hearts => "red"
+    case Suit::Diamonds => "red"
+    case _ => "black"
   }
 }
 
@@ -33,47 +33,47 @@ enum Rank {
   Two, Three, Four, Five, Six, Seven, Eight, Nine, Ten,
   Jack, Queen, King, Ace
 public:
-  def label(): String = select this {
-    case Rank::Two:   "2"
-    case Rank::Three: "3"
-    case Rank::Four:  "4"
-    case Rank::Five:  "5"
-    case Rank::Six:   "6"
-    case Rank::Seven: "7"
-    case Rank::Eight: "8"
-    case Rank::Nine:  "9"
-    case Rank::Ten:   "10"
-    case Rank::Jack:  "J"
-    case Rank::Queen: "Q"
-    case Rank::King:  "K"
-    case Rank::Ace:   "A"
-    else: "?"
+  def label(): String = this match {
+    case Rank::Two => "2"
+    case Rank::Three => "3"
+    case Rank::Four => "4"
+    case Rank::Five => "5"
+    case Rank::Six => "6"
+    case Rank::Seven => "7"
+    case Rank::Eight => "8"
+    case Rank::Nine => "9"
+    case Rank::Ten => "10"
+    case Rank::Jack => "J"
+    case Rank::Queen => "Q"
+    case Rank::King => "K"
+    case Rank::Ace => "A"
+    case _ => "?"
   }
-  def hardValue(): Int = select this {
-    case Rank::Two:   2
-    case Rank::Three: 3
-    case Rank::Four:  4
-    case Rank::Five:  5
-    case Rank::Six:   6
-    case Rank::Seven: 7
-    case Rank::Eight: 8
-    case Rank::Nine:  9
-    case Rank::Ten:   10
-    case Rank::Jack:  10
-    case Rank::Queen: 10
-    case Rank::King:  10
-    case Rank::Ace:   11
-    else: 0
+  def hardValue(): Int = this match {
+    case Rank::Two => 2
+    case Rank::Three => 3
+    case Rank::Four => 4
+    case Rank::Five => 5
+    case Rank::Six => 6
+    case Rank::Seven => 7
+    case Rank::Eight => 8
+    case Rank::Nine => 9
+    case Rank::Ten => 10
+    case Rank::Jack => 10
+    case Rank::Queen => 10
+    case Rank::King => 10
+    case Rank::Ace => 11
+    case _ => 0
   }
-  def isAce(): Boolean = select this {
-    case Rank::Ace: true
-    else: false
+  def isAce(): Boolean = this match {
+    case Rank::Ace => true
+    case _ => false
   }
-  def isFaceCard(): Boolean = select this {
-    case Rank::Jack:  true
-    case Rank::Queen: true
-    case Rank::King:  true
-    else: false
+  def isFaceCard(): Boolean = this match {
+    case Rank::Jack => true
+    case Rank::Queen => true
+    case Rank::King => true
+    case _ => false
   }
 }
 
@@ -194,12 +194,12 @@ enum HandCategory {
   case Medium   // 14-17
   case Weak     // ≤ 13
 public:
-  def label(): String = select this {
-    case _b is Bust:      "BUST"
-    case _b is Blackjack: "BJ"
-    case _b is Strong:    "Strong"
-    case _b is Medium:    "Medium"
-    case _b is Weak:      "Weak"
+  def label(): String = this match {
+    case _b: Bust => "BUST"
+    case _b: Blackjack => "BJ"
+    case _b: Strong => "Strong"
+    case _b: Medium => "Medium"
+    case _b: Weak => "Weak"
   }
 }
 

@@ -1,7 +1,7 @@
 // ReleaseManager.on — software release registry with semantic versioning.
 // Exercises: records with `from re` pattern; ADT data-carrying enums; plain
 // enums; classes; extension methods on records and String; generics; collection
-// pipelines (map/filter/sortedBy/groupBy/find/fold/any/count/distinct); select
+// pipelines (map/filter/sortedBy/groupBy/find/fold/any/count/distinct); match
 // / type-pattern matching; nullable types and null-safe calls; closures; string
 // interpolation; try/catch; while and foreach (ranges and map (k,v)).
 
@@ -34,17 +34,17 @@ enum ReleaseState {
   case Stable
 public:
   def label(): String {
-    select this {
-      case a is Alpha:           return "alpha"
-      case b is Beta:            return "beta"
-      case rc is ReleaseCandidate: return "rc#{rc.number()}"
-      case s is Stable:          return "stable"
+    this match {
+      case a: Alpha => return "alpha"
+      case b: Beta => return "beta"
+      case rc: ReleaseCandidate => return "rc#{rc.number()}"
+      case s: Stable => return "stable"
     }
   }
   def isProduction(): Boolean {
-    select this {
-      case s is Stable: return true
-      else:             return false
+    this match {
+      case s: Stable => return true
+      case _ => return false
     }
   }
 }
@@ -57,17 +57,17 @@ enum Constraint {
   case Compatible(v: Version)   // same major, any minor/patch
 public:
   def matches(candidate: Version): Boolean {
-    select this {
-      case e is Exact:      return versionCmp(candidate, e.v()) == 0
-      case a is AtLeast:    return versionCmp(candidate, a.v()) >= 0
-      case c is Compatible: return candidate.isCompatibleWith(c.v())
+    this match {
+      case e: Exact => return versionCmp(candidate, e.v()) == 0
+      case a: AtLeast => return versionCmp(candidate, a.v()) >= 0
+      case c: Compatible => return candidate.isCompatibleWith(c.v())
     }
   }
   def display(): String {
-    select this {
-      case e is Exact:      return "=#{e.v().display()}"
-      case a is AtLeast:    return ">=#{a.v().display()}"
-      case c is Compatible: return "~#{c.v().display()}"
+    this match {
+      case e: Exact => return "=#{e.v().display()}"
+      case a: AtLeast => return ">=#{a.v().display()}"
+      case c: Compatible => return "~#{c.v().display()}"
     }
   }
 }

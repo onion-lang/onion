@@ -54,9 +54,9 @@ public:
   static def run[T](t: Trampoline[T]): T {
     var cur: Trampoline[T] = t
     while true {
-      select cur {
-        case d is Done: return d.value()
-        case m is More:
+      cur match {
+        case d: Done => return d.value()
+        case m: More =>
           val thunk: () -> Trampoline[T] = m.step()
           cur = thunk()
       }
@@ -69,9 +69,9 @@ public:
     var cur: Trampoline[T] = t
     var count: Int = 0
     while true {
-      select cur {
-        case d is Done: return count
-        case m is More:
+      cur match {
+        case d: Done => return count
+        case m: More =>
           val thunk: () -> Trampoline[T] = m.step()
           cur = thunk()
           count++
@@ -81,18 +81,18 @@ public:
   }
 
   // Functor: transform the final value without running yet.
-  static def map[A, B](t: Trampoline[A], f: A -> B): Trampoline[B] = select t {
-    case d is Done: new Done[B](f(d.value()))
-    case m is More:
+  static def map[A, B](t: Trampoline[A], f: A -> B): Trampoline[B] = t match {
+    case d: Done => new Done[B](f(d.value()))
+    case m: More =>
       val inner: () -> Trampoline[A] = m.step()
       new More[B](() -> Bounce::map[A, B](inner(), f))
   }
 
   // Monad: sequence two trampolines, feeding the first value into the second.
   static def flatMap[A, B](t: Trampoline[A], f: A -> Trampoline[B]): Trampoline[B] =
-    select t {
-      case d is Done: f(d.value())
-      case m is More:
+    t match {
+      case d: Done => f(d.value())
+      case m: More =>
         val inner: () -> Trampoline[A] = m.step()
         new More[B](() -> Bounce::flatMap[A, B](inner(), f))
     }

@@ -25,7 +25,7 @@ def main(args: String[]): String = "" + (c.get() + 1)
       assertFailure(-1, result)
     }
 
-    test("a nullable target, a method's return, and a select") {
+    test("a nullable target, a method's return, and a match") {
       val nullable = run("""val c: Option[Int]? = if 1 < 2 { other } else { tail }
 def main(args: String[]): String = "" + c
 """, "JoinNullable.on")
@@ -35,7 +35,7 @@ def main(args: String[]): String = "" + pick(true)
 """, "JoinReturn.on")
       assertFailure(-1, ret)
       val sel = run("""val k = 1
-val c: Option[Int] = select k { case 1: other; else: tail }
+val c: Option[Int] = k match { case 1 => other; case _ => tail }
 def main(args: String[]): String = "" + c
 """, "JoinSelect.on")
       assertFailure(-1, sel)

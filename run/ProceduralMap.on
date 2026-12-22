@@ -6,7 +6,7 @@
 // Exercises: records (Rect, Room, Corridor), ADT case-enum (BSPNode Leaf/Branch),
 //   classes with mutable state (BSPBuilder, DungeonMap), collection pipelines
 //   (filter/map/fold/sortedBy/find), generics (List[Room], List[Corridor]),
-//   nullable references (Room? inside Leaf), select / type-pattern matching,
+//   nullable references (Room? inside Leaf), match / type-pattern matching,
 //   string interpolation, foreach ranges and List, while, recursion, closures.
 
 import { java.util.ArrayList; }
@@ -51,25 +51,25 @@ enum BSPNode {
   case Branch(bounds: Rect, splitH: Boolean, left: BSPNode, right: BSPNode)
 
 public:
-  def bounds(): Rect = select this {
-    case l is Leaf:   l.bounds()
-    case b is Branch: b.bounds()
+  def bounds(): Rect = this match {
+    case l: Leaf => l.bounds()
+    case b: Branch => b.bounds()
   }
 
   def allRooms(out: List[Room]): void {
-    select this {
-      case l is Leaf:
+    this match {
+      case l: Leaf =>
         if l.room() != null { out.add(l.room()!!) }
-      case b is Branch:
+      case b: Branch =>
         b.left().allRooms(out)
         b.right().allRooms(out)
-      else: {}
+      case _ => {}
     }
   }
 
-  def centralRoom(): Room? = select this {
-    case l is Leaf:   l.room()
-    case b is Branch:
+  def centralRoom(): Room? = this match {
+    case l: Leaf => l.room()
+    case b: Branch =>
       val rooms: List[Room] = new ArrayList[Room]()
       allRooms(rooms)
       if rooms.isEmpty() {
@@ -164,10 +164,10 @@ class DungeonMap {
     foreach row: Int in 0..<ROWS {
       val sb: StringBuilder = new StringBuilder("|")
       foreach col: Int in 0..<COLS {
-        val ch: String = select at(col, row) {
-          case 1: "."
-          case 2: "#"
-          else:   " "
+        val ch: String = at(col, row) match {
+          case 1 => "."
+          case 2 => "#"
+          case _ => " "
         }
         sb.append(ch)
       }
@@ -181,8 +181,8 @@ class DungeonMap {
 // ── Corridor builder ──────────────────────────────────────────────────────────
 
 def buildCorridors(node: BSPNode, out: List[Corridor]): void {
-  select node {
-    case b is Branch:
+  node match {
+    case b: Branch =>
       val la: Room? = b.left().centralRoom()
       val ra: Room? = b.right().centralRoom()
       if la != null && ra != null {
@@ -190,7 +190,7 @@ def buildCorridors(node: BSPNode, out: List[Corridor]): void {
       }
       buildCorridors(b.left(),  out)
       buildCorridors(b.right(), out)
-    else: {}
+    case _ => {}
   }
 }
 

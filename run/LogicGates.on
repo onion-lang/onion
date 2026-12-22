@@ -1,5 +1,5 @@
 // Logic gate simulator: combinational circuits, truth tables, and simple
-// expression evaluation using exhaustive Boolean select expressions.
+// expression evaluation using exhaustive Boolean match expressions.
 // Exercises: records, ADT enum, pattern matching (case true/false exhaustive),
 // generics, closures, collection pipelines, string interpolation, recursion.
 
@@ -33,45 +33,45 @@ record TruthRow(inputs: List[Boolean], output: Boolean)
 
 // ────────────────────────────── Gate evaluation ────────────────────────────
 
-def evalGate(kind: GateType, va: Boolean, vb: Boolean): Boolean = select kind {
-  case g is And:    va && vb
-  case g is Or:     va || vb
-  case g is Not:    !va
-  case g is Nand:   !(va && vb)
-  case g is Nor:    !(va || vb)
-  case g is Xor:    va != vb
-  case g is Xnor:   va == vb
-  case g is Buffer: va
+def evalGate(kind: GateType, va: Boolean, vb: Boolean): Boolean = kind match {
+  case g: And => va && vb
+  case g: Or => va || vb
+  case g: Not => !va
+  case g: Nand => !(va && vb)
+  case g: Nor => !(va || vb)
+  case g: Xor => va != vb
+  case g: Xnor => va == vb
+  case g: Buffer => va
 }
 
-def gateSymbol(kind: GateType): String = select kind {
-  case g is And:    "AND"
-  case g is Or:     "OR"
-  case g is Not:    "NOT"
-  case g is Nand:   "NAND"
-  case g is Nor:    "NOR"
-  case g is Xor:    "XOR"
-  case g is Xnor:   "XNOR"
-  case g is Buffer: "BUF"
+def gateSymbol(kind: GateType): String = kind match {
+  case g: And => "AND"
+  case g: Or => "OR"
+  case g: Not => "NOT"
+  case g: Nand => "NAND"
+  case g: Nor => "NOR"
+  case g: Xor => "XOR"
+  case g: Xnor => "XNOR"
+  case g: Buffer => "BUF"
 }
 
 // ────────────────────────────── Boolean formatting ─────────────────────────
 
-// Exhaustive Boolean select: the fix under test
-def boolStr(b: Boolean): String = select b {
-  case true:  "1"
-  case false: "0"
+// Exhaustive Boolean match: the fix under test
+def boolStr(b: Boolean): String = b match {
+  case true => "1"
+  case false => "0"
 }
 
-def boolWord(b: Boolean): String = select b {
-  case true:  "TRUE"
-  case false: "FALSE"
+def boolWord(b: Boolean): String = b match {
+  case true => "TRUE"
+  case false => "FALSE"
 }
 
-// Tri-valued display helper: uses a boolean select to pick a symbol
-def yesNo(b: Boolean): String = select b {
-  case true:  "YES"
-  case false: "NO"
+// Tri-valued display helper: uses a boolean match to pick a symbol
+def yesNo(b: Boolean): String = b match {
+  case true => "YES"
+  case false => "NO"
 }
 
 // ────────────────────────────── Circuit simulator ──────────────────────────
@@ -282,7 +282,7 @@ def main(): void {
   IO::println(sep)
   IO::println("")
 
-  // Gate property checks using exhaustive Boolean select
+  // Gate property checks using exhaustive Boolean match
   IO::println("=== Gate Properties ===")
   val gates: List[GateType] = [new And(), new Or(), new Nand(), new Nor(), new Xor(), new Xnor()]
   foreach g: GateType in gates {
@@ -313,20 +313,20 @@ def main(): void {
   }
   IO::println("")
 
-  // Summary statistics using exhaustive boolean select
+  // Summary statistics using exhaustive boolean match
   IO::println("=== Boolean Statistics ===")
   val bools: List[Boolean] = [true, false, true, true, false, true, false, false, true]
   var trueCount:  Int = 0
   var falseCount: Int = 0
   foreach b: Boolean in bools {
-    val delta: Int = select b {
-      case true:  1
-      case false: 0
+    val delta: Int = b match {
+      case true => 1
+      case false => 0
     }
     trueCount = trueCount + delta
-    val delta2: Int = select b {
-      case true:  0
-      case false: 1
+    val delta2: Int = b match {
+      case true => 0
+      case false => 1
     }
     falseCount = falseCount + delta2
   }

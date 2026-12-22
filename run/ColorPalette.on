@@ -180,10 +180,10 @@ public:
   }
 
   static def levelName(cl: ContrastLevel): String =
-    select cl {
-      case l is AAA: "AAA"
-      case l is AA:  "AA"
-      else: "Fail"
+    cl match {
+      case l: AAA => "AAA"
+      case l: AA => "AA"
+      case _ => "Fail"
     }
 }
 
@@ -194,12 +194,12 @@ public:
   static def generate(base: Rgb, kind: HarmonyType): List[Object] {
     val hsl = Conversions::rgbToHsl(base)
     val h   = hsl.h()
-    val offsets: List[Object] = select kind {
-      case k is Complementary:      [180.0]
-      case k is Analogous:          [-30.0, 30.0]
-      case k is Triadic:            [120.0, 240.0]
-      case k is SplitComplementary: [150.0, 210.0]
-      case k is Tetradic:           [90.0, 180.0, 270.0]
+    val offsets: List[Object] = kind match {
+      case k: Complementary => [180.0]
+      case k: Analogous => [-30.0, 30.0]
+      case k: Triadic => [120.0, 240.0]
+      case k: SplitComplementary => [150.0, 210.0]
+      case k: Tetradic => [90.0, 180.0, 270.0]
     }
     val result: List[Object] = [base]
     foreach off: Double in offsets {
@@ -210,12 +210,12 @@ public:
   }
 
   static def harmonyName(kind: HarmonyType): String =
-    select kind {
-      case k is Complementary:      "Complementary"
-      case k is Analogous:          "Analogous"
-      case k is Triadic:            "Triadic"
-      case k is SplitComplementary: "Split-Complementary"
-      case k is Tetradic:           "Tetradic"
+    kind match {
+      case k: Complementary => "Complementary"
+      case k: Analogous => "Analogous"
+      case k: Triadic => "Triadic"
+      case k: SplitComplementary => "Split-Complementary"
+      case k: Tetradic => "Tetradic"
     }
 }
 

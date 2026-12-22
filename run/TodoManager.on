@@ -9,10 +9,10 @@ enum Priority {
 
 extension Priority {
   def label(): String {
-    select this {
-      case Priority::LOW: return "low"
-      case Priority::MEDIUM: return "medium"
-      case Priority::HIGH: return "high"
+    this match {
+      case Priority::LOW => return "low"
+      case Priority::MEDIUM => return "medium"
+      case Priority::HIGH => return "high"
     }
     return "unknown"
   }

@@ -1,7 +1,7 @@
 // ProjectBuildAnalyzer.on — multi-module build analysis:
 // dependency resolution, topological sort, cycle detection, build reports.
 // Exercises: regular enums, case-enums, records with methods, classes,
-// interfaces, generics, collection pipelines, select/pattern matching,
+// interfaces, generics, collection pipelines, match/pattern matching,
 // nullable types, closures, string interpolation, recursion, while/foreach.
 
 enum DepScope { COMPILE, TEST, RUNTIME }
@@ -11,11 +11,11 @@ record Dependency(group: String, artifact: String, version: String, scope: DepSc
 public:
   def key(): String = group() + ":" + artifact() + ":" + version()
   def label(): String = group() + ":" + artifact()
-  def scopeLabel(): String = select scope() {
-    case DepScope::COMPILE: "compile"
-    case DepScope::TEST:    "test"
-    case DepScope::RUNTIME: "runtime"
-    else: "unknown"
+  def scopeLabel(): String = scope() match {
+    case DepScope::COMPILE => "compile"
+    case DepScope::TEST => "test"
+    case DepScope::RUNTIME => "runtime"
+    case _ => "unknown"
   }
 }
 
@@ -29,11 +29,11 @@ public:
 record BuildResult(moduleName: String, status: BuildStatus, durationMs: Long, warnings: Int) {
 public:
   def ok(): Boolean = status() == BuildStatus::SUCCESS
-  def statusLabel(): String = select status() {
-    case BuildStatus::SUCCESS: "SUCCESS"
-    case BuildStatus::FAILURE: "FAILURE"
-    case BuildStatus::SKIPPED: "SKIPPED"
-    else: "UNKNOWN"
+  def statusLabel(): String = status() match {
+    case BuildStatus::SUCCESS => "SUCCESS"
+    case BuildStatus::FAILURE => "FAILURE"
+    case BuildStatus::SKIPPED => "SKIPPED"
+    case _ => "UNKNOWN"
   }
   def summary(): String =
     "#{moduleName()} [#{statusLabel()}] #{durationMs()}ms warnings=#{warnings()}"

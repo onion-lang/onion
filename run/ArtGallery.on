@@ -1,7 +1,7 @@
 // ArtGallery.on — art gallery management and analytics (~200 lines)
-// Exercises: data-carrying enums, plain enum with methods (select), records
+// Exercises: data-carrying enums, plain enum with methods (match), records
 // with methods, interface, class, collection pipelines (filter/sortedBy/
-// groupBy/fold/find/map/distinct), pattern-matching select, nullable,
+// groupBy/fold/find/map/distinct), pattern matching, nullable,
 // string interpolation, try/catch, recursion, while, foreach (ranges and
 // map entries).
 
@@ -18,12 +18,12 @@ enum Medium(label: String, isPhysical: Boolean) {
 enum ArtStyle {
   REALISM, IMPRESSIONISM, ABSTRACT, CONTEMPORARY, SURREALISM
 public:
-  def label(): String = select this {
-    case ArtStyle::REALISM:       "Realism"
-    case ArtStyle::IMPRESSIONISM: "Impressionism"
-    case ArtStyle::ABSTRACT:      "Abstract"
-    case ArtStyle::CONTEMPORARY:  "Contemporary"
-    case ArtStyle::SURREALISM:    "Surrealism"
+  def label(): String = this match {
+    case ArtStyle::REALISM => "Realism"
+    case ArtStyle::IMPRESSIONISM => "Impressionism"
+    case ArtStyle::ABSTRACT => "Abstract"
+    case ArtStyle::CONTEMPORARY => "Contemporary"
+    case ArtStyle::SURREALISM => "Surrealism"
   }
 }
 

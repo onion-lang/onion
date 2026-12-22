@@ -85,15 +85,15 @@ public:
       assertSuccess("bound", result)
     }
 
-    test("falls back to handleAll, which is where select over the path belongs") {
+    test("falls back to handleAll, which is where match over the path belongs") {
       val result = runScript("""
 class Test {
 public:
   static def main(args: String[]): String {
     val server = Server::start("localhost", 0)
-    server.handleAll((req) -> select req.path() {
-      case "/health": Server::text("ok")
-      else: Server::notFound()
+    server.handleAll((req) -> req.path() match {
+      case "/health" => Server::text("ok")
+      case _ => Server::notFound()
     })
     val conn = Net::connect("localhost", server.port())
     conn.writeLine("GET /health HTTP/1.0")
@@ -184,9 +184,9 @@ public:
     val r = Http::request("GET", "http://localhost:" + server.port() + "/boom?x=1")
       .timeoutSeconds(5).send()
     server.stop()
-    return select r {
-      case o is Result.Ok: "status " + o.value().status
-      case e is Result.Err: "err " + e.error().kind()
+    return r match {
+      case o: Result.Ok => "status " + o.value().status
+      case e: Result.Err => "err " + e.error().kind()
     }
   }
 }
@@ -215,9 +215,9 @@ public:
     val r = Http::request("GET", "http://localhost:" + server.port() + "/boom")
       .timeoutSeconds(5).send()
     server.stop()
-    return select r {
-      case o is Result.Ok: "status " + o.value().status
-      case e is Result.Err: "err " + e.error().kind()
+    return r match {
+      case o: Result.Ok => "status " + o.value().status
+      case e: Result.Err => "err " + e.error().kind()
     }
   }
 }

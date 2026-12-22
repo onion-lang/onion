@@ -57,17 +57,17 @@ record SignalStats(name: String, n: Int, rms: Double, peak: Double,
 
 // ─── Sample generation ───────────────────────────────────────────────────────
 
-def sampleAt(wf: Waveform, t: Double): Double = select wf {
-  case s is Sine:
+def sampleAt(wf: Waveform, t: Double): Double = wf match {
+  case s: Sine =>
     s.amp() * Math::sin(2.0 * Math::PI * s.freq() * t)
-  case sq is Square:
+  case sq: Square =>
     val period = 1.0 / sq.freq()
     val phase  = t % period
     if phase < period * sq.duty() { 1.0 } else { -1.0 }
-  case saw is Sawtooth:
+  case saw: Sawtooth =>
     val period = 1.0 / saw.freq()
     saw.amp() * (2.0 * (t % period) / period - 1.0)
-  case tri is Triangle:
+  case tri: Triangle =>
     val period = 1.0 / tri.freq()
     val phase  = t % period
     val half   = period / 2.0
@@ -76,7 +76,7 @@ def sampleAt(wf: Waveform, t: Double): Double = select wf {
     } else {
       tri.amp() * (3.0 - 4.0 * phase / period)
     }
-  case ch is Chirp:
+  case ch: Chirp =>
     // Instantaneous frequency increases linearly from startFreq to endFreq over 1 s
     val rate = ch.endFreq() - ch.startFreq()
     val instFreq = ch.startFreq() + rate * t

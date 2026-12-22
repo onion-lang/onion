@@ -338,6 +338,6 @@ When the target function type is known, lambda parameters can omit types. If no 
 ## Next Steps
 
 - [Null Safety](null-safety.md) - Nullable types and safe call operator
-- [Control Flow](control-flow.md) - if, while, for, select
+- [Control Flow](control-flow.md) - if, while, for, match
 - [Functions](functions.md) - Function definitions and lambdas
 - [Classes and Objects](classes-and-objects.md) - Object-oriented programming

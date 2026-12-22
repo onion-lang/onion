@@ -14,7 +14,7 @@
 // Exercises: records with law/example, ADT enums, classes, interfaces,
 // extension methods (String), generics, collection pipelines (map/filter/
 // fold/sortedBy/groupBy/distinct/partition/any/find), foreach over ranges,
-// select / type-pattern matching, nullable, string interpolation,
+// match / type-pattern matching, nullable, string interpolation,
 // closures, do[Option], while, recursion.
 
 import {
@@ -79,10 +79,10 @@ def cmpResultOf(a: Int, b: Int): CmpResult =
   else if a > b { new Greater() }
   else { new Equal() }
 
-def cmpResultLabel(c: CmpResult): String = select c {
-  case _l is Less:    "less"
-  case _e is Equal:   "equal"
-  case _g is Greater: "greater"
+def cmpResultLabel(c: CmpResult): String = c match {
+  case _l: Less => "less"
+  case _e: Equal => "equal"
+  case _g: Greater => "greater"
 }
 
 // ─── Interface for string search ─────────────────────────────────────────────
@@ -514,7 +514,7 @@ foreach searcher: StringSearcher in searchers {
   IO::println("    longestRepeated() = " + lrsStr)
 }
 
-// 7) CmpResult enum select
+// 7) CmpResult enum match
 section("CmpResult enum")
 val samples: List[Int] = [3, 7, 7, 2, 9]
 foreach i: Int in 0..<(samples.size - 1) {
@@ -530,21 +530,21 @@ val saMs = new SuffixArray("mississippi")
 val saAb = new SuffixArray("abracadabra")
 val candidates: List[String] = ["zzz", "xxx", "issi", "miss"]
 val result = firstMatch(saMs, candidates)
-select result {
-  case s is OSome:
+result match {
+  case s: OSome =>
     val sr = s.value() as SearchResult
     IO::println("  First match in mississippi: #{sr.pattern()} x#{sr.count()}")
-  case _n is ONone:
+  case _n: ONone =>
     IO::println("  No match found in mississippi")
 }
 
 // chainedLookup: both texts must contain the pattern
 val chained = chainedLookup(saMs, saAb, "a")
-select chained {
-  case s is OSome:
+chained match {
+  case s: OSome =>
     val sr = s.value() as SearchResult
     IO::println("  Chained 'a' total: #{sr.count()}")
-  case _n2 is ONone:
+  case _n2: ONone =>
     IO::println("  Pattern not found in one or both texts")
 }
 

@@ -1,7 +1,7 @@
 // Measurements.on — unit-conversion system.
 // Exercises: ADT enums with dispatch methods; records; extension methods on
 // primitive types (Double/Int); collection pipelines (map/filter/fold/sortedBy);
-// closures; string interpolation; foreach with ranges; while loops; select inside
+// closures; string interpolation; foreach with ranges; while loops; match inside
 // enum methods; nullable; try/catch.
 
 // ── length ────────────────────────────────────────────────────────────────────
@@ -15,24 +15,24 @@ enum LengthUnit {
   case Inch
   case Mile
 public:
-  def symbol(): String = select this {
-    case u is Meter:       "m"
-    case u is Centimeter:  "cm"
-    case u is Millimeter:  "mm"
-    case u is Kilometer:   "km"
-    case u is Foot:        "ft"
-    case u is Inch:        "in"
-    case u is Mile:        "mi"
+  def symbol(): String = this match {
+    case u: Meter => "m"
+    case u: Centimeter => "cm"
+    case u: Millimeter => "mm"
+    case u: Kilometer => "km"
+    case u: Foot => "ft"
+    case u: Inch => "in"
+    case u: Mile => "mi"
   }
   // returns the multiplier to convert THIS unit to meters
-  def toMeters(): Double = select this {
-    case u is Meter:       1.0
-    case u is Centimeter:  0.01
-    case u is Millimeter:  0.001
-    case u is Kilometer:   1000.0
-    case u is Foot:        0.3048
-    case u is Inch:        0.0254
-    case u is Mile:        1609.344
+  def toMeters(): Double = this match {
+    case u: Meter => 1.0
+    case u: Centimeter => 0.01
+    case u: Millimeter => 0.001
+    case u: Kilometer => 1000.0
+    case u: Foot => 0.3048
+    case u: Inch => 0.0254
+    case u: Mile => 1609.344
   }
 }
 
@@ -55,19 +55,19 @@ enum MassUnit {
   case Pound
   case Ounce
 public:
-  def symbol(): String = select this {
-    case u is Kilogram:  "kg"
-    case u is Gram:      "g"
-    case u is Milligram: "mg"
-    case u is Pound:     "lb"
-    case u is Ounce:     "oz"
+  def symbol(): String = this match {
+    case u: Kilogram => "kg"
+    case u: Gram => "g"
+    case u: Milligram => "mg"
+    case u: Pound => "lb"
+    case u: Ounce => "oz"
   }
-  def toGrams(): Double = select this {
-    case u is Kilogram:  1000.0
-    case u is Gram:      1.0
-    case u is Milligram: 0.001
-    case u is Pound:     453.592
-    case u is Ounce:     28.3495
+  def toGrams(): Double = this match {
+    case u: Kilogram => 1000.0
+    case u: Gram => 1.0
+    case u: Milligram => 0.001
+    case u: Pound => 453.592
+    case u: Ounce => 28.3495
   }
 }
 
@@ -88,34 +88,34 @@ enum TemperatureUnit {
   case Fahrenheit
   case Kelvin
 public:
-  def symbol(): String = select this {
-    case u is Celsius:    "C"
-    case u is Fahrenheit: "F"
-    case u is Kelvin:     "K"
+  def symbol(): String = this match {
+    case u: Celsius => "C"
+    case u: Fahrenheit => "F"
+    case u: Kelvin => "K"
   }
 }
 
 record Temperature(value: Double, unit: TemperatureUnit) {
 public:
-  def toCelsius(): Double = select unit {
-    case u is Celsius:    value
-    case u is Fahrenheit: (value - 32.0) * 5.0 / 9.0
-    case u is Kelvin:     value - 273.15
+  def toCelsius(): Double = unit match {
+    case u: Celsius => value
+    case u: Fahrenheit => (value - 32.0) * 5.0 / 9.0
+    case u: Kelvin => value - 273.15
   }
   def convertTo(target: TemperatureUnit): Temperature {
     val c: Double = toCelsius()
-    val newVal: Double = select target {
-      case u is Celsius:    c
-      case u is Fahrenheit: c * 9.0 / 5.0 + 32.0
-      case u is Kelvin:     c + 273.15
+    val newVal: Double = target match {
+      case u: Celsius => c
+      case u: Fahrenheit => c * 9.0 / 5.0 + 32.0
+      case u: Kelvin => c + 273.15
     }
     return new Temperature(newVal, target)
   }
   def display(): String {
-    val suffix: String = select unit {
-      case u is Celsius:    "°C"
-      case u is Fahrenheit: "°F"
-      case u is Kelvin:     " K"
+    val suffix: String = unit match {
+      case u: Celsius => "°C"
+      case u: Fahrenheit => "°F"
+      case u: Kelvin => " K"
     }
     return "#{round2(value)}#{suffix}"
   }
@@ -336,14 +336,14 @@ IO::println("=== Try/Catch: Guarded Conversion ===")
 
 static def safeLengthDisplay(value: Double, symbol: String): String {
   try {
-    val unit: LengthUnit = select symbol {
-      case "m":  new Meter()
-      case "cm": new Centimeter()
-      case "km": new Kilometer()
-      case "ft": new Foot()
-      case "in": new Inch()
-      case "mi": new Mile()
-      else: throw new Exception("unknown unit: " + symbol)
+    val unit: LengthUnit = symbol match {
+      case "m" => new Meter()
+      case "cm" => new Centimeter()
+      case "km" => new Kilometer()
+      case "ft" => new Foot()
+      case "in" => new Inch()
+      case "mi" => new Mile()
+      case _ => throw new Exception("unknown unit: " + symbol)
     }
     return new Length(value, unit).display()
   } catch e: Exception {

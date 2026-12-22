@@ -31,17 +31,17 @@ public:
     return startHour < other.endHour && other.startHour < endHour
   }
 
-  def kindLabel(): String = select kind {
-    case m is Meeting:     "Meeting @ " + m.location()
-    case a is Appointment: "Appt with Dr. " + a.doctor()
-    case t is Task:        if t.done() { "Task [done]" } else { "Task [pending]" }
-    case r is Reminder:    "Reminder: " + r.note()
+  def kindLabel(): String = kind match {
+    case m: Meeting => "Meeting @ " + m.location()
+    case a: Appointment => "Appt with Dr. " + a.doctor()
+    case t: Task => if t.done() { "Task [done]" } else { "Task [pending]" }
+    case r: Reminder => "Reminder: " + r.note()
   }
 
-  def priorityLabel(): String = select priority {
-    case Priority::URGENT: "!!"
-    case Priority::NORMAL: " ."
-    case Priority::LOW:    "  "
+  def priorityLabel(): String = priority match {
+    case Priority::URGENT => "!!"
+    case Priority::NORMAL => " ."
+    case Priority::LOW => "  "
   }
 
   def summary(): String =
@@ -256,10 +256,10 @@ foreach t: Object in pending {
 printSection("Events by Priority")
 val priorities: List[Priority] = [Priority::URGENT, Priority::NORMAL, Priority::LOW]
 foreach p: Priority in priorities {
-  val label = select p {
-    case Priority::URGENT: "URGENT"
-    case Priority::NORMAL: "NORMAL"
-    case Priority::LOW:    "LOW   "
+  val label = p match {
+    case Priority::URGENT => "URGENT"
+    case Priority::NORMAL => "NORMAL"
+    case Priority::LOW => "LOW   "
   }
   val pvs = all.filter { e -> (e as CalEvent).priority() == p }
   IO::println("  #{label}: #{pvs.size} events")

@@ -212,13 +212,13 @@ foreach item: Object in inv.movements {
 
 // === Stage 3: pattern matching, closures, recursion, try/catch, ranges ===
 
-// --- Category discount via select ---
+// --- Category discount via match ---
 def categoryDiscount(cat: Category): Int {
-  select cat {
-    case Category::ELECTRONICS: return 5
-    case Category::APPAREL:     return 15
-    case Category::GROCERY:     return 10
-    case Category::TOOLS:       return 8
+  cat match {
+    case Category::ELECTRONICS => return 5
+    case Category::APPAREL => return 15
+    case Category::GROCERY => return 10
+    case Category::TOOLS => return 8
   }
   return 0
 }
@@ -237,15 +237,15 @@ foreach item: Object in inv.items {
   IO::println("  #{p.name()}: #{priceLabel(p)} -> $#{disc.formatted()} (#{pct}% off)")
 }
 
-// --- Reorder report via select on stock status ---
+// --- Reorder report via match on stock status ---
 IO::println("\n--- Reorder Report ---")
 foreach item: Object in inv.items {
   val p = item as Product
   val status = stockStatus(p.qty())
-  select status {
-    case "OUT": IO::println("  REORDER NOW: #{p.name()} (#{p.category().displayName()})")
-    case "LOW": IO::println("  REORDER SOON: #{p.name()} — #{p.qty()} remaining")
-    else: {}  // OK items: no action
+  status match {
+    case "OUT" => IO::println("  REORDER NOW: #{p.name()} (#{p.category().displayName()})")
+    case "LOW" => IO::println("  REORDER SOON: #{p.name()} — #{p.qty()} remaining")
+    case _ => {}  // OK items: no action
   }
 }
 

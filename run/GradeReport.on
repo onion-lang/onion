@@ -1,5 +1,5 @@
 // GradeReport — a 230-line end-to-end sample exercising:
-//   ADT enum (case-enum) with type-pattern select + shared methods
+//   ADT enum (case-enum) with type-pattern match + shared methods
 //   data-carrying enum for LetterGrade
 //   records (Course, Enrollment, Student) including a record with a List field
 //   interface + implementing class (Reportable / StudentReport)
@@ -30,26 +30,26 @@ def scoreToGrade(score: Double): LetterGrade {
   return LetterGrade::F
 }
 
-// ADT enum: four distinct cases with different payloads, shared methods via select this
+// ADT enum: four distinct cases with different payloads, shared methods via match this
 enum Standing {
   case Honors(gpa: Double)
   case Good(gpa: Double)
   case Probation(gpa: Double, reason: String)
   case Suspended(reason: String)
 public:
-  def label(): String = select this {
-    case h is Honors:    "Honors (GPA: " + h.gpa() + ")"
-    case g is Good:      "Good Standing (GPA: " + g.gpa() + ")"
-    case p is Probation: "Probation (GPA: " + p.gpa() + ") — " + p.reason()
-    case s is Suspended: "Suspended: " + s.reason()
+  def label(): String = this match {
+    case h: Honors => "Honors (GPA: " + h.gpa() + ")"
+    case g: Good => "Good Standing (GPA: " + g.gpa() + ")"
+    case p: Probation => "Probation (GPA: " + p.gpa() + ") — " + p.reason()
+    case s: Suspended => "Suspended: " + s.reason()
   }
-  def isEnrolled(): Boolean = select this {
-    case s is Suspended: false
-    else: true
+  def isEnrolled(): Boolean = this match {
+    case s: Suspended => false
+    case _ => true
   }
-  def isHonors(): Boolean = select this {
-    case h is Honors: true
-    else: false
+  def isHonors(): Boolean = this match {
+    case h: Honors => true
+    case _ => false
   }
 }
 

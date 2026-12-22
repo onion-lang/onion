@@ -117,20 +117,20 @@ foreach (k, v) in grouped {
 // ── ADT pattern matching: process mission events ──────────────────────────────
 
 def describeEvent(ev: MissionEvent): String {
-  select ev {
-    case tf is ThrusterFire: return "Thruster fired Δv=#{tf.deltaVms()} m/s"
-    case dr is DataRelay:    return "Data relay: #{dr.mbSent()} MB transmitted"
-    case an is Anomaly:      return "ANOMALY: #{an.description()}"
-    case td is Touchdown:    return "Touchdown confirmed"
+  ev match {
+    case tf: ThrusterFire => return "Thruster fired Δv=#{tf.deltaVms()} m/s"
+    case dr: DataRelay => return "Data relay: #{dr.mbSent()} MB transmitted"
+    case an: Anomaly => return "ANOMALY: #{an.description()}"
+    case td: Touchdown => return "Touchdown confirmed"
   }
 }
 
 def fuelCostForEvent(ev: MissionEvent): Double {
-  select ev {
-    case tf is ThrusterFire: return tf.deltaVms() * 0.45
-    case dr is DataRelay:    return 0.0
-    case an is Anomaly:      return 5.0
-    case td is Touchdown:    return 0.0
+  ev match {
+    case tf: ThrusterFire => return tf.deltaVms() * 0.45
+    case dr: DataRelay => return 0.0
+    case an: Anomaly => return 5.0
+    case td: Touchdown => return 0.0
   }
 }
 

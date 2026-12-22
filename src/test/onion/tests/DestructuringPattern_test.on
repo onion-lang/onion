@@ -11,9 +11,9 @@ class Test {
 public:
   static def main(args: String[]): String {
     val b = new Box("hello");
-    return select b {
-      case Box(v): v
-      else: "none"
+    return b match {
+      case Box(v) => v
+      case _ => "none"
     };
   }
 }
@@ -28,9 +28,9 @@ class Test {
 public:
   static def main(args: String[]): String {
     val p = new Person("Alice", 30);
-    return select p {
-      case Person(n, a): n + ":" + a
-      else: "none"
+    return p match {
+      case Person(n, a) => n + ":" + a
+      case _ => "none"
     };
   }
 }
@@ -47,9 +47,9 @@ class Test {
 public:
   static def main(args: String[]): String {
     val r: Result = new Success("ok");
-    return select r {
-      case Success(v): "got: " + v
-      case Error(msg): "error: " + msg
+    return r match {
+      case Success(v) => "got: " + v
+      case Error(msg) => "error: " + msg
     };
   }
 }
@@ -66,9 +66,9 @@ class Test {
 public:
   static def main(args: String[]): String {
     val r: Result = new Error("oops");
-    return select r {
-      case Success(v): "got: " + v
-      case Error(msg): "error: " + msg
+    return r match {
+      case Success(v) => "got: " + v
+      case Error(msg) => "error: " + msg
     };
   }
 }
@@ -77,7 +77,7 @@ public:
     }
 
     test("binds a generic record's field at its instantiated type argument, not the raw type parameter") {
-      // Regression test: `case Wrap(v):` on a `Wrap[Int]` scrutinee used to bind
+      // Regression test: `case Wrap(v) =>` on a `Wrap[Int]` scrutinee used to bind
       // `v` at the record's bare type parameter `T` instead of the `Int` it was
       // actually instantiated with, so using `v` as an `Int` failed to typecheck
       // (E0000: "type Int is expected, but type T is used").
@@ -87,9 +87,9 @@ class Test {
 public:
   static def main(args: String[]): Int {
     val w = new Wrap[Int](5);
-    return select w {
-      case Wrap(v): v + 1
-      else: -1
+    return w match {
+      case Wrap(v) => v + 1
+      case _ => -1
     };
   }
 }
@@ -105,9 +105,9 @@ class Test {
 public:
   static def main(args: String[]): Int {
     val o = new Outer[Int](new Pair[Int, String](5, "x"));
-    return select o {
-      case Outer(Pair(a, b)): a + b.length
-      else: -1
+    return o match {
+      case Outer(Pair(a, b)) => a + b.length
+      case _ => -1
     };
   }
 }
@@ -122,9 +122,9 @@ class Test {
 public:
   static def main(args: String[]): String {
     val p = new Point(1, 2);
-    return select p {
-      case Point(a): "" + a
-      else: "none"
+    return p match {
+      case Point(a) => "" + a
+      case _ => "none"
     };
   }
 }

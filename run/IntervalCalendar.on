@@ -5,7 +5,7 @@
 //   class hierarchy (Calendar, Room, Attendee, Report),
 //   interface (CalendarObserver), extension methods (Int, String),
 //   collection pipelines (filter/map/fold/sortedBy/groupBy/find/partition/zip/any/count),
-//   select / pattern matching, nullable, closures, string interpolation,
+//   match / pattern matching, nullable, closures, string interpolation,
 //   try/catch, foreach with ranges + map (k,v) entry iteration.
 
 // ── Plain enum: weekday ───────────────────────────────────────────────────────
@@ -19,15 +19,15 @@ enum Priority {
   case Medium(note: String)
   case High(reason: String, escalated: Boolean)
 public:
-  def label(): String = select this {
-    case lo is Low:    "LOW"
-    case m  is Medium: "MED[#{m.note()}]"
-    case h  is High:   if h.escalated() { "HIGH! (#{h.reason()})" } else { "HIGH (#{h.reason()})" }
+  def label(): String = this match {
+    case lo: Low => "LOW"
+    case m: Medium => "MED[#{m.note()}]"
+    case h: High => if h.escalated() { "HIGH! (#{h.reason()})" } else { "HIGH (#{h.reason()})" }
   }
-  def weight(): Int = select this {
-    case lo is Low:    1
-    case m  is Medium: 5
-    case h  is High:   10
+  def weight(): Int = this match {
+    case lo: Low => 1
+    case m: Medium => 5
+    case h: High => 10
   }
 }
 
@@ -38,15 +38,15 @@ enum Recurrence {
   case Daily(times: Int)
   case Weekly(day: Weekday, weeks: Int)
 public:
-  def occurrences(): Int = select this {
-    case o is Once:   1
-    case d is Daily:  d.times()
-    case w is Weekly: w.weeks()
+  def occurrences(): Int = this match {
+    case o: Once => 1
+    case d: Daily => d.times()
+    case w: Weekly => w.weeks()
   }
-  def describe(): String = select this {
-    case o is Once:   "one-time"
-    case d is Daily:  "daily x#{d.times()}"
-    case w is Weekly: "weekly/#{w.day()} x#{w.weeks()}"
+  def describe(): String = this match {
+    case o: Once => "one-time"
+    case d: Daily => "daily x#{d.times()}"
+    case w: Weekly => "weekly/#{w.day()} x#{w.weeks()}"
   }
 }
 
@@ -410,9 +410,9 @@ val totalOccurrences = cal.events().fold(0) { acc, e ->
 IO::println("  Total planned occurrences: #{totalOccurrences as Int}")
 val recurring = cal.events().filter { e ->
   val ev = e as Event
-  select ev.recurrence() {
-    case o is Once: false
-    else: true
+  ev.recurrence() match {
+    case o: Once => false
+    case _ => true
   }
 }
 IO::println("  Recurring events (#{recurring.size}):")

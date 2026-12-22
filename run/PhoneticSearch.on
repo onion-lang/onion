@@ -1,7 +1,7 @@
 // PhoneticSearch.on — phonetic name search using Soundex and Levenshtein distance
 // Exercises: extension String (soundex/editDistance/normalize), records with
 //            example clauses, ADT case-enum (SearchMode), collection pipelines
-//            (filter/map/groupBy/sortedBy/find/fold), select type patterns,
+//            (filter/map/groupBy/sortedBy/find/fold), match type patterns,
 //            foreach ranges and (k,v) on Map, string interpolation, while loops,
 //            nullable types, and closures.
 
@@ -121,10 +121,10 @@ enum SearchMode {
   case FuzzyMatch(maxDist: Int)
 
   public:
-  def label(): String = select this {
-    case m is ExactMatch:  "exact"
-    case m is SoundexMatch:"soundex"
-    case m is FuzzyMatch:  "fuzzy(d≤#{(m as FuzzyMatch).maxDist()})"
+  def label(): String = this match {
+    case m: ExactMatch => "exact"
+    case m: SoundexMatch => "soundex"
+    case m: FuzzyMatch => "fuzzy(d≤#{(m as FuzzyMatch).maxDist()})"
   }
 }
 
@@ -169,19 +169,19 @@ public:
 
     foreach p: Person in entries {
       val pNorm: String = p.name().toUpperCase()
-      val matched: Boolean = select mode {
-        case m is ExactMatch:
+      val matched: Boolean = mode match {
+        case m: ExactMatch =>
           pNorm == qNorm
-        case m is SoundexMatch:
+        case m: SoundexMatch =>
           p.soundexCode() == qSdx
-        case m is FuzzyMatch:
+        case m: FuzzyMatch =>
           qNorm.editDistance(pNorm) <= (m as FuzzyMatch).maxDist()
       }
       if matched {
-        val score: String = select mode {
-          case m is ExactMatch:  "exact"
-          case m is SoundexMatch: "sdx=#{p.soundexCode()}"
-          case m is FuzzyMatch:   "dist=#{qNorm.editDistance(pNorm)}"
+        val score: String = mode match {
+          case m: ExactMatch => "exact"
+          case m: SoundexMatch => "sdx=#{p.soundexCode()}"
+          case m: FuzzyMatch => "dist=#{qNorm.editDistance(pNorm)}"
         }
         results.add(new SearchResult(p, score))
       }

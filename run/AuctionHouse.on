@@ -2,7 +2,7 @@
 // Exercises: ADT enum (LotStatus: Open/Sold/ReserveNotMet/Withdrawn),
 // records with example laws, plain enum (Category), classes (Lot, AuctionHouse),
 // extension Int for currency, collection pipelines (sortedBy/filter/map/fold/
-// groupBy/find), select type patterns with exhaustiveness, nullable types,
+// groupBy/find), match type patterns with exhaustiveness, nullable types,
 // closures, string interpolation, try/catch, recursion, while/foreach.
 
 // ── Category (plain enum) ─────────────────────────────────────────────────────
@@ -74,21 +74,21 @@ public:
   def getStatus(): LotStatus = status
 
   def isOpen(): Boolean {
-    select status {
-      case s is Open: return true
-      case s is Sold: return false
-      case s is ReserveNotMet: return false
-      case s is Withdrawn: return false
+    status match {
+      case s: Open => return true
+      case s: Sold => return false
+      case s: ReserveNotMet => return false
+      case s: Withdrawn => return false
     }
     return false
   }
 
   def isSold(): Boolean {
-    select status {
-      case s is Sold: return true
-      case s is Open: return false
-      case s is ReserveNotMet: return false
-      case s is Withdrawn: return false
+    status match {
+      case s: Sold => return true
+      case s: Open => return false
+      case s: ReserveNotMet => return false
+      case s: Withdrawn => return false
     }
     return false
   }
@@ -137,11 +137,11 @@ public:
   def bidCount(): Int = bids.size
 
   def statusLine(): String {
-    select status {
-      case s is Open:           return "OPEN  (reserve: " + reservePrice.currency() + ", bids: " + bidCount() + ")"
-      case s is Sold:           return "SOLD  to " + s.winner() + " for " + s.price().currency()
-      case s is ReserveNotMet:  return "UNSOLD (top bid " + s.topBid().currency() + " < reserve " + reservePrice.currency() + ")"
-      case s is Withdrawn:      return "WITHDRAWN"
+    status match {
+      case s: Open => return "OPEN  (reserve: " + reservePrice.currency() + ", bids: " + bidCount() + ")"
+      case s: Sold => return "SOLD  to " + s.winner() + " for " + s.price().currency()
+      case s: ReserveNotMet => return "UNSOLD (top bid " + s.topBid().currency() + " < reserve " + reservePrice.currency() + ")"
+      case s: Withdrawn => return "WITHDRAWN"
     }
     return "?"
   }
@@ -214,11 +214,11 @@ public:
     var total: Int = 0
     foreach l: Object in soldLots() {
       val lot = l as Lot
-      select lot.getStatus() {
-        case s is Sold: total = total + s.price()
-        case s is Open: {}
-        case s is ReserveNotMet: {}
-        case s is Withdrawn: {}
+      lot.getStatus() match {
+        case s: Sold => total = total + s.price()
+        case s: Open => {}
+        case s: ReserveNotMet => {}
+        case s: Withdrawn => {}
       }
     }
     return total
@@ -303,10 +303,10 @@ IO::println("\n=== Sold Lots ===")
 val sold = house.soldLots()
 foreach l: Object in sold {
   val lot = l as Lot
-  select lot.getStatus() {
-    case s is Sold:
+  lot.getStatus() match {
+    case s: Sold =>
       IO::println("  #{lot.getTitle()} → #{s.winner()} for #{s.price().currency()}")
-    else: IO::println("  (unexpected)")
+    case _ => IO::println("  (unexpected)")
   }
 }
 
@@ -356,11 +356,11 @@ IO::println("Lots with reserve >= $2000: " + priceyLots.size)
 val soldPrices: List[Int] = []
 foreach l: Object in house.soldLots() {
   val lot = l as Lot
-  select lot.getStatus() {
-    case s is Sold: soldPrices << s.price()
-    case s is Open: {}
-    case s is ReserveNotMet: {}
-    case s is Withdrawn: {}
+  lot.getStatus() match {
+    case s: Sold => soldPrices << s.price()
+    case s: Open => {}
+    case s: ReserveNotMet => {}
+    case s: Withdrawn => {}
   }
 }
 IO::println("Sold prices: " + soldPrices.toString())

@@ -2,7 +2,7 @@
 // Exercises: generic ADT enums (enum Result[T] { case Ok(value: T); case Err }),
 //            records with body methods, extension methods, classes, interface,
 //            collection pipelines (map/filter/fold), closures, nullable types,
-//            string interpolation, select with type-pattern exhaustiveness,
+//            string interpolation, match with type-pattern exhaustiveness,
 //            recursion, try/catch, and foreach over ranges.
 
 // ─── generic ADT result type ──────────────────────────────────────────────────
@@ -11,25 +11,25 @@ enum Result[T] {
   case Ok(value: T)
   case Err(reason: String)
 public:
-  def isOk(): Boolean = select this {
-    case o is Ok: true
-    else:         false
+  def isOk(): Boolean = this match {
+    case o: Ok => true
+    case _ => false
   }
-  def isErr(): Boolean = select this {
-    case e is Err: true
-    else:          false
+  def isErr(): Boolean = this match {
+    case e: Err => true
+    case _ => false
   }
-  def getOrElse(fallback: T): T = select this {
-    case o is Ok: o.value()
-    else:         fallback
+  def getOrElse(fallback: T): T = this match {
+    case o: Ok => o.value()
+    case _ => fallback
   }
-  def reason(): String = select this {
-    case e is Err: e.reason()
-    else:          ""
+  def reason(): String = this match {
+    case e: Err => e.reason()
+    case _ => ""
   }
-  def describe(): String = select this {
-    case o is Ok:  "Ok(#{o.value()})"
-    case e is Err: "Err(#{e.reason()})"
+  def describe(): String = this match {
+    case o: Ok => "Ok(#{o.value()})"
+    case e: Err => "Err(#{e.reason()})"
   }
 }
 
@@ -84,73 +84,73 @@ enum Expr {
   case Sqrt(operand: Expr)
   case Log(operand: Expr)
 public:
-  def eval(): Result[Double] = select this {
-    case n is Lit:
+  def eval(): Result[Double] = this match {
+    case n: Lit =>
       new Ok(n.value())
-    case a is Add:
+    case a: Add =>
       val l = a.left().eval()
       val r = a.right().eval()
-      select l {
-        case lo is Ok: select r {
-          case ro is Ok: new Ok(lo.value() + ro.value())
-          case re is Err: new Err(re.reason())
+      l match {
+        case lo: Ok => r match {
+          case ro: Ok => new Ok(lo.value() + ro.value())
+          case re: Err => new Err(re.reason())
         }
-        case le is Err: new Err(le.reason())
+        case le: Err => new Err(le.reason())
       }
-    case s is Sub:
+    case s: Sub =>
       val l = s.left().eval()
       val r = s.right().eval()
-      select l {
-        case lo is Ok: select r {
-          case ro is Ok: new Ok(lo.value() - ro.value())
-          case re is Err: new Err(re.reason())
+      l match {
+        case lo: Ok => r match {
+          case ro: Ok => new Ok(lo.value() - ro.value())
+          case re: Err => new Err(re.reason())
         }
-        case le is Err: new Err(le.reason())
+        case le: Err => new Err(le.reason())
       }
-    case m is Mul:
+    case m: Mul =>
       val l = m.left().eval()
       val r = m.right().eval()
-      select l {
-        case lo is Ok: select r {
-          case ro is Ok: new Ok(lo.value() * ro.value())
-          case re is Err: new Err(re.reason())
+      l match {
+        case lo: Ok => r match {
+          case ro: Ok => new Ok(lo.value() * ro.value())
+          case re: Err => new Err(re.reason())
         }
-        case le is Err: new Err(le.reason())
+        case le: Err => new Err(le.reason())
       }
-    case d is Div:
+    case d: Div =>
       val l = d.left().eval()
       val r = d.right().eval()
-      select l {
-        case lo is Ok: select r {
-          case ro is Ok:
+      l match {
+        case lo: Ok => r match {
+          case ro: Ok =>
             if ro.value() == 0.0d { new Err("division by zero") }
             else { new Ok(lo.value() / ro.value()) }
-          case re is Err: new Err(re.reason())
+          case re: Err => new Err(re.reason())
         }
-        case le is Err: new Err(le.reason())
+        case le: Err => new Err(le.reason())
       }
-    case sq is Sqrt:
+    case sq: Sqrt =>
       val inner = sq.operand().eval()
-      select inner {
-        case o is Ok: safeSqrt(o.value())
-        case e is Err: new Err(e.reason())
+      inner match {
+        case o: Ok => safeSqrt(o.value())
+        case e: Err => new Err(e.reason())
       }
-    case lg is Log:
+    case lg: Log =>
       val inner = lg.operand().eval()
-      select inner {
-        case o is Ok: safeLog(o.value())
-        case e is Err: new Err(e.reason())
+      inner match {
+        case o: Ok => safeLog(o.value())
+        case e: Err => new Err(e.reason())
       }
   }
 
-  def show(): String = select this {
-    case n is Lit:  "" + n.value()
-    case a is Add:  "(#{a.left().show()} + #{a.right().show()})"
-    case s is Sub:  "(#{s.left().show()} - #{s.right().show()})"
-    case m is Mul:  "(#{m.left().show()} × #{m.right().show()})"
-    case d is Div:  "(#{d.left().show()} ÷ #{d.right().show()})"
-    case sq is Sqrt: "sqrt(#{sq.operand().show()})"
-    case lg is Log:  "ln(#{lg.operand().show()})"
+  def show(): String = this match {
+    case n: Lit => "" + n.value()
+    case a: Add => "(#{a.left().show()} + #{a.right().show()})"
+    case s: Sub => "(#{s.left().show()} - #{s.right().show()})"
+    case m: Mul => "(#{m.left().show()} × #{m.right().show()})"
+    case d: Div => "(#{d.left().show()} ÷ #{d.right().show()})"
+    case sq: Sqrt => "sqrt(#{sq.operand().show()})"
+    case lg: Log => "ln(#{lg.operand().show()})"
   }
 }
 

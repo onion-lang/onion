@@ -47,14 +47,14 @@ enum CompetitorResult {
   case DidNotFinish(lastControl: Int)
   case DidNotStart
 public:
-  def tag(): String = select this {
-    case f is Finished:      "OK"
-    case d is DidNotFinish:  "DNF"
-    case s is DidNotStart:   "DNS"
+  def tag(): String = this match {
+    case f: Finished => "OK"
+    case d: DidNotFinish => "DNF"
+    case s: DidNotStart => "DNS"
   }
-  def isFinished(): Boolean = select this {
-    case f is Finished: true
-    else:               false
+  def isFinished(): Boolean = this match {
+    case f: Finished => true
+    case _ => false
   }
 }
 
@@ -82,22 +82,22 @@ public:
     ensures result
     = new EntryRecord(2, "Bob", "LakeOK", CourseClass::Novice,
       new DidNotFinish(4)).finishSeconds() == 999999
-  def finishSeconds(): Int = select result() {
-    case f is Finished: f.totalSeconds()
-    else:               999999
+  def finishSeconds(): Int = result() match {
+    case f: Finished => f.totalSeconds()
+    case _ => 999999
   }
-  def controlCount(): Int = select result() {
-    case f is Finished: f.controlsVisited()
-    else:               0
+  def controlCount(): Int = result() match {
+    case f: Finished => f.controlsVisited()
+    case _ => 0
   }
   def shortRow(): String =
     bibNumber().lpad(4) + "  " +
     name().rpad(20) + club().rpad(12) +
     courseClass().shortName().rpad(4) +
     result().tag().rpad(5) +
-    (select result() {
-      case f is Finished: f.totalSeconds().toTimeStr()
-      else:               "  --:--"
+    (result() match {
+      case f: Finished => f.totalSeconds().toTimeStr()
+      case _ => "  --:--"
     })
 }
 
@@ -266,10 +266,10 @@ var okCount:  Int = 0
 var dnfCount: Int = 0
 var dnsCount: Int = 0
 foreach e: EntryRecord in entries {
-  select e.result() {
-    case f is Finished:     okCount  = okCount  + 1
-    case d is DidNotFinish: dnfCount = dnfCount + 1
-    case s is DidNotStart:  dnsCount = dnsCount + 1
+  e.result() match {
+    case f: Finished => okCount  = okCount  + 1
+    case d: DidNotFinish => dnfCount = dnfCount + 1
+    case s: DidNotStart => dnsCount = dnsCount + 1
   }
 }
 IO::println("  Finished : " + okCount)

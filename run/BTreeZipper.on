@@ -6,7 +6,7 @@
 //
 // Exercises: generic ADT enum (BTree[T]); ADT enum (Dir); generic record
 // (Crumb[T]); generic class (Zipper[T]) with mutable state; recursive
-// algorithms (insert, search, height, inorder, show, mapTree); select /
+// algorithms (insert, search, height, inorder, show, mapTree); match /
 // type-pattern matching; closures; nullable types; string interpolation;
 // while loops; foreach over ranges and lists; collection pipelines;
 // do[Option] for safe lookup; extension methods on BTree[Int].
@@ -40,16 +40,16 @@ public:
   static def node[T](v: T, l: BTree[T], r: BTree[T]): BTree[T] =
     new BNode[T](v, l, r)
 
-  static def height[T](t: BTree[T]): Int = select t {
-    case bl is BLeaf: 0
-    case bn is BNode: 1 + max(height(bn.left()), height(bn.right()))
+  static def height[T](t: BTree[T]): Int = t match {
+    case bl: BLeaf => 0
+    case bn: BNode => 1 + max(height(bn.left()), height(bn.right()))
   }
 
   static def max(a: Int, b: Int): Int = if a > b { a } else { b }
 
-  static def countNodes[T](t: BTree[T]): Int = select t {
-    case bl is BLeaf: 0
-    case bn is BNode: 1 + countNodes(bn.left()) + countNodes(bn.right())
+  static def countNodes[T](t: BTree[T]): Int = t match {
+    case bl: BLeaf => 0
+    case bn: BNode => 1 + countNodes(bn.left()) + countNodes(bn.right())
   }
 
   static def inorder[T](t: BTree[T]): List[T] {
@@ -59,9 +59,9 @@ public:
   }
 
   static def inorderRec[T](t: BTree[T], acc: List[T]): void {
-    select t {
-      case bl is BLeaf: { }
-      case bn is BNode: {
+    t match {
+      case bl: BLeaf => { }
+      case bn: BNode => {
         inorderRec(bn.left(), acc)
         acc.add(bn.value())
         inorderRec(bn.right(), acc)
@@ -69,46 +69,46 @@ public:
     }
   }
 
-  static def show[T](t: BTree[T]): String = select t {
-    case bl is BLeaf: "."
-    case bn is BNode: "(#{show(bn.left())} #{bn.value()} #{show(bn.right())})"
+  static def show[T](t: BTree[T]): String = t match {
+    case bl: BLeaf => "."
+    case bn: BNode => "(#{show(bn.left())} #{bn.value()} #{show(bn.right())})"
   }
 
   // BST insert (Int only — no generic Comparable in Onion yet)
-  static def bstInsert(t: BTree[Int], v: Int): BTree[Int] = select t {
-    case bl is BLeaf: new BNode[Int](v, new BLeaf[Int](), new BLeaf[Int]())
-    case bn is BNode: if v < bn.value() {
+  static def bstInsert(t: BTree[Int], v: Int): BTree[Int] = t match {
+    case bl: BLeaf => new BNode[Int](v, new BLeaf[Int](), new BLeaf[Int]())
+    case bn: BNode => if v < bn.value() {
       new BNode[Int](bn.value(), bstInsert(bn.left(), v), bn.right())
     } else {
       new BNode[Int](bn.value(), bn.left(), bstInsert(bn.right(), v))
     }
   }
 
-  static def bstSearch(t: BTree[Int], v: Int): Boolean = select t {
-    case bl is BLeaf: false
-    case bn is BNode: if v == bn.value() { true }
+  static def bstSearch(t: BTree[Int], v: Int): Boolean = t match {
+    case bl: BLeaf => false
+    case bn: BNode => if v == bn.value() { true }
       else if v < bn.value() { bstSearch(bn.left(), v) }
       else { bstSearch(bn.right(), v) }
   }
 
   // bstFind: returns Option::some(v) if found, Option::none() otherwise
-  static def bstFind(t: BTree[Int], v: Int): Option[Int] = select t {
-    case bl is BLeaf: Option::none()
-    case bn is BNode: if v == bn.value() { Option::some(v) }
+  static def bstFind(t: BTree[Int], v: Int): Option[Int] = t match {
+    case bl: BLeaf => Option::none()
+    case bn: BNode => if v == bn.value() { Option::some(v) }
       else if v < bn.value() { bstFind(bn.left(), v) }
       else { bstFind(bn.right(), v) }
   }
 
   // Map every node value through a function (returns a new tree)
-  static def mapTree[A, B](t: BTree[A], f: A -> B): BTree[B] = select t {
-    case bl is BLeaf: new BLeaf[B]()
-    case bn is BNode: new BNode[B](f(bn.value()), mapTree(bn.left(), f), mapTree(bn.right(), f))
+  static def mapTree[A, B](t: BTree[A], f: A -> B): BTree[B] = t match {
+    case bl: BLeaf => new BLeaf[B]()
+    case bn: BNode => new BNode[B](f(bn.value()), mapTree(bn.left(), f), mapTree(bn.right(), f))
   }
 
   // Sum all Int values in a tree
-  static def sum(t: BTree[Int]): Int = select t {
-    case bl is BLeaf: 0
-    case bn is BNode: bn.value() + sum(bn.left()) + sum(bn.right())
+  static def sum(t: BTree[Int]): Int = t match {
+    case bl: BLeaf => 0
+    case bn: BNode => bn.value() + sum(bn.left()) + sum(bn.right())
   }
 }
 
@@ -129,24 +129,24 @@ public:
   def atLeaf(): Boolean  = focus is BLeaf
 
   def goLeft(): Boolean {
-    select focus {
-      case bn is BNode: {
+    focus match {
+      case bn: BNode => {
         crumbs.add(new Crumb[T](new GoLeft(), bn.value(), bn.right()))
         focus = bn.left()
         return true
       }
-      else: return false
+      case _ => return false
     }
   }
 
   def goRight(): Boolean {
-    select focus {
-      case bn is BNode: {
+    focus match {
+      case bn: BNode => {
         crumbs.add(new Crumb[T](new GoRight(), bn.value(), bn.left()))
         focus = bn.right()
         return true
       }
-      else: return false
+      case _ => return false
     }
   }
 
@@ -154,9 +154,9 @@ public:
     if crumbs.size == 0 { return false }
     val c: Crumb[T] = crumbs[crumbs.size - 1]
     crumbs.remove(crumbs.size - 1)
-    select c.dir() {
-      case d is GoLeft:  focus = new BNode[T](c.value(), focus, c.sibling())
-      case d is GoRight: focus = new BNode[T](c.value(), c.sibling(), focus)
+    c.dir() match {
+      case d: GoLeft => focus = new BNode[T](c.value(), focus, c.sibling())
+      case d: GoRight => focus = new BNode[T](c.value(), c.sibling(), focus)
     }
     return true
   }
@@ -164,27 +164,27 @@ public:
   def gotoRoot(): void { while crumbs.size > 0 { goUp() } }
 
   def modifyValue(v: T): void {
-    select focus {
-      case bn is BNode: focus = new BNode[T](v, bn.left(), bn.right())
-      else: { }
+    focus match {
+      case bn: BNode => focus = new BNode[T](v, bn.left(), bn.right())
+      case _ => { }
     }
   }
 
   def replaceSubtree(t: BTree[T]): void { focus = t }
 
   def insertLeftChild(v: T): void {
-    select focus {
-      case bn is BNode:
+    focus match {
+      case bn: BNode =>
         focus = new BNode[T](bn.value(), new BNode[T](v, new BLeaf[T](), bn.left()), bn.right())
-      else: { }
+      case _ => { }
     }
   }
 
   def insertRightChild(v: T): void {
-    select focus {
-      case bn is BNode:
+    focus match {
+      case bn: BNode =>
         focus = new BNode[T](bn.value(), bn.left(), new BNode[T](v, bn.right(), new BLeaf[T]()))
-      else: { }
+      case _ => { }
     }
   }
 
@@ -203,9 +203,9 @@ public:
 
 def bstNavigateTo(z: Zipper[Int], v: Int): Boolean {
   while true {
-    select z.focus() {
-      case bl is BLeaf: return false
-      case bn is BNode: {
+    z.focus() match {
+      case bl: BLeaf => return false
+      case bn: BNode => {
         if v == bn.value() { return true }
         else if v < bn.value() { if !z.goLeft() { return false } }
         else { if !z.goRight() { return false } }

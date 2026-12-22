@@ -9,7 +9,7 @@ import { regression.ShellSuite }
  * null-safety error (E0070, NULLABLE_MEMBER_ACCESS) that every other
  * dereference-like/assignability use of a nullable value (member access,
  * indexing, operators, conditions, array size, throw, try-with-resources,
- * range bounds, select scrutinee) already reports.
+ * range bounds, match scrutinee) already reports.
  *
  * `processAssignable`'s terminal compatibility check delegates to
  * `TypeRelations.isAssignableWithBoxing` (non-generic `expected`) or

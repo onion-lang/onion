@@ -51,14 +51,14 @@ val filter: String -> Boolean = (line: String) -> {
   return line.startsWith("ERROR");
 }
 
-// selectによるパターンマッチング
+// matchによるパターンマッチング
 val value = 3
-select value {
-  case 0, 1, 2:
+value match {
+  case 0 | 1 | 2 =>
     println("Low")
-  case 3, 4, 5:
+  case 3 | 4 | 5 =>
     println("Medium")
-  else:
+  case _ =>
     println("High")
 }
 
@@ -92,7 +92,7 @@ val display: String = name ?: "unknown"  // デフォルト値のためのエル
 - [基本構文](guide/basic-syntax.md) - 変数、演算子、式
 - [変数と型](guide/variables-and-types.md) - 型システムとキャスト
 - [Null安全](guide/null-safety.md) - nullable型とスマートキャスト
-- [制御フロー](guide/control-flow.md) - if、ループ、select、例外処理
+- [制御フロー](guide/control-flow.md) - if、ループ、match、例外処理
 - [関数](guide/functions.md) - 関数定義とラムダ
 - [ラムダ式](guide/lambda-expressions.md) - クロージャと末尾ラムダ
 - [クラスとオブジェクト](guide/classes-and-objects.md) - オブジェクト指向

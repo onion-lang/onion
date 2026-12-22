@@ -21,9 +21,9 @@ import { regression.ShellSuite }
  */
 class NestedZeroFieldGenericArgumentSpec extends ShellSuite {
   val tree: String = """enum Tree[T] { case Leaf; case Node(v: T, l: Tree[T], r: Tree[T]) }
-""" + """def sumTree(t: Tree[Int]): Int = select t {
-""" + """  case n is Node[Int]: n.v() + sumTree(n.l()) + sumTree(n.r())
-""" + """  case l is Leaf[Int]: 0
+""" + """def sumTree(t: Tree[Int]): Int = t match {
+""" + """  case n: Node[Int] => n.v() + sumTree(n.l()) + sumTree(n.r())
+""" + """  case l: Leaf[Int] => 0
 """ + """}
 """
 

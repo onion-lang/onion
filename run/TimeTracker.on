@@ -10,7 +10,7 @@
 //   null safety / Elvis / nullable maps
 //   while loop / recursion
 //   try/catch
-//   select / type pattern matching
+//   match / type pattern matching
 
 import {
   java.util.*
@@ -36,15 +36,15 @@ enum Priority {
   case Medium
   case Low
 public:
-  def label(): String = select this {
-    case h is High:   "[HIGH]"
-    case m is Medium: "[MED] "
-    case l is Low:    "[LOW] "
+  def label(): String = this match {
+    case h: High => "[HIGH]"
+    case m: Medium => "[MED] "
+    case l: Low => "[LOW] "
   }
-  def weight(): Int = select this {
-    case h is High:   3
-    case m is Medium: 2
-    case l is Low:    1
+  def weight(): Int = this match {
+    case h: High => 3
+    case m: Medium => 2
+    case l: Low => 1
   }
 }
 
@@ -242,15 +242,15 @@ foreach a: String in assignments.take(6) {
 }
 IO::println("  ... (" + assignments.size + " assignments total)")
 
-// ── String interpolation & select ────────────────────────────────────────────
+// ── String interpolation & match ────────────────────────────────────────────
 IO::println("")
 IO::println("── Session quality check ─────────────────────────────")
 foreach s: ProjectSummary in summaries {
-  val quality: String = select s.avgMinutes() {
-    case n when n >= 100: "deep work"
-    case n when n >= 60:  "focused"
-    case n when n >= 30:  "short burst"
-    else:                 "micro-session"
+  val quality: String = s.avgMinutes() match {
+    case n if n >= 100 => "deep work"
+    case n if n >= 60 => "focused"
+    case n if n >= 30 => "short burst"
+    case _ => "micro-session"
   }
   IO::println("  #{s.project()} → #{s.entryCount()} sessions, avg #{s.avgMinutes()}m (#{quality})")
 }

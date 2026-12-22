@@ -2,7 +2,7 @@
 // Features exercised:
 //   try-with-resources (multiple closeable resources, closed in reverse order)
 //   record with from re"..." parser; ADT case-enum; plain enum with value methods
-//   extension methods on Int/String; @TailRecursive; select (value + type patterns)
+//   extension methods on Int/String; @TailRecursive; match (value + type patterns)
 //   collection pipelines (groupBy/sortedBy/fold/filter/map)
 //   foreach over map entries; string interpolation; nullable / null-safety
 
@@ -23,17 +23,17 @@ record ComponentStat(component: String, count: Int, errors: Int, avgMs: Int)
 enum LogLevel {
   DEBUG, INFO, WARN, ERROR
 public:
-  def severity(): Int = select this {
-    case LogLevel::DEBUG: 0
-    case LogLevel::INFO:  1
-    case LogLevel::WARN:  2
-    case LogLevel::ERROR: 3
+  def severity(): Int = this match {
+    case LogLevel::DEBUG => 0
+    case LogLevel::INFO => 1
+    case LogLevel::WARN => 2
+    case LogLevel::ERROR => 3
   }
-  def badge(): String = select this {
-    case LogLevel::DEBUG: "DBG"
-    case LogLevel::INFO:  "INF"
-    case LogLevel::WARN:  "WRN"
-    case LogLevel::ERROR: "ERR"
+  def badge(): String = this match {
+    case LogLevel::DEBUG => "DBG"
+    case LogLevel::INFO => "INF"
+    case LogLevel::WARN => "WRN"
+    case LogLevel::ERROR => "ERR"
   }
 }
 
@@ -44,15 +44,15 @@ enum BatchResult {
   case BatchWarn(processed: Int, issues: Int)
   case BatchFailed(reason: String)
 public:
-  def isOk(): Boolean = select this {
-    case ok is BatchOk:   true
-    case bw is BatchWarn: true
-    else: false
+  def isOk(): Boolean = this match {
+    case ok: BatchOk => true
+    case bw: BatchWarn => true
+    case _ => false
   }
-  def describe(): String = select this {
-    case ok is BatchOk:    "OK:   #{ok.processed()} processed, #{ok.skipped()} skipped"
-    case bw is BatchWarn:  "WARN: #{bw.processed()} processed, #{bw.issues()} issue(s)"
-    case bf is BatchFailed: "FAIL: #{bf.reason()}"
+  def describe(): String = this match {
+    case ok: BatchOk => "OK:   #{ok.processed()} processed, #{ok.skipped()} skipped"
+    case bw: BatchWarn => "WARN: #{bw.processed()} processed, #{bw.issues()} issue(s)"
+    case bf: BatchFailed => "FAIL: #{bf.reason()}"
   }
 }
 
@@ -159,11 +159,11 @@ extension String {
 // ─── Helpers ─────────────────────────────────────────────────────────────────
 
 def levelOf(entry: LogEntry): LogLevel {
-  select entry.level() {
-    case "DEBUG": return LogLevel::DEBUG
-    case "WARN":  return LogLevel::WARN
-    case "ERROR": return LogLevel::ERROR
-    else:         return LogLevel::INFO
+  entry.level() match {
+    case "DEBUG" => return LogLevel::DEBUG
+    case "WARN" => return LogLevel::WARN
+    case "ERROR" => return LogLevel::ERROR
+    case _ => return LogLevel::INFO
   }
 }
 
@@ -357,11 +357,11 @@ foreach lvl: String in levels {
 foreach lvl: String in levels {
   val g = byLevel.get(lvl)
   val cnt: Int = if g != null { (g as List[LogEntry]).size } else { 0 }
-  val lv: LogLevel = select lvl {
-    case "DEBUG": LogLevel::DEBUG
-    case "WARN":  LogLevel::WARN
-    case "ERROR": LogLevel::ERROR
-    else:         LogLevel::INFO
+  val lv: LogLevel = lvl match {
+    case "DEBUG" => LogLevel::DEBUG
+    case "WARN" => LogLevel::WARN
+    case "ERROR" => LogLevel::ERROR
+    case _ => LogLevel::INFO
   }
   IO::println("  " + lv.badge() + "  " + cnt.barOf(maxCnt, 20) + "  " + cnt)
 }

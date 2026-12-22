@@ -30,71 +30,71 @@ extension String {
 
 // ── Note helpers ──────────────────────────────────────────────────────────────
 
-static def semitoneOf(n: Note): Int = select n {
-  case Note::C:       0
-  case Note::CSharp:  1
-  case Note::D:       2
-  case Note::DSharp:  3
-  case Note::E:       4
-  case Note::F:       5
-  case Note::FSharp:  6
-  case Note::G:       7
-  case Note::GSharp:  8
-  case Note::A:       9
-  case Note::ASharp: 10
-  case Note::B:      11
-  else:              -1
+static def semitoneOf(n: Note): Int = n match {
+  case Note::C => 0
+  case Note::CSharp => 1
+  case Note::D => 2
+  case Note::DSharp => 3
+  case Note::E => 4
+  case Note::F => 5
+  case Note::FSharp => 6
+  case Note::G => 7
+  case Note::GSharp => 8
+  case Note::A => 9
+  case Note::ASharp => 10
+  case Note::B => 11
+  case _ => -1
 }
 
-static def noteAt(semitone: Int): Note = select semitone.semitoneWrap() {
-  case 0:  Note::C
-  case 1:  Note::CSharp
-  case 2:  Note::D
-  case 3:  Note::DSharp
-  case 4:  Note::E
-  case 5:  Note::F
-  case 6:  Note::FSharp
-  case 7:  Note::G
-  case 8:  Note::GSharp
-  case 9:  Note::A
-  case 10: Note::ASharp
-  else:    Note::B
+static def noteAt(semitone: Int): Note = semitone.semitoneWrap() match {
+  case 0 => Note::C
+  case 1 => Note::CSharp
+  case 2 => Note::D
+  case 3 => Note::DSharp
+  case 4 => Note::E
+  case 5 => Note::F
+  case 6 => Note::FSharp
+  case 7 => Note::G
+  case 8 => Note::GSharp
+  case 9 => Note::A
+  case 10 => Note::ASharp
+  case _ => Note::B
 }
 
-static def noteName(n: Note): String = select n {
-  case Note::C:       "C"
-  case Note::CSharp:  "C#"
-  case Note::D:       "D"
-  case Note::DSharp:  "D#"
-  case Note::E:       "E"
-  case Note::F:       "F"
-  case Note::FSharp:  "F#"
-  case Note::G:       "G"
-  case Note::GSharp:  "G#"
-  case Note::A:       "A"
-  case Note::ASharp:  "A#"
-  case Note::B:       "B"
-  else:               "?"
+static def noteName(n: Note): String = n match {
+  case Note::C => "C"
+  case Note::CSharp => "C#"
+  case Note::D => "D"
+  case Note::DSharp => "D#"
+  case Note::E => "E"
+  case Note::F => "F"
+  case Note::FSharp => "F#"
+  case Note::G => "G"
+  case Note::GSharp => "G#"
+  case Note::A => "A"
+  case Note::ASharp => "A#"
+  case Note::B => "B"
+  case _ => "?"
 }
 
-static def qualityName(q: ChordQuality): String = select q {
-  case ChordQuality::MajorQ:      ""
-  case ChordQuality::MinorQ:      "m"
-  case ChordQuality::DiminishedQ: "dim"
-  case ChordQuality::AugmentedQ:  "aug"
-  case ChordQuality::Dom7:        "7"
-  case ChordQuality::Maj7:        "maj7"
-  case ChordQuality::Min7:        "m7"
-  else:                           "?"
+static def qualityName(q: ChordQuality): String = q match {
+  case ChordQuality::MajorQ => ""
+  case ChordQuality::MinorQ => "m"
+  case ChordQuality::DiminishedQ => "dim"
+  case ChordQuality::AugmentedQ => "aug"
+  case ChordQuality::Dom7 => "7"
+  case ChordQuality::Maj7 => "maj7"
+  case ChordQuality::Min7 => "m7"
+  case _ => "?"
 }
 
-static def scaleTypeName(st: ScaleType): String = select st {
-  case ScaleType::Major:         "Major"
-  case ScaleType::NaturalMinor:  "Natural Minor"
-  case ScaleType::HarmonicMinor: "Harmonic Minor"
-  case ScaleType::Pentatonic:    "Pentatonic"
-  case ScaleType::Blues:         "Blues"
-  else:                          "Unknown"
+static def scaleTypeName(st: ScaleType): String = st match {
+  case ScaleType::Major => "Major"
+  case ScaleType::NaturalMinor => "Natural Minor"
+  case ScaleType::HarmonicMinor => "Harmonic Minor"
+  case ScaleType::Pentatonic => "Pentatonic"
+  case ScaleType::Blues => "Blues"
+  case _ => "Unknown"
 }
 
 static def chordName(c: Chord): String = noteName(c.root()) + qualityName(c.quality())
@@ -102,12 +102,12 @@ static def chordName(c: Chord): String = noteName(c.root()) + qualityName(c.qual
 // ── Scale building ─────────────────────────────────────────────────────────────
 
 static def scaleIntervalList(st: ScaleType): List[Int] {
-  return select st {
-  case ScaleType::Major:         [2, 2, 1, 2, 2, 2, 1]
-  case ScaleType::NaturalMinor:  [2, 1, 2, 2, 1, 2, 2]
-  case ScaleType::HarmonicMinor: [2, 1, 2, 2, 1, 3, 1]
-  case ScaleType::Pentatonic:    [2, 2, 3, 2, 3]
-  else:                          [3, 2, 1, 1, 3, 2]
+  return st match {
+  case ScaleType::Major => [2, 2, 1, 2, 2, 2, 1]
+  case ScaleType::NaturalMinor => [2, 1, 2, 2, 1, 2, 2]
+  case ScaleType::HarmonicMinor => [2, 1, 2, 2, 1, 3, 1]
+  case ScaleType::Pentatonic => [2, 2, 3, 2, 3]
+  case _ => [3, 2, 1, 1, 3, 2]
   }
 }
 
@@ -126,14 +126,14 @@ static def buildScale(root: Note, st: ScaleType): List[Note] {
 // ── Chord building ─────────────────────────────────────────────────────────────
 
 static def chordIntervalList(q: ChordQuality): List[Int] {
-  return select q {
-  case ChordQuality::MajorQ:      [0, 4, 7]
-  case ChordQuality::MinorQ:      [0, 3, 7]
-  case ChordQuality::DiminishedQ: [0, 3, 6]
-  case ChordQuality::AugmentedQ:  [0, 4, 8]
-  case ChordQuality::Dom7:        [0, 4, 7, 10]
-  case ChordQuality::Maj7:        [0, 4, 7, 11]
-  else:                           [0, 3, 7, 10]
+  return q match {
+  case ChordQuality::MajorQ => [0, 4, 7]
+  case ChordQuality::MinorQ => [0, 3, 7]
+  case ChordQuality::DiminishedQ => [0, 3, 6]
+  case ChordQuality::AugmentedQ => [0, 4, 8]
+  case ChordQuality::Dom7 => [0, 4, 7, 10]
+  case ChordQuality::Maj7 => [0, 4, 7, 11]
+  case _ => [0, 3, 7, 10]
   }
 }
 
@@ -148,20 +148,20 @@ static def buildChordNotes(c: Chord): List[Note] {
 static def intervalBetween(from: Note, to: Note): Int =
   (semitoneOf(to) - semitoneOf(from) + 12) % 12
 
-static def intervalName(semitones: Int): String = select semitones {
-  case 0:  "Unison"
-  case 1:  "Min 2nd"
-  case 2:  "Maj 2nd"
-  case 3:  "Min 3rd"
-  case 4:  "Maj 3rd"
-  case 5:  "Perf 4th"
-  case 6:  "Tritone"
-  case 7:  "Perf 5th"
-  case 8:  "Min 6th"
-  case 9:  "Maj 6th"
-  case 10: "Min 7th"
-  case 11: "Maj 7th"
-  else:    "?"
+static def intervalName(semitones: Int): String = semitones match {
+  case 0 => "Unison"
+  case 1 => "Min 2nd"
+  case 2 => "Maj 2nd"
+  case 3 => "Min 3rd"
+  case 4 => "Maj 3rd"
+  case 5 => "Perf 4th"
+  case 6 => "Tritone"
+  case 7 => "Perf 5th"
+  case 8 => "Min 6th"
+  case 9 => "Maj 6th"
+  case 10 => "Min 7th"
+  case 11 => "Maj 7th"
+  case _ => "?"
 }
 
 // ── Diatonic progression ───────────────────────────────────────────────────────

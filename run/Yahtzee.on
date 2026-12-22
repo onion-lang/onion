@@ -4,7 +4,7 @@
 // Exercises: homogeneous enum (Category, DieKind), records with examples,
 // extension methods on Int, class with mutable state, collection pipelines
 // (groupBy/sortedBy/filter/map/fold/find/partition/count/any/distinct/reduce),
-// select on enum values, nullable types, string interpolation, foreach over
+// match on enum values, nullable types, string interpolation, foreach over
 // ranges and lists, while loops, closures, recursion, try/catch.
 
 import {
@@ -143,20 +143,20 @@ public:
     return best
   }
 
-  def score(cat: Category): Int = select cat {
-    case Category::Ones:   sumOfFace(1)
-    case Category::Twos:   sumOfFace(2)
-    case Category::Threes: sumOfFace(3)
-    case Category::Fours:  sumOfFace(4)
-    case Category::Fives:  sumOfFace(5)
-    case Category::Sixes:  sumOfFace(6)
-    case Category::ThreeOfAKind: if maxCount() >= 3 { sumFaces() } else { 0 }
-    case Category::FourOfAKind:  if maxCount() >= 4 { sumFaces() } else { 0 }
-    case Category::FullHouse:    if isFullHouse() { 25 } else { 0 }
-    case Category::SmallStraight:  if hasSmallStraight() { 30 } else { 0 }
-    case Category::LargeStraight:  if hasLargeStraight() { 40 } else { 0 }
-    case Category::YahtzeeCategory: if maxCount() == 5 { 50 } else { 0 }
-    case Category::Chance: sumFaces()
+  def score(cat: Category): Int = cat match {
+    case Category::Ones => sumOfFace(1)
+    case Category::Twos => sumOfFace(2)
+    case Category::Threes => sumOfFace(3)
+    case Category::Fours => sumOfFace(4)
+    case Category::Fives => sumOfFace(5)
+    case Category::Sixes => sumOfFace(6)
+    case Category::ThreeOfAKind => if maxCount() >= 3 { sumFaces() } else { 0 }
+    case Category::FourOfAKind => if maxCount() >= 4 { sumFaces() } else { 0 }
+    case Category::FullHouse => if isFullHouse() { 25 } else { 0 }
+    case Category::SmallStraight => if hasSmallStraight() { 30 } else { 0 }
+    case Category::LargeStraight => if hasLargeStraight() { 40 } else { 0 }
+    case Category::YahtzeeCategory => if maxCount() == 5 { 50 } else { 0 }
+    case Category::Chance => sumFaces()
   }
 
   def sumOfFace(face: Int): Int {

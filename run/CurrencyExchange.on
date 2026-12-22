@@ -2,7 +2,7 @@
 // multi-hop conversion chains, and arbitrage detection.
 // Exercises: records with body methods, data-carrying enums, ADT enums,
 // classes, interfaces, generics, collection pipelines (map/filter/fold/
-// groupBy/sortedBy/distinct/find/partition/zip), select/pattern matching,
+// groupBy/sortedBy/distinct/find/partition/zip), match/pattern matching,
 // nullable types, closures, string interpolation, try/catch, recursion,
 // while, foreach.
 
@@ -25,10 +25,10 @@ enum ConversionStep {
   case Chained(from: String, via: String, to: String, rate: Double)
   case Unavailable(from: String, to: String)
 public:
-  def describe(): String = select this {
-    case s is Direct:     "#{s.from()} → #{s.to()} @ #{fmt(s.rate())}"
-    case s is Chained:    "#{s.from()} → #{s.via()} → #{s.to()} @ #{fmt(s.rate())}"
-    case s is Unavailable: "#{s.from()} → #{s.to()}: no path"
+  def describe(): String = this match {
+    case s: Direct => "#{s.from()} → #{s.to()} @ #{fmt(s.rate())}"
+    case s: Chained => "#{s.from()} → #{s.via()} → #{s.to()} @ #{fmt(s.rate())}"
+    case s: Unavailable => "#{s.from()} → #{s.to()}: no path"
   }
 }
 
@@ -51,10 +51,10 @@ record Currency(
 ) {
 public:
   def label(): String = "#{code()} (#{name()})"
-  def isHighRisk(): Boolean = select risk() {
-    case RiskTier::High:       true
-    case RiskTier::Restricted: true
-    else:                      false
+  def isHighRisk(): Boolean = risk() match {
+    case RiskTier::High => true
+    case RiskTier::Restricted => true
+    case _ => false
   }
 }
 
@@ -248,11 +248,11 @@ val graph: ExchangeGraph = new ExchangeGraph(ccys, rawRates)
 
 IO::println("=== Currency Catalogue ===")
 foreach c: Currency in ccys {
-  val risk: String = select c.risk() {
-    case RiskTier::Low:        "●"
-    case RiskTier::Medium:     "◑"
-    case RiskTier::High:       "○"
-    case RiskTier::Restricted: "✕"
+  val risk: String = c.risk() match {
+    case RiskTier::Low => "●"
+    case RiskTier::Medium => "◑"
+    case RiskTier::High => "○"
+    case RiskTier::Restricted => "✕"
   }
   IO::println("  #{risk} #{c.label().padRight(32)} #{c.region().label()}")
 }

@@ -12,14 +12,14 @@ enum QuestionKind {
   case MultiChoice(options: List[String])
   case YesNo
 public:
-  def label(): String = select this {
-    case s is Scale:       "Scale #{s.lo()}–#{s.hi()}"
-    case m is MultiChoice: "Choice (#{m.options().size} options)"
-    case y is YesNo:       "Yes/No"
+  def label(): String = this match {
+    case s: Scale => "Scale #{s.lo()}–#{s.hi()}"
+    case m: MultiChoice => "Choice (#{m.options().size} options)"
+    case y: YesNo => "Yes/No"
   }
-  def maxScore(): Int = select this {
-    case s is Scale: s.hi()
-    case _: 1
+  def maxScore(): Int = this match {
+    case s: Scale => s.hi()
+    case _ => 1
   }
 }
 
@@ -284,13 +284,13 @@ IO::println("")
 IO::println("── Question kind details ──")
 foreach q: Object in feedback.getQuestions() {
   val question = q as Question
-  select question.kind() {
-    case m is MultiChoice:
+  question.kind() match {
+    case m: MultiChoice =>
       val opts = m.options()
       IO::println("Q#{question.id()} options: " + opts.toString())
-    case s is Scale:
+    case s: Scale =>
       IO::println("Q#{question.id()} range: #{s.lo()}–#{s.hi()} (max #{s.hi()})")
-    case _:
+    case _ =>
       IO::println("Q#{question.id()} is Yes/No")
   }
 }

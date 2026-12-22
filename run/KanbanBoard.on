@@ -1,7 +1,7 @@
 // KanbanBoard.on — a Kanban-style work-item tracker
 // Exercises: records with methods (named partial copy), data-carrying enums,
 // ADT case-enum, extension Int/String, collection pipelines (filter/map/fold/
-// groupBy/sortedBy/partition/find/any), foreach (k,v) on Map, select/pattern
+// groupBy/sortedBy/partition/find/any), foreach (k,v) on Map, match/pattern
 // matching, nullable, closures, string interpolation, @TailRecursive,
 // while loop, foreach over list and ranges.
 
@@ -15,12 +15,12 @@ enum Priority(weight: Int, symbol: String) {
   Medium(2, "!  "),
   Low(1, "   ")
 public:
-  def label(): String = select this {
-    case Priority::Critical: "CRITICAL"
-    case Priority::High:     "HIGH"
-    case Priority::Medium:   "MEDIUM"
-    case Priority::Low:      "LOW"
-    else:                    "?"
+  def label(): String = this match {
+    case Priority::Critical => "CRITICAL"
+    case Priority::High => "HIGH"
+    case Priority::Medium => "MEDIUM"
+    case Priority::Low => "LOW"
+    case _ => "?"
   }
 }
 
@@ -29,18 +29,18 @@ public:
 enum Column {
   Backlog, Todo, InProgress, Review, Done
 public:
-  def label(): String = select this {
-    case Column::Backlog:    "Backlog"
-    case Column::Todo:       "To Do"
-    case Column::InProgress: "In Progress"
-    case Column::Review:     "Review"
-    case Column::Done:       "Done"
-    else:                    "?"
+  def label(): String = this match {
+    case Column::Backlog => "Backlog"
+    case Column::Todo => "To Do"
+    case Column::InProgress => "In Progress"
+    case Column::Review => "Review"
+    case Column::Done => "Done"
+    case _ => "?"
   }
-  def wipLimit(): Int = select this {
-    case Column::InProgress: 3
-    case Column::Review:     2
-    else:                    99
+  def wipLimit(): Int = this match {
+    case Column::InProgress => 3
+    case Column::Review => 2
+    case _ => 99
   }
 }
 
@@ -52,15 +52,15 @@ enum Blocker {
   case Technical(detail: String)
   case None
 public:
-  def label(): String = select this {
-    case b is WaitingOn: "waiting on: #{b.dependency()}"
-    case b is NeedsInfo: "needs info from: #{b.from()}"
-    case b is Technical: "tech: #{b.detail()}"
-    case b is None:      ""
+  def label(): String = this match {
+    case b: WaitingOn => "waiting on: #{b.dependency()}"
+    case b: NeedsInfo => "needs info from: #{b.from()}"
+    case b: Technical => "tech: #{b.detail()}"
+    case b: None => ""
   }
-  def isBlocked(): Boolean = select this {
-    case b is None: false
-    else:           true
+  def isBlocked(): Boolean = this match {
+    case b: None => false
+    case _ => true
   }
 }
 

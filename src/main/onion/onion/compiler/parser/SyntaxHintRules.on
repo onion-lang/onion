@@ -52,7 +52,7 @@ final class SyntaxHintRules {
   static val PythonStyleFromImport: Pattern = re"^\s*from\s+([A-Za-z_][\w.]*)\s+import\s+(.+?)\s*;?\s*$"
   static val DataClassDeclaration: Pattern = re"^\s*data\s+class\s+([A-Za-z_]\w*)\s*\(([^)]*)\)"
   // A Scala-style `case class Point(x: Int, y: Int)` declaration -- unlike `data`
-  // above, `case` IS an Onion reserved word (used by `select` patterns), so this
+  // above, `case` IS an Onion reserved word (used by `match` patterns), so this
   // fails immediately at the `case` token itself rather than parsing as a bare
   // identifier followed by a stray `class`.
   static val CaseClassDeclaration: Pattern = re"^\s*case\s+class\s+([A-Za-z_]\w*)\s*\(([^)]*)\)"
@@ -117,7 +117,6 @@ final class SyntaxHintRules {
   // `final override ...` (all lowercase keywords), only for the Java mistake of a
   // `final`-qualified local variable, which Onion has no grammar production for at all.
   static val JavaStyleFinalLocalDeclaration: Pattern = re"^\s*final\s+([A-Z][A-Za-z0-9_]*(?:\[[^\]]*\])?\??)\s+([A-Za-z_]\w*)\s*(?:=|;|$)"
-  static val JavaStyleTypeCase: Pattern = re"^\s*case\s+[a-z_]\w*\s*:\s*[A-Z][\w.\[\]]*\??\s*:"
   static val JavaStyleGenericAngleBrackets: Pattern = re"\b([A-Z][A-Za-z0-9_]*)<([A-Za-z_][\w\s,\[\]?]*)>"
   // A Java-style generic constructor call, e.g. `new ArrayList<String>()` or the
   // empty-diamond `new ArrayList<>()`. Unlike JavaStyleGenericAngleBrackets above
@@ -202,24 +201,24 @@ final class SyntaxHintRules {
     "false", "final", "finally", "Float", "for", "foreach", "forward", "goto", "if",
     "import", "instance", "interface", "internal", "Int", "is", "Long", "module", "new",
     "null", "or", "override", "private", "protected", "public", "record", "return",
-    "select", "self", "Short", "static", "super", "sealed", "synchronized", "this", "throw",
+    "self", "Short", "static", "super", "sealed", "synchronized", "this", "throw",
     "throws", "trait", "true", "try", "type", "Unit", "val", "var", "void", "volatile",
-    "when", "while", "yield"
+    "while", "yield"
   ])
   // `yield expr` past the start of its line (`def f(): Int { yield 1 }`,
   // `{ x -> yield x }`), which ControlFlowSyntaxHints' line-anchored rule misses.
   // `context` starts at `yield`. A line end, or a following `=`, `:`, `->`, `{`, `.`,
   // closing token or infix operator (`val r = yield`, `val yield = 1`,
-  // `{ yield -> yield * 2 }`, `1 + yield + 2`, `if yield {`) means `yield` was meant
+  // `{ yield -> yield * 2 }`, `1 + yield + 2`, `if yield {`, `yield match {`) means `yield` was meant
   // as a name, which the reserved-word hint below covers; `yield -1` (no space after
   // `-`) is still an expression. So is a following keyword unless it can start an
-  // expression (`yield as String`, `class yield extends`, `case yield when`), and so is
+  // expression (`yield as String`, `class yield extends`, `case yield if`), and so is
   // a `yield` that a declaration names (`class yield Foo`, `class B[yield ...]`).
-  static val YieldExpression: Pattern = re"\Ayield[ \t]+(?!->|-\s|!=)[^\s=:)\],;{}.+*/%<>&|?^]"
+  static val YieldExpression: Pattern = re"\Ayield[ \t]+(?!->|-\s|!=|match\s*\{)[^\s=:)\],;{}.+*/%<>&|?^]"
   static val WordAfterYield: Pattern = re"\Ayield[ \t]+([A-Za-z_]\w*)"
   static val ExpressionKeywords: HashSet[String] = new HashSet[String]([
     "Boolean", "Byte", "Char", "do", "Double", "false", "Float", "if", "Int", "Long", "new",
-    "null", "select", "self", "Short", "super", "this", "true", "try"
+    "null", "self", "Short", "super", "this", "true", "try"
   ])
   static val DeclarationBeforeYield: Pattern = re"(?:\b(?:class|interface|record|enum|trait|case|def|val|var|foreach)|\w\[)\s*\z"
   // A Python/Rust-style receiver parameter, `def greet(self)` or `def greet(self, n: Int)`.
@@ -236,7 +235,8 @@ final class SyntaxHintRules {
   // where only end-of-statement is expected. Requires the `(` right after `!` so a
   // real (if unusual) `foo ! bar` typo -- not a macro call -- doesn't misfire.
   static val RustStyleMacroCall: Pattern = re"^\s*([A-Za-z_]\w*)!\s*\("
-  static val BareAdjacentTokens: Pattern = re"^\s*([A-Za-z_]\w*)\s+\S"
+  // `value match { ... }` is not a call without parentheses.
+  static val BareAdjacentTokens: Pattern = re"^\s*([A-Za-z_]\w*)\s+(?!match\s*\{)\S"
   // `context` starts exactly at the found token, so a lone `?` found immediately
   // followed by a second `?` is the two-token spelling of `??` -- distinguish it
   // from the unrelated `cond ? a : b` ternary mistake below, which also matches
@@ -403,7 +403,6 @@ public:
       val annotated = find(JavaStyleAnnotatedMethod, context)
       if annotated != null { return ["error.parsing.hint.java_style_annotated_method", annotated.group(1)] }
     }
-    if found == ":" && has(JavaStyleTypeCase, sourceLine) { return ["error.parsing.hint.case_type_colon"] }
     if found == "<" {
       val generic = find(JavaStyleGenericAngleBrackets, sourceLine)
       if generic != null { return ["error.parsing.hint.java_style_generics", generic.group(1), generic.group(2).trim()] }
@@ -445,7 +444,7 @@ public:
       return ["error.parsing.hint.old_for_in"]
     }
     // Keep this family before declarations and the generic missing-block fallback.
-    val controlFlowHint = ControlFlowHintRules::classify(found, sourceLine)
+    val controlFlowHint = ControlFlowHintRules::classify(found, expected, sourceLine)
     if controlFlowHint != null { return controlFlowHint }
     if has(LeadingLetDeclaration, sourceLine) { return ["error.parsing.hint.js_style_let"] }
     if has(LeadingAutoDeclaration, sourceLine) { return ["error.parsing.hint.cpp_style_auto"] }
@@ -606,11 +605,10 @@ public:
     if found == "else" { return ["error.parsing.hint.dangling_else"] }
     // The parentheses rule below recognizes only the current `->` arrow.
     if found == "{" && has(OldArrowTrailingLambdaHead, context) { return ["error.parsing.hint.old_trailing_arrow"] }
-    // A standalone (non-trailing) lambda with the old `=>` arrow: `found` lands on
-    // the `=` and `context` (which starts exactly there) sees the rest, `=> ...`.
+    // A standalone (non-trailing) lambda with the old `=>` arrow: `found` is that arrow.
     // A map/array literal's Ruby-style `key => value` mistake hits the same token,
     // but the parser still wants `:` there, so let that reading win instead.
-    if found == "=" && context.startsWith("=>") && !expected.contains("\":\"") {
+    if found == "=>" && !expected.contains("\":\"") {
       return ["error.parsing.hint.old_lambda_arrow"]
     }
     if found == "{" {
@@ -1168,7 +1166,7 @@ private:
 
   // #2789's rule: `text` (the masked statement before the offending `(`) ends inside a
   // declaration header when, scanning from the nearest declaration keyword, no body starts at
-  // bracket depth 0: `=` (not `==`/`!=`/`<=`/`>=`/`=>`), `{`, `->`, or `:` after `case`.
+  // bracket depth 0: `=` (not `==`/`!=`/`<=`/`>=`/`=>`), `{`, `->`, or `=>` after `case`.
   // Brackets in type parameters, default arguments and function types sit at depth 1 or more,
   // so `def f[T extends Comparable[T]](a: T)(`, `def f(a: Int = g(1))(` and
   // `def apply(f: (Int) -> Int)(` are headers, while `def g(): Int = mk()(` is a body. A
@@ -1199,7 +1197,7 @@ private:
           return false
         }
         if c == '-' && following == '>' { return false }
-        if c == ':' && isCase && following != ':' && prev != ':' { return false }
+        if c == '=' && isCase && following == '>' { return false }
       }
     }
     return true

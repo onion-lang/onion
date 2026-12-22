@@ -2,7 +2,7 @@
 // Exercises: plain/data-carrying/ADT enums with methods, records with methods,
 // interface + conforms, extension methods (Int/Double/String), collection pipelines
 // (filter/map/fold/sortedBy/groupBy/find/partition/distinct/zip),
-// select/pattern-matching, nullable types, string interpolation,
+// match/pattern-matching, nullable types, string interpolation,
 // foreach (ranges, Map k,v), while loops, closures, try/catch, recursion.
 
 // ─── Extensions ───────────────────────────────────────────────────────────────
@@ -61,36 +61,36 @@ extension Double {
 enum ParkType {
   National, State, Regional, Wilderness
 public:
-  def label(): String = select this {
-    case ParkType::National:   "National Park"
-    case ParkType::State:      "State Park"
-    case ParkType::Regional:   "Regional Park"
-    case ParkType::Wilderness: "Wilderness Area"
-    else: "Park"
+  def label(): String = this match {
+    case ParkType::National => "National Park"
+    case ParkType::State => "State Park"
+    case ParkType::Regional => "Regional Park"
+    case ParkType::Wilderness => "Wilderness Area"
+    case _ => "Park"
   }
-  def code(): String = select this {
-    case ParkType::National:   "NP"
-    case ParkType::State:      "SP"
-    case ParkType::Regional:   "RP"
-    case ParkType::Wilderness: "WA"
-    else: "??"
+  def code(): String = this match {
+    case ParkType::National => "NP"
+    case ParkType::State => "SP"
+    case ParkType::Regional => "RP"
+    case ParkType::Wilderness => "WA"
+    case _ => "??"
   }
 }
 
 enum Season {
   Spring, Summer, Autumn, Winter
 public:
-  def label(): String = select this {
-    case Season::Spring: "Spring"
-    case Season::Summer: "Summer"
-    case Season::Autumn: "Autumn"
-    case Season::Winter: "Winter"
-    else: "?"
+  def label(): String = this match {
+    case Season::Spring => "Spring"
+    case Season::Summer => "Summer"
+    case Season::Autumn => "Autumn"
+    case Season::Winter => "Winter"
+    case _ => "?"
   }
-  def isPeak(): Boolean = select this {
-    case Season::Summer: true
-    case Season::Autumn: true
-    else: false
+  def isPeak(): Boolean = this match {
+    case Season::Summer => true
+    case Season::Autumn => true
+    case _ => false
   }
 }
 
@@ -100,17 +100,17 @@ enum ConservationStatus(description: String) {
   ENDANGERED("Critically threatened"),
   RESTORED("In active recovery")
 public:
-  def icon(): String = select this {
-    case ConservationStatus::STABLE:     "[OK] "
-    case ConservationStatus::VULNERABLE: "[!!] "
-    case ConservationStatus::ENDANGERED: "[SOS]"
-    case ConservationStatus::RESTORED:   "[~]  "
-    else: "[?]  "
+  def icon(): String = this match {
+    case ConservationStatus::STABLE => "[OK] "
+    case ConservationStatus::VULNERABLE => "[!!] "
+    case ConservationStatus::ENDANGERED => "[SOS]"
+    case ConservationStatus::RESTORED => "[~]  "
+    case _ => "[?]  "
   }
-  def isAtRisk(): Boolean = select this {
-    case ConservationStatus::VULNERABLE: true
-    case ConservationStatus::ENDANGERED: true
-    else: false
+  def isAtRisk(): Boolean = this match {
+    case ConservationStatus::VULNERABLE => true
+    case ConservationStatus::ENDANGERED => true
+    case _ => false
   }
 }
 
@@ -122,26 +122,26 @@ enum Activity {
   case Boating(vessels: Int)
   case Climbing(routes: Int)
 public:
-  def label(): String = select this {
-    case a is Hiking:        "Hiking #{a.miles()} mi"
-    case a is WildlifeWatch: "Wildlife #{a.speciesCount()} spp"
-    case a is Camping:       "Camping #{a.nights()} nights"
-    case a is Boating:       "Boating #{a.vessels()} vessels"
-    case a is Climbing:      "Climbing #{a.routes()} routes"
+  def label(): String = this match {
+    case a: Hiking => "Hiking #{a.miles()} mi"
+    case a: WildlifeWatch => "Wildlife #{a.speciesCount()} spp"
+    case a: Camping => "Camping #{a.nights()} nights"
+    case a: Boating => "Boating #{a.vessels()} vessels"
+    case a: Climbing => "Climbing #{a.routes()} routes"
   }
-  def impactScore(): Int = select this {
-    case a is Hiking:        (a.miles() * 15.0).intValue()
-    case a is WildlifeWatch: a.speciesCount() * 20
-    case a is Camping:       a.nights() * 40
-    case a is Boating:       a.vessels() * 50
-    case a is Climbing:      a.routes() * 30
+  def impactScore(): Int = this match {
+    case a: Hiking => (a.miles() * 15.0).intValue()
+    case a: WildlifeWatch => a.speciesCount() * 20
+    case a: Camping => a.nights() * 40
+    case a: Boating => a.vessels() * 50
+    case a: Climbing => a.routes() * 30
   }
-  def kind(): String = select this {
-    case a is Hiking:        "Hiking"
-    case a is WildlifeWatch: "Wildlife"
-    case a is Camping:       "Camping"
-    case a is Boating:       "Boating"
-    case a is Climbing:      "Climbing"
+  def kind(): String = this match {
+    case a: Hiking => "Hiking"
+    case a: WildlifeWatch => "Wildlife"
+    case a: Camping => "Camping"
+    case a: Boating => "Boating"
+    case a: Climbing => "Climbing"
   }
 }
 

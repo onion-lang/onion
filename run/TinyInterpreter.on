@@ -16,7 +16,7 @@
 //   ADT enums for Token, Expr, and Val; a class for the parser's mutable state;
 //   plain recursive functions for evaluation and pretty-printing.
 //
-// Features exercised: ADT (case) enums; records; select/pattern matching with
+// Features exercised: ADT (case) enums; records; match/pattern matching with
 // type patterns; Map[K,V] literal and foreach-destructuring; generics; closures
 // and higher-order functions; class with mutable fields; string interpolation;
 // exception throwing; collection pipelines.
@@ -61,13 +61,13 @@ enum Val {
   case VFun(param: String, body: Expr, env: Map[String, Val])
 }
 
-def valToString(v: Val): String = select v {
-  case n is VNum:
+def valToString(v: Val): String = v match {
+  case n: VNum =>
     if n.n() == Math::floor(n.n()) && Math::abs(n.n()) < 1.0e15 {
       "" + n.n().longValue()
     } else { "" + n.n() }
-  case b is VBool: "" + b.b()
-  case f is VFun: "<fun>"
+  case b: VBool => "" + b.b()
+  case f: VFun => "<fun>"
 }
 
 // ── Tokenizer ─────────────────────────────────────────────────────────────
@@ -87,16 +87,16 @@ def tokenize(src: String): List[Token] = {
       var j: Int = i
       while j < n && (src.charAt(j) >= 'a' && src.charAt(j) <= 'z' || src.charAt(j) >= 'A' && src.charAt(j) <= 'Z' || src.charAt(j) == '_' || src.charAt(j) >= '0' && src.charAt(j) <= '9') { j++ }
       val word: String = src.substring(i, j)
-      val tok: Token = select word {
-        case "let": new TLet()
-        case "in": new TIn()
-        case "if": new TIf()
-        case "then": new TThen()
-        case "else": new TElse()
-        case "fun": new TFun()
-        case "true": new TBool(true)
-        case "false": new TBool(false)
-        else: new TIdent(word)
+      val tok: Token = word match {
+        case "let" => new TLet()
+        case "in" => new TIn()
+        case "if" => new TIf()
+        case "then" => new TThen()
+        case "else" => new TElse()
+        case "fun" => new TFun()
+        case "true" => new TBool(true)
+        case "false" => new TBool(false)
+        case _ => new TIdent(word)
       }
       tokens.add(tok)
       i = j
@@ -153,9 +153,9 @@ public:
       advance()
       val nameTok: Token = advance()
       var varName: String = ""
-      select nameTok {
-        case id is TIdent: varName = id.name()
-        else: throw new RuntimeException("Expected identifier after let")
+      nameTok match {
+        case id: TIdent => varName = id.name()
+        case _ => throw new RuntimeException("Expected identifier after let")
       }
       advance()  // skip '='
       val value: Expr = parseLetExpr()
@@ -166,9 +166,9 @@ public:
       advance()
       val paramTok: Token = advance()
       var paramName: String = ""
-      select paramTok {
-        case id is TIdent: paramName = id.name()
-        else: throw new RuntimeException("Expected identifier after fun")
+      paramTok match {
+        case id: TIdent => paramName = id.name()
+        case _ => throw new RuntimeException("Expected identifier after fun")
       }
       advance()  // skip '->'
       val body: Expr = parseLetExpr()
@@ -226,192 +226,192 @@ public:
   }
   def parseAtom(): Expr = {
     val t: Token = peek()
-    select t {
-      case n is TNum: advance(); new ENum(n.value())
-      case b is TBool: advance(); new EBool(b.value())
-      case id is TIdent: advance(); new EVar(id.name())
-      case lp is TLParen: {
+    t match {
+      case n: TNum => advance(); new ENum(n.value())
+      case b: TBool => advance(); new EBool(b.value())
+      case id: TIdent => advance(); new EVar(id.name())
+      case lp: TLParen => {
         advance()
         val e: Expr = parseExpr()
         advance()  // skip ')'
         e
       }
-      else: throw new RuntimeException("Unexpected token at position #{pos}")
+      case _ => throw new RuntimeException("Unexpected token at position #{pos}")
     }
   }
 }
 
 // ── Evaluator ────────────────────────────────────────────────────────────
-def eval(e: Expr, env: Map[String, Val]): Val = select e {
-  case n is ENum: new VNum(n.value())
-  case b is EBool: new VBool(b.flag())
-  case v is EVar: {
+def eval(e: Expr, env: Map[String, Val]): Val = e match {
+  case n: ENum => new VNum(n.value())
+  case b: EBool => new VBool(b.flag())
+  case v: EVar => {
     val result: Val? = env[v.name()]
     if result == null { throw new RuntimeException("Unbound variable: #{v.name()}") }
     result
   }
-  case a is EAdd: {
+  case a: EAdd => {
     val l: Val = eval(a.left(), env)
     val r: Val = eval(a.right(), env)
-    select l {
-      case ln is VNum: select r {
-        case rn is VNum: new VNum(ln.n() + rn.n())
-        else: throw new RuntimeException("Type error in +")
+    l match {
+      case ln: VNum => r match {
+        case rn: VNum => new VNum(ln.n() + rn.n())
+        case _ => throw new RuntimeException("Type error in +")
       }
-      else: throw new RuntimeException("Type error in +")
+      case _ => throw new RuntimeException("Type error in +")
     }
   }
-  case s is ESub: {
+  case s: ESub => {
     val l: Val = eval(s.left(), env)
     val r: Val = eval(s.right(), env)
-    select l {
-      case ln is VNum: select r {
-        case rn is VNum: new VNum(ln.n() - rn.n())
-        else: throw new RuntimeException("Type error in -")
+    l match {
+      case ln: VNum => r match {
+        case rn: VNum => new VNum(ln.n() - rn.n())
+        case _ => throw new RuntimeException("Type error in -")
       }
-      else: throw new RuntimeException("Type error in -")
+      case _ => throw new RuntimeException("Type error in -")
     }
   }
-  case m is EMul: {
+  case m: EMul => {
     val l: Val = eval(m.left(), env)
     val r: Val = eval(m.right(), env)
-    select l {
-      case ln is VNum: select r {
-        case rn is VNum: new VNum(ln.n() * rn.n())
-        else: throw new RuntimeException("Type error in *")
+    l match {
+      case ln: VNum => r match {
+        case rn: VNum => new VNum(ln.n() * rn.n())
+        case _ => throw new RuntimeException("Type error in *")
       }
-      else: throw new RuntimeException("Type error in *")
+      case _ => throw new RuntimeException("Type error in *")
     }
   }
-  case d is EDiv: {
+  case d: EDiv => {
     val l: Val = eval(d.left(), env)
     val r: Val = eval(d.right(), env)
-    select l {
-      case ln is VNum: select r {
-        case rn is VNum: new VNum(ln.n() / rn.n())
-        else: throw new RuntimeException("Type error in /")
+    l match {
+      case ln: VNum => r match {
+        case rn: VNum => new VNum(ln.n() / rn.n())
+        case _ => throw new RuntimeException("Type error in /")
       }
-      else: throw new RuntimeException("Type error in /")
+      case _ => throw new RuntimeException("Type error in /")
     }
   }
-  case eq is EEq: {
+  case eq: EEq => {
     val l: Val = eval(eq.left(), env)
     val r: Val = eval(eq.right(), env)
-    select l {
-      case ln is VNum: select r {
-        case rn is VNum: new VBool(ln.n() == rn.n())
-        else: new VBool(false)
+    l match {
+      case ln: VNum => r match {
+        case rn: VNum => new VBool(ln.n() == rn.n())
+        case _ => new VBool(false)
       }
-      case lb is VBool: select r {
-        case rb is VBool: new VBool(lb.b() == rb.b())
-        else: new VBool(false)
+      case lb: VBool => r match {
+        case rb: VBool => new VBool(lb.b() == rb.b())
+        case _ => new VBool(false)
       }
-      else: new VBool(false)
+      case _ => new VBool(false)
     }
   }
-  case ne is ENeq: {
+  case ne: ENeq => {
     val eq2: Val = eval(new EEq(ne.left(), ne.right()), env)
-    select eq2 {
-      case b is VBool: new VBool(!b.b())
-      else: new VBool(true)
+    eq2 match {
+      case b: VBool => new VBool(!b.b())
+      case _ => new VBool(true)
     }
   }
-  case lt is ELt: {
+  case lt: ELt => {
     val l: Val = eval(lt.left(), env)
     val r: Val = eval(lt.right(), env)
-    select l {
-      case ln is VNum: select r {
-        case rn is VNum: new VBool(ln.n() < rn.n())
-        else: throw new RuntimeException("Type error in <")
+    l match {
+      case ln: VNum => r match {
+        case rn: VNum => new VBool(ln.n() < rn.n())
+        case _ => throw new RuntimeException("Type error in <")
       }
-      else: throw new RuntimeException("Type error in <")
+      case _ => throw new RuntimeException("Type error in <")
     }
   }
-  case le is ELe: {
+  case le: ELe => {
     val l: Val = eval(le.left(), env)
     val r: Val = eval(le.right(), env)
-    select l {
-      case ln is VNum: select r {
-        case rn is VNum: new VBool(ln.n() <= rn.n())
-        else: throw new RuntimeException("Type error in <=")
+    l match {
+      case ln: VNum => r match {
+        case rn: VNum => new VBool(ln.n() <= rn.n())
+        case _ => throw new RuntimeException("Type error in <=")
       }
-      else: throw new RuntimeException("Type error in <=")
+      case _ => throw new RuntimeException("Type error in <=")
     }
   }
-  case gt is EGt: {
+  case gt: EGt => {
     val l: Val = eval(gt.left(), env)
     val r: Val = eval(gt.right(), env)
-    select l {
-      case ln is VNum: select r {
-        case rn is VNum: new VBool(ln.n() > rn.n())
-        else: throw new RuntimeException("Type error in >")
+    l match {
+      case ln: VNum => r match {
+        case rn: VNum => new VBool(ln.n() > rn.n())
+        case _ => throw new RuntimeException("Type error in >")
       }
-      else: throw new RuntimeException("Type error in >")
+      case _ => throw new RuntimeException("Type error in >")
     }
   }
-  case ge is EGe: {
+  case ge: EGe => {
     val l: Val = eval(ge.left(), env)
     val r: Val = eval(ge.right(), env)
-    select l {
-      case ln is VNum: select r {
-        case rn is VNum: new VBool(ln.n() >= rn.n())
-        else: throw new RuntimeException("Type error in >=")
+    l match {
+      case ln: VNum => r match {
+        case rn: VNum => new VBool(ln.n() >= rn.n())
+        case _ => throw new RuntimeException("Type error in >=")
       }
-      else: throw new RuntimeException("Type error in >=")
+      case _ => throw new RuntimeException("Type error in >=")
     }
   }
-  case l is ELet: {
+  case l: ELet => {
     val v: Val = eval(l.value(), env)
     val newEnv: Map[String, Val] = [:]
     foreach (k, v2) in env { newEnv[k] = v2 }
     newEnv[l.varName()] = v
     eval(l.body(), newEnv)
   }
-  case i is EIf: {
+  case i: EIf => {
     val cond: Val = eval(i.cond(), env)
-    select cond {
-      case b is VBool: if b.b() { eval(i.thenE(), env) } else { eval(i.elseE(), env) }
-      else: throw new RuntimeException("Condition must be boolean")
+    cond match {
+      case b: VBool => if b.b() { eval(i.thenE(), env) } else { eval(i.elseE(), env) }
+      case _ => throw new RuntimeException("Condition must be boolean")
     }
   }
-  case f is EFun: new VFun(f.param(), f.body(), env)
-  case ap is EApp: {
+  case f: EFun => new VFun(f.param(), f.body(), env)
+  case ap: EApp => {
     val func: Val = eval(ap.func(), env)
     val arg: Val = eval(ap.arg(), env)
-    select func {
-      case f is VFun: {
+    func match {
+      case f: VFun => {
         val newEnv: Map[String, Val] = [:]
         foreach (k, v) in f.env() { newEnv[k] = v }
         newEnv[f.param()] = arg
         eval(f.body(), newEnv)
       }
-      else: throw new RuntimeException("Not a function")
+      case _ => throw new RuntimeException("Not a function")
     }
   }
 }
 
 // ── AST pretty-printer ────────────────────────────────────────────────────
-def exprToString(e: Expr): String = select e {
-  case n is ENum:
+def exprToString(e: Expr): String = e match {
+  case n: ENum =>
     if n.value() == Math::floor(n.value()) && Math::abs(n.value()) < 1.0e15 {
       "" + n.value().longValue()
     } else { "" + n.value() }
-  case b is EBool: "" + b.flag()
-  case v is EVar: v.name()
-  case a is EAdd: "(#{exprToString(a.left())} + #{exprToString(a.right())})"
-  case s is ESub: "(#{exprToString(s.left())} - #{exprToString(s.right())})"
-  case m is EMul: "(#{exprToString(m.left())} * #{exprToString(m.right())})"
-  case d is EDiv: "(#{exprToString(d.left())} / #{exprToString(d.right())})"
-  case eq is EEq: "(#{exprToString(eq.left())} == #{exprToString(eq.right())})"
-  case ne is ENeq: "(#{exprToString(ne.left())} != #{exprToString(ne.right())})"
-  case lt is ELt: "(#{exprToString(lt.left())} < #{exprToString(lt.right())})"
-  case le is ELe: "(#{exprToString(le.left())} <= #{exprToString(le.right())})"
-  case gt is EGt: "(#{exprToString(gt.left())} > #{exprToString(gt.right())})"
-  case ge is EGe: "(#{exprToString(ge.left())} >= #{exprToString(ge.right())})"
-  case l is ELet: "(let #{l.varName()} = #{exprToString(l.value())} in #{exprToString(l.body())})"
-  case i is EIf:  "(if #{exprToString(i.cond())} then #{exprToString(i.thenE())} else #{exprToString(i.elseE())})"
-  case f is EFun: "(fun #{f.param()} -> #{exprToString(f.body())})"
-  case ap is EApp: "(#{exprToString(ap.func())} #{exprToString(ap.arg())})"
+  case b: EBool => "" + b.flag()
+  case v: EVar => v.name()
+  case a: EAdd => "(#{exprToString(a.left())} + #{exprToString(a.right())})"
+  case s: ESub => "(#{exprToString(s.left())} - #{exprToString(s.right())})"
+  case m: EMul => "(#{exprToString(m.left())} * #{exprToString(m.right())})"
+  case d: EDiv => "(#{exprToString(d.left())} / #{exprToString(d.right())})"
+  case eq: EEq => "(#{exprToString(eq.left())} == #{exprToString(eq.right())})"
+  case ne: ENeq => "(#{exprToString(ne.left())} != #{exprToString(ne.right())})"
+  case lt: ELt => "(#{exprToString(lt.left())} < #{exprToString(lt.right())})"
+  case le: ELe => "(#{exprToString(le.left())} <= #{exprToString(le.right())})"
+  case gt: EGt => "(#{exprToString(gt.left())} > #{exprToString(gt.right())})"
+  case ge: EGe => "(#{exprToString(ge.left())} >= #{exprToString(ge.right())})"
+  case l: ELet => "(let #{l.varName()} = #{exprToString(l.value())} in #{exprToString(l.body())})"
+  case i: EIf => "(if #{exprToString(i.cond())} then #{exprToString(i.thenE())} else #{exprToString(i.elseE())})"
+  case f: EFun => "(fun #{f.param()} -> #{exprToString(f.body())})"
+  case ap: EApp => "(#{exprToString(ap.func())} #{exprToString(ap.arg())})"
 }
 
 // ── Test runner ───────────────────────────────────────────────────────────

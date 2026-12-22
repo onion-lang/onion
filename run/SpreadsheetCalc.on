@@ -5,7 +5,7 @@
 // cycle detection, and a formatted table display.
 //
 // Exercises: ADT enum (CellVal, FExpr), records, class with mutable state,
-// HashMap, HashSet, foreach (with Object cast for boxed primitives), select /
+// HashMap, HashSet, foreach (with Object cast for boxed primitives), match /
 // pattern matching, nullable, try/catch, string interpolation, recursion,
 // collection pipelines (map, filter), closures.
 
@@ -193,47 +193,47 @@ public:
     if visiting.contains(label) { throw new Exception("Cycle at " + label) }
     val raw: CellVal = cells.get(label)
     if raw == null { return 0.0 }
-    select raw {
-      case n is CNum: return n.v()
-      case f is CFormula: {
+    raw match {
+      case n: CNum => return n.v()
+      case f: CFormula => {
         visiting.add(label)
         val result: Double = evalExpr(new FParser(f.expr()).parse(), visiting)
         visiting.remove(label)
         return result
       }
-      else: return 0.0
+      case _ => return 0.0
     }
   }
 
-  def evalExpr(node: FExpr, visiting: HashSet[String]): Double = select node {
-    case l is FLit: l.v()
-    case r is FRef: evalCell(r.label(), visiting)
-    case b is FBinOp: {
+  def evalExpr(node: FExpr, visiting: HashSet[String]): Double = node match {
+    case l: FLit => l.v()
+    case r: FRef => evalCell(r.label(), visiting)
+    case b: FBinOp => {
       val lv: Double = evalExpr(b.left(), visiting)
       val rv: Double = evalExpr(b.right(), visiting)
-      select b.op() {
-        case "+": lv + rv
-        case "-": lv - rv
-        case "*": lv * rv
-        case "/": {
+      b.op() match {
+        case "+" => lv + rv
+        case "-" => lv - rv
+        case "*" => lv * rv
+        case "/" => {
           if rv == 0.0 { throw new Exception("Division by zero") }
           lv / rv
         }
-        else: 0.0
+        case _ => 0.0
       }
     }
-    case f is FFunc: {
+    case f: FFunc => {
       val vals: List[Double] = collectArgs(f.args(), visiting)
-      select f.name() {
-        case "SUM": listSum(vals)
-        case "MAX": listMax(vals)
-        case "MIN": listMin(vals)
-        case "AVG": { if vals.size == 0 { 0.0 } else { listSum(vals) / vals.size } }
-        else: 0.0
+      f.name() match {
+        case "SUM" => listSum(vals)
+        case "MAX" => listMax(vals)
+        case "MIN" => listMin(vals)
+        case "AVG" => { if vals.size == 0 { 0.0 } else { listSum(vals) / vals.size } }
+        case _ => 0.0
       }
     }
-    case rng is FRange: listSum(rangeVals(rng.from(), rng.to_(), visiting))
-    else: 0.0
+    case rng: FRange => listSum(rangeVals(rng.from(), rng.to_(), visiting))
+    case _ => 0.0
   }
 
   def collectArgs(args: List[FExpr], visiting: HashSet[String]): List[Double] {
@@ -292,14 +292,14 @@ public:
   def display(label: String): String {
     val raw: CellVal = cells.get(label)
     if raw == null { return "" }
-    select raw {
-      case n is CNum: return fmtNum(n.v())
-      case s is CStr: return s.s()
-      case f is CFormula: {
+    raw match {
+      case n: CNum => return fmtNum(n.v())
+      case s: CStr => return s.s()
+      case f: CFormula => {
         try { return fmtNum(eval(label)) } catch e: Exception { return "#ERR" }
       }
-      case e is CErr: return "#" + e.msg()
-      else: return ""
+      case e: CErr => return "#" + e.msg()
+      case _ => return ""
     }
   }
 

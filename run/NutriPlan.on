@@ -2,7 +2,7 @@
 // Exercises: records, ADT enums, collection pipelines (map/filter/sortedBy/groupBy),
 //            pattern matching with is-patterns, string interpolation,
 //            foreach with ranges, nullable fields, method bodies in records,
-//            extension methods, and select-based dispatch
+//            extension methods, and match-based dispatch
 
 record Ingredient(name: String, grams: Double, caloriesPer100g: Double,
                   proteinPer100g: Double, carbsPer100g: Double, fatPer100g: Double) {
@@ -33,17 +33,17 @@ enum MealType {
   case Dinner
   case Snack
 public:
-  def label(): String = select this {
-    case t is Breakfast: "Breakfast"
-    case t is Lunch:     "Lunch"
-    case t is Dinner:    "Dinner"
-    case t is Snack:     "Snack"
+  def label(): String = this match {
+    case t: Breakfast => "Breakfast"
+    case t: Lunch => "Lunch"
+    case t: Dinner => "Dinner"
+    case t: Snack => "Snack"
   }
-  def ordinal(): Int = select this {
-    case t is Breakfast: 0
-    case t is Lunch:     1
-    case t is Snack:     2
-    case t is Dinner:    3
+  def ordinal(): Int = this match {
+    case t: Breakfast => 0
+    case t: Lunch => 1
+    case t: Snack => 2
+    case t: Dinner => 3
   }
 }
 
@@ -54,12 +54,12 @@ enum DietTag {
   case HighProtein
   case LowCarb
 public:
-  def label(): String = select this {
-    case t is Vegetarian: "Vegetarian"
-    case t is Vegan:      "Vegan"
-    case t is GlutenFree: "Gluten-Free"
-    case t is HighProtein:"High-Protein"
-    case t is LowCarb:    "Low-Carb"
+  def label(): String = this match {
+    case t: Vegetarian => "Vegetarian"
+    case t: Vegan => "Vegan"
+    case t: GlutenFree => "Gluten-Free"
+    case t: HighProtein => "High-Protein"
+    case t: LowCarb => "Low-Carb"
   }
 }
 

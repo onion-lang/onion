@@ -399,11 +399,11 @@ private:
     // sequence item or complex-key marker
     if s == "-" || s == "?" || s.startsWith("- ") || s.startsWith("? ") { return true }
     foreach i in 0..<s.length() {
-      select s.charAt(i) {
-        case ':', '#', '\n', '\r', '\t': return true
+      s.charAt(i) match {
+        case ':' | '#' | '\n' | '\r' | '\t' => return true
         // An inner " opens a quoted region in findKeySeparator/stripComment, hiding the ':' after it
-        case '"': return true
-        else: {}
+        case '"' => return true
+        case _ => {}
       }
     }
     // Would be mis-parsed as a Boolean or null
@@ -419,13 +419,13 @@ private:
     val sb = new StringBuilder()
     foreach i in 0..<s.length() {
       val c = s.charAt(i)
-      select c {
-        case '"':  sb.append("\\\"")
-        case '\\': sb.append("\\\\")
-        case '\n': sb.append("\\n")
-        case '\r': sb.append("\\r")
-        case '\t': sb.append("\\t")
-        else:      sb.append(c)
+      c match {
+        case '"' => sb.append("\\\"")
+        case '\\' => sb.append("\\\\")
+        case '\n' => sb.append("\\n")
+        case '\r' => sb.append("\\r")
+        case '\t' => sb.append("\\t")
+        case _ => sb.append(c)
       }
     }
     return sb.toString()
@@ -573,26 +573,26 @@ private:
       if i >= inner.length() { throw new YamlParseException("Unterminated escape in: " + raw, lineNumber) }
       val escape = inner.charAt(i)
       i += 1
-      select escape {
-        case '"', '\\', '/', ' ': sb.append(escape)
-        case 'n': sb.append('\n')
-        case 'r': sb.append('\r')
-        case 't', '\t': sb.append('\t')
-        case '0': sb.appendCodePoint(0x00)
-        case 'a': sb.appendCodePoint(0x07)
-        case 'b': sb.appendCodePoint(0x08)
-        case 'v': sb.appendCodePoint(0x0B)
-        case 'f': sb.appendCodePoint(0x0C)
-        case 'e': sb.appendCodePoint(0x1B)
-        case 'N': sb.appendCodePoint(0x85)
-        case '_': sb.appendCodePoint(0xA0)
-        case 'L': sb.appendCodePoint(0x2028)
-        case 'P': sb.appendCodePoint(0x2029)
-        case 'x', 'u', 'U':
+      escape match {
+        case '"' | '\\' | '/' | ' ' => sb.append(escape)
+        case 'n' => sb.append('\n')
+        case 'r' => sb.append('\r')
+        case 't' | '\t' => sb.append('\t')
+        case '0' => sb.appendCodePoint(0x00)
+        case 'a' => sb.appendCodePoint(0x07)
+        case 'b' => sb.appendCodePoint(0x08)
+        case 'v' => sb.appendCodePoint(0x0B)
+        case 'f' => sb.appendCodePoint(0x0C)
+        case 'e' => sb.appendCodePoint(0x1B)
+        case 'N' => sb.appendCodePoint(0x85)
+        case '_' => sb.appendCodePoint(0xA0)
+        case 'L' => sb.appendCodePoint(0x2028)
+        case 'P' => sb.appendCodePoint(0x2029)
+        case 'x' | 'u' | 'U' =>
           val digits = if escape == 'x' { 2 } else if escape == 'u' { 4 } else { 8 }
           sb.appendCodePoint(hexEscape(inner, i, digits, escape, raw, lineNumber))
           i += digits
-        else: throw new YamlParseException("Unknown escape \\" + escape + " in: " + raw, lineNumber)
+        case _ => throw new YamlParseException("Unknown escape \\" + escape + " in: " + raw, lineNumber)
       }
     }
     return sb.toString()

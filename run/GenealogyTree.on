@@ -3,7 +3,7 @@
 // Exercises: records with nullable fields and methods, homogeneous enum,
 // data-carrying enum, sealed ADT enum, interface, class with mutable state,
 // collection pipelines (filter/map/fold/find/distinct/sortedBy/partition),
-// select/pattern matching, foreach (range and list), string interpolation,
+// match/pattern matching, foreach (range and list), string interpolation,
 // nullable handling, extension methods on primitives, recursion, while loops.
 
 import { java.lang.StringBuilder }
@@ -26,9 +26,9 @@ enum LcaResult {
   case NotFound
   case Found(ancName: String, distA: Int, distB: Int)
 public:
-  def describe(): String = select this {
-    case r is Found:    "#{r.ancName()} (d=#{r.distA()}+#{r.distB()})"
-    case r is NotFound: "none"
+  def describe(): String = this match {
+    case r: Found => "#{r.ancName()} (d=#{r.distA()}+#{r.distB()})"
+    case r: NotFound => "none"
   }
 }
 
@@ -221,10 +221,10 @@ public:
       if anc2.find { x -> (x as Person).id() == a.id() } != null {
         val d1: Int = ancestorDist(id1, a.id(), 0)
         val d2: Int = ancestorDist(id2, a.id(), 0)
-        select best {
-          case r is NotFound:
+        best match {
+          case r: NotFound =>
             best = new Found(a.name(), d1, d2)
-          case r is Found:
+          case r: Found =>
             if d1 + d2 < r.distA() + r.distB() {
               best = new Found(a.name(), d1, d2)
             }

@@ -1,6 +1,6 @@
 // PolyCalc.on — Polynomial calculator
 // Exercises: records, ADT enums, extension methods, collection pipelines
-// (map/filter/fold/zip/zipWithIndex/sortedBy/reduce), select/pattern matching,
+// (map/filter/fold/zip/zipWithIndex/sortedBy/reduce), match/pattern matching,
 // nullable, closures, string interpolation, foreach/while loops, recursion,
 // integer/double arithmetic, sealed enums, generic records.
 
@@ -230,11 +230,11 @@ enum CalcResult {
   case IntegralValue(area: Double)
   case NoRoot
 public:
-  def display(): String = select this {
-    case v is Value:    "p(x) = #{v.poly().display()}"
-    case r is RootFound: "root ≈ #{r.x().fmt(8)}, f(root) = #{r.fx().fmt(10)}"
-    case i is IntegralValue: "∫ = #{i.area().fmt(8)}"
-    case n is NoRoot:   "no root found"
+  def display(): String = this match {
+    case v: Value => "p(x) = #{v.poly().display()}"
+    case r: RootFound => "root ≈ #{r.x().fmt(8)}, f(root) = #{r.fx().fmt(10)}"
+    case i: IntegralValue => "∫ = #{i.area().fmt(8)}"
+    case n: NoRoot => "no root found"
   }
 }
 

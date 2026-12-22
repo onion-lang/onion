@@ -1,6 +1,6 @@
 // TowerOfHanoi.on — Tower of Hanoi puzzle solver demonstrating recursion,
 // ADT enums, records, extension methods on Int, collection pipelines,
-// foreach ranges, select pattern matching, and verified output.
+// foreach ranges, pattern matching, and verified output.
 
 // ─── Extensions ───────────────────────────────────────────────────────────────
 
@@ -36,9 +36,9 @@ enum MoveQuality {
   case Optimal
   case Suboptimal(extra: Int)
 public:
-  def describe(): String = select this {
-    case o is Optimal: "optimal (2^n - 1)"
-    case s is Suboptimal: "suboptimal (+#{s.extra()} extra)"
+  def describe(): String = this match {
+    case o: Optimal => "optimal (2^n - 1)"
+    case s: Suboptimal => "suboptimal (+#{s.extra()} extra)"
   }
 }
 

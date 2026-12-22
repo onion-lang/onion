@@ -19,10 +19,10 @@ class OverrideTargetNotFoundSpec extends ShellSuite {
   // inherited `k: Int` (or the reverse), like `k: JInteger` for `k: Int`, is another
   // method, so `override` on it is E0068, as in Java.
   def program(baseParam: String, subParam: String, ret: String): String {
-    def body(who: String): String = select ret {
-      case "void": "who = \"#{who}\""
-      case "Int": """who = "#{who}"; return 1"""
-      else: "who = \"#{who}\"; return \"#{who}\""
+    def body(who: String): String = ret match {
+      case "void" => "who = \"#{who}\""
+      case "Int" => """who = "#{who}"; return 1"""
+      case _ => "who = \"#{who}\"; return \"#{who}\""
     }
     return """
 class Base {
@@ -102,25 +102,25 @@ public:
   // abstract and no `?` bridge fills it, so the class is E0037 (RFC #3291; panel block
   // on #3051 at 17ebd20 bridged it).
   def concreteOwnAbstractTarget(provider: String): List[String?] {
-    val decls = select provider {
-      case "class": """interface I { def f(k: Int): String }
+    val decls = provider match {
+      case "class" => """interface I { def f(k: Int): String }
 class Base {
 public:
   def this {}
   def f(k: Int?): String = "Base"
 }"""
-      case "default": "interface I { def f(k: Int): String }\ninterface J { def f(k: Int?): String = \"J\" }"
-      else: """interface J { def f(k: Int?): String = "J" }
+      case "default" => "interface I { def f(k: Int): String }\ninterface J { def f(k: Int?): String = \"J\" }"
+      case _ => """interface J { def f(k: Int?): String = "J" }
 abstract class A {
 public:
   def this {}
   abstract def f(k: Int): String
 }"""
     }
-    val header = select provider {
-      case "class": "extends Base conforms I"
-      case "default": "conforms I, J"
-      else: "extends A conforms J"
+    val header = provider match {
+      case "class" => "extends Base conforms I"
+      case "default" => "conforms I, J"
+      case _ => "extends A conforms J"
     }
     val call = if provider == "abstract" { "val a: A = new D(); return a.f(1)" } else { "val i: I = new D(); return i.f(1)" }
     return diagnosticCodes(errors(
@@ -728,10 +728,10 @@ class Up extends Base { public: def this {} def dec(k: String): void {} }
 
     test("warns W0030 for an unmarked `dec(k: Int)` beside a concrete `dec(k: Int?)`, for every return type") {
       foreach ret in ["String", "void", "Int"] {
-        val body = select ret {
-          case "String": "= \"x\""
-          case "Int": "= 1"
-          else: "{}"
+        val body = ret match {
+          case "String" => "= \"x\""
+          case "Int" => "= 1"
+          case _ => "{}"
         }
         val ws = w30(
           """

@@ -1,7 +1,7 @@
 // FarmAnalytics.on — crop and field analytics for a multi-field farm
 // Exercises: records w/ methods, data-carrying and ADT enums, classes,
 // interfaces, generics, extensions, collection pipelines (map/filter/fold/
-// groupBy/sortedBy/distinct/find/partition), select/pattern matching,
+// groupBy/sortedBy/distinct/find/partition), match/pattern matching,
 // nullable, closures, string interpolation, try/catch, recursion,
 // while, foreach (ranges and map entries).
 
@@ -25,23 +25,23 @@ enum HarvestOutcome {
   case Reduced(tonnes: Double, reason: String)
   case Failed(reason: String)
 public:
-  def tonnes(): Double = select this {
-    case r is Bumper:  r.tonnes()
-    case r is Normal:  r.tonnes()
-    case r is Reduced: r.tonnes()
-    case r is Failed:  0.0
+  def tonnes(): Double = this match {
+    case r: Bumper => r.tonnes()
+    case r: Normal => r.tonnes()
+    case r: Reduced => r.tonnes()
+    case r: Failed => 0.0
   }
-  def tag(): String = select this {
-    case r is Bumper:  "BUMPER"
-    case r is Normal:  "Normal"
-    case r is Reduced: "Reduced"
-    case r is Failed:  "FAILED"
+  def tag(): String = this match {
+    case r: Bumper => "BUMPER"
+    case r: Normal => "Normal"
+    case r: Reduced => "Reduced"
+    case r: Failed => "FAILED"
   }
-  def detail(): String = select this {
-    case r is Bumper:  r.tonnes() + "t (bumper)"
-    case r is Normal:  r.tonnes() + "t"
-    case r is Reduced: r.tonnes() + "t (" + r.reason() + ")"
-    case r is Failed:  "0t (" + r.reason() + ")"
+  def detail(): String = this match {
+    case r: Bumper => r.tonnes() + "t (bumper)"
+    case r: Normal => r.tonnes() + "t"
+    case r: Reduced => r.tonnes() + "t (" + r.reason() + ")"
+    case r: Failed => "0t (" + r.reason() + ")"
   }
 }
 
@@ -65,13 +65,13 @@ record Crop(
   waterNeedMm:   Int
 ) {
 public:
-  def familyLabel(): String = select family() {
-    case CropFamily::Cereal:    "Cereal"
-    case CropFamily::Legume:    "Legume"
-    case CropFamily::Vegetable: "Vegetable"
-    case CropFamily::Fruit:     "Fruit"
-    case CropFamily::Oilseed:   "Oilseed"
-    else: "Other"
+  def familyLabel(): String = family() match {
+    case CropFamily::Cereal => "Cereal"
+    case CropFamily::Legume => "Legume"
+    case CropFamily::Vegetable => "Vegetable"
+    case CropFamily::Fruit => "Fruit"
+    case CropFamily::Oilseed => "Oilseed"
+    case _ => "Other"
   }
 }
 
@@ -83,12 +83,12 @@ record Planting(
   outcome: HarvestOutcome
 ) {
 public:
-  def seasonLabel(): String = select season() {
-    case Season::Spring: "Spring"
-    case Season::Summer: "Summer"
-    case Season::Autumn: "Autumn"
-    case Season::Winter: "Winter"
-    else: "?"
+  def seasonLabel(): String = season() match {
+    case Season::Spring => "Spring"
+    case Season::Summer => "Summer"
+    case Season::Autumn => "Autumn"
+    case Season::Winter => "Winter"
+    case _ => "?"
   }
 }
 
@@ -344,9 +344,9 @@ if mpf != null {
 
 // ─── Failed Harvests ──────────────────────────────────────────────────────────
 
-def isFailed(p: Planting): Boolean = select p.outcome() {
-  case r is Failed: true
-  else: false
+def isFailed(p: Planting): Boolean = p.outcome() match {
+  case r: Failed => true
+  case _ => false
 }
 
 printSection("Failed Harvests")
@@ -386,9 +386,9 @@ if lowSoil.size > 0 {
 
 // ─── Bumper Harvest Spotlight ─────────────────────────────────────────────────
 
-def isBumper(p: Planting): Boolean = select p.outcome() {
-  case r is Bumper: true
-  else: false
+def isBumper(p: Planting): Boolean = p.outcome() match {
+  case r: Bumper => true
+  case _ => false
 }
 
 printSection("Bumper Harvests")

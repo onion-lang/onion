@@ -1,7 +1,7 @@
 // NumberTheory.on — comprehensive number theory workbench
 // Exercises: extension methods, records, plain and data-carrying enums,
 // classes with static methods, collection pipelines (map/filter/fold/sortedBy/
-// groupBy/find/reduce/zip/distinct), select/pattern matching, nullable,
+// groupBy/find/reduce/zip/distinct), match/pattern matching, nullable,
 // closures, string interpolation, foreach (ranges), while loops, recursion,
 // try/catch, operator methods, generics.
 
@@ -215,12 +215,12 @@ public:
   }
 
   static def classifyLabel(s: PrimeStatus): String {
-    select s {
-      case PrimeStatus::PRIME:     return "prime"
-      case PrimeStatus::COMPOSITE: return "composite"
-      case PrimeStatus::ONE:       return "one"
-      case PrimeStatus::ZERO:      return "zero"
-      else: return "?"
+    s match {
+      case PrimeStatus::PRIME => return "prime"
+      case PrimeStatus::COMPOSITE => return "composite"
+      case PrimeStatus::ONE => return "one"
+      case PrimeStatus::ZERO => return "zero"
+      case _ => return "?"
     }
   }
 }
@@ -322,7 +322,7 @@ def main(): void {
   val primes30: List[Int] = Arith::sieve(30)
   IO::println("primes ≤ 30: " + primes30)
 
-  // --- Primality classification with select ---
+  // --- Primality classification with match ---
   val candidates = [1, 2, 17, 25, 97, 100]
   foreach n: Int in candidates {
     val status: String = PrimalityChecker::classifyLabel(PrimalityChecker::classify(n))

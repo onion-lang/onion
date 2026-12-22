@@ -1,7 +1,7 @@
 // MuseumCollection.on — an art museum's collection management system.
 // Exercises: records, data-carrying enums, ADT enums, extension methods on Int/Double,
 //            from re"..." parsing, collection pipelines, do[List], |> pipeline,
-//            foreach (k,v) on Map, nullable types, select/pattern matching,
+//            foreach (k,v) on Map, nullable types, match/pattern matching,
 //            classes with methods, string interpolation, closures, recursion.
 
 // ─── primitive helpers ────────────────────────────────────────────────────────
@@ -41,16 +41,16 @@ extension Double {
 enum Medium {
   OilPainting, Watercolor, Sculpture, Photography, PrintEtching, DigitalArt, Fresco, Mosaic
 public:
-  def label(): String = select this {
-    case Medium::OilPainting:   "Oil Painting"
-    case Medium::Watercolor:    "Watercolor"
-    case Medium::Sculpture:     "Sculpture"
-    case Medium::Photography:   "Photography"
-    case Medium::PrintEtching:  "Print/Etching"
-    case Medium::DigitalArt:    "Digital Art"
-    case Medium::Fresco:        "Fresco"
-    case Medium::Mosaic:        "Mosaic"
-    else: "Unknown"
+  def label(): String = this match {
+    case Medium::OilPainting => "Oil Painting"
+    case Medium::Watercolor => "Watercolor"
+    case Medium::Sculpture => "Sculpture"
+    case Medium::Photography => "Photography"
+    case Medium::PrintEtching => "Print/Etching"
+    case Medium::DigitalArt => "Digital Art"
+    case Medium::Fresco => "Fresco"
+    case Medium::Mosaic => "Mosaic"
+    case _ => "Unknown"
   }
 }
 
@@ -62,17 +62,17 @@ enum Condition {
   case Fair(notes: String)
   case RequiresRestoration(priority: Int)
 public:
-  def label(): String = select this {
-    case p is Pristine:              "Pristine"
-    case g is Good:                  "Good"
-    case f is Fair:                  "Fair (#{f.notes()})"
-    case r is RequiresRestoration:   "Needs Restoration [P#{r.priority()}]"
+  def label(): String = this match {
+    case p: Pristine => "Pristine"
+    case g: Good => "Good"
+    case f: Fair => "Fair (#{f.notes()})"
+    case r: RequiresRestoration => "Needs Restoration [P#{r.priority()}]"
   }
-  def score(): Int = select this {
-    case p is Pristine:              10
-    case g is Good:                   8
-    case f is Fair:                   5
-    case r is RequiresRestoration:   10 - (r.priority().clamp(1, 9))
+  def score(): Int = this match {
+    case p: Pristine => 10
+    case g: Good => 8
+    case f: Fair => 5
+    case r: RequiresRestoration => 10 - (r.priority().clamp(1, 9))
   }
 }
 
@@ -93,14 +93,14 @@ def example_2(): Boolean
 record Artwork(id: Int, title: String, artistName: String, year: Int,
                medium: Medium, valueUSD: Int, onDisplay: Boolean) {
 public:
-  def era(): String = select 0 {
-    case 0 when year < 1400:  "Medieval"
-    case 0 when year < 1600:  "Renaissance"
-    case 0 when year < 1800:  "Baroque/Rococo"
-    case 0 when year < 1900:  "19th Century"
-    case 0 when year < 1950:  "Early Modern"
-    case 0 when year < 2000:  "Late Modern"
-    else:                     "Contemporary"
+  def era(): String = 0 match {
+    case 0 if year < 1400 => "Medieval"
+    case 0 if year < 1600 => "Renaissance"
+    case 0 if year < 1800 => "Baroque/Rococo"
+    case 0 if year < 1900 => "19th Century"
+    case 0 if year < 1950 => "Early Modern"
+    case 0 if year < 2000 => "Late Modern"
+    case _ => "Contemporary"
   }
   def age(): Int = 2024 - year
   def summary(): String {
@@ -234,15 +234,15 @@ public:
   def needsRestoration(): List[Object] =
     conditions.filter { c ->
       val cond = (c as ConditionRecord).condition()
-      select cond {
-        case r is RequiresRestoration: true
-        else: false
+      cond match {
+        case r: RequiresRestoration => true
+        case _ => false
       }
     }.sortedBy { c ->
       val cond = (c as ConditionRecord).condition()
-      select cond {
-        case r is RequiresRestoration: r.priority()
-        else: 999
+      cond match {
+        case r: RequiresRestoration => r.priority()
+        case _ => 999
       }
     }
 
@@ -411,10 +411,10 @@ printSection("Condition Report")
 println("  Pristine / Good works:")
 foreach c: Object in museum.allConditions() {
   val cr = c as ConditionRecord
-  select cr.condition() {
-    case p is Pristine: println("    " + cr.display())
-    case g is Good:     println("    " + cr.display())
-    else: {}
+  cr.condition() match {
+    case p: Pristine => println("    " + cr.display())
+    case g: Good => println("    " + cr.display())
+    case _ => {}
   }
 }
 println("  Works needing attention:")

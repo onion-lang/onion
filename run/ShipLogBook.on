@@ -2,7 +2,7 @@
 // Exercises: data-carrying enums, ADT enum, records with methods, interface,
 // class inheritance, extension methods (Int + Double), collection pipelines
 // (map / filter / fold / groupBy / sortedBy / distinct / find / partition),
-// select / pattern matching, nullable, closures, string interpolation,
+// match / pattern matching, nullable, closures, string interpolation,
 // try/catch, recursion, while, foreach (ranges + maps).
 
 // ─── Enums ────────────────────────────────────────────────────────────────────
@@ -31,17 +31,17 @@ enum VoyageStatus {
   case Arrived(finalPort: String, daysAtSea: Int)
   case Delayed(reason: String, extraDays: Int)
 public:
-  def shortLabel(): String = select this {
-    case p is Planned:   "Planned from #{p.departurePort()}"
-    case t is InTransit: "In Transit — #{t.progressPct()}%"
-    case a is Arrived:   "Arrived at #{a.finalPort()} (#{a.daysAtSea()} day(s))"
-    case d is Delayed:   "Delayed: #{d.reason()}, +#{d.extraDays()} day(s)"
+  def shortLabel(): String = this match {
+    case p: Planned => "Planned from #{p.departurePort()}"
+    case t: InTransit => "In Transit — #{t.progressPct()}%"
+    case a: Arrived => "Arrived at #{a.finalPort()} (#{a.daysAtSea()} day(s))"
+    case d: Delayed => "Delayed: #{d.reason()}, +#{d.extraDays()} day(s)"
   }
-  def isComplete(): Boolean = select this {
-    case a is Arrived:   true
-    case p is Planned:   false
-    case t is InTransit: false
-    case d is Delayed:   false
+  def isComplete(): Boolean = this match {
+    case a: Arrived => true
+    case p: Planned => false
+    case t: InTransit => false
+    case d: Delayed => false
   }
 }
 
@@ -196,7 +196,7 @@ IO::println(log.banner())
 IO::println(log.report())
 IO::println("")
 
-// 1. Voyage status list (ADT select inside shortLabel / isComplete)
+// 1. Voyage status list (ADT match inside shortLabel / isComplete)
 IO::println("── Voyage Status ──")
 foreach v: Voyage in voyages {
   val tick = if v.status().isComplete() { "✓" } else { "·" }

@@ -49,7 +49,7 @@ PR 同士は必ず競合し、それに気づかれないまま29件も未マー
 - [x] トップレベルの `def`（ブロック本体と式本体）
 - [x] 再帰（末尾位置も含む）
 - [x] コレクションパイプライン: map / filter / fold / reduce / sortedBy / groupBy / find / distinct / partition / zip / flatten
-- [x] `select` / パターンマッチング
+- [x] `match` / パターンマッチング
 - [x] `if` / `else if` 式
 - [x] `while`、範囲に対する `foreach`、Map に対する `foreach`（k, v）
 - [x] null チェック付き nullable 型

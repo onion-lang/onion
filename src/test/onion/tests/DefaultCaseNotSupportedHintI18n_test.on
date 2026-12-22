@@ -11,13 +11,13 @@ public:
   def this {
     checkTranslation("error.parsing.hint.default_case_not_supported", "Hint:")
 
-    test("fires for a Java/JS-style `default:` case inside a `select` block") {
+    test("fires for a Java/JS-style `default:` case inside a `match` block") {
       val src = """
 class Main {
 public:
   static def main(args: String[]): Int {
-    select 1 {
-    case 1: IO::println("one")
+    1 match {
+    case 1 => IO::println("one")
     default: IO::println("other")
     }
     return 0
@@ -25,7 +25,7 @@ public:
 }
 """
       val msgs = messages(src, "test.on", 10, "\n")
-      assert(msgs.contains("else"), "expected the hint to mention `else`, got: " + msgs)
+      assert(msgs.contains("case _ =>"), "expected the hint to mention `case _ =>`, got: " + msgs)
     }
   }
 }

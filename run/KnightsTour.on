@@ -114,8 +114,8 @@ def printBoard(board: List[List[Int]], n: Int): void {
 def runTour(n: Int, startR: Int, startC: Int): void {
   IO::println("Knight's Tour: #{n}x#{n}, start=#{new Pos(startR, startC)}")
   val result = solve(n, startR, startC)
-  select result {
-    case c is Complete: {
+  result match {
+    case c: Complete => {
       IO::println("Complete tour! #{c.path().size} squares visited.")
       val board = makeBoard(n)
       var step: Int = 1
@@ -125,7 +125,7 @@ def runTour(n: Int, startR: Int, startC: Int): void {
       }
       printBoard(board, n)
     }
-    case inc is Incomplete:
+    case inc: Incomplete =>
       IO::println("Incomplete: only #{inc.visited()} of #{n*n} squares visited.")
   }
   IO::println("")
@@ -145,9 +145,9 @@ while sr < 5 {
   var sc: Int = 0
   while sc < 5 {
     val res = solve(5, sr, sc)
-    select res {
-      case c is Complete: complete++
-      case inc is Incomplete: {}
+    res match {
+      case c: Complete => complete++
+      case inc: Incomplete => {}
     }
     total++
     sc++
@@ -175,9 +175,9 @@ def solveBacktrack(board: List[List[Int]], pos: Pos, step: Int, n: Int, path: Li
 def solveWithFallback(n: Int, startR: Int, startC: Int): TourResult {
   // First try fast Warnsdorff's
   val fast = solve(n, startR, startC)
-  select fast {
-    case c is Complete: return c
-    case inc is Incomplete: {}
+  fast match {
+    case c: Complete => return c
+    case inc: Incomplete => {}
   }
   // Fall back to full backtracking
   val board = makeBoard(n)
@@ -211,9 +211,9 @@ while r4c < 4 {
   var c4c: Int = 0
   while c4c < 4 {
     val res = solveWithFallback(4, r4c, c4c)
-    select res {
-      case c is Complete: r4comp++
-      case inc is Incomplete: {}
+    res match {
+      case c: Complete => r4comp++
+      case inc: Incomplete => {}
     }
     r4total++
     c4c++
@@ -225,37 +225,37 @@ IO::println("")
 
 IO::println("=== Closed tour check on 6x6 and 8x8 ===")
 val r6 = solve(6, 1, 0)
-select r6 {
-  case c6 is Complete: {
+r6 match {
+  case c6: Complete => {
     val closed = isClosedTour(c6.path(), 6)
     IO::println("6x6 from (1,0): #{if closed { "CLOSED" } else { "open" }} tour")
   }
-  case inc is Incomplete: IO::println("6x6 from (1,0): incomplete")
+  case inc: Incomplete => IO::println("6x6 from (1,0): incomplete")
 }
 val r8 = solve(8, 0, 0)
-select r8 {
-  case c8 is Complete: {
+r8 match {
+  case c8: Complete => {
     val closed = isClosedTour(c8.path(), 8)
     IO::println("8x8 from (0,0): #{if closed { "CLOSED" } else { "open" }} tour")
   }
-  case inc is Incomplete: IO::println("8x8 from (0,0): incomplete")
+  case inc: Incomplete => IO::println("8x8 from (0,0): incomplete")
 }
 
 // Try a closed 8x8 start that is known to yield a closed tour
 val r8closed = solve(8, 0, 1)
-select r8closed {
-  case c is Complete: {
+r8closed match {
+  case c: Complete => {
     val closed = isClosedTour(c.path(), 8)
     IO::println("8x8 from (0,1): #{if closed { "CLOSED" } else { "open" }} tour")
   }
-  case inc is Incomplete: IO::println("8x8 from (0,1): incomplete")
+  case inc: Incomplete => IO::println("8x8 from (0,1): incomplete")
 }
 IO::println("")
 
 IO::println("=== Path prefix: first 10 moves of 8x8 tour from (0,0) ===")
 val r8full = solve(8, 0, 0)
-select r8full {
-  case c is Complete: {
+r8full match {
+  case c: Complete => {
     var i: Int = 0
     foreach p: Pos in c.path() {
       if i < 10 {
@@ -264,5 +264,5 @@ select r8full {
       i++
     }
   }
-  case inc is Incomplete: IO::println("incomplete")
+  case inc: Incomplete => IO::println("incomplete")
 }

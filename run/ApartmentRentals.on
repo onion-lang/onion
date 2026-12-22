@@ -1,7 +1,7 @@
 // ApartmentRentals.on — apartment property management system
 // Exercises: records with methods, data-carrying enums, ADT enums, classes,
 // interfaces, collection pipelines (map/filter/fold/groupBy/sortedBy/find/
-// partition/zip/distinct), select/pattern matching, nullable, closures,
+// partition/zip/distinct), match/pattern matching, nullable, closures,
 // string interpolation, try/catch, recursion, while, foreach, extensions.
 
 // ── Extensions ──────────────────────────────────────────────────────────────
@@ -32,14 +32,14 @@ enum LeaseStatus {
   case Expired
   case Terminated(reason: String)
 public:
-  def isLive(): Boolean = select this {
-    case a is Active: true
-    else: false
+  def isLive(): Boolean = this match {
+    case a: Active => true
+    case _ => false
   }
-  def label(): String = select this {
-    case a is Active:     "Active (#{a.monthsLeft()} mo left)"
-    case e is Expired:    "Expired"
-    case t is Terminated: "Terminated: #{t.reason()}"
+  def label(): String = this match {
+    case a: Active => "Active (#{a.monthsLeft()} mo left)"
+    case e: Expired => "Expired"
+    case t: Terminated => "Terminated: #{t.reason()}"
   }
 }
 
@@ -92,12 +92,12 @@ record MaintenanceReq(
   priority: MaintenancePriority, resolved: Boolean
 ) {
 public:
-  def priorityLabel(): String = select priority() {
-    case MaintenancePriority::Emergency: "EMERGENCY"
-    case MaintenancePriority::High:      "HIGH"
-    case MaintenancePriority::Medium:    "MEDIUM"
-    case MaintenancePriority::Low:       "LOW"
-    else: "?"
+  def priorityLabel(): String = priority() match {
+    case MaintenancePriority::Emergency => "EMERGENCY"
+    case MaintenancePriority::High => "HIGH"
+    case MaintenancePriority::Medium => "MEDIUM"
+    case MaintenancePriority::Low => "LOW"
+    case _ => "?"
   }
   def statusLine(): String {
     val state = if resolved() { "[done]" } else { "[open]" }
@@ -149,9 +149,9 @@ public:
   def openRequests(): List[MaintenanceReq] =
     requests.filter { r -> !r.resolved() }
 
-  def isEmergency(r: MaintenanceReq): Boolean = select r.priority() {
-    case MaintenancePriority::Emergency: true
-    else: false
+  def isEmergency(r: MaintenanceReq): Boolean = r.priority() match {
+    case MaintenancePriority::Emergency => true
+    case _ => false
   }
 
   def emergencyRequests(): List[MaintenanceReq] =
@@ -328,9 +328,9 @@ IO::println("")
 def expiringWithin(ls: List[Lease], months: Int, idx: Int, count: Int): Int {
   if idx >= ls.size { return count }
   val l = ls[idx] as Lease
-  val more = select l.status() {
-    case a is Active: if a.monthsLeft() <= months { 1 } else { 0 }
-    else: 0
+  val more = l.status() match {
+    case a: Active => if a.monthsLeft() <= months { 1 } else { 0 }
+    case _ => 0
   }
   return expiringWithin(ls, months, idx + 1, count + more)
 }
@@ -339,10 +339,10 @@ IO::println("--- Leases expiring within 3 months: #{expiring3} ---")
 IO::println("")
 
 // Partition: high-priority vs other open requests
-def isHighPriority(r: MaintenanceReq): Boolean = select r.priority() {
-  case MaintenancePriority::Emergency: true
-  case MaintenancePriority::High:      true
-  else: false
+def isHighPriority(r: MaintenanceReq): Boolean = r.priority() match {
+  case MaintenancePriority::Emergency => true
+  case MaintenancePriority::High => true
+  case _ => false
 }
 val highPri  = mgr.openRequests().filter { r -> isHighPriority(r) }
 val otherPri = mgr.openRequests().filter { r -> !isHighPriority(r) }

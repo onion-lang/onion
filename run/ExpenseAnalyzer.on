@@ -3,7 +3,7 @@
 //
 // Exercises: records, data-carrying and plain enums, classes with
 // interfaces, generics, collection pipelines (map/filter/fold/sortedBy/
-// sortedByDescending/groupBy/find/partition/take), select/pattern
+// sortedByDescending/groupBy/find/partition/take), match/pattern
 // matching on enum values, nullable types, closures, string interpolation,
 // extension methods on Double and String, foreach over ranges and Maps.
 

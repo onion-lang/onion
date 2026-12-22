@@ -21,41 +21,41 @@ enum JVal {
   case JArr(items: List[JVal])
   case JObj(fields: List[JField])
 public:
-  def toJson(): String = select this {
-    case _n is JNull: "null"
-    case b is JBool:
+  def toJson(): String = this match {
+    case _n: JNull => "null"
+    case b: JBool =>
       if b.v() { "true" } else { "false" }
-    case n is JNum:
+    case n: JNum =>
       val d = n.n()
       val lng = d.longValue()
       if d == lng.doubleValue() { "" + lng } else { "" + d }
-    case s is JStr:
+    case s: JStr =>
       "\"" + s.s().replace("\\", "\\\\").replace("\"", "\\\"") + "\""
-    case a is JArr:
+    case a: JArr =>
       "[" + a.items().map { it -> it.toJson() }.join(", ") + "]"
-    case o is JObj:
+    case o: JObj =>
       val parts = o.fields().map { f -> "\"" + f.key() + "\": " + f.val_().toJson() }
       "{" + parts.join(", ") + "}"
   }
 
-  def prettyJson(indent: Int): String = select this {
-    case _n is JNull: "null"
-    case b is JBool:
+  def prettyJson(indent: Int): String = this match {
+    case _n: JNull => "null"
+    case b: JBool =>
       if b.v() { "true" } else { "false" }
-    case n is JNum:
+    case n: JNum =>
       val d = n.n()
       val lng = d.longValue()
       if d == lng.doubleValue() { "" + lng } else { "" + d }
-    case s is JStr:
+    case s: JStr =>
       "\"" + s.s().replace("\\", "\\\\").replace("\"", "\\\"") + "\""
-    case a is JArr:
+    case a: JArr =>
       if a.items().size == 0 { "[]" } else {
         val pad = Strings::repeat(" ", indent + 2)
         val innerPad = Strings::repeat(" ", indent)
         val items = a.items().map { it -> pad + it.prettyJson(indent + 2) }
         "[\n" + items.join(",\n") + "\n" + innerPad + "]"
       }
-    case o is JObj:
+    case o: JObj =>
       if o.fields().size == 0 { "{}" } else {
         val pad = Strings::repeat(" ", indent + 2)
         val innerPad = Strings::repeat(" ", indent)
@@ -67,88 +67,88 @@ public:
   }
 
   def get(key: String): JVal? =
-    select this {
-      case o is JObj:
+    this match {
+      case o: JObj =>
         o.fields().find { f -> f.key() == key }?.val_()
-      else: null
+      case _ => null
     }
 
   def at(idx: Int): JVal? =
-    select this {
-      case a is JArr:
+    this match {
+      case a: JArr =>
         val list = a.items()
         if idx >= 0 && idx < list.size { list[idx] } else { null }
-      else: null
+      case _ => null
     }
 
   def size(): Int =
-    select this {
-      case a is JArr: a.items().size
-      case o is JObj: o.fields().size
-      else: 0
+    this match {
+      case a: JArr => a.items().size
+      case o: JObj => o.fields().size
+      case _ => 0
     }
 
   def asStr(): String? =
-    select this {
-      case s is JStr: s.s()
-      else: null
+    this match {
+      case s: JStr => s.s()
+      case _ => null
     }
 
   def asNum(): Double? =
-    select this {
-      case n is JNum: n.n()
-      else: null
+    this match {
+      case n: JNum => n.n()
+      case _ => null
     }
 
   def asBool(): Boolean? =
-    select this {
-      case b is JBool: b.v()
-      else: null
+    this match {
+      case b: JBool => b.v()
+      case _ => null
     }
 
   def isNull_(): Boolean =
-    select this {
-      case _n is JNull: true
-      else: false
+    this match {
+      case _n: JNull => true
+      case _ => false
     }
 
   def isObj(): Boolean =
-    select this {
-      case _o is JObj: true
-      else: false
+    this match {
+      case _o: JObj => true
+      case _ => false
     }
 
   def isArr(): Boolean =
-    select this {
-      case _a is JArr: true
-      else: false
+    this match {
+      case _a: JArr => true
+      case _ => false
     }
 
   def keys(): List[String] =
-    select this {
-      case o is JObj: o.fields().map { f -> f.key() }
-      else: []
+    this match {
+      case o: JObj => o.fields().map { f -> f.key() }
+      case _ => []
     }
 
   def values(): List[JVal] =
-    select this {
-      case a is JArr: a.items()
-      case o is JObj: o.fields().map { f -> f.val_() }
-      else: []
+    this match {
+      case a: JArr => a.items()
+      case o: JObj => o.fields().map { f -> f.val_() }
+      case _ => []
     }
 
   def merge(other: JVal): JVal =
-    select this {
-      case o is JObj:
-        select other {
-          case p is JObj:
+    this match {
+      case o: JObj =>
+        other match {
+          case p: JObj =>
             val combined = o.fields().filter { f ->
               p.fields().find { g -> g.key() == f.key() } == null
             }
             new JObj(combined + p.fields())
-          else: this
+          case _ => this
         }
-      else: other
+      case _ => other
     }
 }
 

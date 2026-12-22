@@ -108,15 +108,15 @@ if back != null {
 ## HTTPを提供する
 
 **`MiniService.on`** はリクエストを送る側ではなく答える側です。ルーティングはパスに対する
-`select` で書けるので、正規表現パターンのキャプチャがそのまま値として束縛されます。
+`match` で書けるので、正規表現パターンのキャプチャがそのまま値として束縛されます。
 
 ```onion
 val server = Server::start("localhost", 8080)
 
-server.handleAll((req) -> select req.path() {
-  case re"/users/(\d+)" (id): Server::json("{\"id\": " + id + "}")
-  case "/health":             Server::text("ok")
-  else:                       Server::notFound()
+server.handleAll((req) -> req.path() match {
+  case re"/users/(\d+)" (id) => Server::json("{\"id\": " + id + "}")
+  case "/health" => Server::text("ok")
+  case _ => Server::notFound()
 })
 
 IO::println("listening on " + server.port())

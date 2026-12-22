@@ -2,7 +2,7 @@
 // Exercises: interface, class hierarchy with mutable state, 1D arrays,
 // for / while loops, recursion (merge / quick sort), records with methods,
 // plain enum, data-carrying ADT enum, collection pipelines
-// (map / filter / sortedBy / fold / find / groupBy), select + exhaustiveness,
+// (map / filter / sortedBy / fold / find / groupBy), match + exhaustiveness,
 // nullable types, closures, string interpolation, try/catch, foreach on
 // lists and foreach (k,v) on Map.
 
@@ -61,15 +61,15 @@ def arr5(a0: Int, a1: Int, a2: Int, a3: Int, a4: Int): Int[] {
 enum Complexity {
   QUADRATIC, LINEARITHMIC, LINEAR
 public:
-  def bigO(): String = select this {
-    case Complexity::QUADRATIC:    "O(n²)"
-    case Complexity::LINEARITHMIC: "O(n log n)"
-    case Complexity::LINEAR:       "O(n)"
-    else: "?"
+  def bigO(): String = this match {
+    case Complexity::QUADRATIC => "O(n²)"
+    case Complexity::LINEARITHMIC => "O(n log n)"
+    case Complexity::LINEAR => "O(n)"
+    case _ => "?"
   }
-  def isEfficient(): Boolean = select this {
-    case Complexity::QUADRATIC: false
-    else: true
+  def isEfficient(): Boolean = this match {
+    case Complexity::QUADRATIC => false
+    case _ => true
   }
 }
 
@@ -79,13 +79,13 @@ enum SortFamily {
   case Comparison(label: String, complexity: Complexity)
   case Distribution(label: String, range: Int)
 public:
-  def display(): String = select this {
-    case c is Comparison:   c.label() + " — " + c.complexity().bigO()
-    case d is Distribution: d.label() + " — O(n + k), k=" + d.range()
+  def display(): String = this match {
+    case c: Comparison => c.label() + " — " + c.complexity().bigO()
+    case d: Distribution => d.label() + " — O(n + k), k=" + d.range()
   }
-  def efficient(): Boolean = select this {
-    case c is Comparison:   c.complexity().isEfficient()
-    case d is Distribution: true
+  def efficient(): Boolean = this match {
+    case c: Comparison => c.complexity().isEfficient()
+    case d: Distribution => true
   }
 }
 

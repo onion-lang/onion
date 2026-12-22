@@ -1,6 +1,6 @@
 // MusicTheory — a music theory engine: notes, intervals, chords, scales, progressions.
 // Exercises: homogeneous enums, records, collection pipelines (map/filter/fold/zip/
-// sortedBy/distinct/partition/find), pattern matching (select), string interpolation,
+// sortedBy/distinct/partition/find), pattern matching (match), string interpolation,
 // closures, nullable types, while/foreach, extension methods, top-level functions.
 
 // ─── Enumerations ─────────────────────────────────────────────────────────
@@ -31,34 +31,34 @@ public:
 }
 
 // ─── Note utilities ────────────────────────────────────────────────────────
-def noteIndex(n: NoteName): Int = select n {
-  case C:  0
-  case Cs: 1
-  case D:  2
-  case Eb: 3
-  case E:  4
-  case F:  5
-  case Fs: 6
-  case G:  7
-  case Ab: 8
-  case A:  9
-  case Bb: 10
-  case B:  11
+def noteIndex(n: NoteName): Int = n match {
+  case C => 0
+  case Cs => 1
+  case D => 2
+  case Eb => 3
+  case E => 4
+  case F => 5
+  case Fs => 6
+  case G => 7
+  case Ab => 8
+  case A => 9
+  case Bb => 10
+  case B => 11
 }
 
-def noteName(n: NoteName): String = select n {
-  case C:  "C"
-  case Cs: "C#"
-  case D:  "D"
-  case Eb: "Eb"
-  case E:  "E"
-  case F:  "F"
-  case Fs: "F#"
-  case G:  "G"
-  case Ab: "Ab"
-  case A:  "A"
-  case Bb: "Bb"
-  case B:  "B"
+def noteName(n: NoteName): String = n match {
+  case C => "C"
+  case Cs => "C#"
+  case D => "D"
+  case Eb => "Eb"
+  case E => "E"
+  case F => "F"
+  case Fs => "F#"
+  case G => "G"
+  case Ab => "Ab"
+  case A => "A"
+  case Bb => "Bb"
+  case B => "B"
 }
 
 val CHROMATIC: List[NoteName] = [
@@ -76,43 +76,43 @@ def intervalBetween(from: NoteName, to: NoteName): Int {
   return (noteIndex(to) - noteIndex(from) + 12) % 12
 }
 
-def intervalName(s: Int): String = select s % 12 {
-  case 0:  "Unison"
-  case 1:  "min 2nd"
-  case 2:  "Maj 2nd"
-  case 3:  "min 3rd"
-  case 4:  "Maj 3rd"
-  case 5:  "Perf 4th"
-  case 6:  "Tritone"
-  case 7:  "Perf 5th"
-  case 8:  "min 6th"
-  case 9:  "Maj 6th"
-  case 10: "min 7th"
-  case 11: "Maj 7th"
-  else:    "?"
+def intervalName(s: Int): String = s % 12 match {
+  case 0 => "Unison"
+  case 1 => "min 2nd"
+  case 2 => "Maj 2nd"
+  case 3 => "min 3rd"
+  case 4 => "Maj 3rd"
+  case 5 => "Perf 4th"
+  case 6 => "Tritone"
+  case 7 => "Perf 5th"
+  case 8 => "min 6th"
+  case 9 => "Maj 6th"
+  case 10 => "min 7th"
+  case 11 => "Maj 7th"
+  case _ => "?"
 }
 
 // ─── Chord utilities ───────────────────────────────────────────────────────
-def chordIntervals(q: ChordQuality): List[Int] = select q {
-  case MAJOR: [0, 4, 7]
-  case MINOR: [0, 3, 7]
-  case DIM:   [0, 3, 6]
-  case AUG:   [0, 4, 8]
-  case DOM7:  [0, 4, 7, 10]
-  case MAJ7:  [0, 4, 7, 11]
-  case MIN7:  [0, 3, 7, 10]
-  case DIM7:  [0, 3, 6, 9]
+def chordIntervals(q: ChordQuality): List[Int] = q match {
+  case MAJOR => [0, 4, 7]
+  case MINOR => [0, 3, 7]
+  case DIM => [0, 3, 6]
+  case AUG => [0, 4, 8]
+  case DOM7 => [0, 4, 7, 10]
+  case MAJ7 => [0, 4, 7, 11]
+  case MIN7 => [0, 3, 7, 10]
+  case DIM7 => [0, 3, 6, 9]
 }
 
-def chordQualityLabel(q: ChordQuality): String = select q {
-  case MAJOR: ""
-  case MINOR: "m"
-  case DIM:   "°"
-  case AUG:   "+"
-  case DOM7:  "7"
-  case MAJ7:  "Δ7"
-  case MIN7:  "m7"
-  case DIM7:  "°7"
+def chordQualityLabel(q: ChordQuality): String = q match {
+  case MAJOR => ""
+  case MINOR => "m"
+  case DIM => "°"
+  case AUG => "+"
+  case DOM7 => "7"
+  case MAJ7 => "Δ7"
+  case MIN7 => "m7"
+  case DIM7 => "°7"
 }
 
 def buildChordNotes(root: NoteName, q: ChordQuality): List[NoteName] {
@@ -127,30 +127,30 @@ def chordDisplay(root: NoteName, q: ChordQuality): String {
 }
 
 // ─── Scale utilities ───────────────────────────────────────────────────────
-def scaleIntervals(m: ScaleMode): List[Int] = select m {
-  case MAJOR:      [0, 2, 4, 5, 7, 9, 11]
-  case NAT_MINOR:  [0, 2, 3, 5, 7, 8, 10]
-  case DORIAN:     [0, 2, 3, 5, 7, 9, 10]
-  case PHRYGIAN:   [0, 1, 3, 5, 7, 8, 10]
-  case LYDIAN:     [0, 2, 4, 6, 7, 9, 11]
-  case MIXOLYDIAN: [0, 2, 4, 5, 7, 9, 10]
-  case LOCRIAN:    [0, 1, 3, 5, 6, 8, 10]
-  case PENT_MAJOR: [0, 2, 4, 7, 9]
-  case PENT_MINOR: [0, 3, 5, 7, 10]
-  case BLUES:      [0, 3, 5, 6, 7, 10]
+def scaleIntervals(m: ScaleMode): List[Int] = m match {
+  case MAJOR => [0, 2, 4, 5, 7, 9, 11]
+  case NAT_MINOR => [0, 2, 3, 5, 7, 8, 10]
+  case DORIAN => [0, 2, 3, 5, 7, 9, 10]
+  case PHRYGIAN => [0, 1, 3, 5, 7, 8, 10]
+  case LYDIAN => [0, 2, 4, 6, 7, 9, 11]
+  case MIXOLYDIAN => [0, 2, 4, 5, 7, 9, 10]
+  case LOCRIAN => [0, 1, 3, 5, 6, 8, 10]
+  case PENT_MAJOR => [0, 2, 4, 7, 9]
+  case PENT_MINOR => [0, 3, 5, 7, 10]
+  case BLUES => [0, 3, 5, 6, 7, 10]
 }
 
-def scaleModeName(m: ScaleMode): String = select m {
-  case MAJOR:      "Major"
-  case NAT_MINOR:  "Natural Minor"
-  case DORIAN:     "Dorian"
-  case PHRYGIAN:   "Phrygian"
-  case LYDIAN:     "Lydian"
-  case MIXOLYDIAN: "Mixolydian"
-  case LOCRIAN:    "Locrian"
-  case PENT_MAJOR: "Pentatonic Major"
-  case PENT_MINOR: "Pentatonic Minor"
-  case BLUES:      "Blues"
+def scaleModeName(m: ScaleMode): String = m match {
+  case MAJOR => "Major"
+  case NAT_MINOR => "Natural Minor"
+  case DORIAN => "Dorian"
+  case PHRYGIAN => "Phrygian"
+  case LYDIAN => "Lydian"
+  case MIXOLYDIAN => "Mixolydian"
+  case LOCRIAN => "Locrian"
+  case PENT_MAJOR => "Pentatonic Major"
+  case PENT_MINOR => "Pentatonic Minor"
+  case BLUES => "Blues"
 }
 
 def buildScale(root: NoteName, m: ScaleMode): List[NoteName] {
@@ -185,15 +185,15 @@ def diatonicTriads(root: NoteName, m: ScaleMode): List[String] {
     } else {
       ChordQuality::AUG
     }
-    val roman: String = select i {
-      case 0: "I"
-      case 1: "II"
-      case 2: "III"
-      case 3: "IV"
-      case 4: "V"
-      case 5: "VI"
-      case 6: "VII"
-      else:   "?"
+    val roman: String = i match {
+      case 0 => "I"
+      case 1 => "II"
+      case 2 => "III"
+      case 3 => "IV"
+      case 4 => "V"
+      case 5 => "VI"
+      case 6 => "VII"
+      case _ => "?"
     }
     val label: String = noteName(degRoot) + chordQualityLabel(quality)
     result.add("#{roman,-4} = #{label}")

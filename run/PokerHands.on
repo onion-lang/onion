@@ -2,7 +2,7 @@
 // Exercises: data-carrying enums (Rank), plain enums (Suit) with methods,
 // ADT/case-enums (HandKind), records with methods (Card, EvalResult),
 // interfaces (Displayable), classes, collection pipelines (groupBy/sortedBy/
-// filter/map/fold), pattern matching (select/case-is), extension methods on
+// filter/map/fold), pattern matching (match/case-is), extension methods on
 // Int and Double, string interpolation, foreach over List and Map (k,v),
 // nullable types, try/catch, while loop, recursion.
 
@@ -20,17 +20,17 @@ enum Rank(value: Int) {
 enum Suit {
   HEARTS, DIAMONDS, CLUBS, SPADES
 public:
-  def symbol(): String = select this {
-    case Suit::HEARTS:   "♥"
-    case Suit::DIAMONDS: "♦"
-    case Suit::CLUBS:    "♣"
-    case Suit::SPADES:   "♠"
-    else: "?"
+  def symbol(): String = this match {
+    case Suit::HEARTS => "♥"
+    case Suit::DIAMONDS => "♦"
+    case Suit::CLUBS => "♣"
+    case Suit::SPADES => "♠"
+    case _ => "?"
   }
   def isRed(): Boolean {
-    select this {
-      case Suit::HEARTS, Suit::DIAMONDS: return true
-      else: return false
+    this match {
+      case Suit::HEARTS | Suit::DIAMONDS => return true
+      case _ => return false
     }
   }
 }
@@ -40,12 +40,12 @@ public:
 record Card(rank: Rank, suit: Suit) {
 public:
   def rankShort(): String {
-    select rank().value() {
-      case 11: return "J"
-      case 12: return "Q"
-      case 13: return "K"
-      case 14: return "A"
-      else:    return "" + rank().value()
+    rank().value() match {
+      case 11 => return "J"
+      case 12 => return "Q"
+      case 13 => return "K"
+      case 14 => return "A"
+      case _ => return "" + rank().value()
     }
   }
   def display(): String = rankShort() + suit().symbol()
@@ -71,32 +71,32 @@ enum HandKind {
 }
 
 def kindName(hk: HandKind): String {
-  select hk {
-    case h is HighCard:      return "High Card"
-    case h is OnePair:       return "One Pair"
-    case h is TwoPair:       return "Two Pair"
-    case h is ThreeOfAKind:  return "Three of a Kind"
-    case h is Straight:      return "Straight"
-    case h is Flush:         return "Flush"
-    case h is FullHouse:     return "Full House"
-    case h is FourOfAKind:   return "Four of a Kind"
-    case h is StraightFlush: return "Straight Flush"
-    case h is RoyalFlush:    return "Royal Flush"
+  hk match {
+    case h: HighCard => return "High Card"
+    case h: OnePair => return "One Pair"
+    case h: TwoPair => return "Two Pair"
+    case h: ThreeOfAKind => return "Three of a Kind"
+    case h: Straight => return "Straight"
+    case h: Flush => return "Flush"
+    case h: FullHouse => return "Full House"
+    case h: FourOfAKind => return "Four of a Kind"
+    case h: StraightFlush => return "Straight Flush"
+    case h: RoyalFlush => return "Royal Flush"
   }
 }
 
 def kindRank(hk: HandKind): Int {
-  select hk {
-    case h is HighCard:      return 0
-    case h is OnePair:       return 1
-    case h is TwoPair:       return 2
-    case h is ThreeOfAKind:  return 3
-    case h is Straight:      return 4
-    case h is Flush:         return 5
-    case h is FullHouse:     return 6
-    case h is FourOfAKind:   return 7
-    case h is StraightFlush: return 8
-    case h is RoyalFlush:    return 9
+  hk match {
+    case h: HighCard => return 0
+    case h: OnePair => return 1
+    case h: TwoPair => return 2
+    case h: ThreeOfAKind => return 3
+    case h: Straight => return 4
+    case h: Flush => return 5
+    case h: FullHouse => return 6
+    case h: FourOfAKind => return 7
+    case h: StraightFlush => return 8
+    case h: RoyalFlush => return 9
   }
 }
 
@@ -427,10 +427,10 @@ IO::println("")
 IO::println("── Nullable Find ──")
 val sfHand = (dealt as List[Object]).find { h ->
   val er = h as EvalResult
-  select er.kind() {
-    case x is StraightFlush: true
-    case x is RoyalFlush:    true
-    else: false
+  er.kind() match {
+    case x: StraightFlush => true
+    case x: RoyalFlush => true
+    case _ => false
   }
 }
 if sfHand != null {

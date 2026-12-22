@@ -65,81 +65,81 @@ public:
   def this {}
 
   def children(node: Object): Object[] {
-    select node {
+    node match {
       // leaves
-      case n is TypedAST.RefLocal: return NONE
-      case n is TypedAST.This: return NONE
-      case n is TypedAST.OuterThis: return NONE
-      case n is TypedAST.NullValue: return NONE
-      case n is TypedAST.ClassLiteral: return NONE
-      case n is TypedAST.IntValue: return NONE
-      case n is TypedAST.LongValue: return NONE
-      case n is TypedAST.DoubleValue: return NONE
-      case n is TypedAST.FloatValue: return NONE
-      case n is TypedAST.BoolValue: return NONE
-      case n is TypedAST.ByteValue: return NONE
-      case n is TypedAST.ShortValue: return NONE
-      case n is TypedAST.CharacterValue: return NONE
-      case n is TypedAST.StringValue: return NONE
-      case n is TypedAST.RefStaticField: return NONE
-      case n is TypedAST.NOP: return NONE
-      case n is TypedAST.Break: return NONE
-      case n is TypedAST.Continue: return NONE
-      case n is TypedAST.DefaultArgument: return NONE
+      case n: TypedAST.RefLocal => return NONE
+      case n: TypedAST.This => return NONE
+      case n: TypedAST.OuterThis => return NONE
+      case n: TypedAST.NullValue => return NONE
+      case n: TypedAST.ClassLiteral => return NONE
+      case n: TypedAST.IntValue => return NONE
+      case n: TypedAST.LongValue => return NONE
+      case n: TypedAST.DoubleValue => return NONE
+      case n: TypedAST.FloatValue => return NONE
+      case n: TypedAST.BoolValue => return NONE
+      case n: TypedAST.ByteValue => return NONE
+      case n: TypedAST.ShortValue => return NONE
+      case n: TypedAST.CharacterValue => return NONE
+      case n: TypedAST.StringValue => return NONE
+      case n: TypedAST.RefStaticField => return NONE
+      case n: TypedAST.NOP => return NONE
+      case n: TypedAST.Break => return NONE
+      case n: TypedAST.Continue => return NONE
+      case n: TypedAST.DefaultArgument => return NONE
       // one child
-      case n is TypedAST.ArrayLength: return one(n.target())
-      case n is TypedAST.NonNullAssert: return one(n.target())
-      case n is TypedAST.AsInstanceOf: return one(n.target())
-      case n is TypedAST.InstanceOf: return one(n.target())
-      case n is TypedAST.RefField: return one(n.target())
-      case n is TypedAST.SafeFieldAccess: return one(n.target())
-      case n is TypedAST.SetLocal: return one(n.value())
-      case n is TypedAST.SetStaticField: return one(n.value())
-      case n is TypedAST.UnaryTerm: return one(n.operand())
-      case n is TypedAST.ExpressionActionStatement: return one(n.term())
-      case n is TypedAST.Return: return if n.term() == null { NONE } else { one(n.term()) }
-      case n is TypedAST.Throw: return one(n.term())
-      case n is TypedAST.StatementTerm: return one(n.statement())
-      case n is TypedAST.NewClosure: return one(n.block())
+      case n: TypedAST.ArrayLength => return one(n.target())
+      case n: TypedAST.NonNullAssert => return one(n.target())
+      case n: TypedAST.AsInstanceOf => return one(n.target())
+      case n: TypedAST.InstanceOf => return one(n.target())
+      case n: TypedAST.RefField => return one(n.target())
+      case n: TypedAST.SafeFieldAccess => return one(n.target())
+      case n: TypedAST.SetLocal => return one(n.value())
+      case n: TypedAST.SetStaticField => return one(n.value())
+      case n: TypedAST.UnaryTerm => return one(n.operand())
+      case n: TypedAST.ExpressionActionStatement => return one(n.term())
+      case n: TypedAST.Return => return if n.term() == null { NONE } else { one(n.term()) }
+      case n: TypedAST.Throw => return one(n.term())
+      case n: TypedAST.StatementTerm => return one(n.statement())
+      case n: TypedAST.NewClosure => return one(n.block())
       // two or three children
-      case n is TypedAST.RefArray: return two(n.target(), n.index())
-      case n is TypedAST.SafeRefArray: return two(n.target(), n.index())
-      case n is TypedAST.SetArray: return three(n.target(), n.index(), n.value())
-      case n is TypedAST.BinaryTerm: return two(n.lhs(), n.rhs())
-      case n is TypedAST.SetField: return two(n.target(), n.value())
-      case n is TypedAST.SynchronizedTerm: return two(n.lock(), n.body())
-      case n is TypedAST.Synchronized: return two(n.term(), n.statement())
-      case n is TypedAST.IfStatement:
+      case n: TypedAST.RefArray => return two(n.target(), n.index())
+      case n: TypedAST.SafeRefArray => return two(n.target(), n.index())
+      case n: TypedAST.SetArray => return three(n.target(), n.index(), n.value())
+      case n: TypedAST.BinaryTerm => return two(n.lhs(), n.rhs())
+      case n: TypedAST.SetField => return two(n.target(), n.value())
+      case n: TypedAST.SynchronizedTerm => return two(n.lock(), n.body())
+      case n: TypedAST.Synchronized => return two(n.term(), n.statement())
+      case n: TypedAST.IfStatement =>
         return if n.elseStatement() == null { two(n.condition(), n.thenStatement()) } else { three(n.condition(), n.thenStatement(), n.elseStatement()) }
-      case n is TypedAST.ConditionalLoop:
+      case n: TypedAST.ConditionalLoop =>
         return if n.update() == null { two(n.condition(), n.stmt()) } else { three(n.condition(), n.stmt(), n.update()) }
       // arrays of children
-      case n is TypedAST.Begin: return all(n.terms())
-      case n is TypedAST.StatementBlock: return all(n.statements())
-      case n is TypedAST.Call: return after(n.target(), all(n.parameters()))
-      case n is TypedAST.SafeCall: return after(n.target(), all(n.parameters()))
-      case n is TypedAST.SafeStaticExtensionCall: return after(n.target(), all(n.parameters()))
-      case n is TypedAST.CallSuper: return after(n.target(), all(n.params()))
-      case n is TypedAST.CallStatic: return all(n.parameters())
-      case n is TypedAST.NewObject: return all(n.parameters())
-      case n is TypedAST.NewArray: return all(n.parameters())
-      case n is TypedAST.NewArrayWithValues: return all(n.values())
-      case n is TypedAST.ListLiteral: return all(n.elements())
-      case n is TypedAST.MapLiteral:
+      case n: TypedAST.Begin => return all(n.terms())
+      case n: TypedAST.StatementBlock => return all(n.statements())
+      case n: TypedAST.Call => return after(n.target(), all(n.parameters()))
+      case n: TypedAST.SafeCall => return after(n.target(), all(n.parameters()))
+      case n: TypedAST.SafeStaticExtensionCall => return after(n.target(), all(n.parameters()))
+      case n: TypedAST.CallSuper => return after(n.target(), all(n.params()))
+      case n: TypedAST.CallStatic => return all(n.parameters())
+      case n: TypedAST.NewObject => return all(n.parameters())
+      case n: TypedAST.NewArray => return all(n.parameters())
+      case n: TypedAST.NewArrayWithValues => return all(n.values())
+      case n: TypedAST.ListLiteral => return all(n.elements())
+      case n: TypedAST.MapLiteral =>
         val keys = all(n.keys())
         val values = all(n.values())
         val both = new Object[keys.length + values.length]
         System::arraycopy(keys, 0, both, 0, keys.length)
         System::arraycopy(values, 0, both, keys.length, values.length)
         return both
-      case n is TypedAST.Try:
+      case n: TypedAST.Try =>
         // The resource initializers are not listed: `exists` enters them only when asked.
         val parts = new ArrayList[Object]()
         if n.tryStatement() != null { parts.add(n.tryStatement()) }
         foreach handler in n.catchStatements() { parts.add(handler) }
         if n.finallyStatement() != null { parts.add(n.finallyStatement()) }
         return parts.toArray()
-      else:
+      case _ =>
         // A node class this walk does not know: found through its accessors.
         return OnionTermScans::otherChildren(node)
     }

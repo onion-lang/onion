@@ -109,15 +109,15 @@ syntax(within)[T] within!(limit:Expr[Duration]) body:Block[T] : T = body
 A template can choose by the syntactic type of an argument. The choice is made while compiling:
 
 ```onion
-syntax(seconds) n:Expr[Int] "s" : Duration = select n {
-  case k is Literal[Int] when k.value < 0: error("Write 0 or more seconds.")
-  else: Duration::ofSeconds(n as Long)
+syntax(seconds) n:Expr[Int] "s" : Duration = n match {
+  case k: Literal[Int] if k.value < 0 => error("Write 0 or more seconds.")
+  case _ => Duration::ofSeconds(n as Long)
 }
 ```
 
-- A case names `Literal[T]`, `Name` or a syntax: `case t is seconds:`.
-- `when` compares the literal's value. It cannot call your functions.
-- `else` is required. A branch that is `error("...")` rejects the use (E0127).
+- A case names `Literal[T]`, `Name` or a syntax: `case t: seconds =>`.
+- An `if` guard compares the literal's value. It cannot call your functions.
+- `case _` is required. A branch that is `error("...")` rejects the use (E0127).
 
 `x.text` is the source text of an argument:
 

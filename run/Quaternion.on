@@ -2,7 +2,7 @@
 //
 // Exercises: record with operator methods, law/example clauses; extension
 // methods on Double; ADT case-enum (Axis); collection pipelines (map/fold);
-// string interpolation; nullable; select/pattern match; foreach / while.
+// string interpolation; nullable; match/pattern match; foreach / while.
 
 import { java.lang.Math as JMath; }
 
@@ -199,15 +199,15 @@ public:
 enum Axis {
   X, Y, Z
 public:
-  def unitVec(): Vec3 = select this {
-    case Axis::X: new Vec3(1.0, 0.0, 0.0)
-    case Axis::Y: new Vec3(0.0, 1.0, 0.0)
-    case Axis::Z: new Vec3(0.0, 0.0, 1.0)
+  def unitVec(): Vec3 = this match {
+    case Axis::X => new Vec3(1.0, 0.0, 0.0)
+    case Axis::Y => new Vec3(0.0, 1.0, 0.0)
+    case Axis::Z => new Vec3(0.0, 0.0, 1.0)
   }
-  def label(): String = select this {
-    case Axis::X: "X"
-    case Axis::Y: "Y"
-    case Axis::Z: "Z"
+  def label(): String = this match {
+    case Axis::X => "X"
+    case Axis::Y => "Y"
+    case Axis::Z => "Z"
   }
 }
 

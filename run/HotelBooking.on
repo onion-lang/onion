@@ -2,7 +2,7 @@
 // Exercises: data-carrying enums, ADT case enums, records with methods,
 // interfaces, class inheritance, generics, collection pipelines
 // (map/filter/fold/groupBy/sortedBy/distinct/find/partition/zip/take),
-// select/pattern matching, nullable, closures, string interpolation,
+// match/pattern matching, nullable, closures, string interpolation,
 // try/catch, recursion, while, foreach (list + map + range), extension methods.
 
 // ─── Enums ────────────────────────────────────────────────────────────────────
@@ -29,18 +29,18 @@ enum BookingStatus {
   case CheckedOut(checkOutDate: String, finalTotal: Int)
   case Cancelled(reason: String)
 public:
-  def label(): String = select this {
-    case s is Pending:    "Pending"
-    case s is Confirmed:  "Confirmed (##{s.confirmCode()})"
-    case s is CheckedIn:  "Checked in #{s.actualDate()}"
-    case s is CheckedOut: "Checked out #{s.checkOutDate()} — $#{s.finalTotal()}"
-    case s is Cancelled:  "Cancelled: #{s.reason()}"
+  def label(): String = this match {
+    case s: Pending => "Pending"
+    case s: Confirmed => "Confirmed (##{s.confirmCode()})"
+    case s: CheckedIn => "Checked in #{s.actualDate()}"
+    case s: CheckedOut => "Checked out #{s.checkOutDate()} — $#{s.finalTotal()}"
+    case s: Cancelled => "Cancelled: #{s.reason()}"
   }
-  def isActive(): Boolean = select this {
-    case s is Pending:   true
-    case s is Confirmed: true
-    case s is CheckedIn: true
-    else:                false
+  def isActive(): Boolean = this match {
+    case s: Pending => true
+    case s: Confirmed => true
+    case s: CheckedIn => true
+    case _ => false
   }
 }
 
@@ -54,17 +54,17 @@ public:
 
 record Guest(name: String, email: String, loyaltyTier: Int) {
 public:
-  def tierLabel(): String = select loyaltyTier() {
-    case 1: "Silver"
-    case 2: "Gold"
-    case 3: "Platinum"
-    else:   "Standard"
+  def tierLabel(): String = loyaltyTier() match {
+    case 1 => "Silver"
+    case 2 => "Gold"
+    case 3 => "Platinum"
+    case _ => "Standard"
   }
-  def discount(): Double = select loyaltyTier() {
-    case 1: 0.05
-    case 2: 0.10
-    case 3: 0.15
-    else:   0.0
+  def discount(): Double = loyaltyTier() match {
+    case 1 => 0.05
+    case 2 => 0.10
+    case 3 => 0.15
+    case _ => 0.0
   }
 }
 

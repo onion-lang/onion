@@ -2,7 +2,7 @@
 //
 // Exercises: records; plain enum; closures; typed collection pipelines
 // (map/filter/fold/sortedBy/find); while loops; foreach (ranges and enum
-// values); pattern matching on select; string interpolation; helper functions.
+// values); pattern matching on match; string interpolation; helper functions.
 
 import {
   java.lang.Math
@@ -22,10 +22,10 @@ enum DistanceMetric { Euclidean, Manhattan, Chebyshev }
 def dist(p: Point, c: Centroid, metric: DistanceMetric): Double {
   val dx = p.x() - c.x()
   val dy = p.y() - c.y()
-  return select metric {
-    case DistanceMetric::Euclidean: Math::sqrt(dx * dx + dy * dy)
-    case DistanceMetric::Manhattan: Math::abs(dx) + Math::abs(dy)
-    case DistanceMetric::Chebyshev: Math::max(Math::abs(dx), Math::abs(dy))
+  return metric match {
+    case DistanceMetric::Euclidean => Math::sqrt(dx * dx + dy * dy)
+    case DistanceMetric::Manhattan => Math::abs(dx) + Math::abs(dy)
+    case DistanceMetric::Chebyshev => Math::max(Math::abs(dx), Math::abs(dy))
   }
 }
 
@@ -130,10 +130,10 @@ def wcss(asgn: List[Assignment], centroids: List[Centroid]): Double {
 // ── Labels and printing ───────────────────────────────────────────────────────
 
 def metricLabel(m: DistanceMetric): String {
-  return select m {
-    case DistanceMetric::Euclidean: "Euclidean"
-    case DistanceMetric::Manhattan: "Manhattan"
-    case DistanceMetric::Chebyshev: "Chebyshev"
+  return m match {
+    case DistanceMetric::Euclidean => "Euclidean"
+    case DistanceMetric::Manhattan => "Manhattan"
+    case DistanceMetric::Chebyshev => "Chebyshev"
   }
 }
 

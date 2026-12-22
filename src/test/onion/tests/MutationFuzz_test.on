@@ -27,29 +27,29 @@ class MutationFuzzSpec extends CorpusSuite {
   }
 
   def mutate(src: String): String {
-    select rng.nextInt(7) {
-      case 0:
+    rng.nextInt(7) match {
+      case 0 =>
         if src.length() < 10 { return src }
         val start = rng.nextInt(src.length() - 5)
         val length = 1 + rng.nextInt(java.lang.Math::min(20, src.length() - start - 1))
         return src.substring(0, start) + src.substring(start + length)
-      case 1:
+      case 1 =>
         val lines = new ArrayList[String](src.lines().toList())
         if lines.size() < 2 { return src }
         Collections::swap(lines, rng.nextInt(lines.size()), rng.nextInt(lines.size()))
         return String::join("\n", lines)
-      case 2: return replaceOne(src, braces, "")
-      case 3:
+      case 2 => return replaceOne(src, braces, "")
+      case 3 =>
         if src.length() < 10 { return src }
         return src.substring(0, 5 + rng.nextInt(src.length() - 5))
-      case 4: return replaceOne(src, words, "null")
-      case 5:
+      case 4 => return replaceOne(src, words, "null")
+      case 5 =>
         val lines = new ArrayList[String](src.lines().toList())
         if lines.isEmpty() { return src }
         val index = rng.nextInt(lines.size())
         lines.add(index + 1, lines.get(index))
         return String::join("\n", lines)
-      else: return src.replaceFirst("String", "Int")
+      case _ => return src.replaceFirst("String", "Int")
     }
   }
 

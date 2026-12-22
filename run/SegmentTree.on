@@ -125,10 +125,10 @@ enum QueryResult {
   case MinResult(minimum: Int, label: String)
   case MaxResult(maximum: Int, label: String)
 public:
-  def display(): String = select this {
-    case r is SumResult: "Sum  [#{r.label()}]: #{r.total()} mm"
-    case r is MinResult: "Min  [#{r.label()}]: #{r.minimum()} °C"
-    case r is MaxResult: "Max  [#{r.label()}]: #{r.maximum()} °C"
+  def display(): String = this match {
+    case r: SumResult => "Sum  [#{r.label()}]: #{r.total()} mm"
+    case r: MinResult => "Min  [#{r.label()}]: #{r.minimum()} °C"
+    case r: MaxResult => "Max  [#{r.label()}]: #{r.maximum()} °C"
   }
 }
 

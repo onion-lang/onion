@@ -3,7 +3,7 @@
 //
 // Exercises: records, ADT case-enum, homogeneous enum, classes, HashMap,
 // ArrayList, collection pipelines (map/filter/fold/sortedBy/groupBy),
-// extension Int, closures, nullable types, while/foreach, select / type
+// extension Int, closures, nullable types, while/foreach, match / type
 // patterns, string interpolation, try/catch, do[Option] notation.
 
 import {
@@ -49,10 +49,10 @@ record GraphStats(
 enum TraversalMode {
   BFS, DFS
 public:
-  def displayName(): String = select this {
-    case TraversalMode::BFS: "Breadth-First Search"
-    case TraversalMode::DFS: "Depth-First Search"
-    else: "?"
+  def displayName(): String = this match {
+    case TraversalMode::BFS => "Breadth-First Search"
+    case TraversalMode::DFS => "Depth-First Search"
+    case _ => "?"
   }
 }
 

@@ -4,7 +4,7 @@
 //   all 17 placements succeed deterministically — no conflicts.
 // Exercises: ADT enum (Direction), data-carrying enum (WordRating), records with
 //   methods, classes with 2D List[List[String]] grid, collection pipelines
-//   (map/filter/fold/sortedBy/distinct/groupBy/find/partition), select/pattern
+//   (map/filter/fold/sortedBy/distinct/groupBy/find/partition), match/pattern
 //   matching, extension methods on Int/String/Double, closures, nullable, try/catch,
 //   string interpolation, recursion, foreach over List and Map.
 
@@ -13,17 +13,17 @@
 enum Direction {
   case Across; case Down
 public:
-  def label(): String = select this {
-    case x is Across: "ACROSS"
-    case x is Down:   "DOWN"
+  def label(): String = this match {
+    case x: Across => "ACROSS"
+    case x: Down => "DOWN"
   }
-  def dr(): Int = select this {
-    case x is Down: 1
-    else: 0
+  def dr(): Int = this match {
+    case x: Down => 1
+    case _ => 0
   }
-  def dc(): Int = select this {
-    case x is Across: 1
-    else: 0
+  def dc(): Int = this match {
+    case x: Across => 1
+    case _ => 0
   }
 }
 
@@ -175,19 +175,19 @@ public:
   def printClues(): void {
     IO::println("ACROSS:")
     foreach e: ClueEntry in entries {
-      select e.dir() {
-        case x is Across:
+      e.dir() match {
+        case x: Across =>
           IO::println("  " + e.num().lpad(2) + ". " + e.clue().rpad(44) + " [" + e.word() + "]")
-        else: {}
+        case _ => {}
       }
     }
     IO::println("")
     IO::println("DOWN:")
     foreach e: ClueEntry in entries {
-      select e.dir() {
-        case x is Down:
+      e.dir() match {
+        case x: Down =>
           IO::println("  " + e.num().lpad(2) + ". " + e.clue().rpad(44) + " [" + e.word() + "]")
-        else: {}
+        case _ => {}
       }
     }
   }
@@ -203,10 +203,10 @@ public:
           var inA: Boolean = false
           var inD: Boolean = false
           foreach e: ClueEntry in entries {
-            select e.dir() {
-              case x is Across:
+            e.dir() match {
+              case x: Across =>
                 if e.row() == r && e.col() <= c && c <= e.endCol() { inA = true }
-              case x is Down:
+              case x: Down =>
                 if e.col() == c && e.row() <= r && r <= e.endRow() { inD = true }
             }
           }
@@ -401,10 +401,10 @@ printSection("Difficulty breakdown")
 val byRating: java.util.Map[Int, java.util.List[ClueEntry]] =
   grid.getEntries().groupBy { e -> (e as ClueEntry).rating().stars() }
 foreach (stars, group) in byRating {
-  val label: String = select stars as Int {
-    case 1: "Easy  "
-    case 2: "Medium"
-    else:   "Hard  "
+  val label: String = stars as Int match {
+    case 1 => "Easy  "
+    case 2 => "Medium"
+    case _ => "Hard  "
   }
   IO::println("  " + label + " (" + stars + "★): " +
               (group as java.util.List[ClueEntry]).size + " words")

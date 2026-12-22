@@ -1,7 +1,7 @@
 // MovieRental.on — a video-rental-store simulator
 // Exercises: ADT enum, plain enum, records with body methods, classes,
 // collection pipelines (filter/map/fold/groupBy/sortedBy/partition/
-// distinct/find/any), select / type-pattern matching, nullable types,
+// distinct/find/any), match / type-pattern matching, nullable types,
 // string interpolation, closures, recursion, while loop, foreach
 // over ranges and over map (k,v).
 
@@ -22,18 +22,18 @@ enum CopyStatus {
   case CheckedOut(memberId: String, checkoutDay: Int, dueDay: Int)
   case Reserved(memberId: String)
 public:
-  def label(): String = select this {
-    case s is Available:  "Available"
-    case s is CheckedOut: "Out:#{s.memberId()}/due#{s.dueDay()}"
-    case s is Reserved:   "Reserved:#{s.memberId()}"
+  def label(): String = this match {
+    case s: Available => "Available"
+    case s: CheckedOut => "Out:#{s.memberId()}/due#{s.dueDay()}"
+    case s: Reserved => "Reserved:#{s.memberId()}"
   }
-  def isAvailable(): Boolean = select this {
-    case s is Available: true
-    else: false
+  def isAvailable(): Boolean = this match {
+    case s: Available => true
+    case _ => false
   }
-  def isCheckedOut(): Boolean = select this {
-    case s is CheckedOut: true
-    else: false
+  def isCheckedOut(): Boolean = this match {
+    case s: CheckedOut => true
+    case _ => false
   }
 }
 
@@ -47,34 +47,34 @@ record RentalRecord(copyId: String, movieId: String, memberId: String, checkoutD
 
 // ── Helper functions ──────────────────────────────────────────────────────────
 
-def genreLabel(g: Genre): String = select g {
-  case Genre::ACTION:      "Action"
-  case Genre::COMEDY:      "Comedy"
-  case Genre::DRAMA:       "Drama"
-  case Genre::HORROR:      "Horror"
-  case Genre::SCIFI:       "Sci-Fi"
-  case Genre::DOCUMENTARY: "Documentary"
+def genreLabel(g: Genre): String = g match {
+  case Genre::ACTION => "Action"
+  case Genre::COMEDY => "Comedy"
+  case Genre::DRAMA => "Drama"
+  case Genre::HORROR => "Horror"
+  case Genre::SCIFI => "Sci-Fi"
+  case Genre::DOCUMENTARY => "Documentary"
 }
 
-def tierLabel(t: MemberTier): String = select t {
-  case MemberTier::STANDARD: "Standard"
-  case MemberTier::SILVER:   "Silver"
-  case MemberTier::GOLD:     "Gold"
-  case MemberTier::DIAMOND:  "Diamond"
+def tierLabel(t: MemberTier): String = t match {
+  case MemberTier::STANDARD => "Standard"
+  case MemberTier::SILVER => "Silver"
+  case MemberTier::GOLD => "Gold"
+  case MemberTier::DIAMOND => "Diamond"
 }
 
-def tierDays(t: MemberTier): Int = select t {
-  case MemberTier::STANDARD: 3
-  case MemberTier::SILVER:   5
-  case MemberTier::GOLD:     7
-  case MemberTier::DIAMOND:  14
+def tierDays(t: MemberTier): Int = t match {
+  case MemberTier::STANDARD => 3
+  case MemberTier::SILVER => 5
+  case MemberTier::GOLD => 7
+  case MemberTier::DIAMOND => 14
 }
 
-def tierDiscount(t: MemberTier): Double = select t {
-  case MemberTier::STANDARD: 0.0d
-  case MemberTier::SILVER:   0.10d
-  case MemberTier::GOLD:     0.20d
-  case MemberTier::DIAMOND:  0.35d
+def tierDiscount(t: MemberTier): Double = t match {
+  case MemberTier::STANDARD => 0.0d
+  case MemberTier::SILVER => 0.10d
+  case MemberTier::GOLD => 0.20d
+  case MemberTier::DIAMOND => 0.35d
 }
 
 // Late fee: daily rate per extra day, recursive
@@ -163,8 +163,8 @@ public:
   def returnCopy(copyId: String, day: Int): Double {
     val st = statuses[copyId]
     if st == null { return 0.0d }
-    select (st as CopyStatus) {
-      case co is CheckedOut:
+    (st as CopyStatus) match {
+      case co: CheckedOut =>
         val member = findMember(co.memberId())
         val mid    = copyMovies[copyId] as String
         val movie  = findMovie(mid)
@@ -176,7 +176,7 @@ public:
           return fee
         }
         return 0.0d
-      else: return 0.0d
+      case _ => return 0.0d
     }
   }
 

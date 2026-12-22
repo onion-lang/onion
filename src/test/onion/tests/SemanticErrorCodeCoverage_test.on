@@ -672,9 +672,9 @@ class Test {
 public:
   static def main(args: String[]): Int {
     val sh: Shape = new Circle(1.0)
-    select sh {
-      case c is Circle, s is Square: IO::println("x")
-      else: IO::println("y")
+    sh match {
+      case c: Circle | s: Square => IO::println("x")
+      case _ => IO::println("y")
     }
     return 0
   }

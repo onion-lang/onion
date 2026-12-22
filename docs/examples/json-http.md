@@ -107,16 +107,16 @@ if back != null {
 
 ## Serving HTTP
 
-**`MiniService.on`** answers requests instead of making them. Routing lives in `select`
+**`MiniService.on`** answers requests instead of making them. Routing lives in `match`
 over the path, so a regex pattern binds its captured group as a value.
 
 ```onion
 val server = Server::start("localhost", 8080)
 
-server.handleAll((req) -> select req.path() {
-  case re"/users/(\d+)" (id): Server::json("{\"id\": " + id + "}")
-  case "/health":             Server::text("ok")
-  else:                       Server::notFound()
+server.handleAll((req) -> req.path() match {
+  case re"/users/(\d+)" (id) => Server::json("{\"id\": " + id + "}")
+  case "/health" => Server::text("ok")
+  case _ => Server::notFound()
 })
 
 IO::println("listening on " + server.port())

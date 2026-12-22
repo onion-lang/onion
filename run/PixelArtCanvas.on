@@ -3,7 +3,7 @@
 //
 // Exercises: classes with mutable state; ADT case-enum (Tool); homogeneous
 // enum (PaletteColor); records (Pos); collection pipelines (sortedBy/filter/
-// map/groupBy/fold/find/any/count); foreach (ranges + list); select / pattern
+// map/groupBy/fold/find/any/count); foreach (ranges + list); match / pattern
 // matching; closures; extension Int methods; string interpolation; nullable
 // types; while loops; recursion; 2-D array manipulation.
 
@@ -17,59 +17,59 @@ enum PaletteColor {
   Blank, Black, Red, Green, Blue, Yellow, Cyan, Magenta,
   White, DarkRed, DarkGreen, DarkBlue, Orange, Pink, Teal, Gray
 public:
-  def ansiCell(): String = select this {
-    case PaletteColor::Blank:     "  "
-    case PaletteColor::Black:     "\u001b[40m  \u001b[0m"
-    case PaletteColor::Red:       "\u001b[41m  \u001b[0m"
-    case PaletteColor::Green:     "\u001b[42m  \u001b[0m"
-    case PaletteColor::Blue:      "\u001b[44m  \u001b[0m"
-    case PaletteColor::Yellow:    "\u001b[43m  \u001b[0m"
-    case PaletteColor::Cyan:      "\u001b[46m  \u001b[0m"
-    case PaletteColor::Magenta:   "\u001b[45m  \u001b[0m"
-    case PaletteColor::White:     "\u001b[47m  \u001b[0m"
-    case PaletteColor::DarkRed:   "\u001b[31m##\u001b[0m"
-    case PaletteColor::DarkGreen: "\u001b[32m##\u001b[0m"
-    case PaletteColor::DarkBlue:  "\u001b[34m##\u001b[0m"
-    case PaletteColor::Orange:    "\u001b[33m::\u001b[0m"
-    case PaletteColor::Pink:      "\u001b[35m::\u001b[0m"
-    case PaletteColor::Teal:      "\u001b[36m..\u001b[0m"
-    case PaletteColor::Gray:      "\u001b[37m..\u001b[0m"
+  def ansiCell(): String = this match {
+    case PaletteColor::Blank => "  "
+    case PaletteColor::Black => "\u001b[40m  \u001b[0m"
+    case PaletteColor::Red => "\u001b[41m  \u001b[0m"
+    case PaletteColor::Green => "\u001b[42m  \u001b[0m"
+    case PaletteColor::Blue => "\u001b[44m  \u001b[0m"
+    case PaletteColor::Yellow => "\u001b[43m  \u001b[0m"
+    case PaletteColor::Cyan => "\u001b[46m  \u001b[0m"
+    case PaletteColor::Magenta => "\u001b[45m  \u001b[0m"
+    case PaletteColor::White => "\u001b[47m  \u001b[0m"
+    case PaletteColor::DarkRed => "\u001b[31m##\u001b[0m"
+    case PaletteColor::DarkGreen => "\u001b[32m##\u001b[0m"
+    case PaletteColor::DarkBlue => "\u001b[34m##\u001b[0m"
+    case PaletteColor::Orange => "\u001b[33m::\u001b[0m"
+    case PaletteColor::Pink => "\u001b[35m::\u001b[0m"
+    case PaletteColor::Teal => "\u001b[36m..\u001b[0m"
+    case PaletteColor::Gray => "\u001b[37m..\u001b[0m"
   }
-  def idx(): Int = select this {
-    case PaletteColor::Blank:     0
-    case PaletteColor::Black:     1
-    case PaletteColor::Red:       2
-    case PaletteColor::Green:     3
-    case PaletteColor::Blue:      4
-    case PaletteColor::Yellow:    5
-    case PaletteColor::Cyan:      6
-    case PaletteColor::Magenta:   7
-    case PaletteColor::White:     8
-    case PaletteColor::DarkRed:   9
-    case PaletteColor::DarkGreen: 10
-    case PaletteColor::DarkBlue:  11
-    case PaletteColor::Orange:    12
-    case PaletteColor::Pink:      13
-    case PaletteColor::Teal:      14
-    case PaletteColor::Gray:      15
+  def idx(): Int = this match {
+    case PaletteColor::Blank => 0
+    case PaletteColor::Black => 1
+    case PaletteColor::Red => 2
+    case PaletteColor::Green => 3
+    case PaletteColor::Blue => 4
+    case PaletteColor::Yellow => 5
+    case PaletteColor::Cyan => 6
+    case PaletteColor::Magenta => 7
+    case PaletteColor::White => 8
+    case PaletteColor::DarkRed => 9
+    case PaletteColor::DarkGreen => 10
+    case PaletteColor::DarkBlue => 11
+    case PaletteColor::Orange => 12
+    case PaletteColor::Pink => 13
+    case PaletteColor::Teal => 14
+    case PaletteColor::Gray => 15
   }
-  static def fromIdx(i: Int): PaletteColor = select i {
-    case 1:  PaletteColor::Black
-    case 2:  PaletteColor::Red
-    case 3:  PaletteColor::Green
-    case 4:  PaletteColor::Blue
-    case 5:  PaletteColor::Yellow
-    case 6:  PaletteColor::Cyan
-    case 7:  PaletteColor::Magenta
-    case 8:  PaletteColor::White
-    case 9:  PaletteColor::DarkRed
-    case 10: PaletteColor::DarkGreen
-    case 11: PaletteColor::DarkBlue
-    case 12: PaletteColor::Orange
-    case 13: PaletteColor::Pink
-    case 14: PaletteColor::Teal
-    case 15: PaletteColor::Gray
-    else:    PaletteColor::Blank
+  static def fromIdx(i: Int): PaletteColor = i match {
+    case 1 => PaletteColor::Black
+    case 2 => PaletteColor::Red
+    case 3 => PaletteColor::Green
+    case 4 => PaletteColor::Blue
+    case 5 => PaletteColor::Yellow
+    case 6 => PaletteColor::Cyan
+    case 7 => PaletteColor::Magenta
+    case 8 => PaletteColor::White
+    case 9 => PaletteColor::DarkRed
+    case 10 => PaletteColor::DarkGreen
+    case 11 => PaletteColor::DarkBlue
+    case 12 => PaletteColor::Orange
+    case 13 => PaletteColor::Pink
+    case 14 => PaletteColor::Teal
+    case 15 => PaletteColor::Gray
+    case _ => PaletteColor::Blank
   }
 }
 
@@ -83,21 +83,21 @@ enum Tool {
   case Rect(color: PaletteColor, filled: Boolean);
   case Circle(color: PaletteColor, filled: Boolean);
 public:
-  def label(): String = select this {
-    case t is Pencil: "Pencil[#{t.color().name()}]"
-    case e is Eraser: "Eraser"
-    case t is Fill:   "Fill[#{t.color().name()}]"
-    case t is Line:   "Line[#{t.color().name()}]"
-    case t is Rect:   "Rect[#{t.color().name()},filled=#{t.filled()}]"
-    case t is Circle: "Circle[#{t.color().name()},filled=#{t.filled()}]"
+  def label(): String = this match {
+    case t: Pencil => "Pencil[#{t.color().name()}]"
+    case e: Eraser => "Eraser"
+    case t: Fill => "Fill[#{t.color().name()}]"
+    case t: Line => "Line[#{t.color().name()}]"
+    case t: Rect => "Rect[#{t.color().name()},filled=#{t.filled()}]"
+    case t: Circle => "Circle[#{t.color().name()},filled=#{t.filled()}]"
   }
-  def colorOf(): PaletteColor? = select this {
-    case t is Pencil: t.color()
-    case e is Eraser: null
-    case t is Fill:   t.color()
-    case t is Line:   t.color()
-    case t is Rect:   t.color()
-    case t is Circle: t.color()
+  def colorOf(): PaletteColor? = this match {
+    case t: Pencil => t.color()
+    case e: Eraser => null
+    case t: Fill => t.color()
+    case t: Line => t.color()
+    case t: Rect => t.color()
+    case t: Circle => t.color()
   }
 }
 

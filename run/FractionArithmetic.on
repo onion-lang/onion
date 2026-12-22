@@ -1,6 +1,6 @@
 // Rational-number (fraction) arithmetic library and demo.
 // Exercises: records + operator methods, extension methods on Int,
-// ADT enums, select / pattern matching, collection pipelines,
+// ADT enums, match / pattern matching, collection pipelines,
 // recursion, foreach on ranges, string interpolation, nullable.
 
 // ── GCD helper via extension on Int ─────────────────────────────────────────
@@ -60,22 +60,22 @@ enum Expr {
   case Neg(inner: Expr)
 
 public:
-  def eval(): Fraction = select this {
-    case l is Lit: l.value()
-    case a is Add: a.left().eval() + a.right().eval()
-    case s is Sub: s.left().eval() - s.right().eval()
-    case m is Mul: m.left().eval() * m.right().eval()
-    case d is Div: d.left().eval() / d.right().eval()
-    case n is Neg: n.inner().eval().negate()
+  def eval(): Fraction = this match {
+    case l: Lit => l.value()
+    case a: Add => a.left().eval() + a.right().eval()
+    case s: Sub => s.left().eval() - s.right().eval()
+    case m: Mul => m.left().eval() * m.right().eval()
+    case d: Div => d.left().eval() / d.right().eval()
+    case n: Neg => n.inner().eval().negate()
   }
 
-  def show(): String = select this {
-    case l is Lit: l.value().toString()
-    case a is Add: "(#{a.left().show()} + #{a.right().show()})"
-    case s is Sub: "(#{s.left().show()} - #{s.right().show()})"
-    case m is Mul: "(#{m.left().show()} * #{m.right().show()})"
-    case d is Div: "(#{d.left().show()} / #{d.right().show()})"
-    case n is Neg: "(-#{n.inner().show()})"
+  def show(): String = this match {
+    case l: Lit => l.value().toString()
+    case a: Add => "(#{a.left().show()} + #{a.right().show()})"
+    case s: Sub => "(#{s.left().show()} - #{s.right().show()})"
+    case m: Mul => "(#{m.left().show()} * #{m.right().show()})"
+    case d: Div => "(#{d.left().show()} / #{d.right().show()})"
+    case n: Neg => "(-#{n.inner().show()})"
   }
 }
 

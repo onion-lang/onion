@@ -174,8 +174,8 @@ final class OnionMembers {
       val slots = new Int[terms.length]
       for var i: Int = 0; i < terms.length; i++ {
         val arg = terms[i]
-        select arg {
-          case d is TypedAST.DefaultArgument:
+        arg match {
+          case d: TypedAST.DefaultArgument =>
             // An omitted argument (`extends A(b = 7)`, #2659): the constructor's static
             // default method, called with the arguments before it.
             val method = d.method()
@@ -186,7 +186,7 @@ final class OnionMembers {
             val descriptor = CodegenGlue::methodDescriptor(AsmUtil::asmType(method.returnType()), asmTypes(method.arguments()))
             gen.visitMethodInsn(Opcodes::INVOKESTATIC, AsmUtil::internalName(nameOf(method.affiliation())), method.name(),
                                 descriptor, method.affiliation().isInterface())
-          else:
+          case _ =>
             host.emitValue(gen, arg, className, localVars)
         }
         host.adapt(gen, arg.`type`(), argTypes[i])

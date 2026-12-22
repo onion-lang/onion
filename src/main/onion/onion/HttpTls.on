@@ -275,10 +275,10 @@ private:
   }
 
   static def belongs(key: PrivateKey, open: PublicKey): Boolean throws GeneralSecurityException {
-    val name = select open.getAlgorithm() {
-      case "RSA": "SHA256withRSA"
-      case "EC": "SHA256withECDSA"
-      else: open.getAlgorithm()
+    val name = open.getAlgorithm() match {
+      case "RSA" => "SHA256withRSA"
+      case "EC" => "SHA256withECDSA"
+      case _ => open.getAlgorithm()
     }
     val text = "onion".getBytes(StandardCharsets::UTF_8)
     val signer = Signature::getInstance(name)

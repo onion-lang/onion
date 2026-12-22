@@ -4,7 +4,7 @@
 //
 // Exercises: 2-D arrays, records, data-carrying ADT enum, classes,
 // generics, collection pipelines (sortedBy/map/filter/fold/distinct),
-// closures, foreach over ranges and map entries, select/type-pattern
+// closures, foreach over ranges and map entries, match/type-pattern
 // matching, string interpolation, try/catch, recursive backtracking,
 // while, nullable types.
 
@@ -30,11 +30,11 @@ enum EditOp {
   case Ins(ch: Char)
   case Del(ch: Char)
 public:
-  def show(): String = select this {
-    case k is Keep: "=#{k.ch()}"
-    case s is Sub:  "#{s.from()}→#{s.to()}"
-    case i is Ins:  "+#{i.ch()}"
-    case d is Del:  "-#{d.ch()}"
+  def show(): String = this match {
+    case k: Keep => "=#{k.ch()}"
+    case s: Sub => "#{s.from()}→#{s.to()}"
+    case i: Ins => "+#{i.ch()}"
+    case d: Del => "-#{d.ch()}"
   }
 }
 

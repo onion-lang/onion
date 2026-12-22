@@ -2,7 +2,7 @@
 // Exercises: extension Double (formatting/rounding), extension Int (repeat),
 // records with examples, ADT enum (OptionType Call/Put), plain enum (Greek),
 // class with ArrayList-backed portfolio, collection pipelines (map/filter/
-// fold/sortedBy/groupBy/partition/find/any/count), select/type-patterns,
+// fold/sortedBy/groupBy/partition/find/any/count), match/type-patterns,
 // nullable, string interpolation, try/catch, foreach (ranges and maps),
 // while loop, recursion (bisection for implied volatility), Java Math interop.
 
@@ -46,13 +46,13 @@ extension Int {
 enum Greek {
   DELTA, GAMMA, VEGA, THETA, RHO
 public:
-  def label(): String = select this {
-    case Greek::DELTA: "Delta"
-    case Greek::GAMMA: "Gamma"
-    case Greek::VEGA:  "Vega"
-    case Greek::THETA: "Theta"
-    case Greek::RHO:   "Rho"
-    else: "?"
+  def label(): String = this match {
+    case Greek::DELTA => "Delta"
+    case Greek::GAMMA => "Gamma"
+    case Greek::VEGA => "Vega"
+    case Greek::THETA => "Theta"
+    case Greek::RHO => "Rho"
+    case _ => "?"
   }
 }
 
@@ -60,8 +60,8 @@ enum OptionType {
   case Call
   case Put
 public:
-  def label(): String = select this { case _c is Call: "Call"; case _p is Put: "Put" }
-  def sign():  Int    = select this { case _c is Call: 1;      case _p is Put: -1 }
+  def label(): String = this match { case _c: Call => "Call"; case _p: Put => "Put" }
+  def sign():  Int    = this match { case _c: Call => 1;      case _p: Put => -1 }
 }
 
 // ─── Records ──────────────────────────────────────────────────────────────────
@@ -147,9 +147,9 @@ def bsPrice(m: Market, spec: OptionSpec): Double {
   val d1 = calcD1(m, spec)
   val d2 = calcD2(m, spec)
   val df = java.lang.Math::exp(0.0 - r * t)
-  return select spec.kind() {
-    case _c is Call: s * normCdf(d1) - k * df * normCdf(d2)
-    case _p is Put:  k * df * normCdf(0.0 - d2) - s * normCdf(0.0 - d1)
+  return spec.kind() match {
+    case _c: Call => s * normCdf(d1) - k * df * normCdf(d2)
+    case _p: Put => k * df * normCdf(0.0 - d2) - s * normCdf(0.0 - d1)
   }
 }
 
@@ -163,21 +163,21 @@ def bsGreeks(m: Market, spec: OptionSpec): List[GreekResult] {
   val pd1   = normPdf(d1)
   val sqrtT = java.lang.Math::sqrt(t)
 
-  val delta: Double = select spec.kind() {
-    case _c is Call: nd1
-    case _p is Put:  nd1 - 1.0
+  val delta: Double = spec.kind() match {
+    case _c: Call => nd1
+    case _p: Put => nd1 - 1.0
   }
   val gamma: Double = pd1 / (s * v * sqrtT)
   val vega:  Double = s * pd1 * sqrtT / 100.0      // per 1% vol move
-  val theta: Double = select spec.kind() {
-    case _c is Call:
+  val theta: Double = spec.kind() match {
+    case _c: Call =>
       (0.0 - s * pd1 * v / (2.0 * sqrtT) - r * k * df * nd2) / 365.0
-    case _p is Put:
+    case _p: Put =>
       (0.0 - s * pd1 * v / (2.0 * sqrtT) + r * k * df * normCdf(0.0 - d2)) / 365.0
   }
-  val rho: Double = select spec.kind() {
-    case _c is Call: k * t * df * nd2 / 100.0
-    case _p is Put:  0.0 - k * t * df * normCdf(0.0 - d2) / 100.0
+  val rho: Double = spec.kind() match {
+    case _c: Call => k * t * df * nd2 / 100.0
+    case _p: Put => 0.0 - k * t * df * normCdf(0.0 - d2) / 100.0
   }
   return [
     new GreekResult(Greek::DELTA, delta),
@@ -247,9 +247,9 @@ public:
     results().filter { r ->
       val s = r.market().spot()
       val k = r.spec().strike()
-      select r.spec().kind() {
-        case _c is Call: s > k
-        case _p is Put:  s < k
+      r.spec().kind() match {
+        case _c: Call => s > k
+        case _p: Put => s < k
       }
     }
 
@@ -366,16 +366,16 @@ IO::println("  |diff|         = #{(lhs - rhs).absD().fmt4()}  (should be ~0)")
 // Moneyness count
 val itmCount = allR.count { r ->
   val s = r.market().spot(); val k = r.spec().strike()
-  select r.spec().kind() {
-    case _c is Call: s > k
-    case _p is Put:  s < k
+  r.spec().kind() match {
+    case _c: Call => s > k
+    case _p: Put => s < k
   }
 }
 val otmCount = allR.count { r ->
   val s = r.market().spot(); val k = r.spec().strike()
-  select r.spec().kind() {
-    case _c is Call: s < k
-    case _p is Put:  s > k
+  r.spec().kind() match {
+    case _c: Call => s < k
+    case _p: Put => s > k
   }
 }
 val atmCount = allR.size - itmCount - otmCount

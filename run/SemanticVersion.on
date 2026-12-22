@@ -1,5 +1,5 @@
 // SemanticVersion.on — SemVer 2.0.0 parsing, comparison, and range checks.
-// Exercises: records with methods, ADT enums, interfaces, select/pattern-matching,
+// Exercises: records with methods, ADT enums, interfaces, match/pattern-matching,
 // collection pipelines (map/filter/sortedBy/partition/groupBy/find), closures,
 // nullable types, string interpolation, try/catch, recursion, foreach+while.
 
@@ -20,19 +20,19 @@ def parseSeg(raw: String): PreSeg {
 }
 
 def cmpSeg(a: PreSeg, b: PreSeg): Int {
-  select a {
-    case an is Num:
-      select b {
-        case bn is Num: return an.num() - bn.num()
-        else: return -1
+  a match {
+    case an: Num =>
+      b match {
+        case bn: Num => return an.num() - bn.num()
+        case _ => return -1
       }
-    case as2 is Str:
-      select b {
-        case x is Num: return 1
-        case bs is Str: return as2.str().compareTo(bs.str())
-        else: return 0
+    case as2: Str =>
+      b match {
+        case x: Num => return 1
+        case bs: Str => return as2.str().compareTo(bs.str())
+        case _ => return 0
       }
-    else: return 0
+    case _ => return 0
   }
 }
 

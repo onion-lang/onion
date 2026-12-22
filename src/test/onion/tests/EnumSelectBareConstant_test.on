@@ -1,7 +1,7 @@
 import { regression.ShellSuite }
 
 /**
- * Over an enum scrutinee, a bare `case CONST:` resolves to `EnumType::CONST`
+ * Over an enum scrutinee, a bare `case CONST =>` resolves to `EnumType::CONST`
  * (both for matching and exhaustiveness). A local variable of the same name
  * still takes precedence, so the change is additive.
  */
@@ -10,21 +10,21 @@ class EnumSelectBareConstantSpec extends ShellSuite {
 
 public:
   def this {
-    // bare enum constants in select
+    // bare enum constants in match
     test("matches bare constants as a value-producing expression") {
-      assertSuccess(3, runScript(op + "def f(o: Op): Int { return select o { case ADD: 1\n case SUB: 2 } }\ndef main(args: String[]): Int { return f(Op::ADD) + f(Op::SUB) }", "None"))
+      assertSuccess(3, runScript(op + "def f(o: Op): Int { return o match { case ADD => 1\n case SUB => 2 } }\ndef main(args: String[]): Int { return f(Op::ADD) + f(Op::SUB) }", "None"))
     }
 
     test("flags a non-exhaustive bare-constant match") {
-      assertFailure(-1, runScript(op + "def f(o: Op): Int { return select o { case ADD: 1 } }", "None"))
+      assertFailure(-1, runScript(op + "def f(o: Op): Int { return o match { case ADD => 1 } }", "None"))
     }
 
     test("still accepts the qualified form") {
-      assertSuccess(2, runScript(op + "def f(o: Op): Int { return select o { case Op::ADD: 1\n case Op::SUB: 2 } }\ndef main(args: String[]): Int { return f(Op::SUB) }", "None"))
+      assertSuccess(2, runScript(op + "def f(o: Op): Int { return o match { case Op::ADD => 1\n case Op::SUB => 2 } }\ndef main(args: String[]): Int { return f(Op::SUB) }", "None"))
     }
 
-    test("does not affect a plain value select") {
-      assertSuccess(20, runScript("def g(n: Int): Int { return select n { case 1: 10\n case 2: 20\n else: 0 } }\ndef main(args: String[]): Int { return g(2) }", "None"))
+    test("does not affect a plain value match") {
+      assertSuccess(20, runScript("def g(n: Int): Int { return n match { case 1 => 10\n case 2 => 20\n case _ => 0 } }\ndef main(args: String[]): Int { return g(2) }", "None"))
     }
   }
 }

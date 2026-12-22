@@ -301,15 +301,15 @@ if total != 1500000L { throw new IllegalStateException("walk returned " + total)
       assert(result.succeeded())
     }
 
-    test("loops for a select in tail position, with a destructuring case and a guard") {
+    test("loops for a match in tail position, with a destructuring case and a guard") {
       val result = runScript("""
 record P(a: Int, b: Int)
 class C {
 public:
-  static def go(p: P, acc: Long): Long = select p {
-    case P(a, b) when a == 0: acc
-    case P(a, b) when a % 2 == 0: go(new P(a - 1, b), acc + b)
-    case P(a, b): go(new P(a - 1, b), acc + 1L)
+  static def go(p: P, acc: Long): Long = p match {
+    case P(a, b) if a == 0 => acc
+    case P(a, b) if a % 2 == 0 => go(new P(a - 1, b), acc + b)
+    case P(a, b) => go(new P(a - 1, b), acc + 1L)
   }
   static def main(args: String[]): Long = go(new P(1000000, 3), 0L)
 }
@@ -357,9 +357,9 @@ public:
 record P(a: Int, b: Int)
 class C {
 public:
-  static def go(p: P, acc: Int): Int = select p {
-    case P(a, b) when a == 0: acc
-    case P(a, b): go(new P(a - 1, b), acc + b)
+  static def go(p: P, acc: Int): Int = p match {
+    case P(a, b) if a == 0 => acc
+    case P(a, b) => go(new P(a - 1, b), acc + b)
   }
   static def main(args: String[]): Int = go(new P(1000000, 1), 0)
 }
@@ -371,9 +371,9 @@ public:
       val result = runScript("""
 class C {
 public:
-  static def go(o: Object, n: Int, acc: Int): Int = select o {
-    case i is Integer: if n == 0 { acc } else { go(o, n - 1, acc + 1) }
-    else: acc
+  static def go(o: Object, n: Int, acc: Int): Int = o match {
+    case i: Integer => if n == 0 { acc } else { go(o, n - 1, acc + 1) }
+    case _ => acc
   }
   static def main(args: String[]): Int = go(1, 1000000, 0)
 }
@@ -388,9 +388,9 @@ class C {
 public:
   static def build(n: Int, acc: L): L = if n == 0 { acc } else { build(n - 1, new Cons(1, acc)) }
   static def sum(l: L, acc: Int): Int {
-    select l {
-      case Cons(h, t): return sum(t, acc + h)
-      case n is Nil: return acc
+    l match {
+      case Cons(h, t) => return sum(t, acc + h)
+      case n: Nil => return acc
     }
     return -1
   }
@@ -400,15 +400,15 @@ public:
       assertSuccess(1000000, result)
     }
 
-    test("returns from a void method whose select makes a bare self call in else") {
+    test("returns from a void method whose match makes a bare self call in else") {
       val result = runWithin("TcoSelectStmtVoidBareCall.on", """
 class C {
   static var out: Int = 0
 public:
   static def v(n: Int): void {
-    select n {
-      case 0: out = out + 100
-      else: v(n - 1)
+    n match {
+      case 0 => out = out + 100
+      case _ => v(n - 1)
     }
   }
   static def main(args: String[]): Int { v(3); return out }
@@ -417,14 +417,14 @@ public:
       assertSuccess(100, result)
     }
 
-    test("runs the code after a select whose case discards a self call's value") {
+    test("runs the code after a match whose case discards a self call's value") {
       val result = runWithin("TcoSelectStmtDiscardedCall.on", """
 class C {
 public:
   static def g(n: Int): Int {
-    select n {
-      case 0: n
-      else: g(n - 1)
+    n match {
+      case 0 => n
+      case _ => g(n - 1)
     }
     return 7
   }
@@ -439,9 +439,9 @@ public:
 class C {
 public:
   static def f(n: Int, acc: Int): Int {
-    select n {
-      case 0: return acc
-      else:
+    n match {
+      case 0 => return acc
+      case _ =>
         val m = n - 1
         return f(m, acc + 1)
     }
@@ -460,11 +460,11 @@ class C {
 public:
   static def build(n: Int, acc: L): L = if n == 0 { acc } else { build(n - 1, new Cons(1, acc)) }
   static def sum(l: L, acc: Int): Int {
-    select l {
-      case Cons(h, t):
+    l match {
+      case Cons(h, t) =>
         val a2 = acc + h
         return sum(t, a2)
-      case n is Nil: return acc
+      case n: Nil => return acc
     }
     return -1
   }
@@ -479,9 +479,9 @@ public:
 class C {
 public:
   static def f(n: Int, acc: Int): Int {
-    select n {
-      case 0: return acc
-      else: return f(n - 1, acc + 1)
+    n match {
+      case 0 => return acc
+      case _ => return f(n - 1, acc + 1)
     }
     return -1
   }
@@ -496,9 +496,9 @@ public:
 class C {
 public:
   static def f(n: Int, acc: Int): Int {
-    select n {
-      case 0: acc = acc + 5
-      else: return f(n - 1, acc + 1)
+    n match {
+      case 0 => acc = acc + 5
+      case _ => return f(n - 1, acc + 1)
     }
     return acc * 10
   }
@@ -513,9 +513,9 @@ public:
 class C {
 public:
   static def f(n: Int): Int {
-    select n {
-      case 0: return 0
-      else: return f(n - 1) + 2
+    n match {
+      case 0 => return 0
+      case _ => return f(n - 1) + 2
     }
     return -1
   }
@@ -549,13 +549,13 @@ public:
       assertSuccess(-1, result)
     }
 
-    test("loops when a select case is an Integer unboxed to the Int result") {
+    test("loops when a match case is an Integer unboxed to the Int result") {
       val result = runScript("""
 class C {
 public:
-  static def q(o: Integer, n: Int): Int = select n {
-    case 0: o
-    else: q(o, n - 1)
+  static def q(o: Integer, n: Int): Int = n match {
+    case 0 => o
+    case _ => q(o, n - 1)
   }
   static def main(args: String[]): Int = q(7, 1000000)
 }
@@ -563,13 +563,13 @@ public:
       assertSuccess(7, result)
     }
 
-    test("still throws NullPointerException for a null Integer in a taken select case") {
+    test("still throws NullPointerException for a null Integer in a taken match case") {
       val result = runScript("""
 class C {
 public:
-  static def q(o: Integer, n: Int): Int = select n {
-    case 0: o
-    else: q(o, n - 1)
+  static def q(o: Integer, n: Int): Int = n match {
+    case 0 => o
+    case _ => q(o, n - 1)
   }
   static def main(args: String[]): Int {
     try { return q(null, 3) } catch e: NullPointerException { return -1 }

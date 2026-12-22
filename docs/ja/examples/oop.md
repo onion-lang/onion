@@ -323,14 +323,14 @@ class Calculator extends JFrame conforms ActionListener {
         val value: Long = JLong::parseLong(this.text.getText())
         var result: Long = 0L
 
-        select this.operator {
-          case "+":
+        this.operator match {
+          case "+" =>
             result = this.currentValue + value
-          case "-":
+          case "-" =>
             result = this.currentValue - value
-          case "*":
+          case "*" =>
             result = this.currentValue * value
-          case "/":
+          case "/" =>
             result = this.currentValue / value
         }
 
@@ -350,7 +350,7 @@ class Calculator extends JFrame conforms ActionListener {
 - Swing GUIコンポーネント
 - イベント処理
 - `this` 参照
-- 演算のための `select` 文
+- 演算のための `match` 文
 
 ## 次のステップ
 

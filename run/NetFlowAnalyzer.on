@@ -1,5 +1,5 @@
 // NetFlowAnalyzer — network flow analysis exercising many Onion features.
-// Features: records with from re"...", ADT enums, regex select patterns,
+// Features: records with from re"...", ADT enums, regex match patterns,
 // classes, typed collection pipelines, closures, string interpolation,
 // foreach over ranges, try/catch, nullable types.
 
@@ -24,20 +24,20 @@ enum ConnState {
 
 public:
   def label(): String {
-    select this {
-      case s is NewConn:         return "NEW(#{s.firstBytes()}B)"
-      case s is EstablishedConn: return "EST(#{s.totalBytes()}B/#{s.packetCount()}pkt)"
-      case s is ClosedConn:      return "CLOSED(#{s.reason()})"
-      else:                      return "?"
+    this match {
+      case s: NewConn => return "NEW(#{s.firstBytes()}B)"
+      case s: EstablishedConn => return "EST(#{s.totalBytes()}B/#{s.packetCount()}pkt)"
+      case s: ClosedConn => return "CLOSED(#{s.reason()})"
+      case _ => return "?"
     }
   }
 
   def totalBytes(): Int {
-    select this {
-      case s is NewConn:         return s.firstBytes()
-      case s is EstablishedConn: return s.totalBytes()
-      case s is ClosedConn:      return 0
-      else:                      return 0
+    this match {
+      case s: NewConn => return s.firstBytes()
+      case s: EstablishedConn => return s.totalBytes()
+      case s: ClosedConn => return 0
+      case _ => return 0
     }
   }
 }
@@ -47,34 +47,34 @@ public:
 // ------------------------------------------------------------------
 
 def categorizePort(port: Int): String {
-  select port {
-    case 80, 443, 8080, 8443: return "Web"
-    case 53:                  return "DNS"
-    case 25, 587, 465, 993, 143: return "Mail"
-    case 21, 20:              return "FTP"
-    case 22:                  return "SSH"
-    case 3306, 5432, 1433:   return "Database"
-    case 1935, 554, 8554:    return "Streaming"
-    else:                     return "Other"
+  port match {
+    case 80 | 443 | 8080 | 8443 => return "Web"
+    case 53 => return "DNS"
+    case 25 | 587 | 465 | 993 | 143 => return "Mail"
+    case 21 | 20 => return "FTP"
+    case 22 => return "SSH"
+    case 3306 | 5432 | 1433 => return "Database"
+    case 1935 | 554 | 8554 => return "Streaming"
+    case _ => return "Other"
   }
 }
 
-// Fingerprint a flow via regex select on "PROTO PORT" key
+// Fingerprint a flow via regex match on "PROTO PORT" key
 def fingerprint(f: FlowRecord): String {
   val key = "#{f.proto()} #{f.dstPort()}"
-  select key {
-    case re"TCP 80":   return "plain-http"
-    case re"TCP 443":  return "https"
-    case re"UDP 53":   return "dns-query"
-    case re"TCP 22":   return "ssh-session"
-    case re"TCP 3306": return "mysql"
-    case re"TCP 5432": return "postgres"
-    case re"TCP 21":   return "ftp-control"
-    case re"TCP 25":   return "smtp"
-    case re"TCP 1935": return "rtmp-stream"
-    case re"TCP (\d+)" (port): return "tcp-#{port}"
-    case re"UDP (\d+)" (port): return "udp-#{port}"
-    else:              return "unknown"
+  key match {
+    case re"TCP 80" => return "plain-http"
+    case re"TCP 443" => return "https"
+    case re"UDP 53" => return "dns-query"
+    case re"TCP 22" => return "ssh-session"
+    case re"TCP 3306" => return "mysql"
+    case re"TCP 5432" => return "postgres"
+    case re"TCP 21" => return "ftp-control"
+    case re"TCP 25" => return "smtp"
+    case re"TCP 1935" => return "rtmp-stream"
+    case re"TCP (\d+)" (port) => return "tcp-#{port}"
+    case re"UDP (\d+)" (port) => return "udp-#{port}"
+    case _ => return "unknown"
   }
 }
 

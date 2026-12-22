@@ -13,19 +13,19 @@ import { java.time.Duration }
 
 def label(s: String): String = "[" + s + "]"
 
-syntax(seconds) n:Expr[Int] "s" : Duration = select n {
-  case k is Literal[Int] when k.value < 0 || k.value > 1000: error("0 to 1000 seconds")
-  case k is Literal[Int] when k.value == 7: Duration::ofSeconds((k + 1) as Long)
-  else: Duration::ofSeconds(n as Long)
+syntax(seconds) n:Expr[Int] "s" : Duration = n match {
+  case k: Literal[Int] if k.value < 0 || k.value > 1000 => error("0 to 1000 seconds")
+  case k: Literal[Int] if k.value == 7 => Duration::ofSeconds((k + 1) as Long)
+  case _ => Duration::ofSeconds(n as Long)
 }
 syntax(expect) expect!(cond:Expr[Boolean]) : String = if cond { "ok" } else { label(cond.text) }
 syntax(make)[T] make!(t:Type[T] "from" s:Expr[Object]) : T = t.cast(s)
-syntax(kind) kind!(x:Expr[Object]) : String = select x {
-  case n is Name: "name " + x.text
-  case s is seconds: "seconds"
-  case t is Literal[String] when t.value.startsWith("q") && !(t.value.length() > 3): "q " + t
-  case a is Literal[Int], b is Literal[Long]: "number"
-  else: "other"
+syntax(kind) kind!(x:Expr[Object]) : String = x match {
+  case n: Name => "name " + x.text
+  case s: seconds => "seconds"
+  case t: Literal[String] if t.value.startsWith("q") && !(t.value.length() > 3) => "q " + t
+  case a: Literal[Int] | b: Literal[Long] => "number"
+  case _ => "other"
 }
 """
   static val USE: String = """import syntax { look.* }
@@ -57,7 +57,7 @@ public:
   }
 
   def looking(): void {
-    test("a select on a syntactic type, `x.text` and `Type[T]`") {
+    test("a match on a syntactic type, `x.text` and `Type[T]`") {
       assertEquals(run([compiled([], ["look.on": LOOK, "main.on": USE])]), SHOWN)
     }
     test("a branch that is `error(...)` is E0127, at the argument") {
@@ -69,18 +69,18 @@ public:
     test("a value where a type belongs is E0123") {
       assertEquals(codes("import syntax { look.make }\nprintln(make!(3 from \"x\"))\n"), ["E0123"])
     }
-    test("a select on a syntactic type needs `else` and conditions known while compiling") {
-      assertEquals(defined("syntax(a) a!(x:Expr[Int]) : Int = select x { case k is Literal[Int]: 1 }\n"), ["E0126"])
-      assertEquals(defined("def f(n: Int): Boolean = true\nsyntax(a) a!(x:Expr[Int]) : Int = select x { case k is Literal[Int] when f(k): 1\n else: 2 }\n"), ["E0126"])
-      assertEquals(defined("syntax(a) a!(x:Expr[Int]) : Int = select x { case k is Literal[Int]: 1\n case 3: 2\n else: 2 }\n"), ["E0126"])
+    test("a match on a syntactic type needs `else` and conditions known while compiling") {
+      assertEquals(defined("syntax(a) a!(x:Expr[Int]) : Int = x match { case k: Literal[Int] => 1 }\n"), ["E0126"])
+      assertEquals(defined("def f(n: Int): Boolean = true\nsyntax(a) a!(x:Expr[Int]) : Int = x match { case k: Literal[Int] if f(k) => 1\n case _ => 2 }\n"), ["E0126"])
+      assertEquals(defined("syntax(a) a!(x:Expr[Int]) : Int = x match { case k: Literal[Int] => 1\n case 3 => 2\n case _ => 2 }\n"), ["E0126"])
     }
     test("every branch is type checked where it is defined") {
-      assertEquals(defined("syntax(a) a!(x:Expr[Int]) : Int = select x { case k is Literal[Int]: \"s\"\n else: 2 }\n"), ["E0000"])
-      assertEquals(defined("syntax(a) a!(x:Expr[Int]) : Int = select x { case k is Literal[Int]: 1\n else: x.foo() }\n"), ["E0005"])
+      assertEquals(defined("syntax(a) a!(x:Expr[Int]) : Int = x match { case k: Literal[Int] => \"s\"\n case _ => 2 }\n"), ["E0000"])
+      assertEquals(defined("syntax(a) a!(x:Expr[Int]) : Int = x match { case k: Literal[Int] => 1\n case _ => x.foo() }\n"), ["E0005"])
     }
-    test("an ordinary select in a template stays one") {
-      assertEquals(defined("syntax(a) a!(x:Expr[Int]) : Int = select x { case 1, 2: 10\n else: 2 }\n"), [])
-      assertEquals(defined("syntax(a) a!(x:Expr[Object]) : Int = select x { case s is String: s.length()\n else: 2 }\n"), [])
+    test("an ordinary match in a template stays one") {
+      assertEquals(defined("syntax(a) a!(x:Expr[Int]) : Int = x match { case 1 | 2 => 10\n case _ => 2 }\n"), [])
+      assertEquals(defined("syntax(a) a!(x:Expr[Object]) : Int = x match { case s: String => s.length()\n case _ => 2 }\n"), [])
     }
     test("a template cannot read its file's top-level variable, and a word form takes no Name") {
       assertEquals(defined("val g = 3\nsyntax(a) a!(x:Expr[Int]) : Int = x + g\n"), ["E0126"])

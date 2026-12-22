@@ -17,9 +17,9 @@ import {
 class CliTryParseSpec extends FunSuite {
   def attempt(args: List[String], spec: String): Outcome[String[]] = Cli::tryParse(args.toArray(new String[0]), spec)
 
-  def defects(args: List[String], spec: String): List[String] = select attempt(args, spec) {
-    case bad is Outcome.Bad: bad.defects().map { it -> it.describe() }
-    else: []
+  def defects(args: List[String], spec: String): List[String] = attempt(args, spec) match {
+    case bad: Outcome.Bad => bad.defects().map { it -> it.describe() }
+    case _ => []
   }
 
   def parsed(args: List[String], spec: String): List[String] = attempt(args, spec).get().toList

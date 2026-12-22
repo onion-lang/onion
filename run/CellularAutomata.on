@@ -5,7 +5,7 @@
 //
 // Exercises: sealed ADT enums; records; classes with HashMap; collection
 // pipelines (map/filter/fold/reduce/distinct/sortedBy/find/partition/zip);
-// select + type-pattern matching; nullable types; closures; string
+// match + type-pattern matching; nullable types; closures; string
 // interpolation; try/catch; recursion; foreach over ranges and map (k,v);
 // extension methods on Int and String; while loops.
 
@@ -59,35 +59,35 @@ enum Direction {
   case South
   case West
 public:
-  def turnRight(): Direction = select this {
-    case d is North: new East()
-    case d is East:  new South()
-    case d is South: new West()
-    case d is West:  new North()
+  def turnRight(): Direction = this match {
+    case d: North => new East()
+    case d: East => new South()
+    case d: South => new West()
+    case d: West => new North()
   }
-  def turnLeft(): Direction = select this {
-    case d is North: new West()
-    case d is West:  new South()
-    case d is South: new East()
-    case d is East:  new North()
+  def turnLeft(): Direction = this match {
+    case d: North => new West()
+    case d: West => new South()
+    case d: South => new East()
+    case d: East => new North()
   }
-  def dr(): Int = select this {
-    case d is North: -1
-    case d is South:  1
-    case d is East:   0
-    case d is West:   0
+  def dr(): Int = this match {
+    case d: North => -1
+    case d: South => 1
+    case d: East => 0
+    case d: West => 0
   }
-  def dc(): Int = select this {
-    case d is East:   1
-    case d is West:  -1
-    case d is North:  0
-    case d is South:  0
+  def dc(): Int = this match {
+    case d: East => 1
+    case d: West => -1
+    case d: North => 0
+    case d: South => 0
   }
-  def symbol(): String = select this {
-    case d is North: "^"
-    case d is East:  ">"
-    case d is South: "v"
-    case d is West:  "<"
+  def symbol(): String = this match {
+    case d: North => "^"
+    case d: East => ">"
+    case d: South => "v"
+    case d: West => "<"
   }
 }
 

@@ -589,7 +589,7 @@ ContractViolation: Counter.inc() の事後条件が満たされませんでし�
 method `m$body`, unchanged, and `m` becomes the guard: check `requires`, save every `old(e)`, call
 `m$body`, check `ensures` on the result, return it. Every `return` stays inside `m$body`, so none can
 slip past the check. The alternative, rewriting each `return` in the body into "store the result,
-check, return", was rejected: it has to reach every statement form (loops, `try`, `select`), and one
+check, return", was rejected: it has to reach every statement form (loops, `try`, `match`), and one
 form missed is a `return` that leaves the method unchecked, which is a silent hole in a guard.
 The cost is one extra frame in a stack trace and the loss of the tail call on `m`, which the design
 already accepts.

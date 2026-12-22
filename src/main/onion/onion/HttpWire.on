@@ -994,24 +994,24 @@ public:
 
   /** The words after a status, which clients only show. */
   internal static def phrase(status: Int): String =
-    select status {
-      case 101: "Switching Protocols"
-      case 200: "OK"
-      case 201: "Created"
-      case 202: "Accepted"
-      case 204: "No Content"
-      case 206: "Partial Content"
-      case 301: "Moved Permanently"
-      case 302: "Found"
-      case 303: "See Other"
-      case 304: "Not Modified"
-      case 307: "Temporary Redirect"
-      case 308: "Permanent Redirect"
-      case 408: "Request Timeout"
-      case 426: "Upgrade Required"
-      case 431: "Request Header Fields Too Large"
-      case 501: "Not Implemented"
-      case 505: "HTTP Version Not Supported"
-      else: if status < 200 { "Informational" } else if status < 300 { "Success" } else if status < 400 { "Redirect" } else { Server::reason(status) }
+    status match {
+      case 101 => "Switching Protocols"
+      case 200 => "OK"
+      case 201 => "Created"
+      case 202 => "Accepted"
+      case 204 => "No Content"
+      case 206 => "Partial Content"
+      case 301 => "Moved Permanently"
+      case 302 => "Found"
+      case 303 => "See Other"
+      case 304 => "Not Modified"
+      case 307 => "Temporary Redirect"
+      case 308 => "Permanent Redirect"
+      case 408 => "Request Timeout"
+      case 426 => "Upgrade Required"
+      case 431 => "Request Header Fields Too Large"
+      case 501 => "Not Implemented"
+      case 505 => "HTTP Version Not Supported"
+      case _ => if status < 200 { "Informational" } else if status < 300 { "Success" } else if status < 400 { "Redirect" } else { Server::reason(status) }
     }
 }

@@ -4,7 +4,7 @@
 // records (Session) with example clause; extension methods on Int;
 // interface (Summarizable); class (SessionStats) with inheritance-style;
 // generics; collection pipelines (map/filter/fold/groupBy/sortedBy/
-// distinct/find/partition/zip/reduce); select / pattern matching;
+// distinct/find/partition/zip/reduce); match / pattern matching;
 // nullable; closures; string interpolation; try/catch; recursion;
 // while; foreach with ranges and map entries.
 
@@ -19,29 +19,29 @@ enum SessionType {
   case Documentation
 
 public:
-  def label(): String = select this {
-    case t is Feature:       "Feature      "
-    case t is BugFix:        "Bug Fix      "
-    case t is Refactor:      "Refactor     "
-    case t is Review:        "Review       "
-    case t is Learning:      "Learning     "
-    case t is Documentation: "Docs         "
+  def label(): String = this match {
+    case t: Feature => "Feature      "
+    case t: BugFix => "Bug Fix      "
+    case t: Refactor => "Refactor     "
+    case t: Review => "Review       "
+    case t: Learning => "Learning     "
+    case t: Documentation => "Docs         "
   }
 
-  def emoji(): String = select this {
-    case t is Feature:       "[+]"
-    case t is BugFix:        "[!]"
-    case t is Refactor:      "[~]"
-    case t is Review:        "[R]"
-    case t is Learning:      "[L]"
-    case t is Documentation: "[D]"
+  def emoji(): String = this match {
+    case t: Feature => "[+]"
+    case t: BugFix => "[!]"
+    case t: Refactor => "[~]"
+    case t: Review => "[R]"
+    case t: Learning => "[L]"
+    case t: Documentation => "[D]"
   }
 
-  def isProductive(): Boolean = select this {
-    case t is Feature:  true
-    case t is BugFix:   true
-    case t is Refactor: true
-    else:               false
+  def isProductive(): Boolean = this match {
+    case t: Feature => true
+    case t: BugFix => true
+    case t: Refactor => true
+    case _ => false
   }
 }
 
@@ -50,16 +50,16 @@ public:
 enum Language {
   SCALA, JAVA, PYTHON, TYPESCRIPT, GO, RUST, KOTLIN, ONION
 public:
-  def ecosystem(): String = select this {
-    case Language::SCALA:      "JVM"
-    case Language::JAVA:       "JVM"
-    case Language::KOTLIN:     "JVM"
-    case Language::ONION:      "JVM"
-    case Language::PYTHON:     "CPython"
-    case Language::TYPESCRIPT: "Node"
-    case Language::GO:         "Native"
-    case Language::RUST:       "Native"
-    else:                      "Other"
+  def ecosystem(): String = this match {
+    case Language::SCALA => "JVM"
+    case Language::JAVA => "JVM"
+    case Language::KOTLIN => "JVM"
+    case Language::ONION => "JVM"
+    case Language::PYTHON => "CPython"
+    case Language::TYPESCRIPT => "Node"
+    case Language::GO => "Native"
+    case Language::RUST => "Native"
+    case _ => "Other"
   }
 }
 

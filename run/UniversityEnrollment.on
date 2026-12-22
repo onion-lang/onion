@@ -2,7 +2,7 @@
 // Exercises: records with methods, plain/data-carrying/ADT enums, classes +
 // inheritance + interface, generics, extension methods on Int,
 // collection pipelines (map/filter/fold/reduce/groupBy/sortedBy/distinct/
-// find/partition/zip), select/pattern matching, nullable, closures,
+// find/partition/zip), match/pattern matching, nullable, closures,
 // string interpolation, try/catch, recursion, while, foreach (ranges + map).
 
 // ─── Enums ────────────────────────────────────────────────────────────────────
@@ -25,10 +25,10 @@ enum Standing {
   case Probation(reason: String)
   case Suspended(terms: Int)
 public:
-  def label(): String = select this {
-    case g is GoodStanding: "Good Standing"
-    case p is Probation:    "Probation — #{p.reason()}"
-    case s is Suspended:    "Suspended (#{s.terms()} term(s))"
+  def label(): String = this match {
+    case g: GoodStanding => "Good Standing"
+    case p: Probation => "Probation — #{p.reason()}"
+    case s: Suspended => "Suspended (#{s.terms()} term(s))"
   }
 }
 
@@ -319,10 +319,10 @@ val seniors = students.filter { s -> (s as Student).isSenior() }
 foreach s: Student in seniors {
   val gpa = reg.gpaOf(s.id())
   val st = standingOf(gpa)
-  val flag = select st {
-    case x is GoodStanding: "✓"
-    case x is Probation:    "⚠"
-    case x is Suspended:    "✗"
+  val flag = st match {
+    case x: GoodStanding => "✓"
+    case x: Probation => "⚠"
+    case x: Suspended => "✗"
   }
   IO::println("  #{flag} #{s.name()} (GPA: #{gpa.roundTo2()})")
 }

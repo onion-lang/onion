@@ -5,7 +5,7 @@
 //   • ADT case-enum (SatResult)       • records (Clause, SolveStats)
 //   • extension Int (literal ops)     • class SatSolver with mutable state
 //   • List[T] pipelines (filter/map/fold/sortedBy)
-//   • recursive DPLL search           • select / is patterns (exhaustive)
+//   • recursive DPLL search           • match / is patterns (exhaustive)
 //   • foreach over typed List/ranges  • while loops
 //   • string interpolation            • try/catch
 //   • plain homogeneous enum (Verdict)
@@ -39,13 +39,13 @@ enum SatResult {
   case Unsat
   case Sat(model: List[Int])
 public:
-  def verdict(): Verdict = select this {
-    case x is Sat:   Verdict::SAT
-    case x is Unsat: Verdict::UNSAT
+  def verdict(): Verdict = this match {
+    case x: Sat => Verdict::SAT
+    case x: Unsat => Verdict::UNSAT
   }
-  def modelStr(): String = select this {
-    case x is Unsat: "(no model)"
-    case x is Sat: {
+  def modelStr(): String = this match {
+    case x: Unsat => "(no model)"
+    case x: Sat => {
       val trues: List[String] = x.model()
         .filter  { lit: Int -> lit.litPos() }
         .sortedBy { lit: Int -> lit.litVar() }
@@ -176,9 +176,9 @@ public:
     // Branch: try v = true
     val aT: List[Int] = copyAssign(assign)
     aT.add(v)
-    select dpll(clauses, aT) {
-      case r is Sat: return r
-      else: /* try false branch */
+    dpll(clauses, aT) match {
+      case r: Sat => return r
+      case _ => /* try false branch */
     }
 
     // Branch: try v = false
@@ -204,9 +204,9 @@ def cl3(a: Int, b: Int, c: Int): Clause = new Clause([a, b, c])
 // ── Test helper ───────────────────────────────────────────────────────────────
 
 def showResult(label: String, solver: SatSolver, result: SatResult): void {
-  val vstr: String = select result.verdict() {
-    case Verdict::SAT:   "SAT"
-    case Verdict::UNSAT: "UNSAT"
+  val vstr: String = result.verdict() match {
+    case Verdict::SAT => "SAT"
+    case Verdict::UNSAT => "UNSAT"
   }
   val st = solver.stats()
   IO::println("#{label}: #{vstr}  model=#{result.modelStr()}  decisions=#{st.decisions()} propagations=#{st.propagations()}")
@@ -279,9 +279,9 @@ try {
   val sc = new SatSolver()
   val empty: List[Clause] = []
   val r: SatResult = sc.solve(empty)
-  val vstr: String = select r.verdict() {
-    case Verdict::SAT:   "SAT (vacuously)"
-    case Verdict::UNSAT: "UNSAT"
+  val vstr: String = r.verdict() match {
+    case Verdict::SAT => "SAT (vacuously)"
+    case Verdict::UNSAT => "UNSAT"
   }
   IO::println("emptyFormula: " + vstr)
 } catch e: Exception {

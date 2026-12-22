@@ -6,7 +6,7 @@
 // Exercises: records with methods, data-carrying enums, ADT enum (RoundEvent),
 // plain enum (MatchPhase), classes + interface (Rankable), extension methods
 // (Int, String), generics (Ranked[T]), collection pipelines (map/filter/fold/
-// groupBy/sortedBy/distinct/find/partition/zip/any/count), select + type-pattern
+// groupBy/sortedBy/distinct/find/partition/zip/any/count), match + type-pattern
 // matching, nullable, closures, string interpolation, try/catch, recursion,
 // foreach (ranges + k,v on map), while, |> pipeline.
 
@@ -61,16 +61,16 @@ enum RoundEvent {
   case Upgraded(studentName: String, uniName: String, displaced: String)
   case Rejected(studentName: String, uniName: String)
 public:
-  def describe(): String = select this {
-    case e is Proposed:  "  #{e.studentName()} → proposes to #{e.uniName()}"
-    case e is Accepted:  "  #{e.studentName()} ✓ held by #{e.uniName()}"
-    case e is Upgraded:  "  #{e.studentName()} ↑ replaces #{e.displaced()} at #{e.uniName()}"
-    case e is Rejected:  "  #{e.studentName()} ✗ rejected by #{e.uniName()}"
+  def describe(): String = this match {
+    case e: Proposed => "  #{e.studentName()} → proposes to #{e.uniName()}"
+    case e: Accepted => "  #{e.studentName()} ✓ held by #{e.uniName()}"
+    case e: Upgraded => "  #{e.studentName()} ↑ replaces #{e.displaced()} at #{e.uniName()}"
+    case e: Rejected => "  #{e.studentName()} ✗ rejected by #{e.uniName()}"
   }
-  def isAccepted(): Boolean = select this {
-    case e is Accepted: true
-    case e is Upgraded: true
-    else: false
+  def isAccepted(): Boolean = this match {
+    case e: Accepted => true
+    case e: Upgraded => true
+    case _ => false
   }
 }
 
@@ -364,16 +364,16 @@ val students: List[Student] = [
 // Stanford: balanced; Chicago / Michigan: GPA-only; Duke: SAT-only.
 def score(s: Student): Int = (s.gpa() * 400.0) as Int + s.satScore()
 
-def uniScore(uniId: String, s: Student): Int = select uniId {
-  case "MIT":      (s.satScore() * 7 / 10) + ((s.gpa() * 400.0) as Int) * 3 / 10
-  case "CALTECH":  (s.satScore() * 7 / 10) + ((s.gpa() * 400.0) as Int) * 3 / 10
-  case "HARVARD":  ((s.gpa() * 400.0) as Int) * 7 / 10 + s.satScore() * 3 / 10
-  case "COLUMBIA": ((s.gpa() * 400.0) as Int) * 7 / 10 + s.satScore() * 3 / 10
-  case "STANFORD": ((s.gpa() * 400.0) as Int) / 2 + s.satScore() / 2
-  case "CHICAGO":  (s.gpa() * 1000.0) as Int
-  case "MICHIGAN": (s.gpa() * 1000.0) as Int
-  case "DUKE":     s.satScore()
-  else:            score(s)
+def uniScore(uniId: String, s: Student): Int = uniId match {
+  case "MIT" => (s.satScore() * 7 / 10) + ((s.gpa() * 400.0) as Int) * 3 / 10
+  case "CALTECH" => (s.satScore() * 7 / 10) + ((s.gpa() * 400.0) as Int) * 3 / 10
+  case "HARVARD" => ((s.gpa() * 400.0) as Int) * 7 / 10 + s.satScore() * 3 / 10
+  case "COLUMBIA" => ((s.gpa() * 400.0) as Int) * 7 / 10 + s.satScore() * 3 / 10
+  case "STANFORD" => ((s.gpa() * 400.0) as Int) / 2 + s.satScore() / 2
+  case "CHICAGO" => (s.gpa() * 1000.0) as Int
+  case "MICHIGAN" => (s.gpa() * 1000.0) as Int
+  case "DUKE" => s.satScore()
+  case _ => score(s)
 }
 
 def makeUniPrefs(unis: List[University], studs: List[Student]): Map[String, List[String]] {

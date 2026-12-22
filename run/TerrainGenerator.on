@@ -1,6 +1,6 @@
 // TerrainGenerator.on — Procedural world-map generator and terrain analyser
 // Exercises: class with mutable state (LCG seeded PRNG), ADT case-enum (Biome)
-// with exhaustive select methods, records with examples, extension methods on
+// with exhaustive match methods, records with examples, extension methods on
 // Double/String/Int, foreach over ranges and Map[Object,List[...]] entries,
 // collection pipelines (groupBy/sortedBy/filter/find/partition/distinct/map),
 // closures, string interpolation, nullable types (TerrainCell?), BFS pathfinding
@@ -74,40 +74,40 @@ enum Biome {
   case Mountain
   case Snow
 public:
-  def symbol(): String = select this {
-    case x is DeepOcean: "~"
-    case x is Ocean:     "o"
-    case x is Beach:     "."
-    case x is Plains:    ","
-    case x is Forest:    "f"
-    case x is Highland:  "^"
-    case x is Mountain:  "M"
-    case x is Snow:      "*"
+  def symbol(): String = this match {
+    case x: DeepOcean => "~"
+    case x: Ocean => "o"
+    case x: Beach => "."
+    case x: Plains => ","
+    case x: Forest => "f"
+    case x: Highland => "^"
+    case x: Mountain => "M"
+    case x: Snow => "*"
   }
-  def label(): String = select this {
-    case x is DeepOcean: "Deep Ocean"
-    case x is Ocean:     "Ocean"
-    case x is Beach:     "Beach"
-    case x is Plains:    "Plains"
-    case x is Forest:    "Forest"
-    case x is Highland:  "Highland"
-    case x is Mountain:  "Mountain"
-    case x is Snow:      "Snow"
+  def label(): String = this match {
+    case x: DeepOcean => "Deep Ocean"
+    case x: Ocean => "Ocean"
+    case x: Beach => "Beach"
+    case x: Plains => "Plains"
+    case x: Forest => "Forest"
+    case x: Highland => "Highland"
+    case x: Mountain => "Mountain"
+    case x: Snow => "Snow"
   }
-  def traversable(): Boolean = select this {
-    case x is DeepOcean: false
-    case x is Ocean:     false
-    else:                true
+  def traversable(): Boolean = this match {
+    case x: DeepOcean => false
+    case x: Ocean => false
+    case _ => true
   }
-  def elevation(): Int = select this {
-    case x is DeepOcean: 0
-    case x is Ocean:     1
-    case x is Beach:     2
-    case x is Plains:    3
-    case x is Forest:    4
-    case x is Highland:  5
-    case x is Mountain:  6
-    case x is Snow:      7
+  def elevation(): Int = this match {
+    case x: DeepOcean => 0
+    case x: Ocean => 1
+    case x: Beach => 2
+    case x: Plains => 3
+    case x: Forest => 4
+    case x: Highland => 5
+    case x: Mountain => 6
+    case x: Snow => 7
   }
 }
 

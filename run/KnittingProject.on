@@ -2,7 +2,7 @@
 // Exercises: data-carrying enums (FiberType, YarnWeight), ADT enum
 // (ProjectStatus), records with methods, class, interface, extension methods,
 // collection pipelines (map/filter/fold/groupBy/sortedBy/distinct/find/
-// partition), select/is pattern matching, nullable, foreach (list/map/range),
+// partition), match/is pattern matching, nullable, foreach (list/map/range),
 // closures, string interpolation, while, try/catch, generics.
 
 // ── Extensions ────────────────────────────────────────────────────────────────
@@ -72,19 +72,19 @@ enum ProjectStatus {
   case Frogged(reason: String)
   case OnHold
 public:
-  def label(): String = select this {
-    case a is Active:    "Active (#{a.percentDone()}%)"
-    case c is Completed: "Done on #{c.dateFinished()}"
-    case f is Frogged:   "Frogged: #{f.reason()}"
-    case h is OnHold:    "On Hold"
+  def label(): String = this match {
+    case a: Active => "Active (#{a.percentDone()}%)"
+    case c: Completed => "Done on #{c.dateFinished()}"
+    case f: Frogged => "Frogged: #{f.reason()}"
+    case h: OnHold => "On Hold"
   }
-  def isDone(): Boolean = select this {
-    case c is Completed: true
-    else: false
+  def isDone(): Boolean = this match {
+    case c: Completed => true
+    case _ => false
   }
-  def isActive(): Boolean = select this {
-    case a is Active: true
-    else: false
+  def isActive(): Boolean = this match {
+    case a: Active => true
+    case _ => false
   }
 }
 
@@ -120,10 +120,10 @@ record KnittingProject(
 ) {
 public:
   def label(): String = "#{name()} (#{ptype().label()}) — #{status().label()}"
-  def completion(): Int = select status() {
-    case a is Active:    a.percentDone()
-    case c is Completed: 100
-    else: 0
+  def completion(): Int = status() match {
+    case a: Active => a.percentDone()
+    case c: Completed => 100
+    case _ => 0
   }
 }
 

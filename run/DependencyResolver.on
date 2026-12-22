@@ -46,15 +46,15 @@ enum ResolutionStatus {
   case Conflict(name: String, installed: Version, required: Version)
   case Cycle(path: List[String])
 public:
-  def isOk(): Boolean = select this {
-    case r is Resolved: true
-    else: false
+  def isOk(): Boolean = this match {
+    case r: Resolved => true
+    case _ => false
   }
-  def label(): String = select this {
-    case r is Resolved:  "OK      "
-    case m is Missing:   "MISSING "
-    case c is Conflict:  "CONFLICT"
-    case cy is Cycle:    "CYCLE   "
+  def label(): String = this match {
+    case r: Resolved => "OK      "
+    case m: Missing => "MISSING "
+    case c: Conflict => "CONFLICT"
+    case cy: Cycle => "CYCLE   "
   }
 }
 
@@ -171,18 +171,18 @@ def printHeader(title: String): void {
 }
 
 def printResolution(status: ResolutionStatus): void {
-  select status {
-    case r is Resolved: {
+  status match {
+    case r: Resolved => {
       val p: Package = r.pkg()
       println("  [#{r.label()}] #{p.id()} — #{p.description()}")
     }
-    case m is Missing: {
+    case m: Missing => {
       println("  [#{m.label()}] #{m.name()} (need >= #{m.required().toString()})")
     }
-    case c is Conflict: {
+    case c: Conflict => {
       println("  [#{c.label()}] #{c.name()}: have #{c.installed().toString()}, need #{c.required().toString()}")
     }
-    case cy is Cycle: {
+    case cy: Cycle => {
       val path: List[String] = cy.path()
       val joined: String = path.fold("") { acc, p -> (if (acc as String) == "" { "" } else { acc as String + " -> " }) + (p as String) } as String
       println("  [#{cy.label()}] #{joined}")
@@ -353,12 +353,12 @@ val s6: List[ResolutionStatus] = topoResolver.resolveAll(topoDeps)
 println("  Install sequence:")
 var installIdx: Int = 1
 foreach st: Object in topoResolver.results() {
-  select (st as ResolutionStatus) {
-    case r is Resolved: {
+  (st as ResolutionStatus) match {
+    case r: Resolved => {
       println("    #{installIdx}. #{r.pkg().id()}")
       installIdx = installIdx + 1
     }
-    else: {}
+    case _ => {}
   }
 }
 

@@ -38,23 +38,23 @@ public:
     return runs() * 100.0 / balls()
   }
   def isOut(): Boolean {
-    select dismissal() {
-      case d is NotOut:     return false
-      case d is DidNotBat:  return false
-      else:                 return true
+    dismissal() match {
+      case d: NotOut => return false
+      case d: DidNotBat => return false
+      case _ => return true
     }
     return false
   }
   def dismissalStr(): String {
-    select dismissal() {
-      case d is NotOut:     return "not out"
-      case d is DidNotBat:  return "did not bat"
-      case d is Bowled:     return "b " + (d as Bowled).bowler()
-      case d is LBW:        return "lbw b " + (d as LBW).bowler()
-      case d is HitWicket:  return "hit-wkt b " + (d as HitWicket).bowler()
-      case d is Caught:     return "c " + (d as Caught).fielder() + " b " + (d as Caught).bowler()
-      case d is Stumped:    return "st " + (d as Stumped).keeper() + " b " + (d as Stumped).bowler()
-      case d is RunOut:     return "run out (" + (d as RunOut).thrower() + ")"
+    dismissal() match {
+      case d: NotOut => return "not out"
+      case d: DidNotBat => return "did not bat"
+      case d: Bowled => return "b " + (d as Bowled).bowler()
+      case d: LBW => return "lbw b " + (d as LBW).bowler()
+      case d: HitWicket => return "hit-wkt b " + (d as HitWicket).bowler()
+      case d: Caught => return "c " + (d as Caught).fielder() + " b " + (d as Caught).bowler()
+      case d: Stumped => return "st " + (d as Stumped).keeper() + " b " + (d as Stumped).bowler()
+      case d: RunOut => return "run out (" + (d as RunOut).thrower() + ")"
     }
     return "?"
   }

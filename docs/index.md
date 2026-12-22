@@ -51,14 +51,14 @@ val filter: String -> Boolean = (line: String) -> {
   return line.startsWith("ERROR");
 }
 
-// Pattern matching with select
+// Pattern matching with match
 val value = 3
-select value {
-  case 0, 1, 2:
+value match {
+  case 0 | 1 | 2 =>
     println("Low")
-  case 3, 4, 5:
+  case 3 | 4 | 5 =>
     println("Medium")
-  else:
+  case _ =>
     println("High")
 }
 
@@ -92,7 +92,7 @@ val display: String = name ?: "unknown"  // Elvis operator for default value
 - [Basic Syntax](guide/basic-syntax.md) - Variables, operators, and expressions
 - [Variables and Types](guide/variables-and-types.md) - Type system and type annotations
 - [Null Safety](guide/null-safety.md) - Nullable types (`T?`) and safe call operator (`?.`)
-- [Control Flow](guide/control-flow.md) - if, while, for, foreach, select, and do notation
+- [Control Flow](guide/control-flow.md) - if, while, for, foreach, match, and do notation
 - [Functions](guide/functions.md) - Function definitions and lambda expressions
 - [Lambda Expressions](guide/lambda-expressions.md) - Closures and trailing lambda syntax
 - [Classes and Objects](guide/classes-and-objects.md) - Object-oriented programming

@@ -196,7 +196,7 @@ final class OnionOutlinePass {
     // Bound checks over the supertype references wait until the chain is set: a self bound
     // like `class Sub extends Base[Sub]` holds only once `Sub` is a `Base[Sub]`.
     val superClass = run.host.withDeferredBoundChecks(() -> { resolveSupertypes(run, definition, interfaces, visit) })
-    // The `select` exhaustiveness check sees a class or interface below a sealed parent.
+    // The `match` exhaustiveness check sees a class or interface below a sealed parent.
     val sealedSuper: Object = sealedOwnerOf(superClass)
     if sealedSuper != null { (sealedSuper as TypedAST.ClassDefinition).addSealedSubtype(definition) }
     foreach iface in interfaces {
@@ -479,7 +479,7 @@ final class OnionOutlinePass {
 
   /**
    * A shape's pattern must compile (E0059) and have one capture group per component (E0060),
-   * the checks `from` gets through a regex select pattern; a format must be known (E0072).
+   * the checks `from` gets through a regex match pattern; a format must be known (E0072).
    * False when it reported a problem.
    */
   static def checkShapePattern(run: OutlineRun, clause: AST.ShapeClause, componentCount: Int): Boolean {

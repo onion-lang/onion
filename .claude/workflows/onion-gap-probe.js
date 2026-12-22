@@ -47,7 +47,7 @@ ${JAR} に最新コンパイラがあります。プローブ方法:
 
 const DEFAULT_DOMAINS = [
   'エラーメッセージ品質: わざと間違えて診断の明瞭さを評価',
-  'OOP: 継承/抽象/interface/record/enum/sealed+select/コンストラクタ連鎖',
+  'OOP: 継承/抽象/interface/record/enum/sealed+match/コンストラクタ連鎖',
   'stdlib: Json/Files/DateTime/Strings/Regex/Rand/Proc/Option/Result',
   'ジェネリクス: 自作Box[T]/境界/ネスト/推論/Java相互運用',
   'null安全: T?/?./?:/スマートキャスト',

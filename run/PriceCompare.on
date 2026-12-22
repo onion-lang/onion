@@ -2,7 +2,7 @@
 // Exercises: ADT enum (Discount), data-carrying enum (StoreCategory), records
 // with examples, classes with generics, extension Int/Double methods, collection
 // pipelines (filter/map/sortedBy/groupBy/fold/find/partition/distinct),
-// foreach (k,v) on Map, select/pattern matching, closures, string interpolation,
+// foreach (k,v) on Map, match/pattern matching, closures, string interpolation,
 // nullable, try/catch, recursion, while/foreach (ranges and list).
 
 import {
@@ -73,27 +73,27 @@ extension Double {
 // ── Discount resolver ─────────────────────────────────────────────────────────
 
 def applyDiscount(price: Int, discount: Discount): Int {
-  select discount {
-    case d is None:
+  discount match {
+    case d: None =>
       return price
-    case d is Flat:
+    case d: Flat =>
       val after: Int = price - d.cents()
       return if after < 0 { 0 } else { after }
-    case d is Percent:
+    case d: Percent =>
       val off: Int = (price * d.pct() / 100)
       return price - off
-    case d is Combo:
+    case d: Combo =>
       val after1: Int = applyDiscount(price, d.first())
       return applyDiscount(after1, d.second())
   }
 }
 
 def discountLabel(d: Discount): String {
-  select d {
-    case x is None:    return "no discount"
-    case x is Flat:    return "flat " + x.cents().cents()
-    case x is Percent: return x.pct() + "% off"
-    case x is Combo:   return discountLabel(x.first()) + " + " + discountLabel(x.second())
+  d match {
+    case x: None => return "no discount"
+    case x: Flat => return "flat " + x.cents().cents()
+    case x: Percent => return x.pct() + "% off"
+    case x: Combo => return discountLabel(x.first()) + " + " + discountLabel(x.second())
   }
 }
 

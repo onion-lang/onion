@@ -175,11 +175,11 @@ enum NumberClass {
 
 public:
   def label(): String {
-    select this {
-      case p is Prime:     return "prime"
-      case c is Composite: return "composite"
-      case o is One:       return "unit (1)"
-      case z is Zero:      return "zero"
+    this match {
+      case p: Prime => return "prime"
+      case c: Composite => return "composite"
+      case o: One => return "unit (1)"
+      case z: Zero => return "zero"
     }
   }
 }

@@ -14,11 +14,11 @@ enum ColType {
   case DoubleCol(lo: Double, hi: Double)
   case PatternCol(pattern: String)
 public:
-  def describe(): String = select this {
-    case t is StringCol:  "String(#{t.minLen()}..#{t.maxLen()})"
-    case t is IntCol:     "Int(#{t.lo()}..#{t.hi()})"
-    case t is DoubleCol:  "Double(#{t.lo()}..#{t.hi()})"
-    case t is PatternCol: "Pattern(#{t.pattern()})"
+  def describe(): String = this match {
+    case t: StringCol => "String(#{t.minLen()}..#{t.maxLen()})"
+    case t: IntCol => "Int(#{t.lo()}..#{t.hi()})"
+    case t: DoubleCol => "Double(#{t.lo()}..#{t.hi()})"
+    case t: PatternCol => "Pattern(#{t.pattern()})"
   }
 }
 
@@ -30,14 +30,14 @@ enum CheckResult {
   case Pass
   case Fail(severity: Severity, column: String, message: String)
 public:
-  def isOk(): Boolean = select this { case p is Pass: true; else: false }
-  def isError(): Boolean = select this {
-    case f is Fail: f.severity() == Severity::ERROR
-    else: false
+  def isOk(): Boolean = this match { case p: Pass => true; case _ => false }
+  def isError(): Boolean = this match {
+    case f: Fail => f.severity() == Severity::ERROR
+    case _ => false
   }
-  def describe(): String = select this {
-    case p is Pass:  "OK"
-    case f is Fail: "[#{f.severity()}] #{f.column()}: #{f.message()}"
+  def describe(): String = this match {
+    case p: Pass => "OK"
+    case f: Fail => "[#{f.severity()}] #{f.column()}: #{f.message()}"
   }
 }
 
@@ -136,8 +136,8 @@ public:
       return new Pass()
     }
     val v: String = (value as String).trim()
-    return select col.colType() {
-      case t is StringCol: {
+    return col.colType() match {
+      case t: StringCol => {
         val len = v.length()
         if len < t.minLen() {
           new Fail(Severity::ERROR, name, "too short: #{len} chars (min #{t.minLen()})")
@@ -147,7 +147,7 @@ public:
           new Pass()
         }
       }
-      case t is IntCol: {
+      case t: IntCol => {
         val n: Int? = v.tryParseInt()
         if n == null {
           new Fail(Severity::ERROR, name, "not an integer: '#{v.truncated(20)}'")
@@ -159,7 +159,7 @@ public:
           new Pass()
         }
       }
-      case t is DoubleCol: {
+      case t: DoubleCol => {
         val d: Double? = v.tryParseDouble()
         if d == null {
           new Fail(Severity::ERROR, name, "not a number: '#{v.truncated(20)}'")
@@ -171,7 +171,7 @@ public:
           new Pass()
         }
       }
-      case t is PatternCol: {
+      case t: PatternCol => {
         if !Regex::matches(v, t.pattern()) {
           new Fail(Severity::ERROR, name, "'#{v.truncated(30)}' does not match pattern")
         } else {
@@ -203,11 +203,11 @@ public:
       val raw: String? = values[col.name()] as String?
       val result = Validator::checkValue(raw, col)
       if !result.isOk() {
-        select result {
-          case f is Fail: {
+        result match {
+          case f: Fail => {
             this.allErrors.add(new ValidationError(rowNum, f.column(), f.severity(), f.message()))
           }
-          else: {}
+          case _ => {}
         }
       }
     }

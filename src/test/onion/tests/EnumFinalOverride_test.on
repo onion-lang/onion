@@ -43,9 +43,9 @@ IO::println(Color::RED.ordinal())
 enum Status {
   OK, FAIL
 public:
-  def describe(): String = select this {
-    case Status::OK:   "all good"
-    case Status::FAIL: "not good"
+  def describe(): String = this match {
+    case Status::OK => "all good"
+    case Status::FAIL => "not good"
   }
 }
 class Main {
@@ -63,9 +63,9 @@ public:
 enum Suit {
   CLUBS, DIAMONDS
 public:
-  override def toString(): String = select this {
-    case Suit::CLUBS:    "clubs"
-    case Suit::DIAMONDS: "diamonds"
+  override def toString(): String = this match {
+    case Suit::CLUBS => "clubs"
+    case Suit::DIAMONDS => "diamonds"
   }
 }
 class Main {

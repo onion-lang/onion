@@ -1,7 +1,7 @@
 {
   "name": "Onion Programming Language",
   "url": "https://onion-lang.org/",
-  "description": "A statically-typed, object-oriented programming language for the JVM",
+  "description": "Scripts that grow into programs: a statically typed language for the JVM",
   "author": "Onion Language Team",
   "repository": "https://github.com/onion-lang/onion",
   "edit": "https://github.com/onion-lang/onion/edit/main/docs/",

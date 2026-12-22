@@ -1,7 +1,7 @@
 # Language Overview
 
-Onion is a statically typed language for turning messy external data into checked,
-reversible tools. It runs on the JVM and calls Java directly.
+**Scripts that grow into programs.** Onion is a statically typed language that runs on the
+JVM and calls Java directly.
 
 If you have written Java, Kotlin or Scala, most of this page will feel familiar — classes,
 interfaces, generics, lambdas all work the way you expect. This page covers that ground
@@ -9,7 +9,21 @@ quickly so you can get to the part that is different.
 
 ## What Onion is for
 
-Most languages hand you a `String` at the boundary — a log line, a JSON body, a
+Onion is for programs that start small and may not stay small. The language is the same at
+every size:
+
+| Stage | What you do | What you have |
+|---|---|---|
+| Script | `onion report.on` | One type-checked file; a typed `main` gives it flags and `--help` |
+| Project | `onion init`, `onion test`, `onion add` | Several files, tests, Maven libraries |
+| Release | `onion package` | One jar that runs with Java alone |
+
+See [Scripting](scripting.md) for the first stage and the
+[Project CLI](../tools/project-cli.md) for the other two.
+
+## Reading external data
+
+Scripts and services alike read text from outside. Most languages hand you a `String` at the boundary — a log line, a JSON body, a
 command-line argument — and leave the rest to you. Onion asks you to describe that
 boundary once, and derives the reading, the writing, the failure reporting and the CLI
 from that one description.
@@ -27,16 +41,16 @@ val bad  = Outcome::defects(each)     // the ones that didn't, with line numbers
 A thousand-line log with five corrupted lines gives you 995 rows **and** the five you
 could not read. Most tools give you 995 rows and no sign the other five existed.
 
-That idea is covered in [Shapes](shapes.md). Everything below is the ordinary language
-those shapes are built out of.
+That idea is covered in [Shapes](shapes.md). Everything below is the ordinary language.
 
 ## Design goals
 
-1. **Honest boundaries** - a failure to read external data is a value that says where and why
+1. **One language at every size** - a script becomes a project without being rewritten
 2. **Static type safety** - catch errors at compile time while staying concise
-3. **Java interoperability** - use any Java library without a wrapper
-4. **Checked at build time** - `law` and `example` clauses run during compilation
-5. **JVM performance** - a mature runtime, no separate VM to install
+3. **Honest boundaries** - a failure to read external data is a value that says where and why
+4. **Java interoperability** - use any Java library without a wrapper
+5. **Checked at build time** - predicates marked `ensures result` run during compilation
+6. **JVM performance** - a mature runtime, no separate VM to install
 
 ## Language Characteristics
 

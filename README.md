@@ -1,53 +1,83 @@
 <p align="center"><img src="docs/assets/onion-logo.svg" width="128" height="128" alt="Onion logo: a round, smiling onion with a small green sprout"></p>
 
-## Onion — typed tools for a messy world [![Build Status](https://github.com/onion-lang/onion/actions/workflows/build.yml/badge.svg?branch=main)](https://github.com/onion-lang/onion/actions)
+## Onion — Scripts that grow into programs. [![Build Status](https://github.com/onion-lang/onion/actions/workflows/build.yml/badge.svg?branch=main)](https://github.com/onion-lang/onion/actions)
 
-Onion is a statically typed language for turning messy external data into checked,
-reversible tools. It runs on the JVM and calls Java directly.
+Onion is a statically typed language that runs on the JVM and calls Java directly.
+Start with a few lines and one command. Keep the same file as it becomes a tool, a web
+service and a jar.
 
-Most languages hand you a `String` at the boundary and wish you luck. Onion asks you to
-describe the boundary once — and derives the parser, the printer, the failure channel and
-the command-line interface from that one description.
+**1. A script.** No class, no project, no build step. It is type-checked before it runs.
 
-```onion
-record Access(ip: String, method: String, path: String, status: Int) {
-  shape common = re"(\S+) (\w+) (\S+) (\d+)"
-}
-
-def main(path: String, min: Int = 400): void {
-  val each = file(path).eachLine(Access::common())
-
-  foreach a: Access in Outcome::values(each) {
-    if a.status() >= min { println(a.status() + " " + a.path()) }
-  }
-  foreach d: Defect in Outcome::defects(each) {
-    println("line " + d.origin().line() + ": " + d.expected())
+```scala onion
+// todo.on: list the TODOs under this directory
+foreach f in Files::glob(".", "**/*.on") {
+  foreach line in file(f).lines() {
+    if line.trim().startsWith("// TODO") { println("#{f}: #{line.trim()}") }
   }
 }
 ```
 
-One declaration gives you parsing, printing, and a CLI with `--min` and `--help` derived
-from `main`'s signature.
+```console
+$ onion todo.on
+lib/util.on: // TODO: handle errors
+```
 
-The last two lines are the point. A thousand-line log with five corrupted lines gives you
-995 rows **and** the five you could not read, each with its line number — where almost
-every other tool hands back 995 rows and no indication the other five ever existed.
+**2. A command-line tool.** Name the data with a record and give `main` typed parameters.
+The flags and `--help` come from its signature.
 
-Properties can be checked by the compiler, at build time:
+```scala onion
+record Todo(file: String, line: Int, text: String) derive!(Json)
 
-```onion
-record Pt(x: Int, y: Int) {
-  shape text = re"(-?\d+),(-?\d+)"
-  law roundtrip(p: Pt) { Pt::text().parse(Pt::text().print(p)).get() == p }
+def find(dir: String, tag: String): List[Todo] {
+  val found: List[Todo] = []
+  foreach f in Files::glob(dir, "**/*.on") {
+    foreach (i, line) in file("#{dir}/#{f}").lines().withIndex() {
+      if line.trim().startsWith("// " + tag) { found << new Todo(f, i + 1, line.trim()) }
+    }
+  }
+  return found
+}
+
+def main(dir: String = ".", tag: String = "TODO"): void {
+  foreach t in find(dir, tag) { println("#{t.file()}:#{t.line()}: #{t.text()}") }
 }
 ```
 
-That law really runs — over generated samples, during `onionc`. It is deliberately not on
-the `Access` shape above: `\S+` cannot match an empty string, so printing an `Access` with
-an empty `ip` produces text that does not parse back. The round trip holds on the data a
-shape can actually represent, and saying which is the difference between a reversible
-language and one that claims to be. Writing the law on `Access` is how the sentence you
-just read got corrected.
+```console
+$ onion todo.on --tag FIXME
+lib/util.on:4: // FIXME: slow
+$ onion todo.on --help
+usage: todo.on [--dir VALUE] [--tag VALUE] [--help]
+```
+
+**3. A web service.** `derive!(Json)` already wrote `Todo::toJson`, so only `main` changes:
+
+```scala onion
+def main(dir: String = ".", tag: String = "TODO", port: Int = 8080): void {
+  val server = Server::start("localhost", port)
+  server.handle("/todos", (req) -> Server::json("[" + find(dir, tag).map(Todo::toJson).join(",") + "]"))
+  server.await()
+}
+```
+
+```console
+$ onion todo.on &
+$ curl localhost:8080/todos
+[{"file":"lib/util.on","line":3,"text":"// TODO: handle errors"}]
+```
+
+**4. A program you can hand over.** Move the file into a project, unchanged:
+
+```console
+$ mkdir src && mv todo.on src/main.on
+$ onion init todo      # adds onion.toml and a first test
+$ onion test
+$ onion package        # one jar; it needs Java, not Onion
+$ java -jar target/todo-0.1.0.jar --port 9000
+```
+
+From there, `onion add` brings in Maven libraries, and the language server gives your editor
+completion, references and rename.
 
 ## Installation
 
@@ -67,7 +97,7 @@ echo 'println("hello")' > hello.on
 onion hello.on
 ```
 
-```onion
+```scala onion
 #!/usr/bin/env onion
 println("Hello, " + args[0] + "!")
 ```
@@ -88,7 +118,7 @@ for the manifest, source layout, build cache, and test conventions.
 
 Local `val` / `var` declarations can omit types when an initializer is present, and control-flow constructs such as `if` are expressions.
 
-```onion
+```scala onion
 val name = "Onion"
 val label = if name.length > 0 { "ok" } else { "empty" }
 
@@ -117,6 +147,39 @@ println(double(21))
 
 ### Boundaries
 
+A `shape` says once how text and a typed value correspond. The parser, the printer and the
+list of what could not be read all come from it:
+
+```scala onion
+record Access(ip: String, method: String, path: String, status: Int) {
+  shape common = re"(\S+) (\w+) (\S+) (\d+)"
+}
+
+val each = file"access.log".eachLine(Access::common())
+foreach a: Access in Outcome::values(each) { println(a.status() + " " + a.path()) }
+foreach d: Defect in Outcome::defects(each) {
+  println("line " + d.origin().line() + ": " + d.expected())
+}
+```
+
+A thousand-line log with five corrupted lines gives you 995 rows **and** the five you could
+not read, each with its line number.
+
+A property you state with `ensures result` is checked at build time:
+
+```scala onion
+record Pt(x: Int, y: Int) {
+  shape text = re"(-?\d+),(-?\d+)"
+public:
+  static def roundtrip(p: Pt): Boolean ensures result =
+    Pt::text().parse(Pt::text().print(p)).get() == p
+}
+```
+
+The compiler really runs it, over generated samples. It is not on `Access` because it would
+fail there: `\S+` cannot match an empty string, so an `Access` with an empty `ip`
+prints text that does not parse back.
+
 See [Shapes](https://onion-lang.org/guide/shapes/) for the whole story: named shapes per
 record, `Outcome` instead of `null`, per-line reads that keep what failed, and `canPrint()`
 answering whether a shape is reversible rather than the printing method silently not
@@ -126,7 +189,7 @@ existing.
 
 Kotlin-style null safety, including nullable-aware generics:
 
-```onion
+```scala onion
 val name: String? = lookup()
 val len = name?.length() ?: 0          // safe call + Elvis
 val first = rows?[0]                   // safe indexing
@@ -142,7 +205,7 @@ new Box[String?](name)                 // deref inside the body needs ?. / check
 
 ### Records, Enums and Primary Constructors
 
-```onion
+```scala onion
 record Pair[A, B](first: A, second: B)
 val (a, b) = new Pair[String, Integer]("x", 42)   // destructuring
 
@@ -169,7 +232,7 @@ select shape {                                     // exhaustiveness-checked
 
 ### Type Classes
 
-```onion
+```scala onion
 trait Numeric[T] {
   def plus(a: T, b: T): T
   def zero(): T
@@ -187,7 +250,7 @@ def sum[T: Numeric](xs: List[T]): T { ... }
 
 Onion supports Haskell-style do notation for composing monadic operations (Option, Result, Future, etc.):
 
-```onion
+```scala onion
 // Async computation with do notation
 val result: Future[Int] = do[Future] {
   x <- Future::async { fetchUser() }
@@ -207,7 +270,7 @@ val user: Option[String] = do[Option] {
 
 Methods accepting a function as the last parameter can use trailing lambda syntax:
 
-```onion
+```scala onion
 // Traditional call
 list.map((x: Int) -> x * 2)
 
@@ -227,7 +290,7 @@ val answer: Future[Int] = Future::async { compute() }
 
 Built-in `Future[T]` type for async operations:
 
-```onion
+```scala onion
 val future: Future[String] = Future::async {
   Http::get("https://api.example.com/data")
 }
@@ -244,7 +307,7 @@ raw literals turn a shape into a value; `prefix"raw"` desugars to `prefix("raw")
 for **any** identifier, so `re`/`file`/`http` are built in and you can define your
 own prefix just by defining a function of that name:
 
-```onion
+```scala onion
 val p    = re"\d+-\d+"                          // compiled Pattern (raw: no \\ escaping)
 val rows = file"data.csv".csvRows()             // read + RFC 4180 parse, header-mapped
 def sql(q: String): String = "[SQL] " + q      // a user-defined prefix...
@@ -254,7 +317,7 @@ sql"SELECT * FROM t"                            // ...used as sql("SELECT * FROM
 A record can derive a typed parser straight from a regex shape, and the pipeline
 operator `|>` threads a value through functions:
 
-```onion
+```scala onion
 record Hit(ip: String, method: String, path: String, status: Int)
   from re"(\S+) (\w+) (\S+) (\d+)"
 
@@ -268,7 +331,7 @@ A top-level `main` with typed parameters derives its whole command-line interfac
 (required params are positional, defaulted params become `--flags`, usage is
 generated on error):
 
-```onion
+```scala onion
 def main(name: String, count: Int = 3, loud: Boolean = false): void { ... }
 // $ onion greet.on world --count 5 --loud
 ```

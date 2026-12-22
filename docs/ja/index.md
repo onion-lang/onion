@@ -2,9 +2,11 @@
 
 ![Build Status](https://github.com/onion-lang/onion/actions/workflows/build.yml/badge.svg?branch=main)
 
-**Onion** は、外部の雑なデータを検査済みで可逆な道具に変えるための静的型付き言語です。JVM 上で動き、Java を直接呼べます。
+**スクリプトのまま、本物のプログラムに育つ。** Onion は、JVM 上で動き、Java を直接呼べる静的型付き言語です。
 
-境界——ログ形式、JSON 文書、コマンドライン——を一度記述すれば、読み取り・書き戻し・失敗の報告・CLI がすべてその記述から出てきます。1000行のログに5行の壊れた行があれば、995行*と*読めなかった5行の両方が手に入ります。
+- **1つのファイルから始められます。** `onion hello.on` が型を検査して実行します。型付きの `main` は、そのまま `--help` つきのコマンドになります。
+- **プロジェクトに育ちます。** `onion init` がマニフェストとテストを加え、`onion add` が Maven のライブラリを取り込みます。言語は同じままです。
+- **そのまま渡せます。** [`onion package`](tools/project-cli.md#onion-package) は、Java だけで動く1つの jar を作ります。
 
 ## 主な特徴
 
@@ -12,7 +14,7 @@
 - **Null安全** - Nullable型 (`T?`)、安全呼び出し (`?.`)・安全添字 (`?[]`)・Elvis (`?:`)・非nullアサーション (`!!`)、スマートキャスト、nullable対応ジェネリクス
 - **データ型** - レコード（分解宣言・ジェネリクス対応）、データ付きenum、sealed階層の網羅性検査つきパターンマッチ
 - **双方向レコード** - `record ... from re"..." derive!(Json, Yaml)` 一つの宣言から parse/format と JSON/YAML の相互変換を*両方向*とも導出
-- **コンパイル時仕様** - レコードの `law` / `example` 句をコンパイラがビルド時に実行するので、`parse∘format == id` のような不変条件が機械検査される
+- **コンパイル時仕様** - `ensures result` を付けた述語をコンパイラがビルド時に実行するので、`parse∘format == id` のような不変条件が機械検査される
 - **型クラス** - `trait` / `instance` と、制約付きジェネリクスへの辞書渡し（`sum[T: Numeric]`）
 - **簡潔なクラス定義** - プライマリコンストラクタ `class Point(val x: Int, val y: Int)`
 - **オブジェクト指向** - クラス、継承、インターフェース、メソッドオーバーロード
@@ -99,7 +101,7 @@ val display: String = name ?: "unknown"  // デフォルト値のためのエル
 - [型クラス](guide/type-classes.md) - `trait`、`instance`、制約付きジェネリクス
 - [Javaとの相互運用](guide/java-interop.md) - Javaライブラリの利用
 - [Shape](guide/shapes.md) - 名前付きの境界: パース・書き戻し・失敗した理由すべて
-- [スクリプティング](guide/scripting.md) - リテラル、derive!、law/example、パイプライン
+- [スクリプティング](guide/scripting.md) - リテラル、derive!、ビルド時の検査、パイプライン
 
 ## リファレンス
 

@@ -2107,7 +2107,7 @@ val ys = xs.sort((a, b) -> a - b)     // [E0000]: このメソッドは void を
 ```onion
 Files::readText("path.txt")            // ファイル全体を String として
 Files::readLines("path.txt")           // List[String]
-Files::eachLine("big.log") { line -> count(line) }   // メモリに置くのは1行ずつ
+Files::eachLine("big.log") { line -> count(line) }   // 大きなファイル向け。メモリに置くのは1行ずつ
 Files::writeText("out.txt", content)
 Files::writeLines("out.txt", lines)    // List[String] を1行ずつ書き込む
 Files::appendText("out.txt", content)  // 追記。ファイルが無ければ新規作成

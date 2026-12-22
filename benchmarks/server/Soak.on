@@ -1,0 +1,413 @@
+/**
+ * Keeps a server busy for hours and watches what it holds: memory, threads and connections.
+ *
+ *   onion benchmarks/server/Soak.on --minutes 240 --out soak.csv
+ *
+ * Run it from the root of the checkout, on Linux. It starts Subject.on with a small heap and
+ * plays well-behaved clients, WebSockets, silent ones and rude ones against it. Every answer
+ * is checked. A line goes to the CSV file every `--every` seconds, so a run that is cut short
+ * still shows how far it came.
+ *
+ * It ends with status 1 when an answer was wrong, when the server died, when memory grew, or
+ * when threads or connections were left over after the clients had gone.
+ */
+import {
+  java.io.BufferedInputStream
+  java.io.IOException
+  java.io.InputStream
+  java.net.ServerSocket
+  java.net.Socket
+  java.nio.charset.StandardCharsets
+  java.nio.file.Path
+  java.nio.file.StandardOpenOption
+  java.util.Arrays
+  java.util.Random
+  java.util.concurrent.ConcurrentLinkedQueue
+  java.util.concurrent.TimeUnit
+  java.util.concurrent.atomic.AtomicLong
+  java.nio.file.Files as JFiles
+}
+
+class WrongAnswer(message: String) extends Exception(message) { }
+
+record Reply(status: Int, body: Byte[], closes: Boolean)
+
+/** One connection of a client that speaks HTTP, or WebSocket after `upgrade`. */
+class Client conforms AutoCloseable {
+  val socket: Socket
+  val in: InputStream
+
+  static def unexpected(what: String): WrongAnswer = new WrongAnswer(what)
+
+public:
+  def this(port: Int) {
+    this.socket = new Socket("127.0.0.1", port)
+    socket.setSoTimeout(60000)
+    socket.setTcpNoDelay(true)
+    this.in = new BufferedInputStream(socket.getInputStream(), 16384)
+  }
+
+  def raw(): Socket = socket
+
+  def send(bytes: Byte[]): void {
+    socket.getOutputStream().write(bytes)
+    socket.getOutputStream().flush()
+  }
+
+  def send(text: String): void { send(text.getBytes(StandardCharsets::ISO_8859_1)) }
+
+  def line(): String {
+    val out = new StringBuilder()
+    while true {
+      val c = in.read()
+      if c < 0 { throw new java.io.EOFException("the server closed the connection") }
+      if c == '\n' as Int { return out.toString().trim() }
+      out.append(c as Char)
+    }
+    return ""
+  }
+
+  def reply(): Reply {
+    val first = line()
+    if !first.startsWith("HTTP/1.1 ") { throw unexpected("not a status line: " + first) }
+    var length = 0
+    var closes = false
+    while true {
+      val field = line()
+      if field.isEmpty() { break }
+      val lower = field.toLowerCase()
+      if lower.startsWith("content-length:") { length = field.substring(15).trim().toInt() }
+      if lower == "connection: close" { closes = true }
+    }
+    return new Reply(first.substring(9, 12).toInt(), exactly(length), closes)
+  }
+
+  def exactly(count: Int): Byte[] {
+    val out = in.readNBytes(count)
+    if out.length < count { throw new java.io.EOFException("the answer is cut short") }
+    return out
+  }
+
+  def get(path: String): Reply {
+    send("GET " + path + " HTTP/1.1\r\nHost: localhost\r\n\r\n")
+    return reply()
+  }
+
+  def upgrade(): void {
+    send("GET /socket HTTP/1.1\r\nHost: localhost\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n" +
+      "Sec-WebSocket-Version: 13\r\nSec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\n\r\n")
+    val answer = reply()
+    if answer.status() != 101 { throw unexpected("the upgrade was answered with " + answer.status()) }
+  }
+
+  /** Sends one frame, masked as a client must. */
+  def frame(kind: Int, content: Byte[]): void {
+    val length = content.length
+    val extra = if length < 126 { 0 } else { 2 }
+    val out = new Byte[6 + extra + length]
+    out[0] = (0x80 | kind) as Byte
+    out[1] = (0x80 | (if extra == 0 { length } else { 126 })) as Byte
+    if extra == 2 { out[2] = (length >> 8) as Byte; out[3] = length as Byte }
+    val mask = [0x12, 0x34, 0x56, 0x78]
+    foreach i in 0..<4 { out[2 + extra + i] = mask[i] as Byte }
+    for var i = 0; i < length; i++ { out[6 + extra + i] = ((content[i] as Int) ^ mask[i & 3]) as Byte }
+    send(out)
+  }
+
+  /** The next message, answering pings on the way. A goodbye is an empty one of kind 8. */
+  def message(kind: Int): Byte[] {
+    while true {
+      val head = exactly(2)
+      val op = (head[0] as Int) & 15
+      var length = (head[1] as Int) & 127
+      if length == 126 {
+        val more = exactly(2)
+        length = (((more[0] as Int) & 0xFF) << 8) | ((more[1] as Int) & 0xFF)
+      }
+      val content = exactly(length)
+      if op == 9 { frame(10, content); continue }
+      if op == 10 { continue }
+      if op != kind { throw unexpected("a frame of kind #{op} instead of #{kind}") }
+      return content
+    }
+    return new Byte[0]
+  }
+
+  override def close(): void { try { socket.close() } catch e: IOException { } }
+}
+
+/** What has been counted so far, over all clients. */
+class Tally {
+public:
+  val requests: AtomicLong = new AtomicLong()
+  val messages: AtomicLong = new AtomicLong()
+  val connections: AtomicLong = new AtomicLong()
+  val rude: AtomicLong = new AtomicLong()
+  val slowest: AtomicLong = new AtomicLong() // microseconds, since the last line
+  val problems: ConcurrentLinkedQueue[String] = new ConcurrentLinkedQueue[String]()
+  val failed: AtomicLong = new AtomicLong()
+  volatile var running: Boolean = true
+
+  def this { }
+
+  def problem(what: String): void {
+    failed.incrementAndGet()
+    if problems.size() < 50 { problems.add(java.time.Instant::now() + " " + what) }
+  }
+}
+
+class Soak(port: Int, tally: Tally, file: Byte[]) {
+  val port: Int = port
+  val tally: Tally = tally
+  val file: Byte[] = file
+  val threads: List[Thread] = new java.util.ArrayList[Thread]()
+
+  def text(random: Random, most: Int): Byte[] {
+    val out = new Byte[random.nextInt(most) + 1]
+    foreach i in 0..<out.length { out[i] = (97 + random.nextInt(26)) as Byte }
+    return out
+  }
+
+  def expect(what: String, answer: Reply, status: Int, body: Byte[]): void {
+    if answer.status() != status || !Arrays::equals(answer.body(), body) {
+      throw new WrongAnswer("#{what}: status #{answer.status()}, #{answer.body().length} bytes")
+    }
+  }
+
+  def ask(client: Client, random: Random): void {
+    val start = System::nanoTime()
+    val kind = random.nextInt(10)
+    if kind < 4 { expect("hello", client.get("/hello"), 200, "Hello, World!".getBytes("UTF-8")) }
+    else if kind < 6 {
+      val id = random.nextInt(1000000)
+      expect("user", client.get("/users/" + id), 200, ("{\"id\":" + id + ",\"name\":\"onion\"}").getBytes("UTF-8"))
+    } else if kind == 6 { expect("file", client.get("/files/100k.bin"), 200, file) }
+    else if kind == 7 {
+      val answer = client.get("/nothing/here")
+      if answer.status() != 404 { throw new WrongAnswer("nothing: status " + answer.status()) }
+    } else if kind == 8 {
+      val body = text(random, 60000)
+      client.send("POST /echo HTTP/1.1\r\nHost: localhost\r\nContent-Length: " + body.length + "\r\n\r\n")
+      client.send(body)
+      expect("echo", client.reply(), 200, body)
+    } else {
+      val body = text(random, 5000)
+      client.send("POST /echo HTTP/1.1\r\nHost: localhost\r\nTransfer-Encoding: chunked\r\n\r\n" +
+        Integer::toHexString(body.length) + "\r\n" + new String(body, "ISO-8859-1") + "\r\n0\r\n\r\n")
+      expect("chunked echo", client.reply(), 200, body)
+    }
+    tally.requests.incrementAndGet()
+    val micros = (System::nanoTime() - start) / 1000L
+    tally.slowest.accumulateAndGet(micros) { a, b -> Math::max(a, b) }
+  }
+
+  /** Many requests on a connection, then a new one. */
+  def steady(random: Random): void {
+    try (val client = new Client(port)) {
+      foreach i in 0..random.nextInt(300) {
+        if !tally.running { return }
+        ask(client, random)
+        Thread::sleep(random.nextInt(20) as Long)
+      }
+    }
+  }
+
+  /** Messages there and back, then a polite goodbye or none. */
+  def chat(random: Random): void {
+    try (val client = new Client(port)) {
+      client.upgrade()
+      foreach i in 0..random.nextInt(200) {
+        if !tally.running { return }
+        val kind = 1 + random.nextInt(2)
+        val content = text(random, if random.nextInt(10) == 0 { 60000 } else { 200 })
+        client.frame(kind, content)
+        if !Arrays::equals(client.message(kind), content) { throw new WrongAnswer("another message came back") }
+        tally.messages.incrementAndGet()
+        Thread::sleep(random.nextInt(50) as Long)
+      }
+      if random.nextBoolean() {
+        val status = new Byte[2] // 1000: done
+        status[0] = 3 as Byte
+        status[1] = 0xE8 as Byte
+        client.frame(8, status)
+        client.message(8)
+      }
+    }
+  }
+
+  /** Opens a connection and says nothing. The server must end it by itself. */
+  def silent(): void {
+    try (val client = new Client(port)) {
+      if client.raw().getInputStream().read() >= 0 { throw new WrongAnswer("an answer to nothing") }
+    }
+  }
+
+  /** What clients do that are broken, hostile or gone. */
+  def rude(random: Random): void {
+    try (val client = new Client(port)) {
+      val kind = random.nextInt(6)
+      if kind == 0 { client.send("GET /hello HTTP/1.1\r\nHo") } // gone in the middle of the head
+      else if kind == 1 { client.send("POST /echo HTTP/1.1\r\nHost: x\r\nContent-Length: 50000\r\n\r\nabc") }
+      else if kind == 2 {
+        client.send("NOT A REQUEST\r\n\r\n")
+        if client.reply().status() != 400 { throw new WrongAnswer("nonsense was not a 400") }
+      } else if kind == 3 { // a reset in the middle of a download
+        client.send("GET /files/100k.bin HTTP/1.1\r\nHost: x\r\n\r\n")
+        client.raw().getInputStream().read()
+        client.raw().setSoLinger(true, 0)
+      } else if kind == 4 { // a WebSocket that is gone without a word
+        client.upgrade()
+        client.frame(1, text(random, 100))
+        client.raw().setSoLinger(true, 0)
+      } else { // requests all at once, and nobody waits for the answers
+        client.send("GET /files/100k.bin HTTP/1.1\r\nHost: x\r\n\r\n".repeat(20))
+      }
+      tally.rude.incrementAndGet()
+    }
+    Thread::sleep(random.nextInt(200) as Long)
+  }
+
+  /** Runs one kind of client again and again, on threads of its own. */
+  def play(name: String, count: Int, once: (Random) -> void): void {
+    foreach i in 1..count {
+      val random = new Random((name.hashCode() * 31 + i) as Long)
+      val thread = new Thread(() -> {
+        while tally.running {
+          try {
+            tally.connections.incrementAndGet()
+            once(random)
+          } catch e: Exception {
+            if tally.running && !(name == "rude" && e is IOException) { tally.problem(name + ": " + e) }
+            try { Thread::sleep(100L) } catch i: InterruptedException { }
+          }
+        }
+      }, "soak-" + name + "-" + i)
+      thread.setDaemon(true)
+      threads.add(thread)
+      thread.start()
+    }
+  }
+
+public:
+  def begin(): void {
+    play("steady", 24, (random: Random) -> steady(random))
+    play("chat", 16, (random: Random) -> chat(random))
+    play("silent", 100, (random: Random) -> silent())
+    play("rude", 6, (random: Random) -> rude(random))
+  }
+
+  def end(): void {
+    tally.running = false
+    foreach thread in threads { thread.join(1000L) }
+  }
+}
+
+/** What the process holds: resident memory in KiB, threads, open files (connections among them). */
+record Held(resident: Long, threads: Long, files: Long)
+
+def held(pid: Long): Held {
+  var resident = 0L
+  var threads = 0L
+  foreach line in JFiles::readAllLines(Path::of("/proc/#{pid}/status")) {
+    if line.startsWith("VmRSS:") { resident = line.replaceAll("\\D", "").toLong() }
+    if line.startsWith("Threads:") { threads = line.replaceAll("\\D", "").toLong() }
+  }
+  val files = new java.io.File("/proc/#{pid}/fd").list()
+  return new Held(resident, threads, files.length as Long)
+}
+
+/** Heap and other memory in use after a collection, in KiB. */
+def used(port: Int): List[Long] {
+  try (val client = new Client(port)) {
+    return new String(client.get("/state").body(), "UTF-8").split(" ").toList.map { n -> n.toLong() / 1024L }
+  }
+}
+
+def median(xs: List[Long]): Long = xs.sort()[xs.size / 2]
+
+def main(minutes: Int = 240, every: Int = 10, heap: String = "256m", out: String = "target/soak.csv"): void {
+  val dir = JFiles::createTempDirectory("onion-soak")
+  val content = new Byte[100 * 1024]
+  new Random(1L).nextBytes(content)
+  JFiles::write(dir.resolve("100k.bin"), content)
+  val port = { val s = new ServerSocket(0); val free = s.getLocalPort(); s.close(); free }
+  val log = dir.resolve("server.log")
+  val builder = new ProcessBuilder("onion", "benchmarks/server/Subject.on", "" + port, dir.toString())
+  builder.environment().put("ONION_JAVA_OPTS", "-Xss16m -Xmx" + heap)
+  builder.redirectErrorStream(true).redirectOutput(log.toFile())
+  val process = builder.start()
+  var pid = 0L
+  foreach i in 1..300 {
+    val m = re"ready on \d+ pid (\d+)".matcher(JFiles::readString(log))
+    if m.find() { pid = m.group(1).toLong(); break }
+    Thread::sleep(100L)
+  }
+  if pid == 0L { process.destroy(); throw new IllegalStateException("the server did not start:\n" + JFiles::readString(log)) }
+  println("server #{pid} on port #{port}, log #{log}")
+
+  val csv = Path::of(out)
+  if csv.toAbsolutePath().getParent() != null { JFiles::createDirectories(csv.toAbsolutePath().getParent()) }
+  JFiles::writeString(csv, "time,seconds,rss_kib,heap_kib,nonheap_kib,threads,files,connections,requests,messages,rude,slowest_ms,failed\n")
+  used(port)
+  Thread::sleep(1000L)
+  val before = held(pid)
+  val tally = new Tally()
+  val soak = new Soak(port, tally, content)
+  val start = System::nanoTime()
+  val heaps: List[Long] = []
+  val residents: List[Long] = []
+  var wrong: List[String] = []
+
+  def note(now: Held, memory: List[Long]): void {
+    val seconds = (System::nanoTime() - start) / 1000000000L
+    val fields: List[Object] = [java.time.Instant::now(), seconds, now.resident(), memory[0], memory[1], now.threads(), now.files(),
+      tally.connections, tally.requests, tally.messages, tally.rude, tally.slowest.getAndSet(0L) / 1000L, tally.failed]
+    JFiles::writeString(csv, fields.map { f -> "" + f }.join(",") + "\n", StandardOpenOption::APPEND)
+  }
+
+  soak.begin()
+  try {
+    val until = start + minutes * 60L * 1000000000L
+    while System::nanoTime() < until {
+      Thread::sleep(every * 1000L)
+      if !process.isAlive() { wrong.add("the server died"); break }
+      val memory = used(port)
+      val now = held(pid)
+      note(now, memory)
+      heaps.add(memory[0])
+      residents.add(now.resident())
+    }
+  } catch e: IOException { wrong.add("the server did not answer: " + e) }
+  soak.end()
+  val lasted = (System::nanoTime() - start) / 60000000000L
+
+  var after = before
+  if process.isAlive() {
+    // Threads that idle live for a minute, and a silent client is cut off after half of one.
+    Thread::sleep(100000L)
+    val memory = used(port)
+    after = held(pid)
+    note(after, memory)
+    if after.threads() > before.threads() + 5L { wrong.add("threads left over") }
+    if after.files() > before.files() + 5L { wrong.add("connections left over") }
+  }
+  if heaps.size >= 8 {
+    val quarter = heaps.size / 4
+    val early = median(heaps[quarter..<(2 * quarter)])
+    val late = median(heaps[(3 * quarter)..<heaps.size])
+    println("heap after a collection: #{early / 1024L} MiB in the second quarter, #{late / 1024L} MiB in the last")
+    println("resident: #{median(residents[quarter..<(2 * quarter)]) / 1024L} MiB, then #{median(residents[(3 * quarter)..<residents.size]) / 1024L} MiB")
+    if late > early + early / 10L + 4096L { wrong.add("the heap grew") }
+  }
+  if tally.failed.get() > 0L { wrong.add("" + tally.failed + " wrong or missing answers") }
+  println("ran #{lasted} minutes: #{tally.requests} requests, #{tally.messages} messages, #{tally.connections} connections, #{tally.rude} rude ones")
+  println("threads #{before.threads()} before, #{after.threads()} after; open files #{before.files()} before, #{after.files()} after")
+  foreach p in tally.problems { println("  " + p) }
+
+  process.destroy()
+  if !process.waitFor(30L, TimeUnit::SECONDS) { wrong.add("SIGTERM did not end it"); process.destroyForcibly() }
+  val said = JFiles::readString(log).lines().toList().drop(1)
+  if !said.isEmpty() { println("the server said:"); foreach line in said.take(20) { println("  " + line) } }
+  println(if wrong.isEmpty() { "PASSED" } else { "FAILED: " + wrong.join("; ") })
+  System::exit(if wrong.isEmpty() { 0 } else { 1 })
+}

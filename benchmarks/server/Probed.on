@@ -1,0 +1,27 @@
+/**
+ * The addresses that Http11Probe asks for, to check `Server` against RFC 9110 and RFC 9112:
+ * https://github.com/MDA2AV/Http11Probe
+ *
+ *   onion benchmarks/server/Probed.on 8080
+ *   dotnet run --project src/Http11Probe.Cli -- --host 127.0.0.1 --port 8080
+ */
+import { onion.Server }
+
+def lines(pairs: Map[String, String], between: String): Server.Response =
+  Server::text(pairs.toList.map { pair -> pair.getKey() + between + pair.getValue() + "\n" }.join(""))
+
+def main(port: Int): void {
+  val server = Server::start("127.0.0.1", port)
+  server.get("/") { req -> Server::text("OK") }
+    .post("/") { req -> Server::text(req.body()) }
+    .handleAll { req ->
+      select req.path() {
+        case "/": if req.method() == "OPTIONS" { Server::text("OK") } else { Server::status(405, "Method Not Allowed").withHeader("Allow", "GET, HEAD, POST, OPTIONS") }
+        case "/echo": lines(req.headers(), ": ")
+        case "/cookie": lines(req.cookies(), "=")
+        else: Server::notFound()
+      }
+    }
+  println("ready on " + server.port())
+  server.await()
+}

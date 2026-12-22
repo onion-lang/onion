@@ -151,6 +151,9 @@ write something with a hand-written loop; a ratio near 1 means the natural way c
 target/standalone/dist/bin/onion benchmarks/runtime/Idioms.on
 ```
 
+The web server has scripts of its own, for its speed next to nginx and for hours under load:
+see [benchmarks/server](https://github.com/onion-lang/onion/blob/main/benchmarks/server/README.md).
+
 ## Troubleshooting
 
 | Message | What to do |

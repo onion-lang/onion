@@ -152,6 +152,9 @@ target/standalone/dist/bin/onionc -d /tmp --profile-compile run/Hello.on
 target/standalone/dist/bin/onion benchmarks/runtime/Idioms.on
 ```
 
+Webサーバーには専用のスクリプトがあります。nginxとの速さの比較と、数時間の連続運転です。
+[benchmarks/server](https://github.com/onion-lang/onion/blob/main/benchmarks/server/README.md) を参照してください。
+
 ## トラブルシューティング
 
 | メッセージ | 対処 |

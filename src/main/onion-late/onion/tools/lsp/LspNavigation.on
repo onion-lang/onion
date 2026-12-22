@@ -1,0 +1,132 @@
+module onion.tools.lsp
+
+import {
+  java.nio.file.Path
+  java.util.ArrayList
+  java.util.HashMap
+  java.util.LinkedHashMap
+  java.util.List
+  java.util.Map
+  java.util.concurrent.ConcurrentHashMap
+  onion.compiler.AST
+  onion.compiler.CompilerConfig
+  org.eclipse.lsp4j.SymbolKind
+}
+
+/** One version of a set of sources with their names resolved, and the URI of each source. */
+record LspSnapshot(units: List[AST.CompilationUnit], classpath: List[String], index: LspIndex?, uris: Map[String, String]) {
+public:
+  /** Whether this still describes these units, which are parsed again only when their text changes. */
+  def describes(others: List[AST.CompilationUnit], jars: List[String]): Boolean {
+    if units().size != others.size || classpath() != jars { return false }
+    for var i: Int = 0; i < others.size; i++ { if units()[i] !== others[i] { return false } }
+    return true
+  }
+}
+
+/** Answers "what is this name?" for a script, or for a document of a project across its files. */
+final class LspNavigator(val host: LspProjectHost, val projects: LspProjectValidator) {
+  /** The last version looked at, by project root or script URI. */
+  val snapshots: ConcurrentHashMap[String, LspSnapshot] = new ConcurrentHashMap[String, LspSnapshot]()
+
+  static def parsed(name: String, content: String): AST.CompilationUnit? {
+    val source = new LspSource(name, content)
+    val whole = LspTypedSources::parse(source)
+    return if whole == null { LspTypedSources::parsePartially(source) } else { whole }
+  }
+
+  synchronized def snapshot(key: String, units: List[AST.CompilationUnit], jars: List[String], texts: Map[String, LspWords],
+                            uris: Map[String, String]): LspSnapshot {
+    val before: LspSnapshot? = snapshots.get(key)
+    if before != null && before!!.describes(units, jars) { return before }
+    val fresh = new LspSnapshot(units, jars, LspIndex::of(CompilerConfig::forEditor(jars), units, texts), uris)
+    snapshots.put(key, fresh)
+    return fresh
+  }
+
+  def script(document: OpenDocument, jars: List[String]): LspSnapshot? {
+    val name = document.path().toString()
+    val before: LspSnapshot? = snapshots.get(document.uri())
+    if before != null && before!!.index() != null {
+      val words = before!!.index()!!.words(name)
+      if words != null && words!!.text() == document.content() && before!!.classpath() == jars { return before }
+    }
+    val unit = parsed(name, document.content())
+    if unit == null { return null }
+    val texts = new HashMap[String, LspWords]()
+    texts.put(name, new LspWords(name, document.content()))
+    val uris = new HashMap[String, String]()
+    uris.put(name, document.uri())
+    return snapshot(document.uri(), [unit as AST.CompilationUnit], jars, texts, uris)
+  }
+
+  def project(root: Path, document: OpenDocument): LspSnapshot? {
+    val open = new LinkedHashMap[Path, OpenDocument]()
+    foreach each in host.openDocuments() { open.put(each.path(), each) }
+    val sources = projects.sourcesOf(root)
+    val files = sources.production(open)
+    var key = root.toString()
+    var inside = false
+    foreach f in files { if f.path() == document.path() { inside = true } }
+    if !inside {
+      files.add(sources.other(document))
+      key = document.uri()
+    }
+    val units = new ArrayList[AST.CompilationUnit]()
+    val texts = new HashMap[String, LspWords]()
+    val uris = new HashMap[String, String]()
+    foreach f in files {
+      var unit = f.parsed().usable()
+      var text = f.parsed().usableText()
+      if f.path() == document.path() && f.parsed().unit() == null {
+        // The file being edited: what parses of the text on screen, not an earlier version.
+        unit = f.parsed().partial()
+        text = f.parsed().content()
+      }
+      if unit != null {
+        units.add(unit as AST.CompilationUnit)
+        texts.put(f.name(), new LspWords(f.name(), text))
+        uris.put(f.name(), f.uri())
+      }
+    }
+    val jars = host.dependencies(root)
+    return snapshot(key, units, if jars == null { new ArrayList[String]() } else { jars as List[String] }, texts, uris)
+  }
+
+public:
+  /** The sources around a document; `jars` is the classpath of a script. Null when nothing of it parses. */
+  def around(document: OpenDocument, jars: List[String]): LspSnapshot? {
+    val root = LspProjectValidator::projectOf(document.path())
+    val found = if root == null { script(document, jars) } else { project(root as Path, document) }
+    return if found == null || found!!.index() == null { null } else { found }
+  }
+
+  def forget(uri: String): void { snapshots.remove(uri) }
+
+  static def location(place: LspPlace, uris: Map[String, String]): org.eclipse.lsp4j.Location =
+    new org.eclipse.lsp4j.Location(uris.get(place.words().source()), place.named().range())
+
+  static def kindName(kind: SymbolKind): String = select kind {
+    case SymbolKind::Struct: "Record"
+    case SymbolKind::TypeParameter: "Type parameter"
+    else: kind.toString()
+  }
+
+  /** The declaration, the inferred type of a variable, and the documentation comment. */
+  static def hover(symbol: LspSymbol): String {
+    val out = new StringBuilder()
+    out.append("**").append(kindName(symbol.sort())).append("**: `").append(symbol.spelled()).append("`")
+    var shown = symbol.about()
+    var comment: String? = null
+    if !symbol.declarations().isEmpty() {
+      val place = symbol.declarations()[0]
+      val line = place.named().line()
+      val kind = symbol.sort()
+      if kind !== SymbolKind::Variable && kind !== SymbolKind::Field { shown = place.words().lineText(line) }
+      if kind !== SymbolKind::Variable && kind !== SymbolKind::TypeParameter { comment = place.words().commentAbove(line) }
+    }
+    if !shown.isEmpty() { out.append("\n\n```onion\n").append(shown).append("\n```") }
+    if comment != null { out.append("\n\n").append(comment) }
+    return out.toString()
+  }
+}

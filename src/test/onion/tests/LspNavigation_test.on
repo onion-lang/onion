@@ -1,0 +1,164 @@
+import {
+  java.nio.file.Path
+  onion.tools.lsp.*
+  org.eclipse.lsp4j.*
+  org.eclipse.lsp4j.Location as LspLocation
+  regression.LspSuite
+  regression.MarkedSource
+  regression.ProjectSuite
+  regression.RecordingClient
+}
+
+class LspNavigationSpec extends ProjectSuite {
+  val lsp: LspSuite = new LspSuite()
+
+  def service(): OnionTextDocumentService =
+    lsp.newServer(new RecordingClient()).getTextDocumentService() as OnionTextDocumentService
+
+  static def definition(service: OnionTextDocumentService, uri: String, at: Position): List[LspLocation] =
+    service.definition(new DefinitionParams(new TextDocumentIdentifier(uri), at)).get().getLeft()
+
+  /** Every place marked 1 to `count` names what is declared at the place marked 0. */
+  def leadsTo(written: String, count: Int): void {
+    val source = new MarkedSource(written)
+    val server = service()
+    val uri = "file:///nav.on"
+    lsp.openDocument(server, uri, source.text)
+    foreach mark in 0..count {
+      val found = definition(server, uri, source.at(mark))
+      assertEquals("" + mark + ": " + found.map { l -> l.getRange().getStart() }, "" + mark + ": " + [source.at(0)])
+    }
+  }
+
+  def hovered(written: String): String {
+    val source = new MarkedSource(written)
+    val server = service()
+    lsp.openDocument(server, "file:///nav.on", source.text)
+    val found = lsp.hover(server, "file:///nav.on", source.at(1).getLine(), source.at(1).getCharacter())
+    return if found == null { "" } else { found.getContents().getRight().getValue() }
+  }
+
+public:
+  def this {
+    test("a local of one function is not the local of the same name in another") {
+      leadsTo("def f(): Int { val n = 1; return n }\ndef g(): Int { val <0>n = 2; return <1>n + \"\#{<2>n}\".length() }\n", 2)
+    }
+
+    test("an inner block's variable hides the outer one only there") {
+      leadsTo("val <0>x = 1\nif true { val y = 2; println(<1>x + y) }\nval f = (x: Int) -> x + 1\nprintln(f(<2>x))\n", 2)
+    }
+
+    test("a method is found by the type it is called on") {
+      leadsTo("class A { public: def this {} def run(): Int = 1 }\nclass B { public: def this {} def <0>run(): Int = 2 }\n" +
+        "println(new A().run())\nprintln(new B().<1>run())\nval b = new B()\nprintln(b?.<2>run())\n", 2)
+    }
+
+    test("an overload is found by its arguments") {
+      leadsTo("def show(n: Int): Int = n\ndef <0>show(s: String): Int = 0\nshow(1)\n<1>show(\"a\")\n", 1)
+    }
+
+    test("a primary constructor's val is one thing: parameter, field and named argument") {
+      leadsTo("class Dog(val <0>name: String) { public: def hi(): String = <1>name + this.<2>name }\n" +
+        "println(new Dog(<3>name = \"a\").<4>name)\n", 4)
+    }
+
+    test("a record's component is its accessor, with or without parentheses, and its name in copy") {
+      leadsTo("record P(<0>x: Int, y: Int) { public: def sum(): Int = <1>x + y }\nval p = new P(1, 2)\n" +
+        "println(p.<2>x() + p.<3>x)\nprintln(p.copy(<4>x = 3))\n", 4)
+    }
+
+    test("types are found in every position") {
+      leadsTo("class <0>A { public: def this {} }\nval a: <1>A = new <2>A()\nval xs: List[<3>A] = [a]\n" +
+        "def f(a: <4>A?): Boolean = a is <5>A\n", 5)
+    }
+
+    test("a type parameter is found in its own class") {
+      leadsTo("class A[T](val a: T) { public: def get(): T = a }\nclass B[<0>T](val b: <1>T) { public: def get(): <2>T = b }\n", 2)
+    }
+
+    test("enum constants and cases") {
+      leadsTo("enum Color { RED, <0>GREEN }\nval c = Color::<1>GREEN\nselect c {\n  case Color::RED: println(1)\n  case Color::<2>GREEN: println(2)\n}\n", 2)
+      leadsTo("enum Shape { case <0>Circle(r: Double); case Dot }\nval s: Shape = new <1>Circle(1.0)\n" +
+        "val a = select s {\n  case <2>Circle(r): r\n  case d is Dot: 0.0\n}\n", 2)
+    }
+
+    test("extension methods, local functions and lambda parameters") {
+      leadsTo("extension String { def <0>twice(): String = this + this }\nprintln(\"a\".<1>twice())\n", 1)
+      leadsTo("def f(): Int {\n  def <0>g(n: Int): Int = if n == 0 { 0 } else { <1>g(n - 1) }\n  return <2>g(3)\n}\n", 2)
+      leadsTo("println([1, 2].map { <0>n -> <1>n * 2 })\n", 1)
+    }
+
+    test("pattern, loop and catch variables") {
+      leadsTo("foreach <0>i in 0..3 { println(<1>i) }\nforeach i in 0..3 { println(i) }\n", 1)
+      leadsTo("try { println(1) } catch <0>e: Exception { println(<1>e) }\n", 1)
+      leadsTo("select \"a 1\" {\n  case re\"(\\w) (\\d)\" (<0>a, b): println(<1>a + b)\n  else: println(0)\n}\n", 1)
+    }
+
+    test("a library name leads nowhere rather than to a namesake") {
+      val source = new MarkedSource("class A { public: def this {} def length(): Int = 1 }\nprintln(\"abc\".<1>length())\n")
+      val server = service()
+      lsp.openDocument(server, "file:///nav.on", source.text)
+      assertEquals(definition(server, "file:///nav.on", source.at(1)).size, 0)
+    }
+
+    test("code with an error elsewhere still resolves") {
+      leadsTo("val <0>n = 1\nval bad: Int = \"a\"\nprintln(<1>n)\n", 1)
+    }
+
+    test("a definition in a file that is not open is found, and its unsaved text wins") {
+      val root = createProject().root()
+      val shape = new MarkedSource("/** A closed figure. */\nclass Shape {\npublic:\n  def this {}\n  /**\n   * How many sides it has.\n   */\n  def <0>sides(): Int = 4\n}\n")
+      write(root, "src/Shape.on", shape.text)
+      val main = new MarkedSource("val s = new Shape()\nprintln(s.<1>sides())\n")
+      write(root, "src/main.on", main.text)
+      val server = service()
+      val uri = root.resolve("src/main.on").toUri().toString()
+      lsp.openDocument(server, uri, main.text)
+      val found = definition(server, uri, main.at(1))
+      assertEquals(found.size, 1)
+      assertEquals(found[0].getUri(), root.resolve("src/Shape.on").toUri().toString())
+      assertEquals(found[0].getRange().getStart(), shape.at(0))
+      val shown = lsp.hover(server, uri, main.at(1).getLine(), main.at(1).getCharacter())!!.getContents().getRight().getValue()
+      assert(shown.contains("def sides(): Int = 4"))
+      assert(shown.contains("How many sides it has."))
+
+      val edited = new MarkedSource("// moved\n" + "class Shape { public: def this {} def <0>sides(): Int = 4 }\n")
+      lsp.openDocument(server, root.resolve("src/Shape.on").toUri().toString(), edited.text)
+      assertEquals(definition(server, uri, main.at(1))[0].getRange().getStart(), edited.at(0))
+    }
+
+    test("a test file finds the sources") {
+      val root = createProject().root()
+      write(root, "src/Shape.on", "class Shape { public: def this {} def sides(): Int = 4 }\n")
+      val main = new MarkedSource("println(new Shape().<1>sides())\n")
+      write(root, "tests/a_test.on", main.text)
+      val server = service()
+      val uri = root.resolve("tests/a_test.on").toUri().toString()
+      lsp.openDocument(server, uri, main.text)
+      assertEquals(definition(server, uri, main.at(1))[0].getUri(), root.resolve("src/Shape.on").toUri().toString())
+    }
+
+    test("workspace symbols include files that are not open") {
+      val root = createProject().root()
+      write(root, "src/Shape.on", "class Shape { public: def this {} def sides(): Int = 4 }\n")
+      write(root, "src/main.on", "println(1)\n")
+      val language = lsp.newServer(new RecordingClient())
+      lsp.openDocument(language.getTextDocumentService() as OnionTextDocumentService, root.resolve("src/main.on").toUri().toString(), "println(1)\n")
+      val names = language.getWorkspaceService().symbol(new WorkspaceSymbolParams("s")).get().getRight().map { s -> s.getName() }
+      assert(names.contains("Shape"))
+      assert(names.contains("sides"))
+    }
+
+    test("hover says the type of a variable declared without one") {
+      assert(hovered("val xs = [1, 2]\nprintln(<1>xs)\n").contains("xs: List[Int]"))
+      assert(hovered("foreach e in [\"a\"] { println(<1>e) }\n").contains("e: String"))
+      assert(hovered("println([1].map { n -> <1>n })\n").contains("n: Int"))
+    }
+
+    test("hover shows a library method's signature") {
+      assert(hovered("println(\"abc\".<1>substring(1))\n").contains("def substring(Int): String"))
+    }
+  }
+}
+
+new LspNavigationSpec().run()

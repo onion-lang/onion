@@ -49,6 +49,7 @@ class OnionTextDocumentService conforms TextDocumentService, LspProjectHost {
   val lastScriptJars: ConcurrentHashMap[String, List[String]]
   val scriptClasspath: LspScriptClasspath
   val projects: LspProjectValidator
+  val navigator: LspNavigator
   var client: LanguageClient?
   val lock: java.util.concurrent.locks.ReentrantLock
 
@@ -215,6 +216,7 @@ public:
     lock = new java.util.concurrent.locks.ReentrantLock()
     client = null
     projects = new LspProjectValidator(this, analysis)
+    navigator = new LspNavigator(this, projects)
     val keys = scriptKeys
     scriptClasspath = new LspScriptClasspath({ key -> keys.containsValue(key) }, { key -> revalidateScripts(key) })
   }
@@ -248,6 +250,7 @@ public:
     symbolTable.clear(uri)
     scriptKeys.remove(uri)
     lastScriptJars.remove(uri)
+    navigator.forget(uri)
     publish(uri, Collections::emptyList())
     // Closing without saving puts the file's own text back in front of the others.
     val root = projectOf(uri)
@@ -346,6 +349,32 @@ public:
     return out
   }
 
+  static def nameOf(uri: String): String? {
+    val path = extractPath(uri)
+    return if path == null { null } else { LspProjectValidator::canonical(path as Path).toString() }
+  }
+
+  /** The names of the document resolved, with the rest of its project; null when that is not possible. */
+  def snapshotOf(uri: String, content: String): LspSnapshot? {
+    val path = extractPath(uri)
+    if path == null { return null }
+    try {
+      return navigator.around(new OpenDocument(uri, LspProjectValidator::canonical(path as Path), content), scriptEntries(uri))
+    } catch e: RuntimeException {
+      // Navigation over half-written code falls back on names.
+      return null
+    }
+  }
+
+  static def symbolIn(snapshot: LspSnapshot?, uri: String, position: Position): LspSymbol? {
+    val name = nameOf(uri)
+    if snapshot == null || name == null { return null }
+    return snapshot!!.index()!!.at(name as String, position.getLine(), position.getCharacter())
+  }
+
+  def symbolAt(uri: String, content: String, position: Position): LspSymbol? =
+    symbolIn(snapshotOf(uri, content), uri, position)
+
   def hover(params: HoverParams): CompletableFuture[Hover] =
     CompletableFuture::supplyAsync {
       val uri = params.getTextDocument().getUri()
@@ -354,8 +383,12 @@ public:
       var hover: Hover? = null
       if state != null {
         val word = analysis.wordAt(analysis.lineAt((state as DocumentState).content(), position.getLine()), position.getCharacter())
+        val symbol = symbolAt(uri, (state as DocumentState).content(), position)
         val defs = symbolTable.lookupInUri(word, uri)
-        val text = analysis.hoverText(word, if defs.isEmpty() { null } else { defs[0] })
+        var text: String? = null
+        if symbol != null && !symbol!!.declarations().isEmpty() { text = LspNavigator::hover(symbol as LspSymbol) }
+        if text == null { text = analysis.hoverText(word, if defs.isEmpty() || symbol != null { null } else { defs[0] }) }
+        if text == null && symbol != null { text = LspNavigator::hover(symbol as LspSymbol) }
         if text != null {
           val content = new MarkupContent()
           content.setKind(MarkupKind::MARKDOWN)
@@ -373,9 +406,15 @@ public:
       val state: DocumentState? = documents.get(uri)
       val locations = new ArrayList[org.eclipse.lsp4j.Location]()
       if state != null {
-        val word = analysis.wordAt(analysis.lineAt((state as DocumentState).content(), position.getLine()), position.getCharacter())
-        if !word.isEmpty() {
-          // The current document first, then every document.
+        val content = (state as DocumentState).content()
+        val word = analysis.wordAt(analysis.lineAt(content, position.getLine()), position.getCharacter())
+        val snapshot = snapshotOf(uri, content)
+        val symbol = symbolIn(snapshot, uri, position)
+        if symbol != null {
+          foreach place in symbol!!.declarations() { locations.add(LspNavigator::location(place, snapshot!!.uris())) }
+        } else if !word.isEmpty() {
+          // Code the compiler cannot make sense of yet: go by the name, the current document
+          // first, then every document.
           val local = symbolTable.lookupInUri(word, uri)
           foreach d in (if local.isEmpty() { symbolTable.lookup(word) } else { local }) { locations.add(d.toLocation()) }
         }
@@ -473,11 +512,19 @@ public:
       edits as List[TextEdit]
     }
 
-  /** Every indexed symbol, across all open documents, whose name contains `query`, ignoring case. */
+  /**
+   * Every symbol of the open documents, and what the other files of their projects declare,
+   * whose name contains `query`, ignoring case.
+   */
   def searchSymbols(query: String): List[SymbolDefinition] {
     val lower = query.toLowerCase()
     val out = new ArrayList[SymbolDefinition]()
     foreach s in symbolTable.allSymbols() { if s.name().toLowerCase().contains(lower) { out.add(s) } }
+    foreach f in projects.closedFiles(openDocuments()) {
+      foreach s in analysis.definitions(f.uri(), f.parsed().content()) {
+        if s.kind() !== SymbolKind::Variable && s.name().toLowerCase().contains(lower) { out.add(s) }
+      }
+    }
     return out
   }
 

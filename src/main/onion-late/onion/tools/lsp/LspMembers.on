@@ -100,7 +100,7 @@ final class LspMembers(val typing: Typing, val from: TypedAST.ClassType?) {
     else { found.put(key, before.copy(overloads = before.overloads() + 1)) }
   }
 
-  static def parameterText(method: TypedAST.Method, types: TypedAST.Type[]): String {
+  internal static def parameterText(method: TypedAST.Method, types: TypedAST.Type[]): String {
     val declared = method.argumentsWithDefaults()
     val out = new ArrayList[String]()
     for var i: Int = 0; i < types.length; i++ {

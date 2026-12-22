@@ -529,6 +529,12 @@ final class OnionLspAnalysis {
 public:
   def this { }
 
+  /** Where each line of a text starts. */
+  static def startsOf(content: String): List[Int] = lineStarts(content)
+
+  /** The character a compiler column stands for: the parser counts a tab as up to eight columns. */
+  static def characterOf(lineText: String, column: Int): Int = charColumnFromExpanded(lineText, column)
+
   def codeMask(source: String): Boolean[] = mask(source)
 
   def semanticTokens(content: String, classifier: SemanticClassifier): List[Integer] = encodeTokens(content, classifier)

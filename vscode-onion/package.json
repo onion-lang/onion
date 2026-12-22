@@ -90,28 +90,32 @@
   },
   "scripts": {
     "vscode:prepublish": "npm run compile",
-    "compile": "tsc -p ./",
-    "watch": "tsc -watch -p ./",
-    "pretest": "npm run compile",
+    "typecheck": "tsc -p ./ --noEmit",
+    "bundle": "esbuild src/extension.ts --bundle --outfile=out/extension.js --external:vscode --format=cjs --platform=node --target=node20",
+    "compile": "npm run typecheck && npm run bundle",
+    "watch": "npm run bundle -- --watch",
+    "test": "node test/package.test.js",
     "lint": "eslint src --ext ts",
-    "package": "vsce package"
+    "package": "vsce package --skip-license"
   },
   "dependencies": {
     "vscode-languageclient": "^10.1.0"
   },
   "devDependencies": {
     "@types/node": "^18.x",
-    "@types/vscode": "^1.125.0",
+    "@types/vscode": "~1.91.0",
     "@typescript-eslint/eslint-plugin": "^8.65.0",
     "@typescript-eslint/parser": "^8.65.0",
     "@vscode/vsce": "^4.1.1",
+    "esbuild": "^0.28.2",
     "eslint": "^10.8.0",
     "typescript": "^5.x",
     "typescript-eslint": "^8.65.0"
   },
   "repository": {
     "type": "git",
-    "url": "https://github.com/kmizu/onion"
+    "url": "https://github.com/onion-lang/onion",
+    "directory": "vscode-onion"
   },
   "license": "BSD-3-Clause"
 }

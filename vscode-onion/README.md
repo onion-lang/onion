@@ -71,7 +71,7 @@ resolves) or point `onion.serverPath` at the executable directly.
 
 ```bash
 cd vscode-onion
-npm install
+npm ci
 npm run compile
 ```
 
@@ -83,11 +83,16 @@ npm run compile
 
 ### Packaging
 
+The extension is not on the Marketplace yet. Build it and install the file (Node.js 20 or later):
+
 ```bash
-npm run package
+cd vscode-onion
+npm ci
+npm run package                                   # writes onion-lang-<version>.vsix
+code --install-extension onion-lang-*.vsix
 ```
 
-This creates a `.vsix` file that can be installed in VS Code.
+`npm test` loads the extension out of that `.vsix`.
 
 ## License
 

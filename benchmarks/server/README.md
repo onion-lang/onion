@@ -60,6 +60,24 @@ onion benchmarks/server/Soak.on --minutes 240 --out soak-tls.csv --tls   # over 
 - Every answer is checked.
 - It fails when an answer is wrong, memory grows, or threads or connections are left over.
 
+2026-12-22, a heap of 256 MiB, both runs at once on 4 processors. Both passed:
+
+| | HTTP | HTTPS |
+|---|--:|--:|
+| Commit | `33cc24e` | `75fcc29` |
+| Lasted | 240 minutes | 240 minutes |
+| Requests answered | 34,831,473 | 34,507,135 |
+| WebSocket messages | 9,240,571 | 9,179,320 |
+| Connections opened | 1,236,670 | 1,319,558 |
+| Wrong or missing answers | 0 | 0 |
+| Heap in use, second and last hour | 11 and 11 MiB | 18 and 17 MiB |
+| Resident memory, second and last hour | 183 and 183 MiB | 405 and 410 MiB |
+| Threads before and after | 22 and 20 | 22 and 20 |
+| Open files before and after | 22 and 24 | 24 and 24 |
+
+- The HTTP run had no uploads yet. HTTP/2 has not been part of a run.
+- The load was steady and moderate, about 2400 requests a second. It is not the most the server can take.
+
 ## Standards
 
 **HTTP/1.1**, with [Http11Probe](https://github.com/MDA2AV/Http11Probe) (.NET 10):

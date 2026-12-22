@@ -2,7 +2,7 @@
 
 `onion` コマンドは、設定より規約（convention over configuration）に基づく
 軽量なプロジェクトワークフローも備えています。これはスクリプトランナーや
-REPLと共存します。`new`・`init`・`build`・`run`・`test`・`check`・`explain`・`search`・`add`・`package`・`publish`・`clean` は、それが
+REPLと共存します。`new`・`init`・`build`・`run`・`test`・`check`・`explain`・`mcp`・`search`・`add`・`package`・`publish`・`clean` は、それが
 最初の引数と完全に一致する場合にのみ予約語として扱われるため、既存の
 `onion [オプション] file.on [引数...]` や `onion repl` の挙動はそのまま変わりません。
 
@@ -72,6 +72,7 @@ onion run [--verbose] [-- <引数...>]
 onion test [--verbose] [--report-xml <パス>] [<名前>...]
 onion check [--format text|json|github] [--deny-warnings] [<パス>...]
 onion explain <コード>
+onion mcp [--read-only]
 onion search [<単語>...]
 onion add <group:artifact[:version]>
 onion add --path <ディレクトリ>
@@ -184,6 +185,11 @@ $ onion explain E0066
 ```
 
 ネットワークは要りません。ロケールが日本語なら日本語で表示します。
+
+### `onion mcp`
+
+Model Context Protocol（AI エージェントが外の道具を使うための規格）のサーバーを起動します。AI エージェントが Onion のコードを検査・実行し、
+ドキュメントを調べられるようになります。[AIエージェントとOnion](../guide/ai-agents.md)を参照してください。
 
 ### `onion search`
 

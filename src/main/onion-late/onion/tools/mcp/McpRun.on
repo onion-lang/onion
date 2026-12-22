@@ -1,0 +1,91 @@
+module onion.tools.mcp
+
+import {
+  java.io.ByteArrayOutputStream
+  java.io.File
+  java.io.IOException
+  java.io.InputStream
+  java.nio.charset.StandardCharsets
+  java.nio.file.Path
+  java.util.ArrayList
+  java.util.concurrent.TimeUnit
+}
+
+/** Keeps the first bytes a program prints and drops the rest, so that it never waits for a reader. */
+final class McpCapture(val input: InputStream) extends Thread("onion-mcp-output") {
+  static val LIMIT: Int = 30000
+  val kept: ByteArrayOutputStream = new ByteArrayOutputStream()
+  var dropped: Long = 0L
+
+  synchronized def keep(bytes: Byte[], count: Int): void {
+    val room = Math::min(count, LIMIT - kept.size())
+    kept.write(bytes, 0, room)
+    dropped += (count - room) as Long
+  }
+
+public:
+  override def run(): void {
+    val buffer = new Byte[8192]
+    try {
+      var count = input.read(buffer)
+      while count >= 0 {
+        keep(buffer, count)
+        count = input.read(buffer)
+      }
+    } catch closed: IOException { }
+  }
+
+  synchronized def text(): String {
+    val text = kept.toString(StandardCharsets::UTF_8)
+    return if dropped > 0L { text + "\n... (" + dropped + " more bytes)" } else { text }
+  }
+}
+
+/** Runs an `onion` command in a JVM of its own: its output and its exit are not the server's. */
+final class McpRun(val directory: Path, val seconds: Int, val stdin: String?, val call: McpCall) {
+  def builder(arguments: List[String]): ProcessBuilder {
+    val java = Path::of(System::getProperty("java.home"), "bin", "java").toString()
+    val command = new ArrayList[String]()
+    command.add(java)
+    command.add("-Xss16m")
+    foreach name in ["user.language", "user.country"] {
+      val value: String? = System::getProperty(name)
+      if value != null && !value!!.isEmpty() { command.add("-D" + name + "=" + value) }
+    }
+    // The server decodes the output as UTF-8. The first two are for JDK 19 and later.
+    command.addAll(["-Dstdout.encoding=UTF-8", "-Dstderr.encoding=UTF-8", "-Dsun.stdout.encoding=UTF-8", "-Dsun.stderr.encoding=UTF-8"])
+    // Relative entries are relative to the server's directory, not to the program's.
+    val entries = new ArrayList[String]()
+    foreach entry in System::getProperty("java.class.path").split(File::pathSeparator) {
+      if !entry.isEmpty() { entries.add(Path::of(entry).toAbsolutePath().toString()) }
+    }
+    command.addAll(["-cp", String::join(File::pathSeparator, entries), "onion.tools.OnionCli"])
+    command.addAll(arguments)
+    return new ProcessBuilder(command).directory(directory.toFile())
+  }
+
+public:
+  def start(arguments: List[String]): McpAnswer {
+    val process = builder(arguments).start()
+    call.started(process)
+    val out = new McpCapture(process.getInputStream())
+    val err = new McpCapture(process.getErrorStream())
+    foreach each in [out, err] {
+      each.setDaemon(true)
+      each.start()
+    }
+    try (val sink = process.getOutputStream()) {
+      if stdin != null { sink.write(stdin!!.getBytes(StandardCharsets::UTF_8)) }
+    } catch closed: IOException { }  // It ended without reading.
+    val finished = process.waitFor(seconds as Long, TimeUnit::SECONDS)
+    if !finished { call.cancelProcess() }
+    // A background child may hold the streams open after the program itself has ended.
+    out.join(2000L)
+    err.join(2000L)
+    val head = if finished { "exit code: " + process.exitValue() } else { "stopped after " + seconds + " seconds" }
+    val text = new StringBuilder(head)
+    if !out.text().isEmpty() { text.append("\n--- stdout ---\n").append(out.text()) }
+    if !err.text().isEmpty() { text.append("\n--- stderr ---\n").append(err.text()) }
+    return new McpAnswer(text.toString().stripTrailing(), !finished || process.exitValue() != 0)
+  }
+}

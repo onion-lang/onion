@@ -44,6 +44,7 @@ public:
     "  onion doc [-d <dir>] [<source.on>...]\n" +
     "  onion fmt [--check] [<path>...]\n" +
     "  onion migrate [--check] [-classpath <path>] <path>...\n" +
+    "  onion mcp [--read-only]\n" +
     "  onion repl [repl-options...]\n" +
     "  onion [script-runner-options...] <source.on> [arguments...]\n"
 

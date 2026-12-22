@@ -162,7 +162,7 @@ work. The question for each item was "what would a team ask for in its first wee
 - [x] `onion check` finds the errors of a project, tests included, and runs nothing. It also
       writes JSON and GitHub annotations.
 - [x] `onion explain E0066` says what a code means, offline.
-- [ ] `onion mcp`: an MCP server, so that an AI agent can check code, run it and look things up.
+- [x] `onion mcp`: an MCP server, so that an AI agent can check code, run it and look things up.
 
 ### 14. Libraries over time
 

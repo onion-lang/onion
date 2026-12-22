@@ -2,7 +2,7 @@
 
 The `onion` command also understands a small, convention-over-configuration
 project workflow. It sits alongside the script runner and REPL: `new`, `init`,
-`build`, `run`, `test`, `check`, `explain`, `search`, `add`, `package`, `publish`, and `clean` are reserved only when they are the exact
+`build`, `run`, `test`, `check`, `explain`, `mcp`, `search`, `add`, `package`, `publish`, and `clean` are reserved only when they are the exact
 first argument, so every existing `onion [options] file.on [args...]` and
 `onion repl` invocation keeps working unchanged.
 
@@ -72,6 +72,7 @@ onion run [--verbose] [-- <arguments...>]
 onion test [--verbose] [--report-xml <path>] [<name>...]
 onion check [--format text|json|github] [--deny-warnings] [<path>...]
 onion explain <code>
+onion mcp [--read-only]
 onion search [<word>...]
 onion add <group:artifact[:version]>
 onion add --path <dir>
@@ -182,6 +183,11 @@ A generic type was used without type arguments. ...
 ```
 
 It needs no network. In a Japanese locale the text is Japanese.
+
+### `onion mcp`
+
+Starts a Model Context Protocol server, so that an AI agent can check and run Onion code and look
+things up. See [Onion with an AI Agent](../guide/ai-agents.md).
 
 ### `onion search`
 

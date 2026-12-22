@@ -20,6 +20,7 @@ import {
   onion.tools.check.CheckCommand
   onion.tools.check.ExplainCommand
   onion.tools.format.FormatCommand
+  onion.tools.mcp.McpCommand
   onion.tools.migrate.MigrateCommand
   onion.tools.project.ProjectCommands
 }
@@ -249,6 +250,7 @@ public:
     if command == "doc" { return projects.doc(cwd, tail, out, err) }
     if command == "check" { return CheckCommand::run(cwd, tail, out, err) }
     if command == "explain" { return ExplainCommand::run(tail, out, err) }
+    if command == "mcp" { return McpCommand::run(cwd, tail, out, err) }
     if command == "fmt" { return FormatCommand::run(cwd, tail, out, err) }
     if command == "migrate" { return MigrateCommand::run(cwd, tail, out, err) }
     if command == "repl" { return legacy.repl(tail) }

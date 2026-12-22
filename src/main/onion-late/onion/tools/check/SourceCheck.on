@@ -115,19 +115,17 @@ public:
     this.progress = progress
   }
 
-  /** Checks a text that is in no file. `name` is what the findings call it. */
-  def text(name: String, source: String): CheckResult {
+  /** Checks one script on its own, with the libraries its `//> using` lines name. */
+  def script(file: Path): void {
+    val name = file.toAbsolutePath().normalize().toString()
+    val source = read(file)
     files += 1
     val jars = ScriptDependencies::classpathForTexts([name], [source], progress)
     if jars.isErr() { throw ProjectGlue::failure(jars.getError()) }
     val classpath = new ArrayList[String](jars.get())
     classpath.add(".")
     collect(compile([name], [source], classpath, new ArrayList[String]()))
-    return result()
   }
-
-  /** Checks one script on its own, with the libraries its `//> using` lines name. */
-  def script(file: Path): void { text(file.toAbsolutePath().normalize().toString(), read(file)) }
 
   /** Checks every file of a project: `src/` together, then each test against it. */
   def project(paths: ProjectPaths): void {

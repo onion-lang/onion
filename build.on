@@ -330,13 +330,18 @@ public:
     val manifestFile = manifest(FRONTEND, "Class-Path", String::join(" ", libs.map { lib -> "lib/" + lib.getFileName() }))
     // `onion explain` and `onion mcp` answer from the documentation of their own version.
     val manual = directory("manual")
-    foreach language in ["", "ja"] {
+    foreach language in ["en", "ja"] {
+      val pages = if language == "en" { Path::of("docs") } else { Path::of("docs/ja") }
+      val target = manual.resolve("onion/docs").resolve(language)
+      val names = new ArrayList[String]()
       foreach folder in ["guide", "reference", "tools"] {
-        val pages = Path::of("docs").resolve(language).resolve(folder)
-        foreach page in Disk::sources(pages, ".md") {
-          Disk::copy(page, manual.resolve("onion/docs").resolve(if language == "" { "en" } else { language }).resolve(folder).resolve(pages.relativize(page).toString()))
+        foreach page in Disk::sources(pages.resolve(folder), ".md") {
+          val name = pages.relativize(page).toString().replace('\\', '/')
+          Disk::copy(page, target.resolve(name))
+          names.add(name.substring(0, name.length() - ".md".length()))
         }
       }
+      JFiles::writeString(target.resolve("index.txt"), String::join("\n", names) + "\n")
     }
     jar(initial, ["cfm", dist.resolve("onion.jar"), manifestFile, "-C", classes, ".", "-C", resources, ".", "-C", manual, "."])
     // Shaded dependencies can bring Scala back without a scala-library jar.

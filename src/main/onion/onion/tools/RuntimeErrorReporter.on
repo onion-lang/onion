@@ -9,10 +9,15 @@ import {
   java.nio.file.Paths
   java.text.MessageFormat
   java.util.ArrayList
+  java.util.HashMap
   java.util.List
+  java.util.Map
   java.util.ResourceBundle
   java.util.regex.Pattern
 }
+
+/** A source file: how a message names it, and where it is. */
+record SourcePlace(shown: String, path: Path)
 
 /**
  * Presents an uncaught runtime error the way the compiler presents a diagnostic
@@ -95,6 +100,17 @@ public:
 
   /** `render` without its closing line about the full trace: for one failure among several. */
   static def position(t: Throwable, scriptName: String): String {
+    val places = new HashMap[String, SourcePlace]()
+    val path: Path? = scriptPath(scriptName)
+    if path != null {
+      val name = path!!.getFileName().toString()
+      places.put(name, new SourcePlace(name, path!!))
+    }
+    return position(t, scriptName, places)
+  }
+
+  /** `position` for a program of several files; `places` has them by the bare name a frame records. */
+  static def position(t: Throwable, scriptName: String, places: Map[String, SourcePlace]): String {
     val sb = new StringBuilder()
     val friendly: String? = friendlyName(t)
     val headline = if friendly != null { friendly } else { simpleName(t) }
@@ -106,7 +122,7 @@ public:
     foreach frame: StackTraceElement in t.getStackTrace() {
       if isUserFrame(frame) { frames.add(frame) }
     }
-    val where = if located != null { located.getFileName() + ":" + located.getLineNumber() } else { scriptName }
+    val where = if located != null { shown(located, places) + ":" + located.getLineNumber() } else { scriptName }
 
     sb.append(where + ": error: " + headline)
     // Only add the JVM's own message when it carries information the headline does not.
@@ -116,12 +132,11 @@ public:
       sb.append(": " + message)
     }
     sb.append("\n")
-    // The line itself, as a compile diagnostic shows it, when the frame is in the script
-    // being run (the frame records a bare file name, so match on that).
+    // The line itself, as a compile diagnostic shows it, when the frame's file is known.
     if located != null {
-      val path: Path? = scriptPath(scriptName)
-      if path != null && path.getFileName().toString() == located.getFileName() {
-        val text: String? = sourceLine(path, located.getLineNumber())
+      val place: SourcePlace? = places.get(located.getFileName())
+      if place != null {
+        val text: String? = sourceLine(place!!.path(), located.getLineNumber())
         if text != null { sb.append(excerpt(located.getLineNumber(), text)).append("\n") }
       }
     }
@@ -135,7 +150,7 @@ public:
     val shown = Math::min(rest.size(), 10)
     for var i = 0; i < shown; i += 1 {
       val f = rest.get(i)
-      sb.append("  " + message3("runtime.calledFrom", f.getFileName(), JInteger::valueOf(f.getLineNumber()), sourceMethodName(f.getMethodName())) + "\n")
+      sb.append("  " + message3("runtime.calledFrom", shown(f, places), JInteger::valueOf(f.getLineNumber()), sourceMethodName(f.getMethodName())) + "\n")
     }
     if rest.size() > shown {
       sb.append("  " + message1("runtime.moreFrames", JInteger::valueOf(rest.size() - shown)) + "\n")
@@ -156,8 +171,16 @@ public:
     return if m.matches() { m.group(1) } else { name }
   }
 
+  /** The closing line of a failure under `onion run`. */
+  static def projectHint(): String = "  " + bundleText("runtime.projectTraceHint") + "\n"
+
 private:
   def this { }
+
+  static def shown(frame: StackTraceElement, places: Map[String, SourcePlace]): String {
+    val place: SourcePlace? = places.get(frame.getFileName())
+    return if place == null { frame.getFileName() } else { place!!.shown() }
+  }
 
   // The compiler's message bundle (`errorMessage`, localized), as diagnostics use it.
   static def bundleText(key: String): String = ResourceBundle::getBundle("errorMessage").getString(key)

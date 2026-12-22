@@ -111,6 +111,21 @@ Makes a web app instead: a typed JSON API, a page that uses it, and a test. See
 - `onion init --web` makes it in the current directory.
 - It refuses, writing nothing, when `src/`, `tests/` or `web/` exists.
 
+### When `onion run` fails
+
+An exception nobody caught is reported with its file, its line and the calls that led there. The
+exit code is `1`:
+
+```text
+$ onion run
+src/ink.on:2: error: IllegalArgumentException: negative count: ink
+  2 |   if n < 0 { throw new IllegalArgumentException("negative count: " + name) }
+  called from src/main.on:2 (main)
+  (onion run --verbose shows the full JVM trace)
+```
+
+`--verbose` adds Java's stack trace.
+
 ### `onion test <name>...`
 
 Runs only the tests whose name contains one of the given texts:

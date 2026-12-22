@@ -112,6 +112,21 @@ Created /home/me/notes/onion.toml
 - `onion init --web` は、今のディレクトリに作ります。
 - `src/`・`tests/`・`web/` のどれかがあれば、何も書かずに中止します。
 
+### `onion run` が失敗したとき
+
+捕まえなかった例外は、ファイル名、行番号、そこまでの呼び出しと一緒に表示します。終了コードは
+`1` です。
+
+```text
+$ onion run
+src/ink.on:2: error: IllegalArgumentException: negative count: ink
+  2 |   if n < 0 { throw new IllegalArgumentException("negative count: " + name) }
+  呼び出し元 src/main.on:2 (main)
+  (完全な JVM スタックトレースは onion run --verbose で確認できます)
+```
+
+`--verbose` を付けると、Java のスタックトレースも表示します。
+
 ### `onion test <名前>...`
 
 名前に指定した文字列を含むテストだけを実行します。

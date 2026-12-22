@@ -4,7 +4,7 @@ Two highlighters color Onion code. Both follow the compiler's parser.
 
 | What | File | Where the keywords come from |
 |---|---|---|
-| **Source of truth** | `TokenKinds.on` and `OnionFastParser.on` | the compiler |
+| **Source of truth** | `TokenKinds.on` and the parser (`src/main/onion-late/onion/compiler/parser/`) | the compiler |
 | This documentation site | `tools/site/src/Highlighter.on` | hard keywords and literals from the compiler's own lexer; soft keywords listed by hand |
 | TextMate grammar, for VS Code and other editors | `vscode-onion/syntaxes/onion.tmLanguage.json` | listed by hand |
 
@@ -14,7 +14,7 @@ Two highlighters color Onion code. Both follow the compiler's parser.
 
 ## Adding a Keyword
 
-1. Add a hard keyword to `TokenKinds.on`, or a soft one to `OnionFastParser.on`.
+1. Add a hard keyword to `TokenKinds.on`, or a soft one to the parser file that reads it.
 2. Add it to `vscode-onion/syntaxes/onion.tmLanguage.json`.
 3. Add a soft keyword to `isSoftKeyword` in `tools/site/src/Highlighter.on` too.
 4. Build, then [run](building.md#one-suite) `SyntaxHighlightingDrift_test.on`.

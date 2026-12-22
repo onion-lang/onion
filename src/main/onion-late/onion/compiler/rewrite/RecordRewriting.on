@@ -1,0 +1,844 @@
+module onion.compiler.rewrite
+
+import {
+  java.util.ArrayList
+  java.util.Collections
+  java.util.HashSet
+  onion.compiler.AST
+  onion.compiler.CompilerConfig
+  onion.compiler.JsonShapeComponents
+  onion.compiler.Location
+  onion.compiler.OnionAstScans
+  onion.compiler.ScalarConversion
+  onion.compiler.ScalarConversions
+  onion.compiler.SemanticError
+  onion.compiler.ShapeFormats
+  onion.compiler.exceptions.CompilationException
+}
+
+/** A record's `from re"..."`, `derive!` and `shape` clauses, and a `case` enum's shapes, as methods. */
+abstract class RecordRewriting(config: CompilerConfig) extends CommandLineRewriting(config) {
+protected:
+  // What a later class defines.
+  abstract def rewriteAccessSections(sections: List[AST.AccessSection]): List[AST.AccessSection]
+  abstract def rewriteDefaults(args: List[AST.Argument]): List[AST.Argument]
+
+  def rewriteRecordDeclaration(written: AST.RecordDeclaration): AST.RecordDeclaration {
+    val savedNames = typeParamsInScope
+    val savedDicts = dictScope
+    enterScope(typeParameterNames(written.typeParametersList()), null)
+    try {
+      // Components are synthesized from, and checked against, their alias-free types, so
+      // `port: Port` (`type Port = Int`) converts like `port: Int` (#2507). The record
+      // itself keeps the types as written: typing resolves them in the alias's own scope.
+      val dealiased = new ArrayList[AST.Argument]()
+      foreach a in written.argsList() { dealiased.add(AST::withArgType(a, slot(dealiasDeep(a.typeRef())))) }
+      val declaration = AST::withRecordArgs(written, dealiased)
+      // A componentless record has nothing to derive into, so no methods are synthesized.
+      val derivable = !declaration.argsList().isEmpty()
+      val generated = new ArrayList[AST.MethodDeclaration]()
+      val pattern: String? = declaration.fromPatternOrNull()
+      if pattern != null && derivable { generated.addAll(synthesizeFromMethods(declaration, pattern)) }
+      val derives = declaration.derivesList()
+      val hasJson = derives.contains("Json")
+      val hasYaml = derives.contains("Yaml")
+      // The format-agnostic core (toMap/fromMap) is synthesized once when any data format
+      // is requested, then thin per-format sugar is layered on top.
+      if (hasJson || hasYaml) && derivable { generated.addAll(synthesizeDataMethods(declaration)) }
+      if hasJson && derivable {
+        generated.addAll(synthesizeFormatMethods(declaration, "Json", "Json"))
+        generated.add(synthesizeFromListMethod(declaration, "fromJsonList", "Json"))
+      }
+      if hasYaml && derivable {
+        generated.addAll(synthesizeFormatMethods(declaration, "Yaml", "Yaml"))
+        generated.add(synthesizeFromListMethod(declaration, "fromYamlList", "Yaml"))
+      }
+      val shapeNames = new HashSet[String]()
+      foreach clause in declaration.shapesList() {
+        val m = synthesizeShapeMethod(declaration, clause)
+        if m != null {
+          generated.add(m)
+          shapeNames.add(m.name())
+        }
+      }
+      // A record with a json shape can be a component of another json shape; the nesting
+      // record reaches it through this one hidden method rather than by the shape's name.
+      val jsonClause: AST.ShapeClause? = JsonShapeComponents::firstJsonClause(declaration)
+      if jsonClause != null && shapeNames.contains(jsonClause.name()) { generated.add(synthesizeHiddenJsonShape(declaration, jsonClause)) }
+      // A generic record's synthesized statics take and return `R[T, ...]`, so each one is
+      // generic over the record's own type parameters (#2321).
+      val all = new ArrayList[AST.MethodDeclaration]()
+      foreach m in generated {
+        all.add(if declaration.typeParametersList().isEmpty() { m } else { AST::genericOver(m, declaration.typeParametersList()) })
+      }
+      // A record's own methods need the same body-level rewriting a class's sections get.
+      val newSections = rewriteAccessSections(checkedConstruction(written))
+      // A component default is an expression like a parameter default: `do[M]` in it needs
+      // the same desugaring (#3224).
+      val newArgs = rewriteDefaults(written.argsList())
+      // `shapes` is deliberately kept: typing validates each pattern (E0059) and its
+      // capture-group count against the components (E0060).
+      return AST::recordResult(written, declaration, newArgs, newSections, all)
+    } finally {
+      typeParamsInScope = savedNames
+      dictScope = savedDicts
+    }
+  }
+
+  /**
+   * A record body's `def this { ... }` names no parameters: it runs in the canonical
+   * constructor, over the components, before they are stored. It becomes the primary
+   * constructor, with the stores after the written block. Only the first is taken, and not
+   * one with a `return`, which would skip the stores: typing reports the rest (E0089).
+   */
+  def checkedConstruction(host: AST.RecordDeclaration): List[AST.AccessSection] {
+    var found = host.argsList().isEmpty()
+    val sections = new ArrayList[AST.AccessSection]()
+    foreach section in host.sectionsList() {
+      val members = new ArrayList[AST.MemberDeclaration]()
+      foreach member in section.membersList() {
+        if !found && isBareConstructor(member) {
+          found = true
+          members.add(canonicalConstructor(host, member as AST.ConstructorDeclaration))
+        } else {
+          members.add(member)
+        }
+      }
+      sections.add(new AST.AccessSection(section.location(), section.modifiers(), members))
+    }
+    return sections
+  }
+
+  static def isBareConstructor(member: AST.MemberDeclaration): Boolean {
+    if !(member is AST.ConstructorDeclaration) { return false }
+    val c = member as AST.ConstructorDeclaration
+    return c.argsList().isEmpty() && c.superInitsList().isEmpty() && !c.selfDelegation() &&
+      !new OnionAstScans().containsReturn(c.block())
+  }
+
+  static def canonicalConstructor(host: AST.RecordDeclaration, written: AST.ConstructorDeclaration): AST.ConstructorDeclaration {
+    val elements = new ArrayList[AST.BlockElement]()
+    elements.add(written.block())
+    foreach component in host.argsList() {
+      val at = component.location()
+      elements.add(new AST.Assignment(at,
+        new AST.MemberSelection(at, new AST.CurrentInstance(at), component.name()), new AST.Id(at, component.name())))
+    }
+    val block = new AST.BlockExpression(written.block().location(), elements, null)
+    return new AST.ConstructorDeclaration(written.location(), written.modifiers(), host.argsList(), written.superInitsList(),
+      block, false, true, 0, written.throwsTypesList())
+  }
+
+  /**
+   * `shape name = re"..."` becomes `static def name(): Shape[R]`, returning a
+   * Shapes.regex built from the record's own components; `shape name = json` (or another
+   * format) one over a document whose keys are the component names. Null when the shape
+   * cannot be built, which typing reports.
+   */
+  def synthesizeShapeMethod(declaration: AST.RecordDeclaration, clause: AST.ShapeClause): AST.MethodDeclaration? {
+    // Only a json shape says something about a record without components: `{}`.
+    if declaration.argsList().isEmpty() && !JsonShapeComponents::isJson(clause) { return null }
+    val source = clause.source()
+    if source is AST.RegexSource { return synthesizeRegexShape(declaration, clause, (source as AST.RegexSource).pattern()) }
+    return synthesizeFormatShape(declaration, clause, (source as AST.FormatSource).format())
+  }
+
+  /** The record as a type: `R`, or `R[T, ...]` over its own type parameters when generic. */
+  static def recordDescriptor(declaration: AST.RecordDeclaration): AST.TypeDescriptor {
+    val raw = new AST.ReferenceType(declaration.name(), false)
+    if declaration.typeParametersList().isEmpty() { return raw }
+    val params = new ArrayList[AST.TypeDescriptor]()
+    foreach tp in declaration.typeParametersList() { params.add(new AST.ReferenceType(tp.name(), false)) }
+    return new AST.ParameterizedType(raw, params)
+  }
+
+  /** `onion.Shape[R]` for the record. */
+  static def shapeTypeOf(loc: Location, declaration: AST.RecordDeclaration): AST.TypeNode {
+    val params = new ArrayList[AST.TypeDescriptor]()
+    params.add(recordDescriptor(declaration))
+    return new AST.TypeNode(loc, new AST.ParameterizedType(new AST.ReferenceType("onion.Shape", true), params), false)
+  }
+
+  static def noArgs(): List[AST.Argument] = Collections::emptyList()
+
+  static def args1(a: AST.Argument): List[AST.Argument] {
+    val items = new ArrayList[AST.Argument]()
+    items.add(a)
+    return items
+  }
+
+  static def plainArg(loc: Location, name: String, typeRef: AST.TypeNode): AST.Argument =
+    new AST.Argument(loc, name, typeRef, null, false)
+
+  /** A closure of `arity` parameters whose body returns `result`. */
+  static def returningLambda(loc: Location, arity: Int, args: List[AST.Argument], result: AST.Expression): AST.Expression =
+    new AST.ClosureExpression(loc, new AST.TypeNode(loc, new AST.ReferenceType("onion.Function" + arity, true), true), "call",
+      args, null, block1(loc, new AST.ReturnExpression(loc, result)))
+
+  static def publicStatic(loc: Location, name: String, args: List[AST.Argument], returnType: AST.TypeNode, body: AST.BlockExpression): AST.MethodDeclaration =
+    new AST.MethodDeclaration(loc, AST::M_PUBLIC() | AST::M_STATIC(), name, args, returnType, body, java.util.Collections::emptyList[AST.TypeParameter](), java.util.Collections::emptyList[AST.TypeNode](), java.util.Collections::emptyList[AST.Annotation](), java.util.Collections::emptyList[AST.Expression](), java.util.Collections::emptyList[AST.Expression]())
+
+  /**
+   * The difference from the regex form is what printing means: a regex drops values into
+   * the gaps between literals, a document pairs each name with its value. So this passes
+   * an *explode* function, the component values in declaration order, and lets the format
+   * render the map.
+   */
+  def synthesizeFormatShape(declaration: AST.RecordDeclaration, clause: AST.ShapeClause, format: String): AST.MethodDeclaration? {
+    val loc = clause.location()
+    val recordType = new AST.TypeNode(loc, recordDescriptor(declaration), false)
+    val factory: String? = ShapeFormats::factoryFor(format)
+    // typing reports the unknown format
+    if factory == null { return null }
+    val components = declaration.argsList()
+    // A json shape also reads lists, nested records and absent keys. A yaml or config
+    // shape reads a nullable (`T?`) scalar too (#1969). Typing reports what cannot be
+    // read (E0061).
+    val tags = new ArrayList[String]()
+    foreach a in components {
+      val tag: String? = if JsonShapeComponents::isJsonFormat(format) { JsonShapeComponents::tagOfAst(a.typeRef()) } else { scalarShapeTag(a.typeRef()) }
+      if tag == null { return null }
+      tags.add(tag)
+    }
+    // A trailing "?" marks nullability, not structure: strip it before asking whether the
+    // component is a plain scalar, so a nullable scalar does not wrongly look structured.
+    var structured = false
+    foreach t in tags {
+      if !JsonShapeComponents::isPlainScalar(if t.endsWith("?") { t.substring(0, t.length() - 1) } else { t }) { structured = true }
+    }
+    // explode: { __v -> [__v.c0(), __v.c1(), ...] }  (boxing is automatic into the list)
+    val values = new ArrayList[AST.Expression]()
+    val names = new ArrayList[String]()
+    foreach a in components {
+      values.add(call(loc, id(loc, "__v"), a.name(), NO_EXPRS))
+      names.add(a.name())
+    }
+    val explodeLambda = returningLambda(loc, 1, args1(plainArg(loc, "__v", recordType)), new AST.ListLiteral(loc, values))
+    val callArgs = new ArrayList[AST.Expression]()
+    callArgs.add(shapeStringList(loc, names))
+    callArgs.add(shapeStringList(loc, tags))
+    // An all-scalar record lowers as before; only a structured one needs the nested-shape
+    // list, whose entries are thunks so that a record may contain itself. Each entry is
+    // cast to Object so the literal is a List[Object], which is what the runtime parameter
+    // takes (type arguments are invariant).
+    if structured {
+      val objectType = typeOf(loc, "java.lang.Object")
+      val nested = new ArrayList[AST.Expression]()
+      foreach a in components {
+        val desc: AST.TypeDescriptor? = JsonShapeComponents::nestedRecordOfAst(a.typeRef())
+        if desc != null {
+          nested.add(syntheticCast(loc, nestedShapeThunk(loc, desc), objectType))
+        } else {
+          nested.add(syntheticCast(loc, new AST.NullLiteral(loc), objectType))
+        }
+      }
+      callArgs.add(new AST.ListLiteral(loc, nested))
+    }
+    callArgs.add(shapeBuildLambda(loc, declaration, recordType, tags))
+    callArgs.add(explodeLambda)
+    val built = staticCall(loc, typeOf(loc, "onion.Shapes"), factory, callArgs)
+    return publicStatic(loc, clause.name(), noArgs(), shapeTypeOf(loc, declaration), block1(loc, new AST.ReturnExpression(loc, built)))
+  }
+
+  static def enumShapeFailure(loc: Location, key: String, values: List[Object]): CompilationException =
+    failure1(error(loc, "error.semantic." + key, values, SemanticError::ENUM_SHAPE_UNSUPPORTED.errorCode()))
+
+  /** What the json shape of an enum with `case`s cannot express. */
+  static def checkEnumShapes(declaration: AST.EnumDeclaration): void {
+    foreach clause in declaration.shapesList() {
+      if !JsonShapeComponents::isJson(clause) {
+        throw enumShapeFailure(clause.location(), "enumShapeNotJson", objects1(declaration.name()))
+      }
+      if !declaration.typeParametersList().isEmpty() {
+        throw enumShapeFailure(clause.location(), "enumShapeGeneric", objects1(declaration.name()))
+      }
+      foreach c in declaration.constantsList() {
+        foreach field in c.caseFieldsOrNull() ?: noArgs() {
+          if field.name() == "type" { throw enumShapeFailure(field.location(), "enumShapeTypeField", objects1(c.name())) }
+        }
+      }
+    }
+  }
+
+  /**
+   * `static def doc(): Shape[E]` for each shape clause of an enum with `case`s, over the shape
+   * each case's record got from the same clause, and the hidden method a record nesting it calls.
+   */
+  static def withUnionShapes(declared: AST.InterfaceDeclaration, written: AST.EnumDeclaration): AST.InterfaceDeclaration {
+    if written.shapesList().isEmpty() { return declared }
+    val methods = new ArrayList[AST.MethodDeclaration](declared.methodsList())
+    val enumType = new AST.ReferenceType(written.name(), false)
+    foreach clause in written.shapesList() {
+      val loc = clause.location()
+      val objectType = typeOf(loc, "java.lang.Object")
+      val tags = new ArrayList[String]()
+      val classes = new ArrayList[AST.Expression]()
+      val shapes = new ArrayList[AST.Expression]()
+      foreach c in written.constantsList() {
+        val caseType = new AST.TypeNode(loc, new AST.ReferenceType(AdtEnumLowering::caseName(written, c.name()), false), false)
+        tags.add(c.name())
+        classes.add(syntheticCast(loc, new AST.ClassLiteral(loc, caseType), objectType))
+        shapes.add(syntheticCast(loc, returningLambda(loc, 0, noArgs(), staticCall(loc, caseType, clause.name(), NO_EXPRS)), objectType))
+      }
+      val callArgs = new ArrayList[AST.Expression]()
+      callArgs.add(str(loc, written.name().substring(written.name().lastIndexOf("$") + 1)))
+      callArgs.add(shapeStringList(loc, tags))
+      callArgs.add(new AST.ListLiteral(loc, classes))
+      callArgs.add(new AST.ListLiteral(loc, shapes))
+      val typeArgs = new ArrayList[AST.TypeNode]()
+      typeArgs.add(new AST.TypeNode(loc, enumType, false))
+      val built = new AST.StaticMethodCall(loc, typeOf(loc, "onion.Shapes"), "union", callArgs, typeArgs)
+      val params = new ArrayList[AST.TypeDescriptor]()
+      params.add(enumType)
+      val shapeType = new AST.TypeNode(loc, new AST.ParameterizedType(new AST.ReferenceType("onion.Shape", true), params), false)
+      methods.add(publicStatic(loc, clause.name(), noArgs(), shapeType, block1(loc, new AST.ReturnExpression(loc, built))))
+      if clause == written.shapesList()[0] {
+        val same = staticCall(loc, new AST.TypeNode(loc, enumType, false), clause.name(), NO_EXPRS)
+        methods.add(publicStatic(loc, JsonShapeComponents::HiddenShapeMethod(), noArgs(), shapeType, block1(loc, new AST.ReturnExpression(loc, same))))
+      }
+    }
+    return AST::withInterfaceMethods(declared, methods)
+  }
+
+  /** `{ -> Inner::onion$$jsonShape() }`, resolved by the runtime on first use. */
+  static def nestedShapeThunk(loc: Location, recordDesc: AST.TypeDescriptor): AST.Expression =
+    returningLambda(loc, 0, noArgs(), staticCall(loc, new AST.TypeNode(loc, recordDesc, false), JsonShapeComponents::HiddenShapeMethod(), NO_EXPRS))
+
+  /**
+   * `static def onion$$jsonShape(): Shape[R] = R::<first json shape>()`: what a record
+   * nesting this one calls. The first json clause in declaration order is the one used.
+   */
+  static def synthesizeHiddenJsonShape(declaration: AST.RecordDeclaration, clause: AST.ShapeClause): AST.MethodDeclaration {
+    val loc = clause.location()
+    val recordRef = new AST.TypeNode(loc, new AST.ReferenceType(declaration.name(), false), false)
+    val built = staticCall(loc, recordRef, clause.name(), NO_EXPRS)
+    return publicStatic(loc, JsonShapeComponents::HiddenShapeMethod(), noArgs(), shapeTypeOf(loc, declaration), block1(loc, new AST.ReturnExpression(loc, built)))
+  }
+
+  static def shapeStringList(loc: Location, values: List[String]): AST.Expression {
+    val items = new ArrayList[AST.Expression]()
+    foreach v in values { items.add(str(loc, v)) }
+    return new AST.ListLiteral(loc, items)
+  }
+
+  static def objectListType(loc: Location): AST.TypeNode {
+    val params = new ArrayList[AST.TypeDescriptor]()
+    params.add(new AST.ReferenceType("java.lang.Object", true))
+    return new AST.TypeNode(loc, new AST.ParameterizedType(new AST.ReferenceType("java.util.List", true), params), false)
+  }
+
+  /** `{ __p -> new R(__p[0] as K0, ...) }`, shared by every shape source. */
+  static def shapeBuildLambda(loc: Location, declaration: AST.RecordDeclaration, recordType: AST.TypeNode, tags: List[String]): AST.Expression {
+    val partsName = "__p"
+    val components = declaration.argsList()
+    val ctorArgs = new ArrayList[AST.Expression]()
+    for var i: Int = 0; i < components.size(); i += 1 {
+      ctorArgs.add(syntheticCast(loc, new AST.Indexing(loc, id(loc, partsName), int(loc, i)), partTypeNodeFor(loc, components.get(i), tags.get(i))))
+    }
+    return returningLambda(loc, 1, args1(plainArg(loc, partsName, objectListType(loc))), new AST.NewObject(loc, recordType, ctorArgs))
+  }
+
+  /**
+   * The scalar tag for a regex shape component: the plain tag, or tag+"?" for a nullable
+   * scalar (`String?`, `Int?`, ...). `partTypeNodeFor` understands the "?" suffix, and
+   * `RegexShape.parse` reads it to give a real `null` for an unmatched optional group (#1969).
+   */
+  static def scalarShapeTag(typeRef: AST.TypeNode): String? {
+    val desc = typeRef.desc()
+    if desc is AST.NullableType {
+      val tag = scalarKindOf(new AST.TypeNode(typeRef.location(), (desc as AST.NullableType).inner(), typeRef.isRelaxed()))
+      return if tag == null { null } else { tag + "?" }
+    }
+    return scalarKindOf(typeRef)
+  }
+
+  /** The chain `"" + a + b + ...` (or `a + b + ...` when `leadWithEmpty` is false). */
+  static def concatenation(loc: Location, parts: List[AST.Expression], leadWithEmpty: Boolean): AST.Expression {
+    var chain: AST.Expression = if leadWithEmpty { str(loc, "") } else { parts.get(0) }
+    for var i: Int = if leadWithEmpty { 0 } else { 1 }; i < parts.size(); i += 1 {
+      chain = new AST.Addition(loc, chain, parts.get(i))
+    }
+    return chain
+  }
+
+  /**
+   * The pieces of a rendering: each literal of `segments` as a string literal, each slot
+   * (null) as the next component read off `__v`. Null when the slots are not one per
+   * component, so the pattern has no unique rendering.
+   */
+  static def renderingParts(loc: Location, segments: List[String?]?, declaration: AST.RecordDeclaration): List[AST.Expression]? {
+    if segments == null { return null }
+    val components = declaration.argsList()
+    var slots = 0
+    foreach s in segments {
+      if s == null { slots += 1 }
+    }
+    if slots != components.size() { return null }
+    val parts = new ArrayList[AST.Expression]()
+    var next = 0
+    foreach s in segments {
+      if s != null {
+        parts.add(str(loc, s))
+      } else {
+        parts.add(call(loc, id(loc, "__v"), components.get(next).name(), NO_EXPRS))
+        next += 1
+      }
+    }
+    return parts
+  }
+
+  def synthesizeRegexShape(declaration: AST.RecordDeclaration, clause: AST.ShapeClause, pattern: String): AST.MethodDeclaration? {
+    val loc = clause.location()
+    val recordType = new AST.TypeNode(loc, recordDescriptor(declaration), false)
+    // Every component must be a known scalar, or `T?` of one; typing reports the ones that
+    // are not (E0061). A nullable tag carries a trailing "?", read by RegexShape.parse as
+    // "give null for an unmatched group" (#1969).
+    val tags = new ArrayList[String]()
+    val names = new ArrayList[String]()
+    foreach a in declaration.argsList() {
+      val tag = scalarShapeTag(a.typeRef())
+      if tag == null { return null }
+      tags.add(tag)
+      names.add(a.name())
+    }
+    val callArgs = new ArrayList[AST.Expression]()
+    callArgs.add(str(loc, pattern))
+    callArgs.add(shapeStringList(loc, names))
+    callArgs.add(shapeStringList(loc, tags))
+    callArgs.add(shapeBuildLambda(loc, declaration, recordType, tags))
+    // printer: { __v -> "" + lit + __v.c0() + lit + ... }, only when invertible. A
+    // non-invertible pattern omits the argument rather than passing a literal `null`,
+    // which would put a W0012 warning on the user's `shape` clause for code they never
+    // wrote. The four-argument `Shapes.regex` overload supplies that `null` from Java.
+    val parts = renderingParts(loc, formatSegments(pattern), declaration)
+    if parts != null {
+      callArgs.add(returningLambda(loc, 1, args1(plainArg(loc, "__v", recordType)), concatenation(loc, parts, true)))
+    }
+    val built = staticCall(loc, typeOf(loc, "onion.Shapes"), "regex", callArgs)
+    return publicStatic(loc, clause.name(), noArgs(), shapeTypeOf(loc, declaration), block1(loc, new AST.ReturnExpression(loc, built)))
+  }
+
+  /**
+   * The type a component arrives as inside the erased parts list: the boxed scalar, or,
+   * for a json shape's list or nested record, the component's own written type, minus a
+   * `?` (a cast lets null through, and the constructor parameter keeps its nullability).
+   */
+  static def partTypeNodeFor(loc: Location, arg: AST.Argument, tag: String): AST.TypeNode {
+    val base = if tag.endsWith("?") { tag.substring(0, tag.length() - 1) } else { tag }
+    val known: ScalarConversion? = ScalarConversions::byTag(base)
+    if known != null { return boxedTypeNodeFor(loc, base) }
+    val desc = arg.typeRef().desc()
+    if desc is AST.NullableType { return new AST.TypeNode(loc, (desc as AST.NullableType).inner(), false) }
+    return new AST.TypeNode(loc, desc, false)
+  }
+
+  /** The boxed type a component of `tag` arrives as inside the erased parts list. */
+  static def boxedTypeNodeFor(loc: Location, tag: String): AST.TypeNode {
+    var name = "java.lang.String"
+    if tag == "Int" {
+      name = "java.lang.Integer"
+    } else if tag == "Long" || tag == "Double" || tag == "Float" || tag == "Boolean" || tag == "Short" || tag == "Byte" {
+      name = "java.lang." + tag
+    }
+    return typeOf(loc, name)
+  }
+
+  static def simpleType(loc: Location, name: String): AST.TypeNode =
+    new AST.TypeNode(loc, new AST.ReferenceType(name, false), false)
+
+  static def applied1(loc: Location, base: AST.TypeDescriptor, argument: AST.TypeDescriptor): AST.TypeNode {
+    val params = new ArrayList[AST.TypeDescriptor]()
+    params.add(argument)
+    return new AST.TypeNode(loc, new AST.ParameterizedType(base, params), false)
+  }
+
+  /**
+   * Pattern-attached records: `record Name(c1: T1, ...) from re"..."` derives a typed
+   * parser from the record shape. Two static methods are synthesized as ordinary AST, so
+   * they go through normal typing (which also reuses the regex match pattern's
+   * compile-time E0059/E0060 checks):
+   *
+   *   static def parse(s: String): Name? {
+   *     try {
+   *       return s match {
+   *         case re"<pattern>" (g0, g1, ...) => new Name(convert(g0), convert(g1), ...)
+   *         case _ => null
+   *       }
+   *     } catch __e: IllegalArgumentException { return null }
+   *   }
+   *
+   *   static def parseAll(text: String): List[Name] {
+   *     val __acc: List[Name] = new ArrayList[Name]
+   *     foreach __line: String in Strings::lines(text) {
+   *       val __r: Name? = Name::parse(__line)
+   *       if __r != null { __acc.add(__r) }
+   *     }
+   *     return __acc
+   *   }
+   *
+   * and `format(v: Name): String`, the inverse, when the pattern is invertible.
+   */
+  def synthesizeFromMethods(declaration: AST.RecordDeclaration, pattern: String): List[AST.MethodDeclaration] {
+    val loc = declaration.location()
+    val recordType = new AST.TypeNode(loc, recordDescriptor(declaration), false)
+    val recordRef = simpleType(loc, declaration.name())
+    val nullableRecordType = new AST.TypeNode(loc, new AST.NullableType(recordDescriptor(declaration)), false)
+    val stringType = simpleType(loc, "String")
+    val components = declaration.argsList()
+
+    // --- parse(s: String): Name? ---
+    val groupNames = new ArrayList[String]()
+    for var i: Int = 0; i < components.size(); i += 1 { groupNames.add("__g" + i) }
+    val regexPattern = new AST.RegexPattern(loc, pattern, groupNames)
+    val regexClassType = typeOf(loc, "onion.Regex")
+    val nullableStringType = new AST.TypeNode(loc, new AST.NullableType(new AST.ReferenceType("String", false)), false)
+    // A nullable component (`T?`) cannot read its value off the `__gN` binding: that
+    // binding comes from `Regex::matchGroups`, which turns an unmatched group into the
+    // non-null sentinel `""`. `Regex::captureGroup` re-runs the (cached) anchored match
+    // to read the same group without that substitution, so `T?` gets a real `null`.
+    val matched = new ArrayList[AST.BlockElement]()
+    val ctorArgs = new ArrayList[AST.Expression]()
+    for var idx: Int = 0; idx < components.size(); idx += 1 {
+      val arg = components.get(idx)
+      val desc = arg.typeRef().desc()
+      if desc is AST.NullableType {
+        val innerTypeRef = new AST.TypeNode(arg.typeRef().location(), (desc as AST.NullableType).inner(), arg.typeRef().isRelaxed())
+        val declName = "__opt" + idx
+        val captured = staticCall(loc, regexClassType, "captureGroup", exprs3(id(loc, "__s"), str(loc, pattern), int(loc, idx + 1)))
+        matched.add(finalLocal(loc, declName, nullableStringType, captured))
+        val declRef = id(loc, declName)
+        val kind = scalarKindOf(innerTypeRef)
+        // an unsupported inner type is left as it is; typing reports the error
+        val converted = if kind != null { convertCapturedValue(loc, kind, declRef) } else { declRef }
+        ctorArgs.add(new AST.IfExpression(loc, new AST.NotEqual(loc, declRef, new AST.NullLiteral(loc)),
+          block1(loc, converted), block1(loc, new AST.NullLiteral(loc))))
+      } else {
+        val raw = id(loc, groupNames.get(idx))
+        val kind = scalarKindOf(arg.typeRef())
+        ctorArgs.add(if kind != null { convertCapturedValue(loc, kind, raw) } else { raw })
+      }
+    }
+    // Build to Name? so the match unifies cleanly with the `else: null` branch.
+    matched.add(syntheticCast(loc, new AST.NewObject(loc, recordType, ctorArgs), nullableRecordType))
+    val selectExpr = new AST.MatchExpression(loc, id(loc, "__s"), Collections::singletonList(AST::pair(Collections::singletonList[AST.Pattern](regexPattern), block(loc, matched))),
+      block1(loc, new AST.NullLiteral(loc)))
+    val tryBody = block1(loc, new AST.ReturnExpression(loc, selectExpr))
+    // IllegalArgumentException rather than NumberFormatException: the latter is a subtype,
+    // so numeric behaviour is unchanged, but a strict Boolean conversion (onion.Scalars)
+    // reports a malformed field this way too (#349).
+    val catchArg = plainArg(loc, "__nfe", simpleType(loc, "IllegalArgumentException"))
+    val catchBody = block1(loc, new AST.ReturnExpression(loc, new AST.NullLiteral(loc)))
+    val parseTry = new AST.TryExpression(loc, Collections::emptyList[AST.LocalVariableDeclaration](), tryBody, Collections::singletonList(AST::pair(catchArg, catchBody)), null)
+    val parseMethod = publicStatic(loc, "parse", args1(plainArg(loc, "__s", stringType)), nullableRecordType, block1(loc, parseTry))
+
+    // --- parseAll(text: String): List[Name] ---
+    val listType = applied1(loc, new AST.ReferenceType("List", false), recordDescriptor(declaration))
+    val arrayListType = applied1(loc, new AST.ReferenceType("ArrayList", false), recordDescriptor(declaration))
+    // Declare the accumulator with the List[Name] return type and widen the freshly built
+    // ArrayList to it via a cast, so `return __acc` matches without E0000.
+    val accDecl = finalLocal(loc, "__acc", listType, syntheticCast(loc, new AST.NewObject(loc, arrayListType, NO_EXPRS), listType))
+    val linesCall = staticCall(loc, simpleType(loc, "Strings"), "lines", exprs1(id(loc, "__text")))
+    val rDecl = finalLocal(loc, "__r", nullableRecordType, staticCall(loc, recordRef, "parse", exprs1(id(loc, "__line"))))
+    val guardedAdd = new AST.IfExpression(loc,
+      new AST.NotEqual(loc, id(loc, "__r"), new AST.NullLiteral(loc)),
+      block1(loc, call(loc, id(loc, "__acc"), "add", exprs1(id(loc, "__r")))),
+      null)
+    val foreachBody = new ArrayList[AST.BlockElement]()
+    foreachBody.add(rDecl)
+    foreachBody.add(guardedAdd)
+    val loop = new AST.ForeachExpression(loc, plainArg(loc, "__line", stringType), linesCall, block(loc, foreachBody))
+    val parseAllBody = new ArrayList[AST.BlockElement]()
+    parseAllBody.add(accDecl)
+    parseAllBody.add(loop)
+    parseAllBody.add(new AST.ReturnExpression(loc, id(loc, "__acc")))
+    val parseAllMethod = publicStatic(loc, "parseAll", args1(plainArg(loc, "__text", stringType)), listType, block(loc, parseAllBody))
+
+    val methods = new ArrayList[AST.MethodDeclaration]()
+    methods.add(parseMethod)
+    methods.add(parseAllMethod)
+
+    // --- format(v: Name): String --- (the inverse direction, when invertible)
+    // A pattern is invertible when it is purely literal text and flat top-level capture
+    // groups: then format renders the record by dropping each component string into its
+    // group's slot. Non-literal separators have no unique rendering, so format is skipped
+    // rather than guessed (see formatSegments).
+    val parts = renderingParts(loc, formatSegments(pattern), declaration)
+    if parts != null {
+      // Lead with "" so the whole chain is String-typed even when the first segment is a
+      // slot or a non-String component.
+      val leadWithEmpty = parts.isEmpty() || !(parts.get(0) is AST.StringLiteral)
+      methods.add(publicStatic(loc, "format", args1(plainArg(loc, "__v", recordType)), stringType,
+        block1(loc, new AST.ReturnExpression(loc, concatenation(loc, parts, leadWithEmpty)))))
+    }
+    return methods
+  }
+
+  /** Maps a record component kind to its Json static getter. */
+  static def jsonGetterOf(kind: String): String {
+    // getString is also the fallback for an unsupported component; typing rejects those
+    // before synthesis runs (E0062).
+    val k: ScalarConversion? = ScalarConversions::byTag(kind)
+    return if k == null { "getString" } else { k.jsonGetter() }
+  }
+
+  /**
+   * `derive!(Json)` / `derive!(Yaml)` records: a format-agnostic core (toMap/fromMap) is
+   * synthesized once, plus thin per-format wrappers:
+   *
+   *   static def toMap(__v: User): Map[String, Object] {
+   *     val __m: Map[String, Object] = Json::object()
+   *     __m.put("name", __v.name()); __m.put("age", __v.age())
+   *     return __m
+   *   }
+   *   static def fromMap(__m: Object): User? {
+   *     try { return (new User(Json::getString(__m, "name"), Json::getInt(__m, "age")) as User?) }
+   *     catch __e: Exception { return null }
+   *   }
+   *
+   * `Json::object()` is a neutral LinkedHashMap factory and `Json::getXxx(obj, key)` reads
+   * the shared Map intermediate, so both are reused for Yaml. Two-level catch: fromMap
+   * catches the unbox NPE from a missing or wrong-typed numeric key, the fromXxx wrapper
+   * catches the parser's checked exception. Both collapse to null.
+   *
+   * A nullable component (`T?`) gets a dedicated branch in fromMap (#1969): the raw value
+   * is read once to tell "absent or null" (fine, the component is `null`) apart from
+   * "present with the wrong type" (still fails the whole record).
+   */
+  def synthesizeDataMethods(declaration: AST.RecordDeclaration): List[AST.MethodDeclaration] {
+    val loc = declaration.location()
+    val recordType = new AST.TypeNode(loc, recordDescriptor(declaration), false)
+    val nullableRecordType = new AST.TypeNode(loc, new AST.NullableType(recordDescriptor(declaration)), false)
+    val objectType = simpleType(loc, "Object")
+    val mapParams = new ArrayList[AST.TypeDescriptor]()
+    mapParams.add(new AST.ReferenceType("String", false))
+    mapParams.add(new AST.ReferenceType("Object", false))
+    val mapType = new AST.TypeNode(loc, new AST.ParameterizedType(new AST.ReferenceType("Map", false), mapParams), false)
+    val jsonType = simpleType(loc, "Json")
+    val components = declaration.argsList()
+
+    // --- toMap(v: Name): Map[String, Object] ---  (record to the shared Map intermediate)
+    val toMapElems = new ArrayList[AST.BlockElement]()
+    toMapElems.add(finalLocal(loc, "__m", mapType, staticCall(loc, jsonType, "object", NO_EXPRS)))
+    foreach arg in components {
+      toMapElems.add(call(loc, id(loc, "__m"), "put", exprs2(str(loc, arg.name()), call(loc, id(loc, "__v"), arg.name(), NO_EXPRS))))
+    }
+    toMapElems.add(new AST.ReturnExpression(loc, id(loc, "__m")))
+    val toMapMethod = publicStatic(loc, "toMap", args1(plainArg(loc, "__v", recordType)), mapType, block(loc, toMapElems))
+
+    // --- fromMap(m: Object): Name? ---  (the shared Map intermediate to a record)
+    // A missing or wrong-typed key's getter returns null either way, but only a
+    // reference-typed component (String, the one scalar tag that is not a boxed primitive)
+    // lets that null reach the constructor uncaught: every other tag auto-unboxes into a
+    // primitive parameter, so a missing numeric/boolean key already fails via the unboxing
+    // NPE caught below. A String component needs its own explicit null check first.
+    val stringType = simpleType(loc, "String")
+    val illegalArgType = simpleType(loc, "IllegalArgumentException")
+    var nextTmp = 0
+    val getterStmts = new ArrayList[AST.BlockElement]()
+    val ctorArgs = new ArrayList[AST.Expression]()
+    foreach arg in components {
+      val desc = arg.typeRef().desc()
+      if desc is AST.NullableType {
+        // A nullable component's missing or JSON-null key is a valid value, `null`; a key
+        // that is *present* with the wrong type must still fail the whole record. The
+        // typed getter returns null for both, so the raw value is read separately first,
+        // only to tell the two apart.
+        val innerTypeRef = new AST.TypeNode(arg.typeRef().location(), (desc as AST.NullableType).inner(), arg.typeRef().isRelaxed())
+        val kind = scalarKindOf(innerTypeRef)
+        val getter = if kind == null { "getString" } else { jsonGetterOf(kind) }
+        val rawCall = staticCall(loc, jsonType, "get", exprs2(id(loc, "__m"), str(loc, arg.name())))
+        val getCall = staticCall(loc, jsonType, getter, exprs2(id(loc, "__m"), str(loc, arg.name())))
+        val rawTmp = "__raw" + nextTmp
+        val gotTmp = "__got" + nextTmp
+        nextTmp += 1
+        getterStmts.add(finalLocal(loc, rawTmp, objectType, rawCall))
+        getterStmts.add(finalLocal(loc, gotTmp, arg.typeRef(), getCall))
+        val wrongType = new AST.LogicalAnd(loc,
+          new AST.NotEqual(loc, id(loc, rawTmp), new AST.NullLiteral(loc)),
+          new AST.Equal(loc, id(loc, gotTmp), new AST.NullLiteral(loc)))
+        val throwStmt = new AST.ThrowExpression(loc, new AST.NewObject(loc, illegalArgType, exprs1(str(loc, arg.name() + ": wrong type"))))
+        getterStmts.add(new AST.IfExpression(loc, wrongType, block1(loc, throwStmt), null))
+        ctorArgs.add(id(loc, gotTmp))
+      } else {
+        val tag = scalarKindOf(arg.typeRef())
+        val getter = if tag == null { "getString" } else { jsonGetterOf(tag) }
+        val getCall = staticCall(loc, jsonType, getter, exprs2(id(loc, "__m"), str(loc, arg.name())))
+        if tag == "String" {
+          val tmp = "__f" + nextTmp
+          nextTmp += 1
+          getterStmts.add(finalLocal(loc, tmp, stringType, getCall))
+          getterStmts.add(new AST.IfExpression(loc, new AST.Equal(loc, id(loc, tmp), new AST.NullLiteral(loc)),
+            block1(loc, new AST.ReturnExpression(loc, new AST.NullLiteral(loc))), null))
+          ctorArgs.add(id(loc, tmp))
+        } else {
+          ctorArgs.add(getCall)
+        }
+      }
+    }
+    val buildExpr = syntheticCast(loc, new AST.NewObject(loc, recordType, ctorArgs), nullableRecordType)
+    getterStmts.add(new AST.ReturnExpression(loc, buildExpr))
+    val catchArg = plainArg(loc, "__e", simpleType(loc, "Exception"))
+    val catchBody = block1(loc, new AST.ReturnExpression(loc, new AST.NullLiteral(loc)))
+    val fromMapTry = new AST.TryExpression(loc, Collections::emptyList[AST.LocalVariableDeclaration](), block(loc, getterStmts), Collections::singletonList(AST::pair(catchArg, catchBody)), null)
+    val fromMapMethod = publicStatic(loc, "fromMap", args1(plainArg(loc, "__m", objectType)), nullableRecordType, block1(loc, fromMapTry))
+
+    val methods = new ArrayList[AST.MethodDeclaration]()
+    methods.add(toMapMethod)
+    methods.add(fromMapMethod)
+    return methods
+  }
+
+  /**
+   * Per-format sugar over toMap/fromMap: `fromXxx(s) = fromMap(Xxx::parse(s))` and
+   * `toXxx(v) = Xxx::stringify(toMap(v))`. `format` is the method-name suffix and
+   * `typeName` the stdlib type (both "Json" or "Yaml"). The fromXxx wrapper carries its
+   * own catch for the parser's checked exception.
+   */
+  static def synthesizeFormatMethods(declaration: AST.RecordDeclaration, format: String, typeName: String): List[AST.MethodDeclaration] {
+    val loc = declaration.location()
+    val recordType = new AST.TypeNode(loc, recordDescriptor(declaration), false)
+    val recordRef = simpleType(loc, declaration.name())
+    val nullableRecordType = new AST.TypeNode(loc, new AST.NullableType(recordDescriptor(declaration)), false)
+    val stringType = simpleType(loc, "String")
+    val fmtType = simpleType(loc, typeName)
+
+    // fromXxx(s: String): Name?  ==  fromMap(Xxx::parse(s))
+    val fromMapCall = staticCall(loc, recordRef, "fromMap", exprs1(staticCall(loc, fmtType, "parse", exprs1(id(loc, "__s")))))
+    val fromCatchArg = plainArg(loc, "__e", simpleType(loc, "Exception"))
+    val fromCatchBody = block1(loc, new AST.ReturnExpression(loc, new AST.NullLiteral(loc)))
+    val fromTry = new AST.TryExpression(loc, Collections::emptyList[AST.LocalVariableDeclaration](), block1(loc, new AST.ReturnExpression(loc, fromMapCall)),
+      Collections::singletonList(AST::pair(fromCatchArg, fromCatchBody)), null)
+    val fromMethod = publicStatic(loc, "from" + format, args1(plainArg(loc, "__s", stringType)), nullableRecordType, block1(loc, fromTry))
+
+    // toXxx(v: Name): String  ==  Xxx::stringify(toMap(v))
+    val stringifyCall = staticCall(loc, fmtType, "stringify", exprs1(staticCall(loc, recordRef, "toMap", exprs1(id(loc, "__v")))))
+    val toMethod = publicStatic(loc, "to" + format, args1(plainArg(loc, "__v", recordType)), stringType,
+      block1(loc, new AST.ReturnExpression(loc, stringifyCall)))
+
+    val methods = new ArrayList[AST.MethodDeclaration]()
+    methods.add(fromMethod)
+    methods.add(toMethod)
+    return methods
+  }
+
+  /**
+   * `derive!(Json)`/`derive!(Yaml)`: `R::fromJsonList(s: String): List[R]` and
+   * `R::fromYamlList(s: String): List[R]` each read a top-level sequence, converting each
+   * element through the already-synthesized `fromMap` and skipping any element that is
+   * not a mapping or does not convert. Malformed input or a non-sequence top level yields
+   * an empty list, never a failure.
+   *
+   *   static def fromJsonList(__s: String): List[R] {
+   *     val __acc: List[R] = new ArrayList[R]() as List[R]
+   *     val __arr: List[Object] = Json::asArray(Json::parseOrNull(__s))
+   *     if __arr != null {
+   *       foreach __elem: Object in __arr {
+   *         val __r: R? = R::fromMap(__elem)
+   *         if __r != null { __acc.add(__r) }
+   *       }
+   *     }
+   *     return __acc
+   *   }
+   */
+  static def synthesizeFromListMethod(declaration: AST.RecordDeclaration, methodName: String, parseTypeName: String): AST.MethodDeclaration {
+    val loc = declaration.location()
+    val recordRef = simpleType(loc, declaration.name())
+    val nullableRecordType = new AST.TypeNode(loc, new AST.NullableType(recordDescriptor(declaration)), false)
+    val objectType = simpleType(loc, "Object")
+    val stringType = simpleType(loc, "String")
+    val jsonType = simpleType(loc, "Json")
+    val parseType = simpleType(loc, parseTypeName)
+    val listType = applied1(loc, new AST.ReferenceType("List", false), recordDescriptor(declaration))
+    val arrayListType = applied1(loc, new AST.ReferenceType("ArrayList", false), recordDescriptor(declaration))
+    val objectsType = applied1(loc, new AST.ReferenceType("List", false), new AST.ReferenceType("Object", false))
+
+    val accDecl = finalLocal(loc, "__acc", listType, syntheticCast(loc, new AST.NewObject(loc, arrayListType, NO_EXPRS), listType))
+    val asArrayCall = staticCall(loc, jsonType, "asArray", exprs1(staticCall(loc, parseType, "parseOrNull", exprs1(id(loc, "__s")))))
+    val arrDecl = finalLocal(loc, "__arr", objectsType, asArrayCall)
+
+    val rDecl = finalLocal(loc, "__r", nullableRecordType, staticCall(loc, recordRef, "fromMap", exprs1(id(loc, "__elem"))))
+    val guardedAdd = new AST.IfExpression(loc,
+      new AST.NotEqual(loc, id(loc, "__r"), new AST.NullLiteral(loc)),
+      block1(loc, call(loc, id(loc, "__acc"), "add", exprs1(id(loc, "__r")))),
+      null)
+    val foreachBody = new ArrayList[AST.BlockElement]()
+    foreachBody.add(rDecl)
+    foreachBody.add(guardedAdd)
+    val loop = new AST.ForeachExpression(loc, plainArg(loc, "__elem", objectType), id(loc, "__arr"), block(loc, foreachBody))
+    val guardedForeach = new AST.IfExpression(loc,
+      new AST.NotEqual(loc, id(loc, "__arr"), new AST.NullLiteral(loc)),
+      block1(loc, loop),
+      null)
+    val body = new ArrayList[AST.BlockElement]()
+    body.add(accDecl)
+    body.add(arrDecl)
+    body.add(guardedForeach)
+    body.add(new AST.ReturnExpression(loc, id(loc, "__acc")))
+    return publicStatic(loc, methodName, args1(plainArg(loc, "__s", stringType)), listType, block(loc, body))
+  }
+
+  /**
+   * Decomposes a regex into an ordered list of segments for `format` synthesis: a string
+   * is a literal fragment (unescaped), null is a capture-group slot. Returns null,
+   * meaning "not invertible", when the pattern contains anything whose rendering is not
+   * unique: a character class or shorthand outside a group (`.`, `\d`, `[...]`), a
+   * quantifier or alternation outside a group, a non-capturing or lookaround group, a
+   * nested group, or a quantifier applied to a group.
+   */
+  static def formatSegments(pattern: String): List[String?]? {
+    val segs = new ArrayList[String?]()
+    val lit = new StringBuilder()
+    val literalEscapes = ".()[]{}+*?|^" + "$" + "\\/-"
+    var i = 0
+    val n = pattern.length()
+    while i < n {
+      val c = pattern.charAt(i)
+      if c == '\\' {
+        if i + 1 >= n { return null }
+        val nx = pattern.charAt(i + 1)
+        // \d \w \s ... are classes, with no unique rendering
+        if literalEscapes.indexOf(nx as Int) < 0 { return null }
+        lit.append(nx)
+        i += 2
+      } else if c == '(' {
+        // non-capturing / lookaround
+        if i + 1 < n && pattern.charAt(i + 1) == '?' { return null }
+        if lit.length() > 0 {
+          segs.add(lit.toString())
+          lit.setLength(0)
+        }
+        var j = i + 1
+        var closed = false
+        while j < n && !closed {
+          val g = pattern.charAt(j)
+          if g == '\\' {
+            j += 2
+          } else if g == '(' {
+            // a nested group breaks the flat slot model
+            return null
+          } else if g == ')' {
+            closed = true
+          } else {
+            j += 1
+          }
+        }
+        if !closed { return null }
+        segs.add(null)
+        i = j + 1
+        // a quantified group
+        if i < n && "*+?{".indexOf(pattern.charAt(i) as Int) >= 0 { return null }
+      } else if c == '^' || c == '$' {
+        // a zero-width anchor contributes no text
+        i += 1
+      } else if ".[]{}*+?|".indexOf(c as Int) >= 0 {
+        // a metacharacter outside a group
+        return null
+      } else {
+        lit.append(c)
+        i += 1
+      }
+    }
+    if lit.length() > 0 { segs.add(lit.toString()) }
+    return segs
+  }
+}

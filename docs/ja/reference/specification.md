@@ -941,7 +941,7 @@ TypeArgument   ::= '*' | '+' Type | '-' Type | Type
 ## 文法リファレンス
 
 文法の概略は `docs/grammar.txt` にあります。パーサーは
-`src/main/onion-late/onion/compiler/parser/OnionFastParser.on` です。
+`src/main/onion-late/onion/compiler/parser/` です。
 
 ## 次のステップ
 

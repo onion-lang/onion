@@ -1,0 +1,444 @@
+module onion.compiler.rewrite
+
+import {
+  java.util.ArrayList
+  java.util.HashMap
+  java.util.HashSet
+  onion.compiler.AST
+  onion.compiler.CompilerConfig
+}
+
+/** Declarations, blocks and expressions: finds what the other parts lower, at any depth. */
+abstract class BodyRewriting(config: CompilerConfig) extends TraitRewriting(config) {
+protected:
+  // See AST.CompilationUnit.needsBodyRewrite: the only body-level transforms are
+  // do-notation and trait method calls, and most units have neither.
+  var bodyRewriteNeeded: Boolean = true
+
+  def rewriteClassDeclaration(declaration: AST.ClassDeclaration): AST.ClassDeclaration {
+    val savedNames = typeParamsInScope
+    val savedDicts = dictScope
+    enterScope(typeParameterNames(declaration.typeParametersList()), null)
+    try {
+      val defaultSection: AST.AccessSection? = declaration.defaultSectionOrNull()
+      val newDefault: AST.AccessSection? = if defaultSection == null { null } else { rewriteAccessSection(defaultSection) }
+      return AST::withSections(declaration, newDefault as AST.AccessSection, rewriteAccessSections(declaration.sectionsList()))
+    } finally {
+      typeParamsInScope = savedNames
+      dictScope = savedDicts
+    }
+  }
+
+  def rewriteAccessSections(sections: List[AST.AccessSection]): List[AST.AccessSection] {
+    val result = new ArrayList[AST.AccessSection]()
+    foreach section in sections { result.add(rewriteAccessSection(section)) }
+    return result
+  }
+
+  def rewriteExpressions(items: List[AST.Expression]): List[AST.Expression] {
+    val result = new ArrayList[AST.Expression]()
+    foreach e in items { result.add(rewriteExpression(e)) }
+    return result
+  }
+
+  def rewriteEnumDeclaration(declaration: AST.EnumDeclaration): AST.EnumDeclaration {
+    val constants = new ArrayList[AST.EnumConstant]()
+    foreach c in declaration.constantsList() { constants.add(AST::withConstantArgs(c, rewriteExpressions(c.argsList()))) }
+    return AST::withEnumParts(declaration, rewriteDefaults(declaration.paramsList()), constants, rewriteAccessSections(declaration.sectionsList()))
+  }
+
+  def rewriteInterfaceDeclaration(declaration: AST.InterfaceDeclaration): AST.InterfaceDeclaration {
+    val methods = new ArrayList[AST.MethodDeclaration]()
+    foreach m in declaration.methodsList() { methods.add(rewriteMethodDeclaration(m)) }
+    return AST::withInterfaceMethods(declaration, methods)
+  }
+
+  def rewriteFunctionDeclaration(declaration: AST.FunctionDeclaration): AST.FunctionDeclaration {
+    val dicts = new HashMap[String, String]()
+    val dictParams = dictionaryParametersFor(declaration.location(), declaration.typeParametersList(), dicts)
+    val savedNames = typeParamsInScope
+    val savedDicts = dictScope
+    enterScope(typeParameterNames(declaration.typeParametersList()), dicts)
+    var newBlock: AST.BlockExpression? = null
+    try {
+      newBlock = rewriteBlockWithReturnHint(declaration.block(), declaration.returnType())
+    } finally {
+      typeParamsInScope = savedNames
+      dictScope = savedDicts
+    }
+    val args = new ArrayList[AST.Argument](rewriteDefaults(declaration.argsList()))
+    args.addAll(dictParams)
+    return AST::withFunctionParts(declaration, args, slot(newBlock))
+  }
+
+  /** A default argument is an expression like any other: `do[M]` in it needs desugaring too (#3050). */
+  def rewriteDefaults(args: List[AST.Argument]): List[AST.Argument] {
+    val result = new ArrayList[AST.Argument]()
+    foreach a in args {
+      val d = a.defaultValue()
+      if d == null {
+        result.add(a)
+      } else if d is AST.DoExpression {
+        val doExpr = d as AST.DoExpression
+        result.add(AST::withDefault(a, desugarDoExpression(doExpr, elementTypeHintFor(doExpr.monadType(), a.typeRef()))))
+      } else {
+        result.add(AST::withDefault(a, rewriteExpression(d)))
+      }
+    }
+    return result
+  }
+
+  /**
+   * Like `rewriteBlockOrNull`, but when the body is exactly `return do[M] {...}` (as
+   * an expression-bodied `def f(): M[E] = do[M] {...}` produces), the declared element
+   * type `E` is threaded into the do desugaring, so an under-determined bind (e.g.
+   * `Option::none()`) is pinned to `E` instead of defaulting to Object (#279).
+   */
+  def rewriteBlockWithReturnHint(body: AST.BlockExpression?, returnType: AST.TypeNode?): AST.BlockExpression? {
+    if body == null { return null }
+    val elements = body.elementsList()
+    if elements.size() == 1 && elements.get(0) is AST.ReturnExpression {
+      val ret = elements.get(0) as AST.ReturnExpression
+      if ret.result() is AST.DoExpression {
+        val doExpr = ret.result() as AST.DoExpression
+        val desugared = desugarDoExpression(doExpr, elementTypeHintFor(doExpr.monadType(), returnType))
+        val replaced = new ArrayList[AST.BlockElement]()
+        replaced.add(new AST.ReturnExpression(ret.location(), desugared))
+        return new AST.BlockExpression(body.location(), replaced, body.assignedNamesSet())
+      }
+    }
+    return rewriteBlockOrNull(body)
+  }
+
+  def rewriteGlobalVariableDeclaration(declaration: AST.GlobalVariableDeclaration): AST.GlobalVariableDeclaration =
+    new AST.GlobalVariableDeclaration(declaration.location(), declaration.modifiers(), declaration.name(), declaration.typeRef(),
+      rewriteNullable(declaration.init()))
+
+  def rewriteAccessSection(section: AST.AccessSection): AST.AccessSection {
+    val members = new ArrayList[AST.MemberDeclaration]()
+    foreach member in section.membersList() { members.add(rewriteMemberDeclaration(member)) }
+    return new AST.AccessSection(section.location(), section.modifiers(), members)
+  }
+
+  def rewriteMemberDeclaration(member: AST.MemberDeclaration): AST.MemberDeclaration {
+    if member is AST.MethodDeclaration { return rewriteMethodDeclaration(member as AST.MethodDeclaration) }
+    if member is AST.FieldDeclaration { return rewriteFieldDeclaration(member as AST.FieldDeclaration) }
+    if member is AST.DelegatedFieldDeclaration { return rewriteDelegatedFieldDeclaration(member as AST.DelegatedFieldDeclaration) }
+    return rewriteConstructorDeclaration(member as AST.ConstructorDeclaration)
+  }
+
+  def rewriteMethodDeclaration(method: AST.MethodDeclaration): AST.MethodDeclaration {
+    val dicts = new HashMap[String, String]()
+    val dictParams = dictionaryParametersFor(method.location(), method.typeParametersList(), dicts)
+    var newBlock: AST.BlockExpression? = null
+    if method.block() != null {
+      val savedNames = typeParamsInScope
+      val savedDicts = dictScope
+      enterScope(typeParameterNames(method.typeParametersList()), dicts)
+      try {
+        newBlock = rewriteBlockWithReturnHint(method.block(), method.returnType())
+      } finally {
+        typeParamsInScope = savedNames
+        dictScope = savedDicts
+      }
+    }
+    val args = new ArrayList[AST.Argument](rewriteDefaults(method.argsList()))
+    args.addAll(dictParams)
+    return AST::withMethodParts(method, args, slot(newBlock))
+  }
+
+  def rewriteFieldDeclaration(field: AST.FieldDeclaration): AST.FieldDeclaration =
+    new AST.FieldDeclaration(field.location(), field.modifiers(), field.name(), field.typeRef(), rewriteNullable(field.init()))
+
+  // The initializer is optional (`forward val n: List;`)
+  def rewriteDelegatedFieldDeclaration(field: AST.DelegatedFieldDeclaration): AST.DelegatedFieldDeclaration =
+    new AST.DelegatedFieldDeclaration(field.location(), field.modifiers(), field.name(), field.typeRef(), rewriteNullable(field.init()))
+
+  def rewriteConstructorDeclaration(constructor: AST.ConstructorDeclaration): AST.ConstructorDeclaration {
+    val superInits = rewriteExpressions(constructor.superInitsList())
+    val newBlock = rewriteBlockOrNull(constructor.block())
+    return new AST.ConstructorDeclaration(constructor.location(), constructor.modifiers(), rewriteDefaults(constructor.argsList()),
+      superInits, slot(newBlock), constructor.selfDelegation(), constructor.primary(), constructor.primaryAssignments(), constructor.throwsTypesList())
+  }
+
+  def rewriteBlockExpression(body: AST.BlockExpression): AST.BlockExpression = slot(rewriteBlockOrNull(body))
+
+  def rewriteBlockOrNull(body: AST.BlockExpression?): AST.BlockExpression? {
+    if !bodyRewriteNeeded { return body }
+    if body == null { return null }
+    val elements = new ArrayList[AST.BlockElement]()
+    foreach element in body.elementsList() { elements.add(rewriteBlockElement(element)) }
+    return new AST.BlockExpression(body.location(), elements, body.assignedNamesSet())
+  }
+
+  /** `rewriteBlockOrNull` for a slot of the AST, which holds null for "absent". */
+  def rewriteBody(body: AST.BlockExpression?): AST.BlockExpression = slot(rewriteBlockOrNull(body))
+
+  /** `rewriteExpression`, or null for a null expression. */
+  def rewriteNullable(e: AST.Expression?): AST.Expression {
+    val rewritten: AST.Expression? = if e == null { null } else { rewriteExpression(e) }
+    return slot(rewritten)
+  }
+
+  def rewriteBlockElement(element: AST.BlockElement): AST.BlockElement {
+    if !bodyRewriteNeeded { return element }
+    if element is AST.LocalVariableDeclaration {
+      val d = element as AST.LocalVariableDeclaration
+      val init = d.init()
+      // `val r: M[E] = do[M] { ... }`: thread the declared element type E into the do
+      // desugaring, so a throw-only bind (whose body infers to bottom and would otherwise
+      // default to Object) can be pinned (#284).
+      val rewrittenInit = if init is AST.DoExpression {
+        desugarDoExpression(init as AST.DoExpression, elementTypeHintFor((init as AST.DoExpression).monadType(), d.typeRef()))
+      } else {
+        rewriteNullable(init)
+      }
+      return new AST.LocalVariableDeclaration(d.location(), d.modifiers(), d.name(), d.typeRef(), rewrittenInit)
+    }
+    if element is AST.DestructuringDeclaration {
+      val d = element as AST.DestructuringDeclaration
+      return new AST.DestructuringDeclaration(d.location(), d.modifiers(), d.namesList(), rewriteExpression(d.init()))
+    }
+    return rewriteExpression(element as AST.Expression)
+  }
+
+  def rewriteLocal(declaration: AST.LocalVariableDeclaration): AST.LocalVariableDeclaration =
+    rewriteBlockElement(declaration) as AST.LocalVariableDeclaration
+
+  def rewriteForInitializer(init: AST.ForInitializer): AST.ForInitializer {
+    if init is AST.ForInitDeclaration { return new AST.ForInitDeclaration(rewriteLocal((init as AST.ForInitDeclaration).declaration())) }
+    if init is AST.ForInitExpression { return new AST.ForInitExpression(rewriteExpression((init as AST.ForInitExpression).expression())) }
+    return init
+  }
+
+  /** The same binary expression over other operands, or null when `e` is not one. */
+  static def rebuiltBinary(e: AST.Expression, l: AST.Expression, r: AST.Expression): AST.Expression? {
+    val loc = e.location()
+    if e is AST.Addition { return new AST.Addition(loc, l, r) }
+    if e is AST.AdditionAssignment { return new AST.AdditionAssignment(loc, l, r) }
+    if e is AST.Assignment { return new AST.Assignment(loc, l, r) }
+    if e is AST.BitAnd { return new AST.BitAnd(loc, l, r) }
+    if e is AST.BitAndAssignment { return new AST.BitAndAssignment(loc, l, r) }
+    if e is AST.BitOr { return new AST.BitOr(loc, l, r) }
+    if e is AST.BitOrAssignment { return new AST.BitOrAssignment(loc, l, r) }
+    if e is AST.Division { return new AST.Division(loc, l, r) }
+    if e is AST.DivisionAssignment { return new AST.DivisionAssignment(loc, l, r) }
+    if e is AST.Elvis { return new AST.Elvis(loc, l, r) }
+    if e is AST.Equal { return new AST.Equal(loc, l, r) }
+    if e is AST.GreaterOrEqual { return new AST.GreaterOrEqual(loc, l, r) }
+    if e is AST.GreaterThan { return new AST.GreaterThan(loc, l, r) }
+    if e is AST.Indexing { return new AST.Indexing(loc, l, r) }
+    if e is AST.SafeIndexing { return new AST.SafeIndexing(loc, l, r) }
+    if e is AST.LessOrEqual { return new AST.LessOrEqual(loc, l, r) }
+    if e is AST.LeftShiftAssignment { return new AST.LeftShiftAssignment(loc, l, r) }
+    if e is AST.LessThan { return new AST.LessThan(loc, l, r) }
+    if e is AST.LogicalAnd { return new AST.LogicalAnd(loc, l, r) }
+    if e is AST.LogicalOr { return new AST.LogicalOr(loc, l, r) }
+    if e is AST.LogicalRightShift { return new AST.LogicalRightShift(loc, l, r) }
+    if e is AST.LogicalRightShiftAssignment { return new AST.LogicalRightShiftAssignment(loc, l, r) }
+    if e is AST.MathLeftShift { return new AST.MathLeftShift(loc, l, r) }
+    if e is AST.MathRightShift { return new AST.MathRightShift(loc, l, r) }
+    if e is AST.MathRightShiftAssignment { return new AST.MathRightShiftAssignment(loc, l, r) }
+    if e is AST.Modulo { return new AST.Modulo(loc, l, r) }
+    if e is AST.ModuloAssignment { return new AST.ModuloAssignment(loc, l, r) }
+    if e is AST.Multiplication { return new AST.Multiplication(loc, l, r) }
+    if e is AST.MultiplicationAssignment { return new AST.MultiplicationAssignment(loc, l, r) }
+    if e is AST.NotEqual { return new AST.NotEqual(loc, l, r) }
+    if e is AST.ReferenceEqual { return new AST.ReferenceEqual(loc, l, r) }
+    if e is AST.ReferenceNotEqual { return new AST.ReferenceNotEqual(loc, l, r) }
+    if e is AST.Subtraction { return new AST.Subtraction(loc, l, r) }
+    if e is AST.SubtractionAssignment { return new AST.SubtractionAssignment(loc, l, r) }
+    if e is AST.XOR { return new AST.XOR(loc, l, r) }
+    if e is AST.XorAssignment { return new AST.XorAssignment(loc, l, r) }
+    return null
+  }
+
+  /** The same unary expression over another operand, or null when `e` is not one. */
+  static def rebuiltUnary(e: AST.Expression, term: AST.Expression): AST.Expression? {
+    val loc = e.location()
+    if e is AST.NotNullAssertion { return new AST.NotNullAssertion(loc, term) }
+    if e is AST.BitNot { return new AST.BitNot(loc, term) }
+    if e is AST.Negate { return new AST.Negate(loc, term) }
+    if e is AST.Not { return new AST.Not(loc, term) }
+    if e is AST.Posit { return new AST.Posit(loc, term) }
+    if e is AST.PostDecrement { return new AST.PostDecrement(loc, term) }
+    if e is AST.PostIncrement { return new AST.PostIncrement(loc, term) }
+    return null
+  }
+
+  static def isLiteral(e: AST.Expression): Boolean =
+    e is AST.BooleanLiteral || e is AST.ByteLiteral || e is AST.CharacterLiteral || e is AST.DoubleLiteral ||
+      e is AST.FloatLiteral || e is AST.IntegerLiteral || e is AST.LongLiteral || e is AST.ShortLiteral ||
+      e is AST.StringLiteral || e is AST.NullLiteral
+
+  /** A syntax's template does not see the type parameters or trait instances around its use. */
+  def rewriteTemplate(template: AST.Expression?): AST.Expression? {
+    if template == null { return null }
+    val names = typeParamsInScope
+    val dicts = dictScope
+    typeParamsInScope = new HashSet[String]()
+    dictScope = new HashMap[String, String]()
+    try { return rewriteExpression(template) }
+    finally {
+      typeParamsInScope = names
+      dictScope = dicts
+    }
+  }
+
+  def rewriteExpression(expr: AST.Expression): AST.Expression {
+    if !bodyRewriteNeeded { return expr }
+    if expr is AST.SyntaxUse {
+      val use = expr as AST.SyntaxUse
+      use.arguments = rewriteExpressions(use.arguments)
+      if use.block != null { use.block = rewriteBody(use.block as AST.BlockExpression) }
+      use.template = rewriteTemplate(use.template)
+      return use
+    }
+    // Do notation desugaring, the main transformation
+    if expr is AST.DoExpression { return desugarDoExpression(expr as AST.DoExpression, null) }
+    if expr is AST.YieldStatement {
+      val y = expr as AST.YieldStatement
+      return new AST.YieldStatement(y.location(), rewriteExpression(y.expr()))
+    }
+    if expr is AST.BlockExpression { return rewriteBody(expr as AST.BlockExpression) }
+    if expr is AST.BreakExpression || expr is AST.ContinueExpression { return expr }
+    if expr is AST.ForeachExpression {
+      val f = expr as AST.ForeachExpression
+      return new AST.ForeachExpression(f.location(), f.arg(), rewriteExpression(f.collection()), rewriteBody(f.statement()))
+    }
+    if expr is AST.ForExpression {
+      val f = expr as AST.ForExpression
+      return new AST.ForExpression(f.location(), rewriteForInitializer(f.init()), rewriteNullable(f.condition()),
+        rewriteNullable(f.update()), rewriteBody(f.block()))
+    }
+    if expr is AST.IfExpression {
+      val i = expr as AST.IfExpression
+      return new AST.IfExpression(i.location(), rewriteExpression(i.condition()), rewriteBody(i.thenBlock()), rewriteBody(i.elseBlock()))
+    }
+    if expr is AST.ReturnExpression {
+      val r = expr as AST.ReturnExpression
+      return new AST.ReturnExpression(r.location(), rewriteNullable(r.result()))
+    }
+    if expr is AST.MatchExpression {
+      val s = expr as AST.MatchExpression
+      val cases = new ArrayList[AST.Pair[java.util.List[AST.Pattern], AST.BlockExpression]]()
+      foreach c in s.casesList() { cases.add(AST::pair(c.first(), rewriteBody(c.second()))) }
+      return new AST.MatchExpression(s.location(), rewriteExpression(s.condition()), cases, rewriteBody(s.elseBlock()))
+    }
+    if expr is AST.SynchronizedExpression {
+      val s = expr as AST.SynchronizedExpression
+      return new AST.SynchronizedExpression(s.location(), rewriteExpression(s.condition()), rewriteBody(s.block()))
+    }
+    if expr is AST.ThrowExpression {
+      val t = expr as AST.ThrowExpression
+      return new AST.ThrowExpression(t.location(), rewriteExpression(t.target()))
+    }
+    if expr is AST.TryExpression {
+      val t = expr as AST.TryExpression
+      val resources = new ArrayList[AST.LocalVariableDeclaration]()
+      foreach r in t.resourcesList() { resources.add(rewriteLocal(r)) }
+      val clauses = new ArrayList[AST.Pair[AST.Argument, AST.BlockExpression]]()
+      foreach c in t.recClausesList() { clauses.add(AST::pair(c.first(), rewriteBody(c.second()))) }
+      return new AST.TryExpression(t.location(), resources, rewriteBody(t.tryBlock()), clauses, rewriteBody(t.finBlock()))
+    }
+    if expr is AST.WhileExpression {
+      val w = expr as AST.WhileExpression
+      return new AST.WhileExpression(w.location(), rewriteExpression(w.condition()), rewriteBody(w.block()))
+    }
+    if expr is AST.DoWhileExpression {
+      val w = expr as AST.DoWhileExpression
+      return new AST.DoWhileExpression(w.location(), rewriteBody(w.block()), rewriteExpression(w.condition()))
+    }
+    if expr is AST.LabeledLoop {
+      val l = expr as AST.LabeledLoop
+      return new AST.LabeledLoop(l.location(), l.name(), rewriteExpression(l.loop()))
+    }
+    if expr is AST.BinaryExpression {
+      val b = expr as AST.BinaryExpression
+      val rebuilt = rebuiltBinary(expr, rewriteExpression(b.lhs()), rewriteExpression(b.rhs()))
+      if rebuilt != null { return rebuilt }
+    }
+    if expr is AST.UnaryExpression {
+      val rebuilt = rebuiltUnary(expr, rewriteExpression((expr as AST.UnaryExpression).term()))
+      if rebuilt != null { return rebuilt }
+    }
+    if isLiteral(expr) { return expr }
+    if expr is AST.Cast {
+      val c = expr as AST.Cast
+      return new AST.Cast(c.location(), rewriteExpression(c.src()), c.to(), c.synthetic())
+    }
+    if expr is AST.ClosureExpression {
+      val c = expr as AST.ClosureExpression
+      return new AST.ClosureExpression(c.location(), c.typeRef(), c.mname(), c.argsList(), c.returns(), rewriteBody(c.body()))
+    }
+    if expr is AST.CurrentInstance || expr is AST.Id { return expr }
+    if expr is AST.IsInstance {
+      val i = expr as AST.IsInstance
+      return new AST.IsInstance(i.location(), rewriteExpression(i.target()), i.typeRef())
+    }
+    if expr is AST.ListLiteral {
+      val l = expr as AST.ListLiteral
+      return new AST.ListLiteral(l.location(), rewriteExpressions(l.elementsList()))
+    }
+    if expr is AST.MapLiteral {
+      val m = expr as AST.MapLiteral
+      val entries = new ArrayList[AST.Pair[AST.Expression, AST.Expression]]()
+      foreach entry in m.entriesList() { entries.add(AST::pair(rewriteExpression(entry.first()), rewriteExpression(entry.second()))) }
+      return new AST.MapLiteral(m.location(), entries)
+    }
+    if expr is AST.MemberSelection {
+      val m = expr as AST.MemberSelection
+      return new AST.MemberSelection(m.location(), rewriteNullable(m.target()), m.name())
+    }
+    if expr is AST.MethodCall {
+      val m = expr as AST.MethodCall
+      return new AST.MethodCall(m.location(), rewriteNullable(m.target()), m.name(), rewriteExpressions(m.argsList()), m.typeArgsList())
+    }
+    // Safe call (null-safe)
+    if expr is AST.SafeMemberSelection {
+      val m = expr as AST.SafeMemberSelection
+      return new AST.SafeMemberSelection(m.location(), rewriteExpression(m.target()), m.name())
+    }
+    if expr is AST.SafeMethodCall {
+      val m = expr as AST.SafeMethodCall
+      return new AST.SafeMethodCall(m.location(), rewriteExpression(m.target()), m.name(), rewriteExpressions(m.argsList()), m.typeArgsList())
+    }
+    if expr is AST.NewArray {
+      val n = expr as AST.NewArray
+      return new AST.NewArray(n.location(), n.typeRef(), rewriteExpressions(n.argsList()))
+    }
+    if expr is AST.NewArrayWithValues {
+      val n = expr as AST.NewArrayWithValues
+      return new AST.NewArrayWithValues(n.location(), n.typeRef(), rewriteExpressions(n.valuesList()))
+    }
+    if expr is AST.NewObject {
+      val n = expr as AST.NewObject
+      return new AST.NewObject(n.location(), n.typeRef(), rewriteExpressions(n.argsList()))
+    }
+    if expr is AST.UnqualifiedFieldReference { return expr }
+    if expr is AST.UnqualifiedMethodCall {
+      val m = expr as AST.UnqualifiedMethodCall
+      return new AST.UnqualifiedMethodCall(m.location(), m.name(), rewriteExpressions(m.argsList()), m.typeArgsList())
+    }
+    if expr is AST.NamedArgument {
+      val n = expr as AST.NamedArgument
+      return new AST.NamedArgument(n.location(), n.name(), rewriteExpression(n.value()))
+    }
+    if expr is AST.StaticMemberSelection { return expr }
+    if expr is AST.ClassLiteral { return expr }
+    if expr is AST.StaticMethodCall {
+      val m = expr as AST.StaticMethodCall
+      return new AST.StaticMethodCall(m.location(), m.typeRef(), m.name(), rewriteExpressions(m.argsList()), m.typeArgsList())
+    }
+    if expr is AST.TraitMethodCall { return lowerTraitMethodCall(expr as AST.TraitMethodCall) }
+    if expr is AST.StringInterpolation {
+      val s = expr as AST.StringInterpolation
+      return new AST.StringInterpolation(s.location(), s.partsList(), rewriteExpressions(s.expressionsList()))
+    }
+    if expr is AST.SuperMethodCall {
+      val m = expr as AST.SuperMethodCall
+      return new AST.SuperMethodCall(m.location(), m.name(), rewriteExpressions(m.argsList()), m.typeArgsList())
+    }
+    throw new IllegalStateException("an expression the rewriting phase does not know: " + expr.getClass().getName())
+  }
+}

@@ -1,0 +1,402 @@
+module onion.compiler.parser
+
+import {
+  java.util.ArrayList
+  java.util.Collections
+  java.util.LinkedHashSet
+  java.util.List as JList
+  onion.compiler.AST
+  onion.compiler.Location
+  onion.compiler.parser.TokenKinds as K
+}
+
+/** Number and string literals, with the expressions interpolated in a string. */
+abstract class LiteralParser(text: String, lineBase: Int, colBase: Int) extends TypeParser(text, lineBase, colBase) {
+protected:
+  static val NO_TYPES: JList[AST.TypeNode] = Collections::emptyList[AST.TypeNode]()
+
+  /** `needsBodyRewrite` of the unit: set when a do-expression or trait method call is parsed. */
+  var needsBodyRewrite: Boolean = false
+
+  // The `-` whose operand is being parsed, and the literal `2147483648`/`9223372036854775808L`
+  // that is only valid as that operand (see integerLiteral).
+  var unaryMinus: Token? = null
+  var minMagnitudeMinus: Token? = null
+  var minMagnitudeToken: Token? = null
+  var minMagnitudeLiteral: AST.Expression? = null
+
+  static def unescapeChar(c: Char): Char {
+    c match {
+      case 'n' => return '\n'
+      case 't' => return '\t'
+      case 'b' => return '\b'
+      case 'r' => return '\r'
+      case 'f' => return '\f'
+      case _ => return c // \\ \' \" \# and anything else map to themselves
+    }
+  }
+
+  static def unescape(s: String): String {
+    val b = new StringBuilder(s.length())
+    var i: Int = 0
+    val len = s.length()
+    while i < len {
+      val c = s.charAt(i)
+      if c != '\\' {
+        b.append(c)
+      } else {
+        i += 1
+        if i >= len { throw THE_FAIL }
+        val e = s.charAt(i)
+        if e >= '0' && e <= '7' {
+          // Octal escape, as in Java: \0..\377 (up to three digits when the first is 0-3).
+          var v: Int = e - '0'
+          val max = if e <= '3' { 2 } else { 1 }
+          var n: Int = 0
+          while n < max && i + 1 < len && s.charAt(i + 1) >= '0' && s.charAt(i + 1) <= '7' {
+            i += 1
+            v = v * 8 + (s.charAt(i) - '0')
+            n += 1
+          }
+          b.append(v as Char)
+        } else {
+          b.append(unescapeChar(e))
+        }
+      }
+      i += 1
+    }
+    return b.toString()
+  }
+
+  /**
+   * A multi-line string literal's value normalizes CRLF/CR to LF, like a Java text block,
+   * so the value does not depend on whether the source file was written with Windows or
+   * Unix line endings.
+   */
+  static def normalizeMultiLineEol(s: String): String =
+    if s.indexOf("\r") < 0 { s } else { s.replace("\r\n", "\n").replace("\r", "\n") }
+
+  static def findInterpStart(str: String, from: Int): Int {
+    var pos: Int = from
+    while true {
+      val idx = str.indexOf("\#{", pos)
+      if idx == -1 { return -1 }
+      var slashes: Int = 0
+      var k: Int = idx - 1
+      while k >= 0 && str.charAt(k) == '\\' { slashes += 1; k -= 1 }
+      if slashes % 2 == 0 { return idx }
+      pos = idx + 1
+    }
+    return -1
+  }
+
+  /** The (line, column) in the enclosing file at which an interpolated expression starts. */
+  static def interpolationOrigin(str: String, exprStartInStr: Int, loc: Location, quoteLen: Int): Location {
+    var nlCount: Int = 0
+    var lastNl: Int = -1
+    var i: Int = 0
+    while i < exprStartInStr {
+      if str.charAt(i) == '\n' { nlCount += 1; lastNl = i }
+      i += 1
+    }
+    if nlCount == 0 { return new Location(loc.line(), loc.column() + quoteLen + exprStartInStr) }
+    return new Location(loc.line() + nlCount, exprStartInStr - lastNl)
+  }
+
+  static def parseIntLiteral(content: String): Int {
+    try {
+      val hex = content.length() > 2 && content.charAt(0) == '0' && (content.charAt(1) == 'x' || content.charAt(1) == 'X')
+      val bin = content.length() > 2 && content.charAt(0) == '0' && (content.charAt(1) == 'b' || content.charAt(1) == 'B')
+      val lv: Long =
+        if hex { JLong::parseLong(content.substring(2), 16) }
+        else if bin { JLong::parseLong(content.substring(2), 2) }
+        else { JLong::parseLong(content) }
+      if hex || bin {
+        if lv < 0L || lv > 4294967295L { throw THE_FAIL }
+      } else if lv < -2147483648L || lv > 2147483648L {
+        throw THE_FAIL
+      }
+      return lv as Int
+    } catch e: NumberFormatException {
+      throw THE_FAIL
+    }
+  }
+
+  static def parseLongLiteral(content: String): Long {
+    try {
+      val hex = content.matches("0[xX].*")
+      val bin = content.matches("0[bB].*")
+      val bi: java.math.BigInteger =
+        if hex { new java.math.BigInteger(content.substring(2), 16) }
+        else if bin { new java.math.BigInteger(content.substring(2), 2) }
+        else { new java.math.BigInteger(content) }
+      if hex || bin {
+        if bi.signum() < 0 || bi.bitLength() > 64 { throw THE_FAIL }
+      } else {
+        val min = java.math.BigInteger::valueOf(JLong::MIN_VALUE)
+        val maxPlus1 = java.math.BigInteger::valueOf(JLong::MAX_VALUE).add(java.math.BigInteger::ONE)
+        if bi.compareTo(min) < 0 || bi.compareTo(maxPlus1) > 0 { throw THE_FAIL }
+      }
+      return bi.longValue()
+    } catch e: NumberFormatException {
+      throw THE_FAIL
+    }
+  }
+
+  static def one(e: AST.Expression): JList[AST.Expression] = Collections::singletonList(e)
+
+  static def rangeMarker(image: String): String {
+    if image.endsWith("L") { return OnionParser::LongLiteralOutOfRangeMarker() }
+    if isByteSuffix(image) { return OnionParser::ByteLiteralOutOfRangeMarker() }
+    if image.endsWith("S") { return OnionParser::ShortLiteralOutOfRangeMarker() }
+    return OnionParser::IntLiteralOutOfRangeMarker()
+  }
+
+  /** The magnitude is only valid as the whole operand of the `-` before it. Postfix `as`,
+   *  `.m()` and `*`/`/`/`%` bind tighter than prefix `-`, so `-2147483648 as Long` would
+   *  negate a cast of the already-wrapped minimum value (#2296). */
+  def requireBareMinMagnitude(minus: Token, operand: AST.Expression): AST.Expression {
+    val t = minMagnitudeToken
+    if minMagnitudeMinus === minus && operand !== minMagnitudeLiteral && t != null {
+      val at = p(t)
+      adoptFailure(new Location(at.line(), at.column()), rangeMarker(t.image), new LinkedHashSet[JInteger]())
+      throw fail()
+    }
+    return operand
+  }
+
+  /** `B` ends a Byte literal, except in hex, where it is the digit `B`: `0xAB` is 171 (#2324). */
+  static def isByteSuffix(s: String): Boolean = s.endsWith("B") && !isHex(s)
+
+  static def isHex(s: String): Boolean = s.length() > 2 && s.charAt(0) == '0' && (s.charAt(1) == 'x' || s.charAt(1) == 'X')
+
+  def rememberMinMagnitude(t: Token, lit: AST.Expression): void {
+    minMagnitudeMinus = unaryMinus
+    minMagnitudeToken = t
+    minMagnitudeLiteral = lit
+  }
+
+  def integerValue(t: Token, s: String, negated: Boolean): AST.Expression {
+    if isByteSuffix(s) || s.endsWith("S") {
+      // Signed range for decimal, bit pattern for
+      // binary/hex, and the minimum's magnitude only as the bare operand of a `-` (#2316).
+      val isByte = isByteSuffix(s)
+      val max = if isByte { 127 } else { 32767 }
+      val iv = parseIntLiteral(s.substring(0, s.length() - 1))
+      val radix = s.startsWith("0x") || s.startsWith("0X") || s.startsWith("0b")
+      val minMagnitude = !radix && iv == max + 1
+      val limit = if radix { 2 * max + 1 } else { max + 1 }
+      if iv < 0 || iv > limit || (minMagnitude && !negated) { throw THE_FAIL }
+      val lit: AST.Expression = if isByte { new AST.ByteLiteral(p(t), iv as Byte) } else { new AST.ShortLiteral(p(t), iv as Short) }
+      if minMagnitude { rememberMinMagnitude(t, lit) }
+      return lit
+    }
+    if s.endsWith("L") {
+      val lv = parseLongLiteral(s.substring(0, s.length() - 1))
+      if lv == JLong::MIN_VALUE && !s.startsWith("0") && !negated { throw THE_FAIL }
+      val lit: AST.Expression = new AST.LongLiteral(p(t), lv)
+      if lv == JLong::MIN_VALUE && !s.startsWith("0") { rememberMinMagnitude(t, lit) }
+      return lit
+    }
+    val iv = parseIntLiteral(s)
+    if iv == JInteger::MIN_VALUE && !s.startsWith("0") && !negated { throw THE_FAIL }
+    val lit: AST.Expression = new AST.IntegerLiteral(p(t), iv, isHex(s) && s.endsWith("B"))
+    if iv == JInteger::MIN_VALUE && !s.startsWith("0") { rememberMinMagnitude(t, lit) }
+    return lit
+  }
+
+  def integerLiteral(): AST.Expression {
+    val prev = last
+    val t = expect(K::INTEGER)
+    val negated = unaryMinus != null && prev === unaryMinus
+    val s = t.image.replace("_", "")
+    try {
+      return integerValue(t, s, negated)
+    } catch e: OnionParser.Fail {
+      // The value didn't fit -- not a wrong token, so give the range check's own
+      // diagnostic (naming the type and the fix) instead of the deepest-reach
+      // heuristic, which would otherwise blame whatever token follows the literal.
+      val marker =
+        if isByteSuffix(s) { OnionParser::ByteLiteralOutOfRangeMarker() }
+        else if s.endsWith("S") { OnionParser::ShortLiteralOutOfRangeMarker() }
+        else if s.endsWith("L") { OnionParser::LongLiteralOutOfRangeMarker() }
+        else { OnionParser::IntLiteralOutOfRangeMarker() }
+      val at = p(t)
+      adoptFailure(new Location(at.line(), at.column()), marker, new LinkedHashSet[JInteger]())
+      throw fail()
+    }
+  }
+
+  def floatLiteral(): AST.Expression {
+    val t = expect(K::FLOAT)
+    val s = t.image.replace("_", "")
+    try {
+      if s.endsWith("F") || s.endsWith("f") { return new AST.FloatLiteral(p(t), JFloat::parseFloat(s.substring(0, s.length() - 1))) }
+      if s.endsWith("D") || s.endsWith("d") { return new AST.DoubleLiteral(p(t), JDouble::parseDouble(s.substring(0, s.length() - 1))) }
+      return new AST.DoubleLiteral(p(t), JDouble::parseDouble(s))
+    } catch e: NumberFormatException {
+      throw fail()
+    }
+  }
+
+  def schemeCall(t: Token, prefixLen: Int): AST.Expression {
+    val name = t.image.substring(0, prefixLen)
+    val raw = t.image.substring(prefixLen + 1, t.image.length() - 1)
+    return new AST.UnqualifiedMethodCall(p(t), name, one(new AST.StringLiteral(p(t), raw)), NO_TYPES)
+  }
+
+  def stringLiteral(): AST.Expression {
+    val t = next()
+    val str = t.image
+    if t.kind == K::STRING {
+      if str.contains("\#{") && findInterpStart(str.substring(1, str.length() - 1), 0) != -1 { return interpolated(p(t), str, 1) }
+      return new AST.StringLiteral(p(t), unescape(str.substring(1, str.length() - 1)))
+    }
+    if str.contains("\#{") { return interpolated(p(t), str, 3) }
+    return new AST.StringLiteral(p(t), normalizeMultiLineEol(str.substring(3, str.length() - 3)))
+  }
+
+  /** An ASCII identifier that is not a keyword: what the lexer would turn into a single ID token. */
+  static def isPlainIdentifier(text: String): Boolean {
+    val n = text.length()
+    if n == 0 || n >= 32 { return false }
+    val c0 = text.charAt(0)
+    if !((c0 >= 'a' && c0 <= 'z') || (c0 >= 'A' && c0 <= 'Z') || c0 == '_') { return false }
+    var i: Int = 1
+    while i < n {
+      val ch = text.charAt(i)
+      if !((ch >= 'a' && ch <= 'z') || (ch >= 'A' && ch <= 'Z') || (ch >= '0' && ch <= '9') || ch == '_') { return false }
+      i += 1
+    }
+    return OnionScanner::keywordKind(text.toCharArray(), 0, n) == -1
+  }
+
+  /** Reports `marker` at the `#` of the interpolation that starts at `interpStart`. */
+  def failInterpolation(str: String, interpStart: Int, loc: Location, quoteLen: Int, marker: String): OnionParser.Fail {
+    adoptFailure(interpolationOrigin(str, interpStart, loc, quoteLen), marker, new LinkedHashSet[JInteger]())
+    return fail()
+  }
+
+  /** The expression of one `#{...}`, parsed as a term at its position in the enclosing file. */
+  def interpolatedTerm(exprStr: String, origin: Location): AST.Expression {
+    val sub = new OnionFastParser(exprStr, origin.line() - 1, origin.column() - 1)
+    sub.syntaxImported = syntaxImported
+    sub.syntaxWords = syntaxWords
+    sub.pinned = pinned
+    var parsed: AST.Expression? = null
+    try {
+      val t = sub.term()
+      parsed = Interpolation::withWidth(t, sub.requireEnd())
+    } catch e: Exception {
+      parsed = null
+    }
+    if parsed == null {
+      if sub.hasFailure() { adoptFailure(sub.failureLocation(), sub.furthestFoundImage, sub.expectedKinds) }
+      throw fail()
+    }
+    needsBodyRewrite = needsBodyRewrite || sub.needsBodyRewrite
+    return slot(parsed)
+  }
+
+  /** A string literal with `#{...}` parts, single-line or multi-line. */
+  def interpolated(loc: Location, whole: String, quoteLen: Int): AST.Expression {
+    val single = quoteLen == 1
+    val inner = whole.substring(quoteLen, whole.length() - quoteLen)
+    // A single-quoted STRING can never contain a raw '\n'/'\r' (the lexer's stringEnd stops
+    // there), so normalization only applies to a multi-line string's content.
+    val str = if single { inner } else { normalizeMultiLineEol(inner) }
+    val parts = new ArrayList[String]()
+    val expressions = new ArrayList[AST.Expression]()
+    var start: Int = 0
+    var pos: Int = 0
+    var going: Boolean = true
+    while going && pos < str.length() {
+      val interpStart = if single { findInterpStart(str, pos) } else { str.indexOf("\#{", pos) }
+      if interpStart == -1 {
+        parts.add(if single { unescape(str.substring(start)) } else { str.substring(start) })
+        going = false
+      } else {
+        parts.add(if single { unescape(str.substring(start, interpStart)) } else { str.substring(start, interpStart) })
+        var braceCount: Int = 1
+        var maxBraceCount: Int = 1
+        var interpEnd: Int = interpStart + 2
+        while interpEnd < str.length() && braceCount > 0 {
+          val ch = str.charAt(interpEnd)
+          if ch == '"' {
+            interpEnd += 1
+            while interpEnd < str.length() && str.charAt(interpEnd) != '"' {
+              if str.charAt(interpEnd) == '\\' { interpEnd += 1 }
+              interpEnd += 1
+            }
+          } else if ch == '{' {
+            braceCount += 1
+            if braceCount > maxBraceCount { maxBraceCount = braceCount }
+          } else if ch == '}' {
+            braceCount -= 1
+          }
+          interpEnd += 1
+        }
+        if braceCount > 0 {
+          // Anchor the diagnostic at the '#' of the unclosed '#{', not wherever
+          // parsing eventually resynchronizes (issue #1953).
+          throw failInterpolation(str, interpStart, loc, quoteLen, OnionParser::UnclosedInterpolationMarker())
+        }
+        // The body IS balanced, but nests deeper than the language allows
+        // (`OnionLexer.MaxInterpBraceDepth`): report the limit (issue #1966).
+        if maxBraceCount - 1 > OnionParser::MaxInterpBraceDepth() {
+          throw failInterpolation(str, interpStart, loc, quoteLen, OnionParser::TooDeepInterpolationMarker())
+        }
+        val exprStr = str.substring(interpStart + 2, interpEnd - 1)
+        if exprStr.isBlank() {
+          val marker = if single { OnionParser::EmptyInterpolationMarker() } else { OnionParser::EmptyMultiLineInterpolationMarker() }
+          throw failInterpolation(str, interpStart, loc, quoteLen, marker)
+        }
+        val origin = interpolationOrigin(str, interpStart + 2, loc, quoteLen)
+        // `#{name}` is most interpolations; a plain identifier needs no sub-parser (and its
+        // lexer). Anything else is parsed as a term at its position in the enclosing file.
+        if isPlainIdentifier(exprStr) {
+          expressions.add(new AST.Id(new Location(origin.line(), origin.column(), origin.line(), origin.column() + exprStr.length() - 1), exprStr))
+        } else {
+          expressions.add(interpolatedTerm(exprStr, origin))
+        }
+        start = interpEnd
+        pos = interpEnd
+      }
+    }
+    if parts.size() == expressions.size() { parts.add("") }
+    return new AST.StringInterpolation(loc, parts, expressions)
+  }
+
+  /** `#{x,3000000000}`, `#{x,8L}` and `#{x,0x8}`: a width is a plain decimal Int. */
+  def badWidth(t: Token): OnionParser.Fail {
+    val at = p(t)
+    adoptFailure(new Location(at.line(), at.column()), OnionParser::InterpolationWidthMarker(), new LinkedHashSet[JInteger]())
+    return fail()
+  }
+
+  /** What may follow an interpolation's term: nothing, or `,width` (`#{x,8}` pads right-aligned to 8,
+   *  `#{x,-8}` left-aligned; #3207). Anything else (`#{ 1 2 }`, `#{ (1)(2) }`) is a syntax error,
+   *  never silently dropped (#3166). Returns the width, or 0 for none. */
+  def requireEnd(): Int {
+    var width: Int = 0
+    if kind(1) == K::COMMA {
+      next()
+      val neg = kind(1) == K::MINUS
+      if neg { next() }
+      if kind(1) != K::INTEGER {
+        recordExpected(K::INTEGER)
+        throw fail()
+      }
+      val given: JInteger? = Interpolation::interpolationWidth(image(1), neg)
+      if given == null { throw badWidth(peek(1)) }
+      width = given!!.intValue()
+      next()
+    }
+    val k = kind(1)
+    if k != K::EOF && k != K::EOL {
+      recordExpected(K::EOF)
+      throw fail()
+    }
+    return width
+  }
+}

@@ -1,5 +1,5 @@
 The following is an informal EBNF-style sketch of Onion’s current grammar.
-The parser, `src/main/onion-late/onion/compiler/parser/OnionFastParser.on`, is the authority.
+The parser, in `src/main/onion-late/onion/compiler/parser/`, is the authority.
 Control-flow forms are expressions and can appear wherever a term is expected.
 
 block_comment        ::= '/*' ... '*/'

@@ -1,4 +1,5 @@
 import {
+  java.nio.file.Files
   java.util.TreeSet
   java.util.regex.Pattern
   onion.compiler.parser.TokenKinds
@@ -32,8 +33,9 @@ public:
     hard.add("void")
     hard.add("Unit")
     // The parser compares an identifier's image with each soft keyword.
-    val parser = read("src/main/onion-late/onion/compiler/parser/OnionFastParser.on")
-    val soft = find(parser, "\\b(?:img|image(?:\\(\\d\\))?) == \"([a-zA-Z_]\\w*)\"")
+    val parser = new StringBuilder()
+    foreach file in filesIn("src/main/onion-late/onion/compiler/parser", ".on") { parser.append(Files::readString(file)) }
+    val soft = find(parser.toString(), "\\b(?:img|image(?:\\(\\d\\))?) == \"([a-zA-Z_]\\w*)\"")
     soft.removeAll(hard)
     soft.remove("_")
     val keywords = new TreeSet[String]()

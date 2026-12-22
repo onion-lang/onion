@@ -1,0 +1,165 @@
+module onion.compiler.rewrite
+
+import {
+  java.util.ArrayList
+  onion.compiler.AST
+  onion.compiler.CompilerConfig
+  onion.compiler.Location
+}
+
+/** A trait instance as a class, and a trait method call as a call on it or on a dictionary parameter. */
+abstract class TraitRewriting(config: CompilerConfig) extends DoRewriting(config) {
+protected:
+  // What a later class defines.
+  abstract def rewriteExpressions(items: List[AST.Expression]): List[AST.Expression]
+
+  /**
+   * The dictionary parameters a constrained generic declaration needs: one per (type
+   * parameter, trait constraint), a nullable parameter of the trait type applied to the
+   * parameter, defaulted to null (so a call that omits it type-checks; the typer fills in
+   * the real instance). Records each one in `dicts` under "Trait::T".
+   */
+  def dictionaryParametersFor(loc: Location, typeParams: List[AST.TypeParameter], dicts: Map[String, String]): List[AST.Argument] {
+    val args = new ArrayList[AST.Argument]()
+    foreach tp in typeParams {
+      foreach constraint in tp.constraintsList() {
+        val traitName = constraint.desc().toString()
+        val paramName = "dict" + "$" + traitName.replace(".", "$") + "$" + tp.name()
+        // Nullable so the `= null` default type-checks; the typer always fills the real
+        // instance at call sites, and the body uses `!!` before calling.
+        val applied = new ArrayList[AST.TypeDescriptor]()
+        applied.add(new AST.ReferenceType(tp.name(), false))
+        val dictType = new AST.TypeNode(loc, new AST.NullableType(new AST.ParameterizedType(constraint.desc(), applied)), false)
+        args.add(new AST.Argument(loc, paramName, dictType, new AST.NullLiteral(loc), false))
+        dicts.put(traitName + "::" + tp.name(), paramName)
+      }
+    }
+    return args
+  }
+
+  def descReferencesTypeParam(desc: AST.TypeDescriptor): Boolean {
+    if desc is AST.ReferenceType { return typeParamsInScope.contains((desc as AST.ReferenceType).name()) }
+    if desc is AST.ParameterizedType {
+      val p = desc as AST.ParameterizedType
+      if descReferencesTypeParam(p.component()) { return true }
+      foreach a in p.paramsList() {
+        if descReferencesTypeParam(a) { return true }
+      }
+      return false
+    }
+    if desc is AST.ArrayType { return descReferencesTypeParam((desc as AST.ArrayType).component()) }
+    if desc is AST.NullableType { return descReferencesTypeParam((desc as AST.NullableType).inner()) }
+    return false
+  }
+
+  /**
+   * Lowers `instance Trait[Type] { methods }` to a public class implementing the trait
+   * interface. The class name is derived from the trait application
+   * (`Numeric[Integer]` becomes `Numeric$$Integer`), so distinct instances get distinct
+   * classes.
+   */
+  def lowerInstanceDeclaration(declaration: AST.InstanceDeclaration): AST.ClassDeclaration =
+    AST::instanceClass(declaration, mangleInstanceClassName(declaration.traitType().desc()))
+
+  static def boxedPrimitiveName(kind: AST.PrimitiveTypeKind): String {
+    if kind === AST::K_INT() { return "Integer" }
+    if kind === AST::K_LONG() { return "Long" }
+    if kind === AST::K_DOUBLE() { return "Double" }
+    if kind === AST::K_FLOAT() { return "Float" }
+    if kind === AST::K_BOOLEAN() { return "Boolean" }
+    if kind === AST::K_BYTE() { return "Byte" }
+    if kind === AST::K_SHORT() { return "Short" }
+    if kind === AST::K_CHAR() { return "Character" }
+    return kind.name()
+  }
+
+  /** The qualified name an import alias stands for, or the name itself. */
+  def importedName(name: String): String {
+    foreach m in currentImports {
+      if m.first() == name { return m.second() }
+    }
+    return name
+  }
+
+  /**
+   * The class name for the instance of a trait application, e.g. `Numeric[Integer]`
+   * becomes `Numeric$$Integer`. Primitive type arguments are normalized to their boxed
+   * simple name (`Long` not `long`) so it agrees with call-site resolution, where a type
+   * argument is always boxed. Must stay in sync with
+   * the instance-class name in OnionInvocationBuilder.on.
+   */
+  def mangleInstanceClassName(applied: AST.TypeDescriptor): String {
+    if applied is AST.PrimitiveType { return boxedPrimitiveName((applied as AST.PrimitiveType).kind()) }
+    if applied is AST.ReferenceType {
+      // An import alias (`import { lib.Sh as S }`) names the same trait or type, so it
+      // mangles to the real name, which is what call-site resolution sees (#2990).
+      val real = importedName((applied as AST.ReferenceType).name())
+      val i = real.lastIndexOf('.')
+      return if i >= 0 { real.substring(i + 1) } else { real }
+    }
+    if applied is AST.ParameterizedType {
+      val p = applied as AST.ParameterizedType
+      val out = new StringBuilder(mangleInstanceClassName(p.component()))
+      out.append("$").append("$")
+      var first = true
+      foreach a in p.paramsList() {
+        if !first { out.append("$") }
+        first = false
+        out.append(mangleInstanceArgument(a))
+      }
+      return out.toString()
+    }
+    if applied is AST.ArrayType { return mangleInstanceClassName((applied as AST.ArrayType).component()) + "Array" }
+    if applied is AST.NullableType { return mangleInstanceClassName((applied as AST.NullableType).inner()) }
+    return applied.toString().replace("[", "$" + "$").replace("]", "").replace(",", "$").replace(" ", "").replace(".", "_")
+  }
+
+  /**
+   * A trait application's type argument. A qualified name (`java.sql.Date`, or one an
+   * explicit import resolves to) keeps its package, so `Show[java.util.Date]` and
+   * `Show[java.sql.Date]` lower to two classes (#3082). A simple name keeps the short form.
+   */
+  def mangleInstanceArgument(arg: AST.TypeDescriptor): String {
+    if arg is AST.ReferenceType {
+      val real = importedName((arg as AST.ReferenceType).name())
+      // `java.lang.String` and `String` name one type (java.lang is always imported), so
+      // they mangle alike (#3424).
+      val canonical = if real.startsWith("java.lang.") && !real.substring(10).contains(".") { real.substring(10) } else { real }
+      return if canonical.contains(".") { canonical.replace('.', '_') } else { canonical }
+    }
+    return mangleInstanceClassName(arg)
+  }
+
+  /**
+   * `Trait[TypeArgs]::method(args)` becomes `new <mangled instance>().method(args)`. Works
+   * for ground type arguments (the instance class exists); an abstract type parameter with
+   * no dictionary in scope yields a "class not found" error.
+   */
+  def lowerToInstanceClass(node: AST.TraitMethodCall, rewrittenArgs: List[AST.Expression]): AST.Expression {
+    val descs = new ArrayList[AST.TypeDescriptor]()
+    foreach t in node.typeArgsList() { descs.add(t.desc()) }
+    val applied = new AST.ParameterizedType(node.traitType().desc(), descs)
+    val classNode = new AST.TypeNode(node.location(), new AST.ReferenceType(mangleInstanceClassName(applied), false), false)
+    return new AST.MethodCall(node.location(), new AST.NewObject(node.location(), classNode, NO_EXPRS), node.name(), rewrittenArgs, NO_TYPES)
+  }
+
+  def lowerTraitMethodCall(node: AST.TraitMethodCall): AST.Expression {
+    val rewrittenArgs = rewriteExpressions(node.argsList())
+    val typeArgs = node.typeArgsList()
+    if typeArgs.size() == 1 && descReferencesTypeParam(typeArgs.get(0).desc()) {
+      val typeParam = refName(typeArgs.get(0).desc())
+      if typeParam != null {
+        val dictParamName = dictScope.get(node.traitType().desc().toString() + "::" + typeParam)
+        if dictParamName != null {
+          // Abstract `Trait[T]::m(args)` becomes `dict$Trait$T!!.m(args)`, a call on the
+          // synthesized dictionary parameter (never null: filled at the call site).
+          val dictRef = new AST.NotNullAssertion(node.location(), id(node.location(), dictParamName))
+          return new AST.MethodCall(node.location(), dictRef, node.name(), rewrittenArgs, NO_TYPES)
+        }
+      }
+    }
+    // Ground, or an abstract parameter with no dictionary in scope, which yields a clean
+    // error through the missing instance class.
+    return lowerToInstanceClass(node, rewrittenArgs)
+  }
+}

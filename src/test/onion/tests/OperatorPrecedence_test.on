@@ -2,7 +2,7 @@ import { regression.ShellSuite }
 
 /**
  * The parser nests bitwise/logical/range operators strictly by precedence
- * (see OnionFastParser.on),
+ * (see ExpressionParser.on),
  * not as the flat "same level" groups `docs/reference/specification.md`
  * used to describe. These pin the actual grouping down operationally so the
  * operator table can't silently drift from the parser again.

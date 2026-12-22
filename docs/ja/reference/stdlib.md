@@ -2861,6 +2861,24 @@ WebSocket は最初に閉じます。
 - この時間は、システムがプロセスを強制終了するまでの時間より短くしてください。Docker では 10 秒、
   Kubernetes では 30 秒です。
 
+### HTTPS
+
+```onion
+val server = Server::startHttps(443, Server::certificate("fullchain.pem", "privkey.pem"))
+server.redirectHttp(80)          // HTTP を HTTPS へ転送します
+server.strictTransport(300L)     // HTTPS だけを使うようブラウザに伝えます
+```
+
+- ファイルは PEM 形式です。certbot、acme.sh、mkcert が書くものをそのまま使えます。パスフレーズつきの鍵は使えません。
+- **証明書を更新しても再起動は不要です。** ファイルを 1 分ごとに確認します。新しいファイルを読めない間は、
+  古い証明書を使い続け、理由をログに書きます。
+- TLS 1.3 と、前方秘匿性のある暗号だけを使う TLS 1.2 に対応します。
+- `redirectHttp` は、もう一方のポートのリスナーを返します。サーバーと一緒に止まります。
+- `strictTransport(seconds)` は、時間が過ぎるまで取り消せません。短い時間から始めてください。
+- `req.isSecure()` は、クライアントが HTTPS を使ったかどうかを返します。そのとき `Sessions` は Cookie に
+  `Secure` をつけます。
+- `metrics()` の `tls_certificate_expires_timestamp_seconds` で、期限が切れる前に気づけます。
+
 ### アクセスログ
 
 `server.accessLog()` を呼ぶと、リクエストに答えるたびに [`Log`](#log-モジュール) で 1 行書きます。
@@ -2906,6 +2924,7 @@ Server::start("localhost", 9100).get("/metrics") { req -> Server::text(server.me
 | 同時に動くハンドラは 64 個。`server.maxConcurrent(n)` で変えられます | 後のリクエストは順番を待ちます |
 | 開いている接続は 10,000 本 | 新しい接続を閉じます |
 | リクエスト行とヘッダは合わせて 64 KiB | 431 |
+| TLS のハンドシェイクは 10 秒 | 接続を閉じます |
 | ヘッダの受信と、同じ接続での次のリクエスト待ちは 30 秒 | 408 を返すか、接続を閉じます |
 | 本文は毎秒 1000 バイト以上。ただし 1 分の猶予があります | 408 |
 | 受信中の本文の合計は、ヒープの 4 分の 1 まで | 503 |
@@ -2913,8 +2932,8 @@ Server::start("localhost", 9100).get("/metrics") { req -> Server::text(server.me
 
 - ハンドラがデータベースやほかのサービスを待つことが多いなら、`maxConcurrent` を増やしてください。
 - 遅いクライアントは接続を 1 本使いますが、ハンドラの順番はふさぎません。
-- HTTPS と、クライアントのアドレスごとの上限はありません。インターネットに公開するときは、
-  nginx や Caddy などのプロキシを前に置いてください。
+- クライアントのアドレスごとの上限は、まだありません。インターネットに公開するときは、nginx や
+  Caddy などのプロキシを前に置いてください。
 
 ### Response
 

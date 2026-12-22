@@ -168,6 +168,10 @@ onion.Net$Listener#isClosed=pure
 # HTTP server. Starting or stopping one is `net`; building a response value is not,
 # which is what lets a handler be tested without a socket.
 onion.Server#start=net
+onion.Server#startHttps=net
+onion.Server#certificate=read
+onion.Server$Certificate#expiresAt=pure
+onion.Server$Certificate#refresh=read,console
 onion.Server$Handler#*=pure
 onion.Server#text=pure
 onion.Server#json=pure
@@ -189,6 +193,8 @@ onion.Server$Instance#maxBodySize=pure
 onion.Server$Instance#maxConcurrent=pure
 onion.Server$Instance#graceSeconds=pure
 onion.Server$Instance#accessLog=console
+onion.Server$Instance#redirectHttp=net
+onion.Server$Instance#strictTransport=pure
 onion.Server$Instance#metrics=pure
 onion.Server$Instance#use=pure
 onion.Server$Instance#behindProxy=pure
@@ -207,6 +213,7 @@ onion.Server$WebSocket#close=net
 # Internal, so no program calls it: what reaches the network is Server#start.
 onion.HttpWire#*=pure
 onion.HttpMetrics#*=pure
+onion.HttpTls#*=pure
 onion.HttpMetrics$Times#*=pure
 onion.HttpWire$BadRequest#*=pure
 onion.HttpWire$Exchange#*=pure

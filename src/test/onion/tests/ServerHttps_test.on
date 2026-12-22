@@ -1,0 +1,140 @@
+import {
+  java.net.Socket
+  java.net.URI
+  java.net.http.HttpClient
+  java.net.http.HttpRequest
+  java.net.http.HttpResponse
+  java.nio.file.Path
+  java.security.KeyStore
+  java.util.Base64
+  javax.net.ssl.SSLContext
+  javax.net.ssl.TrustManagerFactory
+  onion.Files
+  onion.Proc
+  onion.Server
+  onion.Sessions
+  onion.test.FunSuite
+  java.nio.file.Files as JFiles
+}
+
+/** `Server::startHttps`: certificates from PEM files, renewed ones, and what plain HTTP is told. */
+class ServerHttpsSpec extends FunSuite {
+  val dir: Path = JFiles::createTempDirectory("onion-https")
+
+  /** Writes `name.crt` and `name.key`, and returns the store that trusts them. */
+  def make(name: String, algorithm: String): KeyStore {
+    val file = dir.resolve(name + ".p12").toString()
+    Proc::run(Path::of(System::getProperty("java.home"), "bin", "keytool").toString(), "-genkeypair", "-alias", "a", "-keyalg", algorithm,
+      "-dname", "CN=localhost", "-ext", "san=dns:localhost", "-validity", "30", "-storetype", "PKCS12", "-keystore", file, "-storepass", "secret")
+    val store = KeyStore::getInstance("PKCS12")
+    try (val in = JFiles::newInputStream(Path::of(file))) { store.load(in, "secret".toCharArray()) }
+    write(name + ".crt", "CERTIFICATE", store.getCertificate("a").getEncoded())
+    write(name + ".key", "PRIVATE KEY", store.getKey("a", "secret".toCharArray()).getEncoded())
+    return store
+  }
+
+  def write(name: String, kind: String, content: Byte[]): void {
+    Files::writeText(dir.resolve(name).toString(), "-----BEGIN " + kind + "-----\n" +
+      Base64::getMimeEncoder().encodeToString(content) + "\n-----END " + kind + "-----\n")
+  }
+
+  def load(certificate: String, key: String): Server.Certificate =
+    Server::certificate(dir.resolve(certificate).toString(), dir.resolve(key).toString())
+
+  /** A client that trusts one certificate only, and follows no redirect. */
+  static def client(store: KeyStore): HttpClient {
+    val certificates = KeyStore::getInstance("PKCS12")
+    certificates.load(null as java.io.InputStream, new Char[0])
+    certificates.setCertificateEntry("a", store.getCertificate("a"))
+    val trust = TrustManagerFactory::getInstance(TrustManagerFactory::getDefaultAlgorithm())
+    trust.init(certificates)
+    val context = SSLContext::getInstance("TLS")
+    context.init(null, trust.getTrustManagers(), null)
+    return HttpClient::newBuilder().sslContext(context).build()
+  }
+
+  static def get(client: HttpClient, address: String): HttpResponse[String] =
+    client.send(HttpRequest::newBuilder(URI::create(address)).build(), HttpResponse.BodyHandlers::ofString())
+
+public:
+  def this {
+    val rsa = make("rsa", "RSA")
+    val ec = make("ec", "EC")
+
+    test("answers over HTTPS, and knows that it does") {
+      foreach (name, store) in ["rsa": rsa, "ec": ec] {
+        val server = Server::startHttps("localhost", 0, load(name + ".crt", name + ".key")).strictTransport(300L)
+        val logins = new Sessions[String]()
+        server.get("/") { req -> logins.start(req, "ali"); Server::text("" + req.isSecure()) }
+        try {
+          val answer = get(client(store), "https://localhost:" + server.port() + "/")
+          assertEquals(answer.body(), "true")
+          assertEquals(answer.headers().firstValue("Strict-Transport-Security").get(), "max-age=300")
+          assert(answer.headers().firstValue("Set-Cookie").get().contains("Secure"))
+        } finally { server.stop() }
+      }
+    }
+
+    test("a renewed certificate is used without a restart, and a broken one is not") {
+      def put(name: String): void {
+        foreach end in [".crt", ".key"] {
+          JFiles::copy(dir.resolve(name + end), dir.resolve("live" + end), java.nio.file.StandardCopyOption::REPLACE_EXISTING)
+        }
+      }
+      put("rsa")
+      val certificate = load("live.crt", "live.key")
+      val server = Server::startHttps("localhost", 0, certificate)
+      server.get("/") { req -> Server::text("hi") }
+      val err = System::err
+      System::setErr(new java.io.PrintStream(new java.io.ByteArrayOutputStream()))
+      try {
+        val address = "https://localhost:" + server.port() + "/"
+        assertEquals(get(client(rsa), address).body(), "hi")
+        put("ec")
+        certificate.refresh()
+        assertEquals(get(client(ec), address).body(), "hi")
+        Files::writeText(dir.resolve("live.crt").toString(), "nothing")
+        certificate.refresh()
+        assertEquals(get(client(ec), address).body(), "hi")
+      } finally {
+        System::setErr(err)
+        server.stop()
+      }
+    }
+
+    test("says what is wrong with the files") {
+      foreach (key, reason) in ["ec.key": "cannot read the key", "rsa.crt": "no private key"] {
+        val e = intercept(IllegalArgumentException::class) { load("rsa.crt", key) }
+        assert(e.getMessage().contains(reason), e.getMessage())
+      }
+      make("other", "RSA")
+      assert(intercept(IllegalArgumentException::class) { load("rsa.crt", "other.key") }.getMessage().contains("not the certificate's"))
+      assert(intercept(IllegalArgumentException::class) { load("rsa.key", "rsa.key") }.getMessage().contains("no certificate"))
+      intercept(java.nio.file.NoSuchFileException::class) { load("none.crt", "rsa.key") }
+    }
+
+    test("redirectHttp sends plain HTTP to the same address under HTTPS") {
+      val server = Server::startHttps("localhost", 0, load("rsa.crt", "rsa.key"))
+      try {
+        val plain = server.redirectHttp("localhost", 0)
+        val answer = get(HttpClient::newHttpClient(), "http://localhost:" + plain.port() + "/a%20b?c=d")
+        assertEquals(answer.statusCode(), 308)
+        assertEquals(answer.headers().firstValue("Location").get(), "https://localhost:" + server.port() + "/a%20b?c=d")
+      } finally { server.stop() }
+      val http = Server::start("localhost", 0)
+      try { intercept(IllegalStateException::class) { http.redirectHttp(0) } } finally { http.stop() }
+    }
+
+    test("clients that never finish the handshake keep nobody waiting") {
+      val server = Server::startHttps("localhost", 0, load("rsa.crt", "rsa.key"))
+      server.get("/") { req -> Server::text("hi") }
+      try {
+        val stuck = (1..100).toList.map { i -> new Socket("localhost", server.port()) }
+        assertEquals(get(client(rsa), "https://localhost:" + server.port() + "/").body(), "hi")
+        foreach socket in stuck { socket.close() }
+      } finally { server.stop() }
+    }
+  }
+}
+
+new ServerHttpsSpec().run()

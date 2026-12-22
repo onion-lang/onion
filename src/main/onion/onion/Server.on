@@ -82,6 +82,12 @@ public:
   public:
     def method(): String = exchange.getRequestMethod()
 
+    /**
+     * Whether the client used HTTPS: with this server, or with the proxy that
+     * `Instance.behindProxy` speaks of, as its `X-Forwarded-Proto` says.
+     */
+    def isSecure(): Boolean = exchange.secure || (proxied && "https" == exchange.getRequestHeaders().getFirst("X-Forwarded-Proto"))
+
     /** The path only, without the query string. */
     def path(): String = exchange.getRequestURI().getPath()
 
@@ -585,7 +591,7 @@ public:
       } catch e: IOException {
       } catch e: InterruptedException {
       } finally {
-        try { exchange.client.close() } catch e: IOException { }
+        exchange.hangUp.call()
         written.countDown()
       }
     }
@@ -798,13 +804,85 @@ public:
    * @param host the interface to bind, or null for every local address. Binding
    *             "localhost" is what keeps a development server off the network.
    */
-  static def start(host: String?, port: Int): Instance {
+  static def start(host: String?, port: Int): Instance = bind(host, port, null)
+
+  /**
+   * Serves HTTPS on every local address:
+   *
+   *   val server = Server::startHttps(443, Server::certificate("fullchain.pem", "privkey.pem"))
+   *   server.redirectHttp(80)
+   *
+   * It speaks TLS 1.3, and TLS 1.2 with the ciphers that are still safe.
+   */
+  static def startHttps(port: Int, certificate: Certificate): Instance = startHttps(null, port, certificate)
+
+  /** Serves HTTPS on one address. */
+  static def startHttps(host: String?, port: Int, certificate: Certificate): Instance = bind(host, port, certificate)
+
+  /**
+   * A certificate and its key, from PEM files as certbot, acme.sh and mkcert write them. The
+   * first file holds the server's certificate and then those that vouch for it.
+   *
+   * The files are looked at every minute, and a renewed certificate is used from the next
+   * connection on. If the new one cannot be read, the old one stays.
+   */
+  static def certificate(chainFile: String, keyFile: String): Certificate throws IOException =
+    new Certificate(Path::of(chainFile), Path::of(keyFile))
+
+  /** What a server proves its name with. Made by `Server::certificate`. */
+  final class Certificate {
+    val chainFile: Path
+    val keyFile: Path
+    volatile var current: HttpTls
+    var stamp: String      // under the lock of this
+    var looked: Long = System::nanoTime()
+
+    internal def this(chainFile: Path, keyFile: Path) {
+      this.chainFile = chainFile
+      this.keyFile = keyFile
+      this.stamp = stampOf()
+      this.current = HttpTls::load(chainFile, keyFile)
+    }
+
+  public:
+    /** When it ends, in milliseconds since 1970. */
+    def expiresAt(): Long = current.leaf().getNotAfter().getTime()
+
+    /** Reads the files again if they changed. A server does so by itself, once a minute. */
+    synchronized def refresh(): void {
+      looked = System::nanoTime()
+      try {
+        val now = stampOf()
+        if now == stamp { return }
+        // Both files change, one after the other: until they fit, the old pair stays.
+        this.current = HttpTls::load(chainFile, keyFile)
+        this.stamp = now
+        Log::info("certificate renewed", ["file": chainFile.toString(), "until": current.leaf().getNotAfter().toInstant().toString()])
+      } catch e: Exception {
+        Log::warn("certificate not renewed", ["file": chainFile.toString(), "reason": "" + e.getMessage()])
+      }
+    }
+
+    override def toString(): String = "Server.Certificate(" + chainFile + ")"
+
+    internal def tls(): HttpTls {
+      if System::nanoTime() - looked > 60000000000L { refresh() }
+      return current
+    }
+
+  private:
+    def stampOf(): String throws IOException =
+      JFiles::getLastModifiedTime(chainFile) + " " + JFiles::size(chainFile) + " " + JFiles::getLastModifiedTime(keyFile) + " " + JFiles::size(keyFile)
+  }
+
+  internal static def bind(host: String?, port: Int, certificate: Certificate?): Instance {
     if port < 0 || port > 65535 {
       throw new IllegalArgumentException("Server: port must be between 0 and 65535, got " + port)
     }
     val address = if host == null { new InetSocketAddress(port) } else { new InetSocketAddress(host, port) }
     try {
-      return new Instance(new HttpWire(address))
+      val tls: (() -> HttpTls)? = if certificate == null { null } else { () -> certificate.tls() }
+      return new Instance(new HttpWire(address, tls), certificate)
     } catch e: IOException {
       throw new RuntimeException("Server: could not bind " + (host ?: "*") + ":" + port +
         " (" + e.getMessage() + ")", e)
@@ -826,12 +904,16 @@ public:
     volatile var bodyLimit: Long = 10L * 1024L * 1024L
     volatile var grace: Long = 5L
     volatile var logs: Boolean = false
+    val certificate: Certificate?
+    volatile var strict: Long = -1L
+    val helpers: List[Instance] = new CopyOnWriteArrayList[Instance]()
     val counted: HttpMetrics = new HttpMetrics()
     var ended: Boolean = false    // under the lock of this
     var hooked: Boolean = false   // under the lock of this
 
-    internal def this(wire: HttpWire) {
+    internal def this(wire: HttpWire, certificate: Certificate?) {
       this.wire = wire
+      this.certificate = certificate
       // Daemon threads, all of them: a script that forgets to call `stop()` still exits.
       wire.start((exchange: HttpWire.Exchange) -> dispatch(exchange), (exchange, status, whole) -> done(exchange, status, whole),
         (client, e) -> turnedAway(client, e))
@@ -1036,6 +1118,8 @@ public:
       gauges.put("http_websockets_open", sockets.size() as Long)
       gauges.put("jvm_heap_used_bytes", heap.totalMemory() - heap.freeMemory())
       gauges.put("jvm_heap_max_bytes", heap.maxMemory())
+      val proof = certificate
+      if proof != null { gauges.put("tls_certificate_expires_timestamp_seconds", proof.expiresAt() / 1000L) }
       return counted.text(gauges)
     }
 
@@ -1067,6 +1151,39 @@ public:
     }
 
     /**
+     * Listens for plain HTTP on another port, 80 as a rule, and sends every client to the same
+     * address under HTTPS. Returns that listener, which stops with this server.
+     */
+    def redirectHttp(port: Int): Instance = redirectHttp(null, port)
+
+    /** The same on one address. */
+    def redirectHttp(host: String?, port: Int): Instance {
+      if certificate == null { throw new IllegalStateException("Server.redirectHttp: this server has no HTTPS to send clients to") }
+      val plain = Server::bind(host, port, null)
+      val target = if this.port() == 443 { "" } else { ":" + this.port() }
+      plain.handleAll { req ->
+        val name = ("" + req.header("Host")).replaceFirst(":[0-9]*$", "")
+        if !name.matches("[A-Za-z0-9._-]+|\\[[0-9A-Fa-f:.]+\\]") { return Server::status(400, "Bad Request") }
+        val uri = req.exchange.getRequestURI()
+        val query = uri.getRawQuery()
+        Server::status(308, "").withHeader("Location", "https://" + name + target + uri.getRawPath() + (if query == null { "" } else { "?" + query }))
+      }
+      helpers.add(plain)
+      return plain
+    }
+
+    /**
+     * Tells browsers to use HTTPS only for this site, for so many seconds from each visit on
+     * (`Strict-Transport-Security`). Start with a short time, such as 300: until it is over, a
+     * browser will not accept plain HTTP from this name again.
+     */
+    def strictTransport(seconds: Long): Instance {
+      if seconds < 0L { throw new IllegalArgumentException("Server.strictTransport: must not be negative, got " + seconds) }
+      this.strict = seconds
+      return this
+    }
+
+    /**
      * How long `stop` waits for the requests in flight, in seconds; 5 unless set. It never
      * waits longer than they take. What is not done by then is cut off.
      *
@@ -1088,6 +1205,7 @@ public:
     synchronized def stop(): void {
       if ended { return }
       ended = true
+      foreach helper: Instance in helpers { helper.stop() }
       val until = System::nanoTime() + grace * 1000000000L
       wire.refuseMore()
       sayGoodbye()
@@ -1156,6 +1274,7 @@ public:
     def turnedAway(client: java.net.Socket, e: HttpWire.BadRequest): void {
       counted.turnedAway(e.status())
       if !logs { return }
+      if e.status() == 0 { Log::debug("refused", ["reason": e.getMessage()]); return } // scanners, all day long
       val address = (client.getRemoteSocketAddress() as InetSocketAddress).getAddress().getHostAddress()
       Log::info("refused", ["status": e.status(), "reason": e.getMessage(), "client": address])
     }
@@ -1189,6 +1308,7 @@ public:
         if e is VirtualMachineError { fatal = e as VirtualMachineError }
       } finally { turn.release() }
       if wire.isStopping() { exchange.last() }
+      if strict >= 0L && exchange.secure { exchange.getResponseHeaders().set("Strict-Transport-Security", "max-age=" + strict) }
       try {
         send(exchange, response!!)
       } catch e: Exception {

@@ -24,7 +24,7 @@ import {
  *   api.post("/logout").runs { req -> logins.end(req) }
  *
  * The cookie holds a random token and nothing else, hidden from page scripts. It is marked
- * `Secure` when the request came over HTTPS, as a proxy reports in `X-Forwarded-Proto`; call
+ * `Secure` when the request came over HTTPS, to this server or as a proxy reports in `X-Forwarded-Proto`; call
  * `secure(true)` where the proxy does not.
  *
  * A session lasts two weeks from its last use. Sessions are kept in memory, so a restart signs
@@ -164,7 +164,7 @@ private:
 
   def cookie(request: Server.Request, token: String, seconds: Long): Server.Cookie {
     val scheme: String? = request.header("X-Forwarded-Proto")
-    return Server::cookie(label, token).maxAgeSeconds(seconds).secure(always || "https" == scheme)
+    return Server::cookie(label, token).maxAgeSeconds(seconds).secure(always || request.isSecure() || "https" == scheme)
   }
 
   internal final class TextStore conforms Store[String] {

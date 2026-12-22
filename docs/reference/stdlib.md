@@ -2777,6 +2777,23 @@ Feeds and WebSockets are closed first.
 - Keep the time below what the system allows before it kills the process: 10 seconds under
   Docker, 30 under Kubernetes.
 
+### HTTPS
+
+```onion
+val server = Server::startHttps(443, Server::certificate("fullchain.pem", "privkey.pem"))
+server.redirectHttp(80)          // sends plain HTTP to HTTPS
+server.strictTransport(300L)     // tells browsers to use HTTPS only
+```
+
+- The files are PEM, as certbot, acme.sh and mkcert write them. A key with a passphrase is refused.
+- **A renewed certificate needs no restart.** The files are looked at every minute. While the new
+  ones cannot be read, the old certificate stays, and the log says why.
+- It speaks TLS 1.3, and TLS 1.2 with ciphers that have forward secrecy.
+- `redirectHttp` returns the listener on the other port, which stops with the server.
+- `strictTransport(seconds)` cannot be taken back until the time is over. Start with a short one.
+- `req.isSecure()` tells whether the client used HTTPS, and `Sessions` then marks its cookie `Secure`.
+- `metrics()` has `tls_certificate_expires_timestamp_seconds`, to be warned before it ends.
+
 ### Access log
 
 `server.accessLog()` writes a line through [`Log`](#log-module) for every request, once it is answered:
@@ -2822,6 +2839,7 @@ Files are `(file)`, the pages of `spa` `(app)`, `handleAll` `(other)`, and every
 | 64 handlers at once; `server.maxConcurrent(n)` changes it | further requests wait their turn |
 | 10,000 open connections | a new one is closed |
 | 64 KiB of request line and headers | 431 |
+| 10 s for the TLS handshake | the connection is closed |
 | 30 s for the headers, and between requests on one connection | 408, or the connection is closed |
 | a body that arrives slower than 1000 bytes a second, after a minute's grace | 408 |
 | request bodies being received that fill a quarter of the heap | 503 |
@@ -2829,8 +2847,8 @@ Files are `(file)`, the pages of `spa` `(app)`, `handleAll` `(other)`, and every
 
 - Raise `maxConcurrent` when handlers mostly wait for a database or another service.
 - A slow client holds a connection, but never a handler's turn.
-- There is no HTTPS, and no limit per client address. On the open internet, put a proxy such as
-  nginx or Caddy in front.
+- There is no limit per client address yet. On the open internet, put a proxy such as nginx or
+  Caddy in front.
 
 ### Response
 

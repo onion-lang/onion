@@ -83,8 +83,8 @@ def measure(pin: List[String], to: Contender, traffic: Traffic, seconds: Int, po
     (if traffic.posts() { ["-s", posting.toString()] } else { [] }) + ["http://127.0.0.1:" + to.port() + traffic.path()]
   val output = Proc::run(command)
   val rate = found(output, re"Requests/sec:\s+([\d.]+)")
-  val middle = found(output, re"50%\s+(\S+)")
-  val slow = found(output, re"99%\s+(\S+)")
+  val middle = found(output, re"\n +50% +(\S+)")
+  val slow = found(output, re"\n +99% +(\S+)")
   if rate == null || middle == null || slow == null { throw new IllegalStateException("wrk said:\n" + output) }
   var failures = (found(output, re"Non-2xx or 3xx responses: (\d+)") ?: "0").toLong()
   val errors = re"(?:connect|read|write|timeout) (\d+)".matcher(output)

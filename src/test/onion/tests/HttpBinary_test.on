@@ -1,0 +1,100 @@
+import {
+  java.io.IOException
+  java.nio.charset.Charset
+  onion.Files
+  onion.Http
+  onion.Net
+  onion.Server
+  onion.test.FunSuite
+}
+
+/** The client's binary side: `bytes()`, `download(path)`, and text in the server's charset. */
+class HttpBinarySpec extends FunSuite {
+  val dir: String = Files::createTempDir("http-binary")
+  val server: Server.Instance = Server::start("localhost", 0)
+  val base: String = "http://localhost:#{server.port()}"
+  val picture: Byte[] = new Byte[200000]
+
+  def failure(body: () -> void): String {
+    try {
+      body()
+    } catch e: IOException {
+      return e.getMessage() ?: ""
+    }
+    fail("expected an IOException")
+    return ""
+  }
+
+public:
+  override def beforeAll(): void {
+    new java.util.Random(1L).nextBytes(picture)
+    server.get("/picture") { req -> Server::bytes(picture, "image/png") }
+    server.get("/private") { req ->
+      if "Bearer t" == req.header("Authorization") { Server::text("ok") } else { Server::status(401, "no") }
+    }
+    server.get("/sjis") { req -> Server::bytes("日本".getBytes(Charset::forName("Shift_JIS")), "text/plain; Charset=\"Shift_JIS\"") }
+    server.get("/odd") { req -> Server::bytes("é".getBytes("UTF-8"), "text/plain; charset=no-such") }
+  }
+
+  override def afterAll(): void {
+    server.stop()
+    Files::deleteDir(dir)
+  }
+
+  def this {
+    test("reads a body as bytes") {
+      assert(java.util.Arrays::equals(http(base + "/picture").bytes(), picture))
+      assert(java.util.Arrays::equals(Http::getBytes(base + "/picture"), picture))
+      assert(java.util.Arrays::equals(Http::getResponse(base + "/picture").bytes(), picture))
+    }
+
+    test("downloads to a file, replacing the one there") {
+      val target = dir + "/p.png"
+      Files::writeText(target, "old")
+      assertEquals(http(base + "/picture").download(target), 200000L)
+      assert(java.util.Arrays::equals(Files::readBytes(target), picture))
+      assertEquals(Http::download(base + "/picture", dir + "/q.png"), 200000L)
+      assertEquals(Http::request("GET", base + "/private").header("Authorization", "Bearer t").download(dir + "/r.txt"), 2L)
+      assertEquals(Files::readText(dir + "/r.txt"), "ok")
+      assertEquals(Files::list(dir).filter { n -> n.toString().endsWith(".part") }.size, 0)
+    }
+
+    test("an error page is a failure, not a file") {
+      val target = dir + "/kept.txt"
+      Files::writeText(target, "kept")
+      assertEquals(failure { http(base + "/nope").download(target) }, "GET #{base}/nope: HTTP 404")
+      assertEquals(Files::readText(target), "kept")
+      assertEquals(failure { http(base + "/private").bytes() }, "GET #{base}/private: HTTP 401")
+    }
+
+    test("a connection lost halfway leaves no file") {
+      val listener = Net::listen("localhost", 0, 1)
+      val served = Future::async {
+        val conn = listener.accept()
+        while conn.readLine() != "" {}
+        conn.write("HTTP/1.1 200 OK\r\nContent-Length: 1000\r\n\r\nhalf")
+        conn.close()
+        "done"
+      }
+      failure { Http::download("http://localhost:#{listener.port()}/", dir + "/half") }
+      served.await()
+      listener.close()
+      assert(!Files::exists(dir + "/half"))
+      assertEquals(Files::list(dir).filter { n -> n.toString().endsWith(".part") }.size, 0)
+    }
+
+    test("refuses to replace a directory") {
+      Files::mkdirs(dir + "/sub")
+      assert(failure { Http::download(base + "/picture", dir + "/sub") }.contains("directory"))
+      assert(Files::isDirectory(dir + "/sub"))
+    }
+
+    test("reads text in the charset the server names, and in UTF-8 otherwise") {
+      assertEquals(Http::get(base + "/sjis"), "日本")
+      assertEquals(Http::getResponse(base + "/sjis").body(), "日本")
+      assertEquals(Http::get(base + "/odd"), "é")
+    }
+  }
+}
+
+new HttpBinarySpec().run()

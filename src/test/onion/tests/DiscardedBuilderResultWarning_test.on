@@ -32,6 +32,14 @@ public:
       assert(warnings(result, "W0019").size() == 1)
     }
 
+    test("warns when a step of a Server.Cookie is dropped") {
+      val result = compile("""    val cookie = Server::cookie("a", "b")
+    cookie.secure(true)
+""")
+      assert(!result.hasErrors(), result.diagnostics().toString())
+      assert(warnings(result, "W0019").size() == 1)
+    }
+
     test("does not warn when the result is bound or chained") {
       val result = compile("""    val req = Http::request("GET", "http://localhost/")
     val r2 = req.header("A", "b")

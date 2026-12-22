@@ -61,9 +61,9 @@ final class OnionStaticOperands {
   static def filesReadPath(m: String): Boolean = oneOf(m, "readText readLines eachLine readBytes exists isDirectory isFile size list listFiles glob")
   static def filesWritePath(m: String): Boolean = oneOf(m, "writeText writeBytes writeLines appendText delete mkdirs")
   static def filesCopyLike(m: String): Boolean = oneOf(m, "copy copyDir move")
-  static def httpUrlFirst(m: String): Boolean = oneOf(m, "get post put delete postJson getResponse postResponse")
+  static def httpUrlFirst(m: String): Boolean = oneOf(m, "get post put delete postJson getResponse postResponse getBytes download")
   /** `Http.Request` methods that return a copy with the same URL (the builder steps). */
-  static def httpRequestStep(m: String): Boolean = oneOf(m, "header headers body timeoutSeconds timeoutMillis")
+  static def httpRequestStep(m: String): Boolean = oneOf(m, "header headers body bodyBytes timeoutSeconds timeoutMillis")
 
   static def nameOf(t: Object): String = (t as TypedAST.Type).name()
 
@@ -329,8 +329,12 @@ final class OnionStaticOperands {
     if className == "onion.HttpResource" && effect == "net" {
       return host(resource(target, locals, depth, "http", "onion.HttpResource", FUEL))
     }
-    if className == REQUEST && oneOf(methodName, "send sendOrThrow") && effect == "net" {
+    if className == REQUEST && oneOf(methodName, "send sendOrThrow download") && effect == "net" {
       return host(httpRequest(target, locals, depth, FUEL))
+    }
+    if methodName == "download" && effect == "write" {
+      if className == "onion.Http" { return path(if args.length > 1 { resolve(args[1], locals, depth, FUEL) } else { null }) }
+      if className == REQUEST || className == "onion.HttpResource" { return path(arg0) }
     }
     if className == "onion.Net" && methodName == "connect" && effect == "net" && stringParam(m, 0) { return exactOrEnv(arg0) }
     if className == "onion.Proc" && effect == "exec" && commandIndex(methodName) >= 0 {

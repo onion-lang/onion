@@ -134,6 +134,23 @@ tool digest(): Int
       assert(!out.contains(Unknown), out)
     }
 
+    test("reads the host and the file of a download, in each of its spellings") {
+      val captured = helper.captureScript("""tool grab(): Int
+  requires { net, write }
+{
+  Http::download("https://a.example.com/x", "a.zip")
+  http"https://b.example.com/x".download("b.zip")
+  Http::request("POST", "https://c.example.com/x").bodyBytes(null).download("c.zip")
+  return 0
+}
+""", "None", ["--plan"])
+      val out = captured.output()
+      helper.assertSuccess(0, captured.result())
+      assert(operands(out, "net") == ["a.example.com", "b.example.com", "c.example.com"], out)
+      assert(operands(out, "write") == ["a.zip", "b.zip", "c.zip"], out)
+      assert(!out.contains(Unknown), out)
+    }
+
     test("reads the command name through Proc::command and its steps") {
       val captured = helper.captureScript("""tool go(): Int
   requires { exec, console }

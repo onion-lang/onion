@@ -29,6 +29,15 @@ public:
   /** GET with headers, a list of "Name: value" strings. */
   def get[H](headers: List[H]): String = Http::get(address, headers)
 
+  /** GET; the response body as bytes. A status other than 2xx throws IOException. */
+  def bytes(): Byte[] = Http::getBytes(address)
+
+  /**
+   * GET, and write the body to a file without holding it in memory; its size in bytes.
+   * See `Http.Request.download`.
+   */
+  def download(path: String): Long = Http::download(address, path)
+
   /** GET, and parse the body as JSON. */
   def getJson(): Object = Json::parse(Http::get(address))
 

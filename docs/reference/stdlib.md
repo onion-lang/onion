@@ -2408,9 +2408,11 @@ Http::request(method, url): Http.Request   // method sent as written: "GET", "PU
   .header(name, value)                     // adds a header (a repeated name is sent twice)
   .headers(pairs)                          // adds ["Name1", "Value1", ...]
   .body(text)                              // UTF-8 body; without one, no body is sent
+  .bodyBytes(bytes)                        // a body that is not text
   .timeoutSeconds(n) / .timeoutMillis(n)   // per-request timeout (default: none)
   .send(): Result[Http.Response, Http.HttpFailure]
   .sendOrThrow(): Http.Response            // throws on no response
+  .download(path): Long                    // writes the body to a file; its size
 
 Http.HttpFailure                           // a value, never thrown
   .kind(): String                          // "timeout" | "connect" | "io"
@@ -2433,8 +2435,24 @@ Http.HttpFailure                           // a value, never thrown
   - a null header name or value
   - a header the JDK client manages itself (`Host`, `Content-Length`, ...)
   - a non-positive timeout
-- Effects: building is pure, and only `send()`/`sendOrThrow()` are `net`. `--plan` follows the
+- Effects: building is pure. `send()`/`sendOrThrow()` are `net`, and `download` is `net` and `write`. `--plan` follows the
   builder steps back to a literal URL and shows its host (`net api.example.com`).
+
+### Binary Bodies and Downloads
+
+```
+Http::getBytes(url): byte[]
+Http::download(url, path): Long          // streams to disk; returns the size in bytes
+response.bytes(): byte[]                 // on any Http.Response
+```
+
+- `getBytes` and `download` throw `IOException` on a status other than 2xx. An error page is
+  never saved as the file.
+- `download` never holds the whole body in memory. The file appears only once all of it has
+  arrived, so a lost connection leaves the old file as it was.
+- For a download that needs a header, use the builder:
+  `Http::request("GET", url).header("Authorization", "Bearer t").download("report.pdf")`.
+- `response.body()` decodes with the charset the server names, and UTF-8 when it names none.
 
 ### Other Methods
 
@@ -2477,6 +2495,8 @@ h.url()                                // the underlying URL string
 h.get()                                // GET, response body as String
 h.get(["Authorization", "Bearer t"])   // GET with headers (alternating names/values)
 h.getJson()                            // GET, body parsed as JSON (see Json::parse)
+h.bytes()                              // GET, response body as byte[]; throws unless 2xx
+h.download("users.zip")                // GET to a file, streamed; throws unless 2xx
 
 h.post("body text")                    // POST, response body as String
 h.postJson("{\"name\": \"Bob\"}")      // POST with Content-Type: application/json
@@ -2666,7 +2686,7 @@ An HTTP server, on the JDK's own implementation — no dependency.
 
 ```onion
 val server = Server::start("localhost", 8080)
-server.handle("/hello", (req) -> Server::text("hi " + req.method()))
+server.get("/hello/:name") { req -> Server::text("hi " + req.param("name")) }
 server.await()
 ```
 
@@ -2676,8 +2696,31 @@ process ends; `stop()` stops accepting and waits a second for handlers in flight
 
 ### Routing
 
-`handle(path, handler)` matches one exact path. `handleAll(handler)` catches everything
-else, which is where routing in Onion belongs:
+A route is a method and a path. A segment written `:name` matches any one segment, and
+`req.param("name")` returns it, decoded:
+
+```onion
+server
+  .get("/todos/:id") { req -> Server::text("todo " + req.param("id")) }
+  .post("/todos") { req -> Server::text(req.body()).withStatus(201) }
+  .delete("/todos/:id") { req -> Server::status(204, "") }
+```
+
+| Method | Routes |
+|---|---|
+| `get`, `post`, `put`, `delete`, `patch` | that HTTP method; `get` also answers HEAD |
+| `route(method, path, handler)` | any other method, such as `"OPTIONS"` |
+| `handle(path, handler)` | every method |
+| `files(prefix, directory)` | the files under a directory (see below) |
+| `handleAll(handler)` | whatever nothing else matched |
+
+- **The more literal route wins.** `/todos/new` is chosen over `/todos/:id`, in whatever order
+  they were added.
+- **Without `handleAll`**, a known path with another method is a 405 with an `Allow` header, and
+  an unknown path is a 404.
+- **A handler that throws** is a 500. The server keeps running.
+
+`handleAll` is also the place to route with `select`, when paths need a pattern:
 
 ```onion
 server.handleAll((req) -> select req.path() {
@@ -2687,26 +2730,67 @@ server.handleAll((req) -> select req.path() {
 })
 ```
 
-A handler that throws produces a 500 rather than taking the server down or leaving the
-client waiting on a socket that never answers.
+### Static files
+
+```onion
+server.files("/assets", "public")      // GET /assets/app.css is public/app.css
+```
+
+- The content type comes from the extension.
+- A directory answers with its `index.html`.
+- Files are sent from disk, so a large one does not fill the memory.
+- Nothing outside the directory is served: not through `..`, and not through a symbolic link.
+- A name that starts with a dot, such as `.env`, is a 404. `.well-known` is the exception.
 
 ### Request
 
-`method()`, `path()` (without the query string), `query()` (the raw one, `""` when absent),
-`body()` (read in full before the handler runs), `header(name)`, `headers()` and `params()`
-— the last two return `Map`s, in the order written.
+| Method | Returns |
+|---|---|
+| `method()`, `path()` | the path is without the query string |
+| `param(name)` | what `:name` matched; an error if the route has no such name |
+| `params()`, `query()` | the query parameters as a `Map`; the raw query string, `""` when absent |
+| `body()`, `bytes()` | the body as UTF-8 text, or as it was sent |
+| `header(name)`, `headers()` | one header or null; all of them as a `Map` |
+| `cookie(name)`, `cookies()` | one cookie or null; all of them as a `Map` |
+
+The body is read in full before the handler runs. A body over 10 MiB is a 413 and reaches no
+handler. `server.maxBodySize(bytes)` changes the limit.
 
 ### Response
 
-`Server::text`, `Server::json` and `Server::html` are 200s with the matching content type;
-`Server::notFound()` is a 404 and `Server::status(code, body)` is anything else. Responses
-are immutable, so `withStatus` and `withHeader` hand back a new one:
+| Function | Response |
+|---|---|
+| `Server::text`, `Server::json`, `Server::html` | 200 with text of that type |
+| `Server::bytes(content, contentType)` | 200 with bytes |
+| `Server::file(path)` | 200 with one file, sent from disk |
+| `Server::notFound()` | 404 |
+| `Server::status(code, body)` | anything else |
+
+`Server::file` serves exactly the path it is given. To let a client choose the file, use `files`.
+
+Responses are immutable, so `withStatus`, `withHeader` and `withCookie` hand back a new one:
 
 ```onion
 val r = Server::json("{\"a\":1}").withStatus(201).withHeader("X-Test", "yes")
 ```
 
-Building a response touches no socket, which is what lets a handler be tested on its own.
+Building a response touches no socket, so a handler can be tested on its own: read the answer
+back with `status()`, `body()`, `bytes()` and `header(name)`.
+
+### Cookies
+
+```onion
+val signedIn = Server::text("hi").withCookie("sid", token)
+val forAnHour = Server::text("hi").withCookie(Server::cookie("sid", token).maxAgeSeconds(3600).secure(true))
+val signedOut = Server::text("bye").withoutCookie("sid")
+```
+
+- By default a cookie lasts until the browser closes, covers every path, and is `HttpOnly` and
+  `SameSite=Lax`.
+- `Server::cookie` returns a `Server.Cookie`. Its steps are `maxAgeSeconds`, `path`, `domain`,
+  `secure`, `httpOnly` and `sameSite`.
+- The value may be any text. What a cookie cannot hold is percent-encoded, and `req.cookie`
+  decodes it.
 
 ---
 

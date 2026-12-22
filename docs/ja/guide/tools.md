@@ -240,10 +240,10 @@ plan: `digest` would
 
 | 効果 | 表示されるオペランド | 読み取り元 |
 |------|----------------------|------------|
-| `net` | ホスト（とポート） | `Http::get`/`post`/`put`/`delete`/`postJson`/`getResponse`/`postResponse`/`request`（ビルダーのステップをたどって `send()` まで）の URL、`http"…"` リソース、`Net::connect` |
+| `net` | ホスト（とポート） | `Http::get`/`post`/`put`/`delete`/`postJson`/`getResponse`/`postResponse`/`getBytes`/`download`/`request`（ビルダーのステップをたどって `send()` まで）の URL、`http"…"` リソース、`Net::connect` |
 | `exec` | コマンド（リテラルでない引数は `…`） | `Proc::capture`/`run`/`exec` のコマンドの語、`captureIn`/`runIn`/`execIn` ではディレクトリより後の語 |
 | `env` | 変数名 | `System::getenv("NAME")`、`Config::getEnv("NAME", …)` |
-| `read`/`write` | パス | `Files` の各操作のパス引数、`file"…"` リソース |
+| `read`/`write` | パス | `Files` の各操作と `download` のパス引数、`file"…"` リソース |
 
 オペランドが「既知」とみなされるのは、文字列リテラル、リテラルで*始まる*連結や補間
 （`"https://api.github.com/search?q=" + q` —— このような接頭辞から読むのは URL のホスト

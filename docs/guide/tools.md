@@ -248,10 +248,10 @@ and the program's own methods it calls, transitively):
 
 | Effect | Operand shown | Read from |
 |--------|---------------|-----------|
-| `net` | the host (and port) | the URL of `Http::get`/`post`/`put`/`delete`/`postJson`/`getResponse`/`postResponse`/`request` (through the builder steps to `send()`), an `http"…"` resource, `Net::connect` |
+| `net` | the host (and port) | the URL of `Http::get`/`post`/`put`/`delete`/`postJson`/`getResponse`/`postResponse`/`getBytes`/`download`/`request` (through the builder steps to `send()`), an `http"…"` resource, `Net::connect` |
 | `exec` | the command, with `…` for each non-literal argument | the command words of `Proc::capture`/`run`/`exec`, or those after the directory for `captureIn`/`runIn`/`execIn` |
 | `env` | the variable name | `System::getenv("NAME")`, `Config::getEnv("NAME", …)` |
-| `read`/`write` | the path | the path argument of `Files` operations, a `file"…"` resource |
+| `read`/`write` | the path | the path argument of `Files` operations and of `download`, a `file"…"` resource |
 
 An operand counts as known when it is a string literal; a concatenation or
 interpolation that *starts* with a literal (`"https://api.github.com/search?q=" + q` —

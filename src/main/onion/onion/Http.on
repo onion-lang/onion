@@ -2,6 +2,7 @@ module onion
 
 import {
   java.io.IOException
+  java.io.InputStream
   java.net.ConnectException
   java.net.NoRouteToHostException
   java.net.URI
@@ -13,10 +14,15 @@ import {
   java.net.http.HttpResponse
   java.net.http.HttpTimeoutException
   java.nio.channels.UnresolvedAddressException
+  java.nio.charset.Charset
   java.nio.charset.StandardCharsets
+  java.nio.file.Path
+  java.nio.file.StandardCopyOption
   java.time.Duration
   java.util.ArrayList
   java.util.List
+  java.util.UUID
+  java.nio.file.Files as JFiles
   javax.net.ssl.SSLHandshakeException
 }
 
@@ -28,7 +34,7 @@ import {
  * the status, build it with `Http::request(method, url)` (see `Request`).
  */
 final class Http {
-  static val client: HttpClient = HttpClient::newBuilder()
+  internal static val client: HttpClient = HttpClient::newBuilder()
     .connectTimeout(Duration::ofSeconds(30))
     .followRedirects(HttpClient.Redirect::NORMAL)
     .build()
@@ -39,7 +45,7 @@ public:
   /** Performs a GET request and returns the response body. */
   static def get(url: String?): String throws Exception {
     if url == null { return "" }
-    return fetch(to(url).GET()).body()
+    return fetchText(to(url).GET())
   }
 
   /**
@@ -48,27 +54,47 @@ public:
    */
   static def get(url: String?, headers: List[?]?): String throws Exception {
     if url == null { return "" }
-    return fetch(addHeaders(to(url).GET(), headers)).body()
+    return fetchText(addHeaders(to(url).GET(), headers))
   }
+
+  // ========== Binary GET ==========
+
+  /**
+   * Performs a GET request and returns the response body as bytes, for an image or an
+   * archive. Unlike `get`, a status other than 2xx throws IOException: an error page is
+   * never the file that was asked for.
+   */
+  static def getBytes(url: String): Byte[] throws IOException, InterruptedException {
+    val response = fetch(to(url).GET())
+    requireSuccess("GET", url, response.statusCode())
+    return response.body()
+  }
+
+  /**
+   * Performs a GET request and writes the response body to a file, without holding it in
+   * memory; returns its size in bytes. See `Request.download`.
+   */
+  static def download(url: String, path: String): Long throws IOException, InterruptedException =
+    request("GET", url).download(path)
 
   // ========== Simple POST ==========
 
   /** Performs a POST request with the given body. */
   static def post(url: String?, body: String?): String throws Exception {
     if url == null { return "" }
-    return fetch(to(url).POST(text(body ?: ""))).body()
+    return fetchText(to(url).POST(text(body ?: "")))
   }
 
   /** Performs a POST request with JSON body. */
   static def postJson(url: String?, jsonBody: String?): String throws Exception {
     if url == null { return "" }
-    return fetch(to(url).header("Content-Type", "application/json").POST(text(jsonBody ?: "{}"))).body()
+    return fetchText(to(url).header("Content-Type", "application/json").POST(text(jsonBody ?: "{}")))
   }
 
   /** Performs a POST request with custom headers. */
   static def post(url: String?, body: String?, headers: List[?]?): String throws Exception {
     if url == null { return "" }
-    return fetch(addHeaders(to(url).POST(text(body ?: "")), headers)).body()
+    return fetchText(addHeaders(to(url).POST(text(body ?: "")), headers))
   }
 
   // ========== Response with Status ==========
@@ -80,21 +106,40 @@ public:
    */
   class Response {
     val statusCode: Int
-    val content: String?
+    val content: Byte[]?
     val headerLines: List[String]?
+    var text: String? // decoded when first asked for, so a binary body never is
 
   public:
     def this(status: Int, body: String?, headers: List[String]?) {
       this.statusCode = status
-      this.content = body
+      this.content = if body == null { null } else { body.getBytes(StandardCharsets::UTF_8) }
+      this.text = body
+      this.headerLines = headers
+    }
+
+    internal def this(status: Int, content: Byte[], headers: List[String]) {
+      this.statusCode = status
+      this.content = content
+      this.text = null
       this.headerLines = headers
     }
 
     /** The status code. */
     def status(): Int = statusCode
 
-    /** The response body. */
-    def body(): String = content as String
+    /** The response body as text, in the charset the server named, or else UTF-8. */
+    def body(): String {
+      val bytes = content
+      if text == null && bytes != null { text = new String(bytes, Http::charsetOf(header("Content-Type"))) }
+      return text as String
+    }
+
+    /** The response body as it arrived, for one that is not text. */
+    def bytes(): Byte[] {
+      val bytes = content
+      return if bytes == null { new Byte[0] } else { bytes.clone() as Byte[] }
+    }
 
     /** The raw header lines. */
     def headers(): List[String] = headerLines as List[String]
@@ -119,9 +164,10 @@ public:
       return absent as String
     }
 
-    /** The status and the body's size in UTF-8 bytes, e.g. `Http.Response(200, 29 bytes)` (#3301). */
+    /** The status and the body's size, e.g. `Http.Response(200, 29 bytes)` (#3301). */
     override def toString(): String {
-      val size = (content ?: "").getBytes(StandardCharsets::UTF_8).length
+      val bytes = content
+      val size = if bytes == null { 0 } else { bytes.length }
       return "Http.Response(" + statusCode + ", " + size + " bytes)"
     }
   }
@@ -192,10 +238,10 @@ public:
     val verb: String
     val address: String
     val headerPairs: List[String] // alternating names and values
-    val content: String?          // null: no body
+    val content: Byte[]?          // null: no body
     val timeout: Long             // milliseconds; 0: no per-request timeout
 
-    internal def this(method: String, url: String, headers: List[String], body: String?, timeoutMillis: Long) {
+    internal def this(method: String, url: String, headers: List[String], body: Byte[]?, timeoutMillis: Long) {
       this.verb = method
       this.address = url
       this.headerPairs = headers
@@ -247,7 +293,14 @@ public:
     }
 
     /** Sets the request body (sent as UTF-8). `null` means no body. */
-    def body(body: String?): Request = new Request(verb, address, headerPairs, body, timeout)
+    def body(body: String?): Request =
+      bodyBytes(if body == null { null } else { body.getBytes(StandardCharsets::UTF_8) })
+
+    /**
+     * Sets a request body that is not text, sent as it is. Name its type with
+     * `.header("Content-Type", ...)`. `null` means no body.
+     */
+    def bodyBytes(body: Byte[]?): Request = new Request(verb, address, headerPairs, body, timeout)
 
     /**
      * Sets a per-request timeout: if no response arrives in time, `send()`
@@ -304,12 +357,28 @@ public:
      */
     def sendOrThrow(): Response throws IOException, InterruptedException = Http::toResponse(Http::fetch(builder()))
 
+    /**
+     * Sends the request and writes the response body to a file, without holding it in
+     * memory; returns its size in bytes. An existing file is replaced.
+     *
+     * The file appears only once all of it has arrived. A status other than 2xx, or a
+     * connection lost halfway, throws IOException and leaves what was there untouched.
+     * A timeout covers the wait for the response to start, not the transfer.
+     */
+    def download(path: String): Long throws IOException, InterruptedException {
+      val response = Http::client.send(builder().build(), HttpResponse.BodyHandlers::ofInputStream())
+      try (val body = response.body()) {
+        Http::requireSuccess(verb, address, response.statusCode())
+        return Http::save(body, Path::of(path))
+      }
+    }
+
     override def toString(): String = verb + " " + address
 
   private:
     def builder(): HttpRequest.Builder {
       val body = content
-      val publisher = if body == null { HttpRequest.BodyPublishers::noBody() } else { Http::text(body) }
+      val publisher = if body == null { HttpRequest.BodyPublishers::noBody() } else { HttpRequest.BodyPublishers::ofByteArray(body) }
       val builder = Http::addHeaders(Http::to(address).method(verb, publisher), headerPairs)
       if timeout > 0L { builder.timeout(Duration::ofMillis(timeout)) }
       return builder
@@ -392,13 +461,13 @@ public:
   /** Performs a PUT request. */
   static def put(url: String?, body: String?): String throws Exception {
     if url == null { return "" }
-    return fetch(to(url).PUT(text(body ?: ""))).body()
+    return fetchText(to(url).PUT(text(body ?: "")))
   }
 
   /** Performs a DELETE request. */
   static def delete(url: String?): String throws Exception {
     if url == null { return "" }
-    return fetch(to(url).DELETE()).body()
+    return fetchText(to(url).DELETE())
   }
 
   // ========== URL Utilities ==========
@@ -448,8 +517,49 @@ private:
 
   internal static def text(body: String): HttpRequest.BodyPublisher = HttpRequest.BodyPublishers::ofString(body)
 
-  internal static def fetch(request: HttpRequest.Builder): HttpResponse[String] =
-    client.send(request.build(), HttpResponse.BodyHandlers::ofString())
+  internal static def fetch(request: HttpRequest.Builder): HttpResponse[Byte[]] =
+    client.send(request.build(), HttpResponse.BodyHandlers::ofByteArray())
+
+  static def fetchText(request: HttpRequest.Builder): String = toResponse(fetch(request)).body()
+
+  /** The `charset` of a Content-Type; UTF-8 when it names none, or one this JVM lacks. */
+  internal static def charsetOf(contentType: String?): Charset {
+    if contentType != null {
+      foreach parameter: String in contentType.split(";") {
+        val pair = parameter.trim()
+        if !pair.regionMatches(true, 0, "charset=", 0, 8) { continue }
+        try {
+          return Charset::forName(pair.substring(8).replace("\"", "").trim())
+        } catch e: IllegalArgumentException {
+          return StandardCharsets::UTF_8
+        }
+      }
+    }
+    return StandardCharsets::UTF_8
+  }
+
+  internal static def requireSuccess(method: String, url: String, status: Int): void throws IOException {
+    if status < 200 || status >= 300 { throw new IOException(method + " " + url + ": HTTP " + status) }
+  }
+
+  /** Writes beside the target first, then moves it into place. */
+  internal static def save(body: InputStream, path: Path): Long throws IOException {
+    // Through a link, so that what it points to is replaced and not the link.
+    val target = if JFiles::exists(path) { path.toRealPath() } else { path.toAbsolutePath() }
+    if JFiles::isDirectory(target) { throw new IOException("Cannot download to a directory: " + path) }
+    if JFiles::exists(target) && !JFiles::isRegularFile(target) {
+      // A device or a pipe is written to, not replaced.
+      try (val out = JFiles::newOutputStream(target)) { return body.transferTo(out) }
+    }
+    val part = target.resolveSibling("." + target.getFileName() + "." + UUID::randomUUID() + ".part")
+    try {
+      val size = JFiles::copy(body, part)
+      JFiles::move(part, target, StandardCopyOption::REPLACE_EXISTING)
+      return size
+    } finally {
+      JFiles::deleteIfExists(part)
+    }
+  }
 
   /** Adds alternating names and values; a pair with a null in it is left out. */
   internal static def addHeaders(builder: HttpRequest.Builder, headers: List[?]?): HttpRequest.Builder {
@@ -462,7 +572,7 @@ private:
     return builder
   }
 
-  internal static def toResponse(response: HttpResponse[String]): Response {
+  internal static def toResponse(response: HttpResponse[Byte[]]): Response {
     val headers: List[String] = new ArrayList[String]()
     foreach (name, values) in response.headers().map() {
       foreach value in values {

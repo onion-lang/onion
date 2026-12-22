@@ -1154,3 +1154,16 @@ ys.add(9)            // Before: UnsupportedOperationException. Now: works, and x
 | `Colls::toList(args)` | `args.toList` |
 
 The literals are mutable, where `listOf`, `setOf` and `mapOf` were not.
+
+## `Server` refuses a request body over 10 MiB
+
+A body of any size used to be read into memory, so one request could exhaust it.
+
+```onion
+// To accept larger uploads, say how large
+server.maxBodySize(100L * 1024L * 1024L)
+```
+
+- **What you see:** the client gets a 413, and no handler runs.
+- **Also changed:** in a path given to `handle`, a segment that starts with `:` is now a
+  parameter. It used to match only itself.

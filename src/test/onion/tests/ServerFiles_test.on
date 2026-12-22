@@ -1,0 +1,148 @@
+import {
+  java.nio.file.Files as JFiles
+  java.nio.file.Path
+  onion.Files
+  onion.Http
+  onion.Net
+  onion.Server
+  onion.test.FunSuite
+}
+
+/** `Server.Instance.files` and `Server::file`: what is served, and above all what is not. */
+class ServerFilesSpec extends FunSuite {
+  val dir: String = Files::createTempDir("server-files")
+  val server: Server.Instance = Server::start("localhost", 0)
+  val base: String = "http://localhost:#{server.port()}"
+
+  def get(path: String): Http.Response = Http::getResponse(base + path)
+
+  /** The status for a path sent exactly as written: a client would tidy `..` away. */
+  def rawStatus(path: String): String {
+    val conn = Net::connect("localhost", server.port())
+    conn.write("GET #{path} HTTP/1.0\r\n\r\n")
+    val answer = conn.readAll()
+    conn.close()
+    assert(!answer.contains("SECRET"), path + ": " + answer)
+    return answer.split(" ")[1]
+  }
+
+public:
+  override def beforeAll(): void {
+    Files::mkdirs(dir + "/public/docs/deep")
+    Files::mkdirs(dir + "/public/empty")
+    Files::mkdirs(dir + "/public/.git")
+    Files::mkdirs(dir + "/public/.well-known")
+    Files::mkdirs(dir + "/public-private")
+    Files::writeText(dir + "/secret.txt", "SECRET")
+    Files::writeText(dir + "/public-private/secret.txt", "SECRET")
+    Files::writeText(dir + "/public/.env", "SECRET")
+    Files::writeText(dir + "/public/.git/config", "SECRET")
+    Files::writeText(dir + "/public/.well-known/security.txt", "contact")
+    Files::writeText(dir + "/public/index.html", "<h1>home</h1>")
+    Files::writeText(dir + "/public/docs/index.html", "docs")
+    Files::writeText(dir + "/public/app.CSS", "body{}")
+    Files::writeText(dir + "/public/a b.txt", "space")
+    Files::writeText(dir + "/public/none.txt", "")
+    Files::writeText(dir + "/public/data.weird", "?")
+    Files::writeBytes(dir + "/public/big.png", new Byte[300000])
+    server.files("/assets", dir + "/public")
+    server.files("/assets/docs/deep/", dir + "/public/docs")
+    server.get("/assets/api") { req -> Server::text("route") }
+    server.get("/report") { req -> Server::file(dir + "/public/big.png").withHeader("X-A", "b") }
+    server.get("/lost") { req -> Server::file(dir + "/nowhere") }
+  }
+
+  override def afterAll(): void {
+    server.stop()
+    Files::deleteDir(dir)
+  }
+
+  def this {
+    test("serves files with their content type") {
+      val css = get("/assets/app.CSS")
+      assertEquals("#{css.body()} #{css.header("Content-Type")}", "body{} text/css; charset=utf-8")
+      val png = get("/assets/big.png")
+      assertEquals("#{png.bytes().length} #{png.header("Content-Type")} #{png.header("Content-Length")}", "300000 image/png 300000")
+      assertEquals(get("/assets/data.weird").header("Content-Type"), "application/octet-stream")
+      assertEquals(get("/assets/a%20b.txt").body(), "space")
+      assertEquals("#{get("/assets/none.txt").status()}[#{get("/assets/none.txt").body()}]", "200[]")
+      assertEquals(get("/assets/.well-known/security.txt").body(), "contact")
+    }
+
+    test("answers a directory with its index, after adding the slash its links need") {
+      assertEquals(get("/assets/").body(), "<h1>home</h1>")
+      assertEquals(get("/assets/docs/").body(), "docs")
+      val bare = rawAnswer("/assets/docs?x=1")
+      assert(bare.contains(" 301 ") && bare.contains("Location: ./docs/?x=1\r\n"), bare)
+      assertEquals(get("/assets").body(), "<h1>home</h1>")
+      assertEquals(get("/assets/empty/").status(), 404)
+      assertEquals(get("/assets/app.CSS/").status(), 404)
+    }
+
+    test("serves nothing outside the directory") {
+      foreach path in ["/assets/../secret.txt", "/assets/%2e%2e/secret.txt", "/assets/..%2fsecret.txt", "/assets/%2e%2e%2fsecret.txt",
+          "/assets/..%5csecret.txt", "/assets/docs/../../secret.txt", "/assets/#{dir}/secret.txt", "/assets/%2F#{dir}/secret.txt",
+          "/assets-private/secret.txt", "/assets/../public-private/secret.txt", "/assets/secret.txt%00.css", "/assets//../secret.txt",
+          "/assets/./app.CSS"] {
+        assertEquals(path + " " + rawStatus(path), path + " 404")
+      }
+    }
+
+    test("serves no hidden file") {
+      foreach path in ["/assets/.env", "/assets/%2eenv", "/assets/.git/config"] { assertEquals(rawStatus(path), "404") }
+    }
+
+    test("does not follow a symbolic link out of the directory") {
+      try {
+        JFiles::createSymbolicLink(Path::of(dir + "/public/out.txt"), Path::of(dir + "/secret.txt"))
+        JFiles::createSymbolicLink(Path::of(dir + "/public/in.txt"), Path::of(dir + "/public/a b.txt"))
+      } catch e: Exception {
+        println("no symbolic links here: " + e.getMessage())
+        return
+      }
+      assertEquals(rawStatus("/assets/out.txt"), "404")
+      assertEquals(get("/assets/in.txt").body(), "space")
+    }
+
+    test("puts routes first, then the longest prefix") {
+      assertEquals(get("/assets/api").body(), "route")
+      assertEquals(get("/assets/docs/deep/").body(), "docs")
+    }
+
+    test("answers HEAD, and 405 to a method that is not for files") {
+      val head = Http::request("HEAD", base + "/assets/big.png").sendOrThrow()
+      assertEquals("#{head.status()} #{head.header("Content-Length")} #{head.bytes().length}", "200 300000 0")
+      val post = Http::postResponse(base + "/assets/app.CSS", "x")
+      assertEquals("#{post.status()} #{post.header("Allow")}", "405 GET, HEAD")
+      assertEquals(Http::postResponse(base + "/assets/nope", "x").status(), 404)
+    }
+
+    test("a handler can answer with one file") {
+      val r = get("/report")
+      assertEquals("#{r.bytes().length} #{r.header("Content-Type")} #{r.header("X-A")}", "300000 image/png b")
+      assertEquals(Server::file(dir + "/public/a b.txt").body(), "space")
+      try {
+        Server::file(dir + "/nowhere")
+        fail("a missing file was accepted")
+      } catch e: java.nio.file.NoSuchFileException {}
+    }
+
+    test("refuses to serve a directory that is not there") {
+      try {
+        server.files("/x", dir + "/nowhere")
+        fail("a missing directory was accepted")
+      } catch e: IllegalArgumentException { assert(e.getMessage().contains("nowhere")) }
+    }
+  }
+
+private:
+  def rawAnswer(path: String): String {
+    val conn = Net::connect("localhost", server.port())
+    conn.write("GET #{path} HTTP/1.0\r\n\r\n")
+    val answer = conn.readAll()
+    conn.close()
+    return answer
+  }
+}
+
+new ServerFilesSpec().run()

@@ -57,7 +57,7 @@ final class OnionTypingChecks {
   /** Onion library classes whose methods return a new value and leave the receiver as it was. */
   static def isImmutableBuilder(className: String): Boolean {
     val name = className.replace(DOLLAR, DOT)
-    return name == "onion.Http.Request" || name == "onion.Server.Response" || name == "onion.Shape" || name == "onion.Lossless" ||
+    return name == "onion.Http.Request" || name == "onion.Server.Response" || name == "onion.Server.Cookie" || name == "onion.Shape" || name == "onion.Lossless" ||
       name == "onion.Defect" || name == "onion.Origin" || name == "onion.llm.Claude"
   }
 

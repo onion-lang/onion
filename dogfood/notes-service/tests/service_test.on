@@ -19,8 +19,7 @@ class ServiceSuite extends FunSuite {
 public:
   override def beforeAll(): void {
     store.createTable()
-    val api = new Api(store)
-    server.handleAll { request -> api.handle(request) }
+    new Api(store).mount(server)
   }
 
   override def beforeEach(): void { db.update("truncate table note restart identity") }
@@ -46,6 +45,14 @@ public:
       assertEquals(refused.status(), 400)
       assert(refused.body().contains("title"), refused.body())
       assertEquals(call("GET", "").body(), "[]")
+    }
+
+    test("tells an unknown note from a method it does not have") {
+      assertEquals(call("GET", "/99").status(), 404)
+      assertEquals(call("GET", "/abc").status(), 404)
+      val refused = call("PUT", "/1")
+      assertEquals(refused.status(), 405)
+      assertEquals(refused.header("Allow"), "DELETE, GET, HEAD")
     }
 
     test("serves many clients at once") {

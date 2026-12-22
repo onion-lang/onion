@@ -2,6 +2,7 @@ module onion.compiler.optimization
 
 import {
   onion.compiler.TypedAST
+  onion.compiler.Types::*
 }
 
 /** What tail call optimization turns into a loop: how a body calls itself, and where its parameters live. */
@@ -89,7 +90,6 @@ public:
 final class SelfCalls {
 public:
   // `ClassType` and `ObjectType` are JVM interfaces. Cast to access members of `Type`.
-  static def asType(objectType: TypedAST.ObjectType): TypedAST.Type = objectType as TypedAST.Type
   static def nameOf(objectType: TypedAST.ObjectType): String = asType(objectType).name()
 
   /** Whether `owner` is the `java.lang` box class of the primitive `primitive`. */

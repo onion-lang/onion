@@ -5,6 +5,7 @@ import {
   onion.compiler.ClassTable
   onion.compiler.Modifier
   onion.compiler.TypedAST
+  onion.compiler.Types::*
 }
 
 /**
@@ -25,17 +26,6 @@ import {
  * fixes: `Integer`'s view of `Comparable` is `Comparable[Integer]`.
  */
 final class TypeRelations {
-  static def asType(x: Object): TypedAST.Type = x as TypedAST.Type
-  static def nameOf(x: Object): String = (x as TypedAST.Type).name()
-  static def isTypeVariable(x: Object): Boolean = x is TypedAST.TypeVariableType
-  static def isApplied(x: Object): Boolean = x is TypedAST.AppliedClassType
-  static def isNullable(x: Object): Boolean = x is TypedAST.NullableType
-  static def isWildcard(x: Object): Boolean = x is TypedAST.WildcardType
-  static def isClassType(x: Object): Boolean = x is TypedAST.ClassType
-  static def applied(x: Object): TypedAST.AppliedClassType = x as TypedAST.AppliedClassType
-  static def inner(x: Object): TypedAST.Type = (x as TypedAST.NullableType).innerType()
-  static def variable(x: Object): TypedAST.TypeVariableType = x as TypedAST.TypeVariableType
-
 
   /** The views of `target` that are views of the class `raw`. */
   static def viewsOf(table: ClassTable, target: Object, raw: Object): ArrayList[TypedAST.AppliedClassType] {
@@ -49,7 +39,7 @@ final class TypeRelations {
 
   /** `target` itself when it is an applied `raw`, else its first view of `raw`; null when it has none. */
   static def viewOf(table: ClassTable, target: Object, raw: Object): TypedAST.AppliedClassType? {
-    if isApplied(target) && sameClass(applied(target).raw(), raw) { return applied(target) }
+    if isApplied(target) && sameClass(asApplied(target).raw(), raw) { return asApplied(target) }
     val views = viewsOf(table, target, raw)
     return if views.isEmpty() { null } else { views.get(0) }
   }
@@ -63,12 +53,12 @@ final class TypeRelations {
 
   /** Whether the two types can share no value; only a sure answer is `true`. */
   static def provablyDisjoint(left: TypedAST.Type, right: TypedAST.Type): Boolean {
-    val l: Object = if isNullable(left) { inner(left) } else { left }
-    val r: Object = if isNullable(right) { inner(right) } else { right }
+    val l: Object = if isNullable(left) { innerOf(left) } else { left }
+    val r: Object = if isNullable(right) { innerOf(right) } else { right }
     if isTypeVariable(l) || isTypeVariable(r) { return false }
     if !isClassType(l) || !isClassType(r) { return false }
-    val le = if isApplied(l) { applied(l).raw() } else { l as TypedAST.ClassType }
-    val re = if isApplied(r) { applied(r).raw() } else { r as TypedAST.ClassType }
+    val le = if isApplied(l) { asApplied(l).raw() } else { l as TypedAST.ClassType }
+    val re = if isApplied(r) { asApplied(r).raw() } else { r as TypedAST.ClassType }
     // A non-final class and an interface can meet in a subclass (JLS 5.5.1).
     val mayMeet = (le.isInterface() && !Modifier::isFinal(re.modifier())) || (re.isInterface() && !Modifier::isFinal(le.modifier()))
     return !TypedAST.TypeRules::isSuperType(asType(le), asType(re)) && !TypedAST.TypeRules::isSuperType(asType(re), asType(le)) && !mayMeet
@@ -95,7 +85,7 @@ final class TypeRelations {
 
   /** Type arguments are invariant: the two must be the same type, a variable only itself. */
   static def sameTypeArgument(expected: TypedAST.Type, actual: TypedAST.Type, table: ClassTable): Boolean {
-    if isTypeVariable(expected) && isTypeVariable(actual) { return variable(expected).widen() === variable(actual).widen() }
+    if isTypeVariable(expected) && isTypeVariable(actual) { return asTypeVariable(expected).widen() === asTypeVariable(actual).widen() }
     if isTypeVariable(expected) || isTypeVariable(actual) { return false }
     if isWildcard(expected) {
       if isWildcard(actual) { return false }
@@ -110,16 +100,15 @@ final class TypeRelations {
       if isTypeVariable(upper) { return TypedAST.TypeRules::isSuperTypeByIdentity(upper, actual) }
       return isAssignableWithBoxing(upper, actual, table, true)
     }
-    if isNullable(expected) && isNullable(actual) { return sameTypeArgument(inner(expected), inner(actual), table) }
+    if isNullable(expected) && isNullable(actual) { return sameTypeArgument(innerOf(expected), innerOf(actual), table) }
     if isApplied(expected) && isApplied(actual) {
-      return sameClass(applied(expected).raw(), applied(actual).raw()) &&
-             sameTypeArguments(applied(expected).typeArguments(), applied(actual).typeArguments(), table)
+      return sameClass(asApplied(expected).raw(), asApplied(actual).raw()) &&
+             sameTypeArguments(asApplied(expected).typeArguments(), asApplied(actual).typeArguments(), table)
     }
     return isAssignableWithBoxing(expected, actual, table, false) && isAssignableWithBoxing(actual, expected, table, false)
   }
 
 public:
-
   /**
    * Whether `expected` is a supertype of the box `boxed`. An applied `expected` is matched
    * against the box's own view: `Comparable[JInteger]` fits `Integer`, `Comparable[String]`
@@ -127,10 +116,10 @@ public:
    */
   static def boxSupertypeAccepts(table: ClassTable, expected: TypedAST.ClassType, boxed: TypedAST.ClassType): Boolean {
     if !isApplied(expected) { return TypedAST.TypeRules::isSuperType(asType(expected), asType(boxed)) }
-    val wanted = applied(expected)
+    val wanted = asApplied(expected)
     val arguments = wanted.typeArguments()
     val nonNull = new TypedAST.Type[arguments.length]
-    for var i: Int = 0; i < arguments.length; i++ { nonNull[i] = if isNullable(arguments[i]) { inner(arguments[i]) } else { arguments[i] } }
+    for var i: Int = 0; i < arguments.length; i++ { nonNull[i] = if isNullable(arguments[i]) { innerOf(arguments[i]) } else { arguments[i] } }
     foreach view in viewsOf(table, boxed, wanted.raw()) {
       if TypedAST.TypeRules::isSuperType(wanted, view) || TypedAST.TypeRules::isSuperType(AppliedTypeViews::appliedType(wanted.raw(), nonNull), view) { return true }
     }
@@ -143,12 +132,12 @@ public:
    * concrete view decides.
    */
   static def ownViewRejects(table: ClassTable, expected: TypedAST.Type, actual: TypedAST.Type): Boolean {
-    if isNullable(expected) && isNullable(actual) { return ownViewRejects(table, inner(expected), inner(actual)) }
-    if isNullable(expected) { return ownViewRejects(table, inner(expected), actual) }
-    if isNullable(actual) { return ownViewRejects(table, expected, inner(actual)) }
+    if isNullable(expected) && isNullable(actual) { return ownViewRejects(table, innerOf(expected), innerOf(actual)) }
+    if isNullable(expected) { return ownViewRejects(table, innerOf(expected), actual) }
+    if isNullable(actual) { return ownViewRejects(table, expected, innerOf(actual)) }
     if isApplied(actual) || isTypeVariable(actual) { return false }
     if !isApplied(expected) || !isClassType(actual) { return false }
-    val wanted = applied(expected)
+    val wanted = asApplied(expected)
     if sameClass(wanted.raw(), actual) || TypeCheckingHelpers::containsTypeVariable(wanted) { return false }
     val views = viewsOf(table, actual, wanted.raw())
     if views.isEmpty() { return false }
@@ -197,12 +186,12 @@ public:
    * the general rule.
    */
   static def boundVariablesFit(table: ClassTable, upper: TypedAST.Type, actual: TypedAST.Type): Boolean {
-    if isNullable(upper) { return boundVariablesFit(table, inner(upper), actual) }
-    if isNullable(actual) { return boundVariablesFit(table, upper, inner(actual)) }
+    if isNullable(upper) { return boundVariablesFit(table, innerOf(upper), actual) }
+    if isNullable(actual) { return boundVariablesFit(table, upper, innerOf(actual)) }
     if isTypeVariable(upper) { return TypedAST.TypeRules::isSuperTypeByIdentity(upper, actual) }
     if !isApplied(upper) || !TypeCheckingHelpers::containsTypeVariable(upper) { return true }
-    val wanted = applied(upper)
-    if isTypeVariable(actual) { return typeVariableFitsAppliedBound(wanted, variable(actual), table) }
+    val wanted = asApplied(upper)
+    if isTypeVariable(actual) { return typeVariableFitsAppliedBound(wanted, asTypeVariable(actual), table) }
     if !isClassType(actual) { return true }
     val view = viewOf(table, actual, wanted.raw())
     // A raw value, or one with no applied view of the bound's class: the general rule decides.
@@ -222,8 +211,8 @@ public:
       // Boxing. An applied target is matched against the box's own view, not by erasure.
       if actual === TypedAST.BasicType::VOID { return false }
       val boxed = onion.compiler.toolbox.OnionBoxingRules::boxedType(table, actual as Object as TypedAST.BasicType)
-      if isApplied(expected) { return boxSupertypeAccepts(table, applied(expected), boxed) }
-      if isNullable(expected) && isApplied(inner(expected)) { return boxSupertypeAccepts(table, applied(inner(expected)), boxed) }
+      if isApplied(expected) { return boxSupertypeAccepts(table, asApplied(expected), boxed) }
+      if isNullable(expected) && isApplied(innerOf(expected)) { return boxSupertypeAccepts(table, asApplied(innerOf(expected)), boxed) }
       return TypedAST.TypeRules::isAssignable(expected, asType(boxed))
     }
     if expected.isBasicType() && !actual.isBasicType() {
@@ -233,19 +222,19 @@ public:
     }
     if isNullable(expected) && isNullable(actual) {
       // `Int?` fits `Long?` only as the same primitive (#2730).
-      if inner(expected).isBasicType() && inner(actual).isBasicType() { return inner(expected) === inner(actual) }
+      if innerOf(expected).isBasicType() && innerOf(actual).isBasicType() { return innerOf(expected) === innerOf(actual) }
       // A nullable applied generic (`Node[T]?`) is matched by the invariant rule below (#295).
-      return isAssignableWithBoxing(inner(expected), inner(actual), table, topLevel)
+      return isAssignableWithBoxing(innerOf(expected), innerOf(actual), table, topLevel)
     }
     // `T? <- T`: a non-null value widens to the nullable type.
-    if isNullable(expected) { return isAssignableWithBoxing(inner(expected), actual, table, topLevel) }
+    if isNullable(expected) { return isAssignableWithBoxing(innerOf(expected), actual, table, topLevel) }
     if !isApplied(expected) { return false }
-    if isTypeVariable(actual) { return topLevel && typeVariableFitsAppliedBound(applied(expected), variable(actual), table) }
+    if isTypeVariable(actual) { return topLevel && typeVariableFitsAppliedBound(asApplied(expected), asTypeVariable(actual), table) }
     if !isApplied(actual) { return false }
     // Type arguments are invariant: a Box[Dog] is not a Box[Animal], which could then
     // store a Cat. So each pair of arguments must be assignable both ways.
-    val wanted = applied(expected)
-    val given = applied(actual)
+    val wanted = asApplied(expected)
+    val given = asApplied(actual)
     val wantedArguments = wanted.typeArguments()
     val givenArguments = given.typeArguments()
     if !sameClass(wanted.raw(), given.raw()) || wantedArguments.length != givenArguments.length { return false }
@@ -261,7 +250,7 @@ public:
   static def sameClass(left: Object, right: Object): Boolean = left === right || nameOf(left) == nameOf(right)
 
   static def isBareNullableTypeVariable(tp: TypedAST.Type): Boolean =
-    isTypeVariable(tp) && variable(tp).nullability() == TypedAST.Nullability::valueOf("Nullable")
+    isTypeVariable(tp) && asTypeVariable(tp).nullability() == TypedAST.Nullability::valueOf("Nullable")
 
   static def isConstructorArgAssignable(expected: TypedAST.Type, actual: TypedAST.Type, table: ClassTable): Boolean =
     !(expected.isBasicType() && actual.isNullType()) && isAssignableWithBoxing(expected, actual, table)

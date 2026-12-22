@@ -706,7 +706,7 @@ private:
         returned = w
         return env
       case n: AST.Assignment =>
-        val target = name(n.lhs())
+        val target = OnionAstScans::fieldName(n.lhs())
         if target == null || !env.has(target as String) { return null }
         val w = expr(n.rhs(), env)
         return if w == null { null } else { env.bind(target as String, w as Int[]) }
@@ -740,7 +740,7 @@ private:
 
   /** `lhs op= rhs`: 0 adds, 1 subtracts, 2 multiplies. */
   def update(lhs: AST.Expression, env: ProverEnv, op: Int, rhs: AST.Expression): ProverEnv? {
-    val target = name(lhs)
+    val target = OnionAstScans::fieldName(lhs)
     if target == null || !env.has(target as String) { return null }
     val r = expr(rhs, env)
     if r == null { return null }
@@ -750,16 +750,6 @@ private:
   }
 
   // ---- expressions -----------------------------------------------------------------------
-
-  def name(e: AST.Expression): String? {
-    if e is AST.Id { return (e as AST.Id).name() }
-    if e is AST.UnqualifiedFieldReference { return (e as AST.UnqualifiedFieldReference).name() }
-    if e is AST.MemberSelection {
-      val m = e as AST.MemberSelection
-      if m.target() is AST.CurrentInstance { return m.name() }
-    }
-    return null
-  }
 
   def expr(e: AST.Expression, env: ProverEnv): Int[]? {
     if e is AST.IntegerLiteral { return bb.constant(W, (e as AST.IntegerLiteral).value() as Long) }
@@ -783,7 +773,7 @@ private:
       val c = e as AST.MethodCall
       if c.target() is AST.Id { return memberCall((c.target() as AST.Id).name(), c.name(), c.argsList(), env) }
     }
-    val n = name(e)
+    val n = OnionAstScans::fieldName(e)
     if n == null { return null }
     return env.get(n as String)
   }

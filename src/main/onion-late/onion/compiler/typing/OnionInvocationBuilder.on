@@ -11,6 +11,7 @@ import {
   onion.compiler.LocalContext
   onion.compiler.SemanticError
   onion.compiler.TypedAST
+  onion.compiler.Types::*
   java.util.Map as Subst
 }
 
@@ -27,9 +28,6 @@ final class OnionInvocationBuilder {
 
   /** The separator Rewriting puts between a trait and its type argument in an instance class name. */
   static val MANGLE: String = "$" + "$"
-
-  static def asType(x: Object): TypedAST.Type = x as TypedAST.Type
-  static def nameOf(x: Object): String = (x as TypedAST.Type).name()
 
   static def simpleName(n: String): String {
     val i = n.lastIndexOf(".")

@@ -6,12 +6,11 @@ import {
   onion.compiler.SemanticError
   onion.compiler.SemanticErrorReporter
   onion.compiler.TypedAST
+  onion.compiler.Types::*
 }
 
 /** Assignment conversion and the non-null proofs used to suppress platform unboxing warnings. */
 final class AssignmentConversion(val host: BodyHost) {
-
-  static def asType(value: Object): TypedAST.Type = value as TypedAST.Type
 
   // Empty literals take their element types from the slot. Applied types are interned.
   def targetLiteral(expected: TypedAST.Type, term: TypedAST.Term): TypedAST.Term {

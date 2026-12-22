@@ -3,6 +3,7 @@ module onion.compiler.typing
 import {
   onion.compiler.ClassTable
   onion.compiler.TypedAST
+  onion.compiler.Types::*
 }
 
 /**
@@ -14,30 +15,19 @@ import {
  *   Collection[? extends T]   takes a List[T] (#2341)
  */
 final class AssignabilitySupport {
-  static def asType(x: Object): TypedAST.Type = x as TypedAST.Type
-  static def isApplied(x: Object): Boolean = x is TypedAST.AppliedClassType
-  static def applied(x: Object): TypedAST.AppliedClassType = x as TypedAST.AppliedClassType
-  static def isTypeVariable(x: Object): Boolean = x is TypedAST.TypeVariableType
-  static def variable(x: Object): TypedAST.TypeVariableType = x as TypedAST.TypeVariableType
-  static def isClassType(x: Object): Boolean = x is TypedAST.ClassType
-  static def classType(x: Object): TypedAST.ClassType = x as TypedAST.ClassType
-  static def isNullable(x: Object): Boolean = x is TypedAST.NullableType
-  static def inner(x: Object): TypedAST.Type = (x as TypedAST.NullableType).innerType()
-  static def isWildcard(x: Object): Boolean = x is TypedAST.WildcardType
-  static def wildcard(x: Object): TypedAST.WildcardType = x as TypedAST.WildcardType
 
   static def sameClass(left: TypedAST.ClassType, right: TypedAST.ClassType): Boolean =
     left === right || (left as TypedAST.Type).name() == (right as TypedAST.Type).name()
 
   /** A type variable, or the nullable form of one. */
-  static def variableLike(t: TypedAST.Type): Boolean = isTypeVariable(t) || (isNullable(t) && isTypeVariable(inner(t)))
+  static def variableLike(t: TypedAST.Type): Boolean = isTypeVariable(t) || (isNullable(t) && isTypeVariable(innerOf(t)))
 
   static def containsTypeVariable(tp: TypedAST.Type): Boolean = TypeCheckingHelpers::containsTypeVariable(tp)
 
   /** One type argument against another; type arguments are invariant. */
   static def argumentFits(e: TypedAST.Type, a: TypedAST.Type, table: ClassTable): Boolean {
     if isWildcard(e) && !isWildcard(a) {
-      val w = wildcard(e)
+      val w = asWildcard(e)
       val lower = w.lowerBoundOrNull()
       if lower != null {
         // `? super L` with a variable on either side: the rule overload resolution uses (#2367, #2399).
@@ -68,7 +58,6 @@ final class AssignabilitySupport {
   }
 
 public:
-
   /**
    * Whether `actual` fills `expected` by the assignment rule. `nested` is inside a type
    * argument, where a variable must not widen to its bound.
@@ -79,15 +68,15 @@ public:
     if isTypeVariable(expected) {
       // The variable itself, not its erased bound: only the identity-aware chain walk can
       // tell a T whose bound passes through it from one that shares a root (#2259).
-      return TypedAST.TypeRules::isSuperType(expected, actual) && TypeCheckingHelpers::fitsTypeVariable(variable(expected), actual)
+      return TypedAST.TypeRules::isSuperType(expected, actual) && TypeCheckingHelpers::fitsTypeVariable(asTypeVariable(expected), actual)
     }
-    if isNullable(expected) && isTypeVariable(inner(expected)) {
-      val unwrapped = if isNullable(actual) { inner(actual) } else { actual }
-      return structurallyAssignable(inner(expected), unwrapped, table, nested)
+    if isNullable(expected) && isTypeVariable(innerOf(expected)) {
+      val unwrapped = if isNullable(actual) { innerOf(actual) } else { actual }
+      return structurallyAssignable(innerOf(expected), unwrapped, table, nested)
     }
     if isApplied(expected) && isApplied(actual) {
-      val ae = applied(expected)
-      val aa = applied(actual)
+      val ae = asApplied(expected)
+      val aa = asApplied(actual)
       if sameClass(ae.raw(), aa.raw()) { return argumentsMatch(ae, aa, table) }
       // Different classes: read `actual` as `expected`'s class (ArrayList[T] is a List[T], #269).
       val views = AppliedTypeViews::views(table, aa)
@@ -98,9 +87,9 @@ public:
     }
     // `T extends Comparable[T]` is a `Comparable[T]`, as a call argument is (#2338).
     if isApplied(expected) && isTypeVariable(actual) && !nested &&
-        TypeRelations::typeVariableFitsAppliedBound(applied(expected), variable(actual), table) { return true }
+        TypeRelations::typeVariableFitsAppliedBound(asApplied(expected), asTypeVariable(actual), table) { return true }
     if isApplied(expected) && containsTypeVariable(expected) {
-      return isClassType(actual) && sameClass(applied(expected).raw(), classType(actual))
+      return isClassType(actual) && sameClass(asApplied(expected).raw(), asClassType(actual))
     }
     // Erased generic slots hold boxes, so an `int` result fills `Function1[T, Integer]` (#319).
     return TypeRelations::isAssignableWithBoxing(expected, actual, table)
@@ -134,7 +123,7 @@ public:
       if closure.producesOnlyNull() { return true }
       val tp: Object = closure.`type`()
       if !isApplied(tp) { return false }
-      val arguments = applied(tp).typeArguments()
+      val arguments = asApplied(tp).typeArguments()
       return arguments.length > 0 && arguments[arguments.length - 1].isBottomType()
     }
     if term is TypedAST.Begin {

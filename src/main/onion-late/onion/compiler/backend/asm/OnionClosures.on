@@ -6,6 +6,7 @@ import {
   onion.compiler.LocalFrame
   onion.compiler.Modifier
   onion.compiler.TypedAST
+  onion.compiler.Types
   org.objectweb.asm.ClassWriter
   org.objectweb.asm.Opcodes
   org.objectweb.asm.Type as AsmType
@@ -109,18 +110,10 @@ private:
   // `ClassType` is a JVM interface separate from the class `Type`.
   static def asType(classType: Object): TypedAST.Type = classType as TypedAST.Type
 
-  static def isReference(tp: AsmType): Boolean = tp.getSort() == AsmType::OBJECT || tp.getSort() == AsmType::ARRAY
-
   static def fieldName(binding: ClosureLocalBinding): String = "captured_" + binding.frameIndex() + "_" + binding.index()
 
   static def fieldType(binding: ClosureLocalBinding): AsmType =
     if binding.isBoxed() { AsmUtil::boxAsmType(binding.tp()) } else { OnionLocals::localType(binding.tp()) }
-
-  static def asmTypes(types: TypedAST.Type[]): AsmType[] {
-    val result = new AsmType[types.length]
-    for var i: Int = 0; i < types.length; i++ { result[i] = AsmUtil::asmType(types[i]) }
-    return result
-  }
 
   // `(this$0, captured...)V`: the enclosing instance first, when there is one.
   static def constructorDescriptor(captured: ArrayList[ClosureLocalBinding], outerThisType: TypedAST.Type?): String {
@@ -135,7 +128,7 @@ private:
                    frame: LocalFrame, captured: ArrayList[ClosureLocalBinding], outerThisType: TypedAST.Type?): Byte[] {
     val cw = new RobustClassWriter(ClassWriter::COMPUTE_FRAMES | ClassWriter::COMPUTE_MAXS)
     val interfaces = new String[1]
-    interfaces[0] = AsmUtil::internalName(asType(interfaceType).name())
+    interfaces[0] = AsmUtil::internalName(Types::asType(interfaceType).name())
     cw.visit(Opcodes::V17, Opcodes::ACC_PUBLIC, className, null, AsmUtil::internalName("java.lang.Object"), interfaces)
 
     // The closure's lines are lines of its host's source file. Without this the JVM
@@ -192,7 +185,7 @@ private:
   // The method of the function interface, at the lambda's own types.
   def bodyMethod(cw: ClassWriter, className: String, method: TypedAST.Method, body: TypedAST.ActionStatement, frame: LocalFrame,
                  captured: ArrayList[ClosureLocalBinding]): void {
-    val argTypes = asmTypes(method.arguments())
+    val argTypes = AsmUtil::asmTypes(method.arguments())
     val returnType = AsmUtil::asmType(method.returnType())
     val gen = MethodEmitter::newGenerator(cw, Opcodes::ACC_PUBLIC, method.name(), returnType, argTypes)
 
@@ -226,9 +219,9 @@ private:
   def bridge(cw: ClassWriter, className: String, interfaceType: TypedAST.ClassType, implMethod: TypedAST.Method): void {
     val slot = interfaceMethod(interfaceType, implMethod.name(), implMethod.arguments().length)
     if slot == null || Modifier::isStatic(slot.modifier()) { return }
-    val bridgeArgTypes = asmTypes(slot.arguments())
+    val bridgeArgTypes = AsmUtil::asmTypes(slot.arguments())
     val bridgeReturnType = AsmUtil::asmType(slot.returnType())
-    val implArgTypes = asmTypes(implMethod.arguments())
+    val implArgTypes = AsmUtil::asmTypes(implMethod.arguments())
     val implReturnType = AsmUtil::asmType(implMethod.returnType())
 
     val bridgeDesc = CodegenGlue::methodDescriptor(bridgeReturnType, bridgeArgTypes)
@@ -239,25 +232,10 @@ private:
     val gen = MethodEmitter::newGenerator(cw, access, implMethod.name(), bridgeReturnType, bridgeArgTypes)
 
     gen.loadThis()
-    for var i: Int = 0; i < bridgeArgTypes.length; i++ {
-      gen.loadArg(i)
-      val desired = implArgTypes[i]
-      val provided = bridgeArgTypes[i]
-      if desired != provided {
-        if isReference(provided) && !isReference(desired) {
-          gen.unbox(desired)
-        } else if !isReference(provided) && isReference(desired) {
-          gen.valueOf(provided)
-        } else if isReference(desired) {
-          gen.checkCast(desired)
-        } else {
-          gen.cast(provided, desired)
-        }
-      }
-    }
+    gen.loadBridgeArguments(bridgeArgTypes, implArgTypes)
 
     gen.invokeVirtual(AsmUtil::objectType(className), new AsmMethod(implMethod.name(), implDesc))
-    if implReturnType != AsmType::VOID_TYPE && !isReference(implReturnType) && isReference(bridgeReturnType) {
+    if implReturnType != AsmType::VOID_TYPE && !AsmUtil::isReference(implReturnType) && AsmUtil::isReference(bridgeReturnType) {
       gen.valueOf(implReturnType)
     }
     gen.returnValue()

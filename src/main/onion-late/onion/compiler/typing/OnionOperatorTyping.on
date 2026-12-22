@@ -8,6 +8,7 @@ import {
   onion.compiler.Modifier
   onion.compiler.SemanticError
   onion.compiler.TypedAST
+  onion.compiler.Types::*
   java.lang.Boolean as JBoolean
 }
 
@@ -27,17 +28,7 @@ import {
 final class OnionOperatorTyping {
   val host: BodyHost
 
-  static def asType(x: Object): TypedAST.Type = x as TypedAST.Type
-  static def isNullable(x: Object): Boolean = x is TypedAST.NullableType
   static def displayOf(x: Object): String = (x as TypedAST.NullableType).displayName()
-  static def isObjectType(x: Object): Boolean = x is TypedAST.ObjectType
-  static def objectType(x: Object): TypedAST.ObjectType = x as TypedAST.ObjectType
-  static def basic(x: Object): TypedAST.BasicType = x as TypedAST.BasicType
-  static def one(t: TypedAST.Term): TypedAST.Term[] {
-    val a = new TypedAST.Term[1]
-    a[0] = t
-    return a
-  }
   static def pair(a: TypedAST.Term, b: TypedAST.Term): TypedAST.Term[] {
     val xs = new TypedAST.Term[2]
     xs[0] = a
@@ -67,7 +58,7 @@ final class OnionOperatorTyping {
 
   def typed(node: AST.Expression, context: LocalContext): TypedAST.Term? = host.typed(node, context, null)
 
-  def numeric(t: TypedAST.Type): Boolean = t.isBasicType() && host.isNumeric(basic(t))
+  def numeric(t: TypedAST.Type): Boolean = t.isBasicType() && host.isNumeric(asBasic(t))
   def hasNumericType(term: TypedAST.Term): Boolean = numeric(term.`type`())
 
   def promote(left: TypedAST.Type, right: TypedAST.Type): TypedAST.Type? {
@@ -133,9 +124,9 @@ final class OnionOperatorTyping {
     val bothNumeric = numeric(host.tryUnboxToNumeric(left).`type`()) && numeric(host.tryUnboxToNumeric(right).`type`())
     val t = left.`type`()
     if isObjectType(t) && !bothNumeric && !right.isBasicType() && !right.isNullType() {
-      val found = host.findMethods(objectType(t), "compareTo", one(right))
+      val found = host.findMethods(asObjectType(t), "compareTo", Items::term(right))
       if found.length == 1 && host.isInt(found[0].returnType()) && !Modifier::isStatic(found[0].modifier()) {
-        return new TypedAST.Call(left, found[0], one(right))
+        return new TypedAST.Call(left, found[0], Items::term(right))
       }
     }
     return null
@@ -294,8 +285,6 @@ final class OnionOperatorTyping {
     ))
   }
 
-  static def noItems(): Object[] = new Object[0]
-
 public:
   def this(host: BodyHost) {
     this.host = host
@@ -375,8 +364,8 @@ public:
     if !left.`type`().isBasicType() {
       val t = left.`type`()
       if isObjectType(t) {
-        val params = one(right)
-        val method = host.tryFindMethod(node, objectType(t), "add", params)
+        val params = Items::term(right)
+        val method = host.tryFindMethod(node, asObjectType(t), "add", params)
         if method == null {
           host.report(SemanticError::METHOD_NOT_FOUND, node, Items::of(t, "add", host.types(params)))
           return Absent::noTerm()
@@ -390,8 +379,8 @@ public:
       operandError(node, left.`type`(), right.`type`())
       return Absent::noTerm()
     }
-    val lt = basic(left.`type`())
-    val rt = basic(right.`type`())
+    val lt = asBasic(left.`type`())
+    val rt = asBasic(right.`type`())
     if !lt.isInteger() || !rt.isInteger() {
       operandError(node, left.`type`(), right.`type`())
       return Absent::noTerm()
@@ -421,8 +410,8 @@ public:
       if !reportNullableOperandIfPresent(node, left, right) { operandError(node, left.`type`(), right.`type`()) }
       return Absent::noTerm()
     }
-    val lt = basic(left.`type`())
-    val rt = basic(right.`type`())
+    val lt = asBasic(left.`type`())
+    val rt = asBasic(right.`type`())
     var resultType: TypedAST.Type? = null
     if lt.isInteger() && rt.isInteger() { resultType = promote(asType(lt), asType(rt)) }
     else if lt.isBoolean() && rt.isBoolean() { resultType = TypedAST.BasicType::BOOLEAN }
@@ -501,11 +490,11 @@ public:
     if name == null { return Absent::noTerm() }
     val t = left.`type`()
     if !isObjectType(t) || !(right.`type`().isObjectType() || right.`type`().isBasicType()) { return Absent::noTerm() }
-    val params = one(right)
-    val method = host.tryFindMethod(node, objectType(t), name as String, params)
-    if method != null { return host.operatorCall(left, method as TypedAST.Method, params, objectType(t)) }
+    val params = Items::term(right)
+    val method = host.tryFindMethod(node, asObjectType(t), name as String, params)
+    if method != null { return host.operatorCall(left, method as TypedAST.Method, params, asObjectType(t)) }
     // No member method: an operator from an `extension` block, or null for the caller's fallback.
-    return host.tryExtensionOperatorMethod(node, name as String, left, objectType(t), right)
+    return host.tryExtensionOperatorMethod(node, name as String, left, asObjectType(t), right)
   }
 
   def reportNullableOperandIfPresent(node: AST.BinaryExpression, left: TypedAST.Term, right: TypedAST.Term): Boolean {
@@ -548,7 +537,7 @@ public:
     if !hasNumericType(term) {
       // `-x` on an object is `x.negate()`, as BigDecimal and BigInteger spell it.
       if host.isUnaryMinus(kind) && isObjectType(term.`type`()) {
-        val target = objectType(term.`type`())
+        val target = asObjectType(term.`type`())
         val negate = host.tryFindMethod(node, target, "negate", new TypedAST.Term[0])
         if negate != null { return host.operatorCall(term, negate as TypedAST.Method, new TypedAST.Term[0], target) }
       }
@@ -646,7 +635,7 @@ public:
     if operand is TypedAST.RefField { return postUpdateField(operand as TypedAST.RefField, operand, termNode, kind, context) }
     if operand is TypedAST.RefStaticField { return postUpdateStatic(operand as TypedAST.RefStaticField, operand, termNode, kind, context) }
     if operand is TypedAST.RefArray { return postUpdateArray(operand as TypedAST.RefArray, operand, kind, context) }
-    host.report(SemanticError::LVALUE_REQUIRED, termNode, noItems())
+    host.report(SemanticError::LVALUE_REQUIRED, termNode, Items::none())
     return Absent::noTerm()
   }
 }

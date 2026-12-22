@@ -8,6 +8,7 @@ import {
   onion.compiler.LocalContext
   onion.compiler.SemanticError
   onion.compiler.TypedAST
+  onion.compiler.Types::*
 }
 
 /**
@@ -21,14 +22,8 @@ import {
 final class OnionCallableValues {
   val host: CallableHost
 
-  static def isObject(x: Object?): Boolean = x is TypedAST.ObjectType
-  static def objectType(x: Object): TypedAST.ObjectType = x as TypedAST.ObjectType
-  static def isNullable(x: Object?): Boolean = x is TypedAST.NullableType
-  static def nullable(x: Object): TypedAST.NullableType = x as TypedAST.NullableType
-  static def asType(x: Object): TypedAST.Type = x as TypedAST.Type
-
   static def hasCallMethod(tp: Object?): Boolean =
-    isObject(tp) && objectType(tp as Object).methods("call").length > 0
+    isObjectType(tp) && asObjectType(tp as Object).methods("call").length > 0
 
   def callOnTarget(node: AST.UnqualifiedMethodCall, target: TypedAST.Term, targetType: TypedAST.ObjectType,
                    params: TypedAST.Term[], context: LocalContext, expected: TypedAST.Type?): Object {
@@ -60,15 +55,15 @@ public:
       context.recordUsage(node.name())
       // A null check narrows `g: (A -> B)?` for `g(x)` as it does for `g.call(x)` (#3493).
       val effective: Object? = context.getEffectiveType(node.name())
-      if isObject(effective) {
-        val targetType = objectType(effective as Object)
+      if isObjectType(effective) {
+        val targetType = asObjectType(effective as Object)
         val ref: TypedAST.Term =
           if !Objects::equals(effective, binding.tp()) { new TypedAST.AsInstanceOf(new TypedAST.RefLocal(binding), asType(targetType)) }
           else { new TypedAST.RefLocal(binding) }
         return callOnTarget(node, ref, targetType, params, context, expected)
       }
-      if isNullable(effective) && hasCallMethod(nullable(effective as Object).innerType()) {
-        return reportNullable(node, nullable(effective as Object))
+      if isNullable(effective) && hasCallMethod(asNullable(effective as Object).innerType()) {
+        return reportNullable(node, asNullable(effective as Object))
       }
       return host.notFound()
     }
@@ -88,14 +83,14 @@ public:
           narrowed = host.flowNarrowing(context, node.name())
         }
         val tp: Object? = if narrowed == null { field.`type`() } else { narrowed }
-        if isObject(tp) {
-          val targetType = objectType(tp as Object)
+        if isObjectType(tp) {
+          val targetType = asObjectType(tp as Object)
           val ref: TypedAST.Term =
             if !Objects::equals(tp, field.`type`()) { new TypedAST.AsInstanceOf(fieldTerm, asType(targetType)) } else { fieldTerm }
           return callOnTarget(node, ref, targetType, params, context, expected)
         }
-        if isNullable(tp) && hasCallMethod(nullable(tp as Object).innerType()) {
-          return reportNullable(node, nullable(tp as Object))
+        if isNullable(tp) && hasCallMethod(asNullable(tp as Object).innerType()) {
+          return reportNullable(node, asNullable(tp as Object))
         }
       }
     }

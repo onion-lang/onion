@@ -15,7 +15,6 @@ final class NotConstant extends RuntimeException("not a constant condition") {}
 final class LiteralCondition(val name: String, val value: Object) {
   static def unknown(): NotConstant = new NotConstant()
 
-  static def isText(x: Object): Boolean = x is String
   static def number(x: Object): JDouble =
     if x is Number { new JDouble((x as Number).doubleValue()) } else { throw unknown() }
 

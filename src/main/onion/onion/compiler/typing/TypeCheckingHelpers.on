@@ -7,6 +7,7 @@ import {
   java.util.LinkedHashMap
   onion.compiler.ClassTable
   onion.compiler.TypedAST
+  onion.compiler.Types::*
 }
 
 interface JoinReport {
@@ -30,20 +31,6 @@ public:
  *   if c { t } else { "s" }, t: T             T's bound joined with String
  */
 final class TypeCheckingHelpers {
-  static def asType(x: Object): TypedAST.Type = x as TypedAST.Type
-  static def nameOf(x: Object): String = (x as TypedAST.Type).name()
-  static def isTypeVariable(x: Object): Boolean = x is TypedAST.TypeVariableType
-  static def variable(x: Object): TypedAST.TypeVariableType = x as TypedAST.TypeVariableType
-  static def isApplied(x: Object): Boolean = x is TypedAST.AppliedClassType
-  static def applied(x: Object): TypedAST.AppliedClassType = x as TypedAST.AppliedClassType
-  static def isNullable(x: Object): Boolean = x is TypedAST.NullableType
-  static def inner(x: Object): TypedAST.Type = (x as TypedAST.NullableType).innerType()
-  static def isWildcard(x: Object): Boolean = x is TypedAST.WildcardType
-  static def wildcard(x: Object): TypedAST.WildcardType = x as TypedAST.WildcardType
-  static def isClassType(x: Object): Boolean = x is TypedAST.ClassType
-  static def classType(x: Object): TypedAST.ClassType = x as TypedAST.ClassType
-  static def isArray(x: Object): Boolean = x is TypedAST.ArrayType
-  static def array(x: Object): TypedAST.ArrayType = x as TypedAST.ArrayType
   static def sameClass(left: Object, right: Object): Boolean = left === right || nameOf(left) == nameOf(right)
   static def isVoid(x: Object): Boolean = x === TypedAST.BasicType::VOID
   static def absent(): TypedAST.Type {
@@ -60,48 +47,48 @@ final class TypeCheckingHelpers {
   /** Whether `actual` is a value of the type variable `tv`: the variable itself, or one whose bound chain reaches it. */
   static def isValueOf(tv: TypedAST.TypeVariableType, actual: TypedAST.Type): Boolean {
     if actual.isNullType() { return true }
-    if isTypeVariable(actual) { return variable(actual).declared() === tv.declared() || isValueOf(tv, asType(variable(actual).upperBound())) }
-    if isWildcard(actual) { return isValueOf(tv, wildcard(actual).upperBound()) }
-    if isNullable(actual) { return isValueOf(tv, inner(actual)) }
+    if isTypeVariable(actual) { return asTypeVariable(actual).declared() === tv.declared() || isValueOf(tv, asType(asTypeVariable(actual).upperBound())) }
+    if isWildcard(actual) { return isValueOf(tv, asWildcard(actual).upperBound()) }
+    if isNullable(actual) { return isValueOf(tv, innerOf(actual)) }
     return false
   }
 
   /** The bound a type variable joins through: a bound that mentions a type variable joins as its raw class. */
   static def joinBound(tv: TypedAST.TypeVariableType): TypedAST.Type {
     val bound: Object = tv.upperBound()
-    return if isApplied(bound) && containsTypeVariable(asType(bound)) { asType(applied(bound).raw()) } else { asType(bound) }
+    return if isApplied(bound) && containsTypeVariable(asType(bound)) { asType(asApplied(bound).raw()) } else { asType(bound) }
   }
 
   static def joinsInto(upper: TypedAST.Type, other: TypedAST.Type): Boolean {
     if !TypedAST.TypeRules::isSuperType(upper, other) { return false }
-    if isTypeVariable(upper) { return fitsTypeVariable(variable(upper), other) }
-    if isNullable(upper) && isTypeVariable(inner(upper)) { return fitsTypeVariable(variable(inner(upper)), other) }
+    if isTypeVariable(upper) { return fitsTypeVariable(asTypeVariable(upper), other) }
+    if isNullable(upper) && isTypeVariable(innerOf(upper)) { return fitsTypeVariable(asTypeVariable(innerOf(upper)), other) }
     return true
   }
 
   static def sameArgument(expected: TypedAST.Type, actual: TypedAST.Type): Boolean {
     if isWildcard(expected) { return true }
-    if isTypeVariable(expected) && isTypeVariable(actual) { return variable(expected).declared() === variable(actual).declared() }
-    if isApplied(expected) && isApplied(actual) && sameClass(applied(expected).raw(), applied(actual).raw()) {
-      val wanted = applied(expected).typeArguments()
-      val given = applied(actual).typeArguments()
+    if isTypeVariable(expected) && isTypeVariable(actual) { return asTypeVariable(expected).declared() === asTypeVariable(actual).declared() }
+    if isApplied(expected) && isApplied(actual) && sameClass(asApplied(expected).raw(), asApplied(actual).raw()) {
+      val wanted = asApplied(expected).typeArguments()
+      val given = asApplied(actual).typeArguments()
       if wanted.length != given.length { return false }
       for var i: Int = 0; i < wanted.length; i++ {
         if !sameArgument(wanted[i], given[i]) { return false }
       }
       return true
     }
-    if isNullable(expected) && isNullable(actual) { return sameArgument(inner(expected), inner(actual)) }
+    if isNullable(expected) && isNullable(actual) { return sameArgument(innerOf(expected), innerOf(actual)) }
     return !containsTypeVariable(expected) && !containsTypeVariable(actual)
   }
 
   /** Type arguments that mention a type variable must match exactly; others keep the loose rule. */
   static def argumentsFit(table: ClassTable, upper: TypedAST.Type, other: TypedAST.Type): Boolean {
-    if isNullable(upper) && isNullable(other) { return argumentsFit(table, inner(upper), inner(other)) }
-    if isNullable(upper) { return argumentsFit(table, inner(upper), other) }
+    if isNullable(upper) && isNullable(other) { return argumentsFit(table, innerOf(upper), innerOf(other)) }
+    if isNullable(upper) { return argumentsFit(table, innerOf(upper), other) }
     if !isApplied(upper) || !isApplied(other) { return true }
-    val wanted = applied(upper)
-    val given = applied(other)
+    val wanted = asApplied(upper)
+    val given = asApplied(other)
     if !containsTypeVariable(upper) && !containsTypeVariable(other) { return true }
     var view: TypedAST.AppliedClassType? = null
     if sameClass(wanted.raw(), given.raw()) {
@@ -169,39 +156,38 @@ final class TypeCheckingHelpers {
   }
 
 public:
-
   /** `Collection[? extends String]` read as `Collection[String]`: what an argument is retyped against (#3171). */
   static def wildcardsAtBounds(formal: TypedAST.Type): TypedAST.Type {
     if !isApplied(formal) { return formal }
-    val arguments = applied(formal).typeArguments()
+    val arguments = asApplied(formal).typeArguments()
     var any: Boolean = false
     val read = new TypedAST.Type[arguments.length]
     for var i: Int = 0; i < arguments.length; i++ {
       if isWildcard(arguments[i]) {
         any = true
-        read[i] = atBound(wildcard(arguments[i]))
+        read[i] = atBound(asWildcard(arguments[i]))
       } else {
         read[i] = arguments[i]
       }
     }
-    return if any { asType(AppliedTypeViews::appliedType(applied(formal).raw(), read)) } else { formal }
+    return if any { asType(AppliedTypeViews::appliedType(asApplied(formal).raw(), read)) } else { formal }
   }
 
   static def containsTypeVariable(tp: TypedAST.Type): Boolean {
     if isTypeVariable(tp) { return true }
     if isApplied(tp) {
-      val arguments = applied(tp).typeArguments()
+      val arguments = asApplied(tp).typeArguments()
       for var i: Int = 0; i < arguments.length; i++ {
         if containsTypeVariable(arguments[i]) { return true }
       }
       return false
     }
-    if isArray(tp) { return containsTypeVariable(array(tp).component()) }
-    if isNullable(tp) { return containsTypeVariable(inner(tp)) }
+    if isArray(tp) { return containsTypeVariable(asArray(tp).component()) }
+    if isNullable(tp) { return containsTypeVariable(innerOf(tp)) }
     if isWildcard(tp) {
       // `? extends U` carries a type variable through its bound (#259).
-      val lower = wildcard(tp).lowerBoundOrNull()
-      return containsTypeVariable(wildcard(tp).upperBound()) || (lower != null && containsTypeVariable(lower))
+      val lower = asWildcard(tp).lowerBoundOrNull()
+      return containsTypeVariable(asWildcard(tp).upperBound()) || (lower != null && containsTypeVariable(lower))
     }
     return false
   }
@@ -221,10 +207,10 @@ public:
   /** The bound a type variable (or a nullable one) joins through, nullable when the variable may hold null; null for any other type. */
   static def boundOf(tp: TypedAST.Type): TypedAST.Type {
     if isTypeVariable(tp) {
-      val bound = joinBound(variable(tp))
-      return if variable(tp).nullability().toString() == "Nullable" { TypedAST.NullableType::of(bound) } else { bound }
+      val bound = joinBound(asTypeVariable(tp))
+      return if asTypeVariable(tp).nullability().toString() == "Nullable" { TypedAST.NullableType::of(bound) } else { bound }
     }
-    if isNullable(tp) && isTypeVariable(inner(tp)) { return TypedAST.NullableType::of(joinBound(variable(inner(tp)))) }
+    if isNullable(tp) && isTypeVariable(innerOf(tp)) { return TypedAST.NullableType::of(joinBound(asTypeVariable(innerOf(tp)))) }
     return absent()
   }
 
@@ -250,29 +236,29 @@ public:
     val rightBound = boundOf(right)
     if rightBound != null { return leastUpperBound(table, left, rightBound, rootClass, report) }
     if !left.isBasicType() && !right.isBasicType() {
-      if isApplied(left) && isApplied(right) && sameClass(applied(left).raw(), applied(right).raw()) {
+      if isApplied(left) && isApplied(right) && sameClass(asApplied(left).raw(), asApplied(right).raw()) {
         // Arguments that differ join as `Option[?]`, not the raw `Option` (#3255).
-        val arguments = applied(left).typeArguments()
-        if containsTypeVariable(left) || containsTypeVariable(right) || arguments.length != applied(right).typeArguments().length {
-          return asType(applied(left).raw())
+        val arguments = asApplied(left).typeArguments()
+        if containsTypeVariable(left) || containsTypeVariable(right) || arguments.length != asApplied(right).typeArguments().length {
+          return asType(asApplied(left).raw())
         }
         val anything = new TypedAST.Type[arguments.length]
         val any = asType(new TypedAST.WildcardType(asType(rootClass), absent()))
         for var i: Int = 0; i < anything.length; i++ { anything[i] = any }
-        return asType(AppliedTypeViews::appliedType(applied(left).raw(), anything))
+        return asType(AppliedTypeViews::appliedType(asApplied(left).raw(), anything))
       }
       if isClassType(left) && isClassType(right) {
         // The nearest common ancestor; erased when its arguments do not fit both branches.
-        val join = nearestCommonAncestor(classType(left), classType(right), rootClass)
+        val join = nearestCommonAncestor(asClassType(left), asClassType(right), rootClass)
         if isApplied(join) && containsTypeVariable(join) && !(argumentsFit(table, join, left) && argumentsFit(table, join, right)) {
-          return asType(applied(join).raw())
+          return asType(asApplied(join).raw())
         }
         return join
       }
-      if isArray(left) && isArray(right) && array(left).dimension() == array(right).dimension() {
+      if isArray(left) && isArray(right) && asArray(left).dimension() == asArray(right).dimension() {
         // Arrays are covariant on the JVM: the array of the components' join, when that is a reference type.
-        val component = leastUpperBound(table, array(left).component(), array(right).component(), rootClass, TypeCheckingHelpers::silent)
-        if component != null && !component.isBasicType() { return asType(array(left).table().loadArray(component, array(left).dimension())) }
+        val component = leastUpperBound(table, asArray(left).component(), asArray(right).component(), rootClass, TypeCheckingHelpers::silent)
+        if component != null && !component.isBasicType() { return asType(asArray(left).table().loadArray(component, asArray(left).dimension())) }
         return asType(rootClass)
       }
       return asType(rootClass)
@@ -306,7 +292,7 @@ public:
   }
 
   /** A wildcard collapsed to its bound; any other type itself. */
-  static def effectiveType(tp: TypedAST.Type): TypedAST.Type = if isWildcard(tp) { atBound(wildcard(tp)) } else { tp }
+  static def effectiveType(tp: TypedAST.Type): TypedAST.Type = if isWildcard(tp) { atBound(asWildcard(tp)) } else { tp }
 
   static val silent: JoinReport = new SilentJoinReport()
 

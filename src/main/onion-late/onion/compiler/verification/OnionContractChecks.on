@@ -18,6 +18,7 @@ import {
   onion.compiler.Modifier
   onion.compiler.OnionClassLoader
   onion.compiler.TypedAST
+  onion.compiler.Types::*
   onion.compiler.WarningCategory
   onion.compiler.exceptions.CompilationException
   onion.compiler.pipeline.CompilerPhase
@@ -148,8 +149,6 @@ final class OnionBuildRun {
   val typed: List[TypedAST.ClassDefinition]
   val byName: HashMap[String, TypedAST.ClassDefinition]
   var inferred: UnitEffects?
-
-  static def nameOf(t: Object): String = (t as TypedAST.Type).name()
 
   /** The whole program's effects, inferred the first time a check needs them. */
   def unitEffects(): UnitEffects {

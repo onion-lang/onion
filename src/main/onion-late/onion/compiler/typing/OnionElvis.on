@@ -6,6 +6,7 @@ import {
   onion.compiler.LocalContext
   onion.compiler.SemanticError
   onion.compiler.TypedAST
+  onion.compiler.Types::*
 }
 
 /**
@@ -18,14 +19,8 @@ import {
 final class OnionElvis {
   val host: BodyHost
 
-  static def asType(x: Object): TypedAST.Type = x as TypedAST.Type
-  static def isNullable(x: Object): Boolean = x is TypedAST.NullableType
-  static def inner(x: Object): TypedAST.Type = (x as TypedAST.NullableType).innerType()
-  static def isBasic(x: Object): Boolean = x is TypedAST.BasicType
-  static def isTypeVariable(x: Object): Boolean = x is TypedAST.TypeVariableType
-  static def variable(x: Object): TypedAST.TypeVariableType = x as TypedAST.TypeVariableType
   static def nullableVariable(t: TypedAST.Type): Boolean =
-    isTypeVariable(t) && variable(t).nullability().toString() == "Nullable"
+    isTypeVariable(t) && asTypeVariable(t).nullability().toString() == "Nullable"
 
   /** A nullable primitive holds a box at run time, so its non-null form is the box. */
   def boxedInner(t: TypedAST.Type): TypedAST.Type {
@@ -34,15 +29,15 @@ final class OnionElvis {
   }
 
   def nonNullOf(t: TypedAST.Type): TypedAST.Type {
-    if isNullable(t) { return boxedInner(inner(t)) }
-    if nullableVariable(t) { return asType(variable(t).nonNullView()) }
+    if isNullable(t) { return boxedInner(innerOf(t)) }
+    if nullableVariable(t) { return asType(asTypeVariable(t).nonNullView()) }
     return t
   }
 
   static def definitelyNonNull(t: TypedAST.Type): Boolean {
     if isNullable(t) { return false }
     if t.isNullType() { return false }
-    if isTypeVariable(t) { return variable(t).nullability().toString() == "NonNull" }
+    if isTypeVariable(t) { return asTypeVariable(t).nullability().toString() == "NonNull" }
     return true
   }
 
@@ -80,8 +75,8 @@ public:
       return Absent::noTerm()
     }
     var resultType = leftT
-    if isNullable(leftT) && definitelyNonNull(right.`type`()) { resultType = boxedInner(inner(leftT)) }
-    else if nullableVariable(leftT) && definitelyNonNull(right.`type`()) { resultType = asType(variable(leftT).nonNullView()) }
+    if isNullable(leftT) && definitelyNonNull(right.`type`()) { resultType = boxedInner(innerOf(leftT)) }
+    else if nullableVariable(leftT) && definitelyNonNull(right.`type`()) { resultType = asType(asTypeVariable(leftT).nonNullView()) }
     return host.elvisTerm(resultType, left, right)
   }
 }

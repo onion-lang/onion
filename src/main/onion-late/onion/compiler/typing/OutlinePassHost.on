@@ -12,6 +12,7 @@ import {
   onion.compiler.SemanticError
   onion.compiler.ShapeFormats
   onion.compiler.TypedAST
+  onion.compiler.Types
   onion.compiler.Typing
   onion.compiler.generics.Erasure
   onion.compiler.toolbox.OnionBoxingRules
@@ -124,7 +125,7 @@ public:
   def typeParameters(params: List[TypeParam]): TypedAST.TypeParameter[] {
     val result = new ArrayList[TypedAST.TypeParameter]()
     foreach param in params {
-      result.add(new TypedAST.TypeParameter(param.name(), java.util.Optional::ofNullable(CallParts::asType(param.upperBound())),
+      result.add(new TypedAST.TypeParameter(param.name(), java.util.Optional::ofNullable(Types::asType(param.upperBound())),
         param.variableType().nullability(), param.constraints()))
     }
     return result.toArray(new TypedAST.TypeParameter[0])
@@ -139,7 +140,7 @@ public:
     if nodes.isEmpty() { return }
     val params = new ArrayList[TypedAST.TypeParameter]()
     foreach node in nodes {
-      params.add(new TypedAST.TypeParameter(node.name(), java.util.Optional::ofNullable(CallParts::asType(rootClass())),
+      params.add(new TypedAST.TypeParameter(node.name(), java.util.Optional::ofNullable(Types::asType(rootClass())),
         TypedAST.Nullability::Platform, new ArrayList[TypedAST.ClassType]()))
     }
     definition.setTypeParameters(params.toArray(new TypedAST.TypeParameter[0]))

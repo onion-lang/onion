@@ -10,8 +10,8 @@ import {
   onion.compiler.LocalContext
   onion.compiler.Location
   onion.compiler.TypedAST
+  onion.compiler.Types
   onion.compiler.Typing
-  onion.compiler.SemanticError
   onion.compiler.WarningCategory
   onion.compiler.toolbox.MessageBundle
   onion.compiler.typing.session.BodyTypingContext
@@ -20,7 +20,7 @@ import {
 }
 
 /** Declaration lookup, enum initialization and top-level fields for the body pass. */
-final class TypeBodyHost(val typing: Typing, val unitContext: TypingUnitContext, val bodyContext: BodyTypingContext, val body: TypingBodyPass) {
+final class TypeBodyHost(val typing: Typing, val unitContext: TypingUnitContext, bodyContext: BodyTypingContext, body: TypingBodyPass) extends PassHost(bodyContext, body) {
   def hasDefaults(args: java.util.List[AST.Argument]): Boolean {
     foreach arg in args {
       if arg.defaultValue() != null { return true }
@@ -67,10 +67,6 @@ public:
     typing.setTypeParams(scope)
     try { run.run() } finally { typing.setTypeParams(previous) }
   }
-  def report(error: SemanticError, node: AST.Node, items: Object[]): void =
-    bodyContext.report(error, node, items)
-  def contractsOff(): Boolean =
-    bodyContext.contractMode() == ContractMode::valueOf("Off")
   def contractsAtRuntime(): Boolean =
     bodyContext.contractMode() == ContractMode::valueOf("Runtime")
   def warnRecordInvariantNotEnforced(node: AST.RecordDeclaration): void {
@@ -82,10 +78,6 @@ public:
     AST::hasModifier(node.modifiers(), AST::M_ABSTRACT())
   def isFinal(modifiers: Int): Boolean =
     AST::hasModifier(modifiers, AST::M_FINAL())
-  def requiresOf(node: AST.MethodDeclaration): AST.Expression[] =
-    node.requiresList().toArray(new AST.Expression[0])
-  def ensuresOf(node: AST.MethodDeclaration): AST.Expression[] =
-    node.ensuresList().toArray(new AST.Expression[0])
   def hasWorkInBody(node: AST.MethodDeclaration): Boolean =
     node.block() != null || !node.requiresList().isEmpty() || !node.ensuresList().isEmpty() || hasDefaults(node.argsList())
   def processConstructor(node: AST.ConstructorDeclaration): void { body.processConstructorDeclaration(node) }
@@ -128,12 +120,6 @@ public:
     body.contractClauses().processTypeContracts(definition, node.invariantsList().toArray(new AST.Expression[0]), node.historiesList().toArray(new AST.Expression[0]))
   def predefineRecordDefaults(node: AST.RecordDeclaration): void =
     body.predefineRecordDefaults(node)
-  def typed(node: AST.Expression, context: LocalContext, expected: TypedAST.Type): TypedAST.Term =
-    body.typed(node, context, expected) as TypedAST.Term
-  def processAssignable(node: AST.Node, expected: TypedAST.Type, term: TypedAST.Term): TypedAST.Term =
-    body.processAssignable(node, expected, term, false)
-  def translate(node: AST.BlockElement, context: LocalContext): TypedAST.ActionStatement =
-    body.translate(node, context)
   def mapFrom(node: AST.TypeNode): TypedAST.Type =
     typing.mapFrom(node)
   def enumConstructor(definition: TypedAST.ClassDefinition): TypedAST.ConstructorRef {
@@ -167,13 +153,11 @@ public:
     context.setStatic(true)
     return context
   }
-  def rootClass(): TypedAST.Type =
-    CallParts::asType(bodyContext.rootClass())
   def constructors(definition: TypedAST.ClassDefinition): Object =
     definition.constructors()
   def constantInit(constant: AST.EnumConstant, definition: TypedAST.ClassDefinition, ctor: TypedAST.ConstructorRef, ordinal: Int,
                    args: TypedAST.Term[]): TypedAST.ActionStatement {
-    val stringType = CallParts::asType(typing.loadRequired("java.lang.String"))
+    val stringType = Types::asType(typing.loadRequired("java.lang.String"))
     val params = new TypedAST.Term[args.length + 2]
     params[0] = new TypedAST.StringValue(constant.name(), stringType)
     params[1] = new TypedAST.IntValue(constant.location(), ordinal, false)

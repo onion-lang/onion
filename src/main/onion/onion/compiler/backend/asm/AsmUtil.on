@@ -21,9 +21,7 @@ public:
   def erased(tp: TypedAST.Type): AsmType = asmType(tp)
 
   def descriptor(result: TypedAST.Type, args: TypedAST.Type[]): String {
-    val erased = new AsmType[args.length]
-    for var i: Int = 0; i < args.length; i++ { erased[i] = asmType(args[i]) }
-    return AsmType::getMethodDescriptor(asmType(result), erased)
+    return AsmType::getMethodDescriptor(asmType(result), asmTypes(args))
   }
 
   static def internalName(name: String): String = name.replace('.', '/')
@@ -69,6 +67,14 @@ public:
     if tp is TypedAST.BottomType { return AsmType::VOID_TYPE }
     return objectType(JavaLangObject)
   }
+
+  static def asmTypes(types: TypedAST.Type[]): AsmType[] {
+    val result = new AsmType[types.length]
+    for var i: Int = 0; i < types.length; i++ { result[i] = asmType(types[i]) }
+    return result
+  }
+
+  static def isReference(tp: AsmType): Boolean = tp.getSort() == AsmType::OBJECT || tp.getSort() == AsmType::ARRAY
 
   /** A captured mutable primitive uses a specialized box shared with its closure. */
   static def boxAsmType(tp: TypedAST.Type): AsmType {

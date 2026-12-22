@@ -213,7 +213,7 @@ private:
     if classNames.isEmpty() { throw ProjectGlue::failure("Internal project error: successful compilation returned no classes") }
     OnionPathDependencies::rejectSharedClasses(name, classNames, staging.resolve("classes"), libraries.libraries())
     val distinct = new ArrayList[EntryPoint](new LinkedHashSet[EntryPoint](entryPoints))
-    Collections::sort(distinct, (a: EntryPoint, b: EntryPoint) -> compareEntries(a, b))
+    Collections::sort(distinct, (a: EntryPoint, b: EntryPoint) -> EntryPoint::compare(a, b))
     val state = new BuildState(BuildState::schema(), fingerprint, new ArrayList[String](classNames), distinct,
       new OnionEntryPoints().topLevelClasses(paths.root(), units))
     val statePath = staging.resolve("build-state.json")
@@ -224,16 +224,6 @@ private:
     }
     new OnionBuildRecords().promote(paths, staging, host.mover())
     return new ProjectBuild(paths, manifest, layout, state, false, resolved, functionClasses(manifest, resolved, libraries))
-  }
-
-  static def compareEntries(a: EntryPoint, b: EntryPoint): Int {
-    val bySource = a.source().compareTo(b.source())
-    if bySource != 0 { return bySource }
-    val byLine = Integer::compare(a.line(), b.line())
-    if byLine != 0 { return byLine }
-    val byColumn = Integer::compare(a.column(), b.column())
-    if byColumn != 0 { return byColumn }
-    return a.className().compareTo(b.className())
   }
 
   def readSources(sources: java.util.List[ProjectSource]): java.util.List[Byte[]] {

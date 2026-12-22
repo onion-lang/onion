@@ -1,6 +1,7 @@
 module onion.compiler.typing
 
 import {
+  onion.compiler.OnionAstScans
   java.util.ArrayList
   java.util.Collections
   java.util.HashMap
@@ -13,6 +14,8 @@ import {
   onion.compiler.Modifier
   onion.compiler.SemanticError
   onion.compiler.TypedAST
+  onion.compiler.Types
+  onion.compiler.Types::*
   onion.compiler.contracts.ExpressionText
   onion.compiler.contracts.ProofKind
   onion.compiler.toolbox.MessageBundle
@@ -125,7 +128,7 @@ public:
     if e is AST.UnqualifiedMethodCall {
       val call = e as AST.UnqualifiedMethodCall
       if call.name() == "old" && call.argsList().size() == 1 {
-        val f = fieldName(call.argsList().get(0))
+        val f = OnionAstScans::fieldName(call.argsList().get(0))
         if f == null { return null }
         return new HistorySide(true, f as String, false, 0)
       }
@@ -150,19 +153,9 @@ public:
         return new HistorySide(true, o.field, true, -(n.rhs() as AST.IntegerLiteral).value())
       }
     }
-    val f = fieldName(e)
+    val f = OnionAstScans::fieldName(e)
     if f == null { return null }
     return new HistorySide(false, f as String, false, 0)
-  }
-
-  static def fieldName(e: AST.Expression): String? {
-    if e is AST.Id { return (e as AST.Id).name() }
-    if e is AST.UnqualifiedFieldReference { return (e as AST.UnqualifiedFieldReference).name() }
-    if e is AST.MemberSelection {
-      val m = e as AST.MemberSelection
-      if m.target() is AST.CurrentInstance { return m.name() }
-    }
-    return null
   }
 
   static def mentionsOld(e: AST.Expression): Boolean {
@@ -395,8 +388,6 @@ public:
 final class EffectChecks {
 public:
   def this {}
-
-  static def typeName(x: Object): String = (x as TypedAST.Type).name()
 
   // Purity
 
@@ -697,9 +688,9 @@ public:
     }
     if fragments.isEmpty() { return }
     val toolClasses = new HashSet[String]()
-    foreach tool in tools { toolClasses.add(EffectChecks::typeName(tool.classType())) }
+    foreach tool in tools { toolClasses.add(Types::nameOf(tool.classType())) }
     foreach cd in classes {
-      if toolClasses.contains(EffectChecks::typeName(cd)) {
+      if toolClasses.contains(Types::nameOf(cd)) {
         foreach m in host.methods(cd) {
           if m is TypedAST.MethodDefinition {
             val md = m as TypedAST.MethodDefinition
@@ -745,7 +736,7 @@ public:
       if method != null {
         val m = method as TypedAST.Method
         val owner: Object? = m.affiliation()
-        if m.name() == "dispatch" && owner != null && EffectChecks::typeName(owner) == "onion.ToolCli" && c.parameters().length == 2 {
+        if m.name() == "dispatch" && owner != null && Types::nameOf(owner) == "onion.ToolCli" && c.parameters().length == 2 {
           return c
         }
       }
@@ -769,8 +760,6 @@ public:
  * proofs of an `ensures` and of an override, and the framing rules.
  */
 final class OnionContractPasses {
-  static def nameOf(x: Object): String = (x as TypedAST.Type).name()
-  static def asType(x: Object): TypedAST.Type = x as TypedAST.Type
 
   static def methodsOf(host: ContractPassHost, c: AST.ClassDeclaration): ArrayList[AST.MethodDeclaration] {
     val out = new ArrayList[AST.MethodDeclaration]()
@@ -973,12 +962,6 @@ public:
     val verdict = HistoryShapes::classify(e)
     if verdict == null { return Absent::noString() }
     return verdict as String
-  }
-
-  def simpleRelations(e: AST.Expression): String[] {
-    val out = new ArrayList[String]()
-    HistoryShapes::relations(e, out)
-    return out.toArray(new String[0])
   }
 
   def schedule(names: String[], mentions: String[][], topLevelReads: String[][]): DefaultSchedule =

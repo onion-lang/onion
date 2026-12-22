@@ -3,11 +3,8 @@ module onion.compiler.typing
 import {
   onion.compiler.AST
   onion.compiler.LocalContext
-  onion.compiler.Location
-  onion.compiler.SemanticError
   onion.compiler.TypedAST
   onion.compiler.Typing
-  onion.compiler.toolbox.OnionBoxingRules
   onion.compiler.typing.session.BodyTypingContext
   java.util.ArrayList
 }
@@ -22,14 +19,12 @@ public:
   def isVararg(): Boolean = vararg
 }
 
-final class ConstructionHost(val typing: Typing, val bodyContext: BodyTypingContext, val body: TypingBodyPass) {
+final class ConstructionHost(val typing: Typing, bodyContext: BodyTypingContext, body: TypingBodyPass) extends PassHost(bodyContext, body) {
   // A vararg failure reported here must not produce a second not-found diagnostic.
   val sentinel: Object = new Object()
 public:
   def reported(): Object =
     sentinel
-  def definition(): TypedAST.ClassDefinition =
-    bodyContext.definition()
   def typedQuietly(node: AST.Expression, context: LocalContext, expected: TypedAST.Type): TypedAST.Term =
     typing.withSuppressedReporting(() -> body.typed(node, context, expected)) as TypedAST.Term
   def substitutedFormals(typeRef: TypedAST.ClassType, c: TypedAST.ConstructorRef): TypedAST.Type[] {
@@ -41,44 +36,12 @@ public:
     }
     return result
   }
-  def fillsDefaults(c: TypedAST.ConstructorRef, count: Int): Boolean {
-    if !(c is TypedAST.ConstructorDefinition) { return false }
-    val ctor = c as TypedAST.ConstructorDefinition
-    val args = ctor.argumentsWithDefaults()
-    return args != null && count < args.length && count >= ctor.minArguments()
-  }
-  def isConstructorDefinition(c: TypedAST.ConstructorRef): Boolean =
-    (c is TypedAST.ConstructorDefinition)
   def findConstructorWhere(typeRef: TypedAST.ClassType, params: TypedAST.Term[], fits: java.util.function.BiPredicate[TypedAST.ConstructorRef, TypedAST.Term[]]): TypedAST.ConstructorRef[] =
     typeRef.findConstructor(params, (c: TypedAST.ConstructorRef) -> fits.test(c, params))
   def isConstructorAccessibleByNew(c: TypedAST.ConstructorRef): Boolean =
     MemberAccess::isConstructorAccessibleByNew(c, bodyContext.definition())
-  def isAssignableWithBoxing(target: TypedAST.Type, source: TypedAST.Type): Boolean =
-    TypeRelations::isAssignableWithBoxing(target, source, bodyContext.table(), true)
-  def isConstructorArgAssignable(target: TypedAST.Type, source: TypedAST.Type): Boolean =
-    TypeRelations::isConstructorArgAssignable(target, source, bodyContext.table())
-  def typeVariableSlotFits(slot: TypedAST.Type, arg: TypedAST.Term): Boolean =
-    AssignabilitySupport::typeVariableSlotFits(slot, arg, bodyContext.table())
-  def unboxing(term: TypedAST.Term, target: TypedAST.BasicType): TypedAST.Term =
-    OnionBoxingRules::unboxing(bodyContext.table(), term, target)
-  def adaptArgument(term: TypedAST.Term, formal: TypedAST.Type): TypedAST.Term =
-    OnionBoxingRules::adaptArgument(bodyContext.table(), term, formal)
-  def adaptArguments(terms: TypedAST.Term[], formals: TypedAST.Type[]): TypedAST.Term[] =
-    OnionBoxingRules::adaptArguments(bodyContext.table(), terms, formals)
-  def warnNullToNonNullable(location: Location, typeName: String): void {
-    bodyContext.warningReporter().setSourceFile(bodyContext.sourceFile())
-    bodyContext.warningReporter().nullToNonNullable(location, typeName)
-  }
-  def typed(node: AST.Expression, context: LocalContext, expected: TypedAST.Type): TypedAST.Term =
-    body.typed(node, context, expected) as TypedAST.Term
   def typedTerms(nodes: AST.Expression[], context: LocalContext): TypedAST.Term[] =
     body.typedTerms(nodes, context)
-  def report(error: SemanticError, node: AST.Node, items: Object[]): void =
-    bodyContext.report(error, node, items)
-  def rootClass(): TypedAST.ClassType =
-    bodyContext.rootClass()
-  def types(terms: TypedAST.Term[]): TypedAST.Type[] =
-    body.types(terms)
   def tryFindMethod(node: AST.Node, target: TypedAST.ObjectType, name: String, params: TypedAST.Term[]): TypedAST.Method {
     val answer = body.tryFindMethod(node, target, name, params, null)
     if answer is TypedAST.Method { return answer as TypedAST.Method }
@@ -107,16 +70,10 @@ public:
     }
     return null
   }
-  def tryUnboxToInteger(term: TypedAST.Term): TypedAST.Term =
-    OnionBoxingRules::tryUnboxToInteger(bodyContext.table(), term)
-  def unboxedType(tp: TypedAST.Type): TypedAST.BasicType =
-    OnionBoxingRules::unboxedType(bodyContext.table(), tp)
   def isIntegerTerm(term: TypedAST.Term): Boolean =
     term.isBasicType() && (term.`type`() as TypedAST.BasicType).isInteger()
   def isVoidOrBoolean(tp: TypedAST.Type): Boolean =
     (tp === TypedAST.BasicType::VOID) || (tp === TypedAST.BasicType::BOOLEAN)
-  def isNullableTypeVariable(tp: TypedAST.Type): Boolean =
-    tp is TypedAST.TypeVariableType && (tp as TypedAST.TypeVariableType).nullability() == TypedAST.Nullability::Nullable
   def mapFromDeclared(node: AST.TypeNode): TypedAST.Type =
     typing.mapFromDeclared(node, bodyContext.mapper())
   def loadArray(base: TypedAST.Type, dimension: Int): TypedAST.ArrayType =
@@ -177,6 +134,4 @@ public:
         body.typed(arg, context, formal)
         return
       })
-  def ownViewRejects(expected: TypedAST.Type, actual: TypedAST.Type): Boolean =
-    TypeRelations::ownViewRejects(bodyContext.table(), expected, actual)
 }

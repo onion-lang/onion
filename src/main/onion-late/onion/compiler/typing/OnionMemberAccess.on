@@ -12,6 +12,7 @@ import {
   onion.compiler.SemanticError
   onion.compiler.SemanticErrorReporter
   onion.compiler.TypedAST
+  onion.compiler.Types::*
 }
 
 final class OnionMethodTargets {
@@ -30,8 +31,6 @@ final class OnionMethodTargets {
     if asType(t) is TypedAST.AppliedClassType { return asType((asType(t) as TypedAST.AppliedClassType).raw()).name() }
     return asType(t).name()
   }
-
-  static def asType(x: Object?): TypedAST.Type = x as TypedAST.Type
 
   def conformsByName(t0: TypedAST.ClassType?, target: String, seen: Set[String]): Boolean {
     if t0 == null { return false }

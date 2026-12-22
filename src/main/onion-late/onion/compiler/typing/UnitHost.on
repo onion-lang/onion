@@ -1,0 +1,134 @@
+module onion.compiler.typing
+
+import {
+  onion.compiler.AST
+  onion.compiler.ClassTable
+  onion.compiler.ContractMode
+  onion.compiler.LocalContext
+  onion.compiler.Location
+  onion.compiler.SemanticError
+  onion.compiler.TypedAST
+  onion.compiler.toolbox.OnionBoxingRules
+  onion.compiler.typing.session.BodyTypingContext
+}
+
+/** What every typing helper asks of the unit being typed: its tables, its errors, its access rules. */
+abstract class UnitHost(val bodyContext: BodyTypingContext) {
+public:
+  def load(name: String): TypedAST.ClassType =
+    bodyContext.load(name)
+  def rootClass(): TypedAST.ClassType =
+    bodyContext.rootClass()
+  def definition(): TypedAST.ClassDefinition =
+    bodyContext.definition()
+  def report(error: SemanticError, node: AST.Node, items: Object[]): void =
+    bodyContext.report(error, node, items)
+  def table(): ClassTable =
+    bodyContext.table()
+  def boxing(term: TypedAST.Term): TypedAST.Term =
+    OnionBoxingRules::boxing(bodyContext.table(), term)
+  def unboxing(term: TypedAST.Term, target: TypedAST.BasicType): TypedAST.Term =
+    OnionBoxingRules::unboxing(bodyContext.table(), term, target)
+  def unboxedType(tp: TypedAST.Type): TypedAST.BasicType =
+    OnionBoxingRules::unboxedType(bodyContext.table(), tp)
+  def isVoid(tp: TypedAST.Type): Boolean =
+    tp === TypedAST.BasicType::VOID
+  def statementTerm(statement: TypedAST.ActionStatement, termType: TypedAST.Type, location: Location): TypedAST.Term =
+    new TypedAST.StatementTerm(location, statement, termType)
+  def catchCount(node: AST.TryExpression): Int =
+    node.recClausesList().size()
+  def catchArgument(node: AST.TryExpression, i: Int): AST.Argument =
+    node.recClausesList().get(i).first()
+  def catchBody(node: AST.TryExpression, i: Int): AST.BlockExpression =
+    node.recClausesList().get(i).second()
+  def checkUnreachableCatchClause(node: AST.TryExpression, catchTypes: TypedAST.Type[], valid: Boolean[], i: Int,
+                                  argument: AST.Argument, argType: TypedAST.Type, catchBody: AST.BlockExpression): void =
+    DuplicationHost::checkUnreachableCatchClause(bodyContext, node, catchTypes, valid, i, argument, argType, catchBody)
+  def boxedType(bt: TypedAST.BasicType): TypedAST.ClassType =
+    OnionBoxingRules::boxedType(bodyContext.table(), bt)
+  def ownViewRejects(expected: TypedAST.Type, actual: TypedAST.Type): Boolean =
+    TypeRelations::ownViewRejects(bodyContext.table(), expected, actual)
+  def tryUnboxToBoolean(term: TypedAST.Term): TypedAST.Term =
+    OnionBoxingRules::tryUnboxToBoolean(bodyContext.table(), term)
+  def tryUnboxToInteger(term: TypedAST.Term): TypedAST.Term =
+    OnionBoxingRules::tryUnboxToInteger(bodyContext.table(), term)
+  def findMethods(target: TypedAST.ObjectType, name: String, params: TypedAST.Term[]): TypedAST.Method[] =
+    MethodResolution::findMethods(target, name, params, bodyContext.table())
+  def saveNarrowings(context: LocalContext): Object =
+    context.saveNarrowings()
+  def restoreNarrowings(context: LocalContext, saved: Object): void =
+    context.restoreNarrowings(saved)
+  def isTypeVariable(tp: TypedAST.Type): Boolean =
+    (tp is TypedAST.TypeVariableType)
+  def displayName(tp: TypedAST.Type): String =
+    tp.displayName()
+  def ensureTypeAccessible(node: AST.Node, target: TypedAST.ObjectType): Boolean =
+    MemberAccess::ensureTypeAccessible(bodyContext, node, target, bodyContext.definition())
+  def warnUnreachable(location: Location): void {
+    bodyContext.warningReporter().setSourceFile(bodyContext.sourceFile())
+    bodyContext.warningReporter().unreachableCode(location)
+  }
+  def warnNullToNonNullable(location: Location, typeName: String): void {
+    bodyContext.warningReporter().setSourceFile(bodyContext.sourceFile())
+    bodyContext.warningReporter().nullToNonNullable(location, typeName)
+  }
+  def flowNarrowing(context: LocalContext, name: String): TypedAST.Type? =
+    context.getFlowNarrowing(name)
+  def fieldNarrowing(context: LocalContext, name: String): TypedAST.Type? =
+    context.getFieldNarrowing(name)
+  def isTopLevelClass(owner: TypedAST.ClassType): Boolean =
+    bodyContext.topLevelClass() === owner
+  def tryCount(): Int =
+    bodyContext.tryCount()
+  def noSubstitution(): Object =
+    TypeSubstitution::noSubst()
+  def isAssignableWithBoxing(expected: TypedAST.Type, actual: TypedAST.Type): Boolean =
+    TypeRelations::isAssignableWithBoxing(expected, actual, bodyContext.table(), true)
+  def leastUpperBound(node: AST.Node, left: TypedAST.Type, right: TypedAST.Type): TypedAST.Type =
+    TypeCheckingHelpers::leastUpperBound(bodyContext.table(), left, right, bodyContext.rootClass(), new BranchJoin(bodyContext, node))
+  def fillsDefaults(c: TypedAST.ConstructorRef, count: Int): Boolean {
+    if !(c is TypedAST.ConstructorDefinition) { return false }
+    val ctor = c as TypedAST.ConstructorDefinition
+    val args = ctor.argumentsWithDefaults()
+    return args != null && count < args.length && count >= ctor.minArguments()
+  }
+  def isConstructorDefinition(c: TypedAST.ConstructorRef): Boolean =
+    (c is TypedAST.ConstructorDefinition)
+  def isConstructorArgAssignable(target: TypedAST.Type, source: TypedAST.Type): Boolean =
+    TypeRelations::isConstructorArgAssignable(target, source, bodyContext.table())
+  def typeVariableSlotFits(slot: TypedAST.Type, arg: TypedAST.Term): Boolean =
+    AssignabilitySupport::typeVariableSlotFits(slot, arg, bodyContext.table())
+  def adaptArgument(term: TypedAST.Term, formal: TypedAST.Type): TypedAST.Term =
+    OnionBoxingRules::adaptArgument(bodyContext.table(), term, formal)
+  def adaptArguments(terms: TypedAST.Term[], formals: TypedAST.Type[]): TypedAST.Term[] =
+    OnionBoxingRules::adaptArguments(bodyContext.table(), terms, formals)
+  def isNullableTypeVariable(tp: TypedAST.Type): Boolean =
+    tp is TypedAST.TypeVariableType && (tp as TypedAST.TypeVariableType).nullability() == TypedAST.Nullability::Nullable
+  def isMemberAccessible(member: TypedAST.MemberRef): Boolean =
+    MemberAccess::isMemberAccessible(member, bodyContext.definition())
+  def requiresOf(node: AST.MethodDeclaration): AST.Expression[] =
+    node.requiresList().toArray(new AST.Expression[0])
+  def ensuresOf(node: AST.MethodDeclaration): AST.Expression[] =
+    node.ensuresList().toArray(new AST.Expression[0])
+  def contractsOff(): Boolean =
+    bodyContext.contractMode() == ContractMode::valueOf("Off")
+}
+
+/** The same, for a helper that also types expressions and statements through the body pass. */
+abstract class PassHost(bodyContext: BodyTypingContext, val body: TypingBodyPass) extends UnitHost(bodyContext) {
+public:
+  def typed(node: AST.Expression, context: LocalContext, expected: TypedAST.Type): TypedAST.Term =
+    body.typed(node, context, expected) as TypedAST.Term
+  def addArgument(arg: AST.Argument, context: LocalContext): TypedAST.Type =
+    body.addArgument(arg, context)
+  def termToStatement(node: AST.Node, term: TypedAST.Term): TypedAST.ActionStatement =
+    body.controlExpressionTyping().termToStatement(node, term)
+  def types(terms: TypedAST.Term[]): TypedAST.Type[] =
+    body.types(terms)
+  def processAssignable(node: AST.Node, expected: TypedAST.Type, term: TypedAST.Term): TypedAST.Term =
+    body.processAssignable(node, expected, term, false)
+  def defaultValue(tp: TypedAST.Type): TypedAST.Term =
+    body.defaultValue(tp)
+  def translate(node: AST.BlockElement, context: LocalContext): TypedAST.ActionStatement =
+    body.translate(node, context)
+}

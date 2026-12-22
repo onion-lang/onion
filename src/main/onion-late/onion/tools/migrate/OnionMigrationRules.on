@@ -82,12 +82,6 @@ final class OnionMigrationRules {
     return out
   }
 
-  static def stringSet(items: List[String]): Set[String] {
-    val out: Set[String] = new HashSet[String]()
-    out.addAll(items)
-    return out
-  }
-
   // ---------------------------------------------------------------- tokens and positions
 
   /** The code tokens of `source`, without comments, in order. */

@@ -168,8 +168,6 @@ final class OnionCodeGeneration {
 
   static def hostNameOf(nestedName: String): String = nestedName.substring(0, nestedName.lastIndexOf('$'))
 
-  static def isReference(tp: AsmType): Boolean = tp.getSort() == AsmType::OBJECT || tp.getSort() == AsmType::ARRAY
-
   /**
    * The SourceFile attribute. The header pass records the unit a class came from, so it is
    * preferred: a synthesized `<SimpleName>.on` names a file that need not exist (#346).
@@ -362,7 +360,7 @@ public:
    * directly.
    */
   static def adaptValue(gen: GeneratorAdapter, actual: TypedAST.Type, expected: AsmType): void {
-    if actual is TypedAST.BasicType && isReference(expected) {
+    if actual is TypedAST.BasicType && AsmUtil::isReference(expected) {
       val primitive = AsmUtil::asmType(actual)
       if primitive.getSort() == AsmType::LONG {
         gen.invokeStatic(AsmUtil::objectType("java.lang.Long"), new AsmMethod("valueOf", "(J)Ljava/lang/Long;"))
@@ -371,7 +369,7 @@ public:
       } else {
         gen.valueOf(primitive)
       }
-    } else if !actual.isBasicType() && !isReference(expected) {
+    } else if !actual.isBasicType() && !AsmUtil::isReference(expected) {
       gen.unbox(expected)
     }
   }

@@ -3,6 +3,8 @@ module onion.compiler.backend.asm
 import {
   onion.compiler.Location
   onion.compiler.TypedAST
+  onion.compiler.Types
+  onion.compiler.Types::*
   org.objectweb.asm.Opcodes
   org.objectweb.asm.commons.GeneratorAdapter
 }
@@ -27,8 +29,6 @@ final class OnionCodeVisitor {
   val calls: OnionCalls
   val operators: OnionOperators
   val controlFlow: OnionControlFlow
-
-  static def asType(x: Object): TypedAST.Type = x as TypedAST.Type
 
   def emitLineNumber(location: Location?): void {
     if location != null { emitLine((location as Location).line()) }
@@ -140,7 +140,7 @@ public:
     else if term is TypedAST.SetStaticField { calls.emitSetStaticField(term as TypedAST.SetStaticField) }
     else if term is TypedAST.OuterThis {
       gen.loadThis()
-      gen.getField(AsmUtil::objectType(className), "this$" + "0", AsmUtil::asmType(OnionCodeVisitor::asType((term as TypedAST.OuterThis).`type`())))
+      gen.getField(AsmUtil::objectType(className), "this$" + "0", AsmUtil::asmType(Types::asType((term as TypedAST.OuterThis).`type`())))
     }
     else if term is TypedAST.SynchronizedTerm {
       val node = term as TypedAST.SynchronizedTerm

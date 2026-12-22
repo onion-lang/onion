@@ -202,9 +202,6 @@ final class ScriptDependencies {
 public:
   static def cacheDirectory(): Path? = ScriptClasspathCache::directory()
 
-  static def classpathFor(script: String, encoding: String, progress: PrintStream): Result[List[String], String] =
-    classpathForSources([script], encoding, progress)
-
   /**
    * The jars the directives of `files` add (a `List[String]`), or the error to print. Files that
    * cannot be read add nothing (the compiler reports them).

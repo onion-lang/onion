@@ -38,4 +38,16 @@ public:
     items[4] = e
     return items
   }
+  static def none(): Object[] = new Object[0]
+  static def noTerms(): TypedAST.Term[] = new TypedAST.Term[0]
+  static def term(t: TypedAST.Term): TypedAST.Term[] {
+    val items = new TypedAST.Term[1]
+    items[0] = t
+    return items
+  }
+  static def strings(xs: List[String]): String[] {
+    val items = new String[xs.size()]
+    for var i: Int = 0; i < items.length; i++ { items[i] = xs.get(i) }
+    return items
+  }
 }

@@ -8,6 +8,7 @@ import {
   onion.compiler.LocalContext
   onion.compiler.SemanticError
   onion.compiler.TypedAST
+  onion.compiler.Types::*
 }
 
 /**
@@ -28,27 +29,17 @@ final class OnionStringInterpolations {
   var constructorLooked: Boolean
   var noArgConstructor: TypedAST.ConstructorRef?
 
-  static def asType(x: Object): TypedAST.Type = x as TypedAST.Type
-  static def isObjectType(x: Object): Boolean = x is TypedAST.ObjectType
-  static def objectType(x: Object): TypedAST.ObjectType = x as TypedAST.ObjectType
-  static def noTerms(): TypedAST.Term[] = new TypedAST.Term[0]
-  static def one(t: TypedAST.Term): TypedAST.Term[] {
-    val a = new TypedAST.Term[1]
-    a[0] = t
-    return a
-  }
-
   def appendFor(sb: TypedAST.ClassType, part: TypedAST.Term): TypedAST.Method[] {
     val key = part.`type`()
     val cached: TypedAST.Method[]? = appendMemo.get(key)
     if cached != null { return cached as TypedAST.Method[] }
-    val found = sb.findMethod("append", one(part))
+    val found = sb.findMethod("append", Items::term(part))
     appendMemo.put(key, found)
     return found
   }
 
   def sbToString(sb: TypedAST.ClassType): TypedAST.Method[] {
-    if toStringMemo == null { toStringMemo = sb.findMethod("toString", noTerms()) }
+    if toStringMemo == null { toStringMemo = sb.findMethod("toString", Items::noTerms()) }
     return toStringMemo as TypedAST.Method[]
   }
 
@@ -65,7 +56,7 @@ final class OnionStringInterpolations {
   def constructor(): TypedAST.ConstructorRef? {
     if !constructorLooked {
       constructorLooked = true
-      val found = builders().findConstructor(noTerms())
+      val found = builders().findConstructor(Items::noTerms())
       noArgConstructor = if found.length == 0 { null } else { found[0] }
     }
     return noArgConstructor
@@ -100,14 +91,14 @@ public:
       return Absent::noTerm()
     }
 
-    var result: TypedAST.Term = new TypedAST.NewObject(ctor as TypedAST.ConstructorRef, noTerms())
+    var result: TypedAST.Term = new TypedAST.NewObject(ctor as TypedAST.ConstructorRef, Items::noTerms())
     val parts = node.partsList()
     for var i: Int = 0; i < parts.size(); i++ {
       val text = parts.get(i)
       if !text.isEmpty() {
         val part = new TypedAST.StringValue(node.location(), text, asType(stringType))
         val appendMethods = appendFor(sbType, part)
-        if appendMethods.length > 0 { result = new TypedAST.Call(result, appendMethods[0], one(part)) }
+        if appendMethods.length > 0 { result = new TypedAST.Call(result, appendMethods[0], Items::term(part)) }
       }
 
       if i < typedExprs.length {
@@ -122,15 +113,15 @@ public:
           else { typedExpr }
         val appendMethods = if expr === typedExpr { direct } else { appendFor(sbType, expr) }
         if appendMethods.length > 0 {
-          result = new TypedAST.Call(result, appendMethods[0], one(expr))
+          result = new TypedAST.Call(result, appendMethods[0], Items::term(expr))
         } else {
           val t = expr.`type`()
           if isObjectType(t) {
-            val toStringMethods = objectType(t).findMethod("toString", noTerms())
+            val toStringMethods = asObjectType(t).findMethod("toString", Items::noTerms())
             if toStringMethods.length > 0 {
-              val stringExpr = new TypedAST.Call(expr, toStringMethods[0], noTerms())
+              val stringExpr = new TypedAST.Call(expr, toStringMethods[0], Items::noTerms())
               val appendString = appendFor(sbType, stringExpr)
-              if appendString.length > 0 { result = new TypedAST.Call(result, appendString[0], one(stringExpr)) }
+              if appendString.length > 0 { result = new TypedAST.Call(result, appendString[0], Items::term(stringExpr)) }
             }
           } else {
             host.report(SemanticError::INCOMPATIBLE_TYPE, node, Items::of(host.rootClass(), t))
@@ -145,6 +136,6 @@ public:
       host.report(SemanticError::METHOD_NOT_FOUND, node, Items::of(sbType, "toString", new TypedAST.Type[0]))
       return Absent::noTerm()
     }
-    return new TypedAST.Call(result, toStringMethods[0], noTerms())
+    return new TypedAST.Call(result, toStringMethods[0], Items::noTerms())
   }
 }

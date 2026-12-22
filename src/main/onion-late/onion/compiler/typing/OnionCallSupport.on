@@ -18,6 +18,7 @@ import {
   onion.compiler.SemanticError
   onion.compiler.SemanticErrorReporter
   onion.compiler.TypedAST
+  onion.compiler.Types
   onion.compiler.Typing
   onion.compiler.toolbox.OnionBoxingRules
   onion.compiler.toolbox.OnionTypeForms
@@ -39,11 +40,9 @@ final class CallParts {
 public:
   def this { }
 
-  static def asType(x: Object): TypedAST.Type = x as TypedAST.Type
   static def typeOf(term: TypedAST.Term): TypedAST.Type = term.`type`()
   static def absent(x: Object?): Boolean = x == null
 
-  static def items0(): Object[] = new Object[0]
   static def termArray(list: List[TypedAST.Term]): TypedAST.Term[] {
     val a = new TypedAST.Term[list.size()]
     for var i: Int = 0; i < list.size(); i++ { a[i] = list[i] }
@@ -61,13 +60,6 @@ public:
     a[xs.length] = last
     return a
   }
-  static def containsNull(xs: TypedAST.Term[]): Boolean {
-    for var i: Int = 0; i < xs.length; i++ {
-      val t: TypedAST.Term? = xs[i]
-      if t == null { return true }
-    }
-    return false
-  }
   static def indexOfName(names: String[], name: String): Int {
     for var i: Int = 0; i < names.length; i++ {
       if names[i] == name { return i }
@@ -78,6 +70,19 @@ public:
   static def named(e: Object): AST.NamedArgument = e as AST.NamedArgument
   static def isClosure(e: Object): Boolean = e is AST.ClosureExpression
   static def closure(e: Object): AST.ClosureExpression = e as AST.ClosureExpression
+  /** The components of a record; null for a class that is none. */
+  static def componentNames(d: TypedAST.ClassDefinition): String[] {
+    val components = d.recordComponents()
+    if !components.isPresent() {
+      val absent: String[]? = null
+      return absent as String[]
+    }
+    val pairs = components.get()
+    val names = new String[pairs.length]
+    for var i: Int = 0; i < pairs.length; i++ { names[i] = pairs[i].name() }
+    return names
+  }
+
   static def parameterNames(method: TypedAST.Method): String[] {
     val args = method.argumentsWithDefaults()
     val names = new String[args.length]
@@ -442,23 +447,6 @@ public:
     return results
   }
 
-  def wrapVarargParams(method: TypedAST.Method, params: TypedAST.Term[], expectedArgs: TypedAST.Type[]): TypedAST.Term[] {
-    if !method.isVararg() || expectedArgs.length == 0 { return params }
-    val fixedArgCount = expectedArgs.length - 1
-    if !expectedArgs[fixedArgCount].isArrayType() { return params }
-    val varargType = expectedArgs[fixedArgCount] as TypedAST.ArrayType
-    if params.length == expectedArgs.length {
-      val lastType = CallParts::typeOf(params[params.length - 1])
-      if lastType.isArrayType() && TypedAST.TypeRules::isSuperType(varargType, lastType) { return params }
-    }
-    val fixedCount = if params.length < fixedArgCount { params.length } else { fixedArgCount }
-    val fixedParams = new TypedAST.Term[fixedCount]
-    for var i: Int = 0; i < fixedCount; i++ { fixedParams[i] = params[i] }
-    val elements = new TypedAST.Term[params.length - fixedCount]
-    for var i: Int = 0; i < elements.length; i++ { elements[i] = params[fixedCount + i] }
-    return CallParts::appended(fixedParams, new TypedAST.NewArrayWithValues(varargType, elements))
-  }
-
   def prepareCallParams(node: AST.Node, args: List[AST.Expression], method: TypedAST.Method, params: TypedAST.Term[],
                         expectedArgs: TypedAST.Type[]): TypedAST.Term[] {
     val processed: TypedAST.Term[]? =
@@ -506,7 +494,7 @@ public:
           }
         }
       } else if sawNamed {
-        host.report(SemanticError::POSITIONAL_AFTER_NAMED, arg, CallParts::items0())
+        host.report(SemanticError::POSITIONAL_AFTER_NAMED, arg, Items::none())
         hasError = true
       } else if positionalIndex >= withDefaults.length {
         typedArgument(arg, context, null, pretypedOrNull)
@@ -598,7 +586,7 @@ final class OnionCallReporting {
 
   static def methodKey(m: TypedAST.Method): String {
     val sb = new StringBuilder()
-    sb.append(CallParts::asType(m.affiliation()).name()).append(".").append(m.name()).append("(")
+    sb.append(Types::asType(m.affiliation()).name()).append(".").append(m.name()).append("(")
     val args = m.arguments()
     for var i: Int = 0; i < args.length; i++ {
       if i > 0 { sb.append(",") }
@@ -632,7 +620,7 @@ public:
     // `Response::json(...)` on a nested class whose enclosing class has that static method.
     var enclosingStaticOwner: String? = null
     if targetType is TypedAST.ClassType && calledStatically {
-      val className = CallParts::asType(targetType).name()
+      val className = Types::asType(targetType).name()
       if className.contains("$") {
         val outerName = className.substring(0, className.lastIndexOf("$"))
         val outer: TypedAST.ClassType? = host.loadOrNull(outerName)
@@ -757,7 +745,7 @@ final class OnionRecordCopy {
    * that takes one argument per component and names no component in another position (#3100).
    */
   def takesComponentsInOrder(m: TypedAST.Method, componentNames: String[]): Boolean {
-    val names = host.parameterNames(m)
+    val names = CallParts::parameterNames(m)
     if names.length != componentNames.length { return false }
     for var i: Int = 0; i < names.length; i++ {
       if names[i] != componentNames[i] && contains(componentNames, names[i]) { return false }
@@ -793,7 +781,7 @@ public:
     val definitionOrNull: TypedAST.ClassDefinition? = host.recordDefinition(targetType)
     if definitionOrNull == null { return notCopy as CopyOutcome }
     val definition = definitionOrNull as TypedAST.ClassDefinition
-    val namesOrNull: String[]? = host.componentNames(definition)
+    val namesOrNull: String[]? = CallParts::componentNames(definition)
     if namesOrNull == null { return notCopy as CopyOutcome }
     val componentNames = namesOrNull as String[]
     val componentTypes = host.componentTypes(definition)
@@ -847,7 +835,7 @@ public:
       receiverStore = new TypedAST.SetLocal(bind, target)
     }
 
-    val classSubst = TypeSubstitution::classSubstitution(CallParts::asType(targetType))
+    val classSubst = TypeSubstitution::classSubstitution(Types::asType(targetType))
     val fullParams = new TypedAST.Term[componentNames.length]
     for var i: Int = 0; i < componentNames.length; i++ {
       val cname = componentNames[i]
@@ -874,7 +862,7 @@ public:
         val getter = getters[0]
         // The component type specialized for an applied record (first() on Pair[String, Integer]).
         val call = new TypedAST.Call(receiver, getter, new TypedAST.Term[0])
-        fullParams[i] = TypeSubst::withCast(call, TypeSubst::withClassOnly(getter.returnType(), CallParts::asType(targetType)))
+        fullParams[i] = TypeSubst::withCast(call, TypeSubst::withClassOnly(getter.returnType(), Types::asType(targetType)))
       }
     }
 
@@ -1066,9 +1054,6 @@ public:
   static def subst(s: Object): java.util.Map[String, TypedAST.Type] = s as java.util.Map[String, TypedAST.Type]
   static def expressions(args: Object): java.util.List[AST.Expression] = args as java.util.List[AST.Expression]
   static def indices(untyped: Object): java.util.Set[Integer] = untyped as java.util.Set[Integer]
-  static def asType(x: Object): TypedAST.Type = x as TypedAST.Type
-  static def asObjectType(x: Object): TypedAST.ObjectType = x as TypedAST.ObjectType
-  static def asClassType(x: Object): TypedAST.ClassType = x as TypedAST.ClassType
 }
 
 /** What argument preparation reaches of the typing in progress. */
@@ -1180,17 +1165,6 @@ public:
     }
     return absent as TypedAST.ClassDefinition
   }
-  def componentNames(d: TypedAST.ClassDefinition): String[] {
-    val components = d.recordComponents()
-    if !components.isPresent() {
-      val absent: String[]? = null
-      return absent as String[]
-    }
-    val pairs = components.get()
-    val names = new String[pairs.length]
-    for var i: Int = 0; i < pairs.length; i++ { names[i] = pairs[i].name() }
-    return names
-  }
   def componentTypes(d: TypedAST.ClassDefinition): TypedAST.Type[] {
     val components = d.recordComponents()
     if !components.isPresent() {
@@ -1204,12 +1178,6 @@ public:
   }
   def methodsNamed(d: TypedAST.ClassDefinition, name: String): TypedAST.Method[] = d.methods(name)
   def isSyntheticRecordMethod(m: TypedAST.Method): Boolean = (m.modifier() & Modifier::SYNTHETIC_RECORD) != 0
-  def parameterNames(m: TypedAST.Method): String[] {
-    val arguments = m.argumentsWithDefaults()
-    val names = new String[arguments.length]
-    for var i: Int = 0; i < arguments.length; i++ { names[i] = arguments[i].name() }
-    return names
-  }
   def substituteWithBound(t: TypedAST.Type, classSubst: Object): TypedAST.Type =
     TypeSubstitution::substituteType(t, CallReachParts::subst(classSubst), TypeSubstitution::noSubst(), true)
   def boxForSlot(term: TypedAST.Term, slot: TypedAST.Type): TypedAST.Term = OnionBoxingRules::boxForSlot(typing.table_(), term, slot)

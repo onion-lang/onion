@@ -4,6 +4,7 @@ import {
   java.util.ArrayList
   onion.compiler.Modifier
   onion.compiler.TypedAST
+  onion.compiler.Types::*
   org.objectweb.asm.ClassWriter
   org.objectweb.asm.MethodVisitor
   org.objectweb.asm.Opcodes
@@ -38,14 +39,6 @@ final class OnionMembers {
   static val RECORDS: OnionRecordMethods = new OnionRecordMethods()
   /** The character that separates a nested type's name from its host's in a JVM name. */
   static val DOLLAR: Int = 36
-
-  static def nameOf(x: Object): String = (x as TypedAST.Type).name()
-
-  static def asmTypes(types: TypedAST.Type[]): AsmType[] {
-    val result = new AsmType[types.length]
-    for var i: Int = 0; i < types.length; i++ { result[i] = AsmUtil::asmType(types[i]) }
-    return result
-  }
 
   /** The internal names of a method's or constructor's `throws` types; null when it declares none. */
   static def exceptions(thrown: TypedAST.ClassType[]): String[] {
@@ -164,7 +157,7 @@ final class OnionMembers {
       gen.invokeConstructor(AsmUtil::objectType("java/lang/Object"), AsmMethod::getMethod("void <init>()"))
       return
     }
-    val argTypes = asmTypes(initializer.arguments())
+    val argTypes = AsmUtil::asmTypes(initializer.arguments())
     val terms = initializer.terms()
     var viaLocals: Boolean = false
     for var i: Int = 0; i < terms.length; i++ {
@@ -183,7 +176,7 @@ final class OnionMembers {
               throw new IllegalStateException("constructor default " + method.name() + " is not static")
             }
             for var j: Int = 0; j < d.index(); j++ { gen.loadLocal(slots[j]) }
-            val descriptor = CodegenGlue::methodDescriptor(AsmUtil::asmType(method.returnType()), asmTypes(method.arguments()))
+            val descriptor = CodegenGlue::methodDescriptor(AsmUtil::asmType(method.returnType()), AsmUtil::asmTypes(method.arguments()))
             gen.visitMethodInsn(Opcodes::INVOKESTATIC, AsmUtil::internalName(nameOf(method.affiliation())), method.name(),
                                 descriptor, method.affiliation().isInterface())
           case _ =>
@@ -241,7 +234,7 @@ public:
   }
 
   def emitConstructor(cw: ClassWriter, ctor: TypedAST.ConstructorDefinition, className: String): void {
-    val argTypes = asmTypes(ctor.arguments())
+    val argTypes = AsmUtil::asmTypes(ctor.arguments())
     val signature = CodegenGlue::methodSignature(ctor.typeParameters(), ctor.arguments(), TypedAST.BasicType::VOID as TypedAST.Type, ctor.throwsTypes())
     val access = OnionCodeGeneration::asmAccess(ctor.modifier()) | (if ctor.isVararg() { Opcodes::ACC_VARARGS } else { 0 })
     val gen = MethodEmitter::newGenerator(cw, access, "<init>", AsmType::VOID_TYPE, argTypes, exceptions(ctor.throwsTypes()), signature)
@@ -290,7 +283,7 @@ public:
   def emitAbstractMethod(cw: ClassWriter, node: TypedAST.MethodDefinition, default_: Object?): void {
     var access: Int = OnionCodeGeneration::asmAccess(node.modifier()) | Opcodes::ACC_ABSTRACT
     if node.isVararg() { access = access | Opcodes::ACC_VARARGS }
-    val argTypes = asmTypes(node.arguments())
+    val argTypes = AsmUtil::asmTypes(node.arguments())
     val descriptor = CodegenGlue::methodDescriptor(AsmUtil::asmType(node.returnType()), argTypes)
     val signature = CodegenGlue::methodSignature(node)
     val mv = cw.visitMethod(access, node.name(), descriptor, signature, exceptions(node.throwsTypes()))
@@ -312,7 +305,7 @@ public:
   def emitMethod(cw: ClassWriter, node: TypedAST.MethodDefinition, className: String): void {
     var access: Int = OnionCodeGeneration::asmAccess(node.modifier())
     if node.isVararg() { access = access | Opcodes::ACC_VARARGS }
-    val argTypes = asmTypes(node.arguments())
+    val argTypes = AsmUtil::asmTypes(node.arguments())
     val returnType = AsmUtil::asmType(node.returnType())
     val signature = CodegenGlue::methodSignature(node)
     val gen = MethodEmitter::newGenerator(cw, access, node.name(), returnType, argTypes, exceptions(node.throwsTypes()), signature)

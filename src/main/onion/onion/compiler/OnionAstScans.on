@@ -21,6 +21,17 @@ interface NodeVisitor {
  */
 final class OnionAstScans {
 public:
+  /** The field an expression names, as `x` or `this.x`; null for any other expression. */
+  static def fieldName(e: AST.Expression): String? {
+    if e is AST.Id { return (e as AST.Id).name() }
+    if e is AST.UnqualifiedFieldReference { return (e as AST.UnqualifiedFieldReference).name() }
+    if e is AST.MemberSelection {
+      val m = e as AST.MemberSelection
+      if m.target() is AST.CurrentInstance { return m.name() }
+    }
+    return null
+  }
+
   def this {}
 
   def visitChildren(node: AST.Node, visitor: NodeVisitor): void {

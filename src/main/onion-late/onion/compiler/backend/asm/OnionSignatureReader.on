@@ -2,6 +2,7 @@ module onion.compiler.backend.asm
 
 import {
   onion.compiler.TypedAST
+  onion.compiler.Types::*
   java.util.ArrayList
 }
 
@@ -136,7 +137,6 @@ public:
  * and `Signature`, as a Java class is. Reading never fails a compilation.
  */
 final class OnionSignatureReader {
-  static def asType(x: Object): TypedAST.Type = x as TypedAST.Type
 
   /** The text's parameters (null for a field) followed by its result; null when malformed or of an unknown version. */
   static def parse(text: String?): List[SignatureNode?]? {

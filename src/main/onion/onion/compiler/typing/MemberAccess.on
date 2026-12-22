@@ -5,13 +5,13 @@ import {
   onion.compiler.Modifier
   onion.compiler.SemanticError
   onion.compiler.TypedAST
+  onion.compiler.Types::*
   onion.compiler.typing.session.BodyTypingContext
   java.util.Objects
 }
 
 /** Access checks for classes, fields, constructors and qualified receivers. */
 final class MemberAccess {
-  static def asType(x: Object): TypedAST.Type = x as TypedAST.Type
 
   static def packageOf(t: TypedAST.ClassType): String {
     val name = asType(t).name()
@@ -61,7 +61,6 @@ final class MemberAccess {
   }
 
 public:
-
   static def isTypeAccessible(target: TypedAST.ClassType, context: TypedAST.ClassType): Boolean {
     if hasSamePackage(target, context) { return true }
     return !has(target.modifier(), AST::M_INTERNAL())

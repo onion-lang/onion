@@ -13,6 +13,7 @@ import {
   onion.compiler.SemanticError
   onion.compiler.SemanticErrorReporter
   onion.compiler.TypedAST
+  onion.compiler.Types::*
   onion.compiler.Typing
   onion.compiler.toolbox.OnionBoxingRules
 }
@@ -40,18 +41,11 @@ final class OnionExtensionCalls {
   /** The keys under which a lambda call site fitted no overload, or two equally. */
   val failedAt: IdentityHashMap[AST.MethodCall, HashSet[Object]]
 
-  static def asType(x: Object): TypedAST.Type = x as TypedAST.Type
-  static def isClass(x: Object): Boolean = x is TypedAST.ClassType
-  static def isArray(x: Object): Boolean = x is TypedAST.ArrayType
-  static def isBasic(x: Object): Boolean = x is TypedAST.BasicType
-  static def isObjectType(x: Object): Boolean = x is TypedAST.ObjectType
-  static def asObjectType(x: Object): TypedAST.ObjectType = x as TypedAST.ObjectType
   static def noBasic(): TypedAST.BasicType {
     val absent: TypedAST.BasicType? = null
     return absent as TypedAST.BasicType
   }
   static def termSlot(x: TypedAST.Term?): TypedAST.Term = x as TypedAST.Term
-  static def typeSlot(x: TypedAST.Type?): TypedAST.Type = x as TypedAST.Type
   /** A handled `Option[Option[Term]]`: one element, null when reported. */
   static def handled(t: TypedAST.Term?): TypedAST.Term[] {
     val out = new TypedAST.Term[1]
@@ -152,7 +146,7 @@ final class OnionExtensionCalls {
       host.reportAmbiguousMethods(node, node.name(), staticMethods)
       return Absent::noTerm()
     }
-    return host.buildStaticCall(node, staticMethods[0], staticArgs, node.typeArgsList(), typeSlot(expected), context, true)
+    return host.buildStaticCall(node, staticMethods[0], staticArgs, node.typeArgsList(), asType(expected), context, true)
   }
 
   def buildSafeExtensionCall(node: AST.SafeMethodCall, target: TypedAST.Term, targetType: TypedAST.ObjectType, params: TypedAST.Term[],
@@ -173,7 +167,7 @@ final class OnionExtensionCalls {
       host.reportAmbiguousMethods(node, node.name(), staticMethods)
       return Absent::noTerm()
     }
-    return host.buildSafeStaticCall(node, staticMethods[0], staticArgs, node.typeArgsList(), typeSlot(expected), context, true,
+    return host.buildSafeStaticCall(node, staticMethods[0], staticArgs, node.typeArgsList(), asType(expected), context, true,
       target, receiverBasicType(ext))
   }
 
@@ -185,7 +179,7 @@ final class OnionExtensionCalls {
         for var i: Int = 0; i < args.length; i++ {
           if args[i] is AST.ClosureExpression {
             val p = o.arguments()[i]
-            val functional = isClass(p) && p.name() != "java.lang.Object" && candidates.isLambdaSlot(p)
+            val functional = isClassType(p) && p.name() != "java.lang.Object" && candidates.isLambdaSlot(p)
             if functional && !host.isAssignableWithBoxing(p, params[i].`type`()) { return true }
           }
         }
@@ -221,14 +215,14 @@ final class OnionExtensionCalls {
     val method = host.byReceiverSpecificity(pool.toArray(new TypedAST.Method[0]))[0]
     // Closure slots stay null and are skipped when the known arguments pin the formals (#256).
     val knownStatic = prepend(staticReceiver(target, ext), preliminaryParams)
-    val formals = host.preliminaryFormals(node, method, knownStatic, typeSlot(expected))
+    val formals = host.preliminaryFormals(node, method, knownStatic, asType(expected))
     var failed = false
     val finalArgs = new TypedAST.Term[args.length]
     for var i: Int = 0; i < args.length; i++ {
       if contains(untyped, i) {
         var expectedType: TypedAST.Type? = null
         if i + 1 < formals.length { expectedType = formals[i + 1] }
-        val term: TypedAST.Term? = host.typed(args[i], context, typeSlot(expectedType))
+        val term: TypedAST.Term? = host.typed(args[i], context, asType(expectedType))
         if term == null { failed = true } else { finalArgs[i] = term as TypedAST.Term }
       } else {
         finalArgs[i] = preliminaryParams[i]
@@ -236,7 +230,7 @@ final class OnionExtensionCalls {
     }
     if failed { return null }
     val staticArgs = prepend(staticReceiver(target, ext), finalArgs)
-    return host.finishLambdaCall(node, method, staticArgs, context, typeSlot(expected), candidates.dictionaryCount(method), args.length)
+    return host.finishLambdaCall(node, method, staticArgs, context, asType(expected), candidates.dictionaryCount(method), args.length)
   }
 
   def attempt(node: AST.MethodCall, target: TypedAST.Term, ext: TypedAST.ExtensionMethodDefinition, args: AST.Expression[],
@@ -379,7 +373,7 @@ public:
   def namedArgsExtensionCall(node: AST.Node, name: String, nodeArgs: java.util.List[AST.Expression],
                              typeArgs: java.util.List[AST.TypeNode], target: TypedAST.Term, targetType: TypedAST.ObjectType,
                              context: LocalContext, expected: TypedAST.Type, safe: Boolean): TypedAST.Term[] {
-    if !isClass(targetType) && !isArray(targetType) { return Absent::noTerms() }
+    if !isClassType(targetType) && !isArray(targetType) { return Absent::noTerms() }
     val all = new ArrayList[TypedAST.ExtensionMethodDefinition]()
     foreach m in collect(targetType, name, target) { if m.name() == name { all.add(m) } }
     val userDefined = new ArrayList[TypedAST.ExtensionMethodDefinition]()
@@ -708,7 +702,6 @@ final class ExtensionCallReach {
 
   static def basicOption(bt: TypedAST.BasicType?): java.util.Optional[TypedAST.BasicType] =
     java.util.Optional::ofNullable(bt as TypedAST.BasicType)
-  static def objectType(x: Object): TypedAST.ObjectType = x as TypedAST.ObjectType
   static def emptyList[T](): java.util.List[T] = new ArrayList[T]()
   static def tail(xs: TypedAST.Term[]): TypedAST.Term[] {
     val result = new TypedAST.Term[xs.length - 1]
@@ -778,7 +771,7 @@ public:
     val container = method.affiliation()
     return calls.buildResolvedCall(node, method, staticArgs, typeArgs, classSubst(container), expected as TypedAST.Type, context,
       (expectedArgs: TypedAST.Type[]) -> prepared(node, method, staticArgs, expectedArgs, fillDefaults),
-      (finalParams: TypedAST.Term[]) -> new TypedAST.CallStatic(objectType(container), method, finalParams) as TypedAST.Term)
+      (finalParams: TypedAST.Term[]) -> new TypedAST.CallStatic(asObjectType(container), method, finalParams) as TypedAST.Term)
   }
   /** As [[buildStaticCall]], built as `target?.m(..)`: codegen takes the receiver from `target`. */
   def buildSafeStaticCall(node: AST.Node, method: TypedAST.Method, staticArgs: TypedAST.Term[], typeArgs: java.util.List[AST.TypeNode],
@@ -787,7 +780,7 @@ public:
     val container = method.affiliation()
     return calls.buildResolvedCall(node, method, staticArgs, typeArgs, classSubst(container), expected as TypedAST.Type, context,
       (expectedArgs: TypedAST.Type[]) -> prepared(node, method, staticArgs, expectedArgs, fillDefaults),
-      (finalParams: TypedAST.Term[]) -> new TypedAST.SafeStaticExtensionCall(node.location(), target, objectType(container), method,
+      (finalParams: TypedAST.Term[]) -> new TypedAST.SafeStaticExtensionCall(node.location(), target, asObjectType(container), method,
         basicOption(receiverBasicType), tail(finalParams)) as TypedAST.Term)
   }
   def prepared(node: AST.Node, method: TypedAST.Method, staticArgs: TypedAST.Term[], expectedArgs: TypedAST.Type[],
@@ -807,7 +800,7 @@ public:
     val expectedArgs = AppliedTypeViews::args(method, cs, methodSubst)
     val processed: TypedAST.Term[]? = typing.withSuppressedReporting(() -> calls.processParamsWithExpected(node, staticArgs, expectedArgs, null))
     if processed == null { return null }
-    return TypeSubst::withCast(new TypedAST.CallStatic(objectType(container), method, processed as TypedAST.Term[]),
+    return TypeSubst::withCast(new TypedAST.CallStatic(asObjectType(container), method, processed as TypedAST.Term[]),
       TypeSubst::result(method.returnType(), cs, methodSubst))
   }
   /** The formals of a lambda call's static, with what the known arguments pin substituted. */
@@ -833,7 +826,7 @@ public:
     for var i: Int = 0; i < ps.length; i++ { padded[i] = ps[i] }
     val injected: TypedAST.Term[]? = calls.injectDictionaries(node, method, padded, cs, finalSubst, context)
     if injected == null { return null }
-    val call = new TypedAST.CallStatic(objectType(container), method, injected as TypedAST.Term[])
+    val call = new TypedAST.CallStatic(asObjectType(container), method, injected as TypedAST.Term[])
     val metArgs = new TypedAST.Type[argCount]
     for var i: Int = 0; i < argCount && i + 1 < finalExpectedArgs.length; i++ { metArgs[i] = finalExpectedArgs[i + 1] }
     val metCount = Math::max(0, Math::min(argCount, finalExpectedArgs.length - 1))
@@ -970,14 +963,14 @@ public:
     if safeTarget == null {
       return calls.buildResolvedCall(node, staticMethod, params, typeArgs, cs, expected as TypedAST.Type, context,
         (expectedArgs: TypedAST.Type[]) -> inWrittenOrder(node, params, expectedArgs, staticMethod, args, names, context, false),
-        (finalParams: TypedAST.Term[]) -> new TypedAST.CallStatic(objectType(containerClass), staticMethod, finalParams) as TypedAST.Term)
+        (finalParams: TypedAST.Term[]) -> new TypedAST.CallStatic(asObjectType(containerClass), staticMethod, finalParams) as TypedAST.Term)
     }
     // The receiver comes from the target in codegen, so the written-order temporaries go
     // among the declared arguments, never slot 0.
     val target = safeTarget as TypedAST.Term
     return calls.buildResolvedCall(node, staticMethod, params, typeArgs, cs, expected as TypedAST.Type, context,
       (expectedArgs: TypedAST.Type[]) -> inWrittenOrder(node, params, expectedArgs, staticMethod, nodeArgs, names, context, true),
-      (finalParams: TypedAST.Term[]) -> new TypedAST.SafeStaticExtensionCall(node.location(), target, objectType(containerClass), staticMethod,
+      (finalParams: TypedAST.Term[]) -> new TypedAST.SafeStaticExtensionCall(node.location(), target, asObjectType(containerClass), staticMethod,
         basicOption(receiverBasicType), tail(finalParams)) as TypedAST.Term)
   }
   def inWrittenOrder(node: AST.Node, params: TypedAST.Term[], expectedArgs: TypedAST.Type[], method: TypedAST.Method,

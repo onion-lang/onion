@@ -7,6 +7,7 @@ import {
   onion.compiler.Location
   onion.compiler.Modifier
   onion.compiler.TypedAST
+  onion.compiler.Types::*
   onion.compiler.toolbox.Systems
 }
 
@@ -122,8 +123,6 @@ final class OnionDiagnosticText {
       [Modifier::isPublic(m), Modifier::isProtected(m), Modifier::isPrivate(m), Modifier::isStatic(m), Modifier::isAbstract(m),
        Modifier::isFinal(m), Modifier::isSynchronized(m), Modifier::isVolatile(m)])
 
-  static def typeName(t: Object): String = (t as TypedAST.Type).name()
-
   /** `[T, U extends Number]`; empty for none. A bare `[T]` is nullable, so a non-null bound always shows. */
   static def typeParams(params: TypedAST.TypeParameter[]): String {
     if params.length == 0 { return "" }
@@ -133,9 +132,9 @@ final class OnionDiagnosticText {
       val bound: Object? = if p.upperBound().isPresent() { p.upperBound().get() } else { null }
       val nullability = p.nullability().toString()
       if nullability == "NonNull" {
-        shown.add(p.name() + " extends " + (if bound == null { "java.lang.Object" } else { typeName(bound as Object) }))
-      } else if bound != null && typeName(bound as Object) != "java.lang.Object" {
-        shown.add(p.name() + " extends " + typeName(bound as Object) + (if nullability == "Nullable" { "?" } else { "" }))
+        shown.add(p.name() + " extends " + (if bound == null { "java.lang.Object" } else { nameOf(bound as Object) }))
+      } else if bound != null && nameOf(bound as Object) != "java.lang.Object" {
+        shown.add(p.name() + " extends " + nameOf(bound as Object) + (if nullability == "Nullable" { "?" } else { "" }))
       } else {
         shown.add(p.name())
       }
@@ -148,7 +147,7 @@ final class OnionDiagnosticText {
     val shown = new ArrayList[String]()
     for var i: Int = 0; i < arguments.length; i++ {
       val suffix = if method.isVararg() && i == arguments.length - 1 { "..." } else { "" }
-      shown.add(arguments[i].name() + ": " + typeName(arguments[i].argType()) + suffix)
+      shown.add(arguments[i].name() + ": " + nameOf(arguments[i].argType()) + suffix)
     }
     return "(" + joined(shown, ", ") + ")"
   }
@@ -197,12 +196,12 @@ public:
     val out = new StringBuilder()
     out.append(classModifiers(cls.modifier())).append(kind).append(" ").append(cls.name()).append(typeParams(cls.typeParameters()))
     val superClass: Object? = cls.superClass()
-    if superClass != null && typeName(superClass as Object) != "java.lang.Object" { out.append(" extends ").append(typeName(superClass as Object)) }
+    if superClass != null && nameOf(superClass as Object) != "java.lang.Object" { out.append(" extends ").append(nameOf(superClass as Object)) }
     val declaredInterfaces: Object? = cls.interfaces()
     if declaredInterfaces != null && !cls.interfaces().isEmpty() {
       val interfaces = cls.interfaces()
       val names = new ArrayList[String]()
-      foreach i in interfaces { names.add(typeName(i)) }
+      foreach i in interfaces { names.add(nameOf(i)) }
       out.append(" implements ").append(joined(names, ", "))
     }
     out.append(separator)
@@ -216,7 +215,7 @@ public:
       foreach field in fields {
         val mutability = if Modifier::isFinal(field.modifier()) { "val" } else { "var" }
         out.append("    ").append(memberModifiers(field.modifier())).append(mutability).append(" ").append(field.name())
-          .append(": ").append(typeName(field.`type`())).append(separator)
+          .append(": ").append(nameOf(field.`type`())).append(separator)
       }
     }
 
@@ -227,7 +226,7 @@ public:
       out.append("  methods:").append(separator)
       foreach method in methods {
         out.append("    ").append(memberModifiers(method.modifier())).append("def ").append(method.name())
-          .append(typeParams(method.typeParameters())).append(args(method)).append(": ").append(typeName(method.returnType()))
+          .append(typeParams(method.typeParameters())).append(args(method)).append(": ").append(nameOf(method.returnType()))
           .append(separator)
       }
     }

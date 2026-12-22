@@ -10,6 +10,7 @@ import {
   onion.compiler.Modifier
   onion.compiler.SemanticError
   onion.compiler.TypedAST
+  onion.compiler.Types::*
 }
 
 /**
@@ -27,16 +28,11 @@ import {
 final class OnionBlockElements {
   val host: LoweringHost
 
-  static def asType(x: Object): TypedAST.Type = x as TypedAST.Type
-  static def isNullable(x: Object?): Boolean = x is TypedAST.NullableType
-  static def nullable(x: Object): TypedAST.NullableType = x as TypedAST.NullableType
   static def missing(x: Object?): Boolean = x == null
   static def termSlot(x: TypedAST.Term?): TypedAST.Term = x as TypedAST.Term
-  static def typeSlot(x: TypedAST.Type?): TypedAST.Type = x as TypedAST.Type
   static def statementSlot(x: TypedAST.ActionStatement?): TypedAST.ActionStatement = x as TypedAST.ActionStatement
   static def nameSlot(x: String?): String = x as String
   static def nodeSlot(x: AST.Node?): AST.Node = x as AST.Node
-  static def noTerms(): TypedAST.Term[] = new TypedAST.Term[0]
   static def statements(xs: ArrayList[TypedAST.ActionStatement]): TypedAST.ActionStatement[] = xs.toArray(new TypedAST.ActionStatement[0])
   static def pair(a: TypedAST.ActionStatement, b: TypedAST.ActionStatement): TypedAST.ActionStatement[] {
     val xs = new TypedAST.ActionStatement[2]
@@ -325,7 +321,7 @@ final class OnionBlockElements {
       val expected = host.load("java.lang.Throwable")
       val detected = (expression as TypedAST.Term).`type`()
       if isNullable(detected) {
-        host.report(SemanticError::NULLABLE_MEMBER_ACCESS, node, Items::of(nullable(detected).displayName(), "throw"))
+        host.report(SemanticError::NULLABLE_MEMBER_ACCESS, node, Items::of(asNullable(detected).displayName(), "throw"))
       } else if !TypedAST.TypeRules::isSuperType(asType(expected), detected) {
         host.report(SemanticError::INCOMPATIBLE_TYPE, node, Items::of(expected, detected))
       }
@@ -338,7 +334,7 @@ final class OnionBlockElements {
     if lock0 == null { return new TypedAST.NOP(node.location()) }
     val lock = lock0 as TypedAST.Term
     if isNullable(lock.`type`()) {
-      host.report(SemanticError::NULLABLE_MEMBER_ACCESS, node.condition(), Items::of(nullable(lock.`type`()).displayName(), "synchronized"))
+      host.report(SemanticError::NULLABLE_MEMBER_ACCESS, node.condition(), Items::of(asNullable(lock.`type`()).displayName(), "synchronized"))
       return new TypedAST.NOP(node.location())
     }
     if lock.isBasicType() {
@@ -360,7 +356,7 @@ final class OnionBlockElements {
     if !b.isMutable() { return }
     val tp: Object = b.tp()
     if isNullable(tp) {
-      host.addFlowNarrowing(context, name as String, nullable(tp).innerType())
+      host.addFlowNarrowing(context, name as String, asNullable(tp).innerType())
     } else if tp is TypedAST.TypeVariableType && host.isNullableTypeVariable(tp as TypedAST.TypeVariableType) {
       host.addFlowNarrowing(context, name as String, (tp as TypedAST.TypeVariableType).nonNullView())
     }
@@ -559,7 +555,7 @@ final class OnionBlockElements {
 
   /** Whether `val (a, b) = x` works for an `x` of this type: a record, an entry, a list or an array. */
   def takesApart(tp: TypedAST.Type): Boolean {
-    if isNullable(tp) { return takesApart(nullable(tp).innerType()) } // E0070 at the names, not E0103
+    if isNullable(tp) { return takesApart(asNullable(tp).innerType()) } // E0070 at the names, not E0103
     return tp.isArrayType() || listGet(tp) != null || accessors(tp) != null
   }
 
@@ -569,7 +565,7 @@ final class OnionBlockElements {
     val term = collection as TypedAST.Term
     if term.`type`().name() != "java.lang.String" || !(term.`type`() is TypedAST.ClassType) { return term }
     val toChars = host.findMethod(node.collection(), term.`type`() as TypedAST.ObjectType, "toCharArray")
-    return new TypedAST.Call(term, toChars, noTerms())
+    return new TypedAST.Call(term, toChars, Items::noTerms())
   }
 
   def isMapType(tp: TypedAST.Type): Boolean = TypedAST.TypeRules::isSuperType(asType(host.load("java.util.Map")), tp)
@@ -588,7 +584,7 @@ final class OnionBlockElements {
     }
     if isNullable(collection.`type`()) {
       // Iterating dereferences the receiver: E0070, as `b.field` and `b[i]` get.
-      host.report(SemanticError::NULLABLE_MEMBER_ACCESS, node.collection(), Items::of(nullable(collection.`type`()).displayName()))
+      host.report(SemanticError::NULLABLE_MEMBER_ACCESS, node.collection(), Items::of(asNullable(collection.`type`()).displayName()))
       return new TypedAST.NOP(node.location())
     }
     val elementVar0: ClosureLocalBinding? = context.lookupOnlyCurrentScope(arg.name())
@@ -622,10 +618,10 @@ final class OnionBlockElements {
     val mIterator = host.findMethod(node.collection(), collectionType as TypedAST.ObjectType, "iterator")
     val mNext = host.findMethod(node.collection(), iteratorType, "next")
     val mHasNext = host.findMethod(node.collection(), iteratorType, "hasNext")
-    val init = host.block(pair(host.assignAt(node.location(), collectionVar, collection), host.assign(iteratorVar, new TypedAST.Call(new TypedAST.RefLocal(collectionVar), mIterator, noTerms()))))
-    var next: TypedAST.Term = new TypedAST.Call(new TypedAST.RefLocal(iteratorVar), mNext, noTerms())
+    val init = host.block(pair(host.assignAt(node.location(), collectionVar, collection), host.assign(iteratorVar, new TypedAST.Call(new TypedAST.RefLocal(collectionVar), mIterator, Items::noTerms()))))
+    var next: TypedAST.Term = new TypedAST.Call(new TypedAST.RefLocal(iteratorVar), mNext, Items::noTerms())
     if elementVar.tp() != asType(host.rootClass()) { next = new TypedAST.AsInstanceOf(next, elementVar.tp()) }
-    block = new TypedAST.ConditionalLoop(node.location(), new TypedAST.Call(new TypedAST.RefLocal(iteratorVar), mHasNext, noTerms()), host.block(pair(host.assign(elementVar, next), block)),
+    block = new TypedAST.ConditionalLoop(node.location(), new TypedAST.Call(new TypedAST.RefLocal(iteratorVar), mHasNext, Items::noTerms()), host.block(pair(host.assign(elementVar, next), block)),
       false, nameSlot(null), statementSlot(null))
     return host.block(pair(init, block))
   }
@@ -669,7 +665,7 @@ final class OnionBlockElements {
           val index = context.add(resource.name(), rt, false)
           val binding = new onion.compiler.ClosureLocalBinding(0, index, rt, false, false)
           if isNullable(rt) {
-            host.report(SemanticError::NULLABLE_MEMBER_ACCESS, resource, Items::of(nullable(rt).displayName(), "resource"))
+            host.report(SemanticError::NULLABLE_MEMBER_ACCESS, resource, Items::of(asNullable(rt).displayName(), "resource"))
           } else if TypedAST.TypeRules::isSuperType(asType(autoCloseable), rt) {
             bindings.add(binding)
             inits.add(initTerm)
@@ -703,7 +699,7 @@ final class OnionBlockElements {
     catchTypes[i] = argType
     val expected = host.load("java.lang.Throwable")
     if isNullable(argType) {
-      host.report(SemanticError::NULLABLE_MEMBER_ACCESS, argument, Items::of(nullable(argType).displayName(), "catchType"))
+      host.report(SemanticError::NULLABLE_MEMBER_ACCESS, argument, Items::of(asNullable(argType).displayName(), "catchType"))
       valid[i] = false
     } else if !TypedAST.TypeRules::isSuperType(asType(expected), argType) {
       host.report(SemanticError::INCOMPATIBLE_TYPE, argument, Items::of(expected, argType))
@@ -748,7 +744,7 @@ final class OnionBlockElements {
     val raw: Object = if ct is TypedAST.AppliedClassType { (ct as TypedAST.AppliedClassType).raw() } else { ct }
     val found = new ArrayList[TypedAST.Method]()
     if raw is TypedAST.ClassDefinition {
-      val names: String[]? = host.recordComponentNames(raw as TypedAST.ClassDefinition)
+      val names: String[]? = CallParts::componentNames(raw as TypedAST.ClassDefinition)
       if names != null {
         val components = names as String[]
         for var i: Int = 0; i < components.length; i++ {
@@ -784,7 +780,7 @@ final class OnionBlockElements {
     val initType = initTerm.`type`()
     if isNullable(initType) {
       // The same null-safety error `p.x` and `b[i]` get, not E0074.
-      host.report(SemanticError::NULLABLE_MEMBER_ACCESS, node.init(), Items::of(nullable(initType).displayName()))
+      host.report(SemanticError::NULLABLE_MEMBER_ACCESS, node.init(), Items::of(asNullable(initType).displayName()))
       return failedDestructuring(node, context)
     }
     val names = node.namesList()
@@ -816,7 +812,7 @@ final class OnionBlockElements {
       host.checkAndReportShadowing(name, node.location(), context)
       val index = context.add(name, compType, !Modifier::isFinal(node.modifiers()))
       context.recordDeclaration(name, node.location(), false)
-      val call = new TypedAST.Call(host.refSlot(tmpIndex, initType), method, noTerms())
+      val call = new TypedAST.Call(host.refSlot(tmpIndex, initType), method, Items::noTerms())
       lowered.add(host.setLocal(node.location(), index, compType, TypeSubst::withCast(call, compType)))
     }
     return host.block(statements(lowered))

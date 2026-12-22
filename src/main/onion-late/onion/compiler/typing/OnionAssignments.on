@@ -9,6 +9,7 @@ import {
   onion.compiler.SemanticError
   onion.compiler.SemanticErrorReporter
   onion.compiler.TypedAST
+  onion.compiler.Types::*
   java.lang.Boolean as JBoolean
 }
 
@@ -27,8 +28,6 @@ import {
 final class OnionAssignments {
   val host: BodyHost
 
-  static def asType(x: Object): TypedAST.Type = x as TypedAST.Type
-  static def noItems(): Object[] = new Object[0]
   static def terms1(a: TypedAST.Term): TypedAST.Term[] {
     val xs = new TypedAST.Term[1]
     xs[0] = a
@@ -40,11 +39,10 @@ final class OnionAssignments {
     xs[1] = b
     return xs
   }
-  static def typeSlot(t: TypedAST.Type?): TypedAST.Type = t as TypedAST.Type
   static def termSlot(t: TypedAST.Term?): TypedAST.Term = t as TypedAST.Term
 
   def typed(node: AST.Expression, context: LocalContext, expected: TypedAST.Type?): TypedAST.Term? =
-    host.typed(node, context, typeSlot(expected))
+    host.typed(node, context, asType(expected))
 
   def bottom(term: TypedAST.Term): Boolean = term.`type`().isBottomType()
 
@@ -135,7 +133,7 @@ final class OnionAssignments {
         if found != null { targetType = ((found as Object[])[1] as TypedAST.FieldRef).`type`() }
       }
     }
-    val value = host.narrowedForCompound(node.location(), binaryOp, typeSlot(targetType))
+    val value = host.narrowedForCompound(node.location(), binaryOp, asType(targetType))
     return typeAssignment(new AST.Assignment(node.location(), lhs, value), context)
   }
 
@@ -265,7 +263,7 @@ public:
 
   def processMemberAssign(node: AST.Assignment, context: LocalContext): TypedAST.Term {
     if !(node.lhs() is AST.MemberSelection) {
-      host.report(SemanticError::LVALUE_REQUIRED, node, noItems())
+      host.report(SemanticError::LVALUE_REQUIRED, node, Items::none())
       return Absent::noTerm()
     }
     val selection = node.lhs() as AST.MemberSelection
@@ -319,7 +317,7 @@ public:
         return Absent::noTerm()
       }
       if bottom(value) { return value }
-      val term = host.processAssignable(expression, typeSlot(fieldExpected), value)
+      val term = host.processAssignable(expression, asType(fieldExpected), value)
       if term == null { return Absent::noTerm() }
       // The receiver's location, which only diagnostics read (#2599).
       var location = selection.location()
@@ -374,13 +372,13 @@ public:
       host.report(SemanticError::LVALUE_REQUIRED, node, Items::of("indexing"))
       return Absent::noTerm()
     }
-    host.report(SemanticError::LVALUE_REQUIRED, node, noItems())
+    host.report(SemanticError::LVALUE_REQUIRED, node, Items::none())
     return Absent::noTerm()
   }
 
   def processStaticFieldAssign(node: AST.Assignment, context: LocalContext): TypedAST.Term {
     if !(node.lhs() is AST.StaticMemberSelection) {
-      host.report(SemanticError::LVALUE_REQUIRED, node, noItems())
+      host.report(SemanticError::LVALUE_REQUIRED, node, Items::none())
       return Absent::noTerm()
     }
     val selection = node.lhs() as AST.StaticMemberSelection

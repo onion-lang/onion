@@ -3,6 +3,7 @@ module onion.compiler.backend.asm
 import {
   onion.compiler.Absent
   onion.compiler.TypedAST
+  onion.compiler.Types::*
 }
 
 /**
@@ -222,9 +223,6 @@ private:
   static def slashed(name: String): String = name.replace('.', '/')
 
   // `ClassType` is a JVM interface separate from the class `Type`.
-  static def asType(classType: Object): TypedAST.Type = classType as TypedAST.Type
-  static def isClassType(tp: Object): Boolean = tp is TypedAST.ClassType
-  static def isApplied(classType: Object?): Boolean = classType is TypedAST.AppliedClassType
 
   static def hasAny(typeParameters: TypedAST.TypeParameter[]): Boolean =
     typeParameters != null && typeParameters.length > 0

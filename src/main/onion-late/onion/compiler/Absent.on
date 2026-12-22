@@ -14,7 +14,6 @@ public:
   static def noTypes(): TypedAST.Type[] = null as TypedAST.Type[]
   static def noMethod(): TypedAST.Method = null as TypedAST.Method
   static def noClassType(): TypedAST.ClassType = null as TypedAST.ClassType
-  static def noNode(): AST.Node = null as AST.Node
   static def noString(): String = null as String
   static def noStatement(): TypedAST.ActionStatement = null as TypedAST.ActionStatement
 }

@@ -1,0 +1,300 @@
+module onion.tools.project
+
+import {
+  java.io.IOException
+  java.io.PrintStream
+  java.nio.charset.StandardCharsets
+  java.nio.file.Files
+  java.nio.file.LinkOption
+  java.nio.file.Path
+  java.security.MessageDigest
+  java.util.ArrayList
+  java.util.HashSet
+  java.util.HexFormat
+  java.util.TreeMap
+  java.util.jar.JarFile
+  java.util.zip.ZipFile
+  java.util.zip.ZipOutputStream
+  onion.tools.OnionVersion
+  onion.tools.doc.DocModel
+  onion.tools.doc.HtmlWriter
+  onion.tools.doc.DocFile
+}
+
+/** `[publish]` in `onion.toml`: what Maven Central asks to know about a library. */
+record PublishInfo(group: String, description: String, license: String, repository: String, developer: String)
+
+/** What a published Onion library says about itself: its coordinate, and the classes whose top-level functions are callable by name. */
+record LibraryNotes(coordinate: String, functions: List[String]) {
+public:
+  static def entryName(): String = "META-INF/onion/library"
+
+  def render(): String {
+    val text = new StringBuilder("coordinate " + coordinate + "\n")
+    foreach name in functions { text.append("functions " + name + "\n") }
+    return text.toString()
+  }
+
+  /** Null for a jar that is no Onion library. */
+  static def read(jar: Path): LibraryNotes? {
+    if !Files::isRegularFile(jar) { return null }
+    try (val zip = new ZipFile(jar.toFile())) {
+      val entry = zip.getEntry(entryName())
+      if entry == null { return null }
+      var coordinate = ""
+      val functions = new ArrayList[String]()
+      try (val in = zip.getInputStream(entry)) {
+        foreach line in new String(in.readAllBytes(), StandardCharsets::UTF_8).split("\\R") {
+          if line.startsWith("coordinate ") { coordinate = line.substring("coordinate ".length()) }
+          if line.startsWith("functions ") { functions.add(line.substring("functions ".length())) }
+        }
+      }
+      return new LibraryNotes(coordinate, functions)
+    } catch error: IOException {
+      return null
+    }
+  }
+}
+
+/** Writes `<file>.asc`, a detached signature. */
+interface FileSigner {
+  def sign(file: Path): void
+}
+
+/** Signs with the user's own `gpg` and its default key. The passphrase never shows in the process list. */
+final class GpgSigner(val passphrase: String?) conforms FileSigner {
+public:
+  def sign(file: Path): void {
+    val command = new ArrayList[String](["gpg", "--batch", "--yes", "--armor", "--detach-sign"])
+    if passphrase != null { command.addAll(["--pinentry-mode", "loopback", "--passphrase-fd", "0"]) }
+    command.add(file.toString())
+    var process: Process? = null
+    try {
+      process = new ProcessBuilder(command).redirectErrorStream(true).start()
+    } catch error: IOException {
+      throw ProjectGlue::failure("Signing needs the gpg command, which could not be started: " + error.getMessage(), error)
+    }
+    val running: Process = process!!
+    try (val stdin = running.getOutputStream()) {
+      if passphrase != null { stdin.write(passphrase!!.getBytes(StandardCharsets::UTF_8)) }
+    } catch closed: IOException {
+      // gpg stopped before it read the passphrase; its exit code says why.
+    }
+    val output = new String(running.getInputStream().readAllBytes(), StandardCharsets::UTF_8).trim()
+    if running.waitFor() != 0 { throw ProjectGlue::failure("Could not sign " + file.getFileName() + ": " + output) }
+  }
+}
+
+/**
+ * `onion publish`: a library as Maven Central wants it, in `target/publish`, laid out as a Maven
+ * repository: the classes, the POM, the sources and the documentation, with their checksums.
+ *
+ *   - The jar holds the library's classes only. Its dependencies are named in the POM.
+ *   - The program in the project (what `onion run` starts) is left out.
+ *   - A release on Maven Central is permanent, so everything that would make a library
+ *     unusable there is refused before anything is signed or sent.
+ */
+final class OnionPublish {
+  static val ReleaseVersion: String = "[0-9]+\\.[0-9]+\\.[0-9]+(-[0-9A-Za-z.-]+)?"
+  static val Template: String = "[publish]\ngroup = \"io.github.<user>\"\ndescription = \"<one sentence>\"\nlicense = \"MIT\"\n" +
+    "repository = \"https://github.com/<user>/<repository>\"\ndeveloper = \"<your name>\""
+
+public:
+  def this {}
+
+  /** The files to publish, below `target/publish` of `build`'s project; the POM is last. */
+  def prepare(build: ProjectBuild, err: PrintStream): List[Path] {
+    val manifest = build.manifest()
+    val info = check(manifest)
+    val kept = libraryClasses(build)
+    val base = manifest.name() + "-" + manifest.version()
+    val root = output(build)
+    try {
+      if Files::exists(root, LinkOption::NOFOLLOW_LINKS) { new OnionProjectFiles().deleteTree(root, build.paths().target()) }
+      val directory = root.resolve(info.group().replace('.', '/')).resolve(manifest.name()).resolve(manifest.version())
+      Files::createDirectories(directory)
+      val files = [directory.resolve(base + ".jar"), directory.resolve(base + "-sources.jar"),
+        directory.resolve(base + "-javadoc.jar"), directory.resolve(base + ".pom")]
+      writeClasses(build, info, kept, files[0])
+      writeSources(build, files[1])
+      writeDocumentation(build, files[2], build.paths().target())
+      Files::writeString(files[3], pom(manifest, info), StandardCharsets::UTF_8)
+      foreach file in files { writeChecksums(file) }
+      foreach url in manifest.repositories() {
+        err.println("warning: whoever uses this library needs " + url + " in their own [[repositories]] too")
+      }
+      return files
+    } catch error: IOException {
+      throw ProjectGlue::failure("Could not write " + root + ": " + error.getMessage(), error)
+    }
+  }
+
+  /** Signs `files` and makes the zip Maven Central takes. */
+  def bundle(build: ProjectBuild, files: List[Path], signer: FileSigner): Path {
+    if OnionVersion::value().endsWith("-local") {
+      throw ProjectGlue::failure("This Onion is a local build (" + OnionVersion::value() + "). Publish with a released one")
+    }
+    foreach file in files { signer.sign(file) }
+    return pack(build)
+  }
+
+  /** Everything below `target/publish`, as one zip. */
+  def pack(build: ProjectBuild): Path {
+    val root = output(build)
+    val target = build.paths().target().resolve(build.manifest().name() + "-" + build.manifest().version() + "-bundle.zip")
+    try (val out = new PackageWriter(new ZipOutputStream(Files::newOutputStream(target)))) {
+      OnionProjectPackage::copy(root, out, (name: String) -> true)
+    } catch error: IOException {
+      throw ProjectGlue::failure("Could not write " + target + ": " + error.getMessage(), error)
+    }
+    return target
+  }
+
+  static def output(build: ProjectBuild): Path = build.paths().target().resolve("publish")
+
+  static def coordinate(manifest: ProjectManifest): String =
+    manifest.publish()!!.group() + ":" + manifest.name() + ":" + manifest.version()
+
+  /** The classes in `resolved` whose top-level functions `manifest`'s project may call, from Onion libraries it names itself. */
+  static def functionClasses(manifest: ProjectManifest, resolved: ResolvedDependencies): List[String] {
+    val direct = new HashSet[String]()
+    foreach each in manifest.dependencies() { direct.add(each.group() + ":" + each.artifact()) }
+    val names = new ArrayList[String]()
+    if direct.isEmpty() { return names }
+    foreach jar in resolved.classpath() {
+      val notes = LibraryNotes::read(jar)
+      if notes != null && direct.contains(notes!!.coordinate()) { names.addAll(notes!!.functions()) }
+    }
+    return names
+  }
+
+private:
+  static def check(manifest: ProjectManifest): PublishInfo {
+    val info = manifest.publish()
+    if info == null { throw ProjectGlue::failure("onion.toml says nothing about publishing. Fill this in and add it:\n\n" + Template + "\n") }
+    if !manifest.version().matches(ReleaseVersion) || manifest.version().toUpperCase(java.util.Locale::ROOT).endsWith("SNAPSHOT") {
+      throw ProjectGlue::failure("Version " + manifest.version() + " cannot be published. Use one like 1.2.0 or 1.2.0-rc1")
+    }
+    foreach each in manifest.projects() {
+      throw ProjectGlue::failure("A published library can only depend on published ones, and this is not: " + each.describe())
+    }
+    foreach each in manifest.dependencies() {
+      if each.version().endsWith("-SNAPSHOT") { throw ProjectGlue::failure("A published library cannot depend on a snapshot: " + each.render()) }
+    }
+    return info!!
+  }
+
+  // The program is of no use to another project, and its class (`mainMain`) is in nearly all of them.
+  def libraryClasses(build: ProjectBuild): List[String] {
+    val programs = new HashSet[String]()
+    foreach entry in build.state().entryPoints() { programs.add(entry.className()) }
+    val kept = new ArrayList[String]()
+    val loose = new java.util.TreeSet[String]()
+    foreach name in build.state().classes() {
+      val outer = OnionPathDependencies::outermost(name)
+      if programs.contains(outer) { continue }
+      kept.add(name)
+      if outer.indexOf('.') < 0 { loose.add(outer) }
+    }
+    if kept.isEmpty() { throw ProjectGlue::failure("There is nothing to publish: the project has a program and no library. Put what others can use in another file of src/") }
+    if !loose.isEmpty() {
+      throw ProjectGlue::failure("These classes are in no module: " + String::join(", ", loose) +
+        ". Start their files with `module <name>`, so that they cannot clash with another library's")
+    }
+    foreach program in programs {
+      if OnionPathDependencies::mentions(build.paths().classes(), program) {
+        throw ProjectGlue::failure("The library uses " + program + ", which belongs to the program and is not published. Move what it uses to another file")
+      }
+    }
+    return kept
+  }
+
+  static def writeClasses(build: ProjectBuild, info: PublishInfo, kept: List[String], file: Path): void {
+    val names = new HashSet[String]()
+    foreach each in kept { names.add(each.replace('.', '/') + ".class") }
+    val notes = new LibraryNotes(info.group() + ":" + build.manifest().name(), OnionPathDependencies::functionClasses(build))
+    try (val out = new PackageWriter(new ZipOutputStream(Files::newOutputStream(file)))) {
+      out.add(JarFile::MANIFEST_NAME, OnionProjectPackage::utf8("Manifest-Version: 1.0\r\n" +
+        OnionProjectPackage::line("Implementation-Title: " + build.manifest().name()) +
+        OnionProjectPackage::line("Implementation-Version: " + build.manifest().version()) + "\r\n"))
+      out.add(LibraryNotes::entryName(), OnionProjectPackage::utf8(notes.render()))
+      OnionProjectPackage::copy(build.paths().classes(), out, (name: String) -> names.contains(name))
+    }
+  }
+
+  static def writeSources(build: ProjectBuild, file: Path): void {
+    try (val out = new PackageWriter(new ZipOutputStream(Files::newOutputStream(file)))) {
+      foreach source in build.layout().productionSources() {
+        out.add(source.relative().replace('\\', '/').substring("src/".length()), Files::readAllBytes(source.path()))
+      }
+    }
+  }
+
+  static def writeDocumentation(build: ProjectBuild, file: Path, target: Path): void {
+    val documented = new ArrayList[DocFile]()
+    foreach source in build.layout().productionSources() {
+      documented.add(DocModel::fromSource(Files::readString(source.path(), StandardCharsets::UTF_8), source.relative()))
+    }
+    val pages = Files::createTempDirectory(target, "publish-doc-")
+    try {
+      HtmlWriter::write(documented, pages.toFile())
+      try (val out = new PackageWriter(new ZipOutputStream(Files::newOutputStream(file)))) {
+        OnionProjectPackage::copy(pages, out, (name: String) -> true)
+      }
+    } finally {
+      new OnionProjectFiles().deleteTree(pages, target)
+    }
+  }
+
+  // Maven Central wants these two beside every file, old as they are.
+  static def writeChecksums(file: Path): void {
+    val data = Files::readAllBytes(file)
+    foreach (suffix, algorithm) in ["md5": "MD5", "sha1": "SHA-1"] {
+      Files::writeString(file.resolveSibling(file.getFileName() + "." + suffix),
+        HexFormat::of().formatHex(MessageDigest::getInstance(algorithm).digest(data)))
+    }
+  }
+
+  static def xml(text: String): String = text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+
+  static def dependency(each: Dependency, scope: String): String =
+    "    <dependency>\n      <groupId>" + xml(each.group()) + "</groupId>\n      <artifactId>" + xml(each.artifact()) +
+      "</artifactId>\n      <version>" + xml(each.version()) + "</version>\n" + scope + "    </dependency>\n"
+
+  static def pom(manifest: ProjectManifest, info: PublishInfo): String {
+    val licenses = new StringBuilder()
+    foreach id in info.license().split(" OR ") {
+      licenses.append("    <license>\n      <name>" + id + "</name>\n      <url>https://spdx.org/licenses/" + id +
+        ".html</url>\n      <distribution>repo</distribution>\n    </license>\n")
+    }
+    // `provided`, as for every Onion library: `onion` brings its own runtime library.
+    val dependencies = new StringBuilder(dependency(new Dependency("org.onion-lang", "onion", OnionVersion::value()), "      <scope>provided</scope>\n"))
+    foreach each in manifest.dependencies() { dependencies.append(dependency(each, "")) }
+    val repository = xml(info.repository())
+    return """<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0">
+  <modelVersion>4.0.0</modelVersion>
+  <groupId>#{info.group()}</groupId>
+  <artifactId>#{manifest.name()}</artifactId>
+  <version>#{manifest.version()}</version>
+  <name>#{manifest.name()}</name>
+  <description>#{xml(info.description())}</description>
+  <url>#{repository}</url>
+  <licenses>
+#{licenses}  </licenses>
+  <developers>
+    <developer>
+      <name>#{xml(info.developer())}</name>
+    </developer>
+  </developers>
+  <scm>
+    <url>#{repository}</url>
+    <connection>scm:git:#{repository}</connection>
+    <developerConnection>scm:git:#{repository}</developerConnection>
+  </scm>
+  <dependencies>
+#{dependencies}  </dependencies>
+</project>
+"""
+  }
+}

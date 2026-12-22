@@ -161,7 +161,7 @@ private:
     expected.add(added)
     // The checks a build makes: names, cycles.
     val changed = new ProjectManifest(manifest.name(), manifest.version(), manifest.path(), manifest.bytes(),
-      manifest.dependencies(), manifest.repositories(), expected)
+      manifest.dependencies(), manifest.repositories(), expected, manifest.publish())
     OnionPathDependencies::of(paths, changed, err).collect(paths.root(), changed)
     val value = added.toToml()
     store(paths, name, value, previous, manifest.dependencies(), expected)

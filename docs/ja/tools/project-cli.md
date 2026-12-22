@@ -1,8 +1,8 @@
-# プロジェクトCLI（onion new/init/build/run/test/add/package/clean）
+# プロジェクトCLI（onion new/init/build/run/test/search/add/package/publish/clean）
 
 `onion` コマンドは、設定より規約（convention over configuration）に基づく
 軽量なプロジェクトワークフローも備えています。これはスクリプトランナーや
-REPLと共存します。`new`・`init`・`build`・`run`・`test`・`add`・`package`・`clean` は、それが
+REPLと共存します。`new`・`init`・`build`・`run`・`test`・`search`・`add`・`package`・`publish`・`clean` は、それが
 最初の引数と完全に一致する場合にのみ予約語として扱われるため、既存の
 `onion [オプション] file.on [引数...]` や `onion repl` の挙動はそのまま変わりません。
 
@@ -70,10 +70,12 @@ onion init [<名前>]
 onion build [--verbose]
 onion run [--verbose] [-- <引数...>]
 onion test [--verbose] [--report-xml <パス>] [<名前>...]
+onion search [<単語>...]
 onion add <group:artifact[:version]>
 onion add --path <ディレクトリ>
 onion add --git <URL> [--tag <タグ> | --rev <コミット>]
 onion package [-o <ファイル.jar>]
+onion publish [--dry-run | --release]
 onion clean
 onion doc [-d <ディレクトリ>] [<source.on>...]
 onion fmt [--check] [<パス>...]
@@ -133,6 +135,26 @@ onion test --report-xml target/test-reports/junit.xml
 サマリ行と終了コードは変わりません。レポートを書けなかった場合はそれ自体をエラーとして扱います。
 失敗した実行を黙って成功に変えることも、本物のテスト失敗を I/O エラーで覆い隠すこともありません。
 
+### `onion search`
+
+公開の一覧から Onion のライブラリを探し、追加するためのコマンドを表示します。
+
+```text
+$ onion search claude
+onion-llm - Calls Claude and reads the answer back as a typed record
+  https://github.com/onion-lang/onion
+  onion add org.onion-lang:onion-llm
+```
+
+- **すべての単語**が、名前・説明・アドレスのどれかに含まれるものを表示します。大文字と小文字は
+  区別しません。単語を省くと一覧をすべて表示します。
+- **載っているのは Onion のライブラリだけ**です。Java のライブラリは
+  [central.sonatype.com](https://central.sonatype.com) で探せます。
+- **自分のライブラリを載せるには**、
+  [libraries.toml](https://github.com/onion-lang/onion/blob/main/libraries.toml) に数行を足す
+  プルリクエストを送ります。Maven Central にあるか、git リポジトリにバージョンのタグが
+  付いていることが条件です。載っていることは、コードを審査したという意味ではありません。
+
 ### `onion add`
 
 `onion.toml` に依存を1つ追加します。
@@ -188,6 +210,58 @@ Hello, hello!
 | `META-INF/services/*` | プロバイダの一覧をつなげます |
 | そのほかのファイル | クラスパスの順で最初のものを使います |
 | jar の署名、マニフェスト、`module-info.class` | 入れません |
+
+### `onion publish`
+
+ライブラリを Maven Central に公開します。公開すると、だれでも `onion add group:name` で
+使えます。アカウントなしで共有するだけなら、[git リポジトリ](#gitのプロジェクトを使う)で
+十分です。
+
+**最初に1回だけ:**
+
+1. [central.sonatype.com](https://central.sonatype.com) にサインインして、名前空間の確認を
+   受けます。GitHub でサインインすると `io.github.<ユーザー名>` が使えます。
+2. [central.sonatype.com/usertoken](https://central.sonatype.com/usertoken) でユーザートークンを
+   作ります。2つの値を `CENTRAL_USERNAME` と `CENTRAL_PASSWORD` に設定します。
+3. `gpg --gen-key` で GPG 鍵を作り、公開鍵を鍵サーバーに送ります
+   （`gpg --keyserver keyserver.ubuntu.com --send-keys <鍵ID>`）。パスフレーズは `gpg` が
+   尋ねます。CI のように尋ねられない環境では `PGP_PASSPHRASE` を設定します。
+4. ライブラリの説明を `onion.toml` に書きます。どのキーも必須です。
+
+```toml
+[publish]
+group = "io.github.someone"
+description = "Greets people"
+license = "MIT"                      # SPDX の名前。選べる場合は "MIT OR Apache-2.0"
+repository = "https://github.com/someone/greeter"
+developer = "Some One"
+```
+
+**バージョンごとに:**
+
+```text
+$ onion publish --dry-run
+Checked io.github.someone:greeter:1.0.0. Nothing was signed or uploaded:
+  target/publish/io/github/someone/greeter/1.0.0/greeter-1.0.0.jar
+  ...
+$ onion publish
+Uploaded io.github.someone:greeter:1.0.0 as deployment 2f6c...
+Maven Central accepted io.github.someone:greeter:1.0.0. Press Publish to release it, for good: https://central.sonatype.com/publishing/deployments
+```
+
+- **公開は取り消せません。** あとから変更も削除もできません。そのため `onion publish` は最後の
+  一歩の手前で止まり、公開のボタン（Publish）は自分で押します。`--release` を付けると、
+  そこまで自動で進みます。
+- **`--dry-run`** にはアカウントも鍵も要りません。できた `target/publish` は Maven リポジトリの
+  形をしています。別のプロジェクトの [`[[repositories]]`](#repositories) にその `file:` URL を
+  書くと、公開前に試せます。
+- **公開するもの**は、クラス、依存を書いた POM、ソース、`onion doc` が作るページです。使う側は
+  ライブラリのトップレベル関数を名前で呼べます。
+- **どのファイルにも `module` が必要です。** ないと、ほかのライブラリのクラスと重なるおそれが
+  あります。
+- **プロジェクト自身のプログラムは入りません。** `onion run` が起動するファイルのことです。
+  ライブラリからそのファイルの中身を使うことはできません。
+- **依存も公開済みのものに限ります。** `path` と `git` の依存、スナップショットは使えません。
 
 ### `onion fmt`
 
@@ -315,7 +389,7 @@ onion doc -d api src/main.on src/util.on
 クラス・インターフェース・record・enum・メソッドに付けたドキュメントコメント（`/** … */`）は
 シグネチャだけでなく本文も引き継がれます。
 
-`build`・`run`・`test`・`add`・`package`・`doc`・`fmt`・`clean` はカレントディレクトリから開始して
+`build`・`run`・`test`・`add`・`package`・`publish`・`doc`・`fmt`・`clean` はカレントディレクトリから開始して
 `onion.toml` が見つかるまで親方向に探索するため、`src/` や `tests/` など
 プロジェクト配下のネストしたディレクトリからでも実行できます。
 プロジェクトルートに戻る必要はありません。
@@ -712,7 +786,7 @@ Cleaned target
 
 ## スクリプト・REPLとの互換性
 
-`new`・`init`・`build`・`run`・`test`・`add`・`package`・`clean` は、最初の引数と完全に一致する
+`new`・`init`・`build`・`run`・`test`・`search`・`add`・`package`・`publish`・`clean` は、最初の引数と完全に一致する
 場合にのみ予約されます。それ以外——たとえば `build.on` という名前の
 ファイルや `--` から始まるオプションなど——は既存のスクリプトランナーに
 そのまま渡され、`onion repl [オプション...]` も従来どおり対話シェルを
@@ -722,7 +796,7 @@ Cleaned target
 
 このバージョンでは、実際の利用実績に基づく判断より先に `onion.toml` が
 巨大なビルド言語になってしまうのを避けるため、次の機能を意図的に
-対象外としています: 公開、オフライン解決、複数モジュール・
+対象外としています: オフライン解決、複数モジュール・
 ワークスペース、ソース・テスト・出力・エントリーポイントの
 パス変更、ファイル単位の差分コンパイルや並列コンパイル、
 プロジェクトのウォッチモード、テスト用アノテーションや新しい

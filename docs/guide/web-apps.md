@@ -113,7 +113,7 @@ public:
 Files::writeText("web/src/api.ts", api.typescript())
 ```
 
-```typescript
+```javascript
 import { api } from "./api";
 
 const todos = await api.get("/todos");                       // Todo[]

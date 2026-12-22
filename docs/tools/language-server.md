@@ -19,13 +19,30 @@ The server communicates over stdin/stdout using LSP.
 | Syntax diagnostics | Compilation errors reported as you type |
 | Hover | Documentation for keywords, built-in types, and user-defined symbols |
 | Go to definition | Jump to the definition of a user-defined symbol |
-| Code completion | Keywords, built-ins, modules, and user-defined symbols |
+| Code completion | Members after `.`, `?.` and `::`; keywords, built-ins, modules, and user-defined symbols elsewhere |
 | Document symbols | Outline view of classes, interfaces, methods, enums, records, and fields |
 | Workspace symbols | Search symbols across all open documents |
 | Signature help | Method signatures while typing a call |
 | Rename symbol | Rename occurrences of the symbol at the cursor in the current file |
 | Formatting | Normalises spacing, sharing its implementation with `onion fmt` |
 | Semantic tokens | Colours each identifier by what the document declares it to be |
+
+### Member completion
+
+After `.`, `?.` or `::` the list holds the members of what stands before it, and nothing else.
+
+| You type | You get |
+|---|---|
+| `s.` with a `String` | its methods, the extension methods for `String` |
+| `xs.map { x -> x.` | the members of the element type |
+| `this.` | private members too |
+| `IO::`, `Color::` | static methods, static fields, enum constants |
+
+- Types come from the compiler, so inference and null checks count.
+- Each entry shows its parameters and its type: `map((Int) -> U): List[U]`.
+- An overloaded method is listed once, with the number of other overloads.
+- The line may be unfinished, and so may the blocks around it.
+- When the type is unknown, the list falls back to the methods and fields the open documents declare.
 
 ### What rename does, and does not, do
 

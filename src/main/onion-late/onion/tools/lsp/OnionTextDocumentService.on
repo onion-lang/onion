@@ -271,12 +271,38 @@ public:
       val position = params.getPosition()
       val items: List[CompletionItem] =
         if state == null { new ArrayList[CompletionItem]() }
-        else {
-          val line = analysis.lineAt((state as DocumentState).content(), position.getLine())
-          analysis.completions(line, position.getCharacter(), symbolTable.allSymbols())
-        }
+        else { completionItems(params.getTextDocument().getUri(), (state as DocumentState).content(), position) }
       LspEither::forLeft(items)
     }
+
+  /** Members after `.`, `?.` or `::`; keywords, types and the documents' symbols anywhere else. */
+  def completionItems(uri: String, content: String, position: Position): List[CompletionItem] {
+    val line = analysis.lineAt(content, position.getLine())
+    val character = Math::min(position.getCharacter(), line.length())
+    val member = LspMemberCompletion::positionAt(content, analysis.offsetAt(content, position.getLine(), character))
+    if member == null { return analysis.completions(line, position.getCharacter(), symbolTable.allSymbols()) }
+    val at = member as MemberPosition
+    val prefix = content.substring(at.start(), at.cursor())
+    var members: List[LspMember]? = null
+    try {
+      members = LspMemberCompletion::members(CompilerConfig::forEditor(completionClasspath(uri, content)),
+        extractFileName(uri), content, at, new ArrayList[onion.compiler.AST.CompilationUnit]())
+    } catch e: Exception {
+      System::err.println("[onion-lsp] completion failed: " + e)
+    }
+    if members != null { return LspMemberCompletion::items(members as List[LspMember], prefix) }
+    return analysis.memberSymbols(prefix, symbolTable.allSymbols())
+  }
+
+  /** The classpath the document last validated with, as far as it is known without waiting. */
+  def completionClasspath(uri: String, content: String): List[String] {
+    val out = new ArrayList[String]()
+    val found = LspProjectClasspath::lookup(extractPath(uri)) { root -> onProjectSettled(root) }
+    if found is ClasspathReady { out.addAll((found as ClasspathReady).entries()) }
+    val jars: List[String]? = lastScriptJars.get(uri)
+    if jars != null { out.addAll(jars as List[String]) }
+    return out
+  }
 
   def hover(params: HoverParams): CompletableFuture[Hover] =
     CompletableFuture::supplyAsync {

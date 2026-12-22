@@ -1,0 +1,167 @@
+module onion.tools.lsp
+
+import {
+  java.util.ArrayDeque
+  java.util.ArrayList
+  java.util.List
+  onion.compiler.AST
+  onion.compiler.CompilerConfig
+  onion.compiler.TypedAST
+  org.eclipse.lsp4j.CompletionItem
+  org.eclipse.lsp4j.CompletionItemKind
+  org.eclipse.lsp4j.CompletionItemLabelDetails
+}
+
+/** Where a member name is being typed: from `start` to `end`, after `operator` (`.`, `?.` or `::`). */
+record MemberPosition(start: Int, end: Int, cursor: Int, operator: String)
+
+/**
+ * Completion after `.`, `?.` and `::`.
+ *
+ * The name being typed is replaced by a probe the compiler cannot know, the sources are typed,
+ * and the members are those of whatever the probe was selected from. The line under the cursor
+ * is usually unfinished, so when the text does not parse the rest of the line is
+ * dropped and its open brackets are closed.
+ */
+final class LspMemberCompletion {
+  static val PROBE: String = "onionLspProbe"
+
+  static def isProbe(node: AST.Node): Boolean = node.declaredName() == PROBE
+
+  /** The brackets a stretch of code leaves open, innermost first, as what closes them. */
+  static def closers(source: String, mask: Boolean[], from: Int, until: Int): String {
+    val open = new ArrayDeque[String]()
+    for var i: Int = from; i < until && i < source.length(); i++ {
+      if !mask[i] { continue }
+      val c = source.charAt(i)
+      if c == '(' { open.push(")") }
+      else if c == '[' { open.push("]") }
+      else if c == '{' { open.push("}") }
+      else if (c == ')' || c == ']' || c == '}') && !open.isEmpty() { open.pop() }
+    }
+    return String::join("", open)
+  }
+
+  /** The text with the probe in place, as written first and then with more and more repaired. */
+  static def attempts(content: String, position: MemberPosition): List[String] {
+    val before = content.substring(0, position.start()) + PROBE
+    val out = new ArrayList[String]()
+    out.add(before + content.substring(position.end()))
+    val newline = content.indexOf("\n", position.end())
+    val after = if newline < 0 { "" } else { content.substring(newline) }
+    val mask = SourceRegions::codeMask(content)
+    val lineStart = content.lastIndexOf("\n", position.start() - 1) + 1
+    val closed = before + closers(content, mask, lineStart, position.start())
+    out.add(closed + after)
+    // `if x.`, `while x.`: the block has not been written yet.
+    out.add(closed + " {}" + after)
+    // A block opened above and never closed.
+    val whole = closed + after
+    val missing = closers(whole, SourceRegions::codeMask(whole), 0, whole.length())
+    if !missing.isEmpty() {
+      out.add(whole + "\n" + missing)
+      out.add(closed + " {}" + after + "\n" + missing)
+    }
+    return out
+  }
+
+  static def containsProbe(unit: AST.CompilationUnit): Boolean = LspTypedSources::find(unit, { n -> isProbe(n) }) != null
+
+  static def probedUnit(name: String, content: String, position: MemberPosition): AST.CompilationUnit? {
+    val texts = attempts(content, position)
+    foreach text in texts {
+      val unit = LspTypedSources::parse(new LspSource(name, text))
+      if unit != null && containsProbe(unit as AST.CompilationUnit) { return unit }
+    }
+    // Another declaration of the file has a syntax error: go on with the ones that parse.
+    foreach text in texts {
+      val unit = LspTypedSources::parsePartially(new LspSource(name, text))
+      if unit != null && containsProbe(unit as AST.CompilationUnit) { return unit }
+    }
+    return null
+  }
+
+  static def targetOf(node: AST.Node): AST.Expression? {
+    if node is AST.MemberSelection { return (node as AST.MemberSelection).target() }
+    if node is AST.MethodCall { return (node as AST.MethodCall).target() }
+    if node is AST.SafeMemberSelection { return (node as AST.SafeMemberSelection).target() }
+    if node is AST.SafeMethodCall { return (node as AST.SafeMethodCall).target() }
+    return null
+  }
+
+  static def typeNodeOf(node: AST.Node): AST.TypeNode? {
+    if node is AST.StaticMemberSelection { return (node as AST.StaticMemberSelection).typeRef() }
+    if node is AST.StaticMethodCall { return (node as AST.StaticMethodCall).typeRef() }
+    return null
+  }
+
+public:
+  /** The member name around the cursor, or null when the cursor is not after `.`, `?.` or `::`. */
+  static def positionAt(content: String, offset: Int): MemberPosition? {
+    if offset < 0 || offset > content.length() { return null }
+    var start = offset
+    while start > 0 && isWord(content.charAt(start - 1)) { start = start - 1 }
+    var end = offset
+    while end < content.length() && isWord(content.charAt(end)) { end = end + 1 }
+    var operator: String = ""
+    if start >= 2 && content.startsWith("::", start - 2) { operator = "::" }
+    else if start >= 2 && content.startsWith("?.", start - 2) { operator = "?." }
+    else if start >= 1 && content.charAt(start - 1) == '.' && !(start >= 2 && content.charAt(start - 2) == '.') { operator = "." }
+    if operator.isEmpty() || !SourceRegions::isCode(SourceRegions::codeMask(content), start - 1) { return null }
+    return new MemberPosition(start, end, offset, operator)
+  }
+
+  static def isWord(c: Char): Boolean = Character::isLetterOrDigit(c) || c == '_'
+
+  /**
+   * The members that can be written at `position`, or null when the type before it is not known.
+   *
+   * @param others the other sources of the project, already parsed
+   */
+  static def members(config: CompilerConfig, name: String, content: String, position: MemberPosition,
+                     others: List[AST.CompilationUnit]): List[LspMember]? {
+    val unit = probedUnit(name, content, position)
+    if unit == null { return null }
+    val all = new ArrayList[AST.CompilationUnit]()
+    all.add(unit as AST.CompilationUnit)
+    all.addAll(others)
+    val typed = LspTypedSources::typed(config, all)
+    if typed == null { return null }
+    val sources = typed as LspTypedSources
+    val current = sources.units()[0]
+    val found = LspTypedSources::find(current, { n -> isProbe(n) })
+    if found == null { return null }
+    val node = found.node()
+    val from: TypedAST.ClassType? = sources.classOf(current, found.host())
+    val lister = new LspMembers(sources.compiler(), from)
+    val written = typeNodeOf(node)
+    if written != null {
+      val tp = sources.resolveType(current, found.host(), written as AST.TypeNode)
+      return if tp == null { null } else { lister.ofType(tp as TypedAST.Type) }
+    }
+    val target = targetOf(node)
+    if target == null { return null }
+    val tp = sources.typeOf(target as AST.Expression)
+    return if tp == null { null } else { lister.ofValue(tp as TypedAST.Type) }
+  }
+
+  static def items(members: List[LspMember], prefix: String): List[CompletionItem] {
+    val out = new ArrayList[CompletionItem]()
+    val lower = prefix.toLowerCase()
+    foreach m in members {
+      if !m.name().toLowerCase().startsWith(lower) { continue }
+      val item = new CompletionItem(m.name())
+      item.setKind(if m.isField() { CompletionItemKind::Field } else { CompletionItemKind::Method })
+      val signature = if m.isField() { ": " + m.result() } else { "(" + m.parameters() + "): " + m.result() }
+      val more = if m.overloads() == 0 { "" } else if m.overloads() == 1 { " (+1 overload)" } else { " (+" + m.overloads() + " overloads)" }
+      item.setDetail(m.name() + signature + more)
+      val details = new CompletionItemLabelDetails()
+      details.setDetail(signature)
+      details.setDescription(m.owner())
+      item.setLabelDetails(details)
+      item.setSortText("" + m.rank().ordinal() + m.name())
+      out.add(item)
+    }
+    return out
+  }
+}

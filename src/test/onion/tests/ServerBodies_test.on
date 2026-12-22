@@ -1,0 +1,160 @@
+import {
+  java.net.Socket
+  java.net.URI
+  java.net.http.HttpClient
+  java.net.http.HttpRequest
+  java.net.http.HttpResponse
+  java.nio.file.Path
+  onion.Http
+  onion.Server
+  onion.test.FunSuite
+  java.nio.file.Files as JFiles
+}
+
+/** Bodies that do not fit in memory, forms with files, and answers written bit by bit. */
+class ServerBodiesSpec extends FunSuite {
+  static val MIB: Int = 1024 * 1024
+
+  def serve(wire: (Server.Instance) -> void, body: (String) -> void): void {
+    val server = Server::start("localhost", 0)
+    wire(server)
+    try { body("http://localhost:" + server.port()) } finally { server.stop() }
+  }
+
+  static def post(address: String, contentType: String, content: Byte[]): HttpResponse[String] =
+    HttpClient::newHttpClient().send(HttpRequest::newBuilder(URI::create(address)).header("Content-Type", contentType)
+      .POST(HttpRequest.BodyPublishers::ofByteArray(content)).build(), HttpResponse.BodyHandlers::ofString())
+
+  static def noise(size: Int, seed: Long): Byte[] {
+    val out = new Byte[size]
+    new java.util.Random(seed).nextBytes(out)
+    return out
+  }
+
+  static def joined(parts: List[Byte[]]): Byte[] {
+    val out = new java.io.ByteArrayOutputStream()
+    foreach part: Byte[] in parts { out.write(part, 0, part.length) }
+    return out.toByteArray()
+  }
+
+  static def latin(text: String): Byte[] = text.getBytes("UTF-8")
+
+  static def temporary(): Int {
+    try (val all = JFiles::list(Path::of(System::getProperty("java.io.tmpdir")))) {
+      return all.filter((p: Path) -> p.getFileName().toString().startsWith("onion-body-")).count() as Int
+    }
+  }
+
+  static val FORM: String = "multipart/form-data; boundary=XX"
+
+  static def field(name: String, value: String): String = "--XX\r\nContent-Disposition: form-data; name=\"" + name + "\"\r\n\r\n" + value + "\r\n"
+
+public:
+  def this {
+    test("a long body is kept in a file, and the file is gone afterwards") {
+      serve({ server -> server.maxBodySize("/big/:name", 50L * MIB)
+        .post("/big/:name") { req ->
+          var sum = 0L
+          var count = 0L
+          try (val in = req.open()) {
+            val buffer = new Byte[10000]
+            while true {
+              val n = in.read(buffer)
+              if n < 0 { break }
+              for var i = 0; i < n; i++ { sum += buffer[i] }
+              count += n
+            }
+          }
+          Server::text(count + " " + sum + " " + req.size() + " " + (java.util.Arrays::equals(req.bytes(), noise(count as Int, 7L))) + " " + temporary())
+        }
+      }) { url ->
+        val before = temporary()
+        foreach (size, files) in [MIB - 1: 0, MIB + 1: 1, 20 * MIB: 1] {
+          val content = noise(size, 7L)
+          var sum = 0L
+          foreach b in content { sum += b }
+          assertEquals(post(url + "/big/a", "text/plain", content).body(), size + " " + sum + " " + size + " true " + (before + files))
+        }
+        assertEquals(post(url + "/other", "text/plain", new Byte[11 * MIB]).statusCode(), 413)
+        assertEquals(post(url + "/big/a", "text/plain", new Byte[51 * MIB]).statusCode(), 413)
+        val until = System::nanoTime() + 10000000000L
+        while temporary() > before && System::nanoTime() < until { Thread::sleep(10L) }
+        assertEquals(temporary(), before)
+      }
+    }
+
+    test("reads the fields and files of a form, wherever the boundary falls") {
+      val dir = JFiles::createTempDirectory("onion-form")
+      serve({ server -> server.post("/") { req ->
+        val form = req.form()
+        val photo = form.file("photo")!!
+        val name = "" + System::nanoTime()
+        photo.saveTo(dir.resolve(name).toString())
+        val saved = JFiles::readAllBytes(dir.resolve(name))
+        Server::text([form.value("title"), form.values("tag"), form.value("none"), form.names(), photo.fileName(), photo.contentType(),
+          java.util.Arrays::equals(saved, noise(photo.size() as Int, 3L)), form.files("empty").size].toString())
+      } }) { url ->
+        // Around the size of the parser's buffer, and long enough to be read from a file.
+        foreach size in (65300..65420).step(7).toList + [0, 1, 2 * MIB] {
+          val content = joined([latin(field("title", "玉ねぎ") + field("tag", "a") + field("tag", "") +
+            "--XX\r\nContent-Disposition: form-data; name=\"photo\"; filename=\"C:\\dir\\my \\\"x\\\".png\"\r\nContent-Type: image/png\r\n\r\n"),
+            noise(size, 3L), latin("\r\n--XX\r\nContent-Disposition: form-data; name=\"empty\"; filename=\"\"\r\nContent-Type: application/octet-stream\r\n\r\n\r\n--XX--")])
+          assertEquals(post(url + "/", FORM, content).body(), "[玉ねぎ, [a, ], null, [title, tag], my \"x\".png, image/png, true, 0]")
+        }
+      }
+    }
+
+    test("a content that looks almost like the boundary is content") {
+      serve({ server -> server.post("/") { req -> Server::text(req.form().value("a") ?: "null") } }) { url ->
+        foreach text in ["\r\n--X", "\r\r\n--X\r\n-", "\r\n\r\n", "--XX", "\n--XX", ""] {
+          assertEquals(post(url + "/", FORM, latin(field("a", text) + "--XX--\r\n")).body(), text)
+        }
+      }
+    }
+
+    test("reads an ordinary form") {
+      serve({ server -> server.post("/") { req -> Server::text(req.form().values("a").toString() + req.form().value("b c")) } }) { url ->
+        assertEquals(post(url + "/", "application/x-www-form-urlencoded; charset=UTF-8", latin("a=1&a=%E7%8E%89+x&b%20c")).body(), "[1, 玉 x]")
+      }
+    }
+
+    test("turns down what is no form") {
+      serve({ server -> server.post("/") { req -> req.form(); Server::text("ok") } }) { url ->
+        foreach (body, status) in [
+          "": 400, "--XX": 400, "--XX\r\n": 400, field("a", "b"): 400, "--XX\r\n\r\nb\r\n--XX--": 400,
+          "--XX\r\nContent-Disposition: form-data\r\n\r\nb\r\n--XX--": 400,
+          "--XXY\r\n\r\n--XX--": 400,
+          field("a", "b").repeat(1001) + "--XX--": 400,
+          "--XX\r\nA: " + "b".repeat(20000) + "\r\n\r\n\r\n--XX--": 400,
+          field("a", "b".repeat(1100000)) + "--XX--": 413,
+          "--XX--": 200
+        ] { assertEquals(post(url + "/", FORM, latin(body)).statusCode(), status) }
+        assertEquals(post(url + "/", "text/plain", latin("a=b")).statusCode(), 415)
+        assertEquals(post(url + "/", "multipart/form-data", latin("a")).statusCode(), 400)
+        assertEquals(post(url + "/", "application/x-www-form-urlencoded", latin("a=%zz")).statusCode(), 400)
+      }
+    }
+
+    test("writes an answer bit by bit, and cuts the connection when that fails") {
+      serve({ server -> server
+        .get("/rows") { req -> Server::stream("text/csv") { out -> foreach i in 1..100000 { out.write((i + "\n").getBytes()) } } }
+        .get("/fails") { req -> Server::stream("text/plain") { out -> out.write(65); throw new IllegalStateException("boom") } }
+      }) { url ->
+        val rows = Http::request("GET", url + "/rows").sendOrThrow()
+        assertEquals([rows.body().length(), rows.header("Content-Type")], [588895, "text/csv"])
+        val err = System::err
+        System::setErr(new java.io.PrintStream(new java.io.ByteArrayOutputStream()))
+        try {
+          val socket = new Socket("localhost", URI::create(url).getPort())
+          socket.setSoTimeout(20000)
+          socket.getOutputStream().write("GET /fails HTTP/1.1\r\nHost: x\r\n\r\n".getBytes())
+          val answer = new String(socket.getInputStream().readAllBytes())
+          assert(!answer.endsWith("0\r\n\r\n"), answer)
+          socket.close()
+        } finally { System::setErr(err) }
+      }
+    }
+  }
+}
+
+new ServerBodiesSpec().run()

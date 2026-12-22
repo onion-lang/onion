@@ -1,0 +1,54 @@
+import {
+  java.util.ArrayList
+  regression.CompilerSuite
+}
+
+/** A check that runs after every file is typed still names the file the mistake is in. */
+class WholeProgramCheckFileSpec extends CompilerSuite {
+  val other: String = "class Other { public: static def one(): Int = 1 }\n"
+
+  /** `code file:line`, for each error. */
+  def reported(sources: Map[String, String]): List[String] {
+    val out = new ArrayList[String]()
+    foreach e in errorsIn(sources) { out.add(e.errorCodeOrNull() + " " + e.sourceFile() + ":" + e.location()?.line()) }
+    return out
+  }
+
+  /** The same answer whichever file is typed last, and for a file in a directory. */
+  def names(expected: String, source: String): void {
+    test(expected + " is reported in its own file") {
+      assertEquals(reported(["src/lib.on": source, "src/main.on": other]), [expected])
+      assertEquals(reported(["src/main.on": other, "src/lib.on": source]), [expected])
+    }
+  }
+
+public:
+  def this {
+    names("E0077 src/lib.on:2", "\ntool greet(name: String): void { println(name) }\n")
+    names("E0078 src/lib.on:2", "\ntool same(n: Int): Int requires { console } { return n }\n")
+    names("E0079 src/lib.on:2", "\ntool same(n: Int): Int requires { nonsense } { return n }\n")
+    names("E0106 src/lib.on:4", """class A {
+public:
+  def f(p: String): Int
+    requires Files::exists(p) { return 0 }
+}
+""")
+    names("E0110 src/lib.on:2", """class A {
+  invariant xs.size() >= 0
+public:
+  var xs: List[Int]
+  def this { xs = [] }
+}
+""")
+    names("E0111 src/lib.on:2", """
+class A extends java.util.Date {
+  invariant n >= 0
+public:
+  var n: Int
+  def this { n = 0 }
+}
+""")
+  }
+}
+
+new WholeProgramCheckFileSpec().run()

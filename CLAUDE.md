@@ -214,7 +214,7 @@ Source Files (.on)
 - `Proc` - Subprocess execution (run, capture)
 - `Args` - Command-line argument parsing
 - `Cli` - Lower-level runtime behind auto-CLI (spec-string parsing, typed conversion, usage text)
-- `Colls` - Collection factories and pipelines (map/filter/fold, chunked/windowed, sumBy/maxBy)
+- `Colls` - What a List's pipeline methods run (map/filter/fold, chunked/windowed, sumBy/maxBy); no source can name it (#3284), write `xs.map { }`
 - `Text` - Console text layout (wrap, indent, aligned tables)
 - `OnionMath` - Hyperbolic trig, safe rounding/clamping, random Double
 - `Stats` - Numeric aggregation (sum, average, median, stddev)
@@ -608,7 +608,8 @@ These are frequently confused with other languages. **Always check these:**
 | `@Override void method()` | `override def method(): void` - keyword not annotation |
 | `fun String.twice()` (Kotlin) | `extension String { def twice() { } }` - extension block |
 | `extension List[T] { ... }` (T not declared) | `extension[T] List[T] { def second(): T = this[1] }` - a block declares its type parameters after the keyword (`extension[K, V] Map[K, V]`, bounds as in a class: `[T extends Comparable[T]]`); they are in scope for the receiver and every method and are inferred from the receiver at the call. Undeclared, `T` is an ordinary type reference: E0003. `extension List[Int] { ... }` extends one concrete instantiation (`extension List[String]` alongside it is fine); beside `extension[T] List[T]` or `extension List` a call on a `List[Int]` is ambiguous (E0006) |
-| `Colls::rangeWithStep(0, 10, 3)` / a loop over `m.entrySet()` / a loop to turn an `Int[]` into a list | `(0..<10).step(3)`, `m.toList` (a `List[Map.Entry[K, V]]`), `arr.toList` - prelude extension methods, written in Onion and visible without an import; your own `extension` of the same name wins |
+| `Colls::map(xs, f)` / `Colls::listOf(1, 2)` | `xs.map(f)` / `[1, 2]` - `Colls::` is E0003; every function is a method on the value, and a literal makes the collection |
+| a `for` loop for `0, 3, 6, 9` / a loop over `m.entrySet()` / a loop to turn an `Int[]` into a list | `(0..<10).step(3)`, `m.toList` (a `List[Map.Entry[K, V]]`), `arr.toList` - prelude extension methods, written in Onion and visible without an import; your own `extension` of the same name wins |
 | `extension List[Int] { ... }` twice, or `extension List { ... }` split across two blocks | E0102 - at most one `extension` block per exact receiver type per file; combine the methods into the first block instead |
 | Java's package-private (no modifier) member | `internal def helper(): Int` / `internal var n: Int` / `internal class Impl` - visible in its module only, whatever section it is in; package-private on the JVM, so same-package Java sees it. Another module gets E0013 (member) or E0015 (class). A Java member or class with no access modifier is usable from the module that has its package's name |
 | `this.field = value` in constructor | ✓ correct - `this.` works; also optional (bare `field` resolves to the field via implicit access) |

@@ -11,7 +11,7 @@ Onionの標準ライブラリは、一般的な機能のための組み込みモ
 | **データストア** | `Db`（JDBC経由のSQL） |
 | **アーカイブ** | `Archive`（zip・gzip） |
 | **並行処理** | `Future`, `Concurrent`（プール・カウンタ・ロック・チャネル） |
-| **コレクション** | `Colls`（リスト: map/filter/fold, chunked/windowed, sumBy/maxBy）, [`Iterable` のメソッド](#iterable-のメソッド), [`Map` のメソッド](#map-のメソッド), [`Set` のメソッド](#set-のメソッド), `Range`（`a..b`/`a..<b`リテラルの型） |
+| **コレクション** | [コレクションのメソッド](#コレクションのメソッド一覧)（map/filter/fold, chunked/windowed, sumBy/maxBy）, [`Iterable` のメソッド](#iterable-のメソッド), [`Map` のメソッド](#map-のメソッド), [`Set` のメソッド](#set-のメソッド), `Range`（`a..b`/`a..<b`リテラルの型） |
 | **テキスト** | `Strings`（大小文字・分割・パディング・パース）, `Text`（wrap/indent/table）, `Regex` |
 | **数値** | `Math`, `OnionMath`（双曲線関数, `clamp`, `hypot`）, `Stats`（sum/average/median/stddev）, `Format`（桁区切り・bytes・duration） |
 | **データ形式** | `Json`, `Yaml`, `Csv`, `Config`（ドット記法での設定値アクセス） |
@@ -1465,7 +1465,7 @@ val config = Config::parseJson("{\"users\": [{\"name\": \"Alice\"}, {\"name\": \
 Config::getString(config, "users.0.name", "unknown")   // "Alice"
 ```
 
-config には、パースした JSON だけでなく任意の `Map` と `List` を渡せます。`Colls::mapOf` で作った map や Java の `HashMap` も同じように扱えます。
+config には、パースした JSON だけでなく任意の `Map` と `List` を渡せます。マップリテラル や Java の `HashMap` も同じように扱えます。
 
 キーが見つからない場合・array の添字が範囲外の場合・値を要求された型へ変換できない場合は、例外を投げず指定したデフォルト値にフォールバックします。数値系のゲッターは JSON の数値だけでなく数値文字列も受け付けます。`hasPath` はデフォルト値なしで存在確認だけ行います:
 
@@ -1543,11 +1543,11 @@ Strings::toIntOr("nope", 0)              // 0
 **`join` も遮蔽されますが、JDK ではなく `onion.Colls` によるものです**:
 `String` に `join` というインスタンスメソッドはありませんが、
 `onion.Colls` も同じ消去シグネチャの `join(List, String)` 拡張メソッド
-（`mkString` の別名。後述の Colls モジュールを参照）を宣言しており、
+（`mkString` の別名。後述の[コレクションのメソッド](#コレクションのメソッド一覧)を参照）を宣言しており、
 組み込み拡張コンテナのリストで `Colls` が `Strings` より先に登録されて
 いるため、`parts.join(sep)` は常に **`onion.Colls`** 側の実装に到達し、
 `onion.Strings` の `join` は拡張呼び出し構文からは一切到達できません。
-両者は `null` 要素の扱いが異なります: `Colls::join` は文字列
+両者は `null` 要素の扱いが異なります: `xs.join` は文字列
 `"null"` をそのまま連結しますが、`Strings::join` は
 `NullPointerException` を投げます。例外を投げる挙動が必要なら
 `Strings::join(...)` の静的呼び出し形式を使ってください（あるいは
@@ -1650,7 +1650,7 @@ m.filter((k: String, v: Int) -> v > 0)         // 条件を満たすエントリ
 m.filterKeys((k: String) -> k.startsWith("a")) // キーで絞る。変更可能
 m.filterValues((v: Int) -> v > 0)              // 値で絞る。変更可能
 m.invert()                                     // キーと値を入れ替え。変更可能
-m.mapMap((e) -> Colls::entry(e.getValue(), e.getKey()))   // 各エントリから f が作ったエントリの新しい Map。変更可能
+m.mapMap((e) -> new AbstractMap.SimpleEntry[Int, String](e.getValue(), e.getKey()))   // 各エントリから f が作ったエントリの新しい Map。変更可能
 m.map((k: String, v: Int) -> k + "=" + v)      // エントリごとに1つの値。変更可能な List
 m.toList((k: String, v: Int) -> k + "=" + v)   // map と同じ
 m.forEach((k: String, v: Int) -> println(k))   // java.util.Map 自身のメソッド
@@ -1811,7 +1811,7 @@ Stats::variance(xs) / Stats::stddev(xs)
 
 ```onion
 val xs: List[Int] = [10, 20, 30, 40]
-xs.min()             // 10   （Int: onion.Colls::min であって onion.Stats::min ではない）
+xs.min()             // 10   （Int: リスト自身の min であって onion.Stats::min ではない）
 Stats::min(xs)       // 10.0 （Double。空リストでも例外ではなく 0.0）
 ```
 
@@ -2000,8 +2000,7 @@ val ys = xs.map { x -> x * 2 }
 ys.add(8)                           // ys は [2, 4, 6, 8]。xs は変わりません
 ```
 
-- **ファクトリは例外です。** `Colls::listOf`、`Colls::setOf`、`Colls::mapOf`、`Colls::emptyList`、
-  `Colls::range` と、Java の不変コレクションのファクトリは、変更不可のコレクションを返します。
+- **Java の不変コレクションのファクトリは例外です。** 変更不可のコレクションを返します。
 - **読み取り専用の結果がほしいとき**は包みます: `java.util.Collections::unmodifiableList(xs.take(2))`。
 
 `exists`、`forAll`、`foldl` はどのレシーバでも同じです。`fold` は `List` のメソッドです。
@@ -2023,7 +2022,7 @@ val t: Int = keys.fold(0) { a, k -> m.get(k) }      // [W0015]: Map.get は null
 
 - ラムダが `m.get(k)` のような Java の値を返す
 - ラムダではない関数値を渡す
-- `Colls::getOrDefault` など、ほかのジェネリックな static メソッド
+- `Objects::requireNonNullElse` など、ほかのジェネリックな static メソッド
 
 ### List のソート
 
@@ -2220,39 +2219,33 @@ Cli::kebab("makeSample")                // "make-sample": usage に表示する�
 `System::exit` を行わず、代わりに `Outcome[String[]]` を返すので、呼び出し側で
 パース失敗を自分で処理したい場合に使えます。
 
-## Colls モジュール
+## コレクションのメソッド一覧
 
-コレクションのファクトリとパイプライン（`onion.Colls`）:
+リスト、集合、マップ、配列は、import なしで次のメソッドを持ちます。
 
 ```onion
-Colls::listOf("a", "b", "c")            // 不変の List
-Colls::mutableListOf(1, 2, 3)           // ArrayList
-Colls::range(0, 5)                      // List [0,1,2,3,4]
-(0..<10).step(2)                        // [0,2,4,6,8]: Colls::rangeWithStep の代わりに範囲と step で書く
+xs.map { x -> x * 2 }.filter { x -> x > 0 }
 people.sortedBy { p -> p.age() }        // 年齢の昇順に並べた新しい List
-// map/filter/reduce/fold のパイプラインは List/Iterable/配列の拡張メソッド:
-// xs.map { x -> x * 2 }.filter { x -> x > 0 }
 ```
 
-### 追加のファクトリ: Set・Map・空のコレクション
+### コレクションを作る
 
-```onion
-Colls::setOf("a", "b", "c")             // 不変の Set（反復順序は保証されない）
-Colls::mutableSetOf(1, 2, 3)            // HashSet
+| 作るもの | 書き方 |
+|---|---|
+| リスト | `[1, 2, 3]`。空なら型を宣言して `[]` |
+| マップ | `["a": 1]`。空なら型を宣言して `[:]` |
+| 集合 | `[1, 2].toSet`、または `new HashSet[Int]()` |
+| 連続した整数 | `0..<5`（リストにするなら `(0..<5).toList`） |
+| 間隔をあけた整数 | `(0..<10).step(2)`。結果は `[0, 2, 4, 6, 8]` |
+| マップのエントリ | `new AbstractMap.SimpleEntry[String, String]("name", "Alice")` |
+| 配列からリスト | `args.toList` |
+| 変更できないリスト | `Collections::unmodifiableList(xs)` |
 
-Colls::entry("name", "Alice")           // mapOf/mutableMapOf 用の Map.Entry
-Colls::mapOf(Colls::entry("name", "Alice"), Colls::entry("age", "30"))   // 不変の Map、挿入順を保持
-Colls::mutableMapOf(Colls::entry("x", 1))                               // HashMap
-
-Colls::emptyList()                      // []
-Colls::emptySet()                       // 空の Set
-Colls::emptyMap()                       // 空の Map
-```
+`Colls::` というクラスは呼び出せません。`Colls::map(xs, f)` は E0003 です。`xs.map(f)` と書いてください。
 
 ### List・Set・Map のユーティリティ
 
-`Colls` の他のメソッドと同様、最初の引数（list/map）に対する拡張メソッドとしても
-呼び出せ、パイプラインとして連結できる:
+どれもパイプラインとしてつなげられます。
 
 ```onion
 xs.concat(ys)                     // xs の要素に続けて ys の要素
@@ -2281,7 +2274,7 @@ xs.dropWhile { x -> x < 3 }       // その先頭の連続部分を取り除い�
 xs.zip(ys)                        // [[x0, y0], [x1, y1], ...] - ペアのList、短い方に合わせて切り詰め
 xs.groupBy { x -> x % 2 }         // キーごとの要素の List を値に持つ Map
 xs.mkString(", ")                 // "1, 2, 3" - 要素を文字列として連結（join は別名）
-Colls::isNotEmpty(xs)             // true - isEmpty の否定
+xs.isNotEmpty()                   // true - isEmpty の否定
 m.filterMap { k, v -> k == "name" }   // 条件に合うエントリだけの Map
 xs.any { x -> x > 1 }             // いずれかの要素が条件を満たせば true
 xs.all { x -> x > 0 }             // すべての要素が条件を満たせば true
@@ -2300,22 +2293,17 @@ args.toList                       // Java配列（例: main の String[]）を L
 
 `contains`・`isEmpty`・`size`・`get`・`containsKey` は `List`/`Set`/`Map` 自体のインスタンス
 メソッドでもあり、インスタンスメソッドは常に同名の拡張メソッドより優先される
-ため、この5つの呼び出しは実際には `onion.Colls` 側には決して届かず、ネイティブ
-側のメソッドにしか届かない。ただしこれは観測できない差異である: `Colls` 側の
-実装はどれも同じネイティブメソッドへの1行委譲でしかないため。
+ため、この5つの呼び出しはネイティブ側のメソッドに届く。
 
 `forEach` も同じ理由でシャドーイングされる: `List` は（`Iterable` 経由で）同じ形の1引数
 インスタンスメソッド `forEach(Consumer)`（Java 8 以降の default メソッド）を
 宣言しているため、`xs.forEach(action)` は常に**ネイティブの**メソッドに到達し、
-`onion.Colls::forEach` には到達しない。null 安全性の差もない: `onion.Colls::forEach` はそもそも null チェックを行わないため、
-null なプラットフォーム型の `List` に対して直接呼び出しても同様に
-`NullPointerException` が発生する -- ここには頼れる null 安全な代替呼び出し方が
-無い。
+拡張メソッドには到達しない。null なプラットフォーム型の `List` に対しては
+`NullPointerException` が発生する。`xs` が null になりうるなら `xs?.forEach(action)` と書く。
 
 ### バッチ化・ウィンドウ化・セレクタ集計
 
-これらも `Colls::` の静的呼び出しとして、また `Colls` の他のメソッドと同様に
-パイプラインとして連結できる List の拡張メソッドとして利用できる:
+これらもパイプラインとしてつなげられます。
 
 ```onion
 xs.chunked(3)                     // [[1,2,3],[4,5,6],[7]] - 最大3件のバッチ、最後は少なくなることがある

@@ -60,17 +60,6 @@ public:
         changes("s." + call + ".add(9)")
       }
     }
-
-    test("the static form returns the same, and the factories stay unmodifiable") {
-      changes("Colls::map(xs, (x: Int) -> x).add(9)")
-      assertSuccess("3 refused", eval("""    var refused = 0
-    val fixed: List[List[Int]] = [Colls::listOf(1, 2), Colls::emptyList(), Colls::range(0, 3)]
-    foreach made in fixed {
-      try { made.add(9) } catch e: UnsupportedOperationException { refused += 1 }
-    }
-    return refused + " refused"
-"""))
-    }
   }
 }
 

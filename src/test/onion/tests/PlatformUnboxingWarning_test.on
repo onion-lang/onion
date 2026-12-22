@@ -417,7 +417,7 @@ println(t + r + j)
     test("still warns for a generic static whose result can come from a container (#3209 block)") {
       val result = compileWarnings("""
 import { java.util.* }
-val v: Int = Colls::getOrDefault(Json::parse("{\"a\": null}") as Map[String, Int], "a", 0)
+val v: Int = (Json::parse("{\"a\": null}") as Map[String, Int]).getOrDefault("a", 0)
 val w: Int = Objects::requireNonNullElse(7, 5)
 println(v + w)
 """)

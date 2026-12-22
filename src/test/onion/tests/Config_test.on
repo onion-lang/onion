@@ -437,8 +437,8 @@ public:
 class Test {
 public:
   static def main(args: String[]): String {
-    val cfg: Object = Colls::mapOf1(Colls::entry("port", 8080));
-    val nested: Object = ["hosts": Colls::listOf("a", "b")];
+    val cfg: Object = java.util.Map::of("port", 8080);
+    val nested: Object = ["hosts": ["a", "b"]];
     val hm = new java.util.HashMap[String, Object]();
     hm.put("k", "v");
     val tm = new java.util.TreeMap[String, Object]();

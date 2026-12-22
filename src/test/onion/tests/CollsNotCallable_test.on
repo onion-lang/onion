@@ -1,0 +1,30 @@
+import { regression.CompilerSuite }
+
+/** `Colls::` is not part of the language: its functions are methods on the value (#3284). */
+class CollsNotCallableSpec extends CompilerSuite {
+public:
+  def this {
+    test("no source can name Colls: by itself, qualified, imported or as a type") {
+      foreach source in [
+        "Colls::map([1], (x: Int) -> x)",
+        "onion.Colls::listOf(1)",
+        "import { onion.Colls::* }\nprintln(1)",
+        "import { onion.Colls::first }\nprintln(1)",
+        "import { onion.Colls as C }\nC::first([1])",
+        "val c: Colls? = null"
+      ] {
+        assertEquals(errorCodes(source + "\n", "Test.on", 10).distinct(), ["E0003"])
+      }
+    }
+
+    test("the methods behind it still work") {
+      assertEquals(errorCodes("println([1, 2].map { x -> x + 1 }.filter { x -> x > 2 })\n", "Test.on", 10), [])
+    }
+
+    test("a class of your own may be named Colls") {
+      assertEquals(errorCodes("class Colls { public: static def one(): Int = 1 }\nprintln(Colls::one())\n", "Test.on", 10), [])
+    }
+  }
+}
+
+new CollsNotCallableSpec().run()

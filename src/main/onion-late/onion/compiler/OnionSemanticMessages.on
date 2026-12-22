@@ -470,6 +470,8 @@ final class OnionSemanticMessages conforms SemanticMessageText {
       return format1(message("error.semantic.instanceNotFound"), parts[0]) + parts[1]
     }
     // `Iterables::`/`Sets::`/`Maps::` were removed; their functions are methods on the value (#3426).
+    // `Colls::` too: the class stays as what `xs.map { }` runs, but no source names it (#3284).
+    if name == "Colls" || name == "onion.Colls" { return message("error.semantic.collsNotCallable") }
     if isRemovedHelperClass(name) { return format1(message("error.semantic.removedHelperClass"), name) }
     val baseMessage = format1(message("error.semantic.classNotFound"), name)
     val suggestion: String? = if items.length > 1 { formatSuggestionOf(name, strings(items[1])) } else { null }

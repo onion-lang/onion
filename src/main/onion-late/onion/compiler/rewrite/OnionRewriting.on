@@ -844,12 +844,8 @@ private:
       if i < k {
         argExprs.add(convertCliValue(loc, cliKindOf(a.typeRef()) as String, "<" + a.name() + ">", new AST.Indexing(loc, id(loc, "args"), int(loc, i))))
       } else {
-        val rest = staticCall(loc, typeOf(loc, "onion.Cli"), "rest", exprs2(id(loc, "args"), int(loc, k)))
-        if isStringListArg(a) {
-          argExprs.add(staticCall(loc, typeOf(loc, "onion.Colls"), "toList", exprs1(rest)))
-        } else {
-          argExprs.add(rest)
-        }
+        val rest = if isStringListArg(a) { "restList" } else { "rest" }
+        argExprs.add(staticCall(loc, typeOf(loc, "onion.Cli"), rest, exprs2(id(loc, "args"), int(loc, k))))
       }
     }
     toplevels.add(new AST.UnqualifiedMethodCall(loc, "main", argExprs, java.util.Collections::emptyList[AST.TypeNode]()))

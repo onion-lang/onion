@@ -31,7 +31,7 @@ public:
   def this {
     test("sumBy and averageBy over a numeric selector") {
       runInt(person, """val ps = [new Person("A", 30), new Person("B", 45), new Person("C", 15)]
-""" + "return (Colls::sumBy(ps, (p) -> p.age()) as Int) + (ps.averageBy((p) -> p.age()) as Int)", 120)
+""" + "return (ps.sumBy((p) -> p.age()) as Int) + (ps.averageBy((p) -> p.age()) as Int)", 120)
     }
 
     test("maxBy and minBy return the element, not the key") {
@@ -46,7 +46,7 @@ public:
 
     test("sumBy/averageBy/maxBy/minBy honor their documented empty-list contract") {
       runStr(person, """val ps: List[Person] = []
-""" + """val sumOk = Colls::sumBy(ps, (p) -> p.age()) == 0.0
+""" + """val sumOk = ps.sumBy((p) -> p.age()) == 0.0
 """ + """val avgOk = ps.averageBy((p) -> p.age()) == 0.0
 """ + """val maxNull = ps.maxBy((p) -> p.age()) == null
 """ + """val minNull = ps.minBy((p) -> p.age()) == null

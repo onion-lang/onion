@@ -1132,7 +1132,25 @@ ys.add(9)            // Before: UnsupportedOperationException. Now: works, and x
 - **What changed:** `map`, `filter`, `take`, `drop`, `reverse`, `sorted`, `groupBy`, `keys`,
   `mapValues`, `union` and the others return a new mutable collection. Some were unmodifiable.
 - **`take` and `drop` always copy.** They returned `xs` itself when nothing was cut.
-- **Unchanged:** the factories `Colls::listOf`, `setOf`, `mapOf`, `emptyList` and `range` stay unmodifiable.
 - **To update:** nothing, unless your code relies on the exception. To keep a read-only
   view, wrap it: `java.util.Collections::unmodifiableList(xs.take(2))`.
 - **No `onion migrate` rule and no hint:** every program still compiles.
+
+## `Colls::` is gone; call the method on the value (#3284)
+
+- **Before:** `Colls::map(xs, f)`, `Colls::listOf(1, 2)`, `import { onion.Colls::* }`.
+- **Now:** each is E0003. A program compiled earlier that calls one of the factories below fails until you recompile it.
+
+| Before | Now |
+|---|---|
+| `Colls::map(xs, f)`, and every other function that takes a collection | `xs.map(f)` |
+| `Colls::listOf(1, 2)`, `mutableListOf(1, 2)`, `emptyList()` | `[1, 2]`, `[]` |
+| `Colls::mapOf(Colls::entry("a", 1))`, `mutableMapOf(..)`, `emptyMap()` | `["a": 1]`, `[:]` |
+| `Colls::setOf(1, 2)`, `mutableSetOf(1, 2)` | `[1, 2].toSet` |
+| `Colls::entry(k, v)` | `Map::entry(k, v)` (rejects null) |
+| `Colls::range(0, 5)` | `0..<5` |
+| `Colls::rangeWithStep(0, 10, 2)` | `(0..<10).step(2)` |
+| `Colls::rangeWithStep(10, 0, -3)` | `for var i = 10; i > 0; i -= 3 { .. }` |
+| `Colls::toList(args)` | `args.toList` |
+
+The literals are mutable, where `listOf`, `setOf` and `mapOf` were not.

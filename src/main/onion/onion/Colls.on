@@ -1,12 +1,10 @@
 module onion
 
 import {
-  java.util.AbstractMap
   java.util.ArrayList
   java.util.Arrays
   java.util.Collection
   java.util.Collections
-  java.util.HashMap
   java.util.HashSet
   java.util.LinkedHashMap
   java.util.LinkedHashSet
@@ -17,170 +15,13 @@ import {
 }
 
 /**
- * Collection utilities for Onion programs.
- * All methods are static and can be called as `Colls::methodName(...)`; the ones that
- * take a list first are also its methods (`list.map { x -> x * 2 }`).
+ * The functions behind a collection's methods: `list.map { x -> x * 2 }` calls `map` here.
+ * No source can name this class (#3284); the compiler finds the methods in it.
  *
- * An operation on a collection returns a new, mutable collection and leaves its arguments
- * alone. The factories are the exception: `listOf`, `setOf`, `mapOf`, `emptyList`, `range`
- * and the like return an unmodifiable one, unless the name says `mutable`.
- *
- * Example usage:
- *   val list = Colls::listOf(1, 2, 3, 4, 5)
- *   val doubled = Colls::map(list, (x) -> x * 2)
- *   val evens = Colls::filter(list, (x) -> x % 2 == 0)
- *   val sum = Colls::reduce(list, 0, (a, b) -> a + b)
- *
- *   val set = Colls::setOf("a", "b", "c")
- *   val map = Colls::mapOf(Colls::entry("name", "Alice"), Colls::entry("age", "30"))
+ * An operation returns a new, mutable collection and leaves its arguments alone.
  */
 final class Colls {
 public:
-  // ===== List Creation =====
-
-  /** Creates an immutable list from the given elements (varargs). */
-  static def listOf[T](elements: T...): List[T] = List::of(elements)
-
-  // Fixed-arity versions of `listOf`.
-  static def listOf0[T](): List[T] = List::of()
-
-  static def listOf1[T](a: T): List[T] = List::of(a)
-
-  static def listOf2[T](a: T, b: T): List[T] = List::of(a, b)
-
-  static def listOf3[T](a: T, b: T, c: T): List[T] = List::of(a, b, c)
-
-  static def listOf4[T](a: T, b: T, c: T, d: T): List[T] = List::of(a, b, c, d)
-
-  static def listOf5[T](a: T, b: T, c: T, d: T, e: T): List[T] = List::of(a, b, c, d, e)
-
-  static def listOf6[T](a: T, b: T, c: T, d: T, e: T, f: T): List[T] = List::of(a, b, c, d, e, f)
-
-  /** Creates an empty immutable list. */
-  static def emptyList[T](): List[T] = List::of()
-
-  /** Creates a mutable ArrayList from the given elements. */
-  static def mutableListOf[T](elements: T...): ArrayList[T] = new ArrayList[T](Arrays::asList(elements))
-
-  /** The integers from `start` (inclusive) to `end` (exclusive); empty when `end <= start`. */
-  static def range(start: Int, end: Int): List[Int] {
-    if end <= start { return List::of() }
-    val result: List[Int] = new ArrayList[Int](Math::min((end as Long) - start, 1024L) as Int)
-    for var i = start; i < end; i++ { result.add(i) }
-    return Collections::unmodifiableList(result)
-  }
-
-  /**
-   * The integers from `start` (inclusive) to `end` (exclusive), `step` apart. A negative
-   * step counts down; a zero step throws `IllegalArgumentException`.
-   */
-  static def rangeWithStep(start: Int, end: Int, step: Int): List[Int] {
-    if step == 0 { throw new IllegalArgumentException("Step cannot be zero") }
-    val result: List[Int] = new ArrayList[Int]()
-    // A Long counter cannot wrap around past the last value.
-    var i: Long = start
-    while if step > 0 { i < end } else { i > end } {
-      result.add(i as Int)
-      i += step
-    }
-    return Collections::unmodifiableList(result)
-  }
-
-  // ===== Set Creation =====
-
-  /** Creates an immutable set from the given elements. */
-  static def setOf[T](elements: T...): Set[T] = Set::of(elements)
-
-  // Fixed-arity versions of `setOf`.
-  static def setOf0[T](): Set[T] = Set::of()
-
-  static def setOf1[T](a: T): Set[T] = Set::of(a)
-
-  static def setOf2[T](a: T, b: T): Set[T] = Set::of(a, b)
-
-  static def setOf3[T](a: T, b: T, c: T): Set[T] = Set::of(a, b, c)
-
-  static def setOf4[T](a: T, b: T, c: T, d: T): Set[T] = Set::of(a, b, c, d)
-
-  static def setOf5[T](a: T, b: T, c: T, d: T, e: T): Set[T] = Set::of(a, b, c, d, e)
-
-  /** Creates an empty immutable set. */
-  static def emptySet[T](): Set[T] = Set::of()
-
-  /** Creates a mutable HashSet from the given elements. */
-  static def mutableSetOf[T](elements: T...): HashSet[T] = new HashSet[T](Arrays::asList(elements))
-
-  // Fixed-arity versions of `mutableSetOf`.
-  static def mutableSetOf0[T](): HashSet[T] = new HashSet[T]()
-
-  static def mutableSetOf1[T](a: T): HashSet[T] {
-    val set = new HashSet[T]()
-    set.add(a)
-    return set
-  }
-
-  static def mutableSetOf2[T](a: T, b: T): HashSet[T] {
-    val set = new HashSet[T]()
-    set.add(a)
-    set.add(b)
-    return set
-  }
-
-  static def mutableSetOf3[T](a: T, b: T, c: T): HashSet[T] {
-    val set = new HashSet[T]()
-    set.add(a)
-    set.add(b)
-    set.add(c)
-    return set
-  }
-
-  // ===== Map Creation =====
-
-  /** Creates a map entry (key-value pair) for use with `mapOf`. */
-  static def entry[K, V](key: K, value: V): Map.Entry[K, V] =
-    new AbstractMap.SimpleImmutableEntry[K, V](key, value)
-
-  /** Creates an immutable map from the given entries, in their order. */
-  static def mapOf[K, V](entries: Map.Entry[K, V]...): Map[K, V] {
-    val result: Map[K, V] = new LinkedHashMap[K, V]()
-    foreach e in entries { result.put(e.getKey(), e.getValue()) }
-    return Collections::unmodifiableMap(result)
-  }
-
-  // Fixed-arity versions of `mapOf`.
-  static def mapOf0[K, V](): Map[K, V] = Map::of()
-
-  static def mapOf1[K, V](e1: Map.Entry[K, V]): Map[K, V] {
-    val result: Map[K, V] = new LinkedHashMap[K, V]()
-    result.put(e1.getKey(), e1.getValue())
-    return Collections::unmodifiableMap(result)
-  }
-
-  static def mapOf2[K, V](e1: Map.Entry[K, V], e2: Map.Entry[K, V]): Map[K, V] {
-    val result: Map[K, V] = new LinkedHashMap[K, V]()
-    result.put(e1.getKey(), e1.getValue())
-    result.put(e2.getKey(), e2.getValue())
-    return Collections::unmodifiableMap(result)
-  }
-
-  static def mapOf3[K, V](e1: Map.Entry[K, V], e2: Map.Entry[K, V], e3: Map.Entry[K, V]): Map[K, V] {
-    val result: Map[K, V] = new LinkedHashMap[K, V]()
-    result.put(e1.getKey(), e1.getValue())
-    result.put(e2.getKey(), e2.getValue())
-    result.put(e3.getKey(), e3.getValue())
-    return Collections::unmodifiableMap(result)
-  }
-
-  /** Creates an empty immutable map. */
-  static def emptyMap[K, V](): Map[K, V] = Map::of()
-
-  /** Creates a mutable HashMap from the given entries. */
-  static def mutableMapOf[K, V](entries: Map.Entry[K, V]...): HashMap[K, V] {
-    val result = new HashMap[K, V]()
-    foreach e in entries { result.put(e.getKey(), e.getValue()) }
-    return result
-  }
-
   // ===== Array Pipelines =====
   // Arrays gain map/filter/toList like List does. A null array counts as an empty one.
 

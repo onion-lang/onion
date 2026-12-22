@@ -14,14 +14,10 @@ public:
 
 public:
   def this {
-    test("xs.forEach(action) on a non-null List agrees with the static Colls:: form (native method, both agree)") {
+    test("xs.forEach(action) on a non-null List is the native method") {
       run("""val xs: List[Int] = [1, 2, 3]
 """ + """    var total = 0
 """ + """    xs.forEach((x: Int) -> { total = total + x })
-""" + "    return total", 6)
-      run("""val xs: List[Int] = [1, 2, 3]
-""" + """    var total = 0
-""" + """    Colls::forEach(xs, (x: Int) -> { total = total + x })
 """ + "    return total", 6)
     }
 
@@ -41,31 +37,15 @@ public:
       assert(thrown.getCause() is NullPointerException)
     }
 
-    test("Colls::forEach(xs, action) called directly on that same null platform List is NOT null-safe either -- it also throws NullPointerException") {
-      val thrown = intercept(onion.compiler.exceptions.ScriptException::class) {
-        runScript("""class Test {
-public:
-  static def main(args: String[]): Int {
-""" + """    val outer: HashMap[String, List[Int]] = new HashMap[String, List[Int]]
-""" + """    val xs: List[Int] = outer.get("missing") as List[Int]
-""" + """    Colls::forEach(xs, (x: Int) -> { })
-""" + """    return 0
-  }
-}
-""", "CollsForEachDirectNpe.on")
-      }
-      assert(thrown.getCause() is NullPointerException)
-    }
-
     test("docs/reference/stdlib.md's Colls Module section warns about forEach() shadowing") {
-      val doc = moduleSection("docs/reference/stdlib.md", "## Colls Module")
+      val doc = moduleSection("docs/reference/stdlib.md", "## Collection methods")
       foreach marker in ["xs.forEach(", "forEach", "native", "NullPointerException"] {
         assert(doc.contains(marker), marker)
       }
     }
 
     test("docs/ja/reference/stdlib.md's Colls section warns about forEach() shadowing") {
-      val doc = moduleSection("docs/ja/reference/stdlib.md", "## Colls モジュール")
+      val doc = moduleSection("docs/ja/reference/stdlib.md", "## コレクションのメソッド一覧")
       foreach marker in ["xs.forEach(", "forEach", "ネイティブ", "NullPointerException"] {
         assert(doc.contains(marker), marker)
       }

@@ -5,7 +5,7 @@ import {
 
 class LocalFunctionShadowsImportSpec extends ShellSuite {
   def run(body: String): ShellOutcome = runScript("""
-import { onion.Colls::* }
+import { regression.ListStatics::* }
 class T {
 public:
   static def main(args: String[]): String {
@@ -23,7 +23,7 @@ public:
 public:
   def this {
     // a local function value and an imported static of the same name
-    test("calls the local `first`, not the imported Colls::first (#3075)") {
+    test("calls the local `first`, not the imported ListStatics::first (#3075)") {
       val r = run(
         "    val first: (List[Int]) -> Int = (ys) -> 42\n    return \"\" + first([1, 2, 3])")
       assertSuccess("42", r)
@@ -71,7 +71,7 @@ public:
 
     test("reports E0070 for a nullable local called with a lambda, instead of calling the import") {
       val codes = errorCodes(
-        """import { onion.Colls::* }
+        """import { regression.ListStatics::* }
 class T {
 public:
   static def main(args: String[]): String {

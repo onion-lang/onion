@@ -110,6 +110,7 @@ class Typing {
   val lowered: HashSet[String] = new HashSet[String]()
   val owners: HashMap[String, AST.CompilationUnit] = new HashMap[String, AST.CompilationUnit]()
   val files: HashMap[String, String] = new HashMap[String, String]()
+  val origins: IdentityHashMap[TypedAST.ClassDefinition, String] = new IdentityHashMap[TypedAST.ClassDefinition, String]()
   val scripts: HashSet[String] = new HashSet[String]()
   val duplicates: Set[AST.CompilationUnit] = Collections::newSetFromMap(new IdentityHashMap[AST.CompilationUnit, JBoolean]())
 
@@ -386,6 +387,11 @@ public:
     report(error, node.location(), items)
   def report(error: SemanticError, location: Location, items: Object[]): void {
     if !cascadesFromCycle(error, items) { diagnostics.report(error, location, items) }
+  }
+  def recordOrigin(cls: TypedAST.ClassDefinition): void { origins.put(cls, unit_().sourceFile()) }
+  /** A check that runs after every unit is typed names the file its class was written in. */
+  def reportFrom(cls: TypedAST.ClassDefinition, error: SemanticError, location: Location, items: Object[]): void {
+    if !cascadesFromCycle(error, items) { diagnostics.reportIn(origins.get(cls), error, location, items) }
   }
   def reportIn(file: String, error: SemanticError, node: AST.Node, items: Object[]): void =
     diagnostics.reportIn(file, error, node.location(), items)

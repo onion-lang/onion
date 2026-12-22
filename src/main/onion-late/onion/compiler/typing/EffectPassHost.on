@@ -66,8 +66,8 @@ public:
     cd.methods().toArray(new TypedAST.Method[0])
   def terms(xs: List[TypedAST.Term]): TypedAST.Term[] =
     xs.toArray(new TypedAST.Term[0])
-  def report(error: SemanticError, location: Location, items: Object[]): void =
-    typing.report(error, location, items)
+  def report(owner: TypedAST.ClassDefinition, error: SemanticError, location: Location, items: Object[]): void =
+    typing.reportFrom(owner, error, location, items)
   def message(key: String, items: Object[]): String = MessageBundle::apply(key, items)
   def CONTRACT_NOT_PURE(): SemanticError = SemanticError::valueOf("CONTRACT_NOT_PURE")
   def TOOL_BAD_CAPABILITY(): SemanticError = SemanticError::valueOf("TOOL_BAD_CAPABILITY")

@@ -450,7 +450,7 @@ public:
     items[0] = callee
     items[1] = reasonKind(blamed)
     items[2] = worldEffects(blamed)
-    host.report(host.CONTRACT_NOT_PURE(), where as Location, items)
+    host.report(owner, host.CONTRACT_NOT_PURE(), where as Location, items)
   }
 
   /** The method a call site names: `add` for `java.util.List.add` or `K::add`, `f` for a top-level `f`. */
@@ -604,7 +604,7 @@ public:
     items[0] = tool.name()
     items[1] = cap
     items[2] = host.message(key, args)
-    host.report(host.TOOL_BAD_CAPABILITY(), tool.location(), items)
+    host.report(host.ownerClass(tool), host.TOOL_BAD_CAPABILITY(), tool.location(), items)
   }
 
   /** The requires clause, checked; a bad entry is E0079 and is left out, so one mistake does not cascade. */
@@ -654,7 +654,7 @@ public:
         items[0] = tool.name()
         items[1] = e
         items[2] = site.callee()
-        host.report(host.TOOL_UNDECLARED_EFFECT(), where as Location, items)
+        host.report(host.ownerClass(tool), host.TOOL_UNDECLARED_EFFECT(), where as Location, items)
       }
     }
   }
@@ -671,7 +671,7 @@ public:
       val items = new Object[2]
       items[0] = tool.name()
       items[1] = cap
-      host.report(host.TOOL_UNUSED_CAPABILITY(), tool.location(), items)
+      host.report(host.ownerClass(tool), host.TOOL_UNUSED_CAPABILITY(), tool.location(), items)
     }
   }
 
@@ -938,7 +938,7 @@ final class OnionContractPasses {
 
   static def isThis(t: Object?): Boolean = t is TypedAST.This || t is TypedAST.OuterThis
 
-  static def scanWrites(host: ContractPassHost, body: TypedAST.ActionStatement?, named: HashSet[String]): void {
+  static def scanWrites(host: ContractPassHost, cd: TypedAST.ClassDefinition, body: TypedAST.ActionStatement?, named: HashSet[String]): void {
     if body == null { return }
     foreach w in host.fieldWrites(body as TypedAST.ActionStatement) {
       val f = w.field()
@@ -948,7 +948,7 @@ final class OnionContractPasses {
         items[0] = f.name()
         items[1] = nameOf(owner)
         items[2] = "write"
-        host.reportError(host.CONTRACT_FIELD_NOT_VALUE(), w.location(), items)
+        host.reportError(cd, host.CONTRACT_FIELD_NOT_VALUE(), w.location(), items)
       }
     }
   }
@@ -1107,7 +1107,7 @@ public:
           val items = new Object[2]
           items[0] = nameOf(cd)
           items[1] = nameOf(sup)
-          host.reportError(host.CONTRACT_JAVA_SUPERCLASS(), cd.location(), items)
+          host.reportError(cd, host.CONTRACT_JAVA_SUPERCLASS(), cd.location(), items)
         }
       }
     }
@@ -1117,8 +1117,8 @@ public:
       val invariantSources = host.sources(cd.invariantSources())
       val histories = host.terms(cd.histories())
       val historySources = host.sources(cd.historySources())
-      checkClauses(host, invariants, invariantSources)
-      checkClauses(host, histories, historySources)
+      checkClauses(host, cd, invariants, invariantSources)
+      checkClauses(host, cd, histories, historySources)
     }
     // Rule 2: such a field is written only through `this`.
     val named = new HashSet[String]()
@@ -1134,12 +1134,12 @@ public:
     if !named.isEmpty() {
       foreach cd in classes {
         foreach m in host.methods(cd) {
-          if m is TypedAST.MethodDefinition { scanWrites(host, (m as TypedAST.MethodDefinition).block(), named) }
+          if m is TypedAST.MethodDefinition { scanWrites(host, cd, (m as TypedAST.MethodDefinition).block(), named) }
         }
         foreach c in cd.constructors() {
-          if c is TypedAST.ConstructorDefinition { scanWrites(host, (c as TypedAST.ConstructorDefinition).block(), named) }
+          if c is TypedAST.ConstructorDefinition { scanWrites(host, cd, (c as TypedAST.ConstructorDefinition).block(), named) }
         }
-        foreach s in cd.staticInitializers() { scanWrites(host, s, named) }
+        foreach s in cd.staticInitializers() { scanWrites(host, cd, s, named) }
       }
     }
   }
@@ -1148,7 +1148,7 @@ public:
 
   def checkCapabilities(host: EffectPassHost, classes: TypedAST.ClassDefinition[]): void = EffectChecks::checkCapabilities(host, classes)
 
-  def checkClauses(host: ContractPassHost, clauses: TypedAST.Term[], sources: AST.Expression[]): void {
+  def checkClauses(host: ContractPassHost, cd: TypedAST.ClassDefinition, clauses: TypedAST.Term[], sources: AST.Expression[]): void {
     for var i: Int = 0; i < clauses.length; i++ {
       val clause: Object? = clauses[i]
       if clause != null {
@@ -1161,7 +1161,7 @@ public:
             val items = new Object[2]
             items[0] = f.name()
             items[1] = nameOf(fieldType)
-            host.reportError(host.CONTRACT_FIELD_NOT_VALUE(), location as Location, items)
+            host.reportError(cd, host.CONTRACT_FIELD_NOT_VALUE(), location as Location, items)
           }
         }
       }

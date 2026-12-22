@@ -28,6 +28,7 @@ public:
   static def usage(): String =
     "Usage:\n" +
     "  onion new <name>\n" +
+    "  onion init [<name>]\n" +
     "  onion build [--verbose]\n" +
     "  onion run [--verbose] [-- <arguments...>]\n" +
     "  onion test [--verbose] [--report-xml <path>] [<name>...]\n" +

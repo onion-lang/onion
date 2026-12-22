@@ -1,8 +1,8 @@
-# プロジェクトCLI（onion new/build/run/test/add/package/clean）
+# プロジェクトCLI（onion new/init/build/run/test/add/package/clean）
 
 `onion` コマンドは、設定より規約（convention over configuration）に基づく
 軽量なプロジェクトワークフローも備えています。これはスクリプトランナーや
-REPLと共存します。`new`・`build`・`run`・`test`・`add`・`package`・`clean` は、それが
+REPLと共存します。`new`・`init`・`build`・`run`・`test`・`add`・`package`・`clean` は、それが
 最初の引数と完全に一致する場合にのみ予約語として扱われるため、既存の
 `onion [オプション] file.on [引数...]` や `onion repl` の挙動はそのまま変わりません。
 
@@ -66,6 +66,7 @@ new MainSuite().run()
 
 ```text
 onion new <name>
+onion init [<名前>]
 onion build [--verbose]
 onion run [--verbose] [-- <引数...>]
 onion test [--verbose] [--report-xml <パス>] [<名前>...]
@@ -77,6 +78,25 @@ onion doc [-d <ディレクトリ>] [<source.on>...]
 onion fmt [--check] [<パス>...]
 onion migrate [--check] [-classpath <パス>] <パス>...
 ```
+
+### `onion init`
+
+カレントディレクトリをプロジェクトにします。
+
+```text
+$ cd notes
+$ onion init
+Created /home/me/notes/src/main.on
+Created /home/me/notes/tests/main_test.on
+Created /home/me/notes/onion.toml
+```
+
+- **プロジェクト名**はディレクトリ名です。使えない文字は `-` に変えます。
+  `onion init <名前>` で指定できます。
+- **すでにあるファイルは変更しません。** `src/main.on` を書くのは `src/` に `.on` ファイルが
+  ないときだけです。`tests/main_test.on` を書くのは `tests/` にテストがないときだけです。
+- **`src/` の外にある `.on` ファイル**は、移動せずに一覧で示します。プロジェクトに入れる
+  ものは自分で移してください。
 
 ### `onion test <名前>...`
 
@@ -653,7 +673,7 @@ Cleaned target
 
 ## スクリプト・REPLとの互換性
 
-`new`・`build`・`run`・`test`・`add`・`package`・`clean` は、最初の引数と完全に一致する
+`new`・`init`・`build`・`run`・`test`・`add`・`package`・`clean` は、最初の引数と完全に一致する
 場合にのみ予約されます。それ以外——たとえば `build.on` という名前の
 ファイルや `--` から始まるオプションなど——は既存のスクリプトランナーに
 そのまま渡され、`onion repl [オプション...]` も従来どおり対話シェルを
@@ -669,7 +689,7 @@ Cleaned target
 プロジェクトのウォッチモード、テスト用アノテーションや新しい
 テストフレームワーク、リンター連携、
 ライフサイクルフックやマニフェストスクリプト、
-ターミナルの色付け、既存ディレクトリを取り込むための `onion init`。
+ターミナルの色付け。
 
 ## 次のステップ
 

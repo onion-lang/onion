@@ -143,6 +143,32 @@ public:
       assert(result.stdout().contains("hello"))
       assertEquals(result.stderr(), "")
     }
+    test("init turns the current directory into a project that runs and tests") {
+      val root = Files::createDirectory(scratch().resolve("2 my notes!"))
+      val result = invoke(["init"], root)
+      assertEquals(result, new Invocation(0, "Created " + root.resolve("src/main.on") + "\nCreated " +
+        root.resolve("tests/main_test.on") + "\nCreated " + root.resolve("onion.toml") + "\n", ""))
+      assertEquals(invoke(["build"], root).stdout(), "Built my-notes (1 classes)\n")
+      assertEquals(invoke(["test"], root).exitCode(), 0)
+      assert(invoke(["init"], root).stderr().contains("error: Already a project: "))
+    }
+    test("init keeps the sources that are there and names the ones outside src") {
+      val root = scratch()
+      write(root, "src/app.on", "def main(): void {}\n")
+      write(root, "tests/app_test.on", "Assert::isTrue(true)\n")
+      write(root, "tool.on", "println(1)\n")
+      assertEquals(invoke(["init", "demo"], root), new Invocation(0, "Created " + root.resolve("onion.toml") +
+        "\nNot part of the project yet: tool.on. Move programs into src/ and tests (*_test.on) into tests/.\n", ""))
+      assertEquals(directoryNames(root), ["onion.toml", "src", "tests", "tool.on"])
+      assertEquals(directoryNames(root.resolve("src")), ["app.on"])
+      assertEquals(invoke(["build"], root).stdout(), "Built demo (1 classes)\n")
+    }
+    test("init needs a usable name") {
+      val root = Files::createDirectory(scratch().resolve("123"))
+      assert(invoke(["init"], root).stderr().contains("Give one: onion init <name>"))
+      assert(invoke(["init", "1x"], root).stderr().contains("Invalid project name: 1x"))
+      assertEquals(directoryNames(root), [])
+    }
     test("new rejects missing and extra names as usage errors") {
       usage(["new"], "onion new <name>")
       usage(["new", "one", "two"], "onion new <name>")
@@ -197,7 +223,7 @@ public:
     test("other project commands reject unknown options and misplaced arguments") {
       foreach args in [["new", "--verbose"], ["build", "--unknown"], ["build", "--verbose", "--verbose"], ["test", "--"], ["clean", "--verbose"],
                        ["package", "app.jar"], ["package", "-o"], ["package", "-o", ""],
-                       ["add"], ["add", "a:b", "c:d"], ["add", "--path"], ["add", "--unknown"]] {
+                       ["init", "a", "b"], ["init", "--name"], ["add"], ["add", "a:b", "c:d"], ["add", "--path"], ["add", "--unknown"]] {
         usage(args, "error:")
       }
     }

@@ -187,6 +187,12 @@ public:
       if name != null { return projects.create(name!!, cwd, out, err) }
       return OnionCliArguments::usageError("new expects exactly one project name", err)
     }
+    if command == "init" {
+      if tail.length == 0 { return projects.init(null, cwd, out, err) }
+      val name: String? = OnionCliArguments::projectName(tail)
+      if name != null { return projects.init(name, cwd, out, err) }
+      return OnionCliArguments::usageError("init expects at most one project name", err)
+    }
     if command == "build" {
       val verbose: Boolean? = OnionCliArguments::optionalVerbose(tail)
       if verbose != null { return projects.build(cwd, verbose!!, out, err) }

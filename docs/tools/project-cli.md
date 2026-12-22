@@ -1,7 +1,7 @@
-# Project CLI (onion new/build/run/test/add/package/clean)
+# Project CLI (onion new/init/build/run/test/add/package/clean)
 
 The `onion` command also understands a small, convention-over-configuration
-project workflow. It sits alongside the script runner and REPL: `new`,
+project workflow. It sits alongside the script runner and REPL: `new`, `init`,
 `build`, `run`, `test`, `add`, `package`, and `clean` are reserved only when they are the exact
 first argument, so every existing `onion [options] file.on [args...]` and
 `onion repl` invocation keeps working unchanged.
@@ -66,6 +66,7 @@ new MainSuite().run()
 
 ```text
 onion new <name>
+onion init [<name>]
 onion build [--verbose]
 onion run [--verbose] [-- <arguments...>]
 onion test [--verbose] [--report-xml <path>] [<name>...]
@@ -77,6 +78,24 @@ onion doc [-d <dir>] [<source.on>...]
 onion fmt [--check] [<path>...]
 onion migrate [--check] [-classpath <path>] <path>...
 ```
+
+### `onion init`
+
+Makes the current directory a project:
+
+```text
+$ cd notes
+$ onion init
+Created /home/me/notes/src/main.on
+Created /home/me/notes/tests/main_test.on
+Created /home/me/notes/onion.toml
+```
+
+- **The name** is the directory's, with other characters turned into `-`. `onion init <name>`
+  sets it.
+- **Nothing that exists is changed.** `src/main.on` is written only when `src/` has no `.on`
+  file, and `tests/main_test.on` only when `tests/` has no test.
+- **`.on` files outside `src/`** are listed, not moved. Move the ones that belong to the project.
 
 ### `onion test <name>...`
 
@@ -665,7 +684,7 @@ that is itself a symbolic link rather than following it.
 
 ## Script and REPL Compatibility
 
-`new`, `build`, `run`, `test`, `add`, `package`, and `clean` are reserved only as the exact
+`new`, `init`, `build`, `run`, `test`, `add`, `package`, and `clean` are reserved only as the exact
 first argument. Anything else — including a file that happens to be named
 `build.on`, or `--` prefixed options — is passed through unchanged to the
 existing script runner, and `onion repl [options...]` still starts the
@@ -679,8 +698,7 @@ justifies it: publishing, offline resolution, multiple modules
 or workspaces, configurable source/test/output/entrypoint paths, incremental
 (per-file) or parallel compilation, a project watch mode, test annotations or
 a new test framework, linter integration, lifecycle
-hooks or manifest scripts, terminal color, and an `onion init` for adopting an
-existing directory.
+hooks or manifest scripts, and terminal color.
 
 ## Next Steps
 

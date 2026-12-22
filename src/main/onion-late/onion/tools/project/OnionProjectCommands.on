@@ -25,6 +25,26 @@ public:
     }
   }
 
+  /** Makes the current directory a project, named after itself when `name` is null. */
+  def init(name: String?, cwd: Path, out: PrintStream, err: PrintStream): Int {
+    try {
+      val chosen = if name == null { OnionProjectFiles::packageNameOf(cwd) } else { name!! }
+      if chosen.isEmpty() {
+        throw ProjectGlue::failure("The directory's name cannot be a project name. Give one: onion init <name>")
+      }
+      foreach file in new OnionProjectFiles().adopt(cwd, chosen) { out.println("Created " + file) }
+      val loose = OnionProjectFiles::looseSources(cwd)
+      if !loose.isEmpty() {
+        out.println("Not part of the project yet: " + String::join(", ", loose) + ". Move programs into src/ and tests (*_test.on) into tests/.")
+      }
+      return 0
+    } catch failure: ProjectFailure {
+      return reportError(err, failure)
+    } catch error: java.io.IOException {
+      return reportError(err, ProjectGlue::failure("Could not read " + cwd + ": " + error.getMessage(), error))
+    }
+  }
+
   def build(cwd: Path, verbose: Boolean, out: PrintStream, err: PrintStream): Int {
     try {
       val build = buildProject(cwd, err)

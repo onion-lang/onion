@@ -18,14 +18,15 @@ import {
 
 /** The command line of a top-level `main` with parameters, and of a file of `tool`s. */
 abstract class CommandLineRewriting(config: CompilerConfig) extends RewriteScope(config) {
+public:
+  // What a later class defines.
+  abstract def rewriteExpression(expr: AST.Expression): AST.Expression
+
 protected:
   static val NO_EXPRS: List[AST.Expression] = Collections::emptyList()
   static val NO_TYPES: List[AST.TypeNode] = Collections::emptyList()
   static val NO_TYPE_PARAMS: List[AST.TypeParameter] = Collections::emptyList()
   static val NO_ANNOTATIONS: List[AST.Annotation] = Collections::emptyList()
-
-  // What a later class defines.
-  abstract def rewriteExpression(expr: AST.Expression): AST.Expression
 
   /** Whether a parameter type is `String[]` (the rest collector for auto-CLI). */
   def isStringArrayParam(typeRef: AST.TypeNode?): Boolean {

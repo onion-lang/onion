@@ -161,8 +161,6 @@ protected:
       superInits, slot(newBlock), constructor.selfDelegation(), constructor.primary(), constructor.primaryAssignments(), constructor.throwsTypesList())
   }
 
-  def rewriteBlockExpression(body: AST.BlockExpression): AST.BlockExpression = slot(rewriteBlockOrNull(body))
-
   def rewriteBlockOrNull(body: AST.BlockExpression?): AST.BlockExpression? {
     if !bodyRewriteNeeded { return body }
     if body == null { return null }
@@ -284,6 +282,9 @@ protected:
       dictScope = dicts
     }
   }
+
+public:
+  def rewriteBlockExpression(body: AST.BlockExpression): AST.BlockExpression = slot(rewriteBlockOrNull(body))
 
   def rewriteExpression(expr: AST.Expression): AST.Expression {
     if !bodyRewriteNeeded { return expr }

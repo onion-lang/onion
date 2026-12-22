@@ -166,6 +166,7 @@ shape の成分には次の型が使えます。
 - スカラー `S` の `List[S]` — そのスカラーの JSON 配列
 - 自身も json shape を宣言したレコード `R` — 入れ子の JSON オブジェクト
 - そのようなレコードの `List[R]` — オブジェクトの配列
+- json shape を宣言した `case` つきの enum — [いくつかのうちの 1 つのオブジェクト](#one-of-several)
 - これらすべての `T?` — キーが欠けていても `null` でもよく、そのとき成分は `null`
 
 ```onion
@@ -209,6 +210,34 @@ Summary::doc().parse("{\"title\": \"t\", \"decisions\": [\"a\", 3], \"actions\":
 も `T?` を受け付けます —— キーが欠けている、または JSON/YAML の `null` は `null` として
 読まれ、`null` の成分はキーを省略せず実際の JSON/YAML `null` として書き戻されます。
 キーが存在していても型が違う場合は、どちらにせよレコード全体が失敗します。
+
+### いくつかのうちの 1 つ {#one-of-several}
+
+`case` つきの enum は、いくつかの種類のうちの 1 つであるオブジェクトを読みます。どれなのかはキー `type` が示します。
+
+```onion
+enum Event {
+  shape doc = json
+  case Renamed(title: String)
+  case Left(number: Int)
+  case Closed
+}
+
+select Event::doc().parse(text) {
+  case Outcome.Ok(Renamed(title)): println("now " + title)
+  case Outcome.Ok(event): println("something else: " + event)
+  case Outcome.Bad(defects): foreach d in defects { println(d) }
+}
+```
+
+| 値 | テキスト |
+|---|---|
+| `new Renamed("Plan")` | `{"type":"Renamed","title":"Plan"}` |
+| `new Closed()` | `{"type":"Closed"}` |
+
+- 句は最初の `case` の前に書きます。
+- `type` が未知のとき、またはないときは、`type` の位置の欠陥になり、ケースの一覧が示されます。
+- JSON Schema は `anyOf` に、TypeScript の型は union になります。
 
 ### 構造化出力のための JSON Schema
 

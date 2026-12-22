@@ -86,6 +86,7 @@ A route starts with its method and path, then says what it reads and answers:
 | `.runs { ... }` | 204 with no body |
 
 - Shapes are JSON shapes: `shape doc = json` in a record. `Todo::doc().list()` is an array of them.
+- An enum with `case`s can have one too. The client gets a union, told apart by `type` ([shapes](shapes.md#one-of-several)).
 - `req.longParam("id")` reads an id from the path. Text that is not a number is a 404.
 - `req.setCookie(Server::cookie("sid", token))` sets a cookie on the answer.
 - Routes added directly to the server, such as `server.get(...)`, work beside the API.

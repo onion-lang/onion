@@ -364,8 +364,8 @@ failed on — the position `Json.JsonParseException` carries and the `derive!`
 path discards. An unrecognised format name is **E0076**.
 
 A `json` shape's components may go beyond the scalars: `List[S]` of a scalar, a record
-that declares a json shape of its own (read through its first json shape), `List[R]` of
-such records, and `T?` of any of these, meaning the key may be absent or `null`. A defect
+or `case` enum that declares a json shape of its own (read through its first json shape),
+`List[R]` of these, and `T?` of any of these, meaning the key may be absent or `null`. A defect
 inside a structure carries its path (`actions[2].owner`), and `jsonSchema()` describes the
 documents such a shape reads as a JSON Schema. Other formats and regex shapes keep to the
 scalars (**E0061**, naming the clause).
@@ -556,6 +556,26 @@ with accessors; a singleton case (`case Origin`) is a zero-field record used via
 has no `values()`/`valueOf()`/`ordinal()`. Mixing enum-level shared parameters
 with `case` cases is a compile error (E0098), and so is a field or a `def this`
 in its body (E0121).
+
+Before its first case, such an enum may declare a JSON shape. The key `type` holds the name of
+the case, and the case's fields stand beside it:
+
+```onion
+enum Event {
+  shape doc = json
+  case Renamed(title: String)
+  case Closed
+}
+
+Event::doc().print(new Renamed("Plan"))      // {"type":"Renamed","title":"Plan"}
+Event::doc().parse("{\"type\":\"Closed\"}")    // Ok(value=Closed())
+```
+
+- Each case follows the rules of a record with a `json` shape, and gets that shape too.
+- A record's `json` shape may contain the enum, a list of it, or `Event?`.
+- A record that joins the enum from outside its body (`conforms Event`) is not in the shape:
+  `printable` is `false` for it, and `print` throws.
+- Other formats, generic enums, enums without cases and a field named `type` are **E0122**.
 
 ### Extensions
 

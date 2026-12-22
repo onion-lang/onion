@@ -136,8 +136,7 @@ Found by [`dogfood/sheet`](https://github.com/onion-lang/onion/tree/main/dogfood
 - [x] A feed serves many rooms, and says who comes and goes.
 - [x] The page learns that its connection broke, and gets it back after an error status.
 - [x] `m[key] == x` does not throw when the key is absent, nor does `select m[key]`.
-- [ ] A JSON shape for "one of these": an enum with `case`s, as a TypeScript union. Today the kinds
-      of a pushed event share one record of optional fields.
+- [x] A JSON shape for "one of these": an enum with `case`s, as a TypeScript union.
 - [ ] A feed that does not use up a connection for each tab: WebSocket, or HTTP/2. A browser allows
       six over plain HTTP, so the seventh tab of an app hangs.
 - [ ] Query parameters with types, read and checked like a body.

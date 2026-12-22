@@ -63,7 +63,7 @@ public:
       if fields != null {
         result.add(AST::recordDeclarationWithContracts(entry.location(), access, caseName(declaration, entry.name()),
           params, fields, Collections::singletonList(parent), null, Collections::emptyList[String](),
-          Collections::emptyList[AST.AccessSection](), Collections::emptyList[AST.ShapeClause](),
+          Collections::emptyList[AST.AccessSection](), declaration.shapesList(),
           Collections::emptyList[AST.Expression](), Collections::emptyList[AST.Expression]()))
       }
     }

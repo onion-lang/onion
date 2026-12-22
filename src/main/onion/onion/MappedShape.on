@@ -31,7 +31,7 @@ import {
  * `owner.name`, and a bad element never hides its siblings: every element of every
  * array is read, and every defect is reported.
  */
-internal final class MappedShape[T] conforms Shape[T] {
+internal final class MappedShape[T] conforms Shape[T], TreeShape[T] {
   internal static val JSON: Codec = new JsonCodec()
   internal static val YAML: Codec = new YamlCodec()
 
@@ -82,7 +82,11 @@ internal final class MappedShape[T] conforms Shape[T] {
   }
 
 public:
-  def parse(text: String, origin: Origin): Outcome[T] {
+  def parse(text: String, origin: Origin): Outcome[T] =
+    readDocument(codec, text, origin, (doc, place) -> readFields(doc, place, ""))
+
+  /** Parses a text whose top level is an object, and hands it to `read`. */
+  internal static def readDocument[T](codec: Codec, text: String, origin: Origin, read: (Object, Where) -> Outcome[T]): Outcome[T] {
     val positions = new IdentityHashMap[Object, Map[Object, JInteger]]()
     var doc: Object? = null
     try {
@@ -100,7 +104,7 @@ public:
       // so, as a nested record reports it, rather than every component "absent".
       return Outcome::bad(Defect::at(origin, "", "object", found(doc)))
     }
-    return readFields(doc as Object, new Where(text, origin, positions), "")
+    return read(doc as Object, new Where(text, origin, positions))
   }
 
   def canPrint(): Boolean = explode != null
@@ -129,9 +133,14 @@ public:
     if !hasJsonSchema() {
       throw new UnsupportedOperationException("shape " + describe() + " is not a JSON shape, so it has no JSON Schema")
     }
+    return schemaText((visiting, defs) -> schemaTree(visiting, defs))
+  }
+
+  /** A schema as JSON text, with what its `$ref`s point at. */
+  internal static def schemaText(tree: (Set[Object], SchemaDefs) -> Map[String, Object]): String {
     val defs = new SchemaDefs()
     val visiting: Set[Object] = Collections::newSetFromMap(new IdentityHashMap[Object, JBoolean]())
-    val schema = schemaTree(visiting, defs)
+    val schema = tree(visiting, defs)
     if defs.schemas.isEmpty() { return Json::stringify(schema) }
     val whole: Map[String, Object] = new LinkedHashMap[String, Object](schema)
     whole["$defs"] = defs.schemas
@@ -188,7 +197,7 @@ public:
    * Reads every component out of an already-parsed document, prefixing each defect's
    * path with `path` (empty at the top level).
    */
-  internal def readFields(doc: Object, place: Where, path: String): Outcome[T] {
+  def readFields(doc: Object, place: Where, path: String): Outcome[T] {
     val parts: List[Object] = new ArrayList[Object](kinds.size())
     val problems: List[Defect] = new ArrayList[Defect]()
     for var i = 0; i < kinds.size(); i++ {
@@ -202,7 +211,7 @@ public:
   }
 
   /** The document a value prints as, before the format renders it to text. */
-  internal def toTree(value: T): Map[String, Object] {
+  def toTree(value: T): Map[String, Object] {
     val split = explode
     if split == null { throw new UnsupportedOperationException("shape " + describe() + " cannot print") }
     val parts = split.call(value)
@@ -224,7 +233,7 @@ public:
    * Once a type has been referenced that way, its own finished schema is also published
    * into `$defs` under that name, alongside its natural inline occurrence.
    */
-  internal def schemaTree(visiting: Set[Object], defs: SchemaDefs): Map[String, Object] {
+  def schemaTree(visiting: Set[Object], defs: SchemaDefs): Map[String, Object] {
     val key: Object = build.getClass()
     if !visiting.add(key) {
       val ref: Map[String, Object] = new LinkedHashMap[String, Object]()
@@ -288,7 +297,7 @@ private:
     if scalar != null { return Scalars::coerce(scalar, raw, origin, path) }
     if !(raw is Map) { return Outcome::bad(Defect::at(origin, path, "object", found(raw))) }
     val inner = nestedShape(index)
-    if inner is MappedShape { return (inner as MappedShape[Object]).readFields(raw, place, path) }
+    if inner is TreeShape { return (inner as TreeShape[Object]).readFields(raw, place, path) }
     // Not a document shape we can walk into: hand it the subtree as text, and move its
     // defects under this component's path.
     val read = inner.parse(Json::stringify(raw), origin)
@@ -328,7 +337,7 @@ private:
   def writeElement(index: Int, kind: Kind, v: Object?): Object? {
     if v == null || !kind.isNested() { return v }
     val inner = nestedShape(index)
-    if inner is MappedShape { return (inner as MappedShape[Object]).toTree(v) }
+    if inner is TreeShape { return (inner as TreeShape[Object]).toTree(v) }
     return Json::parseOrNull(inner.print(v))
   }
 
@@ -373,7 +382,7 @@ private:
       return schema
     }
     val inner = nestedShape(index)
-    if inner is MappedShape { return (inner as MappedShape[Object]).schemaTree(visiting, defs) }
+    if inner is TreeShape { return (inner as TreeShape[Object]).schemaTree(visiting, defs) }
     if inner.hasJsonSchema() {
       val parsed = Json::parseOrNull(inner.jsonSchema())
       if parsed is Map { return new LinkedHashMap[String, Object](parsed as Map[String, Object]) }
@@ -394,7 +403,7 @@ private:
   // ------------------------------------------------------------- helpers
 
   /** What was found, for a defect's `actual`: the value's shape, not a dump of it. */
-  static def found(value: Object?): String {
+  internal static def found(value: Object?): String {
     if value is String { return "\"" + value + "\"" }
     if value is Map { return "an object" }
     if value is List { return "an array" }
@@ -503,6 +512,7 @@ private:
     internal def expected(): String = if list { "List[" + elementExpected() + "]" } else { elementExpected() }
   }
 
+public:
   /**
    * Where a parsed value sits in its text, so a defect can name the field's own line. With
    * no position table (a format that keeps none) every value is attributed to the origin

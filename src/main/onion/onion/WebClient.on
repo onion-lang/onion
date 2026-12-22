@@ -183,24 +183,41 @@ private:
   /** The name of a record's type, declaring it on the way, or `T[]` for a list. */
   def typeOf(shape: Shape[Object]): String {
     if (shape as Object) is JsonListShape { return typeOf(((shape as Object) as JsonListShape[Object]).element) + "[]" }
+    if (shape as Object) is UnionShape { return unionOf((shape as Object) as UnionShape[Object]) }
     if !((shape as Object) is MappedShape) { return "unknown" }
     val shown = (shape as Object) as MappedShape[Object]
     val known: String? = names.get(shown.typeKey())
     if known != null { return known }
-    val wanted = shown.typeName()
+    val name = declared(shown.typeKey(), shown.typeName())
+    val out = new StringBuilder("export interface " + name + " {\n")
+    foreach field in shown.typeFields((inner: Shape[Object]) -> typeOf(inner)) { out.append("  " + field + ";\n") }
+    declarations.put(name, out.append("}\n").toString())
+    return name
+  }
+
+  /** The name of an enum's type, a union of its cases. */
+  def unionOf(shown: UnionShape[Object]): String {
+    val known: String? = names.get(shown.typeKey())
+    if known != null { return known }
+    val name = declared(shown.typeKey(), shown.typeName())
+    val cases = shown.typeCases((inner: Shape[Object]) -> typeOf(inner))
+    declarations.put(name, "export type " + name + " =\n  | " + cases.join("\n  | ") + ";\n")
+    return name
+  }
+
+  /**
+   * Picks a type's name: it must not hide one this module declares or relies on. It is taken
+   * before the fields are read, for a type that contains itself.
+   */
+  def declared(key: Object, wanted: String): String {
     var name = wanted
-    // A record must not hide one of the names this module declares or relies on.
     var n = 2
     while declarations.containsKey(name) || RESERVED.contains(name) {
       name = wanted + n
       n++
     }
-    // Named before its fields are read, for a record that contains itself.
-    names.put(shown.typeKey(), name)
+    names.put(key, name)
     declarations.put(name, "")
-    val out = new StringBuilder("export interface " + name + " {\n")
-    foreach field in shown.typeFields((inner: Shape[Object]) -> typeOf(inner)) { out.append("  " + field + ";\n") }
-    declarations.put(name, out.append("}\n").toString())
     return name
   }
 

@@ -150,23 +150,36 @@ export function openSheet(app, id) {
   // ---- What the server says ----
 
   function receive(event) {
-    const { welcome, moved, person } = event;
-    revision = event.revision;
-    if (welcome) {
-      connected = true;
-      size = { rows: welcome.rows, columns: welcome.columns };
-      you = welcome.you;
-      document.title = title.textContent = welcome.title;
-      cells = new Map(welcome.cells.map((cell) => [key(cell.row, cell.column), cell]));
-      people.clear();
-      for (const other of welcome.people) people.set(other.number, other);
-      board.style.width = `${SIDE + size.columns * COLUMN}px`;
-      board.style.height = `${ROW + size.rows * ROW}px`;
-      heads.replaceChildren(element("div", { className: "side" }),
-        ...Array.from({ length: size.columns }, (_, column) => element("div", { textContent: columnName(column) })));
-      drawRows(true);
-      tellWhere();
+    switch (event.type) {
+      case "Welcome": opened(event); break;
+      case "Changed": changed(event); break;
+      case "Present": people.set(event.person.number, event.person); break;
+      case "Left": people.delete(event.number); break;
     }
+    if (event.type !== "Changed" || event.moved) drawPeople();
+    drawSelection();
+  }
+
+  function opened(welcome) {
+    connected = true;
+    revision = welcome.revision;
+    size = { rows: welcome.rows, columns: welcome.columns };
+    you = welcome.you;
+    document.title = title.textContent = welcome.title;
+    cells = new Map(welcome.cells.map((cell) => [key(cell.row, cell.column), cell]));
+    people.clear();
+    for (const other of welcome.people) people.set(other.number, other);
+    board.style.width = `${SIDE + size.columns * COLUMN}px`;
+    board.style.height = `${ROW + size.rows * ROW}px`;
+    heads.replaceChildren(element("div", { className: "side" }),
+      ...Array.from({ length: size.columns }, (_, column) => element("div", { textContent: columnName(column) })));
+    drawRows(true);
+    tellWhere();
+  }
+
+  function changed(change) {
+    const { moved } = change;
+    revision = change.revision;
     if (moved) {
       cells = movedCells(moved, cells);
       for (const other of people.values()) other.selected = movedArea(moved, other.selected, size);
@@ -178,15 +191,11 @@ export function openSheet(app, id) {
       copied = null;
       drawRows(true);
     }
-    for (const cell of event.cells ?? []) {
+    for (const cell of change.cells) {
       if (cell.text === "") cells.delete(key(cell.row, cell.column));
       else cells.set(key(cell.row, cell.column), cell);
       drawCell(cell.row, cell.column);
     }
-    if (person) people.set(person.number, person);
-    if (event.left != null) people.delete(event.left);
-    if (welcome || moved || person || event.left != null) drawPeople();
-    drawSelection();
   }
 
   let stop = () => {};

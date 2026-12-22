@@ -1,0 +1,112 @@
+import { regression.ShellSuite }
+
+/** `shape doc = json` in an enum with `case`s: an object whose key `type` names the case. */
+class EnumJsonShapeSpec extends ShellSuite {
+  def codes(source: String): List[String] = codesOrDefault(source, "EnumShape.on", 10, "syntax")
+
+  static val EVENT: String = """
+record Cell(name: String, value: Int?) { shape doc = json }
+enum Event {
+  shape doc = json
+  case Welcome(title: String, cells: List[Cell])
+  case Left(number: Int)
+  case Group(events: List[Event])
+  case Closed
+}
+"""
+
+  def prints(expected: String, body: String, declarations: String = EVENT): void {
+    assertSuccess(expected, runScript(declarations + "\ndef main(args: String[]): String = " + body + "\n", "None"))
+  }
+
+public:
+  def this {
+    test("prints the name of the case, then its fields") {
+      prints("{\"type\":\"Left\",\"number\":3} {\"type\":\"Closed\"}",
+        "Event::doc().print(new Left(3)) + \" \" + Event::doc().print(new Closed())")
+    }
+
+    test("reads back what it prints, itself and records inside it") {
+      prints("true", """{
+  val event: Event = new Group([new Welcome("a", [new Cell("A1", null)]), new Left(3), new Closed()])
+  "" + (Event::doc().parse(Event::doc().print(event)).get() == event)
+}""")
+    }
+
+    test("an unknown or absent `type` is a defect at `type`") {
+      prints("type \"x\"|type absent", """
+["{\"type\":\"x\"}", "{\"number\":1}"].map { text ->
+  val d = Event::doc().parse(text).defects().first()
+  d.path() + " " + d.actual()
+}.join("|")""")
+    }
+
+    test("every wrong field is reported, with its whole path") {
+      prints("events[0].number,events[1].type",
+        "Event::doc().parse(\"{\\\"type\\\":\\\"Group\\\",\\\"events\\\":[{\\\"type\\\":\\\"Left\\\",\\\"number\\\":\\\"x\\\"},{\\\"type\\\":1}]}\").defects().map { d -> d.path() }.join(\",\")")
+    }
+
+    test("a record's json shape contains the enum, a list of it, and `Event?`") {
+      prints("{\"last\":{\"type\":\"Closed\"},\"all\":[{\"type\":\"Left\",\"number\":1}],\"maybe\":null} true", """{
+  val box = new Box(new Closed(), [new Left(1)], null)
+  val text = Box::doc().print(box)
+  text + " " + (Box::doc().parse(text).get() == box)
+}""", EVENT + "record Box(last: Event, all: List[Event], maybe: Event?) { shape doc = json }\n")
+    }
+
+    test("an enum inside a class has one too") {
+      prints("{\"a\":{\"type\":\"X\",\"d\":3}}", "Host.R::doc().print(new Host.R(new Host.X(3)))", """
+class Host {
+public:
+  enum A { shape doc = json; case X(d: Int); case Y }
+  record R(a: A) { shape doc = json }
+}
+""")
+    }
+
+    test("the schema is an anyOf whose `type` is fixed") {
+      prints("{\"anyOf\":[{\"type\":\"object\",\"properties\":{\"type\":{\"type\":\"string\",\"const\":\"X\"},\"d\":{\"type\":\"integer\"}}," +
+        "\"required\":[\"type\",\"d\"],\"additionalProperties\":false},{\"type\":\"object\",\"properties\":{\"type\":{\"type\":\"string\",\"const\":\"Y\"}}," +
+        "\"required\":[\"type\"],\"additionalProperties\":false}]}", "A::doc().jsonSchema()", "enum A { shape doc = json; case X(d: Int); case Y }\n")
+      prints("true", "\"\" + Event::doc().jsonSchema().contains(\"\\\"$ref\\\":\\\"#/$defs/Def1\\\"\")")
+    }
+
+    test("a client's type is a union") {
+      val result = runScript(EVENT + """
+def main(args: String[]): String {
+  val server = Server::start("localhost", 0)
+  try {
+    val api = server.api("/api")
+    api.events("/events", Event::doc())
+    return api.typescript().split("export ").toList.filter { part -> part.startsWith("type Event") }.first().trim()
+  } finally { server.stop() }
+}
+""", "None")
+      assertSuccess(["export type Event =", "  | { type: \"Welcome\"; title: string; cells: Cell[] }", "  | { type: \"Left\"; number: number }",
+        "  | { type: \"Group\"; events: Event[] }", "  | { type: \"Closed\" };"].join("\n").substring(7), result)
+    }
+
+    test("a record that joins the enum from outside is not in the shape") {
+      prints("false", "\"\" + A::doc().printable(new Z(1))", "enum A { shape doc = json; case X(d: Int) }\nrecord Z(q: Int) conforms A\n")
+    }
+
+    test("a record without components reads and writes {}") {
+      prints("{} true", "Z::doc().print(new Z()) + \" \" + (Z::doc().parse(\"{}\").get() == new Z())", "record Z() { shape doc = json }\n")
+    }
+
+    test("E0122: another format, no cases, type parameters, a field named `type`") {
+      assertEquals(codes("enum A { shape doc = yaml; case X(a: Int) }\n"), ["E0122"])
+      assertEquals(codes("enum A { shape line = re\"(.)\"; case X(a: String) }\n"), ["E0122"])
+      assertEquals(codes("enum A { shape doc = json; X, Y }\n"), ["E0122"])
+      assertEquals(codes("enum A[T] { shape doc = json; case X(a: T) }\n"), ["E0122"])
+      assertEquals(codes("enum A { shape doc = json; case X(`type`: String) }\n"), ["E0122"])
+    }
+
+    test("a field the shape cannot read is E0061, one named like the shape E0026") {
+      assertEquals(codes("enum A { shape doc = json; case X(d: Object) }\n"), ["E0061"])
+      assertEquals(codes("enum A { shape doc = json; case X(doc: String) }\n"), ["E0026"])
+    }
+  }
+}
+
+new EnumJsonShapeSpec().run()

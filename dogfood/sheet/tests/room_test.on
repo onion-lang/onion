@@ -25,25 +25,23 @@ public:
   }
 
   def receive(event: Event): void {
-    revision = event.revision()
-    val welcome = event.welcome()
-    if welcome != null {
+    select event {
+    case welcome is Welcome:
+      revision = welcome.revision()
       cells = [:]
       shown = [:]
       take(welcome.cells())
       foreach person in welcome.people() { people[person.number()] = person }
+    case Changed(now, move, changed):
+      revision = now
+      if move != null {
+        cells = moved(cells, move)
+        shown = moved(shown, move)
+      }
+      take(changed)
+    case Present(person): people[person.number()] = person
+    case Left(number): people.remove(number)
     }
-    val move = event.moved()
-    if move != null {
-      cells = moved(cells, move)
-      shown = moved(shown, move)
-    }
-    val changed = event.cells()
-    if changed != null { take(changed) }
-    val person = event.person()
-    if person != null { people[person.number()] = person }
-    val left = event.left()
-    if left != null { people.remove(left) }
   }
 
   static def moved(from: Map[Cell, String], move: Move): Map[Cell, String] {

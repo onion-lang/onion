@@ -86,6 +86,7 @@ server.await()
 | `.runs { ... }` | 本文なしの 204 を返します |
 
 - shape は JSON の shape です。record に `shape doc = json` と書きます。`Todo::doc().list()` はその配列です。
+- `case` つきの enum も shape を持てます。クライアントでは `type` で見分ける union になります（[shape](shapes.md#one-of-several)）。
 - `req.longParam("id")` はパスから id を読みます。数値でなければ 404 です。
 - `req.setCookie(Server::cookie("sid", token))` はレスポンスに Cookie を付けます。
 - `server.get(...)` のようにサーバへ直接追加したルートも、API と並べて使えます。

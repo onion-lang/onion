@@ -350,7 +350,7 @@ record Person(name: String, age: Int) {
 未知のフォーマット名は **E0076** です。
 
 `json` の shape の成分はスカラーを超えられます。スカラーの `List[S]`、自身も json shape を
-宣言したレコード（その最初の json shape で読む）、そのようなレコードの `List[R]`、そして
+宣言したレコードか `case` enum（その最初の json shape で読む）、そのようなレコードの `List[R]`、そして
 これらすべての `T?`（キーが欠けても `null` でもよい）です。構造の内側の欠陥はパスを持ち
 （`actions[2].owner`）、`jsonSchema()` はそのような shape が読む文書を JSON Schema として
 記述します。ほかのフォーマットと正規表現の shape はスカラーのままです（句を名指しする **E0061**）。
@@ -525,6 +525,26 @@ singleton case（`case Origin`）は `new Origin()` で使う 0 フィールド 
 enum は sealed 階層であり `java.lang.Enum` ではないので、`values()`/`valueOf()`/`ordinal()`
 はありません。enum レベルの共有パラメータと `case` case の混在はコンパイルエラーです（E0098）。
 本体にフィールドや `def this` を書いた場合もエラーです（E0121）。
+
+この形式の enum は、最初のケースの前に JSON の shape を宣言できます。キー `type` にケースの名前が
+入り、その隣にケースのフィールドが並びます。
+
+```onion
+enum Event {
+  shape doc = json
+  case Renamed(title: String)
+  case Closed
+}
+
+Event::doc().print(new Renamed("Plan"))      // {"type":"Renamed","title":"Plan"}
+Event::doc().parse("{\"type\":\"Closed\"}")    // Ok(value=Closed())
+```
+
+- 各ケースは `json` の shape を持つ record と同じ規則に従い、その shape も持ちます。
+- record の `json` の shape は、この enum、そのリスト、`Event?` を含められます。
+- 本体の外から enum に加わる record（`conforms Event`）は shape に入りません。`printable` は
+  `false` になり、`print` は例外を投げます。
+- ほかの形式、ジェネリックな enum、ケースのない enum、`type` という名前のフィールドは **E0122** です。
 
 ### 拡張
 

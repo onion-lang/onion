@@ -436,7 +436,13 @@ private:
         if hasCase {
           // An ADT enum: replace it with the sealed interface and one record per case. A
           // homogeneous enum has no `case` constants and is handled below.
-          foreach lowered in AdtEnumLowering::lower(declaration) { tops.add(rewriteToplevelDeclaration(lowered)) }
+          checkEnumShapes(declaration)
+          foreach lowered in AdtEnumLowering::lower(declaration) {
+            val whole = if lowered is AST.InterfaceDeclaration { withUnionShapes(lowered as AST.InterfaceDeclaration, declaration) } else { lowered }
+            tops.add(rewriteToplevelDeclaration(whole))
+          }
+        } else if !declaration.shapesList().isEmpty() {
+          throw enumShapeFailure(declaration.shapesList()[0].location(), "enumShapeWithoutCases", objects1(declaration.name()))
         } else if !declaration.typeParametersList().isEmpty() {
           // A homogeneous enum compiles to a java.lang.Enum, which the JVM does not allow
           // to be generic. The grammar accepts the type parameters so this can say why
@@ -1386,7 +1392,8 @@ private:
    * cannot be built, which typing reports.
    */
   def synthesizeShapeMethod(declaration: AST.RecordDeclaration, clause: AST.ShapeClause): AST.MethodDeclaration? {
-    if declaration.argsList().isEmpty() { return null }
+    // Only a json shape says something about a record without components: `{}`.
+    if declaration.argsList().isEmpty() && !JsonShapeComponents::isJson(clause) { return null }
     val source = clause.source()
     if source is AST.RegexSource { return synthesizeRegexShape(declaration, clause, (source as AST.RegexSource).pattern()) }
     return synthesizeFormatShape(declaration, clause, (source as AST.FormatSource).format())
@@ -1483,6 +1490,66 @@ private:
     callArgs.add(explodeLambda)
     val built = staticCall(loc, typeOf(loc, "onion.Shapes"), factory, callArgs)
     return publicStatic(loc, clause.name(), noArgs(), shapeTypeOf(loc, declaration), block1(loc, new AST.ReturnExpression(loc, built)))
+  }
+
+  static def enumShapeFailure(loc: Location, key: String, values: List[Object]): CompilationException =
+    failure1(error(loc, "error.semantic." + key, values, SemanticError::ENUM_SHAPE_UNSUPPORTED.errorCode()))
+
+  /** What the json shape of an enum with `case`s cannot express. */
+  static def checkEnumShapes(declaration: AST.EnumDeclaration): void {
+    foreach clause in declaration.shapesList() {
+      if !JsonShapeComponents::isJson(clause) {
+        throw enumShapeFailure(clause.location(), "enumShapeNotJson", objects1(declaration.name()))
+      }
+      if !declaration.typeParametersList().isEmpty() {
+        throw enumShapeFailure(clause.location(), "enumShapeGeneric", objects1(declaration.name()))
+      }
+      foreach c in declaration.constantsList() {
+        foreach field in c.caseFieldsOrNull() ?: noArgs() {
+          if field.name() == "type" { throw enumShapeFailure(field.location(), "enumShapeTypeField", objects1(c.name())) }
+        }
+      }
+    }
+  }
+
+  /**
+   * `static def doc(): Shape[E]` for each shape clause of an enum with `case`s, over the shape
+   * each case's record got from the same clause, and the hidden method a record nesting it calls.
+   */
+  static def withUnionShapes(declared: AST.InterfaceDeclaration, written: AST.EnumDeclaration): AST.InterfaceDeclaration {
+    if written.shapesList().isEmpty() { return declared }
+    val methods = new ArrayList[AST.MethodDeclaration](declared.methodsList())
+    val enumType = new AST.ReferenceType(written.name(), false)
+    foreach clause in written.shapesList() {
+      val loc = clause.location()
+      val objectType = typeOf(loc, "java.lang.Object")
+      val tags = new ArrayList[String]()
+      val classes = new ArrayList[AST.Expression]()
+      val shapes = new ArrayList[AST.Expression]()
+      foreach c in written.constantsList() {
+        val caseType = new AST.TypeNode(loc, new AST.ReferenceType(AdtEnumLowering::caseName(written, c.name()), false), false)
+        tags.add(c.name())
+        classes.add(syntheticCast(loc, new AST.ClassLiteral(loc, caseType), objectType))
+        shapes.add(syntheticCast(loc, returningLambda(loc, 0, noArgs(), staticCall(loc, caseType, clause.name(), NO_EXPRS)), objectType))
+      }
+      val callArgs = new ArrayList[AST.Expression]()
+      callArgs.add(str(loc, written.name().substring(written.name().lastIndexOf("$") + 1)))
+      callArgs.add(shapeStringList(loc, tags))
+      callArgs.add(new AST.ListLiteral(loc, classes))
+      callArgs.add(new AST.ListLiteral(loc, shapes))
+      val typeArgs = new ArrayList[AST.TypeNode]()
+      typeArgs.add(new AST.TypeNode(loc, enumType, false))
+      val built = new AST.StaticMethodCall(loc, typeOf(loc, "onion.Shapes"), "union", callArgs, typeArgs)
+      val params = new ArrayList[AST.TypeDescriptor]()
+      params.add(enumType)
+      val shapeType = new AST.TypeNode(loc, new AST.ParameterizedType(new AST.ReferenceType("onion.Shape", true), params), false)
+      methods.add(publicStatic(loc, clause.name(), noArgs(), shapeType, block1(loc, new AST.ReturnExpression(loc, built))))
+      if clause == written.shapesList()[0] {
+        val same = staticCall(loc, new AST.TypeNode(loc, enumType, false), clause.name(), NO_EXPRS)
+        methods.add(publicStatic(loc, JsonShapeComponents::HiddenShapeMethod(), noArgs(), shapeType, block1(loc, new AST.ReturnExpression(loc, same))))
+      }
+    }
+    return AST::withInterfaceMethods(declared, methods)
   }
 
   /** `{ -> Inner::onion$$jsonShape() }`, resolved by the runtime on first use. */

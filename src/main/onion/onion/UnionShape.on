@@ -1,0 +1,158 @@
+module onion
+
+import {
+  java.util.ArrayList
+  java.util.LinkedHashMap
+  java.util.List
+  java.util.Map
+  java.util.Set
+}
+
+/** A JSON shape that reads and writes parsed documents, so that others can nest it. */
+internal interface TreeShape[T] {
+  /** Reads a value out of an already-parsed object; defects name their place under `path`. */
+  def readFields(doc: Object, place: MappedShape.Where, path: String): Outcome[T]
+  /** The document a value prints as. */
+  def toTree(value: T): Map[String, Object]
+  def schemaTree(visiting: Set[Object], defs: MappedShape.SchemaDefs): Map[String, Object]
+}
+
+/**
+ * The JSON shape of an enum with `case`s: `shape doc = json` in its body. The key `type`
+ * holds the case's name, and the case's fields stand beside it:
+ *
+ *   enum Event {
+ *     shape doc = json
+ *     case Renamed(title: String)
+ *     case Closed
+ *   }
+ *
+ *   {"type": "Renamed", "title": "Plan"}      {"type": "Closed"}
+ */
+internal final class UnionShape[T] conforms Shape[T], TreeShape[T] {
+  val name: String
+  internal val tags: List[String]
+  val classes: List[Object]
+  val suppliers: List[Object]
+  /** The cases' own shapes, each made on first use: a case may contain the enum again. */
+  val resolved: Object[]
+
+  internal static val TAG: String = "type"
+
+  internal def this(name: String, tags: List[String], classes: List[Object], suppliers: List[Object]) {
+    this.name = name
+    this.tags = List::copyOf(tags)
+    this.classes = List::copyOf(classes)
+    this.suppliers = List::copyOf(suppliers)
+    this.resolved = new Object[tags.size()]
+  }
+
+  internal def member(index: Int): MappedShape[Object] {
+    val known: Object? = resolved[index]
+    if known != null { return known as MappedShape[Object] }
+    val made: Object? = (suppliers[index] as (() -> Object)?)?.call()
+    resolved[index] = made as Object
+    return made as MappedShape[Object]
+  }
+
+  /** The case a value belongs to, or -1 for a record that joins the enum from outside its body. */
+  def indexOf(value: Object): Int {
+    for var i = 0; i < classes.size(); i++ { if (classes[i] as Class).isInstance(value) { return i } }
+    return -1
+  }
+
+  def expected(): String = tags.map { tag -> "\"" + tag + "\"" }.join(" or ")
+
+public:
+  def parse(text: String, origin: Origin): Outcome[T] =
+    MappedShape::readDocument(MappedShape::JSON, text, origin, (doc, place) -> readFields(doc, place, ""))
+
+  def canPrint(): Boolean = true
+
+  override def printable(value: T): Boolean {
+    val index = indexOf(value as Object)
+    return index >= 0 && member(index).printable(value as Object)
+  }
+
+  def print(value: T): String = Json::stringify(toTree(value))
+
+  def describe(): String = "JSON"
+
+  override def hasJsonSchema(): Boolean = true
+
+  override def jsonSchema(): String = MappedShape::schemaText((visiting, defs) -> schemaTree(visiting, defs))
+
+  // ------------------------------------------------------------- as part of another shape
+
+  def readFields(doc: Object, place: MappedShape.Where, path: String): Outcome[T] {
+    val at = if path.isEmpty() { TAG } else { path + "." + TAG }
+    val tag: Object? = Json::get(doc, TAG)
+    for var i = 0; i < tags.size(); i++ {
+      if tags[i] == tag { return member(i).readFields(doc, place, path).map { v -> v as T } }
+    }
+    val actual = if tag == null { "absent" } else { MappedShape::found(tag) }
+    return Outcome::bad(Defect::at(place.of(doc, TAG), at, expected(), actual))
+  }
+
+  def toTree(value: T): Map[String, Object] {
+    val index = indexOf(value as Object)
+    if index < 0 { throw new IllegalArgumentException("no case of " + name + " in its JSON shape is " + value) }
+    val tree = new LinkedHashMap[String, Object]()
+    tree[TAG] = tags[index]
+    tree.putAll(member(index).toTree(value as Object))
+    return tree
+  }
+
+  /** `{"anyOf": [...]}`, one object for each case, its `type` fixed to the case's name. */
+  def schemaTree(visiting: Set[Object], defs: MappedShape.SchemaDefs): Map[String, Object] {
+    val schema = new LinkedHashMap[String, Object]()
+    if !visiting.add(typeKey()) {
+      schema["$ref"] = "#/$defs/" + defs.nameFor(typeKey())
+      return schema
+    }
+    try {
+      val cases: List[Object] = new ArrayList[Object]()
+      for var i = 0; i < tags.size(); i++ {
+        val fields = member(i).schemaTree(visiting, defs)
+        val fixed = new LinkedHashMap[String, Object]()
+        fixed["type"] = "string"
+        fixed["const"] = tags[i]
+        val props = new LinkedHashMap[String, Object]()
+        props[TAG] = fixed
+        props.putAll(fields["properties"] as Map[String, Object])
+        val required: List[Object] = new ArrayList[Object]()
+        required.add(TAG)
+        required.addAll(fields["required"] as List[Object])
+        val one = new LinkedHashMap[String, Object](fields)
+        one["properties"] = props
+        one["required"] = required
+        cases.add(one)
+      }
+      schema["anyOf"] = cases
+      val known: String? = defs.names[typeKey()]
+      if known != null { defs.schemas[known] = schema }
+      return schema
+    } finally {
+      visiting.remove(typeKey())
+    }
+  }
+
+  // ------------------------------------------------------------- TypeScript
+
+  internal def typeName(): String = name
+
+  /** What tells this enum from another of the same simple name. */
+  internal def typeKey(): Object = classes[0]
+
+  /** The cases as TypeScript object types; `named` gives a nested shape's type. */
+  internal def typeCases(named: (Shape[Object]) -> String): List[String] {
+    val out: List[String] = new ArrayList[String]()
+    for var i = 0; i < tags.size(); i++ {
+      val fields: List[String] = new ArrayList[String]()
+      fields.add(TAG + ": \"" + tags[i] + "\"")
+      fields.addAll(member(i).typeFields(named))
+      out.add("{ " + fields.join("; ") + " }")
+    }
+    return out
+  }
+}

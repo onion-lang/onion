@@ -173,7 +173,7 @@ class Room(saved: Saved) {
     revision += 1L
     if move != null { moves.add(new Past(revision, move)) }
     unsaved = true
-    tell(new Event(revision, null, move, views(touched), null, null))
+    tell(new Changed(revision, move, views(touched)))
     return new Done(space(), move, lost, altered, changes)
   }
 
@@ -269,10 +269,10 @@ public:
     guest.line = null
     guest.name = name
     val people = present().map { other -> other.person() }
-    line(new Event(revision, new Welcome(title, Grid::ROWS, Grid::COLUMNS, guest.number,
-      views(sheet.all().keySet()), people), null, null, null, null))
+    line(new Welcome(revision, title, Grid::ROWS, Grid::COLUMNS, guest.number,
+      views(sheet.all().keySet()), people))
     guest.line = line
-    tell(new Event(revision, null, null, null, guest.person(), null))
+    tell(new Present(guest.person()))
   }
 
   /** A connection ended. A page that already has a new one stays. */
@@ -281,7 +281,7 @@ public:
     if guest == null || guest.line !== line { return }
     guest.line = null
     guest.typing = null
-    tell(new Event(revision, null, null, null, null, guest.number))
+    tell(new Left(guest.number))
     // Someone who was cut off finds the history again; a hundred who left are forgotten.
     val away = guests.keySet().toList.filter { other -> guests[other].line == null }
     foreach other in away.take(Math::max(0, away.size - 100)) { guests.remove(other) }
@@ -293,7 +293,7 @@ public:
     guest.name = here.name()
     guest.selected = carried(here.selected(), unseen(here.revision()))
     guest.typing = here.typing()
-    tell(new Event(revision, null, null, null, guest.person(), null))
+    tell(new Present(guest.person()))
   }
 
   synchronized def edit(edit: Edit): void {

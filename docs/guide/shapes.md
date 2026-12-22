@@ -168,6 +168,7 @@ json shape's components may be:
 - `List[S]` for a scalar `S` — a JSON array of that scalar
 - `R`, a record that declares a json shape of its own — a nested JSON object
 - `List[R]` of such a record — an array of objects
+- an enum with `case`s that declares a json shape — [one of several objects](#one-of-several)
 - `T?` of any of these — the key may be absent or `null`, and the component is then `null`
 
 ```onion
@@ -211,6 +212,34 @@ instead of the non-null sentinel a missing non-nullable component gets (`""` for
 `String`). `derive!(Json, Yaml)` accepts `T?` too: a missing/JSON-null key reads as
 `null`, and a `null` component writes back as a real JSON/YAML `null`, not an omitted
 key. A present key with the wrong type still fails the whole record either way.
+
+### One of several {#one-of-several}
+
+An enum with `case`s reads an object that is one of several kinds. The key `type` says which:
+
+```onion
+enum Event {
+  shape doc = json
+  case Renamed(title: String)
+  case Left(number: Int)
+  case Closed
+}
+
+select Event::doc().parse(text) {
+  case Outcome.Ok(Renamed(title)): println("now " + title)
+  case Outcome.Ok(event): println("something else: " + event)
+  case Outcome.Bad(defects): foreach d in defects { println(d) }
+}
+```
+
+| Value | Text |
+|---|---|
+| `new Renamed("Plan")` | `{"type":"Renamed","title":"Plan"}` |
+| `new Closed()` | `{"type":"Closed"}` |
+
+- The clause stands before the first `case`.
+- An unknown or absent `type` is a defect at `type` that lists the cases.
+- The JSON Schema is an `anyOf`, and the TypeScript type is a union.
 
 ### A JSON Schema for structured output
 

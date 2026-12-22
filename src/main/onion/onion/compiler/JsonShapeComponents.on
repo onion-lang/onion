@@ -9,12 +9,12 @@ import {
  * The hidden method returns the first such shape without depending on its source name.
  */
 final class JsonShapeComponents {
+public:
   static def isJson(clause: AST.ShapeClause): Boolean {
     val source = clause.source()
     return source is AST.FormatSource && isJsonFormat((source as AST.FormatSource).format())
   }
 
-public:
   static def HiddenShapeMethod(): String = "onion" + "$" + "$" + "jsonShape"
   static def NestedTag(): String = "Nested"
   static def isJsonFormat(format: String): Boolean = format.equalsIgnoreCase("json")

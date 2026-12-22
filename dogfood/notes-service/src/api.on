@@ -13,10 +13,15 @@ class Api(notes: NoteStore) {
 
   static def missing(): Server.Response = Server::status(404, "no such note")
 
+  /** Runs `body` with the id in the path; anything but a number names no note. */
+  static def withId(request: Server.Request, body: (Long) -> Server.Response): Server.Response {
+    val id = request.param("id").toLongOrNull()
+    return if id == null { missing() } else { body(id) }
+  }
+
   def one(id: Long): Server.Response {
     val note = store.find(id)
-    if note == null { return missing() }
-    return Server::json(show(note))
+    return if note == null { missing() } else { Server::json(show(note)) }
   }
 
   def create(body: String): Server.Response {
@@ -27,14 +32,11 @@ class Api(notes: NoteStore) {
   }
 
 public:
-  def handle(request: Server.Request): Server.Response {
-    select "#{request.method()} #{request.path()}" {
-      case re"GET /notes": return Server::json("[" + store.all().map { n -> show(n) }.join(",") + "]")
-      case re"POST /notes": return create(request.body())
-      case re"GET /notes/(\d{1,18})" (id): return one(id.toLong())
-      case re"POST /notes/(\d{1,18})/done" (id): return if store.finish(id.toLong()) { one(id.toLong()) } else { missing() }
-      case re"DELETE /notes/(\d{1,18})" (id): return if store.remove(id.toLong()) { Server::status(204, "") } else { missing() }
-      else: return Server::notFound()
-    }
-  }
+  def mount(server: Server.Instance): Server.Instance =
+    server
+      .get("/notes") { req -> Server::json("[" + store.all().map { n -> show(n) }.join(",") + "]") }
+      .post("/notes") { req -> create(req.body()) }
+      .get("/notes/:id") { req -> withId(req) { id -> one(id) } }
+      .post("/notes/:id/done") { req -> withId(req) { id -> if store.finish(id) { one(id) } else { missing() } } }
+      .delete("/notes/:id") { req -> withId(req) { id -> if store.remove(id) { Server::status(204, "") } else { missing() } } }
 }

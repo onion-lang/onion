@@ -3,17 +3,25 @@ module onion
 import {
   com.sun.net.httpserver.HttpExchange
   com.sun.net.httpserver.HttpServer
+  java.io.ByteArrayInputStream
   java.io.IOException
+  java.io.InputStream
   java.net.InetSocketAddress
   java.net.URLDecoder
   java.nio.charset.StandardCharsets
+  java.nio.file.InvalidPathException
+  java.nio.file.NoSuchFileException
+  java.nio.file.Path
   java.util.ArrayList
   java.util.LinkedHashMap
   java.util.List
   java.util.Map
+  java.util.TreeSet
+  java.util.concurrent.CopyOnWriteArrayList
   java.util.concurrent.ExecutorService
   java.util.concurrent.Executors
   java.util.concurrent.atomic.AtomicReference
+  java.nio.file.Files as JFiles
 }
 
 /**
@@ -25,7 +33,9 @@ import {
  *
  * Usage:
  *   val server = Server::start(8080)
- *   server.handle("/hello") { req -> Server::text("hi") }
+ *   server.get("/todos/:id") { req -> Server::text("todo " + req.param("id")) }
+ *   server.post("/todos") { req -> Server::text(req.body()).withStatus(201) }
+ *   server.files("/assets", "public")
  *   server.await()
  *
  * Routing by regex, which is what pairs with Onion's `re"…"` select patterns:
@@ -46,11 +56,13 @@ public:
   /** What a handler receives. */
   final class Request {
     val exchange: HttpExchange
-    val body: String
+    val content: Byte[]
+    val captured: Map[String, String]
 
-    internal def this(exchange: HttpExchange, body: String) {
+    internal def this(exchange: HttpExchange, content: Byte[], captured: Map[String, String]) {
       this.exchange = exchange
-      this.body = body
+      this.content = content
+      this.captured = captured
     }
 
     static def decode(value: String): String = URLDecoder::decode(value, StandardCharsets::UTF_8)
@@ -64,8 +76,42 @@ public:
     /** The raw query string, or "" when there is none. */
     def query(): String = exchange.getRequestURI().getRawQuery() ?: ""
 
-    /** The decoded body, read in full before the handler runs. */
-    def body(): String = body
+    /**
+     * What `:name` in the route's path matched, decoded: `req.param("id")` under `/todos/:id`.
+     * For the query string, see `params()`.
+     *
+     * Throws IllegalArgumentException if the route has no such name.
+     */
+    def param(name: String): String {
+      if !captured.containsKey(name) {
+        throw new IllegalArgumentException("Server.Request.param: the route has no :" + name)
+      }
+      return captured.get(name)
+    }
+
+    /** The body as UTF-8 text, read in full before the handler runs. */
+    def body(): String = new String(content, StandardCharsets::UTF_8)
+
+    /** The body as it was sent, for an upload that is not text. */
+    def bytes(): Byte[] = content.clone() as Byte[]
+
+    /** One cookie, or null when the client did not send it. */
+    def cookie(name: String): String? = cookies().get(name)
+
+    /** Every cookie the client sent. A name sent twice keeps its first value, the most specific. */
+    def cookies(): Map[String, String] {
+      val out = new LinkedHashMap[String, String]()
+      val lines: List[String]? = exchange.getRequestHeaders().get("Cookie")
+      if lines == null { return out }
+      foreach line: String in lines {
+        foreach pair: String in line.split(";") {
+          val equals = pair.indexOf("=")
+          if equals < 0 { continue }
+          out.putIfAbsent(pair.substring(0, equals).trim(), Cookie::decode(pair.substring(equals + 1).trim()))
+        }
+      }
+      return out
+    }
 
     /** One header, case-insensitively, or null when absent. */
     def header(name: String): String = exchange.getRequestHeaders().getFirst(name)
@@ -95,35 +141,190 @@ public:
     override def toString(): String = "Server.Request(#{method()} #{path()})"
   }
 
-  /** What a handler returns. Immutable: every wither hands back a new one. */
-  final class Response {
-    val status: Int
-    val body: String
-    internal val headers: Map[String, String]
+  /**
+   * A cookie to set, made by `Server::cookie(name, value)`. The defaults are the safe ones
+   * for a session: sent to every path of this site, hidden from page scripts, not sent along
+   * by another site's form, and kept until the browser closes.
+   *
+   *   Server::cookie("sid", token).maxAgeSeconds(3600).secure(true)
+   *
+   * Immutable: every step returns a new one. The value may be any text: what a cookie cannot
+   * hold is percent-encoded, and `Request.cookie` decodes it.
+   */
+  final class Cookie {
+    internal val label: String
+    val content: String
+    internal val scope: String   // the Path attribute
+    internal val site: String?   // the Domain attribute
+    val flags: Map[String, String] // the other attributes, in the order written
 
-    internal def this(status: Int, body: String, headers: Map[String, String]) {
-      this.status = status
-      this.body = body
-      this.headers = headers
+    internal def this(label: String, content: String, scope: String, site: String?, flags: Map[String, String]) {
+      this.label = label
+      this.content = content
+      this.scope = scope
+      this.site = site
+      this.flags = flags
     }
 
   public:
-    static def of(status: Int, body: String?): Response =
-      new Response(status, body ?: "", new LinkedHashMap[String, String]())
+    def name(): String = label
+    def value(): String = content
+
+    /** How long the browser keeps it. 0 makes the browser forget it at once. */
+    def maxAgeSeconds(seconds: Long): Cookie = flag("Max-Age", Long::toString(seconds))
+
+    /** Sends it only to paths under this one. */
+    def path(path: String): Cookie = new Cookie(label, content, checkedAttribute("path", path), site, flags)
+
+    /** Sends it to this domain and its subdomains, instead of only the host that set it. */
+    def domain(domain: String): Cookie = new Cookie(label, content, scope, checkedAttribute("domain", domain), flags)
+
+    /** Sends it over HTTPS only. Turn this on for a site served over HTTPS. */
+    def secure(on: Boolean): Cookie = flag("Secure", if on { "" } else { null })
+
+    /** Whether page scripts are kept from reading it; on unless turned off. */
+    def httpOnly(on: Boolean): Cookie = flag("HttpOnly", if on { "" } else { null })
+
+    /** `"Strict"`, `"Lax"` (the default) or `"None"`, which browsers accept only with `secure`. */
+    def sameSite(policy: String): Cookie {
+      if !["Strict", "Lax", "None"].contains(policy) {
+        throw new IllegalArgumentException("Server.Cookie: sameSite must be Strict, Lax or None, got '" + policy + "'")
+      }
+      return flag("SameSite", policy)
+    }
+
+    /** The `Set-Cookie` header's value. */
+    def header(): String {
+      val out = new StringBuilder(label + "=" + encode(content) + "; Path=" + scope)
+      if site != null { out.append("; Domain=" + site) }
+      foreach (key, value) in flags {
+        out.append("; " + key)
+        if !value.isEmpty() { out.append("=" + value) }
+      }
+      return out.toString()
+    }
+
+    override def toString(): String = "Server.Cookie(" + header() + ")"
+
+    internal static def of(name: String, value: String): Cookie {
+      if !name.matches("[!#$%&'*+.^_`|~0-9A-Za-z-]+") {
+        throw new IllegalArgumentException("Server::cookie: not a cookie name: '" + name + "'")
+      }
+      return new Cookie(name, value, "/", null, new LinkedHashMap[String, String]()).httpOnly(true).sameSite("Lax")
+    }
+
+    internal static def decode(value: String): String {
+      val bare = if value.length() >= 2 && value.startsWith("\"") && value.endsWith("\"") {
+        value.substring(1, value.length() - 1)
+      } else { value }
+      try {
+        return Server::percentDecode(bare)
+      } catch e: IllegalArgumentException {
+        return bare // another program's cookie, with a % of its own
+      }
+    }
+
+  private:
+    /** Adds, replaces or (with null) drops an attribute. */
+    def flag(key: String, value: String?): Cookie {
+      val next = new LinkedHashMap[String, String](flags)
+      if value == null { next.remove(key) } else { next.put(key, value) }
+      return new Cookie(label, content, scope, site, next)
+    }
+
+    static def checkedAttribute(what: String, value: String): String {
+      foreach c in value.toCharArray() {
+        if c < ' ' || c > '~' || c == ';' {
+          throw new IllegalArgumentException("Server.Cookie: " + what + " cannot hold '" + value + "'")
+        }
+      }
+      return value
+    }
+
+    static def encode(value: String): String {
+      val out = new StringBuilder()
+      foreach b in value.getBytes(StandardCharsets::UTF_8) {
+        val n = (b as Int) & 0xFF
+        // RFC 6265's cookie-octet, less the % that marks an encoded byte.
+        if n > 0x20 && n < 0x7F && "\",;\\%".indexOf(n) < 0 { out.append(n as Char) }
+        else { out.append(String::format("%%%02X", n)) }
+      }
+      return out.toString()
+    }
+  }
+
+  /** What a handler returns. Immutable: every wither hands back a new one. */
+  final class Response {
+    val status: Int
+    internal val content: Byte[]
+    internal val file: Path?
+    internal val headers: Map[String, String]
+    internal val cookies: List[Cookie]
+
+    internal def this(status: Int, content: Byte[], file: Path?, headers: Map[String, String], cookies: List[Cookie]) {
+      this.status = status
+      this.content = content
+      this.file = file
+      this.headers = headers
+      this.cookies = cookies
+    }
+
+  public:
+    static def of(status: Int, body: String?): Response = of(status, (body ?: "").getBytes(StandardCharsets::UTF_8))
+
+    internal static def of(status: Int, content: Byte[]): Response =
+      new Response(status, content, null, new LinkedHashMap[String, String](), new ArrayList[Cookie]())
+
+    internal static def of(file: Path): Response =
+      new Response(200, new Byte[0], file, new LinkedHashMap[String, String](), new ArrayList[Cookie]())
 
     def status(): Int = status
-    def body(): String = body
 
-    def withStatus(status: Int): Response =
-      new Response(status, body, new LinkedHashMap[String, String](headers))
+    /** The body as UTF-8 text. */
+    def body(): String = new String(raw(), StandardCharsets::UTF_8)
+
+    /** The body as it will be sent. A `Server::file` is read from disk here. */
+    def bytes(): Byte[] = raw().clone() as Byte[]
+
+    /** A header set so far, case-insensitively, or null when absent. */
+    def header(name: String): String? {
+      var found: String? = null
+      foreach (key, value) in headers { if key.equalsIgnoreCase(name) { found = value } }
+      return found
+    }
+
+    def withStatus(status: Int): Response = new Response(status, content, file, headers, cookies)
 
     def withHeader(name: String, value: String): Response {
       val next = new LinkedHashMap[String, String](headers)
       next.put(name, value)
-      return new Response(status, body, next)
+      return new Response(status, content, file, next, cookies)
     }
 
-    override def toString(): String = "Server.Response(#{status}, #{body.length()} bytes)"
+    /** Sets a cookie. One of the same name, path and domain set earlier is replaced. */
+    def withCookie(cookie: Cookie): Response {
+      val next = new ArrayList[Cookie]()
+      foreach c: Cookie in cookies {
+        if c.label != cookie.label || c.scope != cookie.scope || c.site != cookie.site { next.add(c) }
+      }
+      next.add(cookie)
+      return new Response(status, content, file, headers, next)
+    }
+
+    /** Sets a cookie with the defaults of `Server::cookie`, kept until the browser closes. */
+    def withCookie(name: String, value: String): Response = withCookie(Cookie::of(name, value))
+
+    /** Tells the browser to forget a cookie that was set with the default path. */
+    def withoutCookie(name: String): Response = withCookie(Cookie::of(name, "").maxAgeSeconds(0L))
+
+    override def toString(): String =
+      if file != null { "Server.Response(#{status}, #{file})" } else { "Server.Response(#{status}, #{content.length} bytes)" }
+
+  private:
+    def raw(): Byte[] {
+      val path = file
+      return if path != null { JFiles::readAllBytes(path) } else { content }
+    }
   }
 
   /** What a route does. A single method, so an Onion lambda converts to it directly. */
@@ -141,6 +342,26 @@ public:
 
   /** 200 text/html. */
   static def html(body: String?): Response = typed(200, body, "text/html")
+
+  /** 200 with bytes that are not text, such as an image. */
+  static def bytes(content: Byte[], contentType: String): Response =
+    Response::of(200, content.clone() as Byte[]).withHeader("Content-Type", contentType)
+
+  /**
+   * 200 with a file, sent from disk without being read into memory. The content type comes
+   * from the extension. Serves exactly the path it is given, so never build one from a
+   * request; `Instance.files` is the safe way to let a client choose.
+   *
+   * Throws NoSuchFileException if there is no such file.
+   */
+  static def file(path: String): Response throws IOException {
+    val target = Path::of(path)
+    if !JFiles::isRegularFile(target) { throw new NoSuchFileException(path) }
+    return ofFile(target)
+  }
+
+  /** A cookie for `Response.withCookie`. The defaults, and how to change them, are on `Cookie`. */
+  static def cookie(name: String, value: String): Cookie = Cookie::of(name, value)
 
   static def notFound(): Response = typed(404, "Not Found", "text/plain")
 
@@ -211,8 +432,11 @@ public:
   final class Instance conforms AutoCloseable {
     val server: HttpServer
     val pool: ExecutorService
-    val routes: List[Route] = new ArrayList[Route]()
+    // Requests are matched while routes are still being added: the server is already running.
+    val routes: List[Route] = new CopyOnWriteArrayList[Route]()
+    val folders: List[Folder] = new CopyOnWriteArrayList[Folder]()
     volatile var fallback: Handler?
+    volatile var bodyLimit: Long = 10L * 1024L * 1024L
 
     internal def this(server: HttpServer, pool: ExecutorService) {
       this.server = server
@@ -221,19 +445,70 @@ public:
     }
 
   public:
-    /** Routes one exact path. Returns this, so calls chain. */
-    def handle(path: String?, handler: Handler?): Instance {
-      if path == null || !path.startsWith("/") {
-        throw new IllegalArgumentException("Server: a route path must start with '/', got " + path)
+    /**
+     * Routes a path for every method. Returns this, so calls chain.
+     *
+     * A path segment written `:name` matches any one segment, which `request.param("name")`
+     * returns. When several routes match, the one with literal text furthest to the left wins
+     * (`/todos/new` over `/todos/:id`), whatever the order they were added in.
+     */
+    def handle(path: String?, handler: Handler?): Instance = add(null, path, handler)
+
+    /** Routes GET, and HEAD unless `route("HEAD", ...)` does. Paths are as for `handle`. */
+    def get(path: String?, handler: Handler?): Instance = add("GET", path, handler)
+
+    /** Routes POST. Paths are as for `handle`. */
+    def post(path: String?, handler: Handler?): Instance = add("POST", path, handler)
+
+    /** Routes PUT. Paths are as for `handle`. */
+    def put(path: String?, handler: Handler?): Instance = add("PUT", path, handler)
+
+    /** Routes DELETE. Paths are as for `handle`. */
+    def delete(path: String?, handler: Handler?): Instance = add("DELETE", path, handler)
+
+    /** Routes PATCH. Paths are as for `handle`. */
+    def patch(path: String?, handler: Handler?): Instance = add("PATCH", path, handler)
+
+    /** Routes any other method, such as `OPTIONS`. Paths are as for `handle`. */
+    def route(method: String, path: String?, handler: Handler?): Instance = add(method, path, handler)
+
+    /**
+     * Serves the files under a directory: `files("/assets", "public")` answers
+     * `GET /assets/app.css` with `public/app.css`. A directory answers with its `index.html`.
+     *
+     * Routes come first. Nothing outside the directory is served, not even through a
+     * symbolic link, and neither is a name starting with a dot, except `.well-known`.
+     */
+    def files(prefix: String?, directory: String): Instance {
+      if prefix == null || !prefix.startsWith("/") {
+        throw new IllegalArgumentException("Server: a route path must start with '/', got " + prefix)
       }
-      routes.add(new Route(path, checked(handler)))
+      val root = Path::of(directory)
+      if !JFiles::isDirectory(root) {
+        throw new IllegalArgumentException("Server: not a directory: " + directory)
+      }
+      folders.add(new Folder(Route::segments(if prefix.endsWith("/") { prefix } else { prefix + "/" }), root.toRealPath()))
       return this
     }
 
     /**
-     * Routes everything not matched by `handle`. This is the hook for doing the
+     * The largest request body accepted, in bytes; 10 MiB unless set. A larger one is
+     * answered with 413 and never reaches a handler.
+     */
+    def maxBodySize(bytes: Long): Instance {
+      // A body is one array, which bounds it whatever is asked for.
+      if bytes < 0L || bytes > 2147483639L {
+        throw new IllegalArgumentException("Server.maxBodySize: must be between 0 and 2147483639, got " + bytes)
+      }
+      this.bodyLimit = bytes
+      return this
+    }
+
+    /**
+     * Routes everything not matched otherwise. This is the hook for doing the
      * routing in Onion — `select` over `request.path()` with `re"…"` patterns — rather
-     * than registering paths one at a time.
+     * than registering paths one at a time. Without it, a path whose routes are all for
+     * other methods answers 405, and an unknown path 404.
      */
     def handleAll(handler: Handler?): Instance {
       this.fallback = checked(handler)
@@ -277,6 +552,14 @@ public:
     override def close(): void { stop() }
 
   private:
+    def add(method: String?, path: String?, handler: Handler?): Instance {
+      if path == null || !path.startsWith("/") {
+        throw new IllegalArgumentException("Server: a route path must start with '/', got " + path)
+      }
+      routes.add(new Route(method, path, checked(handler)))
+      return this
+    }
+
     static def checked(handler: Handler?): Handler {
       if handler == null { throw new IllegalArgumentException("Server: handler must not be null") }
       return handler
@@ -286,10 +569,8 @@ public:
       var response: Response? = null
       var fatal: Error? = null
       try {
-        val request = new Request(exchange, readBody(exchange))
-        val handler = route(request.path())
-        if handler != null { response = handler.handle(request) }
-        if response == null { response = Server::notFound() }
+        val body = readBody(exchange)
+        response = if body == null { Server::status(413, "Content Too Large") } else { answer(exchange, body) }
       } catch e: Throwable {
         // A handler that throws - including a VirtualMachineError such as
         // StackOverflowError or OutOfMemoryError - must not take the server down
@@ -333,39 +614,121 @@ public:
     /** The standard library is Onion source too, so its frames must not pass for the script's. */
     static def isLibraryFrame(f: StackTraceElement): Boolean = f.getClassName().startsWith("onion.")
 
-    def route(path: String): Handler? {
+    def answer(exchange: HttpExchange, body: Byte[]): Response {
+      val method = exchange.getRequestMethod()
+      val path = Route::segments(exchange.getRequestURI().getRawPath())
+      var best: Route? = null
+      val allowed = new TreeSet[String]()
       foreach route: Route in routes {
-        if route.path == path { return route.handler }
+        if !route.matches(path) { continue }
+        if !route.accepts(method) { allowed.add(route.method!!); continue }
+        if best == null || route.beats(best!!, method) { best = route }
       }
-      return fallback
+      if best != null { return run(best!!.handler, new Request(exchange, body, best!!.capture(path))) }
+      val file = staticFile(path)
+      if file != null {
+        if method == "GET" || method == "HEAD" { return served(exchange, file) }
+        allowed.add("GET")
+      }
+      val all = fallback
+      if all != null { return run(all, new Request(exchange, body, new LinkedHashMap[String, String]())) }
+      if allowed.isEmpty() { return Server::notFound() }
+      if allowed.contains("GET") { allowed.add("HEAD") }
+      return Server::status(405, "Method Not Allowed").withHeader("Allow", String::join(", ", allowed))
     }
 
-    static def readBody(exchange: HttpExchange): String throws IOException {
-      try (val in = exchange.getRequestBody()) {
-        return new String(in.readAllBytes(), StandardCharsets::UTF_8)
+    static def run(handler: Handler, request: Request): Response {
+      val response: Response? = handler.handle(request)
+      return response ?: Server::notFound()
+    }
+
+    /** The file or directory with an index that a path names; the longest prefix wins. */
+    def staticFile(path: List[String]): Path? {
+      var found: Path? = null
+      var depth = -1
+      foreach folder: Folder in folders {
+        if folder.prefix.size() <= depth { continue }
+        val file = folder.find(path)
+        if file != null {
+          found = file
+          depth = folder.prefix.size()
+        }
       }
+      return found
+    }
+
+    static def served(exchange: HttpExchange, file: Path): Response {
+      if !JFiles::isDirectory(file) { return Server::ofFile(file) }
+      val path = exchange.getRequestURI().getRawPath()
+      if path.endsWith("/") { return Server::ofFile(file.resolve("index.html")) }
+      // Without the slash, the page's relative links would point one level too high. The
+      // last segment alone is a relative link, so it cannot name another host.
+      val query = exchange.getRequestURI().getRawQuery()
+      val name = path.substring(path.lastIndexOf("/") + 1)
+      val target = "./" + name + "/" + (if query == null { "" } else { "?" + query })
+      return Server::status(301, "Moved Permanently").withHeader("Location", target)
+    }
+
+    /** The whole body, or null when it is over the limit. */
+    def readBody(exchange: HttpExchange): Byte[]? throws IOException {
+      val limit = bodyLimit
+      val declared: String? = exchange.getRequestHeaders().getFirst("Content-Length")
+      val in = exchange.getRequestBody()
+      if declared == null || declared!!.trim().toLong() <= limit {
+        val body = in.readNBytes(limit as Int)
+        if in.read() < 0 { return body }
+      }
+      // A client that is still sending reads the answer only afterwards, and closing on it
+      // would lose the answer. Throw away a reasonable amount first.
+      val scratch = new Byte[8192]
+      var left = 64L * 1024L * 1024L
+      while left > 0L {
+        val n = in.read(scratch)
+        if n < 0 { break }
+        left -= n
+      }
+      return null
     }
 
     static def send(exchange: HttpExchange, response: Response): void throws IOException {
-      val body = response.body().getBytes(StandardCharsets::UTF_8)
+      // Opened before the status goes out, so an unreadable file is not a broken 200.
+      val file = response.file
+      if file == null {
+        send(exchange, response, new ByteArrayInputStream(response.content), response.content.length as Long)
+      } else {
+        try (val in = JFiles::newInputStream(file)) { send(exchange, response, in, JFiles::size(file)) }
+      }
+    }
+
+    static def send(exchange: HttpExchange, response: Response, body: InputStream, length: Long): void throws IOException {
       val status = response.status()
       val headers = exchange.getResponseHeaders()
       foreach (name, value) in response.headers { headers.set(name, value) }
+      foreach cookie: Cookie in response.cookies { headers.add("Set-Cookie", cookie.header()) }
       // A 204 or 304 must not carry a body length at all; -1 is how this API says so.
       // A HEAD answer carries the headers a GET would, including its length, but no body;
       // passing the length to sendResponseHeaders makes the JDK log a warning per request.
+      // An empty body is -1 as well: 0 would mean "length unknown" and send it chunked.
       val empty = status == 204 || status == 304
       val head = "HEAD".equalsIgnoreCase(exchange.getRequestMethod())
-      if head && !empty && !response.headers.containsKey("Content-Length") {
-        headers.set("Content-Length", Integer::toString(body.length))
+      if head && !empty && response.header("Content-Length") == null {
+        headers.set("Content-Length", Long::toString(length))
       }
-      if head || empty {
+      if head || empty || length == 0L {
         exchange.sendResponseHeaders(status, -1L)
         exchange.close()
       } else {
-        exchange.sendResponseHeaders(status, body.length as Long)
+        exchange.sendResponseHeaders(status, length)
         try (val out = exchange.getResponseBody()) {
-          out.write(body)
+          // Never more than was announced, should the file be growing.
+          val buffer = new Byte[8192]
+          var left = length
+          while left > 0L {
+            val n = body.read(buffer, 0, Math::min(left, buffer.length as Long) as Int)
+            if n < 0 { break }
+            out.write(buffer, 0, n)
+            left -= n
+          }
         }
       }
     }
@@ -377,6 +740,48 @@ private:
   static def typed(code: Int, body: String?, mediaType: String): Response =
     Response::of(code, body).withHeader("Content-Type", mediaType + "; charset=utf-8")
 
+  internal static def ofFile(path: Path): Response =
+    Response::of(path).withHeader("Content-Type", contentType(path.getFileName().toString()))
+
+  /** By extension, from a fixed list: the JDK's own guess depends on the machine. */
+  static def contentType(fileName: String): String =
+    select fileName.substring(fileName.lastIndexOf(".") + 1).toLowerCase(java.util.Locale::ROOT) {
+      case "html", "htm": "text/html; charset=utf-8"
+      case "css": "text/css; charset=utf-8"
+      case "js", "mjs": "text/javascript; charset=utf-8"
+      case "json", "map": "application/json; charset=utf-8"
+      case "txt", "log": "text/plain; charset=utf-8"
+      case "md": "text/markdown; charset=utf-8"
+      case "csv": "text/csv; charset=utf-8"
+      case "xml": "application/xml; charset=utf-8"
+      case "svg": "image/svg+xml"
+      case "png": "image/png"
+      case "jpg", "jpeg": "image/jpeg"
+      case "gif": "image/gif"
+      case "webp": "image/webp"
+      case "avif": "image/avif"
+      case "ico": "image/x-icon"
+      case "woff": "font/woff"
+      case "woff2": "font/woff2"
+      case "ttf": "font/ttf"
+      case "otf": "font/otf"
+      case "mp3": "audio/mpeg"
+      case "ogg": "audio/ogg"
+      case "wav": "audio/wav"
+      case "mp4": "video/mp4"
+      case "webm": "video/webm"
+      case "pdf": "application/pdf"
+      case "zip": "application/zip"
+      case "gz": "application/gzip"
+      case "wasm": "application/wasm"
+      case "webmanifest": "application/manifest+json"
+      else: "application/octet-stream"
+    }
+
+  /** `%41` to `A`. Unlike a form or a query, a path or a cookie keeps its `+`. */
+  internal static def percentDecode(text: String): String =
+    URLDecoder::decode(text.replace("+", "%2B"), StandardCharsets::UTF_8)
+
   /** A thread that does not keep the JVM alive. */
   static def daemon(task: Runnable, name: String): Thread {
     val thread = new Thread(task, name)
@@ -385,12 +790,101 @@ private:
   }
 
   internal final class Route {
-    internal val path: String
+    internal val method: String? // null: every method
+    internal val pattern: List[String]
     internal val handler: Handler
 
-    internal def this(path: String, handler: Handler) {
-      this.path = path
+    internal def this(method: String?, path: String, handler: Handler) {
+      this.method = method
+      this.pattern = path.substring(1).split("/", -1).toList
       this.handler = handler
     }
+
+    /** A path split first and decoded second, so an encoded slash stays inside its segment. */
+    internal static def segments(rawPath: String): List[String] {
+      val out = new ArrayList[String]()
+      val path = if rawPath.startsWith("/") { rawPath.substring(1) } else { rawPath }
+      foreach segment: String in path.split("/", -1) { out.add(Server::percentDecode(segment)) }
+      return out
+    }
+
+    static def isName(segment: String): Boolean = segment.length() > 1 && segment.startsWith(":")
+
+    internal def matches(path: List[String]): Boolean {
+      if path.size() != pattern.size() { return false }
+      for var i = 0; i < pattern.size(); i++ {
+        if (if isName(pattern[i]) { path[i].isEmpty() } else { pattern[i] != path[i] }) { return false }
+      }
+      return true
+    }
+
+    internal def accepts(verb: String): Boolean = method == null || method == verb || (method == "GET" && verb == "HEAD")
+
+    /** Whether this is the better of two matching routes; on a tie the earlier one stays. */
+    internal def beats(other: Route, verb: String): Boolean {
+      for var i = 0; i < pattern.size(); i++ {
+        val mine = isName(pattern[i])
+        if mine != isName(other.pattern[i]) { return !mine }
+      }
+      return rank(verb) > other.rank(verb)
+    }
+
+    /** The verb itself, then GET standing in for HEAD, then a route for every method. */
+    def rank(verb: String): Int = if method == null { 0 } else if method == verb { 2 } else { 1 }
+
+    internal def capture(path: List[String]): Map[String, String] {
+      val out = new LinkedHashMap[String, String]()
+      for var i = 0; i < pattern.size(); i++ {
+        if isName(pattern[i]) { out.put(pattern[i].substring(1), path[i]) }
+      }
+      return out
+    }
+  }
+
+  /** A directory served as it is. */
+  internal final class Folder {
+    internal val prefix: List[String]
+    internal val root: Path
+
+    internal def this(prefixWithSlash: List[String], root: Path) {
+      // The empty segment after the last slash is not part of the prefix.
+      this.prefix = new ArrayList[String](prefixWithSlash.subList(0, prefixWithSlash.size() - 1))
+      this.root = root
+    }
+
+    /** The file a path names, or the directory if it has an index; null when neither may be served. */
+    internal def find(path: List[String]): Path? {
+      // "/assets" itself names the directory, as "/assets/" does.
+      if path.size() < prefix.size() || path.subList(0, prefix.size()) != prefix { return null }
+      var file = root
+      for var i = prefix.size(); i < path.size(); i++ {
+        val name = path[i]
+        if name.isEmpty() && i == path.size() - 1 {
+          if !JFiles::isDirectory(file) { return null } // "/a.txt/"
+          break
+        }
+        if !isServable(name) { return null }
+        try {
+          file = file.resolve(name)
+        } catch e: InvalidPathException {
+          return null
+        }
+      }
+      val index = file.resolve("index.html")
+      if JFiles::isDirectory(file) { return if isInside(index) { file } else { null } }
+      return if isInside(file) { file } else { null }
+    }
+
+    /** No parent directory, no hidden file, and nothing the file system would split further. */
+    static def isServable(name: String): Boolean {
+      if name.isEmpty() || (name.startsWith(".") && name != ".well-known") { return false }
+      foreach c in name.toCharArray() {
+        if c == '/' || c == '\\' || c == ':' || c < ' ' { return false }
+      }
+      return true
+    }
+
+    /** A regular file which, with every symbolic link followed, is still under the root. */
+    def isInside(file: Path): Boolean = JFiles::isRegularFile(file) && file.toRealPath().startsWith(root)
   }
 }

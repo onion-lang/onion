@@ -2442,9 +2442,11 @@ Http::request(method, url): Http.Request   // メソッドは書いたとおり�
   .header(name, value)                     // ヘッダーを追加（同じ名前を二度書けば二つ送る）
   .headers(pairs)                          // ["Name1", "Value1", ...] を追加
   .body(text)                              // UTF-8 のボディ。指定しなければボディなし
+  .bodyBytes(bytes)                        // テキストではないボディ
   .timeoutSeconds(n) / .timeoutMillis(n)   // リクエスト単位のタイムアウト（既定: なし）
   .send(): Result[Http.Response, Http.HttpFailure]
   .sendOrThrow(): Http.Response            // 応答がなければ例外
+  .download(path): Long                    // ボディをファイルに書き、サイズを返す
 
 Http.HttpFailure                           // 値であり、投げられることはない
   .kind(): String                          // "timeout" | "connect" | "io"
@@ -2467,8 +2469,24 @@ Http.HttpFailure                           // 値であり、投げられるこ�
   - null のヘッダー名・値
   - JDK クライアントが自分で管理するヘッダー（`Host`・`Content-Length` など）
   - 正でないタイムアウト
-- 効果: 組み立ては pure で、`send()`/`sendOrThrow()` だけが `net`。`--plan` はビルダーの
+- 効果: 組み立ては pure。`send()`/`sendOrThrow()` は `net`、`download` は `net` と `write`。`--plan` はビルダーの
   ステップをたどってリテラル URL まで戻り、そのホストを示す（`net api.example.com`）。
+
+### バイナリのボディとダウンロード
+
+```
+Http::getBytes(url): byte[]
+Http::download(url, path): Long          // ディスクへ順に書き、サイズ（バイト）を返す
+response.bytes(): byte[]                 // どの Http.Response にもある
+```
+
+- `getBytes` と `download` は、2xx 以外のステータスで `IOException` を投げる。エラーページが
+  ファイルとして保存されることはない。
+- `download` は、ボディ全体をメモリに持たない。ファイルは全部届いてから現れるので、途中で接続が
+  切れても元のファイルはそのまま残る。
+- ヘッダーが必要なダウンロードにはビルダーを使う:
+  `Http::request("GET", url).header("Authorization", "Bearer t").download("report.pdf")`。
+- `response.body()` はサーバが示した文字コードでデコードする。示されなければ UTF-8 を使う。
 
 ### その他のメソッド
 
@@ -2511,6 +2529,8 @@ h.url()                                 // 元の URL 文字列
 h.get()                                 // GET、レスポンスボディを String として
 h.get(["Authorization", "Bearer t"])    // ヘッダー付き GET（名前と値を交互に並べる）
 h.getJson()                             // GET、ボディを JSON としてパース（Json::parse を参照）
+h.bytes()                               // GET、ボディを byte[] として。2xx 以外は例外
+h.download("users.zip")                 // GET してファイルへ順に書く。2xx 以外は例外
 
 h.post("body text")                     // POST、レスポンスボディを String として
 h.postJson("{\"name\": \"Bob\"}")       // Content-Type: application/json を付けて POST
@@ -2697,7 +2717,7 @@ HTTP サーバ。JDK 同梱の実装を使うので依存は増えません。
 
 ```onion
 val server = Server::start("localhost", 8080)
-server.handle("/hello", (req) -> Server::text("hi " + req.method()))
+server.get("/hello/:name") { req -> Server::text("hi " + req.param("name")) }
 server.await()
 ```
 
@@ -2707,8 +2727,31 @@ server.await()
 
 ### ルーティング
 
-`handle(path, handler)` は完全一致、`handleAll(handler)` はそれ以外すべてを受けます。Onion 側で
-ルーティングを書くならこちらです。
+ルートはメソッドとパスの組です。`:name` と書いた区切りは任意の 1 区切りに一致し、
+`req.param("name")` がデコード済みの値を返します。
+
+```onion
+server
+  .get("/todos/:id") { req -> Server::text("todo " + req.param("id")) }
+  .post("/todos") { req -> Server::text(req.body()).withStatus(201) }
+  .delete("/todos/:id") { req -> Server::status(204, "") }
+```
+
+| メソッド | 受けるもの |
+|---|---|
+| `get`、`post`、`put`、`delete`、`patch` | その HTTP メソッド。`get` は HEAD にも答えます |
+| `route(method, path, handler)` | `"OPTIONS"` など、その他のメソッド |
+| `handle(path, handler)` | すべてのメソッド |
+| `files(prefix, directory)` | ディレクトリ以下のファイル（後述） |
+| `handleAll(handler)` | ほかのどれにも一致しなかったもの |
+
+- **より具体的なルートが優先されます。** 追加した順番に関係なく、`/todos/:id` より `/todos/new` が
+  選ばれます。
+- **`handleAll` がない場合**、パスはあるがメソッドが違うリクエストは `Allow` ヘッダー付きの 405、
+  知らないパスは 404 になります。
+- **ハンドラが例外を投げた場合**は 500 を返します。サーバは動き続けます。
+
+パスにパターンが必要なら、`handleAll` の中で `select` を使ってルーティングできます。
 
 ```onion
 server.handleAll((req) -> select req.path() {
@@ -2718,26 +2761,68 @@ server.handleAll((req) -> select req.path() {
 })
 ```
 
-ハンドラが例外を投げた場合は 500 を返します。サーバが落ちたり、クライアントが応答のないソケットで
-待ち続けたりすることはありません。
+### 静的ファイル
+
+```onion
+server.files("/assets", "public")      // GET /assets/app.css は public/app.css
+```
+
+- Content-Type は拡張子で決まります。
+- ディレクトリには、その中の `index.html` を返します。
+- ファイルはディスクから順に送るので、大きなファイルでもメモリを使い切りません。
+- ディレクトリの外は配信しません。`..` でも、シンボリックリンクでも外には出られません。
+- `.env` のようにドットで始まる名前は 404 です。例外は `.well-known` です。
 
 ### Request
 
-`method()`、`path()`（クエリ文字列を含まない）、`query()`（生のクエリ文字列。無ければ `""`）、
-`body()`（ハンドラ実行前に全部読み込み済み）、`header(name)`、`headers()`、`params()`。
-最後の 2 つは記述順を保った `Map` を返します。
+| メソッド | 返すもの |
+|---|---|
+| `method()`、`path()` | パスはクエリ文字列を含みません |
+| `param(name)` | `:name` に一致した値。ルートにその名前がなければエラーです |
+| `params()`、`query()` | クエリパラメータの `Map`。生のクエリ文字列（なければ `""`） |
+| `body()`、`bytes()` | UTF-8 テキストとしての本文。送られたままの本文 |
+| `header(name)`、`headers()` | ヘッダー 1 つ（なければ null）。全ヘッダーの `Map` |
+| `cookie(name)`、`cookies()` | Cookie 1 つ（なければ null）。全 Cookie の `Map` |
+
+本文は、ハンドラを実行する前に全部読み込みます。10 MiB を超える本文には 413 を返し、ハンドラには
+渡しません。上限は `server.maxBodySize(bytes)` で変えられます。
 
 ### Response
 
-`Server::text`・`Server::json`・`Server::html` は対応する Content-Type 付きの 200、
-`Server::notFound()` は 404、`Server::status(code, body)` はそれ以外です。レスポンスは不変なので、
-`withStatus` と `withHeader` は新しい値を返します。
+| 関数 | レスポンス |
+|---|---|
+| `Server::text`、`Server::json`、`Server::html` | その種類のテキストを持つ 200 |
+| `Server::bytes(content, contentType)` | バイト列を持つ 200 |
+| `Server::file(path)` | ディスクから送るファイル 1 つの 200 |
+| `Server::notFound()` | 404 |
+| `Server::status(code, body)` | それ以外 |
+
+`Server::file` は渡されたパスをそのまま配信します。クライアントにファイルを選ばせるときは `files` を
+使ってください。
+
+レスポンスは不変なので、`withStatus`・`withHeader`・`withCookie` は新しい値を返します。
 
 ```onion
 val r = Server::json("{\"a\":1}").withStatus(201).withHeader("X-Test", "yes")
 ```
 
-レスポンスの構築はソケットに一切触れません。ハンドラを単体でテストできるのはこのためです。
+レスポンスの構築はソケットに触れないので、ハンドラを単体でテストできます。結果は `status()`・
+`body()`・`bytes()`・`header(name)` で読めます。
+
+### Cookie
+
+```onion
+val signedIn = Server::text("hi").withCookie("sid", token)
+val forAnHour = Server::text("hi").withCookie(Server::cookie("sid", token).maxAgeSeconds(3600).secure(true))
+val signedOut = Server::text("bye").withoutCookie("sid")
+```
+
+- 既定の Cookie は、ブラウザを閉じるまで残り、すべてのパスに送られ、`HttpOnly` と `SameSite=Lax` が
+  付きます。
+- `Server::cookie` は `Server.Cookie` を返します。`maxAgeSeconds`・`path`・`domain`・`secure`・
+  `httpOnly`・`sameSite` で変更できます。
+- 値はどんなテキストでもかまいません。Cookie に書けない文字はパーセントエンコードされ、`req.cookie` が
+  元に戻します。
 
 ---
 

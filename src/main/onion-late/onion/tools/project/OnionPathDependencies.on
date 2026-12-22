@@ -1,0 +1,231 @@
+module onion.tools.project
+
+import {
+  java.io.IOException
+  java.io.PrintStream
+  java.nio.charset.StandardCharsets
+  java.nio.file.Files
+  java.nio.file.InvalidPathException
+  java.nio.file.Path
+  java.util.ArrayList
+  java.util.HashMap
+  java.util.HashSet
+  java.util.LinkedHashMap
+  java.util.LinkedHashSet
+  java.util.Set
+}
+
+/** A project and the ones it depends on by path, all built. `libraries` is nearest first. */
+record BuiltLibraries(libraries: List[ProjectBuild], direct: List[ProjectBuild])
+
+/**
+ * `greeter = { path = "../greeter" }` in `[dependencies]`: another Onion project, used from its
+ * directory.
+ *
+ *   - Each one is built as its own `onion build` would build it, dependencies first.
+ *   - Their classes join the classpath ahead of the jars, nearest project first.
+ *   - Their Maven dependencies and repositories join the root project's, so one resolution
+ *     and one `onion.lock` cover the whole program.
+ */
+final class OnionPathDependencies {
+public:
+  def this {}
+
+  /** Every project reachable by path from `manifest`, nearest first, without the root itself. */
+  def collect(root: Path, manifest: ProjectManifest): List[LocatedProject] {
+    val found = new LinkedHashMap[Path, LocatedProject]()
+    val names = new HashMap[String, Path]()
+    names.put(manifest.name(), root)
+    checkCycles(root, manifest, new ArrayList[Path](), new ArrayList[String](), new HashSet[Path]())
+    var level: List[LocatedProject] = locateAll(root, manifest)
+    while !level.isEmpty() {
+      val next = new ArrayList[LocatedProject]()
+      foreach project in level {
+        val directory = project.paths().root()
+        if found.containsKey(directory) { continue }
+        val name = project.manifest().name()
+        val other: Path? = names.get(name)
+        if other != null {
+          throw ProjectGlue::failure("Two projects are named " + name + ": " + other + " and " + directory)
+        }
+        names.put(name, directory)
+        found.put(directory, project)
+        next.addAll(locateAll(directory, project.manifest()))
+      }
+      level = next
+    }
+    return new ArrayList[LocatedProject](found.values())
+  }
+
+  /** `manifest` with the Maven dependencies and repositories of `projects` added to its own. */
+  def withMaven(manifest: ProjectManifest, projects: List[LocatedProject]): ProjectManifest {
+    if projects.isEmpty() { return manifest }
+    val dependencies = new LinkedHashSet[Dependency](manifest.dependencies())
+    val repositories = new LinkedHashSet[String](manifest.repositories())
+    foreach project in projects {
+      dependencies.addAll(project.manifest().dependencies())
+      repositories.addAll(project.manifest().repositories())
+    }
+    return new ProjectManifest(manifest.name(), manifest.version(), manifest.path(), manifest.bytes(),
+      new ArrayList[Dependency](dependencies), new ArrayList[String](repositories), manifest.projects())
+  }
+
+  /** Builds each of `projects`; `done` keeps one shared by two others from being built twice. */
+  def build(host: ProjectBuilder, root: Path, manifest: ProjectManifest, projects: List[LocatedProject], err: PrintStream,
+            done: HashMap[Path, ProjectBuild]): BuiltLibraries {
+    val built = new ArrayList[ProjectBuild]()
+    foreach project in projects {
+      val directory = project.paths().root()
+      var result: ProjectBuild? = done.get(directory)
+      if result == null {
+        try {
+          result = new OnionProjectBuilder().build(host, project.paths(), project.manifest(),
+            ProjectLayout::discover(project.paths()), err, done)
+        } catch failure: ProjectFailure {
+          throw ProjectGlue::failure("Could not build dependency " + project.manifest().name() + ": " +
+            failure.error().message(), failure)
+        }
+        done.put(directory, result!!)
+      }
+      built.add(result!!)
+    }
+    val direct = new ArrayList[ProjectBuild]()
+    foreach project in locateAll(root, manifest) {
+      foreach each in built { if each.paths().root() == project.paths().root() && !direct.contains(each) { direct.add(each) } }
+    }
+    return new BuiltLibraries(built, direct)
+  }
+
+  /**
+   * One class name in two projects means one of them runs the other's class. The exception is a
+   * library's own program, which nothing calls: `onion new` gives every project a `src/main.on`.
+   */
+  def rejectSharedClasses(name: String, classes: Set[String], directory: Path, libraries: List[ProjectBuild]): void {
+    val owners = new HashMap[String, String]()
+    foreach each in classes { owners.put(outermost(each), name) }
+    val groups = new ArrayList[Set[String]]()
+    val directories = new ArrayList[Path]()
+    groups.add(outermostOf(classes))
+    directories.add(directory)
+    foreach library in libraries {
+      groups.add(outermostOf(library.state().classes()))
+      directories.add(library.paths().classes())
+    }
+    for var i: Int = 0; i < libraries.size(); i++ {
+      val library = libraries[i]
+      val programs = new HashSet[String]()
+      foreach entry in library.state().entryPoints() { programs.add(entry.className()) }
+      foreach shared in new java.util.TreeSet[String](groups[i + 1]) {
+        val owner: String? = owners.get(shared)
+        if owner == null {
+          owners.put(shared, library.manifest().name())
+          continue
+        }
+        var used = !programs.contains(shared)
+        for var j: Int = 0; j < groups.size() && !used; j++ {
+          if j == i + 1 || !groups[j].contains(shared) { used = mentions(directories[j], shared) }
+        }
+        if used { throw sharedClass(shared, owner!!, library.manifest().name()) }
+      }
+    }
+  }
+
+  /** The same clash, seen when a source of this project hides a library's file of the same name. */
+  def rejectHiddenFiles(name: String, own: List[String], direct: List[ProjectBuild]): void {
+    foreach library in direct {
+      foreach each in functionClasses(library) {
+        if own.contains(each) { throw sharedClass(each, name, library.manifest().name()) }
+      }
+    }
+  }
+
+  /** The classes whose top-level functions a dependent may call by name: not a program's own file. */
+  def functionClasses(library: ProjectBuild): List[String] {
+    val names = new ArrayList[String](library.state().topLevelClasses())
+    foreach entry in library.state().entryPoints() { names.remove(entry.className()) }
+    return names
+  }
+
+private:
+  static def sharedClass(className: String, one: String, other: String): ProjectFailure =
+    ProjectGlue::failure("Class " + className + " is in both " + one + " and " + other +
+      (if className.endsWith("Main") { " (a file's top-level code compiles to <file name>Main)" } else { "" }) +
+      ". Rename it, or start one of the files with `module <name>`")
+
+  static def outermost(className: String): String {
+    val dollar = className.indexOf('$')
+    return if dollar <= 0 { className } else { className.substring(0, dollar) }
+  }
+
+  static def outermostOf(classes: java.util.Collection[String]): Set[String] {
+    val names = new HashSet[String]()
+    foreach each in classes { names.add(outermost(each)) }
+    return names
+  }
+
+  // A class file spells every class it uses in its constant pool. Finding the text for another
+  // reason only makes this refuse a program that would have run.
+  static def mentions(directory: Path, className: String): Boolean {
+    val needle = className.replace('.', '/')
+    try (val walk = Files::walk(directory)) {
+      val each = walk.iterator()
+      while each.hasNext() {
+        val file: Path = each.next()
+        val relative = directory.relativize(file).toString().replace('\\', '/')
+        if !relative.endsWith(".class") || relative == needle + ".class" || relative.startsWith(needle + "$") { continue }
+        if new String(Files::readAllBytes(file), StandardCharsets::ISO_8859_1).contains(needle) { return true }
+      }
+    } catch error: IOException {
+      throw ProjectGlue::failure("Could not read " + directory + ": " + error.getMessage(), error)
+    }
+    return false
+  }
+
+  def locateAll(root: Path, manifest: ProjectManifest): List[LocatedProject] {
+    val out = new ArrayList[LocatedProject]()
+    foreach dependency in manifest.projects() { out.add(locate(root, dependency)) }
+    return out
+  }
+
+  def locate(root: Path, dependency: PathDependency): LocatedProject {
+    val label = "dependency " + dependency.name() + " (path \"" + dependency.path() + "\")"
+    var directory: Path? = null
+    try {
+      directory = root.resolve(dependency.path()).toRealPath()
+    } catch error: IOException {
+      throw ProjectGlue::failure(label + ": no such directory: " + root.resolve(dependency.path()).normalize(), error)
+    } catch error: InvalidPathException {
+      throw ProjectGlue::failure(label + ": " + error.getMessage(), error)
+    }
+    val paths = ProjectPaths::at(directory!!)
+    if !Files::isRegularFile(paths.manifest()) { throw ProjectGlue::failure(label + ": no onion.toml in " + directory) }
+    var manifest: ProjectManifest? = null
+    try {
+      manifest = ProjectManifest::load(paths.manifest())
+    } catch failure: ProjectFailure {
+      throw ProjectGlue::failure(label + ": " + failure.error().message(), failure)
+    }
+    if manifest!!.name() != dependency.name() {
+      throw ProjectGlue::failure(label + ": the project there is named " + manifest!!.name())
+    }
+    return new LocatedProject(paths, manifest!!)
+  }
+
+  def checkCycles(root: Path, manifest: ProjectManifest, trail: List[Path], names: List[String], finished: Set[Path]): void {
+    if finished.contains(root) { return }
+    val at = trail.indexOf(root)
+    if at >= 0 {
+      val cycle = new ArrayList[String](names.subList(at, names.size()))
+      cycle.add(manifest.name())
+      throw ProjectGlue::failure("Projects depend on each other: " + String::join(" -> ", cycle))
+    }
+    trail.add(root)
+    names.add(manifest.name())
+    foreach project in locateAll(root, manifest) {
+      checkCycles(project.paths().root(), project.manifest(), trail, names, finished)
+    }
+    trail.remove(trail.size() - 1)
+    names.remove(names.size() - 1)
+    finished.add(root)
+  }
+}

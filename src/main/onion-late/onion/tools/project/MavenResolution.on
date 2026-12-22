@@ -111,8 +111,11 @@ final class MavenResolution {
 
   def descriptor(dependencies: List[Dependency], pins: HashMap[ModuleId, String]): DefaultModuleDescriptor {
     val root = DefaultModuleDescriptor::newDefaultInstance(ModuleRevisionId::newInstance("onion", "project", "working"))
+    val added = new java.util.HashSet[ModuleId]()
     foreach dep in dependencies {
       val key = ModuleId::newInstance(dep.group(), dep.artifact())
+      // Two projects of one program may ask for different versions; `versions` has pinned one.
+      if !added.add(key) { continue }
       val id = ModuleRevisionId::newInstance(dep.group(), dep.artifact(), pins.getOrDefault(key, dep.version()))
       val edge = new DefaultDependencyDescriptor(root, id, false, false, true)
       edge.addDependencyConfiguration("default", "default")

@@ -1,0 +1,179 @@
+import {
+  java.io.PrintStream
+  java.nio.file.Files
+  java.nio.file.Path
+  onion.tools.lsp.LspProjectClasspath
+  onion.tools.project.*
+  regression.Invocation
+  regression.RepositorySuite
+}
+
+class PathDependencySpec extends RepositorySuite {
+  /** A project in `<scratch>/<name>`, with `extra` after its [package] table. */
+  def project(name: String, extra: String = ""): Path {
+    val root = scratch().resolve(name)
+    write(root, "onion.toml", "[package]\nname = \"" + name + "\"\nversion = \"1.0.0\"\n" + extra)
+    return root
+  }
+
+  def on(names: List[String]): String {
+    val text = new StringBuilder("[dependencies]\n")
+    foreach name in names { text.append(name + " = { path = \"../" + name + "\" }\n") }
+    return text.toString()
+  }
+
+  def printed(root: Path, args: List[String]): Invocation {
+    val previous = System::out
+    return capture { out, err ->
+      System::setOut(out)
+      try { onion.tools.OnionCli::run(args.toArray(new String[0]), root, out, err) } finally { System::setOut(previous) }
+    }
+  }
+
+  def greeterProject(): Path {
+    val root = project("greeter")
+    write(root, "src/greet.on", "class Greeter {\npublic:\n  static def greet(name: String): String = \"Hello, \" + name\n}\ndef shout(s: String): String = s.toUpperCase()\n")
+    return root
+  }
+
+  def failing(root: Path): String {
+    val result = printed(root, ["build"])
+    assertEquals(result.exitCode(), 1)
+    return result.stderr()
+  }
+
+public:
+  def this {
+    test("a project calls the classes and top-level functions of one it names by path") {
+      greeterProject()
+      val app = project("app", on(["greeter"]))
+      write(app, "src/main.on", "println(shout(Greeter::greet(\"app\")))\n")
+      write(app, "tests/greet_test.on", "Assert::equals(\"HI\", shout(\"hi\"))\n")
+      assertEquals(printed(app, ["run"]), new Invocation(0, "HELLO, APP\n", ""))
+      val tests = printed(app, ["test"])
+      assert(tests.exitCode() == 0, tests.stdout() + tests.stderr())
+      assert(!Files::exists(app.resolve("onion.lock")))
+    }
+
+    test("a change in the dependency rebuilds both, and nothing else does") {
+      val greeter = greeterProject()
+      val app = project("app", on(["greeter"]))
+      write(app, "src/main.on", "println(shout(\"a\"))\n")
+      assertEquals(printed(app, ["run"]).stdout(), "A\n")
+      assertEquals(printed(app, ["build"]).stdout(), "Built app (cached)\n")
+      write(greeter, "src/greet.on", "def shout(s: String): String = s + \"!\"\n")
+      assertEquals(printed(app, ["run"]).stdout(), "a!\n")
+      assertEquals(printed(greeter, ["build"]).stdout(), "Built greeter (cached)\n")
+    }
+
+    test("both projects may have their own src/main.on program") {
+      val greeter = greeterProject()
+      write(greeter, "src/main.on", "def main(): void { println(shout(\"demo\")) }\n")
+      val app = project("app", on(["greeter"]))
+      write(app, "src/main.on", "def main(): void { println(shout(\"app\")) }\n")
+      assertEquals(printed(app, ["run"]), new Invocation(0, "APP\n", ""))
+      assertEquals(printed(greeter, ["run"]), new Invocation(0, "DEMO\n", ""))
+    }
+
+    test("a class in both projects is an error that names it") {
+      val greeter = greeterProject()
+      val app = project("app", on(["greeter"]))
+      write(app, "src/main.on", "class Greeter {}\nprintln(1)\n")
+      val error = failing(app)
+      assert(error.contains("Class Greeter is in both app and greeter"), error)
+      // A program's file whose function the library itself uses cannot be hidden either.
+      write(greeter, "src/main.on", "def main(): void {}\ndef twice(s: String): String = s + s\n")
+      write(greeter, "src/greet.on", "def shout(s: String): String = twice(s)\n")
+      write(app, "src/main.on", "println(shout(\"a\"))\n")
+      val hidden = failing(app)
+      assert(hidden.contains("Class mainMain is in both app and greeter"), hidden)
+      // Nor a library file that is no program.
+      write(greeter, "src/main.on", "def twice(s: String): String = s + s\n")
+      write(app, "src/main.on", "println(twice(\"a\"))\n")
+      val clash = failing(app)
+      assert(clash.contains("Class mainMain is in both app and greeter"), clash)
+    }
+
+    test("a shared dependency two levels down is built once and reached by both") {
+      val base = project("base")
+      write(base, "src/base.on", "class Base {\npublic:\n  static def name(): String = \"base\"\n}\n")
+      foreach side in ["left", "right"] {
+        write(project(side, on(["base"])), "src/" + side + ".on", "def " + side + "(): String = \"" + side + " of \" + Base::name()\n")
+      }
+      val app = project("app", on(["left", "right"]))
+      write(app, "src/main.on", "println(left() + \", \" + right())\n")
+      assertEquals(printed(app, ["run"]), new Invocation(0, "left of base, right of base\n", ""))
+      val located = new OnionPathDependencies().collect(app, ProjectManifest::load(app.resolve("onion.toml")))
+      assertEquals(located.map { each -> each.manifest().name() }, ["left", "right", "base"])
+    }
+
+    test("the dependency's Maven libraries come along, in one lock and in the packaged jar") {
+      val greeterDependency = greeter
+      val lib = project("lib", stanzas(publish(), greeterDependency))
+      write(lib, "src/lib.on", "import { com.example.oniontest.* }\ndef hello(): String = Greeter::greet()\n")
+      val app = project("app", on(["lib"]))
+      write(app, "src/main.on", "println(hello())\n")
+      assertEquals(printed(app, ["run"]).stdout(), greeting + "\n")
+      assert(Files::readString(app.resolve("onion.lock")).contains(group + ":core:1.0.0"))
+      assertEquals(printed(app, ["run"]), new Invocation(0, greeting + "\n", ""))
+      assertEquals(printed(app, ["package"]).exitCode(), 0)
+      try (val jar = new java.util.jar.JarFile(app.resolve("target/app-1.0.0.jar").toFile())) {
+        foreach name in ["mainMain.class", "libMain.class", prefix + "/Core.class"] { assert(jar.getJarEntry(name) != null, name) }
+      }
+    }
+
+    test("the newer of two requested Maven versions is used") {
+      val repo = managed()
+      val old = project("old", stanzas(repo, lib))
+      write(old, "src/old.on", "import { com.example.oniontest.* }\ndef found(): String = Lib::version()\n")
+      val app = project("app", "[dependencies]\nold = { path = \"../old\" }\n\"" + group + ":lib\" = \"" + newer.version() + "\"\n")
+      write(app, "src/main.on", "println(found())\n")
+      assertEquals(printed(app, ["run"]).stdout(), newer.version() + "\n")
+    }
+
+    test("the editor sees the dependency's classes") {
+      greeterProject()
+      val app = project("app", on(["greeter"]))
+      val main = write(app, "src/main.on", "println(1)\n")
+      LspProjectClasspath::invalidate()
+      val classpath = LspProjectClasspath::forDocument(main)
+      assertEquals(classpath, [app.resolve("target/classes").toString(), scratch().resolve("greeter/target/classes").toString()])
+    }
+
+    test("a failure inside the dependency names it") {
+      val greeter = greeterProject()
+      write(greeter, "src/greet.on", "val x: Int = \"no\"\n")
+      val app = project("app", on(["greeter"]))
+      write(app, "src/main.on", "println(1)\n")
+      val error = failing(app)
+      assert(error.contains("error: Could not build dependency greeter: Project compilation failed"), error)
+    }
+
+    test("a path that leads nowhere, to another name, or back again is explained") {
+      val app = project("app", on(["greeter"]))
+      write(app, "src/main.on", "println(1)\n")
+      assert(failing(app).contains("dependency greeter (path \"../greeter\"): no such directory"))
+      Files::createDirectory(scratch().resolve("greeter"))
+      assert(failing(app).contains("no onion.toml in "))
+      write(scratch().resolve("greeter"), "onion.toml", "[package]\nname = \"other\"\nversion = \"1.0.0\"\n")
+      assert(failing(app).contains("the project there is named other"))
+      write(project("greeter", on(["app"])), "src/a.on", "class A {}\n")
+      assert(failing(app).contains("Projects depend on each other: app -> greeter -> app"))
+    }
+
+    test("the manifest entry is checked, with a position") {
+      foreach (entry, message) in ["greeter = { path = \"\" }": "onion.toml:5:1: dependencies.greeter must be { path = \"...\" }",
+          "greeter = { git = \"x\" }": "Unknown key in dependencies.greeter: git (expected path)",
+          "\"a b\" = { path = \"x\" }": "onion.toml:5:1: Invalid dependency name: a b",
+          "\"a:b\" = { path = \"x\" }": "onion.toml:5:1: dependencies.\"a:b\" must be a version string",
+          "greeter = \"1.0\"": "or name = { path = \"...\" })"] {
+        val reason = error("[package]\nname = \"app\"\nversion = \"1.0.0\"\n[dependencies]\n" + entry + "\n")
+        assert(reason.contains(message), reason)
+      }
+      assertEquals(load("[package]\nname = \"app\"\nversion = \"1.0.0\"\n[dependencies.greeter]\npath = \"../g\"\n").projects(),
+        [new PathDependency("greeter", "../g")])
+    }
+  }
+}
+
+new PathDependencySpec().run()

@@ -8,6 +8,7 @@ import {
   java.nio.file.Path
   java.util.ArrayList
   java.util.Collections
+  java.util.HashMap
   java.util.LinkedHashSet
   java.util.TreeSet
   onion.compiler.CompiledClass
@@ -30,23 +31,47 @@ public:
   def this {}
 
   def build(host: ProjectBuilder, paths: ProjectPaths, manifest: ProjectManifest, layout: ProjectLayout,
-            err: PrintStream): ProjectBuild {
+            err: PrintStream, done: HashMap[Path, ProjectBuild]): ProjectBuild {
     val sources = layout.productionSources()
     if sources.isEmpty() { throw ProjectGlue::failure("Project has no production sources") }
     validatePaths(paths)
     val contents = readSources(sources)
+    val local = new OnionPathDependencies()
+    val projects = local.collect(paths.root(), manifest)
+    val libraries = local.build(host, paths.root(), manifest, projects, err, done)
     // Resolution happens before the fingerprint because its result is part of it.
-    val resolved = resolveDependencies(host, paths, manifest, err)
+    val resolved = withLibraries(resolveDependencies(host, paths, local.withMaven(manifest, projects), err), libraries)
     val relatives = new ArrayList[String]()
     foreach source in sources { relatives.add(source.relative()) }
     val fingerprint = new OnionProjectFiles().fingerprint(manifest.bytes(), relatives, contents, host.compilerIdentity(),
       host.javaFeature(), resolved.coordinates())
-    val cached = cachedBuild(paths, manifest, layout, fingerprint, resolved)
+    val cached = cachedBuild(paths, manifest, layout, fingerprint, resolved, libraries)
     if cached != null { return cached!! }
-    return compile(host, paths, manifest, layout, sources, contents, fingerprint, resolved, err)
+    return compile(host, paths, manifest, layout, sources, contents, fingerprint, resolved, libraries, err)
   }
 
 private:
+  // The classes of the path dependencies go before the jars, and their fingerprints in with the
+  // coordinates, so a change in one of them rebuilds this project too.
+  static def withLibraries(resolved: ResolvedDependencies, libraries: BuiltLibraries): ResolvedDependencies {
+    if libraries.libraries().isEmpty() { return resolved }
+    val coordinates = new ArrayList[String]()
+    val classpath = new ArrayList[Path]()
+    foreach library in libraries.libraries() {
+      coordinates.add("path:" + library.manifest().name() + ":" + library.state().fingerprint())
+      classpath.add(library.paths().classes())
+    }
+    coordinates.addAll(resolved.coordinates())
+    classpath.addAll(resolved.classpath())
+    return new ResolvedDependencies(coordinates, classpath)
+  }
+
+  static def functionClasses(libraries: BuiltLibraries): java.util.List[String] {
+    val names = new ArrayList[String]()
+    foreach library in libraries.direct() { names.addAll(new OnionPathDependencies().functionClasses(library)) }
+    return names
+  }
+
   // A usable lock is honoured by resolving the manifest's own dependencies with every locked
   // version forced; the artifacts are then checked against the recorded hashes. A lock whose
   // classpath this machine has already verified is taken as it stands. With no usable lock the
@@ -106,7 +131,7 @@ private:
   }
 
   def cachedBuild(paths: ProjectPaths, manifest: ProjectManifest, layout: ProjectLayout, fingerprint: String,
-                  resolved: ResolvedDependencies): ProjectBuild? {
+                  resolved: ResolvedDependencies, libraries: BuiltLibraries): ProjectBuild? {
     val statePath = paths.buildState()
     if Files::isSymbolicLink(statePath) || !Files::isRegularFile(statePath, LinkOption::NOFOLLOW_LINKS) { return null }
     var state: BuildState? = null
@@ -119,17 +144,17 @@ private:
     }
     val loaded: BuildState = state!!
     if loaded.fingerprint() != fingerprint || !new OnionBuildRecords().validatesOutputs(loaded, paths.classes()) { return null }
-    return new ProjectBuild(paths, manifest, layout, loaded, true, resolved)
+    return new ProjectBuild(paths, manifest, layout, loaded, true, resolved, functionClasses(libraries))
   }
 
   def compile(host: ProjectBuilder, paths: ProjectPaths, manifest: ProjectManifest, layout: ProjectLayout,
               sources: java.util.List[ProjectSource], contents: java.util.List[Byte[]], fingerprint: String,
-              resolved: ResolvedDependencies, err: PrintStream): ProjectBuild {
+              resolved: ResolvedDependencies, libraries: BuiltLibraries, err: PrintStream): ProjectBuild {
     val staging = createStaging(paths)
     var built: ProjectBuild? = null
     var failure: ProjectFailure? = null
     try {
-      built = compileStaged(host, paths, manifest, layout, sources, contents, fingerprint, resolved, staging, err)
+      built = compileStaged(host, paths, manifest, layout, sources, contents, fingerprint, resolved, libraries, staging, err)
     } catch failed: ProjectFailure {
       failure = failed
     } catch error: Throwable {
@@ -164,19 +189,29 @@ private:
 
   def compileStaged(host: ProjectBuilder, paths: ProjectPaths, manifest: ProjectManifest, layout: ProjectLayout,
                     sources: java.util.List[ProjectSource], contents: java.util.List[Byte[]], fingerprint: String,
-                    resolved: ResolvedDependencies, staging: Path, err: PrintStream): ProjectBuild {
+                    resolved: ResolvedDependencies, libraries: BuiltLibraries, staging: Path, err: PrintStream): ProjectBuild {
     val classPath = new ArrayList[String]()
     foreach jar in resolved.classpath() { classPath.add(jar.toString()) }
     val names = new ArrayList[String]()
     foreach source in sources { names.add(source.path().toString()) }
-    val compiled = ProjectGlue::compileSources(classPath, staging.resolve("classes").toString(), names, contents, [], err)
-    if compiled.hasErrors() { throw ProjectGlue::failure("Project compilation failed") }
+    val compiled = ProjectGlue::compileSources(classPath, staging.resolve("classes").toString(), names, contents,
+      functionClasses(libraries), err)
+    val name = manifest.name()
+    if compiled.hasErrors() {
+      val parsed = compiled.units()
+      if parsed != null {
+        new OnionPathDependencies().rejectHiddenFiles(name, new OnionEntryPoints().topLevelClasses(paths.root(), parsed!!),
+          libraries.direct())
+      } 
+      throw ProjectGlue::failure("Project compilation failed")
+    }
     val units = ProjectBuilder::requireParsedUnits(compiled.units())
     val entryPoints = new OnionEntryPoints().discover(paths.root(), units)
     ProjectGlue::writeClasses(compiled.classes())
     val classNames = new TreeSet[String]()
     foreach c in compiled.classes() { classNames.add((c as CompiledClass).className()) }
     if classNames.isEmpty() { throw ProjectGlue::failure("Internal project error: successful compilation returned no classes") }
+    new OnionPathDependencies().rejectSharedClasses(name, classNames, staging.resolve("classes"), libraries.libraries())
     val distinct = new ArrayList[EntryPoint](new LinkedHashSet[EntryPoint](entryPoints))
     Collections::sort(distinct, (a: EntryPoint, b: EntryPoint) -> compareEntries(a, b))
     val state = new BuildState(BuildState::schema(), fingerprint, new ArrayList[String](classNames), distinct,
@@ -188,7 +223,7 @@ private:
       throw ProjectGlue::failure("Could not write build state " + statePath + ": " + error.getMessage(), error)
     }
     new OnionBuildRecords().promote(paths, staging, host.mover())
-    return new ProjectBuild(paths, manifest, layout, state, false, resolved)
+    return new ProjectBuild(paths, manifest, layout, state, false, resolved, functionClasses(libraries))
   }
 
   static def compareEntries(a: EntryPoint, b: EntryPoint): Int {

@@ -16,6 +16,7 @@ import {
   onion.tools.ScriptDirectives
   onion.tools.project.DependencyClasspathRecord
   onion.tools.project.DependencyLock
+  onion.tools.project.OnionPathDependencies
   onion.tools.project.OnionProjectRunning
   onion.tools.project.OnionBuildRecords
   onion.tools.project.ProjectFailure
@@ -96,7 +97,15 @@ class LspProjectClasspath {
       warn("" + paths.manifest() + ": " + failure.getMessage())
       return own
     }
-    val manifest = loaded!!
+    var manifest = loaded!!
+    // Projects depended on by path: the classes their last build left, and their Maven dependencies.
+    try {
+      val projects = new OnionPathDependencies().collect(paths.root(), manifest)
+      foreach project in projects { own.add(project.paths().classes().toString()) }
+      manifest = new OnionPathDependencies().withMaven(manifest, projects)
+    } catch failure: ProjectFailure {
+      warn("" + paths.manifest() + ": " + failure.getMessage())
+    }
     // Reuse only a record verified against the current lock and actual jars.
     val records = new OnionBuildRecords()
     val lock = records.readLock(DependencyLock::path(paths))

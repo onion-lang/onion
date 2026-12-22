@@ -28,6 +28,7 @@ import {
  *
  * [dependencies]
  * "org.postgresql:postgresql" = "42.7.3"
+ * greeter = { path = "../greeter" }
  *
  * [[repositories]]
  * url = "https://nexus.example.com/repository/maven-public"
@@ -81,7 +82,7 @@ public:
     if !validVersion(version) { throw failureAt(path, packageTable, "version", "Invalid package version: " + version) }
     val dependencies = parseDependencies(path, result)
     val repositories = parseRepositories(path, result)
-    return new ProjectManifest(name, version, path, bytes, dependencies, repositories)
+    return new ProjectManifest(name, version, path, bytes, dependencies, repositories, parseProjects(path, result))
   }
 
   def validName(value: String): Boolean = PackageName.matcher(value).matches()
@@ -136,9 +137,10 @@ private:
     val table: TomlTable = root.getTable("dependencies")
     foreach key in sortedKeys(table) {
       val at: java.util.List[String] = java.util.List::of(key)
+      if isPathDependency(table, key) { continue }
       val coordinate = Coordinate.matcher(key)
       if !coordinate.matches() {
-        throw failureAt(path, table, at, "Invalid dependency coordinate: " + key + " (expected \"group:artifact\")")
+        throw failureAt(path, table, at, "Invalid dependency coordinate: " + key + " (expected \"group:artifact\" = \"version\", or name = { path = \"...\" })")
       }
       if !table.isString(at) { throw versionFailure(path, table, at, key) }
       val version: String = table.getString(at)
@@ -148,6 +150,32 @@ private:
           "\" must be an exact version, not a range or \"latest\" (found \"" + version + "\")")
       }
       out.add(new Dependency(coordinate.group(1), coordinate.group(2), version))
+    }
+    return out
+  }
+
+  // A name with a colon is a Maven coordinate whatever its value is, and is reported as one.
+  static def isPathDependency(table: TomlTable, key: String): Boolean =
+    key.indexOf(':') < 0 && table.isTable(java.util.List::of(key))
+
+  def parseProjects(path: Path, root: TomlTable): java.util.List[PathDependency] {
+    val out = new ArrayList[PathDependency]()
+    if !root.contains("dependencies") { return out }
+    val table: TomlTable = root.getTable("dependencies")
+    foreach key in sortedKeys(table) {
+      if !isPathDependency(table, key) { continue }
+      val at: java.util.List[String] = java.util.List::of(key)
+      if !validName(key) { throw failureAt(path, table, at, "Invalid dependency name: " + key) }
+      val entry: TomlTable = table.getTable(at)
+      val extra = sortedKeys(entry)
+      extra.remove("path")
+      if !extra.isEmpty() {
+        throw failureAt(path, entry, extra[0], "Unknown key in dependencies." + key + ": " + extra[0] + " (expected path)")
+      }
+      if !entry.isString("path") || entry.getString("path").isEmpty() {
+        throw failureAt(path, table, at, "dependencies." + key + " must be { path = \"...\" }")
+      }
+      out.add(new PathDependency(key, entry.getString("path")))
     }
     return out
   }

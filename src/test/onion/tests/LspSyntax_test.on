@@ -1,0 +1,120 @@
+import {
+  java.nio.file.Files
+  onion.tools.lsp.*
+  org.eclipse.lsp4j.*
+  org.eclipse.lsp4j.Location as LspLocation
+  regression.LspSuite
+  regression.MarkedSource
+  regression.ProjectSuite
+  regression.RecordingClient
+}
+
+/** The editor's answers about `syntax` definitions and the uses of them. */
+class LspSyntaxSpec extends ProjectSuite {
+  static val TIMING: String = """module timing
+import { java.time.Duration }
+
+/** A length of time. */
+syntax(seconds) n:Expr[Int] "s" : Duration = Duration::ofSeconds(n as Long)
+syntax(retry)[T] retry!(n:Expr[Int] "times") body:Block[T] : T = { println(n)
+  body }
+syntax(eachLine) eachLine!(line:Name "in" text:Expr[String]) body:Loop[void] with line:String : void = {
+  foreach line in text.split("\n") { body }
+}
+"""
+  val lsp: LspSuite = new LspSuite()
+  val client: RecordingClient = new RecordingClient()
+
+  def service(): OnionTextDocumentService = lsp.newServer(client).getTextDocumentService() as OnionTextDocumentService
+
+  /** Opens `written` as main.on beside timing.on. */
+  def opened(server: OnionTextDocumentService, source: MarkedSource): String {
+    write(scratch(), "timing.on", TIMING)
+    val uri = scratch().resolve("main.on").toUri().toString()
+    lsp.openDocument(server, uri, source.text)
+    return uri
+  }
+
+  def definitions(server: OnionTextDocumentService, uri: String, at: Position): List[LspLocation] =
+    server.definition(new DefinitionParams(new TextDocumentIdentifier(uri), at)).get().getLeft()
+
+  def labels(written: String): List[String] {
+    val source = new MarkedSource(written)
+    val server = service()
+    val uri = opened(server, source)
+    return lsp.labelsAt(server, uri, source.at(0).getLine(), source.at(0).getCharacter())
+  }
+
+public:
+  def this {
+    test("definition leads to the `syntax(name)` line of the other file") {
+      val source = new MarkedSource("import syntax { timing.<0>seconds; timing.* }\nval t = 1<1>s\nretry!(3 times) { println(t) }\n<2>retry!(2 times) { 1 }\n")
+      val server = service()
+      val uri = opened(server, source)
+      foreach (mark, line) in [0: 4, 1: 4, 2: 5] {
+        val found = definitions(server, uri, source.at(mark))
+        assertEquals(found.size, 1)
+        assert(found[0].getUri().endsWith("timing.on"), found.toString())
+        assertEquals(found[0].getRange().getStart(), new Position(line, 7))
+      }
+    }
+    test("hover shows the pattern and the comment") {
+      val source = new MarkedSource("import syntax { timing.* }\nval t = 1<0>s\n<1>retry!(3 times) { println(t) }\n")
+      val server = service()
+      val uri = opened(server, source)
+      val first = lsp.hover(server, uri, source.at(0).getLine(), source.at(0).getCharacter())!!.getContents().getRight().getValue()
+      assert(first.contains("Expr[Int] \"s\": Duration") && first.contains("A length of time."), first)
+      val second = lsp.hover(server, uri, source.at(1).getLine(), source.at(1).getCharacter())!!.getContents().getRight().getValue()
+      assert(second.contains("retry!(Expr[Int] \"times\") Block[T]: T"), second)
+    }
+    test("a name given to the block is a variable, also while another use is wrong") {
+      val source = new MarkedSource("import syntax { timing.* }\neachLine!(<0>l in \"a\") { println(<1>l.length()) }\nretry!(3 tims) { 1 }\n")
+      val server = service()
+      val uri = opened(server, source)
+      assertEquals(definitions(server, uri, source.at(1)).map { l -> l.getRange().getStart() }, [source.at(0)])
+      val shown = lsp.hover(server, uri, source.at(1).getLine(), source.at(1).getCharacter())!!.getContents().getRight().getValue()
+      assert(shown.contains("l: String"), shown)
+    }
+    test("a pattern's variable is found in its template") {
+      val source = new MarkedSource("module a\nsyntax(b) b!(<0>n:Expr[Int]) : Int = <1>n + 1\n")
+      val server = service()
+      val uri = opened(server, source)
+      assertEquals(definitions(server, uri, source.at(1)).map { l -> l.getRange().getStart() }, [source.at(0)])
+      assertEquals(lsp.symbolNames(server, uri), ["b"])
+    }
+    test("completion offers the forms that are imported, and their words") {
+      assert(labels("import syntax { timing.* }\nre<0>").contains("retry!"))
+      assert(!labels("import syntax { timing.seconds }\nre<0>").contains("retry!"))
+      assert(labels("import syntax { timing.* }\nval t = 1<0>").contains("s"))
+      assert(labels("import syntax { timing.* }\nretry!(3 t<0>)").contains("times"))
+      assert(!labels("import syntax { timing.* }\nval t = <0>").contains("s"))
+      val names = labels("import syntax { timing.<0> }\n")
+      assert(names.contains("seconds") && names.contains("retry"), names.toString())
+    }
+    test("a script's diagnostics see the file beside it") {
+      write(scratch(), "timing.on", TIMING)
+      val uri = scratch().resolve("main.on").toUri().toString()
+      val own = new RecordingClient()
+      val server = lsp.newServer(own).getTextDocumentService() as OnionTextDocumentService
+      lsp.openDocument(server, uri, "import syntax { timing.* }\nprintln(1s)\n")
+      assertEquals(own.next().map { d -> d.getMessage() }, [])
+      write(scratch(), "timing.on", "module timing\nsyntax(seconds) n:Expr[Int] \"s\" : Int = n.foo()\n")
+      server.didSave(new DidSaveTextDocumentParams(new TextDocumentIdentifier(uri)))
+      val found = own.next()
+      assertEquals("" + found.size + found, "1" + found)
+      assert(found[0].getMessage().contains("timing.on") && found[0].getRange().getStart().getLine() == 0, found.toString())
+    }
+    test("a syntax cannot be renamed, a pattern's variable can") {
+      val source = new MarkedSource("module a\nsyntax(<0>b) b!(<1>n:Expr[Int]) : Int = n + 1\n")
+      val server = service()
+      val uri = opened(server, source)
+      var refused = false
+      try { lsp.rename(server, uri, source.at(0).getLine(), source.at(0).getCharacter(), "c") } catch e: Exception { refused = true }
+      assert(refused)
+      val edit = lsp.rename(server, uri, source.at(1).getLine(), source.at(1).getCharacter(), "m")
+      assertEquals(edit!!.getChanges().get(uri).size, 2)
+    }
+  }
+}
+
+new LspSyntaxSpec().run()

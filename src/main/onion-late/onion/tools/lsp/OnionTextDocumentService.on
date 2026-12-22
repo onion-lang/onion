@@ -74,6 +74,13 @@ class OnionTextDocumentService conforms TextDocumentService, LspProjectHost {
 
   static def directiveLines(content: String): List[Integer] = ScriptDirectives::directiveLines(content)
 
+  static def syntaxImportLines(content: String): List[Integer] {
+    val out = new ArrayList[Integer]()
+    val lines = content.split("\n")
+    for var i: Int = 0; i < lines.length; i++ { if lines[i].trim().matches("import\\s+syntax\\b.*") { out.add(i + 1) } }
+    return out
+  }
+
   def updateSymbolTable(uri: String, content: String): void {
     symbolTable.clear(uri)
     foreach s in analysis.definitions(uri, content) { symbolTable.add(s) }
@@ -108,8 +115,9 @@ class OnionTextDocumentService conforms TextDocumentService, LspProjectHost {
   def validateDocument(uri: String, content: String): void {
     lock.lock()
     try {
-      val fileName = extractFileName(uri)
       val path = extractPath(uri)
+      // The whole path: `import syntax` looks for a module's file beside this one.
+      val fileName = if path == null { extractFileName(uri) } else { path.toString() }
       val plan = scriptDependencies(uri, path, content)
       val diagnostics = new ArrayList[Diagnostic](plan.notes())
       if plan.compile() {
@@ -121,10 +129,13 @@ class OnionTextDocumentService conforms TextDocumentService, LspProjectHost {
           val result = new OnionCompiler(CompilerConfig::forEditor(classpath))
             .compileSources(sources)
           foreach e in result.diagnostics().errors() {
-            diagnostics.add(analysis.errorDiagnostic(e, content))
+            val source: String? = e.sourceFile()
+            diagnostics.add(if source == null || source == fileName { analysis.errorDiagnostic(e, content) }
+              else { analysis.directiveBlockDiagnostic(content, syntaxImportLines(content), DiagnosticSeverity::Error, source + ": " + e.message()) })
           }
           foreach w in result.diagnostics().warnings() {
-            diagnostics.add(analysis.warningDiagnostic(w, content))
+            val source: String? = w.sourceFile()
+            if source == null || !source.endsWith(".on") || source == fileName { diagnostics.add(analysis.warningDiagnostic(w, content)) }
           }
         } catch e: Throwable {
           // A compiler crash must never bring down the language server.
@@ -318,8 +329,16 @@ public:
   def completionItems(uri: String, content: String, position: Position): List[CompletionItem] {
     val line = analysis.lineAt(content, position.getLine())
     val character = Math::min(position.getCharacter(), line.length())
+    val names = syntaxItems(uri, content, content.substring(0, Math::max(0, analysis.offsetAt(content, position.getLine(), character))), null)
+    if names != null { return names }
     val member = LspMemberCompletion::positionAt(content, analysis.offsetAt(content, position.getLine(), character))
-    if member == null { return analysis.completions(line, position.getCharacter(), symbolTable.allSymbols()) }
+    if member == null {
+      val items = new ArrayList[CompletionItem]()
+      val forms = syntaxItems(uri, content, content, line.substring(0, character))
+      if forms != null { items.addAll(forms) }
+      items.addAll(analysis.completions(line, position.getCharacter(), symbolTable.allSymbols()))
+      return items
+    }
     val at = member as MemberPosition
     val prefix = content.substring(at.start(), at.cursor())
     var members: List[LspMember]? = null
@@ -339,6 +358,24 @@ public:
     }
     if members != null { return LspMemberCompletion::items(members as List[LspMember], prefix) }
     return analysis.memberSymbols(prefix, symbolTable.allSymbols())
+  }
+
+  /** Syntax to offer: after `import syntax { m.` when `line` is null (null anywhere else), and else the forms the file imports. */
+  def syntaxItems(uri: String, content: String, before: String, line: String?): List[CompletionItem]? {
+    val path = extractPath(uri)
+    if path == null || content.indexOf("syntax") < 0 { return null }
+    try {
+      val root = projectOf(uri)
+      val name = LspProjectValidator::canonical(path as Path)
+      val jars = if root == null { scriptEntries(uri) } else { dependencies(root as Path) ?: new ArrayList[String]() }
+      val others = if root == null { new ArrayList[onion.compiler.AST.CompilationUnit]() } else { projects.around(root as Path, name, openDocuments()) }
+      val config = CompilerConfig::forEditor(jars)
+      return if line == null { LspSyntaxes::imported(config, name.toString(), before, others) }
+        else { LspSyntaxes::completions(config, name.toString(), content, line, others) }
+    } catch e: Exception {
+      System::err.println("[onion-lsp] completion failed: " + e)
+      return null
+    }
   }
 
   /** The classpath a script last validated with, as far as it is known without waiting. */

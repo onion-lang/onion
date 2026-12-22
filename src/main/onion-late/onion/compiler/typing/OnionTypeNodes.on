@@ -355,7 +355,7 @@ public:
     }
     val found = mappedType as TypedAST.Type
     val hidden = host.inaccessibleNested(mapper, found)
-    if hidden != null { host.report(host.CLASS_NOT_ACCESSIBLE(), typeNode, items([hidden, mapper.ownerClass()])) }
+    if hidden != null { host.report(host.CLASS_NOT_ACCESSIBLE(), typeNode, items([hidden, host.namingClass(mapper)])) }
     validateTypeApplication(typeNode, found)
     warnFunctionTypeSpelling(typeNode)
     if banRaw { reportRawTypes(typeNode, typeNode.desc(), mapper) }
@@ -482,7 +482,14 @@ public:
 
   /** The nested class `tp` names that the owner may not see; null when it may see them all. */
   def inaccessibleNested(m: TypeNameResolver, tp: TypedAST.Type): TypedAST.ClassType? {
-    return m.inaccessibleNested(tp)
+    val hidden: TypedAST.ClassType? = m.inaccessibleNested(tp)
+    return if hidden == null { OnionSyntaxTyping::hiddenFrom(typing.currentDefinition(), tp) } else { hidden }
+  }
+
+  /** The class a type is written in; a syntax template stands outside the class of its file. */
+  def namingClass(m: TypeNameResolver): TypedAST.ClassType {
+    val current: TypedAST.ClassDefinition? = typing.currentDefinition()
+    return if current != null && OnionSyntaxTyping::isTemplate(current) { current } else { m.ownerClass() }
   }
   /** The host whose type parameter `name` is (#3635); null when it is none. */
   def hostTypeParameterOwner(m: TypeNameResolver, name: String): String? {

@@ -1,0 +1,260 @@
+import {
+  onion.compiler.CompilerConfig
+  onion.compiler.pipeline.CompilationResult
+  regression.CompilerSuite
+}
+
+/** `syntax(name) ...` definitions, `import syntax`, and uses such as `1s` and `retry!(3 times) { }`. */
+class SyntaxDefinitionSpec extends CompilerSuite {
+  static val TIMING: String = """
+module timing
+import { java.time.Duration }
+
+syntax(seconds) n:Expr[Int] "s" : Duration = Duration::ofSeconds(n as Long)
+syntax(millis) n:Expr[Int] "ms" : Duration = Duration::ofMillis(n as Long)
+
+syntax(within)[T] within!(limit:Literal[Int]) body:Block[T] : T = error("write 3s or 500ms")
+syntax(within)[T] within!(limit:Expr[Duration]) body:Block[T] : T = {
+  if limit.isNegative() { throw new IllegalArgumentException("negative") }
+  body
+}
+
+syntax(retry)[T] retry!(n:Expr[Int] "times") body:Block[T] : T = {
+  var result: T = null
+  var last: Exception? = null
+  var done = false
+  var i = 0
+  while !done && i < n {
+    i += 1
+    try {
+      result = body
+      done = true
+    } catch e: Exception { last = e }
+  }
+  if !done && last != null { throw last }
+  result
+}
+
+syntax(eachLine) eachLine!(line:Name "in" text:Expr[String]) body:Loop[void] with line:String : void = {
+  foreach line in text.split("\n") { body }
+}
+
+syntax(guard)[T] guard!(log:Expr[StringBuilder]) body:Block[T] : T = {
+  try { body } finally { log.append("F") }
+}
+
+syntax(pause) pause!(d:seconds) : String = "pause " + d
+"""
+
+
+  def config(): CompilerConfig = new CompilerConfig(["."], null, "UTF-8", "", 20)
+
+  /** The codes of a program that is `timing.on` and `source`. */
+  def codes(source: String): List[String] =
+    presentCodes(compileSources(config(), ["timing.on": TIMING, "main.on": source]).allErrors())
+
+  def problems(source: String): String =
+    joinedMessages(compileSources(config(), ["timing.on": TIMING, "main.on": source]).allErrors(), "\n")
+
+  def definitionCodes(source: String): List[String] = presentCodes(errorsIn(["lib.on": "module lib\n" + source]))
+
+  /** Runs `Main::run(): String` of `source`. */
+  def result(source: String): Object? {
+    val compiled = compileSources(config(), ["timing.on": TIMING, "main.on": source])
+    assert(compiled.allErrors().isEmpty(), joinedMessages(compiled.allErrors(), "\n"))
+    val loader = new onion.compiler.OnionClassLoader(getClass().getClassLoader(), [], compiled.classes())
+    return loader.loadClass("Main").getMethod("run").invoke(null)
+  }
+
+  def program(body: String): String = "import syntax { timing.* }\nclass Main {\npublic:\n" + body.replace("@", "#") + "\n}\n"
+
+public:
+  def this {
+    uses()
+    mistakes()
+    imports()
+    definitions()
+  }
+
+  def uses(): void {
+    test("`1s` is an ordinary expression") {
+      assertEquals(result(program("""
+static def run(): String {
+  val t = 1s
+  val n = 2
+  return t.plus(500ms).toString() + " " + "@{3s}" + " " + (n + 1) s + " " + s(4)
+}
+static def s(s: Int): Int = s""")), "PT1.5S PT3S PT3S 4")
+    }
+    test("a block gives its value, and its errors reach the template") {
+      assertEquals(result(program("""
+static def run(): String {
+  var tries = 0
+  val got: Int = retry!(3 times) {
+    tries += 1
+    if tries < 3 { throw new Exception("no") }
+    tries * 10
+  }
+  return within!(1s) { "got " + (got + 1) }
+}""")), "got 31")
+    }
+    test("names in the template and at the use never meet") {
+      assertEquals(result(program("""
+static def run(): String {
+  val result = 100
+  val i = 1
+  var done = "d"
+  val last = 5
+  val n = 7
+  val r = retry!(2 times) { done += "!"; result + i + last + n }
+  return done + r
+}""")), "d!113")
+      assertEquals(codes("import syntax { timing.* }\nval z = retry!(1 times) { last }\n"), ["E0002"])
+    }
+    test("return, break and continue in a block act on the caller") {
+      assertEquals(result(program("""
+static def find(key: String, log: StringBuilder): String {
+  eachLine!(l in "a=1\nb=2\nc=3") {
+    guard!(log) {
+      if l.startsWith("b") { continue }
+      if l.startsWith(key) { return l }
+    }
+  }
+  return "none"
+}
+static def run(): String {
+  val log = new StringBuilder()
+  var s = find("c", log) + " " + find("z", log) + " "
+  foreach i in 0..5 {
+    retry!(2 times) {
+      if i == 1 { continue }
+      if i == 3 { break }
+      s += i
+    }
+  }
+  eachLine!(l in "x\ny\nz") {
+    if l == "y" { break }
+    s += l
+  }
+  return s + " " + log
+}""")), "c=3 none 02x FFFFFF")
+    }
+    test("a block sees `this` and its locals inside a lambda") {
+      assertEquals(result("""import syntax { timing.* }
+class Greeter(val name: String) {
+public:
+  def greeter(): () -> String = () -> retry!(1 times) { "hi " + this.name + name }
+}
+class Main {
+public:
+  static def run(): String {
+    val f = new Greeter("x").greeter()
+    return f() + [1, 2].map { q -> retry!(1 times) { q * 2 } }
+  }
+}
+"""), "hi xx[2, 4]")
+    }
+    test("a variable is evaluated once") {
+      assertEquals(result(program("""
+static var count: Int = 0
+static def next(): Int { count += 1; return 3 }
+static def run(): String {
+  var runs = 0
+  try { retry!(next() times) { runs += 1; throw new Exception("x") } } catch e: Exception { }
+  return count + " " + runs
+}""")), "1 3")
+    }
+  }
+
+  def mistakes(): void {
+    test("a value of the wrong type is E0123 where it is written") {
+      val found = compileSources(config(), ["timing.on": TIMING, "main.on": """import syntax { timing.* }
+val a = "3"s
+within!("x") { 1 }
+retry!("a" times) { 1 }
+eachLine!(l in 5) { println(l) }
+"""]).allErrors()
+      assertEquals(presentCodes(found), ["E0123", "E0123", "E0123", "E0123"])
+      foreach e in found { assertEquals(e.sourceFile(), "main.on") }
+      assertEquals(found.map { e -> e.location()!!.line() }, [2, 3, 4, 5])
+    }
+    test("a wrong shape is E0123") {
+      assertEquals(codes("import syntax { timing.* }\nretry!(3 time) { 1 }\n"), ["E0123"])
+      assertEquals(codes("import syntax { timing.* }\neachLine!(1 in \"a\") { }\n"), ["E0123"])
+      assertEquals(codes("import syntax { timing.* }\nretry!(3 times)\n"), ["E0123"])
+      assertEquals(codes("import syntax { timing.* }\nretry!(3 times 4) { 1 }\n"), ["E0123"])
+      assert(problems("import syntax { timing.* }\nretry!(3 time) { 1 }\n").contains("\"times\""))
+    }
+    test("a defined syntactic type takes that form only") {
+      assertEquals(codes("import syntax { timing.* }\nval t = 1s\nprintln(pause!(t))\n"), ["E0123"])
+      assertEquals(codes("import syntax { timing.* }\nprintln(pause!(1s))\n"), [])
+    }
+    test("the definition's own message is E0127") {
+      assertEquals(codes("import syntax { timing.* }\nwithin!(3) { 1 }\n"), ["E0127"])
+      assert(problems("import syntax { timing.* }\nwithin!(3) { 1 }\n").contains("write 3s or 500ms"))
+    }
+    test("the value of a block is checked at the use") {
+      assertEquals(codes("import syntax { timing.* }\nval q: String = retry!(2 times) { 1 }\n"), ["E0000"])
+    }
+  }
+
+  def imports(): void {
+    test("a use without `import syntax` is E0124 and shows the line to add") {
+      assertEquals(codes("println(1s)\nretry!(3 times) { 1 }\n"), ["E0124", "E0124"])
+      assert(problems("println(1s)\n").contains("import syntax { timing.seconds }"), problems("println(1s)\n"))
+      assertEquals(codes("println!(\"hi\")\n"), ["E0124"])
+      assertEquals(codes("println(2qq)\n"), ["E0124"])
+    }
+    test("one syntax can be imported by name") {
+      assertEquals(codes("import syntax { timing.seconds }\nprintln(1s)\n"), [])
+      assertEquals(codes("import syntax { timing.seconds }\nprintln(1ms)\n"), ["E0124"])
+      assertEquals(codes("import syntax { timing.hours }\nprintln(1)\n"), ["E0125"])
+      assertEquals(codes("import syntax { nowhere.* }\nprintln(1)\n"), ["E0125"])
+    }
+    test("a syntax cannot be used in the file that defines it") {
+      assertEquals(definitionCodes("syntax(rr) n:Expr[Int] \"rr\" : Int = n\nval z = 1rr\n"), ["E0124"])
+    }
+    test("the same form from two modules is E0125, and an import by name wins") {
+      val other = "module other\nsyntax(sec) n:Expr[Int] \"s\" : Int = n * 2\n"
+      def both(lines: String): List[String] =
+        presentCodes(errorsIn(["timing.on": TIMING, "other.on": other, "main.on": lines + "\nval x: Int = 1s\n"]))
+      assertEquals(both("import syntax { timing.*; other.* }"), ["E0125"])
+      assertEquals(both("import syntax { timing.*; other.sec }"), [])
+    }
+    test("`syntax`, `s` and `with` stay ordinary names") {
+      assertEquals(codes("val syntax = 1\nval s = syntax\nval with = s\nprintln(with + s)\n"), [])
+    }
+  }
+
+  def definitions(): void {
+    test("a template is type checked where it is defined") {
+      assertEquals(definitionCodes("syntax(a) a!(n:Expr[Int]) : Int = n.foo()\n"), ["E0005"])
+      assertEquals(definitionCodes("syntax(a) n:Expr[Int] \"rr\" : String = n\n"), ["E0000"])
+    }
+    test("a pattern that cannot be read is E0126") {
+      assertEquals(definitionCodes("syntax(a) n:Expr[Int] \"d\" : Int = n\n"), ["E0126"])
+      assertEquals(definitionCodes("syntax(a) a!(x:Expr[Int] y:Expr[Int]) : Int = x\n"), ["E0126"])
+      assertEquals(definitionCodes("syntax(a) a!(x:Foo) : Int = 1\n"), ["E0126"])
+      assertEquals(definitionCodes("syntax(a) a!(x:Expr) : Int = 1\n"), ["E0126"])
+      assertEquals(definitionCodes("syntax(a) a!(x:Name) k:Block[void] : void = k\n"), ["E0126"])
+    }
+    test("a template cannot leave the caller or lose its block") {
+      assertEquals(definitionCodes("syntax(a)[T] a!() k:Block[T] : T = { return k }\n"), ["E0126"])
+      assertEquals(definitionCodes("syntax(a) a!() k:Block[void] : void = { k\n k }\n"), ["E0126"])
+      assertEquals(definitionCodes("syntax(a) a!() k:Loop[void] : void = k\n"), ["E0126"])
+    }
+    test("a syntax that expands to itself is E0126") {
+      val a = "module a\nimport syntax { b.sb }\nsyntax(sa) sa!() : Int = sb!()\n"
+      val b = "module b\nimport syntax { a.sa }\nsyntax(sb) sb!() : Int = sa!()\n"
+      assertEquals(presentCodes(errorsIn(["a.on": a, "b.on": b])), ["E0126", "E0126"])
+    }
+    test("a template reaches no private member and no internal class") {
+      val types = "class P {\n def x(): Int = 1\npublic:\n def this {}\n}\ninternal class Q {\npublic:\n def this {}\n def y(): Int = 1\n}\ninternal def make(): Q = new Q()\n"
+      assertEquals(definitionCodes(types + "syntax(a) a!() : Int = new P().x()\n"), ["E0013"])
+      assertEquals(definitionCodes(types + "syntax(a) a!() : Int = new Q().y()\n"), ["E0015"])
+      assertEquals(definitionCodes(types + "syntax(a) a!() : Int = make().y()\n"), ["E0015"])
+    }
+  }
+}
+
+new SyntaxDefinitionSpec().run()

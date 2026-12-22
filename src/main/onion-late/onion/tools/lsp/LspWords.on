@@ -24,6 +24,8 @@ final class LspWords(val name: String, val written: String) {
   val lines: List[Int] = OnionLspAnalysis::startsOf(content)
   val found: ArrayList[LspWord] = scan(content, lines)
 
+  static val UNIT: java.util.regex.Pattern = re"\d[\d_]*(?![lLfFdDSB]$|[eExXbBoO]\d)([A-Za-z]\w*)"
+
   static def blankShebang(text: String): String {
     if !text.startsWith("#!") { return text }
     val end = text.indexOf("\n")
@@ -45,6 +47,10 @@ final class LspWords(val name: String, val written: String) {
       while line + 1 < lines.size && lines[line + 1] <= start { line = line + 1 }
       if Character::isJavaIdentifierStart(content.charAt(start)) {
         out.add(new LspWord(content.substring(start, i), start, line, start - lines[line]))
+      } else {
+        // The `s` of `1s`, which only an imported syntax gives a meaning.
+        val unit = UNIT.matcher(content.substring(start, i))
+        if unit.matches() { out.add(new LspWord(unit.group(1), start + unit.start(1), line, start + unit.start(1) - lines[line])) }
       }
     }
     return out

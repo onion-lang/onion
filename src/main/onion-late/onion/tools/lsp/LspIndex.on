@@ -36,6 +36,7 @@ public:
   /** `name: Type` for a variable, the signature for a library method; may be empty. */
   def about(): String = detail
   /** Fills in the type of a variable declared without one, seen where it is used. */
+  def alsoAs(text: String): void { detail = detail + "\n" + text }
   def typedAs(tp: String): void { if detail == name { detail = name + ": " + tp } }
   def declarations(): List[LspPlace] = declared
 
@@ -103,12 +104,16 @@ public:
     val index = new LspIndex()
     val sources = typed as LspTypedSources
     foreach unit in sources.units() {
-      val words: LspWords? = texts.get(unit.sourceFile())
+      var words: LspWords? = texts.get(unit.sourceFile())
+      if words == null { words = beside(unit.sourceFile()) }
       if words != null { index.add(words as LspWords) }
     }
     // Declarations of every file first: a use may come before what it names.
     val resolvers = new ArrayList[LspUnitNames]()
     val shared = new LspSharedNames(index, sources)
+    foreach unit in sources.units() {
+      foreach t in unit.toplevelsList() { if t is AST.SyntaxDefinition { shared.keepSyntax(t as AST.SyntaxDefinition) } }
+    }
     foreach unit in sources.units() {
       if index.sources.containsKey(unit.sourceFile()) { resolvers.add(new LspUnitNames(shared, unit)) }
     }
@@ -117,6 +122,14 @@ public:
     foreach unit in sources.units() { shared.linkOverrides(unit) }
     index.errors = sources.problems()
     return index
+  }
+
+  /** The words of a file that `import syntax` brought in; null for a compiled module. */
+  static def beside(source: String?): LspWords? {
+    if source == null || onion.compiler.rewrite.SyntaxLibraries::isLibrary(source) { return null }
+    val path = java.nio.file.Path::of(source)
+    if !java.nio.file.Files::isRegularFile(path) { return null }
+    try { return new LspWords(source, java.nio.file.Files::readString(path)) } catch e: java.io.IOException { return null }
   }
 
   /** How many errors the sources have. */
@@ -265,6 +278,14 @@ final class LspSharedNames(val index: LspIndex, val typed: LspTypedSources) {
 public:
   def names(): LspIndex = index
   def sources(): LspTypedSources = typed
+  /** Every alternative of a syntax is one symbol. */
+  def keepSyntax(d: AST.SyntaxDefinition): void {
+    val key = "S:" + d.qualifiedName()
+    val known = index.known(key)
+    if known == null { index.symbol(key, d.name(), SymbolKind::Function, LspSyntaxes::signature(d)) }
+    else { known.alsoAs(LspSyntaxes::signature(d)) }
+  }
+  def syntax(qualified: String): LspSymbol? = index.known("S:" + qualified)
   def aliased(name: String): LspSymbol? = aliases.get(name)
   def alias(name: String, symbol: LspSymbol): void { aliases.put(name, symbol) }
 
@@ -918,6 +939,7 @@ final class LspUnitNames(val shared: LspSharedNames, val unit: AST.CompilationUn
       val inner = new LspNames(scope)
       foreach e in (node as AST.BlockExpression).elementsList() { visit(e, inner) }
     }
+    else if node is AST.SyntaxUse { syntaxUse(node as AST.SyntaxUse, scope) }
     else if node is AST.LocalVariableDeclaration { variable(node as AST.LocalVariableDeclaration, scope) }
     else if node is AST.DestructuringDeclaration {
       val d = node as AST.DestructuringDeclaration
@@ -968,6 +990,79 @@ final class LspUnitNames(val shared: LspSharedNames, val unit: AST.CompilationUn
       visit((node as AST.Assignment).rhs(), scope)
     }
     else { visitAll(node, scope) }
+  }
+
+  // ---- syntax ----
+
+  /** `import syntax { timing.within }`: each name is the syntax. */
+  def syntaxImports(): void {
+    for var i: Int = 0; i + 1 < words.count(); i++ {
+      if words.all()[i].text() == "import" && words.all()[i + 1].text() == "syntax" {
+        val end = words.text().indexOf("}", words.all()[i].offset())
+        var at = i + 2
+        while at < words.count() && words.all()[at].offset() < end {
+          if follows(at, ".") {
+            var first = at
+            while follows(first, ".") { first = first - 1 }
+            val each = words.all()[at]
+            index.use(words, at, shared.syntax(words.text().substring(words.all()[first].offset(), each.offset() + each.text().length())))
+          }
+          at = at + 1
+        }
+      }
+    }
+  }
+
+  def syntaxUse(use: AST.SyntaxUse, scope: LspNames): void {
+    val d = use.definition
+    if d == null {
+      visitAll(use, scope)
+      return
+    }
+    val name = if use.callName() == null { use.word() as String } else { use.callName() as String }
+    index.use(words, words.named(name, words.near(use.wordAt ?: use.location()), 1), shared.syntax(d.qualifiedName()))
+    // A Name the block is given is a variable there.
+    val inner = new LspNames(scope)
+    var i = 0
+    foreach part in d.partsList() {
+      if !part.isWord() {
+        val e = use.arguments.get(i)
+        i = i + 1
+        if part.kind() == "Name" && e is AST.Id {
+          val given = (e as AST.Id).name()
+          val word = nameWord(e, given)
+          var tp: String? = null
+          foreach b in d.bindersList() { if b.name() == part.name() { tp = typeText(b.typeRef()) } }
+          if word >= 0 { inner.declare(given, local(word, given, described(given, tp))) }
+        } else { visit(e, scope) }
+      }
+    }
+    visit(use.block, inner)
+  }
+
+  def syntaxVariable(part: AST.SyntaxPart, d: AST.SyntaxDefinition, scope: LspNames): void {
+    if part.isWord() { return }
+    val name = part.name() as String
+    val word = words.named(name, words.near(part.location()), 1)
+    if word < 0 { return }
+    scope.declare(name, local(word, name, described(name, part.shown())))
+    val kind = d.kinds.get(part.kind())
+    if kind != null { index.use(words, word + 1, shared.syntax(kind.qualifiedName())) }
+    if part.typeRef() != null { typeWords((part.typeRef() as AST.TypeNode).desc(), word + 2, scope) }
+  }
+
+  def syntaxDefinition(d: AST.SyntaxDefinition): void {
+    val scope = new LspNames(top)
+    typeParameters(d.typeParametersList(), scope)
+    foreach part in d.partsList() { syntaxVariable(part, d, scope) }
+    if d.trailing() != null { syntaxVariable(d.trailing() as AST.SyntaxPart, d, scope) }
+    foreach b in d.bindersList() {
+      typeNode(b.typeRef(), scope)
+      index.use(words, words.named(b.name(), words.near(b.location()), 1), scope.find(b.name()))
+    }
+    typeNode(d.result(), scope)
+    // The branches of a choice are typed apart; as written they are one expression.
+    visit(if d.templates.size() == 1 { d.templates.get(0) } else { d.rawtemplate }, scope)
   }
 
   // ---- members and types ----
@@ -1104,6 +1199,11 @@ public:
         shared.alias(moduleName + a.name(), symbol)
         declareAt(a, a.name(), symbol)
       }
+      else if t is AST.SyntaxDefinition {
+        val d = t as AST.SyntaxDefinition
+        val symbol = shared.syntax(d.qualifiedName())
+        if symbol != null { index.declare(words, words.named(d.name(), words.near(d.location()) + 1, 1), symbol) }
+      }
       else if t is AST.LocalVariableDeclaration { declareVariable(t as AST.LocalVariableDeclaration, top) }
       else if t is AST.DestructuringDeclaration {
         val d = t as AST.DestructuringDeclaration
@@ -1122,6 +1222,7 @@ public:
   /** Records what each name of the file refers to. */
   def resolve(): void {
     imports()
+    syntaxImports()
     foreach t in unit.toplevelsList() {
       if t is AST.TypeDeclaration { visitType(t as AST.TypeDeclaration) }
       else if t is AST.ExtensionDeclaration {
@@ -1142,6 +1243,7 @@ public:
         visitAll(f.ensuresList(), scope)
         visit(f.block(), scope)
       }
+      else if t is AST.SyntaxDefinition { syntaxDefinition(t as AST.SyntaxDefinition) }
       else if t is AST.TypeAliasDeclaration {
         val a = t as AST.TypeAliasDeclaration
         val scope = new LspNames(top)

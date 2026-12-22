@@ -110,6 +110,26 @@ public:
   }
 
   def currentContext(): TypingUnitContext = active as TypingUnitContext
+
+  /** Runs `body` with another unit's names, for the template of a syntax defined there. */
+  def within[A](ctx: TypingUnitContext, body: java.util.function.Supplier[A]): A {
+    val savedActive = active
+    val definition = ctx.currentDefinition()
+    val mapper = ctx.currentMapper()
+    val access = ctx.currentAccess()
+    val params = ctx.currentTypeParams()
+    val suppressed = ctx.reportingSuppressed()
+    active = ctx
+    try { return body.get() }
+    finally {
+      ctx.setCurrentDefinition(definition)
+      ctx.setCurrentMapper(mapper)
+      ctx.setCurrentAccess(access)
+      ctx.setCurrentTypeParams(params)
+      ctx.setReportingSuppressed(suppressed)
+      active = savedActive
+    }
+  }
 }
 
 /** The body pass reads the active unit as each declaration is entered. */

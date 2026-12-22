@@ -1,0 +1,238 @@
+module onion.compiler.rewrite
+
+import {
+  java.util.ArrayList
+  java.util.HashSet
+  java.util.List
+  java.util.Set
+  onion.compiler.AST
+}
+
+/** A condition that cannot be answered while compiling. */
+final class NotConstant extends RuntimeException("not a constant condition") {}
+
+/** Answers a `when` over the literal a use was given: `k.value < 0`, `k.value.length() == 3 && ...`. */
+final class LiteralCondition(val name: String, val value: Object) {
+  static def unknown(): NotConstant = new NotConstant()
+
+  static def isText(x: Object): Boolean = x is String
+  static def number(x: Object): JDouble =
+    if x is Number { new JDouble((x as Number).doubleValue()) } else { throw unknown() }
+
+  static def compared(a: Object, b: Object): Int {
+    if a is JLong && b is JLong { return (a as JLong).compareTo(b as JLong) }
+    if a is String && b is String { return (a as String).compareTo(b as String) }
+    return number(a).compareTo(number(b))
+  }
+
+  static def same(a: Object, b: Object): Boolean {
+    if a is Number && b is Number { return compared(a, b) == 0 }
+    if a.getClass() != b.getClass() { throw unknown() }
+    return a.equals(b)
+  }
+
+  static def truth(x: Object): Boolean = if x is JBoolean { (x as JBoolean).booleanValue() } else { throw unknown() }
+
+  static def arithmetic(symbol: String, a: Object, b: Object): Object {
+    if symbol == "+" && a is String && b is String { return (a as String) + (b as String) }
+    if a is JLong && b is JLong {
+      val x = (a as JLong).longValue()
+      val y = (b as JLong).longValue()
+      if y == 0L && (symbol == "/" || symbol == "%") { throw unknown() }
+      return select symbol {
+        case "+": x + y
+        case "-": x - y
+        case "*": x * y
+        case "/": x / y
+        else: x % y
+      }
+    }
+    val x = number(a).doubleValue()
+    val y = number(b).doubleValue()
+    return select symbol {
+      case "+": x + y
+      case "-": x - y
+      case "*": x * y
+      case "/": x / y
+      else: x % y
+    }
+  }
+
+  def text(m: AST.MethodCall): Object {
+    val on = eval(m.target())
+    if !(on is String) { throw unknown() }
+    val s = on as String
+    val given = new ArrayList[Object]()
+    foreach a in m.argsList() { given.add(eval(a)) }
+    if given.isEmpty() {
+      if m.name() == "length" { return s.length() as Long }
+      if m.name() == "isEmpty" { return s.isEmpty() }
+      if m.name() == "isBlank" { return s.isBlank() }
+    }
+    if given.size() == 1 && given.get(0) is String {
+      val other = given.get(0) as String
+      if m.name() == "startsWith" { return s.startsWith(other) }
+      if m.name() == "endsWith" { return s.endsWith(other) }
+      if m.name() == "contains" { return s.contains(other) }
+      if m.name() == "matches" { return s.matches(other) }
+    }
+    throw unknown()
+  }
+
+public:
+  /** The value of a literal; null when `e` is none. */
+  static def literal(e: AST.Expression): Object? {
+    select e {
+      case n is AST.IntegerLiteral: return n.value() as Long
+      case n is AST.LongLiteral: return n.value()
+      case n is AST.ShortLiteral: return n.value() as Long
+      case n is AST.ByteLiteral: return n.value() as Long
+      case n is AST.DoubleLiteral: return n.value()
+      case n is AST.FloatLiteral: return n.value() as Double
+      case n is AST.BooleanLiteral: return n.value()
+      case n is AST.CharacterLiteral: return "" + n.value()
+      case n is AST.StringLiteral: return n.value()
+      case n is AST.Negate:
+        val inner = literal(n.term())
+        if inner is JLong { return 0L - (inner as JLong).longValue() }
+        if inner is JDouble { return 0.0 - (inner as JDouble).doubleValue() }
+        return null
+      else: return null
+    }
+  }
+
+  /** A literal of the type a `Literal[...]` names, to try a condition on where it is defined. */
+  static def sample(typeName: String): Object =
+    select typeName {
+      case "String", "Char": "a"
+      case "Boolean": true
+      case "Double", "Float": 1.0
+      else: 1L
+    }
+
+  def eval(e: AST.Expression): Object {
+    val constant = literal(e)
+    if constant != null { return constant }
+    select e {
+      case n is AST.Id:
+        if n.name() == name { return value }
+        throw unknown()
+      case n is AST.MemberSelection:
+        val on: AST.Expression? = n.target()
+        if n.name() == "value" && on is AST.Id && (on as AST.Id).name() == name { return value }
+        if on != null && n.name() == "length" {
+          val s = eval(on)
+          if s is String { return (s as String).length() as Long }
+        }
+        throw unknown()
+      case n is AST.MethodCall: return text(n)
+      case n is AST.Not: return !truth(eval(n.term()))
+      case n is AST.Negate: return arithmetic("-", 0L, eval(n.term()))
+      case n is AST.LogicalAnd: return truth(eval(n.lhs())) && truth(eval(n.rhs()))
+      case n is AST.LogicalOr: return truth(eval(n.lhs())) || truth(eval(n.rhs()))
+      case n is AST.Equal: return same(eval(n.lhs()), eval(n.rhs()))
+      case n is AST.NotEqual: return !same(eval(n.lhs()), eval(n.rhs()))
+      case n is AST.LessThan: return compared(eval(n.lhs()), eval(n.rhs())) < 0
+      case n is AST.LessOrEqual: return compared(eval(n.lhs()), eval(n.rhs())) <= 0
+      case n is AST.GreaterThan: return compared(eval(n.lhs()), eval(n.rhs())) > 0
+      case n is AST.GreaterOrEqual: return compared(eval(n.lhs()), eval(n.rhs())) >= 0
+      case n is AST.Addition: return arithmetic("+", eval(n.lhs()), eval(n.rhs()))
+      case n is AST.Subtraction: return arithmetic("-", eval(n.lhs()), eval(n.rhs()))
+      case n is AST.Multiplication: return arithmetic("*", eval(n.lhs()), eval(n.rhs()))
+      case n is AST.Division: return arithmetic("/", eval(n.lhs()), eval(n.rhs()))
+      case n is AST.Modulo: return arithmetic("%", eval(n.lhs()), eval(n.rhs()))
+      else: throw unknown()
+    }
+  }
+
+  def holds(e: AST.Expression): Boolean = truth(eval(e))
+}
+
+/** One `case name is Kind[Type] when condition` of a choice. */
+record SyntaxCase(at: AST.Node, name: String, kind: String, typeName: String?, condition: AST.Expression?)
+
+/** The cases that lead to one block. */
+record SyntaxBranch(cases: List[SyntaxCase], body: AST.BlockExpression)
+
+/**
+ * A template that starts with `select n { case k is Literal[Int]: ...; else: ... }`, where `n` is a
+ * variable of the pattern. The branch is chosen while compiling, from what the use has written.
+ */
+final class SyntaxChoice(val variable: String, val branches: List[SyntaxBranch], val otherwise: AST.BlockExpression?, val ordinary: AST.Node?) {
+  static def caseOf(p: AST.Pattern, defined: Set[String]): SyntaxCase? {
+    if p is AST.GuardedPattern {
+      val inner = caseOf((p as AST.GuardedPattern).pattern(), defined)
+      return if inner == null { null } else { new SyntaxCase(inner.at(), inner.name(), inner.kind(), inner.typeName(), (p as AST.GuardedPattern).guard()) }
+    }
+    if !(p is AST.TypePattern) { return null }
+    val t = p as AST.TypePattern
+    val desc = t.typeRef().desc()
+    if desc is AST.ParameterizedType {
+      val applied = desc as AST.ParameterizedType
+      if applied.component().toString() != "Literal" || applied.paramsList().size() != 1 { return null }
+      return new SyntaxCase(t, t.name(), "Literal",
+        OnionSyntaxResolution::typeName(new AST.TypeNode(t.location(), applied.paramsList().get(0), false)), null)
+    }
+    val kind = desc.toString()
+    if kind == "Name" || kind == "Literal" || defined.contains(kind) { return new SyntaxCase(t, t.name(), kind, null, null) }
+    return null
+  }
+
+public:
+  /** The choice `template` makes, or null when it is an ordinary expression. */
+  static def of(template: AST.Expression, variables: Set[String], defined: Set[String]): SyntaxChoice? {
+    var body = template
+    if body is AST.BlockExpression && (body as AST.BlockExpression).elementsList().size() == 1 {
+      val only: Object = (body as AST.BlockExpression).elementsList().get(0)
+      if only is AST.SelectExpression { body = only as AST.SelectExpression }
+    }
+    if !(body is AST.SelectExpression) { return null }
+    val s = body as AST.SelectExpression
+    if !(s.condition() is AST.Id) || !variables.contains((s.condition() as AST.Id).name()) { return null }
+    val branches = new ArrayList[SyntaxBranch]()
+    var ordinary: AST.Node? = null
+    var any = false
+    foreach each in s.casesList() {
+      val cases = new ArrayList[SyntaxCase]()
+      foreach p in each.first() {
+        val c = caseOf(p, defined)
+        if c == null { ordinary = p } else {
+          cases.add(c)
+          any = true
+        }
+      }
+      branches.add(new SyntaxBranch(cases, each.second()))
+    }
+    if !any { return null }
+    return new SyntaxChoice((s.condition() as AST.Id).name(), branches, s.elseBlock(), ordinary)
+  }
+
+  /** The text of a branch that is `error("...")`; null for any other. */
+  static def rejection(body: AST.BlockExpression): String? {
+    if body.elementsList().size() != 1 { return null }
+    val only: Object = body.elementsList().get(0)
+    if !(only is AST.UnqualifiedMethodCall) { return null }
+    val call = only as AST.UnqualifiedMethodCall
+    if call.name() != "error" || call.argsList().size() != 1 || !(call.argsList().get(0) is AST.StringLiteral) { return null }
+    return (call.argsList().get(0) as AST.StringLiteral).value()
+  }
+
+  /** `body` with the name its `case` gives the variable. */
+  def bound(body: AST.BlockExpression, name: String): AST.Expression {
+    if name == variable || name == "_" || !mentions(body, name) { return body }
+    val elements = new ArrayList[AST.BlockElement]()
+    val at = body.location()
+    val untyped: AST.TypeNode? = null
+    elements.add(new AST.LocalVariableDeclaration(at, onion.compiler.Modifier::FINAL, name, untyped as AST.TypeNode, new AST.Id(at, variable)))
+    elements.addAll(body.elementsList())
+    return new AST.BlockExpression(at, elements, body.assignedNamesSet())
+  }
+
+  static def mentions(value: Object?, name: String): Boolean {
+    if value == null || value is String { return false }
+    if value is AST.Id && (value as AST.Id).name() == name { return true }
+    val parts = AST::parts(value)
+    if parts != null { foreach part in parts { if mentions(part, name) { return true } } }
+    return false
+  }
+}

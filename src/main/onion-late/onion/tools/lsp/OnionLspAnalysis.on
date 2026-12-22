@@ -53,6 +53,7 @@ final class OnionLspAnalysis {
   static val ENUM_DECL: Pattern = re"enum\s+(\w+)"
   static val RECORD_DECL: Pattern = re"record\s+(\w+)"
   static val METHOD_DECL: Pattern = re"def\s+(\w+)\s*[\[(]"
+  static val SYNTAX_DECL: Pattern = re"^\s*syntax\((\w+)\)"
   static val FIELD_DECL: Pattern = re"(?:static\s+)?(?:val|var)\s+(\w+)\s*:"
   static val ARGUMENTS: Pattern = re"def\s+\w+\s*\(\s*([^)]+)\)"
   static val ARGUMENT: Pattern = re"(\w+)\s*:"
@@ -574,6 +575,7 @@ public:
       outline(out, ENUM_DECL, line, SymbolKind::Enum, n)
       outline(out, RECORD_DECL, line, SymbolKind::Struct, n)
       outline(out, METHOD_DECL, line, SymbolKind::Method, n)
+      outline(out, SYNTAX_DECL, line, SymbolKind::Function, n)
       if line.matches(FIELD_LINE) { outline(out, FIELD_DECL, line, SymbolKind::Field, n) }
     }
     return out

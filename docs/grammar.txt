@@ -6,9 +6,10 @@ block_comment        ::= '/*' ... '*/'
 line_comment         ::= '//' ... EOL
 shell_comment        ::= '#!' ... EOL
 
-compile_unit         ::= module_decl? import_decl? (top_level [';'])+ EOF   (* the ';' only right after a '}' *)
+compile_unit         ::= module_decl? import_decl? syntax_import* (top_level [';'])+ EOF   (* the ';' only right after a '}' *)
 top_level            ::= block_element
                        | modifiers? (class_decl | interface_decl | record_decl | annotation_decl | function_decl | global_var_decl)
+                       | syntax_decl
 
 module_decl          ::= 'module' id ('.' id)* eos
 
@@ -16,6 +17,16 @@ import_decl           ::= 'import' '{' import_item* '}'
 import_item           ::= (alias_import | wildcard_import) eos
 alias_import          ::= id '=' fqcn
 wildcard_import       ::= fqcn ('.' '*')?
+
+syntax_import         ::= 'import' 'syntax' '{' (fqcn ('.' '*')? eos)* '}'   (* module name, then syntax name *)
+
+syntax_decl           ::= 'syntax' '(' id ')' type_params? syntax_pattern ':' type '=' (expr | 'error' '(' string ')')
+syntax_pattern        ::= syntax_var string                                  (* 1s: an expression, then the word *)
+                        | id '!' '(' (syntax_var | string)* ')' [syntax_block]
+syntax_var            ::= id ':' ('Expr' '[' type ']' | 'Literal' '[' type ']' | 'Type' '[' type ']' | 'Name' | id)
+syntax_block          ::= id ':' ('Block' | 'Loop') '[' type ']' ('with' id ':' type (',' id ':' type)*)?
+syntax_use            ::= expr id                                            (* on one line; binds tighter than '+' *)
+                        | id '!' '(' ... ')' block?
 
 access               ::= 'public' | 'protected' | 'private'
 modifier              ::= 'final' | 'internal' | 'volatile' | 'synchronized' | 'static' | 'inherited'

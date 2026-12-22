@@ -75,7 +75,7 @@ onion benchmarks/server/Soak.on --minutes 240 --out soak-tls.csv --tls   # over 
 | | HTTP | HTTPS | HTTPS with HTTP/2 |
 |---|--:|--:|--:|
 | Commit | `33cc24e` | `75fcc29` | `d9bb44d` |
-| JDK | 21 | 21 | 25, with virtual threads |
+| JDK | not noted | not noted | 25, with virtual threads |
 | Lasted | 240 minutes | 240 minutes | 60 minutes |
 | Requests answered | 34,831,473 | 34,507,135 | 10,800,635 |
 | Of them over HTTP/2 | | | 2,468,844 |

@@ -32,8 +32,8 @@ Measured on 2026-12-22 on a 4-core machine with JDK 21, at `3eb7471`.
 
 - [x] Everyday text and file work needs no Java class: `s[0]`, `foreach c in s`, `println()`,
       `Proc::run(list)`, `Files::createTempDir`, `Files::deleteDir`.
-- [ ] A method can be passed where a function is expected: `xs.map(Json::parse)`. Today it is an
-      error, and a lambda is needed.
+- [x] A method can be passed where a function is expected: `xs.map(Json::parse)`,
+      `xs.map(String::trim)`.
 
 ### 2. A service on a database, without surprises
 

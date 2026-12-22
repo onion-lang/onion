@@ -126,7 +126,7 @@ public:
       case n is AST.Posit: return host.unaryNumeric(n, "+", plus, context)
       case n is AST.PostDecrement: return host.postUpdate(n, n.term(), "--", subtract, context)
       case n is AST.PostIncrement: return host.postUpdate(n, n.term(), "++", add, context)
-      case n is AST.StaticMemberSelection: return host.staticMemberSelection(n)
+      case n is AST.StaticMemberSelection: return host.staticMemberSelection(n, context, expected)
       case n is AST.ClassLiteral: return host.classLiteral(n)
       case n is AST.SuperMethodCall: return host.superMethodCall(n, context, expected)
       case n is AST.BlockExpression: return host.block(n, context, expected)

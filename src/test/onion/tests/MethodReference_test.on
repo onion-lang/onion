@@ -1,0 +1,89 @@
+import { regression.WarningSuite }
+
+/** `Type::method` where a function is expected. */
+class MethodReferenceSpec extends WarningSuite {
+  val types: String = """record P(name: String, age: Int) {
+public:
+  static def of(s: String): P = new P(s, 1)
+}
+class Q {
+private:
+  static def hidden(s: String): Int = 1
+public:
+  static val K: Int = 5
+  static def zero(): Int = 7
+  static def inc(x: Int): Int = x + 1
+  static def twice(f: Int -> Int, x: Int): Int = f(f(x))
+  static def pad(s: String): String = s + "."
+  static def pad(s: String, n: Int): String = s + n
+  static def first(x: Int): String = "s" + x
+  def first(): String = "i"
+}
+"""
+
+  def program(code: String): String =
+    types + "class T {\npublic:\n  static def main(args: String[]): String {\n" + code + "\n  }\n}\n"
+
+  def gives(expected: String, code: String): void { assertSuccess(expected, runScript(program(code), "None")) }
+  def codes(code: String): List[String] = errorCodes(program(code), "Test.on", 10)
+
+public:
+  def this {
+    test("a static method as an argument, to a List's method, a static method and a constructor's SAM") {
+      gives("[1, 2]", "return \"\" + [\"1\", \"2\"].map(Json::parse)")
+      gives("3", "return \"\" + Q::twice(Q::inc, 1)")
+      gives("3", "return \"\" + Q::twice(x = 1, f = Q::inc)")
+      gives("[P(name=q, age=1)]", "return \"\" + [\"q\"].map(P::of)")
+    }
+
+    test("an instance method takes its receiver first, a record's accessor included") {
+      gives("[a, b]", "return \"\" + [\" a\", \"b \"].map(String::trim)")
+      gives("[b]", "return \"\" + [new P(\"b\", 2)].map(P::name)")
+      gives("[2, 1]", "return \"\" + [[1, 2], [3]].map(java.util.List::size)")
+      gives("true", "val c: java.util.Comparator[String] = String::compareTo\nreturn \"\" + (c.compare(\"a\", \"b\") < 0)")
+    }
+
+    test("a void method fits forEach") {
+      gives("done", "[1, 2].forEach(IO::println)\nreturn \"done\"")
+    }
+
+    test("the target type picks the parameter count; as an argument the smallest is used") {
+      gives("a3", "val f: (String, Int) -> String = Q::pad\nreturn f(\"a\", 3)")
+      gives("a.", "val f: String -> String = Q::pad\nreturn f(\"a\")")
+      gives("[a.]", "return \"\" + [\"a\"].map(Q::pad)")
+      gives("4", "val f: (Int, Int) -> Int = Math::max\nreturn \"\" + f(3, 4)")
+    }
+
+    test("gives no warning the lambda would not give") {
+      foreach code in ["val f: (Int, Int) -> Int = Math::max", "val f: Int -> String = JInteger::toString"] {
+        assert(checkedWarnings(program(code + "\nreturn \"\" + f"), "W0015").isEmpty, code)
+      }
+    }
+
+    test("a static method wins over an instance method") {
+      gives("[s1]", "return \"\" + [1].map(Q::first)")
+    }
+
+    test("a static field and a no-argument method are still values") {
+      gives("12", "return \"\" + (Q::K + Q::zero)")
+      gives("6", "return \"\" + Q::inc(Q::K)")
+      gives("8", "return \"\" + Q::inc(Q::zero)")
+    }
+
+    test("what does not fit is reported") {
+      assert(codes("return \"\" + [1].map(Math::max)").contains("E0101"))
+      assert(codes("return \"\" + [1].map(String::length)").contains("E0000"))
+      assert(codes("return \"\" + [\"a\"].map(String::nope)").contains("E0004"))
+      assert(codes("return \"\" + [\"a\"].map(Nope::trim)").contains("E0003"))
+      assert(codes("return \"\" + [\"a\"].map(Q::hidden)").contains("E0013"))
+    }
+
+    test("without a function type it is E0004, with a hint") {
+      assert(codes("val f = String::trim\nreturn \"\"").contains("E0004"))
+      val messages = errorMessages(program("val f = String::trim\nreturn \"\""), "Test.on", 10).join("; ")
+      assert(messages.contains("xs.map(C::trim)"), messages)
+    }
+  }
+}
+
+new MethodReferenceSpec().run()

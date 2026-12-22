@@ -130,6 +130,23 @@ repeat(1) { try { Integer::parseInt("x") } catch e: Exception { println("not a n
 
 結果が使われる場所では、これまでどおりすべての分岐に値が必要です（`E0000`）。
 
+## メソッドを渡す
+
+関数が求められる場所では、`型::メソッド` が、そのメソッドを呼ぶラムダの代わりになります。
+
+```onion
+val nums = ["1", "2"].map(Json::parse)       // s -> Json::parse(s)
+val names = [" a ", "b "].map(String::trim)  // (s: String) -> s.trim()
+["x", "y"].forEach(IO::println)
+val larger: (Int, Int) -> Int = Math::max
+```
+
+- static メソッドは、関数の引数をそのまま受け取ります。インスタンスメソッドは、最初の引数をレシーバ(呼び出す対象)にします。
+- 同じ名前のメソッドが両方にあるときは、static メソッドを選びます。
+- 呼び出しの引数では、引数の数が最も少ないオーバーロードを使います。ほかのものを使うときはラムダを書きます。
+- static フィールドと、引数なしで値を返す static メソッドは、これまでどおりその値になります。
+- `val f = String::trim` は、どの関数型か決まらないため E0004 になります。
+
 ## JavaのSAM変換
 
 シングルアブストラクトメソッド（SAM）を持つJavaインターフェースにラムダを渡せます：

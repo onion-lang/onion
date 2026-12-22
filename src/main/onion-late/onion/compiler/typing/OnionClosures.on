@@ -772,6 +772,14 @@ public:
     return result as TypedAST.Term
   }
 
+  /** Whether the function type `target` has an abstract method of `arity` parameters. */
+  def takes(target: TypedAST.ClassType, arity: Int): Boolean {
+    foreach m in host.methods(host.rawOf(host.functionalView(target))) {
+      if host.isAbstract(m) && !isPublicObjectMethod(m) && m.arguments().length == arity { return true }
+    }
+    return false
+  }
+
   def matchesSam(node: AST.ClosureExpression, context: LocalContext, target: TypedAST.Type): Int =
     matchesSamOrUnknown(node, context, target)
 }

@@ -50,7 +50,7 @@ final class OnionLocals {
   /** Reads a box's value; the box holds a reference as Object, so its static type is restored. */
   static def unbox(gen: GeneratorAdapter, boxType: AsmType, tp: TypedAST.Type): void {
     gen.getField(boxType, "value", boxedValueType(tp))
-    if !tp.isBasicType() { gen.checkCast(AsmUtil::asmType(tp)) }
+    if !tp.isBasicType() { gen.checkCast(OnionLocals::localType(tp)) }
   }
 
   static def loadCaptured(gen: GeneratorAdapter, closure: OnionClosureLocalVarContext, binding: ClosureLocalBinding, fieldType: AsmType): void {
@@ -105,13 +105,13 @@ final class OnionLocals {
       gen.loadLocal(CodegenGlue::slot(localVars, ref.index(), boxType))
       unbox(gen, boxType, ref.`type`())
     } else {
-      gen.loadLocal(CodegenGlue::slot(localVars, ref.index(), AsmUtil::asmType(ref.`type`())))
+      gen.loadLocal(CodegenGlue::slot(localVars, ref.index(), OnionLocals::localType(ref.`type`())))
     }
   }
 
   /** A write of a local that is the method's or closure's own. A parameter's slot holds the argument itself, never a box. */
   def setOwn(gen: GeneratorAdapter, set: TypedAST.SetLocal, className: String, localVars: OnionLocalVarContext): void {
-    val valueType = AsmUtil::asmType(set.`type`())
+    val valueType = OnionLocals::localType(set.`type`())
     if localVars.isParameter(set.index()) {
       host.emitValue(gen, set.value(), className, localVars)
       copy(gen, valueType)
@@ -126,6 +126,13 @@ final class OnionLocals {
   }
 
 public:
+  /**
+   * The type a local holds its value in. `val y = { return 1 }` infers `Nothing`: no value ever
+   * arrives, but the dead code after it still stores and reads `y`, so it needs a real slot.
+   */
+  static def localType(tp: TypedAST.Type): AsmType =
+    if tp.isBottomType() { OnionLocals::OBJECT } else { AsmUtil::asmType(tp) }
+
   def this(host: GenerationClassHost) {
     this.host = host
   }
@@ -140,7 +147,7 @@ public:
             loadCaptured(gen, closure, binding, boxType)
             unbox(gen, boxType, binding.tp())
           } else {
-            loadCaptured(gen, closure, binding, AsmUtil::asmType(binding.tp()))
+            loadCaptured(gen, closure, binding, OnionLocals::localType(binding.tp()))
           }
         } else if ref.frame() == 0 {
           refOwn(gen, ref, localVars)
@@ -176,8 +183,8 @@ public:
         } else if binding != null {
           gen.loadThis()
           host.emitValue(gen, set.value(), className, localVars)
-          copyUnder(gen, AsmUtil::asmType(set.`type`()))
-          gen.putField(AsmUtil::objectType(closure.closureClassName()), closure.capturedFieldName(binding), AsmUtil::asmType(binding.tp()))
+          copyUnder(gen, OnionLocals::localType(set.`type`()))
+          gen.putField(AsmUtil::objectType(closure.closureClassName()), closure.capturedFieldName(binding), OnionLocals::localType(binding.tp()))
         } else if set.frame() != 0 {
           throw new IllegalStateException("Non-captured variable with frame=" + set.frame() + ", index=" + set.index() + " in closure context")
         } else {

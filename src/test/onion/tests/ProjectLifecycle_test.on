@@ -65,6 +65,17 @@ public:
       assert(Files::isSymbolicLink(target))
       assertEquals(Files::readString(sentinel), "keep")
     }
+
+    test("a test that calls System::exit fails the run") {
+      val root = create("exits")
+      write(root, "tests/a_test.on", "System::exit(0)\n")
+      val command = [System::getProperty("java.home") + "/bin/java", "-cp", System::getProperty("java.class.path"),
+        "onion.tools.OnionCli", "test"]
+      val process = new ProcessBuilder(command).directory(root.toFile()).redirectErrorStream(true).start()
+      val output = new String(process.getInputStream().readAllBytes(), "UTF-8")
+      assertEquals(process.waitFor(), 1)
+      assert(output.contains("error: tests/a_test.on: the test called System::exit"), output)
+    }
   }
 }
 

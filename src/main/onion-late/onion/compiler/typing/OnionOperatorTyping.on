@@ -563,10 +563,12 @@ public:
       }
       return none()
     }
-    if term is TypedAST.ByteValue && host.isUnaryMinus(kind) {
+    // A literal with its sign, `-128B`, keeps its type. In `-(-128B)` the operand is that whole
+    // literal: negating it is an Int like any other `-b`, or 128 would wrap back to -128.
+    if node.term() is AST.ByteLiteral && term is TypedAST.ByteValue && host.isUnaryMinus(kind) {
       return new TypedAST.ByteValue(term.location(), (-((term as TypedAST.ByteValue).value() as Int)) as Byte)
     }
-    if term is TypedAST.ShortValue && host.isUnaryMinus(kind) {
+    if node.term() is AST.ShortLiteral && term is TypedAST.ShortValue && host.isUnaryMinus(kind) {
       return new TypedAST.ShortValue(term.location(), (-((term as TypedAST.ShortValue).value() as Int)) as Short)
     }
     // `-x` on a Char, Byte or Short is an Int, as in Java (#2317, #2318).

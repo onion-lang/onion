@@ -711,7 +711,7 @@ final class OnionSemanticMessages conforms SemanticMessageText {
       } else if isVararg && params.length > 0 {
         val last: Object = params[params.length - 1]
         if isArray(last) && !(argTypes.length == params.length && argTypes[i].isArrayType()) {
-          p = array(last).component()
+          p = array(last).base()
         } else {
           p = last
         }
@@ -1558,7 +1558,7 @@ final class OnionSemanticMessages conforms SemanticMessageText {
     val lastParam: Object = params[last]
     if isArray(lastParam) {
       val direct = args.length == params.length && k == last && isArray(args[k])
-      return if direct { lastParam } else { array(lastParam).component() }
+      return if direct { lastParam } else { array(lastParam).base() }
     }
     if k == last && args.length == params.length { return lastParam }
     return null

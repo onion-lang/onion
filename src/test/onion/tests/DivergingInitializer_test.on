@@ -1,0 +1,47 @@
+import { regression.ShellSuite }
+
+/** A local whose initializer never gives a value: its type is `Nothing`, and it still needs a slot. */
+class DivergingInitializerSpec extends ShellSuite {
+public:
+  def this {
+    test("a block that returns") {
+      assertSuccess(100, runScript("def main(args: String[]): Int { val y = { return 100 }\n return y }", "None"))
+    }
+
+    test("branches that return and throw, read by a closure") {
+      val r = runScript("""def pick(c: Boolean): Int {
+  val y = if c { return 1 } else { throw new Exception("no") }
+  val g: () -> Object = () -> { y }
+  println(g())
+  return y
+}
+def main(args: String[]): String {
+  try { pick(false) } catch e: Exception { return pick(true) + e.getMessage() }
+  return ""
+}""", "None")
+      assertSuccess("1no", r)
+    }
+
+    test("a variable the closure also writes") {
+      val r = runScript("""def f(): Int {
+  var y = { return 3 }
+  val h = () -> { y = y }
+  h()
+  return y
+}
+def main(args: String[]): Int = f()""", "None")
+      assertSuccess(3, r)
+    }
+
+    test("break in a loop") {
+      val r = runScript("""def main(args: String[]): String {
+  while true { val s = { break }
+  }
+  return "done"
+}""", "None")
+      assertSuccess("done", r)
+    }
+  }
+}
+
+new DivergingInitializerSpec().run()

@@ -93,21 +93,6 @@ final class OnionConstructionTyping {
   static def withoutNullable(t: TypedAST.Type): TypedAST.Type =
     if t is TypedAST.NullableType { (t as TypedAST.NullableType).innerType() } else { t }
 
-  /** `m[1]` on a `Map[Long, V]`: the Int index widened to the key's primitive (#2825). */
-  def widenMapIndex(receiver: TypedAST.Type, index: TypedAST.Term): TypedAST.Term {
-    val from = index.`type`()
-    if !(receiver is TypedAST.AppliedClassType) { return index }
-    val app = receiver as TypedAST.AppliedClassType
-    if asType(app.raw()).name() != "java.util.Map" || app.typeArguments().length != 2 { return index }
-    val key = withoutNullable(app.typeArguments()[0])
-    if !(from is TypedAST.BasicType) || host.isVoidOrBoolean(from) { return index }
-    val target: TypedAST.Type? = if key is TypedAST.BasicType { key } else { host.unboxedType(key) }
-    if target == null { return index }
-    val t = target as TypedAST.Type
-    if host.isVoidOrBoolean(t) || t == from || !host.isAssignable(t, from) { return index }
-    return new TypedAST.AsInstanceOf(index.location(), index, t)
-  }
-
   def badArrayIndex(node: AST.Node, index: TypedAST.Term): Boolean {
     if host.isIntegerTerm(index) { return false }
     host.report(host.INCOMPATIBLE_TYPE(), node, items2(host.intType(), index.`type`()))
@@ -537,7 +522,7 @@ final class OnionConstructionTyping {
         val lastArg: TypedAST.Term? = if args.length > 0 { args[args.length - 1] } else { null }
         if candidate.isVararg() && fs.length > 0 && fs[fs.length - 1] is TypedAST.ArrayType &&
            !(args.length == fs.length && lastArg != null && (lastArg as TypedAST.Term).`type`() is TypedAST.ArrayType) {
-          val component = (fs[fs.length - 1] as TypedAST.ArrayType).component()
+          val component = (fs[fs.length - 1] as TypedAST.ArrayType).base()
           val extra = args.length - (fs.length - 1)
           val count = if extra > 0 { fs.length - 1 + extra } else { fs.length - 1 }
           formals = new TypedAST.Type[count]
@@ -667,6 +652,21 @@ final class OnionConstructionTyping {
   }
 
 public:
+  /** `m[1]` on a `Map[Long, V]`: the Int index widened to the key's primitive (#2825). */
+  def widenMapIndex(receiver: TypedAST.Type, index: TypedAST.Term): TypedAST.Term {
+    val from = index.`type`()
+    if !(receiver is TypedAST.AppliedClassType) { return index }
+    val app = receiver as TypedAST.AppliedClassType
+    if asType(app.raw()).name() != "java.util.Map" || app.typeArguments().length != 2 { return index }
+    val key = withoutNullable(app.typeArguments()[0])
+    if !(from is TypedAST.BasicType) || host.isVoidOrBoolean(from) { return index }
+    val target: TypedAST.Type? = if key is TypedAST.BasicType { key } else { host.unboxedType(key) }
+    if target == null { return index }
+    val t = target as TypedAST.Type
+    if host.isVoidOrBoolean(t) || t == from || !host.isAssignable(t, from) { return index }
+    return new TypedAST.AsInstanceOf(index.location(), index, t)
+  }
+
   def this(host: ConstructionHost) {
     this.host = host
   }

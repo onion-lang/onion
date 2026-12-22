@@ -1,0 +1,34 @@
+import { regression.ShellSuite }
+
+/** `String[][]` is one type, whether it was written so or is a varargs array of `String[]`. */
+class ArrayTypeIdentitySpec extends ShellSuite {
+public:
+  def this {
+    test("a varargs array of String[] after a String[][] was used") {
+      val r = runScript("""import { java.util.List as JList }
+def main(args: String[]): String {
+  val grid = new String[2][1]
+  val row: String[] = ["a", "b", "c"].toArray(new String[0])
+  return grid.length + "," + JList::of[String[]](row).size()
+}""", "None")
+      assertSuccess("2,1", r)
+    }
+
+    test("String[]... in a method and a constructor") {
+      val r = runScript("""class V {
+public:
+  val n: Int
+  def this(xs: String[]...) { n = xs.length }
+  static def f(xs: String[]...): Int = xs.length
+}
+def main(args: String[]): String {
+  val s = ["a"].toArray(new String[0])
+  val g = new String[2][2]
+  return new V(s, s, s).n + "," + V::f(s) + "," + V::f(g) + "," + V::f()
+}""", "None")
+      assertSuccess("3,1,2,0", r)
+    }
+  }
+}
+
+new ArrayTypeIdentitySpec().run()

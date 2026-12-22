@@ -285,7 +285,7 @@ public:
 
   def emitNewArrayWithValues(node: TypedAST.NewArrayWithValues): void {
     val values = node.values()
-    val componentType = AsmUtil::asmType(node.arrayType().component())
+    val componentType = AsmUtil::asmType(node.arrayType().base())
     gen.push(values.length)
     gen.newArray(componentType)
     if anyTry(values) {

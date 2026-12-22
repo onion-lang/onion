@@ -143,8 +143,9 @@ public:
       "  --contract-seed <n>         RNG seed for sampling a predicate with parameters\n" +
       "  --contract-samples <n>      Number of samples generated per predicate parameter\n" +
       "  --effects                   Print each method's inferred effect set to stderr\n" +
-      "  --contracts <off|check>\n" +
-      "                              Accept contract clauses (requires/ensures/invariant/history) and check them statically; default: off\n" +
+      "  --contracts <off|check|runtime>\n" +
+      "                              Accept contract clauses (requires/ensures/invariant/history) and check them statically;\n" +
+      "                              runtime also enforces requires at run time; default: check\n" +
       "  --print-classpath           Print the classpath to run the output with (the -d\n" +
       "                              directory, -classpath, and the jars of the files'\n" +
       "                              //> using directives) and exit without compiling\n" +

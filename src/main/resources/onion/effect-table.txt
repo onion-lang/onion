@@ -30,6 +30,7 @@ onion.Archive#gunzip=pure
 onion.Files#readText=read
 onion.Files#readBytes=read
 onion.Files#readLines=read
+onion.Files#eachLine=read
 onion.Files#exists=read
 onion.Files#isDirectory=read
 onion.Files#isFile=read
@@ -76,6 +77,12 @@ onion.FileResource#csvRows=read
 onion.FileResource#json=read
 onion.FileResource#write=write
 onion.FileResource#append=write
+
+# ---- logging ---------------------------------------------------------------
+
+# Log lines go to standard error. The time they carry is not visible to the program.
+onion.Log#*=console
+onion.Log#isEnabled=pure
 
 # ---- processes -------------------------------------------------------------
 
@@ -287,6 +294,7 @@ onion.OnionMath#random=rand
 onion.Args#*=pure
 onion.Args$Parsed#*=pure
 onion.Assert#*=pure
+onion.TextDifference#*=pure
 onion.Codec#*=pure
 onion.Colls#*=pure
 onion.Csv#*=pure
@@ -335,6 +343,7 @@ onion.SepByShape#*=pure
 # List's groupBy/countBy replaced onion.Maps; Iterable's replaced onion.Iterables)
 onion.prelude.Extension$Set_T#*=pure
 onion.prelude.Extension$Map_K_V#*=pure
+onion.prelude.Extension$Map_K_V#getOrPut=mutate
 onion.prelude.Extension$List_T#*=pure
 onion.prelude.Extension$List_C#*=pure
 onion.prelude.Extension$Iterable_T#*=pure
@@ -344,6 +353,7 @@ onion.prelude.Extension$long_Array#*=pure
 onion.prelude.Extension$double_Array#*=pure
 onion.prelude.Extension$float_Array#*=pure
 onion.prelude.Extension$boolean_Array#*=pure
+onion.prelude.Extension$char#*=pure
 onion.prelude.Extension$char_Array#*=pure
 onion.prelude.Extension$byte_Array#*=pure
 onion.prelude.Extension$short_Array#*=pure

@@ -25,7 +25,8 @@ public:
       if e == a && expected != null && actual != null {
         throw new AssertionError(("Expected <" + e + "> (" + expected.getClass().getSimpleName() + ") but was <" + a + "> (" + actual.getClass().getSimpleName() + ")") as Object)
       }
-      throw new AssertionError(("Expected <" + e + "> but was <" + a + ">") as Object)
+      val difference = if expected is String && actual is String { TextDifference::describe(e, a) } else { null }
+      throw new AssertionError((difference ?: "Expected <" + e + "> but was <" + a + ">") as Object)
     }
   }
 

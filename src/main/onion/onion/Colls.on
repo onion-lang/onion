@@ -348,6 +348,14 @@ public:
     return result
   }
 
+  /** `f` of each pair of elements at the same position. The longer list's remaining elements are left out. */
+  static def zip[T, U, R](list1: List[T], list2: List[U], f: (T, U) -> R): List[R] {
+    val size = Math::min(list1.size(), list2.size())
+    val result: List[R] = new ArrayList[R](size)
+    for var i = 0; i < size; i++ { result.add(f.call(list1.get(i), list2.get(i))) }
+    return result
+  }
+
   /** Groups elements by a key function: a map from each key, in first-seen order, to its elements. */
   static def groupBy[T, K](list: List[T], keySelector: T -> K): Map[K, List[T]] {
     val groups: Map[K, List[T]] = new LinkedHashMap[K, List[T]]()

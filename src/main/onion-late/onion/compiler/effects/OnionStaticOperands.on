@@ -58,7 +58,7 @@ final class OnionStaticOperands {
     return false
   }
 
-  static def filesReadPath(m: String): Boolean = oneOf(m, "readText readLines readBytes exists isDirectory isFile size list listFiles glob")
+  static def filesReadPath(m: String): Boolean = oneOf(m, "readText readLines eachLine readBytes exists isDirectory isFile size list listFiles glob")
   static def filesWritePath(m: String): Boolean = oneOf(m, "writeText writeBytes writeLines appendText delete mkdirs")
   static def filesCopyLike(m: String): Boolean = oneOf(m, "copy copyDir move")
   static def httpUrlFirst(m: String): Boolean = oneOf(m, "get post put delete postJson getResponse postResponse getBytes download")

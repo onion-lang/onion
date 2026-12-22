@@ -254,6 +254,10 @@ private:
     k == K::K_FINAL || k == K::K_INTERNAL || k == K::K_VOLATILE || k == K::K_ABSTRACT ||
       k == K::K_SYNCHRONIZED || k == K::K_STATIC || k == K::K_OVERRIDE || k == K::K_SEALED
 
+  static def startsDeclaration(k: Int): Boolean =
+    k == K::K_TYPE || k == K::K_CLASS || k == K::K_INTERFACE || k == K::K_TRAIT || k == K::K_RECORD || k == K::K_ENUM ||
+      k == K::K_DEF || k == K::K_VAL || k == K::K_VAR || k == K::ANNOTATION
+
   static def modifierBit(k: Int): Int {
     if k == K::K_FINAL { return AST::M_FINAL() }
     if k == K::K_INTERNAL { return AST::M_INTERNAL() }
@@ -1037,6 +1041,8 @@ private:
     if annotationAhead() { return annotationDecl(0) }
     if k == K::K_EXTENSION { return extensionDecl() }
     if k == K::K_INSTANCE { return instanceDecl() }
+    // `synchronized lock { ... }` is a statement; before a declaration the word is a modifier.
+    if k == K::K_SYNCHRONIZED && !isModifierKind(kind(2)) && !startsDeclaration(kind(2)) { return topLevelElement() }
     val declStart = isModifierKind(k) || k == K::K_TYPE || k == K::K_CLASS || k == K::K_INTERFACE || k == K::K_TRAIT ||
       k == K::K_RECORD || k == K::K_ENUM || k == K::K_DEF || k == K::ANNOTATION
     if !declStart {
@@ -2655,7 +2661,7 @@ private:
 
   def synchronizedExpression(): AST.SynchronizedExpression {
     val t = expect(K::K_SYNCHRONIZED)
-    val e: AST.Expression? = if !la("{") { term() } else { null }
+    val e: AST.Expression? = if !la("{") { conditionTerm() } else { null }
     return new AST.SynchronizedExpression(p(t), slot(e), block())
   }
 
@@ -2682,10 +2688,18 @@ private:
       val k = id()
       expect(K::COMMA)
       val v = id()
+      val names: List[String] = new ArrayList[String]()
+      names.add(c(k))
+      names.add(c(v))
+      while kind(1) == K::COMMA {
+        next()
+        names.add(c(id()))
+      }
       expect(K::RPAREN)
       if la("in") { id() }
       val e = conditionTerm()
       val b = block()
+      if names.size() > 2 { return AST::foreachNames(p(t), names, e, b) }
       return desugarMapForeach(p(t), c(k), c(v), e, b)
     }
     if image(2) == "in" {

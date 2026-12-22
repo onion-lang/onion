@@ -21,6 +21,7 @@ Onion's standard library consists of built-in modules and interfaces for common 
 | **Boundaries** | `Shape` + `Shapes` (text <-> typed value), `Scalars`, `Lossless` + `Residue` (round-trip-preserving lens over a lossless shape) |
 | **Date & random** | `DateTime`, `Rand` (choice/shuffle/sample/uuid) |
 | **Testing & timing** | `Assert`, `Timing` |
+| **Logging** | `Log` (levels, times, text or JSON lines) |
 
 Most helpers are also usable as method chains, not only as static `Module::` calls —
 collections (`list.filter { ... }.map { ... }`, `m.mapValues { ... }`), strings
@@ -1290,6 +1291,18 @@ Assert::equals(expected, actual, "expected and actual should match")
 Assert::notEquals(a, b, "a and b should differ")
 ```
 
+`Assert::equals` on texts of several lines shows which lines differ:
+
+```text
+The texts differ from line 4 on (- expected, + actual):
+    ...
+    b
+    c
+  - d
+  + D
+    e
+```
+
 ### Null Assertions
 
 ```onion
@@ -1373,6 +1386,37 @@ Timing::measureVoid("task") { expensiveOperation() }
 val timeNanos: Long = Timing::time { expensiveOperation() }
 ```
 
+## Log Module
+
+Log lines on standard error, each with its time and level (`onion.Log`).
+
+```onion
+Log::info("listening", ["port": 8080])
+Log::warn("slow answer", ["ms": 1240, "path": path])
+Log::error("could not save " + id, e)      // the stack trace follows
+Log::debug("cache: " + cache)              // hidden unless asked for
+```
+
+```text
+2026-12-22T09:25:23.120+09:00 INFO  listening port=8080
+```
+
+Every level takes a message, or a message and a `Map` of fields. `warn` and `error` also take
+an exception; `error` takes fields and an exception together.
+
+The environment sets what is shown, so the program needs no change:
+
+| Variable | Values | Default |
+|---|---|---|
+| `ONION_LOG` | `debug`, `info`, `warn`, `error`, `off` | `info` |
+| `ONION_LOG_FORMAT` | `text`, `json` (one object per line) | `text` |
+
+- `Log::setLevel("debug")` and `Log::setFormat("json")` do the same from the program, and win.
+- `Log::isEnabled("debug")` tells whether a line would be shown. Use it to skip costly work.
+- A line break in a message or a field is written `\n`, so text from outside cannot forge a line.
+- In JSON the line's own keys are `time`, `level`, `message` and `error`. A field with one of
+  those names is written `field.<name>`.
+
 ## Strings Module
 
 String utilities (`onion.Strings`, auto-imported):
@@ -1400,6 +1444,10 @@ Strings::isEmpty("") / Strings::isBlank("   ")   // true / true
 Strings::reverse("abc")                  // "cba"
 Strings::lines("a\nb\r\nc")              // List[String] ["a","b","c"]
 ```
+
+Characters have their own checks: `c.isDigit()`, `c.isLetter()`, `c.isLetterOrDigit()`,
+`c.isWhitespace()`, `c.isUpperCase()`, `c.isLowerCase()`, `c.toUpperCase()`, `c.toLowerCase()`, and
+`c.digit()`, the value of `'7'` as an `Int` (-1 when it is no digit).
 
 Shaping and decomposition:
 
@@ -1528,6 +1576,7 @@ File I/O (`onion.Files`). Text is read and written as UTF-8 on every JDK and pla
 ```onion
 Files::readText("path.txt")            // whole file as String
 Files::readLines("path.txt")           // List[String]
+Files::eachLine("big.log") { line -> count(line) }   // one line in memory at a time
 Files::writeText("out.txt", content)
 Files::writeLines("out.txt", lines)    // List[String] -> one line per entry
 Files::appendText("out.txt", content)  // appends, creating the file if needed
@@ -1588,6 +1637,7 @@ f.exists()                             // Boolean
 
 f.text()                               // whole file as String (UTF-8)
 f.lines()                              // List[String]
+f.eachLine { line -> println(line) }   // each line, without loading the whole file
 f.json()                               // parsed JSON value (see Json::parse)
 f.csv()                                // List of List of String (see Csv::parse)
 f.csvRows()                            // List of Map, header -> value (see Csv::parseWithHeader)
@@ -2205,6 +2255,8 @@ xs.forEachIndexed { i, x -> ... } // forEach with each element's index
 xs.flatMap { x -> [x, x] }        // maps each element to a list, then flattens one level
                                    // (bind is an alias, used by do[List] { x <- xs; ... })
 xs.partition { x -> x > 1 }       // [matching, nonMatching] - two Lists
+xs.zip(ys)                        // pairs, each a two-element List
+xs.zip(ys) { x, y -> x * y }      // the function of each pair
 xs.toSet()                        // Set built from xs's elements
 xs.distinct()                     // duplicates removed, first-seen order preserved
 xs.slice(0, 2)                    // sublist [0, 2), clamped into range
@@ -3189,6 +3241,7 @@ val empty: Map[String, Int] = [:]            // empty, mutable
 | Call | Result |
 |------|--------|
 | `m.getOrElse("x") { compute() }` | the value at the key; the block runs only when the key is absent |
+| `m.getOrPut("x") { make() }` | the value at the key; when there is none, the block runs and its result is stored. The block may use the map itself, as a recursive memo does |
 | `m.keys()` | the keys as a `List`, in order; a snapshot, detached from the map |
 | `m.toList()` | the entries as a `List[Map.Entry[K, V]]`, in order |
 | `m.getOrDefault("x", 0)` | `java.util.Map`'s own method |

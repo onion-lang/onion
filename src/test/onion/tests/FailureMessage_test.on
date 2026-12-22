@@ -1,0 +1,71 @@
+import {
+  java.io.ByteArrayOutputStream
+  java.io.PrintStream
+  onion.test.FunSuite
+}
+
+/** What a failed comparison and a failed test print. */
+class FailureMessageSpec extends FunSuite {
+public:
+  def this {
+    test("texts of several lines are compared line by line") {
+      assertEquals(message("a\nb\nc\nd\ne\nf", "a\nb\nc\nD\nx\ne\nf"),
+        "The texts differ from line 4 on (- expected, + actual):\n    ...\n    b\n    c\n  - d\n  + D\n  + x\n    e\n    f")
+    }
+
+    test("a missing last line break and spaces at the end are visible") {
+      assertEquals(message("a\n", "a"), "The texts differ from line 2 on (- expected, + actual):\n    a\n  - (empty line)")
+      assert(message("a\nb", "a\nb ").contains("  + b | (spaces at the end)"))
+      assert(message("a\nb", "a\r\nb").contains("  + a\\r"))
+    }
+
+    test("a long line shows only the part around the difference") {
+      val long = "x".repeat(300)
+      val text = message(long + "a", long + "b")
+      assert(text.contains("they differ from character 301 on"), text)
+      assert(text.length() < 250, text)
+    }
+
+    test("short values keep the one-line message") {
+      assertEquals(message("a", "b"), "Expected <a> but was <b>")
+    }
+
+    test("a failed test prints its message and position, not the JVM's frames") {
+      val text = failure()
+      assert(text.contains("first failure"), text)
+      assert(!text.contains("java.base/"), text)
+      assert(!text.contains("onion.test.FunSuite"), text)
+    }
+
+    test("--stacktrace keeps the full trace") {
+      val previous = System::getProperty("onion.stacktrace")
+      try {
+        System::setProperty("onion.stacktrace", "true")
+        assert(failure().contains("\tat onion.test."), "no JVM trace")
+      } finally {
+        if previous == null { System::clearProperty("onion.stacktrace") } else { System::setProperty("onion.stacktrace", previous) }
+      }
+    }
+  }
+
+  def message(expected: String, actual: String): String =
+    intercept(AssertionError::class) { Assert::equals(expected, actual) }.getMessage()
+
+  /** What a suite with one failing case writes to standard error. */
+  static def failure(): String {
+    val err = System::err
+    val out = System::out
+    val captured = new ByteArrayOutputStream()
+    try {
+      System::setErr(new PrintStream(captured, true, "UTF-8"))
+      System::setOut(new PrintStream(new ByteArrayOutputStream(), true, "UTF-8"))
+      FunSuite::report(new AssertionError("first failure" as Object))
+    } finally {
+      System::setErr(err)
+      System::setOut(out)
+    }
+    return captured.toString("UTF-8")
+  }
+}
+
+new FailureMessageSpec().run()

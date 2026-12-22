@@ -89,6 +89,12 @@ public:
    * is in that script, its source line is shown under the headline.
    */
   static def render(t: Throwable, scriptName: String): String {
+    val trailer = if firstUserFrame(t) == null { "note: " + bundleText("runtime.noUserFrames") } else { bundleText("runtime.stacktraceHint") }
+    return position(t, scriptName) + "  " + trailer + "\n"
+  }
+
+  /** `render` without its closing line about the full trace: for one failure among several. */
+  static def position(t: Throwable, scriptName: String): String {
     val sb = new StringBuilder()
     val friendly: String? = friendlyName(t)
     val headline = if friendly != null { friendly } else { simpleName(t) }
@@ -137,11 +143,6 @@ public:
 
     val extra: String? = note(t)
     if extra != null { sb.append("  note: " + extra + "\n") }
-    if located == null {
-      sb.append("  note: " + bundleText("runtime.noUserFrames") + "\n")
-    } else {
-      sb.append("  " + bundleText("runtime.stacktraceHint") + "\n")
-    }
     return sb.toString()
   }
 

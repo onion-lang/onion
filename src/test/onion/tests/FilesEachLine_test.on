@@ -1,0 +1,49 @@
+import { regression.TempSuite }
+
+/** `eachLine` reads a file one line at a time. */
+class FilesEachLineSpec extends TempSuite {
+public:
+  def this {
+    test("the action gets each line, in order, without the BOM or the line ends") {
+      val path = write("\uFEFFone\r\ntwo\n\nfour")
+      val lines: List[String] = []
+      Files::eachLine(path) { line -> lines.add(line) }
+      assertEquals(lines, ["one", "two", "", "four"])
+    }
+
+    test("a file literal has it beside the one that takes a shape") {
+      val path = write("a\nbb\n")
+      val lengths: List[Int] = []
+      file(path).eachLine { line -> lengths.add(line.length()) }
+      assertEquals(lengths, [1, 2])
+    }
+
+    test("an exception from the action stops the reading and reaches the caller") {
+      val path = write("1\nx\n3\n")
+      var seen = 0
+      intercept(NumberFormatException::class) {
+        Files::eachLine(path) { line ->
+          seen = seen + 1
+          JInteger::parseInt(line)
+        }
+      }
+      assertEquals(seen, 2)
+    }
+
+    test("a missing file throws, an empty one runs nothing") {
+      intercept(java.io.IOException::class) { Files::eachLine(write("") + ".missing") { line -> println(line) } }
+      var seen = 0
+      Files::eachLine(write("")) { line -> seen = seen + 1 }
+      assertEquals(seen, 0)
+    }
+  }
+
+  def write(text: String): String {
+    val path = java.nio.file.Files::createTempFile("onion-each-line", ".txt")
+    java.nio.file.Files::writeString(path, text)
+    path.toFile().deleteOnExit()
+    return path.toString()
+  }
+}
+
+new FilesEachLineSpec().run()

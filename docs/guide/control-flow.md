@@ -157,6 +157,14 @@ foreach (name, age) in ages {
 }
 ```
 
+Other elements are taken apart too, when they are records, entries, lists or arrays:
+
+```onion
+record Point(x: Int, y: Int, z: Int)
+foreach (x, y, z) in [new Point(1, 2, 3)] { println(x + y + z) }   // 6
+foreach (key, value) in ["a=1", "b=2"].map { s -> s.split("=") } { println(key) }
+```
+
 ## Pattern Matching
 
 ### Select Statement

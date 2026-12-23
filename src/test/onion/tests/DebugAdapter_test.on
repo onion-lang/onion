@@ -120,6 +120,13 @@ public:
   }
 
   def written(): String = output.toString()
+
+  /** What the program wrote, once it is as long as `expected`: a stop can be told before the output that came first. */
+  def writtenLike(expected: String): String {
+    val limit = System::nanoTime() + 20_000_000_000L
+    while output.length() < expected.length() && System::nanoTime() < limit { Thread::sleep(10L) }
+    return written()
+  }
 }
 
 class DebugAdapterSpec extends FunSuite {
@@ -258,7 +265,7 @@ public:
       val client = new DebugClient()
       client.launch(["program": file], file, [])
       val thread = client.stop("exception")
-      assertEquals("caught\n", client.written())
+      assertEquals("caught\n", client.writtenLike("caught\n"))
       assertEquals([2, 6], client.frames(thread).map { f -> client.lineOf(f) })
       val info = client.ask("exceptionInfo", ["threadId": thread])
       assertEquals("java.lang.IllegalStateException: odd", info["description"])

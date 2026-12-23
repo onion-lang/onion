@@ -230,6 +230,16 @@ println(answer.awaitTimeout(1000L))
 42
 ```
 
+## テストが届いていない所を見る
+
+```bash
+onion test --coverage
+```
+
+`src/` のうち実行された行の割合を表示し、`target/coverage/index.html` を書きます。
+この頁では、どのテストも通らなかった行に印が付きます。数字を追うのではなく、抜けを探すために読んでください。
+数え方は[プロジェクトCLI](../tools/project-cli.md#onion-test-coverage)にあります。
+
 ## push のたびに
 
 `onion test --report-xml target/junit.xml` は、CI サービスが読めるレポートを書きます。

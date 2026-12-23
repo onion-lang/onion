@@ -39,7 +39,14 @@ fi
 [ -n "$expected" ] && [ "${actual%% *}" = "$expected" ] || fail "The checksum of $zip does not match checksums.txt"
 
 home="$work/dist"
-unzip -q "$work/$zip" -d "$home"
+mkdir "$home"
+if command -v unzip >/dev/null; then
+  unzip -q "$work/$zip" -d "$home"
+elif command -v jar >/dev/null; then   # Git Bash on Windows has no unzip
+  (cd "$home" && jar -xf "../$zip")
+else
+  fail "Neither unzip nor jar found. Install unzip, or a JDK in place of the Java runtime."
+fi
 chmod +x "$home"/bin/*
 
 if command -v cygpath >/dev/null; then home=$(cygpath -w "$home"); fi

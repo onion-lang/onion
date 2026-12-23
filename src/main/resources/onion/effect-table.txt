@@ -277,6 +277,7 @@ onion.HttpWire$Gathered#*=pure
 onion.HttpWire$Paced#*=pure
 onion.HttpWire$Timed#*=pure
 onion.HttpWire$Pace#*=pure
+onion.HttpWire$Prompted#*=pure
 onion.HttpTwo#*=pure
 onion.HttpTwo$Fault#*=pure
 onion.HttpTwo$Frame#*=pure

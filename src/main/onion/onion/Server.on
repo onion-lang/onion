@@ -1804,6 +1804,8 @@ public:
         }
         body.clear()
       }
+      // A client that waits for "100 Continue" sends nothing until it gets one: answer now.
+      if exchange.waits() { return null }
       // A client that is still sending reads the answer only afterwards, and closing on it
       // would lose the answer. Throw away a reasonable amount first.
       val scratch = new Byte[8192]

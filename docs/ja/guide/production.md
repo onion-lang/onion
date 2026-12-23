@@ -20,6 +20,7 @@ def main(port: Int = 8080, metricsPort: Int = 9100): void {
 
   val server = Server::start(port)
   server.accessLog()
+  server.onStop { db.close() }
   server.get("/health") { req -> Server::text("ok") }
   server.get("/ready") { req ->
     db.queryValue("select 1")
@@ -182,6 +183,8 @@ SIGTERM か Ctrl-C を受けると、`await()` 中のサーバーは新しい接
 
 - 待つのは 5 秒までです。`server.graceSeconds(20)` で延ばせます。システムの上限より短くしてください。
   Docker は 10 秒、Kubernetes は 30 秒です。
+- `server.onStop { db.close() }` は、最後のリクエストが終わった後に実行されます。自前のシャットダウンフックは
+  使わないでください。リクエストの処理中に動いてしまいます。
 - 終了コード 143 は、SIGTERM による正常な終了です。
 
 ## 裏で動く処理
@@ -204,7 +207,8 @@ true
 
 - すぐに1回実行します。その後は、前の回が終わってから指定の時間がたつたびに実行します。同時に2回は動きません。
 - 例外が出た回はエラーとしてログに残り、処理は続きます。
-- `close()` は、実行中の回が終わるのを待ちます。
+- `close()` は、実行中の回が終わるのを待ちます。サーバーでは、データベースより先に止めます。
+  `server.onStop { cleanup.close() }`、`server.onStop { db.close() }` の順に書いてください。
 - サービスを複数動かすと、それぞれが実行します。どれが担当するかは、トランザクションの中の
   `select ... for update` でデータベースに決めさせてください。
 

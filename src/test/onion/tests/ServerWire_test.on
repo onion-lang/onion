@@ -131,6 +131,31 @@ public:
       } finally { server.stop() }
     }
 
+    test("onStop runs after the last answer, in order, past an action that throws, and once") {
+      val server = Server::start("localhost", 0)
+      val events = new java.util.concurrent.ConcurrentLinkedQueue[String]()
+      val begun = new java.util.concurrent.CountDownLatch(1)
+      server.get("/slow") { req ->
+        begun.countDown()
+        Thread::sleep(300L)
+        events.add("answer")
+        Server::text("whole")
+      }
+      server.onStop { events.add("first") }
+        .onStop { throw new IllegalStateException("bad action") }
+        .onStop { events.add("last") }
+      val asked = Future::async { answers(server.port(), "GET /slow HTTP/1.1\r\nHost: x\r\nConnection: close\r\n\r\n") }
+      begun.await()
+      val stderr = System::err
+      val bytes = new java.io.ByteArrayOutputStream()
+      System::setErr(new java.io.PrintStream(bytes, true, "UTF-8"))
+      try { server.stop(); server.stop() } finally { System::setErr(stderr) }
+      assertEquals(statuses(asked.await()), ["200"])
+      assertEquals(new ArrayList[String](events), ["answer", "first", "last"])
+      assert(bytes.toString("UTF-8").contains("bad action"))
+      intercept(IllegalStateException::class) { server.onStop { } }
+    }
+
     test("maxConcurrent bounds the handlers that run at once") {
       val server = Server::start("localhost", 0).maxConcurrent(2)
       val now = new java.util.concurrent.atomic.AtomicInteger()

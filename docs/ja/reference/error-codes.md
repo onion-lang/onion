@@ -1761,6 +1761,17 @@ protected:
 対処: メソッドを `public:` セクションに移すか、`internal` を外してください。
 抽象クラスでは、すべての具象サブクラスが public なメソッドでオーバーライドするなら、そのままで構いません。
 
+### `E0129` — 値として使う `match` に既定の case がない
+
+結果を使う `match`（代入、`return`、引数）に `case _ =>` がありません。
+どの case にも一致しないと、値がありません。
+
+```onion
+val r: String = v match { case 1 => "a" }   // E0129
+```
+
+対処: `case _ => ...` を加えます。sealed 型の全 case を並べた `match` には不要です（足りなければ E0042）。
+
 ### `E0099` — 型パラメータを持つ通常の enum
 
 `case` ケースを持たない通常の enum が型パラメータを宣言しています。通常の
@@ -2343,6 +2354,7 @@ Test.on:2:10: Syntax error. Encountered "{", but expecting ";"
 | `E0126` | syntax definition: the pattern or the template cannot work |
 | `E0127` | the message a syntax definition gives with `error("...")` |
 | `E0128` | method …(…) in … implements a method of interface …, so it must be public |
+| `E0129` | この `match` は値として使われています。`case _ =>` が必要です |
 
 ## 関連項目
 

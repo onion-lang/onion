@@ -1777,6 +1777,17 @@ protected:
 Fix: move the method to a `public:` section, or remove `internal`.
 An abstract class may keep it, if every concrete subclass overrides it with a public one.
 
+### `E0129` — A `match` used as a value has no default
+
+A `match` whose result is used (assigned, returned, passed) has no `case _ =>`.
+When no case matches, there would be no value.
+
+```onion
+val r: String = v match { case 1 => "a" }   // E0129
+```
+
+Fix: add `case _ => ...`. A `match` on a sealed type that lists every case needs none (E0042 otherwise).
+
 ### `E0099` — Homogeneous enum with type parameters
 
 A homogeneous enum (no `case` cases) declares type parameters. A homogeneous
@@ -2370,6 +2381,7 @@ up; see [Warnings](#warnings) above for the `W` codes.
 | `E0126` | syntax definition: the pattern or the template cannot work |
 | `E0127` | the message a syntax definition gives with `error("...")` |
 | `E0128` | method …(…) in … implements a method of interface …, so it must be public |
+| `E0129` | this `match` is used as a value, so it needs a `case _ =>` |
 
 ## See also
 

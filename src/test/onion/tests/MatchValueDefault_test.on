@@ -1,0 +1,36 @@
+import { regression.CompilerSuite }
+
+/** A `match` used as a value with no `case _` is E0129, not E0027 about `void` (#3945). */
+class MatchValueDefaultSpec extends CompilerSuite {
+  def codes(source: String): List[String] = errorCodes(source, "Test.on", 10)
+
+public:
+  def this {
+    test("a match value with no default is E0129") {
+      assertEquals(codes("val v: Int = 2\nval r: String = v match { case 1 => \"a\" }\nprintln(r)\n"), ["E0129"])
+    }
+    test("so is one returned from a method") {
+      assertEquals(codes("def f(v: Int): String = v match { case 1 => \"a\" case 2 => \"b\" }\n"), ["E0129"])
+    }
+    test("with a default it compiles") {
+      assertEquals(codes("val v: Int = 2\nval r: String = v match { case 1 => \"a\" case _ => \"b\" }\nprintln(r)\n"), [])
+    }
+    test("a statement match needs no default") {
+      assertEquals(codes("val v: Int = 2\nv match { case 1 => println(\"a\") }\n"), [])
+    }
+    test("a void lambda's match tail needs no default") {
+      assertEquals(codes("val g: (Int) -> void = (y) -> y match { case 1 => println(\"one\") }\ng(1)\ng(2)\n"), [])
+    }
+    test("nor one whose case assigns (the panel's repro)") {
+      assertEquals(codes("var t = 0\nval fn: () -> void = () -> { t match { case 0 => t = 1 } }\nfn()\nprintln(t)\n"), [])
+    }
+    test("nor a void method's match tail") {
+      assertEquals(codes("var t = 0\ndef g(): void { t match { case 0 => t = 2 } }\ng()\n"), [])
+    }
+    test("a sealed match still reports E0042 alone") {
+      assertEquals(codes("sealed interface S\nrecord A() conforms S\nrecord B() conforms S\ndef f(s: S): Int = s match { case a: A => 1 }\n"), ["E0042"])
+    }
+  }
+}
+
+new MatchValueDefaultSpec().run()

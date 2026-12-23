@@ -830,11 +830,15 @@ public:
     var branchExpected: TypedAST.Type? = null
     // Nothing takes the value (a void lambda's tail): the branches need not unify.
     var discarded = false
+    var objectResult = false
     val expectedOrNull: TypedAST.Type? = expected
     if expectedOrNull != null {
       val e = expectedOrNull as TypedAST.Type
       if !e.isBottomType() { branchExpected = e }
       discarded = host.isVoid(e)
+      // `() -> void` is a function to Object: a lambda's tail typed against Object is typed
+      // once more as one whose value nothing takes, so it must stay `void` here.
+      objectResult = context.isClosure() && isClassType(e) && asClassType(e).name() == "java.lang.Object"
     }
     val typedCondition = typed(node.condition(), context)
     if typedCondition == null { return Absent::noTerm() }
@@ -917,8 +921,19 @@ public:
 
     var resultType: TypedAST.Type? = null
     if elseBlock == null && !isExhaustive {
-      // After E0042 an expression match takes the expected type, so no second E0020 follows.
-      resultType = if reportedNonExhaustive && !asStatement && !discarded && branchExpected != null { branchExpected } else { TypedAST.BasicType::VOID }
+      // A value with no default has nothing to yield when no case matches (#3945). A match
+      // whose cases all yield no value (a void lambda's tail) is not used as one.
+      var yieldsValue = false
+      foreach t in caseTerms {
+        val ct = t.`type`()
+        if !host.isVoid(ct) && !ct.isBottomType() { yieldsValue = true }
+      }
+      if !reportedNonExhaustive && !asStatement && !discarded && yieldsValue {
+        sel.reportTyping(SemanticError::MATCH_VALUE_NEEDS_DEFAULT, node, new Object[0])
+        reportedNonExhaustive = true
+      }
+      // After E0042 or E0129 an expression match takes the expected type, so no second E0020 follows.
+      resultType = if reportedNonExhaustive && !asStatement && !discarded && !objectResult && branchExpected != null { branchExpected } else { TypedAST.BasicType::VOID }
     } else {
       val branchTypes: List[TypedAST.Type] = new ArrayList[TypedAST.Type]()
       foreach t in caseTerms { branchTypes.add(t.`type`()) }

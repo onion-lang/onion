@@ -163,6 +163,8 @@ work. The question for each item was "what would a team ask for in its first wee
       writes JSON and GitHub annotations.
 - [x] `onion explain E0066` says what a code means, offline.
 - [x] `onion mcp`: an MCP server, so that an AI agent can check code, run it and look things up.
+- [x] `onion debug`: the variables at an exception, a line or each line of a function, in one report
+      and without stepping; also a tool of `onion mcp`.
 
 ### 14. Libraries over time
 

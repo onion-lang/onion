@@ -71,6 +71,20 @@ public:
     }
   }
 
+  /** The files whose path ends with `name`. */
+  synchronized def named(name: String): List[String] {
+    val out = new java.util.ArrayList[String]()
+    val end = "/" + name.replace('\\', '/')
+    foreach path in paths.values() { if ("/" + path.replace('\\', '/')).endsWith(end) { out.add(path) } }
+    return out
+  }
+
+  /** The text of a line (from 1), without the space around it. */
+  def lineText(path: String, line: Int): String {
+    val found = words(path)
+    return if found == null || line < 1 { "" } else { found!!.lineText(line - 1).strip() }
+  }
+
   /** Whether one of the sources is in a module of this name or below it. */
   synchronized def declares(module0: String): Boolean {
     foreach key in paths.keySet() { if key.startsWith(module0 + ".") || key.startsWith(module0 + "/") { return true } }

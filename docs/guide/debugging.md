@@ -49,6 +49,57 @@ x.map { y -> y * 2.0 }: List[Double]
 
 An editor with the [language server](../tools/language-server.md) shows it when you point at a name.
 
+## See the variables without stepping
+
+`onion debug` runs the program once and writes a report. Nobody has to sit at a debugger, so it suits
+an AI agent, a log and a hurry. An exception comes with the variables of every call:
+
+```console
+$ onion debug cart.on
+[1] exception java.lang.IllegalArgumentException: negative count: ink  (not caught)
+  at cart.on:6 in cartMain.total
+    6 | if i.count() < 0 { throw new IllegalArgumentException("negative count: " + i.name()) }
+    items: ArrayList = [Item(name=pen, price=120, count=2), Item(name=ink, price=80, count=-1)]
+    sum: Int = 240
+    i: Item = Item(name=ink, price=80, count=-1)
+  at cart.on:11 in cartMain.start
+    11 | println(total([new Item("pen", 120, 2), new Item("ink", 80, -1)]))
+    args: String[] = []
+exit code: 1
+```
+
+To see how a value came about, follow a function. Each line shows what it changed:
+
+```console
+$ onion debug --trace total cart.on
+[1] trace of cartMain.total, called from cart.on:11
+    items: ArrayList = [Item(name=pen, price=120, count=2), Item(name=ink, price=80, count=-1)]
+    4 | var sum = 0    # sum = 0
+    5 | foreach i in items {    # i = Item(name=pen, price=120, count=2)
+    6 | if i.count() < 0 { throw new IllegalArgumentException("negative count: " + i.name()) }
+    7 | sum = sum + i.price() * i.count()    # sum: 0 -> 240
+    5 | foreach i in items {    # i = Item(name=ink, price=80, count=-1)
+```
+
+| You want | Option |
+|---|---|
+| The variables at a line or a function | `--at 7`, `--at cart.on:7`, `--at total`, `--at Cart.total` |
+| Only the interesting visit | `--at "7 if sum > 100"` |
+| Some expressions instead of all variables | `--at 7 --show "i.name()" --show "sum / 2"` |
+| Every line of a function | `--trace total` |
+| Also the exceptions that the program catches | `--caught` |
+| More than the first 5 visits of a place | `--hits 50` |
+| An answer sooner than after 60 seconds | `--timeout 5` |
+
+- **It works on** a script, on a project with `onion debug run -- <arguments>`, and on its tests with
+  `onion debug test <name>`. Options come before those words.
+- **A program that does not end** is stopped at the limit. The report then says where each thread is,
+  with its variables, and in a deadlock who holds the lock.
+- **What the program prints** is in its place between the stops, after `out|` or `err|`. Of a long
+  output the first and the last lines are kept.
+- **Showing a value** runs its `toString()`. A `--show` or an `if` can call the program's methods too.
+- **The exit code** is `0` when the program could be run. The program's own is the last line.
+
 ## Stop at a line
 
 In VS Code with the [Onion extension](../tools/language-server.md#vscode-integration), click in the

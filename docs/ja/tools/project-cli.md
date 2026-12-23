@@ -71,6 +71,7 @@ onion build [--verbose]
 onion run [--verbose] [-- <引数...>]
 onion test [--verbose] [--coverage] [--report-xml <パス>] [<名前>...]
 onion check [--format text|json|github] [--deny-warnings] [<パス>...]
+onion debug [--at <場所>] [--trace <関数>] [...] <source.on> | run | test
 onion explain <コード>
 onion mcp [--read-only]
 onion search [<単語>...]
@@ -225,6 +226,12 @@ Checked 12 file(s): 1 error(s), 0 warning(s)
 | `text` | 人が読む形式。既定です |
 | `json` | プログラム向け。`diagnostics` に、ファイル・位置・重大度・コード・メッセージが入ります |
 | `github` | GitHub Actions 向け。プルリクエストの該当行にメッセージが出ます |
+
+### `onion debug`
+
+プロジェクト（`onion debug run`）、そのテスト（`onion debug test <名前>`）、またはスクリプトを実行し、
+例外・行・関数での変数を報告します。
+[デバッグ](../guide/debugging.md#ステップ実行せずに変数を見る)を参照してください。
 
 ### `onion explain`
 

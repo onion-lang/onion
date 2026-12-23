@@ -39,6 +39,7 @@ public:
     "  onion run [--verbose] [-- <arguments...>]\n" +
     "  onion test [--verbose] [--coverage] [--report-xml <path>] [<name>...]\n" +
     "  onion check [--format text|json|github] [--deny-warnings] [<path>...]\n" +
+    "  onion debug [--at <place>] [--trace <function>] [...] <source.on> | run | test\n" +
     "  onion explain <code>\n" +
     "  onion search [<word>...]\n" +
     "  onion add <group:artifact[:version]>\n" +

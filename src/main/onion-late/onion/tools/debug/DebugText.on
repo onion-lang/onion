@@ -1,0 +1,142 @@
+module onion.tools.debug
+
+import {
+  com.sun.jdi.ArrayReference
+  com.sun.jdi.ObjectReference
+  com.sun.jdi.ReferenceType
+  com.sun.jdi.StringReference
+  com.sun.jdi.ThreadReference
+  com.sun.jdi.Value
+  java.util.ArrayList
+  java.util.LinkedHashMap
+  onion.tools.dap.DapFailure
+  onion.tools.dap.DapValues
+  onion.tools.dap.DapVariable
+}
+
+/**
+ * Writes the values of a stopped program for a reader who cannot open them one by one: the
+ * elements of collections, and the fields of an object that has no text of its own.
+ *
+ * `quiet` runs none of the program's methods, which only a thread stopped by an event can do.
+ */
+final class DebugText(val values: DapValues, val thread: ThreadReference, val quiet: Boolean) {
+  static val LONGEST: Int = 300
+  static val ELEMENTS: Int = 20
+  static val DEPTH: Int = 3
+
+  internal static def cut(text: String): String =
+    if text.length() > LONGEST { text.substring(0, LONGEST) + "... (" + text.length() + " characters)" } else { text }
+
+  static def field(of: ObjectReference, name: String): Value? {
+    val found: com.sun.jdi.Field? = of.referenceType().fieldByName(name)
+    return if found == null { null } else { of.getValue(found!!) }
+  }
+
+  static def numberOf(value: Value?): Int = if value is com.sun.jdi.IntegerValue { (value as com.sun.jdi.IntegerValue).value() } else { 0 }
+
+  static def isLibrary(tp: ReferenceType): Boolean = re"(java|javax|jdk|sun|com\.sun|onion)\..*".matcher(tp.name()).matches()
+
+  /** The elements and the size of a collection, as far as they are shown; null for anything else. */
+  def elements(of: ObjectReference): ArrayList[DapVariable]? {
+    if of is ArrayReference || !quiet && values.sizeOf(thread, of) >= 0 {
+      return new ArrayList[DapVariable](values.parts(thread, of, 0, ELEMENTS))
+    }
+    val tp = of.referenceType().name()
+    val out = new ArrayList[DapVariable]()
+    if tp == "java.util.ArrayList" {
+      val all = field(of, "elementData") as ArrayReference
+      for var i: Int = 0; i < Math::min(ELEMENTS, numberOf(field(of, "size"))); i++ { out.add(new DapVariable("", all.getValue(i))) }
+      return out
+    }
+    if tp == "java.util.LinkedHashMap" {
+      var entry = field(of, "head") as ObjectReference?
+      while entry != null && out.size() < ELEMENTS {
+        out.add(new DapVariable(show(field(entry!!, "key"), 1), field(entry!!, "value")))
+        entry = field(entry!!, "after") as ObjectReference?
+      }
+      return out
+    }
+    return null
+  }
+
+  def size(of: ObjectReference): Int =
+    if of is ArrayReference { (of as ArrayReference).length() } else if quiet { numberOf(field(of, "size")) } else { values.sizeOf(thread, of) }
+
+  def show(value: Value?, depth: Int): String {
+    if value is StringReference { return Json::stringify(cut((value as StringReference).value())) }
+    if !(value is ObjectReference) { return values.show(thread, value) }
+    val of = value as ObjectReference
+    val tp = of.referenceType()
+    if tp.name() == "java.lang.Character" || tp.name() == "java.lang.Boolean" || DapValues::isClosure(tp.name()) ||
+      re"java\.lang\.(Integer|Long|Double|Float|Short|Byte|Class)".matcher(tp.name()).matches() { return values.show(thread, value) }
+    val found = elements(of)
+    if found != null {
+      if depth == 0 { return values.typeOf(value) + " of " + size(of) }
+      val out = new StringBuilder("[")
+      val map = DapValues::implementsType(tp, "java.util.Map")
+      foreach each in found!! {
+        if out.length() > 1 { out.append(", ") }
+        if out.length() > LONGEST * 2 { break }
+        if map { out.append(each.name()).append(": ") }
+        out.append(show(each.value(), depth - 1))
+      }
+      val size = size(of)
+      if out.length() > LONGEST * 2 || size > found!!.size() { out.append("... ").append(size).append(" in all") }
+      else if map && size == 0 { out.append(":") }
+      return out.append("]").toString()
+    }
+    if !quiet {
+      val text = values.show(thread, value)
+      if text != values.typeOf(value) { return cut(text) }
+    }
+    val name = values.typeOf(value)
+    if depth == 0 || isLibrary(tp) { return name }
+    val out = new StringBuilder(name).append("(")
+    foreach each in values.parts(thread, of, 0, 0) {
+      if out.length() > LONGEST * 2 {
+        out.append(", ...")
+        break
+      }
+      if out.length() > name.length() + 1 { out.append(", ") }
+      out.append(each.name()).append("=").append(show(each.value(), depth - 1))
+    }
+    return out.append(")").toString()
+  }
+
+public:
+  def stopped(): ThreadReference = thread
+
+  def text(value: Value?): String {
+    try {
+      return show(value, DEPTH)
+    } catch e: DapFailure {
+      return values.typeOf(value) + " (" + e.getMessage() + ")"
+    }
+  }
+
+  /** `name: Type = value`. */
+  def line(name: String, value: Value?): String = line(name, value, text(value))
+
+  def line(name: String, value: Value?, written: String): String =
+    if value == null { name + " = null" } else { name + ": " + values.typeOf(value) + " = " + written }
+
+  /** What a frame sees by name: its variables, the fields of `this`, and `shared`, a script's own variables. */
+  def names(depth: Int, shared: List[DapVariable]): LinkedHashMap[String, Value?] {
+    val out = new LinkedHashMap[String, Value?]()
+    foreach v in values.locals(thread, depth) {
+      if v.name() != "this" {
+        out.put(v.name(), v.value())
+        continue
+      }
+      if !(v.value() is ObjectReference) { continue }
+      foreach each in DapValues::fieldsOf(v.value() as ObjectReference) {
+        // What a library's superclass keeps is not the program's.
+        if isLibrary(each.declaringType()) { continue }
+        out.put("this." + each.name(), DapValues::unboxed((v.value() as ObjectReference).getValue(each)))
+      }
+    }
+    foreach v in shared { out.putIfAbsent(v.name(), v.value()) }
+    return out
+  }
+}

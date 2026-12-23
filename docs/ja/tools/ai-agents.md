@@ -31,13 +31,14 @@ Claude Code や Codex のような AI エージェントは、Java・Scala・Kot
 | `check` | 断片・ファイル・プロジェクト全体のエラーと警告。何も実行しません |
 | `run` | 断片・スクリプト・プロジェクトを実行し、終了コードと出力を返します |
 | `test` | プロジェクトのテストを、すべてまたは名前を指定して実行します |
+| `debug` | 実行して変数を見せます。例外の時点、指定した行、または関数の各行のものです |
 | `members` | `List[Int]` などの型のメソッドを、シグネチャ付きで返します |
 | `docs` | このドキュメントを検索するか、1 ページを返します |
 | `explain` | エラーコードの意味 |
 
 - **相対パス**は、サーバーを起動したディレクトリから始まります。
-- **`run` と `test` は、あなたの権限でコードを実行します。** ふつうエージェントは呼ぶ前に確認します。
-  `onion mcp --read-only` なら、この 2 つを外せます。
+- **`run`、`test`、`debug` は、あなたの権限でコードを実行します。** ふつうエージェントは呼ぶ前に確認します。
+  `onion mcp --read-only` なら、この 3 つを外せます。
 - **自動で止まります。** 既定は 60 秒で、エージェントが 10 分まで指定できます。出力は、標準出力と
   標準エラー出力のそれぞれで 30,000 バイトまでです。
 - **`check` はダウンロードすることがあります。** プロジェクトや `//> using dep` の行が指定する
@@ -51,7 +52,23 @@ Claude Code や Codex のような AI エージェントは、Java・Scala・Kot
 This project is written in Onion. Before writing it, read the page tools/ai-agents
 with the `docs` tool of the onion MCP server.
 After each edit run `onion check`. Before you finish run `onion test`.
+When a result is wrong, look at the variables with `onion debug` instead of adding println.
 ```
+
+## プログラムの中を見る
+
+エージェントは、デバッガをクリックして進めません。`debug` は、代わりに 1 回の呼び出しで答えます。プログラムを
+実行し、指定された場所で変数を書き留めて、そのまま先へ進めます。
+
+| 知りたいこと | 引数 |
+|---|---|
+| なぜ例外が出るのか | `{"path": "cart.on"}` |
+| ここで値はどうなっているか | `{"path": "cart.on", "at": ["7 if sum > 100"]}` |
+| どの行で結果がおかしくなるか | `{"path": "cart.on", "trace": ["total"]}` |
+| なぜこのテストは失敗するのか | `{"tests": ["empty cart"], "at": ["cart.on:7"]}` |
+| どこで固まるのか | `{"path": "cart.on", "timeoutSeconds": 5}` |
+
+コマンドラインでは [`onion debug`](../guide/debugging.md#ステップ実行せずに変数を見る) が同じことをします。
 
 ## 1 ページで見る言語
 
@@ -169,4 +186,5 @@ if Files::exists("data.csv") { println(file"data.csv".csvRows()) }
 ## MCP を使わないとき
 
 同じ答えはコマンドラインからも得られます。[`onion check`](project-cli.md#onion-check) の
-`--format json` と、[`onion explain`](project-cli.md#onion-explain) です。
+`--format json` 、[`onion explain`](project-cli.md#onion-explain)、
+[`onion debug`](../guide/debugging.md#ステップ実行せずに変数を見る) です。

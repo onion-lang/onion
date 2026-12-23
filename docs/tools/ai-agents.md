@@ -31,13 +31,14 @@ To share it with everyone who works on a project, commit a `.mcp.json` at its to
 | `check` | The errors and warnings of a snippet, files or the whole project. Runs nothing |
 | `run` | Runs a snippet, a script or the project; returns the exit code and the output |
 | `test` | Runs the project's tests, or the ones with a given name |
+| `debug` | Runs it and shows the variables: at an exception, at a line, or for each line of a function |
 | `members` | The methods of a type with their signatures, such as those of `List[Int]` |
 | `docs` | Searches this documentation, or returns one page |
 | `explain` | What an error code means |
 
 - **Relative paths** start from the directory the server was started in.
-- **`run` and `test` run code with your rights.** Agents normally ask before they call them.
-  `onion mcp --read-only` leaves the two out.
+- **`run`, `test` and `debug` run code with your rights.** Agents normally ask before they call them.
+  `onion mcp --read-only` leaves them out.
 - **They stop by themselves:** after 60 seconds, or the limit the agent gives, up to 10 minutes. The
   output is cut at 30,000 bytes for each stream.
 - **`check` may download** the libraries that a project or a `//> using dep` line names.
@@ -50,7 +51,23 @@ Agents read a file such as `AGENTS.md` or `CLAUDE.md` first. A few lines are eno
 This project is written in Onion. Before writing it, read the page tools/ai-agents
 with the `docs` tool of the onion MCP server.
 After each edit run `onion check`. Before you finish run `onion test`.
+When a result is wrong, look at the variables with `onion debug` instead of adding println.
 ```
+
+## Looking inside a program
+
+An agent cannot click through a debugger. `debug` answers in one call instead: it runs the program,
+notes the variables where it is told to, and goes on.
+
+| The question | The arguments |
+|---|---|
+| Why does it throw? | `{"path": "cart.on"}` |
+| What are the values here? | `{"path": "cart.on", "at": ["7 if sum > 100"]}` |
+| Which line makes the result wrong? | `{"path": "cart.on", "trace": ["total"]}` |
+| Why does this test fail? | `{"tests": ["empty cart"], "at": ["cart.on:7"]}` |
+| Where does it hang? | `{"path": "cart.on", "timeoutSeconds": 5}` |
+
+The command line has the same: [`onion debug`](../guide/debugging.md#see-the-variables-without-stepping).
 
 ## The language on one page
 
@@ -168,4 +185,5 @@ if Files::exists("data.csv") { println(file"data.csv".csvRows()) }
 ## Without MCP
 
 The same answers come from the command line: [`onion check`](project-cli.md#onion-check)
-with `--format json`, and [`onion explain`](project-cli.md#onion-explain).
+with `--format json`, [`onion explain`](project-cli.md#onion-explain), and
+[`onion debug`](../guide/debugging.md#see-the-variables-without-stepping).

@@ -39,20 +39,6 @@ final class DapBreakpoints(val sources: DapSources) {
   var machine: VirtualMachine? = null
   var last: Int = 0
 
-  /** Where a line starts in each method of the class: a lambda on the line is a method of its own class. */
-  static def starts(tp: ReferenceType, line: Int): List[Location] {
-    val out = new ArrayList[Location]()
-    val seen = new HashSet[Object]()
-    try {
-      foreach l in tp.locationsOfLine(line) { if seen.add(l.method()) { out.add(l) } }
-    } catch e: AbsentInformationException {
-      // No line numbers, no breakpoint.
-    } catch e: ClassNotPreparedException {
-      // It is announced once it is ready.
-    }
-    return out
-  }
-
   /** Puts a breakpoint into a class; true when that is the first place it has. */
   def place(b: DapBreakpoint, tp: ReferenceType): Boolean {
     val before = b.isBound()
@@ -67,6 +53,20 @@ final class DapBreakpoints(val sources: DapSources) {
   }
 
 public:
+  /** Where a line starts in each method of the class: a lambda on the line is a method of its own class. */
+  static def starts(tp: ReferenceType, line: Int): List[Location] {
+    val out = new ArrayList[Location]()
+    val seen = new HashSet[Object]()
+    try {
+      foreach l in tp.locationsOfLine(line) { if seen.add(l.method()) { out.add(l) } }
+    } catch e: AbsentInformationException {
+      // No line numbers, no breakpoint.
+    } catch e: ClassNotPreparedException {
+      // It is announced once it is ready.
+    }
+    return out
+  }
+
   synchronized def connect(vm: VirtualMachine): void { machine = vm }
 
   /** Replaces the breakpoints of a file. */

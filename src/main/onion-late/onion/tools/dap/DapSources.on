@@ -1,0 +1,114 @@
+module onion.tools.dap
+
+import {
+  com.sun.jdi.AbsentInformationException
+  com.sun.jdi.ReferenceType
+  java.io.IOException
+  java.nio.file.Files as JFiles
+  java.nio.file.Path
+  java.util.HashMap
+  java.util.Map
+  onion.tools.lsp.LspProjectClasspath
+  onion.tools.lsp.LspWords
+}
+
+/**
+ * Which file a class was compiled from. A class file has only the file's name, so the
+ * module that the file declares tells apart two files of one name.
+ */
+final class DapSources {
+  val paths: HashMap[String, String] = new HashMap[String, String]()
+  val texts: HashMap[String, LspWords] = new HashMap[String, LspWords]()
+
+  static def packageOf(name: String): String {
+    val dot = name.lastIndexOf(".")
+    return if dot < 0 { "" } else { name.substring(0, dot) }
+  }
+
+  synchronized def words(path: String): LspWords? {
+    val known: LspWords? = texts.get(path)
+    if known != null { return known }
+    try {
+      val read = new LspWords(path, JFiles::readString(Path::of(path)))
+      texts.put(path, read)
+      return read
+    } catch e: IOException {
+      return null
+    }
+  }
+
+  static def moduleOf(words: LspWords): String {
+    val all = words.all()
+    if all.isEmpty() || all[0].text() != "module" { return "" }
+    val written = re"module\s+([\w.]+)".matcher(words.lineText(all[0].line()))
+    return if written.lookingAt() { written.group(1) } else { "" }
+  }
+
+public:
+  def this {}
+
+  /** The project a file belongs to, or null for a script. */
+  static def projectOf(path: Path): Path? = LspProjectClasspath::projectRoot(path)
+
+  synchronized def add(path: String): void {
+    val found = words(path)
+    if found != null { paths.put(moduleOf(found as LspWords) + "/" + Path::of(path).getFileName(), path) }
+  }
+
+  /** Every source under a project's `src` and `tests`. */
+  def addProject(root: Path): void {
+    foreach directory in ["src", "tests"] {
+      if !JFiles::isDirectory(root.resolve(directory)) { continue }
+      try (val files = JFiles::walk(root.resolve(directory))) {
+        val each = files.iterator()
+        while each.hasNext() {
+          val file = each.next()
+          if file.toString().endsWith(".on") { add(file.toString()) }
+        }
+      } catch e: IOException {
+        // Frames of the files not read show no source.
+      }
+    }
+  }
+
+  /** Whether one of the sources is in a module of this name or below it. */
+  synchronized def declares(module0: String): Boolean {
+    foreach key in paths.keySet() { if key.startsWith(module0 + ".") || key.startsWith(module0 + "/") { return true } }
+    return false
+  }
+
+  /** The file of a class, or null for one of a library. */
+  synchronized def fileOf(tp: ReferenceType): String? {
+    try {
+      return paths.get(packageOf(tp.name()) + "/" + tp.sourceName())
+    } catch e: AbsentInformationException {
+      return null
+    }
+  }
+
+  /**
+   * The line a breakpoint set at `line` (from 1) stands for: the next one that has code,
+   * when that one is empty, a comment or only closes a block.
+   */
+  def codeLine(path: String, line: Int): Int {
+    val found = words(path)
+    if found == null { return line }
+    val edits = new onion.tools.lsp.LspSourceEdits(path, found!!.text())
+    val lines = found!!.text().split("\n", -1)
+    var at = line - 1
+    var offset = 0
+    for var i: Int = 0; i < at && i < lines.length; i++ { offset = offset + lines[i].length() + 1 }
+    while at < lines.length {
+      var code = false
+      for var i: Int = 0; i < lines[at].length(); i++ {
+        val c = lines[at].charAt(i)
+        if edits.isCode(offset + i) && !Character::isWhitespace(c) && "})];,".indexOf("" + c) < 0 { code = true }
+        // The text of a string that goes on over several lines is not code, but it is no reason to move on either.
+      }
+      if code { return at + 1 }
+      offset = offset + lines[at].length() + 1
+      at = at + 1
+    }
+    return line
+  }
+}

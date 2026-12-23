@@ -51,6 +51,12 @@ An editor with the [language server](../tools/language-server.md) shows it when 
 
 ## Stop at a line
 
+An editor that speaks the Debug Adapter Protocol, such as Neovim or Emacs, can stop the program, show
+its variables and step through it. [Set it up](../tools/language-server.md#debugging) with
+`onion-lsp --debug-adapter`.
+
+### With jdb
+
 Any JVM debugger can stop an Onion program and show its variables. Start the program so that it waits
 for one:
 

@@ -443,6 +443,8 @@ Exception in thread "main" java.lang.ArithmeticException: / by zero
 
 ## ブレークポイントを使ったデバッグ
 
+エディタからもデバッグできます（[デバッグ](language-server.md#デバッグ)を参照）。ここでは `jdb` を使います。
+
 JVM のデバッガで、スクリプトを止め、1行ずつ進め、変数の値を見られます。まず、5005番ポートで
 デバッガの接続を待つようにスクリプトを起動します。
 

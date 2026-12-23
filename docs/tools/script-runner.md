@@ -440,6 +440,8 @@ Exception in thread "main" java.lang.ArithmeticException: / by zero
 
 ## Debugging with Breakpoints
 
+An editor can do this for you: see [Debugging](language-server.md#debugging). This section uses `jdb`.
+
 Any JVM debugger can stop a script, step through it and show its variables. Start the script so
 that it waits for a debugger on port 5005:
 

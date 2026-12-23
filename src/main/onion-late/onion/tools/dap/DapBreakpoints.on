@@ -1,0 +1,99 @@
+module onion.tools.dap
+
+import {
+  com.sun.jdi.AbsentInformationException
+  com.sun.jdi.ClassNotPreparedException
+  com.sun.jdi.Location
+  com.sun.jdi.ReferenceType
+  com.sun.jdi.VirtualMachine
+  com.sun.jdi.request.BreakpointRequest
+  com.sun.jdi.request.EventRequest
+  java.util.ArrayList
+  java.util.HashMap
+  java.util.HashSet
+  java.util.List
+}
+
+/** A breakpoint as the editor set it. `line` is where it stands, after moving to a line with code. */
+final class DapBreakpoint(val number: Int, val path: String, val line: Int, val condition: String?, val message: String?) {
+  var bound: Boolean = false
+  val requests: ArrayList[BreakpointRequest] = new ArrayList[BreakpointRequest]()
+public:
+  def id(): Int = number
+  def file(): String = path
+  def at(): Int = line
+  def test(): String? = condition
+  def log(): String? = message
+  def isBound(): Boolean = bound
+  def placed(): List[BreakpointRequest] = requests
+  def bind(request: BreakpointRequest): void {
+    bound = true
+    requests.add(request)
+  }
+}
+
+/** The breakpoints of a session, put into each class as the program loads it. */
+final class DapBreakpoints(val sources: DapSources) {
+  val byFile: HashMap[String, List[DapBreakpoint]] = new HashMap[String, List[DapBreakpoint]]()
+  val loaded: ArrayList[ReferenceType] = new ArrayList[ReferenceType]()
+  var machine: VirtualMachine? = null
+  var last: Int = 0
+
+  /** Where a line starts in each method of the class: a lambda on the line is a method of its own class. */
+  static def starts(tp: ReferenceType, line: Int): List[Location] {
+    val out = new ArrayList[Location]()
+    val seen = new HashSet[Object]()
+    try {
+      foreach l in tp.locationsOfLine(line) { if seen.add(l.method()) { out.add(l) } }
+    } catch e: AbsentInformationException {
+      // No line numbers, no breakpoint.
+    } catch e: ClassNotPreparedException {
+      // It is announced once it is ready.
+    }
+    return out
+  }
+
+  /** Puts a breakpoint into a class; true when that is the first place it has. */
+  def place(b: DapBreakpoint, tp: ReferenceType): Boolean {
+    val before = b.isBound()
+    foreach l in starts(tp, b.at()) {
+      val request = (machine as VirtualMachine).eventRequestManager().createBreakpointRequest(l)
+      request.setSuspendPolicy(EventRequest::SUSPEND_ALL)
+      request.putProperty("breakpoint", b)
+      request.enable()
+      b.bind(request)
+    }
+    return !before && b.isBound()
+  }
+
+public:
+  synchronized def connect(vm: VirtualMachine): void { machine = vm }
+
+  /** Replaces the breakpoints of a file. */
+  synchronized def set(path: String, wanted: List[DapBreakpoint]): void {
+    val before: List[DapBreakpoint]? = byFile.put(path, wanted)
+    if machine == null { return }
+    if before != null {
+      foreach b in before as List[DapBreakpoint] { (machine as VirtualMachine).eventRequestManager().deleteEventRequests(b.placed()) }
+    }
+    foreach tp in loaded {
+      if sources.fileOf(tp) == path { foreach b in wanted { place(b, tp) } }
+    }
+  }
+
+  synchronized def next(): Int {
+    last = last + 1
+    return last
+  }
+
+  /** A class is ready: puts its breakpoints in, and returns those that had no place until now. */
+  synchronized def prepared(tp: ReferenceType): List[DapBreakpoint] {
+    val out = new ArrayList[DapBreakpoint]()
+    val path = sources.fileOf(tp)
+    if path == null { return out }
+    loaded.add(tp)
+    val wanted: List[DapBreakpoint]? = byFile.get(path)
+    if wanted != null { foreach b in wanted as List[DapBreakpoint] { if place(b, tp) { out.add(b) } } }
+    return out
+  }
+}

@@ -205,6 +205,48 @@ TextMate 文法が 70% まで腐ったのはまさにその二重管理が原因
   ディレクティブの行に、依存は `onion.toml` に宣言するよう促す警告が表示されます
   （ファイルを直接 `onion file.on` や `onionc file.on` に渡した場合は、引き続き読み取られます）。
 
+## デバッグ
+
+`onion-lsp --debug-adapter` は、エディタ用のデバッガです。
+[Debug Adapter Protocol](https://microsoft.github.io/debug-adapter-protocol/) を使って
+stdin/stdout で通信します。JDK が必要です。`jdk.jdi` モジュールのない Java ランタイムでは動きません。
+
+| できること | 補足 |
+|---------|-------|
+| 行で止める | 条件が成り立つときだけ止めることも（`count > 10`）、止めずにメッセージを書くこともできます（`count is {count}`） |
+| 例外で止める | 既定では、捕まえられない例外だけです。捕まえられる例外でも止められます |
+| 1行ずつ進める | 次の行へ、呼び出しの中へ、呼び出しの外へ。標準ライブラリと Java のクラスは素通りしますが、そこから呼ばれるラムダでは止まります |
+| 変数を見る | レコード、リスト、マップは中身が出ます。ラムダでは、外側のメソッドと共有する変数も出ます |
+| 式を評価する | ウォッチ式、ホバー、コンソールで使えます。フィールド、メソッド呼び出し、演算子、添字、`new` を書けます。ラムダは書けません |
+
+`launch` の設定には、次のキーを書けます。
+
+| キー | 値 |
+|-----|-------|
+| `program` | 実行するスクリプト |
+| `command` | `program` の代わりに `"run"` か `"test"`。プロジェクト、またはそのテストを実行します |
+| `args` | 引数のリスト |
+| `cwd` | 実行するディレクトリ。既定はスクリプトのある場所です |
+| `env` | 環境変数 |
+| `classpath` | スクリプトのクラスパスに加えるもののリスト |
+| `vmArgs` | Java へのオプションのリスト |
+| `console` | `"internalConsole"` なら、出力をデバッガに表示します。既定では、対応するエディタはターミナルを開きます。そこではプログラムが入力も読めます |
+
+`attach` の設定には、`host`（`127.0.0.1`）、`port`（`5005`）、プロジェクトのディレクトリを示す `cwd` を
+書けます。プログラムは、[デバッガを待つように起動](../guide/debugging.md#jdb)してください。切り離すと、
+プログラムは先へ進みます。
+
+たとえば Neovim では、[nvim-dap](https://github.com/mfussenegger/nvim-dap) を使って次のように書きます。
+
+```text
+local dap = require("dap")
+dap.adapters.onion = { type = "executable", command = "onion-lsp", args = { "--debug-adapter" } }
+dap.configurations.onion = {
+  { type = "onion", request = "launch", name = "Script", program = "${file}" },
+  { type = "onion", request = "launch", name = "Tests", command = "test", cwd = "${workspaceFolder}" },
+}
+```
+
 ## シンボル対応
 
 言語サーバーは開いているドキュメントから以下のシンボルをインデックス化します。

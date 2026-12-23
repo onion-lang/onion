@@ -1,0 +1,356 @@
+import {
+  java.nio.channels.Channels
+  java.nio.channels.Pipe
+  java.nio.file.Files as JFiles
+  java.nio.file.Path
+  java.util.ArrayList
+  java.util.concurrent.LinkedBlockingQueue
+  java.util.concurrent.TimeUnit
+  onion.test.FunSuite
+  onion.tools.dap.DapConnection
+  onion.tools.dap.DapSession
+}
+
+/** An editor's side of a debug session with one script or project. */
+class DebugClient {
+  // java.io's piped streams break when a thread that wrote to them ends.
+  val toAdapter: Pipe = Pipe::open()
+  val fromAdapter: Pipe = Pipe::open()
+  val connection: DapConnection
+  val events: LinkedBlockingQueue[Map[String, Object]] = new LinkedBlockingQueue[Map[String, Object]]()
+  val responses: LinkedBlockingQueue[Map[String, Object]] = new LinkedBlockingQueue[Map[String, Object]]()
+  val output: StringBuffer = new StringBuffer()
+public:
+  def this {
+    val in = Channels::newInputStream(toAdapter.source())
+    val out = Channels::newOutputStream(fromAdapter.sink())
+    connection = new DapConnection(Channels::newInputStream(fromAdapter.source()), Channels::newOutputStream(toAdapter.sink()))
+    daemon { DapSession::start(in, out) }
+    daemon {
+      var message = connection.receive()
+      while message != null {
+        val each = message!!
+        if each["type"] == "response" { responses.add(each) }
+        else if each["event"] == "output" { output.append((each["body"] as Map[String, Object])["output"] as String) }
+        else { events.add(each) }
+        message = connection.receive()
+      }
+    }
+  }
+
+  static def daemon(body: () -> void): void {
+    val thread = new Thread(() -> body())
+    thread.setDaemon(true)
+    thread.start()
+  }
+
+  def send(command: String, arguments: Map[String, Object?]): Int =
+    connection.send(["type": "request", "command": command, "arguments": arguments])
+
+  def answered(number: Int): Map[String, Object] {
+    while true {
+      val response = responses.poll(20L, TimeUnit::SECONDS)
+      if response == null { throw new AssertionError("no answer; output: #{output}") }
+      if (response!!["request_seq"] as JLong).intValue() == number { return response!! }
+    }
+  }
+
+  /** The body of the answer to a request, which must succeed. */
+  def ask(command: String, arguments: Map[String, Object?]): Map[String, Object] {
+    val response = answered(send(command, arguments))
+    if response["success"] != JBoolean::TRUE { throw new AssertionError("#{command}: #{response["message"]}") }
+    return (response["body"] ?: [:]) as Map[String, Object]
+  }
+
+  def refusal(command: String, arguments: Map[String, Object?]): String {
+    val response = answered(send(command, arguments))
+    if response["success"] == JBoolean::TRUE { throw new AssertionError("#{command} was not refused") }
+    return response["message"] as String
+  }
+
+  def event(name: String): Map[String, Object] {
+    while true {
+      val found = events.poll(20L, TimeUnit::SECONDS)
+      if found == null { throw new AssertionError("no event #{name}; output: #{output}") }
+      if found!!["event"] == name { return (found!!["body"] ?: [:]) as Map[String, Object] }
+    }
+  }
+
+  /** Starts the program, with a breakpoint at each of `lines` (a line, or a line's properties). */
+  def launch(configuration: Map[String, Object?], file: String, lines: List[Object], filters: List[String] = ["uncaught"]): List[Map[String, Object]] {
+    ask("initialize", ["adapterID": "onion"])
+    val started = send("launch", configuration)
+    event("initialized")
+    answered(started)
+    val asked = lines.map { each -> if each is JInteger { ["line": each] } else { each } }
+    val placed = ask("setBreakpoints", ["source": ["path": file], "breakpoints": asked])
+    ask("setExceptionBreakpoints", ["filters": filters])
+    ask("configurationDone", [:])
+    return placed["breakpoints"] as List[Map[String, Object]]
+  }
+
+  def stop(reason: String): Int {
+    val body = event("stopped")
+    if body["reason"] != reason { throw new AssertionError("stopped for #{body["reason"]} #{body["text"]}, not #{reason}") }
+    return (body["threadId"] as JLong).intValue()
+  }
+
+  def frames(thread: Int): List[Map[String, Object]] = ask("stackTrace", ["threadId": thread])["stackFrames"] as List[Map[String, Object]]
+
+  def lineOf(frame: Map[String, Object]): Int = (frame["line"] as JLong).intValue()
+
+  /** `name = value` for each variable of a frame. */
+  def variables(frame: Map[String, Object]): List[String] = scope(frame, 0)
+
+  def scope(frame: Map[String, Object], index: Int): List[String] =
+    inside((ask("scopes", ["frameId": frame["id"]])["scopes"] as List[Map[String, Object]])[index])
+
+  def inside(owner: Map[String, Object]): List[String] =
+    (ask("variables", ["variablesReference": owner["variablesReference"]])["variables"] as List[Map[String, Object]])
+      .map { v -> v["name"] + " = " + v["value"] }
+
+  def evaluate(frame: Map[String, Object], expression: String): Map[String, Object] =
+    ask("evaluate", ["expression": expression, "frameId": frame["id"], "context": "watch"])
+
+  /** What the adapter asks of the editor. */
+  def requested(): Map[String, Object] {
+    val found = events.poll(20L, TimeUnit::SECONDS)
+    if found == null || found!!["type"] != "request" { throw new AssertionError("no request: #{found}") }
+    return found!!
+  }
+
+  def written(): String = output.toString()
+}
+
+class DebugAdapterSpec extends FunSuite {
+  static val CART: String = """record Item(name: String, price: Int)
+
+class Cart {
+  var items: List[Item] = []
+public:
+  def this {}
+  def add(i: Item): void {
+    items.add(i)
+  }
+  def total(rate: Int): Int {
+    var sum = 0
+    foreach i in items {
+      val cost = i.price() * rate
+      sum = sum + cost
+    }
+    // the sum of all
+    return sum
+  }
+}
+
+val cart = new Cart()
+cart.add(new Item("a", 3))
+cart.add(new Item("b", 4))
+val total = cart.total(2)
+var count = 0
+[1, 2, 3].map { x ->
+  count = count + x
+  x * 10
+}
+println("total " + total + " " + count)
+"""
+
+  def script(text: String): String {
+    val directory = JFiles::createTempDirectory("onion-debug")
+    val file = directory.resolve("cart.on")
+    JFiles::writeString(file, text)
+    return file.toString()
+  }
+
+  def ends(client: DebugClient, output: String): void {
+    client.ask("continue", ["threadId": 1])
+    assertEquals(0L, client.event("exited")["exitCode"])
+    client.event("terminated")
+    assertEquals(output, client.written())
+  }
+
+public:
+  def this {
+    test("a breakpoint stops the script, shows its variables, and steps go on from there") {
+      val file = script(DebugAdapterSpec::CART)
+      val client = new DebugClient()
+      val placed = client.launch(["program": file], file, [13])
+      assertEquals(13L, placed[0]["line"])
+      val thread = client.stop("breakpoint")
+      val frames = client.frames(thread)
+      assertEquals(["Cart.total", "cartMain.start"], frames.map { f -> f["name"] })
+      assertEquals([13, 24], frames.map { f -> client.lineOf(f) })
+      assertEquals(file, (frames[0]["source"] as Map[String, Object])["path"])
+      assertEquals(["this = Cart", "rate = 2", "sum = 0", "i = Item(name=a, price=3)"], client.variables(frames[0]))
+      client.ask("next", ["threadId": thread])
+      client.stop("step")
+      assertEquals(14, client.lineOf(client.frames(thread)[0]))
+      assert(client.variables(client.frames(thread)[0]).contains("cost = 6"))
+      client.ask("stepOut", ["threadId": thread])
+      client.stop("breakpoint")
+      assertEquals(["rate = 2", "sum = 6", "i = Item(name=b, price=4)"], client.variables(client.frames(thread)[0]).drop(1))
+      ends(client, "total 14 6\n")
+    }
+
+    test("a lambda stops when its condition holds, and shows the variables of the top level") {
+      val file = script(DebugAdapterSpec::CART)
+      val client = new DebugClient()
+      client.launch(["program": file], file, [["line": 27, "condition": "x == 2"]])
+      val frames = client.frames(client.stop("breakpoint"))
+      assertEquals("lambda in cartMain", frames[0]["name"])
+      assertEquals(["x = 2"], client.variables(frames[0]))
+      assertEquals(["count = 1"], client.scope(frames[0], 1).filter { v -> v.startsWith("count") })
+      assertEquals("3", client.evaluate(frames[0], "count + x")["result"])
+      ends(client, "total 14 6\n")
+    }
+
+    test("a lambda names the variables it shares with the method around it") {
+      val file = script("class A {\n  val n: Int = 3\npublic:\n  def this {}\n  def go(): List[Int] {\n    val z = \"ab\"\n    var sum = 1\n    return [5].map { x ->\n      sum = sum + x\n      n + sum + z.length()\n    }\n  }\n}\nprintln(new A().go())\n")
+      val client = new DebugClient()
+      client.launch(["program": file], file, [10])
+      val frame = client.frames(client.stop("breakpoint"))[0]
+      assertEquals("lambda in A", frame["name"])
+      assertEquals(["sum = 6", "this = A", "x = 5", "z = \"ab\""], client.variables(frame).sort())
+      assertEquals("11", client.evaluate(frame, "n + sum + z.length()")["result"])
+      ends(client, "[11]\n")
+    }
+
+    test("stepping into a library call reaches the lambda it runs") {
+      val file = script(DebugAdapterSpec::CART)
+      val client = new DebugClient()
+      client.launch(["program": file], file, [26])
+      val thread = client.stop("breakpoint")
+      client.ask("stepIn", ["threadId": thread])
+      client.stop("step")
+      assertEquals(27, client.lineOf(client.frames(thread)[0]))
+      ends(client, "total 14 6\n")
+    }
+
+    test("expressions are evaluated in a frame") {
+      val file = script(DebugAdapterSpec::CART)
+      val client = new DebugClient()
+      client.launch(["program": file], file, [14])
+      val frame = client.frames(client.stop("breakpoint"))[0]
+      val answers = ["i.name()": "\"a\"", "i.price() * rate + 0.5": "6.5", "items.size": "2", "items[1].name": "\"b\"", "this.items": "[Item(name=a, price=3), Item(name=b, price=4)]",
+        "i.name().substring(0, 1) + \"!\"": "\"a!\"", "sum == 0 && !(cost > 6)": "true", "i == items[0]": "true", "\"\#{cost}/\#{rate}\"": "\"6/2\"",
+        "Math::max(3, cost)": "6", "i is Item": "true", "-cost": "-6", "null ?: 1": "1"]
+      foreach (expression, expected) in answers { assertEquals(expression + " = " + expected, expression + " = " + client.evaluate(frame, expression)["result"]) }
+      assertEquals(["[0] = Item(name=a, price=3)", "[1] = Item(name=b, price=4)"], client.inside(client.evaluate(frame, "items")))
+      assertEquals(["name = \"a\"", "price = 3"], client.inside(client.evaluate(frame, "i")))
+      assertEquals("no variable nothing here", client.refusal("evaluate", ["expression": "nothing", "frameId": frame["id"]]))
+      assert(client.refusal("evaluate", ["expression": "items.map { x -> x }", "frameId": frame["id"]]).contains("lambda"))
+      assertEquals("this is not an expression", client.refusal("evaluate", ["expression": "1 +", "frameId": frame["id"]]))
+      client.ask("setBreakpoints", ["source": ["path": file], "breakpoints": []])
+      ends(client, "total 14 6\n")
+    }
+
+    test("a breakpoint on a line without code moves to the next one, and a logpoint only writes") {
+      val file = script(DebugAdapterSpec::CART)
+      val client = new DebugClient()
+      val placed = client.launch(["program": file], file, [15, ["line": 14, "logMessage": "{i.name()} costs {cost}, {nothing}"]])
+      assertEquals([17L, 14L], placed.map { b -> b["line"] })
+      assertEquals(17, client.lineOf(client.frames(client.stop("breakpoint"))[0]))
+      ends(client, "a costs 6, <no variable nothing here>\nb costs 8, <no variable nothing here>\ntotal 14 6\n")
+    }
+
+    test("an uncaught exception stops the program where it is thrown, a caught one does not") {
+      val file = script("def half(n: Int): Int {\n  if n == 3 { throw new IllegalStateException(\"odd\") }\n  return n / 2\n}\ntry { half(3) } catch e: IllegalStateException { println(\"caught\") }\nprintln(half(3))\n")
+      val client = new DebugClient()
+      client.launch(["program": file], file, [])
+      val thread = client.stop("exception")
+      assertEquals("caught\n", client.written())
+      assertEquals([2, 6], client.frames(thread).map { f -> client.lineOf(f) })
+      val info = client.ask("exceptionInfo", ["threadId": thread])
+      assertEquals("java.lang.IllegalStateException: odd", info["description"])
+      assertEquals("unhandled", info["breakMode"])
+      client.ask("disconnect", [:])
+    }
+
+    test("a project's program and tests run with breakpoints in its modules") {
+      val root = JFiles::createTempDirectory("onion-debug-project").toRealPath()
+      JFiles::createDirectories(root.resolve("src"))
+      JFiles::createDirectories(root.resolve("tests"))
+      JFiles::writeString(root.resolve("onion.toml"), "[package]\nname = \"p\"\nversion = \"0.1.0\"\n")
+      val money = root.resolve("src/money.on")
+      JFiles::writeString(money, "module shop\n\nclass Money {\npublic:\n  static def twice(n: Int): Int {\n    return n * 2\n  }\n}\n")
+      JFiles::writeString(root.resolve("src/main.on"), "import { shop.Money }\ndef main(args: String[]): void {\n  println(args[0] + Money::twice(4))\n}\n")
+      JFiles::writeString(root.resolve("tests/money_test.on"),
+        "import { onion.test.FunSuite; shop.Money }\nclass MoneyTest extends FunSuite {\npublic:\n  def this {\n    test(\"twice\") { assertEquals(6, Money::twice(3)) }\n  }\n}\nnew MoneyTest().run()\n")
+      val program = new DebugClient()
+      program.launch(["command": "run", "args": ["n"], "cwd": root.toString()], money.toString(), [6])
+      assertEquals(["n = 4"], program.variables(program.frames(program.stop("breakpoint"))[0]))
+      program.ask("continue", ["threadId": 1])
+      program.event("terminated")
+      assert(program.written().contains("n8"), program.written())
+      val tests = new DebugClient()
+      tests.launch(["command": "test", "cwd": root.toString()], money.toString(), [6])
+      val frames = tests.frames(tests.stop("breakpoint"))
+      assertEquals(["n = 3"], tests.variables(frames[0]))
+      assertEquals(root.resolve("tests/money_test.on").toString(), (frames[1]["source"] as Map[String, Object])["path"])
+      tests.ask("disconnect", [:])
+    }
+
+    test("a program that waits for a debugger is attached to, and goes on when the debugger leaves") {
+      val file = script(DebugAdapterSpec::CART)
+      val command = [System::getProperty("java.home") + "/bin/java", "-agentlib:jdwp=transport=dt_socket,server=y,suspend=y,address=127.0.0.1:0",
+        "-classpath", System::getProperty("java.class.path"), "onion.tools.OnionCli", file]
+      val program = new ProcessBuilder(command).redirectErrorStream(true).start()
+      val lines = program.inputReader()
+      var first = lines.readLine()
+      while !first.startsWith("Listening") { first = lines.readLine() }
+      val client = new DebugClient()
+      client.ask("initialize", ["adapterID": "onion"])
+      val started = client.send("attach", ["port": Integer::parseInt(first.substring(first.lastIndexOf(" ") + 1).replaceAll(".*:", "")), "program": file])
+      client.event("initialized")
+      client.answered(started)
+      client.ask("setBreakpoints", ["source": ["path": file], "breakpoints": [["line": 17]]])
+      client.ask("configurationDone", [:])
+      assertEquals(17, client.lineOf(client.frames(client.stop("breakpoint"))[0]))
+      client.ask("disconnect", [:])
+      var last = lines.readLine()
+      while last.startsWith("Listening") { last = lines.readLine() }
+      assertEquals("total 14 6", last)
+      assertEquals(0, program.waitFor())
+    }
+
+    test("a program that never ends does so when the editor stops debugging") {
+      val file = script("val pid = ProcessHandle::current().pid()\nwhile true {\n  Thread::sleep(10L)\n}\n")
+      val client = new DebugClient()
+      client.launch(["program": file], file, [3])
+      val pid = client.evaluate(client.frames(client.stop("breakpoint"))[0], "pid")["result"] as String
+      val program = ProcessHandle::of(Long::parseLong(pid)).get()
+      client.ask("disconnect", [:])
+      program.onExit().get(10L, TimeUnit::SECONDS)
+      assert(!program.isAlive())
+    }
+
+    test("an editor's terminal gets the command to run") {
+      val file = script(DebugAdapterSpec::CART)
+      val client = new DebugClient()
+      client.ask("initialize", ["adapterID": "onion", "supportsRunInTerminalRequest": true])
+      client.send("launch", ["program": file, "args": ["x"]])
+      val asked = client.requested()
+      val command = (asked["arguments"] as Map[String, Object])["args"] as List[String]
+      assertEquals("runInTerminal", asked["command"])
+      assertEquals([file, "x"], command.drop(command.size - 2))
+      assertEquals(4, command.size)
+      val program = new ProcessBuilder(command).start()
+      client.event("initialized")
+      client.ask("configurationDone", [:])
+      assertEquals("total 14 6\n", new String(program.getInputStream().readAllBytes()))
+      client.ask("disconnect", [:])
+    }
+
+    test("a wrong configuration is refused with a reason") {
+      val client = new DebugClient()
+      client.ask("initialize", ["adapterID": "onion"])
+      assert(client.refusal("launch", [:]).contains("`program`"))
+      assertEquals("there is no file /no/such.on", client.refusal("launch", ["program": "/no/such.on"]))
+      assertEquals("no program waits for a debugger at 127.0.0.1:1", client.refusal("attach", ["port": 1]))
+      assertEquals("the program is running", client.refusal("stackTrace", ["threadId": 1]))
+      client.ask("disconnect", [:])
+    }
+  }
+}
+
+new DebugAdapterSpec().run()

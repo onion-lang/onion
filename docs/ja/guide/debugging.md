@@ -51,6 +51,11 @@ x.map { y -> y * 2.0 }: List[Double]
 
 ## 行で止める
 
+Debug Adapter Protocol に対応したエディタ（Neovim や Emacs など）なら、プログラムを止め、変数を見て、
+1行ずつ進められます。`onion-lsp --debug-adapter` を[設定してください](../tools/language-server.md#デバッグ)。
+
+### jdb
+
 JVM のデバッガなら、どれでも Onion のプログラムを止めて変数を見られます。デバッガを待つように起動します。
 
 ```bash

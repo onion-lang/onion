@@ -1,0 +1,399 @@
+module onion.tools.dap
+
+import {
+  com.sun.jdi.ArrayReference
+  com.sun.jdi.ArrayType
+  com.sun.jdi.BooleanValue
+  com.sun.jdi.CharValue
+  com.sun.jdi.ClassType
+  com.sun.jdi.DoubleValue
+  com.sun.jdi.Field
+  com.sun.jdi.FloatValue
+  com.sun.jdi.LongValue
+  com.sun.jdi.Method
+  com.sun.jdi.ObjectReference
+  com.sun.jdi.PrimitiveValue
+  com.sun.jdi.ReferenceType
+  com.sun.jdi.StringReference
+  com.sun.jdi.ThreadReference
+  com.sun.jdi.Value
+  com.sun.jdi.VirtualMachine
+  java.lang.Boolean as JBoolean
+  java.lang.Character as JCharacter
+  java.lang.Double as JDouble
+  java.lang.Float as JFloat
+  java.lang.Integer as JInteger
+  java.lang.Long as JLong
+  java.util.ArrayList
+  java.util.List
+  onion.compiler.AST
+  onion.tools.lsp.LspSource
+  onion.tools.lsp.LspTypedSources
+}
+
+/**
+ * Works out an expression in a stopped frame: names, members, calls, indexing, literals,
+ * arithmetic, comparisons and logic. What needs the compiler (lambdas, extension methods,
+ * `new`) it refuses with a message.
+ *
+ * Numbers, booleans, characters and strings are plain objects here; everything else is a
+ * reference into the program.
+ */
+final class DapEvaluator(val values: DapValues, val thread: ThreadReference, val depth: Int) {
+  val machine: VirtualMachine = thread.virtualMachine()
+
+  static def refuse(what: String): DapFailure = new DapFailure("the debugger cannot evaluate " + what)
+
+  /** A value of the program as a plain object where it has one. */
+  def plain(value: Value?): Object? {
+    val v = DapValues::unboxed(value)
+    if v == null { return null }
+    if v is StringReference { return (v as StringReference).value() }
+    if v is BooleanValue { return JBoolean::valueOf((v as BooleanValue).value()) }
+    if v is CharValue { return JCharacter::valueOf((v as CharValue).value()) }
+    if v is LongValue { return JLong::valueOf((v as LongValue).value()) }
+    if v is DoubleValue { return JDouble::valueOf((v as DoubleValue).value()) }
+    if v is FloatValue { return JFloat::valueOf((v as FloatValue).value()) }
+    if v is PrimitiveValue { return JInteger::valueOf((v as PrimitiveValue).intValue()) }
+    val tp = (v as ObjectReference).referenceType()
+    return if DapValues::isNumberClass(tp.name()) { plain((v as ObjectReference).getValue(tp.fieldByName("value"))) } else { v }
+  }
+
+  /** The other way round, for an argument or to show a result. */
+  def mirrored(value: Object?): Value? {
+    if value == null || value is Value { return value as Value }
+    if value is String { return machine.mirrorOf(value as String) }
+    if value is JBoolean { return machine.mirrorOf((value as JBoolean).booleanValue()) }
+    if value is JCharacter { return machine.mirrorOf((value as JCharacter).charValue()) }
+    if value is JLong { return machine.mirrorOf((value as JLong).longValue()) }
+    if value is JDouble { return machine.mirrorOf((value as JDouble).doubleValue()) }
+    if value is JFloat { return machine.mirrorOf((value as JFloat).floatValue()) }
+    return machine.mirrorOf((value as JInteger).intValue())
+  }
+
+  static def boxName(primitive: String): String? {
+    if primitive == "int" { return "java.lang.Integer" }
+    if primitive == "char" { return "java.lang.Character" }
+    if ["long", "double", "float", "boolean", "short", "byte"].contains(primitive) {
+      return "java.lang." + Character::toUpperCase(primitive.charAt(0)) + primitive.substring(1)
+    }
+    return null
+  }
+
+  /** An argument as the parameter type takes it, or a failure when it does not fit. */
+  def argument(value: Object?, wanted: String): Value? {
+    val v = mirrored(value)
+    val given: String? = if v is PrimitiveValue { v!!.`type`().name() } else { null }
+    if boxName(wanted) != null {
+      if given == null { throw new DapFailure("no " + wanted) }
+      if given == wanted { return v }
+      if value is JInteger && ["long", "double", "float"].contains(wanted) {
+        val n = (value as JInteger).intValue()
+        return if wanted == "long" { machine.mirrorOf(n as Long) } else if wanted == "double" { machine.mirrorOf(n as Double) } else { machine.mirrorOf(n as Float) }
+      }
+      throw new DapFailure("no " + wanted)
+    }
+    if given != null {
+      val box = boxName(given as String) as String
+      if ![box, "java.lang.Object", "java.lang.Number", "java.lang.Comparable"].contains(wanted) { throw new DapFailure("no " + wanted) }
+      val owner = machine.classesByName(box)[0]
+      foreach m in owner.methodsByName("valueOf") {
+        if m.argumentTypeNames().size == 1 && m.argumentTypeNames()[0] == given {
+          val one = new ArrayList[Value?]()
+          one.add(v)
+          return values.invokeStatic(thread, owner, m, one)
+        }
+      }
+    }
+    if v is ObjectReference && !(v is ArrayReference) && wanted != "java.lang.Object" &&
+      !DapValues::implementsType((v as ObjectReference).referenceType(), wanted) { throw new DapFailure("no " + wanted) }
+    return v
+  }
+
+  def arguments(method: Method, given: List[Object?]): List[Value?]? {
+    val wanted = method.argumentTypeNames()
+    if wanted.size != given.size { return null }
+    val out = new ArrayList[Value?]()
+    try {
+      for var i: Int = 0; i < given.size; i++ { out.add(argument(given[i], wanted[i])) }
+    } catch e: DapFailure {
+      return null
+    }
+    return out
+  }
+
+  def call(target: ObjectReference?, owner: ReferenceType, name: String, given: List[Object?]): Object? {
+    foreach m in owner.methodsByName(name) {
+      if m.isStatic() != (target == null) || m.isBridge() { continue }
+      val taken = arguments(m, given)
+      if taken == null { continue }
+      return plain(if target == null { values.invokeStatic(thread, m.declaringType(), m, taken as List[Value?]) }
+        else { values.invoke(thread, target as ObjectReference, m, taken as List[Value?]) })
+    }
+    throw new DapFailure(DapValues::simple(owner.name()) + " has no method " + name + " for these arguments")
+  }
+
+  /** The class around the frame's code: the one a closure is written in, not the closure's own. */
+  internal def host(): ReferenceType {
+    val here = thread.frame(depth).location().declaringType()
+    if !DapValues::isClosure(here.name()) { return here }
+    val outer = machine.classesByName(here.name().substring(0, here.name().indexOf("$Closure")))
+    return if outer.isEmpty() { here } else { outer[0] }
+  }
+
+  def local(name: String): DapVariable? {
+    foreach v in values.locals(thread, depth) { if v.name() == name { return v } }
+    return null
+  }
+
+  def named(name: String): Object? {
+    val found = local(name)
+    if found != null { return plain(found!!.value()) }
+    val receiver = local("this")
+    if receiver != null && receiver!!.value() is ObjectReference {
+      val target = receiver!!.value() as ObjectReference
+      val field: Field? = target.referenceType().fieldByName(name)
+      if field != null && !field!!.isStatic() { return plain(target.getValue(field as Field)) }
+    }
+    val shared: Field? = host().fieldByName(name)
+    if shared != null && shared!!.isStatic() { return plain(host().getValue(shared as Field)) }
+    throw new DapFailure("no variable " + name + " here")
+  }
+
+  /** The class a written type names: one with the full name, or a loaded one of the standard packages or the program. */
+  def classNamed(name: String): ReferenceType {
+    val module0 = host().name().substring(0, host().name().lastIndexOf(".") + 1)
+    foreach prefix in ["", module0, "java.lang.", "onion.", "java.util."] {
+      val written = if prefix == "java.lang." && name == "Int" { "Integer" } else { name }
+      foreach form in [written, written.replace('.', '$')] {
+        val found = machine.classesByName(prefix + form)
+        if !found.isEmpty() { return found[0] }
+      }
+    }
+    throw new DapFailure("no class " + name + " is loaded")
+  }
+
+  def target(value: Object?, name: String): ObjectReference {
+    if value == null { throw new DapFailure("null has no " + name) }
+    if value is ObjectReference { return value as ObjectReference }
+    if value is String { return machine.mirrorOf(value as String) }
+    return argument(value, "java.lang.Object") as ObjectReference
+  }
+
+  def member(value: Object?, name: String): Object? {
+    val receiver = target(value, name)
+    if receiver is ArrayReference {
+      if name == "length" || name == "size" { return JInteger::valueOf((receiver as ArrayReference).length()) }
+      throw new DapFailure("an array has no " + name)
+    }
+    val field: Field? = receiver.referenceType().fieldByName(name)
+    if field != null { return plain(receiver.getValue(field as Field)) }
+    return call(receiver, receiver.referenceType(), name, new ArrayList[Object?]())
+  }
+
+  def all(expressions: List[AST.Expression]): List[Object?] {
+    val out = new ArrayList[Object?]()
+    foreach e in expressions { out.add(value(e)) }
+    return out
+  }
+
+  def indexed(whole: Object?, index: Object?): Object? {
+    val receiver = target(whole, "element")
+    if receiver is ArrayReference {
+      val i = if index is JInteger { (index as JInteger).intValue() } else { -1 }
+      if i < 0 || i >= (receiver as ArrayReference).length() { throw new DapFailure("index " + index + " is outside the array") }
+      return plain((receiver as ArrayReference).getValue(i))
+    }
+    val one = new ArrayList[Object?]()
+    one.add(index)
+    return call(receiver, receiver.referenceType(), if receiver is StringReference { "charAt" } else { "get" }, one)
+  }
+
+  static def number(value: Object?): Number {
+    if value is Number { return value as Number }
+    if value is JCharacter { return JInteger::valueOf((value as JCharacter).charValue() as Int) }
+    throw refuse("arithmetic on " + (if value == null { "null" } else { "this value" }))
+  }
+
+  static def isReal(value: Number): Boolean = value is JDouble || value is JFloat
+
+  static def compared(a: Object?, b: Object?): Int {
+    if a is String && b is String { return (a as String).compareTo(b as String) }
+    val x = number(a)
+    val y = number(b)
+    return if isReal(x) || isReal(y) { JDouble::compare(x.doubleValue(), y.doubleValue()) } else { JLong::compare(x.longValue(), y.longValue()) }
+  }
+
+  def same(a: Object?, b: Object?): Boolean {
+    if a == null || b == null { return a == null && b == null }
+    if (a is Number || a is JCharacter) && (b is Number || b is JCharacter) { return compared(a, b) == 0 }
+    if a is ObjectReference && b is ObjectReference && a != b {
+      val one = new ArrayList[Object?]()
+      one.add(b)
+      return call(a as ObjectReference, (a as ObjectReference).referenceType(), "equals", one) == JBoolean::TRUE
+    }
+    return a == b
+  }
+
+  def truth(e: AST.Expression): Boolean {
+    val found = value(e)
+    if !(found is JBoolean) { throw new DapFailure("this is not a Boolean") }
+    return (found as JBoolean).booleanValue()
+  }
+
+  def arithmetic(e: AST.Expression, a: Object?, b: Object?): Object? {
+    if e is AST.Addition && (a is String || b is String) { return text(a) + text(b) }
+    val x = number(a)
+    val y = number(b)
+    if isReal(x) || isReal(y) {
+      val p = x.doubleValue()
+      val q = y.doubleValue()
+      return JDouble::valueOf(if e is AST.Addition { p + q } else if e is AST.Subtraction { p - q } else if e is AST.Multiplication { p * q }
+        else if e is AST.Division { p / q } else { p % q })
+    }
+    val p = x.longValue()
+    val q = y.longValue()
+    if q == 0L && (e is AST.Division || e is AST.Modulo) { throw new DapFailure("division by zero") }
+    val result = if e is AST.Addition { p + q } else if e is AST.Subtraction { p - q } else if e is AST.Multiplication { p * q }
+      else if e is AST.Division { p / q } else { p % q }
+    return if x is JLong || y is JLong { JLong::valueOf(result) } else { JInteger::valueOf(result as Int) }
+  }
+
+  def text(value: Object?): String =
+    if value is String { value as String } else { values.show(thread, mirrored(value)) }
+
+  static def written(node: AST.TypeNode): String {
+    val desc = node.desc()
+    if desc is AST.ReferenceType { return (desc as AST.ReferenceType).name() }
+    return desc.toString()
+  }
+
+  def value(e: AST.Expression): Object? {
+    if e is AST.IntegerLiteral { return JInteger::valueOf((e as AST.IntegerLiteral).value()) }
+    if e is AST.LongLiteral { return JLong::valueOf((e as AST.LongLiteral).value()) }
+    if e is AST.DoubleLiteral { return JDouble::valueOf((e as AST.DoubleLiteral).value()) }
+    if e is AST.FloatLiteral { return JFloat::valueOf((e as AST.FloatLiteral).value()) }
+    if e is AST.BooleanLiteral { return JBoolean::valueOf((e as AST.BooleanLiteral).value()) }
+    if e is AST.CharacterLiteral { return JCharacter::valueOf((e as AST.CharacterLiteral).value()) }
+    if e is AST.StringLiteral { return (e as AST.StringLiteral).value() }
+    if e is AST.NullLiteral { return null }
+    if e is AST.StringInterpolation {
+      val s = e as AST.StringInterpolation
+      val out = new StringBuilder()
+      for var i: Int = 0; i < s.partsList().size; i++ {
+        out.append(s.partsList()[i])
+        if i < s.expressionsList().size { out.append(text(value(s.expressionsList()[i]))) }
+      }
+      return out.toString()
+    }
+    if e is AST.Id { return named((e as AST.Id).name()) }
+    if e is AST.UnqualifiedFieldReference { return named((e as AST.UnqualifiedFieldReference).name()) }
+    if e is AST.CurrentInstance {
+      val receiver = local("this")
+      if receiver == null { throw new DapFailure("there is no `this` here") }
+      return receiver!!.value()
+    }
+    if e is AST.MemberSelection { return member(value((e as AST.MemberSelection).target()), (e as AST.MemberSelection).name()) }
+    if e is AST.SafeMemberSelection {
+      val target = value((e as AST.SafeMemberSelection).target())
+      return if target == null { null } else { member(target, (e as AST.SafeMemberSelection).name()) }
+    }
+    if e is AST.MethodCall || e is AST.SafeMethodCall {
+      val safe = e is AST.SafeMethodCall
+      val name = if safe { (e as AST.SafeMethodCall).name() } else { (e as AST.MethodCall).name() }
+      val on = value(if safe { (e as AST.SafeMethodCall).target() } else { (e as AST.MethodCall).target() })
+      if safe && on == null { return null }
+      val given = all(if safe { (e as AST.SafeMethodCall).argsList() } else { (e as AST.MethodCall).argsList() })
+      if given.isEmpty() { return member(on, name) }
+      val receiver = target(on, name)
+      return call(receiver, receiver.referenceType(), name, given)
+    }
+    if e is AST.UnqualifiedMethodCall {
+      val c = e as AST.UnqualifiedMethodCall
+      val given = all(c.argsList())
+      val receiver = local("this")
+      if receiver != null && receiver!!.value() is ObjectReference {
+        val target = receiver!!.value() as ObjectReference
+        if !target.referenceType().methodsByName(c.name()).isEmpty() { return call(target, target.referenceType(), c.name(), given) }
+      }
+      return call(null, host(), c.name(), given)
+    }
+    if e is AST.StaticMethodCall {
+      val c = e as AST.StaticMethodCall
+      return call(null, classNamed(written(c.typeRef())), c.name(), all(c.argsList()))
+    }
+    if e is AST.StaticMemberSelection {
+      val s = e as AST.StaticMemberSelection
+      val owner = classNamed(written(s.typeRef()))
+      val field: Field? = owner.fieldByName(s.name())
+      if field == null { throw new DapFailure(DapValues::simple(owner.name()) + " has no " + s.name()) }
+      return plain(owner.getValue(field as Field))
+    }
+    if e is AST.LogicalAnd { return JBoolean::valueOf(truth((e as AST.LogicalAnd).lhs()) && truth((e as AST.LogicalAnd).rhs())) }
+    if e is AST.LogicalOr { return JBoolean::valueOf(truth((e as AST.LogicalOr).lhs()) || truth((e as AST.LogicalOr).rhs())) }
+    if e is AST.Not { return JBoolean::valueOf(!truth((e as AST.Not).term())) }
+    if e is AST.Negate { return arithmetic(new AST.Subtraction(e.location(), e, e), JInteger::valueOf(0), value((e as AST.Negate).term())) }
+    if e is AST.NotNullAssertion {
+      val found = value((e as AST.NotNullAssertion).term())
+      if found == null { throw new DapFailure("the value before `!!` is null") }
+      return found
+    }
+    if e is AST.Cast { return value((e as AST.Cast).src()) }
+    if e is AST.IsInstance {
+      val found = value((e as AST.IsInstance).target())
+      return JBoolean::valueOf(found != null &&
+        DapValues::implementsType(target(found, "type").referenceType(), classNamed(written((e as AST.IsInstance).typeRef())).name()))
+    }
+    if e is AST.Elvis { return value((e as AST.Elvis).lhs()) ?: value((e as AST.Elvis).rhs()) }
+    if e is AST.BinaryExpression {
+      val b = e as AST.BinaryExpression
+      val name = e.getClass().getSimpleName()
+      if name.endsWith("Assignment") { throw refuse("an assignment") }
+      val x = value(b.lhs())
+      val y = value(b.rhs())
+      if e is AST.Indexing { return indexed(x, y) }
+      if e is AST.SafeIndexing { return if x == null { null } else { indexed(x, y) } }
+      if e is AST.Equal { return JBoolean::valueOf(same(x, y)) }
+      if e is AST.NotEqual { return JBoolean::valueOf(!same(x, y)) }
+      if e is AST.ReferenceEqual { return JBoolean::valueOf(x == y) }
+      if e is AST.ReferenceNotEqual { return JBoolean::valueOf(x != y) }
+      if e is AST.LessThan { return JBoolean::valueOf(compared(x, y) < 0) }
+      if e is AST.LessOrEqual { return JBoolean::valueOf(compared(x, y) <= 0) }
+      if e is AST.GreaterThan { return JBoolean::valueOf(compared(x, y) > 0) }
+      if e is AST.GreaterOrEqual { return JBoolean::valueOf(compared(x, y) >= 0) }
+      if e is AST.Addition || e is AST.Subtraction || e is AST.Multiplication || e is AST.Division || e is AST.Modulo { return arithmetic(e, x, y) }
+    }
+    throw refuse(if e is AST.NewObject { "`new`" } else if e is AST.ClosureExpression { "a lambda" } else { "this kind of expression" })
+  }
+
+  static def parsed(expression: String): AST.Expression {
+    val unit = LspTypedSources::parse(new LspSource("expression", "val it = " + expression + "\n"))
+    if unit != null && unit!!.toplevelsList().size == 1 && unit!!.toplevelsList()[0] is AST.LocalVariableDeclaration {
+      return (unit!!.toplevelsList()[0] as AST.LocalVariableDeclaration).init()
+    }
+    throw new DapFailure("this is not an expression")
+  }
+
+public:
+  def evaluate(expression: String): Value? = mirrored(value(parsed(expression)))
+
+  /** Whether a breakpoint's condition holds. */
+  def holds(condition: String): Boolean = truth(parsed(condition))
+
+  /** A logpoint's message, with the value of each `{expression}` in it. */
+  def message(written: String): String {
+    val out = new StringBuilder()
+    var from = 0
+    val part = re"\{([^{}]*)\}".matcher(written)
+    while part.find() {
+      out.append(written.substring(from, part.start()))
+      try {
+        out.append(text(value(parsed(part.group(1)))))
+      } catch e: DapFailure {
+        out.append("<" + e.getMessage() + ">")
+      }
+      from = part.end()
+    }
+    return out.append(written.substring(from)).toString()
+  }
+}

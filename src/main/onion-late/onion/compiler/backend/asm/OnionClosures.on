@@ -197,6 +197,8 @@ private:
     val gen = MethodEmitter::newGenerator(cw, Opcodes::ACC_PUBLIC, method.name(), returnType, argTypes)
 
     val localVars = CodegenGlue::closureLocals(gen, className, captured, argTypes, frame)
+    // Without this row a debugger cannot read the captured variables, which are the closure's fields.
+    if host.debugInfo() { localVars.withThis(AsmUtil::objectType(className).getDescriptor()) }
     host.emitBody(gen, body, className, localVars)
 
     val needsDefault = method.returnType() !== TypedAST.BasicType::VOID && !host.hasReturn(body)

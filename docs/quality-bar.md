@@ -18,7 +18,7 @@ had already drifted after the effect-table / tool-capability / tool-contracts wo
 | 3 | Large programs | count of `run/*.on` ≥ 100 lines that run end-to-end as-is | 531 (see `run/` for the full, alphabetized list — no longer enumerated here, see note below) | ≥ 5 |
 | 4 | Feature coverage | checklist below demonstrated inside the large samples | complete | every item ✓ |
 | 5 | Known usability bugs | implemented-but-unreachable / broken features still open | 0 | 0 |
-| 6 | Docs parity | `docs/guide` vs `docs/ja/guide` count + every code block compiles | 21 / 21 | parity + all blocks verified |
+| 6 | Docs parity | `docs/guide` vs `docs/ja/guide` count + every code block compiles | 22 / 22 | parity + all blocks verified |
 | 7 | Diagnostics | distinct `E00xx` codes with EN+JA messages | 120 | every common error has a dedicated code |
 
 **Row 3 is a floor, not a goal.** New samples are added only to exercise a new or changed feature, at most one a day (see `docs/evolution/README.md`); growing the count is not progress.

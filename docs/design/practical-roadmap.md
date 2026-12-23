@@ -201,6 +201,13 @@ keeps what the language offers in one file.
 - [x] Dependencies that only the tests use: `[test-dependencies]`, `onion add --test`.
 - [x] `maxBy` and `minBy` of any ordered value, such as an amount or a date.
 
+## Sixth round: what a long-running service ran into
+
+- [x] A transaction with a result: `val id = db.transaction { t -> t.insert("...") }`.
+- [ ] Work that repeats, `Concurrent::every(60000L) { ... }`, and goes on after a failure.
+- [ ] Closing the database after the last request: `server.onStop { db.close() }`.
+- [ ] Settings from the environment, read into a record, with every missing one named at once.
+
 ## Not planned
 
 - **Incremental compilation.** A full build of 38,000 lines takes seconds. Revisit when a real

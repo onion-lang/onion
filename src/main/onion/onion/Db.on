@@ -59,6 +59,17 @@ public:
     def update(sql: String, params: Object? ...): Int
     def insert(sql: String, params: Object? ...): Long
     def transaction(work: Work?): void
+
+    /**
+     * The same for a body with a result: `val id = db.transaction { t -> t.insert(...) }`.
+     * It is returned once the commit is through.
+     */
+    def transaction[T](body: Conn -> T): T {
+      val results = new ArrayList[T](1)
+      val work: Work = (conn: Conn) -> { results.add(body.call(conn)) }
+      transaction(work)
+      return results.get(0)
+    }
   }
 
   // ========== Connecting ==========

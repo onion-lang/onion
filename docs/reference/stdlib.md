@@ -3243,6 +3243,7 @@ Values are always **bound**, never pasted into the SQL, so `WHERE name = ?` is s
 any name and there is no way to build the string by accident.
 
 A transaction commits when the body returns and rolls back when it throws, then rethrows.
+It returns what the body returns: `val id = db.transaction { t -> t.insert("...") }`.
 There is no `begin`/`commit` pair to forget: a body that throws between a manual pair
 leaves the connection holding an open transaction, and the next unrelated statement joins
 it.

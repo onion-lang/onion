@@ -205,7 +205,7 @@ keeps what the language offers in one file.
 
 - [x] A transaction with a result: `val id = db.transaction { t -> t.insert("...") }`.
 - [x] Work that repeats, `Concurrent::every(60000L) { ... }`, and goes on after a failure.
-- [ ] Closing the database after the last request: `server.onStop { db.close() }`.
+- [x] Closing the database after the last request: `server.onStop { db.close() }`.
 - [ ] Settings from the environment, read into a record, with every missing one named at once.
 
 ## Not planned

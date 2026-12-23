@@ -224,6 +224,7 @@ onion.Server$Instance#maxConcurrent=pure
 onion.Server$Instance#maxConnectionsPerClient=pure
 onion.Server$Instance#limitRequests=pure
 onion.Server$Instance#graceSeconds=pure
+onion.Server$Instance#onStop=pure
 onion.Server$Instance#accessLog=console
 onion.Server$Instance#redirectHttp=net
 onion.Server$Instance#strictTransport=pure

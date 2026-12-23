@@ -2855,6 +2855,8 @@ Feeds and WebSockets are closed first.
 
 - It waits at most 5 seconds. `server.graceSeconds(n)` changes that. What is not done by then is cut off.
 - A server in `await()` stops the same way when the process gets SIGTERM or Ctrl-C.
+- `server.onStop { db.close() }` runs once that is done. Several actions run in the order they were added,
+  and one that throws is logged and does not hold up the others.
 - Keep the time below what the system allows before it kills the process: 10 seconds under
   Docker, 30 under Kubernetes.
 

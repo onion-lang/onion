@@ -20,6 +20,7 @@ def main(port: Int = 8080, metricsPort: Int = 9100): void {
 
   val server = Server::start(port)
   server.accessLog()
+  server.onStop { db.close() }
   server.get("/health") { req -> Server::text("ok") }
   server.get("/ready") { req ->
     db.queryValue("select 1")
@@ -182,6 +183,8 @@ ends. A deployment cuts nobody off.
 
 - It waits 5 seconds. `server.graceSeconds(20)` allows more. Stay below the limit of the system, which is 10
   seconds in Docker and 30 in Kubernetes.
+- `server.onStop { db.close() }` closes what the requests used, after the last one. Do not use a shutdown
+  hook of your own for that: it runs while requests are still being answered.
 - Exit code 143 is the normal end after SIGTERM.
 
 ## Work in the background
@@ -204,7 +207,8 @@ true
 
 - It runs at once, and again when the pause has passed since the last run ended. Runs never overlap.
 - A run that throws is logged as an error, and the work goes on.
-- `close()` waits for the run in progress.
+- `close()` waits for the run in progress. In a server, stop the work before the database:
+  `server.onStop { cleanup.close() }`, then `server.onStop { db.close() }`.
 - With several copies of the service, each one runs it. Let the database decide who does the work, with
   `select ... for update` in a transaction.
 

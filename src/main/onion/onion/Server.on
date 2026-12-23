@@ -1096,6 +1096,7 @@ public:
     val certificate: Certificate?
     volatile var strict: Long = -1L
     val helpers: List[Instance] = new CopyOnWriteArrayList[Instance]()
+    val farewells: List[() -> void] = new CopyOnWriteArrayList[() -> void]()
     val counted: HttpMetrics = new HttpMetrics()
     val gzip: HttpGzip = new HttpGzip()
     volatile var compresses: Boolean = true
@@ -1469,8 +1470,27 @@ public:
     }
 
     /**
+     * Runs the action when the server has stopped, by `stop()` or by a signal during `await()`:
+     *
+     *   server.onStop { db.close() }
+     *
+     * By then the requests in flight are answered, or cut off after `graceSeconds`. Several
+     * actions run one after the other, in the order they were added. One that throws is
+     * logged as an error, and the others still run.
+     *
+     * Throws IllegalStateException if the server has stopped already.
+     */
+    synchronized def onStop(action: () -> void): Instance {
+      if action == null { throw new IllegalArgumentException("Server.onStop: action must not be null") }
+      if ended { throw new IllegalStateException("Server.onStop: the server has stopped already") }
+      farewells.add(action)
+      return this
+    }
+
+    /**
      * Stops accepting, and waits for the requests in flight as long as `graceSeconds` allows.
-     * Feeds and WebSockets are closed. A second call waits for the first.
+     * Feeds and WebSockets are closed, and then the actions of `onStop` run. A second call
+     * waits for the first.
      */
     synchronized def stop(): void {
       if ended { return }
@@ -1487,6 +1507,13 @@ public:
       val soon = System::nanoTime() + 1000000000L
       foreach socket: WebSocket in sockets { socket.awaitEnd(soon) }
       wire.end()
+      foreach action: () -> void in farewells {
+        try {
+          action.call()
+        } catch e: Throwable {
+          Log::error("an action of onStop failed", e)
+        }
+      }
     }
 
     /** Same as `stop`, so a server works in try-with-resources. */

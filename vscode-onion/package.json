@@ -2,13 +2,14 @@
   "name": "onion-lang",
   "displayName": "Onion Language",
   "description": "Language support for Onion programming language",
-  "version": "1.2.0",
+  "version": "1.3.0",
   "publisher": "onion-lang",
   "engines": {
     "vscode": "^1.91.0"
   },
   "categories": [
-    "Programming Languages"
+    "Programming Languages",
+    "Debuggers"
   ],
   "keywords": [
     "onion",
@@ -16,7 +17,9 @@
     "programming language"
   ],
   "activationEvents": [
-    "onLanguage:onion"
+    "onLanguage:onion",
+    "onDebugResolve:onion",
+    "onDebugInitialConfigurations"
   ],
   "main": "./out/extension.js",
   "contributes": {
@@ -47,7 +50,7 @@
         "onion.serverPath": {
           "type": "string",
           "default": "",
-          "description": "Path to the Onion language server (onion-lsp). Leave empty to use ONION_HOME/bin/onion-lsp."
+          "description": "Path to the Onion language server (onion-lsp), which is also the debugger. Leave empty to look in ONION_HOME/bin, on the PATH and in the usual install locations."
         },
         "onion.trace.server": {
           "type": "string",
@@ -70,6 +73,11 @@
         "command": "onion.runScript",
         "title": "Onion: Run Script",
         "icon": "$(play)"
+      },
+      {
+        "command": "onion.debugScript",
+        "title": "Onion: Debug File",
+        "icon": "$(debug-alt)"
       }
     ],
     "menus": {
@@ -78,15 +86,174 @@
           "command": "onion.runScript",
           "when": "resourceExtname == .on",
           "group": "navigation@1"
+        },
+        {
+          "command": "onion.debugScript",
+          "when": "resourceExtname == .on",
+          "group": "navigation@2"
         }
       ],
       "commandPalette": [
         {
           "command": "onion.runScript",
           "when": "editorLangId == onion"
+        },
+        {
+          "command": "onion.debugScript",
+          "when": "editorLangId == onion"
         }
       ]
-    }
+    },
+    "breakpoints": [
+      {
+        "language": "onion"
+      }
+    ],
+    "debuggers": [
+      {
+        "type": "onion",
+        "label": "Onion",
+        "languages": [
+          "onion"
+        ],
+        "configurationAttributes": {
+          "launch": {
+            "properties": {
+              "program": {
+                "type": "string",
+                "description": "The script to run.",
+                "default": "${file}"
+              },
+              "command": {
+                "type": "string",
+                "description": "Runs the project (run) or its tests (test) in place of a script.",
+                "enum": [
+                  "run",
+                  "test"
+                ]
+              },
+              "args": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "default": [],
+                "description": "Arguments of the program."
+              },
+              "cwd": {
+                "type": "string",
+                "description": "The directory to run in. By default the script's own, or the workspace folder for a project.",
+                "default": "${workspaceFolder}"
+              },
+              "env": {
+                "type": "object",
+                "additionalProperties": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "default": {},
+                "description": "Environment variables. null removes one."
+              },
+              "classpath": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "default": [],
+                "description": "Extra classpath entries for a script."
+              },
+              "vmArgs": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "default": [],
+                "description": "Options for Java, such as -Xmx1g."
+              },
+              "console": {
+                "type": "string",
+                "description": "Where the program runs. Only a terminal can give it input.",
+                "enum": [
+                  "integratedTerminal",
+                  "internalConsole"
+                ],
+                "default": "integratedTerminal"
+              }
+            }
+          },
+          "attach": {
+            "required": [
+              "port"
+            ],
+            "properties": {
+              "host": {
+                "type": "string",
+                "description": "The host of the program that waits for a debugger.",
+                "default": "127.0.0.1"
+              },
+              "port": {
+                "type": "number",
+                "default": 5005,
+                "description": "The port it waits at."
+              },
+              "cwd": {
+                "type": "string",
+                "description": "The project's directory, to find its sources.",
+                "default": "${workspaceFolder}"
+              }
+            }
+          }
+        },
+        "configurationSnippets": [
+          {
+            "label": "Onion: Script",
+            "description": "Debug the open script",
+            "body": {
+              "type": "onion",
+              "request": "launch",
+              "name": "Onion: Script",
+              "program": "^\"\\${file}\""
+            }
+          },
+          {
+            "label": "Onion: Project",
+            "description": "Debug onion run",
+            "body": {
+              "type": "onion",
+              "request": "launch",
+              "name": "Onion: Project",
+              "command": "run",
+              "cwd": "^\"\\${workspaceFolder}\""
+            }
+          },
+          {
+            "label": "Onion: Tests",
+            "description": "Debug onion test",
+            "body": {
+              "type": "onion",
+              "request": "launch",
+              "name": "Onion: Tests",
+              "command": "test",
+              "cwd": "^\"\\${workspaceFolder}\""
+            }
+          },
+          {
+            "label": "Onion: Attach",
+            "description": "Attach to a program that waits for a debugger",
+            "body": {
+              "type": "onion",
+              "request": "attach",
+              "name": "Onion: Attach",
+              "host": "127.0.0.1",
+              "port": 5005,
+              "cwd": "^\"\\${workspaceFolder}\""
+            }
+          }
+        ]
+      }
+    ]
   },
   "scripts": {
     "vscode:prepublish": "npm run compile",

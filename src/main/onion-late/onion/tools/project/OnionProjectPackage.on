@@ -27,8 +27,8 @@ import {
  *   2. the contents of its resolved dependencies;
  *   3. Onion's runtime library, without the compiler and the tools.
  *
- * The first of two entries with one name wins, as on a classpath; `META-INF/services` files are
- * merged instead. The same inputs give the same bytes: entries have a fixed time and order.
+ * The first of two entries with one name wins, as on a classpath; `META-INF/services` files and
+ * the lists of migrations are merged instead. The same inputs give the same bytes: entries have a fixed time and order.
  */
 final class OnionProjectPackage {
   static val LauncherClasses: List[String] = ["PackagedProgram", "ConsoleEncoding", "ConsoleEncodingMode", "ConsoleDecision"]
@@ -160,7 +160,7 @@ public:
   static def utf8(text: String): Byte[] = text.getBytes(StandardCharsets::UTF_8)
 }
 
-/** Writes each name once, and gathers the provider lists for the end. */
+/** Writes each name once, and gathers the lists of providers and of migrations for the end. */
 final class PackageWriter(val out: ZipOutputStream) conforms AutoCloseable {
   /** Zip times have no time zone; this is the one other build tools write for "no time". */
   static val EntryTime: LocalDateTime = LocalDateTime::of(1980, 2, 1, 0, 0, 0)
@@ -177,7 +177,7 @@ final class PackageWriter(val out: ZipOutputStream) conforms AutoCloseable {
 
 public:
   def add(name: String, bytes: Byte[]): void {
-    if name.startsWith("META-INF/services/") && !name.endsWith("/") {
+    if (name.startsWith("META-INF/services/") && !name.endsWith("/")) || name == Migrations::INDEX {
       val providers = services.computeIfAbsent(name, (key: String) -> new LinkedHashSet[String]())
       foreach line in new String(bytes, StandardCharsets::UTF_8).split("\\R") {
         val comment = line.indexOf('#')

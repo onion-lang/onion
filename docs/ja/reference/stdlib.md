@@ -3366,40 +3366,81 @@ db.close()
 
 ### スキーマのマイグレーション
 
-マイグレーションは、テーブルの構造を順番に変えていく SQL のファイルです。`migrate` は、その
-データベースでまだ実行していないファイルを実行し、記録します。プログラムの起動時に呼びます。
-
-```text
-migrations/001_users.sql
-migrations/002_add_email.sql
-```
+マイグレーションは `Migration` を継承するクラスです。プロジェクトでは `db/migrate` の1ファイルに1つ
+置き、[`onion db:migrate`](../tools/project-cli.md#onion-generate-migrationonion-db) が実行します。はじめての方は
+[データベースのガイド](../guide/database.md#テーブルの構造を変える)から読んでください。
 
 ```onion
-foreach name in db.migrate("migrations") { Log::info("applied " + name) }
+class CreateOrders extends Migration {
+public:
+  override def change(): void {
+    createTable("orders") { t ->
+      t.string("code", limit = 20, nullable = false, unique = true)
+      t.decimal("total", precision = 12, scale = 2, default = 0)
+      t.references("user", foreignKey = true)
+      t.timestamps()
+    }
+    addIndex("orders", ["user_id", "created_at"])
+  }
+}
 ```
 
-- **ファイル名**は、番号、`_`、説明の順です。番号の順に実行します。`2_` は `10_` より先です。
-  `20261222093000_users.sql` のように日時も使えます。
-- **それぞれ1回だけ実行します。** 実行したものと日時は `onion_migrations` テーブルに残ります。
-- **実行済みのファイルは変えられません。** 変えるとエラーです。実行済みのものより小さい番号の
-  ファイルを足してもエラーです。どちらの場合も何も実行しません。新しい変更は新しいファイルに書きます。
-- **1つのファイルが1つのトランザクションです。** 文が失敗すると、エラーにファイルと行が出ます。
-  PostgreSQL と SQLite は、そのファイル全体を取り消します。MySQL、MariaDB、H2 はスキーマの変更を
-  取り消せません。そこでは1つのファイルに変更を1つだけ書いてください。
-- **複数のサーバーが同時に起動してもかまいません。** PostgreSQL、MySQL、MariaDB、SQLite では、1台が
-  実行し、ほかは待ちます。
-- **トランザクションの中で実行できない文**もあります。PostgreSQL の `CREATE INDEX CONCURRENTLY`
-  などです。その文だけのファイルに `-- onion:no-transaction` という行を書きます。
-- **1つの jar にまとめたプログラム**では、スクリプトそのものを渡します。
+`createTable` は主キーの列 `id` を自分で加えます。`createTableWithoutId` は加えません。
+
+| `createTable` のブロックの中 | 列 |
+|---|---|
+| `string`（`limit` は省くと 255）、`text` | 文字列 |
+| `integer`、`bigint`、`float`、`decimal`（`precision`、`scale`） | 数値 |
+| `boolean`、`date`、`time`、`datetime`、`binary`、`json`、`uuid` | それぞれに当たるデータベースの型 |
+| `column(name, "tsvector")` | データベースの書き方で書いた型 |
+| `references("user")` | `user_id` とそのインデックス。`foreignKey = true` は、そのユーザーがあることを確かめます |
+| `timestamps()` | `created_at` と `updated_at`。行を挿入したときに設定します |
+| `index(["a", "b"])` | 列ではなくインデックス |
+
+- どの列にも `nullable = false` を付けられます。ほとんどの列に `default = ...` を付けられます。既定値に
+  `sql("...")` と書くと SQL になります。
+- `string`、`integer`、`bigint`、`uuid`、`column` には `unique = true` を付けられます。
+
+| `change` の中 | ロールバックすると |
+|---|---|
+| `createTable`、`createTableWithoutId` | テーブルを削除します |
+| `renameTable`、`renameColumn` | 元の名前に戻します |
+| `addColumn(table, name, type, ...)`、`addTimestamps(table)` | 列を削除します |
+| `addIndex(table, columns)`、`addReference(table, name)`、`addForeignKey(table, toTable)` | それを削除します |
+| `removeIndex`、`removeReference`、`removeForeignKey` | 渡したオプションで、もう一度加えます |
+| `removeColumn(table, name, type, ...)`、`dropTable(table) { t -> ... }` | もう一度作ります。データは戻りません |
+| `changeColumnNull(table, name, nullable)`、`changeColumnDefault(table, name, from, to)` | 元の設定に戻します |
+| `reversible { dir -> dir.up { ... }; dir.down { ... } }` | `down` を実行します |
+| `removeColumn(table, name)`、`dropTable(table)`、`changeColumn`、`execute(sql)`、`db()` | 何も変えないうちにエラーになります |
+
+最後の行のものを使うときは、`change` の代わりに `up` と `down` を書くか、`reversible` を使います。`db()` は
+行を読み書きするための接続です。
+
+- **1つのマイグレーションが1つのトランザクションです。** 失敗すると、PostgreSQL と SQLite は全体を
+  取り消します。MySQL、MariaDB、H2 はスキーマの変更を取り消せません。そこでは1つのマイグレーションに
+  変更を1つだけ書いてください。
+- **トランザクションの中で実行できない文**もあります。PostgreSQL の `CREATE INDEX CONCURRENTLY` などです。
+  その文だけのマイグレーションに `override def transactional(): Boolean = false` と書きます。
+- **`schema_migrations` テーブル**に、実行したバージョンが残ります。ブランチのマージで、最後のものより古い
+  マイグレーションが入ることがあります。それも実行します。
+- **SQLite は列を変更できません。** すでにあるテーブルに外部キーを加えることもできません。`changeColumn`、
+  `changeColumnNull`、`changeColumnDefault`、`addForeignKey` はエラーになります。MySQL では
+  `changeColumnNull` を使えません。`changeColumn` を使ってください。
+
+プログラムは、一緒にビルドしたマイグレーションか、自分で持つものを実行します。
 
 ```onion
-db.migrate([
-  "001_users": "CREATE TABLE users (id INT PRIMARY KEY, name VARCHAR(64))",
-  "002_add_email": "ALTER TABLE users ADD COLUMN email VARCHAR(255)"
-])
-```
+db.migrate()                                                    // プロジェクトのもの。Conn でも Pool でも
+db.migrate(["20261223093000_create_orders": new CreateOrders()])
 
-元に戻す機能はありません。変更を取り消すときは、逆の変更をするマイグレーションを書きます。
+val migrations = new Migrations(conn)                           // または new Migrations(conn, [...])
+migrations.onProgress { line -> Log::info(line) }
+migrations.migrate()                                            // 実行したものの名前
+migrations.rollback(2)
+migrations.redo()
+migrations.migrateTo("20261223093000")
+migrations.status()                                             // それぞれの up()、version()、name()
+```
 
 ### 両方に共通の型
 

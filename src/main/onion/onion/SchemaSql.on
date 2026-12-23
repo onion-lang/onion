@@ -1,0 +1,262 @@
+module onion
+
+import {
+  java.sql.Connection
+  java.sql.SQLException
+  java.util.ArrayList
+  java.util.List
+  java.util.Locale
+}
+
+/** The SQL of a schema change, in the words of the connected database. */
+internal final class SchemaSql {
+  val connection: Connection
+  val product: String
+  val open: String
+  val close: String
+  val upper: Boolean
+
+public:
+  def this(connection: Connection) {
+    this.connection = connection
+    try {
+      val about = connection.getMetaData()
+      product = about.getDatabaseProductName().toLowerCase(Locale::ROOT)
+      val quote = about.getIdentifierQuoteString()
+      open = if product.contains("microsoft") { "[" } else { quote.trim() }
+      close = if product.contains("microsoft") { "]" } else { quote.trim() }
+      // A name without quotes means the upper-case one here, so that is what gets made.
+      upper = about.storesUpperCaseIdentifiers()
+    } catch e: SQLException {
+      throw new RuntimeException("Db: could not ask the database what it is (" + e.getMessage() + ")", e)
+    }
+  }
+
+  def isMySql(): Boolean = product.contains("mysql") || product.contains("mariadb")
+  def isPostgres(): Boolean = product.contains("postgresql")
+  def isSqlite(): Boolean = product.contains("sqlite")
+
+  def createTable(table: TableDefinition): List[String] {
+    val parts = new ArrayList[String]()
+    if table.hasId() { parts.add(quoted("id") + " " + key()) }
+    foreach each in table.allColumns() { parts.add(definition(each)) }
+    foreach each in table.allReferences() { parts.add(constraint(table.tableName(), each.column(), each.table(), null)) }
+    if parts.isEmpty() { throw new IllegalArgumentException("Db: the table " + table.tableName() + " has no column") }
+    val out = new ArrayList[String]()
+    out.add("CREATE TABLE " + quoted(table.tableName()) + " (\n  " + String::join(",\n  ", parts) + "\n)")
+    foreach each in table.allIndexes() { out.addAll(addIndex(table.tableName(), each.columns(), each.unique(), null)) }
+    return out
+  }
+
+  def dropTable(table: String): List[String] = ["DROP TABLE " + quoted(table)]
+
+  def renameTable(from: String, to: String): List[String] = [alter(from) + "RENAME TO " + quoted(to)]
+
+  def addColumn(table: String, column: ColumnDefinition): List[String] = [alter(table) + "ADD COLUMN " + definition(column)]
+
+  def removeColumn(table: String, name: String): List[String] = [alter(table) + "DROP COLUMN " + quoted(name)]
+
+  def renameColumn(table: String, from: String, to: String): List[String] =
+    [alter(table) + (if upper { "ALTER COLUMN " + quoted(from) + " RENAME TO " } else { "RENAME COLUMN " + quoted(from) + " TO " }) + quoted(to)]
+
+  def changeColumn(table: String, column: ColumnDefinition): List[String] {
+    refuseOnSqlite("change a column")
+    if isMySql() { return [alter(table) + "MODIFY COLUMN " + definition(column)] }
+    val name = quoted(column.name())
+    // The old default may not fit the new type.
+    val out: ArrayList[String] = new ArrayList[String]()
+    out.add(alter(table) + "ALTER COLUMN " + name + " DROP DEFAULT")
+    out.add(alter(table) + "ALTER COLUMN " + name + " " +
+      (if isPostgres() { "TYPE " + typeOf(column) + " USING " + name + "::" + typeOf(column) } else { "SET DATA TYPE " + typeOf(column) }))
+    if column.value() != null { out.addAll(changeDefault(table, column.name(), column.value())) }
+    out.addAll(changeNull(table, column.name(), column.nullable()))
+    return out
+  }
+
+  def changeNull(table: String, name: String, nullable: Boolean): List[String] {
+    refuseOnSqlite("change a column")
+    if isMySql() { throw new UnsupportedOperationException("Db: MySQL needs the whole column to change NULL. Use changeColumn, with its type and default") }
+    return [alter(table) + "ALTER COLUMN " + quoted(name) + (if nullable { " DROP NOT NULL" } else { " SET NOT NULL" })]
+  }
+
+  def changeDefault(table: String, name: String, value: Object?): List[String] {
+    refuseOnSqlite("change a column")
+    return [alter(table) + "ALTER COLUMN " + quoted(name) + (if value == null { " DROP DEFAULT" } else { " SET DEFAULT " + literal(value!!) })]
+  }
+
+  def addIndex(table: String, columns: List[String], unique: Boolean, name: String?): List[String] {
+    val quotedColumns = new ArrayList[String]()
+    foreach each in columns { quotedColumns.add(quoted(each)) }
+    return ["CREATE " + (if unique { "UNIQUE " } else { "" }) + "INDEX " + quoted(indexName(table, columns, name)) + " ON " + quoted(table) +
+      " (" + String::join(", ", quotedColumns) + ")"]
+  }
+
+  def removeIndex(table: String, columns: List[String], name: String?): List[String] =
+    ["DROP INDEX " + inSchemaOf(table, name ?: existingIndex(table, columns) ?: indexName(table, columns, null)) + (if isMySql() || product.contains("microsoft") { " ON " + quoted(table) } else { "" })]
+
+  def addForeignKey(table: String, toTable: String, column: String, onDelete: String?): List[String] {
+    refuseOnSqlite("add a foreign key to a table that exists")
+    return [alter(table) + "ADD " + constraint(table, column, toTable, onDelete)]
+  }
+
+  def removeForeignKey(table: String, column: String): List[String] {
+    refuseOnSqlite("drop a foreign key")
+    return [alter(table) + "DROP " + (if isMySql() { "FOREIGN KEY " } else { "CONSTRAINT " }) + quoted(existingKey(table, column) ?: "fk_" + bare(table) + "_" + column)]
+  }
+
+  def addReference(table: String, column: ColumnDefinition, target: String?, index: Boolean): List[String] {
+    val out = new ArrayList[String]()
+    if target != null && isSqlite() {
+      out.add(addColumn(table, column)[0] + " REFERENCES " + quoted(target!!) + " (" + quoted("id") + ")")
+    } else {
+      out.addAll(addColumn(table, column))
+      if target != null { out.addAll(addForeignKey(table, target!!, column.name(), null)) }
+    }
+    if index { out.addAll(addIndex(table, [column.name()], false, null)) }
+    return out
+  }
+
+  def removeReference(table: String, column: ColumnDefinition, target: String?, index: Boolean): List[String] {
+    val out = new ArrayList[String]()
+    // The key first: MySQL keeps an index that a key uses.
+    if target != null && !isSqlite() { out.addAll(removeForeignKey(table, column.name())) }
+    if index { out.addAll(removeIndex(table, [column.name()], null)) }
+    out.addAll(removeColumn(table, column.name()))
+    return out
+  }
+
+  /** A table may be named with its schema: `audit.events`. */
+  def quoted(name: String): String {
+    val parts = new ArrayList[String]()
+    foreach part in name.split("\\.") {
+      if part.isEmpty() || part.contains(open) || part.contains(close) { throw new IllegalArgumentException("Db: not a name for a table or a column: " + name) }
+      parts.add(open + (if upper { part.toUpperCase(Locale::ROOT) } else { part }) + close)
+    }
+    return String::join(".", parts)
+  }
+
+private:
+  def refuseOnSqlite(what: String): void {
+    if isSqlite() {
+      throw new UnsupportedOperationException("Db: SQLite cannot " + what + ". Make a new table, copy the rows and rename it, with execute")
+    }
+  }
+
+  def alter(table: String): String = "ALTER TABLE " + quoted(table) + " "
+
+  static def bare(table: String): String = table.substring(table.lastIndexOf(".") + 1)
+
+  static def indexName(table: String, columns: List[String], name: String?): String =
+    name ?: "index_" + bare(table) + "_on_" + String::join("_and_", columns)
+
+  /** PostgreSQL and H2 look for an index in the current schema unless told. */
+  def inSchemaOf(table: String, index: String): String =
+    quoted(if table.contains(".") && !isMySql() { table.substring(0, table.lastIndexOf(".") + 1) + index } else { index })
+
+  // An index and a key keep their names when the table or a column gets a new one, so the
+  // database is asked.
+
+  /** The name of the index on just these columns, or null. */
+  def existingIndex(table: String, columns: List[String]): String? {
+    val found = new java.util.LinkedHashMap[String, String]()
+    describe(table) { about, catalog, schema, name ->
+      try (val rows = about.getIndexInfo(catalog, schema, name, false, true)) {
+        while rows.next() {
+          val index: String? = rows.getString("INDEX_NAME")
+          val column: String? = rows.getString("COLUMN_NAME")
+          if index != null && column != null { found.put(index!!, (found.get(index!!) ?: "") + "\n" + column!!) }
+        }
+      }
+    }
+    val wanted = "\n" + String::join("\n", columns)
+    val usual = indexName(table, columns, null)
+    var best: String? = null
+    var bestRank = 0
+    foreach each in found.keySet() {
+      if !found.get(each).equalsIgnoreCase(wanted) { continue }
+      // A database may make an index of its own for a key; it goes when the key goes.
+      val rank = if each.equalsIgnoreCase(usual) { 3 } else if each.toLowerCase(Locale::ROOT).startsWith("index_") { 2 } else { 1 }
+      if rank > bestRank {
+        best = each
+        bestRank = rank
+      }
+    }
+    return best
+  }
+
+  def existingKey(table: String, column: String): String? {
+    val found = new ArrayList[String]()
+    describe(table) { about, catalog, schema, name ->
+      try (val rows = about.getImportedKeys(catalog, schema, name)) {
+        while rows.next() { if column.equalsIgnoreCase(rows.getString("FKCOLUMN_NAME")) { found.add(rows.getString("FK_NAME")) } }
+      }
+    }
+    return if found.isEmpty() { null } else { found[0] }
+  }
+
+  /** JDBC takes null for "any" where its signature reads as non-null. */
+  static def slot(value: Object?): String = value as String
+
+  def describe(table: String, look: (java.sql.DatabaseMetaData, String, String, String) -> void): void {
+    val dot = table.lastIndexOf(".")
+    val name = bare(table)
+    val owner: String? = if dot < 0 { null } else { table.substring(0, dot) }
+    try {
+      val catalog: String? = if isMySql() && owner != null { owner } else { connection.getCatalog() }
+      val schema: String? = if isMySql() || isSqlite() { null } else if owner == null { connection.getSchema() } else if upper { owner!!.toUpperCase(Locale::ROOT) } else { owner }
+      look(connection.getMetaData(), slot(catalog), slot(schema), if upper { name.toUpperCase(Locale::ROOT) } else { name })
+    } catch e: SQLException {
+      throw new RuntimeException("Db: could not read the indexes and keys of " + table + " (" + e.getMessage() + ")", e)
+    }
+  }
+
+  def constraint(table: String, column: String, toTable: String, onDelete: String?): String {
+    var action = ""
+    if onDelete != null {
+      val known: java.util.Map[String, String] = ["cascade": "CASCADE", "nullify": "SET NULL", "restrict": "RESTRICT"]
+      if !known.containsKey(onDelete) { throw new IllegalArgumentException("Db: onDelete is \"cascade\", \"nullify\" or \"restrict\", got \"" + onDelete + "\"") }
+      action = " ON DELETE " + known.get(onDelete)
+    }
+    return "CONSTRAINT " + quoted("fk_" + bare(table) + "_" + column) + " FOREIGN KEY (" + quoted(column) + ") REFERENCES " +
+      quoted(toTable) + " (" + quoted("id") + ")" + action
+  }
+
+  def key(): String {
+    if isMySql() { return "BIGINT NOT NULL AUTO_INCREMENT PRIMARY KEY" }
+    if isSqlite() { return "INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL" }
+    if product.contains("microsoft") { return "BIGINT IDENTITY PRIMARY KEY" }
+    return "BIGINT GENERATED BY DEFAULT AS IDENTITY PRIMARY KEY"
+  }
+
+  def definition(column: ColumnDefinition): String {
+    val value: Object? = column.value()
+    return quoted(column.name()) + " " + typeOf(column) + (if value == null { "" } else { " DEFAULT " + literal(value!!) }) +
+      (if column.nullable() { "" } else { " NOT NULL" })
+  }
+
+  def typeOf(column: ColumnDefinition): String {
+    val kind = column.kind()
+    if kind == "string" { return "VARCHAR(" + (if column.limit() > 0 { column.limit() } else { 255 }) + ")" }
+    if kind == "text" { return if upper { "CHARACTER VARYING" } else { "TEXT" } }
+    if kind == "integer" { return "INTEGER" }
+    if kind == "bigint" { return "BIGINT" }
+    if kind == "float" { return if isMySql() { "DOUBLE" } else { "DOUBLE PRECISION" } }
+    if kind == "decimal" { return "DECIMAL(" + (if column.precision() > 0 { column.precision() } else { 10 }) + ", " + (if column.precision() > 0 { column.scale() } else { 2 }) + ")" }
+    if kind == "boolean" { return "BOOLEAN" }
+    if kind == "date" { return "DATE" }
+    if kind == "time" { return "TIME" }
+    if kind == "datetime" { return if isMySql() { "DATETIME" } else { "TIMESTAMP" } }
+    if kind == "binary" { return if isPostgres() { "BYTEA" } else { "BLOB" } }
+    if kind == "json" { return if isPostgres() { "JSONB" } else if isSqlite() { "TEXT" } else { "JSON" } }
+    if kind == "uuid" { return if isMySql() || isSqlite() { "CHAR(36)" } else { "UUID" } }
+    return kind
+  }
+
+  def literal(value: Object): String {
+    if value is SqlExpression { return (value as SqlExpression).text() }
+    if value is Number { return value.toString() }
+    if value is JBoolean { return if (value as JBoolean).booleanValue() { "TRUE" } else { "FALSE" } }
+    val text = value.toString().replace("'", "''")
+    return "'" + (if isMySql() { text.replace("\\", "\\\\") } else { text }) + "'"
+  }
+}

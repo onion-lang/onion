@@ -218,14 +218,20 @@ private:
         OnionProjectPackage::line("Implementation-Title: " + build.manifest().name()) +
         OnionProjectPackage::line("Implementation-Version: " + build.manifest().version()) + "\r\n"))
       out.add(LibraryNotes::entryName(), OnionProjectPackage::utf8(notes.render()))
-      OnionProjectPackage::copy(build.paths().classes(), out, (name: String) -> names.contains(name))
+      OnionProjectPackage::copy(build.paths().classes(), out, (name: String) -> names.contains(name) || name == Migrations::INDEX)
+      out.addServices()
     }
+  }
+
+  static def sourceName(source: ProjectSource): String {
+    val name = source.relative().replace('\\', '/')
+    return if name.startsWith("src/") { name.substring("src/".length()) } else { name }
   }
 
   static def writeSources(build: ProjectBuild, file: Path): void {
     try (val out = new PackageWriter(new ZipOutputStream(Files::newOutputStream(file)))) {
       foreach source in build.layout().productionSources() {
-        out.add(source.relative().replace('\\', '/').substring("src/".length()), Files::readAllBytes(source.path()))
+        out.add(sourceName(source), Files::readAllBytes(source.path()))
       }
     }
   }

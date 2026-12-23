@@ -167,7 +167,7 @@ work. The question for each item was "what would a team ask for in its first wee
 ### 14. Libraries over time
 
 - [x] `onion outdated`, `onion update` and `onion remove`: see newer versions, take them, drop a library.
-- [x] `db.migrate("migrations")`: versioned changes to a schema, applied once each.
+- [x] Schema migrations as in Rails: `db/migrate`, `onion generate migration`, `onion db:migrate`, `onion db:rollback`.
 
 ### 15. Tests and the editor
 

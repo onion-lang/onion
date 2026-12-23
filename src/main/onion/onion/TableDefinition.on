@@ -1,0 +1,86 @@
+module onion
+
+import {
+  java.util.ArrayList
+  java.util.List
+}
+
+/** SQL that stands for itself where a value would be quoted. */
+internal record SqlExpression(text: String)
+
+/** One column. `kind` is a name such as "string", or the database's own type; 0 is an option not given. */
+internal record ColumnDefinition(name: String, kind: String, nullable: Boolean, value: Object?, limit: Int, precision: Int, scale: Int)
+
+internal record ReferenceDefinition(column: String, table: String)
+
+internal record IndexDefinition(columns: List[String], unique: Boolean)
+
+/** The columns of a new table: what `createTable` gives its block. */
+final class TableDefinition {
+  val name: String
+  val id: Boolean
+  val columns: ArrayList[ColumnDefinition] = new ArrayList[ColumnDefinition]()
+  val references: ArrayList[ReferenceDefinition] = new ArrayList[ReferenceDefinition]()
+  val indexes: ArrayList[IndexDefinition] = new ArrayList[IndexDefinition]()
+
+  def add(name: String, kind: String, nullable: Boolean, value: Object?, unique: Boolean, limit: Int = 0, precision: Int = 0, scale: Int = 0): void {
+    foreach each in columns {
+      if each.name() == name { throw new IllegalArgumentException("Db: createTable(\"" + this.name + "\") has the column " + name + " twice") }
+    }
+    if id && name == "id" { throw new IllegalArgumentException("Db: createTable(\"" + this.name + "\") makes the column id itself; use createTableWithoutId to declare your own") }
+    columns.add(new ColumnDefinition(name, kind, nullable, value, limit, precision, scale))
+    if unique { indexes.add(new IndexDefinition([name], true)) }
+  }
+
+public:
+  internal def this(name: String, id: Boolean) {
+    this.name = name
+    this.id = id
+  }
+
+  /** At most `limit` characters. */
+  def string(name: String, limit: Int = 255, nullable: Boolean = true, default: Object? = null, unique: Boolean = false): void {
+    add(name, "string", nullable, default, unique, limit)
+  }
+  def text(name: String, nullable: Boolean = true, default: Object? = null): void { add(name, "text", nullable, default, false) }
+  def integer(name: String, nullable: Boolean = true, default: Object? = null, unique: Boolean = false): void { add(name, "integer", nullable, default, unique) }
+  def bigint(name: String, nullable: Boolean = true, default: Object? = null, unique: Boolean = false): void { add(name, "bigint", nullable, default, unique) }
+  def float(name: String, nullable: Boolean = true, default: Object? = null): void { add(name, "float", nullable, default, false) }
+  /** An exact number of `precision` digits, `scale` of them after the point. For money, use this and not `float`. */
+  def decimal(name: String, precision: Int = 10, scale: Int = 2, nullable: Boolean = true, default: Object? = null): void {
+    add(name, "decimal", nullable, default, false, 0, precision, scale)
+  }
+  def boolean(name: String, nullable: Boolean = true, default: Object? = null): void { add(name, "boolean", nullable, default, false) }
+  def date(name: String, nullable: Boolean = true, default: Object? = null): void { add(name, "date", nullable, default, false) }
+  def time(name: String, nullable: Boolean = true, default: Object? = null): void { add(name, "time", nullable, default, false) }
+  def datetime(name: String, nullable: Boolean = true, default: Object? = null): void { add(name, "datetime", nullable, default, false) }
+  def binary(name: String, nullable: Boolean = true): void { add(name, "binary", nullable, null, false) }
+  def json(name: String, nullable: Boolean = true): void { add(name, "json", nullable, null, false) }
+  def uuid(name: String, nullable: Boolean = true, default: Object? = null, unique: Boolean = false): void { add(name, "uuid", nullable, default, unique) }
+
+  /** A column of the database's own type, such as "tsvector". */
+  def column(name: String, kind: String, nullable: Boolean = true, default: Object? = null, unique: Boolean = false): void {
+    add(name, kind, nullable, default, unique)
+  }
+
+  /** The column `<name>_id` and an index on it. With `foreignKey` the row it names must exist, in `toTable` or the plural of `name`. */
+  def references(name: String, nullable: Boolean = true, foreignKey: Boolean = false, toTable: String? = null, index: Boolean = true): void {
+    val column = name + "_id"
+    add(column, "bigint", nullable, null, false)
+    if foreignKey { references.add(new ReferenceDefinition(column, toTable ?: SchemaNames::plural(name))) }
+    if index { indexes.add(new IndexDefinition([column], false)) }
+  }
+
+  /** `created_at` and `updated_at`, which start as the time of the insert. Setting `updated_at` later is up to the program. */
+  def timestamps(): void {
+    foreach each in ["created_at", "updated_at"] { add(each, "datetime", false, new SqlExpression("CURRENT_TIMESTAMP"), false) }
+  }
+
+  def index(columns: List[String], unique: Boolean = false): void { indexes.add(new IndexDefinition(columns, unique)) }
+
+  internal def tableName(): String = name
+  internal def hasId(): Boolean = id
+  internal def allColumns(): List[ColumnDefinition] = columns
+  internal def allReferences(): List[ReferenceDefinition] = references
+  internal def allIndexes(): List[IndexDefinition] = indexes
+}

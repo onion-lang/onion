@@ -2,7 +2,7 @@
 
 `onion` コマンドは、設定より規約（convention over configuration）に基づく
 軽量なプロジェクトワークフローも備えています。これはスクリプトランナーや
-REPLと共存します。`new`・`init`・`build`・`run`・`test`・`check`・`explain`・`mcp`・`search`・`add`・`remove`・`outdated`・`update`・`package`・`publish`・`clean` は、それが
+REPLと共存します。`new`・`init`・`build`・`run`・`test`・`check`・`explain`・`mcp`・`search`・`add`・`remove`・`outdated`・`update`・`generate`・`db:` のコマンド・`package`・`publish`・`clean` は、それが
 最初の引数と完全に一致する場合にのみ予約語として扱われるため、既存の
 `onion [オプション] file.on [引数...]` や `onion repl` の挙動はそのまま変わりません。
 
@@ -80,6 +80,11 @@ onion add --git <URL> [--tag <タグ> | --rev <コミット>]
 onion remove <名前>...
 onion outdated
 onion update [--major] [<名前>...]
+onion generate migration <名前> [<列>:<型>...]
+onion db:migrate [--to <バージョン>] [--database <URL>]
+onion db:rollback [--steps <数>] [--database <URL>]
+onion db:migrate:redo [--steps <数>] [--database <URL>]
+onion db:migrate:status [--database <URL>]
 onion package [-o <ファイル.jar>]
 onion publish [--dry-run | --release]
 onion clean
@@ -314,6 +319,31 @@ $ onion remove gson
 Removed "com.google.code.gson:gson" = "2.15.0"
 ```
 
+### `onion generate migration`、`onion db:`
+
+データベースのテーブルを少しずつ変えていきます。使い方は
+[データベースのガイド](../guide/database.md#テーブルの構造を変える)に、マイグレーションに書けることは
+[リファレンス](../reference/stdlib.md#スキーマのマイグレーション)にあります。
+
+```text
+$ onion generate migration AddEmailToUsers email:string:uniq
+Created db/migrate/20261223093000_add_email_to_users.on
+$ onion db:migrate --database jdbc:sqlite:app.db
+```
+
+- **名前で書く内容が決まります。** `Create<テーブル>`、`Add<内容>To<テーブル>`、`Remove<内容>From<テーブル>` は、
+  渡した列を使います。それ以外の名前では、空の `change` ができます。
+- **列**は `<名前>:<型>` です。型の後の `!` は NULL を禁止します。最後の `:index` か `:uniq` はインデックスを
+  加えます。型は `string`、`text`、`integer`、`bigint`、`float`、`decimal`、`boolean`、`date`、`time`、
+  `datetime`、`binary`、`json`、`uuid`、`references` です。
+- **ファイル名**は、UTC の時刻とクラスの名前です。クラスの名前が違うと、ビルドは失敗します。
+- **データベース**は `--database <URL>` で、省くと `DATABASE_URL` で指定します。どちらにも、JDBC のアドレス、
+  `postgres://user:password@host/name`、`mysql://...`、`mariadb://...`、`sqlite:<ファイル>` を書けます。
+  ドライバは `[dependencies]` に必要です。
+- `db:migrate --to <バージョン>` は、そのバージョンまで進めるか戻します。`--to 0` はすべて元に戻します。
+- `db:rollback` と `db:migrate:redo` には `--steps <数>` を付けられます。
+- `--verbose` を付けると、エラーに Java のスタックトレースが加わります。
+
 ### `onion package`
 
 プロジェクトを1つの jar に書き出します。この jar は Java 17 以降だけで動きます。
@@ -523,7 +553,7 @@ onion doc -d api src/main.on src/util.on
 クラス・インターフェース・record・enum・メソッドに付けたドキュメントコメント（`/** … */`）は
 シグネチャだけでなく本文も引き継がれます。
 
-`build`・`run`・`test`・`add`・`remove`・`outdated`・`update`・`package`・`publish`・`doc`・`fmt`・`clean` はカレントディレクトリから開始して
+`build`・`run`・`test`・`add`・`remove`・`outdated`・`update`・`generate`・`db:` のコマンド・`package`・`publish`・`doc`・`fmt`・`clean` はカレントディレクトリから開始して
 `onion.toml` が見つかるまで親方向に探索するため、`src/` や `tests/` など
 プロジェクト配下のネストしたディレクトリからでも実行できます。
 プロジェクトルートに戻る必要はありません。
@@ -736,7 +766,7 @@ Delete onion.lock to resolve again and record the new answer.
 
 ## ソースレイアウト
 
-プロダクションソースは `src/` 以下のすべての `.on` ファイル、テストは
+プロダクションソースは `src/` 以下のすべての `.on` ファイルと、`db/migrate/` のマイグレーションです。テストは
 `tests/` 以下のすべての `_test.on` ファイルです。どちらも再帰的に探索され、
 プロジェクト相対パスでソートされ、シンボリックリンクはたどりません。
 プロダクションソースが空の場合はビルドエラーになりますが、`tests/` が
@@ -921,7 +951,7 @@ Cleaned target
 
 ## スクリプト・REPLとの互換性
 
-`new`・`init`・`build`・`run`・`test`・`search`・`add`・`remove`・`outdated`・`update`・`package`・`publish`・`clean` は、最初の引数と完全に一致する
+`new`・`init`・`build`・`run`・`test`・`search`・`add`・`remove`・`outdated`・`update`・`generate`・`db:` のコマンド・`package`・`publish`・`clean` は、最初の引数と完全に一致する
 場合にのみ予約されます。それ以外——たとえば `build.on` という名前の
 ファイルや `--` から始まるオプションなど——は既存のスクリプトランナーに
 そのまま渡され、`onion repl [オプション...]` も従来どおり対話シェルを

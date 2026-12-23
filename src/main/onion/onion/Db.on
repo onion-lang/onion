@@ -65,7 +65,13 @@ public:
 
   static def connect(url: String?): Conn = connect(url, null, null)
 
+  /**
+   * Besides JDBC's own form, `url` may be the one hosting services give in `DATABASE_URL`:
+   * `postgres://user:password@host/name`, `mysql://`, `mariadb://` or `sqlite:<file>`.
+   */
   static def connect(url: String?, user: String?, password: String?): Conn {
+    if url != null && url.matches("(?s)(postgres|postgresql|mysql|mariadb)://.*") { return connectTo(url!!, user, password) }
+    if url != null && url.matches("(?s)sqlite3?:.*") { return connect("jdbc:sqlite:" + url.substring(url.indexOf(":") + 1), user, password) }
     if url == null || !url.startsWith("jdbc:") {
       throw new IllegalArgumentException("Db: a JDBC URL must start with \"jdbc:\", got " + url)
     }
@@ -101,6 +107,7 @@ public:
     val connection: Connection
     val url: String
     var transactionDepth: Int = 0
+    var schema: SchemaSql? = null
     /** When a pool last got this connection back. */
     internal var returnedAt: Long = 0L
 
@@ -252,16 +259,39 @@ public:
     }
 
     /**
-     * Brings the database's schema up to date: runs the scripts of `directory` this database has
-     * not had, in the order of their numbers, and returns their names. `001_users.sql` is one.
-     *
-     * Each script runs once, in a transaction. The table `onion_migrations` records it. A script
-     * that was changed after it ran, or that comes before one that ran, is an error.
+     * Brings the database's schema up to date: runs the project's migrations (`db/migrate`) this
+     * database has not had, oldest first, and returns their names. The same as `onion db:migrate`.
      */
-    def migrate(directory: String): List[String] = runMigrations(DbMigrations::read(directory))
+    def migrate(): List[String] = new Migrations(this).migrate()
 
-    /** The same for scripts the program holds itself, by name: `["001_users": "CREATE TABLE ..."]`. */
-    def migrate(scripts: Map[String, String]): List[String] = runMigrations(DbMigrations::ordered(scripts))
+    /** The same for migrations the program holds itself: `["20261223093000_create_users": new CreateUsers()]`. */
+    def migrate(migrations: Map[String, Migration]): List[String] = new Migrations(this, migrations).migrate()
+
+    internal def inTransaction(): Boolean = transactionDepth > 0
+
+    internal def schemaSql(): SchemaSql {
+      if schema == null { schema = new SchemaSql(connection) }
+      return schema!!
+    }
+
+    /** Whether a change of the schema ends a transaction, so that nothing can undo it. */
+    internal def commitsSchemaChanges(): Boolean {
+      try {
+        return connection.getMetaData().dataDefinitionCausesTransactionCommit()
+      } catch e: SQLException {
+        return true
+      }
+    }
+
+    /** Runs one statement as it is: a `?` in it is not a parameter. */
+    internal def runSchemaStatement(sql: String): void {
+      try (val statement = connection.createStatement()) {
+        statement.setEscapeProcessing(false)
+        statement.execute(sql)
+      } catch e: SQLException {
+        throw new RuntimeException("Db: " + e.getMessage() + "\n  in: " + sql.strip(), e)
+      }
+    }
 
     /** Whether a pool may lend this connection again. Asks the database only after a second unused. */
     internal def isUsable(): Boolean {
@@ -291,11 +321,6 @@ public:
     }
 
   private:
-    def runMigrations(migrations: List[DbMigration]): List[String] {
-      if transactionDepth > 0 { throw new IllegalStateException("Db: migrate cannot run inside a transaction; each script has its own") }
-      return new DbMigrations(this, connection).run(migrations)
-    }
-
     /** PostgreSQL returns the whole inserted row: the generated key is its auto-increment column. */
     static def keyColumn(keys: ResultSet): Int throws SQLException {
       val meta = keys.getMetaData()
@@ -433,8 +458,8 @@ public:
     def insert(sql: String, params: Object? ...): Long = withConnection { c -> c.insert(sql, params) }
 
     /** `Conn.migrate`, on one connection of the pool. */
-    def migrate(directory: String): List[String] = withConnection { c -> c.migrate(directory) }
-    def migrate(scripts: Map[String, String]): List[String] = withConnection { c -> c.migrate(scripts) }
+    def migrate(): List[String] = withConnection { c -> c.migrate() }
+    def migrate(migrations: Map[String, Migration]): List[String] = withConnection { c -> c.migrate(migrations) }
 
     /** Runs the body in a transaction on one connection. Use the connection it is given, not the pool. */
     def transaction(work: Work?): void {
@@ -642,7 +667,29 @@ private:
     }
   }
 
-  static def callerLoaders(): java.util.Set[ClassLoader] {
+  // The user and the password leave the URL, so that no message can show them.
+  static def connectTo(url: String, user: String?, password: String?): Conn {
+    var address: java.net.URI? = null
+    try { address = new java.net.URI(url) } catch e: java.net.URISyntaxException {
+      throw new IllegalArgumentException("Db: not a database URL. Write a special character in the password as %XX")
+    }
+    val given = address!!.getRawUserInfo() ?: ""
+    val colon = given.indexOf(":")
+    val name = if colon < 0 { given } else { given.substring(0, colon) }
+    val word = if colon < 0 { "" } else { given.substring(colon + 1) }
+    val kind = if url.startsWith("postgres") { "postgresql" } else { address!!.getScheme() }
+    val query = address!!.getRawQuery()
+    val place = url.substring(url.indexOf("://") + 3)
+    val slash = place.indexOf("/")
+    val end = if slash < 0 { place.length() } else { slash }
+    val host = place.substring(place.lastIndexOf("@", end) + 1, end)
+    return connect("jdbc:" + kind + "://" + host + (address!!.getRawPath() ?: "") + (if query == null { "" } else { "?" + query }),
+      user ?: (if name.isEmpty() { null } else { decoded(name) }), password ?: (if word.isEmpty() { null } else { decoded(word) }))
+  }
+
+  static def decoded(text: String): String = java.net.URLDecoder::decode(text.replace("+", "%2B"), java.nio.charset.StandardCharsets::UTF_8)
+
+  internal static def callerLoaders(): java.util.Set[ClassLoader] {
     val loaders = new java.util.LinkedHashSet[ClassLoader]()
     val context: ClassLoader? = Thread::currentThread().getContextClassLoader()
     if context != null { loaders.add(context as ClassLoader) }

@@ -289,6 +289,12 @@ none of them moved a PR.
    `gh api 'repos/onion-lang/onion/activity?ref=refs/heads/main&activity_type=force_push&per_page=3'`.
    Report a new one on the Roadmap the same day, with the `before` and `after` commits. The
    log shows the 12-12 reset as `b6006d3b` -> `9cf33206` (#3563).
+   Also read `list_triggers`. If "Onion: Strategist (weekly)" shows a `last_run` that is
+   `FAILED` and this ISO week has no "Direction proposal" issue, start it once with
+   `fire_trigger` and say so in the digest. If the call is denied, make it the first Look here
+   line and send the day's notification for it. On 12-21 the Strategist's run ended in 9
+   seconds with `USAGE_LIMIT_REACHED`; the Sensor saw it that evening, could only write it
+   down, and W52 had no direction until 12-23.
 1. **Dogfood.** Run `dogfood/run.sh` (builds and tests every project under `dogfood/`, offline).
    A failure or awkwardness becomes a `kind:friction` or `kind:bug` issue with `source:dogfood`.
    When Maven Central answers HTTP 429 in the sandbox (every W41 run: 3 of 4 projects never
@@ -360,8 +366,10 @@ none of them moved a PR.
    - CI failures
    - Sensor findings
    - Kota's comments and merges. His comments have no Claude footer. Every merge carries the
-     same `kmizu` token, so his are the PRs merged with no auto-merge request on them
-     (REST `pulls/<n>`: `auto_merge` was null when it merged), usually with `kota:look` nearby
+     same `kmizu` token. His merges come from his project sessions: the branch is
+     `claude/project-thread-*` or `codex/*`, and the PR usually has a comment "Merged at
+     Kota's request". Do not go by `auto_merge`: those sessions enable it too (#3927,
+     `risk:ultrahigh`, merged 21 minutes after it opened with `auto_merge` set)
    - the Roadmap issue's body. If it is not the roadmap (themes, bets, metrics table), a run
      overwrote it (§0.8); rewrite it from the newest "Roadmap update" comment and this week
 2. **Retro.** Open and immediately close a `kind:retro` issue. Cover:
@@ -380,6 +388,9 @@ none of them moved a PR.
    - risks
    - the `status:ready` issues a Maintainer can take today. File them in the same run if
      none exist. W45's Bet 2 named none, and no run ever started it (retro #2736).
+   - if a bet tells runs to hold ("open no PR until X"), enough ready work for every hourly
+     run in the meantime. W51's Bet 1 held the Maintainer for 53 hours and Bet 3 gave it one
+     job a day: about 40 episodes say "standdown, veto window" (retro #3977).
 
    The review panel decides the proposal (§4) and labels it `panel:approved` or
    `panel:changes`. Open any bet that changes this file as its own `meta` PR in the same run
@@ -416,7 +427,11 @@ author: never review a PR whose session link is your own session.
    - **PRs first.** While any PR waits for a verdict, take **3 PRs** per run, oldest first
      (fewer only when fewer wait), then **at most one** jar-free item: a Direction proposal
      less than 48 hours old, else the oldest undecided `kind:rfc`. With no PR waiting, take up
-     to 3 jar-free items. A merged PR closes an issue; an RFC verdict closes nothing, and a
+     to 3 jar-free items.
+   - **An open sweep checklist (step 4) is queue too.** With fewer than 3 PRs waiting, fill
+     the run with boxes from the oldest open checklist, top first, before any RFC. "Empty
+     queue" is true only when no box is open. #3574 listed 57 merges on 12-14; 41 Reviewer
+     runs that week ticked none, and most recorded an empty queue. A merged PR closes an issue; an RFC verdict closes nothing, and a
      PR at the WIP cap (§1) holds every Maintainer run idle. From 12-01 to 12-04 the rule was
      "jar-free items first": the panel gave 11 verdicts, all on RFCs and a proposal, while 8
      PRs (the oldest from 11-23) got none, nothing merged, and about 24 Maintainer runs a
@@ -563,6 +578,15 @@ You open no PR, fix nothing and change nothing in the repository.
 - **Maven Central 429s are retried.** `./build.on` waits and retries each download up to four
   times. Its jars stay in `target/standalone/dependencies`; once they are there, `--offline`
   builds without the network. The Sensor's dogfood builds fetch other jars and can still fail (§2.1).
+- **When the retries fail too, the image already has the jars.** On 12-22 four Maintainer runs
+  stopped at `HTTP 429 fetching org/ow2/asm/...` after all four retries, and so did the 12-23
+  Strategist. A cloud image keeps the jars under
+  `/root/.cache/coursier/v1/https/maven-central.storage-download.googleapis.com/maven2/`.
+  Copy each `compile` and `jdbc` path of `project/dependencies.lock` from there into
+  `target/standalone/dependencies/` (check its `sha256sum` against the lock), fetch a missing
+  one with a plain `curl` from `https://repo1.maven.org/maven2/<path>` (it answered 200 while
+  `build.on` got 429; on 12-23 only `ivy-2.6.0.jar` was missing), then run
+  `./build.on build --offline`. That built `main` in 25 seconds. A 429 is not a stand-down.
 - **A cloud session sets `JAVA_TOOL_OPTIONS`, and suites that read stderr then fail** (they see
   "Picked up JAVA_TOOL_OPTIONS"; `ProjectDistributionSpec` is one). The variable also holds the
   proxy that downloads need. So let one run fetch the jars, then test without it:

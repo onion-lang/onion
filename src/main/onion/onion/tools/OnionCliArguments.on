@@ -20,13 +20,16 @@ record PackageArguments(output: Path?)
 record AddArguments(coordinate: String?, path: Path?, git: String?, tag: String?, rev: String?)
 
 /** What follows an `onion db:` command. `steps` is 1 when not given; `url` and `to` are null. */
-record DatabaseArguments(url: String?, steps: Int, to: String?, verbose: Boolean)
+record DatabaseArguments(url: String?, steps: Int, to: String?, dump: Boolean, verbose: Boolean)
 
 /**
  * The argument checks of the `onion` launcher's subcommands, and its usage text. Each parse
  * returns null when the arguments are not accepted; the caller then prints `usageError`.
  */
 final class OnionCliArguments {
+  static val DATABASE_COMMANDS: List[String] = Arrays::asList("db:migrate", "db:rollback", "db:migrate:redo", "db:migrate:status",
+    "db:schema:dump", "db:schema:load", "db:seed", "db:setup")
+
 public:
   static def usage(): String =
     "Usage:\n" +
@@ -45,10 +48,13 @@ public:
     "  onion outdated\n" +
     "  onion update [--major] [<name>...]\n" +
     "  onion generate migration <Name> [<column>:<type>...]\n" +
-    "  onion db:migrate [--to <version>] [--database <url>]\n" +
-    "  onion db:rollback [--steps <n>] [--database <url>]\n" +
-    "  onion db:migrate:redo [--steps <n>] [--database <url>]\n" +
+    "  onion generate seeds\n" +
+    "  onion db:migrate [--to <version>] [--no-dump] [--database <url>]\n" +
+    "  onion db:rollback [--steps <n>] [--no-dump] [--database <url>]\n" +
+    "  onion db:migrate:redo [--steps <n>] [--no-dump] [--database <url>]\n" +
     "  onion db:migrate:status [--database <url>]\n" +
+    "  onion db:schema:load | db:schema:dump [--database <url>]\n" +
+    "  onion db:seed | db:setup [--database <url>]\n" +
     "  onion package [-o <file.jar>]\n" +
     "  onion publish [--dry-run | --release]\n" +
     "  onion clean\n" +
@@ -142,22 +148,29 @@ public:
 
   /** Why `database` refused the arguments of `command`. */
   static def databaseUsage(command: String): String {
-    if command == "db:migrate" { return "db:migrate accepts --to <version>, --database <url> and --verbose" }
-    if command == "db:migrate:status" { return "db:migrate:status accepts --database <url> and --verbose" }
-    if command == "db:rollback" || command == "db:migrate:redo" { return command + " accepts --steps <n>, --database <url> and --verbose" }
-    return "the database commands are db:migrate, db:rollback, db:migrate:redo and db:migrate:status"
+    if command == "db:migrate" { return "db:migrate accepts --to <version>, --database <url>, --no-dump and --verbose" }
+    if command == "db:rollback" || command == "db:migrate:redo" { return command + " accepts --steps <n>, --database <url>, --no-dump and --verbose" }
+    if DATABASE_COMMANDS.contains(command) { return command + " accepts --database <url> and --verbose" }
+    return "the database commands are " + String::join(", ", DATABASE_COMMANDS)
   }
 
   static def database(command: String, args: String[]): DatabaseArguments? {
-    if !Arrays::asList("db:migrate", "db:rollback", "db:migrate:redo", "db:migrate:status").contains(command) { return null }
+    if !DATABASE_COMMANDS.contains(command) { return null }
+    val changes = command == "db:migrate" || command == "db:rollback" || command == "db:migrate:redo"
     var url: String? = null
     var steps = 1
     var to: String? = null
+    var dump = true
     var verbose = false
     var i = 0
     while i < args.length {
       if args[i] == "--verbose" {
         verbose = true
+        i = i + 1
+        continue
+      }
+      if args[i] == "--no-dump" && changes {
+        dump = false
         i = i + 1
         continue
       }
@@ -174,7 +187,7 @@ public:
       }
       i = i + 2
     }
-    return new DatabaseArguments(url, steps, to, verbose)
+    return new DatabaseArguments(url, steps, to, dump, verbose)
   }
 
   /** Names only, no options; null for anything else. */

@@ -181,6 +181,36 @@ $ onion db:migrate
   A jar from `onion package` has the migrations in it. Several servers may start at once on PostgreSQL,
   MySQL, MariaDB and SQLite.
 
+### Start a new database
+
+`onion db:migrate` also writes `db/schema.on`: all the tables as they are now. Commit it. A new database starts
+from this one file, without running every old migration.
+
+The rows it needs go into `db/seeds.on`, which `onion generate seeds` creates:
+
+<!-- onion-example: compile -->
+```onion
+class DbSeeds extends Seeds {
+public:
+  override def run(): void {
+    insertOnce("roles", ["name": "admin"])
+    insertOnce("users", ["email": "admin@example.com"], ["name": "Admin"])
+  }
+}
+```
+
+`insertOnce` looks for a row with the first columns, and adds one only if there is none. So the seeds may run again.
+
+| Command | What it does |
+|---|---|
+| `onion db:setup` | makes the tables, then runs the seeds |
+| `onion db:schema:load` | makes the tables only |
+| `onion db:seed` | runs the seeds only |
+
+A test does the same with `db.loadSchema()` and `db.seed()`.
+
+### Changes without an opposite
+
 Some changes have no opposite, such as SQL of your own. Say both ways with `reversible`:
 
 <!-- onion-example: run -->

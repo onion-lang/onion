@@ -3318,6 +3318,8 @@ public:
 | `references("user")` | `user_id` and an index on it; `foreignKey = true` checks that the user exists |
 | `timestamps()` | `created_at` and `updated_at`, set when the row is inserted |
 | `index(["a", "b"])` | an index, not a column |
+| `foreignKey("boss_id", "users")` | a foreign key of a column above |
+| `primaryKey(["a", "b"])` | the key of a table made with `createTableWithoutId` |
 
 - Every column takes `nullable = false`. Most take `default = ...`; `sql("...")` as a default is SQL.
 - `string`, `integer`, `bigint`, `uuid` and `column` take `unique = true`.
@@ -3361,6 +3363,29 @@ migrations.redo()
 migrations.migrateTo("20261223093000")
 migrations.status()                                             // up(), version() and name() of each
 ```
+
+### Schema and seeds
+
+`db/schema.on` holds the class `DbSchema`, which extends `Schema`. `onion db:migrate`, `db:rollback` and
+`db:migrate:redo` write it from the tables of the database. `db/seeds.on` holds your class `DbSeeds`, which
+extends `Seeds`.
+
+```onion
+db.loadSchema()                            // the tables of db/schema.on, on a Conn or a Pool
+db.migrate()                               // only what is newer than the schema
+db.seed()                                  // db/seeds.on
+
+new Migrations(conn).schema()              // the source of db/schema.on, from the tables now
+```
+
+- **`loadSchema` wants an empty database.** It never drops a table.
+- **The seeds are one transaction.** In `run`, `db()` is the connection and `insertOnce(table, key, others)` adds
+  a row unless one with the columns of `key` is there.
+- **What the schema has:** tables, columns, keys, foreign keys and indexes, also those with a condition or an
+  expression. It leaves out views, triggers, checks, computed columns, and the enums and extensions of PostgreSQL.
+  A project that needs them runs its migrations instead: `onion db:migrate --no-dump`.
+- **Load it into the kind of database it came from.** A type that Onion has no name for is written as that
+  database spells it.
 
 ### One type for both
 

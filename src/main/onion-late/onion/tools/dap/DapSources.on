@@ -55,9 +55,9 @@ public:
     if found != null { paths.put(moduleOf(found as LspWords) + "/" + Path::of(path).getFileName(), path) }
   }
 
-  /** Every source under a project's `src`, `db/migrate` and `tests`. */
+  /** Every source under a project's `src`, `db` and `tests`. */
   def addProject(root: Path): void {
-    foreach directory in ["src", "db/migrate", "tests"] {
+    foreach directory in ["src", "db", "tests"] {
       if !JFiles::isDirectory(root.resolve(directory)) { continue }
       try (val files = JFiles::walk(root.resolve(directory))) {
         val each = files.iterator()

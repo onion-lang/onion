@@ -247,13 +247,14 @@ public:
       if names != null && names!!.size() >= 2 && names!![0] == "migration" {
         return projects.generateMigration(cwd, names!![1], names!!.subList(2, names!!.size()), out, err)
       }
-      return OnionCliArguments::usageError("generate expects migration, a name such as CreateUsers, and columns such as email:string", err)
+      if names != null && names!!.size() == 1 && names!![0] == "seeds" { return projects.generateSeeds(cwd, out, err) }
+      return OnionCliArguments::usageError("generate expects seeds, or migration with a name such as CreateUsers, and columns such as email:string", err)
     }
     if command.startsWith("db:") {
       val database: DatabaseArguments? = OnionCliArguments::database(command, tail)
       if database != null {
         val given = database!!
-        return projects.database(cwd, new onion.tools.project.DatabaseCommand(command, given.url(), given.steps(), given.to(), given.verbose()), out, err)
+        return projects.database(cwd, new onion.tools.project.DatabaseCommand(command, given.url(), given.steps(), given.to(), given.dump(), given.verbose()), out, err)
       }
       return OnionCliArguments::usageError(OnionCliArguments::databaseUsage(command), err)
     }

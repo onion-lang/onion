@@ -267,6 +267,12 @@ public:
     /** The same for migrations the program holds itself: `["20261223093000_create_users": new CreateUsers()]`. */
     def migrate(migrations: Map[String, Migration]): List[String] = new Migrations(this, migrations).migrate()
 
+    /** Makes the tables of the project's `db/schema.on` in an empty database, as for a test. */
+    def loadSchema(): void { new Migrations(this).loadSchema() }
+
+    /** Adds the rows of the project's `db/seeds.on`. */
+    def seed(): void { new Migrations(this).seed() }
+
     internal def inTransaction(): Boolean = transactionDepth > 0
 
     internal def schemaSql(): SchemaSql {
@@ -459,6 +465,8 @@ public:
 
     /** `Conn.migrate`, on one connection of the pool. */
     def migrate(): List[String] = withConnection { c -> c.migrate() }
+    def loadSchema(): void { withConnection { c -> c.loadSchema(); 0 } }
+    def seed(): void { withConnection { c -> c.seed(); 0 } }
     def migrate(migrations: Map[String, Migration]): List[String] = withConnection { c -> c.migrate(migrations) }
 
     /** Runs the body in a transaction on one connection. Use the connection it is given, not the pool. */

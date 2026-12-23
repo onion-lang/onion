@@ -127,9 +127,10 @@ final class LspProjectSources(val root: Path) {
 public:
   static def isSource(path: Path): Boolean = path.getFileName().toString().endsWith(".on")
 
-  def isProduction(path: Path): Boolean = path.startsWith(root.resolve("src")) || path.startsWith(root.resolve("db/migrate"))
+  def isProduction(path: Path): Boolean = path.startsWith(root.resolve("src")) || path.startsWith(root.resolve("db/migrate")) ||
+    path == root.resolve("db/schema.on") || path == root.resolve("db/seeds.on")
 
-  /** The production sources (`src/` and `db/migrate/`), including new ones the editor has not saved. */
+  /** The production sources (`src/` and the database's in `db/`), including new ones the editor has not saved. */
   synchronized def production(open: Map[Path, OpenDocument]): List[LspProjectFile] {
     val paths = new java.util.TreeSet[Path]()
     try {

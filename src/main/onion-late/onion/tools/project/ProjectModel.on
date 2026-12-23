@@ -45,7 +45,7 @@ public:
 
 record ProjectSource(path: Path, relative: String)
 
-/** The production sources are `src` and the migrations, `db/migrate`. */
+/** The production sources are `src` and the database's: `db/migrate`, `db/schema.on`, `db/seeds.on`. */
 record ProjectLayout(productionSources: List[ProjectSource], testSources: List[ProjectSource]) {
 private:
   static def sources(directory: Path, root: Path, testsOnly: Boolean): List[ProjectSource] {
@@ -61,6 +61,10 @@ public:
   static def discover(paths: ProjectPaths): ProjectLayout {
     val root = paths.root()
     val production = new ArrayList[ProjectSource](sources(root.resolve(OnionMigrations::DIRECTORY), root, false))
+    foreach file in OnionMigrations::OWN_FILES {
+      val path = root.resolve(file)
+      if Files::isRegularFile(path, LinkOption::NOFOLLOW_LINKS) { production.add(new ProjectSource(path, file)) }
+    }
     production.addAll(sources(root.resolve("src"), root, false))
     return new ProjectLayout(production, sources(root.resolve("tests"), root, true))
   }

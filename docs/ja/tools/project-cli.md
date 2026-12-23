@@ -81,10 +81,15 @@ onion remove <名前>...
 onion outdated
 onion update [--major] [<名前>...]
 onion generate migration <名前> [<列>:<型>...]
-onion db:migrate [--to <バージョン>] [--database <URL>]
-onion db:rollback [--steps <数>] [--database <URL>]
-onion db:migrate:redo [--steps <数>] [--database <URL>]
+onion generate seeds
+onion db:migrate [--to <バージョン>] [--no-dump] [--database <URL>]
+onion db:rollback [--steps <数>] [--no-dump] [--database <URL>]
+onion db:migrate:redo [--steps <数>] [--no-dump] [--database <URL>]
 onion db:migrate:status [--database <URL>]
+onion db:schema:load [--database <URL>]
+onion db:schema:dump [--database <URL>]
+onion db:seed [--database <URL>]
+onion db:setup [--database <URL>]
 onion package [-o <ファイル.jar>]
 onion publish [--dry-run | --release]
 onion clean
@@ -342,6 +347,10 @@ $ onion db:migrate --database jdbc:sqlite:app.db
   ドライバは `[dependencies]` に必要です。
 - `db:migrate --to <バージョン>` は、そのバージョンまで進めるか戻します。`--to 0` はすべて元に戻します。
 - `db:rollback` と `db:migrate:redo` には `--steps <数>` を付けられます。
+- **`db/schema.on`** は、この3つのコマンドの後、テーブルが変わっていれば書き出します。`--no-dump` を付けると
+  書き出しません。ソースのないサーバーで使います。`db:schema:dump` は、いつでも書き出します。
+- `db:schema:load` は、空のデータベースに `db/schema.on` のテーブルを作ります。`db:seed` は `db/seeds.on` を
+  実行します。このファイルは `onion generate seeds` で作れます。`db:setup` は両方を行います。
 - `--verbose` を付けると、エラーに Java のスタックトレースが加わります。
 
 ### `onion package`
@@ -766,7 +775,8 @@ Delete onion.lock to resolve again and record the new answer.
 
 ## ソースレイアウト
 
-プロダクションソースは `src/` 以下のすべての `.on` ファイルと、`db/migrate/` のマイグレーションです。テストは
+プロダクションソースは `src/` 以下のすべての `.on` ファイルと、データベース用の
+`db/migrate/`・`db/schema.on`・`db/seeds.on` です。テストは
 `tests/` 以下のすべての `_test.on` ファイルです。どちらも再帰的に探索され、
 プロジェクト相対パスでソートされ、シンボリックリンクはたどりません。
 プロダクションソースが空の場合はビルドエラーになりますが、`tests/` が

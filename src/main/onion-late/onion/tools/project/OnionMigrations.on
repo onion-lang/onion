@@ -18,7 +18,7 @@ import {
 }
 
 /** One of the `onion db:` commands. `steps` is for `rollback` and `redo`, `to` for `migrate`. */
-record DatabaseCommand(name: String, database: String?, steps: Int, to: String?, verbose: Boolean)
+record DatabaseCommand(name: String, database: String?, steps: Int, to: String?, dump: Boolean, verbose: Boolean)
 
 /** `<name>:<type>` after `onion generate migration <Name>`, with an optional `!`, `:index` or `:uniq`. */
 record MigrationColumn(name: String, kind: String, required: Boolean, index: Boolean, unique: Boolean)
@@ -34,6 +34,11 @@ final class OnionMigrations {
 
 public:
   static val DIRECTORY: String = "db/migrate"
+  static val SCHEMA: String = "db/schema.on"
+  static val SEEDS: String = "db/seeds.on"
+  static val OWN_FILES: List[String] = Arrays::asList(SCHEMA, SEEDS)
+  /** The classes those two declare; `Migrations` looks them up by name. */
+  static val OWN_CLASSES: List[String] = Arrays::asList("DbSchema", "DbSeeds")
 
   def this {}
 
@@ -43,6 +48,8 @@ public:
   static def writeIndex(sources: List[ProjectSource], classNames: java.util.Set[String], classes: Path): void {
     val lines = new java.util.TreeMap[BigInteger, String]()
     foreach source in sources {
+      val own = OWN_FILES.indexOf(source.relative())
+      if own >= 0 && !classNames.contains(OWN_CLASSES[own]) { throw ProjectGlue::failure(source.relative() + " must declare the class " + OWN_CLASSES[own]) }
       if !isMigration(source) { continue }
       val parts = FILE.matcher(source.relative().substring(DIRECTORY.length() + 1))
       if !parts.matches() {
@@ -120,6 +127,10 @@ public:
       if used.compareTo(version) >= 0 { version = used.add(BigInteger::ONE) }
     }
     val file = paths.root().resolve(DIRECTORY).resolve(version.toString() + "_" + snake + ".on")
+    return newFile(file, text)
+  }
+
+  static def newFile(file: Path, text: String): Path {
     try {
       Files::createDirectories(file.getParent())
       Files::writeString(file, text, StandardCharsets::UTF_8, java.nio.file.StandardOpenOption::CREATE_NEW)
@@ -130,6 +141,16 @@ public:
   }
 
   def generate(paths: ProjectPaths, name: String, columns: List[String]): Path = generate(paths, name, columns, LocalDateTime::now(ZoneOffset::UTC))
+
+  /** Writes a `db/seeds.on` to start from. */
+  def generateSeeds(paths: ProjectPaths): Path {
+    val file = paths.root().resolve(SEEDS)
+    val text = "// The rows a new database starts with. onion db:seed runs this, and may run it again.\n" +
+      "class DbSeeds extends Seeds {\npublic:\n  override def run(): void {\n" +
+      "    // insertOnce(\"roles\", [\"name\": \"admin\"])\n  }\n}\n"
+    if Files::exists(file) { throw ProjectGlue::failure("There is already a " + SEEDS) }
+    return newFile(file, text)
+  }
 
   // ========== onion db: ==========
 
@@ -150,7 +171,23 @@ public:
       thread.setContextClassLoader(loader)
       try (val db = Db::connect(address)) {
         val migrations = new Migrations(db).onProgress { line -> out.println(line) }
-        if command.name() == "db:migrate:status" { status(migrations, out) } else { change(migrations, command, out) }
+        if command.name() == "db:migrate:status" {
+          status(migrations, out)
+        } else if command.name() == "db:schema:dump" {
+          dump(built.paths(), migrations, out)
+        } else if command.name() == "db:schema:load" || command.name() == "db:setup" {
+          migrations.loadSchema()
+          out.println("Loaded " + SCHEMA)
+          if command.name() == "db:setup" {
+            migrations.migrate()
+            if Files::exists(built.paths().root().resolve(SEEDS)) { seed(migrations, out) }
+          }
+        } else if command.name() == "db:seed" {
+          seed(migrations, out)
+        } else {
+          change(migrations, command, out)
+          if command.dump() { dump(built.paths(), migrations, out) }
+        }
       }
     } finally {
       thread.setContextClassLoader(previous as ClassLoader)
@@ -169,6 +206,26 @@ private:
     } else if migrations.migrate().isEmpty() {
       out.println("The database is up to date")
     }
+  }
+
+  static def seed(migrations: Migrations, out: PrintStream): void {
+    migrations.seed()
+    out.println("Ran " + SEEDS)
+  }
+
+  /** Writes `db/schema.on` when the tables are not what it says. */
+  static def dump(paths: ProjectPaths, migrations: Migrations, out: PrintStream): void {
+    val file = paths.root().resolve(SCHEMA)
+    val text = migrations.schema()
+    try {
+      if Files::exists(file) && Files::readString(file, StandardCharsets::UTF_8).replace("\r\n", "\n") == text { return }
+      Files::createDirectories(file.getParent())
+      Files::writeString(file, text, StandardCharsets::UTF_8)
+    } catch error: IOException {
+      throw ProjectGlue::failure("The database was changed, but " + SCHEMA + " could not be written: " + error.getMessage() +
+        ". Where it should not be, give --no-dump", error)
+    }
+    out.println("Wrote " + SCHEMA)
   }
 
   static def status(migrations: Migrations, out: PrintStream): void {

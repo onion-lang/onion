@@ -97,6 +97,48 @@ public:
     names
   })
 
+  /** The source of `db/schema.on`: every table the database has now, and the newest migration it has. */
+  def schema(): String {
+    val ran = if hasTable() { applied() } else { new TreeMap[BigInteger, String]() }
+    return new SchemaDump(conn, conn.schemaSql()).source(if ran.isEmpty() { "0" } else { ran.lastEntry().getValue() })
+  }
+
+  /** Makes the tables of `db/schema.on` in an empty database. `migrate` then runs only what is newer. */
+  def loadSchema(): void {
+    val made = find("DbSchema")
+    if made == null { throw new IllegalStateException("Db: the program has no db/schema.on. onion db:migrate writes it") }
+    if !(made is Schema) { throw new IllegalStateException("Db: DbSchema in db/schema.on does not extend Schema") }
+    loadSchema(made as Schema)
+  }
+
+  def loadSchema(schema: Schema): void {
+    val version = new BigInteger(schema.version())
+    locked(() -> {
+      val there = new SchemaDump(conn, conn.schemaSql()).tables()
+      if !there.isEmpty() || !applied().isEmpty() {
+        throw new IllegalStateException("Db: a schema is loaded into an empty database only" + (if there.isEmpty() { "" } else { ", and this one has the table " + there[0] }))
+      }
+      try {
+        conn.transaction((c: Db.Conn) -> {
+          schema.runOn(conn, conn.schemaSql(), true, report)
+          foreach key in known.keySet() { if key.compareTo(version) < 0 { write(known.get(key), true) } }
+          if version.signum() > 0 { write(new Entry(schema.version(), "schema", () -> schema), true) }
+        })
+      } catch e: RuntimeException {
+        throw new RuntimeException("Db: the schema could not be loaded. " + kept(conn.commitsSchemaChanges()) + e.getMessage(), e)
+      }
+      new ArrayList[String]()
+    })
+  }
+
+  /** Runs `db/seeds.on` in one transaction. */
+  def seed(): void {
+    val made = find("DbSeeds")
+    if made == null { throw new IllegalStateException("Db: the program has no db/seeds.on. onion generate seeds writes one") }
+    if !(made is Seeds) { throw new IllegalStateException("Db: DbSeeds in db/seeds.on does not extend Seeds") }
+    conn.transaction((c: Db.Conn) -> (made as Seeds).runOn(c))
+  }
+
   /** Every migration the program or the database knows, oldest first. */
   def status(): List[Status] {
     val versions = new java.util.TreeSet[BigInteger](known.keySet())
@@ -133,18 +175,27 @@ private:
     return new ArrayList[String](lines)
   }
 
+  static def kept(kept: Boolean): String =
+    if kept { "This database cannot undo a schema change, so what ran before the error may still be there. " } else { "Nothing of it was kept. " }
+
   static def load(className: String): Migration {
+    val made = find(className)
+    if made == null { throw new IllegalStateException("Db: the migration " + className + " is not among the program's classes") }
+    if made is Migration { return made as Migration }
+    throw new IllegalStateException("Db: " + className + " in db/migrate does not extend Migration")
+  }
+
+  /** An object of the program's class of this name; null when it has none. */
+  static def find(className: String): Object? {
     foreach loader: ClassLoader in Db::callerLoaders() {
       try {
-        val made: Object = Class::forName(className, true, loader).getDeclaredConstructor().newInstance()
-        if made is Migration { return made as Migration }
-        throw new IllegalStateException("Db: " + className + " in db/migrate does not extend Migration")
+        return Class::forName(className, true, loader).getDeclaredConstructor().newInstance()
       } catch e: ClassNotFoundException {
       } catch e: NoSuchMethodException {
-        throw new IllegalStateException("Db: the migration " + className + " needs a constructor without parameters")
+        throw new IllegalStateException("Db: the class " + className + " needs a constructor without parameters")
       }
     }
-    throw new IllegalStateException("Db: the migration " + className + " is not among the program's classes")
+    return null
   }
 
   def add(key: String, make: () -> Migration): void {
@@ -210,7 +261,7 @@ private:
     } catch e: RuntimeException {
       if ahead && !kept && !recorded && applied().containsKey(new BigInteger(entry.version())) { return false }
       throw new RuntimeException("Db: " + (if ahead { "the migration " } else { "the rollback of " }) + fullName(entry) + " failed. " +
-        (if kept { "This database cannot undo a schema change, so what ran before the error may still be there. " } else { "Nothing of it was kept. " }) +
+        kept(kept) +
         e.getMessage(), e)
     }
     say("== " + title + ": " + (if ahead { "migrated" } else { "reverted" }) + " (" + seconds(start) + ") ==")

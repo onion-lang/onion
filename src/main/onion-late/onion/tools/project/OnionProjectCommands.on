@@ -263,6 +263,16 @@ public:
     }
   }
 
+  def generateSeeds(cwd: Path, out: PrintStream, err: PrintStream): Int {
+    try {
+      new OnionMigrations().generateSeeds(ProjectLocator::locate(cwd))
+      out.println("Created " + OnionMigrations::SEEDS)
+      return 0
+    } catch failure: ProjectFailure {
+      return reportError(err, failure)
+    }
+  }
+
   /** The `onion db:` commands. */
   def database(cwd: Path, command: DatabaseCommand, out: PrintStream, err: PrintStream): Int {
     var built: ProjectBuild? = null

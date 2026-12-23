@@ -69,7 +69,7 @@ onion new [--web] <name>
 onion init [--web] [<name>]
 onion build [--verbose]
 onion run [--verbose] [-- <arguments...>]
-onion test [--verbose] [--report-xml <path>] [<name>...]
+onion test [--verbose] [--coverage] [--report-xml <path>] [<name>...]
 onion search [<word>...]
 onion add <group:artifact[:version]>
 onion add --path <dir>
@@ -140,6 +140,32 @@ onion test --report-xml target/test-reports/junit.xml
 The summary line and the exit code are unchanged. A report that cannot be written is an
 error in its own right — it does not silently turn a failing run into a passing one, and it
 does not hide a genuine test failure behind an I/O problem.
+
+### `onion test --coverage`
+
+Shows which lines of `src/` the tests ran:
+
+```text
+$ onion test --coverage
+test tests/math_test.on / MathSuite / adds two integers ... ok
+
+1 tests, 1 passed, 0 failed
+Line coverage: 83.3% (35 of 42 lines)
+Wrote /home/me/calc/target/coverage/index.html and /home/me/calc/target/coverage/cobertura.xml
+```
+
+| File | For |
+|---|---|
+| `target/coverage/index.html` | People: the share of each file, and its source with the lines that ran and the ones that did not |
+| `target/coverage/cobertura.xml` | CI: the Cobertura format, which GitLab, Jenkins, Azure DevOps and Codecov read |
+
+- **Only lines with code count.** A blank line, a comment or a closing brace is neither.
+- **A line counts as run when any of its code ran.** `if a { b() } else { c() }` on one line does
+  not say which branch ran.
+- **With test names** the report covers those tests only. Each run replaces the report.
+- **Not measured:** the tests themselves, dependencies, field initializers, and programs that a
+  test starts as another process.
+- The exit code still says only whether the tests passed.
 
 ### `onion search`
 

@@ -212,9 +212,9 @@ public:
     if command == "test" {
       val test: TestArguments? = OnionCliArguments::test(tail)
       if test != null {
-        return projects.test(cwd, test!!.verbose(), out, err, test!!.report(), test!!.names())
+        return projects.test(cwd, test!!.verbose(), out, err, test!!.report(), test!!.names(), test!!.coverage())
       }
-      return OnionCliArguments::usageError("test accepts --verbose, --report-xml <path> and names of tests", err)
+      return OnionCliArguments::usageError("test accepts --verbose, --coverage, --report-xml <path> and names of tests", err)
     }
     if command == "add" {
       val add: AddArguments? = OnionCliArguments::add(tail)

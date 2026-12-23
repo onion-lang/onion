@@ -108,10 +108,10 @@ public:
     return new OnionProjectTests().exitCode((result as ProgramResult.Success).value())
   }
 
-  // A report that cannot be written must not pass for a passing run, nor hide a real failure.
-  def test(cwd: Path, verbose: Boolean, out: PrintStream, err: PrintStream): Int = test(cwd, verbose, out, err, null, [])
+  def test(cwd: Path, verbose: Boolean, out: PrintStream, err: PrintStream): Int =
+    test(cwd, verbose, out, err, null, [], false)
 
-  def test(cwd: Path, verbose: Boolean, out: PrintStream, err: PrintStream, reportXml: Path?, names: List[String]): Int {
+  def test(cwd: Path, verbose: Boolean, out: PrintStream, err: PrintStream, reportXml: Path?, names: List[String], coverage: Boolean): Int {
     var build: ProjectBuild? = null
     try {
       build = buildProject(cwd, err)
@@ -119,21 +119,18 @@ public:
       return reportError(err, failure)
     }
     val built: ProjectBuild = build!!
-    val result = new OnionProjectTests().run(new OnionTestBackend(), built, out, err, verbose, names)
-    if reportXml != null {
+    if !coverage { return runTests(built, null, verbose, out, err, reportXml, names) }
+    try {
+      val measured = new OnionCoverage(built)
       try {
-        JUnitXmlReport::write(result, reportXml!!, built.manifest().name())
-      } catch failure: ProjectFailure {
-        return reportError(err, failure)
+        measured.prepare()
+        return runTests(built, measured, verbose, out, err, reportXml, names)
+      } finally {
+        measured.close()
       }
-      out.println("Wrote " + reportXml)
+    } catch error: java.io.IOException {
+      return reportError(err, ProjectGlue::failure("Could not measure coverage: " + error.getMessage(), error))
     }
-    // A misspelled name must not pass for a passing run.
-    if !names.isEmpty() && result.cases().isEmpty() {
-      err.println("error: No test matches " + String::join(", ", names))
-      return 1
-    }
-    return if result.failed() == 0 { 0 } else { 1 }
   }
 
   // `output` is relative to the directory the command was typed in, not to the project root.
@@ -290,6 +287,36 @@ public:
   }
 
 private:
+  // A report that cannot be written must not pass for a passing run, nor hide a real failure.
+  def runTests(built: ProjectBuild, coverage: OnionCoverage?, verbose: Boolean, out: PrintStream, err: PrintStream,
+               reportXml: Path?, names: List[String]): Int {
+    val result = new OnionProjectTests().run(new OnionTestBackend(coverage), built, out, err, verbose, names)
+    if reportXml != null {
+      try {
+        JUnitXmlReport::write(result, reportXml!!, built.manifest().name())
+      } catch failure: ProjectFailure {
+        return reportError(err, failure)
+      }
+      out.println("Wrote " + reportXml)
+    }
+    // A misspelled name must not pass for a passing run.
+    if !names.isEmpty() && result.cases().isEmpty() {
+      err.println("error: No test matches " + String::join(", ", names))
+      return 1
+    }
+    if coverage != null { reportCoverage(built, coverage!!, out, err) }
+    return if result.failed() == 0 { 0 } else { 1 }
+  }
+
+  /** Writes `target/coverage`. */
+  def reportCoverage(built: ProjectBuild, coverage: OnionCoverage, out: PrintStream, err: PrintStream): void {
+    val sources = coverage.result()
+    val directory = OnionCoverageReport::write(built, sources)
+    foreach file in coverage.tooLarge() { err.println("note: " + file + " has a method too large to measure; the lines of its class are left out") }
+    out.println("Line coverage: " + OnionCoverageReport::summary(sources))
+    out.println("Wrote " + directory.resolve("index.html") + " and " + directory.resolve("cobertura.xml"))
+  }
+
   /** The one entry point `run` and `package` start; null, with the reason printed, when there is not exactly one. */
   def soleEntryPoint(built: ProjectBuild, err: PrintStream): EntryPoint? {
     val entryPoints = new ArrayList[EntryPoint](built.state().entryPoints())

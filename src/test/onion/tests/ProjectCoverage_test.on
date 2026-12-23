@@ -1,0 +1,126 @@
+import {
+  java.io.PrintStream
+  java.nio.file.Files
+  java.nio.file.Path
+  java.util.TreeMap
+  javax.xml.parsers.DocumentBuilderFactory
+  onion.tools.project.OnionCoverageReport
+  onion.tools.project.ProjectCommands
+  onion.tools.project.ProjectPaths
+  org.w3c.dom.Element
+  regression.Invocation
+  regression.ProjectSuite
+}
+
+class ProjectCoverageSpec extends ProjectSuite {
+  def cover(project: ProjectPaths, names: List[String] = []): Invocation =
+    capture((out: PrintStream, err: PrintStream) -> new ProjectCommands().test(project.root(), false, out, err, null, names, true))
+
+  /** `<file>` to `<line>:<hits>` for each line with code, read back from the XML report. */
+  def report(project: ProjectPaths): Map[String, String] {
+    val factory = DocumentBuilderFactory::newInstance()
+    // The DTD is on the web; reading the report must not fetch it.
+    factory.setFeature("http://apache.org/xml/features/nonvalidating/load-external-dtd", false)
+    val document = factory.newDocumentBuilder().parse(project.target().resolve("coverage/cobertura.xml").toFile())
+    val out = new TreeMap[String, String]()
+    val classes = document.getElementsByTagName("class")
+    foreach i in 0..<classes.getLength() {
+      val file = classes.item(i) as Element
+      val lines = file.getElementsByTagName("line")
+      out[file.getAttribute("filename")] = (0..<lines.getLength()).map { n ->
+        val line = lines.item(n) as Element
+        line.getAttribute("number") + ":" + line.getAttribute("hits")
+      }.join(" ")
+    }
+    return out
+  }
+
+public:
+  def this {
+    test("each line with code is counted, and marked when a test ran it") {
+      val project = createProject()
+      write(project.root(), "src/shop.on", """module shop
+
+def price(n: Int): Int {
+  if n > 10 {
+    return n * 9
+  }
+  return n * 10
+}
+
+def unused(): Int =
+  1
+""")
+      write(project.root(), "tests/shop_test.on", "import { shop.shopMain::* }\nAssert::equals(20, price(2))\n")
+      val result = cover(project)
+      assertEquals(result.exitCode(), 0)
+      assert(result.stdout().contains("\nLine coverage: 50.0% (2 of 4 lines)\n"), result.stdout())
+      assertEquals(report(project), ["src/shop.on": "4:1 5:0 7:1 10:0"])
+      val page = Files::readString(project.target().resolve("coverage/src/shop.on.html"))
+      assert(page.contains("""<span id="L4" class="hit"><b>4</b>  if n &gt; 10 {</span>"""), page)
+      assert(page.contains("""<span id="L5" class="miss" title="never ran"><b>5</b>    return n * 9</span>"""), page)
+      assert(Files::readString(project.target().resolve("coverage/index.html")).contains("href=\"src/shop.on.html\""))
+    }
+    test("all tests add to one report, and a failing test still gives one") {
+      val project = createProject()
+      write(project.root(), "src/a.on", "def one(): Int =\n  1\ndef two(): Int =\n  2\ndef three(): Int =\n  3\n")
+      write(project.root(), "tests/one_test.on", "Assert::equals(1, one())\n")
+      write(project.root(), "tests/two_test.on", "Assert::equals(1, two())\n")
+      assertEquals(cover(project).exitCode(), 1)
+      assertEquals(report(project), ["src/a.on": "1:1 3:1 5:0"])
+      assertEquals(cover(project, ["one_test"]).exitCode(), 0)
+      assertEquals(report(project), ["src/a.on": "1:1 3:0 5:0"])
+    }
+    test("a constructor call whose arguments branch still passes the JVM's verifier") {
+      val project = createProject()
+      write(project.root(), "src/a.on", """class Box(val v: Int) {}
+def box(n: Int): Box =
+  new Box(
+    if n > 0 {
+      1
+    } else {
+      2
+    })
+""")
+      write(project.root(), "tests/a_test.on", "Assert::equals(1, box(5).v)\n")
+      val result = cover(project)
+      assert(result.exitCode() == 0, result.stderr())
+      val lines = report(project)["src/a.on"]!!.split(" ").toList
+      assert(lines.contains("5:1") && lines.contains("7:0"), String::valueOf(lines))
+    }
+    test("two sources with one name in different modules are kept apart") {
+      val project = createProject()
+      write(project.root(), "src/a/util.on", "module a\ndef f(): Int = 1\n")
+      write(project.root(), "src/b/util.on", "#!/usr/bin/env onion\nmodule b\n\ndef f(): Int = 2\n")
+      write(project.root(), "tests/a_test.on", "Assert::equals(2, b.utilMain::f())\n")
+      val result = cover(project)
+      assert(result.exitCode() == 0, result.stderr())
+      assertEquals(report(project), ["src/a/util.on": "2:0", "src/b/util.on": "4:1"])
+    }
+    test("a closure's lines count for its source") {
+      val project = createProject()
+      write(project.root(), "src/a.on", "def twice(xs: List[Int]): List[Int] =\n  xs.map { x ->\n    x * 2\n  }\n")
+      write(project.root(), "tests/a_test.on", "Assert::equals(0, twice([]).size)\n")
+      assertEquals(cover(project).exitCode(), 0)
+      assert(report(project)["src/a.on"]!!.endsWith("3:0"))
+    }
+    test("the project's own classes stay as built, and nothing temporary is left") {
+      val project = createProject()
+      write(project.root(), "src/a.on", "def one(): Int = 1\n")
+      write(project.root(), "tests/a_test.on", "Assert::equals(1, one())\n")
+      loadBuild(project)
+      val built = Files::readAllBytes(project.classes().resolve("aMain.class"))
+      assertEquals(cover(project).exitCode(), 0)
+      assert(java.util.Arrays::equals(built, Files::readAllBytes(project.classes().resolve("aMain.class"))))
+      assertEquals(cover(project, ["nothing like this"]).exitCode(), 1)
+      assertEquals(directoryNames(project.onionState()), ["build-state.json"])
+    }
+    test("the percentage is rounded down, so 100% means every line") {
+      assertEquals(OnionCoverageReport::percent(9999, 10000), "99.9%")
+      assertEquals(OnionCoverageReport::percent(3, 3), "100.0%")
+      assertEquals(OnionCoverageReport::percent(0, 0), "100.0%")
+    }
+  }
+}
+
+new ProjectCoverageSpec().run()

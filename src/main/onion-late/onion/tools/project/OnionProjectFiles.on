@@ -378,10 +378,10 @@ private:
 
   // For an attribute value, where quotes matter as well as markup. A newline inside an
   // attribute is legal but every parser reads it as a space, so it is written as one.
-  static def attribute(value: String): String =
+  internal static def attribute(value: String): String =
     escape(value).replace("\"", "&quot;").replace("'", "&apos;").replace("\n", " ").replace("\r", " ")
 
-  static def escape(value: String): String {
+  internal static def escape(value: String): String {
     val out = new StringBuilder(value.length())
     for var i: Int = 0; i < value.length(); i++ {
       val c = value.charAt(i)

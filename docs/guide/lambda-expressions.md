@@ -144,9 +144,22 @@ repeat(1) { try { Integer::parseInt("x") } catch e: Exception { println("not a n
 
 Where the result is used, every branch must still give a value (`E0000`).
 
-## Passing a Method
+## Passing a Function or Method
 
-Where a function is expected, `Type::method` stands for the lambda that calls it:
+Where a function is expected, its name is enough:
+
+```onion
+def twice(n: Int): Int = n * 2
+
+println([1, 2].map(twice))        // [2, 4]
+val f: Int -> Int = twice
+[1, 2].forEach(println)
+```
+
+The name may be a function of this file, of another file or of an imported library, a method of the
+class you are in, or a static method that you import. A variable of the same name comes first.
+
+For a method of another class, write `Type::method`:
 
 ```onion
 val nums = ["1", "2"].map(Json::parse)       // s -> Json::parse(s)
@@ -158,8 +171,9 @@ val larger: (Int, Int) -> Int = Math::max
 - A static method takes the function's arguments. An instance method takes its receiver first.
 - A static method is chosen when both kinds have the name.
 - As a call's argument, the overload with the fewest parameters is used. Write a lambda for another one.
-- A static field, or a static method that returns a value without arguments, is still that value.
-- `val f = String::trim` is E0004, because nothing says which function type is meant.
+- A static field, or a function that returns a value without arguments, is still that value.
+- `val f = String::trim` is E0004 and `val f = twice` is E0002, because nothing says which function
+  type is meant.
 
 ## Java Functional Interfaces (SAM Conversion)
 

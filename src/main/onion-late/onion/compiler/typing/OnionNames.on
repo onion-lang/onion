@@ -123,6 +123,10 @@ final class OnionNames {
       host.report(SemanticError::CLASS_USED_AS_VALUE, node, Items::of(name))
       return
     }
+    if host.namesFunction(node, context) {
+      host.report(SemanticError::VARIABLE_NOT_FOUND, node, OnionMethodReferences::notAValue(name, names))
+      return
+    }
     host.report(SemanticError::VARIABLE_NOT_FOUND, node, Items::of(name, names))
   }
 

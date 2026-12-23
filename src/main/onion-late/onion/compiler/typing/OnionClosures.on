@@ -294,6 +294,12 @@ final class OnionClosures {
       return argTypes
     }
     if inferredTarget == null {
+      val function = OnionMethodReferences::functionIn(node)
+      if function != null {
+        // `println(twice)`: the lambda was not written, so tell of the name.
+        host.report(SemanticError::VARIABLE_NOT_FOUND, node, OnionMethodReferences::notAValue(function!!, new String[0]))
+        return null
+      }
       foreach arg in args {
         if Objects::isNull(arg.typeRef()) { host.report(SemanticError::LAMBDA_PARAM_TYPE_REQUIRED, arg, Items::of(arg.name())) }
       }

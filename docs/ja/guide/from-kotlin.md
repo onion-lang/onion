@@ -108,7 +108,7 @@ ann: 30
 
 | Kotlin | 代わりに |
 |---|---|
-| 関数名を値にする `::describe` | ラムダ `e -> describe(e)`。`String::trim` のようなクラスのメソッドは名前で渡せます |
+| 関数名を値にする `::describe` | `describe`。クラスのメソッドは `String::trim` |
 | コルーチン、`suspend` | `Future`、`Concurrent::pool`、または Java の executor |
 | `it` | 引数に名前を付けます |
 | `out T`、`in T` | ジェネリクスは不変です。`List[Dog]` は `List[Animal]` ではありません |

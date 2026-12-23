@@ -16,7 +16,10 @@
       { "はじめに": [
         { "インストール": "ja/getting-started/installation.md" },
         { "Hello World": "ja/getting-started/hello-world.md" },
-        { "クイックスタート": "ja/getting-started/quick-start.md" }
+        { "クイックスタート": "ja/getting-started/quick-start.md" },
+        { "Java経験者へ": "ja/guide/from-java.md" },
+        { "Kotlin経験者へ": "ja/guide/from-kotlin.md" },
+        { "Python経験者へ": "ja/guide/from-python.md" }
       ] },
       { "言語ガイド": [
         { "言語概要": "ja/guide/overview.md" },
@@ -93,7 +96,10 @@
     { "Getting Started": [
       { "Installation": "getting-started/installation.md" },
       { "Hello World": "getting-started/hello-world.md" },
-      { "Quick Start": "getting-started/quick-start.md" }
+      { "Quick Start": "getting-started/quick-start.md" },
+      { "For Java Programmers": "guide/from-java.md" },
+      { "For Kotlin Programmers": "guide/from-kotlin.md" },
+      { "For Python Programmers": "guide/from-python.md" }
     ] },
     { "Language Guide": [
       { "Overview": "guide/overview.md" },

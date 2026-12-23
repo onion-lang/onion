@@ -85,6 +85,7 @@ val display: String = name ?: "unknown"  // Elvis operator for default value
 - [Installation Guide](getting-started/installation.md) - Set up Onion on your system
 - [Hello World Tutorial](getting-started/hello-world.md) - Your first Onion program
 - [Quick Start](getting-started/quick-start.md) - Essential language features
+- Coming from [Java](guide/from-java.md), [Kotlin](guide/from-kotlin.md) or [Python](guide/from-python.md) - What is spelled differently
 
 ## Language Guide
 

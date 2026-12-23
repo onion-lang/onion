@@ -154,10 +154,27 @@ onion.tools.daemon.DaemonClient stop`（または `status`）で操作できま�
 
 ### Visual Studio Code
 
-公式のOnion拡張機能はまだありませんが、以下を使用できます：
+Onion の拡張機能は `.on` ファイルに色を付けます。[言語サーバー](../tools/language-server.md)を通して、
+エラー、補完、参照も表示します。Marketplace にはありません。一度だけビルドしてください。
+[Node.js](https://nodejs.org/) 20 以降が必要です。
 
-- 類似言語用の汎用シンタックスハイライト
-- 依存関係管理用のJava拡張機能
+```bash
+git clone https://github.com/onion-lang/onion.git
+cd onion/vscode-onion
+npm ci
+npm run package                                     # onion-lang-<version>.vsix ができる
+code --install-extension onion-lang-*.vsix
+```
+
+- **言語サーバー**は、ZIP 版の配布物か、ソースからのビルドに含まれる `bin/onion-lsp` です。
+  `curl | sh` のインストーラには入っていません。無いときは、色だけが付きます。
+- **拡張機能に場所を教えるには**、`bin` のあるディレクトリを `ONION_HOME` に設定します。
+  VS Code の設定 `onion.serverPath` に `onion-lsp` のパスを書いても構いません。
+
+### その他のエディタ
+
+Language Server Protocol に対応したエディタなら、`onion-lsp` を起動できます。標準入出力で通信します。
+[言語サーバー](../tools/language-server.md)を参照してください。
 
 ### IntelliJ IDEA
 
@@ -170,3 +187,4 @@ Onionコンパイラ自体を開発する場合：
 
 - [Hello Worldチュートリアル](hello-world.md) - 最初のOnionプログラムを書く
 - [クイックスタートガイド](quick-start.md) - 基本機能を学ぶ
+- [Java](../guide/from-java.md)、[Kotlin](../guide/from-kotlin.md)、[Python](../guide/from-python.md) 経験者のための案内

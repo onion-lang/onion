@@ -13,7 +13,8 @@ import {
 
 /** Every Onion example of these guides does what its page says: it compiles, prints or is refused. */
 class WorkingGuidesSpec extends ReferenceSuite {
-  static val PAGES: List[String] = ["testing", "debugging", "database", "production", "style"]
+  static val PAGES: List[String] = ["testing", "debugging", "database", "production", "style",
+    "from-java", "from-kotlin", "from-python"]
 
   def printed(source: String): String {
     val bytes = new ByteArrayOutputStream()

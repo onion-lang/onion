@@ -372,6 +372,8 @@ final class OnionSemanticMessages conforms SemanticMessageText {
       } else if name == "ret" {
         // The pre-1.0 do-notation keyword: name the new spelling.
         message("suggestion.retRenamedToYield")
+      } else if items.length > 5 && isTrue(items[5]) {
+        format1(message("suggestion.functionNeedsTarget"), name)
       } else if items.length > 4 && isTrue(items[4]) {
         format1(message("suggestion.defaultLaterParameter"), name)
       } else if items.length > 3 && isTrue(items[3]) {

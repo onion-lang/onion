@@ -194,6 +194,13 @@ keeps what the language offers in one file.
 - [x] `import { geo.* }` brings the top-level functions and values of a compiled library.
 - [ ] A class of one's own module or library comes before `onion.*`'s class of the same name.
 
+## Fifth round: what a billing batch ran into
+
+- [x] A function passed by its name: `xs.map(parse)`.
+- [ ] A trailing lambda after arguments left to their defaults: `retry(3) { ... }`.
+- [ ] Dependencies that only the tests use.
+- [ ] `maxBy` and `minBy` of any ordered value, such as an amount or a date.
+
 ## Not planned
 
 - **Incremental compilation.** A full build of 38,000 lines takes seconds. Revisit when a real

@@ -1,0 +1,88 @@
+import {
+  java.nio.file.Path
+  regression.ClassFilesSuite
+}
+
+/** A function's bare name where a function is expected: `xs.map(twice)`. */
+class FunctionReferenceSpec extends ClassFilesSuite {
+  def gives(expected: String, source: String): void {
+    assertEquals(expected, mainOutput(loadFrom([compiled([], ["app.on": source])], "appMain")))
+  }
+
+  def codes(source: String): List[String] =
+    presentCodes(compileInto(newDirectory(), [], ["app.on": source]).allErrors())
+
+public:
+  def this {
+    test("a top-level function as an argument, a value, a list's element and a returned value") {
+      val twice = "def twice(n: Int): Int = n * 2\n"
+      gives("[2, 4]", twice + "println([1, 2].map(twice))")
+      gives("6", twice + "val f: Int -> Int = twice\nprintln(f(3))")
+      gives("8", twice + "val fs: List[Int -> Int] = [twice, twice]\nval g = fs[0]\nprintln(g(4))")
+      gives("10", twice + "def pick(): Int -> Int { return twice }\nval f = pick()\nprintln(f(5))")
+      gives("7", twice + "def on(x: Int, f: Int -> Int): Int = f(x) + 1\nprintln(on(f = twice, x = 3))")
+      gives("9", twice + "def at4(f: Int -> Int): Int = f(4) + 1\nprintln(twice |> at4)")
+      gives("6", "def add(a: Int, b: Int): Int = a + b\nprintln([1, 2, 3].fold(0, add))")
+    }
+
+    test("a generic function, and one declared later") {
+      gives("[1, 2]", "println([[1], [2, 3]].map(head))\ndef head[T](xs: List[T]): T = xs.first")
+    }
+
+    test("a function without a parameter or a result runs as a Runnable; one that gives a value is still called") {
+      gives("work", "def work(): void { println(\"work\") }\nval r: Runnable = work\nr.run()")
+      gives("5", "def five(): Int = 5\ndef show(n: Int): Int = n\nprintln(show(five))")
+    }
+
+    test("an imported static method") {
+      gives("1\n2", "[1, 2].forEach(println)")
+      gives("4", "val f: (Int, Int) -> Int = max\nprintln(f(3, 4))")
+    }
+
+    test("a method of the class, static or not, also inside a lambda") {
+      gives("[2, 3]\n[11, 12]\n[[11]]", """class C {
+  val by: Int = 10
+  static def inc(n: Int): Int = n + 1
+  def up(n: Int): Int = n + by
+public:
+  static def a(xs: List[Int]): List[Int] = xs.map(inc)
+  def b(xs: List[Int]): List[Int] = xs.map(up)
+  def c(xs: List[List[Int]]): List[List[Int]] = xs.map { x -> x.map(up) }
+}
+println(C::a([1, 2]))
+println(new C().b([1, 2]))
+println(new C().c([[1]]))""")
+      assertEquals(["E0002"], codes("class C {\n  def up(n: Int): Int = n\npublic:\n  static def a(xs: List[Int]): List[Int] = xs.map(up)\n}"))
+    }
+
+    test("a variable, a parameter and a field of the same name come first") {
+      val f = "def f(n: Int): Int = -1\n"
+      gives("[2]", f + "def go(f: Int -> Int): List[Int] = [1].map(f)\nprintln(go((n) -> n + 1))")
+      gives("[[9]]", f + "println([9].map { f -> [f].map { n -> n } })")
+      gives("[9]", f + "def same(n: Int): Int = n\nprintln([9].map { f -> same(f) })")
+      gives("[2]", f + "class C {\n  val f: Int -> Int = (n) -> n + 1\npublic:\n  def go(): List[Int] = [1].map(f)\n}\nprintln(new C().go())")
+    }
+
+    test("the target type picks the overload") {
+      val f = "def f(n: Int): String = \"one\"\ndef f(n: Int, m: Int): String = \"two\"\n"
+      gives("two", f + "val g: (Int, Int) -> String = f\nprintln(g(1, 2))")
+      gives("[one]", f + "println([1].map(f))")
+    }
+
+    test("a function of another file, and of a library") {
+      val files = ["tools.on": "def twice(n: Int): Int = n * 2", "app.on": "println([1].map(twice))"]
+      assertEquals("[2]", mainOutput(loadFrom([compiled([], files)], "appMain")))
+      val library = compiled([], ["geo.on": "module geo\ndef twice(n: Int): Int = n * 2"])
+      val app = compiled([library], ["app.on": "import { geo.* }\nprintln([1].map(twice))"])
+      assertEquals("[2]", mainOutput(loadFrom([app, library], "appMain")))
+    }
+
+    test("with no function type in sight it is E0002, and a wrong one is E0000") {
+      assertEquals(["E0002"], codes("def f(n: Int): Int = n\nval g = f"))
+      assertEquals(["E0002"], codes("def f(n: Int): Int = n\nprintln(f)"))
+      assert(codes("def f(n: String): Int = 1\nprintln([1].map(f))").contains("E0005"))
+    }
+  }
+}
+
+new FunctionReferenceSpec().run()

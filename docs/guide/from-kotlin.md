@@ -108,7 +108,7 @@ ann: 30
 
 | Kotlin | Instead |
 |---|---|
-| A function's name as a value, `::describe` | A lambda: `e -> describe(e)`. `String::trim` and other class methods do work by name |
+| A function's name as a value, `::describe` | `describe`. A class's method: `String::trim` |
 | Coroutines, `suspend` | `Future`, `Concurrent::pool`, or a Java executor |
 | `it` | Name the parameter |
 | `out T`, `in T` | Generics are invariant: a `List[Dog]` is not a `List[Animal]` |

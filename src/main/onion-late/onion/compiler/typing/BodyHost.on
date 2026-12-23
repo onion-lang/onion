@@ -135,6 +135,7 @@ public:
   def topLevelClass(): Object =
     bodyContext.topLevelClass()
   /** The class and field of the top-level value called `name` in another file, if one has it. */
+  def namesFunction(node: AST.Id, context: LocalContext): Boolean = body.namesFunction(node, context)
   def foreignValue(name: String): Object[]? {
     return body.foreignValue(name)
   }

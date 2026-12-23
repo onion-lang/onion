@@ -1,0 +1,36 @@
+import { regression.ShellSuite }
+
+/**
+ * An `Int`, `Char`, `Double` or `Boolean` literal case matches a value typed `Object` or
+ * `Number` by boxing the literal and comparing with `==`, as a `String` literal case does
+ * (issue #3944). It used to be E0000 "type Object is expected, but type Int is used".
+ */
+class MatchLiteralOnObjectSpec extends ShellSuite {
+public:
+  def this {
+    test("primitive literal cases match an Object scrutinee") {
+      assertSuccess("small,char,dbl,yes,str,other,other", runScript("""def classify(x: Object): String = x match {
+  case 1 | 2 | 3 => "small"
+  case 'c' => "char"
+  case 2.5 => "dbl"
+  case true => "yes"
+  case s: String => "str"
+  case _ => "other"
+}
+def main(args: String[]): String = [classify(2), classify('c'), classify(2.5), classify(true), classify("x"), classify(9), classify(2L)].join(",")
+""", "None"))
+    }
+    test("an Int literal case matches a Number scrutinee") {
+      assertSuccess("seven,no", runScript("""def num(n: Number): String = n match { case 7 => "seven"; case _ => "no" }
+def main(args: String[]): String = num(7) + "," + num(8)
+""", "None"))
+    }
+    test("a literal that cannot be the scrutinee's type is still rejected") {
+      assertFailure(-1, runScript("""def f(s: String): String = s match { case 1 => "one"; case _ => "x" }
+def main(args: String[]): String = f("a")
+""", "None"))
+    }
+  }
+}
+
+new MatchLiteralOnObjectSpec().run()

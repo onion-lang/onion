@@ -340,6 +340,14 @@ final class OnionMatchExpressions {
     if label.isBasicType() && !isNullable(conditionType) { unboxedScrutinee = host.unboxedType(conditionType) }
     val labelTarget: TypedAST.Type = if unboxedScrutinee != null { asType(unboxedScrutinee) } else { conditionType }
     val labelType = label.`type`()
+    // A primitive label against a reference scrutinee that is not a box (`Object`, `Number`,
+    // `Comparable`) is boxed and compared with `==`, as a String label is (#3944).
+    if unboxedScrutinee == null && label.isBasicType() && conditionType.isClassType() {
+      val boxedLabel: TypedAST.Term = host.boxing(label)
+      if boxedLabel.isReferenceType() && TypedAST.TypeRules::isAssignable(conditionType, boxedLabel.`type`()) {
+        return sel.createEqualsForRef(ref(bind), new TypedAST.AsInstanceOf(boxedLabel, asType(host.rootClass())))
+      }
+    }
     // An Int label matches a Byte/Short/Char scrutinee, compared by value as Java's switch does.
     val narrowableIntLabel = same(labelType, TypedAST.BasicType::INT) &&
       (same(labelTarget, TypedAST.BasicType::BYTE) || same(labelTarget, TypedAST.BasicType::SHORT) || same(labelTarget, TypedAST.BasicType::CHAR))

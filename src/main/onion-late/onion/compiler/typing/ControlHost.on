@@ -12,7 +12,6 @@ import {
   onion.compiler.SemanticError
   onion.compiler.TypedAST
   onion.compiler.Typing
-  onion.compiler.toolbox.OnionBoxingRules
   onion.compiler.typing.session.BodyTypingContext
 }
 
@@ -27,7 +26,7 @@ public:
   }
 }
 
-final class ControlHost(val typing: Typing, val bodyContext: BodyTypingContext, val body: TypingBodyPass) conforms NarrowingQuestions {
+final class ControlHost(val typing: Typing, bodyContext: BodyTypingContext, body: TypingBodyPass) extends PassHost(bodyContext, body) conforms NarrowingQuestions {
   val analyzer: OnionNarrowings = new OnionNarrowings()
 
 public:
@@ -57,16 +56,6 @@ public:
     if tp is TypedAST.NullableType { return (tp as TypedAST.NullableType).innerType() }
     return Absent::noType()
   }
-  def typed(node: AST.Expression, context: LocalContext, expected: TypedAST.Type): TypedAST.Term =
-    body.typed(node, context, expected) as TypedAST.Term
-  def translate(node: AST.BlockElement, context: LocalContext): TypedAST.ActionStatement =
-    body.translate(node, context)
-  def processAssignable(node: AST.Node, expected: TypedAST.Type, term: TypedAST.Term): TypedAST.Term =
-    body.processAssignable(node, expected, term, false)
-  def report(error: SemanticError, node: AST.Node, items: Object[]): void =
-    bodyContext.report(error, node, items)
-  def rootClass(): TypedAST.ClassType =
-    bodyContext.rootClass()
   def inScope(context: LocalContext, typeIt: java.util.function.Supplier[TypedAST.Term]): TypedAST.Term =
     context.openScope(typeIt) as TypedAST.Term
   def isDeclaration(element: AST.BlockElement): Boolean =
@@ -92,16 +81,8 @@ public:
       if !changed.contains(entry.getKey()) { context.addFlowNarrowing(entry.getKey(), entry.getValue()) }
     }
   }
-  def saveNarrowings(context: LocalContext): Object =
-    context.saveNarrowings()
-  def restoreNarrowings(context: LocalContext, saved: Object): void =
-    context.restoreNarrowings(saved)
   def leastUpperBoundSilently(node: AST.Node, left: TypedAST.Type, right: TypedAST.Type): TypedAST.Type? =
     typing.withSuppressedReporting(() -> leastUpperBound(node, left, right))
-  def leastUpperBound(node: AST.Node, left: TypedAST.Type, right: TypedAST.Type): TypedAST.Type =
-    TypeCheckingHelpers::leastUpperBound(bodyContext.table(), left, right, bodyContext.rootClass(), new BranchJoin(bodyContext, node))
-  def tryUnboxToBoolean(term: TypedAST.Term): TypedAST.Term =
-    OnionBoxingRules::tryUnboxToBoolean(bodyContext.table(), term)
   def checkDiscardedBuilderResult(node: AST.Node, term: TypedAST.Term): void {
     if !typing.reportingEnabled() { return }
     val receiver: String? = OnionTypingChecks::discardedBuilder(term)
@@ -120,6 +101,4 @@ public:
     element is AST.StaticMethodCall || element is AST.UnqualifiedMethodCall || element is AST.ListLiteral || element is AST.MapLiteral
   def setLocalStatement(location: Location, binding: ClosureLocalBinding, value: TypedAST.Term): TypedAST.ActionStatement =
     new TypedAST.ExpressionActionStatement(location, new TypedAST.SetLocal(binding, value))
-  def statementTerm(statement: TypedAST.ActionStatement, termType: TypedAST.Type, location: Location): TypedAST.Term =
-    new TypedAST.StatementTerm(location, statement, termType)
 }

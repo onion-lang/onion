@@ -13,6 +13,7 @@ import {
   onion.compiler.NodeVisitor
   onion.compiler.OnionAstScans
   onion.compiler.TypedAST
+  onion.compiler.Types::*
   onion.compiler.contracts.ProofKind
 }
 
@@ -144,7 +145,7 @@ final class NameCollector(val scans: OnionAstScans, val out: HashSet[String]) co
 public:
   def visit(n: AST.Node): void {
     if n is AST.Expression {
-      val f = HistoryShapes::fieldName(n as AST.Expression)
+      val f = OnionAstScans::fieldName(n as AST.Expression)
       if f != null { out.add(f as String) }
     }
     scans.visitChildren(n, this)
@@ -323,8 +324,6 @@ final class HistoryAnalysis(val host: HistoryWritePass) {
   }
 
   static def history(field: String, op: String): String = field + " " + op + " old(" + field + ")"
-
-  static def nameOfType(x: Object): String = (x as TypedAST.Type).name()
 
   static def typeName(t: AST.TypeNode?): String {
     if t == null { return "" }
@@ -1018,12 +1017,12 @@ public:
     val d = typed as TypedAST.Method
     if d === r { return true }
     if d.name() != r.name() { return false }
-    if nameOfType(d.affiliation()) != nameOfType(r.affiliation()) { return false }
+    if nameOf(d.affiliation()) != nameOf(r.affiliation()) { return false }
     val da = d.arguments()
     val ra = r.arguments()
     if da.length != ra.length { return false }
     for var i: Int = 0; i < da.length; i++ {
-      if nameOfType(da[i]) != nameOfType(ra[i]) { return false }
+      if nameOf(da[i]) != nameOf(ra[i]) { return false }
     }
     return true
   }

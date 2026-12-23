@@ -230,6 +230,16 @@ println(answer.awaitTimeout(1000L))
 42
 ```
 
+## See what the tests miss
+
+```bash
+onion test --coverage
+```
+
+This prints the share of lines in `src/` that ran, and writes `target/coverage/index.html`. The page
+marks each line that no test reached. Read it for gaps, and do not chase a number.
+[Project CLI](../tools/project-cli.md#onion-test-coverage) says what it counts.
+
 ## On every push
 
 `onion test --report-xml target/junit.xml` writes a report that CI services read.

@@ -7,6 +7,7 @@ import {
   java.util.LinkedHashMap
   onion.compiler.Modifier
   onion.compiler.TypedAST
+  onion.compiler.Types::*
 }
 
 /**
@@ -20,7 +21,6 @@ import {
  *     nothing changes, so recursion and mutual recursion are covered.
  */
 final class OnionEffectFixpoint {
-  static def nameOf(t: Object): String = (t as TypedAST.Type).name()
 
   static def names(types: TypedAST.Type[]): String[] {
     val out = new String[types.length]

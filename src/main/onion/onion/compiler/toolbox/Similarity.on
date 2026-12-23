@@ -52,30 +52,6 @@ public:
     return best
   }
 
-  /**
-   * Up to `maxResults` candidates within `maxDistance` edits of `name`, closest first;
-   * ties go to the shorter candidate, then to the earlier one. A candidate equal to
-   * `name` (case ignored) is left out.
-   */
-  static def nearestMany(name: String, candidates: List[String], maxResults: Int, maxDistance: Int): List[String] {
-    val result: List[String] = new ArrayList[String]()
-    if name.isEmpty() || candidates.isEmpty() { return result }
-    val lowered = name.toLowerCase()
-    val distances = new ArrayList[Int]()
-    foreach candidate: String in candidates {
-      val distance = levenshteinDistance(lowered, candidate.toLowerCase())
-      if distance <= maxDistance && distance > 0 {
-        // Insert after every entry that is not worse, so equal entries keep their order.
-        var at = result.size
-        while at > 0 && worse(distances[at - 1], result[at - 1].length(), distance, candidate.length()) { at -= 1 }
-        result.add(at, candidate)
-        distances.add(at, distance)
-      }
-    }
-    while result.size > maxResults && result.size > 0 { result.remove(result.size - 1) }
-    return result
-  }
-
   /** Calculate the Levenshtein (edit) distance between two strings. */
   static def levenshteinDistance(s1: String, s2: String): Int {
     val m = s1.length()

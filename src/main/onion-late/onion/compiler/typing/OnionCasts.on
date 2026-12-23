@@ -9,6 +9,7 @@ import {
   onion.compiler.SemanticError
   onion.compiler.SemanticErrorReporter
   onion.compiler.TypedAST
+  onion.compiler.Types::*
 }
 
 /**
@@ -23,21 +24,7 @@ import {
 final class OnionCasts {
   val host: BodyHost
 
-  static def asType(x: Object): TypedAST.Type = x as TypedAST.Type
-  static def isNullable(x: Object): Boolean = x is TypedAST.NullableType
-  static def inner(x: Object): TypedAST.Type = (x as TypedAST.NullableType).innerType()
   static def isNullType(x: Object): Boolean = x is TypedAST.NullType
-  static def isBasic(x: Object): Boolean = x is TypedAST.BasicType
-  static def basic(x: Object): TypedAST.BasicType = x as TypedAST.BasicType
-  static def isClassType(x: Object): Boolean = x is TypedAST.ClassType
-  static def classType(x: Object): TypedAST.ClassType = x as TypedAST.ClassType
-  static def isApplied(x: Object): Boolean = x is TypedAST.AppliedClassType
-  static def applied(x: Object): TypedAST.AppliedClassType = x as TypedAST.AppliedClassType
-  static def isTypeVariable(x: Object): Boolean = x is TypedAST.TypeVariableType
-  static def variable(x: Object): TypedAST.TypeVariableType = x as TypedAST.TypeVariableType
-  static def isArray(x: Object): Boolean = x is TypedAST.ArrayType
-  static def array(x: Object): TypedAST.ArrayType = x as TypedAST.ArrayType
-  static def nameOf(x: Object): String = (x as TypedAST.Type).name()
 
   def boxed(bt: TypedAST.BasicType): TypedAST.ClassType = host.boxedType(bt)
 
@@ -49,7 +36,7 @@ final class OnionCasts {
     return n == "java.lang.Object" || n == "java.io.Serializable" || n == "java.lang.Cloneable"
   }
 
-  static def erasure(t: TypedAST.ClassType): TypedAST.ClassType = if isApplied(t) { applied(t).raw() } else { t }
+  static def erasure(t: TypedAST.ClassType): TypedAST.ClassType = if isApplied(t) { asApplied(t).raw() } else { t }
 
   static def isNonFinal(t: TypedAST.ClassType): Boolean = !Modifier::isFinal(t.modifier())
 
@@ -67,10 +54,10 @@ final class OnionCasts {
     var element: TypedAST.Type = a.component()
     while true {
       if isNullable(element) {
-        val i = inner(element)
-        element = if isBasic(i) { asType(boxed(basic(i))) } else { i }
+        val i = innerOf(element)
+        element = if isBasic(i) { asType(boxed(asBasic(i))) } else { i }
       } else if isArray(element) {
-        element = array(element).component()
+        element = asArray(element).component()
       } else {
         return element
       }
@@ -83,11 +70,11 @@ final class OnionCasts {
     var dimension = a.dimension()
     while true {
       if isNullable(element) {
-        val i = inner(element)
-        element = if isBasic(i) { asType(boxed(basic(i))) } else { i }
+        val i = innerOf(element)
+        element = if isBasic(i) { asType(boxed(asBasic(i))) } else { i }
       } else if isArray(element) {
-        dimension = dimension + array(element).dimension()
-        element = array(element).component()
+        dimension = dimension + asArray(element).dimension()
+        element = asArray(element).component()
       } else {
         return dimension
       }
@@ -95,7 +82,7 @@ final class OnionCasts {
     return dimension
   }
 
-  static def strip(t: TypedAST.Type): TypedAST.Type = if isNullable(t) { inner(t) } else { t }
+  static def strip(t: TypedAST.Type): TypedAST.Type = if isNullable(t) { innerOf(t) } else { t }
 
   static def isObject(t: TypedAST.Type): Boolean {
     val s = strip(t)
@@ -104,7 +91,7 @@ final class OnionCasts {
 
   /** `d`'s own view of `s`'s class is `s` itself, and each of `d`'s arguments shows up in it. */
   def argumentsFollowFrom(s: TypedAST.AppliedClassType, d: TypedAST.AppliedClassType): Boolean {
-    val view0: TypedAST.AppliedClassType? = AppliedTypeViews::cachedViewOf(host.table(), classType(d), s.raw())
+    val view0: TypedAST.AppliedClassType? = AppliedTypeViews::cachedViewOf(host.table(), asClassType(d), s.raw())
     if view0 == null { return false }
     val view = view0 as TypedAST.AppliedClassType
     val viewArgs = view.typeArguments()
@@ -129,12 +116,12 @@ final class OnionCasts {
     var takesOnTrust = false
     if isTypeVariable(dst) { takesOnTrust = true }
     else if isApplied(dst) {
-      foreach arg in applied(dst).typeArguments() { if !isObject(arg) { takesOnTrust = true } }
+      foreach arg in asApplied(dst).typeArguments() { if !isObject(arg) { takesOnTrust = true } }
     }
     if !takesOnTrust { return false }
     if isTypeVariable(dst) { return !(src === dst) }
     if TypedAST.TypeRules::isSuperType(dst, src) { return false }
-    if isApplied(src) && isApplied(dst) { return !argumentsFollowFrom(applied(src), applied(dst)) }
+    if isApplied(src) && isApplied(dst) { return !argumentsFollowFrom(asApplied(src), asApplied(dst)) }
     return true
   }
 
@@ -164,27 +151,27 @@ public:
     // `?` admits only null, so the inner types decide (#2388); null fits every nullable type.
     if isNullType(source) && isNullable(destination) { return true }
     // A nullable primitive holds a box, and a box never converts to another (#2542).
-    if isNullable(source) && isNullable(destination) && inner(source).isBasicType() && inner(destination).isBasicType() {
-      return inner(source) === inner(destination)
+    if isNullable(source) && isNullable(destination) && innerOf(source).isBasicType() && innerOf(destination).isBasicType() {
+      return innerOf(source) === innerOf(destination)
     }
-    if isNullable(source) { return isValidCast(inner(source), destination) }
+    if isNullable(source) { return isValidCast(innerOf(source), destination) }
     // A non-null box into another nullable box: `k as Long?` with `k: JInteger` (#2730).
-    if isClassType(source) && isNullable(destination) && inner(destination).isBasicType() {
+    if isClassType(source) && isNullable(destination) && innerOf(destination).isBasicType() {
       val unboxed: TypedAST.BasicType? = host.unboxedType(source)
-      if unboxed != null && !(asType(unboxed) === inner(destination)) { return false }
+      if unboxed != null && !(asType(unboxed) === innerOf(destination)) { return false }
     }
-    if isNullable(destination) { return isValidCast(source, inner(destination)) }
+    if isNullable(destination) { return isValidCast(source, innerOf(destination)) }
     if isNullType(source) && isBasic(destination) { return false }
     if isBasic(source) && isClassType(destination) {
       // Boxing, then a checkcast to anything the box is assignable to (#2561).
-      val ct = classType(destination)
-      val box = boxed(basic(source))
+      val ct = asClassType(destination)
+      val box = boxed(asBasic(source))
       return asType(box) === asType(ct) || host.boxSupertypeAccepts(ct, box) || isTypeVariable(ct)
     }
     if isClassType(source) && isBasic(destination) {
       // The exact box, a supertype of it narrowed then unboxed, or another numeric box (#2551).
-      val ct = classType(source)
-      val bt = basic(destination)
+      val ct = asClassType(source)
+      val bt = asBasic(destination)
       val box = boxed(bt)
       if asType(box) === asType(ct) || asType(ct) === asType(host.rootClass()) || isTypeVariable(ct) { return true }
       if host.boxSupertypeAccepts(ct, box) { return true }
@@ -194,8 +181,8 @@ public:
       return false
     }
     if isClassType(source) && isClassType(destination) {
-      val ct = classType(source)
-      val dt = classType(destination)
+      val ct = asClassType(source)
+      val dt = asClassType(destination)
       // A class's own view of an interface fixes its arguments (#2649).
       if host.ownViewRejects(asType(dt), asType(ct)) || host.ownViewRejects(asType(ct), asType(dt)) { return false }
       return TypedAST.TypeRules::isSuperType(asType(dt), asType(ct)) || TypedAST.TypeRules::isSuperType(asType(ct), asType(dt)) ||
@@ -204,18 +191,18 @@ public:
         isTypeVariable(ct) || isTypeVariable(dt) || interfaceCastAllowed(ct, dt)
     }
     if isBasic(source) && isBasic(destination) {
-      return source === destination || (host.isNumeric(basic(source)) && host.isNumeric(basic(destination)))
+      return source === destination || (host.isNumeric(asBasic(source)) && host.isNumeric(asBasic(destination)))
     }
     if isClassType(source) && isArray(destination) {
-      return isArrayRelated(classType(source)) || isTypeVariable(source)
+      return isArrayRelated(asClassType(source)) || isTypeVariable(source)
     }
     if isArray(source) && isClassType(destination) {
-      return isArrayRelated(classType(destination)) || isTypeVariable(destination)
+      return isArrayRelated(asClassType(destination)) || isTypeVariable(destination)
     }
     if isArray(source) && isArray(destination) {
       // `A[]` casts to `B[]` only when the elements cast (#2309).
-      val sa = array(source)
-      val da = array(destination)
+      val sa = asArray(source)
+      val da = asArray(destination)
       val se = arrayElement(sa)
       val sd = arrayDimension(sa)
       val de = arrayElement(da)
@@ -225,7 +212,7 @@ public:
         return isValidCast(se, de)
       }
       val shorter = if sd < dd { se } else { de }
-      if isClassType(shorter) { return isArrayRelated(classType(shorter)) || isTypeVariable(shorter) }
+      if isClassType(shorter) { return isArrayRelated(asClassType(shorter)) || isTypeVariable(shorter) }
       return false
     }
     return true
@@ -234,8 +221,8 @@ public:
   /** `i as Long?` with `i: Int` converts the primitive first, then boxes it (#2730). */
   def castTerm(term: TypedAST.Term, destination: TypedAST.Type): TypedAST.Term {
     val t = term.`type`()
-    if isBasic(t) && isNullable(destination) && inner(destination).isBasicType() && !(t === inner(destination)) {
-      return new TypedAST.AsInstanceOf(new TypedAST.AsInstanceOf(term, inner(destination)), destination)
+    if isBasic(t) && isNullable(destination) && innerOf(destination).isBasicType() && !(t === innerOf(destination)) {
+      return new TypedAST.AsInstanceOf(new TypedAST.AsInstanceOf(term, innerOf(destination)), destination)
     }
     return new TypedAST.AsInstanceOf(term, destination)
   }
@@ -258,8 +245,8 @@ public:
       // `!!` cannot fix a rejected nullable cast: report the non-null type (#2309, #2388).
       var reported = term.`type`()
       var nullable = false
-      if isNullable(reported) && !isValidCast(inner(reported), destination) {
-        reported = inner(reported)
+      if isNullable(reported) && !isValidCast(innerOf(reported), destination) {
+        reported = innerOf(reported)
         nullable = true
       }
       val src = node.src()
@@ -298,9 +285,9 @@ public:
     if target0 == null { return Absent::noTerm() }
     val target = target0 as TypedAST.Term
     val t = target.`type`()
-    if isNullable(t) { return new TypedAST.NonNullAssert(target, inner(t)) }
-    if isTypeVariable(t) && variable(t).nullability().toString() == "Nullable" {
-      return new TypedAST.NonNullAssert(target, asType(variable(t).nonNullView()))
+    if isNullable(t) { return new TypedAST.NonNullAssert(target, innerOf(t)) }
+    if isTypeVariable(t) && asTypeVariable(t).nullability().toString() == "Nullable" {
+      return new TypedAST.NonNullAssert(target, asType(asTypeVariable(t).nonNullView()))
     }
     if t.isBasicType() { return target }
     // null!! always throws; typed as Object so the expression stays usable.

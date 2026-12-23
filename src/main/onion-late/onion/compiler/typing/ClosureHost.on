@@ -3,16 +3,13 @@ module onion.compiler.typing
 import {
   onion.compiler.AST
   onion.compiler.Absent
-  onion.compiler.ClassTable
   onion.compiler.ClosureLocalBinding
   onion.compiler.LocalContext
   onion.compiler.OnionAstScans
   onion.compiler.Location
   onion.compiler.Modifier
-  onion.compiler.SemanticError
   onion.compiler.TypedAST
   onion.compiler.Typing
-  onion.compiler.toolbox.OnionBoxingRules
   onion.compiler.typing.session.BodyTypingContext
 }
 
@@ -32,7 +29,7 @@ public:
 record LambdaInferenceKey(node: AST.ClosureExpression, arguments: java.util.List[TypedAST.Type], template: TypedAST.Type, view: Object)
 record LambdaReturnKey(node: AST.ClosureExpression, arguments: java.util.List[TypedAST.Type], view: Object)
 
-final class ClosureHost(val typing: Typing, val bodyContext: BodyTypingContext, val body: TypingBodyPass) {
+final class ClosureHost(val typing: Typing, bodyContext: BodyTypingContext, body: TypingBodyPass) extends PassHost(bodyContext, body) {
   val mentionedNames: MentionedNames = new MentionedNames()
 
   def closureFrame(context: LocalContext, block: java.util.function.Supplier[Object]): Object {
@@ -56,20 +53,10 @@ public:
     typing.mapFrom(node)
   def isRelaxed(node: AST.TypeNode): Boolean =
     node.isRelaxed()
-  def report(error: SemanticError, node: AST.Node, items: Object[]): void =
-    bodyContext.report(error, node, items)
-  def rootClass(): TypedAST.ClassType =
-    bodyContext.rootClass()
-  def typed(node: AST.Expression, context: LocalContext, expected: TypedAST.Type): TypedAST.Term =
-    body.typed(node, context, expected) as TypedAST.Term
   def translate(node: AST.BlockExpression, context: LocalContext): TypedAST.ActionStatement =
     body.translate(node, context)
   def addReturnNode(block: TypedAST.ActionStatement, returnType: TypedAST.Type): TypedAST.ActionStatement =
     body.addReturnNode(block, returnType)
-  def processAssignable(node: AST.Node, expected: TypedAST.Type, term: TypedAST.Term): TypedAST.Term =
-    body.processAssignable(node, expected, term, false)
-  def defaultValue(tp: TypedAST.Type): TypedAST.Term =
-    body.defaultValue(tp)
   def inClosure(context: LocalContext, block: java.util.function.Supplier[Object]): Object =
     context.openFrame(() -> closureFrame(context, block))
   def suppressed(block: java.util.function.Supplier[Object]): Object =
@@ -78,8 +65,6 @@ public:
     new LambdaInferenceKey(node, new java.util.ArrayList[TypedAST.Type](java.util.Arrays::asList(argTypes)), template, context.typingViewFor(mentionedNames.of(node)))
   def bodyReturnKey(node: AST.ClosureExpression, argTypes: TypedAST.Type[], context: LocalContext): Object =
     new LambdaReturnKey(node, new java.util.ArrayList[TypedAST.Type](java.util.Arrays::asList(argTypes)), context.typingViewFor(mentionedNames.of(node)))
-  def tryCount(): Int =
-    bodyContext.tryCount()
   def bareReturnYieldsNull(context: LocalContext): Boolean =
     context.bareReturnYieldsNull()
   def setBareReturnYieldsNull(context: LocalContext, value: Boolean): void =
@@ -113,26 +98,14 @@ public:
     result.setFrame(context.getContextFrame())
     return result
   }
-  def table(): ClassTable =
-    bodyContext.table()
   def methods(tp: TypedAST.ClassType): TypedAST.Method[] =
     tp.methods().toArray(new TypedAST.Method[0])
   def isAbstract(method: TypedAST.Method): Boolean =
     Modifier::isAbstract(method.modifier())
   def substitute(tp: TypedAST.Type, classSubst: Object, defaultToBound: Boolean): TypedAST.Type =
     TypeSubstitution::substituteType(tp, classSubst as java.util.Map[String, TypedAST.Type], TypeSubstitution::noSubst(), defaultToBound)
-  def noSubstitution(): Object =
-    TypeSubstitution::noSubst()
   def sameOrBoxed(expected: TypedAST.Type, actual: TypedAST.Type): Boolean =
     TypeCheckingHelpers::sameOrBoxed(bodyContext.table(), expected, actual)
-  def isAssignableWithBoxing(expected: TypedAST.Type, actual: TypedAST.Type): Boolean =
-    TypeRelations::isAssignableWithBoxing(expected, actual, bodyContext.table(), true)
-  def leastUpperBound(node: AST.Node, left: TypedAST.Type, right: TypedAST.Type): TypedAST.Type =
-    TypeCheckingHelpers::leastUpperBound(bodyContext.table(), left, right, bodyContext.rootClass(), new BranchJoin(bodyContext, node))
-  def boxedType(bt: TypedAST.BasicType): TypedAST.ClassType =
-    OnionBoxingRules::boxedType(bodyContext.table(), bt)
-  def unboxedType(tp: TypedAST.Type): TypedAST.BasicType =
-    OnionBoxingRules::unboxedType(bodyContext.table(), tp)
   def isApplied(tp: TypedAST.Type): Boolean =
     (tp is TypedAST.AppliedClassType)
   def rawOf(tp: TypedAST.ClassType): TypedAST.ClassType {
@@ -150,16 +123,12 @@ public:
     val wildcard = tp as TypedAST.WildcardType
     return !wildcard.hasLowerBound() && wildcard.upperBound() == bodyContext.rootClass()
   }
-  def isTypeVariable(tp: TypedAST.Type): Boolean =
-    (tp is TypedAST.TypeVariableType)
   def nullableInner(tp: TypedAST.Type): TypedAST.Type {
     if tp is TypedAST.NullableType { return (tp as TypedAST.NullableType).innerType() }
     return Absent::noType()
   }
   def nullableUnwrap(tp: TypedAST.Type): TypedAST.Type =
     nullableInner(tp)
-  def isVoid(tp: TypedAST.Type): Boolean =
-    tp === TypedAST.BasicType::VOID
   def terms(term: TypedAST.Term): TypedAST.Term[] {
     if term is TypedAST.Begin { return (term as TypedAST.Begin).terms() }
     val terms = new TypedAST.Term[1]

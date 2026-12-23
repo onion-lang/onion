@@ -1,0 +1,25 @@
+module onion.compiler
+
+/** Tests and casts for the types of the typed tree. A null is no type, so every test on it is false. */
+final class Types {
+public:
+  static def asType(x: Object?): TypedAST.Type = x as TypedAST.Type
+  static def asClassType(x: Object?): TypedAST.ClassType = x as TypedAST.ClassType
+  static def isClassType(x: Object?): Boolean = x is TypedAST.ClassType
+  static def asObjectType(x: Object?): TypedAST.ObjectType = x as TypedAST.ObjectType
+  static def isObjectType(x: Object?): Boolean = x is TypedAST.ObjectType
+  static def asNullable(x: Object?): TypedAST.NullableType = x as TypedAST.NullableType
+  static def isNullable(x: Object?): Boolean = x is TypedAST.NullableType
+  static def asApplied(x: Object?): TypedAST.AppliedClassType = x as TypedAST.AppliedClassType
+  static def isApplied(x: Object?): Boolean = x is TypedAST.AppliedClassType
+  static def asTypeVariable(x: Object?): TypedAST.TypeVariableType = x as TypedAST.TypeVariableType
+  static def isTypeVariable(x: Object?): Boolean = x is TypedAST.TypeVariableType
+  static def asBasic(x: Object?): TypedAST.BasicType = x as TypedAST.BasicType
+  static def isBasic(x: Object?): Boolean = x is TypedAST.BasicType
+  static def asArray(x: Object?): TypedAST.ArrayType = x as TypedAST.ArrayType
+  static def isArray(x: Object?): Boolean = x is TypedAST.ArrayType
+  static def asWildcard(x: Object?): TypedAST.WildcardType = x as TypedAST.WildcardType
+  static def isWildcard(x: Object?): Boolean = x is TypedAST.WildcardType
+  static def innerOf(x: Object?): TypedAST.Type = (x as TypedAST.NullableType).innerType()
+  static def nameOf(x: Object?): String = (x as TypedAST.Type).name()
+}

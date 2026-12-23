@@ -60,7 +60,7 @@ public:
     foreach c in classes { classArray.add(c) }
     root.put("classes", classArray)
     val entries = new ArrayList[EntryPoint](state.entryPoints())
-    Collections::sort(entries, (a: EntryPoint, b: EntryPoint) -> compareEntries(a, b))
+    Collections::sort(entries, (a: EntryPoint, b: EntryPoint) -> EntryPoint::compare(a, b))
     val entryArray = new ArrayList[Object]()
     foreach entry in entries {
       val encoded = new LinkedHashMap[String, Object]()
@@ -477,7 +477,7 @@ private:
       if !classes.contains(e.className()) { throw invalidState("entrypoint class is absent from classes: " + e.className()) }
     }
     for var i: Int = 1; i < entries.size(); i++ {
-      if compareEntries(entries[i - 1], entries[i]) >= 0 { throw invalidState("entryPoints must be sorted without duplicates") }
+      if EntryPoint::compare(entries[i - 1], entries[i]) >= 0 { throw invalidState("entryPoints must be sorted without duplicates") }
     }
   }
 
@@ -492,16 +492,6 @@ private:
     } catch error: InvalidPathException {
       return false
     }
-  }
-
-  static def compareEntries(a: EntryPoint, b: EntryPoint): Int {
-    val bySource = a.source().compareTo(b.source())
-    if bySource != 0 { return bySource }
-    val byLine = Integer::compare(a.line(), b.line())
-    if byLine != 0 { return byLine }
-    val byColumn = Integer::compare(a.column(), b.column())
-    if byColumn != 0 { return byColumn }
-    return a.className().compareTo(b.className())
   }
 
   static def classOutputExists(root: Path, className: String): Boolean {

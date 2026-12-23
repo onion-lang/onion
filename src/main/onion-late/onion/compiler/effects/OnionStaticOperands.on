@@ -3,6 +3,7 @@ module onion.compiler.effects
 import {
   java.util.ArrayList
   onion.compiler.TypedAST
+  onion.compiler.Types::*
 }
 
 /**
@@ -64,8 +65,6 @@ final class OnionStaticOperands {
   static def httpUrlFirst(m: String): Boolean = oneOf(m, "get post put delete postJson getResponse postResponse getBytes download")
   /** `Http.Request` methods that return a copy with the same URL (the builder steps). */
   static def httpRequestStep(m: String): Boolean = oneOf(m, "header headers body bodyBytes timeoutSeconds timeoutMillis")
-
-  static def nameOf(t: Object): String = (t as TypedAST.Type).name()
 
   static def isString(t: Object?): Boolean {
     if t == null { return false }

@@ -36,7 +36,7 @@ final class LspNavigator(val host: LspProjectHost, val projects: LspProjectValid
   /** The last version looked at, by project root or script URI. */
   val snapshots: ConcurrentHashMap[String, LspSnapshot] = new ConcurrentHashMap[String, LspSnapshot]()
 
-  static def parsed(name: String, content: String): AST.CompilationUnit? {
+  internal static def parsed(name: String, content: String): AST.CompilationUnit? {
     val source = new LspSource(name, content)
     val whole = LspTypedSources::parse(source)
     return if whole == null { LspTypedSources::parsePartially(source) } else { whole }

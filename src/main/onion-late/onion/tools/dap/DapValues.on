@@ -1,0 +1,278 @@
+module onion.tools.dap
+
+import {
+  com.sun.jdi.AbsentInformationException
+  com.sun.jdi.ArrayReference
+  com.sun.jdi.CharValue
+  com.sun.jdi.ClassNotLoadedException
+  com.sun.jdi.ClassObjectReference
+  com.sun.jdi.ClassType
+  com.sun.jdi.Field
+  com.sun.jdi.IncompatibleThreadStateException
+  com.sun.jdi.InterfaceType
+  com.sun.jdi.InvalidTypeException
+  com.sun.jdi.InvocationException
+  com.sun.jdi.LocalVariable
+  com.sun.jdi.Method
+  com.sun.jdi.ObjectReference
+  com.sun.jdi.PrimitiveValue
+  com.sun.jdi.ReferenceType
+  com.sun.jdi.StackFrame
+  com.sun.jdi.StringReference
+  com.sun.jdi.ThreadReference
+  com.sun.jdi.Value
+  java.util.ArrayList
+  java.util.LinkedHashMap
+  java.util.List
+  java.util.Map
+}
+
+/** A named value of the program that is being debugged; null is Onion's `null`. */
+record DapVariable(name: String, value: Value?)
+
+/** Reads the program's values, running its methods where a value has to describe itself. */
+final class DapValues {
+  static val LONGEST: Int = 500
+  /** Set while a method of the program runs for us: its breakpoints must not stop it. */
+  var running: java.util.concurrent.atomic.AtomicInteger = new java.util.concurrent.atomic.AtomicInteger()
+
+  internal static def simple(name: String): String = name.substring(name.lastIndexOf(".") + 1).replace('$', '.')
+
+  static def isBox(name: String): Boolean = name.startsWith("onion.runtime.") && name.endsWith("Box")
+
+  internal static def isNumberClass(name: String): Boolean =
+    ["java.lang.Integer", "java.lang.Long", "java.lang.Double", "java.lang.Float", "java.lang.Boolean", "java.lang.Character",
+      "java.lang.Short", "java.lang.Byte"].contains(name)
+
+  static def method(tp: ReferenceType, name: String, signature: String): Method? {
+    val found = tp.methodsByName(name, signature)
+    return if found.isEmpty() { null } else { found[0] }
+  }
+
+public:
+  def this {}
+
+  def isRunning(): Boolean = running.get() > 0
+
+  /** A closure's class is `Host$Closure1`, inside the class or script that it is written in. */
+  static def isClosure(name: String): Boolean = re".*\$Closure\d+".matcher(name).matches()
+
+  static def implementsType(tp: ReferenceType, name: String): Boolean {
+    if tp.name() == name { return true }
+    if tp is ClassType {
+      foreach i in (tp as ClassType).allInterfaces() { if i.name() == name { return true } }
+      val parent: ClassType? = (tp as ClassType).superclass()
+      return parent != null && implementsType(parent as ReferenceType, name)
+    }
+    return false
+  }
+
+  /** What a variable that a closure shares is kept in, taken out of its box. */
+  static def unboxed(value: Value?): Value? {
+    if value is ObjectReference {
+      val held = value as ObjectReference
+      if isBox(held.referenceType().name()) { return held.getValue(held.referenceType().fieldByName("value")) }
+    }
+    return value
+  }
+
+  def invoke(thread: ThreadReference, target: ObjectReference, method: Method, arguments: List[Value?]): Value? {
+    running.incrementAndGet()
+    try {
+      return target.invokeMethod(thread, method, arguments as List[Value], ObjectReference::INVOKE_SINGLE_THREADED)
+    } catch e: InvocationException {
+      throw new DapFailure(simple(e.exception().referenceType().name()) + " in " + method.name() + "()")
+    } catch e: InvalidTypeException {
+      throw new DapFailure("wrong argument type for " + method.name() + "()")
+    } catch e: ClassNotLoadedException {
+      throw new DapFailure("the class " + e.className() + " is not loaded yet")
+    } catch e: IncompatibleThreadStateException {
+      throw new DapFailure("the thread is not stopped at a line of the program")
+    } finally {
+      running.decrementAndGet()
+    }
+  }
+
+  def invokeStatic(thread: ThreadReference, owner: ReferenceType, method: Method, arguments: List[Value?]): Value? {
+    running.incrementAndGet()
+    try {
+      return if owner is ClassType { (owner as ClassType).invokeMethod(thread, method, arguments as List[Value], ObjectReference::INVOKE_SINGLE_THREADED) }
+        else { (owner as InterfaceType).invokeMethod(thread, method, arguments as List[Value], ObjectReference::INVOKE_SINGLE_THREADED) }
+    } catch e: InvocationException {
+      throw new DapFailure(simple(e.exception().referenceType().name()) + " in " + method.name() + "()")
+    } catch e: InvalidTypeException {
+      throw new DapFailure("wrong argument type for " + method.name() + "()")
+    } catch e: ClassNotLoadedException {
+      throw new DapFailure("the class " + e.className() + " is not loaded yet")
+    } catch e: IncompatibleThreadStateException {
+      throw new DapFailure("the thread is not stopped at a line of the program")
+    } finally {
+      running.decrementAndGet()
+    }
+  }
+
+  /** `target.name()` for a method without parameters, by its JVM signature. */
+  def ask(thread: ThreadReference, target: ObjectReference, name: String, signature: String): Value? {
+    val found = method(target.referenceType(), name, signature)
+    if found == null { throw new DapFailure(simple(target.referenceType().name()) + " has no " + name + "()") }
+    return invoke(thread, target, found as Method, new ArrayList[Value?]())
+  }
+
+  def typeOf(value: Value?): String {
+    if value == null { return "null" }
+    val name = value!!.`type`().name()
+    if value is PrimitiveValue { return Character::toUpperCase(name.charAt(0)) + name.substring(1) }
+    if value is ArrayReference {
+      val component = name.substring(0, name.length() - 2)
+      return (if component.indexOf(".") < 0 && Character::isLowerCase(component.charAt(0)) { Character::toUpperCase(component.charAt(0)) + component.substring(1) }
+        else { simple(component) }) + "[]"
+    }
+    return if name == "java.lang.Integer" { "Int" } else if name == "java.lang.Character" { "Char" } else { simple(name) }
+  }
+
+  static def shortened(text: String): String = if text.length() > LONGEST { text.substring(0, LONGEST) + "…" } else { text }
+
+  /** A value as the editor shows it on one line. */
+  def show(thread: ThreadReference, value: Value?): String {
+    if value == null { return "null" }
+    if value is StringReference { return Json::stringify(shortened((value as StringReference).value())) }
+    if value is CharValue { return "'" + value + "'" }
+    if value is PrimitiveValue { return "" + value }
+    if value is ArrayReference {
+      val shown = typeOf(value)
+      return shown.substring(0, shown.length() - 1) + (value as ArrayReference).length() + "]"
+    }
+    val target = value as ObjectReference
+    val tp = target.referenceType()
+    if isNumberClass(tp.name()) { return show(thread, target.getValue(tp.fieldByName("value"))) }
+    if value is ClassObjectReference { return simple((value as ClassObjectReference).reflectedType().name()) + "::class" }
+    if isClosure(tp.name()) { return "function" }
+    try {
+      val own = method(tp, "toString", "()Ljava/lang/String;")
+      if own != null && own!!.declaringType().name() != "java.lang.Object" {
+        val text = invoke(thread, target, own as Method, new ArrayList[Value?]())
+        if text is StringReference { return shortened((text as StringReference).value()) }
+      }
+    } catch e: DapFailure {
+      return typeOf(value) + " (" + e.getMessage() + ")"
+    }
+    return typeOf(value)
+  }
+
+  /** The elements a collection or an array has, or -1 for anything else. */
+  def sizeOf(thread: ThreadReference, value: Value?): Int {
+    if value is ArrayReference { return (value as ArrayReference).length() }
+    if !(value is ObjectReference) { return -1 }
+    val target = value as ObjectReference
+    if !implementsType(target.referenceType(), "java.util.Collection") && !implementsType(target.referenceType(), "java.util.Map") { return -1 }
+    try {
+      return (ask(thread, target, "size", "()I") as com.sun.jdi.IntegerValue).value()
+    } catch e: DapFailure {
+      return -1
+    }
+  }
+
+  static def fieldsOf(target: ObjectReference): List[Field] {
+    val out = new ArrayList[Field]()
+    foreach f in target.referenceType().allFields() {
+      if !f.isStatic() && !f.isSynthetic() && f.name().indexOf("$") < 0 { out.add(f) }
+    }
+    return out
+  }
+
+  static def staticsOf(owner: ReferenceType): List[DapVariable] {
+    val out = new ArrayList[DapVariable]()
+    foreach f in owner.fields() {
+      if f.isStatic() && !f.isSynthetic() && f.name().indexOf("$") < 0 { out.add(new DapVariable(f.name(), unboxed(owner.getValue(f)))) }
+    }
+    return out
+  }
+
+  def hasParts(value: Value?): Boolean {
+    if !(value is ObjectReference) || value is StringReference { return false }
+    if value is ArrayReference { return (value as ArrayReference).length() > 0 }
+    val target = value as ObjectReference
+    return !isNumberClass(target.referenceType().name()) && !fieldsOf(target).isEmpty()
+  }
+
+  /** What is inside a value: elements, entries or fields. `count` 0 asks for all from `start` on. */
+  def parts(thread: ThreadReference, target: ObjectReference, start: Int, count: Int): List[DapVariable] {
+    val out = new ArrayList[DapVariable]()
+    var elements: ArrayReference? = null
+    val map = implementsType(target.referenceType(), "java.util.Map")
+    if target is ArrayReference { elements = target as ArrayReference }
+    else if map {
+      val entries = ask(thread, target, "entrySet", "()Ljava/util/Set;") as ObjectReference
+      elements = ask(thread, entries, "toArray", "()[Ljava/lang/Object;") as ArrayReference
+    } else if implementsType(target.referenceType(), "java.util.Collection") {
+      elements = ask(thread, target, "toArray", "()[Ljava/lang/Object;") as ArrayReference
+    }
+    if elements != null {
+      val length = elements!!.length()
+      val end = if count == 0 { length } else { Math::min(length, start + count) }
+      if start >= end { return out }
+      var index = start
+      foreach each in elements!!.getValues(start, end - start) {
+        if map {
+          val entry = each as ObjectReference
+          out.add(new DapVariable(show(thread, ask(thread, entry, "getKey", "()Ljava/lang/Object;")), ask(thread, entry, "getValue", "()Ljava/lang/Object;")))
+        } else { out.add(new DapVariable("[" + index + "]", each)) }
+        index = index + 1
+      }
+      return out
+    }
+    foreach f in fieldsOf(target) { out.add(new DapVariable(f.name(), unboxed(target.getValue(f)))) }
+    return out
+  }
+
+  static def visible(frame: StackFrame): Map[String, Value?] {
+    val out = new LinkedHashMap[String, Value?]()
+    try {
+      foreach v in frame.visibleVariables() {
+        if v.name().indexOf("$") < 0 && v.name() != "this" { out.put(v.name(), frame.getValue(v)) }
+      }
+    } catch e: AbsentInformationException {
+      // Compiled with -g:none.
+    }
+    return out
+  }
+
+  static def thisOf(frame: StackFrame): ObjectReference? {
+    try {
+      return frame.thisObject()
+    } catch e: com.sun.jdi.InternalException {
+      // The JVM cannot tell when the class file does not name slot 0 (a lambda of an older compiler).
+      return null
+    }
+  }
+
+  /**
+   * The names a frame sees. A closure keeps the variables around it in fields without their
+   * names; the frames that called it still hold the same boxes under the names.
+   */
+  def locals(thread: ThreadReference, depth: Int): List[DapVariable] {
+    val frame = thread.frame(depth)
+    val out = new ArrayList[DapVariable]()
+    val receiver = thisOf(frame)
+    val inside = visible(frame)
+    if receiver != null && isClosure(receiver!!.referenceType().name()) {
+      foreach f in receiver!!.referenceType().fields() {
+        val held: Value? = receiver!!.getValue(f)
+        if f.name() == "this$0" { out.add(new DapVariable("this", held)) }
+        if !f.name().startsWith("captured_") { continue }
+        var name = f.name()
+        for var i: Int = depth + 1; i < thread.frameCount() && name == f.name(); i++ {
+          foreach entry in visible(thread.frame(i)).entrySet() {
+            if held is ObjectReference && held == entry.getValue() {
+              name = entry.getKey()
+              break
+            }
+          }
+        }
+        if !inside.containsKey(name) { out.add(new DapVariable(name, unboxed(held))) }
+      }
+    } else if receiver != null { out.add(new DapVariable("this", receiver)) }
+    foreach entry in inside.entrySet() { out.add(new DapVariable(entry.getKey(), unboxed(entry.getValue()))) }
+    return out
+  }
+}

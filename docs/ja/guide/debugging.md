@@ -51,6 +51,14 @@ x.map { y -> y * 2.0 }: List[Double]
 
 ## 行で止める
 
+VS Code に [Onion の拡張](../tools/language-server.md#vscode-連携)を入れているなら、行の左の余白をクリックして
+F5 キーを押します。プログラムがそこで止まり、変数が見えます。
+
+Debug Adapter Protocol に対応したほかのエディタ（Neovim や Emacs など）でも、同じことができます。
+`onion-lsp --debug-adapter` を[設定してください](../tools/language-server.md#デバッグ)。
+
+### jdb
+
 JVM のデバッガなら、どれでも Onion のプログラムを止めて変数を見られます。デバッガを待つように起動します。
 
 ```bash
@@ -117,6 +125,7 @@ jfr summary run.jfr
 
 - あとで探せるように、項目を付けてログを書きます: `Log::error("could not save", ["id": id], e)`。
 - `server.accessLog()` は、リクエストごとに `id` を付けます。例外の行にも同じ `id` が出ます。
+- ログ、メトリクス、死活監視は[本番運用](production.md)にあります。
 
 ## コンパイラがおかしいとき
 

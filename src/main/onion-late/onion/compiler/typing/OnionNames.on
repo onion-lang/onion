@@ -7,6 +7,7 @@ import {
   onion.compiler.LocalContext
   onion.compiler.SemanticError
   onion.compiler.TypedAST
+  onion.compiler.Types::*
   java.lang.Boolean as JBoolean
 }
 
@@ -24,8 +25,6 @@ import {
  */
 final class OnionNames {
   val host: BodyHost
-
-  static def asType(x: Object): TypedAST.Type = x as TypedAST.Type
 
   /** `term`, cast to `narrowed` when that differs from its type. */
   static def narrowedTo(term: TypedAST.Term, narrowed: TypedAST.Type?): TypedAST.Term {

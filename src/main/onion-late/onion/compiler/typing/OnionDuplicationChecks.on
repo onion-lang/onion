@@ -12,6 +12,7 @@ import {
   onion.compiler.Modifier
   onion.compiler.SemanticError
   onion.compiler.TypedAST
+  onion.compiler.Types::*
   onion.compiler.generics.Erasure
   onion.compiler.toolbox.OnionTypeForms
   java.util.Map as Subst
@@ -73,34 +74,18 @@ final class Declarer(val owner: TypedAST.ClassType, val method: TypedAST.Method)
  *   two interfaces' defaults        need a method here to choose (E0116)
  */
 final class OnionDuplicationChecks {
-  static def asType(x: Object): TypedAST.Type = x as TypedAST.Type
-  static def nameOf(x: Object): String = (x as TypedAST.Type).name()
-  static def isApplied(x: Object): Boolean = x is TypedAST.AppliedClassType
-  static def isTypeVariable(x: Object): Boolean = x is TypedAST.TypeVariableType
-  static def isClassType(x: Object): Boolean = x is TypedAST.ClassType
-  static def classType(x: Object): TypedAST.ClassType = x as TypedAST.ClassType
-  static def isNullable(x: Object): Boolean = x is TypedAST.NullableType
-  static def inner(x: Object): TypedAST.Type = (x as TypedAST.NullableType).innerType()
-  static def isBasic(x: Object): Boolean = x is TypedAST.BasicType
   static def isVoid(x: Object): Boolean = x === TypedAST.BasicType::VOID
 
   /** A primitive that has a box: any but `void`. */
   static def isBoxable(x: Object): Boolean = isBasic(x) && !isVoid(x)
 
-  static def unwrap(tp: TypedAST.Type): TypedAST.Type = if isNullable(tp) { inner(tp) } else { tp }
+  static def unwrap(tp: TypedAST.Type): TypedAST.Type = if isNullable(tp) { innerOf(tp) } else { tp }
 
   static def isInstance(m: TypedAST.Method): Boolean = !Modifier::isStatic(m.modifier()) && !Modifier::isPrivate(m.modifier())
 
-  static def parameterNames(raw: TypedAST.ClassType): String[] {
-    val parameters = raw.typeParameters()
-    val names = new String[parameters.length]
-    for var i: Int = 0; i < names.length; i++ { names[i] = parameters[i].name() }
-    return names
-  }
-
   /** The substitution a view gives its class's type parameters. */
   static def substOf(view: TypedAST.AppliedClassType): Subst[String, TypedAST.Type] =
-    TypeSubstitution::substOf(parameterNames(view.raw()), view.typeArguments())
+    TypeSubstitution::substOf(TypeSubstitution::parameterNames(view.raw()), view.typeArguments())
 
   static def specialize(types: TypedAST.Type[], subst: Subst[String, TypedAST.Type]): TypedAST.Type[] {
     val result = new TypedAST.Type[types.length]
@@ -153,7 +138,7 @@ final class OnionDuplicationChecks {
 
   /** A type as written in source, keeping `JInteger` apart from `Int` (#2896). */
   static def sourceForm(tp: TypedAST.Type): String {
-    if isNullable(tp) { return sourceForm(inner(tp)) + "?" }
+    if isNullable(tp) { return sourceForm(innerOf(tp)) + "?" }
     if isClassType(tp) && !isApplied(tp) {
       val alias = boxedAlias(nameOf(tp))
       if alias != null { return alias as String }
@@ -192,7 +177,7 @@ final class OnionDuplicationChecks {
   }
 
   static def loose(tp: TypedAST.Type, host: DuplicationHost): String {
-    if isNullable(tp) { return loose(inner(tp), host) }
+    if isNullable(tp) { return loose(innerOf(tp), host) }
     if isBoxable(tp) { return nameOf(host.boxed(tp)) }
     return nameOf(tp)
   }
@@ -209,8 +194,8 @@ final class OnionDuplicationChecks {
   /** `Int?` where the slot is a boxed class: `JInteger` is that slot, `Int?` another method (#3291). */
   static def nullablePrimitiveForBoxed(own: TypedAST.Type[], base: TypedAST.Type[]): Boolean {
     for var i: Int = 0; i < own.length; i++ {
-      if isNullable(own[i]) && inner(own[i]).isBasicType() && !base[i].isBasicType() && !isTypeVariable(base[i]) &&
-          !(isNullable(base[i]) && inner(base[i]).isBasicType()) { return true }
+      if isNullable(own[i]) && innerOf(own[i]).isBasicType() && !base[i].isBasicType() && !isTypeVariable(base[i]) &&
+          !(isNullable(base[i]) && innerOf(base[i]).isBasicType()) { return true }
     }
     return false
   }
@@ -231,7 +216,7 @@ final class OnionDuplicationChecks {
       if isBoxable(args[i]) {
         forms.add(DuplicationHost::descriptor(host.boxed(args[i])))
       } else if isClassType(args[i]) {
-        val primitive: Object = host.unboxed(classType(args[i]))
+        val primitive: Object = host.unboxed(asClassType(args[i]))
         if primitive != null { forms.add(DuplicationHost::descriptor(asType(primitive))) }
       }
       perArg.add(forms)
@@ -244,8 +229,8 @@ final class OnionDuplicationChecks {
     if isBoxable(implArg) && isClassType(contractArg) { return nameOf(host.boxed(implArg)) == nameOf(contractArg) }
     if isClassType(implArg) && isBoxable(contractArg) { return nameOf(host.boxed(contractArg)) == nameOf(implArg) }
     // `Int?` is a nullable `java.lang.Integer`, the same slot as `JInteger` (#3179).
-    if isNullable(implArg) && isClassType(contractArg) && isBasic(inner(implArg)) {
-      return primitiveAwareSuperType(inner(implArg), contractArg, host)
+    if isNullable(implArg) && isClassType(contractArg) && isBasic(innerOf(implArg)) {
+      return primitiveAwareSuperType(innerOf(implArg), contractArg, host)
     }
     return false
   }

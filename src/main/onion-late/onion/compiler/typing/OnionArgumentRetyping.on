@@ -9,6 +9,7 @@ import {
   onion.compiler.Absent
   onion.compiler.LocalContext
   onion.compiler.TypedAST
+  onion.compiler.Types::*
 }
 
 /**
@@ -28,7 +29,6 @@ import {
 final class OnionArgumentRetyping {
   val host: RetypingHost
 
-  static def asType(x: Object): TypedAST.Type = x as TypedAST.Type
   static def copyOf(terms: TypedAST.Term[]): TypedAST.Term[] {
     val result = new TypedAST.Term[terms.length]
     for var i: Int = 0; i < terms.length; i++ { result[i] = terms[i] }

@@ -17,7 +17,8 @@ import {
 
 /**
  * The Onion language server (`onion-lsp`): diagnostics, completion, hover, definition,
- * signature help, outline, workspace symbols, rename, semantic tokens and formatting.
+ * signature help, outline, workspace symbols, rename, quick fixes, inlay
+ * hints, semantic tokens and formatting.
  */
 class OnionLanguageServer conforms LanguageServer, LanguageClientAware {
   var client: LanguageClient?
@@ -47,6 +48,8 @@ class OnionLanguageServer conforms LanguageServer, LanguageClientAware {
     signatureHelp.setTriggerCharacters(java.util.Arrays::asList("(", ","))
     capabilities.setSignatureHelpProvider(signatureHelp)
     capabilities.setRenameProvider(new RenameOptions(true))
+    capabilities.setCodeActionProvider(new CodeActionOptions(java.util.Arrays::asList(CodeActionKind::QuickFix)))
+    capabilities.setInlayHintProvider(true)
     // Formatting, sharing its implementation with `onion fmt`
     capabilities.setDocumentFormattingProvider(true)
     // Semantic tokens: the colouring a TextMate grammar cannot produce, since it sees only the
@@ -67,6 +70,10 @@ public:
   }
 
   static def main(args: String[]): void {
+    if args.length > 0 && args[0] == "--debug-adapter" {
+      onion.tools.dap.DapSession::start(System::in, System::out)
+      System::exit(0)
+    }
     startServer(System::in, System::out)
   }
 

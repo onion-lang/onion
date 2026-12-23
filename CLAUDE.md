@@ -120,6 +120,7 @@ Source Files (.on)
    - It reads tokens from `OnionScanner.on` (kinds and images in `TokenKinds.on`) and produces the untyped AST defined in `AST.on`. `OnionLexer.on` is the scanner as the tools use it.
 
 2. **Rewriting** (`src/main/onion-late/onion/compiler/rewrite/OnionRewriting.on`)
+   - Its doc comment says which file lowers what (`RecordRewriting.on`, `DoRewriting.on`, ...).
    - `rewrite/RewritingPhase.on` invokes the rewriter to simplify constructs and normalize the untyped AST.
 
 3. **Type Checking** (`src/main/onion-late/onion/compiler/Typing.on`)
@@ -398,7 +399,7 @@ Located in `run/` directory:
 
 ## Changing the Syntax
 
-1. Edit `src/main/onion-late/onion/compiler/parser/OnionFastParser.on`. A new token also needs a kind and an image in `src/main/onion/onion/compiler/parser/TokenKinds.on`.
+1. Edit the rule's file in `src/main/onion-late/onion/compiler/parser/`: `TypeParser.on`, `LiteralParser.on`, `ExpressionParser.on`, `StatementParser.on`, `DeclarationParser.on`, or `OnionFastParser.on` for a whole file. A new token also needs a kind and an image in `src/main/onion/onion/compiler/parser/TokenKinds.on`.
 2. Update `docs/grammar.txt`, and the two highlighters for a new keyword (`docs/contributing/syntax-highlighting.md`).
 
 ## Important Code Locations
@@ -407,7 +408,7 @@ Located in `run/` directory:
 - **Optimizations**: `src/main/onion-late/onion/compiler/optimization/`
   - `OnionTailCallOptimization.on` - tail recursion → loop
   - `OnionMutualRecursionOptimization.on` - `@TailRecursive` mutual-recursion group → state machine
-- **Parser**: `src/main/onion-late/onion/compiler/parser/OnionFastParser.on`
+- **Parser**: `src/main/onion-late/onion/compiler/parser/` (`OnionFastParser.on` says which file has which rules)
 - **Runtime library**: `src/main/onion/onion/`
 - **Batteries (optional libraries)**: `batteries/` (e.g. `batteries/llm/`)
 - **Tools (CLI)**: `src/main/onion/onion/tools/`, `src/main/onion-late/onion/tools/`

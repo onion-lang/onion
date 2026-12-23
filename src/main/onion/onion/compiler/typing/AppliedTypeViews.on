@@ -8,6 +8,7 @@ import {
   java.util.HashSet
   onion.compiler.Modifier
   onion.compiler.TypedAST
+  onion.compiler.Types::*
   java.util.Map as Subst
 }
 
@@ -23,28 +24,13 @@ import {
  *   args(add(elem: T), {T -> String})        [String]
  */
 final class AppliedTypeViews {
-  static def asType(x: Object): TypedAST.Type = x as TypedAST.Type
-  static def nameOf(x: Object): String = (x as TypedAST.Type).name()
-  static def isApplied(x: Object): Boolean = x is TypedAST.AppliedClassType
-  static def applied(x: Object): TypedAST.AppliedClassType = x as TypedAST.AppliedClassType
-  static def isTypeVariable(x: Object): Boolean = x is TypedAST.TypeVariableType
-  static def variable(x: Object): TypedAST.TypeVariableType = x as TypedAST.TypeVariableType
-  static def isClassType(x: Object): Boolean = x is TypedAST.ClassType
-  static def classType(x: Object): TypedAST.ClassType = x as TypedAST.ClassType
   static def noSubst(): Subst[String, TypedAST.Type] = TypeSubstitution::noSubst()
 
   /** The class of a class type: an applied type's own, a plain one itself. */
-  static def rawOf(x: Object): TypedAST.ClassType = if isApplied(x) { applied(x).raw() } else { classType(x) }
+  static def rawOf(x: Object): TypedAST.ClassType = if isApplied(x) { asApplied(x).raw() } else { asClassType(x) }
 
   static def sameClass(left: TypedAST.ClassType, right: TypedAST.ClassType): Boolean =
     left === right || nameOf(left) == nameOf(right)
-
-  static def parameterNames(raw: TypedAST.ClassType): String[] {
-    val parameters = raw.typeParameters()
-    val names = new String[parameters.length]
-    for var i: Int = 0; i < names.length; i++ { names[i] = parameters[i].name() }
-    return names
-  }
 
   /**
    * An Onion `enum Color` is declared with the raw `java.lang.Enum` as its superclass, but
@@ -54,10 +40,10 @@ final class AppliedTypeViews {
   static def enumSuperView(raw: TypedAST.ClassType): TypedAST.AppliedClassType? {
     val sup: Object = raw.superClass()
     if !Modifier::isEnum(raw.modifier()) || sup == null || isApplied(sup) { return null }
-    if nameOf(sup) != "java.lang.Enum" || classType(sup).typeParameters().length != 1 { return null }
+    if nameOf(sup) != "java.lang.Enum" || asClassType(sup).typeParameters().length != 1 { return null }
     val own = new TypedAST.Type[1]
     own[0] = asType(raw)
-    return AppliedTypeViews::appliedType(classType(sup), own)
+    return AppliedTypeViews::appliedType(asClassType(sup), own)
   }
 
   /** What tells one view from another: the class and the names of its type arguments. */
@@ -77,23 +63,23 @@ final class AppliedTypeViews {
                found: ArrayList[TypedAST.AppliedClassType]): void {
     if current == null { return }
     if isApplied(current) {
-      val written = applied(current).typeArguments()
+      val written = asApplied(current).typeArguments()
       val arguments = new TypedAST.Type[written.length]
       for var i: Int = 0; i < written.length; i++ {
         arguments[i] = TypeSubstitution::substituteType(written[i], subst, noSubst(), false)
       }
-      val view = AppliedTypeViews::appliedType(applied(current).raw(), arguments)
+      val view = AppliedTypeViews::appliedType(asApplied(current).raw(), arguments)
       val key = keyOf(view)
       if visited.contains(key) { return }
       visited.add(key)
       found.add(view)
-      val next = TypeSubstitution::substOf(parameterNames(view.raw()), view.typeArguments())
+      val next = TypeSubstitution::substOf(TypeSubstitution::parameterNames(view.raw()), view.typeArguments())
       traverse(view.raw().superClass(), next, visited, found)
       foreach implemented in view.raw().interfaces() { traverse(implemented, next, visited, found) }
       return
     }
     // A parent that is not generic is a view too.
-    val raw = classType(current)
+    val raw = asClassType(current)
     val key = nameOf(raw)
     if visited.contains(key) { return }
     visited.add(key)
@@ -121,19 +107,18 @@ final class AppliedTypeViews {
   /** Solves `names` by reading `formal` against `actual`; the first answer for a name stays. */
   static def unify(formal: TypedAST.Type, actual: TypedAST.Type, names: HashSet[String], solved: HashMap[String, TypedAST.Type]): void {
     if isTypeVariable(formal) {
-      val name = variable(formal).name()
+      val name = asTypeVariable(formal).name()
       if names.contains(name) && !solved.containsKey(name) { solved.put(name, actual) }
       if names.contains(name) { return }
     }
     if !isApplied(formal) || !isApplied(actual) { return }
-    val formals = applied(formal).typeArguments()
-    val actuals = applied(actual).typeArguments()
-    if !sameClass(applied(formal).raw(), applied(actual).raw()) || formals.length != actuals.length { return }
+    val formals = asApplied(formal).typeArguments()
+    val actuals = asApplied(actual).typeArguments()
+    if !sameClass(asApplied(formal).raw(), asApplied(actual).raw()) || formals.length != actuals.length { return }
     for var i: Int = 0; i < formals.length; i++ { unify(formals[i], actuals[i], names, solved) }
   }
 
 public:
-
   /**
    * The views of `target`, itself first, in the order they are met going up. A later view
    * of the same class replaces an earlier one where the caller keeps one per class.
@@ -201,7 +186,7 @@ public:
       if hasConcrete(views[i], names[0]) { return target }
     }
     val only = declaring[0]
-    return if only.typeArguments().length == 0 { only.raw() } else { classType(only) }
+    return if only.typeArguments().length == 0 { only.raw() } else { asClassType(only) }
   }
 
   /** A method's argument types under the two substitutions. */
@@ -224,7 +209,7 @@ public:
     val result = args(method, classSubst, methodSubst)
     for var i: Int = 0; i < declared.length; i++ {
       if isTypeVariable(declared[i]) {
-        val tv = variable(declared[i])
+        val tv = asTypeVariable(declared[i])
         if tv.nullability().toString() == "Nullable" && !methodSubst.containsKey(tv.name()) && !classSubst.containsKey(tv.name()) {
           result[i] = TypedAST.NullableType::of(result[i])
         }
@@ -239,10 +224,10 @@ public:
    */
   static def specializeFromScrutinee(matched: TypedAST.Type, scrutinee: TypedAST.Type): TypedAST.Type {
     if !isClassType(matched) || isApplied(matched) || !isApplied(scrutinee) { return matched }
-    val raw = classType(matched)
-    val parameters = parameterNames(raw)
+    val raw = asClassType(matched)
+    val parameters = TypeSubstitution::parameterNames(raw)
     if parameters.length == 0 { return matched }
-    val given = applied(scrutinee)
+    val given = asApplied(scrutinee)
     // The matched class is the scrutinee's own: its type arguments line up one to one.
     if sameClass(raw, given.raw()) { return asType(AppliedTypeViews::appliedType(raw, given.typeArguments())) }
 

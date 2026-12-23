@@ -1,0 +1,365 @@
+module onion.compiler.rewrite
+
+import {
+  java.util.ArrayList
+  java.util.HashSet
+  onion.compiler.AST
+  onion.compiler.CompilerConfig
+  onion.compiler.Location
+}
+
+/** `do[M] { ... }` as nested `bind` calls. */
+abstract class DoRewriting(config: CompilerConfig) extends RecordRewriting(config) {
+protected:
+  // The unit being rewritten: its module, the type names its module declares in any
+  // source file, and its written imports (simple name, qualified name).
+  var currentModuleName: String = ""
+  var currentModuleTypeNames: Set[String] = new HashSet[String]()
+  var currentImports: List[AST.Pair[String, String]] = new ArrayList[AST.Pair[String, String]]()
+
+  /**
+   * Desugars do notation into explicit monadic operations:
+   *
+   *   do[M] { x <- e1; rest }  becomes  e1.bind((x) -> { do[M] { rest } })
+   *   do[M] { x <- e1; yield e }  becomes  e1.map((x) -> e)
+   *   do[M] { yield e }  and  do[M] { e }  become  M::successful(e)
+   *
+   * `elementHint` is the element type `E` the surrounding code declares for the block's
+   * result `M[E]`, or null.
+   */
+  def desugarDoExpression(doExpr: AST.DoExpression, elementHint: AST.TypeNode?): AST.Expression {
+    val statements = doExpr.statementsList()
+    if statements.isEmpty() { throw failure1(RewriteSupport::plainError(doExpr.location(), "Do expression cannot be empty")) }
+    // `yield` gives the do-block's final value and must be the last statement. A `yield`
+    // in any earlier position is malformed and would otherwise desugar into invalid
+    // bytecode, so reject it up front.
+    for var i: Int = 0; i < statements.size() - 1; i += 1 {
+      val s = statements.get(i)
+      if s is AST.YieldStatement {
+        throw failure1(RewriteSupport::plainError((s as AST.YieldStatement).location(), "yield must be the final statement of a do block"))
+      }
+    }
+    val pinned = pinThrowOnlyGenerativeBinds(pinEmptyBindElementTypes(statements, elementHint), elementHint)
+    return desugarDoStatements(doExpr.location(), doExpr.monadType(), pinned, 0, true)
+  }
+
+  /**
+   * When the declared result type of `val r: M[E] = do[M] { ... }` gives the element type
+   * `E`, a bind whose RHS is a generative call with a single throw-only lambda argument
+   * (e.g. `Future::async(() -> { throw ... })`) is pinned with it. Without that, the
+   * throw-only lambda body infers to bottom, widened to Object, and the bound variable is
+   * unusable (#284). Only untyped generative calls whose sole argument is a throw-only
+   * lambda are pinned, so this never changes an already-typeable program.
+   */
+  static def pinThrowOnlyGenerativeBinds(statements: List[Object], elementHint: AST.TypeNode?): List[Object] {
+    if elementHint == null { return statements }
+    val result = new ArrayList[Object]()
+    foreach s in statements {
+      if s is AST.DoBinding && isThrowOnlyGenerativeCall((s as AST.DoBinding).expr()) {
+        val b = s as AST.DoBinding
+        result.add(new AST.DoBinding(b.location(), b.name(), withTypeArgument(b.expr(), elementHint)))
+      } else {
+        result.add(s)
+      }
+    }
+    return result
+  }
+
+  static def simpleNameOf(desc: AST.TypeDescriptor): String? {
+    val name = refName(desc)
+    return if name == null { null } else { name.substring(name.lastIndexOf('.') + 1) }
+  }
+
+  /**
+   * The element type `E` of a declared monad result type `M[E]`, when `typeRef` is exactly
+   * `monadType[E]` (a single-argument application of the same monad constructor as the
+   * `do[M]` block). Null for a bare `M`, a differently named constructor, a
+   * multi-argument application, or an absent annotation.
+   */
+  static def elementTypeHintFor(monadType: AST.TypeNode?, typeRef: AST.TypeNode?): AST.TypeNode? {
+    if typeRef == null || monadType == null { return null }
+    val desc = typeRef.desc()
+    if !(desc is AST.ParameterizedType) { return null }
+    val p = desc as AST.ParameterizedType
+    val params = p.paramsList()
+    if params.size() != 1 { return null }
+    val declared = simpleNameOf(p.component())
+    val monad = simpleNameOf(monadType.desc())
+    if declared == null || monad == null || declared != monad { return null }
+    return new AST.TypeNode(typeRef.location(), params.get(0), false)
+  }
+
+  /** Whether `args` is one throw-only lambda and `typeArgs` is empty. */
+  static def throwOnlyArguments(args: List[AST.Expression], typeArgs: List[AST.TypeNode]): Boolean {
+    if !typeArgs.isEmpty() { return false }
+    val items = args
+    return items.size() == 1 && items.get(0) is AST.ClosureExpression && isThrowOnlyClosure(items.get(0) as AST.ClosureExpression)
+  }
+
+  /**
+   * True for a generative call (`C::name(lambda)` or `name(lambda)`) with no explicit type
+   * arguments whose sole argument is a throw-only lambda.
+   */
+  static def isThrowOnlyGenerativeCall(expr: AST.Expression): Boolean {
+    if expr is AST.StaticMethodCall {
+      val c = expr as AST.StaticMethodCall
+      return throwOnlyArguments(c.argsList(), c.typeArgsList())
+    }
+    if expr is AST.UnqualifiedMethodCall {
+      val c = expr as AST.UnqualifiedMethodCall
+      return throwOnlyArguments(c.argsList(), c.typeArgsList())
+    }
+    return false
+  }
+
+  /** A lambda whose body is a throw-only block (its final element is a `throw`). */
+  static def isThrowOnlyClosure(c: AST.ClosureExpression): Boolean {
+    val elements = c.body().elementsList()
+    return !elements.isEmpty() && elements.get(elements.size() - 1) is AST.ThrowExpression
+  }
+
+  /**
+   * A generative empty bind such as `x <- Option::none()` carries no argument to infer its
+   * element type from, so on its own it defaults to `Option[Object]` and any later
+   * arithmetic on `x` fails with E0001 (#279). Within a `do[M]` block the sibling binds
+   * tell the intended element type: a nullary, type-argument-less generative call as a
+   * bind RHS is pinned from a sibling non-empty bind, or else from `elementHint`. With
+   * neither, the statements are returned unchanged.
+   *
+   * The bound variable of an empty bind is dead (the monad short-circuits at the empty
+   * value), so pinning its static type only lets the block type-check.
+   */
+  static def pinEmptyBindElementTypes(statements: List[Object], elementHint: AST.TypeNode?): List[Object] {
+    var derived: AST.TypeNode? = null
+    foreach s in statements {
+      if derived == null && s is AST.DoBinding { derived = elementTypeOfNonEmptyBind((s as AST.DoBinding).expr()) }
+    }
+    if derived == null { derived = elementHint }
+    if derived == null { return statements }
+    val typeNode = derived as AST.TypeNode
+    val result = new ArrayList[Object]()
+    foreach s in statements {
+      if s is AST.DoBinding && isEmptyGenerativeCall((s as AST.DoBinding).expr()) {
+        val b = s as AST.DoBinding
+        result.add(new AST.DoBinding(b.location(), b.name(), withTypeArgument(b.expr(), typeNode)))
+      } else {
+        result.add(s)
+      }
+    }
+    return result
+  }
+
+  /** The generative-empty factory method names that take no value argument. */
+  static def isEmptyGenerativeName(name: String): Boolean = name == "none" || name == "empty" || name == "nothing"
+
+  /** True for a nullary, type-argument-less generative empty call like `M::none()`. */
+  static def isEmptyGenerativeCall(expr: AST.Expression): Boolean {
+    if expr is AST.StaticMethodCall {
+      val c = expr as AST.StaticMethodCall
+      return isEmptyGenerativeName(c.name()) && c.argsList().isEmpty() && c.typeArgsList().isEmpty()
+    }
+    if expr is AST.UnqualifiedMethodCall {
+      val c = expr as AST.UnqualifiedMethodCall
+      return isEmptyGenerativeName(c.name()) && c.argsList().isEmpty() && c.typeArgsList().isEmpty()
+    }
+    return false
+  }
+
+  static def types1(typeNode: AST.TypeNode): List[AST.TypeNode] {
+    val items = new ArrayList[AST.TypeNode]()
+    items.add(typeNode)
+    return items
+  }
+
+  /** Attaches `typeNode` as the sole explicit type argument of a generative call. */
+  static def withTypeArgument(expr: AST.Expression, typeNode: AST.TypeNode): AST.Expression {
+    if expr is AST.StaticMethodCall {
+      val c = expr as AST.StaticMethodCall
+      return new AST.StaticMethodCall(c.location(), c.typeRef(), c.name(), c.argsList(), types1(typeNode))
+    }
+    if expr is AST.UnqualifiedMethodCall {
+      val c = expr as AST.UnqualifiedMethodCall
+      return new AST.UnqualifiedMethodCall(c.location(), c.name(), c.argsList(), types1(typeNode))
+    }
+    return expr
+  }
+
+  static def elementTypeOfCall(name: String, args: List[AST.Expression], typeArgs: List[AST.TypeNode]): AST.TypeNode? {
+    if !(name == "some" || name == "successful" || name == "of" || name == "pure") { return null }
+    if !typeArgs.isEmpty() { return typeArgs.get(0) }
+    if args.isEmpty() { return null }
+    return literalTypeNode(args.get(0))
+  }
+
+  /**
+   * The element type of a non-empty generative bind (`M::some(e)` / `M::successful(e)` /
+   * `M::of(e)`), preferring an explicit type argument and otherwise the structural type of
+   * a literal argument. Null when it cannot be told without full type inference.
+   */
+  static def elementTypeOfNonEmptyBind(expr: AST.Expression): AST.TypeNode? {
+    if expr is AST.StaticMethodCall {
+      val c = expr as AST.StaticMethodCall
+      return elementTypeOfCall(c.name(), c.argsList(), c.typeArgsList())
+    }
+    if expr is AST.UnqualifiedMethodCall {
+      val c = expr as AST.UnqualifiedMethodCall
+      return elementTypeOfCall(c.name(), c.argsList(), c.typeArgsList())
+    }
+    return null
+  }
+
+  /** The structural type of a literal expression, when it has one. */
+  static def literalTypeNode(expr: AST.Expression): AST.TypeNode? {
+    var kind: AST.PrimitiveTypeKind? = null
+    if expr is AST.IntegerLiteral {
+      kind = AST::K_INT()
+    } else if expr is AST.LongLiteral {
+      kind = AST::K_LONG()
+    } else if expr is AST.DoubleLiteral {
+      kind = AST::K_DOUBLE()
+    } else if expr is AST.FloatLiteral {
+      kind = AST::K_FLOAT()
+    } else if expr is AST.ShortLiteral {
+      kind = AST::K_SHORT()
+    } else if expr is AST.ByteLiteral {
+      kind = AST::K_BYTE()
+    } else if expr is AST.CharacterLiteral {
+      kind = AST::K_CHAR()
+    } else if expr is AST.BooleanLiteral {
+      kind = AST::K_BOOLEAN()
+    } else if expr is AST.StringLiteral {
+      return simpleType(expr.location(), "String")
+    }
+    if kind == null { return null }
+    return new AST.TypeNode(expr.location(), new AST.PrimitiveType(kind as AST.PrimitiveTypeKind), false)
+  }
+
+  /**
+   * True when the written type `desc` names `onion.Result`, decided as the typer's
+   * TypeNameResolver would: a type parameter, a class of the unit's own module (from source or
+   * from the classpath) and an explicit import all outrank the default `onion.*` import.
+   */
+  def namesOnionResult(desc: AST.TypeDescriptor): Boolean {
+    if !(desc is AST.ReferenceType) { return false }
+    val r = desc as AST.ReferenceType
+    if r.name() == "onion.Result" { return true }
+    if r.name() != "Result" || r.qualified() { return false }
+    if typeParamsInScope.contains("Result") || currentModuleTypeNames.contains("Result") { return false }
+    foreach m in currentImports {
+      if m.first() == "Result" && m.second() != "onion.Result" { return false }
+    }
+    return !RewriteSupport::onClasspath(config, if currentModuleName.isEmpty() { "Result" } else { currentModuleName + ".Result" })
+  }
+
+  /**
+   * True for `Result::successful(e)` or `Result::ok(e)` (no type arguments) bound inside
+   * `do[Result]`, where both `Result`s name `onion.Result`.
+   */
+  def isResultUnitBind(expr: AST.Expression, monadType: AST.TypeNode): Boolean {
+    if !(expr is AST.StaticMethodCall) { return false }
+    val c = expr as AST.StaticMethodCall
+    return (c.name() == "successful" || c.name() == "ok") && c.argsList().size() == 1 && c.typeArgsList().isEmpty() &&
+      namesOnionResult(c.typeRef().desc()) && namesOnionResult(monadType.desc())
+  }
+
+  /** `val x = e` for the unit bind `x <- Result::ok(e)`. */
+  def unitBindDeclaration(binding: AST.DoBinding): AST.BlockElement {
+    val unit = binding.expr() as AST.StaticMethodCall
+    return new AST.LocalVariableDeclaration(binding.location(), AST::M_FINAL() | AST::M_DO_BINDING(), binding.name(), null,
+      rewriteExpression(unit.argsList().get(0)))
+  }
+
+  /**
+   * When `statements`, from index `from`, is zero or more Result unit binds followed by
+   * the final `yield`: the number of those binds. Otherwise -1.
+   */
+  def unitBindsThenYield(statements: List[Object], from: Int, monadType: AST.TypeNode): Int {
+    var i = from
+    var going = true
+    while going && i < statements.size() {
+      val s = statements.get(i)
+      if s is AST.DoBinding && isResultUnitBind((s as AST.DoBinding).expr(), monadType) {
+        i += 1
+      } else {
+        going = false
+      }
+    }
+    return if i == statements.size() - 1 && statements.get(i) is AST.YieldStatement { i - from } else { -1 }
+  }
+
+  static def doClosure(loc: Location, parameter: String, body: AST.BlockExpression): AST.ClosureExpression =
+    new AST.ClosureExpression(loc, new AST.TypeNode(loc, new AST.ReferenceType("onion.Function1", true), true), "call",
+      args1(new AST.Argument(loc, parameter, null, null, false)), null, body)
+
+  /** Desugars the statements of a do block from index `from`. `leading` is true at the block's start. */
+  def desugarDoStatements(loc: Location, monadType: AST.TypeNode, statements: List[Object], from: Int, leading: Boolean): AST.Expression {
+    val remaining = statements.size() - from
+    val head: Object? = if remaining > 0 { statements.get(from) } else { null }
+    if remaining == 1 && head is AST.YieldStatement {
+      // Final expression: `yield e` becomes `M::successful(e)`, anchored at the yield's
+      // own location, so a type mismatch in `e` is reported where `yield` is.
+      val y = head as AST.YieldStatement
+      return staticCall(y.location(), monadType, "successful", exprs1(rewriteExpression(y.expr())))
+    }
+    if remaining == 1 && head is AST.Expression {
+      // Final expression without yield: `e` becomes `M::successful(e)`
+      return staticCall(loc, monadType, "successful", exprs1(rewriteExpression(head as AST.Expression)))
+    }
+    if head is AST.DoBinding {
+      val binding = head as AST.DoBinding
+      // `x <- Result::successful(e); rest` (or `Result::ok(e)`) becomes `val x = e; rest`
+      // (left identity). `Result::successful(e)` alone cannot pin its error type, so left
+      // as a bind it types as `Result[T, Object]` (#2537). Not when nothing is bound
+      // before them and only unit binds lie between the block's start and `yield`: that
+      // block stays `Result::ok(e).map((y) -> v)`, which types a wrong `yield` with one
+      // correct error.
+      if remaining > 1 && isResultUnitBind(binding.expr(), monadType) &&
+          !(leading && unitBindsThenYield(statements, from, monadType) >= 0) {
+        val elements = new ArrayList[AST.BlockElement]()
+        elements.add(unitBindDeclaration(binding))
+        elements.add(desugarDoStatements(binding.location(), monadType, statements, from + 1, false))
+        return block(binding.location(), elements)
+      }
+      // A binding followed directly by the final yield: `x <- e1; yield e2` becomes
+      // `e1.map((x) -> e2)`. Using map instead of bind and M::successful means a monad
+      // only needs map/bind instance (or extension) methods, which is what lets do[List]
+      // work over plain java.util.List. Result unit binds between them are left out, as
+      // above: `e1.map((x) -> { val y = e; e2 })` (#2537).
+      val unitBinds = unitBindsThenYield(statements, from + 1, monadType)
+      if unitBinds >= 0 {
+        val y = statements.get(statements.size() - 1) as AST.YieldStatement
+        val bindExpr = rewriteExpression(binding.expr())
+        val decls = new ArrayList[AST.BlockElement]()
+        for var i: Int = 0; i < unitBinds; i += 1 { decls.add(unitBindDeclaration(statements.get(from + 1 + i) as AST.DoBinding)) }
+        val rewrittenRet = rewriteExpression(y.expr())
+        // The closure body is anchored at the yield's own location, so a type mismatch in
+        // it is reported there. Each `val` gets its own nested block, as a bind's lambda
+        // parameter gets its own scope, so a later bind may reuse an earlier one's name.
+        var closureBody = block1(y.location(), rewrittenRet)
+        for var i: Int = decls.size() - 1; i >= 0; i -= 1 {
+          val elements = new ArrayList[AST.BlockElement]()
+          elements.add(decls.get(i))
+          elements.add(closureBody)
+          closureBody = block(y.location(), elements)
+        }
+        val closure = doClosure(binding.location(), binding.name(), closureBody).asDoStep().inDoMonad(monadType)
+        return call(binding.location(), bindExpr, "map", exprs1(closure))
+      }
+      // A binding: `x <- e1; rest` becomes `e1.bind((x) -> { rest })`
+      val bindExpr = rewriteExpression(binding.expr())
+      val restExpr = desugarDoStatements(binding.location(), monadType, statements, from + 1, false)
+      val closure = doClosure(binding.location(), binding.name(), block1(binding.location(), restExpr)).asDoBind().asDoStep().inDoMonad(monadType)
+      return call(binding.location(), bindExpr, "bind", exprs1(closure))
+    }
+    if head is AST.Expression {
+      // An intermediate expression (a side effect): `e; rest` becomes `e.bind((_) -> { rest })`
+      val e = head as AST.Expression
+      val rewritten = rewriteExpression(e)
+      val exprLoc = e.location()
+      val restExpr = desugarDoStatements(exprLoc, monadType, statements, from + 1, false)
+      val closure = doClosure(exprLoc, AST::DoStatementParameter(), block1(exprLoc, restExpr)).inDoMonad(monadType)
+      return call(exprLoc, rewritten, "bind", exprs1(closure))
+    }
+    throw failure1(RewriteSupport::plainError(loc, "Invalid do notation statement"))
+  }
+}

@@ -365,7 +365,7 @@ private:
   /** The one entry point `run` and `package` start; null, with the reason printed, when there is not exactly one. */
   def soleEntryPoint(built: ProjectBuild, err: PrintStream): EntryPoint? {
     val entryPoints = new ArrayList[EntryPoint](built.state().entryPoints())
-    Collections::sort(entryPoints, (a: EntryPoint, b: EntryPoint) -> compareEntries(a, b))
+    Collections::sort(entryPoints, (a: EntryPoint, b: EntryPoint) -> EntryPoint::compare(a, b))
     if entryPoints.isEmpty() {
       err.println("error: Project has no entrypoint; add executable top-level code " +
         "to src/main.on, define a top-level main function, or declare a top-level tool")
@@ -409,16 +409,6 @@ private:
     val exit = onion.tools.doc.OnionDoc::run(args)
     if exit == 0 { out.println("Documented " + sources.size() + " source(s) into " + outDir) }
     return exit
-  }
-
-  static def compareEntries(a: EntryPoint, b: EntryPoint): Int {
-    val bySource = a.source().compareTo(b.source())
-    if bySource != 0 { return bySource }
-    val byLine = Integer::compare(a.line(), b.line())
-    if byLine != 0 { return byLine }
-    val byColumn = Integer::compare(a.column(), b.column())
-    if byColumn != 0 { return byColumn }
-    return a.className().compareTo(b.className())
   }
 
   static def reportError(err: PrintStream, failure: ProjectFailure): Int {

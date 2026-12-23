@@ -5,6 +5,7 @@ import {
   onion.compiler.Absent
   onion.compiler.SemanticError
   onion.compiler.TypedAST
+  onion.compiler.Types::*
   java.util.ArrayList
   java.util.HashMap
   java.util.HashSet
@@ -32,8 +33,6 @@ import {
 final class OnionTypeNodes conforms TypeNodeResolution {
   static val FunctionSpelling: Pattern = Pattern::compile("Function(10|[0-9])")
 
-  static def asType(x: Object): TypedAST.Type = x as TypedAST.Type
-  static def asClass(x: Object): TypedAST.ClassType = x as TypedAST.ClassType
   static def items(xs: java.util.List[Object]): Object[] = xs.toArray()
   /** The `n` of `FunctionN[...]` written with its `n + 1` type arguments; -1 for anything else. */
   static def functionArity(d: AST.TypeDescriptor): Int {
@@ -113,7 +112,7 @@ final class OnionTypeNodes conforms TypeNodeResolution {
 
   /** The bound's class, a nullable argument's through its box (#2539 review); null for any other type. */
   def classOf(t: TypedAST.Type): TypedAST.ClassType? {
-    if (t as Object) is TypedAST.ClassType { return asClass(t) }
+    if (t as Object) is TypedAST.ClassType { return asClassType(t) }
     if t is TypedAST.NullableType { return classOf(host.boxedTypeArgument((t as TypedAST.NullableType).innerType())) }
     return null
   }
@@ -130,7 +129,7 @@ final class OnionTypeNodes conforms TypeNodeResolution {
       val ref = desc as AST.ReferenceType
       val mapped: Object? = mapper.map(ref)
       if mapped is TypedAST.ClassType && !(mapped is TypedAST.TypeVariableType) && !(mapped is TypedAST.AppliedClassType) &&
-         asClass(mapped).typeParameters().length > 0 {
+         asClassType(mapped).typeParameters().length > 0 {
         host.report(SemanticError::RAW_TYPE_NOT_ALLOWED, node, items([ref.name()]))
       }
     } else if desc is AST.ParameterizedType {
@@ -157,7 +156,7 @@ final class OnionTypeNodes conforms TypeNodeResolution {
     if !(desc is AST.ParameterizedType || desc is AST.FunctionType) { return }
     if !((mapped as Object) is TypedAST.AppliedClassType) { return }
     val applied = (mapped as Object) as TypedAST.AppliedClassType
-    val raw = asClass(applied.raw())
+    val raw = asClassType(applied.raw())
     val rawParams = raw.typeParameters()
     if rawParams.length == 0 {
       host.report(SemanticError::TYPE_NOT_GENERIC, typeNode, items([asType(raw).name()]))
@@ -171,7 +170,7 @@ final class OnionTypeNodes conforms TypeNodeResolution {
     // own supertypes are resolved: the check then waits, and reads the parameters when it runs,
     // since a type declared later still has its placeholder bounds now (#2967).
     if host.boundChecksDeferred() {
-      host.deferBoundCheck(() -> { checkTypeArgumentBounds(typeNode, applied, asClass(applied.raw()).typeParameters()) })
+      host.deferBoundCheck(() -> { checkTypeArgumentBounds(typeNode, applied, asClassType(applied.raw()).typeParameters()) })
     } else {
       checkTypeArgumentBounds(typeNode, applied, rawParams)
     }
@@ -289,12 +288,12 @@ final class OnionTypeNodes conforms TypeNodeResolution {
           nullability = "NonNull"
           if mapped == null {
           } else if (mapped as Object) is TypedAST.ClassType {
-            upper = asClass(mapped)
+            upper = asClassType(mapped)
           } else if mapped is TypedAST.NullableType {
             val inner = (mapped as TypedAST.NullableType).innerType()
             nullability = "Nullable"
             if (inner as Object) is TypedAST.ClassType {
-              upper = asClass(inner)
+              upper = asClassType(inner)
             } else {
               host.report(SemanticError::INCOMPATIBLE_TYPE, boundNode, items([root, inner]))
             }
@@ -307,7 +306,7 @@ final class OnionTypeNodes conforms TypeNodeResolution {
         val constraints = new ArrayList[TypedAST.ClassType]()
         foreach c in tp.constraintsList() {
           val m: TypedAST.Type? = mapFrom(c, host.mapper(), false)
-          if m != null && (m as Object) is TypedAST.ClassType { constraints.add(asClass(m)) }
+          if m != null && (m as Object) is TypedAST.ClassType { constraints.add(asClassType(m)) }
         }
         val resolved = new TypeParam(tp.name(), variableType, upper, constraints)
         val one = new ArrayList[TypeParam]()
@@ -378,7 +377,7 @@ public:
       }
       if hasUnresolvedBareArg {
         val base: Object? = mapper.map(p.component())
-        looksLikeFreshTypeParam = base is TypedAST.ClassType && asClass(base).typeParameters().length > 0
+        looksLikeFreshTypeParam = base is TypedAST.ClassType && asClassType(base).typeParameters().length > 0
       }
     }
     if !looksLikeFreshTypeParam { return mapFrom(typeNode, mapper, false) }
@@ -438,7 +437,7 @@ public:
   }
 
   def checkInferredTypeArgumentBounds(typeNode: AST.TypeNode, applied: TypedAST.AppliedClassType): void {
-    checkTypeArgumentBounds(typeNode, applied, asClass(applied.raw()).typeParameters())
+    checkTypeArgumentBounds(typeNode, applied, asClassType(applied.raw()).typeParameters())
   }
 }
 

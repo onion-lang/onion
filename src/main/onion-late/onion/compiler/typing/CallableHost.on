@@ -5,37 +5,26 @@ import {
   onion.compiler.Items
   onion.compiler.LocalContext
   onion.compiler.Modifier
-  onion.compiler.SemanticError
   onion.compiler.TypedAST
   onion.compiler.typing.session.BodyTypingContext
 }
 
-final class CallableHost(val bodyContext: BodyTypingContext, val calls: CallTyping) {
+final class CallableHost(bodyContext: BodyTypingContext, val calls: CallTyping) extends UnitHost(bodyContext) {
 public:
   def error(): Object =
     Items::of(null)
   def notFound(): Object =
     null
-  def report(error: SemanticError, node: AST.Node, items: Object[]): void =
-    bodyContext.report(error, node, items)
   def hasTypeArgs(node: AST.UnqualifiedMethodCall): Boolean =
     !node.typeArgsList().isEmpty()
   def callNode(node: AST.UnqualifiedMethodCall): AST.MethodCall =
     new AST.MethodCall(node.location(), new AST.Id(node.location(), node.name()), "call", node.argsList(), java.util.Collections::emptyList[AST.TypeNode]())
   def typeCallOn(node: AST.MethodCall, target: TypedAST.Term, targetType: TypedAST.ObjectType, params: TypedAST.Term[], context: LocalContext, expected: TypedAST.Type): TypedAST.Term =
     calls.typeMethodCallOnObject(node, target, targetType, params, context, expected)
-  def definition(): TypedAST.ClassType =
-    bodyContext.definition()
-  def isTopLevelClass(owner: TypedAST.ClassType): Boolean =
-    bodyContext.topLevelClass() === owner
   def isStatic(member: TypedAST.MemberRef): Boolean =
     Modifier::isStatic(member.modifier())
   def staticFieldRef(node: AST.Node, owner: TypedAST.ClassType, field: TypedAST.FieldRef): TypedAST.Term =
     new TypedAST.RefStaticField(node.location(), owner, field)
   def instanceFieldRef(owner: TypedAST.ClassType, field: TypedAST.FieldRef, context: LocalContext): TypedAST.Term =
     new TypedAST.RefField(if context.isClosure() { new TypedAST.OuterThis(owner) } else { new TypedAST.This(owner) }, field)
-  def fieldNarrowing(context: LocalContext, name: String): TypedAST.Type? =
-    context.getFieldNarrowing(name)
-  def flowNarrowing(context: LocalContext, name: String): TypedAST.Type? =
-    context.getFlowNarrowing(name)
 }

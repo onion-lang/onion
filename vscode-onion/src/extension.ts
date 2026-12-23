@@ -1,5 +1,3 @@
-import * as fs from 'fs';
-import * as path from 'path';
 import * as vscode from 'vscode';
 import {
     LanguageClient,
@@ -7,6 +5,8 @@ import {
     ServerOptions,
     TransportKind
 } from 'vscode-languageclient/node';
+import { registerDebugging } from './debug';
+import { commandLine, findTool } from './tools';
 
 let client: LanguageClient | undefined;
 let runOutputChannel: vscode.OutputChannel | undefined;
@@ -30,7 +30,7 @@ export function activate(context: vscode.ExtensionContext) {
             vscode.window.showInformationMessage('Onion Language Server restarted');
         } else {
             vscode.window.showWarningMessage(
-                'Onion Language Server not found. Set onion.serverPath or ONION_HOME to enable it. Syntax highlighting still works without it.'
+                'Onion Language Server not found. Install Onion, or set onion.serverPath or ONION_HOME. Syntax highlighting still works without it.'
             );
         }
     });
@@ -52,10 +52,10 @@ export function activate(context: vscode.ExtensionContext) {
         }
 
         const scriptPath = document.fileName;
-        const onionPath = resolveOnionPath();
+        const onionPath = findTool('onion');
         if (!onionPath) {
             vscode.window.showWarningMessage(
-                'Onion runner (onion) not found. Set ONION_HOME or ensure onion is on your PATH.'
+                'Onion runner (onion) not found. Install Onion, or set ONION_HOME.'
             );
             return;
         }
@@ -72,7 +72,10 @@ export function activate(context: vscode.ExtensionContext) {
             vscode.TaskScope.Workspace,
             'Run Onion Script',
             'onion',
-            new vscode.ShellExecution(`"${onionPath}" "${scriptPath}"`)
+            new vscode.ShellExecution(
+                { value: onionPath, quoting: vscode.ShellQuoting.Strong },
+                [{ value: scriptPath, quoting: vscode.ShellQuoting.Strong }]
+            )
         );
         task.presentationOptions = {
             reveal: vscode.TaskRevealKind.Always,
@@ -99,48 +102,12 @@ export function activate(context: vscode.ExtensionContext) {
     });
 
     context.subscriptions.push(restartCommand, runScriptCommand);
-}
-
-/** Resolve the onion-lsp executable, or undefined if none is configured/present. */
-function resolveServerPath(): string | undefined {
-    const configured = vscode.workspace.getConfiguration('onion').get<string>('serverPath');
-    if (configured && configured.trim() !== '') {
-        return fs.existsSync(configured) ? configured : undefined;
-    }
-
-    const candidates: string[] = [];
-    const onionHome = process.env['ONION_HOME'];
-    if (onionHome) {
-        candidates.push(path.join(onionHome, 'bin', 'onion-lsp'));
-    }
-    candidates.push(
-        '/usr/local/bin/onion-lsp',
-        '/usr/bin/onion-lsp',
-        path.join(process.env['HOME'] || '', '.local', 'bin', 'onion-lsp')
-    );
-
-    return candidates.find(p => fs.existsSync(p));
-}
-
-/** Resolve the onion script runner, or undefined if none is present. */
-function resolveOnionPath(): string | undefined {
-    const candidates: string[] = [];
-    const onionHome = process.env['ONION_HOME'];
-    if (onionHome) {
-        candidates.push(path.join(onionHome, 'bin', 'onion'));
-    }
-    candidates.push(
-        '/usr/local/bin/onion',
-        '/usr/bin/onion',
-        path.join(process.env['HOME'] || '', '.local', 'bin', 'onion')
-    );
-
-    return candidates.find(p => fs.existsSync(p));
+    registerDebugging(context);
 }
 
 /** Start the language client if a server executable exists. Returns true if started. */
 function startLanguageClient(): boolean {
-    const serverPath = resolveServerPath();
+    const serverPath = findTool('onion-lsp');
     if (!serverPath) {
         // No server available -- highlighting-only mode. Stay quiet.
         console.log('Onion: no onion-lsp executable found; running in syntax-highlighting-only mode.');
@@ -148,8 +115,8 @@ function startLanguageClient(): boolean {
     }
 
     const serverOptions: ServerOptions = {
-        run: { command: serverPath, transport: TransportKind.stdio },
-        debug: { command: serverPath, transport: TransportKind.stdio }
+        run: { ...commandLine(serverPath, []), transport: TransportKind.stdio },
+        debug: { ...commandLine(serverPath, []), transport: TransportKind.stdio }
     };
 
     const clientOptions: LanguageClientOptions = {

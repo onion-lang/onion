@@ -14,6 +14,7 @@ import {
   onion.compiler.SemanticErrorReporter
   onion.compiler.OnionTermScans
   onion.compiler.TypedAST
+  onion.compiler.Types
   onion.compiler.Typing
   onion.compiler.WarningCategory
   onion.compiler.contracts.ContractText
@@ -36,10 +37,10 @@ record PreparedDefaults(arguments: TypedAST.MethodArgument[], used: java.util.Se
 final class MethodBodyHost(
   val typing: Typing,
   val unitContext: TypingUnitContext,
-  val bodyContext: BodyTypingContext,
+  bodyContext: BodyTypingContext,
   val pass: TypingBodyPass,
   val construction: OnionConstructionTyping
-) {
+) extends UnitHost(bodyContext) {
   val defaults: HashMap[TypedAST.MethodDefinition, PreparedDefaults] = new HashMap[TypedAST.MethodDefinition, PreparedDefaults]()
   val constructors: HashMap[TypedAST.ConstructorDefinition, PreparedDefaults] = new HashMap[TypedAST.ConstructorDefinition, PreparedDefaults]()
   val scans: OnionAstScans = new OnionAstScans()
@@ -138,10 +139,8 @@ public:
     termExists(term, false, (value: Object) -> value is TypedAST.This)
   def findConstructor(targetClass: TypedAST.ClassType, params: TypedAST.Term[]): TypedAST.ConstructorRef[] =
     targetClass.findConstructor(params)
-  def isMemberAccessible(member: TypedAST.MemberRef): Boolean =
-    MemberAccess::isMemberAccessible(member, bodyContext.definition())
   def substitutedFormals(typeRef: TypedAST.ClassType, c: TypedAST.ConstructorRef): TypedAST.Type[] {
-    val subst = TypeSubstitution::classSubstitution(CallParts::asType(typeRef))
+    val subst = TypeSubstitution::classSubstitution(Types::asType(typeRef))
     val args = c.getArgs()
     val result = new TypedAST.Type[args.length]
     for var i: Int = 0; i < args.length; i++ {
@@ -149,46 +148,14 @@ public:
     }
     return result
   }
-  def fillsDefaults(c: TypedAST.ConstructorRef, count: Int): Boolean {
-    if !(c is TypedAST.ConstructorDefinition) { return false }
-    val ctor = c as TypedAST.ConstructorDefinition
-    val args = ctor.argumentsWithDefaults()
-    return args != null && count < args.length && count >= ctor.minArguments()
-  }
-  def isConstructorDefinition(c: TypedAST.ConstructorRef): Boolean =
-    (c is TypedAST.ConstructorDefinition)
-  def ownViewRejects(expected: TypedAST.Type, actual: TypedAST.Type): Boolean =
-    TypeRelations::ownViewRejects(bodyContext.table(), expected, actual)
-  def isConstructorArgAssignable(target: TypedAST.Type, source: TypedAST.Type): Boolean =
-    TypeRelations::isConstructorArgAssignable(target, source, bodyContext.table())
-  def isAssignableWithBoxing(target: TypedAST.Type, source: TypedAST.Type): Boolean =
-    TypeRelations::isAssignableWithBoxing(target, source, bodyContext.table(), true)
-  def typeVariableSlotFits(slot: TypedAST.Type, arg: TypedAST.Term): Boolean =
-    AssignabilitySupport::typeVariableSlotFits(slot, arg, bodyContext.table())
   def typedQuietly(node: AST.Expression, context: LocalContext, expected: TypedAST.Type): TypedAST.Term =
     typing.withSuppressedReporting(() -> pass.typed(node, context, expected)) as TypedAST.Term
-  def adaptArguments(terms: TypedAST.Term[], formals: TypedAST.Type[]): TypedAST.Term[] =
-    OnionBoxingRules::adaptArguments(bodyContext.table(), terms, formals)
-  def adaptArgument(term: TypedAST.Term, formal: TypedAST.Type): TypedAST.Term =
-    OnionBoxingRules::adaptArgument(bodyContext.table(), term, formal)
-  def unboxedType(tp: TypedAST.Type): TypedAST.BasicType =
-    OnionBoxingRules::unboxedType(bodyContext.table(), tp)
-  def unboxing(term: TypedAST.Term, target: TypedAST.BasicType): TypedAST.Term =
-    OnionBoxingRules::unboxing(bodyContext.table(), term, target)
-  def warnNullToNonNullable(location: Location, typeName: String): void {
-    bodyContext.warningReporter().setSourceFile(bodyContext.sourceFile())
-    bodyContext.warningReporter().nullToNonNullable(location, typeName)
-  }
   def termTypes(terms: TypedAST.Term[]): TypedAST.Type[] {
     if terms == null { return new TypedAST.Type[0] }
     val result = new TypedAST.Type[terms.length]
     for var i: Int = 0; i < terms.length; i++ { result[i] = terms[i].`type`() }
     return result
   }
-  def report(error: SemanticError, node: AST.Node, items: Object[]): void =
-    bodyContext.report(error, node, items)
-  def definition(): TypedAST.ClassDefinition =
-    bodyContext.definition()
 
   // Parameter defaults are typed once and reused when typing the body.
   def argumentsOf(node: AST.MethodDeclaration): AST.Argument[] =
@@ -251,8 +218,6 @@ public:
   def recordUsedNames(context: LocalContext, recordUsage: java.util.function.Consumer[String]): void {
     foreach name in context.usedNames() { recordUsage.accept(name) }
   }
-  def tryCount(): Int =
-    bodyContext.tryCount()
   def problemCount(): Int =
     bodyContext.problemCount()
   def setMayContainTry(method: TypedAST.MethodDefinition, value: Boolean): void =
@@ -310,10 +275,6 @@ public:
     (node is AST.ReturnExpression)
   def extensionBlockOf(node: AST.MethodDeclaration): AST.BlockExpression =
     node.block()
-  def requiresOf(node: AST.MethodDeclaration): AST.Expression[] =
-    node.requiresList().toArray(new AST.Expression[0])
-  def ensuresOf(node: AST.MethodDeclaration): AST.Expression[] =
-    node.ensuresList().toArray(new AST.Expression[0])
   def findStaticExtensionMethod(definition: TypedAST.ClassDefinition, node: AST.MethodDeclaration, extMethod: TypedAST.ExtensionMethodDefinition,
                                 receiverType: TypedAST.Type): TypedAST.MethodDefinition =
     pass.parameterDefaults().findStaticExtensionMethod(definition, node, extMethod, receiverType)
@@ -425,8 +386,6 @@ public:
     pass.methodBodies().bindParameters(context, args, types, null)
   def prepareMethodContextOf(method: TypedAST.MethodDefinition, args: AST.Argument[], block: AST.BlockExpression): LocalContext =
     pass.methodBodies().prepareMethodContext(method, args, block)
-  def contractsOff(): Boolean =
-    bodyContext.contractMode() == ContractMode::valueOf("Off")
   def scopePre(): ContractScope =
     ContractScope::valueOf("Pre")
   def scopePost(): ContractScope =
@@ -511,14 +470,12 @@ public:
     bodyContext.warningReporter().report(WarningCategory::ContractNotEnforced, at.location(),
       MessageBundle::apply("warning.W0026", method.name(), why))
   }
-  def isTopLevelClass(classType: TypedAST.ClassType): Boolean =
-    bodyContext.topLevelClass() === classType
   def stringLiteral(location: Location, value: String): TypedAST.Term =
-    new TypedAST.StringValue(location, value, CallParts::asType(bodyContext.load("java.lang.String")))
+    new TypedAST.StringValue(location, value, Types::asType(bodyContext.load("java.lang.String")))
   def stringValueOf(term: TypedAST.Term): TypedAST.Term {
     val strings = bodyContext.load("java.lang.String")
     val boxed = if term.isBasicType() { OnionBoxingRules::boxing(bodyContext.table(), term) } else { term }
-    val args = terms(new TypedAST.AsInstanceOf(boxed, CallParts::asType(bodyContext.rootClass())))
+    val args = terms(new TypedAST.AsInstanceOf(boxed, Types::asType(bodyContext.rootClass())))
     return new TypedAST.CallStatic(strings, strings.findMethod("valueOf", args)[0], args)
   }
   def concatStrings(left: TypedAST.Term, right: TypedAST.Term): TypedAST.Term {
@@ -528,7 +485,7 @@ public:
   }
   def violationGuard(clause: TypedAST.Term, text: TypedAST.Term): TypedAST.ActionStatement {
     val violation = bodyContext.load("onion.ContractViolation")
-    val ctor = violation.findConstructor(terms(new TypedAST.StringValue("", CallParts::asType(bodyContext.load("java.lang.String")))))
+    val ctor = violation.findConstructor(terms(new TypedAST.StringValue("", Types::asType(bodyContext.load("java.lang.String")))))
     val fail = new TypedAST.Throw(clause.location(), new TypedAST.NewObject(clause.location(), ctor[0], terms(text)))
     val test = new TypedAST.UnaryTerm(clause.location(), TypedAST.UnaryTerm.Kind::NOT, TypedAST.BasicType::BOOLEAN, clause)
     return new TypedAST.IfStatement(clause.location(), test, fail, null)

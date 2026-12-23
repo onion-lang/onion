@@ -8,6 +8,7 @@ import {
   onion.compiler.LocalFrame
   onion.compiler.Location
   onion.compiler.TypedAST
+  onion.compiler.Types
   onion.compiler.Typing
   onion.compiler.typing.session.TypingUnitContext
   java.util.ArrayList
@@ -73,7 +74,7 @@ public:
     return none as TypedAST.ClassDefinition
   }
   def stringArgsType(): TypedAST.ArrayType =
-    typing.loadArray(CallParts::asType(typing.loadRequired("java.lang.String")), 1)
+    typing.loadArray(Types::asType(typing.loadRequired("java.lang.String")), 1)
   def createStartMethod(unit: AST.CompilationUnit, klass: TypedAST.ClassDefinition, argsType: TypedAST.Type): TypedAST.MethodDefinition {
     val args = new TypedAST.Type[1]
     args[0] = argsType

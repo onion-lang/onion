@@ -5,6 +5,7 @@ import {
   java.util.LinkedHashMap
   java.util.HashSet
   onion.compiler.TypedAST
+  onion.compiler.Types::*
   java.util.Map as Subst
 }
 
@@ -21,24 +22,9 @@ import {
  *   substituteType(T, {}), not defaulting       T
  */
 final class TypeSubstitution {
-  static def asType(x: Object): TypedAST.Type = x as TypedAST.Type
-  static def nameOf(x: Object): String = (x as TypedAST.Type).name()
-  static def isApplied(x: Object): Boolean = x is TypedAST.AppliedClassType
-  static def applied(x: Object): TypedAST.AppliedClassType = x as TypedAST.AppliedClassType
-  static def isTypeVariable(x: Object): Boolean = x is TypedAST.TypeVariableType
-  static def variable(x: Object): TypedAST.TypeVariableType = x as TypedAST.TypeVariableType
-  static def isClassType(x: Object): Boolean = x is TypedAST.ClassType
-  static def classType(x: Object): TypedAST.ClassType = x as TypedAST.ClassType
 
   /** The class of a class type: an applied type's own, a plain one itself. */
-  static def rawOf(x: Object): TypedAST.ClassType = if isApplied(x) { applied(x).raw() } else { classType(x) }
-
-  static def parameterNames(raw: TypedAST.ClassType): String[] {
-    val parameters = raw.typeParameters()
-    val names = new String[parameters.length]
-    for var i: Int = 0; i < names.length; i++ { names[i] = parameters[i].name() }
-    return names
-  }
+  static def rawOf(x: Object): TypedAST.ClassType = if isApplied(x) { asApplied(x).raw() } else { asClassType(x) }
 
   /**
    * The type a member is looked up on. A receiver typed by a type variable (`b: B` with
@@ -47,9 +33,9 @@ final class TypeSubstitution {
   static def receiverView(tp: TypedAST.Type): TypedAST.Type {
     var current: TypedAST.Type = tp
     val seen = new java.util.IdentityHashMap[Object, Object]()
-    while isTypeVariable(current) && variable(current).upperBound() != null && !seen.containsKey(variable(current).widen()) {
-      seen.put(variable(current).widen(), current)
-      current = asType(variable(current).upperBound())
+    while isTypeVariable(current) && asTypeVariable(current).upperBound() != null && !seen.containsKey(asTypeVariable(current).widen()) {
+      seen.put(asTypeVariable(current).widen(), current)
+      current = asType(asTypeVariable(current).upperBound())
     }
     return current
   }
@@ -62,9 +48,9 @@ final class TypeSubstitution {
   static def collapsedBound(tv: TypedAST.TypeVariableType): TypedAST.Type {
     val bound: Object = tv.upperBound()
     if isApplied(bound) {
-      val arguments = applied(bound).typeArguments()
+      val arguments = asApplied(bound).typeArguments()
       for var i: Int = 0; i < arguments.length; i++ {
-        if isTypeVariable(arguments[i]) && variable(arguments[i]).name() == tv.name() { return asType(applied(bound).raw()) }
+        if isTypeVariable(arguments[i]) && asTypeVariable(arguments[i]).name() == tv.name() { return asType(asApplied(bound).raw()) }
       }
     }
     return asType(bound)
@@ -83,10 +69,10 @@ final class TypeSubstitution {
     foreach parent in parents {
       var parentSubst: Subst[String, TypedAST.Type] = noSubst()
       if isApplied(parent) {
-        val arguments = applied(parent).typeArguments()
+        val arguments = asApplied(parent).typeArguments()
         val specialized = new TypedAST.Type[arguments.length]
         for var i: Int = 0; i < arguments.length; i++ { specialized[i] = substituteType(arguments[i], subst, noSubst(), !selfReceiver) }
-        parentSubst = TypeSubstitution::substOf(parameterNames(applied(parent).raw()), specialized)
+        parentSubst = TypeSubstitution::substOf(parameterNames(asApplied(parent).raw()), specialized)
       }
       val found = walk(rawOf(parent), parentSubst, below, targetName, selfReceiver)
       if found != null { return found }
@@ -95,17 +81,23 @@ final class TypeSubstitution {
   }
 
 public:
+  static def parameterNames(raw: TypedAST.ClassType): String[] {
+    val parameters = raw.typeParameters()
+    val names = new String[parameters.length]
+    for var i: Int = 0; i < names.length; i++ { names[i] = parameters[i].name() }
+    return names
+  }
 
   /** For `List[String]`: `T -> String`. For anything but an applied type: nothing. */
   static def classSubstitution(tp: TypedAST.Type): Subst[String, TypedAST.Type] {
     val view = receiverView(tp)
     if !isApplied(view) { return noSubst() }
-    val arguments = applied(view).typeArguments()
+    val arguments = asApplied(view).typeArguments()
     val resolved = new TypedAST.Type[arguments.length]
     for var i: Int = 0; i < arguments.length; i++ {
-      resolved[i] = if isTypeVariable(arguments[i]) { asType(variable(arguments[i]).resolvedView()) } else { arguments[i] }
+      resolved[i] = if isTypeVariable(arguments[i]) { asType(asTypeVariable(arguments[i]).resolvedView()) } else { arguments[i] }
     }
-    return TypeSubstitution::substOf(parameterNames(applied(view).raw()), resolved)
+    return TypeSubstitution::substOf(parameterNames(asApplied(view).raw()), resolved)
   }
 
   /**

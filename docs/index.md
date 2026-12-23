@@ -85,6 +85,7 @@ val display: String = name ?: "unknown"  // Elvis operator for default value
 - [Installation Guide](getting-started/installation.md) - Set up Onion on your system
 - [Hello World Tutorial](getting-started/hello-world.md) - Your first Onion program
 - [Quick Start](getting-started/quick-start.md) - Essential language features
+- Coming from [Java](guide/from-java.md), [Kotlin](guide/from-kotlin.md) or [Python](guide/from-python.md) - What is spelled differently
 
 ## Language Guide
 
@@ -108,6 +109,8 @@ val display: String = name ?: "unknown"  // Elvis operator for default value
 - [Testing](guide/testing.md) - Tests, fakes, servers and rules checked at build time
 - [Debugging](guide/debugging.md) - Error reports, breakpoints, and a program that hangs
 - [Databases](guide/database.md) - Records from SQL, transactions, pools and tests
+- [Running in Production](guide/production.md) - Docker, settings, logs, metrics, health checks and a clean stop
+- [Style Guide](guide/style.md) - Names, layout, and which form to choose
 
 ## Examples
 

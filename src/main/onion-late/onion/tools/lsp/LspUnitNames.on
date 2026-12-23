@@ -1,0 +1,957 @@
+module onion.tools.lsp
+
+import {
+  java.util.ArrayList
+  java.util.HashMap
+  java.util.List
+  java.util.Map
+  onion.compiler.AST
+  onion.compiler.Modifier
+  onion.compiler.TypedAST
+  org.eclipse.lsp4j.SymbolKind
+}
+
+/** Resolves the names of one source file. */
+final class LspUnitNames(val shared: LspSharedNames, val unit: AST.CompilationUnit) {
+  val index: LspIndex = shared.names()
+  val typed: LspTypedSources = shared.sources()
+  val words: LspWords = index.words(unit.sourceFile()) as LspWords
+  val bindings: Map[AST.Node, TypedAST.Node] = typed.compiler().typedBindings()
+  val moduleName: String = if unit.`module`() == null { "" } else { unit.`module`().name() + "." }
+  val top: LspNames = new LspNames(null)
+  /** Resolved type names by enclosing type and spelling. */
+  val types: HashMap[String, TypedAST.Type] = new HashMap[String, TypedAST.Type]()
+  var host: AST.Node? = null
+
+  static val DECLARATION_REACH: Int = 8
+
+  def bound(node: AST.Node): TypedAST.Node? = bindings.get(node)
+
+  /** A nested type is called `Host$Inner`, and written `Inner`. */
+  static def spelled(name: String): String = name.substring(name.lastIndexOf("$") + 1)
+
+  // ---- declarations ----
+
+  def declareAt(node: AST.Node, name: String, symbol: LspSymbol): void {
+    val start = words.near(node.location())
+    val exact = words.named(name, start, DECLARATION_REACH)
+    index.declare(words, if exact >= 0 { exact } else { words.named(spelled(name), start, DECLARATION_REACH) }, symbol)
+  }
+
+  /** A name whose scope is a body: identified by the word that declares it. */
+  def local(word: Int, name: String, detail: String): LspSymbol {
+    val symbol = index.symbol("L:" + words.source() + ":" + word, name, SymbolKind::Variable, detail)
+    index.declare(words, word, symbol)
+    return symbol
+  }
+
+  static def typeText(tp: AST.TypeNode?): String? = if tp == null { null } else { LspDescriptors::text(tp!!.desc()) }
+
+  static def described(name: String, tp: String?): String = if tp == null { name } else { name + ": " + tp }
+
+  def argument(a: AST.Argument, scope: LspNames, inferred: TypedAST.Type?): LspSymbol? {
+    val word = words.named(a.name(), words.near(a.location()), 1)
+    if word < 0 { return null }
+    val written = typeText(a.typeRef())
+    // The `T` of `List[T].map` on a raw list names nothing here.
+    val unknown = inferred is TypedAST.TypeVariableType && scope.find("[" + (inferred as TypedAST.Type).name()) == null
+    val shown: String? = if written == null && inferred != null && !unknown { LspTypeText::of(inferred) } else { written }
+    val symbol = local(word, a.name(), described(a.name(), shown))
+    scope.declare(a.name(), symbol)
+    return symbol
+  }
+
+  def arguments(all: List[AST.Argument], scope: LspNames, inferred: TypedAST.Type[]?): Map[String, LspSymbol] {
+    val out = new HashMap[String, LspSymbol]()
+    var i = 0
+    foreach a in all {
+      val symbol = argument(a, scope, if inferred != null && i < inferred!!.length { inferred!![i] } else { null })
+      if symbol != null { out.put(a.name(), symbol as LspSymbol) }
+      i = i + 1
+    }
+    return out
+  }
+
+  def declareMethod(m: AST.Node, name: String, arguments: List[AST.Argument]): void {
+    val found = bound(m)
+    if !(found is TypedAST.Method) { return }
+    val method = found as TypedAST.Method
+    declareAt(m, name, shared.methodSymbol(method))
+    shared.keepParameters(LspSharedNames::methodKey(method), arguments(arguments, new LspNames(null), null))
+  }
+
+  def declareMember(member: AST.Node): void {
+    if member is AST.MethodDeclaration {
+      val m = member as AST.MethodDeclaration
+      declareMethod(m, m.name(), m.argsList())
+    } else if member is AST.FieldDeclaration || member is AST.DelegatedFieldDeclaration {
+      val found = bound(member)
+      if found is TypedAST.FieldDefinition {
+        val field = found as TypedAST.FieldDefinition
+        val symbol = shared.fieldSymbol(field)
+        if member is AST.FieldDeclaration && showsType((member as AST.FieldDeclaration).init(), symbol) { symbol.showsItsType() }
+        declareAt(member, field.name(), symbol)
+      }
+    } else if member is AST.ConstructorDeclaration {
+      val found = bound(member)
+      if found is TypedAST.ConstructorDefinition {
+        shared.keepParameters(LspSharedNames::constructorKey(found as TypedAST.ConstructorDefinition),
+          arguments((member as AST.ConstructorDeclaration).argsList(), new LspNames(null), null))
+      }
+    }
+  }
+
+  def declareSections(sections: List[AST.AccessSection]): void {
+    foreach s in sections { foreach m in s.membersList() { declareMember(m) } }
+  }
+
+  def declareComponents(owner: TypedAST.ClassDefinition, all: List[AST.Argument]): void {
+    foreach a in all {
+      val symbol = index.symbol("F:" + owner.name() + "." + a.name(), a.name(), SymbolKind::Field,
+        described(a.name(), typeText(a.typeRef())))
+      index.declare(words, words.named(a.name(), words.near(a.location()), 1), symbol)
+    }
+  }
+
+  def declareType(declaration: AST.TypeDeclaration): void {
+    val found = bound(declaration)
+    if !(found is TypedAST.ClassDefinition) { return }
+    val definition = found as TypedAST.ClassDefinition
+    declareAt(declaration, declaration.name(), shared.typeSymbol(definition))
+    if declaration is AST.ClassDeclaration {
+      val c = declaration as AST.ClassDeclaration
+      if c.defaultSectionOrNull() != null { foreach m in c.defaultSectionOrNull()!!.membersList() { declareMember(m) } }
+      declareSections(c.sectionsList())
+    } else if declaration is AST.InterfaceDeclaration {
+      foreach m in (declaration as AST.InterfaceDeclaration).methodsList() { declareMember(m) }
+    } else if declaration is AST.RecordDeclaration {
+      val r = declaration as AST.RecordDeclaration
+      declareComponents(definition, r.argsList())
+      declareSections(r.sectionsList())
+    } else if declaration is AST.EnumDeclaration {
+      val e = declaration as AST.EnumDeclaration
+      foreach c in e.constantsList() {
+        val field: TypedAST.FieldRef? = definition.field(c.name())
+        if field != null { declareAt(c, c.name(), shared.fieldSymbol(field as TypedAST.FieldRef)) }
+      }
+      declareComponents(definition, e.paramsList())
+      declareSections(e.sectionsList())
+    }
+  }
+
+  def declareVariable(v: AST.LocalVariableDeclaration, scope: LspNames): void {
+    val word = words.named(v.name(), words.near(v.location()), 3)
+    if word < 0 { return }
+    val symbol = local(word, v.name(), described(v.name(), variableType(v)))
+    if showsType(v.init(), symbol) { symbol.showsItsType() }
+    scope.declare(v.name(), symbol)
+  }
+
+  static def isLiteral(e: AST.Expression?): Boolean =
+    e is AST.IntegerLiteral || e is AST.LongLiteral || e is AST.DoubleLiteral || e is AST.FloatLiteral || e is AST.BooleanLiteral ||
+      e is AST.StringLiteral || e is AST.CharacterLiteral || e is AST.ShortLiteral || e is AST.ByteLiteral || e is AST.NullLiteral
+
+  /** Whether a reader sees the type of `init` in it. `new Box("a")` does not say that it is a `Box[String]`. */
+  static def showsType(init: AST.Expression?, symbol: LspSymbol): Boolean {
+    if isLiteral(init) || init is AST.ClassLiteral { return true }
+    val written = if init is AST.NewObject { typeText((init as AST.NewObject).typeRef()) }
+      else if init is AST.Cast { typeText((init as AST.Cast).to()) } else { null }
+    return written != null && symbol.about() == symbol.spelled() + ": " + written
+  }
+
+  def variableType(v: AST.LocalVariableDeclaration): String? {
+    if v.typeRef() != null { return typeText(v.typeRef()) }
+    if v.init() == null { return null }
+    val tp = typed.typeOf(v.init())
+    return if tp == null { null } else { LspTypeText::of(tp) }
+  }
+
+  def declareNames(location: onion.compiler.Location, names: List[String], scope: LspNames): void {
+    var word = words.near(location)
+    foreach name in names {
+      word = words.named(name, word, 4)
+      if word < 0 { return }
+      scope.declare(name, local(word, name, name))
+      word = word + 1
+    }
+  }
+
+  // ---- types ----
+
+  def resolved(name: String): TypedAST.Type? {
+    val key = System::identityHashCode(host) + ":" + name
+    if types.containsKey(key) { return types.get(key) }
+    val node = new AST.TypeNode(unit.location(), new AST.ReferenceType(name, name.indexOf(".") >= 0), true)
+    var tp = typed.resolveType(unit, host, node)
+    if tp is TypedAST.NullableType { tp = (tp as TypedAST.NullableType).innerType() }
+    types.put(key, tp as TypedAST.Type)
+    return tp
+  }
+
+  /** The symbol of a type name, or null for one that names nothing known. */
+  def typeNamed(name: String, scope: LspNames): LspSymbol? {
+    val parameter = scope.find("[" + name)
+    if parameter != null { return parameter }
+    val alias = shared.aliased(moduleName + name)
+    if alias != null { return alias }
+    val tp = resolved(name)
+    return if tp is TypedAST.ClassType && !(tp is TypedAST.TypeVariableType) { shared.typeSymbol(tp as TypedAST.ClassType) } else { null }
+  }
+
+  /** The words of a written type, in order, starting at `word`; the index after them, or -1 when the text differs. */
+  def typeWords(desc: AST.TypeDescriptor?, word: Int, scope: LspNames): Int {
+    if desc == null || word < 0 { return word }
+    if desc is AST.PrimitiveType { return word + 1 }
+    if desc is AST.ReferenceType { return typeName((desc as AST.ReferenceType).name(), word, scope) }
+    if desc is AST.NullableType { return typeWords((desc as AST.NullableType).inner(), word, scope) }
+    if desc is AST.ArrayType { return typeWords((desc as AST.ArrayType).component(), word, scope) }
+    if desc is AST.ParameterizedType {
+      val p = desc as AST.ParameterizedType
+      var at = typeWords(p.component(), word, scope)
+      foreach a in p.paramsList() { at = typeWords(a, at, scope) }
+      return at
+    }
+    if desc is AST.FunctionType {
+      val f = desc as AST.FunctionType
+      var at = word
+      foreach a in f.paramsList() { at = typeWords(a, at, scope) }
+      return typeWords(f.result(), at, scope)
+    }
+    return -1
+  }
+
+  def typeName(name: String, word: Int, scope: LspNames): Int {
+    val parts = name.split("\\.")
+    val last = parts[parts.length - 1]
+    if word < 0 || word >= words.count() { return -1 }
+    if parts.length == 1 {
+      if words.all()[word].text() != name && words.all()[word].text() != spelled(name) { return -1 }
+      index.use(words, word, typeNamed(name, scope))
+      return word + 1
+    }
+    // A qualified name's location is its last segment, unless it stands inside another type.
+    var at = word
+    if words.all()[word].text() == last && parts[0] != last {
+      at = word - parts.length + 1
+    }
+    if at < 0 { return -1 }
+    val prefix = new StringBuilder()
+    for var i: Int = 0; i < parts.length; i++ {
+      if at + i >= words.count() || words.all()[at + i].text() != parts[i] { return -1 }
+      if i > 0 { prefix.append(".") }
+      prefix.append(parts[i])
+      if Character::isUpperCase(parts[i].charAt(0)) { index.use(words, at + i, typeNamed(prefix.toString(), scope)) }
+    }
+    return at + parts.length
+  }
+
+  def typeNode(node: AST.TypeNode?, scope: LspNames): void {
+    if node == null { return }
+    typeWords(node!!.desc(), words.near(node!!.location()), scope)
+  }
+
+  def typeParameters(all: List[AST.TypeParameter], scope: LspNames): void {
+    foreach p in all {
+      val word = words.named(p.name(), words.near(p.location()), 1)
+      if word >= 0 {
+        val symbol = index.symbol("L:" + words.source() + ":" + word, p.name(), SymbolKind::TypeParameter, p.name())
+        index.declare(words, word, symbol)
+        scope.declare("[" + p.name(), symbol)
+      }
+    }
+    foreach p in all {
+      typeNode(p.upperBoundOrNull(), scope)
+      foreach c in p.constraintsList() { typeNode(c, scope) }
+    }
+  }
+
+  // ---- expressions ----
+
+  /** Unwraps what typing put around the term a name stands for, up to one that `wanted` accepts. */
+  static def unwrap(node: Object?, wanted: java.util.function.Predicate[Object], depth: Int): Object? {
+    if node == null || depth > 6 { return null }
+    if wanted.test(node as Object) { return node }
+    if node is TypedAST.AsInstanceOf { return unwrap((node as TypedAST.AsInstanceOf).target(), wanted, depth + 1) }
+    if node is TypedAST.Begin {
+      foreach t in (node as TypedAST.Begin).terms() {
+        val found = unwrap(t, wanted, depth + 1)
+        if found != null { return found }
+      }
+      return null
+    }
+    if node is TypedAST.SetLocal { return unwrap((node as TypedAST.SetLocal).value(), wanted, depth + 1) }
+    if node is TypedAST.StatementTerm { return unwrap((node as TypedAST.StatementTerm).statement(), wanted, depth + 1) }
+    if node is TypedAST.ExpressionActionStatement { return unwrap((node as TypedAST.ExpressionActionStatement).term(), wanted, depth + 1) }
+    if node is TypedAST.StatementBlock {
+      foreach s in (node as TypedAST.StatementBlock).statements() {
+        val found = unwrap(s, wanted, depth + 1)
+        if found != null { return found }
+      }
+      return null
+    }
+    if node is TypedAST.Return { return unwrap((node as TypedAST.Return).term(), wanted, depth + 1) }
+    if node is TypedAST.NewClosure { return unwrap((node as TypedAST.NewClosure).block(), wanted, depth + 1) }
+    val method = methodOf(node)
+    // A call of a function value: the value is what the name stands for. A converted value
+    // (`Option::some(x)`, a boxed one) is an argument of the conversion.
+    if node is TypedAST.Call && method != null { return unwrap((node as TypedAST.Call).target(), wanted, depth + 1) }
+    if node is TypedAST.CallStatic {
+      foreach p in (node as TypedAST.CallStatic).parameters() {
+        val found = unwrap(p, wanted, depth + 1)
+        if found != null { return found }
+      }
+    }
+    return null
+  }
+
+  static def methodOf(node: Object?): TypedAST.Method? {
+    if node is TypedAST.Call { return (node as TypedAST.Call).method() }
+    if node is TypedAST.CallStatic { return (node as TypedAST.CallStatic).method() }
+    if node is TypedAST.SafeCall { return (node as TypedAST.SafeCall).method() }
+    if node is TypedAST.SafeStaticExtensionCall { return (node as TypedAST.SafeStaticExtensionCall).method() }
+    if node is TypedAST.CallSuper { return (node as TypedAST.CallSuper).method() }
+    return null
+  }
+
+  static def fieldOf(node: Object?): TypedAST.FieldRef? {
+    if node is TypedAST.RefField { return (node as TypedAST.RefField).field() }
+    if node is TypedAST.SafeFieldAccess { return (node as TypedAST.SafeFieldAccess).field() }
+    if node is TypedAST.SetField { return (node as TypedAST.SetField).field() }
+    if node is TypedAST.RefStaticField { return (node as TypedAST.RefStaticField).field() }
+    if node is TypedAST.SetStaticField { return (node as TypedAST.SetStaticField).field() }
+    return null
+  }
+
+  /** `getName` and `setName` can be written as `name`; `isEmpty` as `empty`. */
+  static def answers(method: String, name: String): Boolean {
+    if method == name { return true }
+    val capital = name.substring(0, 1).toUpperCase() + name.substring(1)
+    return method == "get" + capital || method == "set" + capital || method == "is" + capital
+  }
+
+  def methodNamed(node: TypedAST.Node?, name: String): TypedAST.Method? =
+    methodOf(unwrap(node, { each -> each != null && methodOf(each) != null && answers(methodOf(each)!!.name(), name) }, 0))
+
+  def fieldNamed(node: TypedAST.Node?, name: String): TypedAST.FieldRef? =
+    fieldOf(unwrap(node, { each -> each != null && fieldOf(each) != null && fieldOf(each)!!.name() == name }, 0))
+
+  /** A member by the term it was typed as; null when that says nothing about `name`. */
+  def member(node: TypedAST.Node?, name: String): LspSymbol? {
+    val method = methodNamed(node, name)
+    if method != null { return shared.methodSymbol(method as TypedAST.Method) }
+    val field = fieldNamed(node, name)
+    return if field == null { null } else { fieldOrTop(field as TypedAST.FieldRef) }
+  }
+
+  /** A top-level variable is a field of its file's script class. */
+  def fieldOrTop(field: TypedAST.FieldRef): LspSymbol {
+    val container = typed.classOf(unit, null)
+    if container != null && (LspSharedNames::raw(field.affiliation()) as TypedAST.Type).name() == container!!.name() {
+      val found = top.find(field.name())
+      if found != null { return found }
+    }
+    return shared.fieldSymbol(field)
+  }
+
+  def simpleName(word: Int, name: String, node: TypedAST.Node?, scope: LspNames): void {
+    // A field is typed as one, also where a local of another scope has its name.
+    val field = fieldNamed(node, name)
+    if field != null { index.use(words, word, fieldOrTop(field as TypedAST.FieldRef)) }
+    else {
+      val found = scope.find(name)
+      if found != null && node is TypedAST.RefLocal { found!!.typedAs(LspTypeText::of((node as TypedAST.RefLocal).`type`())) }
+      index.use(words, word, found)
+    }
+  }
+
+  /** The name of an expression node: its own token, or the one after a `.` or `::`. */
+  def nameWord(node: AST.Node, name: String): Int = words.named(name, words.near(node.location()), 1)
+
+  def callee(node: AST.Node, name: String, scope: LspNames, bare: Boolean): void {
+    val word = nameWord(node, name)
+    if word < 0 { return }
+    val method = methodNamed(bound(node), name)
+    if method != null { index.use(words, word, shared.methodSymbol(method as TypedAST.Method)) }
+    else if bare { simpleName(word, name, bound(node), scope) }
+    else { index.use(words, word, member(bound(node), name)) }
+  }
+
+  static def hasLiteral(args: List[AST.Expression]): Boolean {
+    foreach a in args { if isLiteral(a) { return true } }
+    return false
+  }
+
+  /** Records the parameters that literals are passed for: `connect("a", true)` does not say what `true` is. */
+  def literalArguments(args: List[AST.Expression], parameters: TypedAST.MethodArgument[], vararg: Boolean): void {
+    for var i: Int = 0; i < args.size && i < parameters.length; i++ {
+      if args[i] is AST.NamedArgument { return }
+      val name: String? = parameters[i].name()
+      // A class file without parameter names gives arg0; `x` or `s` explains nothing.
+      if !isLiteral(args[i]) || name == null || name!!.length() < 2 || name!!.matches("arg\\d+") { continue }
+      if vararg && i == parameters.length - 1 { continue }
+      if parameters.length < 2 && !(args[i] is AST.BooleanLiteral) && !(args[i] is AST.NullLiteral) { continue }
+      val at = words.offsetOf(args[i].location())
+      if at >= 0 { index.literal(new LspLiteralArgument(words.source(), at, name as String)) }
+    }
+  }
+
+  def callArguments(args: List[AST.Expression], node: AST.Node, name: String, scope: LspNames): void {
+    var method: TypedAST.Method? = null
+    if hasLiteral(args) {
+      method = methodNamed(bound(node), name)
+      // An extension method is called as a static one that takes the receiver first.
+      val extended = method != null && Modifier::isStatic(method!!.modifier()) && (node is AST.MethodCall || node is AST.SafeMethodCall)
+      if method != null && !extended { literalArguments(args, method!!.argumentsWithDefaults(), method!!.isVararg()) }
+    }
+    foreach a in args {
+      if a is AST.NamedArgument {
+        if method == null { method = methodNamed(bound(node), name) }
+        val named = a as AST.NamedArgument
+        if method != null {
+          index.use(words, nameWord(named, named.name()),
+            shared.parameter(LspSharedNames::methodKey(method as TypedAST.Method), (method as TypedAST.Method).affiliation(), named.name()))
+        }
+        visit(named.value(), scope)
+      } else { visit(a, scope) }
+    }
+  }
+
+  def construct(n: AST.NewObject, scope: LspNames): void {
+    typeNode(n.typeRef(), scope)
+    val term = unwrap(bound(n), { each -> each is TypedAST.NewObject }, 0)
+    if term != null && hasLiteral(n.argsList()) {
+      val ctor = (term as TypedAST.NewObject).constructor()
+      if ctor is TypedAST.ConstructorDefinition {
+        literalArguments(n.argsList(), (ctor as TypedAST.ConstructorDefinition).argumentsWithDefaults(), ctor.isVararg())
+      }
+    }
+    foreach a in n.argsList() {
+      if a is AST.NamedArgument {
+        val named = a as AST.NamedArgument
+        if term != null {
+          val ctor = (term as TypedAST.NewObject).constructor()
+          index.use(words, nameWord(named, named.name()),
+            shared.parameter(LspSharedNames::constructorKey(ctor), ctor.affiliation(), named.name()))
+        }
+        visit(named.value(), scope)
+      } else { visit(a, scope) }
+    }
+  }
+
+  def pattern(p: AST.Pattern, scope: LspNames, subject: TypedAST.Type?): void {
+    if p is AST.TypePattern {
+      val t = p as AST.TypePattern
+      typeNode(t.typeRef(), scope)
+      val word = nameWord(t, t.name())
+      if word >= 0 { scope.declare(t.name(), local(word, t.name(), described(t.name(), typeText(t.typeRef())))) }
+    } else if p is AST.BindingPattern {
+      val b = p as AST.BindingPattern
+      val word = nameWord(b, b.name())
+      if word >= 0 { scope.declare(b.name(), local(word, b.name(), b.name())) }
+    } else if p is AST.DestructuringPattern {
+      val d = p as AST.DestructuringPattern
+      typeName(d.constructor(), words.near(d.location()), scope)
+      foreach b in d.bindingsList() { pattern(b, scope, null) }
+    } else if p is AST.RegexPattern {
+      declareNames(p.location(), (p as AST.RegexPattern).bindingsList(), scope)
+    } else if p is AST.GuardedPattern {
+      pattern((p as AST.GuardedPattern).pattern(), scope, subject)
+      visit((p as AST.GuardedPattern).guard(), scope)
+    } else if p is AST.ExpressionPattern {
+      val e = (p as AST.ExpressionPattern).expr()
+      // `case RED =>` names a constant of the enum that is matched.
+      if e is AST.Id && subject is TypedAST.ClassType && !(bound(e) is TypedAST.Term) {
+        val name = (e as AST.Id).name()
+        val field: TypedAST.FieldRef? = (subject as TypedAST.ClassType).field(name)
+        if field != null { index.use(words, nameWord(e, name), shared.fieldSymbol(field as TypedAST.FieldRef)) }
+      }
+      visit(e, scope)
+    }
+  }
+
+  def choose(s: AST.MatchExpression, scope: LspNames): void {
+    visit(s.condition(), scope)
+    var subject = typed.typeOf(s.condition())
+    if subject is TypedAST.NullableType { subject = (subject as TypedAST.NullableType).innerType() }
+    foreach each in s.casesList() {
+      val inner = new LspNames(scope)
+      foreach p in each.first() { pattern(p, inner, subject) }
+      visit(each.second(), inner)
+    }
+    visit(s.elseBlock(), scope)
+  }
+
+  def closure(c: AST.ClosureExpression, scope: LspNames): void {
+    val inner = new LspNames(scope)
+    val term = unwrap(bound(c), { each -> each is TypedAST.NewClosure }, 0)
+    arguments(c.argsList(), inner, if term == null { null } else { (term as TypedAST.NewClosure).arguments() })
+    foreach a in c.argsList() { typeNode(a.typeRef(), scope) }
+    typeNode(c.returns(), scope)
+    visit(c.body(), inner)
+  }
+
+  def variable(v: AST.LocalVariableDeclaration, scope: LspNames): void {
+    val isFunction = AST::hasModifier(v.modifiers(), AST::M_LOCAL_DEF())
+    if isFunction {
+      declareVariable(v, scope)
+      visit(v.init(), scope)
+      localResult(v, scope)
+      return
+    }
+    typeNode(v.typeRef(), scope)
+    visit(v.init(), scope)
+    declareVariable(v, scope)
+  }
+
+  /** The return type of a local function, which the parser keeps without its place. */
+  def localResult(v: AST.LocalVariableDeclaration, scope: LspNames): void {
+    if !(v.typeRef().desc() is AST.FunctionType) || !(v.init() is AST.ClosureExpression) { return }
+    val f = v.typeRef().desc() as AST.FunctionType
+    val args = (v.init() as AST.ClosureExpression).argsList()
+    // `def name(`, then per parameter its name and type.
+    var word = words.near(v.location()) + 2
+    foreach a in args {
+      if a.typeRef() == null { return }
+      word = typeWords(a.typeRef().desc(), word + 1, scope)
+      if word < 0 { return }
+    }
+    typeWords(f.result(), word, scope)
+  }
+
+  /** The target of an assignment: only the assignment itself is typed when it is a plain `=`. */
+  def assigned(target: AST.Expression, whole: AST.Node, scope: LspNames): void {
+    if target is AST.Id {
+      simpleName(nameWord(target, (target as AST.Id).name()), (target as AST.Id).name(),
+        if bound(target) == null { bound(whole) } else { bound(target) }, scope)
+    } else if target is AST.MemberSelection {
+      val m = target as AST.MemberSelection
+      visit(m.target(), scope)
+      index.use(words, nameWord(m, m.name()), member(if bound(m) == null { bound(whole) } else { bound(m) }, m.name()))
+    } else if target is AST.StaticMemberSelection {
+      val m = target as AST.StaticMemberSelection
+      typeNode(m.typeRef(), scope)
+      index.use(words, nameWord(m, m.name()), member(if bound(m) == null { bound(whole) } else { bound(m) }, m.name()))
+    } else { visit(target, scope) }
+  }
+
+  def staticMember(m: AST.StaticMemberSelection, scope: LspNames): void {
+    typeNode(m.typeRef(), scope)
+    val found = member(bound(m), m.name())
+    if found != null { index.use(words, nameWord(m, m.name()), found) }
+  }
+
+  def label(name: String, word: Int, scope: LspNames): void { index.use(words, word, scope.find(":" + name)) }
+
+  def visitAll(value: Object?, scope: LspNames): void {
+    val parts = AST::parts(value)
+    if parts != null { foreach p in parts as Object[] { visit(p, scope) } }
+  }
+
+  def visit(node: Object?, scope: LspNames): void {
+    if node == null { return }
+    if node is AST.TypeNode { typeNode(node as AST.TypeNode, scope) }
+    else if node is AST.Id { simpleName(nameWord(node as AST.Id, (node as AST.Id).name()), (node as AST.Id).name(), bound(node as AST.Id), scope) }
+    else if node is AST.UnqualifiedFieldReference {
+      val f = node as AST.UnqualifiedFieldReference
+      index.use(words, nameWord(f, f.name()), member(bound(f), f.name()))
+    }
+    else if node is AST.MethodCall {
+      val c = node as AST.MethodCall
+      visit(c.target(), scope)
+      callee(c, c.name(), scope, false)
+      visitAll(c.typeArgsList(), scope)
+      callArguments(c.argsList(), c, c.name(), scope)
+    }
+    else if node is AST.SafeMethodCall {
+      val c = node as AST.SafeMethodCall
+      visit(c.target(), scope)
+      callee(c, c.name(), scope, false)
+      visitAll(c.typeArgsList(), scope)
+      callArguments(c.argsList(), c, c.name(), scope)
+    }
+    else if node is AST.UnqualifiedMethodCall {
+      val c = node as AST.UnqualifiedMethodCall
+      callee(c, c.name(), scope, true)
+      visitAll(c.typeArgsList(), scope)
+      callArguments(c.argsList(), c, c.name(), scope)
+    }
+    else if node is AST.StaticMethodCall {
+      val c = node as AST.StaticMethodCall
+      typeNode(c.typeRef(), scope)
+      callee(c, c.name(), scope, false)
+      visitAll(c.typeArgsList(), scope)
+      callArguments(c.argsList(), c, c.name(), scope)
+    }
+    else if node is AST.SuperMethodCall {
+      val c = node as AST.SuperMethodCall
+      val word = words.named(c.name(), words.near(c.location()), 3)
+      val method = methodNamed(bound(c), c.name())
+      if method != null { index.use(words, word, shared.methodSymbol(method as TypedAST.Method)) }
+      visitAll(c.typeArgsList(), scope)
+      callArguments(c.argsList(), c, c.name(), scope)
+    }
+    else if node is AST.MemberSelection {
+      val m = node as AST.MemberSelection
+      visit(m.target(), scope)
+      index.use(words, nameWord(m, m.name()), member(bound(m), m.name()))
+    }
+    else if node is AST.SafeMemberSelection {
+      val m = node as AST.SafeMemberSelection
+      visit(m.target(), scope)
+      index.use(words, nameWord(m, m.name()), member(bound(m), m.name()))
+    }
+    else if node is AST.StaticMemberSelection { staticMember(node as AST.StaticMemberSelection, scope) }
+    else if node is AST.NewObject { construct(node as AST.NewObject, scope) }
+    else if node is AST.ClosureExpression { closure(node as AST.ClosureExpression, scope) }
+    else if node is AST.BlockExpression {
+      val inner = new LspNames(scope)
+      foreach e in (node as AST.BlockExpression).elementsList() { visit(e, inner) }
+    }
+    else if node is AST.SyntaxUse { syntaxUse(node as AST.SyntaxUse, scope) }
+    else if node is AST.LocalVariableDeclaration { variable(node as AST.LocalVariableDeclaration, scope) }
+    else if node is AST.DestructuringDeclaration {
+      val d = node as AST.DestructuringDeclaration
+      visit(d.init(), scope)
+      declareNames(d.location(), d.namesList(), scope)
+    }
+    else if node is AST.ForInitDeclaration { variable((node as AST.ForInitDeclaration).declaration(), scope) }
+    else if node is AST.ForExpression { visitAll(node, new LspNames(scope)) }
+    else if node is AST.ForeachExpression {
+      val f = node as AST.ForeachExpression
+      visit(f.collection(), scope)
+      typeNode(f.arg().typeRef(), scope)
+      val inner = new LspNames(scope)
+      argument(f.arg(), inner, null)
+      visit(f.statement(), inner)
+    }
+    else if node is AST.MatchExpression { choose(node as AST.MatchExpression, scope) }
+    else if node is AST.TryExpression {
+      val t = node as AST.TryExpression
+      val inner = new LspNames(scope)
+      foreach r in t.resourcesList() { variable(r, inner) }
+      visit(t.tryBlock(), inner)
+      foreach c in t.recClausesList() {
+        val caught = new LspNames(scope)
+        typeNode(c.first().typeRef(), scope)
+        argument(c.first(), caught, null)
+        visit(c.second(), caught)
+      }
+      visit(t.finBlock(), scope)
+    }
+    else if node is AST.LabeledLoop {
+      val l = node as AST.LabeledLoop
+      val inner = new LspNames(scope)
+      val word = words.named(l.name(), words.near(l.location()), 1)
+      if word >= 0 { inner.declare(":" + l.name(), local(word, l.name(), l.name())) }
+      visit(l.loop(), inner)
+    }
+    else if node is AST.BreakExpression {
+      val b = node as AST.BreakExpression
+      if b.label() != null { label(b.label(), words.named(b.label(), words.near(b.location()), 2), scope) }
+    }
+    else if node is AST.ContinueExpression {
+      val c = node as AST.ContinueExpression
+      if c.label() != null { label(c.label(), words.named(c.label(), words.near(c.location()), 2), scope) }
+    }
+    else if node is AST.Assignment {
+      assigned((node as AST.Assignment).lhs(), node as AST.Node, scope)
+      visit((node as AST.Assignment).rhs(), scope)
+    }
+    else { visitAll(node, scope) }
+  }
+
+  // ---- syntax ----
+
+  /** `import syntax { timing.within }`: each name is the syntax. */
+  def syntaxImports(): void {
+    for var i: Int = 0; i + 1 < words.count(); i++ {
+      if words.all()[i].text() == "import" && words.all()[i + 1].text() == "syntax" {
+        val end = words.text().indexOf("}", words.all()[i].offset())
+        var at = i + 2
+        while at < words.count() && words.all()[at].offset() < end {
+          if follows(at, ".") {
+            var first = at
+            while follows(first, ".") { first = first - 1 }
+            val each = words.all()[at]
+            index.use(words, at, shared.syntax(words.text().substring(words.all()[first].offset(), each.offset() + each.text().length())))
+          }
+          at = at + 1
+        }
+      }
+    }
+  }
+
+  def syntaxUse(use: AST.SyntaxUse, scope: LspNames): void {
+    val d = use.definition
+    if d == null {
+      visitAll(use, scope)
+      return
+    }
+    val name = if use.callName() == null { use.word() as String } else { use.callName() as String }
+    index.use(words, words.named(name, words.near(use.wordAt ?: use.location()), 1), shared.syntax(d.qualifiedName()))
+    // A Name the block is given is a variable there.
+    val inner = new LspNames(scope)
+    var i = 0
+    foreach part in d.partsList() {
+      if !part.isWord() {
+        val e = use.arguments.get(i)
+        i = i + 1
+        if part.kind() == "Name" && e is AST.Id {
+          val given = (e as AST.Id).name()
+          val word = nameWord(e, given)
+          var tp: String? = null
+          foreach b in d.bindersList() { if b.name() == part.name() { tp = typeText(b.typeRef()) } }
+          if word >= 0 { inner.declare(given, local(word, given, described(given, tp))) }
+        } else { visit(e, scope) }
+      }
+    }
+    visit(use.block, inner)
+  }
+
+  def syntaxVariable(part: AST.SyntaxPart, d: AST.SyntaxDefinition, scope: LspNames): void {
+    if part.isWord() { return }
+    val name = part.name() as String
+    val word = words.named(name, words.near(part.location()), 1)
+    if word < 0 { return }
+    scope.declare(name, local(word, name, described(name, part.shown())))
+    val kind = d.kinds.get(part.kind())
+    if kind != null { index.use(words, word + 1, shared.syntax(kind.qualifiedName())) }
+    if part.typeRef() != null { typeWords((part.typeRef() as AST.TypeNode).desc(), word + 2, scope) }
+  }
+
+  def syntaxDefinition(d: AST.SyntaxDefinition): void {
+    val scope = new LspNames(top)
+    typeParameters(d.typeParametersList(), scope)
+    foreach part in d.partsList() { syntaxVariable(part, d, scope) }
+    if d.trailing() != null { syntaxVariable(d.trailing() as AST.SyntaxPart, d, scope) }
+    foreach b in d.bindersList() {
+      typeNode(b.typeRef(), scope)
+      index.use(words, words.named(b.name(), words.near(b.location()), 1), scope.find(b.name()))
+    }
+    typeNode(d.result(), scope)
+    // The branches of a choice are typed apart; as written they are one expression.
+    visit(if d.templates.size() == 1 { d.templates.get(0) } else { d.rawtemplate }, scope)
+  }
+
+  // ---- members and types ----
+
+  def body(arguments: List[AST.Argument], types: List[AST.TypeParameter], outer: LspNames): LspNames {
+    val scope = new LspNames(outer)
+    typeParameters(types, scope)
+    foreach a in arguments { typeNode(a.typeRef(), scope) }
+    arguments(arguments, scope, null)
+    foreach a in arguments { visit(a.defaultValue(), scope) }
+    return scope
+  }
+
+  def visitMethod(m: AST.MethodDeclaration, outer: LspNames): void {
+    val scope = body(m.argsList(), m.typeParametersList(), outer)
+    typeNode(m.returnType(), scope)
+    visitAll(m.throwsTypesList(), scope)
+    visitAll(m.requiresList(), scope)
+    visitAll(m.ensuresList(), scope)
+    visit(m.block(), scope)
+  }
+
+  def visitMember(member: AST.MemberDeclaration, scope: LspNames): void {
+    if member is AST.MethodDeclaration { visitMethod(member as AST.MethodDeclaration, scope) }
+    else if member is AST.FieldDeclaration {
+      typeNode((member as AST.FieldDeclaration).typeRef(), scope)
+      visit((member as AST.FieldDeclaration).init(), scope)
+    } else if member is AST.DelegatedFieldDeclaration {
+      typeNode((member as AST.DelegatedFieldDeclaration).typeRef(), scope)
+      visit((member as AST.DelegatedFieldDeclaration).init(), scope)
+    } else if member is AST.ConstructorDeclaration {
+      val c = member as AST.ConstructorDeclaration
+      val inner = body(c.argsList(), new ArrayList[AST.TypeParameter](), scope)
+      visitAll(c.superInitsList(), inner)
+      visitAll(c.throwsTypesList(), inner)
+      visit(c.block(), inner)
+    }
+  }
+
+  def visitSections(sections: List[AST.AccessSection], scope: LspNames): void {
+    foreach s in sections { foreach m in s.membersList() { visitMember(m, scope) } }
+  }
+
+  def visitType(declaration: AST.TypeDeclaration): void {
+    host = declaration
+    val scope = new LspNames(top)
+    if declaration is AST.ClassDeclaration {
+      val c = declaration as AST.ClassDeclaration
+      typeParameters(c.typeParametersList(), scope)
+      typeNode(c.superClass(), scope)
+      visitAll(c.superInterfacesList(), scope)
+      if c.hasPrimary() {
+        // Field initializers see the primary constructor's parameters.
+        foreach s in c.sectionsList() {
+          foreach m in s.membersList() {
+            if m is AST.ConstructorDeclaration && (m as AST.ConstructorDeclaration).primary() {
+              arguments((m as AST.ConstructorDeclaration).argsList(), scope, null)
+            }
+          }
+        }
+      }
+      if c.defaultSectionOrNull() != null { foreach m in c.defaultSectionOrNull()!!.membersList() { visitMember(m, scope) } }
+      visitSections(c.sectionsList(), scope)
+      visitAll(c.invariantsList(), scope)
+      visitAll(c.historiesList(), scope)
+    } else if declaration is AST.InterfaceDeclaration {
+      val i = declaration as AST.InterfaceDeclaration
+      typeParameters(i.typeParametersList(), scope)
+      visitAll(i.superInterfacesList(), scope)
+      foreach m in i.methodsList() { visitMethod(m, scope) }
+    } else if declaration is AST.RecordDeclaration {
+      val r = declaration as AST.RecordDeclaration
+      typeParameters(r.typeParametersList(), scope)
+      foreach a in r.argsList() {
+        typeNode(a.typeRef(), scope)
+        visit(a.defaultValue(), scope)
+      }
+      visitAll(r.superInterfacesList(), scope)
+      visitSections(r.sectionsList(), scope)
+      visitAll(r.invariantsList(), scope)
+      visitAll(r.historiesList(), scope)
+    } else if declaration is AST.EnumDeclaration {
+      val e = declaration as AST.EnumDeclaration
+      typeParameters(e.typeParametersList(), scope)
+      foreach a in e.paramsList() { typeNode(a.typeRef(), scope) }
+      foreach c in e.constantsList() { visitAll(c.argsList(), scope) }
+      visitSections(e.sectionsList(), scope)
+    }
+    host = null
+  }
+
+  /** The names in the `import { … }` block. */
+  def imports(): void {
+    val clause: AST.ImportClause? = unit.imports()
+    if clause == null || clause!!.location() == null { return }
+    var word = words.near(clause!!.location())
+    if word < 0 || words.all()[word].text() != "import" { return }
+    val end = words.text().indexOf("}", words.all()[word].offset())
+    var imported: LspSymbol? = null
+    while word < words.count() && words.all()[word].offset() < end {
+      val each = words.all()[word]
+      if follows(word, ".") {
+        var first = word
+        while follows(first, ".") { first = first - 1 }
+        val path = words.text().substring(words.all()[first].offset(), each.offset() + each.text().length())
+        val tp = if Character::isUpperCase(each.text().charAt(0)) { resolved(path) } else { null }
+        imported = if tp is TypedAST.ClassType { shared.typeSymbol(tp as TypedAST.ClassType) } else { null }
+        index.use(words, word, imported)
+      } else if word > 0 && words.all()[word - 1].text() == "as" { index.use(words, word, imported) }
+      word = word + 1
+    }
+  }
+
+  /** Whether only `separator` stands between a word and the one before it. */
+  def follows(word: Int, separator: String): Boolean {
+    if word == 0 { return false }
+    val before = words.all()[word - 1]
+    return words.text().substring(before.offset() + before.text().length(), words.all()[word].offset()) == separator
+  }
+
+public:
+  /** Records what the file declares outside its bodies. */
+  def declare(): void {
+    foreach t in unit.toplevelsList() {
+      if t is AST.TypeDeclaration { declareType(t as AST.TypeDeclaration) }
+      else if t is AST.ExtensionDeclaration { foreach m in (t as AST.ExtensionDeclaration).methodsList() { declareMember(m) } }
+      else if t is AST.FunctionDeclaration {
+        val f = t as AST.FunctionDeclaration
+        declareMethod(f, f.name(), f.argsList())
+      }
+      else if t is AST.TypeAliasDeclaration {
+        val a = t as AST.TypeAliasDeclaration
+        val symbol = index.symbol("A:" + moduleName + a.name(), a.name(), SymbolKind::Class, a.name() + " = " + typeText(a.targetType()))
+        shared.alias(moduleName + a.name(), symbol)
+        declareAt(a, a.name(), symbol)
+      }
+      else if t is AST.SyntaxDefinition {
+        val d = t as AST.SyntaxDefinition
+        val symbol = shared.syntax(d.qualifiedName())
+        if symbol != null { index.declare(words, words.named(d.name(), words.near(d.location()) + 1, 1), symbol) }
+      }
+      else if t is AST.LocalVariableDeclaration { declareVariable(t as AST.LocalVariableDeclaration, top) }
+      else if t is AST.DestructuringDeclaration {
+        val d = t as AST.DestructuringDeclaration
+        declareNames(d.location(), d.namesList(), top)
+      }
+      else if t is AST.GlobalVariableDeclaration {
+        val found = bound(t)
+        if found is TypedAST.FieldDefinition {
+          val field = found as TypedAST.FieldDefinition
+          declareAt(t, field.name(), shared.fieldSymbol(field))
+        }
+      }
+    }
+  }
+
+  /** Records what each name of the file refers to. */
+  def resolve(): void {
+    imports()
+    syntaxImports()
+    foreach t in unit.toplevelsList() {
+      if t is AST.TypeDeclaration { visitType(t as AST.TypeDeclaration) }
+      else if t is AST.ExtensionDeclaration {
+        val e = t as AST.ExtensionDeclaration
+        val scope = new LspNames(top)
+        host = e
+        typeParameters(e.typeParametersList(), scope)
+        typeNode(e.receiverType(), scope)
+        foreach m in e.methodsList() { visitMethod(m, scope) }
+        host = null
+      }
+      else if t is AST.FunctionDeclaration {
+        val f = t as AST.FunctionDeclaration
+        val scope = body(f.argsList(), f.typeParametersList(), top)
+        typeNode(f.returnType(), scope)
+        visitAll(f.throwsTypesList(), scope)
+        visitAll(f.requiresList(), scope)
+        visitAll(f.ensuresList(), scope)
+        visit(f.block(), scope)
+      }
+      else if t is AST.SyntaxDefinition { syntaxDefinition(t as AST.SyntaxDefinition) }
+      else if t is AST.TypeAliasDeclaration {
+        val a = t as AST.TypeAliasDeclaration
+        val scope = new LspNames(top)
+        typeParameters(a.typeParametersList(), scope)
+        typeNode(a.targetType(), scope)
+      }
+      else if t is AST.GlobalVariableDeclaration {
+        typeNode((t as AST.GlobalVariableDeclaration).typeRef(), top)
+        visit((t as AST.GlobalVariableDeclaration).init(), top)
+      }
+      else { visit(t, top) }
+    }
+  }
+}
+
+/** A type as it was written. */
+final class LspDescriptors {
+public:
+  static def text(desc: AST.TypeDescriptor): String {
+    if desc is AST.PrimitiveType {
+      val name = desc.toString()
+      return if name == "void" { name } else { name.substring(0, 1).toUpperCase() + name.substring(1) }
+    }
+    if desc is AST.ReferenceType { return LspSharedNames::simple((desc as AST.ReferenceType).name()) }
+    if desc is AST.NullableType { return text((desc as AST.NullableType).inner()) + "?" }
+    if desc is AST.ArrayType { return text((desc as AST.ArrayType).component()) + "[]" }
+    if desc is AST.ParameterizedType {
+      val p = desc as AST.ParameterizedType
+      return text(p.component()) + "[" + all(p.paramsList()) + "]"
+    }
+    if desc is AST.FunctionType {
+      val f = desc as AST.FunctionType
+      return "(" + all(f.paramsList()) + ") -> " + text(f.result())
+    }
+    return desc.toString()
+  }
+
+  static def all(items: List[AST.TypeDescriptor]): String {
+    val out = new ArrayList[String]()
+    foreach each in items { out.add(text(each)) }
+    return String::join(", ", out)
+  }
+}

@@ -2,20 +2,13 @@ module onion.compiler.typing
 
 import {
   onion.compiler.AST
-  onion.compiler.SemanticError
   onion.compiler.TypedAST
   onion.compiler.Typing
   onion.compiler.typing.session.BodyTypingContext
 }
 
-final class LookupHost(val typing: Typing, val bodyContext: BodyTypingContext) {
+final class LookupHost(val typing: Typing, bodyContext: BodyTypingContext) extends UnitHost(bodyContext) {
 public:
-  def findMethods(target: TypedAST.ObjectType, name: String, params: TypedAST.Term[]): TypedAST.Method[] =
-    MethodResolution::findMethods(target, name, params, bodyContext.table())
-  def report(error: SemanticError, node: AST.Node, items: Object[]): void =
-    bodyContext.report(error, node, items)
-  def definition(): TypedAST.ClassType =
-    bodyContext.definition()
   def isAccessible(member: TypedAST.MemberRef, receiver: TypedAST.Type): Boolean =
     MemberAccess::isMemberAccessible(member, bodyContext.definition(), receiver)
   def ambiguousArguments(params: TypedAST.Term[], first: TypedAST.Method, second: TypedAST.Method): Object {

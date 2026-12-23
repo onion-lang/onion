@@ -7,6 +7,7 @@ import {
   java.util.LinkedHashMap
   onion.compiler.Modifier
   onion.compiler.TypedAST
+  onion.compiler.Types::*
   org.objectweb.asm.ClassWriter
   org.objectweb.asm.Opcodes
   org.objectweb.asm.Type as AsmType
@@ -130,7 +131,7 @@ private:
     // bridged to an own primitive one: a `null` through the base would throw (#3229).
     if !Modifier::isAbstract(slot.modifier()) {
       for var i: Int = 0; i < ownArgs.length; i++ {
-        if !isReference(AsmUtil::asmType(ownArgs[i])) && isReference(AsmUtil::asmType(slotArgs[i])) &&
+        if !AsmUtil::isReference(AsmUtil::asmType(ownArgs[i])) && AsmUtil::isReference(AsmUtil::asmType(slotArgs[i])) &&
            !(slotArgs[i] is TypedAST.TypeVariableType) { return false }
       }
     }
@@ -161,36 +162,20 @@ private:
     // Never final, as in javac: a subclass may bridge the same slot again, and a `final`
     // impl (inherited or own) must not freeze the bridge (#2680).
     val access = (asmModifier(impl.modifier()) & ~Opcodes::ACC_FINAL) | Opcodes::ACC_BRIDGE | Opcodes::ACC_SYNTHETIC
-    val bridgeArgTypes = new AsmType[slotArgs.length]
-    for var i: Int = 0; i < slotArgs.length; i++ { bridgeArgTypes[i] = AsmUtil::asmType(slotArgs[i]) }
+    val bridgeArgTypes = AsmUtil::asmTypes(slotArgs)
     val bridgeReturnType = AsmUtil::asmType(slot.returnType())
     val gen = MethodEmitter::newGenerator(cw, access, slot.name(), bridgeReturnType, bridgeArgTypes)
 
     val ownerType = AsmUtil::objectType(classDef.name())
     gen.loadThis()
-    for var i: Int = 0; i < bridgeArgTypes.length; i++ {
-      gen.loadArg(i)
-      val desired = AsmUtil::asmType(implArgs[i])
-      val provided = bridgeArgTypes[i]
-      if desired != provided {
-        if isReference(provided) && !isReference(desired) {
-          gen.unbox(desired)
-        } else if !isReference(provided) && isReference(desired) {
-          gen.valueOf(provided)
-        } else if isReference(desired) {
-          gen.checkCast(desired)
-        } else {
-          gen.cast(provided, desired)
-        }
-      }
-    }
+    gen.loadBridgeArguments(bridgeArgTypes, AsmUtil::asmTypes(implArgs))
     if classDef.isInterface() {
       gen.invokeInterface(ownerType, new AsmMethod(impl.name(), implDesc))
     } else {
       gen.invokeVirtual(ownerType, new AsmMethod(impl.name(), implDesc))
     }
     val implReturn = AsmUtil::asmType(impl.returnType())
-    if implReturn != AsmType::VOID_TYPE && !isReference(implReturn) && isReference(bridgeReturnType) {
+    if implReturn != AsmType::VOID_TYPE && !AsmUtil::isReference(implReturn) && AsmUtil::isReference(bridgeReturnType) {
       gen.valueOf(implReturn)
     }
     gen.returnValue()
@@ -414,8 +399,6 @@ private:
   static def plain(tp: TypedAST.Type): TypedAST.Type =
     if tp is TypedAST.NullableType { (tp as TypedAST.NullableType).unwrap() } else { tp }
 
-  static def isReference(tp: AsmType): Boolean = tp.getSort() == AsmType::OBJECT || tp.getSort() == AsmType::ARRAY
-
   static def paramDesc(args: TypedAST.Type[]): String {
     val text = new StringBuilder("(")
     foreach arg in args { text.append(AsmUtil::asmType(arg).getDescriptor()) }
@@ -444,8 +427,6 @@ private:
     if !(primitive is TypedAST.BasicType) || primitive === TypedAST.BasicType::VOID || !isClassType(box) { return false }
     return box.name() == CodegenGlue::boxedClassName(primitive as TypedAST.BasicType)
   }
-
-  static def isClassType(tp: Object): Boolean = tp is TypedAST.ClassType
 
   static def asmModifier(modifier: Int): Int {
     var access = 0

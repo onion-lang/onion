@@ -1,12 +1,14 @@
 module onion.compiler.effects
 
 import {
+  onion.compiler.Items
   java.util.ArrayList
   java.util.HashMap
   java.util.HashSet
   onion.compiler.Location
   onion.compiler.Modifier
   onion.compiler.TypedAST
+  onion.compiler.Types::*
   onion.compiler.toolbox.OnionTypeForms
 }
 
@@ -83,10 +85,6 @@ final class OnionEffectWalk {
 
   static val OBJECT: String = "java.lang.Object"
   static val BUILDER: String = "java.lang.StringBuilder"
-
-  static def nameOf(t: Object): String = (t as TypedAST.Type).name()
-
-  static def noTerms(): TypedAST.Term[] = new TypedAST.Term[0]
 
   /** What an operator or a map literal can call on an object operand: `+` `toString`, `==` `equals`, `<` `compareTo`, a key `hashCode`. */
   static def operatorCallbacks(): Set[String] {
@@ -583,7 +581,7 @@ public:
       case r: TypedAST.Return => termOrNull(r.term())
       case t: TypedAST.Throw =>
         termOrNull(t.term())
-        toLibrary(termList(t.term(), noTerms()), here(t.location()), null)
+        toLibrary(termList(t.term(), Items::noTerms()), here(t.location()), null)
       case y: TypedAST.Synchronized => termOrNull(y.term()); statementOrNull(y.statement())
       case t: TypedAST.Try =>
         val resources = t.resources()
@@ -629,7 +627,7 @@ public:
         method(c.method(), entry, c.target(), c.parameters())
       case c: TypedAST.SafeStaticExtensionCall =>
         termOrNull(c.target()); foreach p in c.parameters() { termOrNull(p) }
-        method(c.method(), entry, null, noTerms())
+        method(c.method(), entry, null, Items::noTerms())
       case c: TypedAST.CallStatic =>
         foreach p in c.parameters() { termOrNull(p) }
         method(c.method(), entry, null, c.parameters())
@@ -638,7 +636,7 @@ public:
         }
       case c: TypedAST.CallSuper =>
         termOrNull(c.target()); foreach p in c.params() { termOrNull(p) }
-        method(c.method(), entry, null, noTerms())
+        method(c.method(), entry, null, Items::noTerms())
         // `super.m()` into library code hands it `this`, which it can call back (#2601).
         if !(c.method() is TypedAST.MethodDefinition && isUnit(c.method())) {
           toLibrary(termList(c.target(), c.params()), entry, null)
@@ -702,7 +700,7 @@ public:
       case r: TypedAST.This => return
       case r: TypedAST.OuterThis => return
       // An omitted argument runs its default method: the call has that method's effects.
-      case d: TypedAST.DefaultArgument => method(d.method(), entry, null, noTerms())
+      case d: TypedAST.DefaultArgument => method(d.method(), entry, null, Items::noTerms())
       case v: TypedAST.BoolValue => return
       case v: TypedAST.ByteValue => return
       case v: TypedAST.ShortValue => return

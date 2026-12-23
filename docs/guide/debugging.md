@@ -51,6 +51,14 @@ An editor with the [language server](../tools/language-server.md) shows it when 
 
 ## Stop at a line
 
+In VS Code with the [Onion extension](../tools/language-server.md#vscode-integration), click in the
+margin beside the line and press F5. The program stops there and shows its variables.
+
+Other editors that speak the Debug Adapter Protocol, such as Neovim or Emacs, can do the same.
+[Set it up](../tools/language-server.md#debugging) with `onion-lsp --debug-adapter`.
+
+### With jdb
+
 Any JVM debugger can stop an Onion program and show its variables. Start the program so that it waits
 for one:
 
@@ -117,6 +125,7 @@ To time one part, use `Timing::measure("load") { load() }`.
 
 - Log with fields, so that you can search: `Log::error("could not save", ["id": id], e)`.
 - `server.accessLog()` gives every request an `id`. The line of an exception has the same one.
+- [Running in Production](production.md) covers logs, metrics and health checks.
 
 ## The compiler is wrong
 

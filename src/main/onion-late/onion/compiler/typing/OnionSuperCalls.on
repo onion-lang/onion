@@ -1,0 +1,261 @@
+module onion.compiler.typing
+
+import {
+  onion.compiler.AST
+  onion.compiler.Absent
+  onion.compiler.Items
+  onion.compiler.LocalContext
+  onion.compiler.Modifier
+  onion.compiler.TypedAST
+  java.util.ArrayList
+  java.util.IdentityHashMap
+  java.lang.Boolean as JBoolean
+  onion.compiler.SemanticError
+  onion.compiler.typing.session.BodyTypingContext
+}
+
+final class OnionSuperCalls {
+  val host: MethodCallReach
+
+  def abstractOrInaccessible(node: AST.SuperMethodCall, contextClass: TypedAST.ClassDefinition, m: TypedAST.Method): Boolean {
+    if !MemberAccess::isMemberAccessible(m, contextClass) {
+      // A private superclass method would compile and throw IllegalAccessError at run time.
+      host.report(SemanticError::METHOD_NOT_ACCESSIBLE, node, Items::of(m.affiliation(), node.name(), m.arguments(), contextClass))
+      return true
+    }
+    if Modifier::isAbstract(m.modifier()) {
+      host.report(SemanticError::SUPER_CALL_ABSTRACT_METHOD, node, Items::of(node.name(), m.affiliation()))
+      return true
+    }
+    return false
+  }
+
+  def superCallWithClosures(node: AST.SuperMethodCall, contextClass: TypedAST.ClassDefinition, context: LocalContext,
+                            expected: TypedAST.Type?, closures: Object): TypedAST.Term =
+    host.bidirectionalBuilt(node, node.name(), node.argsList(), node.typeArgsList(), new TypedAST.This(contextClass), contextClass.superClass(),
+      context, expected, closures,
+      (m: TypedAST.Method, finalParams: TypedAST.Term[]) -> (if abstractOrInaccessible(node, contextClass, m) { Absent::noTerm() } else { superCall(contextClass, m, finalParams, context) }))
+
+  def superCall(contextClass: TypedAST.ClassDefinition, m: TypedAST.Method, params: TypedAST.Term[], context: LocalContext): TypedAST.Term {
+    if context.isClosure() { return accessorCall(contextClass, m, params, Absent::noClassType()) }
+    return new TypedAST.CallSuper(new TypedAST.This(contextClass), m, params)
+  }
+
+public:
+  def this(calls: CallTyping, bodyContext: BodyTypingContext?, fallback: OnionCallFallback?) {
+    this.host = new MethodCallReach(calls, bodyContext, fallback)
+  }
+
+  def typeSuperMethodCall(node: AST.SuperMethodCall, context: LocalContext, expected: TypedAST.Type): TypedAST.Term {
+    if context.isStatic() {
+      // An extension method is static but has a receiver (`this`) (#2688).
+      if context.lookup("this") != null {
+        host.report(SemanticError::CURRENT_INSTANCE_NOT_AVAILABLE, node, Items::of(JBoolean::TRUE))
+      } else {
+        host.report(SemanticError::CURRENT_INSTANCE_NOT_AVAILABLE, node, new Object[0])
+      }
+      return Absent::noTerm()
+    }
+    val args = node.argsList()
+    if host.hasNamedArguments(args) { return withNamedArgs(node, context, expected) }
+    val contextClass = host.definition()
+    // An untyped lambda takes its parameter types from the superclass method (#2674).
+    val untyped = host.untypedClosureIndicesOf(args)
+    val declared = host.hasInstanceCandidate(contextClass.superClass(), node.name())
+    if !host.isEmptySet(untyped) && declared { return superCallWithClosures(node, contextClass, context, expected, untyped) }
+    val problemsBefore = host.problemCount()
+    val typed: TypedAST.Term[]? = host.typedTerms(args, context)
+    if typed == null {
+      val branching = host.branchingClosures(args)
+      if host.isEmptySet(branching) || !declared { return Absent::noTerm() }
+      host.dropProblemsSince(problemsBefore)
+      return superCallWithClosures(node, contextClass, context, expected, branching)
+    }
+    val parameters = typed as TypedAST.Term[]
+    val found = host.tryFindMethod(node, contextClass.superClass(), node.name(), parameters)
+    if found is TypedAST.Method {
+      val m = found as TypedAST.Method
+      if Modifier::isAbstract(m.modifier()) {
+        // No body to call: the JVM would throw AbstractMethodError (#2656).
+        host.report(SemanticError::SUPER_CALL_ABSTRACT_METHOD, node, Items::of(node.name(), m.affiliation()))
+        return Absent::noTerm()
+      }
+      // The method may be declared further up, so substitute along the whole chain (#2308).
+      val classSubst = host.hierarchySubstitution(contextClass.superClass(), m.affiliation(), true)
+      return host.buildCall(node, m, parameters, node.typeArgsList(), classSubst, expected, context, args,
+        (finalParams: TypedAST.Term[]) -> superCall(contextClass, m, finalParams, context))
+    }
+    if (found as JBoolean).booleanValue() {
+      // Not in the superclass chain: a default method of one of the class's own interfaces (#2675).
+      val viaInterface = interfaceDefault(node, contextClass, parameters)
+      if viaInterface is TypedAST.Method {
+        val m = viaInterface as TypedAST.Method
+        val iface = defaultOwner
+        val classSubst = host.hierarchySubstitution(iface, m.affiliation(), true)
+        return host.buildCall(node, m, parameters, node.typeArgsList(), classSubst, expected, context, args,
+          (finalParams: TypedAST.Term[]) -> interfaceCall(contextClass, m, finalParams, iface, context))
+      }
+      if (viaInterface as JBoolean).booleanValue() {
+        host.methodNotFound(node, contextClass, node.name(), host.types(parameters), false, Absent::noString())
+      }
+      return Absent::noTerm()
+    }
+    host.methodNotFound(node, contextClass, node.name(), host.types(parameters), false, Absent::noString())
+    return Absent::noTerm()
+  }
+
+  def interfaceCall(contextClass: TypedAST.ClassDefinition, m: TypedAST.Method, params: TypedAST.Term[], iface: TypedAST.ClassType, context: LocalContext): TypedAST.Term {
+    if context.isClosure() { return accessorCall(contextClass, m, params, iface) }
+    return new TypedAST.CallSuper(null, new TypedAST.This(contextClass), m, params, iface)
+  }
+
+  // The interface the last default method found is reached through.
+  var defaultOwner: TypedAST.ClassType
+
+  /**
+   * The one default method `name` among the direct interfaces: the method (its interface in
+   * `defaultOwner`), TRUE when there is none, FALSE when an error was reported. Two
+   * different defaults are ambiguous (E0006) unless one interface extends the other.
+   */
+  def interfaceDefault(node: AST.SuperMethodCall, contextClass: TypedAST.ClassDefinition, parameters: TypedAST.Term[]): Object {
+    val owners = new ArrayList[TypedAST.ClassType]()
+    val methods = new ArrayList[TypedAST.Method]()
+    foreach iface: TypedAST.ClassType in MethodCallGlue::interfaces(contextClass) {
+      foreach m: TypedAST.Method in onion.compiler.typing.MethodResolution::findMethods(iface, node.name(), parameters, host.table()) {
+        if !Modifier::isAbstract(m.modifier()) && !Modifier::isStatic(m.modifier()) {
+          var seen = false
+          foreach other: TypedAST.Method in methods { if other === m { seen = true } }
+          if !seen {
+            owners.add(iface)
+            methods.add(m)
+          }
+        }
+      }
+    }
+    // The most specific default wins, as in Java.
+    val keptOwners = new ArrayList[TypedAST.ClassType]()
+    val kept = new ArrayList[TypedAST.Method]()
+    for var i: Int = 0; i < methods.size(); i++ {
+      val m = methods.get(i)
+      var overridden = false
+      foreach other: TypedAST.Method in methods {
+        if other !== m && other.affiliation() !== m.affiliation() && host.isSuperType(m.affiliation(), other.affiliation()) { overridden = true }
+      }
+      if !overridden {
+        keptOwners.add(owners.get(i))
+        kept.add(m)
+      }
+    }
+    if kept.isEmpty() { return JBoolean::TRUE }
+    if kept.size() == 1 {
+      val m = kept.get(0)
+      if !MemberAccess::isMemberAccessible(m, contextClass) {
+        host.report(SemanticError::METHOD_NOT_ACCESSIBLE, node, Items::of(m.affiliation(), node.name(), m.arguments(), contextClass))
+        return JBoolean::FALSE
+      }
+      defaultOwner = keptOwners.get(0)
+      return m
+    }
+    val a = kept.get(0)
+    val b = kept.get(1)
+    host.report(SemanticError::AMBIGUOUS_METHOD, node,
+      Items::of(Items::of(a.affiliation(), node.name(), a.arguments()), Items::of(b.affiliation(), node.name(), b.arguments())))
+    return JBoolean::FALSE
+  }
+
+  /**
+   * `super.f(..)` inside a closure (#2636): the closure is a class of its own, so the enclosing
+   * class gets a private synthetic `access$super$f$..` holding the `super.f(..)`, and the
+   * closure calls that on the enclosing instance. Only the written arguments are passed; an
+   * omitted default stays in the accessor's body.
+   */
+  def accessorCall(contextClass: TypedAST.ClassDefinition, m: TypedAST.Method, params: TypedAST.Term[], interfaceOwner: TypedAST.ClassType?): TypedAST.Term {
+    val explicitIndices = new ArrayList[Integer]()
+    val mask = new StringBuilder()
+    for var i: Int = 0; i < params.length; i++ {
+      if params[i] is TypedAST.DefaultArgument {
+        mask.append("0")
+      } else {
+        explicitIndices.add(i)
+        mask.append("1")
+      }
+    }
+    val owner = host.nameOf(m.affiliation()).replace(".", "_")
+    val argNames = new StringBuilder()
+    val margs = m.arguments()
+    for var i: Int = 0; i < margs.length; i++ {
+      if i > 0 { argNames.append(",") }
+      argNames.append(margs[i].name())
+    }
+    val signature = Integer::toHexString(argNames.toString().hashCode())
+    val holder = contextClass.name().replace(".", "_")
+    val dollar = "$"
+    val name = "access" + dollar + "super" + dollar + m.name() + dollar + owner + dollar + signature + dollar + mask.toString() + dollar + holder
+    val count = explicitIndices.size()
+    val argTypes = new TypedAST.Type[count]
+    for var k: Int = 0; k < count; k++ { argTypes[k] = margs[explicitIndices.get(k).intValue()] }
+    val existing = contextClass.methods(name)
+    var accessor: TypedAST.Method? = null
+    if existing.length > 0 {
+      accessor = existing[0]
+    } else {
+      val acc = MethodCallGlue::accessorMethod(contextClass, name, argTypes, m)
+      val ctx = new onion.compiler.LocalContext()
+      ctx.setMethod(acc)
+      val slots = new Int[count]
+      for var k: Int = 0; k < count; k++ { slots[k] = ctx.add("p" + k, margs[explicitIndices.get(k).intValue()], false) }
+      val superParams = new TypedAST.Term[params.length]
+      for var i: Int = 0; i < params.length; i++ {
+        val k = explicitIndices.indexOf(Integer::valueOf(i))
+        if k < 0 { superParams[i] = params[i] } else { superParams[i] = new TypedAST.RefLocal(0, slots[k], margs[i]) }
+      }
+      val call = new TypedAST.CallSuper(null, new TypedAST.This(contextClass), m, superParams, interfaceOwner as TypedAST.ClassType)
+      var body: TypedAST.ActionStatement[]
+      if host.isVoid(m.returnType()) {
+        body = new TypedAST.ActionStatement[2]
+        body[0] = new TypedAST.ExpressionActionStatement(null, call)
+        body[1] = new TypedAST.Return(null, null)
+      } else {
+        body = new TypedAST.ActionStatement[1]
+        body[0] = new TypedAST.Return(null, call)
+      }
+      acc.setBlock(MethodCallGlue::block(body))
+      acc.setFrame(ctx.getContextFrame())
+      contextClass.add(acc)
+      accessor = acc
+    }
+    val passed = new TypedAST.Term[count]
+    for var k: Int = 0; k < count; k++ { passed[k] = params[explicitIndices.get(k).intValue()] }
+    return new TypedAST.Call(new TypedAST.OuterThis(contextClass), accessor as TypedAST.Method, passed)
+  }
+
+  // `super.f(b = 5)`: bind by name, as `this.f(b = 5)` does (#2650).
+  def withNamedArgs(node: AST.SuperMethodCall, context: LocalContext, expected: TypedAST.Type): TypedAST.Term {
+    val contextClass = host.definition()
+    val candidates = host.candidates(contextClass.superClass(), node.name(), false)
+    if candidates.isEmpty() {
+      host.methodNotFound(node, contextClass, node.name(), CallBits::noTypes(), false, Absent::noString())
+      return Absent::noTerm()
+    }
+    val args = node.argsList()
+    val pretyped = new IdentityHashMap[AST.Expression, TypedAST.Term]()
+    val pick: CallPick? = host.pickNamed(candidates, args, context,
+      (m: TypedAST.Method) -> host.hierarchySubstitution(contextClass.superClass(), m.affiliation(), true), pretyped)
+    if pick == null { return Absent::noTerm() }
+    val p = pick as CallPick
+    if p.kind() == 0 {
+      CallBits::reportNoNamedMatch(host, candidates, node, args, contextClass, node.name(), false, Absent::noString())
+      return Absent::noTerm()
+    }
+    if p.kind() == 2 {
+      host.ambiguousMethod(node, CallBits::method(p.first()), CallBits::method(p.second()), node.name(), Absent::noTypes())
+      return Absent::noTerm()
+    }
+    val m = CallBits::method(p.first())
+    val classSubst = host.hierarchySubstitution(contextClass.superClass(), m.affiliation(), true)
+    val params: TypedAST.Term[]? = host.processNamedArguments(node, args, m, context, pretyped)
+    if params == null { return Absent::noTerm() }
+    return host.buildNamedCall(node, m, params as TypedAST.Term[], node.typeArgsList(), classSubst, expected, context, args,
+      (finalParams: TypedAST.Term[]) -> superCall(contextClass, m, finalParams, context))
+  }
+}

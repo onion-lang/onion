@@ -1,6 +1,7 @@
 module onion.compiler
 
 import {
+  onion.compiler.Types::*
   java.util.ArrayList
   java.util.Arrays
   java.util.List
@@ -21,8 +22,6 @@ final class AnnotationTypes {
 
   static def rawOf(tp: Object): Object =
     if tp is TypedAST.AppliedClassType { (tp as TypedAST.AppliedClassType).raw() } else { tp }
-
-  static def nameOf(tp: Object): String = (tp as TypedAST.Type).name()
 
   static def isElement(tp: Object): Boolean {
     if tp is TypedAST.BasicType { return !(tp === TypedAST.BasicType::VOID) }

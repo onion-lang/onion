@@ -1,0 +1,155 @@
+module onion.compiler.typing
+
+import {
+  onion.compiler.OnionAstScans
+  java.util.ArrayList
+  onion.compiler.AST
+  onion.compiler.Types::*
+}
+
+/** What one side of a history relation says: `field` now, or `old(field)` shifted by `offset`. */
+final class HistorySide(val old: Boolean, val field: String, val shifted: Boolean, val offset: Int) { }
+
+/**
+ * Decides from the syntax alone whether a `history` clause is a preorder (RFC #2557, design
+ * 3.3): reflexive and transitive, or checking one call at a time would not check the object's
+ * whole life. Only the common shapes are classified.
+ */
+final class HistoryShapes {
+public:
+  def this {}
+
+  /** null when not classified, "" for a preorder, else the offending relation as source text. */
+  static def classify(e: AST.Expression): String? {
+    if e is AST.LogicalAnd {
+      val n = e as AST.LogicalAnd
+      return combine(classify(n.lhs()), classify(n.rhs()))
+    }
+    if e is AST.GreaterOrEqual { val n = e as AST.GreaterOrEqual; return relation(">=", n.lhs(), n.rhs()) }
+    if e is AST.LessOrEqual { val n = e as AST.LessOrEqual; return relation("<=", n.lhs(), n.rhs()) }
+    if e is AST.Equal { val n = e as AST.Equal; return relation("==", n.lhs(), n.rhs()) }
+    if e is AST.GreaterThan { val n = e as AST.GreaterThan; return strict(">", n.lhs(), n.rhs()) }
+    if e is AST.LessThan { val n = e as AST.LessThan; return strict("<", n.lhs(), n.rhs()) }
+    if e is AST.NotEqual { val n = e as AST.NotEqual; return strict("!=", n.lhs(), n.rhs()) }
+    return null
+  }
+
+  /** The plain relations, field then op: `>=`, `<=` or `==`, the field on the left (`old(n) <= n` is `n >=`). */
+  static def relations(e: AST.Expression, out: ArrayList[String]): void {
+    if e is AST.LogicalAnd {
+      val n = e as AST.LogicalAnd
+      relations(n.lhs(), out)
+      relations(n.rhs(), out)
+    } else if e is AST.GreaterOrEqual {
+      val n = e as AST.GreaterOrEqual
+      pair(">=", "<=", n.lhs(), n.rhs(), out)
+    } else if e is AST.LessOrEqual {
+      val n = e as AST.LessOrEqual
+      pair("<=", ">=", n.lhs(), n.rhs(), out)
+    } else if e is AST.Equal {
+      val n = e as AST.Equal
+      pair("==", "==", n.lhs(), n.rhs(), out)
+    }
+  }
+
+  static def pair(op: String, flipped: String, l: AST.Expression, r: AST.Expression, out: ArrayList[String]): void {
+    val a = side(l)
+    val b = side(r)
+    if a == null || b == null { return }
+    val x = a as HistorySide
+    val y = b as HistorySide
+    if !x.old && y.old && !y.shifted && x.field == y.field {
+      out.add(x.field)
+      out.add(op)
+    } else if x.old && !x.shifted && !y.old && x.field == y.field {
+      out.add(y.field)
+      out.add(flipped)
+    }
+  }
+
+  static def combine(a: String?, b: String?): String? {
+    if a != null && a != "" { return a }
+    if b != null && b != "" { return b }
+    if a != null && b != null { return "" }
+    return null
+  }
+
+  /** `x OP old(x)` or `old(x) OP x`, with an optional constant offset on the old side. */
+  static def relation(op: String, l: AST.Expression, r: AST.Expression): String? {
+    val a = side(l)
+    val b = side(r)
+    if a != null && b != null {
+      val x = a as HistorySide
+      val y = b as HistorySide
+      if !x.old && y.old && x.field == y.field { return offsetVerdict(op, x.field, y) }
+      if x.old && !y.old && x.field == y.field { return offsetVerdict(op, y.field, x) }
+    }
+    if mentionsOld(l) || mentionsOld(r) { return null }
+    return ""
+  }
+
+  /** `>`, `<`, `!=` against the old value are irreflexive: `h(a, a)` is false. */
+  static def strict(op: String, l: AST.Expression, r: AST.Expression): String? {
+    val a = side(l)
+    val b = side(r)
+    if a != null && b != null {
+      val x = a as HistorySide
+      val y = b as HistorySide
+      if !x.old && y.old && x.field == y.field { return x.field + " " + op + " old(" + x.field + ")" }
+      if x.old && !y.old && x.field == y.field { return "old(" + y.field + ") " + op + " " + y.field }
+    }
+    if mentionsOld(l) || mentionsOld(r) { return null }
+    return ""
+  }
+
+  /** A constant offset breaks reflexivity (`n >= old(n) + 1`) or transitivity (`n >= old(n) - 1`). */
+  static def offsetVerdict(op: String, field: String, old: HistorySide): String {
+    if !old.shifted || old.offset == 0 { return "" }
+    val k = old.offset
+    val shown = if k > 0 { "+ " + k } else { "- " + (-k) }
+    return field + " " + op + " old(" + field + ") " + shown
+  }
+
+  static def side(e: AST.Expression): HistorySide? {
+    if e is AST.UnqualifiedMethodCall {
+      val call = e as AST.UnqualifiedMethodCall
+      if call.name() == "old" && call.argsList().size() == 1 {
+        val f = OnionAstScans::fieldName(call.argsList().get(0))
+        if f == null { return null }
+        return new HistorySide(true, f as String, false, 0)
+      }
+    }
+    if e is AST.Addition {
+      val n = e as AST.Addition
+      if n.rhs() is AST.IntegerLiteral {
+        val inner = side(n.lhs())
+        if inner == null { return null }
+        val o = inner as HistorySide
+        if !o.old || o.shifted { return null }
+        return new HistorySide(true, o.field, true, (n.rhs() as AST.IntegerLiteral).value())
+      }
+    }
+    if e is AST.Subtraction {
+      val n = e as AST.Subtraction
+      if n.rhs() is AST.IntegerLiteral {
+        val inner = side(n.lhs())
+        if inner == null { return null }
+        val o = inner as HistorySide
+        if !o.old || o.shifted { return null }
+        return new HistorySide(true, o.field, true, -(n.rhs() as AST.IntegerLiteral).value())
+      }
+    }
+    val f = OnionAstScans::fieldName(e)
+    if f == null { return null }
+    return new HistorySide(false, f as String, false, 0)
+  }
+
+  static def mentionsOld(e: AST.Expression): Boolean {
+    if e is AST.UnqualifiedMethodCall { return (e as AST.UnqualifiedMethodCall).name() == "old" }
+    if e is AST.BinaryExpression {
+      val b = e as AST.BinaryExpression
+      return mentionsOld(b.lhs()) || mentionsOld(b.rhs())
+    }
+    return false
+  }
+}

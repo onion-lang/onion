@@ -22,31 +22,49 @@ Language support for the [Onion programming language](https://github.com/onion-l
 Syntax highlighting and editor configuration work out of the box with no
 external dependencies — just install the extension and open a `.on` file.
 
-### Optional: Language Server
+### With Onion Installed
 
-The extension can also talk to an Onion language server (`onion-lsp`) for
-richer features (diagnostics, completion, hover, outline) **if one is
-installed**. The language server is not bundled and is still in development; the
-extension detects its absence and runs in highlighting-only mode without
-errors. When an `onion-lsp` executable is available it is picked up
-automatically (see configuration below).
+Errors, completion, navigation, quick fixes and debugging come from `onion-lsp`, which is part of
+[Onion](https://github.com/onion-lang/onion#installation) and needs a JDK (17 or later). The extension
+looks for it in `ONION_HOME/bin`, on the `PATH` and in the usual install locations. Without it, only
+highlighting works.
+
+## Debugging
+
+Click in the margin to set a breakpoint, and press F5. No `launch.json` is needed:
+
+- a file in a project's `src/` runs as `onion run`
+- a file in a project's `tests/` runs as `onion test`
+- any other file runs as a script
+
+Add a `launch.json` to pass arguments or attach to a running program:
+
+```json
+{
+  "version": "0.2.0",
+  "configurations": [
+    { "type": "onion", "request": "launch", "name": "Script", "program": "${file}", "args": ["--count", "3"] },
+    { "type": "onion", "request": "launch", "name": "Tests", "command": "test", "cwd": "${workspaceFolder}" },
+    { "type": "onion", "request": "attach", "name": "Attach", "port": 5005 }
+  ]
+}
+```
+
+[Every key, and what the debugger can do](https://onion-lang.org/tools/language-server/#debugging).
+Debugging needs an Onion release after 0.170.0.
 
 ## Configuration
 
-- `onion.serverPath`: Path to the Onion language server (`onion-lsp`). Leave
-  empty to auto-discover via `ONION_HOME/bin/onion-lsp` or common install
-  locations.
+- `onion.serverPath`: Path to `onion-lsp`. Leave empty to let the extension find it.
 - `onion.trace.server`: Trace VS Code ↔ server communication (`off`,
   `messages`, `verbose`).
-
-To enable the optional server, set `ONION_HOME` (so `$ONION_HOME/bin/onion-lsp`
-resolves) or point `onion.serverPath` at the executable directly.
 
 ## Commands
 
 - **Onion: Restart Language Server** — Restarts the language server (or reports
   that none was found).
 - **Onion: Run Script** — Runs the current `.on` file with the Onion script runner.
+- **Onion: Debug File** — Debugs the current `.on` file, as F5 does without a `launch.json`.
 
 ## Feature Status
 
@@ -62,8 +80,11 @@ resolves) or point `onion.serverPath` at the executable directly.
 | Document Symbols / Outline | ✅ Supported with `onion-lsp` (classes, interfaces, methods, enums) |
 | Workspace Symbols | ✅ Supported with `onion-lsp` (open documents and their projects) |
 | Signature Help | ✅ Supported with `onion-lsp` (method signatures while typing calls) |
+| Quick Fixes | ✅ Supported with `onion-lsp` (imports, misspelled names, null checks, missing cases and methods) |
+| Inlay Hints | ✅ Supported with `onion-lsp` (inferred types, parameter names of literal arguments) |
 | Rename Symbol | ✅ Supported with `onion-lsp` (by scope, across the project) |
 | Run Script | ✅ Supported |
+| Debugging | ✅ Supported with `onion-lsp` (scripts, projects and tests) |
 
 ## Development
 

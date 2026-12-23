@@ -1,0 +1,244 @@
+module onion.compiler.typing
+
+import {
+  java.util.ArrayList
+  java.util.Collection
+  java.util.HashSet
+  java.util.List
+  java.util.Set
+  onion.compiler.AST
+  onion.compiler.Absent
+  onion.compiler.LocalContext
+  onion.compiler.TypedAST
+}
+
+final class OnionArgumentHelpers {
+  static def isConstant(term: TypedAST.Term): Boolean =
+    term is TypedAST.IntValue || term is TypedAST.LongValue || term is TypedAST.DoubleValue ||
+      term is TypedAST.FloatValue || term is TypedAST.ShortValue || term is TypedAST.ByteValue ||
+      term is TypedAST.CharacterValue || term is TypedAST.BoolValue || term is TypedAST.StringValue ||
+      term is TypedAST.NullValue
+
+  /**
+   * Whether `term` only reads locals and computes on primitives: no call, no field or array
+   * access, no store, nothing that can throw. Division and remainder are left out (an integer
+   * division by zero throws), and so is `==` on references (it calls `equals`).
+   */
+  static def isSideEffectFree(term: TypedAST.Term): Boolean {
+    if isConstant(term) { return true }
+    if term is TypedAST.RefLocal { return true }
+    if term is TypedAST.UnaryTerm {
+      val u = term as TypedAST.UnaryTerm
+      return CallParts::typeOf(u).isBasicType() && isSideEffectFree(u.operand())
+    }
+    if term is TypedAST.BinaryTerm {
+      val b = term as TypedAST.BinaryTerm
+      return !CallSupportGlue::isDivModElvis(b) &&
+        CallParts::typeOf(b).isBasicType() && CallParts::typeOf(b.lhs()).isBasicType() &&
+        CallParts::typeOf(b.rhs()).isBasicType() && isSideEffectFree(b.lhs()) && isSideEffectFree(b.rhs())
+    }
+    return false
+  }
+
+public:
+  def this { }
+
+  def mentionsTypeVariable(t: TypedAST.Type): Boolean {
+    val x: Object = t
+    if x is TypedAST.TypeVariableType { return true }
+    if x is TypedAST.AppliedClassType {
+      foreach a in (x as TypedAST.AppliedClassType).typeArguments() {
+        if mentionsTypeVariable(a) { return true }
+      }
+      return false
+    }
+    if x is TypedAST.ArrayType { return mentionsTypeVariable((x as TypedAST.ArrayType).base()) }
+    if x is TypedAST.NullableType { return mentionsTypeVariable((x as TypedAST.NullableType).innerType()) }
+    if x is TypedAST.WildcardType {
+      val w = x as TypedAST.WildcardType
+      if mentionsTypeVariable(w.upperBound()) { return true }
+      val lower: TypedAST.Type? = w.lowerBoundOrNull()
+      return lower != null && mentionsTypeVariable(lower)
+    }
+    return false
+  }
+
+  /** The primitive a non-nullable box class type (`java.lang.Integer`) stands for; null if none. */
+  def primitiveOfNonNullBox(slot: TypedAST.Type): TypedAST.BasicType {
+    val x: Object = slot
+    if x is TypedAST.ClassType && !slot.isNullable() { return CallSupportGlue::primitiveOfBoxName(slot.name()) }
+    val none: TypedAST.BasicType? = null
+    return none as TypedAST.BasicType
+  }
+
+  def namedArgNames(args: List[AST.Expression]): List[String] {
+    val names = new ArrayList[String]()
+    foreach a in args {
+      if CallParts::isNamed(a) { names.add(CallParts::named(a).name()) }
+    }
+    return names
+  }
+
+  def positionalCount(args: List[AST.Expression]): Int {
+    var n = 0
+    foreach a in args {
+      if CallParts::isNamed(a) { return n }
+      n++
+    }
+    return n
+  }
+
+  def hasNamedArguments(args: List[AST.Expression]): Boolean {
+    foreach a in args {
+      if CallParts::isNamed(a) { return true }
+    }
+    return false
+  }
+
+  /** Every named argument names a parameter, and the positional ones fit. */
+  def isCompatibleWithNamedArgs(method: TypedAST.Method, names: Set[String], positionalCount: Int): Boolean {
+    val params = new HashSet[String]()
+    foreach n in CallParts::parameterNames(method) { params.add(n) }
+    return params.containsAll(names) && positionalCount <= method.arguments().length
+  }
+
+  /**
+   * The first named argument whose name is no candidate's parameter (null if none), so the
+   * caller can report E0043 instead of a generic not-found.
+   */
+  def findUnknownNamedArg(candidates: Collection[TypedAST.Method], args: List[AST.Expression]): AST.NamedArgument {
+    val none: AST.NamedArgument? = null
+    if candidates.isEmpty() { return none as AST.NamedArgument }
+    val sets = new ArrayList[Set[String]]()
+    foreach m in candidates {
+      val s = new HashSet[String]()
+      foreach n in CallParts::parameterNames(m) { s.add(n) }
+      sets.add(s)
+    }
+    foreach a in args {
+      if CallParts::isNamed(a) {
+        val name = CallParts::named(a).name()
+        var known = false
+        foreach s in sets {
+          if s.contains(name) { known = true }
+        }
+        if !known { return CallParts::named(a) }
+      }
+    }
+    return none as AST.NamedArgument
+  }
+
+  def parameterNames(candidates: Collection[TypedAST.Method]): List[String] {
+    val names = new ArrayList[String]()
+    foreach m in candidates {
+      foreach n in CallParts::parameterNames(m) { names.add(n) }
+    }
+    return names
+  }
+
+  /** `params` filled up with the method's defaults; null when a missing one has no default. */
+  def fillDefaultArguments(params: TypedAST.Term[], method: TypedAST.Method): TypedAST.Term[] {
+    val withDefaults = method.argumentsWithDefaults()
+    if params.length >= withDefaults.length { return params }
+    val result = new TypedAST.Term[withDefaults.length]
+    System::arraycopy(params, 0, result, 0, params.length)
+    for var i: Int = params.length; i < withDefaults.length; i++ {
+      val d = withDefaults[i].defaultValue()
+      if d.isEmpty() { return Absent::noTerms() }
+      result[i] = d.get() as TypedAST.Term
+    }
+    return result
+  }
+
+  /** A lambda whose parameter types come from the callee, or whose body never returns normally. */
+  def hasUntypedParams(closure: AST.ClosureExpression): Boolean {
+    foreach arg in closure.argsList() {
+      val typeRef: AST.TypeNode? = arg.typeRef()
+      if typeRef == null { return true }
+    }
+    return CallSupportGlue::neverReturnsNormally(closure)
+  }
+
+  def untypedClosureIndices(args: List[AST.Expression]): Int[] {
+    val found = new ArrayList[Integer]()
+    for var i: Int = 0; i < args.size(); i++ {
+      if isClosureWithUntypedParams(args[i]) { found.add(i) }
+    }
+    val result = new Int[found.size()]
+    for var i: Int = 0; i < found.size(); i++ { result[i] = found[i].intValue() }
+    return result
+  }
+
+  def isClosureWithUntypedParams(expr: AST.Expression): Boolean {
+    if CallParts::isClosure(expr) { return hasUntypedParams(CallParts::closure(expr)) }
+    if expr is AST.BlockExpression {
+      val elements = (expr as AST.BlockExpression).elementsList()
+      if elements.isEmpty() { return false }
+      val last: Object = elements.get(elements.size() - 1)
+      return CallParts::isClosure(last) && hasUntypedParams(CallParts::closure(last))
+    }
+    return false
+  }
+
+  /**
+   * Makes a call's explicit arguments run in the order they are written (#2767, #2801): each
+   * reordered argument that is not a constant goes into a temporary, in written order, at the
+   * first explicit slot. `params` comes back unchanged when the order is already right, when
+   * every argument is side-effect-free (#2800), or for a shape this does not handle.
+   */
+  def evaluateInWrittenOrder(args: List[AST.Expression], paramNames: List[String], params: TypedAST.Term[],
+                             context: LocalContext): TypedAST.Term[] {
+    val contextOrNull: LocalContext? = context
+    if contextOrNull == null || !hasNamedArguments(args) { return params }
+    val positional = positionalCount(args)
+    val order = new ArrayList[Integer]()
+    for var i: Int = 0; i < positional; i++ { order.add(i) }
+    for var i: Int = positional; i < args.size(); i++ {
+      if CallParts::isNamed(args[i]) { order.add(paramNames.indexOf(CallParts::named(args[i]).name())) }
+    }
+    val seen = new HashSet[Integer]()
+    foreach boxed in order {
+      val i = boxed.intValue()
+      if i < 0 || i >= params.length { return params }
+      if !seen.add(boxed) { return params }
+    }
+    var sorted = true
+    for var k: Int = 1; k < order.size(); k++ {
+      if order[k - 1].intValue() > order[k].intValue() { sorted = false }
+    }
+    if sorted { return params }
+    foreach boxed in order {
+      val term: TypedAST.Term? = params[boxed.intValue()]
+      if term == null { return params }
+      val tp: TypedAST.Type? = (term as TypedAST.Term).`type`()
+      if tp == null { return params }
+      val t = tp as TypedAST.Type
+      if t.isBottomType() || CallSupportGlue::isVoid(t) { return params }
+    }
+    var allFree = true
+    foreach boxed in order {
+      if !isSideEffectFree(params[boxed.intValue()]) { allFree = false }
+    }
+    if allFree { return params }
+
+    val result = CallParts::copyTerms(params)
+    val stores = new ArrayList[TypedAST.Term]()
+    foreach boxed in order {
+      val i = boxed.intValue()
+      val term = params[i]
+      if !isConstant(term) {
+        val bind = CallSupportGlue::newLocal(context, CallParts::typeOf(term))
+        stores.add(new TypedAST.SetLocal(bind, term))
+        result[i] = new TypedAST.RefLocal(bind)
+      }
+    }
+    if stores.isEmpty() { return params }
+    var first = order[0].intValue()
+    foreach boxed in order {
+      if boxed.intValue() < first { first = boxed.intValue() }
+    }
+    stores.add(result[first])
+    result[first] = CallSupportGlue::begin(CallParts::termArray(stores))
+    return result
+  }
+}

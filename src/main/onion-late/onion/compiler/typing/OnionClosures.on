@@ -15,6 +15,7 @@ import {
   onion.compiler.Location
   onion.compiler.SemanticError
   onion.compiler.TypedAST
+  onion.compiler.Types::*
 }
 
 /**
@@ -38,13 +39,6 @@ final class OnionClosures {
   /** What a memo holds for "no result". */
   val absent: Object
 
-  static def asType(x: Object): TypedAST.Type = x as TypedAST.Type
-  static def asClass(x: Object): TypedAST.ClassType = x as TypedAST.ClassType
-  static def basic(x: Object): TypedAST.BasicType = x as TypedAST.BasicType
-  static def isClass(x: Object): Boolean = x is TypedAST.ClassType
-  static def isBasic(x: Object): Boolean = x is TypedAST.BasicType
-  static def isNullable(x: Object): Boolean = x is TypedAST.NullableType
-  static def nameOf(x: Object): String = (x as TypedAST.Type).name()
   static def nothing(): Object {
     val absentValue: Object? = null
     return absentValue as Object
@@ -68,12 +62,12 @@ final class OnionClosures {
     var inferredTarget: TypedAST.ClassType? = null
     if relaxed && expected != null {
       val e = expected as TypedAST.Type
-      if isClass(e) {
-        if asClass(e).isInterface() { inferredTarget = asClass(e) }
+      if isClassType(e) {
+        if asClassType(e).isInterface() { inferredTarget = asClassType(e) }
       } else if isNullable(e) {
         // A nullable function type `F?` hands its parameter types to the lambda like `F` (#3318).
         val inner: TypedAST.Type? = host.nullableUnwrap(e)
-        if inner != null && isClass(inner) && asClass(inner).isInterface() { inferredTarget = asClass(inner) }
+        if inner != null && isClassType(inner) && asClassType(inner).isInterface() { inferredTarget = asClassType(inner) }
       }
     }
 
@@ -81,8 +75,8 @@ final class OnionClosures {
     if rawTypeRef == null {
       val mapped: TypedAST.Type? = host.mapFrom(node.typeRef())
       if mapped != null {
-        if isClass(mapped) {
-          rawTypeRef = asClass(mapped)
+        if isClassType(mapped) {
+          rawTypeRef = asClassType(mapped)
         } else {
           host.report(SemanticError::INTERFACE_REQUIRED, node.typeRef(), Items::of(mapped))
         }
@@ -380,8 +374,8 @@ final class OnionClosures {
   }
 
   def matchesSamOrUnknown(node: AST.ClosureExpression, context: LocalContext, target: TypedAST.Type): Int {
-    if !isClass(target) { return -1 }
-    val ct = AppliedTypeViews::functionalView(asClass(target))
+    if !isClassType(target) { return -1 }
+    val ct = AppliedTypeViews::functionalView(asClassType(target))
     val raw = host.rawOf(ct)
     val abstracts = new ArrayList[TypedAST.Method]()
     val names = new LinkedHashSet[String]()
@@ -435,7 +429,7 @@ final class OnionClosures {
 
   /** A box (`java.lang.Integer`) as its primitive; any other type as it is (#306). */
   def unboxBoxedPrimitive(tp: TypedAST.Type): TypedAST.Type {
-    if isClass(tp) {
+    if isClassType(tp) {
       val bt: TypedAST.BasicType? = host.unboxedType(tp)
       if bt != null { return asType(bt) }
     }
@@ -521,7 +515,7 @@ final class OnionClosures {
 
   /** A primitive as its box, since a type argument is a reference type. */
   def boxed(t: TypedAST.Type): TypedAST.Type {
-    if isBasic(t) && !host.isVoid(t) { return asType(host.boxedType(basic(t))) }
+    if isBasic(t) && !host.isVoid(t) { return asType(host.boxedType(asBasic(t))) }
     return t
   }
 
@@ -684,7 +678,7 @@ final class OnionClosures {
    */
   def acceptsVoidTail(returnType: TypedAST.Type): Boolean {
     if isNullable(returnType) { return true }
-    if isClass(returnType) && nameOf(returnType) == "java.lang.Void" { return true }
+    if isClassType(returnType) && nameOf(returnType) == "java.lang.Void" { return true }
     return Objects::equals(returnType, host.rootClass()) || host.isTypeVariable(returnType)
   }
 

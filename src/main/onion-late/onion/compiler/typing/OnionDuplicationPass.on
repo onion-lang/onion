@@ -10,6 +10,7 @@ import {
   onion.compiler.Modifier
   onion.compiler.SemanticError
   onion.compiler.TypedAST
+  onion.compiler.Types::*
   onion.compiler.generics.Erasure
 }
 
@@ -39,9 +40,7 @@ final class DuplicationRun {
   // signature replaces one (#2746, #2754).
   var inRecordBody: Boolean
 
-  static def nameOf(x: Object): String = (x as TypedAST.Type).name()
   static def descriptor(tp: TypedAST.Type): String = DuplicationHost::descriptor(tp)
-  static def asType(x: Object): TypedAST.Type = x as TypedAST.Type
 
   /** The members of a declaration's sections: the default one first, if any. */
   static def membersOf(defaultSection: AST.AccessSection?, sections: java.util.List[AST.AccessSection]): java.util.List[AST.MemberDeclaration] {

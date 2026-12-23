@@ -16,7 +16,6 @@ public:
   }
 
   static def HiddenShapeMethod(): String = "onion" + "$" + "$" + "jsonShape"
-  static def NestedTag(): String = "Nested"
   static def isJsonFormat(format: String): Boolean = format.equalsIgnoreCase("json")
 
   static def firstJsonClause(declaration: AST.RecordDeclaration): AST.ShapeClause? {
@@ -24,13 +23,6 @@ public:
       if isJson(clause) { return clause }
     }
     return null
-  }
-
-  static def allJson(declaration: AST.RecordDeclaration): Boolean {
-    foreach clause in declaration.shapesList() {
-      if !isJson(clause) { return false }
-    }
-    return !declaration.shapesList().isEmpty()
   }
 
   static def tagOfAst(typeRef: AST.TypeNode?): String? = ComponentTags::inOnion.jsonTagOfAst(typeRef)

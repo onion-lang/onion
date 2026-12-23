@@ -159,14 +159,6 @@ public:
     return candidates(target, name, compute)
   }
 
-  def specializedArgsOf(views: Object, method: TypedAST.Method, compute: Supplier[TypedAST.Type[]]): TypedAST.Type[] {
-    val known: TypedAST.Type[]? = specializedArgsIfKnown(views, method)
-    if known != null { return known }
-    val fresh = compute.get()
-    rememberSpecializedArgs(views, method, fresh)
-    return fresh
-  }
-
   def specializedArgsIfKnown(views: Object, method: TypedAST.Method): TypedAST.Type[] = specializedArgsIfKnownImpl(views, method) as TypedAST.Type[]
 
 private:

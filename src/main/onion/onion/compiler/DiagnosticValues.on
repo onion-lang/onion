@@ -29,8 +29,6 @@ public:
 
   def withClass(name: String): CompilationContext = copy(currentClassOrNull = name)
   def withMethod(name: String): CompilationContext = copy(currentMethodOrNull = name)
-  def withPhase(phase: String): CompilationContext = copy(currentPhase = phase)
-  def clearMethod(): CompilationContext = copy(currentMethodOrNull = null)
   def clearClass(): CompilationContext = copy(currentClassOrNull = null, currentMethodOrNull = null)
 }
 

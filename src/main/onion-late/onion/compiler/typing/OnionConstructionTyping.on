@@ -9,6 +9,7 @@ import {
   onion.compiler.SemanticError
   onion.compiler.SemanticErrorReporter
   onion.compiler.TypedAST
+  onion.compiler.Types::*
 }
 
 /** A varargs constructor that takes the arguments spread: its formals and its trailing array type. */
@@ -44,7 +45,6 @@ public:
 final class OnionConstructionTyping {
   val host: ConstructionHost
 
-  static def asType(x: Object): TypedAST.Type = x as TypedAST.Type
   static def noRefs(): TypedAST.ConstructorRef[] {
     val absent: TypedAST.ConstructorRef[]? = null
     return absent as TypedAST.ConstructorRef[]
@@ -53,11 +53,6 @@ final class OnionConstructionTyping {
     val result = new Int[list.size()]
     for var i: Int = 0; i < result.length; i++ { result[i] = list[i] }
     return result
-  }
-  static def one(t: TypedAST.Term): TypedAST.Term[] {
-    val a = new TypedAST.Term[1]
-    a[0] = t
-    return a
   }
   static def expressions(list: java.util.List[AST.Expression]): AST.Expression[] =
     list.toArray(new AST.Expression[0])
@@ -73,8 +68,6 @@ final class OnionConstructionTyping {
   /** `c`'s formals: substituted at `typeRef`'s type arguments when it is applied, else as declared. */
   def formalsOf(typeRef: TypedAST.ClassType, c: TypedAST.ConstructorRef): TypedAST.Type[] =
     if typeRef is TypedAST.AppliedClassType { host.substitutedFormals(typeRef, c) } else { c.getArgs() }
-
-  static def isTypeVariable(t: TypedAST.Type?): Boolean = t is TypedAST.TypeVariableType
 
   /** The varargs constructors that accept `parameters` spread into their trailing array. */
   def varargCandidates(typeRef: TypedAST.ClassType, parameters: TypedAST.Term[]): java.util.ArrayList[VarargCandidate] {
@@ -663,7 +656,7 @@ public:
     if targetType is TypedAST.ObjectType {
       val part = host.slice(target, indexRaw)
       if part != null { return part }
-      val params = one(widenMapIndex(asType(targetType), indexRaw))
+      val params = Items::term(widenMapIndex(asType(targetType), indexRaw))
       val method: TypedAST.Method? = elementMethod(node, targetType as TypedAST.ObjectType, params)
       if method == null {
         host.report(SemanticError::METHOD_NOT_FOUND, node, Items::of(targetType, elementAccessor(targetType), host.types(params)))
@@ -697,7 +690,7 @@ public:
       return Absent::noTerm()
     }
     if targetType is TypedAST.ObjectType {
-      val params = one(indexRaw)
+      val params = Items::term(indexRaw)
       val method: TypedAST.Method? = elementMethod(node, targetType as TypedAST.ObjectType, params)
       if method == null {
         host.report(SemanticError::METHOD_NOT_FOUND, node, Items::of(target.`type`(), elementAccessor(targetType), host.types(params)))

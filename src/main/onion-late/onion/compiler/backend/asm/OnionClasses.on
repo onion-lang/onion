@@ -7,6 +7,8 @@ import {
   java.util.HashSet
   onion.compiler.Modifier
   onion.compiler.TypedAST
+  onion.compiler.Types
+  onion.compiler.Types::*
   org.objectweb.asm.ClassWriter
   org.objectweb.asm.Opcodes
   org.objectweb.asm.Type as AsmType
@@ -30,8 +32,6 @@ final class OnionClasses {
 
   /** The character that separates a nested type's name from its host's in a JVM name. */
   static val DOLLAR: Int = 36
-
-  static def nameOf(x: Object): String = (x as TypedAST.Type).name()
 
   /** The JVM access flags of an Onion modifier. */
   static def access(modifier: Int): Int {

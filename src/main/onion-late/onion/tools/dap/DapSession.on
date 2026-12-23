@@ -1,0 +1,838 @@
+module onion.tools.dap
+
+import {
+  com.sun.jdi.Bootstrap
+  com.sun.jdi.Location
+  com.sun.jdi.ObjectReference
+  com.sun.jdi.ReferenceType
+  com.sun.jdi.StackFrame
+  com.sun.jdi.ThreadReference
+  com.sun.jdi.VMDisconnectedException
+  com.sun.jdi.Value
+  com.sun.jdi.VirtualMachine
+  com.sun.jdi.connect.AttachingConnector
+  com.sun.jdi.connect.Connector
+  com.sun.jdi.connect.ListeningConnector
+  com.sun.jdi.event.BreakpointEvent
+  com.sun.jdi.event.ClassPrepareEvent
+  com.sun.jdi.event.Event
+  com.sun.jdi.event.EventSet
+  com.sun.jdi.event.ExceptionEvent
+  com.sun.jdi.event.LocatableEvent
+  com.sun.jdi.event.StepEvent
+  com.sun.jdi.event.VMDeathEvent
+  com.sun.jdi.event.VMDisconnectEvent
+  com.sun.jdi.event.VMStartEvent
+  com.sun.jdi.request.EventRequest
+  com.sun.jdi.request.ExceptionRequest
+  com.sun.jdi.request.StepRequest
+  java.io.File
+  java.io.InputStream
+  java.io.InputStreamReader
+  java.io.OutputStream
+  java.lang.Boolean as JBoolean
+  java.nio.charset.StandardCharsets
+  java.nio.file.Files as JFiles
+  java.nio.file.Path
+  java.util.ArrayList
+  java.util.LinkedHashMap
+  java.util.List
+  java.util.Map
+  java.util.concurrent.ExecutorService
+  java.util.concurrent.Executors
+  java.util.concurrent.TimeUnit
+}
+
+/** What a `variablesReference` stands for: the names of a frame, the static fields of a class, or the parts of a value. */
+record DapHandle(thread: ThreadReference, depth: Int, value: ObjectReference?, owner: ReferenceType?)
+
+/**
+ * The debug adapter of `onion-lsp --debug-adapter`: an editor speaks the Debug Adapter
+ * Protocol to it, and it runs and controls the program through the JVM's debug interface.
+ *
+ * One thread reads the editor's requests, one the program's events. Deciding whether to stop
+ * may run code of the program, which itself causes events, so it has a thread of its own.
+ */
+final class DapSession(val connection: DapConnection) {
+  val values: DapValues = new DapValues()
+  val sources: DapSources = new DapSources()
+  val breakpoints: DapBreakpoints = new DapBreakpoints(sources)
+  val decisions: ExecutorService = Executors::newSingleThreadExecutor((r: Runnable) -> background("decisions", r))
+  /** Guards what a stop owns: the handles, and reading or resuming the stopped program. */
+  val lock: Object = new Object()
+  val frames: ArrayList[DapHandle] = new ArrayList[DapHandle]()
+  val handles: ArrayList[DapHandle] = new ArrayList[DapHandle]()
+  var vm: VirtualMachine? = null
+  var process: Process? = null
+  var listener: ListeningConnector? = null
+  var listening: Map[String, Connector.Argument]? = null
+  /** The message number of a `runInTerminal` that has not been answered. */
+  var terminalRequest: Int = -1
+  var inTerminal: Boolean = false
+  var launched: Boolean = false
+  var noDebug: Boolean = false
+  var stopped: Boolean = false
+  var ended: Boolean = false
+  var configured: Boolean = false
+  /** The event the program waits at before its first line. */
+  var first: EventSet? = null
+  var thrown: ExceptionEvent? = null
+  var filters: List[String] = new ArrayList[String]()
+
+  static def background(name: String, body: Runnable): Thread {
+    val thread = new Thread(body, "onion-debug-" + name)
+    thread.setDaemon(true)
+    return thread
+  }
+
+  static def body(): LinkedHashMap[String, Object?] = new LinkedHashMap[String, Object?]()
+
+  static def text(from: Map[String, Object], key: String): String? {
+    val found: Object? = from.get(key)
+    return if found is String && !(found as String).isEmpty() { found as String } else { null }
+  }
+
+  static def flag(from: Map[String, Object], key: String): Boolean {
+    val found: Object? = from.get(key)
+    return found is JBoolean && (found as JBoolean).booleanValue()
+  }
+
+  static def number(from: Map[String, Object], key: String, otherwise: Int): Int {
+    val found: Object? = from.get(key)
+    return if found is Number { (found as Number).intValue() } else { otherwise }
+  }
+
+  static def texts(from: Map[String, Object], key: String): List[String] {
+    val out = new ArrayList[String]()
+    val found: Object? = from.get(key)
+    if found is List { foreach each in found as List[Object] { out.add("" + each) } }
+    return out
+  }
+
+  def machine(): VirtualMachine {
+    if vm == null { throw new DapFailure("the program is not running") }
+    return vm as VirtualMachine
+  }
+
+  // ---- starting ----
+
+  static def connector(kind: String): Connector {
+    foreach c in Bootstrap::virtualMachineManager().allConnectors() { if c.name() == kind { return c } }
+    throw new DapFailure("this Java has no debugger support; run onion-lsp with a full JDK")
+  }
+
+  /** `onion script.on`, `onion run` or `onion test`, as the launch configuration says. */
+  def commandLine(arguments: Map[String, Object], address: String): List[String] {
+    val out = new ArrayList[String]()
+    out.add(Path::of(System::getProperty("java.home"), "bin", "java").toString())
+    out.addAll(texts(arguments, "vmArgs"))
+    out.add("-agentlib:jdwp=transport=dt_socket,server=n,suspend=y,address=" + address)
+    out.add("-classpath")
+    out.add(System::getProperty("java.class.path"))
+    out.add("onion.tools.OnionCli")
+    val command = text(arguments, "command")
+    val program = text(arguments, "program")
+    if command != null {
+      out.add(command as String)
+      if command == "run" && !texts(arguments, "args").isEmpty() { out.add("--") }
+    } else {
+      if program == null { throw new DapFailure("the launch configuration needs `program`, or `command` with \"run\" or \"test\"") }
+      val classpath = texts(arguments, "classpath")
+      if !classpath.isEmpty() {
+        out.add("-classpath")
+        out.add(String::join(File::pathSeparator, classpath))
+      }
+      out.add(program as String)
+    }
+    out.addAll(texts(arguments, "args"))
+    return out
+  }
+
+  static def directoryOf(arguments: Map[String, Object]): Path {
+    val cwd = text(arguments, "cwd")
+    if cwd != null { return Path::of(cwd as String) }
+    val program = text(arguments, "program")
+    val parent: Path? = if program == null { null } else { Path::of(program as String).toAbsolutePath().getParent() }
+    return if parent == null { Path::of("").toAbsolutePath() } else { parent as Path }
+  }
+
+  def findSources(arguments: Map[String, Object], directory: Path): void {
+    val program = text(arguments, "program")
+    var root = DapSources::projectOf(directory.resolve("x.on"))
+    if program != null {
+      if !JFiles::isRegularFile(Path::of(program as String)) { throw new DapFailure("there is no file " + program) }
+      sources.add(program as String)
+      root = DapSources::projectOf(Path::of(program as String).toAbsolutePath()) ?: root
+    }
+    if root != null { sources.addProject(root as Path) }
+  }
+
+  def pump(from: InputStream, category: String): Thread {
+    val thread = background(category) {
+      val reader = new InputStreamReader(from, StandardCharsets::UTF_8)
+      val buffer = new Char[4096]
+      try {
+        var count = reader.read(buffer)
+        while count >= 0 {
+          val event = body()
+          event.put("category", category)
+          event.put("output", new String(buffer, 0, count))
+          connection.event("output", event)
+          count = reader.read(buffer)
+        }
+      } catch e: java.io.IOException {
+        // The program has ended.
+      }
+    }
+    thread.start()
+    return thread
+  }
+
+  def startHere(command: List[String], directory: Path, environment: Map[String, Object]): void {
+    val builder = new ProcessBuilder(command)
+    builder.directory(directory.toFile())
+    builder.environment().remove("ONION_DAEMON")
+    foreach entry in environment.entrySet() {
+      if entry.getValue() == null { builder.environment().remove(entry.getKey()) }
+      else { builder.environment().put(entry.getKey(), "" + entry.getValue()) }
+    }
+    val started = builder.start()
+    process = started
+    val out = pump(started.getInputStream(), "stdout")
+    val err = pump(started.getErrorStream(), "stderr")
+    background("exit") {
+      val code = started.waitFor()
+      // A child it left behind may hold the streams open.
+      out.join(2000L)
+      err.join(2000L)
+      stopListening()
+      val event = body()
+      event.put("exitCode", code)
+      connection.event("exited", event)
+      finished()
+    }.start()
+  }
+
+  /** The command with Java's own options in a file: the terminal shows the command, and the classpath alone fills a screen. */
+  static def shortened(command: List[String]): List[String] {
+    val program = command.indexOf("onion.tools.OnionCli")
+    val text = new StringBuilder()
+    foreach option in command.subList(1, program + 1) {
+      text.append("\"").append(option.replace("\\", "\\\\").replace("\"", "\\\"")).append("\"\n")
+    }
+    val file = JFiles::createTempFile("onion-debug", ".args")
+    file.toFile().deleteOnExit()
+    // Java reads it before it knows of any other encoding.
+    JFiles::writeString(file, text.toString(), java.nio.charset.Charset::defaultCharset())
+    val out = new ArrayList[String]()
+    out.add(command[0])
+    out.add("@" + file)
+    out.addAll(command.subList(program + 1, command.size()))
+    return out
+  }
+
+  def startInTerminal(command: List[String], directory: Path, environment: Map[String, Object]): void {
+    val variables = body()
+    variables.put("ONION_DAEMON", null)
+    variables.putAll(environment)
+    val arguments = body()
+    arguments.put("kind", "integrated")
+    arguments.put("title", "Onion")
+    arguments.put("cwd", directory.toString())
+    arguments.put("args", shortened(command))
+    arguments.put("env", variables)
+    val message = body()
+    message.put("type", "request")
+    message.put("command", "runInTerminal")
+    message.put("arguments", arguments)
+    inTerminal = true
+    terminalRequest = connection.send(message)
+  }
+
+  synchronized def stopListening(): void {
+    if listener == null || listening == null { return }
+    try {
+      (listener as ListeningConnector).stopListening(listening as Map[String, Connector.Argument])
+    } catch e: Exception {
+      // It is not listening any more.
+    }
+    listener = null
+  }
+
+  def launch(request: Map[String, Object], arguments: Map[String, Object], terminal: Boolean): void {
+    launched = true
+    noDebug = flag(arguments, "noDebug")
+    val directory = directoryOf(arguments)
+    findSources(arguments, directory)
+    val listen = connector("com.sun.jdi.SocketListen") as ListeningConnector
+    val options = listen.defaultArguments()
+    options.get("localAddress").setValue("127.0.0.1")
+    options.get("port").setValue("0")
+    options.get("timeout").setValue("60000")
+    val address = listen.startListening(options)
+    listener = listen
+    listening = options
+    val command = commandLine(arguments, "127.0.0.1:" + address.substring(address.lastIndexOf(":") + 1))
+    val given: Object? = arguments.get("env")
+    val environment = if given is Map { given as Map[String, Object] } else { new LinkedHashMap[String, Object]() }
+    val asked = text(arguments, "console")
+    if terminal && asked != "internalConsole" { startInTerminal(command, directory, environment) }
+    else { startHere(command, directory, environment) }
+    // The answer to runInTerminal comes in on the thread that is here now.
+    background("connect") {
+      try {
+        connected(listen.accept(options))
+        succeed(request, null)
+        connection.event("initialized", body())
+      } catch e: Exception {
+        fail(request, "the program did not start" + (if e.getMessage() == null { "" } else { ": " + e.getMessage() }))
+        finished()
+      } finally { stopListening() }
+    }.start()
+  }
+
+  def attach(request: Map[String, Object], arguments: Map[String, Object]): void {
+    val directory = directoryOf(arguments)
+    findSources(arguments, directory)
+    val attaching = connector("com.sun.jdi.SocketAttach") as AttachingConnector
+    val options = attaching.defaultArguments()
+    options.get("hostname").setValue(text(arguments, "host") ?: "127.0.0.1")
+    options.get("port").setValue("" + number(arguments, "port", 5005))
+    options.get("timeout").setValue("10000")
+    try {
+      connected(attaching.attach(options))
+    } catch e: java.io.IOException {
+      throw new DapFailure("no program waits for a debugger at " + (text(arguments, "host") ?: "127.0.0.1") + ":" + number(arguments, "port", 5005))
+    }
+    succeed(request, null)
+    connection.event("initialized", body())
+  }
+
+  /** The library's classes: no breakpoint can be in them, and a step does not stop there. */
+  def libraries(): List[String] {
+    val out = new ArrayList[String](["java.*", "javax.*", "jdk.*", "sun.*", "com.sun.*"])
+    if !sources.declares("onion") { out.add("onion.*") }
+    return out
+  }
+
+  def isLibrary(name: String): Boolean {
+    foreach each in libraries() { if name.startsWith(each.substring(0, each.length() - 1)) { return true } }
+    return false
+  }
+
+  def connected(found: VirtualMachine): void {
+    vm = found
+    breakpoints.connect(found)
+    val prepare = found.eventRequestManager().createClassPrepareRequest()
+    foreach each in libraries() { prepare.addClassExclusionFilter(each) }
+    prepare.setSuspendPolicy(EventRequest::SUSPEND_EVENT_THREAD)
+    prepare.enable()
+    if !launched { foreach tp in found.allClasses() { if !isLibrary(tp.name()) && tp.isPrepared() { breakpoints.prepared(tp) } } }
+    background("events") { events(found) }.start()
+  }
+
+  // ---- events ----
+
+  def events(from: VirtualMachine): void {
+    try {
+      while true {
+        val set = from.eventQueue().remove()
+        var resume = true
+        var candidate: Event? = null
+        foreach e in set {
+          if e is ClassPrepareEvent {
+            foreach b in breakpoints.prepared((e as ClassPrepareEvent).referenceType()) { changed(b) }
+          } else if e is VMDisconnectEvent || e is VMDeathEvent {
+            if e is VMDisconnectEvent {
+              if process == null { finished() }
+              return
+            }
+          } else if e is VMStartEvent { resume = !waits(set) }
+          else if e is LocatableEvent && !values.isRunning() && (candidate == null || e is BreakpointEvent) { candidate = e }
+        }
+        if candidate != null {
+          val decided = candidate as LocatableEvent
+          decisions.execute { decide(set, decided) }
+        } else if resume { set.resume() }
+      }
+    } catch e: VMDisconnectedException {
+      if process == null { finished() }
+    } catch e: InterruptedException {
+      finished()
+    }
+  }
+
+  /** A program that starts suspended waits until the editor has set its breakpoints. */
+  synchronized def waits(start: EventSet): Boolean {
+    if configured { return false }
+    first = start
+    return true
+  }
+
+  synchronized def configure(): void {
+    configured = true
+    if first != null { (first as EventSet).resume() }
+  }
+
+  /**
+   * `uncaught` for an exception that no code of the program catches, `caught` for one that
+   * it does; null for one between the libraries, such as a class loader's.
+   */
+  def exceptionKind(e: ExceptionEvent): String? {
+    val at: Location? = e.catchLocation()
+    if at != null && sources.fileOf(at!!.declaringType()) != null { return "caught" }
+    // The launcher catches what a script does not, to report it.
+    if at != null && isLibrary(at!!.declaringType().name()) && !isLauncher(at!!.declaringType().name()) { return null }
+    foreach f in e.thread().frames() { if sources.fileOf(f.location().declaringType()) != null { return "uncaught" } }
+    return null
+  }
+
+  static def isLauncher(name: String): Boolean =
+    name.startsWith("onion.tools.") || name.startsWith("jdk.internal.reflect.") || name.startsWith("java.lang.reflect.") || name.startsWith("java.lang.invoke.")
+
+  def decide(set: EventSet, e: LocatableEvent): void {
+    var reason: String? = null
+    try {
+      synchronized lock {
+        if e is BreakpointEvent {
+          val b = e.request().getProperty("breakpoint") as DapBreakpoint
+          if passes(b, e.thread()) { reason = "breakpoint" }
+        } else if e is StepEvent {
+          e.request().virtualMachine().eventRequestManager().deleteEventRequest(e.request())
+          reason = "step"
+        } else if e is ExceptionEvent {
+          val kind = exceptionKind(e as ExceptionEvent)
+          if kind != null && filters.contains(kind) { reason = "exception" }
+        }
+        if reason != null {
+          thrown = if e is ExceptionEvent { e as ExceptionEvent } else { null }
+          forgetSteps(e.thread())
+          stopped = true
+          val event = body()
+          event.put("reason", reason)
+          event.put("threadId", threadId(e.thread()))
+          event.put("allThreadsStopped", true)
+          if e is ExceptionEvent { event.put("text", DapValues::simple((e as ExceptionEvent).exception().referenceType().name())) }
+          connection.event("stopped", event)
+        } else { set.resume() }
+      }
+    } catch gone: VMDisconnectedException {
+      // The event thread ends the session.
+    } catch problem: RuntimeException {
+      // Without an answer the program would stand still for good.
+      say("The debugger could not look at line " + e.location().lineNumber() + ": " + problem + "\n")
+      set.resume()
+    }
+  }
+
+  /** Whether a breakpoint stops the program here: its condition holds, and it does not only write a message. */
+  def passes(b: DapBreakpoint, thread: ThreadReference): Boolean {
+    val evaluator = new DapEvaluator(values, thread, 0)
+    try {
+      if b.test() != null && !evaluator.holds(b.test() as String) { return false }
+    } catch e: DapFailure {
+      say("The condition of the breakpoint at line " + b.at() + " failed: " + e.getMessage() + "\n")
+    }
+    if b.log() == null { return true }
+    say(evaluator.message(b.log() as String) + "\n")
+    return false
+  }
+
+  def say(message: String): void {
+    val event = body()
+    event.put("category", "console")
+    event.put("output", message)
+    connection.event("output", event)
+  }
+
+  def describe(b: DapBreakpoint): Map[String, Object?] {
+    val out = body()
+    out.put("id", b.id())
+    out.put("verified", b.isBound())
+    out.put("line", b.at())
+    if !b.isBound() { out.put("message", "No code of this line is loaded yet") }
+    return out
+  }
+
+  def changed(b: DapBreakpoint): void {
+    val event = body()
+    event.put("reason", "changed")
+    event.put("breakpoint", describe(b))
+    connection.event("breakpoint", event)
+  }
+
+  synchronized def finished(): void {
+    if ended { return }
+    ended = true
+    connection.event("terminated", body())
+  }
+
+  // ---- the stopped program ----
+
+  static def threadId(thread: ThreadReference): Int = thread.uniqueID() as Int
+
+  def threadOf(id: Int): ThreadReference {
+    foreach t in machine().allThreads() { if threadId(t) == id { return t } }
+    throw new DapFailure("the thread has ended")
+  }
+
+  def forgetSteps(thread: ThreadReference): void {
+    val manager = machine().eventRequestManager()
+    val old = new ArrayList[StepRequest]()
+    foreach s in manager.stepRequests() { if s.thread() == thread { old.add(s) } }
+    manager.deleteEventRequests(old)
+  }
+
+  def goOn(): void {
+    stopped = false
+    thrown = null
+    frames.clear()
+    handles.clear()
+    machine().resume()
+  }
+
+  def step(arguments: Map[String, Object], depth: Int): void {
+    val thread = threadOf(number(arguments, "threadId", 0))
+    forgetSteps(thread)
+    val request = machine().eventRequestManager().createStepRequest(thread, StepRequest::STEP_LINE, depth)
+    foreach each in libraries() { request.addClassExclusionFilter(each) }
+    request.setSuspendPolicy(EventRequest::SUSPEND_ALL)
+    request.enable()
+    goOn()
+  }
+
+  static def frameName(at: Location): String {
+    val name = at.declaringType().name()
+    val host = if DapValues::isClosure(name) { name.substring(0, name.indexOf("$Closure")) } else { name }
+    if host != name { return "lambda in " + DapValues::simple(host) }
+    return DapValues::simple(name) + "." + (if at.method().isConstructor() { "new" } else { at.method().name() })
+  }
+
+  def threadIsLaunched(all: List[StackFrame]): Boolean {
+    var user = false
+    var launcher = false
+    foreach f in all {
+      if f.location().declaringType().name().startsWith("onion.tools.") { launcher = true }
+      else if sources.fileOf(f.location().declaringType()) != null { user = true }
+    }
+    return user && launcher
+  }
+
+  /** The calls of the thread, without those of the launcher that started the program. */
+  def stackTrace(arguments: Map[String, Object]): Map[String, Object?] {
+    val thread = threadOf(number(arguments, "threadId", 0))
+    val all = thread.frames()
+    var end = all.size()
+    if end > 0 && threadIsLaunched(all) {
+      while end > 1 && (sources.fileOf(all[end - 1].location().declaringType()) == null || all[end - 1].location().lineNumber() < 1) { end = end - 1 }
+    }
+    val shown = new ArrayList[Object]()
+    val start = number(arguments, "startFrame", 0)
+    val levels = number(arguments, "levels", 0)
+    for var i: Int = start; i < end && (levels == 0 || i < start + levels); i++ {
+      val at = all[i].location()
+      frames.add(new DapHandle(thread, i, null, null))
+      val frame = body()
+      frame.put("id", frames.size())
+      frame.put("name", frameName(at))
+      val path = sources.fileOf(at.declaringType())
+      if path != null {
+        val source = body()
+        source.put("name", Path::of(path as String).getFileName().toString())
+        source.put("path", path)
+        frame.put("source", source)
+      } else { frame.put("presentationHint", "subtle") }
+      frame.put("line", if path == null { 0 } else { Math::max(0, at.lineNumber()) })
+      frame.put("column", if path == null { 0 } else { 1 })
+      shown.add(frame)
+    }
+    val out = body()
+    out.put("stackFrames", shown)
+    out.put("totalFrames", end)
+    return out
+  }
+
+  def frameOf(arguments: Map[String, Object]): DapHandle {
+    val id = number(arguments, "frameId", 0)
+    if id < 1 || id > frames.size() { throw new DapFailure("the program has gone on since") }
+    return frames[id - 1]
+  }
+
+  def handle(of: DapHandle): Int {
+    handles.add(of)
+    return handles.size()
+  }
+
+  def shown(thread: ThreadReference, value: Value?, key: String): LinkedHashMap[String, Object?] {
+    val out = body()
+    out.put(key, values.show(thread, value))
+    out.put("type", values.typeOf(value))
+    out.put("variablesReference", if values.hasParts(value) { handle(new DapHandle(thread, -1, value as ObjectReference, null)) } else { 0 })
+    // The editor asks for the elements of a long list in portions.
+    val size = values.sizeOf(thread, value)
+    if size > 100 { out.put("indexedVariables", size) }
+    return out
+  }
+
+  def variables(arguments: Map[String, Object]): Map[String, Object?] {
+    val id = number(arguments, "variablesReference", 0)
+    if id < 1 || id > handles.size() { throw new DapFailure("the program has gone on since") }
+    val of = handles[id - 1]
+    val found = if of.owner() != null { DapValues::staticsOf(of.owner() as ReferenceType) }
+      else if of.value() == null { values.locals(of.thread(), of.depth()) }
+      else if text(arguments, "filter") == "named" { new ArrayList[DapVariable]() }
+      else { values.parts(of.thread(), of.value() as ObjectReference, number(arguments, "start", 0), number(arguments, "count", 0)) }
+    val out = new ArrayList[Object]()
+    foreach v in found {
+      val each = body()
+      each.put("name", v.name())
+      each.putAll(shown(of.thread(), v.value(), "value"))
+      out.add(each)
+    }
+    val answer = body()
+    answer.put("variables", out)
+    return answer
+  }
+
+  def evaluate(arguments: Map[String, Object]): Map[String, Object?] {
+    val frame = frameOf(arguments)
+    val value = new DapEvaluator(values, frame.thread(), frame.depth()).evaluate(text(arguments, "expression") ?: "")
+    return shown(frame.thread(), value, "result")
+  }
+
+  static def scope(name: String, reference: Int): Map[String, Object?] {
+    val out = body()
+    out.put("name", name)
+    out.put("variablesReference", reference)
+    out.put("expensive", false)
+    return out
+  }
+
+  def scopes(arguments: Map[String, Object]): Map[String, Object?] {
+    val frame = frameOf(arguments)
+    val all = new ArrayList[Object]()
+    all.add(scope("Variables", handle(frame)))
+    // A script keeps the top-level variables that its functions and lambdas share as static fields.
+    val host = new DapEvaluator(values, frame.thread(), frame.depth()).host()
+    if sources.fileOf(host) != null && !DapValues::staticsOf(host).isEmpty() {
+      all.add(scope("Top Level", handle(new DapHandle(frame.thread(), frame.depth(), null, host))))
+    }
+    val out = body()
+    out.put("scopes", all)
+    return out
+  }
+
+  def threads(): Map[String, Object?] {
+    val all = new ArrayList[Object]()
+    if vm != null {
+      foreach t in machine().allThreads() {
+        if t.threadGroup() != null && t.threadGroup().name() == "system" { continue }
+        val each = body()
+        each.put("id", threadId(t))
+        each.put("name", t.name())
+        all.add(each)
+      }
+    }
+    val out = body()
+    out.put("threads", all)
+    return out
+  }
+
+  def exceptionInfo(): Map[String, Object?] {
+    if thrown == null { throw new DapFailure("the program did not stop at an exception") }
+    val e = thrown as ExceptionEvent
+    val out = body()
+    out.put("exceptionId", e.exception().referenceType().name())
+    out.put("description", values.show(e.thread(), e.exception()))
+    out.put("breakMode", if exceptionKind(e) == "caught" { "always" } else { "unhandled" })
+    return out
+  }
+
+  // ---- setting up ----
+
+  def setBreakpoints(arguments: Map[String, Object]): Map[String, Object?] {
+    val source = arguments.get("source") as Map[String, Object]
+    val path = text(source, "path")
+    val made = new ArrayList[DapBreakpoint]()
+    val shown = new ArrayList[Object]()
+    val asked: Object? = arguments.get("breakpoints")
+    if path != null {
+      sources.add(path as String)
+      if asked is List {
+        foreach each in asked as List[Object] {
+          val b = each as Map[String, Object]
+          made.add(new DapBreakpoint(breakpoints.next(), path as String, sources.codeLine(path as String, number(b, "line", 1)), text(b, "condition"), text(b, "logMessage")))
+        }
+      }
+      if !noDebug { breakpoints.set(path as String, made) }
+    }
+    foreach b in made { shown.add(describe(b)) }
+    val out = body()
+    out.put("breakpoints", shown)
+    return out
+  }
+
+  def setExceptions(arguments: Map[String, Object]): void {
+    filters = if noDebug { new ArrayList[String]() } else { texts(arguments, "filters") }
+    val manager = machine().eventRequestManager()
+    manager.deleteEventRequests(new ArrayList[ExceptionRequest](manager.exceptionRequests()))
+    if filters.isEmpty() { return }
+    // The launcher's catch counts as none, so whether one is caught is decided when it comes.
+    val request = manager.createExceptionRequest(null, true, true)
+    request.setSuspendPolicy(EventRequest::SUSPEND_ALL)
+    request.enable()
+  }
+
+  static def capabilities(): Map[String, Object?] {
+    val out = body()
+    foreach name in ["supportsConfigurationDoneRequest", "supportsConditionalBreakpoints", "supportsLogPoints", "supportsEvaluateForHovers",
+      "supportsTerminateRequest", "supportsExceptionInfoRequest", "supportTerminateDebuggee"] { out.put(name, true) }
+    val choices = new ArrayList[Object]()
+    foreach name in ["uncaught", "caught"] {
+      val each = body()
+      each.put("filter", name)
+      each.put("label", if name == "caught" { "Caught Exceptions" } else { "Uncaught Exceptions" })
+      each.put("default", name == "uncaught")
+      choices.add(each)
+    }
+    out.put("exceptionBreakpointFilters", choices)
+    return out
+  }
+
+  def end(kill: Boolean): void {
+    stopListening()
+    try {
+      if vm != null {
+        if kill { machine().exit(1) } else { machine().dispose() }
+      }
+    } catch e: VMDisconnectedException {
+      // It ended by itself.
+    }
+    if kill && process != null { (process as Process).destroy() }
+  }
+
+  // ---- requests ----
+
+  def answer(request: Map[String, Object], success: Boolean, message: String?, content: Map[String, Object?]?): void {
+    val out = body()
+    out.put("type", "response")
+    out.put("request_seq", request.get("seq"))
+    out.put("command", request.get("command"))
+    out.put("success", success)
+    if message != null { out.put("message", message) }
+    if content != null { out.put("body", content) }
+    connection.send(out)
+  }
+
+  def succeed(request: Map[String, Object], content: Map[String, Object?]?): void { answer(request, true, null, content) }
+  def fail(request: Map[String, Object], message: String): void { answer(request, false, message, null) }
+
+  /** What needs the program to stand still. */
+  def whileStopped(request: Map[String, Object], arguments: Map[String, Object], command: String): void {
+    synchronized lock {
+      if !stopped { throw new DapFailure("the program is running") }
+      command match {
+        case "stackTrace" => succeed(request, stackTrace(arguments))
+        case "scopes" => succeed(request, scopes(arguments))
+        case "variables" => succeed(request, variables(arguments))
+        case "evaluate" => succeed(request, evaluate(arguments))
+        case "exceptionInfo" => succeed(request, exceptionInfo())
+        case _ => {
+          val going = body()
+          going.put("allThreadsContinued", true)
+          succeed(request, if command == "continue" { going } else { null })
+          command match {
+            case "next" => step(arguments, StepRequest::STEP_OVER)
+            case "stepIn" => step(arguments, StepRequest::STEP_INTO)
+            case "stepOut" => step(arguments, StepRequest::STEP_OUT)
+            case _ => goOn()
+          }
+        }
+      }
+    }
+  }
+
+  def pause(arguments: Map[String, Object]): void {
+    synchronized lock {
+      if stopped { return }
+      machine().suspend()
+      stopped = true
+      val event = body()
+      event.put("reason", "pause")
+      event.put("threadId", number(arguments, "threadId", 0))
+      event.put("allThreadsStopped", true)
+      connection.event("stopped", event)
+    }
+  }
+
+  var terminal: Boolean = false
+
+  /** Carries out a request; false when it was the last one. */
+  def handle(request: Map[String, Object]): Boolean {
+    val command = request.get("command") as String
+    val given: Object? = request.get("arguments")
+    val arguments = if given is Map { given as Map[String, Object] } else { new LinkedHashMap[String, Object]() }
+    command match {
+      case "initialize" => {
+        terminal = flag(arguments, "supportsRunInTerminalRequest")
+        succeed(request, capabilities())
+      }
+      case "launch" => launch(request, arguments, terminal)
+      case "attach" => attach(request, arguments)
+      case "setBreakpoints" => succeed(request, setBreakpoints(arguments))
+      case "setExceptionBreakpoints" => {
+        setExceptions(arguments)
+        succeed(request, null)
+      }
+      case "configurationDone" => {
+        succeed(request, null)
+        configure()
+      }
+      case "threads" => succeed(request, threads())
+      case "stackTrace" | "scopes" | "variables" | "evaluate" | "exceptionInfo" | "continue" | "next" | "stepIn" | "stepOut" =>
+        whileStopped(request, arguments, command)
+      case "pause" => {
+        succeed(request, null)
+        pause(arguments)
+      }
+      case "terminate" => {
+        succeed(request, null)
+        end(true)
+      }
+      case "disconnect" => {
+        end(if arguments.containsKey("terminateDebuggee") { flag(arguments, "terminateDebuggee") } else { launched })
+        succeed(request, null)
+        return false
+      }
+      case _ => fail(request, "the Onion debugger does not support " + command)
+    }
+    return true
+  }
+
+public:
+  static def start(in: InputStream, out: OutputStream): void {
+    new DapSession(new DapConnection(in, out)).serve()
+  }
+
+  /** Answers requests until the editor leaves. */
+  def serve(): void {
+    var message = connection.receive()
+    while message != null {
+      val each = message as Map[String, Object]
+      if each.get("type") == "request" {
+        try {
+          if !handle(each) { return }
+        } catch e: VMDisconnectedException {
+          fail(each, "the program has ended")
+        } catch e: Exception {
+          fail(each, e.getMessage() ?: e.toString())
+        }
+      } else if each.get("type") == "response" && number(each, "request_seq", 0) == terminalRequest && !flag(each, "success") {
+        // The editor could not open a terminal, so no program will come.
+        stopListening()
+      }
+      message = connection.receive()
+    }
+    end(launched)
+  }
+}

@@ -6,6 +6,7 @@ import {
   onion.compiler.AST
   onion.compiler.Absent
   onion.compiler.TypedAST
+  onion.compiler.Types::*
 }
 
 /**
@@ -21,13 +22,6 @@ import {
 final class OnionExtensionCandidates {
   val host: ExtensionHost
 
-  static def asType(x: Object): TypedAST.Type = x as TypedAST.Type
-  static def asClass(x: Object): TypedAST.ClassType = x as TypedAST.ClassType
-  static def isClass(x: Object): Boolean = x is TypedAST.ClassType
-  static def isArray(x: Object): Boolean = x is TypedAST.ArrayType
-  static def asArray(x: Object): TypedAST.ArrayType = x as TypedAST.ArrayType
-  static def isTypeVariable(x: Object): Boolean = x is TypedAST.TypeVariableType
-  static def nameOf(x: Object): String = (x as TypedAST.Type).name()
   static def toArray(xs: ArrayList[TypedAST.ExtensionMethodDefinition]): TypedAST.ExtensionMethodDefinition[] {
     val out = new TypedAST.ExtensionMethodDefinition[xs.size()]
     for var i: Int = 0; i < out.length; i++ { out[i] = xs.get(i) }
@@ -98,8 +92,8 @@ final class OnionExtensionCandidates {
   def collectInto(currentType: TypedAST.ObjectType?, name: String, result: LinkedHashSet[TypedAST.ExtensionMethodDefinition]): void {
     if currentType == null { return }
     val current = currentType as TypedAST.ObjectType
-    if isClass(current) {
-      val classType = asClass(current)
+    if isClassType(current) {
+      val classType = asClassType(current)
       foreach m in host.lookupExtensionMethods(nameOf(classType)) {
         if m.name() == name && (isBuiltinExtension(m) || receiverArgumentsMatch(m.receiverType(), classType)) { result.add(m) }
       }
@@ -125,7 +119,7 @@ public:
   }
 
   def widened(targetType: TypedAST.ObjectType, name: String): TypedAST.ExtensionMethodDefinition[] {
-    if isClass(targetType) {
+    if isClassType(targetType) {
       foreach wider in ExtensionContainers::wider(nameOf(targetType)) {
         val found = new ArrayList[TypedAST.ExtensionMethodDefinition]()
         foreach m in host.lookupExtensionMethods(wider) {
@@ -141,9 +135,9 @@ public:
 
   /** `a` is a strict subtype of `b`, comparing raw classes (`Set[T]` is below `Iterable[T]`). */
   def isMoreSpecificReceiver(a: TypedAST.Type, b: TypedAST.Type): Boolean {
-    if !isClass(a) || !isClass(b) { return false }
-    val ar = rawOf(asClass(a))
-    val br = rawOf(asClass(b))
+    if !isClassType(a) || !isClassType(b) { return false }
+    val ar = rawOf(asClassType(a))
+    val br = rawOf(asClassType(b))
     return nameOf(ar) != nameOf(br) && TypedAST.TypeRules::isSuperType(asType(br), asType(ar))
   }
 
@@ -199,7 +193,7 @@ public:
 
   def choose(targetType: TypedAST.ObjectType, name: String, params: TypedAST.Term[], widen: Boolean): TypedAST.ExtensionMethodDefinition[] {
     // Class and array receivers both resolve through the registry.
-    if !isClass(targetType) && !isArray(targetType) { return new TypedAST.ExtensionMethodDefinition[0] }
+    if !isClassType(targetType) && !isArray(targetType) { return new TypedAST.ExtensionMethodDefinition[0] }
     val applicableAll = new ArrayList[TypedAST.ExtensionMethodDefinition]()
     foreach m in host.collect(targetType, name, widen) {
       if m.name() == name && isApplicable(m, params) { applicableAll.add(m) }
@@ -241,8 +235,8 @@ public:
    *  type variable, or an interface with one abstract method beside `Object`'s. */
   def isLambdaSlot(param: TypedAST.Type): Boolean {
     if isTypeVariable(param) { return true }
-    if !isClass(param) { return false }
-    val ct = asClass(param)
+    if !isClassType(param) { return false }
+    val ct = asClassType(param)
     val name = nameOf(ct)
     if name.startsWith("onion.Function") || name == "java.lang.Object" { return true }
     if !ct.isInterface() { return false }
@@ -263,7 +257,7 @@ public:
   /** A parameter a lambda reaches with no SAM conversion. */
   def takesLambdaDirectly(param: TypedAST.Type): Boolean {
     if isTypeVariable(param) { return true }
-    if !isClass(param) { return false }
+    if !isClassType(param) { return false }
     val name = nameOf(param)
     return name.startsWith("onion.Function") || name == "java.lang.Object"
   }
@@ -277,7 +271,7 @@ public:
       for var i: Int = 0; fits && i < args.length; i++ {
         if args[i] is AST.ClosureExpression && i < m.arguments().length {
           val p = m.arguments()[i]
-          fits = isClass(p) && nameOf(p).startsWith("onion.Function") &&
+          fits = isClassType(p) && nameOf(p).startsWith("onion.Function") &&
             nameOf(p) == "onion.Function" + host.closureArity(args[i] as AST.ClosureExpression)
         }
       }

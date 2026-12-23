@@ -1,0 +1,210 @@
+module onion.compiler.rewrite
+
+import {
+  java.util.ArrayList
+  java.util.Collections
+  java.util.HashMap
+  java.util.HashSet
+  onion.compiler.AST
+  onion.compiler.CompileError
+  onion.compiler.CompilerConfig
+  onion.compiler.Location
+  onion.compiler.exceptions.CompilationException
+}
+
+/** Builders for the trees the rewriter makes, and the type parameters and aliases in scope. */
+abstract class RewriteScope(val config: CompilerConfig) {
+protected:
+  // Type-class dictionary passing. While a constrained generic body is rewritten,
+  // `dictScope` maps "Trait::T" to the dictionary parameter added to the enclosing
+  // method. An abstract `Trait[T]::m(...)`, T a type parameter here, becomes a call on
+  // that parameter; a ground `Trait[Int]::m(...)` still resolves to the instance class.
+  var typeParamsInScope: Set[String] = new HashSet[String]()
+  var dictScope: Map[String, String] = new HashMap[String, String]()
+
+  // The non-generic `type` aliases visible to the unit being rewritten, name to target.
+  // The command-line checks run before typing resolves aliases, so they follow these
+  // themselves: `tool greet(name: S)` with `type S = String` is a String parameter (#2503).
+  var cliAliases: Map[String, AST.TypeDescriptor] = new HashMap[String, AST.TypeDescriptor]()
+  // The plain enums this file declares, with their constant names: an auto-CLI `main`
+  // may take one (#2576).
+  var cliEnums: Map[String, List[String]] = new HashMap[String, List[String]]()
+  var cliEnumsAllowed: Boolean = false
+
+  // The aliases `dealiasDeep` may expand inside the unit (see `recordAliasesOf`).
+  var recordAliases: Map[String, AST.TypeDescriptor] = new HashMap[String, AST.TypeDescriptor]()
+
+  static def slot(e: AST.Expression?): AST.Expression = e as AST.Expression
+  static def slot(ty: AST.TypeNode?): AST.TypeNode = ty as AST.TypeNode
+  static def slot(b: AST.BlockExpression?): AST.BlockExpression = b as AST.BlockExpression
+
+  static def exprs1(a: AST.Expression): List[AST.Expression] {
+    val items = new ArrayList[AST.Expression]()
+    items.add(a)
+    return items
+  }
+
+  static def exprs2(a: AST.Expression, b: AST.Expression): List[AST.Expression] {
+    val items = new ArrayList[AST.Expression]()
+    items.add(a)
+    items.add(b)
+    return items
+  }
+
+  static def exprs3(a: AST.Expression, b: AST.Expression, c: AST.Expression): List[AST.Expression] {
+    val items = new ArrayList[AST.Expression]()
+    items.add(a)
+    items.add(b)
+    items.add(c)
+    return items
+  }
+
+  static def block(loc: Location, elements: List[AST.BlockElement]): AST.BlockExpression =
+    new AST.BlockExpression(loc, elements, null)
+
+  static def block1(loc: Location, a: AST.BlockElement): AST.BlockExpression {
+    val items = new ArrayList[AST.BlockElement]()
+    items.add(a)
+    return block(loc, items)
+  }
+
+  static def typeOf(loc: Location, name: String): AST.TypeNode =
+    new AST.TypeNode(loc, new AST.ReferenceType(name, true), false)
+
+  static def int(loc: Location, value: Int): AST.Expression = new AST.IntegerLiteral(loc, value, false)
+  static def str(loc: Location, value: String): AST.Expression = new AST.StringLiteral(loc, value)
+  static def id(loc: Location, name: String): AST.Expression = new AST.Id(loc, name)
+
+  static def staticCall(loc: Location, typeRef: AST.TypeNode, name: String, args: List[AST.Expression]): AST.Expression =
+    new AST.StaticMethodCall(loc, typeRef, name, args, java.util.Collections::emptyList[AST.TypeNode]())
+
+  static def call(loc: Location, target: AST.Expression, name: String, args: List[AST.Expression]): AST.Expression =
+    new AST.MethodCall(loc, target, name, args, java.util.Collections::emptyList[AST.TypeNode]())
+
+  static def finalLocal(loc: Location, name: String, typeRef: AST.TypeNode?, init: AST.Expression): AST.BlockElement =
+    new AST.LocalVariableDeclaration(loc, AST::M_FINAL(), name, slot(typeRef), init)
+
+  /** The name of a `ReferenceType`, or null for any other descriptor. */
+  static def refName(desc: AST.TypeDescriptor): String? =
+    if desc is AST.ReferenceType { (desc as AST.ReferenceType).name() } else { null }
+
+  static def isStringName(name: String?): Boolean = name == "String" || name == "java.lang.String"
+  static def isListName(name: String?): Boolean = name == "List" || name == "java.util.List"
+
+  static def error(location: Location, key: String, arguments: List[Object], code: String): CompileError =
+    RewriteSupport::error(location, key, arguments, code)
+
+  static def failure1(e: CompileError): CompilationException {
+    val errors = new ArrayList[CompileError]()
+    errors.add(e)
+    return RewriteSupport::failure(errors)
+  }
+
+  static def objects1(a: Object): List[Object] {
+    val items = new ArrayList[Object]()
+    items.add(a)
+    return items
+  }
+
+  static def objects3(a: Object, b: Object, c: Object): List[Object] {
+    val items = new ArrayList[Object]()
+    items.add(a)
+    items.add(b)
+    items.add(c)
+    return items
+  }
+
+  static def objects4(a: Object, b: Object, c: Object, d: Object): List[Object] {
+    val items = objects3(a, b, c)
+    items.add(d)
+    return items
+  }
+
+  static def moduleOf(unit: AST.CompilationUnit): String =
+    if unit.`module`() == null { "" } else { unit.`module`().name() }
+
+  /** Adds `names` and `dicts` to the scopes. The caller saves both fields first and restores them. */
+  def enterScope(names: List[String], dicts: Map[String, String]?): void {
+    val moreNames = new HashSet[String](typeParamsInScope)
+    moreNames.addAll(names)
+    typeParamsInScope = moreNames
+    if dicts != null {
+      val moreDicts = new HashMap[String, String](dictScope)
+      moreDicts.putAll(dicts)
+      dictScope = moreDicts
+    }
+  }
+
+  static def typeParameterNames(typeParams: List[AST.TypeParameter]): List[String] {
+    val names = new ArrayList[String]()
+    foreach tp in typeParams { names.add(tp.name()) }
+    return names
+  }
+
+  /** `typeRef` with an alias chain at its top resolved (a cycle stops where it repeats). */
+  def dealiasForCli(typeRef: AST.TypeNode?): AST.TypeNode? {
+    if typeRef == null { return null }
+    var desc: AST.TypeDescriptor = typeRef.desc()
+    val seen = new HashSet[String]()
+    var done = false
+    while !done {
+      done = true
+      val name = refName(desc)
+      if name != null && !(desc as AST.ReferenceType).qualified() &&
+          !seen.contains(name) && !typeParamsInScope.contains(name) && cliAliases.containsKey(name) {
+        seen.add(name)
+        desc = cliAliases.get(name)
+        done = false
+      }
+    }
+    return if desc === typeRef.desc() { typeRef } else { AST::withDesc(typeRef, desc) }
+  }
+
+  /**
+   * `typeRef` with every alias inside it resolved: at the top, under `?`, and in type
+   * arguments and array components. A record's `from re`/`derive!`/`shape` synthesis picks
+   * each component's conversion from its written type, so `port: Port` with
+   * `type Port = Int` must read as `port: Int` there (#2507).
+   */
+  def dealiasDeep(typeRef: AST.TypeNode?): AST.TypeNode? {
+    if typeRef == null { return null }
+    val desc = dealiasDesc(typeRef.desc(), new HashSet[String]())
+    return if desc === typeRef.desc() { typeRef } else { AST::withDesc(typeRef, desc) }
+  }
+
+  def dealiasDesc(desc: AST.TypeDescriptor, seen: Set[String]): AST.TypeDescriptor {
+    if desc is AST.ReferenceType {
+      val r = desc as AST.ReferenceType
+      if !r.qualified() && !seen.contains(r.name()) && !typeParamsInScope.contains(r.name()) && recordAliases.containsKey(r.name()) {
+        val more = new HashSet[String](seen)
+        more.add(r.name())
+        return dealiasDesc(recordAliases.get(r.name()), more)
+      }
+      return desc
+    }
+    if desc is AST.NullableType {
+      val inner = (desc as AST.NullableType).inner()
+      val d = dealiasDesc(inner, seen)
+      // `Port?` with `type Port = Int?` is just `Int?`
+      if d is AST.NullableType { return d }
+      return if d === inner { desc } else { new AST.NullableType(d) }
+    }
+    if desc is AST.ParameterizedType {
+      val p = desc as AST.ParameterizedType
+      val mapped = new ArrayList[AST.TypeDescriptor]()
+      var same = true
+      foreach a in p.paramsList() {
+        val m = dealiasDesc(a, seen)
+        if m !== a { same = false }
+        mapped.add(m)
+      }
+      return if same { desc } else { new AST.ParameterizedType(p.component(), mapped) }
+    }
+    if desc is AST.ArrayType {
+      val component = (desc as AST.ArrayType).component()
+      val c = dealiasDesc(component, seen)
+      return if c === component { desc } else { new AST.ArrayType(c) }
+    }
+    return desc
+  }
+}

@@ -18,6 +18,8 @@ import {
   onion.compiler.SemanticErrorReporter
   onion.compiler.ShapeFormats
   onion.compiler.TypedAST
+  onion.compiler.Types
+  onion.compiler.Types::*
 }
 
 /** One unit's outline pass: the host, and how many constructors the class being outlined declares. */
@@ -45,8 +47,6 @@ public:
  *   def f(...) / val x / type A = B           members of the script's container, aliases
  */
 final class OnionOutlinePass {
-  static def asType(x: Object): TypedAST.Type = x as TypedAST.Type
-  static def nameOf(x: Object): String = (x as TypedAST.Type).name()
 
   static def classTypes(list: List[TypedAST.ClassType]): TypedAST.ClassType[] {
     val array = new TypedAST.ClassType[list.size]

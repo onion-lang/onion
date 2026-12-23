@@ -85,6 +85,7 @@ val display: String = name ?: "unknown"  // デフォルト値のためのエル
 - [インストールガイド](getting-started/installation.md) - システムにOnionをセットアップ
 - [Hello Worldチュートリアル](getting-started/hello-world.md) - 最初のOnionプログラム
 - [クイックスタート](getting-started/quick-start.md) - 基本的な言語機能
+- [Java](guide/from-java.md)、[Kotlin](guide/from-kotlin.md)、[Python](guide/from-python.md) 経験者のための案内 - 書き方の違い
 
 ## 言語ガイド
 
@@ -117,6 +118,8 @@ val display: String = name ?: "unknown"  // デフォルト値のためのエル
 - [テスト](guide/testing.md) - テスト、差し替え、サーバー、ビルド時に検査する規則
 - [デバッグ](guide/debugging.md) - エラーの報告、ブレークポイント、止まったままのプログラム
 - [データベース](guide/database.md) - SQL からレコードへ、トランザクション、プール、テスト
+- [本番運用](guide/production.md) - Docker、設定、ログ、メトリクス、死活監視、安全な停止
+- [コーディング規約](guide/style.md) - 名前、見た目、どの形を選ぶか
 
 ## サンプル集
 

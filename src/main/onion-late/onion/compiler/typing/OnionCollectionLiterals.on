@@ -8,6 +8,7 @@ import {
   onion.compiler.SemanticError
   onion.compiler.SemanticErrorReporter
   onion.compiler.TypedAST
+  onion.compiler.Types::*
 }
 
 /**
@@ -24,7 +25,6 @@ import {
 final class OnionCollectionLiterals {
   val host: BodyHost
 
-  static def typeSlot(t: TypedAST.Type?): TypedAST.Type = t as TypedAST.Type
   static def isEmptyCollectionLiteral(e: AST.Expression): Boolean {
     if e is AST.ListLiteral { return (e as AST.ListLiteral).elementsList().isEmpty() }
     if e is AST.MapLiteral { return (e as AST.MapLiteral).entriesList().isEmpty() }
@@ -52,8 +52,6 @@ final class OnionCollectionLiterals {
 
   static def isListTarget(name: String): Boolean =
     name == "java.util.List" || name == "java.util.Collection" || name == "java.util.SequencedCollection" || name == "java.lang.Iterable"
-
-  static def nameOf(t: Object): String = (t as TypedAST.Type).name()
 
   /** The element type of an expected `List[E]` (or `Collection[E]`, `Iterable[E]`), or null.
     * `List[Int?]?`: the literal is never null, so the outer `?` only widens (#3001). */
@@ -144,7 +142,7 @@ final class OnionCollectionLiterals {
   }
 
   def typed(node: AST.Expression, context: LocalContext, expected: TypedAST.Type?): TypedAST.Term? =
-    host.typed(node, context, typeSlot(expected))
+    host.typed(node, context, asType(expected))
 
   /** The type to expect for `element`: the annotation if any, else (for an empty
     * collection literal) the type its typed siblings agreed on. */

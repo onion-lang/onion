@@ -81,7 +81,7 @@ jobs:
     steps:
     - name: Checkout
       uses: actions/checkout@v4.4.0
-    - uses: ./setup-onion
+    - uses: $/setup-onion
     # The default shell of each system, as the guide says to use.
     - name: Run a program and a project
       run: |

@@ -1,0 +1,37 @@
+name: setup-onion
+
+# Apart from the `onion` workflow on purpose: this one needs a release download and a Mac,
+# and a failure of either must not mark `main` as red (evolution-red-main.yml).
+on:
+  pull_request:
+    paths: ['setup-onion/**', '.github/workflows/setup-onion.yml']
+  schedule:
+    - cron: '41 5 * * 1'   # weekly, against the newest release
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  # The step other projects install Onion with (docs/tools/github-actions.md), on real
+  # runners. It installs the latest release, not the compiler of this commit.
+  setup-onion:
+    strategy:
+      fail-fast: false
+      matrix:
+        # Arm Macs are often out of capacity, and the step does not depend on the processor.
+        os: [ubuntu-latest, macos-15-intel, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    steps:
+    - name: Checkout
+      uses: actions/checkout@v4.4.0
+    - uses: $/setup-onion
+    # The default shell of each system, as the guide says to use.
+    - name: Run a program and a project
+      run: |
+        onion --version
+        onion run/Hello.on
+        onion new hello
+        cd hello
+        onion test

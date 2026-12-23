@@ -1255,3 +1255,13 @@ These calls already returned null for "nothing here". Their types now say so.
 - **What changed:** another module can no longer call the function.
 - **What you see:** E0005 for `helper()`, E0013 for `geoMain::helper()`.
 - **Fix:** remove `internal` if other modules may call it.
+
+## A class of your own module comes before the standard library's
+
+A library's class that shared a name with a standard one was replaced by it, without a word.
+
+- **What changed:** after `import { geo.* }`, `Server` is `geo.Server` when `geo` is an Onion module. Before,
+  it was `onion.Server`. A project's tests see the classes of `src/` first in the same way.
+- **What you see:** an error such as E0005 where the code meant the standard class.
+- **Fix:** name the standard class: `import { onion.Server }`.
+- **Unchanged:** Java packages. After `import { java.nio.file.* }`, `Files` is still `onion.Files`.

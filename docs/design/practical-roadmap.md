@@ -192,7 +192,7 @@ keeps what the language offers in one file.
 - [x] Type aliases, and bare enum constants in `match`.
 - [x] Top-level values: set before another file reads them, and read by name from it.
 - [x] `import { geo.* }` brings the top-level functions and values of a compiled library.
-- [ ] A class of one's own module or library comes before `onion.*`'s class of the same name.
+- [x] A class of one's own module or library comes before `onion.*`'s class of the same name.
 
 ## Fifth round: what a billing batch ran into
 

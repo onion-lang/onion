@@ -7,7 +7,7 @@ import {
 /**
  * Issue #2776: the order of source files on the command line does not change what an import
  * finds. `onionc app.on lib.on` used to fail with E0003 on `import { shapes.Plain }`, and
- * Which class a bare name binds is not part of that fix and stays as on main.
+ * nor does it change which class a bare name binds.
  */
 class ImportSourceOrderSpec extends JavaSuite {
   val lib: String = """module shapes;
@@ -32,9 +32,9 @@ public:
   static def f(s: #{body}): void { }
 }"""
 
-  // Binding is unchanged from main (#2855's rule): the default imports still supply
-  // `java.util.Timer`, in either file order. A shadowing change needs its own RFC.
-  def timerApp(): String = app("shapes.*", "Timer").replace("static def f(s: Timer): void { }", "static def f(s: Timer): void { s.cancel() }")
+  // The class of an Onion module imported with a wildcard comes before a default import's
+  // (`java.util.Timer`), in either file order.
+  def timerApp(): String = app("shapes.*", "Timer").replace("static def f(s: Timer): void { }", "static def f(s: Timer): void { val own: shapes.Timer = s }")
 
   /** Compiles `sources` and writes their classes to a fresh directory, for use as a classpath. */
   def classDir(sources: Map[String, String]): String {
@@ -128,11 +128,11 @@ public:
     }
 
     // a wildcard import of a module that declares a name the JDK also has
-    test("still binds the JDK class when the module's file comes first") {
+    test("binds the module's class when its file comes first") {
       assertEquals(problems(["lib.on": lib, "app.on": timerApp]), [])
     }
 
-    test("still binds the JDK class when the module's file comes later") {
+    test("binds the module's class when its file comes later") {
       assertEquals(problems(["app.on": timerApp, "lib.on": lib]), [])
     }
 
@@ -160,13 +160,12 @@ public:
       assertEquals(problemsWith([".", pAndQ], ["use.on": src]), [])
     }
 
-    test("keeps a default-imported JDK class over a classpath class, loaded or not") {
-      // `Timer` is java.util.Timer (a default import) on main; `mypkg.Timer` has no `cancel`
+    test("binds a classpath module's class over a default-imported JDK class, loaded or not") {
       val before = use("", """val t: Timer = new Timer()
-    t.cancel()
+    val own: mypkg.Timer = t
     return 0""", "mypkg.*")
       val after = use("val m: mypkg.Timer = new mypkg.Timer()", """val t: Timer = new Timer()
-    t.cancel()
+    val own: mypkg.Timer = t
     return 0""", "mypkg.*")
       assertEquals(problemsWith([".", pAndQ], ["use.on": before]), [])
       assertEquals(problemsWith([".", pAndQ], ["use.on": after]), [])

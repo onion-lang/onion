@@ -10,7 +10,7 @@ Onion's standard library consists of built-in modules and interfaces for common 
 | **Network** | `Http` (HTTP client), `HttpResource` (the `http"…"` literal), `Net` (TCP sockets), `Server` (HTTP server), `WebApi` (typed JSON API for a single-page app), `Sessions` (who is signed in), `RateLimit` (how often something may be tried) |
 | **Data stores** | `Db` (SQL over JDBC) |
 | **Archives** | `Archive` (zip, gzip) |
-| **Concurrency** | `Future`, `Concurrent` (pools, counters, locks, channels) |
+| **Concurrency** | `Future`, `Concurrent` (pools, repeated work, counters, locks, channels) |
 | **Collections** | [collection methods](#collection-methods) (map/filter/fold, chunked/windowed, sumBy/maxBy), [`Iterable` methods](#iterable-methods), [`Map` methods](#map-methods), [`Set` methods](#set-methods), `Range` (the `a..b`/`a..<b` literal type) |
 | **Text** | `Strings` (case, split, pad, parse), `Text` (wrap/indent/table), `Regex` |
 | **Numbers** | `Math`, `OnionMath` (hyperbolic trig, `clamp`, `hypot`), `Stats` (sum/average/median/stddev), `Format` (grouping, bytes, durations) |
@@ -3165,6 +3165,20 @@ Full API:
 - `pool.close()` - stops accepting work and interrupts what is running; idempotent
 - `pool.awaitClose(timeoutMillis)` - stops accepting work and waits for what is running;
   returns whether everything finished within the timeout
+
+### Repeated work
+
+```onion
+val cleanup = Concurrent::every(60000L) { store.purge() }   // now, then a minute after each run ends
+cleanup.close()                                             // waits for the run in progress
+```
+
+- The runs take place on one thread, so two never overlap.
+- A run that throws is logged as an error, and the next one still takes place.
+- `close()` never interrupts a run. `awaitClose(timeoutMillis)` waits no longer than the timeout, and
+  returns whether the work has ended.
+- The body may call `close()` itself: that run is then the last.
+- `isClosed()` tells whether it was closed. The thread is a daemon and does not keep the program alive.
 
 ### Counter, Lock, Channel
 

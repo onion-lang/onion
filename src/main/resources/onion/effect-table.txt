@@ -366,6 +366,9 @@ onion.Timing#formatNanos=pure
 # pure. The closure a pool runs is charged to whoever built the closure, exactly as with
 # Future::async. Only the waits touch the clock.
 onion.Concurrent#*=pure
+onion.Concurrent#every=clock,console
+onion.Concurrent$Repeating#*=pure
+onion.Concurrent$Repeating#awaitClose=clock
 onion.Concurrent$Pool#*=pure
 onion.Concurrent$Pool#awaitClose=clock
 onion.Concurrent$Counter#*=pure

@@ -235,6 +235,84 @@ public:
       assertSuccess("timed out", result)
     }
 
+    test("every repeats its body, one run at a time, until it is closed") {
+      val running = Concurrent::counter()
+      val most = Concurrent::counter()
+      val runs = Concurrent::counter()
+      val enough = new java.util.concurrent.CountDownLatch(3)
+      val work = Concurrent::every(1L) {
+        if running.increment() > most.get() { most.set(running.get()) }
+        Timing::sleep(5L)
+        running.decrement()
+        runs.increment()
+        enough.countDown()
+      }
+      assert(enough.await(30L, java.util.concurrent.TimeUnit::SECONDS))
+      assert(!work.isClosed())
+      work.close()
+      val counted = runs.get()
+      assert(work.isClosed())
+      assert(running.get() == 0L)
+      Timing::sleep(30L)
+      assert(runs.get() == counted)
+      assert(most.get() == 1L)
+      work.close()
+    }
+
+    test("every goes on after a run that throws or was interrupted") {
+      val runs = Concurrent::counter()
+      val enough = new java.util.concurrent.CountDownLatch(4)
+      val stderr = System::err
+      val bytes = new java.io.ByteArrayOutputStream()
+      System::setErr(new java.io.PrintStream(bytes, true, "UTF-8"))
+      try {
+        val work = Concurrent::every(1L) {
+          enough.countDown()
+          val n = runs.increment()
+          if n == 1L { throw new RuntimeException("first run") }
+          if n == 2L { throw new StackOverflowError("second run") }
+          if n == 3L { Thread::currentThread().interrupt() }
+        }
+        assert(enough.await(30L, java.util.concurrent.TimeUnit::SECONDS))
+        work.close()
+      } finally { System::setErr(stderr) }
+      val log = bytes.toString("UTF-8")
+      assert(log.contains("first run"))
+      assert(log.contains("second run"))
+    }
+
+    test("awaitClose of repeated work gives up after its timeout, without interrupting the run") {
+      val started = new java.util.concurrent.CountDownLatch(1)
+      val go = new java.util.concurrent.CountDownLatch(1)
+      val finished = Concurrent::counter()
+      val work = Concurrent::every(60000L) {
+        started.countDown()
+        go.await()
+        finished.increment()
+      }
+      started.await()
+      assert(!work.awaitClose(20L))
+      go.countDown()
+      assert(work.awaitClose(30000L))
+      assert(finished.get() == 1L)
+    }
+
+    test("a body may close its own repeated work, and a pause below 1 ms is refused") {
+      val box = new java.util.concurrent.LinkedBlockingQueue[Concurrent.Repeating]()
+      val runs = Concurrent::counter()
+      val closed = new java.util.concurrent.CountDownLatch(1)
+      val work = Concurrent::every(1L) {
+        runs.increment()
+        box.take().close()
+        closed.countDown()
+      }
+      box.put(work)
+      assert(closed.await(30L, java.util.concurrent.TimeUnit::SECONDS))
+      assert(work.awaitClose(30000L))
+      assert(runs.get() == 1L)
+      intercept(IllegalArgumentException::class) { Concurrent::every(0L) { } }
+    }
+
     test("receive returns null once a closed channel is drained, so a consumer loop ends") {
       val result = runScript("""
 class Test {

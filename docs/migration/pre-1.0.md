@@ -1268,3 +1268,20 @@ public:
 - **What you see:** E0121, pointing at the `val`, `var` or `def this`.
 - **Fix:** make a constant a `static def`. Put per-case data in the case: `case Circle(r: Double)`.
 - **`onion migrate`:** no rule. Whether data is shared or per case is a design choice.
+
+## `db.queryOne` and `db.queryValue` can be null (#3943)
+
+Both already returned null for no row or SQL NULL. Their types now say so.
+
+| Before | Now |
+|---|---|
+| `db.queryOne(sql)` is `Map[String, Object]` | `Map[String, Object]?` |
+| `db.queryValue(sql)` is `Object` | `Object?` |
+| `db.queryOne(sql).size()` | E0070. Write `db.queryOne(sql)?.size() ?: 0` |
+
+- **Applies to** `Db`, `Db.Session`, `Conn` and `Pool` alike.
+- **What you see:** E0070 where the result is used without a null check. Before, the same
+  line threw `NullPointerException` when no row matched.
+- **To update:** use `?.`, `?:` with a default, or `!!` if a row is certain.
+- **No `onion migrate` rule:** the right fix depends on what your program should do when
+  there is no row, so a tool cannot choose it.

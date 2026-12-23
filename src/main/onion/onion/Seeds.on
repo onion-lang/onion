@@ -1,0 +1,65 @@
+module onion
+
+import {
+  java.util.ArrayList
+  java.util.Map
+}
+
+/**
+ * The rows a new database starts with: the class `DbSeeds` in a project's `db/seeds.on`, run by
+ * `onion db:seed` and `db.seed()`.
+ *
+ *   class DbSeeds extends Seeds {
+ *   public:
+ *     override def run(): void {
+ *       insertOnce("roles", ["name": "admin"])
+ *     }
+ *   }
+ *
+ * It may run more than once, so it should not add what is there: see `insertOnce`.
+ */
+class Seeds {
+  var conn: Db.Conn? = null
+
+public:
+  def this { }
+
+  def run(): void { }
+
+  /** The connection, inside the one transaction that all the seeds share. */
+  def db(): Db.Conn {
+    if conn == null { throw new IllegalStateException("Db: seeds run through onion db:seed or db.seed()") }
+    return conn!!
+  }
+
+  /** Inserts a row with the columns of `key` and `others`, unless one with those of `key` is there. True if it did. */
+  def insertOnce(table: String, key: Map[String, Object?], others: Map[String, Object?] = [:]): Boolean {
+    if key.isEmpty() { throw new IllegalArgumentException("Db: insertOnce needs a column that says which row it is") }
+    val names = db().schemaSql()
+    val conditions = new ArrayList[String]()
+    val known = new ArrayList[Object?]()
+    foreach column in key.keySet() {
+      val value: Object? = key.get(column)
+      conditions.add(names.quoted(column) + (if value == null { " IS NULL" } else { " = ?" }))
+      if value != null { known.add(value) }
+    }
+    val count = db().queryValue("SELECT COUNT(*) FROM " + names.quoted(table) + " WHERE " + String::join(" AND ", conditions), known.toArray(new Object?[0]))
+    if (count as Number).longValue() > 0L { return false }
+    val row = new java.util.LinkedHashMap[String, Object?](key)
+    row.putAll(others)
+    val columns = new ArrayList[String]()
+    val places = new ArrayList[String]()
+    foreach column in row.keySet() {
+      columns.add(names.quoted(column))
+      places.add("?")
+    }
+    db().update("INSERT INTO " + names.quoted(table) + " (" + String::join(", ", columns) + ") VALUES (" + String::join(", ", places) + ")",
+      new ArrayList[Object?](row.values()).toArray(new Object?[0]))
+    return true
+  }
+
+  internal def runOn(connection: Db.Conn): void {
+    conn = connection
+    try { run() } finally { conn = null }
+  }
+}

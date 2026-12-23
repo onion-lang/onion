@@ -1,0 +1,142 @@
+import {
+  java.nio.file.Files
+  java.nio.file.Path
+  java.time.LocalDateTime
+  onion.tools.project.OnionMigrations
+  onion.tools.project.ProjectFailure
+  regression.ProjectSuite
+}
+
+/** A project's `db/migrate`: the files, what a build makes of them, and the `onion db:` commands. */
+class ProjectMigrationsSpec extends ProjectSuite {
+  val at: LocalDateTime = LocalDateTime::of(2026, 12, 23, 9, 30, 0)
+
+  def generate(root: Path, name: String, columns: List[String] = []): String {
+    val file = new OnionMigrations().generate(locateProject(root), name, columns, at)
+    return root.relativize(file).toString().replace('\\', '/')
+  }
+
+  def refused(body: () -> Object): String {
+    try {
+      body()
+      return "no error"
+    } catch e: ProjectFailure { return e.error().message() }
+  }
+
+  def body(root: Path, file: String): List[String] {
+    val lines: List[String] = Files::readString(root.resolve(file)).split("\n").toList
+    return lines[3..(lines.size - 1)].filter { line -> line.startsWith("    ") }.map { line -> line.substring(4) }
+  }
+
+public:
+  def this {
+    test("generate names the file after the time and the class, and never goes back in time") {
+      val root = createProject().root()
+      assertEquals(generate(root, "CreateUsers"), "db/migrate/20261223093000_create_users.on")
+      assertEquals(generate(root, "add_email_to_users"), "db/migrate/20261223093001_add_email_to_users.on")
+      assert(Files::readString(root.resolve("db/migrate/20261223093001_add_email_to_users.on")).startsWith("class AddEmailToUsers extends Migration {"))
+      assert(refused(() -> generate(root, "CreateUsers")).contains("already a migration CreateUsers"))
+      assert(refused(() -> generate(root, "../x")).contains("name is like CreateUsers"))
+      assert(refused(() -> generate(root, "CreateA", ["x:strin"])).contains("Unknown type strin"))
+      assert(refused(() -> generate(root, "Whatever", ["x"])).contains("Create<Table>"))
+    }
+
+    test("generate writes the change that the name and the columns say") {
+      val root = createProject().root()
+      assertEquals(body(root, generate(root, "CreateUserProfiles", ["name:string!:uniq", "bio:text:index", "team:references"])), [
+        "createTable(\"user_profiles\") { t ->",
+        "  t.string(\"name\", nullable = false, unique = true)",
+        "  t.text(\"bio\")",
+        "  t.index([\"bio\"])",
+        "  t.references(\"team\", nullable = false, foreignKey = true)",
+        "  t.timestamps()",
+        "}"])
+      assertEquals(body(root, generate(root, "AddEmailToUsers", ["email:string:uniq"])), [
+        "addColumn(\"users\", \"email\", \"string\")", "addIndex(\"users\", [\"email\"], unique = true)"])
+      assertEquals(body(root, generate(root, "RemoveEmailFromUsers", ["email:string:index"])), [
+        "removeIndex(\"users\", [\"email\"])", "removeColumn(\"users\", \"email\", \"string\")"])
+    }
+
+    test("the commands bring a database forward and back, and the program finds the same migrations") {
+      val root = createProject().root()
+      val name = root.getFileName().toString()
+      val url = "jdbc:h2:mem:" + name + ";DB_CLOSE_DELAY=-1"
+      generate(root, "CreateUsers", ["name"])
+      generate(root, "AddEmailToUsers", ["email:string:uniq"])
+      write(root, "src/main.on", "def main(url: String): void { try (val db = Db::connect(url)) { System::setProperty(\"#{name}\", db.migrate().toString()) } }\n")
+      val missing = invoke(["db:migrate"], root)
+      if System::getenv("DATABASE_URL") == null { assert(missing.stderr().contains("Set DATABASE_URL"), missing.stderr()) }
+      val first = invoke(["db:migrate", "--database", url], root)
+      assertEquals(first.exitCode(), 0)
+      assert(first.stdout().contains("== 20261223093001 AddEmailToUsers: migrated ("), first.stdout())
+      assertEquals(invoke(["db:migrate", "--database", url], root).stdout(), "The database is up to date\n")
+      assert(invoke(["db:rollback", "--database", url], root).stdout().contains("-- removeColumn(\"users\", \"email\")"))
+      assertEquals(invoke(["db:migrate:status", "--database", url], root).stdout(),
+        " Status   Version         Name\n--------------------------------------------------\n" +
+        "   up     20261223093000  CreateUsers\n  down    20261223093001  AddEmailToUsers\n")
+      try {
+        assertEquals(invoke(["run", "--", url], root).exitCode(), 0)
+        assertEquals(System::getProperty(name), "[20261223093001_add_email_to_users]")
+      } finally { System::clearProperty(name) }
+      assertEquals(invoke(["db:migrate:redo", "--steps", "2", "--database", url], root).exitCode(), 0)
+      assertEquals(invoke(["db:migrate", "--to", "20261223093000", "--database", url], root).exitCode(), 0)
+      assertEquals(invoke(["db:rollback", "--to", "1"], root).exitCode(), 2)
+      assertEquals(invoke(["db:drop"], root).exitCode(), 2)
+    }
+
+    test("the schema is written after a migration, and a new database starts from it and the seeds") {
+      val root = createProject().root()
+      val name = "schema-" + root.getFileName()
+      val url = "jdbc:h2:mem:" + name + ";DB_CLOSE_DELAY=-1"
+      val other = "jdbc:h2:mem:other-" + name + ";DB_CLOSE_DELAY=-1"
+      write(root, "src/main.on", "println(1)\n")
+      assert(invoke(["db:setup", "--database", url], root).stderr().contains("no db/schema.on"))
+      generate(root, "CreateUsers", ["name"])
+      assertEquals(invoke(["db:migrate", "--no-dump", "--database", url], root).exitCode(), 0)
+      assert(Files::notExists(root.resolve("db/schema.on")))
+      assertEquals(invoke(["db:schema:dump", "--database", url], root).stdout(), "Wrote db/schema.on\n")
+      val schema = Files::readString(root.resolve("db/schema.on"))
+      assertEquals(invoke(["db:schema:dump", "--database", url], root).stdout(), "")
+      assertEquals(invoke(["generate", "seeds"], root).stdout(), "Created db/seeds.on\n")
+      assertEquals(invoke(["generate", "seeds"], root).exitCode(), 1)
+      write(root, "db/seeds.on", "class DbSeeds extends Seeds {\npublic:\n  override def run(): void {\n" +
+        "    insertOnce(\"users\", [\"name\": \"ann\"])\n    insertOnce(\"users\", [\"name\": \"ann\"])\n  }\n}\n")
+      val setup = invoke(["db:setup", "--database", other], root)
+      assertEquals(setup.stderr(), "")
+      assert(setup.stdout().endsWith("Loaded db/schema.on\nRan db/seeds.on\n"), setup.stdout())
+      assertEquals(invoke(["db:seed", "--database", other], root).exitCode(), 0)
+      try (val db = Db::connect(other)) { assertEquals(db.query("SELECT name FROM users").map { row -> row["name"] }, ["ann"]) }
+      assertEquals(invoke(["db:migrate", "--database", other], root).stdout(), "The database is up to date\n")
+      assert(invoke(["db:schema:load", "--database", other], root).stderr().contains("into an empty database only"))
+      assert(invoke(["db:rollback", "--database", other], root).stdout().endsWith("Wrote db/schema.on\n"))
+      assert(Files::readString(root.resolve("db/schema.on")) != schema)
+      write(root, "db/seeds.on", "class Other { }\n")
+      assert(invoke(["build"], root).stderr().contains("db/seeds.on must declare the class DbSeeds"))
+    }
+
+    test("a library's own schema and seeds do not clash with the program's") {
+      val library = createProject().root()
+      write(library, "onion.toml", "[package]\nname = \"lib\"\nversion = \"1.0.0\"\n")
+      write(library, "src/greet.on", "class Greet { public: static def hi(): String = \"hi\" }\n")
+      val root = createProject().root()
+      write(root, "onion.toml", "[package]\nname = \"demo\"\nversion = \"1.0.0\"\n[dependencies]\nlib = { path = \"" + library.toString().replace("\\", "/") + "\" }\n")
+      write(root, "src/main.on", "println(Greet::hi())\n")
+      foreach each in [library, root] {
+        write(each, "db/schema.on", "class DbSchema extends Schema { }\n")
+        write(each, "db/seeds.on", "class DbSeeds extends Seeds { }\n")
+      }
+      assertEquals(invoke(["build"], root).stderr(), "")
+    }
+
+    test("a build refuses a file whose name does not fit") {
+      val root = createProject().root()
+      write(root, "src/main.on", "println(1)\n")
+      val file = write(root, "db/migrate/20261223093000_create_users.on", "class CreateUser extends Migration { }\n")
+      assert(invoke(["build"], root).stderr().contains("db/migrate/20261223093000_create_users.on must declare the class CreateUsers"))
+      Files::move(file, root.resolve("db/migrate/users.on"))
+      assert(invoke(["build"], root).stderr().contains("db/migrate/users.on: a migration's file is named like"))
+    }
+  }
+}
+
+new ProjectMigrationsSpec().run()

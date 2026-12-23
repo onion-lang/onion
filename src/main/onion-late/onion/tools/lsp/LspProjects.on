@@ -127,7 +127,10 @@ final class LspProjectSources(val root: Path) {
 public:
   static def isSource(path: Path): Boolean = path.getFileName().toString().endsWith(".on")
 
-  /** The production sources (`src/`), including new ones the editor has not saved. */
+  def isProduction(path: Path): Boolean = path.startsWith(root.resolve("src")) || path.startsWith(root.resolve("db/migrate")) ||
+    path == root.resolve("db/schema.on") || path == root.resolve("db/seeds.on")
+
+  /** The production sources (`src/` and the database's in `db/`), including new ones the editor has not saved. */
   synchronized def production(open: Map[Path, OpenDocument]): List[LspProjectFile] {
     val paths = new java.util.TreeSet[Path]()
     try {
@@ -135,8 +138,7 @@ public:
     } catch e: ProjectFailure {
       // An unreadable directory: go on with what is open.
     }
-    val directory = root.resolve("src")
-    foreach path in open.keySet() { if path.startsWith(directory) && isSource(path) { paths.add(path) } }
+    foreach path in open.keySet() { if isProduction(path) && isSource(path) { paths.add(path) } }
     val out = new ArrayList[LspProjectFile]()
     foreach path in paths {
       val document: OpenDocument? = open.get(path)
@@ -149,12 +151,11 @@ public:
     return out
   }
 
-  /** The test files, and what else is open beside `src/`. */
+  /** The test files, and what else is open beside the production sources. */
   synchronized def others(open: Map[Path, OpenDocument]): List[LspProjectFile] {
-    val directory = root.resolve("src")
     val out = new ArrayList[LspProjectFile]()
     foreach document in open.values() {
-      if !document.path().startsWith(directory) && isSource(document.path()) && LspProjectClasspath::projectRoot(document.path()) == root {
+      if !isProduction(document.path()) && isSource(document.path()) && LspProjectClasspath::projectRoot(document.path()) == root {
         out.add(other(document))
       }
     }

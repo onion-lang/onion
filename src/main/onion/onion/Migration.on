@@ -1,0 +1,299 @@
+module onion
+
+import {
+  java.util.ArrayList
+  java.util.List
+}
+
+/** What one call of a migration does, and what takes it back; a null `undo` cannot be taken back. */
+internal final class MigrationStep(val label: String, val sql: () -> List[String], val undo: MigrationStep?, val block: (() -> void)?) {
+public:
+  static def of(label: String, sql: () -> List[String], undo: MigrationStep?): MigrationStep = new MigrationStep(label, sql, undo, null)
+}
+
+/**
+ * One change of a database's schema: a class in a project's `db/migrate`, as in Rails.
+ *
+ *   class CreateUsers extends Migration {
+ *   public:
+ *     override def change(): void {
+ *       createTable("users") { t ->
+ *         t.string("name", nullable = false)
+ *         t.timestamps()
+ *       }
+ *       addIndex("users", ["name"])
+ *     }
+ *   }
+ *
+ * `change` says how to go forward, and a rollback runs the opposite of each call, last one first.
+ * Where a call has no opposite, override `up` and `down`, or use `reversible`.
+ */
+class Migration {
+  var conn: Db.Conn? = null
+  var statements: SchemaSql? = null
+  /** Not null while a rollback reads what `change` does, instead of doing it. */
+  var recorded: ArrayList[MigrationStep]? = null
+  var report: ((String) -> void)? = null
+
+public:
+  /** A rollback met a call that has no opposite. It is thrown before the rollback changes anything. */
+  final class Irreversible(message: String) extends RuntimeException(message) { }
+
+  /** What `reversible` gives its block. */
+  final class Direction {
+    var ahead: (() -> void)? = null
+    var behind: (() -> void)? = null
+
+  public:
+    def this { }
+    def up(block: () -> void): void { ahead = block }
+    def down(block: () -> void): void { behind = block }
+    internal def first(): (() -> void)? = ahead
+    internal def second(): (() -> void)? = behind
+  }
+
+  def this { }
+
+  /** The change, in a form that can be run backward. */
+  def change(): void { }
+
+  /** Goes forward. */
+  def up(): void { change() }
+
+  /** Goes back: the opposite of `change`. */
+  def down(): void {
+    val steps = new ArrayList[MigrationStep]()
+    recorded = steps
+    try {
+      change()
+    } finally {
+      recorded = null
+    }
+    // All of them are looked at before the first one runs.
+    foreach step in steps {
+      if step.undo == null { throw irreversible(step.label) }
+    }
+    for var i: Int = steps.size() - 1; i >= 0; i-- { perform(steps[i].undo!!) }
+  }
+
+  /** False for a migration with a statement that refuses to run in a transaction. */
+  def transactional(): Boolean = true
+
+  // ========== Tables ==========
+
+  /** A new table with a key column `id`, which the database counts up. */
+  def createTable(name: String, columns: (TableDefinition) -> void): void { run(creating(name, true, columns)) }
+
+  /** A new table with only the columns `columns` names. */
+  def createTableWithoutId(name: String, columns: (TableDefinition) -> void): void { run(creating(name, false, columns)) }
+
+  /** Takes a table away. A rollback needs its columns: see the other `dropTable`. */
+  def dropTable(name: String): void { run(dropping(name, null)) }
+
+  /** The same, with the columns `createTable` gets, for a rollback. */
+  def dropTable(name: String, columns: (TableDefinition) -> void): void { run(dropping(name, creating(name, true, columns))) }
+
+  def renameTable(from: String, to: String): void {
+    run(renamingTable(from, to, renamingTable(to, from, null)))
+  }
+
+  // ========== Columns ==========
+
+  /** `kind` is the name of a `TableDefinition` method, such as "string", or the database's own type. */
+  def addColumn(table: String, name: String, kind: String, nullable: Boolean = true, default: Object? = null,
+                limit: Int = 0, precision: Int = 0, scale: Int = 0): void {
+    val column = new ColumnDefinition(name, kind, nullable, default, limit, precision, scale)
+    run(adding(table, column, removing(table, name, null)))
+  }
+
+  /** Give the type and the options too, and a rollback can put the column back. */
+  def removeColumn(table: String, name: String, kind: String? = null, nullable: Boolean = true, default: Object? = null,
+                   limit: Int = 0, precision: Int = 0, scale: Int = 0): void {
+    var undo: MigrationStep? = null
+    if kind != null { undo = adding(table, new ColumnDefinition(name, kind!!, nullable, default, limit, precision, scale), null) }
+    run(removing(table, name, undo))
+  }
+
+  def renameColumn(table: String, from: String, to: String): void {
+    run(renamingColumn(table, from, to, renamingColumn(table, to, from, null)))
+  }
+
+  /** Gives a column a new type and new options. Cannot be rolled back: the old ones are not known. */
+  def changeColumn(table: String, name: String, kind: String, nullable: Boolean = true, default: Object? = null,
+                   limit: Int = 0, precision: Int = 0, scale: Int = 0): void {
+    val column = new ColumnDefinition(name, kind, nullable, default, limit, precision, scale)
+    run(MigrationStep::of("changeColumn(\"" + table + "\", \"" + name + "\")", () -> dialect().changeColumn(table, column), null))
+  }
+
+  def changeColumnNull(table: String, name: String, nullable: Boolean): void {
+    run(nulling(table, name, nullable, nulling(table, name, !nullable, null)))
+  }
+
+  /** `from` is what a rollback puts back; null is no default. */
+  def changeColumnDefault(table: String, name: String, from: Object?, to: Object?): void {
+    run(defaulting(table, name, to, defaulting(table, name, from, null)))
+  }
+
+  /** The columns `created_at` and `updated_at`. */
+  def addTimestamps(table: String): void {
+    foreach name in ["created_at", "updated_at"] { addColumn(table, name, "datetime", false, new SqlExpression("CURRENT_TIMESTAMP")) }
+  }
+
+  // ========== References and indexes ==========
+
+  /** The column `<name>_id`, an index on it and, with `foreignKey`, the promise that its row exists. */
+  def addReference(table: String, name: String, nullable: Boolean = true, foreignKey: Boolean = false,
+                   toTable: String? = null, index: Boolean = true): void {
+    run(referring(table, name, nullable, foreignKey, toTable, index, true))
+  }
+
+  def removeReference(table: String, name: String, nullable: Boolean = true, foreignKey: Boolean = false,
+                      toTable: String? = null, index: Boolean = true): void {
+    run(referring(table, name, nullable, foreignKey, toTable, index, false))
+  }
+
+  /** Named `index_<table>_on_<column>_and_<column>` unless `name` says otherwise. */
+  def addIndex(table: String, columns: List[String], unique: Boolean = false, name: String? = null): void {
+    run(indexing(table, columns, unique, name, unindexing(table, columns, name, null)))
+  }
+
+  def removeIndex(table: String, columns: List[String], unique: Boolean = false, name: String? = null): void {
+    run(unindexing(table, columns, name, indexing(table, columns, unique, name, null)))
+  }
+
+  /** `column` of `table`, by default `<singular of toTable>_id`, names a row of `toTable`. */
+  def addForeignKey(table: String, toTable: String, column: String? = null, onDelete: String? = null, toColumn: String = "id"): void {
+    val from = column ?: SchemaNames::singular(toTable) + "_id"
+    run(keying(table, toTable, from, onDelete, toColumn, unkeying(table, from, null)))
+  }
+
+  def removeForeignKey(table: String, toTable: String, column: String? = null, onDelete: String? = null, toColumn: String = "id"): void {
+    val from = column ?: SchemaNames::singular(toTable) + "_id"
+    run(unkeying(table, from, keying(table, toTable, from, onDelete, toColumn, null)))
+  }
+
+  // ========== Anything else ==========
+
+  /** Runs SQL of your own; several statements are separated by `;`. Cannot be rolled back by itself. */
+  def execute(script: String): void {
+    val parts = SqlScript::split(script, dialect().isMySql())
+    run(MigrationStep::of("execute(\"" + firstLine(script) + "\")", () -> parts, null))
+  }
+
+  /** `reversible { dir -> dir.up { execute("...") }; dir.down { execute("...") } }`. */
+  def reversible(body: (Direction) -> void): void {
+    val direction = new Direction()
+    body(direction)
+    run(new MigrationStep("reversible", () -> [], new MigrationStep("reversible", () -> [], null, direction.second()), direction.first()))
+  }
+
+  /** The connection, to read or change rows. In `change`, use it inside `reversible`. */
+  def db(): Db.Conn {
+    if recorded != null { throw irreversible("db()") }
+    return connected()
+  }
+
+  /** SQL to use as a column's default, such as `sql("CURRENT_TIMESTAMP")`. */
+  def sql(text: String): Object = new SqlExpression(text)
+
+  /** Runs one direction on `connection`. */
+  internal def runOn(connection: Db.Conn, schema: SchemaSql, ahead: Boolean, report: ((String) -> void)?): void {
+    conn = connection
+    statements = schema
+    this.report = report
+    try {
+      if ahead { up() } else { down() }
+    } finally {
+      conn = null
+    }
+  }
+
+private:
+  def connected(): Db.Conn {
+    if conn == null { throw new IllegalStateException("Db: a migration runs through onion db:migrate or db.migrate()") }
+    return conn!!
+  }
+
+  def dialect(): SchemaSql {
+    connected()
+    return statements!!
+  }
+
+  def irreversible(what: String): Irreversible =
+    new Irreversible("Db: " + getClass().getSimpleName() + " cannot be rolled back: " + what +
+      " has no opposite. Override up and down, or use reversible")
+
+  static def firstLine(script: String): String {
+    val line = script.strip().split("\\R", 2)[0]
+    return if line.length() > 60 { line.substring(0, 57) + "..." } else { line }
+  }
+
+  def run(step: MigrationStep): void {
+    connected()
+    if recorded != null { recorded!!.add(step) } else { perform(step) }
+  }
+
+  def perform(step: MigrationStep): void {
+    if step.block != null {
+      step.block!!.call()
+      return
+    }
+    val statements = step.sql.call()
+    val said = report
+    if said != null { said.call("-- " + step.label) }
+    val start = System::nanoTime()
+    foreach each in statements { connected().runSchemaStatement(each) }
+    if said != null { said.call("   -> " + Migrations::seconds(start)) }
+  }
+
+  // Each of these is one direction; its opposite is given.
+
+  def creating(name: String, id: Boolean, columns: (TableDefinition) -> void): MigrationStep {
+    val table = new TableDefinition(name, id)
+    columns(table)
+    return MigrationStep::of("createTable(\"" + name + "\")", () -> dialect().createTable(table),
+      MigrationStep::of("dropTable(\"" + name + "\")", () -> dialect().dropTable(name), null))
+  }
+
+  def dropping(name: String, undo: MigrationStep?): MigrationStep =
+    MigrationStep::of("dropTable(\"" + name + "\")", () -> dialect().dropTable(name), undo)
+
+  def renamingTable(from: String, to: String, undo: MigrationStep?): MigrationStep =
+    MigrationStep::of("renameTable(\"" + from + "\", \"" + to + "\")", () -> dialect().renameTable(from, to), undo)
+
+  def adding(table: String, column: ColumnDefinition, undo: MigrationStep?): MigrationStep =
+    MigrationStep::of("addColumn(\"" + table + "\", \"" + column.name() + "\", \"" + column.kind() + "\")", () -> dialect().addColumn(table, column), undo)
+
+  def removing(table: String, name: String, undo: MigrationStep?): MigrationStep =
+    MigrationStep::of("removeColumn(\"" + table + "\", \"" + name + "\")", () -> dialect().removeColumn(table, name), undo)
+
+  def renamingColumn(table: String, from: String, to: String, undo: MigrationStep?): MigrationStep =
+    MigrationStep::of("renameColumn(\"" + table + "\", \"" + from + "\", \"" + to + "\")", () -> dialect().renameColumn(table, from, to), undo)
+
+  def nulling(table: String, name: String, nullable: Boolean, undo: MigrationStep?): MigrationStep =
+    MigrationStep::of("changeColumnNull(\"" + table + "\", \"" + name + "\", " + nullable + ")", () -> dialect().changeNull(table, name, nullable), undo)
+
+  def defaulting(table: String, name: String, value: Object?, undo: MigrationStep?): MigrationStep =
+    MigrationStep::of("changeColumnDefault(\"" + table + "\", \"" + name + "\")", () -> dialect().changeDefault(table, name, value), undo)
+
+  def indexing(table: String, columns: List[String], unique: Boolean, name: String?, undo: MigrationStep?): MigrationStep =
+    MigrationStep::of("addIndex(\"" + table + "\", " + columns + ")", () -> dialect().addIndex(table, columns, unique, name), undo)
+
+  def unindexing(table: String, columns: List[String], name: String?, undo: MigrationStep?): MigrationStep =
+    MigrationStep::of("removeIndex(\"" + table + "\", " + columns + ")", () -> dialect().removeIndex(table, columns, name), undo)
+
+  def keying(table: String, toTable: String, column: String, onDelete: String?, toColumn: String, undo: MigrationStep?): MigrationStep =
+    MigrationStep::of("addForeignKey(\"" + table + "\", \"" + toTable + "\")", () -> dialect().addForeignKey(table, toTable, column, onDelete, toColumn), undo)
+
+  def unkeying(table: String, column: String, undo: MigrationStep?): MigrationStep =
+    MigrationStep::of("removeForeignKey(\"" + table + "\", \"" + column + "\")", () -> dialect().removeForeignKey(table, column), undo)
+
+  def referring(table: String, name: String, nullable: Boolean, foreignKey: Boolean, toTable: String?, index: Boolean, add: Boolean): MigrationStep {
+    val target = if foreignKey { toTable ?: SchemaNames::plural(name) } else { null }
+    val column = new ColumnDefinition(name + "_id", "bigint", nullable, null, 0, 0, 0)
+    val adds = MigrationStep::of("addReference(\"" + table + "\", \"" + name + "\")", () -> dialect().addReference(table, column, target, index),
+      MigrationStep::of("removeReference(\"" + table + "\", \"" + name + "\")", () -> dialect().removeReference(table, column, target, index), null))
+    if add { return adds }
+    return MigrationStep::of(adds.undo!!.label, adds.undo!!.sql, MigrationStep::of(adds.label, adds.sql, null))
+  }
+}

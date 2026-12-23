@@ -1,0 +1,284 @@
+module onion.tools.project
+
+import {
+  java.io.IOException
+  java.io.PrintStream
+  java.math.BigInteger
+  java.net.URL
+  java.nio.charset.StandardCharsets
+  java.nio.file.Files
+  java.nio.file.Path
+  java.time.LocalDateTime
+  java.time.ZoneOffset
+  java.time.format.DateTimeFormatter
+  java.util.ArrayList
+  java.util.Arrays
+  java.util.regex.Pattern
+  onion.compiler.ExplicitClasspathClassLoader
+}
+
+/** One of the `onion db:` commands. `steps` is for `rollback` and `redo`, `to` for `migrate`. */
+record DatabaseCommand(name: String, database: String?, steps: Int, to: String?, dump: Boolean, verbose: Boolean)
+
+/** `<name>:<type>` after `onion generate migration <Name>`, with an optional `!`, `:index` or `:uniq`. */
+record MigrationColumn(name: String, kind: String, required: Boolean, index: Boolean, unique: Boolean)
+
+/**
+ * A project's `db/migrate`: the index of it that a build leaves among the classes, the files
+ * `onion generate migration` writes, and the `onion db:` commands.
+ */
+final class OnionMigrations {
+  static val FILE: Pattern = Pattern::compile("(\\d{1,30})_([a-z][a-z0-9_]*)\\.on")
+  static val KINDS: List[String] = Arrays::asList("string", "text", "integer", "bigint", "float", "decimal", "boolean",
+    "date", "time", "datetime", "binary", "json", "uuid", "references")
+
+public:
+  static val DIRECTORY: String = "db/migrate"
+  static val SCHEMA: String = "db/schema.on"
+  static val SEEDS: String = "db/seeds.on"
+  static val OWN_FILES: List[String] = Arrays::asList(SCHEMA, SEEDS)
+  /** The classes those two declare; `Migrations` looks them up by name. */
+  static val OWN_CLASSES: List[String] = Arrays::asList("DbSchema", "DbSeeds")
+
+  def this {}
+
+  static def isMigration(source: ProjectSource): Boolean = source.relative().startsWith(DIRECTORY + "/")
+
+  /** Lists `<version>_<name> <class>` for the program to find; nothing is written without a migration. */
+  static def writeIndex(sources: List[ProjectSource], classNames: java.util.Set[String], classes: Path): void {
+    val lines = new java.util.TreeMap[BigInteger, String]()
+    foreach source in sources {
+      val own = OWN_FILES.indexOf(source.relative())
+      if own >= 0 && !classNames.contains(OWN_CLASSES[own]) { throw ProjectGlue::failure(source.relative() + " must declare the class " + OWN_CLASSES[own]) }
+      if !isMigration(source) { continue }
+      val parts = FILE.matcher(source.relative().substring(DIRECTORY.length() + 1))
+      if !parts.matches() {
+        throw ProjectGlue::failure(source.relative() + ": a migration's file is named like 20261223093000_create_users.on. Create one with onion generate migration")
+      }
+      val simple = SchemaNames::camel(parts.group(2))
+      val className = classFor(simple, classNames)
+      if className == null { throw ProjectGlue::failure(source.relative() + " must declare the class " + simple + ", as its name says") }
+      val name = parts.group(1) + "_" + parts.group(2)
+      val other = lines.put(new BigInteger(parts.group(1)), name + " " + className)
+      if other != null { throw ProjectGlue::failure("Two migrations have the version " + parts.group(1) + ": " + other.split(" ")[0] + " and " + name) }
+    }
+    if lines.isEmpty() { return }
+    try {
+      val file = classes.resolve(Migrations::INDEX)
+      Files::createDirectories(file.getParent())
+      Files::writeString(file, String::join("\n", lines.values()) + "\n", StandardCharsets::UTF_8)
+    } catch error: IOException {
+      throw ProjectGlue::failure("Could not write the list of migrations: " + error.getMessage(), error)
+    }
+  }
+
+  // ========== onion generate migration ==========
+
+  /** `email:string:uniq`, `name:string!`, `team:references`; a type left out is `string`. */
+  static def column(text: String): MigrationColumn {
+    val parts = text.split(":", -1)
+    if parts.length > 3 || !parts[0].matches("[A-Za-z_][A-Za-z0-9_]*") {
+      throw ProjectGlue::failure("A column is <name>:<type>, such as email:string; got " + text)
+    }
+    val given = if parts.length > 1 { parts[1] } else { "string" }
+    val required = given.endsWith("!")
+    val kind = if required { given.substring(0, given.length() - 1) } else { given }
+    if !KINDS.contains(kind) { throw ProjectGlue::failure("Unknown type " + kind + " of " + parts[0] + ". Types: " + String::join(", ", KINDS)) }
+    val option = if parts.length > 2 { parts[2] } else { "" }
+    if option != "" && option != "index" && option != "uniq" { throw ProjectGlue::failure("After the type comes index or uniq; got " + text) }
+    return new MigrationColumn(parts[0], kind, required, option == "index", option == "uniq")
+  }
+
+  /** The source of a new migration; what its name says decides what it does. */
+  static def source(className: String, columns: List[MigrationColumn]): String {
+    val snake = SchemaNames::snake(className)
+    val lines = new ArrayList[String]()
+    val add = Pattern::compile("add_.+_to_(.+)").matcher(snake)
+    val remove = Pattern::compile("remove_.+_from_(.+)").matcher(snake)
+    if snake.startsWith("create_") {
+      createTable(snake.substring("create_".length()), columns, lines)
+    } else if add.matches() {
+      foreach each in columns { changeColumn(add.group(1), each, true, lines) }
+    } else if remove.matches() {
+      foreach each in columns { changeColumn(remove.group(1), each, false, lines) }
+    } else if !columns.isEmpty() {
+      throw ProjectGlue::failure("The name does not say what to do with the columns. Use Create<Table>, Add<What>To<Table> or Remove<What>From<Table>")
+    }
+    if lines.isEmpty() { lines.add("// addColumn(\"users\", \"email\", \"string\")") }
+    val out = new StringBuilder("class " + className + " extends Migration {\npublic:\n  override def change(): void {\n")
+    foreach line in lines { out.append("    ").append(line).append("\n") }
+    return out.append("  }\n}\n").toString()
+  }
+
+  /** Writes the file and returns it. Its version is the time in UTC, and always after the last one. */
+  def generate(paths: ProjectPaths, name: String, columns: List[String], now: LocalDateTime): Path {
+    if !name.matches("[A-Za-z][A-Za-z0-9_]*") { throw ProjectGlue::failure("A migration's name is like CreateUsers; got " + name) }
+    val snake = SchemaNames::snake(name)
+    val parsed = new ArrayList[MigrationColumn]()
+    foreach each in columns { parsed.add(column(each)) }
+    val text = source(SchemaNames::camel(snake), parsed)
+    var version = new BigInteger(now.format(DateTimeFormatter::ofPattern("uuuuMMddHHmmss")))
+    foreach existing in ProjectLayout::discover(paths).productionSources() {
+      if !isMigration(existing) { continue }
+      val parts = FILE.matcher(existing.path().getFileName().toString())
+      if !parts.matches() { continue }
+      if parts.group(2) == snake { throw ProjectGlue::failure("There is already a migration " + SchemaNames::camel(snake) + ": " + existing.relative()) }
+      val used = new BigInteger(parts.group(1))
+      if used.compareTo(version) >= 0 { version = used.add(BigInteger::ONE) }
+    }
+    val file = paths.root().resolve(DIRECTORY).resolve(version.toString() + "_" + snake + ".on")
+    return newFile(file, text)
+  }
+
+  static def newFile(file: Path, text: String): Path {
+    try {
+      Files::createDirectories(file.getParent())
+      Files::writeString(file, text, StandardCharsets::UTF_8, java.nio.file.StandardOpenOption::CREATE_NEW)
+    } catch error: IOException {
+      throw ProjectGlue::failure("Could not write " + file + ": " + error.getMessage(), error)
+    }
+    return file
+  }
+
+  def generate(paths: ProjectPaths, name: String, columns: List[String]): Path = generate(paths, name, columns, LocalDateTime::now(ZoneOffset::UTC))
+
+  /** Writes a `db/seeds.on` to start from. */
+  def generateSeeds(paths: ProjectPaths): Path {
+    val file = paths.root().resolve(SEEDS)
+    val text = "// The rows a new database starts with. onion db:seed runs this, and may run it again.\n" +
+      "class DbSeeds extends Seeds {\npublic:\n  override def run(): void {\n" +
+      "    // insertOnce(\"roles\", [\"name\": \"admin\"])\n  }\n}\n"
+    if Files::exists(file) { throw ProjectGlue::failure("There is already a " + SEEDS) }
+    return newFile(file, text)
+  }
+
+  // ========== onion db: ==========
+
+  /** Runs `command` on the database with the built project's migrations. */
+  def run(built: ProjectBuild, command: DatabaseCommand, out: PrintStream): void {
+    val address = command.database() ?: System::getenv("DATABASE_URL") ?: ""
+    if address.isEmpty() {
+      throw ProjectGlue::failure("Which database? Set DATABASE_URL or give --database <url>, such as jdbc:sqlite:app.db or postgres://user:password@localhost/app")
+    }
+    val classPath = new ArrayList[Path]()
+    classPath.add(built.paths().classes())
+    classPath.addAll(built.dependencies().classpath())
+    val urls = new URL[classPath.size()]
+    for var i: Int = 0; i < classPath.size(); i++ { urls[i] = classPath[i].toUri().toURL() }
+    val thread = Thread::currentThread()
+    val previous: ClassLoader? = thread.getContextClassLoader()
+    try (val loader = new ExplicitClasspathClassLoader(urls, OnionMigrations::class.getClassLoader())) {
+      thread.setContextClassLoader(loader)
+      try (val db = Db::connect(address)) {
+        val migrations = new Migrations(db).onProgress { line -> out.println(line) }
+        if command.name() == "db:migrate:status" {
+          status(migrations, out)
+        } else if command.name() == "db:schema:dump" {
+          dump(built.paths(), migrations, out)
+        } else if command.name() == "db:schema:load" || command.name() == "db:setup" {
+          migrations.loadSchema()
+          out.println("Loaded " + SCHEMA)
+          if command.name() == "db:setup" {
+            migrations.migrate()
+            if Files::exists(built.paths().root().resolve(SEEDS)) { seed(migrations, out) }
+          }
+        } else if command.name() == "db:seed" {
+          seed(migrations, out)
+        } else {
+          change(migrations, command, out)
+          if command.dump() { dump(built.paths(), migrations, out) }
+        }
+      }
+    } finally {
+      thread.setContextClassLoader(previous as ClassLoader)
+    }
+  }
+
+private:
+  def change(migrations: Migrations, command: DatabaseCommand, out: PrintStream): void {
+    val target = command.to()
+    if command.name() == "db:rollback" {
+      if migrations.rollback(command.steps()).isEmpty() { out.println("Nothing to roll back") }
+    } else if command.name() == "db:migrate:redo" {
+      if migrations.redo(command.steps()).isEmpty() { out.println("Nothing to redo") }
+    } else if target != null {
+      if migrations.migrateTo(target).isEmpty() { out.println("The database is at " + target) }
+    } else if migrations.migrate().isEmpty() {
+      out.println("The database is up to date")
+    }
+  }
+
+  static def seed(migrations: Migrations, out: PrintStream): void {
+    migrations.seed()
+    out.println("Ran " + SEEDS)
+  }
+
+  /** Writes `db/schema.on` when the tables are not what it says. */
+  static def dump(paths: ProjectPaths, migrations: Migrations, out: PrintStream): void {
+    val file = paths.root().resolve(SCHEMA)
+    val text = migrations.schema()
+    try {
+      if Files::exists(file) && Files::readString(file, StandardCharsets::UTF_8).replace("\r\n", "\n") == text { return }
+      Files::createDirectories(file.getParent())
+      Files::writeString(file, text, StandardCharsets::UTF_8)
+    } catch error: IOException {
+      throw ProjectGlue::failure("The database was changed, but " + SCHEMA + " could not be written: " + error.getMessage() +
+        ". Where it should not be, give --no-dump", error)
+    }
+    out.println("Wrote " + SCHEMA)
+  }
+
+  static def status(migrations: Migrations, out: PrintStream): void {
+    val all = migrations.status()
+    if all.isEmpty() {
+      out.println("No migrations. Create one with onion generate migration <Name>")
+      return
+    }
+    out.println(" Status   Version         Name")
+    out.println("--------------------------------------------------")
+    foreach each in all {
+      val name = each.name()
+      out.println((if each.up() { "   up     " } else { "  down    " }) + String::format("%-14s  ", each.version()) +
+        (if name == null { "********** NO FILE **********" } else { SchemaNames::camel(name) }))
+    }
+  }
+
+  static def classFor(simple: String, classNames: java.util.Set[String]): String? {
+    if classNames.contains(simple) { return simple }
+    foreach each in classNames { if each.endsWith("." + simple) { return each } }
+    return null
+  }
+
+  static def createTable(table: String, columns: List[MigrationColumn], lines: List[String]): void {
+    lines.add("createTable(\"" + table + "\") { t ->")
+    foreach each in columns {
+      if each.kind() == "references" {
+        lines.add("  t.references(\"" + each.name() + "\", nullable = false, foreignKey = true)")
+      } else {
+        val plain = each.unique() && !Arrays::asList("string", "integer", "bigint", "uuid").contains(each.kind())
+        lines.add("  t." + each.kind() + "(\"" + each.name() + "\"" + (if each.required() { ", nullable = false" } else { "" }) +
+          (if each.unique() && !plain { ", unique = true" } else { "" }) + ")")
+        if plain { lines.add("  t.index([\"" + each.name() + "\"], unique = true)") }
+        if each.index() { lines.add("  t.index([\"" + each.name() + "\"])") }
+      }
+    }
+    lines.add("  t.timestamps()")
+    lines.add("}")
+  }
+
+  static def changeColumn(table: String, column: MigrationColumn, add: Boolean, lines: List[String]): void {
+    val quoted = "\"" + table + "\", \"" + column.name() + "\""
+    val verb = if add { "add" } else { "remove" }
+    if column.kind() == "references" {
+      lines.add(verb + "Reference(" + quoted + ", nullable = false, foreignKey = true)")
+      return
+    }
+    val change = verb + "Column(" + quoted + ", \"" + column.kind() + "\"" + (if column.required() { ", nullable = false" } else { "" }) + ")"
+    val index = verb + "Index(\"" + table + "\", [\"" + column.name() + "\"]" + (if column.unique() { ", unique = true" } else { "" }) + ")"
+    val indexed = column.index() || column.unique()
+    // The index goes before the column it is on.
+    if indexed && !add { lines.add(index) }
+    lines.add(change)
+    if indexed && add { lines.add(index) }
+  }
+}

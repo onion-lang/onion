@@ -225,6 +225,7 @@ private:
     val classNames = new TreeSet[String]()
     foreach c in compiled.classes() { classNames.add((c as CompiledClass).className()) }
     if classNames.isEmpty() { throw ProjectGlue::failure("Internal project error: successful compilation returned no classes") }
+    OnionMigrations::writeIndex(sources, classNames, staging.resolve("classes"))
     OnionPathDependencies::rejectSharedClasses(name, classNames, staging.resolve("classes"), libraries.libraries())
     val distinct = new ArrayList[EntryPoint](new LinkedHashSet[EntryPoint](entryPoints))
     Collections::sort(distinct, (a: EntryPoint, b: EntryPoint) -> EntryPoint::compare(a, b))

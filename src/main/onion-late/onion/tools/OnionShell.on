@@ -242,6 +242,22 @@ public:
       if names != null && !names!!.isEmpty() { return projects.remove(cwd, names!!, out, err) }
       return OnionCliArguments::usageError("remove expects the names of dependencies", err)
     }
+    if command == "generate" {
+      val names: List[String]? = OnionCliArguments::names(tail)
+      if names != null && names!!.size() >= 2 && names!![0] == "migration" {
+        return projects.generateMigration(cwd, names!![1], names!!.subList(2, names!!.size()), out, err)
+      }
+      if names != null && names!!.size() == 1 && names!![0] == "seeds" { return projects.generateSeeds(cwd, out, err) }
+      return OnionCliArguments::usageError("generate expects seeds, or migration with a name such as CreateUsers, and columns such as email:string", err)
+    }
+    if command.startsWith("db:") {
+      val database: DatabaseArguments? = OnionCliArguments::database(command, tail)
+      if database != null {
+        val given = database!!
+        return projects.database(cwd, new onion.tools.project.DatabaseCommand(command, given.url(), given.steps(), given.to(), given.dump(), given.verbose()), out, err)
+      }
+      return OnionCliArguments::usageError(OnionCliArguments::databaseUsage(command), err)
+    }
     if command == "package" {
       val packaging: PackageArguments? = OnionCliArguments::packaging(tail)
       if packaging != null { return projects.packageJar(cwd, packaging!!.output(), out, err) }

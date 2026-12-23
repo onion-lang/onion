@@ -2,7 +2,7 @@
 
 The `onion` command also understands a small, convention-over-configuration
 project workflow. It sits alongside the script runner and REPL: `new`, `init`,
-`build`, `run`, `test`, `check`, `explain`, `mcp`, `search`, `add`, `remove`, `outdated`, `update`, `package`, `publish`, and `clean` are reserved only when they are the exact
+`build`, `run`, `test`, `check`, `explain`, `mcp`, `search`, `add`, `remove`, `outdated`, `update`, `generate`, the `db:` commands, `package`, `publish`, and `clean` are reserved only when they are the exact
 first argument, so every existing `onion [options] file.on [args...]` and
 `onion repl` invocation keeps working unchanged.
 
@@ -80,6 +80,16 @@ onion add --git <url> [--tag <tag> | --rev <commit>]
 onion remove <name>...
 onion outdated
 onion update [--major] [<name>...]
+onion generate migration <Name> [<column>:<type>...]
+onion generate seeds
+onion db:migrate [--to <version>] [--no-dump] [--database <url>]
+onion db:rollback [--steps <n>] [--no-dump] [--database <url>]
+onion db:migrate:redo [--steps <n>] [--no-dump] [--database <url>]
+onion db:migrate:status [--database <url>]
+onion db:schema:load [--database <url>]
+onion db:schema:dump [--database <url>]
+onion db:seed [--database <url>]
+onion db:setup [--database <url>]
 onion package [-o <file.jar>]
 onion publish [--dry-run | --release]
 onion clean
@@ -309,6 +319,34 @@ $ onion remove gson
 Removed "com.google.code.gson:gson" = "2.15.0"
 ```
 
+### `onion generate migration`, `onion db:`
+
+Change the tables of a database step by step. The [database guide](../guide/database.md#change-the-schema)
+shows how to use them, and the [reference](../reference/stdlib.md#schema-migrations) what a migration can say.
+
+```text
+$ onion generate migration AddEmailToUsers email:string:uniq
+Created db/migrate/20261223093000_add_email_to_users.on
+$ onion db:migrate --database jdbc:sqlite:app.db
+```
+
+- **The name says what to write.** `Create<Table>`, `Add<What>To<Table>` and `Remove<What>From<Table>` use the
+  columns. Any other name gives an empty `change`.
+- **A column** is `<name>:<type>`. `!` after the type forbids NULL. `:index` or `:uniq` at the end adds an index.
+  The types are `string`, `text`, `integer`, `bigint`, `float`, `decimal`, `boolean`, `date`, `time`, `datetime`,
+  `binary`, `json`, `uuid` and `references`.
+- **The file's name** is the time in UTC and the class's name. A build fails when the class has another name.
+- **The database** is `--database <url>`, or else `DATABASE_URL`. Both take a JDBC address,
+  `postgres://user:password@host/name`, `mysql://...`, `mariadb://...` or `sqlite:<file>`. Its driver must be in
+  `[dependencies]`.
+- `db:migrate --to <version>` goes forward or back to a version. `--to 0` takes back everything.
+- `db:rollback` and `db:migrate:redo` take `--steps <n>`.
+- **`db/schema.on`** is written after each of these three when the tables changed. `--no-dump` leaves it alone, for
+  a server that has no source tree. `db:schema:dump` writes it at any time.
+- `db:schema:load` makes the tables of `db/schema.on` in an empty database. `db:seed` runs `db/seeds.on`, which
+  `onion generate seeds` creates. `db:setup` does both.
+- `--verbose` adds Java's stack trace to an error.
+
 ### `onion package`
 
 Writes the project as one jar that runs with Java alone, version 17 or later. Onion does not
@@ -533,7 +571,7 @@ onion doc -d api src/main.on src/util.on
 Doc comments (`/** … */`) on classes, interfaces, records, enums and methods are carried
 across, not just the signatures.
 
-`build`, `run`, `test`, `add`, `remove`, `outdated`, `update`, `package`, `publish`, `doc`, `fmt`, and `clean` start at the current directory and walk
+`build`, `run`, `test`, `add`, `remove`, `outdated`, `update`, `generate`, the `db:` commands, `package`, `publish`, `doc`, `fmt`, and `clean` start at the current directory and walk
 upward until they find `onion.toml`, so any of them also work from `src/`,
 `tests/`, or another nested subdirectory of the project — there is no need to
 `cd` back to the project root first.
@@ -742,7 +780,8 @@ network when the recorded classpath cannot be reused.
 
 ## Source Layout
 
-Production sources are every `.on` file under `src/`; tests are every
+Production sources are every `.on` file under `src/`, and the database's:
+`db/migrate/`, `db/schema.on` and `db/seeds.on`; tests are every
 `_test.on` file under `tests/`. Both are discovered recursively, sorted by
 their project-relative path, and never follow symbolic links. An empty
 production source set is a build error; a missing or empty `tests/`
@@ -924,7 +963,7 @@ that is itself a symbolic link rather than following it.
 
 ## Script and REPL Compatibility
 
-`new`, `init`, `build`, `run`, `test`, `search`, `add`, `remove`, `outdated`, `update`, `package`, `publish`, and `clean` are reserved only as the exact
+`new`, `init`, `build`, `run`, `test`, `search`, `add`, `remove`, `outdated`, `update`, `generate`, the `db:` commands, `package`, `publish`, and `clean` are reserved only as the exact
 first argument. Anything else — including a file that happens to be named
 `build.on`, or `--` prefixed options — is passed through unchanged to the
 existing script runner, and `onion repl [options...]` still starts the

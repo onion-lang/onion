@@ -1135,3 +1135,19 @@ public:
 - **見える変化:** E0121 です。`val`、`var`、`def this` の位置を指します。
 - **直し方:** 定数は `static def` にしてください。case ごとのデータは case に書きます: `case Circle(r: Double)`。
 - **`onion migrate`:** 規則はありません。データを共有するか case ごとに持つかは、設計の判断だからです。
+
+## `db.queryOne` と `db.queryValue` は null になりえます（#3943）
+
+どちらも、行がないときや SQL の NULL のときは、以前から null を返していました。型がそれを表すようになりました。
+
+| 以前 | 現在 |
+|---|---|
+| `db.queryOne(sql)` は `Map[String, Object]` | `Map[String, Object]?` |
+| `db.queryValue(sql)` は `Object` | `Object?` |
+| `db.queryOne(sql).size()` | E0070 になります。`db.queryOne(sql)?.size() ?: 0` と書きます |
+
+- **対象:** `Db`、`Db.Session`、`Conn`、`Pool` のすべてです。
+- **見える変化:** null を確かめずに結果を使う箇所が E0070 になります。以前は、行がないとその行で
+  `NullPointerException` が投げられました。
+- **直し方:** `?.`、既定値付きの `?:`、または行が必ずあるなら `!!` を使います。
+- **`onion migrate` の規則はありません:** 行がないときにどうすべきかはプログラムごとに違います。そのため、ツールでは選べません。

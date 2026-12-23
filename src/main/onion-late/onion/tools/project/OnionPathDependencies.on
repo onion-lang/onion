@@ -141,7 +141,8 @@ public:
     }
     for var i: Int = 0; i < libraries.size(); i++ {
       val library = libraries[i]
-      val programs = new HashSet[String]()
+      // Nor does anything of a library's own db/schema.on and db/seeds.on.
+      val programs = new HashSet[String](OnionMigrations::OWN_CLASSES)
       foreach entry in library.state().entryPoints() { programs.add(entry.className()) }
       foreach shared in new java.util.TreeSet[String](groups[i + 1]) {
         val owner: String? = owners.get(shared)

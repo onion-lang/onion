@@ -131,6 +131,121 @@ refused
 - 中の文にはすべて、ブロックに渡された接続（ここでは `t`）を使います。
 - 短く済ませます。トランザクションの途中で、ほかのサービスを呼ばないでください。
 
+## テーブルの構造を変える
+
+マイグレーションは、テーブルの構造の変更1つを Onion で書いたものです。プロジェクトでは `db/migrate` に
+置きます。どのデータベースでも、それぞれ1回だけ実行します。Rails を知っていれば、使い方は同じです。
+
+```console
+$ onion generate migration CreateUsers name:string! email:string:uniq
+Created db/migrate/20261223093000_create_users.on
+```
+
+<!-- onion-example: compile -->
+```onion
+class CreateUsers extends Migration {
+public:
+  override def change(): void {
+    createTable("users") { t ->
+      t.string("name", nullable = false)
+      t.string("email", unique = true)
+      t.timestamps()
+    }
+  }
+}
+```
+
+データベースを指定して、まだ実行していないものを実行します。
+
+```console
+$ export DATABASE_URL=postgres://app:secret@localhost/app
+$ onion db:migrate
+== 20261223093000 CreateUsers: migrating ==
+-- createTable("users")
+   -> 0.0060s
+== 20261223093000 CreateUsers: migrated (0.0121s) ==
+```
+
+| コマンド | すること |
+|---|---|
+| `onion generate migration AddAgeToUsers age:integer` | 新しいマイグレーションを書き出します |
+| `onion db:migrate` | このデータベースでまだ実行していないものを実行します |
+| `onion db:rollback` | 最後の1つを元に戻します。`--steps 3` なら3つ戻します |
+| `onion db:migrate:redo` | 最後の1つを元に戻し、もう一度実行します |
+| `onion db:migrate:status` | 一覧を `up` か `down` を付けて表示します |
+
+- **書くのは進む向きだけです。** ロールバック（元に戻すこと）は、`change` の中の呼び出しを後ろから順に、
+  それぞれ逆の操作で実行します。
+- **ほかの人が実行したマイグレーションは変えません。** 新しい変更は新しいマイグレーションに書きます。
+- **本番環境**では、プログラムの起動時に `db.migrate()` を呼ぶか、配備のときに `onion db:migrate` を実行します。
+  `onion package` の jar にはマイグレーションも入ります。PostgreSQL、MySQL、MariaDB、SQLite では、
+  複数のサーバーが同時に起動してもかまいません。
+
+### 新しいデータベースを作る
+
+`onion db:migrate` は `db/schema.on` も書き出します。今のテーブルすべてを書いたファイルです。コミットして
+ください。新しいデータベースは、このファイル1つから作れます。古いマイグレーションを順に実行する必要は
+ありません。
+
+最初から必要な行は `db/seeds.on` に書きます。`onion generate seeds` で作れます。
+
+<!-- onion-example: compile -->
+```onion
+class DbSeeds extends Seeds {
+public:
+  override def run(): void {
+    insertOnce("roles", ["name": "admin"])
+    insertOnce("users", ["email": "admin@example.com"], ["name": "Admin"])
+  }
+}
+```
+
+`insertOnce` は、最初に渡した列の値を持つ行を探し、ないときだけ加えます。そのため、何度実行してもかまいません。
+
+| コマンド | すること |
+|---|---|
+| `onion db:setup` | テーブルを作り、`db/seeds.on` を実行します |
+| `onion db:schema:load` | テーブルだけを作ります |
+| `onion db:seed` | `db/seeds.on` だけを実行します |
+
+テストでは、`db.loadSchema()` と `db.seed()` で同じことができます。
+
+### 逆の操作がない変更
+
+自分で書いた SQL のように、逆の操作が決まらない変更もあります。`reversible` で両方の向きを書きます。
+
+<!-- onion-example: run -->
+```onion
+import { onion.Db }
+
+class CreateUsers extends Migration {
+public:
+  override def change(): void {
+    createTable("users") { t -> t.string("name") }
+    reversible { dir ->
+      dir.up { execute("insert into users(name) values ('admin')") }
+      dir.down { execute("delete from users") }
+    }
+  }
+}
+
+val db = Db::connect("jdbc:h2:mem:")
+val migrations = new Migrations(db, ["20261223093000_create_users": new CreateUsers()])
+println(migrations.migrate())
+println(db.queryValue("select name from users"))
+println(migrations.rollback())
+db.close()
+```
+<!-- onion-output: stdout -->
+```text
+[20261223093000_create_users]
+admin
+[20261223093000_create_users]
+```
+
+スクリプトには `db/migrate` がないので、この例のようにマイグレーションを自分で持ちます。
+すべての呼び出しは[リファレンス](../reference/stdlib.md#スキーマのマイグレーション)にあります。
+
 ## サーバーで使う
 
 一つの接続は、一つのスレッドだけで使います。サーバーではプールを使います。呼び出しごとに接続を貸し出します。

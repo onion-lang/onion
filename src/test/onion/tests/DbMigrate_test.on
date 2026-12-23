@@ -169,7 +169,7 @@ public:
         assertEquals(db.migrate(all()), ["10_change_users"])
         assertEquals(db.migrate(all()), [])
         assertEquals(db.query("SELECT version FROM schema_migrations ORDER BY version").map { row -> row["version"] }, ["1", "10", "2"])
-        val row = db.queryOne("SELECT * FROM users WHERE name = 'a;b'")
+        val row = db.queryOne("SELECT * FROM users WHERE name = 'a;b'")!!
         assertEquals([row["id"], row["balance"], row["active"], row["email"]], [1L, new java.math.BigDecimal("1.500"), false, "?"])
         assertEquals(tables(db), ["GROUPS", "SCHEMA_MIGRATIONS", "USERS"])
       }

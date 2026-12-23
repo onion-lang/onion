@@ -51,8 +51,11 @@ x.map { y -> y * 2.0 }: List[Double]
 
 ## 行で止める
 
-Debug Adapter Protocol に対応したエディタ（Neovim や Emacs など）なら、プログラムを止め、変数を見て、
-1行ずつ進められます。`onion-lsp --debug-adapter` を[設定してください](../tools/language-server.md#デバッグ)。
+VS Code に [Onion の拡張](../tools/language-server.md#vscode-連携)を入れているなら、行の左の余白をクリックして
+F5 キーを押します。プログラムがそこで止まり、変数が見えます。
+
+Debug Adapter Protocol に対応したほかのエディタ（Neovim や Emacs など）でも、同じことができます。
+`onion-lsp --debug-adapter` を[設定してください](../tools/language-server.md#デバッグ)。
 
 ### jdb
 

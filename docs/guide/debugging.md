@@ -51,9 +51,11 @@ An editor with the [language server](../tools/language-server.md) shows it when 
 
 ## Stop at a line
 
-An editor that speaks the Debug Adapter Protocol, such as Neovim or Emacs, can stop the program, show
-its variables and step through it. [Set it up](../tools/language-server.md#debugging) with
-`onion-lsp --debug-adapter`.
+In VS Code with the [Onion extension](../tools/language-server.md#vscode-integration), click in the
+margin beside the line and press F5. The program stops there and shows its variables.
+
+Other editors that speak the Debug Adapter Protocol, such as Neovim or Emacs, can do the same.
+[Set it up](../tools/language-server.md#debugging) with `onion-lsp --debug-adapter`.
 
 ### With jdb
 

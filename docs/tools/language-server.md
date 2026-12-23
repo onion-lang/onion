@@ -262,5 +262,7 @@ cover the classes, methods and fields in the other files of an open document's p
 
 ## VSCode integration
 
-Install the `vscode-onion` extension. It will automatically start
-`onion-lsp` when you open an `.on` file and connect it to the editor.
+Install the `vscode-onion` extension. It starts `onion-lsp` when you open an `.on` file, and debugs
+the file when you press F5: a project's `src/` as `onion run`, its `tests/` as `onion test`, and any
+other file as a script. Its
+[README](https://github.com/onion-lang/onion/tree/main/vscode-onion#readme) says how to install it.

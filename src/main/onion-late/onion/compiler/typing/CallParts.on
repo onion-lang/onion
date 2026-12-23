@@ -51,13 +51,13 @@ public:
   static def named(e: Object): AST.NamedArgument = e as AST.NamedArgument
   static def isClosure(e: Object): Boolean = e is AST.ClosureExpression
   static def closure(e: Object): AST.ClosureExpression = e as AST.ClosureExpression
-  /** The components of a record; null for a class that is none. */
-  static def componentNames(d: TypedAST.ClassDefinition): String[] {
-    val components = d.recordComponents()
-    if !components.isPresent() {
-      val absent: String[]? = null
-      return absent as String[]
+  /** The components of a record, in source or compiled; null for a class that is none. */
+  static def componentNames(c: TypedAST.ClassType): String[]? {
+    if !(c is TypedAST.ClassDefinition) {
+      return if c.isCompiledRecord() { c.compiledRecordComponents().toArray(new String[0]) } else { null }
     }
+    val components = (c as TypedAST.ClassDefinition).recordComponents()
+    if !components.isPresent() { return null }
     val pairs = components.get()
     val names = new String[pairs.length]
     for var i: Int = 0; i < pairs.length; i++ { names[i] = pairs[i].name() }

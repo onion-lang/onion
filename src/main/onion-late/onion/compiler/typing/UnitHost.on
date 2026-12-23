@@ -87,13 +87,10 @@ public:
   def leastUpperBound(node: AST.Node, left: TypedAST.Type, right: TypedAST.Type): TypedAST.Type =
     TypeCheckingHelpers::leastUpperBound(bodyContext.table(), left, right, bodyContext.rootClass(), new BranchJoin(bodyContext, node))
   def fillsDefaults(c: TypedAST.ConstructorRef, count: Int): Boolean {
-    if !(c is TypedAST.ConstructorDefinition) { return false }
-    val ctor = c as TypedAST.ConstructorDefinition
-    val args = ctor.argumentsWithDefaults()
-    return args != null && count < args.length && count >= ctor.minArguments()
+    return c.isOnionOrigin() && count < c.getArgs().length && count >= c.minArguments()
   }
-  def isConstructorDefinition(c: TypedAST.ConstructorRef): Boolean =
-    (c is TypedAST.ConstructorDefinition)
+  /** Written in Onion, in this compilation or in a compiled library. */
+  def isOnionConstructor(c: TypedAST.ConstructorRef): Boolean = c.isOnionOrigin()
   def isConstructorArgAssignable(target: TypedAST.Type, source: TypedAST.Type): Boolean =
     TypeRelations::isConstructorArgAssignable(target, source, bodyContext.table())
   def typeVariableSlotFits(slot: TypedAST.Type, arg: TypedAST.Term): Boolean =

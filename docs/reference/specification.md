@@ -888,6 +888,25 @@ have no default. A misplaced or defaulted one is E0095.
 
 ## Class Files
 
+### Parameter Names and Defaults
+
+A compiled class keeps the names of its parameters and their defaults. A call to it may name
+its arguments and leave out the ones with a default:
+
+```onion
+// geo.on, compiled first
+record Endpoint(host: String, port: Int = 8080)
+```
+
+```onion
+// use.on, run with the class files of geo.on
+println(new Endpoint("a"))                  // Endpoint(host=a, port=8080)
+println(new Endpoint("a").copy(port = 9))   // Endpoint(host=a, port=9)
+```
+
+The library computes the default. A changed default takes effect without recompiling the
+program that uses it.
+
 ### The OnionSignature Attribute
 
 A compiled class keeps its nullable types. `T?` in a return type, a parameter, a field

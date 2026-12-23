@@ -1,0 +1,114 @@
+import {
+  java.nio.file.Path
+  java.util.ArrayList
+  regression.ClassFilesSuite
+}
+
+/**
+ * A program calls a compiled library as it calls its own source: defaults, named arguments,
+ * record copies, inferred type arguments and lambdas are the same. Each program runs twice,
+ * with the library in the same compilation and with only its class files.
+ */
+class LibraryCallsSpec extends ClassFilesSuite {
+  val library: String = """module geo
+record Endpoint(host: String, port: Int = 8080, tls: Boolean = false)
+record Pair2[A, B](first: A, second: B)
+record Span(from: Int, to: Int = from + 1) {
+public:
+  def this { if to < from { throw new IllegalArgumentException("empty") } }
+}
+record Tagged(name: String, tags: List[String] = [], note: String? = null)
+class Greeter {
+  val greeting: String
+public:
+  def this(greeting: String = "Hello", mark: String = "!") { this.greeting = greeting + mark }
+  def greet(name: String): String = greeting + " " + name
+}
+class Counter {
+public:
+  val start: Int
+  val step: Int
+  def this(start: Int) { this.start = start; this.step = 1 }
+  def this(start: Int, step: Int = 5, name: String) { this.start = start; this.step = step }
+  def init(start: Int, step: Int = 9): Int = start + step
+}
+class Over {
+public:
+  static def f(a: Int, b: Int = 1): String = "ab" + a + b
+  static def f(a: Int, b: Int = 2, c: String): String = "abc" + a + b + c
+}
+"""
+
+  def importing(program: String): String = "import { geo.* }\n" + program
+
+  /** What the program prints, compiled together with the library and then against its class files. */
+  def output(program: String): String {
+    val together = compiled([], ["geo.on": library, "App.on": importing(program)])
+    val first = mainOutput(loadFrom([together], "AppMain"))
+    val lib = compiled([], ["geo.on": library])
+    val app = compiled([lib], ["App.on": importing(program)])
+    val second = mainOutput(loadFrom([app, lib], "AppMain"))
+    assertEquals(first, second)
+    return second
+  }
+
+  def codes(program: String): List[String] {
+    val lib = compiled([], ["geo.on": library])
+    return presentCodes(compileInto(newDirectory(), [lib], ["App.on": importing(program)]).allErrors())
+  }
+
+public:
+  def this {
+    test("a record of a library keeps the defaults of its components") {
+      assertEquals("Endpoint(host=a, port=8080, tls=false)", output("println(new Endpoint(\"a\"))"))
+      assertEquals("Span(from=3, to=4)", output("println(new Span(3))"))
+      assertEquals("Tagged(name=a, tags=[], note=null)", output("println(new Tagged(\"a\"))"))
+    }
+
+    test("its constructor takes named arguments in any order") {
+      assertEquals("Endpoint(host=a, port=8080, tls=true)", output("println(new Endpoint(tls = true, host = \"a\"))"))
+      assertEquals(["E0043"], codes("println(new Endpoint(host = \"a\", prot = 1))"))
+      assertEquals(["E0021"], codes("println(new Endpoint(port = 1))"))
+    }
+
+    test("copy changes the named components") {
+      assertEquals("Endpoint(host=a, port=9, tls=false)", output("println(new Endpoint(\"a\").copy(port = 9))"))
+      assertEquals("Pair2(first=x, second=1)", output("println(new Pair2(\"a\", 1).copy(first = \"x\"))"))
+      assertEquals(["E0000"], codes("println(new Endpoint(\"a\").copy(port = \"9\"))"))
+    }
+
+    test("the type arguments of a library's record are inferred, and it is taken apart by position") {
+      assertEquals("2\na", output("val p = new Pair2(\"a\", 1)\nprintln(p.second() + 1)\nval (a, _b) = p\nprintln(a.trim())"))
+    }
+
+    test("a class has its constructor defaults too, also from a subclass") {
+      assertEquals("Hello! bob\nHi! bob\nHello? bob",
+        output("println(new Greeter().greet(\"bob\"))\nprintln(new Greeter(\"Hi\").greet(\"bob\"))\nprintln(new Greeter(mark = \"?\").greet(\"bob\"))"))
+      assertEquals("Yo! ann", output("class Mine extends Greeter(\"Yo\") {}\nprintln(new Mine().greet(\"ann\"))"))
+    }
+
+    test("two overloads that begin alike keep their own defaults") {
+      assertEquals("ab11\nabc12x", output("println(Over::f(1))\nprintln(Over::f(1, c = \"x\"))"))
+      assertEquals("5\n10", output("println(new Counter(1, name = \"c\").step)\nprintln(new Counter(1).init(1))"))
+    }
+
+    test("a function of another file takes named arguments and lambdas without types") {
+      val functions = """def scale(n: Int, by: Int = 2): Int = n * by
+def each2(xs: List[Int], f: (Int) -> Int, k: Int = 1): List[Int] = xs.map { x -> f.call(x) * k }
+"""
+      val program = """println(scale(by = 5, n = 2))
+println(each2([1, 2]) { x -> x + 1 })
+println(each2([1, 2], x -> x + 1))
+println(each2(k = 3, xs = [1], f = (x: Int) -> x + 1))
+class Inner { public: def run(): Int = scale(3, by = 3) }
+println(new Inner().run())
+"""
+      val directory = compiled([], ["fns.on": functions, "App.on": program])
+      assertEquals("10\n[2, 3]\n[2, 3]\n[6]\n9", mainOutput(loadFrom([directory], "AppMain")))
+      val wrong = errorsIn(["fns.on": functions, "App.on": "println(scale(2, bye = 5))"])
+      assertEquals(["E0043"], presentCodes(wrong))
+    }
+  }
+}
+
+new LibraryCallsSpec().run()

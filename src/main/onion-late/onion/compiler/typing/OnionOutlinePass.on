@@ -634,7 +634,9 @@ final class OnionOutlinePass {
     }
     if !userDefined.contains("copy") {
       // A generic record's copy returns the record at its own type arguments (#3101).
-      definition.add(host.newMethod(node.location(), Modifier::PUBLIC | Modifier::SYNTHETIC_RECORD, definition, "copy", argTypes, asType(definition.selfType())))
+      val copy = host.newMethod(node.location(), Modifier::PUBLIC | Modifier::SYNTHETIC_RECORD, definition, "copy", argTypes, asType(definition.selfType()))
+      copy.setArgumentsWithDefaults(host.named(node.argsList(), argTypes))
+      definition.add(copy)
     }
     processRecordClauses(run, node, argTypes)
   }

@@ -59,7 +59,7 @@ public:
       assert(codes.contains("E0005"))
     }
 
-    test("falls back to the regular call path when positional and named args are mixed") {
+    test("takes positional arguments before named ones, as any method does") {
       val result = runScript("""
 record Point(x: Int, y: Int)
 class Test {
@@ -71,7 +71,7 @@ public:
   }
 }
 """, "MixedArgsCopy.on")
-      assertFailure(-1, result)
+      assertSuccess("5,9", result)
     }
 
     test("accepts a non-null value for a nullable component (#1993)") {

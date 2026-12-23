@@ -238,6 +238,7 @@ public:
     val signature = CodegenGlue::methodSignature(ctor.typeParameters(), ctor.arguments(), TypedAST.BasicType::VOID as TypedAST.Type, ctor.throwsTypes())
     val access = OnionCodeGeneration::asmAccess(ctor.modifier()) | (if ctor.isVararg() { Opcodes::ACC_VARARGS } else { 0 })
     val gen = MethodEmitter::newGenerator(cw, access, "<init>", AsmType::VOID_TYPE, argTypes, exceptions(ctor.throwsTypes()), signature)
+    parameterNames(gen, ctor.argumentsWithDefaults(), argTypes.length)
     MemberMetadata::emitMethod(gen, ctor.arguments(), TypedAST.BasicType::VOID as TypedAST.Type)
 
     if ctor.location() != null {

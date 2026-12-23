@@ -35,6 +35,17 @@ val g: Future[Int] = Future::async { -> compute() }   // 同じ意味（矢印�
 Timing::measure("step") { expensiveOperation() }
 ```
 
+デフォルト値のある引数は、ラムダの前で省略できます。ラムダの前の引数には、名前も付けられます。
+
+```onion
+def retry(times: Int, wait: Int = 100, body: () -> Int): Int = body()
+
+retry(3) { 5 }               // retry(3, body = () -> 5)
+retry(times = 3) { 5 }
+```
+
+書いた順のまま引数を受け取れるオーバーロードがあれば、そちらが優先されます。
+
 条件位置 ── `if`・`while`・`do ... while` の条件、`foreach ... in` の反復対象、
 `match` の被検査式、`for` ヘッダ ── では裸の `{` は従来どおり文ブロックです。
 `if flag { ... }` や `foreach x in xs { ... }` の意味は変わりません。そこでラムダに

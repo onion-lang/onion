@@ -38,8 +38,8 @@ final class OnionMethodReferences {
     return none as AST.ClosureExpression
   }
 
-  def ownerOf(node: AST.StaticMemberSelection): TypedAST.ClassType? {
-    val found: Object? = typing.withSuppressedReporting(() -> typing.mapFrom(node.typeRef()))
+  def ownerOf(typeRef: AST.TypeNode): TypedAST.ClassType? {
+    val found: Object? = typing.withSuppressedReporting(() -> typing.mapFrom(typeRef))
     if found is TypedAST.ClassType { return found as TypedAST.ClassType }
     return null
   }
@@ -47,7 +47,7 @@ final class OnionMethodReferences {
   /** The lambdas `node` can stand for, by increasing parameter count; none when it is an ordinary value. */
   def lambdas(node: AST.StaticMemberSelection): ArrayList[AST.ClosureExpression] {
     val result = new ArrayList[AST.ClosureExpression]()
-    val owner = ownerOf(node)
+    val owner = ownerOf(node.typeRef())
     if owner == null { return result }
     val target = owner as TypedAST.ClassType
     val field: TypedAST.FieldRef? = MemberAccess::findField(target as TypedAST.ObjectType, node.name())
@@ -210,6 +210,21 @@ public:
       val before = args.get(i)
       val after = replaced(before, context)
       if after !== before { args.set(i, after) }
+    }
+  }
+
+  /** Gives the last lambda of the call to the function's last parameter, over omitted ones. */
+  def trailingLambda(node: AST.UnqualifiedMethodCall, context: LocalContext): void {
+    if TrailingLambdas::endsIn(node.argsList()) && context.lookup(node.name()) == null {
+      TrailingLambdas::bindMethods(node.argsList(), functionsNamed(node.name(), context))
+    }
+  }
+
+  def trailingLambda(node: AST.StaticMethodCall): void {
+    if !TrailingLambdas::endsIn(node.argsList()) { return }
+    val owner = ownerOf(node.typeRef())
+    if owner != null {
+      TrailingLambdas::bindMethods(node.argsList(), java.util.Arrays::asList(MethodResolution::candidatesOf(owner as TypedAST.ObjectType, node.name(), typing.table_())))
     }
   }
 

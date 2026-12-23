@@ -156,6 +156,10 @@ public:
   /** Whether the name is a function's, which is a value only where a function is expected. */
   def namesFunction(node: AST.Id, context: LocalContext): Boolean = references.namesFunction(node, context)
 
+  /** The type parameters of `method` that the arguments in `given` settle; a null slot says nothing. */
+  def solvedBy(node: AST.Node, method: TypedAST.Method, given: TypedAST.Term[]): java.util.Map[String, TypedAST.Type] =
+    GenericMethodTypeArguments::inferWithoutDefaults(typing, node, method, given, TypeSubstitution::noSubst(), Absent::noType())
+
   def identifier(node: AST.Id, context: LocalContext, expected: TypedAST.Type): TypedAST.Term {
     val lambda: AST.ClosureExpression? = references.forTarget(node, expected, context)
     if lambda != null { return closures.typeClosure(lambda, context, expected) }
@@ -301,12 +305,14 @@ public:
   }
   def unqualifiedMethodCall(node: AST.UnqualifiedMethodCall, context: LocalContext, expected: TypedAST.Type): TypedAST.Term {
     references.inArguments(node.argsList(), context)
+    references.trailingLambda(node, context)
     return calls.typeUnqualifiedMethodCall(node, context, expected)
   }
   def memberSelection(node: AST.MemberSelection, context: LocalContext): TypedAST.Term =
     calls.typeMemberSelection(node, context)
   def staticMethodCall(node: AST.StaticMethodCall, context: LocalContext, expected: TypedAST.Type): TypedAST.Term {
     references.inArguments(node.argsList(), context)
+    references.trailingLambda(node)
     return calls.typeStaticMethodCall(node, context, expected)
   }
   def stringInterpolation(node: AST.StringInterpolation, context: LocalContext): TypedAST.Term =

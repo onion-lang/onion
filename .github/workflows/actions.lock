@@ -24,11 +24,13 @@ workflows:
         - 'actions/setup-java@v4.9.1'
         - 'actions/upload-artifact@v4.6.2'
     '.github/workflows/build.yml':
-        - 'actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9'
         - 'actions/cache@v4.3.0'
         - 'actions/checkout@v4.4.0'
-        - 'actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880'
         - 'actions/setup-java@v4.9.1'
+    '.github/workflows/setup-onion.yml':
+        - 'actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9'
+        - 'actions/checkout@v4.4.0'
+        - 'actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880'
 dependencies:
     'actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9':
         ref: 'v6.1.0'

@@ -11,7 +11,7 @@ module onion.compiler
  * Semantic Error Codes for the Onion Compiler
  *
  * This enum defines all semantic error types that can be reported during
- * type checking. Each error has a unique code (E0000-E0128) for identification
+ * type checking. Each error has a unique code (E0000-E0129) for identification
  * and i18n message lookup.
  *
  * == Error Categories ==
@@ -64,8 +64,8 @@ module onion.compiler
  *   - BREAK_OUTSIDE_LOOP, CONTINUE_OUTSIDE_LOOP, CURRENT_INSTANCE_NOT_AVAILABLE, SELF_RETIRED
  *   - MISSING_RETURN, MAP_NOT_DIRECTLY_ITERABLE, UNREACHABLE_CATCH_CLAUSE
  *
- * '''Pattern Matching Errors (E0042-E0047)'''
- *   - NON_EXHAUSTIVE_PATTERN_MATCH, UNKNOWN_PARAMETER_NAME, DUPLICATE_ARGUMENT
+ * '''Pattern Matching Errors (E0042-E0047, E0129)'''
+ *   - NON_EXHAUSTIVE_PATTERN_MATCH, MATCH_VALUE_NEEDS_DEFAULT, UNKNOWN_PARAMETER_NAME, DUPLICATE_ARGUMENT
  *   - POSITIONAL_AFTER_NAMED, WRONG_BINDING_COUNT, NOT_A_RECORD_TYPE
  *
  * '''Regex and Label Errors (E0058-E0060)'''
@@ -446,7 +446,8 @@ enum SemanticError(code: Int) {
   /** The `error("...")` of a syntax definition, reported at the use. */
   SYNTAX_REJECTED(127),
   /** The method that implements an interface's method is `protected` or `internal`. */
-  IMPLEMENTATION_NOT_PUBLIC(128)
+  IMPLEMENTATION_NOT_PUBLIC(128),
+  MATCH_VALUE_NEEDS_DEFAULT(129)
 public:
   def errorCode(): String = String::format("E%04d", this.code())
 }

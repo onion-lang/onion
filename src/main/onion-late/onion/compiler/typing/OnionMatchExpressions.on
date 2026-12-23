@@ -904,7 +904,12 @@ public:
 
     var resultType: TypedAST.Type? = null
     if elseBlock == null && !isExhaustive {
-      // After E0042 an expression match takes the expected type, so no second E0020 follows.
+      // A value with no default has nothing to yield when no case matches (#3945).
+      if !reportedNonExhaustive && !asStatement && !discarded {
+        sel.reportTyping(SemanticError::MATCH_VALUE_NEEDS_DEFAULT, node, new Object[0])
+        reportedNonExhaustive = true
+      }
+      // After E0042 or E0129 an expression match takes the expected type, so no second E0020 follows.
       resultType = if reportedNonExhaustive && !asStatement && !discarded && branchExpected != null { branchExpected } else { TypedAST.BasicType::VOID }
     } else {
       val branchTypes: List[TypedAST.Type] = new ArrayList[TypedAST.Type]()

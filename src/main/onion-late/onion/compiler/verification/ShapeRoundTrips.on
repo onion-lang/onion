@@ -1,0 +1,146 @@
+module onion.compiler.verification
+
+import {
+  java.util.List
+  java.util.ArrayList
+  onion.compiler.CompileError
+  onion.compiler.CompileWarning
+  onion.compiler.CompiledClass
+  onion.compiler.CompilerConfig
+  onion.compiler.Items
+  onion.compiler.Modifier
+  onion.compiler.Types::*
+  onion.compiler.pipeline.PhaseContext
+  onion.compiler.toolbox.MessageBundle
+}
+
+/**
+ * Checks the round-trip every concrete `onion.Shape` of the program owes (#2733): for sampled
+ * values, `parse(print(v))` gives `v` back. A broken round-trip is `E0114`; a shape that cannot be
+ * sampled gets W0024, and one whose code reaches the outside world is not run (W0023).
+ */
+final class ShapeRoundTrips {
+  val config: CompilerConfig
+  val entry: onion.compiler.contracts.ContractTable.RoundTrip
+
+  def shapeName(): String = entry.`interface`()
+
+  /** Why the round-trip of `c` may not run, or null when it may. */
+  def shapeEffects(c: Class[Object], cc: CompiledClass, tpe: Class[Object], build: OnionBuildRun): String? {
+    val simple = c.getSimpleName()
+    val ctor = build.constructorEffects(cc.className())
+    if ctor.size() > 0 {
+      return ContractRuns::text("warning.shapeNotRun.effects", Items::of(simple, ContractRuns::render(ctor),
+        MessageBundle::apply("warning.shapeNotRun.where.constructor")))
+    }
+    // The value type first: a `parse` that builds a value inherits its constructor's effect, and the
+    // place to fix that is the value type, not the shape.
+    val sample = build.sampleEffectsOfClass(tpe.getName())
+    if sample.effects().size() > 0 {
+      val from = sample.from()
+      val cls = if from == null { tpe.getSimpleName() } else {
+        val parts = (from as String).split("\\.")
+        parts[parts.length - 1]
+      }
+      return ContractRuns::text("warning.shapeNotRun.sample", Items::of(simple, ContractRuns::render(sample.effects()), cls))
+    }
+    // Every instance overload counts (`parse` takes the text and an origin); a static method is
+    // never run, so it does not. A method declared on a library interface (`onion.Shape`'s own
+    // `printable`) is library code with no effect; a default from a program interface is the
+    // program's code and is checked like any other (panel block at e8fef6a).
+    val names = new ArrayList[String]()
+    names.add(entry.canPrint())
+    names.add(entry.printable())
+    names.add(entry.print())
+    names.add(entry.parse())
+    foreach n in names {
+      foreach m in c.getMethods() {
+        if m.getName() == n && !m.isBridge() && !java.lang.reflect.Modifier::isStatic(m.getModifiers()) &&
+           (!m.getDeclaringClass().isInterface() || build.isProgramClass(m.getDeclaringClass().getName())) {
+          val effects = build.methodEffects(m.getDeclaringClass().getName(), n, m.getParameterCount(), false)
+          if effects.size() > 0 {
+            return ContractRuns::text("warning.shapeNotRun.effects", Items::of(simple, ContractRuns::render(effects), "`" + n + "`"))
+          }
+        }
+      }
+    }
+    return null
+  }
+
+  def check(c: Class[Object], cc: CompiledClass, loader: ClassLoader, build: OnionBuildRun, running: OnionBuildRunning,
+            errors: List[CompileError], warnings: List[CompileWarning]): void {
+    val simple = c.getSimpleName()
+    val file = cc.className()
+    val notSampled = ContractRuns::category("ShapeNotSampled")
+    val valueType: Object? = running.valueType(c, shapeName())
+    if valueType == null {
+      warnings.add(new CompileWarning(file, null, notSampled, "the contract of Shape '" + simple + "' was not checked: its value type is not a plain class"))
+      return
+    }
+    val tpe = valueType as Class[Object]
+    // The build runs only what cannot reach the outside world (#2733, #2601): the rest is said, not run.
+    val blocked = shapeEffects(c, cc, tpe, build)
+    if blocked != null {
+      warnings.add(new CompileWarning(file, null, ContractRuns::category("PredicateNotRun"), blocked as String))
+      return
+    }
+    // A run that does not finish in time is given up on, so a looping `parse` cannot hang the build.
+    val outcome = build.timed(loader) { ->
+      running.runRoundTrip(c, tpe, shapeName(), entry.canPrint(), entry.printable(), entry.print(), entry.parse(),
+        config.contractSamples(), config.contractSeed()) as Object
+    }
+    if outcome == null {
+      warnings.add(new CompileWarning(file, null, ContractRuns::category("PredicateNotRun"),
+        ContractRuns::text("warning.shapeNotRun.timeout", Items::of(simple, JLong::toString(config.contractTimeoutMillis())))))
+      return
+    }
+    val done = outcome as Timed
+    if done.failure() != null {
+      warnings.add(new CompileWarning(file, null, notSampled, "the contract of Shape '" + simple + "' was not checked: it threw while being checked"))
+      return
+    }
+    val finding = done.result() as Finding
+    if finding.kind() == FindingKind::NotChecked {
+      warnings.add(new CompileWarning(file, null, notSampled, "the contract of Shape '" + simple + "' was not checked: " + finding.text()))
+    } else if finding.kind() == FindingKind::Broken {
+      errors.add(VerificationGlue::error(file, null,
+        ContractRuns::text("error.semantic.shapeContractBroken", Items::of(simple, finding.text(),
+          "--contract-seed " + config.contractSeed() + " --contract-samples " + config.contractSamples())),
+        onion.compiler.SemanticError::SHAPE_CONTRACT_BROKEN.errorCode()))
+    }
+  }
+
+public:
+  def this(config: CompilerConfig) {
+    this.config = config
+    this.entry = VerificationGlue::shapeEntry()
+  }
+
+  def run(classes: List[CompiledClass], ctx: PhaseContext): void {
+    if !ContractRuns::checking(config) { return }
+    val loader = ContractRuns::loaderFor(config, classes)
+    val thread = Thread::currentThread()
+    val previous = thread.getContextClassLoader()
+    thread.setContextClassLoader(loader)
+    val errors = new ArrayList[CompileError]()
+    val warnings = new ArrayList[CompileWarning]()
+    val build = new OnionBuildRun(config, ctx.typedClasses())
+    val running = new OnionBuildRunning()
+    try {
+      foreach cc in classes {
+        var clazz: Class[Object]? = null
+        try {
+          clazz = Class::forName(cc.className(), false, loader) as Class[Object]
+        } catch t: Throwable {
+          clazz = null
+        }
+        if clazz != null && running.isConcreteShape(clazz as Class[Object], shapeName()) {
+          check(clazz as Class[Object], cc, loader, build, running, errors, warnings)
+        }
+      }
+    } finally {
+      thread.setContextClassLoader(previous)
+    }
+    ContractRuns::report(config, ctx, warnings, errors)
+  }
+}

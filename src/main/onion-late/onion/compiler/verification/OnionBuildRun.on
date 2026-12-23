@@ -1,0 +1,272 @@
+module onion.compiler.verification
+
+import {
+  java.util.List
+  java.util.ArrayList
+  java.util.HashMap
+  java.util.LinkedHashSet
+  java.util.TreeSet
+  java.util.concurrent.atomic.AtomicReference
+  onion.compiler.CompilerConfig
+  onion.compiler.Modifier
+  onion.compiler.TypedAST
+  onion.compiler.Types::*
+}
+
+/**
+ * What the build may run, and how long it waits (#2601, `docs/design/contracts.md` section 6).
+ *
+ * The build runs user code for a closed or sampled predicate, for an `E0112` replay and for a
+ * `Shape` round-trip. It may only when the code's inferred effects are at most `mutate`:
+ * anything from the outside world or `unknown` is not run. A run that does not finish within the
+ * configured time is given up on, so it cannot hang the build. (The JVM cannot stop such a
+ * thread; it is a daemon thread, so it does not keep the compiler's process alive.)
+ */
+final class OnionBuildRun {
+  val config: CompilerConfig
+  val typedSeq: List[TypedAST.ClassDefinition]
+  val typed: List[TypedAST.ClassDefinition]
+  val byName: HashMap[String, TypedAST.ClassDefinition]
+  var inferred: UnitEffects?
+
+  /** The whole program's effects, inferred the first time a check needs them. */
+  def unitEffects(): UnitEffects {
+    if inferred == null { inferred = new UnitEffects(config, typedSeq) }
+    return inferred as UnitEffects
+  }
+
+  def outside(unit: Object): TreeSet[String] = unitEffects().outside(unit)
+
+  def owners(owner: String?): List[TypedAST.ClassDefinition] {
+    if owner == null { return typed }
+    val o = owner as String
+    val out = new ArrayList[TypedAST.ClassDefinition]()
+    foreach cd in typed {
+      if nameOf(cd) == o || nameOf(cd).endsWith("." + o) { out.add(cd) }
+    }
+    return out
+  }
+
+  /** The methods named `name` with `arity` arguments, static or not as asked, in the classes `owner` names. */
+  def methodsIn(cds: List[TypedAST.ClassDefinition], name: String, arity: Int, isStatic: Boolean,
+                owning: List[TypedAST.ClassDefinition]?): List[TypedAST.MethodDefinition] {
+    val out = new ArrayList[TypedAST.MethodDefinition]()
+    foreach cd in cds {
+      foreach m in cd.methods() {
+        if m is TypedAST.MethodDefinition {
+          val md = m as TypedAST.MethodDefinition
+          if md.name() == name && md.arguments().length == arity && Modifier::isStatic(md.modifier()) == isStatic {
+            out.add(md)
+            if owning != null { (owning as List[TypedAST.ClassDefinition]).add(cd) }
+          }
+        }
+      }
+    }
+    return out
+  }
+
+  /** A class and each program superclass: the JVM initializes the superclass first. */
+  def chain(cd: TypedAST.ClassDefinition): List[TypedAST.ClassDefinition] {
+    val out = new ArrayList[TypedAST.ClassDefinition]()
+    var next: TypedAST.ClassDefinition? = cd
+    while next != null && !holds(out, next as TypedAST.ClassDefinition) {
+      val current = next as TypedAST.ClassDefinition
+      out.add(current)
+      val sc: Object? = current.superClass()
+      next = if sc == null { null } else { byName.get(nameOf(sc as Object)) }
+    }
+    return out
+  }
+
+  static def holds(cds: List[TypedAST.ClassDefinition], cd: TypedAST.ClassDefinition): Boolean {
+    foreach c in cds { if c === cd { return true } }
+    return false
+  }
+
+  /** `cds`, each once, in order. */
+  static def distinct(cds: List[TypedAST.ClassDefinition]): List[TypedAST.ClassDefinition] {
+    val out = new ArrayList[TypedAST.ClassDefinition]()
+    foreach cd in cds { if !holds(out, cd) { out.add(cd) } }
+    return out
+  }
+
+  def initOf(cd: TypedAST.ClassDefinition): TreeSet[String] {
+    if cd.staticInitializers().length == 0 { return new TreeSet[String]() }
+    return outside(unitEffects().classInit(cd))
+  }
+
+  /** A sampled class's constructors, its static initializers, and its `toString`. */
+  def classSampleEffects(cd: TypedAST.ClassDefinition): TreeSet[String] {
+    val out = new TreeSet[String]()
+    foreach c in cd.constructors() {
+      if c is TypedAST.ConstructorDefinition { out.addAll(outside(c)) }
+    }
+    val inChain = chain(cd)
+    foreach k in inChain { out.addAll(initOf(k)) }
+    foreach k in inChain {
+      foreach m in k.methods() {
+        if m is TypedAST.MethodDefinition {
+          val md = m as TypedAST.MethodDefinition
+          if md.name() == "toString" && md.arguments().length == 0 && !Modifier::isStatic(md.modifier()) &&
+             unitEffects().known(md) {
+            out.addAll(outside(md))
+          }
+        }
+      }
+    }
+    return out
+  }
+
+  def summarize(seen: LinkedHashSet[TypedAST.ClassDefinition]): EffectSource {
+    val all = new TreeSet[String]()
+    var from: String? = null
+    foreach cd in seen {
+      val effects = classSampleEffects(cd)
+      all.addAll(effects)
+      if from == null && effects.size() > 0 { from = nameOf(cd) }
+    }
+    return new EffectSource(all, from)
+  }
+
+  def visitType(t: Object?, seen: LinkedHashSet[TypedAST.ClassDefinition]): void {
+    if t is TypedAST.ObjectType {
+      val cd = byName.get(nameOf(t as Object))
+      if cd != null && seen.add(cd as TypedAST.ClassDefinition) {
+        foreach c in (cd as TypedAST.ClassDefinition).constructors() {
+          if c is TypedAST.ConstructorDefinition {
+            foreach a in (c as TypedAST.ConstructorDefinition).getArgs() { visitType(a, seen) }
+          }
+        }
+      }
+    } else if t is TypedAST.NullableType {
+      // The sampler builds a `Foo?` the same way as a `Foo` (panel block on #2610 at f22b1e3).
+      visitType((t as TypedAST.NullableType).innerType(), seen)
+    }
+  }
+
+  def visitClass(cd: TypedAST.ClassDefinition, seen: LinkedHashSet[TypedAST.ClassDefinition]): void {
+    if !seen.add(cd) { return }
+    foreach c in cd.constructors() {
+      if c is TypedAST.ConstructorDefinition {
+        foreach a in (c as TypedAST.ConstructorDefinition).getArgs() {
+          var t: Object? = a
+          if t is TypedAST.NullableType { t = (t as TypedAST.NullableType).innerType() }
+          if t is TypedAST.ObjectType {
+            val next = byName.get(nameOf(t as Object))
+            if next != null { visitClass(next as TypedAST.ClassDefinition, seen) }
+          }
+        }
+      }
+    }
+  }
+
+public:
+  def this(config: CompilerConfig, typed: List[TypedAST.ClassDefinition]) {
+    this.config = config
+    this.typedSeq = typed
+    this.typed = typed
+    this.byName = new HashMap[String, TypedAST.ClassDefinition]()
+    foreach cd in this.typed { this.byName.put(nameOf(cd), cd) }
+    this.inferred = null
+  }
+
+  /** Whether `name` is a class or interface of the program being compiled (not a library one). */
+  def isProgramClass(name: String): Boolean = byName.containsKey(name)
+
+  /**
+   * The outside effects of a method, or `unknown` when it cannot be found, and where they come
+   * from. Every overload with that name and arity counts, so the check never looks at a different
+   * method than the run calls (#2601). The build calls it from outside its class, so the static
+   * initializers of the class and its superclasses run first and count too. The origin is
+   * `init:<class>` when a static initializer has one, `call:<callee>` for the first call in the
+   * body that has one, and null when the body has it directly or the method is missing.
+   */
+  def source(owner: String?, name: String, arity: Int, isStatic: Boolean): EffectSource {
+    val classes = new ArrayList[TypedAST.ClassDefinition]()
+    val found = methodsIn(owners(owner), name, arity, isStatic, classes)
+    if found.size() == 0 {
+      val unknown = new TreeSet[String]()
+      unknown.add("unknown")
+      return new EffectSource(unknown, null)
+    }
+    val inits = new ArrayList[TypedAST.ClassDefinition]()
+    foreach cd in distinct(classes) { inits.addAll(chain(cd)) }
+    val all = new TreeSet[String]()
+    foreach md in found { all.addAll(outside(md)) }
+    var fromInit: String? = null
+    foreach cd in distinct(inits) {
+      val effects = initOf(cd)
+      all.addAll(effects)
+      if fromInit == null && effects.size() > 0 { fromInit = "init:" + nameOf(cd) }
+    }
+    if all.size() == 0 { return new EffectSource(all, null) }
+    if fromInit != null { return new EffectSource(all, fromInit) }
+    for var i: Int = 0; i < found.size(); i++ {
+      val md = found.get(i)
+      val block: Object? = md.getBlock()
+      if block != null {
+        val call = unitEffects().firstOutsideCall(md.getBlock(), classes.get(i))
+        if call != null { return new EffectSource(all, call) }
+      }
+    }
+    return new EffectSource(all, null)
+  }
+
+  def methodEffects(owner: String?, name: String, arity: Int, isStatic: Boolean): TreeSet[String] =
+    source(owner, name, arity, isStatic).effects()
+
+  /**
+   * The outside effects of making sample arguments for a predicate's parameters, and the first
+   * program class they come from (the panel's block on #2610). A parameter of a program class is
+   * built by calling its constructor, which first runs its static initializers; a component of a
+   * program class is built the same way, in turn; and a failing sample is shown with its
+   * `toString`. Every constructor counts, so the check never looks at a different one than the
+   * sampler calls. Empty when no parameter is of a program class.
+   */
+  def sampleEffects(owner: String?, name: String, arity: Int, isStatic: Boolean): EffectSource {
+    val seen = new LinkedHashSet[TypedAST.ClassDefinition]()
+    foreach md in methodsIn(owners(owner), name, arity, isStatic, null) {
+      foreach a in md.arguments() { visitType(a, seen) }
+    }
+    return summarize(seen)
+  }
+
+  /** The `sampleEffects` of a value type the build samples directly, as `Shape[T]`'s round-trip does (#2733). */
+  def sampleEffectsOfClass(className: String): EffectSource {
+    val seen = new LinkedHashSet[TypedAST.ClassDefinition]()
+    val cd = byName.get(className)
+    if cd != null { visitClass(cd as TypedAST.ClassDefinition, seen) }
+    return summarize(seen)
+  }
+
+  /** The outside effects of a class's no-argument constructor and its static initializers; empty when it has neither. */
+  def constructorEffects(owner: String): TreeSet[String] {
+    val cds = owners(owner)
+    val out = new TreeSet[String]()
+    var done = false
+    foreach cd in cds {
+      foreach c in cd.constructors() {
+        if !done && c is TypedAST.ConstructorDefinition && (c as TypedAST.ConstructorDefinition).getArgs().length == 0 {
+          out.addAll(outside(c))
+          done = true
+        }
+      }
+    }
+    val inits = new ArrayList[TypedAST.ClassDefinition]()
+    foreach cd in cds { inits.addAll(chain(cd)) }
+    foreach cd in distinct(inits) { out.addAll(initOf(cd)) }
+    return out
+  }
+
+  /** What `body` finished with, or null when the build stopped waiting for it. */
+  def timed(loader: ClassLoader, body: onion.Function0[Object]): Timed? {
+    val result = new AtomicReference[Timed]()
+    val thread = new Thread(new TimedRun(body, result), "onion-contract-run")
+    thread.setDaemon(true)
+    thread.setContextClassLoader(loader)
+    thread.start()
+    thread.join(Math::max(1L, config.contractTimeoutMillis()))
+    if thread.isAlive() { return null }
+    return result.get()
+  }
+}

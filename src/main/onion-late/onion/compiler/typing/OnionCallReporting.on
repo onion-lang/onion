@@ -1,0 +1,245 @@
+module onion.compiler.typing
+
+import {
+  java.util.ArrayList
+  java.util.Collections
+  java.util.IdentityHashMap
+  java.util.List
+  java.util.Set
+  java.lang.Boolean as JBoolean
+  onion.compiler.AST
+  onion.compiler.Items
+  onion.compiler.Modifier
+  onion.compiler.SemanticError
+  onion.compiler.SemanticErrorReporter
+  onion.compiler.TypedAST
+  onion.compiler.Types
+  onion.compiler.toolbox.OnionTypeForms
+  onion.compiler.typing.session.BodyTypingContext
+}
+
+final class OnionCallReporting {
+  val host: CallReportingReach
+
+  static def isHexEndingInB(e: Object): Boolean {
+    if e is AST.IntegerLiteral { return (e as AST.IntegerLiteral).hexEndsInB() }
+    if e is AST.Negate {
+      val term: Object = (e as AST.Negate).term()
+      if term is AST.IntegerLiteral { return (term as AST.IntegerLiteral).hexEndsInB() }
+    }
+    return false
+  }
+
+  /** `f(0xFFB)` where some `f` of that arity takes a Byte in that position: the literal is an Int now (#2324). */
+  def passesHexEndingInBForByte(node: AST.Node, targetType: Object, name: String, argc: Int): Boolean {
+    val args = host.callArgs(node)
+    val positions = new ArrayList[Integer]()
+    for var i: Int = 0; i < args.size(); i++ {
+      if isHexEndingInB(args[i]) { positions.add(i) }
+    }
+    if positions.isEmpty() || !(targetType is TypedAST.ObjectType) { return false }
+    foreach m in host.methodsOf(targetType as TypedAST.ObjectType) {
+      if m.name() == name && m.arguments().length == argc {
+        foreach boxed in positions {
+          val i = boxed.intValue()
+          if i < argc && host.isByte(m.arguments()[i]) { return true }
+        }
+      }
+    }
+    return false
+  }
+
+  def show(e: AST.Expression, pretyped: IdentityHashMap[AST.Expression, TypedAST.Term]?): String {
+    if CallParts::isClosure(e) { return "<lambda>" }
+    if CallParts::isNamed(e) {
+      val n = CallParts::named(e)
+      return n.name() + " = " + show(n.value(), pretyped)
+    }
+    if pretyped == null { return "?" }
+    val t: TypedAST.Term? = (pretyped as IdentityHashMap[AST.Expression, TypedAST.Term]).get(e)
+    if t == null { return "?" }
+    val tp: TypedAST.Type? = (t as TypedAST.Term).`type`()
+    if tp == null { return "?" }
+    return OnionTypeForms::sourceForm(tp as TypedAST.Type)
+  }
+
+  static def methodKey(m: TypedAST.Method): String {
+    val sb = new StringBuilder()
+    sb.append(Types::asType(m.affiliation()).name()).append(".").append(m.name()).append("(")
+    val args = m.arguments()
+    for var i: Int = 0; i < args.length; i++ {
+      if i > 0 { sb.append(",") }
+      sb.append(args[i].name())
+    }
+    return sb.append(")").toString()
+  }
+
+public:
+  def this(bodyContext: BodyTypingContext) {
+    this.host = new CallReportingReach(bodyContext)
+  }
+
+  def reportMethodNotFound(node: AST.Node, targetType: Object, name: String, argTypes: TypedAST.Type[], isUnqualifiedCall: Boolean,
+                           extensionReceiverHint: TypedAST.ObjectType, calledStatically: Boolean, argDisplay: String): void {
+    // `R::x()` where the clause `shape x = ...` clashed with component `x`: E0026 at the
+    // clause already says what to rename (#2531).
+    if targetType is TypedAST.ClassDefinition && argTypes.length == 0 &&
+        host.clashedName(targetType as TypedAST.ClassDefinition, name) { return }
+    // A same-named field the caller may not read is no usable fix for "method not found".
+    var inaccessibleFieldNamed = false
+    if targetType is TypedAST.ObjectType {
+      var found = false
+      foreach f in (targetType as TypedAST.ObjectType).fields() {
+        if !found && f.name() == name {
+          found = true
+          inaccessibleFieldNamed = !host.isAccessible(f)
+        }
+      }
+    }
+    // `Response::json(...)` on a nested class whose enclosing class has that static method.
+    var enclosingStaticOwner: String? = null
+    if targetType is TypedAST.ClassType && calledStatically {
+      val className = Types::asType(targetType).name()
+      if className.contains("$") {
+        val outerName = className.substring(0, className.lastIndexOf("$"))
+        val outer: TypedAST.ClassType? = host.loadOrNull(outerName)
+        if outer != null {
+          var has = false
+          foreach m in (outer as TypedAST.ClassType).methods(name) {
+            if Modifier::isStatic(m.modifier()) && m.arguments().length == argTypes.length { has = true }
+          }
+          if has { enclosingStaticOwner = outerName.substring(outerName.lastIndexOf(".") + 1) }
+        }
+      }
+    }
+    val hexDigitBHint: Object? =
+      if passesHexEndingInBForByte(node, targetType, name, argTypes.length) { SemanticErrorReporter::HexDigitBHint } else { null }
+    // A bare `randomInt(a, b)` is rewritten by `onion migrate` only through
+    // `import { onion.OnionMath::* }` (#3116 block 7).
+    val randomIntMigrates = name == "randomInt" && (!isUnqualifiedCall || host.staticallyImportsRandomInt())
+    // Same-named methods the call site cannot access stay out of the `available:` hint (#3564).
+    val inaccessibleSameName: Set[Object] = Collections::newSetFromMap(new IdentityHashMap[Object, JBoolean]())
+    if targetType is TypedAST.ObjectType {
+      foreach m in host.methodsOf(targetType as TypedAST.ObjectType) {
+        if m.name() == name && !host.isAccessible(m) { inaccessibleSameName.add(m) }
+      }
+    }
+    // `x <- 42` in a do block, or a bare `42` statement there (#3124); one code for both (#3411).
+    val doBindValueHint: Object? =
+      if isDoBindStep(node, name) { SemanticErrorReporter::DoBindVoidHint }
+      else if isDoStatementBind(node, name) { SemanticErrorReporter::DoStatementVoidHint }
+      else { null }
+    if doBindValueHint != null {
+      host.report(SemanticError::DO_STEP_NOT_MONAD, node, Items::of(targetType, doBindValueHint))
+      return
+    }
+    val displayOrNull: String? = argDisplay
+    val items = new Object[12]
+    items[0] = targetType
+    items[1] = name
+    items[2] = argTypes
+    items[3] = JBoolean::valueOf(isUnqualifiedCall)
+    items[4] = extensionReceiverHint
+    items[5] = JBoolean::valueOf(inaccessibleFieldNamed)
+    items[6] = JBoolean::valueOf(calledStatically)
+    items[7] = enclosingStaticOwner
+    items[8] = hexDigitBHint
+    items[9] = JBoolean::valueOf(randomIntMigrates)
+    items[10] = displayOrNull
+    items[11] = inaccessibleSameName
+    host.report(SemanticError::METHOD_NOT_FOUND, node, items)
+  }
+
+  /** A lambda shows as `<lambda>`, a named argument as `name = ...`, a typed one by its type, else `?` (#3538). */
+  def untypedArgumentDisplay(args: List[AST.Expression], pretyped: IdentityHashMap[AST.Expression, TypedAST.Term]): String {
+    val pretypedOrNull: IdentityHashMap[AST.Expression, TypedAST.Term]? = pretyped
+    val sb = new StringBuilder()
+    for var i: Int = 0; i < args.size(); i++ {
+      if i > 0 { sb.append(", ") }
+      sb.append(show(args[i], pretypedOrNull))
+    }
+    return sb.toString()
+  }
+
+  /** The `bind`/`map` the rewriter makes from `x <- e` (or the final `map` before `yield`) of a `do[M]` block. */
+  def isDoBindStep(node: AST.Node, name: String): Boolean {
+    if !(name == "bind" || name == "map") || !(node is AST.MethodCall) { return false }
+    val args = (node as AST.MethodCall).argsList()
+    return args.size() == 1 && CallParts::isClosure(args[0]) && CallParts::closure(args[0]).isDoStep()
+  }
+
+  /** The `bind` the rewriter makes from a bare statement of a `do[M]` block (its parameter is reserved). */
+  def isDoStatementBind(node: AST.Node, name: String): Boolean {
+    if name != "bind" || !(node is AST.MethodCall) { return false }
+    val args = (node as AST.MethodCall).argsList()
+    if args.size() != 1 || !CallParts::isClosure(args[0]) { return false }
+    val params = host.closureArgs(CallParts::closure(args[0]))
+    return params.size() == 1 && params[0].name() == host.doStatementParameter()
+  }
+
+  /** `argTypes` (null for a lambda argument) lets the error name an argument to cast (#2845). */
+  def reportAmbiguousMethod(node: AST.Node, first0: TypedAST.Method, second0: TypedAST.Method, name: String,
+                            argTypes: TypedAST.Type[]): void {
+    // Two candidates that tie come out of a sort whose order among equals is not fixed: name
+    // them in one order, so the same program always gets the same message.
+    var first = first0
+    var second = second0
+    if methodKey(second0).compareTo(methodKey(first0)) < 0 {
+      first = second0
+      second = first0
+    }
+    val nameOrNull: String? = name
+    val methodName = if nameOrNull != null { nameOrNull as String } else { first.name() }
+    val argTypesOrNull: TypedAST.Type[]? = argTypes
+    val callInfo: Object? =
+      if argTypesOrNull == null { null }
+      else { CallSupportGlue::ambiguousCallArguments(argTypes, first.isVararg(), second.isVararg()) }
+    reportAmbiguousSignature(node, first.affiliation(), methodName, first.arguments(), second.affiliation(), methodName,
+      second.arguments(), callInfo as Object)
+  }
+
+  def reportAmbiguousSignature(node: AST.Node, firstAffiliation: Object, firstName: String, firstArguments: TypedAST.Type[],
+                               secondAffiliation: Object, secondName: String, secondArguments: TypedAST.Type[],
+                               hint: Object): void {
+    val first = Items::of(firstAffiliation, firstName, firstArguments)
+    val second = Items::of(secondAffiliation, secondName, secondArguments)
+    val hintOrNull: Object? = hint
+    if hintOrNull == null { host.report(SemanticError::AMBIGUOUS_METHOD, node, Items::of(first, second)) }
+    else { host.report(SemanticError::AMBIGUOUS_METHOD, node, Items::of(first, second, hintOrNull)) }
+  }
+
+  def reportIllegalMethodCall(node: AST.Node, method: TypedAST.Method, name: String): void {
+    host.report(SemanticError::ILLEGAL_METHOD_CALL, node, Items::of(method.affiliation(), name, method.arguments()))
+  }
+}
+
+/** What call errors reach of the typing in progress. */
+final class CallReportingReach {
+  val bodyContext: BodyTypingContext
+public:
+  def this(bodyContext: BodyTypingContext) {
+    this.bodyContext = bodyContext
+  }
+  def report(error: SemanticError, node: AST.Node, items: Object[]): void { bodyContext.report(error, node, items) }
+  def isAccessible(member: TypedAST.MemberRef): Boolean = MemberAccess::isMemberAccessible(member, bodyContext.definition())
+  def clashedName(cd: TypedAST.ClassDefinition, name: String): Boolean = cd.clashedGeneratedMethodNames().contains(name)
+  def methodsOf(obj: TypedAST.ObjectType): java.util.List[TypedAST.Method] = obj.methods()
+  def loadOrNull(name: String): TypedAST.ClassType {
+    return bodyContext.table().loadOrNull(name)
+  }
+  def staticallyImportsRandomInt(): Boolean {
+    foreach item in bodyContext.staticImportedList().getItems() {
+      if item.getName() == "onion.OnionMath" && item.importsMethod("randomInt") { return true }
+    }
+    return false
+  }
+  def callArgs(node: AST.Node): java.util.List[AST.Expression] {
+    if node is AST.MethodCall { return (node as AST.MethodCall).argsList() }
+    if node is AST.UnqualifiedMethodCall { return (node as AST.UnqualifiedMethodCall).argsList() }
+    if node is AST.StaticMethodCall { return (node as AST.StaticMethodCall).argsList() }
+    return java.util.Collections::emptyList()
+  }
+  def closureArgs(c: AST.ClosureExpression): java.util.List[AST.Argument] = c.argsList()
+  def isByte(t: TypedAST.Type): Boolean = t === TypedAST.BasicType::BYTE
+  def doStatementParameter(): String = AST::DoStatementParameter()
+}

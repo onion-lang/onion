@@ -1,0 +1,165 @@
+module onion.compiler.typing
+
+import {
+  java.util.ArrayList
+  java.util.LinkedHashMap
+  java.util.List
+  onion.compiler.AST
+  onion.compiler.Absent
+  onion.compiler.LocalContext
+  onion.compiler.TypedAST
+  onion.compiler.Types
+  onion.compiler.Typing
+}
+
+final class OnionRecordCopy {
+  val host: CallReach
+  val helpers: OnionArgumentHelpers
+
+  static def contains(names: String[], name: String): Boolean = CallParts::indexOfName(names, name) >= 0
+
+  /**
+   * This path fills the call by component position, so it serves only an own `copy` overload
+   * that takes one argument per component and names no component in another position (#3100).
+   */
+  def takesComponentsInOrder(m: TypedAST.Method, componentNames: String[]): Boolean {
+    val names = CallParts::parameterNames(m)
+    if names.length != componentNames.length { return false }
+    for var i: Int = 0; i < names.length; i++ {
+      if names[i] != componentNames[i] && contains(componentNames, names[i]) { return false }
+    }
+    return true
+  }
+
+  def reported(): CopyOutcome = new CopyOutcome(Absent::noTerm())
+
+  /** A component's argument as the copy passes it: a non-null value viewed as `T?` for a nullable component (#1993). */
+  def nullableView(term: TypedAST.Term, expectedType: TypedAST.Type): TypedAST.Term {
+    val x: Object = expectedType
+    if x is TypedAST.NullableType && !CallParts::typeOf(term).isNullable() && !CallParts::typeOf(term).isNullType() {
+      return TypeSubst::withCast(term, expectedType)
+    }
+    return term
+  }
+
+public:
+  def this(typing: Typing, calls: CallTyping, extensions: OnionExtensionCalls?, overloads: OnionApplicability?) {
+    this.host = new CallReach(typing, calls, extensions, overloads)
+    this.helpers = new OnionArgumentHelpers()
+  }
+
+  /**
+   * Record `copy` sugar: null when the call is not one (the caller takes its regular path),
+   * an outcome without a term when it is and an error was reported, else the typed call.
+   */
+  def tryRecordCopy(node: AST.Node, name: String, args: List[AST.Expression], typeArgs: Object, context: LocalContext,
+                    target: TypedAST.Term, targetType: TypedAST.ObjectType, buildCallOn: CopyCallBuilder): CopyOutcome {
+    val notCopy: CopyOutcome? = null
+    if name != "copy" { return notCopy as CopyOutcome }
+    val definitionOrNull: TypedAST.ClassDefinition? = host.recordDefinition(targetType)
+    if definitionOrNull == null { return notCopy as CopyOutcome }
+    val definition = definitionOrNull as TypedAST.ClassDefinition
+    val namesOrNull: String[]? = CallParts::componentNames(definition)
+    if namesOrNull == null { return notCopy as CopyOutcome }
+    val componentNames = namesOrNull as String[]
+    val componentTypes = host.componentTypes(definition)
+    // A record that declares its own `copy` gets no generated one; a call that does not fit
+    // the components is then an ordinary call to the declared overloads (#2705).
+    val copies = host.methodsNamed(definition, "copy")
+    var declaresCopy = true
+    foreach m in copies {
+      if host.isSyntheticRecordMethod(m) { declaresCopy = false }
+    }
+
+    val named = new LinkedHashMap[String, AST.Expression]()
+    foreach a in args {
+      if !CallParts::isNamed(a) { return notCopy as CopyOutcome } // positional args (or a mix): the regular path
+      val na = CallParts::named(a)
+      // A name given twice is E0044, as for an ordinary call (#3100).
+      if named.containsKey(na.name()) {
+        host.reportDuplicateArgument(na, na.name())
+        return reported()
+      }
+      named.put(na.name(), na.value())
+    }
+    if declaresCopy {
+      var anyInOrder = false
+      foreach m in copies {
+        if takesComponentsInOrder(m, componentNames) { anyInOrder = true }
+      }
+      if !anyInOrder { return notCopy as CopyOutcome }
+    }
+    foreach argName in named.keySet() {
+      if !contains(componentNames, argName) {
+        if declaresCopy { return notCopy as CopyOutcome }
+        host.reportMethodNotFound(node, targetType, "copy(" + argName + " = ...)", new TypedAST.Type[0], "")
+        return reported() // reported; the regular path would add a second error
+      }
+    }
+
+    // The receiver runs once, however many components the copy keeps (#3098). `this` and a
+    // local are read in place, which keeps the call free of temporaries.
+    var omitsComponent = false
+    foreach c in componentNames {
+      if !named.containsKey(c) { omitsComponent = true }
+    }
+    var receiver = target
+    var receiverStore: TypedAST.Term? = null
+    val contextOrNull: LocalContext? = context
+    if !(target is TypedAST.This || target is TypedAST.OuterThis || target is TypedAST.RefLocal) && omitsComponent &&
+        contextOrNull != null {
+      val bind = CallSupportGlue::newLocal(context, CallParts::typeOf(target))
+      receiver = new TypedAST.RefLocal(bind)
+      receiverStore = new TypedAST.SetLocal(bind, target)
+    }
+
+    val classSubst = TypeSubstitution::classSubstitution(Types::asType(targetType))
+    val fullParams = new TypedAST.Term[componentNames.length]
+    for var i: Int = 0; i < componentNames.length; i++ {
+      val cname = componentNames[i]
+      val expectedType = host.substituteWithBound(componentTypes[i], classSubst)
+      if named.containsKey(cname) {
+        val expr = named.get(cname)
+        val termOrNull: TypedAST.Term? = host.typed(expr, context, expectedType)
+        if termOrNull == null { return reported() } // the argument's own error is reported
+        val term = termOrNull as TypedAST.Term
+        if declaresCopy {
+          // The record's own `copy` is an ordinary method: its overload is chosen by each
+          // argument's own type, never by the component's. Only the generated copy checks components.
+          val boxed = if !expectedType.isBasicType() && term.isBasicType() { host.boxForSlot(term, expectedType) } else { term }
+          fullParams[i] = nullableView(boxed, expectedType)
+        } else {
+          // The argument must fit the component as an assignment would (#2705).
+          val assigned: TypedAST.Term? = host.processAssignable(expr, expectedType, term)
+          if assigned == null { return reported() }
+          fullParams[i] = nullableView(assigned as TypedAST.Term, expectedType)
+        }
+      } else {
+        val getters = host.findMethods(targetType, cname, new TypedAST.Term[0])
+        if getters.length == 0 { return notCopy as CopyOutcome }
+        val getter = getters[0]
+        // The component type specialized for an applied record (first() on Pair[String, Integer]).
+        val call = new TypedAST.Call(receiver, getter, new TypedAST.Term[0])
+        fullParams[i] = TypeSubst::withCast(call, TypeSubst::withClassOnly(getter.returnType(), Types::asType(targetType)))
+      }
+    }
+
+    // `copy(b = f(), a = g())` runs `f()` first, as every other named call does (#2801).
+    val namesList = new ArrayList[String]()
+    foreach c in componentNames { namesList.add(c) }
+    val orderedParams = helpers.evaluateInWrittenOrder(args, namesList, fullParams, context)
+    val methods = host.findMethods(targetType, "copy", orderedParams)
+    if methods.length == 0 { return notCopy as CopyOutcome }
+    val method = methods[0]
+    if declaresCopy && !takesComponentsInOrder(method, componentNames) { return notCopy as CopyOutcome }
+    val finalReceiver = receiver
+    val store = receiverStore
+    val built: TypedAST.Term? = host.buildResolvedCall(node, method, orderedParams, typeArgs, classSubst, context,
+      (finalParams: TypedAST.Term[]) -> {
+        val call = buildCallOn.build(finalReceiver, method, finalParams)
+        if store == null { call } else { host.begin(store as TypedAST.Term, call) }
+      })
+    if built == null { return notCopy as CopyOutcome }
+    return new CopyOutcome(built as TypedAST.Term)
+  }
+}

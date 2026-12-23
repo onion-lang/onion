@@ -131,7 +131,7 @@ makes it nullable. An empty `[]` or `[:]` is typed after its siblings, from thei
 
 ## Typing: the helpers around a method call
 
-- `OnionCallSupport.on` (the Scala stand-ins are deleted; each Scala class below only delegates):
+- `OnionArgumentHelpers.on`, `OnionCallArguments.on`, `OnionCallReporting.on`, `OnionRecordCopy.on` and `OnionCallFallback.on` (the Scala stand-ins are deleted; each Scala class below only delegates):
   - named arguments, defaults, untyped lambda arguments and the written order of named
     arguments (#2767): `OnionArgumentHelpers`, beside `ArgumentHelpers`
   - checking and packing a call's arguments (varargs, Java callees, named calls):

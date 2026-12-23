@@ -1,0 +1,223 @@
+module onion.compiler.typing
+
+import {
+  java.util.ArrayList
+  java.util.Collections
+  java.util.HashMap
+  java.util.HashSet
+  java.lang.Integer as JInteger
+  onion.compiler.Types::*
+}
+
+/**
+ * The order default arguments are typed in (#2653): a default that reaches a top-level
+ * `val`/`var` is held back, the rest are typed before any body, each after the defaults it
+ * calls, a cycle in declaration order. Jobs are numbered by their position.
+ */
+final class DefaultOrder(val names: String[], val mentions: String[][], val reads: String[][]) {
+  val held: Boolean[] = new Boolean[names.length]
+public:
+  def plan(): DefaultSchedule {
+    val n = names.length
+    for var i: Int = 0; i < n; i++ { held[i] = reads[i].length > 0 }
+    // A job is held back by a mention of any other held-back job's name.
+    var grew = true
+    while grew {
+      val more = new ArrayList[JInteger]()
+      for var j: Int = 0; j < n; j++ {
+        if !held[j] && heldBy(j).size() > 0 { more.add(JInteger::valueOf(j)) }
+      }
+      grew = more.size() > 0
+      foreach j in more { held[j.intValue()] = true }
+    }
+    val order = new ArrayList[JInteger]()
+    for var i: Int = 0; i < n; i++ {
+      if held[i] { order.add(JInteger::valueOf(i)) }
+    }
+    val heldJobs = new Int[order.size()]
+    val roots = new String[order.size()][]
+    val via = new String[order.size()][]
+    markHeld(order, heldJobs, roots, via)
+    val ready = new ArrayList[JInteger]()
+    for var i: Int = 0; i < n; i++ {
+      if !held[i] { ready.add(JInteger::valueOf(i)) }
+    }
+    val ran = new SccOrder(this, ready).components()
+    val runs = new Int[ran.size()]
+    for var i: Int = 0; i < runs.length; i++ { runs[i] = ran[i].intValue() }
+    return new DefaultSchedule(heldJobs, roots, via, runs)
+  }
+
+  /** The names `job` mentions that belong to a held-back job other than itself, in its mentions' order. */
+  def heldBy(job: Int): ArrayList[String] {
+    val out = new ArrayList[String]()
+    foreach name in mentions[job] {
+      var found = false
+      for var k: Int = 0; k < names.length; k++ {
+        if k != job && held[k] && names[k] == name { found = true }
+      }
+      if found { out.add(name) }
+    }
+    return out
+  }
+
+  /**
+   * Each held-back job's top-level `val`/`var`s reached through held-back defaults, and the
+   * held-back functions on the way, each after the ones its default calls.
+   */
+  def markHeld(order: ArrayList[JInteger], heldJobs: Int[], rootsOut: String[][], viaOut: String[][]): void {
+    val count = order.size()
+    val byName = new HashMap[String, ArrayList[JInteger]]()
+    for var i: Int = 0; i < count; i++ {
+      val name = names[order[i].intValue()]
+      var list = byName.get(name)
+      if list == null {
+        list = new ArrayList[JInteger]()
+        byName.put(name, list)
+      }
+      (list as ArrayList[JInteger]).add(JInteger::valueOf(i))
+    }
+    val roots = new ArrayList[HashSet[String]]()
+    val via = new ArrayList[HashSet[String]]()
+    val depth = new Int[count]
+    for var i: Int = 0; i < count; i++ {
+      val r = new HashSet[String]()
+      foreach t in reads[order[i].intValue()] { r.add(t) }
+      roots.add(r)
+      via.add(new HashSet[String]())
+    }
+    var changed = true
+    var rounds = 0
+    while changed && rounds <= count {
+      changed = false
+      rounds = rounds + 1
+      for var i: Int = 0; i < count; i++ {
+        val job = order[i].intValue()
+        foreach name in heldBy(job) {
+          val those = byName.get(name)
+          if those != null {
+            foreach d in those as ArrayList[JInteger] {
+              val dep = d.intValue()
+              val r = new HashSet[String](roots[i])
+              r.addAll(roots[dep])
+              val v = new HashSet[String](via[i])
+              v.addAll(via[dep])
+              v.add(names[order[dep].intValue()])
+              v.remove(names[job])
+              val dd = Math::max(depth[i], depth[dep] + 1)
+              if !r.equals(roots[i]) || !v.equals(via[i]) || dd != depth[i] {
+                roots[i] = r
+                via[i] = v
+                depth[i] = dd
+                changed = true
+              }
+            }
+          }
+        }
+      }
+    }
+    val depthOf = new HashMap[String, JInteger]()
+    for var i: Int = 0; i < count; i++ {
+      val name = names[order[i].intValue()]
+      val before = depthOf.get(name)
+      if before == null || (before as JInteger).intValue() < depth[i] { depthOf.put(name, JInteger::valueOf(depth[i])) }
+    }
+    for var i: Int = 0; i < count; i++ {
+      heldJobs[i] = order[i].intValue()
+      val sortedRoots = new ArrayList[String](roots[i])
+      Collections::sort(sortedRoots)
+      rootsOut[i] = sortedRoots.toArray(new String[0])
+      val sortedVia = new ArrayList[String](via[i])
+      Collections::sort(sortedVia, (a: String, b: String) -> {
+        val da = depthOrZero(depthOf, a)
+        val db = depthOrZero(depthOf, b)
+        if da != db { return JInteger::compare(da, db) }
+        return a.compareTo(b)
+      })
+      viaOut[i] = sortedVia.toArray(new String[0])
+    }
+  }
+
+  static def depthOrZero(depthOf: HashMap[String, JInteger], name: String): Int {
+    val d = depthOf.get(name)
+    return if d == null { 0 } else { (d as JInteger).intValue() }
+  }
+}
+
+/**
+ * The jobs not held back, grouped into strongly connected components under "mentions the name
+ * of", each in declaration order, a component after every component it depends on (Tarjan).
+ */
+final class SccOrder(val owner: DefaultOrder, val ready: ArrayList[JInteger]) {
+  val position: HashMap[JInteger, JInteger] = new HashMap[JInteger, JInteger]()
+  val byName: HashMap[String, ArrayList[JInteger]] = new HashMap[String, ArrayList[JInteger]]()
+  val index: HashMap[JInteger, JInteger] = new HashMap[JInteger, JInteger]()
+  val low: HashMap[JInteger, JInteger] = new HashMap[JInteger, JInteger]()
+  val stack: ArrayList[JInteger] = new ArrayList[JInteger]()
+  val onStack: HashSet[JInteger] = new HashSet[JInteger]()
+  val out: ArrayList[JInteger] = new ArrayList[JInteger]()
+public:
+  def components(): ArrayList[JInteger] {
+    for var i: Int = 0; i < ready.size(); i++ {
+      val job = ready[i]
+      position.put(job, JInteger::valueOf(i))
+      val name = owner.names[job.intValue()]
+      var list = byName.get(name)
+      if list == null {
+        list = new ArrayList[JInteger]()
+        byName.put(name, list)
+      }
+      (list as ArrayList[JInteger]).add(job)
+    }
+    foreach job in ready {
+      if !index.containsKey(job) { connect(job) }
+    }
+    return out
+  }
+
+  def dependencies(job: JInteger): ArrayList[JInteger] {
+    val sorted = new ArrayList[String]()
+    foreach m in owner.mentions[job.intValue()] { sorted.add(m) }
+    Collections::sort(sorted)
+    val deps = new ArrayList[JInteger]()
+    foreach name in sorted {
+      val those = byName.get(name)
+      if those != null {
+        foreach other in those as ArrayList[JInteger] {
+          if other.intValue() != job.intValue() { deps.add(other) }
+        }
+      }
+    }
+    return deps
+  }
+
+  def connect(job: JInteger): void {
+    index.put(job, JInteger::valueOf(index.size()))
+    low.put(job, index.get(job))
+    stack.add(job)
+    onStack.add(job)
+    foreach other in dependencies(job) {
+      if !index.containsKey(other) {
+        connect(other)
+        low.put(job, JInteger::valueOf(Math::min(at(low, job), at(low, other))))
+      } else if onStack.contains(other) {
+        low.put(job, JInteger::valueOf(Math::min(at(low, job), at(index, other))))
+      }
+    }
+    if at(low, job) == at(index, job) {
+      val members = new ArrayList[JInteger]()
+      var top = stack.remove(stack.size() - 1)
+      onStack.remove(top)
+      members.add(top)
+      while top.intValue() != job.intValue() {
+        top = stack.remove(stack.size() - 1)
+        onStack.remove(top)
+        members.add(top)
+      }
+      Collections::sort(members, (a: JInteger, b: JInteger) -> JInteger::compare(at(position, a), at(position, b)))
+      out.addAll(members)
+    }
+  }
+
+  static def at(map: HashMap[JInteger, JInteger], key: JInteger): Int = (map.get(key) as JInteger).intValue()
+}

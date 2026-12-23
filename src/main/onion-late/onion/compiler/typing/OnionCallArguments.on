@@ -1,0 +1,262 @@
+module onion.compiler.typing
+
+import {
+  java.util.IdentityHashMap
+  java.util.List
+  onion.compiler.AST
+  onion.compiler.Absent
+  onion.compiler.Items
+  onion.compiler.LocalContext
+  onion.compiler.SemanticError
+  onion.compiler.SemanticErrorReporter
+  onion.compiler.TypedAST
+  onion.compiler.typing.session.BodyTypingContext
+}
+
+final class OnionCallArguments {
+  val host: CallArgumentReach
+  val helpers: OnionArgumentHelpers
+
+  /** A trailing dictionary slot of a `[T: Trait]` method, filled with the instance afterwards (#3278). */
+  def isDictionarySlot(method: TypedAST.Method?, index: Int): Boolean {
+    if method == null { return false }
+    val m = method as TypedAST.Method
+    if m.isVararg() { return false }
+    val dictCount = host.dictionaryCount(m)
+    return dictCount > 0 && index >= m.argumentsWithDefaults().length - dictCount
+  }
+
+  /** Whether the callee declares parameter `index` as one of its class's type variables (`E` in `List<E>.add(E)`). */
+  def isClassTypeVariable(method: TypedAST.Method, index: Int, element: Boolean): Boolean {
+    if index < 0 || index >= method.argumentCount() { return false }
+    var declared: Object = method.argumentTypeAt(index)
+    if element && declared is TypedAST.ArrayType { declared = (declared as TypedAST.ArrayType).base() }
+    if declared is TypedAST.TypeVariableType {
+      return !host.hasTypeParameter(method, (declared as TypedAST.TypeVariableType).name())
+    }
+    return false
+  }
+
+  /**
+   * Checks one argument against its parameter type: a null where a primitive type argument
+   * stands is E0000 (#2872); a Java callee's concrete parameter takes a null without W0012 (#2116).
+   */
+  def assign(node: AST.Node, expected: TypedAST.Type, actual: TypedAST.Term, method: TypedAST.Method?, index: Int,
+             element: Boolean): TypedAST.Term? {
+    if isDictionarySlot(method, index) { return actual }
+    if actual.isNullType() && method != null && isClassTypeVariable(method as TypedAST.Method, index, element) {
+      val primitive: TypedAST.BasicType? = helpers.primitiveOfNonNullBox(expected)
+      if primitive != null {
+        host.report(SemanticError::INCOMPATIBLE_TYPE, node, Items::of(primitive, CallParts::typeOf(actual), SemanticErrorReporter::PrimitiveTypeArgumentNullHint))
+        return null
+      }
+    }
+    if method != null && (method as TypedAST.Method).isJavaOrigin() && !isClassTypeVariable(method as TypedAST.Method, index, element) {
+      return host.processAssignableForJavaCallee(node, expected, actual)
+    }
+    return host.processAssignable(node, expected, actual)
+  }
+
+  def check(node: AST.Node, params: TypedAST.Term[], expectedArgs: TypedAST.Type[], method: TypedAST.Method?): TypedAST.Term[] {
+    val results = new TypedAST.Term[params.length]
+    var failed = false
+    for var i: Int = 0; i < params.length; i++ {
+      val r = assign(node, expectedArgs[i], params[i], method, i, false)
+      if r == null { failed = true } else { results[i] = r as TypedAST.Term }
+    }
+    if failed { return Absent::noTerms() }
+    return results
+  }
+
+  def varargs(node: AST.Node, method: TypedAST.Method, params: TypedAST.Term[], expectedArgs: TypedAST.Type[]): TypedAST.Term[] {
+    if !method.isVararg() || expectedArgs.length == 0 { return check(node, params, expectedArgs, method) }
+    val fixedArgCount = expectedArgs.length - 1
+    if !expectedArgs[fixedArgCount].isArrayType() { return check(node, params, expectedArgs, method) }
+    val varargType = expectedArgs[fixedArgCount] as TypedAST.ArrayType
+    val componentType = varargType.base()
+
+    val fixedResults = new TypedAST.Term[fixedArgCount]
+    var failed = false
+    for var i: Int = 0; i < fixedArgCount; i++ {
+      if i < params.length {
+        val r = assign(node, expectedArgs[i], params[i], method, i, false)
+        if r == null { failed = true } else { fixedResults[i] = r as TypedAST.Term }
+      } else {
+        failed = true
+      }
+    }
+    if failed { return Absent::noTerms() }
+
+    if params.length == expectedArgs.length {
+      val lastParam = params[params.length - 1]
+      val lastType = CallParts::typeOf(lastParam)
+      if lastType.isArrayType() && TypedAST.TypeRules::isSuperType(varargType, lastType) {
+        val processedLast = assign(node, varargType, lastParam, method, fixedArgCount, false)
+        if processedLast == null { return Absent::noTerms() }
+        return CallParts::appended(fixedResults, processedLast as TypedAST.Term)
+      }
+    }
+
+    val count = if params.length > fixedArgCount { params.length - fixedArgCount } else { 0 }
+    val elements = new TypedAST.Term[count]
+    for var i: Int = 0; i < count; i++ {
+      val r = assign(node, componentType, params[fixedArgCount + i], method, fixedArgCount, true)
+      if r == null { failed = true } else { elements[i] = r as TypedAST.Term }
+    }
+    if failed { return Absent::noTerms() }
+    return CallParts::appended(fixedResults, new TypedAST.NewArrayWithValues(varargType, elements))
+  }
+
+  def typedArgument(expr: AST.Expression, context: LocalContext, expected: TypedAST.Type?,
+                    pretyped: IdentityHashMap[AST.Expression, TypedAST.Term]?): TypedAST.Term? {
+    // Arguments overload selection already typed (#2756) are not typed a second time.
+    if pretyped != null && (pretyped as IdentityHashMap[AST.Expression, TypedAST.Term]).containsKey(expr) {
+      return (pretyped as IdentityHashMap[AST.Expression, TypedAST.Term]).get(expr)
+    }
+    return host.typed(expr, context, expected as TypedAST.Type)
+  }
+
+public:
+  def this(bodyContext: BodyTypingContext, pass: TypingBodyPass) {
+    this.host = new CallArgumentReach(bodyContext, pass)
+    this.helpers = new OnionArgumentHelpers()
+  }
+
+  def processParamsWithExpected(node: AST.Node, params: TypedAST.Term[], expectedArgs: TypedAST.Type[],
+                                method: TypedAST.Method): TypedAST.Term[] =
+    check(node, params, expectedArgs, method)
+
+  def processParamsWithArgs(args: List[AST.Expression], params: TypedAST.Term[], expectedArgs: TypedAST.Type[],
+                            method: TypedAST.Method): TypedAST.Term[] {
+    val results = new TypedAST.Term[params.length]
+    var failed = false
+    for var i: Int = 0; i < params.length; i++ {
+      val r = assign(args[i], expectedArgs[i], params[i], method, i, false)
+      if r == null { failed = true } else { results[i] = r as TypedAST.Term }
+    }
+    if failed { return Absent::noTerms() }
+    return results
+  }
+
+  def prepareCallParams(node: AST.Node, args: List[AST.Expression], method: TypedAST.Method, params: TypedAST.Term[],
+                        expectedArgs: TypedAST.Type[]): TypedAST.Term[] {
+    val processed: TypedAST.Term[]? =
+      if method.isVararg() { varargs(node, method, params, expectedArgs) }
+      else { processParamsWithArgs(args, params, expectedArgs, method) }
+    if processed == null { return Absent::noTerms() }
+    if method.isVararg() { return processed as TypedAST.Term[] }
+    return helpers.fillDefaultArguments(processed as TypedAST.Term[], method)
+  }
+
+  def processNamedArguments(node: AST.Node, args: List[AST.Expression], method: TypedAST.Method, context: LocalContext,
+                            pretyped: IdentityHashMap[AST.Expression, TypedAST.Term]): TypedAST.Term[] {
+    val pretypedOrNull: IdentityHashMap[AST.Expression, TypedAST.Term]? = pretyped
+    val withDefaults = method.argumentsWithDefaults()
+    val paramNames = CallParts::parameterNames(method)
+    val result = new TypedAST.Term[withDefaults.length]
+    val filled = new Boolean[withDefaults.length]
+    var positionalIndex = 0
+    var sawNamed = false
+    var hasError = false
+
+    foreach arg in args {
+      if CallParts::isNamed(arg) {
+        val namedArg = CallParts::named(arg)
+        sawNamed = true
+        val paramIndex = CallParts::indexOfName(paramNames, namedArg.name())
+        if paramIndex < 0 {
+          host.report(SemanticError::UNKNOWN_PARAMETER_NAME, namedArg, Items::of(namedArg.name(), paramNames))
+          hasError = true
+        } else if filled[paramIndex] {
+          host.report(SemanticError::DUPLICATE_ARGUMENT, namedArg, Items::of(namedArg.name()))
+          hasError = true
+        } else {
+          // A closure takes its parameter types from the named parameter, as a positional one
+          // does (#2799). Generic parameter types stay untyped here.
+          val declared = withDefaults[paramIndex].argType()
+          val expected: TypedAST.Type? =
+            if CallParts::isClosure(namedArg.value()) && !TypeCheckingHelpers::containsTypeVariable(declared) { declared } else { null }
+          val term = typedArgument(namedArg.value(), context, expected, pretypedOrNull)
+          if term != null {
+            result[paramIndex] = term as TypedAST.Term
+            filled[paramIndex] = true
+          } else {
+            hasError = true
+          }
+        }
+      } else if sawNamed {
+        host.report(SemanticError::POSITIONAL_AFTER_NAMED, arg, Items::none())
+        hasError = true
+      } else if positionalIndex >= withDefaults.length {
+        typedArgument(arg, context, null, pretypedOrNull)
+        positionalIndex++
+      } else {
+        val term = typedArgument(arg, context, null, pretypedOrNull)
+        if term != null {
+          result[positionalIndex] = term as TypedAST.Term
+          filled[positionalIndex] = true
+        } else {
+          hasError = true
+        }
+        positionalIndex++
+      }
+    }
+    if hasError { return Absent::noTerms() }
+
+    var missingRequired = false
+    for var i: Int = 0; i < withDefaults.length; i++ {
+      if !filled[i] && CallParts::absent(host.defaultValue(withDefaults[i])) { missingRequired = true }
+    }
+    if missingRequired {
+      // A held-back default is not typed yet (#3261): report what the call gave, so the error
+      // carries the hint that names the later `val` the default waits for.
+      var count = withDefaults.length
+      if host.defaultsPending(method) {
+        count = 0
+        while count < withDefaults.length && filled[count] { count++ }
+      }
+      val reported = new TypedAST.Type[count]
+      for var i: Int = 0; i < count; i++ { reported[i] = withDefaults[i].argType() }
+      host.report(SemanticError::METHOD_NOT_FOUND, node, Items::of(method.affiliation(), method.name(), reported))
+      return Absent::noTerms()
+    }
+    for var i: Int = 0; i < withDefaults.length; i++ {
+      if !filled[i] {
+        result[i] = host.defaultValue(withDefaults[i])
+        filled[i] = true
+      }
+    }
+    return result
+  }
+}
+
+/** What argument preparation reaches of the typing in progress. */
+final class CallArgumentReach {
+  val bodyContext: BodyTypingContext
+  val pass: TypingBodyPass
+public:
+  def this(bodyContext: BodyTypingContext, pass: TypingBodyPass) {
+    this.bodyContext = bodyContext
+    this.pass = pass
+  }
+  def typed(expr: AST.Expression, context: LocalContext, expected: TypedAST.Type): TypedAST.Term =
+    pass.typed(expr, context, expected) as TypedAST.Term
+  def processAssignable(node: AST.Node, expected: TypedAST.Type, term: TypedAST.Term): TypedAST.Term = pass.processAssignable(node, expected, term, false)
+  def processAssignableForJavaCallee(node: AST.Node, expected: TypedAST.Type, term: TypedAST.Term): TypedAST.Term =
+    pass.processAssignable(node, expected, term, true)
+  def report(error: SemanticError, node: AST.Node, items: Object[]): void { bodyContext.report(error, node, items) }
+  def dictionaryCount(method: TypedAST.Method): Int {
+    var n = 0
+    foreach p in method.typeParameters() { n = n + p.constraints().size() }
+    return n
+  }
+  def hasTypeParameter(method: TypedAST.Method, name: String): Boolean {
+    foreach p in method.typeParameters() {
+      if p.name() == name { return true }
+    }
+    return false
+  }
+  def defaultValue(arg: TypedAST.MethodArgument): TypedAST.Term = arg.defaultValue().orElse(null as TypedAST.Term)
+  def defaultsPending(method: TypedAST.Method): Boolean =
+    method is TypedAST.MethodDefinition && (method as TypedAST.MethodDefinition).defaultsPending()
+}

@@ -1,0 +1,77 @@
+module onion.tools.dap
+
+import {
+  java.io.ByteArrayOutputStream
+  java.io.IOException
+  java.io.InputStream
+  java.io.OutputStream
+  java.nio.charset.StandardCharsets
+  java.util.LinkedHashMap
+  java.util.Map
+}
+
+/** A request that cannot be carried out; the message is what the editor shows. */
+class DapFailure(message: String) extends RuntimeException(message) {}
+
+/** Debug Adapter Protocol messages over a pair of streams: a `Content-Length` header, then JSON. */
+final class DapConnection(val in: InputStream, val out: OutputStream) {
+  var sequence: Int = 0
+
+  /** A header line without its line break, or null at the end of the stream. */
+  def headerLine(): String? {
+    val line = new ByteArrayOutputStream()
+    while true {
+      val b = in.read()
+      if b < 0 { return null }
+      if b == 10 { return line.toString(StandardCharsets::US_ASCII).trim() }
+      line.write(b)
+    }
+  }
+
+public:
+  /** The next message, or null when the editor has gone. */
+  def receive(): Map[String, Object]? {
+    try {
+      var length = -1
+      while true {
+        val line = headerLine()
+        if line == null { return null }
+        if line!!.isEmpty() {
+          if length >= 0 { break }
+          continue
+        }
+        if line!!.toLowerCase().startsWith("content-length:") { length = Integer::parseInt(line!!.substring(15).trim()) }
+      }
+      val content = in.readNBytes(length)
+      if content.length < length { return null }
+      return Json::parse(new String(content, StandardCharsets::UTF_8)) as Map[String, Object]
+    } catch e: IOException {
+      return null
+    }
+  }
+
+  /** Sends a message and returns the number it got. */
+  synchronized def send(message: Map[String, Object?]): Int {
+    sequence = sequence + 1
+    val whole = new LinkedHashMap[String, Object?]()
+    whole.put("seq", sequence)
+    whole.putAll(message)
+    val content = Json::stringify(whole).getBytes(StandardCharsets::UTF_8)
+    try {
+      out.write(("Content-Length: " + content.length + "\r\n\r\n").getBytes(StandardCharsets::US_ASCII))
+      out.write(content)
+      out.flush()
+    } catch e: IOException {
+      // The editor closed its end; the reader sees that too and ends the session.
+    }
+    return sequence
+  }
+
+  def event(name: String, body: Map[String, Object?]): void {
+    val message = new LinkedHashMap[String, Object?]()
+    message.put("type", "event")
+    message.put("event", name)
+    message.put("body", body)
+    send(message)
+  }
+}

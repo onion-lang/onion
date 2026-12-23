@@ -206,6 +206,48 @@ classpath a run sees.
   warning on the directive lines says to declare the dependency in `onion.toml`.
   (`onion file.on` and `onionc file.on` still read them when given the file directly.)
 
+## Debugging
+
+`onion-lsp --debug-adapter` is a debugger for editors. It speaks the
+[Debug Adapter Protocol](https://microsoft.github.io/debug-adapter-protocol/) over stdin/stdout.
+It needs a JDK; a Java runtime without the `jdk.jdi` module is not enough.
+
+| You can | Notes |
+|---------|-------|
+| Stop at a line | also only when a condition holds (`count > 10`), or to write a message (`count is {count}`) without stopping |
+| Stop at an exception | an uncaught one by default; caught ones too if you ask |
+| Step | over, into and out. The standard library and Java's classes are passed through, but a lambda they call is not |
+| Look at variables | records, lists and maps show their content. A lambda also shows the variables it shares with the method around it |
+| Evaluate an expression | in the watch list, on hover or in the console: fields, method calls, operators, indexes, `new`. Not lambdas |
+
+A `launch` configuration takes these keys:
+
+| Key | Value |
+|-----|-------|
+| `program` | the script to run |
+| `command` | `"run"` or `"test"` in place of `program`: runs the project, or its tests |
+| `args` | arguments, as a list |
+| `cwd` | the directory to run in; the script's own by default |
+| `env` | environment variables |
+| `classpath` | extra classpath entries for a script, as a list |
+| `vmArgs` | options for Java, as a list |
+| `console` | `"internalConsole"` shows the output in the debugger. By default, an editor that can opens a terminal, where the program can also read input |
+
+An `attach` configuration takes `host` (`127.0.0.1`), `port` (`5005`) and `cwd`, the project's
+directory. Start the program so that it
+[waits for a debugger](../guide/debugging.md#with-jdb). It goes on when you detach.
+
+For example, in Neovim with [nvim-dap](https://github.com/mfussenegger/nvim-dap):
+
+```text
+local dap = require("dap")
+dap.adapters.onion = { type = "executable", command = "onion-lsp", args = { "--debug-adapter" } }
+dap.configurations.onion = {
+  { type = "onion", request = "launch", name = "Script", program = "${file}" },
+  { type = "onion", request = "launch", name = "Tests", command = "test", cwd = "${workspaceFolder}" },
+}
+```
+
 ## Symbol support
 
 The language server indexes the following symbols from open documents:

@@ -21,6 +21,7 @@ public:
       gives("8", twice + "val fs: List[Int -> Int] = [twice, twice]\nval g = fs[0]\nprintln(g(4))")
       gives("10", twice + "def pick(): Int -> Int { return twice }\nval f = pick()\nprintln(f(5))")
       gives("7", twice + "def on(x: Int, f: Int -> Int): Int = f(x) + 1\nprintln(on(f = twice, x = 3))")
+      gives("9", twice + "def at4(f: Int -> Int): Int = f(4) + 1\nprintln(twice |> at4)")
       gives("6", "def add(a: Int, b: Int): Int = a + b\nprintln([1, 2, 3].fold(0, add))")
     }
 

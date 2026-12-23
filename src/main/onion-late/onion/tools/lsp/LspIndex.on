@@ -22,12 +22,17 @@ public:
   def named(): LspWord = words().all()[word()]
 }
 
+/** A literal passed for the parameter `name`: `at` is the literal's offset in the source. */
+record LspLiteralArgument(source: String, at: Int, name: String)
+
 /**
  * Something a program names. A primary constructor's `val name` declares a parameter and a
  * field with one word: such symbols are one, and `root` finds the one that stands for both.
  */
 final class LspSymbol(val key: String, val name: String, val kind: SymbolKind, var detail: String) {
   var merged: LspSymbol? = null
+  /** Whether the declaration already shows the type, as `val n = 1` and `val a = new A()` do. */
+  var evident: Boolean = false
   val declared: ArrayList[LspPlace] = new ArrayList[LspPlace]()
 public:
   def id(): String = key
@@ -39,6 +44,14 @@ public:
   def alsoAs(text: String): void { detail = detail + "\n" + text }
   def typedAs(tp: String): void { if detail == name { detail = name + ": " + tp } }
   def declarations(): List[LspPlace] = declared
+  def showsItsType(): void { evident = true }
+
+  /** The type of a variable, or null when it is not known or the declaration shows it. */
+  def inferred(): String? {
+    if evident || !detail.startsWith(name + ": ") || (kind !== SymbolKind::Variable && kind !== SymbolKind::Field) { return null }
+    val tp = detail.substring(name.length() + 2)
+    return if ["?", "null", "void"].contains(tp) || tp.indexOf("\n") >= 0 { null } else { tp }
+  }
 
   def root(): LspSymbol {
     var at: LspSymbol = this
@@ -87,10 +100,12 @@ final class LspIndex {
   val overriding: IdentityHashMap[LspSymbol, List[LspSymbol]]
   /** The methods of the sources that override one of a library. */
   val bound: IdentityHashMap[LspSymbol, Boolean]
+  val literals: java.util.LinkedHashSet[LspLiteralArgument]
   var errors: Int = 0
 public:
   def this {
     bound = new IdentityHashMap[LspSymbol, Boolean]()
+    literals = new java.util.LinkedHashSet[LspLiteralArgument]()
     overriding = new IdentityHashMap[LspSymbol, List[LspSymbol]]()
     symbols = new LinkedHashMap[String, LspSymbol]()
     uses = new LinkedHashMap[String, LspSymbol[]]()
@@ -131,6 +146,9 @@ public:
     if !java.nio.file.Files::isRegularFile(path) { return null }
     try { return new LspWords(source, java.nio.file.Files::readString(path)) } catch e: java.io.IOException { return null }
   }
+
+  def literal(argument: LspLiteralArgument): void { literals.add(argument) }
+  def literalArguments(): Set[LspLiteralArgument] = literals
 
   /** How many errors the sources have. */
   def problems(): Int = errors
@@ -434,7 +452,9 @@ final class LspUnitNames(val shared: LspSharedNames, val unit: AST.CompilationUn
     val word = words.named(a.name(), words.near(a.location()), 1)
     if word < 0 { return null }
     val written = typeText(a.typeRef())
-    val shown: String? = if written == null && inferred != null { LspTypeText::of(inferred) } else { written }
+    // The `T` of `List[T].map` on a raw list names nothing here.
+    val unknown = inferred is TypedAST.TypeVariableType && scope.find("[" + (inferred as TypedAST.Type).name()) == null
+    val shown: String? = if written == null && inferred != null && !unknown { LspTypeText::of(inferred) } else { written }
     val symbol = local(word, a.name(), described(a.name(), shown))
     scope.declare(a.name(), symbol)
     return symbol
@@ -467,7 +487,9 @@ final class LspUnitNames(val shared: LspSharedNames, val unit: AST.CompilationUn
       val found = bound(member)
       if found is TypedAST.FieldDefinition {
         val field = found as TypedAST.FieldDefinition
-        declareAt(member, field.name(), shared.fieldSymbol(field))
+        val symbol = shared.fieldSymbol(field)
+        if member is AST.FieldDeclaration && showsType((member as AST.FieldDeclaration).init(), symbol) { symbol.showsItsType() }
+        declareAt(member, field.name(), symbol)
       }
     } else if member is AST.ConstructorDeclaration {
       val found = bound(member)
@@ -519,7 +541,21 @@ final class LspUnitNames(val shared: LspSharedNames, val unit: AST.CompilationUn
   def declareVariable(v: AST.LocalVariableDeclaration, scope: LspNames): void {
     val word = words.named(v.name(), words.near(v.location()), 3)
     if word < 0 { return }
-    scope.declare(v.name(), local(word, v.name(), described(v.name(), variableType(v))))
+    val symbol = local(word, v.name(), described(v.name(), variableType(v)))
+    if showsType(v.init(), symbol) { symbol.showsItsType() }
+    scope.declare(v.name(), symbol)
+  }
+
+  static def isLiteral(e: AST.Expression?): Boolean =
+    e is AST.IntegerLiteral || e is AST.LongLiteral || e is AST.DoubleLiteral || e is AST.FloatLiteral || e is AST.BooleanLiteral ||
+      e is AST.StringLiteral || e is AST.CharacterLiteral || e is AST.ShortLiteral || e is AST.ByteLiteral || e is AST.NullLiteral
+
+  /** Whether a reader sees the type of `init` in it. `new Box("a")` does not say that it is a `Box[String]`. */
+  static def showsType(init: AST.Expression?, symbol: LspSymbol): Boolean {
+    if isLiteral(init) || init is AST.ClassLiteral { return true }
+    val written = if init is AST.NewObject { typeText((init as AST.NewObject).typeRef()) }
+      else if init is AST.Cast { typeText((init as AST.Cast).to()) } else { null }
+    return written != null && symbol.about() == symbol.spelled() + ": " + written
   }
 
   def variableType(v: AST.LocalVariableDeclaration): String? {
@@ -739,8 +775,33 @@ final class LspUnitNames(val shared: LspSharedNames, val unit: AST.CompilationUn
     else { index.use(words, word, member(bound(node), name)) }
   }
 
+  static def hasLiteral(args: List[AST.Expression]): Boolean {
+    foreach a in args { if isLiteral(a) { return true } }
+    return false
+  }
+
+  /** Records the parameters that literals are passed for: `connect("a", true)` does not say what `true` is. */
+  def literalArguments(args: List[AST.Expression], parameters: TypedAST.MethodArgument[], vararg: Boolean): void {
+    for var i: Int = 0; i < args.size && i < parameters.length; i++ {
+      if args[i] is AST.NamedArgument { return }
+      val name: String? = parameters[i].name()
+      // A class file without parameter names gives arg0; `x` or `s` explains nothing.
+      if !isLiteral(args[i]) || name == null || name!!.length() < 2 || name!!.matches("arg\\d+") { continue }
+      if vararg && i == parameters.length - 1 { continue }
+      if parameters.length < 2 && !(args[i] is AST.BooleanLiteral) && !(args[i] is AST.NullLiteral) { continue }
+      val at = words.offsetOf(args[i].location())
+      if at >= 0 { index.literal(new LspLiteralArgument(words.source(), at, name as String)) }
+    }
+  }
+
   def callArguments(args: List[AST.Expression], node: AST.Node, name: String, scope: LspNames): void {
     var method: TypedAST.Method? = null
+    if hasLiteral(args) {
+      method = methodNamed(bound(node), name)
+      // An extension method is called as a static one that takes the receiver first.
+      val extended = method != null && Modifier::isStatic(method!!.modifier()) && (node is AST.MethodCall || node is AST.SafeMethodCall)
+      if method != null && !extended { literalArguments(args, method!!.argumentsWithDefaults(), method!!.isVararg()) }
+    }
     foreach a in args {
       if a is AST.NamedArgument {
         if method == null { method = methodNamed(bound(node), name) }
@@ -757,6 +818,12 @@ final class LspUnitNames(val shared: LspSharedNames, val unit: AST.CompilationUn
   def construct(n: AST.NewObject, scope: LspNames): void {
     typeNode(n.typeRef(), scope)
     val term = unwrap(bound(n), { each -> each is TypedAST.NewObject }, 0)
+    if term != null && hasLiteral(n.argsList()) {
+      val ctor = (term as TypedAST.NewObject).constructor()
+      if ctor is TypedAST.ConstructorDefinition {
+        literalArguments(n.argsList(), (ctor as TypedAST.ConstructorDefinition).argumentsWithDefaults(), ctor.isVararg())
+      }
+    }
     foreach a in n.argsList() {
       if a is AST.NamedArgument {
         val named = a as AST.NamedArgument

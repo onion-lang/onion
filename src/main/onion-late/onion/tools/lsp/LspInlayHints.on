@@ -1,0 +1,63 @@
+module onion.tools.lsp
+
+import {
+  java.util.ArrayList
+  java.util.List
+  org.eclipse.lsp4j.InlayHint
+  org.eclipse.lsp4j.InlayHintKind
+  org.eclipse.lsp4j.Position
+  org.eclipse.lsp4j.Range as LspRange
+  org.eclipse.lsp4j.jsonrpc.messages.Either as LspEither
+}
+
+/** What the editor writes between the words of a file: an inferred type, a parameter's name. */
+final class LspInlayHints {
+  static def hint(at: Position, label: String, kind: InlayHintKind): InlayHint {
+    val out = new InlayHint(at, LspEither::forLeft(label))
+    out.setKind(kind)
+    return out
+  }
+
+  /** Whether a type can be written right after the word: not when one is there, nor after a function's name. */
+  static def untyped(text: String, end: Int): Boolean {
+    var i = end
+    if i < text.length() && text.charAt(i) == '`' { i = i + 1 }
+    while i < text.length() && (text.charAt(i) == ' ' || text.charAt(i) == '\t') { i = i + 1 }
+    return i >= text.length() || (text.charAt(i) != ':' && text.charAt(i) != '(')
+  }
+
+  static def within(line: Int, range: LspRange?): Boolean =
+    range == null || (line >= range!!.getStart().getLine() && line <= range!!.getEnd().getLine())
+
+  /** A field is declared after `val` or `var`; an enum's constant is not, and its type is no news. */
+  static def isVariable(words: LspWords, word: Int, symbol: LspSymbol): Boolean =
+    symbol.sort() === org.eclipse.lsp4j.SymbolKind::Variable || (word > 0 && ["val", "var"].contains(words.all()[word - 1].text()))
+
+public:
+  static def of(index: LspIndex, source: String, range: LspRange?): List[InlayHint] {
+    val out = new ArrayList[InlayHint]()
+    val words = index.words(source)
+    if words == null { return out }
+    val text = words!!.text()
+    for var i: Int = 0; i < words!!.count(); i++ {
+      val word = words!!.all()[i]
+      val symbol = if within(word.line(), range) { index.symbolOf(source, i) } else { null }
+      val tp = if symbol == null { null } else { symbol!!.inferred() }
+      if tp == null || !symbol!!.declarations().contains(new LspPlace(words as LspWords, i)) { continue }
+      var end = word.offset() + word.text().length()
+      if !untyped(text, end) || !isVariable(words as LspWords, i, symbol as LspSymbol) { continue }
+      if end < text.length() && text.charAt(end) == '`' { end = end + 1 }
+      out.add(hint(new Position(word.line(), word.character() + end - word.offset()), ": " + tp, InlayHintKind::Type))
+    }
+    val edits = new LspSourceEdits(source, text)
+    foreach literal in index.literalArguments() {
+      if literal.source() != source || literal.at() >= text.length() { continue }
+      val at = edits.position(literal.at())
+      if !within(at.getLine(), range) { continue }
+      val shown = hint(at, literal.name() + ":", InlayHintKind::Parameter)
+      shown.setPaddingRight(true)
+      out.add(shown)
+    }
+    return out
+  }
+}

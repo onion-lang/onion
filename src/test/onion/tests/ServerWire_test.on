@@ -56,6 +56,13 @@ public:
       }
     }
 
+    test("answers 413 at once, without 100 Continue, to a declared length over the limit") {
+      serve { port ->
+        // No body follows: a client that waits for 100 Continue sends none until it gets one.
+        assertEquals(statuses(answers(port, "POST /echo HTTP/1.1\r\nHost: x\r\nExpect: 100-continue\r\nContent-Length: 10737418240\r\n\r\n")), ["413"])
+      }
+    }
+
     test("an answer over the limit does not confuse the next request") {
       serve { port ->
         assertEquals(statuses(answers(port, "POST /echo HTTP/1.1\r\nHost: x\r\nContent-Length: 2000\r\n\r\n" + "a".repeat(2000) + LAST)), ["413", "200"])

@@ -300,8 +300,8 @@ public:
   }
 
   /** What `onion build` compiles against: not `target/classes`, whose sources are compiled along. */
-  def dependencies(root: Path): List[String]? {
-    val found = LspProjectClasspath::lookup(root) { settled -> onProjectSettled(settled) }
+  def dependencies(path: Path): List[String]? {
+    val found = LspProjectClasspath::lookup(path) { settled -> onProjectSettled(settled) }
     if !(found is ClasspathReady) { return null }
     val entries = (found as ClasspathReady).entries()
     return new ArrayList[String](entries.subList(1, entries.size()))
@@ -349,7 +349,7 @@ public:
           new ArrayList[onion.compiler.AST.CompilationUnit]())
       } else {
         val path = LspProjectValidator::canonical(extractPath(uri) as Path)
-        val jars = dependencies(root as Path)
+        val jars = dependencies(path)
         members = LspMemberCompletion::members(CompilerConfig::forEditor(if jars == null { new ArrayList[String]() } else { jars as List[String] }),
           path.toString(), content, at, projects.around(root as Path, path, openDocuments()))
       }
@@ -367,7 +367,7 @@ public:
     try {
       val root = projectOf(uri)
       val name = LspProjectValidator::canonical(path as Path)
-      val jars = if root == null { scriptEntries(uri) } else { dependencies(root as Path) ?: new ArrayList[String]() }
+      val jars = if root == null { scriptEntries(uri) } else { dependencies(name) ?: new ArrayList[String]() }
       val others = if root == null { new ArrayList[onion.compiler.AST.CompilationUnit]() } else { projects.around(root as Path, name, openDocuments()) }
       val config = CompilerConfig::forEditor(jars)
       return if line == null { LspSyntaxes::imported(config, name.toString(), before, others) }
@@ -411,7 +411,7 @@ public:
     val name = if path == null { extractFileName(uri) } else { LspProjectValidator::canonical(path as Path).toString() }
     val unit = LspNavigator::parsed(name, content)
     if root == null { return new LspQuickFixes(uri, content, unit, new ArrayList[onion.compiler.AST.CompilationUnit](), scriptEntries(uri)).fixes(diagnostics) }
-    val jars = dependencies(root as Path) ?: new ArrayList[String]()
+    val jars = dependencies(Path::of(name)) ?: new ArrayList[String]()
     return new LspQuickFixes(uri, content, unit, projects.around(root as Path, Path::of(name), openDocuments()), jars).fixes(diagnostics)
   }
 

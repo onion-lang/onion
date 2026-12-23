@@ -94,8 +94,7 @@ public:
       dependencies.addAll(project.manifest().dependencies())
       repositories.addAll(project.manifest().repositories())
     }
-    return new ProjectManifest(manifest.name(), manifest.version(), manifest.path(), manifest.bytes(),
-      new ArrayList[Dependency](dependencies), new ArrayList[String](repositories), manifest.projects(), manifest.publish())
+    return manifest.copy(dependencies = new ArrayList[Dependency](dependencies), repositories = new ArrayList[String](repositories))
   }
 
   /** Builds each of `projects`. */

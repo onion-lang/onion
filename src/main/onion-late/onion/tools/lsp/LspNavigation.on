@@ -117,7 +117,7 @@ final class LspNavigator(val host: LspProjectHost, val projects: LspProjectValid
         uris.put(f.name(), f.uri())
       }
     }
-    val jars = host.dependencies(root)
+    val jars = host.dependencies(root.resolve("tests"))
     return snapshot(key, units, if jars == null { new ArrayList[String]() } else { jars as List[String] }, texts, uris)
   }
 

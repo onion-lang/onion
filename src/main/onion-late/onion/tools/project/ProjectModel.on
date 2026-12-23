@@ -103,7 +103,8 @@ public:
 record LocatedProject(paths: ProjectPaths, manifest: ProjectManifest)
 
 record ProjectManifest(name: String, version: String, path: Path, bytes: Byte[], dependencies: List[Dependency],
-                       repositories: List[String], projects: List[ProjectDependency], publish: PublishInfo?) {
+                       repositories: List[String], projects: List[ProjectDependency], publish: PublishInfo?,
+                       testDependencies: List[Dependency]) {
 public:
   static def load(path: Path): ProjectManifest = new OnionManifest().load(path)
 }
@@ -130,9 +131,11 @@ public:
  * because the resolver does not pair coordinates with downloaded files. */
 final class DependencyLock {
 public:
-  static def inputOf(manifest: ProjectManifest): List[String] {
+  static def inputOf(manifest: ProjectManifest): List[String] = sorted(manifest.dependencies())
+
+  static def sorted(dependencies: List[Dependency]): List[String] {
     val coordinates = new ArrayList[String]()
-    foreach dep in manifest.dependencies() { coordinates.add(dep.render()) }
+    foreach dep in dependencies { coordinates.add(dep.render()) }
     Collections::sort(coordinates)
     return coordinates
   }
@@ -148,14 +151,20 @@ public:
 
   static def path(paths: ProjectPaths): Path = paths.root().resolve("onion.lock")
 
-  static def write(paths: ProjectPaths, manifest: ProjectManifest, resolved: ResolvedDependencies): void {
+  static def artifactsOf(resolved: ResolvedDependencies): Set[LockedArtifact] {
     val records = new OnionBuildRecords()
     val artifacts = new LinkedHashSet[LockedArtifact]()
     foreach file in resolved.classpath() {
       artifacts.add(new LockedArtifact(file.getFileName().toString(), records.sha256(file)))
     }
-    records.writeLock(path(paths), new Locked(inputOf(manifest), manifest.repositories(), resolved.coordinates(), artifacts),
-      records.readPins(path(paths)))
+    return artifacts
+  }
+
+  /** The tests' part is left out: it was chosen beside the versions that this replaces. */
+  static def write(paths: ProjectPaths, manifest: ProjectManifest, resolved: ResolvedDependencies): void {
+    val records = new OnionBuildRecords()
+    records.writeLock(path(paths), new Locked(inputOf(manifest), manifest.repositories(), resolved.coordinates(), artifactsOf(resolved)),
+      records.readPins(path(paths)), null)
   }
 }
 

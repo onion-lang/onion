@@ -19,6 +19,7 @@ import {
   onion.tools.project.OnionPathDependencies
   onion.tools.project.OnionProjectRunning
   onion.tools.project.OnionBuildRecords
+  onion.tools.project.OnionTestDependencies
   onion.tools.project.ProjectFailure
   onion.tools.project.ProjectLocator
   onion.tools.project.ProjectManifest
@@ -37,7 +38,10 @@ enum ClasspathLookup {
 
 record ManifestStamp(size: Long, modified: Long)
 
-record ClasspathEntry(stamp: ManifestStamp, classpath: List[String])
+/** What a project's own files compile with, and what the files under `tests/` do. */
+record ProjectEntries(program: List[String], tests: List[String])
+
+record ClasspathEntry(stamp: ManifestStamp, entries: ProjectEntries)
 
 /**
  * The classpath the editor validates a document against.
@@ -85,8 +89,13 @@ class LspProjectClasspath {
     System::err.println("[onion-lsp] " + message)
   }
 
+  static def same(entries: List[String]): ProjectEntries = new ProjectEntries(entries, entries)
+
+  static def choose(entries: ProjectEntries, paths: ProjectPaths, file: Path): List[String] =
+    if LspProjectValidator::canonical(file).startsWith(paths.root().resolve("tests")) { entries.tests() } else { entries.program() }
+
   /** null only when `resolveNow` is false and the answer needs the resolver. */
-  static def compute(paths: ProjectPaths, resolveNow: Boolean): List[String]? {
+  static def compute(paths: ProjectPaths, resolveNow: Boolean): ProjectEntries? {
     // The project's own build output comes first, so a symbol from a sibling file resolves.
     val own = new ArrayList[String]()
     own.add(paths.classes().toString())
@@ -95,7 +104,7 @@ class LspProjectClasspath {
       loaded = ProjectManifest::load(paths.manifest())
     } catch failure: ProjectFailure {
       warn("" + paths.manifest() + ": " + failure.getMessage())
-      return own
+      return same(own)
     }
     var manifest = loaded!!
     // Projects depended on: the classes their last build left, and their Maven dependencies.
@@ -110,33 +119,43 @@ class LspProjectClasspath {
     // Reuse only a record verified against the current lock and actual jars.
     val records = new OnionBuildRecords()
     val lock = records.readLock(DependencyLock::path(paths))
-    var recorded: List[Path]? = null
+    var recorded: onion.tools.project.ResolvedDependencies? = null
     if lock != null && lock!!.matches(manifest) {
       val reused = records.reuseClasspath(DependencyClasspathRecord::path(paths), lock!!)
-      if reused != null { recorded = reused!!.classpath() }
+      if reused != null { recorded = reused }
     }
     if recorded == null && !manifest.dependencies().isEmpty() && !resolveNow { return null }
     if recorded == null {
       try {
         val resolved = new OnionProjectRunning().resolve(manifest.dependencies(), manifest.repositories(), null,
           new ArrayList[onion.tools.project.Dependency]())
-        recorded = resolved.classpath()
+        recorded = resolved
       } catch failure: ProjectFailure {
         warn("" + paths.root() + ": " + failure.getMessage() + "; validating without dependencies")
-        return own
+        return same(own)
       }
     }
-    foreach p in recorded as List[Path] { own.add(p.toString()) }
-    return own
+    foreach p in recorded!!.classpath() { own.add(p.toString()) }
+    if manifest.testDependencies().isEmpty() { return same(own) }
+    val tests = new ArrayList[String](own)
+    try {
+      var more = OnionTestDependencies::recorded(paths, manifest)
+      if more == null && !resolveNow { return null }
+      if more == null { more = OnionTestDependencies::resolved(paths, manifest, recorded!!) }
+      foreach p in more!!.classpath() { tests.add(p.toString()) }
+    } catch failure: ProjectFailure {
+      warn("" + paths.root() + ": " + failure.getMessage() + "; validating the tests without their dependencies")
+    }
+    return new ProjectEntries(own, tests)
   }
 
   static def settle(paths: ProjectPaths, stamp: ManifestStamp, onSettled: Consumer[Path]): void {
     try {
-      val computed: List[String]? = compute(paths, true)
-      cache.put(paths.root(), new ClasspathEntry(stamp, if computed == null { [paths.classes().toString()] } else { computed as List[String] }))
+      val computed = compute(paths, true)
+      cache.put(paths.root(), new ClasspathEntry(stamp, if computed == null { same([paths.classes().toString()]) } else { computed!! }))
     } catch e: Exception {
       warn("" + paths.root() + ": " + e.getClass().getSimpleName() + ": " + e.getMessage() + "; validating without dependencies")
-      cache.put(paths.root(), new ClasspathEntry(stamp, [paths.classes().toString()]))
+      cache.put(paths.root(), new ClasspathEntry(stamp, same([paths.classes().toString()])))
     } finally {
       pending.remove(paths.root(), stamp)
     }
@@ -156,10 +175,10 @@ public:
     val stamp = stampOf(paths.manifest())
     if stamp == null { return standalone() }
     val cached: ClasspathEntry? = cache.get(paths.root())
-    if cached != null && cached.stamp() == stamp { return cached.classpath() }
-    val computed = compute(paths as ProjectPaths, true) as List[String]
+    if cached != null && cached.stamp() == stamp { return choose(cached.entries(), paths as ProjectPaths, file as Path) }
+    val computed = compute(paths as ProjectPaths, true)!!
     cache.put(paths.root(), new ClasspathEntry(stamp as ManifestStamp, computed))
-    return computed
+    return choose(computed, paths as ProjectPaths, file as Path)
   }
 
   /**
@@ -175,11 +194,11 @@ public:
     val stamp = stampOf(paths.manifest())
     if stamp == null { return new ClasspathReady(standalone()) }
     val cached: ClasspathEntry? = cache.get(paths.root())
-    if cached != null && cached.stamp() == stamp { return new ClasspathReady(cached.classpath()) }
+    if cached != null && cached.stamp() == stamp { return new ClasspathReady(choose(cached.entries(), paths as ProjectPaths, file as Path)) }
     val computed = compute(paths as ProjectPaths, false)
     if computed != null {
-      cache.put(paths.root(), new ClasspathEntry(stamp as ManifestStamp, computed as List[String]))
-      return new ClasspathReady(computed as List[String])
+      cache.put(paths.root(), new ClasspathEntry(stamp as ManifestStamp, computed!!))
+      return new ClasspathReady(choose(computed!!, paths as ProjectPaths, file as Path))
     }
     val running: ManifestStamp? = pending.get(paths.root())
     if running != stamp {

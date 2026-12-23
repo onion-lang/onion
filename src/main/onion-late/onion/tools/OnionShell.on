@@ -222,12 +222,12 @@ public:
     }
     if command == "add" {
       val add: AddArguments? = OnionCliArguments::add(tail)
-      if add == null { return OnionCliArguments::usageError("add expects group:artifact[:version], --path <dir>, or --git <url> with an optional --tag <tag> or --rev <commit>", err) }
+      if add == null { return OnionCliArguments::usageError("add expects group:artifact[:version] (after --test, for the tests only), --path <dir>, or --git <url> with an optional --tag <tag> or --rev <commit>", err) }
       val url: String? = add!!.git()
       if url != null { return projects.addGit(cwd, url!!, add!!.tag(), add!!.rev(), out, err) }
       val directory: Path? = add!!.path()
       return if directory != null { projects.addPath(cwd, directory!!, out, err) }
-        else { projects.addMaven(cwd, add!!.coordinate()!!, out, err) }
+        else { projects.addMaven(cwd, add!!.coordinate()!!, add!!.tests(), out, err) }
     }
     if command == "outdated" {
       if tail.length == 0 { return projects.outdated(cwd, out, err) }

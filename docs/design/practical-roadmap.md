@@ -198,7 +198,7 @@ keeps what the language offers in one file.
 
 - [x] A function passed by its name: `xs.map(parse)`.
 - [x] A trailing lambda after arguments left to their defaults: `retry(3) { ... }`.
-- [ ] Dependencies that only the tests use.
+- [x] Dependencies that only the tests use: `[test-dependencies]`, `onion add --test`.
 - [ ] `maxBy` and `minBy` of any ordered value, such as an amount or a date.
 
 ## Not planned

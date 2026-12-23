@@ -133,7 +133,7 @@ private:
   }
 
   /** `group:artifact:version` back into a dependency; anything malformed is skipped. */
-  static def pinned(coordinates: java.util.List[String]): java.util.List[Dependency] {
+  internal static def pinned(coordinates: java.util.List[String]): java.util.List[Dependency] {
     val out = new ArrayList[Dependency]()
     foreach coordinate in coordinates {
       val parts = coordinate.split(":")
@@ -309,7 +309,7 @@ private:
     }
   }
 
-  static def createRealDirectory(path: Path, parent: Path, description: String): void {
+  internal static def createRealDirectory(path: Path, parent: Path, description: String): void {
     val normalized = path.toAbsolutePath().normalize()
     val canonicalParent = parent.toAbsolutePath().normalize().toRealPath()
     if normalized.getParent() != canonicalParent {

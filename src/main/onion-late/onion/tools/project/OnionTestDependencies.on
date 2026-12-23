@@ -1,0 +1,144 @@
+module onion.tools.project
+
+import {
+  java.io.PrintStream
+  java.nio.file.Path
+  java.util.ArrayList
+  java.util.HashMap
+  java.util.HashSet
+}
+
+/**
+ * `[test-dependencies]`: Maven libraries that `tests/` compiles and runs with, and the program does
+ * not. `onion build`, `run`, `package` and `publish` never ask for them.
+ *
+ *   - They are resolved beside the program's libraries, whose versions win. So the tests run with
+ *     the same jars as the program, and more.
+ *   - `onion.lock` records them under `[test]`. A change of the program's libraries drops that part,
+ *     and the next `onion test` writes it again.
+ */
+final class OnionTestDependencies {
+  static val RecordName: String = "test-dependency-classpath.json"
+
+  static def recordOf(paths: ProjectPaths): Path = paths.onionState().resolve(RecordName)
+
+  static def moduleOf(dependency: Dependency): String = dependency.group() + ":" + dependency.artifact()
+
+  /** The part of `onion.lock` for the tests, when it answers this manifest. */
+  static def usable(paths: ProjectPaths, whole: ProjectManifest): DependencyLock.Locked? {
+    val records = new OnionBuildRecords()
+    val main = records.readLock(DependencyLock::path(paths))
+    val tests = records.readTestLock(DependencyLock::path(paths))
+    if main == null || tests == null || !main!!.matches(whole) { return null }
+    return if tests!!.dependencies() == DependencyLock::sorted(whole.testDependencies()) { tests } else { null }
+  }
+
+  // What the program does not have already. Both resolutions use one cache, so the same jar has the same path.
+  static def resolve(resolver: DependencyResolver, whole: ProjectManifest, main: ResolvedDependencies, locked: List[String],
+                     progress: PrintStream?, notes: PrintStream?): ResolvedDependencies {
+    val forced = new ArrayList[Dependency](OnionProjectBuilder::pinned(main.coordinates()))
+    val program = new HashMap[String, Dependency]()
+    foreach each in forced { program.put(moduleOf(each), each) }
+    foreach each in OnionProjectBuilder::pinned(locked) { if !program.containsKey(moduleOf(each)) { forced.add(each) } }
+    val roots = new ArrayList[Dependency]()
+    foreach each in whole.testDependencies() {
+      val other: Dependency? = program.get(moduleOf(each))
+      if other != null && other!!.version() != each.version() && notes != null {
+        notes!!.println("note: the tests use " + other!!.render() + ", as the program does, not " + each.version())
+      }
+      roots.add(other ?: each)
+    }
+    val resolved = resolver.resolve(roots, whole.repositories(), progress, forced)
+    val have = new HashSet[Path](main.classpath())
+    val more = new ArrayList[Path]()
+    foreach jar in resolved.classpath() { if !have.contains(jar) { more.add(jar) } }
+    return new ResolvedDependencies(resolved.coordinates(), more)
+  }
+
+  static def libraries(paths: ProjectPaths, manifest: ProjectManifest): ProjectManifest =
+    OnionPathDependencies::withMaven(manifest, OnionPathDependencies::fetched(paths, manifest).collect(paths.root(), manifest))
+
+public:
+  def this {}
+
+  /**
+   * What the tests have beyond `main`, as the last `onion test` recorded it; null when it must be
+   * resolved. `whole` has the dependencies of the projects depended on too.
+   */
+  static def recorded(paths: ProjectPaths, whole: ProjectManifest): ResolvedDependencies? {
+    val locked = usable(paths, whole)
+    return if locked == null { null } else { new OnionBuildRecords().reuseClasspath(recordOf(paths), locked!!) }
+  }
+
+  /** The same, resolved now and written nowhere: for the editor. */
+  static def resolved(paths: ProjectPaths, whole: ProjectManifest, main: ResolvedDependencies): ResolvedDependencies {
+    val locked = usable(paths, whole)
+    return resolve(new OnionProjectRunning(), whole, main, if locked == null { new ArrayList[String]() } else { locked!!.coordinates() }, null, null)
+  }
+
+  /** `main` and the libraries of `[test-dependencies]`. */
+  def add(host: ProjectBuilder, paths: ProjectPaths, manifest: ProjectManifest, main: ProjectLibraries, err: PrintStream): ProjectLibraries {
+    if manifest.testDependencies().isEmpty() { return main }
+    val whole = libraries(paths, manifest)
+    val more = resolveLocked(host.resolver(), paths, whole, main.resolved(), err)
+    val coordinates = new ArrayList[String](main.resolved().coordinates())
+    foreach each in more.coordinates() { if !coordinates.contains(each) { coordinates.add(each) } }
+    val classpath = new ArrayList[Path](main.resolved().classpath())
+    classpath.addAll(more.classpath())
+    val functions = new ArrayList[String](main.functionClasses())
+    functions.addAll(OnionPublish::functionClasses(manifest.copy(dependencies = manifest.testDependencies()), more))
+    return new ProjectLibraries(new ResolvedDependencies(coordinates, classpath), functions)
+  }
+
+  /** `build` as its tests see it. */
+  def forTests(host: ProjectBuilder, build: ProjectBuild, err: PrintStream): ProjectBuild {
+    if build.manifest().testDependencies().isEmpty() { return build }
+    val all = add(host, build.paths(), build.manifest(), new ProjectLibraries(build.dependencies(), build.functionClasses()), err)
+    return new ProjectBuild(build.paths(), build.manifest(), build.layout(), build.state(), build.cached(), all.resolved(), all.functionClasses())
+  }
+
+private:
+  def resolveLocked(resolver: DependencyResolver, paths: ProjectPaths, whole: ProjectManifest, main: ResolvedDependencies,
+                    err: PrintStream): ResolvedDependencies {
+    val records = new OnionBuildRecords()
+    val locked = usable(paths, whole)
+    if locked != null {
+      val reused = records.reuseClasspath(recordOf(paths), locked!!)
+      if reused != null { return reused!! }
+      val again = resolve(resolver, whole, main, locked!!.coordinates(), err, null)
+      records.verifyLock(locked!!, again)
+      remember(paths, locked!!, again)
+      return again
+    }
+    val fresh = resolve(resolver, whole, main, new ArrayList[String](), err, err)
+    try {
+      val file = DependencyLock::path(paths)
+      val none = new ArrayList[String]()
+      var program = records.readLock(file)
+      if program == null || !program!!.matches(whole) {
+        // A build locks its libraries itself, unless it has none or could not write the file.
+        if !whole.dependencies().isEmpty() { return fresh }
+        program = ProjectGlue::locked(none, whole.repositories(), none, new ArrayList[DependencyLock.LockedArtifact]())
+      }
+      val tests = new DependencyLock.Locked(DependencyLock::sorted(whole.testDependencies()), whole.repositories(), fresh.coordinates(),
+        DependencyLock::artifactsOf(fresh))
+      records.writeLock(file, program!!, records.readPins(file), tests)
+      val written = records.readTestLock(file)
+      if written != null { remember(paths, written!!, fresh) }
+    } catch failure: ProjectFailure {
+      err.println("warning: " + failure.error().message())
+    }
+    return fresh
+  }
+
+  // Best effort, as for the program's libraries: without it the next run resolves again.
+  static def remember(paths: ProjectPaths, locked: DependencyLock.Locked, resolved: ResolvedDependencies): void {
+    try {
+      OnionProjectBuilder::createRealDirectory(paths.target(), paths.root(), "project target")
+      OnionProjectBuilder::createRealDirectory(paths.onionState(), paths.target(), "project state directory")
+      new OnionBuildRecords().writeClasspath(recordOf(paths), locked, resolved)
+    } catch error: Throwable {
+      if !ProjectGlue::nonFatal(error) { throw error }
+    }
+  }
+}

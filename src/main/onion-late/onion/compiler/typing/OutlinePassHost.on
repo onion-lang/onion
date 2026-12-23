@@ -279,7 +279,10 @@ public:
     typing.typeAliases_().put(entry.fqcn(), new TypeAliasEntry(entry.fqcn(), params, entry.targetDescriptor(), entry.node(), entry.imports()))
   def checkAliasTarget(node: AST.TypeAliasDeclaration, entry: TypeAliasEntry): void {
     val mapper = new OnionNameResolution(typing, entry.imports(), null)
-    if mapper.map(node.targetType().desc()) == null {
+    val target: TypedAST.Type? = mapper.map(node.targetType().desc())
+    if target != null {
+      LibraryAliases::register(typing, node, entry.fqcn(), typeParameters(entry.typeParameters()), target)
+    } else {
       val args = new Object[2]
       args[0] = node.targetType().desc().toString()
       args[1] = mapper.getCandidateClassNames()

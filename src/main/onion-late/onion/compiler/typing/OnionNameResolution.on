@@ -181,6 +181,21 @@ final class OnionNameResolution conforms TypeNameResolver {
     }
   }
 
+  /** The type a compiled library's `type` alias of this name stands for; null for none. */
+  def libraryAlias(ref: AST.ReferenceType, args: TypedAST.Type[]): TypedAST.Type? {
+    val names = if ref.qualified() { [ref.name()] } else {
+      val all = new java.util.ArrayList[String]()
+      all.add(host.createFQCN(host.moduleName(), ref.name()))
+      foreach m in host.importMatchesExplicitFirst(ref.name()) { all.add(m) }
+      all
+    }
+    foreach name in names {
+      val alias: TypedAST.Method? = host.libraryAlias(name)
+      if alias != null { return LibraryAliases::target(alias, args) }
+    }
+    return null
+  }
+
   def nestedCandidates(name: String): String[] {
     val parts = name.split("[.]")
     for var i: Int = parts.length - 1; i >= 1; i-- {
@@ -217,7 +232,7 @@ public:
         return resolved as TypedAST.Type
       }
       val found: TypedAST.ClassType? = forName(ref.name(), ref.qualified())
-      if found == null { return Absent::noType() }
+      if found == null { return libraryAlias(ref, new TypedAST.Type[0]) as TypedAST.Type }
       return asType(found)
     }
     if descriptor is AST.ParameterizedType {
@@ -233,6 +248,7 @@ public:
           val resolved: TypedAST.Type? = resolveTypeAlias(entry as TypeAliasEntry, args)
           return resolved as TypedAST.Type
         }
+        if forName(ref.name(), ref.qualified()) == null { return libraryAlias(ref, args) as TypedAST.Type }
       }
       val raw: TypedAST.Type? = map(base)
       if raw == null { return Absent::noType() }
@@ -537,6 +553,8 @@ public:
   }
 
   // Type aliases.
+  /** How a class file records an alias (see `LibraryAliases`); null for none. */
+  def libraryAlias(fqcn: String): TypedAST.Method? = LibraryAliases::find(typing.table_(), fqcn)
   def hasAliases(): Boolean = !typing.typeAliases_().isEmpty()
   def alias(fqcn: String): TypeAliasEntry? {
     return typing.typeAliases_().get(fqcn)

@@ -148,6 +148,7 @@ public:
     if (access & Opcodes::ACC_SYNCHRONIZED) != 0 { m = m | Modifier::SYNCHRONIZED }
     if (access & Opcodes::ACC_ABSTRACT) != 0 { m = m | Modifier::ABSTRACT }
     if (access & Opcodes::ACC_FINAL) != 0 { m = m | Modifier::FINAL }
+    if (access & Opcodes::ACC_ENUM) != 0 { m = m | Modifier::ENUM }
     return m
   }
 
@@ -160,6 +161,7 @@ public:
     if (flags & java.lang.reflect.Modifier::SYNCHRONIZED) != 0 { m = m | Modifier::SYNCHRONIZED }
     if (flags & java.lang.reflect.Modifier::ABSTRACT) != 0 { m = m | Modifier::ABSTRACT }
     if (flags & java.lang.reflect.Modifier::FINAL) != 0 { m = m | Modifier::FINAL }
+    if (flags & Opcodes::ACC_ENUM) != 0 { m = m | Modifier::ENUM }
     return m
   }
 }

@@ -599,7 +599,11 @@ syntax(retry)[T] retry!(n:Expr[Int] "times") body:Block[T] : T = { ... }
 
 ```onion
 type Names = List[String]
+type Table[K, V] = Map[K, List[V]]
 ```
+
+エイリアスは、コンパイルした後も使えます。`import { geo.* }` はモジュール `geo` のエイリアスをすべて取り込みます。
+`import { geo.Names }` や `import { geo.Names as N }` は一つだけ取り込みます。
 
 ### 委譲
 

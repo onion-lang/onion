@@ -630,7 +630,11 @@ syntax(retry)[T] retry!(n:Expr[Int] "times") body:Block[T] : T = { ... }
 
 ```onion
 type Names = List[String]
+type Table[K, V] = Map[K, List[V]]
 ```
+
+Aliases still work after compiling. `import { geo.* }` brings in those of module `geo`,
+and `import { geo.Names }` or `import { geo.Names as N }` brings in one.
 
 ### Delegation
 

@@ -1083,3 +1083,55 @@ server.maxBodySize(100L * 1024L * 1024L)
 - **見える変化:** クライアントには 413 が返り、ハンドラは実行されません。
 - **もう 1 つの変更:** `handle` に渡すパスで `:` から始まる区切りは、パラメータになりました。以前は
   その文字列だけに一致していました。
+
+## フィールドの初期化式では、プライマリコンストラクタの普通の引数が優先されます
+
+フィールドの初期化式でプライマリコンストラクタの引数の名前を書くと、その引数を読むようになりました。Scala や Kotlin と同じです。
+以前は、継承した同じ名前のフィールドを読んでいました。
+
+```onion
+class P(val n: Int) { }
+class C(n: Int) extends P(n + 1) {
+public:
+  val m: Int = n        // new C(1) では 1: 引数
+  val f: Int = this.n   // new C(1) では 2: P が宣言するフィールド
+}
+```
+
+- **見える変化:** エラーは出ません。引数とフィールドの値が違うと、結果が変わります。
+- **直し方:** フィールドを読みたいところでは `this.n` と書いてください。
+- **`onion migrate`:** 規則はありません。どちらを意図したかは、書いた人にしか分からないためです。
+
+## `Server.Request.headers()` と `params()` は `Map[String, String]` を返します
+
+以前は型引数のない `Map` を返していました。そのため `Map[String, Object]` にも代入できました。
+
+- **見える変化:** `val h: Map[String, Object] = req.headers()` は E0000 です
+  （「type Map[String, Object] is expected, but type Map[String, String] is used」）。
+- **直し方:** `Map[String, String]` と宣言するか、型を省いてください。
+- **`onion migrate`:** 規則はありません。直すのは書いた型で、コンパイラがその型を示します。
+
+## ライブラリのレコードは `java.lang.Record` を継承しなくなりました
+
+`Result.Ok`、`Option.Some`、`Outcome.Ok` など `onion.jar` のレコードは、Java からは普通のクラスに見えます。
+
+- **Onion のコード:** 変わりません。`case Result.Ok(v)` で分解できます。
+- **Java のコード:** レコードパターン（`if (r instanceof Result.Ok(var v))`）はコンパイルできなくなりました。
+  アクセサで値を読んでください: `((Result.Ok) r).value()`。
+
+## `case` を持つ enum の本体のフィールドと `def this` は E0121 です
+
+以前は、エラーにならずに捨てられていました。つまり、そのフィールドは存在しませんでした。
+
+```onion
+enum Shape {
+  case Circle(r: Double)
+  case Dot
+public:
+  static def unit(): Int = 1   // 以前: val unit: Int = 1
+}
+```
+
+- **見える変化:** E0121 です。`val`、`var`、`def this` の位置を指します。
+- **直し方:** 定数は `static def` にしてください。case ごとのデータは case に書きます: `case Circle(r: Double)`。
+- **`onion migrate`:** 規則はありません。データを共有するか case ごとに持つかは、設計の判断だからです。

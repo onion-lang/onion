@@ -1215,3 +1215,56 @@ server.maxBodySize(100L * 1024L * 1024L)
 - **What you see:** the client gets a 413, and no handler runs.
 - **Also changed:** in a path given to `handle`, a segment that starts with `:` is now a
   parameter. It used to match only itself.
+
+## A plain primary parameter wins in a field initializer
+
+A field initializer that names a primary-constructor parameter now reads the parameter, as in
+Scala and Kotlin. It used to read an inherited field of the same name.
+
+```onion
+class P(val n: Int) { }
+class C(n: Int) extends P(n + 1) {
+public:
+  val m: Int = n        // 1 for new C(1): the parameter
+  val f: Int = this.n   // 2 for new C(1): the field P declares
+}
+```
+
+- **What you see:** no error; the value changes when the parameter and the field differ.
+- **Fix:** write `this.n` where you meant the field.
+- **`onion migrate`:** no rule. Only you know which of the two you meant.
+
+## `Server.Request.headers()` and `params()` are `Map[String, String]`
+
+They returned a raw `Map`, so a `Map[String, Object]` accepted them.
+
+- **What you see:** `val h: Map[String, Object] = req.headers()` is E0000
+  ("type Map[String, Object] is expected, but type Map[String, String] is used").
+- **Fix:** declare `Map[String, String]`, or leave the type out.
+- **`onion migrate`:** no rule. The fix is in the type you wrote, which the compiler names.
+
+## Library records no longer extend `java.lang.Record`
+
+`Result.Ok`, `Option.Some`, `Outcome.Ok` and the other records in `onion.jar` are plain classes
+to Java now.
+
+- **Onion code:** nothing changes. `case Result.Ok(v)` still destructures.
+- **Java code:** a record pattern (`if (r instanceof Result.Ok(var v))`) no longer compiles.
+  Read the value with its accessor: `((Result.Ok) r).value()`.
+
+## A field or `def this` in an enum with `case` cases is E0121
+
+Such a body used to be dropped without an error, so the field never existed.
+
+```onion
+enum Shape {
+  case Circle(r: Double)
+  case Dot
+public:
+  static def unit(): Int = 1   // was: val unit: Int = 1
+}
+```
+
+- **What you see:** E0121, pointing at the `val`, `var` or `def this`.
+- **Fix:** make a constant a `static def`. Put per-case data in the case: `case Circle(r: Double)`.
+- **`onion migrate`:** no rule. Whether data is shared or per case is a design choice.

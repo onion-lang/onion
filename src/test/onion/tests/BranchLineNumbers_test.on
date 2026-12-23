@@ -50,6 +50,17 @@ public:
 }
 """), [2, 3, 5, 6, 2, 8])
     }
+    test("the rows stand in the order of the code, the method's own line first") {
+      // JDI takes the last row for code after it, so a method's line there named every last statement.
+      val directory = compiled([], ["Lines.on": "val a = 1\nval b = [\n  a]\nprintln(b)\n"])
+      val node = new ClassNode()
+      new ClassReader(java.nio.file.Files::readAllBytes(directory.resolve("LinesMain.class"))).accept(node, 0)
+      foreach m in node.methods {
+        var last = 0
+        foreach i in (m as MethodNode).instructions.toArray().toList { if i is LineNumberNode { last = (i as LineNumberNode).line } }
+        if (m as MethodNode).name == "start" { assertEquals(last, 4) }
+      }
+    }
     test("each case of a match has its line") {
       assertEquals(lines("""def f(n: Int): Int {
   var s = 0

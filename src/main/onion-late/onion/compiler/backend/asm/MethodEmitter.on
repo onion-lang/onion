@@ -39,10 +39,12 @@ public:
   }
 }
 
+record LineStart(line: Int, start: Label)
+
 /** Slot numbers here have already been remapped by the generator. Send the debug rows straight to its visitor. */
 final class DebugGeneratorAdapter(access: Int, name: String, desc: String, val tracker: OnionTrackingVisitor)
     extends GeneratorAdapter(Opcodes::ASM9, tracker, access, name, desc) {
-  val lines: ArrayList[Label] = new ArrayList[Label]()
+  val lines: ArrayList[LineStart] = new ArrayList[LineStart]()
 
   internal static def offset(label: Label): Int {
     try { return label.getOffset() }
@@ -76,14 +78,20 @@ public:
   }
 
   override def visitLineNumber(line: Int, start: Label): void {
-    lines.add(start)
-    super.visitLineNumber(line, start)
+    lines.add(new LineStart(line, start))
+  }
+
+  /** The method's own line is known last but stands first, and a debugger reads the rows in order. */
+  override def endMethod(): void {
+    lines.sort((a: LineStart, b: LineStart) -> offset(a.start()) - offset(b.start()))
+    foreach each in lines { super.visitLineNumber(each.line(), each.start()) }
+    super.endMethod()
   }
 
   def hasLineNumberAt(label: Label): Boolean {
     val at = offset(label)
     if at < 0 { return false }
-    foreach start in lines { if offset(start) == at { return true } }
+    foreach each in lines { if offset(each.start()) == at { return true } }
     return false
   }
 }

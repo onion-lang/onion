@@ -1,0 +1,85 @@
+import {
+  java.util.ArrayList
+  onion.tools.lsp.LspSourceEdits
+  onion.tools.lsp.OnionTextDocumentService
+  org.eclipse.lsp4j.*
+  regression.LspSuite
+  regression.RecordingClient
+}
+
+/** Inlay hints, shown here in the text between `«` and `»`. */
+class LspInlayHintSpec extends LspSuite {
+  def hints(text: String, first: Int, last: Int): List[InlayHint] {
+    val service = newServer(new RecordingClient()).getTextDocumentService() as OnionTextDocumentService
+    openDocument(service, "file:///Test.on", text)
+    val range = new org.eclipse.lsp4j.Range(new Position(first, 0), new Position(last, 0))
+    return service.inlayHint(new InlayHintParams(new TextDocumentIdentifier("file:///Test.on"), range)).get()
+  }
+
+  def shown(text: String): String = shown(text, 0, 1000)
+
+  def shown(text: String, first: Int, last: Int): String {
+    val at = new LspSourceEdits("Test.on", text)
+    val out = new StringBuilder(text)
+    val all = new ArrayList[InlayHint](hints(text, first, last))
+    all.sort { a, b -> at.offset(b.getPosition()) - at.offset(a.getPosition()) }
+    foreach h in all { out.insert(at.offset(h.getPosition()), "«" + h.getLabel().getLeft() + "»") }
+    return out.toString()
+  }
+
+public:
+  def this {
+    test("the server says that it offers inlay hints") {
+      val result = newServer(new RecordingClient()).initialize(new InitializeParams()).get()
+      assert(result.getCapabilities().getInlayHintProvider().getLeft())
+    }
+
+    test("a variable without a type shows the inferred one") {
+      assertEquals("val xs«: List[Int]» = [1, 2]\nvar n«: Int» = xs.size\nval m: Int = n\n", shown("val xs = [1, 2]\nvar n = xs.size\nval m: Int = n\n"))
+      assertEquals("def f(s: String): void {\n  val t«: String» = s.trim()\n}\n", shown("def f(s: String): void {\n  val t = s.trim()\n}\n"))
+    }
+
+    test("a type that the line already shows is not repeated") {
+      val source = "val a = 1\nval b = \"x\"\nval c = new StringBuilder()\nval d = new ArrayList[Int]()\nval o: Object = b\nval e = o as String\n"
+      assertEquals(source, shown(source))
+      assertEquals("record Box[T](v: T)\nval b«: Box[String]» = new Box(\"a\")\n", shown("record Box[T](v: T)\nval b = new Box(\"a\")\n"))
+    }
+
+    test("lambda parameters, loop variables and destructured names show theirs") {
+      assertEquals("val xs: List[String] = [\"a\"]\nval ys«: List[Int]» = xs.map { x«: String» -> x.length() }\n",
+        shown("val xs: List[String] = [\"a\"]\nval ys = xs.map { x -> x.length() }\n"))
+      assertEquals("val xs: List[String] = [\"a\"]\nforeach x«: String» in xs { println(x) }\n",
+        shown("val xs: List[String] = [\"a\"]\nforeach x in xs { println(x) }\n"))
+      assertEquals("record P(x: Int, y: String)\nval (a«: Int», b«: String») = new P(1, \"b\")\nprintln(a + b)\n",
+        shown("record P(x: Int, y: String)\nval (a, b) = new P(1, \"b\")\nprintln(a + b)\n"))
+    }
+
+    test("functions, and names with a type, show nothing") {
+      val source = "def f(k: Int): Int = k\nclass A {\n  val n: Int = 1\npublic:\n  def g(): void {\n    def h(j: Int): Int = j\n    println(h(2))\n  }\n}\n"
+      assertEquals(source, shown(source))
+      assertEquals("enum Color { Red, Green }\nenum Planet(mass: Double) { Mars(1.0) }\n", shown("enum Color { Red, Green }\nenum Planet(mass: Double) { Mars(1.0) }\n"))
+    }
+
+    test("a nested class is named with the one around it") {
+      assertEquals("val r«: Proc.Result» = Proc::capture(\"true\")\n", shown("val r = Proc::capture(\"true\")\n"))
+    }
+
+    test("a literal argument shows the parameter's name") {
+      assertEquals("def go(name: String, loud: Boolean, times: Int): void {}\nval t = true\ngo(«name:»\"a\", t, «times:»3)\ngo(«name:»\"a\", loud = true, times = 3)\n",
+        shown("def go(name: String, loud: Boolean, times: Int): void {}\nval t = true\ngo(\"a\", t, 3)\ngo(\"a\", loud = true, times = 3)\n"))
+      assertEquals("class Door(open: Boolean) {}\nval d = new Door(«open:»true)\n", shown("class Door(open: Boolean) {}\nval d = new Door(true)\n"))
+      val plain = "def show(text: String): void {}\ndef max(a: Int, b: Int): Int = a\nshow(\"a\")\nprintln(max(1, 2))\n"
+      assertEquals(plain, shown(plain))
+    }
+
+    test("only the lines asked for are answered") {
+      assertEquals("val a = [1]\nval b«: List[Int]» = [2]\nval c = [3]\n", shown("val a = [1]\nval b = [2]\nval c = [3]\n", 1, 1))
+    }
+
+    test("a file with an error elsewhere keeps its hints") {
+      assertEquals("val a«: List[Int]» = [1]\nval b: Int = \"x\"\n", shown("val a = [1]\nval b: Int = \"x\"\n"))
+    }
+  }
+}
+
+new LspInlayHintSpec().run()

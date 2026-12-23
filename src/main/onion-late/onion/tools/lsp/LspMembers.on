@@ -41,8 +41,11 @@ final class LspTypeText {
     }
     val shown = new ArrayList[String]()
     foreach a in arguments { shown.add(of(a)) }
-    return simple(tp.name()) + "[" + String::join(", ", shown) + "]"
+    return className(tp.name()) + "[" + String::join(", ", shown) + "]"
   }
+
+  /** `Map.Entry` for a nested class: its last name alone may be another class's. */
+  static def className(name: String): String = name.substring(name.lastIndexOf(".") + 1).replace('$', '.')
 
 public:
   static def of(tp: TypedAST.Type?): String {
@@ -66,7 +69,7 @@ public:
       val name = (tp as TypedAST.Type).name()
       if name == "java.lang.Integer" { return "Int" }
       if name == "java.lang.Character" { return "Char" }
-      return simple(name)
+      return className(name)
     }
     return (tp as TypedAST.Type).displayName()
   }

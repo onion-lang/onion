@@ -84,13 +84,20 @@ public:
     return if word.line() == line && offset <= word.offset() + word.text().length() { next - 1 } else { -1 }
   }
 
-  /** The index of the word at a compiler location, or of the first one after it; -1 when there is none. */
-  def near(location: Location?): Int {
+  /** The offset of a compiler location, or -1. */
+  def offsetOf(location: Location?): Int {
     if location == null || location.line() < 1 || location.line() > lines.size { return -1 }
     val line = location.line() - 1
     val end = if line + 1 < lines.size { lines[line + 1] } else { content.length() }
     val text = content.substring(lines[line], end)
-    val index = from(lines[line] + OnionLspAnalysis::characterOf(text, location.column()))
+    return lines[line] + OnionLspAnalysis::characterOf(text, location.column())
+  }
+
+  /** The index of the word at a compiler location, or of the first one after it; -1 when there is none. */
+  def near(location: Location?): Int {
+    val offset = offsetOf(location)
+    if offset < 0 { return -1 }
+    val index = from(offset)
     return if index < found.size { index } else { -1 }
   }
 

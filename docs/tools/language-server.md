@@ -27,6 +27,7 @@ The server communicates over stdin/stdout using LSP.
 | Signature help | Method signatures while typing a call |
 | Rename symbol | Rename what the cursor is on, in every file of the project |
 | Quick fixes | Corrections for an error, such as adding an import |
+| Inlay hints | Inferred types and parameter names, shown in the text |
 | Formatting | Normalises spacing, sharing its implementation with `onion fmt` |
 | Semantic tokens | Colours each identifier by what the document declares it to be |
 
@@ -123,6 +124,23 @@ Put the cursor on an error and open the light bulb (`Ctrl+.` in VS Code).
 - An import goes into the file's `import { … }` in alphabetical order, or starts one.
 - A class has one import fix for each package that has that name. Everyday packages come first.
 - Added cases and methods throw `UnsupportedOperationException` until you write them.
+
+### Inlay hints
+
+The editor shows what the code leaves out. The grey text is not part of the file.
+
+| You write | You see |
+|---|---|
+| `val ys = xs.map { x -> x.length() }` | `val ys: List[Int] = xs.map { x: String -> x.length() }` |
+| `foreach (k, v) in m { … }` | `foreach (k: String, v: Int) in m { … }` |
+| `connect("db", 3, true)` | `connect(host: "db", retries: 3, verbose: true)` |
+
+- A type that the line already shows gets no hint: `val n = 1`, `val b = new StringBuilder()`.
+- Only literal arguments get a parameter name. A name of one letter is left out.
+- So is the name of an only parameter, unless the literal is `true`, `false` or `null`.
+- A number from a map or a Java method shows as `Int`, though it may be null.
+
+To turn them off in VS Code, set `"editor.inlayHints.enabled": "off"`.
 
 ### Semantic tokens
 

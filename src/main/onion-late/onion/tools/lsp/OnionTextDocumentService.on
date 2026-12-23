@@ -536,6 +536,20 @@ public:
       out as List[DocumentHighlight]
     }
 
+  /** The types the compiler inferred and the parameters that literals are passed for, shown in the text. */
+  def inlayHint(params: InlayHintParams): CompletableFuture[List[InlayHint]] =
+    CompletableFuture::supplyAsync {
+      val uri = params.getTextDocument().getUri()
+      val state: DocumentState? = documents.get(uri)
+      val name = nameOf(uri)
+      val snapshot = if state == null { null } else { snapshotOf(uri, state!!.content()) }
+      var hints: List[InlayHint] = new ArrayList[InlayHint]()
+      if snapshot != null && snapshot!!.index() != null && name != null {
+        hints = LspInlayHints::of(snapshot!!.index() as LspIndex, name as String, params.getRange())
+      }
+      hints
+    }
+
   def signatureHelp(params: SignatureHelpParams): CompletableFuture[SignatureHelp] =
     CompletableFuture::supplyAsync {
       val uri = params.getTextDocument().getUri()

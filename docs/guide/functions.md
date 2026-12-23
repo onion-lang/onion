@@ -159,6 +159,8 @@ val name: String? = ages.firstKey()   // K is String
 - A method may add its own: `def pairWith[U](u: U): Map[T, U]`.
 - `extension[T] List[T]` beside `extension List[Int]` makes a call on a `List[Int]`
   ambiguous (E0006), as `extension List` beside it does.
+- A library's extensions arrive with its module: `import { geo.text.* }`. A project's tests see
+  those of its `src/` without an import, unless `src/` declares a module.
 
 These extension methods ship with Onion and need no import. They are written in Onion
 (`src/main/onion/onion/prelude/Prelude.on`):

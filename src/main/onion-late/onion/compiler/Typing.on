@@ -13,8 +13,10 @@ import {
   onion.compiler.effects.EffectTable
   onion.compiler.generics.Erasure
   onion.compiler.toolbox.Paths
+  onion.compiler.typing.CompiledExtensions
   onion.compiler.typing.ExtensionContainers
   onion.compiler.typing.InPlaceSort
+  onion.compiler.typing.LibraryExtensions
   onion.compiler.typing.OnionTypeNodes
   onion.compiler.typing.TypeAliasEntry
   onion.compiler.typing.TypeNameResolver
@@ -32,51 +34,19 @@ import {
 /** The built-in containers share the platform class table. Scan them on the
  *  first extension lookup and let the first erased signature win. */
 final class PlatformExtensions {
-  static def receiver(tp: TypedAST.Type): String? {
-    if tp is TypedAST.NullableType { return receiver((tp as TypedAST.NullableType).innerType()) }
-    if tp is TypedAST.AppliedClassType { return (tp as TypedAST.AppliedClassType).raw().name() }
-    if tp is TypedAST.ClassType { return tp.name() }
-    if tp is TypedAST.ArrayType { return Typing::ArrayExtensionReceiver() }
-    if tp is TypedAST.BasicType && tp !== TypedAST.BasicType::VOID {
-      return PrimitiveClasses::boxed(ClassTable::shared(), tp as TypedAST.BasicType).name()
-    }
-    return null
-  }
-
-  static def scan(): Map[String, List[TypedAST.ExtensionMethodDefinition]] {
-    val registered = new HashSet[String]()
-    val out = new HashMap[String, List[TypedAST.ExtensionMethodDefinition]]()
+  static def scan(): CompiledExtensions {
+    val found = new CompiledExtensions()
     foreach name in ExtensionContainers::builtins() {
       val container: TypedAST.ClassType? = ClassTable::shared().loadOrNull(name)
-      if container == null { continue }
-      foreach method in container.methods() {
-        val args = method.arguments()
-        if !Modifier::isStatic(method.modifier()) || !Modifier::isPublic(method.modifier()) || args.length == 0 { continue }
-        val key = receiver(args[0])
-        if key == null { continue }
-        val signature = new StringBuilder(key).append("#").append(method.name())
-        foreach arg in args { signature.append(Erasure::asmType(arg).getDescriptor()) }
-        if !registered.add(signature.toString()) { continue }
-        val rest = new TypedAST.Type[args.length - 1]
-        System::arraycopy(args, 1, rest, 0, rest.length)
-        val group = out.computeIfAbsent(key, { _ -> new ArrayList[TypedAST.ExtensionMethodDefinition]() })
-        group.add(new TypedAST.ExtensionMethodDefinition(null, method.modifier(), args[0], container,
-          method.name(), rest, method.returnType(), null, method.typeParameters()))
-      }
+      if container != null { found.add(container) }
     }
-    foreach entry in out.entrySet() { entry.setValue(Collections::unmodifiableList(entry.getValue())) }
-    return Collections::unmodifiableMap(out)
+    return found
   }
 
-  static val methods: Map[String, List[TypedAST.ExtensionMethodDefinition]] = scan()
+  static val methods: CompiledExtensions = scan()
 
 public:
-  static def methodsOf(name: String): List[TypedAST.ExtensionMethodDefinition] {
-    val found = methods.get(name)
-    if found != null { return found }
-    return Collections::emptyList()
-  }
-
+  static def methodsOf(name: String): List[TypedAST.ExtensionMethodDefinition] = methods.methodsOf(name)
 }
 
 final class PrimitiveClasses {
@@ -103,6 +73,7 @@ class Typing {
   val global: TypingGlobalState
   val state: TypingSession
   val diagnostics: TypingDiagnostics
+  val libraries: LibraryExtensions = new LibraryExtensions(this)
   val typeNodes: OnionTypeNodes
   var effects: EffectTable.Table? = null
   var count: Int = 1
@@ -246,6 +217,7 @@ public:
   def emptyTypeParams(): TypeParamScope = initial
   def traitInstances(): Map[InstanceKey, String] = instances
   def loweredInstanceNames(): Set[String] = lowered
+  def outputDirectory(): String = config.outputDirectory()
   def contractMode(): ContractMode = config.contracts()
   def contractsEnabled(): Boolean = contractMode() != ContractMode::Off
   def contractClauseSources(): IdentityHashMap[TypedAST.Term, AST.Expression] = sources
@@ -470,7 +442,9 @@ public:
   def registerExtensionMethod(receiver: String, method: TypedAST.ExtensionMethodDefinition): void =
     global.extensions().registerMethod(receiver, method)
   def lookupExtensionMethods(receiver: String): List[TypedAST.ExtensionMethodDefinition] =
-    global.extensions().methodsOf(receiver)
+    libraries.withLibraries(receiver, global.extensions().methodsOf(receiver))
+  /** Which libraries' extensions the active file sees; part of the key of a cached lookup. */
+  def extensionScope(): String = libraries.scope()
 
   def typesOf(arguments: List[AST.Argument]): TypedAST.Type[] = typeNodes.typesOf(arguments)
   def checkInferredTypeArgumentBounds(node: AST.TypeNode, applied: TypedAST.AppliedClassType): void =

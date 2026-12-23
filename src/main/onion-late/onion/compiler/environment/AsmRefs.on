@@ -349,7 +349,7 @@ public:
       this.className = node.name.replace('/', '.')
     }
 
-    def isOnionOrigin(): Boolean = fromOnion
+    override def isOnionOrigin(): Boolean = fromOnion
 
     synchronized def namesOf(m: MethodNode): String[]? {
       if names == null { names = MemberTypes::reader.parameterNames(bytes) }

@@ -130,6 +130,7 @@ val name: String? = ages.firstKey()   // K は String
 - 上限はクラスと同じ書き方です：`extension[T extends Comparable[T]] List[T]`
 - メソッドは自分の型パラメータを足せます：`def pairWith[U](u: U): Map[T, U]`
 - `extension[T] List[T]` と `extension List[Int]` を並べると、`List[Int]` への呼び出しは曖昧になります（E0006）。`extension List` と並べた場合と同じです。
+- ライブラリの拡張は、そのモジュールと一緒に取り込みます：`import { geo.text.* }`。プロジェクトのテストは、`src/` の拡張をimportなしで使えます。`src/` がモジュールを宣言しているときは、importが必要です。
 
 Onionには、importなしで使える次の拡張メソッドが付いています。Onion自身で書かれています（`src/main/onion/onion/prelude/Prelude.on`）：
 

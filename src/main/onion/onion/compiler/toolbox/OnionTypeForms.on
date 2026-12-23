@@ -55,11 +55,7 @@ private:
     }
     val className = nameOf(owner)
     val simple = className.substring(className.lastIndexOf(".") + 1)
-    val prefix = "Extension" + "$"
-    if simple.startsWith(prefix) && simple.length() > prefix.length() {
-      return simple.substring(prefix.length()).replace("_", ".")
-    }
-    return null
+    return ExtensionNames::receiverPart(simple)?.replace("_", ".")
   }
 
   /** `onion.Function0` .. `onion.Function10` applied to `arity + 1` type arguments. */

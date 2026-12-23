@@ -118,8 +118,8 @@ public:
     !w.hasLowerBound()
   def isSinglePinnable(element: AST.BlockElement): Boolean =
     element is AST.StaticMethodCall || element is AST.UnqualifiedMethodCall || element is AST.ListLiteral || element is AST.MapLiteral
-  def setLocalStatement(binding: ClosureLocalBinding, value: TypedAST.Term): TypedAST.ActionStatement =
-    new TypedAST.ExpressionActionStatement(new TypedAST.SetLocal(binding, value))
+  def setLocalStatement(location: Location, binding: ClosureLocalBinding, value: TypedAST.Term): TypedAST.ActionStatement =
+    new TypedAST.ExpressionActionStatement(location, new TypedAST.SetLocal(binding, value))
   def statementTerm(statement: TypedAST.ActionStatement, termType: TypedAST.Type, location: Location): TypedAST.Term =
     new TypedAST.StatementTerm(location, statement, termType)
 }

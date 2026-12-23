@@ -135,7 +135,7 @@ final class OnionBlockElements {
     }
 
     if condition == null { return new TypedAST.NOP(node.location()) }
-    return new TypedAST.IfStatement(condition as TypedAST.Term, thenBlock, statementSlot(elseBlock))
+    return new TypedAST.IfStatement(node.location(), condition as TypedAST.Term, thenBlock, statementSlot(elseBlock))
   }
 
   def ensureBooleanCondition(node: AST.Node, term: TypedAST.Term?): TypedAST.Term? {

@@ -43,10 +43,10 @@ final class OnionControlExpressions {
     }
   }
 
-  def sequenceTerms(location: Location, terms: ArrayList[TypedAST.Term]): TypedAST.Term {
+  def sequenceTerms(location: Location, terms: ArrayList[TypedAST.Term], resultAt: Location): TypedAST.Term {
     if terms.size() == 0 { return host.statementTerm(new TypedAST.NOP(location), TypedAST.BasicType::VOID, location) }
     if terms.size() == 1 { return terms.get(0) }
-    return new TypedAST.Begin(location, terms.toArray(new TypedAST.Term[0]))
+    return new TypedAST.Begin(location, terms.toArray(new TypedAST.Term[0])).resultAt(resultAt)
   }
 
   def blockInScope(node: AST.BlockExpression, context: LocalContext, expected: TypedAST.Type?): TypedAST.Term {
@@ -67,7 +67,7 @@ final class OnionControlExpressions {
         if term == null { failed = true } else { terms.add(term as TypedAST.Term) }
       }
     }
-    return if failed { Absent::noTerm() } else { sequenceTerms(node.location(), terms) }
+    return if failed { Absent::noTerm() } else { sequenceTerms(node.location(), terms, elements.get(count - 1).location()) }
   }
 
   static def typeSlot(x: TypedAST.Type?): TypedAST.Type = x as TypedAST.Type
@@ -125,7 +125,7 @@ final class OnionControlExpressions {
 
     if missing(node.elseBlock()) {
       val thenStmt = termToStatement(node.thenBlock(), thenTerm0 as TypedAST.Term)
-      return host.statementTerm(new TypedAST.IfStatement(cond, thenStmt, Absent::noStatement()), TypedAST.BasicType::VOID, node.location())
+      return host.statementTerm(new TypedAST.IfStatement(node.location(), cond, thenStmt, Absent::noStatement()), TypedAST.BasicType::VOID, node.location())
     }
 
     host.addBranchNarrowings(context, narrowing, false, node.condition())
@@ -172,13 +172,13 @@ final class OnionControlExpressions {
     if resultType.isBottomType() || resultType == TypedAST.BasicType::VOID {
       val thenStmt = termToStatement(node.thenBlock(), thenTerm)
       val elseStmt = termToStatement(node.elseBlock(), elseTerm)
-      return host.statementTerm(new TypedAST.IfStatement(cond, thenStmt, elseStmt), resultType, node.location())
+      return host.statementTerm(new TypedAST.IfStatement(node.location(), cond, thenStmt, elseStmt), resultType, node.location())
     }
     val resultVar = new onion.compiler.ClosureLocalBinding(0, context.add(context.newName(), resultType, true), resultType, true, false)
     val thenStmt = assignBranch(node.thenBlock(), thenTerm, resultVar, resultType)
     val elseStmt = assignBranch(node.elseBlock(), elseTerm, resultVar, resultType)
     val sequence = new TypedAST.Term[2]
-    sequence[0] = host.statementTerm(new TypedAST.IfStatement(cond, thenStmt, elseStmt), TypedAST.BasicType::VOID, node.location())
+    sequence[0] = host.statementTerm(new TypedAST.IfStatement(node.location(), cond, thenStmt, elseStmt), TypedAST.BasicType::VOID, node.location())
     sequence[1] = new TypedAST.ResultRefLocal(resultVar)
     return new TypedAST.Begin(node.location(), sequence)
   }
@@ -206,10 +206,19 @@ public:
     return result
   }
 
+  /** Where a branch's code starts: its first statement, not its brace, so a debugger stops on the statement's line. */
+  static def startOf(node: AST.Node): Location {
+    if node is AST.BlockExpression {
+      val elements = (node as AST.BlockExpression).elementsList()
+      if !elements.isEmpty() { return elements.get(0).location() }
+    }
+    return node.location()
+  }
+
   def termToStatement(node: AST.Node, term: TypedAST.Term): TypedAST.ActionStatement {
     if term is TypedAST.StatementTerm { return (term as TypedAST.StatementTerm).statement() }
     host.checkDiscardedBuilderResult(node, term)
-    return new TypedAST.ExpressionActionStatement(node.location(), term)
+    return new TypedAST.ExpressionActionStatement(startOf(node), term)
   }
 
   /**
@@ -249,7 +258,7 @@ public:
     if term.`type`().isBottomType() { return termToStatement(node, term) }
     val assigned: TypedAST.Term? = host.processAssignable(node, resultType, term)
     if assigned == null { return new TypedAST.NOP(node.location()) }
-    return host.setLocalStatement(resultVar, assigned as TypedAST.Term)
+    return host.setLocalStatement(startOf(node), resultVar, assigned as TypedAST.Term)
   }
 
   def foldLub(node: AST.Node, types: TypedAST.Type[]): TypedAST.Type {

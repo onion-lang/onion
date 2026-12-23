@@ -486,7 +486,7 @@ private:
       if !sunk.returns() { statements.add(new TypedAST.Return(null, result)) }
     } else {
       for var i: Int = 0; i < n - 1; i++ { statements.add(asStatement(terms[i])) }
-      statements.add(new TypedAST.Return(null, terms[n - 1]))
+      statements.add(new TypedAST.Return(begin.resultLocation(), terms[n - 1]))
     }
     return new TypedAST.StatementBlock(begin.location(), statements)
   }

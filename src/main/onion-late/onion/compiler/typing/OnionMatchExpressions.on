@@ -759,7 +759,7 @@ final class OnionMatchExpressions {
       val guarded = new TypedAST.ActionStatement[2]
       guarded[0] = markTaken
       guarded[1] = baseStatement
-      innerBody = new TypedAST.IfStatement(data.guardTerm() as TypedAST.Term, sel.guardedBody(loc, guarded), new TypedAST.NOP(loc))
+      innerBody = new TypedAST.IfStatement(loc, data.guardTerm() as TypedAST.Term, sel.guardedBody(loc, guarded), new TypedAST.NOP(loc))
     }
 
     var body: TypedAST.ActionStatement = innerBody
@@ -804,15 +804,15 @@ final class OnionMatchExpressions {
       // taken = false; if (pattern) { bindings; if (guard) { taken = true; body } }; if (!taken) { rest }
       val t = taken as ClosureLocalBinding
       val init: TypedAST.ActionStatement = new TypedAST.ExpressionActionStatement(new TypedAST.SetLocal(t, new TypedAST.BoolValue(loc, false)))
-      val matched: TypedAST.ActionStatement = new TypedAST.IfStatement(b.conditions()[caseIndex], body, new TypedAST.NOP(loc))
+      val matched: TypedAST.ActionStatement = new TypedAST.IfStatement(loc, b.conditions()[caseIndex], body, new TypedAST.NOP(loc))
       val notTaken = sel.negate(ref(t))
       val statements = new TypedAST.ActionStatement[3]
       statements[0] = init
       statements[1] = matched
-      statements[2] = new TypedAST.IfStatement(notTaken, statementSlot(rest), new TypedAST.NOP(loc))
+      statements[2] = new TypedAST.IfStatement(loc, notTaken, statementSlot(rest), new TypedAST.NOP(loc))
       return sel.guardedCaseBlock(loc, statements)
     }
-    return new TypedAST.IfStatement(b.conditions()[caseIndex], body, statementSlot(rest))
+    return new TypedAST.IfStatement(loc, b.conditions()[caseIndex], body, statementSlot(rest))
   }
 
 public:

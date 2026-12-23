@@ -38,6 +38,10 @@
         { "AIエージェント": "ja/guide/ai-agents.md" },
         { "スクリプティング": "ja/guide/scripting.md" }
       ] },
+      { "実務で使う": [
+        { "テスト": "ja/guide/testing.md" },
+        { "デバッグ": "ja/guide/debugging.md" }
+      ] },
       { "サンプル集": [
         { "概要": "ja/examples/index.md" },
         { "基本例": "ja/examples/basic.md" },
@@ -54,6 +58,7 @@
         { "スクリプトランナー（onion）": "ja/tools/script-runner.md" },
         { "プロジェクトCLI": "ja/tools/project-cli.md" },
         { "REPL": "ja/tools/repl.md" },
+        { "継続的インテグレーション": "ja/tools/github-actions.md" },
         { "言語サーバー": "ja/tools/language-server.md" }
       ] },
       { "バッテリー": [
@@ -108,6 +113,10 @@
       { "Scripting": "guide/scripting.md" },
       { "Java Interoperability": "guide/java-interop.md" }
     ] },
+    { "Working in Onion": [
+      { "Testing": "guide/testing.md" },
+      { "Debugging": "guide/debugging.md" }
+    ] },
     { "Examples": [
       { "Overview": "examples/overview.md" },
       { "Basic Programs": "examples/basic.md" },
@@ -124,6 +133,7 @@
       { "Script Runner (onion)": "tools/script-runner.md" },
       { "Project CLI": "tools/project-cli.md" },
       { "REPL": "tools/repl.md" },
+      { "Continuous Integration": "tools/github-actions.md" },
       { "Language Server": "tools/language-server.md" }
     ] },
     { "Batteries": [

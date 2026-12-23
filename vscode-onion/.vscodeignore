@@ -1,11 +1,6 @@
-.vscode/**
-.vscode-test/**
-src/**
-.gitignore
-.yarnrc
-vsc-extension-quickstart.md
-**/tsconfig.json
-**/.eslintrc.json
-**/*.map
-**/*.ts
-node_modules/**
+**
+!out/extension.js
+!syntaxes/**
+!language-configuration.json
+!package.json
+!README.md

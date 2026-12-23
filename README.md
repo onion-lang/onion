@@ -465,3 +465,8 @@ Use `onion repl` or `onion-repl` to start the interactive REPL. The promoted REP
 * Generics are erasure-based: no reified type info, and type arguments are invariant (no variance or wildcards).
 * Tail-call optimization covers direct and mutual self-recursion (not general continuation-passing style).
 * Diagnostics are still improving; some errors may be reported later in the pipeline than ideal.
+
+## Contributing
+
+[CONTRIBUTING.md](CONTRIBUTING.md) says how to report a bug, build Onion and open a pull request.
+Report a security problem privately, as [SECURITY.md](SECURITY.md) describes.

@@ -112,6 +112,11 @@ val display: String = name ?: "unknown"  // デフォルト値のためのエル
 - [効果](reference/effects.md) - 効果の語彙・効果表・`--effects`
 - [末尾呼び出し最適化](compiler/tail-call-optimization.md) - TCOの検出と今後の変換
 
+## 実務で使う
+
+- [テスト](guide/testing.md) - テスト、差し替え、サーバー、ビルド時に検査する規則
+- [デバッグ](guide/debugging.md) - エラーの報告、ブレークポイント、止まったままのプログラム
+
 ## サンプル集
 
 - [サンプル集の概要](examples/index.md) - プログラム例の一覧
@@ -129,6 +134,7 @@ val display: String = name ?: "unknown"  // デフォルト値のためのエル
 - [スクリプトランナー（onion）](tools/script-runner.md) - Onionスクリプトを直接実行（コンパイルして実行）
 - [プロジェクトCLI（onion new/build/run/test/clean）](tools/project-cli.md) - 設定より規約に基づく複数ファイルプロジェクト
 - [REPL](tools/repl.md) - 対話型REPL
+- [継続的インテグレーション](tools/github-actions.md) - GitHub Actions に Onion を入れ、push のたびに検査
 
 ## コントリビューション
 
@@ -159,7 +165,7 @@ Onion は2005年に Java で開発が始まりました。現在はコンパイ�
 
 - [GitHubリポジトリ](https://github.com/onion-lang/onion)
 - [イシュートラッカー](https://github.com/onion-lang/onion/issues)
-- [コントリビューションガイド](../contributing/development.md)
+- [コントリビューションガイド](contributing/development.md)
 
 ## ライセンス
 

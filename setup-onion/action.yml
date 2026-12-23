@@ -1,0 +1,50 @@
+name: Set up Onion
+description: Puts onion, onionc and the other Onion commands on the PATH, with a JDK to run them.
+author: onion-lang
+branding:
+  icon: layers
+  color: green
+
+inputs:
+  version:
+    description: The release to install, such as 0.171.0. `latest` takes the newest one.
+    default: latest
+  java-version:
+    description: The JDK to install (Temurin). Set it to '' to use the Java 17 or later that is already there.
+    default: '21'
+  cache:
+    description: Keep the libraries that onion.toml and `//> using dep` name between runs.
+    default: 'true'
+
+outputs:
+  version:
+    description: The version that was installed, without a leading v.
+    value: ${{ steps.install.outputs.version }}
+
+runs:
+  using: composite
+  steps:
+    - name: Set up Java
+      if: inputs.java-version != ''
+      uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+      with:
+        distribution: temurin
+        java-version: ${{ inputs.java-version }}
+
+    - name: Install Onion
+      id: install
+      shell: bash
+      env:
+        ONION_VERSION: ${{ inputs.version }}
+      run: bash "$GITHUB_ACTION_PATH/install.sh"
+
+    - name: Cache libraries
+      if: inputs.cache == 'true'
+      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: |
+          ~/.cache/onion
+          ~/Library/Caches/onion
+          ~/AppData/Local/onion/cache
+        key: onion-${{ runner.os }}-${{ hashFiles('**/onion.toml', '**/onion.lock') }}
+        restore-keys: onion-${{ runner.os }}-

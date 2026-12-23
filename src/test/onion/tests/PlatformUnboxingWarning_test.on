@@ -6,13 +6,12 @@ import {
 class PlatformUnboxingWarningSpec extends WarningSuite {
 public:
   def this {
-    test("warns when Json::getInt (boxed Integer) is assigned to a non-null Int") {
+    test("warns when a Java method's boxed Integer is assigned to a non-null Int") {
       val result = compileWarnings("""
 class Test {
 public:
   static def main(args: String[]): Int {
-    val obj = Json::parse("{}")
-    val n: Int = Json::getInt(obj, "missing")
+    val n: Int = JInteger::getInteger("no.such.property")
     return n
   }
 }
@@ -356,8 +355,7 @@ println(s(new java.util.HashMap[String, Integer](), 2) + t(new java.util.HashMap
 
     test("names the source file even when it is the very first warning of the compilation (#2238)") {
       val result = compileWarnings("""
-val obj = Json::parse("{}")
-val n: Int = Json::getInt(obj, "missing")
+val n: Int = JInteger::getInteger("no.such.property")
 """)
       assert(!result.hasErrors(), result.diagnostics().toString())
       val w15 = warnings(result, "W0015")
@@ -407,7 +405,7 @@ val m: Map[String, Int] = ["a": 1]
 val xs: List[String] = ["a", "zz"]
 val t: Int = xs.fold(0) { acc, k -> m.get(k) }
 val r: Int = xs.reduce(0) { acc, k -> m.get(k) }
-val j: Int = xs.foldl(0, (acc, k) -> Json::getInt(Json::parse("{}"), "zz"))
+val j: Int = xs.foldl(0, (acc, k) -> JInteger::getInteger("no.such.property"))
 println(t + r + j)
 """)
       assert(!result.hasErrors(), result.diagnostics().toString())
@@ -432,8 +430,7 @@ println(v + w)
 class Test {
 public:
   static def main(args: String[]): Int {
-    val obj = Json::parse("{}")
-    val n: Int = Json::getInt(obj, "missing")
+    val n: Int = JInteger::getInteger("no.such.property")
     return n
   }
 }

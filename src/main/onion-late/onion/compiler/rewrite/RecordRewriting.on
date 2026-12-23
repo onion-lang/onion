@@ -591,13 +591,13 @@ protected:
    *     return __m
    *   }
    *   static def fromMap(__m: Object): User? {
-   *     try { return (new User(Json::getString(__m, "name"), Json::getInt(__m, "age")) as User?) }
+   *     try { return (new User(Json::getString(__m, "name")!!, Json::getInt(__m, "age")!!) as User?) }
    *     catch __e: Exception { return null }
    *   }
    *
    * `Json::object()` is a neutral LinkedHashMap factory and `Json::getXxx(obj, key)` reads
    * the shared Map intermediate, so both are reused for Yaml. Two-level catch: fromMap
-   * catches the unbox NPE from a missing or wrong-typed numeric key, the fromXxx wrapper
+   * catches the failed `!!` of a missing or wrong-typed key, the fromXxx wrapper
    * catches the parser's checked exception. Both collapse to null.
    *
    * A nullable component (`T?`) gets a dedicated branch in fromMap (#1969): the raw value
@@ -626,12 +626,9 @@ protected:
     val toMapMethod = publicStatic(loc, "toMap", args1(plainArg(loc, "__v", recordType)), mapType, block(loc, toMapElems))
 
     // --- fromMap(m: Object): Name? ---  (the shared Map intermediate to a record)
-    // A missing or wrong-typed key's getter returns null either way, but only a
-    // reference-typed component (String, the one scalar tag that is not a boxed primitive)
-    // lets that null reach the constructor uncaught: every other tag auto-unboxes into a
-    // primitive parameter, so a missing numeric/boolean key already fails via the unboxing
-    // NPE caught below. A String component needs its own explicit null check first.
-    val stringType = simpleType(loc, "String")
+    // The getter returns null for a missing or wrong-typed key. The `!!` around it throws
+    // for a component that cannot be null, and the catch below turns that into null.
+    val nullableObjectType = new AST.TypeNode(loc, new AST.NullableType(new AST.ReferenceType("Object", false)), false)
     val illegalArgType = simpleType(loc, "IllegalArgumentException")
     var nextTmp = 0
     val getterStmts = new ArrayList[AST.BlockElement]()
@@ -651,7 +648,7 @@ protected:
         val rawTmp = "__raw" + nextTmp
         val gotTmp = "__got" + nextTmp
         nextTmp += 1
-        getterStmts.add(finalLocal(loc, rawTmp, objectType, rawCall))
+        getterStmts.add(finalLocal(loc, rawTmp, nullableObjectType, rawCall))
         getterStmts.add(finalLocal(loc, gotTmp, arg.typeRef(), getCall))
         val wrongType = new AST.LogicalAnd(loc,
           new AST.NotEqual(loc, id(loc, rawTmp), new AST.NullLiteral(loc)),
@@ -663,16 +660,7 @@ protected:
         val tag = scalarKindOf(arg.typeRef())
         val getter = if tag == null { "getString" } else { jsonGetterOf(tag) }
         val getCall = staticCall(loc, jsonType, getter, exprs2(id(loc, "__m"), str(loc, arg.name())))
-        if tag == "String" {
-          val tmp = "__f" + nextTmp
-          nextTmp += 1
-          getterStmts.add(finalLocal(loc, tmp, stringType, getCall))
-          getterStmts.add(new AST.IfExpression(loc, new AST.Equal(loc, id(loc, tmp), new AST.NullLiteral(loc)),
-            block1(loc, new AST.ReturnExpression(loc, new AST.NullLiteral(loc))), null))
-          ctorArgs.add(id(loc, tmp))
-        } else {
-          ctorArgs.add(getCall)
-        }
+        ctorArgs.add(new AST.NotNullAssertion(loc, getCall))
       }
     }
     val buildExpr = syntheticCast(loc, new AST.NewObject(loc, recordType, ctorArgs), nullableRecordType)
@@ -730,7 +718,7 @@ protected:
    *
    *   static def fromJsonList(__s: String): List[R] {
    *     val __acc: List[R] = new ArrayList[R]() as List[R]
-   *     val __arr: List[Object] = Json::asArray(Json::parseOrNull(__s))
+   *     val __arr: List[Object]? = Json::asArray(Json::parseOrNull(__s))
    *     if __arr != null {
    *       foreach __elem: Object in __arr {
    *         val __r: R? = R::fromMap(__elem)
@@ -750,7 +738,8 @@ protected:
     val parseType = simpleType(loc, parseTypeName)
     val listType = applied1(loc, new AST.ReferenceType("List", false), recordDescriptor(declaration))
     val arrayListType = applied1(loc, new AST.ReferenceType("ArrayList", false), recordDescriptor(declaration))
-    val objectsType = applied1(loc, new AST.ReferenceType("List", false), new AST.ReferenceType("Object", false))
+    val objectsType = new AST.TypeNode(loc,
+      new AST.NullableType(applied1(loc, new AST.ReferenceType("List", false), new AST.ReferenceType("Object", false)).desc()), false)
 
     val accDecl = finalLocal(loc, "__acc", listType, syntheticCast(loc, new AST.NewObject(loc, arrayListType, NO_EXPRS), listType))
     val asArrayCall = staticCall(loc, jsonType, "asArray", exprs1(staticCall(loc, parseType, "parseOrNull", exprs1(id(loc, "__s")))))

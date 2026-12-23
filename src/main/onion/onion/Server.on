@@ -187,7 +187,7 @@ public:
     def id(): String = exchange.id
 
     /** One header, case-insensitively, or null when absent. */
-    def header(name: String): String = exchange.getRequestHeaders().getFirst(name)
+    def header(name: String): String? = exchange.getRequestHeaders().getFirst(name)
 
     /** Every header, as a name-to-value Map — not an array, per the stdlib's habit. */
     def headers(): Map[String, String] {
@@ -1162,7 +1162,7 @@ public:
       if refusal != null { return refusal }
       val socket = new WebSocket(request, bodyLimit)
       wired(socket)
-      val key = request.header("Sec-WebSocket-Key").trim()
+      val key = request.header("Sec-WebSocket-Key")!!.trim()   // `refusal` has checked it
       return Response::streaming(101, (exchange: HttpWire.Exchange) -> {
         sockets.add(socket)
         try { socket.run() } finally { sockets.remove(socket) }

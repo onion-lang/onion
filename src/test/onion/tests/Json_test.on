@@ -148,12 +148,12 @@ public:
     }
 
     test("parses simple object") {
-      val result = runScript("\nimport { onion.Json; java.util.Map; }\nclass Test {\npublic:\n  static def main(args: String[]): String {\n    val obj = Json::parse(\"{\\\"name\\\": \\\"John\\\", \\\"age\\\": 30}\")\n    val name: String = Json::getString(obj, \"name\")\n    val age: Integer = Json::getInt(obj, \"age\")\n    return name + \":\" + age.toString()\n  }\n}\n", "None")
+      val result = runScript("\nimport { onion.Json; java.util.Map; }\nclass Test {\npublic:\n  static def main(args: String[]): String {\n    val obj = Json::parse(\"{\\\"name\\\": \\\"John\\\", \\\"age\\\": 30}\")\n    val name: String = Json::getString(obj, \"name\")!!\n    val age: Integer = Json::getInt(obj, \"age\")!!\n    return name + \":\" + age.toString()\n  }\n}\n", "None")
       assertSuccess("John:30", result)
     }
 
     test("parses nested object") {
-      val result = runScript("\nimport { onion.Json; }\nclass Test {\npublic:\n  static def main(args: String[]): String {\n    val obj = Json::parse(\"{\\\"person\\\": {\\\"name\\\": \\\"Alice\\\"}}\")\n    val person = Json::get(obj, \"person\")\n    val name: String = Json::getString(person, \"name\")\n    return name\n  }\n}\n", "None")
+      val result = runScript("\nimport { onion.Json; }\nclass Test {\npublic:\n  static def main(args: String[]): String {\n    val obj = Json::parse(\"{\\\"person\\\": {\\\"name\\\": \\\"Alice\\\"}}\")\n    val person = Json::get(obj, \"person\")\n    val name: String = Json::getString(person, \"name\")!!\n    return name\n  }\n}\n", "None")
       assertSuccess("Alice", result)
     }
 
@@ -423,7 +423,7 @@ class Test {
 public:
   static def main(args: String[]): String {
     val obj = Json::parse("42")
-    val m: Map[String, Object] = Json::asObject(obj)
+    val m: Map[String, Object]? = Json::asObject(obj)
     if (m == null) {
       return "null"
     } else {
@@ -442,7 +442,7 @@ class Test {
 public:
   static def main(args: String[]): String {
     val obj = Json::parse("42")
-    val arr: List[Object] = Json::asArray(obj)
+    val arr: List[Object]? = Json::asArray(obj)
     if (arr == null) {
       return "null"
     } else {
@@ -455,22 +455,22 @@ public:
     }
 
     test("get() retrieves value by key") {
-      val result = runScript("\nimport { onion.Json; }\nclass Test {\npublic:\n  static def main(args: String[]): String {\n    val obj = Json::parse(\"{\\\"key\\\": \\\"value\\\"}\")\n    val value = Json::get(obj, \"key\")\n    return value.toString()\n  }\n}\n", "None")
+      val result = runScript("\nimport { onion.Json; }\nclass Test {\npublic:\n  static def main(args: String[]): String {\n    val obj = Json::parse(\"{\\\"key\\\": \\\"value\\\"}\")\n    val value = Json::get(obj, \"key\")!!\n    return value.toString()\n  }\n}\n", "None")
       assertSuccess("value", result)
     }
 
     test("getInt() converts number to int") {
-      val result = runScript("\nimport { onion.Json; }\nclass Test {\npublic:\n  static def main(args: String[]): String {\n    val obj = Json::parse(\"{\\\"count\\\": 42}\")\n    val count: Integer = Json::getInt(obj, \"count\")\n    return count.toString()\n  }\n}\n", "None")
+      val result = runScript("\nimport { onion.Json; }\nclass Test {\npublic:\n  static def main(args: String[]): String {\n    val obj = Json::parse(\"{\\\"count\\\": 42}\")\n    val count: Integer = Json::getInt(obj, \"count\")!!\n    return count.toString()\n  }\n}\n", "None")
       assertSuccess("42", result)
     }
 
     test("getDouble() converts number to double") {
-      val result = runScript("\nimport { onion.Json; }\nclass Test {\npublic:\n  static def main(args: String[]): String {\n    val obj = Json::parse(\"{\\\"pi\\\": 3.14}\")\n    return Json::getDouble(obj, \"pi\").toString()\n  }\n}\n", "None")
+      val result = runScript("\nimport { onion.Json; }\nclass Test {\npublic:\n  static def main(args: String[]): String {\n    val obj = Json::parse(\"{\\\"pi\\\": 3.14}\")\n    return Json::getDouble(obj, \"pi\")!!.toString()\n  }\n}\n", "None")
       assertSuccess("3.14", result)
     }
 
     test("getBoolean() retrieves boolean value") {
-      val result = runScript("\nimport { onion.Json; }\nclass Test {\npublic:\n  static def main(args: String[]): String {\n    val obj = Json::parse(\"{\\\"active\\\": true}\")\n    return Json::getBoolean(obj, \"active\").toString()\n  }\n}\n", "None")
+      val result = runScript("\nimport { onion.Json; }\nclass Test {\npublic:\n  static def main(args: String[]): String {\n    val obj = Json::parse(\"{\\\"active\\\": true}\")\n    return Json::getBoolean(obj, \"active\")!!.toString()\n  }\n}\n", "None")
       assertSuccess("true", result)
     }
 
@@ -483,7 +483,7 @@ public:
   static def main(args: String[]): String {
     val json = "[1,2,3]"
     val obj = Json::parse(json)
-    val arr = Json::asArray(obj)
+    val arr = Json::asArray(obj)!!
     val size = arr.size()
     return "Size: " + size
   }
@@ -498,7 +498,7 @@ import { onion.Json; }
 class Test {
 public:
   static def main(args: String[]): String {
-    val size = Json::asArray(Json::parse("[1,2,3]")).size()
+    val size = Json::asArray(Json::parse("[1,2,3]"))!!.size()
     return "Count: " + size
   }
 }
@@ -512,7 +512,7 @@ import { onion.Json; }
 class Test {
 public:
   static def main(args: String[]): String {
-    val arr = Json::asArray(Json::parse("[]"))
+    val arr = Json::asArray(Json::parse("[]"))!!
     val empty = arr.isEmpty()
     return "Empty: " + empty
   }
@@ -522,7 +522,7 @@ public:
     }
 
     test("calls keySet() on asObject() return value") {
-      val result = runScript("\nimport { onion.Json; }\nclass Test {\npublic:\n  static def main(args: String[]): String {\n    val obj = Json::asObject(Json::parse(\"{\\\"a\\\":1}\"))\n    return obj.keySet().toString()\n  }\n}\n", "None")
+      val result = runScript("\nimport { onion.Json; }\nclass Test {\npublic:\n  static def main(args: String[]): String {\n    val obj = Json::asObject(Json::parse(\"{\\\"a\\\":1}\"))!!\n    return obj.keySet().toString()\n  }\n}\n", "None")
       assertSuccess("[a]", result)
     }
 

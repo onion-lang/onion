@@ -56,7 +56,7 @@ class SessionsSpec extends FunSuite {
   }
 
   def login(base: String, cookie: String = "", proto: String = "http"): String =
-    ask("POST", base + "/login", cookie, "{\"name\":\"ali\",\"password\":\"open sesame\"}", proto).header("Set-Cookie")
+    ask("POST", base + "/login", cookie, "{\"name\":\"ali\",\"password\":\"open sesame\"}", proto).header("Set-Cookie")!!
 
   def refused(body: () -> void): String {
     try {
@@ -80,7 +80,7 @@ public:
         assertEquals(ask("GET", base + "/me", pair(given)).body(), "{\"name\":\"ali\"}")
         assertEquals(ask("GET", base + "/me", "sid=guess").status(), 401)
         val out = ask("POST", base + "/logout", pair(given))
-        assert(out.header("Set-Cookie").contains("Max-Age=0"), out.header("Set-Cookie"))
+        assert(out.header("Set-Cookie")!!.contains("Max-Age=0"), out.header("Set-Cookie")!!)
         assertEquals(ask("GET", base + "/me", pair(given)).status(), 401)
       }
     }
@@ -115,7 +115,7 @@ public:
         assertEquals(key, Hash::sha256(cookie.substring(4)))
         assert(ask("GET", base + "/me", cookie).header("Set-Cookie") == null)
         store.age(key, System::currentTimeMillis() + 400000L)
-        assert(ask("GET", base + "/me", cookie).header("Set-Cookie").startsWith(cookie + ";"))
+        assert(ask("GET", base + "/me", cookie).header("Set-Cookie")!!.startsWith(cookie + ";"))
         assert(store.end(key) > System::currentTimeMillis() + 900000L)
         store.age(key, System::currentTimeMillis() - 1L)
         assertEquals(ask("GET", base + "/me", cookie).status(), 401)
@@ -130,7 +130,7 @@ public:
       serve(new Sessions[String](Sessions::database(db))) { base ->
         assertEquals(ask("GET", base + "/me", cookie).body(), "{\"name\":\"ali\"}")
         db.update("update onion_session set expires_at = ?", System::currentTimeMillis() + 60000L)
-        assert(ask("GET", base + "/me", cookie).header("Set-Cookie").startsWith(cookie + ";"))
+        assert(ask("GET", base + "/me", cookie).header("Set-Cookie")!!.startsWith(cookie + ";"))
         assertEquals(ask("POST", base + "/logout", cookie).status(), 204)
         assertEquals(ask("GET", base + "/me", cookie).status(), 401)
       }

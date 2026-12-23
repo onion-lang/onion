@@ -53,7 +53,7 @@ public:
         assertEquals(from(base + "/", "x").status(), 200)
         val refused = from(base + "/", "y")
         assertEquals(refused.status(), 429)
-        val left = refused.header("Retry-After").toInt()
+        val left = refused.header("Retry-After")!!.toInt()
         assert(left > 50 && left <= 60, "" + left)
       })
     }

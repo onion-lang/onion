@@ -81,14 +81,14 @@ public:
   }
 
   /** Parses a JSON string, returning null on error instead of throwing. */
-  static def parseOrNull(json: String?): Object {
+  static def parseOrNull(json: String?): Object? {
     var result: Object? = null
     try {
       result = parse(json)
     } catch e: JsonParseException {
       // null is the answer
     }
-    return result as Object
+    return result
   }
 
   /**
@@ -106,71 +106,62 @@ public:
   // ========== Type-safe accessors ==========
 
   /** The value as a Map (JSON object), or null when it is not one. */
-  static def asObject(obj: Object?): Map[String, Object] {
-    val map: Object? = if obj is Map { obj } else { null }
-    return map as Map[String, Object]
+  static def asObject(obj: Object?): Map[String, Object]? {
+    return if obj is Map { obj as Map[String, Object] } else { null }
   }
 
   /** The value as a List (JSON array), or null when it is not one. */
-  static def asArray(obj: Object?): List[Object] {
-    val list: Object? = if obj is List { obj } else { null }
-    return list as List[Object]
+  static def asArray(obj: Object?): List[Object]? {
+    return if obj is List { obj as List[Object] } else { null }
   }
 
   /** The value of `key` in a JSON object, or null. */
-  static def get(obj: Object?, key: String?): Object = member(obj, key) as Object
+  static def get(obj: Object?, key: String?): Object? = member(obj, key)
 
   /** The String under `key`, or null if absent or not a String. */
-  static def getString(obj: Object?, key: String?): String {
+  static def getString(obj: Object?, key: String?): String? {
     val value = member(obj, key)
-    val text: Object? = if value is String { value } else { null }
-    return text as String
+    return if value is String { value as String } else { null }
   }
 
   /** The Int under `key`, or null if absent, not a number, or not a whole number within Int range. */
-  static def getInt(obj: Object?, key: String?): JInteger {
+  static def getInt(obj: Object?, key: String?): JInteger? {
     val v = integralMember(obj, key, JInteger::MIN_VALUE as Long, JInteger::MAX_VALUE as Long)
-    val n: JInteger? = if v == null { null } else { JInteger::valueOf(v.intValue()) }
-    return n as JInteger
+    return if v == null { null } else { JInteger::valueOf(v.intValue()) }
   }
 
   /** The Double under `key`, or null if absent or not a number. */
-  static def getDouble(obj: Object?, key: String?): JDouble {
+  static def getDouble(obj: Object?, key: String?): JDouble? {
     val value = member(obj, key)
-    val n: JDouble? = if value is Number { JDouble::valueOf((value as Number).doubleValue()) } else { null }
-    return n as JDouble
+    return if value is Number { JDouble::valueOf((value as Number).doubleValue()) } else { null }
   }
 
   /** The Boolean under `key`, or null if absent or not a Boolean. */
-  static def getBoolean(obj: Object?, key: String?): JBoolean {
+  static def getBoolean(obj: Object?, key: String?): JBoolean? {
     val value = member(obj, key)
-    val flag: Object? = if value is JBoolean { value } else { null }
-    return flag as JBoolean
+    return if value is JBoolean { value as JBoolean } else { null }
   }
 
   /** The Long under `key`, or null if absent, not a number, or not a whole number within Long range. */
-  static def getLong(obj: Object?, key: String?): JLong =
-    integralMember(obj, key, JLong::MIN_VALUE, JLong::MAX_VALUE) as JLong
+  static def getLong(obj: Object?, key: String?): JLong? =
+    integralMember(obj, key, JLong::MIN_VALUE, JLong::MAX_VALUE)
 
   /** The Float under `key`, or null if absent or not a number. */
-  static def getFloat(obj: Object?, key: String?): JFloat {
+  static def getFloat(obj: Object?, key: String?): JFloat? {
     val value = member(obj, key)
-    val n: JFloat? = if value is Number { JFloat::valueOf((value as Number).floatValue()) } else { null }
-    return n as JFloat
+    return if value is Number { JFloat::valueOf((value as Number).floatValue()) } else { null }
   }
 
   /** The Short under `key`, or null if absent, not a number, or not a whole number within Short range. */
-  static def getShort(obj: Object?, key: String?): JShort {
+  static def getShort(obj: Object?, key: String?): JShort? {
     val v = integralMember(obj, key, JShort::MIN_VALUE as Long, JShort::MAX_VALUE as Long)
-    val n: JShort? = if v == null { null } else { JShort::valueOf(v.shortValue()) }
-    return n as JShort
+    return if v == null { null } else { JShort::valueOf(v.shortValue()) }
   }
 
   /** The Byte under `key`, or null if absent, not a number, or not a whole number within Byte range. */
-  static def getByte(obj: Object?, key: String?): JByte {
+  static def getByte(obj: Object?, key: String?): JByte? {
     val v = integralMember(obj, key, JByte::MIN_VALUE as Long, JByte::MAX_VALUE as Long)
-    val n: JByte? = if v == null { null } else { JByte::valueOf(v.byteValue()) }
-    return n as JByte
+    return if v == null { null } else { JByte::valueOf(v.byteValue()) }
   }
 
   // ========== Defaulted accessors (missing/wrong-typed key -> default) ==========
@@ -259,10 +250,7 @@ public:
     }
 
     /** The value's text, or null when absent. */
-    def asString(): String {
-      val text: String? = if content == null { null } else { content.toString() }
-      return text as String
-    }
+    def asString(): String? = if content == null { null } else { content.toString() }
 
     /** The number as an Int; 0 when absent, not a number, a fraction, or outside Int range (as `getInt`, never a wrapped value). */
     def asInt(): Int {
@@ -283,7 +271,7 @@ public:
     def asBoolean(): Boolean = JBoolean::TRUE.equals(content)
 
     /** The underlying Map/List/String/Number/Boolean/null. */
-    def raw(): Object = content as Object
+    def raw(): Object? = content
 
     override def toString(): String = Json::stringify(content)
   }

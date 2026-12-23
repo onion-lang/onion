@@ -152,16 +152,15 @@ public:
      * The first value of the named response header, compared case-insensitively,
      * or null when the response has no such header.
      */
-    def header(name: String?): String {
-      val absent: String? = null
+    def header(name: String?): String? {
       val lines = headerLines
-      if name == null || lines == null { return absent as String }
+      if name == null || lines == null { return null }
       var i = 0
       while i + 1 < lines.size() {
         if name.equalsIgnoreCase(lines[i]) { return lines[i + 1] }
         i += 2
       }
-      return absent as String
+      return null
     }
 
     /** The status and the body's size, e.g. `Http.Response(200, 29 bytes)` (#3301). */

@@ -12,7 +12,7 @@ public:
     // Test 2: Access values
     val name = Json::getString(obj1, "name")
     val age = Json::getInt(obj1, "age")
-    println("Name: " + name + ", Age: " + age.toString())
+    println("Name: " + name + ", Age: " + age)
 
     // Test 3: Build JSON object
     val obj2 = Json::object()

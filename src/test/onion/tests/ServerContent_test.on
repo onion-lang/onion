@@ -80,7 +80,7 @@ public:
   def this {
     test("a file that the client has is a 304 without the content") {
       val first = get("/files/digits.bin")
-      val tag = first.header("ETag")
+      val tag = first.header("ETag")!!
       assert(tag.startsWith("\"") && tag.endsWith("\""), tag)
       assertEquals("#{first.header("Last-Modified")} #{first.header("Cache-Control")}", noon + " no-cache")
       foreach sent in [tag, "W/" + tag, "\"a,b\", " + tag, "*"] {
@@ -101,7 +101,7 @@ public:
     }
 
     test("a changed file is sent again, even when its size is the same") {
-      val tag = get("/files/changing.txt").header("ETag")
+      val tag = get("/files/changing.txt").header("ETag")!!
       get("/files/changing.txt", ["Accept-Encoding": "gzip"])
       write("changing.txt", lines.replace("a line", "A LINE"), "2026-12-01T12:00:00.001Z")
       val r = get("/files/changing.txt", ["If-None-Match": tag, "Accept-Encoding": "gzip"])
@@ -116,7 +116,7 @@ public:
     }
 
     test("a request for another version is a 412") {
-      val tag = get("/files/digits.bin").header("ETag")
+      val tag = get("/files/digits.bin").header("ETag")!!
       assertEquals(status("/files/digits.bin", "If-Match", tag), 200)
       assertEquals(status("/files/digits.bin", "If-Match", "*"), 200)
       assertEquals(status("/files/digits.bin", "If-Match", "\"other\""), 412)
@@ -146,7 +146,7 @@ public:
     }
 
     test("a download goes on only with the version it began with") {
-      val tag = get("/files/digits.bin").header("ETag")
+      val tag = get("/files/digits.bin").header("ETag")!!
       foreach (sent, wanted) in [tag: 206, noon: 206, "\"other\"": 200, "W/" + tag: 200, "Tue, 01 Dec 2026 11:59:59 GMT": 200, "?": 200] {
         assertEquals(sent + " " + get("/files/digits.bin", ["Range": "bytes=5-", "If-Range": sent]).status(), sent + " " + wanted)
       }
@@ -210,7 +210,7 @@ public:
     }
 
     test("the tag of a compressed answer finds the file unchanged") {
-      val tag = get("/files/lines.txt", ["Accept-Encoding": "gzip"]).header("ETag")
+      val tag = get("/files/lines.txt", ["Accept-Encoding": "gzip"]).header("ETag")!!
       assert(tag.startsWith("W/"), tag)
       val r = get("/files/lines.txt", ["Accept-Encoding": "gzip", "If-None-Match": tag])
       assertEquals("#{r.status()} #{r.header("Vary")}", "304 Accept-Encoding")

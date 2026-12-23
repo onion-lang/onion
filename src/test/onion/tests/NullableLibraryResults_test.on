@@ -1,0 +1,45 @@
+import { regression.CompilerSuite }
+
+/** A library call that can return null has a nullable type, so using its result unchecked is E0070. */
+class NullableLibraryResultsSpec extends CompilerSuite {
+  static val PROGRAM: String = """
+import { onion.*; java.util.* }
+def check(request: Server.Request, response: Http.Response, conn: Net.Conn, args: Args.Parsed,
+          channel: Concurrent.Channel[String], option: Option[String], result: Result[String, String],
+          outcome: Outcome[String], numbers: List[Int], data: Object): void {
+  println(RESULT)
+}
+"""
+
+  static val CALLS: List[String] = [
+    "request.header(\"X\")", "response.header(\"X\")", "conn.readLine()", "args.option(\"x\")",
+    "channel.receive()", "channel.receiveTimeout(1L)",
+    "option.orNull()", "result.orNull()", "outcome.orNull()", "numbers.minOrNull()", "numbers.maxOrNull()",
+    "Json::parseOrNull(\"\")", "Json::asObject(data)", "Json::asArray(data)", "Json::get(data, \"x\")",
+    "Json::getString(data, \"x\")", "Json::getInt(data, \"x\")", "Json::getLong(data, \"x\")",
+    "Json::getShort(data, \"x\")", "Json::getByte(data, \"x\")", "Json::getDouble(data, \"x\")",
+    "Json::getFloat(data, \"x\")", "Json::getBoolean(data, \"x\")",
+    "Json::value(\"1\").asString()", "Json::value(\"1\").raw()",
+    "Yaml::parseOrNull(\"\")", "Config::get(data, \"x\")"
+  ]
+
+public:
+  def codes(expression: String): List[String] = errorCodes(PROGRAM.replace("RESULT", expression), "Test.on", 10)
+
+  def this {
+    foreach call in CALLS {
+      test("#{call} has to be checked for null") {
+        assertEquals(codes(call + ".toString()"), ["E0070"])
+        assertEquals(codes(call + "?.toString()"), [])
+        assertEquals(codes(call + "!!.toString()"), [])
+      }
+    }
+
+    test("a default makes the result an ordinary value") {
+      assertEquals(codes("(request.header(\"X\") ?: \"none\").length()"), [])
+      assertEquals(codes("(Json::getInt(data, \"x\") ?: 0) + 1"), [])
+    }
+  }
+}
+
+new NullableLibraryResultsSpec().run()

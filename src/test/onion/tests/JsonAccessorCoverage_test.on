@@ -13,22 +13,22 @@ class JsonAccessorCoverageSpec extends ShellSuite {
 public:
   def this {
     test("getLong() converts a number to Long") {
-      val result = runScript("\nclass Test {\npublic:\n  static def main(args: String[]): Long {\n    val obj = Json::parse(\"{\\\"count\\\": 42}\")\n    val count: Long = Json::getLong(obj, \"count\")\n    return count\n  }\n}\n      ", "None")
+      val result = runScript("\nclass Test {\npublic:\n  static def main(args: String[]): Long {\n    val obj = Json::parse(\"{\\\"count\\\": 42}\")\n    val count: Long = Json::getLong(obj, \"count\")!!\n    return count\n  }\n}\n      ", "None")
       assertSuccess(42L, result)
     }
 
     test("getFloat() converts a number to Float") {
-      val result = runScript("\nclass Test {\npublic:\n  static def main(args: String[]): Float {\n    val obj = Json::parse(\"{\\\"pi\\\": 3.5}\")\n    val pi: Float = Json::getFloat(obj, \"pi\")\n    return pi\n  }\n}\n      ", "None")
+      val result = runScript("\nclass Test {\npublic:\n  static def main(args: String[]): Float {\n    val obj = Json::parse(\"{\\\"pi\\\": 3.5}\")\n    val pi: Float = Json::getFloat(obj, \"pi\")!!\n    return pi\n  }\n}\n      ", "None")
       assertSuccess(3.5f, result)
     }
 
     test("getShort() converts a number to Short") {
-      val result = runScript("\nclass Test {\npublic:\n  static def main(args: String[]): Int {\n    val obj = Json::parse(\"{\\\"n\\\": 100}\")\n    val n: Short = Json::getShort(obj, \"n\")\n    return n as Int\n  }\n}\n      ", "None")
+      val result = runScript("\nclass Test {\npublic:\n  static def main(args: String[]): Int {\n    val obj = Json::parse(\"{\\\"n\\\": 100}\")\n    val n: Short = Json::getShort(obj, \"n\")!!\n    return n as Int\n  }\n}\n      ", "None")
       assertSuccess(100, result)
     }
 
     test("getByte() converts a number to Byte") {
-      val result = runScript("\nclass Test {\npublic:\n  static def main(args: String[]): Int {\n    val obj = Json::parse(\"{\\\"n\\\": 7}\")\n    val n: Byte = Json::getByte(obj, \"n\")\n    return n as Int\n  }\n}\n      ", "None")
+      val result = runScript("\nclass Test {\npublic:\n  static def main(args: String[]): Int {\n    val obj = Json::parse(\"{\\\"n\\\": 7}\")\n    val n: Byte = Json::getByte(obj, \"n\")!!\n    return n as Int\n  }\n}\n      ", "None")
       assertSuccess(7, result)
     }
 

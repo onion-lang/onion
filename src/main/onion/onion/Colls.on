@@ -222,12 +222,12 @@ public:
   }
 
   /** The smallest element, or null for an empty list (where `min` throws). */
-  static def minOrNull[T extends Comparable[T]](list: List[T]): T =
-    if list.isEmpty() { absent[T]() } else { Collections::min(list) }
+  static def minOrNull[T extends Comparable[T]](list: List[T]): T? =
+    if list.isEmpty() { null } else { Collections::min(list) }
 
   /** The largest element, or null for an empty list (where `max` throws). */
-  static def maxOrNull[T extends Comparable[T]](list: List[T]): T =
-    if list.isEmpty() { absent[T]() } else { Collections::max(list) }
+  static def maxOrNull[T extends Comparable[T]](list: List[T]): T? =
+    if list.isEmpty() { null } else { Collections::max(list) }
 
   /**
    * The elements keyed by index, in order: `["a", "b"].withIndex()` is `{0=a, 1=b}`, so

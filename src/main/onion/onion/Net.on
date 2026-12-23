@@ -160,7 +160,7 @@ public:
      * If a read times out partway through a line, the bytes already read are kept, so the
      * next call returns the whole line.
      */
-    def readLine(): String {
+    def readLine(): String? {
       try {
         stashBulk()
         skipLfAfterCr()
@@ -169,10 +169,7 @@ public:
           partial.write(c)
           c = nextByte()
         }
-        if c == -1 && partial.size() == 0 {
-          val end: String? = null
-          return end as String
-        }
+        if c == -1 && partial.size() == 0 { return null }
         if c == '\r' { pendingCr = true }
         val line = new String(partial.toByteArray(), StandardCharsets::UTF_8)
         partial.reset()

@@ -37,8 +37,8 @@ Both may use only syntax the checked-in seed can compile. See
 
 | Boundary | Entry | Implementation |
 |---|---|---|
-| Parsing | `parser/ParsingPhase.on`, `Parsing.on` | `parser/OnionFastParser.on`, handwritten recursive descent over `OnionScanner.on` |
-| Rewriting | `rewrite/RewritingPhase.on` | `rewrite/OnionRewriting.on`, `rewrite/AdtEnumLowering.on` |
+| Parsing | `parser/ParsingPhase.on`, `Parsing.on` | `parser/OnionFastParser.on` and the classes it builds on, handwritten recursive descent over `OnionScanner.on` |
+| Rewriting | `rewrite/RewritingPhase.on` | `rewrite/OnionRewriting.on` and the classes it builds on, `rewrite/AdtEnumLowering.on` |
 | Typing | `Typing.on`, `typing/TypingRun.on` | The passes and helpers in `typing/` |
 | Optimization | `optimization/` | Self recursion to a loop; `@TailRecursive` groups to a state machine |
 | Bytecode | `backend/BytecodeGenerationPhase.on` | `backend/asm/`, with ASM |
@@ -66,8 +66,9 @@ hosts is the open work here.
 
 ## Hotspots
 
-- `parser/OnionFastParser.on` and `rewrite/OnionRewriting.on` are the largest files. Split them by
-  an explicit contract, not by line count.
+- `parser/OnionFastParser.on` and `rewrite/OnionRewriting.on` are each the last class of a chain.
+  A class uses the ones before it. What it needs from a later one it declares `abstract`.
+- `parser/ExpressionParser.on` is the largest of these files.
 - `TypedAST.on` is large but is a set of definitions.
 
 ## Tests and CI

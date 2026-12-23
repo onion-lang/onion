@@ -106,6 +106,7 @@ Onionコンパイラは、古典的なコンパイラアーキテクチャに従
    - 両パーサーは `OnionScanner.on` を共有し、`AST.on` で定義した型なし AST を生成します。
 
 2. **書き換え** (`src/main/onion-late/onion/compiler/rewrite/OnionRewriting.on`)
+   - どのファイルが何を変換するかは、冒頭のコメントにあります（`RecordRewriting.on`、`DoRewriting.on` など）。
    - `rewrite/RewritingPhase.on` から呼び出し、構文を簡略化して型なし AST を正規化します。
 
 3. **型チェック** (`src/main/onion-late/onion/compiler/Typing.on`)
@@ -338,7 +339,7 @@ Co-Authored-By: ...
 
 ## 構文の変更
 
-1. `src/main/onion-late/onion/compiler/parser/OnionFastParser.on` を編集します。新しいトークンには `src/main/onion/onion/compiler/parser/TokenKinds.on` に種別と綴りも必要です。
+1. `src/main/onion-late/onion/compiler/parser/` のうち、その規則があるファイルを編集します。`TypeParser.on`、`LiteralParser.on`、`ExpressionParser.on`、`StatementParser.on`、`DeclarationParser.on` があり、ファイル全体の規則は `OnionFastParser.on` です。新しいトークンには `src/main/onion/onion/compiler/parser/TokenKinds.on` に種別と綴りも必要です。
 2. `docs/grammar.txt` を更新します。キーワードを足したらハイライタも更新します（`docs/ja/contributing/syntax-highlighting.md`）。
 
 ## 重要なコードの場所
@@ -347,7 +348,7 @@ Co-Authored-By: ...
 - **最適化**: `src/main/onion-late/onion/compiler/optimization/`
   - `OnionTailCallOptimization.on` - 末尾再帰 → ループ変換
   - `OnionMutualRecursionOptimization.on` - `@TailRecursive` 相互再帰グループ → ステートマシン
-- **パーサー**: `src/main/onion-late/onion/compiler/parser/OnionFastParser.on`
+- **パーサー**: `src/main/onion-late/onion/compiler/parser/`（どの規則がどこにあるかは `OnionFastParser.on` の冒頭にあります）
 - **ランタイムライブラリ**: `src/main/onion/onion/`
 - **Batteries（オプションライブラリ）**: `batteries/` (例: `batteries/llm/`)
 - **ツール (CLI)**: `src/main/onion/onion/tools/`, `src/main/onion-late/onion/tools/`

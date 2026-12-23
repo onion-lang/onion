@@ -1,0 +1,548 @@
+module onion.compiler.parser
+
+import {
+  java.util.ArrayList
+  java.util.List as JList
+  onion.compiler.AST
+  onion.compiler.Location
+  onion.compiler.parser.TokenKinds as K
+}
+
+/** Blocks and what stands in them: local declarations, control flow, `match` and its patterns. */
+abstract class StatementParser(text: String, lineBase: Int, colBase: Int) extends ExpressionParser(text, lineBase, colBase) {
+protected:
+  def block(): AST.BlockExpression {
+    val t = expect(K::LBRACE)
+    enterAssignScope()
+    enterOperand()
+    eols()
+    val elements = if kind(1) != K::RBRACE { blockElements() } else { NO_ELEMENTS }
+    eols()
+    expect(K::RBRACE)
+    leaveCondition()
+    return new AST.BlockExpression(p(t), elements, leaveAssignScope())
+  }
+
+  /** A `;` right after the `}` that ended a statement or a declaration means nothing: `if c { ... };`. */
+  def semicolonAfterBlock(): void {
+    if pos > 0 && rawAt(pos - 1).kind == K::RBRACE { accept(K::SEMI) }
+  }
+
+  def blockElementFollows(): Boolean {
+    val k = kind(1)
+    return k != K::RBRACE && k != K::EOF && k != K::K_CASE && k != K::K_ELSE
+  }
+
+  def blockElements(): JList[AST.BlockElement] {
+    val elements = new ArrayList[AST.BlockElement]()
+    // A block whose first token already ends it (`else`, `case`, EOF where a statement should
+    // be) reports the enclosing block's closing brace as expected — the dangling-else hint
+    // reads the `else` this leaves as the found token.
+    if !blockElementFollows() {
+      recordExpected(K::RBRACE)
+      throw fail()
+    }
+    while blockElementFollows() {
+      elements.add(blockElement())
+      semicolonAfterBlock()
+      eols()
+    }
+    return elements
+  }
+
+  def valOrVar(): Token {
+    if kind(1) == K::K_VAL || kind(1) == K::K_VAR { return next() }
+    recordExpected2(K::K_VAL, K::K_VAR)
+    throw fail()
+  }
+
+  def initializerOpt(): AST.Expression? {
+    if !accept(K::ASSIGN) { return null }
+    eols()
+    return term()
+  }
+
+  def blockElement(): AST.BlockElement {
+    if kind(1) == K::ID && image(2) == ":" &&
+        (image(3) == "while" || image(3) == "for" || image(3) == "foreach" || image(3) == "do") {
+      val lbl = id()
+      expect(K::COLON)
+      val lk = kind(1)
+      var lp: AST.Expression? = null
+      if lk == K::K_WHILE {
+        lp = whileExpression()
+      } else if lk == K::K_FOR {
+        lp = forExpression()
+      } else if lk == K::K_FOREACH {
+        lp = foreachExpression()
+      } else if lk == K::K_DO && kind(2) == K::LBRACE {
+        lp = doWhileExpression()
+      } else {
+        recordExpected4(K::K_WHILE, K::K_FOR, K::K_FOREACH, K::K_DO)
+        throw fail()
+      }
+      return new AST.LabeledLoop(p(lbl), c(lbl), slot(lp))
+    }
+    val k = kind(1)
+    if k == K::K_VAL || k == K::K_VAR { return localVarDeclaration() }
+    if k == K::K_DEF { return localFunDeclaration() }
+    if k == K::K_IF { return ifExpression() }
+    if k == K::K_WHILE { return whileExpression() }
+    if k == K::K_FOR { return forExpression() }
+    if k == K::LBRACE { return block() }
+    if k == K::K_TRY { return tryExpression() }
+    if k == K::K_THROW { return terminatedThrow() }
+    if k == K::K_BREAK { return terminatedBreak() }
+    if k == K::K_CONTINUE { return terminatedContinue() }
+    if k == K::K_RETURN { return terminatedReturn() }
+    if k == K::K_SYNCHRONIZED { return synchronizedExpression() }
+    if k == K::K_FOREACH { return foreachExpression() }
+    if k == K::K_DO && image(2) == "{" { return doWhileExpression() }
+    return expressionElement()
+  }
+
+  // A function declared in a block: a local `val` holding a closure (AST::localFunction).
+  def localFunDeclaration(): AST.BlockElement {
+    val t1 = expect(K::K_DEF)
+    val t2 = id()
+    expect(K::LPAREN)
+    val args = argsList()
+    expect(K::RPAREN)
+    val ty: AST.TypeNode? = if accept(K::COLON) { returnType() } else { null }
+    if !AST::plainParameters(args) { throw fail() }
+    if kind(1) == K::LBRACE {
+      return AST::localFunction(p(t1), c(t2), args, slot(ty), block())
+    }
+    enterSection()
+    expect(K::ASSIGN)
+    eols()
+    enterAssignScope()
+    val e = term()
+    eosOrBlockEnd()
+    val bodyElems = new ArrayList[AST.BlockElement]()
+    bodyElems.add(e)
+    return AST::localFunction(p(t1), c(t2), args, slot(ty),
+      new AST.BlockExpression(e.location(), bodyElems, leaveAssignScope()))
+  }
+
+  def localVarDeclaration(): AST.BlockElement {
+    enterSection()
+    val keyword = next()
+    var declMods: Int = 0
+    if keyword.kind == K::K_VAL {
+      declMods = AST::M_FINAL()
+    } else if keyword.kind != K::K_VAR {
+      throw fail()
+    }
+    if kind(1) == K::LPAREN {
+      next()
+      val names = new ArrayList[String]()
+      names.add(c(id()))
+      if kind(1) != K::COMMA {
+        recordExpected(K::COMMA)
+        throw fail()
+      }
+      while accept(K::COMMA) { names.add(c(id())) }
+      expect(K::RPAREN)
+      expect(K::ASSIGN)
+      eols()
+      val e = term()
+      eosOrBlockEnd()
+      return new AST.DestructuringDeclaration(p(keyword), declMods, names, e)
+    }
+    val t = id()
+    var ty: AST.TypeNode? = null
+    var e: AST.Expression? = null
+    if accept(K::COLON) {
+      ty = typ()
+      if accept(K::ASSIGN) {
+        eols()
+        e = term()
+      }
+    } else {
+      expect(K::ASSIGN)
+      eols()
+      e = term()
+    }
+    eosOrBlockEnd()
+    return new AST.LocalVariableDeclaration(p(keyword), declMods, c(t), slot(ty), slot(e))
+  }
+
+  def sameLineLabel(t: Token): String? {
+    val n = peek(1)
+    return if n.kind == K::ID && n.beginLine == t.endLine { c(id()) } else { null }
+  }
+
+  def terminatedBreak(): AST.BreakExpression {
+    enterSection()
+    val t = expect(K::K_BREAK)
+    val l = sameLineLabel(t)
+    eosOrBlockEnd()
+    return new AST.BreakExpression(p(t), slot(l))
+  }
+
+  def breakExpression(): AST.BreakExpression {
+    val t = expect(K::K_BREAK)
+    return new AST.BreakExpression(p(t), slot(sameLineLabel(t)))
+  }
+
+  def terminatedContinue(): AST.ContinueExpression {
+    enterSection()
+    val t = expect(K::K_CONTINUE)
+    val l = sameLineLabel(t)
+    eosOrBlockEnd()
+    return new AST.ContinueExpression(p(t), slot(l))
+  }
+
+  def continueExpression(): AST.ContinueExpression {
+    val t = expect(K::K_CONTINUE)
+    return new AST.ContinueExpression(p(t), slot(sameLineLabel(t)))
+  }
+
+  def terminatedThrow(): AST.ThrowExpression {
+    enterSection()
+    val t = expect(K::K_THROW)
+    val e = term()
+    eosOrBlockEnd()
+    return new AST.ThrowExpression(p(t), e)
+  }
+
+  def throwExpression(): AST.ThrowExpression {
+    val t = expect(K::K_THROW)
+    return new AST.ThrowExpression(p(t), term())
+  }
+
+  def resourceDecl(): AST.LocalVariableDeclaration {
+    val t = expect(K::K_VAL)
+    eols()
+    val name = expect(K::ID)
+    val ty: AST.TypeNode? = if accept(K::COLON) { typ() } else { null }
+    expect(K::ASSIGN)
+    eols()
+    val init = term()
+    return new AST.LocalVariableDeclaration(p(t), 0, c(name), slot(ty), init)
+  }
+
+  def tryExpression(): AST.TryExpression {
+    val t = expect(K::K_TRY)
+    val rs = new ArrayList[AST.LocalVariableDeclaration]()
+    if kind(1) == K::LPAREN && kind(2) == K::K_VAL {
+      next()
+      rs.add(resourceDecl())
+      while accept(K::SEMI) {
+        eols()
+        rs.add(resourceDecl())
+      }
+      expect(K::RPAREN)
+    }
+    val b1 = block()
+    val clauses = new ArrayList[AST.Pair[AST.Argument, AST.BlockExpression]]()
+    while kind(1) == K::K_CATCH {
+      next()
+      val a = argument()
+      val extra = new ArrayList[AST.TypeNode]()
+      while accept(K::BAR) { extra.add(typ()) }
+      val b2 = block()
+      clauses.add(AST::pair(a, b2))
+      for var i: Int = 0; i < extra.size(); i += 1 {
+        clauses.add(AST::pair(new AST.Argument(a.location(), a.name(), extra.get(i), null, false), b2))
+      }
+    }
+    val b3: AST.BlockExpression? = if accept(K::K_FINALLY) { block() } else { null }
+    return new AST.TryExpression(p(t), rs, b1, clauses, slot(b3))
+  }
+
+  def expressionElement(): AST.Expression {
+    enterSection()
+    val e = assignable()
+    // As after any other `}` that ends a statement, nothing need separate a `match` from the next one.
+    if e is AST.MatchExpression && rawAt(pos - 1).kind == K::RBRACE && kind(1) != K::SEMI && kind(1) != K::EOL {
+      leaveSection()
+      eols()
+    } else {
+      eosOrBlockEnd()
+    }
+    return e
+  }
+
+  def elseFollows(): Boolean {
+    val i = rawIndexSkippingEol(0)
+    if rawAt(i).kind != K::K_ELSE { return false }
+    var j: Int = i + 1
+    while rawAt(j).kind == K::EOL { j += 1 }
+    val nk = rawAt(j).kind
+    return nk == K::LBRACE || nk == K::K_IF
+  }
+
+  /** `term()` read as a condition: a `{` after it is the statement block, not a trailing lambda. */
+  def conditionTerm(): AST.Expression {
+    enterCondition()
+    try {
+      return term()
+    } finally {
+      leaveCondition()
+    }
+  }
+
+  def ifExpression(): AST.IfExpression {
+    val t = expect(K::K_IF)
+    val e = conditionTerm()
+    val b1 = block()
+    var b2: AST.BlockExpression? = null
+    if elseFollows() {
+      eols()
+      expect(K::K_ELSE)
+      if kind(1) == K::LBRACE {
+        b2 = block()
+      } else {
+        enterAssignScope()
+        val elif = ifExpression()
+        val only = new ArrayList[AST.BlockElement]()
+        only.add(elif)
+        b2 = new AST.BlockExpression(elif.location(), only, leaveAssignScope())
+      }
+    }
+    return new AST.IfExpression(p(t), e, b1, slot(b2))
+  }
+
+  /** `Result.Ok(` : a dotted name ending in a capitalised segment, then `(`; a Java record pattern (#1932). */
+  def dottedConstructorAhead(): Boolean {
+    if kind(1) != K::ID { return false }
+    var i: Int = 2
+    while kind(i) == K::DOT && kind(i + 1) == K::ID { i += 2 }
+    if i <= 2 || kind(i) != K::LPAREN { return false }
+    val segment = image(i - 1)
+    return segment.length() > 0 && JCharacter::isUpperCase(segment.charAt(0))
+  }
+
+  /** One case's patterns: alternatives between `|`, then an `if` guard for all of them. */
+  def matchPatterns(): JList[AST.Pattern] {
+    val patterns = new ArrayList[AST.Pattern]()
+    patterns.add(matchPattern())
+    while accept(K::BAR) { eols(); patterns.add(matchPattern()) }
+    if accept(K::K_IF) {
+      eols()
+      val guard = logicalOr()
+      val index = patterns.size() - 1
+      val guarded = patterns.get(index)
+      patterns.set(index, new AST.GuardedPattern(guarded.location(), guarded, guard))
+    }
+    return patterns
+  }
+
+  /** A name that binds: one that starts with a small letter. `RED` and `` `limit` `` are values to compare with. */
+  static def isBindingName(t: Token): Boolean = t.kind == K::ID && !JCharacter::isUpperCase(t.image.charAt(0))
+
+  def matchPattern(): AST.Pattern {
+    val nameOnly = kind(2) == K::FATARROW || kind(2) == K::K_IF || kind(2) == K::BAR
+    if nameOnly && isBindingName(peek(1)) && image(1) != "_" {
+      val t = id()
+      return new AST.BindingPattern(p(t), c(t))
+    }
+    // `case s is String`, the old type pattern: stop at `is`, where the hint for a case is given.
+    if isId(kind(1)) && kind(2) == K::K_IS {
+      next()
+      expect(K::FATARROW)
+    }
+    if kind(1) == K::RE_STRING {
+      val t = next()
+      val names = new ArrayList[String]()
+      if accept(K::LPAREN) {
+        names.add(c(id()))
+        while accept(K::COMMA) { names.add(c(id())) }
+        expect(K::RPAREN)
+      }
+      return new AST.RegexPattern(p(t), t.image.substring(3, t.image.length() - 1), names)
+    }
+    val structured = matchStructuredPatternOpt()
+    if structured != null { return structured }
+    // `|` separates alternatives here, so a value is an expression without one.
+    return new AST.ExpressionPattern(xor())
+  }
+
+  /** `_`, `Name(...)` and `name: Type`; null when the next tokens are something else. */
+  def matchStructuredPatternOpt(): AST.Pattern? {
+    val k = kind(1)
+    if isId(k) && kind(2) == K::COLON {
+      val t = id()
+      expect(K::COLON)
+      return new AST.TypePattern(p(t), c(t), typ())
+    }
+    if k == K::ID && image(1) == "_" { return new AST.WildcardPattern(p(next())) }
+    if dottedConstructorAhead() {
+      val t = next()
+      val name = new StringBuilder(c(t))
+      while kind(1) == K::DOT {
+        next()
+        name.append('.').append(c(next()))
+      }
+      return new AST.DestructuringPattern(p(t), name.toString(), componentPatterns())
+    }
+    if isId(k) && kind(2) == K::LPAREN {
+      val t = id()
+      return new AST.DestructuringPattern(p(t), c(t), componentPatterns())
+    }
+    return null
+  }
+
+  /** The `(...)` of a record pattern. */
+  def componentPatterns(): JList[AST.Pattern] {
+    expect(K::LPAREN)
+    val patterns = new ArrayList[AST.Pattern]()
+    if isId(kind(1)) {
+      patterns.add(componentPattern())
+      while accept(K::COMMA) { patterns.add(componentPattern()) }
+    }
+    expect(K::RPAREN)
+    return patterns
+  }
+
+  def componentPattern(): AST.Pattern {
+    val structured = matchStructuredPatternOpt()
+    if structured != null { return structured }
+    val t = expect(K::ID)
+    return new AST.BindingPattern(p(t), c(t))
+  }
+
+  /** `match { case ... => ... }` after `subject`. A last `case _ =>` is what runs when no other case does. */
+  def matchExpression(subject: AST.Expression): AST.MatchExpression {
+    eols()
+    val word = expect(K::ID)
+    expect(K::LBRACE)
+    enterOperand()
+    eols()
+    val branches = new ArrayList[AST.Pair[java.util.List[AST.Pattern], AST.BlockExpression]]()
+    var otherwise: AST.BlockExpression? = null
+    if kind(1) != K::K_CASE {
+      recordExpected(K::K_CASE)
+      throw fail()
+    }
+    while kind(1) == K::K_CASE && otherwise == null {
+      val start = next()
+      val patterns = matchPatterns()
+      if rawAt(rawIndexSkippingEol(0)).kind == K::FATARROW { eols() }
+      expect(K::FATARROW)
+      eols()
+      val any = patterns.size() == 1 && patterns.get(0) is AST.WildcardPattern
+      enterAssignScope()
+      val body = if any && !blockElementFollows() { NO_ELEMENTS } else { blockElements() }
+      eols()
+      val block = new AST.BlockExpression(p(start), body, leaveAssignScope())
+      if any && kind(1) != K::K_CASE { otherwise = block } else { branches.add(AST::pair(patterns, block)) }
+    }
+    expect(K::RBRACE)
+    leaveCondition()
+    val at = if subject.location() == null { p(word) } else { subject.location() }
+    return new AST.MatchExpression(at, subject, branches, slot(otherwise))
+  }
+
+  def terminatedReturn(): AST.ReturnExpression {
+    enterSection()
+    val t = expect(K::K_RETURN)
+    val k = kind(1)
+    val e: AST.Expression? = if k != K::EOL && k != K::EOF && !la(";") && !la("}") && k != K::K_CASE { term() } else { null }
+    eosOrBlockEnd()
+    return new AST.ReturnExpression(p(t), slot(e))
+  }
+
+  def returnExpression(): AST.ReturnExpression {
+    val t = expect(K::K_RETURN)
+    val e: AST.Expression? = if isTermStart(kind(1)) { term() } else { null }
+    return new AST.ReturnExpression(p(t), slot(e))
+  }
+
+  def synchronizedExpression(): AST.SynchronizedExpression {
+    val t = expect(K::K_SYNCHRONIZED)
+    val e: AST.Expression? = if !la("{") { conditionTerm() } else { null }
+    return new AST.SynchronizedExpression(p(t), slot(e), block())
+  }
+
+  def whileExpression(): AST.WhileExpression {
+    val t = expect(K::K_WHILE)
+    val e = conditionTerm()
+    return new AST.WhileExpression(p(t), e, block())
+  }
+
+  def doWhileExpression(): AST.DoWhileExpression {
+    val t = expect(K::K_DO)
+    val b = block()
+    expect(K::K_WHILE)
+    enterSection()
+    val e = conditionTerm()
+    eosOrBlockEnd()
+    return new AST.DoWhileExpression(p(t), b, e)
+  }
+
+  def foreachExpression(): AST.ForeachExpression {
+    val t = expect(K::K_FOREACH)
+    if kind(1) == K::LPAREN {
+      next()
+      val k = id()
+      expect(K::COMMA)
+      val v = id()
+      val names: List[String] = new ArrayList[String]()
+      names.add(c(k))
+      names.add(c(v))
+      while kind(1) == K::COMMA {
+        next()
+        names.add(c(id()))
+      }
+      expect(K::RPAREN)
+      if la("in") { id() }
+      val e = conditionTerm()
+      val b = block()
+      if names.size() > 2 { return AST::foreachNames(p(t), names, e, b) }
+      return desugarMapForeach(p(t), c(k), c(v), e, b)
+    }
+    if image(2) == "in" {
+      // `foreach x in xs`: no annotation; typing infers x from the collection's type.
+      val k = id()
+      id()
+      val e = conditionTerm()
+      val b = block()
+      return new AST.ForeachExpression(p(t), new AST.Argument(p(k), c(k), null, null, false), e, b)
+    }
+    val a = argument()
+    if la("in") { id() }
+    val e = conditionTerm()
+    val b = block()
+    return new AST.ForeachExpression(p(t), a, e, b)
+  }
+
+  def desugarMapForeach(loc: Location, kName: String, vName: String, mapExpr: AST.Expression, body: AST.BlockExpression): AST.ForeachExpression {
+    val entryName = AST::ForeachEntryName()
+    val entryType = new AST.TypeNode(loc, new AST.ReferenceType("java.util.Map" + "$" + "Entry", true), false)
+    val entryArg = new AST.Argument(loc, entryName, entryType, null, false)
+    val entrySet = new AST.MethodCall(loc, mapExpr, "entrySet", NO_EXPRS, NO_TYPES)
+    val getKey = new AST.MethodCall(loc, new AST.Id(loc, entryName), "getKey", NO_EXPRS, NO_TYPES)
+    val getValue = new AST.MethodCall(loc, new AST.Id(loc, entryName), "getValue", NO_EXPRS, NO_TYPES)
+    val elems = new ArrayList[AST.BlockElement]()
+    elems.add(new AST.LocalVariableDeclaration(loc, AST::M_FINAL(), kName, null, getKey))
+    elems.add(new AST.LocalVariableDeclaration(loc, AST::M_FINAL(), vName, null, getValue))
+    elems.add(body)
+    return new AST.ForeachExpression(loc, entryArg, entrySet, new AST.BlockExpression(loc, elems, null))
+  }
+
+  def forInitializer(): AST.ForInitializer {
+    val k = kind(1)
+    if k == K::K_VAL || k == K::K_VAR {
+      localVarDeclaration() match {
+        case d: AST.LocalVariableDeclaration => return new AST.ForInitDeclaration(d)
+        case _ => throw fail() // a destructuring declaration is not a for initializer
+      }
+    }
+    if k == K::SEMI { return new AST.ForInitEmpty(p(next())) }
+    return new AST.ForInitExpression(expressionElement())
+  }
+
+  def forExpression(): AST.ForExpression {
+    val t = expect(K::K_FOR)
+    enterCondition()
+    val init = forInitializer()
+    val e1: AST.Expression? = if kind(1) != K::SEMI { term() } else { null }
+    expect(K::SEMI)
+    val e2: AST.Expression? = if !la("{") { term() } else { null }
+    leaveCondition()
+    return new AST.ForExpression(p(t), init, slot(e1), slot(e2), block())
+  }
+}

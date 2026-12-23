@@ -111,12 +111,12 @@ Then create a Pull Request on GitHub.
 
 ### Modifying the Parser
 
-Update `src/main/onion-late/onion/compiler/parser/OnionFastParser.on`.
+Update the file that has the rule, in `src/main/onion-late/onion/compiler/parser/`.
 Then build and run `FastPathParserParity_test.on` and `ErrorRecoveryParity_test.on`.
 
 ### Adding a Language Feature
 
-1. Update `OnionFastParser.on`.
+1. Update the file in `parser/` that has the rule.
 2. Update `AST.on` and, if necessary, `TypedAST.on`.
 3. Update type checking under `Typing.on` and `typing/`.
 4. Update bytecode generation in `backend/BytecodeGenerationPhase.on` and `backend/asm/`.

@@ -111,12 +111,12 @@ git push origin feature/my-new-feature
 
 ### パーサーの修正
 
-`src/main/onion-late/onion/compiler/parser/OnionFastParser.on` を更新します。
+`src/main/onion-late/onion/compiler/parser/` のうち、その規則があるファイルを更新します。
 その後ビルドし、`FastPathParserParity_test.on` と `ErrorRecoveryParity_test.on` を実行します。
 
 ### 言語機能の追加
 
-1. `OnionFastParser.on` を更新します。
+1. `parser/` のうち、その規則があるファイルを更新します。
 2. `AST.on` と必要に応じて `TypedAST.on` を更新します。
 3. `Typing.on` と `typing/` の型チェックを更新します。
 4. `backend/BytecodeGenerationPhase.on` と `backend/asm/` のバイトコード生成を更新します。

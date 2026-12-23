@@ -1,0 +1,1299 @@
+module onion.compiler.parser
+
+import {
+  java.util.ArrayList
+  java.util.Collections
+  java.util.List as JList
+  java.util.Set as JSet
+  onion.compiler.AST
+  onion.compiler.Location
+  onion.compiler.parser.TokenKinds as K
+}
+
+/** Expressions: operators by precedence, suffixes, primaries, lambdas, and uses of a syntax. */
+abstract class ExpressionParser(text: String, lineBase: Int, colBase: Int) extends LiteralParser(text, lineBase, colBase) {
+protected:
+  static val NO_EXPRS: JList[AST.Expression] = Collections::emptyList[AST.Expression]()
+  static val NO_ELEMENTS: JList[AST.BlockElement] = Collections::emptyList[AST.BlockElement]()
+
+  // What a later class defines.
+  abstract def block(): AST.BlockExpression
+  abstract def blockElements(): JList[AST.BlockElement]
+  abstract def breakExpression(): AST.BreakExpression
+  abstract def continueExpression(): AST.ContinueExpression
+  abstract def forExpression(): AST.ForExpression
+  abstract def foreachExpression(): AST.ForeachExpression
+  abstract def ifExpression(): AST.IfExpression
+  abstract def matchExpression(subject: AST.Expression): AST.MatchExpression
+  abstract def returnExpression(): AST.ReturnExpression
+  abstract def synchronizedExpression(): AST.SynchronizedExpression
+  abstract def throwExpression(): AST.ThrowExpression
+  abstract def tryExpression(): AST.TryExpression
+  abstract def whileExpression(): AST.WhileExpression
+
+  /** Moves a finished parser back to token `at`, for the tokens a syntax left waiting. */
+  internal def rewind(at: Int, words: JSet[String]?, place: Location?): void {
+    resetToToplevelBaseline()
+    pos = at
+    last = if at > 0 { rawAt(at - 1) } else { null }
+    speculating = 0
+    furthestPos = -1
+    furthestFoundImage = null
+    expectedKinds.clear()
+    syntaxWords = words
+    pinned = place
+  }
+
+  internal def templateAt(at: Int, place: Location?): AST.Expression {
+    rewind(at, null, place)
+    enterSection()
+    try { return term() } finally { pinned = null }
+  }
+
+  /** Reads one named part of a pattern; throws `Fail` where the tokens do not fit. */
+  internal def syntaxArgument(part: AST.SyntaxPart): AST.Expression {
+    if part.kind() == "Name" {
+      val t = id()
+      return new AST.Id(p(t), c(t))
+    }
+    if part.kind() == "Type" {
+      val t = peek(1)
+      val named = if isBasicKind(kind(1)) { boxedClassType() } else if isId(kind(1)) && kind(2) == K::DOT { dottedClassType() } else { classType() }
+      return new AST.ClassLiteral(p(t), named)
+    }
+    return term()
+  }
+
+  internal def at(): Int = pos
+
+  /** The tokens from `from` up to `to` as text: comments left out, and lines joined unless `lines`. */
+  internal def textBetween(from: Int, to: Int, lines: Boolean): String {
+    val sb = new StringBuilder()
+    var before: Token? = null
+    for var i: Int = from; i < to; i++ {
+      val t = rawAt(i)
+      if t.kind != K::EOL && t.kind != K::EOF {
+        val b = before
+        if b != null {
+          if !sameLine(b, t) { sb.append(if lines { "\n" } else { " " }) }
+          else if !adjacent(b, t) { sb.append(" ") }
+        }
+        sb.append(t.image)
+        before = t
+      }
+    }
+    return sb.toString()
+  }
+
+  internal def syntaxWordFits(word: String): Boolean {
+    if image(1) != word || kind(1) == K::EOF { return false }
+    next()
+    return true
+  }
+
+  internal def atClose(): Boolean = kind(1) == K::RPAREN
+  internal def here(): Token = peek(1)
+  internal def placeOf(t: Token): Location = p(t)
+
+  /** A failure can strand any of the parser's stacks mid-nesting (an `enterSection` whose
+   *  `leaveSection` never ran); recovery restarts from the top level, whose baseline is
+   *  DEFAULT state with every stack empty. There is no pre-failure mark to reset to. */
+  def resetToToplevelBaseline(): void {
+    modeCount = 0
+    eolSignificant = false
+    cur = null
+    condCount = 0
+    assignedScopes.clear()
+  }
+
+  /** `name!( ... )`: the tokens up to the matching parenthesis wait for the definition's pattern. */
+  def syntaxCall(): AST.Expression {
+    val name = next()
+    next()
+    expect(K::LPAREN)
+    enterDefault()
+    val from = pos
+    var depth: Int = 1
+    while depth > 0 {
+      val k = kind(1)
+      if k == K::EOF { expect(K::RPAREN) }
+      if k == K::LPAREN { depth += 1 } else if k == K::RPAREN { depth -= 1 }
+      noteWritten()
+      next()
+    }
+    val whole = through(name)
+    leaveDefault()
+    val block: AST.BlockExpression? = if kind(1) == K::LBRACE && !inCondition() { block() } else { null }
+    needsBodyRewrite = true
+    return new AST.SyntaxUse(whole, c(name), null, block, new DeferredSyntax(this, from))
+  }
+
+  /** A name the waiting tokens may assign counts as assigned in the block around them. */
+  def noteWritten(): void {
+    if assignedScopes.isEmpty() || !isId(kind(1)) { return }
+    val after = kind(2)
+    val before = last
+    if isAssignOp(after) || after == K::PLUSPLUS || after == K::MINUSMINUS ||
+        (before != null && (before.kind == K::PLUSPLUS || before.kind == K::MINUSMINUS)) {
+      addAssigned(assignedScopes.size() - 1, c(peek(1)))
+    }
+  }
+
+  // Words other forms read right after an expression.
+  static def reservedAfterExpression(word: String): Boolean =
+    word == "match" || word == "requires" || word == "ensures" || word == "invariant" || word == "history" ||
+      word == "conforms" || word == "from" || word == "law" || word == "example" || word == "shape" || word == "is"
+
+  /** Whether the next token is the word of a use such as `1s`. A word glued to a number is always one. */
+  def syntaxWordAhead(): Boolean {
+    if kind(1) != K::ID { return false }
+    val before = lastToken()
+    val t = peek(1)
+    if !sameLine(before, t) { return false }
+    val known = syntaxWords
+    if known != null { return known.contains(t.image) }
+    if (before.kind == K::INTEGER || before.kind == K::FLOAT) && adjacent(before, t) { return true }
+    return syntaxImported && !reservedAfterExpression(t.image)
+  }
+
+  def syntaxWordUse(operand: AST.Expression, from: Int): AST.Expression {
+    val text = textBetween(from, pos, false)
+    val word = next()
+    needsBodyRewrite = true
+    val at = if operand.location() == null { p(word) } else { operand.location().spanningTo(p(word)) }
+    val use = new AST.SyntaxUse(at, null, word.image, null, null)
+    use.arguments = one(operand)
+    use.texts = JList::of(text)
+    use.wordAt = p(word)
+    return use
+  }
+
+  def parenthesizedTerms(): JList[AST.Expression] {
+    if !accept(K::LPAREN) { return NO_EXPRS }
+    val a = terms()
+    expect(K::RPAREN)
+    return a
+  }
+
+  def expression(): AST.Expression {
+    val k = kind(1)
+    if k == K::K_IF { return ifExpression() }
+    if k == K::K_WHILE { return whileExpression() }
+    if k == K::K_FOR { return forExpression() }
+    if k == K::LBRACE {
+      // `{ [params] -> body }` as a value is a lambda (#3070).
+      if looksLike(() -> { trailingLambdaHead() }) { return trailingLambda() }
+      return block()
+    }
+    if k == K::K_TRY { return tryExpression() }
+    if k == K::K_THROW { return throwExpression() }
+    if k == K::K_BREAK { return breakExpression() }
+    if k == K::K_CONTINUE { return continueExpression() }
+    if k == K::K_RETURN { return returnExpression() }
+    if k == K::K_SYNCHRONIZED { return synchronizedExpression() }
+    if k == K::K_FOREACH { return foreachExpression() }
+    return assignable()
+  }
+
+  def assignable(): AST.Expression {
+    val a = matchable()
+    val k = kind(1)
+    // An assignment
+    // commits only when what follows the operator can continue one (a value, or a newline
+    // the `eols()` below swallows).
+    if isAssignOp(k) && (kind(2) == K::EOL || isTermStart(kind(2))) {
+      next()
+      eols()
+      val b = expression()
+      noteAssigned(a)
+      val loc = span(a, b)
+      if k == K::ASSIGN { return new AST.Assignment(loc, a, b) }
+      if k == K::ADDEQ { return new AST.AdditionAssignment(loc, a, b) }
+      if k == K::SUBEQ { return new AST.SubtractionAssignment(loc, a, b) }
+      if k == K::MULEQ { return new AST.MultiplicationAssignment(loc, a, b) }
+      if k == K::DIVEQ { return new AST.DivisionAssignment(loc, a, b) }
+      if k == K::MODEQ { return new AST.ModuloAssignment(loc, a, b) }
+      if k == K::ANDEQ { return new AST.BitAndAssignment(loc, a, b) }
+      if k == K::OREQ { return new AST.BitOrAssignment(loc, a, b) }
+      if k == K::XOREQ { return new AST.XorAssignment(loc, a, b) }
+      if k == K::LSHIFTEQ { return new AST.LeftShiftAssignment(loc, a, b) }
+      if k == K::RSHIFTEQ { return new AST.MathRightShiftAssignment(loc, a, b) }
+      if k == K::URSHIFTEQ { return new AST.LogicalRightShiftAssignment(loc, a, b) }
+      throw fail() // unreachable: exhaustive over isAssignOp's kinds
+    }
+    return a
+  }
+
+  /**
+   * `match {` after an expression. `match` is an ordinary name anywhere else. On a line of its
+   * own it continues the expression above only when a `case` follows: `match { x -> x }` there is
+   * a call.
+   */
+  def matchFollows(): Boolean {
+    if kind(1) == K::ID && image(1) == "match" && kind(2) == K::LBRACE { return true }
+    val i = rawIndexSkippingEol(0)
+    if i == pos || rawAt(i).kind != K::ID || rawAt(i).image != "match" || rawAt(i + 1).kind != K::LBRACE { return false }
+    var j: Int = i + 2
+    while rawAt(j).kind == K::EOL { j += 1 }
+    return rawAt(j).kind == K::K_CASE
+  }
+
+  /** An expression with any `match { ... }` after it; `match` binds looser than every operator but assignment. */
+  def matchable(): AST.Expression {
+    var a: AST.Expression = pipeline()
+    while matchFollows() { a = matchExpression(a) }
+    return a
+  }
+
+  def pipeContinuationFollows(): Boolean = rawAt(rawIndexSkippingEol(0)).kind == K::PIPELINE
+
+  def pipeline(): AST.Expression {
+    var a: AST.Expression = logicalOr()
+    while pipeContinuationFollows() {
+      eols()
+      val t = expect(K::PIPELINE)
+      eols()
+      val b = logicalOr()
+      a = pipeInto(p(t), a, b)
+    }
+    return a
+  }
+
+  static def prepend(args: JList[AST.Expression], value: AST.Expression): JList[AST.Expression] {
+    val result = new ArrayList[AST.Expression]()
+    result.add(value)
+    result.addAll(args)
+    return result
+  }
+
+  def pipeInto(loc: Location, value: AST.Expression, rhs: AST.Expression): AST.Expression {
+    rhs match {
+      case call: AST.UnqualifiedMethodCall =>
+        return new AST.UnqualifiedMethodCall(loc, call.name(), prepend(call.argsList(), value), call.typeArgsList())
+      case id: AST.Id =>
+        return new AST.UnqualifiedMethodCall(loc, id.name(), one(value), NO_TYPES)
+      case call: AST.MethodCall =>
+        return new AST.MethodCall(loc, call.target(), call.name(), prepend(call.argsList(), value), call.typeArgsList())
+      case s: AST.MemberSelection =>
+        return new AST.MethodCall(loc, s.target(), s.name(), one(value), NO_TYPES)
+      case call: AST.StaticMethodCall =>
+        return new AST.StaticMethodCall(loc, call.typeRef(), call.name(), prepend(call.argsList(), value), call.typeArgsList())
+      case s: AST.StaticMemberSelection =>
+        return new AST.StaticMethodCall(loc, s.typeRef(), s.name(), one(value), NO_TYPES)
+      case _ =>
+        throw fail() // a semantic check on the already-parsed rhs shape, not a token expectation
+    }
+  }
+
+  def logicalOr(): AST.Expression {
+    var a: AST.Expression = logicalAnd()
+    while true {
+      val k = kind(1)
+      if k == K::OR {
+        next()
+        eols()
+        val b = logicalAnd()
+        a = new AST.LogicalOr(span(a, b), a, b)
+      } else if k == K::ELVIS {
+        next()
+        eols()
+        val k2 = kind(1)
+        val b: AST.Expression =
+          if k2 == K::K_THROW { throwExpression() }
+          else if k2 == K::K_RETURN { returnExpression() }
+          else { logicalAnd() }
+        a = new AST.Elvis(span(a, b), a, b)
+      } else {
+        return a
+      }
+    }
+    return a
+  }
+
+  def logicalAnd(): AST.Expression {
+    var a: AST.Expression = bitOr()
+    while kind(1) == K::AND {
+      next()
+      eols()
+      val b = bitOr()
+      a = new AST.LogicalAnd(span(a, b), a, b)
+    }
+    return a
+  }
+
+  def bitOr(): AST.Expression {
+    var a: AST.Expression = xor()
+    while kind(1) == K::BAR {
+      next()
+      eols()
+      val b = xor()
+      a = new AST.BitOr(span(a, b), a, b)
+    }
+    return a
+  }
+
+  def xor(): AST.Expression {
+    var a: AST.Expression = bitAnd()
+    while kind(1) == K::EOR {
+      next()
+      eols()
+      val b = bitAnd()
+      a = new AST.XOR(span(a, b), a, b)
+    }
+    return a
+  }
+
+  def bitAnd(): AST.Expression {
+    var a: AST.Expression = equal()
+    while kind(1) == K::AMP {
+      next()
+      eols()
+      val b = equal()
+      a = new AST.BitAnd(span(a, b), a, b)
+    }
+    return a
+  }
+
+  def equal(): AST.Expression {
+    var a: AST.Expression = comparative()
+    while true {
+      val k = kind(1)
+      if k != K::REFEQ && k != K::REFNOTEQ && k != K::EQ && k != K::NOTEQ { return a }
+      next()
+      eols()
+      val b = comparative()
+      if k == K::REFEQ {
+        a = new AST.ReferenceEqual(span(a, b), a, b)
+      } else if k == K::REFNOTEQ {
+        a = new AST.ReferenceNotEqual(span(a, b), a, b)
+      } else if k == K::EQ {
+        a = new AST.Equal(span(a, b), a, b)
+      } else {
+        a = new AST.NotEqual(span(a, b), a, b)
+      }
+    }
+    return a
+  }
+
+  def comparative(): AST.Expression {
+    var a: AST.Expression = rangeExpr()
+    while true {
+      val k = kind(1)
+      if k == K::K_IS {
+        val t = next()
+        eols()
+        val ty = typ()
+        a = new AST.IsInstance(p(t), a, ty)
+      } else if k == K::LTEQ || k == K::GTEQ || k == K::LT || k == K::GT {
+        next()
+        eols()
+        val b = rangeExpr()
+        if k == K::LTEQ {
+          a = new AST.LessOrEqual(span(a, b), a, b)
+        } else if k == K::GTEQ {
+          a = new AST.GreaterOrEqual(span(a, b), a, b)
+        } else if k == K::LT {
+          a = new AST.LessThan(span(a, b), a, b)
+        } else {
+          a = new AST.GreaterThan(span(a, b), a, b)
+        }
+      } else {
+        return a
+      }
+    }
+    return a
+  }
+
+  def rangeNew(loc: Location, start: AST.Expression, end: AST.Expression, inclusive: Boolean): AST.Expression {
+    val args = new ArrayList[AST.Expression]()
+    args.add(start)
+    args.add(end)
+    args.add(new AST.BooleanLiteral(loc, inclusive))
+    return new AST.NewObject(loc, new AST.TypeNode(loc, new AST.ReferenceType("onion.Range", true), false), args)
+  }
+
+  def rangeExpr(): AST.Expression {
+    val a = bitShift()
+    val k = kind(1)
+    if k == K::DOTDOT_LT || k == K::DOTDOT {
+      val t = next()
+      eols()
+      val b = bitShift()
+      return rangeNew(p(t), a, b, k == K::DOTDOT)
+    }
+    return a
+  }
+
+  def bitShift(): AST.Expression {
+    var e1: AST.Expression = additive()
+    while true {
+      val k = kind(1)
+      if k != K::L2S && k != K::R2S && k != K::R3S { return e1 }
+      next()
+      eols()
+      val e2 = additive()
+      if k == K::L2S {
+        e1 = new AST.MathLeftShift(span(e1, e2), e1, e2)
+      } else if k == K::R2S {
+        e1 = new AST.MathRightShift(span(e1, e2), e1, e2)
+      } else {
+        e1 = new AST.LogicalRightShift(span(e1, e2), e1, e2)
+      }
+    }
+    return e1
+  }
+
+  def additive(): AST.Expression {
+    var e1: AST.Expression = unaryPrefix()
+    while true {
+      val k = kind(1)
+      if k == K::PLUS {
+        next()
+        eols()
+        val e2 = unaryPrefix()
+        e1 = new AST.Addition(span(e1, e2), e1, e2)
+      } else if k == K::MINUS {
+        unaryMinus = null
+        next()
+        eols()
+        val e2 = unaryPrefix()
+        e1 = new AST.Subtraction(span(e1, e2), e1, e2)
+      } else {
+        return e1
+      }
+    }
+    return e1
+  }
+
+  def unaryPrefix(): AST.Expression {
+    val k = kind(1)
+    if k == K::PLUS {
+      val t = next()
+      return new AST.Posit(p(t), unaryPrefix())
+    }
+    if k == K::MINUS {
+      val t = next()
+      unaryMinus = t
+      return new AST.Negate(p(t), requireBareMinMagnitude(t, unaryPrefix()))
+    }
+    if k == K::NOT {
+      val t = next()
+      return new AST.Not(p(t), unaryPrefix())
+    }
+    if k == K::BN {
+      val t = next()
+      return new AST.BitNot(p(t), unaryPrefix())
+    }
+    return multitive()
+  }
+
+  def multitive(): AST.Expression {
+    var e1: AST.Expression = primarySuffix()
+    while true {
+      val k = kind(1)
+      if k != K::STAR && k != K::SLASH && k != K::PERC { return e1 }
+      next()
+      eols()
+      val e2 = mulOperand()
+      if k == K::STAR {
+        e1 = new AST.Multiplication(span(e1, e2), e1, e2)
+      } else if k == K::SLASH {
+        e1 = new AST.Division(span(e1, e2), e1, e2)
+      } else {
+        e1 = new AST.Modulo(span(e1, e2), e1, e2)
+      }
+    }
+    return e1
+  }
+
+  def mulOperand(): AST.Expression {
+    val k = kind(1)
+    if k == K::PLUS {
+      val t = next()
+      return new AST.Posit(p(t), mulOperand())
+    }
+    if k == K::MINUS {
+      val t = next()
+      unaryMinus = t
+      return new AST.Negate(p(t), requireBareMinMagnitude(t, mulOperand()))
+    }
+    if k == K::NOT {
+      val t = next()
+      return new AST.Not(p(t), mulOperand())
+    }
+    if k == K::BN {
+      val t = next()
+      return new AST.BitNot(p(t), mulOperand())
+    }
+    return primarySuffix()
+  }
+
+  def dotContinuationFollows(): Boolean {
+    val k = rawAt(rawIndexSkippingEol(0)).kind
+    return k == K::DOT || k == K::SAFE_ACCESS
+  }
+
+  def suffixContinues(): Boolean {
+    val k = kind(1)
+    if k == K::SAFE_INDEX || k == K::DOT || k == K::SAFE_ACCESS || k == K::K_AS || k == K::NOT_NULL { return true }
+    if k == K::LBRACKET || k == K::PLUSPLUS || k == K::MINUSMINUS { return true }
+    if k == K::ID && syntaxWordAhead() { return true }
+    return dotContinuationFollows()
+  }
+
+  /** The index between `[` and `]`: an operand position, line breaks allowed around it. */
+  def bracketedTerm(): AST.Expression {
+    enterOperand()
+    try {
+      eols()
+      val x = term()
+      eols()
+      return x
+    } finally {
+      leaveCondition()
+    }
+  }
+
+  static val SUFFIX_KINDS: Int[] = kinds([K::LBRACKET, K::SAFE_INDEX, K::DOT, K::SAFE_ACCESS, K::K_AS, K::PLUSPLUS, K::NOT_NULL, K::MINUSMINUS])
+
+  def primarySuffix(): AST.Expression {
+    val from = pos
+    var e: AST.Expression = primary()
+    while suffixContinues() {
+      eols()
+      val k = kind(1)
+      if k == K::LBRACKET {
+        val t = next()
+        val a = bracketedTerm()
+        expect(K::RBRACKET)
+        e = new AST.Indexing(p(t), e, a)
+      } else if k == K::SAFE_INDEX {
+        val t = next()
+        val a = bracketedTerm()
+        expect(K::RBRACKET)
+        e = new AST.SafeIndexing(p(t), e, a)
+      } else if k == K::DOT {
+        e = dotSuffix(e)
+      } else if k == K::SAFE_ACCESS {
+        e = safeAccessSuffix(e)
+      } else if k == K::K_AS {
+        val t = next()
+        eols()
+        val ty = typ()
+        e = new AST.Cast(p(t), e, ty, false)
+      } else if k == K::PLUSPLUS {
+        val t = next()
+        noteAssigned(e)
+        e = new AST.PostIncrement(p(t), e)
+      } else if k == K::NOT_NULL {
+        val t = next()
+        e = new AST.NotNullAssertion(p(t), e)
+      } else if k == K::MINUSMINUS {
+        val t = next()
+        noteAssigned(e)
+        e = new AST.PostDecrement(p(t), e)
+      } else if k == K::ID {
+        e = syntaxWordUse(e, from)
+      } else {
+        recordExpectedAll(SUFFIX_KINDS)
+        throw fail()
+      }
+    }
+    return e
+  }
+
+  def trailingLambdaOpt(): AST.ClosureExpression? {
+    if trailingLambdaAhead() { return trailingLambda() }
+    return null
+  }
+
+  def typeArgsThenParen(): Boolean =
+    kind(1) == K::LBRACKET && looksLike(() -> {
+      typeArguments()
+      if !trailingLambdaAhead() {
+        eols()
+        expect(K::LPAREN)
+      }
+    })
+
+  /** After explicit type arguments: a call written with only a trailing lambda,
+   *  `C::m[T] { a -> ... }` anywhere, `C::m[T] { body }` outside a condition (#3200). */
+  def trailingLambdaAhead(): Boolean =
+    kind(1) == K::LBRACE && (looksLike(() -> { trailingLambdaHead() }) || !inCondition())
+
+  /** After explicit type arguments in a `::`/`super.`/bare call: `(`, or a trailing lambda with no parentheses. */
+  def parenOrLambdaAhead(): void {
+    if !trailingLambdaAhead() { expect(K::LPAREN) }
+  }
+
+  /** The `(args)` after explicit type arguments, absent when only a trailing lambda follows. */
+  def argsAfterTypeArgs(): JList[AST.Expression] = parenthesizedTerms()
+
+  /** `args` with the trailing lambda, when there is one, as the last argument. */
+  static def withLambda(args: JList[AST.Expression], lambda: AST.ClosureExpression?): JList[AST.Expression] {
+    if lambda == null { return args }
+    val result = new ArrayList[AST.Expression](args)
+    result.add(lambda)
+    return result
+  }
+
+  /** The arguments of `.name[T](args) { lambda }` after the type arguments. */
+  def argsAfterMemberTypeArgs(): JList[AST.Expression] {
+    var args: JList[AST.Expression] = NO_EXPRS
+    if !trailingLambdaAhead() {
+      eols()
+      expect(K::LPAREN)
+      eols()
+      args = terms()
+      expect(K::RPAREN)
+    }
+    return withLambda(args, trailingLambdaOpt())
+  }
+
+  /** The arguments of `.name(args) { lambda }`, at the `(`. */
+  def memberCallArgs(): JList[AST.Expression] {
+    next()
+    eols()
+    val args = terms()
+    expect(K::RPAREN)
+    return withLambda(args, trailingLambdaOpt())
+  }
+
+  def dotSuffix(e: AST.Expression): AST.Expression {
+    val t = expect(K::DOT)
+    eols()
+    val n = id()
+    if typeArgsThenParen() {
+      val tas = typeArguments()
+      val args = argsAfterMemberTypeArgs()
+      return new AST.MethodCall(through(n), e, c(n), args, tas)
+    }
+    if kind(1) == K::LPAREN {
+      val args = memberCallArgs()
+      return new AST.MethodCall(through(n), e, c(n), args, NO_TYPES)
+    }
+    val tl = trailingLambdaOpt()
+    if tl != null { return new AST.MethodCall(through(n), e, c(n), one(tl), NO_TYPES) }
+    return new AST.MemberSelection(p(t), e, c(n))
+  }
+
+  def safeAccessSuffix(e: AST.Expression): AST.Expression {
+    val t = expect(K::SAFE_ACCESS)
+    eols()
+    val n = id()
+    if typeArgsThenParen() {
+      val tas = typeArguments()
+      val args = argsAfterMemberTypeArgs()
+      return new AST.SafeMethodCall(p(t), e, c(n), args, tas)
+    }
+    if kind(1) == K::LPAREN {
+      val args = memberCallArgs()
+      return new AST.SafeMethodCall(p(t), e, c(n), args, NO_TYPES)
+    }
+    val tl = trailingLambdaOpt()
+    if tl != null { return new AST.SafeMethodCall(p(t), e, c(n), one(tl), NO_TYPES) }
+    return new AST.SafeMemberSelection(p(t), e, c(n))
+  }
+
+  def staticAccessAhead(): Boolean {
+    var k: Int = 1
+    val k1 = kind(1)
+    if k1 == K::ID {
+      while kind(k + 1) == K::DOT && kind(k + 2) == K::ID { k += 2 }
+    } else if !(k1 == K::FQCN || isBasicKind(k1)) {
+      return false
+    }
+    if kind(k + 1) == K::LBRACKET {
+      var depth: Int = 0
+      k += 1
+      var going: Boolean = true
+      while going && k <= 4096 {
+        val t = kind(k)
+        if t == K::LBRACKET {
+          depth += 1
+        } else if t == K::RBRACKET {
+          depth -= 1
+          if depth == 0 { going = false }
+        } else if t == K::EOF {
+          return false
+        }
+        if going { k += 1 }
+      }
+      if depth != 0 { return false }
+    }
+    return kind(k + 1) == K::COLON2
+  }
+
+  def arrowAfterParenAhead(): Boolean {
+    if kind(1) != K::LPAREN { return false }
+    var depth: Int = 0
+    var k: Int = 1
+    var going: Boolean = true
+    while going && k <= 4096 {
+      val kk = kind(k)
+      if kk == K::LPAREN {
+        depth += 1
+      } else if kk == K::RPAREN {
+        depth -= 1
+        if depth == 0 { going = false }
+      } else if kk == K::EOF {
+        return false
+      }
+      if going { k += 1 }
+    }
+    if depth != 0 { return false }
+    k += 1
+    while kind(k) == K::EOL { k += 1 }
+    return kind(k) == K::ARROW
+  }
+
+  /** `T::name[A](args) { lambda }` after the type arguments. */
+  def staticCallWithTypeArgs(ty: AST.TypeNode, n: Token, tas: JList[AST.TypeNode]): AST.Expression {
+    val es = withLambda(argsAfterTypeArgs(), trailingLambdaOpt())
+    return new AST.StaticMethodCall(through(n), ty, c(n), es, tas)
+  }
+
+  /** `T::name(args) { lambda }` at the `(`. */
+  def staticCall(ty: AST.TypeNode, n: Token): AST.Expression {
+    expect(K::LPAREN)
+    val args = terms()
+    expect(K::RPAREN)
+    val es = withLambda(args, trailingLambdaOpt())
+    return new AST.StaticMethodCall(through(n), ty, c(n), es, NO_TYPES)
+  }
+
+  /** The `Type::member` alternatives, in this order; falls through to `primaryRest`. */
+  def staticAccessPrimary(): AST.Expression {
+    if isBasicKind(kind(1)) && kind(2) == K::COLON2 && kind(3) == K::K_CLASS {
+      val ty = boxedClassType()
+      val t = expect(K::COLON2)
+      expect(K::K_CLASS)
+      return new AST.ClassLiteral(p(t), ty)
+    }
+    if isId(kind(1)) && kind(2) == K::DOT && looksLike(() -> { dottedClassType(); expect(K::COLON2); expect(K::K_CLASS) }) {
+      val ty = dottedClassType()
+      val t = expect(K::COLON2)
+      expect(K::K_CLASS)
+      return new AST.ClassLiteral(p(t), ty)
+    }
+    if (isId(kind(1)) || kind(1) == K::FQCN) && kind(2) == K::COLON2 && kind(3) == K::K_CLASS {
+      val ty = classType()
+      val t = expect(K::COLON2)
+      expect(K::K_CLASS)
+      return new AST.ClassLiteral(p(t), ty)
+    }
+    if looksLike(() -> { classType(); typeArguments(); expect(K::COLON2) }) {
+      val ty = classType()
+      val tas = typeArguments()
+      expect(K::COLON2)
+      val n = id()
+      expect(K::LPAREN)
+      val args = terms()
+      expect(K::RPAREN)
+      val es = withLambda(args, trailingLambdaOpt())
+      needsBodyRewrite = true
+      return new AST.TraitMethodCall(through(n), ty, tas, c(n), es)
+    }
+    if isBasicKind(kind(1)) {
+      if looksLike(() -> { boxedClassType(); expect(K::COLON2); id(); typeArguments(); parenOrLambdaAhead() }) {
+        val ty = boxedClassType()
+        expect(K::COLON2)
+        val n = id()
+        val tas = typeArguments()
+        return staticCallWithTypeArgs(ty, n, tas)
+      }
+      if looksLike(() -> { boxedClassType(); expect(K::COLON2); id(); expect(K::LPAREN) }) {
+        val ty = boxedClassType()
+        expect(K::COLON2)
+        val n = id()
+        return staticCall(ty, n)
+      }
+      if looksLike(() -> { boxedClassType(); expect(K::COLON2) }) {
+        val ty = boxedClassType()
+        val t = expect(K::COLON2)
+        val n = id()
+        return staticMemberOrCall(t, n, ty, trailingLambdaOpt())
+      }
+    }
+    if isId(kind(1)) && kind(2) == K::DOT {
+      if looksLike(() -> { dottedClassType(); expect(K::COLON2); id(); typeArguments(); parenOrLambdaAhead() }) {
+        val ty = dottedClassType()
+        expect(K::COLON2)
+        val n = id()
+        val tas = typeArguments()
+        return staticCallWithTypeArgs(ty, n, tas)
+      }
+      if looksLike(() -> { dottedClassType(); expect(K::COLON2); id(); expect(K::LPAREN) }) {
+        val ty = dottedClassType()
+        expect(K::COLON2)
+        val n = id()
+        return staticCall(ty, n)
+      }
+      if looksLike(() -> { dottedClassType(); expect(K::COLON2) }) {
+        val ty = dottedClassType()
+        val t = expect(K::COLON2)
+        val n = id()
+        return staticMemberOrCall(t, n, ty, trailingLambdaOpt())
+      }
+    }
+    if looksLike(() -> { classType(); expect(K::COLON2); id(); typeArguments(); parenOrLambdaAhead() }) {
+      val ty = classType()
+      expect(K::COLON2)
+      val n = id()
+      val tas = typeArguments()
+      return staticCallWithTypeArgs(ty, n, tas)
+    }
+    if (isId(kind(1)) || kind(1) == K::FQCN) && kind(2) == K::COLON2 && isId(kind(3)) && kind(4) == K::LPAREN {
+      val ty = classType()
+      expect(K::COLON2)
+      val n = id()
+      return staticCall(ty, n)
+    }
+    if (isId(kind(1)) || kind(1) == K::FQCN) && kind(2) == K::COLON2 {
+      val ty = classType()
+      val t = expect(K::COLON2)
+      val n = id()
+      return staticMemberOrCall(t, n, ty, trailingLambdaOpt())
+    }
+    return primaryRest()
+  }
+
+  /** `Type::name` is a member selection, unless a trailing lambda follows: then it is a call with that one argument. */
+  def staticMemberOrCall(colon2: Token, name: Token, ty: AST.TypeNode, tl: AST.ClosureExpression?): AST.Expression {
+    if tl == null { return new AST.StaticMemberSelection(p(colon2), ty, c(name)) }
+    return new AST.StaticMethodCall(through(name), ty, c(name), one(tl), NO_TYPES)
+  }
+
+  def lambdaOrParen(): AST.Expression {
+    if looksLike(() -> { lambdaHead() }) { return arrowAnonymousFunction() }
+    expect(K::LPAREN)
+    val e = bracketedTerm()
+    expect(K::RPAREN)
+    return e
+  }
+
+  def primary(): AST.Expression {
+    if kind(1) == K::K_SUPER {
+      if looksLike(() -> { expect(K::K_SUPER); eols(); expect(K::DOT); eols(); id(); typeArguments(); parenOrLambdaAhead() }) {
+        val t = next()
+        eols()
+        expect(K::DOT)
+        eols()
+        val n = id()
+        val tas = typeArguments()
+        val es = withLambda(argsAfterTypeArgs(), trailingLambdaOpt())
+        return new AST.SuperMethodCall(p(t), c(n), es, tas)
+      }
+      next()
+      eols()
+      expect(K::DOT)
+      eols()
+      val n = id()
+      val es = withLambda(parenthesizedTerms(), trailingLambdaOpt())
+      return new AST.SuperMethodCall(through(n), c(n), es, NO_TYPES)
+    }
+    return if staticAccessAhead() { staticAccessPrimary() } else { primaryRest() }
+  }
+
+  static val PRIMARY_KINDS: Int[] = kinds([K::ID, K::QUOTED_ID, K::LBRACKET, K::LPAREN, K::K_NEW, K::K_SELF, K::K_THIS,
+    K::INTEGER, K::FLOAT, K::CHARACTER, K::STRING, K::MULTI_LINE_STRING,
+    K::RE_STRING, K::FILE_STRING, K::HTTP_STRING, K::SCHEME_STRING, K::K_TRUE, K::K_FALSE, K::K_NULL])
+
+  /** The rest of `[ ... ]` in the DEFAULT state: line breaks are invisible inside the brackets. */
+  def bracketLiteral(): AST.Expression {
+    enterDefault()
+    val t = next()
+    enterOperand()
+    try {
+      eols()
+      val e = bracketLiteralRest(t)
+      leaveDefault()
+      return e
+    } finally {
+      leaveCondition()
+    }
+  }
+
+  def primaryRest(): AST.Expression {
+    val k = kind(1)
+    if isId(k) {
+      if kind(2) == K::NOT && kind(3) == K::LPAREN && adjacent(peek(1), peek(2)) && adjacent(peek(2), peek(3)) { return syntaxCall() }
+      if kind(2) == K::LBRACKET && looksLike(() -> { id(); typeArguments(); parenOrLambdaAhead() }) {
+        val t = id()
+        val tas = typeArguments()
+        val es = withLambda(argsAfterTypeArgs(), trailingLambdaOpt())
+        return new AST.UnqualifiedMethodCall(through(t), c(t), es, tas)
+      }
+      if kind(2) == K::LPAREN {
+        val t = id()
+        expect(K::LPAREN)
+        val args = terms()
+        expect(K::RPAREN)
+        val es = withLambda(args, trailingLambdaOpt())
+        return new AST.UnqualifiedMethodCall(through(t), c(t), es, NO_TYPES)
+      }
+      if kind(2) == K::ARROW { return arrowAnonymousFunction() }
+      val t = id()
+      val tl = trailingLambdaOpt()
+      if tl == null { return new AST.Id(p(t), c(t)) }
+      return new AST.UnqualifiedMethodCall(through(t), c(t), one(tl), NO_TYPES)
+    }
+    if k == K::LBRACKET { return bracketLiteral() }
+    if k == K::LPAREN {
+      if arrowAfterParenAhead() { return lambdaOrParen() }
+      next()
+      val e = bracketedTerm()
+      expect(K::RPAREN)
+      return e
+    }
+    if k == K::K_DO && kind(2) == K::LBRACKET { return doExpression() }
+    if k == K::K_NEW {
+      if looksLike(() -> { expect(K::K_NEW); rawType(); expect(K::LBRACKET); expect(K::RBRACKET); expect(K::LBRACE) }) {
+        val t = next()
+        val ty = rawType()
+        expect(K::LBRACKET)
+        expect(K::RBRACKET)
+        expect(K::LBRACE)
+        eols()
+        val es = terms()
+        expect(K::RBRACE)
+        return new AST.NewArrayWithValues(p(t), ty, es)
+      }
+      return newExpression()
+    }
+    if k == K::K_SELF { return new AST.CurrentInstance(p(next())).writtenAsSelf() }
+    if k == K::K_THIS { return new AST.CurrentInstance(p(next())) }
+    if k == K::INTEGER { return integerLiteral() }
+    if k == K::FLOAT { return floatLiteral() }
+    if k == K::CHARACTER {
+      val t = next()
+      return new AST.CharacterLiteral(p(t), unescape(t.image.substring(1, t.image.length() - 1)).charAt(0))
+    }
+    if k == K::STRING || k == K::MULTI_LINE_STRING { return stringLiteral() }
+    if k == K::RE_STRING { return schemeCall(next(), 2) }
+    if k == K::FILE_STRING { return schemeCall(next(), 4) }
+    if k == K::HTTP_STRING { return schemeCall(next(), 4) }
+    if k == K::SCHEME_STRING {
+      val t = next()
+      return schemeCall(t, t.image.indexOf("\""))
+    }
+    if k == K::K_TRUE { return new AST.BooleanLiteral(p(next()), true) }
+    if k == K::K_FALSE { return new AST.BooleanLiteral(p(next()), false) }
+    if k == K::K_NULL { return new AST.NullLiteral(p(next())) }
+    recordExpectedAll(PRIMARY_KINDS)
+    throw fail()
+  }
+
+  def newBracketsAreTypeArgs(): Boolean {
+    val before = last
+    if before != null && isBasicKind(before.kind) { return false }
+    var depth: Int = 0
+    var i: Int = 1
+    var firstKind: Int = -1
+    var firstImage: String? = null
+    var topLevelTokens: Int = 0
+    var sawTypeMarker: Boolean = false
+    var sawValueMarker: Boolean = false
+    var sawNestedBracket: Boolean = false
+    var closeIndex: Int = -1
+    var going: Boolean = true
+    while going {
+      val t = peek(i)
+      val k = t.kind
+      if k == K::EOF {
+        going = false
+      } else if k == K::LBRACKET {
+        depth += 1
+        if depth > 1 { sawNestedBracket = true }
+        i += 1
+      } else if k == K::RBRACKET {
+        depth -= 1
+        if depth == 0 {
+          closeIndex = i
+          going = false
+        }
+        i += 1
+      } else {
+        if depth == 1 && k != K::EOL {
+          if firstKind == -1 {
+            firstKind = k
+            firstImage = t.image
+          }
+          topLevelTokens += 1
+          if k == K::COMMA || k == K::QUESTION || k == K::K_EXTENDS || k == K::K_SUPER || k == K::FQCN || k == K::SAFE_INDEX {
+            sawTypeMarker = true
+          } else if k == K::DOT || k == K::LPAREN {
+            sawValueMarker = true
+          }
+        }
+        i += 1
+      }
+    }
+    if closeIndex < 0 { return true }
+    var j: Int = closeIndex + 1
+    while kind(j) == K::EOL { j += 1 }
+    if kind(j) == K::LPAREN { return true }
+    if sawValueMarker { return false }
+    if sawNestedBracket || sawTypeMarker { return true }
+    if topLevelTokens == 1 && firstKind != -1 {
+      if firstKind == K::INTEGER { return false }
+      if isBasicKind(firstKind) { return true }
+      if firstKind == K::ID {
+        val image = firstImage
+        if image == null || image.isEmpty() { return false }
+        return JCharacter::isUpperCase(image.charAt(0))
+      }
+      return false
+    }
+    return false
+  }
+
+  def moreSizes(sizes: ArrayList[AST.Expression]): void {
+    while kind(1) == K::LBRACKET && kind(2) != K::RBRACKET {
+      next()
+      eols()
+      sizes.add(term())
+      expect(K::RBRACKET)
+    }
+  }
+
+  // Trailing empty dimensions: `new Int[n][]` allocates n null rows of Int[]
+  def emptyDimensions(element: AST.TypeNode): AST.TypeNode {
+    var result: AST.TypeNode = element
+    while kind(1) == K::LBRACKET && kind(2) == K::RBRACKET {
+      next()
+      next()
+      result = new AST.TypeNode(result.location(), new AST.ArrayType(result.desc()), result.isRelaxed())
+    }
+    return result
+  }
+
+  def newExpression(): AST.Expression {
+    val t = expect(K::K_NEW)
+    var ty: AST.TypeNode = rawType()
+    if kind(1) == K::LBRACKET && newBracketsAreTypeArgs() {
+      next()
+      eols()
+      val newTas = new ArrayList[AST.TypeDescriptor]()
+      newTas.add(typ().desc())
+      while accept(K::COMMA) {
+        eols()
+        newTas.add(typ().desc())
+      }
+      eols()
+      expect(K::RBRACKET)
+      ty = new AST.TypeNode(ty.location(), new AST.ParameterizedType(ty.desc(), newTas), ty.isRelaxed())
+    }
+    if kind(1) == K::LBRACKET && kind(2) != K::RBRACKET {
+      val sizes = new ArrayList[AST.Expression]()
+      moreSizes(sizes)
+      return new AST.NewArray(p(t), emptyDimensions(ty), sizes)
+    }
+    if kind(1) == K::SAFE_INDEX && kind(2) != K::RBRACKET {
+      next()
+      eols()
+      val sizes = new ArrayList[AST.Expression]()
+      sizes.add(term())
+      expect(K::RBRACKET)
+      moreSizes(sizes)
+      val nty = emptyDimensions(new AST.TypeNode(ty.location(), new AST.NullableType(ty.desc()), ty.isRelaxed()))
+      return new AST.NewArray(p(t), nty, sizes)
+    }
+    var es: JList[AST.Expression] = NO_EXPRS
+    if kind(1) == K::LPAREN {
+      next()
+      eols()
+      es = terms()
+      expect(K::RPAREN)
+    }
+    return new AST.NewObject(p(t), ty, es)
+  }
+
+  def argumentExpr(): AST.Expression {
+    if isId(kind(1)) && kind(2) == K::ASSIGN {
+      val n = id()
+      expect(K::ASSIGN)
+      eols()
+      val e = term()
+      return new AST.NamedArgument(p(n), c(n), e)
+    }
+    return term()
+  }
+
+  def terms(): JList[AST.Expression] {
+    enterOperand()
+    try {
+      eols()
+      if kind(1) == K::RPAREN { return NO_EXPRS }
+      val args = new ArrayList[AST.Expression]()
+      args.add(argumentExpr())
+      while accept(K::COMMA) {
+        eols()
+        args.add(argumentExpr())
+      }
+      eols()
+      return args
+    } finally {
+      leaveCondition()
+    }
+  }
+
+  def bracketLiteralRest(t: Token): AST.Expression {
+    if kind(1) == K::COLON {
+      next()
+      eols()
+      expect(K::RBRACKET)
+      return new AST.MapLiteral(p(t), new ArrayList[AST.Pair[AST.Expression, AST.Expression]]())
+    }
+    if kind(1) == K::RBRACKET {
+      next()
+      return new AST.ListLiteral(p(t), NO_EXPRS)
+    }
+    val first = argumentExpr()
+    if kind(1) == K::COLON {
+      next()
+      eols()
+      val entries = new ArrayList[AST.Pair[AST.Expression, AST.Expression]]()
+      entries.add(AST::pair(first, term()))
+      while accept(K::COMMA) {
+        eols()
+        val k = term()
+        expect(K::COLON)
+        eols()
+        entries.add(AST::pair(k, term()))
+      }
+      eols()
+      expect(K::RBRACKET)
+      return new AST.MapLiteral(p(t), entries)
+    }
+    // The map alternative's `:` stays in the expected set at this decision point (a Ruby
+    // `["k" => "v"]` fails right here, and its diagnostic must say `:` was possible so the
+    // old-lambda-arrow hint knows not to fire).
+    recordExpected(K::COLON)
+    val elems = new ArrayList[AST.Expression]()
+    elems.add(first)
+    while accept(K::COMMA) {
+      eols()
+      elems.add(argumentExpr())
+    }
+    eols()
+    expect(K::RBRACKET)
+    return new AST.ListLiteral(p(t), elems)
+  }
+
+  def functionTypeNode(t: Token, arity: Int): AST.TypeNode =
+    new AST.TypeNode(p(t), new AST.ReferenceType("onion.Function" + arity, true), true)
+
+  def arrowAnonymousFunction(): AST.ClosureExpression {
+    enterDefault()
+    val parenthesized = kind(1) == K::LPAREN
+    val t: Token = if parenthesized { next() } else { id() }
+    var args: JList[AST.Argument] = NO_ARGS
+    if parenthesized {
+      args = lambdaArgs(true)
+      expect(K::RPAREN)
+    } else {
+      val only = new ArrayList[AST.Argument]()
+      only.add(new AST.Argument(p(t), c(t), null, null, false))
+      args = only
+    }
+    eols()
+    expect(K::ARROW)
+    eols()
+    if kind(1) == K::LBRACE {
+      val body = block()
+      val ty = functionTypeNode(t, args.size())
+      leaveDefault()
+      return new AST.ClosureExpression(p(t), ty, "call", args, null, body)
+    }
+    leaveDefault()
+    enterAssignScope()
+    val eb = term()
+    val elems = new ArrayList[AST.BlockElement]()
+    elems.add(eb)
+    val body = new AST.BlockExpression(eb.location(), elems, leaveAssignScope())
+    return new AST.ClosureExpression(p(t), functionTypeNode(t, args.size()), "call", args, null, body)
+  }
+
+  def doExpression(): AST.DoExpression {
+    enterDefault()
+    val t = expect(K::K_DO)
+    expect(K::LBRACKET)
+    val monadType = typ()
+    expect(K::RBRACKET)
+    expect(K::LBRACE)
+    doBlockDepth += 1
+    eols()
+    val stmts = doClauses()
+    eols()
+    expect(K::RBRACE)
+    doBlockDepth -= 1
+    leaveDefault()
+    needsBodyRewrite = true
+    return new AST.DoExpression(p(t), monadType, stmts)
+  }
+
+  def doClauses(): JList[Object] {
+    val stmts = new ArrayList[Object]()
+    stmts.add(doClause())
+    var going: Boolean = true
+    while going {
+      if kind(1) == K::SEMI {
+        next()
+      } else if kind(1) == K::RBRACE || kind(1) == K::EOF {
+        going = false
+      } else {
+        stmts.add(doClause())
+      }
+    }
+    return stmts
+  }
+
+  def doClause(): Object {
+    if kind(1) == K::K_YIELD {
+      val t = next()
+      eols()
+      return new AST.YieldStatement(p(t), term())
+    }
+    if isId(kind(1)) && looksLike(() -> { id(); eols(); expect(K::LARROW) }) {
+      val t = id()
+      eols()
+      expect(K::LARROW)
+      eols()
+      return new AST.DoBinding(p(t), c(t), term())
+    }
+    return term()
+  }
+
+  def trailingLambda(): AST.ClosureExpression {
+    enterDefault()
+    val t = expect(K::LBRACE)
+    eols()
+    var args: JList[AST.Argument] = NO_ARGS
+    if looksLike(() -> { trailingLambdaHeadAfterBrace() }) {
+      args = lambdaArgs(false)
+      eols()
+      expect(K::ARROW)
+      eols()
+    } else if kind(1) == K::K_CASE || parenthesizedLambdaHeadAhead() || oldArrowLambdaHeadAhead() {
+      // No arrow: a zero-parameter lambda. The slips that have hints (`{ (k, v) -> }`,
+      // `{ x => }`, `switch (x) { case ... }`) are reported at the `{`, expecting `->`,
+      // exactly where their classifier cases read them.
+      adoptFailureAt1(t, K::ARROW)
+      throw fail()
+    }
+    enterOperand()
+    enterAssignScope()
+    val stmts = if kind(1) != K::RBRACE { blockElements() } else { NO_ELEMENTS }
+    eols()
+    expect(K::RBRACE)
+    leaveCondition()
+    val body = new AST.BlockExpression(p(t), stmts, leaveAssignScope())
+    val ty = functionTypeNode(t, args.size())
+    leaveDefault()
+    return new AST.ClosureExpression(p(t), ty, "call", args, null, body)
+  }
+
+public:
+  def term(): AST.Expression = expression()
+}

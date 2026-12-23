@@ -1,0 +1,838 @@
+module onion.compiler.parser
+
+import {
+  java.util.ArrayList
+  java.util.Collections
+  java.util.List as JList
+  onion.compiler.AST
+  onion.compiler.Location
+  onion.compiler.parser.TokenKinds as K
+}
+
+/** Functions, types and their members. */
+abstract class DeclarationParser(text: String, lineBase: Int, colBase: Int) extends StatementParser(text, lineBase, colBase) {
+protected:
+  static val NO_TYPE_PARAMS: JList[AST.TypeParameter] = Collections::emptyList[AST.TypeParameter]()
+  static val NO_ANNOTATIONS: JList[AST.Annotation] = Collections::emptyList[AST.Annotation]()
+  static val TYPE_DECL_KINDS: Int[] = kinds([K::K_INTERFACE, K::K_TRAIT, K::K_CLASS, K::K_RECORD, K::K_ENUM])
+
+  /** True while a record's brace body is being parsed (read by error recovery). */
+  var inRecordBody: Boolean = false
+
+  // The hosts of the type being parsed, outermost first, and the nested types found so far.
+  val typeHosts: ArrayList[String] = new ArrayList[String]()
+  val hoistedTypes: ArrayList[AST.TypeDeclaration] = new ArrayList[AST.TypeDeclaration]()
+
+  // The `invariant` and `history` clauses of the type body being parsed.
+  var invariantClauses: ArrayList[AST.Expression] = new ArrayList[AST.Expression]()
+  var historyClauses: ArrayList[AST.Expression] = new ArrayList[AST.Expression]()
+
+  def extensionDecl(): AST.ExtensionDeclaration {
+    val t = expect(K::K_EXTENSION)
+    val tparams = if kind(1) == K::LBRACKET { typeParams() } else { NO_TYPE_PARAMS }
+    val receiver = typ()
+    expect(K::LBRACE)
+    val methods = new ArrayList[AST.MethodDeclaration]()
+    while kind(1) != K::RBRACE {
+      val mset = if isModifierKind(kind(1)) { modifiers() } else { 0 }
+      methods.add(methodDecl(mset))
+    }
+    expect(K::RBRACE)
+    return new AST.ExtensionDeclaration(p(t), receiver, methods, tparams)
+  }
+
+  def instanceDecl(): AST.InstanceDeclaration {
+    val t = expect(K::K_INSTANCE)
+    val traitType = typ()
+    expect(K::LBRACE)
+    val methods = new ArrayList[AST.MethodDeclaration]()
+    while kind(1) != K::RBRACE {
+      val mset = if isModifierKind(kind(1)) { modifiers() } else { 0 }
+      methods.add(methodDecl(mset))
+    }
+    expect(K::RBRACE)
+    accept(K::SEMI)
+    return new AST.InstanceDeclaration(p(t), AST::M_PUBLIC(), traitType, methods)
+  }
+
+  def varDecl(modifiers: Int): AST.GlobalVariableDeclaration {
+    enterSection()
+    if kind(1) != K::K_VAL && kind(1) != K::K_VAR {
+      recordExpected2(K::K_VAL, K::K_VAR)
+      throw fail()
+    }
+    val keyword = next()
+    val name = id()
+    expect(K::COLON)
+    val ty = typ()
+    val e: AST.Expression? = if accept(K::ASSIGN) { term() } else { null }
+    eos()
+    val mods = if keyword.kind == K::K_VAL { modifiers | AST::M_FINAL() } else { modifiers }
+    return new AST.GlobalVariableDeclaration(p(keyword), mods, c(name), ty, slot(e))
+  }
+
+  def typeAliasDecl(modifiers: Int): AST.TypeAliasDeclaration {
+    enterSection()
+    val t = expect(K::K_TYPE)
+    val name = id()
+    val tparams = if kind(1) == K::LBRACKET { typeParams() } else { NO_TYPE_PARAMS }
+    expect(K::ASSIGN)
+    val target = typ()
+    eos()
+    return new AST.TypeAliasDeclaration(p(t), modifiers, c(name), tparams, target)
+  }
+
+  def parenthesizedArgs(): JList[AST.Argument] {
+    if !accept(K::LPAREN) { return NO_ARGS }
+    val a = argsList()
+    expect(K::RPAREN)
+    return a
+  }
+
+  def funDecl(modifiers: Int): AST.FunctionDeclaration {
+    val anns = annotations()
+    val t1 = expect(K::K_DEF)
+    val t2 = id()
+    val tparams = if kind(1) == K::LBRACKET { typeParams() } else { NO_TYPE_PARAMS }
+    val args = parenthesizedArgs()
+    val ty: AST.TypeNode? = if accept(K::COLON) { returnType() } else { null }
+    val throwsTypes = if kind(1) == K::K_THROWS { throwsClause() } else { NO_TYPES }
+    // Contract clauses (RFC #2557), as on a method. A top-level function does not open a section
+    // before its body, so line breaks here are already invisible: the clauses read the same way.
+    val reqs = new ArrayList[AST.Expression]()
+    val enss = new ArrayList[AST.Expression]()
+    contractClauses(reqs, enss)
+    val k = kind(1)
+    if k == K::LBRACE {
+      val b = block()
+      return new AST.FunctionDeclaration(p(t1), modifiers, c(t2), args, slot(ty), b, tparams, throwsTypes, anns, reqs, enss)
+    }
+    if k == K::ASSIGN {
+      enterSection()
+      next()
+      eols()
+      enterAssignScope()
+      val e = term()
+      eos()
+      val bodyElems = new ArrayList[AST.BlockElement]()
+      if isVoidReturnType(ty) { bodyElems.add(e) } else { bodyElems.add(new AST.ReturnExpression(p(t1), e)) }
+      return new AST.FunctionDeclaration(p(t1), modifiers, c(t2), args, slot(ty),
+        new AST.BlockExpression(p(t1), bodyElems, leaveAssignScope()), tparams, throwsTypes, anns, reqs, enss)
+    }
+    enterSection()
+    eos()
+    return new AST.FunctionDeclaration(p(t1), modifiers, c(t2), args, slot(ty), null, tparams, throwsTypes, anns, reqs, enss)
+  }
+
+  def throwsClause(): JList[AST.TypeNode] {
+    expect(K::K_THROWS)
+    val types = new ArrayList[AST.TypeNode]()
+    types.add(thrownType())
+    while accept(K::COMMA) { types.add(thrownType()) }
+    return types
+  }
+
+  /** A class name, qualified or not: `IOException`, `java.io.IOException`. */
+  def thrownType(): AST.TypeNode = if isBasicKind(kind(1)) { classType() } else { rawType() }
+
+  def toolDecl(): AST.FunctionDeclaration {
+    val t1 = expect(K::ID)
+    val t2 = id()
+    val anns = new ArrayList[AST.Annotation]()
+    anns.add(new AST.Annotation(p(t1), "onion.tool"))
+    expect(K::LPAREN)
+    val args = argsList()
+    expect(K::RPAREN)
+    val ty: AST.TypeNode? = if accept(K::COLON) { returnType() } else { null }
+    if image(1) == "requires" && image(2) == "{" {
+      expect(K::ID)
+      expect(K::LBRACE)
+      eols()
+      anns.add(new AST.Annotation(p(t1), "requires:" + capability()))
+      while accept(K::COMMA) {
+        eols()
+        anns.add(new AST.Annotation(p(t1), "requires:" + capability()))
+      }
+      eols()
+      expect(K::RBRACE)
+    }
+    val b = block()
+    return new AST.FunctionDeclaration(p(t1), 0, c(t2), args, slot(ty), b, NO_TYPE_PARAMS, NO_TYPES, anns, NO_EXPRS, NO_EXPRS)
+  }
+
+  def capability(): String {
+    val n = id()
+    if accept(K::LPAREN) {
+      val a = id()
+      expect(K::RPAREN)
+      return n.image + "(" + a.image + ")"
+    }
+    return n.image
+  }
+
+  def typeDecl(modifiers: Int): AST.TypeDeclaration {
+    val k = kind(1)
+    if k == K::K_INTERFACE { return interfaceDecl(modifiers) }
+    if k == K::K_TRAIT { return traitDecl(modifiers) }
+    if k == K::K_CLASS { return classDecl(modifiers) }
+    if k == K::K_RECORD { return recordDecl(modifiers) }
+    if k == K::K_ENUM { return enumDecl(modifiers) }
+    recordExpectedAll(TYPE_DECL_KINDS)
+    throw fail()
+  }
+
+  static val MODIFIER_KINDS: Int[] = kinds([K::K_FINAL, K::K_INTERNAL, K::K_VOLATILE, K::K_ABSTRACT, K::K_SYNCHRONIZED, K::K_STATIC,
+    K::K_OVERRIDE, K::K_SEALED])
+
+  static val MEMBER_KINDS: Int[] = kinds([K::K_VAL, K::K_VAR, K::K_FORWARD, K::K_DEF, K::ANNOTATION])
+
+  def modifiers(): Int {
+    val k0 = kind(1)
+    if !isModifierKind(k0) {
+      recordExpectedAll(MODIFIER_KINDS)
+      throw fail()
+    }
+    next()
+    var mset: Int = modifierBit(k0)
+    var going: Boolean = true
+    while going {
+      val k = kind(1)
+      if isModifierKind(k) && (modifierBit(k) & mset) == 0 {
+        next()
+        mset = mset | modifierBit(k)
+      } else {
+        going = false
+      }
+    }
+    return mset
+  }
+
+  static def isMemberStart(k: Int): Boolean =
+    isModifierKind(k) || k == K::K_VAL || k == K::K_VAR || k == K::K_FORWARD || k == K::K_DEF || k == K::ANNOTATION
+
+  def optionalModifiers(): Int = if isModifierKind(kind(1)) { modifiers() } else { 0 }
+
+  def defaultSection(): AST.AccessSection {
+    val members = new ArrayList[AST.MemberDeclaration]()
+    // A body may open with a clause (`invariant n >= 0`); then the section starts at the first member.
+    while typeClauseAhead() { typeClause() }
+    var mset: Int = optionalModifiers()
+    var location: Location? = null
+    if nestedTypeStart() {
+      location = nestedTypeDecl(mset, AST::M_PRIVATE())
+    } else {
+      val first = memberDecl(mset)
+      members.add(first)
+      location = first.location()
+    }
+    while isMemberStart(kind(1)) || typeClauseAhead() || nestedTypeStart() {
+      if typeClauseAhead() {
+        typeClause()
+      } else {
+        mset = optionalModifiers()
+        if nestedTypeStart() { nestedTypeDecl(mset, AST::M_PRIVATE()) } else { members.add(memberDecl(mset)) }
+      }
+    }
+    recordExpectedAll(MEMBER_KINDS)
+    return new AST.AccessSection(slot(location), AST::M_PRIVATE(), members)
+  }
+
+  def accessSection(): AST.AccessSection {
+    val t = next()
+    var sectionType: Int = 0
+    if t.kind == K::K_PUBLIC {
+      sectionType = AST::M_PUBLIC()
+    } else if t.kind == K::K_PROTECTED {
+      sectionType = AST::M_PROTECTED()
+    } else if t.kind == K::K_PRIVATE {
+      sectionType = AST::M_PRIVATE()
+    } else {
+      recordExpected3(K::K_PUBLIC, K::K_PROTECTED, K::K_PRIVATE)
+      throw fail()
+    }
+    expect(K::COLON)
+    val members = new ArrayList[AST.MemberDeclaration]()
+    while isMemberStart(kind(1)) || typeClauseAhead() || nestedTypeStart() {
+      if typeClauseAhead() {
+        typeClause()
+      } else {
+        val mset = optionalModifiers()
+        if nestedTypeStart() { nestedTypeDecl(mset, sectionType) } else { members.add(memberDecl(mset)) }
+      }
+    }
+    recordExpectedAll(MEMBER_KINDS)
+    return new AST.AccessSection(p(t), sectionType, members)
+  }
+
+  // The class, record and enum bodies being parsed, innermost last, each by its JVM-style
+  // name (`Outer`, `Outer$Inner`).
+
+  def pushTypeHost(name: String): void {
+    typeHosts.add(if typeHosts.isEmpty() { name } else { typeHosts.get(typeHosts.size() - 1) + "$" + name })
+  }
+
+  def popTypeHost(): void {
+    if !typeHosts.isEmpty() { typeHosts.remove(typeHosts.size() - 1) }
+  }
+
+  static def isNestableTypeKind(k: Int): Boolean =
+    k == K::K_CLASS || k == K::K_RECORD || k == K::K_INTERFACE || k == K::K_ENUM
+
+  /** In a class, record or enum body: does a nested type declaration begin here? */
+  def nestedTypeStart(): Boolean = !typeHosts.isEmpty() && isNestableTypeKind(kind(1))
+
+  /** In an interface body: does a nested type declaration, with its modifiers, begin here? */
+  def nestedTypeAfterModifiers(): Boolean {
+    if typeHosts.isEmpty() { return false }
+    var i: Int = 1
+    while true {
+      val k = kind(i)
+      if isNestableTypeKind(k) { return true }
+      if k != K::K_FINAL && k != K::K_INTERNAL && k != K::K_ABSTRACT && k != K::K_STATIC && k != K::K_SEALED { return false }
+      i += 1
+    }
+    return false
+  }
+
+  /**
+   * A type declared in a class, record or enum body. It leaves the body here: renamed
+   * `Host$Name`, it joins the unit's top level after its host. Returns its location.
+   */
+  def nestedTypeDecl(mset: Int, access: Int): Location {
+    val hostInvariants = invariantClauses
+    val hostHistories = historyClauses
+    val hostInRecordBody = inRecordBody
+    val k = kind(1)
+    val declaration: AST.TypeDeclaration =
+      if k == K::K_CLASS { classDecl(mset) }
+      else if k == K::K_RECORD { recordDecl(mset) }
+      else if k == K::K_INTERFACE { interfaceDecl(mset) }
+      else { enumDecl(mset) }
+    invariantClauses = hostInvariants
+    historyClauses = hostHistories
+    inRecordBody = hostInRecordBody
+    hoistedTypes.add(AST::nestedType(declaration, typeHosts.get(typeHosts.size() - 1), access))
+    return declaration.location()
+  }
+
+  static def isAccessSectionStart(k: Int): Boolean = k == K::K_PUBLIC || k == K::K_PROTECTED || k == K::K_PRIVATE
+
+  def memberDecl(mset: Int): AST.MemberDeclaration {
+    val k = kind(1)
+    if k == K::K_VAL || k == K::K_VAR { return fieldDecl(mset) }
+    if k == K::K_FORWARD { return delegateDecl(mset) }
+    if k == K::K_DEF && image(2) == "this" { return constructorDecl(mset) }
+    // An annotation opens a method only when another annotation or `def` follows; a
+    // `@Override void m()` must fail AT the annotation token, where its hint reads it.
+    if k == K::ANNOTATION && kind(2) != K::ANNOTATION && kind(2) != K::K_DEF {
+      recordExpected4(K::K_VAL, K::K_VAR, K::K_FORWARD, K::K_DEF)
+      throw fail()
+    }
+    if k == K::K_DEF || k == K::ANNOTATION { return methodDecl(mset) }
+    recordExpectedAll(MEMBER_KINDS)
+    throw fail()
+  }
+
+  def primaryParam(params: ArrayList[AST.Argument], paramKinds: ArrayList[JInteger]): void {
+    var k: Int = 0
+    if kind(1) == K::K_VAL {
+      next()
+      k = 1
+    } else if kind(1) == K::K_VAR {
+      next()
+      k = 2
+    }
+    params.add(argument())
+    paramKinds.add(k)
+  }
+
+  // A declaration keeps these lists. A later declaration, including a nested one,
+  // must never clear clauses already attached to a tree.
+  def beginTypeClauses(): void {
+    invariantClauses = new ArrayList[AST.Expression]()
+    historyClauses = new ArrayList[AST.Expression]()
+  }
+
+  def classDecl(mset: Int): AST.ClassDeclaration {
+    val t1 = expect(K::K_CLASS)
+    val t2 = id()
+    pushTypeHost(c(t2))
+    val tparams = if kind(1) == K::LBRACKET { typeParams() } else { NO_TYPE_PARAMS }
+    var primaryParams: ArrayList[AST.Argument]? = null
+    val primaryKinds = new ArrayList[JInteger]()
+    if accept(K::LPAREN) {
+      val params = new ArrayList[AST.Argument]()
+      primaryParams = params
+      if kind(1) != K::RPAREN {
+        primaryParam(params, primaryKinds)
+        while accept(K::COMMA) { primaryParam(params, primaryKinds) }
+      }
+      expect(K::RPAREN)
+    }
+    var ty1: AST.TypeNode? = null
+    var superArgs: JList[AST.Expression]? = null
+    // Record the not-taken optional clauses' keywords: a later
+    // failure at this same token then lists `extends`/`{` as expected, which the old-extends
+    // and Python-colon-block hints classify from (`class A : B`, `class Foo:`).
+    if kind(1) != K::K_EXTENDS { recordExpected(K::K_EXTENDS) }
+    if accept(K::K_EXTENDS) {
+      ty1 = typ()
+      if kind(1) == K::LPAREN {
+        next()
+        superArgs = terms()
+        expect(K::RPAREN)
+      }
+    }
+    val ty2s = new ArrayList[AST.TypeNode]()
+    if kind(1) == K::ID && image(1) == "conforms" {
+      next()
+      ty2s.add(typ())
+      while accept(K::COMMA) { ty2s.add(typ()) }
+    }
+    var sec1: AST.AccessSection? = null
+    val sec2s = new ArrayList[AST.AccessSection]()
+    beginTypeClauses()
+    if kind(1) == K::LBRACE {
+      next()
+      // A body that is only clauses (or opens with them, then `public:`) has no default section.
+      while typeClauseAhead() { typeClause() }
+      if kind(1) != K::RBRACE && !isAccessSectionStart(kind(1)) { sec1 = defaultSection() }
+      while isAccessSectionStart(kind(1)) { sec2s.add(accessSection()) }
+      recordExpected3(K::K_PUBLIC, K::K_PROTECTED, K::K_PRIVATE)
+      expect(K::RBRACE)
+      accept(K::SEMI)
+    } else if kind(1) == K::SEMI {
+      next()
+    } else {
+      recordExpected2(K::LBRACE, K::SEMI)
+    }
+    val hasPrimary = primaryParams != null || superArgs != null
+    val ctorParams: ArrayList[AST.Argument]? =
+      if primaryParams == null && superArgs != null { new ArrayList[AST.Argument]() } else { primaryParams }
+    if ctorParams != null {
+      val members = new ArrayList[AST.MemberDeclaration]()
+      val assigns = new ArrayList[AST.BlockElement]()
+      val ctorArgs = new ArrayList[AST.Argument]()
+      var i: Int = 0
+      while i < ctorParams.size() {
+        val param = ctorParams.get(i)
+        val k = primaryKinds.get(i).intValue()
+        ctorArgs.add(param)
+        if k != 0 {
+          val fieldMods = if k == 1 { AST::M_FINAL() } else { 0 }
+          members.add(new AST.FieldDeclaration(param.location(), fieldMods, param.name(), param.typeRef(), null))
+          assigns.add(new AST.Assignment(param.location(),
+            new AST.MemberSelection(param.location(), new AST.CurrentInstance(param.location()), param.name()),
+            new AST.Id(param.location(), param.name())))
+        }
+        i += 1
+      }
+      val superInits = if superArgs != null { superArgs } else { NO_EXPRS }
+      members.add(new AST.ConstructorDeclaration(p(t1), 0, ctorArgs, superInits,
+        new AST.BlockExpression(p(t1), assigns, null), false, true, assigns.size(), NO_TYPES))
+      sec2s.add(new AST.AccessSection(p(t1), AST::M_PUBLIC(), members))
+    }
+    popTypeHost()
+    return new AST.ClassDeclaration(p(t1), mset, c(t2), slot(ty1), ty2s, slot(sec1), sec2s, tparams, hasPrimary,
+      invariantClauses, historyClauses, null)
+  }
+
+  def recordDecl(mset: Int): AST.RecordDeclaration {
+    val t1 = expect(K::K_RECORD)
+    val t2 = id()
+    pushTypeHost(c(t2))
+    val tparams = if kind(1) == K::LBRACKET { typeParams() } else { NO_TYPE_PARAMS }
+    expect(K::LPAREN)
+    val args = argsList()
+    expect(K::RPAREN)
+    var fromRaw: String? = null
+    if kind(1) == K::ID && image(1) == "from" && kind(2) == K::RE_STRING {
+      next()
+      val rt = next()
+      fromRaw = rt.image.substring(3, rt.image.length() - 1)
+    }
+    val derives = new ArrayList[String]()
+    if kind(1) == K::ID && image(1) == "derive" && kind(2) == K::NOT {
+      next()
+      next()
+      expect(K::LPAREN)
+      derives.add(c(id()))
+      while accept(K::COMMA) { derives.add(c(id())) }
+      expect(K::RPAREN)
+    }
+    val shapes = new ArrayList[AST.ShapeClause]()
+    val superTypes = conformsClause()
+    val sections = new ArrayList[AST.AccessSection]()
+    beginTypeClauses()
+    if accept(K::LBRACE) {
+      inRecordBody = true
+      var going: Boolean = true
+      var sectioned: Boolean = false
+      while going {
+        if isAccessSectionStart(kind(1)) {
+          sectioned = true
+          sections.add(accessSection())
+        } else if typeClauseAhead() {
+          typeClause()
+        } else if !sectioned && (isMemberStart(kind(1)) || nestedTypeStart()) {
+          // Before the first `public:` a member is private, as in a class.
+          sections.add(defaultSection())
+        } else if shapeClauseAhead() {
+          shapes.add(shapeClause())
+        } else {
+          going = false
+        }
+      }
+      expect(K::RBRACE)
+      inRecordBody = false
+    }
+    accept(K::SEMI)
+    popTypeHost()
+    return AST::recordDeclarationWithContracts(p(t1), mset, c(t2), tparams, args, superTypes, slot(fromRaw), derives,
+      sections, shapes, invariantClauses, historyClauses)
+  }
+
+  /** `annotation` is a soft keyword: `annotation Name(` where a declaration may start. */
+  def annotationAhead(): Boolean =
+    kind(1) == K::ID && image(1) == "annotation" && kind(2) == K::ID && kind(3) == K::LPAREN
+
+  /**
+   * `annotation Route(path: String, method: String = "GET") on METHOD, TYPE retention CLASS`.
+   * An annotation type is an interface whose components are its abstract methods.
+   */
+  def annotationDecl(mset: Int): AST.InterfaceDeclaration {
+    enterSection()
+    val start = expect(K::ID)
+    val name = id()
+    expect(K::LPAREN)
+    val components = argsList()
+    expect(K::RPAREN)
+    val targets = new ArrayList[String]()
+    if kind(1) == K::ID && image(1) == "on" {
+      next()
+      targets.add(c(id()))
+      while accept(K::COMMA) {
+        eols()
+        targets.add(c(id()))
+      }
+    }
+    var retention = "RUNTIME"
+    if kind(1) == K::ID && image(1) == "retention" {
+      next()
+      retention = c(id())
+    }
+    eosOrBlockEnd()
+    val methods = new ArrayList[AST.MethodDeclaration]()
+    val defaults = new HashMap[String, AST.Expression]()
+    foreach component in components {
+      methods.add(new AST.MethodDeclaration(component.location(), AST::M_PUBLIC(), component.name(), NO_ARGS, component.typeRef(),
+        null, NO_TYPE_PARAMS, NO_TYPES, NO_ANNOTATIONS, NO_EXPRS, NO_EXPRS))
+      if component.defaultValue() != null { defaults.put(component.name(), component.defaultValue()) }
+    }
+    return new AST.InterfaceDeclaration(p(start), mset, c(name), new ArrayList[AST.TypeNode](), methods, NO_TYPE_PARAMS,
+      NO_EXPRS, NO_EXPRS, new AST.AnnotationSpec(targets, retention, defaults))
+  }
+
+  def interfaceDecl(mset: Int): AST.InterfaceDeclaration {
+    val start = expect(K::K_INTERFACE)
+    val name = id()
+    pushTypeHost(c(name))
+    val tparams = if kind(1) == K::LBRACKET { typeParams() } else { NO_TYPE_PARAMS }
+    val superTypes = conformsClause()
+    val signatures = new ArrayList[AST.MethodDeclaration]()
+    beginTypeClauses()
+    if kind(1) == K::LBRACE {
+      next()
+      while interfaceMethodAhead() || typeClauseAhead() || nestedTypeAfterModifiers() {
+        if typeClauseAhead() {
+          typeClause()
+        } else if nestedTypeAfterModifiers() {
+          // A type nested in an interface is public, as its methods are
+          val nested = optionalModifiers()
+          nestedTypeDecl(nested, AST::M_PUBLIC())
+        } else {
+          signatures.add(interfaceMethodDecl())
+        }
+      }
+      expect(K::RBRACE)
+      accept(K::SEMI)
+    } else if kind(1) == K::SEMI {
+      next()
+    }
+    popTypeHost()
+    return new AST.InterfaceDeclaration(p(start), mset, c(name), superTypes, signatures, tparams,
+      invariantClauses, historyClauses, null)
+  }
+
+  /** `conforms T1, T2, ...` when present, else empty. */
+  def conformsClause(): ArrayList[AST.TypeNode] {
+    val superTypes = new ArrayList[AST.TypeNode]()
+    if kind(1) == K::ID && image(1) == "conforms" {
+      next()
+      superTypes.add(typ())
+      while accept(K::COMMA) { superTypes.add(typ()) }
+    }
+    return superTypes
+  }
+
+  def traitDecl(mset: Int): AST.InterfaceDeclaration {
+    val start = expect(K::K_TRAIT)
+    val name = id()
+    pushTypeHost(c(name))
+    val tparams = if kind(1) == K::LBRACKET { typeParams() } else { NO_TYPE_PARAMS }
+    val superTypes = conformsClause()
+    expect(K::LBRACE)
+    val signatures = new ArrayList[AST.MethodDeclaration]()
+    beginTypeClauses()
+    while interfaceMethodAhead() || typeClauseAhead() || nestedTypeAfterModifiers() {
+      if typeClauseAhead() {
+        typeClause()
+      } else if nestedTypeAfterModifiers() {
+        // As in an interface: a type nested in a trait is public
+        val nested = optionalModifiers()
+        nestedTypeDecl(nested, AST::M_PUBLIC())
+      } else {
+        signatures.add(interfaceMethodDecl())
+      }
+    }
+    expect(K::RBRACE)
+    accept(K::SEMI)
+    popTypeHost()
+    return new AST.InterfaceDeclaration(p(start), mset, c(name), superTypes, signatures, tparams,
+      invariantClauses, historyClauses, null)
+  }
+
+  def shapeClauseAhead(): Boolean = kind(1) == K::ID && image(1) == "shape" && kind(2) == K::ID
+
+  /** `shape doc = json` or `shape line = re"..."`. */
+  def shapeClause(): AST.ShapeClause {
+    next()
+    val st = expect(K::ID)
+    expect(K::ASSIGN)
+    if kind(1) == K::RE_STRING {
+      val srt = next()
+      return AST::regexShapeClause(p(st), c(st), srt.image.substring(3, srt.image.length() - 1))
+    }
+    val srt = expect(K::ID)
+    return AST::formatShapeClause(p(st), c(st), c(srt))
+  }
+
+  def enumDecl(mset: Int): AST.EnumDeclaration {
+    val start = expect(K::K_ENUM)
+    val name = id()
+    pushTypeHost(c(name))
+    val tparams = if kind(1) == K::LBRACKET { typeParams() } else { NO_TYPE_PARAMS }
+    val params = parenthesizedArgs()
+    expect(K::LBRACE)
+    val constants = new ArrayList[AST.EnumConstant]()
+    val sections = new ArrayList[AST.AccessSection]()
+    val shapes = new ArrayList[AST.ShapeClause]()
+    beginTypeClauses()
+    while shapeClauseAhead() {
+      shapes.add(shapeClause())
+      accept(K::SEMI)
+    }
+    if la("case") {
+      while la("case") {
+        constants.add(enumCaseConstant())
+        accept(K::SEMI)
+      }
+      while isAccessSectionStart(kind(1)) { sections.add(accessSection()) }
+    } else {
+      constants.add(enumConstant())
+      while la(",") && !la2("}") {
+        next()
+        constants.add(enumConstant())
+      }
+      if la(",") && la2("}") { next() }
+      // Before the first `public:` a member is private, as in a class.
+      if isMemberStart(kind(1)) || typeClauseAhead() || nestedTypeStart() { sections.add(defaultSection()) }
+      while isAccessSectionStart(kind(1)) { sections.add(accessSection()) }
+    }
+    expect(K::RBRACE)
+    accept(K::SEMI)
+    popTypeHost()
+    return new AST.EnumDeclaration(p(start), mset, c(name), params, constants, sections, tparams,
+      invariantClauses, historyClauses, shapes)
+  }
+
+  def enumCaseConstant(): AST.EnumConstant {
+    expect(K::K_CASE)
+    val name = id()
+    val fields = parenthesizedArgs()
+    return AST::enumCaseConstant(p(name), c(name), fields)
+  }
+
+  def enumConstant(): AST.EnumConstant {
+    val name = id()
+    val args = parenthesizedTerms()
+    return AST::enumConstant(p(name), c(name), args)
+  }
+
+  def constructorDecl(mset: Int): AST.ConstructorDeclaration {
+    expect(K::K_DEF)
+    val t = expect(K::K_THIS)
+    val args = parenthesizedArgs()
+    var params: JList[AST.Expression] = NO_EXPRS
+    var selfDelegation: Boolean = false
+    if accept(K::COLON) {
+      expect(K::K_THIS)
+      expect(K::LPAREN)
+      params = terms()
+      expect(K::RPAREN)
+      selfDelegation = true
+    }
+    // Right before the body, as on a method: `def this(p: Path): this(p, 0) throws IOException { }`.
+    val throwsTypes = if kind(1) == K::K_THROWS { throwsClause() } else { NO_TYPES }
+    val b = block()
+    return new AST.ConstructorDeclaration(p(t), mset, args, params, b, selfDelegation, false, 0, throwsTypes)
+  }
+
+  def annotations(): JList[AST.Annotation] {
+    if kind(1) != K::ANNOTATION { return NO_ANNOTATIONS }
+    val anns = new ArrayList[AST.Annotation]()
+    while kind(1) == K::ANNOTATION {
+      val t = next()
+      anns.add(new AST.Annotation(p(t), t.image.substring(1)))
+      eols()
+    }
+    return anns
+  }
+
+  def methodDecl(mset: Int): AST.MethodDeclaration {
+    val anns = annotations()
+    enterSection()
+    expect(K::K_DEF)
+    val t = id()
+    return methodDeclRest(t, mset, anns)
+  }
+
+  /** `def f(...)`, or `static def f(...) { ... }`: a function of the interface itself. */
+  def interfaceMethodAhead(): Boolean =
+    kind(1) == K::K_DEF || (kind(1) == K::K_STATIC && kind(2) == K::K_DEF)
+
+  def interfaceMethodDecl(): AST.MethodDeclaration {
+    enterSection()
+    val static_ = accept(K::K_STATIC)
+    expect(K::K_DEF)
+    val n = id()
+    return methodDeclRest(n, if static_ { AST::M_PUBLIC() | AST::M_STATIC() } else { AST::M_PUBLIC() }, NO_ANNOTATIONS)
+  }
+
+  /** Everything after a method's name: type parameters, parameters, return type, throws, and an `=` body, a block or none. */
+  def methodDeclRest(t: Token, mset: Int, anns: JList[AST.Annotation]): AST.MethodDeclaration {
+    val tparams = if kind(1) == K::LBRACKET { typeParams() } else { NO_TYPE_PARAMS }
+    val args = parenthesizedArgs()
+    val ty: AST.TypeNode? = if accept(K::COLON) { returnType() } else { null }
+    val throwsTypes = if kind(1) == K::K_THROWS { throwsClause() } else { NO_TYPES }
+    val reqs = new ArrayList[AST.Expression]()
+    val enss = new ArrayList[AST.Expression]()
+    contractClauses(reqs, enss)
+    val k = kind(1)
+    if k == K::ASSIGN {
+      next()
+      eols()
+      enterAssignScope()
+      val e = term()
+      eosOrBlockEnd()
+      val bodyElems = new ArrayList[AST.BlockElement]()
+      if isVoidReturnType(ty) { bodyElems.add(e) } else { bodyElems.add(new AST.ReturnExpression(p(t), e)) }
+      return new AST.MethodDeclaration(p(t), mset, c(t), args, slot(ty),
+        new AST.BlockExpression(p(t), bodyElems, leaveAssignScope()), tparams, throwsTypes, anns, reqs, enss)
+    }
+    if k == K::LBRACE {
+      leaveSection()
+      val b = block()
+      return new AST.MethodDeclaration(p(t), mset, c(t), args, slot(ty), b, tparams, throwsTypes, anns, reqs, enss)
+    }
+    eosOrBlockEnd()
+    return new AST.MethodDeclaration(p(t), mset, c(t), args, slot(ty), null, tparams, throwsTypes, anns, reqs, enss)
+  }
+
+  /** `pipeline()` read like the condition of an `if`: a `{` after it is not a trailing lambda. */
+  def conditionPipeline(): AST.Expression {
+    enterCondition()
+    try {
+      return pipeline()
+    } finally {
+      leaveCondition()
+    }
+  }
+
+  /**
+   * Contract clauses after a signature (RFC #2557): any number of `requires e` and `ensures e`,
+   * each on the same line or on a line of its own. `requires` and `ensures` are soft keywords:
+   * they mean this only here, before the body, and stay ordinary names everywhere else.
+   *
+   * A clause expression ends where the body begins, so it is read like the condition of an
+   * `if`: `ensures result == n { ... }` does not take `{ ... }` as a trailing lambda on `n`.
+   * After the clauses, the body's `{` or `=` may sit on its own line.
+   */
+  def contractClauses(reqs: ArrayList[AST.Expression], enss: ArrayList[AST.Expression]): void {
+    var any: Boolean = false
+    while contractClauseAhead() {
+      any = true
+      eols()
+      val keyword = next()
+      // `pipeline()`, not `term()`: a clause is never an assignment, so a `=` after it begins the
+      // body (`def f(x: Int): Int requires x > 0 = x + 1`) instead of being read as `0 = x + 1`.
+      val e = conditionPipeline()
+      if keyword.image == "requires" { reqs.add(e) } else { enss.add(e) }
+    }
+    if any {
+      val k = rawAt(rawIndexSkippingEol(0)).kind
+      if k == K::LBRACE || k == K::ASSIGN { eols() }
+    }
+  }
+
+  /** True when the next token, past any line breaks, is the word `requires` or `ensures`. */
+  def contractClauseAhead(): Boolean {
+    val t = rawAt(rawIndexSkippingEol(0))
+    return t.kind == K::ID && (t.image == "requires" || t.image == "ensures")
+  }
+
+  // The `invariant e` and `history e` clauses of the type body being read (RFC #2557). A body
+  // has no other member that starts with a bare name, so the word at the start of a member
+  // is unambiguous; `invariant` and `history` stay ordinary names as a field (`var history`)
+  // or a method (`def history()`), which start with `var` or `def`.
+
+  def typeClauseAhead(): Boolean =
+    kind(1) == K::ID && (image(1) == "invariant" || image(1) == "history") &&
+      kind(2) != K::COLON && kind(2) != K::LPAREN && kind(2) != K::ASSIGN && kind(2) != K::EOL
+
+  /** Reads one `invariant e` / `history e` clause into the buffers; the expression ends at the line. */
+  def typeClause(): void {
+    // A member declaration pairs enterSection() with the leaveSection() inside eosOrBlockEnd();
+    // a clause is a member of the body in that respect, so it keeps the pair.
+    enterSection()
+    val keyword = next()
+    val e = pipeline()
+    eosOrBlockEnd()
+    if keyword.image == "invariant" { invariantClauses.add(e) } else { historyClauses.add(e) }
+  }
+
+  def delegateDecl(modifiers: Int): AST.DelegatedFieldDeclaration {
+    enterSection()
+    val start = expect(K::K_FORWARD)
+    val keyword = valOrVar()
+    val name = id()
+    expect(K::COLON)
+    val ty = typ()
+    val init = initializerOpt()
+    eosOrBlockEnd()
+    val mods = if keyword.kind == K::K_VAL { modifiers | AST::M_FINAL() } else { modifiers }
+    return new AST.DelegatedFieldDeclaration(p(start), mods, c(name), ty, slot(init))
+  }
+
+  def fieldDecl(modifiers: Int): AST.FieldDeclaration {
+    enterSection()
+    val keyword = valOrVar()
+    val name = id()
+    expect(K::COLON)
+    val ty = typ()
+    val init = initializerOpt()
+    eosOrBlockEnd()
+    val mods = if keyword.kind == K::K_VAL { modifiers | AST::M_FINAL() } else { modifiers }
+    return new AST.FieldDeclaration(p(keyword), mods, c(name), ty, slot(init))
+  }
+}

@@ -1,0 +1,587 @@
+module onion.compiler.parser
+
+import {
+  java.util.ArrayList
+  java.util.Collections
+  java.util.HashSet
+  java.util.LinkedHashSet
+  java.util.Set as JSet
+  onion.compiler.AST
+  onion.compiler.Location
+  onion.compiler.parser.TokenKinds as K
+}
+
+/**
+ * The tokens of one source text, and where the parser stands in them.
+ *
+ * It looks ahead, consumes, and backtracks over its own token buffer. It also remembers the
+ * deepest failure, which names the tokens expected there.
+ *
+ * `lineBase` is added to every line number, `colBase` to the columns of the first line only.
+ * Together they place the tokens of an interpolated expression in the enclosing file.
+ *
+ * Newlines. A statement ends at a newline, but an expression in parentheses does not. The
+ * scanner always emits `EOL`, and a mode stack decides, at consumption time, whether the parser
+ * sees it: `enterSection` makes newlines significant, `enterDefault` makes them invisible.
+ */
+abstract class TokenCursor(val text: String, val lineBase: Int, val colBase: Int) {
+protected:
+  static val THE_FAIL: OnionParser.Fail = new OnionParser.Fail(null)
+  static val DEBUG: Boolean = JBoolean::getBoolean("onion.parser.debug")
+  static val NO_NAMES: JSet[String] = Collections::emptySet[String]()
+  static val IMPORT_ID_KINDS: Int[] = kinds([K::ID, K::QUOTED_ID, K::K_LONG, K::K_INT, K::K_SHORT, K::K_BYTE, K::K_CHAR, K::K_FLOAT,
+    K::K_DOUBLE, K::K_BOOLEAN])
+
+  val scanner: OnionScanner = new OnionScanner(text, OnionParser::InvalidStringEscapeMarker())
+
+  var buf: Token[] = new Token[if lineBase == 0 && colBase == 0 { 256 } else { 16 }]
+  var len: Int = 0  // tokens lexed so far
+  var pos: Int = 0  // index in buf of the next unconsumed raw token
+  var last: Token? = null  // the last consumed token
+  var lexedEof: Boolean = false
+  var eolSignificant: Boolean = false  // false (`TokenKinds::DEFAULT`) at the start
+  var cur: Token? = null  // the next visible token, when already determined
+  var modes: Boolean[] = new Boolean[16]
+  var modeCount: Int = 0
+
+  /** >0 while inside a `looksLike` speculative attempt; `recordExpected` is a no-op then, so a
+   *  deep-but-wrong speculative dead end can never out-rank the real error's shallower position. */
+  var speculating: Int = 0
+
+  var furthestPos: Int = -1  // buffer index of the deepest failure seen so far
+  var furthestLine: Int = -1  // beginLine/beginColumn/image of the token at furthestPos,
+  var furthestColumn: Int = -1  // raw (un-adjusted by lineBase/colBase) -- see failureLocation()
+  var furthestAdjusted: Boolean = false  // furthestLine/Column already include lineBase/colBase (adoptFailure)
+  var furthestFoundImage: String? = null
+  val expectedKinds: LinkedHashSet[JInteger] = new LinkedHashSet[JInteger]()
+
+  /** Number of `do[M] { ... }` blocks currently open (read by error recovery, #3540). */
+  var doBlockDepth: Int = 0
+
+  // The sets are allocated on first use: most blocks assign and capture nothing.
+  val assignedScopes: ArrayList[HashSet[String]?] = new ArrayList[HashSet[String]?](16)
+  val unitAssigned: HashSet[String] = new HashSet[String]()
+
+  // Condition positions: where a bare `{` after a call is the statement
+  // block, not an arrow-less trailing lambda. Parentheses, argument lists, index brackets and
+  // blocks (including lambda bodies) push a fresh operand context.
+  var conds: Boolean[] = new Boolean[16]
+  var condCount: Int = 0
+
+  // Syntax definitions and their uses (docs/guide/macros.md).
+  var syntaxImported: Boolean = false  // the unit has an `import syntax`: `n s` may be a use of one
+  var syntaxWords: JSet[String]? = null  // the words that can end an expression, once they are known
+  var headerEnd: Int = 0  // the token after the last import
+  var pinned: Location? = null  // where every node goes, while a template is read for a use
+
+  /** A cursor position `reset` returns to. */
+  class Mark(val pos: Int, val last: Token?, val sig: Boolean, val depth: Int, val doDepth: Int)
+
+  static def kinds(values: List[Int]): Int[] {
+    val result = new Int[values.size]
+    for var i: Int = 0; i < result.length; i += 1 { result[i] = values[i] }
+    return result
+  }
+
+  // Some AST constructor parameters allow null without a nullable type annotation.
+  static def slot(e: AST.Expression?): AST.Expression = e as AST.Expression
+
+  static def slot(ty: AST.TypeNode?): AST.TypeNode = ty as AST.TypeNode
+  static def slot(d: AST.TypeDescriptor?): AST.TypeDescriptor = d as AST.TypeDescriptor
+  static def slot(b: AST.BlockExpression?): AST.BlockExpression = b as AST.BlockExpression
+  static def slot(m: AST.ModuleDeclaration?): AST.ModuleDeclaration = m as AST.ModuleDeclaration
+  static def slot(i: AST.ImportClause?): AST.ImportClause = i as AST.ImportClause
+  static def slot(s: AST.AccessSection?): AST.AccessSection = s as AST.AccessSection
+  static def slot(loc: Location?): Location = loc as Location
+  static def slot(s: String?): String = s as String
+
+  static def isDeclarationStartImage(img: String): Boolean =
+    img == "class" || img == "interface" || img == "record" || img == "enum" ||
+      img == "extension" || img == "type" || img == "trait" || img == "instance"
+
+  static def boxedName(name: String): String? {
+    name match {
+      case "Int" => return "java.lang.Integer"
+      case "Long" => return "java.lang.Long"
+      case "Double" => return "java.lang.Double"
+      case "Float" => return "java.lang.Float"
+      case "Boolean" => return "java.lang.Boolean"
+      case "Byte" => return "java.lang.Byte"
+      case "Short" => return "java.lang.Short"
+      case "Char" => return "java.lang.Character"
+      case _ => return null
+    }
+  }
+
+  static def isBasicKind(k: Int): Boolean =
+    k == K::K_BYTE || k == K::K_SHORT || k == K::K_CHAR || k == K::K_INT || k == K::K_LONG ||
+      k == K::K_FLOAT || k == K::K_DOUBLE || k == K::K_BOOLEAN
+
+  static def isModifierKind(k: Int): Boolean =
+    k == K::K_FINAL || k == K::K_INTERNAL || k == K::K_VOLATILE || k == K::K_ABSTRACT ||
+      k == K::K_SYNCHRONIZED || k == K::K_STATIC || k == K::K_OVERRIDE || k == K::K_SEALED
+
+  static def startsDeclaration(k: Int): Boolean =
+    k == K::K_TYPE || k == K::K_CLASS || k == K::K_INTERFACE || k == K::K_TRAIT || k == K::K_RECORD || k == K::K_ENUM ||
+      k == K::K_DEF || k == K::K_VAL || k == K::K_VAR || k == K::ANNOTATION
+
+  static def modifierBit(k: Int): Int {
+    if k == K::K_FINAL { return AST::M_FINAL() }
+    if k == K::K_INTERNAL { return AST::M_INTERNAL() }
+    if k == K::K_VOLATILE { return AST::M_VOLATILE() }
+    if k == K::K_ABSTRACT { return AST::M_ABSTRACT() }
+    if k == K::K_SYNCHRONIZED { return AST::M_SYNCHRONIZED() }
+    if k == K::K_STATIC { return AST::M_STATIC() }
+    if k == K::K_OVERRIDE { return AST::M_OVERRIDE() }
+    if k == K::K_SEALED { return AST::M_SEALED() }
+    return 0
+  }
+
+  static def isAssignOp(k: Int): Boolean =
+    k == K::ASSIGN || k == K::ADDEQ || k == K::SUBEQ || k == K::MULEQ || k == K::DIVEQ || k == K::MODEQ ||
+      k == K::ANDEQ || k == K::OREQ || k == K::XOREQ || k == K::LSHIFTEQ || k == K::RSHIFTEQ || k == K::URSHIFTEQ
+
+  /** Whether a token of this kind can begin `type()`. */
+  static def isTypeStart(k: Int): Boolean =
+    k == K::PLUS || k == K::QUESTION || k == K::LPAREN || k == K::ID || k == K::QUOTED_ID || k == K::FQCN || isBasicKind(k)
+
+  /** Whether a token of this kind can begin `term()` (an expression of any form). */
+  static def isTermStart(k: Int): Boolean =
+    k == K::K_IF || k == K::K_WHILE || k == K::K_FOR || k == K::LBRACE || k == K::K_TRY || k == K::K_THROW ||
+      k == K::K_BREAK || k == K::K_CONTINUE || k == K::K_RETURN || k == K::K_SYNCHRONIZED || k == K::K_FOREACH ||
+      k == K::K_SUPER || k == K::ID || k == K::QUOTED_ID || k == K::FQCN || k == K::LBRACKET || k == K::LPAREN || k == K::K_DO ||
+      k == K::K_NEW || k == K::K_SELF || k == K::K_THIS ||
+      k == K::INTEGER || k == K::FLOAT || k == K::CHARACTER || k == K::STRING || k == K::MULTI_LINE_STRING ||
+      k == K::RE_STRING || k == K::FILE_STRING || k == K::HTTP_STRING || k == K::SCHEME_STRING ||
+      k == K::K_TRUE || k == K::K_FALSE || k == K::K_NULL || k == K::PLUS || k == K::MINUS || k == K::NOT || k == K::BN ||
+      isBasicKind(k)
+
+  /** Record that token kind `k` would have been accepted here; keeps only the deepest position
+   *  reached across every attempt (successful or abandoned). */
+  def recordExpected(k: Int): void {
+    if speculating > 0 { return }
+    if pos > furthestPos {
+      val t = peek(1)
+      furthestPos = pos
+      furthestLine = t.beginLine
+      furthestColumn = t.beginColumn
+      furthestAdjusted = false
+      furthestFoundImage = t.image
+      expectedKinds.clear()
+      expectedKinds.add(k)
+    } else if pos == furthestPos {
+      expectedKinds.add(k)
+    }
+  }
+
+  def recordExpected2(a: Int, b: Int): void {
+    recordExpected(a)
+    recordExpected(b)
+  }
+
+  def recordExpected3(a: Int, b: Int, c: Int): void {
+    recordExpected(a)
+    recordExpected(b)
+    recordExpected(c)
+  }
+
+  def recordExpected4(a: Int, b: Int, c: Int, d: Int): void {
+    recordExpected(a)
+    recordExpected(b)
+    recordExpected(c)
+    recordExpected(d)
+  }
+
+  def recordExpectedAll(ks: Int[]): void {
+    for var i: Int = 0; i < ks.length; i += 1 { recordExpected(ks[i]) }
+  }
+
+  // The deepest failure this parser instance reached, if it ever called `recordExpected`:
+  // its (lineBase/colBase-adjusted) position, found-token image and expected-kind set. Used
+  // to propagate a string-interpolation sub-parser's diagnostic into the enclosing parser's
+  // own failure state, since the sub-parser's line numbers start fresh at 1 (see `p()`).
+  def hasFailure(): Boolean = furthestFoundImage != null
+
+  def failureLocation(): Location {
+    if furthestAdjusted || (lineBase == 0 && colBase == 0) { return new Location(furthestLine, furthestColumn) }
+    val bc = if furthestLine == 1 { furthestColumn + colBase } else { furthestColumn }
+    return new Location(furthestLine + lineBase, bc)
+  }
+
+  /** Force a specific diagnostic as this parser's furthest failure, position comparison aside:
+   *  the caller knows better than the deepest-reach heuristic — a string-interpolation
+   *  sub-parser's own diagnostic, or a slip reported at an already-consumed token (the
+   *  no-arrow trailing-lambda cases are anchored to their `{`).
+   *  `loc` is a position in the enclosing file (already lineBase/colBase-adjusted, as `p()`
+   *  and a sub-parser's `failureLocation()` give it), so `failureLocation()` must not shift it
+   *  again: shifting it once per nesting level reported a line-6 error on line 11 (#2303). */
+  def adoptFailure(loc: Location, foundImage: String?, kinds: LinkedHashSet[JInteger]): void {
+    if speculating > 0 { return }
+    furthestPos = pos
+    furthestLine = loc.line()
+    furthestColumn = loc.column()
+    furthestAdjusted = true
+    furthestFoundImage = foundImage
+    if kinds !== expectedKinds {
+      expectedKinds.clear()
+      foreach k: JInteger in kinds { expectedKinds.add(k) }
+    }
+  }
+
+  def adoptFailureAt(t: Token): void {
+    adoptFailure(p(t), t.image, new LinkedHashSet[JInteger]())
+  }
+
+  def adoptFailureAt1(t: Token, k: Int): void {
+    val kinds = new LinkedHashSet[JInteger]()
+    kinds.add(k)
+    adoptFailure(p(t), t.image, kinds)
+  }
+
+  def adoptFailureAt2(t: Token, a: Int, b: Int): void {
+    val kinds = new LinkedHashSet[JInteger]()
+    kinds.add(a)
+    kinds.add(b)
+    adoptFailure(p(t), t.image, kinds)
+  }
+
+  /** The give-up signal; with -Donion.parser.debug=true it says where. */
+  def fail(): OnionParser.Fail {
+    if !DEBUG { return THE_FAIL }
+    val t = peek(1)
+    val before = last
+    val message = new StringBuilder()
+    message.append("at ").append(t.beginLine).append(":").append(t.beginColumn).append(" next=<").append(t.image)
+    message.append("> kind=").append(t.kind).append(" last=<").append(if before == null { "" } else { before.image }).append("> ")
+    val trace = new Throwable().getStackTrace()
+    for var i: Int = 1; i < trace.length && i < 5; i += 1 {
+      if i > 1 { message.append("<-") }
+      message.append(trace[i].getMethodName())
+    }
+    return new OnionParser.Fail(message.toString())
+  }
+
+  def rawAt(i: Int): Token = if i < len { buf[i] } else { lexAhead(i) }
+
+  def lexAhead(i: Int): Token {
+    while i >= len && !lexedEof {
+      val t = scanner.nextToken(1) // IN_STATEMENT: every newline is an EOL token; visibility is decided here
+      if len == buf.length { buf = java.util.Arrays::copyOf(buf, len * 2) }
+      buf[len] = t
+      len += 1
+      if t.kind == K::EOF { lexedEof = true }
+    }
+    return if i < len { buf[i] } else { buf[len - 1] }
+  }
+
+  /** The k-th (1-based) upcoming token as the parser sees it: EOLs skipped unless significant. */
+  def peek(k: Int): Token {
+    if k == 1 {
+      val known = cur
+      if known != null { return known }
+      val t = peekUncached(1)
+      cur = t
+      return t
+    }
+    return peekUncached(k)
+  }
+
+  def peekUncached(k: Int): Token {
+    if eolSignificant { return rawAt(pos + k - 1) }
+    while rawAt(pos).kind == K::EOL { pos += 1 } // invisible here, and enterSection() skips them too
+    if k == 1 { return rawAt(pos) }
+    var i: Int = pos
+    var n: Int = 0
+    while true {
+      val t = rawAt(i)
+      if t.kind != K::EOL || t.kind == K::EOF {
+        n += 1
+        if n == k { return t }
+      }
+      if t.kind == K::EOF { return t }
+      i += 1
+    }
+    return rawAt(i)
+  }
+
+  def kind(k: Int): Int = peek(k).kind
+  def image(k: Int): String = peek(k).image
+
+  def next(): Token {
+    if !eolSignificant {
+      while rawAt(pos).kind == K::EOL { pos += 1 }
+    }
+    val t = rawAt(pos)
+    if t.kind != K::EOF { pos += 1 }
+    last = t
+    cur = null
+    return t
+  }
+
+  def expect(k: Int): Token {
+    if kind(1) != k {
+      recordExpected(k)
+      throw fail()
+    }
+    return next()
+  }
+
+  def accept(k: Int): Boolean {
+    if kind(1) == k {
+      next()
+      return true
+    }
+    return false
+  }
+
+  /** `eols()`: swallow visible EOL tokens. */
+  def eols(): void {
+    if eolSignificant {
+      while rawAt(pos).kind == K::EOL {
+        pos += 1
+        cur = null
+      }
+    }
+  }
+
+  def enterState(significant: Boolean): void {
+    if modeCount == modes.length { modes = java.util.Arrays::copyOf(modes, modeCount * 2) }
+    modes[modeCount] = eolSignificant
+    modeCount += 1
+    eolSignificant = significant
+    cur = null
+  }
+
+  def leaveState(): void {
+    modeCount -= 1
+    eolSignificant = modes[modeCount]
+    cur = null
+  }
+
+  /**
+   * Makes newlines significant from the next token on. A newline in front of that token still
+   * belongs to the enclosing state, so it is skipped.
+   */
+  def enterSection(): void {
+    enterState(true)
+    eols()
+  }
+
+  def leaveSection(): void { leaveState() }
+  def enterDefault(): void { enterState(false) }
+  def leaveDefault(): void { leaveState() }
+
+  /** The index of the raw token at `pos + startOffset`, skipping EOLs whatever the mode. */
+  def rawIndexSkippingEol(startOffset: Int): Int {
+    var i: Int = pos + startOffset
+    while rawAt(i).kind == K::EOL { i += 1 }
+    return i
+  }
+
+  def mark(): Mark = new Mark(pos, last, eolSignificant, modeCount, doBlockDepth)
+
+  def reset(m: Mark): void {
+    pos = m.pos
+    last = m.last
+    eolSignificant = m.sig
+    cur = null
+    doBlockDepth = m.doDepth
+    if modeCount > m.depth { modeCount = m.depth }
+  }
+
+  /** Whether `body` parses from here; the cursor is restored either way. */
+  def looksLike(body: () -> void): Boolean {
+    val m = mark()
+    speculating += 1
+    var ok: Boolean = false
+    try {
+      body()
+      ok = true
+    } catch e: OnionParser.Fail {
+      ok = false
+    } finally {
+      speculating -= 1
+    }
+    reset(m)
+    return ok
+  }
+
+  def p(t: Token): Location {
+    val at = pinned
+    if at != null { return at }
+    if lineBase == 0 && colBase == 0 { return new Location(t.beginLine, t.beginColumn, t.endLine, t.endColumn) }
+    val bc = if t.beginLine == 1 { t.beginColumn + colBase } else { t.beginColumn }
+    val ec = if t.endLine == 1 { t.endColumn + colBase } else { t.endColumn }
+    return new Location(t.beginLine + lineBase, bc, t.endLine + lineBase, ec)
+  }
+
+  def lastToken(): Token {
+    val t = last
+    if t == null { throw fail() }
+    return t
+  }
+
+  def through(start: Token): Location = p(start).spanningTo(p(lastToken()))
+
+  def spanOrNull(from: AST.Expression?, to: AST.Expression?): Location? {
+    if from == null || from.location() == null {
+      return if to == null { null } else { to.location() }
+    }
+    if to == null || to.location() == null { return from.location() }
+    return from.location().spanningTo(to.location())
+  }
+
+  def span(from: AST.Expression?, to: AST.Expression?): Location = slot(spanOrNull(from, to))
+
+  def c(t: Token): String {
+    val s = t.image
+    return if s.length() >= 2 && s.startsWith("`") && s.endsWith("`") { s.substring(1, s.length() - 1) } else { s }
+  }
+
+  def la(s: String): Boolean = image(1) == s
+  def la2(s: String): Boolean = image(2) == s
+  def enterAssignScope(): void { assignedScopes.add(null) }
+
+  def pushCond(condition: Boolean): void {
+    if condCount == conds.length { conds = java.util.Arrays::copyOf(conds, condCount * 2) }
+    conds[condCount] = condition
+    condCount += 1
+  }
+
+  def enterCondition(): void { pushCond(true) }
+  def enterOperand(): void { pushCond(false) }
+
+  def leaveCondition(): void {
+    if condCount > 0 { condCount -= 1 }
+  }
+
+  def inCondition(): Boolean = condCount > 0 && conds[condCount - 1]
+
+  static def isLambdaHeadKind(k: Int): Boolean =
+    k == K::ID || k == K::COMMA || k == K::COLON || k == K::LBRACKET || k == K::RBRACKET || k == K::QUESTION || k == K::FQCN || k == K::DOT
+
+  /** After the `{` of an arrow-less trailing lambda: `(a, b) ->`, the slip its hint names. */
+  def parenthesizedLambdaHeadAhead(): Boolean {
+    if kind(1) != K::LPAREN { return false }
+    var i: Int = 2
+    while i < 64 {
+      val k = kind(i)
+      if k == K::RPAREN { return kind(i + 1) == K::ARROW }
+      if !isLambdaHeadKind(k) { return false }
+      i += 1
+    }
+    return false
+  }
+
+  /** After the `{` of an arrow-less trailing lambda: `a, b =>`, the old arrow. */
+  def oldArrowLambdaHeadAhead(): Boolean {
+    var i: Int = 1
+    var k: Int = kind(i)
+    if k == K::LPAREN {
+      i += 1
+      k = kind(i)
+    }
+    while i < 64 && (isLambdaHeadKind(k) || k == K::RPAREN) {
+      i += 1
+      k = kind(i)
+    }
+    return k == K::FATARROW
+  }
+
+  def addAssigned(i: Int, name: String): void {
+    var s: HashSet[String]? = assignedScopes.get(i)
+    if s == null {
+      val created = new HashSet[String]()
+      assignedScopes.set(i, created)
+      created.add(name)
+    } else {
+      s.add(name)
+    }
+  }
+
+  def addAllAssigned(i: Int, names: HashSet[String]?): void {
+    if names != null && !names.isEmpty() {
+      var s: HashSet[String]? = assignedScopes.get(i)
+      if s == null {
+        val created = new HashSet[String]()
+        assignedScopes.set(i, created)
+        created.addAll(names)
+      } else {
+        s.addAll(names)
+      }
+    }
+  }
+
+  def leaveAssignScope(): JSet[String] {
+    val s: HashSet[String]? = assignedScopes.remove(assignedScopes.size() - 1)
+    if !assignedScopes.isEmpty() { addAllAssigned(assignedScopes.size() - 1, s) }
+    return if s == null { NO_NAMES } else { s }
+  }
+
+  def noteAssigned(target: AST.Expression): void {
+    if !assignedScopes.isEmpty() {
+      target match {
+        case id: AST.Id => addAssigned(assignedScopes.size() - 1, id.name())
+        case _ =>
+      }
+    }
+  }
+
+  static def isId(k: Int): Boolean = k == K::ID || k == K::QUOTED_ID
+
+  def id(): Token {
+    val k = kind(1)
+    if isId(k) { return next() }
+    recordExpected2(K::ID, K::QUOTED_ID)
+    throw fail()
+  }
+
+  def importId(): Token {
+    val k = kind(1)
+    if isId(k) || k == K::K_LONG || k == K::K_INT || k == K::K_SHORT || k == K::K_BYTE || k == K::K_CHAR ||
+        k == K::K_FLOAT || k == K::K_DOUBLE || k == K::K_BOOLEAN {
+      return next()
+    }
+    recordExpectedAll(IMPORT_ID_KINDS)
+    throw fail()
+  }
+
+  def eos(): void {
+    val k = kind(1)
+    if k == K::SEMI || k == K::EOL {
+      next()
+    } else if k != K::EOF {
+      recordExpected3(K::SEMI, K::EOL, K::EOF)
+      throw fail()
+    }
+    leaveSection()
+    eols()
+  }
+
+  def eosOrBlockEnd(): void {
+    val k = kind(1)
+    if k == K::SEMI || k == K::EOL {
+      next()
+      leaveSection()
+      eols()
+    } else if k == K::EOF {
+      leaveSection()
+      eols()
+    } else if k == K::RBRACE || k == K::K_CASE {
+      leaveSection()
+    } else {
+      recordExpected4(K::SEMI, K::EOL, K::EOF, K::RBRACE)
+      throw fail()
+    }
+  }
+
+  static def sameLine(a: Token, b: Token): Boolean = a.endLine == b.beginLine
+  static def adjacent(a: Token, b: Token): Boolean = sameLine(a, b) && b.beginColumn == a.endColumn + 1
+
+  static def contains(ks: Int[], k: Int): Boolean {
+    for var i: Int = 0; i < ks.length; i += 1 {
+      if ks[i] == k { return true }
+    }
+    return false
+  }
+}

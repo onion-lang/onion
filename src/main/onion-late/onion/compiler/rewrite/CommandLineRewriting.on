@@ -1,0 +1,611 @@
+module onion.compiler.rewrite
+
+import {
+  java.util.ArrayList
+  java.util.Collections
+  java.util.HashSet
+  java.util.LinkedHashMap
+  java.util.TreeSet
+  onion.compiler.AST
+  onion.compiler.CompileError
+  onion.compiler.CompilerConfig
+  onion.compiler.Location
+  onion.compiler.OnionAstScans
+  onion.compiler.ScalarConversion
+  onion.compiler.ScalarConversions
+  onion.compiler.SemanticError
+}
+
+/** The command line of a top-level `main` with parameters, and of a file of `tool`s. */
+abstract class CommandLineRewriting(config: CompilerConfig) extends RewriteScope(config) {
+public:
+  // What a later class defines.
+  abstract def rewriteExpression(expr: AST.Expression): AST.Expression
+
+protected:
+  static val NO_EXPRS: List[AST.Expression] = Collections::emptyList()
+  static val NO_TYPES: List[AST.TypeNode] = Collections::emptyList()
+  static val NO_TYPE_PARAMS: List[AST.TypeParameter] = Collections::emptyList()
+  static val NO_ANNOTATIONS: List[AST.Annotation] = Collections::emptyList()
+
+  /** Whether a parameter type is `String[]` (the rest collector for auto-CLI). */
+  def isStringArrayParam(typeRef: AST.TypeNode?): Boolean {
+    val t = dealiasForCli(typeRef)
+    if t == null { return false }
+    val desc = t.desc()
+    return desc is AST.ArrayType && isStringName(refName((desc as AST.ArrayType).component()))
+  }
+
+  // A varargs parameter's typeRef is its ELEMENT type (`files: String...` has typeRef
+  // `String`), so checking the typeRef alone read it as one scalar argument (#2460). The
+  // command line fills neither a varargs main nor a varargs tool, so these see `T...` as
+  // unreadable.
+  def cliKindOfArg(a: AST.Argument): String? = if a.isVararg() { null } else { cliKindOf(a.typeRef()) }
+
+  def isStringArrayArg(a: AST.Argument): Boolean = !a.isVararg() && isStringArrayParam(a.typeRef())
+
+  /** Whether a parameter is `List[String]`: the rest collector may be written as a list too (#2576). */
+  def isStringListArg(a: AST.Argument): Boolean {
+    if a.isVararg() { return false }
+    val t = dealiasForCli(a.typeRef())
+    if t == null { return false }
+    val desc = t.desc()
+    if !(desc is AST.ParameterizedType) { return false }
+    val p = desc as AST.ParameterizedType
+    val params = p.paramsList()
+    return isListName(refName(p.component())) && params.size() == 1 && isStringName(refName(params.get(0)))
+  }
+
+  // A `List[..]` or array parameter (not varargs): the author wants a list of arguments,
+  // which a `tool` cannot take yet (#2254), so the message says that.
+  def isListArg(a: AST.Argument): Boolean {
+    if a.isVararg() { return false }
+    val t = dealiasForCli(a.typeRef())
+    if t == null { return false }
+    val desc = t.desc()
+    if desc is AST.ArrayType { return true }
+    return desc is AST.ParameterizedType && isListName(refName((desc as AST.ParameterizedType).component()))
+  }
+
+  /** The parameter's type as written, `String...` for varargs, for CLI diagnostics. */
+  static def cliTypeDesc(a: AST.Argument): String =
+    (if a.typeRef() == null { "(none)" } else { a.typeRef().desc().toString() }) + (if a.isVararg() { "..." } else { "" })
+
+  static def isTool(f: AST.FunctionDeclaration): Boolean {
+    foreach annotation in f.annotationsList() {
+      if annotation.name() == "onion.tool" { return true }
+    }
+    return false
+  }
+
+  /**
+   * Tool CLI synthesis (#358). A script whose top level declares `tool`s and has neither
+   * a user `main` nor executable top-level statements gets a synthesized
+   * `main(args: String[]): Int` that hands argv plus the tools' contract, a JSON string
+   * built here from the declarations, to `onion.ToolCli.dispatch`. The contract is the
+   * single source: `--contract` prints it verbatim, `--help` and all parsing are derived
+   * from it at run time, and this method derives the typed call from the same declarations.
+   */
+  def appendToolCliMain(toplevels: ArrayList[AST.Toplevel]): void {
+    val tools = new ArrayList[AST.FunctionDeclaration]()
+    var hasMain = false
+    var hasStatement = false
+    foreach top in toplevels {
+      if top is AST.FunctionDeclaration {
+        val f = top as AST.FunctionDeclaration
+        if isTool(f) { tools.add(f) }
+        if f.name() == "main" { hasMain = true }
+      } else if top is AST.BlockElement {
+        hasStatement = true
+      }
+    }
+    if tools.isEmpty() { return }
+    // A user main or a top-level statement keeps script semantics untouched.
+    if hasMain || hasStatement { return }
+    // The CLI selects a tool by NAME alone, so a second tool with the same name is
+    // unreachable and the contract lists it twice (#436). Reject it here.
+    val byName = new LinkedHashMap[String, ArrayList[AST.FunctionDeclaration]]()
+    foreach t in tools {
+      if !byName.containsKey(t.name()) { byName.put(t.name(), new ArrayList[AST.FunctionDeclaration]()) }
+      byName.get(t.name()).add(t)
+    }
+    val duplicates = new ArrayList[CompileError]()
+    foreach group in byName.values() {
+      for var i: Int = 1; i < group.size(); i += 1 {
+        val t = group.get(i)
+        duplicates.add(error(t.location(), "error.semantic.duplicateToolName", objects1(t.name()), SemanticError::DUPLICATE_TOOL_NAME.errorCode()))
+      }
+    }
+    if !duplicates.isEmpty() { throw RewriteSupport::failure(duplicates) }
+    // Every parameter of every tool must be CLI-convertible, or the CLI cannot be derived
+    // (#424). One report per offending parameter, not just the first.
+    val badParams = new ArrayList[CompileError]()
+    foreach t in tools {
+      foreach a in t.argsList() {
+        if cliKindOfArg(a) == null {
+          if isListArg(a) {
+            badParams.add(error(a.location(), "error.semantic.toolListParameter",
+              objects3(t.name(), a.name(), cliTypeDesc(a)), SemanticError::TOOL_PARAMETER_NOT_CLI_CONVERTIBLE.errorCode()))
+          } else {
+            badParams.add(error(a.location(), "error.semantic.toolParameterNotCliConvertible",
+              objects4(t.name(), a.name(), cliTypeDesc(a), ScalarConversions::supportedNames()), SemanticError::TOOL_PARAMETER_NOT_CLI_CONVERTIBLE.errorCode()))
+          }
+        }
+      }
+    }
+    if !badParams.isEmpty() { throw RewriteSupport::failure(badParams) }
+    val collisions = new ArrayList[CompileError]()
+    foreach t in tools { collisions.addAll(flagSpellingCollisions(t.name(), t.argsList())) }
+    if !collisions.isEmpty() { throw RewriteSupport::failure(collisions) }
+
+    val loc = tools.get(0).location()
+    val contract = new StringBuilder("[")
+    for var i: Int = 0; i < tools.size(); i += 1 {
+      if i > 0 { contract.append(",") }
+      contract.append(toolContractJson(tools.get(i)))
+    }
+    contract.append("]")
+
+    val toolCliType = new AST.TypeNode(loc, new AST.ReferenceType("onion.ToolCli", true), false)
+    val resVar = "__toolCli"
+    val res = id(loc, resVar)
+    val statements = new ArrayList[AST.BlockElement]()
+    statements.add(finalLocal(loc, resVar, null, staticCall(loc, toolCliType, "dispatch", exprs2(id(loc, "args"), str(loc, contract.toString())))))
+    statements.add(new AST.IfExpression(loc,
+      call(loc, res, "isExit", NO_EXPRS),
+      block1(loc, new AST.ReturnExpression(loc, call(loc, res, "exitCode", NO_EXPRS))),
+      null))
+    for var index: Int = 0; index < tools.size(); index += 1 {
+      val tool = tools.get(index)
+      val toolArgs = tool.argsList()
+      val bound = boundCliArguments(tool.argsList(), "__toolArg")
+      val callArgs = new ArrayList[AST.Expression]()
+      for var j: Int = 0; j < toolArgs.size(); j += 1 {
+        val a = toolArgs.get(j)
+        val raw = call(loc, res, "value", exprs1(int(loc, j)))
+        val cast = syntheticCast(loc, raw, a.typeRef())
+        if a.defaultValue() == null {
+          callArgs.add(cast)
+        } else {
+          callArgs.add(new AST.IfExpression(loc,
+            new AST.Equal(loc, raw, new AST.NullLiteral(loc)),
+            block(loc, defaultBlock(loc, tool.argsList(), j, bound, cliKindOfArg(a))),
+            block1(loc, cast)))
+        }
+      }
+      val body = new ArrayList[AST.BlockElement]()
+      body.addAll(cliBindings(loc, tool.argsList(), callArgs, bound))
+      val invocation = new AST.UnqualifiedMethodCall(loc, tool.name(), cliFinalArgs(loc, callArgs, bound), java.util.Collections::emptyList[AST.TypeNode]())
+      // An Int-returning tool's result is the exit code. Any other non-void result is
+      // printed on stdout, then the tool exits 0 (#3579).
+      var isVoid: Boolean = tool.returnType() == null
+      if !isVoid {
+        val desc = tool.returnType().desc()
+        isVoid = desc is AST.PrimitiveType && (desc as AST.PrimitiveType).kind() === AST::K_VOID()
+      }
+      if cliKindOf(tool.returnType()) == "Int" {
+        body.add(new AST.ReturnExpression(loc, invocation))
+      } else if isVoid {
+        body.add(invocation)
+        body.add(new AST.ReturnExpression(loc, int(loc, 0)))
+      } else {
+        body.add(staticCall(loc, typeOf(loc, "onion.IO"), "println", exprs1(invocation)))
+        body.add(new AST.ReturnExpression(loc, int(loc, 0)))
+      }
+      statements.add(new AST.IfExpression(loc,
+        new AST.Equal(loc, call(loc, res, "tool", NO_EXPRS), int(loc, index)),
+        block(loc, body),
+        null))
+    }
+    statements.add(new AST.ReturnExpression(loc, int(loc, 0)))
+
+    val mainArgs = new ArrayList[AST.Argument]()
+    mainArgs.add(new AST.Argument(loc, "args",
+      new AST.TypeNode(loc, new AST.ArrayType(new AST.ReferenceType("String", false)), false), null, false))
+    toplevels.add(new AST.FunctionDeclaration(loc, 0, "main", mainArgs,
+      new AST.TypeNode(loc, new AST.PrimitiveType(AST::K_INT()), false),
+      block(loc, statements), NO_TYPE_PARAMS, NO_TYPES, NO_ANNOTATIONS, java.util.Collections::emptyList[AST.Expression](), java.util.Collections::emptyList[AST.Expression]()))
+  }
+
+  static def jsonEscape(s: String): String {
+    val out = new StringBuilder()
+    for var i: Int = 0; i < s.length(); i += 1 {
+      val c = s.charAt(i)
+      if c == '"' {
+        out.append("\\\"")
+      } else if c == '\\' {
+        out.append("\\\\")
+      } else if c == '\n' {
+        out.append("\\n")
+      } else if c == '\r' {
+        out.append("\\r")
+      } else if c == '\t' {
+        out.append("\\t")
+      } else if c < ' ' {
+        val hex = JInteger::toHexString(c as Int)
+        out.append("\\").append("u").append("0000".substring(hex.length())).append(hex)
+      } else {
+        out.append(c)
+      }
+    }
+    return out.toString()
+  }
+
+  /**
+   * A default's rendering: the literal value the contract can quote verbatim, or null for
+   * anything else (a computed expression). The contract never presents a made-up
+   * placeholder string as if it were the real default value.
+   */
+  static def defaultRendering(e: AST.Expression): String? {
+    if e is AST.IntegerLiteral { return "" + (e as AST.IntegerLiteral).value() }
+    if e is AST.LongLiteral { return "" + (e as AST.LongLiteral).value() }
+    if e is AST.DoubleLiteral { return "" + (e as AST.DoubleLiteral).value() }
+    if e is AST.FloatLiteral { return "" + (e as AST.FloatLiteral).value() }
+    if e is AST.BooleanLiteral { return "" + (e as AST.BooleanLiteral).value() }
+    if e is AST.StringLiteral { return (e as AST.StringLiteral).value() }
+    if e is AST.CharacterLiteral { return "" + (e as AST.CharacterLiteral).value() }
+    return null
+  }
+
+  /** One tool's contract entry: everything an agent (or `--help`) needs to call it. */
+  def toolContractJson(tool: AST.FunctionDeclaration): String {
+    val q = "\""
+    val params = new StringBuilder("[")
+    var first = true
+    foreach a in tool.argsList() {
+      val kind = cliKindOf(a.typeRef())
+      val role = if a.defaultValue() == null { "positional" } else if kind == "Boolean" { "switch" } else { "flag" }
+      var dflt = ""
+      if a.defaultValue() != null {
+        val rendered = defaultRendering(a.defaultValue())
+        dflt = if rendered != null { "," + q + "default" + q + ":" + q + jsonEscape(rendered) + q } else { "," + q + "defaultComputed" + q + ":true" }
+      }
+      if !first { params.append(",") }
+      first = false
+      params.append("{" + q + "name" + q + ":" + q + jsonEscape(a.name()) + q + "," + q + "type" + q + ":" + q + kind + q + "," +
+        q + "role" + q + ":" + q + role + q + dflt + "}")
+    }
+    params.append("]")
+    var returns = cliKindOf(tool.returnType())
+    if returns == null {
+      returns = if tool.returnType() == null { "void" } else { jsonEscape(tool.returnType().desc().toString()) }
+    }
+    val caps = new StringBuilder("[")
+    first = true
+    foreach annotation in tool.annotationsList() {
+      val name = annotation.name()
+      if name.startsWith("requires:") {
+        if !first { caps.append(",") }
+        first = false
+        caps.append(q + jsonEscape(name.substring("requires:".length())) + q)
+      }
+    }
+    caps.append("]")
+    return "{" + q + "tool" + q + ":" + q + jsonEscape(tool.name()) + q + "," + q + "params" + q + ":" + params.toString() + "," +
+      q + "returns" + q + ":" + q + returns + q + "," + q + "capabilities" + q + ":" + caps.toString() + "}"
+  }
+
+  def appendAutoCliCall(toplevels: ArrayList[AST.Toplevel]): void {
+    cliEnumsAllowed = true
+    try {
+      appendAutoCliCall0(toplevels)
+    } finally {
+      cliEnumsAllowed = false
+    }
+  }
+
+  def allScalar(f: AST.FunctionDeclaration): Boolean {
+    foreach a in f.argsList() {
+      if cliKindOfArg(a) == null { return false }
+    }
+    return true
+  }
+
+  // A main with required leading scalar parameters and a trailing String[] that collects
+  // the remaining arguments, e.g. `def main(cmd: String, files: String[])`. A lone
+  // `List[String]` is a rest collector with no leading parameters: unlike a lone `String[]`
+  // (raw argv, the JVM entry point itself) it needs the conversion call.
+  def restPattern(f: AST.FunctionDeclaration): Boolean {
+    val args = f.argsList()
+    if args.isEmpty() { return false }
+    val last = args.get(args.size() - 1)
+    if !(args.size() >= 2 && isStringArrayArg(last) || isStringListArg(last)) { return false }
+    if last.defaultValue() != null { return false }
+    for var i: Int = 0; i < args.size() - 1; i += 1 {
+      val a = args.get(i)
+      if cliKindOfArg(a) == null || a.defaultValue() != null { return false }
+    }
+    return true
+  }
+
+  def singleStringArray(f: AST.FunctionDeclaration): Boolean {
+    val args = f.argsList()
+    return args.size() == 1 && isStringArrayArg(args.get(0))
+  }
+
+  /**
+   * Auto-CLI: a top-level `def main(p1: T1, p2: T2 = default, ...)` whose parameters are
+   * all CLI-convertible gets a synthesized trailing statement that parses `args` via
+   * onion.Cli and calls main with the converted values. Required parameters are
+   * positional; defaulted ones become --name flags (Boolean defaults become switches),
+   * with the default expression evaluated in-language when the flag is absent.
+   */
+  def appendAutoCliCall0(toplevels: ArrayList[AST.Toplevel]): void {
+    val mains = new ArrayList[AST.FunctionDeclaration]()
+    foreach top in toplevels {
+      if top is AST.FunctionDeclaration && (top as AST.FunctionDeclaration).name() == "main" { mains.add(top as AST.FunctionDeclaration) }
+    }
+    // A top-level `main` with parameters must fit one of the supported shapes: a single
+    // `String[]` (raw argv), all scalars (auto-CLI parses each), or a scalar prefix and a
+    // trailing rest collector. Any other list cannot be wired to the entry point and used
+    // to compile to a SILENT no-op. Reject it with a clear error instead.
+    foreach f in mains {
+      if !f.argsList().isEmpty() && !singleStringArray(f) && !allScalar(f) && !restPattern(f) {
+        // Diagnose at the offending parameter, not at the `def`. Prefer naming a parameter
+        // whose type auto-CLI simply cannot read (#1998). Only once every parameter's type
+        // is individually supported is the shape diagnosed: a String[] that is not alone
+        // or last.
+        val args = f.argsList()
+        foreach a in args {
+          if cliKindOfArg(a) == null && !isStringArrayArg(a) && !isStringListArg(a) {
+            throw failure1(error(a.location(), "error.semantic.mainParameterNotCliConvertible",
+              objects3(a.name(), cliTypeDesc(a), ScalarConversions::supportedNames()), SemanticError::MAIN_PARAMETER_NOT_CLI_CONVERTIBLE.errorCode()))
+          }
+        }
+        var culprit = args.get(args.size() - 1)
+        var found = false
+        for var i: Int = 0; i < args.size() - 1 && !found; i += 1 {
+          val a = args.get(i)
+          if isStringArrayArg(a) || isStringListArg(a) {
+            culprit = a
+            found = true
+          }
+        }
+        throw failure1(error(culprit.location(), "error.semantic.mainParameterMisplacedArray",
+          objects1(culprit.name()), SemanticError::MAIN_PARAMETER_MISPLACED_ARRAY.errorCode()))
+      }
+    }
+
+    foreach f in mains {
+      if !allScalar(f) && restPattern(f) {
+        appendRestMainCall(toplevels, f)
+        return
+      }
+    }
+    foreach f in mains {
+      if allScalar(f) {
+        appendScalarMainCall(toplevels, f)
+        return
+      }
+    }
+  }
+
+  def appendRestMainCall(toplevels: ArrayList[AST.Toplevel], f: AST.FunctionDeclaration): void {
+    val loc = f.location()
+    val args = f.argsList()
+    val k = args.size() - 1
+    val usage = new StringBuilder()
+    for var i: Int = 0; i < k; i += 1 { usage.append("<" + args.get(i).name() + "> ") }
+    usage.append("<" + args.get(k).name() + ">...")
+    toplevels.add(staticCall(loc, typeOf(loc, "onion.Cli"), "requireArgs", exprs3(id(loc, "args"), int(loc, k), str(loc, usage.toString()))))
+    val argExprs = new ArrayList[AST.Expression]()
+    for var i: Int = 0; i < args.size(); i += 1 {
+      val a = args.get(i)
+      if i < k {
+        argExprs.add(convertCliValue(loc, cliKindOf(a.typeRef()) as String, "<" + a.name() + ">", new AST.Indexing(loc, id(loc, "args"), int(loc, i))))
+      } else {
+        val rest = if isStringListArg(a) { "restList" } else { "rest" }
+        argExprs.add(staticCall(loc, typeOf(loc, "onion.Cli"), rest, exprs2(id(loc, "args"), int(loc, k))))
+      }
+    }
+    toplevels.add(new AST.UnqualifiedMethodCall(loc, "main", argExprs, java.util.Collections::emptyList[AST.TypeNode]()))
+  }
+
+  def appendScalarMainCall(toplevels: ArrayList[AST.Toplevel], f: AST.FunctionDeclaration): void {
+    val loc = f.location()
+    val args = f.argsList()
+    // Zero-arg main: emit a direct call with no CLI preamble
+    if args.isEmpty() {
+      toplevels.add(new AST.UnqualifiedMethodCall(loc, "main", NO_EXPRS, java.util.Collections::emptyList[AST.TypeNode]()))
+      return
+    }
+    val collisions = flagSpellingCollisions("main", f.argsList())
+    if !collisions.isEmpty() { throw RewriteSupport::failure(collisions) }
+    val cliVar = "__cliArgs"
+    val spec = new StringBuilder()
+    for var i: Int = 0; i < args.size(); i += 1 {
+      val a = args.get(i)
+      if i > 0 { spec.append(",") }
+      spec.append(a.name())
+      if a.defaultValue() != null { spec.append(if cliKindOf(a.typeRef()) == "Boolean" { "?" } else { "=" }) }
+    }
+    val parseCall = staticCall(loc, typeOf(loc, "onion.Cli"), "parse", exprs2(id(loc, "args"), str(loc, spec.toString())))
+    val decl = finalLocal(loc, cliVar, null, parseCall)
+    val bound = boundCliArguments(f.argsList(), "__cliArg")
+    val argExprs = new ArrayList[AST.Expression]()
+    for var i: Int = 0; i < args.size(); i += 1 {
+      val a = args.get(i)
+      val raw = new AST.Indexing(loc, id(loc, cliVar), int(loc, i))
+      // A positional is named `<a>` in its error, as the usage line shows it (#3591).
+      val label = if a.defaultValue() == null { "<" + a.name() + ">" } else { a.name() }
+      val converted = convertCliValue(loc, cliKindOf(a.typeRef()) as String, label, raw)
+      if a.defaultValue() == null {
+        argExprs.add(converted)
+      } else {
+        argExprs.add(new AST.IfExpression(loc,
+          new AST.Equal(loc, new AST.Indexing(loc, id(loc, cliVar), int(loc, i)), new AST.NullLiteral(loc)),
+          block(loc, defaultBlock(loc, f.argsList(), i, bound, cliKindOf(a.typeRef()))),
+          block1(loc, converted)))
+      }
+    }
+    toplevels.add(decl)
+    toplevels.addAll(cliBindings(loc, f.argsList(), argExprs, bound))
+    toplevels.add(new AST.UnqualifiedMethodCall(loc, "main", cliFinalArgs(loc, argExprs, bound), java.util.Collections::emptyList[AST.TypeNode]()))
+  }
+
+  /**
+   * A default may read an earlier parameter (`b: Int = a * 2`), as it may on any function
+   * (#2398). The synthesized call evaluates defaults at the call site, where those
+   * parameters do not exist (#2575), so when any default reads one, every argument is
+   * first bound to a local, in order: null when no default needs that.
+   */
+  def boundCliArguments(args: List[AST.Argument], prefix: String): List[String]? {
+    val items = args
+    var needed = false
+    for var i: Int = 0; i < items.size(); i += 1 {
+      if items.get(i).defaultValue() != null && !earlierReferenced(items, i).isEmpty() { needed = true }
+    }
+    if !needed { return null }
+    val locals = new ArrayList[String]()
+    for var i: Int = 0; i < items.size(); i += 1 { locals.add(prefix + i) }
+    return locals
+  }
+
+  /** The indices of the parameters before `i` whose names parameter `i`'s default mentions. */
+  static def earlierReferenced(args: List[AST.Argument], i: Int): List[Int] {
+    val names = new onion.compiler.OnionAstScans().idNames(args.get(i).defaultValue())
+    val indices = new ArrayList[Int]()
+    for var j: Int = 0; j < i; j += 1 {
+      if names.contains(args.get(j).name()) { indices.add(j) }
+    }
+    return indices
+  }
+
+  /** Parameter `i`'s default, preceded by the earlier parameters it reads, bound to their values. */
+  def defaultBlock(loc: Location, args: List[AST.Argument], i: Int, bound: List[String]?, kind: String?): List[AST.BlockElement] {
+    val items = args
+    val elements = new ArrayList[AST.BlockElement]()
+    if bound != null {
+      foreach j: Int in earlierReferenced(items, i) {
+        val earlier = items.get(j)
+        elements.add(finalLocal(earlier.location(), earlier.name(), earlier.typeRef(), id(loc, bound.get(j))))
+      }
+    }
+    elements.add(narrowedDefault(loc, items.get(i), kind))
+    return elements
+  }
+
+  /** The declarations binding each argument to its local. */
+  static def cliBindings(loc: Location, args: List[AST.Argument], values: List[AST.Expression], bound: List[String]?): List[AST.BlockElement] {
+    val decls = new ArrayList[AST.BlockElement]()
+    if bound == null { return decls }
+    val items = args
+    for var i: Int = 0; i < items.size(); i += 1 {
+      decls.add(finalLocal(loc, bound.get(i), items.get(i).typeRef(), values.get(i)))
+    }
+    return decls
+  }
+
+  /** The call's arguments: the values themselves, or the locals they were bound to. */
+  static def cliFinalArgs(loc: Location, values: List[AST.Expression], bound: List[String]?): List[AST.Expression] {
+    if bound == null { return values }
+    val ids = new ArrayList[AST.Expression]()
+    foreach name in bound { ids.add(id(loc, name)) }
+    return ids
+  }
+
+  /** A cast the compiler writes itself; W0011 is for casts the user wrote (#2665). */
+  static def syntheticCast(loc: Location, src: AST.Expression, to: AST.TypeNode): AST.Expression =
+    new AST.Cast(loc, src, to, true)
+
+  /**
+   * A `Short`/`Byte` parameter's default is written as an Int literal (`s: Short = 3`),
+   * which a direct call narrows; the synthesized call passes it as an Int, so cast it.
+   */
+  def narrowedDefault(loc: Location, a: AST.Argument, kind: String?): AST.Expression {
+    val d = rewriteExpression(a.defaultValue())
+    return if kind == "Short" || kind == "Byte" { syntheticCast(loc, d, a.typeRef()) } else { d }
+  }
+
+  /**
+   * A command-line flag answers to the parameter's own name and to its kebab-case
+   * spelling (`makeSample`: `--makeSample`, `--make-sample`), computed by
+   * `onion.Cli.kebab` so the compiler and the runtime cannot disagree. Two flag
+   * parameters whose spellings overlap (`parseURL` and `parseUrl` are both
+   * `--parse-url`) would make one of them unreachable, so that is reported here, at the
+   * second parameter. Positionals have no flag and are not checked.
+   */
+  static def flagSpellingCollisions(owner: String, args: List[AST.Argument]): List[CompileError] {
+    val flags = new ArrayList[AST.Argument]()
+    foreach a in args {
+      if a.defaultValue() != null { flags.add(a) }
+    }
+    val errors = new ArrayList[CompileError]()
+    for var j: Int = 0; j < flags.size(); j += 1 {
+      val b = flags.get(j)
+      var reported = false
+      for var i: Int = 0; i < j && !reported; i += 1 {
+        val a = flags.get(i)
+        val shared = new TreeSet[String]()
+        shared.add(a.name())
+        shared.add(Cli::kebab(a.name()))
+        val other = new HashSet[String]()
+        other.add(b.name())
+        other.add(Cli::kebab(b.name()))
+        shared.retainAll(other)
+        if !shared.isEmpty() {
+          errors.add(error(b.location(), "error.semantic.cliFlagSpellingCollision",
+            objects4(owner, a.name(), b.name(), shared.first()), SemanticError::CLI_FLAG_SPELLING_COLLISION.errorCode()))
+          reported = true
+        }
+      }
+    }
+    return errors
+  }
+
+  /** The CLI conversion kind for a parameter type, or null when unsupported. */
+  def cliKindOf(typeRef: AST.TypeNode?): String? {
+    val t = dealiasForCli(typeRef)
+    // A `Char` and an optional `String?` flag read from the command line too (#2576): the
+    // raw text is already a `String?` (null when the flag is omitted), so `String?` needs
+    // no conversion.
+    if t != null {
+      val desc = t.desc()
+      if desc is AST.PrimitiveType && (desc as AST.PrimitiveType).kind() === AST::K_CHAR() { return "Char" }
+      val name = refName(desc)
+      if name != null && cliEnumsAllowed && cliEnums.containsKey(name) { return "enum:" + name }
+      if desc is AST.NullableType && isStringName(refName((desc as AST.NullableType).inner())) { return "String" }
+    }
+    val kind: ScalarConversion? = ScalarConversions::ofAst(slot(t))
+    return if kind == null { null } else { kind.tag() }
+  }
+
+  /** The scalar kind of a type as written (record synthesis dealiases its components first). */
+  static def scalarKindOf(typeRef: AST.TypeNode?): String? {
+    val kind: ScalarConversion? = ScalarConversions::ofAst(slot(typeRef))
+    return if kind == null { null } else { kind.tag() }
+  }
+
+  /**
+   * Builds the AST converting a raw CLI string to the parameter's type. Numeric types go
+   * through onion.Cli.parseInt/parseLong/..., which report a friendly error instead of
+   * leaking NumberFormatException.
+   */
+  def convertCliValue(loc: Location, kind: String, paramName: String, raw: AST.Expression): AST.Expression {
+    val cliType = typeOf(loc, "onion.Cli")
+    if kind == "Char" { return staticCall(loc, cliType, "parseChar", exprs2(str(loc, paramName), raw)) }
+    if kind.startsWith("enum:") {
+      // The flag names a constant, matched without regard to case; a bad one lists the choices.
+      val name = kind.substring("enum:".length())
+      val choices = new ArrayList[AST.Expression]()
+      foreach constant in cliEnums.get(name) { choices.add(str(loc, constant)) }
+      val chosen = staticCall(loc, cliType, "choice", exprs3(str(loc, paramName), raw, new AST.ListLiteral(loc, choices)))
+      return staticCall(loc, new AST.TypeNode(loc, new AST.ReferenceType(name, false), false), "valueOf", exprs1(chosen))
+    }
+    val k: ScalarConversion? = ScalarConversions::byTag(kind)
+    if k != null && !ScalarConversions::isIdentity(k) { return staticCall(loc, cliType, k.cliParseMethod(), exprs2(str(loc, paramName), raw)) }
+    return raw
+  }
+
+  /**
+   * Builds the AST converting a regex capture (String) to a record component's type for
+   * `record ... from re""` synthesis. Unlike convertCliValue, this uses the raw wrapper
+   * parse methods, so a conversion failure throws NumberFormatException, which the
+   * synthesized parse() catches to return null.
+   */
+  static def convertCapturedValue(loc: Location, kind: String, raw: AST.Expression): AST.Expression {
+    val k: ScalarConversion? = ScalarConversions::byTag(kind)
+    if k != null && !ScalarConversions::isIdentity(k) { return staticCall(loc, typeOf(loc, k.wrapper()), k.parseMethod(), exprs1(raw)) }
+    return raw
+  }
+}

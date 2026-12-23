@@ -23,13 +23,13 @@ to preserve. Suites are the `*_test.on` files in `src/test/onion/tests/`;
 8. Mutate its key or priority locally and confirm the focused test fails.
 9. Run focused tests and both locale suites.
 
-Change `OnionFastParser.on` only when accepted syntax changes; a hint for rejected
+Change the parser only when accepted syntax changes; a hint for rejected
 foreign syntax usually needs no parser change.
 
 ## Change accepted syntax
 
 1. Add parser tests for success, rejection boundaries, locations, and recovery.
-2. Edit `src/main/onion-late/onion/compiler/parser/OnionFastParser.on`.
+2. Edit the rule's file in `src/main/onion-late/onion/compiler/parser/`.
 3. Update `docs/grammar.txt`.
 4. Add rewriting or typing tests before downstream changes.
 5. Run parser, recovery, samples, English, and Japanese suites.

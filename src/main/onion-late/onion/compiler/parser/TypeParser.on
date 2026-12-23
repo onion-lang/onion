@@ -1,0 +1,353 @@
+module onion.compiler.parser
+
+import {
+  java.util.ArrayList
+  java.util.Collections
+  java.util.List as JList
+  onion.compiler.AST
+  onion.compiler.Location
+  onion.compiler.parser.TokenKinds as K
+}
+
+/** Types, type parameters, arguments and the heads of lambdas. */
+abstract class TypeParser(text: String, lineBase: Int, colBase: Int) extends TokenCursor(text, lineBase, colBase) {
+protected:
+  static val NO_ARGS: JList[AST.Argument] = Collections::emptyList[AST.Argument]()
+
+  static val PRIMITIVE_KINDS: Int[] = kinds([K::K_BYTE, K::K_SHORT, K::K_CHAR, K::K_INT, K::K_LONG, K::K_FLOAT, K::K_DOUBLE, K::K_BOOLEAN])
+
+  def primitiveKind(k: Int): AST.PrimitiveTypeKind {
+    if k == K::K_BYTE { return AST::K_BYTE() }
+    if k == K::K_SHORT { return AST::K_SHORT() }
+    if k == K::K_CHAR { return AST::K_CHAR() }
+    if k == K::K_INT { return AST::K_INT() }
+    if k == K::K_LONG { return AST::K_LONG() }
+    if k == K::K_FLOAT { return AST::K_FLOAT() }
+    if k == K::K_DOUBLE { return AST::K_DOUBLE() }
+    if k == K::K_BOOLEAN { return AST::K_BOOLEAN() }
+    recordExpectedAll(PRIMITIVE_KINDS)
+    throw fail()
+  }
+
+  def basicType(): AST.TypeNode {
+    val t = next()
+    return new AST.TypeNode(p(t), new AST.PrimitiveType(primitiveKind(t.kind)), false)
+  }
+
+  static val RAW_TYPE_FOLLOW: Int[] = kinds([K::DOT, K::LBRACKET, K::RBRACKET, K::ASSIGN, K::RPAREN, K::LPAREN, K::COMMA, K::SEMI, K::GT,
+    K::LBRACE, K::QUESTION, K::ID, K::EOL, K::EOF,
+    // What may follow a type here: `case o: Result.Ok =>`,
+    // an `if` guard, `&&`/`||`, `->`, `}`, a vararg `...`, `?[`, and `|` in
+    // `catch e: java.io.IOException | Other`.
+    K::COLON, K::K_IF, K::FATARROW, K::AND, K::OR, K::ARROW, K::RBRACE, K::ELLIPSIS, K::SAFE_INDEX, K::BAR])
+
+  def classType(): AST.TypeNode {
+    if kind(1) == K::FQCN {
+      val n = next()
+      return new AST.TypeNode(p(n), new AST.ReferenceType(n.image, true), false)
+    }
+    val n = id()
+    return new AST.TypeNode(p(n), new AST.ReferenceType(c(n), false), false)
+  }
+
+  def dottedClassType(): AST.TypeNode {
+    var n: Token = id()
+    val sb = new StringBuilder(c(n))
+    if kind(1) != K::DOT {
+      recordExpected(K::DOT)
+      throw fail()
+    }
+    while kind(1) == K::DOT {
+      next()
+      n = id()
+      sb.append('.').append(c(n))
+    }
+    return new AST.TypeNode(p(n), new AST.ReferenceType(sb.toString(), true), false)
+  }
+
+  def boxedClassType(): AST.TypeNode {
+    if !isBasicKind(kind(1)) {
+      recordExpectedAll(PRIMITIVE_KINDS)
+      throw fail()
+    }
+    val t = next()
+    val boxed = boxedName(t.image)
+    return new AST.TypeNode(p(t), new AST.ReferenceType(if boxed == null { t.image } else { boxed }, true), false)
+  }
+
+  def rawTypeDotContinues(): Boolean {
+    if kind(1) != K::DOT || kind(2) != K::ID { return false }
+    return contains(RAW_TYPE_FOLLOW, kind(3))
+  }
+
+  def rawType(): AST.TypeNode {
+    val k = kind(1)
+    if isBasicKind(k) { return basicType() }
+    if k == K::FQCN {
+      val n = next()
+      return new AST.TypeNode(p(n), new AST.ReferenceType(n.image, true), false)
+    }
+    var n: Token = id()
+    val sb = new StringBuilder(c(n))
+    while rawTypeDotContinues() {
+      next()
+      n = id()
+      sb.append('.').append(c(n))
+    }
+    val name = sb.toString()
+    return new AST.TypeNode(p(n), new AST.ReferenceType(name, name.contains(".")), false)
+  }
+
+  def typeParam(): AST.TypeParameter {
+    val name = id()
+    val bound: AST.TypeNode? = if accept(K::K_EXTENDS) { typ() } else { null }
+    val cons = new ArrayList[AST.TypeNode]()
+    if accept(K::COLON) {
+      cons.add(classType())
+      while accept(K::PLUS) { cons.add(classType()) }
+    }
+    return new AST.TypeParameter(p(name), c(name), slot(bound), cons)
+  }
+
+  def typeParams(): JList[AST.TypeParameter] {
+    expect(K::LBRACKET)
+    val params = new ArrayList[AST.TypeParameter]()
+    params.add(typeParam())
+    while accept(K::COMMA) { params.add(typeParam()) }
+    expect(K::RBRACKET)
+    return params
+  }
+
+  def typeArguments(): JList[AST.TypeNode] {
+    expect(K::LBRACKET)
+    eols()
+    val args = new ArrayList[AST.TypeNode]()
+    args.add(typ())
+    while accept(K::COMMA) {
+      eols()
+      args.add(typ())
+    }
+    eols()
+    expect(K::RBRACKET)
+    return args
+  }
+
+  def typ(): AST.TypeNode {
+    val t = typeImpl()
+    return if kind(1) == K::ARROW { functionTypeTail(t) } else { t }
+  }
+
+  def typeNoArrow(): AST.TypeNode = typeImpl()
+
+  /** Whether `->` comes next, on this line or after line breaks. */
+  def arrowAhead(): Boolean {
+    var i: Int = 1
+    while kind(i) == K::EOL { i += 1 }
+    return kind(i) == K::ARROW
+  }
+
+  def typeImpl(): AST.TypeNode {
+    var isRelaxed: Boolean = false
+    if kind(1) == K::PLUS {
+      next()
+      isRelaxed = true
+    }
+    var core: AST.TypeDescriptor? = null
+    var loc: Location? = null
+    val k = kind(1)
+    if k == K::QUESTION {
+      val start = next()
+      loc = p(start)
+      var upper: AST.TypeDescriptor? = null
+      var lower: AST.TypeDescriptor? = null
+      if kind(1) == K::K_EXTENDS {
+        next()
+        upper = typ().desc()
+      } else if kind(1) == K::K_SUPER {
+        next()
+        lower = typ().desc()
+      }
+      core = new AST.WildcardType(slot(upper), slot(lower))
+    } else if k == K::LPAREN {
+      val start = next()
+      eols()
+      val fargs = new ArrayList[AST.TypeDescriptor]()
+      if isTypeStart(kind(1)) {
+        fargs.add(typ().desc())
+        while accept(K::COMMA) {
+          eols()
+          fargs.add(typ().desc())
+        }
+      }
+      eols()
+      expect(K::RPAREN)
+      // `(Int -> Int)`: a grouped function type, unless an arrow makes it a parameter list.
+      if fargs.size() == 1 && (fargs.get(0) is AST.FunctionType) && !arrowAhead() {
+        core = fargs.get(0)
+      } else {
+        eols()
+        expect(K::ARROW)
+        eols()
+        val r = returnType()
+        core = new AST.FunctionType(fargs, r.desc())
+      }
+      loc = p(start)
+    } else {
+      val cty = rawType()
+      if kind(1) == K::LBRACKET && isTypeStart(kind(2)) {
+        next()
+        val args = new ArrayList[AST.TypeDescriptor]()
+        args.add(typ().desc())
+        while accept(K::COMMA) { args.add(typ().desc()) }
+        expect(K::RBRACKET)
+        core = new AST.ParameterizedType(cty.desc(), args)
+      } else {
+        core = cty.desc()
+      }
+      loc = cty.location()
+    }
+    var left: AST.TypeDescriptor = slot(core)
+    var dims: Boolean = true
+    while dims {
+      if kind(1) == K::LBRACKET && kind(2) == K::RBRACKET {
+        next()
+        next()
+        left = new AST.ArrayType(left)
+      } else if kind(1) == K::SAFE_INDEX && kind(2) == K::RBRACKET {
+        next()
+        next()
+        left = new AST.ArrayType(new AST.NullableType(left))
+      } else {
+        dims = false
+      }
+    }
+    if kind(1) == K::QUESTION {
+      next()
+      left = new AST.NullableType(left)
+    }
+    return new AST.TypeNode(slot(loc), left, isRelaxed)
+  }
+
+  def returnType(): AST.TypeNode {
+    if kind(1) == K::K_VOID {
+      val t = next()
+      return new AST.TypeNode(p(t), new AST.PrimitiveType(AST::K_VOID()), false)
+    }
+    return typ()
+  }
+
+  /** `def f(): void = voidExpr` must desugar to a bare statement (`{ voidExpr }`), not
+   *  `{ return voidExpr }` -- a `void` method already tolerates a trailing non-return
+   *  statement in its block-bodied form, and an explicit `return <void-expr>;` is a
+   *  distinct, deliberately rejected shape (E0020) that this sugar must not trigger. */
+  static def isVoidReturnType(ty: AST.TypeNode?): Boolean {
+    if ty == null { return false }
+    ty.desc() match {
+      case pt: AST.PrimitiveType => return pt.kind() === AST::K_VOID()
+      case _ => return false
+    }
+  }
+
+  def argument(): AST.Argument {
+    val t = id()
+    expect(K::COLON)
+    val ty = typ()
+    val isVararg = accept(K::ELLIPSIS)
+    var defaultValue: AST.Expression? = null
+    if accept(K::ASSIGN) {
+      eols()
+      defaultValue = term()
+    }
+    return new AST.Argument(p(t), c(t), ty, slot(defaultValue), isVararg)
+  }
+
+  // A parameter list may break across lines: after `(`, after a `,` and before `)`.
+  def argsList(): JList[AST.Argument] {
+    eols()
+    if !isId(kind(1)) { return NO_ARGS }
+    val args = new ArrayList[AST.Argument]()
+    args.add(argument())
+    eols()
+    while accept(K::COMMA) {
+      eols()
+      args.add(argument())
+      eols()
+    }
+    return args
+  }
+
+  def lambdaArgument(parenthesized: Boolean): AST.Argument {
+    val t = id()
+    var ty: AST.TypeNode? = null
+    if accept(K::COLON) {
+      val first = typeNoArrow()
+      ty = if parenthesized && kind(1) == K::ARROW { functionTypeTail(first) } else { first }
+    }
+    return new AST.Argument(p(t), c(t), slot(ty), null, false)
+  }
+
+  def functionTypeTail(arg: AST.TypeNode): AST.TypeNode {
+    expect(K::ARROW)
+    eols()
+    val r = returnType()
+    val params = new ArrayList[AST.TypeDescriptor]()
+    params.add(arg.desc())
+    return new AST.TypeNode(arg.location(), new AST.FunctionType(params, r.desc()), arg.isRelaxed())
+  }
+
+  def lambdaArgs(parenthesized: Boolean): JList[AST.Argument] {
+    if !isId(kind(1)) { return NO_ARGS }
+    val args = new ArrayList[AST.Argument]()
+    args.add(lambdaArgument(parenthesized))
+    while accept(K::COMMA) { args.add(lambdaArgument(parenthesized)) }
+    return args
+  }
+
+  def lambdaArgHead(): void {
+    id()
+    if accept(K::COLON) { typ() }
+  }
+
+  def trailingLambdaArgHead(): void {
+    id()
+    if accept(K::COLON) { typeNoArrow() }
+  }
+
+  def lambdaHead(): void {
+    expect(K::LPAREN)
+    eols()
+    if isId(kind(1)) {
+      lambdaArgHead()
+      while accept(K::COMMA) {
+        eols()
+        lambdaArgHead()
+      }
+    }
+    eols()
+    expect(K::RPAREN)
+    eols()
+    expect(K::ARROW)
+  }
+
+  def trailingLambdaHead(): void {
+    expect(K::LBRACE)
+    trailingLambdaHeadAfterBrace()
+  }
+
+  /** `[params] ->` after the `{`: the arrow form of a trailing lambda. */
+  def trailingLambdaHeadAfterBrace(): void {
+    eols()
+    if isId(kind(1)) {
+      trailingLambdaArgHead()
+      while accept(K::COMMA) {
+        eols()
+        trailingLambdaArgHead()
+      }
+    }
+    eols()
+    expect(K::ARROW)
+  }
+
+public:
+  abstract def term(): AST.Expression
+}

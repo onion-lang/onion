@@ -4,7 +4,7 @@ Onion のコードに色を付けるハイライタは2つあります。どち�
 
 | 対象 | ファイル | キーワードの出どころ |
 |---|---|---|
-| **正本** | `TokenKinds.on` と `OnionFastParser.on` | コンパイラ |
+| **正本** | `TokenKinds.on` とパーサー（`src/main/onion-late/onion/compiler/parser/`） | コンパイラ |
 | このドキュメントサイト | `tools/site/src/Highlighter.on` | ハードキーワードとリテラルはコンパイラ自身の字句解析器、ソフトキーワードは手書きの一覧 |
 | VS Code などのエディタ向けの TextMate 文法 | `vscode-onion/syntaxes/onion.tmLanguage.json` | 手書きの一覧 |
 
@@ -14,7 +14,7 @@ Onion のコードに色を付けるハイライタは2つあります。どち�
 
 ## キーワードを追加する
 
-1. ハードキーワードは `TokenKinds.on` に、ソフトキーワードは `OnionFastParser.on` に追加します。
+1. ハードキーワードは `TokenKinds.on` に、ソフトキーワードはそれを読むパーサーのファイルに追加します。
 2. `vscode-onion/syntaxes/onion.tmLanguage.json` に追加します。
 3. ソフトキーワードは `tools/site/src/Highlighter.on` の `isSoftKeyword` にも追加します。
 4. ビルドしてから、`SyntaxHighlightingDrift_test.on` を[実行](building.md#one-suite)します。

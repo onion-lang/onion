@@ -1,0 +1,52 @@
+module onion.compiler.parser
+
+import {
+  java.util.ArrayList
+  java.util.List as JList
+  java.util.Set as JSet
+  onion.compiler.AST
+  onion.compiler.Location
+}
+
+/** The tokens of a use's arguments, or of a template, read again by the parser that scanned them. */
+final class DeferredSyntax(val parser: ExpressionParser, val from: Int) conforms AST.SyntaxReader {
+  var wrong: AST.SyntaxPart? = null
+  var wrongAt: Location = new Location(1, 1)
+  var found: String = ""
+  var written: JList[String] = new ArrayList[String]()
+
+  def stopAt(part: AST.SyntaxPart?): JList[AST.Expression]? {
+    wrong = part
+    wrongAt = parser.placeOf(parser.here())
+    found = parser.here().image
+    return null
+  }
+
+public:
+  def arguments(parts: JList[AST.SyntaxPart], words: JSet[String]): JList[AST.Expression]? {
+    parser.rewind(from, words, null)
+    val read = new ArrayList[AST.Expression]()
+    written = new ArrayList[String]()
+    foreach part in parts {
+      if part.isWord() {
+        if !parser.syntaxWordFits(part.word() as String) { return stopAt(part) }
+      } else {
+        if parser.atClose() { return stopAt(part) }
+        try {
+          val start = parser.at()
+          read.add(parser.syntaxArgument(part))
+          written.add(parser.textBetween(start, parser.at(), false))
+        } catch e: OnionParser.Fail {
+          return stopAt(part)
+        }
+      }
+    }
+    if !parser.atClose() { return stopAt(null) }
+    return read
+  }
+  def unfit(): AST.SyntaxPart? = wrong
+  def unfitAt(): Location = wrongAt
+  def unfitFound(): String = found
+  def texts(): JList[String] = written
+  def template(at: Location?): AST.Expression = parser.templateAt(from, at)
+}

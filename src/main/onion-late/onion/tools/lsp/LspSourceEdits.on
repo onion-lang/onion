@@ -1,0 +1,150 @@
+module onion.tools.lsp
+
+import {
+  java.util.ArrayList
+  java.util.Collections
+  java.util.List
+  org.eclipse.lsp4j.Position
+  org.eclipse.lsp4j.Range as LspRange
+  org.eclipse.lsp4j.TextEdit
+}
+
+/** The text of a document and the edits a quick fix makes to it. Offsets count characters from 0. */
+final class LspSourceEdits(val name: String, val content: String) {
+  val source: LspWords = new LspWords(name, content)
+  val lines: List[Int] = OnionLspAnalysis::startsOf(content)
+  val mask: Boolean[] = SourceRegions::codeMask(LspWords::blankShebang(content))
+
+  /** The words of the file's own `import { ... }` as (open brace, close brace), or null without one. */
+  def importBraces(): Int[]? {
+    foreach word in source.all() {
+      if word.text() != "import" || !content.substring(lines[word.line()], word.offset()).trim().isEmpty() { continue }
+      val open = nextCode(word.offset() + word.text().length())
+      if open < 0 || content.charAt(open) != '{' { continue }
+      val close = closing(open)
+      if close < 0 { return null }
+      val out = new Int[2]
+      out[0] = open
+      out[1] = close
+      return out
+    }
+    return null
+  }
+
+  /** Where a file without imports gets them: after its `module`, or after the `#!` and `//` lines at its top. */
+  def newImport(names: List[String]): TextEdit {
+    val clause = "import {\n  " + String::join("\n  ", names) + "\n}\n"
+    val words = source.all()
+    if !words.isEmpty() && words[0].text() == "module" {
+      val end = endOfLine(words[0].offset())
+      return if end == content.length() { insert(end, "\n\n" + clause) } else { insert(end + 1, "\n" + clause) }
+    }
+    var line = 0
+    for var i: Int = 0; i < lines.size; i++ {
+      val shown = content.substring(lines[i], endOfLine(lines[i])).trim()
+      if shown.startsWith("//") || (i == 0 && shown.startsWith("#!")) { line = i + 1 }
+      else if !shown.isEmpty() { break }
+    }
+    if line >= lines.size { return insert(content.length(), "\n" + clause) }
+    return insert(lines[line], (if line == 0 { "" } else { "\n" }) + clause + "\n")
+  }
+
+public:
+  def text(): String = content
+  def words(): LspWords = source
+
+  def isCode(offset: Int): Boolean = offset < content.length() && SourceRegions::isCode(mask, offset)
+
+  def offset(at: Position): Int {
+    if at.getLine() >= lines.size { return content.length() }
+    return Math::min(content.length(), lines[at.getLine()] + at.getCharacter())
+  }
+
+  def position(offset: Int): Position {
+    var line = 0
+    while line + 1 < lines.size && lines[line + 1] <= offset { line = line + 1 }
+    return new Position(line, offset - lines[line])
+  }
+
+  def insert(offset: Int, added: String): TextEdit = replace(offset, offset, added)
+
+  def replace(start: Int, end: Int, added: String): TextEdit =
+    new TextEdit(new LspRange(position(start), position(end)), added)
+
+  /** The offset of the line's end, before its line break. */
+  def endOfLine(offset: Int): Int {
+    val end = content.indexOf("\n", offset)
+    return if end < 0 { content.length() } else { end }
+  }
+
+  def startOfLine(offset: Int): Int = content.lastIndexOf("\n", offset - 1) + 1
+
+  def indentAt(offset: Int): String {
+    val start = startOfLine(offset)
+    var end = start
+    while end < content.length() && (content.charAt(end) == ' ' || content.charAt(end) == '\t') { end = end + 1 }
+    return content.substring(start, end)
+  }
+
+  /** The first character from `offset` on that is code and no space, or -1. */
+  def nextCode(offset: Int): Int {
+    for var i: Int = offset; i < content.length(); i++ {
+      if isCode(i) && !Character::isWhitespace(content.charAt(i)) { return i }
+    }
+    return -1
+  }
+
+  /** The bracket that closes the one at `open`, or -1. */
+  def closing(open: Int): Int {
+    var depth = 0
+    for var i: Int = open; i < content.length(); i++ {
+      if !isCode(i) { continue }
+      val c = content.charAt(i)
+      if c == '{' || c == '(' || c == '[' { depth = depth + 1 }
+      if c == '}' || c == ')' || c == ']' {
+        depth = depth - 1
+        if depth == 0 { return i }
+      }
+    }
+    return -1
+  }
+
+  /** The edits that import these classes. Lines already there keep their order. */
+  def imports(wanted: List[String]): List[TextEdit] {
+    val names = new ArrayList[String](new java.util.TreeSet[String](wanted))
+    val out = new ArrayList[TextEdit]()
+    if names.isEmpty() { return out }
+    val braces = importBraces()
+    if braces == null {
+      out.add(newImport(names))
+      return out
+    }
+    val open = (braces as Int[])[0]
+    val close = (braces as Int[])[1]
+    val closeLine = startOfLine(close)
+    if closeLine <= open || !content.substring(closeLine, close).trim().isEmpty() {
+      // `import { a.B; c.D }`: the closing brace shares its line with a name.
+      var last = close
+      while last > open + 1 && Character::isWhitespace(content.charAt(last - 1)) { last = last - 1 }
+      val before = content.charAt(last - 1)
+      out.add(insert(last, (if before == '{' { " " } else if before == ';' { " " } else { "; " }) + String::join("; ", names)))
+      if last == close { out.add(insert(close, " ")) }
+      return out
+    }
+    foreach name in names {
+      var place = closeLine
+      var indent: String? = null
+      var line = endOfLine(open) + 1
+      while line < closeLine {
+        val shown = content.substring(line, endOfLine(line)).trim()
+        if !shown.isEmpty() && isCode(nextCode(line)) && Character::isJavaIdentifierStart(shown.charAt(0)) {
+          if indent == null { indent = indentAt(line) }
+          if place == closeLine && shown.compareTo(name) > 0 { place = line }
+        }
+        line = endOfLine(line) + 1
+      }
+      out.add(insert(place, (indent ?: "  ") + name + "\n"))
+    }
+    return out
+  }
+}

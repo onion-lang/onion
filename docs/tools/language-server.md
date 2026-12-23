@@ -26,6 +26,7 @@ The server communicates over stdin/stdout using LSP.
 | Workspace symbols | Search symbols across the open documents and their projects |
 | Signature help | Method signatures while typing a call |
 | Rename symbol | Rename what the cursor is on, in every file of the project |
+| Quick fixes | Corrections for an error, such as adding an import |
 | Formatting | Normalises spacing, sharing its implementation with `onion fmt` |
 | Semantic tokens | Colours each identifier by what the document declares it to be |
 
@@ -104,6 +105,24 @@ Otherwise the rename is refused, and the message says why:
 
 Rename does not see names outside the code. Check these yourself: a JSON or YAML key that
 `derive!` takes from a record component, and a command-line flag taken from a parameter.
+
+### Quick fixes
+
+Put the cursor on an error and open the light bulb (`Ctrl+.` in VS Code).
+
+| Error | Fix |
+|---|---|
+| a misspelled name | change it to the similar name the message gives |
+| E0003, an unknown type | import it, from the project, its dependencies, the standard library or the JDK |
+| `readText(p)`, not imported by default | write `Files::readText(p)` |
+| E0070, a value that may be null | `?.`, `?[` or `!!` |
+| E0042, a `match` that misses cases | add the cases |
+| E0067, a last expression that is not returned | add `return` |
+| E0037, abstract methods not implemented | write them, with their types and imports |
+
+- An import goes into the file's `import { … }` in alphabetical order, or starts one.
+- A class has one import fix for each package that has that name. Everyday packages come first.
+- Added cases and methods throw `UnsupportedOperationException` until you write them.
 
 ### Semantic tokens
 

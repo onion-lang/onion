@@ -1,0 +1,182 @@
+import {
+  java.nio.file.Files as JFiles
+  java.nio.file.Path
+  java.util.ArrayList
+  onion.tools.lsp.LspSourceEdits
+  onion.tools.lsp.OnionTextDocumentService
+  org.eclipse.lsp4j.*
+  regression.LspSuite
+  regression.RecordingClient
+}
+
+/** Quick fixes: each test applies one to the text and compiles what comes out. */
+class LspCodeActionSpec extends LspSuite {
+  def apply(text: String, edits: List[TextEdit]): String {
+    val at = new LspSourceEdits("Test.on", text)
+    val out = new StringBuilder(text)
+    // From the end, so that no edit moves another; of two at one place the later goes in first.
+    val ordered = new ArrayList[TextEdit](edits)
+    java.util.Collections::reverse(ordered)
+    ordered.sort { a, b -> at.offset(b.getRange().getStart()) - at.offset(a.getRange().getStart()) }
+    foreach e in ordered { out.replace(at.offset(e.getRange().getStart()), at.offset(e.getRange().getEnd()), e.getNewText()) }
+    return out.toString()
+  }
+
+  def actions(service: OnionTextDocumentService, uri: String, diagnostics: List[Diagnostic]): List[CodeAction] {
+    val params = new CodeActionParams(new TextDocumentIdentifier(uri), new org.eclipse.lsp4j.Range(new Position(0, 0), new Position(0, 0)), new CodeActionContext(diagnostics))
+    val out = new ArrayList[CodeAction]()
+    foreach each in service.codeAction(params).get() { out.add(each.getRight()) }
+    return out
+  }
+
+  def actionsFor(text: String): List[CodeAction] {
+    val client = new RecordingClient()
+    val service = newServer(client).getTextDocumentService() as OnionTextDocumentService
+    openDocument(service, "file:///Test.on", text)
+    return actions(service, "file:///Test.on", client.next())
+  }
+
+  def titles(text: String): List[String] = actionsFor(text).map { a -> a.getTitle() }
+
+  /** The text after the action called `title`; it must compile without an error. */
+  def fixed(text: String, title: String): String {
+    val all = actionsFor(text)
+    foreach action in all {
+      if action.getTitle() == title {
+        val after = apply(text, action.getEdit().getChanges()["file:///Test.on"])
+        val left = diagnosticsFor(after).filter { d -> d.getSeverity() == DiagnosticSeverity::Error }
+        assert(left.isEmpty(), "still wrong: #{left.map { d -> d.getMessage() }}\n#{after}")
+        return after
+      }
+    }
+    throw new AssertionError("no '#{title}' among #{all.map { a -> a.getTitle() }}")
+  }
+
+  static def lines(all: List[String]): String = String::join("\n", all) + "\n"
+
+public:
+  def this {
+    test("a misspelled variable and method change to the similar name") {
+      assertEquals("val total = 1\nprintln(total)\n", fixed("val total = 1\nprintln(totl)\n", "Change to 'total'"))
+      assertEquals("println(\"abc\".length())\n", fixed("println(\"abc\".lenght())\n", "Change to 'length'"))
+    }
+
+    test("a standard library function is qualified with its class") {
+      assertEquals("println(Files::readText(\"a\"))\n", fixed("println(readText(\"a\"))\n", "Change to 'Files::readText'"))
+    }
+
+    test("an import is added where the file has none") {
+      assertEquals("import {\n  java.util.concurrent.TimeUnit\n}\n\nprintln(TimeUnit::SECONDS)\n",
+        fixed("println(TimeUnit::SECONDS)\n", "Import java.util.concurrent.TimeUnit"))
+      assertEquals("#!/usr/bin/env onion\n// A script\n\nimport {\n  java.nio.file.Path\n}\n\nval p: Path? = null\n",
+        fixed("#!/usr/bin/env onion\n// A script\nval p: Path? = null\n", "Import java.nio.file.Path"))
+      assertEquals("module a.b\n\nimport {\n  java.nio.file.Path\n}\n\nval p: Path? = null\n",
+        fixed("module a.b\n\nval p: Path? = null\n", "Import java.nio.file.Path"))
+    }
+
+    test("an import joins the ones that are there, in order") {
+      assertEquals("import {\n    java.nio.file.Path\n    java.util.regex.*\n}\nval p: Path? = null\n",
+        fixed("import {\n    java.util.regex.*\n}\nval p: Path? = null\n", "Import java.nio.file.Path"))
+      assertEquals("import {\n  java.math.BigDecimal\n  java.nio.file.Path\n}\nval p: Path? = null\n",
+        fixed("import {\n  java.math.BigDecimal\n}\nval p: Path? = null\n", "Import java.nio.file.Path"))
+      assertEquals("import { java.math.BigDecimal; java.nio.file.Path }\nval p: Path? = null\n",
+        fixed("import { java.math.BigDecimal }\nval p: Path? = null\n", "Import java.nio.file.Path"))
+      assertEquals("import { java.nio.file.Path }\nval p: Path? = null\n",
+        fixed("import {}\nval p: Path? = null\n", "Import java.nio.file.Path"))
+    }
+
+    test("every public class of the name is offered, the everyday packages first") {
+      val found = titles("val c: Connection? = null\n")
+      assertEquals("Import java.sql.Connection", found[0])
+      val documents = titles("val d: Document? = null\n")
+      assert(documents.contains("Import javax.swing.text.Document") && !documents.contains("Import org.w3c.dom.Document"), "#{documents}")
+      assertEquals([], titles("val n: NoSuchClassAnywhere? = null\n"))
+    }
+
+    test("a nullable receiver gets '?.' or '!!'") {
+      val source = "def f(s: String?): String? = s.trim()\n"
+      assertEquals("def f(s: String?): String? = s?.trim()\n", fixed(source, "Use '?.', which gives null for null"))
+      assertEquals("def f(s: String?): String? = s!!.trim()\n", fixed(source, "Assert that it is not null with '!!'"))
+      assertEquals("def f(m: Map[String, String]?): String? = m?[\"a\"]\n",
+        fixed("def f(m: Map[String, String]?): String? = m[\"a\"]\n", "Use '?[', which gives null for null"))
+    }
+
+    test("a nullable value gets '!!' where one that is not null is needed") {
+      assertEquals("def f(n: Int?): Int = n!! + 1\n", fixed("def f(n: Int?): Int = n + 1\n", "Assert that it is not null with '!!'"))
+      assertEquals("def g(): String? = null\nval s: String = g()!!\n",
+        fixed("def g(): String? = null\nval s: String = g()\n", "Assert that it is not null with '!!'"))
+      // `!!` after `if` would not apply to the value.
+      assertEquals([], titles("def g(): String? = null\nval s: String = if true { g() } else { \"a\" }\n"))
+    }
+
+    test("the missing cases of a match are added") {
+      val shapes = "sealed interface Shape {\n  record Circle(r: Int) conforms Shape\n  record Sq(a: Int) conforms Shape\n}\n"
+      assertEquals(shapes + "def f(s: Shape): Int = s match {\n  case c: Shape.Circle => c.r()\n" +
+          "  case _: Shape.Sq => throw new UnsupportedOperationException(\"Shape.Sq\")\n}\n",
+        fixed(shapes + "def f(s: Shape): Int = s match {\n  case c: Shape.Circle => c.r()\n}\n", "Add the missing cases"))
+      assertEquals("enum Color { Red, Green, Blue }\ndef f(c: Color): Int = c match {\n  case Red => 1\n" +
+          "  case Green => throw new UnsupportedOperationException(\"Green\")\n  case Blue => throw new UnsupportedOperationException(\"Blue\")\n}\n",
+        fixed("enum Color { Red, Green, Blue }\ndef f(c: Color): Int = c match { case Red => 1 }\n".replace("{ case Red => 1 }", "{\n  case Red => 1 }"),
+          "Add the missing cases"))
+    }
+
+    test("a block that does not return its last expression gets 'return'") {
+      assertEquals("def f(k: Int): Int { return k + 1 }\n", fixed("def f(k: Int): Int { k + 1 }\n", "Add 'return'"))
+      assertEquals("def f(k: Int): Int {\n  println(k)\n  return k + 1\n}\n", fixed("def f(k: Int): Int {\n  println(k)\n  k + 1\n}\n", "Add 'return'"))
+    }
+
+    test("a class gets the methods it must implement") {
+      assertEquals(lines(["class A conforms Runnable {", "public:", "  def run(): void {",
+          "    throw new UnsupportedOperationException(\"run\")", "  }", "}"]),
+        fixed("class A conforms Runnable {\n}\n", "Implement 'run'"))
+      assertEquals(lines(["class A conforms Comparable[A] {", "public:", "  def compareTo(value: A): Int {",
+          "    throw new UnsupportedOperationException(\"compareTo\")", "  }", "}"]),
+        fixed("class A conforms Comparable[A]\n", "Implement 'compareTo'"))
+      assertEquals(lines(["record R(x: Int) conforms Runnable {", "public:", "  def twice(): Int = x * 2", "", "  def run(): void {",
+          "    throw new UnsupportedOperationException(\"run\")", "  }", "}"]),
+        fixed("record R(x: Int) conforms Runnable {\npublic:\n  def twice(): Int = x * 2\n}\n", "Implement 'run'"))
+    }
+
+    test("the methods have the types the class gives them, and their imports") {
+      val source = lines(["interface G[T] {", "  def all(x: T, f: (T) -> Int): List[T]", "  def wait(unit: java.util.concurrent.TimeUnit, n: Int?): void", "}",
+        "class A conforms G[Int], java.util.concurrent.Callable[Int] {", "  val s: String = \"#{1}\"", "}"])
+      val after = fixed(source, "Implement 3 methods")
+      assert(after.contains("import {\n  java.util.concurrent.TimeUnit\n}\n"), after)
+      assert(after.contains("  def all(x: Int, f: (Int) -> Int): List[Int] {\n"), after)
+      assert(after.contains("  def wait(unit: TimeUnit, n: Int?): void {\n"), after)
+      assert(after.contains("  def call(): Int {\n"), after)
+    }
+
+    test("an import names a class in another module of the project") {
+      val root = JFiles::createTempDirectory("onion-lsp-actions").toRealPath()
+      JFiles::createDirectories(root.resolve("src"))
+      JFiles::writeString(root.resolve("onion.toml"), "name = \"p\"\nversion = \"0.1.0\"\n")
+      JFiles::writeString(root.resolve("src/money.on"), "module shop.money\n\nrecord Price(cents: Int)\n")
+      val main = "module shop\n\nclass Main {\npublic:\n  static def main(args: String[]): void { println(new Price(1)) }\n}\n"
+      JFiles::writeString(root.resolve("src/main.on"), main)
+      val client = new RecordingClient()
+      val service = newServer(client).getTextDocumentService() as OnionTextDocumentService
+      val uri = root.resolve("src/main.on").toUri().toString()
+      openDocument(service, uri, main)
+      val found = actions(service, uri, client.next())
+      assertEquals(["Import shop.money.Price"], found.map { a -> a.getTitle() })
+      assertEquals(main.replace("class Main", "import {\n  shop.money.Price\n}\n\nclass Main"), apply(main, found[0].getEdit().getChanges()[uri]))
+    }
+
+    test("the server says that it offers quick fixes") {
+      val result = newServer(new RecordingClient()).initialize(new InitializeParams()).get()
+      assertEquals(["quickfix"], result.getCapabilities().getCodeActionProvider().getRight().getCodeActionKinds())
+    }
+
+    test("an editor that asks for another kind of action gets none") {
+      val client = new RecordingClient()
+      val service = newServer(client).getTextDocumentService() as OnionTextDocumentService
+      openDocument(service, "file:///Test.on", "println(TimeUnit::SECONDS)\n")
+      val context = new CodeActionContext(client.next(), ["refactor"])
+      val params = new CodeActionParams(new TextDocumentIdentifier("file:///Test.on"), new org.eclipse.lsp4j.Range(new Position(0, 0), new Position(0, 0)), context)
+      assert(service.codeAction(params).get().isEmpty())
+    }
+  }
+}
+
+new LspCodeActionSpec().run()

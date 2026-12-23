@@ -1,0 +1,209 @@
+module onion.tools.lsp
+
+import {
+  java.util.ArrayList
+  java.util.HashSet
+  java.util.List
+  onion.compiler.AST
+  onion.compiler.Modifier
+  onion.compiler.TypedAST
+  onion.compiler.parser.OnionLexer
+  onion.compiler.parser.TokenKinds
+  onion.compiler.typing.TypeSubstitution
+  org.eclipse.lsp4j.TextEdit
+}
+
+/** An abstract method that E0037 names: how it is called and how many parameters it has. */
+record LspMissing(name: String, arity: Int)
+
+/** Writes the methods a class still has to implement, each throwing until someone fills it in. */
+final class LspMissingMethods(val sources: LspTypedSources, val edits: LspSourceEdits, val host: AST.TypeDeclaration) {
+  val unit: AST.CompilationUnit = sources.units()[0]
+  /** The classes the new methods name that the file does not import yet. */
+  val unknown: ArrayList[String] = new ArrayList[String]()
+
+  static def boxedName(name: String, argument: Boolean): String? {
+    if !name.startsWith("java.lang.") { return null }
+    val simple = name.substring(10)
+    val written = if simple == "Integer" { "Int" } else if simple == "Character" { "Char" } else { simple }
+    if ![ "Int", "Char", "Long", "Double", "Float", "Boolean", "Short", "Byte" ].contains(written) { return null }
+    // As a type argument `Int` is the boxed class; alone it is the primitive, and `JInteger` the class.
+    return if argument { written } else { "J" + simple }
+  }
+
+  def visible(written: String, full: String): Boolean? {
+    val node = new AST.TypeNode(unit.location(), new AST.ReferenceType(written, written.indexOf(".") >= 0), true)
+    var found = sources.resolveType(unit, host as AST.Node, node)
+    if found == null { return null }
+    if found is TypedAST.NullableType { found = (found as TypedAST.NullableType).innerType() }
+    return (found as TypedAST.Type).name() == full
+  }
+
+  /** A class as the file can write it: its simple name, imported when nothing else has that name. */
+  def className(full: String): String {
+    val start = full.lastIndexOf(".") + 1
+    val simple = full.substring(start).replace('$', '.')
+    val known = visible(simple, full)
+    if known == null {
+      val outer = full.substring(0, start) + (if simple.indexOf(".") < 0 { simple } else { simple.substring(0, simple.indexOf(".")) })
+      if !unknown.contains(outer) { unknown.add(outer) }
+      return simple
+    }
+    return if known!!.booleanValue() { simple } else { full.replace('$', '.') }
+  }
+
+  def written(tp: TypedAST.Type, argument: Boolean): String {
+    if tp is TypedAST.NullableType {
+      val inner = written((tp as TypedAST.NullableType).innerType(), argument)
+      return if inner.contains(" -> ") { "(" + inner + ")?" } else { inner + "?" }
+    }
+    if tp is TypedAST.ArrayType {
+      val array = tp as TypedAST.ArrayType
+      return written(array.component(), false) + "[]".repeat(array.dimension())
+    }
+    if tp is TypedAST.TypeVariableType { return tp.name() }
+    if tp is TypedAST.WildcardType {
+      val wildcard = tp as TypedAST.WildcardType
+      return written(if wildcard.hasLowerBound() { wildcard.lowerBoundOrNull() } else { wildcard.upperBound() }, argument)
+    }
+    if tp is TypedAST.AppliedClassType {
+      val applied = tp as TypedAST.AppliedClassType
+      val shown = new ArrayList[String]()
+      foreach a in applied.typeArguments() { shown.add(written(a, true)) }
+      if applied.name().matches("onion\\.Function\\d+") && shown.size > 0 {
+        return "(" + String::join(", ", shown.subList(0, shown.size - 1)) + ") -> " + shown[shown.size - 1]
+      }
+      return className(applied.name()) + "[" + String::join(", ", shown) + "]"
+    }
+    if tp is TypedAST.ClassType { return boxedName(tp.name(), argument) ?: className(tp.name()) }
+    return tp.displayName()
+  }
+
+  /** A type variable that the class fixed to `Int` is written `Int`, as people do; the compiler bridges it. */
+  def parameterType(declared: TypedAST.Type, actual: TypedAST.Type): String =
+    written(actual, declared is TypedAST.TypeVariableType || (declared is TypedAST.NullableType &&
+      (declared as TypedAST.NullableType).innerType() is TypedAST.TypeVariableType))
+
+  static def word(name: String): String =
+    if new OnionLexer(name).getNextToken().kind == TokenKinds::ID { name } else { "`" + name + "`" }
+
+  def parameterNames(method: TypedAST.Method): List[String] {
+    val declared = method.argumentsWithDefaults()
+    val count = method.arguments().length
+    val out = new ArrayList[String]()
+    for var i: Int = 0; i < count; i++ {
+      val given: String? = if i < declared.length { declared[i].name() } else { null }
+      // A class file without parameter names gives arg0, arg1.
+      out.add(if given == null || given!!.matches("arg\\d+") { if count == 1 { "value" } else { "value" + (i + 1) } } else { word(given as String) })
+    }
+    return out
+  }
+
+  def typeParameters(method: TypedAST.Method): String {
+    val shown = new ArrayList[String]()
+    foreach p in method.typeParameters() {
+      val bound: TypedAST.Type? = p.upperBound().orElse(null)
+      shown.add(if bound == null || bound!!.name() == "java.lang.Object" { p.name() } else { p.name() + " extends " + written(bound as TypedAST.Type, true) })
+    }
+    return if shown.isEmpty() { "" } else { "[" + String::join(", ", shown) + "]" }
+  }
+
+  def text(method: TypedAST.Method, receiver: TypedAST.Type, indent: String): String {
+    val subst = TypeSubstitution::hierarchySubstitution(receiver, method.affiliation())
+    val names = parameterNames(method)
+    val arguments = method.arguments()
+    val shown = new ArrayList[String]()
+    for var i: Int = 0; i < arguments.length; i++ {
+      val actual = TypeSubstitution::substituteType(arguments[i], subst, TypeSubstitution::noSubst(), false)
+      var tp = parameterType(arguments[i], actual)
+      if method.isVararg() && i == arguments.length - 1 && tp.endsWith("[]") { tp = tp.substring(0, tp.length() - 2) + "..." }
+      shown.add(names[i] + ": " + tp)
+    }
+    val result = TypeSubstitution::substituteType(method.returnType(), subst, TypeSubstitution::noSubst(), false)
+    return indent + "def " + word(method.name()) + typeParameters(method) + "(" + String::join(", ", shown) + "): " +
+      parameterType(method.returnType(), result) + " {\n" +
+      indent + "  throw new UnsupportedOperationException(\"" + method.name() + "\")\n" + indent + "}\n"
+  }
+
+  static def takeFrom(wanted: List[LspMissing], method: TypedAST.Method): Boolean =
+    wanted.remove(new LspMissing(method.name(), method.arguments().length) as Object)
+
+  /** The sections written in the body, or null for a declaration that cannot have the methods. */
+  def sections(): List[AST.AccessSection]? {
+    if host is AST.ClassDeclaration { return (host as AST.ClassDeclaration).sectionsList() }
+    if host is AST.RecordDeclaration { return (host as AST.RecordDeclaration).sectionsList() }
+    return null
+  }
+
+  /** The brace that opens the body; `length()` when the declaration has no body; -1 when that is unclear. */
+  def body(): Int {
+    val start = edits.words().near(host.location())
+    if start < 0 { return -1 }
+    var i = edits.words().all()[start].offset()
+    val line = edits.endOfLine(i)
+    while i >= 0 && i < line {
+      val c = if edits.isCode(i) { edits.text().charAt(i) } else { ' ' }
+      if c == '{' { return i }
+      if c == ';' { return -1 }
+      i = if c == '(' || c == '[' { edits.closing(i) } else { i }
+      if i < 0 { return -1 }
+      i = i + 1
+    }
+    val next = edits.nextCode(i)
+    if next < 0 { return edits.text().length() }
+    if edits.text().charAt(next) == '{' { return next }
+    val word = edits.words().near(new onion.compiler.Location(edits.position(next).getLine() + 1, edits.position(next).getCharacter() + 1))
+    val following = if word < 0 { "" } else { edits.words().all()[word].text() }
+    return if ["extends", "conforms", "from", "derive"].contains(following) || !Character::isJavaIdentifierStart(edits.text().charAt(next)) { -1 }
+      else { edits.text().length() }
+  }
+
+public:
+  /** The class declared at a line (from 1) of the first unit. */
+  static def declaredAt(sources: LspTypedSources, line: Int): AST.TypeDeclaration? {
+    val found = LspTypedSources::find(sources.units()[0], { n -> n is AST.TypeDeclaration && n.location() != null && n.location().line() == line })
+    return if found == null { null } else { found.node() as AST.TypeDeclaration }
+  }
+
+  /** The edits that add the methods, or null when the place for them is not clear. */
+  def implement(missing: List[LspMissing]): List[TextEdit]? {
+    val clazz: TypedAST.ClassType? = sources.classOf(unit, host as AST.Node)
+    val written = sections()
+    val open = body()
+    if clazz == null || written == null || open < 0 { return null }
+    val hasBody = open < edits.text().length()
+    val close = if hasBody { edits.closing(open) } else { -1 }
+    if hasBody && close < 0 { return null }
+    val base = edits.indentAt(edits.words().all()[edits.words().near(host.location())].offset())
+    val waiting = new ArrayList[LspMissing](missing)
+    val methods = new ArrayList[String]()
+    foreach owner in LspMembers::hierarchy(clazz as TypedAST.ClassType) {
+      foreach method in owner.methods() {
+        if Modifier::isAbstract(method.modifier()) && !Modifier::isStatic(method.modifier()) && takeFrom(waiting, method) {
+          methods.add(text(method, clazz as TypedAST.Type, base + "  "))
+        }
+      }
+    }
+    if methods.isEmpty() { return null }
+    val isPublic = !written!!.isEmpty() && Modifier::isPublic(written!![written!!.size - 1].modifiers())
+    val added = (if isPublic { "" } else { base + "public:\n" }) + String::join("\n", methods)
+    val out = new ArrayList[TextEdit](edits.imports(unknown))
+    if !hasBody {
+      var end = edits.endOfLine(edits.words().all()[edits.words().near(host.location())].offset())
+      while end > 0 && (!edits.isCode(end - 1) || Character::isWhitespace(edits.text().charAt(end - 1))) { end = end - 1 }
+      out.add(edits.insert(end, " {\n" + added + base + "}"))
+      return out
+    }
+    val lineStart = edits.startOfLine(close)
+    if edits.text().substring(lineStart, close).trim().isEmpty() {
+      // The closing brace has its own line: the methods go above it, after what is there.
+      val first = edits.nextCode(open + 1) == close
+      out.add(edits.insert(lineStart, (if first { "" } else { "\n" }) + added))
+    } else {
+      var end = close
+      while end > open + 1 && Character::isWhitespace(edits.text().charAt(end - 1)) { end = end - 1 }
+      out.add(edits.replace(end, close, "\n" + (if end == open + 1 { "" } else { "\n" }) + added + base))
+    }
+    return out
+  }
+}

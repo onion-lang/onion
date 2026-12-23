@@ -1,0 +1,182 @@
+module onion.tools.lsp
+
+import {
+  java.io.IOException
+  java.net.URI
+  java.nio.file.FileSystems
+  java.nio.file.Files as JFiles
+  java.nio.file.Path
+  java.util.ArrayList
+  java.util.Collections
+  java.util.HashMap
+  java.util.List
+  java.util.Map
+  java.util.concurrent.ConcurrentHashMap
+  java.util.zip.ZipFile
+  onion.compiler.AST
+  org.objectweb.asm.ClassReader
+  org.objectweb.asm.Opcodes
+}
+
+/** The top-level classes of one place, by simple name: a jar, a directory of class files, or the JDK. */
+final class LspLibrary(val place: String, val stamp: String, val names: Map[String, List[String]]) {
+  static val JDK: String = "jrt:/"
+  static val known: ConcurrentHashMap[String, LspLibrary] = new ConcurrentHashMap[String, LspLibrary]()
+
+  static def stampOf(place: String): String {
+    if place == JDK { return "" }
+    try {
+      val path = Path::of(place)
+      return "" + JFiles::getLastModifiedTime(path).toMillis() + ":" + JFiles::size(path)
+    } catch e: IOException {
+      return "missing"
+    }
+  }
+
+  /** Records `java/util/List.class`; nested classes and package-info are not importable by a simple name. */
+  static def add(file: String, names: Map[String, List[String]]): void {
+    if !file.endsWith(".class") || file.indexOf("$") >= 0 || file.indexOf("-") >= 0 { return }
+    val name = file.substring(0, file.length() - 6).replace('/', '.')
+    val dot = name.lastIndexOf(".")
+    if dot < 0 || name.startsWith("META") || name.startsWith("onion.compiler.") || name.startsWith("onion.tools.") { return }
+    names.computeIfAbsent(name.substring(dot + 1)) { key -> new ArrayList[String]() }
+    names.get(name.substring(dot + 1)).add(name)
+  }
+
+  static def addTree(root: Path, names: Map[String, List[String]]): void {
+    try (val files = JFiles::walk(root)) {
+      val each = files.iterator()
+      while each.hasNext() { add(root.relativize(each.next()).toString().replace('\\', '/'), names) }
+    }
+  }
+
+  static def read(place: String): Map[String, List[String]] {
+    val names = new HashMap[String, List[String]]()
+    try {
+      if place == JDK {
+        try (val modules = JFiles::list(FileSystems::getFileSystem(URI::create(JDK)).getPath("/modules"))) {
+          val each = modules.iterator()
+          while each.hasNext() {
+            val moduleRoot = each.next()
+            if !moduleRoot.getFileName().toString().startsWith("java.") { continue }
+            foreach top in ["java", "javax"] {
+              if JFiles::isDirectory(moduleRoot.resolve(top)) { addTree(moduleRoot, names) }
+              if JFiles::isDirectory(moduleRoot.resolve(top)) { break }
+            }
+          }
+        }
+      } else if JFiles::isDirectory(Path::of(place)) {
+        addTree(Path::of(place), names)
+      } else {
+        try (val jar = new ZipFile(place)) {
+          val entries = jar.entries()
+          while entries.hasMoreElements() { add(entries.nextElement().getName(), names) }
+        }
+      }
+    } catch e: IOException {
+      // A jar that cannot be read offers nothing; the compiler reports it.
+    }
+    return names
+  }
+
+  /** The bytes of a class file, or null when it is gone. */
+  def bytes(name: String): Byte[]? {
+    val file = name.replace('.', '/') + ".class"
+    try {
+      if place == JDK {
+        try (val modules = JFiles::list(FileSystems::getFileSystem(URI::create(JDK)).getPath("/modules"))) {
+          val each = modules.iterator()
+          while each.hasNext() {
+            val path = each.next().resolve(file)
+            if JFiles::exists(path) { return JFiles::readAllBytes(path) }
+          }
+        }
+        return null
+      }
+      if JFiles::isDirectory(Path::of(place)) { return JFiles::readAllBytes(Path::of(place).resolve(file)) }
+      try (val jar = new ZipFile(place)) {
+        try (val in = jar.getInputStream(jar.getEntry(file))) { return in.readAllBytes() }
+      }
+    } catch e: IOException {
+      return null
+    }
+  }
+
+  def isPublic(name: String): Boolean {
+    val content = bytes(name)
+    return content != null && (new ClassReader(content as Byte[]).getAccess() & Opcodes::ACC_PUBLIC) != 0
+  }
+
+public:
+  static def at(place: String): LspLibrary {
+    val now = stampOf(place)
+    val before: LspLibrary? = known.get(place)
+    if before != null && before!!.stamp == now { return before }
+    val fresh = new LspLibrary(place, now, read(place))
+    known.put(place, fresh)
+    return fresh
+  }
+
+  static def jdk(): LspLibrary = at(JDK)
+
+  /** The public classes called `simple`, with their packages. */
+  def named(simple: String): List[String] {
+    val out = new ArrayList[String]()
+    val candidates: List[String]? = names.get(simple)
+    if candidates != null {
+      foreach name in candidates as List[String] {
+        if (place != JDK || name.startsWith("java")) && isPublic(name) { out.add(name) }
+      }
+    }
+    return out
+  }
+}
+
+/** Finds which classes a simple name could mean, for "add an import". */
+final class LspTypeNames {
+  static val COMMON: List[String] = java.util.Arrays::asList("java.util.", "java.io.", "java.nio.", "java.time.", "java.net.", "java.math.", "java.text.", "java.")
+
+  static def rank(name: String): Int {
+    for var i: Int = 0; i < COMMON.size; i++ { if name.startsWith(COMMON[i]) { return i } }
+    return COMMON.size + (if name.startsWith("javax.") { 1 } else { 0 })
+  }
+
+  /** The jar the compiler and the standard library run from. */
+  static def runtime(): String? {
+    val source: java.security.CodeSource? = LspTypeNames::class.getProtectionDomain().getCodeSource()
+    if source == null { return null }
+    try {
+      return Path::of(source!!.getLocation().toURI()).toString()
+    } catch e: Exception {
+      return null
+    }
+  }
+
+public:
+  /**
+   * The full names of the types called `simple`: those of the project first, then the
+   * dependencies, the standard library and the JDK, the everyday packages before the others.
+   */
+  static def candidates(simple: String, units: List[AST.CompilationUnit], classpath: List[String]): List[String] {
+    val own = new ArrayList[String]()
+    foreach unit in units {
+      if unit.`module`() == null { continue }
+      foreach t in unit.toplevelsList() {
+        if t is AST.TypeDeclaration && t.declaredName() == simple { own.add(unit.`module`().name() + "." + simple) }
+      }
+    }
+    val others = new ArrayList[String]()
+    foreach entry in classpath {
+      if entry != "." { others.addAll(LspLibrary::at(entry).named(simple)) }
+    }
+    val library = runtime()
+    if library != null {
+      foreach name in LspLibrary::at(library as String).named(simple) { if name.startsWith("onion.") { others.add(name) } }
+    }
+    val platform = LspLibrary::jdk().named(simple)
+    Collections::sort(platform, (a, b) -> if rank(a) != rank(b) { rank(a) - rank(b) } else { a.compareTo(b) })
+    others.addAll(platform)
+    foreach name in others { if !own.contains(name) { own.add(name) } }
+    return own
+  }
+}

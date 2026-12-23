@@ -55,8 +55,8 @@ public:
     events.add(new ProjectCall("test", cwd, verbose, if coverage { ["--coverage"] + names } else { names }, report))
     return 0
   }
-  def addMaven(cwd: Path, coordinate: String, _out: PrintStream, _err: PrintStream): Int {
-    events.add(new ProjectCall("add", cwd, false, [coordinate], null))
+  def addMaven(cwd: Path, coordinate: String, tests: Boolean, _out: PrintStream, _err: PrintStream): Int {
+    events.add(new ProjectCall("add", cwd, false, if tests { ["--test", coordinate] } else { [coordinate] }, null))
     return 0
   }
   def addPath(cwd: Path, directory: Path, _out: PrintStream, _err: PrintStream): Int {
@@ -200,6 +200,7 @@ public:
     }
     test("add accepts a coordinate or a path") {
       assertEquals(dispatch(["add", "a:b"], scratch()).calls(), [new ProjectCall("add", scratch(), false, ["a:b"], null)])
+      assertEquals(dispatch(["add", "--test", "a:b"], scratch()).calls(), [new ProjectCall("add", scratch(), false, ["--test", "a:b"], null)])
       assertEquals(dispatch(["add", "--path", "../x"], scratch()).calls(),
         [new ProjectCall("add", scratch(), false, [], Paths::get("../x"))])
     }

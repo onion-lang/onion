@@ -1676,7 +1676,7 @@ plain Java `Map`/`List`/scalars (`String`/`Long`/`Double`/`Boolean`/`null`):
 
 ```onion
 val obj = Json::parse("{\"name\": \"kota\"}")
-Json::getString(obj, "name")           // typed accessors: getInt/getDouble/getBoolean
+Json::getString(obj, "name")           // a String?: null if absent; also getInt/getDouble/getBoolean
 Json::stringify(obj) / Json::stringifyPretty(obj)
 
 // Building a value to stringify

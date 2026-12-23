@@ -1232,3 +1232,18 @@ Both already returned null for no row or SQL NULL. Their types now say so.
 - **To update:** use `?.`, `?:` with a default, or `!!` if a row is certain.
 - **No `onion migrate` rule:** the right fix depends on what your program should do when
   there is no row, so a tool cannot choose it.
+
+## A library call that can return null has a nullable type
+
+These calls already returned null for "nothing here". Their types now say so.
+
+| Before | Now |
+|---|---|
+| `req.header("X").trim()` throws when the header is absent | E0070. Write `req.header("X")?.trim()` |
+| `val n: Int = Json::getInt(obj, "n")` is a warning, W0015 | E0070. Write `Json::getInt(obj, "n") ?: 0` or `Json::getIntOr(obj, "n", 0)` |
+| `val s: String = Json::getString(obj, "s")` | E0070. Declare `String?`, or give a default |
+
+- **Applies to** the calls in [the null safety guide](../guide/null-safety.md#library-calls-that-can-return-null).
+- **To update:** use `?.`, `?:` with a default, a null check, or `!!` if the value is certain.
+- **No `onion migrate` rule:** the right fix depends on what your program should do when
+  there is no value, so a tool cannot choose it.

@@ -73,7 +73,7 @@ sealed interface Outcome[T] {
 
   def getOrElse(defaultValue: T): T = if isOk() { get() } else { defaultValue }
 
-  def orNull(): T = if isOk() { get() } else { null }
+  def orNull(): T? = if isOk() { get() } else { null }
 
   // ----- combinators -----
 

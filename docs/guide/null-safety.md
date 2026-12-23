@@ -580,6 +580,27 @@ if n != null { f(n) }
 - `xs.add(null)` on a `List[Int]` does not compile. Java code that is handed the
   list can still put a null in it, and a read from `xs` does not warn about that.
 
+### Library calls that can return null
+
+A standard library call that answers null for "nothing here" has a nullable type.
+Using its result unchecked is E0070:
+
+```onion
+def agent(req: Server.Request): String = req.header("User-Agent") ?: "unknown"
+
+def port(config: Object): Int = Json::getInt(config, "port") ?: 8080
+```
+
+| Null when | Calls |
+|---|---|
+| the header, option or path is absent | `header(name)` of a server request or a response, `Args`' `option(name)`, `Config::get` |
+| the key is absent or holds another type | `Json::get`, `getString`, `getInt` and the other getters, `asObject`, `asArray` |
+| the text cannot be parsed | `Json::parseOrNull`, `Yaml::parseOrNull` |
+| there is nothing more to read | `Net`'s `readLine()`, a channel's `receive()` and `receiveTimeout(n)` |
+| there is no value | `orNull()`, `minOrNull()`, `maxOrNull()`, `asString()` and `raw()` of a `Json::value` |
+
+`Json::parse` has the plain type `Object`, though the document `null` parses to null.
+
 ## Next Steps
 
 - [Control Flow](control-flow.md) - if, while, for, match

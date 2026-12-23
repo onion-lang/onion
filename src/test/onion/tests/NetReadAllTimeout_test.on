@@ -25,7 +25,7 @@ public:
     val c = Net::connect("127.0.0.1", port)
     c.timeout(200)
     val out = new ArrayList[String]
-    try { out.add(c.readLine()) } catch e: RuntimeException { out.add("T1") }
+    try { out.add(c.readLine()!!) } catch e: RuntimeException { out.add("T1") }
     Thread::sleep(400L)
     try { out.add(c.readAll()) } catch e: RuntimeException { out.add("T2") }
     c.timeout(0)

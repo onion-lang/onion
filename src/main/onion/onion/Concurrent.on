@@ -255,7 +255,7 @@ public:
     }
 
     /** Blocks until something arrives; returns null once the channel is closed and drained. */
-    def receive(): T {
+    def receive(): T? {
       try {
         while true {
           val item = queue.poll(25L, TimeUnit::MILLISECONDS)
@@ -270,7 +270,7 @@ public:
     }
 
     /** Waits up to the timeout, then returns null. */
-    def receiveTimeout(timeoutMillis: Long): T {
+    def receiveTimeout(timeoutMillis: Long): T? {
       try {
         return queue.poll(Math::max(0L, timeoutMillis), TimeUnit::MILLISECONDS)
       } catch e: InterruptedException {

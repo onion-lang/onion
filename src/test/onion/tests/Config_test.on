@@ -47,7 +47,7 @@ public:
   static def main(args: String[]): String {
     val json = "{\"database\": {\"host\": \"localhost\"}}";
     val config = Config::parseJson(json);
-    val value = Config::get(config, "database.host");
+    val value = Config::get(config, "database.host")!!;
     return value.toString();
   }
 }
@@ -77,7 +77,7 @@ public:
   static def main(args: String[]): String {
     val json = "{\"items\": [\"first\", \"second\"]}";
     val config = Config::parseJson(json);
-    val value = Config::get(config, "items.0");
+    val value = Config::get(config, "items.0")!!;
     return value.toString();
   }
 }

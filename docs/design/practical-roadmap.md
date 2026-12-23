@@ -123,9 +123,8 @@ Found by a second set of programs: an inventory, an expression parser, a game of
 
 ### 11. Found on the way, still open
 
-- [ ] A standard library call that can return null says so in its type. `req.header("X")` on the
-      server, a response's `header`, `db.queryOne` and `socket.readLine` are declared non-null, so
-      `req.header("X").trim()` throws when the header is absent. Fixing it is a breaking change.
+- [x] A standard library call that can return null says so in its type, such as `req.header("X")`
+      on the server and `socket.readLine`. A breaking change.
 - [x] A record from a compiled library keeps its default values and `copy(name = ...)`.
 
 ### 12. An app that many people use at once

@@ -217,7 +217,7 @@ public:
       serve((srv) -> { srv.get("/") { req -> Server::text("").withCookie("a", "1").withoutCookie("a") } }, (base) -> {
         val r = send("GET", base + "/")
         assertEquals(r.headers().filter { h -> h.equalsIgnoreCase("set-cookie") }.size, 1)
-        assert(r.header("Set-Cookie").startsWith("a=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0"), r.header("Set-Cookie"))
+        assert(r.header("Set-Cookie")!!.startsWith("a=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0"), r.header("Set-Cookie")!!)
       })
     }
 

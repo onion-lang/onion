@@ -289,9 +289,9 @@ public:
     ints.send(2)
     ints.send(3)
     var sum = 0
-    sum += ints.receive()
+    sum += ints.receive() ?: 0
     val rest: List[Int] = ints.drain()
-    return names.receive().length + "," + sum + "," + rest[0]
+    return names.receive()!!.length + "," + sum + "," + rest[0]
   }
 }
 """, "ConcurrentTypedChannel.on")

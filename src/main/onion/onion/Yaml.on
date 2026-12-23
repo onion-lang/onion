@@ -128,15 +128,14 @@ public:
   }
 
   /** Parses a YAML string, returning null on error instead of throwing. */
-  static def parseOrNull(text: String?): Object {
+  static def parseOrNull(text: String?): Object? {
     var result: Object? = null
     try {
       result = parse(text)
     } catch e: YamlParseException {
       // null is the answer
     }
-    // The plain return type keeps existing callers free of a null check
-    return result as Object
+    return result
   }
 
 private:

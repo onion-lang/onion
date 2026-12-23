@@ -354,6 +354,27 @@ if n != null { f(n) }
 
 詳細は[仕様](../reference/specification.md)を参照してください。
 
+### null を返し得るライブラリの呼び出し
+
+「何もない」を null で答える標準ライブラリの呼び出しは、nullable な型を返します。
+結果を確かめずに使うと E0070 になります。
+
+```onion
+def agent(req: Server.Request): String = req.header("User-Agent") ?: "unknown"
+
+def port(config: Object): Int = Json::getInt(config, "port") ?: 8080
+```
+
+| null になるとき | 呼び出し |
+|---|---|
+| ヘッダー、オプション、パスがない | サーバーのリクエストとレスポンスの `header(name)`、`Args` の `option(name)`、`Config::get` |
+| キーがない、または別の型の値が入っている | `Json::get`、`getString`、`getInt` などの読み出し、`asObject`、`asArray` |
+| テキストを解析できない | `Json::parseOrNull`、`Yaml::parseOrNull` |
+| もう読むものがない | `Net` の `readLine()`、チャンネルの `receive()` と `receiveTimeout(n)` |
+| 値がない | `orNull()`、`minOrNull()`、`maxOrNull()`、`Json::value` の `asString()` と `raw()` |
+
+`Json::parse` の型は `Object` のままです。ただし、文書が `null` なら結果も null です。
+
 ## 次のステップ
 
 - [基本構文](basic-syntax.md) - 言語構文の詳細

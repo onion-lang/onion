@@ -21,7 +21,7 @@ class McpSpec extends ProjectSuite {
     val replies: Map[String, Object] = [:]
     foreach line in bytes.toString(StandardCharsets::UTF_8).lines().toList() {
       val reply = Json::parse(line)
-      replies.put("" + Json::asObject(reply)["id"], reply)
+      replies.put("" + Json::asObject(reply)!!["id"], reply)
     }
     return replies
   }
@@ -37,18 +37,18 @@ class McpSpec extends ProjectSuite {
 
   def field(value: Object?, path: String): Object? {
     var at: Object? = value
-    foreach name in path.split("/") { at = Json::asObject(at)[name] }
+    foreach name in path.split("/") { at = Json::asObject(at)!![name] }
     return at
   }
 
   /** A tool's text and whether it is an error. */
   def tool(name: String, arguments: Map[String, Object?]): String {
     val reply = talk([request(1, "tools/call", ["name": name, "arguments": arguments])])["1"]
-    val content = Json::asArray(field(reply, "result/content"))
+    val content = Json::asArray(field(reply, "result/content"))!!
     return (if field(reply, "result/isError") == true { "ERROR " } else { "" }) + Json::getString(content[0], "text")
   }
 
-  def names(reply: Object?): List[String] = Json::asArray(field(reply, "result/tools")).map { t -> Json::getString(t, "name") }
+  def names(reply: Object?): List[String] = Json::asArray(field(reply, "result/tools"))!!.map { t -> Json::getString(t, "name")!! }
 
 public:
   def this {

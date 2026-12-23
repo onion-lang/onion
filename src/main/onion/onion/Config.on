@@ -42,15 +42,14 @@ public:
    * @param config the config object
    * @param path dot-separated path (e.g., "database.host")
    */
-  static def get(config: Object?, path: String): Object {
+  static def get(config: Object?, path: String): Object? {
     // -1 keeps a trailing empty segment: "database." names the key "" under
     // database, not database itself, as "a..b" already treats its empty middle key
     var current: Object? = config
     foreach key: String in path.split("\\.", -1) {
       current = step(current, key)
     }
-    // The plain return type keeps existing callers free of a null check
-    return current as Object
+    return current
   }
 
   /** Gets a string value at path, or returns default if not found. */

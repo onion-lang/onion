@@ -1528,6 +1528,19 @@ Config::getEnv("PORT", "3000")
 Config::getWithEnvOverride(config, "database.host", "DB_HOST", "localhost")
 ```
 
+`Config::env` は、複数の環境変数を JSON の shape でレコードに読み込みます。
+
+```onion
+record Settings(databaseUrl: String, workers: Int?) { shape doc = json }
+
+val settings = Config::env(Settings::doc())   // DATABASE_URL と WORKERS
+val workers = settings.workers() ?: 4
+```
+
+- レコードの項目はスカラーだけです。省略できるのは `T?` だけで、空の環境変数は設定されていないものとして扱います。
+- 足りないものと型の合わないものを、`IllegalStateException` がすべて挙げます。
+- `Config::env(shape, variables)` は、代わりにマップを読みます。テストで使います。
+
 ## Strings モジュール
 
 文字列ユーティリティ（`onion.Strings`、自動 import）：

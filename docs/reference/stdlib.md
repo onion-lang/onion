@@ -1947,6 +1947,19 @@ Config::getEnv("PORT", "3000")
 Config::getWithEnvOverride(config, "database.host", "DB_HOST", "localhost")
 ```
 
+`Config::env` reads several variables into a record, by its JSON shape:
+
+```onion
+record Settings(databaseUrl: String, workers: Int?) { shape doc = json }
+
+val settings = Config::env(Settings::doc())   // DATABASE_URL and WORKERS
+val workers = settings.workers() ?: 4
+```
+
+- The record's fields are scalars. Only a `T?` may be left out, and an empty variable counts as not set.
+- An `IllegalStateException` names every variable that is missing or does not fit.
+- `Config::env(shape, variables)` reads a map instead, for a test.
+
 ## Csv Module
 
 Self-contained RFC 4180 CSV parsing and serialization (`onion.Csv`,

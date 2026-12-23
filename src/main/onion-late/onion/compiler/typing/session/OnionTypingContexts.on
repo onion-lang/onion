@@ -44,7 +44,7 @@ public:
   def loadOption(name: String): TypedAST.ClassType? = typing.table_().loadOrNull(name)
   def topLevelClass(): TypedAST.ClassType? = typing.loadTopClass()
   def unitCount(): Int = typing.unitCount()
-  def otherTopLevelClasses(): List[TypedAST.ClassType] = typing.otherTopLevelClasses()
+  def topLevelClassesFor(name: String): List[TypedAST.ClassType] = typing.topLevelClassesFor(name)
   def warningReporter(): WarningReporter = typing.warningReporter_()
   def contractMode(): ContractMode = typing.contractMode()
   def reportLoopJumpOutsideLoop(error: SemanticError, node: AST.Node): void { typing.reportLoopJumpOutsideLoop(error, node) }

@@ -1,0 +1,105 @@
+import {
+  java.nio.file.Path
+  regression.ClassFilesSuite
+}
+
+/** `import { geo.* }` brings the top-level functions and values of a compiled library. */
+class LibraryTopLevelSpec extends ClassFilesSuite {
+  static val GEO: String = """module geo
+val names = ["a", "b"]
+val unit: Int = Math::abs(-10)
+var calls = 0
+val twice = (n: Int) -> n * 2
+def area(w: Int, h: Int = unit): Int = w * h
+def each[T](xs: List[T], f: (T) -> String): String = String::join(",", xs.map(f))
+def note(): Int { calls += 1
+  return calls }
+internal def hidden(): Int = 1
+internal val secret: Int = 1
+"""
+
+  def lib(): Path = compiled([], ["geo.on": GEO])
+
+  def run(files: Map[String, String]): String {
+    val directory = lib()
+    return mainOutput(loadFrom([compiled([directory], files), directory], "appMain"))
+  }
+
+  def codes(files: Map[String, String]): List[String] =
+    presentCodes(compileInto(newDirectory(), [lib()], files).allErrors())
+
+public:
+  def this {
+    test("functions are called as in the library's own files") {
+      assertEquals("30\n6\n8\nx1,x2\n2", run(["app.on": """import { geo.* }
+println(area(3))
+println(area(3, 2))
+println(area(h = 2, w = 4))
+println(each([1, 2]) { n -> "x" + n })
+note()
+println(note())
+"""]))
+    }
+
+    test("values are read by name, set before they are read") {
+      assertEquals("2\n11\n42", run(["app.on": "import { geo.* }\nprintln(names.size)\nprintln(unit + 1)\nprintln(twice(21))"]))
+    }
+
+    test("a compiled value cannot be set by its bare name") {
+      assertEquals(["E0036"], codes(["app.on": "import { geo.* }\nunit = 3"]))
+      assertEquals(["E0036"], codes(["app.on": "import { geo.* }\ncalls = 3"]))
+    }
+
+    test("without the import they are not in reach") {
+      assertEquals(["E0005"], codes(["app.on": "println(area(3))"]))
+      assertEquals(["E0002"], codes(["app.on": "println(names)"]))
+    }
+
+    test("an internal function or value stays in its module") {
+      assertEquals(["E0005"], codes(["app.on": "import { geo.* }\nprintln(hidden())"]))
+      assertEquals(["E0013"], codes(["app.on": "import { geo.* }\nprintln(geoMain::hidden())"]))
+      assertEquals(["E0002"], codes(["app.on": "import { geo.* }\nprintln(secret)"]))
+      val app = compiled([], ["geo.on": GEO, "app.on": "module geo\nprintln([hidden()].map { n -> n + hidden() })"])
+      assertEquals("[2]", mainOutput(loadFrom([app], "geo.appMain")))
+    }
+
+    test("a script reads its own internal value") {
+      assertEquals("3", mainOutput(loadFrom([compiled([], ["one.on": "internal val n: Int = 3\nprintln(n)"])], "oneMain")))
+    }
+
+    test("a file of the same module needs no import") {
+      val directory = lib()
+      val app = compiled([directory], ["app.on": "module geo\nprintln(area(1))\nprintln(names.size)"])
+      assertEquals("10\n2", mainOutput(loadFrom([app, directory], "geo.appMain")))
+    }
+
+    test("the program's own functions and values come first, in any of its files") {
+      val app = "import { geo.* }\nprintln(area(1))\nprintln(names)"
+      assertEquals("-1\nmine", run(["app.on": app, "own.on": "def area(w: Int): Int = -1\nval names = \"mine\""]))
+    }
+
+    test("an imported static method comes before a library's function of the same name") {
+      val directory = compiled([], ["ink.on": "module ink\ndef max(a: Int, b: Int): Int = -1\ndef wrap(s: String, n: Int): String = \"mine\""])
+      def output(source: String): String =
+        mainOutput(loadFrom([compiled([directory], ["app.on": source]), directory], "appMain"))
+      assertEquals("2", output("import { ink.* }\nprintln(max(1, 2))"))
+      assertEquals("2\nmine", output("import { ink.*; java.lang.Math::max }\nprintln(max(1, 2))\nprintln(wrap(\"a\", 3))"))
+    }
+
+    test("a name that two libraries have is not guessed") {
+      val first = lib()
+      val second = compiled([], ["ink.on": "module ink\ndef area(w: Int): Int = w\nval names = 1"])
+      val app = "import { geo.*; ink.* }\nprintln(area(1))\nprintln(names)"
+      val found = presentCodes(compileInto(newDirectory(), [first, second], ["app.on": app]).allErrors())
+      assertEquals(["E0005", "E0002"], found)
+    }
+
+    test("a class of the library whose name ends in Main is not a file's top level") {
+      val library = compiled([], ["geo.on": "module geo\nclass DoMain { public: static def go(): Int = 1 }"])
+      val found = compileInto(newDirectory(), [library], ["app.on": "import { geo.* }\nprintln(go())"]).allErrors()
+      assertEquals(["E0005"], presentCodes(found))
+    }
+  }
+}
+
+new LibraryTopLevelSpec().run()

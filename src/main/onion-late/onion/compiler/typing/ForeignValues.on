@@ -68,6 +68,19 @@ final class ForeignValues(val typing: Typing, val passes: IdentityHashMap[AST.Co
     return declare(owner as TypedAST.ClassDefinition, unit!!, node)
   }
 
+  /** The class and field of the one value called `name` in `owners`; no item when none has it, one when several do. */
+  def sole(owners: List[TypedAST.ClassType], name: String): Object[] {
+    var found = new Object[0]
+    foreach owner in owners {
+      val field = valueOf(owner, name)
+      if field != null {
+        if found.length != 0 { return new Object[1] }
+        found = Items::of(owner, field)
+      }
+    }
+    return found
+  }
+
 public:
   /** The class and field of the one value called `name` in another file; null when none or several have it. */
   def find(name: String): Object[]? {
@@ -80,15 +93,10 @@ public:
         if beside != null { return Items::of(own, beside) }
       }
     }
-    var found: Object[]? = null
-    foreach owner in typing.otherTopLevelClasses() {
-      val field = valueOf(owner, name)
-      if field != null {
-        if found != null { return null }
-        found = Items::of(owner, field)
-      }
-    }
-    return found
+    val inBuild = sole(typing.otherTopLevelClasses(), name)
+    if inBuild.length != 0 { return if inBuild.length == 2 { inBuild } else { null } }
+    val inLibraries = sole(typing.libraryTopLevelClasses(), name)
+    return if inLibraries.length == 2 { inLibraries } else { null }
   }
 
   /** The field another file already reads `node` through; null when none does. */

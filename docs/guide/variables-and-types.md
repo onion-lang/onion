@@ -260,6 +260,21 @@ println(size())     // 2
 - When two values in different files need each other's type, write the type of one:
   `val limit: Int = ...`.
 
+A compiled library's functions and values arrive with its module. Its `var`s are read-only:
+
+```onion
+import { geo.* }          // the library has `module geo`
+
+println(area(3, 2))       // a top-level function of geo
+println(names.size)       // a top-level value of geo
+```
+
+- Your project's own names come first, and so do static imports. `max(1, 2)` stays `Math::max`,
+  which every file imports; write `geoMain::max(1, 2)` for the library's.
+- A name that two imported libraries have is not found. Write its class: `geoMain::area(3, 2)`
+  for `area` in `geo.on`.
+- `internal def` keeps a function inside its module.
+
 ## Type Inference
 
 Onion can infer the type of **local** `val` / `var` declarations when an initializer is present (fields and top-level declarations still require explicit types):

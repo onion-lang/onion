@@ -27,8 +27,8 @@ public:
     if top === bodyContext.definition() { return null }
     return top
   }
-  def otherTopLevelClasses(): TypedAST.ClassType[] =
-    bodyContext.otherTopLevelClasses().toArray(new TypedAST.ClassType[0])
+  def topLevelClassesFor(name: String): TypedAST.ClassType[] =
+    bodyContext.topLevelClassesFor(name).toArray(new TypedAST.ClassType[0])
   def isStaticMember(method: TypedAST.Method): Boolean =
     Modifier::isStatic(method.modifier())
   def reportMethodNotFound(node: AST.Node, target: TypedAST.ClassType, name: String, params: TypedAST.Term[], hint: TypedAST.ObjectType): void =
@@ -143,7 +143,7 @@ public:
       val found = staticImports.resolveNamed(node, staticImports.functionsOf([own!!], node.name()), expected, context)
       if found != null { return found as Object[] }
     }
-    val others = staticImports.functionsOf(bodyContext.otherTopLevelClasses(), node.name())
+    val others = staticImports.functionsOf(bodyContext.topLevelClassesFor(node.name()), node.name())
     val found = staticImports.resolveNamed(node, others, expected, context)
     if found != null { return found as Object[] }
     return staticImports.resolveNamed(node, staticImports.importedFunctions(node.name()), expected, context) as Object[]
@@ -154,7 +154,7 @@ public:
     callableValues.resolveForeign(node, params, context, expected) as Object[]
   /** The type whose function a call with untyped lambdas means: another file's or a library's, else an imported one. */
   def soleFunctionOwnerFor(node: AST.UnqualifiedMethodCall, context: LocalContext, expected: TypedAST.Type, indices: Object): Object[]? {
-    val others = staticImports.functionsOf(bodyContext.otherTopLevelClasses(), node.name())
+    val others = staticImports.functionsOf(bodyContext.topLevelClassesFor(node.name()), node.name())
     val found = staticImports.soleTypeFor(node, others, context, expected, indices)
     if found != null { return found as Object[] }
     return staticImports.soleTypeFor(node, staticImports.importedFunctions(node.name()), context, expected, indices) as Object[]

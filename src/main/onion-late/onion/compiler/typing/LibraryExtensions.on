@@ -71,6 +71,7 @@ public:
  */
 final class LibraryExtensions(val typing: Typing) {
   val modules: HashMap[String, CompiledExtensions] = new HashMap[String, CompiledExtensions]()
+  val topLevels: HashMap[String, List[TypedAST.ClassType]] = new HashMap[String, List[TypedAST.ClassType]]()
   /** The modules with extensions that each file sees. */
   val visible: IdentityHashMap[AST.CompilationUnit, List[String]] = new IdentityHashMap[AST.CompilationUnit, List[String]]()
 
@@ -88,9 +89,8 @@ final class LibraryExtensions(val typing: Typing) {
     return fresh
   }
 
-  def modulesSeenBy(unit: AST.CompilationUnit): List[String] {
-    val known = visible.get(unit)
-    if known != null { return known }
+  /** The file's own module and the ones it imports with a wildcard. */
+  static def modulesNamedBy(unit: AST.CompilationUnit): Set[String] {
     val names = new LinkedHashSet[String]()
     val declared: AST.ModuleDeclaration? = unit.`module`()
     names.add(if declared == null { "" } else { declared.name() })
@@ -102,8 +102,14 @@ final class LibraryExtensions(val typing: Typing) {
         }
       }
     }
+    return names
+  }
+
+  def modulesSeenBy(unit: AST.CompilationUnit): List[String] {
+    val known = visible.get(unit)
+    if known != null { return known }
     val found = new ArrayList[String]()
-    foreach name in names { if !extensionsOf(name).isEmpty() { found.add(name) } }
+    foreach name in modulesNamedBy(unit) { if !extensionsOf(name).isEmpty() { found.add(name) } }
     visible.put(unit, found)
     return found
   }
@@ -114,7 +120,49 @@ final class LibraryExtensions(val typing: Typing) {
     return false
   }
 
+  /** Whether `cls` is what the top level of a file was compiled to: its script runs in `start`. */
+  static def isTopLevel(cls: TypedAST.ClassType): Boolean {
+    foreach method in cls.methods("start") {
+      val args = method.arguments()
+      if args.length == 1 && args[0].isArrayType() && method.returnType() === TypedAST.BasicType::VOID { return true }
+    }
+    return false
+  }
+
+  def topLevelsOf(pkg: String): List[TypedAST.ClassType] {
+    val known = topLevels.get(pkg)
+    if known != null { return known }
+    val found = new ArrayList[TypedAST.ClassType]()
+    foreach name in typing.table_().topLevelContainers(pkg) {
+      val cls: TypedAST.ClassType? = typing.table_().loadOrNull(name)
+      if cls == null || cls is TypedAST.ClassDefinition { continue }
+      if cls.isOnionOrigin() && isTopLevel(cls) { found.add(cls) }
+    }
+    topLevels.put(pkg, found)
+    return found
+  }
+
 public:
+  /** Whether the active file has `import { some.Class::name }`, which says more than a wildcard does. */
+  def importsStatic(name: String): Boolean {
+    val unit: AST.CompilationUnit? = typing.unit_()
+    val imports: AST.ImportClause? = if unit == null { null } else { unit.imports() }
+    if imports == null { return false }
+    foreach pair in imports.staticImportsList() { if pair.first() == name { return true } }
+    return false
+  }
+
+  /** The top levels of the compiled files in the modules that the active file sees, a project's own `src/` left out. */
+  def topLevelClasses(): List[TypedAST.ClassType] {
+    val out = new ArrayList[TypedAST.ClassType]()
+    val unit: AST.CompilationUnit? = typing.unit_()
+    if unit == null { return out }
+    foreach pkg in modulesNamedBy(unit) {
+      foreach cls in topLevelsOf(pkg) { if !typing.isCompiledTopLevel(cls.name()) { out.add(cls) } }
+    }
+    return out
+  }
+
   /** One name, one receiver type and the same erased parameters. */
   static def sameSignature(a: TypedAST.ExtensionMethodDefinition, b: TypedAST.ExtensionMethodDefinition): Boolean {
     if a.name() != b.name() || a.receiverType().name() != b.receiverType().name() ||

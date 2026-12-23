@@ -144,7 +144,8 @@ interface BodyTypingContext {
   def loadOption(name: String): TypedAST.ClassType?
   def topLevelClass(): TypedAST.ClassType?
   def unitCount(): Int
-  def otherTopLevelClasses(): List[TypedAST.ClassType]
+  /** The classes whose top-level functions a bare call of `name` may mean. */
+  def topLevelClassesFor(name: String): List[TypedAST.ClassType]
   def warningReporter(): WarningReporter
   def contractMode(): ContractMode
   def reportLoopJumpOutsideLoop(error: SemanticError, node: AST.Node): void

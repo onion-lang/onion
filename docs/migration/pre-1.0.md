@@ -1247,3 +1247,11 @@ These calls already returned null for "nothing here". Their types now say so.
 - **To update:** use `?.`, `?:` with a default, a null check, or `!!` if the value is certain.
 - **No `onion migrate` rule:** the right fix depends on what your program should do when
   there is no value, so a tool cannot choose it.
+
+## `internal def` at the top level stays in its module
+
+`internal` before a top-level function had no effect. Now it means what it means on a method.
+
+- **What changed:** another module can no longer call the function.
+- **What you see:** E0005 for `helper()`, E0013 for `geoMain::helper()`.
+- **Fix:** remove `internal` if other modules may call it.

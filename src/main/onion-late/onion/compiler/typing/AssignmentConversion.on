@@ -134,7 +134,7 @@ final class AssignmentConversion(val host: BodyHost) {
       while value is TypedAST.AsInstanceOf { value = (value as TypedAST.AsInstanceOf).target() }
       return primitiveBody(value)
     }
-    return stmt is TypedAST.ExpressionActionStatement
+    return stmt is TypedAST.ExpressionActionStatement || stmt is TypedAST.Throw
   }
 
   // These methods return precisely the value of their final lambda (#3512, #3570).
@@ -154,6 +154,8 @@ final class AssignmentConversion(val host: BodyHost) {
     if args.length == 0 { return false }
     val owner = asType(method.affiliation()).name()
     if !(owner == "onion.Concurrent" + "$" + "Lock" && method.name() == "withLock" ||
+         owner == "onion.Db" + "$" + "Session" && method.name() == "transaction" ||
+         owner == "onion.Db" + "$" + "Pool" && method.name() == "withConnection" ||
          owner == "onion.Timing" && method.name() == "measure") { return false }
     val last = args[args.length - 1]
     return last is TypedAST.NewClosure && primitiveReturns((last as TypedAST.NewClosure).block())

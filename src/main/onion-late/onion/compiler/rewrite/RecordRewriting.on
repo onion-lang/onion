@@ -216,7 +216,12 @@ protected:
     val explodeLambda = returningLambda(loc, 1, args1(plainArg(loc, "__v", recordType)), new AST.ListLiteral(loc, values))
     val callArgs = new ArrayList[AST.Expression]()
     callArgs.add(shapeStringList(loc, names))
-    callArgs.add(shapeStringList(loc, tags))
+    // A trailing "=" tells the runtime that an absent key has a default to fall back on.
+    val marked = new ArrayList[String]()
+    for var i: Int = 0; i < tags.size(); i += 1 {
+      marked.add(if components.get(i).defaultValue() == null { tags.get(i) } else { tags.get(i) + "=" })
+    }
+    callArgs.add(shapeStringList(loc, marked))
     // An all-scalar record lowers as before; only a structured one needs the nested-shape
     // list, whose entries are thunks so that a record may contain itself. Each entry is
     // cast to Object so the literal is a List[Object], which is what the runtime parameter
@@ -234,7 +239,7 @@ protected:
       }
       callArgs.add(new AST.ListLiteral(loc, nested))
     }
-    callArgs.add(shapeBuildLambda(loc, declaration, recordType, tags))
+    callArgs.add(defaultingBuildLambda(loc, declaration, recordType, tags))
     callArgs.add(explodeLambda)
     val built = staticCall(loc, typeOf(loc, "onion.Shapes"), factory, callArgs)
     return publicStatic(loc, clause.name(), noArgs(), shapeTypeOf(loc, declaration), block1(loc, new AST.ReturnExpression(loc, built)))
@@ -336,6 +341,44 @@ protected:
       ctorArgs.add(syntheticCast(loc, new AST.Indexing(loc, id(loc, partsName), int(loc, i)), partTypeNodeFor(loc, components.get(i), tags.get(i))))
     }
     return returningLambda(loc, 1, args1(plainArg(loc, partsName, objectListType(loc))), new AST.NewObject(loc, recordType, ctorArgs))
+  }
+
+  /**
+   * `shapeBuildLambda` for a document, where a key may be absent and its component have a
+   * default:
+   *
+   *   { __p ->
+   *     val host: String = __p[0] as String
+   *     val port: Int = if Shapes::isMissing(__p[1]) { 8080 } else { __p[1] as Integer }
+   *     return new R(host, port)
+   *   }
+   *
+   * The locals have the components' names, since a default may read an earlier component.
+   */
+  def defaultingBuildLambda(loc: Location, declaration: AST.RecordDeclaration, recordType: AST.TypeNode, tags: List[String]): AST.Expression {
+    val components = declaration.argsList()
+    var defaults = false
+    foreach a in components { if a.defaultValue() != null { defaults = true } }
+    if !defaults { return shapeBuildLambda(loc, declaration, recordType, tags) }
+    val rewritten = rewriteDefaults(components)
+    val elements = new ArrayList[AST.BlockElement]()
+    val ctorArgs = new ArrayList[AST.Expression]()
+    for var i: Int = 0; i < components.size(); i += 1 {
+      val component = rewritten.get(i)
+      val part = new AST.Indexing(loc, id(loc, "__p"), int(loc, i))
+      // The second cast unboxes: a part that is there is never null, which W0015 cannot know.
+      val given = syntheticCast(loc, syntheticCast(loc, part, partTypeNodeFor(loc, component, tags.get(i))), component.typeRef())
+      val default = component.defaultValue()
+      val value: AST.Expression = if default == null { given } else {
+        new AST.IfExpression(loc, staticCall(loc, typeOf(loc, "onion.Shapes"), "isMissing", exprs1(part)),
+          block1(loc, default), block1(loc, given))
+      }
+      elements.add(finalLocal(loc, component.name(), component.typeRef(), value))
+      ctorArgs.add(id(loc, component.name()))
+    }
+    elements.add(new AST.ReturnExpression(loc, new AST.NewObject(loc, recordType, ctorArgs)))
+    return new AST.ClosureExpression(loc, new AST.TypeNode(loc, new AST.ReferenceType("onion.Function1", true), true), "call",
+      args1(plainArg(loc, "__p", objectListType(loc))), null, block(loc, elements))
   }
 
   /**

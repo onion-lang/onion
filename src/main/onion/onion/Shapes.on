@@ -60,6 +60,8 @@ public:
    *   on first use, so a record may contain itself
    * - `List[K]`: an array of `K` (a scalar kind or `Nested`)
    * - a trailing `?`: the key may be absent or `null`
+   * - a trailing `=`, after any `?`: the key may be absent. `build` then gets a value there
+   *   for which `isMissing` is true, and puts the component's default in its place
    *
    * A defect inside a structure names the whole path to it (`actions[2]`, `owner.name`),
    * and every element of every array is read, so one bad element never hides another.
@@ -96,6 +98,11 @@ public:
   static def yaml[T](names: List[String], tags: List[String],
                      build: List[Object] -> T, explode: (T -> List[Object])?): Shape[T] =
     new MappedShape[T](MappedShape::YAML, names, tags, build, explode)
+
+  /** Whether a value handed to `build` stands for a key that the document does not have. */
+  static def isMissing(part: Object?): Boolean = part === MISSING
+
+  internal static val MISSING: Object = new Object()
 
 private:
   def this { }

@@ -365,7 +365,8 @@ path discards. An unrecognised format name is **E0076**.
 
 A `json` shape's components may go beyond the scalars: `List[S]` of a scalar, a record
 or `case` enum that declares a json shape of its own (read through its first json shape),
-`List[R]` of these, and `T?` of any of these, meaning the key may be absent or `null`. A defect
+`List[R]` of these, and `T?` of any of these, meaning the key may be absent or `null`. An absent
+key takes the component's default if it has one, also in `yaml` and `config`. A defect
 inside a structure carries its path (`actions[2].owner`), and `jsonSchema()` describes the
 documents such a shape reads as a JSON Schema. Other formats and regex shapes keep to the
 scalars (**E0061**, naming the clause).

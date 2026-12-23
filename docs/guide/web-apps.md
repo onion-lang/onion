@@ -108,7 +108,7 @@ await api.get("/todos", { query: { text: "milk", tags: ["home", "today"] } });
 ```
 
 - The fields are scalars, or lists of them. A list is a name that stands several times: `?tags=a&tags=b`.
-- `T?` may be left out. A list that is left out is empty.
+- `T?` and a field with a default may be left out. A list that is left out is empty.
 - What does not fit is a 422 that names each wrong parameter.
 - In any other route, `req.params(Search::doc())` reads the same record.
 

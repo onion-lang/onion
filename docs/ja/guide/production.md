@@ -61,11 +61,11 @@ jar には、自分のクラス、ライブラリ、Onion のランタイムが�
 
 <!-- onion-example: run -->
 ```onion
-record Settings(svcDbUrl: String, svcApiKey: String, svcWorkers: Int?) { shape doc = json }
+record Settings(svcDbUrl: String, svcApiKey: String, svcWorkers: Int = 4) { shape doc = json }
 
 try {
   val settings = Config::env(Settings::doc())     // SVC_DB_URL, SVC_API_KEY, SVC_WORKERS
-  println(settings.svcWorkers() ?: 4)
+  println(settings.svcWorkers())
 } catch e: IllegalStateException { println(e.getMessage()) }
 ```
 <!-- onion-output: stdout -->
@@ -75,7 +75,7 @@ the environment lacks settings, or has wrong ones:
   SVC_API_KEY: not set (String)
 ```
 
-- `svcDbUrl` は `SVC_DB_URL` を読みます。`T?` の項目は省略でき、既定値は `?:` で書きます。
+- `svcDbUrl` は `SVC_DB_URL` を読みます。既定値のある項目と `T?` の項目は省略できます。
 - 空の環境変数は、設定されていないものとして扱います。
 - テストでは、`Config::env(Settings::doc(), ["SVC_DB_URL": "jdbc:h2:mem:"])` のようにマップを渡します。
 

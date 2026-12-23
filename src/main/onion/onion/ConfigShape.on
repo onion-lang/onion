@@ -75,7 +75,7 @@ public:
     val sb = new StringBuilder()
     for var i = 0; i < names.size(); i++ {
       val v: Object? = parts[i]
-      if v != null { sb.append(entry(i, v)).append('\n') }
+      if v != null { sb.append(entry(i, v)).append('\n') } else if tags[i].endsWith("=") { refuseNull(i) }
     }
     return sb.toString()
   }
@@ -110,8 +110,16 @@ public:
     }
     if !defects.isEmpty() { return Outcome::bad(defects) }
 
+    val built = build.call(values)
+    // What a default gave is what an unedited value has there, so printing adds no line.
+    if values.contains(Shapes::MISSING) {
+      val parts = explode.call(built)
+      for var c = 0; c < values.size(); c++ {
+        if Shapes::isMissing(values[c]) { values[c] = parts[c] }
+      }
+    }
     val residue = new ConfigResidue(this, lines, entryLines, values, trailingNewline, bom)
-    return Outcome::ok(new Lossless[T](build.call(values), residue, this))
+    return Outcome::ok(new Lossless[T](built, residue, this))
   }
 
   override def printLossless(value: T, residue: Residue): String {
@@ -136,9 +144,12 @@ public:
       val at = r.entryLines[names[c]]
       val now: Object? = parts[c]
       if at == null {
-        if now != null { insertions.add(entry(c, now)) }
+        if !Objects::equals(now, r.parsedValues[c]) { insertions.add(entry(c, now ?: refuseNull(c))) }
       } else if !Objects::equals(now, r.parsedValues[c]) {
-        if now == null { deletions.add(at) } else { replacements[at] = slot(c, now) }
+        if now == null {
+          if tags[c].endsWith("=") { refuseNull(c) }
+          deletions.add(at)
+        } else { replacements[at] = slot(c, now) }
       }
     }
     return reassemble(r, replacements, deletions, insertions)
@@ -248,6 +259,7 @@ private:
    */
   def readAbsent(name: String, tag: String, keyToLine: Map[String, JInteger],
                  source: String, origin: Origin): Outcome[Object] {
+    if tag.endsWith("=") { return Outcome::ok(Shapes::MISSING) }
     if tag.endsWith("?") { return MappedShape::absent() }
     val near = nearMiss(name, keyToLine.keySet())
     if near == null { return Outcome::bad(Defect::at(origin, name, tag, "absent")) }
@@ -398,6 +410,12 @@ private:
     return rendered
   }
 
+  /** A `null` can only be left out, and a component left out reads back as its default. */
+  def refuseNull(index: Int): Object {
+    throw new IllegalArgumentException("config value for '" + names[index] +
+      "' is null, which would read back as the component's default")
+  }
+
   static def render(v: Object, tag: String): String {
     if v is String && baseTag(tag) == "String" && needsQuoting(v) { return "\"" + escapeQuoted(v) + "\"" }
     return String::valueOf(v)
@@ -460,7 +478,6 @@ private:
   def sameShape(other: ConfigShape[?]): Boolean =
     other === this || (names == other.names && tags == other.tags)
 
-  /** A component's tag, stripped of the trailing "?" that marks it nullable. */
-  static def baseTag(tag: String): String =
-    if tag.endsWith("?") { tag.substring(0, tag.length() - 1) } else { tag }
+  /** A component's tag, stripped of the trailing "?" and "=" that mark it nullable or defaulted. */
+  static def baseTag(tag: String): String = tag.replaceFirst("\\??=?$", "")
 }

@@ -121,13 +121,13 @@ public:
   /**
    * Reads the environment into a record, by its JSON shape:
    *
-   *   record Settings(databaseUrl: String, workers: Int?) { shape doc = json }
+   *   record Settings(databaseUrl: String, workers: Int = 4) { shape doc = json }
    *
    *   val settings = Config::env(Settings::doc())      // DATABASE_URL and WORKERS
-   *   val workers = settings.workers() ?: 4
    *
    * - The component `databaseUrl` reads the variable `DATABASE_URL`.
-   * - A variable that is empty counts as not set. Only a `T?` may be left out.
+   * - A variable that is empty counts as not set. Only a `T?` or a component
+   *   with a default may be left out.
    *
    * Throws IllegalStateException that names every variable that is missing or does not fit,
    * and IllegalArgumentException if the shape is not the JSON shape of a record of scalars.

@@ -214,6 +214,7 @@ keeps what the language offers in one file.
 - [x] A list plus a list of a subtype: `shapes + circles`.
 - [x] When a file changed: `Files::lastModified(path)`, which a tool may call with `read`.
 - [x] The call that performs an undeclared effect, however deep: `Scanner.files -> onion.Files::walk`.
+- [x] A test file that never starts its suite: `onion test` names the line to add.
 
 ## Not planned
 

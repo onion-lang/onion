@@ -7,6 +7,7 @@ import {
   onion.compiler.Absent
   onion.compiler.LocalContext
   onion.compiler.TypedAST
+  onion.compiler.Types::*
 }
 
 /**
@@ -26,17 +27,11 @@ final class OnionSafeNavigations {
    *  overload decisions remembered by call node are found again on a retyping. */
   val plainCallOf: IdentityHashMap[AST.SafeMethodCall, AST.MethodCall]
 
-  static def asType(x: Object): TypedAST.Type = x as TypedAST.Type
-  static def asObjectType(x: Object): TypedAST.ObjectType = x as TypedAST.ObjectType
-  static def isNullable(x: Object): Boolean = x is TypedAST.NullableType
-  static def isBasic(x: Object): Boolean = x is TypedAST.BasicType
-  static def isObjectType(x: Object): Boolean = x is TypedAST.ObjectType
   /** `t` without its `?`. */
   static def nonNull(t: TypedAST.Type?): TypedAST.Type? {
     if t != null && isNullable(t) { return (t as TypedAST.NullableType).innerType() }
     return t
   }
-  static def typeSlot(x: TypedAST.Type?): TypedAST.Type = x as TypedAST.Type
 
   def buildResolved(node: AST.SafeMemberSelection, receiver: TypedAST.Term, r: ResolvedMemberSelection): TypedAST.Term {
     if host.isArrayLengthSelection(r) { return host.safeArrayLength(node.location(), receiver) }
@@ -111,7 +106,7 @@ final class OnionSafeNavigations {
     }
     if methods.length == 0 {
       // No instance method: extension methods before an error.
-      return host.tryExtensionMethodCallForSafeNav(node, target, targetType, params, context, typeSlot(expected))
+      return host.tryExtensionMethodCallForSafeNav(node, target, targetType, params, context, asType(expected))
     }
     val found: TypedAST.Method? = host.selectSingleMethod(node, targetType, name, methods, params)
     if found == null { return Absent::noTerm() }
@@ -120,7 +115,7 @@ final class OnionSafeNavigations {
       host.reportIllegalMethodCall(node, method, name)
       return Absent::noTerm()
     }
-    return host.buildSafeCall(node, target, targetType, method, params, context, typeSlot(expected))
+    return host.buildSafeCall(node, target, targetType, method, params, context, asType(expected))
   }
 
   /** `obj?.method(b = 1, a = 2)`, as the plain named-argument call, built as a safe call. */
@@ -133,7 +128,7 @@ final class OnionSafeNavigations {
     if candidates.isEmpty() {
       // No instance method of that name: an extension method may take the arguments (#3405).
       val viaExtension: TypedAST.Term[]? =
-        host.tryExtensionMethodCallWithNamedArgsForSafeNav(node, target, targetType, context, typeSlot(expected))
+        host.tryExtensionMethodCallWithNamedArgsForSafeNav(node, target, targetType, context, asType(expected))
       if viaExtension != null { return (viaExtension as TypedAST.Term[])[0] }
       host.reportMethodNotFound(node, targetType, node.name())
       return Absent::noTerm()
@@ -159,7 +154,7 @@ final class OnionSafeNavigations {
       host.reportMethodNotAccessible(node, method)
       return Absent::noTerm()
     }
-    return host.buildNamedSafeCall(node, target, targetType, method, context, typeSlot(expected), pretyped)
+    return host.buildNamedSafeCall(node, target, targetType, method, context, asType(expected), pretyped)
   }
 
 public:
@@ -210,7 +205,7 @@ public:
         val viewType = view as TypedAST.ObjectType
         val viewTerm = new TypedAST.AsInstanceOf(node.target().location(), target, asType(viewType))
         val plain: TypedAST.Term? =
-          host.typeMethodCallOnObject(plainCall(node), viewTerm, viewType, context, typeSlot(nonNull(wanted)))
+          host.typeMethodCallOnObject(plainCall(node), viewTerm, viewType, context, asType(nonNull(wanted)))
         if plain == null { return Absent::noTerm() }
         return asSafeCall(node, target, plain as TypedAST.Term)
       }

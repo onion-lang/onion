@@ -228,20 +228,9 @@ protected:
     }
   }
 
-  def adoptFailureAt(t: Token): void {
-    adoptFailure(p(t), t.image, new LinkedHashSet[JInteger]())
-  }
-
   def adoptFailureAt1(t: Token, k: Int): void {
     val kinds = new LinkedHashSet[JInteger]()
     kinds.add(k)
-    adoptFailure(p(t), t.image, kinds)
-  }
-
-  def adoptFailureAt2(t: Token, a: Int, b: Int): void {
-    val kinds = new LinkedHashSet[JInteger]()
-    kinds.add(a)
-    kinds.add(b)
     adoptFailure(p(t), t.image, kinds)
   }
 

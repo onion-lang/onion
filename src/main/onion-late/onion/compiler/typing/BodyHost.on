@@ -3,12 +3,11 @@ module onion.compiler.typing
 import {
   onion.compiler.AST
   onion.compiler.Absent
-  onion.compiler.ClassTable
   onion.compiler.ClosureLocalBinding
   onion.compiler.LocalContext
   onion.compiler.Location
-  onion.compiler.SemanticError
   onion.compiler.TypedAST
+  onion.compiler.Types::*
   onion.compiler.WarningCategory
   onion.compiler.toolbox.OnionBoxingRules
   onion.compiler.toolbox.MessageBundle
@@ -16,23 +15,10 @@ import {
 }
 
 /** Operations on the active unit shared by expression typing and lowering. */
-final class BodyHost(val bodyContext: BodyTypingContext, val body: TypingBodyPass) {
-  static def asType(value: Object): TypedAST.Type = value as TypedAST.Type
+final class BodyHost(bodyContext: BodyTypingContext, body: TypingBodyPass) extends PassHost(bodyContext, body) {
   static def emptyTypes(): java.util.Map[String, TypedAST.Type] = TypeSubstitution::noSubst()
 
 public:
-  def typed(node: AST.Expression, context: LocalContext, expected: TypedAST.Type): TypedAST.Term =
-    body.typed(node, context, expected) as TypedAST.Term
-  def load(name: String): TypedAST.ClassType =
-    bodyContext.load(name)
-  def rootClass(): TypedAST.ClassType =
-    bodyContext.rootClass()
-  def definition(): TypedAST.ClassDefinition =
-    bodyContext.definition()
-  def report(error: SemanticError, node: AST.Node, items: Object[]): void =
-    bodyContext.report(error, node, items)
-  def table(): ClassTable =
-    bodyContext.table()
   def findMethod(node: AST.Node, target: TypedAST.ObjectType, name: String, params: TypedAST.Term[]): TypedAST.Method =
     body.findMethod(node, target, name, params)
   def tryOperatorMethod(node: AST.Node, symbol: String, left: TypedAST.Term, right: TypedAST.Term): TypedAST.Term =
@@ -41,56 +27,31 @@ public:
     body.operators().reportNullableOperandIfPresent(node, left, right)
   def numericAddition(node: AST.BinaryExpression, left: TypedAST.Term, right: TypedAST.Term): TypedAST.Term =
     body.operators().processNumericExpression(TypedAST.BinaryTerm.Kind::ADD, node, left, right)
-  def boxing(term: TypedAST.Term): TypedAST.Term =
-    OnionBoxingRules::boxing(bodyContext.table(), term)
-  def unboxing(term: TypedAST.Term, target: TypedAST.BasicType): TypedAST.Term =
-    OnionBoxingRules::unboxing(bodyContext.table(), term, target)
-  def unboxedType(tp: TypedAST.Type): TypedAST.BasicType =
-    OnionBoxingRules::unboxedType(bodyContext.table(), tp)
-  def isVoid(tp: TypedAST.Type): Boolean =
-    tp === TypedAST.BasicType::VOID
   def isNumeric(bt: TypedAST.BasicType): Boolean =
     (bt === TypedAST.BasicType::BYTE) || (bt === TypedAST.BasicType::SHORT) || (bt === TypedAST.BasicType::CHAR) || (bt === TypedAST.BasicType::INT) ||
       (bt === TypedAST.BasicType::LONG) || (bt === TypedAST.BasicType::FLOAT) || (bt === TypedAST.BasicType::DOUBLE)
   def mapFrom(node: AST.TypeNode): TypedAST.Type =
     body.owner().mapFrom(node)
-  def addArgument(arg: AST.Argument, context: LocalContext): TypedAST.Type =
-    body.addArgument(arg, context)
   def inScope(context: LocalContext, body: java.util.function.Supplier[TypedAST.Term]): TypedAST.Term =
     context.openScope(body) as TypedAST.Term
   def typeBlockExpression(node: AST.BlockExpression, context: LocalContext, expected: TypedAST.Type): TypedAST.Term =
     body.controlExpressionTyping().typeBlockExpression(node, context, expected)
   def widenMapIndex(receiver: TypedAST.Type, index: TypedAST.Term): TypedAST.Term =
     body.constructionTyping().widenMapIndex(receiver, index)
-  def termToStatement(node: AST.Node, term: TypedAST.Term): TypedAST.ActionStatement =
-    body.controlExpressionTyping().termToStatement(node, term)
   def assignBranch(node: AST.Node, term: TypedAST.Term, resultVar: ClosureLocalBinding, resultType: TypedAST.Type): TypedAST.ActionStatement =
     body.controlExpressionTyping().assignBranch(node, term, resultVar, resultType)
-  def statementTerm(statement: TypedAST.ActionStatement, termType: TypedAST.Type, location: Location): TypedAST.Term =
-    new TypedAST.StatementTerm(location, statement, termType)
   def foldLubAgainst(node: AST.Node, expected: TypedAST.Type, types: TypedAST.Type[]): TypedAST.Type {
     val control = body.controlExpressionTyping()
     val join: TypedAST.Type? = control.foldLub(node, types)
     if join == null { return Absent::noType() }
     return control.checkErasedJoinAgainst(expected, join as TypedAST.Type, types)
   }
-  def catchCount(node: AST.TryExpression): Int =
-    node.recClausesList().size()
-  def catchArgument(node: AST.TryExpression, i: Int): AST.Argument =
-    node.recClausesList().get(i).first()
-  def catchBody(node: AST.TryExpression, i: Int): AST.BlockExpression =
-    node.recClausesList().get(i).second()
-  def checkUnreachableCatchClause(node: AST.TryExpression, catchTypes: TypedAST.Type[], valid: Boolean[], i: Int,
-                                  argument: AST.Argument, argType: TypedAST.Type, catchBody: AST.BlockExpression): void =
-    DuplicationHost::checkUnreachableCatchClause(bodyContext, node, catchTypes, valid, i, argument, argType, catchBody)
   def countTry(): void { bodyContext.`tryCount_$eq`(bodyContext.tryCount() + 1) }
   def tryStatement(location: Location, bindings: ClosureLocalBinding[], inits: TypedAST.Term[], tryStatement: TypedAST.ActionStatement,
                    catchBindings: ClosureLocalBinding[], catchStatements: TypedAST.ActionStatement[], finallyStatement: TypedAST.ActionStatement): TypedAST.ActionStatement {
     val resources = TypedAST::resources(bindings, inits)
     return new TypedAST.Try(location, resources, tryStatement, catchBindings, catchStatements, finallyStatement)
   }
-  def boxedType(bt: TypedAST.BasicType): TypedAST.ClassType =
-    OnionBoxingRules::boxedType(bodyContext.table(), bt)
   def isChar(bt: TypedAST.BasicType): Boolean =
     bt === TypedAST.BasicType::CHAR
   def numericCastTypes(): TypedAST.BasicType[] {
@@ -105,8 +66,6 @@ public:
   }
   def boxSupertypeAccepts(ct: TypedAST.ClassType, boxed: TypedAST.ClassType): Boolean =
     TypeRelations::boxSupertypeAccepts(bodyContext.table(), ct, boxed)
-  def ownViewRejects(expected: TypedAST.Type, actual: TypedAST.Type): Boolean =
-    TypeRelations::ownViewRejects(bodyContext.table(), expected, actual)
   def mapFromBody(node: AST.TypeNode): TypedAST.Type =
     body.owner().mapFrom(node, bodyContext.mapper())
   def warnUncheckedCast(location: Location, source: String, destination: String): void {
@@ -121,16 +80,8 @@ public:
     new TypedAST.BinaryTerm(TypedAST.BinaryTerm.Kind::ELVIS, resultType, left, right)
   def tryUnboxToNumeric(term: TypedAST.Term): TypedAST.Term =
     OnionBoxingRules::tryUnboxToNumeric(bodyContext.table(), term)
-  def tryUnboxToBoolean(term: TypedAST.Term): TypedAST.Term =
-    OnionBoxingRules::tryUnboxToBoolean(bodyContext.table(), term)
-  def tryUnboxToInteger(term: TypedAST.Term): TypedAST.Term =
-    OnionBoxingRules::tryUnboxToInteger(bodyContext.table(), term)
   def tryFindMethod(node: AST.Node, target: TypedAST.ObjectType, name: String, params: TypedAST.Term[]): TypedAST.Method =
     tryFindMethodOn(node, target, name, params, Absent::noType())
-  def findMethods(target: TypedAST.ObjectType, name: String, params: TypedAST.Term[]): TypedAST.Method[] =
-    MethodResolution::findMethods(target, name, params, bodyContext.table())
-  def types(terms: TypedAST.Term[]): TypedAST.Type[] =
-    body.types(terms)
   def operatorCall(left: TypedAST.Term, method: TypedAST.Method, params: TypedAST.Term[], targetType: TypedAST.ObjectType): TypedAST.Term {
     val subst = TypeSubstitution::classSubstitution(asType(targetType))
     val result = TypeSubstitution::substituteType(method.returnType(), subst, emptyTypes(), true)
@@ -138,10 +89,6 @@ public:
   }
   def tryExtensionOperatorMethod(node: AST.Node, name: String, target: TypedAST.Term, targetType: TypedAST.ObjectType, param: TypedAST.Term): TypedAST.Term =
     body.tryExtensionOperatorMethod(node, name, target, targetType, param, Absent::noType()) as TypedAST.Term
-  def saveNarrowings(context: LocalContext): Object =
-    context.saveNarrowings()
-  def restoreNarrowings(context: LocalContext, saved: Object): void =
-    context.restoreNarrowings(saved)
   def narrowForRightOperand(condition: AST.Expression, context: LocalContext, whenTrue: Boolean): void {
     val facts = body.extractNarrowing(condition, context)
     val stable = if whenTrue { facts.positive() } else { facts.negative() }
@@ -169,8 +116,6 @@ public:
   }
   def setStaticField(ref: TypedAST.RefStaticField, value: TypedAST.Term): TypedAST.Term =
     new TypedAST.SetStaticField(ref.target(), ref.field(), value)
-  def processAssignable(node: AST.Node, expected: TypedAST.Type, term: TypedAST.Term): TypedAST.Term =
-    body.processAssignable(node, expected, term, false)
   def processAssignableQuietly(node: AST.Node, expected: TypedAST.Type, term: TypedAST.Term): TypedAST.Term =
     body.processAssignable(node, expected, term, true)
   def iterableWidening(target: TypedAST.Type, actual: TypedAST.Type): TypedAST.Type =
@@ -181,8 +126,6 @@ public:
     val subst = TypeSubstitution::hierarchySubstitution(target.`type`(), method.affiliation(), TypeSubstitution::isSelfReceiver(target))
     return AppliedTypeViews::paramArgs(method, subst, emptyTypes())
   }
-  def isTypeVariable(tp: TypedAST.Type): Boolean =
-    (tp is TypedAST.TypeVariableType)
   def isStaticMember(modifier: Int): Boolean =
     (modifier & AST::M_STATIC()) != 0
   def setStaticFieldOf(owner: Object, field: TypedAST.FieldRef, value: TypedAST.Term): TypedAST.Term =
@@ -201,14 +144,10 @@ public:
     (tp as TypedAST.BasicType).isInteger()
   def isNullableTypeVariable(tp: TypedAST.Type): Boolean =
     tp is TypedAST.TypeVariableType && (tp as TypedAST.TypeVariableType).nullability().toString() == "Nullable"
-  def displayName(tp: TypedAST.Type): String =
-    tp.displayName()
   def isClassType(tp: TypedAST.Type): Boolean =
     (tp is TypedAST.ClassType)
   def objectType(tp: TypedAST.Type): TypedAST.ObjectType =
     (tp as TypedAST.ObjectType)
-  def ensureTypeAccessible(node: AST.Node, target: TypedAST.ObjectType): Boolean =
-    MemberAccess::ensureTypeAccessible(bodyContext, node, target, bodyContext.definition())
   def isMemberAccessibleThrough(field: TypedAST.FieldRef, receiver: TypedAST.ObjectType): Boolean =
     MemberAccess::isMemberAccessible(field, bodyContext.definition(), asType(receiver))
   def fieldTypeThrough(target: TypedAST.Term, field: TypedAST.FieldRef): TypedAST.Type {
@@ -284,20 +223,8 @@ public:
     bodyContext.warningReporter().setSourceFile(bodyContext.sourceFile())
     bodyContext.warningReporter().platformUnboxing(location, from, to)
   }
-  def warnUnreachable(location: Location): void {
-    bodyContext.warningReporter().setSourceFile(bodyContext.sourceFile())
-    bodyContext.warningReporter().unreachableCode(location)
-  }
-  def warnNullToNonNullable(location: Location, typeName: String): void {
-    bodyContext.warningReporter().setSourceFile(bodyContext.sourceFile())
-    bodyContext.warningReporter().nullToNonNullable(location, typeName)
-  }
   def isTopLevelClass(tp: Object): Boolean =
     bodyContext.topLevelClass() === tp
-  def flowNarrowing(context: LocalContext, name: String): TypedAST.Type? =
-    context.getFlowNarrowing(name)
-  def fieldNarrowing(context: LocalContext, name: String): TypedAST.Type? =
-    context.getFieldNarrowing(name)
   def isLaterParameter(context: LocalContext, name: String): Boolean =
     context.laterParameterNames().contains(name)
   def localRef(bind: ClosureLocalBinding, knownNonNull: Boolean, elementsNonNull: Boolean,

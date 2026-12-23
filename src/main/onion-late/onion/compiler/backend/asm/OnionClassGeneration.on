@@ -5,6 +5,7 @@ import {
   onion.compiler.CompiledClass
   onion.compiler.Modifier
   onion.compiler.TypedAST
+  onion.compiler.Types::*
   java.util.ArrayList
   java.util.Arrays
   java.util.LinkedHashMap
@@ -50,8 +51,6 @@ final class OnionClassBook {
   var made: ArrayList[CompiledClass] = new ArrayList[CompiledClass]()
   var methodAccessors: LinkedHashMap[TypedAST.Method, String] = new LinkedHashMap[TypedAST.Method, String]()
   var fieldAccessors: LinkedHashMap[FieldAccessKey, String] = new LinkedHashMap[FieldAccessKey, String]()
-
-  static def asType(x: Object): TypedAST.Type = x as TypedAST.Type
 
   static def packageOf(className: String): String {
     val i = className.lastIndexOf('.')

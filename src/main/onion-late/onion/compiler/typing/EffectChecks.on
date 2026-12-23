@@ -1,0 +1,388 @@
+module onion.compiler.typing
+
+import {
+  java.util.ArrayList
+  java.util.Collections
+  java.util.HashSet
+  onion.compiler.AST
+  onion.compiler.Location
+  onion.compiler.SemanticError
+  onion.compiler.TypedAST
+  onion.compiler.Types
+  onion.compiler.Types::*
+  onion.compiler.toolbox.MessageBundle
+}
+
+/**
+ * A contract clause must be pure (E0106), and a `tool` may do only what its `requires` clause
+ * declares (E0077, E0078, E0079). Both read the effect inference the host runs.
+ */
+final class EffectChecks {
+public:
+  def this {}
+
+  // Purity
+
+  static def checkPurity(host: EffectPassHost, classes: TypedAST.ClassDefinition[]): void {
+    val withContracts = new ArrayList[TypedAST.MethodDefinition]()
+    foreach cd in classes {
+      foreach m in host.methods(cd) {
+        if m is TypedAST.MethodDefinition {
+          val md = m as TypedAST.MethodDefinition
+          if !md.preconditions().isEmpty() || !md.postconditions().isEmpty() { withContracts.add(md) }
+        }
+      }
+    }
+    val typesWithContracts = new ArrayList[TypedAST.ClassDefinition]()
+    foreach cd in classes {
+      if !cd.invariants().isEmpty() || !cd.histories().isEmpty() { typesWithContracts.add(cd) }
+    }
+    if withContracts.isEmpty() && typesWithContracts.isEmpty() { return }
+    host.infer(classes)
+    foreach md in withContracts {
+      val owner = host.ownerClass(md)
+      foreach clause in host.terms(md.preconditions()) { checkClause(host, clause, md.location(), owner) }
+      foreach clause in host.terms(md.postconditions()) { checkClause(host, clause, md.location(), owner) }
+    }
+    foreach cd in typesWithContracts {
+      foreach clause in host.terms(cd.invariants()) { checkClause(host, clause, cd.location(), cd) }
+      foreach clause in host.terms(cd.histories()) { checkClause(host, clause, cd.location(), cd) }
+    }
+  }
+
+  static def checkClause(host: EffectPassHost, clause: TypedAST.Term, ownerLocation: Location, owner: TypedAST.ClassDefinition): void {
+    // A clause runs inside its own class, so that class's static initializer has already run.
+    val found = host.termEffects(clause, owner)
+    if found.effects().length == 0 { return }
+    val sites = found.sites()
+    // Name the first call that has an effect; a bare write has no call to name.
+    var culprit = -1
+    for var i: Int = 0; i < sites.length; i++ {
+      if culprit < 0 && sites[i].effects().length > 0 { culprit = i }
+    }
+    val callee = if culprit >= 0 { sites[culprit].callee() } else { "=" }
+    val blamed = if culprit >= 0 { sites[culprit].effects() } else { found.effects() }
+    // Point at the call in the clause's source that has the culprit's name and position (#2605,
+    // #2847); else at the culprit's own location, the clause, its source, and only then its owner.
+    val source: Object? = host.clauseSource(clause)
+    var where: Location? = null
+    if culprit >= 0 && source != null {
+      where = callAt(source, methodName(sites[culprit].callee()), ordinal(sites, culprit))
+    }
+    if where == null && culprit >= 0 { where = sites[culprit].location() }
+    if where == null { where = clause.location() }
+    if where == null && source != null { where = (source as AST.Expression).location() }
+    if where == null { where = ownerLocation }
+    val items = new Object[3]
+    items[0] = callee
+    items[1] = reasonKind(blamed)
+    items[2] = worldEffects(blamed)
+    host.report(owner, SemanticError::CONTRACT_NOT_PURE, where as Location, items)
+  }
+
+  /** The method a call site names: `add` for `java.util.List.add` or `K::add`, `f` for a top-level `f`. */
+  static def methodName(callee: String): String {
+    val i = callee.lastIndexOf("::")
+    if i >= 0 { return callee.substring(i + 2) }
+    if callee.startsWith("new ") { return callee }
+    return callee.substring(callee.lastIndexOf(".") + 1)
+  }
+
+  /**
+   * How many written calls of the culprit's name finish before it; a call reached through an
+   * override takes the position of the written call that dispatches to it (#2958).
+   */
+  static def ordinal(sites: EffectSite[], culprit: Int): Int {
+    val name = methodName(sites[culprit].callee())
+    var anchor = -1
+    if sites[culprit].written() {
+      anchor = culprit
+    } else {
+      for var i: Int = 0; i < culprit; i++ {
+        if written(sites[i], name) { anchor = i }
+      }
+    }
+    if anchor < 0 { return 0 }
+    var count = 0
+    for var i: Int = 0; i < anchor; i++ {
+      if written(sites[i], name) { count = count + 1 }
+    }
+    return count
+  }
+
+  static def written(s: EffectSite, name: String): Boolean = s.written() && methodName(s.callee()) == name
+
+  /** The `n`th call to `name` in a clause's source, in the order calls finish; the first when there are fewer. */
+  static def callAt(node: Object, name: String, n: Int): Location? {
+    val found = new ArrayList[Location]()
+    walkCalls(node, name, found)
+    if n < found.size() { return found[n] }
+    if found.isEmpty() { return null }
+    return found[0]
+  }
+
+  static def walkCalls(node: Object?, name: String, found: ArrayList[Location]): void {
+    val parts = AST::parts(node)
+    if parts != null {
+      foreach child: Object in parts { walkCalls(child, name, found) }
+    }
+    var called: String? = null
+    var at: Location? = null
+    if node is AST.MethodCall {
+      val c = node as AST.MethodCall
+      called = c.name()
+      at = c.location()
+    } else if node is AST.SafeMethodCall {
+      val c = node as AST.SafeMethodCall
+      called = c.name()
+      at = c.location()
+    } else if node is AST.UnqualifiedMethodCall {
+      val c = node as AST.UnqualifiedMethodCall
+      called = c.name()
+      at = c.location()
+    } else if node is AST.StaticMethodCall {
+      val c = node as AST.StaticMethodCall
+      called = c.name()
+      at = c.location()
+    } else if node is AST.SuperMethodCall {
+      val c = node as AST.SuperMethodCall
+      called = c.name()
+      at = c.location()
+    }
+    if called != null && called == name && at != null { found.add(at as Location) }
+  }
+
+  static def has(effects: String[], name: String): Boolean {
+    foreach e in effects {
+      if e == name { return true }
+    }
+    return false
+  }
+
+  /** `memory` (writes only), `world` (an outside effect only), `both`, or `unknown`. */
+  static def reasonKind(effects: String[]): String {
+    var world = false
+    foreach e in effects {
+      if e != "mutate" { world = true }
+    }
+    if has(effects, "unknown") { return "unknown" }
+    if world && has(effects, "mutate") { return "both" }
+    if world { return "world" }
+    return "memory"
+  }
+
+  /** The names of the outside effects, e.g. `console, read`; empty when the call only writes memory. */
+  static def worldEffects(effects: String[]): String {
+    val out = new StringBuilder()
+    foreach e in effects {
+      if e != "mutate" && e != "unknown" {
+        if out.length() > 0 { out.append(", ") }
+        out.append(e)
+      }
+    }
+    return out.toString()
+  }
+
+  // Capabilities
+
+  static def effectNames(): String[] {
+    val all = new String[9]
+    all[0] = "read"
+    all[1] = "write"
+    all[2] = "net"
+    all[3] = "exec"
+    all[4] = "env"
+    all[5] = "clock"
+    all[6] = "rand"
+    all[7] = "console"
+    all[8] = "unknown"
+    return all
+  }
+
+  static def parameterized(name: String): Boolean = name == "read" || name == "write" || name == "net" || name == "exec"
+
+  static def checkCapabilities(host: EffectPassHost, classes: TypedAST.ClassDefinition[]): void {
+    val tools = new ArrayList[TypedAST.MethodDefinition]()
+    foreach cd in classes {
+      foreach m in host.methods(cd) {
+        if m is TypedAST.MethodDefinition {
+          val md = m as TypedAST.MethodDefinition
+          if has(host.annotations(md), "onion.tool") { tools.add(md) }
+        }
+      }
+    }
+    if tools.isEmpty() { return }
+    host.infer(classes)
+    foreach tool in tools {
+      val declared = declaredCapabilities(host, tool)
+      if tool.getBlock() != null {
+        checkUndeclared(host, tool, declared)
+        checkUnused(host, tool, declared)
+      }
+    }
+    recordStaticOperands(host, tools, classes)
+  }
+
+  static def badCapability(host: EffectPassHost, tool: TypedAST.MethodDefinition, cap: String, key: String, a: String, b: String?): void {
+    val args = if b == null { new Object[1] } else { new Object[2] }
+    args[0] = a
+    if b != null { args[1] = b }
+    val items = new Object[3]
+    items[0] = tool.name()
+    items[1] = cap
+    items[2] = MessageBundle::apply(key, args)
+    host.report(host.ownerClass(tool), SemanticError::TOOL_BAD_CAPABILITY, tool.location(), items)
+  }
+
+  /** The requires clause, checked; a bad entry is E0079 and is left out, so one mistake does not cascade. */
+  static def declaredCapabilities(host: EffectPassHost, tool: TypedAST.MethodDefinition): HashSet[String] {
+    val params = new HashSet[String]()
+    foreach a in tool.argumentsWithDefaults() { params.add(a.name()) }
+    val all = String::join(", ", effectNames())
+    val form = java.util.regex.Pattern::compile("([A-Za-z]+)(?:\\(([A-Za-z0-9_]+)\\))?")
+    val valid = new HashSet[String]()
+    foreach annotation in host.annotations(tool) {
+      if annotation.startsWith("requires:") {
+        val cap = annotation.substring("requires:".length())
+        val m = form.matcher(cap)
+        if m.matches() {
+          val name = m.group(1)
+          val arg: String? = m.group(2)
+          if !has(effectNames(), name) {
+            badCapability(host, tool, cap, "error.semantic.toolCapability.notAnEffect", name, all)
+          } else if arg != null && !parameterized(name) {
+            badCapability(host, tool, cap, "error.semantic.toolCapability.takesNoArgument", name, null)
+          } else if arg != null && !params.contains(arg) {
+            badCapability(host, tool, cap, "error.semantic.toolCapability.badParameter", arg as String, null)
+          } else {
+            valid.add(name)
+          }
+        } else {
+          badCapability(host, tool, cap, "error.semantic.toolCapability.notAnEffect", cap, all)
+        }
+      }
+    }
+    return valid
+  }
+
+  /** E0077 per effect, at the first call site that introduces it. */
+  static def checkUndeclared(host: EffectPassHost, tool: TypedAST.MethodDefinition, declared: HashSet[String]): void {
+    val reported = new HashSet[String]()
+    foreach site in host.callSites(tool) {
+      // `mutate` describes memory, not the world: it is never declared, so never missing.
+      val missing = new ArrayList[String]()
+      foreach e in site.effects() {
+        if e != "mutate" && !declared.contains(e) && !reported.contains(e) { missing.add(e) }
+      }
+      foreach e in missing {
+        reported.add(e)
+        val where: Location? = if site.location() != null { site.location() } else { tool.location() }
+        val items = new Object[3]
+        items[0] = tool.name()
+        items[1] = e
+        items[2] = site.callee()
+        host.report(host.ownerClass(tool), SemanticError::TOOL_UNDECLARED_EFFECT, where as Location, items)
+      }
+    }
+  }
+
+  /** E0078: a declared capability the body cannot exercise. */
+  static def checkUnused(host: EffectPassHost, tool: TypedAST.MethodDefinition, declared: HashSet[String]): void {
+    val inferred = host.effectsOf(tool)
+    val unused = new ArrayList[String]()
+    foreach cap in declared {
+      if !has(inferred, cap) { unused.add(cap) }
+    }
+    Collections::sort(unused)
+    foreach cap in unused {
+      val items = new Object[2]
+      items[0] = tool.name()
+      items[1] = cap
+      host.report(host.ownerClass(tool), SemanticError::TOOL_UNUSED_CAPABILITY, tool.location(), items)
+    }
+  }
+
+  /**
+   * FRICTION F11: each tool's statically known operands go into the contract the synthesized
+   * `main` hands to `onion.ToolCli.dispatch`, so `--plan` can print them.
+   */
+  static def recordStaticOperands(host: EffectPassHost, tools: ArrayList[TypedAST.MethodDefinition], classes: TypedAST.ClassDefinition[]): void {
+    val names = new ArrayList[String]()
+    val fragments = new ArrayList[String]()
+    foreach tool in tools {
+      if tool.getBlock() != null {
+        val fragment: String? = host.operandFragment(tool)
+        if fragment != null {
+          names.add(tool.name())
+          fragments.add(fragment as String)
+        }
+      }
+    }
+    if fragments.isEmpty() { return }
+    val toolClasses = new HashSet[String]()
+    foreach tool in tools { toolClasses.add(Types::nameOf(tool.classType())) }
+    foreach cd in classes {
+      if toolClasses.contains(Types::nameOf(cd)) {
+        foreach m in host.methods(cd) {
+          if m is TypedAST.MethodDefinition {
+            val md = m as TypedAST.MethodDefinition
+            if md.name() == "main" && md.getBlock() != null {
+              val call = findDispatch(md.getBlock())
+              if call != null {
+                val params = (call as TypedAST.CallStatic).parameters()
+                val contract: Object? = params[1]
+                if contract is TypedAST.StringValue {
+                  val sv = contract as TypedAST.StringValue
+                  val value: String? = sv.value()
+                  if value != null && (value as String).startsWith("[{\"tool\":") {
+                    var json = value as String
+                    for var i: Int = 0; i < names.size(); i++ { json = host.insertIntoContract(json, names[i], fragments[i]) }
+                    params[1] = new TypedAST.StringValue(sv.location(), json, sv.`type`())
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+
+  /** The synthesized `onion.ToolCli.dispatch(args, contract)` call in a `main` body. */
+  static def findDispatch(s: TypedAST.ActionStatement?): TypedAST.CallStatic? {
+    if s is TypedAST.StatementBlock {
+      foreach inner in (s as TypedAST.StatementBlock).statements() {
+        val found = findDispatch(inner)
+        if found != null { return found }
+      }
+      return null
+    }
+    if s is TypedAST.ExpressionActionStatement { return findDispatchTerm((s as TypedAST.ExpressionActionStatement).term()) }
+    return null
+  }
+
+  static def findDispatchTerm(t: TypedAST.Term?): TypedAST.CallStatic? {
+    if t is TypedAST.CallStatic {
+      val c = t as TypedAST.CallStatic
+      val method: Object? = c.method()
+      if method != null {
+        val m = method as TypedAST.Method
+        val owner: Object? = m.affiliation()
+        if m.name() == "dispatch" && owner != null && Types::nameOf(owner) == "onion.ToolCli" && c.parameters().length == 2 {
+          return c
+        }
+      }
+      return null
+    }
+    if t is TypedAST.SetLocal { return findDispatchTerm((t as TypedAST.SetLocal).value()) }
+    if t is TypedAST.Begin {
+      foreach inner in (t as TypedAST.Begin).terms() {
+        val found = findDispatchTerm(inner)
+        if found != null { return found }
+      }
+      return null
+    }
+    if t is TypedAST.StatementTerm { return findDispatch((t as TypedAST.StatementTerm).statement()) }
+    return null
+  }
+}

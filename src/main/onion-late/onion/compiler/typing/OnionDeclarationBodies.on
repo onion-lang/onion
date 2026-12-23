@@ -278,7 +278,7 @@ final class OnionDeclarationBodies {
     val scope = primaryParameterScope(host, node, members)
     foreach member: Object in members {
       if member is AST.FieldDeclaration {
-        host.collectFieldInitializer(member as AST.FieldDeclaration, definition, instances, statics, scope)
+        host.collectFieldInitializer(member as AST.FieldDeclaration, (member as AST.FieldDeclaration).init(), definition, instances, statics, scope)
       } else if member is AST.MethodDeclaration {
         host.processMethod(member as AST.MethodDeclaration)
       } else if member is AST.ConstructorDeclaration {
@@ -295,7 +295,7 @@ final class OnionDeclarationBodies {
           host.processConstructor(ctor)
         }
       } else if member is AST.DelegatedFieldDeclaration {
-        host.collectDelegatedFieldInitializer(member as AST.DelegatedFieldDeclaration, definition, instances, statics, scope)
+        host.collectFieldInitializer(member as AST.DelegatedFieldDeclaration, (member as AST.DelegatedFieldDeclaration).init(), definition, instances, statics, scope)
       }
     }
     reportDelegationCycles(host, node, definition)
@@ -571,187 +571,5 @@ public:
         }
       }
     })
-  }
-}
-
-/** What the declaration-body code reaches of the typing in progress, and the body pass's steps it hands members to. */
-final class DeclarationBodyAccess {
-  val typing: onion.compiler.Typing
-  val unitContext: onion.compiler.typing.session.TypingUnitContext
-  static def strings(xs: java.util.List[String]): String[] {
-    val out = new String[xs.size()]
-    for var i: Int = 0; i < xs.size(); i++ { out[i] = xs.get(i) }
-    return out
-  }
-  def withScope(scope: TypeParamScope, body: Runnable): void {
-    val prev = typing.typeParams_()
-    if (scope as Object) === (prev as Object) { body.run(); return }
-    typing.setTypeParams(scope)
-    try { body.run() } finally { typing.setTypeParams(prev) }
-  }
-public:
-  val support: DeclarationBodySupport
-  def this(support: DeclarationBodySupport) {
-    this.support = support
-    this.typing = support.typing()
-    this.unitContext = support.unitContext()
-  }
-
-  /** The typed node of a declaration; null when it has none. */
-  def kernelOf(node: AST.Node): TypedAST.Node? {
-    return typing.lookupKernelNode(node)
-  }
-  /** Makes `definition` the class being typed, with its own name resolver. */
-  def enter(definition: TypedAST.ClassDefinition): void {
-    unitContext.setCurrentDefinition(definition)
-    val m: TypeNameResolver? = typing.find(definition.name())
-    if m != null { unitContext.setCurrentMapper(m) }
-  }
-  def leave(): void {
-    val noDefinition: TypedAST.ClassDefinition? = null
-    val noMapper: TypeNameResolver? = null
-    unitContext.setCurrentDefinition(noDefinition as TypedAST.ClassDefinition)
-    unitContext.setCurrentMapper(noMapper as TypeNameResolver)
-  }
-  def enterTopClass(): void {
-    val top = typing.loadTopClass()
-    if top is TypedAST.ClassDefinition {
-      unitContext.setCurrentDefinition(top as TypedAST.ClassDefinition)
-    }
-    val m: TypeNameResolver? = typing.findTopClassMapper()
-    if m != null { unitContext.setCurrentMapper(m) }
-  }
-  /** Runs `body` with the type parameters `node` declares in scope, over none (`fresh`) or over those in scope now. */
-  def withTypeParams(node: AST.Node, fresh: Boolean, body: Runnable): void {
-    val base = if fresh { typing.emptyTypeParams() } else { unitContext.currentTypeParams() }
-    val declared: java.util.List[TypeParam]? = typing.declaredTypeParams_().get(node)
-    val scope = if declared == null { base } else { base.extended(declared) }
-    withScope(scope, body)
-  }
-  /** Runs `body` with no type parameters in scope. */
-  def withNoTypeParams(body: Runnable): void { withScope(typing.emptyTypeParams(), body) }
-  def receiverType(node: AST.ExtensionDeclaration): TypedAST.Type? {
-    return typing.mapFromExtensionReceiver(node.receiverType())
-  }
-
-  def processTypeContracts(definition: TypedAST.ClassDefinition, node: AST.ClassDeclaration): void {
-    support.clauses().processTypeContracts(definition,
-      node.invariantsList().toArray(new AST.Expression[0]),
-      node.historiesList().toArray(new AST.Expression[0]))
-  }
-  def collectFieldInitializer(node: AST.FieldDeclaration, definition: TypedAST.ClassDefinition,
-    instances: java.util.List[TypedAST.ActionStatement], statics: java.util.List[TypedAST.ActionStatement],
-    scope: PrimaryParameterScope?): void {
-    val field = kernelOf(node)
-    if field is TypedAST.FieldDefinition {
-      new OnionClassInitializers().collectInitializer(support.fields(), node.modifiers(), node.init(),
-        field as TypedAST.FieldDefinition, definition, instances, statics, covering(scope, node.init()))
-    }
-  }
-  def collectDelegatedFieldInitializer(node: AST.DelegatedFieldDeclaration, definition: TypedAST.ClassDefinition,
-    instances: java.util.List[TypedAST.ActionStatement], statics: java.util.List[TypedAST.ActionStatement],
-    scope: PrimaryParameterScope?): void {
-    val field = kernelOf(node)
-    if field is TypedAST.FieldDefinition {
-      new OnionClassInitializers().collectInitializer(support.fields(), node.modifiers(), node.init(),
-        field as TypedAST.FieldDefinition, definition, instances, statics, covering(scope, node.init()))
-    }
-  }
-  def injectInstanceInitializers(definition: TypedAST.ClassDefinition, initializers: java.util.List[TypedAST.ActionStatement]): void {
-    new OnionClassInitializers().injectInstanceInitializers(support.fields(), definition, initializers)
-  }
-  def setStaticInitializers(definition: TypedAST.ClassDefinition, initializers: java.util.List[TypedAST.ActionStatement]): void {
-    definition.setStaticInitializers(initializers.toArray(new TypedAST.ActionStatement[0]))
-  }
-  def processMethod(node: AST.MethodDeclaration): void { support.body().processMethodDeclaration(node) }
-  def covering(scope: PrimaryParameterScope?, init: AST.Expression?): PrimaryParameterScope? =
-    if scope != null && (scope as PrimaryParameterScope).covers(init) { scope } else { null }
-  def openConstructor(node: AST.ConstructorDeclaration, initializers: java.util.List[AST.Expression]): onion.compiler.LocalContext =
-    support.body().openConstructorContext(node, initializers)
-  def processConstructor(node: AST.ConstructorDeclaration): void { support.body().processConstructorDeclaration(node) }
-  def processExtensionMethod(node: AST.MethodDeclaration, receiverType: TypedAST.Type, definition: TypedAST.ClassDefinition): void {
-    support.methods().processExtensionMethodDeclaration(node, receiverType, definition)
-  }
-
-  def predefineDefaults(method: TypedAST.MethodDefinition, args: List[AST.Argument]): void {
-    support.defaults().predefineDefaults(method, args.toArray(new AST.Argument[0]))
-  }
-  def predefineConstructorDefaults(ctor: TypedAST.ConstructorDefinition, args: List[AST.Argument]): void {
-    support.defaults().predefineConstructorDefaults(ctor, args.toArray(new AST.Argument[0]))
-  }
-  def predefineExtensionDefaults(node: AST.MethodDeclaration, receiverType: TypedAST.Type, definition: TypedAST.ClassDefinition): void {
-    support.defaults().predefineExtensionDefaults(node, receiverType, definition)
-  }
-  def predefineExtensionParameterNames(node: AST.MethodDeclaration): void {
-    support.defaults().predefineExtensionParameterNames(node)
-  }
-
-  def setPrimaryParameterNames(definition: TypedAST.ClassDefinition, names: java.util.List[String]): void {
-    definition.setPrimaryParameterNames(new java.util.LinkedHashSet[String](names))
-  }
-  def constructorsOf(tp: TypedAST.ClassType): TypedAST.ConstructorRef[] = tp.constructors()
-  /** E0021 for the implicit `super()`, with the parent's constructors as the message lists them. */
-  def reportNoSuperConstructor(node: AST.Node, parent: TypedAST.ClassType): void {
-    val items = new Object[3]
-    items[0] = parent
-    items[1] = new TypedAST.Type[0]
-    items[2] = parent.constructors()
-    support.bodyContext().report(SemanticError::CONSTRUCTOR_NOT_FOUND, node, items)
-  }
-  def report(e: onion.compiler.SemanticError, node: AST.Node, items: Object[]): void {
-    support.bodyContext().report(e, node, items)
-  }
-
-  /** A call above the declaration may name its parameters before its defaults are typed (#3110, #3261). */
-  def nameParameters(method: TypedAST.MethodDefinition, args: List[AST.Argument]): void {
-    val out = new TypedAST.MethodArgument[args.size()]
-    var i = 0
-    val it = args.iterator()
-    while it.hasNext() {
-      val arg = it.next() as AST.Argument
-      out[i] = new TypedAST.MethodArgument(arg.name(), method.arguments()[i], java.util.Optional::empty())
-      i++
-    }
-    method.setArgumentsWithDefaults(out)
-  }
-  def hasTypedDefaults(method: TypedAST.MethodDefinition): Boolean {
-    foreach a in method.argumentsWithDefaults() { if a.defaultValue().isPresent() { return true } }
-    return false
-  }
-  def holdBack(method: TypedAST.MethodDefinition, roots: List[String], via: List[String], omittableFrom: Int): void {
-    method.setDefaultsHeldBackBy(roots)
-    method.setDefaultsHeldBackVia(via)
-    method.setDefaultsOmittableFrom(omittableFrom)
-  }
-  def holdBack(ctor: TypedAST.ConstructorDefinition, roots: List[String], via: List[String], omittableFrom: Int): void {
-    ctor.setDefaultsHeldBackBy(roots)
-    ctor.setDefaultsHeldBackVia(via)
-    ctor.setDefaultsOmittableFrom(omittableFrom)
-  }
-  /** Every type alias, as `[name0, name1, ...]`, beside [[typeAliasTargets]]. */
-  def typeAliasNames(): String[] {
-    val out = new java.util.ArrayList[String]()
-    val it = typing.typeAliases_().values().iterator()
-    while it.hasNext() { out.add((it.next() as TypeAliasEntry).node().name()) }
-    return strings(out)
-  }
-  def typeAliasTargets(): AST.TypeNode[] {
-    val out = new java.util.ArrayList[AST.TypeNode]()
-    val it = typing.typeAliases_().values().iterator()
-    while it.hasNext() { out.add((it.next() as TypeAliasEntry).node().targetType()) }
-    return out.toArray(new AST.TypeNode[0])
-  }
-  /** The unit's imports as `[name0, written0, name1, written1, ...]`; empty when it has none. */
-  def importPairs(unit: AST.CompilationUnit): String[] {
-    val imports: AST.ImportClause? = unit.imports()
-    if imports == null { return new String[0] }
-    val out = new java.util.ArrayList[String]()
-    val it = imports.mappingList().iterator()
-    while it.hasNext() {
-      val pair = it.next()
-      out.add(pair.first())
-      out.add(pair.second())
-    }
-    return strings(out)
   }
 }

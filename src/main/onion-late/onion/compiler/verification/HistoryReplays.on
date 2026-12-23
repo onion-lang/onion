@@ -1,0 +1,136 @@
+module onion.compiler.verification
+
+import {
+  java.util.List
+  java.util.ArrayList
+  onion.compiler.AST
+  onion.compiler.CompileError
+  onion.compiler.CompileWarning
+  onion.compiler.CompiledClass
+  onion.compiler.CompilerConfig
+  onion.compiler.ContractMode
+  onion.compiler.Items
+  onion.compiler.Location
+  onion.compiler.Types::*
+  onion.compiler.pipeline.PhaseContext
+  onion.compiler.toolbox.MessageBundle
+  onion.compiler.typing.HistoryWritePass
+}
+
+/**
+ * Replays at build time the counterexamples the solver found for a `history` clause (RFC #2557).
+ * A replay that reproduces the broken history is `E0112`; one that does not, or is not run, stays
+ * W0021. What no check settled is W0024, never left to look like a proof (#2574).
+ */
+final class HistoryReplays {
+  val config: CompilerConfig
+
+  def notChecked(u: HistoryWritePass.Unchecked): CompileWarning {
+    val method = u.cls().name() + "." + u.method().name()
+    val history = u.history()
+    var message: String = ""
+    if history != null {
+      // Unsupported field types and method bodies have no reason tag.
+      val kind: String? = u.kind()
+      val detail = u.detail()
+      val fieldType = u.fieldType()
+      val via = u.via() ?: u.method().name()
+      // A write the checks cannot follow names its line and why (#2599).
+      val reason =
+        if kind == "lambda" { ContractRuns::text("warning.historyNotChecked.reason.lambda", Items::of(JInteger::toString(u.line()))) }
+        else if kind == "invariant" { MessageBundle::apply("warning.historyNotChecked.reason.invariant") }
+        else if kind == "inherited" { ContractRuns::text("warning.historyNotChecked.reason.inherited", Items::of(detail, via)) }
+        else if kind == "super" { ContractRuns::text("warning.historyNotChecked.reason.super", Items::of(via, detail)) }
+        else if fieldType != null { ContractRuns::text("warning.historyNotChecked.reason.type", Items::of(u.field(), fieldType)) }
+        else { MessageBundle::apply("warning.historyNotChecked.reason.body") }
+      message = ContractRuns::text("warning.historyNotChecked", Items::of(method, u.field(), history as String, reason))
+    } else {
+      message = ContractRuns::text("warning.historyNotChecked.form", Items::of(method, u.field(), JInteger::toString(u.line())))
+    }
+    val at: Location? = u.at()
+    return new CompileWarning(u.sourceFile(), at ?: u.method().location(), ContractRuns::category("HistoryNotChecked"), message)
+  }
+
+public:
+  def this(config: CompilerConfig) {
+    this.config = config
+  }
+
+  def run(classes: List[CompiledClass], ctx: PhaseContext): void {
+    // `runtime` is `check` plus guards, so it replays the same counterexamples (#3614, RFC #3630).
+    val mode = config.contracts()
+    if (mode != ContractMode::valueOf("Check") && mode != ContractMode::valueOf("Runtime")) || !config.runContracts() { return }
+    val units: List[AST.CompilationUnit]? = ctx.rewrittenUnits()
+    if units == null { return }
+    val analysis = VerificationGlue::historyAnalysis(config, ctx.debugArtifacts().typedBindingsOrNull())
+    val repros = analysis.counterexamples(units as List[AST.CompilationUnit])
+    // A proved history prints nothing by default; --verbose lists what the solver proved.
+    if config.verbose() {
+      foreach p in analysis.proved() { System::err.println("[history] proved: " + p) }
+    }
+    val unchecked = new ArrayList[CompileWarning]()
+    foreach u in analysis.unchecked() { unchecked.add(notChecked(u)) }
+    ctx.addWarnings(VerificationGlue::shown(config, unchecked))
+    if repros.size() == 0 { return }
+
+    val loader = ContractRuns::loaderFor(config, classes)
+    val thread = Thread::currentThread()
+    val previous = thread.getContextClassLoader()
+    thread.setContextClassLoader(loader)
+    val errors = new ArrayList[CompileError]()
+    val warnings = new ArrayList[CompileWarning]()
+    try {
+      val build = new OnionBuildRun(config, ctx.typedClasses())
+      val running = new OnionBuildRunning()
+      foreach r in repros {
+        val location = r.method().location()
+        val methodName = r.method().name()
+        // An inherited method is reported at the superclass's body, so the message names both classes
+        // and offers the override, as E0109 does for the same situation (panel block on #2953).
+        val inherited = r.owner() != r.cls().name()
+        // A replay runs the constructor and the method; it runs only when neither reaches the
+        // outside world, and only for as long as the build waits (#2601). Otherwise it stays W0021,
+        // and W0023 says why (panel block on #2610).
+        val effects = build.constructorEffects(r.cls().name())
+        effects.addAll(build.methodEffects(r.owner(), methodName, r.method().argsList().size(), false))
+        var replayed = false
+        if effects.size() > 0 {
+          warnings.add(new CompileWarning(r.sourceFile(), location, ContractRuns::category("PredicateNotRun"),
+            ContractRuns::text("warning.replayNotRun.effects", Items::of(methodName, r.history(), ContractRuns::render(effects)))))
+        } else {
+          val outcome = build.timed(loader) { ->
+            JBoolean::valueOf(running.reproduce(r.cls().name(), VerificationGlue::before(r), VerificationGlue::argNames(r),
+              methodName, r.owner(), r.field(), r.op(), loader)) as Object
+          }
+          if outcome == null {
+            warnings.add(new CompileWarning(r.sourceFile(), location, ContractRuns::category("PredicateNotRun"),
+              ContractRuns::text("warning.replayNotRun.timeout",
+                Items::of(methodName, r.history(), JLong::toString(config.contractTimeoutMillis())))))
+          } else {
+            val value = (outcome as Timed).result()
+            replayed = value != null && (value as JBoolean).booleanValue()
+          }
+        }
+        if replayed {
+          errors.add(VerificationGlue::error(r.sourceFile(), location,
+            if inherited {
+              ContractRuns::text("error.semantic.historyReproduced.inherited", Items::of(r.cls().name(), methodName, r.owner(), r.history(), r.shown()))
+            } else {
+              ContractRuns::text("error.semantic.historyReproduced", Items::of(methodName, r.history(), r.shown()))
+            },
+            onion.compiler.SemanticError::HISTORY_REPRODUCED.errorCode()))
+        } else {
+          warnings.add(new CompileWarning(r.sourceFile(), location, ContractRuns::category("HistoryNotProved"),
+            if inherited {
+              ContractRuns::text("warning.historyNotProved.inherited", Items::of(r.cls().name(), methodName, r.owner(), r.history(), r.shown()))
+            } else {
+              ContractRuns::text("warning.historyNotProved", Items::of(methodName, r.history(), r.shown()))
+            }))
+        }
+      }
+    } finally {
+      thread.setContextClassLoader(previous)
+    }
+    ContractRuns::report(config, ctx, warnings, errors)
+  }
+}

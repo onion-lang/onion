@@ -2,6 +2,7 @@ module onion.compiler.backend.asm
 
 import {
   onion.compiler.TypedAST
+  onion.compiler.Types::*
   org.objectweb.asm.Opcodes
   org.objectweb.asm.Type as AsmType
   org.objectweb.asm.commons.GeneratorAdapter
@@ -28,8 +29,6 @@ final class OnionValues {
   static val OBJECT: AsmType = AsmUtil::objectType("java.lang.Object")
   static val LIST: AsmType = AsmUtil::objectType("java.util.ArrayList")
   static val MAP: AsmType = AsmUtil::objectType("java.util.LinkedHashMap")
-
-  static def asType(x: Object): TypedAST.Type = x as TypedAST.Type
 
   static def anyTry(terms: TypedAST.Term[]): Boolean {
     for var i: Int = 0; i < terms.length; i++ {

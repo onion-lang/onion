@@ -179,12 +179,8 @@ public:
   }
 
   def setSourceFile(sourceFile: String?): void { file = sourceFile }
-  def setContext(ctx: CompilationContext): void { context = ctx }
   def getContext(): CompilationContext = context
   def enterClass(className: String): void { context = context.withClass(className) }
   def enterMethod(methodName: String): void { context = context.withMethod(methodName) }
-  def leaveMethod(): void { context = context.clearMethod() }
   def leaveClass(): void { context = context.clearClass() }
-  def setPhase(phase: String): void { context = context.withPhase(phase) }
-  def resetContext(): void { context = CompilationContext::empty() }
 }

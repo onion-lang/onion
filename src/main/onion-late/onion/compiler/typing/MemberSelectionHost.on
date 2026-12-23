@@ -8,12 +8,11 @@ import {
   onion.compiler.SemanticError
   onion.compiler.TypedAST
   onion.compiler.Typing
-  onion.compiler.toolbox.OnionBoxingRules
   onion.compiler.typing.session.BodyTypingContext
   java.util.ArrayList
 }
 
-final class MemberSelectionHost(val typing: Typing, val bodyContext: BodyTypingContext, val calls: CallTyping) {
+final class MemberSelectionHost(val typing: Typing, bodyContext: BodyTypingContext, val calls: CallTyping) extends UnitHost(bodyContext) {
   def copyResult(result: CopyOutcome): TypedAST.Term[] {
     if result == null { return null }
     val terms = new TypedAST.Term[1]
@@ -21,16 +20,6 @@ final class MemberSelectionHost(val typing: Typing, val bodyContext: BodyTypingC
     return terms
   }
 public:
-  def report(error: SemanticError, node: AST.Node, items: Object[]): void =
-    bodyContext.report(error, node, items)
-  def definition(): TypedAST.ClassDefinition =
-    bodyContext.definition()
-  def rootClass(): TypedAST.ClassType =
-    bodyContext.rootClass()
-  def isNullableTypeVariable(tp: TypedAST.Type): Boolean =
-    tp is TypedAST.TypeVariableType && (tp as TypedAST.TypeVariableType).nullability() == TypedAST.Nullability::Nullable
-  def isVoid(tp: TypedAST.Type): Boolean =
-    tp === TypedAST.BasicType::VOID
   def isStatic(method: TypedAST.Method): Boolean =
     Modifier::isStatic(method.modifier())
   def isFieldAccessible(field: TypedAST.FieldRef, targetType: TypedAST.ObjectType): Boolean =
@@ -42,12 +31,6 @@ public:
   def getterLookup(node: AST.Node, targetType: TypedAST.ObjectType, name: String): Object {
     return calls.tryFindMethod(node, targetType, name, new TypedAST.Term[0], targetType)
   }
-  def ensureTypeAccessible(node: AST.Node, tp: TypedAST.ObjectType): Boolean =
-    MemberAccess::ensureTypeAccessible(bodyContext, node, tp, bodyContext.definition())
-  def boxing(term: TypedAST.Term): TypedAST.Term =
-    OnionBoxingRules::boxing(bodyContext.table(), term)
-  def boxedType(bt: TypedAST.BasicType): TypedAST.ClassType =
-    OnionBoxingRules::boxedType(bodyContext.table(), bt)
   def readsTopLevelVar(target: TypedAST.Term): Boolean {
     if !(target is TypedAST.RefStaticField) { return false }
     val field = (target as TypedAST.RefStaticField).field()
@@ -98,13 +81,9 @@ public:
     copyResult(calls.tryRecordCopy(node, node.name(), node.argsList(), node.typeArgsList(),
       context, target, targetType, (receiver: TypedAST.Term, method: TypedAST.Method, params: TypedAST.Term[]) ->
         new TypedAST.SafeCall(node.location(), receiver, method, params)))
-  def findMethods(targetType: TypedAST.ObjectType, name: String, params: TypedAST.Term[]): TypedAST.Method[] =
-    MethodResolution::findMethods(targetType, name, params, bodyContext.table())
   def findAccessibleMethods(targetType: TypedAST.ObjectType, name: String, params: TypedAST.Term[]): TypedAST.Method[] =
     MethodResolution::findMethods(targetType, name, params, bodyContext.table(),
       (m: TypedAST.Method) -> MemberAccess::isMemberAccessible(m, bodyContext.definition()))
-  def isMemberAccessible(member: TypedAST.MemberRef): Boolean =
-    MemberAccess::isMemberAccessible(member, bodyContext.definition())
   def isAccessibleThrough(member: TypedAST.MemberRef, receiver: TypedAST.Type): Boolean =
     MemberAccess::isMemberAccessible(member, bodyContext.definition(), receiver)
   def tryExtensionMethodCallForSafeNav(node: AST.SafeMethodCall, target: TypedAST.Term, targetType: TypedAST.ObjectType, params: TypedAST.Term[],

@@ -2,20 +2,14 @@ module onion.compiler.typing
 
 import {
   onion.compiler.AST
-  onion.compiler.SemanticError
   onion.compiler.TypedAST
-  onion.compiler.toolbox.OnionBoxingRules
   onion.compiler.typing.session.BodyTypingContext
 }
 
-final class MethodTargetHost(val bodyContext: BodyTypingContext) {
+final class MethodTargetHost(bodyContext: BodyTypingContext) extends UnitHost(bodyContext) {
 public:
-  def report(error: SemanticError, node: AST.Node, items: Object[]): void =
-    bodyContext.report(error, node, items)
   def doStatementParameter(): String =
     AST::DoStatementParameter()
-  def isNullableTypeVariable(t: TypedAST.Type): Boolean =
-    t is TypedAST.TypeVariableType && (t as TypedAST.TypeVariableType).nullability() == TypedAST.Nullability::Nullable
   def closureArgs(c: AST.ClosureExpression): java.util.List[AST.Argument] =
     c.argsList()
   def methodCallArgs(node: AST.MethodCall): java.util.List[AST.Expression] =
@@ -24,10 +18,6 @@ public:
     if c.doMonad() == null { null } else { bodyContext.mapper().resolveNode(c.doMonad() as AST.TypeNode) }
   def isVoid(t: TypedAST.BasicType): Boolean =
     t == TypedAST.BasicType::VOID
-  def boxedType(t: TypedAST.BasicType): TypedAST.ObjectType =
-    OnionBoxingRules::boxedType(bodyContext.table(), t) as TypedAST.ObjectType
-  def boxing(target: TypedAST.Term): TypedAST.Term =
-    OnionBoxingRules::boxing(bodyContext.table(), target)
   def interfacesOf(t: TypedAST.ClassType): java.util.List[TypedAST.ClassType] =
     t.interfaces()
 }

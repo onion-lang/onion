@@ -7,6 +7,7 @@ import {
   java.util.LinkedHashMap
   onion.compiler.Absent
   onion.compiler.ClassTable
+  onion.compiler.Types
   onion.compiler.backend.asm.MemberMetadata
   onion.compiler.backend.asm.OnionSignatureReader
   onion.compiler.backend.asm.SignatureResolver
@@ -490,13 +491,13 @@ public:
   override def visitClassType(name: String): void { internalName = name }
   override def visitInnerClassType(name: String): void { innerNames.add(name) }
 
-  override def visitTypeArgument(): void { typeArgs.add(ReadingGlue::wildcard(Cast::asType(types.root()), Absent::noType())) }
+  override def visitTypeArgument(): void { typeArgs.add(ReadingGlue::wildcard(Types::asType(types.root()), Absent::noType())) }
 
   override def visitTypeArgument(wildcard: Char): SignatureVisitor =
     new TypeRefVisitor(types, (t: Object) -> {
-      val bound = if t == null { Cast::asType(types.root()) } else { t as TypedAST.Type }
+      val bound = if t == null { Types::asType(types.root()) } else { t as TypedAST.Type }
       if wildcard == '+' { typeArgs.add(ReadingGlue::wildcard(bound, Absent::noType())) }
-      else if wildcard == '-' { typeArgs.add(ReadingGlue::wildcard(Cast::asType(types.root()), bound)) }
+      else if wildcard == '-' { typeArgs.add(ReadingGlue::wildcard(Types::asType(types.root()), bound)) }
       else { typeArgs.add(bound) }
     }, env)
 
@@ -512,7 +513,7 @@ public:
       finish(null)
       return
     }
-    if typeArgs.isEmpty() { finish(Cast::asType(raw)) } else { finish(Cast::asType(ReadingGlue::applied(raw, typeArgs))) }
+    if typeArgs.isEmpty() { finish(Types::asType(raw)) } else { finish(Types::asType(ReadingGlue::applied(raw, typeArgs))) }
   }
 
 private:
@@ -618,7 +619,7 @@ private:
       val w = tp as java.lang.reflect.WildcardType
       val uppers = w.getUpperBounds()
       val lowers = w.getLowerBounds()
-      var upper: TypedAST.Type = Cast::asType(root())
+      var upper: TypedAST.Type = Types::asType(root())
       if uppers != null && uppers.length > 0 {
         val t = convert(uppers[0], env)
         if t != null { upper = t as TypedAST.Type }
@@ -627,14 +628,13 @@ private:
       if lowers != null && lowers.length > 0 { lower = convert(lowers[0], env) }
       return ReadingGlue::wildcard(upper, lower as TypedAST.Type)
     }
-    return Cast::asType(root())
+    return Types::asType(root())
   }
 }
 
 /** Use the underlying `Type` of a `ClassType`. */
 final class Cast {
 public:
-  static def asType(x: Object): TypedAST.Type = x as TypedAST.Type
 }
 
 /** Convert the reader's type parameters to the existing checker representation. */

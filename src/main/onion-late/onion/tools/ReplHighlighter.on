@@ -1,0 +1,114 @@
+module onion.tools
+/* ************************************************************** *
+ *                                                                *
+ * Copyright (c) 2016-, Kota Mizushima, All rights reserved.      *
+ *                                                                *
+ *                                                                *
+ * This software is distributed under the modified BSD License.   *
+ * ************************************************************** */
+
+import {
+  org.jline.reader.Highlighter
+  org.jline.reader.LineReader
+  org.jline.utils.AttributedString
+  org.jline.utils.AttributedStringBuilder
+  org.jline.utils.AttributedStyle
+  java.util.HashSet
+  java.util.Set
+  java.util.regex.Pattern
+}
+
+/** Syntax highlighting: keywords, types, strings, numbers and line comments. */
+class ReplHighlighter conforms Highlighter {
+  val keywordSet: Set[String]
+  val typeSet: Set[String]
+  val keywordStyle: AttributedStyle
+  val typeStyle: AttributedStyle
+  val stringStyle: AttributedStyle
+  val numberStyle: AttributedStyle
+  val commentStyle: AttributedStyle
+  var end: Int
+public:
+  def this {
+    this.keywordSet = new HashSet[String](ReplText::KEYWORDS)
+    this.typeSet = new HashSet[String](ReplText::TYPES)
+    this.keywordStyle = AttributedStyle::BOLD.foreground(AttributedStyle::BLUE)
+    this.typeStyle = AttributedStyle::DEFAULT.foreground(AttributedStyle::CYAN)
+    this.stringStyle = AttributedStyle::DEFAULT.foreground(AttributedStyle::GREEN)
+    this.numberStyle = AttributedStyle::DEFAULT.foreground(AttributedStyle::MAGENTA)
+    this.commentStyle = AttributedStyle::DEFAULT.foreground(AttributedStyle::BRIGHT)
+    this.end = 0
+  }
+
+  def highlight(reader: LineReader, buffer: String): AttributedString {
+    val builder = new AttributedStringBuilder()
+    var i = 0
+    while i < buffer.length() {
+      val ch = buffer.charAt(i)
+      if ch == '/' && i + 1 < buffer.length() && buffer.charAt(i + 1) == '/' {
+        builder.styled(commentStyle, buffer.substring(i))
+        i = buffer.length()
+      } else if ch == '"' {
+        val text = readStringLiteral(buffer, i)
+        builder.styled(stringStyle, text)
+        i = end
+      } else if Character::isDigit(ch) {
+        val text = readNumber(buffer, i)
+        builder.styled(numberStyle, text)
+        i = end
+      } else if Character::isLetter(ch) || ch == '_' {
+        val text = readWord(buffer, i)
+        if keywordSet.contains(text) {
+          builder.styled(keywordStyle, text)
+        } else if typeSet.contains(text) {
+          builder.styled(typeStyle, text)
+        } else {
+          builder.append(text)
+        }
+        i = end
+      } else {
+        builder.append(String::valueOf(ch))
+        i += 1
+      }
+    }
+    return builder.toAttributedString()
+  }
+
+  def setErrorPattern(errorPattern: Pattern): void { }
+
+  def setErrorIndex(errorIndex: Int): void { }
+
+private:
+  // Each reader returns the text read and leaves the index after it in `end`.
+  def readWord(buffer: String, start: Int): String {
+    var i = start
+    while i < buffer.length() && (Character::isLetterOrDigit(buffer.charAt(i)) || buffer.charAt(i) == '_') { i += 1 }
+    end = i
+    return buffer.substring(start, i)
+  }
+
+  def readNumber(buffer: String, start: Int): String {
+    var i = start
+    while i < buffer.length() && Character::isDigit(buffer.charAt(i)) { i += 1 }
+    end = i
+    return buffer.substring(start, i)
+  }
+
+  def readStringLiteral(buffer: String, start: Int): String {
+    val sb = new StringBuilder()
+    var i = start
+    var escaped = false
+    while i < buffer.length() {
+      val c = buffer.charAt(i)
+      sb.append(c)
+      if c == '"' && !escaped && i != start {
+        end = i + 1
+        return sb.toString()
+      }
+      escaped = c == '\\' && !escaped
+      i += 1
+    }
+    end = i
+    return sb.toString()
+  }
+}

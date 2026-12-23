@@ -1,0 +1,73 @@
+module onion.compiler.typing
+
+import {
+  java.util.List
+  onion.compiler.AST
+  onion.compiler.TypedAST
+}
+
+/**
+ * The helpers around a method call, written in Onion:
+ *
+ *   OnionArgumentHelpers  named arguments, defaults, untyped lambda arguments, written order (#2767)
+ *   OnionCallArguments    checking and packing a call's arguments (varargs, Java callees, named calls)
+ *   OnionCallReporting    E0005 and the ambiguity errors, with their hints
+ *   OnionRecordCopy       `p.copy()` and `p.copy(y = 9)` on a record
+ *   OnionCallFallback     choosing the overload for a call with untyped lambda arguments
+ *
+ * `CallTyping` owns the call helpers and supplies the typing state.
+ */
+final class CallParts {
+public:
+  def this { }
+
+  static def typeOf(term: TypedAST.Term): TypedAST.Type = term.`type`()
+  static def absent(x: Object?): Boolean = x == null
+
+  static def termArray(list: List[TypedAST.Term]): TypedAST.Term[] {
+    val a = new TypedAST.Term[list.size()]
+    for var i: Int = 0; i < list.size(); i++ { a[i] = list[i] }
+    return a
+  }
+  static def copyTerms(xs: TypedAST.Term[]): TypedAST.Term[] {
+    val a = new TypedAST.Term[xs.length]
+    for var i: Int = 0; i < xs.length; i++ { a[i] = xs[i] }
+    return a
+  }
+  /** `xs` with `last` appended. */
+  static def appended(xs: TypedAST.Term[], last: TypedAST.Term): TypedAST.Term[] {
+    val a = new TypedAST.Term[xs.length + 1]
+    for var i: Int = 0; i < xs.length; i++ { a[i] = xs[i] }
+    a[xs.length] = last
+    return a
+  }
+  static def indexOfName(names: String[], name: String): Int {
+    for var i: Int = 0; i < names.length; i++ {
+      if names[i] == name { return i }
+    }
+    return -1
+  }
+  static def isNamed(e: Object): Boolean = e is AST.NamedArgument
+  static def named(e: Object): AST.NamedArgument = e as AST.NamedArgument
+  static def isClosure(e: Object): Boolean = e is AST.ClosureExpression
+  static def closure(e: Object): AST.ClosureExpression = e as AST.ClosureExpression
+  /** The components of a record; null for a class that is none. */
+  static def componentNames(d: TypedAST.ClassDefinition): String[] {
+    val components = d.recordComponents()
+    if !components.isPresent() {
+      val absent: String[]? = null
+      return absent as String[]
+    }
+    val pairs = components.get()
+    val names = new String[pairs.length]
+    for var i: Int = 0; i < pairs.length; i++ { names[i] = pairs[i].name() }
+    return names
+  }
+
+  static def parameterNames(method: TypedAST.Method): String[] {
+    val args = method.argumentsWithDefaults()
+    val names = new String[args.length]
+    for var i: Int = 0; i < args.length; i++ { names[i] = args[i].name() }
+    return names
+  }
+}

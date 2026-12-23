@@ -31,9 +31,7 @@ final class OnionUnqualifiedCalls {
   val host: UnqualifiedHost
 
   static def termSlot(x: TypedAST.Term?): TypedAST.Term = x as TypedAST.Term
-  static def typeSlot(x: TypedAST.Type?): TypedAST.Type = x as TypedAST.Type
   static def noTypes(): TypedAST.Type[] = new TypedAST.Type[0]
-  static def noTerms(): TypedAST.Term[] = new TypedAST.Term[0]
 
   /** `this` of the current class: the enclosing instance inside a closure. */
   def receiver(target: TypedAST.ClassType, context: LocalContext): TypedAST.Term =
@@ -447,7 +445,7 @@ final class OnionUnqualifiedCalls {
   def typeLocalDefCall(node: AST.UnqualifiedMethodCall, context: LocalContext, expected: TypedAST.Type): TypedAST.Term {
     if host.hasNamedArguments(node) {
       context.recordUsage(node.name())
-      return notFound(node, noTerms(), context)
+      return notFound(node, Items::noTerms(), context)
     }
     val indices: Object? = host.untypedClosureIndices(node)
     if indices != null {

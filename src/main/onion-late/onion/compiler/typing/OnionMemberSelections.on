@@ -6,6 +6,7 @@ import {
   onion.compiler.Items
   onion.compiler.SemanticError
   onion.compiler.TypedAST
+  onion.compiler.Types::*
 }
 
 /**
@@ -21,11 +22,6 @@ import {
 final class OnionMemberSelections {
   val host: MemberSelectionHost
 
-  static def asType(x: Object): TypedAST.Type = x as TypedAST.Type
-  static def asObjectType(x: Object): TypedAST.ObjectType = x as TypedAST.ObjectType
-  static def isNullable(x: Object): Boolean = x is TypedAST.NullableType
-  static def isBasic(x: Object): Boolean = x is TypedAST.BasicType
-  static def isObjectType(x: Object): Boolean = x is TypedAST.ObjectType
   static def noTarget(): ResolvedMemberSelectionTarget {
     val absent: ResolvedMemberSelectionTarget? = null
     return absent as ResolvedMemberSelectionTarget

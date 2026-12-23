@@ -11,6 +11,7 @@ import {
   java.util.TreeSet
   onion.compiler.ClassTable
   onion.compiler.TypedAST
+  onion.compiler.Types::*
   java.util.Map as Subst
   java.util.Set as Names
 }
@@ -32,47 +33,23 @@ final class OverloadCheck conforms Comparator[TypedAST.Method] {
   val params: TypedAST.Term[]
   val table: ClassTable
 
-  static def asType(x: Object): TypedAST.Type = x as TypedAST.Type
-  static def nameOf(x: Object): String = (x as TypedAST.Type).name()
-  static def isApplied(x: Object): Boolean = x is TypedAST.AppliedClassType
-  static def applied(x: Object): TypedAST.AppliedClassType = x as TypedAST.AppliedClassType
-  static def isTypeVariable(x: Object): Boolean = x is TypedAST.TypeVariableType
-  static def variable(x: Object): TypedAST.TypeVariableType = x as TypedAST.TypeVariableType
-  static def isClassType(x: Object): Boolean = x is TypedAST.ClassType
-  static def classType(x: Object): TypedAST.ClassType = x as TypedAST.ClassType
-  static def isNullable(x: Object): Boolean = x is TypedAST.NullableType
-  static def inner(x: Object): TypedAST.Type = (x as TypedAST.NullableType).innerType()
-  static def isWildcard(x: Object): Boolean = x is TypedAST.WildcardType
-  static def wildcard(x: Object): TypedAST.WildcardType = x as TypedAST.WildcardType
-  static def isArray(x: Object): Boolean = x is TypedAST.ArrayType
-  static def array(x: Object): TypedAST.ArrayType = x as TypedAST.ArrayType
-  static def isBasic(x: Object): Boolean = x is TypedAST.BasicType
-  static def basic(x: Object): TypedAST.BasicType = x as TypedAST.BasicType
-
   static def sameClass(left: TypedAST.ClassType, right: TypedAST.ClassType): Boolean =
     left === right || nameOf(left) == nameOf(right)
-
-  static def parameterNames(raw: TypedAST.ClassType): String[] {
-    val parameters = raw.typeParameters()
-    val names = new String[parameters.length]
-    for var i: Int = 0; i < names.length; i++ { names[i] = parameters[i].name() }
-    return names
-  }
 
   def typeOf(index: Int): TypedAST.Type = params[index].`type`()
 
   def assignable(target: TypedAST.Type, source: TypedAST.Type): Boolean =
     TypeRelations::isAssignableWithBoxing(target, source, table)
 
-  def boxed(primitive: TypedAST.Type): TypedAST.ClassType = onion.compiler.toolbox.OnionBoxingRules::boxedType(table, basic(primitive))
+  def boxed(primitive: TypedAST.Type): TypedAST.ClassType = onion.compiler.toolbox.OnionBoxingRules::boxedType(table, asBasic(primitive))
 
   /** The substitution the receiver gives the class that declares `method`. */
   def ownerSubst(method: TypedAST.Method): Subst[String, TypedAST.Type] {
     val owner: Object = method.affiliation()
-    val raw = if isApplied(owner) { applied(owner).raw() } else { classType(owner) }
+    val raw = if isApplied(owner) { asApplied(owner).raw() } else { asClassType(owner) }
     val view = views.get(raw)
     if view == null { return TypeSubstitution::noSubst() }
-    return TypeSubstitution::substOf(parameterNames(view.raw()), view.typeArguments())
+    return TypeSubstitution::substOf(TypeSubstitution::parameterNames(view.raw()), view.typeArguments())
   }
 
   /**
@@ -95,40 +72,40 @@ final class OverloadCheck conforms Comparator[TypedAST.Method] {
 
   /** A type mentions one of the method's own type parameters, also inside a wildcard's bound (#274). */
   def mentionsOwn(tp: TypedAST.Type, own: Names[String]): Boolean {
-    if isTypeVariable(tp) { return own.contains(variable(tp).name()) }
+    if isTypeVariable(tp) { return own.contains(asTypeVariable(tp).name()) }
     if isApplied(tp) {
-      val arguments = applied(tp).typeArguments()
+      val arguments = asApplied(tp).typeArguments()
       for var i: Int = 0; i < arguments.length; i++ {
         if mentionsOwn(arguments[i], own) { return true }
       }
       return false
     }
-    if isArray(tp) { return mentionsOwn(array(tp).base(), own) }
-    if isNullable(tp) { return mentionsOwn(inner(tp), own) }
+    if isArray(tp) { return mentionsOwn(asArray(tp).base(), own) }
+    if isNullable(tp) { return mentionsOwn(innerOf(tp), own) }
     if isWildcard(tp) {
-      if mentionsOwn(wildcard(tp).upperBound(), own) { return true }
-      val lower = wildcard(tp).lowerBoundOrNull()
+      if mentionsOwn(asWildcard(tp).upperBound(), own) { return true }
+      val lower = asWildcard(tp).lowerBoundOrNull()
       return lower != null && mentionsOwn(lower, own)
     }
     return false
   }
 
   static def mentionsBound(tp: TypedAST.Type, bound: LinkedHashMap[String, TypedAST.Type]): Boolean {
-    if isTypeVariable(tp) { return bound.containsKey(variable(tp).name()) }
+    if isTypeVariable(tp) { return bound.containsKey(asTypeVariable(tp).name()) }
     if isApplied(tp) {
-      val arguments = applied(tp).typeArguments()
+      val arguments = asApplied(tp).typeArguments()
       for var i: Int = 0; i < arguments.length; i++ {
         if mentionsBound(arguments[i], bound) { return true }
       }
       return false
     }
-    if isArray(tp) { return mentionsBound(array(tp).component(), bound) }
-    if isNullable(tp) { return mentionsBound(inner(tp), bound) }
+    if isArray(tp) { return mentionsBound(asArray(tp).component(), bound) }
+    if isNullable(tp) { return mentionsBound(innerOf(tp), bound) }
     return false
   }
 
   static def extendsUnknown(argument: TypedAST.Type): Boolean =
-    isWildcard(argument) && wildcard(argument).lowerBoundOrNull() == null && isWildcard(wildcard(argument).upperBound())
+    isWildcard(argument) && asWildcard(argument).lowerBoundOrNull() == null && isWildcard(asWildcard(argument).upperBound())
 
   /**
    * A parameter typed by a bare wildcard came from a receiver whose type argument is unknown
@@ -136,12 +113,12 @@ final class OverloadCheck conforms Comparator[TypedAST.Method] {
    */
   def writesIntoUnknown(formal: TypedAST.Type, actual: TypedAST.Type): Boolean {
     if isWildcard(formal) {
-      val lower = wildcard(formal).lowerBoundOrNull()
+      val lower = asWildcard(formal).lowerBoundOrNull()
       if lower != null { return !actual.isNullType() && !assignable(lower, actual) }
       return !actual.isNullType()
     }
     if isApplied(formal) {
-      val arguments = applied(formal).typeArguments()
+      val arguments = asApplied(formal).typeArguments()
       for var i: Int = 0; i < arguments.length; i++ {
         // `addAll(Collection[? extends E])` with E unknown (#3348).
         if extendsUnknown(arguments[i]) { return !actual.isNullType() }
@@ -152,7 +129,7 @@ final class OverloadCheck conforms Comparator[TypedAST.Method] {
 
   /** As `matches`, for a type argument: a primitive stands for its box. */
   def argumentMatches(expected: TypedAST.Type, actual: TypedAST.Type, own: Names[String]): Boolean {
-    if expected.isBasicType() && !actual.isBasicType() { return sameClass(boxed(expected), classType(actual)) }
+    if expected.isBasicType() && !actual.isBasicType() { return sameClass(boxed(expected), asClassType(actual)) }
     if !expected.isBasicType() && actual.isBasicType() { return matches(expected, asType(boxed(actual)), own, true) }
     return matches(expected, actual, own, true)
   }
@@ -170,49 +147,49 @@ final class OverloadCheck conforms Comparator[TypedAST.Method] {
    * inside a type argument, where a plain class's view of the formal is not looked for.
    */
   def matches(expected: TypedAST.Type, actual: TypedAST.Type, own: Names[String], nested: Boolean): Boolean {
-    if isTypeVariable(expected) && own.contains(variable(expected).name()) {
-      val bound: Object = variable(expected).upperBound()
+    if isTypeVariable(expected) && own.contains(asTypeVariable(expected).name()) {
+      val bound: Object = asTypeVariable(expected).upperBound()
       // `T extends B` with B another parameter of the method: the inference checks it (#2987).
-      if isTypeVariable(bound) && own.contains(variable(bound).name()) { return true }
+      if isTypeVariable(bound) && own.contains(asTypeVariable(bound).name()) { return true }
       if actual.isBasicType() { return TypedAST.TypeRules::isSuperType(asType(bound), asType(boxed(actual))) }
       return TypedAST.TypeRules::isSuperType(asType(bound), actual)
     }
     if isWildcard(expected) && mentionsOwn(expected, own) {
-      val lower = wildcard(expected).lowerBoundOrNull()
+      val lower = asWildcard(expected).lowerBoundOrNull()
       if lower != null { return matches(lower, actual, own, nested) }
-      return matches(wildcard(expected).upperBound(), actual, own, nested)
+      return matches(asWildcard(expected).upperBound(), actual, own, nested)
     }
     if isApplied(expected) && isApplied(actual) {
-      val formals = applied(expected).typeArguments()
-      val actuals = applied(actual).typeArguments()
-      if sameClass(applied(expected).raw(), applied(actual).raw()) && formals.length == actuals.length {
+      val formals = asApplied(expected).typeArguments()
+      val actuals = asApplied(actual).typeArguments()
+      if sameClass(asApplied(expected).raw(), asApplied(actual).raw()) && formals.length == actuals.length {
         return allArgumentsMatch(formals, actuals, own)
       }
       // The classes differ (`Collection[...]` against `ArrayList[...]`): read the actual
       // as the formal's class.
-      val view = AppliedTypeViews::viewByClassOrName(applied(actual), applied(expected).raw())
+      val view = AppliedTypeViews::viewByClassOrName(asApplied(actual), asApplied(expected).raw())
       if view != null {
         return formals.length == view.typeArguments().length && allArgumentsMatch(formals, view.typeArguments(), own)
       }
       return assignable(expected, actual)
     }
     if isApplied(expected) && isClassType(actual) {
-      val formals = applied(expected).typeArguments()
-      if sameClass(applied(expected).raw(), classType(actual)) {
+      val formals = asApplied(expected).typeArguments()
+      if sameClass(asApplied(expected).raw(), asClassType(actual)) {
         for var i: Int = 0; i < formals.length; i++ {
-          if !isTypeVariable(formals[i]) || !own.contains(variable(formals[i]).name()) { return false }
+          if !isTypeVariable(formals[i]) || !own.contains(asTypeVariable(formals[i]).name()) { return false }
         }
         return true
       }
       if nested { return false }
       // A plain class reaches the formal through its own view of it: `String` is a
       // `Comparable[String]`, so `[T](c: Comparable[T])` can bind T (#2845).
-      val view = AppliedTypeViews::cachedViewOf(table, classType(actual), applied(expected).raw())
+      val view = AppliedTypeViews::cachedViewOf(table, asClassType(actual), asApplied(expected).raw())
       if view == null { return false }
       val seen = view.typeArguments()
       if formals.length != seen.length { return false }
       for var i: Int = 0; i < formals.length; i++ {
-        val bare = isTypeVariable(formals[i]) && own.contains(variable(formals[i]).name())
+        val bare = isTypeVariable(formals[i]) && own.contains(asTypeVariable(formals[i]).name())
         if !bare && mentionsOwn(formals[i], own) { return false }
         if !argumentMatches(formals[i], seen[i], own) { return false }
       }
@@ -224,10 +201,10 @@ final class OverloadCheck conforms Comparator[TypedAST.Method] {
   /** A plain class fits an applied formal through its own view of it, with equal arguments. */
   def viewFits(formal: TypedAST.Type, actual: TypedAST.Type): Boolean {
     if !isApplied(formal) || !isClassType(actual) || isApplied(actual) { return false }
-    val view = AppliedTypeViews::cachedViewOf(table, classType(actual), applied(formal).raw())
+    val view = AppliedTypeViews::cachedViewOf(table, asClassType(actual), asApplied(formal).raw())
     if view == null { return false }
     val seen = view.typeArguments()
-    val wanted = applied(formal).typeArguments()
+    val wanted = asApplied(formal).typeArguments()
     if seen.length != wanted.length { return false }
     for var i: Int = 0; i < seen.length; i++ {
       if !assignable(wanted[i], seen[i]) || !assignable(seen[i], wanted[i]) { return false }
@@ -247,14 +224,14 @@ final class OverloadCheck conforms Comparator[TypedAST.Method] {
     for var k: Int = 0; k < formals.length; k++ {
       val formal = formals[k]
       val actual = actuals[k]
-      if isApplied(formal) && isClassType(actual) && !isApplied(actual) && !sameClass(applied(formal).raw(), classType(actual)) {
-        val view = AppliedTypeViews::cachedViewOf(table, classType(actual), applied(formal).raw())
+      if isApplied(formal) && isClassType(actual) && !isApplied(actual) && !sameClass(asApplied(formal).raw(), asClassType(actual)) {
+        val view = AppliedTypeViews::cachedViewOf(table, asClassType(actual), asApplied(formal).raw())
         if view != null {
-          val wanted = applied(formal).typeArguments()
+          val wanted = asApplied(formal).typeArguments()
           val seen = view.typeArguments()
           for var i: Int = 0; i < wanted.length && i < seen.length; i++ {
             if isTypeVariable(wanted[i]) && isClassType(seen[i]) {
-              val name = variable(wanted[i]).name()
+              val name = asTypeVariable(wanted[i]).name()
               if own.contains(name) && !bound.containsKey(name) { bound.put(name, seen[i]) }
             }
           }
@@ -291,7 +268,7 @@ final class OverloadCheck conforms Comparator[TypedAST.Method] {
     if !own.isEmpty() && mentionsOwn(formal, own) { return matches(formal, actual, own, false) }
     if writesIntoUnknown(formal, actual) { return false }
     if assignable(formal, actual) || TypedAST.TypeRules::emptyCollectionLiteralAccepts(formal, params[index]) { return true }
-    return narrowConstants && isBasic(formal) && OnionTypingChecks::fitsLiteral(basic(formal), params[index])
+    return narrowConstants && isBasic(formal) && OnionTypingChecks::fitsLiteral(asBasic(formal), params[index])
   }
 
   /** Each argument paired with its slot: a fixed one, or the varargs component. */
@@ -365,7 +342,7 @@ public:
       val fixed = expected.length - 1
       val varargType = expected[fixed]
       if !varargType.isArrayType() { return false }
-      val component = array(varargType).base()
+      val component = asArray(varargType).base()
       val inferred = !own.isEmpty() && mentionsOwn(component, own)
 
       for var i: Int = 0; i < fixed; i++ {
@@ -459,7 +436,6 @@ public:
  *   3. most specific: `f(String)` over `f(Object)`; two that tie are both returned
  */
 final class MethodResolution {
-  static def isApplied(x: Object): Boolean = x is TypedAST.AppliedClassType
 
   /** Something above `current` is a generic class with its arguments given. */
   static def reachesApplied(current: Object, visited: HashSet[String]): Boolean {
@@ -493,7 +469,6 @@ final class MethodResolution {
   }
 
 public:
-
   /** The receiver's supertypes fix type arguments, so its methods must be read through views. */
   static def requiresSpecializedViews(target: TypedAST.ClassType): Boolean {
     val visited = new HashSet[String]()

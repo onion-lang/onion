@@ -1,0 +1,160 @@
+module onion.tools.lsp
+
+import {
+  java.util.ArrayList
+  java.util.HashMap
+  java.util.List
+  java.util.Map
+  onion.compiler.AST
+  onion.compiler.Modifier
+  onion.compiler.TypedAST
+  org.eclipse.lsp4j.SymbolKind
+}
+
+/** Keys and symbols of what the type checker knows, for every unit of one index. */
+final class LspSharedNames(val index: LspIndex, val typed: LspTypedSources) {
+  /** `module.Alias`, by the name it is written with. */
+  val aliases: HashMap[String, LspSymbol] = new HashMap[String, LspSymbol]()
+  /** A method's or constructor's parameters by its key, for named arguments. */
+  val parameters: HashMap[String, Map[String, LspSymbol]] = new HashMap[String, Map[String, LspSymbol]]()
+
+  internal static def simple(name: String): String {
+    val nested = name.replace('$', '.')
+    return nested.substring(nested.lastIndexOf(".") + 1)
+  }
+
+  static def typesOf(arguments: TypedAST.Type[]): String {
+    val out = new ArrayList[String]()
+    foreach a in arguments { out.add(a.name()) }
+    return "(" + String::join(",", out) + ")"
+  }
+
+  internal static def raw(tp: TypedAST.ClassType): TypedAST.ClassType =
+    if tp is TypedAST.AppliedClassType { (tp as TypedAST.AppliedClassType).raw() } else { tp }
+
+  /** A record's component, when `name` is one of `owner`. */
+  static def isComponent(owner: TypedAST.ClassType, name: String): Boolean {
+    val definition = raw(owner)
+    if !(definition is TypedAST.ClassDefinition) { return false }
+    val components = (definition as TypedAST.ClassDefinition).recordComponents()
+    if !components.isPresent() { return false }
+    foreach c in components.get() { if c.name() == name { return true } }
+    return false
+  }
+
+public:
+  def names(): LspIndex = index
+  def sources(): LspTypedSources = typed
+  /** Every alternative of a syntax is one symbol. */
+  def keepSyntax(d: AST.SyntaxDefinition): void {
+    val key = "S:" + d.qualifiedName()
+    val known = index.known(key)
+    if known == null { index.symbol(key, d.name(), SymbolKind::Function, LspSyntaxes::signature(d)) }
+    else { known.alsoAs(LspSyntaxes::signature(d)) }
+  }
+  def syntax(qualified: String): LspSymbol? = index.known("S:" + qualified)
+  def aliased(name: String): LspSymbol? = aliases.get(name)
+  def alias(name: String, symbol: LspSymbol): void { aliases.put(name, symbol) }
+
+  def typeSymbol(tp: TypedAST.ClassType): LspSymbol {
+    val name = (raw(tp) as TypedAST.Type).name()
+    val definition = raw(tp)
+    val kind = if definition.isInterface() { SymbolKind::Interface }
+      else if definition is TypedAST.ClassDefinition && (definition as TypedAST.ClassDefinition).isRecord() { SymbolKind::Struct }
+      else if definition.superClass() != null && (definition.superClass() as TypedAST.Type).name() == "java.lang.Enum" { SymbolKind::Enum }
+      else { SymbolKind::Class }
+    return index.symbol("T:" + name, simple(name), kind, name.replace('$', '.'))
+  }
+
+  def fieldSymbol(field: TypedAST.FieldRef): LspSymbol {
+    val owner = field.affiliation()
+    return index.symbol("F:" + (raw(owner) as TypedAST.Type).name() + "." + field.name(), field.name(), SymbolKind::Field,
+      field.name() + ": " + LspTypeText::of(field.`type`()))
+  }
+
+  static def methodKey(method: TypedAST.Method): String {
+    val owner = method.affiliation()
+    if method.arguments().length == 0 && isComponent(owner, method.name()) {
+      return "F:" + (raw(owner) as TypedAST.Type).name() + "." + method.name()
+    }
+    var arguments = typesOf(method.arguments())
+    if method is TypedAST.ExtensionMethodDefinition {
+      // A call reaches it as a static method that takes the receiver first.
+      val receiver = (method as TypedAST.ExtensionMethodDefinition).receiverType().name()
+      arguments = "(" + receiver + (if method.arguments().length == 0 { "" } else { "," }) + arguments.substring(1)
+    }
+    return "M:" + (raw(owner) as TypedAST.Type).name() + "." + method.name() + arguments
+  }
+
+  def methodSymbol(method: TypedAST.Method): LspSymbol =
+    index.symbol(methodKey(method), method.name(), SymbolKind::Method,
+      "def " + method.name() + "(" + LspMembers::parameterText(method, method.arguments()) + "): " + LspTypeText::of(method.returnType()))
+
+  /** Whether `method` of a class can override `inherited` of one of its supertypes. */
+  static def overrides(method: TypedAST.Method, inherited: TypedAST.Method): Boolean {
+    val mine = method.arguments()
+    val theirs = inherited.arguments()
+    if mine.length != theirs.length { return false }
+    if Modifier::isStatic(method.modifier()) || Modifier::isStatic(inherited.modifier()) { return false }
+    for var i: Int = 0; i < mine.length; i++ {
+      // `T` of a generic supertype may stand for any class here.
+      val open = theirs[i] is TypedAST.TypeVariableType || theirs[i].name() == (mine[i].name() + "?") || mine[i].name() == (theirs[i].name() + "?")
+      val sameClass = mine[i] is TypedAST.AppliedClassType && theirs[i] is TypedAST.AppliedClassType &&
+        (mine[i] as TypedAST.AppliedClassType).raw() === (theirs[i] as TypedAST.AppliedClassType).raw()
+      if !open && !sameClass && mine[i].name() != theirs[i].name() { return false }
+    }
+    return true
+  }
+
+  static def ancestors(tp: TypedAST.ClassType?, out: List[TypedAST.ClassType]): void {
+    if tp == null { return }
+    val definition = raw(tp as TypedAST.ClassType)
+    foreach known in out { if known === definition { return } }
+    out.add(definition)
+    ancestors(definition.superClass(), out)
+    val interfaces: List[TypedAST.ClassType]? = definition.interfaces()
+    if interfaces != null { foreach each in interfaces as List[TypedAST.ClassType] { ancestors(each, out) } }
+  }
+
+  /** Links each method the unit declares to the ones it overrides in the sources. */
+  def linkOverrides(unit: AST.CompilationUnit): void {
+    foreach t in unit.toplevelsList() {
+      val definition = typed.classOf(unit, t)
+      if t is AST.TypeDeclaration && definition != null {
+        val above = new ArrayList[TypedAST.ClassType]()
+        ancestors(definition, above)
+        foreach method in definition!!.methods() {
+          val mine = index.known(methodKey(method))
+          if mine != null && !mine!!.root().declarations().isEmpty() {
+            foreach parent in above {
+              if parent !== definition {
+                foreach inherited in parent.methods(method.name()) {
+                  if overrides(method, inherited) {
+                    val theirs = index.known(methodKey(inherited))
+                    if theirs != null && !theirs!!.root().declarations().isEmpty() { index.link(mine!!.root(), theirs!!.root()) }
+                    else if !(parent is TypedAST.ClassDefinition) { index.bind(mine!!.root()) }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+
+  def keepParameters(key: String, all: Map[String, LspSymbol]): void { parameters.put(key, all) }
+
+  static def constructorKey(ctor: TypedAST.ConstructorRef): String =
+    "C:" + (raw(ctor.affiliation()) as TypedAST.Type).name() + typesOf(ctor.getArgs())
+
+  /** What `name = …` names in a call of a method or constructor. */
+  def parameter(key: String, owner: TypedAST.ClassType, name: String): LspSymbol? {
+    val all: Map[String, LspSymbol]? = parameters.get(key)
+    val found: LspSymbol? = if all == null { null } else { all!!.get(name) }
+    if found != null { return found }
+    // `copy(x = …)` and a record's constructor name its components.
+    if isComponent(owner, name) { return index.known("F:" + (raw(owner) as TypedAST.Type).name() + "." + name) }
+    return null
+  }
+}

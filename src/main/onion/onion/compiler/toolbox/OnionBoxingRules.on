@@ -3,6 +3,7 @@ module onion.compiler.toolbox
 import {
   java.util.WeakHashMap
   onion.compiler.TypedAST
+  onion.compiler.Types::*
 }
 
 /**
@@ -36,10 +37,6 @@ final class OnionBoxingRules {
   static def noTerms(): TypedAST.Term[] = new TypedAST.Term[0]
 
   static def isVoid(x: Object): Boolean = x === TypedAST.BasicType::VOID
-
-  static def asType(x: Object): TypedAST.Type = x as TypedAST.Type
-
-  static def nameOf(x: Object): String = (x as TypedAST.Type).name()
 
   /** The primitive's row in the box table. */
   static def indexOf(primitive: TypedAST.BasicType): Int {

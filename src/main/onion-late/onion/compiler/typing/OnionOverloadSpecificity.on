@@ -6,6 +6,7 @@ import {
   java.util.Comparator
   onion.compiler.ClassTable
   onion.compiler.TypedAST
+  onion.compiler.Types::*
 }
 
 /**
@@ -17,20 +18,11 @@ import {
  *   boxing tie-break       an `Int` argument favours `int`, an `Integer` one `Object`
  */
 final class OnionOverloadSpecificity {
-  static def asType(x: Object): TypedAST.Type = x as TypedAST.Type
-  static def isTypeVariable(x: Object): Boolean = x is TypedAST.TypeVariableType
-  static def variable(x: Object): TypedAST.TypeVariableType = x as TypedAST.TypeVariableType
-  static def isArray(x: Object): Boolean = x is TypedAST.ArrayType
-  static def array(x: Object): TypedAST.ArrayType = x as TypedAST.ArrayType
-  static def isNullable(x: Object): Boolean = x is TypedAST.NullableType
-  static def inner(x: Object): TypedAST.Type = (x as TypedAST.NullableType).innerType()
-  static def isClassType(x: Object): Boolean = x is TypedAST.ClassType
-  static def nameOf(x: Object): String = (x as TypedAST.Type).name()
 
   /** Overload specificity: two nullable primitives rank by their primitives (#2730). */
   static def superForSpecificity(left: TypedAST.Type, right: TypedAST.Type): Boolean {
-    if isNullable(left) && isNullable(right) && inner(left).isBasicType() && inner(right).isBasicType() {
-      return TypedAST.TypeRules::isSuperType(inner(left), inner(right))
+    if isNullable(left) && isNullable(right) && innerOf(left).isBasicType() && innerOf(right).isBasicType() {
+      return TypedAST.TypeRules::isSuperType(innerOf(left), innerOf(right))
     }
     return TypedAST.TypeRules::isSuperType(left, right)
   }
@@ -53,11 +45,11 @@ final class OnionOverloadSpecificity {
       val t = args[i]
       out[i] = t
       if isTypeVariable(t) {
-        out[i] = asType(variable(t).upperBound())
+        out[i] = asType(asTypeVariable(t).upperBound())
       } else if isArray(t) {
-        val at = array(t)
+        val at = asArray(t)
         if isTypeVariable(at.component()) {
-          out[i] = asType(at.table().loadArray(asType(variable(at.component()).upperBound()), at.dimension()))
+          out[i] = asType(at.table().loadArray(asType(asTypeVariable(at.component()).upperBound()), at.dimension()))
         }
       }
     }
@@ -129,7 +121,7 @@ final class OnionOverloadSpecificity {
     if index < fixedCount { return assignable(expectedArgs[index], actual, table) }
     val last = expectedArgs[expectedArgs.length - 1]
     if !last.isArrayType() { return false }
-    val component = array(last).base()
+    val component = asArray(last).base()
     if index == fixedCount {
       return (actual.isArrayType() && TypedAST.TypeRules::isSuperType(last, actual)) || assignable(component, actual, table)
     }
@@ -213,7 +205,7 @@ public:
       val fixedCount = expectedArgs.length - 1
       val last = expectedArgs[expectedArgs.length - 1]
       if !last.isArrayType() { return false }
-      val component = array(last).base()
+      val component = asArray(last).base()
       if params.length < fixedCount { return false }
       for var i: Int = 0; i < fixedCount; i++ {
         if !assignable(expectedArgs[i], params[i].`type`(), table) { return false }

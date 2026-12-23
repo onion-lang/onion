@@ -33,8 +33,6 @@ public:
   static def newReader(path: String, encoding: String): BufferedReader =
     new BufferedReader(new InputStreamReader(new FileInputStream(new File(path)), encoding))
 
-  static def newWriter(path: String): PrintWriter = new PrintWriter(new BufferedWriter(new FileWriter(path)))
-
   static def newInputStream(path: String): BufferedInputStream = new BufferedInputStream(new FileInputStream(path))
 
   static def newOutputStream(path: String): BufferedOutputStream = new BufferedOutputStream(new FileOutputStream(path))

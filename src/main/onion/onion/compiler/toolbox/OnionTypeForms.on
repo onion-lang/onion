@@ -3,6 +3,7 @@ module onion.compiler.toolbox
 import {
   onion.compiler.Modifier
   onion.compiler.TypedAST
+  onion.compiler.Types::*
 }
 
 /**
@@ -16,12 +17,6 @@ import {
  */
 final class OnionTypeForms {
   static def missing(x: Object?): Boolean = x == null
-  static def asType(x: Object): TypedAST.Type = x as TypedAST.Type
-  static def isApplied(x: Object): Boolean = x is TypedAST.AppliedClassType
-  static def applied(x: Object): TypedAST.AppliedClassType = x as TypedAST.AppliedClassType
-  static def isNullable(x: Object): Boolean = x is TypedAST.NullableType
-  static def inner(x: Object): TypedAST.Type = (x as TypedAST.NullableType).innerType()
-  static def nameOf(x: Object): String = (x as TypedAST.Type).name()
 
   /** The Onion primitive a `java.lang` box class stands for; null for any other class. */
   static def primitiveName(fqcn: String): String? {
@@ -79,7 +74,7 @@ private:
     return JInteger::parseInt(digits) == a.typeArguments().length - 1
   }
 
-  static def isFunction(x: Object): Boolean = isApplied(x) && isFunctionType(applied(x))
+  static def isFunction(x: Object): Boolean = isApplied(x) && isFunctionType(asApplied(x))
 
   static def brackets(dimension: Int): String = "[]".repeat(Math::max(1, dimension))
 
@@ -87,18 +82,18 @@ public:
   static def sourceForm(tp: TypedAST.Type): String {
     if missing(tp) { return "<unknown>" }
     if isNullable(tp) {
-      val innerType = inner(tp)
+      val innerType = innerOf(tp)
       if isFunction(innerType) { return "(" + sourceForm(innerType) + ")?" }
       return sourceForm(innerType) + "?"
     }
     // `onion.FunctionN[A.., R]` is shown as the arrow the user writes (#3319).
     if isFunction(tp) {
-      val arguments = applied(tp).typeArguments()
+      val arguments = asApplied(tp).typeArguments()
       val result = sourceForm(arguments[arguments.length - 1])
       val count = arguments.length - 1
       if count == 1 {
         val one: Object = arguments[0]
-        if (!isFunction(one) && !isNullable(one)) || (isNullable(one) && !isApplied(inner(one))) {
+        if (!isFunction(one) && !isNullable(one)) || (isNullable(one) && !isApplied(innerOf(one))) {
           return sourceForm(arguments[0]) + " -> " + result
         }
       }
@@ -110,8 +105,8 @@ public:
       return written.append(") -> ").append(result).toString()
     }
     if isApplied(tp) {
-      val base = sourceClassName(nameOf(applied(tp).raw()))
-      val arguments = applied(tp).typeArguments()
+      val base = sourceClassName(nameOf(asApplied(tp).raw()))
+      val arguments = asApplied(tp).typeArguments()
       if arguments.length == 0 { return base }
       val written = new StringBuilder(base).append("[")
       for var i: Int = 0; i < arguments.length; i++ {

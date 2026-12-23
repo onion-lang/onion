@@ -9,6 +9,7 @@ import {
   onion.compiler.LocalContext
   onion.compiler.SemanticError
   onion.compiler.TypedAST
+  onion.compiler.Types::*
 }
 
 /**
@@ -23,11 +24,6 @@ import {
 final class OnionTryExpressions {
   val host: BodyHost
 
-  static def asType(x: Object): TypedAST.Type = x as TypedAST.Type
-  static def isNullable(x: Object): Boolean = x is TypedAST.NullableType
-  static def nullable(x: Object): TypedAST.NullableType = x as TypedAST.NullableType
-  /** Pass a missing value through the JVM boundary. */
-  static def typeSlot(x: TypedAST.Type?): TypedAST.Type = x as TypedAST.Type
   static def statementSlot(x: TypedAST.ActionStatement?): TypedAST.ActionStatement = x as TypedAST.ActionStatement
 
   def tryInScope(node: AST.TryExpression, context: LocalContext, expected: TypedAST.Type?): TypedAST.Term {
@@ -62,7 +58,7 @@ final class OnionTryExpressions {
           val index = context.add(resource.name(), rt, false)
           val binding = new onion.compiler.ClosureLocalBinding(0, index, rt, false, false)
           if isNullable(rt) {
-            host.report(SemanticError::NULLABLE_MEMBER_ACCESS, resource, Items::of(nullable(rt).displayName(), "resource"))
+            host.report(SemanticError::NULLABLE_MEMBER_ACCESS, resource, Items::of(asNullable(rt).displayName(), "resource"))
             resourceFailed = true
           } else if !TypedAST.TypeRules::isSuperType(asType(autoCloseable), rt) {
             host.report(SemanticError::INCOMPATIBLE_TYPE, resource, Items::of(autoCloseable, rt))
@@ -76,7 +72,7 @@ final class OnionTryExpressions {
     }
     if resourceFailed { return Absent::noTerm() }
 
-    val tryTerm0: TypedAST.Term? = host.typeBlockExpression(node.tryBlock(), context, typeSlot(branchExpected))
+    val tryTerm0: TypedAST.Term? = host.typeBlockExpression(node.tryBlock(), context, asType(branchExpected))
     if tryTerm0 == null { return Absent::noTerm() }
     val tryTerm = tryTerm0 as TypedAST.Term
 
@@ -104,7 +100,7 @@ final class OnionTryExpressions {
       val types = new TypedAST.Type[count + 1]
       types[0] = tryTerm.`type`()
       for var i: Int = 0; i < count; i++ { types[i + 1] = catchTerms[i].`type`() }
-      resultType = host.foldLubAgainst(node, typeSlot(branchExpected), types)
+      resultType = host.foldLubAgainst(node, asType(branchExpected), types)
     }
     if resultType == null { return Absent::noTerm() }
     if discarded && !(resultType as TypedAST.Type).isBottomType() { resultType = TypedAST.BasicType::VOID }
@@ -155,7 +151,7 @@ final class OnionTryExpressions {
     catchTypes[i] = argType
     val throwable = host.load("java.lang.Throwable")
     if isNullable(argType) {
-      host.report(SemanticError::NULLABLE_MEMBER_ACCESS, argument, Items::of(nullable(argType).displayName(), "catchType"))
+      host.report(SemanticError::NULLABLE_MEMBER_ACCESS, argument, Items::of(asNullable(argType).displayName(), "catchType"))
       catchTypesValid[i] = false
     } else if !TypedAST.TypeRules::isSuperType(asType(throwable), argType) {
       host.report(SemanticError::INCOMPATIBLE_TYPE, argument, Items::of(throwable, argType))
@@ -165,7 +161,7 @@ final class OnionTryExpressions {
     }
     host.checkUnreachableCatchClause(node, catchTypes, catchTypesValid, i, argument, argType, catchBody)
     binds[i] = context.lookupOnlyCurrentScope(argument.name())
-    val term: TypedAST.Term? = host.typeBlockExpression(catchBody, context, typeSlot(branchExpected))
+    val term: TypedAST.Term? = host.typeBlockExpression(catchBody, context, asType(branchExpected))
     if term == null { return Absent::noTerm() }
     return term as TypedAST.Term
   }
@@ -176,14 +172,14 @@ final class OnionTryExpressions {
     val lock = lock0 as TypedAST.Term
     // A nullable lock gets the null-safety error, not a `synchronized(null)` that fails at run time.
     if isNullable(lock.`type`()) {
-      host.report(SemanticError::NULLABLE_MEMBER_ACCESS, node.condition(), Items::of(nullable(lock.`type`()).displayName(), "synchronized"))
+      host.report(SemanticError::NULLABLE_MEMBER_ACCESS, node.condition(), Items::of(asNullable(lock.`type`()).displayName(), "synchronized"))
       return Absent::noTerm()
     }
     if lock.isBasicType() {
       host.report(SemanticError::INCOMPATIBLE_TYPE, node.condition(), Items::of(host.load("java.lang.Object"), lock.`type`()))
       return Absent::noTerm()
     }
-    val body: TypedAST.Term? = host.typeBlockExpression(node.block(), context, typeSlot(expected))
+    val body: TypedAST.Term? = host.typeBlockExpression(node.block(), context, asType(expected))
     if body == null { return Absent::noTerm() }
     return new TypedAST.SynchronizedTerm(node.location(), lock, body as TypedAST.Term)
   }

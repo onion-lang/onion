@@ -5,6 +5,7 @@ import {
   java.util.IdentityHashMap
   onion.compiler.Modifier
   onion.compiler.TypedAST
+  onion.compiler.Types::*
   org.objectweb.asm.Opcodes
   org.objectweb.asm.Type as AsmType
   org.objectweb.asm.commons.GeneratorAdapter
@@ -38,18 +39,6 @@ final class OnionCalls {
 
   static val NONE: AsmType[] = new AsmType[0]
 
-  static def asType(x: Object): TypedAST.Type = x as TypedAST.Type
-  /** A class's name: `ClassType` does not show Onion the members it has from `Type`. */
-  static def nameOf(x: Object): String = (x as TypedAST.Type).name()
-  static def isClassType(x: Object): Boolean = x is TypedAST.ClassType
-  static def asClassType(x: Object): TypedAST.ClassType = x as TypedAST.ClassType
-
-  static def asmTypes(types: TypedAST.Type[]): AsmType[] {
-    val result = new AsmType[types.length]
-    for var i: Int = 0; i < types.length; i++ { result[i] = AsmUtil::asmType(types[i]) }
-    return result
-  }
-
   static def one(tp: AsmType): AsmType[] {
     val result = new AsmType[1]
     result[0] = tp
@@ -73,7 +62,7 @@ final class OnionCalls {
   def shape(method: TypedAST.Method, ownerName: String): Shape {
     val cached = shapes.get(method)
     if cached != null && (cached.ownerName() === ownerName || cached.ownerName() == ownerName) { return cached }
-    val argTypes = asmTypes(method.arguments())
+    val argTypes = AsmUtil::asmTypes(method.arguments())
     val descriptor = CodegenGlue::methodDescriptor(AsmUtil::asmType(method.returnType()), argTypes)
     val made = new Shape(argTypes, descriptor, AsmUtil::objectType(ownerName), ownerName, new AsmMethod(method.name(), descriptor))
     shapes.put(method, made)
@@ -196,13 +185,13 @@ final class OnionCalls {
 
   def redirectedSuperCall(node: TypedAST.CallSuper, superClass: TypedAST.ClassType, target: TypedAST.Method): void {
     sink.visit(node.target())
-    val argTypes = asmTypes(target.arguments())
+    val argTypes = AsmUtil::asmTypes(target.arguments())
     val receiver = one(AsmUtil::asmType(node.target().`type`()))
     if hasDefaults(node.params()) {
       // A default is the one of the method the call resolved to (#2548), which takes the
       // earlier arguments at that method's types: compute them so, then convert each.
       val resolved = node.method().arguments()
-      val resolvedTypes = asmTypes(resolved)
+      val resolvedTypes = AsmUtil::asmTypes(resolved)
       argumentsWithDefaults(node.params(), resolvedTypes, receiver, 0, true, false)
       val slots = keepAll(resolvedTypes)
       for var i: Int = 0; i < slots.length; i++ {
@@ -222,7 +211,7 @@ final class OnionCalls {
   def plainSuperCall(node: TypedAST.CallSuper): void {
     sink.visit(node.target())
     val method = node.method()
-    val argTypes = asmTypes(method.arguments())
+    val argTypes = AsmUtil::asmTypes(method.arguments())
     val receiver = one(AsmUtil::asmType(node.target().`type`()))
     if hasDefaults(node.params()) {
       argumentsWithDefaults(node.params(), argTypes, receiver, 0, true, false)
@@ -400,7 +389,7 @@ public:
 
   def emitNewObject(node: TypedAST.NewObject): void {
     val classType = AsmUtil::objectType(nameOf(node.constructor().affiliation()))
-    val argTypes = asmTypes(node.constructor().getArgs())
+    val argTypes = AsmUtil::asmTypes(node.constructor().getArgs())
     val params = node.parameters()
     if hasDefaults(params) {
       // Defaults are computed before `new`, for the reason given below.

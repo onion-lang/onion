@@ -1,11 +1,13 @@
 module onion.compiler.typing
 
 import {
+  onion.compiler.Items
   onion.compiler.AST
   onion.compiler.Absent
   onion.compiler.LocalContext
   onion.compiler.SemanticError
   onion.compiler.TypedAST
+  onion.compiler.Types::*
 }
 
 /**
@@ -22,18 +24,6 @@ final class OnionAdditions {
   var cachedConcat: TypedAST.Method?
   var cachedValueOf: TypedAST.Method?
 
-  static def asType(x: Object): TypedAST.Type = x as TypedAST.Type
-  static def isObjectType(x: Object): Boolean = x is TypedAST.ObjectType
-  static def objectType(x: Object): TypedAST.ObjectType = x as TypedAST.ObjectType
-  static def isNullable(x: Object): Boolean = x is TypedAST.NullableType
-  static def inner(x: Object): TypedAST.Type = (x as TypedAST.NullableType).innerType()
-  static def basic(x: Object): TypedAST.BasicType = x as TypedAST.BasicType
-  static def one(t: TypedAST.Term): TypedAST.Term[] {
-    val a = new TypedAST.Term[1]
-    a[0] = t
-    return a
-  }
-
   def strings(): TypedAST.ClassType {
     if stringType == null { stringType = host.load("java.lang.String") }
     return stringType as TypedAST.ClassType
@@ -42,14 +32,14 @@ final class OnionAdditions {
   static def isString(t: TypedAST.Term): Boolean {
     val tp = t.`type`()
     if isObjectType(tp) { return tp.name() == "java.lang.String" }
-    if isNullable(tp) { return inner(tp).name() == "java.lang.String" }
+    if isNullable(tp) { return innerOf(tp).name() == "java.lang.String" }
     return false
   }
 
   /** The numeric primitive of a term, boxed or not; null when it is not numeric. */
   def numericBasicType(term: TypedAST.Term): TypedAST.BasicType? {
     if term.isBasicType() {
-      val bt = basic(term.`type`())
+      val bt = asBasic(term.`type`())
       return if host.isNumeric(bt) { bt } else { null }
     }
     val unboxed: TypedAST.BasicType? = host.unboxedType(term.`type`())
@@ -88,8 +78,8 @@ final class OnionAdditions {
   /** `String.valueOf(Object)`: Java's concatenation reads null as "null" and never throws. */
   def toStringCall(term: TypedAST.Term): TypedAST.Term {
     val arg: TypedAST.Term = new TypedAST.AsInstanceOf(term, asType(host.rootClass()))
-    if cachedValueOf == null { cachedValueOf = strings().findMethod("valueOf", one(arg))[0] }
-    return new TypedAST.CallStatic(strings() as TypedAST.ObjectType, cachedValueOf as TypedAST.Method, one(arg))
+    if cachedValueOf == null { cachedValueOf = strings().findMethod("valueOf", Items::term(arg))[0] }
+    return new TypedAST.CallStatic(strings() as TypedAST.ObjectType, cachedValueOf as TypedAST.Method, Items::term(arg))
   }
 
   def concatenation(node: AST.Addition, left: TypedAST.Term, right: TypedAST.Term): TypedAST.Term? {
@@ -99,16 +89,16 @@ final class OnionAdditions {
     val leftString = toStringCall(lb as TypedAST.Term)
     val rightString = toStringCall(rb as TypedAST.Term)
     val lt = leftString.`type`()
-    val leftStringType = if isNullable(lt) { objectType(inner(lt)) } else { objectType(lt) }
+    val leftStringType = if isNullable(lt) { asObjectType(innerOf(lt)) } else { asObjectType(lt) }
     // `"a" + b + c` is the most common expression in a script: `concat` is fixed for a pass.
     var concat: TypedAST.Method? = null
     if asType(leftStringType) === asType(strings()) {
-      if cachedConcat == null { cachedConcat = host.findMethod(node, leftStringType, "concat", one(rightString)) }
+      if cachedConcat == null { cachedConcat = host.findMethod(node, leftStringType, "concat", Items::term(rightString)) }
       concat = cachedConcat
     } else {
-      concat = host.findMethod(node, leftStringType, "concat", one(rightString))
+      concat = host.findMethod(node, leftStringType, "concat", Items::term(rightString))
     }
-    return new TypedAST.Call(leftString, concat as TypedAST.Method, one(rightString))
+    return new TypedAST.Call(leftString, concat as TypedAST.Method, Items::term(rightString))
   }
 
   /** Concatenation only when one side is a String; otherwise E0001 rather than a surprising String. */

@@ -6,7 +6,6 @@ import {
   onion.compiler.Items
   onion.compiler.LocalContext
   onion.compiler.Modifier
-  onion.compiler.SemanticError
   onion.compiler.TypedAST
   onion.compiler.typing.session.BodyTypingContext
   java.util.ArrayList
@@ -15,16 +14,14 @@ import {
 // A null lookup means no match. A one-element array holds either the resolved
 // term or null when the lookup reported an error.
 final class UnqualifiedHost(
-  val bodyContext: BodyTypingContext,
+  bodyContext: BodyTypingContext,
   val calls: CallTyping,
   val fallback: OnionCallFallback,
   val staticCalls: OnionStaticCalls,
   val staticImports: OnionStaticImportCalls,
   val callableValues: OnionCallableValues
-) {
+) extends UnitHost(bodyContext) {
 public:
-  def definition(): TypedAST.ClassType =
-    bodyContext.definition()
   def otherTopLevel(): TypedAST.ClassType? {
     val top = bodyContext.topLevelClass()
     if top === bodyContext.definition() { return null }
@@ -34,8 +31,6 @@ public:
     bodyContext.otherTopLevelClasses().toArray(new TypedAST.ClassType[0])
   def isStaticMember(method: TypedAST.Method): Boolean =
     Modifier::isStatic(method.modifier())
-  def report(error: SemanticError, node: AST.Node, items: Object[]): void =
-    bodyContext.report(error, node, items)
   def reportMethodNotFound(node: AST.Node, target: TypedAST.ClassType, name: String, params: TypedAST.Term[], hint: TypedAST.ObjectType): void =
     calls.reportMethodNotFound(node, target, name, calls.types(params), true, hint, false, null)
   def reportNoMethod(node: AST.Node, target: TypedAST.ClassType, name: String): void =
@@ -109,8 +104,6 @@ public:
       (m: TypedAST.Method) -> true, null, (ps: TypedAST.Term[], c: TypedAST.Method) -> resolves.test(ps, c))
   def selfClassSubstitution(method: TypedAST.Method): Object =
     TypeSubstitution::hierarchySubstitution(bodyContext.definition(), method.affiliation(), true)
-  def noSubstitution(): Object =
-    TypeSubstitution::noSubst()
   def buildCall(node: AST.UnqualifiedMethodCall, method: TypedAST.Method, params: TypedAST.Term[], classSubst: Object, expected: TypedAST.Type,
                 context: LocalContext, reportMuted: Boolean, make: java.util.function.Function[TypedAST.Term[], TypedAST.Term]): TypedAST.Term {
     val prepare: java.util.function.Function[TypedAST.Type[], TypedAST.Term[]] = (slots: TypedAST.Type[]) -> {
@@ -159,8 +152,6 @@ public:
     tp is TypedAST.ObjectType && (tp as TypedAST.ObjectType).methods("call").length > 0
   def nullableInner(tp: TypedAST.Type): TypedAST.Type =
     if tp is TypedAST.NullableType { (tp as TypedAST.NullableType).innerType() } else { null }
-  def displayName(tp: TypedAST.Type): String =
-    tp.displayName()
   def localRef(local: ClosureLocalBinding, target: TypedAST.Type): TypedAST.Term =
     if target != local.tp() { new TypedAST.AsInstanceOf(new TypedAST.RefLocal(local), target) } else { new TypedAST.RefLocal(local) }
   def asObjectType(tp: TypedAST.Type): TypedAST.ObjectType =

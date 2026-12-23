@@ -1,0 +1,75 @@
+module onion.compiler.contracts
+
+import {
+  onion.compiler.AST
+  onion.compiler.parser.OnionParser
+}
+
+/**
+ * A contract clause as the short source text a reader recognises, for the message of a
+ * run-time guard and for the `@onion.Contract` a compiled method carries. Only the forms
+ * contracts are written in are covered; any other form is shown as `...`.
+ */
+final class ExpressionText {
+public:
+  static def of(e: AST.Expression): String {
+    e match {
+      case n: AST.Id => return n.name()
+      case n: AST.UnqualifiedFieldReference => return n.name()
+      case n: AST.IntegerLiteral => return "" + n.value()
+      case n: AST.CurrentInstance => return "this"
+      case n: AST.BooleanLiteral => return if n.value() { "true" } else { "false" }
+      case n: AST.StringLiteral => return "\"" + n.value() + "\""
+      case n: AST.Not => return "!" + wrap(n.term())
+      case n: AST.Negate => return "-" + wrap(n.term())
+      case n: AST.Indexing => return wrap(n.lhs()) + "[" + of(n.rhs()) + "]"
+      case n: AST.BinaryExpression => return wrap(n.lhs()) + " " + n.symbol() + " " + wrap(n.rhs())
+      case n: AST.UnqualifiedMethodCall => return n.name() + arguments(n.argsList())
+      case n: AST.NullLiteral => return "null"
+      case n: AST.MethodCall =>
+        if !n.typeArgsList().isEmpty() { return "..." }
+        return (if n.target() == null { "" } else { wrap(n.target()) + "." }) + n.name() + arguments(n.argsList())
+      case n: AST.StaticMethodCall =>
+        if !n.typeArgsList().isEmpty() || n.typeRef() == null { return "..." }
+        val desc: Object = n.typeRef().desc()
+        if !(desc is AST.ReferenceType) { return "..." }
+        return (desc as AST.ReferenceType).name() + "::" + n.name() + arguments(n.argsList())
+      case n: AST.MemberSelection =>
+        return (if n.target() == null { "" } else { of(n.target()) + "." }) + n.name()
+      case _ =>
+        return "..."
+    }
+  }
+
+  /** The expression a stored clause reads back as, or null when it does not parse as one. */
+  static def read(text: String): AST.Expression? {
+    try {
+      val unit = OnionParser::parse("val __contract = " + text + "\n")
+      foreach top in unit.toplevelsList() {
+        if top is AST.LocalVariableDeclaration {
+          val local = top as AST.LocalVariableDeclaration
+          if local.name() == "__contract" && local.init() != null { return local.init() }
+        }
+      }
+      return null
+    } catch e: Throwable {
+      return null
+    }
+  }
+
+private:
+  /** Parenthesise an operand that is itself an operation, so the text keeps its meaning. */
+  static def wrap(e: AST.Expression): String =
+    if e is AST.BinaryExpression { "(" + of(e) + ")" } else { of(e) }
+
+  static def arguments(args: java.util.List[AST.Expression]): String {
+    val out = new StringBuilder("(")
+    var first = true
+    foreach arg in args {
+      if !first { out.append(", ") }
+      out.append(of(arg))
+      first = false
+    }
+    return out.append(")").toString()
+  }
+}

@@ -10,6 +10,7 @@ import {
   onion.compiler.StaticImportItem
   onion.compiler.StaticImportList
   onion.compiler.TypedAST
+  onion.compiler.Types::*
   onion.compiler.toolbox.Paths
 }
 
@@ -26,7 +27,6 @@ import {
  * that names no class.
  */
 final class OnionHeaderPass {
-  static def nameOf(x: Object): String = (x as TypedAST.Type).name()
 
   /** A nested type's name as the source writes it (`Dup.X`), not the JVM's `Dup$X` (#3635). */
   static def shownName(modifiers: Int, name: String): String =
@@ -326,11 +326,6 @@ public:
 final class HeaderPassAccess {
   val typing: onion.compiler.Typing
   val unitContext: onion.compiler.typing.session.TypingUnitContext
-  static def strings(xs: java.util.List[String]): String[] {
-    val out = new String[xs.size()]
-    for var i: Int = 0; i < xs.size(); i++ { out[i] = xs.get(i) }
-    return out
-  }
   static def pairs(xs: java.util.List[AST.Pair[String, String]]): String[] {
     val out = new ArrayList[String]()
     val it = xs.iterator()
@@ -339,7 +334,7 @@ final class HeaderPassAccess {
       out.add(pair.first())
       out.add(pair.second())
     }
-    return strings(out)
+    return Items::strings(out)
   }
   def moduleName(): String? {
     val declared: AST.ModuleDeclaration? = unit().`module`()
@@ -394,7 +389,7 @@ public:
   def memberClassCandidates(outer: TypedAST.ClassType, prefix: String): String[] {
     val out = new ArrayList[String]()
     foreach n in typing.table_().memberClassCandidates(outer, prefix) { out.add(n as String) }
-    return strings(out)
+    return Items::strings(out)
   }
   /** Some class registered so far is declared in package `pkg`. */
   def declaresPackage(pkg: String): Boolean {

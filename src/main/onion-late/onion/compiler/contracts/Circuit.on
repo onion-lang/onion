@@ -1,0 +1,230 @@
+module onion.compiler.contracts
+
+import {
+  java.util.ArrayList
+  java.util.HashMap
+  onion.compiler.contracts.smt.SatSolver
+}
+
+/**
+ * Bit-vector arithmetic as a circuit of gates, turned into clauses by the Tseitin encoding.
+ * A word is `width` literals, least significant bit first; every operation wraps modulo
+ * 2^width as a JVM `int` does. One output per distinct gate: building `a AND b` twice
+ * returns the first output, so a comparison and a subtraction over the same words share
+ * their carry chain (#2748).
+ */
+final class Circuit {
+  var nextVar: Int = 1
+  val clauses: ArrayList[Int[]] = new ArrayList[Int[]]()
+  val andGates: HashMap[String, Int] = new HashMap[String, Int]()
+  val xorGates: HashMap[String, Int] = new HashMap[String, Int]()
+  var carryOut: Int = 0
+
+public:
+  val tru: Int
+  val fls: Int
+
+  def this {
+    val v = newVar()
+    clause1(v)
+    this.tru = v
+    this.fls = -v
+  }
+
+  def numVars(): Int = nextVar - 1
+  def allClauses(): ArrayList[Int[]] = clauses
+
+  def conj(a: Int, b: Int): Int {
+    if a == fls || b == fls { return fls }
+    if a == tru { return b }
+    if b == tru { return a }
+    if a == b { return a }
+    if a == -b { return fls }
+    val k = key(a, b)
+    val known = andGates.get(k)
+    if known != null { return known as Int }
+    val o = newVar()
+    clause2(-o, a)
+    clause2(-o, b)
+    clause3(o, -a, -b)
+    andGates.put(k, o)
+    return o
+  }
+
+  def disj(a: Int, b: Int): Int = -conj(-a, -b)
+
+  def xor(a: Int, b: Int): Int {
+    if a == fls { return b }
+    if b == fls { return a }
+    if a == tru { return -b }
+    if b == tru { return -a }
+    if a == b { return fls }
+    if a == -b { return tru }
+    // a XOR b = (-a) XOR (-b) = -((-a) XOR b): one gate for each pair of variables.
+    val flip = (a < 0) != (b < 0)
+    val x = Math::abs(a)
+    val y = Math::abs(b)
+    val k = key(x, y)
+    val known = xorGates.get(k)
+    var o = 0
+    if known != null {
+      o = known as Int
+    } else {
+      o = newVar()
+      clause3(-o, x, y)
+      clause3(-o, -x, -y)
+      clause3(o, -x, y)
+      clause3(o, x, -y)
+      xorGates.put(k, o)
+    }
+    return if flip { -o } else { o }
+  }
+
+  def ite(c: Int, t: Int, e: Int): Int {
+    val left = conj(c, t)
+    val right = conj(-c, e)
+    return disj(left, right)
+  }
+
+  def fresh(width: Int): Int[] {
+    val w = new Int[width]
+    for var i: Int = 0; i < width; i++ { w[i] = newVar() }
+    return w
+  }
+
+  def constant(width: Int, value: Long): Int[] {
+    val w = new Int[width]
+    for var i: Int = 0; i < width; i++ { w[i] = if ((value >>> i) & 1L) == 1L { tru } else { fls } }
+    return w
+  }
+
+  def bitAnd(a: Int[], b: Int[]): Int[] {
+    val out = new Int[a.length]
+    for var i: Int = 0; i < out.length; i++ { out[i] = conj(a[i], b[i]) }
+    return out
+  }
+
+  def bitOr(a: Int[], b: Int[]): Int[] {
+    val out = new Int[a.length]
+    for var i: Int = 0; i < out.length; i++ { out[i] = disj(a[i], b[i]) }
+    return out
+  }
+
+  def bitXor(a: Int[], b: Int[]): Int[] {
+    val out = new Int[a.length]
+    for var i: Int = 0; i < out.length; i++ { out[i] = xor(a[i], b[i]) }
+    return out
+  }
+
+  def bitNot(a: Int[]): Int[] {
+    val w = new Int[a.length]
+    for var i: Int = 0; i < a.length; i++ { w[i] = -a[i] }
+    return w
+  }
+
+  def add(a: Int[], b: Int[]): Int[] = addCarry(a, b, fls)
+  def sub(a: Int[], b: Int[]): Int[] = addCarry(a, bitNot(b), tru)
+  def neg(a: Int[]): Int[] = sub(constant(a.length, 0L), a)
+
+  def mul(a: Int[], b: Int[]): Int[] {
+    val w = a.length
+    var acc = constant(w, 0L)
+    for var i: Int = 0; i < w; i++ {
+      val shifted = new Int[w]
+      for var j: Int = 0; j < w; j++ { shifted[j] = if j < i { fls } else { a[j - i] } }
+      val masked = new Int[w]
+      for var j: Int = 0; j < w; j++ { masked[j] = conj(shifted[j], b[i]) }
+      acc = add(acc, masked)
+    }
+    return acc
+  }
+
+  def eq(a: Int[], b: Int[]): Int {
+    var acc = tru
+    for var i: Int = 0; i < a.length; i++ {
+      val differ = xor(a[i], b[i])
+      acc = conj(acc, -differ)
+    }
+    return acc
+  }
+
+  /** Unsigned `a < b`: the borrow out of `a - b`. */
+  def ult(a: Int[], b: Int[]): Int {
+    addCarry(a, bitNot(b), tru)
+    return -carryOut
+  }
+
+  /** Signed `a < b`: flip the sign bits and compare unsigned. */
+  def slt(a: Int[], b: Int[]): Int {
+    val w = a.length
+    val a2 = java.util.Arrays::copyOf(a, w)
+    a2[w - 1] = -a[w - 1]
+    val b2 = java.util.Arrays::copyOf(b, w)
+    b2[w - 1] = -b[w - 1]
+    return ult(a2, b2)
+  }
+
+  def mux(c: Int, t: Int[], e: Int[]): Int[] {
+    val w = new Int[t.length]
+    for var i: Int = 0; i < t.length; i++ { w[i] = ite(c, t[i], e[i]) }
+    return w
+  }
+
+  def assertTrue(lit: Int): void { clause1(lit) }
+
+  def solve(): SatSolver = new SatSolver(numVars(), allClauses(), SatSolver::DefaultMaxConflicts)
+
+  /** The unsigned value of `w` in `model`. */
+  def valueOf(model: Boolean[], w: Int[]): Long {
+    var acc = 0L
+    for var i: Int = 0; i < w.length; i++ {
+      val l = w[i]
+      val bit = if l > 0 { model[l] } else { !model[-l] }
+      if bit { acc = acc | (1L << i) }
+    }
+    return acc
+  }
+
+private:
+  def newVar(): Int {
+    val v = nextVar
+    nextVar = nextVar + 1
+    return v
+  }
+
+  def key(a: Int, b: Int): String = if a < b { a + "," + b } else { b + "," + a }
+
+  def clause1(a: Int): void {
+    val c = new Int[1]
+    c[0] = a
+    clauses.add(c)
+  }
+  def clause2(a: Int, b: Int): void {
+    val c = new Int[2]
+    c[0] = a
+    c[1] = b
+    clauses.add(c)
+  }
+  def clause3(a: Int, b: Int, c: Int): void {
+    val cl = new Int[3]
+    cl[0] = a
+    cl[1] = b
+    cl[2] = c
+    clauses.add(cl)
+  }
+
+  /** Sum of `a + b + carryIn`; the carry out is left in `carryOut`. */
+  def addCarry(a: Int[], b: Int[], carryIn: Int): Int[] {
+    var carry = carryIn
+    val out = new Int[a.length]
+    for var i: Int = 0; i < a.length; i++ {
+      val s = xor(xor(a[i], b[i]), carry)
+      val both = conj(a[i], b[i])
+      val through = conj(carry, xor(a[i], b[i]))
+      carry = disj(both, through)
+      out[i] = s
+    }
+    carryOut = carry
+    return out
+  }
+}

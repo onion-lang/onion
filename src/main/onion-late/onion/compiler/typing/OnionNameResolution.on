@@ -7,6 +7,7 @@ import {
   onion.compiler.Items
   onion.compiler.SemanticError
   onion.compiler.TypedAST
+  onion.compiler.Types::*
 }
 
 /**
@@ -23,8 +24,6 @@ import {
 final class OnionNameResolution conforms TypeNameResolver {
   val host: NameResolutionAccess
 
-  static def asType(x: Object): TypedAST.Type = x as TypedAST.Type
-  static def asClass(x: Object): TypedAST.ClassType = x as TypedAST.ClassType
   static def packageOf(name: String): String {
     val end = name.lastIndexOf(".")
     if end < 0 { return "" }
@@ -136,7 +135,7 @@ final class OnionNameResolution conforms TypeNameResolver {
       return forNestedName(name)
     }
     val parameter: TypedAST.TypeVariableType? = host.typeParameter(name)
-    if parameter != null { return asClass(parameter) }
+    if parameter != null { return asClassType(parameter) }
     val aliasFqcn = host.createFQCN(host.moduleName(), name)
     var local: TypedAST.ClassType? = nestedInOwner(name)
     if local == null { local = host.lookup(aliasFqcn) }
@@ -237,7 +236,7 @@ public:
       }
       val raw: TypedAST.Type? = map(base)
       if raw == null { return Absent::noType() }
-      if raw is TypedAST.ClassType { return host.applied(asClass(raw), args) }
+      if raw is TypedAST.ClassType { return host.applied(asClassType(raw), args) }
       return raw as TypedAST.Type
     }
     if descriptor is AST.FunctionType {
@@ -306,11 +305,11 @@ public:
       return Absent::noClassType()
     }
     if host.isNestedPrivate(tp) {
-      val d = asClass(tp)
+      val d = asClassType(tp)
       if !java.util.Objects::equals(outermost(asType(d).name()), outermost(host.owner())) { return d }
     }
     if tp is TypedAST.ClassType {
-      val c = asClass(tp)
+      val c = asClassType(tp)
       // An `internal` type is named in its own module only.
       if host.isInternal(c) && packageOf(asType(c).name()) != ownerPackage() { return c }
     }
@@ -385,11 +384,6 @@ final class NameResolutionAccess {
   val ownerName: String?
   var scanMemo: java.util.HashMap[String, onion.compiler.ClassTable.ImportResolution]? = null
 
-  static def strings(xs: java.util.List[String]): String[] {
-    val out = new String[xs.size()]
-    for var i: Int = 0; i < xs.size(); i++ { out[i] = xs.get(i) }
-    return out
-  }
   def imports(): java.util.List[onion.compiler.ImportItem] = imported
   def memo(): java.util.HashMap[String, onion.compiler.ClassTable.ImportResolution] {
     if scanMemo == null {
@@ -474,13 +468,13 @@ public:
   def compiledClassNames(): String[] {
     val names = new java.util.ArrayList[String]()
     foreach c in typing.table_().classes().values() { names.add((c as TypedAST.ClassDefinition).name()) }
-    return strings(names)
+    return Items::strings(names)
   }
   def loadArray(component: TypedAST.Type, dimension: Int): TypedAST.Type = typing.table_().loadArray(component, dimension)
   def memberClassCandidates(outer: TypedAST.ClassType, prefix: String): String[] {
     val names = new java.util.ArrayList[String]()
     foreach n in typing.table_().memberClassCandidates(outer, prefix) { names.add(n as String) }
-    return strings(names)
+    return Items::strings(names)
   }
 
   // Names in scope.
@@ -502,7 +496,7 @@ public:
       val m = item.resolve(name)
       if m != null { names.add(m) }
     }
-    return strings(names)
+    return Items::strings(names)
   }
   /** Likewise, explicit imports first: a single-type import shadows an on-demand one (#2025). */
   def importMatchesExplicitFirst(name: String): String[] {
@@ -521,7 +515,7 @@ public:
         if m != null { names.add(m) }
       }
     }
-    return strings(names)
+    return Items::strings(names)
   }
   def explicitImportNames(): String[] {
     val names = new java.util.ArrayList[String]()
@@ -529,10 +523,10 @@ public:
       val it = item
       if !it.isOnDemand() { names.add(it.simpleName()) }
     }
-    return strings(names)
+    return Items::strings(names)
   }
   def primitiveTypeNames(): String[] = TypeNameSuggestions::primitiveTypeNames()
-  def commonDefaultImportNames(): String[] = strings(["String"])
+  def commonDefaultImportNames(): String[] = Items::strings(["String"])
 
   /** The import scan's outcome per simple name, kept while no class is added (see the Onion code). */
   def isScanMemoized(name: String): Boolean = memo().containsKey(name)

@@ -6,6 +6,7 @@ import {
   onion.compiler.Location
   onion.compiler.SemanticError
   onion.compiler.TypedAST
+  onion.compiler.Types
   onion.compiler.Typing
   onion.compiler.WarningCategory
   onion.compiler.generics.Erasure
@@ -87,7 +88,7 @@ public:
   def boxed(tp: TypedAST.Type): TypedAST.Type =
     typing.boxedTypeArgument(tp)
   def unboxed(tp: TypedAST.ClassType): TypedAST.BasicType =
-    OnionBoxingRules::unboxedType(table(), CallParts::asType(tp))
+    OnionBoxingRules::unboxedType(table(), Types::asType(tp))
   def erasedParamsOf(method: TypedAST.Method): String =
     table().erasedParamsOf(method, () -> paramDescriptor(method.arguments()))
   def report(error: SemanticError, location: Location, items: Object[]): void =

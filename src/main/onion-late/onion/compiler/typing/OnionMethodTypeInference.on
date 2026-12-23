@@ -8,6 +8,7 @@ import {
   java.util.Set
   onion.compiler.AST
   onion.compiler.TypedAST
+  onion.compiler.Types::*
 }
 
 /**
@@ -44,35 +45,20 @@ final class OnionConstraints {
   var finalInference: Boolean
   var conflict: Boolean
 
-  static def asType(x: Object): TypedAST.Type = x as TypedAST.Type
-  static def isNullable(x: Object): Boolean = x is TypedAST.NullableType
-  static def inner(x: Object): TypedAST.Type = (x as TypedAST.NullableType).innerType()
-  static def isTypeVariable(x: Object): Boolean = x is TypedAST.TypeVariableType
-  static def variable(x: Object): TypedAST.TypeVariableType = x as TypedAST.TypeVariableType
-  static def isApplied(x: Object): Boolean = x is TypedAST.AppliedClassType
-  static def applied(x: Object): TypedAST.AppliedClassType = x as TypedAST.AppliedClassType
-  static def isArray(x: Object): Boolean = x is TypedAST.ArrayType
-  static def array(x: Object): TypedAST.ArrayType = x as TypedAST.ArrayType
-  static def isWildcard(x: Object): Boolean = x is TypedAST.WildcardType
-  static def wildcard(x: Object): TypedAST.WildcardType = x as TypedAST.WildcardType
-  static def isBasic(x: Object): Boolean = x is TypedAST.BasicType
-  static def isClassType(x: Object): Boolean = x is TypedAST.ClassType
-  static def classType(x: Object): TypedAST.ClassType = x as TypedAST.ClassType
-  static def nameOf(c: TypedAST.ClassType): String = (c as TypedAST.Type).name()
   static def argumentsOf(a: TypedAST.AppliedClassType): TypedAST.Type[] = a.typeArguments()
 
   def isPlainBasic(t: TypedAST.Type): Boolean = isBasic(t) && !host.isVoid(t)
 
   /** `T?` and `T` for the same `T` are one binding, the nullable one; null when they differ otherwise. */
   static def mergeNullability(a: TypedAST.Type, b: TypedAST.Type): TypedAST.Type? {
-    if isNullable(a) && inner(a) === b { return a }
-    if isNullable(b) && inner(b) === a { return b }
+    if isNullable(a) && innerOf(a) === b { return a }
+    if isNullable(b) && innerOf(b) === a { return b }
     return null
   }
 
   def boxedForm(t: TypedAST.Type): TypedAST.Type {
     if isNullable(t) {
-      val i = inner(t)
+      val i = innerOf(t)
       if i.isBasicType() && !host.isVoid(i) { return host.boxed(i) }
       return i
     }
@@ -88,15 +74,15 @@ final class OnionConstraints {
   }
 
   static def mentionsTypeParam(t: TypedAST.Type, names: Set[String]): Boolean {
-    if isTypeVariable(t) { return names.contains(variable(t).name()) }
+    if isTypeVariable(t) { return names.contains(asTypeVariable(t).name()) }
     if isApplied(t) {
-      foreach a in argumentsOf(applied(t)) { if mentionsTypeParam(a, names) { return true } }
+      foreach a in argumentsOf(asApplied(t)) { if mentionsTypeParam(a, names) { return true } }
       return false
     }
-    if isArray(t) { return mentionsTypeParam(array(t).base(), names) }
-    if isNullable(t) { return mentionsTypeParam(inner(t), names) }
+    if isArray(t) { return mentionsTypeParam(asArray(t).base(), names) }
+    if isNullable(t) { return mentionsTypeParam(innerOf(t), names) }
     if isWildcard(t) {
-      val w = wildcard(t)
+      val w = asWildcard(t)
       if mentionsTypeParam(w.upperBound(), names) { return true }
       val lower = w.lowerBoundOrNull()
       return lower != null && mentionsTypeParam(lower as TypedAST.Type, names)
@@ -108,13 +94,13 @@ final class OnionConstraints {
   static def mentionsTypeVariable(t: TypedAST.Type): Boolean {
     if isTypeVariable(t) { return true }
     if isApplied(t) {
-      foreach a in argumentsOf(applied(t)) { if mentionsTypeVariable(a) { return true } }
+      foreach a in argumentsOf(asApplied(t)) { if mentionsTypeVariable(a) { return true } }
       return false
     }
-    if isArray(t) { return mentionsTypeVariable(array(t).base()) }
-    if isNullable(t) { return mentionsTypeVariable(inner(t)) }
+    if isArray(t) { return mentionsTypeVariable(asArray(t).base()) }
+    if isNullable(t) { return mentionsTypeVariable(innerOf(t)) }
     if isWildcard(t) {
-      val w = wildcard(t)
+      val w = asWildcard(t)
       if mentionsTypeVariable(w.upperBound()) { return true }
       val lower = w.lowerBoundOrNull()
       return lower != null && mentionsTypeVariable(lower as TypedAST.Type)
@@ -124,17 +110,17 @@ final class OnionConstraints {
 
   static def addTypeParamsIn(t: TypedAST.Type, names: Set[String], out: Set[String]): void {
     if isTypeVariable(t) {
-      if names.contains(variable(t).name()) { out.add(variable(t).name()) }
+      if names.contains(asTypeVariable(t).name()) { out.add(asTypeVariable(t).name()) }
       return
     }
     if isApplied(t) {
-      foreach a in argumentsOf(applied(t)) { addTypeParamsIn(a, names, out) }
+      foreach a in argumentsOf(asApplied(t)) { addTypeParamsIn(a, names, out) }
       return
     }
-    if isArray(t) { addTypeParamsIn(array(t).base(), names, out); return }
-    if isNullable(t) { addTypeParamsIn(inner(t), names, out); return }
+    if isArray(t) { addTypeParamsIn(asArray(t).base(), names, out); return }
+    if isNullable(t) { addTypeParamsIn(innerOf(t), names, out); return }
     if isWildcard(t) {
-      val w = wildcard(t)
+      val w = asWildcard(t)
       addTypeParamsIn(w.upperBound(), names, out)
       val lower = w.lowerBoundOrNull()
       if lower != null { addTypeParamsIn(lower as TypedAST.Type, names, out) }
@@ -161,7 +147,7 @@ final class OnionConstraints {
   def fitsBothLimits(upper0: TypedAST.Type, lower: TypedAST.Type): Boolean {
     var upper: TypedAST.Type? = upper0
     if isWildcard(upper0) {
-      val lb = host.lowerBound(wildcard(upper0))
+      val lb = host.lowerBound(asWildcard(upper0))
       upper = if lb == null { null } else { lb as TypedAST.Type }
     }
     if upper == null { return true }
@@ -206,22 +192,22 @@ final class OnionConstraints {
     else { lowerConstraints.put(name, asType(rootClass)) }
   }
 
-  def isOwnParam(t: TypedAST.Type): Boolean = isTypeVariable(t) && paramNames.contains(variable(t).name())
+  def isOwnParam(t: TypedAST.Type): Boolean = isTypeVariable(t) && paramNames.contains(asTypeVariable(t).name())
 
   /** The type a type variable binds to for `actual`: boxed, widened, or `Int?` boxed inside (#2666). */
   def bindingFor(name: String, actual: TypedAST.Type, returnContext: Boolean): TypedAST.Type {
     // Type arguments are reference types: box primitives.
     if isPlainBasic(actual) { return host.boxed(actual) }
     // A smart-cast non-null view of a variable still binds the declared variable.
-    if isTypeVariable(actual) { return asType(variable(actual).widen()) }
+    if isTypeVariable(actual) { return asType(asTypeVariable(actual).widen()) }
     if isNullable(actual) && returnContext {
-      val i = inner(actual)
+      val i = innerOf(actual)
       if i.isBasicType() && !host.isVoid(i) {
         val boxed = host.boxed(i)
         val prev: TypedAST.Type? = inferred.get(name)
         if prev != null {
           val p = prev as TypedAST.Type
-          val same = if isNullable(p) { inner(p) === boxed } else { p === boxed }
+          val same = if isNullable(p) { innerOf(p) === boxed } else { p === boxed }
           if same { return TypedAST.NullableType::of(boxed) }
         }
       }
@@ -292,22 +278,22 @@ final class OnionConstraints {
 
   def unifyApplied(apf: TypedAST.AppliedClassType, actual: TypedAST.Type, position: AST.Node, returnContext: Boolean): void {
     if isApplied(actual) {
-      val apa = applied(actual)
+      val apa = asApplied(actual)
       if sameRawClass(apf.raw(), apa.raw()) {
         unifyWithApplied(apf, apa, position, returnContext, false)
         return
       }
-      val view = AppliedTypeViews::viewByClassOrName(classType(apa), apf.raw())
+      val view = AppliedTypeViews::viewByClassOrName(asClassType(apa), apf.raw())
       if view != null {
-        unifyWithApplied(apf, applied(view), position, returnContext, false)
+        unifyWithApplied(apf, asApplied(view), position, returnContext, false)
         return
       }
       // The expected return type is a supertype of the formal return (`Collection[String]`
       // for a `List[E]`): read the formal through its own view of that class (#3017).
       if returnContext {
-        val up = AppliedTypeViews::viewByClassOrName(classType(apf), apa.raw())
+        val up = AppliedTypeViews::viewByClassOrName(asClassType(apf), apa.raw())
         if up != null {
-          val upArgs = argumentsOf(applied(up))
+          val upArgs = argumentsOf(asApplied(up))
           val actualArgs = argumentsOf(apa)
           if upArgs.length == actualArgs.length {
             for var i: Int = 0; i < upArgs.length; i++ { unify(upArgs[i], actualArgs[i], position, returnContext, false) }
@@ -317,8 +303,8 @@ final class OnionConstraints {
       return
     }
     if isClassType(actual) {
-      val view = AppliedTypeViews::viewByClassOrName(classType(actual), apf.raw())
-      if view != null { unifyWithApplied(apf, applied(view), position, returnContext, true) }
+      val view = AppliedTypeViews::viewByClassOrName(asClassType(actual), apf.raw())
+      if view != null { unifyWithApplied(apf, asApplied(view), position, returnContext, true) }
       return
     }
     // A primitive argument is passed boxed: `id(5)` against `Comparable[T]` binds T = Integer (#2594).
@@ -328,45 +314,45 @@ final class OnionConstraints {
     }
     // A nullable expected return pins the type arguments through the type inside the `?` (#3242).
     if isNullable(actual) && returnContext {
-      unify(asType(apf), inner(actual), position, returnContext, false)
+      unify(asType(apf), innerOf(actual), position, returnContext, false)
     }
   }
 
   def unify(formal: TypedAST.Type, actual: TypedAST.Type, position: AST.Node, returnContext: Boolean, viaView: Boolean): void {
     if actual.isNullType() { return }
     if isWildcard(formal) {
-      val w = wildcard(formal)
+      val w = asWildcard(formal)
       val lb = host.lowerBound(w)
       if lb != null {
         val lower = lb as TypedAST.Type
-        if isOwnParam(lower) { addUpper(variable(lower).name(), actual, position) }
+        if isOwnParam(lower) { addUpper(asTypeVariable(lower).name(), actual, position) }
         else { unify(lower, actual, position, returnContext, false) }
       } else {
         val upper = w.upperBound()
-        if isOwnParam(upper) { addLower(variable(upper).name(), actual) }
+        if isOwnParam(upper) { addLower(asTypeVariable(upper).name(), actual) }
         else { unify(upper, actual, position, returnContext, false) }
       }
       return
     }
     if isOwnParam(formal) {
-      unifyVariable(variable(formal).name(), actual, position, returnContext, viaView)
+      unifyVariable(asTypeVariable(formal).name(), actual, position, returnContext, viaView)
       return
     }
     if isNullable(formal) {
       // A nullable formal such as `T?` still binds its type variable, through the actual's non-null view.
-      val innerActual = if isNullable(actual) { inner(actual) } else { actual }
-      unify(inner(formal), innerActual, position, returnContext, false)
+      val innerActual = if isNullable(actual) { innerOf(actual) } else { actual }
+      unify(innerOf(formal), innerActual, position, returnContext, false)
       return
     }
     if isArray(formal) {
       if isArray(actual) {
         nesting++
-        unify(array(formal).base(), array(actual).base(), position, returnContext, false)
+        unify(asArray(formal).base(), asArray(actual).base(), position, returnContext, false)
         nesting--
       }
       return
     }
-    if isApplied(formal) { unifyApplied(applied(formal), actual, position, returnContext) }
+    if isApplied(formal) { unifyApplied(asApplied(formal), actual, position, returnContext) }
   }
 
   def typeOf(t: TypedAST.Term): TypedAST.Type = t.`type`()
@@ -375,9 +361,9 @@ final class OnionConstraints {
 
   /** `isAssignable` reads an applied target by erasure: a raw class must have that applied type among its views (#2594). */
   def appliedViewFits(expected: TypedAST.Type, actual: TypedAST.Type): Boolean {
-    val target = if isNullable(expected) { inner(expected) } else { expected }
+    val target = if isNullable(expected) { innerOf(expected) } else { expected }
     if isApplied(target) && isClassType(actual) && !isApplied(actual) {
-      return host.boxSupertypeAccepts(applied(target), classType(actual))
+      return host.boxSupertypeAccepts(asApplied(target), asClassType(actual))
     }
     return true
   }
@@ -401,7 +387,7 @@ final class OnionConstraints {
         unify(formalArgs[formalArgs.length - 1], typeOf(last as TypedAST.Term), callNode, false, false)
       } else {
         val lastFormal = formalArgs[formalArgs.length - 1]
-        val component = if isArray(lastFormal) { array(lastFormal).base() } else { lastFormal }
+        val component = if isArray(lastFormal) { asArray(lastFormal).base() } else { lastFormal }
         for var i: Int = fixedCount; i < args.length; i++ {
           if args[i] != null {
             val t = typeOf(args[i])
@@ -574,7 +560,7 @@ public:
         single.add(name)
         if mentionsTypeParam(upperDeclared as TypedAST.Type, single) {
           val fixed = fixedType as TypedAST.Type
-          val own = if isNullable(fixed) { host.boxed(inner(fixed)) } else { host.boxed(fixed) }
+          val own = if isNullable(fixed) { host.boxed(innerOf(fixed)) } else { host.boxed(fixed) }
           val subst = new HashMap[String, TypedAST.Type]()
           subst.put(name, own)
           selfBound = host.substituteWith(upperDeclared as TypedAST.Type, subst, true)
@@ -589,7 +575,7 @@ public:
       // non-null parameters.
       var boundsOk = false
       if isNullable(inferredType0) {
-        boundsOk = !host.isNonNull(tp) && meetsBound(inner(inferredType0), selfBound, bound, chained)
+        boundsOk = !host.isNonNull(tp) && meetsBound(innerOf(inferredType0), selfBound, bound, chained)
       } else {
         boundsOk = meetsBound(inferredType0, selfBound, bound, chained)
       }
@@ -614,7 +600,7 @@ public:
         if mentionsTypeParam(upperDeclared as TypedAST.Type, others) {
           val upper = host.substituteWith(upperDeclared as TypedAST.Type, finalSubst, true)
           val arg = finalSubst.get(tp.name()) as TypedAST.Type
-          val argInner = if isNullable(arg) { inner(arg) } else { arg }
+          val argInner = if isNullable(arg) { innerOf(arg) } else { arg }
           // A type variable reached through another parameter matches only itself (#2976).
           if !isAssignableForBounds(upper, argInner) || !host.boundVariablesFit(upper, argInner) {
             report(callNode, upper, arg)
@@ -628,7 +614,7 @@ public:
   def meetsBound(t: TypedAST.Type, selfBound: TypedAST.Type, bound: TypedAST.Type, chained: Boolean): Boolean {
     if chained { return true }
     if isApplied(selfBound) && isTypeVariable(t) && !(selfBound === bound) {
-      return host.typeVariableFitsAppliedBound(applied(selfBound), variable(t))
+      return host.typeVariableFitsAppliedBound(asApplied(selfBound), asTypeVariable(t))
     }
     return isAssignableForBounds(selfBound, t)
   }

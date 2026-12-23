@@ -85,8 +85,6 @@ public:
   def newName(): String = generator.generate()
   def isClosure(): Boolean = closure
   def setClosure(value: Boolean): void { closure = value }
-  def isGlobal(): Boolean = global
-  def setGlobal(value: Boolean): void { global = value }
   def isStatic(): Boolean = inStatic
   def setStatic(value: Boolean): void { inStatic = value }
   def method(): TypedAST.Method = currentMethod as TypedAST.Method
@@ -120,15 +118,6 @@ public:
   def setConstructor(value: TypedAST.ConstructorDefinition): void {
     currentConstructor = value
     inMethod = false
-  }
-
-  // Defaults are spliced at a call site, outside the callee's parameter scope.
-  def withoutParameters(): LocalContext {
-    val fresh = new LocalContext()
-    fresh.setStatic(inStatic)
-    fresh.setConstructor(constructor())
-    fresh.restoreMethodContext(saveMethodContext())
-    return fresh
   }
 
   def saveMethodContext(): SavedMethod =
@@ -382,7 +371,6 @@ public:
   def isFailedDeclaration(name: String): Boolean = failed.contains(name)
   def unusedLocalVariables(): List[VariableDecl] = usage.unused(false)
   def unusedParameters(): List[VariableDecl] = usage.unused(true)
-  def clearUsageTracking(): void { usage.clear() }
 
   // Each inference run has its own buffer and nesting depth. A nested lambda's
   // returns must never be collected for the enclosing one.
@@ -427,7 +415,6 @@ public:
   def getFlowNarrowing(name: String): TypedAST.Type? = flow.get(name)
   def flowNarrowedNames(): Set[String] = flow.keySet()
   def addNarrowing(name: String, tp: TypedAST.Type): void { stable.put(name, tp) }
-  def clearNarrowing(name: String): void { stable.remove(name) }
   def addFlowNarrowing(name: String, tp: TypedAST.Type): void {
     if !closureAssigned.contains(name) { flow.put(name, tp) }
   }
@@ -465,9 +452,6 @@ public:
     out.keySet().retainAll(names)
     return out
   }
-
-  def typingView(): LocalTypingView =
-    new LocalTypingView(visibleTypes(null), copyFacts(stable), copyFacts(flow))
 
   def typingViewFor(names: Set[String]): LocalTypingView =
     new LocalTypingView(visibleTypes(names), restrict(stable, names), restrict(flow, names))

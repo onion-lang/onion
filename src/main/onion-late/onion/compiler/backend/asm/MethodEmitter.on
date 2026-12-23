@@ -51,6 +51,26 @@ final class DebugGeneratorAdapter(access: Int, name: String, desc: String, val t
 public:
   def stackTracker(): OnionTrackingVisitor = tracker
 
+  /** Loads a bridge's arguments, each converted from the type the bridge takes to the one its target takes. */
+  def loadBridgeArguments(provided: AsmType[], desired: AsmType[]): void {
+    for var i: Int = 0; i < provided.length; i++ {
+      loadArg(i)
+      if desired[i] != provided[i] {
+        val fromReference = AsmUtil::isReference(provided[i])
+        val toReference = AsmUtil::isReference(desired[i])
+        if fromReference && !toReference {
+          unbox(desired[i])
+        } else if !fromReference && toReference {
+          valueOf(provided[i])
+        } else if toReference {
+          checkCast(desired[i])
+        } else {
+          cast(provided[i], desired[i])
+        }
+      }
+    }
+  }
+
   def emitLocalVariableEntry(name: String, descriptor: String, start: Label, end: Label, slot: Int): void {
     tracker.visitLocalVariable(name, descriptor, null, start, end, slot)
   }

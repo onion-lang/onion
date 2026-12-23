@@ -900,13 +900,17 @@ final class OnionOutlinePass {
     })
   }
 
+  /** The top level of a file is public, but for what is written `internal`: that stays in its module. */
+  static def topLevelAccess(modifiers: Int): Int =
+    if Modifier::isInternal(modifiers) { modifiers } else { modifiers | Modifier::PUBLIC }
+
   static def processGlobalVariable(run: OutlineRun, node: AST.GlobalVariableDeclaration): void {
     val host = run.host
     val typeRef: Object = host.mapFrom(node.typeRef())
     if typeRef == null { return }
     // Not final on the JVM: the initializer runs in `start`, and only <clinit> may write a
     // static final field. The type checker still keeps a `val` immutable.
-    val withPublic = node.modifiers() | Modifier::PUBLIC
+    val withPublic = topLevelAccess(node.modifiers()) | Modifier::STATIC
     val modifier = withPublic - (withPublic & Modifier::FINAL)
     val top: Object = host.topClass()
     // A top class that is not a source class (a classpath collision) gets nothing.
@@ -942,7 +946,7 @@ final class OnionOutlinePass {
         if top is TypedAST.ClassDefinition {
           val container = top as TypedAST.ClassDefinition
           // Final: a top-level function is never overridden, so tail calls become loops.
-          val modifier = node.modifiers() | Modifier::PUBLIC | Modifier::FINAL | Modifier::STATIC
+          val modifier = topLevelAccess(node.modifiers()) | Modifier::FINAL | Modifier::STATIC
           val throwsTypes = host.throwsTypes(node.throwsTypesList())
           val hasVararg = lastIsVararg(node.argsList())
           val annotations = host.annotationNames(node.annotationsList())

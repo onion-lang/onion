@@ -403,6 +403,19 @@ public:
     }
     return result
   }
+  /**
+   * The other files of the build when one has a function called `name`; else the libraries' too,
+   * unless the file imports a static method of that name.
+   */
+  def topLevelClassesFor(name: String): List[TypedAST.ClassType] {
+    val classes = otherTopLevelClasses()
+    foreach c in classes { if c.methods(name).length > 0 { return classes } }
+    if libraries.importsStatic(name) { return classes }
+    classes.addAll(libraries.topLevelClasses())
+    return classes
+  }
+  def isCompiledTopLevel(name: String): Boolean = config.compiledTopLevels().contains(name)
+  def libraryTopLevelClasses(): List[TypedAST.ClassType] = libraries.topLevelClasses()
   def loadTopClass(): TypedAST.ClassType {
     if ownsTopClass() { return load(topClass()) }
     return null as TypedAST.ClassType

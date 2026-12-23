@@ -636,6 +636,12 @@ type Table[K, V] = Map[K, List[V]]
 Aliases still work after compiling. `import { geo.* }` brings in those of module `geo`,
 and `import { geo.Names }` or `import { geo.Names as N }` brings in one.
 
+### Top-Level Functions and Values of a Library
+
+`import { geo.* }` also brings in the top-level functions and values of module `geo`. A file of the
+same module needs no import. This file's names, static imports and the files compiled with it come
+before a library's. An `internal def` is visible in its module only.
+
 ### Delegation
 
 ```onion

@@ -158,7 +158,7 @@ final class OnionUnqualifiedCalls {
     var foundMethod: TypedAST.Method? = null
     var count = 0
     val definition = host.definition()
-    foreach other: TypedAST.ClassType in host.otherTopLevelClasses() {
+    foreach other: TypedAST.ClassType in host.topLevelClassesFor(node.name()) {
       val methods = staticMethodsOf(other, node.name(), params)
       val reachable = new java.util.ArrayList[TypedAST.Method]()
       foreach m: TypedAST.Method in methods {

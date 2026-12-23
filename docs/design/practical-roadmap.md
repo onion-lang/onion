@@ -197,7 +197,7 @@ keeps what the language offers in one file.
 ## Fifth round: what a billing batch ran into
 
 - [x] A function passed by its name: `xs.map(parse)`.
-- [ ] A trailing lambda after arguments left to their defaults: `retry(3) { ... }`.
+- [x] A trailing lambda after arguments left to their defaults: `retry(3) { ... }`.
 - [ ] Dependencies that only the tests use.
 - [ ] `maxBy` and `minBy` of any ordered value, such as an amount or a date.
 

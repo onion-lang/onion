@@ -148,6 +148,16 @@ public:
     return helpers.fillDefaultArguments(processed as TypedAST.Term[], method)
   }
 
+  /** Whether `value` is a lambda whose parameter types the other arguments of a generic method may give. */
+  static def waitsForTypes(value: AST.Expression, method: TypedAST.Method): Boolean {
+    if method.typeParameters().length == 0 || !(value is AST.ClosureExpression) { return false }
+    foreach p in (value as AST.ClosureExpression).argsList() {
+      val written: Object? = p.typeRef()
+      if written == null { return true }
+    }
+    return false
+  }
+
   def processNamedArguments(node: AST.Node, args: List[AST.Expression], method: TypedAST.Method, context: LocalContext,
                             pretyped: IdentityHashMap[AST.Expression, TypedAST.Term]): TypedAST.Term[] {
     val pretypedOrNull: IdentityHashMap[AST.Expression, TypedAST.Term]? = pretyped
@@ -158,6 +168,7 @@ public:
     var positionalIndex = 0
     var sawNamed = false
     var hasError = false
+    val waiting = new java.util.ArrayList[AST.NamedArgument]()
 
     foreach arg in args {
       if CallParts::isNamed(arg) {
@@ -172,8 +183,13 @@ public:
           hasError = true
         } else {
           // A closure takes its parameter types from the named parameter, as a positional one
-          // does (#2799). Generic parameter types stay untyped here.
+          // does (#2799). One that depends on the method's type parameters waits for the other arguments.
           val declared = withDefaults[paramIndex].argType()
+          if waitsForTypes(namedArg.value(), method) && TypeCheckingHelpers::containsTypeVariable(declared) {
+            waiting.add(namedArg)
+            filled[paramIndex] = true
+            continue
+          }
           val expected: TypedAST.Type? =
             if CallParts::isClosure(namedArg.value()) && !TypeCheckingHelpers::containsTypeVariable(declared) { declared } else { null }
           val term = typedArgument(namedArg.value(), context, expected, pretypedOrNull)
@@ -202,6 +218,12 @@ public:
       }
     }
     if hasError { return Absent::noTerms() }
+    foreach namedArg in waiting {
+      val paramIndex = CallParts::indexOfName(paramNames, namedArg.name())
+      val term = typedArgument(namedArg.value(), context, host.expectedFrom(node, method, result, paramIndex), pretypedOrNull)
+      if term == null { return Absent::noTerms() }
+      result[paramIndex] = term as TypedAST.Term
+    }
 
     var missingRequired = false
     for var i: Int = 0; i < withDefaults.length; i++ {
@@ -244,6 +266,12 @@ public:
   def processAssignable(node: AST.Node, expected: TypedAST.Type, term: TypedAST.Term): TypedAST.Term = pass.processAssignable(node, expected, term, false)
   def processAssignableForJavaCallee(node: AST.Node, expected: TypedAST.Type, term: TypedAST.Term): TypedAST.Term =
     pass.processAssignable(node, expected, term, true)
+  /** The type of parameter `index`, with the type parameters that the arguments in `given` settle. */
+  def expectedFrom(node: AST.Node, method: TypedAST.Method, given: TypedAST.Term[], index: Int): TypedAST.Type? {
+    val none = TypeSubstitution::noSubst()
+    val solved = pass.solvedBy(node, method, given)
+    return TypeSubstitution::substituteType(method.arguments()[index], none, solved, false)
+  }
   def report(error: SemanticError, node: AST.Node, items: Object[]): void { bodyContext.report(error, node, items) }
   def dictionaryCount(method: TypedAST.Method): Int {
     var n = 0

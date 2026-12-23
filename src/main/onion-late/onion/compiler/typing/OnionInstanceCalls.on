@@ -71,6 +71,7 @@ public:
               context: LocalContext, expected: TypedAST.Type): TypedAST.Term {
     val name = node.name()
     val args = node.argsList()
+    if TrailingLambdas::endsIn(args) { TrailingLambdas::bindMethods(args, host.candidates(targetType, name, false)) }
     if host.hasNamedArguments(args) { return withNamedArgs(node, target, targetType, context, expected) }
 
     // Zero-arg record copy is a full clone: p.copy()

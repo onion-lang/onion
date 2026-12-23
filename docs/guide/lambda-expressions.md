@@ -37,6 +37,17 @@ val g: Future[Int] = Future::async { -> compute() }   // same, with an explicit 
 Timing::measure("step") { expensiveOperation() }
 ```
 
+Parameters with defaults may be left out before the lambda, and arguments before it may be named:
+
+```onion
+def retry(times: Int, wait: Int = 100, body: () -> Int): Int = body()
+
+retry(3) { 5 }               // retry(3, body = () -> 5)
+retry(times = 3) { 5 }
+```
+
+An overload that takes the arguments in their written order comes first.
+
 In a condition position -- the condition of `if`, `while` and `do ... while`,
 the collection of `foreach ... in`, the scrutinee of `match`, the `for`
 header -- a bare `{` is the statement block, so `if flag { ... }` and

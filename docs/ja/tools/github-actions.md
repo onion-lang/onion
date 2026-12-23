@@ -96,11 +96,15 @@ test:
   script:
     - curl -fsSL https://raw.githubusercontent.com/onion-lang/onion/main/install.sh | sh -s -- --version=v0.171.0
     - export PATH="$HOME/.local/bin:$PATH"
-    - onion test --report-xml target/junit.xml
+    - onion test --coverage --report-xml target/junit.xml
+  coverage: '/Line coverage: ([0-9.]+)%/'
   artifacts:
     when: always
     reports:
       junit: target/junit.xml
+      coverage_report:
+        coverage_format: cobertura
+        path: target/coverage/cobertura.xml
 ```
 
 ## 次のステップ

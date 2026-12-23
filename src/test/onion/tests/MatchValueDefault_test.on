@@ -18,6 +18,9 @@ public:
     test("a statement match needs no default") {
       assertEquals(codes("val v: Int = 2\nv match { case 1 => println(\"a\") }\n"), [])
     }
+    test("a void lambda's match tail needs no default") {
+      assertEquals(codes("val g: (Int) -> void = (y) -> y match { case 1 => println(\"one\") }\ng(1)\ng(2)\n"), [])
+    }
     test("a sealed match still reports E0042 alone") {
       assertEquals(codes("sealed interface S\nrecord A() conforms S\nrecord B() conforms S\ndef f(s: S): Int = s match { case a: A => 1 }\n"), ["E0042"])
     }

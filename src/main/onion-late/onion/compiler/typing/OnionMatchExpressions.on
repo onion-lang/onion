@@ -904,8 +904,14 @@ public:
 
     var resultType: TypedAST.Type? = null
     if elseBlock == null && !isExhaustive {
-      // A value with no default has nothing to yield when no case matches (#3945).
-      if !reportedNonExhaustive && !asStatement && !discarded {
+      // A value with no default has nothing to yield when no case matches (#3945). A match
+      // whose cases all yield no value (a void lambda's tail) is not used as one.
+      var yieldsValue = false
+      foreach t in caseTerms {
+        val ct = t.`type`()
+        if !host.isVoid(ct) && !ct.isBottomType() { yieldsValue = true }
+      }
+      if !reportedNonExhaustive && !asStatement && !discarded && yieldsValue {
         sel.reportTyping(SemanticError::MATCH_VALUE_NEEDS_DEFAULT, node, new Object[0])
         reportedNonExhaustive = true
       }

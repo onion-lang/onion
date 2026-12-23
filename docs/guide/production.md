@@ -61,11 +61,11 @@ request that needs it:
 
 <!-- onion-example: run -->
 ```onion
-record Settings(svcDbUrl: String, svcApiKey: String, svcWorkers: Int?) { shape doc = json }
+record Settings(svcDbUrl: String, svcApiKey: String, svcWorkers: Int = 4) { shape doc = json }
 
 try {
   val settings = Config::env(Settings::doc())     // SVC_DB_URL, SVC_API_KEY, SVC_WORKERS
-  println(settings.svcWorkers() ?: 4)
+  println(settings.svcWorkers())
 } catch e: IllegalStateException { println(e.getMessage()) }
 ```
 <!-- onion-output: stdout -->
@@ -75,7 +75,7 @@ the environment lacks settings, or has wrong ones:
   SVC_API_KEY: not set (String)
 ```
 
-- `svcDbUrl` reads `SVC_DB_URL`. A `T?` may be left out, and `?:` gives its default.
+- `svcDbUrl` reads `SVC_DB_URL`. A field with a default, or a `T?`, may be left out.
 - An empty variable counts as not set.
 - In a test, pass a map: `Config::env(Settings::doc(), ["SVC_DB_URL": "jdbc:h2:mem:"])`.
 

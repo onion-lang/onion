@@ -351,7 +351,8 @@ record Person(name: String, age: Int) {
 
 `json` の shape の成分はスカラーを超えられます。スカラーの `List[S]`、自身も json shape を
 宣言したレコードか `case` enum（その最初の json shape で読む）、そのようなレコードの `List[R]`、そして
-これらすべての `T?`（キーが欠けても `null` でもよい）です。構造の内側の欠陥はパスを持ち
+これらすべての `T?`（キーが欠けても `null` でもよい）です。成分に既定値があれば、キーが欠けたときに
+使います（`yaml` と `config` も同じです）。構造の内側の欠陥はパスを持ち
 （`actions[2].owner`）、`jsonSchema()` はそのような shape が読む文書を JSON Schema として
 記述します。ほかのフォーマットと正規表現の shape はスカラーのままです（句を名指しする **E0061**）。
 

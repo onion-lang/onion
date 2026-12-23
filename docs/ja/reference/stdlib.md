@@ -544,7 +544,7 @@ json shape の成分には、スカラーの `List[S]`、json shape を宣言し
 そのようなレコードの `List[R]`、およびこれらすべての `T?`（キーが欠けても `null` でもよい）
 も使えます。構造の内側の欠陥はパスを持ちます（`actions[2].owner`）。その裏にあるのが
 オーバーロード `Shapes::json(names, tags, nested, build, explode)` です。タグは
-`List[K]`・`Nested`・末尾の `?` を受け付け、`nested` は `Nested` の成分ごとに入れ子の
+`List[K]`・`Nested`・末尾の `?`・既定値を持つ成分の末尾の `=`（`Shapes::isMissing(part)` を参照）を受け付け、`nested` は `Nested` の成分ごとに入れ子の
 shape を返す `Function0` を持ちます（それ以外は `null`）。
 
 `hasJsonSchema()` は、その shape が読むものを JSON Schema として記述できるかに答えます。
@@ -1531,13 +1531,12 @@ Config::getWithEnvOverride(config, "database.host", "DB_HOST", "localhost")
 `Config::env` は、複数の環境変数を JSON の shape でレコードに読み込みます。
 
 ```onion
-record Settings(databaseUrl: String, workers: Int?) { shape doc = json }
+record Settings(databaseUrl: String, workers: Int = 4) { shape doc = json }
 
 val settings = Config::env(Settings::doc())   // DATABASE_URL と WORKERS
-val workers = settings.workers() ?: 4
 ```
 
-- レコードの項目はスカラーだけです。省略できるのは `T?` だけで、空の環境変数は設定されていないものとして扱います。
+- レコードの項目はスカラーだけです。省略できるのは `T?` と既定値のある項目だけで、空の環境変数は設定されていないものとして扱います。
 - 足りないものと型の合わないものを、`IllegalStateException` がすべて挙げます。
 - `Config::env(shape, variables)` は、代わりにマップを読みます。テストで使います。
 

@@ -605,12 +605,13 @@ A json shape's components may also be `List[S]` of a scalar, a nested record tha
 declares a json shape, `List[R]` of such records, and `T?` of any of these (the key may be
 absent or `null`); a defect inside a structure carries its path (`actions[2].owner`).
 `Shapes::json(names, tags, nested, build, explode)` is the overload behind that: the tags
-take `List[K]`, `Nested` and a trailing `?`, and `nested` holds a `Function0` returning
+take `List[K]`, `Nested`, a trailing `?` and, for a component with a default, a trailing `=` (see
+`Shapes::isMissing(part)`), and `nested` holds a `Function0` returning
 the nested shape for each `Nested` component (`null` for the others).
 
 `hasJsonSchema()` answers whether a shape can describe what it reads as a JSON Schema —
 true only for a json shape. `jsonSchema()` returns that schema as JSON text: an `object`
-with one property per component, `required` listing every non-nullable one, and
+with one property per component, `required` listing every non-nullable one without a default, and
 `additionalProperties: false`, recursing into arrays and nested objects — the form an
 LLM's structured-output mode takes:
 
@@ -1950,13 +1951,12 @@ Config::getWithEnvOverride(config, "database.host", "DB_HOST", "localhost")
 `Config::env` reads several variables into a record, by its JSON shape:
 
 ```onion
-record Settings(databaseUrl: String, workers: Int?) { shape doc = json }
+record Settings(databaseUrl: String, workers: Int = 4) { shape doc = json }
 
 val settings = Config::env(Settings::doc())   // DATABASE_URL and WORKERS
-val workers = settings.workers() ?: 4
 ```
 
-- The record's fields are scalars. Only a `T?` may be left out, and an empty variable counts as not set.
+- The record's fields are scalars. Only a `T?` or one with a default may be left out, and an empty variable counts as not set.
 - An `IllegalStateException` names every variable that is missing or does not fit.
 - `Config::env(shape, variables)` reads a map instead, for a test.
 

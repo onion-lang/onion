@@ -1131,3 +1131,17 @@ server.maxBodySize(100L * 1024L * 1024L)
 - **表示されるエラー:** 標準のクラスのつもりで書いた箇所が、E0005 などになります。
 - **直し方:** 標準のクラスを名前で取り込みます。`import { onion.Server }` と書きます。
 - **変わらないこと:** Java のパッケージです。`import { java.nio.file.* }` のあとの `Files` は、今も `onion.Files` です。
+
+## shape がレコードの既定値を使います
+
+`record Service(host: String, port: Int = 8080) { shape doc = json }` は、文書を読むときに既定値を無視していました。
+
+| キーがない文書 | 以前 | 現在 |
+|---|---|---|
+| `port: Int = 8080` | 欠陥（"expected Int, found absent"） | 8080 |
+| `note: String? = "none"` | `null` | `"none"` |
+
+- **対象:** `json`・`yaml`・`config` の shape です。型付き API の本文とクエリにも当てはまります。
+- **JSON Schema:** 既定値のある成分は `required` に入らなくなります。
+- **キーを必須のままにするには:** その成分から既定値を外してください。
+- **変わらないこと:** 正規表現の shape と `derive!` です。

@@ -202,6 +202,31 @@ Summary::doc().parse("{\"title\": \"t\", \"decisions\": [\"a\", 3], \"actions\":
 //   actions[1]: expected object, found 5
 ```
 
+### Default values
+
+A component's default is used when its key is absent, in a `json`, `yaml` or `config` document:
+
+```onion
+record Service(host: String, port: Int = 8080, note: String? = "none") {
+  shape doc = json
+}
+
+println(Service::doc().parse("{\"host\": \"a\"}").get())
+println(Service::doc().parse("{\"host\": \"a\", \"note\": null}").get())
+// Service(host=a, port=8080, note=none)
+// Service(host=a, port=8080, note=null)
+```
+
+- A key that is there is read as always. A wrong value is a defect, and does not fall back on the default.
+- An explicit `null` is kept for a `T?`. For any other component it is a defect.
+- A default may read an earlier component: `record Span(from: Int, to: Int = from + 1)`.
+- `print` writes every component. `parseLossless` and `printLossless` of a `config` shape add no line for a
+  default that was used. A `config` shape cannot write a `null` for a component with a default, and throws
+  `IllegalArgumentException`.
+- A regex shape and `derive!` do not use defaults.
+
+### What each format reads
+
 Only `json` reaches this far. A regex, `yaml` or `config` shape keeps to the scalars, and
 because every shape of a record reads the same components, a record that mixes them does
 too — E0061 names the clause that cannot read the component.
@@ -259,7 +284,7 @@ Summary::doc().jsonSchema()
 ```
 
 Every object is closed (`additionalProperties: false`) and requires every non-nullable
-component; a nullable one is left out of `required` and admits `null`. Integers become
+component without a default; a nullable one admits `null`. Integers become
 `integer`, `Double`/`Float` become `number`. The schema is JSON text; `Json::parse` turns it
 into a map to embed in a request body.
 

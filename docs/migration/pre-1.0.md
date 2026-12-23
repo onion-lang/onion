@@ -1265,3 +1265,17 @@ A library's class that shared a name with a standard one was replaced by it, wit
 - **What you see:** an error such as E0005 where the code meant the standard class.
 - **Fix:** name the standard class: `import { onion.Server }`.
 - **Unchanged:** Java packages. After `import { java.nio.file.* }`, `Files` is still `onion.Files`.
+
+## A shape uses the default values of a record
+
+`record Service(host: String, port: Int = 8080) { shape doc = json }` ignored the default when it read a document.
+
+| A document without the key | Before | Now |
+|---|---|---|
+| `port: Int = 8080` | a defect, "expected Int, found absent" | 8080 |
+| `note: String? = "none"` | `null` | `"none"` |
+
+- **Applies to** `json`, `yaml` and `config` shapes, and so to a typed API's body and query.
+- **JSON Schema:** a component with a default is no longer in `required`.
+- **To keep a key mandatory:** remove the default from the component.
+- **Unchanged:** a regex shape and `derive!`.

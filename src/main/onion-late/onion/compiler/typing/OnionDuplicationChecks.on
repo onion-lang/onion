@@ -735,11 +735,7 @@ public:
             foreach impl in known {
               if forms.accepts(impl.descs) || sameUpToBoxing(impl.args, specializedArgs, host) {
                 if nearMiss == null { nearMiss = impl }
-                // A primitive or boxed difference is bridged only against a generic
-                // supertype (#2559); against a non-generic one an implementation takes the
-                // contract's types exactly (#2922, #3291).
-                val bridged = if !subst.isEmpty() { !nullablePrimitiveForBoxed(impl.args, specializedArgs) } else { sameParameterTypes(impl.args, specializedArgs, !DuplicationHost::isDeclaredInSource(view.raw())) }
-                if bridged { implemented = true }
+                if isBridged(impl.args, specializedArgs, view) { implemented = true }
               }
             }
           }
@@ -757,6 +753,85 @@ public:
         }
       }
     }
+  }
+
+  /**
+   * A primitive or boxed difference is bridged only against a generic supertype (#2559);
+   * against a non-generic one an implementation takes the contract's types exactly (#2922, #3291).
+   */
+  static def isBridged(own: TypedAST.Type[], contract: TypedAST.Type[], view: TypedAST.AppliedClassType): Boolean =
+    if !substOf(view).isEmpty() { !nullablePrimitiveForBoxed(own, contract) } else { sameParameterTypes(own, contract, !DuplicationHost::isDeclaredInSource(view.raw())) }
+
+  /**
+   * The method a concrete class runs for an interface's method is public (E0128). The JVM
+   * throws IllegalAccessError when a call through the interface reaches any other. An
+   * abstract class may leave it to a subclass, which is checked instead.
+   */
+  def publicImplementations(host: DuplicationHost, clazz: TypedAST.ClassDefinition, fallback: Location): void {
+    if Modifier::isAbstract(clazz.modifier()) || clazz.isInterface() { return }
+    val views = supertypeViews(host, clazz)
+    val reported = new HashSet[String]()
+    foreach view in views {
+      if view.raw().isInterface() {
+        val subst = substOf(view)
+        val contracts = host.methodsOf(view.raw())
+        for var i: Int = 0; i < contracts.length; i++ {
+          val contract = contracts[i]
+          if isInstance(contract) {
+            val impl = implementationOf(host, clazz, views, contract, specialize(contract.arguments(), subst), view)
+            if impl != null && !Modifier::isPublic(impl.modifier()) && !reportedAbove(host, clazz, impl, view) &&
+                reported.add(signatureKey(impl)) {
+              // An inherited method may come from a class file, or from another source file.
+              val location = if impl.affiliation() === clazz { host.locationOf(impl, fallback) } else { fallback }
+              host.report(SemanticError::IMPLEMENTATION_NOT_PUBLIC, location,
+                Items::of(nameOf(impl.affiliation()), impl.name(), namesOf(impl.arguments()), nameOf(view.raw()), accessOf(impl.modifier())))
+            }
+          }
+        }
+      }
+    }
+  }
+
+  static def accessOf(modifier: Int): String =
+    if Modifier::isProtected(modifier) { "protected" } else if Modifier::isInternal(modifier) { "internal" } else { "package-private" }
+
+  /** The method the nearest class, `clazz` first, has for the contract; a public one when it has several. */
+  static def implementationOf(host: DuplicationHost, clazz: TypedAST.ClassDefinition, views: ArrayList[TypedAST.AppliedClassType],
+                              contract: TypedAST.Method, args: TypedAST.Type[], view: TypedAST.AppliedClassType): TypedAST.Method? {
+    val forms = parameterForms(args, host)
+    var owner: TypedAST.ClassType? = clazz
+    while owner != null {
+      val methods = host.methodsOf(owner)
+      var found: TypedAST.Method? = null
+      for var i: Int = 0; i < methods.length; i++ {
+        val m = methods[i]
+        if m.name() == contract.name() && m.arguments().length == args.length && isInstance(m) && !Modifier::isAbstract(m.modifier()) {
+          val own = specialize(m.arguments(), substIn(views, owner))
+          if (forms.accepts(descriptorsOf(own)) || sameUpToBoxing(own, args, host)) && isBridged(own, args, view) {
+            if Modifier::isPublic(m.modifier()) { return m }
+            found = m
+          }
+        }
+      }
+      if found != null { return found }
+      owner = owner.superClass()
+    }
+    return null
+  }
+
+  /** The type arguments `clazz` gives `owner`, one of its superclasses. */
+  static def substIn(views: ArrayList[TypedAST.AppliedClassType], owner: TypedAST.ClassType): Subst[String, TypedAST.Type] {
+    foreach view in views {
+      if nameOf(view.raw()) == nameOf(owner) { return substOf(view) }
+    }
+    return TypeSubstitution::noSubst()
+  }
+
+  /** Whether a concrete superclass has the same method for the same interface, and so the same error. */
+  static def reportedAbove(host: DuplicationHost, clazz: TypedAST.ClassDefinition, impl: TypedAST.Method, view: TypedAST.AppliedClassType): Boolean {
+    val parent: TypedAST.ClassType? = clazz.superClass()
+    return parent != null && impl.affiliation() !== clazz && !Modifier::isAbstract(parent.modifier()) &&
+      TypedAST.TypeRules::isSuperType(view.raw(), parent)
   }
 
   def register(implementations: HashMap[String, ArrayList[Implementation]], m: TypedAST.Method, args: TypedAST.Type[]): void {

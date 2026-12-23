@@ -11,7 +11,7 @@ module onion.compiler
  * Semantic Error Codes for the Onion Compiler
  *
  * This enum defines all semantic error types that can be reported during
- * type checking. Each error has a unique code (E0000-E0127) for identification
+ * type checking. Each error has a unique code (E0000-E0128) for identification
  * and i18n message lookup.
  *
  * == Error Categories ==
@@ -35,10 +35,11 @@ module onion.compiler
  * '''Access Errors (E0013-E0015)'''
  *   - METHOD_NOT_ACCESSIBLE, FIELD_NOT_ACCESSIBLE, CLASS_NOT_ACCESSIBLE
  *
- * '''Inheritance Errors (E0016, E0018, E0023, E0037-E0039, E0068, E0072, E0104, E0116)'''
+ * '''Inheritance Errors (E0016, E0018, E0023, E0037-E0039, E0068, E0072, E0104, E0116, E0128)'''
  *   - CYCLIC_INHERITANCE, ILLEGAL_INHERITANCE, INTERFACE_REQUIRED
  *   - UNIMPLEMENTED_ABSTRACT_METHOD, ABSTRACT_CLASS_INSTANTIATION, FINAL_METHOD_OVERRIDE
  *   - OVERRIDE_TARGET_NOT_FOUND, ABSTRACT_METHOD_WITH_BODY, OVERRIDE_RETURN_TYPE_MISMATCH, CONFLICTING_INTERFACE_DEFAULTS
+ *   - IMPLEMENTATION_NOT_PUBLIC
  *   (E0017, E0024, E0056, E0064, E0065, E0074, E0075, and E0080 are retired codes, kept unassigned rather than reused.)
  *
  * '''Call and Value-Use Errors (E0019-E0020, E0040-E0041, E0071, E0091-E0092, E0118-E0119)'''
@@ -443,7 +444,9 @@ enum SemanticError(code: Int) {
   /** A `syntax(name) ...` definition that cannot work. */
   SYNTAX_DEFINITION(126),
   /** The `error("...")` of a syntax definition, reported at the use. */
-  SYNTAX_REJECTED(127)
+  SYNTAX_REJECTED(127),
+  /** The method that implements an interface's method is `protected` or `internal`. */
+  IMPLEMENTATION_NOT_PUBLIC(128)
 public:
   def errorCode(): String = String::format("E%04d", this.code())
 }

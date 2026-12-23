@@ -1759,6 +1759,24 @@ within!(3) { poll() }    // E0127: write 3s or 500ms (from syntax timing.within)
 
 Fix: do what the message says.
 
+### `E0128` — Implementation of an interface's method is not public
+
+A method that implements an interface's method is `protected` or `internal`.
+A call through the interface could not reach it.
+
+```onion
+interface Greeter { def greet(): String }
+class Impl conforms Greeter {
+public:
+  def this {}
+protected:
+  def greet(): String = "hi"   // E0128: greet() implements a method of Greeter, so it must be public
+}
+```
+
+Fix: move the method to a `public:` section, or remove `internal`.
+An abstract class may keep it, if every concrete subclass overrides it with a public one.
+
 ### `E0099` — Homogeneous enum with type parameters
 
 A homogeneous enum (no `case` cases) declares type parameters. A homogeneous
@@ -2351,6 +2369,7 @@ up; see [Warnings](#warnings) above for the `W` codes.
 | `E0125` | no such syntax to import, or … could be … or … |
 | `E0126` | syntax definition: the pattern or the template cannot work |
 | `E0127` | the message a syntax definition gives with `error("...")` |
+| `E0128` | method …(…) in … implements a method of interface …, so it must be public |
 
 ## See also
 

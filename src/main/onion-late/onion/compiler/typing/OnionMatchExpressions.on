@@ -808,6 +808,13 @@ final class OnionMatchExpressions {
       val t = taken as ClosureLocalBinding
       val init: TypedAST.ActionStatement = new TypedAST.ExpressionActionStatement(new TypedAST.SetLocal(t, new TypedAST.BoolValue(loc, false)))
       val matched: TypedAST.ActionStatement = new TypedAST.IfStatement(loc, b.conditions()[caseIndex], body, new TypedAST.NOP(loc))
+      // The last case with no `case _` after it: nothing runs when the guard fails (#4006).
+      if rest == null {
+        val only = new TypedAST.ActionStatement[2]
+        only[0] = init
+        only[1] = matched
+        return sel.guardedCaseBlock(loc, only)
+      }
       val notTaken = sel.negate(ref(t))
       val statements = new TypedAST.ActionStatement[3]
       statements[0] = init

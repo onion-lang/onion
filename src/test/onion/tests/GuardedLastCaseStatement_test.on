@@ -1,0 +1,26 @@
+import { regression.ShellSuite }
+
+/**
+ * A statement `match` whose last case is guarded and has no `case _` after it (#4006):
+ * when the guard fails nothing runs. It crashed the compiler with I0000.
+ */
+class GuardedLastCaseStatementSpec extends ShellSuite {
+  // The case bodies call a void method: an assignment body did not crash.
+  static val ADD: String = "var total: Int = 0\ndef add(k: Int): void { total = total + k }\n"
+public:
+  def this {
+    test("#4006: a guarded last case calling a void method, in a void method, no default") {
+      assertSuccess(5, runScript(ADD + "def h(n: Int): void { n match { case k if k > 1 => add(k) } }\n" + "def main(args: String[]): Int { h(1); h(5); return total }", "None"))
+    }
+
+    test("#4006: inside foreach, the guard runs for each element") {
+      assertSuccess(5, runScript(ADD + "def h(n: Int): void { foreach i in 0..n { i match { case k if k > 1 => add(k) } } }\n" + "def main(args: String[]): Int { h(3); return total }", "None"))
+    }
+
+    test("#4006: an unguarded case before the guarded last one still runs") {
+      assertSuccess(110, runScript(ADD + "def h(n: Int): void { foreach i in 0..n { i match { case 0 => add(100)\n" + "    case k if k > 2 => add(10) } } }\n" + "def main(args: String[]): Int { h(3); return total }", "None"))
+    }
+  }
+}
+
+new GuardedLastCaseStatementSpec().run()

@@ -111,7 +111,7 @@ public:
     val script = new OnionTopLevelTyping()
     val prepared = script.prepareUnit(top, unit)
     script.processToplevels(top, top.toplevels(unit), prepared)
-    script.finishUnit(top, prepared)
+    script.finishUnit(top, unit, prepared)
   }
 
   def typed(node: AST.Expression, context: LocalContext, expected: TypedAST.Type): TypedAST.Term? {
@@ -239,6 +239,22 @@ public:
   def translate(node: AST.BlockElement, context: LocalContext): TypedAST.ActionStatement =
     lowering.translate(node, context)
 
+  def foreignValue(name: String): Object[]? {
+    val foreign = typing.foreignValues()
+    return if foreign == null { null } else { foreign.find(name) }
+  }
+  /** The type of a top-level `val`/`var` before its turn; null when it cannot be told. */
+  def topLevelValueType(node: AST.LocalVariableDeclaration): TypedAST.Type? {
+    top.useTopClassMapper()
+    top.setCurrentDefinition(top.topClassDefinition())
+    val written: AST.TypeNode? = node.typeRef()
+    if written != null { return typing.mapFrom(written) }
+    val init: AST.Expression? = node.init()
+    if init == null { return null }
+    val context = new LocalContext()
+    val term = typed(init, context, Absent::noType())
+    return if term == null || term.`type`().isNullType() || term.`type`().isBottomType() { null } else { term.`type`() }
+  }
   def processTopLevelVarDeclaration(node: AST.LocalVariableDeclaration, klass: TypedAST.ClassDefinition, context: LocalContext): TypedAST.ActionStatement? =
     typeBodies.processTopLevelVarDeclaration(node, klass, context)
 

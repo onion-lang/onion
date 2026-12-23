@@ -235,6 +235,31 @@ val pi: Double = MathUtils::PI
 val result: Double = MathUtils::square(5.0)
 ```
 
+### Top-Level Values in Several Files
+
+The files of a project see each other's top-level `val`s and `var`s by name, as they do
+functions:
+
+```onion
+// src/config.on
+val names = ["a", "b"]
+def size(): Int = names.size
+```
+
+```onion
+// src/main.on
+println(names[0])   // a
+println(size())     // 2
+```
+
+- **The file that runs** gives its values in order, among its other statements.
+- **Any other file** gives all of its values at once, just before a function, method or class
+  that reads one is used. Its other statements do not run, and `args` is empty there.
+- A file's own name comes first. A name that two other files declare is E0002.
+- A `var` can be set from another file of `src/`. A test in `tests/` can only read it.
+- When two values in different files need each other's type, write the type of one:
+  `val limit: Int = ...`.
+
 ## Type Inference
 
 Onion can infer the type of **local** `val` / `var` declarations when an initializer is present (fields and top-level declarations still require explicit types):

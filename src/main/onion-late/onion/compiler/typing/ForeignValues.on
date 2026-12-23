@@ -1,0 +1,96 @@
+module onion.compiler.typing
+
+import {
+  java.util.ArrayList
+  java.util.IdentityHashMap
+  onion.compiler.AST
+  onion.compiler.Items
+  onion.compiler.LocalContext
+  onion.compiler.Modifier
+  onion.compiler.TypedAST
+  onion.compiler.Typing
+}
+
+/**
+ * The top-level `val`s and `var`s of the other files of the build, and of compiled ones, by name.
+ *
+ *   config.on    val names = load()
+ *   main.on      println(names.size)
+ *
+ * A file may be read before the one it names, so a value there may have no type yet. It then
+ * gets its type here: the written one, or that of its initializer, typed once without
+ * reporting. The file's own turn reports the errors and stores into the same field. Two values
+ * that need each other's inferred type have none, and are not found.
+ */
+final class ForeignValues(val typing: Typing, val passes: IdentityHashMap[AST.CompilationUnit, TypingBodyPass]) {
+  val declared: IdentityHashMap[Object, TypedAST.FieldDefinition] = new IdentityHashMap[Object, TypedAST.FieldDefinition]()
+  val inProgress: IdentityHashMap[Object, Object] = new IdentityHashMap[Object, Object]()
+
+  static def declarationIn(unit: AST.CompilationUnit?, name: String): AST.LocalVariableDeclaration? {
+    if unit == null { return null }
+    foreach top: Object in unit.toplevelsList() {
+      if top is AST.LocalVariableDeclaration && (top as AST.LocalVariableDeclaration).name() == name {
+        return top as AST.LocalVariableDeclaration
+      }
+    }
+    return null
+  }
+
+  def declare(owner: TypedAST.ClassDefinition, unit: AST.CompilationUnit, node: AST.LocalVariableDeclaration): TypedAST.FieldDefinition? {
+    val known: TypedAST.FieldDefinition? = declared.get(node)
+    if known != null { return known }
+    val pass: TypingBodyPass? = passes.get(unit)
+    if pass == null || inProgress.containsKey(node) { return null }
+    inProgress.put(node, node)
+    try {
+      val session = typing.session()
+      val tp = session.within(session.contextFor(unit), () -> typing.withSuppressedReporting(() -> pass.topLevelValueType(node)))
+      if tp == null || tp === TypedAST.BasicType::VOID { return null }
+      val field = new TypedAST.FieldDefinition(node.location(), Modifier::PUBLIC | Modifier::STATIC, owner, node.name(), tp)
+      if Modifier::isFinal(node.modifiers()) { field.setReadOnly(true) }
+      declared.put(node, field)
+      return field
+    } finally {
+      inProgress.remove(node)
+    }
+  }
+
+  def valueOf(owner: TypedAST.ClassType, name: String): TypedAST.FieldRef? {
+    val field: TypedAST.FieldRef? = owner.field(name)
+    if !(owner is TypedAST.ClassDefinition) {
+      if field == null || !Modifier::isStatic(field.modifier()) || !Modifier::isPublic(field.modifier()) { return null }
+      return field
+    }
+    val unit: AST.CompilationUnit? = typing.topLevelContainerOwners().get(owner.name())
+    val node = declarationIn(unit, name)
+    if node == null { return null }
+    if field != null { return field }
+    return declare(owner as TypedAST.ClassDefinition, unit!!, node)
+  }
+
+public:
+  /** The class and field of the one value called `name` in another file; null when none or several have it. */
+  def find(name: String): Object[]? {
+    if name.startsWith("onion$") { return null }
+    // The initializer of another file's value reads the ones beside it first.
+    if !inProgress.isEmpty() {
+      val own: TypedAST.ClassType? = typing.loadTopClass()
+      if own != null {
+        val beside = valueOf(own, name)
+        if beside != null { return Items::of(own, beside) }
+      }
+    }
+    var found: Object[]? = null
+    foreach owner in typing.otherTopLevelClasses() {
+      val field = valueOf(owner, name)
+      if field != null {
+        if found != null { return null }
+        found = Items::of(owner, field)
+      }
+    }
+    return found
+  }
+
+  /** The field another file already reads `node` through; null when none does. */
+  def fieldFor(node: AST.LocalVariableDeclaration): TypedAST.FieldDefinition? = declared.get(node)
+}

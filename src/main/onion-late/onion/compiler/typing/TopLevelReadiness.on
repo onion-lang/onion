@@ -1,0 +1,196 @@
+module onion.compiler.typing
+
+import {
+  java.util.ArrayList
+  java.util.Arrays
+  java.util.IdentityHashMap
+  onion.compiler.Modifier
+  onion.compiler.OnionTermScans
+  onion.compiler.TypedAST
+  onion.compiler.Types
+  onion.compiler.Typing
+}
+
+/**
+ * Gives a file's top-level values their values before other code reads them.
+ *
+ *   val names = load()                 a static field of the file's class, set by its `start`
+ *   def count(): Int = names.size      called from another file, whose `start` runs instead
+ *
+ * The file's class holds an `onion.runtime.TopLevelValues`. Each function, method, constructor
+ * and default argument that reads such a value first calls `ensure` on the holder of the class
+ * that has it. `start` and `main` say `entered`, so in the program that runs, the initializers
+ * run in their places among its statements, once. A literal `val` is a class-file constant and
+ * needs none of this.
+ */
+final class TopLevelReadiness(val typing: Typing) {
+  static val HOLDER_CLASS: String = "onion.runtime.TopLevelValues"
+  static val INITIALIZERS: String = "onion$" + "fieldinit"
+
+  static def isConstant(field: TypedAST.FieldRef): Boolean {
+    if field is TypedAST.FieldDefinition {
+      val value: Object? = (field as TypedAST.FieldDefinition).constantValue()
+      return value != null
+    }
+    return Modifier::isFinal(field.modifier())
+  }
+
+  static def noTerms(): TypedAST.Term[] = new TypedAST.Term[0]
+
+  def tell(owner: TypedAST.ClassType, holder: TypedAST.FieldRef, message: String): TypedAST.Term {
+    val method = typing.loadRequired(HOLDER_CLASS).methods(message)[0]
+    return new TypedAST.Call(new TypedAST.RefStaticField(owner, holder), method, noTerms())
+  }
+
+  /** The static field that `node` reads or sets, if it does. */
+  static def staticFieldOf(node: Object): TypedAST.FieldRef? {
+    if node is TypedAST.RefStaticField { return (node as TypedAST.RefStaticField).field() }
+    if node is TypedAST.SetStaticField { return (node as TypedAST.SetStaticField).field() }
+    return null
+  }
+
+  /** The classes whose values `node` reads or sets, itself or in a lambda. */
+  static def ownersIn(node: Object?, own: Object?, owners: IdentityHashMap[Object, TypedAST.ClassType]): void {
+    if node == null { return }
+    new OnionTermScans().exists(node!!, true, true, (n: Object) -> {
+      val field = TopLevelReadiness::staticFieldOf(n)
+      if field != null && field.name() != HOLDER && !TopLevelReadiness::isConstant(field) {
+        val owner = field.affiliation()
+        if owner !== own && TopLevelReadiness::holderOf(owner) != null { owners.put(owner, owner) }
+      }
+      return false
+    })
+  }
+
+  def calls(owners: IdentityHashMap[Object, TypedAST.ClassType]): java.util.List[TypedAST.Term] {
+    val sorted = new ArrayList[TypedAST.ClassType](owners.values())
+    sorted.sort((a: TypedAST.ClassType, b: TypedAST.ClassType) -> a.name().compareTo(b.name()))
+    val out = new ArrayList[TypedAST.Term]()
+    foreach owner in sorted { out.add(tell(owner, holderOf(owner)!!, "ensure")) }
+    return out
+  }
+
+  /** `term` after the calls it needs; itself when it needs none. */
+  def readyTerm(term: TypedAST.Term): TypedAST.Term {
+    val owners = new IdentityHashMap[Object, TypedAST.ClassType]()
+    ownersIn(term, null, owners)
+    if owners.isEmpty() { return term }
+    val terms = calls(owners)
+    terms.add(term)
+    return new TypedAST.Begin(term.location(), terms.toArray(noTerms()))
+  }
+
+  def prefix(owners: IdentityHashMap[Object, TypedAST.ClassType], rest: TypedAST.ActionStatement[]): java.util.List[TypedAST.ActionStatement] {
+    val out = new ArrayList[TypedAST.ActionStatement]()
+    foreach call in calls(owners) { out.add(new TypedAST.ExpressionActionStatement(call)) }
+    foreach statement in rest { out.add(statement) }
+    return out
+  }
+
+  /** `body` after the calls it needs; null when it needs none. */
+  def readyBlock(body: TypedAST.StatementBlock?, own: Object?): TypedAST.StatementBlock? {
+    if body == null { return null }
+    val owners = new IdentityHashMap[Object, TypedAST.ClassType]()
+    ownersIn(body, own, owners)
+    if owners.isEmpty() { return null }
+    return new TypedAST.StatementBlock(body.location(), prefix(owners, body.statements()).toArray(new TypedAST.ActionStatement[0]))
+  }
+
+  def readyDefaults(args: TypedAST.MethodArgument[]): TypedAST.MethodArgument[] {
+    val out = new TypedAST.MethodArgument[args.length]
+    for var i: Int = 0; i < args.length; i++ {
+      val value = args[i].defaultValue()
+      out[i] = if value.isPresent() {
+        new TypedAST.MethodArgument(args[i].name(), args[i].argType(), Optional::of(readyTerm(value.get())))
+      } else { args[i] }
+    }
+    return out
+  }
+
+  static def hasDefault(args: TypedAST.MethodArgument[]): Boolean {
+    foreach arg in args { if arg.defaultValue().isPresent() { return true } }
+    return false
+  }
+
+  /** Whether `method` gives the values of its own class: `start`, and what runs instead of it. */
+  static def isEntry(cls: TypedAST.ClassDefinition, method: TypedAST.MethodDefinition): Boolean {
+    if holderOf(cls) == null { return false }
+    val args = method.arguments()
+    val takesArguments = args.length == 1 && args[0].isArrayType()
+    return takesArguments && (method.name() == "start" || method.name() == INITIALIZERS || method.name() == "main")
+  }
+
+  def prepareConstructor(constructor: TypedAST.ConstructorDefinition): void {
+    val body = readyBlock(constructor.block(), null)
+    if body != null { constructor.setBlock(body) }
+    val init: TypedAST.Super? = constructor.superInitializer()
+    if init != null {
+      val terms = init.terms()
+      val ready = new TypedAST.Term[terms.length]
+      var changed = false
+      for var i: Int = 0; i < terms.length; i++ {
+        ready[i] = readyTerm(terms[i])
+        if ready[i] !== terms[i] { changed = true }
+      }
+      if changed {
+        constructor.setSuperInitializer(new TypedAST.Super(init.classType(), init.arguments(), ready, init.selfDelegation()))
+      }
+    }
+    val defaults = constructor.argumentsWithDefaults()
+    if hasDefault(defaults) { constructor.setArgumentsWithDefaults(readyDefaults(defaults)) }
+  }
+
+public:
+  static val HOLDER: String = "onion$" + "values"
+
+  static def holderOf(owner: TypedAST.ClassType): TypedAST.FieldRef? {
+    val holder: TypedAST.FieldRef? = owner.field(HOLDER)
+    return holder
+  }
+
+  /** Whether some value of the file is set by code, rather than written into the class file. */
+  static def needsInitializers(cls: TypedAST.ClassDefinition): Boolean {
+    foreach field in cls.fields() { if !isConstant(field) { return true } }
+    return false
+  }
+
+  /** Gives `cls` its holder. The answer is the statement for `start`: the program runs this file. */
+  def track(cls: TypedAST.ClassDefinition): TypedAST.ActionStatement {
+    val holderClass = typing.loadRequired(HOLDER_CLASS)
+    val holder = new TypedAST.FieldDefinition(cls.location(), Modifier::PUBLIC | Modifier::STATIC | Modifier::FINAL, cls, HOLDER, holderClass)
+    holder.setReadOnly(true)
+    cls.add(holder)
+    val constructor = holderClass.constructors()[0]
+    val literal = new TypedAST.Term[1]
+    literal[0] = new TypedAST.ClassLiteral(null, cls, constructor.getArgs()[0])
+    val made = new TypedAST.NewObject(constructor, literal)
+    val statements = new ArrayList[TypedAST.ActionStatement]()
+    statements.add(new TypedAST.ExpressionActionStatement(new TypedAST.SetStaticField(cls, holder, made)))
+    foreach statement in cls.staticInitializers() { statements.add(statement) }
+    cls.setStaticInitializers(statements.toArray(new TypedAST.ActionStatement[0]))
+    return new TypedAST.ExpressionActionStatement(tell(cls, holder, "entered"))
+  }
+
+  /** Adds the calls to `ensure` to everything in `cls` that needs one. */
+  def prepare(cls: TypedAST.ClassDefinition): void {
+    foreach method in cls.methods() {
+      if method is TypedAST.MethodDefinition {
+        val m = method as TypedAST.MethodDefinition
+        val body = readyBlock(m.block(), if isEntry(cls, m) { cls } else { null })
+        if body != null { m.setBlock(body) }
+        val defaults = m.argumentsWithDefaults()
+        if hasDefault(defaults) { m.setArgumentsWithDefaults(readyDefaults(defaults)) }
+      } else if method is TypedAST.ExtensionMethodDefinition {
+        val m = method as TypedAST.ExtensionMethodDefinition
+        val body = readyBlock(m.block(), null)
+        if body != null { m.setBlock(body) }
+      }
+    }
+    foreach constructor in cls.constructors() {
+      if constructor is TypedAST.ConstructorDefinition { prepareConstructor(constructor as TypedAST.ConstructorDefinition) }
+    }
+    val owners = new IdentityHashMap[Object, TypedAST.ClassType]()
+    foreach statement in cls.staticInitializers() { ownersIn(statement, cls, owners) }
+    if !owners.isEmpty() { cls.setStaticInitializers(prefix(owners, cls.staticInitializers()).toArray(new TypedAST.ActionStatement[0])) }
+  }
+}

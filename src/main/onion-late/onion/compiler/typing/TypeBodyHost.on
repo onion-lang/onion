@@ -220,6 +220,13 @@ public:
     if readOnly { field.setReadOnly(true) }
     return field
   }
+  /** The field of a top-level `val`/`var`: the one another file reads it through, when one does. */
+  def topLevelField(node: AST.LocalVariableDeclaration, klass: TypedAST.ClassDefinition, tp: TypedAST.Type, readOnly: Boolean): TypedAST.FieldDefinition {
+    val foreign = typing.foreignValues()
+    val known = if foreign == null { null } else { foreign.fieldFor(node) }
+    if known != null && known.`type`() == tp { return known }
+    return addStaticField(node.location(), klass, node.name(), tp, readOnly)
+  }
   def addField(klass: TypedAST.ClassDefinition, field: TypedAST.FieldDefinition): void =
     klass.add(field)
   def constantValueOf(init: AST.Expression, tp: TypedAST.Type): Object {

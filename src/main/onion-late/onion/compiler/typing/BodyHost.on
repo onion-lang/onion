@@ -134,6 +134,10 @@ public:
     (owner as TypedAST.ClassType).field(name)
   def topLevelClass(): Object =
     bodyContext.topLevelClass()
+  /** The class and field of the top-level value called `name` in another file, if one has it. */
+  def foreignValue(name: String): Object[]? {
+    return body.foreignValue(name)
+  }
   def isPrimaryParameter(name: String): Boolean =
     bodyContext.definition().primaryParameterNames().contains(name)
   def localNames(context: LocalContext): String[] =
@@ -256,11 +260,6 @@ public:
     if !(field is TypedAST.FieldDefinition) { return false }
     val value: Object? = (field as TypedAST.FieldDefinition).constantValue()
     return value != null
-  }
-  def warnTopLevelValOtherEntry(location: Location, name: String): void {
-    bodyContext.warningReporter().setSourceFile(bodyContext.sourceFile())
-    bodyContext.warningReporter().report(WarningCategory::valueOf("TopLevelValOtherEntry"), location,
-      MessageBundle::apply("warning.W0032", name))
   }
   def warnSuspiciousInterpolation(location: Object, snippet: String): void {
     bodyContext.warningReporter().setSourceFile(bodyContext.sourceFile())

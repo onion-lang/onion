@@ -21,6 +21,11 @@ public:
     new AST.MethodCall(node.location(), new AST.Id(node.location(), node.name()), "call", node.argsList(), java.util.Collections::emptyList[AST.TypeNode]())
   def typeCallOn(node: AST.MethodCall, target: TypedAST.Term, targetType: TypedAST.ObjectType, params: TypedAST.Term[], context: LocalContext, expected: TypedAST.Type): TypedAST.Term =
     calls.typeMethodCallOnObject(node, target, targetType, params, context, expected)
+  /** The class and field of the top-level value called `name` in another file, if one has it. */
+  def foreignValue(name: String): Object[]? {
+    val foreign = calls.typing().foreignValues()
+    return if foreign == null { null } else { foreign.find(name) }
+  }
   def isStatic(member: TypedAST.MemberRef): Boolean =
     Modifier::isStatic(member.modifier())
   def staticFieldRef(node: AST.Node, owner: TypedAST.ClassType, field: TypedAST.FieldRef): TypedAST.Term =

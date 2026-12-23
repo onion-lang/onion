@@ -122,6 +122,73 @@ public:
       assertSuccess("2", result)
     }
 
+    test("a transaction returns what its body returns, on a connection, a pool and a Session") {
+      val result = runScript("""
+import { onion.Db }
+
+record Job(id: Long, state: String)
+
+def claim(session: Db.Session): Job? = session.transaction { t ->
+  val job = t.queryOneAs(Job::class, "SELECT * FROM job WHERE state = 'new' FETCH FIRST ROW ONLY")
+  if job != null { t.update("UPDATE job SET state = 'taken' WHERE id = ?", job.id()) }
+  job
+}
+
+class Test {
+public:
+  static def main(args: String[]): String {
+    val db = Db::pool("jdbc:h2:mem:txvalue;DB_CLOSE_DELAY=-1")
+    db.update("CREATE TABLE job (id IDENTITY PRIMARY KEY, state VARCHAR(10))")
+    val id = db.transaction { t -> t.insert("INSERT INTO job(state) VALUES ('new')") }
+    val first = claim(db)
+    val second = db.withConnection { conn -> claim(conn) }
+    val nested = db.transaction { t -> t.transaction { inner -> inner.queryValue("SELECT state FROM job") } }
+    var left = "kept"
+    try {
+      db.transaction { t ->
+        t.update("DELETE FROM job")
+        if id == 1L { throw new RuntimeException("no") }
+        "never"
+      }
+    } catch e: RuntimeException { left = "" + db.queryValue("SELECT COUNT(*) FROM job") }
+    db.close()
+    return id + "," + first?.id() + "," + second + "," + nested + "," + left
+  }
+}
+""", "DbTransactionValue.on")
+      assertSuccess("1,1,null,taken,1", result)
+    }
+
+    test("a class of one's own that conforms to Session needs only the void transaction") {
+      val result = runScript("""
+import { onion.Db }
+
+class Fake(val real: Db.Conn) conforms Db.Session {
+public:
+  def query(sql: String, params: Object? ...): List[Map[String, Object]] = real.query(sql, params)
+  def queryAs[T](into: Class[T], sql: String, params: Object? ...): List[T] = real.queryAs(into, sql, params)
+  def queryOne(sql: String, params: Object? ...): Map[String, Object]? = real.queryOne(sql, params)
+  def queryOneAs[T](into: Class[T], sql: String, params: Object? ...): T? = real.queryOneAs(into, sql, params)
+  def queryValue(sql: String, params: Object? ...): Object? = real.queryValue(sql, params)
+  def update(sql: String, params: Object? ...): Int = real.update(sql, params)
+  def insert(sql: String, params: Object? ...): Long = real.insert(sql, params)
+  def transaction(work: Db.Work?): void { real.transaction(work) }
+}
+
+class Test {
+public:
+  static def main(args: String[]): String {
+    val db = Db::connect("jdbc:h2:mem:")
+    val fake: Db.Session = new Fake(db)
+    val seen = fake.transaction { t -> "" + t.queryValue("SELECT 5") }
+    db.close()
+    return seen
+  }
+}
+""", "DbFakeSession.on")
+      assertSuccess("5", result)
+    }
+
     test("rolls a transaction back when the body throws, and rethrows") {
       val result = runScript("""
 class Test {

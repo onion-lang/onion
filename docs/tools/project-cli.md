@@ -1,8 +1,8 @@
-# Project CLI (onion new/init/build/run/test/search/add/package/publish/clean)
+# Project CLI (onion new/init/build/run/test/check/explain/search/add/remove/outdated/update/package/publish/clean)
 
 The `onion` command also understands a small, convention-over-configuration
 project workflow. It sits alongside the script runner and REPL: `new`, `init`,
-`build`, `run`, `test`, `search`, `add`, `package`, `publish`, and `clean` are reserved only when they are the exact
+`build`, `run`, `test`, `check`, `explain`, `mcp`, `search`, `add`, `remove`, `outdated`, `update`, `package`, `publish`, and `clean` are reserved only when they are the exact
 first argument, so every existing `onion [options] file.on [args...]` and
 `onion repl` invocation keeps working unchanged.
 
@@ -70,10 +70,16 @@ onion init [--web] [<name>]
 onion build [--verbose]
 onion run [--verbose] [-- <arguments...>]
 onion test [--verbose] [--coverage] [--report-xml <path>] [<name>...]
+onion check [--format text|json|github] [--deny-warnings] [<path>...]
+onion explain <code>
+onion mcp [--read-only]
 onion search [<word>...]
 onion add <group:artifact[:version]>
 onion add --path <dir>
 onion add --git <url> [--tag <tag> | --rev <commit>]
+onion remove <name>...
+onion outdated
+onion update [--major] [<name>...]
 onion package [-o <file.jar>]
 onion publish [--dry-run | --release]
 onion clean
@@ -107,6 +113,21 @@ Makes a web app instead: a typed JSON API, a page that uses it, and a test. See
 
 - `onion init --web` makes it in the current directory.
 - It refuses, writing nothing, when `src/`, `tests/` or `web/` exists.
+
+### When `onion run` fails
+
+An exception nobody caught is reported with its file, its line and the calls that led there. The
+exit code is `1`:
+
+```text
+$ onion run
+src/ink.on:2: error: IllegalArgumentException: negative count: ink
+  2 |   if n < 0 { throw new IllegalArgumentException("negative count: " + name) }
+  called from src/main.on:2 (main)
+  (onion run --verbose shows the full JVM trace)
+```
+
+`--verbose` adds Java's stack trace.
 
 ### `onion test <name>...`
 
@@ -167,6 +188,51 @@ Wrote /home/me/calc/target/coverage/index.html and /home/me/calc/target/coverage
   test starts as another process.
 - The exit code still says only whether the tests passed.
 
+### `onion check`
+
+Finds the errors and warnings without running anything:
+
+```text
+$ onion check
+src/main.on:3:14: [E0000] type Int is expected, but type String is used. Consider a cast or check return type.
+  3 | val x: Int = "s"
+    |              ~~~
+Checked 12 file(s): 1 error(s), 0 warning(s)
+```
+
+- **In a project** it checks every file under `src/` and `tests/`. `onion build` does not compile
+  the tests.
+- **With paths** it checks those scripts and directories. A file of a project is checked with its
+  whole project, a script on its own.
+- **Your code does not run,** and nothing is written into the project. Contract predicates that a
+  build evaluates are not evaluated either: `onion build` can still report `E0113`. Other Onion
+  projects it depends on by path or git are the exception: they are built first, as in a build.
+- **The exit code** is `1` when there is an error. `--deny-warnings` makes it `1` for a warning too.
+
+| `--format` | For |
+|---|---|
+| `text` | People. The default |
+| `json` | Programs: `diagnostics` holds the file, position, severity, code and message of each |
+| `github` | GitHub Actions, which shows each message on its line of the pull request |
+
+### `onion explain`
+
+Says what an error or warning code means, from the documentation of the installed version:
+
+```text
+$ onion explain E0066
+`E0066` — Raw generic type not allowed
+
+A generic type was used without type arguments. ...
+```
+
+It needs no network. In a Japanese locale the text is Japanese.
+
+### `onion mcp`
+
+Starts a Model Context Protocol server, so that an AI agent can check and run Onion code and look
+things up. See [Onion with an AI Agent](ai-agents.md).
+
 ### `onion search`
 
 Finds Onion libraries in a public list, and prints the command that adds each one:
@@ -208,6 +274,40 @@ Added greeter = { path = "../greeter" }
 - **The rest of the file stays as it is**, comments included.
 
 `onion.lock` is brought up to date by the next `build`, `run` or `test`.
+
+### `onion outdated`, `onion update`
+
+`outdated` lists the dependencies that have a newer version. `update` takes the ones that should
+not break your code:
+
+```text
+$ onion outdated
+Library                    Now       Compatible  Newest
+com.google.code.gson:gson  2.10.1    2.15.0      2.15.0
+com.google.guava:guava     31.1-jre  -           33.8.0-jre
+$ onion update
+Changed com.google.code.gson:gson from 2.10.1 to 2.15.0
+com.google.guava:guava 33.8.0-jre may break your code. To take it: onion update --major com.google.guava:guava
+```
+
+- **Compatible** means the same first number: 2.10 to 2.15. Before 1.0 it means the same first
+  two: 0.4.1 to 0.4.9. This is a convention; a library may not keep to it, so run your tests.
+- **`--major`** takes the newest version whatever its number.
+- **Names** limit the update: `onion update gson`. Write `group:artifact` when two libraries share
+  the short name.
+- **All or nothing.** If the new versions cannot be resolved together, `onion.toml` stays as it was.
+- **A git dependency** moves to a newer version tag. One with `rev`, and one with `path`, is left alone.
+- **Pre-releases are skipped**, unless you are on one. A variant stays itself: `-jre` never becomes
+  `-android`.
+
+### `onion remove`
+
+Takes dependencies out of `onion.toml`:
+
+```text
+$ onion remove gson
+Removed "com.google.code.gson:gson" = "2.15.0"
+```
 
 ### `onion package`
 
@@ -433,7 +533,7 @@ onion doc -d api src/main.on src/util.on
 Doc comments (`/** … */`) on classes, interfaces, records, enums and methods are carried
 across, not just the signatures.
 
-`build`, `run`, `test`, `add`, `package`, `publish`, `doc`, `fmt`, and `clean` start at the current directory and walk
+`build`, `run`, `test`, `add`, `remove`, `outdated`, `update`, `package`, `publish`, `doc`, `fmt`, and `clean` start at the current directory and walk
 upward until they find `onion.toml`, so any of them also work from `src/`,
 `tests/`, or another nested subdirectory of the project — there is no need to
 `cd` back to the project root first.
@@ -824,7 +924,7 @@ that is itself a symbolic link rather than following it.
 
 ## Script and REPL Compatibility
 
-`new`, `init`, `build`, `run`, `test`, `search`, `add`, `package`, `publish`, and `clean` are reserved only as the exact
+`new`, `init`, `build`, `run`, `test`, `search`, `add`, `remove`, `outdated`, `update`, `package`, `publish`, and `clean` are reserved only as the exact
 first argument. Anything else — including a file that happens to be named
 `build.on`, or `--` prefixed options — is passed through unchanged to the
 existing script runner, and `onion repl [options...]` still starts the

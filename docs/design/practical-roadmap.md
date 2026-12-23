@@ -143,6 +143,42 @@ Found by [`dogfood/sheet`](https://github.com/onion-lang/onion/tree/main/dogfood
 - [x] The error for `xs.sort { a, b -> ... }`, Java's method that returns nothing, names `sortedBy`.
 - [x] A null check of a local no longer changes the type of a field of the same name.
 
+## Third round
+
+Planned 2026-12-22: what a professional programmer expects around a language before using it at
+work. The question for each item was "what would a team ask for in its first week?".
+
+| The question | The answer before this round |
+|---|---|
+| Can my AI agent write it? | It guesses from Java and Scala, and nothing tells it the errors or the library |
+| What do I run before a commit, or in CI? | `onion build`, which skips the tests and runs contract predicates |
+| Which of my libraries are out of date? | Open each one's page on Maven Central |
+| How do I change a table that holds data? | By hand; nothing records what was run |
+| Which lines do my tests not reach? | No answer |
+| How do I deploy, monitor and debug it? | Spread over five pages, or missing |
+
+### 13. Checks for people, CI and agents
+
+- [x] `onion check` finds the errors of a project, tests included, and runs nothing. It also
+      writes JSON and GitHub annotations.
+- [x] `onion explain E0066` says what a code means, offline.
+- [x] `onion mcp`: an MCP server, so that an AI agent can check code, run it and look things up.
+
+### 14. Libraries over time
+
+- [x] `onion outdated`, `onion update` and `onion remove`: see newer versions, take them, drop a library.
+- [x] `db.migrate("migrations")`: versioned changes to a schema, applied once each.
+
+### 15. Tests and the editor
+
+- [x] `onion test --coverage`: line coverage, as a page for people and a file for CI.
+- [ ] Quick fixes and inlay hints in the editor, a debugger configuration for VS Code.
+
+### 16. Pages and automation for teams
+
+- [ ] Guides for Java, Kotlin and Python programmers; testing, databases, debugging, operation.
+- [ ] A GitHub Action that installs Onion.
+
 ## Not planned
 
 - **Incremental compilation.** A full build of 38,000 lines takes seconds. Revisit when a real

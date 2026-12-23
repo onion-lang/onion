@@ -3364,6 +3364,45 @@ db.close()
 - すべての接続が 30 秒間使用中のままなら、呼び出しは失敗します。
 - 本数を省いた `Db::pool(url)` と `Db::pool(url, user, password)` は最大 10 本です。
 
+### スキーマのマイグレーション
+
+マイグレーションは、テーブルの構造を順番に変えていく SQL のファイルです。`migrate` は、その
+データベースでまだ実行していないファイルを実行し、記録します。プログラムの起動時に呼びます。
+
+```text
+migrations/001_users.sql
+migrations/002_add_email.sql
+```
+
+```onion
+foreach name in db.migrate("migrations") { Log::info("applied " + name) }
+```
+
+- **ファイル名**は、番号、`_`、説明の順です。番号の順に実行します。`2_` は `10_` より先です。
+  `20261222093000_users.sql` のように日時も使えます。
+- **それぞれ1回だけ実行します。** 実行したものと日時は `onion_migrations` テーブルに残ります。
+- **実行済みのファイルは変えられません。** 変えるとエラーです。実行済みのものより小さい番号の
+  ファイルを足してもエラーです。どちらの場合も何も実行しません。新しい変更は新しいファイルに書きます。
+- **1つのファイルが1つのトランザクションです。** 文が失敗すると、エラーにファイルと行が出ます。
+  PostgreSQL と SQLite は、そのファイル全体を取り消します。MySQL、MariaDB、H2 はスキーマの変更を
+  取り消せません。そこでは1つのファイルに変更を1つだけ書いてください。
+- **複数のサーバーが同時に起動してもかまいません。** PostgreSQL、MySQL、MariaDB、SQLite では、1台が
+  実行し、ほかは待ちます。
+- **トランザクションの中で実行できない文**もあります。PostgreSQL の `CREATE INDEX CONCURRENTLY`
+  などです。その文だけのファイルに `-- onion:no-transaction` という行を書きます。
+- **1つの jar にまとめたプログラム**では、スクリプトそのものを渡します。
+
+```onion
+db.migrate([
+  "001_users": "CREATE TABLE users (id INT PRIMARY KEY, name VARCHAR(64))",
+  "002_add_email": "ALTER TABLE users ADD COLUMN email VARCHAR(255)"
+])
+```
+
+元に戻す機能はありません。変更を取り消すときは、逆の変更をするマイグレーションを書きます。
+
+### 両方に共通の型
+
 `Db.Session` は `Conn` と `Pool` に共通のインターフェースです。文を実行するだけのクラスは `Db.Session` を
 受け取るようにすると、テストでは 1 本の接続を渡せます。
 

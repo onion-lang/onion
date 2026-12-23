@@ -1,0 +1,95 @@
+import {
+  java.nio.file.Files
+  java.nio.file.Path
+  onion.tools.project.OnionDependencyUpdate
+  regression.Invocation
+  regression.RepositorySuite
+}
+
+class UpdateDependencySpec extends RepositorySuite {
+  /** `lib` with these versions listed; only 1.0.0 and 2.0.0 have a jar. */
+  def listed(versions: List[String]): Path {
+    val repo = managed()
+    val items = String::join("", versions.map { each -> "<version>" + each + "</version>" })
+    write(repo, prefix + "/lib/maven-metadata.xml", "<metadata><versioning><versions>" + items + "</versions></versioning></metadata>")
+    return repo
+  }
+
+  def project(entries: String, repo: Path): Path {
+    val root = createProject().root()
+    write(root, "onion.toml", "[package]\nname = \"demo\"\nversion = \"1.0.0\"\n\n[dependencies]\n" + entries +
+      "\n[[repositories]]\nurl = \"" + repo.toUri() + "\"\n")
+    return root
+  }
+
+  def text(root: Path): String = Files::readString(root.resolve("onion.toml"))
+
+  val lib: String = group + ":lib"
+
+public:
+  def this {
+    test("compatible means the same first number, or the same first two before 1.0") {
+      val versions = ["0.4.1", "0.4.9", "0.5.0", "1.2.0", "1.10.0", "2.0.0", "3.0.0-rc1"]
+      assertEquals(OnionDependencyUpdate::newer("1.2.0", versions, true), "1.10.0")
+      assertEquals(OnionDependencyUpdate::newer("1.2.0", versions, false), "2.0.0")
+      assertEquals(OnionDependencyUpdate::newer("0.4.1", versions, true), "0.4.9")
+      assertEquals(OnionDependencyUpdate::newer("2.0.0", versions, false), null)
+      assertEquals(OnionDependencyUpdate::newer("9.0.0", versions, false), null)
+    }
+
+    test("a variant stays itself, a date is not newer than a number, and a pre-release moves on") {
+      assertEquals(OnionDependencyUpdate::newer("33.0.0-jre", ["33.1.0-android", "33.1.0-jre", "33.2.0-android"], true), "33.1.0-jre")
+      assertEquals(OnionDependencyUpdate::newer("2.11.0", ["2.11.0", "2.18.0", "20030203.000550"], false), "2.18.0")
+      assertEquals(OnionDependencyUpdate::newer("20231013", ["20231013", "20240303"], false), "20240303")
+      assertEquals(OnionDependencyUpdate::newer("2.0-rc1", ["1.9", "2.0-rc1", "2.0-rc2"], false), "2.0-rc2")
+      assertEquals(OnionDependencyUpdate::newer("2.0-rc1", ["2.0-rc2", "2.0"], true), "2.0")
+      assertEquals(OnionDependencyUpdate::newer("v1.9.0", ["v1.9.0", "v1.10.0"], true), "v1.10.0")
+    }
+
+    test("outdated lists what has a newer version") {
+      val root = project("\"" + lib + "\" = \"1.0.0\"\n", listed(["1.0.0", "2.0.0"]))
+      val before = text(root)
+      val result = invoke(["outdated"], root)
+      assertEquals(result.exitCode(), 0)
+      val lines = result.stdout().split("\n").toList
+      assertEquals(lines[0].trim().split(" +").toList, ["Library", "Now", "Compatible", "Newest"])
+      assertEquals(lines[1].trim().split(" +").toList, [lib, "1.0.0", "-", "2.0.0"])
+      assertEquals(text(root), before)
+      val current = project("\"" + lib + "\" = \"2.0.0\"\n", listed(["1.0.0", "2.0.0"]))
+      assertEquals(invoke(["outdated"], current), new Invocation(0, "Every dependency is at its newest version\n", ""))
+    }
+
+    test("update leaves a new major version alone until --major asks for it") {
+      val root = project("# json\n\"" + lib + "\" = \"1.0.0\" # why\n", listed(["1.0.0", "2.0.0"]))
+      val before = text(root)
+      assertEquals(invoke(["update"], root), new Invocation(0,
+        "Nothing to update\n" + lib + " 2.0.0 may break your code. To take it: onion update --major " + lib + "\n", ""))
+      assertEquals(text(root), before)
+      assertEquals(invoke(["update", "--major", "lib"], root), new Invocation(0, "Changed " + lib + " from 1.0.0 to 2.0.0\n", ""))
+      assertEquals(text(root), before.replace("\"1.0.0\" # why", "\"2.0.0\" # why"))
+    }
+
+    test("an update that cannot be resolved changes nothing") {
+      val root = project("\"" + lib + "\" = \"1.0.0\"\n", listed(["1.0.0", "1.5.0"]))
+      val before = text(root)
+      val result = invoke(["update"], root)
+      assertEquals(result.exitCode(), 1)
+      assert(result.stderr().startsWith("error: Could not resolve dependencies:"), result.stderr())
+      assertEquals(text(root), before)
+    }
+
+    test("remove takes the line out and leaves the rest") {
+      val mid = "\"" + group + ":mid\" = \"1.0.0\"\n"
+      val root = project(mid + "\"" + lib + "\"  =  \"1.0.0\"  # old\n# the end\n", managed())
+      val before = text(root)
+      assertEquals(invoke(["remove", "lib"], root), new Invocation(0, "Removed \"" + lib + "\" = \"1.0.0\"\n", ""))
+      assertEquals(text(root), before.replace("\"" + lib + "\"  =  \"1.0.0\"  # old\n", ""))
+      val missing = invoke(["remove", "lib"], root)
+      assertEquals(missing.exitCode(), 1)
+      assert(missing.stderr().contains("onion.toml has no dependency lib (it has " + group + ":mid)"), missing.stderr())
+      foreach args in [["remove"], ["update", "--all"], ["outdated", "x"]] { assertEquals(invoke(args, root).exitCode(), 2) }
+    }
+  }
+}
+
+new UpdateDependencySpec().run()

@@ -1,0 +1,277 @@
+module onion.tools.mcp
+
+import {
+  java.io.PrintStream
+  java.nio.file.Files
+  java.nio.file.Path
+  java.util.ArrayList
+  java.util.LinkedHashMap
+  onion.compiler.AST
+  onion.compiler.CompilerConfig
+  onion.tools.check.CheckReport
+  onion.tools.check.CheckResult
+  onion.tools.check.Finding
+  onion.tools.check.Manual
+  onion.tools.check.SourceCheck
+  onion.tools.lsp.LspMember
+  onion.tools.lsp.LspMemberCompletion
+  onion.tools.lsp.LspMemberRank
+  onion.tools.project.OnionProjectFiles
+  onion.tools.project.ProjectFailure
+}
+
+/** What a tool says. `isError` tells the model that the call did not do its work. */
+record McpAnswer(text: String, isError: Boolean)
+
+/** One tool: its name, what the model reads about it, and its parameters. */
+record McpTool(name: String, title: String, description: String, properties: Map[String, Object?], required: List[String],
+               readOnly: Boolean) {
+public:
+  def toMap(): Map[String, Object?] {
+    val schema: Map[String, Object?] = ["type": "object", "properties": properties, "required": required, "additionalProperties": false]
+    val hints: Map[String, Object?] = ["title": title, "readOnlyHint": readOnly, "destructiveHint": !readOnly, "openWorldHint": !readOnly]
+    return ["name": name, "title": title, "description": description, "inputSchema": schema, "annotations": hints]
+  }
+}
+
+/** The tools of `onion mcp`. `cwd` is what relative paths start from. */
+final class McpTools(val cwd: Path, val readOnly: Boolean, val log: PrintStream) {
+  static val SHOWN_FINDINGS: Int = 40
+  static val SHOWN_SECTIONS: Int = 5
+  static val SECTION_LENGTH: Int = 4000
+
+  static def text(description: String): Map[String, Object?] = ["type": "string", "description": description]
+
+  static def texts(description: String): Map[String, Object?] {
+    val item: Map[String, Object?] = ["type": "string"]
+    return ["type": "array", "items": item, "description": description]
+  }
+
+  static def directory(): Map[String, Object?] = text("Working directory. Default: the server's.")
+
+  static def all(): List[McpTool] {
+    val seconds: Map[String, Object?] = ["type": "integer", "minimum": 1, "maximum": 600, "description": "Time limit. Default: 60."]
+    val language: Map[String, Object?] = ["type": "string", "enum": ["en", "ja"], "description": "Default: en."]
+    return [
+      new McpTool("check", "Check Onion code",
+        "Type-checks Onion code and returns the compiler's errors and warnings. Runs nothing. Give `code` for a snippet, or `paths`; " +
+          "with neither, checks the project around the working directory, tests included. Use it after every edit of a .on file.",
+        ["code": text("A complete Onion source to check."), "paths": texts("Files or directories."), "directory": directory()], [], true),
+      new McpTool("run", "Run an Onion program",
+        "Runs an Onion script (`code` or `path`) and returns its exit code, standard output and standard error. With neither, runs the " +
+          "project around the working directory. The program has the user's own rights.",
+        ["code": text("A complete Onion source to run."), "path": text("A .on file to run."), "args": texts("Arguments for the program."),
+         "stdin": text("What the program reads from standard input."), "timeoutSeconds": seconds, "directory": directory()], [], false),
+      new McpTool("test", "Run a project's tests",
+        "Runs `onion test` in a project and returns the report. `names` limits it to the tests whose `<file> / <suite> / <test>` contains one of them.",
+        ["names": texts("Parts of test names."), "timeoutSeconds": seconds, "directory": directory()], [], false),
+      new McpTool("members", "List a type's members",
+        "Lists the methods and fields of a type with their signatures, extension methods included: what can follow `.` on a value, or `::` " +
+          "on the type with `static`. Use it instead of guessing a method's name.",
+        ["type": text("A type as written in Onion: String, List[Int], Map[String, Int], Files, java.time.LocalDate."),
+         "static": ["type": "boolean", "description": "List static members (`Type::name`). Default: false. A library module such as Files or Json has only these."],
+         "filter": text("Only names that contain this, in any case.")], ["type"], true),
+      new McpTool("docs", "Read the Onion documentation",
+        "Searches the documentation of the installed version and returns the best sections. `page` returns a whole page instead, for example " +
+          "tools/ai-agents (the language on one page), guide/overview, reference/stdlib, tools/project-cli.",
+        ["query": text("Words to look for, such as: read csv file."), "page": text("A page to return whole."), "language": language], [], true),
+      new McpTool("explain", "Explain an error code",
+        "Says what an error or warning code of the Onion compiler means and how to fix it.",
+        ["code": text("A code such as E0000 or W0015."), "language": language], ["code"], true)
+    ]
+  }
+
+  static def string(arguments: Map[String, Object?], name: String): String? {
+    val value = arguments[name]
+    if value == null { return null }
+    if !(value is String) { throw new IllegalArgumentException("`" + name + "` must be a string") }
+    return value as String
+  }
+
+  static def strings(arguments: Map[String, Object?], name: String): List[String] {
+    val out = new ArrayList[String]()
+    val value = arguments[name]
+    if value == null { return out }
+    if !(value is List) { throw new IllegalArgumentException("`" + name + "` must be a list of strings") }
+    foreach each: Object? in value as List[Object?] {
+      if !(each is String) { throw new IllegalArgumentException("`" + name + "` must be a list of strings") }
+      out.add(each as String)
+    }
+    return out
+  }
+
+  static def seconds(arguments: Map[String, Object?]): Int {
+    val value = arguments["timeoutSeconds"]
+    if value == null { return 60 }
+    if !(value is Number) || (value as Number).doubleValue() < 1.0 || (value as Number).doubleValue() > 600.0 {
+      throw new IllegalArgumentException("`timeoutSeconds` must be from 1 to 600")
+    }
+    return (value as Number).intValue()
+  }
+
+  def directoryOf(arguments: Map[String, Object?]): Path {
+    val given = string(arguments, "directory")
+    val chosen = if given == null { cwd } else { cwd.resolve(given!!).normalize() }
+    if !Files::isDirectory(chosen) { throw new IllegalArgumentException("No such directory: " + chosen) }
+    return chosen
+  }
+
+  static def report(result: CheckResult): String {
+    // Errors first: they are what stops the program, and the list may be cut.
+    val ordered = new ArrayList[Finding]()
+    foreach f in result.findings() { if f.isError() { ordered.add(f) } }
+    foreach f in result.findings() { if !f.isError() { ordered.add(f) } }
+    val out = new StringBuilder()
+    for var i: Int = 0; i < ordered.size() && i < SHOWN_FINDINGS; i++ { out.append(ordered[i].text()).append("\n") }
+    if ordered.size() > SHOWN_FINDINGS { out.append("... and " + (ordered.size() - SHOWN_FINDINGS) + " more\n") }
+    foreach note in result.notes() { out.append("note: ").append(note).append("\n") }
+    return out.append(CheckReport::summary(result)).toString()
+  }
+
+  /** `code` in a file of its own, `code.on`, while `use` works with it: diagnostics quote the source. */
+  static def inFile(code: String, use: (Path) -> McpAnswer): McpAnswer {
+    val scratch = Files::createTempDirectory("onion-mcp-").toRealPath()
+    try {
+      return use(Files::writeString(scratch.resolve("code.on"), code))
+    } finally { new OnionProjectFiles().deleteTree(scratch, scratch.getParent()) }
+  }
+
+  // The compiler's class tables are per compilation, but one at a time keeps memory bounded.
+  synchronized def check(arguments: Map[String, Object?]): McpAnswer {
+    val code = string(arguments, "code")
+    if code != null {
+      return inFile(code!!, (file: Path) -> new McpAnswer(report(new SourceCheck(file.getParent(), log).paths([file])), false))
+    }
+    val checker = new SourceCheck(directoryOf(arguments), log)
+    val paths = new ArrayList[Path]()
+    foreach each in strings(arguments, "paths") { paths.add(Path::of(each)) }
+    return new McpAnswer(report(checker.paths(paths)), false)
+  }
+
+  def execute(arguments: Map[String, Object?], call: McpCall): McpAnswer {
+    val code = string(arguments, "code")
+    val path = string(arguments, "path")
+    if code != null && path != null { throw new IllegalArgumentException("Give `code` or `path`, not both") }
+    val words = new ArrayList[String]()
+    val args = strings(arguments, "args")
+    val run = new McpRun(directoryOf(arguments), seconds(arguments), string(arguments, "stdin"), call)
+    if path != null {
+      words.add(path!!)
+      words.addAll(args)
+      return run.start(words)
+    }
+    if code == null {
+      words.add("run")
+      if !args.isEmpty() { words.add("--") }
+      words.addAll(args)
+      return run.start(words)
+    }
+    return inFile(code!!) { file ->
+      words.add(file.toString())
+      words.addAll(args)
+      val answer = run.start(words)
+      new McpAnswer(answer.text().replace(file.toString(), "code.on"), answer.isError())
+    }
+  }
+
+  def test(arguments: Map[String, Object?], call: McpCall): McpAnswer {
+    val words = new ArrayList[String]()
+    words.add("test")
+    foreach name in strings(arguments, "names") {
+      if name.startsWith("-") { throw new IllegalArgumentException("Not a test name: " + name) }
+      words.add(name)
+    }
+    return new McpRun(directoryOf(arguments), seconds(arguments), null, call).start(words)
+  }
+
+  synchronized def members(arguments: Map[String, Object?]): McpAnswer {
+    val written = (string(arguments, "type") ?: "").strip()
+    if !written.matches("[\\p{L}\\p{N}_.\\[\\], ?]+") { throw new IllegalArgumentException("`type` must be a type, such as List[Int]") }
+    val statics = arguments["static"] == true
+    val filter = (string(arguments, "filter") ?: "").toLowerCase(java.util.Locale::ROOT)
+    val source = if statics { "val probed: Object? = " + written + "::x\n" } else { "def probed(value: " + written + "): void {\n  value.x\n}\n" }
+    val at = source.lastIndexOf(if statics { "::x" } else { ".x" }) + (if statics { 2 } else { 1 })
+    val found = LspMemberCompletion::members(CompilerConfig::forEditor(["."]), "code.on", source,
+      LspMemberCompletion::positionAt(source, at)!!, new ArrayList[AST.CompilationUnit]())
+    if found == null { return new McpAnswer("Unknown type: " + written + ". A Java class outside java.lang, java.util and java.io needs its full name.", true) }
+    val lines = new ArrayList[String]()
+    foreach m: LspMember in found!! {
+      if m.rank() == LspMemberRank::Universal || !m.name().toLowerCase(java.util.Locale::ROOT).contains(filter) { continue }
+      val more = if m.overloads() > 0 { "  // and " + m.overloads() + " more overload(s)" } else { "" }
+      lines.add(m.name() + (if m.isField() { "" } else { "(" + m.parameters() + ")" }) + ": " + m.result() + more)
+    }
+    if lines.isEmpty() {
+      return new McpAnswer("No " + (if statics { "static" } else { "instance" }) + " member of " + written + " matches. Try `static`: " + !statics + ".", false)
+    }
+    java.util.Collections::sort(lines)
+    return new McpAnswer(String::join("\n", lines), false)
+  }
+
+  static def languageOf(arguments: Map[String, Object?]): String = if arguments["language"] == "ja" { "ja" } else { "en" }
+
+  static def docs(arguments: Map[String, Object?]): McpAnswer {
+    val language = languageOf(arguments)
+    val page = string(arguments, "page")
+    if page != null {
+      val text = Manual::page(language, page!!.replaceAll("\\.md$", ""))
+      if text != null { return new McpAnswer(text!!, false) }
+      return new McpAnswer("No page " + page + ". The pages: " + String::join(", ", Manual::pages(language)), true)
+    }
+    val query = string(arguments, "query")
+    if query == null || query!!.isBlank() { throw new IllegalArgumentException("Give `query` or `page`") }
+    val found = Manual::search(language, query!!, SHOWN_SECTIONS)
+    if found.isEmpty() { return new McpAnswer("Nothing found. The pages: " + String::join(", ", Manual::pages(language)), false) }
+    val out = new StringBuilder()
+    foreach s in found {
+      val body = if s.text().length() > SECTION_LENGTH { s.text().substring(0, SECTION_LENGTH) + "\n... (cut; the page has the rest)" } else { s.text() }
+      out.append("## ").append(s.title()).append("  (page ").append(s.page()).append(")\n\n").append(body).append("\n\n")
+    }
+    return new McpAnswer(out.toString().strip(), false)
+  }
+
+  static def explain(arguments: Map[String, Object?]): McpAnswer {
+    val code = string(arguments, "code") ?: ""
+    val text = Manual::explain(languageOf(arguments), code)
+    return if text == null { new McpAnswer("There is no code " + code + ". Codes look like E0000 or W0015.", true) } else { new McpAnswer(text!!, false) }
+  }
+
+public:
+  // Clients cut this text at about 2 KB.
+  static val INSTRUCTIONS: String =
+    "Onion is a statically typed JVM language for scripts and programs (.on files). It is not Java, Scala or Kotlin. " +
+    "Read the docs page tools/ai-agents before writing much of it. After each edit, call `check`. " +
+    "Look a method up with `members` or `docs` instead of guessing.\n" +
+    "Most often wrong:\n" +
+    "- No parentheses around conditions: if x > 0 { }, while c { }, foreach x in xs { }, for var i: Int = 0; i < 3; i++ { }\n" +
+    "- Types: Int, Long, Double, Boolean, String; generics in brackets: List[Int]; nullable: String?; cast: (x as Foo).bar()\n" +
+    "- Static members use ::, as in Files::readText(p), Long::toString(1L), System::out\n" +
+    "- Match: n match { case 1 | 2 => a  case _ => b }; by type: v match { case s: String => a  case _ => b }\n" +
+    "- Lambdas: xs.map { x -> x * 2 }; interpolation: \"n = \#{n}\"; literals: [1, 2], [\"a\": 1], [:]\n" +
+    "- Classes: class A(val x: Int) extends B conforms I { public: def f(): Int = x }; constructor: def this(n: Int) { }\n" +
+    "- Records: record P(x: Int, y: Int); read a component with p.x()\n" +
+    "- Imports: import { java.time.LocalDate; java.util.concurrent.* }\n" +
+    "- No ternary, use if c { a } else { b }; no ??, use a ?: b; a null check narrows a val"
+
+  def has(name: String): Boolean {
+    foreach each in all() { if each.name() == name { return each.readOnly() || !readOnly } }
+    return false
+  }
+
+  def list(): List[Object?] {
+    val out = new ArrayList[Object?]()
+    foreach each in all() { if each.readOnly() || !readOnly { out.add(each.toMap()) } }
+    return out
+  }
+
+  def call(name: String, arguments: Map[String, Object?], running: McpCall): McpAnswer {
+    try {
+      if name == "check" { return check(arguments) }
+      if name == "run" { return execute(arguments, running) }
+      if name == "test" { return test(arguments, running) }
+      if name == "members" { return members(arguments) }
+      if name == "docs" { return docs(arguments) }
+      return explain(arguments)
+    } catch problem: IllegalArgumentException { return new McpAnswer(problem.getMessage(), true) }
+    catch failure: ProjectFailure { return new McpAnswer(failure.error().message(), true) }
+  }
+}

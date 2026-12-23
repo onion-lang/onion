@@ -1,0 +1,253 @@
+module onion.tools.mcp
+
+import {
+  java.io.BufferedReader
+  java.io.InputStream
+  java.io.InputStreamReader
+  java.io.PrintStream
+  java.nio.charset.StandardCharsets
+  java.nio.file.Path
+  java.util.concurrent.ConcurrentHashMap
+  java.util.concurrent.ExecutorService
+  java.util.concurrent.Executors
+  java.util.concurrent.TimeUnit
+  onion.tools.OnionVersion
+}
+
+/** A request that cannot be served, as a JSON-RPC error. */
+final class McpError(val number: Int, message: String, val details: Object?) extends RuntimeException(message) {
+public:
+  def code(): Int = number
+  def data(): Object? = details
+}
+
+/** A tool call that is running. Cancelling it stops the program it started. */
+final class McpCall {
+  var child: Process? = null
+  var stopped: Boolean = false
+
+  static def kill(process: Process): void {
+    val children = process.descendants().toList()
+    process.destroyForcibly()
+    foreach each in children { each.destroyForcibly() }
+  }
+
+public:
+  def this {}
+
+  synchronized def started(process: Process): void {
+    child = process
+    if stopped { kill(process) }
+  }
+
+  /** Stops the program, and still answers. */
+  synchronized def cancelProcess(): void {
+    val running = child
+    if running != null { kill(running!!) }
+  }
+
+  synchronized def cancel(): void {
+    stopped = true
+    cancelProcess()
+  }
+
+  synchronized def cancelled(): Boolean = stopped
+}
+
+/**
+ * `onion mcp`: a Model Context Protocol server on standard input and output, one JSON-RPC
+ * message a line.
+ *
+ * It speaks revision 2026-07-28, where each request names its version in `_meta`, and the
+ * earlier ones that open with `initialize`.
+ */
+final class McpServer {
+  static val CURRENT: String = "2026-07-28"
+  static val WITH_HANDSHAKE: List[String] = ["2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"]
+  static val PREFIX: String = "io.modelcontextprotocol/"
+  static val INVALID_REQUEST: Int = -32600
+  static val UNKNOWN_METHOD: Int = -32601
+  static val INVALID_PARAMS: Int = -32602
+  static val UNSUPPORTED_VERSION: Int = -32022
+
+  val tools: McpTools
+  val out: PrintStream
+  val calls: ConcurrentHashMap[Object, McpCall] = new ConcurrentHashMap[Object, McpCall]()
+  // The type checker recurses as deep as the source nests.
+  val workers: ExecutorService = Executors::newCachedThreadPool { task ->
+    val thread = new Thread(null, task, "onion-mcp", 16777216L)
+    thread.setDaemon(true)
+    thread
+  }
+
+  synchronized def send(message: Map[String, Object?]): void {
+    out.print(Json::stringify(message) + "\n")
+    out.flush()
+  }
+
+  def reply(id: Object, result: Map[String, Object?]): void { send(["jsonrpc": "2.0", "id": id, "result": result]) }
+
+  def fail(id: Object?, code: Int, message: String, data: Object?): void {
+    val error: Map[String, Object?] = ["code": code, "message": message]
+    if data != null { error.put("data", data) }
+    send(["jsonrpc": "2.0", "id": id, "error": error])
+  }
+
+  static def identity(): Map[String, Object?] = ["name": "onion", "title": "Onion", "version": OnionVersion::value()]
+
+  /** Adds what revision 2026-07-28 wants in every result. */
+  static def complete(result: Map[String, Object?], modern: Boolean): Map[String, Object?] {
+    if modern {
+      result.put("resultType", "complete")
+      result.put("_meta", [PREFIX + "serverInfo": identity()])
+    }
+    return result
+  }
+
+  /** The answer to a list, which a client may keep: it only changes with the version of Onion. */
+  static def cacheable(result: Map[String, Object?], modern: Boolean): Map[String, Object?] {
+    if modern {
+      result.put("ttlMs", 3600000)
+      result.put("cacheScope", "public")
+    }
+    return complete(result, modern)
+  }
+
+  static def objectOf(value: Object?): Map[String, Object?] =
+    if value is Map { value as Map[String, Object?] } else { new java.util.LinkedHashMap[String, Object?]() }
+
+  /** Whether the request is of revision 2026-07-28; an error when it names another version. */
+  static def isModern(params: Map[String, Object?]): Boolean {
+    val meta = objectOf(params["_meta"])
+    val version = meta[PREFIX + "protocolVersion"]
+    if version == null { return false }
+    if version != CURRENT {
+      val supported: List[String] = [CURRENT]
+      throw new McpError(UNSUPPORTED_VERSION, "Unsupported protocol version", ["supported": supported, "requested": version])
+    }
+    if !(meta[PREFIX + "clientCapabilities"] is Map) {
+      throw new McpError(INVALID_PARAMS, "_meta needs " + PREFIX + "clientCapabilities", null)
+    }
+    return true
+  }
+
+  static def initialized(params: Map[String, Object?]): Map[String, Object?] {
+    val asked = params["protocolVersion"]
+    val version: Object? = if WITH_HANDSHAKE.contains(asked) { asked } else { WITH_HANDSHAKE[0] }
+    val capabilities: Map[String, Object?] = ["tools": Json::object()]
+    return ["protocolVersion": version, "capabilities": capabilities, "serverInfo": identity(), "instructions": McpTools::INSTRUCTIONS]
+  }
+
+  static def discovered(): Map[String, Object?] {
+    val capabilities: Map[String, Object?] = ["tools": Json::object()]
+    val versions: List[String] = [CURRENT]
+    return ["supportedVersions": versions, "capabilities": capabilities, "instructions": McpTools::INSTRUCTIONS]
+  }
+
+  def call(id: Object, params: Map[String, Object?], modern: Boolean): void {
+    val name = params["name"]
+    if !(name is String) || !tools.has(name as String) { throw new McpError(INVALID_PARAMS, "Unknown tool: " + name, null) }
+    val running = new McpCall()
+    if calls.putIfAbsent(id, running) != null { throw new McpError(INVALID_REQUEST, "The id is already in use", null) }
+    val arguments = objectOf(params["arguments"])
+    workers.execute { ->
+      var answer: McpAnswer = new McpAnswer("", true)
+      try {
+        answer = tools.call(name as String, arguments, running)
+      } catch problem: Throwable {
+        answer = new McpAnswer("The tool failed: " + problem, true)
+      }
+      calls.remove(id)
+      // Nothing may be sent for a request that was cancelled.
+      if !running.cancelled() {
+        val text: Map[String, Object?] = ["type": "text", "text": answer.text()]
+        val content: List[Object?] = [text]
+        reply(id, complete(["content": content, "isError": answer.isError()], modern))
+      }
+    }
+  }
+
+  def request(id: Object, method: String, params: Map[String, Object?]): void {
+    if method == "initialize" {
+      reply(id, initialized(params))
+      return
+    }
+    val modern = isModern(params)
+    if method == "server/discover" && modern { reply(id, cacheable(discovered(), true)) }
+    else if method == "tools/list" { reply(id, cacheable(["tools": tools.list()], modern)) }
+    else if method == "tools/call" { call(id, params, modern) }
+    else if method == "ping" && !modern { reply(id, Json::object()) }
+    else { throw new McpError(UNKNOWN_METHOD, "Method not found: " + method, null) }
+  }
+
+  def receive(line: String): void {
+    var message: Object? = null
+    try {
+      message = Json::parse(line)
+    } catch problem: Json.JsonParseException {
+      fail(null, -32700, "Parse error: " + problem.getMessage(), null)
+      return
+    }
+    val fields = objectOf(message)
+    val id = fields["id"]
+    val method = fields["method"]
+    if !(method is String) || (id != null && !(id is String) && !(id is Number)) {
+      fail(null, INVALID_REQUEST, "Not a JSON-RPC request", null)
+      return
+    }
+    val params = objectOf(fields["params"])
+    if id == null {
+      if method == "notifications/cancelled" {
+        val target = params["requestId"]
+        val running: McpCall? = if target == null { null } else { calls.get(target) }
+        if running != null { running.cancel() }
+      }
+      return
+    }
+    try {
+      request(id!!, method as String, params)
+    } catch problem: McpError {
+      fail(id, problem.code(), problem.getMessage(), problem.data())
+    }
+  }
+
+public:
+  def this(tools: McpTools, out: PrintStream) {
+    this.tools = tools
+    this.out = out
+  }
+
+  /** Serves until `input` ends. */
+  def serve(input: InputStream): void {
+    val reader = new BufferedReader(new InputStreamReader(input, StandardCharsets::UTF_8))
+    var line: String? = reader.readLine()
+    while line != null {
+      if !line!!.isBlank() { receive(line!!) }
+      line = reader.readLine()
+    }
+    // The client is gone. Let short work finish, then stop the programs still running.
+    workers.shutdown()
+    if !workers.awaitTermination(5L, TimeUnit::SECONDS) {
+      foreach each in new java.util.ArrayList[McpCall](calls.values()) { each.cancel() }
+    }
+  }
+}
+
+/** onion mcp [--read-only] */
+final class McpCommand {
+public:
+  static def run(cwd: Path, args: String[], out: PrintStream, err: PrintStream): Int {
+    val readOnly = args.length == 1 && args[0] == "--read-only"
+    if args.length > 0 && !readOnly {
+      err.println("error: mcp accepts only --read-only")
+      return 2
+    }
+    // Standard output carries the protocol; anything else printed goes to the client's log.
+    val before = System::out
+    System::setOut(err)
+    try {
+      new McpServer(new McpTools(cwd, readOnly, err), new PrintStream(out, false, "UTF-8")).serve(System::`in`)
+    } finally { System::setOut(before) }
+    return 0
+  }
+}

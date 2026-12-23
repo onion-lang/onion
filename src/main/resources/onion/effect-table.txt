@@ -136,6 +136,10 @@ onion.Db$RowReader#*=pure
 onion.Db$Session#*=net
 onion.Db$Pool#*=net
 onion.Db$Pool#isClosed=pure
+onion.Db$Pool#migrate=net,read
+onion.Db$Conn#migrate=net,read
+# Internal, so no program calls it: what runs scripts is migrate above.
+onion.DbMigrations#*=pure
 onion.Db$Conn#query=net
 onion.Db$Conn#queryOne=net
 onion.Db$Conn#queryValue=net

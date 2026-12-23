@@ -6,6 +6,8 @@ import {
   java.nio.file.Path
   java.util.ArrayList
   java.util.Collections
+  onion.tools.RuntimeErrorReporter
+  onion.tools.SourcePlace
 }
 
 /**
@@ -100,8 +102,13 @@ public:
     classPath.addAll(built.dependencies().classpath())
     val result = withProgramName(built.manifest().name(), classPath, entry!!.className(), args)
     if result is ProgramResult.Failure {
-      err.println("error: " + (result as ProgramResult.Failure).message())
       val cause: Throwable? = (result as ProgramResult.Failure).cause()
+      if cause != null && RuntimeErrorReporter::firstUserFrame(cause!!) != null {
+        err.print(RuntimeErrorReporter::position(cause!!, built.manifest().name(), sourcePlaces(built)))
+        if !verbose { err.print(RuntimeErrorReporter::projectHint()) }
+      } else {
+        err.println("error: " + (result as ProgramResult.Failure).message())
+      }
       if verbose && cause != null { cause!!.printStackTrace(err) }
       return 1
     }
@@ -219,6 +226,32 @@ public:
     }
   }
 
+  def outdated(cwd: Path, out: PrintStream, err: PrintStream): Int {
+    try {
+      return new OnionDependencyUpdate().outdated(ProjectLocator::locate(cwd), out, err)
+    } catch failure: ProjectFailure {
+      return reportError(err, failure)
+    }
+  }
+
+  def update(cwd: Path, names: List[String], major: Boolean, out: PrintStream, err: PrintStream): Int {
+    try {
+      new OnionDependencyUpdate().update(ProjectLocator::locate(cwd), names, major, new OnionProjectRunning(), out, err)
+      return 0
+    } catch failure: ProjectFailure {
+      return reportError(err, failure)
+    }
+  }
+
+  def remove(cwd: Path, names: List[String], out: PrintStream, err: PrintStream): Int {
+    try {
+      new OnionDependencyUpdate().remove(ProjectLocator::locate(cwd), names, out)
+      return 0
+    } catch failure: ProjectFailure {
+      return reportError(err, failure)
+    }
+  }
+
   def clean(cwd: Path, out: PrintStream, err: PrintStream): Int {
     try {
       val paths = ProjectLocator::locate(cwd)
@@ -287,6 +320,18 @@ public:
   }
 
 private:
+  // A stack frame has only the bare file name. One that two sources share stays bare.
+  static def sourcePlaces(built: ProjectBuild): java.util.Map[String, SourcePlace] {
+    val places = new java.util.HashMap[String, SourcePlace]()
+    val shared = new java.util.HashSet[String]()
+    foreach source in built.layout().productionSources() {
+      val name = source.path().getFileName().toString()
+      if places.put(name, new SourcePlace(source.relative(), source.path())) != null { shared.add(name) }
+    }
+    foreach name in shared { places.remove(name) }
+    return places
+  }
+
   // A report that cannot be written must not pass for a passing run, nor hide a real failure.
   def runTests(built: ProjectBuild, coverage: OnionCoverage?, verbose: Boolean, out: PrintStream, err: PrintStream,
                reportXml: Path?, names: List[String]): Int {

@@ -17,7 +17,10 @@ import {
   onion.compiler.exceptions.ScriptException
   onion.compiler.pipeline.CompilationResult
   onion.compiler.toolbox.MessageBundle
+  onion.tools.check.CheckCommand
+  onion.tools.check.ExplainCommand
   onion.tools.format.FormatCommand
+  onion.tools.mcp.McpCommand
   onion.tools.migrate.MigrateCommand
   onion.tools.project.ProjectCommands
 }
@@ -225,6 +228,20 @@ public:
       return if directory != null { projects.addPath(cwd, directory!!, out, err) }
         else { projects.addMaven(cwd, add!!.coordinate()!!, out, err) }
     }
+    if command == "outdated" {
+      if tail.length == 0 { return projects.outdated(cwd, out, err) }
+      return OnionCliArguments::usageError("outdated does not accept arguments", err)
+    }
+    if command == "update" {
+      val names: List[String]? = OnionCliArguments::names(OnionCliArguments::without(tail, "--major"))
+      if names != null { return projects.update(cwd, names!!, java.util.Arrays::asList(tail).contains("--major"), out, err) }
+      return OnionCliArguments::usageError("update accepts only --major and names of dependencies", err)
+    }
+    if command == "remove" {
+      val names: List[String]? = OnionCliArguments::names(tail)
+      if names != null && !names!!.isEmpty() { return projects.remove(cwd, names!!, out, err) }
+      return OnionCliArguments::usageError("remove expects the names of dependencies", err)
+    }
     if command == "package" {
       val packaging: PackageArguments? = OnionCliArguments::packaging(tail)
       if packaging != null { return projects.packageJar(cwd, packaging!!.output(), out, err) }
@@ -245,6 +262,9 @@ public:
       return OnionCliArguments::usageError("clean does not accept arguments", err)
     }
     if command == "doc" { return projects.doc(cwd, tail, out, err) }
+    if command == "check" { return CheckCommand::run(cwd, tail, out, err) }
+    if command == "explain" { return ExplainCommand::run(tail, out, err) }
+    if command == "mcp" { return McpCommand::run(cwd, tail, out, err) }
     if command == "fmt" { return FormatCommand::run(cwd, tail, out, err) }
     if command == "migrate" { return MigrateCommand::run(cwd, tail, out, err) }
     if command == "repl" { return legacy.repl(tail) }

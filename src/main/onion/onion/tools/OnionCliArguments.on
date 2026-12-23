@@ -32,16 +32,22 @@ public:
     "  onion build [--verbose]\n" +
     "  onion run [--verbose] [-- <arguments...>]\n" +
     "  onion test [--verbose] [--coverage] [--report-xml <path>] [<name>...]\n" +
+    "  onion check [--format text|json|github] [--deny-warnings] [<path>...]\n" +
+    "  onion explain <code>\n" +
     "  onion search [<word>...]\n" +
     "  onion add <group:artifact[:version]>\n" +
     "  onion add --path <dir>\n" +
     "  onion add --git <url> [--tag <tag> | --rev <commit>]\n" +
+    "  onion remove <name>...\n" +
+    "  onion outdated\n" +
+    "  onion update [--major] [<name>...]\n" +
     "  onion package [-o <file.jar>]\n" +
     "  onion publish [--dry-run | --release]\n" +
     "  onion clean\n" +
     "  onion doc [-d <dir>] [<source.on>...]\n" +
     "  onion fmt [--check] [<path>...]\n" +
     "  onion migrate [--check] [-classpath <path>] <path>...\n" +
+    "  onion mcp [--read-only]\n" +
     "  onion repl [repl-options...]\n" +
     "  onion [script-runner-options...] <source.on> [arguments...]\n"
 
@@ -124,6 +130,12 @@ public:
       if args.length == 4 && args[2] == "--rev" { return new AddArguments(null, null, args[1], null, args[3]) }
     }
     return null
+  }
+
+  /** Names only, no options; null for anything else. */
+  static def names(args: String[]): List[String]? {
+    foreach each in args { if each.isEmpty() || each.startsWith("-") { return null } }
+    return Arrays::asList(args)
   }
 
   /** Prints `error: <message>`, a blank line and the usage text; the exit code is 2. */

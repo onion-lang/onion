@@ -177,7 +177,10 @@ public:
 
     test("prints a concise runtime error without a stack trace by default") {
       val root = program("def main(): void {\n  throw new IllegalStateException(\"boom\")\n}\n")
-      assertEquals(execute(root), new Invocation(1, "", "error: IllegalStateException: boom\n"))
+      val result = execute(root)
+      assertEquals(result.exitCode(), 1)
+      assert(result.stderr().startsWith("src/main.on:2: error: IllegalStateException: boom\n  2 |   throw new IllegalStateException(\"boom\")\n"), result.stderr())
+      assert(result.stderr().contains("onion run --verbose"), result.stderr())
     }
 
     test("verbose runtime errors include the unwrapped user exception stack trace") {
@@ -185,7 +188,8 @@ public:
       val result = execute(root, verbose = true)
       assertEquals(result.exitCode(), 1)
       assertEquals(result.stdout(), "")
-      assert(result.stderr().startsWith("error: IllegalStateException: boom\njava.lang.IllegalStateException: boom\n"))
+      assert(result.stderr().startsWith("src/main.on:2: error: IllegalStateException: boom\n"), result.stderr())
+      assert(result.stderr().contains("\njava.lang.IllegalStateException: boom\n"), result.stderr())
       assert(result.stderr().contains("at "))
       assert(result.stderr().contains("main("))
     }

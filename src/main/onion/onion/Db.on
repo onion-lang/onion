@@ -251,6 +251,18 @@ public:
       }
     }
 
+    /**
+     * Brings the database's schema up to date: runs the scripts of `directory` this database has
+     * not had, in the order of their numbers, and returns their names. `001_users.sql` is one.
+     *
+     * Each script runs once, in a transaction. The table `onion_migrations` records it. A script
+     * that was changed after it ran, or that comes before one that ran, is an error.
+     */
+    def migrate(directory: String): List[String] = runMigrations(DbMigrations::read(directory))
+
+    /** The same for scripts the program holds itself, by name: `["001_users": "CREATE TABLE ..."]`. */
+    def migrate(scripts: Map[String, String]): List[String] = runMigrations(DbMigrations::ordered(scripts))
+
     /** Whether a pool may lend this connection again. Asks the database only after a second unused. */
     internal def isUsable(): Boolean {
       try {
@@ -279,6 +291,11 @@ public:
     }
 
   private:
+    def runMigrations(migrations: List[DbMigration]): List[String] {
+      if transactionDepth > 0 { throw new IllegalStateException("Db: migrate cannot run inside a transaction; each script has its own") }
+      return new DbMigrations(this, connection).run(migrations)
+    }
+
     /** PostgreSQL returns the whole inserted row: the generated key is its auto-increment column. */
     static def keyColumn(keys: ResultSet): Int throws SQLException {
       val meta = keys.getMetaData()
@@ -414,6 +431,10 @@ public:
     def queryValue(sql: String, params: Object? ...): Object = withConnection { c -> c.queryValue(sql, params) }
     def update(sql: String, params: Object? ...): Int = withConnection { c -> c.update(sql, params) }
     def insert(sql: String, params: Object? ...): Long = withConnection { c -> c.insert(sql, params) }
+
+    /** `Conn.migrate`, on one connection of the pool. */
+    def migrate(directory: String): List[String] = withConnection { c -> c.migrate(directory) }
+    def migrate(scripts: Map[String, String]): List[String] = withConnection { c -> c.migrate(scripts) }
 
     /** Runs the body in a transaction on one connection. Use the connection it is given, not the pool. */
     def transaction(work: Work?): void {

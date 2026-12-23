@@ -1,0 +1,172 @@
+# AIエージェントとOnion
+
+Claude Code や Codex のような AI エージェントは、Java・Scala・Kotlin から類推して Onion を書き、
+よく間違えます。`onion mcp` を使うと、類推の代わりに問い合わせができます。コードの検査、メソッドの
+検索、インストール済みのバージョンのドキュメントの閲覧ができます。
+
+## 設定
+
+| エージェント | すること |
+|---|---|
+| Claude Code | `claude mcp add onion -- onion mcp` |
+| Codex | `codex mcp add onion -- onion mcp` |
+| そのほか | 標準入出力で話すサーバーとして、`onion` を引数 `mcp` で起動する |
+
+プロジェクトの全員で使うには、最上位に `.mcp.json` を置いてコミットします。
+
+```json
+{
+  "mcpServers": {
+    "onion": { "command": "onion", "args": ["mcp"] }
+  }
+}
+```
+
+`onion` に `PATH` が通っている必要があります。通っていなければ、フルパスで書いてください。
+
+## エージェントが使えるもの
+
+| ツール | すること |
+|---|---|
+| `check` | 断片・ファイル・プロジェクト全体のエラーと警告。何も実行しません |
+| `run` | 断片・スクリプト・プロジェクトを実行し、終了コードと出力を返します |
+| `test` | プロジェクトのテストを、すべてまたは名前を指定して実行します |
+| `members` | `List[Int]` などの型のメソッドを、シグネチャ付きで返します |
+| `docs` | このドキュメントを検索するか、1 ページを返します |
+| `explain` | エラーコードの意味 |
+
+- **相対パス**は、サーバーを起動したディレクトリから始まります。
+- **`run` と `test` は、あなたの権限でコードを実行します。** ふつうエージェントは呼ぶ前に確認します。
+  `onion mcp --read-only` なら、この 2 つを外せます。
+- **自動で止まります。** 既定は 60 秒で、エージェントが 10 分まで指定できます。出力は、標準出力と
+  標準エラー出力のそれぞれで 30,000 バイトまでです。
+- **`check` はダウンロードすることがあります。** プロジェクトや `//> using dep` の行が指定する
+  ライブラリが対象です。
+
+## プロジェクトに書く指示
+
+エージェントは `AGENTS.md` や `CLAUDE.md` を最初に読みます。数行で足ります。
+
+```markdown
+This project is written in Onion. Before writing it, read the page tools/ai-agents
+with the `docs` tool of the onion MCP server.
+After each edit run `onion check`. Before you finish run `onion test`.
+```
+
+## 1 ページで見る言語
+
+このプログラムはそのまま動きます。Java・Scala・Kotlin と特に違うところを集めました。
+
+```onion
+import {
+  java.time.LocalDate
+  java.util.concurrent.ConcurrentHashMap as Table
+}
+
+// 値。型は推論される。`var` は変更できる。
+val name: String = "Onion"
+var count = 0
+val big = 42L
+val maybe: String? = System::getenv("HOME")       // `?`: null かもしれない
+val home = maybe ?: "/tmp"                        // null の代わりの値
+val length = maybe?.length()                      // maybe が null なら null
+println("#{name} has #{count + 1} user in #{home}, #{length}")
+
+// 制御構文。条件に括弧は付けない。`if` と `match` は式にもなる。
+val size = if big > 10L { "large" } else if big > 5L { "medium" } else { "small" }
+foreach i in 1..3 { count += i }
+for var i: Int = 0; i < 3; i++ { if i == 1 { continue } }
+while count > 0 { count -= 1 }
+
+// コレクション。List も Map も [] で読み書きする。
+val xs = [3, 1, 2]
+val ages = ["ann": 31, "bob": 25]
+val none: Map[String, Int] = [:]
+println(xs[0] + xs.size)
+println(xs.map { x -> x * 2 }.filter { x -> x > 2 }.sorted())
+foreach (person, age) in ages { println(person + " " + age) }
+val table = new Table[String, Int]()
+
+// 関数。最後の式が返り値になるのは、式の本体とラムダだけ。
+def add(a: Int, b: Int = 1): Int = a + b
+def sign(n: Int): String {
+  if n < 0 { return "-" }
+  return "+"
+}
+val twice: Int -> Int = x -> x * 2
+println(add(b = 5, a = twice(2)) + sign(-1))
+
+// 型。メンバーは `public:` や `private:` で区切る。その前のメンバーは private。
+interface Greeter { def greet(who: String): String }
+class Polite(val prefix: String) conforms Greeter {
+  var used: Int = 0
+public:
+  def greet(who: String): String {
+    used += 1
+    return prefix + ", " + who
+  }
+  static def standard(): Polite = new Polite("Hello")
+}
+println(Polite::standard().greet("Ann"))
+
+// レコードの成分はメソッドで読む。`case` のある enum は、閉じたレコードの集まり。
+record Point(x: Int, y: Int)
+println(new Point(1, 2).copy(y = 9).y())
+enum Shape {
+  case Circle(radius: Double)
+  case Square(side: Double)
+}
+def area(s: Shape): Double = s match {
+  case Circle(r) => 3.14 * r * r
+  case q: Square => q.side() * q.side()
+}
+def word(n: Int): String = n match {
+  case 1 | 2 => "few"
+  case _ => "many"
+}
+def kind(v: Object?): String = v match {
+  case s: String if s.isEmpty() => "empty"
+  case s: String => s
+  case _ => "other"
+}
+println(area(new Circle(1.0)) + kind("text") + word(2))
+
+// エラー。
+try {
+  println(Integer::parseInt("x"))
+} catch e: NumberFormatException {
+  println("not a number: " + e.getMessage())
+} finally { println(LocalDate::of(2026, 1, 2)) }
+
+// JSON を型のある値として読む。
+record User(name: String, tags: List[String]) { shape doc = json }
+User::doc().parse("{\"name\": \"ann\", \"tags\": [\"a\"]}") match {
+  case ok: Outcome.Ok => println(ok.value().name())
+  case bad: Outcome.Bad => println(bad.defects())
+}
+
+// ファイル。ほかのモジュールは reference/stdlib にある。
+if Files::exists("data.csv") { println(file"data.csv".csvRows()) }
+```
+
+## よくある間違い
+
+| 誤り | Onion |
+|---|---|
+| `if (x > 0) { }`、`switch`、`x ? a : b` | `if x > 0 { }`、`x match { case ... => ... }`、`if x { a } else { b }` |
+| `List<String>`、`int`、`String \| null` | `List[String]`、`Int`、`String?` |
+| `Files.readText(p)`、`System.out` | `Files::readText(p)`、`System::out` |
+| `(String) x`、`x as String.length()` | `(x as String).length()` |
+| ラムダの `x => x * 2` | `x -> x * 2`。`=>` は `case` のもの |
+| `list.stream().map(f).collect(...)` | `list.map(f)` |
+| `"$name"`、`"${name}"` | `"#{name}"` |
+| `class A : B`、`implements I` | `class A extends B conforms I` |
+| コンストラクタの `A(int x) { }` | `def this(x: Int) { }` |
+| レコードの `point.x` | `point.x()` |
+| `x ?? y` | `x ?: y` |
+| `import java.util.*;` | `import { java.util.* }` |
+
+## MCP を使わないとき
+
+同じ答えはコマンドラインからも得られます。[`onion check`](project-cli.md#onion-check) の
+`--format json` と、[`onion explain`](project-cli.md#onion-explain) です。

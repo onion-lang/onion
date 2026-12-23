@@ -1,0 +1,102 @@
+import {
+  java.nio.file.Files as NioFiles
+  java.nio.file.Path
+  onion.test.FunSuite
+}
+
+/** `migrate` on H2. The order of a script's statements and what a failure leaves are the database's own. */
+class DbMigrateSpec extends FunSuite {
+  def open(name: String): Db.Conn = Db::connect("jdbc:h2:mem:migrate-" + name)
+
+  def message(body: () -> Object): String {
+    try {
+      body()
+      return "no error"
+    } catch e: RuntimeException { return e.getMessage() }
+  }
+
+  /** The splitter is not public: a program gives whole scripts. */
+  def split(sql: String, mySql: Boolean = false): List[String] {
+    val method = Class::forName("onion.SqlScript").getDeclaredMethod("split", String::class, JBoolean::TYPE)
+    method.setAccessible(true)
+    val out: List[String] = []
+    foreach each in (method.invoke(null, sql, mySql) as List[Object]) {
+      val text = each.getClass().getDeclaredMethod("text")
+      text.setAccessible(true)
+      out.add(text.invoke(each) as String)
+    }
+    return out
+  }
+
+public:
+  def this {
+    test("runs the files of a directory once, in the order of their numbers") {
+      val dir = NioFiles::createTempDirectory("onion-migrations")
+      try (val db = open("directory")) {
+        NioFiles::writeString(dir.resolve("10_more.sql"), "INSERT INTO users VALUES (2, 'b');")
+        NioFiles::writeString(dir.resolve("2_first.sql"), "INSERT INTO users VALUES (1, 'a;')")
+        NioFiles::writeString(dir.resolve("001_users.sql"), "-- the people\nCREATE TABLE users (id INT, name VARCHAR(9));\n")
+        NioFiles::writeString(dir.resolve("README.md"), "not a migration")
+        assertEquals(db.migrate(dir.toString()), ["001_users", "2_first", "10_more"])
+        assertEquals(db.migrate(dir.toString()), [])
+        assertEquals(db.queryValue("SELECT COUNT(*) FROM users"), 2L)
+        NioFiles::writeString(dir.resolve("users.sql"), "SELECT 1")
+        assert(message(() -> db.migrate(dir.toString())).contains("such as 001_users.sql; got users.sql"))
+      } finally {
+        foreach file in NioFiles::list(dir).toList() { NioFiles::delete(file as Path) }
+        NioFiles::delete(dir)
+      }
+      try (val db = open("missing")) { assert(message(() -> db.migrate("no/such/dir")).contains("no such directory")) }
+    }
+
+    test("a pool takes scripts from the program") {
+      val db = Db::pool("jdbc:h2:mem:migrate-pool;DB_CLOSE_DELAY=-1")
+      assertEquals(db.migrate(["001_a": "CREATE TABLE a (x INT)"]), ["001_a"])
+      assertEquals(db.migrate(["001_a": "CREATE TABLE a (x INT)", "002_b": "CREATE TABLE b (x INT)"]), ["002_b"])
+      db.close()
+    }
+
+    test("a history that does not fit the scripts is an error, and nothing runs") {
+      try (val db = open("history")) {
+        db.migrate(["001_a": "CREATE TABLE a (x INT);\n", "003_c": "CREATE TABLE c (x INT)"])
+        // Line ends may change on the way; the text may not.
+        assertEquals(db.migrate(["001_a": "CREATE TABLE a (x INT);\r\n", "003_c": "CREATE TABLE c (x INT)"]), [])
+        assert(message(() -> db.migrate(["001_a": "CREATE TABLE a (y INT)"])).contains("001_a was changed after this database had it"))
+        assert(message(() -> db.migrate(["001_a": "CREATE TABLE a (x INT);\n", "002_b": "CREATE TABLE b (x INT)"]))
+          .contains("002_b comes before 003_c, which this database already has"))
+        assert(message(() -> db.migrate(["001_a": "CREATE TABLE a (x INT);\n", "004_d": "CREATE TABLE d (x INT)"]))
+          .contains("has the migration 003_c, but it is not among the scripts"))
+        assert(message(() -> db.migrate(["001_a": "SELECT 1", "1_b": "SELECT 1"])).contains("two migrations have the number 1"))
+        // An older release of the program meets a newer database.
+        assertEquals(db.migrate(["001_a": "CREATE TABLE a (x INT);\n"]), [])
+        assertEquals(db.queryValue("SELECT COUNT(*) FROM onion_migrations"), 2L)
+      }
+    }
+
+    test("a failure names the script, the line and the statement, and is tried again next time") {
+      try (val db = open("failure")) {
+        val reason = message(() -> db.migrate(["001_a": "CREATE TABLE a (x INT);\n\n-- why\nINSERT INTO nowhere VALUES (1);"]))
+        assert(reason.contains("migration 001_a failed at line 4"), reason)
+        assert(reason.contains("INSERT INTO nowhere VALUES (1)"), reason)
+        assertEquals(db.migrate(["001_a": "CREATE TABLE IF NOT EXISTS a (x INT)"]), ["001_a"])
+        assert(message(() -> db.migrate(["001_a": "CREATE TABLE IF NOT EXISTS a (x INT)", "002_b": "-- nothing"])).contains("has no statement"))
+        var inside = ""
+        db.transaction { conn -> inside = message(() -> conn.migrate(["001_a": "SELECT 1"])) }
+        assert(inside.contains("cannot run inside a transaction"), inside)
+      }
+    }
+
+    test("a script is cut at the semicolons between its statements only") {
+      assertEquals(split("a 'x;''y' \";\"; -- b;\n/* c; /* ; */ */ d;;"), ["a 'x;''y' \";\"", "d"])
+      assertEquals(split("SELECT 'C:\\'; SELECT E'\\';'; SELECT 1"), ["SELECT 'C:\\'", "SELECT E'\\';'", "SELECT 1"])
+      assertEquals(split("DO $$ a; $$; DO $x$ $$; $x$; SELECT $1"), ["DO $$ a; $$", "DO $x$ $$; $x$", "SELECT $1"])
+      assertEquals(split("SELECT 'it\\';'; SELECT 5--3; # c;\nSELECT `;`", true), ["SELECT 'it\\';'", "SELECT 5--3", "SELECT `;`"])
+      val trigger = "CREATE TRIGGER t AFTER INSERT ON a BEGIN IF x THEN y; END IF; SELECT CASE WHEN 1 THEN 2 END; END"
+      assertEquals(split(trigger + "; SELECT 1;"), [trigger, "SELECT 1"])
+      assertEquals(split("CREATE TABLE t (a INT); SELECT CASE WHEN 1 THEN 2 END; SELECT 3").size, 3)
+      assertEquals(split(" \n-- only a comment"), [])
+    }
+  }
+}
+
+new DbMigrateSpec().run()

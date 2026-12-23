@@ -1,0 +1,171 @@
+# Onion with an AI Agent
+
+An AI agent such as Claude Code or Codex guesses at Onion from Java, Scala and Kotlin, and guesses
+wrong. `onion mcp` lets it ask instead: it checks code, looks up methods and reads the
+documentation of the version you have installed.
+
+## Set it up
+
+| Agent | What to do |
+|---|---|
+| Claude Code | `claude mcp add onion -- onion mcp` |
+| Codex | `codex mcp add onion -- onion mcp` |
+| Others | Start `onion` with the argument `mcp`, over standard input and output |
+
+To share it with everyone who works on a project, commit a `.mcp.json` at its top:
+
+```json
+{
+  "mcpServers": {
+    "onion": { "command": "onion", "args": ["mcp"] }
+  }
+}
+```
+
+`onion` must be on the `PATH`. Otherwise write its full path.
+
+## What the agent gets
+
+| Tool | What it does |
+|---|---|
+| `check` | The errors and warnings of a snippet, files or the whole project. Runs nothing |
+| `run` | Runs a snippet, a script or the project; returns the exit code and the output |
+| `test` | Runs the project's tests, or the ones with a given name |
+| `members` | The methods of a type with their signatures, such as those of `List[Int]` |
+| `docs` | Searches this documentation, or returns one page |
+| `explain` | What an error code means |
+
+- **Relative paths** start from the directory the server was started in.
+- **`run` and `test` run code with your rights.** Agents normally ask before they call them.
+  `onion mcp --read-only` leaves the two out.
+- **They stop by themselves:** after 60 seconds, or the limit the agent gives, up to 10 minutes. The
+  output is cut at 30,000 bytes for each stream.
+- **`check` may download** the libraries that a project or a `//> using dep` line names.
+
+## Instructions for a project
+
+Agents read a file such as `AGENTS.md` or `CLAUDE.md` first. A few lines are enough:
+
+```markdown
+This project is written in Onion. Before writing it, read the page tools/ai-agents
+with the `docs` tool of the onion MCP server.
+After each edit run `onion check`. Before you finish run `onion test`.
+```
+
+## The language on one page
+
+This program runs as it is. It shows the parts that differ most from Java, Scala and Kotlin.
+
+```onion
+import {
+  java.time.LocalDate
+  java.util.concurrent.ConcurrentHashMap as Table
+}
+
+// Values. Types are inferred; `var` can change.
+val name: String = "Onion"
+var count = 0
+val big = 42L
+val maybe: String? = System::getenv("HOME")       // `?`: may be null
+val home = maybe ?: "/tmp"                        // a default instead of null
+val length = maybe?.length()                      // null when maybe is null
+println("#{name} has #{count + 1} user in #{home}, #{length}")
+
+// Control flow: no parentheses around the condition. `if` and `match` are also expressions.
+val size = if big > 10L { "large" } else if big > 5L { "medium" } else { "small" }
+foreach i in 1..3 { count += i }
+for var i: Int = 0; i < 3; i++ { if i == 1 { continue } }
+while count > 0 { count -= 1 }
+
+// Collections. A List and a Map read and write with [].
+val xs = [3, 1, 2]
+val ages = ["ann": 31, "bob": 25]
+val none: Map[String, Int] = [:]
+println(xs[0] + xs.size)
+println(xs.map { x -> x * 2 }.filter { x -> x > 2 }.sorted())
+foreach (person, age) in ages { println(person + " " + age) }
+val table = new Table[String, Int]()
+
+// Functions. The last expression is returned only from an expression body and a lambda.
+def add(a: Int, b: Int = 1): Int = a + b
+def sign(n: Int): String {
+  if n < 0 { return "-" }
+  return "+"
+}
+val twice: Int -> Int = x -> x * 2
+println(add(b = 5, a = twice(2)) + sign(-1))
+
+// Types. A member section starts with `public:` or `private:`; before it, members are private.
+interface Greeter { def greet(who: String): String }
+class Polite(val prefix: String) conforms Greeter {
+  var used: Int = 0
+public:
+  def greet(who: String): String {
+    used += 1
+    return prefix + ", " + who
+  }
+  static def standard(): Polite = new Polite("Hello")
+}
+println(Polite::standard().greet("Ann"))
+
+// Records have accessor methods. An enum with `case`s is a closed set of records.
+record Point(x: Int, y: Int)
+println(new Point(1, 2).copy(y = 9).y())
+enum Shape {
+  case Circle(radius: Double)
+  case Square(side: Double)
+}
+def area(s: Shape): Double = s match {
+  case Circle(r) => 3.14 * r * r
+  case q: Square => q.side() * q.side()
+}
+def word(n: Int): String = n match {
+  case 1 | 2 => "few"
+  case _ => "many"
+}
+def kind(v: Object?): String = v match {
+  case s: String if s.isEmpty() => "empty"
+  case s: String => s
+  case _ => "other"
+}
+println(area(new Circle(1.0)) + kind("text") + word(2))
+
+// Errors.
+try {
+  println(Integer::parseInt("x"))
+} catch e: NumberFormatException {
+  println("not a number: " + e.getMessage())
+} finally { println(LocalDate::of(2026, 1, 2)) }
+
+// JSON, read into a typed value.
+record User(name: String, tags: List[String]) { shape doc = json }
+User::doc().parse("{\"name\": \"ann\", \"tags\": [\"a\"]}") match {
+  case ok: Outcome.Ok => println(ok.value().name())
+  case bad: Outcome.Bad => println(bad.defects())
+}
+
+// Files. The other modules are listed in reference/stdlib.
+if Files::exists("data.csv") { println(file"data.csv".csvRows()) }
+```
+
+## Common mistakes
+
+| Wrong | Onion |
+|---|---|
+| `if (x > 0) { }`, `switch`, `x ? a : b` | `if x > 0 { }`, `x match { case ... => ... }`, `if x { a } else { b }` |
+| `List<String>`, `int`, `String \| null` | `List[String]`, `Int`, `String?` |
+| `Files.readText(p)`, `System.out` | `Files::readText(p)`, `System::out` |
+| `(String) x`, `x as String.length()` | `(x as String).length()` |
+| `x => x * 2` in a lambda | `x -> x * 2`; `=>` belongs to `case` |
+| `list.stream().map(f).collect(...)` | `list.map(f)` |
+| `"$name"`, `"${name}"` | `"#{name}"` |
+| `class A : B`, `implements I` | `class A extends B conforms I` |
+| `A(int x) { }` as a constructor | `def this(x: Int) { }` |
+| `point.x` on a record | `point.x()` |
+| `x ?? y` | `x ?: y` |
+| `import java.util.*;` | `import { java.util.* }` |
+
+## Without MCP
+
+The same answers come from the command line: [`onion check`](project-cli.md#onion-check)
+with `--format json`, and [`onion explain`](project-cli.md#onion-explain).

@@ -1,0 +1,148 @@
+import {
+  java.io.ByteArrayInputStream
+  java.io.ByteArrayOutputStream
+  java.io.PrintStream
+  java.nio.charset.StandardCharsets
+  java.nio.file.Files
+  onion.tools.check.Manual
+  onion.tools.check.SourceCheck
+  onion.tools.mcp.McpServer
+  onion.tools.mcp.McpTools
+  regression.ProjectSuite
+}
+
+class McpSpec extends ProjectSuite {
+  /** The replies to `lines`, by id; one without an id is under "null". */
+  def talk(lines: List[String], readOnly: Boolean = false): Map[String, Object] {
+    val bytes = new ByteArrayOutputStream()
+    val log = new PrintStream(new ByteArrayOutputStream())
+    val server = new McpServer(new McpTools(scratch(), readOnly, log), new PrintStream(bytes, false, "UTF-8"))
+    server.serve(new ByteArrayInputStream((String::join("\n", lines) + "\n").getBytes(StandardCharsets::UTF_8)))
+    val replies: Map[String, Object] = [:]
+    foreach line in bytes.toString(StandardCharsets::UTF_8).lines().toList() {
+      val reply = Json::parse(line)
+      replies.put("" + Json::asObject(reply)["id"], reply)
+    }
+    return replies
+  }
+
+  def request(id: Int, method: String, params: Map[String, Object?]): String =
+    Json::stringify(["jsonrpc": "2.0", "id": id, "method": method, "params": params])
+
+  def modern(params: Map[String, Object?], version: String = "2026-07-28"): Map[String, Object?] {
+    val none: Map[String, Object?] = [:]
+    params.put("_meta", ["io.modelcontextprotocol/protocolVersion": version, "io.modelcontextprotocol/clientCapabilities": none])
+    return params
+  }
+
+  def field(value: Object?, path: String): Object? {
+    var at: Object? = value
+    foreach name in path.split("/") { at = Json::asObject(at)[name] }
+    return at
+  }
+
+  /** A tool's text and whether it is an error. */
+  def tool(name: String, arguments: Map[String, Object?]): String {
+    val reply = talk([request(1, "tools/call", ["name": name, "arguments": arguments])])["1"]
+    val content = Json::asArray(field(reply, "result/content"))
+    return (if field(reply, "result/isError") == true { "ERROR " } else { "" }) + Json::getString(content[0], "text")
+  }
+
+  def names(reply: Object?): List[String] = Json::asArray(field(reply, "result/tools")).map { t -> Json::getString(t, "name") }
+
+public:
+  def this {
+    test("a client that opens with initialize gets the version it asks for") {
+      val replies = talk([request(1, "initialize", ["protocolVersion": "2025-06-18"]),
+        "{\"jsonrpc\":\"2.0\",\"method\":\"notifications/initialized\"}", request(2, "ping", [:]), request(3, "tools/list", [:]),
+        request(4, "initialize", ["protocolVersion": "1999-01-01"])])
+      assertEquals(field(replies["1"], "result/protocolVersion"), "2025-06-18")
+      assertEquals(field(replies["1"], "result/serverInfo/name"), "onion")
+      assertEquals(names(replies["3"]), ["check", "run", "test", "members", "docs", "explain"])
+      assertEquals(field(replies["4"], "result/protocolVersion"), "2025-11-25")
+      assertEquals(replies.size, 4)
+    }
+    test("a client of revision 2026-07-28 needs no handshake") {
+      val replies = talk([request(1, "server/discover", modern([:])), request(2, "tools/list", modern([:]))])
+      assertEquals(field(replies["1"], "result/supportedVersions"), ["2026-07-28"])
+      assertEquals(field(replies["2"], "result/resultType"), "complete")
+      assertEquals(field(replies["2"], "result/cacheScope"), "public")
+    }
+    test("wrong requests get the protocol's errors, and the server goes on") {
+      val replies = talk(["{oops", request(1, "tools/list", modern([:], "1900-01-01")), request(2, "nope", [:]),
+        request(3, "tools/call", ["name": "nope"]), request(4, "ping", [:]),
+        request(5, "tools/list", ["_meta": ["io.modelcontextprotocol/protocolVersion": "2026-07-28"]])])
+      assertEquals(field(replies["null"], "error/code"), -32700L)
+      assertEquals(field(replies["1"], "error/code"), -32022L)
+      assertEquals(field(replies["1"], "error/data/supported"), ["2026-07-28"])
+      assertEquals(field(replies["2"], "error/code"), -32601L)
+      assertEquals(field(replies["3"], "error/code"), -32602L)
+      assert(field(replies["4"], "result") != null)
+      assertEquals(field(replies["5"], "error/code"), -32602L)
+    }
+    test("--read-only offers no tool that runs code, and refuses one") {
+      val replies = talk([request(1, "tools/list", [:]), request(2, "tools/call", ["name": "run", "arguments": ["code": "println(1)"]])], true)
+      assertEquals(names(replies["1"]), ["check", "members", "docs", "explain"])
+      assertEquals(field(replies["2"], "error/code"), -32602L)
+    }
+    test("check quotes the line of a snippet and does not run it") {
+      val wrong = tool("check", ["code": "val x: Int = \"s\"\n"])
+      assert(wrong.startsWith("code.on:1:14: [E0000]"), wrong)
+      assert(wrong.contains("1 | val x: Int = \"s\""), wrong)
+      assertEquals(tool("check", ["code": "println(1)\n"]), "Checked 1 file(s): 0 error(s), 0 warning(s)")
+    }
+    test("check takes the project around the working directory") {
+      manifest(scratch())
+      write(scratch(), "src/main.on", "println(nope)\n")
+      assert(tool("check", [:]).contains("[E0002]"))
+    }
+    test("run returns the exit code and both streams, with arguments and input") {
+      val text = tool("run", ["code": "def main(args: String[]): Int {\n  println(args[0] + IO::readLine())\n  System::err.println(\"e\")\n  return 3\n}\n",
+        "args": ["あ"], "stdin": "い\n"])
+      assertEquals(text.replace("\r", ""), "ERROR exit code: 3\n--- stdout ---\nあい\n\n--- stderr ---\ne")
+    }
+    test("run stops a program that does not end, and keeps the start of a long output") {
+      val text = tool("run", ["code": "while true { println(\"x\") }", "timeoutSeconds": 2])
+      assert(text.startsWith("ERROR stopped after 2 seconds"), text.substring(0, 60))
+      assert(text.length() < 40000)
+    }
+    test("a cancelled call gets no reply") {
+      val replies = talk([request(1, "tools/call", ["name": "run", "arguments": ["code": "Thread::sleep(60000L)"]]),
+        "{\"jsonrpc\":\"2.0\",\"method\":\"notifications/cancelled\",\"params\":{\"requestId\":1}}"])
+      assert(replies.isEmpty())
+    }
+    test("test runs the tests of a project by name") {
+      manifest(scratch())
+      write(scratch(), "src/main.on", "println(1)\n")
+      write(scratch(), "tests/good_test.on", "println(2)\n")
+      write(scratch(), "tests/bad_test.on", "throw new Exception(\"boom\")\n")
+      assert(tool("test", ["names": ["good"]]).contains("1 tests, 1 passed"))
+      assert(tool("test", [:]).startsWith("ERROR exit code: 1"))
+      assert(tool("test", ["names": ["--verbose"]]).startsWith("ERROR Not a test name"))
+    }
+    test("members lists instance, extension and static members") {
+      assert(tool("members", ["type": "List[Int]"]).contains("map((Int) -> U): List[U]"))
+      assert(tool("members", ["type": "Files", "static": true, "filter": "readtext"]).startsWith("readText("))
+      assert(tool("members", ["type": "NoSuchType"]).startsWith("ERROR Unknown type"))
+      assert(tool("members", ["type": "Int) { }"]).startsWith("ERROR `type` must be"))
+    }
+    test("docs finds a section by its words, and returns a page") {
+      assert(tool("docs", ["query": "hash password"]).contains("checkPassword"))
+      assert(tool("docs", ["page": "tools/ai-agents", "language": "ja"]).startsWith("# AIエージェントとOnion"))
+      assert(tool("docs", ["page": "../secret"]).startsWith("ERROR No page"))
+      assert(tool("docs", [:]).startsWith("ERROR Give `query` or `page`"))
+      assert(tool("explain", ["code": "E0066"]).startsWith("`E0066`"))
+    }
+    test("the program on the agents' page compiles, in both languages") {
+      foreach language in ["en", "ja"] {
+        val page = Manual::page(language, "tools/ai-agents")!!
+        val start = page.indexOf("```onion") + "```onion".length()
+        val file = write(scratch(), language + ".on", page.substring(start, page.indexOf("```", start)))
+        val result = new SourceCheck(scratch(), System::err).paths([file])
+        assertEquals(result.findings().map { f -> f.text() }, [])
+      }
+    }
+  }
+}
+
+new McpSpec().run()

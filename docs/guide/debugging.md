@@ -117,6 +117,7 @@ To time one part, use `Timing::measure("load") { load() }`.
 
 - Log with fields, so that you can search: `Log::error("could not save", ["id": id], e)`.
 - `server.accessLog()` gives every request an `id`. The line of an exception has the same one.
+- [Running in Production](production.md) covers logs, metrics and health checks.
 
 ## The compiler is wrong
 

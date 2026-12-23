@@ -117,6 +117,7 @@ jfr summary run.jfr
 
 - あとで探せるように、項目を付けてログを書きます: `Log::error("could not save", ["id": id], e)`。
 - `server.accessLog()` は、リクエストごとに `id` を付けます。例外の行にも同じ `id` が出ます。
+- ログ、メトリクス、死活監視は[本番運用](production.md)にあります。
 
 ## コンパイラがおかしいとき
 

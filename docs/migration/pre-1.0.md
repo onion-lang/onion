@@ -1215,3 +1215,20 @@ server.maxBodySize(100L * 1024L * 1024L)
 - **What you see:** the client gets a 413, and no handler runs.
 - **Also changed:** in a path given to `handle`, a segment that starts with `:` is now a
   parameter. It used to match only itself.
+
+## `db.queryOne` and `db.queryValue` can be null (#3943)
+
+Both already returned null for no row or SQL NULL. Their types now say so.
+
+| Before | Now |
+|---|---|
+| `db.queryOne(sql)` is `Map[String, Object]` | `Map[String, Object]?` |
+| `db.queryValue(sql)` is `Object` | `Object?` |
+| `db.queryOne(sql).size()` | E0070. Write `db.queryOne(sql)?.size() ?: 0` |
+
+- **Applies to** `Db`, `Db.Session`, `Conn` and `Pool` alike.
+- **What you see:** E0070 where the result is used without a null check. Before, the same
+  line threw `NullPointerException` when no row matched.
+- **To update:** use `?.`, `?:` with a default, or `!!` if a row is certain.
+- **No `onion migrate` rule:** the right fix depends on what your program should do when
+  there is no row, so a tool cannot choose it.

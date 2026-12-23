@@ -3299,8 +3299,8 @@ JDBC 経由の SQL。ドライバは同梱していません。プロジェク�
 val db = Db::connect("jdbc:postgresql://localhost/app", "user", "secret")
 
 val rows = db.query("SELECT id, name FROM users WHERE age > ?", 18)
-val one  = db.queryOne("SELECT * FROM users WHERE id = ?", 7)   // 該当なしなら null
-val n    = db.queryValue("SELECT COUNT(*) FROM users")          // 先頭行の先頭列
+val one  = db.queryOne("SELECT * FROM users WHERE id = ?", 7)   // Map[String, Object]?: 該当なしなら null
+val n    = db.queryValue("SELECT COUNT(*) FROM users")          // Object?: 先頭行の先頭列。行がないときや SQL NULL なら null
 db.update("INSERT INTO users VALUES (?, ?)", 8, "ada")
 val id   = db.insert("INSERT INTO notes(title) VALUES (?)", "x") // 採番されたキー（Long）
 

@@ -3220,8 +3220,8 @@ SQL over JDBC. The driver is not bundled — it is whatever the project declares
 val db = Db::connect("jdbc:postgresql://localhost/app", "user", "secret")
 
 val rows = db.query("SELECT id, name FROM users WHERE age > ?", 18)
-val one  = db.queryOne("SELECT * FROM users WHERE id = ?", 7)   // null when nothing matches
-val n    = db.queryValue("SELECT COUNT(*) FROM users")          // first column of first row
+val one  = db.queryOne("SELECT * FROM users WHERE id = ?", 7)   // Map[String, Object]?: null when nothing matches
+val n    = db.queryValue("SELECT COUNT(*) FROM users")          // Object?: first column of first row, null when none or SQL NULL
 db.update("INSERT INTO users VALUES (?, ?)", 8, "ada")
 val id   = db.insert("INSERT INTO notes(title) VALUES (?)", "x") // the generated key, a Long
 

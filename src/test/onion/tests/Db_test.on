@@ -71,7 +71,7 @@ public:
     var out = ""
     foreach r in db.query("SELECT * FROM t ORDER BY id") { out = out + r["NAME"] }
     val one = db.queryOne("SELECT name FROM t WHERE id = ?", 2)
-    out = out + ":" + one["NAME"]
+    out = out + ":" + one!!["NAME"]
     db.close()
     return out
   }
@@ -196,6 +196,37 @@ public:
 }
 """, "DbQueryOneEmpty.on")
       assertSuccess("null", result)
+    }
+
+    test("types queryOne and queryValue as nullable, so ?: handles no row and SQL NULL") {
+      val result = runScript("""
+class Test {
+public:
+  static def main(args: String[]): String {
+    val db = Db::connect("jdbc:h2:mem:nullable;DB_CLOSE_DELAY=-1")
+    db.update("CREATE TABLE t (n INT)")
+    val size = db.queryOne("SELECT n FROM t")?.size() ?: 0
+    val max = db.queryValue("SELECT MAX(n) FROM t") ?: "none"
+    db.close()
+    return size + ":" + max
+  }
+}
+""", "DbNullableResults.on")
+      assertSuccess("0:none", result)
+    }
+
+    test("refuses to dereference a queryOne result without a null check") {
+      val result = runScript("""
+class Test {
+public:
+  static def main(args: String[]): String {
+    val db = Db::connect("jdbc:h2:mem:deref;DB_CLOSE_DELAY=-1")
+    val row = db.queryOne("SELECT 1")
+    return "" + row.size()
+  }
+}
+""", "DbQueryOneDeref.on")
+      assertFailure(-1, result)
     }
 
     test("refuses a result whose columns share a label instead of losing one") {
@@ -339,7 +370,7 @@ public:
     } catch e: RuntimeException { }
     val session: Db.Session = pool
     val count = session.queryValue("SELECT COUNT(*) FROM users")
-    val name = pool.withConnection { c -> c.queryOne("SELECT name FROM users WHERE name = 'n7'")["name"] }
+    val name = pool.withConnection { c -> c.queryOne("SELECT name FROM users WHERE name = 'n7'")!!["name"] }
     pool.close()
     try {
       pool.query("SELECT 1")

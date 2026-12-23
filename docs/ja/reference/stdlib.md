@@ -2134,6 +2134,7 @@ Files::mkdirs(path)                    // ディレクトリと不足する親�
 Files::createTempDir("report")         // 空の一時ディレクトリを作り、そのパスを返す
 Files::deleteDir(path)                 // ディレクトリを中身ごと削除
 Files::size(path)                      // Long。バイト数（存在しなければ0）
+Files::lastModified(path)              // Long。DateTime で使うエポックミリ秒（存在しなければ0）
 Files::copy(src, dst)                  // dst が既にあれば置き換える
 Files::move(src, dst)                  // 移動（リネーム）。dst が既にあれば置き換える
 Files::copyDir(src, dst)               // ディレクトリを再帰的にコピー（dst が src の内部/同一なら拒否）

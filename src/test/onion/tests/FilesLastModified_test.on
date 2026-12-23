@@ -1,0 +1,34 @@
+import {
+  java.io.File
+  regression.ShellSuite
+}
+
+/** `Files::lastModified`: epoch milliseconds, 0 for no file, and only `read` in a tool. */
+class FilesLastModifiedSpec extends ShellSuite {
+public:
+  def this {
+    test("is the file's time in epoch milliseconds") {
+      val dir = Files::createTempDir("modified")
+      try {
+        val path = Files::joinPath(dir, "a.txt")
+        Files::writeText(path, "x")
+        new File(path).setLastModified(1700000000000L)
+        assertEquals(Files::lastModified(path), 1700000000000L)
+        assertEquals(Files::lastModified(new File(path)), 1700000000000L)
+        assertEquals(Files::lastModified(Files::joinPath(dir, "none")), 0L)
+      } finally {
+        Files::deleteDir(dir)
+      }
+    }
+
+    test("a tool needs only `read` for it") {
+      val r = runScript("""tool age(path: String): Long requires { read(path) } {
+  return Files::lastModified(path)
+}
+""", "None", ["no-such-file"])
+      assertSuccess(0, r)
+    }
+  }
+}
+
+new FilesLastModifiedSpec().run()

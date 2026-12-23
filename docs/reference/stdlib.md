@@ -1592,6 +1592,7 @@ Files::mkdirs(path)                    // creates dir + missing parents
 Files::createTempDir("report")         // a new, empty temporary directory; returns its path
 Files::deleteDir(path)                 // deletes the directory and everything in it
 Files::size(path)                      // Long, size in bytes (0 if missing)
+Files::lastModified(path)              // Long, epoch milliseconds for DateTime (0 if missing)
 Files::copy(src, dst)                  // replaces dst if it exists
 Files::move(src, dst)                  // rename; replaces dst if it exists
 Files::copyDir(src, dst)               // recursive directory copy; rejects dst inside/equal to src

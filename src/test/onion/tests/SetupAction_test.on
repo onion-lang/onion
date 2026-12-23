@@ -29,7 +29,11 @@ class SetupActionSpec extends TempSuite {
     return bytes.toByteArray()
   }
 
-  def install(version: String): Int {
+  def install(version: String): Int = install(version, "")
+
+  /** `prelude` is shell code that runs before the script. */
+  def install(version: String, prelude: String): Int {
+    Files::writeString(scratch().resolve("prelude"), prelude)
     val builder = new ProcessBuilder(["bash", script.toString()]).redirectErrorStream(true)
       .redirectOutput(scratch().resolve("log").toFile())
     val env = builder.environment()
@@ -37,6 +41,7 @@ class SetupActionSpec extends TempSuite {
     env.put("NO_PROXY", "localhost")
     env.put("no_proxy", "localhost")
     env.put("ONION_VERSION", version)
+    env.put("BASH_ENV", scratch().resolve("prelude").toString())
     env.put("RUNNER_TEMP", scratch().toString())
     foreach name in ["PATH", "ENV", "OUTPUT"] { env.put("GITHUB_" + name, scratch().resolve(name).toString()) }
     return builder.start().waitFor()
@@ -84,6 +89,10 @@ public:
           assertEquals(written("ENV") + "/bin", "ONION_HOME=" + written("PATH"))
           assertEquals(Proc::run(written("PATH") + "/onion").trim(), "fake 1.2.0")
         }
+      }
+      test("installs where there is no unzip, as on Windows") {
+        assertEquals(install("1.2.0", "command() { [ \"$2\" != unzip ] && builtin command \"$@\"; }\nunzip() { return 127; }"), 0)
+        assertEquals(Proc::run(written("PATH") + "/onion").trim(), "fake 1.2.0")
       }
       test("refuses a file that does not match its checksum") {
         checksum = "0".repeat(64)

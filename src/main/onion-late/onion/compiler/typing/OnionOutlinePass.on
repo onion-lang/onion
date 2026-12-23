@@ -961,7 +961,7 @@ final class OnionOutlinePass {
     if entry == null { return }
     val aliasTypeParams = host.createTypeParams(node.typeParametersList())
     host.setAliasTypeParams(entry as TypeAliasEntry, aliasTypeParams)
-    host.withTypeParams(aliasTypeParams, true, () -> { host.checkAliasTarget(node, entry as TypeAliasEntry) })
+    host.withTypeParams(aliasTypeParams, true, () -> { host.checkAliasTarget(node, host.typeAlias(host.fqcn(node.name()))) })
   }
 
 public:

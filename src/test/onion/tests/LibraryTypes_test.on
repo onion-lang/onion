@@ -1,0 +1,86 @@
+import {
+  java.nio.file.Path
+  regression.ClassFilesSuite
+}
+
+/** Type aliases and enums of a compiled library mean what they mean in its source. */
+class LibraryTypesSpec extends ClassFilesSuite {
+  val library: String = """module geo
+enum Color { RED, GREEN }
+class Outer { public: enum Mode { A, B } }
+type Names = List[String]
+type Id = Long
+type Maybe = String?
+type Table[K, V] = Map[K, List[V]]
+type Op = (Int, Int) -> Int
+type Paint = Color
+type Index = Table[String, Id]
+"""
+
+  def lib(): Path = compiled([], ["geo.on": library])
+
+  def run(program: String): String {
+    val directory = lib()
+    val app = compiled([directory], ["App.on": program])
+    return mainOutput(loadFrom([app, directory], "AppMain"))
+  }
+
+  def codes(program: String): List[String] =
+    presentCodes(compileInto(newDirectory(), [lib()], ["App.on": program]).allErrors())
+
+public:
+  def this {
+    test("an alias of a library names its target") {
+      assertEquals("a\n4\n12\nRED\n0\n2", run("""import { geo.* }
+val names: Names = ["a"]
+println(names[0].trim())
+val id: Id = 3L
+println(id + 1)
+val op: Op = (a, b) -> a * b
+println(op(3, 4))
+println(Paint::RED)
+val index: Index = [:]
+println(index.size)
+def count(xs: Names): Id = xs.size as Long
+println(count(["a", "b"]))
+"""))
+    }
+
+    test("a generic alias takes its arguments, and a nullable target stays nullable") {
+      assertEquals("3", run("import { geo.* }\nval t: Table[String, Int] = [\"a\": [1, 2]]\nprintln(t[\"a\"]!![1] + 1)"))
+      assertEquals(["E0070"], codes("import { geo.* }\ndef f(m: Maybe): Int = m.length()"))
+      assertEquals(["E0003"], codes("import { geo.* }\nval t: Table[String] = null"))
+    }
+
+    test("an alias is imported by name, from a library or from another file") {
+      val program = "import { geo.Names; geo.Table as T }\nval n: Names = [\"a\"]\nval t: T[String, Int] = [:]\nprintln(n.size + t.size)"
+      assertEquals("1", run(program))
+      assertEquals([], presentCodes(errorsIn(["geo.on": library, "App.on": program])))
+      assertEquals(["E0003"], codes("import { geo.Names }\nval m: Maybe = null"))
+      assertEquals(["E0003"], codes("import { geo.Nothing }\nprintln(1)"))
+    }
+
+    test("match names the constants of an enum from a class file") {
+      assertEquals("g\nab", run("""import { geo.* }
+def letter(c: Color): String = c match { case RED => "r" case GREEN => "g" }
+def mode(m: Outer.Mode): String = m match { case A | B => "ab" }
+println(letter(Color::GREEN))
+println(mode(Outer.Mode::A))
+"""))
+      assertEquals(["E0042"], codes("import { geo.* }\ndef letter(c: Color): String = c match { case RED => \"r\" }"))
+    }
+
+    test("so it does for a Java enum, where leaving a constant out is not E0042") {
+      assertEquals("d\nother\nall", run("""import { java.util.concurrent.TimeUnit }
+def unit(t: TimeUnit): String = t match { case DAYS => "d" case _ => "other" }
+def state(t: Thread.State): String = t match { case NEW | RUNNABLE | BLOCKED | WAITING | TIMED_WAITING | TERMINATED => "all" }
+println(unit(TimeUnit::DAYS))
+println(unit(TimeUnit::HOURS))
+println(state(Thread.State::NEW))
+"""))
+      assert(!codes("import { java.util.concurrent.TimeUnit }\ndef f(t: TimeUnit): void { t match { case DAYS => println(1) } }").contains("E0042"))
+    }
+  }
+}
+
+new LibraryTypesSpec().run()

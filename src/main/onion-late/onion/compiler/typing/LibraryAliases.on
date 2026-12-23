@@ -1,0 +1,57 @@
+module onion.compiler.typing
+
+import {
+  java.util.HashMap
+  onion.compiler.AST
+  onion.compiler.ClassTable
+  onion.compiler.Modifier
+  onion.compiler.TypedAST
+  onion.compiler.Typing
+  onion.compiler.toolbox.Paths
+}
+
+/**
+ * A `type` alias in a class file. `type Names = List[String]` of module `geo` is recorded as an
+ * interface `geo.Alias$Names`, whose one method returns the target. The method's signature keeps
+ * the alias's type parameters and nullable types, as any method's does. No program loads it.
+ */
+final class LibraryAliases {
+  static val PREFIX: String = "Alias$"
+  static val TARGET: String = "target"
+
+  static def container(fqcn: String): String {
+    val at = fqcn.lastIndexOf('.') + 1
+    return fqcn.substring(0, at) + PREFIX + fqcn.substring(at)
+  }
+
+public:
+  static def register(typing: Typing, node: AST.TypeAliasDeclaration, fqcn: String, parameters: TypedAST.TypeParameter[],
+                    target: TypedAST.Type): void {
+    val none: TypedAST.ClassType[]? = null
+    val holder = TypedAST.ClassDefinition::newInterface(node.location(), Modifier::PUBLIC, container(fqcn), none as TypedAST.ClassType[])
+    holder.setSourceFile(Paths::nameOf(typing.unit_().sourceFile()))
+    holder.setResolutionComplete(true)
+    holder.add(new TypedAST.MethodDefinition(node.location(), Modifier::PUBLIC | Modifier::ABSTRACT, holder, TARGET,
+      new TypedAST.Type[0], target, null, parameters))
+    typing.recordOrigin(holder)
+    typing.table_().classes().add(holder)
+  }
+
+  /** The method that records alias `fqcn` of a compiled library; null when there is none. */
+  static def find(table: ClassTable, fqcn: String): TypedAST.Method? {
+    val holder: TypedAST.ClassType? = table.loadOrNull(container(fqcn))
+    if holder == null || holder is TypedAST.ClassDefinition || !holder.isOnionOrigin() { return null }
+    foreach m in holder.methods() { if m.name() == TARGET { return m } }
+    return null
+  }
+
+  /** What the alias stands for, given `args`; null when it takes another number of them. */
+  static def target(alias: TypedAST.Method, args: TypedAST.Type[]): TypedAST.Type? {
+    val parameters = alias.typeParameters()
+    if parameters.length != args.length { return null }
+    if args.length == 0 { return alias.returnType() }
+    val subst = new HashMap[String, TypedAST.Type]()
+    for var i: Int = 0; i < args.length; i++ { subst.put(parameters[i].name(), args[i]) }
+    return TypeSubstitution::substituteType(alias.returnType(), subst, TypeSubstitution::noSubst(), false)
+  }
+}

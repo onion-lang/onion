@@ -83,7 +83,8 @@ final class OnionHeaderPass {
   }
 
   static def missing(host: HeaderPassAccess, name: String): Boolean {
-    return SourceNames::visible(host.table().loadDottedOrNull(name)) == null
+    return SourceNames::visible(host.table().loadDottedOrNull(name)) == null && !host.hasTypeAlias(name) &&
+      LibraryAliases::find(host.table(), name) == null
   }
 
   /** "Did you mean" candidates for an import whose nested part did not resolve: the member

@@ -209,6 +209,7 @@ Source Files (.on)
 - `Regex` - Regular expressions
 - `Option`, `Result`, `Future` - Functional types
 - `Db` - JDBC access (connect, query, update, transactions)
+- `Migration` - Schema changes in a project's `db/migrate`, as in Rails (`createTable`, `addColumn`; `change` runs backward too); `onion generate migration`, `onion db:migrate`, `db.migrate()`
 - `Archive` - Zip/gzip creation and extraction
 - `Concurrent` - Thread pools, counters, locks, channels
 - `Net` - TCP sockets (connect, listen)

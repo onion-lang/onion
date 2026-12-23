@@ -19,6 +19,9 @@ record PackageArguments(output: Path?)
 /** `onion add`'s arguments: a Maven coordinate, the directory of another project, or a git URL with a tag or a commit. */
 record AddArguments(coordinate: String?, path: Path?, git: String?, tag: String?, rev: String?)
 
+/** What follows an `onion db:` command. `steps` is 1 when not given; `url` and `to` are null. */
+record DatabaseArguments(url: String?, steps: Int, to: String?, verbose: Boolean)
+
 /**
  * The argument checks of the `onion` launcher's subcommands, and its usage text. Each parse
  * returns null when the arguments are not accepted; the caller then prints `usageError`.
@@ -41,6 +44,11 @@ public:
     "  onion remove <name>...\n" +
     "  onion outdated\n" +
     "  onion update [--major] [<name>...]\n" +
+    "  onion generate migration <Name> [<column>:<type>...]\n" +
+    "  onion db:migrate [--to <version>] [--database <url>]\n" +
+    "  onion db:rollback [--steps <n>] [--database <url>]\n" +
+    "  onion db:migrate:redo [--steps <n>] [--database <url>]\n" +
+    "  onion db:migrate:status [--database <url>]\n" +
     "  onion package [-o <file.jar>]\n" +
     "  onion publish [--dry-run | --release]\n" +
     "  onion clean\n" +
@@ -130,6 +138,43 @@ public:
       if args.length == 4 && args[2] == "--rev" { return new AddArguments(null, null, args[1], null, args[3]) }
     }
     return null
+  }
+
+  /** Why `database` refused the arguments of `command`. */
+  static def databaseUsage(command: String): String {
+    if command == "db:migrate" { return "db:migrate accepts --to <version>, --database <url> and --verbose" }
+    if command == "db:migrate:status" { return "db:migrate:status accepts --database <url> and --verbose" }
+    if command == "db:rollback" || command == "db:migrate:redo" { return command + " accepts --steps <n>, --database <url> and --verbose" }
+    return "the database commands are db:migrate, db:rollback, db:migrate:redo and db:migrate:status"
+  }
+
+  static def database(command: String, args: String[]): DatabaseArguments? {
+    if !Arrays::asList("db:migrate", "db:rollback", "db:migrate:redo", "db:migrate:status").contains(command) { return null }
+    var url: String? = null
+    var steps = 1
+    var to: String? = null
+    var verbose = false
+    var i = 0
+    while i < args.length {
+      if args[i] == "--verbose" {
+        verbose = true
+        i = i + 1
+        continue
+      }
+      if i + 1 >= args.length || args[i + 1].isEmpty() { return null }
+      val value = args[i + 1]
+      if args[i] == "--database" {
+        url = value
+      } else if args[i] == "--steps" && (command == "db:rollback" || command == "db:migrate:redo") && value.matches("[1-9]\\d{0,8}") {
+        steps = Integer::parseInt(value)
+      } else if args[i] == "--to" && command == "db:migrate" && value.matches("\\d{1,30}") {
+        to = value
+      } else {
+        return null
+      }
+      i = i + 2
+    }
+    return new DatabaseArguments(url, steps, to, verbose)
   }
 
   /** Names only, no options; null for anything else. */

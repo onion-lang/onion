@@ -132,6 +132,89 @@ refused
 - Use the connection the block is given, here `t`, for every statement in it.
 - Keep it short. Do not call another service while a transaction is open.
 
+## Change the schema
+
+A migration is one change of the tables, written in Onion. A project keeps them in `db/migrate`, and each
+database runs each of them once. If you know Rails, you know this already.
+
+```console
+$ onion generate migration CreateUsers name:string! email:string:uniq
+Created db/migrate/20261223093000_create_users.on
+```
+
+<!-- onion-example: compile -->
+```onion
+class CreateUsers extends Migration {
+public:
+  override def change(): void {
+    createTable("users") { t ->
+      t.string("name", nullable = false)
+      t.string("email", unique = true)
+      t.timestamps()
+    }
+  }
+}
+```
+
+Say which database, then run what it has not had:
+
+```console
+$ export DATABASE_URL=postgres://app:secret@localhost/app
+$ onion db:migrate
+== 20261223093000 CreateUsers: migrating ==
+-- createTable("users")
+   -> 0.0060s
+== 20261223093000 CreateUsers: migrated (0.0121s) ==
+```
+
+| Command | What it does |
+|---|---|
+| `onion generate migration AddAgeToUsers age:integer` | writes a new migration |
+| `onion db:migrate` | runs the ones this database has not had |
+| `onion db:rollback` | takes back the last one; `--steps 3` takes back three |
+| `onion db:migrate:redo` | takes back the last one and runs it again |
+| `onion db:migrate:status` | lists them, with `up` or `down` |
+
+- **You write only the way forward.** A rollback runs the opposite of each call in `change`, last one first.
+- **A migration that others have run stays as it is.** Write a new one for a new change.
+- **In production**, call `db.migrate()` when the program starts, or run `onion db:migrate` when you deploy.
+  A jar from `onion package` has the migrations in it. Several servers may start at once on PostgreSQL,
+  MySQL, MariaDB and SQLite.
+
+Some changes have no opposite, such as SQL of your own. Say both ways with `reversible`:
+
+<!-- onion-example: run -->
+```onion
+import { onion.Db }
+
+class CreateUsers extends Migration {
+public:
+  override def change(): void {
+    createTable("users") { t -> t.string("name") }
+    reversible { dir ->
+      dir.up { execute("insert into users(name) values ('admin')") }
+      dir.down { execute("delete from users") }
+    }
+  }
+}
+
+val db = Db::connect("jdbc:h2:mem:")
+val migrations = new Migrations(db, ["20261223093000_create_users": new CreateUsers()])
+println(migrations.migrate())
+println(db.queryValue("select name from users"))
+println(migrations.rollback())
+db.close()
+```
+<!-- onion-output: stdout -->
+```text
+[20261223093000_create_users]
+admin
+[20261223093000_create_users]
+```
+
+This also shows how a script, which has no `db/migrate`, holds its migrations itself.
+[The reference](../reference/stdlib.md#schema-migrations) lists every call.
+
 ## In a server
 
 A connection belongs to one thread. A server uses a pool, which lends one out for each call:

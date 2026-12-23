@@ -1,0 +1,291 @@
+module onion
+
+import {
+  java.io.IOException
+  java.math.BigInteger
+  java.nio.charset.StandardCharsets
+  java.util.ArrayList
+  java.util.List
+  java.util.Map
+  java.util.TreeMap
+  java.util.regex.Pattern
+}
+
+/**
+ * The migrations of a program and what a database has of them: what `onion db:migrate` and
+ * `db.migrate()` run. The table `schema_migrations` holds the versions that ran, as in Rails.
+ */
+final class Migrations {
+  static val NAME: Pattern = Pattern::compile("(\\d{1,30})_([A-Za-z][A-Za-z0-9_]*)")
+  static val TABLE: String = "schema_migrations"
+  /** Several processes may start at once; this one names what they queue for. */
+  static val LOCK: Long = 7236834671L
+  static val WAIT_SECONDS: Long = 600L
+
+  val conn: Db.Conn
+  val known: TreeMap[BigInteger, Entry] = new TreeMap[BigInteger, Entry]()
+  var report: ((String) -> void)? = null
+
+  record Entry(version: String, name: String, make: () -> Migration)
+
+public:
+  /** Where a build lists the migrations of a project, among its classes. */
+  static val INDEX: String = "META-INF/onion/migrations"
+
+  /** One line of `onion db:migrate:status`. `name` is null when the program has no such migration. */
+  record Status(up: Boolean, version: String, name: String?)
+
+  /** The migrations of the project the program was built from: `db/migrate`. */
+  def this(conn: Db.Conn) {
+    this.conn = conn
+    val names = compiled()
+    foreach line in names {
+      val at = line.indexOf(" ")
+      val className = line.substring(at + 1)
+      add(line.substring(0, at), () -> load(className))
+    }
+  }
+
+  /** Migrations a program holds itself, each by its version and name: `"20261223093000_create_users"`. */
+  def this(conn: Db.Conn, migrations: Map[String, Migration]) {
+    this.conn = conn
+    foreach key in migrations.keySet() {
+      val migration = migrations.get(key)
+      add(key, () -> migration)
+    }
+  }
+
+  /** Is told each step as it runs, one line at a time. */
+  def onProgress(report: (String) -> void): Migrations {
+    this.report = report
+    return this
+  }
+
+  /** Runs every migration this database has not had, oldest first. Returns their names. */
+  def migrate(): List[String] = locked(() -> {
+    val done = new ArrayList[String]()
+    foreach key in known.keySet() {
+      if !applied().containsKey(key) && runOne(known.get(key), true) { done.add(fullName(known.get(key))) }
+    }
+    done
+  })
+
+  /** Goes forward or back until `version` is the newest one the database has. "0" takes back all. */
+  def migrateTo(version: String): List[String] {
+    if !version.matches("\\d+") { throw new IllegalArgumentException("Db: a version is a number, got " + version) }
+    val target = new BigInteger(version)
+    if target.signum() != 0 && !known.containsKey(target) { throw new IllegalArgumentException("Db: no migration has the version " + version) }
+    return locked(() -> {
+      val done = new ArrayList[String]()
+      foreach key in applied().descendingKeySet() {
+        if key.compareTo(target) > 0 { done.add(back(key)) }
+      }
+      foreach key in known.keySet() {
+        if key.compareTo(target) <= 0 && !applied().containsKey(key) && runOne(known.get(key), true) { done.add(fullName(known.get(key))) }
+      }
+      done
+    })
+  }
+
+  /** Takes back the last `steps` migrations, newest first. */
+  def rollback(steps: Int = 1): List[String] = locked(() -> takeBack(steps))
+
+  /** Takes back the last `steps` migrations and runs them again. */
+  def redo(steps: Int = 1): List[String] = locked(() -> {
+    val names = takeBack(steps)
+    for var i: Int = names.size() - 1; i >= 0; i-- { runOne(known.get(versionOf(names[i])), true) }
+    names
+  })
+
+  /** Every migration the program or the database knows, oldest first. */
+  def status(): List[Status] {
+    val versions = new java.util.TreeSet[BigInteger](known.keySet())
+    val ran = if hasTable() { applied() } else { new TreeMap[BigInteger, String]() }
+    versions.addAll(ran.keySet())
+    val out = new ArrayList[Status]()
+    foreach key in versions {
+      val entry: Entry? = known.get(key)
+      out.add(if entry == null { new Status(true, ran.get(key), null) } else { new Status(ran.containsKey(key), entry!!.version(), entry!!.name()) })
+    }
+    return out
+  }
+
+  internal static def seconds(start: Long): String =
+    String::format(java.util.Locale::ROOT, "%.4fs", (System::nanoTime() - start) / 1000000000.0)
+
+private:
+  /** The build lists `<version>_<name> <class>` here, one migration a line. */
+  static def compiled(): List[String] {
+    val lines = new java.util.LinkedHashSet[String]()
+    foreach loader: ClassLoader in Db::callerLoaders() {
+      try {
+        foreach url in java.util.Collections::list(loader.getResources(INDEX)) {
+          val connection = url.openConnection()
+          connection.setUseCaches(false)
+          try (val in = connection.getInputStream()) {
+            foreach line in new String(in.readAllBytes(), StandardCharsets::UTF_8).split("\\R") { if !line.isBlank() { lines.add(line.trim()) } }
+          }
+        }
+      } catch e: IOException {
+        throw new RuntimeException("Db: could not read the list of migrations (" + e.getMessage() + ")", e)
+      }
+    }
+    return new ArrayList[String](lines)
+  }
+
+  static def load(className: String): Migration {
+    foreach loader: ClassLoader in Db::callerLoaders() {
+      try {
+        val made: Object = Class::forName(className, true, loader).getDeclaredConstructor().newInstance()
+        if made is Migration { return made as Migration }
+        throw new IllegalStateException("Db: " + className + " in db/migrate does not extend Migration")
+      } catch e: ClassNotFoundException {
+      } catch e: NoSuchMethodException {
+        throw new IllegalStateException("Db: the migration " + className + " needs a constructor without parameters")
+      }
+    }
+    throw new IllegalStateException("Db: the migration " + className + " is not among the program's classes")
+  }
+
+  def add(key: String, make: () -> Migration): void {
+    val parts = NAME.matcher(key)
+    if !parts.matches() {
+      throw new IllegalArgumentException("Db: a migration's name is a version, _ and what it does, such as 20261223093000_create_users; got " + key)
+    }
+    val other: Entry? = known.put(new BigInteger(parts.group(1)), new Entry(parts.group(1), parts.group(2), make))
+    if other != null { throw new IllegalArgumentException("Db: two migrations have the version " + parts.group(1) + ": " + other!!.name() + " and " + parts.group(2)) }
+  }
+
+  static def fullName(entry: Entry): String = entry.version() + "_" + entry.name()
+  static def versionOf(name: String): BigInteger = new BigInteger(name.substring(0, name.indexOf("_")))
+
+  def takeBack(steps: Int): List[String] {
+    if steps < 1 { throw new IllegalArgumentException("Db: at least 1 step, got " + steps) }
+    val keys = new ArrayList[BigInteger](applied().descendingKeySet())
+    val done = new ArrayList[String]()
+    for var i: Int = 0; i < Math::min(steps, keys.size()); i++ { done.add(back(keys[i])) }
+    return done
+  }
+
+  def back(key: BigInteger): String {
+    val entry: Entry? = known.get(key)
+    if entry == null { throw new IllegalStateException("Db: the database has the migration " + applied().get(key) + ", but the program does not, so it cannot be rolled back") }
+    runOne(entry!!, false)
+    return fullName(entry!!)
+  }
+
+  def say(line: String): void {
+    val to = report
+    if to != null { to.call(line) }
+  }
+
+  /** False when another process ran it first. */
+  def runOne(entry: Entry, ahead: Boolean): Boolean {
+    val make = entry.make()
+    val migration = make()
+    val title = entry.version() + " " + SchemaNames::camel(entry.name())
+    val start = System::nanoTime()
+    say("== " + title + ": " + (if ahead { "migrating" } else { "reverting" }) + " ==")
+    val alone = !migration.transactional()
+    val kept = alone || conn.commitsSchemaChanges()
+    val schema = conn.schemaSql()
+    var recorded = false
+    try {
+      if alone {
+        migration.runOn(conn, schema, ahead, report)
+        write(entry, ahead)
+      } else {
+        conn.transaction((c: Db.Conn) -> {
+          // First where it is undone with the rest: a second process then waits here.
+          if !kept {
+            write(entry, ahead)
+            recorded = true
+          }
+          migration.runOn(conn, schema, ahead, report)
+          if kept { write(entry, ahead) }
+        })
+      }
+    } catch e: Migration.Irreversible {
+      throw e
+    } catch e: RuntimeException {
+      if ahead && !kept && !recorded && applied().containsKey(new BigInteger(entry.version())) { return false }
+      throw new RuntimeException("Db: " + (if ahead { "the migration " } else { "the rollback of " }) + fullName(entry) + " failed. " +
+        (if kept { "This database cannot undo a schema change, so what ran before the error may still be there. " } else { "Nothing of it was kept. " }) +
+        e.getMessage(), e)
+    }
+    say("== " + title + ": " + (if ahead { "migrated" } else { "reverted" }) + " (" + seconds(start) + ") ==")
+    say("")
+    return true
+  }
+
+  def write(entry: Entry, ahead: Boolean): void {
+    if ahead {
+      conn.update("INSERT INTO " + TABLE + " (version) VALUES (?)", entry.version())
+    } else {
+      conn.update("DELETE FROM " + TABLE + " WHERE version = ?", entry.version())
+    }
+  }
+
+  def locked(body: () -> List[String]): List[String] {
+    if conn.inTransaction() { throw new IllegalStateException("Db: migrations cannot run inside a transaction; each one has its own") }
+    lock(true)
+    try {
+      createTable()
+      return body()
+    } finally {
+      lock(false)
+    }
+  }
+
+  /** The others have no lock of this kind; there the primary key of the table settles who runs a migration. */
+  def lock(take: Boolean): void {
+    val postgres = conn.schemaSql().isPostgres()
+    if !postgres && !conn.schemaSql().isMySql() { return }
+    if !take {
+      try {
+        if postgres { conn.queryValue("SELECT pg_advisory_unlock(?)", LOCK) } else { conn.queryValue("SELECT RELEASE_LOCK('onion_migrations')") }
+      } catch e: RuntimeException {
+        // The lock goes with the connection, and a failure here must not hide the migration's own.
+      }
+      return
+    }
+    // Asks again and again: a query that waits inside PostgreSQL is one that CREATE INDEX
+    // CONCURRENTLY waits for, so the process with the lock would never finish.
+    val limit = System::nanoTime() + WAIT_SECONDS * 1000000000L
+    while !(if postgres { conn.queryValue("SELECT pg_try_advisory_lock(?)", LOCK) as Boolean }
+        else { (conn.queryValue("SELECT GET_LOCK('onion_migrations', 0)") as Number).intValue() == 1 }) {
+      if System::nanoTime() > limit {
+        throw new IllegalStateException("Db: another process has been running migrations for " + WAIT_SECONDS / 60L + " minutes")
+      }
+      Timing::sleep(200L)
+    }
+  }
+
+  def createTable(): void {
+    if hasTable() { return }
+    try {
+      conn.update("CREATE TABLE " + TABLE + " (version VARCHAR(255) NOT NULL PRIMARY KEY)")
+    } catch e: RuntimeException {
+      // Another process may have made it since.
+      if !hasTable() { throw e }
+    }
+  }
+
+  def hasTable(): Boolean {
+    try {
+      conn.queryValue("SELECT COUNT(*) FROM " + TABLE)
+      return true
+    } catch e: RuntimeException {
+      return false
+    }
+  }
+
+  def applied(): TreeMap[BigInteger, String] {
+    val versions = new TreeMap[BigInteger, String]()
+    foreach row in conn.query("SELECT version FROM " + TABLE) {
+      val version = row.get("version").toString()
+      versions.put(new BigInteger(version), version)
+    }
+    return versions
+  }
+}

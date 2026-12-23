@@ -1,0 +1,33 @@
+module onion
+
+import { java.util.Locale }
+
+/** Internal: English plurals, as far as table names need them. A name it gets wrong is written out with `toTable`. */
+final class SchemaNames {
+public:
+  static def plural(name: String): String {
+    if name.matches(".*[^aeiou]y") { return name.substring(0, name.length() - 1) + "ies" }
+    if name.matches(".*(s|x|z|ch|sh)") { return name + "es" }
+    return name + "s"
+  }
+
+  static def singular(name: String): String {
+    if name.endsWith("ies") && name.length() > 4 { return name.substring(0, name.length() - 3) + "y" }
+    if name.matches(".*(ss|x|z|ch|sh|us)es") { return name.substring(0, name.length() - 2) }
+    if name.endsWith("s") && !name.endsWith("ss") { return name.substring(0, name.length() - 1) }
+    return name
+  }
+
+  /** `create_users` as `CreateUsers`. */
+  static def camel(name: String): String {
+    val out = new StringBuilder()
+    foreach part in name.split("_") {
+      if !part.isEmpty() { out.append(part.substring(0, 1).toUpperCase(Locale::ROOT)).append(part.substring(1)) }
+    }
+    return out.toString()
+  }
+
+  /** `CreateUsers` as `create_users`; what is already so stays. */
+  static def snake(name: String): String =
+    name.replaceAll("([A-Z]+)([A-Z][a-z])", "$1_$2").replaceAll("([a-z0-9])([A-Z])", "$1_$2").replace('-', '_').toLowerCase(Locale::ROOT)
+}

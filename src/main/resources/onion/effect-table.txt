@@ -136,10 +136,24 @@ onion.Db$RowReader#*=pure
 onion.Db$Session#*=net
 onion.Db$Pool#*=net
 onion.Db$Pool#isClosed=pure
-onion.Db$Pool#migrate=net,read
-onion.Db$Conn#migrate=net,read
-# Internal, so no program calls it: what runs scripts is migrate above.
-onion.DbMigrations#*=pure
+onion.Db$Conn#migrate=net
+# A migration's calls run SQL. Outside `onion db:migrate` and `migrate` they throw.
+onion.Migration#*=net
+onion.Migration#<init>=pure
+onion.Migration#transactional=pure
+onion.Migration#sql=pure
+onion.Migration$Direction#*=pure
+onion.Migration$Irreversible#*=pure
+onion.TableDefinition#*=pure
+onion.Migrations#*=net
+onion.Migrations#<init>=pure
+onion.Migrations#onProgress=pure
+onion.Migrations$Status#*=pure
+# Internal.
+onion.Migrations$Entry#*=pure
+onion.SchemaNames#*=pure
+onion.SchemaSql#*=pure
+onion.SqlScript#*=pure
 onion.Db$Conn#query=net
 onion.Db$Conn#queryOne=net
 onion.Db$Conn#queryValue=net

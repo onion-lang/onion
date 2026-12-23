@@ -3288,40 +3288,79 @@ db.close()
 
 ### Schema migrations
 
-`migrate` runs the SQL files a database has not had yet, and records them. Call it when the program
-starts:
-
-```text
-migrations/001_users.sql
-migrations/002_add_email.sql
-```
+A migration is a class that extends `Migration`. A project keeps one in each file of `db/migrate`, and
+[`onion db:migrate`](../tools/project-cli.md#onion-generate-migration-onion-db) runs them. The
+[database guide](../guide/database.md#change-the-schema) starts from the beginning.
 
 ```onion
-foreach name in db.migrate("migrations") { Log::info("applied " + name) }
+class CreateOrders extends Migration {
+public:
+  override def change(): void {
+    createTable("orders") { t ->
+      t.string("code", limit = 20, nullable = false, unique = true)
+      t.decimal("total", precision = 12, scale = 2, default = 0)
+      t.references("user", foreignKey = true)
+      t.timestamps()
+    }
+    addIndex("orders", ["user_id", "created_at"])
+  }
+}
 ```
 
-- **A file's name** is a number, `_` and a description. The number sets the order; `2_` runs before
-  `10_`. A date and time works too: `20261222093000_users.sql`.
-- **Each file runs once.** The table `onion_migrations` has what ran, and when.
-- **An applied file must not change.** A changed one is an error, and so is a new one numbered below
-  one that ran. In both cases nothing runs. Write a new file for a new change.
-- **Each file is one transaction.** When a statement fails, the error names the file and the line,
-  and PostgreSQL and SQLite undo the whole file. MySQL, MariaDB and H2 cannot undo a schema change:
-  keep one change in a file there.
-- **Several servers may start at once** on PostgreSQL, MySQL, MariaDB or SQLite. One runs the files,
-  and the others wait.
-- **A statement that refuses a transaction**, such as PostgreSQL's `CREATE INDEX CONCURRENTLY`, goes
-  into a file of its own with the line `-- onion:no-transaction`.
-- **For a program in one jar**, give the scripts themselves:
+`createTable` adds the key column `id` itself. `createTableWithoutId` does not.
+
+| In the block of `createTable` | Column |
+|---|---|
+| `string` (`limit`, 255 by default), `text` | text |
+| `integer`, `bigint`, `float`, `decimal` (`precision`, `scale`) | numbers |
+| `boolean`, `date`, `time`, `datetime`, `binary`, `json`, `uuid` | the database's own type for it |
+| `column(name, "tsvector")` | a type written as the database spells it |
+| `references("user")` | `user_id` and an index on it; `foreignKey = true` checks that the user exists |
+| `timestamps()` | `created_at` and `updated_at`, set when the row is inserted |
+| `index(["a", "b"])` | an index, not a column |
+
+- Every column takes `nullable = false`. Most take `default = ...`; `sql("...")` as a default is SQL.
+- `string`, `integer`, `bigint`, `uuid` and `column` take `unique = true`.
+
+| In `change` | A rollback |
+|---|---|
+| `createTable`, `createTableWithoutId` | drops the table |
+| `renameTable`, `renameColumn` | gives the old name back |
+| `addColumn(table, name, type, ...)`, `addTimestamps(table)` | removes the column |
+| `addIndex(table, columns)`, `addReference(table, name)`, `addForeignKey(table, toTable)` | removes it |
+| `removeIndex`, `removeReference`, `removeForeignKey` | adds it again, with the options given |
+| `removeColumn(table, name, type, ...)`, `dropTable(table) { t -> ... }` | makes it again, without its data |
+| `changeColumnNull(table, name, nullable)`, `changeColumnDefault(table, name, from, to)` | sets the old one |
+| `reversible { dir -> dir.up { ... }; dir.down { ... } }` | runs `down` |
+| `removeColumn(table, name)`, `dropTable(table)`, `changeColumn`, `execute(sql)`, `db()` | is an error, before anything changes |
+
+For the last row, write `up` and `down` in place of `change`, or use `reversible`. `db()` is the connection,
+to read or change rows.
+
+- **Each migration is one transaction.** When it fails, PostgreSQL and SQLite undo all of it. MySQL, MariaDB
+  and H2 cannot undo a schema change: keep one change in a migration there.
+- **A statement that refuses a transaction**, such as PostgreSQL's `CREATE INDEX CONCURRENTLY`, goes into a
+  migration of its own with `override def transactional(): Boolean = false`.
+- **The table `schema_migrations`** has the versions that ran. A migration older than the last one, which
+  arrives with a merged branch, still runs.
+- **SQLite cannot change a column** or add a foreign key to a table that exists. `changeColumn`,
+  `changeColumnNull`, `changeColumnDefault` and `addForeignKey` are errors there. MySQL has no
+  `changeColumnNull`: use `changeColumn`.
+
+A program runs the migrations it was built with, or ones it holds itself:
 
 ```onion
-db.migrate([
-  "001_users": "CREATE TABLE users (id INT PRIMARY KEY, name VARCHAR(64))",
-  "002_add_email": "ALTER TABLE users ADD COLUMN email VARCHAR(255)"
-])
-```
+db.migrate()                                                    // the project's, on a Conn or a Pool
+db.migrate(["20261223093000_create_orders": new CreateOrders()])
 
-There is no undo. To take a change back, write a migration that reverses it.
+val migrations = new Migrations(conn)                           // or new Migrations(conn, [...])
+migrations.onProgress { line -> Log::info(line) }
+migrations.migrate()                                            // the names of what ran
+migrations.rollback(2)
+migrations.redo()
+migrations.migrateTo("20261223093000")
+migrations.status()                                             // up(), version() and name() of each
+```
 
 ### One type for both
 

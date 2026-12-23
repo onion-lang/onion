@@ -34,6 +34,8 @@ public:
   }
   def withVoidReturn(block: TypedAST.StatementBlock): TypedAST.StatementBlock =
     body.addReturnNode(block, TypedAST.BasicType::VOID)
+  def trackValues(klass: TypedAST.ClassDefinition): TypedAST.ActionStatement =
+    new TopLevelReadiness(typing).track(klass)
   def warnDiscardedTopLevelStatements(location: Location, count: Int): void {
     typing.warningReporter_().setSourceFile(typing.unit_().sourceFile())
     typing.warningReporter_().discardedTopLevelStatements(location, count)

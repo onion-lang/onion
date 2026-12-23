@@ -150,6 +150,8 @@ public:
   }
   def resolveCallableValue(node: AST.UnqualifiedMethodCall, params: TypedAST.Term[], context: LocalContext, expected: TypedAST.Type): Object[] =
     callableValues.resolve(node, params, context, expected) as Object[]
+  def resolveForeignValue(node: AST.UnqualifiedMethodCall, params: TypedAST.Term[], context: LocalContext, expected: TypedAST.Type): Object[]? =
+    callableValues.resolveForeign(node, params, context, expected) as Object[]
   /** The type whose function a call with untyped lambdas means: another file's or a library's, else an imported one. */
   def soleFunctionOwnerFor(node: AST.UnqualifiedMethodCall, context: LocalContext, expected: TypedAST.Type, indices: Object): Object[]? {
     val others = staticImports.functionsOf(bodyContext.otherTopLevelClasses(), node.name())

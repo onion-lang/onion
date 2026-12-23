@@ -96,4 +96,18 @@ public:
     }
     return host.notFound()
   }
+
+  /** `handler(x)`, where `handler` is a top-level value of another file. Functions go first. */
+  def resolveForeign(node: AST.UnqualifiedMethodCall, params: TypedAST.Term[], context: LocalContext, expected: TypedAST.Type): Object {
+    if host.hasTypeArgs(node) { return host.notFound() }
+    val foreign = host.foreignValue(node.name())
+    if foreign == null { return host.notFound() }
+    val field = foreign[1] as TypedAST.FieldRef
+    val term = host.staticFieldRef(node, foreign[0] as TypedAST.ClassType, field)
+    if isObjectType(field.`type`()) { return callOnTarget(node, term, asObjectType(field.`type`()), params, context, expected) }
+    if isNullable(field.`type`()) && hasCallMethod(asNullable(field.`type`()).innerType()) {
+      return reportNullable(node, asNullable(field.`type`()))
+    }
+    return host.notFound()
+  }
 }

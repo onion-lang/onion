@@ -3,6 +3,10 @@ import {
   onion.compiler.StringInputSource
 }
 
+/**
+ * W0032 is retired: a class that reads a top-level val finds it set, whichever file the
+ * program starts in (TopLevelValuesAcrossFiles_test.on).
+ */
 class TopLevelValOtherEntrySpec extends WarningSuite {
   val a: String = """val k = Math::abs(0 - 5)
 class K { public: static def get(): Int = k }
@@ -13,8 +17,8 @@ class K { public: static def get(): Int = k }
 
 public:
   def this {
-    test("warns when another file is compiled with it") {
-      assert(fileCodes([new StringInputSource(a, "A.on"), new StringInputSource(b, "B.on")]).contains("W0032"))
+    test("does not warn when another file is compiled with it") {
+      assert(!fileCodes([new StringInputSource(a, "A.on"), new StringInputSource(b, "B.on")]).contains("W0032"))
     }
 
     test("does not warn in a single-file script") {

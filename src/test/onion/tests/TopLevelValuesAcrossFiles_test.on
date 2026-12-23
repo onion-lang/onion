@@ -1,0 +1,128 @@
+import {
+  java.nio.file.Path
+  regression.ClassFilesSuite
+}
+
+/** The top-level `val`s and `var`s of a file, used while another file is the program that runs. */
+class TopLevelValuesAcrossFilesSpec extends ClassFilesSuite {
+  /** What `app.on` prints, compiled with the other files. */
+  def run(files: Map[String, String]): String = mainOutput(loadFrom([compiled([], files)], "appMain"))
+
+  def codes(files: Map[String, String]): List[String] = presentCodes(errorsIn(files))
+
+  static val CONFIG: String = """val names = ["a", "b"]
+val rate = Math::abs(-3)
+var count = 0
+val limit: Int = 10
+def size(): Int = names.size
+def next(): Int { count += 1
+  return count }
+"""
+
+public:
+  def this {
+    test("a function finds the values of its own file") {
+      assertEquals("2\n1\n2", run(["config.on": CONFIG, "app.on": "println(size())\nprintln(next())\nprintln(next())"]))
+    }
+
+    test("a file reads and sets the values of another, whichever comes first") {
+      val app = "println(names.size + rate + limit)\ncount = 5\ncount += 1\nprintln(next())\nprintln(count)"
+      assertEquals("15\n7\n7", run(["config.on": CONFIG, "app.on": app]))
+      assertEquals("15\n7\n7", run(["app.on": app, "config.on": CONFIG]))
+    }
+
+    test("everything that can read a value finds it") {
+      val lib = """val base = Math::abs(-10)
+class Parent(val n: Int) { }
+class Child() extends Parent(base) {
+public:
+  val field: Int = base + 1
+  static val shared: Int = base + 2
+  def method(): Int = base + 3
+  def lambda(): () -> Int = () -> base + 4
+}
+record Point(x: Int, y: Int = base + 5) { public: def sum(): Int = x + y + base }
+extension Int { def scaled(): Int = this * base }
+def withDefault(n: Int = base + 6): Int = n
+"""
+      val reads = ["new Child().n", "new Child().field", "Child::shared", "new Child().method()", "new Child().lambda().call()",
+        "new Point(1).y()", "new Point(1, 1).sum()", "2.scaled()", "withDefault()"]
+      val expected = ["10", "11", "12", "13", "14", "15", "12", "20", "16"]
+      for var i: Int = 0; i < reads.size; i++ {
+        assertEquals(expected[i], run(["lib.on": lib, "app.on": "println(" + reads[i] + ")"]))
+      }
+    }
+
+    test("a class with its own main finds the values of its file") {
+      val source = "val names = [\"a\"]\nclass Program { public: static def main(args: String[]): void { println(names.size) } }"
+      assertEquals("1", mainOutput(loadFrom([compiled([], ["app.on": source])], "Program")))
+    }
+
+    test("the program that runs gives its own values in place, once") {
+      val source = """def show(n: Int): Int { println("set " + n)
+  return n }
+val a = show(1)
+println("between")
+val b = show(2)
+def total(): Int = a + b
+println(total())
+"""
+      assertEquals("set 1\nbetween\nset 2\n3", run(["app.on": source]))
+    }
+
+    test("initializers run once, and only when something is read") {
+      val lib = "def show(): Int { println(\"set\")\n  return 1 }\nval a = show()\ndef get(): Int = a\ndef other(): Int = 7"
+      assertEquals("7\nset\n1\n1", run(["lib.on": lib, "app.on": "println(other())\nprintln(get())\nprintln(get())"]))
+    }
+
+    test("a failing initializer reports its own exception, each time") {
+      val lib = "def fail(): Int { throw new IllegalStateException(\"broken\") }\nval a: Int = fail()\ndef get(): Int = a"
+      val app = "def attempt(): void { try { println(get()) } catch e: IllegalStateException { println(e.message) } }\nattempt()\nattempt()"
+      assertEquals("broken\nbroken", run(["lib.on": lib, "app.on": app]))
+    }
+
+    test("threads that arrive together see the values set") {
+      val lib = "def slow(): Int { Thread::sleep(50L)\n  return 1 }\nval a = slow()\ndef get(): Int = a"
+      val app = "val all = (1..4).map { i -> Future::async { get() } }\nprintln(all.map { f -> f.await() }.sum())"
+      assertEquals("4", run(["lib.on": lib, "app.on": app]))
+    }
+
+    test("files may read each other's values") {
+      val a = "val x: Int = Math::abs(-1)\ndef both(): Int = x + y"
+      val b = "val y = x + 1\nval z = y + 1"
+      assertEquals("3\n3", run(["a.on": a, "b.on": b, "app.on": "println(both())\nprintln(z)"]))
+      assertEquals("3\n3", run(["app.on": "println(both())\nprintln(z)", "b.on": b, "a.on": a]))
+    }
+
+    test("two values whose types need each other are not found") {
+      assert(codes(["a.on": "val x = y + 1", "b.on": "val y = x + 1"]).contains("E0002"))
+      assertEquals([], codes(["a.on": "val x: Int = y + 1", "b.on": "val y = x + 1"]))
+    }
+
+    test("a name that two other files declare is not guessed, and this file's own comes first") {
+      assertEquals(["E0002"], codes(["a.on": "val x = 1", "b.on": "val x = 2", "app.on": "println(x)"]))
+      assertEquals("3", run(["a.on": "val x = 1", "b.on": "val x = 2", "app.on": "val x = 3\nprintln(x)"]))
+    }
+
+    test("a val of another file cannot be set, and a nullable one is checked at each read") {
+      assertEquals(["E0036"], codes(["a.on": "val x = Math::abs(1)", "app.on": "x = 2"]))
+      assertEquals(["E0070"], codes(["a.on": "var x: String? = null", "app.on": "println(x.length())"]))
+    }
+
+    test("an error in an initializer is reported once, in its own file") {
+      assertEquals(["E0002"], codes(["app.on": "println(1)", "a.on": "val x = missing"]))
+      assertEquals(1, errorsIn(["app.on": "println(x)", "a.on": "val x: Missing = 1"]).filter { e -> e.sourceFile() == "a.on" }.size)
+    }
+
+    test("a function held by a value of another file is called by its name") {
+      assertEquals("42", run(["a.on": "val twice = (n: Int) -> n * 2", "app.on": "println(twice(21))"]))
+    }
+
+    test("a script that only runs statements stays as it was") {
+      val entry = loadFrom([compiled([], ["app.on": "val a = Math::abs(1)\nprintln(a)"])], "appMain")
+      assertEquals([], entry.getDeclaredFields().toList.map { f -> f.getName() }.filter { n -> n.startsWith("onion") })
+    }
+  }
+}
+
+new TopLevelValuesAcrossFilesSpec().run()

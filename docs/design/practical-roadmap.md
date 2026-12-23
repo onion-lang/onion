@@ -190,6 +190,8 @@ keeps what the language offers in one file.
 - [x] Defaults, named arguments, `copy` and inferred type arguments of compiled classes, records and functions.
 - [x] Extension methods of a library, and of `src/` in a project's tests.
 - [x] Type aliases, and bare enum constants in `match`.
+- [x] Top-level values: set before another file reads them, and read by name from it.
+- [ ] `import { geo.* }` brings the top-level functions and values of a compiled library.
 - [ ] A class of one's own module or library comes before `onion.*`'s class of the same name.
 
 ## Not planned

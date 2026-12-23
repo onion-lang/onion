@@ -94,6 +94,7 @@ class Typing {
   record Site(file: String, line: Int, column: Int)
   record Jump(error: SemanticError, location: Location)
   val retired: HashSet[Site] = new HashSet[Site]()
+  var foreign: onion.compiler.typing.ForeignValues? = null
   val mutedSelf: LinkedHashMap[Site, Location] = new LinkedHashMap[Site, Location]()
   val settled: HashSet[Site] = new HashSet[Site]()
   val mutedJumps: LinkedHashMap[Site, Jump] = new LinkedHashMap[Site, Jump]()
@@ -386,6 +387,9 @@ public:
   def loadArray(base: TypedAST.Type, dimension: Int): TypedAST.ArrayType = table_().loadArray(base, dimension)
   def rootClass(): TypedAST.ClassType = table_().rootClass()
 
+  /** Set for the body pass; null before it. */
+  def foreignValues(): onion.compiler.typing.ForeignValues? = foreign
+  def setForeignValues(values: onion.compiler.typing.ForeignValues): void { foreign = values }
   def otherTopLevelClasses(): List[TypedAST.ClassType] {
     val result = new ArrayList[TypedAST.ClassType]()
     val names = new ArrayList[String](owners.keySet())

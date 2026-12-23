@@ -184,6 +184,30 @@ ends. A deployment cuts nobody off.
   seconds in Docker and 30 in Kubernetes.
 - Exit code 143 is the normal end after SIGTERM.
 
+## Work in the background
+
+`Concurrent::every` repeats work inside the service, such as deleting what is out of date:
+
+<!-- onion-example: run -->
+```onion
+val runs = Concurrent::counter()
+val cleanup = Concurrent::every(20L) { runs.increment() }
+
+Timing::sleep(500L)     // the service does its work
+cleanup.close()
+println(runs.get() > 1L)
+```
+<!-- onion-output: stdout -->
+```text
+true
+```
+
+- It runs at once, and again when the pause has passed since the last run ended. Runs never overlap.
+- A run that throws is logged as an error, and the work goes on.
+- `close()` waits for the run in progress.
+- With several copies of the service, each one runs it. Let the database decide who does the work, with
+  `select ... for update` in a transaction.
+
 ## Without a container
 
 A systemd unit does the same on a plain machine:

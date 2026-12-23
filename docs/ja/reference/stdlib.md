@@ -10,7 +10,7 @@ Onionの標準ライブラリは、一般的な機能のための組み込みモ
 | **ネットワーク** | `Http`（HTTPクライアント）, `HttpResource`（`http"…"`リテラル）, `Net`（TCPソケット）, `Server`（HTTPサーバ）, `WebApi`（SPA向けの型付きJSON API）, `Sessions`（ログイン中のユーザー）, `RateLimit`（試行回数の制限） |
 | **データストア** | `Db`（JDBC経由のSQL） |
 | **アーカイブ** | `Archive`（zip・gzip） |
-| **並行処理** | `Future`, `Concurrent`（プール・カウンタ・ロック・チャネル） |
+| **並行処理** | `Future`, `Concurrent`（プール・繰り返し・カウンタ・ロック・チャネル） |
 | **コレクション** | [コレクションのメソッド](#コレクションのメソッド一覧)（map/filter/fold, chunked/windowed, sumBy/maxBy）, [`Iterable` のメソッド](#iterable-のメソッド), [`Map` のメソッド](#map-のメソッド), [`Set` のメソッド](#set-のメソッド), `Range`（`a..b`/`a..<b`リテラルの型） |
 | **テキスト** | `Strings`（大小文字・分割・パディング・パース）, `Text`（wrap/indent/table）, `Regex` |
 | **数値** | `Math`, `OnionMath`（双曲線関数, `clamp`, `hypot`）, `Stats`（sum/average/median/stddev）, `Format`（桁区切り・bytes・duration） |
@@ -3245,6 +3245,20 @@ API 一覧:
 - `pool.close()` - 新規の受け付けを止め、実行中のものを中断する。冪等
 - `pool.awaitClose(timeoutMillis)` - 新規の受け付けを止め、実行中のものを待つ。
   タイムアウト内に全て終わったかを返す
+
+### 繰り返し
+
+```onion
+val cleanup = Concurrent::every(60000L) { store.purge() }   // すぐに1回、その後は終わるたびに1分空けて
+cleanup.close()                                             // 実行中の回を待つ
+```
+
+- 1本のスレッドで実行するので、同時に2回は動きません。
+- 例外が出た回はエラーとしてログに残り、次の回はそのまま実行されます。
+- `close()` は実行中の回を中断しません。`awaitClose(timeoutMillis)` は指定の時間までしか待たず、
+  処理が終わったかを返します。
+- 本体から `close()` を呼ぶこともできます。その回が最後になります。
+- `isClosed()` は、閉じたかどうかを返します。スレッドはデーモンなので、プログラムの終了を妨げません。
 
 ### Counter・Lock・Channel
 

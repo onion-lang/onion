@@ -184,6 +184,30 @@ SIGTERM か Ctrl-C を受けると、`await()` 中のサーバーは新しい接
   Docker は 10 秒、Kubernetes は 30 秒です。
 - 終了コード 143 は、SIGTERM による正常な終了です。
 
+## 裏で動く処理
+
+`Concurrent::every` は、サービスの中で処理を繰り返します。古くなったデータの削除などに使います。
+
+<!-- onion-example: run -->
+```onion
+val runs = Concurrent::counter()
+val cleanup = Concurrent::every(20L) { runs.increment() }
+
+Timing::sleep(500L)     // サービスが動いている間
+cleanup.close()
+println(runs.get() > 1L)
+```
+<!-- onion-output: stdout -->
+```text
+true
+```
+
+- すぐに1回実行します。その後は、前の回が終わってから指定の時間がたつたびに実行します。同時に2回は動きません。
+- 例外が出た回はエラーとしてログに残り、処理は続きます。
+- `close()` は、実行中の回が終わるのを待ちます。
+- サービスを複数動かすと、それぞれが実行します。どれが担当するかは、トランザクションの中の
+  `select ... for update` でデータベースに決めさせてください。
+
 ## コンテナを使わないとき
 
 ふつうのマシンでは、systemd のユニットが同じ役目をします。

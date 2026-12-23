@@ -110,6 +110,7 @@ onion.Http#postResponse=net
 onion.Http#buildQuery=pure
 onion.Http#buildUrl=pure
 onion.Http#encodeUrl=pure
+onion.Http#isUrl=pure
 onion.Http#decodeUrl=pure
 onion.Http#isOk=pure
 onion.Http#isError=pure

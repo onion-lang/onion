@@ -2458,6 +2458,9 @@ Http.HttpFailure                           // a value, never thrown
   - a null header name or value
   - a header the JDK client manages itself (`Host`, `Content-Length`, ...)
   - a non-positive timeout
+- A URL from outside the program, such as a user's input, is not a programming error. Check it first:
+  `if !Http::isUrl(text) { ... }`. This looks at the text only, so the host may still be one inside your
+  own network.
 - Effects: building is pure. `send()`/`sendOrThrow()` are `net`, and `download` is `net` and `write`. `--plan` follows the
   builder steps back to a literal URL and shows its host (`net api.example.com`).
 
@@ -2487,6 +2490,7 @@ Http::delete(url): String
 ### URL Utilities
 
 ```
+Http::isUrl(str): Boolean                // an absolute http or https URL
 Http::encodeUrl(str): String
 Http::decodeUrl(str): String            // same as Codec::urlDecode
 Http::buildQuery(params): String        // params: alternating keys and values

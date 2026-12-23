@@ -2545,6 +2545,9 @@ Http.HttpFailure                           // 値であり、投げられるこ�
   - null のヘッダー名・値
   - JDK クライアントが自分で管理するヘッダー（`Host`・`Content-Length` など）
   - 正でないタイムアウト
+- 利用者の入力など、プログラムの外から来た URL の不正はプログラミングの誤りではない。先に
+  `if !Http::isUrl(text) { ... }` で確かめる。見るのは文字列だけなので、ホストが自分のネットワークの
+  内側にあることもある。
 - 効果: 組み立ては pure。`send()`/`sendOrThrow()` は `net`、`download` は `net` と `write`。`--plan` はビルダーの
   ステップをたどってリテラル URL まで戻り、そのホストを示す（`net api.example.com`）。
 
@@ -2574,6 +2577,7 @@ Http::delete(url): String
 ### URL ユーティリティ
 
 ```
+Http::isUrl(str): Boolean                // 絶対形式の http・https の URL かどうか
 Http::encodeUrl(str): String
 Http::decodeUrl(str): String            // Codec::urlDecode と同じ
 Http::buildQuery(params): String        // params: キーと値を交互に並べる

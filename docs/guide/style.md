@@ -127,7 +127,7 @@ out of range: 99999
 ```bash
 onion fmt                         # tidy the spacing of src/ and tests/
 onion fmt --check                 # in CI: fail if something is not tidy
-onionc --warn error -d out x.on   # treat every warning as an error
+onion check --deny-warnings       # treat every warning as an error
 ```
 
 Fix a warning rather than hide it. Where it is wrong, turn off that one kind with `--Wno`, by its code.

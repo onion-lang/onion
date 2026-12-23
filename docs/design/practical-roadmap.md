@@ -172,12 +172,12 @@ work. The question for each item was "what would a team ask for in its first wee
 ### 15. Tests and the editor
 
 - [x] `onion test --coverage`: line coverage, as a page for people and a file for CI.
-- [ ] Quick fixes and inlay hints in the editor, a debugger configuration for VS Code.
+- [x] Quick fixes and inlay hints in the editor, a debugger configuration for VS Code.
 
 ### 16. Pages and automation for teams
 
-- [ ] Guides for Java, Kotlin and Python programmers; testing, databases, debugging, operation.
-- [ ] A GitHub Action that installs Onion.
+- [x] Guides for Java, Kotlin and Python programmers; testing, databases, debugging, operation.
+- [x] A GitHub Action that installs Onion.
 
 ## Not planned
 

@@ -946,7 +946,8 @@ record P(x: Int)
 
 tool takeRec(p: P): Int requires { console } { IO::println("" + p.x()); return 0 }
 // E0081: パラメータ `p` の型 P は引数から読み取れません。
-//        使える型: String, Int, Long, Double, Float, Boolean, Short, Byte。
+//        使える型: String, Int, Long, Double, Float, Boolean, Short, Byte、
+//        または同じモジュールの enum。
 ```
 
 以前はこれが無言でした。CLI 合成がそのスクリプトを黙って飛ばし、`main` のない何も実行
@@ -995,7 +996,7 @@ def main(parseURL: Int = 1, parseUrl: Int = 2): void { IO::println(parseURL + pa
 ### `E0094` — `main` のパラメータの型をコマンドラインから読み取れない
 
 トップレベルの自動 CLI `main` のパラメータの型が、対応するスカラー型（`String`、`Int`、
-`Long`、`Double`、`Float`、`Boolean`、`Short`、`Byte`）でも、最後のパラメータとしての
+`Long`、`Double`、`Float`、`Boolean`、`Short`、`Byte`）でも、同じモジュールの enum でも、最後のパラメータとしての
 `String[]` か `List[String]` の rest collector でもありません。
 
 ```onion

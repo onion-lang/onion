@@ -42,6 +42,8 @@ import {
  * `--name=value`), `switch` (`--name`, boolean). A defaulted parameter whose flag is
  * absent yields a null slot in `Result.value`; the synthesized call site evaluates the
  * default expression in-language, so defaults stay arbitrary expressions, not strings.
+ * A parameter whose type is an enum lists its constants, `"choices":["SIZE","NAME"]`. An
+ * argument names one without regard to case, and `Result.value` holds the constant's name.
  * A default that is not a literal (e.g. `= 1 + 2`) has no value to quote, so the entry
  * carries `"defaultComputed":true` instead of a `"default"` key; `--help` and `--plan`
  * describe it as computed rather than fabricating a value.
@@ -199,13 +201,13 @@ public:
         } else {
           var raw = inline
           if raw == null {
-            if a + 1 >= rest.size { return fail("option `" + key + "` needs a value (" + str(p, "type") + ").") }
+            if a + 1 >= rest.size { return fail("option `" + key + "` needs a value (" + expected(p) + ").") }
             a += 1
             raw = rest[a]
           }
-          val converted = convert(raw as String, str(p, "type"))
+          val converted = convert(raw as String, p)
           if converted === CONVERSION_FAILED {
-            return fail("option `" + key + "`: `" + raw + "` is not a valid " + str(p, "type") + ".")
+            return fail("option `" + key + "`: `" + raw + "` is not a valid " + expected(p) + ".")
           }
           values[idx] = converted
         }
@@ -214,9 +216,9 @@ public:
         val idx = positionals[nextPositional]
         nextPositional += 1
         val p = params[idx]
-        val converted = convert(arg, str(p, "type"))
+        val converted = convert(arg, p)
         if converted === CONVERSION_FAILED {
-          return fail("argument `" + str(p, "name") + "`: `" + arg + "` is not a valid " + str(p, "type") + ".")
+          return fail("argument `" + str(p, "name") + "`: `" + arg + "` is not a valid " + expected(p) + ".")
         }
         values[idx] = converted
       }
@@ -417,7 +419,7 @@ private:
   static def flagName(p: Map[String, Object]): String = Cli::kebab(str(p, "name"))
 
   static def paramDoc(p: Map[String, Object]): String {
-    val typeName = str(p, "type")
+    val typeName = expected(p)
     if p["default"] != null { return typeName + " (default: " + p["default"] + ")" }
     if JBoolean::TRUE.equals(p["defaultComputed"]) { return typeName + " (default: computed at call time)" }
     return typeName
@@ -435,7 +437,23 @@ private:
 
   // ---- conversion --------------------------------------------------------------
 
-  static def convert(raw: String, typeName: String): Object {
+  /** What a parameter takes, as help and errors show it: its type, with an enum's constants. */
+  static def expected(p: Map[String, Object]): String {
+    val names: List[String] = []
+    foreach choice in listAt(p, "choices") { names.add(String::valueOf(choice)) }
+    return if names.isEmpty() { str(p, "type") } else { str(p, "type") + " (" + String::join(", ", names) + ")" }
+  }
+
+  static def convert(raw: String, p: Map[String, Object]): Object {
+    val choices = listAt(p, "choices")
+    if !choices.isEmpty() {
+      foreach choice in choices {
+        val name = String::valueOf(choice)
+        if name.equalsIgnoreCase(raw.trim()) { return name }
+      }
+      return CONVERSION_FAILED
+    }
+    val typeName = str(p, "type")
     try {
       typeName match {
       case "String" => return raw

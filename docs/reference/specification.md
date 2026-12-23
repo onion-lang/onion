@@ -880,8 +880,9 @@ first top-level statement. Top-level statements, `def` functions and `val`/
 ### Auto-CLI
 
 A top-level `main` whose parameters are CLI-convertible types (`String`,
-`Int`, `Long`, `Double`, `Float`, `Boolean`, `Short`, `Byte`) is invoked
-automatically with arguments parsed from the command line:
+`Int`, `Long`, `Double`, `Float`, `Boolean`, `Short`, `Byte`, or an enum of the
+same module, read by constant name) is invoked automatically with arguments
+parsed from the command line:
 
 ```onion
 def main(name: String, count: Int = 3, loud: Boolean = false): void { ... }

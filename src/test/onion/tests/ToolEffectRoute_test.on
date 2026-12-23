@@ -1,0 +1,48 @@
+import {
+  regression.ShellSuite
+}
+
+/** E0077 names the library call behind a program function, not only the function. */
+class ToolEffectRouteSpec extends ShellSuite {
+  def message(source: String): String = firstMessage(errors(source, "Test.on", 10), "E0077")
+
+public:
+  def this {
+    test("shows the calls that lead to the effect") {
+      val text = message("""def save(path: String): void { Files::writeText(path, "x") }
+def report(path: String): void { save(path) }
+tool run(path: String): void { report(path) }
+""")
+      assert(text.contains("report -> "), text)
+      assert(text.contains("save -> onion.Files::writeText"), text)
+    }
+
+    test("leaves the middle out of a long way") {
+      val text = message("""def a(path: String): void { b(path) }
+def b(path: String): void { c(path) }
+def c(path: String): void { d(path) }
+def d(path: String): void { Files::writeText(path, "x") }
+tool run(path: String): void { a(path) }
+""")
+      assert(text.contains(" -> ... -> onion.Files::writeText"), text)
+    }
+
+    test("recursion ends, and a direct call has no way to show") {
+      val text = message("""def down(n: Int): void { if n > 0 { down(n - 1) } else { Files::delete("x") } }
+tool run(n: Int): void { down(n) }
+""")
+      assert(text.contains("down -> onion.Files::delete"), text)
+      val direct = message("tool run(path: String): void { Files::writeText(path, path) }")
+      assert(direct.contains("onion.Files::writeText") && !direct.contains("->"), direct)
+    }
+
+    test("Files::walk is a read") {
+      assertSuccess(0, runScript("""tool count(dir: String): void requires { read(dir), console } {
+  println(Files::walk(dir).size)
+}
+""", "None", ["no-such-dir"]))
+    }
+  }
+}
+
+new ToolEffectRouteSpec().run()

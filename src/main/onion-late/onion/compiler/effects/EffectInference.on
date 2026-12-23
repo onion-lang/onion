@@ -34,7 +34,7 @@ final class EffectInference {
         effects = raw.resolved()!!
       }
       if effects == null { effects = Collections::singleton(Effect::Unknown) }
-      out.add(new CallSite(raw.location(), raw.callee(), effects as Set[Effect], init, term && raw.written()))
+      out.add(new CallSite(raw.location(), raw.callee(), effects as Set[Effect], init, term && raw.written(), target))
     }
     return out
   }
@@ -49,7 +49,7 @@ public:
     def render(): String =
       className() + "#" + methodName() + "(" + String::join(", ", argumentTypes()) + "): " + Effect::render(effects())
   }
-  record CallSite(location: Location, callee: String, effects: Set[Effect], initializerOf: String?, written: Boolean)
+  record CallSite(location: Location, callee: String, effects: Set[Effect], initializerOf: String?, written: Boolean, unit: Object?)
   record TermEffects(effects: Set[Effect], sites: List[CallSite])
 
   static def infer(classes: List[TypedAST.ClassDefinition]): List[MethodEffects] =
@@ -101,6 +101,45 @@ public:
     val state = new EffectWalkState()
     new OnionEffectWalk(state, solved.keySet(), classes, table, false, owner, false, callbacks).statement(body)
     return sites(state, solved, false)
+  }
+
+  /**
+   * The calls that lead from the program body `start` to `effect`, the library call that
+   * performs it last. The shortest way, or an empty list when no single call performs it.
+   */
+  static def route(start: Object, effect: String, classes: List[TypedAST.ClassDefinition],
+                   solved: Map[Object, Set[Effect]], table: EffectTable.Table): List[String] {
+    val queue = new ArrayList[Object]()
+    val routes = new ArrayList[List[String]]()
+    val seen = new HashSet[Object]()
+    queue.add(bodyOf(start))
+    routes.add(new ArrayList[String]())
+    seen.add(bodyOf(start))
+    for var at: Int = 0; at < queue.size(); at++ {
+      val state = new EffectWalkState()
+      OnionEffectWalks::walkInto(state, queue.get(at), solved.keySet(), classes, table, false)
+      foreach raw in state.rawSites() {
+        val route = new ArrayList[String](routes.get(at))
+        route.add(raw.callee())
+        val target = raw.unit()
+        if target == null {
+          if hasEffect(raw.resolved(), effect) { return route }
+        } else if hasEffect(solved.get(target), effect) && seen.add(bodyOf(target)) {
+          queue.add(bodyOf(target))
+          routes.add(route)
+        }
+      }
+    }
+    return new ArrayList[String]()
+  }
+
+  static def bodyOf(unit: Object): Object =
+    if unit is Callback { (unit as Callback).method() } else { unit }
+
+  static def hasEffect(effects: Set[Effect]?, name: String): Boolean {
+    if effects == null { return false }
+    foreach e in effects { if e.name() == name { return true } }
+    return false
   }
 
   static def termEffects(term: TypedAST.Term, classes: List[TypedAST.ClassDefinition],

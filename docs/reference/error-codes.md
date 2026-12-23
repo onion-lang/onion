@@ -838,6 +838,9 @@ tool sneaky(src: String, dst: String): void
 }
 ```
 
+When a function of the program performs the effect further down, the message shows the
+calls that lead to it, for example `calling app.Report.save -> onion.Files::writeText`.
+
 Fix: add the missing capability — `requires { read(src), write(dst) }`.
 
 ### `E0078` — Declared capability the body cannot perform

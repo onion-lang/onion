@@ -265,6 +265,20 @@ public:
     return valid
   }
 
+  /** `Scan.files`, or `Scan.files -> ... -> java.io.File::lastModified` for an effect further down. */
+  static def calling(callee: String, route: List[String]): String {
+    val shown = new ArrayList[String]()
+    shown.add(callee)
+    if route.size() > 3 {
+      shown.add(route.get(0))
+      shown.add("...")
+      shown.add(route.get(route.size() - 1))
+    } else {
+      shown.addAll(route)
+    }
+    return String::join(" -> ", shown)
+  }
+
   /** E0077 per effect, at the first call site that introduces it. */
   static def checkUndeclared(host: EffectPassHost, tool: TypedAST.MethodDefinition, declared: HashSet[String]): void {
     val reported = new HashSet[String]()
@@ -280,7 +294,7 @@ public:
         val items = new Object[3]
         items[0] = tool.name()
         items[1] = e
-        items[2] = site.callee()
+        items[2] = calling(site.callee(), host.route(site, e))
         host.report(host.ownerClass(tool), SemanticError::TOOL_UNDECLARED_EFFECT, where as Location, items)
       }
     }

@@ -48,7 +48,7 @@ Claude Code や Codex のような AI エージェントは、Java・Scala・Kot
 エージェントは `AGENTS.md` や `CLAUDE.md` を最初に読みます。数行で足ります。
 
 ```markdown
-This project is written in Onion. Before writing it, read the page guide/ai-agents
+This project is written in Onion. Before writing it, read the page tools/ai-agents
 with the `docs` tool of the onion MCP server.
 After each edit run `onion check`. Before you finish run `onion test`.
 ```
@@ -168,5 +168,5 @@ if Files::exists("data.csv") { println(file"data.csv".csvRows()) }
 
 ## MCP を使わないとき
 
-同じ答えはコマンドラインからも得られます。[`onion check`](../tools/project-cli.md#onion-check) の
-`--format json` と、[`onion explain`](../tools/project-cli.md#onion-explain) です。
+同じ答えはコマンドラインからも得られます。[`onion check`](project-cli.md#onion-check) の
+`--format json` と、[`onion explain`](project-cli.md#onion-explain) です。

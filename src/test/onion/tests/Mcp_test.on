@@ -128,14 +128,14 @@ public:
     }
     test("docs finds a section by its words, and returns a page") {
       assert(tool("docs", ["query": "hash password"]).contains("checkPassword"))
-      assert(tool("docs", ["page": "guide/ai-agents", "language": "ja"]).startsWith("# AIエージェントとOnion"))
+      assert(tool("docs", ["page": "tools/ai-agents", "language": "ja"]).startsWith("# AIエージェントとOnion"))
       assert(tool("docs", ["page": "../secret"]).startsWith("ERROR No page"))
       assert(tool("docs", [:]).startsWith("ERROR Give `query` or `page`"))
       assert(tool("explain", ["code": "E0066"]).startsWith("`E0066`"))
     }
     test("the program on the agents' page compiles, in both languages") {
       foreach language in ["en", "ja"] {
-        val page = Manual::page(language, "guide/ai-agents")!!
+        val page = Manual::page(language, "tools/ai-agents")!!
         val start = page.indexOf("```onion") + "```onion".length()
         val file = write(scratch(), language + ".on", page.substring(start, page.indexOf("```", start)))
         val result = new SourceCheck(scratch(), System::err).paths([file])

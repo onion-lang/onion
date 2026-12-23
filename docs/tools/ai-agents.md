@@ -47,7 +47,7 @@ To share it with everyone who works on a project, commit a `.mcp.json` at its to
 Agents read a file such as `AGENTS.md` or `CLAUDE.md` first. A few lines are enough:
 
 ```markdown
-This project is written in Onion. Before writing it, read the page guide/ai-agents
+This project is written in Onion. Before writing it, read the page tools/ai-agents
 with the `docs` tool of the onion MCP server.
 After each edit run `onion check`. Before you finish run `onion test`.
 ```
@@ -167,5 +167,5 @@ if Files::exists("data.csv") { println(file"data.csv".csvRows()) }
 
 ## Without MCP
 
-The same answers come from the command line: [`onion check`](../tools/project-cli.md#onion-check)
-with `--format json`, and [`onion explain`](../tools/project-cli.md#onion-explain).
+The same answers come from the command line: [`onion check`](project-cli.md#onion-check)
+with `--format json`, and [`onion explain`](project-cli.md#onion-explain).

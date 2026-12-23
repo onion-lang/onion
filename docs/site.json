@@ -35,7 +35,7 @@
         { "tool と capability": "ja/guide/tools.md" },
         { "マクロ": "ja/guide/macros.md" },
         { "Webアプリ": "ja/guide/web-apps.md" },
-        { "AIエージェント": "ja/guide/ai-agents.md" },
+        { "AIエージェント": "ja/tools/ai-agents.md" },
         { "スクリプティング": "ja/guide/scripting.md" }
       ] },
       { "実務で使う": [
@@ -110,7 +110,7 @@
       { "Tools and Capabilities": "guide/tools.md" },
       { "Macros": "guide/macros.md" },
       { "Web Apps": "guide/web-apps.md" },
-      { "AI Agents": "guide/ai-agents.md" },
+      { "AI Agents": "tools/ai-agents.md" },
       { "Scripting": "guide/scripting.md" },
       { "Java Interoperability": "guide/java-interop.md" }
     ] },

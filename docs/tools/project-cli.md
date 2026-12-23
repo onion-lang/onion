@@ -231,7 +231,7 @@ It needs no network. In a Japanese locale the text is Japanese.
 ### `onion mcp`
 
 Starts a Model Context Protocol server, so that an AI agent can check and run Onion code and look
-things up. See [Onion with an AI Agent](../guide/ai-agents.md).
+things up. See [Onion with an AI Agent](ai-agents.md).
 
 ### `onion search`
 

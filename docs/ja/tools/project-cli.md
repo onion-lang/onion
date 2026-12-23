@@ -232,7 +232,7 @@ $ onion explain E0066
 ### `onion mcp`
 
 Model Context Protocol（AI エージェントが外の道具を使うための規格）のサーバーを起動します。AI エージェントが Onion のコードを検査・実行し、
-ドキュメントを調べられるようになります。[AIエージェントとOnion](../guide/ai-agents.md)を参照してください。
+ドキュメントを調べられるようになります。[AIエージェントとOnion](ai-agents.md)を参照してください。
 
 ### `onion search`
 

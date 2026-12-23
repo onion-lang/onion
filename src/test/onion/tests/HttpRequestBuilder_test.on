@@ -186,6 +186,18 @@ public:
       assertSuccess("url;header;pairs;timeout;restricted;", result)
     }
 
+    test("isUrl says beforehand whether request takes a URL") {
+      foreach good in ["https://example.com", "http://localhost:8080/a?b=c#d", "HTTPS://example.com/", "http://[::1]/"] {
+        assert(Http::isUrl(good), good)
+        Http::request("GET", good)
+      }
+      foreach bad in ["", "not a url", "example.com", "/path", "ftp://example.com/a", "http://", "http:///path", "mailto:a@example.com", " https://example.com"] {
+        assert(!Http::isUrl(bad), bad)
+        intercept(IllegalArgumentException::class) { Http::request("GET", bad) }
+      }
+      assert(!Http::isUrl(null))
+    }
+
     // header-taking Response overloads
     test("getResponse(url, headers) and postResponse(url, body, headers) keep the status and send the headers") {
       withServer { base, seen ->

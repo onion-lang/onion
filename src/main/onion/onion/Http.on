@@ -471,6 +471,22 @@ public:
 
   // ========== URL Utilities ==========
 
+  /**
+   * Whether `request` takes the text as a URL: an absolute http or https URL with a host.
+   *
+   * Ask this about a URL that comes from outside the program, such as a user's input. It
+   * looks at the text only: the host may not exist, or may be one inside your own network.
+   */
+  static def isUrl(text: String?): Boolean {
+    if text == null { return false }
+    try {
+      to(text)
+      return true
+    } catch e: IllegalArgumentException {
+      return false
+    }
+  }
+
   /** URL-encodes the given value. */
   static def encodeUrl(value: String?): String {
     if value == null { return "" }

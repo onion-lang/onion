@@ -81,9 +81,20 @@ public:
     if !validName(name) { throw failureAt(path, packageTable, "name", "Invalid package name: " + name) }
     val version = validateValue(path, packageTable, "version")
     if !validVersion(version) { throw failureAt(path, packageTable, "version", "Invalid package version: " + version) }
-    val dependencies = parseDependencies(path, result)
+    val dependencies = parseDependencies(path, result, "dependencies")
+    val testDependencies = parseDependencies(path, result, "test-dependencies")
+    foreach each in testDependencies {
+      foreach other in dependencies {
+        if other.group() == each.group() && other.artifact() == each.artifact() {
+          val key = each.group() + ":" + each.artifact()
+          throw failureAt(path, result.getTable("test-dependencies"), java.util.List::of(key),
+            key + " is also in [dependencies], which the tests use too. Keep one of the two")
+        }
+      }
+    }
     val repositories = parseRepositories(path, result)
-    return new ProjectManifest(name, version, path, bytes, dependencies, repositories, parseProjects(path, result), parsePublish(path, result))
+    return new ProjectManifest(name, version, path, bytes, dependencies, repositories, parseProjects(path, result), parsePublish(path, result),
+      testDependencies)
   }
 
   def validName(value: String): Boolean = PackageName.matcher(value).matches()
@@ -110,14 +121,14 @@ private:
     }
     if !root.isTable("package") { throw failureAt(path, root, "package", "package must be a table") }
     val unknown = sortedKeys(root)
-    unknown.removeAll(["package", "dependencies", "repositories", "publish"])
+    unknown.removeAll(["package", "dependencies", "test-dependencies", "repositories", "publish"])
     if !unknown.isEmpty() {
       val key = unknown[0]
       if root.isTable(key) { throw failureAt(path, root, key, "Unknown root table: " + key) }
       throw failureAt(path, root, key, "Unknown root key: " + key)
     }
-    if root.contains("dependencies") && !root.isTable("dependencies") {
-      throw failureAt(path, root, "dependencies", "dependencies must be a table")
+    foreach key in ["dependencies", "test-dependencies"] {
+      if root.contains(key) && !root.isTable(key) { throw failureAt(path, root, key, key + " must be a table") }
     }
     if root.contains("publish") && !root.isTable("publish") { throw failureAt(path, root, "publish", "publish must be a table") }
     if root.contains("repositories") && !root.isArray("repositories") {
@@ -133,22 +144,25 @@ private:
   // Every lookup by coordinate goes through the `List` overloads: the `String` ones read their
   // argument as a dotted key path, which would split `org.postgresql:postgresql` apart.
   // Sorted by coordinate, so reordering the file cannot change the build fingerprint.
-  def parseDependencies(path: Path, root: TomlTable): java.util.List[Dependency] {
+  def parseDependencies(path: Path, root: TomlTable, name: String): java.util.List[Dependency] {
     val out = new ArrayList[Dependency]()
-    if !root.contains("dependencies") { return out }
-    val table: TomlTable = root.getTable("dependencies")
+    if !root.contains(name) { return out }
+    val table: TomlTable = root.getTable(name)
     foreach key in sortedKeys(table) {
       val at: java.util.List[String] = java.util.List::of(key)
-      if isProject(table, key) { continue }
+      if isProject(table, key) {
+        if name == "dependencies" { continue }
+        throw failureAt(path, table, at, name + "." + key + ": a project by path or git goes in [dependencies]")
+      }
       val coordinate = Coordinate.matcher(key)
       if !coordinate.matches() {
         throw failureAt(path, table, at, "Invalid dependency coordinate: " + key + " (expected \"group:artifact\" = \"version\", or name = { path = \"...\" } or { git = \"...\", tag = \"...\" })")
       }
-      if !table.isString(at) { throw versionFailure(path, table, at, key) }
+      if !table.isString(at) { throw versionFailure(path, table, at, name, key) }
       val version: String = table.getString(at)
-      if version.isEmpty() { throw versionFailure(path, table, at, key) }
+      if version.isEmpty() { throw versionFailure(path, table, at, name, key) }
       if !new OnionProjectFiles().isExactVersion(version) {
-        throw failureAt(path, table, at, "dependencies.\"" + key +
+        throw failureAt(path, table, at, name + ".\"" + key +
           "\" must be an exact version, not a range or \"latest\" (found \"" + version + "\")")
       }
       out.add(new Dependency(coordinate.group(1), coordinate.group(2), version))
@@ -263,8 +277,8 @@ private:
     return table.getString(key)
   }
 
-  static def versionFailure(path: Path, table: TomlTable, at: java.util.List[String], key: String): ProjectFailure =
-    failureAt(path, table, at, "dependencies.\"" + key + "\" must be a version string")
+  static def versionFailure(path: Path, table: TomlTable, at: java.util.List[String], name: String, key: String): ProjectFailure =
+    failureAt(path, table, at, name + ".\"" + key + "\" must be a version string")
 
   static def sortedKeys(table: TomlTable): java.util.List[String] {
     val keys = new ArrayList[String](table.keySet())

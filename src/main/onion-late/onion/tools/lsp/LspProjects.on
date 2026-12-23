@@ -179,8 +179,8 @@ public:
 /** What a project validation needs of the document service. */
 interface LspProjectHost {
   def openDocuments(): List[OpenDocument]
-  /** The project's dependencies; null while they are being resolved. */
-  def dependencies(root: Path): List[String]?
+  /** What `path` compiles with: a file under `tests/` has the test dependencies too. Null while they are being resolved. */
+  def dependencies(path: Path): List[String]?
   /** Diagnostics that come from the document's text alone, such as unused directives. */
   def notes(document: OpenDocument): List[org.eclipse.lsp4j.Diagnostic]
   def publish(uri: String, diagnostics: List[org.eclipse.lsp4j.Diagnostic]): void
@@ -289,7 +289,7 @@ final class LspProjectValidator(val host: LspProjectHost, val analysis: OnionLsp
       }
     }
     foreach document in open.values() {
-      if !productionPaths.contains(document.path()) { validateOther(document, sources, units, complete, jars) }
+      if !productionPaths.contains(document.path()) { validateOther(document, sources, units, complete, host.dependencies(document.path()) ?: jars) }
     }
   }
 

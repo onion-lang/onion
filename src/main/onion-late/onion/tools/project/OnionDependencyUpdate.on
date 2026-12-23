@@ -6,7 +6,7 @@ import {
   java.util.regex.Pattern
 }
 
-/** One entry of `[dependencies]` that has versions: `compatible` and `newest` are null when nothing is newer. */
+/** One dependency that has versions: `compatible` and `newest` are null when nothing is newer. */
 record VersionedEntry(name: String, key: String, now: String, compatible: String?, newest: String?,
                       library: Dependency?, project: GitDependency?) {
 public:
@@ -58,6 +58,7 @@ public:
     val lines = new ArrayList[String]()
     val held = new ArrayList[String]()
     val libraries = new ArrayList[Dependency](manifest.dependencies())
+    val tests = new ArrayList[Dependency](manifest.testDependencies())
     val projects = new ArrayList[ProjectDependency](manifest.projects())
     foreach chosen in wanted(manifest, names) {
       val entry = check(paths, manifest, chosen, err)
@@ -68,21 +69,25 @@ public:
       if version == null { continue }
       val library = entry.library()
       if library != null {
-        libraries.set(libraries.indexOf(library), new Dependency(library!!.group(), library!!.artifact(), version!!))
+        val list = if tests.contains(library) { tests } else { libraries }
+        list.set(list.indexOf(library), new Dependency(library!!.group(), library!!.artifact(), version!!))
       } else {
         projects.set(projects.indexOf(entry.project()), entry.at(version!!))
       }
       val previous = if library != null { "\"" + entry.now() + "\"" } else { entry.project()!!.toToml() }
-      edits.add(new ManifestEdit(entry.key(), entry.value(version!!), previous))
+      edits.add(new ManifestEdit(tableOf(manifest, library), entry.key(), entry.value(version!!), previous))
       lines.add("Changed " + entry.name() + " from " + entry.now() + " to " + version)
     }
     if edits.isEmpty() {
       out.println("Nothing to update")
     } else {
       // The new set is tried before the manifest changes.
-      resolver.resolve(libraries, manifest.repositories(), null, [])
-      edit.checkProjects(paths, manifest, libraries, projects, err)
-      edit.store(paths, edits, libraries, projects)
+      val all = new ArrayList[Dependency](libraries)
+      all.addAll(tests)
+      resolver.resolve(all, manifest.repositories(), null, [])
+      val changed = manifest.copy(dependencies = libraries, projects = projects, testDependencies = tests)
+      edit.checkProjects(paths, changed, err)
+      edit.store(paths, edits, changed)
       foreach line in lines { out.println(line) }
     }
     foreach line in held { out.println(line) }
@@ -92,20 +97,21 @@ public:
     val manifest = ProjectManifest::load(paths.manifest())
     val edits = new ArrayList[ManifestEdit]()
     val libraries = new ArrayList[Dependency](manifest.dependencies())
+    val tests = new ArrayList[Dependency](manifest.testDependencies())
     val projects = new ArrayList[ProjectDependency](manifest.projects())
     foreach name in names {
       val found = find(manifest, name)
       if found is Dependency {
         val library = found as Dependency
-        if !libraries.remove(library as Object) { continue }
-        edits.add(new ManifestEdit(quoted(library), null, "\"" + library.version() + "\""))
+        if !libraries.remove(library as Object) && !tests.remove(library as Object) { continue }
+        edits.add(new ManifestEdit(tableOf(manifest, library), quoted(library), null, "\"" + library.version() + "\""))
       } else {
         val project = found as ProjectDependency
         if !projects.remove(project as Object) { continue }
-        edits.add(new ManifestEdit(project.name(), null, project.toToml()))
+        edits.add(new ManifestEdit(OnionDependencyEdit::PROGRAM, project.name(), null, project.toToml()))
       }
     }
-    edit.store(paths, edits, libraries, projects)
+    edit.store(paths, edits, manifest.copy(dependencies = libraries, projects = projects, testDependencies = tests))
     foreach each in edits { out.println("Removed " + each.key() + " = " + each.previous()) }
   }
 
@@ -126,6 +132,9 @@ public:
   }
 
 private:
+  static def tableOf(manifest: ProjectManifest, library: Dependency?): String =
+    if manifest.testDependencies().contains(library) { OnionDependencyEdit::TESTS } else { OnionDependencyEdit::PROGRAM }
+
   static def isNewer(version: String, now: String): Boolean =
     version != bare(now) && MavenResolution::newestOf([version, bare(now)]) == version
 
@@ -160,6 +169,7 @@ private:
     val entries = new ArrayList[VersionedEntry]()
     if names.isEmpty() {
       foreach each in manifest.dependencies() { entries.add(ofLibrary(each)) }
+      foreach each in manifest.testDependencies() { entries.add(ofLibrary(each)) }
       foreach each in manifest.projects() {
         if each is GitDependency && (each as GitDependency).tag() != null { entries.add(ofProject(each as GitDependency)) }
       }
@@ -186,7 +196,9 @@ private:
       known.add(each.name())
       if each.name() == name { found.add(each) }
     }
-    foreach each in manifest.dependencies() {
+    val libraries = new ArrayList[Dependency](manifest.dependencies())
+    libraries.addAll(manifest.testDependencies())
+    foreach each in libraries {
       val full = each.group() + ":" + each.artifact()
       known.add(full)
       if full == name || each.artifact() == name { found.add(each) }

@@ -75,7 +75,7 @@ onion debug [--at <place>] [--trace <function>] [...] <source.on> | run | test
 onion explain <code>
 onion mcp [--read-only]
 onion search [<word>...]
-onion add <group:artifact[:version]>
+onion add [--test] <group:artifact[:version]>
 onion add --path <dir>
 onion add --git <url> [--tag <tag> | --rev <commit>]
 onion remove <name>...
@@ -285,6 +285,7 @@ Added greeter = { path = "../greeter" }
   repositories and then Maven Central. `group:artifact:version` names one.
 - **It checks first.** A library that cannot be resolved changes nothing.
 - **A library already there** gets the new version, in place.
+- **`--test`** adds it [for the tests only](#test-dependencies).
 - **`--path <dir>`** adds [another Onion project](#another-project-by-path) under its own name.
 - **`--git <url>`** adds [an Onion project in a git repository](#a-project-from-git) under its own
   name. It takes the newest version tag, such as `v1.2.0`; `--tag` and `--rev` name one.
@@ -633,6 +634,27 @@ A single-file script declares the same thing with `//> using dep "group:artifact
 lines at its top (see [Script Runner](script-runner.md)). A script
 has no `onion.lock`, so its transitive versions are not pinned; when that matters, make it
 a project.
+
+### `[test-dependencies]`
+
+Libraries that only the tests use, written as in `[dependencies]`:
+
+```toml
+[test-dependencies]
+"com.h2database:h2" = "2.3.232"
+```
+
+`onion add --test com.h2database:h2` writes the entry for you.
+
+- **`onion test` and `onion check`** use them for the files in `tests/`, and so does the editor.
+- **`build`, `run`, `package` and `publish`** ignore them. They are not downloaded, not in the
+  packaged jar, and not asked of the users of your library.
+- **The program's versions win.** When both need a library, the tests run with the version that the
+  program runs with. The first run prints a note when that is not the one you wrote.
+- **`onion.lock` pins them** in a part of its own, `[test]`. A changed `[dependencies]` drops that
+  part, so run `onion test` before you commit the file.
+- A library in both tables is an error. So is a project by path or git: write it in
+  `[dependencies]`.
 
 ### Another project by path
 

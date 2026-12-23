@@ -125,7 +125,13 @@ public:
     } catch failure: ProjectFailure {
       return reportError(err, failure)
     }
-    val built: ProjectBuild = build!!
+    var withLibraries: ProjectBuild? = null
+    try {
+      withLibraries = new OnionTestDependencies().forTests(ProjectBuilder::system(), build!!, err)
+    } catch failure: ProjectFailure {
+      return reportError(err, failure)
+    }
+    val built: ProjectBuild = withLibraries!!
     if !coverage { return runTests(built, null, verbose, out, err, reportXml, names) }
     try {
       val measured = new OnionCoverage(built)
@@ -198,9 +204,9 @@ public:
     }
   }
 
-  def addMaven(cwd: Path, coordinate: String, out: PrintStream, err: PrintStream): Int {
+  def addMaven(cwd: Path, coordinate: String, tests: Boolean, out: PrintStream, err: PrintStream): Int {
     try {
-      new OnionDependencyEdit().addMaven(ProjectLocator::locate(cwd), coordinate, new OnionProjectRunning(), out, err)
+      new OnionDependencyEdit().addMaven(ProjectLocator::locate(cwd), coordinate, tests, new OnionProjectRunning(), out, err)
       return 0
     } catch failure: ProjectFailure {
       return reportError(err, failure)

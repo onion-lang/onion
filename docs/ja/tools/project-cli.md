@@ -75,7 +75,7 @@ onion debug [--at <場所>] [--trace <関数>] [...] <source.on> | run | test
 onion explain <コード>
 onion mcp [--read-only]
 onion search [<単語>...]
-onion add <group:artifact[:version]>
+onion add [--test] <group:artifact[:version]>
 onion add --path <ディレクトリ>
 onion add --git <URL> [--tag <タグ> | --rev <コミット>]
 onion remove <名前>...
@@ -287,6 +287,7 @@ Added greeter = { path = "../greeter" }
   リポジトリ、Maven Central です。`group:artifact:version` と書けば指定できます。
 - **先に確かめます。** 解決できないライブラリなら、何も変更しません。
 - **すでにあるライブラリ**は、その行のバージョンだけを書き換えます。
+- **`--test`** を付けると、[テストだけで使う依存](#test-dependencies)として追加します。
 - **`--path <ディレクトリ>`** は[別の Onion プロジェクト](#パスで別のプロジェクトを使う)を、
   そのプロジェクトの名前で追加します。
 - **`--git <URL>`** は [git リポジトリにある Onion プロジェクト](#gitのプロジェクトを使う)を、
@@ -624,6 +625,27 @@ Maven の座標はコロンを含むため、キーは必ずクォートしま�
 行で宣言します（[スクリプトランナー](script-runner.md) を参照）。スクリプトには
 `onion.lock` がないため推移的依存のバージョンは固定されません。それが問題になるなら
 プロジェクトにしてください。
+
+### `[test-dependencies]`
+
+テストだけで使うライブラリを、`[dependencies]` と同じ形で書きます。
+
+```toml
+[test-dependencies]
+"com.h2database:h2" = "2.3.232"
+```
+
+`onion add --test com.h2database:h2` で追加できます。
+
+- **`onion test` と `onion check`** が、`tests/` のファイルに使います。エディタも同じです。
+- **`build`・`run`・`package`・`publish`** は使いません。ダウンロードせず、パッケージした jar に
+  入れず、ライブラリの利用者にも求めません。
+- **プログラムのバージョンが優先です。** 両方が同じライブラリを必要とするとき、テストは
+  プログラムと同じバージョンで動きます。書いたバージョンと違うときは、最初の実行で知らせます。
+- **`onion.lock` が固定します。** 専用の `[test]` の部分に記録します。`[dependencies]` を変えると
+  この部分は消えるので、コミットの前に `onion test` を実行してください。
+- 両方の表に同じライブラリを書くとエラーです。パスや git のプロジェクトもエラーになります。
+  それらは `[dependencies]` に書いてください。
 
 ### パスで別のプロジェクトを使う
 

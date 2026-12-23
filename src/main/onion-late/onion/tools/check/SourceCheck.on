@@ -24,6 +24,7 @@ import {
   onion.tools.format.FormatCommand
   onion.tools.project.OnionEntryPoints
   onion.tools.project.OnionProjectBuilder
+  onion.tools.project.OnionTestDependencies
   onion.tools.project.OnionProjectFiles
   onion.tools.project.ProjectBuilder
   onion.tools.project.ProjectFailure
@@ -138,7 +139,8 @@ public:
       names.add(source.path().toString())
       texts.add(read(source.path()))
     }
-    val dependencies = new OnionProjectBuilder().dependencies(ProjectBuilder::system(), paths, ProjectManifest::load(paths.manifest()), progress)
+    val manifest = ProjectManifest::load(paths.manifest())
+    val dependencies = new OnionProjectBuilder().dependencies(ProjectBuilder::system(), paths, manifest, progress)
     val jars = new ArrayList[String]()
     foreach entry in dependencies.resolved().classpath() { jars.add(entry.toString()) }
     files += names.size()
@@ -151,16 +153,17 @@ public:
       notes.add("" + tests.size() + " test file(s) not checked: fix the errors in src/ first")
       return
     }
+    val forTests = new OnionTestDependencies().add(ProjectBuilder::system(), paths, manifest, dependencies, progress)
     val classes = Files::createTempDirectory("onion-check-").toRealPath()
     try {
       val written = CompiledClassWriter::writeAll(into(main.classes(), classes)).error()
       if written != null { throw ProjectGlue::failure(written!!.message(), written!!.cause()) }
       val classpath = new ArrayList[String]()
       classpath.add(classes.toString())
-      classpath.addAll(jars)
+      foreach entry in forTests.resolved().classpath() { classpath.add(entry.toString()) }
       val units = ProjectBuilder::requireParsedUnits(main.debugArtifacts().parsedUnitsOrNull())
       val functions = new ArrayList[String](new OnionEntryPoints().topLevelClasses(paths.root(), units))
-      functions.addAll(dependencies.functionClasses())
+      functions.addAll(forTests.functionClasses())
       foreach test in tests {
         files += 1
         collect(compile([test.path().toString()], [read(test.path())], classpath, functions))

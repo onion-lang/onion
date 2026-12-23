@@ -11,7 +11,7 @@ class DependencyLockSpec extends ProjectSuite {
   val records: OnionBuildRecords = new OnionBuildRecords()
 
   def manifest(deps: List[Dependency], repos: List[String] = []): ProjectManifest =
-    new ProjectManifest("demo", "0.1.0", Path::of("onion.toml"), new Byte[0], deps, repos, [], null)
+    new ProjectManifest("demo", "0.1.0", Path::of("onion.toml"), new Byte[0], deps, repos, [], null, [])
 
   def writeFile(name: String, content: String): Path =
     Files::writeString(scratch().resolve(name), content)

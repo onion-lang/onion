@@ -1,0 +1,59 @@
+import { regression.ShellSuite }
+
+/** `shapes + circles`: a list takes a list of a subtype with `+`, and neither operand changes. */
+class ListPlusSubtypeSpec extends ShellSuite {
+  static val SHAPES: String = """sealed interface Shape {
+  record Circle(r: Int) conforms Shape
+  record Square(side: Int) conforms Shape
+}
+val shapes: List[Shape] = [new Shape.Square(1)]
+val circles: List[Shape.Circle] = [new Shape.Circle(2)]
+"""
+
+  def output(body: String): String {
+    val captured = captureScript(SHAPES + body, "None", [])
+    return captured.output()
+  }
+
+  def code(body: String): String {
+    val codes = errorCodes(SHAPES + body, "Test.on", 10)
+    return codes.toString()
+  }
+
+public:
+  def this {
+    test("the sum has the left element type") {
+      val out = output("val all: List[Shape] = shapes + circles\nprintln(all)")
+      assert(out.contains("[Square[side=1], Circle[r=2]]") || out.contains("[Square(side=1), Circle(r=2)]"), out)
+    }
+
+    test("+= adds a list of a subtype") {
+      val out = output("var all: List[Shape] = []\nall += circles\nall += [new Shape.Square(3)]\nprintln(all.size)")
+      assert(out.contains("2"), out)
+    }
+
+    test("the operands stay as they are") {
+      val out = output("val all = shapes + circles\nall.add(new Shape.Square(4))\nprintln(circles.size + shapes.size)")
+      assert(out.contains("2"), out)
+    }
+
+    test("a list of nullable elements takes a list of non-null ones") {
+      val out = output("val a: List[Int?] = [1]\nval b: List[Int] = [2]\nval c: List[Int?] = a + b\nprintln(c)")
+      assert(out.contains("[1, 2]"), out)
+    }
+
+    test("works on type parameters with a bound") {
+      val out = output("def join[T, S extends T](a: List[T], b: List[S]): List[T] = a + b\nprintln(join(shapes, circles).size)")
+      assert(out.contains("2"), out)
+    }
+
+    test("a wider list, a null, a number of another type and an unrelated type stay E0001") {
+      assert(code("println(circles + shapes)").contains("E0001"))
+      assert(code("val n: List[String?] = [null]\nprintln([\"a\"] + n)").contains("E0001"))
+      assert(code("println([1L] + [2])").contains("E0001"))
+      assert(code("def add[T](a: List[T]): List[T] = a + [1]").contains("E0001"))
+    }
+  }
+}
+
+new ListPlusSubtypeSpec().run()

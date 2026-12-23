@@ -211,6 +211,7 @@ keeps what the language offers in one file.
 ## Seventh round: what a command-line tool ran into
 
 - [x] An enum as a tool's parameter: `tool list(dir: String, order: Order = Order::SIZE)`.
+- [x] A list plus a list of a subtype: `shapes + circles`.
 
 ## Not planned
 

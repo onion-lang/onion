@@ -239,11 +239,14 @@ public:
     // unit's CLI checks see every non-generic alias its module declares, in any file.
     val aliasesByModule = new HashMap[String, Map[String, AST.TypeDescriptor]]()
     val typeNamesByModule = new HashMap[String, Set[String]]()
+    // Likewise its plain enums, which a command line reads by constant name.
+    val enumsByModule = new HashMap[String, Map[String, List[String]]]()
     foreach unit in source {
       val name = moduleOf(unit)
       if !aliasesByModule.containsKey(name) {
         aliasesByModule.put(name, new HashMap[String, AST.TypeDescriptor]())
         typeNamesByModule.put(name, new HashSet[String]())
+        enumsByModule.put(name, new HashMap[String, List[String]]())
       }
       val aliases = aliasesByModule.get(name)
       val typeNames = typeNamesByModule.get(name)
@@ -255,9 +258,16 @@ public:
         } else if top is AST.EnumDeclaration {
           val e = top as AST.EnumDeclaration
           typeNames.add(e.name())
+          val constants = new ArrayList[String]()
+          var plain = e.typeParametersList().isEmpty()
           foreach c in e.constantsList() {
-            if c.isCase() { typeNames.add(AdtEnumLowering::caseName(e, c.name())) }
+            constants.add(c.name())
+            if c.isCase() {
+              plain = false
+              typeNames.add(AdtEnumLowering::caseName(e, c.name()))
+            }
           }
+          if plain && !constants.isEmpty() { enumsByModule.get(name).put(e.name(), constants) }
         } else if top is AST.TypeDeclaration {
           typeNames.add((top as AST.TypeDeclaration).name())
         }
@@ -270,22 +280,7 @@ public:
         currentImports = if unit.imports() == null { new ArrayList[AST.Pair[String, String]]() } else { unit.imports().mappingList() }
         cliAliases = aliasesByModule.get(currentModuleName)
         recordAliases = recordAliasesOf(unit, cliAliases)
-        val enums = new HashMap[String, List[String]]()
-        foreach top in unit.toplevelsList() {
-          if top is AST.EnumDeclaration {
-            val e = top as AST.EnumDeclaration
-            if e.typeParametersList().isEmpty() && !e.constantsList().isEmpty() {
-              val constants = new ArrayList[String]()
-              var plain = true
-              foreach c in e.constantsList() {
-                if c.isCase() { plain = false }
-                constants.add(c.name())
-              }
-              if plain { enums.put(e.name(), constants) }
-            }
-          }
-        }
-        cliEnums = enums
+        cliEnums = enumsByModule.get(currentModuleName)
         rewritten.add(rewrite(unit))
       } catch e: CompilationException {
         // A rewriting-phase error is built with no source file, so it would render without

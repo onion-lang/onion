@@ -208,6 +208,10 @@ keeps what the language offers in one file.
 - [x] Closing the database after the last request: `server.onStop { db.close() }`.
 - [x] Settings from the environment, read into a record, with every missing one named at once.
 
+## Seventh round: what a command-line tool ran into
+
+- [x] An enum as a tool's parameter: `tool list(dir: String, order: Order = Order::SIZE)`.
+
 ## Not planned
 
 - **Incremental compilation.** A full build of 38,000 lines takes seconds. Revisit when a real

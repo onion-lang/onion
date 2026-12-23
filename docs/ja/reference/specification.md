@@ -842,7 +842,7 @@ import {
 ### Auto-CLI
 
 パラメータが CLI 変換可能な型（`String`、`Int`、`Long`、`Double`、`Float`、
-`Boolean`、`Short`、`Byte`）であるトップレベル `main` は、コマンドラインから
+`Boolean`、`Short`、`Byte`、または同じモジュールの enum）であるトップレベル `main` は、コマンドラインから
 パースされた引数で自動的に呼び出されます。
 
 ```onion

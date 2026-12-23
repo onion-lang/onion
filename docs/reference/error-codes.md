@@ -952,7 +952,8 @@ record P(x: Int)
 
 tool takeRec(p: P): Int requires { console } { IO::println("" + p.x()); return 0 }
 // E0081: parameter `p` has type P, which cannot be read from an argument.
-//        Supported: String, Int, Long, Double, Float, Boolean, Short, Byte.
+//        Supported: String, Int, Long, Double, Float, Boolean, Short, Byte,
+//        or an enum of the same module.
 ```
 
 This used to be silent: CLI synthesis skipped such a script, which then compiled to a
@@ -1001,7 +1002,8 @@ are not checked.
 ### `E0094` — `main` parameter has a type auto-CLI cannot read
 
 A top-level auto-CLI `main` parameter's type is neither a supported scalar (`String`,
-`Int`, `Long`, `Double`, `Float`, `Boolean`, `Short`, `Byte`) nor, as the last
+`Int`, `Long`, `Double`, `Float`, `Boolean`, `Short`, `Byte`), an enum of the same
+module, nor, as the last
 parameter, a `String[]` or `List[String]` rest collector.
 
 ```onion

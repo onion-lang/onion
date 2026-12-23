@@ -11,6 +11,7 @@ import {
   onion.compiler.StaticImportList
   onion.compiler.TypedAST
   onion.compiler.Types::*
+  onion.compiler.toolbox.ExtensionNames
   onion.compiler.toolbox.Paths
 }
 
@@ -174,7 +175,7 @@ final class OnionHeaderPass {
   static def registerExtension(host: HeaderPassAccess, declaration: AST.ExtensionDeclaration, imports: java.util.List[ImportItem]): void {
     // The container class is named after the receiver type.
     val receiverTypeName = descName(declaration.receiverType().desc())
-    val containerClassName = host.fqcn("Extension$" + receiverTypeName.replace(".", "_"))
+    val containerClassName = host.extensionContainer(receiverTypeName.replace(".", "_"))
     // An extension container is a public final class with static methods.
     val node = host.newClass(declaration.location(), Modifier::PUBLIC | Modifier::FINAL, containerClassName, host.rootClass(), new TypedAST.ClassType[0])
     node.setSourceFile(Paths::nameOf(host.unit().sourceFile()))
@@ -354,6 +355,19 @@ public:
   def topClass(): String = typing.topClass()
   /** A name declared in this unit, qualified by its module. */
   def fqcn(name: String): String = typing.createFQCN(moduleName() as String, name)
+  /** The class of an `extension` block: one no library has, since only one of the two could be loaded. */
+  def extensionContainer(receiver: String): String {
+    val output = typing.outputDirectory()
+    var copy = 1
+    var name = fqcn(ExtensionNames::container(receiver, copy))
+    // Onion's own build has an earlier build's classes on its classpath.
+    if name.startsWith("onion.") { return name }
+    while table().hasExtensionOutside(name, output) {
+      copy++
+      name = fqcn(ExtensionNames::container(receiver, copy))
+    }
+    return name
+  }
   /** The on-demand import of the unit's own package: `p.*`, or `*` for the default package. */
   def moduleWildcard(): String {
     val m = moduleName()

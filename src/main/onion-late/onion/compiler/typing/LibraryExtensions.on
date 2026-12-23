@@ -1,0 +1,151 @@
+module onion.compiler.typing
+
+import {
+  java.util.ArrayList
+  java.util.Collections
+  java.util.HashMap
+  java.util.HashSet
+  java.util.IdentityHashMap
+  java.util.LinkedHashSet
+  java.util.List
+  java.util.Map
+  java.util.Set
+  onion.compiler.AST
+  onion.compiler.ClassTable
+  onion.compiler.Modifier
+  onion.compiler.PrimitiveClasses
+  onion.compiler.TypedAST
+  onion.compiler.Typing
+  onion.compiler.generics.Erasure
+}
+
+/** The extension methods compiled into container classes, by the receiver they extend. */
+final class CompiledExtensions {
+  val byReceiver: Map[String, List[TypedAST.ExtensionMethodDefinition]] = new HashMap[String, List[TypedAST.ExtensionMethodDefinition]]()
+  val signatures: Set[String] = new HashSet[String]()
+
+  static def receiver(tp: TypedAST.Type): String? {
+    if tp is TypedAST.NullableType { return receiver((tp as TypedAST.NullableType).innerType()) }
+    if tp is TypedAST.AppliedClassType { return (tp as TypedAST.AppliedClassType).raw().name() }
+    if tp is TypedAST.ClassType { return tp.name() }
+    if tp is TypedAST.ArrayType { return Typing::ArrayExtensionReceiver() }
+    if tp is TypedAST.BasicType && tp !== TypedAST.BasicType::VOID {
+      return PrimitiveClasses::boxed(ClassTable::shared(), tp as TypedAST.BasicType).name()
+    }
+    return null
+  }
+
+public:
+  def this { }
+
+  /** Every public static method that takes a receiver; the first erased signature wins. */
+  def add(container: TypedAST.ClassType): void {
+    foreach method in container.methods() {
+      val args = method.arguments()
+      if !Modifier::isStatic(method.modifier()) || !Modifier::isPublic(method.modifier()) || args.length == 0 { continue }
+      val key = receiver(args[0])
+      if key == null { continue }
+      val signature = new StringBuilder(key).append("#").append(method.name())
+      foreach arg in args { signature.append(Erasure::asmType(arg).getDescriptor()) }
+      if !signatures.add(signature.toString()) { continue }
+      val rest = new TypedAST.Type[args.length - 1]
+      System::arraycopy(args, 1, rest, 0, rest.length)
+      val group = byReceiver.computeIfAbsent(key, { _ -> new ArrayList[TypedAST.ExtensionMethodDefinition]() })
+      group.add(new TypedAST.ExtensionMethodDefinition(null, method.modifier(), args[0], container,
+        method.name(), rest, method.returnType(), null, method.typeParameters()))
+    }
+  }
+
+  def isEmpty(): Boolean = byReceiver.isEmpty()
+  def methodsOf(receiver: String): List[TypedAST.ExtensionMethodDefinition] {
+    val found = byReceiver.get(receiver)
+    if found != null { return found }
+    return Collections::emptyList()
+  }
+}
+
+/**
+ * The extension methods of compiled Onion code: a library, a dependency, or a project's `src/`
+ * seen from its tests. A file sees those of its own module and of each module it imports with
+ * a wildcard (`import { geo.* }`).
+ */
+final class LibraryExtensions(val typing: Typing) {
+  val modules: HashMap[String, CompiledExtensions] = new HashMap[String, CompiledExtensions]()
+  /** The modules with extensions that each file sees. */
+  val visible: IdentityHashMap[AST.CompilationUnit, List[String]] = new IdentityHashMap[AST.CompilationUnit, List[String]]()
+
+  def extensionsOf(pkg: String): CompiledExtensions {
+    val known = modules.get(pkg)
+    if known != null { return known }
+    val fresh = new CompiledExtensions()
+    foreach name in typing.table_().extensionContainers(pkg) {
+      val container: TypedAST.ClassType? = typing.table_().loadOrNull(name)
+      // A block of this compilation with the same name stands in for the class file.
+      if container == null || container is TypedAST.ClassDefinition { continue }
+      if container.isOnionOrigin() { fresh.add(container) }
+    }
+    modules.put(pkg, fresh)
+    return fresh
+  }
+
+  def modulesSeenBy(unit: AST.CompilationUnit): List[String] {
+    val known = visible.get(unit)
+    if known != null { return known }
+    val names = new LinkedHashSet[String]()
+    val declared: AST.ModuleDeclaration? = unit.`module`()
+    names.add(if declared == null { "" } else { declared.name() })
+    val imports: AST.ImportClause? = unit.imports()
+    if imports != null {
+      foreach pair in imports.mappingList() {
+        if pair.first() == "*" && pair.second().endsWith(".*") {
+          names.add(pair.second().substring(0, pair.second().length() - 2))
+        }
+      }
+    }
+    val found = new ArrayList[String]()
+    foreach name in names { if !extensionsOf(name).isEmpty() { found.add(name) } }
+    visible.put(unit, found)
+    return found
+  }
+
+  /** Whether one of `own` has the receiver and the parameters of `m`: it then replaces `m`. */
+  static def replaced(own: List[TypedAST.ExtensionMethodDefinition], m: TypedAST.ExtensionMethodDefinition): Boolean {
+    foreach o in own { if sameSignature(o, m) { return true } }
+    return false
+  }
+
+public:
+  /** One name, one receiver type and the same erased parameters. */
+  static def sameSignature(a: TypedAST.ExtensionMethodDefinition, b: TypedAST.ExtensionMethodDefinition): Boolean {
+    if a.name() != b.name() || a.receiverType().name() != b.receiverType().name() ||
+        a.arguments().length != b.arguments().length { return false }
+    for var i: Int = 0; i < a.arguments().length; i++ {
+      if Erasure::asmType(a.arguments()[i]).getDescriptor() != Erasure::asmType(b.arguments()[i]).getDescriptor() { return false }
+    }
+    return true
+  }
+
+  /** What the active file sees, as a key: a lookup's result depends on it. */
+  def scope(): String {
+    val unit: AST.CompilationUnit? = typing.unit_()
+    if unit == null { return "" }
+    val names = modulesSeenBy(unit)
+    return if names.isEmpty() { "" } else { String::join(",", names) + ":" }
+  }
+
+  /** `own` (this compilation's methods and the built-in ones) with those the active file sees. */
+  def withLibraries(receiver: String, own: List[TypedAST.ExtensionMethodDefinition]): List[TypedAST.ExtensionMethodDefinition] {
+    val unit: AST.CompilationUnit? = typing.unit_()
+    if unit == null { return own }
+    val names = modulesSeenBy(unit)
+    if names.isEmpty() { return own }
+    val user = new ArrayList[TypedAST.ExtensionMethodDefinition]()
+    foreach m in own { if !ExtensionContainers::isBuiltin((m.containerClass() as TypedAST.Type).name()) { user.add(m) } }
+    val all = new ArrayList[TypedAST.ExtensionMethodDefinition]()
+    foreach name in names {
+      foreach m in extensionsOf(name).methodsOf(receiver) { if !replaced(user, m) { all.add(m) } }
+    }
+    all.addAll(own)
+    return all
+  }
+}

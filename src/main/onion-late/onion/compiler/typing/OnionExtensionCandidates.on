@@ -227,6 +227,8 @@ public:
           !isMoreSpecificReceiver(winner.receiverType(), o.receiverType()) {
         return pair(winner, o)
       }
+      // Two libraries may define one method; neither is meant more than the other.
+      if !(o === winner) && !isBuiltinExtension(o) && LibraryExtensions::sameSignature(o, winner) { return pair(winner, o) }
     }
     return single(winner)
   }

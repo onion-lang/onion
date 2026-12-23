@@ -1046,6 +1046,8 @@ public:
     }
     /** The components of such a record, in order; empty for any other class. */
     def compiledRecordComponents(): List[String] = TypedAST::emptyList()
+    /** A class file the Onion compiler wrote. */
+    def isOnionOrigin(): Boolean = false
   }
 
   abstract class AbstractObjectType conforms ObjectType {

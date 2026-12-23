@@ -1,0 +1,126 @@
+import {
+  java.io.FileOutputStream
+  java.nio.file.Files
+  java.nio.file.Path
+  java.util.ArrayList
+  java.util.jar.JarEntry
+  java.util.jar.JarOutputStream
+  regression.ClassFilesSuite
+}
+
+/**
+ * Extension methods of a compiled library: seen by the files of its module and by those that
+ * import the module with a wildcard, in a directory or a jar.
+ */
+class LibraryExtensionsSpec extends ClassFilesSuite {
+  val library: String = """module geo.text
+extension String {
+  def shout(mark: String = "!", times: Int = 1): String = this.toUpperCase() + mark.repeat(times)
+  def wrapIn(f: (String) -> String): String = f(this)
+}
+extension[T] List[T] {
+  def pairUp[R](f: (T, T) -> R): R = f(this[0]!!, this[1]!!)
+}
+extension List[Int] {
+  def total(): Int { var s = 0; foreach x in this { s += x }; return s }
+}
+extension Int { def twice(): Int = this * 2 }
+extension Int[] { def firstOne(): Int = this[0] }
+"""
+
+  def lib(): Path = compiled([], ["text.on": library])
+
+  def run(classPath: List[Path], program: String): String {
+    val app = compiled(classPath, ["App.on": program])
+    val all = new ArrayList[Path](classPath)
+    all.add(0, app)
+    return mainOutput(loadFrom(all, "AppMain"))
+  }
+
+  def codes(classPath: List[Path], program: String): List[String] =
+    presentCodes(compileInto(newDirectory(), classPath, ["App.on": program]).allErrors())
+
+  def jarOf(directory: Path, names: List[String]): Path {
+    val file = newDirectory().resolve("lib.jar")
+    try (val out = new JarOutputStream(new FileOutputStream(file.toFile()))) {
+      foreach name in names {
+        out.putNextEntry(new JarEntry(name))
+        out.write(Files::readAllBytes(directory.resolve(name)))
+        out.closeEntry()
+      }
+    }
+    return file
+  }
+
+public:
+  def this {
+    test("a wildcard import brings them in, with defaults, named arguments and lambdas") {
+      assertEquals("A!\nA??\nA!!!\naa\nnull", run([lib()], """import { geo.text.* }
+println("a".shout())
+println("a".shout("?", 2))
+println("a".shout(times = 3))
+println("a".wrapIn { s -> s + s })
+val none: String? = null
+println(none?.shout())
+"""))
+    }
+
+    test("receivers may be generic, primitive or an array") {
+      assertEquals("3\n3\n8\n0", run([lib()], """import { geo.text.* }
+println([1, 2].pairUp { a, b -> a + b })
+println([1, 2].total())
+println(4.twice())
+println(new Int[2].firstOne())
+"""))
+      assertEquals(["E0005"], codes([lib()], "import { geo.text.* }\nprintln([\"a\"].total())"))
+    }
+
+    test("a file that does not import the module does not see them") {
+      assertEquals(["E0005"], codes([lib()], "println(\"a\".shout())"))
+      val other = """import { geo.text.* }
+class Other { public: static def f(): String = "b".shout() }
+"""
+      val mixed = compileInto(newDirectory(), [lib()], ["Other.on": other, "App.on": "println(\"a\".shout())"])
+      assertEquals(["E0005"], presentCodes(mixed.allErrors()))
+    }
+
+    test("a jar is read as a directory is") {
+      val jar = jarOf(lib(), ["geo/text/Extension$String.class"])
+      assertEquals("A!", run([jar], "import { geo.text.* }\nprintln(\"a\".shout())"))
+    }
+
+    test("files without a module see those of a library without one, as a project's tests do") {
+      val src = compiled([], ["a.on": "extension String { def shout(): String = this + \"!\" }\ndef loud(s: String): String = s.shout()"])
+      // Both blocks extend String in one module: each must still be loadable.
+      assertEquals("a!\na\na!", run([src], """extension String { def hush(): String = this.toLowerCase() }
+println("a".shout())
+println("A".hush())
+val m = Class::forName("aMain").getDeclaredMethods()
+foreach x in m { if x.getName() == "loud" { x.setAccessible(true); println(x.invoke(null, "a")) } }
+"""))
+    }
+
+    test("a method of one's own with the same parameters replaces the library's") {
+      assertEquals("mine\naa", run([lib()], """import { geo.text.* }
+extension String { def shout(mark: String, times: Int): String = "mine" }
+println("a".shout("x", 1))
+println("a".wrapIn { s -> s + s })
+"""))
+    }
+
+    test("two libraries that define one method are ambiguous") {
+      val second = compiled([], ["other.on": "module other\nextension String { def shout(mark: String, times: Int): String = \"other\" }"])
+      assertEquals(["E0006"], codes([lib(), second], "import { geo.text.*; other.* }\nprintln(\"a\".shout(\"x\", 1))"))
+    }
+
+    test("compiling again into the library's directory keeps the names of its classes") {
+      val directory = lib()
+      compileInto(directory, [directory], ["text.on": library])
+      val names = directory.resolve("geo/text").toFile().list().toList
+      assert(names.contains("Extension$String.class"), "" + names)
+      assert(!names.contains("Extension$2$String.class"), "" + names)
+    }
+  }
+}
+
+new LibraryExtensionsSpec().run()

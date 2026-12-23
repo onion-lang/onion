@@ -594,6 +594,20 @@ extension[T extends Comparable[T]] List[T] {
 }
 ```
 
+The files compiled together see each other's extensions. Those of a compiled library reach a file
+that imports its module with a wildcard, or that belongs to the same module:
+
+```onion
+import { geo.text.* }        // every extension of module geo.text
+println("a".shout())
+```
+
+- `import { geo.text.Point }` brings in the class only.
+- Files without a module see the extensions of class files without one. So a project's tests see
+  those of its `src/`.
+- Your own extension replaces a library's with the same receiver and parameters.
+- Two libraries with the same extension make the call ambiguous (E0006).
+
 ### Syntax Definitions
 
 `syntax(name)` at the top level of a file defines a macro. Its pattern gives each part a syntactic

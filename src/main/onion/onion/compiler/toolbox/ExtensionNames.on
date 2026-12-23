@@ -1,0 +1,22 @@
+module onion.compiler.toolbox
+
+/**
+ * The class an `extension` block is compiled to: `Extension$String`. When a library on the
+ * classpath already has a class of that name in the same module, a second one could not be
+ * loaded beside it, so the block becomes `Extension$2$String`.
+ */
+final class ExtensionNames {
+  static val PREFIX: String = "Extension$"
+public:
+  static def container(receiver: String, copy: Int): String =
+    if copy < 2 { PREFIX + receiver } else { PREFIX + copy + "$" + receiver }
+
+  /** The receiver in a container's simple name; null for any other class. */
+  static def receiverPart(simple: String): String? {
+    if !simple.startsWith(PREFIX) { return null }
+    var rest = simple.substring(PREFIX.length())
+    val at = rest.indexOf('$')
+    if at > 0 && rest.substring(0, at).matches("[0-9]+") { rest = rest.substring(at + 1) }
+    return if rest.isEmpty() || rest.indexOf('$') >= 0 { null } else { rest }
+  }
+}

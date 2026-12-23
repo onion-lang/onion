@@ -29,6 +29,9 @@ public:
     return names.toArray(new String[0])
   }
 
+  static val builtinNames: java.util.Set[String] = new java.util.HashSet[String](Arrays::asList(builtins()))
+  static def isBuiltin(name: String): Boolean = builtinNames.contains(name)
+
   static def wider(name: String): String[] {
     val boxes = "java.lang.Byte java.lang.Short java.lang.Integer java.lang.Long java.lang.Float java.lang.Double".split(" ")
     for var i: Int = 0; i < boxes.length; i++ {

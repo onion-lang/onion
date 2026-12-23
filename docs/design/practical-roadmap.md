@@ -189,7 +189,7 @@ keeps what the language offers in one file.
 ### 17. Compiled code keeps Onion's features
 
 - [x] Defaults, named arguments, `copy` and inferred type arguments of compiled classes, records and functions.
-- [ ] Extension methods of a library, and of `src/` in a project's tests.
+- [x] Extension methods of a library, and of `src/` in a project's tests.
 - [ ] Type aliases, and bare enum constants in `match`.
 - [ ] A class of one's own module or library comes before `onion.*`'s class of the same name.
 

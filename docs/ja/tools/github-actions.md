@@ -26,6 +26,7 @@ jobs:
         with:
           version: 0.171.0
       - run: onion fmt --check
+      - run: onion check --format github
       - run: onion test --report-xml target/test-reports/junit.xml
       - run: onion package
       - uses: actions/upload-artifact@v7
@@ -38,6 +39,8 @@ jobs:
 ```
 
 - `onion fmt --check` は、整形されていないファイルがあると失敗し、その名前を表示します。
+- `onion check --format github` は、エラーと警告をプルリクエストの該当する行に表示します。
+  `--deny-warnings` を付けると、警告でも失敗します。
 - `onion test` は、テストが一つでも失敗すると失敗します。レポートは JUnit XML で、多くの CI ツールが
   表示できます。
 - `onion.lock` をコミットしてください。手元と同じライブラリが使われ、SHA-256 で検査されます。

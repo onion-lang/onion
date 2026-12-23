@@ -25,6 +25,7 @@ jobs:
         with:
           version: 0.171.0
       - run: onion fmt --check
+      - run: onion check --format github
       - run: onion test --report-xml target/test-reports/junit.xml
       - run: onion package
       - uses: actions/upload-artifact@v7
@@ -37,6 +38,8 @@ jobs:
 ```
 
 - `onion fmt --check` fails when a file is not formatted, and lists it.
+- `onion check --format github` shows each error and warning on its line of the pull request. Add
+  `--deny-warnings` to fail on a warning too.
 - `onion test` fails when a test does. The report is JUnit XML, which most CI tools can show.
 - Commit `onion.lock`. The build then uses the same libraries as yours, checked by SHA-256.
 

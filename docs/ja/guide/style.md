@@ -129,7 +129,7 @@ out of range: 99999
 ```bash
 onion fmt                         # src/ と tests/ の空白を整える
 onion fmt --check                 # CI で使う。整っていなければ失敗する
-onionc --warn error -d out x.on   # 警告をすべてエラーにする
+onion check --deny-warnings       # 警告をすべてエラーにする
 ```
 
 警告は、隠さずに直します。警告のほうが間違っているときは、`--Wno` にコードを書いて、その種類だけを

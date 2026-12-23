@@ -4,7 +4,7 @@ Start with what the error report says. Then print, and only then stop the progra
 
 ## Read the report
 
-A script names the line that failed and shows it:
+A script names the line that failed and shows it. So does `onion run`, with the calls that led there:
 
 ```console
 $ onion cart.on

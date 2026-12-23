@@ -1,0 +1,109 @@
+module onion.tools.debug
+
+import {
+  java.io.BufferedReader
+  java.io.IOException
+  java.io.InputStream
+  java.io.InputStreamReader
+  java.io.PrintStream
+  java.nio.charset.StandardCharsets
+  java.util.ArrayDeque
+}
+
+/**
+ * The report: what the program printed, in its place between what the debugger saw.
+ * Of many lines in a row, the first and the last are kept.
+ */
+final class DebugOutput(val out: PrintStream) {
+  static val KEPT: Int = 20
+  static val WIDTH: Int = 500
+  /** Past this length, only an exception and the end of the program are still added. */
+  static val FULL: Int = 20000
+  val first: ArrayDeque[String] = new ArrayDeque[String]()
+  val last: ArrayDeque[String] = new ArrayDeque[String]()
+  /** The unfinished line of each stream, by its mark. */
+  val open: java.util.LinkedHashMap[String, StringBuilder] = new java.util.LinkedHashMap[String, StringBuilder]()
+  var dropped: Int = 0
+  var received: Long = 0L
+  var written: Int = 0
+
+  synchronized def add(line: String): void {
+    val shown = if line.length() > WIDTH { line.substring(0, WIDTH) + "..." } else { line }
+    if first.size() < KEPT { first.add(shown) } else {
+      last.add(shown)
+      if last.size() > KEPT {
+        last.removeFirst()
+        dropped += 1
+      }
+    }
+  }
+
+  synchronized def receive(mark: String, text: Char[], count: Int): void {
+    val line = open.computeIfAbsent(mark, (m: String) -> new StringBuilder())
+    for var i: Int = 0; i < count; i++ {
+      if text[i] == '\n' {
+        add(mark + line.toString().stripTrailing())
+        line.setLength(0)
+      } else if line.length() <= WIDTH { line.append(text[i]) }
+    }
+    received += 1L
+  }
+
+  synchronized def count(): Long = received
+
+  def print(line: String): void {
+    out.println(line)
+    written += line.length() + 1
+  }
+
+  synchronized def flush(): void {
+    foreach (mark, line) in open {
+      if line.length() > 0 { add(mark + line) }
+      line.setLength(0)
+    }
+    foreach line in first { print(line) }
+    if dropped > 0 { print("... (" + dropped + " more lines)") }
+    foreach line in last { print(line) }
+    first.clear()
+    last.clear()
+    dropped = 0
+    out.flush()
+  }
+
+public:
+  /** Collects what the program writes to one of its streams, until it ends. */
+  def follow(input: InputStream, mark: String): Thread {
+    val thread = new Thread(() -> {
+      val reader = new InputStreamReader(input, StandardCharsets::UTF_8)
+      val buffer = new Char[8192]
+      try {
+        var count = reader.read(buffer)
+        while count >= 0 {
+          receive(mark, buffer, count)
+          count = reader.read(buffer)
+        }
+      } catch closed: IOException { }
+    }, "onion-debug-output")
+    thread.setDaemon(true)
+    thread.start()
+    return thread
+  }
+
+  /** Waits for what the stopped program has already written: it is still on its way through the pipe. */
+  def settle(): void {
+    var before = -1L
+    while before != count() {
+      before = count()
+      Thread::sleep(5L)
+    }
+  }
+
+  synchronized def say(line: String): void {
+    flush()
+    print(line)
+    out.flush()
+  }
+
+  def end(): void { flush() }
+  def isFull(): Boolean = written > FULL
+}

@@ -65,6 +65,20 @@ final class McpTools(val cwd: Path, val readOnly: Boolean, val log: PrintStream)
       new McpTool("test", "Run a project's tests",
         "Runs `onion test` in a project and returns the report. `names` limits it to the tests whose `<file> / <suite> / <test>` contains one of them.",
         ["names": texts("Parts of test names."), "timeoutSeconds": seconds, "directory": directory()], [], false),
+      new McpTool("debug", "Look inside a running program",
+        "Runs a program and reports the variables of every call at each exception that its own code does not catch, or where it was when it " +
+          "did not end in time. `at` also reports at lines or functions, `trace` follows a function line by line with what each line changed. " +
+          "Use it instead of adding println when a result is wrong. Give `code`, `path` or `tests`; with none, it runs the project. " +
+          "The program has the user's own rights.",
+        ["code": text("A complete Onion source to run."), "path": text("A .on file to run."),
+         "tests": texts("Runs the project's tests whose names contain one of these; [\"\"] runs all."),
+         "args": texts("Arguments for the program."), "stdin": text("What the program reads from standard input."),
+         "at": texts("Places to report the variables: 12 (a line of the script), cart.on:12, total, Cart.total; with a condition: 12 if sum > 100."),
+         "trace": texts("Functions to follow: total, Cart.total."),
+         "show": texts("Expressions to report at the places of `at` instead of all variables, such as items.size()."),
+         "caught": ["type": "boolean", "description": "Also report exceptions that the program catches. Default: false."],
+         "hits": ["type": "integer", "minimum": 1, "maximum": 1000, "description": "Reports for each place. Default: 5."],
+         "timeoutSeconds": seconds, "directory": directory()], [], false),
       new McpTool("members", "List a type's members",
         "Lists the methods and fields of a type with their signatures, extension methods included: what can follow `.` on a value, or `::` " +
           "on the type with `static`. Use it instead of guessing a method's name.",
@@ -184,6 +198,58 @@ final class McpTools(val cwd: Path, val readOnly: Boolean, val log: PrintStream)
     return new McpRun(directoryOf(arguments), seconds(arguments), null, call).start(words)
   }
 
+  def debug(arguments: Map[String, Object?], call: McpCall): McpAnswer {
+    val code = string(arguments, "code")
+    val path = string(arguments, "path")
+    val tests = strings(arguments, "tests")
+    if (if code == null { 0 } else { 1 }) + (if path == null { 0 } else { 1 }) + (if tests.isEmpty() { 0 } else { 1 }) > 1 {
+      throw new IllegalArgumentException("Give one of `code`, `path` and `tests`")
+    }
+    val limit = seconds(arguments)
+    val words = new ArrayList[String](["debug", "--timeout", "" + limit])
+    foreach name in ["at", "trace", "show"] { foreach each in strings(arguments, name) { words.addAll(["--" + name, each]) } }
+    if arguments["caught"] == true { words.add("--caught") }
+    val hits = arguments["hits"]
+    if hits != null {
+      if !(hits is Number) { throw new IllegalArgumentException("`hits` must be a number") }
+      words.addAll(["--hits", "" + (hits as Number).longValue()])
+    }
+    val args = strings(arguments, "args")
+    // It ends by itself at the limit, with a report of where the program was.
+    val run = new McpRun(directoryOf(arguments), limit + 20, string(arguments, "stdin"), call)
+    if code != null {
+      return inFile(code!!) { file ->
+        words.add(file.toString())
+        words.addAll(args)
+        val answer = run.start(words)
+        new McpAnswer(report(answer.text().replace(file.toString(), "code.on")), answer.isError())
+      }
+    }
+    if path != null {
+      if path!!.startsWith("-") { throw new IllegalArgumentException("Not a file: " + path) }
+      words.add(path!!)
+      words.addAll(args)
+    } else if tests.isEmpty() {
+      words.add("run")
+      if !args.isEmpty() { words.add("--") }
+      words.addAll(args)
+    } else {
+      words.add("test")
+      foreach name in tests {
+        if name.startsWith("-") { throw new IllegalArgumentException("Not a test name: " + name) }
+        if !name.isEmpty() { words.add(name) }
+      }
+    }
+    val answer = run.start(words)
+    return new McpAnswer(report(answer.text()), answer.isError())
+  }
+
+  /** The report of `onion debug` without the frame of the command around it. */
+  static def report(text: String): String {
+    val head = "exit code: 0\n--- stdout ---\n"
+    return if text.startsWith(head) { text.substring(head.length()) } else { text }
+  }
+
   synchronized def members(arguments: Map[String, Object?]): McpAnswer {
     val written = (string(arguments, "type") ?: "").strip()
     if !written.matches("[\\p{L}\\p{N}_.\\[\\], ?]+") { throw new IllegalArgumentException("`type` must be a type, such as List[Int]") }
@@ -240,7 +306,8 @@ public:
   static val INSTRUCTIONS: String =
     "Onion is a statically typed JVM language for scripts and programs (.on files). It is not Java, Scala or Kotlin. " +
     "Read the docs page tools/ai-agents before writing much of it. After each edit, call `check`. " +
-    "Look a method up with `members` or `docs` instead of guessing.\n" +
+    "Look a method up with `members` or `docs` instead of guessing. " +
+    "When a program fails or its result is wrong, `debug` shows the variables.\n" +
     "Most often wrong:\n" +
     "- No parentheses around conditions: if x > 0 { }, while c { }, foreach x in xs { }, for var i: Int = 0; i < 3; i++ { }\n" +
     "- Types: Int, Long, Double, Boolean, String; generics in brackets: List[Int]; nullable: String?; cast: (x as Foo).bar()\n" +
@@ -268,6 +335,7 @@ public:
       if name == "check" { return check(arguments) }
       if name == "run" { return execute(arguments, running) }
       if name == "test" { return test(arguments, running) }
+      if name == "debug" { return debug(arguments, running) }
       if name == "members" { return members(arguments) }
       if name == "docs" { return docs(arguments) }
       return explain(arguments)

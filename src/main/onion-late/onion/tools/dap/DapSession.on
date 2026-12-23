@@ -116,38 +116,6 @@ final class DapSession(val connection: DapConnection) {
 
   // ---- starting ----
 
-  static def connector(kind: String): Connector {
-    foreach c in Bootstrap::virtualMachineManager().allConnectors() { if c.name() == kind { return c } }
-    throw new DapFailure("this Java has no debugger support; run onion-lsp with a full JDK")
-  }
-
-  /** `onion script.on`, `onion run` or `onion test`, as the launch configuration says. */
-  def commandLine(arguments: Map[String, Object], address: String): List[String] {
-    val out = new ArrayList[String]()
-    out.add(Path::of(System::getProperty("java.home"), "bin", "java").toString())
-    out.addAll(texts(arguments, "vmArgs"))
-    out.add("-agentlib:jdwp=transport=dt_socket,server=n,suspend=y,address=" + address)
-    out.add("-classpath")
-    out.add(System::getProperty("java.class.path"))
-    out.add("onion.tools.OnionCli")
-    val command = text(arguments, "command")
-    val program = text(arguments, "program")
-    if command != null {
-      out.add(command as String)
-      if command == "run" && !texts(arguments, "args").isEmpty() { out.add("--") }
-    } else {
-      if program == null { throw new DapFailure("the launch configuration needs `program`, or `command` with \"run\" or \"test\"") }
-      val classpath = texts(arguments, "classpath")
-      if !classpath.isEmpty() {
-        out.add("-classpath")
-        out.add(String::join(File::pathSeparator, classpath))
-      }
-      out.add(program as String)
-    }
-    out.addAll(texts(arguments, "args"))
-    return out
-  }
-
   static def directoryOf(arguments: Map[String, Object]): Path {
     val cwd = text(arguments, "cwd")
     if cwd != null { return Path::of(cwd as String) }
@@ -387,9 +355,6 @@ final class DapSession(val connection: DapConnection) {
     return null
   }
 
-  static def isLauncher(name: String): Boolean =
-    name.startsWith("onion.tools.") || name.startsWith("jdk.internal.reflect.") || name.startsWith("java.lang.reflect.") || name.startsWith("java.lang.invoke.")
-
   def decide(set: EventSet, e: LocatableEvent): void {
     var reason: String? = null
     try {
@@ -499,13 +464,6 @@ final class DapSession(val connection: DapConnection) {
     request.setSuspendPolicy(EventRequest::SUSPEND_ALL)
     request.enable()
     goOn()
-  }
-
-  static def frameName(at: Location): String {
-    val name = at.declaringType().name()
-    val host = if DapValues::isClosure(name) { name.substring(0, name.indexOf("$Closure")) } else { name }
-    if host != name { return "lambda in " + DapValues::simple(host) }
-    return DapValues::simple(name) + "." + (if at.method().isConstructor() { "new" } else { at.method().name() })
   }
 
   def threadIsLaunched(all: List[StackFrame]): Boolean {
@@ -810,6 +768,48 @@ final class DapSession(val connection: DapConnection) {
   }
 
 public:
+  static def connector(kind: String): Connector {
+    foreach c in Bootstrap::virtualMachineManager().allConnectors() { if c.name() == kind { return c } }
+    throw new DapFailure("this Java has no debugger support; use a full JDK")
+  }
+
+  /** `onion script.on`, `onion run` or `onion test`, as the launch configuration says. */
+  static def commandLine(arguments: Map[String, Object], address: String): List[String] {
+    val out = new ArrayList[String]()
+    out.add(Path::of(System::getProperty("java.home"), "bin", "java").toString())
+    out.addAll(texts(arguments, "vmArgs"))
+    out.add("-agentlib:jdwp=transport=dt_socket,server=n,suspend=y,address=" + address)
+    out.add("-classpath")
+    out.add(System::getProperty("java.class.path"))
+    out.add("onion.tools.OnionCli")
+    val command = text(arguments, "command")
+    val program = text(arguments, "program")
+    if command != null {
+      out.add(command as String)
+      if command == "run" && !texts(arguments, "args").isEmpty() { out.add("--") }
+    } else {
+      if program == null { throw new DapFailure("the launch configuration needs `program`, or `command` with \"run\" or \"test\"") }
+      val classpath = texts(arguments, "classpath")
+      if !classpath.isEmpty() {
+        out.add("-classpath")
+        out.add(String::join(File::pathSeparator, classpath))
+      }
+      out.add(program as String)
+    }
+    out.addAll(texts(arguments, "args"))
+    return out
+  }
+
+  static def isLauncher(name: String): Boolean =
+    name.startsWith("onion.tools.") || name.startsWith("jdk.internal.reflect.") || name.startsWith("java.lang.reflect.") || name.startsWith("java.lang.invoke.")
+
+  static def frameName(at: Location): String {
+    val name = at.declaringType().name()
+    val host = if DapValues::isClosure(name) { name.substring(0, name.indexOf("$Closure")) } else { name }
+    if host != name { return "lambda in " + DapValues::simple(host) }
+    return DapValues::simple(name) + "." + (if at.method().isConstructor() { "new" } else { at.method().name() })
+  }
+
   static def start(in: InputStream, out: OutputStream): void {
     new DapSession(new DapConnection(in, out)).serve()
   }

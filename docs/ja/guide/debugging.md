@@ -49,6 +49,57 @@ x.map { y -> y * 2.0 }: List[Double]
 
 [言語サーバー](../tools/language-server.md)につないだエディタなら、名前にカーソルを合わせると型が出ます。
 
+## ステップ実行せずに変数を見る
+
+`onion debug` は、プログラムを一度だけ実行して報告を書きます。デバッガの前に人が座る必要がないので、
+AI エージェントにも、ログに残すときにも、急ぐときにも向いています。例外には、すべての呼び出し元の変数が付きます。
+
+```console
+$ onion debug cart.on
+[1] exception java.lang.IllegalArgumentException: negative count: ink  (not caught)
+  at cart.on:6 in cartMain.total
+    6 | if i.count() < 0 { throw new IllegalArgumentException("negative count: " + i.name()) }
+    items: ArrayList = [Item(name=pen, price=120, count=2), Item(name=ink, price=80, count=-1)]
+    sum: Int = 240
+    i: Item = Item(name=ink, price=80, count=-1)
+  at cart.on:11 in cartMain.start
+    11 | println(total([new Item("pen", 120, 2), new Item("ink", 80, -1)]))
+    args: String[] = []
+exit code: 1
+```
+
+値がどうやってできたかを見るには、関数を追跡します。各行に、その行が変えたものが付きます。
+
+```console
+$ onion debug --trace total cart.on
+[1] trace of cartMain.total, called from cart.on:11
+    items: ArrayList = [Item(name=pen, price=120, count=2), Item(name=ink, price=80, count=-1)]
+    4 | var sum = 0    # sum = 0
+    5 | foreach i in items {    # i = Item(name=pen, price=120, count=2)
+    6 | if i.count() < 0 { throw new IllegalArgumentException("negative count: " + i.name()) }
+    7 | sum = sum + i.price() * i.count()    # sum: 0 -> 240
+    5 | foreach i in items {    # i = Item(name=ink, price=80, count=-1)
+```
+
+| 見たいもの | オプション |
+|---|---|
+| ある行や関数での変数 | `--at 7`、`--at cart.on:7`、`--at total`、`--at Cart.total` |
+| 気になる回だけ | `--at "7 if sum > 100"` |
+| すべての変数の代わりに、いくつかの式 | `--at 7 --show "i.name()" --show "sum / 2"` |
+| 関数のすべての行 | `--trace total` |
+| プログラムが捕まえた例外も | `--caught` |
+| 1 か所につき、最初の 5 回より多く | `--hits 50` |
+| 60 秒待たずに答えを | `--timeout 5` |
+
+- **使える対象**は、スクリプトとプロジェクトです。プロジェクトは `onion debug run -- <引数>`、テストは
+  `onion debug test <名前>` とします。オプションは、これらの語より前に書きます。
+- **終わらないプログラム**は、制限時間で止めます。そのとき各スレッドがどこにいるかを、変数と一緒に報告します。
+  デッドロックなら、だれがロックを持っているかも出ます。
+- **プログラムが表示したもの**は、`out|` か `err|` に続けて、停止と停止のあいだの実際の位置に出ます。長い出力は、
+  最初と最後の行だけを残します。
+- **値の表示**には、その値の `toString()` を実行します。`--show` や `if` も、プログラムのメソッドを呼べます。
+- **終了コード**は、プログラムを実行できれば `0` です。プログラム自身の終了コードは、最後の行に出ます。
+
 ## 行で止める
 
 VS Code に [Onion の拡張](../tools/language-server.md#vscode-連携)を入れているなら、行の左の余白をクリックして

@@ -71,6 +71,7 @@ onion build [--verbose]
 onion run [--verbose] [-- <arguments...>]
 onion test [--verbose] [--coverage] [--report-xml <path>] [<name>...]
 onion check [--format text|json|github] [--deny-warnings] [<path>...]
+onion debug [--at <place>] [--trace <function>] [...] <source.on> | run | test
 onion explain <code>
 onion mcp [--read-only]
 onion search [<word>...]
@@ -224,6 +225,12 @@ Checked 12 file(s): 1 error(s), 0 warning(s)
 | `text` | People. The default |
 | `json` | Programs: `diagnostics` holds the file, position, severity, code and message of each |
 | `github` | GitHub Actions, which shows each message on its line of the pull request |
+
+### `onion debug`
+
+Runs the project (`onion debug run`), its tests (`onion debug test <name>`) or a script, and reports
+the variables at exceptions, lines and functions.
+See [Debugging](../guide/debugging.md#see-the-variables-without-stepping).
 
 ### `onion explain`
 

@@ -133,14 +133,6 @@ final class DapEvaluator(val values: DapValues, val thread: ThreadReference, val
     throw new DapFailure(DapValues::simple(owner.name()) + " has no method " + name + " for these arguments")
   }
 
-  /** The class around the frame's code: the one a closure is written in, not the closure's own. */
-  internal def host(): ReferenceType {
-    val here = thread.frame(depth).location().declaringType()
-    if !DapValues::isClosure(here.name()) { return here }
-    val outer = machine.classesByName(here.name().substring(0, here.name().indexOf("$Closure")))
-    return if outer.isEmpty() { here } else { outer[0] }
-  }
-
   def local(name: String): DapVariable? {
     foreach v in values.locals(thread, depth) { if v.name() == name { return v } }
     return null
@@ -375,6 +367,14 @@ final class DapEvaluator(val values: DapValues, val thread: ThreadReference, val
   }
 
 public:
+  /** The class around the frame's code: the one a closure is written in, not the closure's own. */
+  def host(): ReferenceType {
+    val here = thread.frame(depth).location().declaringType()
+    if !DapValues::isClosure(here.name()) { return here }
+    val outer = machine.classesByName(here.name().substring(0, here.name().indexOf("$Closure")))
+    return if outer.isEmpty() { here } else { outer[0] }
+  }
+
   def evaluate(expression: String): Value? = mirrored(value(parsed(expression)))
 
   /** Whether a breakpoint's condition holds. */

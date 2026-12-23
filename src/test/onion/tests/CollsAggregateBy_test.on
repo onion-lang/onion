@@ -46,6 +46,26 @@ public:
 """ + "return ps.maxBy((p) -> p.age()).name() + \"|\" + ps.minBy((p) -> p.age()).name()", "Bob|Carol")
     }
 
+    test("maxBy and minBy take any ordered key: an amount, a date, a string") {
+      runStr("import { java.math.BigDecimal; java.time.LocalDate }\nrecord Bill(id: String, amount: BigDecimal, due: LocalDate)", """
+val bills = [new Bill("a", new BigDecimal("10.5"), LocalDate::of(2026, 1, 2)), new Bill("b", new BigDecimal("9.75"), LocalDate::of(2026, 1, 9))]
+return bills.maxBy { b -> b.amount() }.id() + bills.maxBy { b -> b.due() }.id() + bills.minBy { b -> b.id() }.id()""", "aba")
+    }
+
+    test("maxBy and minBy keep the first of equals, tell large Longs apart, and pass over NaN and null") {
+      runStr("", """
+val words: List[String] = ["bb", "aa", "c"]
+val big: List[Long] = [9007199254740992L, 9007199254740993L]
+val none: Object? = null
+return words.maxBy { w -> w.length() } + "|" + big.maxBy { n -> n } + "|" + [0.0 / 0.0, 1.5, 0.5].maxBy { d -> d } +
+  "|" + [0.0 / 0.0, 1.5, 0.5].minBy { d -> d } + "|" + words.minBy { w -> if w == "aa" { none } else { w } }""", "bb|9007199254740993|1.5|0.5|bb")
+    }
+
+    test("sortedDescending and associateWith") {
+      runStr("", """return "" + ["pear", "zoo", "fig"].sortedDescending() + ["pear", "fig"].associateWith { w -> w.length() }""",
+        "[zoo, pear, fig]{pear=4, fig=3}")
+    }
+
     test("sumBy chains after filter") {
       runInt(person, """val ps = [new Person("A", 30), new Person("B", 45), new Person("C", 15)]
 """ + "return ps.filter { p -> (p as Person).age() > 20 }.sumBy((p) -> p.age())", 75)

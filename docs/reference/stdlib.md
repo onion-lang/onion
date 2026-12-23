@@ -2246,6 +2246,7 @@ Each one chains into a pipeline:
 xs.concat(ys)                     // elements of xs followed by elements of ys
 xs + ys                           // same as concat (also xs.plus(ys), xs += ys); a new List
 xs.associateBy { x -> key(x) }    // Map key -> element; a later element wins a shared key
+xs.associateWith { x -> f(x) }    // Map element -> f(element), in order
 xs.indexOfFirst { x -> x > 6 }    // index of the first match, or -1
 xs.maxOrNull() / xs.minOrNull()   // like max()/min(), but null for an empty list
 foreach (i, x) in xs.withIndex() { ... }   // withIndex(): ordered Map index -> element
@@ -2261,6 +2262,7 @@ xs.toSet()                        // Set built from xs's elements
 xs.distinct()                     // duplicates removed, first-seen order preserved
 xs.slice(0, 2)                    // sublist [0, 2), clamped into range
 xs.sorted()                       // new List, ascending (elements must be Comparable)
+xs.sortedDescending()             // new List, descending
 xs.sortedByDescending { x -> x }  // like sortedBy, but descending
 xs.head()                         // first element, or null if empty (alias for first)
 xs.first() / xs.last()            // first / last element, or null if empty
@@ -2307,8 +2309,8 @@ xs.chunked(3)                     // [[1,2,3],[4,5,6],[7]] - batches of at most 
 xs.windowed(3)                    // [[1,2,3],[2,3,4],[3,4,5]] - sliding windows, one step at a time
 ps.sumBy((p) -> p.age())          // Int - sum of the selector, typed by it as sum is (Long, Double, ...)
 ps.averageBy((p) -> p.age())      // Double - average of the selector, 0.0 if empty
-ps.maxBy((p) -> p.age())          // the element with the greatest selector value, null if empty
-ps.minBy((p) -> p.age())          // the element with the smallest selector value, null if empty
+ps.maxBy((p) -> p.age())          // the element with the greatest key, null if empty
+ps.minBy((p) -> p.born())         // the element with the smallest key: a number, a date, an amount, a string
 
 xs.chunked(2).map { b -> (b as List).size() }   // chains like any other pipeline stage
 ```

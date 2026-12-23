@@ -74,7 +74,7 @@ val a = new Al""")
     test("shows a member's parameters and type") {
       val item = itemAt("val xs = [1, 2, 3]\nxs.map|", "map")
       assertEquals(item.getDetail(), "map((Int) -> U): List[U]")
-      assertEquals(itemAt("val xs = [1, 2, 3]\nxs.maxBy|", "maxBy").getDetail(), "maxBy((Int) -> R): Int")
+      assertEquals(itemAt("val xs = [1, 2, 3]\nxs.maxBy|", "maxBy").getDetail(), "maxBy((Int) -> ?): Int")
     }
 
     test("offers an overloaded method once") {

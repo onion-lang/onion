@@ -2332,6 +2332,7 @@ people.sortedBy { p -> p.age() }        // 年齢の昇順に並べた新しい 
 xs.concat(ys)                     // xs の要素に続けて ys の要素
 xs + ys                           // concat と同じ（xs.plus(ys)、xs += ys も可）。新しい List
 xs.associateBy { x -> key(x) }    // キー -> 要素 の Map。同じキーなら後の要素が残る
+xs.associateWith { x -> f(x) }    // 要素 -> f(要素) の Map。順序は保たれる
 xs.indexOfFirst { x -> x > 6 }    // 条件に合う最初の位置。無ければ -1
 xs.maxOrNull() / xs.minOrNull()   // max()/min() と同じだが、空の List では null
 foreach (i, x) in xs.withIndex() { ... }   // withIndex(): 添字 -> 要素 の順序付き Map
@@ -2347,6 +2348,7 @@ xs.toSet()                        // xs の要素から作った Set
 xs.distinct()                     // 重複を除去、最初に出現した順を保持
 xs.slice(0, 2)                    // [0, 2) の部分リスト、範囲内にクランプ
 xs.sorted()                       // 昇順の新しい List（要素は Comparable である必要がある）
+xs.sortedDescending()             // 降順の新しい List
 xs.sortedByDescending { x -> x }  // sortedBy と同様だが降順
 xs.head()                         // 先頭要素、空ならnull（first の別名）
 xs.first() / xs.last()            // 先頭 / 末尾の要素、空ならnull
@@ -2393,8 +2395,8 @@ xs.chunked(3)                     // [[1,2,3],[4,5,6],[7]] - 最大3件のバッ
 xs.windowed(3)                    // [[1,2,3],[2,3,4],[3,4,5]] - 1要素ずつスライドする窓
 ps.sumBy((p) -> p.age())          // Int - セレクタの合計。sum と同じく型はセレクタの型（Long, Double, ...）
 ps.averageBy((p) -> p.age())      // Double - セレクタの平均、空なら0.0
-ps.maxBy((p) -> p.age())          // セレクタの値が最大の要素、空ならnull
-ps.minBy((p) -> p.age())          // セレクタの値が最小の要素、空ならnull
+ps.maxBy((p) -> p.age())          // キーが最大の要素、空ならnull
+ps.minBy((p) -> p.born())         // キーが最小の要素。キーは数、日付、金額、文字列など
 
 xs.chunked(2).map { b -> (b as List).size() }   // 他のパイプライン段と同様に連結できる
 ```

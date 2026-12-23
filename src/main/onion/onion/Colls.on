@@ -180,6 +180,13 @@ public:
     return result
   }
 
+  /** A new list with the comparable elements in descending order. */
+  static def sortedDescending[T extends Comparable[T]](list: List[T]): List[T] {
+    val result: List[T] = new ArrayList[T](list)
+    Collections::sort(result, Collections::reverseOrder())
+    return result
+  }
+
   /** The distinct elements of a list, in first-seen order. */
   static def distinct[T](list: List[T]): List[T] {
     val result: List[T] = new ArrayList[T]()
@@ -271,6 +278,16 @@ public:
   static def associateBy[T, K](list: List[T], keySelector: T -> K): Map[K, T] {
     val result: Map[K, T] = new LinkedHashMap[K, T]()
     foreach element: T in list { result.put(keySelector.call(element), element) }
+    return result
+  }
+
+  /**
+   * The elements as keys, each with a value made from it: `["apple", "cat"].associateWith { w ->
+   * w.length() }` is `{apple=5, cat=3}`. Keys keep first-seen order.
+   */
+  static def associateWith[T, V](list: List[T], valueOf: T -> V): Map[T, V] {
+    val result: Map[T, V] = new LinkedHashMap[T, V]()
+    foreach element: T in list { result.put(element, valueOf.call(element)) }
     return result
   }
 
@@ -545,37 +562,14 @@ public:
     return total / list.size()
   }
 
-  /** The element with the greatest `selector` value, or null if empty. */
-  static def maxBy[T, R extends Number](list: List[T]?, selector: T -> R): T {
-    var best: T = null
-    var bestValue = JDouble::NEGATIVE_INFINITY
-    if list == null { return best }
-    foreach item: T in list {
-      val value: R? = selector.call(item)
-      val d = if value == null { JDouble::NEGATIVE_INFINITY } else { value.doubleValue() }
-      if best == null || d > bestValue {
-        best = item
-        bestValue = d
-      }
-    }
-    return best
-  }
+  /**
+   * The element with the greatest key, or null if empty; the first of equals. A key is any
+   * ordered value: a number, an amount, a date, a string.
+   */
+  static def maxBy[T](list: List[T]?, key: T -> ?): T = extreme(list, key, 1)
 
-  /** The element with the smallest `selector` value, or null if empty. */
-  static def minBy[T, R extends Number](list: List[T]?, selector: T -> R): T {
-    var best: T = null
-    var bestValue = JDouble::POSITIVE_INFINITY
-    if list == null { return best }
-    foreach item: T in list {
-      val value: R? = selector.call(item)
-      val d = if value == null { JDouble::POSITIVE_INFINITY } else { value.doubleValue() }
-      if best == null || d < bestValue {
-        best = item
-        bestValue = d
-      }
-    }
-    return best
-  }
+  /** The element with the smallest key, or null if empty; the first of equals. */
+  static def minBy[T](list: List[T]?, key: T -> ?): T = extreme(list, key, -1)
 
 private:
   def this { }
@@ -593,4 +587,33 @@ private:
   }
 
   static def compareKeys(a: Object?, b: Object?): Int = (a as Comparable[Object?]).compareTo(b)
+
+  // A null key and NaN lose to any other.
+  static def extreme[T](list: List[T]?, key: T -> ?, sign: Int): T {
+    var best: T = null
+    var bestKey: Object? = null
+    if list == null { return best }
+    var first = true
+    foreach item: T in list {
+      val found: Object? = key.call(item)
+      val k: Object? = if isNaN(found) { null } else { found }
+      if first || (k != null && (bestKey == null || compareMixed(k, bestKey) * sign > 0)) {
+        best = item
+        bestKey = k
+        first = false
+      }
+    }
+    return best
+  }
+
+  static def isNaN(key: Object?): Boolean =
+    (key is JDouble && (key as JDouble).isNaN()) || (key is JFloat && (key as JFloat).isNaN())
+
+  // Numbers of different types, or of a type with no order of its own, compare as doubles.
+  static def compareMixed(a: Object, b: Object): Int {
+    if a is Number && b is Number && (a.getClass() != b.getClass() || !(a is Comparable)) {
+      return JDouble::compare((a as Number).doubleValue(), (b as Number).doubleValue())
+    }
+    return Integer::signum(compareKeys(a, b))
+  }
 }

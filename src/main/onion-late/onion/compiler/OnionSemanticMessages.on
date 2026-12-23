@@ -327,8 +327,8 @@ final class OnionSemanticMessages conforms SemanticMessageText {
   static def isListOnlyName(name: String): Boolean {
     name match {
       case "size" | "first" | "last" | "join" | "get" | "isEmpty" | "contains" | "indexOf" | "sortedBy" |
-           "sortedByDescending" | "groupBy" | "partition" | "sumBy" | "maxBy" | "minBy" | "take" | "drop" |
-           "chunked" | "windowed" | "reversed" | "withIndex" | "mapIndexed" | "associateBy" | "fold" =>
+           "sortedByDescending" | "sortedDescending" | "groupBy" | "partition" | "sumBy" | "maxBy" | "minBy" | "take" | "drop" |
+           "chunked" | "windowed" | "reversed" | "withIndex" | "mapIndexed" | "associateBy" | "associateWith" | "fold" =>
         return true
       case _ =>
         return false

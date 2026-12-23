@@ -84,7 +84,7 @@ final class OnionConstructorBodies {
     val resolved: Object[]? = host.resolveWithNamedArgs(node, targetClass, context, positional as TypedAST.Term[])
     if resolved == null { return }
     val r = resolved as Object[]
-    val ctor = r[0] as TypedAST.ConstructorDefinition
+    val ctor = r[0] as TypedAST.ConstructorRef
     if !superConstructorAccessible(node, ctor) {
       reportInaccessibleSuperConstructor(node, ctor)
       return
@@ -98,7 +98,7 @@ final class OnionConstructorBodies {
 
   /** W0012 for `null` into a non-null parameter of an Onion parent constructor (#2477). */
   def warnNullSuperArguments(targetClass: TypedAST.ClassType, ctor: TypedAST.ConstructorRef, args: AST.Expression[], params: TypedAST.Term[]): void {
-    if !host.isConstructorDefinition(ctor) { return }
+    if !host.isOnionConstructor(ctor) { return }
     val formals = host.substitutedFormals(targetClass, ctor)
     for var i: Int = 0; i < args.length && i < params.length && i < formals.length; i++ {
       val p: TypedAST.Term? = params[i]

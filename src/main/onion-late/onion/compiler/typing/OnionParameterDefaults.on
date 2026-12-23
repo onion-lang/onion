@@ -22,6 +22,15 @@ public:
   }
 }
 
+/** The parts of a default method's name that a later compilation looks for in the class file. */
+final class DefaultNames {
+public:
+  /** Stands for a constructor: no method can be called `new`. */
+  static val CONSTRUCTOR: String = "new"
+  /** Tells two overloads apart whose parameters before the default are the same. */
+  static def tag(descriptors: String): String = Integer::toHexString(descriptors.hashCode())
+}
+
 /**
  * Default arguments, typed in Onion.
  *
@@ -31,7 +40,7 @@ public:
  *
  * A default is checked like `val b: Int = e` (#2541); a later parameter is not in scope. The
  * class's name is part of the method's name, so no subclass overrides a default (#2548), and
- * an overload over the same erased types gets `$2`, `$3`, ... (#3168). Defaults are typed
+ * an overload over the same erased types gets a tag of its own (#3168). Defaults are typed
  * ahead of every body, so a call written above the method sees them (#2637, #2653); a method
  * with none still names its parameters for a named call (#3105, #3248).
  */
@@ -63,13 +72,15 @@ final class OnionParameterDefaults {
     return all
   }
 
-  /** `base`, or `base$2`, `base$3`, ... when an overload already took `base` for the same erased parameter types. */
-  def defaultMethodName(definition: TypedAST.ClassDefinition, base: String, params: TypedAST.Type[]): String {
+  /** `base`, or `base` and a tag of all the parameter types when an overload already took `base` for the same leading ones. */
+  def defaultMethodName(definition: TypedAST.ClassDefinition, base: String, params: TypedAST.Type[], all: TypedAST.Type[]): String {
     val wanted = host.erasedDescriptors(params)
-    var name = base
+    if !taken(definition, base, wanted) { return base }
+    val tagged = base + dollar() + DefaultNames::tag(host.erasedDescriptors(all))
+    var name = tagged
     var k = 2
     while taken(definition, name, wanted) {
-      name = base + dollar() + k
+      name = tagged + dollar() + k
       k = k + 1
     }
     return name
@@ -93,7 +104,7 @@ final class OnionParameterDefaults {
     for var k: Int = 0; k < i; k++ { prefixTypes[k] = argTypes[k] }
     // The declaring class is part of the name, so no subclass method overrides a default (#2548).
     val classTag = definition.name().replace('.', '$')
-    val name = defaultMethodName(definition, ownerName + dollar() + "default" + dollar() + (i + 1) + dollar() + classTag, prefixTypes)
+    val name = defaultMethodName(definition, ownerName + dollar() + "default" + dollar() + (i + 1) + dollar() + classTag, prefixTypes, argTypes)
     val modifier = access | (if isStatic { host.staticModifier() } else { 0 }) | Modifier::SYNTHETIC
     val method = host.newMethod(expr.location(), modifier, definition, name, prefixTypes, argTypes[i], ownerTypeParameters)
     val context = host.defaultContext(method, isStatic, expr, args, i, prefixTypes)
@@ -147,7 +158,7 @@ public:
   def predefineConstructorDefaults(constructor: TypedAST.ConstructorDefinition, args: AST.Argument[]): void {
     if anyDefault(args) && !host.hasPredefinedConstructor(constructor) {
       val used = new UsedNameSet()
-      val withDefaults = buildArgumentsWithDefaults(args, constructor.getArgs(), used, "init",
+      val withDefaults = buildArgumentsWithDefaults(args, constructor.getArgs(), used, DefaultNames::CONSTRUCTOR,
         constructor.modifier() | host.staticModifier(), new TypedAST.TypeParameter[0], null)
       constructor.setArgumentsWithDefaults(withDefaults)
       host.rememberPredefinedConstructor(constructor, withDefaults, used.names)

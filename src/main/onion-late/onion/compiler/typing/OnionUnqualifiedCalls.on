@@ -413,7 +413,7 @@ final class OnionUnqualifiedCalls {
     }
     val local: Object[]? = localCallableWithClosures(node, context, expected, indices)
     if local != null { return lookupResult(local as Object[]) }
-    val sole: Object[]? = host.soleImportedTypeFor(node, context, expected, indices)
+    val sole: Object[]? = host.soleFunctionOwnerFor(node, context, expected, indices)
     if sole != null {
       val found = sole as Object[]
       if found.length == 1 { return Absent::noTerm() }
@@ -478,6 +478,8 @@ final class OnionUnqualifiedCalls {
     }
     val allCandidates = host.methodsNamed(target, name)
     if allCandidates.isEmpty() {
+      val function: Object[]? = host.resolveNamedFunction(node, expected, context)
+      if function != null { return lookupResult(function as Object[]) }
       host.reportNoMethod(node, target, name)
       return Absent::noTerm()
     }

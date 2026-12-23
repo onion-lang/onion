@@ -126,8 +126,7 @@ Found by a second set of programs: an inventory, an expression parser, a game of
 - [ ] A standard library call that can return null says so in its type. `req.header("X")` on the
       server, a response's `header`, `db.queryOne` and `socket.readLine` are declared non-null, so
       `req.header("X").trim()` throws when the header is absent. Fixing it is a breaking change.
-- [ ] A record from a compiled library keeps its default values and `copy(name = ...)`. Today both
-      work only when the record's source is compiled with the program.
+- [x] A record from a compiled library keeps its default values and `copy(name = ...)`.
 
 ### 12. An app that many people use at once
 
@@ -181,6 +180,18 @@ work. The question for each item was "what would a team ask for in its first wee
 
 - [x] Guides for Java, Kotlin and Python programmers; testing, databases, debugging, operation.
 - [x] A GitHub Action that installs Onion.
+
+## Fourth round
+
+Started 2026-12-23: a program split into a library and an application, or tested from `tests/`,
+keeps what the language offers in one file.
+
+### 17. Compiled code keeps Onion's features
+
+- [x] Defaults, named arguments, `copy` and inferred type arguments of compiled classes, records and functions.
+- [ ] Extension methods of a library, and of `src/` in a project's tests.
+- [ ] Type aliases, and bare enum constants in `match`.
+- [ ] A class of one's own module or library comes before `onion.*`'s class of the same name.
 
 ## Not planned
 

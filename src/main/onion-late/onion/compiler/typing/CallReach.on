@@ -60,28 +60,34 @@ public:
     MemberAccess::isMemberAccessible(member, typing.currentDefinition(), receiver)
 
   // ---- record copy ----
-  def recordDefinition(targetType: TypedAST.ObjectType): TypedAST.ClassDefinition {
-    val absent: TypedAST.ClassDefinition? = null
-    if targetType is TypedAST.ClassDefinition { return targetType as TypedAST.ClassDefinition }
-    if targetType is TypedAST.AppliedClassType {
-      val raw: Object = (targetType as TypedAST.AppliedClassType).raw()
-      if raw is TypedAST.ClassDefinition { return raw as TypedAST.ClassDefinition }
-    }
-    return absent as TypedAST.ClassDefinition
+  /** The class of a record's type, whether its source or its class file is read; null for any other type. */
+  def recordClass(targetType: TypedAST.ObjectType): TypedAST.ClassType? {
+    if targetType is TypedAST.AppliedClassType { return (targetType as TypedAST.AppliedClassType).raw() }
+    if targetType is TypedAST.ClassType { return targetType as TypedAST.ClassType }
+    return null
   }
-  def componentTypes(d: TypedAST.ClassDefinition): TypedAST.Type[] {
-    val components = d.recordComponents()
-    if !components.isPresent() {
-      val absent: TypedAST.Type[]? = null
-      return absent as TypedAST.Type[]
+  def componentTypes(record_: TypedAST.ClassType, names: String[]): TypedAST.Type[] {
+    val types = new TypedAST.Type[names.length]
+    if record_ is TypedAST.ClassDefinition {
+      val pairs = (record_ as TypedAST.ClassDefinition).recordComponents().get()
+      for var i: Int = 0; i < pairs.length; i++ { types[i] = pairs[i].valueType() }
+      return types
     }
-    val pairs = components.get()
-    val types = new TypedAST.Type[pairs.length]
-    for var i: Int = 0; i < pairs.length; i++ { types[i] = pairs[i].valueType() }
+    for var i: Int = 0; i < names.length; i++ {
+      foreach m in record_.methods(names[i]) {
+        if m.argumentCount() == 0 && !Modifier::isStatic(m.modifier()) { types[i] = m.returnType() }
+      }
+    }
     return types
   }
-  def methodsNamed(d: TypedAST.ClassDefinition, name: String): TypedAST.Method[] = d.methods(name)
-  def isSyntheticRecordMethod(m: TypedAST.Method): Boolean = (m.modifier() & Modifier::SYNTHETIC_RECORD) != 0
+  /**
+   * The `copy` the compiler generated. A class file does not mark it; there it is the one that
+   * takes exactly the components, which behaves the same when the record wrote it itself.
+   */
+  def isGeneratedCopy(record_: TypedAST.ClassType, m: TypedAST.Method, componentNames: String[]): Boolean {
+    if record_ is TypedAST.ClassDefinition { return (m.modifier() & Modifier::SYNTHETIC_RECORD) != 0 }
+    return Arrays::equals(CallParts::parameterNames(m) as Object[], componentNames as Object[])
+  }
   def substituteWithBound(t: TypedAST.Type, classSubst: Object): TypedAST.Type =
     TypeSubstitution::substituteType(t, CallReachParts::subst(classSubst), TypeSubstitution::noSubst(), true)
   def boxForSlot(term: TypedAST.Term, slot: TypedAST.Type): TypedAST.Term = OnionBoxingRules::boxForSlot(typing.table_(), term, slot)

@@ -222,12 +222,14 @@ public:
     field.setReadOnly(true)
   def setVararg(ctor: TypedAST.ConstructorDefinition): void =
     ctor.setVararg(true)
-  def nameArguments(ctor: TypedAST.ConstructorDefinition, args: List[AST.Argument], types: TypedAST.Type[]): void {
+  def nameArguments(ctor: TypedAST.ConstructorDefinition, args: List[AST.Argument], types: TypedAST.Type[]): void =
+    ctor.setArgumentsWithDefaults(named(args, types))
+  def named(args: List[AST.Argument], types: TypedAST.Type[]): TypedAST.MethodArgument[] {
     val params = new TypedAST.MethodArgument[Math::min(args.size(), types.length)]
     for var i: Int = 0; i < params.length; i++ {
       params[i] = new TypedAST.MethodArgument(args.get(i).name(), types[i], java.util.Optional::empty())
     }
-    ctor.setArgumentsWithDefaults(params)
+    return params
   }
   def binding(index: Int, tp: TypedAST.Type): ClosureLocalBinding =
     new ClosureLocalBinding(0, index, tp, false, false)

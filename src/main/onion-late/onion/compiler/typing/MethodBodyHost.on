@@ -130,7 +130,7 @@ public:
   def resolveWithNamedArgs(node: AST.ConstructorDeclaration, targetClass: TypedAST.ClassType, context: LocalContext, positional: TypedAST.Term[]): Object[] =
     context.withArgumentSlots(() ->
       construction.resolveConstructorWithNamedArgs(node, superInitsOf(node), targetClass, context, positional, null))
-  def evaluateInWrittenOrder(node: AST.ConstructorDeclaration, ctor: TypedAST.ConstructorDefinition, params: TypedAST.Term[], context: LocalContext): TypedAST.Term[] {
+  def evaluateInWrittenOrder(node: AST.ConstructorDeclaration, ctor: TypedAST.ConstructorRef, params: TypedAST.Term[], context: LocalContext): TypedAST.Term[] {
     val names = new ArrayList[String]()
     foreach arg in ctor.argumentsWithDefaults() { names.add(arg.name()) }
     return ArgumentHelpers::evaluateInWrittenOrder(node.superInitsList(), names, params, context)

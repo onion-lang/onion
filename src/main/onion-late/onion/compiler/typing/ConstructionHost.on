@@ -80,17 +80,16 @@ public:
     typing.loadArray(base, dimension)
   def lambdaSlotFits(slot: TypedAST.Type, term: TypedAST.Term): Boolean =
     AssignabilitySupport::lambdaSlotFits(slot, term, bodyContext.table())
-  def evaluateInWrittenOrder(node: AST.NewObject, ctor: TypedAST.ConstructorDefinition, resolved: TypedAST.Term[], context: LocalContext): TypedAST.Term[] {
+  def evaluateInWrittenOrder(node: AST.NewObject, ctor: TypedAST.ConstructorRef, resolved: TypedAST.Term[], context: LocalContext): TypedAST.Term[] {
     val names = new ArrayList[String]()
     foreach arg in ctor.argumentsWithDefaults() { names.add(arg.name()) }
     return ArgumentHelpers::evaluateInWrittenOrder(node.argsList(), names, resolved, context)
   }
   def argumentsWithDefaults(c: TypedAST.ConstructorRef): TypedAST.MethodArgument[] {
-    if !(c is TypedAST.ConstructorDefinition) { return null }
-    return (c as TypedAST.ConstructorDefinition).argumentsWithDefaults()
+    if !c.isOnionOrigin() { return null }
+    return c.argumentsWithDefaults()
   }
-  def minArguments(c: TypedAST.ConstructorRef): Int =
-    (c as TypedAST.ConstructorDefinition).minArguments()
+  def minArguments(c: TypedAST.ConstructorRef): Int = c.minArguments()
   def defaultOf(arg: TypedAST.MethodArgument): TypedAST.Term =
     arg.defaultValue().orElse(null as TypedAST.Term)
   def substitutedType(typeRef: TypedAST.ClassType, t: TypedAST.Type): TypedAST.Type =
@@ -107,8 +106,7 @@ public:
     tp.upperBound().isPresent()
   def hasNamedArguments(node: AST.NewObject): Boolean =
     ArgumentHelpers::hasNamedArguments(node.argsList())
-  def defaultsOmittableFrom(c: TypedAST.ConstructorRef): Int =
-    (c as TypedAST.ConstructorDefinition).defaultsOmittableFrom()
+  def defaultsOmittableFrom(c: TypedAST.ConstructorRef): Int = c.defaultsOmittableFrom()
   def typedTermsQuietly(nodes: AST.Expression[], context: LocalContext): TypedAST.Term[] =
     typing.withSuppressedReporting(() -> body.typedTerms(nodes, context))
   def inferClassTypeArguments(node: AST.NewObject, raw: TypedAST.ClassType, candidate: TypedAST.ConstructorRef, formals: TypedAST.Type[], args: TypedAST.Term[]): TypedAST.Type[] {

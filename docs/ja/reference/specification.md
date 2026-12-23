@@ -847,6 +847,25 @@ rest コレクタは `List[String]` とも書けます
 
 ## クラスファイル
 
+### パラメータ名とデフォルト値
+
+コンパイル済みのクラスは、パラメータの名前とデフォルト値を保ちます。呼び出し側は、引数を
+名前で渡すことも、デフォルト値のある引数を省くこともできます。
+
+```onion
+// geo.on。先にコンパイルします
+record Endpoint(host: String, port: Int = 8080)
+```
+
+```onion
+// use.on。geo.on のクラスファイルを使って実行します
+println(new Endpoint("a"))                  // Endpoint(host=a, port=8080)
+println(new Endpoint("a").copy(port = 9))   // Endpoint(host=a, port=9)
+```
+
+デフォルト値はライブラリ側が計算します。ライブラリがデフォルト値を変えると、使う側を
+再コンパイルしなくても新しい値になります。
+
 ### OnionSignature 属性
 
 コンパイル済みのクラスは nullable 型を保ちます。戻り値型・パラメータ・フィールド・

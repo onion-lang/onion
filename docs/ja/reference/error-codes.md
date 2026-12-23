@@ -1743,6 +1743,24 @@ within!(3) { poll() }    // E0127: 3s や 500ms のように書きます (from s
 
 対処: メッセージのとおりに直してください。
 
+### `E0128` — インターフェースのメソッドの実装が public でない
+
+インターフェースのメソッドを実装するメソッドが、`protected` か `internal` です。
+インターフェースを通した呼び出しは、このメソッドに届きません。
+
+```onion
+interface Greeter { def greet(): String }
+class Impl conforms Greeter {
+public:
+  def this {}
+protected:
+  def greet(): String = "hi"   // E0128: greet() は Greeter のメソッドを実装するため、public でなければならない
+}
+```
+
+対処: メソッドを `public:` セクションに移すか、`internal` を外してください。
+抽象クラスでは、すべての具象サブクラスが public なメソッドでオーバーライドするなら、そのままで構いません。
+
 ### `E0099` — 型パラメータを持つ通常の enum
 
 `case` ケースを持たない通常の enum が型パラメータを宣言しています。通常の
@@ -2324,6 +2342,7 @@ Test.on:2:10: Syntax error. Encountered "{", but expecting ";"
 | `E0125` | no such syntax to import, or … could be … or … |
 | `E0126` | syntax definition: the pattern or the template cannot work |
 | `E0127` | the message a syntax definition gives with `error("...")` |
+| `E0128` | method …(…) in … implements a method of interface …, so it must be public |
 
 ## 関連項目
 

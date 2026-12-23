@@ -1,0 +1,45 @@
+import { regression.CompilerSuite }
+
+/** A method that implements an interface's method is public (E0128): the JVM refuses a call through the interface to any other. */
+class InterfaceImplementationAccessSpec extends CompilerSuite {
+  static val GREETER: String = "interface Greeter { def greet(): String }\n"
+
+  def codes(source: String): List[String] = errorCodes(source, "Test.on", 10)
+
+public:
+  def this {
+    test("a protected implementation is E0128") {
+      assertEquals(codes(GREETER + "class A conforms Greeter {\npublic:\n  def this {}\nprotected:\n  def greet(): String = \"a\"\n}\n"), ["E0128"])
+    }
+    test("an internal implementation is E0128") {
+      assertEquals(codes(GREETER + "class A conforms Greeter {\npublic:\n  def this {}\n  internal def greet(): String = \"a\"\n}\n"), ["E0128"])
+    }
+    test("so is one that replaces a default method") {
+      assertEquals(codes("interface G { def greet(): String { return \"d\" } }\nclass A conforms G {\npublic:\n  def this {}\nprotected:\n  def greet(): String = \"a\"\n}\n"), ["E0128"])
+    }
+    test("so is one for a generic interface or a Java interface") {
+      assertEquals(codes("interface G[T] { def f(x: T): T }\nclass A conforms G[String] {\npublic:\n  def this {}\nprotected:\n  def f(x: String): String = x\n}\n"), ["E0128"])
+      assertEquals(codes("class A conforms Runnable {\npublic:\n  def this {}\nprotected:\n  def run(): void { }\n}\n"), ["E0128"])
+    }
+    test("a record and an enum are checked too") {
+      assertEquals(codes(GREETER + "record R(n: Int) conforms Greeter {\nprotected:\n  def greet(): String = \"a\"\n}\n"), ["E0128"])
+    }
+    test("an inherited protected method is reported once, at the class that conforms") {
+      val base = "class Base {\npublic:\n  def this {}\nprotected:\n  def greet(): String = \"a\"\n}\n"
+      assertEquals(codes(GREETER + base + "class A extends Base conforms Greeter { public: def this {} }\nclass B extends A { public: def this {} }\n"), ["E0128"])
+    }
+    test("so is one inherited from a Java class") {
+      assertEquals(codes("interface G { def finalize(): void }\nclass A conforms G { public: def this {} }\n"), ["E0128"])
+    }
+    test("an abstract class may leave the public one to its subclasses") {
+      val base = GREETER + "abstract class Base conforms Greeter {\nprotected:\n  def greet(): String = \"a\"\n}\n"
+      assertEquals(codes(base + "class A extends Base {\npublic:\n  def this {}\n  override def greet(): String = \"b\"\n}\n"), [])
+      assertEquals(codes(base + "class A extends Base { public: def this {} }\n"), ["E0128"])
+    }
+    test("a protected overload beside the public implementation is no error") {
+      assertEquals(codes("interface G { def f(x: Int): Int }\nclass A conforms G {\npublic:\n  def this {}\n  def f(x: Int): Int = x\nprotected:\n  def f(x: String): Int = 0\n  def f(x: Int, y: Int): Int = y\n}\n"), [])
+    }
+  }
+}
+
+new InterfaceImplementationAccessSpec().run()

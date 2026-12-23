@@ -164,6 +164,7 @@ final class OnionSemanticMessages conforms SemanticMessageText {
       case "ILLEGAL_INHERITANCE" => return "error.semantic.illegalInheritance|s0|r1"
       case "INTERFACE_REQUIRED" => return "error.semantic.interfaceRequired|t0"
       case "UNIMPLEMENTED_ABSTRACT_METHOD" => return "error.semantic.unimplementedAbstractMethod|s0|s1|s2"
+      case "IMPLEMENTATION_NOT_PUBLIC" => return "error.semantic.implementationNotPublic|s0|s1|s2|s3|s4"
       case "CONFLICTING_INTERFACE_DEFAULTS" => return "error.semantic.conflictingInterfaceDefaults|s0|s1|s2|s3"
       case "ABSTRACT_CLASS_INSTANTIATION" => return "error.semantic.abstractClassInstantiation|t0"
       case "OVERRIDE_RETURN_TYPE_MISMATCH" => return "error.semantic.overrideReturnTypeMismatch|s0|w1|t2|w3"

@@ -171,7 +171,7 @@ work. The question for each item was "what would a team ask for in its first wee
 
 ### 15. Tests and the editor
 
-- [ ] Line coverage, as a page for people and a file for CI.
+- [x] `onion test --coverage`: line coverage, as a page for people and a file for CI.
 - [ ] Quick fixes and inlay hints in the editor, a debugger configuration for VS Code.
 
 ### 16. Pages and automation for teams

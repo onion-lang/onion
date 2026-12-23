@@ -10,8 +10,8 @@ import {
 /** `onion run`'s arguments: `--verbose`, and what follows `--` for the program. */
 record RunArguments(verbose: Boolean, programArgs: String[])
 
-/** `onion test`'s arguments: `--verbose`, `--report-xml <path>` (null when absent), and names of tests. */
-record TestArguments(verbose: Boolean, report: Path?, names: List[String])
+/** `onion test`'s arguments: `--verbose`, `--report-xml <path>` (null when absent), names of tests, and `--coverage`. */
+record TestArguments(verbose: Boolean, report: Path?, names: List[String], coverage: Boolean)
 
 /** `onion package`'s arguments: `-o <file.jar>` (null when absent). */
 record PackageArguments(output: Path?)
@@ -31,7 +31,7 @@ public:
     "  onion init [--web] [<name>]\n" +
     "  onion build [--verbose]\n" +
     "  onion run [--verbose] [-- <arguments...>]\n" +
-    "  onion test [--verbose] [--report-xml <path>] [<name>...]\n" +
+    "  onion test [--verbose] [--coverage] [--report-xml <path>] [<name>...]\n" +
     "  onion check [--format text|json|github] [--deny-warnings] [<path>...]\n" +
     "  onion explain <code>\n" +
     "  onion search [<word>...]\n" +
@@ -86,12 +86,16 @@ public:
 
   static def test(args: String[]): TestArguments? {
     var verbose = false
+    var coverage = false
     var report: Path? = null
     val names = new java.util.ArrayList[String]()
     var i = 0
     while i < args.length {
       if args[i] == "--verbose" {
         verbose = true
+        i = i + 1
+      } else if args[i] == "--coverage" {
+        coverage = true
         i = i + 1
       } else if args[i] == "--report-xml" {
         if i + 1 >= args.length { return null }
@@ -104,7 +108,7 @@ public:
         i = i + 1
       }
     }
-    return new TestArguments(verbose, report, names)
+    return new TestArguments(verbose, report, names, coverage)
   }
 
   static def packaging(args: String[]): PackageArguments? {

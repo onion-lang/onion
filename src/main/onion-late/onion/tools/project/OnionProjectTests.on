@@ -401,11 +401,16 @@ final class CapturedRun(val result: ProgramResult?, val thrown: Throwable?, val 
  * `target/.onion`, after checking that the output paths are the canonical project's.
  */
 final class OnionTestBackend conforms ProjectTestBackend {
+  val coverage: OnionCoverage?
+
   static def testFailure(message: String, stderr: String): Result[PreparedProjectTest, ProjectTestFailure] =
     Result::err(new ProjectTestFailure(message, stderr))
 
 public:
-  def this {}
+  def this { this.coverage = null }
+
+  /** Runs the tests against the classes `coverage` has prepared. */
+  def this(coverage: OnionCoverage?) { this.coverage = coverage }
 
   def createWorkspace(build: ProjectBuild, source: ProjectSource): ProjectTestWorkspace {
     val paths = build.paths()
@@ -480,11 +485,12 @@ public:
 
   def invoke(build: ProjectBuild, workspace: ProjectTestWorkspace, prepared: PreparedProjectTest): ProgramResult {
     val classPath = new ArrayList[Path]()
+    val measured = coverage
     classPath.add(workspace.classes())
-    classPath.add(build.paths().classes())
+    classPath.add(if measured == null { build.paths().classes() } else { measured.classes() })
     classPath.addAll(build.dependencies().classpath())
     return new OnionProjectRunning().runClass(classPath, prepared.className(), new String[0],
-      ProjectCommands::class.getClassLoader())
+      if measured == null { ProjectCommands::class.getClassLoader() } else { measured.parent() })
   }
 
   def cleanup(build: ProjectBuild, source: ProjectSource, workspace: ProjectTestWorkspace): void {

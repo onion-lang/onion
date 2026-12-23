@@ -69,7 +69,7 @@ onion new [--web] <name>
 onion init [--web] [<名前>]
 onion build [--verbose]
 onion run [--verbose] [-- <引数...>]
-onion test [--verbose] [--report-xml <パス>] [<名前>...]
+onion test [--verbose] [--coverage] [--report-xml <パス>] [<名前>...]
 onion check [--format text|json|github] [--deny-warnings] [<パス>...]
 onion explain <コード>
 onion mcp [--read-only]
@@ -163,6 +163,31 @@ onion test --report-xml target/test-reports/junit.xml
 
 サマリ行と終了コードは変わりません。レポートを書けなかった場合はそれ自体をエラーとして扱います。
 失敗した実行を黙って成功に変えることも、本物のテスト失敗を I/O エラーで覆い隠すこともありません。
+
+### `onion test --coverage`
+
+テストが `src/` のどの行を実行したかを示します。
+
+```text
+$ onion test --coverage
+test tests/math_test.on / MathSuite / adds two integers ... ok
+
+1 tests, 1 passed, 0 failed
+Line coverage: 83.3% (35 of 42 lines)
+Wrote /home/me/calc/target/coverage/index.html and /home/me/calc/target/coverage/cobertura.xml
+```
+
+| ファイル | 用途 |
+|---|---|
+| `target/coverage/index.html` | 人が読むもの。ファイルごとの割合と、実行された行・されなかった行に色を付けたソース |
+| `target/coverage/cobertura.xml` | CI が読むもの。GitLab、Jenkins、Azure DevOps、Codecov が対応する Cobertura 形式 |
+
+- **数えるのはコードのある行だけです。** 空行、コメント、閉じ括弧だけの行は数えません。
+- **行のコードが一部でも動けば、実行済みと数えます。** 1 行に書いた `if a { b() } else { c() }` では、
+  どちらの分岐が動いたかは分かりません。
+- **テストの名前を指定すると**、そのテストだけの結果になります。レポートは実行のたびに置き換わります。
+- **測定しないもの:** テスト自身、依存ライブラリ、フィールドの初期化式、テストが別プロセスとして起動したプログラム。
+- 終了コードが示すのは、これまでどおりテストの成否だけです。
 
 ### `onion check`
 

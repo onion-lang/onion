@@ -856,8 +856,18 @@ import {
 ```
 
 `onion.*`, `java.lang.*`, `java.io.*`, `java.util.*` are imported by
-default (with `onion.*` taking priority). Single-class imports of unknown
-classes are compile errors.
+default. Single-class imports of unknown classes are compile errors.
+
+When several imports offer one simple name, the first of these is meant:
+
+1. a class of a single-class import (`import { geo.Server }`)
+2. an Onion class of the file's own module, or of a module imported with a wildcard (`import { geo.* }`)
+3. a default import, `onion.*` first
+4. any other wildcard import
+
+So `Server` is `geo.Server` after `import { geo.* }`. A Java package does not hide a default import:
+after `import { java.nio.file.* }`, `Files` is still `onion.Files`. Import `java.nio.file.Files as JFiles`
+to use the other one.
 
 ## Entry Points
 

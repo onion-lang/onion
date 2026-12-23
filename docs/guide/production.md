@@ -56,20 +56,28 @@ The jar holds your classes, the libraries and Onion's runtime. Files outside `sr
 | A secret | An environment variable without a usable default. Never the source, a jar or a flag |
 | Many settings that belong together | A file, read into a record. See [Shapes](shapes.md) |
 
-Read them all at the start of `main`. A missing setting then stops the program at once, not at the first
+Read them all at the start of `main`, into a record. A missing setting then stops the program at once, not at the first
 request that needs it:
 
 <!-- onion-example: run -->
 ```onion
-def required(name: String): String =
-  System::getenv(name) ?: throw new IllegalStateException("set the environment variable " + name)
+record Settings(svcDbUrl: String, svcApiKey: String, svcWorkers: Int?) { shape doc = json }
 
-try { required("SVC_API_KEY") } catch e: IllegalStateException { println(e.getMessage()) }
+try {
+  val settings = Config::env(Settings::doc())     // SVC_DB_URL, SVC_API_KEY, SVC_WORKERS
+  println(settings.svcWorkers() ?: 4)
+} catch e: IllegalStateException { println(e.getMessage()) }
 ```
 <!-- onion-output: stdout -->
 ```text
-set the environment variable SVC_API_KEY
+the environment lacks settings, or has wrong ones:
+  SVC_DB_URL: not set (String)
+  SVC_API_KEY: not set (String)
 ```
+
+- `svcDbUrl` reads `SVC_DB_URL`. A `T?` may be left out, and `?:` gives its default.
+- An empty variable counts as not set.
+- In a test, pass a map: `Config::env(Settings::doc(), ["SVC_DB_URL": "jdbc:h2:mem:"])`.
 
 ## Docker
 

@@ -458,6 +458,58 @@ public:
       assertSuccess("8080,true,b,none,v,w,none", result)
     }
 
+    test("env reads variables into a record, and an absent or empty one is null in a T?") {
+      val result = runScript("""
+record Settings(databaseUrl: String, workers: Int?, apiURLBase: String, verbose: Boolean, note: String?) { shape doc = json }
+
+class Test {
+public:
+  static def main(args: String[]): String {
+    val s = Config::env(Settings::doc(),
+      ["DATABASE_URL": "jdbc:x", "WORKERS": "", "API_URL_BASE": "/v1", "VERBOSE": "true", "NOTE": "a b", "OTHER": "1"])
+    return s.databaseUrl() + "," + (s.workers() ?: 4) + "," + s.apiURLBase() + "," + s.verbose() + "," + s.note()
+  }
+}
+""", "ConfigEnv.on")
+      assertSuccess("jdbc:x,4,/v1,true,a b", result)
+    }
+
+    test("env names every variable that is missing or wrong") {
+      val result = runScript("""
+record Settings(databaseUrl: String, workers: Int, apiKey: String) { shape doc = json }
+
+class Test {
+public:
+  static def main(args: String[]): String {
+    try {
+      Config::env(Settings::doc(), ["WORKERS": "many", "API_KEY": ""])
+      return "read"
+    } catch e: IllegalStateException { return e.getMessage() }
+  }
+}
+""", "ConfigEnvMissing.on")
+      assertSuccess("the environment lacks settings, or has wrong ones:\n  DATABASE_URL: not set (String)\n  WORKERS: expected Int, found many\n  API_KEY: not set (String)", result)
+    }
+
+    test("env reads the real environment, and refuses a shape it cannot read") {
+      val result = runScript("""
+record Path(path: String) { shape doc = json }
+record Tags(tags: List[String]) { shape doc = json }
+
+class Test {
+public:
+  static def main(args: String[]): String {
+    val same = Config::env(Path::doc()).path() == System::getenv("PATH")
+    try {
+      Config::env(Tags::doc())
+      return "read"
+    } catch e: IllegalArgumentException { return "" + same }
+  }
+}
+""", "ConfigEnvReal.on")
+      assertSuccess("true", result)
+    }
+
     test("does not drop a trailing dot: \"database.\" names an empty key, not the parent (#3534)") {
       val result = runScript("""
 class Test {

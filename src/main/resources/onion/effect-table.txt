@@ -323,6 +323,7 @@ onion.HttpResource#request=pure
 
 onion.Config#loadJson=read
 onion.Config#getEnv=env
+onion.Config#env=env
 onion.Config#getWithEnvOverride=env
 onion.Config#parseJson=pure
 onion.Config#get=pure

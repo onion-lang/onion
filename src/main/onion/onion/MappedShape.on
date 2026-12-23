@@ -216,6 +216,15 @@ public:
     return codec.name() == "JSON"
   }
 
+  /** Whether it is a JSON shape whose components are all single scalars. */
+  internal def isScalar(): Boolean {
+    foreach kind in kinds { if kind.list { return false } }
+    return isFlat()
+  }
+
+  /** The names of the components, in the order they were declared. */
+  internal def componentNames(): List[String] = names
+
   /** Reads query parameters, each of which may stand several times. */
   internal def readQuery(values: Map[String, List[String]]): Outcome[T] {
     val doc: Map[String, Object] = new LinkedHashMap[String, Object]()

@@ -16,7 +16,7 @@ class ReferenceExamplesSpec extends ReferenceSuite {
     "LocalDate", "LocalDateTime", "Duration", "Instant", "BigInteger", "BigDecimal",
     // record types defined by the examples themselves; `derive!` synthesizes
     // `toJson`/`fromYaml`/… onto the USER's type, not onto an onion.* class
-    "Todo", "Draft", "ServerConfig", "User", "Point", "Person", "Pt"
+    "Todo", "Settings", "Draft", "ServerConfig", "User", "Point", "Person", "Pt"
   ]
 
   def members(name: String): HashSet[String]? {

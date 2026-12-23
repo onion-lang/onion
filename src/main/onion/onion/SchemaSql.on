@@ -32,6 +32,10 @@ public:
     }
   }
 
+  def connection(): Connection = connection
+  /** Whether a name without quotes means its upper-case form. */
+  def isUpper(): Boolean = upper
+  def isMariaDb(): Boolean = product.contains("mariadb")
   def isMySql(): Boolean = product.contains("mysql") || product.contains("mariadb")
   def isPostgres(): Boolean = product.contains("postgresql")
   def isSqlite(): Boolean = product.contains("sqlite")
@@ -40,11 +44,16 @@ public:
     val parts = new ArrayList[String]()
     if table.hasId() { parts.add(quoted("id") + " " + key()) }
     foreach each in table.allColumns() { parts.add(definition(each)) }
-    foreach each in table.allReferences() { parts.add(constraint(table.tableName(), each.column(), each.table(), null)) }
+    if !table.key().isEmpty() {
+      val columns = new ArrayList[String]()
+      foreach each in table.key() { columns.add(quoted(each)) }
+      parts.add("PRIMARY KEY (" + String::join(", ", columns) + ")")
+    }
+    foreach each in table.allReferences() { parts.add(constraint(table.tableName(), each.column(), each.table(), each.onDelete(), each.toColumn())) }
     if parts.isEmpty() { throw new IllegalArgumentException("Db: the table " + table.tableName() + " has no column") }
     val out = new ArrayList[String]()
     out.add("CREATE TABLE " + quoted(table.tableName()) + " (\n  " + String::join(",\n  ", parts) + "\n)")
-    foreach each in table.allIndexes() { out.addAll(addIndex(table.tableName(), each.columns(), each.unique(), null)) }
+    foreach each in table.allIndexes() { out.addAll(addIndex(table.tableName(), each.columns(), each.unique(), each.name())) }
     return out
   }
 
@@ -94,9 +103,9 @@ public:
   def removeIndex(table: String, columns: List[String], name: String?): List[String] =
     ["DROP INDEX " + inSchemaOf(table, name ?: existingIndex(table, columns) ?: indexName(table, columns, null)) + (if isMySql() || product.contains("microsoft") { " ON " + quoted(table) } else { "" })]
 
-  def addForeignKey(table: String, toTable: String, column: String, onDelete: String?): List[String] {
+  def addForeignKey(table: String, toTable: String, column: String, onDelete: String?, toColumn: String): List[String] {
     refuseOnSqlite("add a foreign key to a table that exists")
-    return [alter(table) + "ADD " + constraint(table, column, toTable, onDelete)]
+    return [alter(table) + "ADD " + constraint(table, column, toTable, onDelete, toColumn)]
   }
 
   def removeForeignKey(table: String, column: String): List[String] {
@@ -110,7 +119,7 @@ public:
       out.add(addColumn(table, column)[0] + " REFERENCES " + quoted(target!!) + " (" + quoted("id") + ")")
     } else {
       out.addAll(addColumn(table, column))
-      if target != null { out.addAll(addForeignKey(table, target!!, column.name(), null)) }
+      if target != null { out.addAll(addForeignKey(table, target!!, column.name(), null, "id")) }
     }
     if index { out.addAll(addIndex(table, [column.name()], false, null)) }
     return out
@@ -146,6 +155,7 @@ private:
 
   static def bare(table: String): String = table.substring(table.lastIndexOf(".") + 1)
 
+public:
   static def indexName(table: String, columns: List[String], name: String?): String =
     name ?: "index_" + bare(table) + "_on_" + String::join("_and_", columns)
 
@@ -210,7 +220,8 @@ private:
     }
   }
 
-  def constraint(table: String, column: String, toTable: String, onDelete: String?): String {
+private:
+  def constraint(table: String, column: String, toTable: String, onDelete: String?, toColumn: String): String {
     var action = ""
     if onDelete != null {
       val known: java.util.Map[String, String] = ["cascade": "CASCADE", "nullify": "SET NULL", "restrict": "RESTRICT"]
@@ -218,7 +229,7 @@ private:
       action = " ON DELETE " + known.get(onDelete)
     }
     return "CONSTRAINT " + quoted("fk_" + bare(table) + "_" + column) + " FOREIGN KEY (" + quoted(column) + ") REFERENCES " +
-      quoted(toTable) + " (" + quoted("id") + ")" + action
+      quoted(toTable) + " (" + quoted(toColumn) + ")" + action
   }
 
   def key(): String {

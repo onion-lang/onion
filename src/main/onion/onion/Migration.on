@@ -162,14 +162,14 @@ public:
   }
 
   /** `column` of `table`, by default `<singular of toTable>_id`, names a row of `toTable`. */
-  def addForeignKey(table: String, toTable: String, column: String? = null, onDelete: String? = null): void {
+  def addForeignKey(table: String, toTable: String, column: String? = null, onDelete: String? = null, toColumn: String = "id"): void {
     val from = column ?: SchemaNames::singular(toTable) + "_id"
-    run(keying(table, toTable, from, onDelete, unkeying(table, from, null)))
+    run(keying(table, toTable, from, onDelete, toColumn, unkeying(table, from, null)))
   }
 
-  def removeForeignKey(table: String, toTable: String, column: String? = null, onDelete: String? = null): void {
+  def removeForeignKey(table: String, toTable: String, column: String? = null, onDelete: String? = null, toColumn: String = "id"): void {
     val from = column ?: SchemaNames::singular(toTable) + "_id"
-    run(unkeying(table, from, keying(table, toTable, from, onDelete, null)))
+    run(unkeying(table, from, keying(table, toTable, from, onDelete, toColumn, null)))
   }
 
   // ========== Anything else ==========
@@ -282,8 +282,8 @@ private:
   def unindexing(table: String, columns: List[String], name: String?, undo: MigrationStep?): MigrationStep =
     MigrationStep::of("removeIndex(\"" + table + "\", " + columns + ")", () -> dialect().removeIndex(table, columns, name), undo)
 
-  def keying(table: String, toTable: String, column: String, onDelete: String?, undo: MigrationStep?): MigrationStep =
-    MigrationStep::of("addForeignKey(\"" + table + "\", \"" + toTable + "\")", () -> dialect().addForeignKey(table, toTable, column, onDelete), undo)
+  def keying(table: String, toTable: String, column: String, onDelete: String?, toColumn: String, undo: MigrationStep?): MigrationStep =
+    MigrationStep::of("addForeignKey(\"" + table + "\", \"" + toTable + "\")", () -> dialect().addForeignKey(table, toTable, column, onDelete, toColumn), undo)
 
   def unkeying(table: String, column: String, undo: MigrationStep?): MigrationStep =
     MigrationStep::of("removeForeignKey(\"" + table + "\", \"" + column + "\")", () -> dialect().removeForeignKey(table, column), undo)

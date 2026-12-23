@@ -3396,6 +3396,8 @@ public:
 | `references("user")` | `user_id` とそのインデックス。`foreignKey = true` は、そのユーザーがあることを確かめます |
 | `timestamps()` | `created_at` と `updated_at`。行を挿入したときに設定します |
 | `index(["a", "b"])` | 列ではなくインデックス |
+| `foreignKey("boss_id", "users")` | 上に書いた列の外部キー |
+| `primaryKey(["a", "b"])` | `createTableWithoutId` で作るテーブルの主キー |
 
 - どの列にも `nullable = false` を付けられます。ほとんどの列に `default = ...` を付けられます。既定値に
   `sql("...")` と書くと SQL になります。
@@ -3441,6 +3443,29 @@ migrations.redo()
 migrations.migrateTo("20261223093000")
 migrations.status()                                             // それぞれの up()、version()、name()
 ```
+
+### スキーマと初期データ
+
+`db/schema.on` には、`Schema` を継承する `DbSchema` クラスが入ります。`onion db:migrate`、`db:rollback`、
+`db:migrate:redo` が、データベースのテーブルから書き出します。`db/seeds.on` には、`Seeds` を継承する
+`DbSeeds` クラスを自分で書きます。
+
+```onion
+db.loadSchema()                            // db/schema.on のテーブル。Conn でも Pool でも
+db.migrate()                               // スキーマより新しいものだけ
+db.seed()                                  // db/seeds.on
+
+new Migrations(conn).schema()              // 今のテーブルから作った db/schema.on の内容
+```
+
+- **`loadSchema` は空のデータベースにだけ使えます。** テーブルを削除することはありません。
+- **初期データは1つのトランザクションです。** `run` の中では `db()` が接続です。
+  `insertOnce(table, key, others)` は、`key` の列の値を持つ行がないときだけ行を加えます。
+- **スキーマに入るもの**は、テーブル、列、主キー、外部キー、インデックスです。条件や式の付いたインデックスも
+  入ります。ビュー、トリガー、チェック制約、計算で決まる列、PostgreSQL の enum と拡張は入りません。
+  それらが必要なプロジェクトでは、代わりに `onion db:migrate --no-dump` でマイグレーションを実行します。
+- **書き出したときと同じ種類のデータベースに読み込んでください。** Onion に名前のない型は、その
+  データベースの書き方のまま書き出します。
 
 ### 両方に共通の型
 

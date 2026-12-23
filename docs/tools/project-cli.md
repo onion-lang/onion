@@ -81,10 +81,15 @@ onion remove <name>...
 onion outdated
 onion update [--major] [<name>...]
 onion generate migration <Name> [<column>:<type>...]
-onion db:migrate [--to <version>] [--database <url>]
-onion db:rollback [--steps <n>] [--database <url>]
-onion db:migrate:redo [--steps <n>] [--database <url>]
+onion generate seeds
+onion db:migrate [--to <version>] [--no-dump] [--database <url>]
+onion db:rollback [--steps <n>] [--no-dump] [--database <url>]
+onion db:migrate:redo [--steps <n>] [--no-dump] [--database <url>]
 onion db:migrate:status [--database <url>]
+onion db:schema:load [--database <url>]
+onion db:schema:dump [--database <url>]
+onion db:seed [--database <url>]
+onion db:setup [--database <url>]
 onion package [-o <file.jar>]
 onion publish [--dry-run | --release]
 onion clean
@@ -336,6 +341,10 @@ $ onion db:migrate --database jdbc:sqlite:app.db
   `[dependencies]`.
 - `db:migrate --to <version>` goes forward or back to a version. `--to 0` takes back everything.
 - `db:rollback` and `db:migrate:redo` take `--steps <n>`.
+- **`db/schema.on`** is written after each of these three when the tables changed. `--no-dump` leaves it alone, for
+  a server that has no source tree. `db:schema:dump` writes it at any time.
+- `db:schema:load` makes the tables of `db/schema.on` in an empty database. `db:seed` runs `db/seeds.on`, which
+  `onion generate seeds` creates. `db:setup` does both.
 - `--verbose` adds Java's stack trace to an error.
 
 ### `onion package`
@@ -771,8 +780,8 @@ network when the recorded classpath cannot be reused.
 
 ## Source Layout
 
-Production sources are every `.on` file under `src/`, and the migrations in
-`db/migrate/`; tests are every
+Production sources are every `.on` file under `src/`, and the database's:
+`db/migrate/`, `db/schema.on` and `db/seeds.on`; tests are every
 `_test.on` file under `tests/`. Both are discovered recursively, sorted by
 their project-relative path, and never follow symbolic links. An empty
 production source set is a build error; a missing or empty `tests/`

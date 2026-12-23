@@ -11,9 +11,9 @@ internal record SqlExpression(text: String)
 /** One column. `kind` is a name such as "string", or the database's own type; 0 is an option not given. */
 internal record ColumnDefinition(name: String, kind: String, nullable: Boolean, value: Object?, limit: Int, precision: Int, scale: Int)
 
-internal record ReferenceDefinition(column: String, table: String)
+internal record ReferenceDefinition(column: String, table: String, onDelete: String?, toColumn: String)
 
-internal record IndexDefinition(columns: List[String], unique: Boolean)
+internal record IndexDefinition(columns: List[String], unique: Boolean, name: String?)
 
 /** The columns of a new table: what `createTable` gives its block. */
 final class TableDefinition {
@@ -23,13 +23,15 @@ final class TableDefinition {
   val references: ArrayList[ReferenceDefinition] = new ArrayList[ReferenceDefinition]()
   val indexes: ArrayList[IndexDefinition] = new ArrayList[IndexDefinition]()
 
+  var primary: List[String] = new ArrayList[String]()
+
   def add(name: String, kind: String, nullable: Boolean, value: Object?, unique: Boolean, limit: Int = 0, precision: Int = 0, scale: Int = 0): void {
     foreach each in columns {
       if each.name() == name { throw new IllegalArgumentException("Db: createTable(\"" + this.name + "\") has the column " + name + " twice") }
     }
     if id && name == "id" { throw new IllegalArgumentException("Db: createTable(\"" + this.name + "\") makes the column id itself; use createTableWithoutId to declare your own") }
     columns.add(new ColumnDefinition(name, kind, nullable, value, limit, precision, scale))
-    if unique { indexes.add(new IndexDefinition([name], true)) }
+    if unique { indexes.add(new IndexDefinition([name], true, null)) }
   }
 
 public:
@@ -67,8 +69,8 @@ public:
   def references(name: String, nullable: Boolean = true, foreignKey: Boolean = false, toTable: String? = null, index: Boolean = true): void {
     val column = name + "_id"
     add(column, "bigint", nullable, null, false)
-    if foreignKey { references.add(new ReferenceDefinition(column, toTable ?: SchemaNames::plural(name))) }
-    if index { indexes.add(new IndexDefinition([column], false)) }
+    if foreignKey { references.add(new ReferenceDefinition(column, toTable ?: SchemaNames::plural(name), null, "id")) }
+    if index { indexes.add(new IndexDefinition([column], false, null)) }
   }
 
   /** `created_at` and `updated_at`, which start as the time of the insert. Setting `updated_at` later is up to the program. */
@@ -76,9 +78,22 @@ public:
     foreach each in ["created_at", "updated_at"] { add(each, "datetime", false, new SqlExpression("CURRENT_TIMESTAMP"), false) }
   }
 
-  def index(columns: List[String], unique: Boolean = false): void { indexes.add(new IndexDefinition(columns, unique)) }
+  /** Named after the table and the columns unless `name` says otherwise. */
+  def index(columns: List[String], unique: Boolean = false, name: String? = null): void { indexes.add(new IndexDefinition(columns, unique, name)) }
+
+  /** A row of `toTable` must have the value of `column` in `toColumn`. */
+  def foreignKey(column: String, toTable: String, onDelete: String? = null, toColumn: String = "id"): void {
+    references.add(new ReferenceDefinition(column, toTable, onDelete, toColumn))
+  }
+
+  /** The key of a table made without `id`. */
+  def primaryKey(columns: List[String]): void {
+    if id { throw new IllegalArgumentException("Db: createTable(\"" + name + "\") has the key id; use createTableWithoutId for another key") }
+    primary = columns
+  }
 
   internal def tableName(): String = name
+  internal def key(): List[String] = primary
   internal def hasId(): Boolean = id
   internal def allColumns(): List[ColumnDefinition] = columns
   internal def allReferences(): List[ReferenceDefinition] = references

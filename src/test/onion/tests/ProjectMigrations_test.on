@@ -84,6 +84,50 @@ public:
       assertEquals(invoke(["db:drop"], root).exitCode(), 2)
     }
 
+    test("the schema is written after a migration, and a new database starts from it and the seeds") {
+      val root = createProject().root()
+      val name = "schema-" + root.getFileName()
+      val url = "jdbc:h2:mem:" + name + ";DB_CLOSE_DELAY=-1"
+      val other = "jdbc:h2:mem:other-" + name + ";DB_CLOSE_DELAY=-1"
+      write(root, "src/main.on", "println(1)\n")
+      assert(invoke(["db:setup", "--database", url], root).stderr().contains("no db/schema.on"))
+      generate(root, "CreateUsers", ["name"])
+      assertEquals(invoke(["db:migrate", "--no-dump", "--database", url], root).exitCode(), 0)
+      assert(Files::notExists(root.resolve("db/schema.on")))
+      assertEquals(invoke(["db:schema:dump", "--database", url], root).stdout(), "Wrote db/schema.on\n")
+      val schema = Files::readString(root.resolve("db/schema.on"))
+      assertEquals(invoke(["db:schema:dump", "--database", url], root).stdout(), "")
+      assertEquals(invoke(["generate", "seeds"], root).stdout(), "Created db/seeds.on\n")
+      assertEquals(invoke(["generate", "seeds"], root).exitCode(), 1)
+      write(root, "db/seeds.on", "class DbSeeds extends Seeds {\npublic:\n  override def run(): void {\n" +
+        "    insertOnce(\"users\", [\"name\": \"ann\"])\n    insertOnce(\"users\", [\"name\": \"ann\"])\n  }\n}\n")
+      val setup = invoke(["db:setup", "--database", other], root)
+      assertEquals(setup.stderr(), "")
+      assert(setup.stdout().endsWith("Loaded db/schema.on\nRan db/seeds.on\n"), setup.stdout())
+      assertEquals(invoke(["db:seed", "--database", other], root).exitCode(), 0)
+      try (val db = Db::connect(other)) { assertEquals(db.query("SELECT name FROM users").map { row -> row["name"] }, ["ann"]) }
+      assertEquals(invoke(["db:migrate", "--database", other], root).stdout(), "The database is up to date\n")
+      assert(invoke(["db:schema:load", "--database", other], root).stderr().contains("into an empty database only"))
+      assert(invoke(["db:rollback", "--database", other], root).stdout().endsWith("Wrote db/schema.on\n"))
+      assert(Files::readString(root.resolve("db/schema.on")) != schema)
+      write(root, "db/seeds.on", "class Other { }\n")
+      assert(invoke(["build"], root).stderr().contains("db/seeds.on must declare the class DbSeeds"))
+    }
+
+    test("a library's own schema and seeds do not clash with the program's") {
+      val library = createProject().root()
+      write(library, "onion.toml", "[package]\nname = \"lib\"\nversion = \"1.0.0\"\n")
+      write(library, "src/greet.on", "class Greet { public: static def hi(): String = \"hi\" }\n")
+      val root = createProject().root()
+      write(root, "onion.toml", "[package]\nname = \"demo\"\nversion = \"1.0.0\"\n[dependencies]\nlib = { path = \"" + library.toString().replace("\\", "/") + "\" }\n")
+      write(root, "src/main.on", "println(Greet::hi())\n")
+      foreach each in [library, root] {
+        write(each, "db/schema.on", "class DbSchema extends Schema { }\n")
+        write(each, "db/seeds.on", "class DbSeeds extends Seeds { }\n")
+      }
+      assertEquals(invoke(["build"], root).stderr(), "")
+    }
+
     test("a build refuses a file whose name does not fit") {
       val root = createProject().root()
       write(root, "src/main.on", "println(1)\n")

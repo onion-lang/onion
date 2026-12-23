@@ -181,6 +181,37 @@ $ onion db:migrate
   `onion package` の jar にはマイグレーションも入ります。PostgreSQL、MySQL、MariaDB、SQLite では、
   複数のサーバーが同時に起動してもかまいません。
 
+### 新しいデータベースを作る
+
+`onion db:migrate` は `db/schema.on` も書き出します。今のテーブルすべてを書いたファイルです。コミットして
+ください。新しいデータベースは、このファイル1つから作れます。古いマイグレーションを順に実行する必要は
+ありません。
+
+最初から必要な行は `db/seeds.on` に書きます。`onion generate seeds` で作れます。
+
+<!-- onion-example: compile -->
+```onion
+class DbSeeds extends Seeds {
+public:
+  override def run(): void {
+    insertOnce("roles", ["name": "admin"])
+    insertOnce("users", ["email": "admin@example.com"], ["name": "Admin"])
+  }
+}
+```
+
+`insertOnce` は、最初に渡した列の値を持つ行を探し、ないときだけ加えます。そのため、何度実行してもかまいません。
+
+| コマンド | すること |
+|---|---|
+| `onion db:setup` | テーブルを作り、`db/seeds.on` を実行します |
+| `onion db:schema:load` | テーブルだけを作ります |
+| `onion db:seed` | `db/seeds.on` だけを実行します |
+
+テストでは、`db.loadSchema()` と `db.seed()` で同じことができます。
+
+### 逆の操作がない変更
+
 自分で書いた SQL のように、逆の操作が決まらない変更もあります。`reversible` で両方の向きを書きます。
 
 <!-- onion-example: run -->

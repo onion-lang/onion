@@ -1,0 +1,14 @@
+module onion
+
+/**
+ * All the tables of a project's database at one version: the class `DbSchema` in `db/schema.on`,
+ * which `onion db:migrate` writes. `onion db:schema:load` and `db.loadSchema()` make an empty
+ * database from it without running the migrations one by one.
+ */
+class Schema extends Migration {
+public:
+  def this { }
+
+  /** The newest migration it holds. */
+  def version(): String = "0"
+}

@@ -115,18 +115,18 @@ onion-repl
 java -jar onion.jar --help
 ```
 
-<!-- en: e7fd8331bd -->
+<!-- en: ee2d96d297 -->
 ## Tiempo de arranque y opciones de la JVM
 
-Onion arranca una JVM en cada ejecución, y la mayor parte de ese tiempo se va en cargar el compilador. Compartir esas clases con un archivo [AppCDS](https://openjdk.org/jeps/350) lo reduce más o menos a la mitad: medido en JDK 25, `onion run/Hello.on` pasa de 0,73 s a 0,38 s.
+Onion inicia una JVM en cada ejecución, y buena parte de ese tiempo se va en cargar el compilador. Onion guarda esas clases en un archivo de arranque ([compartición de datos de clases](https://docs.oracle.com/en/java/javase/21/vm/class-data-sharing.html)), que reduce el tiempo de ejecutar `run/Hello.on` de unos 0,32 s a 0,15 s (JDK 21).
 
-Los instaladores crean el archivo por ti. Si instalaste desde el ZIP de la distribución, créalo una vez después de descomprimir:
+No tienes que hacer nada para ello:
 
-```bash
-ONION_GENERATE_CDS=1 onion run/Hello.on
-```
+- La primera ejecución crea el archivo en segundo plano. Tarda unos dos segundos.
+- Después de actualizar Onion o el JDK, la siguiente ejecución crea uno nuevo.
+- Es `lib/onion.jsa` (unos 20 MB), junto a `onion.jar`. Si no puedes escribir ahí, va al directorio de caché de Onion (`$ONION_CACHE_DIR`, o `~/.cache/onion` en Linux).
 
-Eso escribe `lib/onion.jsa` (unos 15 MB) junto a `onion.jar`. La generación pasa por el lanzador a propósito: el archivo solo sirve cuando el classpath coincide con el que se usó al crearlo. Vuelve a crearlo después de actualizar Onion o de cambiar de JDK. Hasta entonces, la JVM rechaza en silencio el archivo obsoleto y funciona con normalidad, solo que sin la mejora.
+`ONION_CDS_ARCHIVE=<path>` pone el archivo en otro lugar, y `ONION_CDS_ARCHIVE=off` lo desactiva.
 
 Las demás opciones de la JVM van en `ONION_JAVA_OPTS`:
 

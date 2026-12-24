@@ -115,18 +115,18 @@ onion-repl
 java -jar onion.jar --help
 ```
 
-<!-- en: e7fd8331bd -->
+<!-- en: ee2d96d297 -->
 ## 启动时间与 JVM 参数
 
-Onion 每次运行都会启动一个 JVM，其中大部分时间用于加载编译器。通过 [AppCDS](https://openjdk.org/jeps/350) 归档共享这些类，启动时间大约减半：在 JDK 25 上实测，`onion run/Hello.on` 从 0.73 秒降到 0.38 秒。
+Onion 每次运行都会启动一个 JVM，其中很大一部分时间用于加载编译器。Onion 把这些类保存在启动归档中（[类数据共享](https://docs.oracle.com/en/java/javase/21/vm/class-data-sharing.html)），使运行 `run/Hello.on` 的时间从约 0.32 秒缩短到 0.15 秒（JDK 21）。
 
-安装程序会为你生成这个归档。如果你是用发行版 ZIP 安装的，请在解压后生成一次：
+你不需要为此做任何事：
 
-```bash
-ONION_GENERATE_CDS=1 onion run/Hello.on
-```
+- 第一次运行会在后台创建归档，大约需要两秒。
+- 升级 Onion 或 JDK 之后，下一次运行会重新创建归档。
+- 归档是 `onion.jar` 旁边的 `lib/onion.jsa`（约 20 MB）。如果那里不可写，就放到 Onion 的缓存目录（`$ONION_CACHE_DIR`，在 Linux 上默认是 `~/.cache/onion`）。
 
-这会在 `onion.jar` 旁边写入 `lib/onion.jsa`（约 15 MB）。归档特意通过启动脚本生成：只有 classpath 与生成时一致，归档才能使用。升级 Onion 或更换 JDK 之后请重新生成；在那之前，JVM 会悄悄忽略过期的归档并正常运行，只是没有加速效果。
+`ONION_CDS_ARCHIVE=<path>` 可以把归档放到别处，`ONION_CDS_ARCHIVE=off` 可以关闭它。
 
 其他 JVM 参数写在 `ONION_JAVA_OPTS` 中：
 

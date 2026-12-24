@@ -115,18 +115,18 @@ onion-repl
 java -jar onion.jar --help
 ```
 
-<!-- en: e7fd8331bd -->
+<!-- en: ee2d96d297 -->
 ## Temps de démarrage et options de la JVM
 
-Onion démarre une JVM à chaque exécution, et le chargement du compilateur prend l'essentiel de ce temps. Partager ces classes au moyen d'une archive [AppCDS](https://openjdk.org/jeps/350) le divise à peu près par deux : mesuré sur JDK 25, `onion run/Hello.on` passe de 0,73 s à 0,38 s.
+Onion démarre une JVM à chaque exécution, et une bonne partie de ce temps sert à charger le compilateur. Onion garde ces classes dans une archive de démarrage ([partage des données de classes](https://docs.oracle.com/en/java/javase/21/vm/class-data-sharing.html)), qui ramène l'exécution de `run/Hello.on` d'environ 0,32 s à 0,15 s (JDK 21).
 
-Les installateurs créent l'archive pour vous. Si vous avez installé depuis le ZIP de la distribution, créez-la une fois après l'extraction :
+Vous n'avez rien à faire pour cela :
 
-```bash
-ONION_GENERATE_CDS=1 onion run/Hello.on
-```
+- La première exécution crée l'archive en arrière-plan. Cela prend environ deux secondes.
+- Après une mise à jour d'Onion ou du JDK, l'exécution suivante en crée une nouvelle.
+- C'est `lib/onion.jsa` (environ 20 Mo), à côté de `onion.jar`. Si vous ne pouvez pas y écrire, elle va dans le répertoire de cache d'Onion (`$ONION_CACHE_DIR`, ou `~/.cache/onion` sous Linux).
 
-Cela écrit `lib/onion.jsa` (environ 15 Mo) à côté de `onion.jar`. La génération passe volontairement par le lanceur : une archive n'est utilisable que si le classpath est celui de sa création. Recréez-la après une mise à jour d'Onion ou un changement de JDK. En attendant, la JVM ignore sans bruit l'archive périmée et fonctionne normalement, sans le gain de vitesse.
+`ONION_CDS_ARCHIVE=<path>` place l'archive ailleurs, et `ONION_CDS_ARCHIVE=off` la désactive.
 
 Les autres options de la JVM vont dans `ONION_JAVA_OPTS` :
 

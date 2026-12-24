@@ -248,8 +248,8 @@ def main(): void {
   var totalEase: Double = 0.0
   foreach s: CardState in states { totalEase = totalEase + s.ease() }
   val avgEase: Double = totalEase / states.size as Double
-  val minState: CardState = states.minBy { s -> s.ease() }
-  val maxState: CardState = states.maxBy { s -> s.ease() }
+  val minState: CardState = states.minBy { s -> s.ease() }!!
+  val maxState: CardState = states.maxBy { s -> s.ease() }!!
   IO::println("  Average : #{avgEase.fmt2()}")
   IO::println("  Minimum : #{minState.ease().fmt2()} (card ##{minState.cardId()})")
   IO::println("  Maximum : #{maxState.ease().fmt2()} (card ##{maxState.cardId()})")

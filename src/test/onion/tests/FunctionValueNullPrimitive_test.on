@@ -74,9 +74,9 @@ println(m)
 xs.add(null)
 """)
       assert(messages.size == 1)
-      assert(messages.head.contains("`Long?`"), messages.head)
-      assert(messages.head.contains("`List[Long?]`"), messages.head)
-      assert(!messages.head.contains("cast"), messages.head)
+      assert(messages[0].contains("`Long?`"), messages[0])
+      assert(messages[0].contains("`List[Long?]`"), messages[0])
+      assert(!messages[0].contains("cast"), messages[0])
     }
 
     test("is E0000 for a user generic class's method") {

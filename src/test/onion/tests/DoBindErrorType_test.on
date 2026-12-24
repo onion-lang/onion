@@ -19,14 +19,14 @@ public:
     test("names the Result types, not Function1") {
       val es = errors(src)
       assert(es.size == 1, joinedMessages(es, "\n"))
-      assert(es.head.errorCodeOrNull() == "E0000")
-      assert(!es.head.message.contains("Function1"), es.head.message)
-      assert(es.head.message.contains("Result"), es.head.message)
+      assert(es[0].errorCodeOrNull() == "E0000")
+      assert(!es[0].message.contains("Function1"), es[0].message)
+      assert(es[0].message.contains("Result"), es[0].message)
     }
 
     test("points at the clause that returned the other error type") {
       val es = errors(src)
-      assert(es.head.location()!!.line == 5, es.head.location()!!.toString)
+      assert(es[0].location()!!.line == 5, es[0].location()!!.toString)
     }
 
     // the .mapError hint (#3212)
@@ -40,13 +40,13 @@ public:
 }
 """)
       assert(es.size == 1, joinedMessages(es, "\n"))
-      assert(!es.head.message.contains("mapError"), es.head.message)
+      assert(!es[0].message.contains("mapError"), es[0].message)
     }
 
     test("stays in a do[Result] block, without made-up names") {
       val es = errors(src)
-      assert(es.head.message.contains("mapError"), es.head.message)
-      assert(!es.head.message.contains("q(a)"), es.head.message)
+      assert(es[0].message.contains("mapError"), es[0].message)
+      assert(!es[0].message.contains("q(a)"), es[0].message)
     }
   }
 }

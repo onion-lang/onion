@@ -30,7 +30,7 @@ public:
     }
 
     test("a Map's entrySet(), chaining into a List call") {
-      assertSuccess("b", eval("return \"\" + [\"a\": 1, \"b\": 5].entrySet().toList().maxBy { e -> e.getValue() }.getKey()"))
+      assertSuccess("b", eval("return \"\" + [\"a\": 1, \"b\": 5].entrySet().toList().maxBy { e -> e.getValue() }!!.getKey()"))
     }
 
     test("a declared java.util.Set") {

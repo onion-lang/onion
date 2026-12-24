@@ -246,7 +246,7 @@ class Test {
 public:
   static def main(args: String[]): Int {
     val list = [1, 2, 3]
-    return list.first
+    return list.first!!
   }
 }
 """ + "          ", "None")
@@ -259,7 +259,7 @@ class Test {
 public:
   static def main(args: String[]): Int {
     val list = [1, 2, 3]
-    return list.last
+    return list.last!!
   }
 }
 """ + "          ", "None")

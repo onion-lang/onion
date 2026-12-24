@@ -71,12 +71,12 @@ public:
 
       val edit = (text: String) -> "{\"page\":\"ann\",\"revision\":0,\"cells\":[{\"row\":0,\"column\":0,\"text\":\"" + text + "\"}]}"
       assertEquals(post("/" + one + "/edit", edit("=6*7")).status(), 204)
-      assertEquals((bob.next { event -> event is Changed } as Changed).cells().first().shown(), "42")
+      assertEquals((bob.next { event -> event is Changed } as Changed).cells()[0].shown(), "42")
       assertEquals(Http::get(base + "/" + one + "/csv").trim(), "42")
 
       // The first change that the other sheet hears of is its own.
       assertEquals(post("/" + two + "/edit", edit("far").replace("ann", "far")).status(), 204)
-      assertEquals((far.next { event -> event is Changed } as Changed).cells().first().text(), "far")
+      assertEquals((far.next { event -> event is Changed } as Changed).cells()[0].text(), "far")
 
       bob.close()
       assert(ann.next { event -> event is Left } is Left)

@@ -16,7 +16,7 @@ public:
 println(r)
 """)
       assert(es.size == 1, joinedMessages(es, "\n"))
-      assert(es.head.message.contains("x <- expr") || es.head.message.contains("x <-"), es.head.message)
+      assert(es[0].message.contains("x <- expr") || es[0].message.contains("x <-"), es[0].message)
     }
 
     test("reports a `val` inside a multi-line do block once") {

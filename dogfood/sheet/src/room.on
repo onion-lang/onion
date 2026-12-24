@@ -99,7 +99,7 @@ class Room(saved: Saved) {
 
   // ---- Changes ----
 
-  def space(): Int = if effective.isEmpty() { 0 } else { effective.last().space() }
+  def space(): Int = effective.last()?.space() ?: 0
 
   /** The moves a request made against `since` has not seen. */
   def unseen(since: Long): List[Move] {
@@ -137,7 +137,7 @@ class Room(saved: Saved) {
 
   /** A move that takes back the last one leads to the layout before it, not to a new one. */
   def arrange(move: Move): void {
-    if !effective.isEmpty() && effective.last().move() == move.inverse() { effective.removeLast() } else {
+    if effective.last()?.move() == move.inverse() { effective.removeLast() } else {
       val step = new Layer(space(), move)
       effective.add(new Layer(layouts.getOrPut(step) { layouts.size + 1 }, move))
     }

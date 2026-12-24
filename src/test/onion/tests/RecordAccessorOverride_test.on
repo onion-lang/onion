@@ -25,8 +25,8 @@ val s: Shape = new Circle(3)
 println(s.area())
 """)
       assertEquals(presentCodes(errs), ["E0104"])
-      assertEquals(errs.head.location()!!.line(), 3)
-      assert(errs.head.message.contains("area"))
+      assertEquals(errs[0].location()!!.line(), 3)
+      assert(errs[0].message.contains("area"))
     }
 
     test("rejects Int over an interface's Integer, which threw AbstractMethodError") {
@@ -38,7 +38,7 @@ val h: HasN = new R(4)
 println(h.n())
 """)
       assertEquals(presentCodes(errs), ["E0104"])
-      assertEquals(errs.head.location()!!.line(), 3)
+      assertEquals(errs[0].location()!!.line(), 3)
     }
 
     test("rejects Int over Double on a record component and on a class method") {
@@ -48,7 +48,7 @@ interface Shape { def area(): Double }
 record Circle(r: Int, area: Int) conforms Shape
 """)
       assertEquals(presentCodes(component), ["E0104"])
-      assertEquals(component.head.location()!!.line(), 3)
+      assertEquals(component[0].location()!!.line(), 3)
       val klass = errors(
         """
 class Base {
@@ -63,7 +63,7 @@ public:
 }
 """)
       assertEquals(presentCodes(klass), ["E0104"])
-      assertEquals(klass.head.location()!!.line(), 10)
+      assertEquals(klass[0].location()!!.line(), 10)
     }
 
     test("still accepts a primitive accessor for a generic contract, which is bridged") {

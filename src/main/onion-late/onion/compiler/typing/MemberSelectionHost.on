@@ -24,6 +24,8 @@ public:
     Modifier::isStatic(method.modifier())
   def isFieldAccessible(field: TypedAST.FieldRef, targetType: TypedAST.ObjectType): Boolean =
     MemberAccess::isMemberAccessible(field, bodyContext.definition(), targetType)
+  def isList(tp: TypedAST.ObjectType): Boolean =
+    TypedAST.TypeRules::isAssignable(bodyContext.table().loadRequired("java.util.List"), tp)
   def getterName(name: String): String =
     calls.getter(name)
   def booleanGetterName(name: String): String =

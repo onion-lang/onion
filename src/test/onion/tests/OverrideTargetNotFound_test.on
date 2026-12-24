@@ -709,7 +709,7 @@ public:
 class Base { public: def this {} def dec(k: Int): void {} }
 class Up extends Base { public: def this {} def dec(k: Int?): void {} }
 """)
-      assert(ws.size() == 1 && ws.head.contains("dec(Int)") && ws.head.contains("Base"), "got: #{ws}")
+      assert(ws.size() == 1 && ws[0].contains("dec(Int)") && ws[0].contains("Base"), "got: #{ws}")
     }
 
     test("does not warn W0030 for an exact signature or an unrelated parameter type") {
@@ -738,7 +738,7 @@ class Up extends Base { public: def this {} def dec(k: String): void {} }
 class Base { public: def this {} def dec(k: Int?): #{ret} #{body} }
 class Up extends Base { public: def this {} def dec(k: Int): #{ret} #{body} }
 """)
-        assert(ws.size() == 1 && ws.head.contains("dec(Int?)") && ws.head.contains("Base"), "#{ret}: got: #{ws}")
+        assert(ws.size() == 1 && ws[0].contains("dec(Int?)") && ws[0].contains("Base"), "#{ret}: got: #{ws}")
       }
     }
 
@@ -781,7 +781,7 @@ class Up extends Base { public: def this {} def f(k: Int): String = "Up" }
 class Base { public: def this {} def f(k: Int): String = "Base" }
 class Up extends Base { public: def this {} def f(k: #{p}): String = "Up" }
 """)
-        assert(ws.size() == 1 && ws.head.contains("f(Int)") && ws.head.contains("Base"), "#{p}: got: #{ws}")
+        assert(ws.size() == 1 && ws[0].contains("f(Int)") && ws[0].contains("Base"), "#{p}: got: #{ws}")
       }
     }
 

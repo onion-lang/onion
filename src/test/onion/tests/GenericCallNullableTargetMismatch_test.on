@@ -16,8 +16,8 @@ public:
       test("val x: #{target} = ident(#{arg}) reports one error") {
         val errs = errorsOf("val x: #{target} = ident(#{arg})\nprintln(x)")
         assertEquals(errs.size, 1)
-        assertEquals(errs.head.errorCodeOrNull(), "E0000")
-        assert(!errs.head.message.contains("!!"))
+        assertEquals(errs[0].errorCodeOrNull(), "E0000")
+        assert(!errs[0].message.contains("!!"))
       }
     }
   }

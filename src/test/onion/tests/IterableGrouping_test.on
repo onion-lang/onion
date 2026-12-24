@@ -50,7 +50,7 @@ println(m.values().maxBy { v -> v })""") == ["[b, a]", "3"])
     }
 
     test("a List's, a class's and an extension of one's own still win") {
-      assert(output("val xs = new java.util.ArrayList[String]([\"bb\", \"a\"])\nprintln(\"\" + xs.maxBy { x -> x.length() }.length() + xs.sumBy { x -> x.length() } + xs.sortedBy { x -> x })") == "23[a, bb]")
+      assert(output("val xs = new java.util.ArrayList[String]([\"bb\", \"a\"])\nprintln(\"\" + xs.maxBy { x -> x.length() }?.length() + xs.sumBy { x -> x.length() } + xs.sortedBy { x -> x })") == "23[a, bb]")
       assert(output("class Own conforms Iterable[Int] {\npublic:\n  def iterator(): java.util.Iterator[Int] = [1].iterator()\n  def count(p: Int -> Boolean): Int = 42\n}\nprintln(new Own().count { x -> true })") == "42")
       assert(output("extension[T] Iterable[T] { def join(s: String): String = \"mine\" }\nprintln((1..3).join(\",\"))") == "mine")
     }

@@ -44,7 +44,7 @@ public:
     test("normalizes source relative paths with forward slashes") {
       val root = Files::createDirectories(scratch().resolve("project"))
       write(root, "src/nested/example.on")
-      assertEquals(ProjectLayout::discover(ProjectPaths::at(root)).productionSources.head.relative, "src/nested/example.on")
+      assertEquals(ProjectLayout::discover(ProjectPaths::at(root)).productionSources[0].relative, "src/nested/example.on")
     }
 
     test("ignores directory and file symbolic links") {

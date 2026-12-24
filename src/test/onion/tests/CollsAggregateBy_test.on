@@ -43,13 +43,13 @@ public:
 
     test("maxBy and minBy return the element, not the key") {
       runStr(person, """val ps = [new Person("Alice", 30), new Person("Bob", 45), new Person("Carol", 25)]
-""" + "return ps.maxBy((p) -> p.age()).name() + \"|\" + ps.minBy((p) -> p.age()).name()", "Bob|Carol")
+""" + "return ps.maxBy((p) -> p.age())?.name() + \"|\" + ps.minBy((p) -> p.age())?.name()", "Bob|Carol")
     }
 
     test("maxBy and minBy take any ordered key: an amount, a date, a string") {
       runStr("import { java.math.BigDecimal; java.time.LocalDate }\nrecord Bill(id: String, amount: BigDecimal, due: LocalDate)", """
 val bills = [new Bill("a", new BigDecimal("10.5"), LocalDate::of(2026, 1, 2)), new Bill("b", new BigDecimal("9.75"), LocalDate::of(2026, 1, 9))]
-return bills.maxBy { b -> b.amount() }.id() + bills.maxBy { b -> b.due() }.id() + bills.minBy { b -> b.id() }.id()""", "aba")
+return bills.maxBy { b -> b.amount() }!!.id() + bills.maxBy { b -> b.due() }!!.id() + bills.minBy { b -> b.id() }!!.id()""", "aba")
     }
 
     test("maxBy and minBy keep the first of equals, tell large Longs apart, and pass over NaN and null") {

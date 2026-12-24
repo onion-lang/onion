@@ -13,14 +13,14 @@ public:
     test("is still E0050, and the message points at the extension, not at a static context") {
       val errs = errors("\nextension String {\n  def tw(): String = super.toString() + this\n}\nIO::println(\"ab\".tw())\n        ")
       assert(errs.size == 1)
-      assert(errs.head.message.contains("`super`"))
-      assert(errs.head.message.contains("`extension`"))
+      assert(errs[0].message.contains("`super`"))
+      assert(errs[0].message.contains("`extension`"))
     }
 
     test("keeps the plain E0050 text for super in a static method") {
       val errs = errors("\nclass A {\npublic:\n  static def f(): String = super.toString()\n}\n        ")
       assert(errs.size == 1)
-      assert(!errs.head.message.contains("`extension`"))
+      assert(!errs[0].message.contains("`extension`"))
     }
   }
 }

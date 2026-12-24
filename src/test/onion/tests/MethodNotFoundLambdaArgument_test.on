@@ -14,7 +14,7 @@ class MethodNotFoundLambdaArgumentSpec extends CompilerSuite {
   def e0005(body: String): String = {
     val errs = errorsOf(body).filter { it -> it.errorCodeOrNull() == "E0005" }
     assert(!errs.isEmpty(), "no E0005 for: #{body}")
-    errs.head.message
+    errs[0].message
   }
 
 public:

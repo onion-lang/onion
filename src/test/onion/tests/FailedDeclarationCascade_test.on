@@ -30,7 +30,7 @@ println(bad.toString())
 println(bad)
 """)
       assert(messages.size == 1, messages.join("; "))
-      assert(messages.head.contains("noSuchMethod"), messages.head)
+      assert(messages[0].contains("noSuchMethod"), messages[0])
     }
 
     test("does not claim the variable is undeclared") {
@@ -82,7 +82,7 @@ val rows = file(dir + "/a.csv").csvRows()
 foreach r in rows { IO::println(r["n"]) }
 """)
       assert(messages.size == 1, messages.join("; "))
-      assert(messages.head.contains("noSuchMethod"), messages.head)
+      assert(messages[0].contains("noSuchMethod"), messages[0])
     }
 
     test("stays silent when the collection expression itself fails") {

@@ -47,7 +47,7 @@ println(none.average() + " " + none.averageBy { x -> x } + " " + none.isEmpty() 
 
     test("a class's own method of the same name wins, and so does a List's") {
       assert(output("class Q conforms Iterable[Int] {\npublic:\n  def iterator(): java.util.Iterator[Int] = [1].iterator()\n  def first(): Int = 42\n}\nprintln(new Q().first() + 1)") == "43")
-      assert(output("println([3, 4].first() + 1)\nprintln(new ArrayList[Int]([3, 4]).last() + 1)") == "4\n5")
+      assert(output("println([3, 4].first()!! + 1)\nprintln(new ArrayList[Int]([3, 4]).last()!! + 1)") == "4\n5")
     }
 
     test("the elements must be comparable, or numbers") {

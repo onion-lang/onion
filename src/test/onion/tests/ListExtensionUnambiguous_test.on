@@ -14,7 +14,7 @@ public:
     }
 
     test("first/last resolve") {
-      assertSuccess(50, runScript("def main(args: String[]): Int { val xs = [10,20,30,40]\n return xs.first() + xs.last() }", "None"))
+      assertSuccess(50, runScript("def main(args: String[]): Int { val xs = [10,20,30,40]\n return xs.first()!! + xs.last()!! }", "None"))
     }
   }
 }

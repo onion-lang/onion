@@ -46,10 +46,10 @@ public:
       // Locale-agnostic: both the en and ja texts quote the accessor and the generated method.
       val msgs = clashes("record H(hashCode: Int)")
       assert(msgs.size == 1, msgs.toString())
-      assert(msgs.head.contains("hashCode: Int") && msgs.head.contains("hashCode()"), msgs.toString())
-      assert(!msgs.head.contains("H.hashCode()"), msgs.toString())
+      assert(msgs[0].contains("hashCode: Int") && msgs[0].contains("hashCode()"), msgs.toString())
+      assert(!msgs[0].contains("H.hashCode()"), msgs.toString())
       val ts = clashes("record T(toString: String?)")
-      assert(ts.size == 1 && ts.head.contains("toString: String?") && ts.head.contains("toString()"), ts.toString())
+      assert(ts.size == 1 && ts[0].contains("toString: String?") && ts[0].contains("toString()"), ts.toString())
     }
 
     test("rejects getClass: Class, whose accessor would override the final Object.getClass (#2512)") {
@@ -67,9 +67,9 @@ public:
       // Locale-agnostic: both the en and ja texts name `Object.getClass()`.
       val msgs = clashes("record G(getClass: Class[String])")
       assert(msgs.size == 1, msgs.toString())
-      assert(msgs.head.contains("getClass: Class[String]") && msgs.head.contains("Object.getClass()"), msgs.toString())
+      assert(msgs[0].contains("getClass: Class[String]") && msgs[0].contains("Object.getClass()"), msgs.toString())
       val hs = clashes("record H(hashCode: Int)")
-      assert(hs.size == 1 && !hs.head.contains("Object."), hs.toString())
+      assert(hs.size == 1 && !hs[0].contains("Object."), hs.toString())
     }
 
     test("rejects getClass typed by a type parameter that erases to Class") {
@@ -97,7 +97,7 @@ public:
 
     test("names the clash in the default locale") {
       val msgs = clashes("record R(hashCode: Long)")
-      assert(msgs.size == 1 && msgs.head.contains("hashCode(): Long"), msgs.toString())
+      assert(msgs.size == 1 && msgs[0].contains("hashCode(): Long"), msgs.toString())
     }
 
     // Any type is E0010 now, so no clash message may still offer "give it another type".

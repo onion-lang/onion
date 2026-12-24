@@ -1,0 +1,39 @@
+import { regression.ShellSuite }
+
+/** `find`, `first`, `last`, `maxBy` and `minBy` of a List may give null, and their type says so. */
+class NullableListLookupSpec extends ShellSuite {
+  def output(program: String): String = captureScript(program, "None", []).output().trim()
+  def codes(program: String): List[String] = errorCodes(program, "Test.on", 10)
+  static val CALLS: List[String] = ["find { x -> x > 9 }", "first()", "last()", "first", "last", "maxBy { x -> x }", "minBy { x -> x }"]
+
+public:
+  def this {
+    test("the result is a `T?`") {
+      foreach call in CALLS {
+        assert(codes("val xs = [1, 2]\nval n: Int? = xs." + call) == [])
+        assert(codes("val xs = [1, 2]\nval n: Int = xs." + call) == ["E0070"])
+      }
+      assert(codes("val xs = [\"a\"]\nprintln(xs.find { x -> x == \"b\" }.length())") == ["E0070"])
+    }
+
+    test("on an empty list each gives null") {
+      foreach call in CALLS {
+        assert(output("val xs: List[Int] = []\nprintln(xs." + call + " ?: -1)") == "-1")
+      }
+    }
+
+    test("the usual ways to use one") {
+      assert(output("val xs = [\"a\", \"bb\"]\nprintln(xs.find { x -> x.length() > 1 }?.length())") == "2")
+      assert(output("val xs = [\"a\", \"bb\"]\nval m = xs.maxBy { x -> x.length() }\nif m != null { println(m.length()) }") == "2")
+      assert(output("val xs = [\"a\", \"bb\"]\nprintln(xs.last()!!.length())") == "2")
+      assert(output("val xs = [\"a\", \"bb\"]\nprintln(xs[0].length())") == "1")
+    }
+
+    test("an array and an ArrayList say the same") {
+      assert(codes("val a = new String[1]\nval s: String = a.first()") == ["E0070"])
+      assert(codes("val a = new java.util.ArrayList[String]()\nval s: String = a.first()") == ["E0070"])
+    }
+  }
+}
+
+new NullableListLookupSpec().run()

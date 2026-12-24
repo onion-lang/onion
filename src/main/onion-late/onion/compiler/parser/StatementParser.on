@@ -389,7 +389,7 @@ protected:
   def componentPatterns(): JList[AST.Pattern] {
     expect(K::LPAREN)
     val patterns = new ArrayList[AST.Pattern]()
-    if isId(kind(1)) {
+    if kind(1) != K::RPAREN {
       patterns.add(componentPattern())
       while accept(K::COMMA) { patterns.add(componentPattern()) }
     }
@@ -400,8 +400,13 @@ protected:
   def componentPattern(): AST.Pattern {
     val structured = matchStructuredPatternOpt()
     if structured != null { return structured }
-    val t = expect(K::ID)
-    return new AST.BindingPattern(p(t), c(t))
+    // A name alone binds, a capitalised one too. `s is String` is the old type pattern: stop at `is`.
+    val nameOnly = kind(2) == K::COMMA || kind(2) == K::RPAREN || kind(2) == K::K_IS
+    if (isId(kind(1)) && nameOnly) || kind(1) == K::RE_STRING {
+      val t = expect(K::ID)
+      return new AST.BindingPattern(p(t), c(t))
+    }
+    return new AST.ExpressionPattern(xor())
   }
 
   /** `match { case ... => ... }` after `subject`. A last `case _ =>` is what runs when no other case does. */

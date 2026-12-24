@@ -24,7 +24,7 @@ import {
  *
  *   value pattern       `case 1 | 2 =>` compares by value; an Int label fits a Byte/Short/Char scrutinee
  *   type pattern        `case s: String =>` binds at the scrutinee's type arguments (#311)
- *   record pattern      `case Point(x, y) =>`, nested to any depth, with nested type patterns
+ *   record pattern      `case Point(x, y) =>`, nested to any depth, with nested type and value patterns
  *   regex pattern       `case re"(\d+)" (n) =>`, checked when compiled (E0059, E0060)
  *   guard               `case x if c =>` narrows the body as an `if` would (#304)
  *   exhaustiveness      sealed Onion and Java hierarchies, enums and Boolean (E0042)
@@ -49,9 +49,11 @@ final class OnionMatchExpressions {
    * What a case binds. SINGLE: `name` at `bindingType`. MULTI: a record pattern of
    * `bindingType`, its `entries` and the `nested` conditions of its inner patterns.
    * REGEX: one String per name, read out of `groupsVar`.
+   * `partial`: a component is compared with a value (`case Bin("+", l, r)`), so the case does
+   * not cover the record's type.
    */
   record Binding(kind: Int, name: String?, bindingType: TypedAST.Type?, entries: List[BindingEntry],
-                 nested: List[TypedAST.Term], groupsVar: ClosureLocalBinding?, names: List[String])
+                 nested: List[TypedAST.Term], groupsVar: ClosureLocalBinding?, names: List[String], partial: Boolean)
 
   /** A case's condition (null: it failed, reported), what it binds, its guard, and the types its unbound patterns match. */
   record Patterns(cond: TypedAST.Term?, binding: Binding, hasWildcard: Boolean, guard: AST.Expression?, matched: List[TypedAST.Type])
@@ -99,9 +101,9 @@ final class OnionMatchExpressions {
   }
 
   static def noBinding(): Binding =
-    new Binding(NO_BINDINGS, null, null, new ArrayList[BindingEntry](), new ArrayList[TypedAST.Term](), null, new ArrayList[String]())
+    new Binding(NO_BINDINGS, null, null, new ArrayList[BindingEntry](), new ArrayList[TypedAST.Term](), null, new ArrayList[String](), false)
   static def single(name: String, tp: TypedAST.Type): Binding =
-    new Binding(SINGLE, name, tp, new ArrayList[BindingEntry](), new ArrayList[TypedAST.Term](), null, new ArrayList[String]())
+    new Binding(SINGLE, name, tp, new ArrayList[BindingEntry](), new ArrayList[TypedAST.Term](), null, new ArrayList[String](), false)
   static def failed(): Patterns = new Patterns(null, noBinding(), false, null, new ArrayList[TypedAST.Type]())
 
   def ref(bind: ClosureLocalBinding): TypedAST.Term = new TypedAST.RefLocal(bind)
@@ -205,14 +207,15 @@ final class OnionMatchExpressions {
       val path: List[AccessStep] = new ArrayList[AccessStep]()
       path.add(new AccessStep(recordType, getter))
       val fieldType = TypeSubst::withClassOnly(field.`type`(), applied)
-      if !nestedFieldPattern(patterns[i], fieldType, path, entries, nested, dp, bind) { return null }
+      if !nestedFieldPattern(patterns[i], fieldType, path, entries, nested, dp, bind, context) { return null }
     }
-    return new Destructured(check, new Binding(MULTI, null, asType(recordType), entries, nested, null, new ArrayList[String]()))
+    return new Destructured(check, new Binding(MULTI, null, asType(recordType), entries, nested, null, new ArrayList[String](),
+      comparesValue(dp)))
   }
 
   /** One component's pattern, to any depth; false when it fails (reported). */
   def nestedFieldPattern(pattern: AST.Pattern, fieldType: TypedAST.Type, path: List[AccessStep], entries: List[BindingEntry],
-                         nested: List[TypedAST.Term], parent: AST.Node, bind: ClosureLocalBinding): Boolean {
+                         nested: List[TypedAST.Term], parent: AST.Node, bind: ClosureLocalBinding, context: LocalContext): Boolean {
     if pattern is AST.WildcardPattern { return true }
     if pattern is AST.BindingPattern {
       entries.add(new BindingEntry((pattern as AST.BindingPattern).name(), fieldType, path))
@@ -243,7 +246,7 @@ final class OnionMatchExpressions {
         }
         val nestedPath = plusStep(path, new AccessStep(nestedType, getter))
         val nestedFieldType = TypeSubst::withClassOnly(field.`type`(), nestedApplied)
-        if !nestedFieldPattern(fieldPats[i], nestedFieldType, nestedPath, entries, nested, inner, bind) { return false }
+        if !nestedFieldPattern(fieldPats[i], nestedFieldType, nestedPath, entries, nested, inner, bind, context) { return false }
       }
       return true
     }
@@ -262,11 +265,28 @@ final class OnionMatchExpressions {
       if tp.name() != "_" { entries.add(new BindingEntry(tp.name(), m, plusStep(path, new AccessStep(asClassType(m), null)))) }
       return true
     }
+    if pattern is AST.ExpressionPattern {
+      // `Bin("+", l, r)`: the component compared with a value, as `case "+" =>` compares the whole.
+      val read = TypeSubst::withCast(accessor(ref(bind), path), fieldType)
+      val cond = expressionPattern((pattern as AST.ExpressionPattern).expr(), fieldType, read, context)
+      if cond == null { return false }
+      nested.add(cond as TypedAST.Term)
+      return true
+    }
     sel.reportTyping(SemanticError::NOT_A_RECORD_TYPE, parent, Items::of("unsupported pattern type in destructuring: " + sel.patternClassName(pattern)))
     return false
   }
 
   // ---------------------------------------------------------------- patterns
+
+  /** Whether a record pattern compares a component, at any depth, with a value. */
+  def comparesValue(dp: AST.DestructuringPattern): Boolean {
+    foreach component in sel.fieldPatterns(dp) {
+      if component is AST.ExpressionPattern { return true }
+      if component is AST.DestructuringPattern && comparesValue(component as AST.DestructuringPattern) { return true }
+    }
+    return false
+  }
 
   def introducesBinding(p: AST.Pattern): Boolean {
     if p is AST.TypePattern { return (p as AST.TypePattern).name() != "_" }
@@ -332,8 +352,8 @@ final class OnionMatchExpressions {
     return typed(guard, context)
   }
 
-  /** The condition of a value pattern (`case 1 =>`); null when it fails (reported). */
-  def expressionPattern(expr: AST.Expression, conditionType: TypedAST.Type, bind: ClosureLocalBinding, context: LocalContext): TypedAST.Term? {
+  /** The condition of a value pattern (`case 1 =>`) over `subject`; null when it fails (reported). */
+  def expressionPattern(expr: AST.Expression, conditionType: TypedAST.Type, subject: TypedAST.Term, context: LocalContext): TypedAST.Term? {
     val typedLabel = typed(expr, context)
     if typedLabel == null { return null }
     val label = typedLabel as TypedAST.Term
@@ -347,7 +367,7 @@ final class OnionMatchExpressions {
     if unboxedScrutinee == null && label.isBasicType() && conditionType.isClassType() {
       val boxedLabel: TypedAST.Term = host.boxing(label)
       if boxedLabel.isReferenceType() && TypedAST.TypeRules::isAssignable(conditionType, boxedLabel.`type`()) {
-        return sel.createEqualsForRef(ref(bind), new TypedAST.AsInstanceOf(boxedLabel, asType(host.rootClass())))
+        return sel.createEqualsForRef(subject, new TypedAST.AsInstanceOf(boxedLabel, asType(host.rootClass())))
       }
     }
     // An Int label matches a Byte/Short/Char scrutinee, compared by value as Java's switch does.
@@ -380,14 +400,14 @@ final class OnionMatchExpressions {
     } else if label.isReferenceType() && !same(labelType, host.rootClass()) {
       normalized = new TypedAST.AsInstanceOf(label, asType(host.rootClass()))
     }
-    if normalized.isReferenceType() { return sel.createEqualsForRef(ref(bind), normalized) }
+    if normalized.isReferenceType() { return sel.createEqualsForRef(subject, normalized) }
     val scrutinee: TypedAST.Term = if unboxedScrutinee != null {
-      host.unboxing(ref(bind), unboxedScrutinee as TypedAST.BasicType)
+      host.unboxing(subject, unboxedScrutinee as TypedAST.BasicType)
     } else {
-      ref(bind)
+      subject
     }
-    val subject: TypedAST.Term = if narrowableIntLabel { new TypedAST.AsInstanceOf(scrutinee, asType(TypedAST.BasicType::INT)) } else { scrutinee }
-    return sel.equal(subject, normalized)
+    val compared: TypedAST.Term = if narrowableIntLabel { new TypedAST.AsInstanceOf(scrutinee, asType(TypedAST.BasicType::INT)) } else { scrutinee }
+    return sel.equal(compared, normalized)
   }
 
   /** The patterns of one case, joined with `||`: the condition, what it binds, and its guard. */
@@ -413,7 +433,7 @@ final class OnionMatchExpressions {
         hasWildcard = true
         conditions.add(new TypedAST.BoolValue((p as AST.WildcardPattern).location(), true))
       } else if p is AST.ExpressionPattern {
-        val cond = expressionPattern((p as AST.ExpressionPattern).expr(), conditionType, bind, context)
+        val cond = expressionPattern((p as AST.ExpressionPattern).expr(), conditionType, ref(bind), context)
         if cond == null { return failed() }
         conditions.add(cond as TypedAST.Term)
       } else if p is AST.TypePattern {
@@ -454,7 +474,7 @@ final class OnionMatchExpressions {
           binding = d.binding()
           conditions.add(d.check())
         } else {
-          matched.add(d.binding().bindingType() as TypedAST.Type)
+          if !d.binding().partial() { matched.add(d.binding().bindingType() as TypedAST.Type) }
           var check = d.check()
           foreach nested in d.binding().nested() { check = sel.both(check, nested) }
           conditions.add(check)
@@ -523,7 +543,7 @@ final class OnionMatchExpressions {
     args[0] = ref(bind)
     args[1] = new TypedAST.StringValue(loc, text, asType(stringType))
     val groupsCall: TypedAST.Term = new TypedAST.CallStatic(asObjectType(regexType), method, args)
-    regexBinding = new Binding(REGEX, null, null, new ArrayList[BindingEntry](), new ArrayList[TypedAST.Term](), gVar, names)
+    regexBinding = new Binding(REGEX, null, null, new ArrayList[BindingEntry](), new ArrayList[TypedAST.Term](), gVar, names, false)
     val begin = new TypedAST.Term[2]
     begin[0] = new TypedAST.SetLocal(gVar, groupsCall)
     begin[1] = sel.notEqual(ref(gVar), new TypedAST.NullValue(loc))
@@ -576,7 +596,7 @@ final class OnionMatchExpressions {
     val guardTerm = typedGuard(guard, context)
     data.add(new CaseData(binding, varBinds, guard, guardTerm, new ArrayList[TypedAST.Type]()))
     // An unguarded type or record pattern over the scrutinee's whole type is a catch-all.
-    if guard == null && binding.kind() != REGEX && TypedAST.TypeRules::isSuperType(binding.bindingType() as TypedAST.Type, conditionType) {
+    if guard == null && !binding.partial() && binding.kind() != REGEX && TypedAST.TypeRules::isSuperType(binding.bindingType() as TypedAST.Type, conditionType) {
       wildcard[0] = true
     }
     return caseBody(guard, thenBlock, context, expected)
@@ -628,7 +648,7 @@ final class OnionMatchExpressions {
     val out: List[TypedAST.Type] = new ArrayList[TypedAST.Type]()
     foreach d in data {
       val kind = d.binding().kind()
-      if d.guard() == null && (kind == SINGLE || kind == MULTI) { out.add(d.binding().bindingType() as TypedAST.Type) }
+      if d.guard() == null && !d.binding().partial() && (kind == SINGLE || kind == MULTI) { out.add(d.binding().bindingType() as TypedAST.Type) }
       if d.guard() == null { out.addAll(d.matched()) }
     }
     return out

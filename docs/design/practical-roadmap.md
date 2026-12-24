@@ -236,7 +236,7 @@ keeps what the language offers in one file.
 - [x] `groupBy`, `sortedBy`, `maxBy` and the like on a range, a `Set` or an `Iterable` of one's own.
 - [x] `new Lru(2, (k: String) -> k.length())` without its type arguments.
 - [ ] A field's type from its value: `val lock = new ReentrantLock()`.
-- [ ] A value inside a destructuring pattern: `case Bin("+", l, r)`.
+- [x] A value inside a destructuring pattern: `case Bin("+", l, r)`.
 
 ## Not planned
 

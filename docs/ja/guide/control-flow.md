@@ -72,6 +72,25 @@ w match {
 }
 ```
 
+成分には値も書けます。`==` で比較します。リテラル、`null`、`Color::RED`、
+`limit + 1` のような式が使えます。
+
+```onion
+sealed interface Expr {}
+record Lit(n: Int) conforms Expr
+record Bin(op: String, l: Expr, r: Expr) conforms Expr
+
+def eval(e: Expr): Int = e match {
+  case Lit(n) => n
+  case Bin("+", l, r) => eval(l) + eval(r)
+  case Bin("*", l, r) => eval(l) * eval(r)
+  case Bin(op, _, _) => throw new Exception("unknown operator: " + op)
+}
+```
+
+- 値を書いた case は、そのレコードのすべてを扱ったことになりません。最後の `case` がなければ、この `match` は E0042 です。
+- 名前だけを書くと、必ず束縛になります。定数は `Color::RED` のように修飾して書いてください。
+
 sealed な階層に対しては網羅性が検査されます（漏れは E0042）。
 
 ### Java のネストした型にマッチする
